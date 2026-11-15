@@ -563,6 +563,7 @@ struct Ship : Carrier {
     u16 next_stop = 0;            // the line stop it heads for
     u32 quay_station = kNoId;     // the quay it holds (berthed, or heading for): its station ...
     u8 quay_part = 0;             // ... and part index
+    bool berth_claimed = false;   // it lies alongside that quay or is coming in to it: other ships hold off
     u16 heading = 0;              // 65536ths of a turn, counter-clockwise from east
     u16 turn_from = 0;            // Turning: from this heading ...
     i32 turn_by = 0;              // ... by this much (signed) ...
@@ -682,6 +683,9 @@ enum class EventType : u8 {
     RoadVehicleBrokeDown = 66,   // c 1 = it stopped
     RoadVehicleLost = 67,        // b the station it cannot reach
     CargoTransferred = 80, // a vehicle id, b station id, c cargo, d units, value = the leg's payment (docs/core/api.md 19)
+    FirstArrival = 81,     // the first cargo from one place reached another: a the origin place's id, b the destination's,
+                           // c cargo, d bits: 1 origin is an industry, 2 destination is an industry, 4 it changed on the way;
+                           // value = the vehicle id (Event::mode its pool). News: wb::news_first_arrival.
     // Ships (docs/core/api.md 22.6; Event::mode is kModeWater). a is the ship id.
     ShipBought = 120,       // b shipyard (depot) id, value = the price
     ShipLeftDepot = 121,    // b shipyard id
@@ -766,6 +770,12 @@ struct World {
         TownsCache(TownsCache&&) = default;
         TownsCache& operator=(TownsCache&&) = default;
     } towns_cache;
+    // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
+    // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).
+    struct UpkeepCache {
+        std::vector<u64> version; // per chunk: the version the sums are of, + 1 (0: none)
+        std::vector<i64> sums;    // per chunk, kMaxCompanies each
+    } upkeep_cache;
     // demand.cpp's line graph and route searches (derived; rebuilt when its inputs change).
     struct DemandCache {
         std::shared_ptr<void> p;
@@ -844,6 +854,13 @@ bool industry_site_ok(const World& w, u16 type, i32 x, i32 y);
 u8 industry_why(const World& w, const Industry& ind, i32& cargo);
 // Per mille of a primary output carried over the last three months, -1 when none was made.
 i32 industry_share3(const IndustryCargo& ic);
+// A map generator's starting industries for the cargo web (docs/mechanics/09-industries.md 7.6):
+// each type with a density that is open in `year` and not in `skip`, up to its target count, at
+// keyed sites that keep its placement rule (a works searched for round the makers of its first
+// input), where `free(x, y)` says a tile may take an industry (and a tile round it). Returns how
+// many it placed.
+using TileFree = bool (*)(const void* ctx, i32 x, i32 y);
+i32 industries_place_start(World& w, i32 year, u64 seed, TileFree free, const void* ctx, const std::vector<std::string>& skip);
 // Once an economy month (the economy calls it as the month's books close; tests may too).
 void industries_month(World& w);
 i32 industry_level_of(const Industry& ind, const IndustryType& it, int cargo);

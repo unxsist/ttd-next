@@ -173,6 +173,7 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 		}
 		World.bThingsMove = false;
 		World.Build(*Terrain, Rail.Get());
+		GroundRevision = Terrain->GetGroundRevision();
 		for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
 		World.MarkTight();
 		MapSeed = 0x9E3779B9u ^ uint32(Terrain->GetLand().GetMap().Objects.Num() * 7919);
@@ -781,6 +782,16 @@ void AWbLife::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	if (!bBegun || bOff || Agents.Num() == 0) { return; }
+	// big maps and memory: the walking grid covers the ground's window round the camera; when that moves, so does the grid.
+	if (!bReview && Terrain && World.IsValid() && Terrain->GetGroundRevision() != GroundRevision)
+	{
+		GroundRevision = Terrain->GetGroundRevision();
+		const double W0 = FPlatformTime::Seconds();
+		World.Build(*Terrain, Rail.Get(), true);
+		for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
+		World.MarkTight();
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: the walking grid followed the ground to (%d, %d), %dx%d m, %.0f ms"), World.OX, World.OY, World.NX, World.NY, (FPlatformTime::Seconds() - W0) * 1000.0);
+	}
 	// The game's clock where there is one (it pauses, speeds up and is warped with the game); the frame's otherwise.
 	const double Before = Clock;
 	Clock = Bridge ? Bridge->GetSimSeconds() : Clock + double(DeltaTime);

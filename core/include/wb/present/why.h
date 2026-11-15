@@ -14,6 +14,9 @@ namespace wb {
 // What a train is doing, or why it stands: "Waiting at Madderbridge for the Elmby line's train 2
 // to clear the single track ahead."
 std::string why_train(const Snapshot& s, const present::TrainView& train);
+// What a ship is doing, or why it waits (docs/core/api.md 22.5): "Waiting for the lock at
+// Madderbridge weir: it is filling for another boat."
+std::string why_ship(const Snapshot& s, const present::ShipView& ship);
 
 // Why a plan cannot be built, from one of its problems: "The ground here is 5 m below the
 // track, and an embankment can be at most 3 m high. A bridge would carry it."
@@ -46,6 +49,10 @@ std::string why_waiting(const Snapshot& s, u32 station_id, u8 cargo, const Waiti
 // A flow of the demand overlay: "About 120 people a month would travel from Madderbridge to
 // Elmby. You carry none of them: no line of yours connects the two."
 std::string why_flow(const Snapshot& s, const FlowView& f);
+
+// The news when people (or goods) from one place first reach another (EventType::FirstArrival):
+// "The first passengers from Upton have arrived in Midford, changing trains on the way."
+std::string news_first_arrival(const Snapshot& s, const Event& e);
 
 namespace present {
 // Where a place is, in presentation metres (x east, y north): a town's centre tile's middle, an

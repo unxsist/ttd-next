@@ -208,7 +208,7 @@ void plan_canal(const World& w, const Command& c, Plan& plan, std::vector<std::p
             problem(plan, taken, x, y, item, 0, 0);
             continue;
         }
-        if (t.bridge != kAxisNone && t.bridge_level < level + 3) {
+        if (deck_level(t) != kNoWater && deck_level(t) < level + 3) {
             problem(plan, Err::NoClearance, x, y, item, 0, 0);
             continue;
         }
@@ -341,7 +341,7 @@ void plan_lock(const World& w, const Command& c, Plan& plan, std::vector<std::pa
             problem(plan, taken, tx, ty, item, 0, 0);
             continue;
         }
-        if (t.bridge != kAxisNone && t.bridge_level < hi + 3) {
+        if (deck_level(t) != kNoWater && deck_level(t) < hi + 3) {
             problem(plan, Err::NoClearance, tx, ty, item, 0, 0);
             continue;
         }
@@ -650,6 +650,7 @@ void ship_save(Writer& wr, const Ship& s) {
     wr.put_u16(s.next_stop);
     wr.put_u32(s.quay_station);
     wr.put_u8(s.quay_part);
+    wr.put_bool(s.berth_claimed);
     wr.put_u16(s.heading);
     wr.put_u16(s.turn_from);
     wr.put_i32(s.turn_by);
@@ -665,7 +666,7 @@ void ship_save(Writer& wr, const Ship& s) {
     wr.put_i32(s.z_prev_mm);
 }
 
-bool ship_load(Reader& r, Ship& s, const std::vector<u16>& vehicle_map) {
+bool ship_load(Reader& r, Ship& s, const std::vector<u16>& vehicle_map, u32 version) {
     bool bad = false;
     s.owner = r.get_u8();
     s.line = r.get_u32();
@@ -715,6 +716,7 @@ bool ship_load(Reader& r, Ship& s, const std::vector<u16>& vehicle_map) {
     s.next_stop = r.get_u16();
     s.quay_station = r.get_u32();
     s.quay_part = r.get_u8();
+    if (version >= 3) s.berth_claimed = r.get_bool();
     s.heading = r.get_u16();
     s.turn_from = r.get_u16();
     s.turn_by = r.get_i32();
@@ -738,7 +740,7 @@ void water_save_block(const World& w, std::vector<u8>& out) {
     out.clear();
     if (w.locks.empty() && w.ships.live_count() == 0) return;
     Writer wr(&out);
-    wr.put_u32(2); // the block's own version
+    wr.put_u32(3); // the block's own version (2: ships without berth_claimed)
     wr.put_u32(static_cast<u32>(w.locks.size()));
     for (const Lock& l : w.locks) {
         wr.put_u32(l.id);
@@ -763,7 +765,7 @@ void water_save_block(const World& w, std::vector<u8>& out) {
 bool water_load_block(World& w, const u8* data, std::size_t n, const std::vector<u16>& vehicle_map) {
     Reader r(data, n);
     const u32 version = r.get_u32();
-    if (version != 1 && version != 2) return false;
+    if (version < 1 || version > 3) return false;
     w.locks.resize(r.get_count(24));
     for (Lock& l : w.locks) {
         l.id = r.get_u32();
@@ -784,7 +786,7 @@ bool water_load_block(World& w, const u8* data, std::size_t n, const std::vector
     }
     if (version >= 2) {
         bool bad = false;
-        w.ships.load(r, [&](Reader& rr, Ship& s) { bad = !ship_load(rr, s, vehicle_map) || bad; });
+        w.ships.load(r, [&](Reader& rr, Ship& s) { bad = !ship_load(rr, s, vehicle_map, version) || bad; });
         if (bad) return false;
     }
     return r.ok() && r.at_end();

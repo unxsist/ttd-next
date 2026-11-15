@@ -12,7 +12,7 @@
   "max": [
    4.0,
    4.0,
-   1.15
+   0.7386
   ]
  },
  "parts": [],
@@ -43,7 +43,7 @@
    0.0
   ]
  },
- "tris": 5008,
+ "tris": 3142,
  "materials": [
   "m_ashlar",
   "m_ashlar_wet",
@@ -51,16 +51,11 @@
   "m_cobble",
   "m_iron_paint",
   "m_iron",
-  "m_timber_pile",
-  "m_timber_dark",
-  "m_timber_oak",
-  "m_canvas",
-  "m_rope_dark",
-  "m_rope"
+  "m_timber_pile"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 446488,
+ "bytes": 295236,
  "problems": [],
  "notes": "granite quay of about 1860: a station part (quay), one tile. Front (the water) at -Y. Origin on the quay surface at the tile centre.",
  "wmask": {
@@ -68,11 +63,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 45.4,
-  "coverage": 0.771,
-  "area_m2": 391.89,
+  "px_per_m": 46.1,
+  "coverage": 0.763,
+  "area_m2": 376.37,
   "borrowed_faces": 0,
-  "seconds": 5.7,
+  "seconds": 14.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -85,10 +80,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.309,
-   0.024,
-   0.164,
-   0.371
+   0.298,
+   0.021,
+   0.162,
+   0.375
   ]
  },
  "water": {
@@ -186,42 +181,6 @@
    "normal_strength": 1.0,
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
-  },
-  "m_timber_dark": {
-   "texture": "timber_tarred",
-   "library": "ships",
-   "covers_m": [
-    1.5,
-    1.5
-   ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 0.8,
-   "uv": "TEXCOORD_0 in metres"
-  },
-  "m_timber_oak": {
-   "texture": "lock_gate_timber",
-   "library": "ships",
-   "covers_m": [
-    2.0,
-    2.0
-   ],
-   "albedo_gain": 0.8,
-   "normal_strength": 1.0,
-   "roughness_spread": 0.8,
-   "uv": "TEXCOORD_0 in metres"
-  },
-  "m_canvas": {
-   "texture": "cinder_ash",
-   "library": "world",
-   "covers_m": [
-    1.0804,
-    1.0804
-   ],
-   "albedo_gain": 0.4,
-   "normal_strength": 0.5,
-   "roughness_spread": 0.6,
-   "uv": "TEXCOORD_0 in metres"
   }
  },
  "material_params": {
@@ -286,51 +245,6 @@
     0.0423
    ],
    "roughness": 0.8,
-   "metallic": 0.0
-  },
-  "m_timber_dark": {
-   "base_color_linear": [
-    0.0423,
-    0.0273,
-    0.0176
-   ],
-   "roughness": 0.8,
-   "metallic": 0.0
-  },
-  "m_timber_oak": {
-   "base_color_linear": [
-    0.1384,
-    0.0887,
-    0.0482
-   ],
-   "roughness": 0.8,
-   "metallic": 0.0
-  },
-  "m_canvas": {
-   "base_color_linear": [
-    0.162,
-    0.15,
-    0.107
-   ],
-   "roughness": 0.88,
-   "metallic": 0.0
-  },
-  "m_rope_dark": {
-   "base_color_linear": [
-    0.0452,
-    0.0343,
-    0.0212
-   ],
-   "roughness": 0.9,
-   "metallic": 0.0
-  },
-  "m_rope": {
-   "base_color_linear": [
-    0.2159,
-    0.15,
-    0.0762
-   ],
-   "roughness": 0.9,
    "metallic": 0.0
   }
  }

@@ -171,7 +171,11 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 	const float WarpScale = T.F(TEXT("ground.warp"), 1.0f);
 	const float LaneW = T.F(TEXT("ground.lane_width"), 1.0f);
 	const double Cell = FWbGround::Cell;
-	const int32 I0 = FMath::RoundToInt32((Chunk.Origin.X - G.Min) / Cell), J0 = FMath::RoundToInt32((Chunk.Origin.Y - G.Min) / Cell);
+	// big maps and memory: cells are counted from the map's own corner (less the margin), not from the ground's window, so a
+	// plant is the same plant wherever the window lies; the fields are read at the window's index (FI, FJ).
+	const double Origin = -FWbGround::Margin;
+	const int32 OffI = FMath::RoundToInt32((G.Min - Origin) / Cell), OffJ = FMath::RoundToInt32((G.MinYM - Origin) / Cell);
+	const int32 I0 = FMath::RoundToInt32((Chunk.Origin.X - Origin) / Cell), J0 = FMath::RoundToInt32((Chunk.Origin.Y - Origin) / Cell);
 	const int32 Cells = FMath::RoundToInt32(ChunkSize / Cell);
 
 	float FieldDate = 0.5f;
@@ -191,17 +195,17 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 
 	for (int32 DJ = 0; DJ < Cells; ++DJ)
 	{
-		const int32 J = J0 + DJ;
-		if (J < 1 || J >= G.N - 1) { continue; }
+		const int32 J = J0 + DJ, FJ = J - OffJ;
+		if (FJ < 1 || FJ >= G.N - 1) { continue; }
 		for (int32 DI = 0; DI < Cells; ++DI)
 		{
-			const int32 I = I0 + DI;
-			if (I < 1 || I >= G.N - 1) { continue; }
+			const int32 I = I0 + DI, FI = I - OffI;
+			if (FI < 1 || FI >= G.N - 1) { continue; }
 			const uint32 UI = uint32(I), UJ = uint32(J);
 			// A point somewhere in this half-metre cell.
-			const double X = G.Min + (I + CoverRand(UI, UJ, 1)) * Cell, Y = G.Min + (J + CoverRand(UI, UJ, 2)) * Cell;
+			const double X = Origin + (I + CoverRand(UI, UJ, 1)) * Cell, Y = Origin + (J + CoverRand(UI, UJ, 2)) * Cell;
 			if (!M.HasTile(FMath::FloorToInt32(X / 8.0), FMath::FloorToInt32(Y / 8.0))) { continue; }
-			const int32 K = J * G.N + I;
+			const int32 K = FJ * G.N + FI;
 			// Within reach of a hedge, fence or wall the ground is read from further into the field on this side of it (as the material does).
 			const float B0 = G.Sample(G.Barrier, X, Y, FWbGround::MaxBarrier);
 			FVector2f Push(G.Sample(G.Barrier, X + 1.0, Y, FWbGround::MaxBarrier) - B0, G.Sample(G.Barrier, X, Y + 1.0, FWbGround::MaxBarrier) - B0);
@@ -547,7 +551,12 @@ void AWbGroundCover::Tick(float DeltaTime)
 			const double DY = FMath::Max3(Chunk.Origin.Y - Cam.Y, Cam.Y - (Chunk.Origin.Y + ChunkSize), 0.0);
 			const double DZ = FMath::Max3(Chunk.MinZ - Cam.Z, Cam.Z - Chunk.MaxZ, 0.0);
 			const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);
-			if (!Chunk.bGrown && D < Range && !Queued.Contains(C)) { Want.Add(C); }
+			// big maps and memory: only where the ground's window knows the margins and hedges (the rest grows when it moves there).
+			const FWbGround& G = Terrain->GetGround();
+			const double In = FWbGround::FadeM;
+			const bool bKnown = !G.bWindowed || (Chunk.Origin.X > G.Min + In && Chunk.Origin.Y > G.MinYM + In
+				&& Chunk.Origin.X + ChunkSize < G.Min + G.Size() - In && Chunk.Origin.Y + ChunkSize < G.MinYM + G.Size() - In);
+			if (!Chunk.bGrown && D < Range && bKnown && !Queued.Contains(C)) { Want.Add(C); }
 			else if (Chunk.bGrown && D > Range * 1.3) { Release(Chunk); }
 		}
 		if (!bStreamStarted && Want.Num() > 0)

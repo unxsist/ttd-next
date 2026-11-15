@@ -1005,3 +1005,100 @@ def canoe(p, length, r, slot="m_air_paint_grey", name="canoe"):
 def pitot(p, side=1, name="pitot"):
     x, y, z = p
     return rs.tube([(x, y, z), (x + side * 0.08, y - 0.02, z), (x + side * 0.10, y - 0.16, z)], 0.008, slot="nosnow_air_chrome", n=6, name=name, part="probes")
+
+
+# ================================================================ titles and registrations (abstract letter blocks, no real names)
+
+GLYPHS = {   # block capitals from straight strokes, in a box 1 high: (width, [(x0, x1, y0, y1)])
+    "H": (0.62, [(0, .19, 0, 1), (.43, .62, 0, 1), (.19, .43, .41, .59)]),
+    "E": (0.56, [(0, .19, 0, 1), (.19, .56, .82, 1), (.19, .48, .41, .59), (.19, .56, 0, .18)]),
+    "L": (0.52, [(0, .19, 0, 1), (.19, .52, 0, .18)]),
+    "T": (0.6, [(0, .6, .82, 1), (.205, .395, 0, .82)]),
+    "I": (0.19, [(0, .19, 0, 1)]),
+    "F": (0.54, [(0, .19, 0, 1), (.19, .54, .82, 1), (.19, .46, .41, .59)]),
+    "U": (0.62, [(0, .19, 0, 1), (.43, .62, 0, 1), (.19, .43, 0, .18)]),
+    "P": (0.58, [(0, .19, 0, 1), (.19, .58, .82, 1), (.39, .58, .44, .82), (.19, .39, .41, .59)]),
+    "C": (0.56, [(0, .19, 0, 1), (.19, .56, .82, 1), (.19, .56, 0, .18)]),
+    "W": (0.78, [(0, .18, 0, 1), (.3, .48, 0, .72), (.6, .78, 0, 1), (.18, .6, 0, .17)]),
+    "-": (0.36, [(.04, .32, .41, .57)]),
+}
+
+
+def code(seed, n=4, prefix="W"):
+    """A fictional registration such as W-HETL (the letters our glyphs can draw)."""
+    rng = np.random.default_rng(seed)
+    return prefix + "-" + "".join(rng.choice(list("HELTFUPC"), n))
+
+
+def word(seed, n=7):
+    rng = np.random.default_rng(seed)
+    return "".join(rng.choice(list("HELTFUPIC"), n))
+
+
+def letter_rects(text, h, start=0.0, gap=0.16, space=0.45):
+    """Stroke rectangles (r0, r1, b0, b1) of a text set in GLYPHS, h high, from reading position start. Returns (rects, length)."""
+    out, r = [], start
+    for ch in text:
+        if ch == " ":
+            r += space * h
+            continue
+        w, strokes = GLYPHS[ch]
+        for (x0, x1, y0, y1) in strokes:
+            out.append((r + x0 * h, r + x1 * h, y0 * h, y1 * h))
+        r += (w + gap) * h
+    return out, r - start
+
+
+def fus_titles(fus, y0, y1, z0, h, slot="m_air_livery", seed=1, sides=(1, -1), off=0.005, name="titles", text=None):
+    """Titles along a fuselage side within y0..y1, letters h high from z0, read the right way round from either side: on the
+    left (-X) the text runs tail to nose, on the right nose to tail. Text: fictional, default a made-up word or code."""
+    text = text or (code(seed) if name == "registration" else word(seed, 6))
+    obs = []
+    rects, length = letter_rects(text, h)
+    if length > y1 - y0:
+        k = (y1 - y0) / length
+        rects, length = letter_rects(text, h * k)
+        h = h * k
+    for side in sides:
+        if side > 0:
+            ymap = lambda r: y0 + r                       # noqa: E731
+        else:
+            ymap = lambda r: y1 - r                       # noqa: E731
+        outl = []
+        for (r0, r1, b0, b1) in rects:
+            a0, a1 = sorted((ymap(r0), ymap(r1)))
+            outl.append([(a0, z0 + b0), (a1, z0 + b0), (a1, z0 + b1), (a0, z0 + b1)])
+        ob = patch(lambda a, b, s=side: fus.on_side(a, b, s, off), outl, slot, name=name, rings=(0.0, 0.34, 0.67, 1.0), step=0.06)
+        orient_out(ob, lambda c: fus.normal(c))
+        obs.append(ob)
+    return obs
+
+
+def wing_letters(wing, s0, s1, xc0, xc1, slot="m_paint_black", seed=3, off=0.0055, name="wing_letters", mirror=True, text=None):
+    """A registration on the upper wing(s), letters spanning chord fractions xc0..xc1 with their tops toward the leading edge,
+    read from behind the aircraft: on the right wing from tip to root, on the left from root to tip."""
+    text = text or code(seed)
+    hc = xc1 - xc0
+    d = wing.at(0.5 * (s0 + s1))
+    h_m = hc * d["c"]
+    rects, length = letter_rects(text.replace("-", ""), 1.0, gap=0.2)
+    k = min(1.0, (s1 - s0) / max(length * h_m, 1e-6))
+    obs = []
+    for side in ((1, -1) if mirror else (1,)):
+        outl = []
+        for (r0, r1, b0, b1) in rects:
+            a0, a1 = r0 * h_m * k, r1 * h_m * k
+            if side > 0:
+                a0, a1 = s1 - a1, s1 - a0
+            else:
+                a0, a1 = s0 + a0, s0 + a1
+            outl.append([(a0, 1.0 - b1 * k), (a1, 1.0 - b1 * k), (a1, 1.0 - b0 * k), (a0, 1.0 - b0 * k)])
+
+        def where(a, b, side=side):
+            p, n = wing.surface(a, xc0 + b * hc, True)
+            p = p + n * off
+            return Vector((p.x * side, p.y, p.z))
+        ob = patch(where, outl, slot, name=name, rings=(0.0, 0.5, 1.0), step=0.06)
+        orient_out(ob, lambda c: Vector((0, 0, 1)))
+        obs.append(ob)
+    return obs

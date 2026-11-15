@@ -599,8 +599,8 @@ void prune_flows(std::vector<PlaceFlow>& flows) {
     std::size_t keep = 0;
     for (std::size_t i = 0; i < flows.size(); ++i) {
         PlaceFlow& f = flows[i];
-        const bool live = f.potential > 0 || f.carried_month > 0 || f.carried_last > 0;
-        f.idle = live ? 0 : static_cast<u8>(min_of(f.idle + 1, 200));
+        const bool live = f.potential > 0 || f.carried_month > 0 || f.carried_last > 0 || f.reached;
+        f.idle = live ? 0 : static_cast<u8>(min_of(f.idle + 1, 100));
         if (f.idle >= 2) continue;
         flows[keep++] = f;
     }
@@ -625,7 +625,9 @@ void town_month(World& w, u32 slot) {
         if (top.size() > static_cast<std::size_t>(4 * kTopDestinations)) keep_top(top);
     }
     keep_top(top);
-    refresh_flows(t.flows, top, static_cast<u8>(pax), t.last_month.passengers_offered, 0, true);
+    // What its houses offer in a month (as town_produce makes it): known from the first tick on.
+    const i64 offered = static_cast<i64>(t.population) * kPaxRate / 1000;
+    refresh_flows(t.flows, top, static_cast<u8>(pax), offered, 0, true);
     prune_flows(t.flows);
 }
 
@@ -655,7 +657,11 @@ void industry_month(World& w, u32 slot) {
         keep_top(top);
         i64 total = 0;
         for (const Ranked& r : top) total += r.a;
-        refresh_flows(ind.flows, top, static_cast<u8>(c), ind.cargo[c].produced_last, total, false);
+        i64 made = ind.cargo[c].produced_last;
+        if (made == 0) // a new game: a primary industry's base output
+            for (const CargoAmount& out : it.produce)
+                if (out.cargo == c) made += out.amount;
+        refresh_flows(ind.flows, top, static_cast<u8>(c), made, total, false);
     }
     prune_flows(ind.flows);
 }
@@ -728,6 +734,16 @@ void demand_set_rule(World& w, u8 rule) {
         if (w.towns.alive_at(i)) w.towns.at(i).flows.clear();
     for (u32 i = 0; i < w.industries.slot_count(); ++i)
         if (w.industries.alive_at(i)) w.industries.at(i).flows.clear();
+    demand_refresh_tables(w);
+}
+
+// The places' tables at once, so that the overlay shows demand from the first tick of a game.
+void demand_refresh_tables(World& w) {
+    if (w.demand_rule != kDemandDestinations) return;
+    for (u32 s = 0; s < w.towns.slot_count(); ++s)
+        if (w.towns.alive_at(s)) demand_impl::town_month(w, s);
+    for (u32 s = 0; s < w.industries.slot_count(); ++s)
+        if (w.industries.alive_at(s)) demand_impl::industry_month(w, s);
 }
 
 // ---- A station receives cargo (spec 15 4.3) ----------------------------------------------
@@ -869,7 +885,7 @@ void demand_exchange(World& w, Carrier& t, u32 train_id, u8 mode, u16 stop_index
             bool final = false, change = false;
             if (load.to.none()) {
                 final = load.origin_station != sid && sc.accepted; // anywhere: as in slice 1
-            } else if (sc.accepted && (sid == load.target || serves_place(w, *st, load.to))) {
+            } else if (sc.accepted && (sid == load.target || (sid != load.origin_station && serves_place(w, *st, load.to)))) { // never back where it began
                 final = true;
             } else if (sid == load.next || load.next == kNoId || !line_calls_at(line, load.next)) {
                 change = true;
@@ -886,7 +902,17 @@ void demand_exchange(World& w, Carrier& t, u32 train_id, u8 mode, u16 stop_index
                 paid_final[c] += money;
                 delivered[c] += static_cast<u32>(n);
                 if (!load.from.none() && !load.to.none())
-                    if (std::vector<PlaceFlow>* flows = flows_of(w, load.from)) flow_entry(*flows, load.to, c)->carried_month += static_cast<u32>(n);
+                    if (std::vector<PlaceFlow>* flows = flows_of(w, load.from)) {
+                        PlaceFlow* f = flow_entry(*flows, load.to, c);
+                        f->carried_month += static_cast<u32>(n);
+                        if (!f->reached && load.from != load.to) { // news: the first of them got there
+                            f->reached = true;
+                            const u32 bits = (load.from.kind == PlaceKind::Industry ? 1u : 0u) | (load.to.kind == PlaceKind::Industry ? 2u : 0u) |
+                                             (load.transit > 0 || load.paid > 0 ? 4u : 0u);
+                            world_event(w, EventType::FirstArrival, load.from.id, load.to.id, c, bits, train_id);
+                            w.events.back().mode = mode;
+                        }
+                    }
                 cargo_deliver(w, *st, c, static_cast<u32>(n), load.to);
             } else {
                 const i64 money = max_of<i64>(0, progress * kLegSharePermille / 1000 - paid_part);
@@ -1046,7 +1072,7 @@ void put_flows(Writer& o, const std::vector<PlaceFlow>& flows) {
         o.put_u32(f.potential);
         o.put_u32(f.carried_month);
         o.put_u32(f.carried_last);
-        o.put_u8(f.idle);
+        o.put_u8(static_cast<u8>(f.idle | (f.reached ? 0x80 : 0)));
     }
 }
 void get_flows(Reader& r, std::vector<PlaceFlow>& flows) {
@@ -1057,7 +1083,9 @@ void get_flows(Reader& r, std::vector<PlaceFlow>& flows) {
         f.potential = r.get_u32();
         f.carried_month = r.get_u32();
         f.carried_last = r.get_u32();
-        f.idle = r.get_u8();
+        const u8 bits = r.get_u8();
+        f.idle = static_cast<u8>(bits & 0x7F);
+        f.reached = (bits & 0x80) != 0;
         if (f.cargo >= kMaxCargo) r.fail();
     }
 }

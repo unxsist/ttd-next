@@ -1025,8 +1025,8 @@ row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 
   run to the tile's edges and the towpath over them).
 - Quays (station parts): `quay_stone_1850_a`, `quay_concrete_1950_a`, one tile, the water edge at -Y (`water_edge_y`), top
   1.0 to 3.0 m above the water (`water_z` per placement; the wall reaches 4 m below the top), anchors `berth_*`, `pile_*`,
-  `crane_*`. Cranes are their own assets with a slewing part (kind `rotor`, axis Z) and, for the container crane, a
-  trolley. `boatyard_a`: one tile, the slipway into the water at -Y, the shed behind; may overhang 1 to 2 m onto the land
+  `crane_*`. Clutter is separate (`prop_quay_barrels_a`, `prop_quay_crates_a`, category `prop`): scatter it, turned and mixed, so a row of quay tiles never repeats. Cranes are their own assets with a slewing part (kind `rotor`, axis Z) and, for the container crane, a
+  trolley. `boatyard_a` (about 1870, timber) and `boatyard_1960_a` (steel, from 1950): one tile, the slipway into the water at -Y, the shed behind; may overhang 1 to 2 m onto the land
   behind, never onto the neighbours.
 
 ## Aircraft and airports (aircraft artist, 2026-11-15; `art/blender/aircraft/`, game numbers in `docs/mechanics/18-aircraft-and-airports.md`)
@@ -1094,4 +1094,13 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
     - `prop_air_stairs_a`: a stair truck to a 3.35 m sill (widebodies).
     - `prop_air_stairs_b`: the same to a 2.0 m sill (narrow bodies and turboprops). On both, the platform is at -Y.
     - `prop_air_tug_a`, `prop_air_cart_a` (tow bar at -Y), `prop_air_fuel_a`, and `prop_air_chocks_a`.
+    - `prop_air_uld_a`: a baggage container on its dolly.
+    - `prop_air_floodlight_a`: an 18 m apron mast with its lamps aimed at -Y.
+    - `prop_air_lamp_a`: a landside street lamp. Its origin is at the column, so its bounding box is off-centre (noted
+      in the sidecar).
+    - `prop_air_fence_a`: a 4 m airside fence length along X.
+    - `prop_air_pump_1920_a`: a hand-cranked petrol pump.
+    - `prop_air_marker_a`: a grass-field boundary cone.
+  - **Weathering classes:** aircraft slots weather as `air_paint` and `air_skin`, airfield pavements as
+    `airfield_paving`, and painted steel (`m_paint_steel*`) as `air_paint`. All are in `art/blender/weather/recipe.json`.
   - **Anchors:** `door` (landside), `gate_*` (airside), `aircraft_in` (the hangar floor), `cab`, and `beacon`.

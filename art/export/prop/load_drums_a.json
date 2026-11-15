@@ -1,0 +1,71 @@
+{
+ "id": "load_drums_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.196,
+   -2.397,
+   -0.01
+  ],
+  "max": [
+   1.1975,
+   2.3995,
+   1.014
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 6656,
+ "materials": [
+  "m_timber_bare",
+  "m_paint_iron_drum"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 6269488,
+ "problems": [],
+ "notes": "Thirty-two 200-litre steel drums on eight timber pallets, two across and four along (the bed's ends free for lashing); faded paint in several colours, scuffed feet, a few dented. Origin at the middle of the bed, z = 0 the top of the bed (the underside sits 1 cm into it), length along Y. Nothing overhangs the bed and there is no baseplate, so copies stand side by side as a yard pile. Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "load_drums_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 78.6,
+  "coverage": 0.463,
+  "area_m2": 78.61,
+  "borrowed_faces": 0,
+  "seconds": 20.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.567,
+   0.1,
+   0.238,
+   0.489
+  ]
+ },
+ "footprint_m": null,
+ "made_by": "art/blender/industry",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 1.01,
+ "load_for": [
+  "wagon"
+ ],
+ "bed_m": [
+  6.0,
+  2.4
+ ],
+ "cargo": "fuel"
+}

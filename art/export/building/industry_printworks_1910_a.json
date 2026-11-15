@@ -1,0 +1,121 @@
+{
+ "id": "industry_printworks_1910_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.45,
+   -7.49,
+   -0.2
+  ],
+  "max": [
+   11.45,
+   7.45,
+   16.782
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -3.75,
+   -16.0,
+   0.0
+  ],
+  "chimney_b": [
+   -11.0295,
+   -4.9166,
+   13.8253
+  ],
+  "chimney_c": [
+   10.673,
+   -4.9133,
+   13.7573
+  ],
+  "chimney_a": [
+   9.9,
+   6.0,
+   16.83
+  ]
+ },
+ "tris": 37765,
+ "materials": [
+  "m_ashlar_trim",
+  "m_brick_red",
+  "m_paint",
+  "m_paving_setts",
+  "glass_water_puddle",
+  "m_stone_terracotta",
+  "glass_window",
+  "nosnow_interior",
+  "m_iron",
+  "m_timber_bare",
+  "m_brass",
+  "m_roof_slate",
+  "m_roof_slate_plain",
+  "m_roof_clay_plain",
+  "m_matte",
+  "m_timber",
+  "m_zinc",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 25,
+ "bytes": 46186860,
+ "problems": [],
+ "notes": "An Edwardian printing works of about 1910 on 3 x 2 tiles, on a street: a three-storey front block of red brick over a terracotta ground floor, wide iron-framed windows in six bays with terracotta piers and bands, a round-arched entrance, a parapet with a raised blank panel (no lettering), a slate roof and end stacks; a carriage arch at the +X end into a setted loading yard with a raised dock under a canopy on iron brackets, reels of newsprint in torn kraft wrappers on the dock, on the setts and on a cart, a sack truck, a square boiler stack of 16 m; behind the front, the press hall with a four-bay north-light roof (slated slopes, glazed faces to the north, +Y). Anchors: chimney_a (boiler), chimney_b/c (the office fires), door (the entrance). Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
+ "wmask": {
+  "file": "industry_printworks_1910_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 13.1,
+  "coverage": 0.464,
+  "area_m2": 2819.28,
+  "borrowed_faces": 9874,
+  "seconds": 15.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.302,
+   0.043,
+   0.236,
+   0.426
+  ]
+ },
+ "footprint_m": [
+  23.0,
+  15.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.65,
+ "suggested_age": 0.65,
+ "height_m": 16.78,
+ "industry": "printing_works",
+ "era": "brick_and_steam",
+ "years": [
+  1895,
+  1970
+ ],
+ "cargo": {
+  "accepts": [
+   "paper"
+  ],
+  "produces": [
+   "goods"
+  ]
+ },
+ "plot": "industry"
+}

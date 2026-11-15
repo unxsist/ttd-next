@@ -272,6 +272,18 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
             else if (t == "highspeed") v.needs = 2;
             else if (t == "maglev") v.needs = 3;
             else return text_error(err, ln.line_no, "needs must be electric, highspeed or maglev");
+        } else if (k == "mode") {
+            const std::string_view t = ln[1];
+            if (t == "rail") v.mode = kModeRail;
+            else if (t == "road") v.mode = kModeRoad;
+            else if (t == "water") v.mode = kModeWater;
+            else if (t == "air") v.mode = kModeAir;
+            else return text_error(err, ln.line_no, "mode must be rail, road, water or air");
+        } else if (k == "trailer") {
+            // trailer <asset id> <length mm> <kingpin from the vehicle front, mm>
+            v.trailer_asset = std::string(ln[1]);
+            if (!parse_i32(ln[2], v.trailer_length_mm) || !parse_i32(ln[3], v.trailer_hitch_mm) || v.trailer_length_mm <= 0 || v.trailer_hitch_mm <= 0)
+                return text_error(err, ln.line_no, "trailer needs: <asset> <length mm> <kingpin from front mm>");
         } else if (k == "guide") {
             if (!parse_i32(ln[1], v.guide_front_mm) || !parse_i32(ln[2], v.guide_rear_mm))
                 return text_error(err, ln.line_no, "guide needs two positions");
@@ -651,6 +663,12 @@ void finish_content(Content& content) {
             w.put_u8(v.needs);
         }
         if (v.fare_permille != 1000) w.put_i32(v.fare_permille);
+        if (v.mode != kModeRail || !v.trailer_asset.empty()) { // (older rosters keep their hash)
+            w.put_u8(v.mode);
+            w.put_str(v.trailer_asset);
+            w.put_i32(v.trailer_length_mm);
+            w.put_i32(v.trailer_hitch_mm);
+        }
     }
     w.put_u32(static_cast<u32>(content.cargo.size()));
     for (const CargoType& c : content.cargo) {

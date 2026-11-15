@@ -20,14 +20,24 @@
  },
  "parts": [],
  "anchors": {
+  "pile_0": [
+   -1.75,
+   2.4,
+   1.15
+  ],
+  "pile_1": [
+   1.75,
+   2.4,
+   1.15
+  ],
   "bay_0": [
    -1.9,
-   2.0,
+   0.9,
    0.0
   ],
   "bay_1": [
    1.9,
-   2.0,
+   0.9,
    0.0
   ],
   "door": [
@@ -36,7 +46,7 @@
    0.0
   ]
  },
- "tris": 1964,
+ "tris": 1948,
  "materials": [
   "m_brick_red",
   "m_stone_concrete",
@@ -52,21 +62,21 @@
  ],
  "vertex_color": true,
  "textures": 12,
- "bytes": 20505724,
+ "bytes": 20501640,
  "problems": [
   "footprint: 7.98 x 7.92 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],
- "notes": "Lorry loading bay of about 1930: a concrete yard, a brick loading dock with buffers and two goods doors (one shutter up), a flat canopy on steel columns, pallets and crates. A tile of its own beside the road, entered from -Y; its yard is in the mesh, 8 cm proud. Anchors bay_0, bay_1 (where a lorry's tail stands, backed up to the dock, nose toward -Y), door (the entrance on the -Y edge). One tile (8 x 8 m). Vertex colour RGB is the tint and must multiply base colour. No lettering anywhere.",
+ "notes": "Lorry loading bay of about 1930: a concrete yard, a brick loading dock with buffers and two goods doors (one shutter up), a flat canopy on steel columns, pallets and crates. A tile of its own beside the road, entered from -Y; its yard is in the mesh, 8 cm proud. Anchors bay_0, bay_1 (where a lorry's tail stands, backed up to the dock, nose toward -Y; a lorry over about 5 m reaches onto the road's footway), door (the entrance on the -Y edge), pile_0 and pile_1 (the centre of a short load waiting on the 2.4 m deep dock, laid ACROSS the bay, along X: extra.pile_axis). One tile (8 x 8 m). Vertex colour RGB is the tint and must multiply base colour. No lettering anywhere.",
  "wmask": {
   "file": "stop_lorry_1930_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 37.3,
-  "coverage": 0.613,
-  "area_m2": 461.95,
+  "px_per_m": 35.5,
+  "coverage": 0.631,
+  "area_m2": 524.77,
   "borrowed_faces": 0,
-  "seconds": 11.8,
+  "seconds": 13.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -79,10 +89,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.421,
-   0.031,
-   0.127,
-   0.325
+   0.412,
+   0.03,
+   0.123,
+   0.302
   ]
  },
  "footprint_m": [
@@ -99,5 +109,6 @@
  "years": [
   1925,
   1959
- ]
+ ],
+ "pile_axis": "x"
 }

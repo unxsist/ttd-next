@@ -1,0 +1,58 @@
+{
+ "id": "industry_oilwells_1970_a_crank",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.0034,
+   -0.89,
+   -0.55
+  ],
+  "max": [
+   0.45,
+   0.89,
+   0.55
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 280,
+ "materials": [
+  "m_iron"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 38636,
+ "problems": [],
+ "notes": "moving part of industry_oilwells_1970_a: rotor, origin at its hub",
+ "part_kind": "rotor",
+ "wmask": {
+  "file": "industry_oilwells_1970_a_crank_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 72.9,
+  "coverage": 0.706,
+  "area_m2": 8.71,
+  "borrowed_faces": 0,
+  "seconds": 7.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.362,
+   0.084,
+   0.0,
+   1.0
+  ]
+ }
+}

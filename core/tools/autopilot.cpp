@@ -36,6 +36,7 @@ using namespace wb;
 namespace {
 
 bool g_quiet = false;
+int g_destinations = -1; // --destinations 1, --anywhere 0, else the map's rule (docs/core/api.md 19)
 int g_until = 0; // --until: the decades game, played on the Saga pace to 1 January of this year (0: the economy-year game)
 
 #define SAY(...)                                    \
@@ -1763,6 +1764,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         return out;
     }
     w.execute(cmd::set_tier(tier_index));
+    if (g_destinations >= 0) w.execute(cmd::set_demand(g_destinations)); // docs/core/api.md 19
     if (g_until > 0) w.execute(cmd::set_calendar_pace(5400)); // the Saga pace: a year in three minutes
     w.companies[0].unlimited = false;
     w.companies[0].money = p.content->tiers[static_cast<std::size_t>(tier_index)].start_money;
@@ -2150,8 +2152,10 @@ int main(int argc, char** argv) {
         else if (a == "--quiet") g_quiet = true;
         else if (a == "--check") check = true;
         else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]);
+        else if (a == "--destinations") g_destinations = 1;
+        else if (a == "--anywhere") g_destinations = 0;
         else {
-            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--quiet] [--check]\n");
+            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--quiet] [--check]\n");
             return 2;
         }
     }

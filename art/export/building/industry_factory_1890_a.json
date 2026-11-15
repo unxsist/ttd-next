@@ -13,7 +13,7 @@
    -0.54
   ],
   "max": [
-   15.5509,
+   15.45,
    15.45,
    27.782
   ]
@@ -31,9 +31,39 @@
    10.3561
   ],
   "loading_a": [
-   12.8,
+   10.4,
    -0.8,
-   1.0
+   1.22
+  ],
+  "pile_goods_0": [
+   11.95,
+   -9.0,
+   0.115
+  ],
+  "pile_goods_1": [
+   14.35,
+   -9.0,
+   0.105
+  ],
+  "pile_goods_2": [
+   11.95,
+   -5.6,
+   0.105
+  ],
+  "pile_goods_3": [
+   14.35,
+   -5.6,
+   0.11
+  ],
+  "pile_goods_4": [
+   11.95,
+   -2.2,
+   0.064
+  ],
+  "pile_goods_5": [
+   14.35,
+   -2.2,
+   0.103
   ],
   "chimney_a": [
    12.4,
@@ -46,13 +76,13 @@
    6.5
   ]
  },
- "tris": 41269,
+ "tris": 38027,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
-  "m_paint",
   "m_paving_setts",
   "glass_water_puddle",
+  "m_paint",
   "glass_window",
   "nosnow_interior",
   "m_brass",
@@ -70,19 +100,19 @@
  ],
  "vertex_color": true,
  "textures": 31,
- "bytes": 58346928,
+ "bytes": 57977588,
  "problems": [],
- "notes": "Engineering works of about 1890 on 4 x 4 tiles, making goods from steel: a two-storey brick office along the street (sashes, stone bands and quoins, a door under a pediment: anchor door, two stacks: chimney_b), an open iron gate into a setted yard, machine shops behind with iron windows and four north-light (sawtooth) bays, a big doorway with a narrow-gauge rail out into the yard, a loading dock with a canopy on the shops' east side (crates and casks on it, a dray backed up: loading_a), steel stock on bearers (joists, plate, bar), castings, a timber yard crane, an engine and boiler house at the back with a 27 m square stack (chimney_a, steam_a), coal by the boilers. Front (-Y) is the gate and the road or siding side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
+ "notes": "Engineering works of about 1890 on 4 x 4 tiles, making goods from steel: a two-storey brick office along the street (sashes, stone bands and quoins, a door under a pediment: anchor door, two stacks: chimney_b), an open iron gate into a setted yard, machine shops behind with iron windows and four north-light (sawtooth) bays, a big doorway with a narrow-gauge rail out into the yard, a loading dock with a canopy on the shops' east side (packing cases and casks on it: loading_a at its edge), a stock ground in front of it where the engine stacks the goods (pile_goods_0..5), steel stock on bearers (joists, plate, bar), castings, a timber yard crane, an engine and boiler house at the back with a 27 m square stack (chimney_a, steam_a), coal by the boilers. Front (-Y) is the gate and the road or siding side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
   "file": "industry_factory_1890_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 10.0,
-  "coverage": 0.43,
-  "area_m2": 4544.02,
-  "borrowed_faces": 10720,
-  "seconds": 8.9,
+  "coverage": 0.425,
+  "area_m2": 4489.7,
+  "borrowed_faces": 8868,
+  "seconds": 35.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -95,10 +125,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.24,
-   0.037,
-   0.108,
-   0.497
+   0.231,
+   0.039,
+   0.112,
+   0.506
   ]
  },
  "footprint_m": [

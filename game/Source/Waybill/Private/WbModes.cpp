@@ -1812,7 +1812,7 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 	(void)M;
 }
 
-void FWbModes::DrawCranes(const TArray<FWbShipView>& Ships, double GameSeconds, double Dt)
+void FWbModes::DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds, double Dt)
 {
 	// Each dock crane's jib (its rotor part about Z; 0 = over the water) slews between the hold and the quay while a ship
 	// lies berthed within reach, and swings back to rest over the quay when none does.
@@ -1824,7 +1824,7 @@ void FWbModes::DrawCranes(const TArray<FWbShipView>& Ships, double GameSeconds, 
 		const FWbAssetInfo* Info = FWbAssets::Get().Find(Cr.Asset);
 		if (!Info) { continue; }
 		bool bWork = false;
-		for (const FWbShipView& S : Ships) { bWork = bWork || (S.bBerthed && FVector2D::DistSquared(S.Pos, FVector2D(Cr.Pos.X, Cr.Pos.Y)) < 40.0 * 40.0); }
+		for (const FWbShipView& S : InShips) { bWork = bWork || (S.bBerthed && FVector2D::DistSquared(S.Pos, FVector2D(Cr.Pos.X, Cr.Pos.Y)) < 40.0 * 40.0); }
 		const double Phase = double(uint32(Cr.Pos.X * 7.0 + Cr.Pos.Y * 13.0) % 360);
 		const double Cycle = FMath::Sin((GameSeconds / 36.0 + Phase / 360.0) * UE_DOUBLE_TWO_PI);
 		const double Want = bWork ? FMath::Clamp(Cycle * 1.6, -1.0, 1.0) * 80.0 : 150.0;   // to and fro over the hold; at rest swung in over the quay

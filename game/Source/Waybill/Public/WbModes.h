@@ -213,7 +213,7 @@ private:
 	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> JibComponents;
 	TArray<double> JibAngle;
 	double CraneClock = 0.0;
-	void DrawCranes(const TArray<FWbShipView>& Ships, double GameSeconds, double Dt);
+	void DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds, double Dt);
 	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
 	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
 	void DrawLamps();

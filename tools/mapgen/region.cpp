@@ -1045,6 +1045,16 @@ struct Region {
         woods_and_fields();
         weirs();
         phase("woods, fields, weirs", t0);
+        // Industries by core 3's rules (a core function: forests by woods, mines in the hills, a
+        // refinery by water, works near their suppliers); not in the places, on roads or water.
+        const i32 inds = industries_place_start(w, year, seed, [](const void* ctx, i32 x, i32 y) {
+            const Region& r = *static_cast<const Region*>(ctx);
+            return x >= 0 && y >= 0 && x < r.N && y < r.N && (r.mark[r.ti(x, y)] & (kMarkWater | kMarkTown | kMarkRoad)) == 0;
+        }, this, {});
+        char ib[80];
+        std::snprintf(ib, sizeof ib, "industries %d", inds);
+        log.push_back(ib);
+        phase("industries", t0);
         w.map.name = place_name(seed * 31 + 5) + " Region";
         w.execute(cmd::set_calendar_pace(36000));
         w.execute(cmd::set_rules(1));

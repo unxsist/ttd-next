@@ -97,6 +97,7 @@ void World::rebuild_derived() {
     if (content != nullptr) { // fill the cache now, so that the first month's end does not read the whole map
         i64 warm[kMaxCompanies] = {};
         upkeep_by_chunk(*this, warm);
+        towns_warm_caches(*this);
     }
     for (u32 i = 0; i < road_vehicles.slot_count(); ++i)
         if (road_vehicles.alive_at(i)) road_vehicle_refresh(*this, road_vehicles.at(i));

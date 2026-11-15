@@ -316,8 +316,10 @@ Plan air_command(World& w, const Command& c, bool exec) {
             rec.corners.push_back(uc);
             corner_tiles(m, uc.x, uc.y, cleared);
         }
-        for (i32 y = f.y0; y < f.y0 + f.h; ++y)
-            for (i32 x = f.x0; x < f.x0 + f.w; ++x) cleared.push_back(m.tile_index(x, y));
+        // The field and a tile round it: hedges, walls, gates, trees and props go.
+        for (i32 y = f.y0 - 1; y <= f.y0 + f.h; ++y)
+            for (i32 x = f.x0 - 1; x <= f.x0 + f.w; ++x)
+                if (m.has_tile(x, y)) cleared.push_back(m.tile_index(x, y));
         std::sort(cleared.begin(), cleared.end());
         cleared.erase(std::unique(cleared.begin(), cleared.end()), cleared.end());
         clear_loose_objects(w, cleared, &rec);
@@ -346,6 +348,23 @@ Plan air_command(World& w, const Command& c, bool exec) {
                 t.flags = static_cast<u8>(t.flags | kTileBlocked);
                 t.forest_type = 0;
                 t.forest_density = 0;
+                t.ground = static_cast<u8>(Ground::Grass); // mown airfield grass (the engine lays runway, taxiways and apron over it)
+                t.ground_var = static_cast<u8>(t.ground_var & 0xF0);
+                ut.after = t;
+                rec.tiles.push_back(ut);
+            }
+        // Crops in the tile round it go to grass too (a field does not run up to the fence).
+        for (i32 y = f.y0 - 1; y <= f.y0 + f.h; ++y)
+            for (i32 x = f.x0 - 1; x <= f.x0 + f.w; ++x) {
+                if (!m.has_tile(x, y) || (x >= f.x0 && x < f.x0 + f.w && y >= f.y0 && y < f.y0 + f.h)) continue;
+                const u8 g = static_cast<const Map&>(m).tile(x, y).ground;
+                if (g < static_cast<u8>(Ground::FieldCereal) || g > static_cast<u8>(Ground::FieldPloughed)) continue;
+                Tile& t = m.tile(x, y);
+                UndoTile ut;
+                ut.index = m.tile_index(x, y);
+                ut.before = t;
+                t.ground = static_cast<u8>(Ground::Grass);
+                t.ground_var = static_cast<u8>(t.ground_var & 0xF0);
                 ut.after = t;
                 rec.tiles.push_back(ut);
             }

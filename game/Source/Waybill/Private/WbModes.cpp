@@ -43,8 +43,7 @@
 #else
 #define WB_MODES_PARTS 0
 #endif
-#if __has_include("wb/present/air.h") && defined(WB_HAVE_AIR_POSE)   // the core module's wrappers first (WbRailSim.h)
-#include "wb/present/air.h"
+#if defined(WB_HAVE_AIR_POSE)   // the core module's wrappers (WbRailSim.h)
 #define WB_MODES_AIR 1
 #else
 #define WB_MODES_AIR 0
@@ -494,10 +493,21 @@ FWbAir::FBatch& FWbAir::Bodies(FName Mesh, FName PaintSlot, const FLinearColor& 
 	return B;
 }
 
-void FWbAir::Update(const TArray<FWbAircraftView>& Aircraft, double GameSeconds, const FVector& CameraMap)
+void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSeconds, const FVector& CameraMap)
 {
 	if (!Owner) { return; }
+	const double Dt = FMath::Clamp(GameSeconds - Clock, 0.0, 1.0);
 	Clock = GameSeconds;
+	// The gear travels for eight seconds between up and down.
+	TArray<FWbAircraftView> Aircraft = InAircraft;
+	for (FWbAircraftView& A : Aircraft)
+	{
+		double* G = GearNow.Find(A.Id);
+		if (!G) { G = &GearNow.Add(A.Id, A.Gear); }
+		*G = A.Gear > *G ? FMath::Min(A.Gear, *G + Dt / 8.0) : FMath::Max(A.Gear, *G - Dt / 8.0);
+		A.Gear = *G;
+		A.bGearDown = *G > 0.5;
+	}
 	for (TPair<FString, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
 	Stand.Xf.Reset();
 	const FVector Origin = WbRail::Origin();
@@ -638,6 +648,18 @@ void FWbAir::BuildTrails(double Now, const FVector& CameraMap)
 	Strip.Upload(Contrails.Get());
 }
 
+void FWbAir::SetLamps(const TArray<FVector>& Edge, const TArray<FVector>& Approach)
+{
+	uint32 Sig = uint32(Edge.Num() * 7919 + Approach.Num());
+	for (const FVector& P : Edge) { Sig = HashCombine(Sig, GetTypeHash(FIntVector(FMath::RoundToInt32(P.X), FMath::RoundToInt32(P.Y), 0))); }
+	if (Sig == LampSig) { return; }
+	LampSig = Sig;
+	EdgeLamps = Edge;
+	ApproachLamps = Approach;
+	Runways.Reset();
+	bRunwaysDirty = true;
+}
+
 void FWbAir::BuildLights(const FVector& CameraMap)
 {
 	// The runway's edge lights (from the 1950s): small warm lamps every 60 m down both sides, green at the thresholds.
@@ -675,6 +697,9 @@ void FWbAir::BuildLights(const FVector& CameraMap)
 			}
 		}
 	}
+	// the core's own lamps (airport_draw): warm edge lights, white approach lights
+	for (const FVector& P : EdgeLamps) { Xf.Add(FTransform(FQuat::Identity, WbRail::ToUE(P + FVector(0, 0, 0.35)), FVector(0.006))); Col.Add(FLinearColor(1.0f, 0.78f, 0.45f, 5.0f)); }
+	for (const FVector& P : ApproachLamps) { Xf.Add(FTransform(FQuat::Identity, WbRail::ToUE(P + FVector(0, 0, 0.6)), FVector(0.008))); Col.Add(FLinearColor(0.95f, 0.95f, 1.0f, 7.0f)); }
 	if (Xf.Num() > 0) { C->AddInstances(Xf, false, true); }
 	for (int32 i = 0; i < Col.Num(); ++i) { C->SetCustomData(i, { Col[i].R, Col[i].G, Col[i].B, Col[i].A }, false); }
 	C->MarkRenderStateDirty();
@@ -1039,12 +1064,14 @@ namespace
 	/** The short load (a lorry's bed, a bay's dock) for a cargo, by its id (art 13's load_*_short_a). */
 	[[maybe_unused]] FName ShortLoadFor(const std::string& Cargo)
 	{
-		if (Cargo == "wood" || Cargo == "pulp") { return TEXT("load_logs_short_a"); }
+		if (Cargo == "wood") { return TEXT("load_logs_short_a"); }
+		if (Cargo == "pulp") { return TEXT("load_chips_short_a"); }
 		if (Cargo == "planks") { return TEXT("load_timber_short_a"); }
 		if (Cargo == "paper") { return TEXT("load_paper_short_a"); }
 		if (Cargo == "steel") { return TEXT("load_coils_short_a"); }
 		if (Cargo == "iron_ore") { return TEXT("load_ore_short_a"); }
-		if (Cargo == "oil" || Cargo == "fuel" || Cargo == "goods") { return TEXT("load_drums_short_a"); }
+		if (Cargo == "goods") { return TEXT("load_goods_short_a"); }
+		if (Cargo == "oil" || Cargo == "fuel") { return TEXT("load_drums_short_a"); }
 		return NAME_None;
 	}
 	[[maybe_unused]] FName AssetOf(const wb::Content& C, uint32 Type)
@@ -1194,7 +1221,10 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 				I.Pos = FVector(X, Y, GroundAt(X, Y));
 				// Drive-through: rot 0 the road runs north-south (the art's road runs along Y); a bay: its opening faces rot.
 				I.Bearing = bThrough ? (Part.rot & 1 ? 90.0 : 180.0) : 180.0 - 90.0 * double(Part.rot & 3);
-				I.Asset = bBus ? EraAsset(TEXT("stop_bus"), { 1910, 1930, 1965, 1995, 2045 }) : EraAsset(TEXT("stop_lorry"), { 1910, 1930, 1965, 1995, 2045 });
+				// art 13's road parts: a bus stop and a lorry kerb drawn over the straight road, a bus bay and a lorry bay off it
+				const TCHAR* Family = Part.kind == wb::kPartBusStop ? TEXT("stop_bus") : Part.kind == wb::kPartLorryStop ? TEXT("stop_lorry_kerb")
+					: Part.kind == wb::kPartBusBay ? TEXT("stop_bus_bay") : TEXT("stop_lorry");
+				I.Asset = EraAsset(Family, { 1910, 1930, 1965, 1995, 2045 });
 				Placed.Add(I);
 				// A lorry bay's dock: the freight waiting there, as short loads laid across it (pile_0, pile_1).
 				if (Part.kind == wb::kPartLorryBay && StIndex < int32(Snap.stations.size()))
@@ -1249,14 +1279,17 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	}
 #endif
 #if WB_MODES_AIR
-	TArray<FWbAir::FRunway> NoRunways;
-	for (const wb::present::AirportView& Ap : Snap.map->airports)
+	TArray<FVector> EdgeLamps, ApproachLamps;
+	for (const wb::present::AirportView& Ap : Snap.airports)
 	{
 		wb::present::AirportDraw D;
-		wb::present::airport_draw(C, Ap, D);
+		FWbRailSim::AirportDraw(C, Ap, D);
+		for (const auto& L : D.edge_lights) { EdgeLamps.Add(V3(L.pos)); }
+		for (const auto& L : D.approach_lights) { ApproachLamps.Add(V3(L.pos)); }
 		for (const auto& Piece : D.pieces) { FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(Piece.asset.c_str())); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg; Placed.Add(I); }
 		for (const auto& O : D.objects) { FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Placed.Add(I); }
 	}
+	if (!bDemo) { Air.SetLamps(EdgeLamps, ApproachLamps); }
 #endif
 	ReadPiles(Snap, Placed);
 	Parts.Set(Placed);
@@ -1270,7 +1303,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	for (const wb::present::AircraftView& V : Snap.aircraft)
 	{
 		wb::present::AircraftPose P;
-		wb::present::pose_aircraft(V, Alpha, P);
+		FWbRailSim::PoseAircraft(V, Alpha, P);
 		FWbAircraftView A;
 		A.Id = V.id;
 		A.Asset = AssetOf(C, V.type);
@@ -1510,11 +1543,12 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 	}
 	const auto LoadFor = [](const std::string& Cargo) -> FName
 	{
-		if (Cargo == "wood" || Cargo == "pulp") { return TEXT("load_logs_short_a"); }   // the yards' anchors are spaced for the short loads
+		if (Cargo == "wood") { return TEXT("load_logs_short_a"); }   // the yards' anchors are spaced for the short loads
+		if (Cargo == "pulp") { return TEXT("load_chips_short_a"); }
 		if (Cargo == "planks") { return TEXT("load_timber_short_a"); }
 		if (Cargo == "paper") { return TEXT("load_paper_short_a"); }
 		if (Cargo == "steel") { return TEXT("load_coils_short_a"); }
-		if (Cargo == "goods") { return TEXT("load_drums_short_a"); }
+		if (Cargo == "goods") { return TEXT("load_goods_short_a"); }
 		if (Cargo == "iron_ore") { return TEXT("load_ore_short_a"); }
 		return NAME_None;
 	};

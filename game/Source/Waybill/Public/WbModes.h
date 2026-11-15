@@ -99,6 +99,8 @@ public:
 	/** A runway to light (from the 1950s): threshold to threshold, map metres, and its width. */
 	struct FRunway { FVector A, B; double Width = 45.0; int32 Year = 1950; };
 	void SetRunways(const TArray<FRunway>& InRunways) { Runways = InRunways; bRunwaysDirty = true; }
+	/** The core's lamps (airport_draw: edge and approach lights), map metres; written again only when they change. */
+	void SetLamps(const TArray<FVector>& Edge, const TArray<FVector>& Approach);
 	double GroundZ = 0.0;   // the ground the heights are counted from (under the camera)
 
 private:
@@ -118,6 +120,9 @@ private:
 	UMaterialInterface* TrailMaterial = nullptr;
 	TArray<FRunway> Runways;
 	bool bRunwaysDirty = false;
+	TArray<FVector> EdgeLamps, ApproachLamps;
+	uint32 LampSig = 0;
+	TMap<uint32, double> GearNow;             // the gear eased over eight seconds (the core says up or down)
 	double Clock = 0.0;
 	FVector Wind = FVector(3.0, 1.0, 0.0);   // m/s at height
 };

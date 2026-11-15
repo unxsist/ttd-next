@@ -412,6 +412,10 @@ bool FWbRailSim::CurveLine(const wb::Map& Map, const wb::TrackCurve& Curve, doub
 void FWbRailSim::PoseShip(const wb::Map& Map, const wb::Content& Content, const wb::present::ShipView& View, double Alpha, wb::present::ShipPose& Out) { wb::present::pose_ship(Map, Content, View, Alpha, Out); }
 void FWbRailSim::PoseLock(const wb::present::LockView& View, double Alpha, wb::present::LockPose& Out) { wb::present::pose_lock(View, Alpha, Out); }
 #endif
+#ifdef WB_HAVE_AIR_POSE
+void FWbRailSim::PoseAircraft(const wb::present::AircraftView& View, double Alpha, wb::present::AircraftPose& Out) { wb::present::pose_aircraft(View, Alpha, Out); }
+void FWbRailSim::AirportDraw(const wb::Content& Content, const wb::present::AirportView& View, wb::present::AirportDraw& Out) { wb::present::airport_draw(Content, View, Out); }
+#endif
 #ifdef WB_HAVE_ROAD_POSE
 void FWbRailSim::PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out) { wb::present::pose_road_vehicle(Map, Content, View, Alpha, Out); }
 void FWbRailSim::RoadPlace(const wb::Map& Map, const wb::present::RoadVehicleView& View, double Alpha, double BehindM, wb::present::RoadPlace& Out) { wb::present::road_place(Map, View, Alpha, BehindM, Out); }

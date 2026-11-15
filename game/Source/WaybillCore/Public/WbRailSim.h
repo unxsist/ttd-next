@@ -36,6 +36,10 @@
 #include "wb/present/road_pose.h"
 #define WB_HAVE_ROAD_POSE 1
 #endif
+#if __has_include("wb/present/air.h")
+#include "wb/present/air.h"
+#define WB_HAVE_AIR_POSE 1
+#endif
 // <<< modes
 
 // Unreal's build tool defines WAYBILLCORE_API as DLLEXPORT or DLLIMPORT, but those two are engine
@@ -124,6 +128,10 @@ public:
 #ifdef WB_HAVE_SHIP_POSE
 	static void PoseShip(const wb::Map& Map, const wb::Content& Content, const wb::present::ShipView& View, double Alpha, wb::present::ShipPose& Out);
 	static void PoseLock(const wb::present::LockView& View, double Alpha, wb::present::LockPose& Out);
+#endif
+#ifdef WB_HAVE_AIR_POSE
+	static void PoseAircraft(const wb::present::AircraftView& View, double Alpha, wb::present::AircraftPose& Out);
+	static void AirportDraw(const wb::Content& Content, const wb::present::AirportView& View, wb::present::AirportDraw& Out);
 #endif
 #ifdef WB_HAVE_ROAD_POSE
 	static void PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out);

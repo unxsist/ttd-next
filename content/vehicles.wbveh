@@ -2929,6 +2929,484 @@ vehicle motorbarge1965_pulp
   asset ship_motorbarge_1965_a
 end
 
+# More cargo for every hull (the cargo web: paper, planks, pulp, steel, fuel ...).
+vehicle narrowboat_wood
+  name "Narrowboat (wood)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity wood 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_iron_ore
+  name "Narrowboat (ore)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity iron_ore 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_pulp
+  name "Narrowboat (pulp)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity pulp 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_planks
+  name "Narrowboat (planks)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity planks 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_paper
+  name "Narrowboat (paper)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity paper 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_steel
+  name "Narrowboat (steel)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity steel 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle barge_flour
+  name "Sailing barge (flour)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity flour 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_goods
+  name "Sailing barge (goods)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity goods 56
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_planks
+  name "Sailing barge (planks)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity planks 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_pulp
+  name "Sailing barge (pulp)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity pulp 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle motorbarge_flour
+  name "Motor barge (flour)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity flour 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_planks
+  name "Motor barge (planks)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity planks 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_paper
+  name "Motor barge (paper)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity paper 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_steel
+  name "Motor barge (steel)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity steel 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_pulp
+  name "Motor barge (pulp)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity pulp 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_wood
+  name "Motor barge (wood)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity wood 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge1965_flour
+  name "Steel motor barge (flour)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity flour 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_planks
+  name "Steel motor barge (planks)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity planks 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_paper
+  name "Steel motor barge (paper)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity paper 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_steel
+  name "Steel motor barge (steel)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity steel 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle coaster_grain
+  name "Motor coaster (grain)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity grain 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_flour
+  name "Motor coaster (flour)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity flour 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_planks
+  name "Motor coaster (planks)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity planks 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_paper
+  name "Motor coaster (paper)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity paper 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_pulp
+  name "Motor coaster (pulp)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity pulp 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_fuel
+  name "Motor coaster (fuel)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity fuel 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle cargo2040_grain
+  name "Hydrogen coaster (grain)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity grain 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_pulp
+  name "Hydrogen coaster (pulp)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity pulp 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_paper
+  name "Hydrogen coaster (paper)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity paper 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_steel
+  name "Hydrogen coaster (steel)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity steel 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_wood
+  name "Hydrogen coaster (wood)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity wood 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_fuel
+  name "Hydrogen coaster (fuel)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity fuel 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_planks
+  name "Hydrogen coaster (planks)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity planks 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_flour
+  name "Hydrogen coaster (flour)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity flour 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+
 # ---- Aircraft (docs/mechanics/18-aircraft-and-airports.md 4.3) ----
 # air: approach speed mm/s, cruise level m (game altitude), runway surface and tiles needed, landing fee.
 # The ids are the art ids (art/export/aircraft). max_speed is the cruise speed.

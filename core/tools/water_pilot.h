@@ -3,6 +3,7 @@
 // Header-only so that wb_autopilot (core 3) and wb_water_scene share it.
 #pragma once
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -166,6 +167,13 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
                 pairs.push_back({w.industries.id_at(i), w.industries.id_at(j), cg, d});
             }
     }
+    // Primary producers first (a mine or a farm makes its cargo from the start; a mill only from what it is
+    // brought), then the shorter leg.
+    const auto primary = [&](u32 id) { return w.content->industries[w.industries.get(id)->type].kind == IndustryKind::Primary; };
+    std::stable_sort(pairs.begin(), pairs.end(), [&](const Pair& x, const Pair& y) {
+        const bool px = primary(x.a), py = primary(y.a);
+        return px != py ? px : x.d < y.d;
+    });
     for (const Pair& p : pairs) {
         const Industry& a = *w.industries.get(p.a);
         const Industry& b = *w.industries.get(p.b);

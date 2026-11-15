@@ -85,7 +85,17 @@ enum class CmdType : u8 {
     PlanReserve = 49,    // a0 town, a1 x0, a2 y0, a3 x1, a4 y1, a5 ReserveKind. (Map making.)
     SetRail = 50,        // ext: 3 numbers per tile: x, y, layer | kind << 4. Upgrades (or takes back) the track of a
                          // tile in place: wires, relaying for high speed, a guideway. See RailItem.
-    Count = 51
+    // Night 3, roads and stations (core 1, numbers 60-79; docs/core/api.md 20.2). Factories in wb/road.h.
+    BuildRoad = 60,      // a0 class, a1 surface (-1 the era's); ext: x, y, arms (S 1 E 2 N 4 W 8) per tile
+    RemoveRoad = 61,     // ext: x, y, arms per tile: the company's own arms taken away
+    BuildRoadStop = 62,  // a0 x, a1 y, a2 StationPartKind (1..4), a3 rot (a bay's opening), a4 station (-1 join, -2 new)
+    RemoveRoadStop = 63, // a0 x, a1 y
+    BuildRoadDepot = 64, // a0 x, a1 y, a2 the edge its door faces. Result id = depot
+    BuyRoadVehicle = 65, // a0 line, a1 road depot. Result id = road vehicle
+    SellRoadVehicle = 66,// a0 road vehicle, in a depot
+    RoadVehicleSetLine = 67, // a0 road vehicle, a1 line (-1: none)
+    RoadVehicleToDepot = 68, // a0 road vehicle, a1 depot or -1 the nearest
+    Count = 69
 };
 
 struct Command {
@@ -178,6 +188,15 @@ enum class Err : u16 {
     CurveOffTrack,     // a big curve's staircase of pieces is not all there (n1 the radius in m)
     CurveInTheWay,     // other track on a big curve's tiles, or joining it at its ends other than straight on, or ending against it
     RoadInTheWay,      // a road is here (track crosses one only straight across, on level ground)
+    // Night 3, roads and stations (docs/core/api.md 20).
+    ModeMismatch,      // vehicles of another mode: a line's consist is all of one mode, and a road line's is one vehicle
+    NotARoad,          // a drive-through stop stands on a straight road
+    RoadJunction,      // ... not on a junction, a bend or a dead end
+    NoRoadAccess,      // a bay or a road depot must open onto a road
+    NoStopForCargo,    // n1 = the line stop whose station has no part for this vehicle's cargo
+    TooSteep,          // a road climbs at most n1 m across a tile (n2 = the climb here)
+    RoadNotOwned,      // a town's road (or another company's) cannot be removed
+    VehicleInTheWay,   // a road vehicle stands there
     NotImplemented,
     Count
 };

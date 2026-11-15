@@ -130,6 +130,9 @@ struct TierRules {
 };
 
 // ---- Vehicles ----------------------------------------------------------------
+// How a vehicle travels (docs/core/api.md 20.1): its line, its depot and the pool it lives in follow it.
+enum Mode : u8 { kModeRail = 0, kModeRoad = 1, kModeWater = 2, kModeAir = 3, kModeCount = 4 };
+
 enum class VehicleRole : u8 { Loco = 0, Tender = 1, Coach = 2, Wagon = 3, Brake = 4 };
 
 // A swivelling truck. The pivot rides on the track centre line.
@@ -176,6 +179,11 @@ struct VehicleType {
     u8 traction = 0;           // Traction: what drives it (sound, smoke, looks)
     u8 needs = 0;              // RailKind it must run on: 0 any rail, 1 electrified, 2 high-speed, 3 maglev guideway
     i32 fare_permille = 1000;  // what its passengers pay against an ordinary coach's fare (a premium service: more)
+    // Other modes (docs/core/api.md 20): a road vehicle, a ship, an aircraft is one row, bought on its own.
+    u8 mode = kModeRail;       // Mode
+    std::string trailer_asset; // an articulated lorry: its trailer's art, drawn behind the tractor (asset is the tractor)
+    i32 trailer_length_mm = 0; // the trailer's length; length_mm is the whole vehicle's, tractor and trailer
+    i32 trailer_hitch_mm = 0;  // from the vehicle front to the fifth wheel (the trailer's kingpin)
     bool on_sale(i32 year) const { return (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };
 

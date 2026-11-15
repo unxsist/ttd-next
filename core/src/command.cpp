@@ -712,9 +712,22 @@ CmdResult do_line(World& w, const Command& c, bool exec) {
         if (c.ext.size() > kMaxTrainVehicles) return fail(Err::TooMany);
         for (const i32 v : c.ext)
             if (w.content == nullptr || v < 0 || v >= static_cast<i32>(w.content->vehicles.size())) return fail(Err::UnknownType);
+        // One mode for the whole consist; a road, water or air line's consist is one vehicle (docs/core/api.md 20.1).
+        const u8 mode = c.ext.empty() ? line->mode : w.content->vehicles[static_cast<std::size_t>(c.ext[0])].mode;
+        for (const i32 v : c.ext)
+            if (w.content->vehicles[static_cast<std::size_t>(v)].mode != mode) return fail(Err::ModeMismatch);
+        if (mode != kModeRail && c.ext.size() > 1) return fail(Err::TooMany);
+        if (mode != line->mode) { // no vehicle of the old mode may still run it
+            const u32 lid = static_cast<u32>(c.a[0]);
+            for (u32 i = 0; i < w.trains.slot_count(); ++i)
+                if (w.trains.alive_at(i) && w.trains.at(i).line == lid) return fail(Err::ModeMismatch);
+            for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+                if (w.road_vehicles.alive_at(i) && w.road_vehicles.at(i).line == lid) return fail(Err::ModeMismatch);
+        }
         if (!exec) return done();
         line->consist.clear();
         for (const i32 v : c.ext) line->consist.push_back(static_cast<u16>(v));
+        line->mode = mode;
         return done();
     }
     default: break;
@@ -1196,6 +1209,15 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::PlanBlock, "plan_block"},
     {CmdType::PlanReserve, "plan_reserve"},
     {CmdType::Recall, "recall"},
+    {CmdType::BuildRoad, "build_road"},
+    {CmdType::RemoveRoad, "remove_road"},
+    {CmdType::BuildRoadStop, "build_road_stop"},
+    {CmdType::RemoveRoadStop, "remove_road_stop"},
+    {CmdType::BuildRoadDepot, "build_road_depot"},
+    {CmdType::BuyRoadVehicle, "buy_road_vehicle"},
+    {CmdType::SellRoadVehicle, "sell_road_vehicle"},
+    {CmdType::RoadVehicleSetLine, "road_vehicle_set_line"},
+    {CmdType::RoadVehicleToDepot, "road_vehicle_to_depot"},
 };
 
 } // namespace command_impl
@@ -1294,6 +1316,14 @@ const char* err_text(Err e) {
     case Err::CurveOffTrack: return "the track does not follow the curve";
     case Err::CurveInTheWay: return "a curve is in the way";
     case Err::RoadInTheWay: return "a road is in the way";
+    case Err::ModeMismatch: return "these vehicles do not run on this line";
+    case Err::NotARoad: return "a stop stands on a straight road";
+    case Err::RoadJunction: return "a stop cannot stand on a junction, a bend or a dead end";
+    case Err::NoRoadAccess: return "it must open onto a road";
+    case Err::NoStopForCargo: return "a station on this line has no stop for this vehicle";
+    case Err::TooSteep: return "too steep for a road";
+    case Err::RoadNotOwned: return "this road is not yours to remove";
+    case Err::VehicleInTheWay: return "a vehicle stands there";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }

@@ -226,6 +226,14 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     }
     case Err::CurveOffTrack: return "The track here does not follow the curve of " + num(n1) + " m it should make.";
     case Err::RoadInTheWay: return "A road is here. Track crosses a road only straight across it, on level ground; a guideway passes over it.";
+    case Err::ModeMismatch: return "These vehicles do not run on this line: a line is all trains, all road vehicles, all ships or all aircraft, and a road line runs one kind of vehicle.";
+    case Err::NotARoad: return "A bus or lorry stop stands on a straight piece of road. Build the road first.";
+    case Err::RoadJunction: return "A stop cannot stand on a junction, a bend or a dead end: put it on a straight piece of road.";
+    case Err::NoRoadAccess: return "It must open onto a road: build it beside one, facing it.";
+    case Err::NoStopForCargo: return "A station on this line has no stop for this vehicle: buses call at bus stops, lorries at lorry stops and bays.";
+    case Err::TooSteep: return "Too steep for a road here: smooth the land first.";
+    case Err::RoadNotOwned: return "This road belongs to the town (or another company): only your own roads can be taken away.";
+    case Err::VehicleInTheWay: return "A vehicle stands there. Wait until it has gone.";
     case Err::CurveInTheWay: return "A wide curve passes here: no other track on its tiles, and nothing joining it but straight track at its ends.";
     default: break;
     }

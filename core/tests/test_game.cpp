@@ -1137,7 +1137,9 @@ WB_TEST(industries_produce_accept_and_process) {
     colliery_made = w.industries.get(f.colliery)->cargo[coal].produced_last;
     power_got = power.cargo[coal].received_month + power.cargo[coal].received_last;
     mill_made = mill.cargo[flour].produced_month + mill.cargo[flour].produced_last;
-    WB_EXPECT_EQ(colliery_made, 120); // a whole month at its base, in tenths
+    // A whole month at its base, in tenths, times the era curve (docs/mechanics/09-industries.md 7.2).
+    const IndustryType& col_type = w.content->industries[w.industries.get(f.colliery)->type];
+    WB_EXPECT_EQ(colliery_made, static_cast<u32>(120 * industry_era_permille(col_type, w.cal.year) / 1000));
     WB_EXPECT(delivered[coal] > 0 && paid[coal] > 0 && power_got > 0);
     WB_EXPECT(delivered[grain] > 0 && mill_got > 0);
     WB_EXPECT(mill_made > 0);

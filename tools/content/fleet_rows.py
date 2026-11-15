@@ -165,7 +165,8 @@ def roster_ids():
     if '# ---- fleet ----' in s:
         s = s[:s.index('# ---- fleet ----')] + s[s.index('# ---- end fleet ----'):]
     ids = set(re.findall(r'^vehicle (\S+)$', s, re.M))
-    ids |= {r[0] for r in RAIL if sidecar('rolling', r[0]) is not None}
+    landed = {r[0] for r in RAIL if sidecar('rolling', r[0]) is not None}
+    ids |= {r[0] for r in RAIL if r[0] in landed and (not r[15].get('tender') or r[15]['tender'] in landed)}  # an engine waits for its tender
     return ids
 
 def rail_rows():

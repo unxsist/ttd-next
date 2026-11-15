@@ -3964,6 +3964,93 @@ end
 
 # ---- fleet ---- (tools/content/fleet_rows.py writes this part from art/export sidecars; docs/design/fleet.md)
 
+vehicle tender_1865_a
+  name "Plover six-wheel tender"
+  duty tender
+  maker "Ashby & Kell"
+  role tender
+  length 5900
+  axle 1050 560
+  axle 2750 560
+  axle 4450 560
+  guide 1050 4450
+  mass 22000
+  brake 800
+  price 900
+  running_cost 80
+  stays_with_engine
+  years 1865 1905
+  life 35
+end
+
+vehicle tender_early_a
+  name "Dotterel six-wheel tender"
+  duty tender
+  maker "Calderbank Foundry"
+  role tender
+  length 5900
+  axle 1050 560
+  axle 2750 560
+  axle 4450 560
+  guide 1050 4450
+  mass 24000
+  brake 800
+  price 1000
+  running_cost 80
+  stays_with_engine
+  years 1878 1930
+  life 40
+end
+
+vehicle loco_passenger_1865_a
+  name "Plover class 2-4-0"
+  duty mixed
+  maker "Ashby & Kell"
+  tender tender_1865_a
+  role loco
+  length 8700
+  axle 1350 560
+  axle 3950 915 driver
+  axle 6350 915 driver
+  guide 1350 6350
+  mass 34000
+  power 320000
+  tractive 50000
+  max_speed 23611
+  brake 800
+  price 5600
+  running_cost 950
+  cab front
+  years 1865 1905
+  life 35
+  reliability 900
+  traction steam
+end
+
+vehicle loco_goods_1880_a
+  name "Dotterel class 0-6-0 goods"
+  duty freight
+  maker "Calderbank Foundry"
+  tender tender_early_a
+  role loco
+  length 8400
+  axle 1950 750 driver
+  axle 4150 750 driver
+  axle 6350 750 driver
+  guide 1950 6350
+  mass 38000
+  power 380000
+  tractive 80000
+  max_speed 15278
+  brake 800
+  price 6000
+  running_cost 950
+  cab front
+  years 1878 1930
+  life 40
+  reliability 930
+  traction steam
+end
 vehicle collier_coal
   name "Steam collier (coal)"
   duty freight_water

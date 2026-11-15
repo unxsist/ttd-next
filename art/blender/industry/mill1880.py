@@ -168,6 +168,13 @@ def mill_block(g, rng, loft):
     st = jit(srgb("#B4AC9C"), rng, 0.03)
     pt.band(g, sh, 0.9, 0.16, 0.06, "m_ashlar_trim", st, walls=(0, 2, 3))
     pt.band(g, sh, ZP - 0.5, 0.28, 0.14, "m_ashlar_trim", st, walls=(0, 2, 3))
+    # the works' name painted big across the west gable, under the apex (the town's display atlas: 2d's industrial lettering);
+    # faded on the lofts, kept as a memory of the mill
+    import town_signs
+    g.push(sh.frame(3, D / 2, ZP + 0.12))
+    if any("SPINNING" in it.get("name", "") for it in town_signs.items("display_1890", "lettering")):     # waits for 2d's mill name
+        town_signs.board(g, "display_1890", "lettering", 4, 0.0, -0.01, 0.0, 1.0, w=8.2)
+    g.pop()
     g.box((X0 - 0.2, Y0 - 0.3, ZP - 0.22), (X1, Y0 + 0.25, ZP + 0.0), "m_ashlar_trim", st, bevel=True)
     g.box((X0 - 0.2, Y1 - 0.25, ZP - 0.22), (X1, Y1 + 0.3, ZP + 0.0), "m_ashlar_trim", st, bevel=True)
     # brick piers between the bays, rising the full height

@@ -251,6 +251,9 @@ enum class Err : u16 {
     NotAnAirport,      // the station has no airport
     // Building over relief (docs/mechanics/19)
     ClimbTooSteep,     // n1 = metres between the ends asked for, n2 = the most this route can climb at its gradient
+    // Motorways (docs/core/api.md 24.6)
+    MotorwayInTheWay,  // a motorway's corridor: only a bridge crosses it
+    MotorwayJunction,  // a motorway has no junctions on the level (interchanges only), and no kinks (curves of 400 m or more)
     Count
 };
 

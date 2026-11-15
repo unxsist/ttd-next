@@ -215,6 +215,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			const float Wear = G.Wear[K], Building = G.Building[K], Track = G.Track[K], Barrier = G.Barrier[K], Wet = G.Wet[K], Tree = G.Tree[K];
 			if (Building < 0.25f || Track < 1.95f || Wear > 0.5f) { continue; }
 			uint8 Kind = M.Ground[M.TileIndex(TX, TY)];
+			// colour (quality pass): core's kinds after Garden (16 heath .. 27 potato) grow what their nearest old kind
+			// grows until they have plants of their own (the terrain shader draws them the same way, wb_ground.py)
+			if (Kind >= 16) { static const uint8 Fallback[12] = { 1, 1, 9, 14, 1, 2, 15, 0, 5, 3, 4, 5 }; Kind = Fallback[FMath::Min<int32>(Kind - 16, 11)]; }
 			Kind = Land.YardGround(TX, TY, Kind);   // rail (the decades): the town's yards (WbLand.h)
 			float SD = 16.0f, WZ = 0.0f;
 			Land.ShoreSeen(X, Y, SD, WZ);   // rail (site fit): a bank inside a water tile is bank, and grows (WbLand.h)

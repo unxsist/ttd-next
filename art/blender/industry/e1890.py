@@ -25,6 +25,7 @@ AWNINGS = [(srgb("#8A3D33"), srgb("#C9C0AB")), (srgb("#3F5A49"), srgb("#C9C0AB")
 def build_shop(seed=1890, variant=0):
     rng = random.Random(seed + variant * 17)
     g = vg.Geo(seed)
+    g.era = "1890"      # paint schemes per instance (docs/art/town-colour.md)
     brick, btint = BRICKS[variant % len(BRICKS)]
     paint = jit(PAINT[(seed + variant) % len(PAINT)], rng, 0.04)
     x0, x1, y0, y1 = -4.0, 4.0, -6.2, 2.4
@@ -65,6 +66,20 @@ def build_shop(seed=1890, variant=0):
     g.anchor("door", (x0 + 0.95 if variant % 2 == 0 else x1 - 0.95, y0 - 0.9, 0.0))
     # the awning, let down over the window
     more.awning(g, x0 + 0.45, x1 - 0.45, y0 - 0.12, zg - 0.6, rng, AWNINGS[(seed + variant) % len(AWNINGS)], out=1.1, drop=0.5)
+    # a projecting enamel sign on a wrought bracket at the first floor, double-sided, seen side-on from the street
+    import town_signs
+    px = x1 - 0.5 if variant % 2 == 0 else x0 + 0.5
+    g.push(vg.translate(px, y0, zg + 0.75) @ vg.rot_z(90))      # local -x is out from the wall
+    k = rng.randrange(1000)
+    sw = town_signs.board(g, "signs_1890", "enamel", k, -0.55, 0.0, 0.0, 0.55)
+    if sw:
+        g.push(vg.rot_z(180))
+        town_signs.board(g, "signs_1890", "enamel", k, 0.55, 0.0, 0.0, 0.55)
+        g.pop()
+        with g.paint("iron", base=mats.IRON, slots=("m_iron",)):
+            g.beam((0.0, 0.0, 0.62), (-0.55 - sw * 0.5 - 0.15, 0.0, 0.62), 0.025, 0.025, "m_iron", mats.IRON, up=Z)
+            g.beam((0.0, 0.0, 0.05), (-0.45, 0.0, 0.6), 0.02, 0.02, "m_iron", mats.IRON, up=Z)
+    g.pop()
     for f in wins1:
         g.push(f)
         pt.window(g, 1.1, 2.1, rng, kind="sash", panes=(1, 2), col=jit(mats.WHITE, rng, 0.04), head="keystone", interior=rng.choice(["curtains", "lace", "both"]))
@@ -141,11 +156,11 @@ def build_shop(seed=1890, variant=0):
         c = jit(rng.choice([srgb("#E8E2D4"), srgb("#C8C8C0"), srgb("#8A9AAA"), srgb("#B8A890")]), rng, 0.05)
         g.add([p - t * w / 2, p + t * w / 2, p + t * w / 2 - Z * h, p - t * w / 2 - Z * h], [(0, 1, 2, 3)], "m_matte", c)
         g.add([p - t * w / 2, p - t * w / 2 - Z * h, p + t * w / 2 - Z * h, p + t * w / 2], [(0, 1, 2, 3)], "m_matte", c)
-    # a ghost of a painted advertisement high on the west gable: blocks of faded colour, no words
-    g.push(sh.frame(3, 4.3, 7.6))
-    for k, (u0, u1, v0, v1, c) in enumerate(((-1.8, 1.8, 0.0, 1.6, srgb("#8E7E6A")), (-1.5, 1.5, 0.95, 1.4, srgb("#C4B79C")), (-1.5, 0.4, 0.2, 0.7, srgb("#A07A62")))):
-        yk = -0.006 - 0.007 * k          # each layer clear of the one under it: coplanar faces bake as fully occluded in the mask
-        g.quad((u0, yk, v0), (u1, yk, v0), (u1, yk, v1), (u0, yk, v1), "m_matte", jit(c, rng, 0.06))
+    # a ghost sign high on the west gable, above the roofs next door: an advertisement painted on the brick a lifetime ago
+    import town_signs
+    g.push(sh.frame(3, 4.3, 7.4))
+    if not town_signs.board(g, "signs_1890", "ghost", rng.randrange(1000), 0.0, -0.008, 0.0, 2.3):
+        g.quad((-1.8, -0.006, 0.0), (1.8, -0.006, 0.0), (1.8, -0.006, 1.6), (-1.8, -0.006, 1.6), "m_matte", jit(srgb("#8E7E6A"), rng, 0.06))
     g.pop()
     return {"main": g, "parts": [], "age": 0.7}
 
@@ -285,9 +300,12 @@ def build_corner(seed=1893):
     tile edge as a party wall (strict=False). Signs carry no lettering."""
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1890"      # paint schemes per instance (docs/art/town-colour.md): faience is the tile group, the fascia the fascia group
+    import town_signs
     brick, btint = "m_brick_red", (0.96, 0.92, 0.9)
     st = jit(srgb("#B9B2A2"), rng, 0.03)
     green = jit(srgb("#22382E"), rng, 0.03)
+    tile = g.paint("tile", base=green, slots=("m_glazed_faience",))
     x0, x1, y0, y1 = -6.6, 8.0, -6.2, 2.4
     zg, z1, z2, z3 = 4.3, 7.6, 10.6, 13.3            # pub storey top, first, second floor tops, eaves
     roofp = rf.ridge_piece(x0, x1, y0, y1, z3, 32.0, "x", (0.0, 0.0), oh=0.1, verge=(0.15, 0.0), verge_kind=("plain", None), sag=0.0, seed=seed)
@@ -309,17 +327,23 @@ def build_corner(seed=1893):
         if z < zg + 0.05 and k in (0, 3):
             return ("m_glazed_faience", green)
         return (brick, btint if k in (0, 3) else tuple(c * 0.93 for c in btint))
-    sh.build(g, mat, clip=roofp.wall_clip(), zsplit=[zg + 0.05, z1, z2, z3], uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
+    with tile:
+        sh.build(g, mat, clip=roofp.wall_clip(), zsplit=[zg + 0.05, z1, z2, z3], uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
     # the pub front: faience pilasters between the windows, a deep fascia with a blank gilt-edged board, a cornice
     for k, ss, L in ((0, [TUR] + [(a + b) / 2 for a, b in zip(front, front[1:])] + [L0 - 0.3], L0), (3, [0.35] + [(side[0] + side[1]) / 2, L3 - TUR], L3)):
         for s in ss:
             g.push(sh.frame(k, s, 0.0))
-            g.box((-0.28, -0.12, 0.0), (0.28, 0.02, zg - 0.7), "m_glazed_faience", jit(green, rng, 0.03), bevel=True)
-            g.box((-0.34, -0.2, zg - 0.95), (0.34, 0.02, zg - 0.7), "m_glazed_faience", jit(green, rng, 0.03), bevel=True)
+            with g.paint("tile", base=green, slots=("m_glazed_faience",)):
+                g.box((-0.28, -0.12, 0.0), (0.28, 0.02, zg - 0.7), "m_glazed_faience", jit(green, rng, 0.03), bevel=True)
+                g.box((-0.34, -0.2, zg - 0.95), (0.34, 0.02, zg - 0.7), "m_glazed_faience", jit(green, rng, 0.03), bevel=True)
             g.pop()
         g.push(sh.frame(k, L / 2, 0.0))
-        g.box((-L / 2, -0.24, zg - 0.7), (L / 2, 0.02, zg), "m_paint", jit(srgb("#1C2A24"), rng, 0.03), bevel=True)
-        g.box((-L / 2 + 0.5, -0.255, zg - 0.6), (L / 2 - 0.5, -0.24, zg - 0.1), "m_paint", jit(srgb("#2A1E18"), rng, 0.04))
+        fcol = jit(srgb("#1C2A24"), rng, 0.03)
+        with g.paint("fascia", base=fcol, slots=("m_paint",)):
+            g.box((-L / 2, -0.24, zg - 0.7), (L / 2, 0.02, zg), "m_paint", fcol, bevel=True)
+            g.box((-L / 2 + 0.5, -0.255, zg - 0.6), (L / 2 - 0.5, -0.24, zg - 0.1), "m_paint", tuple(c * 0.7 for c in fcol))
+        # the house's name, sign-written on the board (the sign atlas's "THE RAILWAY TAVERN"), and the brewer's on the side
+        town_signs.board(g, "signs_1890", "fascia", 6 if k == 0 else 3, 0.0, -0.262, zg - 0.58, 0.46, w=min(0.46 * 8.0, L - 1.4))
         for zz in (zg - 0.62, zg - 0.12):
             g.box((-L / 2 + 0.48, -0.262, zz), (L / 2 - 0.48, -0.25, zz + 0.03), "m_brass", mats.BRASS)
         g.box((-L / 2, -0.36, zg), (L / 2, 0.04, zg + 0.16), "m_ashlar_trim", st, bevel=True)
@@ -347,6 +371,10 @@ def build_corner(seed=1893):
         g.pop()
     g.push(bdoor)
     pt.door(g, 1.1, 2.2, rng, col=jit(srgb("#3A3A30"), rng, 0.05), frame_col=jit(srgb("#3A3A30"), rng, 0.05), planks=True, steps=1, worn=0.4)
+    g.pop()
+    # a ghost sign high on the party wall (+X), above the roofs of the terraces next door: painted on the brick a lifetime ago
+    g.push(vg.translate(x1 + 0.012, (y0 + y1) / 2, 0.0) @ vg.rot_z(90))      # faces +X
+    town_signs.board(g, "signs_1890", "ghost", rng.randrange(1000), 0.0, 0.0, z1 + 1.9, 3.6)
     g.pop()
     pt.band(g, sh, z1 - 3.0, 0.12, 0.05, "m_ashlar_trim", st, walls=(0, 3))
     pt.band(g, sh, z2 - 2.75, 0.1, 0.05, "m_ashlar_trim", st, walls=(0, 3))
@@ -377,8 +405,9 @@ def build_corner(seed=1893):
         if main:
             for (zz, hh) in ((z1 - 2.85, 2.2), (z2 - 2.6, 1.95), (z3 - 2.35, 1.6), (z3 + 0.45, 1.3)):
                 ops.append((("win", hh), tsh.opening(0, side_len / 2, 0.8, zz, hh, reveal=0.2)))
-        tsh.build(g, lambda k, s, z: ("m_glazed_faience", green) if z < zg + 0.05 else (brick, btint), walls=(0,), zsplit=[zg + 0.05, z3],
-                  uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
+        with g.paint("tile", base=green, slots=("m_glazed_faience",)):
+            tsh.build(g, lambda k, s, z: ("m_glazed_faience", green) if z < zg + 0.05 else (brick, btint), walls=(0,), zsplit=[zg + 0.05, z3],
+                      uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
         for kind, f in ops:
             g.push(f)
             if kind == "door":
@@ -409,8 +438,13 @@ def build_corner(seed=1893):
     bc = sp + dd * 0.55
     g.push(vg.translate(bc[0], bc[1], z1 - 0.62) @ vg.rot_z(225.0))
     g.box((-0.36, -0.03, -1.1), (0.36, 0.03, -0.08), "m_paint", jit(srgb("#3A2A1E"), rng, 0.04), bevel=True)
-    g.box((-0.31, -0.035, -1.04), (0.31, 0.035, -0.14), "m_paint", jit(srgb("#7A2E22"), rng, 0.05))
-    g.box((-0.12, -0.04, -0.72), (0.12, 0.04, -0.44), "m_brass", mats.BRASS)
+    # the painted sign itself, both faces (2d's pub signs: THE RAILWAY TAVERN first)
+    if not town_signs.board(g, "display_1890", "pubsign", 0, 0.0, -0.034, -1.04, 0.9, w=0.64):
+        g.box((-0.31, -0.035, -1.04), (0.31, 0.035, -0.14), "m_paint", jit(srgb("#7A2E22"), rng, 0.05))
+    else:
+        g.push(vg.rot_z(180))
+        town_signs.board(g, "display_1890", "pubsign", 0, 0.0, -0.034, -1.04, 0.9, w=0.64)
+        g.pop()
     g.pop()
     lp = c + np.array([-1.0, -1.0]) / math.sqrt(2) * (apo + 0.55)
     g.beam((lp[0] + 0.35, lp[1] + 0.35, 3.3), (lp[0], lp[1], 3.3), 0.04, 0.04, "m_iron", ik.IRON, up=Z)

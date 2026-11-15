@@ -72,8 +72,8 @@ MATS = {
     "m_ship_red": (_s(140, 34, 26), 0.50, 0.0),
     "m_ship_oxide": (_s(88, 40, 30), 0.55, 0.0),      # red oxide on old ironwork (cranes)
     "m_ship_grey": (_s(108, 112, 112), 0.55, 0.0),
-    "m_ship_deck": (_s(92, 50, 38), 0.78, 0.0),       # red-brown steel deck paint, walked on
-    "m_ship_green": (_s(38, 70, 48), 0.55, 0.0),      # deck green (hatch coamings, winches)
+    "m_ship_deck": (_s(116, 60, 42), 0.78, 0.0),       # red-brown steel deck paint, walked on
+    "m_ship_green": (_s(50, 90, 60), 0.55, 0.0),      # deck green (hatch coamings, winches)
     "m_ship_blue": (_s(28, 52, 86), 0.50, 0.0),
     "m_ship_yellow": (_s(196, 150, 30), 0.50, 0.0),   # safety yellow (2040, cranes, edges)
     "m_ship_dark": (_s(52, 56, 58), 0.6, 0.0),        # dark grey machinery
@@ -84,6 +84,7 @@ MATS = {
     "m_box_orange": (_s(186, 98, 40), 0.60, 0.0),
     "m_box_white": (_s(200, 198, 190), 0.60, 0.0),
     "m_box_brown": (_s(96, 64, 46), 0.60, 0.0),
+    "m_box_teal": (_s(34, 108, 112), 0.60, 0.0),
     "m_timber_deck": (_s(146, 136, 116), 0.82, 0.0),  # scrubbed pine deck, silver-grey
     "m_timber_tar": (_s(30, 26, 22), 0.62, 0.0),      # tarred planking
     "m_timber_oak": (_s(104, 84, 62), 0.80, 0.0),     # bare oak: rubbing strakes, tillers, gates
@@ -832,9 +833,20 @@ def part_mesh(objs, name):
 
 def export(vid, body, parts, entries, anchors, info, notes, age=0.55, mask_size=None, marks=None, dry=False):
     """Bakes occlusion (and the marks) into the vertex colour, exports each part once and the body with its sidecar."""
+    import contextlib
     import kit
     import surf
     from ttd import wb
+    try:
+        from lib import gpulock
+        turn = gpulock.turn(label=f"ships {vid}")       # every bake of this export in one GPU turn (one child, one wait)
+    except Exception:  # noqa: BLE001
+        turn = contextlib.nullcontext()
+    with turn:
+        return _export(vid, body, parts, entries, anchors, info, notes, age, mask_size, marks, dry, kit, surf, wb)
+
+
+def _export(vid, body, parts, entries, anchors, info, notes, age, mask_size, marks, dry, kit, surf, wb):
     if marks:
         apply_marks([body], marks)
     kit.weather(body, {k: v for k, v in parts.items()}, [], None, strength=0.5, floor=0.5, samples=24)
@@ -844,7 +856,8 @@ def export(vid, body, parts, entries, anchors, info, notes, age=0.55, mask_size=
         kind = next((e["kind"] for e in entries if e["mesh"] == mid), None)
         wb.export_asset(ob, mid, CATEGORY, ground=False, notes=f"moving part of {vid}; its origin is its pivot",
                         extra={"part_of": vid, "age": age, "surfaces": surf.table([m.name for m in ob.data.materials if m])}, vertex_color="ACTIVE",
-                        part_kind=kind or "rotor", wmask_ground_z=None)
+                        part_kind=kind or "rotor", wmask_ground_z=None,
+                        wmask=False if kind in ("cargo", "sail") else None)       # loads and sails: no weathering mask (one GPU turn less each)
     extra = dict(info)
     extra.setdefault("paint_slot", "m_hull_paint")
     names = [m.name for m in body.data.materials if m]
@@ -1103,13 +1116,13 @@ def art_material(slot, image_file):
     return m
 
 
-def decal(origin, u, v, w, h, rect, slot, image_file, name="art"):
+def decal(origin, u, v, w, h, rect, slot, image_file, name="art", depth=0.01):
     """A w x h quad from `origin` (its lower-left as the viewer reads it) along unit vectors u (right) and v (up); faces u x v."""
     o, u, v = Vector(origin), Vector(u).normalized(), Vector(v).normalized()
     V = [o, o + u * w, o + u * w + v * h, o + v * h]
     ob = rs.mesh(name, [tuple(p) for p in V], [(0, 1, 2, 3)], "m_paint_boat_cream", "art", False)
     ob.data.materials[0] = art_material(slot, image_file)
-    DECALS.append(dict(o=o, u=u, v=v, n=u.cross(v).normalized(), w=w, h=h, rect=rect, slot=slot))
+    DECALS.append(dict(o=o, u=u, v=v, n=u.cross(v).normalized(), w=w, h=h, rect=rect, slot=slot, depth=depth))
     return ob
 
 
@@ -1130,7 +1143,7 @@ def decal_uvs(ob):
         c = Vector(poly.center)
         for d in DECALS:
             q = c - d["o"]
-            if abs(q.dot(d["n"])) > 0.01:
+            if abs(q.dot(d["n"])) > d.get("depth", 0.01):
                 continue
             a, b = q.dot(d["u"]) / d["w"], q.dot(d["v"]) / d["h"]
             if not (-0.01 <= a <= 1.01 and -0.01 <= b <= 1.01):
@@ -1278,3 +1291,68 @@ def hull_name(H, job, crop, y_mid, z_mid, w, h, slot="m_hull_paint2", off=0.008,
         if ob is not None:
             out.append(ob)
     return out
+
+
+# ------------------------------------------------------------------ a wheelhouse with depth (frames, door, rails, roof gear)
+
+def wheelhouse(x0, x1, y0, y1, z0, wall=1.0, glass=0.95, wall_slot="m_ship_white", frame="m_ship_white", roof="m_ship_white", roof_lip=0.18, rake=0.12,
+               panes=(4, 3), door_side=1, gear=("light_mast", "horn", "searchlight"), radar=False, name="wh"):
+    """A wheelhouse: a solid lower wall with a moulding and a door (handle, step), the glazing above it set 4 cm back between
+    real mullions, the front screens raked forward at the top by `rake` metres, a roof that overhangs on all sides with a
+    drip rail and a handrail round its edge, and gear on the roof (a light mast with its lantern, a horn, a searchlight,
+    optionally a radar scanner on a post). Front faces -Y. Returns its objects."""
+    o = []
+    zg = z0 + wall
+    zt = zg + glass
+    # the lower wall, a moulding at sill height
+    o.append(box(x0, x1, y0, y1, z0, zg, wall_slot, 0.025, name + "_wall", name, grid=0.6))
+    o.append(box(x0 - 0.03, x1 + 0.03, y0 - 0.03, y1 + 0.03, zg - 0.06, zg, frame, 0.01, name + "_sill", name, grid=0))
+    # the glazing: a dark core set back, mullions and a head rail proud of it; the front screens raked out at the top
+    gx0, gx1, gy0, gy1 = x0 + 0.04, x1 - 0.04, y0 + 0.04, y1 - 0.04
+    V = [(gx0, gy0, zg), (gx1, gy0, zg), (gx1, gy1, zg), (gx0, gy1, zg), (gx0, gy0 - rake, zt), (gx1, gy0 - rake, zt), (gx1, gy1, zt), (gx0, gy1, zt)]
+    F = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    o.append(rs.mesh(name + "_glass", V, F, "glass_ship", name, False))
+    nf, ns = panes
+    for k in range(nf + 1):          # front mullions, following the rake
+        x = x0 + (x1 - x0) * k / nf
+        o.append(rs.tube([(x, y0 - 0.005, zg), (x, y0 - rake - 0.005, zt)], 0.035, frame, 6, name=name + "_mullion", part=name))
+    for side, xs in ((1, x1), (-1, x0)):
+        for k in range(ns + 1):
+            y = y0 + (y1 - y0) * k / ns
+            yt = y - rake * (1 - k / ns)
+            o.append(rs.tube([(xs + side * 0.005, y, zg), (xs + side * 0.005, yt, zt)], 0.035, frame, 6, name=name + "_mullion", part=name))
+    for k in range(nf + 1):
+        x = x0 + (x1 - x0) * k / nf
+        o.append(rs.tube([(x, y1 + 0.005, zg), (x, y1 + 0.005, zt)], 0.035, frame, 6, name=name + "_mullion", part=name))
+    o.append(rs.tube([(x0, y0 - rake, zt), (x1, y0 - rake, zt), (x1, y1, zt), (x0, y1, zt)], 0.045, frame, 6, name=name + "_head", part=name, closed=True))
+    # the door in the side wall: a panel, a handle, a step
+    xd = x1 if door_side > 0 else x0
+    yd0, yd1 = y1 - 0.95, y1 - 0.2
+    o.append(box(xd - 0.03 if door_side > 0 else xd - 0.02, xd + 0.02 if door_side > 0 else xd + 0.03, yd0, yd1, z0 + 0.05, zg - 0.08, frame, 0.008, name + "_door", name, grid=0))
+    o.append(rs.revolve([(0, 0), (0.02, 0), (0.025, 0.03), (0, 0.05)], "X",
+                        (xd + door_side * 0.02, yd0 + 0.12, z0 + 0.6), 8, "m_brass", name + "_handle", name))
+    o.append(box(xd - 0.15 if door_side < 0 else xd, xd if door_side < 0 else xd + 0.15, yd0, yd1, z0 - 0.02, z0 + 0.03, "m_ship_dark", 0.005, name + "_step", name, grid=0))
+    # the roof: an overhang with a drip rail, a handrail round it, gear on top
+    zr = zt + 0.02
+    o.append(box(x0 - roof_lip, x1 + roof_lip, y0 - rake - roof_lip, y1 + roof_lip * 0.6, zr, zr + 0.09, roof, 0.03, name + "_roof", name, grid=0.6))
+    o.append(rs.tube([(x0 - roof_lip, y0 - rake - roof_lip, zr + 0.02), (x1 + roof_lip, y0 - rake - roof_lip, zr + 0.02), (x1 + roof_lip, y1 + roof_lip * 0.6, zr + 0.02),
+                      (x0 - roof_lip, y1 + roof_lip * 0.6, zr + 0.02)], 0.02, "m_ship_dark", 5, name=name + "_drip", part=name, closed=True))
+    zh = zr + 0.09
+    pts = [(x0 - roof_lip + 0.08, y0 - rake - roof_lip + 0.08, zh), (x1 + roof_lip - 0.08, y0 - rake - roof_lip + 0.08, zh), (x1 + roof_lip - 0.08, y1 + roof_lip * 0.6 - 0.08, zh),
+           (x0 - roof_lip + 0.08, y1 + roof_lip * 0.6 - 0.08, zh)]
+    o += rail(pts + [pts[0]], h=0.3, posts=0.7, r=0.014, slot=frame, rows=1, name=name + "_roofrail")
+    xc, yc = (x0 + x1) / 2, (y0 + y1) / 2
+    if "light_mast" in gear:
+        o.append(rs.tube([(xc, y1 - 0.3, zh), (xc, y1 - 0.3, zh + 1.6)], 0.035, frame, 8, name=name + "_lmast", part=name))
+        o.append(box(xc - 0.35, xc + 0.35, y1 - 0.33, y1 - 0.27, zh + 1.2, zh + 1.25, frame, 0.005, name + "_lyard", name, grid=0))
+        for dx in (-0.3, 0.3):
+            o.append(rs.revolve([(0, 0), (0.05, 0), (0.05, 0.12), (0, 0.14)], "Z", (xc + dx, y1 - 0.3, zh + 1.25), 8, "emit_nav_white", name + "_lantern", name))
+    if "horn" in gear:
+        o.append(rs.revolve([(0.0, 0.0), (0.05, 0.0), (0.06, 0.25), (0.12, 0.38), (0.0, 0.38)], "Y", (x0 + 0.3, y0 + 0.2, zh + 0.1), 10, "m_brass", name + "_horn", name))
+    if "searchlight" in gear:
+        o.append(rs.revolve([(0, 0), (0.12, 0), (0.14, 0.18), (0, 0.2)], "Y", (x1 - 0.35, y0 + 0.1, zh + 0.18), 12, "m_ship_dark", name + "_search", name))
+        o.append(box(x1 - 0.4, x1 - 0.3, y0 + 0.15, y0 + 0.25, zh, zh + 0.12, "m_ship_dark", 0.005, name + "_search_post", name, grid=0))
+    if radar:
+        o.append(box(xc - 0.07, xc + 0.07, yc - 0.07, yc + 0.07, zh, zh + 0.7, frame, 0.005, name + "_radar_post", name, grid=0))
+        o.append(box(xc - 0.8, xc + 0.8, yc - 0.06, yc + 0.06, zh + 0.7, zh + 0.82, "m_ship_dark", 0.01, name + "_radar", name, grid=0))
+    return o

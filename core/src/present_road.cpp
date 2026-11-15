@@ -3,6 +3,7 @@
 // (wb/road.h road_fill_geometry) to well under a millimetre per step.
 #include "wb/present/road_pose.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "wb/present/terrain.h"
@@ -424,6 +425,21 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
     }
     const VehicleType* vt = v.type < content.vehicles.size() ? &content.vehicles[v.type] : nullptr;
     const double len = vt != nullptr ? vt->length_mm : v.length_mm;
+    // At a kerbside stop it pulls in to the kerb over the last 12 m and out again over the first 12 m after.
+    {
+        const double width = len > 6500 ? 2.5 : 1.9;
+        const double kerb = std::max(lane, 2 * lane - 0.3 - width / 2);
+        const double moved = (1.0 - alpha) * v.last_move_q / 65536.0;
+        double f = 0;
+        const auto ease = [](double d) {
+            const double x = std::clamp(1.0 - d / 12000.0, 0.0, 1.0);
+            return x * x * (3 - 2 * x);
+        };
+        if (v.kerb_ahead_mm >= 0) f = std::max(f, ease(v.kerb_ahead_mm + moved));
+        if (v.kerb_behind_mm >= 0) f = std::max(f, ease(v.kerb_behind_mm - moved));
+        lane += (kerb - lane) * f;
+        out.lane_m = lane;
+    }
     // A point of the lane `back_mm` behind the front.
     const auto at = [&](double back_mm, RoadLanePoint& p) {
         u32 idx = 0;

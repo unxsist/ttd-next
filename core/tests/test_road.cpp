@@ -915,3 +915,141 @@ WB_TEST(the_node_drag_lays_a_run_a_bend_on_a_big_curve_and_a_diagonal) {
     WB_EXPECT_EQ(curves.size(), 2u);
     WB_MUST(w, pl);
 }
+
+WB_TEST(queues_and_junctions_move_without_jitter) {
+    // The crossroads of crossing_streams_take_turns_at_a_junction, busier: eight buses each way.
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_MUST(w, tool::drag_road(w.map, 30, 2, 30, 30));
+    const u32 south = WB_MUST(w, cmd::build_road_stop(30, 4, kPartBusStop, 0, -2)).id;
+    const u32 north = WB_MUST(w, cmd::build_road_stop(30, 28, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(31, 6, kEdgeW)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, south, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, north, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {w.content->find_vehicle("test_bus")}));
+    for (int k = 0; k < 7; ++k) {
+        WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+        WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    }
+    // Per vehicle: when it last started moving; a start followed by a stop within a second is jitter.
+    std::vector<i32> started(64, -1000), last_speed(64, 0);
+    u32 jitter = 0, stops = 0, arrivals = 0, backwards = 0;
+    std::vector<i64> odo(64, 0);
+    for (int t = 0; t < 30 * 900; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        for (u32 i = 0; i < w.road_vehicles.slot_count() && i < 64; ++i) {
+            if (!w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& v = w.road_vehicles.at(i);
+            if (v.odometer_mm < odo[i]) ++backwards;
+            odo[i] = v.odometer_mm;
+            if (v.state == RoadState::InDepot || v.at_stop) {
+                last_speed[i] = 0;
+                continue;
+            }
+            if (last_speed[i] == 0 && v.speed_q > 0) started[i] = t;
+            if (last_speed[i] > 0 && v.speed_q == 0) {
+                ++stops;
+                if (t - started[i] < 30) ++jitter;
+            }
+            last_speed[i] = v.speed_q;
+        }
+    }
+    std::printf("  14 buses, 15 minutes: %u arrivals, %u stops in the street, %u of them within a second of starting, %u ticks going backwards\n", arrivals, stops,
+                jitter, backwards);
+    WB_EXPECT(arrivals > 40);
+    WB_EXPECT_EQ(backwards, 0u);
+    WB_EXPECT(jitter * 20 <= stops); // at most one stop in twenty comes right after a start
+}
+
+WB_TEST(a_motorway_with_its_corridor_carries_coaches_faster) {
+    auto c = std::make_shared<Content>(*road_content());
+    VehicleType coach = c->vehicles[static_cast<std::size_t>(c->find_vehicle("test_bus"))];
+    coach.id = "test_coach";
+    coach.max_speed_mm_s = 33333; // 120 km/h
+    coach.power_w = 250000;
+    coach.length_mm = 12000;
+    coach.guide_rear_mm = 9000;
+    c->vehicles.push_back(coach);
+    ContentPtr content = c;
+    World w;
+    w.init(content, 192, 48, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 5000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(1955, 100));
+    tool::RoadDragOptions opt;
+    opt.cls = kRoadMotorway;
+    // Not before 1960.
+    const Command early = tool::drag_road(w.map, tool::Node{40, 41}, tool::Node{340, 41}, opt);
+    WB_EXPECT(!w.plan(early).ok() && w.plan(early).problems[0].code == Err::NotOnSale);
+    WB_MUST(w, cmd::set_calendar_date(1990, 100));
+    // Arterials at both ends (tiles 4..19 and 170..187 of row 20), a motorway between them (tiles 20..169).
+    tool::RoadDragOptions art;
+    art.cls = kRoadArterial;
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{8, 41}, tool::Node{40, 41}, art));
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{340, 41}, tool::Node{376, 41}, art));
+    const Command mw = tool::drag_road(w.map, tool::Node{40, 41}, tool::Node{340, 41}, opt);
+    const Plan mp = expect_plan_ok(w, mw, "motorway");
+    std::printf("  motorway: %zu tiles of centre line, %lld\n", mp.items.size(), static_cast<long long>(mp.cost));
+    WB_MUST(w, mw);
+    // Its corridor: two tiles each side, nothing else may be built there; no junction on it.
+    WB_EXPECT(road_is_corridor(w.map.tile(80, 22).road) && road_is_corridor(w.map.tile(80, 18).road) && !road_is_corridor(w.map.tile(80, 23).road));
+    WB_EXPECT(road_is_motorway(w.map.tile(80, 20).road) && road_edges(w.map.tile(80, 20).road) == 10);
+    const Plan cross = w.plan(tool::drag_road(w.map, 80, 10, 80, 30));
+    WB_EXPECT(!cross.ok());
+    bool corridor_said = false;
+    for (const auto& p : cross.problems) corridor_said = corridor_said || p.code == Err::MotorwayInTheWay;
+    WB_EXPECT(corridor_said);
+    // Coaches between stops at both ends: they run the motorway at its speed.
+    const u32 a = WB_MUST(w, cmd::build_road_stop(6, 20, kPartBusStop, 0, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_road_stop(186, 20, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(10, 21, kEdgeS)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_coach")}));
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+    i32 top = 0;
+    u32 arrivals = 0;
+    for (int t = 0; t < 30 * 600; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+            if (w.road_vehicles.alive_at(i)) top = std::max(top, w.road_vehicles.at(i).speed_q);
+    }
+    const double kmh = top / 65536.0 * kTicksPerSecond * 3.6 / 1000.0;
+    std::printf("  coaches: %u arrivals in 10 minutes, top speed %.0f km/h\n", arrivals, kmh);
+    WB_EXPECT(arrivals >= 4);
+    WB_EXPECT(kmh > 112);
+}
+
+WB_TEST(a_motorway_taken_away_takes_its_corridor) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 96, 32, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 5000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(1970, 100));
+    tool::RoadDragOptions opt;
+    opt.cls = kRoadMotorway;
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{20, 33}, tool::Node{160, 33}, opt));
+    u32 corridor = 0;
+    for (i32 y = 0; y < 32; ++y)
+        for (i32 x = 0; x < 96; ++x) corridor += road_is_corridor(w.map.tile(x, y).road) ? 1u : 0u;
+    WB_EXPECT_EQ(corridor, 70u * 4u);
+    // Take away its east half: the corridor there goes, the rest stays.
+    WB_MUST(w, tool::drag_road_remove(w.map, 50, 16, 79, 16));
+    u32 left = 0;
+    for (i32 y = 0; y < 32; ++y)
+        for (i32 x = 0; x < 96; ++x) left += road_is_motorway(w.map.tile(x, y).road) ? 1u : 0u;
+    std::printf("  corridor %u tiles; after taking away the east half, %u motorway tiles left\n", corridor, left);
+    WB_EXPECT(left >= 40u * 5u && left <= 42u * 5u); // (the tile drag leaves a stub at each end of what it takes)
+    WB_EXPECT(w.map.tile(70, 18).road == 0 && w.map.tile(70, 16).road == 0);
+    WB_EXPECT(road_is_corridor(w.map.tile(30, 18).road));
+}

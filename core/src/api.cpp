@@ -7,6 +7,7 @@
 #include "sim_internal.h"
 #include "water_internal.h"
 #include "wb/mapfile.h"
+#include "wb/road.h"
 
 namespace wb {
 
@@ -513,8 +514,25 @@ void Sim::publish_locked() {
         v.at_stop = r.at_stop;
         if (const Line* line = world_.lines.get(r.line); line != nullptr && !line->stops.empty() && r.depot_target == kNoId)
             v.next_station = line->stops[(r.at_stop ? r.next_stop + 1u : r.next_stop) % line->stops.size()].station;
-        v.path = r.path;
-        v.head_idx = r.head_idx;
+        // The steps the screen needs: from one behind its tail to some 100 m ahead (not the whole route).
+        {
+            i64 left = r.length_mm - r.head_off;
+            u32 k0 = r.head_idx;
+            while (left > 0 && k0 > 0) left -= r.path[--k0].len;
+            if (k0 > 0) --k0;
+            u32 k1 = r.head_idx + 1;
+            i64 ahead = r.head_idx < r.path.size() ? r.path[r.head_idx].len - r.head_off : 0;
+            while (k1 < r.path.size() && ahead < 100000) ahead += r.path[k1++].len;
+            if (!r.path.empty()) v.path.assign(r.path.begin() + k0, r.path.begin() + min_of<u32>(k1, static_cast<u32>(r.path.size())));
+            v.head_idx = r.head_idx - k0;
+        }
+        if (r.goal_idx != kNoId && r.goal_idx < r.path.size() && road_step_on_piece(r.path[r.goal_idx]) && !r.at_stop) {
+            i64 d = r.goal_off - (r.goal_idx == r.head_idx ? r.head_off : 0);
+            for (u32 k = r.head_idx; k < r.goal_idx && d < 50000; ++k) d += k == r.head_idx ? r.path[k].len - r.head_off : r.path[k].len;
+            if (r.goal_idx >= r.head_idx && d >= 0 && d < 50000) v.kerb_ahead_mm = static_cast<i32>(d);
+        }
+        if (r.at_stop && !r.path.empty() && road_step_on_piece(r.path[r.head_idx])) v.kerb_ahead_mm = 0;
+        if (r.kerb_odo >= 0 && r.odometer_mm - r.kerb_odo < 50000) v.kerb_behind_mm = static_cast<i32>(r.odometer_mm - r.kerb_odo);
         v.head_off = r.head_off;
         v.last_move_q = r.last_move_q;
         v.speed_q = r.speed_q;

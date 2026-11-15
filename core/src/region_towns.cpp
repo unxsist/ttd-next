@@ -610,7 +610,14 @@ void Gen::build_places() {
                 mark[ti(x, y)] |= kMarkRoad | kMarkTown;
                 ++st_tiles;
             }
-        // Every road tile here: arms to a road neighbour that has an arm back are kept; ones into nothing go.
+        // Every road tile here: arms to a road neighbour that has an arm back are kept, and arms to a node where a road
+        // bridge or a slip road starts or ends (records, with no road tile behind them: roads-core); ones into nothing go.
+        const auto node_goes_on = [&](i32 hx, i32 hy) {
+            if (road_bridge_end_at(cm, hx, hy)) return true;
+            for (const RoadLink& l : cm.road_links)
+                if (l.len_mm > 0 && ((l.ax == hx && l.ay == hy) || (l.bx == hx && l.by == hy))) return true;
+            return false;
+        };
         for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
             for (i32 x = p.x - g.E; x <= p.x + g.E; ++x) {
                 if (!in_map(x, y)) continue;
@@ -622,7 +629,7 @@ void Gen::build_places() {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                     if (!in_map(nx, ny)) continue;
                     const Tile& o = cm.tile(nx, ny);
-                    const bool back = o.road != 0 && (road_edges(o.road) & (1u << ((e + 2) & 3))) != 0;
+                    const bool back = (o.road != 0 && (road_edges(o.road) & (1u << ((e + 2) & 3))) != 0) || node_goes_on(2 * x + kEdgeHx[e], 2 * y + kEdgeHy[e]);
                     if (!back) arms = static_cast<u8>(arms & ~(1u << e));
                 }
                 if (arms != road_edges(t.road)) t.road = make_road(road_class(t.road), arms, road_surface(t.road));

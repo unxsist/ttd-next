@@ -796,18 +796,30 @@ void Gen::farms_and_fields() {
     tick(860);
 
     // ---- Hedgerow standards: an oak (an ash, a field maple) every few tiles along a hedgerow, standing in the
-    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do ----
+    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do. A trimmed
+    // hedge (the downs, the plain) keeps one now and then; a pasture an old oak or two in the open ----
     i64 standards = 0;
     for (i32 y = 1; y < N - 1; ++y)
         for (i32 x = 1; x < N - 1; ++x) {
             Tile& t = m.tile(x, y);
             if (t.forest_density != 0 || t.ground == static_cast<u8>(Ground::ForestFloor) || t.ground == static_cast<u8>(Ground::Water)) continue;
             int edge = -1;
+            bool trimmed = false;
             if (hedge_south(t) == kHedgeRow) edge = kEdgeS;
             else if (hedge_west(t) == kHedgeRow) edge = kEdgeW;
             else if (hedge_diagonal(t) == kHedgeRow) edge = 4;
-            if (edge < 0 || !hedge_tree_at(x, y, edge)) continue;
+            else if (hedge_south(t) == kHedgeTrimmed) { edge = kEdgeS; trimmed = true; }
+            else if (hedge_west(t) == kHedgeTrimmed) { edge = kEdgeW; trimmed = true; }
             const u32 r = h3(x, y, 381);
+            if (edge < 0 || !hedge_tree_at(x, y, edge) || (trimmed && (r >> 12) % 4 != 0)) {
+                // Lone trees in the grass: an old oak left standing in a pasture or meadow, now and then.
+                if (edge < 0 && (t.ground == static_cast<u8>(Ground::Pasture) || t.ground == static_cast<u8>(Ground::Meadow)) && (r >> 8) % 700 == 0) {
+                    t.forest_type = tree(oak, oak);
+                    t.forest_density = static_cast<u8>(40 + r % 20);
+                    ++standards;
+                }
+                continue;
+            }
             t.forest_type = tree(r % 10 < 7 ? oak : (r % 10 < 9 ? lime : beech), oak);
             t.forest_density = static_cast<u8>(55 + r % 30);
             ++standards;

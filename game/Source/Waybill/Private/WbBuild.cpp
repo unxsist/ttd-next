@@ -1213,8 +1213,8 @@ void AWbBuild::ReadKeys()
 	// Engine A: R (the player's "tool.rotate", key 12) turns a station or a depot before it is placed.
 	if (UsesRotateKey() && PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::R) : FKey(EKeys::R)))
 	{
-		if (State.Tool == EWbBuildTool::Platform) { SetBendLate(!State.bBendLate); }
-		else { State.DepotTurn = (State.DepotTurn + 1) & 3; bDirty = true; }
+		State.DepotTurn = (State.DepotTurn + 1) & 3;   // build-lead: a station's own turn too (not the track's shape)
+		bDirty = true;
 	}
 	if (FWbTune::Get().F(TEXT("build.keys"), 1.0f) > 0.5f)
 	{
@@ -1839,9 +1839,29 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			}
 			else
 			{
+				// build-lead: pointed near a line, the platform goes on it: the nearest tile within one that carries straight
+				// track (a click just beside the line put a platform across open land at right angles to it).
+				const auto Straight = [&Map](const FIntPoint& T) { return Map.has_tile(T.X, T.Y) ? ((Map.tile(T.X, T.Y).track | Map.tile(T.X, T.Y).guide) & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) : 0u; };
+				if (Straight(Tile) == 0)
+				{
+					double Best = 1e18;
+					for (int32 OY = -1; OY <= 1; ++OY)
+					{
+						for (int32 OX = -1; OX <= 1; ++OX)
+						{
+							const FIntPoint T = Tile + FIntPoint(OX, OY);
+							if (Straight(T) == 0) { continue; }
+							const double D = FVector2D::DistSquared(FVector2D(State.PointerMap.X, State.PointerMap.Y), FVector2D(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0));
+							if (D < Best) { Best = D; X = T.X; Y = T.Y; }
+						}
+					}
+				}
 				// Along the track that is there, or the guideway over it (rail, the decades: a station up on the guideway).
-				if (Map.has_tile(Tile.X, Tile.Y) && ((Map.tile(Tile.X, Tile.Y).track | Map.tile(Tile.X, Tile.Y).guide) & wb::piece_bit(wb::kPieceNS)) != 0) { Axis = wb::kAxisNS; }
-				if (State.bBendLate) { Axis = Axis == wb::kAxisNS ? wb::kAxisEW : wb::kAxisNS; }   // B turns it a quarter
+				const uint32 There = Map.has_tile(X, Y) ? (Map.tile(X, Y).track | Map.tile(X, Y).guide) : 0u;
+				if ((There & wb::piece_bit(wb::kPieceNS)) != 0) { Axis = wb::kAxisNS; }
+				// On open land R turns it a quarter (its own turn: it shared the track's shape, so "slant first" turned stations
+				// across lines); on a line it always runs along it.
+				if ((There & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) == 0 && (State.DepotTurn & 1) != 0) { Axis = wb::kAxisNS; }
 				(Axis == wb::kAxisEW ? X : Y) -= (Length - 1) / 2;
 			}
 			Data->Command = Sim->Platform(Map, X, Y, Axis, FMath::Clamp(Length, 1, 24));

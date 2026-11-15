@@ -1853,23 +1853,111 @@ def build_printworks_modern(seed=1985):
 
 # ---------------------------------------------------------------- the forest of the 1980s
 
-def tyre(g, at, r, w, rng, axis="x"):
-    """A forestry tyre: a fat dark lathe with a stepped tread shoulder and a rim, its axle along axis."""
+ik.slot("glass_cab", tex=None, tile=1.0, rough=0.06, flat=(0.04, 0.05, 0.06), alpha=0.3)
+
+
+def tyre(g, at, r, w, rng, axis="x", col=None):
+    """A forestry tyre: a fat carcass with rounded shoulders, chevron lugs round the tread, a steel rim in the machine's
+    colour with its bolt circle, mud caked on the lower half. The axle along axis."""
     if axis == "x":
         fr = vg.frame(at, (0, 1, 0), (0, 0, 1), (1, 0, 0))
     else:
         fr = vg.frame(at, (1, 0, 0), (0, 0, 1), (0, 1, 0))
+    rub = jit((0.07, 0.068, 0.064), rng, 0.08)
     g.push(fr)
-    g.lathe([(0.0, -w / 2 + 0.02), (r * 0.55, -w / 2), (r * 0.9, -w / 2 + 0.02), (r, -w / 2 + 0.08), (r, w / 2 - 0.08), (r * 0.9, w / 2 - 0.02),
-             (r * 0.55, w / 2), (0.0, w / 2 - 0.02)], 18, "nosnow_under", jit((0.09, 0.09, 0.085), rng, 0.08))
+    g.lathe([(r * 0.56, -w / 2 + 0.02), (r * 0.8, -w / 2 - 0.02), (r - 0.06, -w / 2 + 0.03), (r - 0.03, -w / 2 + 0.1), (r - 0.03, w / 2 - 0.1),
+             (r - 0.06, w / 2 - 0.03), (r * 0.8, w / 2 + 0.02), (r * 0.56, w / 2 - 0.02)], 20, "nosnow_under", rub, cap_ends=False)
+    rim = jit(col or srgb("#B39A3E"), rng, 0.06)
+    for sgn in (-1, 1):
+        zz = sgn * (w / 2 - 0.03)
+        ring = [(0.0, zz), (r * 0.18, zz), (r * 0.2, zz - sgn * 0.03), (r * 0.56, zz - sgn * 0.03)]
+        g.lathe(ring if sgn < 0 else ring[::-1], 14, "m_paint", tuple(c * 0.75 for c in rim) if False else rim, cap_ends=False)
+        for k in range(8):                                   # wheel nuts
+            a = 2 * math.pi * k / 8
+            g.box((r * 0.26 * math.cos(a) - 0.02, r * 0.26 * math.sin(a) - 0.02, zz - 0.01 if sgn > 0 else zz - 0.03),
+                  (r * 0.26 * math.cos(a) + 0.02, r * 0.26 * math.sin(a) + 0.02, zz + 0.03 if sgn > 0 else zz + 0.01), "m_iron", ik.SOOT)
+    n = 18
+    for k in range(n):                                       # chevron lugs, alternating from each shoulder
+        a = 2 * math.pi * (k + 0.5 * (k % 2)) / n
+        g.push(vg.frame((0, 0, 0), (math.cos(a), math.sin(a), 0), (-math.sin(a), math.cos(a), 0)))
+        side = 1 if k % 2 else -1
+        g.box((r - 0.04, -0.05, (0.02 if side > 0 else -w / 2 + 0.06)), (r + 0.035, 0.05, (w / 2 - 0.06 if side > 0 else -0.02)), "nosnow_under", rub,
+              skip=("x0",))
+        g.pop()
     g.pop()
+    for _ in range(4):                                       # mud on the lower half of the outer face
+        a = rng.uniform(math.pi * 1.15, math.pi * 1.85)
+        o = np.array((1.0, 0.0, 0.0) if axis == "x" else (0.0, 1.0, 0.0)) * (w / 2 + 0.01) * rng.choice((-1, 1))
+        d = np.array((0.0, math.cos(a), math.sin(a)) if axis == "x" else (math.cos(a), 0.0, math.sin(a))) * r * rng.uniform(0.6, 0.9)
+        sz = rng.uniform(0.1, 0.22)
+        g.blob(tuple(np.asarray(at, float) + o + d), (0.06 if axis == "x" else sz, sz if axis == "x" else 0.06, sz * 0.7), "m_matte",
+               jit(srgb("#4A3E30"), rng, 0.1), seed=rng.randrange(9999), detail=0, lump=0.3)
+
+
+def bogie_track(g, x, ya, yb, r, w, rng):
+    """A bogie track: steel plates linked round the two wheels of a bogie (what lets a forwarder float on soft ground):
+    a loop band round both tyres with a cross bar on every plate, rust brown and mud-packed."""
+    R = r + 0.03
+    path = []
+    for t in np.linspace(0, 1, 7):
+        path.append((ya + (yb - ya) * t, -R))
+    for a in np.linspace(-math.pi / 2, math.pi / 2, 8)[1:]:
+        path.append((yb + R * math.cos(a), R * math.sin(a)))
+    for t in np.linspace(1, 0, 7)[1:]:
+        path.append((ya + (yb - ya) * t, R))
+    for a in np.linspace(math.pi / 2, 3 * math.pi / 2, 8)[1:]:
+        path.append((ya + R * math.cos(a), R * math.sin(a)))
+    pts = [(x, py, pz + r) for (py, pz) in path]
+    col = jit(srgb("#4A3A2E"), rng, 0.08)
+    g.sweep([(-0.025, -w / 2 - 0.04), (0.025, -w / 2 - 0.04), (0.025, w / 2 + 0.04), (-0.025, w / 2 + 0.04)], pts + [pts[0]], "m_iron", col, up=(1, 0, 0), caps=False)
+    L = 2 * abs(yb - ya) + 2 * math.pi * R
+    m = int(L / 0.28)
+    for i in range(m):
+        s_ = i * L / m
+        if s_ < abs(yb - ya):
+            py, pz, ny, nz = ya + s_ * np.sign(yb - ya), -R, 0.0, -1.0
+        elif s_ < abs(yb - ya) + math.pi * R:
+            a = -math.pi / 2 + (s_ - abs(yb - ya)) / R
+            py, pz, ny, nz = yb + R * math.cos(a), R * math.sin(a), math.cos(a), math.sin(a)
+        elif s_ < 2 * abs(yb - ya) + math.pi * R:
+            py, pz, ny, nz = yb - (s_ - abs(yb - ya) - math.pi * R) * np.sign(yb - ya), R, 0.0, 1.0
+        else:
+            a = math.pi / 2 + (s_ - 2 * abs(yb - ya) - math.pi * R) / R
+            py, pz, ny, nz = ya + R * math.cos(a), R * math.sin(a), math.cos(a), math.sin(a)
+        c = (x, py + ny * 0.04, pz + nz * 0.04 + r)
+        g.push(vg.frame(c, (1, 0, 0), (0, nz, -ny), (0, ny, nz)))
+        g.box((-w / 2 - 0.05, -0.025, -0.01), (w / 2 + 0.05, 0.025, 0.05), "m_iron", jit(col, rng, 0.1), skip=("z0",))
+        g.pop()
+
+
+def chamfer_box(g, lo, hi, slot, col, ch=0.12):
+    """A body panel box with its four vertical edges cut off (pressed steel, not a block)."""
+    x0, y0, z0 = lo
+    x1, y1, z1 = hi
+    ch = min(ch, (x1 - x0) / 3, (y1 - y0) / 3)
+    out = [(x0 + ch, y0), (x1 - ch, y0), (x1, y0 + ch), (x1, y1 - ch), (x1 - ch, y1), (x0 + ch, y1), (x0, y1 - ch), (x0, y0 + ch)]
+    g.prism(out, z0, z1, slot, col)
+    top = [(x0 + ch + 0.06, y0 + 0.06), (x1 - ch - 0.06, y0 + 0.06), (x1 - 0.06, y0 + ch + 0.06), (x1 - 0.06, y1 - ch - 0.06), (x1 - ch - 0.06, y1 - 0.06),
+           (x0 + ch + 0.06, y1 - 0.06), (x0 + 0.06, y1 - ch - 0.06), (x0 + 0.06, y0 + ch + 0.06)]
+    g.prism(top, z1, z1 + 0.04, slot, tuple(c * 0.92 for c in col), cap_bottom=False)     # a raised lid seam
+
+
+def paint_chips(g, rng, x0, x1, y, z0, z1, n, out=-1):
+    """Chips and scrapes on a body side facing out along y (out = -1 or +1)."""
+    for _ in range(n):
+        x, z = rng.uniform(x0 + 0.1, x1 - 0.1), rng.uniform(z0 + 0.05, z1 - 0.05)
+        w, h = rng.uniform(0.04, 0.2), rng.uniform(0.02, 0.08)
+        yy = y + out * 0.004
+        c = jit(rng.choice([srgb("#3A3430"), srgb("#5A4434"), srgb("#6A5A44")]), rng, 0.1)
+        q = [(x, yy, z), (x + w, yy, z), (x + w, yy, z + h), (x, yy, z + h)]
+        g.add(q if out < 0 else q[::-1], [(0, 1, 2, 3)], "m_matte", c)
 
 
 def machine_cab(g, x0, x1, y0, y1, z0, z1, col, rng):
     """A forestry machine's cab: a steel frame, big glass all round (opaque dark glass), a roof with work lights."""
     dark = srgb("#232322")
     g.box((x0, y0, z0), (x1, y1, z0 + 0.35), "m_paint", col, bevel=True)
-    g.box((x0 + 0.03, y0 + 0.03, z0 + 0.35), (x1 - 0.03, y1 - 0.03, z1 - 0.12), "glass_window", (1, 1, 1))
+    g.box((x0 + 0.03, y0 + 0.03, z0 + 0.35), (x1 - 0.03, y1 - 0.03, z1 - 0.12), "glass_cab", (1, 1, 1))
     for (px, py) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
         g.box((px - 0.05, py - 0.05, z0 + 0.3), (px + 0.05, py + 0.05, z1 - 0.1), "m_paint", dark)
     g.box((x0 - 0.06, y0 - 0.08, z1 - 0.14), (x1 + 0.06, y1 + 0.08, z1), "m_paint", col, bevel=True)
@@ -1920,20 +2008,25 @@ def harvester(g, x, y, z, heading, rng, stem_len=7.0):
     g.push(vg.translate(x, y, z) @ vg.rot_z(heading))
     # rear unit (+Y): engine hood, two big wheels
     for sx in (-1, 1):
-        tyre(g, (sx * 1.15, 2.4, 0.78), 0.78, 0.6, rng)
-    g.box((-1.05, 1.2, 0.75), (1.05, 3.6, 1.9), "m_paint", col, bevel=True)
-    g.box((-0.95, 2.6, 1.9), (0.95, 3.5, 2.25), "m_paint", col, bevel=True)
+        tyre(g, (sx * 1.15, 2.4, 0.78), 0.78, 0.6, rng, col=col)
+    chamfer_box(g, (-1.05, 1.2, 0.75), (1.05, 3.6, 1.9), "m_paint", col)
+    chamfer_box(g, (-0.95, 2.6, 1.9), (0.95, 3.5, 2.21), "m_paint", col, ch=0.1)
     g.box((-0.9, 3.55, 1.0), (0.9, 3.65, 1.8), "m_alu", srgb("#3A3A38"))                        # radiator grille
+    for k in range(7):
+        g.box((-0.85, 3.64, 1.05 + k * 0.1), (0.85, 3.68, 1.09 + k * 0.1), "m_paint", dark)
     g.lathe([(0.06, 2.2), (0.06, 2.9), (0.08, 2.95), (0.0, 2.95)], 8, "m_iron", dark, center=(0.6, 2.2, 0.0))   # exhaust
     g.anchor("smoke_harvester", g.xf((0.6, 2.2, 3.0)))
-    # front unit (-Y): bogies, chassis, cab, crane pillar
+    paint_chips(g, rng, -1.0, 1.0, 1.2, 0.8, 1.85, 14, out=-1)
+    # front unit (-Y): bogies with tracks, chassis, cab, crane pillar
     for wy in (-1.1, -2.6):
         for sx in (-1, 1):
-            tyre(g, (sx * 1.2, wy, 0.66), 0.66, 0.55, rng)
+            tyre(g, (sx * 1.2, wy, 0.66), 0.66, 0.55, rng, col=col)
     for sx in (-1, 1):
-        g.box((sx * 1.2 - 0.18, -2.9, 0.45), (sx * 1.2 + 0.18, -0.8, 0.9), "m_paint", col, bevel=True)      # bogie beams
-    g.box((-0.9, -3.4, 0.8), (0.9, 0.8, 1.6), "m_paint", col, bevel=True)
+        bogie_track(g, sx * 1.2, -2.6, -1.1, 0.66, 0.55, rng)
+        chamfer_box(g, (sx * 1.2 - 0.18, -2.9, 0.45), (sx * 1.2 + 0.18, -0.8, 0.9), "m_paint", col, ch=0.06)      # bogie beams
+    chamfer_box(g, (-0.9, -3.4, 0.8), (0.9, 0.8, 1.6), "m_paint", col)
     g.box((-0.25, 0.7, 0.9), (0.25, 1.3, 1.4), "m_iron", dark)                                   # the articulation
+    paint_chips(g, rng, -0.85, 0.85, -3.4, 0.85, 1.55, 10, out=-1)
     machine_cab(g, -0.9, 0.7, -3.3, -1.6, 1.6, 3.6, col, rng)
     g.lathe([(0.0, 1.6), (0.45, 1.6), (0.38, 2.4), (0.0, 2.4)], 12, "m_paint", col, center=(0.4, -0.8, 0.0))   # the crane pillar
     p0 = np.array([0.4, -0.8, 2.3])
@@ -1944,13 +2037,34 @@ def harvester(g, x, y, z, heading, rng, stem_len=7.0):
     g.beam(p0 + np.array([0.0, 0.0, -0.4]), p1 + np.array([-0.4, 0.5, -0.5]), 0.12, 0.12, "m_zinc", srgb("#9A9C9A"), up=Z)   # rams
     g.beam(p1 + np.array([0.0, 0.0, 0.3]), p2 + np.array([-0.5, 0.6, 0.6]), 0.1, 0.1, "m_zinc", srgb("#9A9C9A"), up=Z)
     machine_details(g, rng, col, (-1.05, 1.05, 1.2, 3.6, 1.9), (-0.9, 0.7, -3.3, -1.6, 1.6, 3.6), [(p0, p1), (p1, p2)])
-    # the head: a box with feed rollers and delimbing knives, holding the stem across it
+    # the head: rotator and link under the boom tip, a frame with two feed-roller arms clasping the stem, curved
+    # delimbing knives top and bottom, the measuring wheel, the saw box with its bar; yellow and black, scuffed bright
     h = p2 + np.array([0.0, 0.0, -0.75])
+    g.lathe([(0.0, 0.42), (0.16, 0.42), (0.16, 0.7), (0.0, 0.7)], 10, "m_iron", dark, center=tuple(h))           # rotator
     g.push(vg.translate(*h) @ vg.rot_z(30))
-    g.box((-0.45, -0.35, -0.5), (0.45, 0.35, 0.5), "m_paint", col, bevel=True)
-    for sx in (-1, 1):
-        g.lathe([(0.0, -0.18), (0.22, -0.18), (0.22, 0.18), (0.0, 0.18)], 10, "m_iron", dark, center=(sx * 0.42, 0.0, -0.4))
-    g.box((-0.06, -0.1, -0.85), (0.06, 0.9, -0.75), "m_zinc", srgb("#8A8C8A"))                   # the saw bar
+    chamfer_box(g, (-0.4, -0.3, -0.45), (0.4, 0.3, 0.42), "m_paint", col, ch=0.1)
+    g.box((-0.42, 0.28, -0.4), (0.42, 0.34, 0.38), "m_paint", dark)
+    for sx in (-1, 1):                                   # feed-roller arms and their rollers
+        g.beam((sx * 0.3, 0.0, 0.0), (sx * 0.62, -0.05, -0.55), 0.14, 0.18, "m_paint", col, up=(0, 1, 0))
+        g.push(vg.frame((sx * 0.6, -0.05, -0.62), (0, 1, 0), (0, 0, 1), (1, 0, 0)))
+        g.lathe([(0.0, -0.17), (0.24, -0.17), (0.26, -0.1), (0.26, 0.1), (0.24, 0.17), (0.0, 0.17)], 14, "m_iron", dark)
+        for k in range(10):                              # the rollers' steel studs
+            a = 2 * math.pi * k / 10
+            g.box((0.25 * math.cos(a) - 0.02, 0.25 * math.sin(a) - 0.02, -0.15), (0.25 * math.cos(a) + 0.02, 0.25 * math.sin(a) + 0.02, 0.15), "m_iron",
+                  srgb("#6A6A66"))
+        g.pop()
+        for zk in (-0.15, -0.85):                        # delimbing knives curling round the stem
+            pts = [(sx * (0.12 + 0.3 * math.sin(t)), 0.05, zk - 0.3 * (1 - math.cos(t))) for t in np.linspace(0, 1.4, 6)]
+            for i in range(5):
+                g.beam(pts[i], pts[i + 1], 0.05, 0.12, "m_iron", srgb("#7A7C7A") if i > 3 else dark, up=(0, 1, 0))
+    g.lathe([(0.0, -0.06), (0.14, -0.06), (0.14, 0.06), (0.0, 0.06)], 10, "m_iron", dark, center=(0.0, 0.32, -0.2))   # measuring wheel
+    g.box((-0.18, -0.28, -0.95), (0.18, 0.2, -0.7), "m_paint", dark)                               # saw box
+    g.box((-0.04, -0.1, -0.92), (0.04, 0.95, -0.86), "m_zinc", srgb("#9A9C9A"))                    # the saw bar
+    chips_n = 8
+    for _ in range(chips_n):                             # bright scuffs where the head works against wood
+        x, z = rng.uniform(-0.38, 0.38), rng.uniform(-0.4, 0.38)
+        g.add([(x, -0.304, z), (x + 0.12, -0.304, z), (x + 0.12, -0.304, z + 0.05), (x, -0.304, z + 0.05)], [(0, 1, 2, 3)], "m_matte",
+              jit(srgb("#8A8A84"), rng, 0.1))
     g.pop()
     d = np.array([math.cos(math.radians(heading + 30)), math.sin(math.radians(heading + 30)), 0.0])
     hw = g.xf(h)
@@ -1966,11 +2080,16 @@ def forwarder(g, x, y, z, heading, rng, loaded=True):
     g.push(vg.translate(x, y, z) @ vg.rot_z(heading))
     for wy in (-3.6, -2.2, 1.2, 2.6):
         for sx in (-1, 1):
-            tyre(g, (sx * 1.2, wy, 0.66), 0.66, 0.55, rng)
+            tyre(g, (sx * 1.2, wy, 0.66), 0.66, 0.55, rng, col=col)
     for (y0_, y1_) in ((-3.9, -1.9), (0.9, 2.9)):
         for sx in (-1, 1):
-            g.box((sx * 1.2 - 0.18, y0_, 0.45), (sx * 1.2 + 0.18, y1_, 0.9), "m_paint", col, bevel=True)
-    g.box((-1.0, -4.6, 0.8), (1.0, -1.2, 1.9), "m_paint", col, bevel=True)                    # engine and front frame
+            chamfer_box(g, (sx * 1.2 - 0.18, y0_, 0.45), (sx * 1.2 + 0.18, y1_, 0.9), "m_paint", col, ch=0.06)
+    for sx in (-1, 1):                                   # tracks on the rear bogies (the loaded end sinks most)
+        bogie_track(g, sx * 1.2, 1.2, 2.6, 0.66, 0.55, rng)
+    chamfer_box(g, (-1.0, -4.6, 0.8), (1.0, -1.2, 1.9), "m_paint", col)                       # engine and front frame
+    paint_chips(g, rng, -0.95, 0.95, -4.6, 0.85, 1.85, 14, out=-1)
+    for k in range(6):
+        g.box((-0.85, -4.78, 1.05 + k * 0.11), (0.85, -4.74, 1.09 + k * 0.11), "m_paint", dark)
     g.box((-0.9, -4.75, 1.0), (0.9, -4.6, 1.75), "m_alu", srgb("#3A3A38"))
     machine_cab(g, -0.95, 0.75, -2.9, -1.3, 1.9, 3.7, col, rng)
     g.lathe([(0.06, 1.9), (0.06, 2.8), (0.08, 2.85), (0.0, 2.85)], 8, "m_iron", dark, center=(-0.75, -4.2, 0.0))

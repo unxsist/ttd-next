@@ -71,13 +71,19 @@ float tSat = Tune4.a, tDebug = Tune5.x, tLaneW = Tune5.y, tWarp = Tune5.z, tFlow
 // does: field borders blend wider and wander off the 8 m tile steps, and neighbouring fields differ less in tone and colour.
 float farF = saturate((px - Tune6.y) / max(Tune6.z, 0.01)) * Tune6.x;
 
+// Level of detail (with perf-gpu, 15 Nov): what is finer than a pixel is not worked out. px is smooth over the screen, so
+// these branches are coherent and cost nothing; past each band the term's average stands in for it.
+bool lod1 = px > 0.6;      // the 0.6 m detail (noise at 0.57 m, the ragged border, garden flecks) is sub-pixel
+bool lod2 = px > 1.5;      // one grass photograph instead of two blended
+bool lod3 = px > 4.0;      // no detail normals or ORM from the photographs; one layer where one covers the pixel
+
 // slow noises everything shares
 float n150 = fn.noise(m / 151.0 + 3.1);
 float n47 = fn.fbm(m / 47.0 + 3.7);
 float n17 = fn.fbm(m / 17.0 + 1.3);
-float n5 = fn.noise(m / 5.3 + 9.0);
-float n2 = fn.noise(m / 1.9 + 21.0);
-float n06 = fn.noise(m / 0.57 + 5.0);
+float n5 = px > 6.0 ? 0.5 : fn.noise(m / 5.3 + 9.0);
+float n2 = px > 2.5 ? 0.5 : fn.noise(m / 1.9 + 21.0);
+float n06 = lod1 ? 0.5 : fn.noise(m / 0.57 + 5.0);
 
 // ================================================================ what is near (true position: built things stay where they are)
 int maxi = int(KindRect.w) - 1;
@@ -108,8 +114,12 @@ if (k0.b > 0.004 && k0.b < 0.996)
 // (long sweeps of a metre over thirty, a little at twelve metres, a ragged few centimetres: AWbGroundCover grows its plants by the same numbers)
 float2 warpLow = float2(fn.noise(m * 0.031), fn.noise(m * 0.031 + 37.0)) - 0.5;
 float2 warpMid = float2(fn.noise(m * 0.085 + 11.0), fn.noise(m * 0.085 + 71.0)) - 0.5;
-float2 warpFine = (float2(fn.noise(m * 0.41 + 5.0), fn.noise(m * 0.41 + 31.0)) - 0.5) * 0.45
-                + (float2(fn.noise(m * 1.7 + 5.0), fn.noise(m * 1.7 + 31.0)) - 0.5) * 0.2;
+float2 warpFine = 0.0;
+if (px < 2.5)
+{
+    warpFine = (float2(fn.noise(m * 0.41 + 5.0), fn.noise(m * 0.41 + 31.0)) - 0.5) * 0.45;
+    if (!lod1) { warpFine += (float2(fn.noise(m * 1.7 + 5.0), fn.noise(m * 1.7 + 31.0)) - 0.5) * 0.2; }
+}
 float2 warp = warpLow * 2.4 + warpMid * 0.9 + warpFine;
 float2 laneWarp = (warpLow * 2.2 + warpMid * 0.5 + warpFine * 0.5) * saturate(1.0 - built * 1.5) * smoothstep(2.0, 6.0, trackD) * tWarp;
 warp *= tWarp * saturate(1.0 - built * 1.5) * smoothstep(0.5, 3.5, barrier) * smoothstep(1.5, 5.0, trackD);
@@ -125,7 +135,7 @@ warp += (warpLow * 7.0 + warpMid * 2.5) * farF;          // far up: no stair-ste
 float outside = saturate(max(max(-m.x, m.x - MapSize), max(-m.y, m.y - MapSize)) / 40.0);
 warp += ((float2(fn.noise(m / 61.0 + 3.0), fn.noise(m / 61.0 + 19.0)) - 0.5) * 38.0 + (float2(fn.noise(m / 19.0 + 7.0), fn.noise(m / 19.0 + 23.0)) - 0.5) * 11.0) * outside;
 float2 t = t0 + warp * float2(1.0, -1.0) * 100.0 * KindRect.z * KindRect.w - 0.5;
-t += (float2(n06, fn.noise(m / 0.57 + 45.0)) - 0.5) * 0.24;            // a little raggedness at every border, built or not
+if (!lod1) { t += (float2(n06, fn.noise(m / 0.57 + 45.0)) - 0.5) * 0.24; }            // a little raggedness at every border, built or not
 int2 ti = int2(floor(t));
 float2 tf = t - floor(t);
 int2 c0 = clamp(ti, 0, maxi), c1 = clamp(ti + 1, 0, maxi);
@@ -197,21 +207,40 @@ float wsum = wGs;
 for (int q2 = 0; q2 < 4; q2++) { lw[q2] = pow(max(lw[q2], 0.0), shp); wsum += lw[q2]; }
 wGs /= wsum;
 for (int q3 = 0; q3 < 4; q3++) { lw[q3] /= wsum; }
+if (lod3)
+{
+    // far up, where one kind covers nine tenths of a pixel, only that one is worked out
+    int best = -1;
+    float mx = wGs;
+    for (int q4 = 0; q4 < 4; q4++) { if (lw[q4] > mx) { mx = lw[q4]; best = q4; } }
+    if (mx > 0.9)
+    {
+        wGs = best < 0 ? 1.0 : 0.0;
+        for (int q5 = 0; q5 < 4; q5++) { lw[q5] = q5 == best ? 1.0 : 0.0; }
+    }
+}
 
 // ================================================================ the photographs everything is made of
 // Grass: the photographed meadow, and the same tile again turned and 2.6 times larger where a soft mask says so (no grid of repeats).
 float2 cvG = COVER[S_GRASS];
 float2 uvG = m / cvG;
 float3 gD = WB_D(uvG, S_GRASS, mdx / cvG, mdy / cvG);
-float2 gNt = WB_N(uvG, S_GRASS, mdx / cvG, mdy / cvG);
-float3 gO = WB_O(uvG, S_GRASS, mdx / cvG, mdy / cvG);
+float2 gNt = 0.0;
+float3 gO = float3(1.0, 0.85, 0.0);
+if (!lod3) { gNt = WB_N(uvG, S_GRASS, mdx / cvG, mdy / cvG); gO = WB_O(uvG, S_GRASS, mdx / cvG, mdy / cvG); }
 float2 bx = float2(0.848, 0.530), by = float2(-0.530, 0.848);
 float2 cvG2 = cvG * 2.6;
 float2 uvG2 = float2(dot(m, bx), dot(m, by)) / cvG2 + 0.37;
 float2 g2x = float2(dot(mdx, bx), dot(mdx, by)) / cvG2, g2y = float2(dot(mdy, bx), dot(mdy, by)) / cvG2;
-float3 gD2 = WB_D(uvG2, S_GRASS, g2x, g2y);
-float2 gN2t = WB_N(uvG2, S_GRASS, g2x, g2y);
-float mix2 = smoothstep(0.40, 0.60, fn.noise(m / 11.0 + 4.0));
+float3 gD2 = gD;
+float2 gN2t = gNt;
+float mix2 = 0.0;
+if (!lod2)
+{
+    gD2 = WB_D(uvG2, S_GRASS, g2x, g2y);
+    gN2t = lod3 ? 0.0 : WB_N(uvG2, S_GRASS, g2x, g2y);
+    mix2 = smoothstep(0.40, 0.60, fn.noise(m / 11.0 + 4.0));
+}
 float3 grassD = lerp(gD, gD2, mix2);
 float2 grassN = lerp(float2(gNt.x, -gNt.y), gN2t.x * bx - gN2t.y * by, mix2);       // map axes (east, north)
 // ... and nine times larger: only its light and dark, the mottle of a real field seen from the air.
@@ -297,7 +326,7 @@ float2 cvU = COVER[S_LUSH];
 float2 uvU = float2(dot(m, ox), dot(m, oy)) / cvU;
 float2 ugx = float2(dot(mdx, ox), dot(mdx, oy)) / cvU, ugy = float2(dot(mdy, ox), dot(mdy, oy)) / cvU;
 float3 luD = WB_D(uvU, S_LUSH, ugx, ugy);
-float2 luNt = WB_N(uvU, S_LUSH, ugx, ugy);
+float2 luNt = lod3 ? 0.0 : WB_N(uvU, S_LUSH, ugx, ugy);
 float2 luN = luNt.x * ox - luNt.y * oy;
 // The large-scale unevenness of everything, from the weathering library (4 m and 11 m, never one size alone); its green channel is puddle shapes.
 float2 xw1 = m / 4.0, xw2 = float2(dot(m, bx), dot(m, by)) / 11.0 + 0.3;
@@ -320,8 +349,11 @@ if (gPasture > 0.01)
     float3 qD = WB_D(m / cvQ + 0.11, S_PASTURE, mdx / cvQ, mdy / cvQ);
     float2 qN = WB_N(m / cvQ + 0.11, S_PASTURE, mdx / cvQ, mdy / cvQ);
     float2 cvQ2 = cvQ * 2.3;
-    float3 qD2 = WB_D(float2(dot(m, ex), dot(m, ey)) / cvQ2, S_PASTURE, float2(dot(mdx, ex), dot(mdx, ey)) / cvQ2, float2(dot(mdy, ex), dot(mdy, ey)) / cvQ2);
-    qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 13.0 + 8.0)));
+    if (!lod2)
+    {
+        float3 qD2 = WB_D(float2(dot(m, ex), dot(m, ey)) / cvQ2, S_PASTURE, float2(dot(mdx, ex), dot(mdx, ey)) / cvQ2, float2(dot(mdy, ex), dot(mdy, ey)) / cvQ2);
+        qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 13.0 + 8.0)));
+    }
     grassD = lerp(grassD, lerp(qD, luD, lushM * 0.35) * float3(0.95, 1.07, 0.90), gPasture);
     grassN = lerp(grassN, float2(qN.x, -qN.y), gPasture);
 }
@@ -332,8 +364,11 @@ if (gMeadow > 0.01)
     float3 qD = WB_D(m / cvQ + 0.43, S_MEADOW, mdx / cvQ, mdy / cvQ);
     float2 qN = WB_N(m / cvQ + 0.43, S_MEADOW, mdx / cvQ, mdy / cvQ);
     float2 cvQ2 = cvQ * 2.3;
-    float3 qD2 = WB_D(float2(dot(m, ox), dot(m, oy)) / cvQ2, S_MEADOW, float2(dot(mdx, ox), dot(mdx, oy)) / cvQ2, float2(dot(mdy, ox), dot(mdy, oy)) / cvQ2);
-    qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 14.0 + 28.0)));
+    if (!lod2)
+    {
+        float3 qD2 = WB_D(float2(dot(m, ox), dot(m, oy)) / cvQ2, S_MEADOW, float2(dot(mdx, ox), dot(mdx, oy)) / cvQ2, float2(dot(mdy, ox), dot(mdy, oy)) / cvQ2);
+        qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 14.0 + 28.0)));
+    }
     grassD = lerp(grassD, lerp(qD, luD, lushM * 0.3), gMeadow * flowering);
     grassN = lerp(grassN, float2(qN.x, -qN.y), gMeadow * flowering);
 }
@@ -427,7 +462,7 @@ if (gGarden > 0.01)
         float border = 1.0 - smoothstep(0.7, 1.1, min(min(pf.x, 5.0 - pf.x), min(pf.y, 3.5 - pf.y)) + (n06 - 0.5) * 0.3);
         float3 leaf = lerp(bed, gCol * float3(0.70, 0.85, 0.62), 0.75);
         float pk = fn.hash(floor(m * 6.5) + 3.0 + gh * 17.0);
-        float fleck = step(0.70, pk) * smoothstep(0.45, 0.7, fn.noise(m * 1.7 + gh * 31.0));
+        float fleck = lod1 ? 0.15 : step(0.70, pk) * smoothstep(0.45, 0.7, fn.noise(m * 1.7 + gh * 31.0));
         float pc = fn.hash(gc + floor(pk * 3.0) + 41.0) * 5.0;
         float3 fc = pc < 1.0 ? float3(0.42, 0.06, 0.05) : pc < 2.0 ? float3(0.55, 0.42, 0.06) : pc < 3.0 ? float3(0.52, 0.24, 0.32)
                   : pc < 4.0 ? float3(0.55, 0.53, 0.48) : float3(0.24, 0.12, 0.34);

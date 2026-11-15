@@ -432,7 +432,7 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		const float ChimneyGap = T.F(TEXT("steam.chimney_gap"), 0.5f);
 		for (FChimney& Ch : Chimneys)
 		{
-			Ch.Clock += Dt * Ch.Strength;
+			Ch.Clock += Dt * Ch.Strength * Ch.Damp;   // modes (engine C): Damp, a failing works
 			// >>> rail (industries): a works' stack and a steam vent
 			if (Ch.Kind == 1)
 			{

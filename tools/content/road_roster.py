@@ -14,7 +14,9 @@ def axles(d):
     L = d["length"]
     return int(round((L / 2 + ys[0]) * 1000)), int(round((L / 2 + ys[-1]) * 1000)), int(round(L * 1000))
 
-def landed(aid): return os.path.exists(f"art/export/roadveh/{aid}.json")
+# Bodies landed but not yet imported into the build being made wait (tools/content/fleet_hold.txt, see fleet_rows.py).
+HOLD = {l.split("#")[0].strip() for l in open("tools/content/fleet_hold.txt")} - {""} if os.path.exists("tools/content/fleet_hold.txt") else set()
+def landed(aid): return os.path.exists(f"art/export/roadveh/{aid}.json") and aid not in HOLD
 
 # Own names (never real makers'). km/h -> mm/s.
 def mms(kmh): return int(round(kmh * 1000 / 3.6))

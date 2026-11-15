@@ -3716,7 +3716,33 @@ void AWbBuild::DrawTwin(const FPlanData& D, double RailW)
 	const double Px = MetresPerPixel();
 	const double Shoulder = FMath::Max(1.7, Px * 9.0), Gauge = FMath::Max(0.7175, Px * 2.6), RailT = FMath::Max(0.12, Px * 1.3), EW = FMath::Clamp(Px * 2.2, 0.10, 4.0);
 	const FVector Up(0, 0, 1);
-	for (int32 i = D.LineItems; i < D.LineItems + D.TwinItems && i < int32(P.items.size()); ++i)
+	// Its bridges in their kit, as the first line's are (runs of bridge items at one level, in the drag's order).
+	TSet<int32> KitItems;
+	const int32 End = FMath::Min(D.LineItems + D.TwinItems, int32(P.items.size()));
+	if (FWbTune::Get().F(TEXT("build.preview_kits"), 1.0f) > 0.5f)
+	{
+		const FWbSite Site = FWbSite::Of(Terrain);
+		for (int32 i = D.LineItems; i < End; )
+		{
+			const wb::PlanItem& First = P.items[size_t(i)];
+			if (First.what != wb::PlanWhat::Track || First.layer != wb::kLayerBridge) { ++i; continue; }
+			int32 e = i;
+			while (e + 1 < End && P.items[size_t(e + 1)].layer == wb::kLayerBridge && P.items[size_t(e + 1)].level == First.level && P.items[size_t(e + 1)].what == wb::PlanWhat::Track) { ++e; }
+			wb::present::StructureRun Run;
+			Run.layer = wb::kLayerBridge;
+			Run.axis = First.piece == wb::kPieceNS ? wb::kAxisNS : wb::kAxisEW;
+			Run.x = First.x; Run.y = First.y;
+			bool bBad = false;
+			for (int32 j = i; j <= e; ++j) { Run.x = FMath::Min<int32>(Run.x, P.items[size_t(j)].x); Run.y = FMath::Min<int32>(Run.y, P.items[size_t(j)].y); bBad |= P.items[size_t(j)].bad; }
+			Run.tiles = e - i + 1;
+			Run.level = First.level;
+			bool bAny = false;
+			for (const FWbBridgePlan::FPiece& Piece : WbBridge::Plan(Run, Site).Pieces) { bAny |= PreviewPiece(Piece.Id, Piece.Frame, bBad ? Faded(ColBad, 0.45f) : Faded(ColDeck, 0.5f)); }
+			if (bAny) { for (int32 j = i; j <= e; ++j) { KitItems.Add(j); } }
+			i = e + 1;
+		}
+	}
+	for (int32 i = D.LineItems; i < End; ++i)
 	{
 		const wb::PlanItem& It = P.items[size_t(i)];
 		if (It.what != wb::PlanWhat::Track || It.piece >= wb::kPieceCount || It.action == wb::PlanAction::Remove) { continue; }
@@ -3732,7 +3758,7 @@ void AWbBuild::DrawTwin(const FPlanData& D, double RailW)
 			Slab(FVector(M.X, M.Y, (Terrain ? Terrain->HeightAt(M.X, M.Y) : M.Z) + 0.2), Along, Side, Along.Size(), 6.4, 0.05, It.bad ? Faded(ColBad, 0.4f) : ColBore);
 			continue;
 		}
-		if (It.layer == wb::kLayerBridge) { Slab((A + B) * 0.5 - Up * 0.6, Along, Side, Along.Size(), 5.4, 1.2, It.bad ? Faded(ColBad, 0.6f) : Shaded(ColDeck, Side)); }
+		if (It.layer == wb::kLayerBridge && !KitItems.Contains(i)) { Slab((A + B) * 0.5 - Up * 0.6, Along, Side, Along.Size(), 5.4, 1.2, It.bad ? Faded(ColBad, 0.6f) : Shaded(ColDeck, Side)); }
 		Slab((A + B) * 0.5 + Up * 0.2, Along, Side, Along.Size(), Shoulder * 2.0, 0.4, It.bad ? Faded(ColBad, 0.55f) : Shaded(ColBallastFill, FVector::CrossProduct(Along, Side)));
 		for (int32 S = -1; S <= 1; S += 2)
 		{

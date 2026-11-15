@@ -7,6 +7,7 @@
 // is ever modified.
 #pragma once
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -263,7 +264,11 @@ public:
 
     // ---- From any thread ----
     void submit(const Command& c);              // applies at the start of the next tick (or on c.tick if later)
-    CmdResult validate(const Command& c) const; // cost or the reason for failure; waits while a step is running
+    // Both work on a copy of the world taken when the world lock was free (docs/core/api.md 25.5): they
+    // never wait for a tick. The copy is refreshed when the track, land or names changed, or half a
+    // second of game time has passed, so money and trains' reservations may be that old. submit()
+    // checks the command again on the real world when it runs.
+    CmdResult validate(const Command& c) const; // cost or the reason for failure
     Plan plan(const Command& c) const;          // the full plan: items to draw, price by kind, every problem
     std::shared_ptr<const Snapshot> snapshot() const;
     void drain_events(std::vector<Event>& out); // appends everything that happened since the last call
@@ -283,10 +288,14 @@ public:
 
 private:
     void publish_locked();
+    std::shared_ptr<const World> plan_world() const; // the copy plan() and validate() read
 
     ContentPtr content_;
     World world_;
     mutable std::mutex world_mutex_; // held while world_ is stepped or read
+    mutable std::mutex plan_mutex_;  // guards plan_world_; held while a plan is made on it
+    mutable std::shared_ptr<const World> plan_world_;
+    mutable std::atomic<bool> plan_dirty_{true}; // the world was loaded or changed directly: copy it afresh
     mutable std::mutex out_mutex_;   // guards the fields below
     std::shared_ptr<const Snapshot> snapshot_;
     std::shared_ptr<const MapSnapshot> map_snapshot_;

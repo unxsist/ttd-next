@@ -17,51 +17,25 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 41728,
+ "tris": 39614,
  "materials": [
   "m_box_blue",
-  "m_box_brown",
+  "m_box_white",
   "m_box_orange",
   "m_box_red",
-  "m_iron",
-  "m_box_green",
   "m_box_grey",
-  "m_box_white"
+  "m_box_art",
+  "m_box_green",
+  "m_iron",
+  "m_box_brown",
+  "m_box_teal"
  ],
  "vertex_color": true,
- "textures": 0,
- "bytes": 4334480,
+ "textures": 1,
+ "bytes": 5898820,
  "problems": [],
  "notes": "moving part of ship_container_1975_a; its origin is its pivot",
  "part_kind": "cargo",
- "wmask": {
-  "file": "ship_container_1975_a_boxes_wmask.png",
-  "size": 1024,
-  "uv": "wmask",
-  "uv_index": 1,
-  "px_per_m": 6.6,
-  "coverage": 0.642,
-  "area_m2": 15423.13,
-  "borrowed_faces": 7184,
-  "seconds": 12.5,
-  "device": "GPU",
-  "version": 9,
-  "run_max_m": 2.5,
-  "sky_dist_m": 12.0,
-  "spin": false,
-  "channels": {
-   "r": "grime",
-   "g": "edge",
-   "b": "runoff = 1 - distance / run_max_m",
-   "a": "sky (0 sheltered, 1 open)"
-  },
-  "mean": [
-   0.631,
-   0.017,
-   0.075,
-   0.21
-  ]
- },
  "part_of": "ship_container_1975_a",
  "age": 0.55,
  "surfaces": {
@@ -77,7 +51,7 @@
    "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_box_brown": {
+  "m_box_white": {
    "texture": "container_side",
    "library": "ships",
    "covers_m": [
@@ -113,16 +87,16 @@
    "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_iron": {
-   "texture": "paint_enamel_worn",
-   "library": "rolling",
+  "m_box_grey": {
+   "texture": "container_side",
+   "library": "ships",
    "covers_m": [
-    1.0,
-    1.0
+    2.0,
+    2.0
    ],
-   "albedo_gain": 0.55,
+   "albedo_gain": 0.3,
    "normal_strength": 0.35,
-   "roughness_spread": 1.2,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_green": {
@@ -137,19 +111,19 @@
    "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_box_grey": {
-   "texture": "container_side",
-   "library": "ships",
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
    "covers_m": [
-    2.0,
-    2.0
+    1.0,
+    1.0
    ],
-   "albedo_gain": 0.3,
+   "albedo_gain": 0.55,
    "normal_strength": 0.35,
-   "roughness_spread": 0.6,
+   "roughness_spread": 1.2,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_box_white": {
+  "m_box_brown": {
    "texture": "container_side",
    "library": "ships",
    "covers_m": [

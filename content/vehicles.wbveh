@@ -2567,14 +2567,14 @@ vehicle lorry_1972_coal
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_tipper_trailer 8693 4133
+  length 11580
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity coal 22
@@ -2593,14 +2593,14 @@ vehicle lorry_1972_grain
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_bulk_trailer 9293 4133
+  length 12180
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity grain 22
@@ -2619,14 +2619,14 @@ vehicle lorry_1972_pulp
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_bulk_trailer 9293 4133
+  length 12180
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity pulp 22
@@ -2645,14 +2645,14 @@ vehicle lorry_1972_iron_ore
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_tipper_trailer 8693 4133
+  length 11580
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity iron_ore 22
@@ -2671,14 +2671,14 @@ vehicle lorry_1972_flour
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_a_trailer 10015 4133
+  length 13140
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity flour 22
@@ -2697,14 +2697,14 @@ vehicle lorry_1972_planks
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_flat_trailer 10055 4133
+  length 12960
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity planks 22
@@ -2723,14 +2723,14 @@ vehicle lorry_1972_paper
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_a_trailer 10015 4133
+  length 13140
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity paper 22
@@ -2749,14 +2749,14 @@ vehicle lorry_1972_steel
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_flat_trailer 10055 4133
+  length 12960
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity steel 22
@@ -2775,14 +2775,14 @@ vehicle lorry_1972_goods
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_a_trailer 10015 4133
+  length 13140
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity goods 22
@@ -2801,14 +2801,14 @@ vehicle lorry_1972_oil
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_tanker_trailer 10000 4133
+  length 12933
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity oil 22
@@ -2827,14 +2827,14 @@ vehicle lorry_1972_fuel
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_tanker_trailer 10000 4133
+  length 12933
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity fuel 22
@@ -2853,14 +2853,14 @@ vehicle lorry_1972_wood
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4080
-  length 13087
+  trailer lorry_1972_artic_timber_trailer 9855 4133
+  length 12860
   mass 32000
   power 220000
   tractive 90000
   max_speed 22222
   brake 1800
-  guide 880 4080
+  guide 933 4133
   price 8500
   running_cost 950
   capacity wood 22
@@ -2878,14 +2878,14 @@ vehicle lorry_2000_coal
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_tipper_trailer 10293 4812
-  length 13559
+  trailer lorry_2000_artic_tipper_trailer 10293 4873
+  length 13620
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity coal 30
@@ -2903,14 +2903,14 @@ vehicle lorry_2000_grain
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_bulk_trailer 10893 4812
-  length 14158
+  trailer lorry_2000_artic_bulk_trailer 10893 4873
+  length 14219
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity grain 30
@@ -2928,14 +2928,14 @@ vehicle lorry_2000_pulp
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_bulk_trailer 10893 4812
-  length 14158
+  trailer lorry_2000_artic_bulk_trailer 10893 4873
+  length 14219
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity pulp 30
@@ -2953,14 +2953,14 @@ vehicle lorry_2000_iron_ore
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_tipper_trailer 10293 4812
-  length 13559
+  trailer lorry_2000_artic_tipper_trailer 10293 4873
+  length 13620
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity iron_ore 30
@@ -2978,14 +2978,14 @@ vehicle lorry_2000_flour
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_a_trailer 13980 4812
-  length 17002
+  trailer lorry_2000_artic_a_trailer 13980 4873
+  length 17063
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity flour 30
@@ -3003,14 +3003,14 @@ vehicle lorry_2000_planks
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_flat_trailer 13655 4812
-  length 16940
+  trailer lorry_2000_artic_flat_trailer 13655 4873
+  length 17001
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity planks 30
@@ -3028,14 +3028,14 @@ vehicle lorry_2000_paper
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_a_trailer 13980 4812
-  length 17002
+  trailer lorry_2000_artic_a_trailer 13980 4873
+  length 17063
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity paper 30
@@ -3053,14 +3053,14 @@ vehicle lorry_2000_steel
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_flat_trailer 13655 4812
-  length 16940
+  trailer lorry_2000_artic_flat_trailer 13655 4873
+  length 17001
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity steel 30
@@ -3078,14 +3078,14 @@ vehicle lorry_2000_goods
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_a_trailer 13980 4812
-  length 17002
+  trailer lorry_2000_artic_a_trailer 13980 4873
+  length 17063
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity goods 30
@@ -3103,14 +3103,14 @@ vehicle lorry_2000_oil
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_tanker_trailer 12200 4812
-  length 15512
+  trailer lorry_2000_artic_tanker_trailer 12200 4873
+  length 15573
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity oil 30
@@ -3128,14 +3128,14 @@ vehicle lorry_2000_fuel
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_tanker_trailer 12200 4812
-  length 15512
+  trailer lorry_2000_artic_tanker_trailer 12200 4873
+  length 15573
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity fuel 30
@@ -3153,14 +3153,14 @@ vehicle lorry_2000_wood
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_timber_trailer 12855 4812
-  length 16239
+  trailer lorry_2000_artic_timber_trailer 12855 4873
+  length 16300
   mass 40000
   power 330000
   tractive 120000
   max_speed 25000
   brake 2200
-  guide 1112 4812
+  guide 1173 4873
   price 11000
   running_cost 1150
   capacity wood 30
@@ -4288,5 +4288,197 @@ vehicle collier_planks
   years 1860 1935
   life 35
   asset ship_collier_1860_a
+end
+
+vehicle bulk1960_coal
+  name "Bulk coaster (coal)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity coal 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_grain
+  name "Bulk coaster (grain)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity grain 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_iron_ore
+  name "Bulk coaster (ore)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity iron_ore 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_pulp
+  name "Bulk coaster (pulp)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity pulp 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_wood
+  name "Bulk coaster (wood)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity wood 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_planks
+  name "Bulk coaster (planks)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity planks 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_flour
+  name "Bulk coaster (flour)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity flour 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_goods
+  name "Bulk coaster (goods)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity goods 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_paper
+  name "Bulk coaster (paper)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity paper 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle bulk1960_steel
+  name "Bulk coaster (steel)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4200
+  capacity steel 1500
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_a
+end
+
+vehicle tanker1960_oil
+  name "Product tanker (oil)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4000
+  capacity oil 1400
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_tank_a
+end
+
+vehicle tanker1960_fuel
+  name "Product tanker (fuel)"
+  duty freight_water
+  mode water
+  waters river
+  length 72000
+  beam 11200
+  max_speed 6111
+  price 26000
+  running_cost 4000
+  capacity fuel 1400
+  years 1960 2040
+  life 35
+  asset ship_bulk_1960_tank_a
 end
 # ---- end fleet ----

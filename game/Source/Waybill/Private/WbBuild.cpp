@@ -1078,6 +1078,15 @@ void AWbBuild::Undo()
 	StartLaying(Data);
 }
 
+bool AWbBuild::SupportsTool(const FString& Id) const
+{
+	// The railway's tools, and the shared ones. Road, water and air join this list as their world side lands
+	// (each needs its core's commands on main first).
+	static const TCHAR* Known[] = { TEXT("track"), TEXT("station"), TEXT("depot"), TEXT("signals"), TEXT("upgrade"), TEXT("guideway"), TEXT("land"), TEXT("remove") };
+	for (const TCHAR* K : Known) { if (Id == K) { return true; } }
+	return false;
+}
+
 bool AWbBuild::GetFocus(FVector& OutMap) const
 {
 	// The train whose window is in front, then the plan in hand, then the last thing built.

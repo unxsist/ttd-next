@@ -164,6 +164,11 @@ public:
 	void Undo();
 	/** Engine A: the pieces laid or lifted since the last call (the sound plays one per piece, with its delay). */
 	bool TakeLayEvents(TArray<FWbLayEvent>& Out) { Out = MoveTemp(LayEvents); LayEvents.Reset(); return Out.Num() > 0; }
+	/**
+	 * Engine A: whether this build's world side can use a tool of the interface's bar (its id: "track", "station", "road",
+	 * "road.stop", "water.canal", "air.airport", ...). The bar dims the tools it says no to. Asked every 30 frames.
+	 */
+	bool SupportsTool(const FString& Id) const;
 	/** Engine A: where the camera's focus key (G) goes: the plan in hand, else the last thing built. */
 	bool GetFocus(FVector& OutMap) const;
 

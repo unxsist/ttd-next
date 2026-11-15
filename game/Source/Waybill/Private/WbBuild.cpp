@@ -1712,6 +1712,15 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 					}
 				}
 			}
+			// build-core's pick (docs/core/api.md 25.10) wins: measured to the drawn line, curves' arcs included, never points.
+			const wb::tool::SignalPick Pick = Sim->SignalAt(Map, PointerMmX, PointerMmY, State.bSignalBoth);
+			if (Pick.ok)
+			{
+				SigTile = FIntPoint(Pick.item.x, Pick.item.y);
+				SigPiece = Pick.item.piece;
+				SigLayer = Pick.item.layer;
+				SigDir = int32(wb::ref_dir(Pick.ref));
+			}
 			Key = FIntPoint(int32(Map.tile_index(SigTile.X, SigTile.Y)), 100 + (SigPiece + 1) * 8 + SigLayer * 2 + SigDir);
 		}
 	}
@@ -1975,10 +1984,17 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		}
 		else if (State.Tool == EWbBuildTool::Signal && Key.X >= 1000000)
 		{
-			wb::tool::Node From;
-			From.hx = StartNode.X;
-			From.hy = StartNode.Y;
-			Data->Command = Sim->SignalsAlong(Map, From, Node, FMath::Max(State.SignalSpacing, 1), State.bSignalBoth);
+			// A row along the track itself between where the drag began and the pointer (build-core 25.10), else the old way.
+			const wb::tool::SignalPick From = Sim->SignalAt(Map, FMath::RoundToInt32(PressMap.X * 1000.0), FMath::RoundToInt32(PressMap.Y * 1000.0), State.bSignalBoth);
+			const wb::tool::SignalPick To = Sim->SignalAt(Map, PointerMmX, PointerMmY, State.bSignalBoth);
+			if (From.ok && To.ok) { Data->Command = Sim->SignalsBetween(Map, From, To, FMath::Max(State.SignalSpacing, 1), State.bSignalBoth); }
+			if (!From.ok || !To.ok || Data->Command.type == wb::CmdType::Nop)
+			{
+				wb::tool::Node FromNode;
+				FromNode.hx = StartNode.X;
+				FromNode.hy = StartNode.Y;
+				Data->Command = Sim->SignalsAlong(Map, FromNode, Node, FMath::Max(State.SignalSpacing, 1), State.bSignalBoth);
+			}
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::Signal && SigPiece >= 0)
@@ -2249,7 +2265,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	case EWbBuildTool::Lock: State.Hint = State.bOk ? TEXT("Click to build the lock") : TEXT("A lock goes where a canal or river changes level"); break;
 	case EWbBuildTool::Quay: State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to build the quay") : TEXT("The quay cannot stand here")) : TEXT("Press on the shore and drag along it for the quay's length"); break;
 	case EWbBuildTool::Shipyard: State.Hint = State.bOk ? TEXT("Click to build the shipyard") : TEXT("A shipyard opens onto the water beside it"); break;
-	case EWbBuildTool::Airport: State.Hint = State.bOk ? TEXT("Click to build the airport (R turns it)") : TEXT("The airport cannot stand here"); break;
+	case EWbBuildTool::Airport: State.Hint = State.bOk ? TEXT("Click to build the airport (T turns it)") : TEXT("The airport cannot stand here"); break;
 	default: State.Hint.Reset(); break;
 	}
 

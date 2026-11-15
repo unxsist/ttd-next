@@ -184,7 +184,7 @@
   "coverage": 0.559,
   "area_m2": 689.94,
   "borrowed_faces": 11320,
-  "seconds": 9.3,
+  "seconds": 14.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -212,7 +212,7 @@
  "paint_slot": "m_air_livery",
  "paint_slot2": "m_air_livery2",
  "runway": "paved",
- "runway_tiles": 110,
+ "runway_tiles": 100,
  "engines": 2,
  "height": 9.68,
  "bounds_note": "z = 0 is the ground under the wheels, gear down",
@@ -236,8 +236,8 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.35,
-   "normal_strength": 0.06,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
    "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -248,9 +248,9 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.35,
-   "normal_strength": 0.08,
-   "roughness_spread": 0.6,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_livery2": {
@@ -260,9 +260,9 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.4,
-   "normal_strength": 0.08,
-   "roughness_spread": 0.6,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_paint_dark": {
@@ -435,7 +435,7 @@
     0.6939,
     0.7157
    ],
-   "roughness": 0.13,
+   "roughness": 0.22,
    "metallic": 1.0
   },
   "m_air_paint_black": {

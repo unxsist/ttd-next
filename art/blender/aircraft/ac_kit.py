@@ -1280,11 +1280,11 @@ def _logo(era, kind):
     return load_mask(path, cols=spec.get("cols", 260), crop=spec.get("crop"), thr=spec.get("thr", 0.5), invert=spec.get("invert", False))
 
 
-def company_title(fus, era, y0, y1, z0, h, seed=1, slot="m_air_livery"):
+def company_title(fus, era, y0, y1, z0, h, seed=1, slot="m_air_livery", off=0.006):
     """The airline's wordmark (traced from its GPT-image decal sheet when there is one), else block capitals."""
     m = _logo(era, "word")
     if m is not None:
-        return fus_decal(fus, m, y0, y1, z0, h, slot=slot, name="title")
+        return fus_decal(fus, m, y0, y1, z0, h, slot=slot, name="title", off=off)
     return fus_titles(fus, y0, y1, z0, h, slot=slot, seed=seed, text=COMPANY[era])
 
 

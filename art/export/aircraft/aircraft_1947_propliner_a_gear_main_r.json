@@ -1,0 +1,78 @@
+{
+ "id": "aircraft_1947_propliner_a_gear_main_r",
+ "category": "aircraft",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.45,
+   -0.52,
+   -2.4194
+  ],
+  "max": [
+   0.45,
+   0.9961,
+   0.0852
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1548,
+ "materials": [
+  "nosnow_air_gear",
+  "nosnow_air_chrome",
+  "m_air_alu_polished",
+  "nosnow_tyre",
+  "nosnow_air_wheel"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 120332,
+ "problems": [],
+ "notes": "moving part of aircraft_1947_propliner_a: folds forward into the inner nacelle; origin at its pivot",
+ "part_kind": "gear",
+ "wmask": {
+  "file": "aircraft_1947_propliner_a_gear_main_r_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 52.0,
+  "coverage": 0.542,
+  "area_m2": 13.15,
+  "borrowed_faces": 0,
+  "seconds": 5.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.281,
+   0.125,
+   0.29,
+   0.517
+  ]
+ },
+ "part_of": "aircraft_1947_propliner_a",
+ "surfaces": {
+  "m_air_alu_polished": {
+   "texture": "alu_skin_weathered",
+   "library": "aircraft",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.05,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.55
+}

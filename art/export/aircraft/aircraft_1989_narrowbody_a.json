@@ -172,7 +172,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4184568,
+ "bytes": 4184564,
  "problems": [],
  "notes": "Single-aisle twin of the late 1980s (the Kite): 3.95 m fuselage, 25-degree wing with blended winglets, two high-bypass fans under the wing. The company primary owns the crown, fin, winglets and fan cowls; the secondary edges the crown and tips the fin. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -184,7 +184,7 @@
   "coverage": 0.551,
   "area_m2": 1117.46,
   "borrowed_faces": 13358,
-  "seconds": 7.4,
+  "seconds": 21.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -236,8 +236,8 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.35,
-   "normal_strength": 0.06,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
    "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -248,9 +248,9 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.35,
-   "normal_strength": 0.08,
-   "roughness_spread": 0.6,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_livery2": {
@@ -260,9 +260,9 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.4,
-   "normal_strength": 0.08,
-   "roughness_spread": 0.6,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_paint_dark": {
@@ -435,7 +435,7 @@
     0.6939,
     0.7157
    ],
-   "roughness": 0.13,
+   "roughness": 0.22,
    "metallic": 1.0
   },
   "m_air_paint_black": {

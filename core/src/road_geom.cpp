@@ -205,6 +205,42 @@ i32 road_bridge_from(const Map& map, i32 hx, i32 hy, u32 heading, bool* from_b) 
     return -1;
 }
 
+void Map::rebuild_road_links() {
+    road_link_starts.clear();
+    for (std::size_t i = 0; i < road_links.size(); ++i) {
+        const RoadLink& l = road_links[i];
+        if (l.len_mm <= 0) continue; // taken away (its index stays)
+        road_link_starts.push_back({(static_cast<u32>(l.ay & 0xFFFF) << 16) | static_cast<u32>(l.ax & 0xFFFF), static_cast<u32>(i)});
+    }
+    std::sort(road_link_starts.begin(), road_link_starts.end());
+}
+
+i32 road_link_from(const Map& map, i32 hx, i32 hy, u32 heading) {
+    const u32 key = (static_cast<u32>(hy & 0xFFFF) << 16) | static_cast<u32>(hx & 0xFFFF);
+    for (auto it = std::lower_bound(map.road_link_starts.begin(), map.road_link_starts.end(), std::pair<u32, u32>{key, 0u});
+         it != map.road_link_starts.end() && it->first == key; ++it)
+        if (map.road_links[it->second].heading == (heading & 7u)) return static_cast<i32>(it->second);
+    return -1;
+}
+
+i32 road_link_len_mm(const RoadLink& l) {
+    // The lane eases sideways by D over the run L as D (3 t^2 - 2 t^3); 16 chords, whole millimetres.
+    constexpr i64 kUx[8] = {0, 707107, 1000000, 707107, 0, -707107, -1000000, -707107};
+    constexpr i64 kUy[8] = {1000000, 707107, 0, -707107, -1000000, -707107, 0, 707107};
+    const i64 dx = static_cast<i64>(l.bx - l.ax) * kHalfTileMm, dy = static_cast<i64>(l.by - l.ay) * kHalfTileMm;
+    const i64 along = (dx * kUx[l.heading] + dy * kUy[l.heading]) / 1000000;
+    const i64 side = (dx * -kUy[l.heading] + dy * kUx[l.heading]) / 1000000 + l.lane_b_mm - l.lane_a_mm; // to the left
+    i64 len = 0, pa = 0, pd = 0;
+    for (i64 k = 1; k <= 16; ++k) {
+        const i64 a = along * k / 16;
+        const i64 d = side * (3 * k * k * 16 - 2 * k * k * k) / 4096;
+        len += isqrt64((a - pa) * (a - pa) + (d - pd) * (d - pd));
+        pa = a;
+        pd = d;
+    }
+    return static_cast<i32>(len);
+}
+
 bool road_bridge_end_at(const Map& map, i32 hx, i32 hy) {
     const u32 key = (static_cast<u32>(hy & 0xFFFF) << 16) | static_cast<u32>(hx & 0xFFFF);
     const auto it = std::lower_bound(map.road_bridge_ends.begin(), map.road_bridge_ends.end(), std::pair<u32, u32>{key, 0u});
@@ -288,6 +324,11 @@ void road_fill_step(const Map& map, const RoadStep* prev, RoadStep& s, const Roa
     s.curve = 0;
     s.cpos = 0;
     s.rmin_mm = 0;
+    if (s.move == kMoveLink) { // a slip-road link: its own length
+        s.len = s.bridge != 0 && s.bridge <= map.road_links.size() ? static_cast<u16>(min_of(map.road_links[s.bridge - 1u].len_mm, 65535)) : 1;
+        s.rmin_mm = 0;
+        return;
+    }
     if (!road_step_on_piece(s)) {
         s.len = kMoveLenMm[s.move];
         return;

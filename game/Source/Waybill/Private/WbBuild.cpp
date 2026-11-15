@@ -1631,6 +1631,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	// A signal: the piece of track under the pointer, and which of its ends the pointer is nearer to (the signal stands
 	// there, facing trains that run towards it); or, dragged on to another node, a row of them along the track.
 	int32 SigPiece = -1, SigLayer = 0, SigDir = 0;
+	FIntPoint SigTile = Tile;
 	if (State.Tool == EWbBuildTool::Signal)
 	{
 		const bool bRow = State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy);
@@ -1640,20 +1641,34 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		}
 		else if (Map.has_tile(Tile.X, Tile.Y))
 		{
-			const wb::Tile& Under = Map.tile(Tile.X, Tile.Y);
-			const FVector2D P(State.PointerMap.X - Tile.X * 8.0, State.PointerMap.Y - Tile.Y * 8.0);
-			double Best = FMath::Max(3.5, MetresPerPixel() * 14.0);   // metres from the piece's line, at most (Engine A: or 14 pixels)
-			const auto Try = [&](int32 Layer, int32 Piece)
+			// build-lead (night 4): the nearest plain piece of track to the pointer on the
+			// tiles round it (not only the tile under it: on a big curve the drawn rails lie off their tiles' pieces), within
+			// 6 m or 22 pixels; never a piece of a turnout (a signal cannot stand there: the nearest plain piece instead).
+			double Best = FMath::Max(6.0, MetresPerPixel() * 22.0);
+			for (int32 OY = -1; OY <= 1; ++OY)
 			{
-				const FVector2D A(wb::kEdgeHx[wb::kPieceEndA[Piece]] * 4.0, wb::kEdgeHy[wb::kPieceEndA[Piece]] * 4.0), B(wb::kEdgeHx[wb::kPieceEndB[Piece]] * 4.0, wb::kEdgeHy[wb::kPieceEndB[Piece]] * 4.0);
-				const FVector2D AB = B - A;
-				const double T = FMath::Clamp(FVector2D::DotProduct(P - A, AB) / AB.SizeSquared(), 0.0, 1.0);
-				const double D = FVector2D::Distance(P, A + AB * T);
-				if (D < Best) { Best = D; SigPiece = Piece; SigLayer = Layer; SigDir = T >= 0.5 ? 0 : 1; }
-			};
-			if (Under.bridge != wb::kAxisNone) { Try(wb::kLayerBridge, wb::axis_piece(Under.bridge)); }
-			for (int32 Piece = 0; Piece < wb::kPieceCount; ++Piece) { if ((Under.track & (1u << Piece)) != 0) { Try(wb::kLayerSurface, Piece); } }
-			Key = FIntPoint(int32(Map.tile_index(Tile.X, Tile.Y)), 100 + (SigPiece + 1) * 8 + SigLayer * 2 + SigDir);
+				for (int32 OX = -1; OX <= 1; ++OX)
+				{
+					const FIntPoint T(Tile.X + OX, Tile.Y + OY);
+					if (!Map.has_tile(T.X, T.Y)) { continue; }
+					const wb::Tile& Under = Map.tile(T.X, T.Y);
+					const FVector2D P(State.PointerMap.X - T.X * 8.0, State.PointerMap.Y - T.Y * 8.0);
+					const auto Try = [&](int32 Layer, int32 Piece)
+					{
+						const FVector2D A(wb::kEdgeHx[wb::kPieceEndA[Piece]] * 4.0, wb::kEdgeHy[wb::kPieceEndA[Piece]] * 4.0), B(wb::kEdgeHx[wb::kPieceEndB[Piece]] * 4.0, wb::kEdgeHy[wb::kPieceEndB[Piece]] * 4.0);
+						const FVector2D AB = B - A;
+						const double U = FMath::Clamp(FVector2D::DotProduct(P - A, AB) / AB.SizeSquared(), 0.0, 1.0);
+						const double D = FVector2D::Distance(P, A + AB * U);
+						if (D < Best) { Best = D; SigPiece = Piece; SigLayer = Layer; SigDir = U >= 0.5 ? 0 : 1; SigTile = T; }
+					};
+					if (Under.bridge != wb::kAxisNone) { Try(wb::kLayerBridge, wb::axis_piece(Under.bridge)); }
+					for (int32 Piece = 0; Piece < wb::kPieceCount; ++Piece)
+					{
+						if ((Under.track & (1u << Piece)) != 0 && !wb::surface_piece_in_conflict(Under.track, wb::Piece(Piece))) { Try(wb::kLayerSurface, Piece); }
+					}
+				}
+			}
+			Key = FIntPoint(int32(Map.tile_index(SigTile.X, SigTile.Y)), 100 + (SigPiece + 1) * 8 + SigLayer * 2 + SigDir);
 		}
 	}
 	// The land tool: the corner under the pointer (or, for a tile, the tile's south-west corner).
@@ -1926,12 +1941,12 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		{
 			// What the piece has now, and what a click makes of it: the signal for this direction set or taken away
 			// (with "both ways": the pair set, or taken away).
-			const wb::Tile& Under = Map.tile(Tile.X, Tile.Y);
+			const wb::Tile& Under = Map.tile(SigTile.X, SigTile.Y);
 			const int32 Slot = wb::signal_slot(wb::Layer(SigLayer), wb::Piece(SigPiece));
 			const int32 Has = (Under.signals >> (Slot * 2)) & 3;
 			wb::SignalItem Item;
-			Item.x = Tile.X;
-			Item.y = Tile.Y;
+			Item.x = SigTile.X;
+			Item.y = SigTile.Y;
 			Item.layer = uint8(SigLayer);
 			Item.piece = uint8(SigPiece);
 			Item.directions = uint8(State.bSignalBoth ? (Has == 3 ? 0 : 3) : (Has ^ (1 << SigDir)));
@@ -1939,7 +1954,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Data->bRemove = Item.directions < Has && (Item.directions & ~Has) == 0;
 			if (!Data->bRemove)
 			{
-				State.StandingRoomM = Sim->StandingRoomMm(Map, wb::make_ref(Map.tile_index(Tile.X, Tile.Y), wb::Layer(SigLayer), wb::Piece(SigPiece), uint32(SigDir))) / 1000.0;
+				State.StandingRoomM = Sim->StandingRoomMm(Map, wb::make_ref(Map.tile_index(SigTile.X, SigTile.Y), wb::Layer(SigLayer), wb::Piece(SigPiece), uint32(SigDir))) / 1000.0;
 			}
 			bHave = true;
 		}
@@ -2163,7 +2178,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		: State.UpgradeKind == wb::kRailElectric ? TEXT("Press on the track and drag along it to wire it") : State.UpgradeKind == wb::kRailHighSpeed ? TEXT("Press on the track and drag along it to relay it for high speed") : TEXT("Press on the track and drag along it to take it back to plain"); break;
 	case EWbBuildTool::Land: State.Hint = !State.bOk ? TEXT("The land cannot be moved here") : State.LandDelta > 0 ? TEXT("Click to raise the land, or draw over it") : TEXT("Click to lower the land, or draw over it"); break;
 	case EWbBuildTool::Signal:
-		if (!State.bHasPlan) { State.Hint = TEXT("Point at track: a signal stands at the nearer end of the piece"); }
+		if (!State.bHasPlan) { State.Hint = TEXT("Point at the track where trains should stop: the arrow shows which way they run"); }
 		else if (!State.bOk && State.bDragging && Key.X >= 1000000 && Plan.IsValid() && Plan->Plan.ok() && Plan->Plan.items.empty())
 		{
 			// Engine A (night 3): a row shorter than its spacing places nothing: say so, not "no signal can stand here".
@@ -2172,6 +2187,12 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else if (!State.bOk) { State.Hint = TEXT("No signal can stand here"); }
 		else if (Plan.IsValid() && Plan->bRemove) { State.Hint = TEXT("Click to take the signal away"); }
 		else if (State.bDragging && Key.X >= 1000000) { State.Hint = TEXT("Release to set the signals"); }
+		else if (State.StandingRoomM > 0.5)
+		{
+			// build-lead (night 4): what it protects, in words: trains running the arrow's way stop here, with this much room.
+			State.Hint = State.StandingRoomM >= 1999.0 ? FString(TEXT("Click: trains running the arrow's way stop here (room for any train); drag along the track for a row"))
+				: FString::Printf(TEXT("Click: trains running the arrow's way stop here (room for a train of %d m); drag along the track for a row"), FMath::Max(FMath::FloorToInt32(State.StandingRoomM - 3.5), 0));
+		}
 		else { State.Hint = TEXT("Click to set the signal, or drag along the track for a row"); }
 		break;
 	// Engine A (night 3)
@@ -3417,12 +3438,19 @@ void AWbBuild::BuildGhost()
 				const FVector A(X0 + wb::kEdgeHx[From] * 4.0, Y0 + wb::kEdgeHy[From] * 4.0, Z), B(X0 + wb::kEdgeHx[To] * 4.0, Y0 + wb::kEdgeHy[To] * 4.0, Z);
 				const FVector Travel = (B - A).GetSafeNormal();
 				const FVector LeftOf(-Travel.Y, Travel.X, 0.0);
+				// build-lead (night 4): readable from the default camera: a thick post with its red arm on the left of the
+				// train it stops, and a big chevron on the track pointing the way that train runs, over the stretch it waits on.
+				const double Px = MetresPerPixel();
 				const FVector Foot = B - Travel * 1.5 + LeftOf * 3.2;
-				const double Wide = FMath::Max(0.28, RailW * 2.2);
-				Box(Foot, Foot + FVector(0, 0, 6.2), Wide, Wide, Line);
-				Box(Foot + FVector(0, 0, 5.75), Foot + FVector(0, 0, 5.75) - LeftOf * 1.5, 0.12, FMath::Max(0.3, Wide), Line);
-				Box(B - Travel * 4.6 + FVector(0, 0, 0.5), B - Travel * 1.8 + FVector(0, 0, 0.5), FMath::Max(0.5, RailW * 3.0), 0.06, Line);
-				Box(B - Travel * 1.8 + FVector(0, 0, 0.5), B - Travel * 1.5 + FVector(0, 0, 0.5), FMath::Max(1.5, RailW * 7.0), 0.06, Line);
+				const double Wide = FMath::Max(0.45, Px * 4.0);
+				const FLinearColor Post = bRemove ? ColRemove : Item.bad ? ColBad : FLinearColor(0.95f, 0.95f, 0.92f, 0.95f);
+				Box(Foot, Foot + FVector(0, 0, 6.2), Wide, Wide, Post);
+				Box(Foot + FVector(0, 0, 5.75), Foot + FVector(0, 0, 5.75) - LeftOf * 2.0, Wide * 0.7, FMath::Max(0.5, Wide * 1.2), bRemove ? ColRemove : FLinearColor(0.85f, 0.12f, 0.08f, 0.95f));
+				const double Arm = FMath::Max(2.2, Px * 14.0), CW = FMath::Max(0.35, Px * 3.0);
+				const FVector Tip = B - Travel * 1.2 + FVector(0, 0, 0.7);
+				const FLinearColor Chev = bRemove ? ColRemove : Item.bad ? ColBad : FLinearColor(1.0f, 0.78f, 0.25f, 0.95f);
+				for (int32 S2 = -1; S2 <= 1; S2 += 2) { Box(Tip - Travel * Arm + LeftOf * (Arm * 0.7 * S2), Tip, CW, 0.08, Chev); }
+				Box(A + FVector(0, 0, 0.6), B - Travel * 1.2 + FVector(0, 0, 0.6), FMath::Max(1.6, Px * 8.0), 0.04, Faded(Chev, 0.28f));
 			}
 		}
 		else if (Item.what == wb::PlanWhat::Depot)

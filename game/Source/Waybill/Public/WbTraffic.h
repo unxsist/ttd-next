@@ -89,6 +89,7 @@ private:
 		TArray<FLinearColor> Palette;     // the colours its kind is painted in, in its years
 		struct FWheel { FName Mesh; FVector At = FVector::ZeroVector; double Radius = 0.4; bool bSteer = false, bLeft = false; };
 		TArray<FWheel> Wheels;
+		TArray<FWheel> Cargo;             // modes (engine C): the load as parts of kind cargo (sidecar), shown when it carries something
 		double Wheelbase = 2.5;
 		// An articulated lorry's trailer: its asset, the tractor's hitch and the trailer's kingpin (asset metres).
 		FName Trailer;

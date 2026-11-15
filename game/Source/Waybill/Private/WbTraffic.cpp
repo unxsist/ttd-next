@@ -131,6 +131,7 @@ void FWbTraffic::BuildKinds()
 		Kind.Palette = Name.StartsWith(TEXT("bus_")) ? BusPalette : Name.StartsWith(TEXT("pod_")) ? PodPalette
 			: Kind.From < 1945 ? EarlyPalette : Kind.From >= 1988 ? LatePalette : CarPalette;
 		Wheels(*Info, Kind.Wheels);
+		for (const FWbAssetPart& P : Info->Parts) { if (P.Kind == TEXT("cargo")) { FKind::FWheel C; C.Mesh = P.Mesh; C.At = P.At; Kind.Cargo.Add(C); } }   // modes (engine C)
 		Kind.Ahead = Kind.Behind = Kind.Length * 0.5;
 		FString Trailer;
 		if (J->TryGetStringField(TEXT("trailer"), Trailer) && Vec(J, TEXT("hitch"), Kind.Hitch))
@@ -734,6 +735,8 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 			};
 			Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Colour, Car.bParked), Body.ToUE());
 			PutWheels(Body, Kind.Wheels);
+			// modes (engine C): most working lorries are seen loaded
+			if (Kind.Cargo.Num() && (Car.Rng % 10u) < 7u) { for (const FKind::FWheel& C : Kind.Cargo) { Put(ArtBatch(C.Mesh, NAME_None, 0, FLinearColor::White, Car.bParked), Body.Child(C.At).ToUE()); } }
 			if (!Kind.Trailer.IsNone())
 			{
 				// The trailer: its kingpin on the tractor's hitch, its axles following the way the tractor has come.
@@ -913,7 +916,9 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 				Put(ArtBatch(Mesh, NAME_None, 0, FLinearColor::White), Frame.Child(*Bed + FVector(0.0, Y, 0.0)).ToUE());
 			}
 		};
-		if (!Car.Load.IsNone() && Kind.Trailer.IsNone()) { PutLoad(Body, Kind.Asset, Car.Load, 1); }
+		// its own load (the art's cargo part: sacks, a sheeted load) when it carries something; else one of art 13's loads on the bed
+		if (!Car.Load.IsNone() && Kind.Cargo.Num()) { for (const FKind::FWheel& C : Kind.Cargo) { Put(ArtBatch(C.Mesh, NAME_None, 0, FLinearColor::White), Body.Child(C.At).ToUE()); } }
+		else if (!Car.Load.IsNone() && Kind.Trailer.IsNone()) { PutLoad(Body, Kind.Asset, Car.Load, 1); }
 		// Brake lights while it slows or stands; the near-side indicators blinking while it stands at its stop, the off-side
 		// ones as it pulls away (keep left: the kerb is on the left).
 		const auto Lamps = [&](const FWbRailFrame& Frame, FName Asset)
@@ -947,7 +952,6 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Paint, Car.Livery), Trailer.ToUE());
 			PutWheels(Trailer, Kind.TrailerWheels);
-			if (!Car.LoadLong.IsNone()) { PutLoad(Trailer, Kind.Trailer, Car.LoadLong, 2); }
 			Lamps(Trailer, Kind.Trailer);
 		}
 	}

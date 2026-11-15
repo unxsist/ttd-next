@@ -226,7 +226,21 @@ from 1975; flax (sky blue in June) and bulb fields (April strips of red, yellow,
   and cornflowers in the corn before 1960; gardens grow flower beds, hay meadows drifts of flowers.
 - **The per-era look** applies again, relative to the tuned look.
 
-## 8. Checking work against this
+## 8. The look (the player's choice, 15 November)
+
+"Clear afternoon" (the working notes, B), the default in `tune.txt` since v0.5b:
+a third of the old haze over the game view (`air.high.top 0.14`, `air.high.add 0.02`), exposure raised with it
+(`-0.35`), the camera's natural saturation and white balance (`grade.saturation 1.0`, `grade.temp 6500`,
+`grade.contrast 1.06`), shadows less lifted (`local.shadows 0.85`), stronger cloud shadows (`0.6`) under a little
+more cloud, a slightly less orange sun, grass and leaves in their own green (`ground.grass_tint 0.97, 1.02, 0.97`;
+the old 0.90, 1.10, 0.90 was a push against the old 0.80 saturation and turns grass lime at 1.0).
+
+Rejected: as shipped (A, a milky beige veil and a khaki grade), golden (C, lovely but yellow over everything),
+crisp (D, saturation 1.12: lime grass and a game look). The eras move the air and the grade relative to this
+(`AWbRailWorld::ApplyEraLook`): 1935 a little clearer, 1965 cooler and whiter under a thin veil, 1995 clear,
+2030 on the clearest.
+
+## 9. Checking work against this
 
 `tools/look/colour/measure.py <frames>` on a frame at the game camera. A town frame at the middle zoom
 should reach `hues >= 6`, `Hent >= 0.45`, `C90 >= 32`, `grey <= 0.40`. Look at it as well: numbers say

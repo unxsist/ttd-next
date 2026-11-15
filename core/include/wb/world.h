@@ -820,6 +820,8 @@ struct World {
         u64 searches = 0, states = 0, failed = 0; // route searches so far, the states they looked at, those that found none (a measure)
         u64 nets_built = 0, road_changes = 0;    // (measures too)
         u64 states_at_tick = 0;                   // `states` when this tick began: the tick's search budget (roadveh.cpp)
+        bool curves_dirty = false;                // the road curves wait to be walked again (at most once a tick for the towns' growth)
+        u32 curves_tick = 0xFFFFFFFFu;
         // Which road network each road tile belongs to ((tile, network) sorted), so that a way that cannot exist is not
         // searched for; made again after a road change once a search finds no way (roadveh.cpp).
         std::vector<std::pair<u32, u32>> nets;

@@ -52,7 +52,7 @@ def hull():
         if r >= H.R_DECK:
             hf, _, _ = H.hold_at(ym)
             if hf > 0.5 and r > H.R_DECK + 2:
-                return "m_hull_black"                 # the hold's inside, black with coal dust
+                return "m_ship_oxide"                 # the hold's inside: red oxide, dusted with what it carried
             return DECK
         return None
     ob = H.build(top=P1, deck=DECK, under="nosnow_hull_under", boot="m_hull_boot", slot_fn=slots, name=VID)

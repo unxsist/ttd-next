@@ -2,7 +2,7 @@
 # The same valley under the same sun: what has changed is the air. A hundred and forty-five years without
 # coal smoke from every chimney and engine: clearer distance, less veil at the top of the frame, colour that
 # carries further. Nothing cold, nothing tinted: the light is the same light.
-air.high.top = 0.17
+# air.high.top: the per-era look (AWbRailWorld::ApplyEraLook) clears the air for 2030 on; the base (tune.txt) is now 0.14
 air.low.per_km = 2.6
 atmo.mie = 0.010
 haze.density.spring = 0.75

@@ -68,6 +68,19 @@ roads out with gaps, allotments, a playing field ringed with poplars, a big hous
 road (1928-1990). Villages have a green with trees round it. The rings beyond today's edge are also the (`plan_road` tiles opening at the population the town had when
 that ring was built), so towns grow on in the same pattern.
 
+**By street.** A main road through town carries shops (plot centre) and, at its corners, pubs; board schools
+stand in the later rings (one a 2,500 people, from 1870); one side of a market town or city is the better side
+(villas in gardens, 1850-1917); the period's amenities (`per` in the registry: a cinema, a civic hall, a car
+park, garages on main roads) stand near the middle. Terrace rows change key every 5 to 12 houses (so a street
+has several rows of different brick and roofs), run 14 to 30 tiles between cross streets and bend now and then.
+Beside a diagonal street, square houses are set turned 45 degrees to face it (a fine turn, allowed for square
+footprints), so the row follows the street. The old blocks are full: behind the rows, hard yards with sheds and
+workshops along the back lanes; open space is laid out (a park with a cross of paths and trees round it, greens
+with trees, allotments, a playing field). A block that will not split is tried again in the other orientation,
+so no district is left as one empty block. Landmarks with a `site` in the registry (art-civic's town hall,
+market hall, chapel, warehouses, cemetery, football ground...) go to the market square, a corner, the water, a
+park or the edge (api.md 17.5).
+
 ## Roads
 
 A relative neighbourhood graph by class: trunk roads between the towns and cities (arterials from
@@ -76,11 +89,17 @@ an A* search over 32 m cells that prices climbs, rivers (bridges where narrow), 
 scarp, prefers roads already laid (the network shares its trunks), and wanders by a keyed amount (lanes
 most). The path is simplified and laid in the road model's eight headings (`roads-core`, api.md 24):
 laid with `tool::road_polyline` (runs in eight headings, big curves fitted at the bends, bridges over
-water), in halves where the tool refuses a whole line. **Motorways**: every link is planned for every start
+water), in halves where the tool refuses a whole line, and a single leg it refuses by the routed road tool
+(round what is in the way) or not at all: never tile by tile, which left holes. **Motorways**: every link is planned for every start
 year with the year it opens (the nearest two cities in the 1960s, the rest of the cities' graph in the
 1970s-80s, each city to its biggest town 1995-2010), routed clear of the towns and their plans over 64 m
-cells with long legs. Links open by the start year are laid now (as marked arterials until `roads-core`'s
-motorway class has its bridges); the rest go to `roads-core`'s `plan_motorway` (api.md 24.6), whose yearly
+cells with long legs. Links open by the start year are laid now as class 5, **whole or not at all**: the route
+(which pays for cells with river in them, so it crosses rivers rather than following them) is tried as one
+`road_polyline` at twenty simplifications (its own legs at four tolerances, then long runs in the eight
+headings at least 48 or 64 tiles apart, since a motorway bends only on 400 m curves and bridges stand on
+straights), each leg crossing water at most twice; where the tool still meets water along a river, the
+route's cell nearest it becomes a corner and the line is tried again. A link none of these fits is dropped
+(the log says why); the rest go to `roads-core`'s `plan_motorway` (api.md 24.6), whose yearly
 step lays them in a running game.
 
 ## Farms and fields
@@ -104,7 +123,8 @@ Boundaries are `Tile::hedge` bits (api.md 23.3): hedgerows with trees in the val
 downs, dry-stone walls on the moor, ditches (none) on the marsh; diagonals where a boundary runs at 45
 degrees. Roadside hedges too.
 
-Woods: the old woods have their own outline (a slow noise field, ragged by a quick one), fields at
+Hedgerow standards: an oak (now and then a lime or a beech) every few tiles along each hedgerow, as sparse tile
+forest on the hedge's tile, so trees break the fields from height. Woods: the old woods have their own outline (a slow noise field, ragged by a quick one), fields at
 the woods' edge thin to scrub, small woods and hangers take whole fields; willows and poplars line the
 rivers' banks.
 

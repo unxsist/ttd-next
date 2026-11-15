@@ -140,13 +140,14 @@ float roadD = GroundB.SampleLevel(GroundBSampler, guv + laneWarp * float2(1.0, -
 
 // ---- the grass family is one cover whose character changes; everything else is a layer of its own
 // character: x long (0 grazed short .. 1 hay), y lush, z flowers, w worn patches
-int kinds[4];
+int kinds[4], rawk[4];
 float ids[4], lw[4];
 float wG = 0.0, gTone = 0.0, gDate = 0.0, gPasture = 0.0, gMeadow = 0.0, gStreet = 0.0;
 float4 gp = 0.0;
 for (int q = 0; q < 4; q++)
 {
     int k = int(kk[q].r * 255.0 + 0.5);
+    rawk[q] = k;
     // colour (quality pass): the kinds core added after Garden (16 heath .. 27 potato, docs/core/api.md 23.2) draw as
     // their nearest old kind until each has a look of its own: heath, marsh and scrub as meadow, salt marsh as sand,
     // shingle as gravel, orchard as pasture, allotment as garden, park as grass, maize and potato as roots, flax as
@@ -189,7 +190,7 @@ for (int a = 1; a < 4; a++)
 if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; }
 gTone = lerp(gTone, 0.5, outside * 0.75);
 gDate = lerp(gDate, 0.5, outside * 0.75);
-float shp = lerp(4.0, 1.6, farF);          // far up, borders blend over more of the kind map
+float shp = lerp(4.0, 1.0, farF);          // far up, borders blend over more of the kind map (colour: softer, so a field edge at an angle does not show the 8 m tiles from 1 to 3 km)
 float wGs = pow(max(wG, 0.0), shp);
 float wsum = wGs;
 for (int q2 = 0; q2 < 4; q2++) { lw[q2] = pow(max(lw[q2], 0.0), shp); wsum += lw[q2]; }
@@ -462,7 +463,8 @@ for (int L = 0; L < 4; L++)
         float2 pN = WB_N(uvr / cvP, S_PLOUGHED, qx / cvP, qy / cvP);
         float3 pO = WB_O(uvr / cvP, S_PLOUGHED, qx / cvP, qy / cvP);
         float dry = saturate(tone * 0.65 + (n17 - 0.5) * 0.9 + (n47 - 0.5) * 0.6 + 0.12 - wetF * 0.7);
-        float3 soil = pD * lerp(float3(0.80, 0.66, 0.56), float3(1.22, 1.10, 0.98), dry) * Tune2.rgb * clamp(mottle9, 0.75, 1.25);
+        // colour: the photograph averages a grey #6E6154; turned earth from the air is brown (docs/art/colour.md, the land)
+        float3 soil = pD * float3(0.97, 0.86, 0.72) * lerp(float3(0.80, 0.66, 0.56), float3(1.22, 1.10, 0.98), dry) * Tune2.rgb * clamp(mottle9, 0.75, 1.25);
         ln = pN.x * ax - pN.y * ay;
         if (wDet > 0.01)
         {
@@ -476,7 +478,7 @@ for (int L = 0; L < 4; L++)
         if (cutStub > 0.01)
         {
             float2 cvS = COVER[S_STUBBLE];
-            float3 sD = WB_D(uvr / cvS, S_STUBBLE, qx / cvS, qy / cvS);
+            float3 sD = WB_D(uvr / cvS, S_STUBBLE, qx / cvS, qy / cvS) * float3(1.25, 1.20, 1.04);   // colour: stubble is pale straw from the air, not grey
             float2 sN = WB_N(uvr / cvS, S_STUBBLE, qx / cvS, qy / cvS);
             float2 sNm = sN.x * ax - sN.y * ay;
             if (wDet > 0.01)
@@ -498,7 +500,8 @@ for (int L = 0; L < 4; L++)
                 float2 cvA = COVER[S_RAPESEED];
                 float3 aD = WB_D(uvr / cvA, S_RAPESEED, qx / cvA, qy / cvA);
                 float2 aN = WB_N(uvr / cvA, S_RAPESEED, qx / cvA, qy / cvA);
-                crop = lerp(dot(aD, LUM) * float3(0.84, 0.94, 0.48), aD, bloom);
+                // colour: in flower, the acid yellow a field of rape is from the air (the photograph averages olive)
+                crop = lerp(dot(aD, LUM) * float3(0.84, 0.94, 0.48), aD * float3(1.35, 1.22, 0.55), bloom);
                 cn = aN.x * ax - aN.y * ay;
                 if (wDet > 0.01)
                 {
@@ -537,15 +540,54 @@ for (int L = 0; L < 4; L++)
                 else
                 {
                     // cereal: blue-green when young (each field sown on its own day), yellow-green as it turns, then the ripe photograph
-                    crop = lerp(dot(aD, LUM), aD, 1.22) * lerp(float3(0.82, 1.00, 1.04), float3(1.06, 1.04, 0.84), saturate(date * 0.8 + (n47 - 0.5) * 0.5));
+                    crop = lerp(dot(aD, LUM), aD, 1.45) * lerp(float3(0.82, 1.00, 1.04), float3(1.06, 1.04, 0.84), saturate(date * 0.8 + (n47 - 0.5) * 0.5));   // colour: 1.22 -> 1.45, young corn is a clear blue-green
                     if (ripe > 0.02)
                     {
                         float2 cvY = COVER[S_WHEAT_GOLD];
-                        float3 yD = WB_D(uvr / cvY, S_WHEAT_GOLD, qx / cvY, qy / cvY);
+                        float3 yD = WB_D(uvr / cvY, S_WHEAT_GOLD, qx / cvY, qy / cvY) * float3(1.12, 1.08, 0.94);   // colour: ripe corn gold, not khaki
                         float3 turning = crop * float3(1.50, 1.28, 0.80);
                         crop = lerp(lerp(crop, turning, smoothstep(0.0, 0.5, ripe)), yD * cropDet, smoothstep(0.45, 0.9, ripe));
                     }
                 }
+            }
+            // colour (quality pass): the crops that carry colour of their own, in their weeks of the year
+            int rk = rawk[L];
+            if (rk == 25)
+            {
+                // flax: a short sky-blue flowering in June, pale and a little lilac from above, opening by patches
+                float fl = fn.window(Season, 0.10, 0.14, 0.20, 0.24) * smoothstep(0.25, 0.55, n17 + 0.25 * date);
+                crop = lerp(crop, float3(0.24, 0.31, 0.60) * (0.85 + 0.3 * n06), 0.75 * fl);
+            }
+            else if (rk == 26)
+            {
+                // bulbs: in April strips of one colour each down the rows, red, yellow, pink, white, orange, purple; then green
+                float strip = floor(across / 4.8 + tone * 7.0);
+                float pick = fn.hash(float2(strip, 17.0 + date * 13.0)) * 6.0;
+                float3 bc = pick < 1.0 ? float3(0.50, 0.035, 0.03) : pick < 2.0 ? float3(0.72, 0.50, 0.02) : pick < 3.0 ? float3(0.70, 0.22, 0.32)
+                          : pick < 4.0 ? float3(0.72, 0.70, 0.62) : pick < 5.0 ? float3(0.70, 0.22, 0.03) : float3(0.22, 0.07, 0.32);
+                float bl = fn.window(Season, 0.88, 0.93, 0.02, 0.07) * (0.8 + 0.2 * n06);
+                float gap = smoothstep(0.04, 0.12, abs(frac(across / 4.8 + tone * 7.0) - 0.5) * 2.0);
+                crop = lerp(crop, bc, bl * gap * 0.9);
+            }
+            else if (rk == 27)
+            {
+                // potatoes in flower in early summer: white and lilac flecks over the leaf
+                float pf = fn.window(Season, 0.14, 0.18, 0.26, 0.30) * smoothstep(0.62, 0.8, fn.noise(uvr * 3.1 + tone * 9.0));
+                crop = lerp(crop, float3(0.55, 0.50, 0.60), 0.5 * pf);
+            }
+            else if (rk == 24)
+            {
+                // maize: a dark blue-green crop, tall and late
+                crop *= float3(0.72, 0.90, 0.80);
+            }
+            else if (kind == 3 && Year < 1960.0)
+            {
+                // before the sprays: poppies and cornflowers in the edges of the corn in early summer, thinning into the field
+                float marg = 1.0 - smoothstep(1.5, 9.0, edge + (n5 - 0.5) * 3.0);
+                float pop = fn.window(Season, 0.12, 0.17, 0.27, 0.33) * smoothstep(0.55, 0.85, fn.noise(uvr * 2.3 + tone * 5.0)) * marg
+                          * (1.0 - smoothstep(1950.0, 1960.0, Year));
+                float blue = step(0.82, fn.hash(floor(uvr * 2.3) + 3.0));
+                crop = lerp(crop, lerp(float3(0.52, 0.035, 0.025), float3(0.12, 0.20, 0.62), blue), 0.85 * pop);
             }
             crop *= Tune4.rgb * clamp(lerp(1.0, mottle9, 0.7 * tMottle), 0.6, 1.4);
             lc = lerp(lc, crop, standing);
@@ -603,6 +645,12 @@ for (int L = 0; L < 4; L++)
             // woodland floor: litter and ivy in deep shade, bare dark earth in places, moss and thin grass where light gets in
             lc = lerp(lc, eD * float3(0.52, 0.48, 0.42), smoothstep(0.55, 0.80, n5 * 0.6 + n2 * 0.4) * 0.8);
             lc = lerp(lc, luD * float3(0.78, 0.84, 0.70), smoothstep(0.44, 0.66, n17 * 0.7 + n5 * 0.3) * 0.55);
+            // big maps and memory: from about where the woods' trees stop being drawn (AWbWoods, past Tune6.w metres a pixel)
+            // the floor is seen as the canopy over it: dark, mottled crowns, their shade in the hollows between them.
+            float canopyF = saturate((px - Tune6.w) / max(Tune6.w * 0.8, 0.01));
+            float3 canopy = float3(0.046, 0.074, 0.026) * (0.72 + 0.56 * n17) * lerp(1.10, 0.80, smoothstep(0.35, 0.75, n5));          // the crowns' sunlit green, not their shade
+            lc = lerp(lc, canopy, canopyF);
+            ln *= 1.0 - canopyF * 0.6;
         }
         if (kind == 13 && fmod(ids[L], 256.0) > 127.5)
         {
@@ -915,7 +963,7 @@ TERRAIN_INPUTS = [
     ("WP", "float3"), ("VN", "float3"), ("KindMap", "Texture2D"), ("ParcelMap", "Texture2D"), ("GroundA", "Texture2D"), ("GroundB", "Texture2D"),
     ("Wx", "Texture2D"), ("KindRect", "float4"), ("GroundRect", "float4"), ("TexD", "Texture2DArray"), ("TexN", "Texture2DArray"), ("TexO", "Texture2DArray"),
     ("GrassTint", "float3"), ("GrassDry", "float"), ("CropGrowth", "float"), ("CropRipe", "float"), ("Stubble", "float"), ("RapeBloom", "float"),
-    ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("NormalStrength", "float"), ("MapSize", "float"),
+    ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("Year", "float"), ("NormalStrength", "float"), ("MapSize", "float"),
     ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"), ("Tune6", "float4"),
 ]
 TERRAIN_OUTPUTS = [("ONormal", "float3"), ("ORough", "float"), ("OAO", "float"), ("OVeg", "float"), ("OSnowScale", "float")]
@@ -1013,7 +1061,15 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     }
     for name in ("GrassTint", "GrassDry", "CropGrowth", "CropRipe", "Stubble", "RapeBloom", "Flowers", "Snow", "Leaf", "Season"):
         nodes[name] = g.mpc(mpc, name)
-    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0)}
+    # colour: the game's year (MPC_Weather.WxYear) for what grows in the fields of each era. Loaded, never rebuilt here:
+    # rebuilding a collection gives its parameters new ids and breaks every material built against the old ones.
+    from content_lib import load
+    wx_mpc = load(f"{MAT}/MPC_Weather")
+    if wx_mpc is None:
+        import wb_weather
+        wx_mpc = wb_weather.build_mpc()
+    nodes["Year"] = g.mpc(wx_mpc, "WxYear")
+    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0.25)}
     for name, value in defaults.items():
         nodes[name] = (g.vector(name, value), "RGBA")
     inputs = []
@@ -1231,10 +1287,15 @@ if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
     float2 sw3 = normalize(float2(wd.x, wd.y) + float2(-0.4, 0.5));
     float k3 = 6.2832 / 7.5, w3 = sqrt(9.81 * k3);
     g -= sw3 * (0.06 * cos(dot(m, sw3) * k3 - w3 * WindTime) * fn.noise(m * 0.05 - wd * WindTime * 0.3));
-    // whitecaps: here and there a crest breaks white for a moment in the wind
-    float capN = fn.noise(m * 0.16 + wd * WindTime * 0.9) * 0.65 + fn.noise(m * 0.7 - wd * WindTime * 0.4) * 0.35;
-    float capT = 0.5 + 0.5 * sin(WindTime * 1.3 + fn.noise(m * 0.05) * 40.0);
-    OFoam = saturate(max(OFoam, smoothstep(0.80, 0.86, capN) * smoothstep(0.55, 0.9, capT) * 0.8));
+    // whitecaps: here and there a crest breaks white for a moment in the wind. Few and small, streaked down the wind, a
+    // lace of bubbles rather than a sheet (vehicles-engine, quality pass: the old ones read as scraps of paper on the sea),
+    // and gone where a pixel is too big to hold one.
+    float2 wcr = float2(-wd.y, wd.x);
+    float2 ms = float2(dot(m, wd) * 0.4, dot(m, wcr));
+    float capN = fn.noise(ms * 0.32 - float2(WindTime * 0.3, 0.0)) * 0.6 + fn.noise(ms * 1.25 + 4.0) * 0.4;
+    float capT = 0.5 + 0.5 * sin(WindTime * 0.9 + fn.noise(m * 0.03) * 40.0);
+    float capLace = smoothstep(0.30, 0.78, fn.noise(m * 2.3 + 1.7) * 0.6 + fn.noise(m * 6.1) * 0.4);
+    OFoam = saturate(max(OFoam, smoothstep(0.84, 0.96, capN) * smoothstep(0.6, 0.95, capT) * capLace * saturate(1.6 - px * 2.5) * 0.5));
     // the shore: the distance, blurred over a few metres and warped by noise (the kind map steps in coarse blocks along a
     // shore: its grid must not show in the surf), and the way to the beach
     int smax = int(KindRect.w) - 1;
@@ -1261,13 +1322,18 @@ if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
         float along = dot(m, float2(-toShore.y, toShore.x));
         float wob = (fn.noise(float2(along * 0.07, Time * 0.05)) - 0.5) * 6.0 + (fn.noise(float2(along * 0.31, 3.0)) - 0.5) * 1.5;
         float ph = (sd + wob) * 0.42 + Time * 0.78;
-        float crest = smoothstep(0.80, 0.97, sin(ph));
+        // every breaker its own (vehicles-engine, quality pass: the old rows of identical crescents): which set this crest
+        // is (it keeps its number as it runs in; the count steps in the trough), how hard it breaks along its length and
+        // from one set to the next; the white is a soft lace, not dashes.
+        float set = floor((ph + 1.5708) / 6.2832);
+        float amp = smoothstep(0.2, 0.75, fn.noise(float2(along * 0.045 + set * 3.7, set * 1.31)));
+        float crest = smoothstep(0.50, 0.98, sin(ph)) * amp;
         float breaking = smoothstep(11.0, 4.0, sd) * smoothstep(0.0, 1.2, sd);
-        float spill = smoothstep(0.55, 0.62, fn.noise(m * 1.7 + float2(Time * 0.3, -Time * 0.2)) * 0.6 + fn.noise(m * 5.3) * 0.4);
-        float surf = crest * breaking * (0.55 + 0.45 * spill);
+        float lace = smoothstep(0.28, 0.80, fn.noise(m * 2.1 + float2(Time * 0.25, -Time * 0.15)) * 0.55 + fn.noise(m * 5.7 - Time * 0.1) * 0.45);
+        float surf = crest * breaking * lace * saturate(1.6 - px * 1.5);
         // behind each breaker a sheet of spent foam, thinning; the swash: a lace edge sliding up and back at the waterline
-        float spent = smoothstep(0.2, 0.95, sin(ph - 0.9)) * breaking * 0.45 * smoothstep(0.52, 0.66, fn.noise(m * 2.4 + Time * 0.1));
-        float swash = (1.0 - smoothstep(0.1, 1.0 + 0.7 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.50, 0.66, fn.noise(m * 3.1 + float2(0.0, Time * 0.4))) * 0.8;
+        float spent = smoothstep(0.0, 0.9, sin(ph - 1.1)) * breaking * 0.35 * amp * smoothstep(0.42, 0.78, fn.noise(m * 2.4 + Time * 0.1));
+        float swash = (1.0 - smoothstep(0.1, 1.0 + 0.7 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.40, 0.75, fn.noise(m * 3.1 + float2(0.0, Time * 0.4))) * 0.7;
         OFoam = saturate(max(OFoam, max(surf, max(spent, swash))));
         g += toShore * crest * breaking * 0.25;                  // the steep face of the wave as it stands up
         OBright = max(OBright, 1.0 + 0.25 * surf);

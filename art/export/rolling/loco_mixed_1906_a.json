@@ -239,7 +239,7 @@
    0.535
   ]
  },
- "tris": 82906,
+ "tris": 84870,
  "materials": [
   "m_paint_green",
   "m_paint_black",
@@ -260,11 +260,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 6986952,
+ "bytes": 7106588,
  "problems": [],
  "notes": "Osprey class 4-6-0 (1906): mixed traffic. Steam kit (steam_kit.py). Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). Carrying wheels are plain wheelsets; trucks are kind bogie (a pony truck has one wheelset). Outside cylinders: crosshead and connecting rod as loco_express_a. Runs with its tender tender_large_a: couple the tender's coupler_front to this coupler_rear. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 11.8,
- "tris_all_parts_drawn": 144602,
+ "tris_all_parts_drawn": 146566,
  "material_params": {
   "m_paint_green": {
    "base_color_linear": [
@@ -593,10 +593,10 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 89.3,
-  "coverage": 0.581,
-  "area_m2": 305.88,
-  "borrowed_faces": 12954,
+  "px_per_m": 88.3,
+  "coverage": 0.575,
+  "area_m2": 309.22,
+  "borrowed_faces": 11502,
   "seconds": 29.5,
   "device": "GPU",
   "version": 9,
@@ -610,10 +610,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.322,
-   0.091,
-   0.115,
-   0.223
+   0.33,
+   0.093,
+   0.12,
+   0.217
   ]
  }
 }

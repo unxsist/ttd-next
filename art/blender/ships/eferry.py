@@ -114,6 +114,9 @@ def superstructure(H):
     o.append(sk.box(-0.15, 0.15, -0.15, 0.15, zh + 3.05, zh + 7.0, WHITE, 0.02, "mast", "mast", grid=0))
     o.append(sk.box(-1.4, 1.4, -0.1, 0.1, zh + 6.3, zh + 6.42, WHITE, 0.01, "mast_yard", "mast", grid=0))
     o.append(rs.revolve([(0, 0), (0.45, 0), (0.45, 0.35), (0, 0.4)], "Z", (0.0, 0.0, zh + 7.0), 18, WHITE, "radar_dome", "mast"))
+    # the company's name along the casings under their windows, its emblem near the ends (2d's eferry_2035)
+    o += sk.flat_mark("eferry_2035", (0.0, 0.0, 1.0, 0.42), HW - 0.05, 0.0, zc + 1.75, 22.0, 2.0, slot=P2, cols=320)
+    o += sk.flat_mark("eferry_2035", (0.3, 0.45, 0.7, 0.98), HW - 0.05, -21.0, zc + 1.75, 2.4, 2.4, slot=P2, cols=120, name="emblem")
     # the charging plug box on the casing's end, liferaft canisters along the saloon roof's edge
     o.append(sk.box(HW - 1.4, HW - 0.05, 28.0, 30.5, zc + CAS, zc + CAS + 1.4, GREY, 0.03, "charge_box", "casing", grid=0))
     for side in (1, -1):

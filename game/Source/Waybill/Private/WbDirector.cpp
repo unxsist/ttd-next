@@ -97,7 +97,7 @@ bool FWbDirector::LoadText(const FString& Text, const FString& SourceName)
 				else if (Key == TEXT("cut")) { Shot.bCut = FCString::Atoi(*Value) != 0; }
 				else if (Key == TEXT("user")) { Shot.bUser = FCString::Atoi(*Value) != 0; }
 				else if (Key == TEXT("still")) { Shot.StillAt = FCString::Atod(*Value); }
-				else if (Key == TEXT("follow")) { Shot.Follow = FCString::Atoi(*Value); }
+				else if (Key == TEXT("follow")) { if (Value.Len() > 0 && FChar::IsDigit(Value[0])) { Shot.Follow = FCString::Atoi(*Value); } else { Shot.FollowWhat = Value; } }
 				else if (Key == TEXT("t")) { Shot.bHasLap = true; Shot.Lap = FCString::Atod(*Value); }
 				else if (Key == TEXT("cam"))
 				{

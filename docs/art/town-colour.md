@@ -96,6 +96,9 @@ if (b >= 15.0 && b <= 239.0) {
 - `Rnd` is per-instance custom data 0 (already there). `PaintEra` is a scalar per material instance that the importer
   sets from the sidecar's `"paint": {"era": 0..4}` (0 is 1890, 1 is 1930, 2 is 1965, 3 is 1995, 4 is 2045).
   `Pal` is an 8 x 80 linear palette texture built from the recipe, or an immediate constant array.
+- **Gate**: the decode runs only on material instances with `PaintEra >= 0`, which the importer sets only when the sidecar has
+  `"paint"`. Without the gate, tree and hedge wood (`m_bark_*`, wind sway in vertex alpha) would be repainted:
+  `art/blender/town/scan_alpha.py` lists every export with alpha in the paint range (15 November: 24 nature assets).
 - Cost: one branch, two loads and a few ALU instructions, against the weathering's hundreds. Assets without codes take
   the branch's false side.
 - **Blender previews** apply the same rule in Python (`art/blender/town/paint.py`), so review renders show the

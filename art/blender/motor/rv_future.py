@@ -136,8 +136,41 @@ def lorry_2045(vid="lorry_2045_a", era=2045):
     return v
 
 
+def bus_2045(vid="bus_2045_a", era=2045):
+    """A driverless electric bus: the low-floor body with no driver: glass round both ends, camera pods instead of mirrors,
+    a light strip across each end, batteries on the roof."""
+    v = RB.lowfloor_bus(vid, era, ev=True)
+    # no mirrors (the arms are the bus's fittings; drop them), camera pods on the front corners
+    v.objs = [q for q in v.objs if not q.name.startswith(("mirror_arm", "mirror_head"))]
+    L = 12.0
+    for sx in (-1, 1):
+        v.objs.append(rs.revolve([(0, 0), (0.07, 0), (0.08, 0.06), (0.06, 0.12), (0, 0.13)], "Z", (sx * 1.18, -L / 2 + 0.25, 2.92), 14, TR, "camera_pod", "sensors"))
+    v.objs.append(rs.box(-1.0, 1.0, L / 2 - 0.01, L / 2 + 0.012, 0.86, 0.90, "emit_tail", 0.006, "light_strip_rear", "lamps"))
+    v.anchors.pop("driver", None)
+    v.info["seats"] = 38
+    v.notes_extra = "Driverless: no driver anchor, no mirrors."
+    return v
+
+
+def van_2045(vid="van_2045_a", era=2045):
+    """A driverless delivery van: no cab and no side windows, a dark sensor band round the top of the nose, a light bar at
+    each end, a sliding parcel door on the kerb side."""
+    import rv_car as RC
+    v = RC.modern_car(vid, era, dict(L=4.90, W=1.95, H=2.20, wb=3.30, fo=0.80, r=0.34, tw=0.22, rim=0.25, zb=0.20, zb_f=0.30, zb_r=0.30, hood0=1.05, hood1=1.25,
+                                     sc0=0.45, sc1=1.10, rf1=4.70, tail=2.05, belt0=1.45, belt1=1.45, tumble=0.06, bulge=0.02, plan_f=0.55, plan_r=0.30, dome_f=0.30,
+                                     dome_r=0.12, crown=0.06, rt=0.16, kind="pod", windows=[], doors=[(1.40, 2.90)], lamp_z=0.88, lamp_w=0.97, grille_w=0.0,
+                                     mirrors=False, glass_roof=False, wheel_id="wheel_van_2045_a", vmax=80, age=0.3, dirt=0.6, plate_z_r=0.55, pillar_slot="m_car_paint"))
+    v.kind = "van"
+    v.objs.append(rs.revolve([(0, 0), (0.12, 0), (0.13, 0.05), (0.11, 0.11), (0, 0.12)], "Z", (0, -1.95, 2.24), 16, TR, "lidar_crown", "sensors"))
+    v.objs.append(rs.bar([(0.986, y, 1.50) for y in np.linspace(-1.05, 0.55, 5)], 0.012, 0.03, TR, 0.003, "door_rail", "trim", up=(0, 0, 1)))
+    v.anchors.pop("driver", None)
+    v.sign = {"side_r": (0.98, 0.70, 1.30), "side_l": (-0.98, 0.70, 1.30), "size": (2.40, 0.80)}
+    v.notes_extra = "Driverless delivery van: no driver anchor; the front's top band is the dark sensor glass."
+    return v
+
+
 def set_future():
-    out = [lorry_2022_ev(), lorry_2045()]
+    out = [lorry_2022_ev(), lorry_2045(), bus_2045(), van_2045()]
     for b in ("tipper", "bulk", "tanker", "timber", "flat"):
         out.append(C.cargo_trailer(f"lorry_2045_{b}_trailer", 2045, 2045, b))
     return out

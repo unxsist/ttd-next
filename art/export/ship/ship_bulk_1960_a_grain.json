@@ -1,0 +1,33 @@
+{
+ "id": "ship_bulk_1960_a_grain",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.84,
+   -27.54,
+   5.5387
+  ],
+  "max": [
+   3.84,
+   19.14,
+   7.8678
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 86396,
+ "materials": [
+  "m_load_grain"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 3206844,
+ "problems": [],
+ "notes": "moving part of ship_bulk_1960_a; its origin is its pivot",
+ "part_kind": "cargo",
+ "part_of": "ship_bulk_1960_a",
+ "age": 0.55,
+ "surfaces": {}
+}

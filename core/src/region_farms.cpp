@@ -199,11 +199,12 @@ void Gen::farms_and_fields() {
                 f.y = y;
                 const u32 k2 = h3(x, y, 315);
                 switch (z) {
-                case kZoneDowns: f.kind = k2 % 100 < 75 ? kFarmArable : kFarmMixed; break;
+                // Before 1960 farming was mixed and half grass; after it the arable spreads (and its fields grow).
+                case kZoneDowns: f.kind = k2 % 100 < (year < 1960 ? 45u : 75u) ? kFarmArable : kFarmMixed; break;
                 case kZoneMoor: f.kind = kFarmHill; break;
-                case kZonePlain: f.kind = k2 % 100 < 50 ? kFarmArable : (k2 % 100 < 88 ? kFarmMixed : kFarmGarden); break;
+                case kZonePlain: f.kind = k2 % 100 < (year < 1960 ? 30u : 50u) ? kFarmArable : (k2 % 100 < 88 ? kFarmMixed : kFarmGarden); break;
                 case kZoneHeath: f.kind = k2 % 100 < 50 ? kFarmMixed : kFarmDairy; break;
-                default: f.kind = k2 % 100 < 45 ? kFarmDairy : (k2 % 100 < 85 ? kFarmMixed : kFarmArable); break;
+                default: f.kind = k2 % 100 < 45 ? kFarmDairy : (k2 % 100 < (year < 1960 ? 92u : 78u) ? kFarmMixed : kFarmArable); break;
                 }
                 f.stage = static_cast<u8>((k2 >> 8) & 3);
                 const std::pair<i32, i32> lane0 = path.size() >= 2 ? path[path.size() - 2] : std::pair<i32, i32>{x, y - 1};
@@ -505,7 +506,12 @@ void Gen::farms_and_fields() {
         const i64 forest_field = fbm(cx, cy, sc(900), 3, 353);
         const i64 wood_want = (z == kZoneScarp ? 560 : 0) + (steep >= 8 ? 380 : steep >= 6 ? 140 : 0) + (forest_field > 300 ? 300 : forest_field > 240 ? 120 : 0) +
                               (z == kZoneVale ? 45 : z == kZoneMoor ? 25 : z == kZoneHeath ? 90 : 15);
-        lf.tone = static_cast<u8>((r >> 12) & 15);
+        // One farmer, one seed merchant: a farm's fields share a tone family (its base, a step or two either
+        // way); the next farm has another.
+        {
+            const i32 base = lf.farm != 0xFFFFFFFFu ? static_cast<i32>(h3(farms[lf.farm].x, farms[lf.farm].y, 355) % 16) : static_cast<i32>((r >> 12) & 15);
+            lf.tone = static_cast<u8>(clamp_of<i32>(base + static_cast<i32>((r >> 12) % 5) - 2, 0, 15));
+        }
         if (static_cast<i64>((r >> 8) % 1000) < wood_want && !(wet && pct < 60)) {
             lf.use = static_cast<u8>(Ground::ForestFloor);
             const u32 t2 = (r >> 16) % 10;
@@ -535,19 +541,30 @@ void Gen::farms_and_fields() {
         } else {
             const u32 c = (r >> 7) % 100;
             Ground g = Ground::Pasture;
+            // The mix as the land looks in late spring (the game's season): mostly green, bare earth only where
+            // something is sown late; rape (5-10 % of arable from 1970) the one acid-yellow accent.
+            const bool late = year >= 1960;
             switch (fk) {
-            case kFarmDairy: g = c < 66 ? Ground::Pasture : c < 80 ? Ground::Meadow : c < 92 ? (maize && c >= 86 ? Ground::FieldMaize : Ground::FieldCereal) : Ground::FieldRoots; break;
+            case kFarmDairy:
+                g = c < 64 ? Ground::Pasture : c < 82 ? Ground::Meadow : c < 90 ? Ground::FieldCereal : c < 96 ? (maize ? Ground::FieldMaize : Ground::FieldCereal) : Ground::FieldRoots;
+                break;
             case kFarmArable:
-                g = c < 52 ? Ground::FieldCereal : c < 68 ? (rape ? Ground::FieldRapeseed : Ground::FieldCereal) : c < 77 ? Ground::FieldRoots : c < 84 ? Ground::FieldPotato
-                  : c < 91 ? Ground::FieldPloughed : c < 93 ? Ground::FieldFlax : (maize ? Ground::FieldMaize : Ground::FieldCereal);
+                g = c < 62 ? Ground::FieldCereal : c < 70 ? (rape ? Ground::FieldRapeseed : Ground::FieldCereal) : c < 74 ? Ground::FieldRoots : c < 78 ? Ground::FieldPotato
+                  : c < 84 ? Ground::FieldPloughed : c < 86 ? Ground::FieldFlax : c < 90 ? (maize ? Ground::FieldMaize : Ground::FieldCereal) : Ground::Meadow; // (a grass ley)
                 break;
             case kFarmHill: g = c < 75 ? Ground::Pasture : c < 92 ? Ground::Meadow : Ground::Scrub; break;
             case kFarmGarden:
-                g = c < 30 ? Ground::FieldPotato : c < 40 ? (year >= 1900 ? Ground::FieldBulbs : Ground::FieldRoots) : c < 62 ? Ground::FieldRoots : c < 85 ? Ground::FieldCereal : Ground::FieldPloughed;
+                g = c < 25 ? Ground::FieldPotato : c < 37 ? (year >= 1900 ? Ground::FieldBulbs : Ground::FieldRoots) : c < 49 ? Ground::FieldRoots : c < 74 ? Ground::FieldCereal
+                  : c < 82 ? Ground::FieldPloughed : Ground::Pasture;
                 break;
-            default: // mixed
-                g = c < 34 ? Ground::FieldCereal : c < 62 ? Ground::Pasture : c < 70 ? Ground::FieldRoots : c < 76 ? Ground::FieldPotato : c < 84 ? Ground::Meadow
-                  : c < 90 ? (rape ? Ground::FieldRapeseed : Ground::FieldPloughed) : c < 92 ? Ground::FieldFlax : (maize ? Ground::FieldMaize : Ground::FieldCereal);
+            default: // mixed: half grass before 1960, more corn after
+                if (!late)
+                    g = c < 34 ? Ground::Pasture : c < 48 ? Ground::Meadow : c < 84 ? Ground::FieldCereal : c < 89 ? Ground::FieldRoots : c < 92 ? Ground::FieldPotato
+                      : c < 96 ? Ground::FieldPloughed : c < 98 ? Ground::FieldFlax : Ground::FieldCereal;
+                else
+                    g = c < 26 ? Ground::Pasture : c < 36 ? Ground::Meadow : c < 76 ? Ground::FieldCereal : c < 83 ? (rape ? Ground::FieldRapeseed : Ground::FieldCereal)
+                      : c < 87 ? Ground::FieldRoots : c < 90 ? Ground::FieldPotato : c < 94 ? Ground::FieldPloughed : c < 98 ? (maize ? Ground::FieldMaize : Ground::FieldCereal)
+                      : Ground::FieldFlax;
                 break;
             }
             lf.use = static_cast<u8>(g);
@@ -605,6 +622,8 @@ void Gen::farms_and_fields() {
         const i32 i = min_of(x / 4, FG - 2), j = min_of(y / 4, FG - 2), fx = x - i * 4, fy = y - j * 4;
         const auto f = [&](i32 a, i32 b) { return static_cast<i64>(ff[static_cast<std::size_t>(b * FG + a)]); };
         const i64 v = ((f(i, j) * (4 - fx) + f(i + 1, j) * fx) * (4 - fy) + (f(i, j + 1) * (4 - fx) + f(i + 1, j + 1) * fx) * fy) / 16;
+        if (v + 190 <= 345) return false; // (the quick noise is at most 73 + 114: decided without it)
+        if (v - 190 > 345) return true;
         return v + vnoise(x, y, 7, 369) / 14 + vnoise(x, y, 23, 370) / 9 > 345;
     };
     for (i32 y = 0; y < N; ++y)
@@ -775,6 +794,25 @@ void Gen::farms_and_fields() {
         ++hedge_pieces;
     }
     tick(860);
+
+    // ---- Hedgerow standards: an oak (an ash, a field maple) every few tiles along a hedgerow, standing in the
+    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do ----
+    i64 standards = 0;
+    for (i32 y = 1; y < N - 1; ++y)
+        for (i32 x = 1; x < N - 1; ++x) {
+            Tile& t = m.tile(x, y);
+            if (t.forest_density != 0 || t.ground == static_cast<u8>(Ground::ForestFloor) || t.ground == static_cast<u8>(Ground::Water)) continue;
+            int edge = -1;
+            if (hedge_south(t) == kHedgeRow) edge = kEdgeS;
+            else if (hedge_west(t) == kHedgeRow) edge = kEdgeW;
+            else if (hedge_diagonal(t) == kHedgeRow) edge = 4;
+            if (edge < 0 || !hedge_tree_at(x, y, edge)) continue;
+            const u32 r = h3(x, y, 381);
+            t.forest_type = tree(r % 10 < 7 ? oak : (r % 10 < 9 ? lime : beech), oak);
+            t.forest_density = static_cast<u8>(55 + r % 30);
+            ++standards;
+        }
+    note("hedgerow standards " + std::to_string(standards));
 
     // ---- The rivers' banks: willows and alders in lines, reeds, wet grass ----
     i64 bank_trees = 0;

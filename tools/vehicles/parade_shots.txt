@@ -1,0 +1,2 @@
+# vehicles-engine: the demo's parade (-modesdemo -modesships=... -modesair=...): the river by Madderbridge, then the circuit
+shot river dur=30 look=905,955 dist=260 bearing=200 pitch=36 fov=30 blur=0

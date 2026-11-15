@@ -489,7 +489,7 @@ enum class RoadState : u8 {
 // How a road vehicle crosses one tile (keeping left): straight on, the tight turn to the left,
 // the wide turn to the right, turning round, into a bay (in, stand, turn, out the same way),
 // out of a depot's door or in at it.
-enum RoadMove : u8 { kMoveStraight = 0, kMoveLeft = 1, kMoveRight = 2, kMoveTurn = 3, kMoveBay = 4, kMoveDepotOut = 5, kMoveDepotIn = 6 };
+enum RoadMove : u8 { kMoveStraight = 0, kMoveLeft = 1, kMoveRight = 2, kMoveTurn = 3, kMoveBay = 4, kMoveDepotOut = 5, kMoveDepotIn = 6, kMoveLink = 7 };
 
 struct RoadStep {
     u32 tile = 0;
@@ -508,11 +508,15 @@ struct RoadStep {
     i32 rmin_mm = 0;              // the tightest lane radius in the step (its speed), 0 straight
     u8 lane = 0;                  // a motorway lane, 0 the left one
     u16 bridge = 0;               // on a road bridge's deck: its index in Map::road_bridges + 1 (the tile is the one under it)
+                                  // (kMoveLink: the slip-road link's index in Map::road_links + 1; the tile is the one beyond its B)
 };
 
 struct RoadVehicle : Carrier {
     RoadState state = RoadState::InDepot;
     std::vector<RoadStep> path; // the steps behind the front (the body and a trailer follow them) and ahead
+    // The rest of its way beyond `path`, packed (tile, entry << 32, exit << 34, move << 36, bridge << 40): taken into
+    // `path` as it gets near (a long way costs 8 bytes a step until then). goal_idx counts on through it.
+    std::vector<u64> later; // (see above)
     u32 head_idx = 0;           // the front is head_off mm into path[head_idx]
     i32 head_off = 0;
     u32 frac_q = 0;             // sub-millimetre remainder, Q16
@@ -544,6 +548,7 @@ struct MotorwayPlan {
     i8 gen = -1;       // its generation then (-1: the year's)
     u8 state = 0;      // 0 waiting, 1 laid
     u16 tries = 0;     // years it could not be laid yet
+    u32 built = 0;     // which of its interchanges are built (bit per interchange, the first 32)
     std::vector<std::pair<i32, i32>> points;       // its line, mm (road_polyline)
     std::vector<std::pair<i32, i32>> interchanges; // nodes where an interchange goes (half tiles)
 };
@@ -811,6 +816,19 @@ struct World {
     struct RoadCache {
         std::vector<u64> bridges;
         u32 revision = 0xFFFFFFFFu;
+        // Who stands at which stop place this tick ((tile << 3) | exit, or | 4 in a bay; and the vehicle's slot),
+        // sorted; kept up to date as vehicles arrive and leave within the tick (roadveh.cpp).
+        std::vector<std::pair<u64, u32>> places;
+        u32 places_tick = 0xFFFFFFFFu;
+        u64 searches = 0, states = 0, failed = 0; // route searches so far, the states they looked at, those that found none (a measure)
+        u64 nets_built = 0, road_changes = 0;    // (measures too)
+        u64 states_at_tick = 0;                   // `states` when this tick began: the tick's search budget (roadveh.cpp)
+        bool curves_dirty = false;                // the road curves wait to be walked again (at most once a tick for the towns' growth)
+        u32 curves_tick = 0xFFFFFFFFu;
+        // Which road network each road tile belongs to ((tile, network) sorted), so that a way that cannot exist is not
+        // searched for; made again after a road change once a search finds no way (roadveh.cpp).
+        std::vector<std::pair<u32, u32>> nets;
+        bool nets_dirty = true;
     } road_cache;
     // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
     // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).

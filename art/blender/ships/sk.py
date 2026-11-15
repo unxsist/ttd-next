@@ -70,7 +70,7 @@ MATS = {
     "m_ship_buff": (_s(176, 140, 82), 0.50, 0.0),     # masts, derricks, ventilators of the 1930s
     "m_ship_black": (_s(24, 24, 25), 0.55, 0.0),
     "m_ship_red": (_s(140, 34, 26), 0.50, 0.0),
-    "m_ship_oxide": (_s(88, 40, 30), 0.55, 0.0),      # red oxide on old ironwork (cranes)
+    "m_ship_oxide": (_s(112, 50, 34), 0.60, 0.0),     # red oxide: old ironwork (cranes), the insides of holds
     "m_ship_grey": (_s(108, 112, 112), 0.55, 0.0),
     "m_ship_deck": (_s(116, 60, 42), 0.78, 0.0),       # red-brown steel deck paint, walked on
     "m_ship_green": (_s(50, 90, 60), 0.55, 0.0),      # deck green (hatch coamings, winches)
@@ -85,7 +85,7 @@ MATS = {
     "m_box_white": (_s(200, 198, 190), 0.60, 0.0),
     "m_box_brown": (_s(96, 64, 46), 0.60, 0.0),
     "m_box_teal": (_s(34, 108, 112), 0.60, 0.0),
-    "m_timber_deck": (_s(146, 136, 116), 0.82, 0.0),  # scrubbed pine deck, silver-grey
+    "m_timber_deck": (_s(124, 100, 72), 0.80, 0.0),   # pine deck, oiled and walked on: honey brown (the timber class silvers it a little)
     "m_timber_tar": (_s(30, 26, 22), 0.62, 0.0),      # tarred planking
     "m_timber_oak": (_s(104, 84, 62), 0.80, 0.0),     # bare oak: rubbing strakes, tillers, gates
     "m_timber_dark": (_s(58, 46, 36), 0.80, 0.0),
@@ -103,10 +103,12 @@ MATS = {
     "m_coal": (_s(22, 21, 20), 0.62, 0.0),                  # loads: not weathered (they are the cargo)
     "m_load_ore": (_s(104, 52, 34), 0.85, 0.0),
     "m_load_grain": (_s(198, 162, 92), 0.88, 0.0),
-    "m_load_planks": (_s(186, 148, 98), 0.80, 0.0),         # fresh sawn softwood
+    "m_load_planks": (_s(196, 160, 104), 0.80, 0.0),        # fresh sawn softwood, yellow-white
+    "m_load_planks_grey": (_s(138, 132, 120), 0.85, 0.0),   # boards weathered on the quay
+    "m_load_planks_red": (_s(156, 92, 62), 0.80, 0.0),      # redwood
     "m_load_wood_end": (_s(196, 164, 112), 0.85, 0.0),
     "m_bark": (_s(72, 60, 46), 0.92, 0.0),         # scrubbed cotton: the boat's pride (strings, fenders, Turk's heads, the tail)
-    "m_timber_tar_cloth": (_s(22, 21, 20), 0.66, 0.0),      # tarred cloths (class tar: stays black, no pale film)
+    "m_timber_tar_cloth": (_s(20, 19, 18), 0.88, 0.0),      # tarred cloths (class tar: stays black, no pale film)
     "m_paint_boat_black": (_s(24, 24, 24), 0.45, 0.0),
     "m_canvas": (_s(92, 84, 64), 0.92, 0.0),          # tarpaulin, weathered
     "m_canvas_tar": (_s(38, 37, 34), 0.75, 0.0),      # tarred black sheeting (narrowboat cloths, hatch tarpaulins)
@@ -1355,4 +1357,52 @@ def wheelhouse(x0, x1, y0, y1, z0, wall=1.0, glass=0.95, wall_slot="m_ship_white
     if radar:
         o.append(box(xc - 0.07, xc + 0.07, yc - 0.07, yc + 0.07, zh, zh + 0.7, frame, 0.005, name + "_radar_post", name, grid=0))
         o.append(box(xc - 0.8, xc + 0.8, yc - 0.06, yc + 0.06, zh + 0.7, zh + 0.82, "m_ship_dark", 0.01, name + "_radar", name, grid=0))
+    return o
+
+
+def flat_mark(job, crop, x_face, y_mid, z_mid, w, h, slot="m_hull_paint2", off=0.008, cols=260, layer="white", sides=(1, -1), name="mark"):
+    """A traced mark on the flat side faces x = +-x_face (a coaming, a casing, a wall), centred at (y_mid, z_mid), reading
+    left to right from each side."""
+    L = mark_layers(job, crop, cols=cols, layers=(layer,))
+    if layer not in L:
+        return []
+    out = []
+    for side in sides:
+        def where(s, t, side=side):
+            yy = (y_mid - w / 2 + s) if side > 0 else (y_mid + w / 2 - s)
+            return (side * (x_face + off), yy, z_mid - h / 2 + t)
+        ob = traced(L[layer], where, w, h, slot, name=name, step=0.5)
+        if ob is not None:
+            out.append(ob)
+    return out
+
+
+def plank_bundle(x0, x1, y0, y1, z0, h, rng, name="bundle", tarp=False):
+    """A bundle of sawn boards as it is really stacked: layers of boards with ragged, staggered ends, each layer its own shade,
+    the bundle one of three woods (fresh yellow-white, weathered grey, redwood), strapped twice; under a green tarpaulin if
+    `tarp`. Returns its objects."""
+    o = []
+    wood = ["m_load_planks", "m_load_planks", "m_load_planks_grey", "m_load_planks_red"][int(rng.integers(0, 4))]
+    n = max(3, int(h / 0.075))
+    th = h / n
+    for k in range(n):
+        za = z0 + k * th
+        ea, eb = float(rng.uniform(-0.18, 0.05)), float(rng.uniform(-0.05, 0.18))
+        nb = max(2, int((x1 - x0) / 0.2))
+        bw = (x1 - x0) / nb
+        if k % 2 == 0:       # every other layer as separate boards, so the ends read as boards
+            for b in range(nb):
+                d0, d1 = float(rng.uniform(-0.12, 0.06)), float(rng.uniform(-0.06, 0.12))
+                bx = box(x0 + b * bw + 0.004, x0 + (b + 1) * bw - 0.004, y0 + ea + d0, y1 + eb + d1, za, za + th - 0.004, wood, 0.0, name, "load", grid=0)
+                rs.set_tone(bx, float(rng.uniform(0.0, 0.18)))
+                o.append(bx)
+        else:
+            bx = box(x0, x1, y0 + ea, y1 + eb, za, za + th - 0.004, wood, 0.0, name, "load", grid=0)
+            rs.set_tone(bx, float(rng.uniform(0.02, 0.2)))
+            o.append(bx)
+    for yb in (y0 + 0.5, y1 - 0.5):
+        o.append(box(x0 - 0.006, x1 + 0.006, yb, yb + 0.035, z0 - 0.004, z0 + h + 0.006, "m_ship_black", 0.002, "strap", "load", grid=0))
+    if tarp:
+        o += tarp_load(x0 - 0.05, x1 + 0.05, y0 - 0.1, y1 + 0.1, z0 + h - 0.05, 0.12, slot="m_timber_tar_tarp", name="load_tarp", ropes=3,
+                       rope_slot="m_rope", sag=0.02, seed=int(rng.integers(0, 99)))
     return o

@@ -27,4 +27,5 @@ public:
 private:
 	void ApplyRendererSettings();
 	TUniquePtr<FWbSimBridge> Sim;
+	double LoadedAt = -1.0;   // perf-cpu: when the world was made (the loading curtain waits for the first view to be whole)
 };

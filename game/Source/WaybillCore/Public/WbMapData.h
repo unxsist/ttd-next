@@ -71,7 +71,17 @@ struct WAYBILLCORE_API FWbMapData
 	TArray<int8> WaterLevel;    // W*H: surface level of a water tile, or NoWater
 	TArray<uint8> Flat;         // W*H: 1 = show exactly the tile plane (buildings, track, paving)
 	TArray<uint8> Building;     // rail (the decades): W*H, or empty: 1 = a building stands on the tile (blocked, no track, station or depot)
+	TArray<uint8> ForestType;   // big maps and memory (night 3): W*H, or empty: the core's tile forest, the tree's object type + 1 (0 none)
+	TArray<uint8> ForestDensity;   // W*H, or empty: how thick that forest is (0-255)
+	TArray<FName> ForestAsset;  // the tree's asset by object type (ForestType - 1)
 	TArray<uint8> Station;      // big maps and memory (night 3): W*H, or empty: 1 where a station part stands (platforms, stops, bays, quays, airport parts)
+	// perf-cpu: the field boundaries as the core keeps them on its tiles (docs/core/api.md 23.3), as drawn (wb::hedge_drawn:
+	// open land on both sides): W*H, or empty. Bits 0-1 the south edge's kind, 2-3 the west edge's, 4-5 the diagonal's,
+	// bit 6 the diagonal runs north-west to south-east. Kinds: 1 hedge, 2 hedgerow, 3 dry-stone wall. HedgeRev counts
+	// the changes per 16-tile (128 m) cell, row by row ((W + 15) / 16 a row), so what draws them redoes only those.
+	TArray<uint8> Hedge;
+	TArray<uint32> HedgeRev;
+	static constexpr int32 HedgeCell = 16;
 	TArray<uint8> Yard;         // rail (the decades): W*H, or empty: the core's yard (wb::Yard: 1 lawn, 2 paving, 3 parking, 4 garden) on open town ground, else 0
 	// rail (building): the formation of a tile that is built on (wb::Tile::formation, formation_level): 0 none,
 	// 1 level, 2..5 rising one level to the north, east, south, west; and its (low) level in metres. The land

@@ -1,0 +1,593 @@
+{
+ "id": "loco_heavy_1911_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 12.1,
+ "bounds": {
+  "min": [
+   -1.47,
+   -6.02,
+   0.12
+  ],
+  "max": [
+   1.47,
+   6.25,
+   4.124
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "loco_heavy_1911_a_driver",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -2.5999999999999996,
+    0.71
+   ],
+   "radius": 0.71,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_heavy_1911_a_driver",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -0.9500000000000002,
+    0.71
+   ],
+   "radius": 0.71,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_heavy_1911_a_driver",
+   "kind": "wheelset",
+   "at": [
+    0,
+    0.7000000000000002,
+    0.71
+   ],
+   "radius": 0.71,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_heavy_1911_a_driver",
+   "kind": "wheelset",
+   "at": [
+    0,
+    2.3500000000000005,
+    0.71
+   ],
+   "radius": 0.71,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_heavy_1911_a_coupling_rod_right",
+   "kind": "coupling_rod",
+   "side": "right",
+   "at": [
+    0.905,
+    -2.5999999999999996,
+    0.37999999999999995
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90,
+   "length": 4.95
+  },
+  {
+   "mesh": "loco_heavy_1911_a_coupling_rod_left",
+   "kind": "coupling_rod",
+   "side": "left",
+   "at": [
+    -0.905,
+    -2.5999999999999996,
+    0.37999999999999995
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0,
+   "length": 4.95
+  },
+  {
+   "mesh": "loco_heavy_1911_a_crosshead_right",
+   "kind": "crosshead",
+   "side": "right",
+   "at": [
+    1.05,
+    -3.0999999999999996,
+    0.71
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90,
+   "rod_length": 3.8
+  },
+  {
+   "mesh": "loco_heavy_1911_a_connecting_rod_right",
+   "kind": "connecting_rod",
+   "side": "right",
+   "at": [
+    1.05,
+    -3.0999999999999996,
+    0.71
+   ],
+   "length": 3.8,
+   "pin_axle_at": [
+    1.05,
+    0.7000000000000002,
+    0.71
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90
+  },
+  {
+   "mesh": "loco_heavy_1911_a_crosshead_left",
+   "kind": "crosshead",
+   "side": "left",
+   "at": [
+    -1.05,
+    -3.0999999999999996,
+    0.71
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0,
+   "rod_length": 3.8
+  },
+  {
+   "mesh": "loco_heavy_1911_a_connecting_rod_left",
+   "kind": "connecting_rod",
+   "side": "left",
+   "at": [
+    -1.05,
+    -3.0999999999999996,
+    0.71
+   ],
+   "length": 3.8,
+   "pin_axle_at": [
+    -1.05,
+    0.7000000000000002,
+    0.71
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0
+  },
+  {
+   "mesh": "loco_heavy_1911_a_lead_truck",
+   "kind": "bogie",
+   "at": [
+    0,
+    -4.5,
+    0
+   ],
+   "wheelbase": 0.0,
+   "parts": [
+    {
+     "mesh": "loco_heavy_1911_a_lead_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -0.0,
+      0.48
+     ],
+     "radius": 0.48
+    }
+   ]
+  }
+ ],
+ "anchors": {
+  "light_front": [
+   0.0,
+   -5.61,
+   1.547
+  ],
+  "coupler_front": [
+   0.0,
+   -6.05,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   6.05,
+   1.05
+  ],
+  "smoke": [
+   0.0,
+   -4.5,
+   4.08
+  ],
+  "safety_valve": [
+   0.0,
+   2.2,
+   3.81
+  ],
+  "whistle": [
+   0.0,
+   3.87,
+   3.82
+  ],
+  "firebox_glow": [
+   0.0,
+   4.15,
+   2.21
+  ],
+  "cab": [
+   0.0,
+   4.95,
+   3.16
+  ],
+  "soot_cab": [
+   0.0,
+   4.55,
+   4.21
+  ],
+  "steam_right": [
+   1.05,
+   -5.1,
+   0.32
+  ],
+  "steam_left": [
+   -1.05,
+   -5.1,
+   0.32
+  ]
+ },
+ "tris": 88130,
+ "materials": [
+  "m_paint_black",
+  "m_paint_red",
+  "nosnow_black",
+  "nosnow_steel",
+  "m_brass",
+  "emit_lamp",
+  "m_wood_dark",
+  "m_paint_black_matt",
+  "m_copper",
+  "m_paint_scale",
+  "nosnow_interior",
+  "glass_window",
+  "emit_firebox",
+  "m_coal",
+  "m_coal_bright"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 7141852,
+ "problems": [],
+ "notes": "Bittern class 2-8-0 (1911): heavy goods. Steam kit (steam_kit.py). Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). Carrying wheels are plain wheelsets; trucks are kind bogie (a pony truck has one wheelset). Outside cylinders: crosshead and connecting rod as loco_express_a. Runs with its tender tender_large_b: couple the tender's coupler_front to this coupler_rear. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 12.1,
+ "tris_all_parts_drawn": 148258,
+ "material_params": {
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "emit_lamp": {
+   "base_color_linear": [
+    1.0,
+    0.8388,
+    0.5149
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_wood_dark": {
+   "base_color_linear": [
+    0.0423,
+    0.0232,
+    0.013
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "m_paint_black_matt": {
+   "base_color_linear": [
+    0.011,
+    0.0103,
+    0.0097
+   ],
+   "roughness": 0.74,
+   "metallic": 0.0
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
+  "m_paint_scale": {
+   "base_color_linear": [
+    0.6724,
+    0.6308,
+    0.552
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "nosnow_interior": {
+   "base_color_linear": [
+    0.2307,
+    0.1221,
+    0.0545
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "emit_firebox": {
+   "base_color_linear": [
+    1.0,
+    0.305,
+    0.0319
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal_bright": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.016
+   ],
+   "roughness": 0.21,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -4.5,
+   "radius": 0.48,
+   "on": "loco_heavy_1911_a_lead_truck",
+   "mesh": "loco_heavy_1911_a_lead_wheelset",
+   "driven": false
+  },
+  {
+   "y": -2.6,
+   "radius": 0.71,
+   "on": "body",
+   "mesh": "loco_heavy_1911_a_driver",
+   "driven": true
+  },
+  {
+   "y": -0.95,
+   "radius": 0.71,
+   "on": "body",
+   "mesh": "loco_heavy_1911_a_driver",
+   "driven": true
+  },
+  {
+   "y": 0.7,
+   "radius": 0.71,
+   "on": "body",
+   "mesh": "loco_heavy_1911_a_driver",
+   "driven": true
+  },
+  {
+   "y": 2.35,
+   "radius": 0.71,
+   "on": "body",
+   "mesh": "loco_heavy_1911_a_driver",
+   "driven": true
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -4.5,
+   "mesh": "loco_heavy_1911_a_lead_truck",
+   "wheelbase": 0.0
+  }
+ ],
+ "rigid_span": 6.85,
+ "era": 1911,
+ "years_on_sale": [
+  1911,
+  1965
+ ],
+ "class_name": "Bittern class 2-8-0",
+ "age": 0.8,
+ "surfaces": {
+  "m_paint_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood_dark": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black_matt": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_interior": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal_bright": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "loco_heavy_1911_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 86.9,
+  "coverage": 0.57,
+  "area_m2": 316.45,
+  "borrowed_faces": 12118,
+  "seconds": 42.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.323,
+   0.088,
+   0.116,
+   0.22
+  ]
+ }
+}

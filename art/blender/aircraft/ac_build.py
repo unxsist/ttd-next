@@ -52,7 +52,7 @@ def assemble(B):
 def main():
     a = args()
     only = a.get("only")
-    ids = [only] if only else list(T.TYPES)
+    ids = only.split(",") if only else list(T.TYPES)
     for aid in ids:
         t0 = time.time()
         K.init()

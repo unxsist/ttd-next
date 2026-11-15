@@ -225,7 +225,7 @@ bool road_load_block(World& w, const u8* data, std::size_t size, const std::vect
 
 // ---- 'RGEO' (docs/core/api.md 24.8): road curves and the geometry of the road vehicles' steps ----------
 void road_geo_save_block(const World& w, std::vector<u8>& out) {
-    bool any = !w.map.road_curves.empty() || !w.map.road_bridges.empty() || !w.motorway_plans.empty();
+    bool any = !w.map.road_curves.empty() || !w.map.road_bridges.empty() || !w.motorway_plans.empty() || !w.map.road_links.empty();
     for (u32 i = 0; i < w.road_vehicles.slot_count() && !any; ++i) any = w.road_vehicles.alive_at(i);
     if (!any) return;
     Writer o(&out);
@@ -271,10 +271,25 @@ void road_geo_save_block(const World& w, std::vector<u8>& out) {
             o.put_u8(st.lane);
             o.put_u16(st.bridge);
         }
+        o.put_u32(static_cast<u32>(v.later.size()));
+        for (const u64 f : v.later) o.put_u64(f);
         o.put_i64(v.kerb_odo);
         o.put_u8(v.mlane);
         o.put_u8(v.mlane_from);
         o.put_u16(v.mlane_t);
+    }
+    o.put_u32(static_cast<u32>(w.map.road_links.size()));
+    for (const RoadLink& l : w.map.road_links) {
+        o.put_i32(l.ax);
+        o.put_i32(l.ay);
+        o.put_i32(l.bx);
+        o.put_i32(l.by);
+        o.put_u8(l.heading);
+        o.put_u8(l.interchange);
+        o.put_i32(l.lane_a_mm);
+        o.put_i32(l.lane_b_mm);
+        o.put_i32(l.len_mm);
+        o.put_u16(l.road);
     }
     o.put_u32(static_cast<u32>(w.motorway_plans.size()));
     for (const MotorwayPlan& p : w.motorway_plans) {
@@ -282,6 +297,7 @@ void road_geo_save_block(const World& w, std::vector<u8>& out) {
         o.put_i8(p.gen);
         o.put_u8(p.state);
         o.put_u16(p.tries);
+        o.put_u32(p.built);
         o.put_u32(static_cast<u32>(p.points.size()));
         for (const auto& q : p.points) {
             o.put_i32(q.first);
@@ -341,17 +357,34 @@ bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
             st.bridge = r.get_u16();
             if (st.bridge > w.map.road_bridges.size()) return false;
         }
+        v->later.resize(r.get_count(8));
+        for (u64& f : v->later) f = r.get_u64();
         v->kerb_odo = r.get_i64();
         v->mlane = r.get_u8();
         v->mlane_from = r.get_u8();
         v->mlane_t = r.get_u16();
     }
+    w.map.road_links.resize(r.get_count(32));
+    for (RoadLink& l : w.map.road_links) {
+        l.ax = r.get_i32();
+        l.ay = r.get_i32();
+        l.bx = r.get_i32();
+        l.by = r.get_i32();
+        l.heading = static_cast<u8>(r.get_u8() & 7u);
+        l.interchange = r.get_u8();
+        l.lane_a_mm = r.get_i32();
+        l.lane_b_mm = r.get_i32();
+        l.len_mm = r.get_i32();
+        l.road = r.get_u16();
+    }
+    w.map.rebuild_road_links();
     w.motorway_plans.resize(r.get_count(16));
     for (MotorwayPlan& p : w.motorway_plans) {
         p.opens = r.get_i32();
         p.gen = r.get_i8();
         p.state = r.get_u8();
         p.tries = r.get_u16();
+        p.built = r.get_u32();
         p.points.resize(r.get_count(8));
         for (auto& q : p.points) {
             q.first = r.get_i32();

@@ -63,6 +63,8 @@ def saloon(H):
             o.append(g)
             o.append(rs.tube([(side * (SW + 0.01), ya - 0.04, zsill), (side * (SW - 0.17), ya - 0.04, zr)], 0.035, WHITE, 6, name="mullion", part="saloon"))
         o.append(rs.tube([(side * (SW + 0.02), y0 + 0.9, zsill), (side * (SW + 0.02), y1, zsill)], 0.045, WHITE, 6, name="sill_rail", part="saloon"))
+    # the operator's wordmark and emblem on the band under the windows (2d's waterbus_1998), in the company's primary
+    o += sk.flat_mark("waterbus_1998", (0.0, 0.2, 1.0, 0.45), SW, -1.6, zs + 0.4, 10.0, 0.42, slot=P1, cols=320)
     # the curved glass roof on white ribs, a solid spine down the middle
     def rz(x):
         return zr + crown * (1 - (x / (SW - 0.18)) ** 2)

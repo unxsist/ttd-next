@@ -23,7 +23,7 @@ done
 ssh_() { ssh -o ConnectTimeout=10 -o ServerAliveInterval=30 buildpc "$@" 2> >(grep -v -i "post-quantum\|store now\|server may need" >&2); }
 ps_() { local enc; enc=$(printf '%s' "\$ProgressPreference='SilentlyContinue'; $1" | iconv -t UTF-16LE | base64 -w0); ssh_ "powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $enc" 2>&1 | grep -v -i "CLIXML\|Objs Version"; }
 remote="C:/ttd/captures-perf/$label"; rwin="${remote//\//\\}"; gwin="${game//\//\\}"
-out="art/out/perf/$label"; rm -rf "$out"; mkdir -p "$out/csv"
+out="art/out/perf/$label"; rm -rf "$out"; mkdir -p "$out/csv"; : > "$out/views.txt"
 saves='C:\ttd\perf\saves'
 # <year> may name a folder of older saves: v1/1965 is C:\ttd\perf\saves\v1\busy_1965 (the "before" of a comparison)
 if [[ "$year" == */* ]]; then saves="$saves\\${year%/*}"; year="${year#*/}"; fi
@@ -36,11 +36,16 @@ half=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["map_m"]/
 script="$out/script.txt"
 {
   echo "capture off"; echo "mode real"; echo "waitfor ingame"; echo "wait 900"; echo "fps free"
-  view() { echo "console CsvProfile Start"; echo "perf $1 20"; echo "console CsvProfile Stop"; echo "wait 60"; }
+  view() { echo "console CsvProfile Start"; echo "perf $1 20"; echo "console CsvProfile Stop"; echo "wait 60"; echo "$1" >> "$out/views.txt"; }
+  # zooming as a player does (eased, 120 m to 18 km and back) and panning fast at 900 m: one profile each, the game's perf
+  # rows per leg (z_out_N, z_in_N, p_N)
+  zoom() { echo "console CsvProfile Start"; for k in 1 2 3; do echo "cam to $cx $cy 30 40 18000"; echo "perf z_out_$k 3"; echo "cam to $cx $cy 30 40 120"; echo "perf z_in_$k 3"; done; echo "console CsvProfile Stop"; echo "wait 60"; echo "c_zoom" >> "$out/views.txt"; }
+  pan() { echo "cam set $cx $cy 30 42 900"; echo "wait 300"; echo "console CsvProfile Start"; for k in 1 2 3 4; do d=$(( k % 2 == 1 ? 3000 : -3000 )); echo "cam to $((cx + d)) $cy 30 42 900"; echo "perf p_$k 2.5"; done; echo "console CsvProfile Stop"; echo "wait 60"; echo "c_pan" >> "$out/views.txt"; }
   if [[ $plane == 1 ]]; then
     view c_plane; echo "wait 300"; view c_plane2
   else
     echo "jshot s_default"; view c_default
+    zoom; pan
     echo "cam set $cx $cy 30 40 300"; echo "wait 600"; echo "jshot s_close"; view c_close
     echo "cam set $px $py 35 38 160"; echo "wait 600"; echo "jshot s_platform"; view c_platform
     echo "cam set $sx $sy 20 32 140"; echo "wait 600"; echo "jshot s_street"; view c_street

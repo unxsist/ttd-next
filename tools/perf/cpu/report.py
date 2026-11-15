@@ -43,6 +43,11 @@ def main():
     except Exception:
         pass
     files = sorted(glob.glob(os.path.join(folder, 'csv', '*.csv')))
+    try:   # the profiles' own names, in order (run.sh writes them; the game's rows can be several a profile)
+        listed = [l.strip() for l in open(os.path.join(folder, 'views.txt')) if l.strip()]
+        if listed: names = listed
+    except Exception:
+        pass
     print(f'{folder}: {len(files)} views')
     # The game's own rows (every build, Shipping too: it has no CSV profiler): fps, frame, game thread, GPU.
     try:

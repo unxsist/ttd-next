@@ -20,6 +20,6 @@ own core**, so its format always matches the package.
 |---|---|---|---|---|
 | `bus_feeds_train` | core 2 | a bus line feeding a train at a shared station, people changing | | |
 | `road_lorries` | core 3 (with core 1) | lorries on a new chain (wood, iron and steel, or oil), loading at a bay | 190 206 260 | `expect earned yes; expect lines 2` |
-| `canal_lock` | core 4 | a barge through a lock on a canal | | |
-| `coastal_ship` | core 4 | a ship between two sea ports on a coastal county | | |
+| `canal_lock` | core 4 | barges through the lock in Marlvale's weir line (coal, paid), and a canal with its own lock off the lower river | 113 116 250 | `expect earned yes; expect lines 4` |
+| `coastal_ship` | core 4 | two coasters at sea between quays on Sallowwold's coast (coal, paid; 1950) | 241 6 300 | `expect earned yes; expect lines 1` |
 | `two_airports` | core 5 | two airports and a plane flying between them on a big map (8 km or more) | | |

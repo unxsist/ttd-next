@@ -1,0 +1,191 @@
+{
+ "id": "retail_1995_shed_a",
+ "category": "building",
+ "footprint_tiles": [
+  10,
+  8
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -39.4,
+   -31.4,
+   -0.25
+  ],
+  "max": [
+   39.4,
+   31.4,
+   10.7973
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.0,
+   -9.5,
+   0.0
+  ],
+  "tree_0": [
+   -35.0,
+   -24.2,
+   0.2
+  ],
+  "tree_1": [
+   -28.0,
+   -24.2,
+   0.2
+  ],
+  "tree_2": [
+   -21.0,
+   -24.2,
+   0.2
+  ],
+  "tree_3": [
+   -14.0,
+   -24.2,
+   0.2
+  ],
+  "tree_4": [
+   15.0,
+   -24.2,
+   0.2
+  ],
+  "tree_5": [
+   22.0,
+   -24.2,
+   0.2
+  ],
+  "tree_6": [
+   29.0,
+   -24.2,
+   0.2
+  ],
+  "tree_7": [
+   36.0,
+   -24.2,
+   0.2
+  ],
+  "tree_8": [
+   -35.0,
+   -11.2,
+   0.2
+  ],
+  "tree_9": [
+   -28.0,
+   -11.2,
+   0.2
+  ],
+  "tree_10": [
+   -21.0,
+   -11.2,
+   0.2
+  ],
+  "tree_11": [
+   -14.0,
+   -11.2,
+   0.2
+  ],
+  "tree_12": [
+   15.0,
+   -11.2,
+   0.2
+  ],
+  "tree_13": [
+   22.0,
+   -11.2,
+   0.2
+  ],
+  "tree_14": [
+   29.0,
+   -11.2,
+   0.2
+  ],
+  "tree_15": [
+   36.0,
+   -11.2,
+   0.2
+  ],
+  "light_0": [
+   -24.0,
+   -24.8,
+   9.8
+  ],
+  "light_1": [
+   24.0,
+   -24.8,
+   9.8
+  ],
+  "light_2": [
+   -6.0,
+   -12.6,
+   9.8
+  ],
+  "light_3": [
+   6.0,
+   -12.6,
+   9.8
+  ]
+ },
+ "tris": 22232,
+ "materials": [
+  "m_stone_precast",
+  "m_clad_profiled",
+  "m_alu",
+  "m_paint",
+  "m_iron",
+  "m_matte",
+  "glass_office",
+  "nosnow_interior",
+  "m_zinc",
+  "m_planting",
+  "m_paving_slab",
+  "glass_water_puddle",
+  "m_paving_gravel",
+  "m_lawn",
+  "emit_window"
+ ],
+ "vertex_color": true,
+ "textures": 18,
+ "bytes": 33843456,
+ "problems": [],
+ "notes": "Big-box DIY and garden store of 1996 on 10 x 8 tiles on the ring road (front -Y): a clad shed with a band in the brand's colour (paint group 'panel_a'), a glazed entrance pod with a canopy and the name, a garden centre yard of plants in colour, a car park of about 150 bays with planted islands, trolley shelters, lighting columns and a pylon sign. Anchors: door, tree_0.. (plant trees in the islands), light_0..3. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
+ "wmask": {
+  "file": "retail_1995_shed_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 8.3,
+  "coverage": 0.637,
+  "area_m2": 9736.3,
+  "borrowed_faces": 97,
+  "seconds": 60.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.292,
+   0.01,
+   0.087,
+   0.668
+  ]
+ },
+ "footprint_m": [
+  79.0,
+  63.0
+ ],
+ "made_by": "art/blender/civic",
+ "age": 0.35,
+ "suggested_age": 0.35,
+ "height_m": 10.8,
+ "paint": {
+  "era": 3
+ }
+}

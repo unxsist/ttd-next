@@ -162,7 +162,7 @@ AIR = [
     ('aircraft_1971_jumbo_a', 'Pelican jumbo', (1970, 2010), 380, 400, 900, 270, 500, 'paved', 200, 9000, 160000, 22000, 30),
     ('aircraft_1989_narrowbody_a', 'Kite narrowbody', (1988, 2040), 160, 150, 820, 250, 450, 'paved', 140, 4000, 70000, 8500, 30),
     ('aircraft_1996_regional_a', 'Shearwater regional', (1995, 2040), 80, 60, 650, 210, 400, 'paved', 100, 2200, 40000, 4800, 30),
-    ('aircraft_2038_ecommuter_a', 'Swallow electric commuter', (2035, 0), 19, 10, 350, 150, 200, 'grass', 40, 500, 15000, 900, 20),
+    ('aircraft_2038_ecommuter_a', 'Swallow electric commuter', (2035, 0), 19, 10, 400, 150, 200, 'grass', 40, 500, 15000, 900, 20),
 ]
 
 def roster_ids():

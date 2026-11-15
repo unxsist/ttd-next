@@ -1,0 +1,76 @@
+{
+ "id": "wheel_lorry_1912_a",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.0705,
+   -0.42,
+   -0.42
+  ],
+  "max": [
+   0.0795,
+   0.42,
+   0.42
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1008,
+ "materials": [
+  "nosnow_rubber",
+  "m_wood",
+  "m_chrome"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 88424,
+ "problems": [],
+ "notes": "wheel of lorry_1912_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "part_kind": "wheel",
+ "wmask": {
+  "file": "wheel_lorry_1912_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 115.9,
+  "coverage": 0.32,
+  "area_m2": 1.56,
+  "borrowed_faces": 0,
+  "seconds": 1.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.385,
+   0.176,
+   0.254,
+   0.454
+  ]
+ },
+ "part_of": "lorry_1912_a",
+ "surfaces": {
+  "m_wood": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.65
+}

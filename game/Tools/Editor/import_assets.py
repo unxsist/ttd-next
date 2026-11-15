@@ -382,8 +382,14 @@ def import_lods(asset_id, mesh, glb, vat):
             try:
                 if EAL.does_directory_exist(tmp):
                     EAL.delete_directory(tmp)
-                src = [a for a in import_file(path, tmp) if isinstance(a, unreal.StaticMesh)]
+                made = import_file(path, tmp) or []
+                src = [a for a in made if isinstance(a, unreal.StaticMesh)]
+                if not src:
+                    log(f"IMPORT_NOTE {asset_id}: LOD{i}: the scratch import made no mesh ({[type(a).__name__ for a in made]})")
                 got = SMES.set_lod_from_static_mesh(mesh, i, src[0], 0, True) if src else -1
+                if src and got != i:
+                    log(f"IMPORT_NOTE {asset_id}: LOD{i}: set_lod_from_static_mesh -> {got} (source {src[0].get_name()}: "
+                        f"{src[0].get_num_lods()} LODs, {src[0].get_num_triangles(0)} tris; target has {mesh.get_num_lods()} LODs)")
             except Exception as e:  # noqa: BLE001
                 log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported ({e})")
                 got = -1

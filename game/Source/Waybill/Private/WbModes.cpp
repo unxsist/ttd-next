@@ -1051,7 +1051,7 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	UE_LOG(LogWb, Display, TEXT("LogWb: modes: ships, aircraft%s"), bDemo ? TEXT(" (the demo's made-up traffic)") : TEXT(""));
 }
 
-void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap)
+void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap, const FWbTraffic* Traffic)
 {
 	if (!bInit) { return; }
 	TArray<FWbShipView> AllShips = ShipViews;
@@ -1088,6 +1088,7 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	}
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
 	Air.Update(AllAir, GameSeconds, CameraMap);
+	if (Traffic) { for (const FWbTraffic::FFleetLamp& L : Traffic->GetFleetLamps()) { Lamps.Add({ L.Pos, L.Colour, L.Strength, L.Size }); } }
 	DrawLamps();
 	// At a stand: steps at the front door, a fuel bowser by the right wing root, a tug with three baggage carts behind the left
 	// wing (the aircraft artist's stand review). Placed in the aircraft's own frame, standing on the apron.
@@ -1241,6 +1242,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			F.Rolled = P.rolled_m;
 			F.Steer = float(P.steer_rad);
 			F.Company = int32(V.owner);
+			F.State = uint8(V.state);
 			F.Livery = Livery(F.Company);
 			wb::present::RoadPlace At;
 			FWbRailSim::RoadPlace(M, V, Alpha, double(V.length_mm) * 0.0005, At);

@@ -181,7 +181,7 @@ class WAYBILL_API FWbModes
 {
 public:
 	void Init(AActor* InOwner, bool bDemo, FWbSteam* Steam = nullptr);
-	void Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap);
+	void Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap, const FWbTraffic* Traffic = nullptr);
 	/**
 	 * The simulation's ships, aircraft and road vehicles (docs/core/api.md 20.3, 21.2, 22.5), posed for the frame. Each mode
 	 * switches on by itself when the core's header for it is there. Road vehicles go to the traffic (FWbTraffic::SetFleet).

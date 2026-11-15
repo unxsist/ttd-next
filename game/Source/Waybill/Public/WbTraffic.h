@@ -61,7 +61,11 @@ public:
 		int32 Company = 0;
 		bool bVisible = true;
 		FName Load, LoadLong;                         // what it carries (art 13's short and full loads), none when empty
+		uint8 State = 4;                              // wb::RoadState: its brake lights and indicators follow it
 	};
+	/** A lamp of the player's vehicles this frame (brake lights, indicators), map metres: drawn by the modes (FWbModes). */
+	struct FFleetLamp { FVector Pos; FLinearColor Colour; float Strength = 8.0f; float Size = 0.5f; };
+	const TArray<FFleetLamp>& GetFleetLamps() const { return FleetLamps; }
 	/** Every frame, before Update: the player's vehicles placed for the frame. */
 	void SetFleet(TArray<FFleetCar>&& InFleet) { Fleet = MoveTemp(InFleet); }
 	int32 NumFleet() const { return Fleet.Num(); }
@@ -164,6 +168,8 @@ private:
 	TMap<FString, FDrawn> ArtDrawn;
 	FDrawn& ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour, bool bStatic = false);
 	TArray<FFleetCar> Fleet;                  // modes (engine C)
+	TArray<FFleetLamp> FleetLamps;
+	double LampClock = 0.0;
 	void DrawFleet(const AWbTerrain* Terrain);   // modes (engine C)
 	FStats Stats;
 };

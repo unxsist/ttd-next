@@ -841,7 +841,9 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 // >>> modes (engine C, night 3)
 void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 {
+	FleetLamps.Reset();
 	if (Fleet.Num() == 0) { return; }
+	LampClock = Clock;
 	const FVector Origin = WbRail::Origin();
 	static TSet<FName> Logged;
 	for (const FFleetCar& Car : Fleet)
@@ -912,6 +914,27 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			}
 		};
 		if (!Car.Load.IsNone() && Kind.Trailer.IsNone()) { PutLoad(Body, Kind.Asset, Car.Load, 1); }
+		// Brake lights while it slows or stands; the near-side indicators blinking while it stands at its stop, the off-side
+		// ones as it pulls away (keep left: the kerb is on the left).
+		const auto Lamps = [&](const FWbRailFrame& Frame, FName Asset)
+		{
+			const FWbAssetInfo* A = FWbAssets::Get().Find(Asset);
+			if (!A) { return; }
+			const bool bBrake = Car.State == 5 || Car.State == 7 || Car.State == 8 || Car.State == 9;
+			const bool bBlinkOn = FMath::Fmod(LampClock + double(Car.Id % 5) * 0.11, 0.8) < 0.4;
+			const bool bLeft = Car.State == 8 && bBlinkOn, bRight = Car.State == 6 && bBlinkOn;
+			for (const TPair<FName, FVector>& L : A->Anchors)
+			{
+				const FString N = L.Key.ToString();
+				if (bBrake && N.StartsWith(TEXT("light_brake"))) { FleetLamps.Add({ Frame.Point(L.Value) + Origin, FLinearColor(1.0f, 0.04f, 0.02f), 9.0f, 0.35f }); }
+				else if (N.StartsWith(TEXT("indicator")))
+				{
+					const bool bNear = N.EndsWith(TEXT("l"));   // indicator_fl, _rl
+					if ((bNear && bLeft) || (!bNear && bRight)) { FleetLamps.Add({ Frame.Point(L.Value) + Origin, FLinearColor(1.0f, 0.45f, 0.02f), 10.0f, 0.3f }); }
+				}
+			}
+		};
+		Lamps(Body, Kind.Asset);
 		if (Car.bTrailer && !Kind.Trailer.IsNone())
 		{
 			const FVector TP = Car.TrailerPos + Shift;
@@ -925,6 +948,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Paint, Car.Livery), Trailer.ToUE());
 			PutWheels(Trailer, Kind.TrailerWheels);
 			if (!Car.LoadLong.IsNone()) { PutLoad(Trailer, Kind.Trailer, Car.LoadLong, 2); }
+			Lamps(Trailer, Kind.Trailer);
 		}
 	}
 }

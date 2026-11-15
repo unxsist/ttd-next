@@ -1987,16 +1987,17 @@ games, both rules (the build PC, MSVC build, Cozy):
 | First line pays back | 1 y 9 m | 1 y 10 m |
 | Passenger rating in year 20 | 49 % | 58 % (crowds give up after four patiences instead of growing old) |
 | `--check` (payback, coal against passengers, money, a second train's rating) | passes | passes |
-| Decades game (4 km, 1905 to 2050, all modes, the road company's buses joined to railway stations): balance in 2050 | ¤1,627,756 | ¤1,815,839 (+12 %) |
-| Passengers a year in 2050 | 243,710 | 243,405 |
-| The maglev the autopilot builds in 2008 | Madderbridge - Long Lingholt: 254 pieces, ¤122,153; ¤60,044 a train-year; pays back in 3 y 3 m | Madderbridge - Elmby: 302 pieces, ¤146,291; ¤56,160 a train-year; pays back in 3 y 10 m |
+| Decades game (4 km, 1905 to 2050, all modes, the road company's buses joined to railway stations): balance in 2050 | ¤1,515,527 | ¤1,710,451 (+13 %) |
+| Passengers a year in 2050 | 218,595 | 221,336 |
+| The maglev the autopilot builds in 2008 | Madderbridge - Long Lingholt: 448 pieces, ¤200,882; ¤44,236 a train-year; **not paid back by 2050** | Madderbridge - Elmby: 354 pieces, ¤159,527; ¤38,055 a train-year; **not paid back by 2050** |
 
-The decades game gains under destinations where the road company's town buses stop at railway
-stations: they feed the trains (each destination brings its own people) instead of splitting what
-the station already had. The maglev earns the same a trip under either rule (174 to 176); the two
-games build it between different towns because they have diverged by 2008 (the anywhere game's 1930s
-airfield went to Long Lingholt, which then grew faster), and the Elmby guideway is longer. Payback is
-counted in economy months: on the Saga pace 2008 to 2050 is about 6.4 economy years.
+**The maglev, plainly.** In this last measurement neither rule's maglev pays back by 2050 (payback
+is counted in economy months, and on the Saga pace 2008 to 2050 is about 6.4 economy years). Both
+earn the same a trip (172 to 174 passengers); what changed earlier that day is the
+autopilot's choice of route (core 3's pick by expected return, merged), which laid much
+longer guideways under both rules: the same games built 254 and 302 pieces and paid back
+in 3 y 3 m (anywhere) and 3 y 10 m (destinations). Destinations do not make the maglev worse; the
+autopilot's guideway routes do. For core 3.
 
 The decades game under destinations, Cozy (units a year by cargo; ship and air together):
 
@@ -2004,12 +2005,12 @@ The decades game under destinations, Cozy (units a year by cargo; ship and air t
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 0 | 0 | 0 | 0 | 0 | 79 % | 81 % |
 | 1930 | 236,604 | 111,523 | 19,656 | 20,952 | 23,406 | 16,560 | 33,054 | 17,206 | 1,586 | 0 | 70 % | 72 % |
-| 1950 | 433,100 | 146,718 | 21,840 | 25,608 | 27,072 | 18,216 | 37,776 | 22,080 | 9,073 | 5,549 | 65 % | 73 % |
-| 1970 | 596,530 | 136,076 | 24,024 | 24,444 | 27,072 | 21,528 | 42,498 | 24,840 | 23,887 | 5,875 | 61 % | 72 % |
-| 1990 | 1,025,567 | 168,540 | 18,928 | 16,214 | 17,670 | 17,388 | 35,400 | 24,620 | 24,888 | 6,190 | 60 % | 73 % |
-| 2010 | 942,796 | 163,672 | 29,848 | 26,532 | 22,560 | 17,388 | 47,790 | 39,392 | 27,672 | 6,111 | 61 % | 73 % |
-| 2030 | 1,472,603 | 255,919 | 28,392 | 28,743 | 27,072 | 17,388 | 53,100 | 40,623 | 27,473 | 4,837 | 58 % | 73 % |
-| 2050 | 1,815,839 | 243,405 | 18,928 | 17,688 | 24,249 | 18,630 | 35,400 | 28,313 | 30,109 | 5,703 | 57 % | 74 % |
+| 1950 | 438,294 | 146,712 | 21,840 | 25,608 | 27,072 | 18,216 | 37,776 | 22,080 | 9,026 | 12,902 | 65 % | 73 % |
+| 1970 | 609,981 | 136,316 | 24,024 | 24,444 | 27,072 | 21,528 | 42,498 | 24,840 | 23,967 | 12,426 | 62 % | 72 % |
+| 1990 | 1,042,320 | 165,940 | 18,928 | 16,214 | 17,670 | 17,388 | 35,400 | 24,620 | 24,555 | 9,097 | 61 % | 73 % |
+| 2010 | 947,571 | 162,214 | 29,848 | 26,532 | 22,560 | 17,388 | 47,790 | 39,392 | 28,663 | 11,610 | 61 % | 73 % |
+| 2030 | 1,418,593 | 224,715 | 28,392 | 28,743 | 27,072 | 17,388 | 53,100 | 40,623 | 27,803 | 9,612 | 57 % | 73 % |
+| 2050 | 1,710,451 | 221,336 | 18,928 | 17,688 | 24,249 | 18,630 | 35,400 | 28,313 | 31,066 | 9,798 | 57 % | 74 % |
 
 The autopilot builds direct railway lines; its road company joins town buses to railway stations
 (the v0.4 smoke's `bus_feeds_train`: about 100 people a month change at Madderbridge's station after

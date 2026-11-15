@@ -1,0 +1,159 @@
+{
+ "id": "prop_air_cart_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.74,
+   -2.2012,
+   -0.03
+  ],
+  "max": [
+   0.74,
+   1.34,
+   1.69
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "hitch_front": [
+   0.0,
+   -2.2,
+   0.38
+  ],
+  "hitch_rear": [
+   0.0,
+   1.35,
+   0.42
+  ]
+ },
+ "tris": 2940,
+ "materials": [
+  "m_paint_steel",
+  "m_gse_white",
+  "m_canvas_gse",
+  "m_wood_dark",
+  "nosnow_tyre",
+  "nosnow_air_wheel"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 203204,
+ "problems": [
+  "origin: bounding box centre is at (0.00, -0.43), expected the footprint centre at (0, 0)"
+ ],
+ "notes": "Baggage cart with a white roof and curtains, bags aboard; tow bar at -Y; front at -Y",
+ "wmask": {
+  "file": "prop_air_cart_a_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 80.0,
+  "coverage": 0.757,
+  "area_m2": 31.03,
+  "borrowed_faces": 0,
+  "seconds": 2.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.215,
+   0.112,
+   0.163,
+   0.311
+  ]
+ },
+ "surfaces": {
+  "m_gse_white": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.12,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood_dark": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.6,
+ "era": 1950,
+ "material_params": {
+  "m_paint_steel": {
+   "base_color_linear": [
+    0.0612,
+    0.0762,
+    0.0887
+   ],
+   "roughness": 0.55,
+   "metallic": 0.2
+  },
+  "m_gse_white": {
+   "base_color_linear": [
+    0.6445,
+    0.6308,
+    0.5776
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_canvas_gse": {
+   "base_color_linear": [
+    0.0612,
+    0.0762,
+    0.0685
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  "m_wood_dark": {
+   "base_color_linear": [
+    0.0423,
+    0.0232,
+    0.013
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "nosnow_tyre": {
+   "base_color_linear": [
+    0.0103,
+    0.0103,
+    0.011
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "nosnow_air_wheel": {
+   "base_color_linear": [
+    0.1878,
+    0.1946,
+    0.2016
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7
+  }
+ }
+}

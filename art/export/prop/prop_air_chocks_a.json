@@ -1,0 +1,94 @@
+{
+ "id": "prop_air_chocks_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.52,
+   -0.15,
+   -0.03
+  ],
+  "max": [
+   0.52,
+   0.15,
+   0.15
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 36,
+ "materials": [
+  "m_gse_paint",
+  "nosnow_steel"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 6696,
+ "problems": [],
+ "notes": "A pair of yellow wheel chocks joined by a rope; front at -Y",
+ "wmask": {
+  "file": "prop_air_chocks_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 250.9,
+  "coverage": 0.497,
+  "area_m2": 0.52,
+  "borrowed_faces": 0,
+  "seconds": 1.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.277,
+   0.165,
+   0.096,
+   0.685
+  ]
+ },
+ "surfaces": {
+  "m_gse_paint": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.12,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.6,
+ "era": 1950,
+ "material_params": {
+  "m_gse_paint": {
+   "base_color_linear": [
+    0.6724,
+    0.3515,
+    0.016
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  }
+ }
+}

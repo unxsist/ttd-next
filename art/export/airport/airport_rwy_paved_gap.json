@@ -1,0 +1,133 @@
+{
+ "id": "airport_rwy_paved_gap",
+ "category": "airport",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -16.0,
+   -4.0109,
+   -0.12
+  ],
+  "max": [
+   16.0,
+   4.0037,
+   0.046
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2492,
+ "materials": [
+  "m_runway_concrete",
+  "m_runway_shoulder",
+  "m_runway_paint"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 146468,
+ "problems": [],
+ "notes": "runway piece (paved, gap): one tile along Y, the runway's full width across; the runway's end is toward -Y in this frame (turn 180 degrees at the far end)",
+ "wmask": {
+  "file": "airport_rwy_paved_gap_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 34.1,
+  "coverage": 0.319,
+  "area_m2": 288.31,
+  "borrowed_faces": 0,
+  "seconds": 2.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.091,
+   0.004,
+   0.032,
+   0.982
+  ]
+ },
+ "tiles": [
+  4,
+  1
+ ],
+ "surfaces": {
+  "m_runway_concrete": {
+   "texture": "runway_concrete",
+   "library": "aircraft",
+   "covers_m": [
+    8.0,
+    8.0
+   ],
+   "albedo_gain": 0.95,
+   "normal_strength": 0.4,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_runway_shoulder": {
+   "texture": "taxiway_asphalt",
+   "library": "aircraft",
+   "covers_m": [
+    4.0,
+    4.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.4,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_runway_paint": {
+   "texture": "paint_marking_worn",
+   "library": "aircraft",
+   "covers_m": [
+    3.0,
+    3.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.5,
+ "material_params": {
+  "m_runway_concrete": {
+   "base_color_linear": [
+    0.305,
+    0.2961,
+    0.2705
+   ],
+   "roughness": 0.86,
+   "metallic": 0.0
+  },
+  "m_runway_shoulder": {
+   "base_color_linear": [
+    0.107,
+    0.1022,
+    0.0931
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "m_runway_paint": {
+   "base_color_linear": [
+    0.552,
+    0.552,
+    0.5149
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  }
+ },
+ "surface": "paved",
+ "role": "gap"
+}

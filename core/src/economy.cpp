@@ -324,6 +324,64 @@ void charge(Company& co, i64 amount, i64 Books::*column) {
 }
 
 // The first tick of an economy month: last month's running costs and upkeep, then the books roll over.
+} // namespace economy_impl
+
+// A year's upkeep of what a company owns on one tile: track, structures, stations, depots, its own
+// roads and bridges, canals and locks, a guideway.
+i64 tile_upkeep(const Tile& t) {
+    using namespace economy_impl;
+    i64 year = 0;
+    const int pieces = piece_count_of(t.track);
+    year += pieces * kUpkeepPiece + (pieces > 1 ? (pieces - 1) * kUpkeepTurnout : 0);
+    if (t.bridge != kAxisNone) year += kUpkeepDeck;
+    if (t.tunnel != kAxisNone) year += kUpkeepBore;
+    if (t.station != 0) year += kUpkeepPlatformTile;
+    if (t.depot != 0) year += kUpkeepDepot;
+    if (t.road != 0 && t.track == 0) year += piece_count_of(road_edges(t.road)) * road_balance::kUpkeepArm; // the company's own road
+    if ((t.flags & kTileRoadDeck) != 0) year += kUpkeepDeck;                                            // ... and its bridges
+    if (water_work(t) == kWorkCanal) year += kUpkeepCanalTile; // canals and locks (docs/mechanics/15-water.md)
+    else if (water_work(t) == kWorkLock) year += kUpkeepLock / 3;
+    year = year * kUpkeepRailPermille[rail_of(t, kLayerSurface)] / 1000; // wires and fast track cost more to keep
+    year += piece_count_of(t.guide) * kUpkeepGuidePiece; // an elevated guideway: its beams and pylons
+    return year;
+}
+
+// The year's upkeep of every company's track and buildings, summed by tile chunk: a chunk not
+// written since the last call gives the sums it gave then (docs/core/api.md 21.5).
+void upkeep_by_chunk(World& w, i64* upkeep) {
+    using namespace economy_impl;
+    const Map& m = w.map; // read only: a writing access would copy every chunk a snapshot shares
+    World::UpkeepCache& uc = w.upkeep_cache;
+    const std::size_t nchunks = static_cast<std::size_t>(m.chunks_x()) * static_cast<std::size_t>(m.chunks_y());
+    if (uc.version.size() != nchunks) {
+        uc.version.assign(nchunks, 0);
+        uc.sums.assign(nchunks * kMaxCompanies, 0);
+    }
+    for (i32 cy = 0; cy < m.chunks_y(); ++cy) {
+        for (i32 cx = 0; cx < m.chunks_x(); ++cx) {
+            const std::size_t ci = static_cast<std::size_t>(cy) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(cx);
+            i64* sums = &uc.sums[ci * kMaxCompanies];
+            const u64 ver = m.chunk_version(cx, cy) + 1;
+            if (uc.version[ci] != ver) {
+                for (int k = 0; k < kMaxCompanies; ++k) sums[k] = 0;
+                const i32 x1 = min_of(m.width(), (cx + 1) * kMapChunk), y1 = min_of(m.height(), (cy + 1) * kMapChunk);
+                for (i32 y = cy * kMapChunk; y < y1; ++y) {
+                    for (i32 x = cx * kMapChunk; x < x1; ++x) {
+                        const Tile& t = m.tile(x, y);
+                        if (t.owner >= kMaxCompanies) continue;
+                        const i64 year = tile_upkeep(t);
+                        sums[t.owner] += year;
+                    }
+                }
+                uc.version[ci] = ver;
+            }
+            for (int k = 0; k < kMaxCompanies; ++k) upkeep[k] += sums[k];
+        }
+    }
+}
+
+namespace economy_impl {
+
 void close_month(World& w) {
     const u32 ended = w.tick / static_cast<u32>(kMonthTicks) - 1u;
     for (u32 i = 0; i < w.trains.slot_count(); ++i) {
@@ -354,25 +412,7 @@ void close_month(World& w) {
     road_vehicles_close_month(w);
     ships_close_month(w);
     i64 upkeep[kMaxCompanies] = {};
-    const Map& m = w.map; // read only: a writing access would copy every chunk a snapshot shares
-    for (u32 ti = 0; ti < m.tile_count(); ++ti) {
-        const Tile& t = m.tile_at(ti);
-        if (t.owner >= kMaxCompanies) continue;
-        i64 year = 0;
-        const int pieces = piece_count_of(t.track);
-        year += pieces * kUpkeepPiece + (pieces > 1 ? (pieces - 1) * kUpkeepTurnout : 0);
-        if (t.bridge != kAxisNone) year += kUpkeepDeck;
-        if (t.tunnel != kAxisNone) year += kUpkeepBore;
-        if (t.station != 0) year += kUpkeepPlatformTile;
-        if (t.depot != 0) year += kUpkeepDepot;
-        if (t.road != 0 && t.track == 0) year += piece_count_of(road_edges(t.road)) * road_balance::kUpkeepArm; // the company's own road
-        if ((t.flags & kTileRoadDeck) != 0) year += kUpkeepDeck;                                            // ... and its bridges
-        if (water_work(t) == kWorkCanal) year += kUpkeepCanalTile; // canals and locks (docs/mechanics/15-water.md)
-        else if (water_work(t) == kWorkLock) year += kUpkeepLock / 3;
-        year = year * kUpkeepRailPermille[rail_of(t, kLayerSurface)] / 1000; // wires and fast track cost more to keep
-        year += piece_count_of(t.guide) * kUpkeepGuidePiece; // an elevated guideway: its beams and pylons
-        upkeep[t.owner] += year;
-    }
+    upkeep_by_chunk(w, upkeep);
     for (int k = 0; k < kMaxCompanies; ++k) {
         Company& co = w.companies[k];
         if (!co.active) continue;

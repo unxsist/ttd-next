@@ -1,0 +1,157 @@
+{
+ "id": "prop_air_fuel_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.27,
+   -4.27,
+   -0.03
+  ],
+  "max": [
+   1.27,
+   4.15,
+   3.3017
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "hose": [
+   0.0,
+   3.9,
+   1.4
+  ],
+  "driver": [
+   0.5,
+   -3.6,
+   2.3
+  ]
+ },
+ "tris": 6076,
+ "materials": [
+  "m_paint_black",
+  "m_gse_white",
+  "glass_window",
+  "m_paint_steel",
+  "nosnow_tyre",
+  "nosnow_air_wheel"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 416564,
+ "problems": [],
+ "notes": "Fuel bowser: a white short cab ahead of an oval tank with a top rail, a hose reel at the back; front at -Y",
+ "wmask": {
+  "file": "prop_air_fuel_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 69.3,
+  "coverage": 0.73,
+  "area_m2": 159.71,
+  "borrowed_faces": 0,
+  "seconds": 5.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.364,
+   0.072,
+   0.184,
+   0.362
+  ]
+ },
+ "surfaces": {
+  "m_paint_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_gse_white": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.12,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.6,
+ "era": 1950,
+ "material_params": {
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_gse_white": {
+   "base_color_linear": [
+    0.6445,
+    0.6308,
+    0.5776
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_paint_steel": {
+   "base_color_linear": [
+    0.0612,
+    0.0762,
+    0.0887
+   ],
+   "roughness": 0.55,
+   "metallic": 0.2
+  },
+  "nosnow_tyre": {
+   "base_color_linear": [
+    0.0103,
+    0.0103,
+    0.011
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "nosnow_air_wheel": {
+   "base_color_linear": [
+    0.1878,
+    0.1946,
+    0.2016
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7
+  }
+ }
+}

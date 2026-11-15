@@ -1,0 +1,193 @@
+{
+ "id": "tower_1960_a",
+ "category": "airport",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.18,
+   -3.18,
+   -0.1
+  ],
+  "max": [
+   3.18,
+   3.18,
+   28.3
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tower_1960_a_radar",
+   "kind": "rotor",
+   "at": [
+    -1.2,
+    -0.6,
+    24.3
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "rpm_hint": 12,
+   "note": "surveillance radar antenna, turns about Z"
+  }
+ ],
+ "anchors": {
+  "cab": [
+   0.0,
+   0.0,
+   22.6
+  ],
+  "beacon": [
+   1.0,
+   1.0,
+   28.3
+  ],
+  "door": [
+   0.0,
+   3.0,
+   0.0
+  ]
+ },
+ "tris": 5500,
+ "materials": [
+  "m_stone_concrete",
+  "glass_window",
+  "m_paint_steel",
+  "glass_tower",
+  "m_paint_steel_light",
+  "m_paint_green",
+  "m_copper"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 582928,
+ "problems": [],
+ "notes": "Concrete control tower of the 1960s: a board-marked shaft with stair windows, an octagonal cab with sloped glazing, a catwalk, a mast and a turning radar. Airside (apron) at -Y.",
+ "wmask": {
+  "file": "tower_1960_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 23.7,
+  "coverage": 0.628,
+  "area_m2": 1170.47,
+  "borrowed_faces": 45,
+  "seconds": 4.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.284,
+   0.025,
+   0.222,
+   0.326
+  ]
+ },
+ "era": 1958,
+ "surfaces": {
+  "m_stone_concrete": {
+   "texture": "concrete_board_1965",
+   "library": "aircraft",
+   "covers_m": [
+    2.4,
+    2.4
+   ],
+   "albedo_gain": 0.95,
+   "normal_strength": 0.6,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_green": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.5,
+ "airside": "-Y",
+ "material_params": {
+  "m_stone_concrete": {
+   "base_color_linear": [
+    0.305,
+    0.2874,
+    0.2542
+   ],
+   "roughness": 0.86,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_paint_steel": {
+   "base_color_linear": [
+    0.0612,
+    0.0762,
+    0.0887
+   ],
+   "roughness": 0.55,
+   "metallic": 0.2
+  },
+  "glass_tower": {
+   "base_color_linear": [
+    0.0103,
+    0.016,
+    0.0212
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_paint_steel_light": {
+   "base_color_linear": [
+    0.4342,
+    0.4564,
+    0.4678
+   ],
+   "roughness": 0.5,
+   "metallic": 0.2
+  },
+  "m_paint_green": {
+   "base_color_linear": [
+    0.0056,
+    0.0423,
+    0.0176
+   ],
+   "roughness": 0.27,
+   "metallic": 0.0
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  }
+ }
+}

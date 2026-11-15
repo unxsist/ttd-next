@@ -25,6 +25,7 @@ class Build:
         self.pitch = 0.0       # ground attitude (deg, nose up), about pitch_pivot
         self.pitch_pivot = (0.0, 0.0, 0.0)
         self.story = {}
+        self.panel = None
 
     def add(self, objs):
         if isinstance(objs, (list, tuple)):
@@ -34,6 +35,15 @@ class Build:
 
     def part(self, mid, objs, pivot, **entry):
         self.parts[mid] = (objs if isinstance(objs, list) else [objs], tuple(pivot), entry)
+
+
+def panel_seams(B, fus, y0, y1, pitch, longs=(0.62, 0.3, -0.5)):
+    """Lap joints every `pitch` along the fuselage and along it at the given fractions; the story's panel tones follow them."""
+    for y in np.arange(y0, y1 + 1e-6, pitch):
+        B.add(K.ring_seam(fus, float(y), width=0.007))
+    for f in longs:
+        B.add(K.long_seam(fus, y0, y1, f, width=0.007))
+    B.panel = (y0, pitch, longs)
 
 
 def nav_lights(B, wl, wr, tail):
@@ -80,7 +90,8 @@ def jet_1966(aid="aircraft_1966_jet_a"):
     ys = [(-10.4 + 0.51 * i) for i in range(36) if i not in (14, 15)]
     B.add(K.side_windows(fus, ys, 2.98, 3.30, 0.23, 0.085, name="cabin_win"))
     B.add(cockpit(fus, z0=3.22, z1=3.62, xw=0.52, side_ys=[(-14.95, -14.4), (-14.3, -13.75)], rise=0.06))
-    B.add(K.fus_titles(fus, -10.6, -1.0, 3.55, 0.55, seed=11))
+    B.add(K.fus_titles(fus, -10.6, -1.0, 3.62, 0.5, seed=11, text=K.COMPANY["1955"]))
+    panel_seams(B, fus, -14.6, 13.4, 1.6)
     B.add(K.fus_titles(fus, 5.5, 8.2, 2.35, 0.28, slot="m_air_paint_dark", seed=12, name="registration"))
     for side in (1, -1):
         B.add(K.door_outline(fus, -12.55, -11.65, 1.55, 3.45, 0.14, side=-side if side == 1 else side, name="door_fwd"))
@@ -257,7 +268,7 @@ def biplane_1922(aid="aircraft_1922_biplane_a"):
     B.add(K.side_windows(fus, [-2.62, -2.02, -1.42], 1.86, 2.26, 0.42, 0.05, frame=0.025, frame_slot="m_air_paint_dark", name="cabin_win"))
     B.add(K.door_outline(fus, -0.95, -0.3, 1.32, 2.38, 0.06, side=-1, width=0.016, name="door"))
     B.anchors["door_l1"] = (-0.62, -0.62, 1.3)
-    B.add(K.fus_titles(fus, 0.6, 3.6, 1.55, 0.62, slot="m_paint_black", seed=61, name="registration"))
+    B.add(K.fus_titles(fus, 0.4, 3.4, 1.72, 0.5, slot="m_paint_black", seed=61, name="registration"))
     # pilot's open cockpit ahead of the cabin, under the upper wing's leading edge: a dark hole with a leather coaming
     hole = K.patch(lambda a, b: fus.on_top(b, a, 0.004), [K.rrect(-0.32, 0.32, -3.42, -2.88, 0.18)], "nosnow_air_intake", name="cockpit_hole")
     K.orient_out(hole, lambda c: Vector((0, 0, 1)))
@@ -410,7 +421,8 @@ def twin_1934(aid="aircraft_1934_twin_a"):
     B.add(fus.build("fuselage"))
     B.add(K.side_windows(fus, [-4.6 + 1.08 * i for i in range(7)], 2.76, 3.24, 0.44, 0.06, frame=0.02, name="cabin_win"))
     B.add(cockpit(fus, z0=3.2, z1=3.62, xw=0.62, side_ys=[(-8.0, -7.45), (-7.35, -6.8)], rise=0.04))
-    B.add(K.fus_titles(fus, -4.8, 2.6, 3.42, 0.42, seed=51))
+    B.add(K.fus_titles(fus, -4.6, 3.4, 3.42, 0.38, seed=51, text=K.COMPANY["1930"]))
+    panel_seams(B, fus, -8.9, 8.6, 1.25, longs=(0.62, 0.3, -0.5))
     B.add(K.fus_titles(fus, 4.6, 7.4, 2.3, 0.45, slot="m_air_paint_dark", seed=52, name="registration"))
     for y in (-8.95, -6.4, -1.8, 2.9, 6.2):
         B.add(K.ring_seam(fus, y))
@@ -569,7 +581,8 @@ def turboprop_1953(aid="aircraft_1953_turboprop_a"):
     B.add(fus.build("fuselage"))
     B.add(K.side_windows(fus, [-10.4 + 1.02 * i for i in range(18)], 2.72, 3.3, 0.44, 0.2, name="cabin_win"))
     B.add(cockpit(fus, z0=3.72, z1=4.1, xw=0.6, side_ys=[(-14.4, -13.85), (-13.75, -13.2)], rise=0.05))
-    B.add(K.fus_titles(fus, -10.4, -1.5, 3.55, 0.5, seed=21))
+    B.add(K.fus_titles(fus, -10.4, -1.0, 3.55, 0.45, seed=21, text=K.COMPANY["1955"]))
+    panel_seams(B, fus, -15.4, 13.8, 1.62)
     B.add(K.fus_titles(fus, 7.5, 10.0, 2.25, 0.28, slot="m_air_paint_dark", seed=22, name="registration"))
     for y in (-15.9, -12.6, -7.0, 1.0, 7.4, 12.0):
         B.add(K.ring_seam(fus, y))
@@ -687,7 +700,8 @@ def widebody_1994(aid="aircraft_1994_widebody_a"):
     ys = [y for y in np.arange(-26.2, 24.5, 0.53) if not (-24.6 < y < -23.6 or -9.3 < y < -8.3 or 6.0 < y < 7.0 or 21.0 < y < 22.0)]
     B.add(K.side_windows(fus, ys, zwin, zwin + 0.42, 0.26, 0.11, name="cabin_win"))
     B.add(cockpit(fus, z0=6.3, z1=6.75, xw=0.95, side_ys=[(-29.1, -28.45), (-28.35, -27.7)], rise=0.06))
-    B.add(K.fus_titles(fus, -22.0, -6.0, 6.0, 1.1, seed=31))
+    B.add(K.fus_titles(fus, -22.0, -10.0, 6.05, 1.0, seed=31, text=K.COMPANY["1995"]))
+    panel_seams(B, fus, -30.0, 28.0, 2.2, longs=(0.66, 0.36, -0.42))
     B.add(K.fus_titles(fus, 18.0, 22.5, 4.2, 0.45, slot="m_air_paint_dark", seed=32, name="registration"))
     for y in (-31.0, -26.5, -14.0, -2.0, 10.0, 20.0, 27.0):
         B.add(K.ring_seam(fus, y))
@@ -807,7 +821,8 @@ def clean_2042(aid="aircraft_2042_clean_a"):
     ys = [y for y in np.arange(-13.2, 11.5, 0.72) if not (-12.6 < y < -11.6 or 9.6 < y < 10.6)]
     B.add(K.side_windows(fus, ys, zwin, zwin + 0.55, 0.36, 0.14, name="cabin_win"))
     B.add(cockpit(fus, z0=4.32, z1=4.8, xw=0.9, side_ys=[(-17.1, -16.5), (-16.4, -15.8)], rise=0.08))
-    B.add(K.fus_titles(fus, -11.0, -4.5, 4.0, 0.7, seed=41))
+    B.add(K.fus_titles(fus, -11.5, -3.5, 4.05, 0.62, seed=41, text=K.COMPANY["1995"]))
+    panel_seams(B, fus, -18.8, 16.0, 1.9, longs=(0.62, 0.3, -0.35))
     B.add(K.fus_titles(fus, 11.0, 14.0, 2.6, 0.32, slot="m_air_paint_dark", seed=42, name="registration"))
     for y in (-19.3, -14.5, -4.0, 6.0, 13.0):
         B.add(K.ring_seam(fus, y))

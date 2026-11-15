@@ -369,6 +369,21 @@ def boatyard_scene(aid="boatyard_a"):
           target=(0.0, -1.0, 0.0))
 
 
+def fleet_scene():
+    """The whole fleet on one broad river, oldest at the left, moored in two lines: the family shot."""
+    lib_reset()
+    init()
+    river_banks(half_w=70.0, length=900.0)
+    water()
+    objs = []
+    lay = [("ship_narrowboat_1850_a", -46.0, -150.0), ("ship_barge_1850_a", -46.0, -115.0), ("ship_packet_1850_a", -44.0, -60.0), ("ship_motorbarge_1905_a", -46.0, 5.0),
+           ("ship_coaster_1935_a", 2.0, -125.0), ("ship_ferry_1965_a", 6.0, -35.0), ("ship_container_1975_a", 30.0, 85.0), ("ship_cargo_2040_a", -18.0, 95.0)]
+    for k, (vid, x, y) in enumerate(lay):
+        objs += place("ship", vid, x=x, y=y, yaw=0.0, loaded=True, seed=100 + k)
+    shoot("fleet", objs, [("wide", dict(shot=(470.0, 60.0, 2.0, 40.0), az=225.0, target=(-14.0, -62.0, 2.0))), ("far", dict(shot=(230.0, 80.0, 2.2, 38.0), az=225.0, target=(-20.0, -90.0, 2.0))),
+                          ("modern", dict(shot=(230.0, 80.0, 2.2, 38.0), az=225.0, target=(10.0, 40.0, 4.0)))], target=(-10.0, -20.0, 2.0))
+
+
 def lib_reset():
     import lib
     lib.reset()
@@ -386,6 +401,8 @@ def main():
             ship_scene(vid)
         elif vid.startswith("lock_r"):
             lock_scene(int(vid[6:]))
+        elif vid == "fleet":
+            fleet_scene()
         elif vid == "canals":
             canal_scene()
         elif vid.startswith("quay_"):

@@ -348,7 +348,7 @@ def build_lorry_bay(era, seed=None):
             g.box((-3.95, cy0 - 0.2, zc), (3.95, 3.58, zc + 0.22), "m_stone_concrete", (0.72, 0.72, 0.7), bevel=True)
             tk.flat_roof(g, -3.95, cy0 - 0.2, 3.95, 3.58, zc + 0.22, rng, parapet=0.18, wall=0.12, parapet_slot="m_stone_concrete", parapet_col=(0.7, 0.7, 0.68),
                          coping="m_stone_concrete", coping_col=(0.66, 0.66, 0.64), surface="m_paving_gravel" if era >= 1950 else "m_matte",
-                         col=(0.46, 0.46, 0.45) if era >= 1950 else (0.16, 0.16, 0.155), puddles=1, seed=era + 7, edges=(0, 1, 3), ext=False)
+                         col=(0.46, 0.46, 0.45) if era >= 1950 else (0.16, 0.16, 0.155), puddles=0, seed=era + 7, edges=(0, 1, 3), ext=False)
             ik.pipe(g, [(-3.9, cy0 - 0.28, zc + 0.12), (3.9, cy0 - 0.28, zc + 0.12)], 0.06, srgb("#3A3E3C"))
             ik.pipe(g, [(3.9, cy0 - 0.28, zc + 0.12), (3.75, cy0 - 0.12, zc - 0.2), (3.75, cy0 - 0.12, 0.1)], 0.04, srgb("#3A3E3C"))
         else:
@@ -462,8 +462,37 @@ def build_depot(era, seed=None):
             g.push(f)
             tk.ribbon(g, 2.4, 0.8, rng, bay=0.8, frame=tk.ALU, depth=1.5, sill=False, blinds=0.0)
             g.pop()
-        tk.flat_roof(g, x0, y0, x1, y1, zp, rng, parapet=0.35, wall=0.15, parapet_slot=clad[0], parapet_col=clad[1], coping="m_alu", coping_col=tk.ALU,
-                     surface="m_paving_gravel" if era < 2030 else "m_paving_mud", col=(0.45, 0.45, 0.44) if era < 2030 else (0.4, 0.38, 0.3), puddles=1, seed=era)
+        if era < 2030:
+            # a shallow-pitched profiled roof (ridge along Y) with two runs of rooflights, gutters at the eaves, a coloured
+            # fascia band on the front (the operator's colour), a personnel door beside the shutter
+            pitch = math.radians(8.0)
+            zr = zp + (x1 - x0) / 2 * math.tan(pitch)
+            for sg in (-1, 1):
+                xe = x0 - 0.15 if sg < 0 else x1 + 0.15
+                ze = zp - 0.15 * math.tan(pitch)
+                p0, p1, p2 = (xe, y0 - 0.2, ze), (0.0, y0 - 0.2, zr), (0.0, y1 + 0.2, zr)
+                if sg < 0:
+                    ik.corrugated(g, p0, p1, p2, jit((0.66, 0.68, 0.66) if era < 1990 else (0.56, 0.6, 0.62), rng, 0.04))
+                else:
+                    ik.corrugated(g, p1, p0, (xe, y1 + 0.2, ze), jit((0.66, 0.68, 0.66) if era < 1990 else (0.56, 0.6, 0.62), rng, 0.04))
+                zz = lambda x: zr - abs(x) * math.tan(pitch) + 0.03
+                for yy in (y0 + 1.2, y0 + 4.0):
+                    xa, xb_ = sorted((sg * 0.9, sg * 2.6))
+                    g.add([(xa, yy, zz(xa)), (xb_, yy, zz(xb_)), (xb_, yy + 1.6, zz(xb_)), (xa, yy + 1.6, zz(xa))], [(0, 1, 2, 3)], "m_matte",
+                          jit(srgb("#B8BCB4"), rng, 0.05))
+                ik.pipe(g, [(xe, y0 - 0.2, ze - 0.06), (xe, y1 + 0.2, ze - 0.06)], 0.07, srgb("#4A4E50"))
+            for sg in (-1, 1):                 # the gable ends closed up to the roof
+                yy = y0 if sg < 0 else y1
+                tri = [(x0, yy, zp), (x1, yy, zp), (0.0, yy, zr)]
+                g.add(tri if sg < 0 else tri[::-1], [(0, 1, 2)], clad[0], clad[1])
+            band = jit(srgb("#B8302A") if era < 1990 else srgb("#2A5A8A"), rng, 0.04)
+            g.box((x0 - 0.06, y0 - 0.08, zp - 0.75), (x1 + 0.06, y0 - 0.02, zp - 0.15), "m_paint", band)
+            pd = (x1 - 1.0, y0)
+            g.box((pd[0] - 0.45, y0 - 0.03, 0.0), (pd[0] + 0.45, y0 + 0.02, 2.1), "m_paint", jit(srgb("#3A4A52"), rng, 0.05))
+            g.box((pd[0] - 0.12, y0 - 0.05, 2.3), (pd[0] + 0.12, y0 - 0.02, 2.45), "emit_window", (0.7, 0.7, 0.7))
+        else:
+            tk.flat_roof(g, x0, y0, x1, y1, zp, rng, parapet=0.35, wall=0.15, parapet_slot=clad[0], parapet_col=clad[1], coping="m_alu", coping_col=tk.ALU,
+                         surface="m_paving_mud", col=(0.4, 0.38, 0.3), puddles=0, seed=era)
         if era >= 2030:
             P = []
             pr = random.Random(era)
@@ -474,7 +503,6 @@ def build_depot(era, seed=None):
             g.anchor("door", (0.0, y0 - 0.4, 0.0))
             g.anchor("inside", (0.0, y0 + 3.0, 0.0))
             return {"main": g, "parts": [], "plants": P, "age": 0.3}
-        g.box((x0 + 0.3, y0 - 0.05, dh + 0.35), (x0 + 1.6, y0 - 0.02, dh + 0.95), "m_paint", jit(srgb("#B8302A") if era < 1990 else srgb("#2A5A8A"), rng, 0.04))
     # a lamp over the door
     g.box((-0.12, y0 - 0.45, dh + 0.25), (0.12, y0 - 0.02, dh + 0.33), "m_iron", ik.IRON)
     g.box((-0.1, y0 - 0.47, dh + 0.12), (0.1, y0 - 0.33, dh + 0.25), "emit_window", (0.8, 0.8, 0.8))

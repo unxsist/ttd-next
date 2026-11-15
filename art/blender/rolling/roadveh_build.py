@@ -35,7 +35,10 @@ def main():
                 for o in v.objs:
                     o.hide_render = True
                 continue
-            body = rs.finish(v.objs, v.id)
+            load_objs = [o for o in v.objs if o.get("part") == "load"]     # a visible load: its own part (kind cargo) the engine hides when empty
+            body_objs = [o for o in v.objs if o.get("part") != "load"]
+            cargo = (v.id + "_load", rs.finish(load_objs, v.id + "_load")) if load_objs else None
+            body = rs.finish(body_objs, v.id)
             lo, hi = shapes.bounds([body])
             info = dict(v.info)
             info["width"] = round(hi.x - lo.x, 3)
@@ -45,7 +48,16 @@ def main():
             info["tris_all_parts_drawn"] = int(tris)
             print(f"ROADVEH {v.id}: body {shapes.tri_count(body)} tris, {tris} with wheels, {info['length']} x {info['width']} x {info['height']} m")
             notes = NOTES + getattr(v, "notes_extra", "")
-            R.export(v.id, body, v.wheels, v.entries, v.anchors, info, notes, dry="noexport" in args, age=v.age)
+            entries, anchors = list(v.entries), dict(v.anchors)
+            bed = getattr(v, "bed", None)
+            if bed:                         # the load floor: centre anchor and its size, for loads the engine places
+                x0, x1, y0, y1, zb = bed
+                anchors["bed"] = (round((x0 + x1) / 2, 4), round((y0 + y1) / 2, 4), round(zb, 4))
+                info["bed_length"], info["bed_width"] = round(y1 - y0, 3), round(x1 - x0, 3)
+            if cargo:
+                entries.append({"mesh": cargo[0], "kind": "cargo", "at": [0.0, 0.0, 0.0]})
+                print(f"ROADVEH {v.id}: load part {cargo[0]} {shapes.tri_count(cargo[1])} tris")
+            R.export(v.id, body, v.wheels, entries, anchors, info, notes, dry="noexport" in args, age=v.age, cargo=cargo)
             body.hide_render = True
     print("ROADVEH_BUILD OK")
 

@@ -51,10 +51,10 @@ cargo = {"coal": "bulk", "grain": "bulk", "pulp": "bulk", "iron_ore": "bulk", "f
 cname = {"coal": "coal", "grain": "grain", "pulp": "pulp", "iron_ore": "ore", "flour": "flour", "planks": "timber", "paper": "paper",
          "steel": "steel", "goods": "goods", "oil": "oil tanker", "fuel": "fuel tanker", "wood": "log"}
 gens = [  # id, name, asset, trailer, years, life, km/h, mass, power, tractive, brake, price, run, capacity, traction
-    ("lorry_1905", "Thornbury steam wagon", "lorry_1905_steam_a", None, (1900, 1934), 20, 20, 9000, 30000, 25000, 900, 2000, 600, 5, "steam"),
-    ("lorry_1932", "Barlow lorry", "lorry_1932_a", None, (1926, 1970), 20, 50, 9000, 60000, 28000, 1500, 3800, 1000, 7, "diesel"),
-    ("lorry_1972", "Kestrel articulated lorry", "lorry_1972_artic_a", "lorry_1972_artic_a_trailer", (1966, 2004), 18, 80, 32000, 220000, 90000, 1800, 9500, 2400, 20, "diesel"),
-    ("lorry_2000", "Meridian articulated lorry", "lorry_2000_artic_a", "lorry_2000_artic_a_trailer", (1995, 0), 18, 90, 40000, 330000, 120000, 2200, 12500, 3000, 28, "diesel"),
+    ("lorry_1905", "Thornbury steam wagon", "lorry_1905_steam_a", None, (1900, 1934), 20, 20, 9000, 30000, 25000, 900, 1800, 260, 6, "steam"),
+    ("lorry_1932", "Barlow lorry", "lorry_1932_a", None, (1926, 1970), 20, 50, 9000, 60000, 28000, 1500, 3400, 420, 8, "diesel"),
+    ("lorry_1972", "Kestrel articulated lorry", "lorry_1972_artic_a", "lorry_1972_artic_a_trailer", (1966, 2004), 18, 80, 32000, 220000, 90000, 1800, 8500, 950, 22, "diesel"),
+    ("lorry_2000", "Meridian articulated lorry", "lorry_2000_artic_a", "lorry_2000_artic_a_trailer", (1995, 0), 18, 90, 40000, 330000, 120000, 2200, 11000, 1150, 30, "diesel"),
 ]
 for gid, gname, asset, trailer, years, life, kmh, mass, power, tractive, brake, price, run, cap, traction in gens:
     for c in cargo:

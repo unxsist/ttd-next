@@ -1,0 +1,109 @@
+{
+ "id": "airport_taxi_hold",
+ "category": "airport",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0102,
+   -4.0082,
+   -0.12
+  ],
+  "max": [
+   4.0126,
+   4.0035,
+   0.046
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 776,
+ "materials": [
+  "m_taxi_asphalt",
+  "m_runway_paint_yellow"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 52908,
+ "problems": [],
+ "notes": "taxiway along Y with the holding position across it; the runway is toward -Y (dashed lines on its side)",
+ "wmask": {
+  "file": "airport_taxi_hold_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 103.8,
+  "coverage": 0.811,
+  "area_m2": 78.92,
+  "borrowed_faces": 0,
+  "seconds": 60.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.167,
+   0.006,
+   0.039,
+   1.0
+  ]
+ },
+ "tiles": [
+  1,
+  1
+ ],
+ "surfaces": {
+  "m_taxi_asphalt": {
+   "texture": "taxiway_asphalt",
+   "library": "aircraft",
+   "covers_m": [
+    4.0,
+    4.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.4,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_runway_paint_yellow": {
+   "texture": "paint_marking_worn",
+   "library": "aircraft",
+   "covers_m": [
+    3.0,
+    3.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.5,
+ "material_params": {
+  "m_taxi_asphalt": {
+   "base_color_linear": [
+    0.1221,
+    0.117,
+    0.107
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "m_runway_paint_yellow": {
+   "base_color_linear": [
+    0.6724,
+    0.3916,
+    0.0232
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  }
+ }
+}

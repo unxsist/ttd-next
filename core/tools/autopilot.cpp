@@ -28,10 +28,13 @@
 #include "wb/command.h"
 #include "wb/content.h"
 #include "wb/mapfile.h"
+#include "wb/road.h"
+#include "wb/station.h"
 #include "wb/text.h"
 #include "wb/tool.h"
 #include "wb/world.h"
 #include "wb/present/why.h"
+#include "road_pilot.h"
 
 using namespace wb;
 
@@ -40,6 +43,7 @@ namespace {
 bool g_quiet = false;
 bool g_demand_report = false; // --demand: print what the overlay, the town and station windows would show at the end
 int g_destinations = -1; // --destinations 1, --anywhere 0, else the map's rule (docs/core/api.md 19)
+bool g_roads = false; // --roads (on in the decades game): the road company too (road_pilot.h)
 int g_until = 0; // --until: the decades game, played on the Saga pace to 1 January of this year (0: the economy-year game)
 
 #define SAY(...)                                    \
@@ -909,6 +913,16 @@ struct Pilot {
     ContentPtr content;
     Router router{w.map};
     std::vector<LineRec> lines;
+    // Road lines (docs/core/api.md 20): buses between near towns, lorries for a works' small
+    // cargoes; their own list, so none of the railway's rules (trains, loops, wires) reach them.
+    struct RoadProject {
+        Kind kind;
+        Place a, b;
+    };
+    std::vector<RoadProject> road_projects;
+    std::size_t next_road = 0;
+    std::vector<LineRec> road_lines;
+    i64 dec_road_income = 0;
     i32 site_min_d = 0;         // a guideway's stations: how far from the town's centre at least (it grows with failed attempts)
     bool site_central = false;  // ... and whether a station may buy the houses under its plaza (and the far one go without a depot)
     std::vector<Project> projects;
@@ -991,7 +1005,7 @@ struct Pilot {
         int loco = -1;
         for (std::size_t i = 0; i < content->vehicles.size(); ++i) {
             const VehicleType& vt = content->vehicles[i];
-            if (vt.role != VehicleRole::Loco || vt.power_w <= 0 || vt.capacity > 0 || !vt.on_sale(year) || !rail_allows(rail, vt.needs) || vt.needs == kRailHighSpeed) continue;
+            if (vt.mode != kModeRail || vt.role != VehicleRole::Loco || vt.power_w <= 0 || vt.capacity > 0 || !vt.on_sale(year) || !rail_allows(rail, vt.needs) || vt.needs == kRailHighSpeed) continue;
             if (loco < 0) {
                 loco = static_cast<int>(i);
                 continue;
@@ -1015,7 +1029,7 @@ struct Pilot {
         int car = -1;
         for (std::size_t i = 0; i < content->vehicles.size(); ++i) {
             const VehicleType& vt = content->vehicles[i];
-            if (vt.role == VehicleRole::Loco || vt.cargo != cargo || vt.capacity <= 0 || !vt.on_sale(year) || !rail_allows(rail, vt.needs) || vt.needs == kRailHighSpeed) continue;
+            if (vt.mode != kModeRail || vt.role == VehicleRole::Loco || vt.cargo != cargo || vt.capacity <= 0 || !vt.on_sale(year) || !rail_allows(rail, vt.needs) || vt.needs == kRailHighSpeed) continue;
             if (vt.role == VehicleRole::Brake || vt.id.rfind("hst_", 0) == 0) continue; // not a high-speed set's trailer
             if (car < 0 || vt.year_from > content->vehicles[static_cast<std::size_t>(car)].year_from) car = static_cast<int>(i);
         }
@@ -1475,7 +1489,7 @@ struct Pilot {
         const auto best_speed = [&](u8 rail) {
             i32 v = 0;
             for (const VehicleType& vt : content->vehicles)
-                if (vt.role == VehicleRole::Loco && vt.power_w > 0 && vt.capacity == 0 && vt.on_sale(year) && rail_allows(rail, vt.needs) && vt.needs != kRailHighSpeed)
+                if (vt.mode == kModeRail && vt.role == VehicleRole::Loco && vt.power_w > 0 && vt.capacity == 0 && vt.on_sale(year) && rail_allows(rail, vt.needs) && vt.needs != kRailHighSpeed)
                     v = max_of(v, static_cast<i32>(vt.power_w / 1000));
             return v;
         };
@@ -1576,8 +1590,193 @@ struct Pilot {
         return (t != nullptr ? base * t->build_permille / 1000 : base) * (pr.rail == kRailMaglev ? 4 : 1) + consist_price(pr.kind, pr.rail);
     }
 
+    // ---- Road lines -------------------------------------------------------------------
+    // The newest road vehicle on sale for a cargo, or -1.
+    int road_vehicle_for(int cargo) const {
+        int best = -1;
+        for (std::size_t i = 0; i < content->vehicles.size(); ++i) {
+            const VehicleType& vt = content->vehicles[i];
+            if (vt.mode != kModeRoad || vt.cargo != cargo || vt.capacity <= 0 || !vt.on_sale(w.cal.year)) continue;
+            if (best < 0 || vt.year_from > content->vehicles[static_cast<std::size_t>(best)].year_from) best = static_cast<int>(i);
+        }
+        return best;
+    }
+    // A stop on a straight road within `reach` tiles of the rectangle (x0..x1, y0..y1), nearest first,
+    // that takes `cargo` when `must_take` (a town's end). Its station id, or kNoId.
+    u32 road_stop_near(i32 x0, i32 y0, i32 x1, i32 y1, i32 reach, i32 kind, int cargo, bool must_take, i64& cost) {
+        const Map& m = w.map;
+        struct Cand {
+            i32 d, x, y;
+        };
+        std::vector<Cand> cands;
+        for (i32 y = y0 - reach; y <= y1 + reach; ++y)
+            for (i32 x = x0 - reach; x <= x1 + reach; ++x) {
+                if (!m.has_tile(x, y)) continue;
+                const Tile& t = m.tile(x, y);
+                const u8 e = road_edges(t.road);
+                if (t.road == 0 || (e != 5 && e != 10) || t.station != 0 || t.track != 0) continue;
+                const i32 d = max_of(max_of(x0 - x, x - x1), max_of(y0 - y, y - y1));
+                cands.push_back(Cand{max_of(0, d), x, y});
+            }
+        std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.d != b.d ? a.d < b.d : (a.y != b.y ? a.y < b.y : a.x < b.x); });
+        for (std::size_t k = 0; k < cands.size() && k < 60; ++k) {
+            const u8 e = road_edges(m.tile(cands[k].x, cands[k].y).road);
+            const u32 undo_before = w.undo_seq;
+            u32 st = kNoId;
+            i64 c = 0;
+            if (!build(cmd::build_road_stop(cands[k].x, cands[k].y, kind, e == 5 ? 0 : 1, -2), &c, &st)) continue;
+            const Station* s = w.stations.get(st);
+            if (!must_take || (s != nullptr && cargo >= 0 && s->cargo[cargo].accepted)) {
+                cost += c;
+                return st;
+            }
+            while (w.undo_seq > undo_before && w.execute(cmd::undo()).ok()) {
+            }
+        }
+        return kNoId;
+    }
+    // A road depot by a road within 6 tiles of (cx, cy), its door onto it.
+    u32 road_depot_near(i32 cx, i32 cy, i64& cost) {
+        const Map& m = w.map;
+        for (i32 r = 1; r <= 6; ++r)
+            for (i32 y = cy - r; y <= cy + r; ++y)
+                for (i32 x = cx - r; x <= cx + r; ++x) {
+                    if (max_of(abs_of(x - cx), abs_of(y - cy)) != r || !m.has_tile(x, y)) continue;
+                    const Tile& t = m.tile(x, y);
+                    if (t.road != 0 || t.track != 0 || t.station != 0 || (t.flags & kTileBlocked) != 0) continue;
+                    for (int e = 0; e < 4; ++e) {
+                        const i32 nx = x + kEdgeDx[e];
+                        const i32 ny = y + kEdgeDy[e];
+                        if (!m.has_tile(nx, ny) || m.tile(nx, ny).road == 0) continue;
+                        u32 dep = kNoId;
+                        if (build(cmd::build_road_depot(x, y, e), &cost, &dep)) return dep;
+                    }
+                }
+        return kNoId;
+    }
+    // A road from an industry's yard to the nearest road within 60 tiles (an L of street).
+    bool road_to(const Place& p, i64& cost) {
+        const Industry* ind = w.industries.get(p.industry);
+        if (ind == nullptr) return false;
+        const IndustryType& it = content->industries[ind->type];
+        const Map& m = w.map;
+        i32 best = 1 << 30, bx = -1, by = -1;
+        for (i32 y = p.cy - 60; y <= p.cy + 60; ++y)
+            for (i32 x = p.cx - 60; x <= p.cx + 60; ++x) {
+                if (!m.has_tile(x, y) || m.tile(x, y).road == 0) continue;
+                const i32 d = abs_of(x - p.cx) + abs_of(y - p.cy);
+                if (d < best) {
+                    best = d;
+                    bx = x;
+                    by = y;
+                }
+            }
+        if (bx < 0) return false;
+        // From the yard's side facing that road.
+        const i32 ax = bx < ind->x ? ind->x - 1 : (bx >= ind->x + it.fp_w ? ind->x + it.fp_w : bx);
+        const i32 ay = ax == bx ? (by < ind->y ? ind->y - 1 : ind->y + it.fp_h) : clamp_of(by, ind->y, ind->y + it.fp_h - 1);
+        for (int late = 0; late < 2; ++late) {
+            tool::RoadDragOptions o;
+            o.bend_late = late != 0;
+            if (build(tool::drag_road(m, ax, ay, bx, by, o), &cost, nullptr)) return true;
+        }
+        return false;
+    }
+    // Everything for one road line: a stop at each end (a road to an industry if it has none), a
+    // depot, the line and its vehicles. Taken back whole if any part fails.
+    bool build_road_line(const RoadProject& pr) {
+        const int cargo = pr.kind == Kind::Passengers ? content->passengers : content->find_cargo(kKindName[static_cast<int>(pr.kind)]);
+        const int vtype = road_vehicle_for(cargo);
+        if (cargo < 0 || vtype < 0) return false;
+        const i32 kind = pr.kind == Kind::Passengers ? kPartBusStop : kPartLorryStop;
+        const u32 undo_before = w.undo_seq;
+        i64 cost = 0;
+        const auto rect = [&](const Place& p, i32& x0, i32& y0, i32& x1, i32& y1) {
+            if (const Industry* ind = w.industries.get(p.industry); ind != nullptr) {
+                const IndustryType& it = content->industries[ind->type];
+                x0 = ind->x;
+                y0 = ind->y;
+                x1 = ind->x + it.fp_w - 1;
+                y1 = ind->y + it.fp_h - 1;
+            } else {
+                x0 = x1 = p.cx;
+                y0 = y1 = p.cy;
+            }
+        };
+        const auto end_stop = [&](const Place& p, bool take) {
+            i32 x0, y0, x1, y1;
+            rect(p, x0, y0, x1, y1);
+            const i32 reach = p.industry != kNoId ? 7 : 8; // (a stop's catchment: 8)
+            u32 st = road_stop_near(x0, y0, x1, y1, reach, kind, cargo, take, cost);
+            if (st == kNoId && p.industry != kNoId && road_to(p, cost)) st = road_stop_near(x0, y0, x1, y1, reach, kind, cargo, take, cost);
+            return st;
+        };
+        const u32 sa = end_stop(pr.a, false);
+        const u32 sb = sa != kNoId ? end_stop(pr.b, pr.kind != Kind::Passengers) : kNoId;
+        u32 depot = kNoId;
+        if (sb != kNoId) {
+            const Station* s = w.stations.get(sa);
+            depot = s != nullptr ? road_depot_near(w.map.tile_x(s->ref_tile), w.map.tile_y(s->ref_tile), cost) : kNoId;
+        }
+        u32 line = kNoId;
+        bool ok = depot != kNoId;
+        if (ok) {
+            line = w.execute(cmd::create_line()).id;
+            ok = w.execute(cmd::line_add_stop(line, sa, 0, 0)).ok() && w.execute(cmd::line_add_stop(line, sb, 0, 0)).ok() &&
+                 w.execute(cmd::line_set_consist(line, {vtype})).ok();
+        }
+        const int n = pr.kind == Kind::Passengers ? 2 : 3;
+        i64 bought = 0;
+        for (int k = 0; ok && k < n; ++k) {
+            i64 c = 0;
+            ok = build(cmd::buy_road_vehicle(line, depot), &c, nullptr);
+            bought += c;
+        }
+        if (!ok) {
+            while (w.undo_seq > undo_before && w.execute(cmd::undo()).ok()) {
+            }
+            if (line != kNoId) w.execute(cmd::delete_line(line));
+            return false;
+        }
+        LineRec rec;
+        rec.kind = pr.kind;
+        rec.name = pr.a.name + " - " + pr.b.name + " (road)";
+        rec.construction = cost;
+        rec.trains_bought = bought;
+        rec.trains = n;
+        rec.depot = depot;
+        rec.st_a = sa;
+        rec.st_b = sb;
+        rec.line = line;
+        rec.cargo = cargo;
+        rec.opened_month = w.economy_month();
+        w.execute(cmd::set_name(2, line, rec.name.c_str()));
+        road_lines.push_back(rec);
+        SAY("  %s: road line %s opened (%d %s), construction %lld\n", date().c_str(), rec.name.c_str(), n, content->vehicles[static_cast<std::size_t>(vtype)].id.c_str(), static_cast<long long>(cost));
+        return true;
+    }
+
     void monthly() {
         Company& co = w.companies[0];
+        for (LineRec& l : road_lines) { // road lines: their books
+            const Line* line = w.lines.get(l.line);
+            if (line == nullptr) continue;
+            l.income += line->last_month.income;
+            l.running += line->last_month.cost;
+            l.year_income += line->last_month.income;
+            l.year_running += line->last_month.cost;
+            dec_road_income += line->last_month.income;
+            if (l.paid_back_month < 0 && l.income - l.running >= l.construction + l.trains_bought)
+                l.paid_back_month = static_cast<i32>(w.economy_month() - l.opened_month);
+        }
+        // A road project now and then (from 1926: the lorries of the 1930s), when the railway's
+        // next project waits for money anyway.
+        if (g_until > 0 && w.cal.year >= 1926 && next_road < road_projects.size() && co.money >= 30000 + reserve && w.economy_month() % 4 == 2) {
+            const RoadProject& rp = road_projects[next_road++];
+            if (!build_road_line(rp))
+                SAY("  %s: could not build the road line %s - %s (%s)\n", date().c_str(), rp.a.name.c_str(), rp.b.name.c_str(), log.empty() ? "?" : log.back().c_str());
+            return;
+        }
         // Lines: the month's books, ratings.
         for (LineRec& l : lines) {
             const Line* line = w.lines.get(l.line);
@@ -1892,22 +2091,59 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             }
             return pr;
         };
+        // The nearest pair of a maker and a works (at least 20 tiles apart: a line worth building).
         const auto both = [&](Kind k, const char* a, const char* b) {
-            const Place pa = industry_place(w, a);
-            const Place pb = industry_place(w, b);
-            if (pa.industry != kNoId && pb.industry != kNoId) p.projects.push_back(Project{k, pa, pb, {}});
+            const int ta = w.content->find_industry(a);
+            const int tb = w.content->find_industry(b);
+            u32 best_a = kNoId, best_b = kNoId;
+            i32 best = 1 << 30;
+            for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+                if (!w.industries.alive_at(i) || w.industries.at(i).type != ta) continue;
+                for (u32 j = 0; j < w.industries.slot_count(); ++j) {
+                    if (!w.industries.alive_at(j) || w.industries.at(j).type != tb) continue;
+                    const i32 d = max_of(abs_of(w.industries.at(i).x - w.industries.at(j).x), abs_of(w.industries.at(i).y - w.industries.at(j).y));
+                    if (d >= 20 && d < best) {
+                        best = d;
+                        best_a = i;
+                        best_b = j;
+                    }
+                }
+            }
+            if (best_a == kNoId) return;
+            const auto place_of = [&](u32 slot) {
+                Place pl;
+                const Industry& ind = w.industries.at(slot);
+                const IndustryType& it = w.content->industries[ind.type];
+                pl.name = ind.name;
+                pl.cx = ind.x + it.fp_w / 2;
+                pl.cy = ind.y + it.fp_h / 2;
+                pl.industry = w.industries.id_at(slot);
+                return pl;
+            };
+            p.projects.push_back(Project{k, place_of(best_a), place_of(best_b), {}});
         };
+        // The railway: the bulk chains.
         both(Kind::Wood, "forest", "sawmill");
         both(Kind::IronOre, "iron_mine", "steel_mill");
         both(Kind::Coal, "colliery", "steel_mill");
         both(Kind::Oil, "oil_wells", "refinery");
-        if (const Place saw = industry_place(w, "sawmill"); saw.industry != kNoId) p.projects.push_back(town_for(saw, "planks", Kind::Planks));
         both(Kind::Steel, "steel_mill", "factory");
-        if (const Place fac = industry_place(w, "factory"); fac.industry != kNoId) p.projects.push_back(town_for(fac, "goods", Kind::Goods));
-        if (const Place ref = industry_place(w, "refinery"); ref.industry != kNoId) p.projects.push_back(town_for(ref, "fuel", Kind::Fuel));
+        // The road: the works' smaller products over short hops, and buses between near towns.
+        const auto road = [&](Kind k, const Project& pr) { p.road_projects.push_back(Pilot::RoadProject{k, pr.a, pr.b}); };
+        if (const Place saw = industry_place(w, "sawmill"); saw.industry != kNoId) road(Kind::Planks, town_for(saw, "planks", Kind::Planks));
+        if (const Place fac = industry_place(w, "factory"); fac.industry != kNoId) road(Kind::Goods, town_for(fac, "goods", Kind::Goods));
+        if (const Place ref = industry_place(w, "refinery"); ref.industry != kNoId) road(Kind::Fuel, town_for(ref, "fuel", Kind::Fuel));
+        const std::size_t before = p.projects.size();
         both(Kind::Pulp, "sawmill", "paper_mill");
         both(Kind::Paper, "paper_mill", "printing_works");
-        if (const Place pw = industry_place(w, "printing_works"); pw.industry != kNoId) p.projects.push_back(town_for(pw, "goods", Kind::Goods));
+        for (std::size_t k = before; k < p.projects.size(); ++k) road(p.projects[k].kind, p.projects[k]);
+        p.projects.resize(before);
+        if (const Place pw = industry_place(w, "printing_works"); pw.industry != kNoId) road(Kind::Goods, town_for(pw, "goods", Kind::Goods));
+        for (std::size_t k = 0, n = 0; k < pairs.size() && n < 3; ++k) // buses on the shortest town hops (1.2 km at most)
+            if (pairs[k].d <= 150) {
+                p.road_projects.push_back(Pilot::RoadProject{Kind::Passengers, town_place(w, pairs[k].a), town_place(w, pairs[k].b)});
+                ++n;
+            }
     }
 
     OUT("autopilot on %s, tier %s, %d years, start %lld\n", map_path.c_str(), tier.c_str(), years, static_cast<long long>(start));
@@ -1926,8 +2162,9 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
     i32 next_decade = (w.cal.year / 10 + 1) * 10;
     if (g_until > 0) {
         OUT("\nthe decades: Saga pace, %d to %d\n", w.cal.year, g_until);
-        OUT("%5s %10s %10s %9s %9s %9s %9s %9s %9s %6s %6s %6s  %-44s %s\n", "year", "balance", "pax", "coal", "grain", "flour", "wood", "iron", "oil", "r.pax", "r.frt", "trains", "towns (people, tallest class)", "bought; built");
+        OUT("%5s %10s %10s %9s %9s %9s %9s %9s %9s %9s %6s %6s %6s  %-44s %s\n", "year", "balance", "pax", "coal", "grain", "flour", "wood", "iron", "oil", "road", "r.pax", "r.frt", "trains", "towns (people, tallest class)", "bought; built");
     }
+    road_pilot::RoadPilot roads; // buses and lorries (docs/core/api.md 20), with --roads or in the decades game
     for (u32 month = 0; g_until > 0 ? w.cal.year < g_until : month < months; ++month) {
         for (u32 k = 0; k < balance::kMonthTicks; ++k) {
             w.step();
@@ -1947,6 +2184,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             }
         }
         for (const Event& e : w.events) {
+            if (g_roads) roads.event(w, e);
             for (LineRec& l : p.lines) {
                 if (e.type == EventType::TrainArrived && (e.b == l.st_a || e.b == l.st_b)) {
                     const Train* t = w.trains.get(e.a);
@@ -1964,6 +2202,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
         w.events.clear();
         p.monthly();
+        if (g_roads) roads.monthly(w, g_quiet);
         const Company& co = w.companies[0];
         if (month >= 24) {
             for (LineRec& l : p.lines) {
@@ -2023,17 +2262,19 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             std::string bought_s;
             for (const auto& b : p.dec_bought) bought_s += (bought_s.empty() ? "" : ", ") + std::to_string(b.second) + " " + b.first;
             for (const std::string& d : p.dec_done) bought_s += "; " + d;
+            if (g_roads) bought_s += "; " + roads.summary(w);
             // The new chains' income by chain: wood and paper (wood, planks, pulp, paper and the printing
             // works' goods are counted with it), iron and steel (ore, steel, goods), oil (oil, fuel).
             const i64 wood_web = p.dec_income[4] + p.dec_income[5] + p.dec_income[6] + p.dec_income[7];
             const i64 iron_web = p.dec_income[8] + p.dec_income[9] + p.dec_income[10];
             const i64 oil_web = p.dec_income[11] + p.dec_income[12];
-            OUT("%5d %10lld %10lld %9lld %9lld %9lld %9lld %9lld %9lld %5d%% %5d%% %6d  %-44s %s\n", w.cal.year, static_cast<long long>(co.money), static_cast<long long>(p.dec_income[0]),
+            OUT("%5d %10lld %10lld %9lld %9lld %9lld %9lld %9lld %9lld %9lld %5d%% %5d%% %6d  %-44s %s\n", w.cal.year, static_cast<long long>(co.money), static_cast<long long>(p.dec_income[0]),
                 static_cast<long long>(p.dec_income[1]), static_cast<long long>(p.dec_income[2]), static_cast<long long>(p.dec_income[3]), static_cast<long long>(wood_web),
-                static_cast<long long>(iron_web), static_cast<long long>(oil_web),
+                static_cast<long long>(iron_web), static_cast<long long>(oil_web), static_cast<long long>(p.dec_road_income),
                 p.dec_rating_n[0] > 0 ? static_cast<int>(p.dec_rating[0] / p.dec_rating_n[0] / 10) : 0, p.dec_rating_n[1] > 0 ? static_cast<int>(p.dec_rating[1] / p.dec_rating_n[1] / 10) : 0,
                 trains, towns_s.c_str(), bought_s.c_str());
             for (i64& v : p.dec_income) v = 0;
+            p.dec_road_income = 0;
             p.dec_rating[0] = p.dec_rating[1] = 0;
             p.dec_rating_n[0] = p.dec_rating_n[1] = 0;
             p.dec_bought.clear();
@@ -2145,6 +2386,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             OUT("\n");
         }
     }
+    if (g_roads && g_print) roads.report(w);
     OUT("lines:\n");
     for (const LineRec& l : p.lines) {
         const u32 open_months = w.economy_month() - l.opened_month;
@@ -2155,6 +2397,21 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
                     static_cast<long long>(l.construction), l.trains, static_cast<long long>(l.trains_bought), static_cast<long long>(l.income),
                     static_cast<long long>(l.running), static_cast<long long>(per_train_year),
                     l.paid_back_month < 0 ? "never" : (std::to_string(l.paid_back_month / 12) + "y " + std::to_string(l.paid_back_month % 12) + "m").c_str());
+    }
+    if (!p.road_lines.empty()) OUT("road lines:\n");
+    for (const LineRec& l : p.road_lines) {
+        const u32 open_months = w.economy_month() - l.opened_month;
+        i32 alive = 0, stuck = 0;
+        for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+            if (!w.road_vehicles.alive_at(i) || w.road_vehicles.at(i).line != l.line) continue;
+            ++alive;
+            stuck += w.road_vehicles.at(i).state == RoadState::NoRoute ? 1 : 0;
+        }
+        const i64 per_vehicle_year = alive > 0 && open_months > 0 ? (l.income - l.running) * 12 / open_months / alive : 0;
+        OUT("  %-12s %-52s vehicles %d (%d without a route), built %7lld, bought %7lld, income %9lld, running %8lld, profit per vehicle-year %7lld, paid back %s\n",
+            kKindName[static_cast<int>(l.kind)], l.name.c_str(), alive, stuck, static_cast<long long>(l.construction), static_cast<long long>(l.trains_bought),
+            static_cast<long long>(l.income), static_cast<long long>(l.running), static_cast<long long>(per_vehicle_year),
+            l.paid_back_month < 0 ? "never" : (std::to_string(l.paid_back_month / 12) + "y " + std::to_string(l.paid_back_month % 12) + "m").c_str());
     }
     OUT("time of its trains (share):  run  brake  dwell  start  blocked  noroute  depot  turning   avg km/h when moving\n");
     for (const LineRec& l : p.lines) {
@@ -2249,8 +2506,9 @@ int main(int argc, char** argv) {
         else if (a == "--tier" && i + 1 < argc) tier = argv[++i];
         else if (a == "--years" && i + 1 < argc) years = std::atoi(argv[++i]);
         else if (a == "--quiet") g_quiet = true;
+        else if (a == "--roads") g_roads = true;
         else if (a == "--check") check = true;
-        else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]);
+        else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]), g_roads = true;
         else if (a == "--destinations") g_destinations = 1;
         else if (a == "--demand") g_demand_report = true;
         else if (a == "--anywhere") g_destinations = 0;

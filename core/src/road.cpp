@@ -39,6 +39,21 @@ Command remove_road(const std::vector<RoadItem>& items) {
 }
 } // namespace cmd
 
+// May a road be laid across the track on this tile (a level crossing, docs/core/api.md 17.4 and 20)?
+// One straight piece of plain or wired track at right angles to a straight road, on a level formation
+// no more than a metre from the ground; not on points, diagonals, high-speed track, guideways,
+// platforms, depots or bridges.
+bool road_crossing_ok(const Map& m, i32 x, i32 y, u16 road) {
+    const Tile& t = m.tile(x, y);
+    if (t.track == 0) return true;
+    if (!road_track_compatible(road, t.track)) return false;
+    if (t.station != 0 || t.depot != 0 || t.bridge != kAxisNone || t.guide != 0) return false;
+    if (rail_of(t, kLayerSurface) >= kRailHighSpeed) return false;
+    if (t.formation != kFormNone && form_kind(t.formation) != kFormFlat) return false;
+    const i32 level = t.formation != kFormNone ? t.formation_level : m.tile_low(x, y);
+    return level >= m.tile_low(x, y) - 1 && level <= m.tile_high(x, y) + 1;
+}
+
 namespace tool {
 namespace {
 // The tiles from a to b along the axes, with one corner.
@@ -95,7 +110,9 @@ bool road_may_pass(const Map& m, i32 x, i32 y, int in, int out) {
     if (want != t.road && road_class(t.road) == 0) want = static_cast<u16>(want | make_road(kRoadStreet, 0, 0));
     if (t.station != 0) return false;
     if ((t.flags & kTilePylon) != 0 && !road_takes_pylon(want)) return false;
-    if (t.track != 0 && !level_crossing_ok(m, x, y, want, t.track, t.formation, t.formation_level)) return false;
+    u16 across = want; // entering a tile with track: it must go straight on across it
+    if (t.track != 0 && (in == 4) != (out == 4)) across = static_cast<u16>(across | (1u << ((in == 4 ? out : in) + 2) % 4));
+    if (!road_crossing_ok(m, x, y, across)) return false;
     if (t.track == 0 && t.formation != kFormNone) return false;
     return m.tile_high(x, y) - m.tile_low(x, y) <= road_balance::kMaxClimbM;
 }
@@ -443,7 +460,7 @@ Err road_fits(const World& w, i32 x, i32 y, u16 road, i32& n1, i32& n2) {
         if (p == nullptr || !part_is_drive_through(p->kind)) return Err::StationInTheWay;
         if (road_edges(road) != road_edges(t.road)) return Err::RoadJunction;
     }
-    if (t.track != 0 && !level_crossing_ok(m, x, y, road, t.track, t.formation, t.formation_level)) return Err::TrackInTheWay;
+    if (!road_crossing_ok(m, x, y, road)) return Err::TrackInTheWay; // only straight across plain track: a level crossing
     if (t.track == 0 && t.formation != kFormNone) return Err::TrackInTheWay;
     const i32 climb = m.tile_high(x, y) - m.tile_low(x, y);
     if (climb > kMaxClimbM) {

@@ -619,6 +619,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 		TArray<int32> Around;
 		for (int32 J = J0; J <= J1 && ChunksX > 0; ++J) { for (int32 I = I0; I <= I1; ++I) { Around.Add(J * ChunksX + I); } }
 		for (const int32 G : GrownSet) { if ((G % FMath::Max(ChunksX, 1)) < I0 || (G % FMath::Max(ChunksX, 1)) > I1 || G / FMath::Max(ChunksX, 1) < J0 || G / FMath::Max(ChunksX, 1) > J1) { Around.Add(G); } }
+		int32 CoverReleased = 0;
 		TSet<int32> QueuedSet(Queued);
 		for (const TSharedPtr<FCoverJob, ESPMode::ThreadSafe>& J : CoverJobs) { QueuedSet.Add(J->Chunk); }   // perf-cpu: and those being grown
 		for (const int32 C : Around)
@@ -634,7 +635,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 			const bool bKnown = !G.bWindowed || (Chunk.Origin.X > G.Min + In && Chunk.Origin.Y > G.MinYM + In
 				&& Chunk.Origin.X + ChunkSize < G.Min + G.Size() - In && Chunk.Origin.Y + ChunkSize < G.MinYM + G.Size() - In);
 			if (!Chunk.bGrown && D < Range && bKnown && !QueuedSet.Contains(C)) { Want.Add(C); }
-			else if (Chunk.bGrown && D > Range * 1.3) { Release(Chunk); }
+			else if (Chunk.bGrown && D > Range * 1.3 && CoverReleased < 32) { Release(Chunk); ++CoverReleased; }   // perf-cpu: a few dozen a frame
 		}
 		if (!bStreamStarted && Want.Num() > 0)
 		{

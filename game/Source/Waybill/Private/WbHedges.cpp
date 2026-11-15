@@ -239,6 +239,10 @@ void AWbHedges::Tick(float DeltaTime)
 	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending && !bChanged) { return; }
 	LastCam = Cam;
 	TArray<TPair<double, int32>> Want;
+	// perf-cpu: zooming out lets hundreds of chunks go at once (thousands of components): a few dozen a frame
+	const int32 MaxRelease = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("hedges.release_per_frame"), 24.0f)));
+	int32 Released = 0;
+	bool bMoreToRelease = false;
 	for (int32 I = 0; I < Chunks.Num(); ++I)
 	{
 		FChunk& C = Chunks[I];
@@ -247,7 +251,7 @@ void AWbHedges::Tick(float DeltaTime)
 		const double DX = FMath::Max3(X0 - Cam.X, Cam.X - (X0 + ChunkM), 0.0), DY = FMath::Max3(Y0 - Cam.Y, Cam.Y - (Y0 + ChunkM), 0.0);
 		const double DZ = FMath::Max3(C.MinZ - Cam.Z, Cam.Z - C.MaxZ, 0.0);
 		const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);
-		if (C.bGrown && D > Range * 1.3) { Release(C); }
+		if (C.bGrown && D > Range * 1.3) { if (Released < MaxRelease) { Release(C); ++Released; } else { bMoreToRelease = true; } }
 		if (!C.bGrown && D < Range) { Want.Emplace(D, I); }
 	}
 	// perf-cpu: the grown ones planted first, as many as fit the frame's budget (hedges.plant_ms, 3 ms; at least one)
@@ -297,7 +301,7 @@ void AWbHedges::Tick(float DeltaTime)
 			}
 		}
 	}
-	bPending = Want.Num() > 0 || Jobs.Num() > 0;
+	bPending = Want.Num() > 0 || Jobs.Num() > 0 || bMoreToRelease;
 	WB_COUNT(HedgeChunksPlanted, Planted);
 	LogClock += DeltaTime;
 	if (LogClock > 10.0)

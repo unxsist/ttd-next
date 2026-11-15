@@ -235,6 +235,10 @@ void AWbWoods::Tick(float DeltaTime)
 	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending) { return; }
 	LastCam = Cam;
 	TArray<TPair<double, int32>> Want;
+	// perf-cpu: zooming lets hundreds of chunks go (or thins them) at once: a few dozen a frame
+	const int32 MaxRelease = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("woods.release_per_frame"), 24.0f)));
+	int32 Released = 0;
+	bool bMoreToRelease = false;
 	for (int32 I = 0; I < Chunks.Num(); ++I)
 	{
 		FChunk& C = Chunks[I];
@@ -246,7 +250,7 @@ void AWbWoods::Tick(float DeltaTime)
 		// The outer quarter of the range thins out (a share of the trees), so the wood fades into the canopy the ground
 		// draws beyond it instead of stopping at a line; a chunk that comes nearer is grown again fuller.
 		const float Share = 1.0f - 0.85f * float(FMath::SmoothStep(Range * 0.7, Range * 1.05, D));
-		if (C.bGrown && (D > Range * 1.3 || FMath::Abs(Share - C.Share) > 0.25f)) { Release(C); }   // fuller as it nears, thinner as it goes
+		if (C.bGrown && (D > Range * 1.3 || FMath::Abs(Share - C.Share) > 0.25f)) { if (Released < MaxRelease) { Release(C); ++Released; } else { bMoreToRelease = true; } }   // fuller as it nears, thinner as it goes
 		if (!C.bGrown && D < Range * 1.05) { C.Share = Share; Want.Emplace(D, I); }
 	}
 	// perf-cpu: the grown ones planted first, as many as fit the frame's budget (woods.plant_ms, 3 ms; at least one)
@@ -312,7 +316,7 @@ void AWbWoods::Tick(float DeltaTime)
 			}
 		}
 	}
-	bPending = Want.Num() > 0 || Jobs.Num() > 0;
+	bPending = Want.Num() > 0 || Jobs.Num() > 0 || bMoreToRelease;
 	LogClock += DeltaTime;
 	if (LogClock > 10.0)
 	{

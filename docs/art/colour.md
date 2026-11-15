@@ -211,7 +211,36 @@ autumn), marsh and reed, salt marsh, shingle, scrub with yellow gorse, orchards 
 parks. Crops by era: poppies and cornflowers at the corn's edges before about 1955; rape from 1970; maize
 from 1975; flax (sky blue in June) and bulb fields (April strips of red, yellow, pink) as rare accents.
 
-## 7. Checking work against this
+## 7. What has changed (15 November)
+
+- **Sources**: 17 clean, clearly coloured world textures from 2d (`art/2d/world/`: brick in red, deep red,
+  yellow stock, buff, engineering blue, purple, polychrome; clay tile, pantile, concrete tile, Welsh slate;
+  painted boards in green, red, cream and blue). Wall and roof scans now carry the material's
+  real colour, clean; the weathering adds the dirt.
+- **Paint schemes per instance** (art-town's design, `docs/art/town-colour.md` section 3): eight schemes per
+  group and era in `recipe.json` "paint", repainted by the game's year with a lag per house.
+- **Recipe**: clay tile fades less and toward a warm brown; painted joinery 0.5 to 0.3 fade; chimney soot on
+  roofs 1.5/1.4 to 1.1; coach roofs no longer bleach to white.
+- **The land**: core's new kinds (heath, marsh, salt marsh, shingle, scrub, orchard, allotment, park, maize,
+  flax, bulbs, potato); flax flowers sky blue in June, bulb fields in April strips, potatoes flower, poppies
+  and cornflowers in the corn before 1960; gardens grow flower beds, hay meadows drifts of flowers.
+- **The per-era look** applies again, relative to the tuned look.
+
+## 8. The look (the player's choice, 15 November)
+
+"Clear afternoon" (the working notes, B), the default in `tune.txt` since v0.5b:
+a third of the old haze over the game view (`air.high.top 0.14`, `air.high.add 0.02`), exposure raised with it
+(`-0.35`), the camera's natural saturation and white balance (`grade.saturation 1.0`, `grade.temp 6500`,
+`grade.contrast 1.06`), shadows less lifted (`local.shadows 0.85`), stronger cloud shadows (`0.6`) under a little
+more cloud, a slightly less orange sun, grass and leaves in their own green (`ground.grass_tint 0.97, 1.02, 0.97`;
+the old 0.90, 1.10, 0.90 was a push against the old 0.80 saturation and turns grass lime at 1.0).
+
+Rejected: as shipped (A, a milky beige veil and a khaki grade), golden (C, lovely but yellow over everything),
+crisp (D, saturation 1.12: lime grass and a game look). The eras move the air and the grade relative to this
+(`AWbRailWorld::ApplyEraLook`): 1935 a little clearer, 1965 cooler and whiter under a thin veil, 1995 clear,
+2030 on the clearest.
+
+## 9. Checking work against this
 
 `tools/look/colour/measure.py <frames>` on a frame at the game camera. A town frame at the middle zoom
 should reach `hues >= 6`, `Hent >= 0.45`, `C90 >= 32`, `grey <= 0.40`. Look at it as well: numbers say

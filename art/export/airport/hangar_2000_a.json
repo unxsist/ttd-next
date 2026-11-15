@@ -37,14 +37,16 @@
   "m_iron_corrugated",
   "glass_window",
   "m_paint_steel_light",
-  "m_paint_steel",
+  "m_paint_steel_zinc",
+  "m_paint_steel_blue",
   "nosnow_door_dark",
+  "m_paint_steel",
   "emit_lamp",
   "m_paint_red"
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 1012580,
+ "bytes": 1015000,
  "problems": [],
  "notes": "Maintenance hangar of the 1990s on: a shallow steel arch over clad walls with strip glazing, a glazed door head over eight sliding leaves (the middle two open). Airside (apron) at -Y.",
  "wmask": {
@@ -56,7 +58,7 @@
   "coverage": 0.635,
   "area_m2": 15698.22,
   "borrowed_faces": 5831,
-  "seconds": 5.2,
+  "seconds": 57.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -110,6 +112,30 @@
    ],
    "albedo_gain": 0.75,
    "normal_strength": 0.15,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_zinc": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.15,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_blue": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.2,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -177,14 +203,23 @@
    "roughness": 0.5,
    "metallic": 0.2
   },
-  "m_paint_steel": {
+  "m_paint_steel_zinc": {
    "base_color_linear": [
-    0.0612,
-    0.0762,
-    0.0887
+    0.305,
+    0.3916,
+    0.4452
    ],
-   "roughness": 0.55,
-   "metallic": 0.2
+   "roughness": 0.38,
+   "metallic": 0.3
+  },
+  "m_paint_steel_blue": {
+   "base_color_linear": [
+    0.0212,
+    0.107,
+    0.2542
+   ],
+   "roughness": 0.45,
+   "metallic": 0.1
   },
   "nosnow_door_dark": {
    "base_color_linear": [
@@ -194,6 +229,15 @@
    ],
    "roughness": 0.9,
    "metallic": 0.0
+  },
+  "m_paint_steel": {
+   "base_color_linear": [
+    0.0612,
+    0.0762,
+    0.0887
+   ],
+   "roughness": 0.55,
+   "metallic": 0.2
   },
   "emit_lamp": {
    "base_color_linear": [

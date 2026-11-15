@@ -1,0 +1,32 @@
+{
+ "id": "lorry_2045_bulk_trailer_sign_tipper_2000_brennock",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.328,
+   -2.1775,
+   1.9826
+  ],
+  "max": [
+   1.328,
+   2.3775,
+   2.9479
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 4,
+ "materials": [
+  "m_sign_tipper_2000_brennock"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 151676,
+ "problems": [],
+ "notes": "signwriting of lorry_2045_bulk_trailer (kind livery, group side): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "lorry_2045_bulk_trailer",
+ "group": "side"
+}

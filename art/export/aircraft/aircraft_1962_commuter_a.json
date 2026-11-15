@@ -226,7 +226,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2975792,
+ "bytes": 2975788,
  "problems": [],
  "notes": "High-wing twin turboprop commuter of the 1960s (the Puffin): oval windows, a high straight wing, two turboprops in long nacelles that take the main gear, a conventional tail with a long dorsal fin. The primary owns the crown, wing fairing, fin and nacelle tops; the secondary is the cheatline, the nacelle noses and the spinners. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -235,10 +235,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 35.3,
-  "coverage": 0.616,
-  "area_m2": 519.76,
+  "coverage": 0.617,
+  "area_m2": 520.28,
   "borrowed_faces": 9718,
-  "seconds": 7.7,
+  "seconds": 80.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -251,7 +251,7 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.171,
+   0.172,
    0.014,
    0.033,
    0.49
@@ -428,11 +428,11 @@
   },
   "glass_cabin": {
    "base_color_linear": [
-    0.008,
-    0.0103,
-    0.013
+    0.0144,
+    0.0212,
+    0.0319
    ],
-   "roughness": 0.05,
+   "roughness": 0.06,
    "metallic": 0.0
   },
   "m_air_seam": {
@@ -446,9 +446,9 @@
   },
   "glass_cockpit": {
    "base_color_linear": [
-    0.0116,
-    0.016,
-    0.0212
+    0.0176,
+    0.0273,
+    0.0423
    ],
    "roughness": 0.05,
    "metallic": 0.0

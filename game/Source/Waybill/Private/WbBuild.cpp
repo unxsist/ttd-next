@@ -126,7 +126,8 @@ namespace
 	const FLinearColor ColCutLine(0.58f, 0.34f, 0.20f, 0.95f);
 	const FLinearColor ColBridgeLine(0.34f, 0.52f, 0.76f, 0.95f);
 	const FLinearColor ColTunnelLine(0.50f, 0.38f, 0.80f, 0.95f);
-	const FLinearColor ColContour(0.56f, 0.66f, 0.72f, 0.42f);
+	const FLinearColor ColContour(0.09f, 0.075f, 0.06f, 0.40f);   // dark, like a map's contours (white ones read as stray wires)
+	const FLinearColor ColBedBand(0.03f, 0.03f, 0.035f, 0.30f);  // the track bed under the ghost's rails: a band, not four hairlines
 
 	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
 
@@ -1080,7 +1081,7 @@ void AWbBuild::ReadKeys()
 	}
 	// build-lead (quality pass): during a track drag the end goes up or down a metre (PgUp, PgDn), and F takes the fix the
 	// tool offers for a refused plan (docs/ui/building.md 3.3, 3.5); without the interface E cycles the height mode.
-	if (State.Tool == EWbBuildTool::Track && State.bDragging && !bUiOn)   // with the interface on, its keys call the setters
+	if ((State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Road) && State.bDragging && !bUiOn)   // with the interface on, its keys call the setters
 	{
 		if (PC->WasInputKeyJustPressed(EKeys::PageUp)) { NudgeEndLevel(+1); }
 		if (PC->WasInputKeyJustPressed(EKeys::PageDown)) { NudgeEndLevel(-1); }
@@ -1545,10 +1546,15 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else if (State.Tool == EWbBuildTool::Road && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
 		{
 			// build-lead: the player's dogleg in eight headings with a curve at the bend; it ends short of a house.
-			wb::tool::Node From, Reached = Node;
+			wb::tool::Node From, To = Node;
 			From.hx = StartNode.X;
 			From.hy = StartNode.Y;
-			Data->Command = Sim->DragRoadNodes(Map, From, Node, State.bBendLate, State.RoadClass, &Reached);
+			if (FixEndFor == FIntPoint(Node.hx, Node.hy) && FixEnd.X != MIN_int32) { To.hx = FixEnd.X; To.hy = FixEnd.Y; }   // a fix's end
+			wb::tool::Node Reached = To;
+			Data->Command = Sim->DragRoadNodes(Map, From, To, State.bBendLate, State.RoadClass, &Reached);
+			Data->Ask.From = StartNode;
+			Data->Ask.To = FIntPoint(To.hx, To.hy);
+			Data->Ask.bBendLate = State.bBendLate;
 			State.bRouteCutShort = Reached.hx != Node.hx || Reached.hy != Node.hy;
 			bHave = true;
 		}
@@ -1700,7 +1706,45 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		{
 			const double Room = State.StandingRoomM;
 			if (!TrackReady.IsValid()) { Data->Plan = Sim->Plan(Data->Command); }
-			if (State.Tool == EWbBuildTool::Road && !Data->bRemove) { ComputeRoadLine(*Data); }   // build-lead
+			if (State.Tool == EWbBuildTool::Road && !Data->bRemove)
+			{
+				// build-lead: the road's line, and when refused the same fixes as track's: the other bend, or stop before it.
+				ComputeRoadLine(*Data);
+				if (!Data->Plan.ok() && Data->bRoadLine && Data->Command.type == wb::CmdType::BuildRoad)
+				{
+					wb::tool::Node From, To;
+					From.hx = Data->Ask.From.X; From.hy = Data->Ask.From.Y;
+					To.hx = Data->Ask.To.X; To.hy = Data->Ask.To.Y;
+					const wb::Plan Other = Sim->Plan(Sim->DragRoadNodes(Map, From, To, !Data->Ask.bBendLate, State.RoadClass));
+					if (Other.ok() && !Other.items.empty())
+					{
+						FWbTrackAsk A = Data->Ask;
+						A.bBendLate = !A.bBendLate;
+						Data->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("%s builds it · %s"), A.bBendLate ? TEXT("Slant first") : TEXT("Straight first"), *Money(Other.cost)), Other.cost });
+						Data->FixAsks.Add(A);
+					}
+					int32 FirstBad = INDEX_NONE;
+					for (int32 k = 0; k < Data->RouteItems.Num() && FirstBad == INDEX_NONE; ++k) { if (Data->Plan.items[size_t(Data->RouteItems[k])].bad) { FirstBad = k; } }
+					if (FirstBad >= 2)
+					{
+						// The node on the edge between the last good tile and the first bad one.
+						const FIntPoint T0((Data->RouteHalf[FirstBad - 1].X - 1) / 2, (Data->RouteHalf[FirstBad - 1].Y - 1) / 2), T1((Data->RouteHalf[FirstBad].X - 1) / 2, (Data->RouteHalf[FirstBad].Y - 1) / 2);
+						if (FMath::Abs(T0.X - T1.X) + FMath::Abs(T0.Y - T1.Y) == 1)
+						{
+							To.hx = T0.X + T1.X + 1;
+							To.hy = T0.Y + T1.Y + 1;
+							const wb::Plan Short = Sim->Plan(Sim->DragRoadNodes(Map, From, To, Data->Ask.bBendLate, State.RoadClass));
+							if (Short.ok() && !Short.items.empty())
+							{
+								FWbTrackAsk A = Data->Ask;
+								A.To = FIntPoint(To.hx, To.hy);
+								Data->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("Stop before it · %s"), *Money(Short.cost)), Short.cost });
+								Data->FixAsks.Add(A);
+							}
+						}
+					}
+				}
+			}
 			Plan = Data;
 			State.StandingRoomM = Room;
 			const wb::Plan& P = Data->Plan;
@@ -1855,7 +1899,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else { State.Hint = TEXT("Click to set the signal, or drag along the track for a row"); }
 		break;
 	// Engine A (night 3)
-	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : TEXT("The road cannot be built like this")) : TEXT("Drag to where the road should go"))
+	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : State.Fixes.Num() > 0 ? FString::Printf(TEXT("F: %s"), *State.Fixes[0].Text) : FString(TEXT("The road cannot be built like this"))) : TEXT("Drag to where the road should go"))
 		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;
 	case EWbBuildTool::RoadStop: State.Hint = State.bOk ? TEXT("Click to build the stop") : wb::part_is_drive_through(State.RoadStopKind) ? TEXT("A stop stands on a straight road") : TEXT("A bay opens onto a road beside it"); break;
 	case EWbBuildTool::RoadDepot: State.Hint = State.bOk ? TEXT("Click to build the road depot") : TEXT("A road depot opens onto a road beside it"); break;
@@ -3203,7 +3247,7 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 			// On the land: the bed's two edges faint and the rails; a bank's or a cutting's sides as hachures.
 			if (!bArc)
 			{
-				for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Shoulder * S) + Up * 0.12, B + Side * (Shoulder * S) + Up * 0.12, EW * 0.6, 0.04, Faded(Line, 0.16f)); }
+				Box(A + Up * 0.1, B + Up * 0.1, Shoulder * 2.0, 0.04, It.bad ? Faded(ColBad, 0.22f) : ColBedBand);
 				Rails(Line, 0.0, 1.0);
 			}
 			const double Len = FVector::Dist2D(A, B);
@@ -3244,7 +3288,8 @@ void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
 	if (!Snap || !Snap->map) { return; }
 	const wb::Map& Map = Snap->map->map;
 	const double EW = FMath::Clamp(MetresPerPixel() * 1.6, 0.07, 2.5);
-	const double Every = 2.0;
+	const double Every = MetresPerPixel() < 0.45 ? 1.0 : 2.0;   // a metre apart close in, two further out; every 5th (10th) stronger
+	const double Major = Every * 5.0;
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	if (!Terrain) { return; }
 	// The land as it is drawn (smooth, not the tiles' whole-metre corners, whose contours run as staircases), sampled
@@ -3272,8 +3317,8 @@ void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
 						if ((A < Z) == (B < Z)) { continue; }
 						Cross[N++] = FMath::Lerp(Q[e], Q[(e + 1) & 3], (Z - A) / (B - A));
 					}
-					const bool bMajor = FMath::RoundToInt32(Z) % 10 == 0;
-					const FLinearColor Col = bMajor ? Faded(ColContour, 0.75f) : ColContour;
+					const bool bMajor = FMath::IsNearlyZero(FMath::Fmod(Z, Major), 0.01);
+					const FLinearColor Col = bMajor ? Faded(ColContour, 0.72f) : ColContour;
 					for (int32 k = 0; k + 1 < N; k += 2) { Box(FVector(Cross[k].X, Cross[k].Y, Z + 0.15), FVector(Cross[k + 1].X, Cross[k + 1].Y, Z + 0.15), bMajor ? EW * 1.7 : EW, 0.04, Col); }
 				}
 			}

@@ -21,7 +21,9 @@ constexpr i32 kKinkCost = 2500;          // a 45 degree kink on the way
 constexpr i32 kCornerCost = 9000;        // a right-angled corner (two kinks at one node)
 constexpr i32 kStopPassedCost = 24000;
 constexpr i32 kPlaceTakenCost = 120000;
-constexpr u32 kSearchLimit = 300000;      // states looked at in one route search at most
+constexpr u32 kSearchLimit = 150000;      // states looked at in one route search at most
+constexpr u64 kTickStates = 120000;       // route-search states a tick may spend: past it, vehicles wait a tick for their turn
+constexpr i64 kEstimateWeight = 3;        // the estimate counts half again (x 3 / 2): a near-best way, found much sooner
 constexpr u32 kRetryTicks = 900;            // no way to its stop: it looks again in 30 s, or at once when a road changes
 constexpr u32 kDwellMin = 150;            // at least 5 s at a stop ...
 constexpr u32 kDwellMax = 600;            // ... at most 20 s
@@ -433,7 +435,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
     const u32 start = (start_tile << 6) | (static_cast<u32>(start_entry) << 4) | min_of<u32>(start_heading, 8u);
     nodes[start] = Node();
-    open.push(Item{estimate(start_tile), start});
+    open.push(Item{estimate(start_tile) * kEstimateWeight / 2, start});
     const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile, u16 bridge = 0, bool rev = false, bool link = false) {
         const Node* it = nodes.find(key);
         if (it != nullptr && (it->closed || it->cost <= cost)) return;
@@ -445,7 +447,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         n.rev = rev;
         n.link = link;
         nodes[key] = n;
-        open.push(Item{cost + estimate(est_tile), key});
+        open.push(Item{cost + estimate(est_tile) * kEstimateWeight / 2, key});
     };
     const auto move_cost = [&](i32 len, i32 cap) { return static_cast<i64>(len) * max_of<i64>(1000, 1000 * vmax / max_of(cap, 1)) / 1000; };
     u32 looked = 0;
@@ -731,6 +733,10 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
     RoadVehicle& v = w.road_vehicles.at(slot);
     const u32 id = w.road_vehicles.id_at(slot);
     if (v.path.empty()) return false;
+    if (w.road_cache.states - w.road_cache.states_at_tick > kTickStates) { // this tick's searching is spent: its turn next tick
+        v.retry_in = 1;
+        return false;
+    }
     v.path.resize(v.head_idx + 1);
     v.goal_idx = kNoId;
     Goal g;
@@ -1156,6 +1162,7 @@ void road_vehicles_step(World& w) {
     std::sort(occ.begin(), occ.end());
     std::sort(boxes.begin(), boxes.end());
     std::sort(waits.begin(), waits.end());
+    w.road_cache.states_at_tick = w.road_cache.states;
     // The stop places held, and per depot the doors in use and the first vehicle waiting to come out (in slot order:
     // the others wait their turn without looking for a way, which is what costs).
     auto& pl = w.road_cache.places;

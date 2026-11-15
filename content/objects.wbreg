@@ -58,9 +58,15 @@ object house_watermill_a    building footprint 1 1 height 9    # NO ASSET YET
 # (docs/art/eras.md 7; each is drawn as a village model of about its size via asset). The ids,
 # footprints, heights and people are the bible's. class is the height class (H1 cottage to H6
 # high-rise), plot what kind of place it suits, years the calendar years towns build it in.
-object house_1890_terrace_a building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917
-object house_1890_terrace_b building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917
+object house_1890_terrace_a building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917 weight 40
+object house_1890_terrace_b building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917 weight 25
+object house_1890_terrace_c building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917 weight 25
+object house_1890_terrace_d building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917 weight 20
+object house_1890_terrace_e building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917 weight 30
+object house_1890_terrace_f building footprint 1 2 height 12 population 10 accept 10 5 class 2 years 1860 1917 weight 20
 object shop_1890_a building footprint 1 2 height 15 population 6 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 3 plot centre years 1870 1917
+object shop_1890_b building footprint 1 2 height 15 population 6 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 3 plot centre years 1870 1917
+object shop_1890_c building footprint 1 2 height 15 population 6 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 3 plot centre years 1870 1917
 object house_1930_semi_a    building footprint 2 2 height 11 population 8  accept 10 5 class 2 years 1918 1949
 object house_1930_semi_b    building footprint 2 2 height 11 population 8  accept 10 5 class 2 years 1918 1949
 object flats_1935_deco_a    building footprint 4 2 height 16 population 32 accept 30 15 class 3 years 1930 1949
@@ -346,3 +352,15 @@ object leisure_1995_a building footprint 5 4 height 10 population 10 accept 40 6
 object health_1970_a building footprint 2 2 height 6 population 12 accept 30 10 class 1 plot housing years 1965 0 per 6000 keep
 object hospital_1902_a building footprint 4 3 height 12 population 20 accept 25 10 class 2 plot housing years 1890 1917 per 8000 keep
 object almshouse_1860_a building footprint 4 2 height 11 population 12 accept 8 4 class 1 plot housing years 1850 1917 per 6000 keep
+
+# ---- art-town's town kit, batches 1a and 1b (detached houses, the prefab, street and park pieces) ----------------
+object house_1930_detached_a building footprint 2 2 height 10 population 4 accept 8 4 class 1 years 1920 1949
+object house_1950_prefab_a building footprint 1 1 height 4 population 3 accept 6 3 class 1 years 1945 1959
+object house_1975_detached_a building footprint 2 2 height 8 population 4 accept 8 4 class 1 years 1965 1989
+object house_2005_detached_a building footprint 1 1 height 8 population 4 accept 8 4 class 1 years 1995 0
+object prop_town_bunting_a prop height 6
+object prop_town_kiosk_1935_a prop height 3
+object prop_town_bikes_a prop height 1
+object prop_town_planter_1965_a prop height 1
+object prop_town_playground_1965_a structure footprint 1 1 height 3
+object prop_town_allotment_a structure footprint 1 1 height 2

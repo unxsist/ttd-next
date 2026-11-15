@@ -112,7 +112,7 @@ struct AirSpec {
     i32 landing_fee = 0;
     i32 climb_permille = 125; // gradient climbing (1 in 8)
     i32 sink_permille = 83;   // gradient descending (1 in 12)
-    i32 turn_rate = 18;       // binary angle per tick in the air (3 degrees a second)
+    i32 turn_rate = 30;       // binary angle per tick in the air (5 degrees a second: game turns, tighter than a real rate-one turn)
 };
 
 // AirportState and Aircraft (the running state) are in wb/world.h.

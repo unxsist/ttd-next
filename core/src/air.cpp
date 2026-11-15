@@ -415,7 +415,27 @@ bool begin_departure(World& w, Aircraft& a, u32 self_id) {
     if (l == nullptr || a.stand < 0) return false;
     a.runway_end = here->wind_end;
     std::vector<u32> tiles;
-    if (!taxi_route(*l, l->stands[static_cast<std::size_t>(a.stand)], departure_hold(*l, a.runway_end), tiles)) return false;
+    // The hold point it takes off from: the one with the shortest taxi among those that leave enough
+    // runway ahead for its roll with a margin (an intersection departure), else the far end's.
+    {
+        const RunwayGeo rg = runway_geo(*l, *here, a.runway_end);
+        const i64 need = static_cast<i64>(vt->air.runway_tiles) * kTileMm * 80 / 100;
+        const u32 from = l->stands[static_cast<std::size_t>(a.stand)];
+        std::size_t best_len = ~std::size_t{0};
+        std::vector<u32> route;
+        for (const u32 h : l->holds) {
+            i64 hx, hy, along, across;
+            airport_tile_centre_mm(*l, *here, static_cast<i32>(h % l->w), static_cast<i32>(h / l->w), hx, hy);
+            runway_frame(rg, hx, hy, along, across);
+            if (rg.len_mm - along < need && h != departure_hold(*l, a.runway_end)) continue;
+            if (!taxi_route(*l, from, h, route)) continue;
+            if (route.size() < best_len) {
+                best_len = route.size();
+                tiles = route;
+            }
+        }
+    }
+    if (tiles.empty() && !taxi_route(*l, l->stands[static_cast<std::size_t>(a.stand)], departure_hold(*l, a.runway_end), tiles)) return false;
     a.path.clear();
     a.path_at = 0;
     // Pushback: tail first along the first straight, then forward.

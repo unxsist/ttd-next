@@ -454,8 +454,14 @@ std::string why_waiting(const Snapshot& s, u32 station_id, u8 cargo, const Waiti
                " reaches a station of " + to + " that takes " + cargo_name(s, cargo) + ".";
     const LineView* line = line_between(s, station_id, g.next);
     const std::string by = line != nullptr ? "the " + line->name + " line" : "a vehicle";
-    if (g.next == g.target) return what + " for " + to + verb + " for " + by + " to " + station_name(s, g.next) + ".";
-    return what + " for " + to + verb + " for " + by + " to " + station_name(s, g.next) + ", where they change.";
+    std::string out = what + " for " + to + verb + " for " + by + " to " + station_name(s, g.next) + (g.next == g.target ? "." : ", where they change.");
+    // A long wait is worth saying: more vehicles on that line would carry them.
+    constexpr u32 kMonth = 3000; // ticks in an economy month (balance::kMonthTicks)
+    if (g.oldest_ticks >= 2 * kMonth)
+        out += " The first of them have waited " + count(g.oldest_ticks / kMonth) + " months: the line carries too few.";
+    else if (g.oldest_ticks >= kMonth)
+        out += " The first of them have waited a month.";
+    return out;
 }
 
 std::string why_flow(const Snapshot& s, const FlowView& f) {

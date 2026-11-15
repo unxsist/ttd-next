@@ -165,6 +165,7 @@ constexpr i64 kRouteBoardTicks = 600;      // getting on: fewer changes win a ti
 constexpr i64 kLegSharePermille = 750;     // a leg that ends in a change earns this share of its progress
 constexpr int kTopDestinations = 8;        // destinations a place keeps for the screen
 constexpr u32 kPacketWindowTicks = 900;    // cargo arriving this close together, going the same way, waits as one packet
+constexpr i32 kGiveUpPatiences = 4;       // cargo that has waited this many times its patience at a station gives up
 
 // ---- Trains (spec 03 4.7, spec 05 4.2) -------------------------------------------
 constexpr u32 kReverseTicks = 150;     // the driver changes ends

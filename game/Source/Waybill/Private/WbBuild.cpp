@@ -374,7 +374,8 @@ namespace
 		struct FStep { int32 Item; EWbPartKind Kind; double Len; double Fill; double Cut; };
 		TArray<FStep> Steps;
 		D.LineItems = D.Command.type == wb::CmdType::LayTrack && D.Command.a[3] > 0 ? FMath::Min(int32(D.Command.a[3]), int32(P.items.size())) : int32(P.items.size());
-		D.TwinItems = D.Command.type == wb::CmdType::LayTrack && D.Ask.Tracks > 1 ? FMath::Clamp(int32(D.Command.a[5]), 0, int32(P.items.size()) - D.LineItems) : 0;
+		// A double drag's second line, or a station's throat (build-core 25.8), both counted in a[5] after the line's items.
+		D.TwinItems = D.Command.type == wb::CmdType::LayTrack ? FMath::Clamp(int32(D.Command.a[5]), 0, int32(P.items.size()) - D.LineItems) : 0;
 		for (int32 i = 0; i < D.LineItems; ++i)
 		{
 			const wb::PlanItem& It = P.items[size_t(i)];
@@ -832,6 +833,7 @@ namespace
 		O.end_level = Ask.EndLevel;
 		O.buy_buildings = Ask.bBuy;
 		O.tracks = Ask.bGuideway ? 1 : Ask.Tracks;
+		O.station_throat = !Ask.bGuideway && Ask.Tracks == 1;   // build-core 25.8: a drag onto a platform end lays the station's throat
 		O.signal_every = Ask.bGuideway ? 0 : Ask.SignalEvery;
 		O.grade_tiles = FMath::Clamp(Ask.Grade, 1, 8);   // build-core's spec 19 (docs/core/api.md 25)
 		if (Ask.Mode == EWbHeightMode::NoStructures)
@@ -1248,8 +1250,8 @@ void AWbBuild::ReadKeys()
 			if (PC->WasInputKeyJustPressed(EKeys::L)) { SetHeightMode(State.HeightMode == EWbHeightMode::Level ? EWbHeightMode::Follow : EWbHeightMode::Level); }
 			if (PC->WasInputKeyJustPressed(EKeys::Two)) { SetTracks(State.Tracks == 2 ? 1 : 2); }          // build-lead: double track
 			if (PC->WasInputKeyJustPressed(EKeys::Eight)) { SetSignalEvery(State.SignalEvery > 0 ? 0 : 8); }  // and signals every 8
-			if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { SetPlatformTiles(State.PlatformTiles - 1); }
-			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); }
+			if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { SetPlatformTiles(State.PlatformTiles - 1); bPlatformLengthSet = true; }
+			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); bPlatformLengthSet = true; }
 		}
 	}
 	// build-lead (quality pass): during a track drag the end goes up or down a metre (PgUp, PgDn), and F takes the fix the
@@ -1882,7 +1884,18 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				if ((There & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) == 0 && (State.DepotTurn & 1) != 0) { Axis = wb::kAxisNS; }
 				(Axis == wb::kAxisEW ? X : Y) -= (Length - 1) / 2;
 			}
-			Data->Command = Sim->Platform(Map, X, Y, Axis, FMath::Clamp(Length, 1, 24));
+			// build-lead: a click on a line sizes the platform to the company's longest train (build-core 25.9); a drag (or a
+			// length the player set with [ and ]) keeps its own.
+			const bool bOnLine = Map.has_tile(X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0))
+				&& (Map.tile(X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0)).track & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) != 0;
+			if (!(State.bDragging && Tile != StartTile) && bOnLine && !bPlatformLengthSet)
+			{
+				int32 Longest = 0;
+				for (const wb::present::TrainView& Tv : Snap->trains) { if (Tv.owner == 0) { Longest = FMath::Max(Longest, Tv.length_mm); } }
+				const int32 CX = X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), CY = Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0);
+				Data->Command = Sim->PlatformFor(Map, CX, CY, Axis, Longest);
+			}
+			else { Data->Command = Sim->Platform(Map, X, Y, Axis, FMath::Clamp(Length, 1, 24)); }
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::Depot)

@@ -169,6 +169,8 @@ public:
 #endif
 	// <<< modes
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
+	/** build-lead: a platform as long as the longest train (build-core, docs/core/api.md 25.9), centred where pointed. */
+	wb::Command PlatformFor(const wb::Map& Map, int X, int Y, wb::Axis Axis, int LongestTrainMm) const;
 	wb::Command Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const;
 	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;
 	wb::Command LiftTrack(const std::vector<wb::TrackItem>& Items) const;

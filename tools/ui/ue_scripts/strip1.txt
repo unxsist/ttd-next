@@ -8,6 +8,7 @@ startscreen on
 wait 120
 xkey N
 wait 90
+jshot s_00_new_game_region_card
 xmouse ui:card_marlvale
 xclick
 wait 10

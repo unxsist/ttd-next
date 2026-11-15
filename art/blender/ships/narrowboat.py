@@ -122,6 +122,9 @@ def cabin(H):
         a, b = sorted((sx * 0.42, sx * (xs + 0.04)))
         o.append(sk.slab(rz, a, b, HATCH[0], y1 + 0.03, 3, 3, 0.04, LIV, "roof_hatch_side", "cabin", edge_slot=CRM))
     o.append(sk.box(-0.44, 0.44, HATCH[0] - 0.05, HATCH[0], CAB_TOP + 0.02, CAB_TOP + 0.17, RED, 0.008, "hatch_coaming", "cabin", grid=0))
+    for sx in (1, -1):         # a band of the company's secondary down each side of the roof, so the cabin reads from the air
+        xa, xb = sorted((sx * 0.62, sx * 0.78))
+        o.append(sk.slab(lambda x, y: rz(x, y) + 0.004, xa, xb, y0 + 0.05, HATCH[0] - 0.08, 2, 8, 0.004, "m_paint_boat_livery2", "roof_band", "cabin"))
     # the slide, pushed forward off the hatch while the boat is under way
     o.append(sk.box(-0.42, 0.42, HATCH[0] - 0.78, HATCH[0] - 0.03, CAB_TOP + 0.13, CAB_TOP + 0.22, RED, 0.01, "slide", "cabin", grid=0))
     o.append(sk.box(-0.36, 0.36, HATCH[0] - 0.73, HATCH[0] - 0.06, CAB_TOP + 0.22, CAB_TOP + 0.245, YEL, 0.006, "slide_top", "cabin", grid=0))
@@ -239,11 +242,13 @@ def cloths(H):
             x += math.copysign(0.06 * math.sin(math.pi * t), i) if i else 0.0
             V.append((x, y, z + 0.005 * math.sin(y * 7.0 + i)))
     w = 2 * rows + 1
+    FS = []
     for j in range(ny):
         for i in range(w - 1):
             a = j * w + i
             F.append((a, a + w, a + w + 1, a + 1))
-    ob = rs.mesh("cloths", V, F, CLOTH, "cloths", True)
+            FS.append("m_timber_tar_tarp" if abs(i - (rows - 0.5)) < 2.6 else CLOTH)     # the top cloths green-tarred, the side cloths black
+    ob = rs.mesh("cloths", V, F, CLOTH, "cloths", True, FS)
     rs.recalc(ob)
     o = [ob]
     # the lacing strings: across the top at every 0.6 m, from gunwale ring to gunwale ring over the plank

@@ -154,7 +154,8 @@ void Gen::build_places() {
                     g.st[a] = 2;
                 i64 d = isqrt64(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y)) * (1024 + vnoise(x, y, max_of<i32>(6, R / 2), 103) * 30 / 100) / 1024;
                 const i32 rd = road_d[a];
-                d = d * (rd <= 3 ? 70 : rd <= 10 ? 70 + (rd - 3) * 4 : 100) / 100;
+                if (p.rank >= 2) d = d * (rd <= 2 ? 38 : rd <= 6 ? 38 + (rd - 2) * 15 : 100) / 100; // a village is a street along its road
+                else d = d * (rd <= 3 ? 70 : rd <= 10 ? 70 + (rd - 3) * 4 : 100) / 100;
                 i32 yr = 1650;
                 const i64 want_pm = d * d * hist_now / max_of<i64>(1, static_cast<i64>(R) * R);
                 while (yr < 2100 && hist(yr) < want_pm) yr += 5;
@@ -324,7 +325,8 @@ void Gen::build_places() {
         int lines = 0;
         // Twice: a block that would not split (its shape against the lines of its lie) is tried again in the
         // other orientation, so no district is left as one big empty block.
-        for (int pass = 0; pass < 2; ++pass) {
+        // (A village or hamlet makes no new lanes: it is a street of houses along its roads, its green and church.)
+        for (int pass = 0; pass < (p.rank >= 2 ? 0 : 2); ++pass) {
         if (pass == 1)
             for (std::size_t a = 0; a < GN; ++a)
                 if (seen[a] == 1) seen[a] = 0;
@@ -663,7 +665,8 @@ void Gen::build_places() {
             const ObjectType& o = ct.objects[k];
             // (Its years, class or not; a survivor (keep) stands on after its last year.)
             const bool in_years = (o.year_from == 0 || year >= o.year_from) && (o.year_to == 0 || year <= o.year_to || o.keep);
-            if (o.site == kSiteNone || o.fp_w == 0 || !in_years) continue;
+            const bool works = o.site == kSiteNone && o.plot == kPlotIndustry && o.per_people > 0 && o.height_class > 0; // a town's works: at the edge
+            if ((o.site == kSiteNone && !works) || o.fp_w == 0 || !in_years) continue;
             const int n_s = o.per_people > 0 ? min_of(3, p.people / static_cast<int>(o.per_people)) : (p.rank <= 1 ? 1 : 0);
             if (n_s > 0) sited.emplace_back(static_cast<int>(k), n_s);
         }
@@ -731,13 +734,15 @@ void Gen::build_places() {
         std::vector<int> amen, amen_left;
         for (std::size_t k = 0; k < ct.objects.size(); ++k) {
             const ObjectType& o = ct.objects[k];
-            if (o.per_people == 0 || !o.built_in(year) || o.fp_w == 0 || p.rank > 1) continue;
+            // (A survivor (keep) built before the start year stands on after its last year; works and the like go to the edge, below.)
+            const bool in_years_am = o.height_class > 0 && (o.year_from == 0 || year >= o.year_from) && (o.year_to == 0 || year <= o.year_to || o.keep);
+            if (o.per_people == 0 || !in_years_am || o.fp_w == 0 || p.rank > 1 || o.site != kSiteNone || o.plot == kPlotIndustry) continue;
             const int n_am = min_of(2, p.people / max_of(1, static_cast<int>(o.per_people)));
             if (n_am <= 0) continue;
             amen.push_back(static_cast<int>(k));
             amen_left.push_back(n_am);
         }
-        const int villa = ct.find_object("house_villa_a");
+        const int villa = ct.find_object("house_villa_a"), villa_big = ct.find_object("house_1880_villa_a"); // (a 2 x 1, art-civic's 2 x 2)
         for (const Plot& pl : plots) {
             const i32 x = pl.x, y = pl.y;
             if ((cm.tile(x, y).flags & kTileBlocked) != 0) continue;
@@ -833,7 +838,7 @@ void Gen::build_places() {
             const i32 ang = static_cast<i32>(h3(p.x, p.y, 155) % 4);
             const bool better = p.rank <= 1 && ((ang == 0 && x > p.x + R / 4) || (ang == 1 && x < p.x - R / 4) || (ang == 2 && y > p.y + R / 4) || (ang == 3 && y < p.y - R / 4));
             if (type < 0 && better && villa >= 0 && (sty == kStyleTerrace || sty == kStyleCore) && year >= 1850 && h3(x, y, 157) % 100 < 65 && ct.objects[static_cast<std::size_t>(villa)].built_in(built))
-                type = villa;
+                type = villa_big >= 0 && h3(x, y, 159) % 100 < 50 ? villa_big : villa;
             if (type < 0 && d < R / 2)
                 for (std::size_t k = 0; k < amen.size() && type < 0; ++k) {
                     const ObjectType& o = ct.objects[static_cast<std::size_t>(amen[k])];
@@ -1016,11 +1021,12 @@ void Gen::build_places() {
             if (p.rank <= 1 && year >= 1880 && find_area(12, 9, R - 2, R + 12, 193, ax, ay)) lay_area(ax, ay, 12, 9, Ground::Park, poplar, -1, 0); // the playing field
             if (p.rank <= 1 && find_area(10, 10, R + 2, R + 18, 195, ax, ay)) { // the big house in its park
                 lay_area(ax, ay, 10, 10, Ground::Park, lime, oak, 12);
-                if (villa >= 0) {
-                    const i32 hx = ax + 4, hy = ay + 4;
-                    m.tile(hx, hy).forest_density = 0;
-                    m.tile(hx + 1, hy).forest_density = 0;
-                    w->execute(cmd::place_object(villa, (hx * 2 + 2) * kTileMm / 2, (hy * 2 + 1) * kTileMm / 2, static_cast<i32>(h3(hx, hy, 197) % 4), static_cast<i32>(h3(hx, hy, 199) & 0xFFFF)));
+                const int house = villa_big >= 0 ? villa_big : villa;
+                if (house >= 0) {
+                    const i32 hx = ax + 4, hy = ay + 4, deep = house == villa_big ? 2 : 1;
+                    for (i32 oy = 0; oy < deep; ++oy)
+                        for (i32 ox = 0; ox < 2; ++ox) m.tile(hx + ox, hy + oy).forest_density = 0;
+                    w->execute(cmd::place_object(house, (hx * 2 + 2) * kTileMm / 2, (hy * 2 + deep) * kTileMm / 2, static_cast<i32>(h3(hx, hy, 197) % 4), static_cast<i32>(h3(hx, hy, 199) & 0xFFFF)));
                 }
             }
             if (p.rank <= 1 && works >= 0 && year >= 1928 && year <= 1990 && find_area(6, 4, R - 2, R + 8, 201, ax, ay)) {
@@ -1036,7 +1042,8 @@ void Gen::build_places() {
         // Greens (a bandstand, a bowling green in a park) and the edge (a cemetery, a football ground, a brewery).
         for (auto& sp : sited) {
             const ObjectType& o = ct.objects[static_cast<std::size_t>(sp.first)];
-            if (sp.second <= 0 || (o.site != kSiteGreen && o.site != kSiteEdge)) continue;
+            const bool to_edge = o.site == kSiteEdge || (o.site == kSiteNone && o.plot == kPlotIndustry);
+            if (sp.second <= 0 || (o.site != kSiteGreen && !to_edge)) continue;
             for (int tries = 0; tries < 80 && sp.second > 0; ++tries) {
                 const u32 r = h3(p.x, p.y, 251 + sp.first * 97 + tries);
                 if (o.site == kSiteGreen) { // a park tile with the whole footprint in the park
@@ -1047,7 +1054,7 @@ void Gen::build_places() {
                     const i32 aw = o.fp_w, ah = o.fp_h;
                     for (int t2 = 0; t2 < 40 && sp.second > 0; ++t2) {
                         const u32 r2 = h3(p.x, p.y, 301 + sp.first * 53 + tries * 40 + t2);
-                        const i32 dist = R + static_cast<i32>(r2 % 14);
+                        const i32 dist = R * 4 / 5 + static_cast<i32>(r2 % static_cast<u32>(max_of<i32>(1, min_of<i32>(g.E - R * 4 / 5 - max_of<i32>(aw, ah), R / 2 + 10))));
                         static const i32 c16[16] = {1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946};
                         const int dir = static_cast<int>((r2 >> 8) % 16);
                         const i32 x0 = p.x + dist * c16[dir] / 1024 - aw / 2, y0 = p.y + dist * c16[(dir + 12) & 15] / 1024 - ah / 2;

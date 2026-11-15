@@ -8,3 +8,4 @@ airports1935 | C:\ttd\smoke\v04\two_airports.wbsave | targets/airports1935.json 
 # (until perf-cpu says they load) busy1905 | C:\ttd\perf\saves\busy_1905.wbsave | targets/busy1905.json | paths
 # (until perf-cpu says they load) busy1965 | C:\ttd\perf\saves\busy_1965.wbsave | targets/busy1965.json | paths
 # (until perf-cpu says they load) busy2030 | C:\ttd\perf\saves\busy_2030.wbsave | targets/busy2030.json | paths
+coast1950 | C:\ttd\smoke\v04\coastal_ship.wbsave | targets/coast1950.json | paths

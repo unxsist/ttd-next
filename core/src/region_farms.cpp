@@ -622,6 +622,8 @@ void Gen::farms_and_fields() {
         const i32 i = min_of(x / 4, FG - 2), j = min_of(y / 4, FG - 2), fx = x - i * 4, fy = y - j * 4;
         const auto f = [&](i32 a, i32 b) { return static_cast<i64>(ff[static_cast<std::size_t>(b * FG + a)]); };
         const i64 v = ((f(i, j) * (4 - fx) + f(i + 1, j) * fx) * (4 - fy) + (f(i, j + 1) * (4 - fx) + f(i + 1, j + 1) * fx) * fy) / 16;
+        if (v + 190 <= 345) return false; // (the quick noise is at most 73 + 114: decided without it)
+        if (v - 190 > 345) return true;
         return v + vnoise(x, y, 7, 369) / 14 + vnoise(x, y, 23, 370) / 9 > 345;
     };
     for (i32 y = 0; y < N; ++y)

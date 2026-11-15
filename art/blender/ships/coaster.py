@@ -62,8 +62,9 @@ def hatch(H, y0, y1, w=2.8, hc=0.85):
         for yy in np.arange(y0 + 0.4, y1, 0.9):
             o.append(sk.box(side * (w + 0.06) - 0.06 * (1 - side) / 2 - 0.0, side * (w + 0.06) + 0.06 * (1 + side) / 2, yy - 0.06, yy + 0.06, z + hc - 0.34, z + hc - 0.1,
                             "m_hull_paint", 0.005, "cleat", "hatches"))
-    for xx in np.linspace(-w + 0.5, w - 0.5, 4):           # the end battens across
-        pass
+    for yy in np.linspace(y0 + 1.2, y1 - 1.2, max(2, int((y1 - y0) / 3.0))):     # locking bars across the tarpaulin, the hatch's rhythm from the air
+        o.append(rs.tube([(-w - 0.08, yy, z + hc - 0.12), (-w + 0.2, yy, z + hc + 0.2), (w - 0.2, yy, z + hc + 0.2), (w + 0.08, yy, z + hc - 0.12)], 0.035, "m_ship_black", 6,
+                         name="hatch_bar", part="hatches", fillet=0.15))
     return o
 
 
@@ -242,22 +243,20 @@ def deck_timber(H, seed=4):
     man's height over the bulwarks, chained down."""
     import random
     rnd = random.Random(seed)
+    nrng = np.random.default_rng(seed)
     o = []
     for (a, b) in ((FOC + 0.4, -7.5), (-3.9, POOP - 0.4)):
-        o.append(sk.box(-4.3, 4.3, a, b, WELL_Z - 0.02, WELL_Z + 1.15, "m_load_planks", 0.02, "timber_fill", "load", grid=1.2))
+        o.append(sk.box(-4.3, 4.3, a, b, WELL_Z - 0.02, WELL_Z + 1.15, "m_load_planks_grey", 0.02, "timber_fill", "load", grid=1.2))
         y = a
         while y < b - 1.0:
             Lb = min(rnd.uniform(3.6, 4.8), b - y)
+            tarped = rnd.random() < 0.35                  # part of the stow under a tarpaulin
             for i in range(8):
                 x0 = -4.3 + i * 1.075
                 if rnd.random() < 0.12:
                     continue
-                h = rnd.uniform(0.62, 0.8)
-                bx = sk.box(x0 + 0.01, x0 + 1.06, y + 0.02, y + Lb - 0.02, WELL_Z + 1.15, WELL_Z + 1.15 + h, "m_load_planks", 0.012, "bundle", "load", grid=0)
-                rs.set_tone(bx, rnd.uniform(0.0, 0.14))
-                o.append(bx)
-                for yb in (y + 0.5, y + Lb - 0.5):
-                    o.append(sk.box(x0 + 0.005, x0 + 1.065, yb, yb + 0.04, WELL_Z + 1.14, WELL_Z + 1.16 + h, BLK, 0.002, "strap", "load", grid=0))
+                h = rnd.uniform(0.55, 0.85)
+                o += sk.plank_bundle(x0 + 0.01, x0 + 1.06, y + 0.02, y + Lb - 0.02, WELL_Z + 1.15, h, nrng, tarp=tarped and i in (2, 3, 4, 5))
             y += Lb
         for yb in np.arange(a + 1.5, b, 3.0):
             o.append(rs.tube([(-4.5, yb, WELL_Z + 1.0), (-4.0, yb, WELL_Z + 2.0), (4.0, yb, WELL_Z + 2.0), (4.5, yb, WELL_Z + 1.0)], 0.02, sk.IRON, 4, name="chain", part="load"))

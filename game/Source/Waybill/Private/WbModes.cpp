@@ -1544,6 +1544,8 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		const int32 Which = FollowWhat.Len() > 3 && FChar::IsDigit(FollowWhat[FollowWhat.Len() - 1]) ? FCString::Atoi(*FollowWhat.Right(1)) : 0;
 		if (FollowWhat.StartsWith(TEXT("ship")) && AllShips.IsValidIndex(Which)) { FollowAt = FVector(AllShips[Which].Pos.X, AllShips[Which].Pos.Y, AllShips[Which].WaterZ + 2.0); bFollowHave = true; }
 		if (FollowWhat.StartsWith(TEXT("air")) && AllAir.IsValidIndex(Which)) { FollowAt = AllAir[Which].Pos; bFollowHave = true; }
+		// roads-engine: road, road1 ...: the company's road vehicles (in the snapshot's order), at their roof
+		if (FollowWhat.StartsWith(TEXT("road")) && Traffic && Which < Traffic->NumFleet()) { FollowAt = Traffic->FleetPos(Which) + FVector(0, 0, 2.0) - WbRail::Origin(); bFollowHave = true; }
 		if (bFollowHave && !bFollowing && Owner)
 		{
 			if (AWbCameraPawn* Cam = AWbCameraPawn::Get(Owner))
@@ -1737,6 +1739,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			if (V.load > 0 && V.type < C.vehicles.size() && C.vehicles[V.type].cargo >= 0 && size_t(C.vehicles[V.type].cargo) < C.cargo.size())
 			{
 				F.Load = ShortLoadFor(C.cargo[size_t(C.vehicles[V.type].cargo)].id);
+				F.Cargo = FName(UTF8_TO_TCHAR(C.cargo[size_t(C.vehicles[V.type].cargo)].id.c_str()));   // roads-engine: the art's load part of that cargo
 				const FString Short = F.Load.ToString();
 				F.LoadLong = Short.EndsWith(TEXT("_short_a")) ? FName(*Short.Replace(TEXT("_short_a"), TEXT("_a"))) : NAME_None;
 			}

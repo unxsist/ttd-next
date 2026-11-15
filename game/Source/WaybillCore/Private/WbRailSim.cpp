@@ -12,6 +12,9 @@
 
 #include "wb/command.h"
 #include "wb/track.h"
+#if __has_include("wb/road.h")
+#include "wb/road.h"
+#endif
 #include "wb/turtle.h"
 #include "wb/present/traffic.h"
 #include "wb/present/why.h"
@@ -434,6 +437,15 @@ void FWbRailSim::PoseAircraft(const wb::present::AircraftView& View, double Alph
 void FWbRailSim::AirportDraw(const wb::Content& Content, const wb::present::AirportView& View, wb::present::AirportDraw& Out) { wb::present::airport_draw(Content, View, Out); }
 #endif
 #ifdef WB_HAVE_ROAD_POSE
+#ifdef WB_HAVE_ROAD_GEOM
+// roads-engine
+void FWbRailSim::BuildRoadGeometry(const wb::Map& Map, wb::i32 X0, wb::i32 Y0, wb::i32 X1, wb::i32 Y1, wb::present::RoadGeometry& Out, double StepM) { wb::present::build_road_geometry(Map, nullptr, X0, Y0, X1, Y1, Out, StepM); }
+void FWbRailSim::RoadLaneAt(const wb::Map& Map, const wb::RoadStep& Step, double AlongMm, double LaneM, wb::present::RoadLanePoint& Out) { wb::present::road_lane_at(Map, nullptr, Step, AlongMm, LaneM, Out); }
+void FWbRailSim::RoadNextSteps(const wb::Map& Map, const wb::RoadStep& From, wb::present::RoadStepList& Out) { wb::present::road_next_steps(Map, From, Out); }
+void FWbRailSim::RoadFillStep(const wb::Map& Map, const wb::RoadStep* Prev, wb::RoadStep& Step, const wb::RoadStep* Next, wb::i32 LaneMm) { wb::road_fill_step(Map, Prev, Step, Next, LaneMm); }
+bool FWbRailSim::RoadMovementsConflict(wb::u16 Road, wb::u8 EntryA, wb::u8 ExitA, wb::u8 EntryB, wb::u8 ExitB) { return wb::road_movements_conflict(Road, EntryA, ExitA, EntryB, ExitB); }
+double FWbRailSim::RoadLaneOffsetM(wb::u8 Surface, wb::u8 Cls, wb::i32 Year) { return wb::present::road_lane_offset_m(Surface, Cls, Year); }
+#endif
 void FWbRailSim::PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out) { wb::present::pose_road_vehicle(Map, Content, View, Alpha, Out); }
 void FWbRailSim::RoadPlace(const wb::Map& Map, const wb::present::RoadVehicleView& View, double Alpha, double BehindM, wb::present::RoadPlace& Out) { wb::present::road_place(Map, View, Alpha, BehindM, Out); }
 #endif
@@ -473,6 +485,20 @@ wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int
 	O.cls = Cls;
 	O.route = bRoute;   // core 1: round houses and water, rivers bridged, track crossed square (else the one-corner shape)
 	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
+}
+
+wb::Command FWbRailSim::RouteTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached) const
+{
+	return Content_ ? wb::tool::route_track(Map, *Content_, From, To, Options, Reached) : wb::Command();
+}
+
+wb::Command FWbRailSim::DragRoadNodes(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, bool bBendLate, int Cls, wb::tool::Node* Reached) const
+{
+	wb::tool::RoadDragOptions O;
+	O.bend_late = bBendLate;
+	O.cls = Cls;
+	O.curve_radius_m = 0;   // the widest curve that fits the bend
+	return wb::tool::drag_road(Map, From, To, O, Reached);
 }
 
 wb::Command FWbRailSim::RoadStop(const wb::Map& Map, int X, int Y, bool bLorry, int XMm, int YMm) const

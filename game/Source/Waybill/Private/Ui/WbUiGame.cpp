@@ -875,8 +875,8 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// is "the slant first"); the guideway is its fifth option in the world, a tool of its own on the bar
 		Opt(TEXT("track"), TEXT("Straight first"), TEXT("The route runs straight on, then slants across to the pointer."));
 		Opt(TEXT("track"), TEXT("Slant first"), TEXT("The route slants across at once, then runs straight to the pointer."));
-		Opt(TEXT("track"), TEXT("Level, straight first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients."));
-		Opt(TEXT("track"), TEXT("Level, slant first"), TEXT("Keeps the starting level and slants first."));
+		Opt(TEXT("track"), TEXT("Find a way"), TEXT("The route goes round houses, works and stations, and crosses roads square."));
+		// quality pass: keeping level is the height setting now (E, docs/ui/building.md 3.3), not two more shapes
 		Add(TEXT("rail"), TEXT("station"), TEXT("Station"), TEXT("Drag beside a town to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile);
 		Add(TEXT("rail"), TEXT("depot"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot);
 		Add(TEXT("rail"), TEXT("signals"), TEXT("Signals"), TEXT("Click track to set a signal where a train may wait; click again to take it away. Drag along track for one every few tiles."), TEXT("signal"), 60);
@@ -943,6 +943,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.PowerKw = FMath::RoundToInt(double(Vt.power_w) / 1000.0);
 			St.bCanLead = Vt.cab != 0; St.bTender = bTender;
 			St.bNeedsTender = bEngine && Vt.cab == 1;
+			St.TenderId = Str(Vt.tender); St.Duty = Str(Vt.duty); St.Maker = Str(Vt.maker);
 			St.YearFrom = Vt.year_from; St.YearTo = Vt.year_to; St.LifeYears = Vt.life_years; St.Reliability = Vt.reliability; St.Needs = Vt.needs;
 			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
 			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
@@ -1112,17 +1113,28 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			return true;
 		};
 		Ui->Flows.Reset();
-		for (const wb::FlowView& F : S.flows)
+		// Quality pass: on a region there are a thousand flows; the biggest first, the place names asked once per place, and
+		// the sentence (the card's) only for the flows the map can show (DrawDemand draws the 240 biggest).
+		TArray<int32> ByPotential;
+		ByPotential.Reserve(int32(S.flows.size()));
+		for (int32 i = 0; i < int32(S.flows.size()); ++i) { if (S.flows[i].from != S.flows[i].to && S.flows[i].potential > 0) { ByPotential.Add(i); } }
+		ByPotential.Sort([&S](int32 X, int32 Y) { return S.flows[X].potential > S.flows[Y].potential; });
+		TMap<FString, FString> Names;
+		TMap<FString, FVector> Places;
+		auto NameOf = [&](wb::PlaceRef P, const FString& K) -> const FString& { if (const FString* N = Names.Find(K)) { return *N; } return Names.Add(K, Str(FWbUiSimHost::PlaceName(S, P))); };
+		auto PlaceAt = [&](wb::PlaceRef P, const FString& K, FVector& Out) { if (const FVector* V = Places.Find(K)) { Out = *V; return true; } if (!At(P, Out)) { return false; } Places.Add(K, Out); return true; };
+		int32 Said[2] = { 0, 0 };      // people, freight
+		for (int32 Fi : ByPotential)
 		{
-			if (F.from == F.to || F.potential == 0) { continue; }      // trips within a town, and mail (it has no potential)
+			const wb::FlowView& F = S.flows[Fi];
 			FWbVmFlow V;
-			if (!At(F.from, V.A) || !At(F.to, V.B)) { continue; }
 			V.From = Key(F.from); V.To = Key(F.to);
-			V.FromName = Str(FWbUiSimHost::PlaceName(S, F.from)); V.ToName = Str(FWbUiSimHost::PlaceName(S, F.to));
+			if (!PlaceAt(F.from, V.From, V.A) || !PlaceAt(F.to, V.To, V.B)) { continue; }
+			V.FromName = NameOf(F.from, V.From); V.ToName = NameOf(F.to, V.To);
 			if (F.cargo < Content->cargo.size()) { V.Cargo = Str(Content->cargo[F.cargo].id); }
 			V.Potential = int32(F.potential); V.Carried = int32(F.carried_month); V.CarriedLast = int32(F.carried_last_month); V.Waiting = int32(F.waiting);
 			V.State = uint8(F.state);
-			V.Why = Str(FWbUiSimHost::WhyFlow(S, F));
+			if (Said[V.Cargo == TEXT("passengers") ? 0 : 1]++ < 300) { V.Why = Str(FWbUiSimHost::WhyFlow(S, F)); }
 			Ui->Flows.Add(V);
 		}
 		Ui->bFlowsReal = true;
@@ -1257,12 +1269,27 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 					}
 				}
 			}
-			int32 BestFrom = LeadType.year_from;
-			for (int32 Vi = 0; Vi < int32(Content->vehicles.size()); ++Vi)
+			// fleet (quality pass): the engine's named successor when it is on sale and runs on this track; else the newest on
+			// sale for the same duty (an express is not offered a shunter), else the newest of all as before.
+			const auto Fits = [&](const wb::VehicleType& Vt) { return Vt.role == wb::VehicleRole::Loco && Vt.cab != 0 && Vt.mode == LeadType.mode && Vt.on_sale(S.year) && wb::rail_allows(Kind, Vt.needs); };
+			bool bChosen = false;
+			if (!LeadType.successor.empty())
 			{
-				const wb::VehicleType& Vt = Content->vehicles[Vi];
-				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || Vt.mode != LeadType.mode || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
-				BestFrom = Vt.year_from; V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name);
+				for (int32 Vi = 0; Vi < int32(Content->vehicles.size()) && !bChosen; ++Vi)
+				{
+					const wb::VehicleType& Vt = Content->vehicles[Vi];
+					if (Vt.id == LeadType.successor && Fits(Vt)) { V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name); bChosen = true; }
+				}
+			}
+			for (int32 Pass = 0; Pass < 2 && !bChosen; ++Pass)
+			{
+				int32 BestFrom = LeadType.year_from;
+				for (int32 Vi = 0; Vi < int32(Content->vehicles.size()); ++Vi)
+				{
+					const wb::VehicleType& Vt = Content->vehicles[Vi];
+					if (!Fits(Vt) || Vt.year_from <= BestFrom || (Pass == 0 && !LeadType.duty.empty() && Vt.duty != LeadType.duty)) { continue; }
+					BestFrom = Vt.year_from; V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name); bChosen = true;
+				}
 			}
 		}
 		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;
@@ -1776,6 +1803,7 @@ void UWbUiSubsystem::UpdateThings()
 {
 	FWbUiModel& M = Ui->Model;
 	Ui->Things.Reset();
+	VehicleThingAt.Reset();
 	if (Mode == 0 || !WS) { return; }
 	// Night 3 (a region has 150 towns): the towns by id once a frame, not a search per place.
 	TMap<FString, const FWbVmTown*> TownById;
@@ -1829,7 +1857,7 @@ void UWbUiSubsystem::UpdateThings()
 		T.Anchor = V.LabelAnchor; T.MapPos = V.MapPos;
 		T.bOnDemand = true;
 		T.Alert = V.Alert; T.AlertWhy = TEXT("vehicle:") + V.Id;
-		Ui->Things.Add(T);
+		VehicleThingAt.Add(V.SimTrain, Ui->Things.Add(T));
 	}
 }
 
@@ -1905,8 +1933,82 @@ void UWbUiSubsystem::UpdateWorld()
 		}
 	}
 	{ WB_SCOPE(UiClock); ApplyClock(*S); }
-	{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); } }
-	{ WB_SCOPE(UiThings); UpdateThings(); }
+	// Quality pass (perf-cpu measured 3.6 to 4.1 ms a frame on the busy region): the model is read from the snapshot
+	// at most eight times a second, or at once after the player did something; between, only what moves (the trains'
+	// places, for their tags and pick boxes) is brought up to date. Money, loads and states do not need 60 Hz.
+	const double NowS = FPlatformTime::Seconds();
+	const bool bModelDue = Mode != 2 || bModelDirty || NowS - ModelReadAt >= 0.125 || WS->BuiltFor != LastModelPlaces;
+	if (bModelDue)
+	{
+		{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); } }
+		ModelReadAt = NowS; bModelDirty = false; LastModelPlaces = WS->BuiltFor;
+		{ WB_SCOPE(UiThings); UpdateThings(); }
+	}
+	else
+	{
+		WB_SCOPE(UiMoving);
+		RefreshMoving(*S);
+	}
+}
+
+void UWbUiSubsystem::RefreshMoving(const wb::Snapshot& S)
+{
+	// The trains where the railway draws them this frame (the same reading ApplyReal makes), their pick boxes, and the
+	// anchors of their things; nothing else.
+	FWbUiModel& M = Ui->Model;
+	TMap<uint32, int32, TInlineSetAllocator<256>> TrainAt;
+	for (int32 i = 0; i < int32(S.trains.size()); ++i) { TrainAt.Add(S.trains[i].id, i); }
+	const wb::Content* Content = S.map ? S.map->content.get() : nullptr;
+	WS->TrainBoxes.Reset();
+	TMap<uint32, int32, TInlineSetAllocator<256>> VehicleOf;
+	for (int32 v = 0; v < M.Vehicles.Num(); ++v)
+	{
+		FWbVmVehicle& V = M.Vehicles[v];
+		if (V.SimTrain == 0xFFFFFFFFu || V.bInDepot) { continue; }
+		const int32* Ti = TrainAt.Find(V.SimTrain);
+		if (!Ti) { continue; }
+		VehicleOf.Add(V.SimTrain, v);
+		const wb::present::TrainView& T = S.trains[*Ti];
+		const int32 NumVehicles = int32(T.vehicles.size());
+		bool bAny = false;
+		for (int32 k = 0; k < NumVehicles; ++k)
+		{
+			FWbRailVehicleInfo Info;
+			if (!TrainVehicle(T.id, k, Info)) { break; }
+			const FVector Pos = Wb::ToUE(Info.Position);
+			const FVector Fwd = FVector(Info.Forward.X, -Info.Forward.Y, Info.Forward.Z).GetSafeNormal();
+			const FVector Up = FVector(Info.Up.X, -Info.Up.Y, Info.Up.Z).GetSafeNormal();
+			const double LengthM = Content && T.vehicles[k] < Content->vehicles.size() ? Content->vehicles[T.vehicles[k]].length_mm / 1000.0 : 12.0;
+			FWbUiPickBox B;
+			B.Thing = ThingId(TEXT("vehicle"), T.id);
+			B.C = Pos + Up * 190.0;
+			B.Ax = Fwd; B.Az = Up; B.Ay = FVector::CrossProduct(Up, Fwd).GetSafeNormal();
+			B.Half = FVector(LengthM * 50.0, 150.0, 190.0);
+			WS->TrainBoxes.Add(B);
+			if (k == 0) { V.LabelAnchor = Pos + Up * 400.0; V.MapPos = FVector2f(float(Info.Position.X), float(Info.Position.Y)); V.WorldPos = Pos; V.WorldDir = Fwd; bAny = true; }
+			if (k == FMath::Min(1, NumVehicles - 1)) { V.WorldPos = Pos; V.WorldDir = Fwd; }
+		}
+		if (!bAny && !T.path.empty())
+		{
+			double Pos[3], Dir[3];
+			if (FWbUiSimHost::TrainPoint(S, T.id, 6.0, Pos, Dir))
+			{
+				V.WorldPos = Wb::ToUE(Pos[0], Pos[1], Pos[2]);
+				V.WorldDir = FVector(Dir[0], -Dir[1], Dir[2]).GetSafeNormal();
+				V.LabelAnchor = V.WorldPos + FVector(0.0, 0.0, 400.0);
+				V.MapPos = FVector2f(float(Pos[0]), float(Pos[1]));
+			}
+		}
+	}
+	// The vehicles' things follow (UpdateThings kept where each one is).
+	for (const auto& KV : VehicleOf)
+	{
+		const int32* At = VehicleThingAt.Find(KV.Key);
+		if (!At || !Ui->Things.IsValidIndex(*At)) { continue; }
+		const FWbVmVehicle& V = M.Vehicles[KV.Value];
+		FWbWorldThing& Th = Ui->Things[*At];
+		Th.Anchor = V.LabelAnchor; Th.MapPos = V.MapPos;
+	}
 }
 
 void UWbUiSubsystem::SetMode(int32 NewMode)

@@ -94,23 +94,22 @@ def lorry_2045(vid="lorry_2045_a", era=2045):
     hitch = (0.0, 1.55, 1.12)
     zc0, zc1 = 0.70, 0.96
     ym1 = y0 + 2.20                     # the module's back
-    B = RB.BusBody(dict(y0=y0, y1=ym1, W=W, zb=0.42, zt=2.05, crown=0.14, rb=0.10, rt=0.45, rows=[0.50, 0.80, 0.98, 1.10, 1.38, 1.50, 1.66], waist=1.30, tumble=0.18,
-                        plan_f=0.75, plan_r=0.12, dome_f=0.55, dome_r=0.10, rake=0.0, arches=[(yfa, r, r + 0.08)], breaks=[yfa - 0.6, yfa + 0.6], step=0.10, crease=40.0))
-
-    def rule(c, n):
-        x, y, z = c
-        if n.z < -0.6 or z < 0.48:
-            return NB
-        if 1.38 < z < 1.50 and y < y0 + 1.6:
-            return GLC                   # the sensor band: dark glass round the nose
-        if 0.94 < z < 0.99 and n.y < -0.3:
-            return "emit_head"           # the light bar
-        if z < 0.80:
-            return TR
-        return P1
-    module = B.build(rule, name="module", glass_inset=(0.01, 0.01))
-    o = [module]
-    o.append(rs.revolve([(0, 0), (0.16, 0), (0.17, 0.06), (0.15, 0.16), (0, 0.18)], "Z", (0, y0 + 1.05, 2.18), 20, TR, "lidar_crown", "sensors"))
+    # the module: a crisp body, flat sides, rounded plan corners, a chamfered top sloping back from the nose (no blob)
+    o = []
+    plan = [(-W / 2, ym1, 0.04), (-W / 2, y0, 0.42), (W / 2, y0, 0.42), (W / 2, ym1, 0.04)]
+    o.append(rs.plate(plan, 1.30, P1, "+Z", 1.82, name="module_body", part="body", chamfer=0.10, grid=0.3))
+    top = [(-W / 2 + 0.10, ym1 - 0.05, 0.04), (-W / 2 + 0.10, y0 + 0.35, 0.40), (W / 2 - 0.10, y0 + 0.35, 0.40), (W / 2 - 0.10, ym1 - 0.05, 0.04)]
+    o.append(rs.plate(top, 0.30, P1, "+Z", 2.12, name="module_top", part="body", chamfer=0.12, grid=0.3))
+    o.append(rs.box(-W / 2 + 0.02, W / 2 - 0.02, y0 + 0.06, ym1 - 0.06, 0.44, 0.56, TR, 0.03, "skirt", "body"))
+    # the sensor band (dark glass) across the nose and round its corners, the light bar under it, a lower intake
+    o += R.lamp_rect(-W / 2 + 0.40, W / 2 - 0.40, 1.42, 1.60, y0 - 0.006, -1, GLC, 0.02, "sensor_band", bezel=TR, r=0.06)
+    o.append(rs.box(-W / 2 + 0.45, W / 2 - 0.45, y0 - 0.012, y0 + 0.01, 0.95, 1.00, "emit_head", 0.006, "light_bar", "lamps"))
+    o += R.grille(-0.70, 0.70, 0.62, 0.80, y0 - 0.004, -1, 3, TR, NB, "intake", r=0.04)
+    for sx in (-1, 1):
+        o.append(rs.box(min(sx * (W / 2 - 0.002), sx * (W / 2 + 0.012)), max(sx * (W / 2 - 0.002), sx * (W / 2 + 0.012)), y0 + 0.45, y0 + 1.40, 1.42, 1.58, GLC, 0.01,
+                        "side_sensor_band", "sensors"))
+        o.append(rv_cab.mudguard(yfa, r, r + 0.08, sx * (track_f / 2 + 0.03), 0.42, 200.0, -15.0, slot=TR, name="front_wing", crown=0.04))
+    o.append(rs.revolve([(0, 0), (0.16, 0), (0.17, 0.06), (0.15, 0.16), (0, 0.18)], "Z", (0, y0 + 1.05, 2.11), 20, TR, "lidar_crown", "sensors"))
     for sx in (-1, 1):
         o.append(rs.revolve([(0, 0), (0.06, 0), (0.06, 0.08), (0, 0.10)], "X", (sx * (W / 2 - 0.02), y0 + 0.75, 1.55), 12, TR, "side_sensor", "sensors"))
         o.append(rs.box(sx * 0.45 - 0.05, sx * 0.45 + 0.05, ym1 - 0.3, y1 - 0.05, zc0, zc1, NB, 0.006, "chassis_rail", "chassis"))
@@ -120,7 +119,7 @@ def lorry_2045(vid="lorry_2045_a", era=2045):
     o.append(rs.revolve([(0, hz - 0.10), (0.55, hz - 0.10), (0.56, hz - 0.03), (0.52, hz), (0, hz)], "Z", (0, hy, 0), 28, NB, "fifth_wheel", "chassis"))
     o.append(rs.box(-0.55, 0.55, hy - 0.35, hy + 0.35, zc1, hz - 0.10, NB, 0.01, "fifth_wheel_mount", "chassis"))
     RR._rear_running_gear(o, (yra,), r, track_r, W / 2 - 0.05, zc0, zc1, y1, slot_wing=TR)
-    C.mark_dirt([module], [R.road_dirt(RB._BodyShim(B), 0.5)])
+    C.mark_dirt([q for q in o if q.get("part") in ("body", "chassis")], [(lambda P, N: 0.2 + 0.4 * (1 - story.ss(0.3, 1.2, P[:, 2])), (0.60, 0.55, 0.48))])
     v.objs = o
     wf = C.wheel("wheel_heavy_2045_a", r, 0.32, "truck", 0.36)
     wr = C.wheel("wheel_heavy_2045_dual_a", r, 0.26, "truck", 0.36, dual=True)
@@ -177,3 +176,4 @@ def set_future():
 
 
 C.SETS["future"] = set_future
+C.SETS["t2045"] = lambda: [lorry_2045()]

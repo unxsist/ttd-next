@@ -122,15 +122,21 @@ struct Gen {
     void road_network();
     void plan_motorways();
     std::vector<std::vector<std::pair<i32, i32>>> motorway_lines; // tiles: the motorways' routes, simplified
+    std::vector<std::vector<std::pair<i32, i32>>> motorway_cells; // tiles: the routes as found (cell centres)
     std::vector<i32> motorway_years; // the year each link opens
+    i32 motorways_dropped = 0;       // links no whole motorway fitted
+    i32 legs_dropped = 0;
+    std::string last_why; // why the last motorway was refused (for the log)            // road legs neither tool would lay
+    std::vector<std::pair<int, int>> motorway_ends; // the places each link joins
     std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const;
     std::vector<std::pair<i32, i32>> way_search(i32 ax, i32 ay, i32 bx, i32 by, int cls) const;
     void prepare_ways();
     void cells_take_road(const std::vector<std::pair<i32, i32>>& tiles);
-    std::vector<std::pair<i32, i32>> octi_path(const std::vector<std::pair<i32, i32>>& pts) const;
     std::vector<std::pair<i32, i32>> simplify(const std::vector<std::pair<i32, i32>>& pts, i32 tol) const;
     int lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
+    std::vector<std::pair<i32, i32>> octi_path(const std::vector<std::pair<i32, i32>>& pts) const;
     int lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
+    bool lay_motorway(const std::vector<std::pair<i32, i32>>& cells, std::vector<std::pair<i32, i32>>& line, std::vector<std::pair<i32, i32>>* laid);
     std::vector<i16> cell_cost, cell_h; // the way search's cells (4 tiles)
     // (region_towns.cpp)
     void build_places();

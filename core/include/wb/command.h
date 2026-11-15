@@ -162,6 +162,9 @@ struct TrackItem {
     // relaid on this formation (all its pieces; `piece` is added if it is not there). For a station on
     // track that climbs, a branch from a climbing tile, and the ramps either side.
     bool relay = false;
+    // LayTrack (docs/core/api.md 25.6): signals placed on this piece with it: bit 0 for direction 0 of the
+    // piece (A to B), bit 1 for direction 1 (a pair: the track stays two-way). Not on a turnout or crossing.
+    u8 signals = 0;
 };
 
 // One tile layer of a SetRail command: the rail kind its track shall have.

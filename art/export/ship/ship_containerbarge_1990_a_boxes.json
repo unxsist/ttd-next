@@ -1,0 +1,137 @@
+{
+ "id": "ship_containerbarge_1990_a_boxes",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.56,
+   -18.45,
+   -1.95
+  ],
+  "max": [
+   2.58,
+   12.41,
+   3.27
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 9240,
+ "materials": [
+  "m_box_red",
+  "m_box_blue",
+  "m_box_brown",
+  "m_box_orange",
+  "m_box_grey",
+  "m_box_white",
+  "m_ship_dark",
+  "m_box_green"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1097924,
+ "problems": [],
+ "notes": "moving part of ship_containerbarge_1990_a; its origin is its pivot",
+ "part_kind": "cargo",
+ "part_of": "ship_containerbarge_1990_a",
+ "age": 0.45,
+ "surfaces": {
+  "m_box_red": {
+   "texture": "container_side",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_box_blue": {
+   "texture": "container_side",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_box_brown": {
+   "texture": "container_side",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_box_orange": {
+   "texture": "container_side",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_box_grey": {
+   "texture": "container_side",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_box_white": {
+   "texture": "container_side",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_dark": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_box_green": {
+   "texture": "container_side",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ }
+}

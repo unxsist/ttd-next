@@ -382,8 +382,14 @@ def import_lods(asset_id, mesh, glb, vat):
             try:
                 if EAL.does_directory_exist(tmp):
                     EAL.delete_directory(tmp)
-                src = [a for a in import_file(path, tmp) if isinstance(a, unreal.StaticMesh)]
+                made = import_file(path, tmp) or []
+                src = [a for a in made if isinstance(a, unreal.StaticMesh)]
+                if not src:
+                    log(f"IMPORT_NOTE {asset_id}: LOD{i}: the scratch import made no mesh ({[type(a).__name__ for a in made]})")
                 got = SMES.set_lod_from_static_mesh(mesh, i, src[0], 0, True) if src else -1
+                if src and got != i:
+                    log(f"IMPORT_NOTE {asset_id}: LOD{i}: set_lod_from_static_mesh -> {got} (source {src[0].get_name()}: "
+                        f"{src[0].get_num_lods()} LODs, {src[0].get_num_triangles(0)} tris; target has {mesh.get_num_lods()} LODs)")
             except Exception as e:  # noqa: BLE001
                 log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported ({e})")
                 got = -1
@@ -526,6 +532,9 @@ def main():
     parts = collect_parts(sidecars)
     # a figure's lower levels of detail are files of their own (<id>_lod1.glb) but parts of its mesh, never assets
     lod_files = {l.get("mesh", "")[:-4] for side in sidecars.values() for l in ((side.get("vat") or {}).get("lods") or [])}
+    # and a figure's one-file LOD set (<id>_lodset.glb, art-people's 15 November test): Interchange keeps its three meshes
+    # apart, so it is never an asset either
+    lod_files |= {t[1] for t in todo if t[1].endswith("_lodset")} | {a for a in manifest if a.endswith("_lodset")}
     todo = [t for t in todo if t[1] not in lod_files]
     for lod_id in sorted(lod_files & set(manifest)):      # imported as assets of their own before 15 November
         cat = manifest[lod_id].get("category", "life")

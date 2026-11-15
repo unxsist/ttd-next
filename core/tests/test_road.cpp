@@ -1247,9 +1247,13 @@ WB_TEST(the_road_authority_lays_a_planned_motorway_when_its_year_comes) {
     WB_EXPECT(road_is_motorway(w.map.tile(40, 30).road) && w.map.tile(40, 30).owner == 0xFF);
     WB_EXPECT((w.map.tile(40, 30).flags & kTileRoadReserve) == 0);
     WB_EXPECT(road_is_corridor(w.map.tile(40, 32).road));
-    // A plan whose year has passed is laid at once (a map that starts late).
-    WB_MUST(w, cmd::plan_motorway(1960, -1, {{20 * 8000, 10 * 8000 + 4000}, {60 * 8000, 10 * 8000 + 4000}}));
-    WB_EXPECT(w.motorway_plans.back().state == 1 && road_is_motorway(w.map.tile(40, 10).road));
+    // A plan whose year has passed is laid at once (a map that starts late), with its interchange where a road crosses.
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{2 * 90 + 1, 2}, tool::Node{2 * 90 + 1, 2 * 30}, tool::RoadDragOptions{})); // column 90, rows 0..29
+    WB_MUST(w, cmd::plan_motorway(1960, -1, {{50 * 8000, 10 * 8000 + 4000}, {130 * 8000, 10 * 8000 + 4000}}, {{180, 21}}));
+    WB_EXPECT(w.motorway_plans.back().state == 1 && road_is_motorway(w.map.tile(80, 10).road));
+    std::printf("  a late plan with an interchange: built %u, %zu links\n", w.motorway_plans.back().built, w.map.road_links.size());
+    WB_EXPECT_EQ(w.motorway_plans.back().built, 1u);
+    WB_EXPECT_EQ(w.map.road_links.size(), 4u);
 }
 
 WB_TEST(a_road_is_upgraded_in_place_along_a_drag) {
@@ -1321,4 +1325,51 @@ WB_TEST(a_diamond_interchange_takes_buses_on_and_off_a_motorway) {
     const bool loaded = back.load_snapshot(snap.data(), snap.size(), content, &err);
     WB_EXPECT(loaded);
     if (loaded) WB_EXPECT_EQ(back.hash(), w.hash());
+}
+
+WB_TEST(the_road_authority_gives_a_town_near_its_new_motorway_a_way_on) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 256, 96, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    add_town(w, "Ashby", 120, 16);
+    WB_MUST(w, tool::drag_road(w.map, 104, 16, 136, 16)); // its high street (rows kRow and kRow + 1 are clear of houses)
+    WB_MUST(w, cmd::set_calendar_date(1975, 100));
+    WB_MUST(w, cmd::plan_motorway(1970, -1, {{20 * 8000, 48 * 8000 + 4000}, {230 * 8000, 48 * 8000 + 4000}}));
+    std::printf("  laid: state %u, %zu links, %zu bridges\n", w.motorway_plans[0].state, w.map.road_links.size(), w.map.road_bridges.size());
+    WB_EXPECT_EQ(w.motorway_plans[0].state, 1u);
+    WB_EXPECT_EQ(w.map.road_links.size(), 4u);
+    WB_EXPECT(w.map.road_bridges.size() >= 1u);
+}
+
+WB_TEST(a_save_from_before_the_road_geometry_loads_and_its_buses_run_on) {
+    // A running road game saved, then its 'RGEO' block taken out: what a save from before this pass looks like.
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    for (int t = 0; t < 30 * 90; ++t) w.step();
+    std::vector<u8> raw;
+    w.save_snapshot_raw(raw);
+    const u8 tag[4] = {'R', 'G', 'E', 'O'};
+    std::size_t at = 0;
+    for (std::size_t i = 0; i + 8 <= raw.size(); ++i)
+        if (std::equal(tag, tag + 4, raw.begin() + static_cast<std::ptrdiff_t>(i))) at = i;
+    WB_EXPECT(at != 0);
+    const u32 n = static_cast<u32>(raw[at + 4]) | (static_cast<u32>(raw[at + 5]) << 8) | (static_cast<u32>(raw[at + 6]) << 16) | (static_cast<u32>(raw[at + 7]) << 24);
+    raw.erase(raw.begin() + static_cast<std::ptrdiff_t>(at), raw.begin() + static_cast<std::ptrdiff_t>(at + 8 + n));
+    World old;
+    std::string err;
+    const bool loaded = old.load_snapshot(raw.data(), raw.size(), w.content, &err);
+    if (!loaded) std::printf("  load: %s\n", err.c_str());
+    WB_EXPECT(loaded);
+    if (!loaded) return;
+    u32 arrivals = 0;
+    for (int t = 0; t < 30 * 300; ++t) {
+        old.step();
+        for (const Event& e : old.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        old.events.clear();
+    }
+    std::printf("  an old save's buses: %u arrivals in 5 minutes\n", arrivals);
+    WB_EXPECT(arrivals >= 4);
 }

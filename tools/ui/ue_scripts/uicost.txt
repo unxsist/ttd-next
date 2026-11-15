@@ -1,0 +1,37 @@
+# Quality pass: what the interface costs the game thread on the 32 km region at 3440 x 1440 (the log's "interface: per
+# frame" lines every 10 s): calm, then with windows open, then with the demand map, then the settings over it.
+#   tools/ui/ue_run.sh uicost tools/ui/ue_scripts/uicost.txt --res 3440x1440 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+xmouse ui:card region
+xclick
+wait 10
+xkey Enter
+waitfor ingame
+wait 600
+jshot c00_region_calm
+wait 660
+xkey L
+xkey B
+wait 30
+xkey Y
+xkey V
+wait 660
+jshot c01_region_windows
+closeall
+demand on
+xkey N
+wait 660
+jshot c02_region_demand
+xkey N
+wait 60
+xkey Escape
+wait 30
+xkey S
+wait 600
+jshot c03_settings_display
+quit

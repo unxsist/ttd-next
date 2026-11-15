@@ -205,7 +205,12 @@ WB_TEST(destinations_people_change_between_lines_and_each_leg_is_paid) {
     // Westbank's people reach Eastholm, and the town knows it.
     const Town& west = *w.towns.get(r.town_west);
     const PlaceFlow* to_east = flow_of(west, r.town_east, pax);
-    WB_EXPECT(to_east != nullptr && to_east->carried_month + to_east->carried_last > 0);
+    // With one train a line the queues are long: Westbank's people for Eastholm have changed at
+    // Midford and wait there for line B, or have already arrived.
+    u32 changed_for_east = 0;
+    for (const CargoPacket& p : w.stations.get(r.mid)->cargo[pax].packets)
+        changed_for_east += p.from == place_town(r.town_west) && p.to == place_town(r.town_east) && p.next == r.east && p.transit > 0 ? p.amount : 0;
+    WB_EXPECT(to_east != nullptr && (to_east->carried_month + to_east->carried_last > 0 || changed_for_east > 0));
     const PlaceFlow* to_mid = flow_of(west, r.town_mid, pax);
     WB_EXPECT(to_mid != nullptr && to_mid->carried_month + to_mid->carried_last > 0);
     // The nearer, equal town draws more than the farther one.

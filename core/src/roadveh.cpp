@@ -916,7 +916,7 @@ void depart(World& w, u32 slot) {
 }
 
 void trim_history(RoadVehicle& v) {
-    i64 left = v.length_mm;
+    i64 left = v.length_mm + kRoadHistoryMm; // its length and 32 m behind it (the screen eases lanes over that)
     u32 k = v.head_idx;
     left -= v.head_off;
     while (left > 0 && k > 0) {

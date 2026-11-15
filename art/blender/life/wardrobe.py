@@ -131,6 +131,63 @@ def lapbag(F, ctx):
 
 # ---------------------------------------------------------------- the eras
 
+def victorian_skirt(kind="bustle", hem=0.03):
+    """Long skirts of the 1860s and 1870s: a crinoline's wide dome, or the bustle that pushed the fullness to the back."""
+    if kind == "crinoline":
+        return dict(lower="skirt", skirt_cfg=dict(hem=hem, r_hip=(0.215, 0.20), r_hem=(0.40, 0.40), fold_amp=0.020, folds=12, back=0.02))
+    return dict(lower="skirt", skirt_cfg=dict(hem=hem, r_hip=(0.205, 0.205), r_hem=(0.27, 0.33), fold_amp=0.020, folds=10, back=0.13))
+
+
+def era_1870():
+    """The mid-Victorian town, 1850 to the late 1880s: top hats and frock coats, beards, crinolines then bustles, bonnets and
+    shawls, the labourer's smock. Dark cloth with madder, mustard and blue shawls."""
+    y = "person_1870_"
+    return [
+        walker(y + "man_a", "m", 1.74, 1001, "a gentleman in a black frock coat and a top hat, a full beard",
+               look(top="frock", top_paint="black", waistcoat="black", tie="black", collar="white", lower_paint="charcoal", trouser_r=STRAIGHT, hat="tophat",
+                    hat_paints=("black", "black", "red"), hair_paint="hair_dark", beard="full", shoes="black", button_paint="black"), carry=[("cane", -1)]),
+        walker(y + "man_b", "m", 1.68, 1002, "a labourer in a linen smock and a soft felt hat",
+               look(top="dress", top_paint="oatmeal", top_grow=0.020, lower="trousers", lower_paint="brown", trouser_r=STRAIGHT, hat="flatcap",
+                    hat_paints=("brown", "brown", "red"), hair_paint="hair_brown", beard="full", skin="skin_tan", shoes="leather_dark", collar="oatmeal"), gesture="scratch"),
+        walker(y + "man_c", "m", 1.76, 1003, "a clerk in a brown sack coat and a bowler with side whiskers",
+               look(top="jacket", top_paint="brown", waistcoat="mustard", tie="black", collar="white", lower_paint="tweed", trouser_r=STRAIGHT, hat="bowler",
+                    hat_paints=("brown", "black", "red"), hair_paint="hair_auburn", beard="moustache", shoes="black"), gesture="watch"),
+        walker(y + "man_d", "m", 1.68, 1004, "an old man in a long dark greatcoat and a wide hat, a stick in his hand",
+               look(top="frock", top_paint="ink", top_cfg=OVERCOAT, tie="black", collar="white", lower_paint="charcoal", hat="trilby", hat_paints=("black", "black", "red"),
+                    hair_paint="hair_white", beard="full", beard_paint="hair_white", shoes="black"), carry=[("cane", -1)], old=True, gesture="coat"),
+        walker(y + "woman_a", "f", 1.62, 1005, "a lady in a plum bustle dress and a small hat",
+               look(top="dress", top_paint="purple", collar="cream", collar_h=0.04, **victorian_skirt("bustle"), lower_paint="purple", hat="toque",
+                    hat_paints=("black", "purple", "cream"), hair="nape", hair_paint="hair_dark", gloves="cream"), carry=[("umbrella", -1)], gesture="hat"),
+        walker(y + "woman_b", "f", 1.60, 1006, "a woman in a wide crinoline skirt and a bonnet, a madder shawl",
+               look(top="dress", top_paint="slate_blue", shawl="madder", **victorian_skirt("crinoline"), lower_paint="slate_blue", hat="bonnet",
+                    hat_paints=("cream", "cream", "cream"), hair="none", hat_z=1.70, skin="skin_fair"), gesture="coat"),
+        walker(y + "woman_c", "f", 1.57, 1007, "a working woman in a brown dress, a white apron, a mustard shawl and a cap, a basket",
+               look(top="dress", top_paint="brown", shawl="shawl_mustard", lower="skirt", lower_paint="brown", apron="white", skirt_cfg=dict(hem=0.06, r_hem=(0.26, 0.27), fold_amp=0.02),
+                    hat="bonnet", hat_paints=("white", "white", "white"), hair="none", hat_z=1.70, skin="skin_tan"), carry=[("basket", 1, "white")], gesture="hip"),
+        walker(y + "woman_d", "f", 1.55, 1008, "an old woman in black with a blue shawl and a widow's cap",
+               look(top="dress", top_paint="black", shawl="shawl_blue", lower="skirt", lower_paint="black", skirt_cfg=dict(hem=0.04, r_hem=(0.28, 0.29), fold_amp=0.018),
+                    hat="bonnet", hat_paints=("black", "black", "black"), hair="none", hat_z=1.70), carry=[("cane", -1)], old=True, gesture="coat"),
+        child(y + "girl_a", "f", 1.24, 1009, "a girl in a dark dress to the calf with a white pinafore",
+              look(top="dress", top_paint="ink", bib="white", lower_paint="ink", **skirt(0.30, (0.25, 0.24)), legs_paint="charcoal", apron="white", apron_hem=0.40,
+                   hair="plaits", hair_paint="hair_brown", skin="skin_fair")),
+        child(y + "boy_a", "m", 1.30, 1010, "a boy in a jacket, breeches and a cap",
+              look(top="jacket", top_paint="tweed", shirt="cream", collar="white", collar_h=0.02, lower="shorts", lower_paint="brown", legs_paint="charcoal",
+                   hat="flatcap", hat_paints=("brown", "brown", "red"), hair_paint="hair_fair", shoes="black")),
+        traveller(y + "traveller_m_a", "m", 1.75, 1011, "a traveller in a caped greatcoat and a top hat with a carpet bag",
+                  look(top="frock", top_paint="charcoal", top_cfg=OVERCOAT, shawl="charcoal", tie="black", collar="white", lower_paint="charcoal", hat="tophat",
+                       hat_paints=("charcoal", "black", "red"), hair_paint="hair_brown", beard="full", shoes="black"), ("bag", 1, "burgundy")),
+        traveller(y + "traveller_f_a", "f", 1.63, 1012, "a woman in a travelling dress with a bustle and a small hat, a bag",
+                  look(top="dress", top_paint="forest", collar="cream", collar_h=0.04, **victorian_skirt("bustle"), lower_paint="forest", hat="toque",
+                       hat_paints=("forest", "black", "madder"), hair="nape", hair_paint="hair_auburn", gloves="black"), ("bag", -1, "leather_dark"), gesture="hat"),
+        seated(y + "seated_m_a", "m", 1.73, 1013, "a bearded man in a frock coat and a top hat, sitting with a paper",
+               look(top="frock", top_paint="black", waistcoat="black", tie="black", collar="white", lower_paint="charcoal", hat="tophat", hat_paints=("black", "black", "red"),
+                    hair_paint="hair_dark", beard="full"), read=True, carry=[("paper", 1)]),
+        seated(y + "seated_f_a", "f", 1.60, 1014, "a woman in a dark dress and a bonnet, sitting with a bag on her lap",
+               look(top="dress", top_paint="burgundy", shawl="shawl_blue", lower="skirt", lower_paint="burgundy", skirt_cfg=dict(hem=0.05), hat="bonnet",
+                    hat_paints=("cream", "cream", "cream"), hair="none", hat_z=1.70, shoes="black"), extra=[lapbag]),
+    ]
+
+
 def era_1930():
     """Deco and Wire, 1918 to the war: trilbies and long overcoats, cloche hats then small brims, calf-length coats and dresses in
     green, burgundy and camel, school uniform, wide trousers."""
@@ -494,7 +551,7 @@ def era_staff():
     return out
 
 
-ERAS = {"1930": era_1930, "1955": era_1955, "1972": era_1972, "1992": era_1992, "2015": era_2015, "2045": era_2045}
+ERAS = {"1870": era_1870, "1930": era_1930, "1955": era_1955, "1972": era_1972, "1992": era_1992, "2015": era_2015, "2045": era_2045}
 
 
 def cast(years=None):

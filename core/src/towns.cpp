@@ -757,6 +757,7 @@ bool has_court(const ObjectType& ot) {
 
 void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
     Map& m = w.map;
+    const Map& cm = w.map; // reads go through the const map: a non-const tile() counts as a write (its chunk's version moves, a shared chunk is copied)
     const Content& c = *w.content;
     rx0 = max_of(0, rx0);
     ry0 = max_of(0, ry0);
@@ -852,7 +853,7 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
                         const i32 cx = sx - fx * d;
                         const i32 cy = sy - fy * d;
                         if (!m.has_tile(cx, cy)) break;
-                        const Tile& t = m.tile(cx, cy);
+                        const Tile& t = cm.tile(cx, cy);
                         if (t.road != 0 || (t.flags & kTileBlocked) != 0 || t.ground == static_cast<u8>(Ground::Water)) break;
                         ++d;
                     }
@@ -877,7 +878,7 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
                     const i32 cx = x + fx * depth;
                     const i32 cy = y + fy * depth;
                     if (!m.has_tile(cx, cy)) break;
-                    const Tile& t = m.tile(cx, cy);
+                    const Tile& t = cm.tile(cx, cy);
                     if (t.road != 0) {
                         street = true;
                         break;
@@ -945,7 +946,7 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
                         bool ok = true;
                         for (i32 y = ay; y <= by && ok; ++y)
                             for (i32 x = ax; x <= bx && ok; ++x) {
-                                const Tile& t = m.tile(x, y);
+                                const Tile& t = cm.tile(x, y);
                                 const Owner& ow = own[idx(x, y)];
                                 ok = t.road == 0 && (t.flags & kTileBlocked) == 0 && t.ground != static_cast<u8>(Ground::Water) && ow.object == id && ow.d >= 1 && fore[idx(x, y)] == 0;
                             }
@@ -953,7 +954,7 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
                         for (i32 y = ay - 1; y <= by + 1 && ok; ++y)
                             for (i32 x = ax - 1; x <= bx + 1 && ok; ++x) {
                                 if ((x >= ax && x <= bx && y >= ay && y <= by) || ((x < ax || x > bx) && (y < ay || y > by))) continue; // (its four sides, not the corners)
-                                if (m.tile(x, y).road != 0) street = true;
+                                if (cm.tile(x, y).road != 0) street = true;
                                 const u32 other = own[idx(x, y)].object;
                                 if (other != kNoId && other != id && std::binary_search(courted.begin(), courted.end(), other)) ok = false;
                             }
@@ -971,7 +972,7 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
     for (i32 y = ry0; y <= ry1; ++y)
         for (i32 x = rx0; x <= rx1; ++x) {
             const Owner& ow = own[static_cast<std::size_t>((y - y0) * ww + (x - x0))];
-            const Tile& t = m.tile(x, y);
+            const Tile& t = cm.tile(x, y);
             u8 yard = kYardNone;
             // (A pure function of the towns' buildings, roads and water, so that a map loaded again
             // gives the same: track, a station, a site or trees over a yard hide it on screen.)
@@ -991,7 +992,7 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
     const int gate = c.find_object("prop_village_gate");
     const auto inside = [&](i32 x, i32 y) {
         if (!m.has_tile(x, y)) return false;
-        const u8 yd = m.tile(x, y).yard;
+        const u8 yd = cm.tile(x, y).yard;
         return yd == kYardLawn || yd == kYardPaving || yd == kYardParking;
     };
     for (const u32 id : loose_objects_in(w, max_of(0, rx0 - 1), max_of(0, ry0 - 1), min_of(m.width() - 1, rx1 + 1), min_of(m.height() - 1, ry1 + 1))) {

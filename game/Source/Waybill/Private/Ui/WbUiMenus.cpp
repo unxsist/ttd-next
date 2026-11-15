@@ -602,6 +602,21 @@ void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
 
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
+	if (A.A == TEXT("region"))
+	{
+		// Night 3: the 32 km region is a game made at package time (core 5's `region --seed 3 --size 4096 --year 1935`),
+		// shipped beside the maps as Region.wbsave: it is copied among the saves as "Region" and loaded.
+		const FString From = Wb::DataDir() / TEXT("content") / TEXT("maps") / TEXT("Region.wbsave");
+		if (!FPaths::FileExists(From)) { OutProblem = TEXT("The region is not in this build."); return false; }
+		const FString Base = TEXT("Region");
+		if (IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".wbsave"))), *From) != COPY_OK) { OutProblem = TEXT("The region could not be prepared."); return false; }
+		FFileHelper::SaveStringToFile(TEXT("{\"name\":\"Region, 1935\",\"map\":\"Region\"}"), *(FWbSimBridge::SaveDir() / (Base + TEXT(".json"))));
+		GWbLoadedView.bOn = false;
+		GWbMapName = TEXT("Region");
+		GWbUiInGame = true;
+		Travel(TEXT("load=") + Base, A.Text);
+		return true;
+	}
 	const bool bCoast = A.A.StartsWith(TEXT("sallowwold"));      // night 3: the coastal county
 	const bool bCounty = A.A == TEXT("county"), bDecades = A.A == TEXT("marlvale_512") || A.A == TEXT("sallowwold_512"), bHollow = A.A == TEXT("hollowbrook");
 	// The tier the game is played at (A.B its id): its money goes on the company's line, and the map names it.

@@ -891,13 +891,13 @@ void FWbUi::DrawNewGame()
 	// when it begins (any year from 1850 to 2050, with the eras' presets; Hollowbrook stays in spring 1905), how it
 	// plays (the tier) and how fast its years go.
 	bool bClose = false;
-	const FWbRect Body = BeginModal(TEXT("New game"), TEXT("plus"), 1180.0f, 470.0f, 45.0f, &bClose);
+	const FWbRect Body = BeginModal(TEXT("New game"), TEXT("plus"), 1310.0f, 470.0f, 45.0f, &bClose);
 	const FWbFont FHead = FWbFont::W(600, 11.0f, 0.01f), FCap = FWbFont::W(400, 11.0f), FT = FWbFont::W(600, 13.0f), FBody = FWbFont::W(400, 13.0f);
-	const float ColW = 740.0f;
+	const float ColW = 870.0f;
 	FWbUiAction Ask;
 	NgYear = FMath::Clamp(NgYear, 1850, 2050);
-	const bool bHollow = NgMap == 3;
-	const int32 YearNow = bHollow ? 1905 : NgYear;      // Hollowbrook is kept as it was made; the year chosen waits for the others
+	const bool bHollow = NgMap == 3, bRegion = NgMap == 6;      // night 3: the 32 km region starts from a made save, in 1935
+	const int32 YearNow = bHollow ? 1905 : bRegion ? 1935 : NgYear;      // Hollowbrook is kept as it was made; the year chosen waits for the others
 	// ---- left: the company, the county, when it begins ----
 	{
 		const float X = Body.X + 10.0f, Wd = ColW - 20.0f;
@@ -912,9 +912,9 @@ void FWbUi::DrawNewGame()
 		static const int32 Sizes[2][2] = { { 0, 2 }, { 4, 5 } };      // a sized card's slots: 2 km, 4 km
 		if (NgMap == 0 || NgMap == 2) { NgCardSlot[0] = NgMap; }
 		if (NgMap == 4 || NgMap == 5) { NgCardSlot[1] = NgMap; }
-		const int32 Order[4] = { NgCardSlot[0], NgCardSlot[1], 3, 1 };
-		const float CardW = (Wd - 24.0f) / 4.0f;
-		for (int32 k = 0; k < 4; ++k)
+		const int32 Order[5] = { NgCardSlot[0], NgCardSlot[1], 3, 6, 1 };
+		const float CardW = (Wd - 32.0f) / 5.0f;
+		for (int32 k = 0; k < 5; ++k)
 		{
 			const int32 i = Order[k];
 			const int32 Sized = k < 2 ? k : -1;      // which pair of sizes this card switches between
@@ -927,7 +927,7 @@ void FWbUi::DrawNewGame()
 			// The size switch of a sized card: two chips over the picture's top left; each is its map's script mark.
 			const FWbRect SizeRow(Shot.X + 6.0f, Shot.Y + 6.0f, 2.0f * 38.0f + 2.0f, 20.0f);
 			const bool bOnSize = Sized >= 0 && SizeRow.Contains(In.Mouse);
-			if (Sized < 0) { Mark(i == 3 ? TEXT("card hollowbrook") : TEXT("card county"), Card); }
+			if (Sized < 0) { Mark(i == 3 ? TEXT("card hollowbrook") : i == 6 ? TEXT("card region") : TEXT("card county"), Card); }
 			const bool bOnSeed = i == 1 && SeedRow.Contains(In.Mouse);
 			if (!bOnSeed && !bOnSize && Click(Id, Card, &bHover, &bHeld)) { NgMap = i; }
 			const bool bOn = Sized >= 0 ? (NgMap == Sizes[Sized][0] || NgMap == Sizes[Sized][1]) : NgMap == i;
@@ -968,6 +968,11 @@ void FWbUi::DrawNewGame()
 					}
 					D.PopClip();
 				}
+			}
+			if (i == 6)
+			{
+				Ico(TEXT("aircraft"), Shot.X + Shot.W * 0.5f - 16.0f, Shot.Y + 44.0f, 32.0f, P->Text2);
+				D.TextBox(Shot.X, Shot.Y + 84.0f, 26.0f, TEXT("32 km"), FWbFont::W(700, 20.0f), P->Text, Shot.W, 0.5f);
 			}
 			if (bBusy)
 			{
@@ -1016,12 +1021,13 @@ void FWbUi::DrawNewGame()
 				}
 				else if (bWas && TextId != SeedId && Typed <= 0) { NgSeedText = FString::FromInt(NgSeed); }
 			}
-			const FString Title = i == 0 || i == 2 ? FString(TEXT("Marlvale")) : i == 4 || i == 5 ? FString(TEXT("Sallowwold, coast")) : i == 3 ? FString(TEXT("Hollowbrook"))
+			const FString Title = i == 0 || i == 2 ? FString(TEXT("Marlvale")) : i == 4 || i == 5 ? FString(TEXT("Sallowwold, coast")) : i == 3 ? FString(TEXT("Hollowbrook")) : i == 6 ? FString(TEXT("Region, 32 km"))
 				: NgCountyName.IsEmpty() ? FString(TEXT("A new county")) : NgCountyName;
 			D.TextBox(Shot.X, Card.Y + 167.0f, 20.0f, Title, FT, P->Text);
 			float Ty = Card.Y + 187.0f;
 			const FString Note = i == 2 ? FString(TEXT("Four kilometres across: room for a town to become a city over the decades."))
 				: i == 3 ? FString(TEXT("A village in a river valley, half a kilometre across, in spring 1905."))
+				: i == 6 ? FString(TEXT("A large region for aircraft: towns far apart, from 1935."))
 				: i == 4 ? FString(TEXT("Towns on a river that meets the sea to the east: ports and ships, two kilometres across."))
 				: i == 5 ? FString(TEXT("Four kilometres of farmland and coast: room for sea ports to grow over the decades."))
 				: !NgNote[i].IsEmpty() ? NgNote[i] : i == 0 ? FString(TEXT("Three towns on a river, two kilometres across. The first county.")) : FString(TEXT("A new county, made from a seed."));
@@ -1036,7 +1042,7 @@ void FWbUi::DrawNewGame()
 		HLine(Body.X, Body.Y + 351.0f, ColW, P->Line);
 		D.TextBox(X, Body.Y + 360.0f, 20.0f, TEXT("When it begins"), FHead, P->Text2);
 		static const TArray<FString> YearPresets = { TEXT("1850"), TEXT("1905"), TEXT("1920"), TEXT("1955"), TEXT("1995"), TEXT("2030") };
-		if (bHollow) { D.TextBox(X, Body.Y + 386.0f, 20.0f, TEXT("Hollowbrook is kept as it was: spring 1905."), FBody, P->Text2); }
+		if (bHollow || bRegion) { D.TextBox(X, Body.Y + 386.0f, 20.0f, bHollow ? TEXT("Hollowbrook is kept as it was: spring 1905.") : TEXT("The region begins in 1935."), FBody, P->Text2); }
 		else
 		{
 			int32 PresetAt = INDEX_NONE;
@@ -1189,7 +1195,7 @@ void FWbUi::DrawNewGame()
 		FWbUiAction A;
 		A.Type = EWbAct::NewGame;
 		A.Text = NgCompany.TrimStartAndEnd().IsEmpty() ? FString(TEXT("Marlvale Railway")) : NgCompany.TrimStartAndEnd();
-		A.A = NgMap == 1 ? TEXT("county") : NgMap == 2 ? TEXT("marlvale_512") : bHollow ? TEXT("hollowbrook") : NgMap == 4 ? TEXT("sallowwold") : NgMap == 5 ? TEXT("sallowwold_512") : TEXT("marlvale");
+		A.A = NgMap == 1 ? TEXT("county") : NgMap == 2 ? TEXT("marlvale_512") : bHollow ? TEXT("hollowbrook") : NgMap == 4 ? TEXT("sallowwold") : NgMap == 5 ? TEXT("sallowwold_512") : bRegion ? TEXT("region") : TEXT("marlvale");
 		A.B = Tiers.IsValidIndex(NgMode) ? Tiers[NgMode].Id : FString();
 		A.List = { NgSeed, NgMode, YearNow, Paces.IsValidIndex(NgPace) ? Paces[NgPace].Ticks : 0 };
 		Act(A);

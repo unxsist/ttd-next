@@ -2380,3 +2380,10 @@ The decades game under destinations, Cozy:
 The autopilot builds only direct lines, so it never changes trains: transfers are measured by
 `core/tests/test_demand.cpp` (a two-line chain: 282 changes at the middle station in six months,
 each paid its leg) until road feeders land.
+
+**Cost** (measured 2026-11-15 on the small machine under load, a 1,024-tile world with 300 towns, 147
+stations, 73 lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations rule
+adds about 0.1 ms a tick to the simulation (offers, re-planning, routes cached until the lines
+change or the month turns). Gathering the overlay and the places' destinations costs 0.8 ms and is
+done once a second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load
+or `publish`); the station windows' groups cost 0.1 ms a snapshot.

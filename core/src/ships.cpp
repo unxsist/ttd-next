@@ -259,7 +259,7 @@ bool quay_held_by_other(const World& w, u32 station, u8 part, u32 me) {
     for (u32 i = 0; i < w.ships.slot_count(); ++i) {
         if (!w.ships.alive_at(i) || w.ships.id_at(i) == me) continue;
         const Ship& s = w.ships.at(i);
-        if (s.quay_station == station && s.quay_part == part) return true;
+        if (s.quay_station == station && s.quay_part == part && s.berth_claimed) return true; // alongside, or coming in to it
     }
     return false;
 }
@@ -562,6 +562,7 @@ void leave_berth(World& w, u32 index) {
     world_event(w, EventType::ShipHorn, id, 0);
     w.events.back().mode = kModeWater;
     s.quay_station = kNoId;
+    s.berth_claimed = false;
     s.stood = 0;
     if (const Line* line = w.lines.get(s.line); line != nullptr && !line->stops.empty()) s.next_stop = static_cast<u16>((s.next_stop + 1) % line->stops.size());
 }
@@ -630,7 +631,12 @@ i64 stop_distance(World& w, u32 index, u32& point, i64& hold_short) {
         }
         if (p.kind == kPointBerth) {
             point = k + 1;
-            if (quay_held_by_other(w, s.quay_station, s.quay_part, me)) hold_short = h.length_mm + kTileMm;
+            // The quay is its own once no other ship lies there or comes in to it (the first to ask, in
+            // ship order, has it); until then it holds off.
+            if (!s.berth_claimed) {
+                if (quay_held_by_other(w, s.quay_station, s.quay_part, me)) hold_short = h.length_mm + kTileMm;
+                else s.berth_claimed = true;
+            }
             return d;
         }
     }

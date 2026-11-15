@@ -62,6 +62,12 @@ Core 1's four kinds (`docs/core/api.md` 20.1), five eras each (1910, 1930, 1965,
 ![1995](stops_1995.jpg)
 ![2045](stops_2045.jpg)
 
+From 1965 the flags carry the 2D pictogram plates (`art/2d/night3/signs/sign_faces`, GPT image, used as drawn
+through UVs into the sheet): the blue bus sign on the bus stops and bus bays, the blue loading sign on the goods stops.
+The 1910 and 1930 flags stay plain enamel and a red disc, as their years had them.
+
+![1965: the bus flags (left) and the goods flag (right) with their pictograms](stops_signs_1965.jpg)
+
 ## An industry failing
 
 Every industry has a struggling and a closed overlay (`art/blender/industry/n3_decay.py`), made from its own geometry:

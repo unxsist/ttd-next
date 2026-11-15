@@ -31,18 +31,19 @@
    0.0
   ]
  },
- "tris": 1176,
+ "tris": 1160,
  "materials": [
   "m_paint",
   "m_zinc",
   "m_stone_precast",
+  "m_paint_iron_sign",
   "m_matte",
   "glass_window",
   "m_paint_road"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 6290828,
+ "textures": 6,
+ "bytes": 9370368,
  "problems": [
   "origin: lowest point is 0.072 m above the ground; sink it 5 to 15 cm below z = 0",
   "footprint: 7.94 x 7.90 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
@@ -54,10 +55,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 89.8,
-  "coverage": 0.683,
-  "area_m2": 88.84,
+  "coverage": 0.687,
+  "area_m2": 89.27,
   "borrowed_faces": 0,
-  "seconds": 7.0,
+  "seconds": 7.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -70,10 +71,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.314,
-   0.066,
-   0.289,
-   0.479
+   0.318,
+   0.063,
+   0.294,
+   0.481
   ]
  },
  "footprint_m": [

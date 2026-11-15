@@ -168,26 +168,42 @@ i32 corner_at(const Map& m, i32 x, i32 y, int k) { // 0 SW, 1 SE, 2 NE, 3 NW
 }
 
 // ---- BuildCanal ----
+// Two forms: a0 = the level and ext = (x, y) pairs (one reach); or a1 = 1 and ext = (x, y, info)
+// triples, info = level | lock << 8 | up edge << 9 | rise << 11, where the waterway climbs or falls
+// through locks of three tiles (wb::tool::drag_waterway).
 void plan_canal(const World& w, const Command& c, Plan& plan, std::vector<std::pair<u32, Tile>>& out) {
     const Map& m = w.map;
-    const i32 level = c.a[0];
-    const std::size_t n = c.ext.size() / 2;
-    if (n == 0 || level < 0 || level > kMaxHeight - 1) {
+    const std::size_t stride = c.a[1] == 1 ? 3 : 2;
+    const std::size_t n = c.ext.size() / stride;
+    if (n == 0 || (stride == 2 && (c.a[0] < 0 || c.a[0] > kMaxHeight - 1))) {
         problem(plan, Err::BadArgument, -1, -1, -1, 0, 0);
         return;
     }
+    const auto tx_ = [&](std::size_t i) { return c.ext[stride * i]; };
+    const auto ty_ = [&](std::size_t i) { return c.ext[stride * i + 1]; };
+    const auto info_ = [&](std::size_t i) { return stride == 3 ? c.ext[stride * i + 2] : c.a[0]; };
+    i64 locks_cost = 0;
     for (std::size_t i = 0; i < n; ++i) {
-        const i32 x = c.ext[2 * i];
-        const i32 y = c.ext[2 * i + 1];
+        const i32 x = tx_(i);
+        const i32 y = ty_(i);
+        const i32 info = info_(i);
+        const i32 level = info & 0xFF;
+        const bool is_lock = stride == 3 && ((info >> 8) & 1) != 0;
+        const i32 up = (info >> 9) & 3;
+        const i32 rise = (info >> 11) & 7;
         PlanItem it;
-        it.what = PlanWhat::Canal;
+        it.what = is_lock ? PlanWhat::Lock : PlanWhat::Canal;
         it.x = x;
         it.y = y;
         it.level = static_cast<i8>(level);
+        if (is_lock) {
+            it.piece = static_cast<u8>(up);
+            it.rail = static_cast<u8>(rise);
+        }
         plan.items.push_back(it);
         const i32 item = static_cast<i32>(plan.items.size()) - 1;
-        if (!m.has_tile(x, y)) {
-            problem(plan, Err::OutOfMap, x, y, item, 0, 0);
+        if (!m.has_tile(x, y) || level < 1 || level >= kMaxHeight) {
+            problem(plan, m.has_tile(x, y) ? Err::BadArgument : Err::OutOfMap, x, y, item, 0, 0);
             continue;
         }
         bool dup = false;
@@ -197,10 +213,14 @@ void plan_canal(const World& w, const Command& c, Plan& plan, std::vector<std::p
             continue;
         }
         const Tile& t = m.tile(x, y);
-        if (is_water(t) && (water_work(t) == kWorkCanal || water_work(t) == kWorkLock || water_open(m, x, y))) {
+        if (!is_lock && is_water(t) && (water_work(t) == kWorkCanal || water_work(t) == kWorkLock || water_open(m, x, y))) {
             // Already water a ship can use: kept when it is at the canal's level.
             plan.items[static_cast<std::size_t>(item)].action = PlanAction::Keep;
             if (water_work(t) != kWorkLock && t.water_level != level) problem(plan, Err::WaterLevelDiffers, x, y, item, t.water_level, level);
+            continue;
+        }
+        if (is_lock && water_work(t) == kWorkLock) {
+            problem(plan, Err::AlreadyBuilt, x, y, item, 0, 0);
             continue;
         }
         const Err taken = tile_taken(t);
@@ -208,31 +228,45 @@ void plan_canal(const World& w, const Command& c, Plan& plan, std::vector<std::p
             problem(plan, taken, x, y, item, 0, 0);
             continue;
         }
-        if (deck_level(t) != kNoWater && deck_level(t) < level + 3) {
+        const i32 top = is_lock ? level + rise : level;
+        if (deck_level(t) != kNoWater && deck_level(t) < top + 3) {
             problem(plan, Err::NoClearance, x, y, item, 0, 0);
+            continue;
+        }
+        if (ship_on_tile(w, x, y)) {
+            problem(plan, Err::ShipInTheWay, x, y, item, 0, 0);
             continue;
         }
         i64 earth = 0;
         i32 worst_hi = 0, worst_lo = 0;
         for (int k = 0; k < 4; ++k) {
-            const i32 d = corner_at(m, x, y, k) - (level + 1); // land minus copings
+            const i32 cz = corner_at(m, x, y, k);
+            const i32 d = cz - (top + 1); // land minus copings (a lock's: the high water's)
             plan.items[static_cast<std::size_t>(item)].d[k] = static_cast<i8>(clamp_of(d, -127, 127));
-            earth += abs_of(d);
-            worst_hi = max_of(worst_hi, d);
-            worst_lo = max_of(worst_lo, -d);
+            if (is_lock) {
+                if (d > 0) earth += d;
+                worst_hi = max_of(worst_hi, d);
+                worst_lo = max_of(worst_lo, (level - 2) - cz);
+            } else {
+                earth += abs_of(d);
+                worst_hi = max_of(worst_hi, d);
+                worst_lo = max_of(worst_lo, -d);
+            }
         }
         if (worst_hi > kCanalCutReach) problem(plan, Err::CanalLandTooHigh, x, y, item, worst_hi, kCanalCutReach);
-        else if (worst_lo > kCanalBankReach) problem(plan, Err::CanalLandTooLow, x, y, item, worst_lo, kCanalBankReach);
-        const i64 cost = balance::kCanalTile + earth * balance::kEarthUnit;
+        else if (!is_lock && worst_lo > kCanalBankReach) problem(plan, Err::CanalLandTooLow, x, y, item, worst_lo, kCanalBankReach);
+        else if (is_lock && worst_lo > 0) problem(plan, Err::CanalLandTooLow, x, y, item, worst_lo + 2, 2);
+        const i64 cost = (is_lock ? balance::kLockTile : balance::kCanalTile) + earth * balance::kEarthUnit;
         plan.items[static_cast<std::size_t>(item)].cost = static_cast<i32>(cost);
         plan.cost += cost;
-        plan.cost_track += balance::kCanalTile;
+        plan.cost_track += is_lock ? balance::kLockTile : balance::kCanalTile;
         plan.cost_earth += earth * balance::kEarthUnit;
+        if (is_lock && (i == 0 || ((info_(i - 1) >> 8) & 1) == 0)) locks_cost += balance::kLockBase + balance::kLockPerMetre * rise; // a lock's first tile
         // The towpath: on the left looking along the drag, unless water is there.
-        const i32 nx = i + 1 < n ? c.ext[2 * (i + 1)] : x;
-        const i32 ny = i + 1 < n ? c.ext[2 * (i + 1) + 1] : y;
-        const i32 px = i > 0 ? c.ext[2 * (i - 1)] : x;
-        const i32 py = i > 0 ? c.ext[2 * (i - 1) + 1] : y;
+        const i32 nx = i + 1 < n ? tx_(i + 1) : x;
+        const i32 ny = i + 1 < n ? ty_(i + 1) : y;
+        const i32 px = i > 0 ? tx_(i - 1) : x;
+        const i32 py = i > 0 ? ty_(i - 1) : y;
         i32 hx = nx - x, hy = ny - y;
         if (hx == 0 && hy == 0) {
             hx = x - px;
@@ -246,12 +280,39 @@ void plan_canal(const World& w, const Command& c, Plan& plan, std::vector<std::p
         Tile nt = t;
         nt.ground = static_cast<u8>(Ground::Water);
         nt.water_level = static_cast<i8>(level);
-        nt.ground_var = water_var(kWorkCanal, left, 0);
+        nt.ground_var = is_lock ? water_var(kWorkLock, up, 0) : water_var(kWorkCanal, left, 0);
         nt.owner = c.company;
         nt.forest_type = 0;
         nt.forest_density = 0;
         out.emplace_back(m.tile_index(x, y), nt);
     }
+    plan.cost += locks_cost;
+    plan.cost_track += locks_cost;
+    // Each lock of the waterway: three tiles in a row along their up edge, water at its low level
+    // before it and at its high level beyond it (in this command or already there).
+    if (stride == 3)
+        for (std::size_t i = 0; i < n; ++i) {
+            const i32 info = info_(i);
+            if (((info >> 8) & 1) == 0 || (i > 0 && ((info_(i - 1) >> 8) & 1) != 0)) continue;
+            const i32 up = (info >> 9) & 3, rise = (info >> 11) & 7, low = info & 0xFF;
+            const i32 dx = kEdgeDx[up], dy = kEdgeDy[up];
+            bool row = i + 2 < n;
+            for (std::size_t k = 1; row && k < 3; ++k)
+                row = tx_(i + k) == tx_(i) + static_cast<i32>(k) * dx && ty_(i + k) == ty_(i) + static_cast<i32>(k) * dy && ((info_(i + k) >> 8) & 1) != 0;
+            if (!row) {
+                problem(plan, Err::NotStraight, tx_(i), ty_(i), static_cast<i32>(i), 0, 0);
+                continue;
+            }
+            if (rise < 1 || rise > kLockMaxRise) problem(plan, Err::LockRiseTooHigh, tx_(i), ty_(i), static_cast<i32>(i), rise, kLockMaxRise);
+            // The water at each end: a tile of this command, else the map.
+            const auto level_at = [&](i32 qx, i32 qy) -> i32 {
+                for (std::size_t q = 0; q < n; ++q)
+                    if (tx_(q) == qx && ty_(q) == qy) return ((info_(q) >> 8) & 1) != 0 ? kNoWater : (info_(q) & 0xFF);
+                return joinable_level(m, qx, qy);
+            };
+            if (level_at(tx_(i) - dx, ty_(i) - dy) != low) problem(plan, Err::LockNoWaterBelow, tx_(i) - dx, ty_(i) - dy, static_cast<i32>(i), 0, 0);
+            if (level_at(tx_(i) + 3 * dx, ty_(i) + 3 * dy) != low + rise) problem(plan, Err::LockNoWaterAbove, tx_(i) + 3 * dx, ty_(i) + 3 * dy, static_cast<i32>(i), 0, 0);
+        }
 }
 
 // ---- RemoveCanal ----
@@ -547,6 +608,73 @@ Command drag_canal(const Map& m, const Content& /*content*/, i32 x0, i32 y0, i32
         level = max_of(0, lo - 1);
     }
     c.a[0] = level;
+    return c;
+}
+
+// A waterway: a canal from (x0, y0) to (x1, y1) that keeps to the land, climbing or falling through
+// a lock of three tiles wherever the land leaves the canal's reach (BuildCanal with a1 = 1).
+Command drag_waterway(const Map& m, const Content& content, i32 x0, i32 y0, i32 x1, i32 y1, bool bend_late) {
+    using namespace water_impl;
+    const Command simple = drag_canal(m, content, x0, y0, x1, y1, bend_late);
+    Command c;
+    c.type = CmdType::BuildCanal;
+    c.a[0] = simple.a[0];
+    c.a[1] = 1;
+    const std::size_t n = simple.ext.size() / 2;
+    if (n == 0) return c;
+    const auto tx = [&](std::size_t i) { return simple.ext[2 * i]; };
+    const auto ty = [&](std::size_t i) { return simple.ext[2 * i + 1]; };
+    const auto fits = [&](std::size_t i, i32 level) {
+        if (level < 1 || !m.has_tile(tx(i), ty(i))) return false;
+        for (int k = 0; k < 4; ++k) {
+            const i32 cz = corner_at(m, tx(i), ty(i), k);
+            if (cz < level + 1 - kCanalBankReach || cz > level + 1 + kCanalCutReach) return false;
+        }
+        return true;
+    };
+    const auto edge_of = [](i32 dx, i32 dy) { return dx > 0 ? kEdgeE : (dx < 0 ? kEdgeW : (dy > 0 ? kEdgeN : kEdgeS)); };
+    const auto push = [&](std::size_t i, i32 info) {
+        c.ext.push_back(tx(i));
+        c.ext.push_back(ty(i));
+        c.ext.push_back(info);
+    };
+    i32 level = simple.a[0];
+    for (std::size_t i = 0; i < n;) {
+        const Tile* t = m.has_tile(tx(i), ty(i)) ? &m.tile(tx(i), ty(i)) : nullptr;
+        const bool water_here = t != nullptr && is_water(*t) && water_class(m, tx(i), ty(i)) != kWaterNone;
+        if (water_here || fits(i, level) || i + 3 >= n) {
+            push(i, level);
+            ++i;
+            continue;
+        }
+        // The land leaves the canal's reach: a lock on this tile and the next two, straight on.
+        const i32 dx = tx(i + 1) - tx(i), dy = ty(i + 1) - ty(i);
+        const bool straight = tx(i + 2) - tx(i + 1) == dx && ty(i + 2) - ty(i + 1) == dy && (i == 0 || (tx(i) - tx(i - 1) == dx && ty(i) - ty(i - 1) == dy));
+        i32 hi_corner = 0, lo_corner = kMaxHeight;
+        for (int k = 0; k < 4; ++k) {
+            hi_corner = max_of(hi_corner, corner_at(m, tx(i), ty(i), k));
+            lo_corner = min_of(lo_corner, corner_at(m, tx(i), ty(i), k));
+        }
+        const bool climb = hi_corner > level + 1 + kCanalCutReach;
+        i32 rise = 0;
+        for (i32 r = 1; r <= kLockMaxRise && rise == 0; ++r)
+            if (fits(i + 3, climb ? level + r : level - r)) rise = r;
+        if (!straight || rise == 0) { // no lock fits here: the plan says why at this tile
+            push(i, level);
+            ++i;
+            continue;
+        }
+        const i32 dir = edge_of(dx, dy);
+        if (climb) {
+            for (std::size_t k = 0; k < 3; ++k) push(i + k, level | 1 << 8 | dir << 9 | rise << 11);
+            level += rise;
+        } else { // falling: the lock's low end is its far tile, its high end faces back the way the canal came
+            const i32 low = level - rise;
+            for (std::size_t k = 3; k-- > 0;) push(i + k, low | 1 << 8 | ((dir + 2) & 3) << 9 | rise << 11);
+            level = low;
+        }
+        i += 3;
+    }
     return c;
 }
 

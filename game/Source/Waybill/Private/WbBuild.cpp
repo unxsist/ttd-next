@@ -1996,12 +1996,12 @@ void AWbBuild::BuildGhost()
 				for (int32 S2 = -1; S2 <= 1; S2 += 2)
 				{
 					const double In = 2.0 * S2 - 1.1, Outer = 2.0 * S2 + 1.1;
-					const FVector2D Q[4] = {
+					const FVector2D Place[4] = {
 						bNS ? FVector2D(X0 + 4.0 + In, Y0 + 1.2) : FVector2D(X0 + 1.2, Y0 + 4.0 + In),
 						bNS ? FVector2D(X0 + 4.0 + In, Y0 + 6.8) : FVector2D(X0 + 6.8, Y0 + 4.0 + In),
 						bNS ? FVector2D(X0 + 4.0 + Outer, Y0 + 6.8) : FVector2D(X0 + 6.8, Y0 + 4.0 + Outer),
 						bNS ? FVector2D(X0 + 4.0 + Outer, Y0 + 1.2) : FVector2D(X0 + 1.2, Y0 + 4.0 + Outer) };
-					for (int32 i = 0; i < 4; ++i) { Box(FVector(Q[i].X, Q[i].Y, Z + 0.05), FVector(Q[(i + 1) & 3].X, Q[(i + 1) & 3].Y, Z + 0.05), EW * 0.8, 0.04, Faded(Col, 0.55f)); }
+					for (int32 i = 0; i < 4; ++i) { Box(FVector(Place[i].X, Place[i].Y, Z + 0.05), FVector(Place[(i + 1) & 3].X, Place[(i + 1) & 3].Y, Z + 0.05), EW * 0.8, 0.04, Faded(Col, 0.55f)); }
 					const FVector2D Post = bNS ? FVector2D(X0 + 4.0 + 3.6 * S2, Y0 + 1.6) : FVector2D(X0 + 1.6, Y0 + 4.0 + 3.6 * S2);
 					Box(FVector(Post.X, Post.Y, Z), FVector(Post.X, Post.Y, Z + 2.6), EW * 1.2, EW * 1.2, Faded(Col, 0.8f));
 					Box(FVector(Post.X, Post.Y, Z + 2.3), FVector(Post.X, Post.Y, Z + 2.9), 0.6, 0.6, Faded(Col, 0.8f));

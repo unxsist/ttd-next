@@ -331,3 +331,18 @@ object office_1998_park_a building footprint 4 3 height 13 population 80 accept 
 object school_2025_a building footprint 5 4 height 10 population 14 accept 30 10 class 2 plot housing years 2010 0 per 5000 keep
 object data_2045_hall_a building footprint 6 4 height 11 population 15 accept 10 30 class 2 plot industry site edge years 2030 0 per 20000
 object library_2035_a building footprint 3 3 height 11 population 6 accept 40 20 class 2 plot centre years 2030 0 per 8000 keep
+
+# ---- art-civic's third batch (art/blender/civic/civic_assets.py REGISTRY, 8e56ba9b) ----------------------
+object civic_1880_townhall_a building footprint 4 3 height 40 population 30 accept 60 40 class 3 plot centre site square years 1860 1917 per 5000 keep
+object baths_1935_lido_a building footprint 5 4 height 11 population 4 accept 30 4 class 1 site green years 1925 1949 per 8000 keep
+object farm_2040_vertical_a building footprint 3 3 height 49 population 40 accept 20 10 accepts goods 20 class 4 plot industry years 2035 0 per 15000
+object house_1880_villa_a building footprint 2 2 height 15 population 7 accept 10 6 class 1 plot housing years 1850 1917
+object flats_1900_mansion_a building footprint 4 2 height 21 population 50 accept 30 15 class 3 plot centre years 1885 1917
+object hotel_1890_station_a building footprint 4 3 height 24 population 60 accept 60 30 accepts goods 30 accepts flour 20 class 3 plot station_quarter years 1860 1917 per 8000 keep
+object post_1905_a building footprint 2 2 height 18 population 15 accept 30 80 class 3 plot centre site corner years 1895 1917 per 6000 keep
+object library_1905_a building footprint 3 2 height 15 population 4 accept 30 15 class 2 plot centre years 1895 1917 per 6000 keep
+object police_1890_a building footprint 2 2 height 13 population 10 accept 15 10 class 2 plot centre years 1860 1917 per 5000 keep
+object leisure_1995_a building footprint 5 4 height 10 population 10 accept 40 6 class 2 plot centre years 1985 0 per 15000 keep
+object health_1970_a building footprint 2 2 height 6 population 12 accept 30 10 class 1 plot housing years 1965 0 per 6000 keep
+object hospital_1902_a building footprint 4 3 height 12 population 20 accept 25 10 class 2 plot housing years 1890 1917 per 8000 keep
+object almshouse_1860_a building footprint 4 2 height 11 population 12 accept 8 4 class 1 plot housing years 1850 1917 per 6000 keep

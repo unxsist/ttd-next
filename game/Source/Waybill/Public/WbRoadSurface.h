@@ -66,4 +66,6 @@ private:
 	TMap<FIntPoint, FChunk> Chunks;
 	bool bOn = false;
 	int32 LastYear = 0;
+	int32 StatMade = 0;
+	double StatInputMs = 0.0, StatMeshMs = 0.0, StatWorstMs = 0.0, StatAt = 0.0;
 };

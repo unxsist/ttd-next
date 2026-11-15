@@ -376,14 +376,32 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	Want.Sort([](const TPair<double, FIntPoint>& A, const TPair<double, FIntPoint>& B) { return A.Key < B.Key; });
 	const double Budget = FWbTune::Get().F(TEXT("roads.surface_ms"), 3.0f) / 1000.0;
 	const double T0 = FPlatformTime::Seconds();
+	int32 Made = 0;
+	double WorstMs = 0.0;
 	for (const TPair<double, FIntPoint>& W : Want)
 	{
 		if (FPlatformTime::Seconds() - T0 > Budget) { break; }
+		const double C0 = FPlatformTime::Seconds();
 		FInput In;
 		const int32 X0 = W.Value.X * ChunkTiles, Y0 = W.Value.Y * ChunkTiles;
 		MakeInput(X0, Y0, X0 + ChunkTiles, Y0 + ChunkTiles, In);
+		const double C1 = FPlatformTime::Seconds();
 		FChunk& Chunk = Chunks.FindOrAdd(W.Value);
 		MakeChunk(Owner, W.Value, Chunk, Year, GroundAt, In);
+		const double C2 = FPlatformTime::Seconds();
+		++Made;
+		WorstMs = FMath::Max(WorstMs, (C2 - C0) * 1000.0);
+		StatInputMs += (C1 - C0) * 1000.0;
+		StatMeshMs += (C2 - C1) * 1000.0;
+	}
+	StatMade += Made;
+	StatWorstMs = FMath::Max(StatWorstMs, WorstMs);
+	if (StatMade > 0 && FPlatformTime::Seconds() - StatAt > 5.0)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: %d chunks made in 5 s (input %.1f ms, meshes %.1f ms, worst chunk %.1f ms), %d held, %d waiting"),
+			StatMade, StatInputMs, StatMeshMs, StatWorstMs, Chunks.Num(), Want.Num() - Made);
+		StatMade = 0; StatInputMs = StatMeshMs = StatWorstMs = 0.0;
+		StatAt = FPlatformTime::Seconds();
 	}
 	// Far chunks go (the ground's own painting of the road shows there).
 	for (auto It = Chunks.CreateIterator(); It; ++It)

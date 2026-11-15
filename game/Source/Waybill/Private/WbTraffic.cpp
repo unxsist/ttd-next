@@ -202,7 +202,7 @@ void FWbTraffic::BuildKinds()
 			{
 				FKind::FWheel C; C.Mesh = P.Mesh; C.At = P.At;
 				const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
-				if (P.Json.IsValid() && P.Json->TryGetArrayField(TEXT("cargo"), List)) { for (const TSharedPtr<FJsonValue>& V : *List) { C.Cargoes.Add(FName(*V->AsString())); } }
+				if (P.Json.IsValid() && P.Json->TryGetArrayField(TEXT("cargo"), List)) { for (const TSharedPtr<FJsonValue>& Item : *List) { C.Cargoes.Add(FName(*Item->AsString())); } }
 				Kind.Cargo.Add(C);
 			}
 			else if (P.Kind == TEXT("livery"))
@@ -2032,7 +2032,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		// modes (engine C): most working lorries are seen loaded
 		if (Kind.Cargo.Num() && ((uint32(Car.Paint) * 2654435761u + uint32(Car.Town + 7) * 40503u) >> 8) % 10u < 7u)
 		{
-			PutLoad(Kind.Cargo, NAME_None, Car.Uid * 2246822519u, [&](const FKind::FWheel& C) { Put(ArtBatch(C.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(C.At)); });
+			PutCargoParts(Kind.Cargo, NAME_None, Car.Uid * 2246822519u, [&](const FKind::FWheel& Part) { Put(ArtBatch(Part.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(Part.At)); });
 		}
 		// roads-engine: signwriting, one per group by its seed (an optional group now and then without)
 		PutSigns(Kind, Car.Uid * 2654435761u, false, [&](const FKind::FSign& Sg) { Put(ArtBatch(Sg.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(Sg.At)); });
@@ -2239,9 +2239,9 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 				Put(ArtBatch(Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Frame.Child(*Bed + FVector(0.0, Y, 0.0)));
 			}
 		};
-		if (!Car.Load.IsNone() && Kind.Cargo.Num()) { PutLoad(Kind.Cargo, Car.Cargo, Car.Id * 2246822519u, [&](const FKind::FWheel& C) { Put(ArtBatch(C.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(C.At)); }); }
-		PutSigns(Kind, Car.Id * 2654435761u, true, [&](const FKind::FSign& Sg) { Put(ArtBatch(Sg.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(Sg.At)); });
+		if (!Car.Load.IsNone() && Kind.Cargo.Num()) { PutCargoParts(Kind.Cargo, Car.Cargo, Car.Id * 2246822519u, [&](const FKind::FWheel& Part) { Put(ArtBatch(Part.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(Part.At)); }); }
 		else if (!Car.Load.IsNone() && Kind.Trailer.IsNone()) { PutLoad(Body, Kind.Asset, Car.Load, 1); }
+		PutSigns(Kind, Car.Id * 2654435761u, true, [&](const FKind::FSign& Sg) { Put(ArtBatch(Sg.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(Sg.At)); });
 		// Brake lights while it slows or stands; the near-side indicators blinking while it stands at its stop, the off-side
 		// ones as it pulls away (keep left: the kerb is on the left).
 		const auto Lamps = [&](const FWbRailFrame& Frame, FName Asset)

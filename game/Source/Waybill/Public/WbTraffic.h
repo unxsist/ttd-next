@@ -131,7 +131,7 @@ private:
 	};
 	/** roads-engine: the load parts to show for a cargo (a part without a list shows for any load); none: one by the seed. */
 	template <typename FPut>
-	static void PutLoad(const TArray<FKind::FWheel>& Parts, FName Cargo, uint32 Seed, FPut&& Put)
+	static void PutCargoParts(const TArray<FKind::FWheel>& Parts, FName Cargo, uint32 Seed, FPut&& Put)
 	{
 		if (Parts.Num() == 0) { return; }
 		if (Cargo.IsNone())

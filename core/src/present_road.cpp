@@ -452,11 +452,41 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
         out.lane_m = lane;
     }
     // A point of the lane `back_mm` behind the front.
+    // The lane's offset at a point of the path: on a motorway its lane (eased through a change of lane), elsewhere
+    // the road's lane; eased over 30 m either side of where a motorway meets another road.
+    const auto step_offset = [&](const RoadStep& s) {
+        const i32 gen = road_step_motorway(map, s);
+        if (gen < 0) return lane;
+        const double to = motorway_lane_offset_mm(gen, v.mlane) / 1000.0, from = motorway_lane_offset_mm(gen, v.mlane_from) / 1000.0;
+        if (v.mlane_t == 0) return to;
+        double f = 1.0 - std::max(0.0, v.mlane_t - alpha) / kLaneChangeTicks;
+        f = f * f * (3 - 2 * f);
+        return from + (to - from) * f;
+    };
+    const auto lane_of = [&](u32 idx, double off) {
+        const double base = step_offset(v.path[idx]);
+        const bool mw = road_step_motorway(map, v.path[idx]) >= 0;
+        double result = base;
+        // the nearest change ahead and behind within 30 m
+        double d = v.path[idx].len - off;
+        for (u32 k = idx + 1; k < v.path.size() && d < 30000; d += v.path[k++].len)
+            if ((road_step_motorway(map, v.path[k]) >= 0) != mw) {
+                result += (step_offset(v.path[k]) - base) * 0.5 * (1.0 - d / 30000.0);
+                break;
+            }
+        d = off;
+        for (u32 k = idx; k-- > 0 && d < 30000; d += v.path[k].len)
+            if ((road_step_motorway(map, v.path[k]) >= 0) != mw) {
+                result += (step_offset(v.path[k]) - base) * 0.5 * (1.0 - d / 30000.0);
+                break;
+            }
+        return result;
+    };
     const auto at = [&](double back_mm, RoadLanePoint& p) {
         u32 idx = 0;
         double off = 0;
         locate(v, alpha, back_mm, idx, off);
-        road_lane_at(map, terrain, v.path[idx], off, lane, p);
+        road_lane_at(map, terrain, v.path[idx], off, lane_of(idx, off), p);
     };
     const double front = vt != nullptr ? vt->guide_front_mm : 1000;
     const double rear = vt != nullptr && vt->guide_rear_mm > 0 ? vt->guide_rear_mm : len - 1000;
@@ -519,6 +549,12 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
     out.body.forward = fwd;
     out.body.up = up;
     out.curvature = pf.curvature;
+    {
+        u32 fi = 0;
+        double fo = 0;
+        locate(v, alpha, front, fi, fo);
+        out.lane_m = lane_of(fi, fo);
+    }
     out.reversing = pf.reverse;
     // Front wheels: the angle that puts the front axle on the lane's curvature (bicycle model).
     out.steer_rad = std::atan(wheelbase * pf.curvature);

@@ -46,6 +46,9 @@ struct RoadVehicleView {
     // stops (-1: none ahead within 50 m), and how far it has come since it pulled away from one (-1: none within 50 m).
     i32 kerb_ahead_mm = -1;
     i32 kerb_behind_mm = -1;
+    // On a motorway: its lane (0 the outer), the lane it is changing from and the ticks left of the change (of 90).
+    u8 mlane = 0, mlane_from = 0;
+    u16 mlane_t = 0;
 };
 
 // The raw placement of a point of the vehicle: which tile, coming in and going out by which edge,

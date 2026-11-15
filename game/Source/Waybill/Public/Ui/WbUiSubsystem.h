@@ -191,6 +191,12 @@ private:
 	void CopyToolLine(const struct FWbBuildState& St);
 	/** Quality pass: the model is read at most 8 times a second (or at once when dirty); between, only what moves. */
 	void RefreshMoving(const wb::Snapshot& S);
+	/** Night 4: a depot, shipyard, airport or quay just built says what it is for and offers the next step. */
+	void SayWhatWasBuilt();
+	TSet<FString> KnownDepots;
+	TMap<FString, int32> KnownQuays, KnownAirports;
+	bool bKnownBuilt = false;
+	bool bDemandCamSet = false;
 	double ModelReadAt = -100.0;
 	bool bModelDirty = true;
 	const void* LastModelPlaces = nullptr;

@@ -811,8 +811,15 @@ void FWbUi::DrawToasts()
 	}
 }
 
+void FWbUi::SnackDo(const FString& Do)
+{
+	if (Do.StartsWith(TEXT("depot:"))) { SetTool(FString()); Open(TEXT("depot"), Do.Mid(6)); }
+	else if (Do.StartsWith(TEXT("tool:"))) { SetTool(Do.Mid(5)); }
+}
+
 void FWbUi::ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds)
 {
+	Snack.Do.Reset();
 	Snack.bOn = true; Snack.At = Now; Snack.LeaveAt = -1.0; Snack.Seconds = Seconds;
 	WbAudio::Ui(IconKind == 2 ? EWbSound::Confirm : (IconKind == 0 ? EWbSound::Warn : EWbSound::Tick));   // sound
 	Snack.Icon = Icon; Snack.IconKind = IconKind; Snack.Text = Text; Snack.Detail = Detail; Snack.Action = Action; Snack.ActionKey = ActionKey;
@@ -844,7 +851,7 @@ void FWbUi::DrawSnack()
 	if (!Snack.Detail.IsEmpty()) { Tx += RowText(D, Tx, R.Y + 1.0f, 30.0f, Snack.Detail, Fd, P->Text2) + 10.0f; }
 	if (!Snack.Action.IsEmpty())
 	{
-		if (Btn(MakeId(TEXT("snack.action")), FWbRect(Tx, R.Y + 5.0f, BtnW, 22.0f), Snack.Action, nullptr, EWbBtn::Default, nullptr, Snack.ActionKey.IsEmpty() ? nullptr : *Snack.ActionKey, 0)) { Snack.LeaveAt = Now; }
+		if (Btn(MakeId(TEXT("snack.action")), FWbRect(Tx, R.Y + 5.0f, BtnW, 22.0f), Snack.Action, nullptr, Snack.Do.IsEmpty() ? EWbBtn::Default : EWbBtn::Primary, nullptr, Snack.ActionKey.IsEmpty() ? nullptr : *Snack.ActionKey, 0)) { Snack.LeaveAt = Now; if (!Snack.Do.IsEmpty()) { SnackDo(Snack.Do); } }
 	}
 	if (!bCapture && Snack.LeaveAt < 0.0) { D.Fill(FWbRect(R.X + 1.0f, R.B() - 3.0f, (R.W - 2.0f) * FMath::Clamp(1.0f - float(Age / Snack.Seconds), 0.0f, 1.0f), 2.0f), P->Accent); }
 	EndSurface();

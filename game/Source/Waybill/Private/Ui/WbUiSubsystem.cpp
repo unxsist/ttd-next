@@ -1652,6 +1652,13 @@ void UWbUiSubsystem::UpdateDemandLook(float DeltaTime)
 	// The demand overlay is a map mode: the world behind the arcs recedes, half its colour and darker, so the flows
 	// read over any landscape. An unbound post-process volume of the interface's own, eased in and out (0.25 s).
 	const float Want = Ui && Ui->bDemand && !Ui->MenuUp() ? 1.0f : 0.0f;
+	// On a map past 8 km the camera does not fly up over the whole map (streaming a 32 km region from 50 km up froze the
+	// game); the map shows its biggest flows over the view the player has, and the player zooms out as far as they like.
+	if (Want > 0.0f && !bDemandCamSet && WS && FMath::Max(WS->MapSizeM.X, WS->MapSizeM.Y) > 8000.0f && GEngine)
+	{
+		bDemandCamSet = true;
+		GEngine->Exec(GetWorld(), TEXT("wb.Set cam.map_view 0"));
+	}
 	DemandLookW = FMath::FInterpConstantTo(DemandLookW, Want, DeltaTime, 4.0f);
 	if (DemandLookW <= 0.0f && !DemandLook) { return; }
 	UWorld* World = GetWorld();

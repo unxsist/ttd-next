@@ -911,10 +911,10 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// ---- water (docs/core/api.md 22) ----
 		Add(TEXT("water"), TEXT("water.canal"), TEXT("Canal"), TEXT("Drag to dig a canal, straight or with one corner. Ships sail on rivers, canals and the sea."), TEXT("tile"), 450, TEXT("canal"));
 		Add(TEXT("water"), TEXT("water.lock"), TEXT("Lock"), TEXT("Click a canal or river where the land rises: the lock goes through or next to that tile and lifts ships from one level to the next."), TEXT("lock"), 2500, TEXT("canal_lock_b"));
-		Add(TEXT("water"), TEXT("water.quay"), TEXT("Quay"), TEXT("Drag along a shore, 1 to 8 tiles, its front to the water: ships load and unload there. It joins a station within reach, or starts one."), TEXT("quay tile"), 0, TEXT("dock"));
-		Add(TEXT("water"), TEXT("water.shipyard"), TEXT("Shipyard"), TEXT("Click on the shore: the shipyard opens onto the water. Ships are bought there."), TEXT("shipyard"), 0, TEXT("ship_depot"));
+		Add(TEXT("water"), TEXT("water.quay"), TEXT("Quay"), TEXT("Drag along a shore, 1 to 8 tiles, its front to the water: ships stop here to load and unload. It joins a station within reach, or starts one. Ships are bought at a shipyard, not here."), TEXT("quay tile"), 0, TEXT("dock"));
+		Add(TEXT("water"), TEXT("water.shipyard"), TEXT("Shipyard"), TEXT("Click on the shore: ships are bought and kept here and come back for repairs. They load and unload at quays."), TEXT("shipyard"), 0, TEXT("ship_depot"));
 		// ---- air ----
-		Add(TEXT("air"), TEXT("air.airport"), TEXT("Airport"), TEXT("Click on open, level land to build an airport. Planes need room: big maps, long distances."), TEXT("airport"), 0, TEXT("airport"));
+		Add(TEXT("air"), TEXT("air.airport"), TEXT("Airport"), TEXT("Click on open, level land to build an airport. Aircraft are bought at its hangar (click the airport, or press V) and fly between airports."), TEXT("airport"), 0, TEXT("airport"));
 		// ---- in every mode ----
 		Add(TEXT("shared"), TEXT("land"), TEXT("Land"), TEXT("Click a corner of the land to raise or lower it, or draw over the land. Track keeps its level: its banks and cuttings grow."), TEXT("corner-metre"), 150, TEXT("raise_land"));
 		Opt(TEXT("raise_land"), TEXT("Raise"), TEXT("Raise a corner of the land a metre."));
@@ -1989,7 +1989,7 @@ void UWbUiSubsystem::UpdateWorld()
 	const bool bModelDue = Mode != 2 || bModelDirty || NowS - ModelReadAt >= 0.125 || WS->BuiltFor != LastModelPlaces;
 	if (bModelDue)
 	{
-		{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); ApplyLap(TEXT("End")); ++ApplyCalls; } else { ApplyDemo(*S); } }
+		{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); ApplyLap(TEXT("End")); ++ApplyCalls; SayWhatWasBuilt(); } else { ApplyDemo(*S); } }
 		ModelReadAt = NowS; bModelDirty = false; LastModelPlaces = WS->BuiltFor;
 		{ WB_SCOPE(UiThings); UpdateThings(); }
 	}
@@ -1998,6 +1998,57 @@ void UWbUiSubsystem::UpdateWorld()
 		WB_SCOPE(UiMoving);
 		RefreshMoving(*S);
 	}
+}
+
+void UWbUiSubsystem::SayWhatWasBuilt()
+{
+	// A depot, a road depot, a shipyard, an airport or a quay just built says what it is for, and its button takes the
+	// next step (buy a vehicle there). The first reading of a game only notes what stands already.
+	const FWbUiModel& M = Ui->Model;
+	TSet<FString> Depots;
+	TMap<FString, int32> Quays, Airports;
+	for (const FWbVmDepot& Dp : M.Depots) { Depots.Add(Dp.Id); }
+	for (const FWbVmStation& St : M.Stations)
+	{
+		for (const TPair<uint8, int32>& Pt : St.Parts) { if (Pt.Key == 5) { Quays.Add(St.Id, Pt.Value); } else if (Pt.Key == 6) { Airports.Add(St.Id, Pt.Value); } }
+	}
+	if (bKnownBuilt && Ui->bCanSave)
+	{
+		for (const FWbVmStation& St : M.Stations)
+		{
+			const int32* A = Airports.Find(St.Id); const int32* WasA = KnownAirports.Find(St.Id);
+			if (A && (!WasA || *A > *WasA))
+			{
+				const FWbVmDepot* Hangar = M.Depots.FindByPredicate([](const FWbVmDepot& Dp) { return Dp.Mode == 3; });
+				Ui->ShowSnack(TEXT("airport"), 1, WbT(TEXT("Airport built")), WbT(TEXT("Aircraft are bought at its hangar and fly between airports.")), WbT(TEXT("Buy an aircraft")), Ui->KeyText(TEXT("win.trains")), 12.0f);
+				if (Hangar) { Ui->Snack.Do = TEXT("depot:") + Hangar->Id; }
+				break;
+			}
+			const int32* Q = Quays.Find(St.Id); const int32* WasQ = KnownQuays.Find(St.Id);
+			if (Q && (!WasQ || *Q > *WasQ))
+			{
+				const FWbVmDepot* Yard = M.Depots.FindByPredicate([](const FWbVmDepot& Dp) { return Dp.Mode == 2; });
+				Ui->ShowSnack(TEXT("dock"), 1, WbT(TEXT("Quay built")), Yard ? WbT(TEXT("Ships load and unload here. They are bought at your shipyard.")) : WbT(TEXT("Ships load and unload here. Build a shipyard to buy ships.")),
+					Yard ? WbT(TEXT("Buy a ship")) : WbT(TEXT("Build a shipyard")), FString(), 12.0f);
+				Ui->Snack.Do = Yard ? TEXT("depot:") + Yard->Id : FString(TEXT("tool:water.shipyard"));
+				break;
+			}
+		}
+		for (const FWbVmDepot& Dp : M.Depots)
+		{
+			if (KnownDepots.Contains(Dp.Id) || Dp.Mode == 3) { continue; }      // a hangar comes with its airport, said above
+			static const TCHAR* const What[3][3] = {
+				{ TEXT("Depot built"), TEXT("Trains are bought and kept here."), TEXT("Buy a train") },
+				{ TEXT("Road depot built"), TEXT("Buses and lorries are bought and kept here."), TEXT("Buy a bus or lorry") },
+				{ TEXT("Shipyard built"), TEXT("Ships are bought and kept here. They load at quays, not here."), TEXT("Buy a ship") } };
+			const int32 Mo = FMath::Clamp<int32>(Dp.Mode, 0, 2);
+			Ui->ShowSnack(Mo == 2 ? TEXT("ship_depot") : Mo == 1 ? TEXT("road_depot") : TEXT("depot"), 1, WbT(What[Mo][0]), WbT(What[Mo][1]), WbT(What[Mo][2]), Ui->KeyText(TEXT("win.trains")), 12.0f);
+			Ui->Snack.Do = TEXT("depot:") + Dp.Id;
+			break;
+		}
+	}
+	KnownDepots = MoveTemp(Depots); KnownQuays = MoveTemp(Quays); KnownAirports = MoveTemp(Airports);
+	bKnownBuilt = true;
 }
 
 void UWbUiSubsystem::RefreshMoving(const wb::Snapshot& S)

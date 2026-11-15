@@ -228,7 +228,9 @@ struct FWbSettings
 	TMap<FName, FKey> Keys;        // only the keys the player changed
 	// Game
 	int32 AutosaveMonths = 3;      // 0 never
-	int32 LineBuilds = 0;          // quality pass: lines built with the line tools, up to 3: the first-time hints teach until then
+	int32 LineBuilds = 0;
+	int32 Language = -1;           // night 4: index into WbLanguages() (0 English, 1 Dutch); -1: not chosen, the computer's language
+	bool bGuide = true;            // night 4: the first-game guide (guide's WbUiGuide.cpp)          // quality pass: lines built with the line tools, up to 3: the first-time hints teach until then
 	int32 StartSpeed = 1, Units = 0;   // 0 km/h and metres, 1 mph and yards
 	// Audio
 	int32 Master = 100, Music = 100, Effects = 100, Ambience = 100;   // 100: the mix as the sound designer tuned it (docs/audio.md)
@@ -874,7 +876,9 @@ private:
 	// toasts, snack, menu, why
 	struct FToast { double At = 0.0; double LeaveAt = -1.0; float Seconds = 9.0f; };
 	TArray<FToast> Toasts;
-	struct FSnack { bool bOn = false; double At = 0.0, LeaveAt = -1.0; float Seconds = 7.0f; FString Icon, Text, Detail, Action, ActionKey; int32 IconKind = 0; } Snack;
+	struct FSnack { bool bOn = false; double At = 0.0, LeaveAt = -1.0; float Seconds = 7.0f; FString Icon, Text, Detail, Action, ActionKey, Do; int32 IconKind = 0; } Snack;
+	/** Night 4: what a snack's button does: "depot:<id>" opens that depot's window to buy; "tool:<id>" takes a tool. */
+	void SnackDo(const FString& Do);
 	struct FMenu { bool bOn = false; TArray<FString> Items; FWbRect Anchor; double At = 0.0; FString Tag, PickTag, Pick; } Menu;
 	struct FWhy { bool bOn = false; FWbVmWhy Data; FWbRect Anchor; bool bAnchor = false; FVector2f At = FVector2f::ZeroVector; double OpenedAt = 0.0; } Why;
 	struct FLabelHit { uint32 Thing = 0; FWbRect R; };

@@ -7,6 +7,7 @@
 // writes the saved games, makes the counties and their pictures, and drifts the camera.
 #include "Ui/WbUi.h"
 #include "WbLoading.h"
+#include "Ui/WbUiLang.h"
 #include "ImageUtils.h"
 #include "Engine/Texture2D.h"
 #include "WbCommon.h"
@@ -477,6 +478,23 @@ void FWbUi::DrawMainMenu()
 	Arrive(420.0f);
 	HLine(20.0f, H - 41.0f, 359.0f, P->Line);
 	D.TextBox(30.0f, H - 28.0f, 16.0f, Version, FWbFont::W(400, 11.0f), P->Text3);
+	// Night 4: the language at the foot of the first screen, each in its own name, one click (also in Settings).
+	{
+		float Lx = 359.0f + 20.0f;
+		const TArray<TPair<FString, FString>>& Langs = WbLanguages();
+		for (int32 l = Langs.Num() - 1; l >= 0; --l)
+		{
+			const FWbFont Fl = FWbFont::W(WbLanguage() == Langs[l].Key ? 600 : 400, 11.0f);
+			FString Shown;
+			const float Tw = D.TextW(Langs[l].Value, Fl);
+			Lx -= Tw + 12.0f;
+			const FWbRect Lr(Lx, H - 30.0f, Tw + 8.0f, 20.0f);
+			bool bLh = false;
+			Mark(TEXT("lang:") + Langs[l].Key, Lr);
+			if (Click(MakeId(MakeId(TEXT("main.lang")), uint32(l)), Lr, &bLh) && WbLanguage() != Langs[l].Key) { Set.Language = l; SettingsChanged(2); }
+			D.TextBox(Lr.X + 4.0f, Lr.Y + 2.0f, 16.0f, Langs[l].Value, Fl, WbLanguage() == Langs[l].Key ? P->AccentText : bLh ? P->Text : P->Text3);
+		}
+	}
 	D.PopXf();
 	EndSurface();
 	if (Do != 0) { MenuDo(Do); }
@@ -799,6 +817,13 @@ void FWbUi::DrawSettings()
 	}
 	else if (SettingsTab == 2)
 	{
+		// Night 4: the language, first (each language in its own name, so anyone finds theirs).
+		{
+			TArray<FString> LangNames;
+			for (const TPair<FString, FString>& Lg : WbLanguages()) { LangNames.Add(Lg.Value); }
+			int32 LangAt = Set.Language >= 0 ? Set.Language : (WbLanguage() == TEXT("nl") ? 1 : 0);
+			if (SegRow(TEXT("set.lang"), TEXT("Language"), nullptr, LangNames, LangAt, false)) { Set.Language = LangAt; bChanged = true; }
+		}
 		// The size changes when the slider is let go: an interface that resizes under the hand cannot be dragged.
 		int32 Shown = ScaleDrag >= 0 ? ScaleDrag : Set.ScalePct;
 		if (SliderRow(TEXT("set.scale"), TEXT("Interface size"), TEXT("From 75% to 150%. 100% is tuned for a 1440p monitor."), Shown, 75, 150, 5, TEXT("%"))) { ScaleDrag = Shown; }
@@ -882,6 +907,7 @@ void FWbUi::DrawSettings()
 		if (SelectRow(TEXT("set.autosave"), TEXT("Save automatically"), TEXT("Autosaves are kept apart from your own saves; the last three stay."), AutoNames, AutoAt)) { Set.AutosaveMonths = Autos[AutoAt]; bChanged = true; }
 		static const TArray<FString> Speeds = { TEXT("Paused"), TEXT("Normal"), TEXT("Fast") };
 		bChanged |= SegRow(TEXT("set.startspeed"), TEXT("Speed when a game opens"), nullptr, Speeds, Set.StartSpeed, true);
+		bChanged |= SwitchRow(TEXT("set.guide"), TEXT("Guide"), TEXT("Shows the next step while you learn the game."), Set.bGuide);
 		static const TArray<FString> UnitNames = { TEXT("km/h, metres"), TEXT("mph, yards") };
 		bChanged |= SegRow(TEXT("set.units"), TEXT("Speeds and distances"), nullptr, UnitNames, Set.Units, true);
 	}

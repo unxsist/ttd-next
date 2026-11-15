@@ -3,6 +3,7 @@
 // Marlvale or from a county made from a seed; the world under the main menu and its drifting camera.
 #include "Ui/WbUiSubsystem.h"
 #include "WbLoading.h"
+#include "Ui/WbUiLang.h"
 #if __has_include("WbRegionMaker.h")
 #include "WbRegionMaker.h"      // perf-cpu: the region made for any year on its own thread
 #define WB_UI_REGION_MAKER 1
@@ -130,10 +131,10 @@ namespace
 		{ TEXT("panSpeed"), &FWbSettings::PanPct }, { TEXT("turnSpeed"), &FWbSettings::TurnPct }, { TEXT("zoomSpeed"), &FWbSettings::ZoomPct },
 		{ TEXT("autosaveMonths"), &FWbSettings::AutosaveMonths }, { TEXT("startSpeed"), &FWbSettings::StartSpeed }, { TEXT("units"), &FWbSettings::Units },
 		{ TEXT("master"), &FWbSettings::Master }, { TEXT("music"), &FWbSettings::Music }, { TEXT("effects"), &FWbSettings::Effects }, { TEXT("ambience"), &FWbSettings::Ambience },
-		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds } };
+		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds }, { TEXT("language"), &FWbSettings::Language } };
 	const FBoolField BoolFields[] = {
 		{ TEXT("vsync"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
-		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh } };
+		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh }, { TEXT("guide"), &FWbSettings::bGuide } };
 
 	bool ReadSettings(FWbSettings& S)
 	{
@@ -432,7 +433,15 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 		SetTune(TEXT("life.shadows"), Li == 0 ? 0.0f : TuneBase(TEXT("life.shadows"), 1.0f));
 		UE_LOG(LogWb, Display, TEXT("LogWb: interface: graphics: shadows %d, light %d, cover %d (density %.2f), life %d, edges %d, distance %d"), S.Shadows, S.Gi, S.Cover, FWbTune::Get().F(TEXT("cover.density"), 1.0f), S.Life, S.Aa, S.ViewDist);
 	}
-	if (Tab == -1 || Tab == 2) { Ui->ApplyInterfaceSettings(); }
+	if (Tab == -1 || Tab == 2)
+	{
+		// Night 4: the language. Not chosen yet: the computer's (Dutch on a Dutch Windows), English otherwise.
+		int32 Lang = S.Language;
+		if (Lang < 0) { Lang = FPlatformMisc::GetDefaultLocale().StartsWith(TEXT("nl")) ? 1 : 0; }
+		const TArray<TPair<FString, FString>>& Langs = WbLanguages();
+		WbSetLanguage(Langs.IsValidIndex(Lang) ? Langs[Lang].Key : FString(TEXT("en")));
+		Ui->ApplyInterfaceSettings();
+	}
 	if (Tab == -1 || Tab == 3)
 	{
 		// The camera reads its speeds every frame.

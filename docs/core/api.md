@@ -2607,3 +2607,85 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 - The 4 km maps' industries stand away from the water: the pilot finds no ship line there.
 - A road bridge built at +1 m over a river closes it to boats (canal boats need 2 m): core 1's
   decks have no ramps yet.
+
+## 23. Building over relief (quality pass, `build-core`)
+
+Spec: `docs/mechanics/19-building-over-relief.md`. The promise: `tool::drag_track` from A to B over
+any land returns a line that can be built, its structures chosen by the tool and named in the plan.
+Height alone is never a refusal. Status is given per item below; everything not marked is on main.
+
+### 23.1 Drag options
+
+```cpp
+tool::DragOptions opt;
+opt.start_level = -1;        // metres; -1: the track at the start node, else the ground there
+opt.end_level = -1;          // metres; -1: the track at the end node, else wherever is cheapest
+opt.grade_tiles = 1;         // the steepest gradient: at least this many tiles of route per metre of climb
+                             // (1 = 1 in 8, 12.5 %, the steepest track allows; 2 = 1 in 16; 4 = 1 in 32)
+opt.force.push_back({x0, y0, x1, y1, tool::Force::Bridge});   // route tiles in this rectangle are a bridge
+                             // (Force::Tunnel, Force::Ground: banks and cuttings only, no structure)
+Command c = tool::drag_track(map, content, a, b, opt, &reached);
+```
+
+- **Never empty for height.** When the ends are further apart in height than the route can climb at
+  the gradient, the line climbs as far as it can and the plan carries `Err::ClimbTooSteep` on its last
+  item (n1: the metres between the ends; n2: the most this route can climb). Empty commands remain
+  only for no route at all (a start or end off the map, a route over 1,024 pieces).
+- **Bridges** now also cross a road or railway the line cannot cross on the level (6 m of headroom
+  over a road, 7 m over track); **tunnels** also pass under roads, track, buildings and water with
+  7 m of cover. The plan refuses a deck less than 6 m over a road (`Err::NoClearance`) and a bore
+  with less than 7 m under a road, a building or water (`Err::NoCover`), also for commands that do
+  not come from the tool.
+- **Diagonals over water, valleys and ridges.** Bridges and tunnels are straight; where a diagonal
+  run needs one, the tool bends the route to cross on a straight, as near the drawn line as it can
+  (spec 19, 4.2). `reached` is still where the pointer is. The ghost simply shows the route.
+
+### 23.2 The plan's parts and side profile
+
+For a `LayTrack` whose items run end to end (every drag), `Plan` also has:
+
+```cpp
+for (const PlanPart& part : plan.parts) { ... }      // the line from start to end, in order
+for (const ProfilePoint& pt : plan.profile) { ... }  // one point per node: items + 1
+```
+
+| `PlanPart` | |
+|---|---|
+| `kind` | `PartKind::Ground` (within 1 m of the land), `Embankment`, `Cutting`, `Bridge`, `Tunnel`, `Crossing` (a level crossing), `Site` (a levelled station or depot site) |
+| `first_item`, `last_item` | indices into `Plan::items` (inclusive) |
+| `tiles`, `length_m` | its size |
+| `extent_m` | tallest bank, deepest cutting, tallest pier (bridge) or deepest cover over the floor (tunnel), metres |
+| `cost` | its items' price (as scaled in the plan) |
+| `bridge_kind` | for a bridge: index into `Content::bridges` (its `name` and `top_speed_mm_s` for the label) |
+| `bad` | one of its items is refused: draw the label red |
+
+| `ProfilePoint` | |
+|---|---|
+| `dist_mm` | along the track from the start node |
+| `ground_mm` | the land at that node (mean of the two corners of that tile edge) |
+| `water_mm` | the water surface there, or `kNoWaterMm` |
+| `track_mm` | the rail base height at the node |
+| `layer` | the layer of the piece that leads to this node (the first point: of the first piece) |
+| `bad` | the piece leading here is refused |
+
+Suggested strip text from a part: "Embankment, 12 tiles, up to 3 m: ¤1,840", "Masonry arches, 9 tiles,
+14 m tall: ¤18,600", "Tunnel, 23 tiles: ¤25,800". `why_problem` for each problem as before.
+
+### 23.3 Stations and depots on a slope
+
+`tool::platform` and `tool::depot` pick the flat level that moves the least earth over the whole
+site (or the level of track already at its ends). The plan prices the earthworks (`cost_earth`,
+`d[4]` per item, a `Site` part). More than 9 m of relief along the site is refused at the worst
+tile with the numbers.
+
+### 23.4 Sentences with the place
+
+`std::string why_problem(const Snapshot& s, const PlanProblem& p)` (`wb/present/why.h`): the same
+sentence as `why_problem(p)` with the place first ("Near Highmarsh: ..."), and for a building the
+town's name.
+
+### 23.5 Speed
+
+`build/core/wb_drag_probe --state region.wbsave --drags 600` drags between random points of a
+map and prints how many plans are buildable, why the others are not, and the time of
+`drag_track` and `plan`. Measured figures are below as each piece lands.

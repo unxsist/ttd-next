@@ -325,6 +325,36 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 	if (Stand.Xf.Num() > 0 && !Stand.Component.IsValid()) { Stand.Component = MakeStandIns(Owner, FLinearColor(0.10f, 0.11f, 0.13f)); }
 	Flush(Stand, 0);
 	BuildFoam(Ships, GameSeconds);
+	// The waves in the water itself (M_Water, wb_ground.py "ships"): the four moving hulls nearest the camera.
+	if (const AWbTerrain* Terrain = AWbTerrain::Get(Owner))
+	{
+		if (UMaterialInstanceDynamic* Water = Terrain->GetWaterMaterial())
+		{
+			TArray<const FWbShipView*> Near;
+			for (const FWbShipView& S : Ships) { if (S.bVisible && FMath::Abs(S.Speed) > 0.2) { Near.Add(&S); } }
+			Near.Sort([&CameraMap](const FWbShipView& A, const FWbShipView& B) { return FVector2D::DistSquared(A.Pos, FVector2D(CameraMap)) < FVector2D::DistSquared(B.Pos, FVector2D(CameraMap)); });
+			FLinearColor Speeds(0, 0, 0, 0), Lengths(0, 0, 0, 0);
+			static const FName Names[4] = { TEXT("ShipP0"), TEXT("ShipP1"), TEXT("ShipP2"), TEXT("ShipP3") };
+			for (int32 i = 0; i < 4; ++i)
+			{
+				FLinearColor P(0, 0, 1, 0);
+				if (Near.IsValidIndex(i))
+				{
+					const FWbShipView& S = *Near[i];
+					const FHistory* H = Histories.Find(S.Id);
+					const double L = H ? H->Length : S.Length;
+					const FVector2D Dir = S.Speed >= 0.0 ? S.Dir : -S.Dir;
+					const FVector2D Bow = S.Pos + Dir * (L * 0.5) + FVector2D(Origin.X, Origin.Y);
+					P = FLinearColor(float(Bow.X), float(Bow.Y), float(Dir.X), float(Dir.Y));
+					Speeds.Component(i) = float(FMath::Abs(S.Speed));
+					Lengths.Component(i) = float(L);
+				}
+				Water->SetVectorParameterValue(Names[i], P);
+			}
+			Water->SetVectorParameterValue(TEXT("ShipS"), Speeds);
+			Water->SetVectorParameterValue(TEXT("ShipL"), Lengths);
+		}
+	}
 }
 
 void FWbShips::BuildFoam(const TArray<FWbShipView>& Ships, double Now)

@@ -7,10 +7,12 @@
 #include "Ui/WbUiWorldState.h"
 #include "WbCamera.h"
 #include "WbBuild.h"
+#include "Ui/WbUiEvents.h"
 #include "WbCommon.h"
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
 #include "wb/balance.h"
+#include "wb/road.h"
 #include "wb/track.h"
 #include "wb/world.h"
 
@@ -51,6 +53,17 @@ namespace
 				for (TPair<uint8, int32>& Have : Out) { if (Have.Key == K) { ++Have.Value; bSeen = true; } }
 				if (!bSeen) { Out.Add(TPair<uint8, int32>(K, 1)); }
 			}
+		}
+	}
+	// ui (night 3): the buy command of a depot's mode (an airport's "depot" is its station).
+	wb::Command WbUiBuyCommand(uint8 Mode, wb::u32 Line, wb::u32 Depot)
+	{
+		switch (Mode)
+		{
+		case 1: return wb::cmd::buy_road_vehicle(Line, Depot);
+		case 2: return wb::cmd::buy_ship(Line, Depot);
+		case 3: return wb::cmd::buy_aircraft(Line, Depot);
+		default: return wb::cmd::buy_train(Line, Depot);
 		}
 	}
 	template <typename TB> bool WbUiWorldUndo(TB* Build)
@@ -455,6 +468,21 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		FWbUiPlace Place;
 		Place.Thing = Thing; Place.Type = 4; Place.Key = Vm.Id; Place.Name = Vm.Name; Place.Anchor = Vm.Anchor; Place.MapPos = Vm.MapPos;
 		WS->Places.Add(Place);
+	}
+	// Night 3: an airport sells aircraft into its hangar (cmd::buy_aircraft(line, station)): the air mode's "depot" is the
+	// airport's station.
+	for (const wb::present::AirportView& Av : S.airports)
+	{
+		FWbVmDepot Vm;
+		Vm.Id = FString::Printf(TEXT("a%u"), Av.station);
+		Vm.SimId = Av.station;
+		Vm.Mode = 3;
+		Vm.Name = TEXT("Airport");
+		for (const wb::StationView& Sv : Ms.stations) { if (Sv.id == Av.station) { Vm.Name = Str(Sv.name) + TEXT(" airport"); } }
+		const FVector2D Pos((Av.x0 + Av.w * 0.5) * 8.0, (Av.y0 + Av.h * 0.5) * 8.0);
+		Vm.Anchor = Wb::ToUE(Pos.X, Pos.Y, Ground(Pos.X, Pos.Y) + 4.0);
+		Vm.MapPos = FVector2f(float(Pos.X), float(Pos.Y));
+		M.Depots.Add(Vm);
 	}
 
 	// ---- industries (slice 2): where they stand, their names; what they make comes with every snapshot ----
@@ -976,6 +1004,18 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 	}
 
+	// ---- night 3: the first passengers or goods from one place to another arrive: a line of news ----
+	{
+		TArray<WbUiEvents::FEvent> News;
+		WbUiEvents::DrainNews(News);
+		for (const WbUiEvents::FEvent& Ne : News)
+		{
+			wb::Event Ev;
+			Ev.type = wb::EventType::FirstArrival; Ev.a = Ne.A; Ev.b = Ne.B; Ev.c = Ne.C; Ev.d = Ne.D; Ev.value = Ne.Value;
+			const FString Line = Str(FWbUiSimHost::NewsFirstArrival(S, Ev));
+			if (!Line.IsEmpty()) { Ui->ShowSnack(TEXT("transfer"), 2, Line, FString(), FString(), FString(), 6.0f); }
+		}
+	}
 	// ---- night 3: demand between places (docs/core/api.md 19.3), for the overlay and the town window, every 2 s ----
 	if (!S.flows.empty() && Content && FPlatformTime::Seconds() - FlowsReadAt > 2.0)
 	{
@@ -991,6 +1031,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		Ui->Flows.Reset();
 		for (const wb::FlowView& F : S.flows)
 		{
+			if (F.from == F.to || F.potential == 0) { continue; }      // trips within a town, and mail (it has no potential)
 			FWbVmFlow V;
 			if (!At(F.from, V.A) || !At(F.to, V.B)) { continue; }
 			V.From = Key(F.from); V.To = Key(F.to);
@@ -1402,13 +1443,13 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 		{
 			WS->BuyWhenReady.bOn = false;
 			const FWbVmDepot* WhereDp = M.Depots.FindByPredicate([&](const FWbVmDepot& Dx) { return Dx.SimId == WS->BuyWhenReady.Depot; });
-			wb::Command Buy = WhereDp && WhereDp->Mode == 2 ? wb::cmd::buy_ship(Line->SimId, WS->BuyWhenReady.Depot) : wb::cmd::buy_train(Line->SimId, WS->BuyWhenReady.Depot);
+			wb::Command Buy = WbUiBuyCommand(WhereDp ? WhereDp->Mode : 0, Line->SimId, WS->BuyWhenReady.Depot);
 			Buy.company = WS->Company;
 			const wb::Plan Plan = Sim->Plan(Buy);
 			if (Plan.ok())
 			{
 				Sim->Submit(Buy);
-				Ui->ShowSnack(TEXT("check"), 2, FString(WhereDp && WhereDp->Mode == 2 ? TEXT("Ship bought for ") : TEXT("Train bought for ")) + Line->Name, TEXT("\u2212") + WbFmt::Money(Plan.cost), FString(), FString(), 5.0f);
+				Ui->ShowSnack(TEXT("check"), 2, FString(!WhereDp || WhereDp->Mode == 0 ? TEXT("Train bought for ") : WhereDp->Mode == 1 ? TEXT("Bought for ") : WhereDp->Mode == 2 ? TEXT("Ship bought for ") : TEXT("Aircraft bought for ")) + Line->Name, TEXT("\u2212") + WbFmt::Money(Plan.cost), FString(), FString(), 5.0f);
 			}
 			else
 			{
@@ -1475,11 +1516,10 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		for (int32 Type : Action.List) { if (const FWbVmStock* St = M.StockOf(Type)) { bEngine |= St->bCanLead; Price += St->Price; } }
 		if (Action.List.Num() == 0) { OutProblem = Depot->Mode != 0 ? FString(TEXT("Choose one above first.")) : FString(TEXT("Put a train together first: an engine and something for it to pull.")); return false; }
 		if (!bEngine) { OutProblem = TEXT("The train has no engine."); return false; }
-		if (Depot->Mode == 1 || Depot->Mode == 3) { OutProblem = TEXT("Not available yet."); return false; }
 		if (M.Company.bMoneyKnown && Price > M.Company.Balance) { OutProblem = FString::Printf(TEXT("This train costs %s and the company has %s."), *WbFmt::Money(Price), *WbFmt::Money(M.Company.Balance)); return false; }
 		// The game must be able to buy at all before a line is made for the train.
 		{
-			wb::Command Probe = Depot->Mode == 2 ? wb::cmd::buy_ship(wb::kNoId, Depot->SimId) : wb::cmd::buy_train(wb::kNoId, Depot->SimId);
+			wb::Command Probe = WbUiBuyCommand(Depot->Mode, wb::kNoId, Depot->SimId);
 			Probe.company = WS->Company;
 			if (Sim->Plan(Probe).first_error() == wb::Err::NotImplemented) { OutProblem = TEXT("The game cannot buy trains yet."); return false; }
 		}
@@ -1492,12 +1532,12 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 			for (int32 Type : Action.List) { Types.push_back(Type); }
 			if (!Do(wb::cmd::line_set_consist(Line->SimId, Types))) { return false; }
 			// The design changes on the simulation's next tick; the train is bought right behind it.
-			wb::Command Buy = Depot->Mode == 2 ? wb::cmd::buy_ship(Line->SimId, Depot->SimId) : wb::cmd::buy_train(Line->SimId, Depot->SimId);
+			wb::Command Buy = WbUiBuyCommand(Depot->Mode, Line->SimId, Depot->SimId);
 			Buy.company = WS->Company;
 			Sim->Submit(Buy);
 			return true;
 		}
-		return Do(Depot->Mode == 2 ? wb::cmd::buy_ship(Line->SimId, Depot->SimId) : wb::cmd::buy_train(Line->SimId, Depot->SimId));
+		return Do(WbUiBuyCommand(Depot->Mode, Line->SimId, Depot->SimId));
 	}
 	case EWbAct::CreateLine: return NewLine(TArray<int32>(), wb::kNoId, Action.Text);
 	case EWbAct::LineAddStop:

@@ -535,6 +535,7 @@ public:
 	bool bHintDismissed = false;
 	// The demand overlay (night 3): flows between places, served and unserved, anchored to the world; N toggles it.
 	bool bDemand = false;
+	bool bDemandFreight = false;        // the overlay shows people (passengers), or freight
 	TArray<FWbVmFlow> Flows;
 	bool bFlowsReal = false;            // from the simulation (Snapshot::flows); else the interface's stand-in reading
 	double FlowsAt = -100.0;

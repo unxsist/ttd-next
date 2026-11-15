@@ -1482,7 +1482,7 @@ float FWbUi::BuildTown(FWbWindow& Win, float X, float Y0, float Wd)
 			// many would travel, and how many your lines carried; the dot is the demand overlay's colour for it.
 			if (Now - FlowsAt > 2.0) { RefreshDemandStandIn(); FlowsAt = Now; }
 			TArray<const FWbVmFlow*> Mine;
-			for (const FWbVmFlow& F : Flows) { if (F.From == T->Id) { Mine.Add(&F); } }
+			for (const FWbVmFlow& F : Flows) { if (F.From == T->Id && F.Cargo == TEXT("passengers")) { Mine.Add(&F); } }
 			Mine.Sort([](const FWbVmFlow& A, const FWbVmFlow& B) { return A.Potential > B.Potential; });
 			if (Mine.Num() > 0)
 			{

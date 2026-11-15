@@ -12,4 +12,6 @@ namespace WbUiEvents
 	struct FEvent { uint8 Type = 0; uint32 A = 0, B = 0, C = 0, D = 0; int64 Value = 0; };
 	/** Everything pushed since the last call. */
 	WAYBILL_API void Drain(TArray<FEvent>& Out);
+	/** The first arrivals since the last call (FirstArrival, 81): the subsystem words them with the snapshot. */
+	WAYBILL_API void DrainNews(TArray<FEvent>& Out);
 }

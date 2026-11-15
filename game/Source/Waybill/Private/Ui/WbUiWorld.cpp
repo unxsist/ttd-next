@@ -472,6 +472,7 @@ void FWbUi::DrawDemand()
 	for (int32 f = 0; f < Flows.Num(); ++f)
 	{
 		const FWbVmFlow& Fl = Flows[f];
+		if ((Fl.Cargo == TEXT("passengers")) == bDemandFreight) { continue; }      // people, or freight: one at a time
 		const FVector Ab = Fl.B - Fl.A;
 		const double Len = Ab.Size2D();
 		if (Len < 1.0) { continue; }
@@ -556,6 +557,7 @@ void FWbUi::DrawDemand()
 		TArray<FVector> Seen;
 		for (const FWbVmFlow& Fl : Flows)
 		{
+			if ((Fl.Cargo == TEXT("passengers")) == bDemandFreight) { continue; }
 			for (const FVector& Pw : { Fl.A, Fl.B })
 			{
 				bool bDone = false;
@@ -595,7 +597,7 @@ void FWbUi::DrawDemand()
 	// The legend, quiet, under the top bar on the left: what the three kinds of arc mean, and the key that hides them.
 	{
 		const FWbFont F6 = FWbFont::W(600, 11.0f), F4 = FWbFont::W(400, 11.0f);
-		const FWbRect R(12.0f, 44.0f, 214.0f, 92.0f);
+		const FWbRect R(12.0f, 44.0f, 214.0f, 120.0f);
 		BeginSurface(MakeId(TEXT("demand.legend")), R);
 		Pane(R);
 		Ico(TEXT("demand"), R.X + 10.0f, R.Y + 8.0f, 16.0f, P->Text);
@@ -609,21 +611,39 @@ void FWbUi::DrawDemand()
 			else { D.Lines({ { R.X + 10.0f, Y + 9.0f }, { R.X + 30.0f, Y + 9.0f } }, Rows[r].C, 3.0f); }
 			D.TextBox(R.X + 40.0f, Y, 18.0f, Rows[r].Name, F4, P->Text2);
 		}
+		// People or freight: one at a time, so neither drowns the other.
+		const TCHAR* const Kinds[2] = { TEXT("People"), TEXT("Freight") };
+		float Cx = R.X + 10.0f;
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const float Cw = D.TextW(Kinds[k], F6) + 18.0f;
+			const FWbRect C(Cx, R.B() - 28.0f, Cw, 20.0f);
+			const uint32 Id = MakeId(MakeId(TEXT("demand.kind")), uint32(k));
+			bool bHover = false;
+			const bool bOn = (k == 1) == bDemandFreight;
+			if (Click(Id, C, &bHover)) { bDemandFreight = k == 1; }
+			Mark(FString(TEXT("demand:")) + Kinds[k], C);
+			D.Fill(C, bOn ? P->Select : bHover ? P->Hover : P->Raise, 10.0f);
+			D.TextBox(C.X, C.Y, 20.0f, Kinds[k], F6, bOn ? P->AccentText : P->Text2, C.W, 0.5f);
+			Cx += Cw + 6.0f;
+		}
 		EndSurface();
 	}
 }
 
 namespace WbUiEvents
 {
-	namespace { TArray<FEvent>& Queue() { static TArray<FEvent> Q; return Q; } }
+	namespace { TArray<FEvent>& Queue() { static TArray<FEvent> Q; return Q; } TArray<FEvent>& NewsQueue() { static TArray<FEvent> Q; return Q; } }
 	void Push(uint8 Type, uint32 A, uint32 B, uint32 C, uint32 D, int64 Value)
 	{
-		// Only what the interface answers: money at a station (CargoDelivered 6, CargoTransferred 80).
+		// Only what the interface answers: money at a station (CargoDelivered 6, CargoTransferred 80), first arrivals (81).
+		if (Type == 81) { if (NewsQueue().Num() < 32) { NewsQueue().Add(FEvent{ Type, A, B, C, D, Value }); } return; }
 		if (Type != 6 && Type != 80) { return; }
 		TArray<FEvent>& Q = Queue();
 		if (Q.Num() < 256) { Q.Add(FEvent{ Type, A, B, C, D, Value }); }
 	}
 	void Drain(TArray<FEvent>& Out) { Out = MoveTemp(Queue()); Queue().Reset(); }
+	void DrainNews(TArray<FEvent>& Out) { Out = MoveTemp(NewsQueue()); NewsQueue().Reset(); }
 }
 
 void FWbUi::DrawPops()

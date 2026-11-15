@@ -62,6 +62,8 @@ public:
 	static std::string WhyFlow(const wb::Snapshot& S, const wb::FlowView& F);
 	static std::string WhyWaiting(const wb::Snapshot& S, wb::u32 StationId, wb::u8 Cargo, const wb::WaitingGroup& G);
 	static bool PlaceCentre(const wb::Snapshot& S, wb::PlaceRef P, double& OutX, double& OutY);
+	/** The news line of a first arrival (event FirstArrival, 81). */
+	static std::string NewsFirstArrival(const wb::Snapshot& S, const wb::Event& E);
 	/**
 	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
 	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.

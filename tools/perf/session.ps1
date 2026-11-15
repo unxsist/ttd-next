@@ -105,5 +105,8 @@ finally {
   if ($had.ui) { Copy-Item (Join-Path $aside "settings.json.orig") $ui -Force } else { Remove-Item $ui -ErrorAction SilentlyContinue }
   if ($had.uis) { Copy-Item (Join-Path $aside "settings.script.json.orig") $uis -Force } else { Remove-Item $uis -ErrorAction SilentlyContinue }
   Log "settings put back"
+  # the gate's player lock goes with the measurement, whatever happened to the gate on the small machine
+  $pl = "C:\ttd\locks\player.lock"
+  if ((Test-Path $pl) -and ((Get-Content $pl -Raw) -match "^perf ")) { Remove-Item $pl -ErrorAction SilentlyContinue; Log "player.lock removed" }
   "done $(Get-Date -Format HH:mm:ss)" | Out-File "$out\done.txt" -Encoding ascii
 }

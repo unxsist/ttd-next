@@ -16,11 +16,11 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 label="${1:?label}"; shift
-game="C:/Games/WaybillPerf"; scenes=""; paths=""; res=3440x1440; vsync=0; csv=0; trace=0; settings=""; extra=""; tune=""
+game="C:/Games/WaybillPerf"; scenes=""; paths=""; res=3440x1440; vsync=0; csv=0; trace=0; settings=""; extra=""; tune=""; ab=""; secs_each=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --game) game="$2"; shift ;; --scenes) scenes="$2"; shift ;; --paths) paths="$2"; shift ;; --res) res="$2"; shift ;;
-    --vsync) vsync=1 ;; --csv) csv=1 ;; --trace) trace=1 ;; --settings) settings="$2"; shift ;; --tune) tune="$2"; shift ;; --extra) extra="$2"; shift ;;
+    --vsync) vsync=1 ;; --csv) csv=1 ;; --trace) trace=1 ;; --settings) settings="$2"; shift ;; --tune) tune="$2"; shift ;; --ab) ab="$2"; shift ;; --seconds) secs_each="$2"; shift ;; --extra) extra="$2"; shift ;;
     *) echo "unknown option $1"; exit 2 ;;
   esac; shift
 done
@@ -41,9 +41,9 @@ trap cleanup EXIT INT TERM
 # Quiet: other processes' video memory (Blender jobs waiting at the GPU lock keep theirs), excluding the desktop and
 # SignalRGB (part of the player's own setup). Prints "<MB> <names>".
 others() { ps_ '$c = (Get-Counter "\GPU Process Memory(*)\Dedicated Usage" -ErrorAction SilentlyContinue).CounterSamples; $mb = 0; $n = @(); foreach ($s in $c) { if ($s.CookedValue -gt 100MB -and $s.InstanceName -match "pid_(\d+)") { $p = Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue; if ($p -and ($p.ProcessName -match "^(blender|UnrealEditor.*|ffmpeg)$" -or ($s.CookedValue -gt 500MB -and $p.ProcessName -notmatch "^(dwm|SignalRgb|Waybill.*|explorer)$"))) { $mb += $s.CookedValue / 1MB; $n += $p.ProcessName } } }; "{0:F0} {1}" -f $mb, ($n -join ",")' | tr -d '\r' | tail -1; }
-quiet_wait() {   # up to QUIET_MIN minutes (default 20) for others to hold under 1 GB of video memory
-  local o; for i in $(seq 1 $(( ${QUIET_MIN:-20} * 2 ))); do
-    o=$(others); [[ ${o%% *} -lt 1024 ]] 2>/dev/null && { echo "$o"; return 0; }
+quiet_wait() {   # up to QUIET_MIN minutes (default 3) for others to hold under QUIET_MB (default 2048) of video memory
+  local o; for i in $(seq 1 $(( ${QUIET_MIN:-3} * 2 ))); do
+    o=$(others); [[ ${o%% *} -lt ${QUIET_MB:-2048} ]] 2>/dev/null && { echo "$o"; return 0; }
     (( i == 1 )) && echo "  waiting for the card to be clear: others hold $o MB" >&2
     sleep 30
   done; echo "$o"; return 1
@@ -61,14 +61,16 @@ for row in "${rows[@]}"; do
   scp -q "$here/session.ps1" "$root/tools/mem/mem_watch.ps1" "buildpc:$rf/"
   case "$kind" in
     paths)
-      python3 "$here/paths.py" "$here/$targets" "$tmp/$name.shots.txt" "$paths" | sed 's/^/  /'
+      python3 "$here/paths.py" "$here/$targets" "$tmp/$name.shots.txt" "$paths" ${ab:+--ab "$ab"} ${secs_each:+--seconds "$secs_each"} | sed 's/^/  /'
       secs=$(python3 -c "import sys; print(int(round(sum(float(l.split('dur=')[1].split()[0]) for l in open(sys.argv[1]) if l.startswith('shot ')))))" "$tmp/$name.shots.txt")
       scp -q "$tmp/$name.shots.txt" "buildpc:$rf/shots.txt"
-      args="$args -Shots '$r\\shots.txt' -Seconds $secs -TimeoutSec $((secs + 600))" ;;
+      # the whole run must fit the 15-minute hold: quiet wait (3 min at most), load (about 2), the paths, the exit
+      if (( secs > 540 )); then echo "$name: $secs s of paths does not fit a 15-minute hold (540 s at most); fewer paths or --seconds"; continue; fi
+      args="$args -Shots '$r\\shots.txt' -Seconds $secs -TimeoutSec $((secs + 210))" ;;
     plane)
       printf '%s\n' "# perf gate: the camera follows the first aircraft" "capture off" "mode real" "waitfor ingame" "wait 600" "perf plane_1 30" "quit" > "$tmp/$name.script.txt"
       scp -q "$tmp/$name.script.txt" "buildpc:$rf/script.txt"
-      args="$args -Script '$r\\script.txt' -TimeoutSec 600 -Extra '-modesfollow=air:600'" ;;
+      args="$args -Script '$r\\script.txt' -TimeoutSec 420 -Extra '-modesfollow=air:600'" ;;
     *) echo "$name: kind $kind is not run by this script yet"; continue ;;
   esac
   [[ $csv == 1 ]] && args="$args -Csv"
@@ -84,7 +86,7 @@ for row in "${rows[@]}"; do
   q=$(quiet_wait) && noise="" || noise="NOT QUIET: other processes held ${q%% *} MB of video memory (${q#* })"
   echo "[$(date +%H:%M:%S)] $name: running${noise:+ ($noise)}"
   ssh_ "schtasks /create /tn WbPerf_$label /tr \"powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $r\\run.ps1\" /sc once /st 23:59 /ru %USERNAME% /it /rl highest /f && schtasks /run /tn WbPerf_$label" >/dev/null 2>&1
-  for i in $(seq 1 180); do
+  for i in $(seq 1 130); do      # 13 minutes at most: the session kills a game past its timeout and still puts everything back
     sleep 6
     ssh_ "if exist $r\\done.txt echo DONE" 2>/dev/null | grep -q DONE && break
   done

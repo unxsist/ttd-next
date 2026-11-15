@@ -7,6 +7,8 @@
 #include "WbLand.h"
 #include "WbSimBridge.h"
 #include "Async/Future.h"
+#include "MeshDescription.h"
+#include <atomic>
 #include "WbTerrain.generated.h"
 
 class UStaticMeshComponent;
@@ -106,6 +108,7 @@ public:
 	void StartTerraformTest(int32 Steps) { TestSteps = Steps; TestFrame = 0; TestMs.Reset(); TestPending = 0; }
 
 	virtual void Tick(float DeltaTime) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	struct FChunk
@@ -153,6 +156,20 @@ private:
 	void FinishChunk(FChunk& Chunk, const TArray<struct FWbMeshVertex>& Vertices, const TArray<uint32>& Indices);
 	void AttachChunkMesh(FChunk& Chunk, class UStaticMesh* Mesh);
 	double FinishMsAvg = 4.0;
+	/** A chunk being made off the game thread (StreamChunks). */
+	struct FChunkJob
+	{
+		uint64 Key = 0;
+		FChunk Chunk;
+		FMeshDescription Desc;
+		FBox3f Bounds = FBox3f(ForceInit);
+		double Ms = 0.0;
+		uint32 Rev = 0;
+		std::atomic<bool> bDone { false };
+	};
+	TArray<TSharedPtr<FChunkJob, ESPMode::ThreadSafe>> Jobs;
+	uint32 LandRev = 0;
+	void WaitChunkJobs();
 	void BuildKindMap();
 	void UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY);
 	FColor KindTexel(double X, double Y, FColor& OutParcel) const;

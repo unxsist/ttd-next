@@ -187,6 +187,50 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 	Missing.Sort([](const TPair<double, uint64>& A, const TPair<double, uint64>& B) { return A.Key < B.Key; });
 	int32 Built = 0;
 	int32 Next = 0;
+	const bool bSync = MinBuilds > 1000;   // the first build of a map: everything at once, here
+	if (!bSync)
+	{
+		// big maps and memory: the geometry and the mesh description of a chunk are made by jobs on the worker threads
+		// while the game goes on; here only finished jobs are made into meshes, inside the frame's budget.
+		for (int32 J = 0; J < Jobs.Num();)
+		{
+			if (!Jobs[J]->bDone.load()) { ++J; continue; }
+			if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
+			const TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = Jobs[J];
+			Jobs.RemoveAt(J);
+			if (Job->Rev != LandRev || Live.Contains(Job->Key)) { continue; }   // the land changed meanwhile, or built already
+			const double F0 = FPlatformTime::Seconds();
+			UStaticMesh* Mesh = WbMesh::Finish(this, Job->Desc, Job->Bounds, TerrainMaterial, true);
+			StreamMeshMs += (FPlatformTime::Seconds() - F0) * 1000.0;
+			StreamGeoMs += Job->Ms;
+			AttachChunkMesh(Job->Chunk, Mesh);
+			Live.Add(Job->Key, Job->Chunk);
+			++Built;
+		}
+		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f)));
+		for (const TPair<double, uint64>& M : Missing)
+		{
+			if (Jobs.Num() >= MaxJobs) { break; }
+			if (Jobs.ContainsByPredicate([&](const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J) { return J->Key == M.Value; })) { continue; }
+			TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = MakeShared<FChunkJob, ESPMode::ThreadSafe>();
+			Job->Key = M.Value;
+			Job->Chunk = MakeChunk(M.Value);
+			Job->Rev = LandRev;
+			Jobs.Add(Job);
+			const AWbTerrain* Self = this;
+			Async(EAsyncExecution::ThreadPool, [Job, Self]()
+			{
+				const double G0 = FPlatformTime::Seconds();
+				TArray<FWbMeshVertex> Verts;
+				TArray<uint32> Inds;
+				Self->ChunkGeometry(Job->Chunk, Verts, Inds);
+				WbMesh::Describe(Verts, Inds, Job->Desc, Job->Bounds);
+				Job->Ms = (FPlatformTime::Seconds() - G0) * 1000.0;
+				Job->bDone.store(true);
+			});
+		}
+		Next = Missing.Num();
+	}
 	while (Next < Missing.Num())
 	{
 		if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
@@ -347,8 +391,24 @@ void AWbTerrain::BuildGround()
 	UploadGround();
 }
 
+void AWbTerrain::WaitChunkJobs()
+{
+	// The jobs read the land: whatever changes it waits for them, and their meshes (of the old land) are not used.
+	for (const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J : Jobs) { while (!J->bDone.load()) { FPlatformProcess::Sleep(0.0f); } }
+	Jobs.Reset();
+	++LandRev;
+}
+
+void AWbTerrain::EndPlay(const EEndPlayReason::Type Reason)
+{
+	WaitGround();
+	WaitChunkJobs();
+	Super::EndPlay(Reason);
+}
+
 void AWbTerrain::WaitGround()
 {
+	if (Jobs.Num() > 0) { WaitChunkJobs(); }
 	if (!NextGround.IsValid()) { return; }
 	GroundTask.Wait();
 	FinishGround();

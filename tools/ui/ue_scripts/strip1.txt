@@ -16,7 +16,7 @@ waitfor ingame
 wait 200
 xkey One
 expect tool track
-cam set 1088 544 270 40 650
+cam set 1088 520 270 50 1100
 wait 90
 xmouse map:1040,600
 wait 20
@@ -41,7 +41,7 @@ jshot s01c_diagonal_real
 xkey Escape
 xrelease
 wait 20
-cam set 1088 544 270 40 650
+cam set 1088 520 270 50 1100
 wait 60
 # the stand-in line, for the profile's every part
 toolline sample

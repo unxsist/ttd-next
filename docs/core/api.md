@@ -1997,7 +1997,7 @@ present::pose_road_vehicle(map, content, view, alpha, pose);
 // pose.body (Xform: mid-length, on the ground at the lane centre, forward, up with the gradient),
 // pose.has_trailer / pose.trailer, pose.rolled_m, pose.steer_rad, pose.lane_m, pose.visible
 present::RoadPlace at;
-present::road_place(view, alpha, behind_m, at);  // the raw placement `behind_m` behind the front:
+present::road_place(map, view, alpha, behind_m, at);  // the raw placement `behind_m` behind the front:
 // at.x, at.y (tile), at.entry, at.exit (Edge: 0 S, 1 E, 2 N, 3 W; entry == exit: turning round),
 // at.along (0..1 along this tile's movement), at.kind (straight, left, right, turn round, bay, depot)
 ```

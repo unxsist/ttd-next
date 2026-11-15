@@ -426,7 +426,7 @@ void arrive(World& w, u32 slot) {
         }
         v.slot = used[0] ? 1 : 0;
     } else {
-        v.slot = static_cast<u8>(h.exit == p->rot * 1 + 0 ? 0 : 1);
+        v.slot = static_cast<u8>(h.exit == kEdgeN || h.exit == kEdgeE ? 0 : 1); // the kerb going north or east, then south or west
     }
     const Station* st = w.stations.get(sid);
     if (st != nullptr) {

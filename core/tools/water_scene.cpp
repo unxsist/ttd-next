@@ -184,6 +184,8 @@ int main(int argc, char** argv) {
     else if (std::strcmp(scene, "coast") == 0) scene_coast(w);
     else if (std::strcmp(scene, "pilot") == 0) { // the autopilot's ship line, measured year by year
         water_pilot::ShipLine sl;
+        w.companies[0].unlimited = false; // measured with real money: what it costs to build, buy and run
+        w.companies[0].money = 10000000;
         const int ships = option(argc, argv, "--ships") != nullptr ? std::atoi(option(argc, argv, "--ships")) : 2;
         if (option(argc, argv, "--place") != nullptr) { // --place colliery,power_station: a waterside pair to measure with
             const std::string what = option(argc, argv, "--place");

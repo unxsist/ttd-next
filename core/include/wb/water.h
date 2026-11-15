@@ -39,6 +39,11 @@ inline Edge water_work_edge(const Tile& t) { return static_cast<Edge>((t.ground_
 inline u8 water_var(u8 work, int edge, u8 old_var = 0) {
     return static_cast<u8>((old_var & 0xF0u) | (work & kWaterWorkMask) | ((static_cast<u32>(edge) & 3u) << kWaterEdgeShift));
 }
+// A bridge deck over a tile (a rail bridge's, or a road's: core 1's kTileRoadDeck): its level, or kNoWater.
+inline i32 deck_level(const Tile& t) { return (t.bridge != kAxisNone || (t.flags & kTileRoadDeck) != 0) ? t.bridge_level : kNoWater; }
+// How much room a ship needs under a deck, metres over the water: a canal boat 2, anything bigger 7.
+constexpr i32 kAirDraftCanal = 2;
+constexpr i32 kAirDraftShip = 7;
 inline bool is_natural_water(const Tile& t) { return is_water(t) && (water_work(t) == kWorkNone || water_work(t) == kWorkSea); }
 
 // Natural water: how deep below the surface the lowest corner lies (0 on land), and whether the

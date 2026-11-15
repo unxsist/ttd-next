@@ -91,11 +91,18 @@ Hull hull_of(const VehicleType* vt) {
     return h;
 }
 
+// Room under a bridge for this ship (a canal boat needs 2 m over the water, anything bigger 7 m).
+bool clears_deck(const Tile& t, const Hull& h) {
+    const i32 deck = deck_level(t);
+    return deck == kNoWater || deck - t.water_level >= (h.waters > kWaterCanal || h.beam_mm > kCanalBeamMm ? kAirDraftShip : kAirDraftCanal);
+}
+
 bool tile_takes(const World& w, const Hull& h, i32 x, i32 y) {
     const Map& m = w.map;
     const u8 cls = water_class(m, x, y);
     if (cls == kWaterNone) return false;
     const Tile& t = m.tile(x, y);
+    if (!clears_deck(t, h)) return false;
     const u8 k = water_work(t);
     if (k == kWorkCanal || k == kWorkLock) {
         if (h.beam_mm > kCanalBeamMm || h.waters > kWaterCanal) return false;

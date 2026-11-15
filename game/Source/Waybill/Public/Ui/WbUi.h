@@ -172,6 +172,7 @@ struct FWbVmStock
 	uint8 Needs = 0;                   // wb::RailKind it must run on: 0 any, 1 wires, 2 high speed, 3 guideway
 	FString Traction;                  // steam, diesel, electric, maglev
 	uint8 Mode = 0;                    // night 3 (docs/core/api.md 20.1): 0 rail, 1 road, 2 water, 3 air
+	FString NeedsText;                 // night 3: what a ship or an aircraft needs, in words (which waters, its beam; the runway)
 	bool OnSale(int32 Year) const { return (YearFrom == 0 || Year >= YearFrom) && (YearTo == 0 || Year <= YearTo); }
 };
 

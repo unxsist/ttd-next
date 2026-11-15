@@ -204,6 +204,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FString Yrs = Years(St);
 		if (!Yrs.IsEmpty()) { Bits.Add(Yrs); }
 		if (St.Needs > 0 && St.Needs < 4) { Bits.Add(NeedsText[St.Needs]); }
+		if (!St.NeedsText.IsEmpty()) { Bits.Add(St.NeedsText); }
 		Bits.Add(WbFmt::Money(St.Running + (Tender ? Tender->Running : 0)) + TEXT(" a year to run"));
 		D.TextBox(L + 24.0f, Y + 21.0f, 15.0f, FString::Join(Bits, TEXT(" \u00B7 ")), FWbFont::W(400, 11.0f), P->Text3);
 		if (St.YearTo > 0 && St.YearTo - Year <= 2) { Badge(Rr - 30.0f - D.TextW(WbFmt::Money(Price), Name) - 10.0f - BadgeWidth(TEXT("last years")), Y + 13.0f, TEXT("last years"), 3); }
@@ -248,6 +249,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 				const FWbVmStock& St = *Coming[c];
 				FString Line = FString::Printf(TEXT("%s, from %d"), *St.Name, St.YearFrom);
 				if (St.Needs > 0 && St.Needs < 4) { Line += TEXT(" \u00B7 ") + FString(NeedsText[St.Needs]); }
+				if (!St.NeedsText.IsEmpty()) { Line += TEXT(" \u00B7 ") + St.NeedsText; }
 				D.TextBox(L + 24.0f, Y, 18.0f, Line, FWbFont::W(400, 12.0f), P->Text3);
 				Y += 18.0f;
 			}

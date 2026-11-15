@@ -840,6 +840,16 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
 			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
 			St.Mode = WbUiModeOf(Vt);
+			// Night 3: what it needs where it goes (docs/core/api.md 21.3, 22.7).
+			if (Vt.waters > 0)
+			{
+				static const TCHAR* const Waters[4] = { TEXT(""), TEXT("canals, rivers and the sea"), TEXT("rivers and the sea, too wide for canals"), TEXT("the sea only") };
+				St.NeedsText = FString::Printf(TEXT("%s · beam %.1f m"), Waters[FMath::Min<int32>(Vt.waters, 3)], Vt.beam_mm / 1000.0);
+			}
+			else if (Vt.is_aircraft())
+			{
+				St.NeedsText = FString::Printf(TEXT("needs a %srunway of %d tiles"), Vt.air.runway_surface == 1 ? TEXT("paved ") : TEXT(""), int32(Vt.air.runway_tiles));
+			}
 			if (bCarries)
 			{
 				const wb::CargoType& Ct = Content->cargo[Vt.cargo];

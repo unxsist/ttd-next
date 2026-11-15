@@ -199,6 +199,9 @@ public:
 	FWbShips& GetShips() { return Ships; }
 	FWbPlaced& GetParts() { return Parts; }
 	FWbAir& GetAir() { return Air; }
+	/** Where a ship or aircraft is this frame, for a following camera ("air", "air2", "ship", ...: which one, in the order of
+	 *  the views; world map position with the rail origin, as AWbCameraPawn::SetFollow wants). False when there is none. */
+	static bool FollowPoint(const FString& What, FVector& Out);
 	/** The views the simulation's snapshot gives (filled by whoever reads the snapshot before Update; the demo adds its own). */
 	TArray<FWbShipView> ShipViews;
 	TArray<FWbAircraftView> AircraftViews;

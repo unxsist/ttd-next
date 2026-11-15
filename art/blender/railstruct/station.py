@@ -198,8 +198,8 @@ def build_station(seed=1):
             rs.wall(g, B, RX1 - RX0, F - 0.06, ZE, ops)
             for (ca, cb) in (((7.30, WZ + 0.30), (7.41, WZ + 0.52)), ((7.41, WZ + 0.52), (7.36, WZ + 0.70)), ((7.36, WZ + 0.70), (7.47, WZ + 0.93))):
                 g.convex("m_lead", [(ca[0] - 0.003, 0.155, ca[1]), (ca[0] + 0.003, 0.155, ca[1]), (cb[0] + 0.003, 0.155, cb[1]), (cb[0] - 0.003, 0.155, cb[1])], [(0, 1, 2, 3)], (0.55, 0.57, 0.6))
-            rs.enamel_sign(g, 3.05, F + 1.55, 1.05, 0.52, ENAMEL_RED)
-            rs.enamel_sign(g, 6.15, F + 1.55, 0.95, 0.52, ENAMEL_GREEN)
+            rs.enamel_sign(g, 3.05, F + 1.45, 1.05, 0.62, ENAMEL_RED, item=5)
+            rs.enamel_sign(g, 6.15, F + 1.45, 0.95, 0.62, ENAMEL_GREEN, item=0)
             rs.wall_lamp(g, 5.62, F + 2.72, arm=0.50, name="light_a")
             g.anchor("door", (4.60, -0.5, F))
         # range, road side: the public entrance at road level, under an arch
@@ -229,7 +229,7 @@ def build_station(seed=1):
             ops = [rs.window(g, hw / 2, WZ, w=1.25, h=1.80, bars=(2, 2), jambs=True), rs.window(g, hw / 2, F + 3.48, w=0.95, h=1.10, jambs=True)]
             rs.wall(g, B, hw, F - 0.06, HZE, ops)
             rs.coped_gable(g, hw, HZE, h_rise)
-            rs.enamel_sign(g, 0.80, F + 1.50, 0.56, 0.42, ENAMEL_BLUE)
+            rs.enamel_sign(g, 0.80, F + 1.40, 0.56, 0.62, ENAMEL_BLUE, item=12)
             rs.wall_lamp(g, 0.80, F + 2.95, arm=0.55, name="light_c")
         # house, east side
         with g.at((HX1, HY0, 0), n=(1, 0, 0)):

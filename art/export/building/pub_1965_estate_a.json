@@ -31,13 +31,14 @@
    0.45
   ]
  },
- "tris": 4310,
+ "tris": 4312,
  "materials": [
   "m_brick_wirecut",
   "m_paint",
   "m_ashlar_trim",
   "m_stone_precast",
   "m_matte",
+  "m_civic_1965",
   "glass_window",
   "m_alu",
   "nosnow_interior",
@@ -52,8 +53,8 @@
   "m_planting"
  ],
  "vertex_color": true,
- "textures": 21,
- "bytes": 38148816,
+ "textures": 24,
+ "bytes": 40363788,
  "problems": [],
  "notes": "Estate pub of 1966 on 2 x 2 tiles (front -Y to the road): low brick with a monopitch felt roof, a deep brown fascia (paint group 'fascia') with the name, picture windows, an off-licence door, a lit box sign on a pole (emit_shop face), a car park. Anchors: door. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -62,10 +63,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 29.6,
-  "coverage": 0.659,
-  "area_m2": 789.8,
+  "coverage": 0.662,
+  "area_m2": 794.3,
   "borrowed_faces": 144,
-  "seconds": 58.0,
+  "seconds": 325.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -78,10 +79,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.219,
+   0.224,
    0.038,
    0.141,
-   0.529
+   0.532
   ]
  },
  "footprint_m": [

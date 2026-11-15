@@ -41,6 +41,7 @@ int main(int argc, char** argv) {
     p.max_trains = static_cast<u32>(trains_a_line);
     g_quiet = true;
     g_print = false;
+    g_until = w.cal.year + 1; // the decades' rules: the era's engines and coaches (the default consist is 1905's)
     const auto t0 = std::chrono::steady_clock::now();
 
     // Railway lines: neighbouring towns 40 to 220 tiles apart, each town in at most two lines.
@@ -85,10 +86,39 @@ int main(int argc, char** argv) {
     // Buses: lines across the towns, the biggest first, each with many buses.
     road_pilot::RoadPilot rp;
     int bus_lines = 0, buses = 0;
+    // As the road pilot's town buses, two stops across the town, looked for further out and both ways.
+    const auto town_line = [&](u32 slot) {
+        const Town& t = w.towns.at(slot);
+        road_pilot::RLine l;
+        l.name = t.name + " buses";
+        for (const int axis : {0, 1})
+            for (const i32 half : {15, 12, 18, 10}) {
+                std::vector<u32> taken;
+                i32 ax = 0, ay = 0, bx = 0, by = 0;
+                const i32 dx = axis == 0 ? half : 0, dy = axis == 0 ? 0 : half;
+                if (!road_pilot::RoadPilot::stop_tile(w, t.cx - dx, t.cy - dy, 8, ax, ay, taken)) continue;
+                taken.push_back(w.map.tile_index(ax, ay));
+                if (!road_pilot::RoadPilot::stop_tile(w, t.cx + dx, t.cy + dy, 8, bx, by, taken)) continue;
+                if (!road_pilot::RoadPilot::joined(w, w.map.tile_index(ax, ay), w.map.tile_index(bx, by))) continue;
+                i32 ddx = 0, ddy = 0;
+                int rot = 0;
+                if (!road_pilot::RoadPilot::off_road(w, t.cx, t.cy, 16, 0, ddx, ddy, rot)) continue;
+                const CmdResult a = w.execute(cmd::build_road_stop(ax, ay, kPartBusStop, 0, -2));
+                if (!a.ok()) continue;
+                const CmdResult b = w.execute(cmd::build_road_stop(bx, by, kPartBusStop, 0, -2));
+                const CmdResult d = b.ok() ? w.execute(cmd::build_road_depot(ddx, ddy, rot)) : CmdResult{};
+                if (!b.ok() || !d.ok()) continue;
+                l.st_a = a.id;
+                l.st_b = b.id;
+                l.depot = d.id;
+                return rp.open_line(w, l, w.content->passengers, 2);
+            }
+        return false;
+    };
     for (const u32 slot : rp.towns_by_size(w)) {
         if (bus_lines >= bus_towns) break;
         const std::size_t before = rp.lines.size();
-        if (!rp.town_buses(w, slot) || rp.lines.size() == before) continue;
+        if (!town_line(slot) || rp.lines.size() == before) continue;
         ++bus_lines;
         road_pilot::RLine& l = rp.lines.back();
         buses += 2;

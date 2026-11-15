@@ -96,7 +96,7 @@ def superstructure(H):
                 continue
             o.append(sk.box(side * (HW - 1.6) - 0.3, side * (HW - 1.6) + 0.3, y, y + 1.8, zu, zu + 0.45, TIMBER, 0.01, "bench", "sundeck", grid=0))
             o.append(sk.box(side * (HW - 3.0) - 0.5, side * (HW - 3.0) + 0.5, y + 0.2, y + 1.6, zu, zu + 0.5, GREY, 0.02, "planter", "sundeck", grid=0))
-            o.append(sk.tufts([(side * (HW - 3.0) + dx, y + 0.9 + dy, zu + 0.5) for dx in (-0.3, 0.0, 0.3) for dy in (-0.4, 0.0, 0.4)], h=0.45, seed=int(y * 3 + side),
+            o.append(sk.tufts([(side * (HW - 3.0) + dx, y + 0.9 + dy, zu + 0.5) for dx in (-0.3, 0.0, 0.3) for dy in (-0.4, 0.0, 0.4)], h=0.45, seed=abs(int(y * 3 + side)) + 1,
                           slot="foliage_weeds", blades=(8, 14), spread=0.12, name="planting"))
     zh = zu + 0.02
     o.append(sk.box(-5.5, 5.5, -12.0, 12.0, zh, zh + 2.9, WHITE, 0.08, "upper_house", "upper", grid=1.5))

@@ -623,11 +623,11 @@ bool FWbUi::bRegionMaker = WB_UI_REGION_MAKER != 0;
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
 #if WB_UI_REGION_MAKER
-	if (A.A == TEXT("region") && A.List.IsValidIndex(2) && A.List[2] != 1935)
+	if (A.A == TEXT("region") && A.List.IsValidIndex(2))
 	{
 		// Quality pass: the region in the year chosen, made by the core's generator on a thread of its own (perf-cpu's
-		// FWbRegionMaker); the curtain shows its stages and the game loads it when it is written. 1935 keeps the region
-		// made at package time until this has been smoked.
+		// FWbRegionMaker); the curtain shows its stages and the game loads it when it is written. Every year, 1935 too: the
+		// region made at package time (Region.wbsave) is only the fallback of a build without the maker.
 		if (RegionJob.IsValid() && !RegionJob->bDone) { OutProblem = TEXT("The region is still being made."); return false; }
 		const int32 Year = FMath::Clamp(A.List[2], 1850, 2050);
 		const FString Base = FString::Printf(TEXT("Region_%d"), Year);

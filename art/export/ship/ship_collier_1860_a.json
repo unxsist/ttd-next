@@ -113,7 +113,7 @@
   "nosnow_hull_under",
   "m_hull_boot",
   "m_timber_deck",
-  "m_hull_black",
+  "m_ship_oxide",
   "m_paint_boat_varnish",
   "m_hull_paint2",
   "m_iron_paint",
@@ -137,7 +137,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 5678384,
+ "bytes": 5678392,
  "problems": [],
  "notes": "Iron screw collier of about 1870 (1860-1935): coal smoke from funnel_main, thick and dark under way, a white plume from the whistle. Cargo parts by cargo id: _coal, _ore (open hatches, fill scale_z), _covers for every other load. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 7.2,
@@ -215,15 +215,15 @@
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_hull_black": {
-   "texture": "hull_steel_painted",
+  "m_ship_oxide": {
+   "texture": "hull_steel_rusty",
    "library": "ships",
    "covers_m": [
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.35,
+   "albedo_gain": 0.5,
+   "normal_strength": 0.4,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -402,20 +402,20 @@
   },
   "m_timber_deck": {
    "base_color_linear": [
-    0.2874,
-    0.2462,
-    0.1746
+    0.2016,
+    0.1274,
+    0.0648
    ],
-   "roughness": 0.82,
+   "roughness": 0.8,
    "metallic": 0.0
   },
-  "m_hull_black": {
+  "m_ship_oxide": {
    "base_color_linear": [
-    0.0103,
-    0.0103,
-    0.011
+    0.162,
+    0.0319,
+    0.016
    ],
-   "roughness": 0.5,
+   "roughness": 0.6,
    "metallic": 0.0
   },
   "m_paint_boat_varnish": {
@@ -519,9 +519,9 @@
   },
   "m_ship_green": {
    "base_color_linear": [
-    0.0194,
-    0.0612,
-    0.0296
+    0.0319,
+    0.1022,
+    0.0452
    ],
    "roughness": 0.55,
    "metallic": 0.0
@@ -608,7 +608,7 @@
   "coverage": 0.508,
   "area_m2": 1736.93,
   "borrowed_faces": 3052,
-  "seconds": 463.5,
+  "seconds": 21.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

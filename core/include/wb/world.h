@@ -781,6 +781,7 @@ struct World {
     // ---- derived ----
     TrackGraph graph;
     bool graph_dirty = true;
+    u32 commands_done = 0;   // commands executed (not state: neither saved nor hashed); the snapshot shows their effect at once
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
     // While a map is made (the region generator): a placed building leaves the yards round it to one
@@ -829,6 +830,8 @@ struct World {
         // searched for; made again after a road change once a search finds no way (roadveh.cpp).
         std::vector<std::pair<u32, u32>> nets;
         bool nets_dirty = true;
+        std::vector<u32> nets_road_tiles;      // the road tiles as last found, and the chunks' versions then
+        std::vector<u64> nets_chunk_versions;
     } road_cache;
     // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
     // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).

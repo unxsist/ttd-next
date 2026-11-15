@@ -530,6 +530,25 @@ The design is build-lead's `docs/ui/building.md`; this is the interface's side o
 - **Settings, Display**: "Hold the monitor's refresh" (on by default) with the lowest resolution it may use (50, 60, 67,
   75 %) and a live line of what it is doing; Graphics: presets and each switch with its measured cost.
 
+### 4.10 The buy windows with the fleet's roster
+
+Three times the models (fleet, `docs/design/fleet.md` 7), so the depot's window is a quick choice (`WbUiPlay.cpp`):
+
+- **What it is for**: a row of chips, the duties on sale at this depot (engines' jobs first: Express, High speed,
+  Local, Suburban, Mixed traffic, Freight, Shunting; then Coaches, Mail, Wagons; Town bus, Coach, Lorries ...). It opens
+  on an engine's job; once the train has an engine it moves to what that engine pulls (coaches or wagons).
+- **What it carries**: for goods, a second row of chips, one per cargo; the model's row shows that cargo's variant.
+- **One row per model**: variants that differ only by "(cargo)" are one row; a multiple unit (cab, middle, rear cars;
+  power cars and trailers) is one row named by its first word ("Kittiwake, 3-car unit") and a click puts the unit
+  together.
+- **Sorted** best first (the newest on sale for the job, then the fastest), or fastest, most it carries, cheapest,
+  cheapest to run, most reliable, newest (a dropdown at the right).
+- **Marks**: "new" (accent) for two years after it goes on sale, "leaving" (warn) from a year before its last; a few
+  words of character from its rank among the rows shown ("fast, dear", "slow, cheap to run"); the maker.
+- **Coming** and **No longer sold** are checkboxes, off by default; those rows are quiet and cannot be added.
+- **Compare**: a pin on each row; with two or three pinned, a well above the list with a bar each for top speed,
+  power or what it carries, price, running cost and reliability, the best of each in the accent.
+
 ## 5. Input
 
 - **A hotkey for every tool and window**, shown in its tooltip and in the corner of build-bar buttons. Build

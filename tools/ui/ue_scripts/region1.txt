@@ -1,0 +1,22 @@
+# Quality pass: the first thing the player sees: New game opens on the 32 km region card; Enter makes the region for its year
+# behind the loading curtain (perf-cpu's FWbRegionMaker), then the game opens on its largest town.
+#   tools/ui/ue_run.sh region1 tools/ui/ue_scripts/region1.txt --res 3440x1440 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+jshot r00_main_menu
+xkey N
+wait 90
+jshot r01_new_game_region_card
+xkey Enter
+wait 45
+jshot r02_making_the_region
+wait 400
+jshot r03_making_later
+waitfor ingame
+wait 30
+jshot r04_world_still_loading
+wait 400
+jshot r05_region_open
+quit

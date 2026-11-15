@@ -60,8 +60,10 @@ void FWbRegionMaker::Run(FWbRegionJob& Job)
 		Job.bDone.store(true);
 		return;
 	}
+	// The hand-over file uncompressed (world: compressing it was 3 s of the wait, and a raw snapshot loads at least as fast);
+	// the game's first save compresses it.
 	std::vector<wb::u8> Bytes;
-	World.save_snapshot(Bytes);
+	World.save_snapshot_raw(Bytes);
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Job.OutFile), true);
 	const FString Temp = Job.OutFile + TEXT(".part");
 	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), int32(Bytes.size())), *Temp) || !IFileManager::Get().Move(*Job.OutFile, *Temp, true, true))

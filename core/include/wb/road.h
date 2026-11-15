@@ -298,8 +298,10 @@ struct RoadRoute {
 // The dogleg between two nodes (a run, a 45 degree bend, a run); false when there is none exactly.
 bool road_dogleg(Node from, Node to, bool diagonal_first, RoadRoute& out);
 // Big curves fitted to a route's 45 degree bends (radius_m as RoadDragOptions::curve_radius_m), each at least
-// the class's least radius; the route's pieces between each curve's ends become its staircase.
-std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m);
+// the class's least radius; the route's pieces between each curve's ends become its staircase. With `bridges_on`
+// a curve is drawn tighter where its full radius would leave a crossing (water, a railway) on the bend, since a
+// bridge is straight.
+std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m, const Map* bridges_on = nullptr);
 // The tiles and arms of a route (one RoadItem per tile, in route order).
 void road_route_items(const RoadRoute& route, std::vector<RoadItem>& out);
 // A stop where the pointer is (tile x, y), the way a player means it: on a road tile, a drive-through

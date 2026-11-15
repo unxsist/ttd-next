@@ -50,3 +50,7 @@ add_test(NAME region_1024_is_made_and_flown
 add_test(NAME region_1024_is_the_same_twice_1905 COMMAND region --seed 5 --size 1024 --year 1905 --twice --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
 add_test(NAME region_1024_is_the_same_twice_1965 COMMAND region --seed 5 --size 1024 --year 1965 --twice --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
 add_test(NAME region_1024_is_the_same_twice_2030 COMMAND region --seed 5 --size 1024 --year 2030 --twice --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+# No building on a new region before its first year (the registry's `years`): a town of 1905 has no tower of 1960.
+foreach(y 1850 1905 1935 1965 1990 2030)
+  add_test(NAME region_1024_buildings_in_their_years_${y} COMMAND region --seed 7 --size 1024 --year ${y} --eras --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+endforeach()

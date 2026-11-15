@@ -1102,7 +1102,30 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
                     const bool works = (l.spot[i] & 0x3Fu) == kPlotIndustry; // the plan's industry land: only works go there, so last
                     if (e >= 0) l.grow.push_back(Anchor{quarter ? d - 1000 : (works ? d + 100000 : d), x, y, e});
                 }
-            std::sort(l.grow.begin(), l.grow.end(), anchor_before);
+            // anchor_before's order: by key, then y, then x. The anchors were made row by row (y, then x), so
+            // a stable placing by key alone gives that order (a full sort of a city's anchors took milliseconds).
+            {
+                const i32 span = r + 4; // keys: d - 1000 (the station quarter), d, d + 100000 (works); d is at most r + 2
+                const auto bucket = [&](i32 key) { return key < 0 ? key + 1000 : (key < 100000 ? span + key : 2 * span + key - 100000); };
+                std::vector<u32> start(static_cast<std::size_t>(3 * span + 1), 0);
+                bool fits = true;
+                for (const Anchor& a : l.grow) {
+                    const i32 b = bucket(a.key);
+                    if (b < 0 || b >= 3 * span) {
+                        fits = false;
+                        break;
+                    }
+                    ++start[static_cast<std::size_t>(b) + 1];
+                }
+                if (fits) {
+                    for (std::size_t k = 1; k < start.size(); ++k) start[k] += start[k - 1];
+                    std::vector<Anchor> sorted(l.grow.size());
+                    for (const Anchor& a : l.grow) sorted[start[static_cast<std::size_t>(bucket(a.key))]++] = a;
+                    l.grow = std::move(sorted);
+                } else {
+                    std::sort(l.grow.begin(), l.grow.end(), anchor_before);
+                }
+            }
             l.grow_ready = true;
         }
         return l.grow;
@@ -1190,6 +1213,12 @@ bool town_step(World& w, u32 slot, Step step) {
         const MapObject* ob = w.map.objects.get(l.info[h].object);
         return ob != nullptr ? static_cast<i32>(ob->type) : -1;
     };
+    struct Tall3 {
+        i32 x0, y0;
+        u32 type;
+    };
+    std::vector<Tall3> tall3;
+    bool tall3_ready = false;
     const auto varied = [&](const ObjectType& ot, u16 ti, const Fit& f, const Anchor& at) {
         for (i32 y = f.y0 - 1; y <= f.y1 + 1; ++y)
             for (i32 x = f.x0 - 1; x <= f.x1 + 1; ++x) {
@@ -1210,12 +1239,18 @@ bool town_step(World& w, u32 slot, Step step) {
             }
         u32 same = 0;
         u32 all = 0;
-        for (const HouseInfo& hi : l.info) {
-            if (!hi.alive || hi.cls < 3 || abs_of(hi.x0 - at.x) > 12 || abs_of(hi.y0 - at.y) > 12) continue;
-            const MapObject* ob = w.map.objects.get(hi.object);
-            if (ob == nullptr) continue;
+        if (!tall3_ready) { // the town's buildings of class 3 and up, once a step (it read every building for every plot tried)
+            tall3_ready = true;
+            for (const HouseInfo& hi : l.info) {
+                if (!hi.alive || hi.cls < 3) continue;
+                const MapObject* ob = w.map.objects.get(hi.object);
+                if (ob != nullptr) tall3.push_back(Tall3{hi.x0, hi.y0, ob->type});
+            }
+        }
+        for (const Tall3& tb : tall3) {
+            if (abs_of(tb.x0 - at.x) > 12 || abs_of(tb.y0 - at.y) > 12) continue;
             ++all;
-            same += ob->type == ti ? 1u : 0u;
+            same += tb.type == ti ? 1u : 0u;
         }
         return same < 4 || same * 10 <= all * 4;
     };
@@ -1378,11 +1413,13 @@ bool extend_street(World& w, u32 slot) {
     };
     std::vector<Cand> cands;
     const i32 r = l.r + 2;
-    for (i32 y = max_of(l.y0 + 1, t.cy - r); y <= min_of(l.y1 - 1, t.cy + r); ++y)
-        for (i32 x = max_of(l.x0 + 1, t.cx - r); x <= min_of(l.x1 - 1, t.cx + r); ++x) {
+    const i32 xa = max_of(l.x0 + 1, t.cx - r), xb = min_of(l.x1 - 1, t.cx + r);
+    const i32 ya = max_of(l.y0 + 1, t.cy - r), yb = min_of(l.y1 - 1, t.cy + r);
+    const auto scan = [&](i32 x, i32 y) {
+        {
             const Tile& from = m.tile(x, y);
-            if (from.road == 0 || from.track != 0 || from.station != 0 || (from.flags & kTileRoadDeck) != 0) continue; // a stop's road and a bridge stay straight
-            if (road_class(from.road) == kRoadMotorway) continue; // a motorway has no side streets (docs/core/api.md 24.6)
+            if (from.road == 0 || from.track != 0 || from.station != 0 || (from.flags & kTileRoadDeck) != 0) return; // a stop's road and a bridge stay straight
+            if (road_class(from.road) == kRoadMotorway) return; // a motorway has no side streets (docs/core/api.md 24.6)
             for (int e = 0; e < 4; ++e) {
                 if ((from.flags & kTilePylon) != 0 && !road_takes_pylon(static_cast<u16>(from.road | (1u << e)))) continue; // a guideway pylon on its verge
                 const i32 nx = x + kEdgeDx[e];
@@ -1424,6 +1461,25 @@ bool extend_street(World& w, u32 slot) {
                 cands.push_back(Cand{d * 2 + (straight ? 0 : 1), nx, ny, e});
             }
         }
+    };
+    // Ring by ring from the centre (a street tile at ring D gives places at D - 1 .. D + 1): once six
+    // places nearer than ring D - 1 are found, nothing further out can be among the best six, so the
+    // rest of the town is not read (the choice is the same as reading all of it).
+    for (i32 ring = 0; ring <= r; ++ring) {
+        for (i32 y = t.cy - ring; y <= t.cy + ring; ++y) {
+            if (y < ya || y > yb) continue;
+            const bool edge_row = y == t.cy - ring || y == t.cy + ring;
+            for (i32 x = t.cx - ring; x <= t.cx + ring; x += edge_row || ring == 0 ? 1 : 2 * ring) {
+                if (x < xa || x > xb) continue;
+                scan(x, y);
+            }
+        }
+        if (ring >= 1) {
+            u32 done = 0;
+            for (const Cand& c : cands) done += c.key <= 2 * (ring - 1) + 1 ? 1u : 0u;
+            if (done >= 6) break;
+        }
+    }
     if (cands.empty()) return false;
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : (a.x != b.x ? a.x < b.x : a.e < b.e)); });
     const Cand& p = cands[hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) + 99u) % min_of<u32>(6, static_cast<u32>(cands.size()))];

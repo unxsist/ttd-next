@@ -201,7 +201,7 @@
    0.15
   ]
  },
- "tris": 48348,
+ "tris": 50818,
  "materials": [
   "m_stone_concrete",
   "m_stone_concrete_white",
@@ -223,7 +223,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 48045804,
+ "bytes": 48447936,
  "problems": [],
  "notes": "People living here: 300. The Quiet: a courtyard block of five to seven storeys round a garden (lower to the south): white concrete frames, larch, deep planted balconies, workshops and a cafe behind big glass on the street, a gate through the south and the north wing, green roofs, solar glass pergolas, a roof terrace and a rooftop greenhouse; in the court paths, raised beds, a play frame, benches and bikes. Anchors: door; tree_a..tree_d where the map should plant real trees in the court. Anchors shrub_NN mark planters where the map should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and courts for a small tree (apple-sized, or a young birch). Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -232,11 +232,11 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 3.5,
-  "coverage": 0.494,
-  "area_m2": 43218.64,
-  "borrowed_faces": 22201,
-  "seconds": 7.3,
-  "device": "GPU",
+  "coverage": 0.491,
+  "area_m2": 43210.77,
+  "borrowed_faces": 24687,
+  "seconds": 7.1,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -248,10 +248,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.338,
-   0.018,
+   0.339,
+   0.004,
    0.043,
-   0.131
+   0.13
   ]
  },
  "footprint_m": [
@@ -260,6 +260,9 @@
  ],
  "made_by": "art/blender/village",
  "suggested_age": 0.3,
+ "paint": {
+  "era": 4
+ },
  "height_m": 25.0,
  "era": 2040,
  "population": 300,

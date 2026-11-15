@@ -39,10 +39,27 @@ PAINT_GROUPS = ("door", "joinery", "render", "fascia", "shopfront", "canvas", "i
                 "trim", "tile", "wallpaint", "ironwork_ind")
 
 
+def _paint_mod():
+    import os
+    import sys
+    town = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "town")
+    if town not in sys.path:
+        sys.path.append(town)
+    import paint
+    return paint
+
+
 def paint_alpha(group, unit=0):
-    """The alpha of a paint surface: byte 255 - 2 (8 g + u), g 1..15, u 0..7."""
-    g = PAINT_GROUPS.index(group) + 1 if isinstance(group, str) else int(group)
+    """The alpha of a paint surface: byte 255 - 2 (8 g + u), g 1..15 (step 2), or 255 - (8 g + u), g 1..30 (step 1, recipe
+    "paint" "step"); u 0..7. Group names come from the recipe's list, so new groups need no change here."""
+    if isinstance(group, str):
+        groups = _paint_mod().table()["groups"]
+        g = groups.index(group) + 1
+    else:
+        g = int(group)
     u = int(unit) % 8
+    if _paint_mod().step() == 1:
+        return (255 - (8 * g + u)) / 255.0
     return (255 - 2 * (8 * g + u)) / 255.0
 
 

@@ -2,12 +2,13 @@
 // towns and a lorry line bay to bay, built with the player's own commands, run for a while and
 // saved. The engine loads the save to judge road vehicles in motion.
 //   wb_road_scene <map.wbmap> <content dir> <out.wbsave> [seconds]
-//   wb_road_scene --stress <content dir> [vehicles 3000] [seconds 120] [year 1990] [size 4096] [seed 3]
+//   wb_road_scene --stress <content dir> [vehicles 3000] [seconds 120] [year 1990] [size 4096] [seed 3] [save.wbsave]
 //     the region generator's map with bus lines in and between its towns and that many vehicles on them: the cost
 //     of a tick (docs/core/api.md 24; the performance gate)
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -373,6 +374,15 @@ int stress(int argc, char** argv) {
     std::sort(late.begin(), late.end());
     double sum = 0;
     for (const double x : late) sum += x;
+    if (argc > 8) { // the running game saved, for tools/perf/tick/tickprof.sh
+        std::vector<u8> bytes;
+        w.save_snapshot(bytes);
+        if (std::FILE* sf = std::fopen(argv[8], "wb")) {
+            std::fwrite(bytes.data(), 1, bytes.size(), sf);
+            std::fclose(sf);
+            std::printf("saved %s (%zu bytes)\n", argv[8], bytes.size());
+        }
+    }
     std::printf("ticks %d: %u on the road at the end, %zu path steps held (%.1f MB); second half: mean %.3f ms, p50 %.3f, p99 %.3f, max %.3f\n", ticks, on_road, steps,
                 static_cast<double>(steps * sizeof(RoadStep)) / 1e6, sum / static_cast<double>(late.size()), late[late.size() / 2], late[late.size() * 99 / 100], late.back());
     return 0;
@@ -458,7 +468,81 @@ int trace(int argc, char** argv) {
     return 0;
 }
 
+// A road along tile points on a generated region, planned (not built): its bridges, curves and problems.
+//   wb_road_scene --probe <content> <seed> <size> <year> <class>[:bx0,by0,bx1,by1] x0 y0 x1 y1 ...
+int probe(int argc, char** argv) {
+    if (argc < 11) return 1;
+    std::string err;
+    ContentPtr content = load_content_dir(argv[2], &err);
+    if (content == nullptr) return 1;
+    RegionParams rp;
+    rp.seed = static_cast<u64>(std::atoll(argv[3]));
+    rp.size = std::atoi(argv[4]);
+    rp.year = std::atoi(argv[5]);
+    static World world;
+    if (!generate_region(rp, content, world, nullptr, &err)) return 1;
+    world.companies[0].active = true;
+    world.companies[0].unlimited = true;
+    std::vector<std::pair<i32, i32>> pts;
+    for (int i = 7; i + 1 < argc; i += 2) pts.push_back({std::atoi(argv[i]) * 8000 + 4000, std::atoi(argv[i + 1]) * 8000 + 4000}); // tile centres
+    tool::RoadDragOptions opt;
+    opt.cls = std::atoi(argv[6]);
+    const Command c = tool::road_polyline(world.map, pts, opt);
+    std::vector<RoadBridge> bridges;
+    road_bridges_of(c, bridges);
+    std::vector<TrackCurve> curves;
+    road_curves_of(c, curves);
+    { // how much of the route the region has already laid as a motorway (its own plans)
+        tool::RoadRoute rr;
+        std::vector<RoadItem> items;
+        if (road_route_of(c, rr)) tool::road_route_items(rr, items);
+        std::size_t laid = 0;
+        for (const RoadItem& it : items)
+            if (world.map.has_tile(it.x, it.y) && road_is_motorway(world.map.tile(it.x, it.y).road)) ++laid;
+        std::printf("%zu of the route's %zu tiles are a motorway already\n", laid, items.size());
+    }
+    const Plan p = world.plan(c);
+    std::printf("%zu bridges, %zu curves, %zu problems\n", bridges.size(), curves.size(), p.problems.size());
+    for (const RoadBridge& b : bridges) std::printf("  bridge from %d,%d heading %d, %d pieces, top %.1f m\n", b.hx / 2, b.hy / 2, b.heading, b.pieces, b.top_mm / 1000.0);
+    for (const auto& pr : p.problems) std::printf("  problem %s at %d,%d (%d, %d)\n", err_text(pr.code), pr.x, pr.y, pr.n1, pr.n2);
+    // class:x0,y0,x1,y1 (e.g. 5:3160,790,3185,810): also the route's pieces in that tile box, with their tiles' ground
+    if (const char* box = std::strchr(argv[6], ':'); box != nullptr) {
+        ++box;
+        int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
+        tool::RoadRoute rr;
+        if (std::sscanf(box, "%d,%d,%d,%d", &bx0, &by0, &bx1, &by1) == 4 && road_route_of(c, rr)) {
+            i32 hx = rr.hx, hy = rr.hy;
+            for (std::size_t i = 0; i < rr.heads.size(); ++i) {
+                const u8 h = rr.heads[i];
+                const i32 tx = (2 * hx + kHeadingHx[h]) / 4, ty = (2 * hy + kHeadingHy[h]) / 4;
+                if (tx >= bx0 && tx <= bx1 && ty >= by0 && ty <= by1 && world.map.has_tile(tx, ty)) {
+                    const Tile& t = world.map.tile(tx, ty);
+                    std::printf("  piece %zu node %d,%d heading %d tile %d,%d ground %d water %d low %d high %d road %04x\n", i, hx, hy, h, tx, ty, t.ground, t.water_level,
+                                world.map.tile_low(tx, ty), world.map.tile_high(tx, ty), t.road);
+                }
+                hx += kHeadingHx[h];
+                hy += kHeadingHy[h];
+            }
+        }
+    }
+    // the tiles along the first leg: ground, water, road
+    if (pts.size() >= 2) {
+        const i32 x0 = pts[0].first / 8000, y0 = pts[0].second / 8000, x1 = pts[1].first / 8000, y1 = pts[1].second / 8000;
+        const i32 n = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
+        for (i32 k = 0; k <= n; ++k) {
+            const i32 x = x0 + (x1 - x0) * k / std::max(n, 1), y = y0 + (y1 - y0) * k / std::max(n, 1);
+            if (!world.map.has_tile(x, y)) continue;
+            const Tile& t = world.map.tile(x, y);
+            if (t.ground == static_cast<u8>(Ground::Water) || t.road != 0 || t.track != 0)
+                std::printf("  %d,%d: ground %d water %d road %04x track %d low %d high %d\n", x, y, t.ground, t.water_level, t.road, t.track, world.map.tile_low(x, y),
+                            world.map.tile_high(x, y));
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--probe") return probe(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "--stress") return stress(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "--trace") return trace(argc, argv);
     if (argc < 4) {

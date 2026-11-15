@@ -106,8 +106,12 @@ struct Sampler {
     void stop_and_report(int top) {
         run = false;
         th.join();
-        SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
-        SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+        static bool sym_ready = false;
+        if (!sym_ready) {
+            SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+            SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+            sym_ready = true;
+        }
         for (std::size_t i = 0; i < count; ++i) stacks.emplace_back(frames.begin() + static_cast<std::ptrdiff_t>(i * kDepth), frames.begin() + static_cast<std::ptrdiff_t>(i * kDepth + depth[i]));
         std::map<std::string, std::pair<u32, u32>> fn; // inclusive, self
         std::map<DWORD64, std::string> names;
@@ -123,7 +127,15 @@ struct Sampler {
             names[a] = n;
             return n;
         };
+        const char* focus = std::getenv("TICKPROF_FOCUS"); // only the stacks through this function
+        std::size_t kept = 0;
         for (const auto& st : stacks) {
+            if (focus != nullptr) {
+                bool through = false;
+                for (const DWORD64 a : st) through = through || name_of(a).find(focus) != std::string::npos;
+                if (!through) continue;
+            }
+            ++kept;
             std::vector<std::string> seen;
             for (std::size_t k = 0; k < st.size(); ++k) {
                 const std::string n = name_of(st[k]);
@@ -136,9 +148,9 @@ struct Sampler {
         std::vector<std::pair<u32, std::string>> order;
         for (const auto& [n, c] : fn) order.push_back({c.first, n});
         std::sort(order.rbegin(), order.rend());
-        std::printf("sampled %zu stacks: inclusive %% / self %% by function\n", stacks.size());
+        std::printf("sampled %zu stacks (%zu kept): inclusive %% / self %% by function\n", stacks.size(), kept);
         for (int k = 0; k < top && k < static_cast<int>(order.size()); ++k)
-            std::printf("  %5.1f%% %5.1f%%  %s\n", 100.0 * order[k].first / stacks.size(), 100.0 * fn[order[k].second].second / stacks.size(), order[k].second.c_str());
+            std::printf("  %5.1f%% %5.1f%%  %s\n", 100.0 * order[k].first / std::max<std::size_t>(kept, 1), 100.0 * fn[order[k].second].second / std::max<std::size_t>(kept, 1), order[k].second.c_str());
     }
 };
 
@@ -362,6 +374,8 @@ int main(int argc, char** argv) {
     const auto t0 = Clock::now();
     double worst = 0;
     double cpu_total = 0, cpu_worst = 0;
+    Sampler sim_sampler;
+    if (std::getenv("TICKPROF_SAMPLE") != nullptr) sim_sampler.start();
     for (int i = 0; i < ticks; ++i) {
         const auto ts = Clock::now();
         const u64 c0 = cycles_now();
@@ -370,6 +384,10 @@ int main(int argc, char** argv) {
         cpu_total += cpu;
         cpu_worst = std::max(cpu_worst, cpu);
         worst = std::max(worst, std::chrono::duration<double, std::milli>(Clock::now() - ts).count());
+    }
+    if (std::getenv("TICKPROF_SAMPLE") != nullptr) {
+        std::printf("Sim::step (the world and the snapshot it publishes):\n");
+        sim_sampler.stop_and_report(40);
     }
     std::printf("through Sim::step, CPU time: %.3f ms a tick, worst %.1f ms\n", cpu_total / ticks, cpu_worst);
     std::printf("through Sim::step (world and the published snapshot): %.3f ms a tick, worst %.1f ms\n",

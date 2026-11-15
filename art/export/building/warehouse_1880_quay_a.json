@@ -41,7 +41,7 @@
    16.4
   ]
  },
- "tris": 53733,
+ "tris": 53737,
  "materials": [
   "m_brick_engineering",
   "m_brick_red_stock",
@@ -55,13 +55,14 @@
   "m_paint",
   "m_brass",
   "glass_window",
+  "m_civic_1890",
   "m_paving_setts",
   "glass_water_puddle",
   "m_matte"
  ],
  "vertex_color": true,
- "textures": 24,
- "bytes": 48347660,
+ "textures": 27,
+ "bytes": 50849240,
  "problems": [],
  "notes": "Corn warehouse of the 1870s on 3 x 2 tiles, front (-Y) to the quay or river: five storeys of sooty brick, three stacks of loading doors under timber lucams that break the eaves, cat-heads with chains and hooks, small iron windows, a slate roof with ridge ventilators, the merchant's name painted on the +X gable, sacks and a barrow on the setts. Anchors: door, hoist_0..2 (the hooks' pulleys, for a moving sack later). Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -69,11 +70,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 10.9,
-  "coverage": 0.353,
-  "area_m2": 3119.57,
+  "px_per_m": 10.8,
+  "coverage": 0.352,
+  "area_m2": 3135.01,
   "borrowed_faces": 10527,
-  "seconds": 31.8,
+  "seconds": 132.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -86,10 +87,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.337,
-   0.046,
-   0.221,
-   0.544
+   0.336,
+   0.042,
+   0.222,
+   0.548
   ]
  },
  "footprint_m": [

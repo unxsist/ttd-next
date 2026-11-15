@@ -410,7 +410,11 @@ void road_route_items(const RoadRoute& route, std::vector<RoadItem>& out) {
     }
 }
 
-std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m) {
+namespace {
+bool route_bridges_fit(const Map& m, const RoadRoute& route, i32 cls, std::size_t from, std::size_t to, std::size_t margin);
+} // namespace
+
+std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m, const Map* bridges_on) {
     std::vector<TrackCurve> curves;
     if (radius_m < 0 || route.heads.size() < 2) return curves;
     // The bends: piece index i where heads[i] is 45 degrees round from heads[i - 1].
@@ -435,35 +439,67 @@ std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m)
         const i64 room = min_of(before * step_in, after * step_out); // the tangent may be this long
         i64 r = radius_m > 0 ? static_cast<i64>(radius_m) * 1000 : room * 1000000 / kTan22Ppm;
         r = min_of<i64>(r, kRoadCurveMaxRadiusMm) / 1000 * 1000;
-        if (r < road_curve_least_radius_mm(cls) || r * kTan22Ppm / 1000000 > room) continue;
-        TrackCurve c;
-        c.layer = static_cast<u8>(kRoadCurveLayer);
-        c.heading = hin;
-        c.turn = static_cast<i8>(((hout - hin) & 7u) == 1 ? 1 : -1);
         i32 hx = route.hx, hy = route.hy;
         for (std::size_t k = 0; k < i; ++k) {
             hx += kHeadingHx[route.heads[k]];
             hy += kHeadingHy[route.heads[k]];
         }
-        c.hx = hx;
-        c.hy = hy;
-        c.radius_mm = static_cast<i32>(r);
-        std::vector<std::pair<i32, i32>> nodes;
-        if (!road_curve_nodes(c, nodes)) continue;
-        // Its ends must be nodes of the route: A on the line in, B on the line out, within the room.
-        const i64 ka = abs_of(static_cast<i64>(nodes.front().first - c.hx)) + abs_of(static_cast<i64>(nodes.front().second - c.hy));
-        const i64 kb = abs_of(static_cast<i64>(nodes.back().first - c.hx)) + abs_of(static_cast<i64>(nodes.back().second - c.hy));
-        const i64 sa = ka / (abs_of(kHeadingHx[hin]) + abs_of(kHeadingHy[hin])), sb = kb / (abs_of(kHeadingHx[hout]) + abs_of(kHeadingHy[hout]));
-        if (sa > before || sb > after || static_cast<i64>(i) < sa) continue;
-        std::vector<u8> stair;
-        for (std::size_t k = 0; k + 1 < nodes.size(); ++k) {
-            const i32 ddx = nodes[k + 1].first - nodes[k].first, ddy = nodes[k + 1].second - nodes[k].second;
-            for (u8 h = 0; h < 8; ++h)
-                if (kHeadingHx[h] == ddx && kHeadingHy[h] == ddy) stair.push_back(h);
+        // The curve of radius r, as the route's new heads; false when it does not fit the room.
+        TrackCurve c;
+        std::vector<u8> heads;
+        std::size_t a0 = 0, b0 = 0, len = 0;
+        const auto fit = [&](i64 rr) {
+            if (rr < road_curve_least_radius_mm(cls) || rr * kTan22Ppm / 1000000 > room) return false;
+            c = TrackCurve{};
+            c.layer = static_cast<u8>(kRoadCurveLayer);
+            c.heading = hin;
+            c.turn = static_cast<i8>(((hout - hin) & 7u) == 1 ? 1 : -1);
+            c.hx = hx;
+            c.hy = hy;
+            c.radius_mm = static_cast<i32>(rr);
+            std::vector<std::pair<i32, i32>> nodes;
+            if (!road_curve_nodes(c, nodes)) return false;
+            // Its ends must be nodes of the route: A on the line in, B on the line out, within the room.
+            const i64 ka = abs_of(static_cast<i64>(nodes.front().first - c.hx)) + abs_of(static_cast<i64>(nodes.front().second - c.hy));
+            const i64 kb = abs_of(static_cast<i64>(nodes.back().first - c.hx)) + abs_of(static_cast<i64>(nodes.back().second - c.hy));
+            const i64 sa = ka / (abs_of(kHeadingHx[hin]) + abs_of(kHeadingHy[hin])), sb = kb / (abs_of(kHeadingHx[hout]) + abs_of(kHeadingHy[hout]));
+            if (sa > before || sb > after || static_cast<i64>(i) < sa) return false;
+            std::vector<u8> stair;
+            for (std::size_t k = 0; k + 1 < nodes.size(); ++k) {
+                const i32 ddx = nodes[k + 1].first - nodes[k].first, ddy = nodes[k + 1].second - nodes[k].second;
+                for (u8 h = 0; h < 8; ++h)
+                    if (kHeadingHx[h] == ddx && kHeadingHy[h] == ddy) stair.push_back(h);
+            }
+            a0 = i - static_cast<std::size_t>(sa);
+            b0 = i + static_cast<std::size_t>(sb);
+            len = stair.size();
+            heads = route.heads;
+            heads.erase(heads.begin() + static_cast<std::ptrdiff_t>(a0), heads.begin() + static_cast<std::ptrdiff_t>(b0));
+            heads.insert(heads.begin() + static_cast<std::ptrdiff_t>(a0), stair.begin(), stair.end());
+            return true;
+        };
+        if (!fit(r)) continue;
+        // A bridge is straight: a curve over water (or what the road must bridge) is drawn tighter until the
+        // crossing and its ramps are on a straight beside it. Kept as it was when no radius lets it.
+        if (bridges_on != nullptr) {
+            const auto bridged = [&]() {
+                RoadRoute t;
+                t.hx = route.hx;
+                t.hy = route.hy;
+                t.heads = heads;
+                return route_bridges_fit(*bridges_on, t, cls, a0, a0 + len, 64);
+            };
+            if (!bridged()) {
+                const TrackCurve c0 = c;
+                const std::vector<u8> h0 = heads;
+                const std::size_t a00 = a0, len0 = len;
+                bool ok = false;
+                for (i64 rr = r * 4 / 5 / 1000 * 1000; rr >= road_curve_least_radius_mm(cls) && !ok; rr = rr * 4 / 5 / 1000 * 1000)
+                    ok = fit(rr) && bridged();
+                if (!ok) c = c0, heads = h0, a0 = a00, len = len0;
+            }
         }
-        const std::size_t a0 = i - static_cast<std::size_t>(sa), b0 = i + static_cast<std::size_t>(sb);
-        route.heads.erase(route.heads.begin() + static_cast<std::ptrdiff_t>(a0), route.heads.begin() + static_cast<std::ptrdiff_t>(b0));
-        route.heads.insert(route.heads.begin() + static_cast<std::ptrdiff_t>(a0), stair.begin(), stair.end());
+        route.heads = heads;
         curves.push_back(c);
     }
     std::reverse(curves.begin(), curves.end());
@@ -642,17 +678,13 @@ i32 deck_need(const Map& m, i32 x, i32 y, u8 arms, i32 cls) {
     if (t.track != 0 && !road_crossing_ok(m, x, y, static_cast<u16>(t.road | make_road(kRoadStreet, arms, 0)))) return kRoadClearTrackMm;
     return -1;
 }
-// Bridges where the route must leave the ground (water, a railway it cannot cross square, a motorway's corridor;
-// for a motorway: every road and railway), with ramps at a metre a tile to the height it needs. `skip` marks the
-// route's pieces that are on them.
-std::vector<RoadBridge> route_bridges(const Map& m, const RoadRoute& route, i32 cls, std::vector<u8>& skip) {
-    std::vector<RoadBridge> out;
+// The deck height each piece of a route needs (mm, -1 none), and the route's nodes.
+std::vector<i32> route_needs(const Map& m, const RoadRoute& route, i32 cls, std::vector<Node>& nodes) {
     const std::size_t n = route.heads.size();
-    skip.assign(n, 0);
-    std::vector<Node> nodes(n + 1);
+    nodes.assign(n + 1, Node{});
     nodes[0] = Node{route.hx, route.hy};
     for (std::size_t i = 0; i < n; ++i) nodes[i + 1] = Node{nodes[i].hx + kHeadingHx[route.heads[i]], nodes[i].hy + kHeadingHy[route.heads[i]]};
-    std::vector<i32> need(n, -1); // the deck height each piece needs (mm), -1 none
+    std::vector<i32> need(n, -1);
     for (std::size_t i = 0; i < n; ++i) {
         const u8 h = route.heads[i];
         const i32 tx = (2 * nodes[i].hx + kHeadingHx[h]) / 4, ty = (2 * nodes[i].hy + kHeadingHy[h]) / 4;
@@ -663,6 +695,17 @@ std::vector<RoadBridge> route_bridges(const Map& m, const RoadRoute& route, i32 
         const i32 d = deck_need(m, tx, ty, arms, cls);
         if (d >= 0) need[i] = (m.has_tile(tx, ty) ? m.tile_high(tx, ty) * 1000 : 0) + d;
     }
+    return need;
+}
+// Bridges where the route must leave the ground (water, a railway it cannot cross square, a motorway's corridor;
+// for a motorway: every road and railway), with ramps at a metre a tile to the height it needs. `skip` marks the
+// route's pieces that are on them.
+std::vector<RoadBridge> route_bridges(const Map& m, const RoadRoute& route, i32 cls, std::vector<u8>& skip) {
+    std::vector<RoadBridge> out;
+    const std::size_t n = route.heads.size();
+    skip.assign(n, 0);
+    std::vector<Node> nodes;
+    const std::vector<i32> need = route_needs(m, route, cls, nodes);
     std::size_t i = 0;
     while (i < n) {
         if (need[i] < 0) {
@@ -714,6 +757,27 @@ std::vector<RoadBridge> route_bridges(const Map& m, const RoadRoute& route, i32 
         i = b;
     }
     return out;
+}
+// Whether every piece of the route's stretch [from, to), and half the margin beside it, that must leave the ground
+// gets its bridge (looked at with `margin` pieces each side, for the ramps).
+bool route_bridges_fit(const Map& m, const RoadRoute& route, i32 cls, std::size_t from, std::size_t to, std::size_t margin) {
+    const std::size_t a = from > margin ? from - margin : 0, b = min_of(route.heads.size(), to + margin);
+    RoadRoute sub;
+    sub.hx = route.hx;
+    sub.hy = route.hy;
+    for (std::size_t k = 0; k < a; ++k) {
+        sub.hx += kHeadingHx[route.heads[k]];
+        sub.hy += kHeadingHy[route.heads[k]];
+    }
+    sub.heads.assign(route.heads.begin() + static_cast<std::ptrdiff_t>(a), route.heads.begin() + static_cast<std::ptrdiff_t>(b));
+    std::vector<u8> skip;
+    route_bridges(m, sub, cls, skip);
+    std::vector<Node> nodes;
+    const std::vector<i32> need = route_needs(m, sub, cls, nodes);
+    const std::size_t look_from = from - a > margin / 2 ? from - a - margin / 2 : 0; // a crossing beside the stretch whose ramps reach into it
+    for (std::size_t k = look_from; k < to - a + margin / 2 && k < need.size(); ++k)
+        if (need[k] >= 0 && skip[k] == 0) return false;
+    return true;
 }
 // A route that ends (or starts) at the edge of a road tile beyond it joins that road: the tile gains the arm to it.
 void join_ends(const Map& m, const RoadRoute& route, i32 cls, std::vector<RoadItem>& items) {
@@ -802,7 +866,7 @@ Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt
         }
         square_crossings(map, route, opt.bend_late);
         RoadRoute fitted = route;
-        curves = fit_road_curves(fitted, opt.cls, opt.curve_radius_m);
+        curves = fit_road_curves(fitted, opt.cls, opt.curve_radius_m, opt.bridges ? &map : nullptr);
         if (bad_crossing(map, fitted) >= 0 && bad_crossing(map, route) < 0) curves.clear(); // a curve would cross the track askew: keep the kinks
         else route = fitted;
         std::vector<u8> skip(route.heads.size(), 0);
@@ -839,19 +903,54 @@ Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& pt
     std::vector<RoadBridge> bridges;
     if (pts.size() >= 2) {
         at = nearest_node(pts[0].first, pts[0].second);
+        { // the start: the node near the first point from which the first leg runs exactly (a north-south run leaves only
+          // the middle of a south or north edge)
+            const Node next = nearest_node(pts[1].first, pts[1].second);
+            i64 best = -1;
+            const Node near0 = at;
+            for (i32 dy = -2; dy <= 2; ++dy)
+                for (i32 dx = -2; dx <= 2; ++dx) {
+                    const Node cand{near0.hx + dx, near0.hy + dy};
+                    RoadRoute leg;
+                    if (((cand.hx ^ cand.hy) & 1) == 0 || !road_dogleg(cand, next, false, leg)) continue;
+                    const i64 off = static_cast<i64>(cand.hx * kHalfTileMm - pts[0].first) * (cand.hx * kHalfTileMm - pts[0].first) +
+                                    static_cast<i64>(cand.hy * kHalfTileMm - pts[0].second) * (cand.hy * kHalfTileMm - pts[0].second);
+                    if (best < 0 || off < best) best = off, at = cand;
+                }
+        }
         route.hx = at.hx;
         route.hy = at.hy;
         for (std::size_t i = 1; i < pts.size(); ++i) {
-            const Node want = nearest_node(pts[i].first, pts[i].second);
-            RoadRoute leg;
-            Node got = at;
+            Node want = nearest_node(pts[i].first, pts[i].second);
             // The leg's first run continues the heading the route arrives with, where it can.
             const bool diag_first = !route.heads.empty() && (route.heads.back() & 1) != 0;
+            // A corner between two legs: the node near the point from which both the leg in and the leg out run
+            // exactly, turning at most 45 degrees at it (a straight north-south run leaves only from the middle of a
+            // south or north edge, an east-west one from an east or west edge).
+            if (i + 1 < pts.size()) {
+                const Node next = nearest_node(pts[i + 1].first, pts[i + 1].second);
+                i64 best = -1;
+                for (i32 dy = -2; dy <= 2; ++dy)
+                    for (i32 dx = -2; dx <= 2; ++dx) {
+                        const Node cand{want.hx + dx, want.hy + dy};
+                        if (((cand.hx ^ cand.hy) & 1) == 0) continue;
+                        RoadRoute in, out;
+                        if (!road_dogleg(at, cand, diag_first, in) || in.heads.empty()) continue;
+                        if (!road_dogleg(cand, next, (in.heads.back() & 1) != 0, out) || out.heads.empty()) continue;
+                        const u32 d = (out.heads.front() - in.heads.back()) & 7u;
+                        if (d >= 2 && d <= 6) continue; // sharper than 45 degrees
+                        const i64 off = static_cast<i64>(cand.hx * kHalfTileMm - pts[i].first) * (cand.hx * kHalfTileMm - pts[i].first) +
+                                        static_cast<i64>(cand.hy * kHalfTileMm - pts[i].second) * (cand.hy * kHalfTileMm - pts[i].second);
+                        if (best < 0 || off < best) best = off, want = cand;
+                    }
+            }
+            RoadRoute leg;
+            Node got = at;
             if (!drag_route(at, want, diag_first, leg, got)) continue;
             route.heads.insert(route.heads.end(), leg.heads.begin(), leg.heads.end());
             at = got;
         }
-        curves = fit_road_curves(route, opt.cls, opt.curve_radius_m);
+        curves = fit_road_curves(route, opt.cls, opt.curve_radius_m, opt.bridges ? &map : nullptr);
         std::vector<u8> skip(route.heads.size(), 0);
         if (opt.bridges) bridges = route_bridges(map, route, opt.cls, skip);
         route_items_skipping(route, skip, items);
@@ -1527,6 +1626,7 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
             if (std::binary_search(path_tiles.begin(), path_tiles.end(), ti)) continue;
             const Tile& t = m.tile_at(ti);
             if (road_is_motorway(t.road)) continue; // already a motorway's
+            if (t.ground == static_cast<u8>(Ground::Water) && t.road == 0) continue; // water beside it stays water (a river along it, a bank between bridges)
             const i32 x = m.tile_x(ti), y = m.tile_y(ti);
             Err e = Err::Ok;
             if (t.road != 0) e = Err::RoadInTheWay;

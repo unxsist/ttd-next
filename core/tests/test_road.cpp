@@ -1053,3 +1053,26 @@ WB_TEST(a_motorway_taken_away_takes_its_corridor) {
     WB_EXPECT(w.map.tile(70, 18).road == 0 && w.map.tile(70, 16).road == 0);
     WB_EXPECT(road_is_corridor(w.map.tile(30, 18).road));
 }
+
+WB_TEST(a_diagonal_drag_crosses_a_railway_square) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_MUST(w, tool::drag_track(w.map, *w.content, tool::Node{2 * 40 + 1, 2 * 2}, tool::Node{2 * 40 + 1, 2 * 30}, tool::DragOptions{}));
+    // A diagonal from the south-west to the north-east across the line at 45 degrees.
+    tool::Node reached;
+    tool::RoadDragOptions opt;
+    const Command c = tool::drag_road(w.map, tool::Node{2 * 32, 2 * 2 + 1}, tool::Node{2 * 48, 2 * 18 + 1}, opt, &reached);
+    const Plan p = expect_plan_ok(w, c, "a diagonal across the railway");
+    WB_MUST(w, c);
+    // It crosses on one tile, square, on the level; everywhere else it is a diagonal.
+    u32 crossings = 0;
+    for (i32 y = 0; y < kRow; ++y) // (the game's own road runs along row kRow)
+        if (w.map.tile(40, y).road != 0) {
+            ++crossings;
+            WB_EXPECT_EQ(road_edges(w.map.tile(40, y).road), 2 | 8);
+        }
+    std::printf("  %zu tiles, %u crossing; reached (%d, %d)\n", p.items.size(), crossings, reached.hx, reached.hy);
+    WB_EXPECT_EQ(crossings, 1u);
+    WB_EXPECT(reached.hx == 96 && reached.hy == 37);
+}

@@ -63,7 +63,7 @@ ps_ "Get-Process blender,UnrealEditor*,Waybill* -ErrorAction SilentlyContinue | 
 ps_ "New-Item -ItemType Directory -Force '$rwin' | Out-Null; Remove-Item -Recurse -Force '$rwin\\*' -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force '$gwin\\Windows\\Waybill\\Saved\\Profiling\\CSV' -ErrorAction SilentlyContinue; exit 0" >/dev/null
 scp -q "$script" "buildpc:$remote/script.txt"; scp -q tools/mem/mem_watch.ps1 "buildpc:$remote/" 2>/dev/null
 exe=$(ps_ "(Get-ChildItem '$gwin\\Windows\\Waybill\\Binaries\\Win64' -Filter 'Waybill*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName" | tr -d '\r' | tail -1)
-echo "game: $exe"
+echo "game: $exe ($(ps_ "(Get-Item '$exe').LastWriteTime.ToString('yyyy-MM-dd HH:mm')" | tr -d '\r' | tail -1))"
 ( ssh_ "powershell -NoProfile -ExecutionPolicy Bypass -File $rwin\\mem_watch.ps1 -Seconds 1500 -Match $(basename "$game") -Out $rwin\\mem.csv" >/dev/null 2>&1 & )
 rx=${res%x*}; ry=${res#*x}
 ps_ "\$a = @('-RenderOffscreen', '-resx=$rx', '-resy=$ry', '-windowed', '-unattended', '-nosplash', '-nosound', '-log', '-abslog=$rwin\\Waybill.log', '-wbout=$rwin', '-wbuiscript=$rwin\\script.txt', '-csvGpuStats', '-dpcvars=r.GPUStatsEnabled=1,r.GPUCsvStatsEnabled=1') + ('$args'.Trim() -split ' ')

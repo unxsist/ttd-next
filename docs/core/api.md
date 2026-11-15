@@ -1377,6 +1377,12 @@ Each roster entry may say (`content/vehicles.wbveh`):
 - `life` (design years, 30 by default) and `reliability` (per mille when new, 900);
 - `traction` (steam, diesel, electric, maglev: for sound, smoke and looks);
 - `needs` (electric, highspeed, maglev: the track it must run on, enforced from 17.3).
+- `duty`, `maker`, `successor`, `tender` (docs/design/fleet.md 6.3): what it is for (`VehicleType::duty`: express,
+  local, suburban, mixed, freight, trip, high_speed, maglev, coach, wagon, tender, town_bus, coach_road, lorry, mail,
+  passenger, freight_water, airliner), its maker, the vehicle id "Replace with" offers, and a steam engine's own tender
+  (bought with it). Loading refuses an unknown duty, a successor that is not another vehicle, and a tender that is not
+  a tender. None of them changes the simulation or the content hash. The front end: "Replace with" offers the
+  `successor` when it is on sale, else the newest on sale with the same `duty`; a steam engine comes with its `tender`.
 
 The steam stock now leaves the shops between 1935 and 1945.
 

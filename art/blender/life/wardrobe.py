@@ -62,7 +62,7 @@ def look(**o):
 
 # ---------------------------------------------------------------- the clips of each pool
 
-HELD = ("suitcase", "bag", "umbrella", "cane", "basket", "paper", "parcel", "carrier", "coffee")
+HELD = ("suitcase", "wheelie", "bag", "umbrella", "cane", "basket", "paper", "parcel", "carrier", "coffee")
 
 
 def held_side(carry):
@@ -442,11 +442,11 @@ def era_2015():
                    skin="skin_fair", shoes="sole_white", soles="sole_white")),
         traveller(y + "traveller_m_a", "m", 1.79, 1511, "a man in a grey jacket and jeans with a backpack and a suitcase",
                   look(top="jacket", top_paint="slate_blue", top_cfg=dict(hem=0.84, vee=None, grow=0.018), zip="black", lower_paint="denim", trouser_r=SLIM,
-                       hair_paint="hair_brown", beard="full", shoes="sole_white", soles="sole_white"), ("suitcase", 1, "black_tech"),
+                       hair_paint="hair_brown", beard="full", shoes="sole_white", soles="sole_white"), ("wheelie", 1, "black_tech"),
                   extra_carry=[("backpack", 1, "black_tech")]),
         traveller(y + "traveller_f_a", "f", 1.66, 1512, "a woman in a beige trench coat and jeans with a suitcase and a phone",
                   look(top="frock", top_paint="mac_beige", top_cfg=dict(LONGCOAT, hem=0.42), button_paint="brown", shirt="white", lower="trousers", lower_paint="denim",
-                       trouser_r=SLIM, hair="long", hair_paint="hair_dark", skin="skin_brown", shoes="black"), ("suitcase", 1, "teal"),
+                       trouser_r=SLIM, hair="long", hair_paint="hair_dark", skin="skin_brown", shoes="black"), ("wheelie", 1, "teal"),
                   gesture="phone", extra_carry=[("phone", -1)]),
         seated(y + "seated_m_a", "m", 1.77, 1513, "a man in a black puffer jacket sitting with his phone",
                look(top="jacket", top_paint="black_tech", top_cfg=PUFFER, quilt="puffer_dark", zip="grey", lower_paint="denim_dark", trouser_r=SLIM, hair_paint="hair_black",
@@ -495,11 +495,11 @@ def era_2045():
                    hair_paint="hair_dark", shoes="sole_white", soles="sole_white")),
         traveller(y + "traveller_m_a", "m", 1.78, 1611, "a man in a grey coat with a backpack and a suitcase",
                   look(top="frock", top_paint="grey", top_cfg=dict(OVERCOAT, hem=0.46, vee=(1.43, 1.30, 0.04)), zip="grey", shirt="navy", lower_paint="navy",
-                       trouser_r=STRAIGHT, hair_paint="hair_fair", skin="skin_fair", shoes="black"), ("suitcase", 1, "sage"), extra_carry=[("backpack", 1, "ink")]),
+                       trouser_r=STRAIGHT, hair_paint="hair_fair", skin="skin_fair", shoes="black"), ("wheelie", 1, "sage"), extra_carry=[("backpack", 1, "ink")]),
         traveller(y + "traveller_f_a", "f", 1.67, 1612, "a woman in a sand coat and headphones with a suitcase",
                   look(top="frock", top_paint="sand", top_cfg=dict(LONGCOAT, hem=0.40), zip="sand", shirt="offwhite", lower="trousers", lower_paint="ink", trouser_r=SLIM,
                        hat="headphones", hat_paints=("offwhite", "offwhite", "red"), hair="long", hair_paint="hair_brown", shoes="sole_white", soles="sole_white"),
-                  ("suitcase", 1, "offwhite"), gesture="hat"),
+                  ("wheelie", 1, "offwhite"), gesture="hat"),
         seated(y + "seated_m_a", "m", 1.76, 1613, "a man in an off-white knit and loose trousers, sitting with a slate in his hands",
                look(top="jumper", top_paint="oatmeal", top_grow=0.012, lower_paint="ink", trouser_r=WIDE, hair_paint="hair_grey", beard="full", beard_paint="hair_grey",
                     shoes="black"), read=True, carry=[("phone", 1)]),

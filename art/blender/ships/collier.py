@@ -160,7 +160,7 @@ def structures(H):
     tr = math.tan(math.radians(7.0))
     n = 28
     V, F = [], []
-    for zz in (zq + 5.2, zq + 5.9):
+    for zz in (zq + 4.7, zq + 6.0):
         for k in range(n):
             t = 2 * math.pi * k / n
             V.append((0.635 * math.cos(t), fy + 0.735 * math.sin(t) + (zz - zq + 0.05) * tr, zz))
@@ -168,6 +168,8 @@ def structures(H):
         k1 = (k + 1) % n
         F.append((k, k1, n + k1, n + k))
     o.append(rs.mesh("funnel_band", V, F, P2, "funnel", True))
+    o += sk.funnel_mark("funnel_1850", (0.0, 0.0, 0.5, 0.5), 0.0, fy, zq + 5.35, 0.635, 0.735, 7.0, 1.1, z0=zq - 0.05)
+    o += sk.hull_name(H, "names_small", (0.48, 0.62, 1.0, 0.9), -18.6, WELL_Z + FOC_STEP - 0.45, 2.3, 0.32)
     for side in (1, -1):        # the funnel's guys and the whistle pipe, the cowl vents for the stokehold
         o.append(sk.stay((side * 0.55, fy + 6.8 * tr, zq + 6.8), (side * 3.2, fy + 1.5, zq + 0.95), r=0.01, slot="m_iron", name="funnel_guy"))
         o += sk.vent(side * 1.7, fy - 1.2, zq, 2.2, r=0.26, face=-1, slot=WHITE, inside=RED)

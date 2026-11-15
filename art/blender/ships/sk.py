@@ -101,6 +101,7 @@ MATS = {
     "m_ship_hatch": (_s(58, 98, 76), 0.55, 0.0),            # painted steel hatch covers, Rhine green
     "m_coal": (_s(22, 21, 20), 0.62, 0.0),                  # loads: not weathered (they are the cargo)
     "m_load_ore": (_s(104, 52, 34), 0.85, 0.0),
+    "m_load_grain": (_s(198, 162, 92), 0.88, 0.0),
     "m_load_planks": (_s(186, 148, 98), 0.80, 0.0),         # fresh sawn softwood
     "m_load_wood_end": (_s(196, 164, 112), 0.85, 0.0),
     "m_bark": (_s(72, 60, 46), 0.92, 0.0),         # scrubbed cotton: the boat's pride (strings, fenders, Turk's heads, the tail)
@@ -109,6 +110,7 @@ MATS = {
     "m_canvas": (_s(92, 84, 64), 0.92, 0.0),          # tarpaulin, weathered
     "m_canvas_tar": (_s(38, 37, 34), 0.75, 0.0),      # tarred black sheeting (narrowboat cloths, hatch tarpaulins)
     "m_canvas_tan": (_s(112, 56, 34), 0.92, 0.0),     # tanned (barked) sail cloth
+    "m_canvas_white": (_s(222, 216, 198), 0.90, 0.0), # awning canvas, bleached
     "m_rope": (_s(128, 108, 78), 0.90, 0.0),
     "m_rope_dark": (_s(60, 52, 40), 0.90, 0.0),
     "m_iron": (_s(52, 50, 48), 0.55, 0.55),
@@ -1062,3 +1064,217 @@ def bulk_heap(x0, x1, y0, y1, crest, slot, seed=1.0, name="heap", cones=None, sl
         z -= 0.25 * (1 - float(ss(y0, y0 + e, y))) + 0.25 * float(ss(y1 - e, y1, y))
         return z + _bnoise(x * 1.7, y * 1.3, seed, amp) + 0.45 * amp * math.sin(x * 17.3 + y * 3.1 + seed) * math.sin(y * 14.9 - x * 4.3 + seed * 1.3)
     return slab(zfn, x0, x1, y0, y1, max(8, int((x1 - x0) / 0.13)), max(6, int((y1 - y0) / 0.13)), 0.25, slot, name, part)
+
+
+# ------------------------------------------------------------------ painted art from an atlas (full-colour GPT-image panels)
+# A decal is a flat quad a few millimetres proud of a panel, on its own slot whose material carries the atlas image (embedded
+# in the .glb). rs.finish() rewrites every UV in metres, so the atlas UVs are put back afterwards from the decal records:
+#   q = sk.decal(origin, u, v, w, h, sk.atlas_rect(ATLAS, "castle_l"), "m_paint_boat_art", tex)   (u: reading direction)
+#   body = sk.finish([...], VID); sk.decal_uvs(body)
+
+DECALS = []
+ATLAS_SIZE = 2048
+
+
+def atlas_rect(px):
+    """(x, y, w, h) in atlas pixels, top-left origin -> (u0, v0, u1, v1) in UV space."""
+    x, y, w, h = px
+    S_ = float(ATLAS_SIZE)
+    return (x / S_, 1.0 - (y + h) / S_, (x + w) / S_, 1.0 - y / S_)
+
+
+def art_material(slot, image_file):
+    """A material whose base colour is an atlas image (art/blender/ships/tex/<file>), satin like enamel."""
+    m = bpy.data.materials.get(slot)
+    if m is not None and m.get("art"):
+        return m
+    m = m or bpy.data.materials.new(slot)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    path = os.path.join(HERE, "tex", image_file)
+    im = bpy.data.images.load(path, check_existing=True)
+    tx = nt.nodes.new("ShaderNodeTexImage")
+    tx.image = im
+    nt.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.42
+    bsdf.inputs["Metallic"].default_value = 0.0
+    m["art"] = 1
+    return m
+
+
+def decal(origin, u, v, w, h, rect, slot, image_file, name="art"):
+    """A w x h quad from `origin` (its lower-left as the viewer reads it) along unit vectors u (right) and v (up); faces u x v."""
+    o, u, v = Vector(origin), Vector(u).normalized(), Vector(v).normalized()
+    V = [o, o + u * w, o + u * w + v * h, o + v * h]
+    ob = rs.mesh(name, [tuple(p) for p in V], [(0, 1, 2, 3)], "m_paint_boat_cream", "art", False)
+    ob.data.materials[0] = art_material(slot, image_file)
+    DECALS.append(dict(o=o, u=u, v=v, n=u.cross(v).normalized(), w=w, h=h, rect=rect, slot=slot))
+    return ob
+
+
+def decal_uvs(ob):
+    """After finish(): the atlas UVs of every face on a decal slot, from the decal records."""
+    from lib import compat
+    me = ob.data
+    slots = {d["slot"] for d in DECALS}
+    idx = {i for i, m in enumerate(me.materials) if m and m.name in slots}
+    if not idx:
+        return 0
+    uv, _ = compat.active_uv_data(ob)
+    uv = uv.copy()
+    done = 0
+    for poly in me.polygons:
+        if poly.material_index not in idx:
+            continue
+        c = Vector(poly.center)
+        for d in DECALS:
+            q = c - d["o"]
+            if abs(q.dot(d["n"])) > 0.01:
+                continue
+            a, b = q.dot(d["u"]) / d["w"], q.dot(d["v"]) / d["h"]
+            if not (-0.01 <= a <= 1.01 and -0.01 <= b <= 1.01):
+                continue
+            u0, v0, u1, v1 = d["rect"]
+            for li in poly.loop_indices:
+                p = me.vertices[me.loops[li].vertex_index].co - d["o"]
+                aa, bb = p.dot(d["u"]) / d["w"], p.dot(d["v"]) / d["h"]
+                uv[li] = (u0 + aa * (u1 - u0), v0 + bb * (v1 - v0))
+            done += 1
+            break
+    compat.set_uv_data(ob, uv)
+    print(f"decal_uvs: {done} faces on {sorted(slots)}")
+    return done
+
+
+# ------------------------------------------------------------------ marks traced into geometry (funnel marks, hull names)
+# From the 2d GPT-image sheets (art/2d/pass5/ships/<job>/<job>.png, key colours on black): each key colour is one
+# layer (white = the mark, red = its second colour, blue = the third), cut from the sheet's item by a crop in fractions,
+# all layers trimmed to their common box so they stay registered. The layers become rectangles of geometry (runs per row,
+# merged downward), laid on the surface a few millimetres apart.
+
+PASS5 = os.path.join(ART, "..", "2d", "pass5", "ships")
+KEYS = {"white": lambda r, g, b: np.minimum(r, np.minimum(g, b)), "red": lambda r, g, b: r - np.maximum(g, b), "blue": lambda r, g, b: b - np.maximum(r, g)}
+
+
+def mark_layers(job, crop=(0.0, 0.0, 1.0, 1.0), cols=150, layers=("red", "white", "blue"), thr=0.45):
+    """{layer: bool mask (row 0 at the top)} for one item of a key-colour sheet, all on one grid."""
+    path = os.path.join(PASS5, job, job + ".png")
+    im = bpy.data.images.load(path, check_existing=True)
+    w, h = im.size
+    px = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(px)
+    a = px.reshape(h, w, 4)[::-1]
+    x0, y0, x1, y1 = crop
+    a = a[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
+    hh, ww = a.shape[:2]
+    rows = max(1, int(round(cols * hh / ww)))
+    ys = ((np.arange(rows) + 0.5) / rows * hh).astype(int)
+    xs = ((np.arange(cols) + 0.5) / cols * ww).astype(int)
+    s = a[ys[:, None], xs[None, :]]
+    r, g, b = s[..., 0], s[..., 1], s[..., 2]
+    out = {k: KEYS[k](r, g, b) > thr for k in layers}
+    union = np.zeros_like(next(iter(out.values())))
+    for m in out.values():
+        union |= m
+    rr, cc = np.where(union.any(1))[0], np.where(union.any(0))[0]
+    if len(rr) == 0:
+        return {}
+    return {k: m[rr[0]:rr[-1] + 1, cc[0]:cc[-1] + 1] for k, m in out.items() if m.any()}
+
+
+def _runs(m):
+    out, open_ = [], {}
+    for r in range(m.shape[0] + 1):
+        runs = set()
+        if r < m.shape[0]:
+            row, c, n = m[r], 0, m.shape[1]
+            while c < n:
+                if row[c]:
+                    c0 = c
+                    while c < n and row[c]:
+                        c += 1
+                    runs.add((c0, c))
+                else:
+                    c += 1
+        nxt = {}
+        for run, r0 in open_.items():
+            if run in runs:
+                nxt[run] = r0
+            else:
+                out.append((run[0], run[1], r0, r))
+        for run in runs:
+            if run not in nxt:
+                nxt[run] = r
+        open_ = nxt
+    return out
+
+
+def traced(mask, where, w, h, slot, name="mark", step=0.06, grow=0.1):
+    """Geometry for a mask fitted into w x h (metres, aspect kept, centred): where(s, t) -> (point, normal) maps s across
+    (0..w, reading direction) and t up (0..h). Each run is cut every `step` metres so it follows a curved surface."""
+    rows, cols = mask.shape
+    sc = min(w / cols, h / rows)
+    s0, t0 = (w - cols * sc) / 2, (h - rows * sc) / 2
+    V, F = [], []
+    for (c0, c1, r0, r1) in _runs(mask):
+        a0, a1 = s0 + (c0 - grow) * sc, s0 + (c1 + grow) * sc
+        b0, b1 = t0 + (rows - r1 - grow) * sc, t0 + (rows - r0 + grow) * sc
+        n = max(1, int(math.ceil((a1 - a0) / step)))
+        k0 = len(V)
+        for i in range(n + 1):
+            sa = a0 + (a1 - a0) * i / n
+            for tb in (b0, b1):
+                V.append(tuple(where(sa, tb)))
+        for i in range(n):
+            q = k0 + 2 * i
+            F.append((q, q + 2, q + 3, q + 1))
+    if not F:
+        return None
+    ob = rs.mesh(name, V, F, slot, "marks", False)
+    ob.data.shade_flat()
+    return ob
+
+
+def funnel_mark(job, crop, x, y, zc, a, b, rake, h, side_layers=None, off=0.006, cols=150, z0=0.0):
+    """A house mark on both sides of an elliptical funnel (half axes a across, b along, raked by `rake` degrees from z0),
+    centred at height zc, h tall. side_layers: {layer: slot} (default red -> the company primary, white -> its secondary,
+    blue -> black)."""
+    slots = side_layers or {"red": "m_hull_paint", "white": "m_hull_paint2", "blue": "m_ship_black"}
+    L = mark_layers(job, crop, cols=cols, layers=tuple(slots))
+    tr = math.tan(math.radians(rake))
+    out = []
+    w = 2.2 * b * 0.55
+    for side in (1, -1):
+        for k, (layer, slot) in enumerate(slots.items()):
+            if layer not in L:
+                continue
+            d = off * (1 + k)
+
+            def where(s, t, side=side, d=d):
+                th = (s - w / 2) / b
+                z = zc - h / 2 + t
+                px, py = side * (a + d) * math.cos(th), side * (b + d) * math.sin(th)
+                return (x + px, y + py + (z - z0) * tr, z)
+            ob = traced(L[layer], where, w, h, slot, name="funnel_mark")
+            if ob is not None:
+                out.append(ob)
+    return out
+
+
+def hull_name(H, job, crop, y_mid, z_mid, w, h, slot="m_hull_paint2", off=0.008, cols=260, layer="white", sides=(1, -1)):
+    """A hull name (or port) traced onto both sides of the hull, centred at (y_mid, z_mid), reading from bow to stern on
+    the right (+X) side as a viewer sees it and mirrored correctly on the left."""
+    L = mark_layers(job, crop, cols=cols, layers=(layer,))
+    if layer not in L:
+        return []
+    out = []
+    for side in sides:
+        def where(s, t, side=side):
+            yy = (y_mid - w / 2 + s) if side > 0 else (y_mid + w / 2 - s)     # left to right as the viewer on that side sees it
+            z = z_mid - h / 2 + t
+            return (side * (H.side_x(yy, z) + off), yy, z)
+        ob = traced(L[layer], where, w, h, slot, name="hull_name", step=0.15)
+        if ob is not None:
+            out.append(ob)
+    return out

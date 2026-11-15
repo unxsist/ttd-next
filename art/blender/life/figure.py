@@ -952,6 +952,20 @@ def build_person(spec, voxel=0.0045):
                                                                      sdf.cylinder(P, cw - np.array([0.012, 0, 0], np.float32), cw + np.array([0.012, 0, 0], np.float32), 0.09) - 0.004),
                       cw - 0.13, cw + 0.13, "iron")
             info["truck"] = {"axle": base + np.array([0.0, lean_y + 0.03, 0.115]), "handle": np.array([base[0], base[1], topz]), "wheel_r": 0.114}
+        elif kind == "wheelie":    # a wheeled suitcase drawn behind on its wheels by the handle (1990s on)
+            tilt = math.radians(40.0)
+            ax = np.array([0.0, -math.sin(tilt), math.cos(tilt)])          # up the case, leaning toward the hand
+            hand = h + np.array([0.0, 0.0, -0.02])
+            top = hand - ax * 0.42                                          # where the handle goes in
+            c = top - ax * 0.27              # (bound to the hand: the arm hangs and the case trails behind it on its wheels in every clip)
+            Rc = rx(40.0)
+            F.box(c, (0.17, 0.11, 0.26), 0.03, item[2] if len(item) > 2 else "black_tech", R=Rc, frame=fr)
+            for sx in (-0.03, 0.03):
+                F.cap(hand + np.array([sx, 0.0, 0.0]), top + np.array([sx, 0.0, 0.0]), 0.006, 0.006, "steel", frame=fr)
+            F.cap(hand + np.array([-0.035, 0, 0]), hand + np.array([0.035, 0, 0]), 0.011, 0.011, "black_tech", frame=fr)
+            bot = c - ax * 0.26
+            for sx in (-0.13, 0.13):
+                F.cap(bot + np.array([sx - 0.012, 0.06, 0.0]), bot + np.array([sx + 0.012, 0.06, 0.0]), 0.028, 0.028, "black_tech", frame=fr)
         elif kind == "phone":      # a phone in the hand, screen to the palm (2005 on)
             F.box(h + np.array([0.0, -0.016, -0.028]), (0.0045, 0.036, 0.074), 0.004, "phone_black", R=rx(-8), frame=fr)
         elif kind == "coffee":     # a takeaway cup (2000 on)

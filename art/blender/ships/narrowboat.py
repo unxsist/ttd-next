@@ -35,7 +35,10 @@ TAR, OAK, DARK = "m_timber_tar", "m_timber_oak", "m_timber_dark"
 LIV, GRN, CRM, RED, BLK = "m_paint_boat_livery", "m_paint_boat_green", "m_paint_boat_cream", "m_paint_boat_red", "m_paint_boat_black"
 YEL, WHT, BLU = "m_paint_boat_yellow", "m_rope_white", "m_paint_boat_blue"
 CLOTH = "m_timber_tar_cloth"
-HATCH = (CAB[1] - 0.72, CAB[1])   # the steerer's hatch in the cabin roof, the slide pushed forward off it
+HATCH = (CAB[1] - 0.72, CAB[1])
+ART, ATLAS = "m_paint_boat_art", "nb_atlas.png"     # roses and castles, the carrier's lettering (2d's GPT-image panels: make_atlases.sh)
+NB_ATLAS = {"castle_l": (8, 8, 1008, 1008), "castle_r": (1032, 8, 1008, 1008), "door_l": (8, 1032, 496, 1008), "door_r": (520, 1032, 496, 1008),
+            "letter1": (1032, 1032, 1008, 248), "letter2": (1032, 1296, 1008, 248), "border": (1032, 1560, 1008, 88)}   # the steerer's hatch in the cabin roof, the slide pushed forward off it
 
 
 def hull():
@@ -94,11 +97,24 @@ def cabin(H):
     for dx in (-0.29, 0.29):                    # the two doors, each a red panel in a cream frame, with a brass knob
         o.append(rs.plate([(dx - 0.25, 0.42, 0.02), (dx + 0.25, 0.42, 0.02), (dx + 0.25, CAB_TOP - 0.05, 0.02), (dx - 0.25, CAB_TOP - 0.05, 0.02)], 0.03, GRN, "+Y",
                           y1 + 0.03, lines=[(0.025, YEL), (0.04, GRN), (0.07, RED)], name="door", part="cabin", chamfer=0.004, grid=0.2))
-        # a diamond on each door, as the boat painters set one in every panel
-        dz = 0.42 + (CAB_TOP - 0.47) * 0.5
-        o.append(rs.plate([(dx, dz - 0.16), (dx + 0.11, dz), (dx, dz + 0.16), (dx - 0.11, dz)], 0.008, YEL, "+Y", y1 + 0.038, name="door_diamond", part="cabin",
-                          chamfer=0.002, grid=0.0))
+
         o.append(rs.revolve([(0, 0), (0.022, 0), (0.026, 0.02), (0.02, 0.035), (0, 0.04)], "Y", (dx - 0.18 * (1 if dx > 0 else -1), y1 + 0.03, 0.95), 10, "m_brass", "knob", "cabin"))
+    # the painted art: the carrier's name on the big panel, a castle on the small one, castle-and-roses doors, a border of
+    # diamonds and hearts under the roof's edge
+    xf = xs + 0.012 + 0.003
+    yl, yc_ = (y0 + 0.18 + y1 - 1.05) / 2, (y1 - 0.9 + y1 - 0.18) / 2
+    for side, castle in ((1, "castle_l"), (-1, "castle_r")):
+        u = (0.0, float(side), 0.0)
+        for (yc, w, h, key) in ((yl, 1.72, 0.43, "letter1"), (yc_, 0.62, 0.64, castle)):
+            o.append(sk.decal((side * xf, yc - side * w / 2, 0.99 - h / 2), u, (0, 0, 1), w, h, sk.atlas_rect(NB_ATLAS[key]), ART, ATLAS, name="panel_art"))
+        n = 3
+        lb = (y1 - y0 - 0.2) / n
+        for k in range(n):
+            ya = y0 + 0.1 + k * lb
+            o.append(sk.decal((side * (xs + 0.003), ya if side > 0 else ya + lb, CAB_TOP - 0.14), u, (0, 0, 1), lb, 0.085, sk.atlas_rect(NB_ATLAS["border"]), ART, ATLAS,
+                              name="border_art"))
+    for dx, key in ((0.29, "door_l"), (-0.29, "door_r")):
+        o.append(sk.decal((dx + 0.22, y1 + 0.033, 0.455), (-1, 0, 0), (0, 0, 1), 0.44, 0.97, sk.atlas_rect(NB_ATLAS[key]), ART, ATLAS, name="door_art"))
     # the roof: a cambered plate, black, with a lip; the slide hatch over the doors
     rz = lambda x, y: CAB_TOP + 0.06 + 0.07 * (1 - (x / (xs + 0.04)) ** 2)  # noqa: E731
     o.append(sk.slab(rz, -xs - 0.04, xs + 0.04, y0 - 0.03, HATCH[0], 8, 12, 0.04, LIV, "roof", "cabin", edge_slot=CRM))
@@ -255,6 +271,7 @@ def build(args):
     pieces = cabin(H) + hold_gear(H)
     pieces = [p for p in pieces if p is not None]
     body = sk.finish([body] + pieces, VID)
+    sk.decal_uvs(body)
     cl = sk.part_mesh(cloths(H), VID + "_cloths")
     parts = {VID + "_cloths": cl}
     entries = [{"mesh": VID + "_cloths", "kind": "cargo", "at": [0, 0, 0], "show": "loaded"}]

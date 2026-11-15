@@ -387,8 +387,19 @@ namespace wba
 		float lastUi[int(UiSound::Count)] = {};
 		const Clip* lastPick[8] = {};
 		int lastPickAt = 0;
+		// music (a mailbox of its own: PlayMusic is not part of a frame)
+		struct MusicSlot { std::shared_ptr<const Track> track; double pos = 0.0; float gain = 0.0f, step = 0.0f; bool live = false; };
+		SpinLock musicLock;
+		std::shared_ptr<const Track> musicMail;  // guarded by musicLock
+		float musicMailOut = 3.0f, musicMailIn = 0.0f;
+		std::atomic<bool> musicMailNew { false };
+		MusicSlot musicNow, musicOld;
+		std::shared_ptr<const Track> musicQueued;
+		float musicQueuedIn = 0.0f;
+		bool haveQueued = false;
+		std::atomic<double> musicLeft { 0.0 };
 		// block buffers
-		float eff[2][kBlock], amb[2][kBlock], ui[2][kBlock], send[kBlock];
+		float eff[2][kBlock], amb[2][kBlock], ui[2][kBlock], mus[2][kBlock], send[kBlock];
 		float delayed[2][kBlock];                // the limiter looks one block ahead
 		bool haveDelayed = false;
 		// stats
@@ -1225,6 +1236,68 @@ namespace wba
 		float tail[2 * kBlock] = {};
 		int tailLeft = 0;
 
+		void PlaySlot(MusicSlot& sl)
+		{
+			if (!sl.live || !sl.track) { sl.live = false; return; }
+			const std::vector<int16_t>& pcm = sl.track->pcm;
+			const size_t n = sl.track->Frames();
+			size_t p = size_t(sl.pos);
+			for (int i = 0; i < kBlock; ++i, ++p)
+			{
+				if (p >= n) { sl.live = false; break; }
+				const float g = sl.gain * (1.0f / 32768.0f);
+				mus[0][i] += float(pcm[2 * p]) * g;
+				mus[1][i] += float(pcm[2 * p + 1]) * g;
+				sl.gain = Clamp(sl.gain + sl.step, 0.0f, 1.0f);
+				if (sl.step < 0.0f && sl.gain <= 0.0f) { sl.live = false; break; }
+			}
+			sl.pos = double(p);
+		}
+
+		void RenderMusic()
+		{
+			std::memset(mus, 0, sizeof(mus));
+			if (musicMailNew.load())
+			{
+				std::shared_ptr<const Track> mail;
+				float out = 3.0f, in = 0.0f;
+				musicLock.Lock();
+				mail = std::move(musicMail);
+				musicMail.reset();
+				out = musicMailOut;
+				in = musicMailIn;
+				musicMailNew = false;
+				musicLock.Unlock();
+				// The piece playing fades out; the new one waits for it to be gone.
+				if (musicNow.live && out > 0.0f)
+				{
+					if (!musicOld.live || musicNow.gain >= musicOld.gain) { musicOld = musicNow; musicOld.step = -1.0f / (out * float(kRate)); }
+				}
+				musicNow = MusicSlot();
+				musicQueued = std::move(mail);
+				musicQueuedIn = in;
+				haveQueued = true;
+			}
+			if (haveQueued && !musicOld.live)
+			{
+				haveQueued = false;
+				if (musicQueued)
+				{
+					musicNow.track = std::move(musicQueued);
+					musicNow.pos = 0.0;
+					musicNow.gain = musicQueuedIn > 0.0f ? 0.0f : 1.0f;
+					musicNow.step = musicQueuedIn > 0.0f ? 1.0f / (musicQueuedIn * float(kRate)) : 0.0f;
+					musicNow.live = true;
+				}
+				musicQueued.reset();
+			}
+			PlaySlot(musicOld);
+			PlaySlot(musicNow);
+			if (!musicOld.live) { musicOld.track.reset(); }
+			if (!musicNow.live) { musicNow.track.reset(); }
+			musicLeft.store(musicNow.live && musicNow.track ? (double(musicNow.track->Frames()) - musicNow.pos) / double(kRate) : (haveQueued ? 1.0 : 0.0));
+		}
+
 		void RenderBlock(float* outStereo)
 		{
 			std::memset(eff, 0, sizeof(eff));
@@ -1265,6 +1338,8 @@ namespace wba
 			}
 			int nLoops = 0;
 			for (LoopVoice& l : loops) { if (l.used) { ++nLoops; RenderLoop(l); } }
+			RenderMusic();
+			const float musicGain = busGain[int(Bus::Music)];
 			jumped = false;
 			// The valley's air.
 			float rl[kBlock] = {}, rr[kBlock] = {};
@@ -1291,8 +1366,8 @@ namespace wba
 				float R = hpR2.Run(hpR1.Run(eff[1][i] + amb[1][i] + rr[i] * wet));
 				muffleL += (L - muffleL) * mc;
 				muffleR += (R - muffleR) * mc;
-				L = (pauseMix > 1e-3f ? muffleL : L) * mg + ui[0][i];
-				R = (pauseMix > 1e-3f ? muffleR : R) * mg + ui[1][i];
+				L = (pauseMix > 1e-3f ? muffleL : L) * mg + ui[0][i] + mus[0][i] * musicGain;
+				R = (pauseMix > 1e-3f ? muffleR : R) * mg + ui[1][i] + mus[1][i] * musicGain;
 				L *= master; R *= master;
 				mixed[0][i] = L; mixed[1][i] = R;
 				peak = std::max(peak, std::max(std::fabs(L), std::fabs(R)));
@@ -1484,6 +1559,66 @@ namespace wba
 	void Engine::Ui(UiSound s, float g) { impl_->building.ui.emplace_back(s, g); }
 	void Engine::SetBus(Bus b, float g) { impl_->building.bus[int(b)] = std::max(0.0f, g); }
 	void Engine::SetMaster(float g) { impl_->building.master = std::max(0.0f, g); }
+	void Engine::PlayMusic(std::shared_ptr<const Track> track, float fadeOut, float fadeIn)
+	{
+		Impl& m = *impl_;
+		m.musicLock.Lock();
+		m.musicMail = std::move(track);
+		m.musicMailOut = std::max(0.0f, fadeOut);
+		m.musicMailIn = std::max(0.0f, fadeIn);
+		m.musicMailNew = true;
+		m.musicLock.Unlock();
+	}
+	double Engine::MusicLeft() const { return impl_->musicMailNew.load() ? 1.0 : impl_->musicLeft.load(); }
+
+	bool ParseTrack(const uint8_t* d, size_t size, Track& out, std::string* error)
+	{
+		auto fail = [&](const char* why) { if (error) { *error = out.name + ": " + why; } return false; };
+		if (size < 44 || std::memcmp(d, "RIFF", 4) != 0 || std::memcmp(d + 8, "WAVE", 4) != 0) { return fail("not a WAV file"); }
+		int format = 0, channels = 0, bits = 0;
+		uint32_t rate = 0;
+		const uint8_t* data = nullptr;
+		size_t dataSize = 0;
+		size_t at = 12;
+		while (at + 8 <= size)
+		{
+			const uint32_t chunk = Rd32(d + at + 4);
+			const uint8_t* body = d + at + 8;
+			const size_t avail = std::min<size_t>(chunk, size - at - 8);
+			if (std::memcmp(d + at, "fmt ", 4) == 0 && avail >= 16)
+			{
+				format = Rd16(body);
+				channels = Rd16(body + 2);
+				rate = Rd32(body + 4);
+				bits = Rd16(body + 14);
+				if (format == 0xFFFE && avail >= 26) { format = Rd16(body + 24); }
+			}
+			else if (std::memcmp(d + at, "data", 4) == 0) { data = body; dataSize = avail; }
+			at += 8 + size_t(chunk) + (chunk & 1u);
+		}
+		if (!data || channels < 1 || channels > 2 || format != 1 || bits != 16) { return fail("not a 16-bit mono or stereo WAV"); }
+		const size_t inFrames = dataSize / size_t(2 * channels);
+		auto sample = [&](size_t f, int c) { return int16_t(Rd16(data + (f * size_t(channels) + size_t(channels == 2 ? c : 0)) * 2)); };
+		if (rate == uint32_t(kRate) || rate == 0)
+		{
+			out.pcm.resize(inFrames * 2);
+			for (size_t f = 0; f < inFrames; ++f) { out.pcm[2 * f] = sample(f, 0); out.pcm[2 * f + 1] = sample(f, 1); }
+		}
+		else
+		{
+			const double step = double(rate) / double(kRate);
+			const size_t outFrames = size_t(double(inFrames) / step);
+			out.pcm.resize(outFrames * 2);
+			for (size_t f = 0; f < outFrames; ++f)
+			{
+				const double p = double(f) * step;
+				const size_t i0 = std::min(size_t(p), inFrames - 1), i1 = std::min(i0 + 1, inFrames - 1);
+				const float t = float(p - double(i0));
+				for (int c = 0; c < 2; ++c) { out.pcm[2 * f + size_t(c)] = int16_t(float(sample(i0, c)) * (1 - t) + float(sample(i1, c)) * t); }
+			}
+		}
+		return true;
+	}
 	void Engine::SetPaused(bool p) { impl_->building.paused = p; }
 
 	bool Engine::SetTune(const std::string& n, float v)

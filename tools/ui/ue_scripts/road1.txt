@@ -55,6 +55,10 @@ wait 90
 xkey N
 wait 60
 jshot r06_demand_people
+demandcard
+wait 20
+jshot r06b_demand_card
+xkey Escape
 xmouse ui:demand:Freight
 xclick
 wait 30

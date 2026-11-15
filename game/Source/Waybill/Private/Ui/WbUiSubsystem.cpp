@@ -1119,6 +1119,13 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("mark")) { for (const FWbWindow& Win : Ui->Windows) { if (Win.Kind == Arg && !Win.bClosing) { Marked = FVector2f(Win.X, Win.Y); } } }
 	else if (C == TEXT("expect")) { Expect(A); }
 	else if (C == TEXT("demand") && Sim) { Sim->Submit(wb::cmd::set_demand(Arg == TEXT("on") ? 1 : 0)); }      // night 3: destinations on (core 2's rule)
+	else if (C == TEXT("demandcard"))
+	{
+		// night 3: the card of the biggest flow of the kind on show (as a click on it would open)
+		const FWbVmFlow* Biggest = nullptr;
+		for (const FWbVmFlow& Fv : Ui->Flows) { if ((Fv.Cargo == TEXT("passengers")) != Ui->bDemandFreight && (!Biggest || Fv.Potential > Biggest->Potential)) { Biggest = &Fv; } }
+		if (Biggest) { Ui->DemandCard = FWbUi::FDemandCard{ Biggest->From + TEXT(">") + Biggest->To, Ui->Now }; }
+	}
 	else if (C == TEXT("film") && A.Num() > 2)
 	{
 		// film <name> <frames> [every N]: a run of JPG captures, interface included, one every N frames.

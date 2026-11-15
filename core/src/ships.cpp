@@ -290,12 +290,16 @@ void quay_front(const StationPart& p, std::vector<std::pair<i32, i32>>& out) {
         for (i32 x = p.x0; x < p.x0 + p.w; ++x) out.emplace_back(x + kEdgeDx[p.rot & 3], y + kEdgeDy[p.rot & 3]);
 }
 
-// Where a ship of this beam lies alongside a quay part: its middle, and its heading along the quay.
-void berth_point(const StationPart& p, i32 beam_mm, i32& x, i32& y, u16& heading) {
+i32 quay_length_mm(const StationPart& p) { return (p.w + p.h - 1) * kTileMm; }
+
+// Where a ship of this beam lies alongside a quay part, `off` mm along it from its first tile's end
+// (its middle there), and its heading along the quay.
+void berth_point(const StationPart& p, i32 beam_mm, i32 off, i32& x, i32& y, u16& heading) {
     const u8 r = p.rot & 3;
-    // The middle of the quay's front edge.
     i32 ex = (p.x0 * kTileMm + (p.x0 + p.w) * kTileMm) / 2;
     i32 ey = (p.y0 * kTileMm + (p.y0 + p.h) * kTileMm) / 2;
+    if (r == kEdgeS || r == kEdgeN) ex = p.x0 * kTileMm + off;
+    else ey = p.y0 * kTileMm + off;
     const i32 out = kHalfTileMm + kBerthGapMm + beam_mm / 2 - kHalfTileMm; // from the edge into the water
     if (r == kEdgeS) ey = p.y0 * kTileMm - out;
     if (r == kEdgeN) ey = (p.y0 + p.h) * kTileMm + out;
@@ -304,6 +308,40 @@ void berth_point(const StationPart& p, i32 beam_mm, i32& x, i32& y, u16& heading
     x = ex;
     y = ey;
     heading = (r == kEdgeS || r == kEdgeN) ? 0 : 16384;
+}
+
+// A place alongside the quay for a ship this long: the offset of its middle (mm along the quay), the
+// first from the quay's start that no other boat lying there or coming in holds (2 m apart), `prefer`
+// when that is free; -1 when the quay is full. A ship longer than the quay lies across its middle.
+i32 free_berth(const World& w, u32 station, u8 part, i32 len, u32 me, i32 prefer, bool planned = false) {
+    const Station* st = w.stations.get(station);
+    if (st == nullptr || part >= st->parts.size()) return -1;
+    const i32 lq = quay_length_mm(st->parts[part]);
+    const auto free_at = [&](i32 off) {
+        for (u32 i = 0; i < w.ships.slot_count(); ++i) {
+            if (!w.ships.alive_at(i) || w.ships.id_at(i) == me) continue;
+            const Ship& o = w.ships.at(i);
+            if (o.quay_station != station || o.quay_part != part || (!o.berth_claimed && !planned)) continue; // (planning: the boats heading there too)
+            const VehicleType* vt = ship_type(w, o);
+            const i32 olen = vt != nullptr ? vt->length_mm : kTileMm;
+            if (abs_of(off - o.berth_off) < (len + olen) / 2 + 2000) return false;
+        }
+        return true;
+    };
+    if (len >= lq) return free_at(lq / 2) ? lq / 2 : -1;
+    if (prefer >= len / 2 && prefer <= lq - len / 2 && free_at(prefer)) return prefer;
+    for (i32 off = len / 2; off <= lq - len / 2; off += 500)
+        if (free_at(off)) return off;
+    return -1;
+}
+
+// A ship gives up what it holds ahead (a lock it called, a place at a quay) when its plans change.
+void release_claims(World& w, Ship& s, u32 me) {
+    if (s.state == ShipState::InLock) return; // a ship in the chamber goes out first
+    for (Lock& l : w.locks)
+        if (l.ship == me) l.ship = kNoId;
+    s.lock_wait = kNoId;
+    if (s.state != ShipState::Berthed) s.berth_claimed = false;
 }
 
 bool quay_held_by_other(const World& w, u32 station, u8 part, u32 me) {
@@ -494,10 +532,14 @@ bool plan_leg(World& w, u32 index) {
         // The quay part reached: free ones first among those whose front holds the tile.
         i32 part = -1;
         for (const Goal& g : goal_list)
-            if (g.tile == end && (part < 0 || (quay_held_by_other(w, station, static_cast<u8>(part), me) && !quay_held_by_other(w, station, static_cast<u8>(g.part), me)))) part = g.part;
+            if (g.tile == end && (part < 0 || (free_berth(w, station, static_cast<u8>(part), h.length_mm, me, -1) < 0 && free_berth(w, station, static_cast<u8>(g.part), h.length_mm, me, -1) >= 0))) part = g.part;
         const Station* st = w.stations.get(station);
         u16 hd = 0;
-        berth_point(st->parts[static_cast<std::size_t>(part)], h.beam_mm, last.x, last.y, hd);
+        i32 off = free_berth(w, station, static_cast<u8>(part), h.length_mm, me, -1, true);
+        if (off < 0) off = free_berth(w, station, static_cast<u8>(part), h.length_mm, me, -1);
+        if (off < 0) off = min_of(h.length_mm, quay_length_mm(st->parts[static_cast<std::size_t>(part)])) / 2; // full: it will hold off for this place
+        s.berth_off = off;
+        berth_point(st->parts[static_cast<std::size_t>(part)], h.beam_mm, off, last.x, last.y, hd);
         last.kind = kPointBerth;
         s.quay_station = station;
         s.quay_part = static_cast<u8>(part);
@@ -644,7 +686,7 @@ void arrive(World& w, u32 index) {
     u16 along = s.heading;
     if (st != nullptr && s.quay_part < st->parts.size()) {
         i32 bx = 0, by = 0;
-        berth_point(st->parts[s.quay_part], h.beam_mm, bx, by, along);
+        berth_point(st->parts[s.quay_part], h.beam_mm, s.berth_off, bx, by, along);
         if (abs_of(angle_diff(along, s.heading)) > 16384) along = static_cast<u16>(along + 32768);
     }
     start_turn(s, along, ShipState::Berthed, h);
@@ -685,8 +727,21 @@ i64 stop_distance(World& w, u32 index, u32& point, i64& hold_short) {
             // The quay is its own once no other ship lies there or comes in to it (the first to ask, in
             // ship order, has it); until then it holds off.
             if (!s.berth_claimed) {
-                if (quay_held_by_other(w, s.quay_station, s.quay_part, me)) hold_short = h.length_mm + kTileMm;
-                else s.berth_claimed = true;
+                const i32 off = free_berth(w, s.quay_station, s.quay_part, h.length_mm, me, s.berth_off);
+                const Station* st = w.stations.get(s.quay_station);
+                if (off == s.berth_off) {
+                    s.berth_claimed = true;
+                } else if (off >= 0 && st != nullptr && s.quay_part < st->parts.size() && s.seg + 3 < s.route.size()) {
+                    // Its place was taken: another along the same quay (changed while still two stretches off).
+                    u16 hd = 0;
+                    berth_point(st->parts[s.quay_part], h.beam_mm, off, s.route.back().x, s.route.back().y, hd);
+                    s.berth_off = off;
+                    s.berth_claimed = true;
+                    d = -static_cast<i64>(s.seg_off);
+                    for (u32 q = s.seg; q + 1 < s.route.size(); ++q) d += seg_len(s.route[q], s.route[q + 1]);
+                } else {
+                    hold_short = h.length_mm + kTileMm;
+                }
             }
             return d;
         }
@@ -1488,6 +1543,7 @@ Plan ship_command(World& w, const Command& c, bool exec) {
         s->hold = false;
         s->retry_in = 0;
         if (s->state != ShipState::InDepot && s->state != ShipState::Berthed && s->state != ShipState::InLock) {
+            release_claims(w, *s, static_cast<u32>(c.a[0]));
             s->quay_station = kNoId;
             s->state = ShipState::NoRoute; // it looks for its way at once
         }
@@ -1526,6 +1582,7 @@ Plan ship_command(World& w, const Command& c, bool exec) {
                 s->hold = true;
             }
         } else if (s->state != ShipState::Berthed && s->state != ShipState::InLock) {
+            release_claims(w, *s, static_cast<u32>(c.a[0]));
             s->quay_station = kNoId;
             s->state = ShipState::NoRoute;
             s->retry_in = 0;

@@ -1104,6 +1104,9 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
 - **Slots:** `m_air_paint`, `m_air_livery`, `m_air_paint_grey`, `m_air_paint_dark`, `m_air_alu`, `m_air_alu_dull`,
   `m_air_composite`, `m_air_fabric*`, `m_air_deice`, `m_air_prop*`, `m_air_engine`, `m_air_metal_hot`, `m_air_seam`,
   `nosnow_air_*`, `nosnow_tyre`, `glass_cockpit` and `glass_cabin`. The weathering recipe maps them to existing classes.
+  Airline wordmarks are geometry on `m_air_livery`, so they take the company tint. Fin emblems are geometry on
+  `m_air_emblem`: plain paint, never tinted. Both are traced from the GPT-image marks in `art/2d/night3/airlines/` and
+  stand a few millimetres proud of the skin.
   Their surfaces come from this area's texture library `C:\ttd\textures\aircraft\` (`index.json`, built by
   `ac_surfaces_build.py` from `art/2d/night3/aircraft/`), named in each sidecar's `surfaces`. COLOR_0 is the baked
   occlusion times the story: exhaust soot, oil under radial cowls, belly film, rain, leading-edge grime and faded panels.

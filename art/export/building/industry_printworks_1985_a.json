@@ -104,7 +104,7 @@
  ],
  "vertex_color": true,
  "textures": 32,
- "bytes": 56949280,
+ "bytes": 56949276,
  "problems": [],
  "notes": "A print works of the 1980s on 3 x 2 tiles: a big-box print hall in blue-grey profiled cladding on a concrete plinth, rooflights and two extract fans (anchors steam_a/b), two loading dock doors on the yard side (+X) with black rubber shelters, bumpers and levellers (one shutter up on the dark), a dock apron under a canopy, the yard's deck kept clear for the goods (pile_goods_0..5, the engine's stock); reels of paper standing in the corner by the office, a stack of pallets, a skip of waste paper and wheelie bins; a two-storey office front of brown brick with dark ribbon windows, a coloured fascia band without lettering, a flat roof, the glazed entrance under a canopy (door), planters. Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -113,10 +113,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 17.7,
-  "coverage": 0.563,
-  "area_m2": 1884.15,
+  "coverage": 0.562,
+  "area_m2": 1881.7,
   "borrowed_faces": 2928,
-  "seconds": 20.5,
+  "seconds": 5.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -129,10 +129,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.286,
-   0.029,
+   0.284,
+   0.03,
    0.123,
-   0.424
+   0.425
   ]
  },
  "footprint_m": [

@@ -2168,9 +2168,9 @@ void demand_report(const World& w) {
     for (std::size_t i = 0; i < snap->stations.size() && snap->map != nullptr; ++i) {
         const StationStatus& st = snap->stations[i];
         for (std::size_t c = 0; c < st.cargo.size(); ++c) {
-            if (st.cargo[c].groups.empty()) continue;
-            OUT("station window, %s, %s: %u waiting, %u changed here last month\n", snap->map->stations[i].name.c_str(), w.content->cargo[c].id.c_str(), st.cargo[c].waiting,
-                st.cargo[c].transferred_last_month);
+            if (st.cargo[c].groups.empty() && (st.cargo[c].waiting == 0 || !st.cargo[c].active)) continue;
+            OUT("station window, %s, %s: %u waiting, rating %u%%, %u loaded and %u lost last month, %u changed here\n", snap->map->stations[i].name.c_str(), w.content->cargo[c].id.c_str(),
+                st.cargo[c].waiting, st.cargo[c].rating / 10u, st.cargo[c].loaded_last_month, st.cargo[c].lost_last_month, st.cargo[c].transferred_last_month);
             int g = 0;
             for (const WaitingGroup& wg : st.cargo[c].groups) {
                 OUT("    %s\n", why_waiting(*snap, st.id, static_cast<u8>(c), wg).c_str());

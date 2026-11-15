@@ -107,7 +107,7 @@
  ],
  "vertex_color": true,
  "textures": 22,
- "bytes": 40007452,
+ "bytes": 40007644,
  "problems": [
   "footprint: 32.00 x 6.79 m does not fit 4 x 1 tiles with 0.5 m margin (31.0 x 7.0 m)"
  ],
@@ -121,7 +121,7 @@
   "coverage": 0.545,
   "area_m2": 2030.19,
   "borrowed_faces": 751,
-  "seconds": 7.9,
+  "seconds": 6.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

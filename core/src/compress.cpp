@@ -79,6 +79,13 @@ void compress(const u8* data, std::size_t n, std::vector<u8>& out) {
             if (read32(data + cand) == read32(data + i)) {
                 u32 len = kMinMatch;
                 const std::size_t most = n - i;
+                while (len + 8 <= most) { // eight bytes at a time, then the rest one by one
+                    u64 a = 0, b = 0;
+                    std::memcpy(&a, data + cand + len, 8);
+                    std::memcpy(&b, data + i + len, 8);
+                    if (a != b) break;
+                    len += 8;
+                }
                 while (len < most && data[cand + len] == data[i + len]) ++len;
                 if (len > best_len) {
                     best_len = len;
@@ -96,7 +103,14 @@ void compress(const u8* data, std::size_t n, std::vector<u8>& out) {
         out.insert(out.end(), data + lit, data + i);
         put_varint(out, best_len - 3);
         put_varint(out, best_off - 1);
-        for (std::size_t k = 0; k < best_len; ++k) insert(i + k);
+        // The match's positions go into the chains; of a long one (a run of equal tiles) only its
+        // first and last 16, which is all a later match can use well and keeps long runs fast.
+        if (best_len <= 64) {
+            for (std::size_t k = 0; k < best_len; ++k) insert(i + k);
+        } else {
+            for (std::size_t k = 0; k < 16; ++k) insert(i + k);
+            for (std::size_t k = best_len - 16; k < best_len; ++k) insert(i + k);
+        }
         i += best_len;
         lit = i;
     }
@@ -129,7 +143,13 @@ bool decompress(const u8* data, std::size_t n, std::vector<u8>& out, std::string
         off += 1;
         if (off > out.size() || out.size() + len > raw) return text_error(err, 0, "compressed block is damaged");
         const std::size_t from = out.size() - static_cast<std::size_t>(off);
-        for (u64 k = 0; k < len; ++k) out.push_back(out[from + static_cast<std::size_t>(k)]); // may overlap itself
+        if (off >= len) { // apart: one copy
+            const std::size_t at = out.size();
+            out.resize(at + static_cast<std::size_t>(len));
+            std::memcpy(out.data() + at, out.data() + from, static_cast<std::size_t>(len));
+        } else {
+            for (u64 k = 0; k < len; ++k) out.push_back(out[from + static_cast<std::size_t>(k)]); // it overlaps itself: byte by byte
+        }
     }
     if (p != end || out.size() != raw || hash_bytes(out.data(), out.size(), kCompressedMagic) != want) return text_error(err, 0, "compressed block is damaged");
     return true;

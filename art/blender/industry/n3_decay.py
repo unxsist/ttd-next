@@ -173,7 +173,25 @@ def _roof_hole(g, rng, c, u, v, n, r, closed):
                    c + u * (r * 0.6) + v * (vv + 0.02) + n * 0.065, c + u * (-r * 0.6) + v * (vv + 0.02) + n * 0.065], [(0, 1, 2, 3)],
                   "m_timber_bare", jit(srgb("#5A4A38"), rng, 0.08))
     else:
-        _blot(g, rng, c, u, v, n, r * 0.6, "m_matte", jit(srgb("#6E7276"), rng, 0.05), 0.05, k=9)        # slipped slates, a paler patch
+        # a patched leak: a faded plastic tarpaulin over the slipped slates, held down by ropes and old tyres or sandbags
+        tarp = jit(rng.choice([srgb("#3E5E7A"), srgb("#4A6A86"), srgb("#4E6A4A"), srgb("#5A6E7E")]), rng, 0.06)
+        w, h = r * rng.uniform(1.2, 1.7), r * rng.uniform(0.9, 1.3)
+        pts = [(-w, -h), (w * 0.95, -h * 1.05), (w * 1.05, h), (-w * 0.9, h * 0.95)]
+        Q = [c + u * a + v * b + n * 0.06 for a, b in pts]
+        if _inside(Q):
+            g.add(Q, [(0, 1, 2, 3)], "m_matte", tarp)
+            for t in (-0.5, 0.5):                         # folds across it, a shade darker
+                g.add([c + u * (-w * 0.9) + v * (t * h - 0.06) + n * 0.065, c + u * (w * 0.9) + v * (t * h - 0.06) + n * 0.065,
+                       c + u * (w * 0.9) + v * (t * h + 0.06) + n * 0.065, c + u * (-w * 0.9) + v * (t * h + 0.06) + n * 0.065], [(0, 1, 2, 3)], "m_matte",
+                      tuple(x * 0.82 for x in tarp))
+            for (a, b) in ((-w * 0.85, -h * 0.85), (w * 0.85, -h * 0.85), (w * 0.85, h * 0.85), (-w * 0.85, h * 0.85)):
+                p = c + u * a + v * b + n * 0.12
+                if rng.random() < 0.5:                    # an old tyre
+                    g.push(vg.frame(tuple(p), tuple(u), tuple(v), tuple(n)))
+                    g.lathe([(0.2, -0.06), (0.28, -0.06), (0.3, 0.0), (0.28, 0.06), (0.2, 0.06), (0.18, 0.0)], 10, "m_matte", (0.06, 0.06, 0.06), cap_ends=False)
+                    g.pop()
+                else:                                     # a sandbag
+                    g.blob(tuple(p), (0.22, 0.14, 0.09), "m_matte", jit(srgb("#8A7A5A"), rng, 0.08), seed=rng.randrange(999), detail=0, lump=0.2)
 
 
 def _hoarding(g, rng, x0, x1, y, early):
@@ -284,7 +302,7 @@ def overlay(base_build, stage, seed, early, footprint):
     if roofs:
         rareas = np.array([a for a, *_ in roofs])
         areas = rareas
-        nh = (10 if closed else 3) if areas.sum() > 120 else (5 if closed else 2)
+        nh = (10 if closed else 4) if areas.sum() > 120 else (5 if closed else 2)
         for _ in range(nh):
             a, c, n, P = roofs[int(rng.choices(range(len(roofs)), weights=areas)[0])]
             u, v = _frame(n)

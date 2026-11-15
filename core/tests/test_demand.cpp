@@ -1,6 +1,7 @@
 // Destinations and transfers (docs/mechanics/15, docs/core/api.md 19): three towns in a row, a
 // line from the west town to the middle one and another from the middle one to the east town,
 // meeting at one station of two parts. People from the west for the east change in the middle.
+#include <algorithm>
 #include <cstdlib>
 
 #include "test_util.h"
@@ -379,4 +380,45 @@ WB_TEST(destinations_a_bus_feeds_the_train_and_each_leg_is_paid) {
     bool for_upton = false;
     for (const CargoPacket& p : w.stations.get(r.west)->cargo[pax].packets) for_upton = for_upton || (p.to == place_town(r.town_up) && p.next == r.up_stop);
     WB_EXPECT(for_upton);
+}
+
+WB_TEST(destinations_an_overloaded_link_spills_onto_another_way) {
+    // A direct express from Westbank to Eastholm beside the two-line way through Midford. People
+    // for Eastholm take the express; when it was overloaded last month, new ones go by Midford.
+    const ContentPtr content = wbt::game_content();
+    Row r;
+    make_row(r, content, true);
+    World& w = r.w;
+    const int pax = content->passengers;
+    const u32 express = make_line(w, content, "Westbank - Eastholm express", r.west, r.east, w.depots.id_at(0));
+    (void)express;
+    while (w.tick % balance::kMonthTicks != balance::kMonthTicks - 400) w.step();
+    const auto next_for_east = [&]() {
+        u32 direct = 0, via_mid = 0;
+        for (const CargoPacket& p : w.stations.get(r.west)->cargo[pax].packets) {
+            if (p.to != place_town(r.town_east)) continue;
+            (p.next == r.east ? direct : p.next == r.mid ? via_mid : direct) += p.amount;
+        }
+        return std::pair<u32, u32>(direct, via_mid);
+    };
+    for (u32 i = 0; i < 300; ++i) w.step();
+    const auto before = next_for_east();
+    WB_EXPECT(before.first > 0 && before.second == 0);
+    // The express carried far more than it can last month (as if a crowd took it).
+    LinkCount lc;
+    lc.from = r.west;
+    lc.to = r.east;
+    lc.cargo = static_cast<u8>(pax);
+    lc.month = 100000;
+    w.link_counts.push_back(lc);
+    std::sort(w.link_counts.begin(), w.link_counts.end(), [](const LinkCount& a, const LinkCount& b) {
+        if (a.from != b.from) return a.from < b.from;
+        if (a.to != b.to) return a.to < b.to;
+        return a.cargo < b.cargo;
+    });
+    for (u32 i = 0; i < 400 + 2 * balance::kRatingPeriod; ++i) w.step(); // the month closes (that is last month now), and they re-plan
+    const auto after = next_for_east();
+    std::printf("  waiting at Westbank for Eastholm: %u direct, %u via Midford before; %u direct, %u via Midford after\n", before.first, before.second, after.first,
+                after.second);
+    WB_EXPECT(after.second > 0 && after.first == 0);
 }

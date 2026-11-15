@@ -272,6 +272,7 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
         import surf
         surf.dress(True, True)
         glass_opaque()
+    bpy.context.scene.cycles.texture_limit_render = "1024"
     objs = [body] + [o for o, _, e in parts.values() if o and e.get("kind") != "rotor_disc"]
     for _, _, e in parts.values():
         if "_review_copy" in e and e.get("kind") != "rotor_disc":

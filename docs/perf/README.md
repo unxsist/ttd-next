@@ -93,7 +93,27 @@ thread of 174 ms, so read its 20.6 as about 18.5.
   changes the light.
 - Rendering under native helps about as much, at a cost in sharpness that must be judged at the resolution.
 - The TSR history at 200 % is about 1 to 2 ms for little to see from the game camera.
+- (Corrected by A/B 2 below: the new light saves 3 to 4 ms, not 6 to 8.)
 - **None of this matters on screen until the game thread is fixed** (`perf-cpu`): 66 ms against a GPU of 12 to 20 ms.
+
+## A/B 2 (same scene): Ultra with TSR history 100 % against the new light
+
+Median GPU ms per frame at 3440 x 1440. "ultra" is the mean of two rounds of Ultra (TSR history 100 %, hardware
+Lumen, ray tracing on).
+
+| Variant | close | default | out | zooming |
+|---|---|---|---|---|
+| Ultra (TSR history 100 %) | 16.7 | 17.5 | 20.3 | 19.4 |
+| **Lumen on distance fields, ray tracing off** | **13.7** | **14.8** | **17.1** | **15.5** |
+| the same with VSM at Epic density | 13.9 | 14.4 | 17.2 | 14.8 |
+
+- The new light saves **3.0 to 3.9 ms**, less than the 6 to 8 ms I first estimated from A/B 1. That first estimate
+  added the ray tracing scene's 3.5 ms to the software-Lumen saving, but most of it was already inside that saving.
+- The shadows at Epic density save nothing worth their look (within noise): Ultra keeps its sharper shadows.
+- So Ultra (committed 09216ab5: native, the new light, TSR history 100 %) costs about 14 to 15 ms close and at 900 m,
+  15.5 while zooming, and **17 ms fully out**. That is over a 60 Hz frame, so the governor lowers the resolution for the far
+  view. The next costs to attack are the base pass (3.8 ms mean, p99 8.3: what is not Nanite, the ground first)
+  and the shadow depths (1.6 ms).
 
 ## Next
 

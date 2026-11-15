@@ -1,0 +1,4 @@
+# perf-gpu: the new Ultra uncapped (dynamic resolution off) against the governor (dynamic resolution forced on; its
+# budget is the display's refresh, set by WbGraphics::SetGovernor at start)
+off: r.DynamicRes.OperationMode=0
+gov: r.DynamicRes.OperationMode=2

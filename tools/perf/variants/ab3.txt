@@ -1,0 +1,6 @@
+# perf-gpu A/B 3: Lumen's quality group (Epic vs High) and its card captures per frame (the spikes after cuts and zooms)
+base: sg.GlobalIlluminationQuality=3 r.LumenScene.SurfaceCache.CardCapturesPerFrame=300
+gihigh: sg.GlobalIlluminationQuality=2
+cards100: r.LumenScene.SurfaceCache.CardCapturesPerFrame=100
+both: sg.GlobalIlluminationQuality=2 r.LumenScene.SurfaceCache.CardCapturesPerFrame=100
+base2: sg.GlobalIlluminationQuality=3

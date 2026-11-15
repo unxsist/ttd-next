@@ -1950,11 +1950,24 @@ void FWbTraffic::FlushBatches()
 		bool bAnyShown = D.Shown > 0 || Want > 0;
 		if (!bAnyShown) { continue; }
 		for (int32 i = Want; i < FMath::Min(D.Shown, D.Count); ++i) { D.Xf.Add(HiddenXf()); D.Ids.Add(0); }
-		if (D.Xf.Num() > 0) { C->BatchUpdateInstancesTransforms(0, D.Xf, true, true, false); }
+		// perf-gpu (v0.5c: jitter and smear on the roads): the previous transforms go with every update. Unreal 5.8's
+		// update without them leaves each slot's previous transform where it was added, so the motion vectors were wrong
+		// for every moving vehicle. A slot that holds the same vehicle as last frame moved from its last place; a slot
+		// whose vehicle changed (or a hidden one) did not move.
+		if (D.Xf.Num() > 0)
+		{
+			TArray<FTransform> Prev = D.Xf;
+			for (int32 i = 0; i < Want; ++i)
+			{
+				if (D.LastXf.IsValidIndex(i) && D.WasIds.IsValidIndex(i) && D.WasIds[i] == D.Ids[i]) { Prev[i] = D.LastXf[i]; }
+			}
+			if (C->PerInstancePrevTransform.Num() == C->GetInstanceCount()) { C->BatchUpdateInstancesTransforms(0, D.Xf, Prev, true, true, false); }
+			else { C->BatchUpdateInstancesTransforms(0, D.Xf, true, true, false); }
+			D.LastXf = D.Xf;
+		}
 		for (int32 i = 0; i < Want; ++i)
 		{
 			if (D.WasIds.IsValidIndex(i) && D.WasIds[i] == D.Ids[i]) { continue; }
-			C->UpdateInstanceTransform(i, D.Xf[i], true, false, true);
 			C->SetCustomData(i, MakeArrayView(&D.Custom[i * WbWeather::NumFloats], WbWeather::NumFloats), false);
 			D.WasIds[i] = D.Ids[i];
 		}

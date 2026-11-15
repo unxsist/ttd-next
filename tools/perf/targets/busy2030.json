@@ -1,9 +1,10 @@
 {
-  "map_m": 32768, "city": [18988, 11548], "train": 1, "plane": 0,
+  "map_m": 32768, "city": [27812, 14116], "train": 1, "plane": 0,
   "year": 2030,
   "map_tiles": 4096,
-  "biggest_town": {"name": "Ivydale", "tile": [2373, 1443], "people": 21430},
-  "trains": 26, "road_vehicles": 26, "ships": 6, "aircraft": 0, "lines": 25, "stations": 53,
+  "biggest_town": {"name": "Ivydale", "tile": [3476, 1764], "people": 47785},
+  "trains": 29, "road_vehicles": 26, "ships": 6, "aircraft": 0, "lines": 21, "stations": 56,
+  "platform": [21736, 3152], "street": [27812, 14116],
   "train_id": 1, "plane_id": 0, "road_vehicle_id": 1, "ship_id": 1,
-  "towns": 150, "objects": 706004
+  "towns": 152, "objects": 35247
 }

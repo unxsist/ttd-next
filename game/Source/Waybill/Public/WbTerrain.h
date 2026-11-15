@@ -185,7 +185,14 @@ private:
 	void BuildWater();
 	void BuildGround();
 	// big maps and memory: the ground's fine fields as a square round the camera, the next one built on a worker thread.
-	struct FNextGround { FWbGround Ground; TArray<FWbTrackLine> Lines; TArray<FColor> PixelsA, PixelsB; double Ms = 0.0; };
+	struct FNextGround
+	{
+		FWbGround Ground; TArray<FWbTrackLine> Lines; TArray<FColor> PixelsA, PixelsB; double Ms = 0.0;
+		// perf-cpu: when the square has not moved (a rebuild for the towns' changes), only the texels that differ from the fields
+		// drawn now are sent to the card: the rows and columns between these (inclusive; empty when Diff.Min.X > Diff.Max.X)
+		bool bSameSquare = false;
+		FIntRect Diff = FIntRect(1, 1, 0, 0);
+	};
 	TSharedPtr<FNextGround> NextGround;
 	TFuture<void> GroundTask;
 	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)

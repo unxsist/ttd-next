@@ -472,7 +472,26 @@ void AWbTerrain::FinishGround()
 	Ground = MoveTemp(Next->Ground);
 	GroundPixelsA = MoveTemp(Next->PixelsA);
 	GroundPixelsB = MoveTemp(Next->PixelsB);
-	UploadGround();
+	if (Next->bSameSquare && GroundMapA && GroundMapB && GroundMapA->GetSizeX() == Ground.N)
+	{
+		// perf-cpu: the square stayed where it was: only the rectangle that changed goes to the card (the whole square was
+		// 2 x 64 MB on the render thread every few seconds while the towns built in view: 150-280 ms render frames)
+		const FIntRect& D = Next->Diff;
+		if (D.Min.X <= D.Max.X && D.Min.Y <= D.Max.Y)
+		{
+			for (int32 Pass = 0; Pass < 2; ++Pass)
+			{
+				FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(D.Min.X, D.Min.Y, D.Min.X, D.Min.Y, D.Max.X - D.Min.X + 1, D.Max.Y - D.Min.Y + 1);
+				(Pass == 0 ? GroundMapA : GroundMapB)->UpdateTextureRegions(0, 1, Region, Ground.N * sizeof(FColor), sizeof(FColor),
+					reinterpret_cast<uint8*>((Pass == 0 ? GroundPixelsA : GroundPixelsB).GetData()), [](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+			}
+		}
+		SetGroundParams();
+	}
+	else
+	{
+		UploadGround();
+	}
 	++GroundRevision;
 	// perf-cpu: the places redone on the old fields while these were built (the land does not wait for this worker)
 	DirtyPlaces.Append(PlacesDuringGround);
@@ -509,11 +528,34 @@ void AWbTerrain::FollowGround()
 	NextGround = Next;
 	const FWbLand* LandPtr = &Land;
 	// The worker reads the land and the map; everything that changes them waits for it first (WaitGround).
-	GroundTask = Async(EAsyncExecution::ThreadPool, [Next, LandPtr, Want]()
+	// perf-cpu: the same square as now (a rebuild for the towns' changes, not a move): the worker also finds what differs
+	const bool bSame = Ground.N > 0 && ((!Ground.bWindowed && !Want.bIsValid) || (Ground.bWindowed && Want.bIsValid
+		&& FMath::IsNearlyEqual(FMath::FloorToDouble(Want.Min.X / FWbGround::Cell) * FWbGround::Cell, Ground.Min, 0.01)
+		&& FMath::IsNearlyEqual(FMath::FloorToDouble(Want.Min.Y / FWbGround::Cell) * FWbGround::Cell, Ground.MinYM, 0.01)));
+	Next->bSameSquare = bSame;
+	const TArray<FColor>* OldA = bSame ? &GroundPixelsA : nullptr;
+	const TArray<FColor>* OldB = bSame ? &GroundPixelsB : nullptr;
+	GroundTask = Async(EAsyncExecution::ThreadPool, [Next, LandPtr, Want, OldA, OldB]()
 	{
 		const double T0 = FPlatformTime::Seconds();
 		Next->Ground.Build(*LandPtr, Next->Lines, Want);
 		Next->Ground.Encode(Next->PixelsA, Next->PixelsB);
+		if (OldA && OldB && OldA->Num() == Next->PixelsA.Num() && OldB->Num() == Next->PixelsB.Num() && Next->Ground.N > 0)
+		{
+			// (the old arrays are the drawn ones: the game thread only touches them in a place's redo, which is played again on these)
+			const int32 N = Next->Ground.N;
+			FIntRect D(N, N, -1, -1);
+			for (int32 J = 0; J < N; ++J)
+			{
+				const FColor* A0 = OldA->GetData() + J * N; const FColor* A1 = Next->PixelsA.GetData() + J * N;
+				const FColor* B0 = OldB->GetData() + J * N; const FColor* B1 = Next->PixelsB.GetData() + J * N;
+				if (FMemory::Memcmp(A0, A1, N * sizeof(FColor)) == 0 && FMemory::Memcmp(B0, B1, N * sizeof(FColor)) == 0) { continue; }
+				D.Min.Y = FMath::Min(D.Min.Y, J); D.Max.Y = FMath::Max(D.Max.Y, J);
+				for (int32 I = 0; I < N; ++I) { if (A0[I] != A1[I] || B0[I] != B1[I]) { D.Min.X = FMath::Min(D.Min.X, I); D.Max.X = FMath::Max(D.Max.X, I); } }
+			}
+			Next->Diff = D;
+		}
+		else { Next->bSameSquare = false; }
 		Next->Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
 	});
 }

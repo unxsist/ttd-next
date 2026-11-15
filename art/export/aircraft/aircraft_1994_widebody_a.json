@@ -171,9 +171,9 @@
   "uv_index": 1,
   "px_per_m": 13.2,
   "coverage": 0.493,
-  "area_m2": 2952.09,
+  "area_m2": 2954.42,
   "borrowed_faces": 19196,
-  "seconds": 22.2,
+  "seconds": 9.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -186,9 +186,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.101,
+   0.102,
    0.01,
-   0.033,
+   0.034,
    0.461
   ]
  },
@@ -354,11 +354,11 @@
   },
   "glass_cabin": {
    "base_color_linear": [
-    0.008,
-    0.0103,
-    0.013
+    0.0144,
+    0.0212,
+    0.0319
    ],
-   "roughness": 0.05,
+   "roughness": 0.06,
    "metallic": 0.0
   },
   "m_air_seam": {
@@ -372,9 +372,9 @@
   },
   "glass_cockpit": {
    "base_color_linear": [
-    0.0116,
-    0.016,
-    0.0212
+    0.0176,
+    0.0273,
+    0.0423
    ],
    "roughness": 0.05,
    "metallic": 0.0

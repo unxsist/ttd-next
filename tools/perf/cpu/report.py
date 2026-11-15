@@ -43,7 +43,20 @@ def main():
     except Exception:
         pass
     files = sorted(glob.glob(os.path.join(folder, 'csv', '*.csv')))
+    try:   # the profiles' own names, in order (run.sh writes them; the game's rows can be several a profile)
+        listed = [l.strip() for l in open(os.path.join(folder, 'views.txt')) if l.strip()]
+        if listed: names = listed
+    except Exception:
+        pass
     print(f'{folder}: {len(files)} views')
+    # The game's own rows (every build, Shipping too: it has no CSV profiler): fps, frame, game thread, GPU.
+    try:
+        rows = json.load(open(os.path.join(folder, 'perf.json')))
+        print(f"{'view':<16} {'fps':>6} {'frame':>6} {'med':>6} {'p99':>6} {'p999':>6} {'max':>7} {'>33':>4} {'>50':>4} {'game':>6} {'game max':>8} {'gpu':>6} {'gpu p99':>7}")
+        for r in rows:
+            print(f"{r['name']:<16} {r['fps']:6.1f} {r['frame_ms']:6.1f} {r['frame_med_ms']:6.1f} {r['frame_p99_ms']:6.1f} {r['frame_p999_ms']:6.1f} {r['frame_max_ms']:7.1f} {r['hitches_33']:4d} {r['hitches_50']:4d} {r['game_ms']:6.1f} {r['game_max_ms']:8.1f} {r['gpu_ms']:6.1f} {r['gpu_p99_ms']:7.1f}")
+    except Exception as e:
+        print('no perf.json rows:', e)
     for k, f in enumerate(files):
         name = names[k] if k < len(names) else os.path.basename(f)
         head, data, col = load_csv(f)

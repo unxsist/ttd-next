@@ -6,6 +6,7 @@
 #include "WbTerrain.h"
 #include "WbTune.h"
 
+#include "Async/Async.h"
 #include "Async/ParallelFor.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -373,7 +374,11 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			// Nettles and docks: where the ground is rich and nobody cuts: against buildings and walls, round gateways and troughs, under hedgerow trees.
 			const float Rich = FMath::Max3(1.0f - CoverSmooth(0.6f, 2.2f, Building), CoverSmooth(0.05f, 0.22f, Wear), Tree * 0.6f);
 			float Nettle = 0.050f * Rich * FMath::Max(Verge, 0.35f) * CoverSmooth(0.30f, 0.55f, N5);
-			if (bGarden || bPasture) { Herb *= 0.5f; }
+			if (bPasture) { Herb *= 0.5f; }
+			// colour (quality pass): gardens are full of flowers, in beds along their edges and against the house; hay meadows
+			// show drifts of buttercup and clover in May. The share of the same plant budget, not more plants.
+			if (bGarden) { Herb = 0.05f * FMath::Max(Verge, 1.0f - CoverSmooth(0.6f, 3.0f, Building)) * CoverSmooth(0.2f, 0.5f, Drift) + 0.012f; }
+			if (bMeadow) { Herb += 0.02f * CoverSmooth(0.40f, 0.70f, Drift); }
 			if (bStreet) { Herb *= 0.3f; Tall *= 0.5f; }
 			const float Sum = Tall + Short + Herb + Nettle;
 			const float Pick = R4 / FMath::Max(Density, 0.01f);
@@ -510,6 +515,14 @@ void AWbGroundCover::QueueArea(double MinX, double MinY, double MaxX, double Max
 	}
 }
 
+void AWbGroundCover::EndPlay(const EEndPlayReason::Type Reason)
+{
+	// perf-cpu: the growing jobs read this actor's chunks and the land: they finish first.
+	for (const TSharedPtr<FCoverJob, ESPMode::ThreadSafe>& J : CoverJobs) { while (!J->bDone.load()) { FPlatformProcess::Sleep(0.0f); } }
+	CoverJobs.Reset();
+	Super::EndPlay(Reason);
+}
+
 void AWbGroundCover::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -521,19 +534,42 @@ void AWbGroundCover::Tick(float DeltaTime)
 		const int32 PerFrame = FMath::RoundToInt32(FWbTune::Get().F(bStream ? TEXT("cover.stream_per_frame") : TEXT("cover.regrow_per_frame"), bStream ? 8.0f : 2.0f));
 		// perf-cpu: as many as fit the frame's budget (cover.stream_ms, 3 ms) by what a chunk has cost lately: following a train
 		// fast, eight chunks a frame made frames of 90-180 ms.
-		const double Budget = FWbTune::Get().F(TEXT("cover.stream_ms"), 3.0f);
-		const int32 Count = FMath::Min3(Queued.Num(), FMath::Max(1, PerFrame), FMath::Max(1, FMath::FloorToInt32(Budget / FMath::Max(ChunkMsAvg, 0.2))));
-		const double C0 = FPlatformTime::Seconds();
-		TArray<FGrown> Grown;
-		Grown.SetNum(Count);
-		ParallelFor(Count, [&](int32 I) { Grow(Chunks[Queued[I]], Grown[I]); });
-		for (int32 I = 0; I < Count; ++I)
+		// The growing (40-90 ms a chunk) on worker threads, PerFrame of them at a time; here only the planting of the grown
+		// ones, as many as fit the budget (at least one).
+		while (CoverJobs.Num() < FMath::Max(1, PerFrame) && Queued.Num() > 0)
 		{
-			TotalInstances -= Chunks[Queued[I]].Instances;
-			Plant(Chunks[Queued[I]], Grown[I]);
+			const int32 Index = Queued[0];
+			Queued.RemoveAt(0, 1, EAllowShrinking::No);
+			if (CoverJobs.ContainsByPredicate([Index](const TSharedPtr<FCoverJob, ESPMode::ThreadSafe>& J) { return J->Chunk == Index; })) { continue; }
+			TSharedPtr<FCoverJob, ESPMode::ThreadSafe> Job = MakeShared<FCoverJob, ESPMode::ThreadSafe>();
+			Job->Chunk = Index;
+			CoverJobs.Add(Job);
+			if (Terrain) { Terrain->PinGround(); }   // the fields stay as they are while it reads them
+			AWbGroundCover* Self = this;
+			Async(EAsyncExecution::ThreadPool, [Self, Job]()
+			{
+				Self->Grow(Self->Chunks[Job->Chunk], Job->Grown);
+				if (Self->Terrain) { Self->Terrain->UnpinGround(); }
+				Job->bDone.store(true);
+			});
 		}
-		ChunkMsAvg = FMath::Lerp(ChunkMsAvg, (FPlatformTime::Seconds() - C0) * 1000.0 / Count, 0.25);
-		Queued.RemoveAt(0, Count, EAllowShrinking::No);
+	}
+	if (CoverJobs.Num() > 0)
+	{
+		const double Budget = FWbTune::Get().F(TEXT("cover.stream_ms"), 3.0f);
+		const double C0 = FPlatformTime::Seconds();
+		int32 Planted = 0;
+		for (int32 J = 0; J < CoverJobs.Num();)
+		{
+			if (!CoverJobs[J]->bDone.load()) { ++J; continue; }
+			if (Planted > 0 && (FPlatformTime::Seconds() - C0) * 1000.0 >= Budget) { break; }
+			const TSharedPtr<FCoverJob, ESPMode::ThreadSafe> Job = CoverJobs[J];
+			CoverJobs.RemoveAt(J);
+			TotalInstances -= Chunks[Job->Chunk].Instances;
+			Plant(Chunks[Job->Chunk], Job->Grown);
+			++Planted;
+		}
+		if (Planted > 0) { ChunkMsAvg = FMath::Lerp(ChunkMsAvg, (FPlatformTime::Seconds() - C0) * 1000.0 / Planted, 0.25); }
 	}
 	if (TuneRevision != FWbTune::Get().Revision)
 	{
@@ -583,7 +619,9 @@ void AWbGroundCover::Tick(float DeltaTime)
 		TArray<int32> Around;
 		for (int32 J = J0; J <= J1 && ChunksX > 0; ++J) { for (int32 I = I0; I <= I1; ++I) { Around.Add(J * ChunksX + I); } }
 		for (const int32 G : GrownSet) { if ((G % FMath::Max(ChunksX, 1)) < I0 || (G % FMath::Max(ChunksX, 1)) > I1 || G / FMath::Max(ChunksX, 1) < J0 || G / FMath::Max(ChunksX, 1) > J1) { Around.Add(G); } }
-		const TSet<int32> QueuedSet(Queued);
+		int32 CoverReleased = 0;
+		TSet<int32> QueuedSet(Queued);
+		for (const TSharedPtr<FCoverJob, ESPMode::ThreadSafe>& J : CoverJobs) { QueuedSet.Add(J->Chunk); }   // perf-cpu: and those being grown
 		for (const int32 C : Around)
 		{
 			FChunk& Chunk = Chunks[C];
@@ -597,7 +635,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 			const bool bKnown = !G.bWindowed || (Chunk.Origin.X > G.Min + In && Chunk.Origin.Y > G.MinYM + In
 				&& Chunk.Origin.X + ChunkSize < G.Min + G.Size() - In && Chunk.Origin.Y + ChunkSize < G.MinYM + G.Size() - In);
 			if (!Chunk.bGrown && D < Range && bKnown && !QueuedSet.Contains(C)) { Want.Add(C); }
-			else if (Chunk.bGrown && D > Range * 1.3) { Release(Chunk); }
+			else if (Chunk.bGrown && D > Range * 1.3 && CoverReleased < 32) { Release(Chunk); ++CoverReleased; }   // perf-cpu: a few dozen a frame
 		}
 		if (!bStreamStarted && Want.Num() > 0)
 		{

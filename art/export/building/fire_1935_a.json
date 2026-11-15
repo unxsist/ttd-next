@@ -31,7 +31,7 @@
    4.4
   ]
  },
- "tris": 7198,
+ "tris": 7200,
  "materials": [
   "m_brick_red_stock",
   "m_ashlar_trim",
@@ -42,12 +42,13 @@
   "glass_window",
   "m_iron",
   "nosnow_interior",
+  "m_civic_1930",
   "m_brass",
   "m_paving_slab"
  ],
  "vertex_color": true,
- "textures": 12,
- "bytes": 22250316,
+ "textures": 15,
+ "bytes": 23452252,
  "problems": [],
  "notes": "Fire station of 1936 on 2 x 2 tiles, on a main road (front -Y): brick with stone bands, three folding engine-house doors (paint group 'garage', red by default), steel window bands, a flat roof, a 17 m hose tower with louvres and a flag, a concrete apron with a yellow box. Anchors: door, bell. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -55,11 +56,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 20.6,
-  "coverage": 0.563,
-  "area_m2": 1398.01,
+  "px_per_m": 20.5,
+  "coverage": 0.562,
+  "area_m2": 1399.44,
   "borrowed_faces": 13,
-  "seconds": 17.1,
+  "seconds": 10.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -72,10 +73,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.286,
+   0.287,
    0.04,
-   0.332,
-   0.553
+   0.331,
+   0.551
   ]
  },
  "footprint_m": [

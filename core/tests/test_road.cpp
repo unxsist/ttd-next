@@ -1275,6 +1275,34 @@ WB_TEST(a_road_is_upgraded_in_place_along_a_drag) {
     WB_EXPECT(its.empty());
 }
 
+// How many of the map's slip links a vehicle can drive onto (the piece into the link's start runs in its heading)
+// and off (the tile beyond its end has the arm to it).
+u32 links_joined(const Map& m) {
+    u32 n = 0;
+    for (const RoadLink& l : m.road_links) {
+        const u32 h = l.heading;
+        const i32 ax = (2 * l.ax - kHeadingHx[h]) / 4, ay = (2 * l.ay - kHeadingHy[h]) / 4;
+        const i32 bx = (2 * l.bx + kHeadingHx[h]) / 4, by = (2 * l.by + kHeadingHy[h]) / 4;
+        if (!m.has_tile(ax, ay) || !m.has_tile(bx, by)) continue;
+        int out_edge = -1, in_edge = -1;
+        for (int e = 0; e < 4; ++e) {
+            if (kEdgeHx[e] == l.ax - 2 * ax && kEdgeHy[e] == l.ay - 2 * ay) out_edge = e;
+            if (kEdgeHx[e] == l.bx - 2 * bx && kEdgeHy[e] == l.by - 2 * by) in_edge = e;
+        }
+        const u16 ra = m.tile(ax, ay).road, rb = m.tile(bx, by).road;
+        bool onto = false;
+        if (out_edge >= 0 && (ra & (1u << out_edge)) != 0)
+            for (u8 e = 0; e < 4; ++e) {
+                u32 dir = 0;
+                if (e == out_edge || (ra & (1u << e)) == 0) continue;
+                const int pc = road_piece_of(e, static_cast<u8>(out_edge), &dir);
+                if (pc >= 0 && kPieceHeading[pc][dir] == h) onto = true;
+            }
+        if (onto && in_edge >= 0 && (rb & (1u << in_edge)) != 0) ++n;
+    }
+    return n;
+}
+
 WB_TEST(a_diamond_interchange_takes_buses_on_and_off_a_motorway) {
     ContentPtr content = road_content();
     World w;
@@ -1297,6 +1325,7 @@ WB_TEST(a_diamond_interchange_takes_buses_on_and_off_a_motorway) {
     WB_MUST(w, ic);
     std::printf("  interchange: %zu links, %zu tiles of slip road, %lld\n", w.map.road_links.size(), ip.items.size(), static_cast<long long>(ip.cost));
     WB_EXPECT_EQ(w.map.road_links.size(), 4u);
+    WB_EXPECT_EQ(links_joined(w.map), 4u);
     // A bus from the crossing road north of the motorway to the arterial at its east end, and back.
     const u32 a = WB_MUST(w, cmd::build_road_stop(100, 60, kPartBusStop, 0, -2)).id;
     const u32 b = WB_MUST(w, cmd::build_road_stop(192, 30, kPartBusStop, 0, -2)).id;
@@ -1340,4 +1369,141 @@ WB_TEST(the_road_authority_gives_a_town_near_its_new_motorway_a_way_on) {
     WB_EXPECT_EQ(w.motorway_plans[0].state, 1u);
     WB_EXPECT_EQ(w.map.road_links.size(), 4u);
     WB_EXPECT(w.map.road_bridges.size() >= 1u);
+    WB_EXPECT_EQ(links_joined(w.map), 4u);
+}
+
+// A diamond on a motorway running north and south: its four slip roads start and end at their links' nodes
+// (a polyline keeps its first point when its first leg runs from there; 2026-11-15 two slips came loose).
+WB_TEST(a_diamond_on_a_north_south_motorway_joins_all_four_links) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 72, 200, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].unlimited = true;
+    WB_MUST(w, cmd::set_calendar_date(1970, 100));
+    tool::RoadDragOptions mo;
+    mo.cls = kRoadMotorway;
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{61, 20}, tool::Node{61, 360}, mo)); // column 30, tiles 10..179
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{4, 201}, tool::Node{138, 201}, tool::RoadDragOptions{})); // row 100, over the motorway
+    for (const i32 h : {0, 4}) {
+        const Command ic = cmd::build_interchange(61, 200, h);
+        const Plan ip = w.plan(ic);
+        if (!ip.ok()) std::printf("  interchange %d: %s at %d,%d\n", h, err_text(ip.problems[0].code), ip.problems[0].x, ip.problems[0].y);
+        if (ip.ok()) {
+            WB_MUST(w, ic);
+            break;
+        }
+    }
+    std::printf("  north-south diamond: %zu links, %u joined\n", w.map.road_links.size(), links_joined(w.map));
+    WB_EXPECT_EQ(w.map.road_links.size(), 4u);
+    WB_EXPECT_EQ(links_joined(w.map), 4u);
+}
+
+// A polyline whose first point is a node starts there even when its first leg cannot run exactly from it (a slip
+// road from its link's node); one from a tile's centre starts at a node near it from which the leg runs.
+WB_TEST(a_polyline_keeps_a_first_point_given_on_a_node) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 64, 64, kLand, 3);
+    tool::RoadDragOptions o;
+    const auto mm = [](i32 hx, i32 hy) { return std::pair<i32, i32>{hx * kHalfTileMm, hy * kHalfTileMm}; };
+    tool::RoadRoute rr;
+    // from the south edge of tile (30, 10) towards a point ten half tiles east and two north: no exact dogleg from there
+    const Command c = tool::road_polyline(w.map, {mm(61, 20), mm(71, 22), mm(71, 40)}, o);
+    WB_EXPECT(road_route_of(c, rr));
+    WB_EXPECT(rr.hx == 61 && rr.hy == 20);
+    // from the tile's centre: a node near it
+    const Command d = tool::road_polyline(w.map, {{30 * 8000 + 4000, 10 * 8000 + 4000}, {30 * 8000 + 4000, 30 * 8000 + 4000}}, o);
+    WB_EXPECT(road_route_of(d, rr));
+    WB_EXPECT(abs_of(rr.hx - 61) <= 2 && abs_of(rr.hy - 21) <= 2 && !rr.heads.empty());
+}
+
+// Trunk roads: the road authority makes the country road between two big towns arterial, a stretch at a time,
+// leaving a level crossing on it as it was.
+WB_TEST(the_road_authority_makes_the_road_between_two_big_towns_arterial) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 256, 64, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    WB_MUST(w, cmd::set_calendar_date(1935, 100));
+    tool::RoadDragOptions mo;
+    mo.cls = kRoadMain;
+    WB_MUST(w, tool::drag_road(w.map, 20, kRow, 200, kRow, mo));
+    add_town(w, "Ashby", 20, kRow);
+    add_town(w, "Brandon", 200, kRow);
+    for (u32 s = 0; s < w.towns.slot_count(); ++s)
+        if (w.towns.alive_at(s)) w.towns.at(s).population = 8000;
+    trunk_roads_month(w);
+    u32 arterial = 0, main = 0;
+    for (i32 x = 20; x <= 200; ++x) {
+        const i32 c = road_class(w.map.tile(x, kRow).road);
+        arterial += c == kRoadArterial ? 1u : 0u;
+        main += c == kRoadMain ? 1u : 0u;
+    }
+    std::printf("  trunk road: %u tiles arterial, %u main\n", arterial, main);
+    WB_EXPECT(arterial >= 170u);
+    // Small towns: nothing.
+    World v;
+    v.init(content, 256, 64, kLand, 3);
+    WB_MUST(v, cmd::set_calendar_date(1935, 100));
+    WB_MUST(v, tool::drag_road(v.map, 20, kRow, 200, kRow, mo));
+    add_town(v, "Ashby", 20, kRow);
+    add_town(v, "Brandon", 200, kRow);
+    trunk_roads_month(v);
+    WB_EXPECT_EQ(road_class(v.map.tile(100, kRow).road), kRoadMain);
+}
+
+WB_TEST(a_save_from_before_the_road_geometry_loads_and_its_buses_run_on) {
+    // A running road game saved, then its 'RGEO' block taken out: what a save from before this pass looks like.
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    for (int t = 0; t < 30 * 90; ++t) w.step();
+    std::vector<u8> raw;
+    w.save_snapshot_raw(raw);
+    const u8 tag[4] = {'R', 'G', 'E', 'O'};
+    std::size_t at = 0;
+    for (std::size_t i = 0; i + 8 <= raw.size(); ++i)
+        if (std::equal(tag, tag + 4, raw.begin() + static_cast<std::ptrdiff_t>(i))) at = i;
+    WB_EXPECT(at != 0);
+    const u32 n = static_cast<u32>(raw[at + 4]) | (static_cast<u32>(raw[at + 5]) << 8) | (static_cast<u32>(raw[at + 6]) << 16) | (static_cast<u32>(raw[at + 7]) << 24);
+    raw.erase(raw.begin() + static_cast<std::ptrdiff_t>(at), raw.begin() + static_cast<std::ptrdiff_t>(at + 8 + n));
+    World old;
+    std::string err;
+    const bool loaded = old.load_snapshot(raw.data(), raw.size(), w.content, &err);
+    if (!loaded) std::printf("  load: %s\n", err.c_str());
+    WB_EXPECT(loaded);
+    if (!loaded) return;
+    u32 arrivals = 0;
+    for (int t = 0; t < 30 * 300; ++t) {
+        old.step();
+        for (const Event& e : old.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        old.events.clear();
+    }
+    std::printf("  an old save's buses: %u arrivals in 5 minutes\n", arrivals);
+    WB_EXPECT(arrivals >= 4);
+}
+
+WB_TEST(a_motorway_polyline_curves_every_bend_both_ways) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 320, 320, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].unlimited = true;
+    WB_MUST(w, cmd::set_calendar_date(1990, 100));
+    // North, north-east, north, north-east, north: four bends, every run 40 tiles or more (as world's seed 19 line).
+    const auto p = [](i32 x, i32 y) { return std::pair<i32, i32>{x * 8000, y * 8000 + 4000}; };
+    tool::RoadDragOptions mo;
+    mo.cls = kRoadMotorway;
+    const Command c = tool::road_polyline(w.map, {p(40, 10), p(40, 60), p(90, 110), p(90, 200), p(140, 250), p(140, 300)}, mo);
+    std::vector<TrackCurve> curves;
+    road_curves_of(c, curves);
+    const Plan pl = w.plan(c);
+    for (const auto& pr : pl.problems) std::printf("    problem %s at %d,%d\n", err_text(pr.code), pr.x, pr.y);
+    std::printf("  %zu curves:", curves.size());
+    for (const TrackCurve& cv : curves) std::printf(" (%d,%d h%d %+d r%d)", cv.hx, cv.hy, cv.heading, cv.turn, cv.radius_mm / 1000);
+    std::printf("\n");
+    WB_EXPECT_EQ(curves.size(), 4u);
+    WB_EXPECT(pl.ok());
 }

@@ -91,6 +91,7 @@ MATS = {
     "m_iron": dict(color=WHITE, rough=0.5, metal=0.6),                                # bare iron and steel
     "m_brass": dict(color=WHITE, rough=0.32, metal=1.0),
     "m_enamel": dict(color=WHITE, rough=0.2),
+    "m_signs_1890": dict(color=WHITE, rough=0.3, tex="signs_1890"),     # the town's sign atlas (art/blender/town/town_signs.py): real enamel signs
     "m_coal": dict(color=(0.055, 0.055, 0.055), rough=0.45, tex="coal"),
     "m_road": dict(color=(0.20, 0.185, 0.165), rough=0.9),
     "glass_window": dict(color=(0.015, 0.022, 0.03), rough=0.04),
@@ -186,6 +187,25 @@ def texture_set(name):
     if name in _tex_cache:
         return _tex_cache[name]
     res = None
+    if name.startswith("signs_"):          # a town sign atlas (UVs are atlas UVs, so one tile covers 1 x 1)
+        town = os.path.join(lib.ROOT, "art", "blender", "town")
+        if town not in sys.path:
+            sys.path.append(town)
+        try:
+            import town_signs
+            alb = town_signs.build(name)
+            os.makedirs(TEX_DIR, exist_ok=True)
+            n_, o_ = os.path.join(TEX_DIR, "flat_n.png"), os.path.join(TEX_DIR, "flat_orm_r03.png")
+            if not os.path.exists(n_):
+                img.save(n_, np.ones((8, 8, 3), np.float32) * np.array((0.5, 0.5, 1.0), np.float32))
+            if not os.path.exists(o_):
+                img.save(o_, np.ones((8, 8, 3), np.float32) * np.array((1.0, 0.3, 0.0), np.float32))
+            res = (alb, n_, o_, (1.0, 1.0))
+            USED_TEXTURES[name] = "town/" + name + " (2d's sign sheets)"
+        except Exception as e:  # noqa: BLE001
+            print("texture:", name, "sign atlas failed:", e)
+        _tex_cache[name] = res
+        return res
     we = world_entry(WORLD[name]) if name in WORLD else None
     if we:
         res = tuple(os.path.join(WORLD_LIB, we["files"][k]) for k in ("albedo", "normal", "orm")) + ((float(we["covers_m"][0]), float(we["covers_m"][1])),)
@@ -1059,8 +1079,26 @@ def door(g, x, z, w=1.0, h=2.15, fan=0.42, d=0.13, double=False, rise=0.0, tint=
     return o
 
 
-def enamel_sign(g, x, z, w=0.9, h=0.45, colour=ENAMEL_BLUE, border=CREAM_LT):
-    """A blank enamel plate on a wall (wall-local frame): a cream rim round a coloured field. No lettering, ever."""
+def enamel_sign(g, x, z, w=0.9, h=0.45, colour=ENAMEL_BLUE, border=CREAM_LT, item=None):
+    """An enamel sign on a wall (wall-local frame). With item (an index into the town's 1890 sign atlas, 2d's invented
+    enamel signs) the plate is that sign, at its own aspect for height h; without, a blank plate: a cream rim round a field."""
+    if item is not None:
+        try:
+            town = os.path.join(lib.ROOT, "art", "blender", "town")
+            if town not in sys.path:
+                sys.path.append(town)
+            import town_signs
+            its = town_signs.items("signs_1890", "enamel")
+        except Exception:  # noqa: BLE001
+            its = []
+        if its:
+            it = its[item % len(its)]
+            u0, v0, u1, v1 = it["uv"]
+            w = h * it["aspect"]
+            g.box("m_enamel", (x - w / 2 - 0.01, -0.012, z - 0.01), (x + w / 2 + 0.01, 0.012, z + h + 0.01), ch=0.003, tint=(0.12, 0.12, 0.12))
+            g.add("m_signs_1890", [(x - w / 2, -0.016, z), (x + w / 2, -0.016, z), (x + w / 2, -0.016, z + h), (x - w / 2, -0.016, z + h)], [(0, 1, 2, 3)],
+                  tint=WHITE, uv=[[(u0, v0), (u1, v0), (u1, v1), (u0, v1)]])
+            return
     g.box("m_enamel", (x - w / 2, -0.028, z), (x + w / 2, 0.012, z + h), ch=0.004, tint=border)
     g.box("m_enamel", (x - w / 2 + 0.035, -0.033, z + 0.035), (x + w / 2 - 0.035, -0.02, z + h - 0.035), ch=0.003, tint=colour)
     for sx in (-1, 1):
@@ -1655,5 +1693,7 @@ def shots(objects, asset_id, which=("far", "near"), **kw):
 
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "cpumask" in ARGS:      # bake the weathering masks on the CPU at below-normal priority (a long GPU queue)
+    os.environ["TTD_WMASK_DEVICE"] = "CPU"
 if "nomask" in ARGS:            # trial builds: skip the weathering mask bake
     os.environ["TTD_WMASK"] = "0"

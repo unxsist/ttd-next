@@ -73,6 +73,51 @@ struct FWbBuildProblem
 	int32 TileX = -1, TileY = -1;
 };
 
+/**
+ * build-lead (quality pass): what a linear plan is made of, from start to end (docs/ui/building.md 3.2): the line on the
+ * ground, on a bank, in a cutting, over a bridge, through a tunnel. The interface shows them as chips in the strip and
+ * as tags at MapPos; the ghost draws each as what it will be.
+ */
+enum class EWbPartKind : uint8 { Ground, Embankment, Cutting, Bridge, Tunnel, Crossing, Site, Relaid, Cleared, Road, Canal, Lock };   // the core's wb::PartKind, then Road
+
+struct FWbBuildPart
+{
+	EWbPartKind Kind = EWbPartKind::Ground;
+	FString Label;               // in words, for the tag: "Masonry arches · 230 m · 14 m tall", "Tunnel · 184 m", "Cutting · 5 m deep"
+	FString Why;                 // why the tool chose it, when it is a structure ("the land is 5 m below; a bank stands 3 m at most"), or empty
+	int32 Tiles = 0;
+	double LengthM = 0.0;
+	double ExtentM = 0.0;        // tallest bank, deepest cutting, tallest pier, deepest cover
+	int64 Cost = 0;
+	int32 TopSpeedKmh = 0;       // a bridge kind that holds trains to a speed (0: none)
+	bool bBad = false;           // refused somewhere in it: its tag is red
+	bool bTag = false;           // worth a tag in the world (structures; banks and cuttings over 4 m); chips show all but Ground
+	double FromM = 0.0, ToM = 0.0;   // along the route from its start
+	FVector MapPos = FVector::ZeroVector;   // the tag's anchor: the part's middle, on top of what will stand there (map metres)
+};
+
+/** build-lead: one node of the line's side profile (the interface draws the land, water and the line over it). */
+struct FWbProfilePoint
+{
+	float DistM = 0.0f;          // along the route from its start
+	float GroundM = 0.0f;
+	float WaterM = -1.0e9f;      // the water surface here, or below -1e8 when dry
+	float TrackM = 0.0f;         // the rail base
+	uint8 Layer = 0;             // of the piece leading here: 0 ground (bank, cutting), 1 bridge, 2 tunnel
+	bool bBad = false;
+};
+
+/** build-lead: a fix the tool found for a refused plan (docs/ui/building.md 3.5): the key that takes it, and what it does. */
+struct FWbBuildFix
+{
+	FString Key;                 // "F" (ApplyFix(0)); the interface shows it in the problem's tag and the strip
+	FString Text;                // "Stop before the house: 31 tiles, £3,100", "Slant first builds it: £12,400"
+	int64 Cost = 0;
+};
+
+/** build-lead: how the track tool solves height (docs/ui/building.md 3.3). */
+enum class EWbHeightMode : uint8 { Follow, Level, NoStructures };
+
 /** What the interface shows about the tool in hand. Read it every frame. */
 struct FWbBuildState
 {
@@ -91,6 +136,9 @@ struct FWbBuildState
 	FVector PointerMap = FVector::ZeroVector;   // where the pointer meets the land, map metres
 	// Options of the tool in hand.
 	bool bBendLate = false;      // track: the slant first, then the straight (the core's bend_late); else the straight first
+	bool bFindWay = false;       // build-lead: track: the shape is the core's way round what is in the way (route_track), not the dogleg
+	int32 Tracks = 1;            // build-lead: track: 1 single, 2 double (the second line a track over on the left, level with the first)
+	int32 SignalEvery = 0;       // build-lead: track: signals laid with it every so many pieces (0: none); double track runs left-handed
 	bool bRoadDirect = false;    // Engine A (night 3): road: Shift held (key 13), the one-corner shape instead of the way round (core 1's route)
 	bool bStayLevel = false;     // track: keep the starting level
 	bool bGuideway = false;      // track (the decades): a maglev guideway, a network of its own (from 2008)
@@ -112,6 +160,19 @@ struct FWbBuildState
 	int32 RoadClass = 2;         // road: wb::RoadClass the drag lays (2 a street, 3 a main road)
 	uint8 RoadStopKind = 1;      // road.stop / road.bay: wb::StationPartKind (1 bus stop, 2 lorry stop, 3 bus bay, 4 lorry bay)
 	int32 AirportLayout = 0;     // air.airport: the layout (index into Content::airports; the bar's option); R turns it (DepotTurn)
+	// build-lead (quality pass): the line in hand, for the strip, the side profile and the tags (docs/ui/building.md 3.2)
+	TArray<FWbBuildPart> Parts;  // in order from the start; empty for tools that are not linear
+	TArray<FWbProfilePoint> Profile;   // one point per node of the route
+	double LengthM = 0.0;        // along the route
+	double StartM = 0.0, EndM = 0.0;   // the rail base at the two ends
+	double RiseM = 0.0, FallM = 0.0;   // metres climbed and descended along the way
+	int32 SteepestOneIn = 0;     // the steepest stretch as "1 in N" (0: level all the way)
+	EWbHeightMode HeightMode = EWbHeightMode::Follow;
+	int32 GradeTiles = 1;        // the gradient asked for: 1 = 1 in 8 (the steepest), 2 = 1 in 16, 4 = 1 in 32
+	int32 EndNudge = 0;          // metres the player raised (+) or lowered (-) the end with PgUp / PgDn; 0: the tool's choice
+	FString Joins;               // how the drag meets what is there: "continues the line", "branches off", "joins the line", or empty
+	TArray<FWbBuildFix> Fixes;   // when !bOk: what would build instead, the first is the one to offer
+	bool bPlanning = false;      // the newest pointer's plan is still being worked out (the ghost shows the one before)
 };
 
 /** Engine A: one piece of a plan being laid or lifted, for the sound (a thump per piece, in time with the picture). */
@@ -154,6 +215,26 @@ public:
 	void SetStayLevel(bool bLevel) { State.bStayLevel = bLevel; bDirty = true; }
 	void SetPlatformTiles(int32 Tiles) { State.PlatformTiles = FMath::Clamp(Tiles, 1, 24); bDirty = true; }
 	void SetSignalBoth(bool bBoth) { State.bSignalBoth = bBoth; bDirty = true; }
+	/** build-lead: follow the land, keep level (bridges and tunnels hold the start's height), or no bridges or tunnels (E cycles). */
+	void SetHeightMode(EWbHeightMode Mode) { if (State.HeightMode != Mode) { State.HeightMode = Mode; State.bStayLevel = Mode == EWbHeightMode::Level; bDirty = true; } }
+	void CycleHeightMode() { SetHeightMode(EWbHeightMode((uint8(State.HeightMode) + 1) % 3)); }
+	/** build-lead: raise (+1) or lower (-1) the end of the drag in hand by a metre (PgUp, PgDn); reset when a new drag starts. */
+	void NudgeEndLevel(int32 Metres) { if (State.bDragging) { State.EndNudge = FMath::Clamp(State.EndNudge + Metres, -40, 40); bDirty = true; } }
+	/** build-lead: the steepest gradient: 1 (1 in 8), 2 (1 in 16), 4 (1 in 32). G cycles. */
+	void SetGrade(int32 Tiles) { Tiles = FMath::Clamp(Tiles, 1, 8); if (State.GradeTiles != Tiles) { State.GradeTiles = Tiles; bDirty = true; } }
+	void CycleGrade() { SetGrade(State.GradeTiles >= 4 ? 1 : State.GradeTiles * 2); }
+	/** build-lead: take fix i of State.Fixes: the plan in hand becomes that one (F takes the first). */
+	void ApplyFix(int32 Index = 0);
+#define WB_BUILD_APPLYFIX 1
+	/** build-lead: the road drag's shape: the way round obstacles (false, the default) or one corner (true). W toggles. */
+	void SetRoadDirect(bool bDirect) { if (State.bRoadDirect != bDirect) { State.bRoadDirect = bDirect; bDirty = true; } }
+	void ToggleRoadShape() { SetBendLate(!State.bBendLate); }
+	/** build-lead: the track's shape: 0 straight first, 1 slant first, 2 find a way (round houses and works). W cycles. */
+	void SetTrackShape(int32 Shape) { State.bFindWay = Shape == 2; State.bBendLate = Shape == 1; bDirty = true; }
+	void CycleTrackShape() { SetTrackShape(State.bFindWay ? 0 : State.bBendLate ? 2 : 1); }
+	/** build-lead: single (1) or double (2) track in one drag; signals with it every n pieces (0 none). D and S toggle. */
+	void SetTracks(int32 N) { N = FMath::Clamp(N, 1, 2); if (State.Tracks != N) { State.Tracks = N; bDirty = true; } }
+	void SetSignalEvery(int32 N) { N = FMath::Clamp(N, 0, 64); if (State.SignalEvery != N) { State.SignalEvery = N; bDirty = true; } }   // the road's shape is the track's: straight first or slant first (W)
 	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
@@ -221,6 +302,12 @@ private:
 
 	TWeakObjectPtr<AWbRailWorld> Rail;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ghost;
+	// build-lead: the real art of what the plan builds (a bridge's kit, a tunnel's portals), in the ghost material.
+	UPROPERTY() TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> PreviewKits;
+	struct FPreviewPiece { FName Id; FTransform Xf; FLinearColor Color; };
+	TArray<FPreviewPiece> PreviewPieces;
+	bool PreviewPiece(FName Id, const struct FWbRailFrame& Frame, const FLinearColor& Color);
+	void FlushPreview();
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GhostMaterial;
 	TArray<FGhostBox> Boxes;
 	int32 ShownBoxes = 0;
@@ -230,8 +317,36 @@ private:
 	int32 RibbonShown = 0;
 
 	FWbBuildState State;
+public:
 	struct FPlanData;                 // the core's command and plan in hand (WbBuild.cpp)
+	struct FAsyncPlan;                // build-lead: the worker planning the newest drag (WbBuild.cpp)
+private:
 	TSharedPtr<FPlanData> Plan;
+	// build-lead (quality pass): the track drag planned on a worker; a fix's end held while the pointer stays on its node;
+	// the line's drawing (structures, contours, snap marks).
+	TSharedPtr<FAsyncPlan> Async;
+	FIntPoint FixEnd = FIntPoint(MIN_int32, 0), FixEndFor = FIntPoint(MIN_int32, 0);
+	FVector2D PressMap = FVector2D::ZeroVector;   // where the drag's button went down (map metres)
+	bool bStartOnTrack = false;                   // the drag started on track or road it snapped to (its node stays)
+	bool bBuyHouses = false;
+	double GhostT0 = 0.0;
+	int32 PreviewShown = 0;
+	double GhostLineMs = 0.0, GhostContourMs = 0.0;
+	bool bContoursPending = false;                // contour tiles left to sample: the ghost is built again next frame
+	TMap<FIntPoint, TArray<FVector4>> ContourCache;   // a tile's contour lines: (x0, y0, x1, y1), then (height, 0, 0, 0)
+	uint32 ContourRevision = 0xFFFFFFFFu;
+	double ContourEvery = 0.0;                         // when the ghost's build began (its cost is logged)                      // the player took the "buy the houses" fix for this drag
+	void LaunchTrackPlan(const struct FWbTrackAsk& Ask, uint64 Key);
+	struct FWbTrackAsk MakeTrackAsk(const FIntPoint& To) const;
+	void DrawLine(const FPlanData& D, double RailW, double BedW, const TSet<FIntPoint>& ArcTiles);
+	void DrawContours(const TSet<FIntPoint>& Tiles);
+	void Slab(const FVector& Center, const FVector& AxisX, const FVector& AxisY, double LX, double LY, double LZ, const FLinearColor& Color);
+	void DrawRelaid(const FPlanData& D, double RailW);
+	void DrawTwin(const FPlanData& D, double RailW);
+	void DrawRoadBand(const FPlanData& D);
+	void DrawSignals(const FPlanData& D);
+	void DrawSnapMarks();
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void StartLaying(const TSharedPtr<FPlanData>& Laying);   // Engine A: lay (or lift) the plan along its route, then submit it
 	TSharedPtr<FPlanData> LayPlan;    // Engine A: the plan being laid (handed in when the front reaches its end)
 	bool bDirty = false;              // an option changed: plan again

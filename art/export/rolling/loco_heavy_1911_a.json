@@ -206,7 +206,7 @@
   "smoke": [
    0.0,
    -4.5,
-   4.02
+   4.08
   ],
   "safety_valve": [
    0.0,
@@ -244,7 +244,7 @@
    0.32
   ]
  },
- "tris": 84010,
+ "tris": 90258,
  "materials": [
   "m_paint_black",
   "m_paint_red",
@@ -254,8 +254,8 @@
   "emit_lamp",
   "m_wood_dark",
   "m_paint_black_matt",
-  "m_paint_scale",
   "m_copper",
+  "m_paint_scale",
   "nosnow_interior",
   "glass_window",
   "emit_firebox",
@@ -264,11 +264,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 6867140,
+ "bytes": 7427012,
  "problems": [],
  "notes": "Bittern class 2-8-0 (1911): heavy goods. Steam kit (steam_kit.py). Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). Carrying wheels are plain wheelsets; trucks are kind bogie (a pony truck has one wheelset). Outside cylinders: crosshead and connecting rod as loco_express_a. Runs with its tender tender_large_b: couple the tender's coupler_front to this coupler_rear. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 12.1,
- "tris_all_parts_drawn": 144138,
+ "tris_all_parts_drawn": 150386,
  "material_params": {
   "m_paint_black": {
    "base_color_linear": [
@@ -342,15 +342,6 @@
    "roughness": 0.74,
    "metallic": 0.0
   },
-  "m_paint_scale": {
-   "base_color_linear": [
-    0.6724,
-    0.6308,
-    0.552
-   ],
-   "roughness": 0.9,
-   "metallic": 0.0
-  },
   "m_copper": {
    "base_color_linear": [
     0.6172,
@@ -359,6 +350,15 @@
    ],
    "roughness": 0.24,
    "metallic": 1.0
+  },
+  "m_paint_scale": {
+   "base_color_linear": [
+    0.6724,
+    0.6308,
+    0.552
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
   },
   "nosnow_interior": {
    "base_color_linear": [
@@ -567,11 +567,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 91.3,
-  "coverage": 0.621,
-  "area_m2": 312.51,
-  "borrowed_faces": 12118,
-  "seconds": 27.8,
+  "px_per_m": 86.7,
+  "coverage": 0.568,
+  "area_m2": 316.85,
+  "borrowed_faces": 14230,
+  "seconds": 51.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -584,10 +584,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.315,
-   0.086,
-   0.11,
-   0.227
+   0.323,
+   0.089,
+   0.116,
+   0.22
   ]
  }
 }

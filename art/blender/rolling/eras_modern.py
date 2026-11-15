@@ -42,6 +42,11 @@ S.MATERIALS.setdefault("m_paint_pale_grey", E.ERA_MATERIALS["m_paint_pale_grey"]
 import surf  # noqa: E402
 surf.SURFACES.setdefault("m_paint_pale_grey", (surf.PAINT, 0.70, 0.14, 1.0, False))
 PG = "m_paint_pale_grey"
+for _k, _c in (("m_paint_quiet_white", (226, 226, 220)), ("m_paint_quiet_teal", (31, 122, 122))):   # colour.md 4, The Quiet: white, dark glass, one teal accent
+    E.ERA_MATERIALS.setdefault(_k, (S._srgb(*_c), 0.34, 0.0))
+    S.MATERIALS.setdefault(_k, E.ERA_MATERIALS[_k])
+    surf.SURFACES.setdefault(_k, (surf.PAINT, 0.70, 0.14, 1.0, False))
+QW, QT = "m_paint_quiet_white", "m_paint_quiet_teal"
 
 
 class Spec:
@@ -64,6 +69,7 @@ def shrike():
     c.sensor = False
     c.fans = [(8.4, 0.62), (9.64, 0.62)]
     c.mark = ("ferroline", (0.0, 1.0, 0.0, 0.45), 7.45, 10.6, 1.62, 2.02, "m_paint_po_letter")       # FERROLINE, white on the red
+    c.slash = (CH, "m_paint_coach_grey", 2.62, 0.55, 0.36, 0.07, 0.06, False)
     return c
 
 
@@ -84,6 +90,7 @@ def curlew():
     c.sensor = False
     c.fans = [(15.0, 0.70), (16.5, 0.70)]
     c.mark = ("ferroline", (0.0, 1.0, 0.0, 0.45), 6.0, 13.8, 1.70, 2.14, "m_paint_po_letter")         # FERROLINE, white on the charcoal
+    c.slash = (RED, "m_paint_coach_grey", 2.55, 0.45, 0.36, 0.07, 0.06, True)     # the radiator end has its grille instead
     return c
 
 
@@ -92,7 +99,7 @@ def rook():
     c.id, c.cls, c.kind, c.era, c.years, c.age = "loco_auto_2040_a", "Rook", "electric", 2040, (2038, 0), 0.35
     c.L, c.hb = 20.0, 9.52
     c.z_bot, c.x_max, c.z_lean, c.x_cant, c.z_cant, c.z_crown = 1.24, 1.50, 2.55, 1.40, 3.30, 3.96
-    c.body, c.end, c.line, c.surround, c.roof = PG, PG, CH, CH, RG
+    c.body, c.end, c.line, c.surround, c.roof = QW, QW, QT, CH, RG      # quality pass: white with a broad teal band (was a pale grey box)
     c.cab = 1.6
     c.door = (2.2, 2.8)
     c.bogie_y, c.axles, c.R = 5.6, (-1.30, 1.30), 0.625
@@ -205,8 +212,8 @@ def body(c):
         zm = (z0 + z1) / 2
         if z0 < 1.32 - 1e-6:
             return CH
-        if 1.92 - 1e-6 <= z0 < 2.00 - 1e-6:
-            return c.line                                    # the waist line (Rook: a green light line)
+        if 1.92 - 1e-6 <= z0 < 2.00 - 1e-6 or (c.sensor and 1.72 - 1e-6 <= z0 < 2.00 - 1e-6):
+            return c.line                                    # the waist line (Rook: a broad teal band)
         if sym < c.cab + 0.01:
             if c.sensor and 2.52 - 1e-6 <= z0 < 2.80 - 1e-6:
                 return "nosnow_lens_dark"                      # the sensor band wraps round the nose like a visor
@@ -235,7 +242,7 @@ def body(c):
             ax = abs(xc)
             if zc < 1.32:
                 return CH
-            if 1.92 <= zc < 2.00:
+            if 1.92 <= zc < 2.00 or (c.sensor and 1.72 <= zc < 2.00):
                 return c.line
             if c.sensor:
                 if 2.52 < zc < 2.80:
@@ -247,7 +254,7 @@ def body(c):
                 return c.surround
             return c.end
         cols = (0.40, 0.75) + ((1.06, 1.12) if not c.sensor else (0.9,))
-        rows = (win[0] - 0.06, win[0] + 0.05, win[1] - 0.04, win[1] + 0.06, 1.92, 2.00, 2.52, 2.80, 1.55)
+        rows = (win[0] - 0.06, win[0] + 0.05, win[1] - 0.04, win[1] + 0.06, 1.72, 1.92, 2.00, 2.52, 2.80, 1.55)
         o.append(E.front_face(fx, fz, j_cant, yf, fslot, back, cols=cols, rows=rows, dome=5, name="cab_front_" + end))
     o += front_fittings(c, yf_front, yf_rear, win)
     o += side_fittings(c, sec, Y)
@@ -280,7 +287,31 @@ def markings(c, sec, Y):
     if crop:
         m = LV.crop_mask(m, *crop)
     xo = lambda y, z: sec.x_of_z(z)      # noqa: E731
-    return LV.side_decal(m, ["white"], 0.0, Y(s0), Y(s1), z0, z1, {"white": slot}, off=0.003, name="mark", part="markings", x_of=xo)
+    o = LV.side_decal(m, ["white"], 0.0, Y(s0), Y(s1), z0, z1, {"white": slot}, off=0.003, name="mark", part="markings", x_of=xo)
+    sl = getattr(c, "slash", None)
+    if sl:    # quality pass: the operator's slash behind each cab, a broad band and a thin pale one, raked like the cab front
+        o += slashes(c, sec, Y, *sl)
+    return o
+
+
+def slashes(c, sec, Y, slot, thin_slot, s_top=2.62, lean=0.55, w=0.40, thin=0.07, gap=0.06, front_only=False):
+    """Painted bands across the side near both ends, leaning back from the cab, traced from a mask made here (paint, not art)."""
+    import livery as LV
+    cell, z0, z1 = 0.02, 1.33, c.z_cant - 0.04
+    cols, rows = int(round(2 * c.hb / cell)), int(round((z1 - z0) / cell))
+    S_ = (np.arange(cols) + 0.5) * cell
+    Z_ = z1 - (np.arange(rows) + 0.5) * cell                       # row 0 is the top
+    sym = (np.where(S_ < c.hb, S_, 99.0) if front_only else np.minimum(S_, 2 * c.hb - S_))[None, :]
+    sc = s_top + (c.z_cant - Z_[:, None]) * lean                   # the band's leading edge at each height
+    broad = (sym > sc) & (sym < sc + w)
+    pale = (sym > sc + w + gap) & (sym < sc + w + gap + thin)
+    m = {"white": broad, "blue": pale, "ink": np.ones((rows, cols), bool)}
+    xo = lambda y, z: sec.x_of_z(z)      # noqa: E731
+    o = []
+    for side, mm in ((1, m), (-1, {k: v[:, ::-1] for k, v in m.items()})):     # side_decal turns a mask round for the -X side: turn it back (paint, not text)
+        o += LV.side_decal(mm, ["white", "blue"], 0.0, Y(0.0), Y(2 * c.hb), z0, z1, {"white": slot, "blue": thin_slot}, sides=(side,), off=0.0025, name="slash", part="markings",
+                           x_of=xo, grow=0.0)
+    return o
 
 
 def front_fittings(c, yf_front, yf_rear, win):

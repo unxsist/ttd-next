@@ -80,7 +80,7 @@ def build_townhall(seed=1879):
         zr = piece.z_ridge
         for yy in (y0, y1):
             cv.gable_coping(g, (x0 - 0.05, yy), (x1 + 0.05, yy), wz, zr, rng)
-        cv.cresting(g, ((x0 + x1) / 2, y0 + 0.4), ((x0 + x1) / 2, y1 - 0.3), zr + 0.14)
+        cv.cresting(g, ((x0 + x1) / 2, y0 + 0.4), ((x0 + x1) / 2, y1 - 0.3), zr + 0.14, step=0.5)
         # a stack on the outer slope
         xs = x0 + 1.4 if sgn < 0 else x1 - 1.4
         tk.stack(g, xs, 2.5, piece.height(xs, 2.5) - 0.6, zr - 0.6, rng, [piece], w=0.75, d=1.5, slot=brick, pots=4, name=f"chimney_{'a' if sgn < 0 else 'b'}")
@@ -142,7 +142,7 @@ def build_townhall(seed=1879):
             return (stone, st)
         return (brick, btint)
     tsh.build(g, tmat, zsplit=[zg + 0.02, 12.6, 21.0, 25.4], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=zt), cell=2.0, bevel=False)
-    pt.quoins(g, tsh, corners=(0, 1, 2, 3), z0=zg + 0.05, z1=zt - 0.4, col=DRESS, size=(0.55, 0.3, 0.42))
+    pt.quoins(g, tsh, corners=(0, 1), z0=zg + 0.05, z1=zt - 0.4, col=DRESS, size=(0.55, 0.3, 0.42))
     # stone bands round the tower: the clock stage and the belfry stand on deep string courses
     for zb, hb, pr in ((zg, 0.24, 0.12), (12.6, 0.18, 0.08), (21.0, 0.3, 0.14), (25.4, 0.22, 0.1), (zt - 0.3, 0.42, 0.22)):
         pt.band(g, tsh, zb, hb, pr, "m_ashlar_trim", DRESS)

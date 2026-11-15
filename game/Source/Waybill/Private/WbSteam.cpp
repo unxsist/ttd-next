@@ -1,5 +1,6 @@
 #include "WbSteam.h"
 #include "WbProfile.h"
+#include "Async/ParallelFor.h"
 
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -623,14 +624,15 @@ void FWbSteam::BuildMeshes(const FVector& CameraUE, const FVector& CameraRightUE
 	const FVector SunU = FVector::CrossProduct(SunDirUE, SunR).GetSafeNormal();
 	const bool bShadow = ShadowMesh.IsValid();
 	const float NearFade = T.F(TEXT("steam.near_fade_cm"), 120.0f);
-	for (int32 k = 0; k < Capacity; ++k)
+	// perf-cpu: the quads side by side (each writes only its own four corners): 5,200 puffs were 1.5 ms a frame here
+	ParallelFor(Capacity, [&](int32 k)
 	{
 		const int32 V = k * 4;
 		if (k >= N)
 		{
-			if (Col[V].A == 0.0f && Vtx[V] == Park) { continue; }
+			if (Col[V].A == 0.0f && Vtx[V] == Park) { return; }
 			for (int32 c = 0; c < 4; ++c) { Vtx[V + c] = Park; ShadowVtx[V + c] = Park; Col[V + c] = FLinearColor(1, 1, 1, 0); }
-			continue;
+			return;
 		}
 		const FPuff& P = Puffs[Order[k]];
 		const float Half = SizeOf(P) * 50.0f;   // metres to centimetres, half size
@@ -672,7 +674,7 @@ void FWbSteam::BuildMeshes(const FVector& CameraUE, const FVector& CameraRightUE
 			Uv3[V + c] = LightZShadow;
 			if (bShadow) { ShadowVtx[V + c] = Centre + (SR * Sx[c] + SU * Sy[c]) * Half; }
 		}
-	}
+	});
 	C->UpdateMeshSection_LinearColor(0, Vtx, Nrm, Uv0, Uv1, Uv2, Uv3, Col, TArray<FProcMeshTangent>(), false);
 	if (UProceduralMeshComponent* S = ShadowMesh.Get())
 	{

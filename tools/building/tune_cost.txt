@@ -1,0 +1,2 @@
+build.part_tags = 1
+build.log_cost = 1

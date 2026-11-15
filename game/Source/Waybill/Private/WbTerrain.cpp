@@ -448,7 +448,6 @@ void AWbTerrain::QueueRebuildJob(uint64 Key)
 
 void AWbTerrain::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (KindTask.IsValid()) { KindTask.Wait(); }   // perf-cpu
 	WaitGround();
 	WaitChunkJobs();
 	Super::EndPlay(Reason);
@@ -456,7 +455,6 @@ void AWbTerrain::EndPlay(const EEndPlayReason::Type Reason)
 
 void AWbTerrain::WaitGround()
 {
-	if (KindTask.IsValid()) { KindTask.Wait(); FinishKindMap(); }   // perf-cpu: its workers read the land too
 	while (GroundReaders.load() > 0) { FPlatformProcess::Sleep(0.0f); }   // the life's grid being built off the thread
 	if (Jobs.Num() > 0) { WaitChunkJobs(); }
 	if (!NextGround.IsValid()) { return; }
@@ -474,7 +472,26 @@ void AWbTerrain::FinishGround()
 	Ground = MoveTemp(Next->Ground);
 	GroundPixelsA = MoveTemp(Next->PixelsA);
 	GroundPixelsB = MoveTemp(Next->PixelsB);
-	UploadGround();
+	if (Next->bSameSquare && GroundMapA && GroundMapB && GroundMapA->GetSizeX() == Ground.N)
+	{
+		// perf-cpu: the square stayed where it was: only the rectangle that changed goes to the card (the whole square was
+		// 2 x 64 MB on the render thread every few seconds while the towns built in view: 150-280 ms render frames)
+		const FIntRect& D = Next->Diff;
+		if (D.Min.X <= D.Max.X && D.Min.Y <= D.Max.Y)
+		{
+			for (int32 Pass = 0; Pass < 2; ++Pass)
+			{
+				FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(D.Min.X, D.Min.Y, D.Min.X, D.Min.Y, D.Max.X - D.Min.X + 1, D.Max.Y - D.Min.Y + 1);
+				(Pass == 0 ? GroundMapA : GroundMapB)->UpdateTextureRegions(0, 1, Region, Ground.N * sizeof(FColor), sizeof(FColor),
+					reinterpret_cast<uint8*>((Pass == 0 ? GroundPixelsA : GroundPixelsB).GetData()), [](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+			}
+		}
+		SetGroundParams();
+	}
+	else
+	{
+		UploadGround();
+	}
 	++GroundRevision;
 	// perf-cpu: the places redone on the old fields while these were built (the land does not wait for this worker)
 	DirtyPlaces.Append(PlacesDuringGround);
@@ -511,11 +528,34 @@ void AWbTerrain::FollowGround()
 	NextGround = Next;
 	const FWbLand* LandPtr = &Land;
 	// The worker reads the land and the map; everything that changes them waits for it first (WaitGround).
-	GroundTask = Async(EAsyncExecution::ThreadPool, [Next, LandPtr, Want]()
+	// perf-cpu: the same square as now (a rebuild for the towns' changes, not a move): the worker also finds what differs
+	const bool bSame = Ground.N > 0 && ((!Ground.bWindowed && !Want.bIsValid) || (Ground.bWindowed && Want.bIsValid
+		&& FMath::IsNearlyEqual(FMath::FloorToDouble(Want.Min.X / FWbGround::Cell) * FWbGround::Cell, Ground.Min, 0.01)
+		&& FMath::IsNearlyEqual(FMath::FloorToDouble(Want.Min.Y / FWbGround::Cell) * FWbGround::Cell, Ground.MinYM, 0.01)));
+	Next->bSameSquare = bSame;
+	const TArray<FColor>* OldA = bSame ? &GroundPixelsA : nullptr;
+	const TArray<FColor>* OldB = bSame ? &GroundPixelsB : nullptr;
+	GroundTask = Async(EAsyncExecution::ThreadPool, [Next, LandPtr, Want, OldA, OldB]()
 	{
 		const double T0 = FPlatformTime::Seconds();
 		Next->Ground.Build(*LandPtr, Next->Lines, Want);
 		Next->Ground.Encode(Next->PixelsA, Next->PixelsB);
+		if (OldA && OldB && OldA->Num() == Next->PixelsA.Num() && OldB->Num() == Next->PixelsB.Num() && Next->Ground.N > 0)
+		{
+			// (the old arrays are the drawn ones: the game thread only touches them in a place's redo, which is played again on these)
+			const int32 N = Next->Ground.N;
+			FIntRect D(N, N, -1, -1);
+			for (int32 J = 0; J < N; ++J)
+			{
+				const FColor* A0 = OldA->GetData() + J * N; const FColor* A1 = Next->PixelsA.GetData() + J * N;
+				const FColor* B0 = OldB->GetData() + J * N; const FColor* B1 = Next->PixelsB.GetData() + J * N;
+				if (FMemory::Memcmp(A0, A1, N * sizeof(FColor)) == 0 && FMemory::Memcmp(B0, B1, N * sizeof(FColor)) == 0) { continue; }
+				D.Min.Y = FMath::Min(D.Min.Y, J); D.Max.Y = FMath::Max(D.Max.Y, J);
+				for (int32 I = 0; I < N; ++I) { if (A0[I] != A1[I] || B0[I] != B1[I]) { D.Min.X = FMath::Min(D.Min.X, I); D.Max.X = FMath::Max(D.Max.X, I); } }
+			}
+			Next->Diff = D;
+		}
+		else { Next->bSameSquare = false; }
 		Next->Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
 	});
 }
@@ -573,10 +613,12 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	// big maps and memory: past 8 km the kind map's cells are 4 m (an 8 m tile is still two cells; 16 km would be 1.3 GB at 2 m).
 	KindCell = FMath::Max(Map->SizeX(), Map->SizeY()) > FWbTune::Get().F(TEXT("terrain.kind_2m_max_m"), 8192.0f) ? 4.0 : 2.0;
 	KindN = FMath::RoundToInt32(KindSize / KindCell);
-	BuildKindMap();   // perf-cpu: started on worker threads; FinishKindMap (Tick) puts it on the card
-	Stage(TEXT("kind map started"));
+	BuildKindMap();
+	Stage(TEXT("kind map"));
+	TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
 	TerrainMaterial->SetVectorParameterValue(TEXT("KindRect"),
 		FLinearColor(float(KindMin * Wb::CmPerM), float(-(KindMin + KindSize) * Wb::CmPerM), float(1.0 / (KindSize * Wb::CmPerM)), float(KindN)));
+	TerrainMaterial->SetTextureParameterValue(TEXT("ParcelMap"), ParcelMap);
 	SetGroundParams();
 	TerrainMaterial->SetScalarParameterValue(TEXT("MapSize"), float(FMath::Max(Map->SizeX(), Map->SizeY())));
 	ApplyTune();
@@ -775,50 +817,26 @@ FColor AWbTerrain::KindTexel(double X, double Y, FColor& OutParcel) const
 
 void AWbTerrain::BuildKindMap()
 {
-	// perf-cpu: 82 million texels on a 32 km region (15 s even across all cores): worked out on worker threads while the
-	// rest of the world is made (objects, railway, woods), put on the card by FinishKindMap. The land, the ground's fields
-	// and the map are not changed meanwhile: the fields' window waits (FollowGround), the land's changes are redone after.
 	KindPixels.SetNumUninitialized(KindN * KindN);
 	ParcelPixels.SetNumUninitialized(KindN * KindN);
-	const double T0 = FPlatformTime::Seconds();
-	KindTask = Async(EAsyncExecution::ThreadPool, [this, T0]()
+	ParallelFor(KindN, [this](int32 J)
 	{
-		ParallelFor(KindN, [this](int32 J)
+		// Row J runs along Unreal +Y, which is map south.
+		const double Y = (KindMin + KindSize) - (J + 0.5) * KindCell;
+		for (int32 I = 0; I < KindN; ++I)
 		{
-			// Row J runs along Unreal +Y, which is map south.
-			const double Y = (KindMin + KindSize) - (J + 0.5) * KindCell;
-			for (int32 I = 0; I < KindN; ++I)
-			{
-				KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
-			}
-		});
-		UE_LOG(LogWb, Display, TEXT("LogWb: terrain: the kind map (%d x %d) worked out off the game thread in %.0f ms"), KindN, KindN, (FPlatformTime::Seconds() - T0) * 1000.0);
+			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
+		}
 	});
-}
-
-void AWbTerrain::FinishKindMap()
-{
-	if (!KindTask.IsValid() || !KindTask.IsReady()) { return; }
-	KindTask.Wait();
-	KindTask = TFuture<void>();
 	KindMap = TerrainDataTexture(KindN, KindPixels, TF_Nearest, TEXT("WbKindMap"));
 	ParcelMap = TerrainDataTexture(KindN, ParcelPixels, TF_Nearest, TEXT("WbParcelMap"));
 	// big maps and memory: the card has them now; a change works out only its own texels again (UpdateKindMapRegion).
 	KindPixels.Empty();
 	ParcelPixels.Empty();
-	if (TerrainMaterial)
-	{
-		TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
-		TerrainMaterial->SetTextureParameterValue(TEXT("ParcelMap"), ParcelMap);
-	}
-	if (WaterMaterial) { WaterMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap); }
-	for (const FBox2D& B : KindPending) { UpdateKindMapRegion(B.Min.X, B.Min.Y, B.Max.X, B.Max.Y); }
-	KindPending.Reset();
 }
 
 void AWbTerrain::UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY)
 {
-	if (KindTask.IsValid()) { KindPending.Add(FBox2D(FVector2D(MinX, MinY), FVector2D(MaxX, MaxY))); return; }   // perf-cpu: after the workers' map
 	if (!KindMap)
 	{
 		return;
@@ -1286,8 +1304,7 @@ void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	WB_SCOPE(Terrain);
-	if (KindTask.IsValid()) { FinishKindMap(); }   // perf-cpu
-	{ WB_SCOPE(TerrainGround); if (!KindTask.IsValid()) { FollowGround(); } }   // (the kind map's workers read the fields)
+	{ WB_SCOPE(TerrainGround); FollowGround(); }
 	// big maps and memory: the chunks follow the camera, a few a frame (a bigger budget for the first seconds of a map).
 	if (RootLevel > 0 || Live.Num() > 0)
 	{
@@ -1307,8 +1324,15 @@ void AWbTerrain::Tick(float DeltaTime)
 		// After a cut (a shot list, a jump on the minimap) much of the view is coarse at once: spend more of the frame then,
 		// so the land is whole within a few frames rather than refining for seconds on screen.
 		const int32 Behind = NumMissingChunks();
-		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
-			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 12.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+		double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
+			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 5.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+		// perf-cpu: while the camera's height changes fast (a zoom), the land refines a moment later instead of in the
+		// zooming frames (the chunks it has stay until their replacements are made, so nothing opens up)
+		const double Height = FMath::Max(10.0, Eye.Z - Land.Height(Eye.X, Eye.Y));
+		const double Rate = DeltaTime > 0.0 ? FMath::Abs(Height - LastEyeHeight) / (Height * DeltaTime) : 0.0;
+		LastEyeHeight = Height;
+		ZoomRate = FMath::Lerp(ZoomRate, Rate, 0.3);
+		if (FirstViewClock >= 8.0 && ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_zooming"), 1.5f))); }
 		const double S0 = FPlatformTime::Seconds();
 		int32 Built = 0;
 		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }
@@ -1327,9 +1351,14 @@ void AWbTerrain::Tick(float DeltaTime)
 	{
 		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
 		WB_SCOPE(TerrainPlaces);
-		TArray<FWbTrackLine> Lines;
-		TArray<FWbTrackStructure> Structures;
-		if (SimBridge) { SimBridge->GetTrack(Lines, Structures); }
+		// perf-cpu: the track's lines kept here per track revision (copying them every frame a place was redone: 0.7 ms)
+		if (SimBridge && (PlacesTrackRev == 0 || SimBridge->GetTrackRevision() != PlacesTrackRev))
+		{
+			TArray<FWbTrackStructure> Structures;
+			SimBridge->GetTrack(PlacesLines, Structures);
+			PlacesTrackRev = SimBridge->GetTrackRevision();
+		}
+		const TArray<FWbTrackLine>& Lines = PlacesLines;
 		const int32 Count = FMath::Min(DirtyPlaces.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.places_per_frame"), 2.0f))));
 		for (int32 I = 0; I < Count; ++I) { RedoPlace(DirtyPlaces[I], Lines); }
 		DirtyPlaces.RemoveAt(0, Count, EAllowShrinking::No);

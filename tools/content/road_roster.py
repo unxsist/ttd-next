@@ -14,7 +14,9 @@ def axles(d):
     L = d["length"]
     return int(round((L / 2 + ys[0]) * 1000)), int(round((L / 2 + ys[-1]) * 1000)), int(round(L * 1000))
 
-def landed(aid): return os.path.exists(f"art/export/roadveh/{aid}.json")
+# Bodies landed but not yet imported into the build being made wait (tools/content/fleet_hold.txt, see fleet_rows.py).
+HOLD = {l.split("#")[0].strip() for l in open("tools/content/fleet_hold.txt")} - {""} if os.path.exists("tools/content/fleet_hold.txt") else set()
+def landed(aid): return os.path.exists(f"art/export/roadveh/{aid}.json") and aid not in HOLD
 
 # Own names (never real makers'). km/h -> mm/s.
 def mms(kmh): return int(round(kmh * 1000 / 3.6))
@@ -55,7 +57,8 @@ vehicle("pod_2045_a", "Glide autonomous pod", "pod_2045_a", (2040, 0), 15, 60, 1
 # Mail vans.
 vehicle("van_1935_mail", "Barlow mail van", "van_1935_a", (1930, 1969), 15, 60, 2000, 25000, 7000, 1800, 1300, 350, "mail", 20, "diesel", maker="Barlow", successor="van_1968_mail")
 vehicle("van_1968_mail", "Dunmore mail van", "van_1968_a", (1965, 1999), 15, 90, 2400, 45000, 9000, 2200, 2100, 450, "mail", 30, "diesel", maker="Dunmore", successor="van_2000_mail")
-vehicle("van_2000_mail", "Meridian mail van", "van_2000_a", (1995, 0), 15, 110, 3200, 80000, 12000, 2600, 2900, 520, "mail", 40, "diesel", maker="Meridian")
+vehicle("van_2000_mail", "Meridian mail van", "van_2000_a", (1995, 0), 15, 110, 3200, 80000, 12000, 2600, 2900, 520, "mail", 40, "diesel", maker="Meridian",
+        successor="van_2045_mail" if landed("van_2045_a") else None)
 # The new models of docs/design/fleet.md 3.4, each written once its body has landed (never name a mesh the game does not have).
 def later(vid, *a, successor=None, **k):
     if landed(a[1]):
@@ -63,12 +66,11 @@ def later(vid, *a, successor=None, **k):
 def landed_vehicle(vid):  # a vehicle of this roster whose body has landed
     return vid in planned and landed(planned[vid])
 planned = {"bus_1910_a": "bus_1910_a", "bus_1932_dd_a": "bus_1932_dd_a", "bus_2000_a": "bus_2000_a", "van_1935_mail": "van_1935_a",
-           "coach_1988_a": "coach_1988_a", "bus_1925_sd_a": "bus_1925_sd_a"}
+           "coach_1988_a": "coach_1988_a", "bus_1925_sd_a": "bus_1925_sd_a", "van_1912_mail": "van_1912_a"}
 later("bus_1850_horse_a", "Horse omnibus", "bus_1850_horse_a", (1850, 1914), 15, 10, 3000, 6000, 3000, 1000, 600, 220, "passengers", 22, None,
       maker="Hobday & Sons", successor="bus_1910_a")
 later("van_1850_horse_mail", "Mail cart", "van_1850_horse_a", (1850, 1915), 15, 12, 800, 3000, 1500, 1000, 400, 150, "mail", 8, None,
       maker="Hobday & Sons", successor="van_1912_mail")
-planned["van_1912_mail"] = "van_1912_a"
 later("van_1912_mail", "Pelham mail van", "van_1912_a", (1912, 1935), 15, 40, 1500, 20000, 7000, 1500, 1500, 300, "mail", 12, "diesel",
       maker="Pelham", successor="van_1935_mail")
 later("bus_1914_chara_a", "Ashcombe charabanc", "bus_1914_chara_a", (1913, 1930), 15, 40, 4000, 30000, 14000, 1200, 2200, 500, "passengers", 28, "diesel",
@@ -81,6 +83,11 @@ later("coach_1988_a", "Orwell express coach", "coach_1988_a", (1985, 2035), 20, 
       maker="Orwell", duty="coach_road", fare=1150)
 later("bus_1998_artic_a", "Fenwold articulated bus", "bus_1998_artic_a", (1998, 2040), 18, 80, 16000, 220000, 50000, 2200, 14000, 2200, "passengers", 100,
       "diesel", trailer="bus_1998_artic_a_rear", maker="Fenwold")
+later("bus_2045_a", "Glide driverless bus", "bus_2045_a", (2040, 0), 15, 90, 12000, 250000, 50000, 2400, 15000, 500, "passengers", 60, "electric",
+      maker="Glide")
+planned["van_2045_mail"] = "van_2045_a"
+later("van_2045_mail", "Meridian driverless van", "van_2045_a", (2040, 0), 12, 100, 3000, 90000, 12000, 2600, 6000, 300, "mail", 60, "electric",
+      maker="Meridian")
 later("bus_2024_ev_a", "Fenwold electric bus", "bus_2024_ev_a", (2024, 0), 15, 90, 13000, 250000, 50000, 2400, 13000, 700, "passengers", 70, "electric",
       maker="Fenwold")
 # Lorries: one row per cargo, sharing the art of their generation.
@@ -89,15 +96,17 @@ cargo = {"coal": "bulk", "grain": "bulk", "pulp": "bulk", "iron_ore": "bulk", "f
 cname = {"coal": "coal", "grain": "grain", "pulp": "pulp", "iron_ore": "ore", "flour": "flour", "planks": "timber", "paper": "paper",
          "steel": "steel", "goods": "goods", "oil": "oil tanker", "fuel": "fuel tanker", "wood": "log"}
 gens = [  # id, name, asset, trailer, years, life, km/h, mass, power, tractive, brake, price, run, capacity, traction, successor generation
-    ("lorry_1850_horse", "Hobday carrier's wagon", "lorry_1850_horse_a", None, (1850, 1920), 15, 8, 3000, 5000, 4000, 800, 500, 180, 3, None, "lorry_1905"),
+    ("lorry_1850_horse", "Hobday carrier's wagon", "lorry_1850_horse_a", None, (1850, 1920), 15, 8, 3000, 5000, 4000, 800, 300, 60, 4, None, "lorry_1905"),
     ("lorry_1905", "Thornbury steam wagon", "lorry_1905_steam_a", None, (1900, 1934), 20, 20, 9000, 30000, 25000, 900, 1800, 260, 6, "steam", "lorry_1932"),
-    ("lorry_1912", "Pelham light lorry", "lorry_1912_a", None, (1912, 1935), 18, 35, 3500, 30000, 12000, 1200, 2000, 380, 3, "diesel", "lorry_1932"),
+    ("lorry_1912", "Pelham light lorry", "lorry_1912_a", None, (1912, 1935), 18, 35, 3500, 30000, 12000, 1200, 1600, 300, 4, "diesel", "lorry_1932"),
     ("lorry_1932", "Barlow lorry", "lorry_1932_a", None, (1926, 1970), 20, 50, 9000, 60000, 28000, 1500, 3400, 420, 8, "diesel", "lorry_1972"),
-    ("lorry_1948", "Hallam eight-wheeler", "lorry_1948_8w_a", None, (1946, 1975), 20, 50, 14000, 110000, 50000, 1400, 6000, 800, 15, "diesel", "lorry_1972"),
+    ("lorry_1948", "Hallam eight-wheeler", "lorry_1948_8w_a", None, (1946, 1975), 20, 55, 14000, 120000, 55000, 1400, 6000, 650, 16, "diesel", "lorry_1972"),
     ("lorry_1962", "Dunmore cab-over lorry", "lorry_1962_a", None, (1960, 1990), 18, 80, 9000, 120000, 40000, 1800, 5000, 700, 10, "diesel", "lorry_1985"),
     ("lorry_1972", "Carrow articulated lorry", "lorry_1972_artic_a", "lorry_1972_artic_a_trailer", (1966, 2004), 18, 80, 32000, 220000, 90000, 1800, 8500, 950, 22, "diesel", "lorry_2000"),
     ("lorry_1985", "Brackley rigid lorry", "lorry_1985_a", None, (1984, 2015), 18, 90, 12000, 180000, 50000, 2000, 7500, 850, 14, "diesel", "lorry_2022"),
-    ("lorry_2000", "Meridian articulated lorry", "lorry_2000_artic_a", "lorry_2000_artic_a_trailer", (1995, 0), 18, 90, 40000, 330000, 120000, 2200, 11000, 1150, 30, "diesel", None),
+    ("lorry_2000", "Meridian articulated lorry", "lorry_2000_artic_a", "lorry_2000_artic_a_trailer", (1995, 0), 18, 90, 40000, 330000, 120000, 2200, 11000, 1150, 30, "diesel", "lorry_2045"),
+    # The driverless tractor takes the body trailers; piece goods ride the 2000 curtain-sider (trailers outlive tractors).
+    ("lorry_2045", "Meridian driverless lorry", "lorry_2045_a", "lorry_2000_artic_a_trailer", (2040, 0), 15, 100, 40000, 400000, 140000, 2400, 18000, 600, 32, "electric", None),
     ("lorry_2022", "Sorrel electric lorry", "lorry_2022_ev_a", None, (2022, 0), 12, 90, 14000, 250000, 60000, 2200, 14000, 500, 12, "electric", None),
 ]
 gen_landed = {g[0]: landed(g[2]) for g in gens}

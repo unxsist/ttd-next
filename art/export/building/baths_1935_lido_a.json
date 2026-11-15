@@ -49,8 +49,8 @@
   "nosnow_pool_water"
  ],
  "vertex_color": true,
- "textures": 13,
- "bytes": 24103632,
+ "textures": 16,
+ "bytes": 25303620,
  "problems": [],
  "notes": "Open-air lido of 1937 on 5 x 4 tiles (front -Y to the road): a white rendered entrance block with a glazed drum, a flag and the name, a turquoise pool (slot nosnow_pool_water: glossy, colour from the vertex tint) with lane floats, a cascade fountain and a diving stage, pale terraces, rows of changing cubicles with doors in many colours (paint group 'door', units 1..7), deck chairs and towels. Anchors: door, fountain (spray). Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -62,7 +62,7 @@
   "coverage": 0.534,
   "area_m2": 3442.74,
   "borrowed_faces": 40,
-  "seconds": 310.2,
+  "seconds": 32.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

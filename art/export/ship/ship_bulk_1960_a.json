@@ -122,7 +122,7 @@
   "m_hull_boot",
   "m_ship_green",
   "m_ship_deck",
-  "m_hull_black",
+  "m_ship_oxide",
   "m_iron",
   "m_ship_black",
   "m_ship_white",
@@ -137,7 +137,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 8782956,
+ "bytes": 8782968,
  "problems": [],
  "notes": "Welded motor coaster of about 1962 (1960-2040), 1,500 t of bulk; gearless. Diesel exhaust from exhaust_main (grey, thin). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 11.2,
@@ -230,15 +230,15 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_hull_black": {
-   "texture": "hull_steel_painted",
+  "m_ship_oxide": {
+   "texture": "hull_steel_rusty",
    "library": "ships",
    "covers_m": [
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.35,
+   "albedo_gain": 0.5,
+   "normal_strength": 0.4,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -385,13 +385,13 @@
    "roughness": 0.78,
    "metallic": 0.0
   },
-  "m_hull_black": {
+  "m_ship_oxide": {
    "base_color_linear": [
-    0.0103,
-    0.0103,
-    0.011
+    0.162,
+    0.0319,
+    0.016
    ],
-   "roughness": 0.5,
+   "roughness": 0.6,
    "metallic": 0.0
   },
   "m_iron": {
@@ -503,7 +503,7 @@
   "coverage": 0.501,
   "area_m2": 5099.99,
   "borrowed_faces": 1832,
-  "seconds": 16.3,
+  "seconds": 32.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

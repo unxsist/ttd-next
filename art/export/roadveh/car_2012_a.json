@@ -2,163 +2,166 @@
  "id": "car_2012_a",
  "category": "roadveh",
  "footprint_tiles": null,
- "length": 4.531,
+ "length": 4.51,
  "bounds": {
   "min": [
-   -1.0132,
-   -2.245,
-   0.178
+   -1.0772,
+   -2.243,
+   0.166
   ],
   "max": [
-   1.0132,
-   2.286,
-   1.666
+   1.0772,
+   2.2672,
+   1.66
   ]
  },
  "parts": [
   {
-   "mesh": "wheel_car_2010_a",
+   "mesh": "wheel_car_2012_a",
    "kind": "wheel",
    "at": [
-    0.786,
+    0.761,
     -1.325,
-    0.36
+    0.355
    ],
-   "radius": 0.36,
+   "radius": 0.355,
    "side": "right",
    "steer": true
   },
   {
-   "mesh": "wheel_car_2010_a",
+   "mesh": "wheel_car_2012_a",
    "kind": "wheel",
    "at": [
-    -0.786,
+    -0.761,
     -1.325,
-    0.36
+    0.355
    ],
-   "radius": 0.36,
+   "radius": 0.355,
    "side": "left",
    "steer": true
   },
   {
-   "mesh": "wheel_car_2010_a",
+   "mesh": "wheel_car_2012_a",
    "kind": "wheel",
    "at": [
-    0.786,
-    1.325,
-    0.36
+    0.761,
+    1.335,
+    0.355
    ],
-   "radius": 0.36,
+   "radius": 0.355,
    "side": "right"
   },
   {
-   "mesh": "wheel_car_2010_a",
+   "mesh": "wheel_car_2012_a",
    "kind": "wheel",
    "at": [
-    -0.786,
-    1.325,
-    0.36
+    -0.761,
+    1.335,
+    0.355
    ],
-   "radius": 0.36,
+   "radius": 0.355,
    "side": "left"
   }
  ],
  "anchors": {
   "light_head_l": [
-   -0.5488,
-   -2.255,
-   0.84
+   -0.68,
+   -2.245,
+   0.69
   ],
   "light_head_r": [
-   0.5488,
-   -2.255,
-   0.84
-  ],
-  "light_tail_l": [
-   -0.5988,
-   2.255,
-   0.64
-  ],
-  "light_tail_r": [
-   0.5988,
-   2.255,
-   0.64
-  ],
-  "light_brake_l": [
-   -0.5988,
-   2.255,
-   0.58
-  ],
-  "light_brake_r": [
-   0.5988,
-   2.255,
-   0.58
+   0.68,
+   -2.245,
+   0.69
   ],
   "indicator_fl": [
-   -0.5588,
-   -2.255,
-   0.7
+   -0.79,
+   -2.175,
+   0.64
   ],
   "indicator_fr": [
-   0.5588,
-   -2.255,
-   0.7
+   0.79,
+   -2.175,
+   0.64
+  ],
+  "light_tail_l": [
+   -0.76,
+   2.245,
+   1.07
+  ],
+  "light_tail_r": [
+   0.76,
+   2.245,
+   1.07
+  ],
+  "light_brake_l": [
+   -0.76,
+   2.245,
+   1.03
+  ],
+  "light_brake_r": [
+   0.76,
+   2.245,
+   1.03
   ],
   "indicator_rl": [
-   -0.5988,
-   2.255,
-   0.55
+   -0.79,
+   2.245,
+   1.0
   ],
   "indicator_rr": [
-   0.5988,
-   2.255,
-   0.55
+   0.79,
+   2.245,
+   1.0
   ],
   "exhaust": [
-   0.38,
-   2.305,
-   0.21
+   0.4,
+   2.285,
+   0.2
   ],
   "driver": [
    -0.36,
-   0.625,
+   0.36,
    1.33
   ],
   "door_l_1": [
-   -0.898,
-   -0.515,
-   0.27
+   -0.91,
+   -0.395,
+   0.22
   ],
   "door_r_1": [
-   0.898,
-   -0.515,
-   0.27
+   0.91,
+   -0.395,
+   0.22
   ],
   "door_l_2": [
-   -0.898,
-   0.55,
-   0.27
+   -0.91,
+   0.655,
+   0.22
   ],
   "door_r_2": [
-   0.898,
-   0.55,
-   0.27
+   0.91,
+   0.655,
+   0.22
   ]
  },
- "tris": 9822,
+ "tris": 15844,
  "materials": [
-  "m_car_paint",
   "nosnow_black",
-  "glass_car",
   "m_car_trim",
+  "m_car_paint",
+  "glass_car",
+  "nosnow_black_rubber",
+  "m_lamp",
   "emit_head",
-  "emit_tail",
-  "emit_indicator",
+  "m_lens_red",
+  "m_plate",
+  "m_plate_rear",
   "nosnow_steel"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 716288,
+ "bytes": 1011756,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
  "wmask": {
@@ -166,11 +169,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 67.8,
-  "coverage": 0.57,
-  "area_m2": 32.45,
-  "borrowed_faces": 730,
-  "seconds": 2.9,
+  "px_per_m": 72.2,
+  "coverage": 0.621,
+  "area_m2": 31.18,
+  "borrowed_faces": 560,
+  "seconds": 2.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -183,21 +186,21 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.223,
-   0.077,
-   0.101,
-   0.598
+   0.157,
+   0.059,
+   0.091,
+   0.594
   ]
  },
- "width": 2.026,
- "height": 1.65,
- "wheelbase": 2.65,
- "front_axle_y": -1.325,
- "track": 1.572,
+ "width": 2.154,
+ "height": 1.66,
+ "wheelbase": 2.66,
+ "front_axle_y": -1.3250000000000002,
+ "track": 1.522,
  "era": 2010,
- "max_speed_kmh": 190,
+ "max_speed_kmh": 180,
  "paint_slot": "m_car_paint",
- "tris_all_parts_drawn": 13854,
+ "tris_all_parts_drawn": 19876,
  "age": 0.45,
  "surfaces": {
   "nosnow_black": {
@@ -214,18 +217,9 @@
   }
  },
  "shared_part_meshes": [
-  "wheel_car_2010_a"
+  "wheel_car_2012_a"
  ],
  "material_params": {
-  "m_car_paint": {
-   "base_color_linear": [
-    0.807,
-    0.807,
-    0.7913
-   ],
-   "roughness": 0.32,
-   "metallic": 0.0
-  },
   "nosnow_black": {
    "base_color_linear": [
     0.008,
@@ -233,15 +227,6 @@
     0.0091
    ],
    "roughness": 0.5,
-   "metallic": 0.0
-  },
-  "glass_car": {
-   "base_color_linear": [
-    0.008,
-    0.011,
-    0.0137
-   ],
-   "roughness": 0.05,
    "metallic": 0.0
   },
   "m_car_trim": {
@@ -253,6 +238,42 @@
    "roughness": 0.62,
    "metallic": 0.0
   },
+  "m_car_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.32,
+   "metallic": 0.0
+  },
+  "glass_car": {
+   "base_color_linear": [
+    0.008,
+    0.011,
+    0.0137
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "m_lamp": {
+   "base_color_linear": [
+    0.6724,
+    0.7011,
+    0.7305
+   ],
+   "roughness": 0.06,
+   "metallic": 0.85
+  },
   "emit_head": {
    "base_color_linear": [
     1.0,
@@ -262,22 +283,31 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
-  "emit_tail": {
+  "m_lens_red": {
    "base_color_linear": [
-    1.0,
-    0.0212,
-    0.0091
+    0.2623,
+    0.006,
+    0.0052
    ],
-   "roughness": 0.5,
+   "roughness": 0.1,
    "metallic": 0.0
   },
-  "emit_indicator": {
+  "m_plate": {
    "base_color_linear": [
-    1.0,
-    0.305,
-    0.013
+    0.7605,
+    0.7605,
+    0.7157
    ],
-   "roughness": 0.5,
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_plate_rear": {
+   "base_color_linear": [
+    0.7305,
+    0.552,
+    0.0612
+   ],
+   "roughness": 0.3,
    "metallic": 0.0
   },
   "nosnow_steel": {
@@ -293,25 +323,25 @@
  "axles": [
   {
    "y": -1.325,
-   "radius": 0.36,
-   "track": 1.572,
+   "radius": 0.355,
+   "track": 1.522,
    "steer": true,
    "dual": false
   },
   {
-   "y": 1.325,
-   "radius": 0.36,
-   "track": 1.572,
+   "y": 1.335,
+   "radius": 0.355,
+   "track": 1.522,
    "steer": false,
    "dual": false
   }
  ],
- "rear_axle_y": 1.325,
- "overhang_front": 0.92,
- "overhang_rear": 0.961,
+ "rear_axle_y": 1.335,
+ "overhang_front": 0.918,
+ "overhang_rear": 0.9322,
  "max_steer_deg": 34.0,
- "turn_radius_m": 5.496,
- "roll_z": 0.577,
+ "turn_radius_m": 5.492,
+ "roll_z": 0.581,
  "paint_slots": [
   "m_car_paint"
  ],

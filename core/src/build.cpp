@@ -514,7 +514,7 @@ void describe_bought(Plan& plan) {
 }
 
 // `chain`: how many of the plan's items, from the first, make the line (the rest relay track that is there).
-void describe_line(const World& w, Plan& plan, i32 wanted_h2, i32 climb_m, std::size_t chain) {
+void describe_line(const World& w, Plan& plan, i32 wanted_h2, i32 climb_m, std::size_t chain, std::size_t twin = 0) {
     const Map& m = w.map;
     const std::size_t n = min_of(chain, plan.items.size());
     if (n == 0) return;
@@ -686,7 +686,7 @@ void describe_line(const World& w, Plan& plan, i32 wanted_h2, i32 climb_m, std::
         plan.parts.back().bad = true;
         plan.profile.back().bad = true;
     }
-    describe_relaid(plan, n);
+    describe_relaid(plan, n + twin); // (a double track's second line follows the first: the parts describe the first)
 }
 
 // A station's or a depot's levelled site: one part.
@@ -1159,6 +1159,33 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov, s
             }
             plan_guide_piece(w, ov, plan, c.company, in, tall);
         } else problem(plan, Err::BadArgument, in.x, in.y, -1);
+    }
+    // Signals laid with the track (TrackItem::signals): on the pieces as the overlay now has them.
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        const TrackItem& in = items[i];
+        if (in.signals == 0 || !w.map.has_tile(in.x, in.y) || in.piece >= kPieceCount) continue;
+        const u32 ti = w.map.tile_index(in.x, in.y);
+        const Tile& t = ov.get(ti);
+        const Layer layer = static_cast<Layer>(in.layer);
+        const Piece piece = static_cast<Piece>(in.piece);
+        const i32 at = i < plan.items.size() ? static_cast<i32>(i) : -1;
+        if ((layer == kLayerSurface && surface_piece_in_conflict(t.track, piece)) || (layer == kLayerGuide && surface_piece_in_conflict(t.guide, piece))) {
+            problem(plan, Err::SignalOnJunction, in.x, in.y, at);
+            continue;
+        }
+        const int slot = signal_slot(layer, piece);
+        const u8 have = static_cast<u8>((layer_signals(t, layer) >> (2 * slot)) & 3u);
+        const u8 want = static_cast<u8>(have | (in.signals & 3));
+        if (want == have) continue;
+        for (const u8 b : {static_cast<u8>(1), static_cast<u8>(2)})
+            if ((want & b) != 0 && (have & b) == 0) {
+                plan.cost += kPriceSignal;
+                plan.cost_track += kPriceSignal;
+                if (at >= 0) plan.items[static_cast<std::size_t>(at)].cost += static_cast<i32>(kPriceSignal);
+            }
+        if (at >= 0) plan.items[static_cast<std::size_t>(at)].signal = want;
+        Tile& e = ov.edit(ti);
+        layer_signals(e, layer) = static_cast<u16>((layer_signals(e, layer) & ~(3u << (2 * slot))) | (static_cast<u32>(want) << (2 * slot)));
     }
     check_abutments(w, ov, plan);
     check_joints(w, ov, plan);
@@ -2261,7 +2288,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             if (c.a[3] > 0) chain = static_cast<std::size_t>(c.a[3]);
             else
                 while (chain < its.size() && !its[chain].relay) ++chain;
-            describe_line(w, plan, c.a[1] > 0 ? c.a[1] - 1 : -1, c.a[2], chain);
+            describe_line(w, plan, c.a[1] > 0 ? c.a[1] - 1 : -1, c.a[2], chain, c.a[5] > 0 ? static_cast<std::size_t>(c.a[5]) : 0);
             describe_bought(plan);
         }
         if (exec && plan.ok()) {
@@ -2510,8 +2537,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             const i32 tx = o.x_mm / kTileMm, ty = o.y_mm / kTileMm;
             if (tx >= mx0 && tx <= mx1 && ty >= my0 && ty <= my1) w.map.objects.destroy(w.map.objects.id_at(i));
         }
-        for (u32 s = 0; s < w.stations.slot_count(); ++s)
-            if (w.stations.alive_at(s)) station_update_acceptance(w, s);
+        stations_update_acceptance(w);
         ++w.land_revision;
         ++w.meta_revision;
         world_event(w, EventType::LandChanged, 0, 0);

@@ -52,9 +52,9 @@ void AWbGameMode::Tick(float DeltaTime)
 	if (LoadedAt > 0.0)
 	{
 		const AWbTerrain* Land = AWbTerrain::Get(this);
-		const bool bLand = !Land || (Land->NumMissingChunks() == 0 && Land->IsKindMapReady());
+		const bool bLand = !Land || Land->NumMissingChunks() == 0;
 		const bool bShaders = PipelineStateCache::NumActivePrecacheRequests() == 0;
-		if ((bLand && bShaders) || FPlatformTime::Seconds() - LoadedAt > 20.0)
+		if ((bLand && bShaders) || FPlatformTime::Seconds() - LoadedAt > 10.0)
 		{
 			UE_LOG(LogWb, Display, TEXT("LogWb: load: the world is ready %.1f s after it was made (land %s, shaders %s)"), FPlatformTime::Seconds() - LoadedAt, bLand ? TEXT("whole") : TEXT("not yet"), bShaders ? TEXT("ready") : TEXT("still compiling"));
 			LoadedAt = -1.0;

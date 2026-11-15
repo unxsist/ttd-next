@@ -239,7 +239,7 @@
    0.61
   ]
  },
- "tris": 81602,
+ "tris": 86330,
  "materials": [
   "m_paint_claret",
   "m_paint_black",
@@ -257,15 +257,16 @@
   "glass_window",
   "emit_firebox",
   "m_coal",
-  "m_coal_bright"
+  "m_coal_bright",
+  "m_paint_po_letter"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 6637588,
+ "bytes": 7066812,
  "problems": [],
  "notes": "Goshawk class 4-6-0 (1922): express engine. Steam kit (steam_kit.py). Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). Carrying wheels are plain wheelsets; trucks are kind bogie (a pony truck has one wheelset). Outside cylinders: crosshead and connecting rod as loco_express_a. Runs with its tender tender_large_c: couple the tender's coupler_front to this coupler_rear. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 12.6,
- "tris_all_parts_drawn": 146394,
+ "tris_all_parts_drawn": 151122,
  "material_params": {
   "m_paint_claret": {
    "base_color_linear": [
@@ -418,6 +419,15 @@
     0.016
    ],
    "roughness": 0.21,
+   "metallic": 0.0
+  },
+  "m_paint_po_letter": {
+   "base_color_linear": [
+    0.807,
+    0.7605,
+    0.6308
+   ],
+   "roughness": 0.45,
    "metallic": 0.0
   },
   "nosnow_wheel_crimson": {
@@ -596,6 +606,18 @@
    "normal_strength": 1.2,
    "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_po_letter": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
   }
  },
  "wmask": {
@@ -603,11 +625,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 86.4,
-  "coverage": 0.585,
-  "area_m2": 329.06,
-  "borrowed_faces": 12052,
-  "seconds": 26.9,
+  "px_per_m": 84.0,
+  "coverage": 0.56,
+  "area_m2": 332.72,
+  "borrowed_faces": 13356,
+  "seconds": 35.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -620,10 +642,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.31,
-   0.087,
-   0.12,
-   0.225
+   0.315,
+   0.088,
+   0.124,
+   0.22
   ]
  }
 }

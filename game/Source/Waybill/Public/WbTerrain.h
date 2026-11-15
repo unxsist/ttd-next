@@ -96,8 +96,6 @@ public:
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
 	UMaterialInstanceDynamic* GetWaterMaterial() const { return WaterMaterial; }   // rail (the weir's water, WbRailWeir.h)
 	UTexture2D* GetKindMap() const { return KindMap; }
-	/** perf-cpu: the kind map is worked out on worker threads while the rest of the world is made; false until it is on the card. */
-	bool IsKindMapReady() const { return KindMap != nullptr; }
 
 	/**
 	 * The kind map's placement, for other materials (water) that want the shore distance. Map metres.
@@ -161,6 +159,9 @@ private:
 	void FinishChunk(FChunk& Chunk, const TArray<struct FWbMeshVertex>& Vertices, const TArray<uint32>& Indices);
 	void AttachChunkMesh(FChunk& Chunk, class UStaticMesh* Mesh);
 	double FinishMsAvg = 4.0;
+	double LastEyeHeight = 0.0, ZoomRate = 0.0;
+	TArray<struct FWbTrackLine> PlacesLines;   // perf-cpu: the track's lines for redoing places, of revision PlacesTrackRev
+	uint32 PlacesTrackRev = 0;   // perf-cpu: how fast the camera's height above the land changes (share a second)
 	/** A chunk being made off the game thread (StreamChunks). */
 	struct FChunkJob
 	{
@@ -182,15 +183,19 @@ private:
 	uint32 LandRev = 0;
 	void WaitChunkJobs();
 	void BuildKindMap();
-	void FinishKindMap();   // perf-cpu: the textures made from the pixels the workers filled (game thread)
-	TFuture<void> KindTask;   // perf-cpu
-	TArray<FBox2D> KindPending;   // perf-cpu: places changed while the workers filled the map: redone when it is in
 	void UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY);
 	FColor KindTexel(double X, double Y, FColor& OutParcel) const;
 	void BuildWater();
 	void BuildGround();
 	// big maps and memory: the ground's fine fields as a square round the camera, the next one built on a worker thread.
-	struct FNextGround { FWbGround Ground; TArray<FWbTrackLine> Lines; TArray<FColor> PixelsA, PixelsB; double Ms = 0.0; };
+	struct FNextGround
+	{
+		FWbGround Ground; TArray<FWbTrackLine> Lines; TArray<FColor> PixelsA, PixelsB; double Ms = 0.0;
+		// perf-cpu: when the square has not moved (a rebuild for the towns' changes), only the texels that differ from the fields
+		// drawn now are sent to the card: the rows and columns between these (inclusive; empty when Diff.Min.X > Diff.Max.X)
+		bool bSameSquare = false;
+		FIntRect Diff = FIntRect(1, 1, 0, 0);
+	};
 	TSharedPtr<FNextGround> NextGround;
 	TFuture<void> GroundTask;
 	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)

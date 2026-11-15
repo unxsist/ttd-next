@@ -30,8 +30,10 @@ of 1-6 tiles with dunes behind the wide ones, shingle and rock under cliffs and 
 the estuary, and a spit of shingle and sand growing across part of the estuary's mouth.
 
 **Rivers** are the land's own drainage (a priority flood on 64 m cells): the longest stream first,
-tributaries meeting it at its level, meanders, weirs where the water steps down, an estuary where the
-main river meets the sea. Valleys widen with the river: a brook in a narrow dell, the trunk in a flat
+tributaries meeting it at its level, weirs where the water steps down, an estuary where the main river
+meets the sea. The cells' staircase is straightened first; then the river swings at three lengths (a long
+swing, bends about six widths long whose size wanders, a little irregularity), the swung line is smoothed
+so it never combs, and its points lie close enough that a one-tile brook never breaks into pools. Valleys widen with the river: a brook in a narrow dell, the trunk in a flat
 floodplain a metre over the water.
 
 ## Places
@@ -39,7 +41,9 @@ floodplain a metre over the water.
 Cities (3 at 32 km), market towns (11), villages (48), hamlets (90), spaced as real ones are and sited
 where places grew: river crossings (towns mostly), the spring line under the scarp (a string of
 villages), the estuary (the port city), the moor's edge (one industrial town, half again bigger).
-Sizes follow the start year (a city of about 20,000 in 1905, 40,000 in 2000, more by 2050).
+Sizes follow the start year (a city of about 20,000 in 1905, 40,000 in 2000, more by 2050). A place's
+radius is set so it builds about its people: a wider ring for the port (the water takes half its land), and
+for inland cities a ring that widens with the start year after 1945 (the later estates and closes are thinner).
 
 ## Towns that grew
 
@@ -64,7 +68,8 @@ today's streets, facing them (slid along a staircase street to fit); the insides
 in town a green; the port's waterfront a paved quay. The rings beyond today's edge, up to half the
 radius again, are the town's **plan**. The old core's blocks are always crooked (lanes that turn); a later
 district now and then lies across its road rather than along it. The edge frays: ribbon houses along the
-roads out with gaps, allotments, a playing field ringed with poplars, a big house in a park, a works by the
+roads out with gaps, the outline wandering at two scales, the youngest ring (built in the last fifteen years)
+only partly filled, allotments, a playing field ringed with poplars, a big house in a park, a works by the
 road (1928-1990). Villages have a green with trees round it. The rings beyond today's edge are also the (`plan_road` tiles opening at the population the town had when
 that ring was built), so towns grow on in the same pattern.
 
@@ -89,11 +94,23 @@ an A* search over 32 m cells that prices climbs, rivers (bridges where narrow), 
 scarp, prefers roads already laid (the network shares its trunks), and wanders by a keyed amount (lanes
 most). The path is simplified and laid in the road model's eight headings (`roads-core`, api.md 24):
 laid with `tool::road_polyline` (runs in eight headings, big curves fitted at the bends, bridges over
-water), in halves where the tool refuses a whole line. **Motorways**: every link is planned for every start
+water), in halves where the tool refuses a whole line, and a single leg it refuses by the routed road tool
+(round what is in the way) or not at all: never tile by tile, which left holes. **Motorways**: every link is planned for every start
 year with the year it opens (the nearest two cities in the 1960s, the rest of the cities' graph in the
 1970s-80s, each city to its biggest town 1995-2010), routed clear of the towns and their plans over 64 m
-cells with long legs. Links open by the start year are laid now (as marked arterials until `roads-core`'s
-motorway class has its bridges); the rest go to `roads-core`'s `plan_motorway` (api.md 24.6), whose yearly
+cells with long legs. The route is searched as a motorway's line from the start: over 128 m cells in states of
+(cell, heading, cells since the last bend), so it runs in the eight headings, bends only 45 degrees at a
+time with at least 384 m of straight between bends (a 400 m curve), never bends within two cells of water
+(bridges stand on straights), pays for every step whose centre line runs by water (so it crosses rivers
+square rather than following them: the corridor is three tiles wide), starts and ends on dry cells, keeps
+off the cells of the motorways routed before it (they meet only at interchanges), and is not built when it
+would wander (half as long again as the way). Links open by the start year are laid as class 5, **whole or
+not at all**, all of them before their arterials and junctions: the route's own corners as one
+`road_polyline`, else at other simplifications; a link nothing fits is dropped (the log says why). Cells with a
+tile too steep for a road (the scarp's face) are not crossed; a route may go round by a gap up to nearly twice
+the way. Junctions: every ~3 km along each straight axis stretch, a road across it on a bridge, joined to the
+nearest town or village, and a diamond (`build_interchange`); a street's arm to a slip road's or a bridge's
+node is kept by the towns' tidy-up. The rest go to `roads-core`'s `plan_motorway` (api.md 24.6), whose yearly
 step lays them in a running game.
 
 ## Farms and fields
@@ -124,11 +141,15 @@ rivers' banks.
 
 ## Budget (agreed with `perf-cpu`)
 
-16 km on the small machine: 2.6-3.1 s, peak 307 MB. 32 km on the build PC: 27-29 MB save, ~33,000-47,000 map objects
-(hedges as bits; the old generator made 712,000), ~1,370 industries; its time on a quiet the build PC still to be
-measured (10.4 s before the towns' yards were deferred; the build PC at 100 % gave 120-760 s). Targets: under 8 s,
-peak under 1 GB, save under 40 MB, objects under 150,000. The generator leaves no undo records or events
-in the new game; while it runs, `World::defer_yards` leaves the towns' yards to one settle at the end.
+32 km: 5.2-5.7 s on the build PC (busy; 7.6 s on the small machine), peak 976 MB, 20-28 MB save, ~33,000-42,000 map
+objects (hedges as bits; the old generator made 712,000), ~1,300 industries. Targets: under 8 s, peak under
+1 GB, save under 40 MB, objects under 150,000. Where the time went and what cut it (2026-11-15): road curves
+are walked once at the map's end, not after every road command (`World::defer_yards`; the farm lanes alone
+were 2.4 s of it); tile indices by mask and shift; the land's fine roughness from a lattice table, and every
+value noise keeping its last lattice cell; the routed road search only for the legs nothing cheaper lays. The
+generator leaves no undo records or events in the new game; while it runs, `World::defer_yards` leaves the
+towns' yards and the road curves to one settle at the end. `region --eras` (and the ctests for 1850-2030)
+checks that no building stands before its first year.
 
 ## Commands
 

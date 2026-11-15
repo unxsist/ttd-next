@@ -446,6 +446,12 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 	Impl->bHaveTrack = true;
 }
 
+uint32 FWbSimBridge::GetTrackRevision() const
+{
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Sim ? Impl->Sim->snapshot() : nullptr;
+	return Snap && Snap->map ? Snap->map->track_revision + 1u : 0u;
+}
+
 bool FWbSimBridge::ConsumeMapChange(bool& bOutLand, bool& bOutTrack)
 {
 	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();

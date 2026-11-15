@@ -166,6 +166,8 @@ struct FWbVmStock
 	int32 Capacity = 0, LengthMm = 0, TopSpeed = 0, PowerKw = 0;
 	bool bCanLead = false, bTender = false;
 	bool bNeedsTender = false;  // an engine with a cab at one end only: it is bought with its tender
+	FString TenderId;           // fleet (quality pass, docs/core/api.md 17.2): the engine's own tender ("" none said)
+	FString Duty, Maker;        // fleet: what it is for (express, local, freight, ...) and who built it, for the filters and the row
 	// The decades (docs/core/api.md 17.2): when it is sold, how long it lasts, what it runs on.
 	int32 YearFrom = 0, YearTo = 0;    // 0: always, never withdrawn
 	int32 LifeYears = 30, Reliability = 900;
@@ -212,6 +214,8 @@ struct FWbSettings
 	int32 ResX = 0, ResY = 0;      // 0: the monitor's own
 	int32 FrameCap = 0;            // 0 match the monitor, -1 no limit, else frames a second
 	bool bVSync = true;
+	bool bHoldRefresh = true;      // quality pass: the frame-time governor (WbGraphics::SetGovernor): holds the monitor's refresh by rendering fewer pixels
+	int32 MinScreenPct = 60;       // the least of the screen it may render: 50, 60, 67 or 75 %
 	// Graphics
 	int32 Shadows = 3, Gi = 3, Cover = 3, Life = 3, Aa = 3, ViewDist = 3;   // 3 is the look as it was made; lower levels give some of it up
 	int32 Textures = 3;            // big maps and memory: the streaming pools (WbGraphics.h)
@@ -224,6 +228,7 @@ struct FWbSettings
 	TMap<FName, FKey> Keys;        // only the keys the player changed
 	// Game
 	int32 AutosaveMonths = 3;      // 0 never
+	int32 LineBuilds = 0;          // quality pass: lines built with the line tools, up to 3: the first-time hints teach until then
 	int32 StartSpeed = 1, Units = 0;   // 0 km/h and metres, 1 mph and yards
 	// Audio
 	int32 Master = 100, Music = 100, Effects = 100, Ambience = 100;   // 100: the mix as the sound designer tuned it (docs/audio.md)
@@ -520,6 +525,50 @@ public:
 	struct FWbToolProblem { FString Text; FVector World = FVector::ZeroVector; };
 	TArray<FWbToolProblem> ToolProblems;
 	FString ToolHint, ToolNote;
+	// Quality pass (docs/ui/building.md 3.2 to 3.5): the line in hand as the world's tool plans it, for the strip, the side
+	// profile above it and the tags on its bridges and tunnels. Filled by the subsystem from AWbBuild's FWbBuildState.
+	struct FWbToolPart
+	{
+		uint8 Kind = 0;                  // the interface's: 0 ground, 1 embankment, 2 cutting, 3 bridge, 4 tunnel, 5 crossing, 6 site, 7 road, 8 relaid, 9 cleared
+		FString Label, Why;
+		double LengthM = 0.0, ExtentM = 0.0, FromM = 0.0, ToM = 0.0;
+		int64 Cost = 0;
+		int32 TopKmh = 0;
+		bool bBad = false, bTag = false;
+		FVector World = FVector::ZeroVector;   // the tag's anchor, Unreal world space
+	};
+	struct FWbToolProfilePt { float D = 0.0f, Ground = 0.0f, Water = -1.0e9f, Track = 0.0f; uint8 Layer = 0; bool bBad = false; };
+	struct FWbToolFix { FString Key, Text; int64 Cost = 0; };
+	struct FWbToolLine
+	{
+		bool bOn = false;                // a linear plan is in hand (track, road)
+		bool bDragging = false;
+		bool bPlanning = false;
+		double LengthM = 0.0, StartM = 0.0, EndM = 0.0, RiseM = 0.0, FallM = 0.0;
+		int32 SteepOneIn = 0;
+		uint8 HeightMode = 0;            // EWbHeightMode: 0 follow the land, 1 keep level, 2 no bridges or tunnels
+		int32 GradeTiles = 1, EndNudge = 0;
+		bool bRoadDirect = false;        // road: one corner (true) or the way round what is there
+		bool bBendLate = false;          // the slant first
+		int32 Tracks = 1;                // build-lead: single (1) or double (2) track in one drag; 0: the world cannot yet
+		int32 SignalEvery = 0;           // signals laid with the track every n pieces (0 none); -1: the world cannot yet
+		FString Joins;
+		TArray<FWbToolPart> Parts;
+		TArray<FWbToolProfilePt> Profile;
+		TArray<FWbToolFix> Fixes;
+	} ToolLine;
+	/** The world's tool takes a building key (W shape, E height, G gradient, PgUp/PgDn the end, F the fix): "shape", "height",
+	 *  "grade", "raise", "lower", "fix". Set by the subsystem. */
+	TFunction<void(const FString& What)> OnBuildKey;
+	double TeachSeen[10] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };   // when a kind of part first showed in this drag (the first-time pulse)
+	bool bTeachDrag = false;
+	FString TeachLine;                  // the first builds: why the tool chose a structure (the profile says it)
+	uint8 TeachKind = 0;
+	bool BuildKey(const FKey& Key);
+	void DrawToolProfile(const FWbRect& Strip);
+	FWbRect DrawLineStrip(const FWbVmTool& T, float Show);
+	static FWbCol PartColour(uint8 Kind);
+	static const TCHAR* PartName(uint8 Kind);
 	int32 ToolProblemsDrawn = 0;       // pinned this frame (scripts: expect problems)
 	void SetTool(const FString& Id, int32 Option = 0);
 	// The build bar's modes: the tools of one mode at a time on the digits, land and remove in every mode.
@@ -535,6 +584,11 @@ public:
 	void DrawNextStep(float BarTop);
 	bool bHintDismissed = false;
 	FString RosterCargo;                // night 3: the cargo whose lorries (ships ...) a non-rail depot lists
+	// quality pass (fleet): the buy window's duty chip, sort and toggles (WbUiPlay.cpp)
+	FString RosterDuty, RosterDutyFor;
+	bool RosterDutyEngine = false, bRosterComing = false, bRosterGone = false;
+	int32 RosterSort = 0;
+	TArray<FString> RosterCompare;      // the models pinned to compare (stock ids), at most three
 	// The demand overlay (night 3): flows between places, served and unserved, anchored to the world; N toggles it.
 	bool bDemand = false;
 	bool bDemandFreight = false;        // the overlay shows people (passengers), or freight
@@ -646,7 +700,8 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	// the new game form
 	FString NgCompany = TEXT("Marlvale Railway");
 	int32 NgCardSlot[2] = { 2, 4 };   // night 3: the size last chosen on the Marlvale and Sallowwold cards (their NgMap slots)
-	int32 NgMap = 2, NgSeed = 7, NgMode = 0;   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
+	int32 NgMap = 6, NgSeed = 7, NgMode = 0;      // quality pass: the 32 km region is the default card (world, perf-cpu)
+	static bool bRegionMaker;           // perf-cpu's region maker is in this build: the region is made for any year (WbUiMenus.cpp)   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
 	// The decades: when a game begins, and how fast its years go (content/eras.wbdata).
 	struct FNgEra { FString Id, Name; int32 From = 1850; };
 	struct FNgPace { FString Id, Name; int32 Ticks = 14400; bool bDefault = false; };
@@ -655,6 +710,14 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	int32 NgYear = 1905, NgPace = -1;
 	FString NgYearText = TEXT("1905");
 	FString LoadingCaption;             // the curtain's small line ("Loading", "Making the county")
+	/** The picture behind the curtain (a saved game's; an era's): a JPG or PNG on disk, empty for none. */
+	void SetLoadingPicture(const FString& Path);
+	TStrongObjectPtr<UTexture2D> LoadingPicture;
+	TStrongObjectPtr<UTexture2D> RegionCardPicture;     // New game: the region card's picture (the era's, until the region is made)
+	FString RegionCardPicturePath;
+	FString LoadingPicturePath;
+	double LoadingShownAt = -1.0;
+	float LoadingFill = 0.0f;
 	TArray<FWbVmTier> Tiers;
 	FString NgSeedText = TEXT("7"), NgCountyName, NgCountyNote, NgCompanyAuto = TEXT("Marlvale Railway");
 	TWeakObjectPtr<UTexture> NgPreview[7];

@@ -3,5 +3,6 @@
  "1955": {"word": {"file": "marlvale_word.png", "cols": 300}, "emblem": {"file": "marlvale_emblem.png", "cols": 120}},
  "1995": {"word": {"file": "aldermere_word.png", "cols": 260}, "emblem": {"file": "aldermere_emblem.png", "cols": 120}},
  "2040": {"word": {"file": "../../pass5/air/word_2040/cut/word_2040_white.png", "cols": 320}, "emblem": {"file": "../../pass5/air/fin_2040/cut/fin_2040_white.png", "cols": 130}},
- "1925": {"word": {"file": "../../pass5/air/word_1925/cut/word_1925_white.png", "cols": 320}}
+ "1925": {"word": {"file": "../../pass5/air/word_1925/cut/word_1925_white.png", "cols": 320}},
+ "1975": {"word": {"file": "../../pass5/air/word_1975/cut/word_1975_white.png", "cols": 320}, "emblem": {"file": "../../pass5/air/fin_1975/cut/fin_1975_sheet_white.png", "cols": 130}}
 }

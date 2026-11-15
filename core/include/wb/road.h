@@ -137,6 +137,14 @@ i32 road_link_from(const Map& map, i32 hx, i32 hy, u32 heading);
 i32 road_link_len_mm(const RoadLink& l);
 // Whether node (hx, hy) is the end of any road bridge.
 bool road_bridge_end_at(const Map& map, i32 hx, i32 hy);
+// The road authority's monthly trunk road (docs/core/api.md 24.6): one pair of big towns (the calendar's turn),
+// the country stretches of the road between them made arterial. Called by the towns' month; public for tests.
+void trunk_roads_month(World& w);
+// Whether node (hx, hy) is either end of any slip-road link.
+bool road_link_end_at(const Map& map, i32 hx, i32 hy);
+// Whether a road arm out to node (hx, hy) goes on there with no road tile beyond: a road bridge or a slip-road link
+// starts or ends at the node (an arm a tidy-up must keep, though the tile beyond has no arm back).
+inline bool road_node_goes_on(const Map& map, i32 hx, i32 hy) { return road_bridge_end_at(map, hx, hy) || road_link_end_at(map, hx, hy); }
 
 // ---- Motorways (docs/core/api.md 24.6, docs/mechanics/14 8.5) -------------------------------------
 // A motorway is class kRoadMotorway along one path (two arms a tile, straights and chords), the centre of its
@@ -160,6 +168,7 @@ constexpr i32 motorway_lane_offset_mm(i32 gen, i32 lane) {
     return kMotorwayReserveHalfMm[g] + kMotorwayStripMm + kMotorwayLaneMm[g] * (n - l) - kMotorwayLaneMm[g] / 2;
 }
 constexpr u16 kLaneChangeTicks = 90;      // a change of lane takes 3 s
+constexpr i32 kRoadHistoryMm = 32000;     // a vehicle keeps the steps of its way this far behind its tail (the pose's easing)
 // A step's motorway generation, or -1 when it is not on a motorway (a bridge of one counts).
 inline i32 road_step_motorway(const Map& map, const RoadStep& s) {
     if (s.move == kMoveLink) return -1;
@@ -297,8 +306,10 @@ struct RoadRoute {
 // The dogleg between two nodes (a run, a 45 degree bend, a run); false when there is none exactly.
 bool road_dogleg(Node from, Node to, bool diagonal_first, RoadRoute& out);
 // Big curves fitted to a route's 45 degree bends (radius_m as RoadDragOptions::curve_radius_m), each at least
-// the class's least radius; the route's pieces between each curve's ends become its staircase.
-std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m);
+// the class's least radius; the route's pieces between each curve's ends become its staircase. With `bridges_on`
+// a curve is drawn tighter where its full radius would leave a crossing (water, a railway) on the bend, since a
+// bridge is straight.
+std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m, const Map* bridges_on = nullptr);
 // The tiles and arms of a route (one RoadItem per tile, in route order).
 void road_route_items(const RoadRoute& route, std::vector<RoadItem>& out);
 // A stop where the pointer is (tile x, y), the way a player means it: on a road tile, a drive-through

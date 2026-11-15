@@ -1,0 +1,462 @@
+{
+ "id": "loco_diesel_1976_heavy_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 19.4,
+ "bounds": {
+  "min": [
+   -1.5544,
+   -9.67,
+   0.12
+  ],
+  "max": [
+   1.5544,
+   9.67,
+   4.01
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "loco_diesel_1976_heavy_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -6.1,
+    0
+   ],
+   "wheelbase": 3.8,
+   "parts": [
+    {
+     "mesh": "loco_diesel_1976_heavy_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.9,
+      0.56
+     ],
+     "radius": 0.56
+    },
+    {
+     "mesh": "loco_diesel_1976_heavy_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      0.0,
+      0.56
+     ],
+     "radius": 0.56
+    },
+    {
+     "mesh": "loco_diesel_1976_heavy_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.9,
+      0.56
+     ],
+     "radius": 0.56
+    }
+   ]
+  },
+  {
+   "mesh": "loco_diesel_1976_heavy_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    6.1,
+    0
+   ],
+   "wheelbase": 3.8,
+   "parts": [
+    {
+     "mesh": "loco_diesel_1976_heavy_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.9,
+      0.56
+     ],
+     "radius": 0.56
+    },
+    {
+     "mesh": "loco_diesel_1976_heavy_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      0.0,
+      0.56
+     ],
+     "radius": 0.56
+    },
+    {
+     "mesh": "loco_diesel_1976_heavy_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.9,
+      0.56
+     ],
+     "radius": 0.56
+    }
+   ]
+  }
+ ],
+ "anchors": {
+  "exhaust_a": [
+   0.0,
+   -6.05,
+   3.88
+  ],
+  "cab": [
+   0.0,
+   -8.1,
+   2.84
+  ],
+  "coupler_front": [
+   0.0,
+   -9.7,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   9.7,
+   1.05
+  ]
+ },
+ "tris": 80860,
+ "materials": [
+  "m_paint_black",
+  "m_paint_rail_blue",
+  "nosnow_steel",
+  "m_paint_black_matt",
+  "nosnow_interior",
+  "m_paint_warn_yellow",
+  "nosnow_black",
+  "glass_window",
+  "m_paint_roof_grey",
+  "emit_head",
+  "emit_tail",
+  "nosnow_lens_dark",
+  "nosnow_carbon"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 4790912,
+ "problems": [],
+ "notes": "Buzzard class Co-Co diesel (1976): heavy freight diesel. Steam kit, kind hood: a bonnet and one cab on two bogies (the era diesels' bogie, fuel tank and ends). Each bogie entry lists its wheelsets relative to the pivot. Lamps: emit_head and emit_tail at both ends. exhaust_a: the stack. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 19.4,
+ "tris_all_parts_drawn": 209260,
+ "material_params": {
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_rail_blue": {
+   "base_color_linear": [
+    0.0176,
+    0.0482,
+    0.1119
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_paint_black_matt": {
+   "base_color_linear": [
+    0.011,
+    0.0103,
+    0.0097
+   ],
+   "roughness": 0.74,
+   "metallic": 0.0
+  },
+  "nosnow_interior": {
+   "base_color_linear": [
+    0.2307,
+    0.1221,
+    0.0545
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_paint_warn_yellow": {
+   "base_color_linear": [
+    0.7305,
+    0.4125,
+    0.013
+   ],
+   "roughness": 0.44,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_paint_roof_grey": {
+   "base_color_linear": [
+    0.2542,
+    0.2623,
+    0.2705
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_lens_dark": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.1,
+   "metallic": 0.0
+  },
+  "nosnow_carbon": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.0144
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -8.0,
+   "radius": 0.56,
+   "on": "loco_diesel_1976_heavy_a_bogie",
+   "mesh": "loco_diesel_1976_heavy_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": -6.1,
+   "radius": 0.56,
+   "on": "loco_diesel_1976_heavy_a_bogie",
+   "mesh": "loco_diesel_1976_heavy_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": -4.2,
+   "radius": 0.56,
+   "on": "loco_diesel_1976_heavy_a_bogie",
+   "mesh": "loco_diesel_1976_heavy_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 4.2,
+   "radius": 0.56,
+   "on": "loco_diesel_1976_heavy_a_bogie",
+   "mesh": "loco_diesel_1976_heavy_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 6.1,
+   "radius": 0.56,
+   "on": "loco_diesel_1976_heavy_a_bogie",
+   "mesh": "loco_diesel_1976_heavy_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 8.0,
+   "radius": 0.56,
+   "on": "loco_diesel_1976_heavy_a_bogie",
+   "mesh": "loco_diesel_1976_heavy_a_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -6.1,
+   "mesh": "loco_diesel_1976_heavy_a_bogie",
+   "wheelbase": 3.8
+  },
+  {
+   "y": 6.1,
+   "mesh": "loco_diesel_1976_heavy_a_bogie",
+   "wheelbase": 3.8
+  }
+ ],
+ "rigid_span": 12.2,
+ "era": 1976,
+ "years_on_sale": [
+  1976,
+  2030
+ ],
+ "class_name": "Buzzard class Co-Co diesel",
+ "traction": "diesel",
+ "age": 0.65,
+ "surfaces": {
+  "m_paint_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_rail_blue": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black_matt": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_interior": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_warn_yellow": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_roof_grey": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "loco_diesel_1976_heavy_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 63.0,
+  "coverage": 0.706,
+  "area_m2": 746.01,
+  "borrowed_faces": 1024,
+  "seconds": 26.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.486,
+   0.053,
+   0.226,
+   0.282
+  ]
+ }
+}

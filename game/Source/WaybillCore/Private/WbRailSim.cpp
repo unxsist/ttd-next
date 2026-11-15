@@ -1,6 +1,9 @@
 // See WbRailSim.h. Plain C++ on purpose: it also builds on the small machine against the core's CMake
 // library (tools/rail/check_layout.sh), which is how the layouts below were checked.
 #include "WbRailSim.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Containers/StringConv.h"
 
 #include <algorithm>
 #include <chrono>
@@ -9,6 +12,9 @@
 
 #include "wb/command.h"
 #include "wb/track.h"
+#if __has_include("wb/road.h")
+#include "wb/road.h"
+#endif
 #include "wb/turtle.h"
 #include "wb/present/traffic.h"
 #include "wb/present/why.h"
@@ -279,10 +285,22 @@ bool FWbRailSim::BuildTestLayout(bool bSecondTrainRuns, std::string& Err)
 	Ok = Ok && Must(cmd::line_add_stop(Line, Station, 1, 14 * kTicksPerSecond), Err);
 	Ok = Ok && Must(cmd::create_train(Line), Err, &R);
 	const u32 Express = R.id;
-	const char* Consist[] = {"loco_express_a", "tender_a", "coach_a", "coach_a", "coach_a", "coach_a", "coach_brake_a"};
-	for (const char* V : Consist)
+	// -railexpress=id,id,... and -railfreight=id,id,... (vehicles-engine: any consist on the review layout, so the art
+	// jobs can see their stock in motion); defaults as before.
+	const auto ConsistOf = [](const TCHAR* Key, std::vector<std::string> Default)
 	{
-		const int Type = FindVehicle(C, V);
+		FString List;
+		if (!FParse::Value(FCommandLine::Get(), Key, List, false)) { return Default; }
+		TArray<FString> Ids;
+		List.ParseIntoArray(Ids, TEXT(","), true);
+		std::vector<std::string> Out;
+		for (const FString& Id : Ids) { const FTCHARToUTF8 U(*Id.TrimStartAndEnd()); Out.emplace_back(U.Get(), size_t(U.Length())); }
+		return Out.empty() ? Default : Out;
+	};
+	const std::vector<std::string> Consist = ConsistOf(TEXT("railexpress="), {"loco_express_a", "tender_a", "coach_a", "coach_a", "coach_a", "coach_a", "coach_brake_a"});
+	for (const std::string& V : Consist)
+	{
+		const int Type = FindVehicle(C, V.c_str());
 		if (Type < 0) { Err = std::string("no vehicle ") + V; return false; }
 		Ok = Ok && Must(cmd::train_add_vehicle(Express, Type), Err);
 	}
@@ -302,10 +320,10 @@ bool FWbRailSim::BuildTestLayout(bool bSecondTrainRuns, std::string& Err)
 		}
 		Ok = Ok && Must(cmd::create_train(GoodsLine), Err, &R);
 		const u32 Goods = R.id;
-		const char* GoodsConsist[] = {"loco_tank_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_van_a"};
-		for (const char* V : GoodsConsist)
+		const std::vector<std::string> GoodsConsist = ConsistOf(TEXT("railfreight="), {"loco_tank_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_van_a"});
+		for (const std::string& V : GoodsConsist)
 		{
-			const int Type = FindVehicle(C, V);
+			const int Type = FindVehicle(C, V.c_str());
 			if (Type >= 0) { Ok = Ok && Must(cmd::train_add_vehicle(Goods, Type), Err); }
 		}
 		Ok = Ok && Must(cmd::place_train(Goods, 31, 10, kLayerSurface, kPieceEW, 0, 2000), Err);
@@ -419,6 +437,15 @@ void FWbRailSim::PoseAircraft(const wb::present::AircraftView& View, double Alph
 void FWbRailSim::AirportDraw(const wb::Content& Content, const wb::present::AirportView& View, wb::present::AirportDraw& Out) { wb::present::airport_draw(Content, View, Out); }
 #endif
 #ifdef WB_HAVE_ROAD_POSE
+#ifdef WB_HAVE_ROAD_GEOM
+// roads-engine
+void FWbRailSim::BuildRoadGeometry(const wb::Map& Map, wb::i32 X0, wb::i32 Y0, wb::i32 X1, wb::i32 Y1, wb::present::RoadGeometry& Out, double StepM) { wb::present::build_road_geometry(Map, nullptr, X0, Y0, X1, Y1, Out, StepM); }
+void FWbRailSim::RoadLaneAt(const wb::Map& Map, const wb::RoadStep& Step, double AlongMm, double LaneM, wb::present::RoadLanePoint& Out) { wb::present::road_lane_at(Map, nullptr, Step, AlongMm, LaneM, Out); }
+void FWbRailSim::RoadNextSteps(const wb::Map& Map, const wb::RoadStep& From, wb::present::RoadStepList& Out) { wb::present::road_next_steps(Map, From, Out); }
+void FWbRailSim::RoadFillStep(const wb::Map& Map, const wb::RoadStep* Prev, wb::RoadStep& Step, const wb::RoadStep* Next, wb::i32 LaneMm) { wb::road_fill_step(Map, Prev, Step, Next, LaneMm); }
+bool FWbRailSim::RoadMovementsConflict(wb::u16 Road, wb::u8 EntryA, wb::u8 ExitA, wb::u8 EntryB, wb::u8 ExitB) { return wb::road_movements_conflict(Road, EntryA, ExitA, EntryB, ExitB); }
+double FWbRailSim::RoadLaneOffsetM(wb::u8 Surface, wb::u8 Cls, wb::i32 Year) { return wb::present::road_lane_offset_m(Surface, Cls, Year); }
+#endif
 void FWbRailSim::PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out) { wb::present::pose_road_vehicle(Map, Content, View, Alpha, Out); }
 void FWbRailSim::RoadPlace(const wb::Map& Map, const wb::present::RoadVehicleView& View, double Alpha, double BehindM, wb::present::RoadPlace& Out) { wb::present::road_place(Map, View, Alpha, BehindM, Out); }
 #endif
@@ -458,6 +485,20 @@ wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int
 	O.cls = Cls;
 	O.route = bRoute;   // core 1: round houses and water, rivers bridged, track crossed square (else the one-corner shape)
 	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
+}
+
+wb::Command FWbRailSim::RouteTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached) const
+{
+	return Content_ ? wb::tool::route_track(Map, *Content_, From, To, Options, Reached) : wb::Command();
+}
+
+wb::Command FWbRailSim::DragRoadNodes(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, bool bBendLate, int Cls, wb::tool::Node* Reached) const
+{
+	wb::tool::RoadDragOptions O;
+	O.bend_late = bBendLate;
+	O.cls = Cls;
+	O.curve_radius_m = 0;   // the widest curve that fits the bend
+	return wb::tool::drag_road(Map, From, To, O, Reached);
 }
 
 wb::Command FWbRailSim::RoadStop(const wb::Map& Map, int X, int Y, bool bLorry, int XMm, int YMm) const

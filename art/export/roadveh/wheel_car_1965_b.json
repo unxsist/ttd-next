@@ -1,0 +1,63 @@
+{
+ "id": "wheel_car_1965_b",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.0735,
+   -0.275,
+   -0.275
+  ],
+  "max": [
+   0.0735,
+   0.275,
+   0.275
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 784,
+ "materials": [
+  "nosnow_rubber",
+  "m_wheel_paint",
+  "m_chrome"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 52904,
+ "problems": [],
+ "notes": "wheel of car_1965_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "part_kind": "wheel",
+ "wmask": {
+  "file": "wheel_car_1965_b_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 194.5,
+  "coverage": 0.54,
+  "area_m2": 0.94,
+  "borrowed_faces": 0,
+  "seconds": 0.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.381,
+   0.087,
+   0.341,
+   0.532
+  ]
+ },
+ "part_of": "car_1965_a",
+ "surfaces": {},
+ "age": 0.6
+}

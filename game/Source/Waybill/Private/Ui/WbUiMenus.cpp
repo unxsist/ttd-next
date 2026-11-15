@@ -2,6 +2,13 @@
 // applied at once; saved games with their picture and what the menus say about them; a new game from
 // Marlvale or from a county made from a seed; the world under the main menu and its drifting camera.
 #include "Ui/WbUiSubsystem.h"
+#include "WbLoading.h"
+#if __has_include("WbRegionMaker.h")
+#include "WbRegionMaker.h"      // perf-cpu: the region made for any year on its own thread
+#define WB_UI_REGION_MAKER 1
+#else
+#define WB_UI_REGION_MAKER 0
+#endif
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
 #include "WbAudioEvents.h"
@@ -123,10 +130,10 @@ namespace
 		{ TEXT("panSpeed"), &FWbSettings::PanPct }, { TEXT("turnSpeed"), &FWbSettings::TurnPct }, { TEXT("zoomSpeed"), &FWbSettings::ZoomPct },
 		{ TEXT("autosaveMonths"), &FWbSettings::AutosaveMonths }, { TEXT("startSpeed"), &FWbSettings::StartSpeed }, { TEXT("units"), &FWbSettings::Units },
 		{ TEXT("master"), &FWbSettings::Master }, { TEXT("music"), &FWbSettings::Music }, { TEXT("effects"), &FWbSettings::Effects }, { TEXT("ambience"), &FWbSettings::Ambience },
-		{ TEXT("chosen"), &FWbSettings::Chosen } };
+		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds } };
 	const FBoolField BoolFields[] = {
 		{ TEXT("vsync"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
-		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom } };
+		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh } };
 
 	bool ReadSettings(FWbSettings& S)
 	{
@@ -379,6 +386,9 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 			UE_LOG(LogWb, Display, TEXT("LogWb: interface: display: mode %d, %dx%d, cap %.0f, vsync %d%s"), S.WindowMode, S.ResX, S.ResY, Cap, S.bVSync ? 1 : 0, bOffscreen ? TEXT(" (offscreen: kept, not applied)") : TEXT(""));
 		}
 	}
+	// Quality pass: the frame-time governor is on unless the player turned it off, so it is set at every start (perf-gpu
+	// owns what it does: WbGraphics::SetGovernor).
+	if (Tab == -1 || Tab == 0) { WbGraphics::SetGovernor(S.bHoldRefresh, 0.0f, S.MinScreenPct); }
 	// big maps and memory: a player who never chose graphics gets the preset for the card's memory (an 8 GB card Medium,
 	// 12 GB High); the game as it was made needs 14 GB or more. The settings screen then shows that preset.
 	if (bStart && (S.Chosen & 2) == 0 && !bOffscreen)
@@ -411,9 +421,7 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 		Q.AntiAliasingQuality = S.Aa >= 3 ? Made.AntiAliasingQuality : S.Aa;
 		Q.ViewDistanceQuality = S.ViewDist >= 3 ? Made.ViewDistanceQuality : S.ViewDist;
 		Scalability::SetQualityLevels(Q);
-		// The temporal upscaler's history is the anti-aliasing's cost here: twice the screen at Ultra.
-		static const float History[3] = { 100.0f, 100.0f, 150.0f };
-		Cvar(TEXT("r.TSR.History.ScreenPercentage"), S.Aa < 3 ? History[FMath::Max(S.Aa, 0)] : 0.0f, S.Aa >= 3);
+		// The temporal upscaler's history is perf-gpu's (WbGraphics): the settings leave r.TSR.History.ScreenPercentage alone.
 		// Ground cover: the share of plants grown; the fields regrow at once.
 		ApplyBuildTunes(S);
 		for (TActorIterator<AWbGroundCover> It(GetWorld()); It; ++It) { It->SetDensity(FWbTune::Get().F(TEXT("cover.density"), 1.0f)); }
@@ -591,20 +599,49 @@ bool UWbUiSubsystem::DeleteSave(const FString& File, FString& OutProblem)
 	return true;
 }
 
-void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
+void UWbUiSubsystem::Travel(const FString& Options, const FString& What, const FString& Picture, const FString& Caption)
 {
 	Ui->bLoading = true;
 	Ui->LoadingWhat = What;
-	Ui->LoadingCaption.Reset();
+	Ui->LoadingCaption = Caption;
 	Ui->Screens.Reset();
 	TravelOptions = Options;
 	TravelIn = 3;      // the curtain and a save's picture are drawn first
+	// Quality pass: the load is announced to the world (FWbLoading) and the movie player's screen is put up for the
+	// level load that follows; the next world's interface keeps its own curtain until the world says it is ready.
+	FWbLoading::Begin(What, Caption, Picture);
+	FWbLoading::SetupScreen();
+	Ui->SetLoadingPicture(Picture);
 }
 
 // ------------------------------------------------------------------------------------------------ a new game
 
+bool FWbUi::bRegionMaker = WB_UI_REGION_MAKER != 0;
+
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
+#if WB_UI_REGION_MAKER
+	if (A.A == TEXT("region") && A.List.IsValidIndex(2))
+	{
+		// Quality pass: the region in the year chosen, made by the core's generator on a thread of its own (perf-cpu's
+		// FWbRegionMaker); the curtain shows its stages and the game loads it when it is written. Every year, 1935 too: the
+		// region made at package time (Region.wbsave) is only the fallback of a build without the maker.
+		if (RegionJob.IsValid() && !RegionJob->bDone) { OutProblem = TEXT("The region is still being made."); return false; }
+		const int32 Year = FMath::Clamp(A.List[2], 1850, 2050);
+		const FString Base = FString::Printf(TEXT("Region_%d"), Year);
+		const FString Out = FPaths::ConvertRelativePathToFull(FWbSimBridge::SaveDir() / (Base + TEXT(".wbsave")));
+		RegionJob = FWbRegionMaker::Start(uint64(FMath::Max(A.List[0], 1)), 4096, Year, FPaths::ConvertRelativePathToFull(Wb::DataDir() / TEXT("content")), Out);
+		RegionBase = Base; RegionCompany = A.Text; RegionYear = Year;
+		Ui->bLoading = true;
+		Ui->LoadingCaption = TEXT("MAKING THE REGION");
+		Ui->LoadingWhat = FString::Printf(TEXT("The region as it stands in %d"), Year);
+		Ui->Screens.Reset();
+		FWbLoading::Begin(Ui->LoadingWhat, Ui->LoadingCaption, FWbLoading::EraPicture(Year));
+		Ui->SetLoadingPicture(FWbLoading::EraPicture(Year));
+		UE_LOG(LogWb, Display, TEXT("LogWb: interface: making the region as it stands in %d (seed %d)"), Year, A.List[0]);
+		return true;
+	}
+#endif
 	if (A.A == TEXT("region"))
 	{
 		// Night 3: the 32 km region is a game made at package time (core 5's `region --seed 3 --size 4096 --year 1935`),
@@ -617,7 +654,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 		GWbLoadedView.bOn = false;
 		GWbMapName = TEXT("Region");
 		GWbUiInGame = true;
-		Travel(TEXT("load=") + Base, A.Text);
+		Travel(TEXT("load=") + Base, TEXT("The region, 1935"), FWbLoading::EraPicture(1935), TEXT("NEW GAME \u00B7 ") + A.Text.ToUpper());
 		return true;
 	}
 	const bool bCoast = A.A.StartsWith(TEXT("sallowwold"));      // night 3: the coastal county
@@ -670,6 +707,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 			Ui->bLoading = true;
 			Ui->LoadingCaption = TEXT("MAKING THE COUNTY");
 			Ui->LoadingWhat = FString::Printf(TEXT("%s as it stands in %d"), *Name, Year);
+			FWbLoading::Begin(Ui->LoadingWhat, Ui->LoadingCaption);
 			Ui->Screens.Reset();
 			UE_LOG(LogWb, Display, TEXT("LogWb: interface: making %s as it stands in %d (seed %d, %s)"), *Name, Year, Seed, bDecades ? TEXT("4 km") : TEXT("2 km"));
 			return true;
@@ -720,7 +758,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 	GWbUiInGame = true;
 	GWbMapName = Name;
 	GWbLoadedView.bOn = false;
-	Travel(TEXT("map=") + Rel, Company);
+	Travel(TEXT("map=") + Rel, FString::Printf(TEXT("%s, %d"), *Name, Year), FWbLoading::EraPicture(Year), TEXT("NEW GAME \u00B7 ") + Company.ToUpper());
 	UE_LOG(LogWb, Display, TEXT("LogWb: interface: new game in %s for \"%s\" (%s), map %s"), *Name, *Company, Tier ? *Tier->Name : TEXT("the map's tier"), *Rel);
 	return true;
 }
@@ -914,7 +952,7 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 		}
 		GWbMapName = S->Map.IsEmpty() ? FString(TEXT("Marlvale")) : S->Map;
 		GWbUiInGame = true;
-		Travel(TEXT("load=") + S->File, S->Name);
+		Travel(TEXT("load=") + S->File, S->Name, FWbSimBridge::SaveDir() / (S->File + TEXT(".jpg")));
 		return true;
 	};
 	switch (Action.Type)
@@ -927,7 +965,7 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 	case EWbAct::MainMenu:
 		GWbUiInGame = false;
 		GWbLoadedView.bOn = false;
-		Travel(MenuWorldOptions(), FString());
+		Travel(MenuWorldOptions(), TEXT("Main menu"), FWbLoading::EraPicture(1905));
 		return true;
 	case EWbAct::Continue:
 	case EWbAct::QuickLoad:
@@ -944,6 +982,26 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 
 // ------------------------------------------------------------------------------------------------ every frame
 
+void UWbUiSubsystem::TickLoading()
+{
+	// The curtain of a level that has loaded stays until the world says it is ready (FWbLoading::End, perf-cpu's
+	// stages). A world that reports no stages of its own is taken as ready once its simulation is in and it has drawn
+	// a few frames; nothing keeps the curtain up for more than two minutes.
+	if (!Ui->bLoading || TravelIn > 0 || (WS && WS->MakeJob.IsValid()) || RegionJob.IsValid()) { return; }
+	const FWbLoading::FView L = FWbLoading::Read();
+	if (L.Serial != LoadingSerial) { return; }      // a load of the menus' own (a county being made) or none
+	++LoadingFrames;
+	const FWbSimBridge* Bridge = AWbGameMode::GetSim(this);
+	const bool bWorldIn = Bridge && Bridge->IsLoaded();
+	const double Age = FPlatformTime::Seconds() - L.Since;
+	if (L.bActive && ((!L.bStepped && bWorldIn && LoadingFrames > 20) || Age > 120.0)) { FWbLoading::End(); }
+	if (!FWbLoading::IsActive())
+	{
+		Ui->bLoading = false;
+		UE_LOG(LogWb, Display, TEXT("LogWb: interface: the curtain is lifted %.1f s after the load began (%d frames here; stages %s)"), Age, LoadingFrames, L.bStepped ? TEXT("reported") : TEXT("not reported"));
+	}
+}
+
 void UWbUiSubsystem::TickMenus(float DeltaTime)
 {
 	if (TravelIn > 0 && --TravelIn == 0)
@@ -957,6 +1015,37 @@ void UWbUiSubsystem::TickMenus(float DeltaTime)
 		return;
 	}
 	PollPreview();
+	TickLoading();
+#if WB_UI_REGION_MAKER
+	if (RegionJob.IsValid())
+	{
+		FWbLoading::Step(*RegionJob->StageName(), float(RegionJob->Permille.load()) / 1000.0f);
+		if (RegionJob->bDone)
+		{
+			const TSharedPtr<FWbRegionJob, ESPMode::ThreadSafe> Job = RegionJob;
+			RegionJob.Reset();
+			if (Job->bOk)
+			{
+				FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"name\":\"Region, %d\",\"map\":\"Region\"}"), RegionYear), *(FWbSimBridge::SaveDir() / (RegionBase + TEXT(".json"))));
+				GWbLoadedView.bOn = false;
+				GWbMapName = TEXT("Region");
+				GWbUiInGame = true;
+				UE_LOG(LogWb, Display, TEXT("LogWb: interface: the region of %d was made in %.1f s"), RegionYear, Job->Seconds);
+				Travel(TEXT("load=") + RegionBase, FString::Printf(TEXT("The region, %d"), RegionYear), FWbLoading::EraPicture(RegionYear), TEXT("NEW GAME \u00B7 ") + RegionCompany.ToUpper());
+			}
+			else
+			{
+				FWbLoading::End();
+				Ui->bLoading = false;
+				Ui->bStartScreen = true;
+				Ui->PushScreen(EWbScreen::NewGame);
+				Ui->ScreenNote = FString::Printf(TEXT("The region could not be made as it stands in %d."), RegionYear);
+				Ui->ScreenNoteAt = Ui->Now;
+				UE_LOG(LogWb, Warning, TEXT("LogWb: interface: the region of %d could not be made: %s"), RegionYear, *Job->Error);
+			}
+		}
+	}
+#endif
 	// A new game's county, made in its year: start the game when it is there.
 	if (WS && WS->MakeJob.IsValid() && WS->MakeJob->bDone)
 	{

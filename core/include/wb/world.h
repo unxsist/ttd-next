@@ -514,6 +514,9 @@ struct RoadStep {
 struct RoadVehicle : Carrier {
     RoadState state = RoadState::InDepot;
     std::vector<RoadStep> path; // the steps behind the front (the body and a trailer follow them) and ahead
+    // The rest of its way beyond `path`, packed (tile, entry << 32, exit << 34, move << 36, bridge << 40): taken into
+    // `path` as it gets near (a long way costs 8 bytes a step until then). goal_idx counts on through it.
+    std::vector<u64> later; // (see above)
     u32 head_idx = 0;           // the front is head_off mm into path[head_idx]
     i32 head_off = 0;
     u32 frac_q = 0;             // sub-millimetre remainder, Q16
@@ -778,6 +781,7 @@ struct World {
     // ---- derived ----
     TrackGraph graph;
     bool graph_dirty = true;
+    u32 commands_done = 0;   // commands executed (not state: neither saved nor hashed); the snapshot shows their effect at once
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
     // While a map is made (the region generator): a placed building leaves the yards round it to one
@@ -826,6 +830,28 @@ struct World {
         // searched for; made again after a road change once a search finds no way (roadveh.cpp).
         std::vector<std::pair<u32, u32>> nets;
         bool nets_dirty = true;
+        std::vector<u32> nets_road_tiles;      // the road tiles as last found, and the chunks' versions then
+        std::vector<u64> nets_chunk_versions;
+        // The guide for long searches (roadveh.cpp): the roads between tile chunks, in two layers (0 roads, 1 motorways).
+        // A pure function of the map, refreshed when a search finds the map written since; `guide_gen` moves only when
+        // what it holds changes (its searches' distances are kept by it).
+        std::vector<u16> guide_edges;  // 4 per chunk: the best speed (mm/s, 0 none) to the chunk east (roads, motorways), south (roads, motorways)
+        std::vector<u8> guide_meet;    // per chunk: its motorway meets its roads (a motorway's end on a road)
+        std::vector<u64> guide_vers;   // per chunk: its version when last read
+        std::vector<u32> guide_jumps;  // bridges and slip links: (from node, to node, length mm, speed mm/s) both ways, sorted
+        u64 guide_gen = 0, guide_seen = ~0ull; // its generation; Map::write_version when last refreshed
+        u32 guide_tick = 0xFFFFFFFFu;          // the tick it was last brought up to the map
+        struct GuideDistances {        // the searches' distances from their goals (derived, never copied)
+            std::shared_ptr<void> p;
+            GuideDistances() = default;
+            GuideDistances(const GuideDistances&) {}
+            GuideDistances& operator=(const GuideDistances&) {
+                p.reset();
+                return *this;
+            }
+            GuideDistances(GuideDistances&&) = default;
+            GuideDistances& operator=(GuideDistances&&) = default;
+        } guide_dist;
     } road_cache;
     // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
     // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).
@@ -838,6 +864,7 @@ struct World {
     struct RoadSurfaceCache {
         std::vector<u64> version; // + 1 (0: none)
         std::vector<u8> lowest;   // per chunk, 8 classes; 0xFF no road of that class
+        std::vector<u32> roads;   // per chunk, its road tiles
     } road_surface_cache;
     // demand.cpp's line graph and route searches (derived; rebuilt when its inputs change).
     struct DemandCache {

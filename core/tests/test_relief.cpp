@@ -177,25 +177,33 @@ WB_TEST(relief_a_road_that_cannot_be_crossed_on_the_level_is_bridged) {
     WB_EXPECT(!q.problems.empty() && q.problems[0].n2 == balance::kUnderRoad);
 }
 
-WB_TEST(relief_houses_on_a_hill_are_tunnelled_under_and_on_a_plain_said_plainly) {
+WB_TEST(relief_houses_on_a_hill_are_not_tunnelled_under_unless_asked) {
     const ContentPtr content = wbt::game_content();
     World w;
     plain(w, content);
     ridge(w, 64, kBase + 20, 6);
     for (i32 x = 62; x <= 66; ++x) w.map.tile(x, 30).flags |= kTileBlocked;
+    // Houses on the hill: the drag says they are in the way (a tunnel under a village is the player's call).
     const Plan p = w.plan(tool::drag_track(w.map, *content, west_node(30, 30), west_node(100, 30), tool::DragOptions{}));
-    show(p);
-    WB_EXPECT(p.ok());
+    WB_EXPECT(p.first_error() == Err::ObjectInTheWay);
     for (const PlanItem& it : p.items)
+        if ((w.map.tile(it.x, it.y).flags & kTileBlocked) != 0) WB_EXPECT(it.layer != kLayerTunnel);
+    // Asked for, it is built: under them with 7 m of cover.
+    tool::DragOptions t;
+    t.force.push_back({58, 30, 70, 30, tool::Force::Tunnel});
+    const Plan q = w.plan(tool::drag_track(w.map, *content, west_node(30, 30), west_node(100, 30), t));
+    show(q);
+    WB_EXPECT(q.ok());
+    for (const PlanItem& it : q.items)
         if ((w.map.tile(it.x, it.y).flags & kTileBlocked) != 0) {
             WB_EXPECT(it.layer == kLayerTunnel);
             WB_EXPECT(w.map.tile_low(it.x, it.y) - it.level >= balance::kBoreHeadroom);
         }
     // On the plain there is no room for a tunnel under them: the plan says a building is in the way.
     for (i32 x = 20; x <= 22; ++x) w.map.tile(x, 10).flags |= kTileBlocked;
-    const Plan q = w.plan(tool::drag_track(w.map, *content, west_node(10, 10), west_node(30, 10), tool::DragOptions{}));
-    WB_EXPECT(!q.items.empty());
-    WB_EXPECT(q.first_error() == Err::ObjectInTheWay);
+    const Plan r = w.plan(tool::drag_track(w.map, *content, west_node(10, 10), west_node(30, 10), tool::DragOptions{}));
+    WB_EXPECT(!r.items.empty());
+    WB_EXPECT(r.first_error() == Err::ObjectInTheWay);
 }
 
 WB_TEST(relief_a_diagonal_bends_to_cross_a_river_on_a_straight) {
@@ -630,4 +638,121 @@ WB_TEST(relief_houses_in_the_way_can_be_bought) {
     WB_EXPECT_EQ(w.map.objects.live_count(), objects - 1);
     WB_MUST(w, cmd::undo());
     WB_EXPECT(w.hash() == before);
+}
+
+WB_TEST(relief_double_track_in_one_drag_with_signals) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    ridge(w, 64, kBase - 20, 2); // a deep, steep valley: both lines on twin decks
+    tool::DragOptions o;
+    o.tracks = 2;
+    o.signal_every = 6;
+    // A straight run east, then a bend to the north-east, over rolling land and the valley.
+    const Command c = tool::drag_track(w.map, *content, west_node(30, 20), tool::Node{2 * 100, 2 * 40 + 1}, o);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(c.a[5] > 0);
+    // The second line runs a tile to the left (north) of the first on the straight, at the same level.
+    std::vector<TrackItem> items;
+    track_items_of(c, items);
+    const std::size_t n = static_cast<std::size_t>(c.a[3]);
+    i32 beside = 0, decks = 0;
+    for (std::size_t i = n; i < n + static_cast<std::size_t>(c.a[5]); ++i) {
+        const TrackItem& t = items[i];
+        if (t.layer == kLayerBridge) ++decks;
+        for (std::size_t j = 0; j < n; ++j)
+            if (items[j].piece == t.piece && items[j].x == t.x && items[j].y == t.y - 1 && piece_is_straight(static_cast<Piece>(t.piece))) {
+                ++beside;
+                WB_EXPECT_EQ(items[j].level, t.level);
+                WB_EXPECT_EQ(items[j].layer, t.layer);
+            }
+    }
+    WB_EXPECT(beside > 20);
+    i32 main_decks = 0;
+    for (std::size_t j = 0; j < n; ++j) main_decks += items[j].layer == kLayerBridge;
+    WB_EXPECT(main_decks > 3);
+    WB_EXPECT_EQ(decks, main_decks);
+    // Signals: each line one-way, left-hand running.
+    i32 sig_main = 0, sig_twin = 0;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (items[i].signals == 0) continue;
+        WB_EXPECT(items[i].signals == 1 || items[i].signals == 2);
+        (i < n ? sig_main : sig_twin)++;
+    }
+    WB_EXPECT(sig_main >= 5 && sig_twin >= 5);
+    WB_EXPECT(w.execute(c).ok());
+    // The two lines are joined nowhere: two tracks. A single drag with signals keeps the track two-way.
+    tool::DragOptions single;
+    single.signal_every = 8;
+    const Command s1 = tool::drag_track(w.map, *content, west_node(30, 50), west_node(90, 50), single);
+    const Plan q = w.plan(s1);
+    WB_EXPECT(q.ok());
+    std::vector<TrackItem> si;
+    track_items_of(s1, si);
+    i32 pairs = 0;
+    for (const TrackItem& t : si) pairs += t.signals == 3;
+    WB_EXPECT(pairs >= 6);
+}
+
+WB_TEST(relief_a_platform_sizes_itself_for_the_longest_train) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(10, 20), west_node(60, 20), tool::DragOptions{}));
+    // A branch near x 40 (a turnout there): the platform keeps clear of it.
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(40, 20), south_node(46, 26), tool::DragOptions{}));
+    // A 90 m train: 12 tiles; pointed at x 38, it slides west off the turnout.
+    const Command c = tool::platform_for(w.map, 38, 20, kAxisNS, 90000);
+    WB_EXPECT_EQ(c.a[3], 12);
+    WB_EXPECT_EQ(c.a[2] & 15, kAxisEW);
+    const i32 x0 = c.a[0];
+    for (i32 x = x0; x < x0 + 12; ++x) WB_EXPECT(w.map.tile(x, 20).track == piece_bit(kPieceEW)); // no turnout under it
+    WB_EXPECT(x0 + 11 >= 36); // as near the pointer as that allows
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    // No train yet: five tiles, centred.
+    const Command d = tool::platform_for(w.map, 20, 20, kAxisEW, 0);
+    WB_EXPECT_EQ(d.a[3], 5);
+    WB_EXPECT_EQ(d.a[0], 18);
+}
+
+WB_TEST(relief_a_drag_onto_a_platform_end_lays_the_throat) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // A station of three platform tracks (rows 29, 30, 31), x 60 to 67.
+    for (const i32 row : {29, 30, 31}) WB_MUST(w, tool::platform(w.map, 60, row, kAxisEW, 8));
+    // The line arrives on the middle track's west end: the throat joins all three.
+    tool::DragOptions o;
+    o.station_throat = true;
+    const Command c = tool::drag_track(w.map, *content, west_node(30, 30), west_node(60, 30), o);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(w.execute(c).ok());
+    // Every platform track's west end has track leading on; and from each, the line can be reached.
+    for (const i32 row : {29, 31}) WB_EXPECT(w.map.tile(59, row).track == piece_bit(kPieceEW) || (w.map.tile(59, row).track & piece_bit(kPieceEW)) != 0);
+    i32 turnouts = 0;
+    for (i32 x = 50; x < 60; ++x)
+        for (i32 y = 28; y <= 32; ++y) {
+            const u8 t = w.map.tile(x, y).track;
+            if ((t & (t - 1)) != 0) ++turnouts;
+        }
+    WB_EXPECT(turnouts >= 1);
+    // Following the track west from each outer platform reaches the line (row 30, x 40).
+    for (const i32 row : {29, 31}) {
+        PieceRef r = make_ref(w.map.tile_index(60, row), kLayerSurface, kPieceEW, 1); // running west
+        bool reached = false;
+        for (int k = 0; k < 64 && !reached; ++k) {
+            RefList next;
+            successors(w.map, r, next);
+            if (next.n == 0) break;
+            r = next.v[0];
+            reached = w.map.tile_y(ref_tile(r)) == 30 && w.map.tile_x(ref_tile(r)) <= 50;
+        }
+        WB_EXPECT(reached);
+    }
 }

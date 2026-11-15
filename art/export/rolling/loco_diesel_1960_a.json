@@ -115,70 +115,70 @@
   "light_head_l": [
    -0.86,
    -9.47,
-   1.52
+   1.42
   ],
   "light_head_r": [
    0.86,
    -9.47,
-   1.52
+   1.42
   ],
   "light_tail_l": [
    -1.08,
    9.47,
-   1.52
+   1.42
   ],
   "light_tail_r": [
    1.08,
    9.47,
-   1.52
+   1.42
   ],
   "cab_front": [
    0.0,
-   -8.42,
+   -7.3,
    2.5
   ],
   "cab_rear": [
    0.0,
-   8.42,
+   7.3,
    2.5
   ],
   "horn": [
    0.0,
-   -9.12,
+   -8.0,
    3.32
   ],
   "exhaust_a": [
    0.0,
-   -0.67,
+   0.45,
    4.0
   ],
   "exhaust_b": [
    0.0,
-   0.63,
+   1.75,
    4.0
   ],
   "door_l_1": [
    -1.4,
-   -7.51,
+   -6.51,
    1.2
   ],
   "door_r_1": [
    1.4,
-   -7.51,
+   -6.51,
    1.2
   ],
   "door_l_2": [
    -1.4,
-   7.51,
+   6.51,
    1.2
   ],
   "door_r_2": [
    1.4,
-   7.51,
+   6.51,
    1.2
   ]
  },
- "tris": 65856,
+ "tris": 71596,
  "materials": [
   "nosnow_black",
   "m_paint_green_light",
@@ -188,22 +188,22 @@
   "nosnow_black_rubber",
   "nosnow_floor_dark",
   "m_paint_warn_yellow",
-  "emit_head",
-  "emit_tail",
-  "nosnow_lens_dark",
   "nosnow_steel",
   "m_paint_black_matt",
+  "nosnow_lens_dark",
   "nosnow_carbon",
   "nosnow_seat",
-  "m_paint_po_letter"
+  "m_paint_po_letter",
+  "emit_head",
+  "emit_tail"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4691824,
+ "bytes": 5122372,
  "problems": [],
  "notes": "Raven class (1960), diesel, cabs at both ends. Bogies: one mesh used twice, each entry lists its wheelsets (positions relative to the pivot). Lamps: the -Y end's head lamps are lit (emit_head) and the +Y end's tail lamps (emit_tail); a train led by the +Y end should swap them (or show the vehicle turned round). glass_window: cab windows. left = -X, right = +X.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
- "tris_all_parts_drawn": 193600,
+ "tris_all_parts_drawn": 199340,
  "material_params": {
   "nosnow_black": {
    "base_color_linear": [
@@ -277,33 +277,6 @@
    "roughness": 0.44,
    "metallic": 0.0
   },
-  "emit_head": {
-   "base_color_linear": [
-    1.0,
-    0.9216,
-    0.807
-   ],
-   "roughness": 0.5,
-   "metallic": 0.0
-  },
-  "emit_tail": {
-   "base_color_linear": [
-    1.0,
-    0.0212,
-    0.0091
-   ],
-   "roughness": 0.5,
-   "metallic": 0.0
-  },
-  "nosnow_lens_dark": {
-   "base_color_linear": [
-    0.0091,
-    0.0091,
-    0.0103
-   ],
-   "roughness": 0.1,
-   "metallic": 0.0
-  },
   "nosnow_steel": {
    "base_color_linear": [
     0.552,
@@ -320,6 +293,15 @@
     0.0097
    ],
    "roughness": 0.74,
+   "metallic": 0.0
+  },
+  "nosnow_lens_dark": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.1,
    "metallic": 0.0
   },
   "nosnow_carbon": {
@@ -347,6 +329,24 @@
     0.6308
    ],
    "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
    "metallic": 0.0
   }
  },
@@ -512,11 +512,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 73.3,
-  "coverage": 0.689,
-  "area_m2": 538.27,
+  "px_per_m": 72.9,
+  "coverage": 0.699,
+  "area_m2": 551.19,
   "borrowed_faces": 3852,
-  "seconds": 23.6,
+  "seconds": 44.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -529,10 +529,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.272,
-   0.147,
-   0.121,
-   0.327
+   0.301,
+   0.142,
+   0.137,
+   0.314
   ]
  }
 }

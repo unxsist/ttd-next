@@ -304,18 +304,39 @@ void FWbUi::DrawToolProblems()
 	// the first one in words), a tag never covers another tag or a world label, nor the bars, the strip or the
 	// small map; where it finds no clear room it is left out. The world's tool draws none of its own (bDrawLabels).
 	ToolProblemsDrawn = 0;
-	if (!Project || Tool.IsEmpty() || ToolProblems.Num() == 0) { return; }
-	const FWbFont Fn = FWbFont::W(500, 12.0f);
-	const float MaxW = 360.0f, TagH = 20.0f;
+	// Quality pass: the line's bridges and tunnels (and tall banks, deep cuttings) carry tags of the same kind, edged in
+	// their part's colour, after the problems (docs/ui/building.md 3.2); the first problem names the fix and its key.
+	struct FCand { FString Text, Fix; FVector World; int32 Part = -1; };
+	TArray<FCand, TInlineAllocator<12>> Cands;
+	for (int32 i = 0; i < ToolProblems.Num(); ++i)
+	{
+		FCand C{ ToolProblems[i].Text, FString(), ToolProblems[i].World, -1 };
+		if (i == 0 && ToolLine.bOn && ToolLine.Fixes.Num() > 0) { C.Fix = ToolLine.Fixes[0].Key.IsEmpty() ? KeyText(TEXT("build.fix")) : ToolLine.Fixes[0].Key; }
+		Cands.Add(C);
+	}
+	if (ToolLine.bOn)
+	{
+		for (int32 i = 0; i < ToolLine.Parts.Num(); ++i)
+		{
+			const FWbToolPart& Pt = ToolLine.Parts[i];
+			if (!Pt.bTag || Pt.bBad) { continue; }
+			FString Text = Pt.Label.IsEmpty() ? FString::Printf(TEXT("%s %d m"), PartName(Pt.Kind), FMath::RoundToInt32(Pt.LengthM)) : Pt.Label;
+			if (Pt.Cost > 0 && (Pt.Kind == 3 || Pt.Kind == 4)) { Text += TEXT(" \u00B7 ") + WbFmt::Money(Pt.Cost); }
+			Cands.Add({ Text, FString(), Pt.World, i });
+		}
+	}
+	if (!Project || Tool.IsEmpty() || Cands.Num() == 0) { return; }
+	const FWbFont Fn = FWbFont::W(500, 13.0f);
+	const float MaxW = 380.0f, TagH = 22.0f;
 	const FWbRect Safe(8.0f, 36.0f + 8.0f, W - 16.0f, H - 36.0f - 8.0f - 104.0f);   // under the top bar, over the strip
 	const FWbRect MiniMap(0.0f, H - 190.0f, 190.0f, 190.0f);
 	TArray<FWbRect, TInlineAllocator<16>> Kept;
 	for (const FLabelHit& Hit : LabelHits) { Kept.Add(Hit.R); }
-	struct FTag { FWbRect R; FVector2f Foot; FString Text; };
+	struct FTag { FWbRect R; FVector2f Foot; FString Text, Fix; int32 Part = -1; };
 	TArray<FTag, TInlineAllocator<8>> Tags;
-	for (const FWbToolProblem& Pr : ToolProblems)
+	for (const FCand& Pr : Cands)
 	{
-		if (Tags.Num() >= 5) { break; }
+		if (Tags.Num() >= 6) { break; }
 		FVector2f Foot;
 		if (!Project(Pr.World, Foot)) { continue; }
 		Foot = FVector2f(FMath::RoundToFloat(Foot.X * Scale) / Scale, FMath::RoundToFloat(Foot.Y * Scale) / Scale);
@@ -323,6 +344,7 @@ void FWbUi::DrawToolProblems()
 		// The same sentence close by is said once.
 		bool bSaid = false;
 		for (const FTag& Tg : Tags) { if (Tg.Text == Pr.Text && FVector2f::Distance(Tg.Foot, Foot) < 280.0f) { bSaid = true; break; } }
+		const float FixW = Pr.Fix.IsEmpty() ? 0.0f : 10.0f + KeyChipWidth(Pr.Fix) + 4.0f + D.TextW(TEXT("fixes it"), Fn);
 		if (bSaid) { continue; }
 		// A long reason is cut at its first full stop when that sentence fits (it says what is in the way), else to the
 		// tag's width; the strip carries the first one whole.
@@ -338,7 +360,7 @@ void FWbUi::DrawToolProblems()
 			while (Lo < Hi) { const int32 Mid = (Lo + Hi + 1) / 2; if (D.TextW(Text.Left(Mid) + TEXT("…"), Fn) <= MaxW) { Lo = Mid; } else { Hi = Mid - 1; } }
 			Text = Text.Left(Lo).TrimEnd() + TEXT("…");
 		}
-		const float Wd = FMath::CeilToFloat(6.0f + 6.0f + 6.0f + D.TextW(Text, Fn) + 8.0f);
+		const float Wd = FMath::CeilToFloat(6.0f + 6.0f + 6.0f + D.TextW(Text, Fn) + FixW + 8.0f);
 		// Above the place first (centred, then hanging right or left of it), then below it, then higher above.
 		const FVector2f Try[] = { { -Wd * 0.5f, -30.0f }, { -12.0f, -30.0f }, { -Wd + 12.0f, -30.0f }, { -Wd * 0.5f, 10.0f }, { -12.0f, 10.0f }, { -Wd + 12.0f, 10.0f }, { -Wd * 0.5f, -54.0f } };
 		for (const FVector2f& O : Try)
@@ -349,13 +371,14 @@ void FWbUi::DrawToolProblems()
 			for (const FWbRect& K : Kept) { if (Overlap(R, K, 4.0f)) { bFree = false; break; } }
 			if (!bFree) { continue; }
 			Kept.Add(R);
-			Tags.Add({ R, Foot, Text });
+			Tags.Add({ R, Foot, Text, Pr.Fix, Pr.Part });
 			break;
 		}
 	}
 	for (const FTag& Tg : Tags)
 	{
 		const FWbRect& R = Tg.R;
+		const FWbCol Edge = Tg.Part >= 0 ? PartColour(ToolLine.Parts[Tg.Part].Kind) : P->Warn;
 		// The leader from the tag's near edge to a small dot on the place, a hairline with a dark edge.
 		const bool bAbove = R.B() <= Tg.Foot.Y;
 		const float Lx = FMath::Clamp(Tg.Foot.X, R.X + 6.0f, R.R() - 6.0f);
@@ -363,54 +386,80 @@ void FWbUi::DrawToolProblems()
 		if (Y1 > Y0)
 		{
 			D.Fill(FWbRect(Lx - 1.0f, Y0, 3.0f, Y1 - Y0), P->EdgeLo.MulA(0.55f));
-			D.Fill(FWbRect(Lx, Y0, 1.0f, Y1 - Y0), P->Warn.MulA(0.9f));
+			D.Fill(FWbRect(Lx, Y0, 1.0f, Y1 - Y0), Edge.MulA(0.9f));
 		}
 		D.Fill(FWbRect(Tg.Foot.X - 3.0f, Tg.Foot.Y - 3.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
-		D.Fill(FWbRect(Tg.Foot.X - 2.0f, Tg.Foot.Y - 2.0f, 5.0f, 5.0f), P->Warn, 2.5f);
+		D.Fill(FWbRect(Tg.Foot.X - 2.0f, Tg.Foot.Y - 2.0f, 5.0f, 5.0f), Edge, 2.5f);
 		// .wlabel, edged in the warning colour, a small warning dot before the words.
 		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
 		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
 		if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
 		D.Fill(R, P->WorldLabel, 3.0f);
-		D.Stroke(R, P->Warn.MulA(0.55f), 3.0f, 1.0f, false);
-		D.Fill(FWbRect(R.X + 6.0f, R.Y + 7.0f, 6.0f, 6.0f), P->Warn, 3.0f);
-		RowText(D, R.X + 18.0f, R.Y, TagH, Tg.Text, Fn, P->Text);
+		D.Stroke(R, Edge.MulA(0.55f), 3.0f, 1.0f, false);
+		D.Fill(FWbRect(R.X + 6.0f, R.Y + 8.0f, 6.0f, 6.0f), Edge, 3.0f);
+		const float Tw = RowText(D, R.X + 18.0f, R.Y, TagH, Tg.Text, Fn, P->Text);
+		if (!Tg.Fix.IsEmpty())
+		{
+			KeyChip(R.X + 18.0f + Tw + 10.0f, R.Y + 3.5f, Tg.Fix);
+			RowText(D, R.X + 18.0f + Tw + 10.0f + KeyChipWidth(Tg.Fix) + 4.0f, R.Y, TagH, TEXT("fixes it"), Fn, P->AccentText);
+		}
 	}
-	ToolProblemsDrawn = Tags.Num();
+	ToolProblemsDrawn = 0;
+	for (const FTag& Tg : Tags) { if (Tg.Part < 0) { ++ToolProblemsDrawn; } }
 }
 
 void FWbUi::DrawCursorChip()
 {
 	// The price at the pointer while a plan is in hand (night 3): what it costs (red when it cannot be built or paid), and
 	// the big curve it makes. The strip above the bar says the same and why not; this is the glance at the work itself.
-	if (Tool.IsEmpty() || ToolCount <= 0 || bDemo || Pointer.X < 0.0f) { return; }
+	if (Tool.IsEmpty() || (ToolCount <= 0 && !ToolLine.bOn) || bDemo || Pointer.X < 0.0f) { return; }
 	for (const FSurface& Sf : PrevSurfaces) { if (Sf.R.Contains(Pointer)) { return; } }      // over a pane: the strip says it
 	const FWbVmTool* T = nullptr;
 	for (const FWbVmTool& Tl : Model.Tools) { if (Tl.Id == Tool) { T = &Tl; } }
 	if (!T) { return; }
-	const int64 Cost = ToolCost != 0 ? ToolCost : T->Price * ToolCount;
+	int64 PartsCost = 0;
+	for (const FWbToolPart& Pt : ToolLine.Parts) { PartsCost += Pt.Cost; }
+	const int64 Cost = ToolCost != 0 ? ToolCost : ToolCount > 0 ? T->Price * ToolCount : PartsCost;
 	const bool bRefused = !ToolWhyNot.IsEmpty(), bShort = Cost > Model.Company.Balance && Model.Company.bMoneyKnown;
-	const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 11.0f);
+	const bool bLine = ToolLine.bOn;      // quality pass: a line's chip is its price, large; the strip and the profile say the rest
+	// Quality pass: while a line is dragged this is the most readable thing on the screen (the plan's ask at 3440 x 1440).
+	const FWbFont F6 = FWbFont::W(600, bLine ? 17.0f : 12.0f), F4 = FWbFont::W(bLine ? 500 : 400, bLine ? 13.0f : 11.0f);
 	const FString Price = Cost < 0 ? WbFmt::Money(-Cost) + TEXT(" back") : WbFmt::Money(Cost);
 	FString Curve;
 	bool bTight = false;
 	if (ToolCurveNeedM > ToolCurveM) { Curve = FString::Printf(TEXT("curve too tight, %s m needed"), *WbFmt::Int(ToolCurveNeedM)); bTight = true; }
-	else if (ToolCurveM > 0) { Curve = FString::Printf(TEXT("%s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit); }
-	if (bToolJoins && !bRefused) { Curve = Curve.IsEmpty() ? FString(TEXT("joins")) : TEXT("joins \u00B7 ") + Curve; }
-	const float PriceW = D.TextW(Price, F6), CurveW = Curve.IsEmpty() ? 0.0f : 8.0f + D.TextW(Curve, F4);
-	const float Wd = FMath::CeilToFloat(8.0f + (bRefused ? 12.0f : 0.0f) + PriceW + CurveW + 8.0f);
-	FWbRect R(FMath::RoundToFloat(Pointer.X + 18.0f), FMath::RoundToFloat(Pointer.Y + 18.0f), Wd, 20.0f);
+	else if (ToolCurveM > 0 && !bLine) { Curve = FString::Printf(TEXT("%s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit); }
+	if (bToolJoins && !bRefused && !bLine) { Curve = Curve.IsEmpty() ? FString(TEXT("joins")) : TEXT("joins \u00B7 ") + Curve; }
+	FString FixKey;
+	if (bRefused && bLine && ToolLine.Fixes.Num() > 0) { FixKey = ToolLine.Fixes[0].Key.IsEmpty() ? KeyText(TEXT("build.fix")) : ToolLine.Fixes[0].Key; Curve = TEXT("fixes it"); }
+	// Quality pass (the plan's ask): one summary at the pointer for a line: length, climb, steepest, total, the fix key.
+	FString Summary;
+	if (bLine)
+	{
+		Summary = FString::Printf(TEXT("%s m"), *WbFmt::Int(FMath::RoundToInt64(ToolLine.LengthM)));
+		const int32 Climb = FMath::RoundToInt32(FMath::Max(ToolLine.RiseM, ToolLine.FallM));
+		if (Climb > 0) { Summary += FString::Printf(TEXT(" \u00B7 %s %d m"), ToolLine.RiseM >= ToolLine.FallM ? TEXT("climbs") : TEXT("falls"), Climb); }
+		if (ToolLine.SteepOneIn > 0) { Summary += FString::Printf(TEXT(" \u00B7 1 in %d"), ToolLine.SteepOneIn); }
+	}
+	const FWbFont FS = FWbFont::W(500, 15.0f);
+	const float SummaryW = Summary.IsEmpty() ? 0.0f : D.TextW(Summary, FS) + 10.0f;
+	const float PriceW = D.TextW(Price, F6), CurveW = (Curve.IsEmpty() ? 0.0f : 8.0f + D.TextW(Curve, F4)) + (FixKey.IsEmpty() ? 0.0f : KeyChipWidth(FixKey) + 4.0f);
+	const float Pad = bLine ? 12.0f : 8.0f;
+	const float Wd = FMath::CeilToFloat(Pad + (bRefused ? 12.0f : 0.0f) + SummaryW + PriceW + CurveW + Pad);
+	FWbRect R(FMath::RoundToFloat(Pointer.X + 20.0f), FMath::RoundToFloat(Pointer.Y + 20.0f), Wd, bLine ? 32.0f : 20.0f);
 	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(Pointer.X - 12.0f - Wd); }
 	if (R.B() > H - 104.0f) { R.Y = FMath::RoundToFloat(Pointer.Y - 12.0f - R.H); }
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
 	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
 	if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
-	D.Fill(R, P->WorldLabel, 3.0f);
+	D.Fill(R, bLine ? P->PaneOver : P->WorldLabel, bLine ? 5.0f : 3.0f);
 	if (bRefused || bShort) { D.Stroke(R, P->Neg.MulA(0.6f), 3.0f, 1.0f, false); }
-	float X = R.X + 8.0f;
-	if (bRefused) { D.Fill(FWbRect(X, R.Y + 7.0f, 6.0f, 6.0f), P->Neg, 3.0f); X += 12.0f; }
-	X += RowText(D, X, R.Y, 20.0f, Price, F6, bRefused || bShort ? P->Neg : Cost < 0 ? P->Pos : P->Text);
-	if (!Curve.IsEmpty()) { RowText(D, X + 8.0f, R.Y, 20.0f, Curve, F4, bTight ? P->Warn : P->Text2); }
+	float X = R.X + Pad;
+	if (bRefused) { D.Fill(FWbRect(X, R.Y + (R.H - 6.0f) * 0.5f, 6.0f, 6.0f), P->Neg, 3.0f); X += 12.0f; }
+	if (!Summary.IsEmpty()) { X += RowText(D, X, R.Y, R.H, Summary, FS, P->Text2) + 10.0f; }
+	X += RowText(D, X, R.Y, R.H, Price, F6, bRefused || bShort ? P->Neg : Cost < 0 ? P->Pos : P->Text);
+	if (!FixKey.IsEmpty()) { KeyChip(X + 8.0f, R.Y + (R.H - 15.0f) * 0.5f, FixKey); X += 8.0f + KeyChipWidth(FixKey) - 4.0f; }
+	if (!Curve.IsEmpty()) { RowText(D, X + 8.0f, R.Y, R.H, Curve, F4, !FixKey.IsEmpty() ? P->AccentText : bTight ? P->Warn : P->Text2); }
 }
 
 void FWbUi::RefreshDemandStandIn()
@@ -473,19 +522,32 @@ void FWbUi::DrawDemand()
 	TArray<FArc> Arcs;
 	struct FNode { FVector At; FString Name, Key; int32 Total = 0; };
 	TArray<FNode> Nodes;
-	auto Node = [&Nodes](const FString& Key, const FString& Name, const FVector& At, int32 N)
+	// Quality pass: a region has hundreds of places and a thousand flows; the places by key once a frame (was a search
+	// per flow), and only the biggest flows drawn (MaxArcs, by how many want to go), the one under the card always.
+	TMap<FString, int32> NodeAt;
+	NodeAt.Reserve(256);
+	auto Node = [&Nodes, &NodeAt](const FString& Key, const FString& Name, const FVector& At, int32 N)
 	{
-		for (FNode& Nd : Nodes) { if (Nd.Key == Key) { Nd.Total += N; return; } }
+		if (const int32* I = NodeAt.Find(Key)) { Nodes[*I].Total += N; return; }
+		NodeAt.Add(Key, Nodes.Num());
 		Nodes.Add(FNode{ At, Name, Key, N });
 	};
 	int32 Best = INDEX_NONE;
 	float BestD = 1e9f;
-	for (int32 f = 0; f < Flows.Num(); ++f)
+	constexpr int32 MaxArcs = 70;       // the region: 240 arcs were an unreadable web and 30,000 draw commands (6 to 7 ms a frame); the 70 biggest say what to build next
+	TArray<int32, TInlineAllocator<512>> Order;
+	for (int32 f = 0; f < Flows.Num(); ++f) { if ((Flows[f].Cargo == TEXT("passengers")) != bDemandFreight) { Order.Add(f); } }
+	Order.Sort([this](int32 X, int32 Y) { return Flows[X].Potential > Flows[Y].Potential; });
+	const FString CardKey = DemandCard.IsSet() ? DemandCard->Key : FString();
+	const FWbRect Screen(-200.0f, -200.0f, W + 400.0f, H + 400.0f);
+	int32 Drawn = 0;
+	for (int32 f : Order)
 	{
 		const FWbVmFlow& Fl = Flows[f];
-		if ((Fl.Cargo == TEXT("passengers")) == bDemandFreight) { continue; }      // people, or freight: one at a time
 		Node(Fl.From, Fl.FromName, Fl.A, Fl.Potential);
 		Node(Fl.To, Fl.ToName, Fl.B, Fl.Potential);
+		const bool bCard = !CardKey.IsEmpty() && CardKey == Fl.From + TEXT(">") + Fl.To;
+		if (Drawn >= MaxArcs && !bCard) { continue; }
 		const FVector Ab = Fl.B - Fl.A;
 		const double Len = Ab.Size2D();
 		if (Len < 1.0) { continue; }
@@ -495,17 +557,27 @@ void FWbUi::DrawDemand()
 		Arc.Flow = f;
 		Arc.Band = Width(Fl.Potential);
 		Arc.Core = Fl.CarriedLast > 0 ? FMath::Min(Width(Fl.CarriedLast), Arc.Band - 1.0f) : 0.0f;
+		// The ends and the middle first: an arc wholly off the screen is not drawn; a short one on screen needs few pieces.
+		FVector2f Pa, Pm, Pb;
+		if (!Project(Fl.A, Pa) || !Project(MidW, Pm) || !Project(Fl.B, Pb)) { continue; }
+		const FWbRect Box(FMath::Min3(Pa.X, Pm.X, Pb.X), FMath::Min3(Pa.Y, Pm.Y, Pb.Y), 0.0f, 0.0f);
+		const float Bx1 = FMath::Max3(Pa.X, Pm.X, Pb.X), By1 = FMath::Max3(Pa.Y, Pm.Y, Pb.Y);
+		if (Bx1 < Screen.X || By1 < Screen.Y || Box.X > Screen.R() || Box.Y > Screen.B()) { continue; }
+		const int32 Pieces = FMath::Clamp(int32((FVector2f::Distance(Pa, Pm) + FVector2f::Distance(Pm, Pb)) / 18.0f) / 2 * 2, 6, 32);
 		bool bOk = true;
-		for (int32 k = 0; k <= 32 && bOk; ++k)
+		Arc.Pts.Reserve(Pieces + 1);
+		for (int32 k = 0; k <= Pieces && bOk; ++k)
 		{
-			const double U = k / 32.0;
+			const double U = double(k) / Pieces;
 			const FVector Pw = Fl.A * (1.0 - U) * (1.0 - U) + MidW * 2.0 * U * (1.0 - U) + Fl.B * U * U;
 			FVector2f Px;
 			bOk = Project(Pw, Px);
 			Arc.Pts.Add(Px);
 		}
+		for (const FVector2f& Q : Arc.Pts) { if (!FMath::IsFinite(Q.X) || !FMath::IsFinite(Q.Y) || FMath::Abs(Q.X) > 20000.0f || FMath::Abs(Q.Y) > 20000.0f) { bOk = false; break; } }
 		if (!bOk) { continue; }
-		Arc.Mid = Arc.Pts[16];
+		Arc.Mid = Arc.Pts[Pieces / 2];
+		++Drawn;
 		for (int32 k = 1; k < Arc.Pts.Num(); ++k)
 		{
 			const FVector2f P0 = Arc.Pts[k - 1], P1 = Arc.Pts[k], Dv = P1 - P0;
@@ -519,13 +591,16 @@ void FWbUi::DrawDemand()
 	Arcs.Sort([](const FArc& X, const FArc& Y) { return X.Band < Y.Band; });
 	auto Dashed = [this](const TArray<FVector2f>& Pts, const FWbCol& C, float Wd)
 	{
-		const float On = 2.0f * Wd + 8.0f, Off = Wd + 6.0f, Period = On + Off;
+		const float On = 3.0f * Wd + 14.0f, Off = Wd + 8.0f, Period = On + Off;      // longer dashes: fewer pieces to draw
 		float Run = 0.0f;
 		TArray<FVector2f> Seg;
 		for (int32 k = 1; k < Pts.Num(); ++k)
 		{
 			const FVector2f P0 = Pts[k - 1], P1 = Pts[k];
 			const float L = FVector2f::Distance(P0, P1);
+			// A piece far off the screen (or a projection gone wild) is not dashed: it once grew a dash list past 2^31
+			// points on the region (the busy save) and crashed the game.
+			if (!FMath::IsFinite(L) || L > 4000.0f) { if (Seg.Num() > 1) { D.Lines(Seg, P->EdgeLo.MulA(0.5f), Wd + 2.0f); D.Lines(Seg, C, Wd); } Seg.Reset(); Run = 0.0f; continue; }
 			float S0 = 0.0f;
 			while (S0 < L)
 			{
@@ -536,9 +611,9 @@ void FWbUi::DrawDemand()
 				if (bOnNow) { if (Seg.Num() == 0) { Seg.Add(Q0); } Seg.Add(Q1); }
 				else if (Seg.Num() > 1) { D.Lines(Seg, P->EdgeLo.MulA(0.5f), Wd + 2.0f); D.Lines(Seg, C, Wd); Seg.Reset(); }
 				else { Seg.Reset(); }
-				S0 += FMath::Max(Step, 0.01f);
+				S0 += FMath::Max(Step, 0.5f);
 			}
-			Run += L;
+			Run = FMath::Fmod(Run + L, Period);
 		}
 		if (Seg.Num() > 1) { D.Lines(Seg, P->EdgeLo.MulA(0.5f), Wd + 2.0f); D.Lines(Seg, C, Wd); }
 	};
@@ -567,6 +642,10 @@ void FWbUi::DrawDemand()
 	}
 	// The places: a ring sized by what leaves and arrives there, and the name beside it.
 	const FWbFont FName6 = FWbFont::W(700, 13.0f), FNum = FWbFont::W(600, 11.0f), F4 = FWbFont::W(400, 11.0f);
+	// Biggest first; a name that would touch one already written is left out (its ring stays), so the furthest zoom over a
+	// region reads as a map, not a pile of names.
+	Nodes.Sort([](const FNode& X, const FNode& Y) { return X.Total > Y.Total; });
+	TArray<FWbRect, TInlineAllocator<64>> NameBoxes;
 	for (const FNode& Nd : Nodes)
 	{
 		FVector2f Px;
@@ -576,9 +655,14 @@ void FWbUi::DrawDemand()
 		D.Fill(FWbRect(Px.X - R, Px.Y - R, 2.0f * R, 2.0f * R), FWbCol(1.0f, 1.0f, 1.0f, 0.95f), R);
 		D.Fill(FWbRect(Px.X - R + 3.0f, Px.Y - R + 3.0f, 2.0f * R - 6.0f, 2.0f * R - 6.0f), P->EdgeLo.MulA(0.85f), R - 3.0f);
 		const float Tx = Px.X + R + 6.0f, Ty = Px.Y - 9.0f;
+		const FString Fig = FString::Printf(TEXT("%s a month"), *WbFmt::Int(Nd.Total));
+		const FWbRect NameBox(Px.X - R, Ty - 2.0f, R + 6.0f + FMath::Max(D.TextW(Nd.Name, FName6), D.TextW(Fig, F4)) + 4.0f, 36.0f);
+		bool bRoom = true;
+		for (const FWbRect& Kb : NameBoxes) { if (Overlap(NameBox, Kb, 4.0f)) { bRoom = false; break; } }
+		if (!bRoom) { continue; }
+		NameBoxes.Add(NameBox);
 		D.Text(Tx + 1.0f, Ty + 14.0f, Nd.Name, FName6, P->EdgeLo.MulA(0.9f));
 		D.Text(Tx, Ty + 13.0f, Nd.Name, FName6, FWbCol(1.0f, 1.0f, 1.0f, 1.0f));
-		const FString Fig = FString::Printf(TEXT("%s a month"), *WbFmt::Int(Nd.Total));
 		D.Text(Tx + 1.0f, Ty + 28.0f, Fig, F4, P->EdgeLo.MulA(0.9f));
 		D.Text(Tx, Ty + 27.0f, Fig, F4, FWbCol(1.0f, 1.0f, 1.0f, 0.78f));
 	}

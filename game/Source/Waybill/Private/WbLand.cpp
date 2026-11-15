@@ -107,7 +107,30 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
 	TownLawn.Reset();
 	MarkTownLawn(0, 0, InMap->W - 1, InMap->H - 1);   // rail (the decades)
+	IndexPads();
 	RebuildMasks();
+}
+
+void FWbLand::IndexPads()
+{
+	const FWbMapData& M = *Map;
+	PadGridW = FMath::Max(1, FMath::CeilToInt32(M.SizeX() / PadCellM));
+	PadGridH = FMath::Max(1, FMath::CeilToInt32(M.SizeY() / PadCellM));
+	TArray<TArray<int32>> Cells;
+	Cells.SetNum(PadGridW * PadGridH);
+	for (int32 K = 0; K < M.Pads.Num(); ++K)
+	{
+		const FWbPad& Pad = M.Pads[K];
+		// Height() reaches 9 m past a pad's ends and sides (its banks), plus a margin
+		const double R = Pad.HalfWidth + 12.0;
+		const int32 X0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(Pad.From.X, Pad.To.X) - R) / PadCellM), 0, PadGridW - 1), X1 = FMath::Clamp(FMath::FloorToInt32((FMath::Max(Pad.From.X, Pad.To.X) + R) / PadCellM), 0, PadGridW - 1);
+		const int32 Y0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(Pad.From.Y, Pad.To.Y) - R) / PadCellM), 0, PadGridH - 1), Y1 = FMath::Clamp(FMath::FloorToInt32((FMath::Max(Pad.From.Y, Pad.To.Y) + R) / PadCellM), 0, PadGridH - 1);
+		for (int32 Y = Y0; Y <= Y1; ++Y) { for (int32 X = X0; X <= X1; ++X) { Cells[Y * PadGridW + X].Add(K); } }
+	}
+	PadCellStart.SetNumUninitialized(Cells.Num() + 1);
+	PadCellItems.Reset();
+	for (int32 C = 0; C < Cells.Num(); ++C) { PadCellStart[C] = PadCellItems.Num(); PadCellItems.Append(Cells[C]); }
+	PadCellStart[Cells.Num()] = PadCellItems.Num();
 }
 
 bool FWbLand::NearBuilding(int32 X, int32 Y) const
@@ -573,8 +596,9 @@ double FWbLand::Height(double X, double Y) const
 		// >>> rail (site fit): made ground (FWbPad). On it and on the lane running up to it there is no river
 		// bank; the land rises to the pad's level over the last metres and holds it to the structure.
 		double PadHold = 0.0, PadZ = -1e9, PadRise = 0.0, PadLevel = 0.0, PadCut = 1e9;
-		for (const FWbPad& Pad : M.Pads)
+		for (const int32 PadK : PadsNear(X, Y))   // perf-cpu: the pads of this 32 m cell, not all of them
 		{
+			const FWbPad& Pad = M.Pads[PadK];
 			double Along = 0.0, Side = 0.0, Length = 0.0;
 			if (Pad.bDeck || !PadCoords(Pad, X, Y, Along, Side, Length) || Along < -9.0 || Along > Length + (Pad.bCut ? 9.0 : 2.0) || Side > Pad.HalfWidth + 9.0) { continue; }
 			if (Pad.bCut)
@@ -652,8 +676,9 @@ void FWbLand::GroundAt(double X, double Y, uint8& OutKind, uint8& OutVar) const
 		OutVar = M.GroundVar[M.TileIndex(TX, TY)];
 		OutKind = YardGround(TX, TY, OutKind);   // rail (the decades): the town's yards
 		// rail (site fit): made ground carries its lane
-		for (const FWbPad& Pad : M.Pads)
+		for (const int32 PadK : PadsNear(X, Y))   // perf-cpu
 		{
+			const FWbPad& Pad = M.Pads[PadK];
 			double Along = 0.0, Side = 0.0, Length = 0.0;
 			if (!Pad.bCut && PadCoords(Pad, X, Y, Along, Side, Length) && Along > -0.5 && Along < Length + 0.5 && Side < Pad.HalfWidth + (Pad.bDeck ? 0.0 : 1.0)) { OutKind = Pad.Kind; OutVar = 0; }
 		}

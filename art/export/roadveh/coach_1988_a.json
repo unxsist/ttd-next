@@ -237,6 +237,54 @@
     0.0
    ],
    "weight": 1.0
+  },
+  {
+   "mesh": "coach_1988_a_sign_coach_1988_eastmouth_rapide",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "coach_1988_a_sign_coach_1988_larkline",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "coach_1988_a_sign_coach_1988_sallow_star",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "coach_1988_a_sign_coach_1988_vale_express",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
   }
  ],
  "anchors": {
@@ -306,7 +354,7 @@
    2.3
   ]
  },
- "tris": 19564,
+ "tris": 20204,
  "materials": [
   "m_bus_paint",
   "glass_car",
@@ -320,7 +368,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 1187780,
+ "bytes": 1248272,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. Tri-axle coach: the tag axle (the last) has single wheels and does not steer here.",
  "wmask": {
@@ -332,7 +380,7 @@
   "coverage": 0.757,
   "area_m2": 163.26,
   "borrowed_faces": 320,
-  "seconds": 6.8,
+  "seconds": 16.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -346,9 +394,9 @@
   },
   "mean": [
    0.089,
-   0.045,
-   0.232,
-   0.665
+   0.044,
+   0.233,
+   0.664
   ]
  },
  "width": 2.9,
@@ -360,7 +408,7 @@
  "seats": 49,
  "max_speed_kmh": 110,
  "paint_slot": "m_bus_paint",
- "tris_all_parts_drawn": 30268,
+ "tris_all_parts_drawn": 30908,
  "age": 0.45,
  "surfaces": {
   "nosnow_black": {

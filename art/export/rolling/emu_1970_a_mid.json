@@ -12,7 +12,7 @@
   "max": [
    1.4211,
    9.97,
-   3.835
+   3.8454
   ]
  },
  "parts": [
@@ -147,7 +147,7 @@
    1.12
   ]
  },
- "tris": 51176,
+ "tris": 55876,
  "materials": [
   "nosnow_black",
   "m_paint_rail_blue",
@@ -168,11 +168,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3368700,
+ "bytes": 3714984,
  "problems": [],
  "notes": "Kittiwake class four-car electric unit (1970): emu_1970_a_cab + emu_1970_a_mid + emu_1970_a_mid + emu_1970_a_cab_rear (the cab car modelled turned round, tail lamps lit: place it like any car). Bogies: one mesh used twice per car, wheelsets listed under each. glass_saloon: saloon windows (raise Glow at dusk); glass_window: cab and door windows. Doors: double sliding doors, anchors door_l_n / door_r_n at the sill. left = -X, right = +X. pantograph: a single-arm pantograph in three meshes. The entry's mesh is the LOWER ARM, origin at its hinge (at), modelled level along +Y (knee at y = +l1). parts: the UPPER ARM (origin at the knee, modelled level along -Y, head pivot at y = -l2) and the HEAD (origin at the head pivot, modelled level; the contact strips' top is head_top_dz above it). To raise the head to a height h above the hinge (contact wire height minus at.z minus head_top_dz), with the head pivot staying head_dy ahead of the hinge (d): D = sqrt(d^2 + h^2), alpha = atan2(h, d), gamma = acos((l1^2 + D^2 - l2^2) / (2 l1 D)); lower arm: rotate about +X by t1 = alpha - gamma; knee K = (0, l1 cos t1, l1 sin t1); upper arm: place at K, rotate about +X by -b with b = atan2(h - K.z, K.y - d); head: place at (0, d, h), never rotated. Folded: h = rest_h. Raised: the wire's height; the strips press up (no sag modelled). kit-style reference: eras_kit.pose_pantograph(). COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
- "tris_all_parts_drawn": 126688,
+ "tris_all_parts_drawn": 131388,
  "material_params": {
   "nosnow_black": {
    "base_color_linear": [
@@ -453,11 +453,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 62.6,
-  "coverage": 0.691,
-  "area_m2": 740.34,
+  "px_per_m": 60.2,
+  "coverage": 0.642,
+  "area_m2": 743.99,
   "borrowed_faces": 544,
-  "seconds": 27.3,
+  "seconds": 22.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -470,10 +470,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.336,
+   0.345,
    0.094,
-   0.146,
-   0.229
+   0.155,
+   0.226
   ]
  }
 }

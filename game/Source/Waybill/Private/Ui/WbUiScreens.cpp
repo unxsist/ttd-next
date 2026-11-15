@@ -6,6 +6,9 @@
 // world behind it gets none. The game side (WbUiMenus.cpp) applies and keeps the settings, lists and
 // writes the saved games, makes the counties and their pictures, and drifts the camera.
 #include "Ui/WbUi.h"
+#include "WbLoading.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
 #include "WbCommon.h"
 #include "WbGraphics.h"
 
@@ -99,6 +102,14 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("opt.5")), TEXT("Option 5 of the tool in hand"), TEXT("Building"), EKeys::T },
 		{ FName(TEXT("opt.rotate")), TEXT("Turn a station or depot before placing it"), TEXT("Building"), EKeys::R },
 		{ FName(TEXT("opt.straight")), TEXT("Hold for a road with one corner"), TEXT("Building"), EKeys::LeftShift },
+		{ FName(TEXT("build.shape")), TEXT("Track and road: straight first or slant first"), TEXT("Building"), EKeys::W },
+		{ FName(TEXT("build.height")), TEXT("Track: follow the land, keep level, or no bridges or tunnels"), TEXT("Building"), EKeys::E },
+		{ FName(TEXT("build.grade")), TEXT("Track: the steepest gradient"), TEXT("Building"), EKeys::G },
+		{ FName(TEXT("build.raise")), TEXT("While dragging: raise the end"), TEXT("Building"), EKeys::PageUp },
+		{ FName(TEXT("build.lower")), TEXT("While dragging: lower the end"), TEXT("Building"), EKeys::PageDown },
+		{ FName(TEXT("build.fix")), TEXT("Take the fix the tool offers"), TEXT("Building"), EKeys::F },
+		{ FName(TEXT("build.tracks")), TEXT("Track: single or double"), TEXT("Building"), EKeys::Q },
+		{ FName(TEXT("build.signals")), TEXT("Track: signals laid with it"), TEXT("Building"), EKeys::R },
 		{ FName(TEXT("win.trains")), TEXT("Buy trains"), TEXT("Windows"), EKeys::V },
 		{ FName(TEXT("win.lines")), TEXT("Lines"), TEXT("Windows"), EKeys::L },
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },
@@ -721,21 +732,53 @@ void FWbUi::DrawSettings()
 			Set.ResX = ResAt > 0 ? Resolutions[ResAt - 1].X : 0; Set.ResY = ResAt > 0 ? Resolutions[ResAt - 1].Y : 0;
 			bChanged = true;
 		}
-		static const TArray<FString> CapNames = { TEXT("Match the monitor"), TEXT("30"), TEXT("60"), TEXT("120"), TEXT("144"), TEXT("No limit") };
+		const int32 Hz = FMath::RoundToInt32(WbGraphics::DisplayHz());
+		const TArray<FString> CapNames = { FString::Printf(TEXT("Match the monitor (%d Hz)"), Hz), TEXT("30"), TEXT("60"), TEXT("120"), TEXT("144"), TEXT("No limit") };
 		static const int32 Caps[6] = { 0, 30, 60, 120, 144, -1 };
 		int32 CapAt = 0;
 		for (int32 i = 0; i < 6; ++i) { if (Caps[i] == Set.FrameCap) { CapAt = i; } }
 		if (SelectRow(TEXT("set.cap"), TEXT("Frame rate limit"), nullptr, CapNames, CapAt)) { Set.FrameCap = Caps[CapAt]; bChanged = true; }
 		bChanged |= SwitchRow(TEXT("set.vsync"), TEXT("Vertical sync"), TEXT("No tearing; a little more delay between the mouse and the picture."), Set.bVSync);
+		// Quality pass: the frame-time governor (perf-gpu's WbGraphics), on by default, and what it is doing now.
+		const FString HoldHint = FString::Printf(TEXT("Heavy scenes draw fewer pixels, so it never falls under %d frames a second."), Hz);
+		bChanged |= SwitchRow(TEXT("set.hold"), TEXT("Hold the monitor's refresh"), *HoldHint, Set.bHoldRefresh);
+		if (Set.bHoldRefresh)
+		{
+			static const TArray<FString> Floors = { TEXT("50 %"), TEXT("60 %"), TEXT("67 %"), TEXT("75 %") };
+			static const int32 FloorPct[4] = { 50, 60, 67, 75 };
+			int32 FloorAt = 1;
+			for (int32 i = 0; i < 4; ++i) { if (FloorPct[i] == Set.MinScreenPct) { FloorAt = i; } }
+			if (SegRow(TEXT("set.floor"), TEXT("Lowest resolution"), TEXT("How far down it may go, as a share of the screen's width."), Floors, FloorAt, true)) { Set.MinScreenPct = FloorPct[FloorAt]; bChanged = true; }
+			FWbGovernorNow G;
+			FString GovLine = TEXT("Starting");
+			FWbCol NowC = P->Text2;
+			if (WbGraphics::GovernorNow(G))
+			{
+				const FIntPoint Sz(FMath::RoundToInt32(W * Scale), FMath::RoundToInt32(H * Scale));
+				GovLine = FString::Printf(TEXT("%d %% of %d x %d · the card %.1f ms of %.1f"), FMath::RoundToInt32(G.ScreenPct), Sz.X, Sz.Y, G.GpuMs, G.TargetMs);
+				if (!G.bGpuBound) { GovLine = FString::Printf(TEXT("The game itself takes %.0f ms a frame: a lower resolution would not help"), G.GameMs); NowC = P->Warn; }
+			}
+			const float Top = Row(TEXT("Now"), nullptr);
+			D.TextBox(Rx - 420.0f, Top + 12.0f, 20.0f, GovLine, FWbFont::W(500, 12.0f), NowC, 420.0f, 1.0f);
+		}
 	}
 	else if (SettingsTab == 1)
 	{
 		int32* Six[7] = { &Set.Shadows, &Set.Gi, &Set.Cover, &Set.Life, &Set.Aa, &Set.ViewDist, &Set.Textures };
 		int32 Overall = 4;
+		// perf-gpu decides what each preset sets (WbGraphics::Preset).
+		int32 Pre[4][7];
+		for (int32 p = 0; p < 4; ++p)
+		{
+			FWbGraphicsLevels G;
+			WbGraphics::Preset(p, G);
+			const int32 V[7] = { G.Shadows, G.Gi, G.Cover, G.Life, G.Aa, G.ViewDist, G.Textures };
+			for (int32 k = 0; k < 7; ++k) { Pre[p][k] = V[k]; }
+		}
 		for (int32 p = 0; p < 4; ++p)
 		{
 			bool bSame = true;
-			for (int32 k = 0; k < 7; ++k) { bSame &= *Six[k] == Presets[p][k]; }
+			for (int32 k = 0; k < 7; ++k) { bSame &= *Six[k] == Pre[p][k]; }
 			if (bSame) { Overall = p; }
 		}
 		static const TArray<FString> OverallNames = { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra"), TEXT("Custom") };
@@ -744,21 +787,29 @@ void FWbUi::DrawSettings()
 		if (OverallHint.IsEmpty())
 		{
 			const int64 Mb = WbGraphics::VideoMemoryMB();
-			OverallHint = Mb > 0 ? FString::Printf(TEXT("Sets everything below. This card has %.0f GB of video memory: %s suits it."), Mb / 1024.0, *OverallNames[WbGraphics::Recommended()])
+			OverallHint = Mb > 0 ? FString::Printf(TEXT("Sets everything below. %s suits this card's %.0f GB."), *OverallNames[WbGraphics::Recommended()], Mb / 1024.0)
 				: FString(TEXT("Sets everything below. Change one and this reads Custom."));
 		}
 		if (SegRow(TEXT("set.overall"), TEXT("Overall"), *OverallHint, OverallNames, Overall, true) && Overall < 4)
 		{
-			for (int32 k = 0; k < 7; ++k) { *Six[k] = Presets[Overall][k]; }
+			for (int32 k = 0; k < 7; ++k) { *Six[k] = Pre[Overall][k]; }
 			bChanged = true;
 		}
-		bChanged |= SegRow(TEXT("set.shadows"), TEXT("Shadows"), TEXT("Sharper and further shadows cost the most of anything here."), Levels(), Set.Shadows, true);
-		bChanged |= SegRow(TEXT("set.gi"), TEXT("Global illumination"), TEXT("Light that bounces: the glow under trees and in station roofs. High and Ultra trace it with ray tracing."), Levels(), Set.Gi, true);
-		bChanged |= SegRow(TEXT("set.cover"), TEXT("Ground cover"), TEXT("Grass, crops and wild flowers. Low leaves the fields nearly bare."), Levels(), Set.Cover, true);
-		bChanged |= SegRow(TEXT("set.life"), TEXT("Life"), TEXT("How near people and animals must be to move; on Low they cast no shadows."), Levels(), Set.Life, true);
-		bChanged |= SegRow(TEXT("set.aa"), TEXT("Anti-aliasing"), TEXT("Smooth edges on rails, fences and roofs."), Levels(), Set.Aa, true);
-		bChanged |= SegRow(TEXT("set.view"), TEXT("View distance"), TEXT("How far away trees, houses and trains are still drawn."), Levels(), Set.ViewDist, true);
-		bChanged |= SegRow(TEXT("set.textures"), TEXT("Textures"), TEXT("How much of the art stays sharp in video memory. Lower it on a card with 8 GB or less."), Levels(), Set.Textures, true);
+		// Each switch says what it costs, from perf-gpu's measurements at 3440 x 1440 (WbGraphics::CostMs, against Ultra).
+		const auto Cost = [](const TCHAR* Switch, int32 Level, const TCHAR* Hint) -> FString
+		{
+			const float Ms = Level >= 3 ? -WbGraphics::CostMs(Switch, 0) : WbGraphics::CostMs(Switch, Level);
+			if (FMath::Abs(Ms) < 0.15f) { return Hint; }
+			return Level >= 3 ? FString::Printf(TEXT("%s Ultra takes %.1f ms more a frame than Low."), Hint, FMath::Abs(Ms))
+				: FString::Printf(TEXT("%s This level saves %.1f ms a frame against Ultra."), Hint, FMath::Abs(Ms));
+		};
+		bChanged |= SegRow(TEXT("set.shadows"), TEXT("Shadows"), *Cost(TEXT("Shadows"), Set.Shadows, TEXT("Sharper and further shadows.")), Levels(), Set.Shadows, true);
+		bChanged |= SegRow(TEXT("set.gi"), TEXT("Global illumination"), *Cost(TEXT("Gi"), Set.Gi, TEXT("Light that bounces: the glow under trees and in station roofs.")), Levels(), Set.Gi, true);
+		bChanged |= SegRow(TEXT("set.cover"), TEXT("Ground cover"), *Cost(TEXT("Cover"), Set.Cover, TEXT("Grass, crops and wild flowers.")), Levels(), Set.Cover, true);
+		bChanged |= SegRow(TEXT("set.life"), TEXT("Life"), *Cost(TEXT("Life"), Set.Life, TEXT("How near people and animals must be to move.")), Levels(), Set.Life, true);
+		bChanged |= SegRow(TEXT("set.aa"), TEXT("Anti-aliasing"), *Cost(TEXT("Aa"), Set.Aa, TEXT("Smooth edges on rails, fences and roofs.")), Levels(), Set.Aa, true);
+		bChanged |= SegRow(TEXT("set.view"), TEXT("View distance"), *Cost(TEXT("ViewDist"), Set.ViewDist, TEXT("How far away trees, houses and trains are still drawn.")), Levels(), Set.ViewDist, true);
+		bChanged |= SegRow(TEXT("set.textures"), TEXT("Textures"), *Cost(TEXT("Textures"), Set.Textures, TEXT("How much of the art stays sharp; lower it on 8 GB cards.")), Levels(), Set.Textures, true);
 	}
 	else if (SettingsTab == 2)
 	{
@@ -864,7 +915,7 @@ void FWbUi::DrawSettings()
 		const FWbSettings Def;
 		switch (SettingsTab)
 		{
-		case 0: Set.WindowMode = Def.WindowMode; Set.ResX = Def.ResX; Set.ResY = Def.ResY; Set.FrameCap = Def.FrameCap; Set.bVSync = Def.bVSync; break;
+		case 0: Set.WindowMode = Def.WindowMode; Set.ResX = Def.ResX; Set.ResY = Def.ResY; Set.FrameCap = Def.FrameCap; Set.bVSync = Def.bVSync; Set.bHoldRefresh = Def.bHoldRefresh; Set.MinScreenPct = Def.MinScreenPct; break;
 		case 1: Set.Shadows = Def.Shadows; Set.Gi = Def.Gi; Set.Cover = Def.Cover; Set.Life = Def.Life; Set.Aa = Def.Aa; Set.ViewDist = Def.ViewDist; Set.Textures = Def.Textures; break;
 		case 2: Set.ScalePct = Def.ScalePct; Set.Labels = Def.Labels; Set.bLight = Def.bLight; Set.bBlur = Def.bBlur; break;
 		case 3: Set.bEdgeScroll = Def.bEdgeScroll; Set.bInvertTurn = Def.bInvertTurn; Set.bInvertZoom = Def.bInvertZoom; Set.PanPct = Def.PanPct; Set.TurnPct = Def.TurnPct; Set.ZoomPct = Def.ZoomPct; Set.Keys.Reset(); break;
@@ -897,7 +948,9 @@ void FWbUi::DrawNewGame()
 	FWbUiAction Ask;
 	NgYear = FMath::Clamp(NgYear, 1850, 2050);
 	const bool bHollow = NgMap == 3, bRegion = NgMap == 6;      // night 3: the 32 km region starts from a made save, in 1935
-	const int32 YearNow = bHollow ? 1905 : bRegion ? 1935 : NgYear;      // Hollowbrook is kept as it was made; the year chosen waits for the others
+	// Quality pass: with perf-cpu's region maker in the build the region is made for any year, on its own thread.
+	const bool bRegionAnyYear = bRegion && FWbUi::bRegionMaker;
+	const int32 YearNow = bHollow ? 1905 : bRegion && !bRegionAnyYear ? 1935 : NgYear;      // Hollowbrook is kept as it was made; the year chosen waits for the others
 	// ---- left: the company, the county, when it begins ----
 	{
 		const float X = Body.X + 10.0f, Wd = ColW - 20.0f;
@@ -971,8 +1024,23 @@ void FWbUi::DrawNewGame()
 			}
 			if (i == 6)
 			{
-				Ico(TEXT("aircraft"), Shot.X + Shot.W * 0.5f - 16.0f, Shot.Y + 44.0f, 32.0f, P->Text2);
-				D.TextBox(Shot.X, Shot.Y + 84.0f, 26.0f, TEXT("32 km"), FWbFont::W(700, 20.0f), P->Text, Shot.W, 0.5f);
+				// Quality pass: the region is made when the game starts, so it has no map to show yet: its card shows the
+				// era's picture for the year chosen (the loading curtain's, GPT image) under the size.
+				const FString Pic = FWbLoading::EraPicture(NgYear);
+				if (Pic != RegionCardPicturePath) { RegionCardPicturePath = Pic; RegionCardPicture.Reset(!Pic.IsEmpty() ? FImageUtils::ImportFileAsTexture2D(Pic) : nullptr); }
+				if (RegionCardPicture.IsValid())
+				{
+					const float Ar = float(RegionCardPicture->GetSizeX()) / FMath::Max(1.0f, float(RegionCardPicture->GetSizeY()));
+					D.Image(RegionCardPicture.Get(), Shot, FWbCol(1, 1, 1, 1), CoverUV(Ar, Shot.W / Shot.H), FVector4f(3, 3, 3, 3), true);
+					const FWbRect Tag(Shot.X + 6.0f, Shot.B() - 26.0f, 56.0f, 20.0f);
+					D.Fill(Tag, P->OnImage, 3.0f);
+					D.TextBox(Tag.X, Tag.Y, 20.0f, TEXT("32 km"), FWbFont::W(700, 12.0f), P->OnImageText, Tag.W, 0.5f);
+				}
+				else
+				{
+					Ico(TEXT("aircraft"), Shot.X + Shot.W * 0.5f - 16.0f, Shot.Y + 44.0f, 32.0f, P->Text2);
+					D.TextBox(Shot.X, Shot.Y + 84.0f, 26.0f, TEXT("32 km"), FWbFont::W(700, 20.0f), P->Text, Shot.W, 0.5f);
+				}
 			}
 			if (bBusy)
 			{
@@ -1042,7 +1110,7 @@ void FWbUi::DrawNewGame()
 		HLine(Body.X, Body.Y + 351.0f, ColW, P->Line);
 		D.TextBox(X, Body.Y + 360.0f, 20.0f, TEXT("When it begins"), FHead, P->Text2);
 		static const TArray<FString> YearPresets = { TEXT("1850"), TEXT("1905"), TEXT("1920"), TEXT("1955"), TEXT("1995"), TEXT("2030") };
-		if (bHollow || bRegion) { D.TextBox(X, Body.Y + 386.0f, 20.0f, bHollow ? TEXT("Hollowbrook is kept as it was: spring 1905.") : TEXT("The region begins in 1935."), FBody, P->Text2); }
+		if (bHollow || (bRegion && !bRegionAnyYear)) { D.TextBox(X, Body.Y + 386.0f, 20.0f, bHollow ? TEXT("Hollowbrook is kept as it was: spring 1905.") : TEXT("The region begins in 1935."), FBody, P->Text2); }
 		else
 		{
 			int32 PresetAt = INDEX_NONE;
@@ -1185,7 +1253,8 @@ void FWbUi::DrawNewGame()
 	const bool bStart = (Btn(MakeId(TEXT("ng.start")), StartR, TEXT("Start"), nullptr, EWbBtn::Primary, nullptr, TEXT("Enter"), 2, false, bNoCounty) || ListDo == 1) && !bNoCounty;
 	ListDo = 0;
 	// A county is made as it stands in its year (the towns grown, the roads paved): that takes a moment, said here.
-	const FString FootNote = bRegion ? FString(TEXT("The region is loaded as it was made: towns far apart, room for airports."))
+	const FString FootNote = bRegionAnyYear ? FString(TEXT("The region is made for its year when you start: about a minute, while you watch."))
+		: bRegion ? FString(TEXT("The region is loaded as it was made: towns far apart, room for airports."))
 		: YearNow != 1905 ? FString::Printf(TEXT("The county is made as it stands in %d when you start: %s."), YearNow, NgMap == 2 || NgMap == 5 ? TEXT("about half a minute") : TEXT("a few seconds"))
 		: NgMap == 1 ? FString(TEXT("A new county takes a few seconds to make.")) : FString(TEXT("You can save at any time; the game also saves itself."));
 	D.TextBox(Foot.X, Foot.Y + 15.0f, 16.0f, FootNote, FCap, P->Text3, StartR.X - 6.0f - Foot.X, 1.0f);
@@ -1256,24 +1325,52 @@ void FWbUi::DrawCredits()
 
 // ------------------------------------------------------------------------------------------------ the frame, the keys
 
+void FWbUi::SetLoadingPicture(const FString& Path)
+{
+	if (Path == LoadingPicturePath) { return; }
+	LoadingPicturePath = Path;
+	LoadingPicture.Reset();
+	if (!Path.IsEmpty() && FPaths::FileExists(Path)) { LoadingPicture.Reset(FImageUtils::ImportFileAsTexture2D(Path)); }
+}
+
 void FWbUi::DrawLoading()
 {
-	// The curtain while one world gives way to the next: the name of what is coming, and a line that moves.
+	// The curtain while one world gives way to the next, the twin of the movie player's screen (WbUiLoading.cpp): the
+	// picture (a saved game's) or the ground colour, the name of what is coming, the stage the world reports, and a bar
+	// that fills with the load while a light runs along it, so the screen is never still. Opaque: a world half built
+	// is not shown.
+	const FWbLoading::FView L = FWbLoading::Read();
 	const FWbRect Full(0.0f, 0.0f, W, H);
 	BeginSurface(MakeId(TEXT("loading")), Full);
-	if (bBlur) { D.Blur(Full, 0.0f, 14.0f); }
-	D.Fill(Full, P->PaneFlat.WithA(0.78f));
-	const float Cy = FMath::RoundToFloat(H * 0.5f);
-	Ico(TEXT("logo"), FMath::RoundToFloat(W * 0.5f) - 18.0f, Cy - 66.0f, 36.0f, P->AccentText);
-	if (!LoadingWhat.IsEmpty())
+	if (LoadingShownAt < 0.0) { LoadingShownAt = Now; }
+	D.Fill(Full, P->PaneFlat);
+	if (LoadingPicture.IsValid())
 	{
-		D.TextBox(0.0f, Cy - 14.0f, 16.0f, LoadingCaption.IsEmpty() ? FString(TEXT("LOADING")) : LoadingCaption, FWbFont::W(600, 11.0f, 0.14f), P->Text3, W, 0.5f);
-		D.TextBox(0.0f, Cy + 4.0f, 24.0f, LoadingWhat, FWbFont::W(600, 18.0f), P->Text, W, 0.5f);
+		const float Iw = float(LoadingPicture->GetSizeX()), Ih = float(LoadingPicture->GetSizeY());
+		const float K = FMath::Max(W / FMath::Max(Iw, 1.0f), H / FMath::Max(Ih, 1.0f)) * (1.0f + 0.02f * FMath::Min(float(L.bActive ? FPlatformTime::Seconds() - L.Since : 0.0) / 30.0f, 1.0f));
+		const FVector2f Sz(Iw * K, Ih * K);
+		D.Image(LoadingPicture.Get(), FWbRect((W - Sz.X) * 0.5f, (H - Sz.Y) * 0.5f, Sz.X, Sz.Y), FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(0, 0, 0, 0), true);
+		D.Fill(Full, FWbCol::Hex(0x05070A, 0.42f));
 	}
-	const FWbRect Rail(FMath::RoundToFloat(W * 0.5f) - 80.0f, Cy + 44.0f, 160.0f, 3.0f);
-	D.Fill(Rail, P->LineStrong, 1.5f);
-	const float U = bCapture ? 0.5f : float(FMath::Fmod(Now, 1.4) / 1.4);
-	D.Fill(FWbRect(Rail.X + (Rail.W - 36.0f) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI)), Rail.Y, 36.0f, 3.0f), P->Accent, 1.5f);
+	const FString What = !LoadingWhat.IsEmpty() ? LoadingWhat : L.What.IsEmpty() ? FString(TEXT("Waybill")) : L.What;
+	const FString Caption = !LoadingCaption.IsEmpty() ? LoadingCaption : !L.Caption.IsEmpty() ? L.Caption : FString(TEXT("LOADING"));
+	const float X = 64.0f, BarW = 420.0f, BarY = H - 72.0f, BarH = 4.0f;
+	const auto Said = [&](float Top, float LineH, const FString& S, const FWbFont& F, const FWbCol& C)
+	{
+		D.TextBox(X, Top + 1.0f, LineH, S, F, FWbCol(0.0f, 0.0f, 0.0f, 0.55f * C.A));      // a soft dark copy: readable over a bright field
+		D.TextBox(X, Top, LineH, S, F, C);
+	};
+	Said(BarY - 108.0f, 18.0f, Caption, FWbFont::Tight(12.0f, 0.14f, 600), P->Text2);
+	Said(BarY - 88.0f, 38.0f, What, FWbFont::W(600, 28.0f), P->Text);
+	if (L.bActive && !L.Stage.IsEmpty()) { Said(BarY - 36.0f, 22.0f, L.Stage, FWbFont::W(400, 14.0f), P->Text); }
+	D.Fill(FWbRect(X, BarY, BarW, BarH), FWbCol::Hex(0xFFFFFF, 0.16f));
+	const float Target = L.bStepped ? (L.bActive ? L.Fraction : 1.0f) : 0.0f;
+	LoadingFill += (Target - LoadingFill) * FMath::Clamp(Dt * 6.0f, 0.0f, 1.0f);
+	const float FillW = FMath::RoundToFloat(BarW * (bCapture ? Target : LoadingFill));
+	if (FillW > 0.5f) { D.Fill(FWbRect(X, BarY, FillW, BarH), P->Accent); }
+	const float Run = 48.0f, U = bCapture ? 0.5f : float(FMath::Fmod(FPlatformTime::Seconds() - L.Since, 1.6) / 1.6);
+	const float Span = FillW > Run * 2.0f ? FillW : BarW;
+	D.Fill(FWbRect(X + (Span - Run) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI)), BarY, Run, BarH), FillW > Run * 2.0f ? P->AccentHi : P->Accent);
 	EndSurface();
 }
 

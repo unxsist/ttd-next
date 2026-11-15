@@ -1,0 +1,79 @@
+# The building film for the player (build-lead): the same hand on v0.4 and on the quality pass, recorded in-engine at the
+# default camera (bearing 45, 40 degrees down, 900 m), drags at a person's speed.
+#   source tools/building/env.sh
+#   tools/rail/run.sh blfilm capture 75 --res 3440x1440 --tune tools/building/tune.txt -map=marlvale -shots=C:/ttd/captures-build/none.txt -wbuiscript=C:/ttd/captures-build/film.txt
+capture off
+mode real
+waitfor ingame
+wait 90
+xkey Y
+wait 10
+xkey One
+# 1. Down the valley side and across the river in one drag.
+cam set 1444 900 45 40 900
+wait 50
+xmouse map:1444,690
+wait 50
+xdrag map:1444,690 map:1444,1120 170 hold
+wait 150
+xrelease
+wait 200
+# 2. Over the escarpment, north to south (43 m to 14 m).
+cam set 1088 560 45 40 900
+wait 50
+xmouse map:1088,384
+wait 40
+xdrag map:1088,384 map:1088,712 150 hold
+wait 130
+xrelease
+wait 180
+# 3. A station on that slope.
+xkey Two
+wait 20
+xmouse map:1088,560
+wait 120
+xclick
+wait 200
+xkey Escape
+wait 10
+xkey One
+# 4. Into the town, ending on a house: refused, and the fix taken with F.
+cam set 1140 812 45 40 900
+wait 50
+xmouse map:1284,804
+wait 30
+xdrag map:1284,804 map:988,828 150 hold
+wait 120
+xkey F
+wait 120
+xrelease
+wait 200
+# 5. A road down the valley side, slanting.
+xkey U
+wait 10
+xkey One
+cam set 1030 520 45 40 900
+wait 50
+xmouse map:900,360
+wait 30
+xdrag map:900,360 map:1160,680 170 hold
+wait 130
+xrelease
+wait 180
+# 6. Double track with signals in one drag (Q double, R signals every 8), across the fields.
+xkey Escape
+wait 10
+xkey Y
+wait 10
+xkey One
+xkey Q
+xkey R
+cam set 560 1460 45 40 900
+wait 50
+xmouse map:330,1460
+wait 30
+xdrag map:330,1460 map:790,1460 170 hold
+wait 140
+xrelease
+wait 200
+quit

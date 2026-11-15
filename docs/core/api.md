@@ -1696,7 +1696,8 @@ says how busy each road is. `present::road_traffic_per_hour(snapshot, x, y)` and
 `present::road_traffic(snapshot, per_tile)` (every tile, row by row) give vehicles an hour on a road
 tile, both ways together, 0 off the road. It follows the calendar year (carts and a few motors in
 1850, rising to its height about 1990, a little less from 2030), the road's class (in a town of
-10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900), the town it
+10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900; a motorway 2,400 both ways,
+and at least 60 % of that out in the country: through traffic; its corridor none), the town it
 belongs to (the nearest within 64 tiles: by the square root of its people), and where it lies in it
 (full at the centre, a third at its edge, falling to a tenth of that in the country).
 `present::motor_share_permille(year)` is how much of it is motor traffic (none before 1895, all
@@ -2848,6 +2849,9 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
 - `cmd::remove_road_bridge(hx, hy)` (70) takes one away whole from either end, a fifth back. It is refused
   while a vehicle's way runs over it.
 - `road_bridge_from(map, hx, hy, heading)` gives the bridge leaving a node.
+- `road_node_goes_on(map, hx, hy)` is true where a road bridge or a slip link starts or ends at a node.
+  An arm out to that node has no road tile behind it, so any tidy-up of arms "into nothing" must keep
+  it (the region's town streets once cut the slip roads off their links).
 - Vehicles cross them as one move: their steps have `RoadStep::bridge` set, and `road_lane_at` gives the
   deck's height.
 - **For the engine:** `RoadGeometry::bridges` (`RoadBridgeView`: ends, heading, pieces, top, kind, its
@@ -2934,6 +2938,15 @@ Vehicles still hand `RoadVehicleView` to:
 
 Speeds on arcs are v = sqrt(a R_lane): car 2.5, bus and rigid lorry 1.8, articulated lorry
 1.3 m/s^2. Following, the box rule, turning round, stops: mechanics 14 8.3.
+
+`trunk_roads_month(w)` (road.h) is the road authority's monthly trunk road. Its
+country stretches between two big towns become arterial (mechanics 14 8.8). The towns'
+month calls it, and it is public for tests.
+
+Long routes are led by a coarse guide over tile chunks (mechanics 14 8.8). It lives in
+`World::road_cache` (`guide_*`), is derived and is never saved. `wb_road_scene --links` lists the
+slip links and whether each can be driven onto and off. `--stress` reports motorway traffic, where
+the queues are, and how often the map is written each tick.
 
 ### 24.8 Saving
 
@@ -3079,3 +3092,58 @@ real world when it runs. Planners on several threads take turns on the copy.
 `build/core/wb_drag_probe --state region.wbsave --drags 600` drags between random points of a
 map and prints how many plans are buildable, why the others are not, and the time of
 `drag_track` and `plan`. Measured figures are below as each piece lands.
+
+### 25.6 Double track and signals in one drag
+
+```cpp
+tool::DragOptions o;
+o.tracks = 2;          // a second line a track over, on the left of the drag's direction (o.twin_right: the right)
+o.signal_every = 8;    // signals every 8 pieces (0: none)
+o.signals_one_way = false;
+Command c = tool::drag_track(map, content, a, b, o);   // or route_track
+```
+
+- **The second line** follows the first a tile over on straights and on the parallel diagonal of the same
+  tiles on diagonals, joined node to node through the bends (shorter on the inside of a bend, longer on
+  the outside). It is profiled to the first line's level tile by tile, so it shares its structures: twin
+  decks over a valley, twin bores, banks and cuttings side by side. Its items follow the first line's in
+  the command: `Command::a[3]` the first line's item count, `a[5]` the second's. `Plan::parts` and
+  `Plan::profile` describe the first line. A double drag lays kinks, not big curves.
+- **Signals** come with the track in the same command (`TrackItem::signals`: bit 0 for a train running the
+  piece from its end A to B, bit 1 the other way; `PlanItem::signal` in the plan; ¤60 a signal). One every
+  `signal_every` pieces, never on a turnout, a crossing, a bridge's end tile or the line's last piece.
+  Single track: a pair at each place (the track stays two-way), or one-way in the drag's direction.
+  Double track: each line one-way, left-hand running (trains in the drag's direction on the left line;
+  with `twin_right`, on the right).
+- One command, one undo: the double line with its signals.
+
+### 25.7 The snapshot's slow lists are shared (`SharedList`)
+
+`Snapshot::towns`, `lines`, `industries` and `flows` are `wb::SharedList<T>`: read them as a const
+`std::vector` (`size()`, `empty()`, `[]`, range-for, `begin`/`end`, `front`/`back`, `data()`, or as a
+`const std::vector<T>&`). They are made again once a second of game time, when the map's picture is new,
+and after any command; the snapshots between share one copy (they were allocated and freed every tick:
+thousands of records on the 32 km region). Station statuses, trains, road vehicles, ships and aircraft are
+still made every tick. The map's picture (`Snapshot::map`) is taken again at once when track, names or a
+command changed it, and at most every 10 ticks when only the towns' own building moved the land.
+
+### 25.8 Platforms that size themselves
+
+```cpp
+Command c = tool::platform_for(map, x, y, axis, longest_train_mm);   // longest_train_mm: max TrainView::length_mm, 0 none
+```
+
+Long enough for the company's longest train plus 2 m at each end (whole tiles, 3 to 24; five tiles before
+the first train), along the track under tile (x, y) (else `axis`), centred on it as far as it can be while
+both ends stay clear of turnouts, crossings, roads, buildings and other stations. Otherwise as
+`tool::platform` (the level that moves least earth, relaying track that climbs).
+
+### 25.9 A drag onto a station lays its throat
+
+With `DragOptions::station_throat` (off by default: scripted layouts lay their own), a single-track drag (`drag_track` or `route_track`) that ends on the end of a platform track, its last
+pieces running straight on into it, also joins the station's other platform tracks beside that one (up to
+eight each side): a ladder per side, a diagonal spine leaving the line one tile per track before the
+station and a straight from each of its nodes to the next track's end, flat at the platform's level. Every
+track can then be reached from the line and the line from every track. The pieces come after the line's
+own items (counted in `Command::a[5]` with a double track's second line). Not yet: a drag that starts from
+a platform end, and double track into a station.

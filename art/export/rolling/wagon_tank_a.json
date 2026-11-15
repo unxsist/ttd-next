@@ -59,20 +59,22 @@
    1.05
   ]
  },
- "tris": 17388,
+ "tris": 20920,
  "materials": [
   "m_paint_black_tank",
+  "m_paint_po_shade_red",
+  "m_paint_po_letter",
   "nosnow_black",
   "m_wood",
   "nosnow_steel"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 1409112,
+ "bytes": 1898384,
  "problems": [],
- "notes": "Four-wheel tank wagon for crude oil: black barrel on timber saddles, dome with valve, ladder, end stays. No load part (a tank looks the same full). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "notes": "Four-wheel tank wagon for crude oil of the Petrolea Oil Co (white lettering shaded red): black barrel on timber saddles, dome with valve, ladder, end stays. No load part (a tank looks the same full). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 6.0,
- "tris_all_parts_drawn": 29532,
+ "tris_all_parts_drawn": 33064,
  "material_params": {
   "m_paint_black_tank": {
    "base_color_linear": [
@@ -81,6 +83,24 @@
     0.011
    ],
    "roughness": 0.46,
+   "metallic": 0.0
+  },
+  "m_paint_po_shade_red": {
+   "base_color_linear": [
+    0.3515,
+    0.0176,
+    0.013
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_paint_po_letter": {
+   "base_color_linear": [
+    0.807,
+    0.7605,
+    0.6308
+   ],
+   "roughness": 0.45,
    "metallic": 0.0
   },
   "nosnow_black": {
@@ -140,6 +160,11 @@
   1860,
   1975
  ],
+ "body_variants": [
+  "wagon_tank_a",
+  "wagon_tank_a_v2",
+  "wagon_tank_a_v3"
+ ],
  "shared_part_meshes": [
   "wagon_wheelset_a"
  ],
@@ -154,6 +179,30 @@
    ],
    "albedo_gain": 0.8,
    "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_po_shade_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_po_letter": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -187,11 +236,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 71.6,
-  "coverage": 0.595,
-  "area_m2": 121.64,
-  "borrowed_faces": 816,
-  "seconds": 8.7,
+  "px_per_m": 70.7,
+  "coverage": 0.588,
+  "area_m2": 123.29,
+  "borrowed_faces": 4336,
+  "seconds": 8.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -204,10 +253,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.51,
-   0.071,
-   0.09,
-   0.273
+   0.522,
+   0.072,
+   0.087,
+   0.271
   ]
  }
 }

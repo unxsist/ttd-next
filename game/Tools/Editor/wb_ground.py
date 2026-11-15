@@ -114,7 +114,7 @@ if (k0.b > 0.004 && k0.b < 0.996)
 // (long sweeps of a metre over thirty, a little at twelve metres, a ragged few centimetres: AWbGroundCover grows its plants by the same numbers)
 float2 warpLow = float2(fn.noise(m * 0.031), fn.noise(m * 0.031 + 37.0)) - 0.5;
 float2 warpMid = float2(fn.noise(m * 0.085 + 11.0), fn.noise(m * 0.085 + 71.0)) - 0.5;
-float2 warpFine = 0.0;
+float2 warpFine = float2(0.0, 0.0);
 if (px < 2.5)
 {
     warpFine = (float2(fn.noise(m * 0.41 + 5.0), fn.noise(m * 0.41 + 31.0)) - 0.5) * 0.45;
@@ -225,7 +225,7 @@ if (lod3)
 float2 cvG = COVER[S_GRASS];
 float2 uvG = m / cvG;
 float3 gD = WB_D(uvG, S_GRASS, mdx / cvG, mdy / cvG);
-float2 gNt = 0.0;
+float2 gNt = float2(0.0, 0.0);
 float3 gO = float3(1.0, 0.85, 0.0);
 if (!lod3) { gNt = WB_N(uvG, S_GRASS, mdx / cvG, mdy / cvG); gO = WB_O(uvG, S_GRASS, mdx / cvG, mdy / cvG); }
 float2 bx = float2(0.848, 0.530), by = float2(-0.530, 0.848);
@@ -238,7 +238,7 @@ float mix2 = 0.0;
 if (!lod2)
 {
     gD2 = WB_D(uvG2, S_GRASS, g2x, g2y);
-    gN2t = lod3 ? 0.0 : WB_N(uvG2, S_GRASS, g2x, g2y);
+    gN2t = lod3 ? float2(0.0, 0.0) : WB_N(uvG2, S_GRASS, g2x, g2y);
     mix2 = smoothstep(0.40, 0.60, fn.noise(m / 11.0 + 4.0));
 }
 float3 grassD = lerp(gD, gD2, mix2);
@@ -326,7 +326,7 @@ float2 cvU = COVER[S_LUSH];
 float2 uvU = float2(dot(m, ox), dot(m, oy)) / cvU;
 float2 ugx = float2(dot(mdx, ox), dot(mdx, oy)) / cvU, ugy = float2(dot(mdy, ox), dot(mdy, oy)) / cvU;
 float3 luD = WB_D(uvU, S_LUSH, ugx, ugy);
-float2 luNt = lod3 ? 0.0 : WB_N(uvU, S_LUSH, ugx, ugy);
+float2 luNt = lod3 ? float2(0.0, 0.0) : WB_N(uvU, S_LUSH, ugx, ugy);
 float2 luN = luNt.x * ox - luNt.y * oy;
 // The large-scale unevenness of everything, from the weathering library (4 m and 11 m, never one size alone); its green channel is puddle shapes.
 float2 xw1 = m / 4.0, xw2 = float2(dot(m, bx), dot(m, by)) / 11.0 + 0.3;
@@ -1105,6 +1105,15 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     S = unreal.MaterialSamplerType
     # rail (site fit): the land's material is also put on a road bridge's carriageway (an instanced, Nanite mesh), so the lane runs over it
     g = Graph(MAT, "M_Terrain", tangent_space_normal=False, used_with_static_lighting=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
+    # perf (colour with perf-gpu): the ground's shading rate. Most of the frame is ground and its detail is soft at the game
+    # camera, so a coarser rate (variable rate shading, 2x2: one shade for four pixels) may cost little to the eye.
+    # WB_TERRAIN_SHADING_RATE = 1x1 (default) | 1x2 | 2x1 | 2x2, for an A/B in one material build.
+    rate = os.environ.get("WB_TERRAIN_SHADING_RATE", "1x1").upper().replace("X", "X")
+    if rate != "1X1":
+        try:
+            g.mat.set_editor_property("shading_rate", getattr(unreal.MaterialShadingRate, "MSR_" + rate))
+        except Exception as e:
+            print(f"wb_ground: shading rate {rate} not set: {e}")
     black = unreal.load_asset("/Engine/EngineResources/Black")
     wx = import_texture(os.path.normpath(os.path.join(weather_dir, "packed", "wx_macro.png")), f"{TEX}/Weather", "T_wx_macro", "mask")
     nodes = {

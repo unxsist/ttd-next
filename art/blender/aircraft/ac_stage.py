@@ -1,0 +1,254 @@
+"""Review stages: whole airports of three eras with their aircraft, from the game camera.
+
+    tools/buildpc/bl.sh aircraft art/blender/aircraft/ac_stage.py --scene=1965 [--samples=64] [--shots=far,mid,near]
+
+Everything is built fresh in this one process from the same builders as the exports (no glTF round trip), weathered the same
+way (story, occlusion, surfaces), and placed with linked copies. The airport stands on airfield grass; the runway runs along Y.
+"""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import bpy  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+
+import ac_kit as K  # noqa: E402
+import ac_types as T  # noqa: E402
+import ap_buildings as AB  # noqa: E402
+import ap_kit as AK  # noqa: E402
+import ap_pieces as AP  # noqa: E402
+import rs  # noqa: E402
+from lib import shapes  # noqa: E402
+
+TILE = 8.0
+
+
+def args():
+    a = {}
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for s in argv:
+        if s.startswith("--"):
+            k, _, v = s[2:].partition("=")
+            a[k] = v if v else True
+    return a
+
+
+class Stage:
+    def __init__(self):
+        self.lib = {}       # name -> list of source objects (hidden), placed by linked copies
+        self.placed = []
+
+    def put(self, key, x, y, rot=0.0, z=0.0):
+        M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, "Z")
+        for src in self.lib[key]:
+            d = src.copy()
+            bpy.context.scene.collection.objects.link(d)
+            d.matrix_world = M @ src.matrix_world
+            d.hide_render = False
+            self.placed.append(d)
+
+    def add(self, key, objs):
+        for o in objs:
+            o.hide_render = True
+        self.lib[key] = objs
+
+
+def aircraft(st, aid):
+    import ac_build
+    import ac_export
+    B = T.TYPES[aid](aid)
+    body, parts = ac_build.assemble(B)
+    ac_export.finish(B, body, parts, {"noexport": True, "ao": 16})
+    objs = [body] + [o for o, _, e in parts.values() if o and e["kind"] not in ("rotor_disc",)]
+    for o, _, e in parts.values():
+        if "_review_copy" in e and e["kind"] != "rotor_disc":
+            objs.append(bpy.data.objects[e["_review_copy"]])
+    for o, _, e in parts.values():
+        if o and e["kind"] == "rotor_disc":
+            o.hide_render = True
+    st.add(aid, objs)
+
+
+def building(st, bid):
+    out, parts, anchors, tiles, notes = AB.make(bid)
+    body = rs.join([o for o in out if o is not None], bid, "building")
+    objs = [body]
+    for mid, (pobjs, pv, e) in parts.items():
+        if pobjs:
+            objs.append(rs.join(pobjs, mid, e["kind"]))
+        elif e.get("mesh"):
+            src = [o for o in objs if o.name.startswith(e["mesh"])]
+            if src:
+                d = shapes.duplicate(src[0], mid.replace("#", "_"))
+                spv = parts[e["mesh"]][1]
+                rs.xf(d, Matrix.Translation(Vector(pv) - Vector(spv)))
+                objs.append(d)
+    st.add(bid, objs)
+
+
+def piece(st, pid):
+    if pid.startswith("airport_rwy_"):
+        _, _, surface, role = pid.split("_", 3)
+        r = "mid" if role == "plain" else role
+        ob, _, _ = AP.runway_piece(surface, r)
+        AP.story_piece(ob, "runway", r, AP.SURF[surface][1])
+    elif pid.startswith("airport_taxi_"):
+        ob = AP.taxi_piece(pid.split("_")[-1])
+        AP.story_piece(ob, "taxi")
+    else:
+        ob = AP.apron_piece("stand" if pid.endswith("stand") else "plain")
+        AP.story_piece(ob, "apron")
+    st.add(pid, [ob])
+
+
+def runway(st, surface, x, y0, n, plain=False):
+    """n tiles of runway from y0 northward, ends at both ends, markings in the spec's order."""
+    if surface == "grass":
+        seq = ["threshold"] + ["plain"] * (n - 2) + ["threshold"]
+        for i, r in enumerate(seq):
+            st.put(f"airport_rwy_grass_{r}", x, y0 + (i + 0.5) * TILE, 180.0 if i == n - 1 else 0.0)
+        return
+    head = ["end", "end", "threshold", "threshold", "tdz", "tdz", "tdz", "aim", "aim", "tdz", "tdz", "tdz"]
+    mid = n - 2 * len(head)
+    roles = head + [("mid" if k % 2 == 0 else "gap") for k in range(mid)] + head[::-1]
+    for i, r in enumerate(roles):
+        st.put(f"airport_rwy_{surface}_{r}", x, y0 + (i + 0.5) * TILE, 180.0 if i >= len(head) + mid else 0.0)
+
+
+def grass(size=1400.0):
+    import ac_export
+    return ac_export.review_ground(True, size)
+
+
+def scene_1965(st, a):
+    for aid in ("aircraft_1966_jet_a", "aircraft_1953_turboprop_a"):
+        aircraft(st, aid)
+    for bid in ("terminal_1960_a", "tower_1960_a", "hangar_1960_a", "airport_windsock_a"):
+        building(st, bid)
+    for pid in ("airport_rwy_jet_end", "airport_rwy_jet_threshold", "airport_rwy_jet_tdz", "airport_rwy_jet_aim", "airport_rwy_jet_mid", "airport_rwy_jet_gap",
+                "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_taxi_tee", "airport_apron", "airport_apron_stand"):
+        piece(st, pid)
+    runway(st, "jet", 0.0, -220.0, 56)
+    # parallel taxiway at x = 48, linked to the runway at both ends of the apron
+    for y in range(-11, 9):
+        st.put("airport_taxi_straight", 48.0, y * TILE + 4.0)
+    for yl in (-12, 9):
+        y = yl * TILE + 4.0
+        st.put("airport_taxi_hold", 32.0, y, -90.0)
+        st.put("airport_taxi_straight", 40.0, y, 90.0)
+        st.put("airport_taxi_corner", 48.0, y, 180.0 if yl < 0 else -90.0)
+    # apron and stands between the taxiway and the terminal
+    for ix in range(7, 13):
+        for iy in range(-6, 6):
+            x, y = ix * TILE + 4.0, iy * TILE + 4.0
+            key = "airport_apron_stand" if ix == 11 and iy in (-5, -2, 1, 4) else "airport_apron"
+            st.put(key, x, y, 90.0 if key.endswith("stand") else 0.0)
+    st.put("terminal_1960_a", 112.0 + 6.5, 0.0, -90.0)
+    st.put("tower_1960_a", 112.0, -64.0, 0.0)
+    st.put("hangar_1960_a", 72.0, -80.0, 0.0)
+    st.put("airport_windsock_a", 30.0, 80.0, 35.0)
+    # aircraft: two at the stands (nose to the terminal), one taxiing, one lined up on the runway
+    st.put("aircraft_1966_jet_a", 92.0 - 16.0, -5 * TILE + 4.0, 90.0)
+    st.put("aircraft_1953_turboprop_a", 92.0 - 14.0, 1 * TILE + 4.0, 90.0)
+    st.put("aircraft_1966_jet_a", 48.0, 30.0, 180.0)
+    st.put("aircraft_1953_turboprop_a", 0.0, -100.0, 180.0)
+    return {"far": (60.0, -10.0, 0.0), "mid": (76.0, -30.0, 0.0), "near": (88.0, -38.0, 2.5), "dist": {"far": 700.0, "mid": 260.0}}
+
+
+def scene_1925(st, a):
+    for aid in ("aircraft_1922_biplane_a", "aircraft_1934_twin_a"):
+        aircraft(st, aid)
+    for bid in ("airport_shed_1920_a", "hangar_1920_a", "airport_windsock_a"):
+        building(st, bid)
+    for pid in ("airport_rwy_grass_threshold", "airport_rwy_grass_plain"):
+        piece(st, pid)
+    runway(st, "grass", 0.0, -192.0, 48)
+    st.put("airport_shed_1920_a", 34.0, -4.0, -90.0)
+    st.put("hangar_1920_a", 38.0, 18.0, -90.0)
+    st.put("airport_windsock_a", 24.0, -40.0, 25.0)
+    st.put("aircraft_1922_biplane_a", 22.0, 6.0, -70.0)
+    st.put("aircraft_1934_twin_a", 18.0, -18.0, -100.0)
+    st.put("aircraft_1922_biplane_a", 0.0, -150.0, 180.0)
+    return {"far": (20.0, -10.0, 0.0), "mid": (24.0, -2.0, 0.0), "near": (22.0, 4.0, 1.5), "dist": {"far": 420.0, "mid": 180.0}}
+
+
+def scene_2005(st, a):
+    for aid in ("aircraft_1994_widebody_a", "aircraft_1966_jet_a", "aircraft_2042_clean_a"):
+        aircraft(st, aid)
+    for bid in ("terminal_2000_a", "tower_2000_a", "hangar_2000_a"):
+        building(st, bid)
+    for pid in ("airport_rwy_jet_end", "airport_rwy_jet_threshold", "airport_rwy_jet_tdz", "airport_rwy_jet_aim", "airport_rwy_jet_mid", "airport_rwy_jet_gap",
+                "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_apron", "airport_apron_stand"):
+        piece(st, pid)
+    runway(st, "jet", 0.0, -260.0, 66)
+    for y in range(-14, 12):
+        st.put("airport_taxi_straight", 56.0, y * TILE + 4.0)
+    for yl in (-15, 12):
+        y = yl * TILE + 4.0
+        st.put("airport_taxi_hold", 32.0, y, -90.0)
+        st.put("airport_taxi_straight", 40.0, y, 90.0)
+        st.put("airport_taxi_straight", 48.0, y, 90.0)
+        st.put("airport_taxi_corner", 56.0, y, 180.0 if yl < 0 else -90.0)
+    for ix in range(8, 16):
+        for iy in range(-8, 8):
+            x, y = ix * TILE + 4.0, iy * TILE + 4.0
+            st.put("airport_apron", x, y)
+    st.put("terminal_2000_a", 148.0, 0.0, -90.0)
+    st.put("tower_2000_a", 140.0, -80.0, 0.0)
+    st.put("hangar_2000_a", 92.0, -100.0, 0.0)
+    st.put("aircraft_1994_widebody_a", 86.0, 15.0, 90.0)
+    st.put("aircraft_2042_clean_a", 96.0, -52.0, 90.0)
+    st.put("aircraft_1966_jet_a", 56.0, 40.0, 180.0)
+    st.put("aircraft_2042_clean_a", 0.0, -150.0, 180.0)
+    return {"far": (80.0, -10.0, 0.0), "mid": (96.0, 6.0, 0.0), "near": (108.0, 10.0, 4.0), "dist": {"far": 800.0, "mid": 320.0}}
+
+
+SCENES = {"1925": scene_1925, "1965": scene_1965, "2005": scene_2005}
+
+
+def main():
+    from ttd import wb
+    import surf
+    a = args()
+    sc = a.get("scene", "1965")
+    K.init()
+    import ac_export
+    s = ac_export.install_surfaces()
+    s.SURFACES.update(AK.SURFACES)
+    s.SURFACES.update(AB.SURFACES)
+    st = Stage()
+    targets = SCENES[sc](st, a)
+    surf.dress(True, True)
+    g = grass()
+    S = __import__("standards")
+    S.MATERIALS["m_air_livery"] = ((0.02, 0.05, 0.16), 0.36, 0.0)
+    S.MATERIALS["m_air_livery_fabric"] = ((0.18, 0.05, 0.035), 0.58, 0.0)
+    surf.dress(True, True)
+    ac_export.glass_opaque()
+    if not a.get("nowx"):          # the shared weathering layer as the game draws it (no masks here: the engine-computable part)
+        from weather import preview
+        for k, objs in st.lib.items():
+            cat = "aircraft" if k.startswith("aircraft_") else "airport"
+            for i, o in enumerate(objs):
+                if o.type != "MESH":
+                    continue
+                try:
+                    preview.apply(o, age=0.55 if cat == "airport" else 0.45, damp=0.3, soot=0.4, seed=i + len(k), category=cat,
+                                  world=k.startswith("airport_rwy") or k.startswith("airport_taxi") or k.startswith("airport_apron"))
+                except Exception as e:  # noqa: BLE001
+                    print("preview failed for", o.name, e)
+        ac_export.glass_opaque()
+    dist = targets.get("dist", {})
+    shots = {"far": (dist.get("far", 600.0), 135.0, 4.0, 40.0), "mid": (dist.get("mid", 250.0), 135.0, 2.8, 38.0), "near": (60.0, 85.0, 2.8, 28.0)}
+    print(f"stage {sc}: {len(st.placed)} objects placed, {sum(shapes.tri_count(o) for o in st.placed)} triangles")
+    for name in [n for n in a.get("shots", "far,mid,near").split(",") if n and n != "none"]:
+        wb.gamecam(st.placed, wb.out(f"stage_{sc}_{name}.jpg"), shot=shots[name], target=targets[name], samples=int(a.get("samples", 64)), ground=False,
+                   figure=False)
+
+
+if __name__ == "__main__":
+    main()

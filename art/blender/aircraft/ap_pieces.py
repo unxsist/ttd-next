@@ -85,15 +85,17 @@ def runway_piece(surface, role):
             # one yellow chevron per row, pointing toward the runway (+Y)
             h = wp / 2 - 1.0
             for sx in (1, -1):
-                for off in (0.0,):
-                    a = (sx * h, -T / 2 + 0.6 + off)
-                    b = (0.0, T / 2 - 1.4 + off)
-                    d = Vector((b[0] - a[0], b[1] - a[1], 0)).normalized()
-                    nrm = Vector((-d.y, d.x, 0)) * 0.45
-                    q = [(a[0] - nrm.x, a[1] - nrm.y), (b[0] - nrm.x, b[1] - nrm.y), (b[0] + nrm.x, b[1] + nrm.y), (a[0] + nrm.x, a[1] + nrm.y)]
-                    if sx < 0:
-                        q = q[::-1]
-                    yellow.append(q)
+                a = Vector((sx * h, -T / 2 + 0.6, 0))
+                b = Vector((0.0, T / 2 - 1.4, 0))
+                d = (b - a).normalized()
+                nrm = Vector((-d.y, d.x, 0)) * 0.45
+                lo, hi = a - nrm, a + nrm
+                elo = lo + d * (-lo.x / d.x)            # both edges clipped at the centre line: a clean mitre
+                ehi = hi + d * (-hi.x / d.x)
+                q = [(lo.x, lo.y), (elo.x, elo.y), (ehi.x, ehi.y), (hi.x, hi.y)]
+                if sx < 0:
+                    q = q[::-1]
+                yellow.append(q)
         if lights:
             for sx, side in ((1, "r"), (-1, "l")):
                 x = sx * (wp / 2 + 0.6)
@@ -171,6 +173,8 @@ def story_piece(ob, kind, role=None, W=8.0):
         story.mark(ob, P.tyre_rubber(W, 0.75 if role == "tdz" else 0.55), (0.22, 0.21, 0.20))
     if kind == "runway" and role in ("mid", "gap", "threshold"):
         story.mark(ob, P.tyre_rubber(W, 0.18), (0.30, 0.29, 0.28))
+    if kind == "runway" and "grass" not in ob.name:
+        story.mark(ob, P.scuffs(0.22, 3.0, 0.61, "grunge_blotch"), (0.62, 0.60, 0.57))
     if kind == "runway" and role == "end":
         story.mark(ob, P.scuffs(0.35, 8.0, 0.3, "grunge_blotch"), (0.55, 0.52, 0.48))
     if kind == "taxi":
@@ -268,10 +272,11 @@ def review(rows, a):
             objs.append(d)
     import ac_export
     g = ac_export.review_ground(True)
-    for shot, tgt in (("far", (20.0, -30.0, 0.0)), ("near", (40.0, -44.0, 0.0)), ((60.0, 85.0, 2.8, 30.0), (-4.0, -40.0, 0.0))):
+    for shot, tgt in (("far", (20.0, -20.0, 0.0)), ("near", (40.0, -44.0, 0.0)), ((110.0, 135.0, 2.8, 36.0), (-4.0, -30.0, 0.0))):
         name = shot if isinstance(shot, str) else "mid"
         wb.gamecam(objs, wb.out(f"airport_runways_{name}.jpg"), shot=shot if not isinstance(shot, str) or shot != "far" else (260.0, 135.0, 2.0, 40.0),
                    target=tgt, samples=int(a.get("samples", 48)), ground=False)
 
 
-main()
+if __name__ == "__main__":
+    main()

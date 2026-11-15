@@ -29,7 +29,7 @@ SPECS = {
     "doped_fabric": (A.format("doped_fabric"), 0.5, 0.30, (0.60, 0.08, 0.05), "Doped linen of the 1920s aircraft"),
     "runway_concrete": (A.format("runway_concrete"), 8.0, 0.35, (0.80, 0.10, 0.05), "Runway concrete, 4 m slabs, joints at 2 and 6 m"),
     "apron_concrete_stained": (A.format("apron_concrete_stained"), 8.0, 0.35, (0.78, 0.10, 0.05), "Apron concrete with oil stains, 4 m slabs, joints at 2 and 6 m"),
-    "paint_marking_worn": (A.format("paint_marking_worn"), 1.0, 0.25, (0.70, 0.10, 0.05), "Worn traffic paint on concrete: gain under marking slots"),
+    "paint_marking_worn": (A.format("paint_marking_worn"), 3.0, 0.25, (0.70, 0.10, 0.05), "Worn traffic paint on concrete: gain under marking slots"),
     "corrugated_steel_weathered": (A.format("corrugated_steel_weathered"), 2.0, 0.9, (0.45, 0.12, 0.05), "Corrugated galvanised hangar sheet, corrugations vertical"),
     "runway_asphalt": (A.format("runway_asphalt"), 4.0, 0.35, (0.82, 0.08, 0.05), "Grooved runway asphalt"),
     "taxiway_asphalt": (A.format("taxiway_asphalt"), 4.0, 0.35, (0.82, 0.08, 0.05), "Taxiway asphalt"),

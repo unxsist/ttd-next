@@ -875,10 +875,10 @@ def clean_2042(aid="aircraft_2042_clean_a"):
         B.anchors[f"engine_{1 if side < 0 else 2}"] = (c.x, c.y + 4.0, c.z)
         B.engines.append((c, 0.72, "open_rotor"))
         ex.append((tuple(c), 0.5, c.y + 4.0))
-    prop_pair(B, aid, piv_f, 1.85, 10, 0.32, slot="m_air_prop", tip_slot="m_air_prop", spinner=(0.72, 0.01), rpm=900, name="rotor_fwd", pitch=34.0, twist=-22.0,
-              t_root=0.22, scimitar=0.45, root=0.74)
-    prop_pair(B, aid, piv_a, 1.7, 8, 0.3, slot="m_air_prop", tip_slot="m_air_prop", spinner=(0.72, 0.01), rpm=900, name="rotor_aft", pitch=32.0, twist=-20.0,
-              t_root=0.22, scimitar=-0.35, root=0.74)
+    prop_pair(B, aid, piv_f, 1.85, 10, 0.44, slot="m_air_paint_grey", tip_slot="m_air_paint_grey", spinner=(0.72, 0.01), rpm=900, name="rotor_fwd", pitch=26.0,
+              twist=-18.0, t_root=0.18, scimitar=0.55, root=0.74)
+    prop_pair(B, aid, piv_a, 1.7, 8, 0.4, slot="m_air_paint_grey", tip_slot="m_air_paint_grey", spinner=(0.72, 0.01), rpm=900, name="rotor_aft", pitch=24.0,
+              twist=-16.0, t_root=0.18, scimitar=-0.45, root=0.74)
     for mid, (objs, pv, e) in B.parts.items():
         if "rotor_aft" in mid and e.get("kind") == "rotor":
             e["spin"] = -1

@@ -77,4 +77,5 @@ def main():
         print(f"{aid}: done in {time.time() - t0:.0f} s")
 
 
-main()
+if __name__ == "__main__":
+    main()

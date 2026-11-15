@@ -237,7 +237,25 @@ def finish(B, body, parts, a):
         wb.export_asset(body, B.id, CATEGORY, length=B.info["length"], parts=entries, anchors=B.anchors, ground=False, notes=notes, extra=info,
                         vertex_color="ACTIVE")
     surf.dress(True, True)
+    glass_opaque()
     return entries
+
+
+def glass_opaque():
+    """Review renders: cabin and cockpit glass as the game draws it (opaque, dark, glossy), not see-through."""
+    for name in ("glass_cabin", "glass_cockpit", "glass_window", "glass_tower"):
+        m = bpy.data.materials.get(name)
+        if not m or not m.use_nodes:
+            continue
+        b = m.node_tree.nodes.get("Principled BSDF")
+        if b:
+            b.inputs["Alpha"].default_value = 1.0
+            b.inputs["Roughness"].default_value = 0.06
+            b.inputs["Metallic"].default_value = 0.0
+        try:
+            m.surface_render_method = "DITHERED"
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
@@ -253,6 +271,7 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
         S.MATERIALS["m_air_livery"] = (tint, 0.36, 0.0)
         import surf
         surf.dress(True, True)
+        glass_opaque()
     objs = [body] + [o for o, _, e in parts.values() if o and e.get("kind") != "rotor_disc"]
     for _, _, e in parts.values():
         if "_review_copy" in e and e.get("kind") != "rotor_disc":
@@ -284,13 +303,13 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
     return out
 
 
-def review_ground(grass=False):
+def review_ground(grass=False, size=600.0):
     """A 600 m plane of apron concrete (or airfield grass) from this area's texture library, 4 m slabs on the grid."""
     name = "grass_airfield" if grass else "apron_concrete_stained"
     d = os.path.join(TEX, "aircraft", name)
     if not os.path.exists(os.path.join(d, "albedo.png")):
         d = os.path.join(TEX, "world", "pasture")
-    bpy.ops.mesh.primitive_plane_add(size=600.0, location=(0, 0, -0.005))
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, -0.005))
     g = bpy.context.active_object
     g.name = "_ac_ground"
     m = bpy.data.materials.new("_ac_ground")

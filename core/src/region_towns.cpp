@@ -91,7 +91,7 @@ void Gen::build_places() {
         return -1;
     };
     const int church = ct.find_object("church_a"), inn = ct.find_object("inn_a"), school = ct.find_object("school_a"), smithy = ct.find_object("smithy_a");
-    int houses = 0, people_all = 0, streets_all = 0, plans_all = 0;
+    int houses = 0, people_all = 0, streets_all = 0, plans_all = 0, station_sites = 0;
     std::vector<int> fail_count(256, 0);
     // The biggest first: a village does not take a city's land.
     std::vector<std::size_t> order(places.size());
@@ -217,6 +217,57 @@ void Gen::build_places() {
                     x = nx;
                     y = ny;
                 }
+            }
+            // The station site: a free strip beside the middle, on the high street's heading (so a station lines up with
+            // the town), nearest the middle that free level land allows: a paved forecourt on the town's side and a
+            // short street from it; nothing is built on it. A city's is 22 tiles long, a town's 18, a village's 12.
+            if (p.rank <= 2 && year >= 1830) {
+                const i32 L = p.rank == 0 ? 22 : p.rank == 1 ? 18 : 12, Wd = p.rank <= 1 ? 3 : 2;
+                bool done_site = false;
+                for (i32 off = max_of<i32>(3, R / 6); off <= max_of<i32>(6, R / 2) && !done_site; ++off)
+                    for (int side = -1; side <= 1 && !done_site; side += 2)
+                        for (i32 sh = 0; sh <= L && !done_site; sh += 2)
+                            for (int sgn = -1; sgn <= 1 && !done_site; sgn += 2) {
+                                // The strip: along the high street (ns: along y), `off` tiles to one side of it.
+                                const i32 ax0 = ns ? mx + side * off : mx - L / 2 + sgn * sh, ay0 = ns ? my - L / 2 + sgn * sh : my + side * off;
+                                const i32 sw = ns ? Wd : L, shh = ns ? L : Wd;
+                                const i32 x0 = side < 0 && ns ? ax0 - Wd + 1 : ax0, y0 = side < 0 && !ns ? ay0 - Wd + 1 : ay0;
+                                bool ok = true;
+                                for (i32 j = y0 - 1; j <= y0 + shh && ok; ++j)
+                                    for (i32 i = x0 - 1; i <= x0 + sw && ok; ++i) {
+                                        const bool inner = i >= x0 && i < x0 + sw && j >= y0 && j < y0 + shh;
+                                        if (!g.in(i, j) || !in_map(i, j)) { ok = false; break; }
+                                        if (inner && (!free_at(i, j) || cm.tile_high(i, j) - cm.tile_low(i, j) > 1 || (mark[ti(i, j)] & kMarkWater) != 0)) ok = false;
+                                    }
+                                if (!ok) continue;
+                                // The forecourt: the long row nearest the high street.
+                                for (i32 j = y0; j < y0 + shh; ++j)
+                                    for (i32 i = x0; i < x0 + sw; ++i) {
+                                        const bool fore = ns ? (side > 0 ? i == x0 : i == x0 + sw - 1) : (side > 0 ? j == y0 : j == y0 + shh - 1);
+                                        g.st[g.at(i, j)] = 2;
+                                        mark[ti(i, j)] |= kMarkTown | kMarkKeep;
+                                        Tile& t = m.tile(i, j);
+                                        t.ground = static_cast<u8>(fore ? Ground::Paving : Ground::Gravel);
+                                        t.forest_density = 0;
+                                    }
+                                // A street from the forecourt's middle toward the high street.
+                                i32 fx = ns ? (side > 0 ? x0 - 1 : x0 + sw) : x0 + sw / 2, fy = ns ? y0 + shh / 2 : (side > 0 ? y0 - 1 : y0 + shh);
+                                const i32 stx = ns ? -side : 0, sty_ = ns ? 0 : -side;
+                                for (i32 k = 0; k < off + 2; ++k) {
+                                    if (is_street(fx, fy)) break;
+                                    if (!streetable(fx, fy)) break;
+                                    set_street(fx, fy);
+                                    if (is_street(fx + stx, fy + sty_)) {
+                                        join(fx, fy, fx + stx, fy + sty_);
+                                        break;
+                                    }
+                                    if (streetable(fx + stx, fy + sty_)) join(fx, fy, fx + stx, fy + sty_);
+                                    fx += stx;
+                                    fy += sty_;
+                                }
+                                ++station_sites;
+                                done_site = true;
+                            }
             }
             if (p.rank == 2) { // the village green: grass beside the street, a few trees round it, sometimes a pond
                 const int side = (h3(p.x, p.y, 111) & 1) != 0 ? 1 : -1;
@@ -1239,7 +1290,7 @@ void Gen::build_places() {
         }
     }
     char buf[160];
-    std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d", places.size(), houses, people_all, streets_all, plans_all);
+    std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d, station sites %d", places.size(), houses, people_all, streets_all, plans_all, station_sites);
     note(buf);
     for (int e = 0; e < 256; ++e)
         if (fail_count[static_cast<std::size_t>(e)] > 0) {

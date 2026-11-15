@@ -42,6 +42,7 @@ MATS = {
     "m_air_alu": (srgb(178, 180, 182), 0.30, 1.0),            # bare aluminium skin, dulled
     "m_air_alu_dull": (srgb(150, 150, 148), 0.46, 1.0),       # cowlings, unpolished panels
     "m_air_livery_fabric": (srgb(232, 230, 222), 0.58, 0.0),  # the company colour on doped fabric: near white, the engine tints it
+    "m_air_emblem": (srgb(226, 224, 218), 0.40, 0.0),         # fin emblems: plain paint (the aged-film photograph streaks across them)
     "m_air_composite": (srgb(214, 216, 214), 0.42, 0.0),      # 2040s painted composite
     "m_air_fabric": (srgb(196, 186, 160), 0.62, 0.0),         # doped linen, silver-cream aged
     "m_air_fabric_tape": (srgb(182, 172, 146), 0.60, 0.0),    # rib tapes, a shade darker
@@ -1284,7 +1285,7 @@ def company_title(fus, era, y0, y1, z0, h, seed=1, slot="m_air_livery"):
     return fus_titles(fus, y0, y1, z0, h, slot=slot, seed=seed, text=COMPANY[era])
 
 
-def company_emblem(fin, era, s0, s1, xc0, xc1, slot="m_air_paint"):
+def company_emblem(fin, era, s0, s1, xc0, xc1, slot="m_air_emblem"):
     m = _logo(era, "emblem")
     if m is None:
         return []

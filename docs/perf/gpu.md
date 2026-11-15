@@ -144,8 +144,39 @@ Peak video memory 7.8 to 8.4 GB (card 12.6 GB with everything else), commit 15.3
   under the FreeSync floor (48 Hz) come almost all from there (`perf-cpu`).
 - The GPU's own spikes: p99 19.5 ms and single frames of 30 ms at cuts and fast zooms (streaming, Lumen's surface cache
   catching up). The governor reacts after two frames over; a cut is one frame. Next: those spikes, then the base pass.
-- This build logs the governor's resolution as 100 % throughout (the logging fix 791fc81d came after it), so the
+- This build logs the governor's resolution as 100 % throughout (the logging fix earlier came after it), so the
   "GPU, gov" column is the evidence that it acts: it only differs where the GPU was over budget (zooming).
+
+## Where the GPU goes now (ProfileGPU on the busy 1965 region, Development, new Ultra)
+
+`tools/perf/gate.sh ... --profilegpu` and `tools/perf/profilegpu.py`. A frame of 13 to 15 ms:
+
+| Pass | 140 m | 900 m | fully out | What it is |
+|---|---|---|---|---|
+| BasePass | 3.3 | 3.9 | **6.7** | 13 to 44 draws, 0.04 to 0.3 M triangles: **the ground's shader** (M_Terrain), per pixel |
+| RenderDeferredLighting | 3.1 | 3.0 | 2.1 | Lumen's light and the sun |
+| PostProcessing | 1.6 | 1.6 | 1.7 | TSR, depth of field, tonemap |
+| LumenSceneUpdate | 1.9 (300 card captures, after the cut) | 0.1 | | the surface cache catching up |
+| ShadowDepths | 0.9 | 0.8 | 0.8 | virtual shadow maps |
+| SingleLayerWater + prepass | 0.9 | 0.8 | 0.9 | 3.15 M triangles: every water cell of the region at 16 m |
+| Nanite::VisBuffer | 0.4 | 0.9 | | |
+
+- The ground's shader is the biggest single cost, and it grows as the camera rises. `colour` (its owner) wrote a level
+  of detail by metres per pixel (pass5/colour earlier), being measured now, and a build option for variable-rate
+  shading on it.
+- The sea and rivers are drawn as 1.5 M quads of 16 m. Merging the open water into large quads would save most of
+  their 0.9 ms (a job for whoever owns `AWbTerrain::BuildWater`; noted, not started).
+
+## A/B 3 (busy 1965): Lumen at High instead of Epic, card captures
+
+| Variant | close | default | out | zooming |
+|---|---|---|---|---|
+| Ultra (Lumen Epic, 300 card captures a frame), mean of two rounds | 15.7 | 15.8 | 16.0 | 16.5 |
+| Lumen at High (sg.GlobalIlluminationQuality 2) | 14.0 | 13.6 | 14.7 | 15.6 |
+| 100 card captures a frame | 14.5 | 15.6 | 16.3 | 16.8 |
+| both | 12.9 | 14.5 | 14.6 | 15.5 |
+
+Lumen at High saves 1 to 2 ms: a candidate for the High preset (stills first). Fewer card captures change nothing measurable.
 
 ## Next
 

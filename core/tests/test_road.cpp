@@ -1251,3 +1251,22 @@ WB_TEST(the_road_authority_lays_a_planned_motorway_when_its_year_comes) {
     WB_MUST(w, cmd::plan_motorway(1960, -1, {{20 * 8000, 10 * 8000 + 4000}, {60 * 8000, 10 * 8000 + 4000}}));
     WB_EXPECT(w.motorway_plans.back().state == 1 && road_is_motorway(w.map.tile(40, 10).road));
 }
+
+WB_TEST(a_road_is_upgraded_in_place_along_a_drag) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    // The street between the towns (row kRow) becomes a main road between x 20 and 50, a town's road staying the town's.
+    const Command up = tool::road_upgrade_along(w.map, tool::Node{40, 2 * kRow + 1}, tool::Node{100, 2 * kRow + 1}, kRoadMain);
+    const Plan p = expect_plan_ok(w, up, "upgrade");
+    std::printf("  upgrade: %zu tiles, %lld\n", p.items.size(), static_cast<long long>(p.cost));
+    WB_EXPECT(p.items.size() >= 29u && p.cost > 0);
+    WB_MUST(w, up);
+    WB_EXPECT_EQ(road_class(w.map.tile(30, kRow).road), kRoadMain);
+    WB_EXPECT_EQ(road_class(w.map.tile(55, kRow).road), kRoadStreet);
+    // Nothing to do over a main road already.
+    const Command again = tool::road_upgrade_along(w.map, tool::Node{40, 2 * kRow + 1}, tool::Node{100, 2 * kRow + 1}, kRoadMain);
+    std::vector<RoadItem> its;
+    road_items_of(again, its);
+    WB_EXPECT(its.empty());
+}

@@ -2815,7 +2815,7 @@ void road_lane_at(const Map&, const Terrain*, const RoadStep&, double along_mm, 
 | `tool::drag_road(map, ax, ay, bx, by, opt)` | The old tile-to-tile form, kept as it was (axes, one right-angled corner) for the old tool and the autopilot; the road tool should move to the node form. |
 | `tool::road_dogleg`, `tool::fit_road_curves`, `tool::road_route_items` (`RoadRoute`: a start node and a heading per piece) | The parts of the node drag, for tools and the generator that find their own way: a route in headings, the curves fitted to its bends (the staircases put into the route), its tiles and arms. |
 | `tool::road_polyline(map, pts_mm, opt)` | For the generator. Any polyline is snapped to 8-heading legs with curves at the bends (`opt.curve_radius_m`), one command. Free while a map is made. |
-| `tool::road_upgrade_along(map, from, to, cls, gen)` | `SetRoadClass` (69). Every road tile of the drag's route becomes `cls` (and a motorway's generation). It pays the difference per arm and gives a fifth back on going down. A town's road may be raised but not lowered. Plan items `PlanWhat::Road` with `Keep` where nothing changes. |
+| `tool::road_upgrade_along(map, from, to, cls)` (on main) | A `BuildRoad` over the road already there along the dogleg from node to node. Every tile with the road's piece becomes `cls` (street, main road, arterial, or motorway where the shape allows: no junctions, its corridor free). It pays the difference per arm; a town's road stays the town's. Only raising (taking back is not there yet). |
 | `cmd::build_road(items, cls, surface, curves)` | `BuildRoad` (60). Curves follow the items in the ext (a0 count), as `lay_track` does. |
 | `cmd::build_road_bridge(...)`, `cmd::build_interchange(...)` | 24.5, 24.6 (numbers 70, 71) |
 

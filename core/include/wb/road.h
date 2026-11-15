@@ -276,6 +276,11 @@ Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt
 // eight headings and a run in a neighbouring one, and big curves are fitted at its 45 degree bends. One
 // BuildRoad command (free while a map is being made). `reached`: where it really ends.
 Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& points_mm, const RoadDragOptions& opt = {}, Node* reached = nullptr);
+// Upgrade the road along a drag in place (docs/mechanics/14 8.6): every tile of the dogleg from `from` to `to`
+// that has the road's piece there becomes class `cls` (a street, a main road, an arterial, a motorway where the
+// shape allows), paying the difference; a town's road stays the town's. A BuildRoad command over road already
+// there (its plan: an item a tile, Keep where nothing changes).
+Command road_upgrade_along(const Map& map, Node from, Node to, i32 cls);
 // The nodes of a road route: the start node and a heading (0 N .. 7 NW) per piece. For tools and the generator.
 struct RoadRoute {
     i32 hx = 0, hy = 0;

@@ -271,8 +271,8 @@ void road_geo_save_block(const World& w, std::vector<u8>& out) {
             o.put_u8(st.lane);
             o.put_u16(st.bridge);
         }
-        o.put_u32(static_cast<u32>(v.far.size()));
-        for (const u64 f : v.far) o.put_u64(f);
+        o.put_u32(static_cast<u32>(v.later.size()));
+        for (const u64 f : v.later) o.put_u64(f);
         o.put_i64(v.kerb_odo);
         o.put_u8(v.mlane);
         o.put_u8(v.mlane_from);
@@ -357,8 +357,8 @@ bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
             st.bridge = r.get_u16();
             if (st.bridge > w.map.road_bridges.size()) return false;
         }
-        v->far.resize(r.get_count(8));
-        for (u64& f : v->far) f = r.get_u64();
+        v->later.resize(r.get_count(8));
+        for (u64& f : v->later) f = r.get_u64();
         v->kerb_odo = r.get_i64();
         v->mlane = r.get_u8();
         v->mlane_from = r.get_u8();

@@ -732,7 +732,7 @@ bool goal_reachable(const World& w, u32 from, const Goal& g) {
     return false;
 }
 
-// ---- A long way kept short: the steps far ahead packed (RoadVehicle::far) ------------------------------
+// ---- A long way kept short: the steps far ahead packed (RoadVehicle::later) ------------------------------
 constexpr u32 kWindowSteps = 128; // steps ahead of the front kept whole
 u64 pack_step(const RoadStep& s) {
     return static_cast<u64>(s.tile) | (static_cast<u64>(s.entry & 3u) << 32) | (static_cast<u64>(s.exit & 3u) << 34) | (static_cast<u64>(s.move & 7u) << 36) |
@@ -772,19 +772,19 @@ void pack_far(RoadVehicle& v) {
     const std::size_t keep = static_cast<std::size_t>(v.head_idx) + kWindowSteps;
     if (v.path.size() <= keep) return;
     std::vector<u64> more;
-    more.reserve(v.path.size() - keep + v.far.size());
+    more.reserve(v.path.size() - keep + v.later.size());
     for (std::size_t k = keep; k < v.path.size(); ++k) more.push_back(pack_step(v.path[k]));
-    more.insert(more.end(), v.far.begin(), v.far.end());
-    v.far = std::move(more);
+    more.insert(more.end(), v.later.begin(), v.later.end());
+    v.later = std::move(more);
     v.path.resize(keep);
 }
 // Takes the next steps of the far part into the path when the front gets within half the window of its end.
 void unpack_near(const World& w, RoadVehicle& v) {
-    if (v.far.empty() || v.path.size() > static_cast<std::size_t>(v.head_idx) + kWindowSteps / 2) return;
-    const std::size_t n = min_of<std::size_t>(v.far.size(), kWindowSteps / 2);
+    if (v.later.empty() || v.path.size() > static_cast<std::size_t>(v.head_idx) + kWindowSteps / 2) return;
+    const std::size_t n = min_of<std::size_t>(v.later.size(), kWindowSteps / 2);
     const std::size_t was = v.path.size();
-    for (std::size_t k = 0; k < n; ++k) v.path.push_back(unpack_step(w, v.far[k]));
-    v.far.erase(v.far.begin(), v.far.begin() + static_cast<std::ptrdiff_t>(n));
+    for (std::size_t k = 0; k < n; ++k) v.path.push_back(unpack_step(w, v.later[k]));
+    v.later.erase(v.later.begin(), v.later.begin() + static_cast<std::ptrdiff_t>(n));
     road_fill_geometry(w.map, v.path, was > 0 ? was - 1 : 0, v.path.size()); // the old last step's exit too
     if (v.goal_idx != kNoId && v.goal_idx < v.path.size()) { // its stop has come into the window
         const RoadStep& gs = v.path[v.goal_idx];
@@ -802,7 +802,7 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
         return false;
     }
     v.path.resize(v.head_idx + 1);
-    v.far.clear();
+    v.later.clear();
     v.goal_idx = kNoId;
     Goal g;
     if (!current_goal(w, v, g)) {
@@ -832,9 +832,9 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
     // The far part of a long way packed; the lanes' lengths of what is kept, the head's exit too.
     const bool on_piece_goal = road_step_on_piece(v.path[stop_step]);
     pack_far(v);
-    road_fill_geometry(w.map, v.path, v.head_idx, v.path.size() + (v.far.empty() ? 0u : 0u));
-    if (!v.far.empty() && !v.path.empty()) { // the kept part's last step: its exit kink needs the next one
-        RoadStep next = unpack_step(w, v.far.front());
+    road_fill_geometry(w.map, v.path, v.head_idx, v.path.size() + (v.later.empty() ? 0u : 0u));
+    if (!v.later.empty() && !v.path.empty()) { // the kept part's last step: its exit kink needs the next one
+        RoadStep next = unpack_step(w, v.later.front());
         road_fill_step(w.map, v.path.size() > 1 ? &v.path[v.path.size() - 2] : nullptr, v.path.back(), &next);
     }
     if (v.head_off > v.path[v.head_idx].len) v.head_off = v.path[v.head_idx].len;
@@ -1152,7 +1152,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
         if (v.goal_idx == k) hard = min_of<i64>(hard, dist + v.goal_off - from);
         dist += s.len - from;
     }
-    if ((v.goal_idx == kNoId || v.goal_idx >= v.path.size()) && v.far.empty()) hard = min_of(hard, dist); // the end of what it has planned
+    if ((v.goal_idx == kNoId || v.goal_idx >= v.path.size()) && v.later.empty()) hard = min_of(hard, dist); // the end of what it has planned
     u32 who = kNoId;
     i32 lead_q = 0;
     const i32 ob = obstacle_ahead(w.map, v, slot, occ, &who, &lead_q);
@@ -1318,10 +1318,10 @@ void road_vehicles_on_road_change(World& w, bool only_added) {
         if (v.state == RoadState::InDepot || v.at_stop) continue;
         bool cut = false;
         for (u32 k = v.head_idx + 1; k < v.path.size() && !cut; ++k) cut = !step_valid(w, v.path[k]);
-        for (std::size_t k = 0; k < v.far.size() && !cut; ++k) cut = !step_valid(w, unpack_step(w, v.far[k]));
+        for (std::size_t k = 0; k < v.later.size() && !cut; ++k) cut = !step_valid(w, unpack_step(w, v.later[k]));
         if (cut) {
             v.path.resize(v.head_idx + 1);
-            v.far.clear();
+            v.later.clear();
             v.goal_idx = kNoId;
             v.retry_in = 0;
         }

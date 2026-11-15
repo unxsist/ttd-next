@@ -34,7 +34,7 @@ constexpr i32 kRoadMinGapMm = 1500; // between bumpers
 // Fixed lengths by RoadMove: on a piece the step's own (road_fill_geometry); turning round and a bay's
 // manoeuvre are a three-point turn (in, forward right, back, forward right, out: 4 m + pi * kTurnRadiusMm).
 constexpr i32 kTurnRadiusMm = 5121;
-constexpr u16 kMoveLenMm[7] = {8000, 5657, 5657, 20088, 20088, 4000, 4000};
+constexpr u16 kMoveLenMm[8] = {8000, 5657, 5657, 20088, 20088, 4000, 4000, 0}; // a link: its own
 constexpr i32 kBayStandMm = 8544; // where a vehicle stands in a bay: the end of the forward turn
 // RoadMove for coming in by edge `entry` and leaving by `exit` (equal: turning round).
 constexpr u8 road_move_of(u8 entry, u8 exit) {
@@ -48,7 +48,7 @@ constexpr i32 road_speed_mm_s(u16 road) {
     if (road_class(road) >= kRoadArterial && s >= kSurfaceTarmac) return 30556; // 110 km/h
     return s == kSurfaceEarth ? 8333 : (s <= kSurfaceSetts ? 13889 : (s == kSurfaceTarmac ? 22222 : 27778)); // 30, 50, 80, 100
 }
-constexpr i32 kMoveSpeedMmS[7] = {0, 4167, 5556, 2222, 2222, 4167, 4167}; // 0: the road's
+constexpr i32 kMoveSpeedMmS[8] = {0, 4167, 5556, 2222, 2222, 4167, 4167, 19444}; // 0: the road's; a slip-road link 70 km/h
 // The surface a new road of this class gets in a calendar year (docs/mechanics/14 7.1).
 constexpr u8 road_era_surface(i32 cls, i32 year) {
     if (cls >= kRoadMotorway) return year < 1985 ? 0 : (year < 2015 ? 1 : (year < 2040 ? 2 : 3)); // a motorway's generation
@@ -131,6 +131,10 @@ inline i32 road_bridge_z_mm(const RoadBridge& b, i32 s_mm) {
 // The bridge that leaves node (hx, hy) in heading `heading` (from its A, or from its B going back), its index and
 // whether that is its B end; -1 none.
 i32 road_bridge_from(const Map& map, i32 hx, i32 hy, u32 heading, bool* from_b = nullptr);
+// The slip-road link leaving node (hx, hy) in heading `heading`, or -1.
+i32 road_link_from(const Map& map, i32 hx, i32 hy, u32 heading);
+// A link's integer length along its lane (the simulation's), from its ends and lane offsets.
+i32 road_link_len_mm(const RoadLink& l);
 // Whether node (hx, hy) is the end of any road bridge.
 bool road_bridge_end_at(const Map& map, i32 hx, i32 hy);
 
@@ -158,6 +162,7 @@ constexpr i32 motorway_lane_offset_mm(i32 gen, i32 lane) {
 constexpr u16 kLaneChangeTicks = 90;      // a change of lane takes 3 s
 // A step's motorway generation, or -1 when it is not on a motorway (a bridge of one counts).
 inline i32 road_step_motorway(const Map& map, const RoadStep& s) {
+    if (s.move == kMoveLink) return -1;
     if (s.bridge != 0) {
         if (s.bridge > map.road_bridges.size()) return -1;
         const u16 r = map.road_bridges[s.bridge - 1u].road;
@@ -237,6 +242,9 @@ inline Command plan_motorway(i32 opens, i32 gen, const std::vector<std::pair<i32
     }
     return c;
 }
+// A diamond interchange where a road crosses a motorway (docs/core/api.md 24.6): (hx, hy) the motorway's centre-line node
+// at the crossing road's tile column (or row), `heading` the motorway's (0, 2, 4, 6), `slip_cls` the slip roads' class.
+inline Command build_interchange(i32 hx, i32 hy, i32 heading, i32 slip_cls = -1) { return make(CmdType::BuildInterchange, hx, hy, heading, slip_cls); }
 inline Command build_road_stop(i32 x, i32 y, i32 kind, i32 rot, i32 station = -1) { return make(CmdType::BuildRoadStop, x, y, kind, rot, station); }
 inline Command remove_road_stop(i32 x, i32 y) { return make(CmdType::RemoveRoadStop, x, y); }
 inline Command build_road_depot(i32 x, i32 y, i32 door) { return make(CmdType::BuildRoadDepot, x, y, door); }

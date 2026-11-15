@@ -1,4 +1,5 @@
 #include "WbCamera.h"
+#include "WbProfile.h"
 #include "WbBuild.h"
 #include "WbCommon.h"
 #include "WbSky.h"
@@ -202,6 +203,7 @@ void AWbCameraPawn::ClampTarget()
 void AWbCameraPawn::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Camera);
 	// Following: whoever was given to SetFollow says where the subject is this frame.
 	FVector Subject;
 	if (Follow && Follow(Subject))

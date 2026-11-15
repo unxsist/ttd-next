@@ -255,9 +255,31 @@ void FWbLand::RebuildMasks()
 	const int32 Smooth = FMath::RoundToInt32(FWbTune::Get().F(TEXT("land.shore_smooth_cells"), 2.0f));
 	if (Smooth > 0)
 	{
+		TArray<float> Raw = ShoreSD;
 		BoxBlur(ShoreSD, N, Smooth);
 		BoxBlur(ShoreSD, N, Smooth);
 		BoxBlur(ShoreSD, N, Smooth);
+		// vehicles-engine (quality pass): water one tile wide (a dug canal, a lock's cut, a brook) blurred away to "dry":
+		// the land was not carved and the water's sheet lay under the ground (the dry canal of v0.4). In narrow water (no
+		// point within a tile more than 4.5 m from its bank) a water cell keeps at least 0.6 of its own depth; wider
+		// water keeps its blurred, rounded shore.
+		const int32 Reach = FMath::Max(1, FMath::CeilToInt32(8.0 / DetailCell));
+		const float Narrow = 4.5f / float(DetailCell) + 0.5f;   // in cells of ToLand
+		for (int32 K = 0; K < N * N; ++K)
+		{
+			if (!Wet[K] || ShoreSD[K] <= Raw[K] * 0.6f) { continue; }
+			const int32 I = K % N, J = K / N;
+			bool bWide = false;
+			for (int32 DJ = -Reach; DJ <= Reach && !bWide; ++DJ)
+			for (int32 DI = -Reach; DI <= Reach; ++DI)
+			{
+				const int32 I2 = I + DI, J2 = J + DJ;
+				if (I2 < 0 || J2 < 0 || I2 >= N || J2 >= N) { continue; }
+				const int32 K2 = J2 * N + I2;
+				if (Wet[K2] && ToLand[K2] > Narrow) { bWide = true; break; }
+			}
+			if (!bWide) { ShoreSD[K] = Raw[K] * 0.6f; }
+		}
 	}
 
 	// Every cell learns the surface height of its nearest water: a flood from the water tiles.

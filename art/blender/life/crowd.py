@@ -31,7 +31,8 @@ def era_ids(era):
         return [i for i in BASE if os.path.exists(os.path.join(PB.EXPORT, i + ".json"))]
     out = []
     for f in sorted(os.listdir(PB.EXPORT)):
-        if f.startswith(f"person_{era}_") and f.endswith(".json") and "_seated_" not in f and "_lod" not in f:
+        pool = f[len(f"person_{era}_"):-5].rsplit("_", 1)[0] if f.startswith(f"person_{era}_") else ""
+        if f.endswith(".json") and pool in ("man", "woman", "girl", "boy", "traveller_m", "traveller_f") and not f.endswith("_p.json"):
             out.append(f[:-5])
     return out
 

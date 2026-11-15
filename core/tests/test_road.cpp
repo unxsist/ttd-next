@@ -1270,3 +1270,55 @@ WB_TEST(a_road_is_upgraded_in_place_along_a_drag) {
     road_items_of(again, its);
     WB_EXPECT(its.empty());
 }
+
+WB_TEST(a_diamond_interchange_takes_buses_on_and_off_a_motorway) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 200, 72, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 50000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(1970, 100));
+    tool::RoadDragOptions mo;
+    mo.cls = kRoadMotorway;
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{20, 61}, tool::Node{360, 61}, mo)); // row 30, tiles 10..179
+    tool::RoadDragOptions art;
+    art.cls = kRoadArterial;
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{360, 61}, tool::Node{392, 61}, art)); // on east to tile 195
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{201, 4}, tool::Node{201, 138}, tool::RoadDragOptions{})); // column 100, over the motorway
+    const Command ic = cmd::build_interchange(200, 61, 2);
+    const Plan ip = w.plan(ic);
+    if (!ip.ok()) std::printf("  interchange: %s at %d,%d\n", err_text(ip.problems[0].code), ip.problems[0].x, ip.problems[0].y);
+    WB_EXPECT(ip.ok());
+    WB_MUST(w, ic);
+    std::printf("  interchange: %zu links, %zu tiles of slip road, %lld\n", w.map.road_links.size(), ip.items.size(), static_cast<long long>(ip.cost));
+    WB_EXPECT_EQ(w.map.road_links.size(), 4u);
+    // A bus from the crossing road north of the motorway to the arterial at its east end, and back.
+    const u32 a = WB_MUST(w, cmd::build_road_stop(100, 60, kPartBusStop, 0, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_road_stop(192, 30, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(101, 62, kEdgeW)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_bus")}));
+    const u32 bus = WB_MUST(w, cmd::buy_road_vehicle(line, depot)).id;
+    u32 arrivals = 0, on_links = 0;
+    for (int t = 0; t < 30 * 900; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        const RoadVehicle* v = w.road_vehicles.get(bus);
+        if (v != nullptr && !v->path.empty() && v->state != RoadState::InDepot && v->path[v->head_idx].move == kMoveLink) ++on_links;
+    }
+    std::printf("  a bus through the interchange: %u arrivals, %u ticks on its links; state %d reason %d\n", arrivals, on_links, static_cast<int>(w.road_vehicles.get(bus)->state), static_cast<int>(w.road_vehicles.get(bus)->reason));
+    WB_EXPECT(arrivals >= 3);
+    WB_EXPECT(on_links > 0);
+    // It saves and loads with its links.
+    std::vector<u8> snap;
+    w.save_snapshot(snap);
+    World back;
+    std::string err;
+    const bool loaded = back.load_snapshot(snap.data(), snap.size(), content, &err);
+    WB_EXPECT(loaded);
+    if (loaded) WB_EXPECT_EQ(back.hash(), w.hash());
+}

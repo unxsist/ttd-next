@@ -45,6 +45,7 @@ def vat_lods(ob, aid, out_dir, lods):
     full = shapes.verts_of(ob).astype(np.float64)
     nv = len(full)
     entries = []
+    made = []
     for n_, (tris, screen) in enumerate(lods, 1):
         d = shapes.duplicate(ob, f"{aid}_lod{n_}")
         if "vat" in d.data.uv_layers:
@@ -71,6 +72,14 @@ def vat_lods(ob, aid, out_dir, lods):
         t = shapes.tri_count(d)
         entries.append({"mesh": name, "tris": int(t), "screen_size": screen})
         print(f"LIFE lod {aid} lod{n_}: {t} tris, {len(V)} verts", flush=True)
+        made.append(d)
+    if "lodset" in C.ARGS:      # all three in one file, named <id>_LOD0/1/2, for an importer that combines LODs by name (integrator, 15 November)
+        base = shapes.duplicate(ob, f"{aid}_LOD0")
+        for i_, d in enumerate(made, 1):
+            d.name = f"{aid}_LOD{i_}"
+        lexport.export_glb([base] + made, os.path.join(out_dir, f"{aid}_lodset.glb"))
+        shapes.remove(base)
+    for d in made:
         shapes.remove(d)
     return entries
 

@@ -28,6 +28,8 @@ void Map::reset(i32 width, i32 height, i32 base_level) {
     road_curve_index.clear();
     road_bridges.clear();
     road_bridge_ends.clear();
+    road_links.clear();
+    road_link_starts.clear();
 }
 
 bool Map::chunk_unchanged(const Map& older, i32 cx, i32 cy) const {

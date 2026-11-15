@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "air_internal.h"
 #include "sim_internal.h"
 #include "water_internal.h"
 #include "wb/balance.h"
@@ -47,6 +48,9 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     towns.clear();
     depots.clear();
     industries.clear();
+    airports.clear();
+    aircraft.clear();
+    road_vehicles.clear();
     locks.clear();
     undo.clear();
     undo_seq = 0;
@@ -87,6 +91,8 @@ TrainSpec World::make_spec(const std::vector<u16>& vehicles) const {
 void World::rebuild_derived() {
     graph_dirty = true;
     res.reset(map.tile_count());
+    for (u32 i = 0; i < road_vehicles.slot_count(); ++i)
+        if (road_vehicles.alive_at(i)) road_vehicle_refresh(*this, road_vehicles.at(i));
     for (u32 i = 0; i < trains.slot_count(); ++i) {
         if (!trains.alive_at(i)) continue;
         Train& t = trains.at(i);
@@ -171,6 +177,7 @@ Plan World::plan(const Command& c) const {
     // one problem found.
     if (c.company < kMaxCompanies && companies[c.company].active && build_handles(c.type))
         return build_command(const_cast<World&>(*this), c, false);
+    if (air_handles(c.type)) return air_command(const_cast<World&>(*this), c, false);
     Plan p;
     const CmdResult r = validate(c);
     p.cost = r.cost;
@@ -236,6 +243,7 @@ void World::step() {
 // One world's tick: its towns, industries and stations, then its trains.
 void World::step_world() {
     economy_step(*this);
+    air_step(*this); // aircraft (docs/core/api.md 21)
     const u32 n = trains.slot_count();
     if (signalling == 0) {
         for (u32 i = 0; i < n; ++i)
@@ -253,6 +261,7 @@ void World::step_world() {
         }
         if (tick % balance::kDeadlockCheck == 0) trains_check_deadlocks(*this);
     }
+    road_vehicles_step(*this);
 }
 
 // ---- Snapshots and hashing ---------------------------------------------------
@@ -584,7 +593,19 @@ void save_industry(Writer& ww, const Industry& d) {
     for (const IndustryCargo& c : d.cargo) {
         for (const u32 v : {c.produced_month, c.produced_last, c.transported_month, c.transported_last, c.received_month, c.received_last, c.stock}) ww.put_u32(v);
         ww.put_u16(c.rem);
+        ww.put_i32(c.level);
+        ww.put_i32(c.good_month);
+        for (int k = 0; k < 3; ++k) {
+            ww.put_u32(c.prod3[k]);
+            ww.put_u32(c.trans3[k]);
+        }
     }
+    ww.put_u8(d.state);
+    ww.put_i32(d.closes_month);
+    ww.put_u16(d.failing_months);
+    ww.put_u16(d.ok_months);
+    ww.put_i32(d.opened_month);
+    ww.put_u8(d.last_change);
 }
 void load_industry(Reader& rr, Industry& d) {
     d.world = rr.get_u8();
@@ -598,7 +619,19 @@ void load_industry(Reader& rr, Industry& d) {
     for (IndustryCargo& c : d.cargo) {
         for (u32* v : {&c.produced_month, &c.produced_last, &c.transported_month, &c.transported_last, &c.received_month, &c.received_last, &c.stock}) *v = rr.get_u32();
         c.rem = rr.get_u16();
+        c.level = rr.get_i32();
+        c.good_month = rr.get_i32();
+        for (int k = 0; k < 3; ++k) {
+            c.prod3[k] = rr.get_u32();
+            c.trans3[k] = rr.get_u32();
+        }
     }
+    d.state = rr.get_u8();
+    d.closes_month = rr.get_i32();
+    d.failing_months = rr.get_u16();
+    d.ok_months = rr.get_u16();
+    d.opened_month = rr.get_i32();
+    d.last_change = rr.get_u8();
 }
 
 void save_depot(Writer& ww, const Depot& d) {
@@ -902,6 +935,18 @@ void World::save(Writer& w) const {
     for (const Command& c : queue) world_impl::save_command(w, c);
     // Tagged blocks (u32 tag, u32 byte count, payload) in ascending tag order, each only when it
     // has something to say: a game without them keeps its exact stream and hash.
+    std::vector<u8> road;
+    road_save_block(*this, road); // 'ROAD' (docs/core/api.md 20.1): empty without road parts, road lines and road vehicles
+    if (!road.empty()) {
+        w.put_u32(kSaveBlockRoad);
+        w.put_u32(static_cast<u32>(road.size()));
+        w.put_bytes(road.data(), road.size());
+    }
+    { // 'AIRS': before 'DEST', whose cargo records follow the aircraft
+        std::vector<u8> block;
+        air_save_block(*this, block);
+        if (!block.empty()) world_impl::save_block(w, kSaveBlockAir, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
+    }
     if (demand_rule != 0) world_impl::save_block(w, world_impl::kTagDest, [&](Writer& o) { demand_save(*this, o); });
     {
         std::vector<u8> block;
@@ -1026,16 +1071,23 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     }
     tmp.queue.resize(r.get_count(66));
     for (Command& c : tmp.queue) world_impl::load_command(r, c);
+    u32 last_tag = 0;
     while (r.ok() && !r.at_end()) { // tagged blocks
         const u32 tag = r.get_u32();
         std::vector<u8> block(r.get_count(1));
         r.get_bytes(block.data(), block.size());
         if (!r.ok()) break;
+        if (tag <= last_tag) return text_error(err, 0, "snapshot is damaged (blocks out of order)");
+        last_tag = tag;
         Reader br(block.data(), block.size());
-        if (tag == world_impl::kTagDest) {
+        if (tag == kSaveBlockRoad) {
+            if (!road_load_block(tmp, block.data(), block.size(), vehicle_map)) return text_error(err, 0, "snapshot is damaged (roads)");
+        } else if (tag == world_impl::kTagDest) {
             if (!demand_load(tmp, br) || !br.at_end()) return text_error(err, 0, "snapshot is damaged (destinations)");
         } else if (tag == kSaveBlockWater) {
             if (!water_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (water)");
+        } else if (tag == kSaveBlockAir) {
+            if (!air_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (aircraft)");
         } else {
             return text_error(err, 0, "snapshot has a part this version does not know");
         }

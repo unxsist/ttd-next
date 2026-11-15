@@ -27,11 +27,11 @@ PAINT_Z = TOP + 0.006
 
 MATS = {
     "m_runway_concrete": (srgb(150, 148, 142), 0.86, 0.0),
-    "m_runway_asphalt": (srgb(62, 62, 62), 0.88, 0.0),
-    "m_taxi_asphalt": (srgb(70, 69, 67), 0.88, 0.0),
+    "m_runway_asphalt": (srgb(92, 91, 88), 0.88, 0.0),
+    "m_taxi_asphalt": (srgb(98, 96, 92), 0.88, 0.0),
     "m_apron_concrete": (srgb(160, 157, 150), 0.84, 0.0),
     "m_runway_shoulder": (srgb(92, 90, 86), 0.9, 0.0),
-    "m_runway_paint": (srgb(214, 214, 208), 0.72, 0.0),
+    "m_runway_paint": (srgb(196, 196, 190), 0.72, 0.0),
     "m_runway_paint_yellow": (srgb(214, 168, 42), 0.70, 0.0),
     "m_runway_paint_red": (srgb(150, 36, 30), 0.72, 0.0),
     "m_airfield_grass": (srgb(92, 112, 52), 0.95, 0.0),
@@ -46,12 +46,12 @@ S.MATERIALS.update(MATS)
 
 SURFACES = {
     "m_runway_concrete": ("runway_concrete", 0.95, 0.40, 0.8, False),
-    "m_runway_asphalt": ("runway_asphalt", 0.95, 0.40, 0.8, False),
-    "m_taxi_asphalt": ("taxiway_asphalt", 0.95, 0.40, 0.8, False),
-    "m_runway_shoulder": ("taxiway_asphalt", 0.90, 0.40, 0.8, False),
-    "m_apron_concrete": ("apron_concrete_stained", 0.95, 0.40, 0.8, False),
-    "m_runway_paint": ("paint_marking_worn", 0.90, 0.30, 0.8, False),
-    "m_runway_paint_yellow": ("paint_marking_worn", 0.90, 0.30, 0.8, False),
+    "m_runway_asphalt": ("runway_asphalt", 0.5, 0.40, 0.8, False),
+    "m_taxi_asphalt": ("taxiway_asphalt", 0.55, 0.40, 0.8, False),
+    "m_runway_shoulder": ("taxiway_asphalt", 0.6, 0.40, 0.8, False),
+    "m_apron_concrete": ("apron_concrete_stained", 0.5, 0.40, 0.8, False),
+    "m_runway_paint": ("paint_marking_worn", 0.55, 0.30, 0.8, False),
+    "m_runway_paint_yellow": ("paint_marking_worn", 0.55, 0.30, 0.8, False),
     "m_runway_paint_red": ("paint_marking_worn", 0.80, 0.30, 0.8, False),
     "m_airfield_grass": ("grass_airfield", 0.95, 0.50, 0.6, False),
 }
@@ -105,12 +105,15 @@ def paint_quads(quads, slot, name="paint", grid=0.5):
         lb = max((q[3] - q[0]).length, (q[2] - q[1]).length)
         na, nb = max(1, int(math.ceil(la / grid))), max(1, int(math.ceil(lb / grid)))
         base = len(verts)
+        rng = np.random.default_rng(int(abs(q[0].x * 7.3 + q[0].y * 13.1) * 100) % 100000)
         for j in range(nb + 1):
             t = j / nb
             p0 = q[0].lerp(q[3], t)
             p1 = q[1].lerp(q[2], t)
             for i in range(na + 1):
                 p = p0.lerp(p1, i / na)
+                if i in (0, na) or j in (0, nb):            # a hand-painted edge: never ruler straight
+                    p = p + Vector((rng.normal(0, 0.012), rng.normal(0, 0.012), 0))
                 verts.append((p.x, p.y, PAINT_Z))
         for j in range(nb):
             for i in range(na):

@@ -14,7 +14,8 @@ namespace {
 // The industries of a county by kind: colliery, power station, farm, flour mill (nullptr if none).
 struct Chains {
     const Industry* at[4] = {nullptr, nullptr, nullptr, nullptr};
-    int count = 0;
+    int count = 0; // of the first chains' four types
+    int web = 0;   // of the night 3 chains' types (docs/mechanics/09-industries.md 7.2)
 };
 Chains industries_of(const World& w) {
     Chains c;
@@ -23,8 +24,12 @@ Chains industries_of(const World& w) {
         const Industry& ind = w.industries.at(i);
         const std::string& id = w.content->industries[ind.type].id;
         const int k = id == "colliery" ? 0 : (id == "power_station" ? 1 : (id == "farm" ? 2 : (id == "flour_mill" ? 3 : -1)));
-        ++c.count;
-        if (k >= 0) c.at[k] = &ind;
+        if (k >= 0) {
+            ++c.count;
+            c.at[k] = &ind;
+        } else {
+            ++c.web;
+        }
     }
     return c;
 }
@@ -126,6 +131,8 @@ WB_TEST(the_county_is_a_place_to_build_a_railway) {
     // mill, each chain's ends 60 to 140 tiles apart; an industry's yard is blocked and level enough.
     const Chains c = industries_of(w);
     WB_EXPECT_EQ(c.count, 4);
+    std::printf("  the cargo web's industries in 1905: %d\n", c.web);
+    WB_EXPECT(c.web >= 7); // forest, sawmill, paper mill, iron mine, steel mill, factory, oil wells, refinery, printing works (as the land allows)
     for (const Industry* ind : c.at) {
         WB_EXPECT(ind != nullptr);
         if (ind == nullptr) continue;

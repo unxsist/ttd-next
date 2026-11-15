@@ -1,0 +1,101 @@
+{
+ "id": "wagon_steel_1970_a_load",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.1605,
+   -8.8327,
+   1.24
+  ],
+  "max": [
+   1.1605,
+   8.8427,
+   3.0022
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 5236,
+ "materials": [
+  "m_load_coil",
+  "m_load_strap",
+  "m_load_sticker",
+  "m_load_plate"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 429456,
+ "problems": [],
+ "notes": "moving part of wagon_steel_1970_a; its origin is its pivot",
+ "part_kind": "cargo",
+ "wmask": {
+  "file": "wagon_steel_1970_a_load_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 49.9,
+  "coverage": 0.549,
+  "area_m2": 230.76,
+  "borrowed_faces": 0,
+  "seconds": 3.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.688,
+   0.04,
+   0.059,
+   0.233
+  ]
+ },
+ "part_of": "wagon_steel_1970_a",
+ "surfaces": {
+  "m_load_coil": {
+   "texture": "tank_paint",
+   "library": "rolling",
+   "covers_m": [
+    3.0,
+    3.0
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_load_sticker": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_load_plate": {
+   "texture": "tank_paint",
+   "library": "rolling",
+   "covers_m": [
+    3.0,
+    3.0
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.65
+}

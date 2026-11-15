@@ -19,6 +19,7 @@ import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import ac_kit as K  # noqa: E402
+import ap_kit  # noqa: E402,F401  (its slots: lamps, paint)
 import rs  # noqa: E402
 import standards as S  # noqa: E402
 from lib import shapes  # noqa: E402
@@ -214,8 +215,6 @@ def shed_1920():
         for (x, f) in ((-W / 2, -1), (W / 2, 1)):
             out.append(blk(x, x + f * 0.02, -D / 2, D / 2, z - 0.012, z, "m_paint_cream", ch=0.004, name="lap"))
     ridge = H + 1.0
-    roof = prism([(-W / 2 - 0.5, H - 0.05), (W / 2 + 0.5, H - 0.05), (W / 2 + 0.5, H + 0.02), (0.0, ridge + 0.04), (-W / 2 - 0.5, H + 0.02)], -D / 2 - 0.4, D / 2 + 0.4,
-                 "m_iron_corrugated", name="roof", axis="Y")
     roof = prism([(-D / 2 - 0.45, H - 0.02), (D / 2 + 0.45, H - 0.02), (D / 2 + 0.45, H + 0.05), (0.0, ridge + 0.06), (-D / 2 - 0.45, H + 0.05)], -W / 2 - 0.35, W / 2 + 0.35,
                  "m_iron_corrugated", name="roof", axis="X")
     out.append(roof)
@@ -247,8 +246,8 @@ def windsock():
     H = 6.5
     out.append(blk(-0.4, 0.4, -0.4, 0.4, -SINK, 0.15, "m_stone_concrete", name="base"))
     out.append(rs.tube([(0.0, 0.0, 0.15), (0.0, 0.0, H)], 0.06, slot="m_paint_cream", n=10, name="mast"))
-    for k in range(3):
-        a = 2 * math.pi * k / 3
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + math.pi / 4
         out.append(K.wire((0.0, 0.0, H * 0.7), (2.4 * math.cos(a), 2.4 * math.sin(a), 0.05), r=0.006))
         out.append(blk(2.4 * math.cos(a) - 0.06, 2.4 * math.cos(a) + 0.06, 2.4 * math.sin(a) - 0.06, 2.4 * math.sin(a) + 0.06, -0.2, 0.08, "m_stone_concrete", name="peg"))
     # the sock: a frustum of fabric in five bands, drooping a little, from a ring on a swivel; along -Y at rest
@@ -289,7 +288,7 @@ def windsock():
 def hangar_1920():
     """A gabled hangar of the 1920s: timber frame, corrugated iron, big folding timber doors on the field side (-Y), one open."""
     out = []
-    W, D, He, Hr = 13.6, 13.0, 4.6, 7.2
+    W, D, He, Hr = 11.6, 11.8, 4.4, 6.9
     out.append(blk(-W / 2, W / 2, -D / 2, D / 2, -SINK, 0.08, "m_stone_concrete", name="floor"))
     for f in (-1, 1):
         out += corrugated_wall_x(f * W / 2, -D / 2, D / 2, 0.0, He, face=f, name="side")
@@ -308,18 +307,18 @@ def hangar_1920():
         out.append(blk(x0 + 0.02, x0 + lw - 0.02, -D / 2 - 0.08, -D / 2 - 0.02, 0.05, He - 0.75, "m_paint_green", name="leaf"))
         for z in (0.9, 2.2):
             out.append(blk(x0 + 0.1, x0 + lw - 0.1, -D / 2 - 0.11, -D / 2 - 0.08, z, z + 0.12, "m_paint_green", name="rail"))
-    for k in range(2):   # folded leaves stand against the right wall, square to it
-        x = W / 2 - 0.15 - k * 0.12
-        out.append(blk(x - 0.05, x + 0.05, -D / 2 - lw + 0.1, -D / 2 - 0.05, 0.05, He - 0.75, "m_paint_green", name="leaf_open"))
+    for k in range(2):   # the right-hand leaves slid across behind the left ones on their own track
+        x0 = -W / 2 + k * lw
+        out.append(blk(x0 + 0.02, x0 + lw - 0.02, -D / 2 - 0.2, -D / 2 - 0.14, 0.05, He - 0.75, "m_paint_green", name="leaf_open"))
     out.append(blk(-W / 2 + 0.2, W / 2 - 0.2, -D / 2 + 0.4, D / 2 - 0.2, 0.0, He - 0.1, "nosnow_door_dark", name="inside"))
     # a lean-to workshop on the left with a window and a chimney
-    out.append(blk(-W / 2 - 2.6, -W / 2, -1.0, 4.0, -SINK, 2.7, "m_timber_board", name="leanto"))
-    out.append(prism([(-W / 2 - 2.8, 2.65), (-W / 2, 3.4), (-W / 2, 3.47), (-W / 2 - 2.8, 2.72)], -1.15, 4.15, "m_iron_corrugated", name="leanto_roof"))
-    out += window_band_x(-W / 2 - 2.6, 0.0, 1.6, 1.0, 2.0, mull=0.4, face=-1, frame="m_paint_green", name="lt_win")
-    out.append(rs.tube([(-W / 2 - 1.8, 3.2, 2.9), (-W / 2 - 1.8, 3.2, 4.2)], 0.09, slot="m_iron", n=8, name="chimney"))
-    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 + 0.7, 1.0, -0.02), seg=14, slot="m_paint_red", name="drum"))
-    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 + 0.75, 1.65, -0.02), seg=14, slot="m_paint_green", name="drum"))
-    anchors = {"door": (0.0, -D / 2, 0.0), "chimney_a": (-W / 2 - 1.8, 3.2, 4.25), "aircraft_in": (0.0, 0.0, 0.08)}
+    out.append(blk(-W / 2 - 2.0, -W / 2, -1.0, 4.0, -SINK, 2.7, "m_timber_board", name="leanto"))
+    out.append(prism([(-W / 2 - 2.2, 2.65), (-W / 2, 3.4), (-W / 2, 3.47), (-W / 2 - 2.2, 2.72)], -1.15, 4.15, "m_iron_corrugated", name="leanto_roof"))
+    out += window_band_x(-W / 2 - 2.0, 0.0, 1.6, 1.0, 2.0, mull=0.4, face=-1, frame="m_paint_green", name="lt_win")
+    out.append(rs.tube([(-W / 2 - 1.3, 3.2, 2.9), (-W / 2 - 1.3, 3.2, 4.2)], 0.09, slot="m_iron", n=8, name="chimney"))
+    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 + 0.45, 1.0, -0.02), seg=14, slot="m_paint_red", name="drum"))
+    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 + 0.5, 1.65, -0.02), seg=14, slot="m_paint_green", name="drum"))
+    anchors = {"door": (0.0, -D / 2, 0.0), "chimney_a": (-W / 2 - 1.3, 3.2, 4.25), "aircraft_in": (0.0, 0.0, 0.08)}
     return out, {}, anchors, [2, 2], "Gabled hangar of the 1920s: corrugated iron on a timber frame, folding green doors on the field side (-Y) with two leaves folded back, a lean-to workshop"
 
 
@@ -339,7 +338,24 @@ def terminal_1930():
     # long horizontal window bands on the airside and the landside, steel frames
     for (y, f) in ((-D / 2, -1), (D / 2, 1)):
         out += window_band(-W / 2 + 3.2, W / 2 - 3.2, y, 1.2, 2.9, mull=0.9, face=f, frame="m_paint_steel", name="win_lo", transoms=(2.2,))
-        out += window_band(-W / 2 + 3.2, W / 2 - 3.2, y, 4.5, 6.2, mull=0.9, face=f, frame="m_paint_steel", name="win_hi", transoms=(5.6,))
+        out += window_band(-W / 2 + 3.2, W / 2 - 3.2, y, 4.5, 5.2, mull=0.9, face=f, frame="m_paint_steel", name="win_hi")
+        out += window_band(-W / 2 + 3.2, W / 2 - 3.2, y, 5.95, 6.5, mull=0.9, face=f, frame="m_paint_steel", name="win_hi2")
+    # the rounded front corners: wrap-around glazing in facets, and three speed lines round the top storey
+    R = 3.0
+    for fx in (-1, 1):
+        cx, cy = fx * (W / 2 - R), -D / 2 + R
+        for k in range(4):
+            a = math.radians(-90 + (k + 0.5) * 22.5) if fx > 0 else math.radians(-90 - (k + 0.5) * 22.5)
+            for (z0, z1) in ((1.2, 2.9), (4.5, 6.2)):
+                g = blk(-0.52, 0.52, -0.035, 0.0, z0, z1, "glass_window", ch=0.004, name="wrap_glass")
+                m = blk(-0.03, 0.03, -0.06, 0.0, z0 - 0.03, z1 + 0.03, "m_paint_steel", ch=0.004, name="wrap_mull")
+                rs.xf(m, Matrix.Translation((0.55, 0, 0)))
+                for o in (g, m):
+                    rs.xf(o, Matrix.Translation((cx + (R + 0.035) * math.cos(a), cy + (R + 0.035) * math.sin(a), 0.0)) @ Matrix.Rotation(a + math.pi / 2, 4, "Z"))
+                    out.append(o)
+    for z in (5.3, 5.55, 5.8):
+        out.append(rs.plate([(-W / 2 - 0.05, -D / 2 - 0.05, 3.05), (W / 2 + 0.05, -D / 2 - 0.05, 3.05), (W / 2 + 0.05, D / 2 + 0.05, 0.35),
+                             (-W / 2 - 0.05, D / 2 + 0.05, 0.35)], 0.07, "m_plaster_white", frame="+Z", at=z + 0.07, name="speed_line", grid=1.5))
     # entrance on the landside (+Y): a canopy with the name panel above, a stepped porch
     out.append(blk(-3.2, 3.2, D / 2, D / 2 + 2.6, 3.1, 3.3, "m_plaster_white", name="canopy"))
     out.append(blk(-2.0, 2.0, D / 2 + 0.01, D / 2 + 0.05, 0.25, 2.8, "nosnow_door_dark", name="entrance"))
@@ -423,7 +439,7 @@ def hangar_1930():
 
 def terminal_1960():
     out = []
-    W, D, H = 30.0, 12.5, 8.4
+    W, D, H = 29.6, 10.6, 8.4
     out.append(blk(-W / 2 - 0.2, W / 2 + 0.2, -D / 2 - 0.2, D / 2 + 0.2, -SINK, 0.2, "m_stone_concrete", name="plinth"))
     # ground floor recessed glass, upper floor a curtain between concrete fins, a deep fascia
     out.append(blk(-W / 2 + 0.8, W / 2 - 0.8, -D / 2 + 0.8, D / 2 - 0.8, 0.2, 3.9, "m_stone_concrete", name="core"))
@@ -445,17 +461,16 @@ def terminal_1960():
     out += railing([(-W / 2 + 0.5, 0.0, rz), (-W / 2 + 0.5, -D / 2 + 0.5, rz), (W / 2 - 0.5, -D / 2 + 0.5, rz), (W / 2 - 0.5, 0.0, rz)], h=1.1, post=2.0,
                    name="deck_rail")
     # landside canopy on thin columns
-    out.append(blk(-9.0, 9.0, D / 2, D / 2 + 5.0, 3.9, 4.25, "m_stone_concrete", name="canopy"))
+    out.append(blk(-9.0, 9.0, D / 2, D / 2 + 2.6, 3.9, 4.25, "m_stone_concrete", name="canopy"))
     for x in (-8.0, -2.7, 2.7, 8.0):
-        out.append(rs.tube([(x, D / 2 + 4.3, -SINK), (x, D / 2 + 4.3, 3.9)], 0.15, slot="m_paint_steel", n=10, name="col"))
+        out.append(rs.tube([(x, D / 2 + 2.2, -SINK), (x, D / 2 + 2.2, 3.9)], 0.15, slot="m_paint_steel", n=10, name="col"))
     out.append(blk(-6.0, 6.0, D / 2 + 0.31, D / 2 + 0.36, 4.55, 5.5, "m_paint_steel", name="name_panel"))
     # airside: two covered walkways out to the stands at gates
-    for x in (-8.0, 8.0):
-        out.append(blk(x - 1.4, x + 1.4, -D / 2 - 6.0, -D / 2, 2.6, 2.8, "m_stone_concrete", name="walk_roof"))
-        for y in (-D / 2 - 5.6, -D / 2 - 2.8):
-            for dx in (-1.2, 1.2):
-                out.append(rs.tube([(x + dx, y, -SINK), (x + dx, y, 2.6)], 0.07, slot="m_paint_steel", n=8, name="walk_col"))
-    anchors = {"door": (0.0, D / 2 + 0.5, 0.2), "gate_a": (-8.0, -D / 2 - 6.2, 0.0), "gate_b": (8.0, -D / 2 - 6.2, 0.0)}
+    for x in (-8.0, 8.0):          # gate porches on the airside
+        out.append(blk(x - 1.4, x + 1.4, -D / 2 - 1.5, -D / 2, 2.6, 2.8, "m_stone_concrete", name="walk_roof"))
+        for dx in (-1.2, 1.2):
+            out.append(rs.tube([(x + dx, -D / 2 - 1.3, -SINK), (x + dx, -D / 2 - 1.3, 2.6)], 0.07, slot="m_paint_steel", n=8, name="walk_col"))
+    anchors = {"door": (0.0, D / 2 + 0.5, 0.2), "gate_a": (-8.0, -D / 2 - 1.6, 0.0), "gate_b": (8.0, -D / 2 - 1.6, 0.0)}
     return out, {}, anchors, [4, 2], "Concrete terminal of the 1960s: a glazed ground floor under a curtain wall between board-marked concrete fins and a deep fascia, a spectators' deck, a landside canopy, two covered walkways to the gates"
 
 
@@ -468,15 +483,15 @@ def tower_1960():
     for z in np.arange(4.0, Hs - 1.0, 3.2):
         out += window_band(-0.5, 0.5, -s, z, z + 1.2, mull=1.0, face=-1, frame="m_paint_steel", name="stair_win")
     # octagonal cab: a floor slab, sloped glazing, a roof slab with an overhang, a catwalk
-    out.append(rs.revolve([(0.0, 0.0), (3.2, 0.0), (3.2, 0.35), (0.0, 0.35)], axis="Z", at=(0.0, 0.0, cab), seg=8, slot="m_stone_concrete", name="cab_floor"))
-    out.append(rs.revolve([(2.7, 0.35), (3.05, 2.9), (2.98, 2.9), (2.63, 0.35)], axis="Z", at=(0.0, 0.0, cab), seg=8, slot="glass_tower", name="cab_glass"))
+    out.append(rs.revolve([(0.0, 0.0), (2.95, 0.0), (2.95, 0.35), (0.0, 0.35)], axis="Z", at=(0.0, 0.0, cab), seg=8, slot="m_stone_concrete", name="cab_floor"))
+    out.append(rs.revolve([(2.5, 0.35), (2.8, 2.9), (2.73, 2.9), (2.43, 0.35)], axis="Z", at=(0.0, 0.0, cab), seg=8, slot="glass_tower", name="cab_glass"))
     for k in range(8):
         a = 2 * math.pi * (k + 0.5) / 8
-        r0, r1 = 2.72 / math.cos(math.pi / 8), 3.07 / math.cos(math.pi / 8)
+        r0, r1 = 2.52 / math.cos(math.pi / 8), 2.82 / math.cos(math.pi / 8)
         out.append(rs.tube([(r0 * math.cos(a), r0 * math.sin(a), cab + 0.35), (r1 * math.cos(a), r1 * math.sin(a), cab + 2.9)], 0.05, slot="m_paint_steel", n=6,
                            name="cab_mull"))
-    out.append(rs.revolve([(0.0, 2.9), (3.6, 2.9), (3.6, 3.3), (0.0, 3.3)], axis="Z", at=(0.0, 0.0, cab), seg=8, slot="m_stone_concrete", name="cab_roof"))
-    ring = [(3.55 * math.cos(2 * math.pi * k / 8 + math.pi / 8) / math.cos(math.pi / 8), 3.55 * math.sin(2 * math.pi * k / 8 + math.pi / 8) / math.cos(math.pi / 8),
+    out.append(rs.revolve([(0.0, 2.9), (3.18, 2.9), (3.18, 3.3), (0.0, 3.3)], axis="Z", at=(0.0, 0.0, cab), seg=8, slot="m_stone_concrete", name="cab_roof"))
+    ring = [(3.1 * math.cos(2 * math.pi * k / 8 + math.pi / 8) / math.cos(math.pi / 8), 3.1 * math.sin(2 * math.pi * k / 8 + math.pi / 8) / math.cos(math.pi / 8),
              cab + 0.35) for k in range(9)]
     out += railing(ring, h=1.05, post=1.3, name="catwalk_rail")
     out += antenna_mast(1.0, 1.0, cab + 3.3, h=4.0)
@@ -489,7 +504,7 @@ def tower_1960():
 
 def hangar_1960():
     out = []
-    W, D, H = 30.0, 29.0, 14.0
+    W, D, H = 26.0, 28.6, 14.0
     out.append(blk(-W / 2, W / 2, -D / 2, D / 2, -SINK, 0.1, "m_stone_concrete", name="floor"))
     for f in (-1, 1):
         out += corrugated_wall_x(f * W / 2, -D / 2, D / 2, 0.0, H - 2.0, face=f, name="side")
@@ -513,8 +528,8 @@ def hangar_1960():
         out.append(blk(x0 + 0.04, x0 + lw - 0.04, -D / 2 - 0.7, -D / 2 - 0.5, 0.05, H - 4.6, "m_iron_corrugated", name="leaf"))
         out += window_band(x0 + 0.6, x0 + lw - 0.6, -D / 2 - 0.7, 5.5, 6.8, mull=1.0, face=-1, frame="m_paint_steel", name="leaf_win")
     out.append(blk(-W / 2 + 0.4, W / 2 - 0.4, -D / 2 + 0.6, D / 2 - 0.5, 0.0, H - 2.4, "nosnow_door_dark", name="inside"))
-    out.append(blk(-W / 2 - 3.0, -W / 2, -6.0, 6.0, -SINK, 4.0, "m_stone_concrete", name="workshops"))
-    out += window_band_x(-W / 2 - 3.0, -5.0, 5.0, 1.2, 3.0, mull=1.2, face=-1, frame="m_paint_steel", name="ws_win")
+    out.append(blk(-W / 2 - 2.4, -W / 2, -6.0, 6.0, -SINK, 4.0, "m_stone_concrete", name="workshops"))
+    out += window_band_x(-W / 2 - 2.4, -5.0, 5.0, 1.2, 3.0, mull=1.2, face=-1, frame="m_paint_steel", name="ws_win")
     anchors = {"door": (0.0, -D / 2, 0.0), "aircraft_in": (0.0, 0.0, 0.1)}
     return out, {}, anchors, [4, 4], "Steel jet hangar of the 1960s: corrugated cladding on a steel frame with clerestory glazing, a lattice girder over a 30 m door of six leaves (the middle two open), a concrete workshop wing"
 
@@ -523,7 +538,7 @@ def hangar_1960():
 
 def terminal_2000():
     out = []
-    W, D, H = 44.0, 18.0, 12.0
+    W, D, H = 41.0, 15.6, 12.0
     out.append(blk(-W / 2 - 0.3, W / 2 + 0.3, -D / 2 - 0.3, D / 2 + 0.3, -SINK, 0.3, "m_stone_concrete_white", name="plinth"))
     out.append(blk(-W / 2 + 0.5, W / 2 - 0.5, -D / 2 + 0.5, D / 2 - 0.5, 0.3, H - 0.6, "nosnow_door_dark", name="inside"))
     for (y, f) in ((-D / 2 + 0.5, -1), (D / 2 - 0.5, 1)):
@@ -535,13 +550,13 @@ def terminal_2000():
     nx = 24
     prof_top, prof_bot = [], []
     for k in range(nx + 1):
-        x = -W / 2 - 3.0 + (W + 6.0) * k / nx
+        x = -W / 2 - 1.8 + (W + 3.6) * k / nx
         z = H + 1.2 * math.sin(math.pi * k / nx * 2.0 - math.pi / 2) * 0.5 + 0.6
         prof_top.append((x, z + 0.55))
         prof_bot.append((x, z))
-    out.append(prism(prof_bot + prof_top[::-1], -D / 2 - 3.5, D / 2 + 3.0, "m_paint_steel_light", name="roof", axis="Y"))
+    out.append(prism(prof_bot + prof_top[::-1], -D / 2 - 2.4, D / 2 + 2.2, "m_paint_steel_light", name="roof", axis="Y"))
     for x in np.linspace(-W / 2 + 2.0, W / 2 - 2.0, 7):
-        for y in (-D / 2 - 2.0, D / 2 + 1.6):
+        for y in (-D / 2 - 1.6, D / 2 + 1.5):
             out.append(rs.revolve([(0.0, 0.0), (0.28, 0.0), (0.2, H - 0.5), (0.35, H), (0.0, H)], axis="Z", at=(float(x), y, 0.3), seg=12, slot="m_paint_steel_light",
                                   name="column"))
     # landside forecourt canopy and the entrance doors
@@ -550,15 +565,16 @@ def terminal_2000():
     parts = {}
     anchors = {"door": (0.0, D / 2 + 1.0, 0.3)}
     for i, x in enumerate((-12.0, 12.0)):
+        pier = []
         y0 = -D / 2 - 0.3
-        out.append(blk(x - 1.4, x + 1.4, y0 - 8.0, y0, 4.2, 7.0, "m_paint_steel_light", name="link"))
-        out += window_band_x(x + 1.4, y0 - 7.8, y0 - 0.2, 4.6, 6.6, mull=1.2, face=1, frame="m_paint_steel_light", name="link_win")
-        out += window_band_x(x - 1.4, y0 - 7.8, y0 - 0.2, 4.6, 6.6, mull=1.2, face=-1, frame="m_paint_steel_light", name="link_win")
+        pier.append(blk(x - 1.4, x + 1.4, y0 - 8.0, y0, 4.2, 7.0, "m_paint_steel_light", name="link"))
+        pier += window_band_x(x + 1.4, y0 - 7.8, y0 - 0.2, 4.6, 6.6, mull=1.2, face=1, frame="m_paint_steel_light", name="link_win")
+        pier += window_band_x(x - 1.4, y0 - 7.8, y0 - 0.2, 4.6, 6.6, mull=1.2, face=-1, frame="m_paint_steel_light", name="link_win")
         for y in (y0 - 4.0, y0 - 7.4):
-            out.append(rs.tube([(x, y, -SINK), (x, y, 4.2)], 0.25, slot="m_stone_concrete_white", n=12, name="link_col"))
+            pier.append(rs.tube([(x, y, -SINK), (x, y, 4.2)], 0.25, slot="m_stone_concrete_white", n=12, name="link_col"))
         rot = (x, y0 - 9.6)
-        out.append(rs.revolve([(0.0, 0.0), (2.0, 0.0), (2.0, 3.2), (0.0, 3.2)], axis="Z", at=(rot[0], rot[1], 4.0), seg=20, slot="m_paint_steel_light", name="rotunda"))
-        out.append(rs.tube([(rot[0], rot[1], -SINK), (rot[0], rot[1], 4.0)], 0.45, slot="m_stone_concrete_white", n=14, name="rotunda_col"))
+        pier.append(rs.revolve([(0.0, 0.0), (2.0, 0.0), (2.0, 3.2), (0.0, 3.2)], axis="Z", at=(rot[0], rot[1], 4.0), seg=20, slot="m_paint_steel_light", name="rotunda"))
+        pier.append(rs.tube([(rot[0], rot[1], -SINK), (rot[0], rot[1], 4.0)], 0.45, slot="m_stone_concrete_white", n=14, name="rotunda_col"))
         # the bridge: a telescoping box from the rotunda toward -Y, on a wheeled leg near its far end
         b = []
         L1 = 14.0
@@ -572,6 +588,15 @@ def terminal_2000():
         b.append(blk(rot[0] - 1.3, rot[0] + 1.3, ly - 0.5, ly + 0.5, 0.45, 0.75, "m_paint_steel", name="axle_beam"))
         for dx in (-1.0, 1.0):
             b += K.wheel((rot[0] + dx, ly, 0.45), 0.45, 0.3, name="bridge_wheel")
+        pid = "terminal_2000_a_pier"
+        ppv = (x, y0, 0.0)
+        if i == 0:
+            parts[pid] = (pier, ppv, {"kind": "fixed", "note": "glazed link and gate rotunda on columns: reaches 12 m over the apron from the airside "
+                                                               "face; drawn wherever listed, never moves"})
+        else:
+            for o in pier:
+                shapes.remove(o)
+            parts[f"{pid}#{i}"] = ([], ppv, {"kind": "fixed", "mesh": pid})
         mid = f"terminal_2000_a_bridge"
         pv = (rot[0], rot[1], 4.0)
         if i == 0:
@@ -594,14 +619,14 @@ def tower_2000():
                           name="shaft"))
     out.append(rs.revolve([(1.95, 6.0), (2.05, 6.0), (1.82, Hs - 1.0), (1.72, Hs - 1.0)], axis="Z", at=(0.0, -0.4, 0.0), seg=28, slot="glass_window", name="stair_glass"))
     # flared cab: underside cone, glass leaning out, a crown
-    out.append(rs.revolve([(1.75, -2.0), (3.6, 0.0), (3.6, 0.4), (0.0, 0.4), (0.0, -2.0)], axis="Z", at=(0.0, 0.0, cab), seg=16, slot="m_stone_concrete_white",
+    out.append(rs.revolve([(1.75, -2.0), (3.0, 0.0), (3.0, 0.4), (0.0, 0.4), (0.0, -2.0)], axis="Z", at=(0.0, 0.0, cab), seg=16, slot="m_stone_concrete_white",
                           name="cab_under"))
-    out.append(rs.revolve([(3.3, 0.4), (3.85, 3.4), (3.78, 3.4), (3.23, 0.4)], axis="Z", at=(0.0, 0.0, cab), seg=16, slot="glass_tower", name="cab_glass"))
+    out.append(rs.revolve([(2.8, 0.4), (3.3, 3.4), (3.23, 3.4), (2.73, 0.4)], axis="Z", at=(0.0, 0.0, cab), seg=16, slot="glass_tower", name="cab_glass"))
     for k in range(16):
         a = 2 * math.pi * k / 16
-        out.append(rs.tube([(3.32 * math.cos(a), 3.32 * math.sin(a), cab + 0.4), (3.87 * math.cos(a), 3.87 * math.sin(a), cab + 3.4)], 0.04, slot="m_paint_steel", n=6,
+        out.append(rs.tube([(2.82 * math.cos(a), 2.82 * math.sin(a), cab + 0.4), (3.32 * math.cos(a), 3.32 * math.sin(a), cab + 3.4)], 0.04, slot="m_paint_steel", n=6,
                            name="cab_mull"))
-    out.append(rs.revolve([(0.0, 3.4), (4.2, 3.4), (4.2, 3.75), (3.4, 4.6), (0.0, 4.6)], axis="Z", at=(0.0, 0.0, cab), seg=16, slot="m_paint_steel_light", name="crown"))
+    out.append(rs.revolve([(0.0, 3.4), (3.42, 3.4), (3.42, 3.75), (2.8, 4.6), (0.0, 4.6)], axis="Z", at=(0.0, 0.0, cab), seg=16, slot="m_paint_steel_light", name="crown"))
     out += antenna_mast(-1.2, 1.2, cab + 4.6, h=6.0)
     out.append(rs.revolve([(0.0, 0.0), (0.9, 0.0), (0.9, 0.2), (0.85, 1.6), (0.0, 1.8)], axis="Z", at=(1.4, -0.5, cab + 4.6), seg=16, slot="m_paint_steel_light",
                           name="radome"))
@@ -612,7 +637,7 @@ def tower_2000():
 
 def hangar_2000():
     out = []
-    W, D, He, Hc = 38.0, 36.0, 14.0, 20.0
+    W, D, He, Hc = 36.0, 36.0, 14.0, 20.0
     out.append(blk(-W / 2, W / 2, -D / 2, D / 2, -SINK, 0.1, "m_stone_concrete_white", name="floor"))
     for f in (-1, 1):
         out += corrugated_wall_x(f * W / 2, -D / 2, D / 2, 0.0, He, face=f, slot="m_iron_corrugated", name="side")
@@ -635,9 +660,207 @@ def hangar_2000():
         for z in np.arange(2.0, He - 2.0, 2.4):
             out.append(blk(x0 + 0.1, x0 + lw - 0.1, -D / 2 - 0.63, -D / 2 - 0.6, z, z + 0.05, "m_paint_steel", name="leaf_line"))
     out.append(blk(-W / 2 + 0.4, W / 2 - 0.4, -D / 2 + 0.6, D / 2 - 0.5, 0.0, He - 0.5, "nosnow_door_dark", name="inside"))
-    out.append(blk(W / 2, W / 2 + 0.45, -8.0, 8.0, -SINK, 9.0, "m_stone_concrete_white", name="annex"))
+    out.append(blk(W / 2, W / 2 + 0.4, -8.0, 8.0, -SINK, 9.0, "m_stone_concrete_white", name="annex"))
     anchors = {"door": (0.0, -D / 2, 0.0), "aircraft_in": (0.0, 0.0, 0.1)}
     return out, {}, anchors, [5, 5], "Maintenance hangar of the 1990s on: a shallow steel arch over clad walls with strip glazing, a glazed door head over eight sliding leaves (the middle two open)"
+
+
+def approach_light():
+    """One bar of the approach lighting beyond a runway's end: a frangible mast, a crossbar of five lamps facing -Y (the approach).
+    The engine lays one every 30 m out from the threshold and lights them in sequence; anchors light_0..4."""
+    out = []
+    H = 2.4
+    out.append(blk(-0.35, 0.35, -0.35, 0.35, -SINK, 0.12, "m_stone_concrete", name="base"))
+    out.append(rs.tube([(0.0, 0.0, 0.12), (0.0, 0.0, H)], 0.05, slot="m_paint_red", n=8, name="mast"))
+    for z in (0.7, 1.4):
+        out.append(rs.tube([(0.0, -0.02, z), (0.0, 0.02, z + 0.04)], 0.06, slot="m_paint_cream", n=8, name="band"))
+    out.append(rs.bar([(-2.1, 0.0, H), (2.1, 0.0, H)], 0.06, 0.12, slot="m_paint_steel", name="crossbar", up=(0, 0, 1)))
+    anchors = {}
+    for k, x in enumerate((-2.0, -1.0, 0.0, 1.0, 2.0)):
+        out.append(rs.revolve([(0.0, -0.12), (0.09, -0.12), (0.11, 0.0), (0.11, 0.08), (0.0, 0.08)], axis="Y", at=(x, -0.06, H + 0.12), seg=12, slot="nosnow_light_body",
+                              name="lamp"))
+        out.append(rs.revolve([(0.0, -0.135), (0.09, -0.125), (0.09, -0.115), (0.0, -0.115)], axis="Y", at=(x, -0.06, H + 0.12), seg=12, slot="emit_runway_edge",
+                              name="lens"))
+        anchors[f"light_{k}"] = (x, -0.2, H + 0.12)
+    return out, {}, anchors, [1, 1], "Approach light bar: a red-and-white frangible mast with a crossbar of five lamps facing the approach (-Y)"
+
+
+# ================================================================ detail: the things that make a facade and a roof read as used
+
+def letters(x0, x1, y, z, h, face=-1, seed=1, slot="m_paint_steel_light", depth=0.06, axis="x"):
+    """A run of raised block letters on a facade (abstract: no real name), with word gaps. Along X at y (axis "x") or along Y at
+    x = y (axis "y")."""
+    rng = np.random.default_rng(seed)
+    out, a = [], x0
+    while a < x1:
+        if rng.random() < 0.13 and a > x0:
+            a += h * 0.55
+            continue
+        w = h * rng.uniform(0.42, 0.78)
+        if a + w > x1:
+            break
+        top = z + h * rng.uniform(0.9, 1.0)
+        if axis == "x":
+            out.append(blk(a, a + w, y, y + face * depth, z, top, slot, ch=0.004, name="letter"))
+        else:
+            out.append(blk(y, y + face * depth, a, a + w, z, top, slot, ch=0.004, name="letter"))
+        a += w + h * 0.14
+    return out
+
+
+def roof_plant(x0, x1, y0, y1, z, seed=1, n=5, slot="m_paint_steel_light"):
+    """Air-handling units with their fans, a duct run, vent stacks and a roof hatch, scattered on a flat roof."""
+    rng = np.random.default_rng(seed)
+    out = []
+    placed = []
+    for k in range(n * 3):
+        if len(placed) >= n:
+            break
+        w, d, h = rng.uniform(1.2, 2.4), rng.uniform(0.9, 1.4), rng.uniform(0.8, 1.3)
+        x = rng.uniform(x0 + w / 2, x1 - w / 2)
+        y = rng.uniform(y0 + d / 2, y1 - d / 2)
+        if any(abs(x - px) < (w + pw) / 2 + 0.6 and abs(y - py) < (d + pd) / 2 + 0.6 for px, py, pw, pd in placed):
+            continue
+        placed.append((x, y, w, d))
+        out.append(blk(x - w / 2, x + w / 2, y - d / 2, y + d / 2, z, z + h, slot, ch=0.03, name="ahu"))
+        out.append(blk(x - w / 2 - 0.08, x + w / 2 + 0.08, y - d / 2 - 0.08, y + d / 2 + 0.08, z, z + 0.15, "m_paint_steel", ch=0.01, name="ahu_frame"))
+        nf = max(1, int(w / 0.8))
+        for i in range(nf):
+            fx = x - w / 2 + (i + 0.5) * w / nf
+            out.append(rs.revolve([(0.0, 0.0), (0.3, 0.0), (0.3, 0.06), (0.0, 0.04)], axis="Z", at=(fx, y, z + h), seg=14, slot="nosnow_air_intake", name="fan"))
+        if rng.random() < 0.6:
+            out.append(rs.bar([(x + w / 2, y, z + h * 0.5), (x + w / 2 + rng.uniform(1.5, 3.5), y, z + h * 0.5)], 0.4, 0.35, slot=slot, name="duct", up=(0, 0, 1)))
+    for k in range(n):
+        vx, vy = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        out.append(rs.tube([(vx, vy, z), (vx, vy, z + rng.uniform(0.6, 1.2))], rng.uniform(0.06, 0.14), slot="m_paint_steel", n=8, name="vent"))
+    hx, hy = rng.uniform(x0 + 1, x1 - 1), rng.uniform(y0 + 1, y1 - 1)
+    out.append(blk(hx - 0.5, hx + 0.5, hy - 0.5, hy + 0.5, z, z + 0.45, "m_paint_steel", ch=0.02, name="hatch"))
+    return out
+
+
+def downpipe(x, y, z_top, out_dir=(0.0, -1.0), r=0.05, slot="m_paint_steel", name="downpipe"):
+    """A rainwater pipe from the eaves to a shoe above the ground, held off the wall by brackets."""
+    ox, oy = out_dir
+    p_top = (x + ox * 0.12, y + oy * 0.12, z_top)
+    obs = [rs.tube([(x + ox * 0.35, y + oy * 0.35, z_top + 0.05), p_top, (x + ox * 0.12, y + oy * 0.12, 0.35), (x + ox * 0.25, y + oy * 0.25, 0.12)], r,
+                   slot=slot, n=8, name=name, fillet=0.08)]
+    for z in np.arange(1.2, z_top - 0.3, 2.0):
+        obs.append(rs.tube([(x, y, z), (x + ox * 0.12, y + oy * 0.12, z)], 0.015, slot=slot, n=5, name=name + "_bracket"))
+    return obs
+
+
+def roof_lights(W, D, H, rise, n=5, skip=0.6):
+    """Glazed strips on both slopes of a low gable roof running along Y (ridge at x = 0, eaves at +/- W/2 lower by `rise`)."""
+    obs = []
+    for f in (-1, 1):
+        for k in range(n):
+            y0 = -D / 2 + 2.0 + k * (D - 4.0) / n
+            y1 = y0 + (D - 4.0) / n - skip * 3
+            xa, xb = f * W * 0.17, f * W * 0.25
+            za, zb = H - rise * abs(xa) / (W / 2), H - rise * abs(xb) / (W / 2)
+            v = [(xa, y0, za + 0.04), (xb, y0, zb + 0.04), (xb, y1, zb + 0.04), (xa, y1, za + 0.04)]
+            obs.append(rs.mesh("rooflight", v, [(0, 1, 2, 3)] if f > 0 else [(3, 2, 1, 0)], "glass_window", part="rooflights", smooth=False))
+    return obs
+
+
+def detail_terminal_1960(out, anchors):
+    W, D, H = 29.6, 10.6, 8.4
+    for (y, f) in ((-D / 2 - 0.3, -1), (D / 2 + 0.3, 1)):                   # spandrel band under the curtain, the name on the fascia
+        out.append(blk(-W / 2 + 0.6, W / 2 - 0.6, y + f * 0.0, y - f * 0.05, 4.42, 4.75, "m_paint_steel", ch=0.004, name="spandrel"))
+    out += letters(-6.0, 6.0, D / 2 + 0.3, 7.45, 0.6, face=1, seed=3)
+    out += letters(-9.0, 2.0, -D / 2 - 0.3, 7.45, 0.6, face=-1, seed=7)
+    out += roof_plant(-W / 2 + 1.0, W / 2 - 1.0, 0.6, D / 2 - 0.8, H + 0.05, seed=11, n=5)
+    for x in (-W / 2 + 0.6, -W / 2 + 9.6, W / 2 - 9.6, W / 2 - 0.6):
+        out += downpipe(x, D / 2 + 0.3, H - 0.1, (0.0, 1.0))
+    for x in (-W / 2 + 1.0, W / 2 - 1.0):                                  # benches on the spectators' deck
+        out.append(blk(x - 0.9, x + 0.9, -D / 2 + 1.2, -D / 2 + 1.6, H + 0.42, H + 0.48, "m_timber_board", name="bench"))
+    out.append(blk(-1.2, 1.2, -D / 2 - 0.31, -D / 2 - 0.36, 4.9, 5.6, "m_paint_steel", name="clock_board"))
+    out.append(rs.revolve([(0.0, 0.0), (0.3, 0.0), (0.3, 0.06), (0.0, 0.06)], axis="Y", at=(0.0, -D / 2 - 0.42, 5.25), seg=20, slot="m_paint_cream", name="clock"))
+    return out
+
+
+def detail_terminal_2000(out, anchors):
+    W, D, H = 41.0, 15.6, 12.0
+    for x in np.arange(-W / 2 + 1.3, W / 2 - 1.0, 1.6):                    # brise-soleil fins on the airside curtain
+        out.append(blk(x - 0.03, x + 0.03, -D / 2 + 0.5, -D / 2 - 0.25, 4.7, H - 0.8, "m_paint_steel_light", ch=0.004, name="fin"))
+    out += letters(-10.0, 10.0, D / 2 - 0.45, H - 2.1, 1.1, face=1, seed=21, slot="m_paint_steel")
+    out += letters(-16.0, -2.0, -D / 2 + 0.45, H - 2.0, 0.9, face=-1, seed=23, slot="m_paint_steel")
+    out.append(blk(-12.5, 12.5, D / 2 + 0.2, D / 2 + 2.0, 3.6, 3.85, "m_paint_steel_light", name="door_canopy"))
+    for x in (-12.0, -4.0, 4.0, 12.0):
+        out.append(rs.tube([(x, D / 2 + 1.8, 0.3), (x, D / 2 + 1.8, 3.6)], 0.1, slot="m_paint_steel_light", n=10, name="canopy_col"))
+    for x in np.arange(-W / 2 + 1.0, W / 2, 1.8):                          # bollards along the kerb
+        out.append(rs.revolve([(0.0, 0.0), (0.1, 0.0), (0.1, 0.8), (0.0, 0.86)], axis="Z", at=(float(x), D / 2 + 2.6, 0.0), seg=10, slot="m_paint_steel",
+                              name="bollard"))
+    return out
+
+
+def detail_tower_1960(out, anchors):
+    cab = 21.0
+    out.append(blk(-0.9, 0.9, 2.0, 3.0, -SINK, 2.6, "m_stone_concrete", name="porch"))
+    out.append(blk(-0.6, 0.6, 3.0, 3.02, 0.1, 2.2, "m_paint_green", name="door"))
+    out.append(blk(-0.8, 0.2, -0.4, 0.6, cab + 3.3, cab + 4.1, "m_paint_steel_light", ch=0.03, name="ahu"))
+    out.append(rs.tube([(2.0, 0.0, 2.8), (2.0, 0.0, cab)], 0.04, slot="m_copper", n=6, name="lightning_tape"))
+    for z in np.arange(3.6, cab - 0.6, 2.6):
+        out.append(blk(2.0, 2.06, -0.5, 0.5, z, z + 0.04, "m_paint_steel", name="cable_tray"))
+    return out
+
+
+def detail_tower_2000(out, anchors):
+    out.append(blk(-3.4, -3.3, -1.6, 1.6, 2.9, 3.2, "m_paint_steel_light", name="door_canopy"))
+    out += letters(-1.4, 1.4, -3.42, 3.3, 0.35, face=-1, seed=31, slot="m_paint_steel")
+    return out
+
+
+def detail_hangar_1960(out, anchors):
+    W, D, H = 26.0, 28.6, 14.0
+    out += roof_lights(W + 1.0, D, H, 1.35, n=7, skip=0.3)
+    out += letters(-7.0, 7.0, -D / 2 - 0.46, H - 3.7, 1.0, face=-1, seed=41, slot="m_paint_cream")
+    for f in (-1, 1):
+        for y in (-D / 2 + 0.6, D / 2 - 0.6):
+            out += downpipe(f * (W / 2 + 0.35), y, H - 2.0, (f * 1.0, 0.0))
+    out.append(blk(-W / 2 - 0.05, -W / 2 + 0.02, 7.0, 8.2, 0.0, 2.3, "m_paint_steel", name="side_door"))
+    return out
+
+
+def detail_hangar_2000(out, anchors):
+    W, D, He = 36.0, 36.0, 14.0
+    out += letters(-9.0, 9.0, -D / 2 - 0.08, He - 3.2, 1.4, face=-1, seed=51, slot="m_paint_steel")
+    for y in np.linspace(-D / 2 + 3.0, D / 2 - 3.0, 6):                    # ridge vents along the crown
+        out.append(blk(-0.8, 0.8, y - 0.6, y + 0.6, 20.0, 20.7, "m_paint_steel", ch=0.03, name="ridge_vent"))
+    for f in (-1, 1):
+        for y in (-D / 2 + 0.5, 0.0, D / 2 - 0.5):
+            out += downpipe(f * W / 2, y, He, (f * 1.0, 0.0), r=0.07)
+    return out
+
+
+def detail_hangar_1930(out, anchors):
+    W, D, He = 21.0, 20.0, 6.0
+    out += letters(-5.0, 5.0, -D / 2 - 0.12, He - 0.65, 0.5, face=-1, seed=61, slot="m_paint_cream")
+    for f in (-1, 1):
+        for y in (-D / 2 + 0.2, D / 2 - 0.2):
+            out += downpipe(f * (W / 2 + 0.05), y, He - 0.1, (f * 1.0, 0.0))
+    return out
+
+
+def detail_terminal_1930(out, anchors):
+    W, D = 21.0, 9.0
+    out += letters(-2.6, 2.6, D / 2 + 2.6, 3.32, 0.45, face=1, seed=71, slot="m_paint_steel", depth=0.05)
+    out += letters(-W / 2 + 3.5, -W / 2 + 9.0, -D / 2 - 0.13, 3.75, 0.42, face=-1, seed=73, slot="m_paint_steel")
+    for x in (-W / 2 + 0.3, W / 2 - 0.3):
+        out += downpipe(x, D / 2 + 0.05, 7.0, (0.0, 1.0))
+    return out
+
+
+def detail_hangar_1920(out, anchors):
+    W, D, He = 11.6, 11.8, 4.4
+    out.append(blk(-2.6, 2.6, -D / 2 - 0.02, -D / 2 - 0.07, He + 0.5, He + 1.4, "m_paint_cream", name="sign_board"))
+    out += letters(-2.3, 2.3, -D / 2 - 0.07, He + 0.7, 0.5, face=-1, seed=81, slot="m_paint_green", depth=0.02)
+    return out
+
+
+DETAILS = {"terminal_1960_a": detail_terminal_1960, "terminal_2000_a": detail_terminal_2000, "tower_1960_a": detail_tower_1960, "tower_2000_a": detail_tower_2000,
+           "hangar_1960_a": detail_hangar_1960, "hangar_2000_a": detail_hangar_2000, "hangar_1930_a": detail_hangar_1930, "terminal_1930_a": detail_terminal_1930,
+           "hangar_1920_a": detail_hangar_1920}
 
 
 BUILDINGS = {
@@ -645,14 +868,36 @@ BUILDINGS = {
     "terminal_1930_a": terminal_1930, "hangar_1930_a": hangar_1930,
     "terminal_1960_a": terminal_1960, "tower_1960_a": tower_1960, "hangar_1960_a": hangar_1960,
     "terminal_2000_a": terminal_2000, "tower_2000_a": tower_2000, "hangar_2000_a": hangar_2000,
+    "airport_approach_light_a": approach_light,
 }
 ERA = {"airport_shed_1920_a": 1919, "airport_windsock_a": 1919, "hangar_1920_a": 1919, "terminal_1930_a": 1932, "hangar_1930_a": 1932, "terminal_1960_a": 1958,
-       "tower_1960_a": 1958, "hangar_1960_a": 1958, "terminal_2000_a": 1990, "tower_2000_a": 1990, "hangar_2000_a": 1990}
+       "tower_1960_a": 1958, "hangar_1960_a": 1958, "terminal_2000_a": 1990, "tower_2000_a": 1990, "hangar_2000_a": 1990,
+       "airport_approach_light_a": 1950}
+
+
+def make(bid):
+    """Builds a building's pieces and moves everything so its footprint's bounding box is centred on the origin."""
+    out, parts, anchors, tiles, notes = BUILDINGS[bid]()
+    if bid in DETAILS:
+        out = DETAILS[bid](list(out), anchors)
+    out = [o for o in out if o is not None]
+    lo, hi = shapes.bounds(out)
+    c = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0.0))
+    if c.length > 0.02:
+        M = Matrix.Translation(-c)
+        for o in out:
+            rs.xf(o, M)
+        for mid, (pobjs, pv, e) in list(parts.items()):
+            for o in pobjs:
+                rs.xf(o, M)
+            parts[mid] = (pobjs, tuple(Vector(pv) - c), e)
+        anchors = {k: tuple(Vector(v) - c) for k, v in anchors.items()}
+    return out, parts, anchors, tiles, notes
 
 
 def build(bid):
     K.init()
-    out, parts, anchors, tiles, notes = BUILDINGS[bid]()
+    out, parts, anchors, tiles, notes = make(bid)
     body = rs.join([o for o in out if o is not None], bid, "building")
     pobs = {}
     for mid, (objs, pv, e) in parts.items():
@@ -686,6 +931,7 @@ def export(bid, body, pobs, anchors, tiles, notes, a):
         wb.export_asset(body, bid, CATEGORY, footprint_tiles=tiles, parts=entries, anchors=anchors, ground=True, notes=notes + ". Airside (apron) at -Y.",
                         extra=ex, strict=False)
     surf.dress(True, False)
+    __import__('ac_export').glass_opaque()
 
 
 def main():
@@ -703,12 +949,16 @@ def main():
         if not a.get("norender"):
             from ttd import wb
             import ac_export
-            g = ac_export.review_ground(bid in ("airport_shed_1920_a", "airport_windsock_a", "hangar_1920_a"))
+            g = ac_export.meadow_ground() if bid in ("airport_shed_1920_a", "airport_windsock_a", "hangar_1920_a") else ac_export.review_ground(False)
             objs = [body] + [o for o, _, _ in pobs.values() if o]
+            lo, hi = shapes.bounds(objs)
+            size = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
             for shot in a.get("shots", "far,near").split(","):
-                sh = shot if shot != "near" else (45.0, 85.0, 2.8, 30.0)
-                wb.gamecam(objs, wb.out(f"{bid}_{shot}.jpg"), shot=sh, samples=int(a.get("samples", 48)), ground=False)
+                sh = (max(150.0, size * 3.5), 135.0, 2.0, 40.0) if shot == "far" else (max(45.0, size * 1.5), 85.0, 2.8, 30.0)
+                tgt = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z * 0.4))
+                wb.gamecam(objs, wb.out(f"{bid}_{shot}.jpg"), shot=sh, target=tgt, samples=int(a.get("samples", 48)), ground=False)
             shapes.remove(g)
 
 
-main()
+if __name__ == "__main__":
+    main()

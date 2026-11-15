@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "wb/air.h"
 #include "wb/types.h"
 
 namespace wb {
@@ -149,9 +150,19 @@ struct TierRules {
     i32 recall_fee_permille = 0; // lifting a stranded train back into a depot costs this share of its value (spec 10)
     bool auto_resolve = false;   // trains stuck waiting for each other are freed by the game itself (spec 04 4.9)
     u8 breakdowns = 2;           // 0 off, 1 mild (an old train limps at half speed for a while), 2 on (it stops, then limps)
+    // Industries through service (docs/mechanics/09-industries.md 4.9, 7.4, 7.5): per mille of base a
+    // month lost when unserved or dropped; economy years failing before a closing notice (0 never);
+    // the last industry of a type is kept below Hard.
+    i32 ind_decline_unserved = 10;
+    i32 ind_decline_dropped = 30;
+    i32 ind_warn_years = 5;
+    bool ind_keep_last = true;
 };
 
 // ---- Vehicles ----------------------------------------------------------------
+// How a vehicle travels (docs/core/api.md 20.1): its line, its depot and the pool it lives in follow it.
+enum Mode : u8 { kModeRail = 0, kModeRoad = 1, kModeWater = 2, kModeAir = 3, kModeCount = 4 };
+
 enum class VehicleRole : u8 { Loco = 0, Tender = 1, Coach = 2, Wagon = 3, Brake = 4 };
 
 // A swivelling truck. The pivot rides on the track centre line.
@@ -198,6 +209,16 @@ struct VehicleType {
     u8 traction = 0;           // Traction: what drives it (sound, smoke, looks)
     u8 needs = 0;              // RailKind it must run on: 0 any rail, 1 electrified, 2 high-speed, 3 maglev guideway
     i32 fare_permille = 1000;  // what its passengers pay against an ordinary coach's fare (a premium service: more)
+    // Aircraft (docs/mechanics/18): a second hold (mail), and the flight figures.
+    i16 cargo2 = -1;           // index into Content::cargo of the second hold's cargo, or -1
+    i32 capacity2 = 0;
+    AirSpec air;               // air.runway_tiles > 0 marks an aircraft
+    bool is_aircraft() const { return air.runway_tiles > 0; }
+    // Other modes (docs/core/api.md 20): a road vehicle, a ship, an aircraft is one row, bought on its own.
+    u8 mode = kModeRail;       // Mode
+    std::string trailer_asset; // an articulated lorry: its trailer's art, drawn behind the tractor (asset is the tractor)
+    i32 trailer_length_mm = 0; // the trailer's length; length_mm is the whole vehicle's, tractor and trailer
+    i32 trailer_hitch_mm = 0;  // from the vehicle front to the fifth wheel (the trailer's kingpin)
     // A ship (docs/core/api.md 22.7): its beam, and the shallowest water it may use (WaterClass:
     // 1 canal, 2 river, 3 sea; 0 not a ship). Roster keys `beam <mm>`, `waters canal|river|sea`.
     i32 beam_mm = 0;
@@ -216,6 +237,7 @@ struct Content {
     std::vector<TierRules> tiers;
     std::vector<EraDef> eras;      // in order of their years
     std::vector<PaceDef> paces;
+    std::vector<AirportLayout> airports; // content/airports.wbdata (docs/mechanics/18 4.1)
     i16 default_pace = -1;
     std::vector<std::pair<std::string, i32>> available; // a thing and the year it can first be built ("track_electric", 1895)
     i16 default_tier = -1; // a new world's tier: the one marked 'default', or -1 when there are none
@@ -230,6 +252,7 @@ struct Content {
     int find_industry(std::string_view id) const; // -1 if unknown
     int find_tier(std::string_view id) const;     // -1 if unknown
     int find_pace(std::string_view id) const;     // -1 if unknown
+    int find_airport(std::string_view id) const;  // -1 if unknown
     int era_at(i32 year) const;                   // the era a calendar year falls in, or -1 when there are no eras
     i32 available_from(std::string_view what) const; // the first year it can be built; 0 when the content does not say
 };
@@ -244,6 +267,7 @@ bool load_bridges_text(std::string_view text, Content& content, std::string* err
 bool load_industries_text(std::string_view text, Content& content, std::string* err); // after the cargo
 bool load_tiers_text(std::string_view text, Content& content, std::string* err);
 bool load_eras_text(std::string_view text, Content& content, std::string* err);
+bool load_airports_text(std::string_view text, Content& content, std::string* err);
 void finish_content(Content& content);
 
 // The one way to load the game's content. The core knows which files there are and in which

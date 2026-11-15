@@ -176,6 +176,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	{
 		const FWbVmStock& St = Model.Stock[i];
 		if (St.bTender || !St.OnSale(Year)) { continue; }      // a tender comes with the engine that needs one
+		if (St.Mode != Depot->Mode) { continue; }              // night 3: a depot sells its own mode's vehicles
 		const FWbRect R(X, Y, Wd, 40.0f);
 		bool bHover = false, bHeld = false;
 		Mark(TEXT("stock:") + St.Id, R);
@@ -228,7 +229,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		TArray<const FWbVmStock*> Coming, Gone;
 		for (const FWbVmStock& St : Model.Stock)
 		{
-			if (St.bTender) { continue; }
+			if (St.bTender || St.Mode != Depot->Mode) { continue; }
 			if (St.YearFrom > Year) { Coming.Add(&St); }
 			else if (St.YearTo > 0 && St.YearTo < Year) { Gone.Add(&St); }
 		}

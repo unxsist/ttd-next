@@ -85,15 +85,17 @@ def runway_piece(surface, role):
             # one yellow chevron per row, pointing toward the runway (+Y)
             h = wp / 2 - 1.0
             for sx in (1, -1):
-                for off in (0.0,):
-                    a = (sx * h, -T / 2 + 0.6 + off)
-                    b = (0.0, T / 2 - 1.4 + off)
-                    d = Vector((b[0] - a[0], b[1] - a[1], 0)).normalized()
-                    nrm = Vector((-d.y, d.x, 0)) * 0.45
-                    q = [(a[0] - nrm.x, a[1] - nrm.y), (b[0] - nrm.x, b[1] - nrm.y), (b[0] + nrm.x, b[1] + nrm.y), (a[0] + nrm.x, a[1] + nrm.y)]
-                    if sx < 0:
-                        q = q[::-1]
-                    yellow.append(q)
+                a = Vector((sx * h, -T / 2 + 0.6, 0))
+                b = Vector((0.0, T / 2 - 1.4, 0))
+                d = (b - a).normalized()
+                nrm = Vector((-d.y, d.x, 0)) * 0.45
+                lo, hi = a - nrm, a + nrm
+                elo = lo + d * (-lo.x / d.x)            # both edges clipped at the centre line: a clean mitre
+                ehi = hi + d * (-hi.x / d.x)
+                q = [(lo.x, lo.y), (elo.x, elo.y), (ehi.x, ehi.y), (hi.x, hi.y)]
+                if sx < 0:
+                    q = q[::-1]
+                yellow.append(q)
         if lights:
             for sx, side in ((1, "r"), (-1, "l")):
                 x = sx * (wp / 2 + 0.6)
@@ -164,21 +166,35 @@ def apron_piece(kind):
     return rs.join([o for o in objs if o is not None], f"airport_apron{'' if kind == 'plain' else '_' + kind}", "piece")
 
 
-def story_piece(ob, kind, role=None, W=8.0):
+def story_piece(ob, kind, role=None, W=8.0, seed=0.0):
     import story
     rs.white_vertex_colour(ob)
     if kind == "runway" and role in ("tdz", "aim"):
         story.mark(ob, P.tyre_rubber(W, 0.75 if role == "tdz" else 0.55), (0.22, 0.21, 0.20))
     if kind == "runway" and role in ("mid", "gap", "threshold"):
         story.mark(ob, P.tyre_rubber(W, 0.18), (0.30, 0.29, 0.28))
+    if kind == "runway" and "grass" not in ob.name:
+        story.mark(ob, P.scuffs(0.22, 3.0, 0.61, "grunge_blotch"), (0.62, 0.60, 0.57))
     if kind == "runway" and role == "end":
         story.mark(ob, P.scuffs(0.35, 8.0, 0.3, "grunge_blotch"), (0.55, 0.52, 0.48))
+    if kind == "taxi" and "corner" in ob.name:     # tyre scrub where nose wheels turn on the curve
+        def scrub(Pp, N):
+            r = np.hypot(Pp[:, 0] - T / 2, Pp[:, 1] + T / 2)
+            return np.clip(0.45 * np.exp(-((r - T / 2) / 0.8) ** 2) * (0.4 + story.sample("streaks_rain", r / 3.0, np.arctan2(Pp[:, 1], Pp[:, 0]))), 0, 0.6)
+        story.mark(ob, scrub, (0.28, 0.27, 0.26))
     if kind == "taxi":
         def line(Pp, N):
             return np.clip(0.35 * np.exp(-(Pp[:, 0] / 0.9) ** 2) * (0.5 + story.sample("streaks_rain", Pp[:, 0] / 6.0, Pp[:, 1] / 5.0)), 0, 0.6)
         story.mark(ob, line, (0.35, 0.34, 0.33))
     if kind == "apron":
-        story.mark(ob, P.scuffs(0.6, 5.0, 0.17), (0.36, 0.33, 0.29))
+        story.mark(ob, P.scuffs(0.4, 5.0, 0.17 + seed), (0.40, 0.37, 0.33))
+        if "stand" in ob.name:                    # where the nose wheel stops and the engines idle: oil, tyre scrub, hydraulic drips
+            def stand(Pp, N):
+                stop = np.exp(-((Pp[:, 0] / 0.9) ** 2 + ((Pp[:, 1] + 2.4) / 1.6) ** 2))
+                lead = np.exp(-(Pp[:, 0] / 0.7) ** 2) * (Pp[:, 1] > -2.6) * 0.5
+                drip = story.ss(0.45, 0.85, story.sample("oil_grease", Pp[:, 0] / 3.0 + 0.4, Pp[:, 1] / 3.0)) * 0.8
+                return np.clip(0.75 * stop + 0.35 * lead * story.sample("streaks_rain", Pp[:, 0] / 2.0, Pp[:, 1] / 4.0) + drip, 0, 0.85)
+            story.mark(ob, stand, (0.30, 0.28, 0.25))
     if kind == "runway" and role and "grass" in ob.name:
         story.mark(ob, P.scuffs(0.3, 9.0, 0.5, "grunge_blotch"), (0.75, 0.72, 0.55))
     story.bake_into_colour(ob)
@@ -268,10 +284,11 @@ def review(rows, a):
             objs.append(d)
     import ac_export
     g = ac_export.review_ground(True)
-    for shot, tgt in (("far", (20.0, -30.0, 0.0)), ("near", (40.0, -44.0, 0.0)), ((60.0, 85.0, 2.8, 30.0), (-4.0, -40.0, 0.0))):
+    for shot, tgt in (("far", (20.0, -20.0, 0.0)), ("near", (40.0, -44.0, 0.0)), ((110.0, 135.0, 2.8, 36.0), (-4.0, -30.0, 0.0))):
         name = shot if isinstance(shot, str) else "mid"
         wb.gamecam(objs, wb.out(f"airport_runways_{name}.jpg"), shot=shot if not isinstance(shot, str) or shot != "far" else (260.0, 135.0, 2.0, 40.0),
                    target=tgt, samples=int(a.get("samples", 48)), ground=False)
 
 
-main()
+if __name__ == "__main__":
+    main()

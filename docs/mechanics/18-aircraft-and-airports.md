@@ -100,10 +100,10 @@ The four layouts:
 
 | id | Name | Years | Runway | Size (w x h tiles) | Stands | Buildings | Noise footprint (side, beyond each end) | Price (base) |
 |---|---|---|---|---|---|---|---|---|
-| `airfield` | Airfield | 1919 on | grass, 3 wide, 48 long (384 m) | 9 x 52 | 2 | shed, windsock, hangar 2x2 | 6, 40 tiles | 9,000 |
-| `airport_1930` | Airport | 1932 on | paved, 4 wide, 100 long (800 m) | 15 x 104 | 4 | terminal with tower 3x2, hangar 3x3 | 10, 90 | 60,000 |
-| `airport_1960` | City airport | 1958 on | jet, 6 wide, 200 long (1.6 km) | 21 x 206 | 8 | terminal 4x2, tower, hangar 4x4 | 14, 160 | 320,000 |
-| `airport_2000` | International airport | 1990 on | jet, 6 wide, 280 long (2.24 km) | 27 x 286 | 12 | terminal 6x3, tower, hangar 5x5 | 18, 200 | 900,000 |
+| `airfield` | Airfield | 1919 on | grass, 3 wide, 48 long (384 m) | 12 x 52 | 2 | shed, windsock, hangar 2x2 | 6, 40 tiles | 9,000 |
+| `airport_1930` | Airport | 1932 on | paved, 4 wide, 100 long (800 m) | 16 x 104 | 4 | terminal with tower 3x2, hangar 3x3 | 10, 90 | 60,000 |
+| `airport_1960` | City airport | 1958 on | jet, 6 wide, 200 long (1.6 km) | 22 x 204 | 8 | terminal 4x2, tower, hangar 4x4 | 14, 160 | 320,000 |
+| `airport_2000` | International airport | 1990 on | jet, 6 wide, 280 long (2.24 km) | 28 x 284 | 12 | terminal 6x3, tower, hangar 5x5 | 18, 200 | 900,000 |
 
 Runway lengths are about two thirds of real ones (a real DC-3 field was 1 km, a 1960s jet
 runway 2.5 km); the widths are the art kit's (grass 24 m, paved 32 m, jet 48 m). A layout also
@@ -144,12 +144,12 @@ when every aircraft that uses it is quiet. (Not tonight: noted for later.)
 
 | id | In service | Seats | Mail (bags) | Cruise km/h | Approach km/h | Cruise level (game m) | Runway needed | Price | Running / year | Landing fee |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `aircraft_1922_biplane_a` | 1919-1940 | 4 | 10 | 160 | 90 | 150 | grass 40 | 6,000 | 1,800 | 40 |
-| `aircraft_1934_twin_a` | 1933-1960 | 16 | 30 | 300 | 140 | 250 | grass 48 | 28,000 | 7,000 | 120 |
-| `aircraft_1953_turboprop_a` | 1952-1980 | 76 | 80 | 560 | 210 | 350 | paved 100 | 140,000 | 32,000 | 450 |
-| `aircraft_1966_jet_a` | 1965-2000 | 110 | 120 | 850 | 260 | 450 | paved 180 | 420,000 | 90,000 | 900 |
-| `aircraft_1994_widebody_a` | 1993-2045 | 300 | 300 | 900 | 270 | 500 | paved 250 | 1,100,000 | 210,000 | 2,200 |
-| `aircraft_2042_clean_a` | 2040- | 180 | 150 | 760 | 230 | 450 | paved 100 | 700,000 | 90,000 | 1,000 |
+| `aircraft_1922_biplane_a` | 1919-1940 | 4 | 10 | 160 | 90 | 150 | grass 40 | 3,000 | 600 | 150 |
+| `aircraft_1934_twin_a` | 1933-1960 | 16 | 30 | 300 | 140 | 250 | grass 48 | 9,000 | 1,500 | 600 |
+| `aircraft_1953_turboprop_a` | 1952-1980 | 76 | 80 | 560 | 210 | 350 | paved 100 | 30,000 | 4,500 | 2,000 |
+| `aircraft_1966_jet_a` | 1965-2000 | 110 | 120 | 850 | 260 | 450 | paved 180 | 60,000 | 9,000 | 3,000 |
+| `aircraft_1994_widebody_a` | 1993-2045 | 300 | 300 | 900 | 270 | 500 | paved 250 | 140,000 | 18,000 | 8,000 |
+| `aircraft_2042_clean_a` | 2040- | 180 | 150 | 760 | 230 | 450 | paved 100 | 90,000 | 9,000 | 4,000 |
 
 "Runway needed" is a surface and a length in tiles: grass runways take only `grass` types;
 paved and jet runways take every type whose length fits (a biplane may use a jet runway).
@@ -234,6 +234,11 @@ No breakdowns and no servicing tonight (spec 10's wear applies to its value and 
 only).
 
 ### 4.7 Worked figures (base prices)
+
+(Prices were lowered to the railway's scale when the code landed: a 1960s train set costs about
+50,000. The fee is roughly what two kilometres of a full load pays, so the first two kilometres of
+every flight earn nothing. Measured in `core/tests/test_air.cpp`: three twins on a 4.3 km line
+between small towns, 33 game minutes: 14 take-offs, 11 landings, income 11,000, fees 5,000.)
 
 A jet (110 seats, 120 bags) on a 20 km line, full both ways: about 110 x 20.25 km x 12 +
 120 x 20.25 x 16 = 65,600 a flight at full time factor; flight about 3.5 minutes stand to stand

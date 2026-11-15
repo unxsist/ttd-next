@@ -21,7 +21,7 @@ import rs  # noqa: E402
 VID = "ship_ferry_1965_a"
 L = 95.0
 CAR_Z = 6.6             # the hull's deck (the car deck's roof, the first superstructure deck) above the loaded waterline
-D1, D2, D3 = 2.75, 2.6, 2.6   # deck heights of the promenade deck, the boat deck house, the bridge deck
+D1, D2, D3 = 3.1, 2.9, 2.9   # deck heights of the promenade deck, the boat deck house, the bridge deck
 SUP = (-31.0, 38.5)     # the superstructure's extent along y
 WHITE, BLK, RED, DECK, GREY, BLUE, OAK = "m_ship_white", "m_ship_black", "m_ship_red", "m_ship_deck", "m_ship_grey", "m_ship_blue", "m_timber_oak"
 ORANGE = "m_box_orange"
@@ -35,21 +35,31 @@ def hull():
         bw=[(-47.5, 0.05), (-44.0, 1.8), (-38.0, 5.2), (-28.0, 7.9), (-15.0, 8.45), (25.0, 8.45), (36.0, 8.1), (43.0, 7.0), (47.5, 5.8)],
         bd=[(-47.5, 0.15), (-44.0, 3.4), (-38.0, 6.6), (-28.0, 8.35), (-15.0, 8.5), (25.0, 8.5), (36.0, 8.45), (43.0, 8.1), (47.5, 7.4)],
         full=[(-47.5, 1.3), (-38.0, 2.4), (-20.0, 6.0), (25.0, 6.0), (40.0, 3.4), (47.5, 4.5)],
-        flare=2.0, camber=0.2, boot=0.6, strakes=1.8, lap=0.006, frame=0.7, dish=0.006, step=0.35, bot_n=11, deck_n=6, top_dz=0.4,
+        flare=2.0, camber=0.2, boot=0.6, strakes=1.8, lap=0.006, frame=0.7, dish=0.0, step=0.5, bot_n=11, deck_n=6, top_dz=0.4,
         sig={"bw": 2.0, "bd": 2.0, "keel": 0.8, "sheer": 2.0, "full": 2.0})
     ob = H.build(top="m_hull_paint", deck=DECK, under="nosnow_hull_under", boot="m_hull_boot", name=VID)
     return H, ob
 
 
-def deck_block(y0, y1, z0, h, hw_fn, slot=WHITE, name="deck", r=0.6, nose=6.0):
-    """One superstructure tier: a slab whose plan follows hw_fn(y) (half width), rounded at its front over `nose` metres."""
-    ys = list(np.linspace(y0, y1, max(8, int((y1 - y0) / 1.0))))
-    out = [(hw_fn(y), y) for y in ys] + [(-hw_fn(y), y) for y in reversed(ys)]
+def plan(y0, y1, hw_fn, nose=6.0, grow=0.0):
+    """A tier's outline: half width hw_fn(y), its front rounded over `nose` metres; grown by `grow` all round."""
+    ys = list(np.linspace(y0, y1, max(10, int((y1 - y0) / 0.8))))
     pts = []
-    for (x, y) in out:
+    for y in ys:
         f = min(1.0, (y - y0) / nose)
-        pts.append((x * (0.55 + 0.45 * math.sqrt(max(f, 0.0))), y))
-    return rs.plate(pts, h, slot, "+Z", z0 + h, name=name, part=name, chamfer=0.02, grid=1.0)
+        pts.append(((hw_fn(y) * (0.55 + 0.45 * math.sqrt(max(f, 0.0)))) + grow, y))
+    out = [(x, y) for (x, y) in pts] + [(-x, y) for (x, y) in reversed(pts)]
+    if grow:
+        out = [(x, y - grow * (1.0 - min(1.0, (y - y0) / nose))) for (x, y) in out]
+    return out
+
+
+def deck_block(y0, y1, z0, h, hw_fn, slot=WHITE, name="deck", r=0.6, nose=6.0, cap=None, cap_grow=0.25, cap_slot=DECK):
+    """One superstructure tier with a rounded front, and (cap) the deck plate over it following its plan, overhanging a little."""
+    o = [rs.plate(plan(y0, y1, hw_fn, nose), h, slot, "+Z", z0 + h, name=name, part=name, chamfer=0.02, grid=1.0)]
+    if cap:
+        o.append(rs.plate(plan(y0, y1, hw_fn, nose, grow=cap_grow), 0.16, cap_slot, "+Z", z0 + h + 0.16, name=name + "_deck", part=name, chamfer=0.02, grid=1.5))
+    return o
 
 
 def superstructure(H):
@@ -57,28 +67,20 @@ def superstructure(H):
     hw = lambda y: float(H.bd(y)) - 0.6  # noqa: E731
     z1 = CAR_Z + 0.05
     # tier 1: the promenade deck house (lounges), full width less the walkway
-    o.append(deck_block(SUP[0], SUP[1], z1, D1, lambda y: hw(y) - 0.9, name="tier1", nose=9.0))
-    z2 = z1 + D1
-    o.append(rs.plate([(x * 1.0, y) for (x, y) in [(hw(SUP[0] + 3) + 0.0, SUP[0] + 3.0), (hw(SUP[1]), SUP[1]), (-hw(SUP[1]), SUP[1]), (-hw(SUP[0] + 3) - 0.0, SUP[0] + 3.0)]],
-                      0.18, DECK, "+Z", z2 + 0.18, name="prom_deck", part="tier1", chamfer=0.01, grid=1.5))
-    z2 += 0.18
-    o.append(deck_block(SUP[0] + 4.0, SUP[1] - 6.0, z2, D2, lambda y: hw(y) - 2.6, name="tier2", nose=7.0))
-    z3 = z2 + D2
-    o.append(rs.plate([(hw(SUP[0] + 6) - 1.8, SUP[0] + 6.0), (hw(SUP[1] - 6) - 1.8, SUP[1] - 6.0), (-hw(SUP[1] - 6) + 1.8, SUP[1] - 6.0), (-hw(SUP[0] + 6) + 1.8, SUP[0] + 6.0)],
-                      0.16, DECK, "+Z", z3 + 0.16, name="boat_deck_top", part="tier2", chamfer=0.01, grid=1.5))
-    z3 += 0.16
+    o += deck_block(SUP[0], SUP[1], z1, D1, lambda y: hw(y) - 0.9, name="tier1", nose=9.0, cap=True, cap_grow=0.85)
+    z2 = z1 + D1 + 0.16
+    o += deck_block(SUP[0] + 4.0, SUP[1] - 6.0, z2, D2, lambda y: hw(y) - 2.6, name="tier2", nose=7.0, cap=True, cap_grow=0.6)
+    z3 = z2 + D2 + 0.16
     # tier 3: the bridge and officers' house forward
-    o.append(deck_block(SUP[0] + 6.5, SUP[0] + 20.0, z3, D3, lambda y: hw(y) - 3.6, name="bridge_house", nose=4.0))
+    o += deck_block(SUP[0] + 6.5, SUP[0] + 20.0, z3, D3, lambda y: hw(y) - 3.6, name="bridge_house", nose=0.6, cap=True, cap_grow=0.3, cap_slot=WHITE)
     zt = z3 + D3
-    o.append(rs.plate([(6.2, SUP[0] + 6.3), (6.2, SUP[0] + 20.3), (-6.2, SUP[0] + 20.3), (-6.2, SUP[0] + 6.3)], 0.14, WHITE, "+Z", zt + 0.14, name="bridge_roof", part="bridge_house",
-                      chamfer=0.01, grid=1.5))
     # the bridge windows: a wide band across the front, raked; the wings out to the ship's side
     yb = SUP[0] + 6.5
-    o += sk.window_row_y(yb + 0.9, -4.6, 4.6, z3 + 1.2, z3 + 2.2, 9, toward=-1, frame=WHITE, gap=0.1, r=0.03)
+    o += sk.window_row_y(yb, -2.6, 2.6, z3 + 1.2, z3 + 2.2, 6, toward=-1, frame=WHITE, gap=0.1, r=0.03)
     for side in (1, -1):
-        o.append(rs.box(min(side * 4.5, side * 8.4), max(side * 4.5, side * 8.4), yb + 1.0, yb + 3.4, z3 - 0.02, z3 + 0.12, DECK, 0.01, "wing", "bridge"))
-        o.append(rs.box(min(side * 8.3, side * 8.42), max(side * 8.3, side * 8.42), yb + 1.0, yb + 3.4, z3 + 0.12, z3 + 1.25, WHITE, 0.01, "wing_screen", "bridge"))
-        o.append(rs.box(min(side * 4.5, side * 8.42), max(side * 4.5, side * 8.42), yb + 0.97, yb + 1.03, z3 + 0.12, z3 + 1.25, WHITE, 0.01, "wing_front", "bridge"))
+        o.append(sk.box(min(side * 4.5, side * 8.4), max(side * 4.5, side * 8.4), yb + 1.0, yb + 3.4, z3 - 0.02, z3 + 0.12, DECK, 0.01, "wing", "bridge"))
+        o.append(sk.box(min(side * 8.3, side * 8.42), max(side * 8.3, side * 8.42), yb + 1.0, yb + 3.4, z3 + 0.12, z3 + 1.25, WHITE, 0.01, "wing_screen", "bridge"))
+        o.append(sk.box(min(side * 4.5, side * 8.42), max(side * 4.5, side * 8.42), yb + 0.97, yb + 1.03, z3 + 0.12, z3 + 1.25, WHITE, 0.01, "wing_front", "bridge"))
         o += sk.window_row(4.95, yb + 2.0, yb + 8.0, z3 + 1.25, z3 + 2.1, 4, side=side, frame=WHITE, gap=0.4, r=0.04, name="br_side")
     # window bands: tier 1 lounges (big), tier 2 cabins (smaller), each side and across the front
     for side in (1, -1):
@@ -88,7 +90,8 @@ def superstructure(H):
         for (y0, y1, n) in ((SUP[0] + 9.0, SUP[1] - 8.0, 30),):
             xx = hw((y0 + y1) / 2) - 2.6
             o += sk.window_row(xx, y0, y1, z2 + 1.0, z2 + 1.85, n, side=side, frame=WHITE, gap=0.55, r=0.08, name="cabin_win")
-    o += sk.window_row_y(SUP[0] + 0.05, -4.5, 4.5, z1 + 0.95, z1 + 2.15, 7, toward=-1, frame=WHITE, gap=0.3, r=0.12)
+    o += sk.window_row_y(SUP[0] + 0.02, -3.3, 3.3, z1 + 0.95, z1 + 2.15, 6, toward=-1, frame=WHITE, gap=0.3, r=0.12)
+    o += sk.window_row_y(SUP[0] + 4.02, -2.6, 2.6, z2 + 1.0, z2 + 1.85, 5, toward=-1, frame=WHITE, gap=0.4, r=0.08)
     # the promenade rails, round tier 2's walkway and the boat deck
     for side in (1, -1):
         pts = [(side * (hw(y) - 0.05), y, z2) for y in np.linspace(SUP[0] + 3.2, SUP[1] - 0.2, 24)]
@@ -97,7 +100,7 @@ def superstructure(H):
     # the lifeboats: six a side under gravity davits along tier 2, orange covered boats
     Hb = sk.Hull(7.5, sheer=[(-3.75, 1.05), (0, 0.95), (3.75, 1.05)], keel=[(-3.75, 0.7), (-3.4, 0.0), (3.4, 0.0), (3.75, 0.7)], bw=[(-3.75, 0.02), (-2.4, 1.15), (2.4, 1.15), (3.75, 0.02)],
                  bd=[(-3.75, 0.04), (-2.4, 1.3), (2.4, 1.3), (3.75, 0.04)], full=[(-3.75, 1.5), (0, 2.4), (3.75, 1.5)], flare=1.2, camber=0.55, boot=0.0, strakes=0.0, dish=0.0,
-                 step=0.25, bot_n=7, deck_n=4, top_dz=0.25)
+                 step=0.4, bot_n=6, deck_n=3, top_dz=0.25)
     boat = Hb.build(top=ORANGE, deck=ORANGE, under=WHITE, boot=WHITE, name="lifeboat_src")
     for side in (1, -1):
         for k, by in enumerate(np.linspace(SUP[0] + 12.0, SUP[1] - 14.0, 6)):
@@ -119,13 +122,13 @@ def superstructure(H):
     # the radar mast on the bridge roof and the main mast forward
     ym = SUP[0] + 12.0
     o.append(rs.bar([(0.0, ym, zt + 0.1), (0.0, ym + 0.4, zt + 4.5)], 0.35, 0.35, WHITE, 0.01, "radar_mast", "masts", up=(1, 0, 0)))
-    o.append(rs.box(-1.3, 1.3, ym + 0.1, ym + 0.8, zt + 4.4, zt + 4.55, WHITE, 0.01, "radar_platform", "masts"))
+    o.append(sk.box(-1.3, 1.3, ym + 0.1, ym + 0.8, zt + 4.4, zt + 4.55, WHITE, 0.01, "radar_platform", "masts"))
     o.append(sk.mast(0.0, ym + 0.5, zt + 4.5, zt + 7.8, 0.1, 0.05, slot=WHITE, name="topmast"))
-    o.append(rs.box(-1.2, 1.2, ym + 0.42, ym + 0.58, zt + 6.6, zt + 6.7, WHITE, 0.005, "yard", "masts"))
+    o.append(sk.box(-1.2, 1.2, ym + 0.42, ym + 0.58, zt + 6.6, zt + 6.7, WHITE, 0.005, "yard", "masts"))
     o.append(sk.mast(0.0, -40.0, float(H.sheer(-40.0)), float(H.sheer(-40.0)) + 9.0, 0.16, 0.08, slot=WHITE, name="foremast"))
     # mooring decks: windlass, bollards, fairleads; the vents and the stern door's hinges and its outline
     zf = float(H.sheer(-42.0))
-    o.append(rs.box(-2.2, 2.2, -42.6, -41.4, zf - 0.02, zf + 0.35, GREY, 0.02, "windlass_bed", "foc"))
+    o.append(sk.box(-2.2, 2.2, -42.6, -41.4, zf - 0.02, zf + 0.35, GREY, 0.02, "windlass_bed", "foc"))
     for side in (1, -1):
         o.append(rs.revolve([(0, -0.5), (0.45, -0.5), (0.45, 0.5), (0, 0.5)], "X", (side * 1.3, -42.0, zf + 0.85), 18, GREY, "windlass_drum", "foc"))
         o += sk.anchor_pocket(H, -44.2, CAR_Z + 0.3, side=side)
@@ -140,8 +143,13 @@ def superstructure(H):
     # the stern door: a panel outline cut into the transom, its hinges
     o.append(rs.plate([(-4.0, 0.9), (4.0, 0.9), (4.0, CAR_Z - 0.4), (-4.0, CAR_Z - 0.4)], 0.06, "m_hull_paint", "+Y", 47.53, name="stern_door", part="stern", chamfer=0.02, grid=1.0))
     for xx in (-3.2, 0.0, 3.2):
-        o.append(rs.box(xx - 0.25, xx + 0.25, 47.5, 47.75, 0.6, 1.0, GREY, 0.01, "hinge", "stern"))
+        o.append(sk.box(xx - 0.25, xx + 0.25, 47.5, 47.75, 0.6, 1.0, GREY, 0.01, "hinge", "stern"))
     o += H.strake_bar(-40.0, 44.0, 2.0, r=0.12, slot="m_hull_paint", name="belting", flat=True, w=0.22, h=0.3)
+    # the crew and couchette deck inside the hull: a row of square windows along both sides, under a white sheer band
+    for side in (1, -1):
+        for (y0, y1, n) in ((-25.0, -6.0, 11), (4.0, 33.0, 16)):
+            o += sk.window_row(8.49, y0, y1, CAR_Z - 2.0, CAR_Z - 1.2, n, side=side, frame=WHITE, gap=0.9, r=0.1, name="hull_win")
+    o += H.strake_bar(-44.0, 47.0, CAR_Z - 0.35, r=0.06, slot=WHITE, name="sheer_band", flat=True, w=0.06, h=0.5)
     return o
 
 
@@ -151,7 +159,7 @@ def shapes_remove(ob):
 
 
 def radar():
-    o = [rs.box(-1.6, 1.6, -0.12, 0.12, 0.25, 0.42, GREY, 0.02, "scanner", "radar"),
+    o = [sk.box(-1.6, 1.6, -0.12, 0.12, 0.25, 0.42, GREY, 0.02, "scanner", "radar"),
          rs.revolve([(0, 0), (0.12, 0), (0.12, 0.25), (0, 0.25)], "Z", (0, 0, 0), 12, GREY, "pedestal", "radar")]
     return sk.part_mesh(o, VID + "_radar")
 
@@ -162,7 +170,7 @@ def build(args):
     pieces = [p for p in superstructure(H) if p is not None]
     body = sk.finish([body] + pieces, VID)
     rd = radar()
-    z3 = CAR_Z + 0.05 + D1 + 0.18 + D2 + 0.16
+    z3 = CAR_Z + 0.05 + D1 + 0.16 + D2 + 0.16
     zt = z3 + D3
     ym = SUP[0] + 12.0
     entries = [{"mesh": VID + "_radar", "kind": "rotor", "axis": [0, 0, 1], "at": [0.0, ym + 0.45, zt + 4.55], "rpm": 24}]

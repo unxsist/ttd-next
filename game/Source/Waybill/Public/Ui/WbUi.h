@@ -102,6 +102,8 @@ struct FWbVmVehicle
 	int64 IncomeLast = 0, IncomeTotal = 0, CostLast = 0;   // Income and Costs are this economy month
 	int32 LengthM = 0;
 };
+/** Night 3 (docs/core/api.md 19.3 WaitingGroup): some of what waits here, by where it goes and where it next gets off. */
+struct FWbVmWaitGroup { FString To, Next, Why; int32 Amount = 0; bool bStuck = false; };
 struct FWbVmStationCargo
 {
 	FString Cargo, Name, Unit;
@@ -111,6 +113,8 @@ struct FWbVmStationCargo
 	bool bActive = false, bAccepted = false;   // collected here; deliveries here are paid
 	int32 AcceptPoints = 0;                    // of the 100 a station needs
 	int32 LoadedLast = 0, DeliveredLast = 0, LostLast = 0;   // last economy month
+	TArray<FWbVmWaitGroup> Groups;             // night 3: the largest groups of what waits, by destination and next stop
+	int32 TransferredLast = 0;                 // night 3: units that changed here last month
 };
 struct FWbVmStation
 {
@@ -122,6 +126,9 @@ struct FWbVmStation
 	FWbVmWhy Why;
 	bool bReal = false;                 // a station of the running simulation
 	TArray<FString> AtPlatform;         // vehicle ids standing here now
+	// Night 3 (docs/core/api.md 20.1): what the station is made of besides its platforms, by part kind (1 bus stop, 2 lorry
+	// stop, 3 bus bay, 4 lorry bay, 5 quay, 6 airport) and how many of each.
+	TArray<TPair<uint8, int32>> Parts;
 };
 /** A town as far as the simulation knows one: the map's name and the buildings that stand in the village. */
 struct FWbVmTown
@@ -148,7 +155,7 @@ struct FWbVmIndustry
 	TArray<FFlow> Flows;
 };
 /** A depot of the running game. */
-struct FWbVmDepot { FString Id, Name; uint32 SimId = 0xFFFFFFFFu; FVector Anchor = FVector::ZeroVector; FVector2f MapPos = FVector2f::ZeroVector; TArray<FString> Trains; };
+struct FWbVmDepot { FString Id, Name; uint8 Mode = 0; uint32 SimId = 0xFFFFFFFFu; FVector Anchor = FVector::ZeroVector; FVector2f MapPos = FVector2f::ZeroVector; TArray<FString> Trains; };
 /** A vehicle type the roster offers (content/vehicles.wbveh), as the buying window shows it. */
 struct FWbVmStock
 {
@@ -164,6 +171,7 @@ struct FWbVmStock
 	int32 LifeYears = 30, Reliability = 900;
 	uint8 Needs = 0;                   // wb::RailKind it must run on: 0 any, 1 wires, 2 high speed, 3 guideway
 	FString Traction;                  // steam, diesel, electric, maglev
+	uint8 Mode = 0;                    // night 3 (docs/core/api.md 20.1): 0 rail, 1 road, 2 water, 3 air
 	bool OnSale(int32 Year) const { return (YearFrom == 0 || Year >= YearFrom) && (YearTo == 0 || Year <= YearTo); }
 };
 
@@ -261,7 +269,19 @@ struct FWbWorldThing
 	FVector2f MapPos = FVector2f::ZeroVector;   // map metres, for the mini-map and "go there"
 };
 struct FWbVmToolOption { FString Icon, Name, Desc; };
-struct FWbVmTool { FString Id, Icon, Name, Key, Desc, Unit; int64 Price = 0; TArray<FWbVmToolOption> Options; };
+/** Demand between two places (night 3, docs/core/api.md 19.3 FlowView): who would travel from one to the other, how many
+ *  are carried, and whether it is served (0 unserved, 1 served, 2 stuck: some wait and cannot get there). */
+struct FWbVmFlow
+{
+	FString From, To, FromName, ToName, Cargo = TEXT("passengers");
+	FVector A = FVector::ZeroVector, B = FVector::ZeroVector;   // Unreal world space, the places' centres
+	int32 Potential = 0, Carried = 0, CarriedLast = 0, Waiting = 0;
+	uint8 State = 0;
+	FString Why;
+};
+/** A build tool. Mode: the build bar's group (rail, road, water, air; "shared" for land and remove, in every mode).
+ *  bReady: the world's tools can use it in this build; one that is not yet says when it comes (Later). */
+struct FWbVmTool { FString Id, Icon, Name, Key, Desc, Unit, Mode = TEXT("rail"), Later; int64 Price = 0; bool bReady = true; TArray<FWbVmToolOption> Options; };
 struct FWbVmNews { FString Kicker, Headline, Picture; };
 struct FWbVmCatalogueItem { FString Id, Name, Role; int64 Price = 0, Running = 0; int32 Speed = 0, Power = 0, Pull = 0, Reliability = 0, Life = 0, Since = 0, Owned = 0, Thumb = 0; bool bNew = false; };
 struct FWbVmFinanceRow { FString Label; TArray<int64> Amounts; bool bIncome = true; };
@@ -459,6 +479,8 @@ public:
 	/** A simplified drawing exists for small sizes (steam_s ...): the prototype's icon() rule. */
 	FName IconName(const FString& Name, float Size);
 	void Ico(const FString& Name, float X, float Y, float Size, const FWbCol& C) { D.Icon(IconName(Name, Size), X, Y, Size, C); }
+	/** An icon of the art kit, or another while it has not been drawn yet (tonight's sheet). */
+	FString IconOr(const FString& Name, const TCHAR* Else) const { return Icons.Has(FName(*Name)) ? Name : FString(Else); }
 	/** .live: the second camera with its chips and buttons. */
 	void LiveView(FWbWindow& Win, const FWbVmVehicle& V, const FWbRect& R, bool bPinnable, bool bRoundBottom);
 
@@ -499,6 +521,28 @@ public:
 	FString ToolHint, ToolNote;
 	int32 ToolProblemsDrawn = 0;       // pinned this frame (scripts: expect problems)
 	void SetTool(const FString& Id, int32 Option = 0);
+	// The build bar's modes: the tools of one mode at a time on the digits, land and remove in every mode.
+	FString BuildMode = TEXT("rail");
+	void SetBuildMode(const FString& Mode);
+	/** The tools of a mode in bar order (indices into Model.Tools); shared ones not included. */
+	TArray<int32> ModeTools(const FString& Mode) const;
+	/** The key a tool answers to: the n-th of its mode (tool.n), land and remove their own. */
+	FString ToolKey(int32 ToolIndex) const;
+	/** The next thing a new player could do: a sentence, the key that starts it and what a click on it does ("tool:<id>",
+	 *  "panel:<id>"); empty when there is nothing to say (the first line runs). */
+	void NextStep(FString& OutText, FString& OutKey, FString& OutDo) const;
+	void DrawNextStep(float BarTop);
+	bool bHintDismissed = false;
+	// The demand overlay (night 3): flows between places, served and unserved, anchored to the world; N toggles it.
+	bool bDemand = false;
+	TArray<FWbVmFlow> Flows;
+	bool bFlowsReal = false;            // from the simulation (Snapshot::flows); else the interface's stand-in reading
+	double FlowsAt = -100.0;
+	int32 HoverFlow = INDEX_NONE;
+	void RefreshDemandStandIn();
+	void DrawDemand();
+	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);
+	bool bToolJoins = false;            // the drag's end is drawn to existing track (the world's FWbBuildState::bSnapped)   // the pointer even while a drag on the world hides it from hovering
 	/** Closes every window, toast, snack, menu and popover (scripts). */
 	void ResetTransient();
 	void SetSpeed(int32 Speed);
@@ -661,6 +705,7 @@ private:
 	void DrawMiniMap();
 	void DrawWorld();
 	void DrawToolProblems();
+	void DrawCursorChip();
 	void DrawProtoLabels();
 	void DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward);
 	void DrawToasts();

@@ -21,6 +21,10 @@ add_test(NAME county_2050_matches_its_seed
 #   build/core/mapgen/county --seed 5 --size 512 --out content/maps/marlvale_512.wbmap
 add_test(NAME county_512_matches_its_seed
   COMMAND county --check ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale_512.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+# A coastal county (docs/core/county.md, "The coast"): Sallowwold, seed 9, the sea along its east edge:
+#   build/core/mapgen/county --seed 9 --coast east --out content/maps/sallowwold.wbmap
+add_test(NAME county_coast_matches_its_seed
+  COMMAND county --check ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/sallowwold.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
 # An 8 km county (1,024 tiles) can be made and loads in the core. Its layout is still the 4 km
 # county's stretched; it is not shipped yet.
 add_test(NAME county_1024_is_made

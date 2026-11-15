@@ -259,7 +259,6 @@ void Gen::farms_and_fields() {
     std::vector<u8> diag_dir(NT, 0); // the far half: 1 N and E, 3 S and W (a north-west to south-east diagonal); 2 S and E, 4 N and W
     std::vector<Leaf> leaves;
     std::vector<u32> idx;
-    idx.reserve(NT / 2);
     // Sixteen directions, 11.25 degrees apart, as cos and sin x 1024 (whole numbers: the same on every machine).
     static const i32 kDirC[16] = {1024, 1004, 946, 851, 724, 569, 392, 200, 0, -200, -392, -569, -724, -851, -946, -1004};
     static const i32 kDirS[16] = {0, 200, 392, 569, 724, 851, 946, 1004, 1024, 1004, 946, 851, 724, 569, 392, 200};
@@ -270,20 +269,17 @@ void Gen::farms_and_fields() {
         int depth;
     };
     std::vector<Range> stack;
-    std::vector<std::pair<i32, i32>> q;
     i64 blocks = 0;
     for (i32 sy = 0; sy < N; ++sy) {
         for (i32 sx = 0; sx < N; ++sx) {
             if (open[ti(sx, sy)] != 1) continue;
             // A block: the open land reached from here without crossing a road, water or a place.
             const std::size_t lo = idx.size();
-            q.clear();
-            q.emplace_back(sx, sy);
+            idx.push_back(static_cast<u32>(ti(sx, sy))); // (the block's tiles are its own search queue)
             open[ti(sx, sy)] = 2;
             i64 ns = 0, ew = 0, ne = 0, nw = 0, sxx = 0, syy = 0;
-            for (std::size_t qi = 0; qi < q.size(); ++qi) {
-                const i32 x = q[qi].first, y = q[qi].second;
-                idx.push_back(static_cast<u32>(ti(x, y)));
+            for (std::size_t qi = lo; qi < idx.size(); ++qi) {
+                const i32 x = static_cast<i32>(idx[qi] % static_cast<u32>(N)), y = static_cast<i32>(idx[qi] / static_cast<u32>(N));
                 sxx += x;
                 syy += y;
                 static const i32 ddx[4] = {1, 0, -1, 0}, ddy[4] = {0, 1, 0, -1};
@@ -293,7 +289,7 @@ void Gen::farms_and_fields() {
                     const std::size_t nt = ti(nx, ny);
                     if (open[nt] == 1) {
                         open[nt] = 2;
-                        q.emplace_back(nx, ny);
+                        idx.push_back(static_cast<u32>(nt));
                     } else if ((mark[nt] & kMarkRoad) != 0) { // the roads round it give it its lie
                         const u8 arms = road_edges(cm.tile(nx, ny).road);
                         if (arms == 5) ++ns;
@@ -305,13 +301,13 @@ void Gen::farms_and_fields() {
             }
             ++blocks;
             const u32 key = h3(sx, sy, 331);
-            const i32 bcx = static_cast<i32>(sxx / static_cast<i64>(q.size())), bcy = static_cast<i32>(syy / static_cast<i64>(q.size()));
+            const i32 bcx = static_cast<i32>(sxx / static_cast<i64>(idx.size() - lo)), bcy = static_cast<i32>(syy / static_cast<i64>(idx.size() - lo));
             int lie = 0;
             if (ns + ew + ne + nw >= 12) {
                 const i64 best = max_of(max_of(ns, ew), max_of(ne, nw));
                 lie = best == ew ? 0 : best == ne ? 4 : best == ns ? 8 : 12;
             } else { // along the contour
-                const i32 gx = hd[ci(min_of(bcx + 6, N), bcy)] - hd[ci(max_of(bcx - 6, 0), bcy)], gy = hd[ci(bcx, min_of(bcy + 6, N))] - hd[ci(bcx, max_of(bcy - 6, 0))];
+                const i32 gx = cm.corner(min_of(bcx + 6, N), bcy) - cm.corner(max_of(bcx - 6, 0), bcy), gy = cm.corner(bcx, min_of(bcy + 6, N)) - cm.corner(bcx, max_of(bcy - 6, 0));
                 i64 bd = -1;
                 for (int k = 0; k < 16; ++k) {
                     const i64 d = abs_of(static_cast<i64>(-gy) * kDirC[k] + static_cast<i64>(gx) * kDirS[k]);
@@ -499,7 +495,7 @@ void Gen::farms_and_fields() {
         const u8 z = zone_at(cx, cy);
         const u32 r = h3(cx, cy, 351);
         const u32 pct = r % 100;
-        const i32 hgt = hd[ci(cx, cy)];
+        const i32 hgt = cm.corner(cx, cy);
         const i32 steep = flatness(cx, cy, 4);
         const bool wet = wet_near(cx, cy, 4) && hgt <= 12;
         const i32 vd = near_place(cx, cy);

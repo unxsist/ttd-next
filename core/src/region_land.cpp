@@ -108,7 +108,7 @@ void Gen::lay_out_land() {
 
 // Every tile's distance to the shore (to the sea for land, to the land for the sea).
 void Gen::measure_shore() {
-    shore_d.assign(seam.size(), 4000);
+    shore_d.assign(seam.size(), 255);
     {
         std::vector<u32> q;
         for (i32 y = 0; y < N; ++y)
@@ -123,12 +123,12 @@ void Gen::measure_shore() {
             }
         for (std::size_t k = 0; k < q.size(); ++k) {
             const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
-            const u16 d = shore_d[q[k]];
-            if (d >= 3999) continue;
+            const u8 d = shore_d[q[k]];
+            if (d >= 254) continue;
             for (int e = 0; e < 4; ++e) {
                 const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                 if (!in_map(nx, ny) || seam[ti(nx, ny)] != seam[q[k]] || shore_d[ti(nx, ny)] <= d + 1) continue;
-                shore_d[ti(nx, ny)] = static_cast<u16>(d + 1);
+                shore_d[ti(nx, ny)] = static_cast<u8>(d + 1);
                 q.push_back(static_cast<u32>(ti(nx, ny)));
             }
         }
@@ -598,14 +598,16 @@ void Gen::write_land() {
     }
     for (i32 y = 0; y <= N; ++y)
         for (i32 x = 0; x <= N; ++x) m.set_corner(x, y, clamp_of(hd[ci(x, y)], 0, kMaxHeight));
+    std::vector<i32>().swap(hd); // (from here on the map's own corners: 67 MB less at 32 km)
 }
 
-i32 Gen::flatness(i32 x, i32 y, i32 r) const { // highest minus lowest corner round a tile (metres once settled)
+i32 Gen::flatness(i32 x, i32 y, i32 r) const { // highest minus lowest corner round a tile (decimetres while the land is shaped, metres after)
     i32 lo = 1 << 20, hi = -(1 << 20);
     for (i32 j = max_of(0, y - r); j <= min_of(N, y + r); j += 2)
         for (i32 i = max_of(0, x - r); i <= min_of(N, x + r); i += 2) {
-            lo = min_of<i32>(lo, hd[ci(i, j)]);
-            hi = max_of<i32>(hi, hd[ci(i, j)]);
+            const i32 h = hd.empty() ? w->map.corner(i, j) : hd[ci(i, j)];
+            lo = min_of<i32>(lo, h);
+            hi = max_of<i32>(hi, h);
         }
     return hi - lo;
 }

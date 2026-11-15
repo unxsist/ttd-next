@@ -102,7 +102,7 @@ void Gen::prepare_ways() {
                     water += (mk & kMarkWater) != 0 ? 1 : 0;
                     sea += (mk & kMarkSea) != 0 ? 1 : 0;
                     road += w->map.tile(x, y).road != 0 ? 1 : 0;
-                    hsum += hd[ci(x, y)];
+                    hsum += w->map.corner(x, y);
                 }
             cell_h[c] = static_cast<i16>(hsum / (C * C));
             if (sea > 0) {

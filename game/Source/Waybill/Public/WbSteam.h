@@ -40,6 +40,8 @@ public:
 	void SetChimneyStrength(int32 Handle, float Strength) { if (Chimneys.IsValidIndex(Handle)) { Chimneys[Handle].Strength = Strength; } }
 	/** A train's whistle sounded: a short plume from its whistle anchor. */
 	void Whistle(uint32 TrainId) { WhistleTrains.Add(TrainId, 1.3f); }
+	/** Engine A: the dust of track going down (or coming up) at a place: a few low, earth-brown puffs that spread and settle. */
+	void Dust(const FVector& MapPos, float Strength = 1.0f);
 	/** Forget every puff and every engine's rhythm (the film's director jumps in time: see AWbRailWorld::WarpToLap). */
 	void Reset();
 

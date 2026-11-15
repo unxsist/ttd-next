@@ -92,7 +92,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	else
 	{
-		if (bHud) { DrawWorld(); DrawToolProblems(); DrawCursorChip(); }
+		if (bHud) { DrawDemand(); DrawWorld(); DrawToolProblems(); DrawCursorChip(); }
 		DrawWindows();
 		if (bHud)
 		{
@@ -295,7 +295,8 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 void FWbUi::OpenPanel(const FString& Id)
 {
 	if (bDemo) { Toggle(Id == TEXT("vehicles") ? TEXT("catalogue") : Id); return; }
-	if (Id == TEXT("finances")) { Toggle(TEXT("books")); return; }      // the running game's books; "finances" is the prototype's sample window
+	if (Id == TEXT("finances")) { Toggle(TEXT("books")); return; }
+	if (Id == TEXT("demand")) { bDemand = !bDemand; FlowsAt = -100.0; return; }      // the running game's books; "finances" is the prototype's sample window
 	if (Id != TEXT("vehicles")) { Toggle(Id); return; }
 	// Buying happens in a depot: the one whose window is open, else the first there is.
 	for (FWbWindow& Win : Windows) { if (Win.Kind == TEXT("depot") && !Win.bClosing) { Close(Win); return; } }
@@ -420,13 +421,14 @@ void FWbUi::DrawBuildBar()
 		if (bClicked) { FWbUiAction A; A.Type = EWbAct::Undo; Act(A); }
 	}
 	Sep();
-	static const TCHAR* PanelKeys[] = { TEXT("win.trains"), TEXT("win.lines"), TEXT("win.books") };
+	static const TCHAR* PanelKeys[] = { TEXT("win.trains"), TEXT("win.lines"), TEXT("win.books"), TEXT("view.demand") };
 	for (int32 i = 0; i < Model.Panels.Num(); ++i)
 	{
 		const FWbVmTool& Pn = Model.Panels[i];
-		const FString Key = bDemo || i >= 3 ? Pn.Key : KeyText(PanelKeys[i]);
+		const FString Key = bDemo || i >= 4 ? Pn.Key : KeyText(PanelKeys[i]);
 		const FWbTip Tp{ Pn.Name, Key, Pn.Desc, FString(), 1 };
-		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Key, false, Tp))
+		Mark(TEXT("panel:") + Pn.Id, FWbRect(X, Y, 40.0f, 40.0f));
+		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Key, Pn.Id == TEXT("demand") && bDemand, Tp))
 		{
 			OpenPanel(Pn.Id);
 		}
@@ -1123,6 +1125,7 @@ if (Key == EKeys::Escape) { return Back(); }
 		}
 	}
 	if (KeyIs(Key, TEXT("win.trains"))) { OpenPanel(TEXT("vehicles")); return true; }
+	if (KeyIs(Key, TEXT("view.demand")) && !bDemo) { OpenPanel(TEXT("demand")); return true; }
 	if (KeyIs(Key, TEXT("win.lines"))) { Toggle(TEXT("lines")); return true; }
 	// F and R tilt the camera (game/README.md): finances is B, "the books".
 	if (KeyIs(Key, TEXT("win.books"))) { OpenPanel(TEXT("finances")); return true; }

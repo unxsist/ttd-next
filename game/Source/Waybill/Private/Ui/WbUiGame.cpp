@@ -790,6 +790,8 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));
+		M.Panels.Add(Tool(TEXT("demand"), TEXT("N"), TEXT("Demand"), TEXT("Who would travel where: an arc from each town to each town people want to reach, bright where your lines carry them, faint where nobody does yet."), TEXT(""), 0));
+		M.StandIns.Add(TEXT("the demand overlay: an estimate by the interface (bigger and nearer towns more) until the simulation's flows land (docs/core/api.md 19.3)"));
 		M.Stock.Reset();
 		// <<< ui
 	}

@@ -260,6 +260,16 @@ struct FWbWorldThing
 	FVector2f MapPos = FVector2f::ZeroVector;   // map metres, for the mini-map and "go there"
 };
 struct FWbVmToolOption { FString Icon, Name, Desc; };
+/** Demand between two places (night 3, docs/core/api.md 19.3 FlowView): who would travel from one to the other, how many
+ *  are carried, and whether it is served (0 unserved, 1 served, 2 stuck: some wait and cannot get there). */
+struct FWbVmFlow
+{
+	FString From, To, FromName, ToName, Cargo = TEXT("passengers");
+	FVector A = FVector::ZeroVector, B = FVector::ZeroVector;   // Unreal world space, the places' centres
+	int32 Potential = 0, Carried = 0, CarriedLast = 0, Waiting = 0;
+	uint8 State = 0;
+	FString Why;
+};
 /** A build tool. Mode: the build bar's group (rail, road, water, air; "shared" for land and remove, in every mode).
  *  bReady: the world's tools can use it in this build; one that is not yet says when it comes (Later). */
 struct FWbVmTool { FString Id, Icon, Name, Key, Desc, Unit, Mode = TEXT("rail"), Later; int64 Price = 0; bool bReady = true; TArray<FWbVmToolOption> Options; };
@@ -514,6 +524,14 @@ public:
 	void NextStep(FString& OutText, FString& OutKey, FString& OutDo) const;
 	void DrawNextStep(float BarTop);
 	bool bHintDismissed = false;
+	// The demand overlay (night 3): flows between places, served and unserved, anchored to the world; N toggles it.
+	bool bDemand = false;
+	TArray<FWbVmFlow> Flows;
+	bool bFlowsReal = false;            // from the simulation (Snapshot::flows); else the interface's stand-in reading
+	double FlowsAt = -100.0;
+	int32 HoverFlow = INDEX_NONE;
+	void RefreshDemandStandIn();
+	void DrawDemand();
 	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);   // the pointer even while a drag on the world hides it from hovering
 	/** Closes every window, toast, snack, menu and popover (scripts). */
 	void ResetTransient();

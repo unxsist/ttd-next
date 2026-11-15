@@ -127,7 +127,7 @@ void Gen::farms_and_fields() {
                             const i32 i = x + kEdgeDx[e] * d, j = y + kEdgeDy[e] * d;
                             if (!in_map(i, j)) break;
                             const Tile& nt = cm.tile(i, j);
-                            if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) {
+                            if (joinable_road(nt)) {
                                 best_len = d;
                                 best_e = e;
                                 break;
@@ -155,7 +155,7 @@ void Gen::farms_and_fields() {
                         const i32 nx = cx + ddx[e], ny = cy + ddy[e];
                         if (abs_of(nx - x) > R2 || abs_of(ny - y) > R2 || !in_map(nx, ny) || from[li(nx, ny)] != -2) continue;
                         const Tile& nt = cm.tile(nx, ny);
-                        if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) {
+                        if (joinable_road(nt)) {
                             from[li(nx, ny)] = static_cast<i32>(li(cx, cy));
                             hit_x = nx;
                             hit_y = ny;

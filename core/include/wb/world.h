@@ -752,6 +752,7 @@ struct World {
     bool graph_dirty = true;
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
+    u32 ships_checked_revision = 0xFFFFFFFFu; // the land_revision the ships' routes were last checked against (ships.cpp)
     u32 track_revision = 0; // bumped when track, bridges, tunnels or stations change
     u32 meta_revision = 0;  // bumped when lines or names change
     std::vector<Event> events;       // appended by step(); the player drains it

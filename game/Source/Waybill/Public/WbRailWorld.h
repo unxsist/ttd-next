@@ -195,6 +195,8 @@ private:
 	FString Mode;
 	FString ShotName;
 	double SimSeconds = 0.0;
+	double SitesReadAt = -1.0e9;   // perf-cpu: the simulation's building sites are read a few times a second, not every frame
+	int32 SitesReadCount = -1;
 	double ShotSeconds = 0.0;
 	double Speed = 1.0;
 	int64 WarpTicks = 0;

@@ -43,7 +43,7 @@
 #else
 #define WB_MODES_PARTS 0
 #endif
-#if __has_include("wb/present/air.h")
+#if __has_include("wb/present/air.h") && defined(WB_HAVE_AIR_POSE)   // the core module's wrappers first (WbRailSim.h)
 #include "wb/present/air.h"
 #define WB_MODES_AIR 1
 #else
@@ -1056,7 +1056,7 @@ namespace
 	for (const auto& V : Snap.ships)
 	{
 		wb::present::ShipPose P;
-		wb::present::pose_ship(M, C, V, Alpha, P);
+		FWbRailSim::PoseShip(M, C, V, Alpha, P);
 		FWbShipView S;
 		S.Id = V.id;
 		S.Asset = AssetOf(C, V.type);
@@ -1088,14 +1088,19 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	const wb::Content& C = *Snap.map->content;
 	(void)M; (void)C; (void)Alpha; (void)Traffic;
 #if WB_MODES_ROAD
+	// (a generic lambda: read only once the snapshot has the road vehicles)
+	const auto ReadRoad = [&](const auto& S)
+	{
+	if constexpr (requires { S.road_vehicles; })
+	{
 	if (Traffic)
 	{
 		TArray<FWbTraffic::FFleetCar> Fleet;
-		Fleet.Reserve(int32(Snap.road_vehicles.size()));
-		for (const wb::present::RoadVehicleView& V : Snap.road_vehicles)
+		Fleet.Reserve(int32(S.road_vehicles.size()));
+		for (const auto& V : S.road_vehicles)
 		{
 			wb::present::RoadVehiclePose P;
-			wb::present::pose_road_vehicle(M, C, V, Alpha, P);
+			FWbRailSim::PoseRoadVehicle(M, C, V, Alpha, P);
 			if (!P.visible) { continue; }
 			FWbTraffic::FFleetCar F;
 			F.Id = V.id;
@@ -1108,12 +1113,15 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			F.Company = int32(V.owner);
 			F.Livery = Livery(F.Company);
 			wb::present::RoadPlace At;
-			wb::present::road_place(V, Alpha, double(V.length_mm) * 0.0005, At);
-			F.Middle.X = At.x; F.Middle.Y = At.y; F.Middle.Entry = int32(At.entry); F.Middle.Exit = int32(At.exit); F.Middle.Along = At.along; F.Middle.bValid = true;
+			FWbRailSim::RoadPlace(M, V, Alpha, double(V.length_mm) * 0.0005, At);
+			F.Middle.X = At.x; F.Middle.Y = At.y; F.Middle.Entry = int32(At.entry); F.Middle.Exit = int32(At.exit); F.Middle.Along = At.along; F.Middle.bValid = At.valid;
 			Fleet.Add(F);
 		}
 		Traffic->SetFleet(MoveTemp(Fleet));
 	}
+	}
+	};
+	ReadRoad(Snap);
 #endif
 	TArray<FWbPlaced::FItem> Placed;
 	const AWbTerrain* Land = Owner ? AWbTerrain::Get(Owner) : nullptr;
@@ -1181,7 +1189,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	}
 	for (const wb::DepotView& D : Snap.map->depots)
 	{
-		if (D.mode == wb::kModeWater)
+		if (D.mode == 2)   // water (wb::kModeWater)
 		{
 			FWbPlaced::FItem I;
 			const double X = D.x * 8.0 + 4.0, Y = D.y * 8.0 + 4.0;
@@ -1191,7 +1199,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			Placed.Add(I);
 			continue;
 		}
-		if (D.mode != wb::kModeRoad) { continue; }
+		if (D.mode != 1) { continue; }   // road (wb::kModeRoad)
 		FWbPlaced::FItem I;
 		const double X = D.x * 8.0 + 4.0, Y = D.y * 8.0 + 4.0;
 		I.Pos = FVector(X, Y, GroundAt(X, Y));
@@ -1328,7 +1336,7 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 		for (const auto& L : S.locks)
 		{
 			wb::present::LockPose LP;
-			wb::present::pose_lock(L, Alpha, LP);
+			FWbRailSim::PoseLock(L, Alpha, LP);
 			const int32 Rise = FMath::Clamp(int32(L.rise + 0.5), 1, 4);
 			const int32 Up = int32(L.up) & 3, Down = (Up + 2) & 3;
 			const int32 Len = FMath::Max(int32(L.length), 2);

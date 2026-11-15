@@ -27,6 +27,16 @@
 #include "wb/present/pose.h"
 #include "wb/present/terrain.h"
 #include "wb/present/track_geom.h"
+// >>> modes (engine C, night 3): the new modes' presentation, when the core has it
+#if __has_include("wb/present/ship.h")
+#include "wb/present/ship.h"
+#define WB_HAVE_SHIP_POSE 1
+#endif
+#if __has_include("wb/present/road_pose.h")
+#include "wb/present/road_pose.h"
+#define WB_HAVE_ROAD_POSE 1
+#endif
+// <<< modes
 
 // Unreal's build tool defines WAYBILLCORE_API as DLLEXPORT or DLLIMPORT, but those two are engine
 // macros and WbRailSim.cpp includes no engine header (the same shim as WbStandInMap.h).
@@ -110,6 +120,16 @@ public:
 	static wb::i32 MotorSharePermille(wb::i32 Year);
 	/** rail (the decades): a big curve's arc for the ghost (docs/core/api.md 8.1, present::curve_line). */
 	static bool CurveLine(const wb::Map& Map, const wb::TrackCurve& Curve, double StepM, std::vector<wb::present::Vec2>& Out);
+	// >>> modes (engine C, night 3): the new modes' poses, through this module (docs/core/api.md 20.3, 22.5)
+#ifdef WB_HAVE_SHIP_POSE
+	static void PoseShip(const wb::Map& Map, const wb::Content& Content, const wb::present::ShipView& View, double Alpha, wb::present::ShipPose& Out);
+	static void PoseLock(const wb::present::LockView& View, double Alpha, wb::present::LockPose& Out);
+#endif
+#ifdef WB_HAVE_ROAD_POSE
+	static void PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out);
+	static void RoadPlace(const wb::Map& Map, const wb::present::RoadVehicleView& View, double Alpha, double BehindM, wb::present::RoadPlace& Out);
+#endif
+	// <<< modes
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
 	wb::Command Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const;
 	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;

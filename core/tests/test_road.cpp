@@ -431,3 +431,46 @@ WB_TEST(a_road_drag_crosses_plain_track_on_the_level) {
     road_items_of(way, its);
     WB_EXPECT(its.size() <= 9u); // across the line where it is, not round by the crossing to the south
 }
+
+WB_TEST(crossing_streams_take_turns_at_a_junction) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    // A road north to south across the first, a crossroads at (30, kRow); a bus line on it.
+    WB_MUST(w, tool::drag_road(w.map, 30, 2, 30, 30));
+    const u32 south = WB_MUST(w, cmd::build_road_stop(30, 4, kPartBusStop, 0, -2)).id;
+    const u32 north = WB_MUST(w, cmd::build_road_stop(30, 28, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(31, 6, kEdgeW)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, south, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, north, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {w.content->find_vehicle("test_bus")}));
+    for (int k = 0; k < 3; ++k) {
+        WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+        WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    }
+    const u32 cross = w.map.tile_index(30, kRow);
+    u32 clashes = 0, arrivals = 0, waits = 0;
+    for (int t = 0; t < 30 * 600; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        // The fronts in the crossroads: never two whose movements cross.
+        std::vector<RoadStep> in;
+        for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+            if (!w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& v = w.road_vehicles.at(i);
+            if (v.state == RoadState::InDepot || v.path.empty()) continue;
+            if (v.state == RoadState::Queued) ++waits;
+            if (v.path[v.head_idx].tile == cross) in.push_back(v.path[v.head_idx]);
+        }
+        for (std::size_t a = 0; a < in.size(); ++a)
+            for (std::size_t b = a + 1; b < in.size(); ++b) {
+                const bool parallel = in[a].move == kMoveStraight && in[b].move == kMoveStraight && ((in[a].entry + 2) & 3) == in[b].entry;
+                if (!parallel && !(in[a].entry == in[b].entry && in[a].exit == in[b].exit)) ++clashes;
+            }
+    }
+    std::printf("  crossroads: %u arrivals, %u vehicle-ticks waiting, %u ticks with crossing fronts\n", arrivals, waits, clashes);
+    WB_EXPECT(arrivals > 20);
+    WB_EXPECT(clashes < 60); // two fronts arriving in the same tick may both go in (first come, first served)
+}

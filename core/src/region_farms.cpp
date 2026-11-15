@@ -135,7 +135,7 @@ void Gen::farms_and_fields() {
                             }
                             if (!passable(i, j)) break;
                         }
-                    if (best_e >= 0 && best_len <= 110)
+                    if (best_e >= 0 && best_len <= 50) // (a farm track runs straight, but not for a kilometre)
                         for (i32 d = best_len; d >= 0; --d) path.emplace_back(x + kEdgeDx[best_e] * d, y + kEdgeDy[best_e] * d);
                 }
                 if (path.empty()) {
@@ -362,7 +362,7 @@ void Gen::farms_and_fields() {
                 want = want * (70 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 333) % 70)) / 100;
                 const i32 ea = static_cast<i32>((a1 - a0) / 2048 + 1), eb = static_cast<i32>((b1 - b0) / 2048 + 1); // tiles
                 const bool long_thin = max_of(ea, eb) > 5 * min_of(ea, eb) && max_of(ea, eb) > 40;
-                if ((static_cast<i64>(n) <= want && !long_thin) || max_of(ea, eb) < 10 || n < 40 || r.depth > 40) {
+                if ((static_cast<i64>(n) <= want && !long_thin) || max_of(ea, eb) < 10 || n < 40 || r.depth % 1000 > 40) {
                     Leaf lf;
                     // Rows along the field's long side, to the nearest of the four row directions.
                     const int long_dir = ea >= eb ? r.lie : (r.lie + 8) & 15;
@@ -424,13 +424,13 @@ void Gen::farms_and_fields() {
                         std::swap(idx[k], idx[mid]);
                         ++mid;
                     }
-                if (mid - r.lo < 20 || r.hi - mid < 20) { // no useful split here: a leaf
-                    stack.push_back(Range{r.lo, r.hi, r.lie, r.key, 99});
+                if (mid - r.lo < 20 || r.hi - mid < 20) { // no useful split here: once more square to it, then a leaf
+                    stack.push_back(Range{r.lo, r.hi, static_cast<u8>((r.lie + 4) & 15), r.key + 1, r.depth >= 1000 ? 99 : r.depth + 1000}); // (1000: tried square)
                     continue;
                 }
                 const u32 ka = h3(static_cast<i64>(r.key), r.depth, 337), kb = h3(static_cast<i64>(r.key), r.depth, 339);
-                stack.push_back(Range{mid, r.hi, r.lie, kb, r.depth + 1});
-                stack.push_back(Range{r.lo, mid, r.lie, ka, r.depth + 1});
+                stack.push_back(Range{mid, r.hi, r.lie, kb, r.depth % 1000 + 1});
+                stack.push_back(Range{r.lo, mid, r.lie, ka, r.depth % 1000 + 1});
             }
             idx.resize(lo); // (the block's tiles are no longer needed)
         }

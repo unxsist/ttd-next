@@ -272,6 +272,10 @@ namespace
 	{
 		if constexpr (requires { Build->SetSignalEvery(8); }) { Build->SetSignalEvery(Every); }
 	}
+	template <typename TB> void WbUiTurn(TB* Build)
+	{
+		if constexpr (requires { Build->Turn(); }) { Build->Turn(); }
+	}
 	template <typename TB> void WbUiToggleRoadShape(TB* Build)
 	{
 		if constexpr (requires { Build->ToggleRoadShape(); }) { Build->ToggleRoadShape(); }
@@ -358,6 +362,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		else if (What == TEXT("fix")) { WbUiApplyFix(Build); }
 		else if (What == TEXT("shape")) { WbUiToggleRoadShape(Build); }
 		else if (What == TEXT("cancel")) { Build->Cancel(); }
+		else if (What == TEXT("turn")) { WbUiTurn(Build); }
 		else if (What == TEXT("tracks")) { WbUiSetTracks(Build, Ui->ToolLine.Tracks == 2 ? 1 : 2); }
 		else if (What == TEXT("signals"))
 		{

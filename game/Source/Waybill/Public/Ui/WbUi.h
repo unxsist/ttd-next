@@ -564,7 +564,7 @@ public:
 	bool bTeachDrag = false;
 	FString TeachLine;                  // the first builds: why the tool chose a structure (the profile says it)
 	uint8 TeachKind = 0;
-	bool BuildKey(const FKey& Key);
+	bool BuildKey(const FKey& Key, bool bShift);
 	void DrawToolProfile(const FWbRect& Strip);
 	FWbRect DrawLineStrip(const FWbVmTool& T, float Show);
 	static FWbCol PartColour(uint8 Kind);

@@ -47,16 +47,8 @@ namespace
 	// The overall preset is a row of this table; anything else reads Custom. Shadows, light, cover, life, edges, distance, textures.
 	const int32 Presets[4][7] = { { 0, 0, 0, 0, 0, 0, 0 }, { 1, 1, 1, 1, 1, 1, 1 }, { 2, 2, 2, 2, 2, 2, 2 }, { 3, 3, 3, 3, 3, 3, 3 } };
 
-	/** Camera keys and the options of a tool in hand share Q W E R by design; everything else must differ. */
-	bool KeysClash(const FName A, const FName B)
-	{
-		const FString Sa = A.ToString(), Sb = B.ToString();
-		const bool bCamA = Sa.StartsWith(TEXT("cam.")), bCamB = Sb.StartsWith(TEXT("cam.")), bOptA = Sa.StartsWith(TEXT("opt.")), bOptB = Sb.StartsWith(TEXT("opt."));
-		// Turning a station or depot shares its key with the camera and with the fourth option (those tools have fewer).
-		const bool bRot = Sa == TEXT("opt.rotate") || Sb == TEXT("opt.rotate");
-		if (bRot && bOptA && bOptB) { return false; }
-		return !((bCamA && bOptB) || (bOptA && bCamB));
-	}
+	/** Night 4: no key does two things, anywhere (docs/ui/keys.md): every pair of actions clashes on one key. */
+	bool KeysClash(const FName A, const FName B) { return A != B; }
 }
 
 // ------------------------------------------------------------------------------------------------ keys
@@ -95,21 +87,15 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("mode.road")), TEXT("Road"), TEXT("Building"), EKeys::U },
 		{ FName(TEXT("mode.water")), TEXT("Water"), TEXT("Building"), EKeys::I },
 		{ FName(TEXT("mode.air")), TEXT("Air"), TEXT("Building"), EKeys::O },
-		{ FName(TEXT("opt.1")), TEXT("Option 1 of the tool in hand"), TEXT("Building"), EKeys::Q },
-		{ FName(TEXT("opt.2")), TEXT("Option 2 of the tool in hand"), TEXT("Building"), EKeys::W },
-		{ FName(TEXT("opt.3")), TEXT("Option 3 of the tool in hand"), TEXT("Building"), EKeys::E },
-		{ FName(TEXT("opt.4")), TEXT("Option 4 of the tool in hand"), TEXT("Building"), EKeys::R },
-		{ FName(TEXT("opt.5")), TEXT("Option 5 of the tool in hand"), TEXT("Building"), EKeys::T },
-		{ FName(TEXT("opt.rotate")), TEXT("Turn a station or depot before placing it"), TEXT("Building"), EKeys::R },
-		{ FName(TEXT("opt.straight")), TEXT("Hold for a road with one corner"), TEXT("Building"), EKeys::LeftShift },
-		{ FName(TEXT("build.shape")), TEXT("Track and road: straight first or slant first"), TEXT("Building"), EKeys::W },
-		{ FName(TEXT("build.height")), TEXT("Track: follow the land, keep level, or no bridges or tunnels"), TEXT("Building"), EKeys::E },
-		{ FName(TEXT("build.grade")), TEXT("Track: the steepest gradient"), TEXT("Building"), EKeys::G },
+		// The camera's keys are never a tool's; a tool's keys are letters nothing else uses (docs/ui/keys.md). Shift+K and
+		// Shift+M are the second choice of K and M.
+		{ FName(TEXT("build.shape")), TEXT("Turn a station, depot or airport; the shape of track or road"), TEXT("Building"), EKeys::T },
+		{ FName(TEXT("build.height")), TEXT("Track: follow the land, keep level, no bridges or tunnels (Shift: the gradient)"), TEXT("Building"), EKeys::K },
+		{ FName(TEXT("build.tracks")), TEXT("Track: single or double (Shift: signals with it)"), TEXT("Building"), EKeys::M },
+		{ FName(TEXT("build.option")), TEXT("The tool's next choice (size, kind, one way or both)"), TEXT("Building"), EKeys::Tab },
 		{ FName(TEXT("build.raise")), TEXT("While dragging: raise the end"), TEXT("Building"), EKeys::PageUp },
 		{ FName(TEXT("build.lower")), TEXT("While dragging: lower the end"), TEXT("Building"), EKeys::PageDown },
-		{ FName(TEXT("build.fix")), TEXT("Take the fix the tool offers"), TEXT("Building"), EKeys::F },
-		{ FName(TEXT("build.tracks")), TEXT("Track: single or double"), TEXT("Building"), EKeys::Q },
-		{ FName(TEXT("build.signals")), TEXT("Track: signals laid with it"), TEXT("Building"), EKeys::R },
+		{ FName(TEXT("build.fix")), TEXT("Take the fix the tool offers"), TEXT("Building"), EKeys::Enter },
 		{ FName(TEXT("win.trains")), TEXT("Buy trains"), TEXT("Windows"), EKeys::V },
 		{ FName(TEXT("win.lines")), TEXT("Lines"), TEXT("Windows"), EKeys::L },
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },

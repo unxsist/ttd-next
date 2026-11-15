@@ -604,8 +604,8 @@ void FWbUi::DrawToolOptions()
 	}
 	// A station or a depot can be turned before it is placed (the world takes the key while such a tool is in hand).
 	static const TCHAR* const Turnable[] = { TEXT("station"), TEXT("depot"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"), TEXT("water.quay"), TEXT("water.shipyard"), TEXT("air.airport") };
-	for (const TCHAR* Tn : Turnable) { if (T->Id == Tn && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("opt.rotate")), F6, P->Text2 }); Runs.Add({ TEXT(" turns it"), F4, P->Text3 }); } }
-	if (T->Id == TEXT("road") && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("opt.straight")), F6, P->Text2 }); Runs.Add({ TEXT(" one corner"), F4, P->Text3 }); }
+	for (const TCHAR* Tn : Turnable) { if (T->Id == Tn && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("build.shape")), F6, P->Text2 }); Runs.Add({ TEXT(" turns it"), F4, P->Text3 }); } }
+	if (T->Options.Num() > 1 && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("build.option")), F6, P->Text2 }); Runs.Add({ TEXT(" next choice"), F4, P->Text3 }); }
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }
 	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);
@@ -623,7 +623,7 @@ void FWbUi::DrawToolOptions()
 		bool bHover = false, bHeld = false;
 		const uint32 Id = MakeId(MakeId(TEXT("opt")), uint32(i));
 		if (Click(Id, B, &bHover, &bHeld)) { SetTool(Tool, i); }
-		const FString Key = bDemo ? (Model.OptionKeys.IsValidIndex(i) ? Model.OptionKeys[i] : FString()) : KeyText(*FString::Printf(TEXT("opt.%d"), i + 1));
+		const FString Key = bDemo ? (Model.OptionKeys.IsValidIndex(i) ? Model.OptionKeys[i] : FString()) : FString();      // Tab steps through them (night 4)
 		if (bHover) { Tip(B, FWbTip{ T->Options[i].Name, Key, T->Options[i].Desc, FString(), 1 }); }
 		D.Fill(B, bOn ? P->Select : bHeld ? P->Press : bHover ? P->Hover : FWbCol(), 4.0f);
 		Ico(T->Options[i].Icon, B.X + 6.0f, B.Y + 6.0f, 20.0f, bOn ? P->AccentText : bHover ? P->Text : P->Text2);
@@ -1153,20 +1153,8 @@ if (Key == EKeys::Escape) { return Back(); }
 		if (KeyIs(Key, TEXT("tool.remove"))) { SetTool(Tool == TEXT("remove") ? FString() : FString(TEXT("remove"))); return true; }
 	}
 	// The line tools' own keys (W shape, E height, G gradient, PgUp / PgDn the end, F the fix: WbUiBuild.cpp).
-	if (BuildKey(Key)) { return true; }
-	// The options of the active tool (Q W E R T by default) in strip order. With no tool these keys stay the camera's.
-	if (!Tool.IsEmpty() && Tool != TEXT("track"))
-	{
-		for (const FWbVmTool& T : Model.Tools)
-		{
-			if (T.Id != Tool) { continue; }
-			for (int32 i = 0; i < 5; ++i)
-			{
-				// Only the keys that are an option of this tool are taken; the others stay the camera's.
-				if (KeyIs(Key, *FString::Printf(TEXT("opt.%d"), i + 1)) && i < T.Options.Num()) { SetTool(Tool, i); return true; }
-			}
-		}
-	}
+	if (BuildKey(Key, bShift)) { return true; }
+	// Night 4: a tool's options are no longer on Q W E R T (the camera's keys): Tab steps through them (BuildKey).
 	if (KeyIs(Key, TEXT("win.trains"))) { OpenPanel(TEXT("vehicles")); return true; }
 	if (KeyIs(Key, TEXT("view.demand")) && !bDemo) { OpenPanel(TEXT("demand")); return true; }
 	if (KeyIs(Key, TEXT("win.lines"))) { Toggle(TEXT("lines")); return true; }

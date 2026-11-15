@@ -127,7 +127,15 @@ struct Sampler {
             names[a] = n;
             return n;
         };
+        const char* focus = std::getenv("TICKPROF_FOCUS"); // only the stacks through this function
+        std::size_t kept = 0;
         for (const auto& st : stacks) {
+            if (focus != nullptr) {
+                bool through = false;
+                for (const DWORD64 a : st) through = through || name_of(a).find(focus) != std::string::npos;
+                if (!through) continue;
+            }
+            ++kept;
             std::vector<std::string> seen;
             for (std::size_t k = 0; k < st.size(); ++k) {
                 const std::string n = name_of(st[k]);
@@ -140,9 +148,9 @@ struct Sampler {
         std::vector<std::pair<u32, std::string>> order;
         for (const auto& [n, c] : fn) order.push_back({c.first, n});
         std::sort(order.rbegin(), order.rend());
-        std::printf("sampled %zu stacks: inclusive %% / self %% by function\n", stacks.size());
+        std::printf("sampled %zu stacks (%zu kept): inclusive %% / self %% by function\n", stacks.size(), kept);
         for (int k = 0; k < top && k < static_cast<int>(order.size()); ++k)
-            std::printf("  %5.1f%% %5.1f%%  %s\n", 100.0 * order[k].first / stacks.size(), 100.0 * fn[order[k].second].second / stacks.size(), order[k].second.c_str());
+            std::printf("  %5.1f%% %5.1f%%  %s\n", 100.0 * order[k].first / std::max<std::size_t>(kept, 1), 100.0 * fn[order[k].second].second / std::max<std::size_t>(kept, 1), order[k].second.c_str());
     }
 };
 

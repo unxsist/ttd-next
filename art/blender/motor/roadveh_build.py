@@ -18,7 +18,28 @@ import kit  # noqa: E402
 import rs  # noqa: E402
 import roadveh as R  # noqa: E402
 import roadveh_cars as C  # noqa: E402
+try:
+    import rv_rigid  # noqa: E402,F401  (registers its sets)
+except Exception:  # noqa: BLE001  a broken new builder must not stop the others
+    import traceback
+    traceback.print_exc()
+try:
+    import rv_bus  # noqa: E402,F401  (registers its sets)
+except Exception:  # noqa: BLE001  a broken new builder must not stop the others
+    import traceback
+    traceback.print_exc()
+try:
+    import rv_future  # noqa: E402,F401  (registers its sets)
+except Exception:  # noqa: BLE001
+    import traceback
+    traceback.print_exc()
+try:
+    import rv_car  # noqa: E402,F401  (registers its sets)
+except Exception:  # noqa: BLE001  a broken new builder must not stop the others
+    import traceback
+    traceback.print_exc()
 import rv_numbers  # noqa: E402
+import rv_lorry as RL  # noqa: E402
 
 NOTES = ("Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. "
          "Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees "
@@ -42,6 +63,9 @@ def main():
             load_objs = [o for o in v.objs if o.get("part") == "load"]     # a visible load: its own part (kind cargo) the engine hides when empty
             body_objs = [o for o in v.objs if o.get("part") != "load"]
             cargo = (v.id + "_load", rs.finish(load_objs, v.id + "_load")) if load_objs else None
+            cargos = [cargo] if cargo else []
+            for key, objs in getattr(v, "loads", {}).items():               # cargo bodies: one load per cargo kind (coal or ore in a tipper)
+                cargos.append((f"{v.id}_load_{key}", rs.finish(objs, f"{v.id}_load_{key}"), RL.LOADS[key]))
             body = rs.finish(body_objs, v.id)
             lo, hi = shapes.bounds([body])
             info = dict(v.info)
@@ -58,10 +82,37 @@ def main():
                 x0, x1, y0, y1, zb = bed
                 anchors["bed"] = (round((x0 + x1) / 2, 4), round((y0 + y1) / 2, 4), round(zb, 4))
                 info["bed_length"], info["bed_width"] = round(y1 - y0, 3), round(x1 - x0, 3)
-            if cargo:
-                entries.append({"mesh": cargo[0], "kind": "cargo", "at": [0.0, 0.0, 0.0]})
-                print(f"ROADVEH {v.id}: load part {cargo[0]} {shapes.tri_count(cargo[1])} tris")
-            R.export(v.id, body, v.wheels, entries, anchors, info, notes, dry="noexport" in args, age=v.age, cargo=cargo)
+            for c in cargos:
+                e = {"mesh": c[0], "kind": "cargo", "at": [0.0, 0.0, 0.0]}
+                if len(c) > 2:
+                    e["cargo"] = list(c[2])           # the cargo ids this load is shown for (none: any)
+                entries.append(e)
+                print(f"ROADVEH {v.id}: load part {c[0]} {shapes.tri_count(c[1])} tris")
+            from lib import gpulock
+            with gpulock.turn(label=f"roadveh {v.id}"):      # one wait at the GPU for the vehicle's bakes and masks, not one per bake
+                R.export(v.id, body, v.wheels, entries, anchors, info, notes, dry="noexport" in args, age=v.age, cargo=cargos)
+            import rv_livery as livery
+            livery.attach(v)
+            for lv in getattr(v, "liveries", []):          # signwriting and fleet names (2d's art) as parts of kind livery
+                from ttd import wb
+                sid = f"{v.id}_sign_{lv['name']}"
+                ob = livery.plate(sid, lv["png"], lv["places"], lv["size"], slot="m_sign_" + lv["name"])
+                if "noexport" not in args:
+                    wb.export_asset(ob, sid, "roadveh", ground=False, notes=f"signwriting of {v.id} (kind livery, group {lv['group']}): same origin as the body",
+                                    extra={"part_of": v.id, "group": lv["group"]}, vertex_color="NONE", part_kind="livery", wmask=False)
+                e = {"mesh": sid, "kind": "livery", "group": lv["group"], "at": [0.0, 0.0, 0.0], "weight": lv.get("weight", 1.0)}
+                if lv.get("optional"):
+                    e["optional"] = True
+                entries.append(e)
+                ob.hide_render = True
+            if getattr(v, "liveries", []) and "noexport" not in args:     # the body's sidecar again, now listing its signs
+                import json
+                from ttd import wb
+                f = os.path.join(wb.export_dir(), "roadveh", v.id + ".json")
+                d = json.load(open(f))
+                d["parts"] = d.get("parts", []) + [e for e in entries if e.get("kind") == "livery"]
+                with open(f, "w", encoding="utf-8") as fh:
+                    json.dump(d, fh, indent=1)
             body.hide_render = True
     # the movement numbers and the palettes (rv_numbers.py) on every sidecar this run wrote
     import glob

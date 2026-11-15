@@ -177,7 +177,7 @@ def extend(d):
         d["joint"] = an["hitch"]
     mats = d.get("materials", [])
     slots = d.get("paint_slots") or [s for s in ("m_car_paint", "m_bus_paint", "m_lorry_paint") if s in mats][:1]
-    for second in ("m_paint2",):
+    for second in ("m_car_paint2", "m_bus_paint2", "m_lorry_paint2"):
         if second in mats and second not in slots:
             slots.append(second)
     if slots:

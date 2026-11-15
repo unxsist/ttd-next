@@ -728,10 +728,18 @@ void FWbPlaced::Set(const TArray<FItem>& Items)
 			if (!Missing.Contains(I.Asset)) { Missing.Add(I.Asset); UE_LOG(LogWb, Warning, TEXT("LogWb: modes: %s is not imported; that part is not drawn"), *I.Asset.ToString()); }
 			continue;
 		}
-		Xf.FindOrAdd(I.Asset).Add(FTransform(FRotator(0.0, FWbAssets::YawForBearing(I.Bearing), 0.0), WbRail::ToUE(I.Pos)));
+		const FTransform Root(FRotator(0.0, FWbAssets::YawForBearing(I.Bearing), 0.0), WbRail::ToUE(I.Pos));
+		Xf.FindOrAdd(I.Asset).Add(Root);
 		float W[WbWeather::NumFloats];
 		WbWeather::Fill(W, FMath::Frac(float(I.Pos.X * 0.137 + I.Pos.Y * 0.071)), 1.0f, WbWeather::ForPlaced(*Info, I.Pos));
 		Custom.FindOrAdd(I.Asset).Append(W, WbWeather::NumFloats);
+		// Its parts where the art puts them (a terminal's piers and jet bridges, a windsock, a crane's jib), standing still.
+		for (const FWbAssetPart& Part : Info->Parts)
+		{
+			if (Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom") || Part.Kind == TEXT("gate") || Part.Kind == TEXT("cargo") || !WbRail::FindMesh(Part.Mesh)) { continue; }
+			Xf.FindOrAdd(Part.Mesh).Add(FTransform(FWbAssets::AssetToUE(Part.At)) * Root);
+			Custom.FindOrAdd(Part.Mesh).Append(W, WbWeather::NumFloats);
+		}
 	}
 	for (TPair<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>>& C : Components) { if (UInstancedStaticMeshComponent* Comp = C.Value.Get()) { Comp->ClearInstances(); } }
 	Shown = 0;

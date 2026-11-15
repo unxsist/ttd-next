@@ -788,6 +788,21 @@ Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt
     return c;
 }
 
+Command road_upgrade_along(const Map& map, Node from, Node to, i32 cls) {
+    RoadRoute route;
+    Node end = from;
+    std::vector<RoadItem> items, there;
+    if (drag_route(from, to, false, route, end)) road_route_items(route, items);
+    for (RoadItem& it : items) {
+        if (!map.has_tile(it.x, it.y)) continue;
+        const u16 road = map.tile(it.x, it.y).road;
+        if (road_class(road) == kRoadNone || road_is_corridor(road) || (road_edges(road) & it.arms) != it.arms || road_class(road) >= cls) continue;
+        it.arms = road_edges(road); // the whole tile, its junction too
+        there.push_back(it);
+    }
+    return cmd::build_road(there, cls, -1);
+}
+
 Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& pts, const RoadDragOptions& opt, Node* reached) {
     RoadRoute route;
     Node at{0, 0};

@@ -147,11 +147,8 @@ inline Fit fit_ground(const Map& m, i32 x, i32 y, u8 formation, i32 level) {
 
 // A bridge deck at `level`: the ground at least a metre below it everywhere, clear of the
 // water, and a kind that can stand that tall (kind_pref, or the cheapest that can).
-inline Fit fit_deck(const Map& m, const Content& content, i32 x, i32 y, i32 level, i32 kind_pref) {
+inline Fit fit_deck_on(const Tile& t, const i32 h[4], const Content& content, i32 level, i32 kind_pref) {
     Fit f;
-    i32 h[4];
-    corners_of(m, x, y, h);
-    const Tile& t = m.tile(x, y);
     const bool water = t.ground == static_cast<u8>(Ground::Water);
     i32 lowest = h[0];
     i32 highest = h[0];
@@ -208,13 +205,16 @@ inline Fit fit_deck(const Map& m, const Content& content, i32 x, i32 y, i32 leve
     return f;
 }
 
-// A tunnel at `level`: at least 3 m of ground over the floor at every corner, and 7 m under a
-// road, a building or water (docs/mechanics/19 4.1; under track the planner checks its formation).
-inline Fit fit_bore(const Map& m, i32 x, i32 y, i32 level) {
-    Fit f;
+inline Fit fit_deck(const Map& m, const Content& content, i32 x, i32 y, i32 level, i32 kind_pref) {
     i32 h[4];
     corners_of(m, x, y, h);
-    const Tile& t = m.tile(x, y);
+    return fit_deck_on(m.tile(x, y), h, content, level, kind_pref);
+}
+
+// A tunnel at `level`: at least 3 m of ground over the floor at every corner, and 7 m under a
+// road, a building or water (docs/mechanics/19 4.1; under track the planner checks its formation).
+inline Fit fit_bore_on(const Tile& t, const i32 h[4], i32 level) {
+    Fit f;
     i32 lowest = h[0];
     for (int k = 1; k < 4; ++k) lowest = min_of(lowest, h[k]);
     const bool built = t.ground == static_cast<u8>(Ground::Water) || t.road != 0 || (t.flags & kTileBlocked) != 0;
@@ -227,6 +227,12 @@ inline Fit fit_bore(const Map& m, i32 x, i32 y, i32 level) {
     }
     f.price = balance::kTunnelTile;
     return f;
+}
+
+inline Fit fit_bore(const Map& m, i32 x, i32 y, i32 level) {
+    i32 h[4];
+    corners_of(m, x, y, h);
+    return fit_bore_on(m.tile(x, y), h, level);
 }
 
 // How many tiles beyond a bridge end must be straight track, for a bridge kind.

@@ -243,6 +243,8 @@ struct StepInfo {
     u8 force = 0;           // Force, or 0
     i32 par_in = -1;        // the parallel track beside it (match_parallel): its height at this step's
     i32 par_out = -1;       // entry and exit, half metres; -1 none
+    i32 h[4] = {0, 0, 0, 0}; // the land at its corners
+    bool flat = false;       // all four corners at one height (a level crossing needs it)
 };
 
 struct Choice {
@@ -269,14 +271,14 @@ struct Profiled {
 // where the ground (or water) is too far below or the surface is taken (a road it cannot cross
 // on the level, track at another level); a tunnel only where the ground is too far above or the
 // surface is built on. So the tool never tunnels under a meadow it could cut through.
-Choice choose(const Map& m, const Content& content, const RouteStep& st, const StepInfo& si, i32 a, i32 d, bool deck_allowed, i32 kind_pref) {
+Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, const StepInfo& si, i32 a, i32 d, bool deck_allowed, i32 kind_pref) {
     Choice best;
     u8 formation = kFormFlat;
     i32 level = 0;
     if (a > 2 * kMaxHeight || a + d > 2 * kMaxHeight || !rules::formation_for_piece(st.piece, st.dir, a, a + d, formation, level)) return best;
     const Tile& t = *si.t;
     const bool straight = piece_is_straight(st.piece);
-    const bool road_ok = level_crossing_ok(m, st.x, st.y, t.road, static_cast<u8>(t.track | piece_bit(st.piece)), formation, level);
+    const bool road_ok = t.road == 0 || (road_track_compatible(t.road, static_cast<u8>(t.track | piece_bit(st.piece))) && formation == kFormFlat && si.flat && level == si.h[0]);
     const i32 base_mm = min_of(a, a + d) * 500;
     const i32 top_mm = max_of(a, a + d) * 500;
     const i64 piece = rules::piece_price(st.piece);
@@ -291,7 +293,7 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, const S
         too_low = base_mm - formation_top_mm(t.formation, t.formation_level) >= balance::kUnderRail * kLevelMm; // it can cross over what is there
         too_high = t.formation_level * kLevelMm - top_mm >= balance::kBoreHeadroom * kLevelMm;                  // ... or under it
     } else {
-        const rules::Fit fit = rules::fit_ground(m, st.x, st.y, formation, level);
+        const rules::Fit fit = rules::fit_ground_on(t, si.h, formation, level);
         const bool under = t.bridge == kAxisNone || t.bridge_level * kLevelMm - top_mm >= balance::kUnderRail * kLevelMm;
         const bool over = t.tunnel == kAxisNone || base_mm - t.tunnel_level * kLevelMm >= balance::kBoreHeadroom * kLevelMm;
         if (fit.err == Err::Ok && under && over && !si.blocked && road_ok) surface = piece + fit.price;
@@ -317,7 +319,7 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, const S
                 best.kind = t.bridge_kind;
             }
         } else if (deck_allowed && !si.blocked && !si.road_deck && (too_low || force == Force::Bridge)) {
-            const rules::Fit fit = rules::fit_deck(m, content, st.x, st.y, metres, kind_pref);
+            const rules::Fit fit = rules::fit_deck_on(t, si.h, content, metres, kind_pref);
             const bool clear = t.formation == kFormNone || metres * kLevelMm - formation_top_mm(t.formation, t.formation_level) >= balance::kUnderRail * kLevelMm;
             if (fit.err == Err::Ok && clear && piece + fit.price < best.cost) {
                 best.cost = piece + fit.price;
@@ -337,7 +339,7 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, const S
                 best.layer = kLayerTunnel;
             }
         } else if (too_high || force == Force::Tunnel) {
-            const rules::Fit fit = rules::fit_bore(m, st.x, st.y, metres);
+            const rules::Fit fit = rules::fit_bore_on(t, si.h, metres);
             const bool clear = t.formation == kFormNone || t.formation_level * kLevelMm - top_mm >= balance::kBoreHeadroom * kLevelMm;
             if (fit.err == Err::Ok && clear && piece + fit.price < best.cost) {
                 best.cost = piece + fit.price;
@@ -419,8 +421,11 @@ std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route,
 }
 
 namespace {
+// start_h2, finish_h2: the line's heights at its ends when they are given (a stretch of a line, half
+// metres; -1: as for a drag). open_start, open_end: a bridge may begin at that end without track
+// beyond it (the route's own end), not so in the middle of a line.
 Profiled profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options, i32 start_h2 = -1,
-                       i32 finish_h2 = -1);
+                       i32 finish_h2 = -1, bool open_start = true, bool open_end = true);
 Command profile_route_cmd(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 std::vector<std::vector<RouteStep>> bend_candidates(Node from, Node end, const std::vector<RouteStep>& steps, i32 bad_first, i32 bad_last);
 Command profile_guide(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
@@ -444,6 +449,8 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
         bool bent = false;
         int evals = 0;
         const std::size_t n = steps.size();
+        std::vector<TrackItem> line; // the line, with each chosen stretch's own profile spliced in
+        track_items_of(first.c, line);
         for (std::size_t k = 0; k < first.stretches.size() && evals < 40; ++k) {
             const auto [b0, b1] = first.stretches[k];
             // Every candidate for the stretch; the one that leaves the fewest bad tiles there, then the cheapest.
@@ -458,7 +465,7 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
                 for (const RouteStep& st : cand) inside = inside && map.has_tile(st.x, st.y);
                 if (!inside) continue;
                 // Profile only the stretch that differs, a few tiles either side, between the line's
-                // heights there; the whole line is profiled again once it is chosen.
+                // heights there (it is spliced into the line: the heights meet at its ends).
                 std::size_t f = 0;
                 while (f < n && cand[f].x == steps[f].x && cand[f].y == steps[f].y && cand[f].piece == steps[f].piece) ++f;
                 std::size_t l = n;
@@ -470,7 +477,7 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
                 const Node sub_from = w0 == 0 ? from : cand[w0 - 1].to;
                 i32 had = 0;
                 for (std::size_t i = w0; i < w1; ++i) had += first.bad_at[i];
-                Profiled p = profile_route(map, content, sub, sub_from, cand[w1 - 1].to, options, first.h2[w0], first.h2[w1]);
+                Profiled p = profile_route(map, content, sub, sub_from, cand[w1 - 1].to, options, first.h2[w0], first.h2[w1], w0 == 0, w1 == n);
                 if (p.c.ext.empty() || p.bad >= had) continue;
                 const i32 gain = had - p.bad;
                 if (!pick.empty() && (gain < pick_bad || (gain == pick_bad && p.score >= pick_p.score))) continue;
@@ -483,11 +490,20 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
             }
             if (pick.empty()) continue;
             steps = pick;
+            std::vector<TrackItem> part;
+            track_items_of(pick_p.c, part);
+            for (std::size_t i = pick_w0; i < pick_w1 && i - pick_w0 < part.size(); ++i) line[i] = part[i - pick_w0];
             for (std::size_t i = pick_w0; i < pick_w1; ++i) first.bad_at[i] = pick_p.bad_at[i - pick_w0];
             for (std::size_t i = pick_w0; i <= pick_w1; ++i) first.h2[i] = pick_p.h2[i - pick_w0];
             bent = true;
         }
-        if (bent) first = profile_route(map, content, steps, from, end, options);
+        if (bent) {
+            Command c = cmd::lay_track(line);
+            c.company = options.company;
+            c.a[1] = first.c.a[1];
+            c.a[2] = first.c.a[2];
+            first.c = c;
+        }
         if (options.curve_radius_m < 0) return first.c;
         // Big curves: when no bend of the route takes one, the line is already profiled.
         std::vector<PieceRef> trial;
@@ -885,7 +901,7 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
 i32 cool_after(Piece p, i32 g) { return piece_is_straight(p) ? g - 1 : max_of(0, (707 * g + 999) / 1000 - 1); }
 
 Profiled profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options, i32 start_h2,
-                       i32 finish_h2) {
+                       i32 finish_h2, bool open_start, bool open_end) {
     Profiled out;
     out.c = cmd::lay_track({});
     out.c.company = options.company;
@@ -915,6 +931,8 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
         si.t = &map.tile(st.x, st.y);
         si.blocked = (si.t->flags & kTileBlocked) != 0;
         si.road_deck = (si.t->flags & kTileRoadDeck) != 0;
+        rules::corners_of(map, st.x, st.y, si.h);
+        si.flat = si.h[0] == si.h[1] && si.h[1] == si.h[2] && si.h[2] == si.h[3];
         for (const ForceStretch& f : options.force)
             if (st.x >= min_of(f.x0, f.x1) && st.x <= max_of(f.x0, f.x1) && st.y >= min_of(f.y0, f.y1) && st.y <= max_of(f.y0, f.y1)) si.force = static_cast<u8>(f.kind);
         if (options.match_parallel && piece_is_straight(st.piece) && si.t->formation == kFormNone) { // the same piece on a tile beside it
@@ -1003,8 +1021,8 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
                 Choice ch = choose(map, content, st, info[i], a, d, true, options.bridge_kind);
                 if (ch.layer == kLayerBridge && ch.cost > 0 && info[i].force != static_cast<u8>(Force::Bridge)) {
                     const i32 need = rules::abutment_tiles(content, ch.kind);
-                    const bool room = (straight_before[i] >= need || straight_before[i] == static_cast<i32>(i)) &&
-                                      (straight_after[i] >= need || straight_after[i] == static_cast<i32>(n - 1 - i));
+                    const bool room = (straight_before[i] >= need || (open_start && straight_before[i] == static_cast<i32>(i))) &&
+                                      (straight_after[i] >= need || (open_end && straight_after[i] == static_cast<i32>(n - 1 - i)));
                     if (!room) ch = choose(map, content, st, info[i], a, d, false, options.bridge_kind);
                 }
                 const std::size_t lo_out = static_cast<std::size_t>(leave - lo);
@@ -1187,16 +1205,6 @@ std::vector<std::vector<RouteStep>> bend_candidates(Node from, Node end, const s
         all.insert(all.end(), runs.begin() + static_cast<std::ptrdiff_t>(r) + 1, runs.end());
         if (walk_runs(from, all, trial) && !trial.empty() && trial.back().to.hx == end.hx && trial.back().to.hy == end.hy) out.push_back(trial);
     };
-    // 1. The route's own straight run moved onto the stretch (a two-run dogleg).
-    if (runs.size() == 2) {
-        const std::size_t s = 1 - r;
-        if (runs[s].count <= 2 * m + 6) {
-            std::vector<Run> two(runs.begin(), runs.end());
-            std::vector<Run> mid = {Run{diag.mx, diag.my, a}, runs[s], Run{diag.mx, diag.my, diag.count - a}};
-            std::vector<Run> all = mid;
-            if (walk_runs(from, all, trial) && !trial.empty() && trial.back().to.hx == end.hx && trial.back().to.hy == end.hy) out.push_back(trial);
-        }
-    }
     // 2. A crossing straight inserted: diagonal, straight k, diagonal, straight k the other way, diagonal.
     for (i32 k = (m + 1) / 2 + 1; k <= m + 8; ++k) {
         const i32 rest = diag.count - a - 2 * k;
@@ -1209,8 +1217,8 @@ std::vector<std::vector<RouteStep>> bend_candidates(Node from, Node end, const s
             emit({Run{diag.mx, diag.my, a}, first, Run{diag.mx, diag.my, 1}, second, Run{diag.mx, diag.my, rest - 1}});
         }
     }
-    // 3. The own straight run moved, when it is long.
-    if (runs.size() == 2 && runs[1 - r].count > 2 * m + 6) {
+    // 3. The route's own straight run moved onto the stretch (a two-run dogleg).
+    if (runs.size() == 2) {
         std::vector<Run> all = {Run{diag.mx, diag.my, a}, runs[1 - r], Run{diag.mx, diag.my, diag.count - a}};
         if (walk_runs(from, all, trial) && !trial.empty() && trial.back().to.hx == end.hx && trial.back().to.hy == end.hy) out.push_back(trial);
     }

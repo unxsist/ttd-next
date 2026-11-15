@@ -94,6 +94,11 @@ int main(int argc, char** argv) {
         // A pointer roughly `len` tiles away, a little off the heading.
         const i32 x1 = clamp_of(x0 + kDx[heading] * len + static_cast<i32>(rng.below(9)) - 4, 4, m.width() - 5);
         const i32 y1 = clamp_of(y0 + kDy[heading] * len + static_cast<i32>(rng.below(9)) - 4, 4, m.height() - 5);
+        // Starts and ends out at sea are not drags anyone makes.
+        if (m.tile(x0, y0).ground == static_cast<u8>(Ground::Water) || m.tile(x1, y1).ground == static_cast<u8>(Ground::Water)) {
+            --k;
+            continue;
+        }
         const tool::Node a = tool::nearest_node(x0 * kTileMm + kHalfTileMm, y0 * kTileMm + 1000);
         const tool::Node b = tool::nearest_node(x1 * kTileMm + kHalfTileMm, y1 * kTileMm + 1000);
         tool::DragOptions opt;

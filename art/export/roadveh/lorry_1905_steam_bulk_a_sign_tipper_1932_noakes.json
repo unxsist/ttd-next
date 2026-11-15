@@ -1,0 +1,32 @@
+{
+ "id": "lorry_1905_steam_bulk_a_sign_tipper_1932_noakes",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.076,
+   -0.1045,
+   1.1402
+  ],
+  "max": [
+   1.076,
+   1.8845,
+   1.6005
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 4,
+ "materials": [
+  "m_sign_tipper_1932_noakes"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 263764,
+ "problems": [],
+ "notes": "signwriting of lorry_1905_steam_bulk_a (kind livery, group side): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "lorry_1905_steam_bulk_a",
+ "group": "side"
+}

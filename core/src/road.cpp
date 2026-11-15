@@ -249,6 +249,46 @@ Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDrag
     return cmd::build_road(items, opt.cls, opt.surface);
 }
 
+namespace {
+// The edge of tile (x, y) a bay or depot should open by: towards a road beside it; straight roads
+// first (a junction or a bend beside gets a fourth arm or a third), then the edge nearest the pointer.
+int facing_road(const Map& map, i32 x, i32 y, i32 x_mm, i32 y_mm) {
+    int best = -1;
+    i64 score = 0;
+    for (int e = 0; e < 4; ++e) {
+        const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+        if (!map.has_tile(nx, ny)) continue;
+        const Tile& n = map.tile(nx, ny);
+        if (n.road == 0 || n.track != 0 || n.station != 0 || (n.flags & kTileRoadDeck) != 0) continue;
+        const u8 a = road_edges(n.road);
+        const bool across = a == ((1u << ((e + 1) & 3)) | (1u << ((e + 3) & 3))); // a straight running past the tile
+        i64 sc = across ? 0 : 1000000;
+        if (x_mm >= 0 && y_mm >= 0) {
+            const i64 ex = static_cast<i64>(x) * kTileMm + kHalfTileMm + kEdgeDx[e] * kHalfTileMm;
+            const i64 ey = static_cast<i64>(y) * kTileMm + kHalfTileMm + kEdgeDy[e] * kHalfTileMm;
+            sc += abs_of(ex - x_mm) + abs_of(ey - y_mm);
+        }
+        if (best < 0 || sc < score) {
+            best = e;
+            score = sc;
+        }
+    }
+    return best;
+}
+} // namespace
+
+Command road_stop(const Map& map, i32 x, i32 y, bool lorry, i32 x_mm, i32 y_mm, i32 station) {
+    if (!map.has_tile(x, y)) return cmd::build_road_stop(x, y, lorry ? kPartLorryStop : kPartBusStop, 0, station);
+    if (map.tile(x, y).road != 0) return cmd::build_road_stop(x, y, lorry ? kPartLorryStop : kPartBusStop, 0, station);
+    const int e = facing_road(map, x, y, x_mm, y_mm);
+    return cmd::build_road_stop(x, y, lorry ? kPartLorryBay : kPartBusBay, e < 0 ? 0 : e, station);
+}
+
+Command road_depot(const Map& map, i32 x, i32 y, i32 x_mm, i32 y_mm) {
+    const int e = map.has_tile(x, y) ? facing_road(map, x, y, x_mm, y_mm) : 0;
+    return cmd::build_road_depot(x, y, e < 0 ? 0 : e);
+}
+
 Command drag_road_remove(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt) {
     std::vector<RoadItem> items;
     if (map.has_tile(ax, ay) && map.has_tile(bx, by) && (ax != bx || ay != by)) road_route(ax, ay, bx, by, opt.bend_late, items);

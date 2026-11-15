@@ -3407,6 +3407,36 @@ vehicle cargo2040_flour
   asset ship_cargo_2040_a
 end
 
+# The steam launch (1880-1960): a river bus on canal-class water, passengers or mail.
+vehicle launch_passengers
+  name "Steam launch (passengers)"
+  mode water
+  waters canal
+  length 16000
+  beam 3600
+  max_speed 3333
+  price 2600
+  running_cost 400
+  capacity passengers 60
+  years 1880 1960
+  life 35
+  asset ship_launch_1880_a
+end
+vehicle launch_mail
+  name "Steam launch (mail)"
+  mode water
+  waters canal
+  length 16000
+  beam 3600
+  max_speed 3333
+  price 2600
+  running_cost 400
+  capacity mail 20
+  years 1880 1960
+  life 35
+  asset ship_launch_1880_a
+end
+
 # ---- Aircraft (docs/mechanics/18-aircraft-and-airports.md 4.3) ----
 # air: approach speed mm/s, cruise level m (game altitude), runway surface and tiles needed, landing fee.
 # The ids are the art ids (art/export/aircraft). max_speed is the cruise speed.

@@ -41,7 +41,7 @@ def local_shot(aid, objs, out, views=("q", "side", "top", "front"), samples=10, 
     sc.collection.objects.link(cam)
     sc.camera = cam
     V = {"q": (228.0, 22.0, 1.0), "side": (270.0, 3.0, 1.0), "front": (195.0, 10.0, 0.5), "top": (228.0, 50.0, 1.25), "rear": (40.0, 18.0, 0.7),
-         "nose": (215.0, 14.0, 0.28), "under": (300.0, -8.0, 0.8)}
+         "nose": (215.0, 14.0, 0.28), "under": (300.0, -8.0, 0.8), "plan": (180.0, 85.0, 0.7)}
     for v in views:
         az, el, k = V[v]
         tgt = Vector(c)

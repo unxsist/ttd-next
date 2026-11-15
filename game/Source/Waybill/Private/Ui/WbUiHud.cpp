@@ -298,10 +298,16 @@ void FWbUi::OpenPanel(const FString& Id)
 	if (Id == TEXT("finances")) { Toggle(TEXT("books")); return; }
 	if (Id == TEXT("demand")) { bDemand = !bDemand; FlowsAt = -100.0; return; }      // the running game's books; "finances" is the prototype's sample window
 	if (Id != TEXT("vehicles")) { Toggle(Id); return; }
-	// Buying happens in a depot: the one whose window is open, else the first there is.
+	// Buying happens in a depot of the mode in hand (night 3): the one whose window is open, else the first there is.
 	for (FWbWindow& Win : Windows) { if (Win.Kind == TEXT("depot") && !Win.bClosing) { Close(Win); return; } }
-	if (Model.Depots.Num() == 0) { ShowSnack(TEXT("depot"), 0, TEXT("Trains are bought in a depot: build one beside the track first"), FString(), FString(), TEXT("3"), 5.0f); return; }
-	Open(TEXT("depot"), Model.Depots[0].Id);
+	const uint8 Mode = BuildMode == TEXT("road") ? 1 : BuildMode == TEXT("water") ? 2 : BuildMode == TEXT("air") ? 3 : 0;
+	for (const FWbVmDepot& Dp : Model.Depots) { if (Dp.Mode == Mode) { Open(TEXT("depot"), Dp.Id); return; } }
+	static const TCHAR* const Where[4] = { TEXT("Trains are bought in a depot: build one beside the track first"), TEXT("Buses and lorries are bought in a road depot: build one beside a road first"),
+		TEXT("Ships are bought at a shipyard: build one on a shore first"), TEXT("Aircraft are bought at an airport: build one first") };
+	static const TCHAR* const DepotTool[4] = { TEXT("depot"), TEXT("road.depot"), TEXT("water.shipyard"), TEXT("air.airport") };
+	int32 ToolIdx = INDEX_NONE;
+	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (Model.Tools[i].Id == DepotTool[Mode]) { ToolIdx = i; } }
+	ShowSnack(TEXT("depot"), 0, Where[Mode], FString(), FString(), ToolKey(ToolIdx), 5.0f);
 }
 
 void FWbUi::SetSpeed(int32 Speed)
@@ -426,7 +432,14 @@ void FWbUi::DrawBuildBar()
 	{
 		const FWbVmTool& Pn = Model.Panels[i];
 		const FString Key = bDemo || i >= 4 ? Pn.Key : KeyText(PanelKeys[i]);
-		const FWbTip Tp{ Pn.Name, Key, Pn.Desc, FString(), 1 };
+		FWbTip Tp{ Pn.Name, Key, Pn.Desc, FString(), 1 };
+		if (Pn.Id == TEXT("vehicles") && !bDemo)
+		{
+			// Buying follows the mode in hand: its depot, its vehicles.
+			if (BuildMode == TEXT("road")) { Tp.Title = TEXT("Buy buses and lorries"); Tp.Desc = TEXT("Choose a bus or a lorry in a road depot and buy it for a line."); }
+			else if (BuildMode == TEXT("water")) { Tp.Title = TEXT("Buy ships"); Tp.Desc = TEXT("Choose a ship at a shipyard and buy it for a line."); }
+			else if (BuildMode == TEXT("air")) { Tp.Title = TEXT("Buy aircraft"); Tp.Desc = TEXT("Choose an aircraft at an airport and buy it for a line."); }
+		}
 		Mark(TEXT("panel:") + Pn.Id, FWbRect(X, Y, 40.0f, 40.0f));
 		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Key, Pn.Id == TEXT("demand") && bDemand, Tp))
 		{

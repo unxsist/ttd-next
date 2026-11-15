@@ -31,6 +31,12 @@
 namespace
 {
 	// ui (night 3): what the world's build tools offer, asked where it exists, so either branch can land first.
+	// ui (night 3): the mode of a vehicle type, a depot or a line (docs/core/api.md 20.1), where the core has it yet.
+	template <typename TV> uint8 WbUiModeOf(const TV& V)
+	{
+		if constexpr (requires { V.mode; }) { return uint8(V.mode); }
+		else { return 0; }
+	}
 	template <typename TB> bool WbUiWorldUndo(TB* Build)
 	{
 		if constexpr (requires { Build->Undo(); }) { if (Build) { Build->Undo(); return true; } }
@@ -428,6 +434,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		Vm.Name = Dv.name.empty() ? FString::Printf(TEXT("Depot %d"), M.Depots.Num() + 1) : Str(Dv.name);
 		Vm.Anchor = Wb::ToUE(Pos.X, Pos.Y, Z + 4.0);
 		Vm.MapPos = FVector2f(float(Pos.X), float(Pos.Y));
+		Vm.Mode = WbUiModeOf(Dv);
 		M.Depots.Add(Vm);
 		FWbUiPlace Place;
 		Place.Thing = Thing; Place.Type = 4; Place.Key = Vm.Id; Place.Name = Vm.Name; Place.Anchor = Vm.Anchor; Place.MapPos = Vm.MapPos;
@@ -816,6 +823,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.YearFrom = Vt.year_from; St.YearTo = Vt.year_to; St.LifeYears = Vt.life_years; St.Reliability = Vt.reliability; St.Needs = Vt.needs;
 			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
 			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
+			St.Mode = WbUiModeOf(Vt);
 			if (bCarries)
 			{
 				const wb::CargoType& Ct = Content->cargo[Vt.cargo];

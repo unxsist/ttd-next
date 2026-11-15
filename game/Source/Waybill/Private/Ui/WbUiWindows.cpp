@@ -1427,6 +1427,37 @@ float FWbUi::BuildTown(FWbWindow& Win, float X, float Y0, float Wd)
 			RowText(D, L, Y, 20.0f, TEXT("No train has called here yet."), FWbFont::W(400, 12.0f), P->Text3);
 			Y += 20.0f;
 		}
+		{
+			// Where its people want to go (night 3, docs/core/api.md 19.3 TownStatus::destinations): the top places by how
+			// many would travel, and how many your lines carried; the dot is the demand overlay's colour for it.
+			if (Now - FlowsAt > 2.0) { RefreshDemandStandIn(); FlowsAt = Now; }
+			TArray<const FWbVmFlow*> Mine;
+			for (const FWbVmFlow& F : Flows) { if (F.From == T->Id) { Mine.Add(&F); } }
+			Mine.Sort([](const FWbVmFlow& A, const FWbVmFlow& B) { return A.Potential > B.Potential; });
+			if (Mine.Num() > 0)
+			{
+				Y += 8.0f;
+				HLine(X, Y, Wd, P->Line);
+				Y += 1.0f + 8.0f;
+				D.Text(L, Y + 14.0f, TEXT("Where people want to go"), Head, P->Text2);
+				RowTextRight(D, Rr, Y, 20.0f, TEXT("a month · carried"), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
+				Y += 22.0f;
+				for (int32 i = 0; i < Mine.Num() && i < 6; ++i)
+				{
+					const FWbVmFlow& F = *Mine[i];
+					const FWbRect R(X, Y, Wd, 26.0f);
+					bool bHover = false, bHeld = false;
+					if (Click(MakeId(Win.Id, 800 + i), R, &bHover, &bHeld)) { Open(TEXT("town"), F.To); }
+					if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); Tip(R, FWbTip{ F.FromName + TEXT(" to ") + F.ToName, FString(), F.Why + TEXT(" Click to open ") + F.ToName + TEXT("."), FString(), 1 }); }
+					const FWbCol Dot = F.State == 2 ? P->Warn : F.State == 1 ? P->Accent : P->Text3;
+					D.Fill(FWbRect(L + 4.0f, Y + 10.0f, 7.0f, 7.0f), Dot, 3.5f);
+					RowText(D, L + 20.0f, Y, 26.0f, F.ToName, FWbFont::W(500, 13.0f), P->Text);
+					const FString Fig = FString::Printf(TEXT("%s · %s"), *WbFmt::Int(F.Potential), F.State == 1 ? *WbFmt::Int(F.CarriedLast) : TEXT("none"));
+					RowTextRight(D, Rr, Y, 26.0f, Fig, FWbFont::W(400, 12.0f), F.State == 1 ? P->Text : P->Text2);
+					Y += 26.0f;
+				}
+			}
+		}
 		if (T->Stations.Num() > 0)
 		{
 			Y += 8.0f;

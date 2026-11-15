@@ -33,3 +33,9 @@ add_test(NAME county_1024_loads
   COMMAND wb_headless hash ${CMAKE_BINARY_DIR}/marlvale_1024.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
 set_tests_properties(county_1024_is_made PROPERTIES FIXTURES_SETUP county_1024)
 set_tests_properties(county_1024_loads PROPERTIES FIXTURES_REQUIRED county_1024)
+
+# The big region (2,048 or 4,096 tiles) for aircraft and long lines (docs/core/county.md, "The region"):
+#   build/core/mapgen/region --seed 3 --size 4096 --year 1930 --out <file>.wbsave --preview <file>.ppm
+add_executable(region region.cpp)
+target_link_libraries(region PRIVATE wb_core Threads::Threads)
+target_compile_options(region PRIVATE ${WB_WARNINGS})

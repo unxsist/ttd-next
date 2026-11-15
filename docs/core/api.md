@@ -2079,7 +2079,7 @@ h` its footprint in tiles (already rotated: w is the x extent), `rot` 0..3, `bui
 side; `rot` turns it counter-clockwise like a map object. Every footprint tile has
 `Tile::station` = the station's slot + 1 and `kTileBlocked`; the land under it is level at the
 airport's `level` (the build levels it and eases the ground round it). Its catchment is the
-footprint grown by 16 tiles.
+footprint grown by 40 tiles (320 m: an airport draws people from a wide area; `part_reach_tiles`).
 
 | Layout | From | Footprint (rot 0) | Runway | Stands | Price (base) |
 |---|---|---|---|---|---|

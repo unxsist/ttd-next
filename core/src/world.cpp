@@ -93,6 +93,7 @@ void World::rebuild_derived() {
     graph_dirty = true;
     res.reset(map.tile_count());
     upkeep_cache = UpkeepCache();
+    road_surface_cache = RoadSurfaceCache();
     if (content != nullptr) { // fill the cache now, so that the first month's end does not read the whole map
         i64 warm[kMaxCompanies] = {};
         upkeep_by_chunk(*this, warm);

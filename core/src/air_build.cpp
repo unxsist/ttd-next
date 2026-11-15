@@ -230,8 +230,8 @@ void plan_build_airport(const World& w, const Command& c, Plan& plan, Footprint&
             const Town* t = w.towns.get(pt.first);
             air_problem(plan, Err::TownRefusesNoise, t != nullptr ? t->cx : x0, t != nullptr ? t->cy : y0, static_cast<i32>(pt.first), pt.second);
         }
-    // Reach: houses and people it would serve (16 tiles round the footprint).
-    const i32 reach = 16;
+    // Reach: houses and people it would serve (round the footprint, as the station part reaches).
+    const i32 reach = part_reach_tiles(kPartAirport);
     for (u32 i = 0; i < w.towns.slot_count(); ++i) {
         if (!w.towns.alive_at(i)) continue;
         for (const House& h : w.towns.at(i).houses) {

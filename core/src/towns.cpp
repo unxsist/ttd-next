@@ -1535,12 +1535,38 @@ void pave_country(World& w) {
     u8 want[8];
     for (u8 c = 0; c < 8; ++c) want[c] = era_surface(w, c, false);
     bool changed = false;
-    for (i32 y = 0; y < m.height(); ++y)
-        for (i32 x = 0; x < m.width(); ++x) {
-            const u16 road = m.tile(x, y).road;
-            if (road == 0 || road_surface(road) >= want[road_class(road)]) continue;
-            w.map.tile(x, y).road = make_road(road_class(road), road_edges(road), want[road_class(road)]);
-            changed = true;
+    // By tile chunk: each chunk's lowest road surface per class is kept until the chunk is written
+    // (Map::chunk_version), so a year's end reads only chunks that may need paving (docs/core/api.md 21.5).
+    World::RoadSurfaceCache& rc = w.road_surface_cache;
+    const std::size_t nchunks = static_cast<std::size_t>(m.chunks_x()) * static_cast<std::size_t>(m.chunks_y());
+    if (rc.version.size() != nchunks) {
+        rc.version.assign(nchunks, 0);
+        rc.lowest.assign(nchunks * 8, 0xFF);
+    }
+    for (i32 cy = 0; cy < m.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < m.chunks_x(); ++cx) {
+            const std::size_t ci = static_cast<std::size_t>(cy) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(cx);
+            u8* lowest = &rc.lowest[ci * 8];
+            const i32 x1 = min_of(m.width(), (cx + 1) * kMapChunk), y1 = min_of(m.height(), (cy + 1) * kMapChunk);
+            if (rc.version[ci] != m.chunk_version(cx, cy) + 1) {
+                for (int k = 0; k < 8; ++k) lowest[k] = 0xFF;
+                for (i32 y = cy * kMapChunk; y < y1; ++y)
+                    for (i32 x = cx * kMapChunk; x < x1; ++x) {
+                        const u16 road = m.tile(x, y).road;
+                        if (road != 0) lowest[road_class(road)] = min_of(lowest[road_class(road)], road_surface(road));
+                    }
+                rc.version[ci] = m.chunk_version(cx, cy) + 1;
+            }
+            bool due = false;
+            for (int k = 0; k < 8 && !due; ++k) due = lowest[k] != 0xFF && lowest[k] < want[k];
+            if (!due) continue;
+            for (i32 y = cy * kMapChunk; y < y1; ++y)
+                for (i32 x = cx * kMapChunk; x < x1; ++x) {
+                    const u16 road = m.tile(x, y).road;
+                    if (road == 0 || road_surface(road) >= want[road_class(road)]) continue;
+                    w.map.tile(x, y).road = make_road(road_class(road), road_edges(road), want[road_class(road)]);
+                    changed = true;
+                }
         }
     if (changed) towns_changed(w, 0, 0, -1, -1, kNoId, kNoId);
 }

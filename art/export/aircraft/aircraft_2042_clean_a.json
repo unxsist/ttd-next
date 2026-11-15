@@ -263,7 +263,7 @@
    3.6
   ]
  },
- "tris": 48842,
+ "tris": 52496,
  "materials": [
   "m_air_paint_dark",
   "m_air_livery",
@@ -280,7 +280,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2438132,
+ "bytes": 2663828,
  "problems": [],
  "notes": "Hydrogen-electric airliner of the 2040s: a slender strut-braced high wing on a dorsal fairing, the main gear in sponsons that also carry the struts, a T-tail, and two contra-rotating open rotors (ten blades ahead, eight behind, scimitar tips) as pushers on the rear fuselage. Painted composite; the company colour on the belly, sponsons, fin and bullet. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -288,11 +288,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 23.5,
-  "coverage": 0.608,
-  "area_m2": 1157.57,
-  "borrowed_faces": 1378,
-  "seconds": 20.3,
+  "px_per_m": 22.5,
+  "coverage": 0.563,
+  "area_m2": 1161.36,
+  "borrowed_faces": 2622,
+  "seconds": 30.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -305,10 +305,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.087,
+   0.091,
    0.012,
-   0.038,
-   0.445
+   0.039,
+   0.447
   ]
  },
  "span": 51.5,
@@ -504,5 +504,5 @@
   "aircraft_2042_clean_a_rotor_fwd_disc"
  ],
  "age": 0.35,
- "tris_all_parts_drawn": 72346
+ "tris_all_parts_drawn": 76000
 }

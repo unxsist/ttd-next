@@ -165,7 +165,9 @@ Cargo that arrives within `PACKET_WINDOW` (900 ticks) of a packet going the same
 by amount. So packets stay in the order they came, vehicles take the oldest first, and a busy
 station holds a few dozen packets, not thousands. The station's `waiting` is the sum of its
 packets. Losses (06 4.5) take the newest packets first, and those still at the start of their
-journey before any who changed here (people halfway do not go home).
+journey before any who changed here (people halfway do not go home). Whoever has waited four times the
+cargo's patience at one station (four months for passengers) gives up too (`GIVE_UP` = 4): a crowd
+that a line cannot carry does not grow old on the platform.
 
 ### 4.5 The line graph and routing
 

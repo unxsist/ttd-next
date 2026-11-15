@@ -426,3 +426,26 @@ WB_TEST(water_a_boat_never_sails_over_land_when_its_canal_goes) {
     WB_EXPECT(!over_land);
     WB_EXPECT(after >= 1); // dug again, it got there
 }
+
+#include "../tools/water_pilot.h"
+
+WB_TEST(water_marlvale_coal_goes_by_barge_through_the_weir) {
+    // The shipped county: the colliery stands up the spur, the power station by the river above the
+    // weir. A quay on the river with a lorry stop on the colliery's lane (one station), a lock in the
+    // weir line, and a motor barge carry its coal.
+    World w;
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    w.companies[0].money = 10000000;
+    water_pilot::ShipLine sl;
+    WB_EXPECT(water_pilot::open_ship_line(w, sl, 1, true));
+    WB_EXPECT_EQ(w.locks.size(), static_cast<std::size_t>(1));
+    u32 carried = 0;
+    for (int m = 0; m < 12; ++m) {
+        for (int t = 0; t < 3000; ++t) w.step();
+        w.events.clear();
+        if (const Line* l = w.lines.get(sl.line)) carried += l->carried_last[static_cast<std::size_t>(sl.cargo)];
+    }
+    WB_EXPECT(carried >= 200); // tonnes in its first year
+}

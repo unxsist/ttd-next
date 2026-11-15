@@ -164,7 +164,35 @@ def chain(name):
                                  ("modern", dict(shot=(total * 3.4 + 60.0, 135.0, 1.4, 40.0), az=20.0, target=(0.0, -16.0, 6.0)))])
 
 
+def decay(aid):
+    """The industry three times along a road: as it runs, struggling and closed (its overlays drawn over it)."""
+    R.reset()
+    s = R.source(aid)
+    fw, fd = s["side"]["footprint_tiles"]
+    W, D = fw * 8.0, fd * 8.0
+    for k, stage in enumerate(("", "_struggling", "_closed")):
+        x = (k - 1) * (W + 8.0)
+        R.place(aid, x, 0.0)
+        if stage:
+            E.opt(aid + stage, x, 0.0)
+    xx = -1.5 * (W + 8.0) - 8.0
+    while xx <= 1.5 * (W + 8.0) + 8.0:
+        E.opt("road_tarmac_straight", xx + 4.0, -D / 2 - 4.0, 90.0, category="road")
+        xx += 8.0
+    total = 3 * W + 16.0
+    R.ground("n3decay_" + aid, [], size=max(200.0, total * 1.4), flat_r=max(70.0, total * 0.7))
+    R.shoot("n3_decay_" + aid, [("game", dict(shot=(total * 3.0 + 60.0, 135.0, 1.4, 40.0), az=200.0, target=(0.0, 0.0, 4.0))),
+                                ("struggling", dict(shot=(max(55.0, W * 2.2), 85.0, 2.0, 26.0), az=205.0, target=(0.0, -D / 4, 4.0))),
+                                ("closed", dict(shot=(max(55.0, W * 2.2), 85.0, 2.0, 26.0), az=205.0, target=(W + 8.0, -D / 4, 4.0)))])
+
+
 def main():
+    for aid in [v for v in R.ARGS.get("decay", "").split(",") if v]:
+        try:
+            decay(aid)
+        except Exception:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
     for c in [v for v in R.ARGS.get("chains", "").split(",") if v]:
         try:
             chain(c)

@@ -77,14 +77,30 @@ def tell(body, B):
     L = hi[1] - lo[1]
     age = st.get("age", 0.5)
 
-    # faded panels: each sheet a little more or less chalked than its neighbours
+    # panels: each sheet a little more or less chalked or soiled than its neighbours, cut where the lap joints are
+    pan = getattr(B, "panel", None)
+
     def panels(P, N):
-        cy = np.floor(P[:, 1] / 1.55 + 0.37 * np.floor(P[:, 2] / 1.1))
-        cz = np.floor(P[:, 2] / 1.1)
-        cx = np.floor(P[:, 0] / 2.2)
+        if pan:
+            y0, pitch, longs = pan
+            cy = np.floor((P[:, 1] - y0) / pitch)
+            zc = np.array(sorted(longs))
+            fz = (P[:, 2] - lo[2]) / max(hi[2] - lo[2], 1e-6) * 2 - 1
+            cz = np.searchsorted(zc, fz)
+        else:
+            cy = np.floor(P[:, 1] / 1.55 + 0.37 * np.floor(P[:, 2] / 1.1))
+            cz = np.floor(P[:, 2] / 1.1)
+        cx = np.floor(P[:, 0] / 2.2) + 3 * (P[:, 0] > 0)
         h = np.sin(cy * 12.9898 + cz * 78.233 + cx * 37.719) * 43758.5453
-        return (h - np.floor(h)) * 0.16 * age
-    story.mark(body, panels, (0.78, 0.78, 0.77))
+        r = h - np.floor(h)
+        return (0.06 + 0.30 * r ** 2) * age
+    story.mark(body, panels, (0.74, 0.73, 0.71))
+
+    # grime in the panel edges and round fasteners: fine speckle, heavier low down
+    def speckle(P, N):
+        lowk = 0.5 + 0.5 * ss(lo[2] + 0.6 * (hi[2] - lo[2]), lo[2], P[:, 2])
+        return np.clip(0.35 * age * lowk * ss(0.45, 0.85, smp("dust_speckle", P[:, 0] / 1.7 + P[:, 2] * 0.21, P[:, 1] / 1.7)), 0, 0.4)
+    story.mark(body, speckle, (0.5, 0.48, 0.45))
 
     # a film of dust and exhaust on every upward face, streaked fore and aft by the airflow
     def film(P, N):
@@ -101,8 +117,8 @@ def tell(body, B):
         down = ss(-0.05, -0.65, N[:, 2])
         aft = 0.45 + 0.55 * ss(yw - 2.0, yw + 6.0, P[:, 1])
         streak = 0.35 + 0.9 * smp("streaks_rain", P[:, 0] / 5.0 + 0.3, P[:, 1] / 9.0)
-        return np.clip(0.55 * age * down * aft * streak, 0.0, 0.7)
-    story.mark(body, belly, (0.46, 0.43, 0.39))
+        return np.clip(0.95 * age * down * aft * streak, 0.0, 0.85)
+    story.mark(body, belly, (0.42, 0.39, 0.35))
 
     # leading edges and the nose: insects and grit
     def front(P, N):
@@ -118,8 +134,8 @@ def tell(body, B):
         def soot(P, N, c=c, r=r, ey=ey):
             dy = P[:, 1] - ey
             lat = np.hypot(P[:, 0] - c[0], (P[:, 2] - c[2]) * 0.7)
-            on = (dy > -0.3) * np.exp(-np.clip(dy, 0, None) / (4.0 + 6.0 * r)) * np.exp(-lat / (1.0 + 1.6 * r))
-            return np.clip(0.95 * on * (0.5 + 0.8 * smp("soot", P[:, 0] / 2.0, P[:, 1] / 4.0)), 0.0, 0.8)
+            on = (dy > -0.3) * np.exp(-np.clip(dy, 0, None) / (5.0 + 8.0 * r)) * np.exp(-lat / (1.2 + 1.8 * r))
+            return np.clip(1.25 * on * (0.5 + 0.8 * smp("soot", P[:, 0] / 2.0, P[:, 1] / 4.0)), 0.0, 0.8)
         story.mark(body, soot, (0.30, 0.29, 0.28))
 
     # oil under radial cowls: dark runs along the bottom of each nacelle
@@ -140,7 +156,7 @@ def tell(body, B):
         def rain(P, N):
             side = np.abs(N[:, 0]) > 0.5
             band = ss(zw, zw - 0.15, P[:, 2]) * ss(zw - 1.2, zw - 0.3, P[:, 2])
-            return 0.25 * age * side * band * smp("streaks_rain", P[:, 1] / 2.0, P[:, 2] / 2.0)
+            return 0.55 * age * side * band * smp("streaks_rain", P[:, 1] / 2.0, P[:, 2] / 2.0)
         story.mark(body, rain, (0.62, 0.62, 0.62))
 
     # wing tops: a dull film streaked chordwise, scuffed near the root
@@ -151,6 +167,27 @@ def tell(body, B):
             root = np.exp(-np.maximum(np.abs(P[:, 0]) - st.get("root_x", 1.7), 0.0) / 2.0)
             return np.clip(age * up * (0.18 * smp("streaks_rain", P[:, 0] / 6.0, P[:, 1] / 2.5) + 0.25 * root * smp("grunge_blotch", P[:, 0] / 2.0, P[:, 1] / 2.0)), 0, 0.5)
         story.mark(body, wtop, (0.55, 0.53, 0.50))
+
+    # walkway scuffs and grime where wing meets fuselage (people, fuel hoses, de-icing, water pooling at the root)
+    if zwing is not None:
+        rx = st.get("root_x", 1.7)
+
+        def root(P, N):
+            ax = np.abs(P[:, 0])
+            near = np.exp(-np.maximum(ax - rx, 0.0) / 0.9) * (np.abs(P[:, 2] - zwing) < 1.4)
+            walk = (ax > rx) * (ax < rx + 2.6) * ss(0.7, 0.95, N[:, 2]) * (np.abs(P[:, 2] - zwing) < 1.0)
+            return np.clip(0.55 * near * smp("grunge_blotch", P[:, 0] / 1.2, P[:, 1] / 1.2) + 0.45 * walk * (0.5 + smp("dust_speckle", P[:, 0], P[:, 1])), 0, 0.7)
+        story.mark(body, root, (0.40, 0.38, 0.36))
+
+    # intake lips and spinners: the grime the air brings
+    for c, r, k in getattr(B, "engines", []):
+        c = np.array(tuple(c), np.float64)
+
+        def lip(P, N, c=c, r=r):
+            d = np.hypot(P[:, 0] - c[0], P[:, 2] - c[2])
+            front = (np.abs(P[:, 1] - (c[1] - r * 2.5)) < r * 2.5) * ss(-0.2, -0.8, N[:, 1])
+            return np.clip(0.6 * front * (d < r * 1.15) * (0.5 + smp("dust_speckle", P[:, 0] / 0.8, P[:, 2] / 0.8)), 0, 0.6)
+        story.mark(body, lip, (0.45, 0.43, 0.41))
 
     # hydraulic and brake stains round the main gear bays
     for g in st.get("gear", []):

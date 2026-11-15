@@ -76,12 +76,16 @@ private:
 		FIntPoint Key = FIntPoint::ZeroValue; int32 Year = 0;
 		FVector OriginMap = FVector::ZeroVector, OriginUE = FVector::ZeroVector;
 		TMap<uint32, FBucket> Buckets; TArray<FTransform> Lamps; FName LampId;
-		int32 Tris = 0, Lines = 0, Junctions = 0, Ends = 0;
+		int32 Tris = 0, Lines = 0, Junctions = 0, Ends = 0, Motorway = 0;
+		// Put on screen a section a frame: the components made so far (hidden until the last is up), what comes next.
+		TArray<uint32> Order; int32 Next = -1; TArray<TWeakObjectPtr<UPrimitiveComponent>> NewParts; TWeakObjectPtr<class UProceduralMeshComponent> PM;
 	};
 	struct FJob { FIntPoint Key = FIntPoint::ZeroValue; int32 Gen = 0; std::atomic<bool> bDone{ false }; FGeom Geom; double Ms = 0.0; };
 	TArray<TSharedPtr<FJob, ESPMode::ThreadSafe>> Jobs;
 	static void Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In, FGeom& Out);
-	void Upload(AActor* Owner, FChunk& Chunk, FGeom& G);
+	/** One step of putting a chunk on screen (the lamps, then a material's section); true when the chunk is up. */
+	bool Upload(AActor* Owner, FChunk& Chunk, FGeom& G);
+	bool FinishChunk(FChunk& Chunk, FGeom& G);
 	void DropChunk(FChunk& Chunk);
 	static UMaterialInterface* KitMaterial(uint8 Cls, uint8 Surface, int32 Year, EPart Part);
 

@@ -189,6 +189,11 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			S.Dist = Sm.dist;
 			Line.S.Add(S);
 		}
+		if (L.cls >= 5)
+		{
+			static std::atomic<int32> Said{ 0 };
+			if (Said.fetch_add(1) < 6) { UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: a motorway (generation %d) runs from (%.0f, %.0f) to (%.0f, %.0f) m, %d samples"), int32(L.surface), Line.S[0].P.X, Line.S[0].P.Y, Line.S.Last().P.X, Line.S.Last().P.Y, Line.S.Num()); }
+		}
 		Ends.Add({ FVector2D(Line.S[0].P), -Line.S[0].D, L.cls, L.surface });
 		Ends.Add({ FVector2D(Line.S.Last().P), Line.S.Last().D, L.cls, L.surface });
 		Out.Lines.Add(MoveTemp(Line));
@@ -364,7 +369,11 @@ void FWbRoadSurface::Reset()
 {
 	for (TPair<FIntPoint, FChunk>& C : Chunks) { DropChunk(C.Value); }
 	Chunks.Reset();
-	Jobs.Reset();   // (their results are dropped when they finish: nothing holds them)
+	for (TSharedPtr<FJob, ESPMode::ThreadSafe>& J : Jobs)
+	{
+		if (J->bDone.load()) { for (TWeakObjectPtr<UPrimitiveComponent>& P : J->Geom.NewParts) { if (UPrimitiveComponent* C = P.Get()) { C->DestroyComponent(); } } }
+	}
+	Jobs.Reset();   // (unfinished ones' results are dropped when they finish: nothing holds them)
 }
 
 namespace
@@ -387,29 +396,33 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	LastYear = Year;
 	const double T0 = FPlatformTime::Seconds();
 	// Finished chunks onto the screen, two a frame at most; one made before its roads changed again is made anew.
-	int32 Uploads = 0;
+	// Finished chunks onto the screen: one step a frame (the lamps, or one material's section), the oldest job first;
+	// one made before its roads changed again is dropped and made anew.
 	double WorstMs = 0.0;
 	for (int32 J = 0; J < Jobs.Num(); ++J)
 	{
 		FJob& Job = *Jobs[J];
 		if (!Job.bDone.load()) { continue; }
-		if (Uploads >= 1) { break; }   // one chunk a frame
 		FChunk* Chunk = Chunks.Find(Job.Key);
-		if (Chunk)
+		if (!Chunk || Chunk->Gen != Job.Gen)
+		{
+			for (TWeakObjectPtr<UPrimitiveComponent>& P : Job.Geom.NewParts) { if (UPrimitiveComponent* C = P.Get()) { C->DestroyComponent(); } }
+			if (Chunk) { Chunk->bInFlight = false; }
+			Jobs.RemoveAt(J--);
+			continue;
+		}
+		const double U0 = FPlatformTime::Seconds();
+		const bool bUp = Upload(Owner, *Chunk, Job.Geom);
+		WorstMs = FMath::Max(WorstMs, (FPlatformTime::Seconds() - U0) * 1000.0);
+		if (bUp)
 		{
 			Chunk->bInFlight = false;
-			if (Chunk->Gen == Job.Gen)
-			{
-				const double U0 = FPlatformTime::Seconds();
-				Upload(Owner, *Chunk, Job.Geom);
-				Chunk->bDirty = false;
-				WorstMs = FMath::Max(WorstMs, (FPlatformTime::Seconds() - U0) * 1000.0);
-				StatMeshMs += Job.Ms;
-				++StatMade;
-				++Uploads;
-			}
+			Chunk->bDirty = false;
+			StatMeshMs += Job.Ms;
+			++StatMade;
+			Jobs.RemoveAt(J);
 		}
-		Jobs.RemoveAt(J--);
+		break;   // one step a frame
 	}
 	// The chunks near the camera's ground point, nearest first, a few in the making at once.
 	const double Ground = GroundAt(CamMap.X, CamMap.Y);
@@ -1072,45 +1085,48 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		B.V.Empty(); B.I.Empty();
 	}
 	Out.Lines = In.Lines.Num(); Out.Junctions = In.Junctions.Num(); Out.Ends = In.Ends.Num();
+	for (const FLine& L : In.Lines) { Out.Motorway += L.Cls >= 5 ? 1 : 0; }
 }
 
-void FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
+bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 {
-	DropChunk(Chunk);
-	Chunk.Year = G.Year;
 	const FVector OriginMap = G.OriginMap, OriginUE = G.OriginUE;
-	const FIntPoint Key = G.Key;
-	TArray<FTransform>& Lamps = G.Lamps;
-	const FName LampId = G.LampId;
-	static int32 Told = 0;
-	if (Told++ < 8)
+	if (G.Next < 0)
 	{
-		UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: chunk (%d, %d): %d lines, %d junctions, %d dead ends; %d materials, %d triangles"), Key.X, Key.Y, G.Lines, G.Junctions, G.Ends, G.Buckets.Num(), G.Tris);
-	}
-	if (Lamps.Num() > 0)
-	{
-		if (UInstancedStaticMeshComponent* LC = WbRail::MakeInstances(Owner, LampId, WbWeather::NumFloats, false))
+		// First step: the lamps, and the chunk's procedural mesh (both hidden until the chunk is complete).
+		static int32 Told = 0;
+		if (Told++ < 8)
 		{
-			float LampCustom[WbWeather::NumFloats];
-			FWbWeatherInstance LW;
-			if (const FWbAssetInfo* LI = FWbAssets::Get().Find(LampId)) { LW = WbWeather::ForPlaced(*LI, OriginMap); }
-			WbWeather::Fill(LampCustom, 0.5f, 1.0f, LW);
-			LC->AddInstances(Lamps, false, true);
-			for (int32 K = 0; K < Lamps.Num(); ++K) { LC->SetCustomData(K, MakeArrayView(LampCustom, WbWeather::NumFloats), false); }
-			LC->MarkRenderStateDirty();
-			Chunk.Parts.Add(LC);
+			UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: chunk (%d, %d): %d lines (%d of motorway), %d junctions, %d dead ends; %d materials, %d triangles"),
+				G.Key.X, G.Key.Y, G.Lines, G.Motorway, G.Junctions, G.Ends, G.Buckets.Num(), G.Tris);
 		}
+		G.Buckets.GenerateKeyArray(G.Order);
+		G.Next = 0;
+		if (G.Lamps.Num() > 0)
+		{
+			if (UInstancedStaticMeshComponent* LC = WbRail::MakeInstances(Owner, G.LampId, WbWeather::NumFloats, false))
+			{
+				float LampCustom[WbWeather::NumFloats];
+				FWbWeatherInstance LW;
+				if (const FWbAssetInfo* LI = FWbAssets::Get().Find(G.LampId)) { LW = WbWeather::ForPlaced(*LI, OriginMap); }
+				WbWeather::Fill(LampCustom, 0.5f, 1.0f, LW);
+				LC->SetVisibility(false);
+				LC->AddInstances(G.Lamps, false, true);
+				for (int32 K = 0; K < G.Lamps.Num(); ++K) { LC->SetCustomData(K, MakeArrayView(LampCustom, WbWeather::NumFloats), false); }
+				LC->MarkRenderStateDirty();
+				G.NewParts.Add(LC);
+			}
+		}
+		return false;
 	}
-	// The surfaces as one procedural mesh per chunk, a section per material: its buffers go up as they are (building a
-	// static mesh at run time cost half a second a chunk).
-	UProceduralMeshComponent* PM = nullptr;
-	int32 Section = 0;
-	for (TPair<uint32, FBucket>& Pair : G.Buckets)
+	// A material's section a step.
+	while (G.Next < G.Order.Num())
 	{
-		FBucket& B = Pair.Value;
+		FBucket& B = G.Buckets.FindChecked(G.Order[G.Next++]);
 		if (B.Tris.Num() == 0) { continue; }
 		B.Material = KitMaterial(B.Cls, B.Surface, B.Year, B.Part);
 		if (!B.Material) { continue; }
+		UProceduralMeshComponent* PM = G.PM.Get();
 		if (!PM)
 		{
 			PM = NewObject<UProceduralMeshComponent>(Owner);
@@ -1120,15 +1136,29 @@ void FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 			PM->SetGenerateOverlapEvents(false);
 			PM->SetCastShadow(true);
 			PM->bAffectDistanceFieldLighting = false;
+			PM->SetVisibility(false);
 			PM->SetupAttachment(Owner->GetRootComponent());
 			PM->RegisterComponent();
 			PM->SetWorldLocation(OriginUE);
-			Chunk.Parts.Add(PM);
+			G.PM = PM;
+			G.NewParts.Add(PM);
 		}
 		const TArray<FLinearColor> NoColours;
+		const int32 Section = PM->GetNumSections();
 		PM->CreateMeshSection_LinearColor(Section, B.Pos, B.Tris, B.Normals, B.UV, NoColours, B.Tangents, false);
 		PM->SetMaterial(Section, B.Material);
-		++Section;
+		B.Pos.Empty(); B.Tris.Empty(); B.Normals.Empty(); B.UV.Empty(); B.Tangents.Empty();
+		return G.Next >= G.Order.Num() ? FinishChunk(Chunk, G) : false;
 	}
+	return FinishChunk(Chunk, G);
+}
 
+bool FWbRoadSurface::FinishChunk(FChunk& Chunk, FGeom& G)
+{
+	// All up: the old pieces go and the new show, in the same frame (no gap, no doubled road).
+	DropChunk(Chunk);
+	Chunk.Year = G.Year;
+	for (TWeakObjectPtr<UPrimitiveComponent>& P : G.NewParts) { if (UPrimitiveComponent* C = P.Get()) { C->SetVisibility(true); Chunk.Parts.Add(C); } }
+	G.NewParts.Reset();
+	return true;
 }

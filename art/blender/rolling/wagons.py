@@ -254,7 +254,7 @@ def body_mineral(seed=8):
     # the sides: plates either side of the door, the door itself standing 6 mm proud, the top flap over it
     for (a0, a1, nm) in ((YA, door[0] - 0.01, "side_plate"), (door[1] + 0.01, YB, "side_plate")):
         sp = rs.plate(rs.rect(a0, Z0, a1, z1), t, GRY, "+X", X_BODY, name=nm, part="sides", chamfer=0.002, grid=0.26)
-        fit.wave_plate(sp, 0, 0.004, seed=seed + int(a0 * 10))      # the plates bulge where the loads have hit them
+        fit.wave_plate(sp, 0, 0.004, seed=(seed + int(a0 * 10)) % 2 ** 31)      # the plates bulge where the loads have hit them
         o += rs.both(sp)
     dr = rs.plate(rs.rect(door[0], Z0 + 0.02, door[1], z1 - 0.30), 0.012, GRY, "+X", X_BODY + 0.010, name="side_door", part="doors", chamfer=0.003, grid=0.26)
     fit.dent(dr, (X_BODY + 0.01, 0.25, Z0 + 0.45), 0.22, -0.018, (1, 0, 0))

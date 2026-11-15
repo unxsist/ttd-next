@@ -643,7 +643,7 @@ namespace {
 
 constexpr i32 kWayMoveX[8] = {0, 1, 2, 1, 0, -1, -2, -1}; // the move of each heading (0 N .. 7 NW), half tiles
 constexpr i32 kWayMoveY[8] = {2, 1, 0, -1, -2, -1, 0, 1};
-constexpr i64 kWayBend = 150;       // per 45 degree change of heading
+constexpr i64 kWayBend = 400;       // per 45 degree change of heading: a bend must pay for itself (four tiles of track)
 constexpr i64 kWayCrossing = 200;   // a level crossing (or a bridge) over a road at right angles
 constexpr i64 kWayRoadBridge = 1200; // a bridge over a road it cannot cross on the level
 constexpr i64 kWayWater = 900;      // a bridge over water, per tile
@@ -673,6 +673,20 @@ i64 way_cost(const Map& m, const RouteStep& st, u8 company, bool at_end) {
     if (t.ground == static_cast<u8>(Ground::Water)) {
         if (!straight) return -1;
         c += kWayWater;
+    }
+    // Alongside a line or a road on the next tile over, running the same way: where a person would lay it.
+    if (straight) {
+        const Edge side_a = st.piece == kPieceEW ? kEdgeN : kEdgeE;
+        for (const Edge e : {side_a, opposite_edge(side_a)}) {
+            const i32 nx = st.x + kEdgeDx[e], ny = st.y + kEdgeDy[e];
+            if (!m.has_tile(nx, ny)) continue;
+            const Tile& nb = m.tile(nx, ny);
+            const u8 along = st.piece == kPieceEW ? static_cast<u8>((1u << kEdgeE) | (1u << kEdgeW)) : static_cast<u8>((1u << kEdgeN) | (1u << kEdgeS));
+            if ((nb.track & piece_bit(st.piece)) != 0 || (nb.road != 0 && (road_edges(nb.road) & along) == along)) {
+                c = c * 4 / 5;
+                break;
+            }
+        }
     }
     if (t.road != 0) {
         if (!straight) return -1;
@@ -1126,13 +1140,100 @@ void signal_chain(const Map& map, std::vector<TrackItem>& items, std::size_t fir
 
 } // namespace
 
+
+// ---- A station's throat (docs/core/api.md 25.9) ----------------------------------------------------
+
+// The throat that joins a line arriving at platform end `to` (heading h, the line's last pieces
+// straight) to the station's other platform tracks beside it: a ladder per side, a diagonal spine
+// leaving the line n tiles before the station, a straight from each of its nodes to the next track's
+// end. Appends the pieces (flat at the platform's level) to `items`; false when there is no throat to lay.
+namespace {
+bool station_throat(const Map& map, const std::vector<RouteStep>& steps, Node from, Node to, u8 rail, std::vector<TrackItem>& items) {
+    if (steps.empty()) return false;
+    const RouteStep& last = steps.back();
+    if (!piece_is_straight(last.piece)) return false;
+    // The platform tile beyond `to`, along the line.
+    const Edge ex = last.dir == 0 ? kPieceEndB[last.piece] : kPieceEndA[last.piece];
+    const i32 px = last.x + kEdgeDx[ex], py = last.y + kEdgeDy[ex];
+    if (!map.has_tile(px, py)) return false;
+    const Tile& pt = map.tile(px, py);
+    if (pt.station == 0 || pt.track != piece_bit(last.piece) || form_kind(pt.formation) != kFormFlat) return false;
+    const i32 level = pt.formation_level;
+    // The heading of the line arriving.
+    const int head = move_heading(steps.size() >= 2 ? steps[steps.size() - 2].to : from, to);
+    if (head < 0 || (head & 1) != 0) return false;
+    bool any = false;
+    for (const int side : {-1, 1}) {
+        // Platform tracks of the same station beside it, one tile over each: how many in a row.
+        const int sideways = (head + 8 + 2 * side) & 7; // a quarter turn
+        const i32 sx = kTwinX[sideways] / 2, sy = kTwinY[sideways] / 2;
+        i32 n = 0;
+        while (n < 8) {
+            const i32 tx = px + sx * (n + 1), ty = py + sy * (n + 1);
+            if (!map.has_tile(tx, ty)) break;
+            const Tile& t = map.tile(tx, ty);
+            if (t.station != pt.station || t.track != piece_bit(last.piece) || t.formation != pt.formation || t.formation_level != pt.formation_level) break;
+            ++n;
+        }
+        if (n == 0) continue;
+        // The line's last n + 1 pieces must run straight on into the station: the spine leaves it there.
+        if (steps.size() < static_cast<std::size_t>(n + 1)) continue;
+        bool straight_in = true;
+        for (std::size_t k = steps.size() - static_cast<std::size_t>(n + 1); k < steps.size(); ++k) straight_in = straight_in && steps[k].piece == last.piece;
+        if (!straight_in) continue;
+        const int diag = (head + 8 + side) & 7;
+        const i32 mx = kTwinX[head], my = kTwinY[head];
+        Node at{to.hx - mx * (n + 1), to.hy - my * (n + 1)}; // n + 1 tiles back from the platform end
+        std::vector<RouteStep> pieces;
+        bool ok = true;
+        for (i32 i = 1; i <= n && ok; ++i) {
+            for (int k = 0; k < 2 && ok; ++k) { // two diagonals: a tile over and a tile on
+                RouteStep st;
+                ok = step_from(at, kTwinX[diag], kTwinY[diag], st);
+                if (ok) {
+                    pieces.push_back(st);
+                    at = st.to;
+                }
+            }
+            // From this node straight on to the i-th track's end.
+            Node b = at;
+            const Node end{to.hx + kTwinX[sideways] * i, to.hy + kTwinY[sideways] * i};
+            for (int guard = 0; guard < 16 && ok && (b.hx != end.hx || b.hy != end.hy); ++guard) {
+                RouteStep st;
+                ok = step_from(b, mx, my, st);
+                if (ok) {
+                    pieces.push_back(st);
+                    b = st.to;
+                }
+            }
+            ok = ok && b.hx == end.hx && b.hy == end.hy;
+        }
+        if (!ok) continue;
+        for (const RouteStep& st : pieces) {
+            TrackItem it;
+            it.x = st.x;
+            it.y = st.y;
+            it.piece = static_cast<u8>(st.piece);
+            it.formation = kFormFlat;
+            it.level = static_cast<i8>(level);
+            it.rail = rail;
+            items.push_back(it);
+        }
+        any = true;
+    }
+    return any;
+}
+} // namespace
+
 namespace {
 // lay_steps: the route laid, a double track's second line beside it, and signals along both.
 Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep> steps, Node from, Node end, const DragOptions& options) {
     DragOptions o = options;
     if (o.tracks >= 2) o.curve_radius_m = -1;
     Command c = lay_steps_one(map, content, steps, from, end, o);
-    if ((o.tracks < 2 && o.signal_every <= 0) || c.ext.empty()) return c;
+    std::vector<TrackItem> throat;
+    const bool has_throat = o.station_throat && o.tracks < 2 && !c.ext.empty() && station_throat(map, steps, from, end, o.rail, throat);
+    if ((o.tracks < 2 && o.signal_every <= 0 && !has_throat) || c.ext.empty()) return c;
     std::vector<TrackItem> items;
     track_items_of(c, items);
     std::vector<TrackCurve> curves;
@@ -1190,6 +1291,8 @@ Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep>
             });
     }
     std::vector<TrackItem> all = line;
+    all.insert(all.end(), throat.begin(), throat.end()); // (counted with a double track's second line: after the line's own items)
+    twin_n += throat.size();
     all.insert(all.end(), rest.begin(), rest.end());
     Command d = cmd::lay_track(all, curves);
     d.company = c.company;
@@ -2263,6 +2366,41 @@ Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 statio
     Command c = cmd::build_platform(x, y, axis, length, flat_level_for(map, x, y, dx, dy, n, a, b), station);
     c.company = company;
     return c;
+}
+
+Command platform_for(const Map& map, i32 x, i32 y, Axis axis, i32 longest_train_mm, u32 station, u8 company) {
+    if (!map.has_tile(x, y)) return platform(map, x, y, axis, 5, station, company);
+    const Tile& here = map.tile(x, y);
+    if (here.track == piece_bit(kPieceNS)) axis = kAxisNS;
+    else if (here.track == piece_bit(kPieceEW)) axis = kAxisEW;
+    // Long enough for the train and 2 m to spare at each end: whole tiles, at least 3, at most 24.
+    const i32 n = longest_train_mm > 0 ? clamp_of((longest_train_mm + 4000 + kTileMm - 1) / kTileMm, 3, 24) : 5;
+    const i32 dx = axis == kAxisEW ? 1 : 0;
+    const i32 dy = axis == kAxisNS ? 1 : 0;
+    const Piece piece = axis_piece(static_cast<u8>(axis));
+    const auto fits = [&](i32 first) { // tiles first .. first + n - 1 along the axis: plain, free
+        for (i32 k = 0; k < n; ++k) {
+            const i32 tx = x + dx * (first + k), ty = y + dy * (first + k);
+            if (!map.has_tile(tx, ty) || tx < 1 || ty < 1 || tx >= map.width() - 1 || ty >= map.height() - 1) return false;
+            const Tile& t = map.tile(tx, ty);
+            if (t.station != 0 || t.depot != 0 || (t.flags & kTileBlocked) != 0 || t.road != 0) return false;
+            if (t.track != 0 && t.track != piece_bit(piece)) return false; // a turnout or a crossing
+        }
+        return true;
+    };
+    const i32 centred = -(n - 1) / 2;
+    i32 first = centred;
+    for (i32 shift = 0; shift <= n; ++shift) { // centred, then sliding either way, the nearest first
+        if (fits(centred - shift)) {
+            first = centred - shift;
+            break;
+        }
+        if (shift > 0 && fits(centred + shift)) {
+            first = centred + shift;
+            break;
+        }
+    }
+    return platform(map, x + dx * first, y + dy * first, axis, n, station, company);
 }
 
 Command depot(const Map& map, i32 x, i32 y, Edge entry, u8 company) {

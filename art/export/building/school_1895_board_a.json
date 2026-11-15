@@ -61,7 +61,7 @@
    3.5
   ]
  },
- "tris": 51721,
+ "tris": 43385,
  "materials": [
   "m_brick_red_deep",
   "m_ashlar_trim",
@@ -70,6 +70,7 @@
   "m_iron",
   "glass_window",
   "nosnow_interior",
+  "m_civic_1890",
   "m_matte",
   "m_brass",
   "m_roof_clay_plain",
@@ -77,13 +78,12 @@
   "m_paving_gravel",
   "glass_water_puddle",
   "m_corrugated",
-  "m_roof_clay",
   "m_timber_bare",
   "m_paving_setts"
  ],
  "vertex_color": true,
  "textures": 30,
- "bytes": 58658056,
+ "bytes": 54522820,
  "problems": [],
  "notes": "Board school of 1895 on 4 x 3 tiles: a two-storey red-brick range with three tall gables to the playground (great many-paned windows), a steep slate roof with a white bell turret, porches at both ends, a walled asphalt playground in front with railings and a shelter, a lavatory block behind. Anchors: door, door_b (the porches), bell, chimney_a..d, light_0. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -91,11 +91,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 11.2,
-  "coverage": 0.456,
-  "area_m2": 3823.89,
-  "borrowed_faces": 14579,
-  "seconds": 27.2,
+  "px_per_m": 11.5,
+  "coverage": 0.475,
+  "area_m2": 3777.72,
+  "borrowed_faces": 11319,
+  "seconds": 28.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -108,9 +108,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.306,
-   0.046,
-   0.248,
+   0.295,
+   0.045,
+   0.239,
    0.436
   ]
  },

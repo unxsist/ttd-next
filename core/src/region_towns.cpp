@@ -152,7 +152,7 @@ void Gen::build_places() {
                 else if ((mk & (kMarkWater | kMarkTown)) != 0 || (t.flags & (kTileBlocked | kTileRoadReserve)) != 0 || t.station != 0 || t.track != 0 || (t.flags & kTileRoadDeck) != 0 ||
                          cm.tile_high(x, y) - cm.tile_low(x, y) > 2)
                     g.st[a] = 2;
-                i64 d = isqrt64(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y)) * (1024 + vnoise(x, y, max_of<i32>(6, R / 2), 103) * 30 / 100) / 1024;
+                i64 d = isqrt64(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y)) * (1024 + vnoise(x, y, max_of<i32>(6, R / 2), 103) * 30 / 100 + vnoise(x, y, max_of<i32>(4, R / 7), 107) * 16 / 100) / 1024; // (a ragged edge at two scales)
                 const i32 rd = road_d[a];
                 if (p.rank >= 2) d = d * (rd <= 2 ? 38 : rd <= 6 ? 38 + (rd - 2) * 15 : 100) / 100; // a village is a street along its road
                 else d = d * (rd <= 3 ? 70 : rd <= 10 ? 70 + (rd - 3) * 4 : 100) / 100;
@@ -564,6 +564,13 @@ void Gen::build_places() {
                             t.forest_density = 150;
                         }
                     }
+                // A playground in one quarter of it, in the years they were built (art-town's, 1955-1999).
+                const int play = ct.find_object("prop_town_playground_1965_a");
+                if (play >= 0 && year >= 1955 && year <= 1999 && pw >= 5 && ph >= 4) {
+                    const i32 qx = x0 + 1 + static_cast<i32>(r % 2) * (pw / 2), qy = y0 + 1 + static_cast<i32>((r >> 1) % 2) * (ph / 2);
+                    m.tile(qx, qy).forest_density = 0;
+                    w->execute(cmd::place_object(play, qx * kTileMm + kHalfTileMm, qy * kTileMm + kHalfTileMm, static_cast<i32>((r >> 3) & 3), static_cast<i32>(r & 0xFFFF)));
+                }
                 w->execute(cmd::plan_block(p.town, x0, y0, x0 + pw - 1, y0 + ph - 1, kPlotPark));
                 break;
             }
@@ -610,7 +617,8 @@ void Gen::build_places() {
                 mark[ti(x, y)] |= kMarkRoad | kMarkTown;
                 ++st_tiles;
             }
-        // Every road tile here: arms to a road neighbour that has an arm back are kept; ones into nothing go.
+        // Every road tile here: arms to a road neighbour that has an arm back are kept, and arms to a node where a road
+        // bridge or a slip road starts or ends (records, with no road tile behind them: roads-core); ones into nothing go.
         for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
             for (i32 x = p.x - g.E; x <= p.x + g.E; ++x) {
                 if (!in_map(x, y)) continue;
@@ -622,7 +630,7 @@ void Gen::build_places() {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                     if (!in_map(nx, ny)) continue;
                     const Tile& o = cm.tile(nx, ny);
-                    const bool back = o.road != 0 && (road_edges(o.road) & (1u << ((e + 2) & 3))) != 0;
+                    const bool back = (o.road != 0 && (road_edges(o.road) & (1u << ((e + 2) & 3))) != 0) || road_node_goes_on(cm, 2 * x + kEdgeHx[e], 2 * y + kEdgeHy[e]);
                     if (!back) arms = static_cast<u8>(arms & ~(1u << e));
                 }
                 if (arms != road_edges(t.road)) t.road = make_road(road_class(t.road), arms, road_surface(t.road));
@@ -716,6 +724,9 @@ void Gen::build_places() {
                 if (!g.in(x, y) || !free_at(x, y)) continue;
                 // Beyond today's edge only the ribbon: houses strung along the roads out, with gaps.
                 if (!today(x, y) && !(road_d[g.at(x, y)] == 1 && g.built[g.at(x, y)] <= year + 30 && h3(x / 3, y / 3, 149) % 100 < 60)) continue;
+                // The youngest ring (built in the last fifteen years) is still filling: lots left open in runs, so a town
+                // frays into its fields instead of stopping at a line.
+                if (p.rank <= 1 && today(x, y) && g.built[g.at(x, y)] > year - 15 && h3(x / 4, y / 4, 151) % 100 < 45) continue;
                 bool by_road = false;
                 for (int e = 0; e < 4 && !by_road; ++e) {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
@@ -730,6 +741,7 @@ void Gen::build_places() {
         int extras = 0; // the inn, the school, the smithy, once each
         int pubs = 0, schools = 0;
         const int shed = ct.find_object("shed_cart_a");
+        const int allot_in = ct.find_object("prop_town_allotment_a"), play_in = ct.find_object("prop_town_playground_1965_a"); // (art-town's dressing)
         // Amenities of the period (a cinema, a civic hall, a car park, garages: `per` in the registry), up to two each.
         std::vector<int> amen, amen_left;
         for (std::size_t k = 0; k < ct.objects.size(); ++k) {
@@ -991,6 +1003,7 @@ void Gen::build_places() {
                 }
                 return false;
             };
+            const int allot_plot = ct.find_object("prop_town_allotment_a");
             const auto lay_area = [&](i32 ax, i32 ay, i32 aw, i32 ah, Ground gr, int edge_tree, int inner_tree, int density) {
                 for (i32 j = ay; j < ay + ah; ++j)
                     for (i32 i = ax; i < ax + aw; ++i) {
@@ -1001,6 +1014,10 @@ void Gen::build_places() {
                         t.ground_var = static_cast<u8>((h3(i / 2, j / 2, 181) & 15) << 4);
                         const bool rim = i == ax || j == ay || i == ax + aw - 1 || j == ay + ah - 1;
                         const u32 trk = h3(i, j, 183);
+                        if (gr == Ground::Allotment && allot_plot >= 0 && !rim && trk % 5 == 0 && cm.tile_high(i, j) == cm.tile_low(i, j)) { // a plot's shed, frames and beds (art-town)
+                            w->execute(cmd::place_object(allot_plot, i * kTileMm + kHalfTileMm, j * kTileMm + kHalfTileMm, static_cast<i32>((trk >> 8) & 3), static_cast<i32>(trk & 0xFFFF)));
+                            continue;
+                        }
                         if (rim && edge_tree >= 0 && trk % 3 != 0) {
                             t.forest_type = static_cast<u8>(edge_tree + 1);
                             t.forest_density = 160;
@@ -1105,6 +1122,7 @@ void Gen::build_places() {
                     if (edge && q.size() > 60) continue; // open country beyond the houses
                     const Style sty = rg_style_of(g.built[a0]);
                     const bool big = q.size() > 40;
+                    bool played = false;
                     for (const auto& t : q) {
                         Tile& tl = m.tile(t.first, t.second);
                         bool by_house = false;
@@ -1124,7 +1142,12 @@ void Gen::build_places() {
                                 w->execute(cmd::place_object(st_type, t.first * kTileMm + kHalfTileMm, t.second * kTileMm + kHalfTileMm, static_cast<i32>((r >> 8) & 3), static_cast<i32>(r & 0xFFFF)));
                             }
                         }
-                        if (gr == Ground::Park && h3(t.first, t.second, 175) % 6 == 0) { // a green with trees, not a bare lawn
+                        if (gr == Ground::Allotment && allot_in >= 0 && h3(t.first, t.second, 179) % 5 == 0 && cm.tile_high(t.first, t.second) == cm.tile_low(t.first, t.second)) // a plot's shed, frames and beds
+                            w->execute(cmd::place_object(allot_in, t.first * kTileMm + kHalfTileMm, t.second * kTileMm + kHalfTileMm, static_cast<i32>(h3(t.first, t.second, 185) & 3), static_cast<i32>(h3(t.first, t.second, 187) & 0xFFFF)));
+                        else if (gr == Ground::Park && !played && play_in >= 0 && year >= 1955 && year <= 1999 && sty >= kStyleEstate && h3(t.first, t.second, 189) % 8 == 0 && cm.tile_high(t.first, t.second) == cm.tile_low(t.first, t.second)) { // the estate's playground
+                            w->execute(cmd::place_object(play_in, t.first * kTileMm + kHalfTileMm, t.second * kTileMm + kHalfTileMm, static_cast<i32>(h3(t.first, t.second, 185) & 3), static_cast<i32>(h3(t.first, t.second, 187) & 0xFFFF)));
+                            played = true;
+                        } else if (gr == Ground::Park && h3(t.first, t.second, 175) % 6 == 0) { // a green with trees, not a bare lawn
                             tl.forest_type = static_cast<u8>(ct.find_object(h3(t.first, t.second, 177) % 2 == 0 ? "tree_lime_a" : "tree_oak_a") + 1);
                             tl.forest_density = 120;
                         }

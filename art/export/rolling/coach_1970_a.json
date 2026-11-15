@@ -12,7 +12,7 @@
   "max": [
    1.4681,
    11.492,
-   3.935
+   3.872
   ]
  },
  "parts": [
@@ -123,7 +123,7 @@
    4.16
   ]
  },
- "tris": 81474,
+ "tris": 94024,
  "materials": [
   "m_paint_rail_blue",
   "m_paint_coach_grey",
@@ -142,11 +142,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4979040,
+ "bytes": 5770208,
  "problems": [],
  "notes": "Corridor coach, second class (1970). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 23.0,
- "tris_all_parts_drawn": 149074,
+ "tris_all_parts_drawn": 161624,
  "material_params": {
   "m_paint_rail_blue": {
    "base_color_linear": [
@@ -413,11 +413,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 57.3,
-  "coverage": 0.693,
-  "area_m2": 884.76,
+  "px_per_m": 54.1,
+  "coverage": 0.62,
+  "area_m2": 888.22,
   "borrowed_faces": 3544,
-  "seconds": 30.1,
+  "seconds": 18.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -430,10 +430,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.365,
-   0.047,
-   0.151,
-   0.209
+   0.376,
+   0.051,
+   0.154,
+   0.207
   ]
  }
 }

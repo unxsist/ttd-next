@@ -552,11 +552,19 @@ void FWbLineside::Update(const FWbTrainRender& Trains, double DeltaSeconds)
 			if (bComing && bGoing) { bClear = true; break; }
 		}
 		// A weighted arm: it drops smartly and settles with a small bounce.
+		// perf-cpu: in steps of at most 10 ms (at the fastest speed the game's step is 0.1 s, where this spring is unstable:
+		// the arms' angles grew without bound and a frame that sent them took 0.7 to 11 s)
 		const double Target = bClear ? S.ClearDeg : 0.0;
-		const double Accel = 150.0 * (Target - S.Angle) - 13.0 * S.Rate;
-		S.Rate += Accel * Dt;
 		const double Before = S.Angle;
-		S.Angle += S.Rate * Dt;
+		const int32 Sub = FMath::Clamp(FMath::CeilToInt32(Dt / 0.01f), 1, 16);
+		const double H = double(Dt) / Sub;
+		for (int32 K = 0; K < Sub; ++K)
+		{
+			const double Accel = 150.0 * (Target - S.Angle) - 13.0 * S.Rate;
+			S.Rate += Accel * H;
+			S.Angle += S.Rate * H;
+		}
+		if (!FMath::IsFinite(S.Angle) || !FMath::IsFinite(S.Rate)) { S.Angle = Target; S.Rate = 0.0; }
 		bMoved = bMoved || FMath::Abs(S.Angle - Before) > 1e-4;
 		Xf.Add(S.Frame.Child(S.ArmAt).AboutY(FMath::DegreesToRadians(S.Angle)).ToUE());
 	}

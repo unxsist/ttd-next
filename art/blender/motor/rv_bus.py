@@ -348,8 +348,8 @@ def coach_1952(vid="coach_1952_a", era=1951):
         if n.z < -0.6 or z < 0.47:
             return NB
         if y < y0 + 0.9 and z > 2.52 and (n.y < -0.2 or n.z > 0.3):
-            return B1                                     # the dome over the screen: the roof's colour, one clean line
-        if n.y < -0.45 and y < y0 + 0.9:                  # the front
+            return B1                                     # the dome over the screen: the roof's colour (its edge is still ragged: overnight)
+        if n.y < -0.45 and y < y0 + 0.9:                  # the front (the flat cap holds the screen)
             if gz0 - 0.05 < z < 2.52:
                 return GLC
             return B1 if z < waist else B2

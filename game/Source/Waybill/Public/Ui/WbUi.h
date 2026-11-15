@@ -550,6 +550,8 @@ public:
 		int32 GradeTiles = 1, EndNudge = 0;
 		bool bRoadDirect = false;        // road: one corner (true) or the way round what is there
 		bool bBendLate = false;          // the slant first
+		int32 Tracks = 1;                // build-lead: single (1) or double (2) track in one drag; 0: the world cannot yet
+		int32 SignalEvery = 0;           // signals laid with the track every n pieces (0 none); -1: the world cannot yet
 		FString Joins;
 		TArray<FWbToolPart> Parts;
 		TArray<FWbToolProfilePt> Profile;
@@ -698,7 +700,7 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	// the new game form
 	FString NgCompany = TEXT("Marlvale Railway");
 	int32 NgCardSlot[2] = { 2, 4 };   // night 3: the size last chosen on the Marlvale and Sallowwold cards (their NgMap slots)
-	int32 NgMap = 2, NgSeed = 7, NgMode = 0;
+	int32 NgMap = 6, NgSeed = 7, NgMode = 0;      // quality pass: the 32 km region is the default card (world, perf-cpu)
 	static bool bRegionMaker;           // perf-cpu's region maker is in this build: the region is made for any year (WbUiMenus.cpp)   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
 	// The decades: when a game begins, and how fast its years go (content/eras.wbdata).
 	struct FNgEra { FString Id, Name; int32 From = 1850; };
@@ -711,6 +713,8 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	/** The picture behind the curtain (a saved game's; an era's): a JPG or PNG on disk, empty for none. */
 	void SetLoadingPicture(const FString& Path);
 	TStrongObjectPtr<UTexture2D> LoadingPicture;
+	TStrongObjectPtr<UTexture2D> RegionCardPicture;     // New game: the region card's picture (the era's, until the region is made)
+	FString RegionCardPicturePath;
 	FString LoadingPicturePath;
 	double LoadingShownAt = -1.0;
 	float LoadingFill = 0.0f;

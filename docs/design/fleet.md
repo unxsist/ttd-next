@@ -13,6 +13,105 @@ All names are our own: invented classes, makers and places with the flavour of r
 real maker's or operator's name, and nothing from Transport Tycoon or OpenTTD (their lists, names and
 numbers are off limits: hard rule 1). Real history only tells us what existed when.
 
+## 0. Status (2026-11-15)
+
+On main (6b9e6d8c, the v0.5d build; v0.5c carries the 269-row roster without import batch 5): **359 rows, 132 models,
+159 bodies** (morning: 193 rows, 70 models, 78 bodies). Held for the overnight import (pre-tested): Grebe and Sanderling
+diesel units, the Harrier, the saloon car, the steel mineral wagon, the electric ferry (367 rows, 137 models, 167
+bodies with them).
+
+Models / bodies on sale per decade on main, from `tools/content/fleet_check.py --table`:
+
+| Mode | Duty | 1850s | 1860s | 1870s | 1880s | 1890s | 1900s | 1910s | 1920s | 1930s | 1940s | 1950s | 1960s | 1970s | 1980s | 1990s | 2000s | 2010s | 2020s | 2030s | 2040s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| air | airliner | - | - | - | - | - | - | 1/1 | 2/2 | 5/5 | 6/6 | 6/6 | 6/6 | 5/5 | 6/6 | 6/6 | 6/6 | 4/4 | 3/3 | 4/4 | 5/5 |
+| rail | coach | 2/2 | 2/2 | 2/2 | 4/4 | 4/4 | 2/2 | 2/2 | 2/2 | 4/4 | 4/4 | 2/2 | 3/3 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 2/2 | 1/1 | 1/1 |
+| rail | express | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 2/2 | 3/3 | 3/3 | 2/2 | 1/1 | - | - | - | - | - | - | - | - |
+| rail | freight | - | - | 1/1 | 1/1 | 1/1 | 1/1 | 2/2 | 2/2 | 2/2 | 1/1 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 |
+| rail | high_speed | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 1/3 | 1/3 | 1/3 | 1/3 | 1/3 | 2/6 |
+| rail | local | - | - | - | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 2/2 | 1/1 | 1/1 | 1/1 | - | - | - | - | - | - | - | - |
+| rail | maglev | - | - | - | - | - | - | - | - | - | - | - | - | - | - | - | 1/1 | 1/1 | 1/1 | 1/1 | 2/4 |
+| rail | mixed | 1/1 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 | 2/2 | 4/4 | 5/5 | 3/3 | 3/3 | 3/3 | 4/4 | 3/3 | 2/2 | 2/2 | 2/2 |
+| rail | suburban | - | - | - | - | - | - | - | - | 1/3 | 1/3 | 1/3 | 1/3 | 2/6 | 1/3 | 1/3 | 2/6 | 2/6 | 1/3 | 1/3 | 2/6 |
+| rail | tender | 2/2 | 3/3 | 4/4 | 4/4 | 4/4 | 4/4 | 4/4 | 5/5 | 6/6 | 6/6 | 5/5 | 4/4 | - | - | - | - | - | - | - | - |
+| rail | trip | - | - | - | - | - | - | - | - | - | - | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | - | - | - | - |
+| rail | wagon | 11/9 | 11/9 | 11/9 | 11/9 | 11/9 | 11/9 | 11/9 | 11/9 | 11/9 | 11/9 | 11/9 | 20/16 | 20/16 | 9/7 | 9/7 | 9/7 | 9/7 | 9/7 | 9/7 | 9/7 |
+| road | coach_road | - | - | - | - | - | - | 1/1 | 1/1 | 1/1 | - | 1/1 | 1/1 | 1/1 | 2/2 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | - |
+| road | lorry | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 2/7 | 3/8 | 4/14 | 3/13 | 2/9 | 2/9 | 4/12 | 4/12 | 3/5 | 4/6 | 3/4 | 2/3 | 2/2 | 2/2 | 3/3 |
+| road | mail | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 2/2 | 1/1 | 2/2 | 1/1 | 1/1 | 2/2 | 1/1 | 1/1 | 2/2 | 1/1 | 1/1 | 1/1 | 1/1 | 2/2 |
+| road | town_bus | 1/1 | 1/1 | 1/1 | 1/1 | 1/1 | 2/2 | 2/2 | 3/3 | 3/3 | 2/2 | 3/3 | 3/3 | 2/2 | 2/2 | 3/3 | 3/3 | 2/2 | 3/3 | 3/3 | 5/5 |
+| water | freight_water | 2/2 | 3/3 | 3/3 | 3/3 | 3/3 | 4/5 | 4/5 | 3/4 | 4/6 | 2/4 | 2/4 | 5/8 | 5/7 | 4/5 | 5/6 | 5/6 | 5/6 | 6/7 | 6/7 | 7/8 |
+| water | mail | 1/1 | 1/1 | 1/1 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 | 1/1 | - | - | - | - | - | - | - | - |
+| water | passenger | 1/1 | 1/1 | 1/1 | 2/2 | 3/3 | 3/3 | 3/3 | 3/3 | 2/2 | 2/2 | 2/2 | 4/4 | 2/2 | 2/2 | 3/3 | 3/3 | 3/3 | 2/2 | 2/2 | 2/2 |
+
+Still not good enough: rail **local** has nothing between the Dipper (to 1965) and the held Grebe and Sanderling, and
+nothing after 2035 (the Wagtail is not built); **freight engines** after 1970 are the Buzzard alone (the mixed-traffic
+Raven, Heron, Shrike and Curlew do the rest); one coach model in the 2030s-40s; wagons still two generations (the
+mineral wagon is held, the 2005 wagons not built); the Skimmer (2046) is art-air's overnight work.
+
+## 0.1 Where fleet stands and the next round
+
+**Balance** (`tools/content/fleet_value.py`): every fifth year it plays routes of every mode and cargo (rail plain or
+wired, level or hilly, short or long platforms; road; canal, river or sea; each size of airport; short to long, little
+to much to carry), buys as many of each design as pay their way, and keeps the most profitable. After tonight's pass
+**all 132 models win some route in their years** (33 did not: the units were dearer per seat than a locomotive and
+coaches, the early aircraft and the jumbo dearer per seat than the twin, the container ships dearer per box than the
+bulk coaster, the light lorry and the carrier's wagon too small). The decades game from 1850 to 2050 on a county
+(autopilot, `--until 2050`, map of 1850) runs through: money grows smoothly from ¤86k in 1860 to ¤2.2m in 2050, no
+era runs away; it buys Lapwing, Plover, Dotterel, Kestrel, Osprey, Bittern, Goshawk, Hobby, Jackdaw, Fieldfare,
+Heron, Buzzard, Peregrine, Shrike, the maglevs, Rook and Tern as their eras come (it always takes the fastest or the
+strongest, so it is a stress test, not a player).
+
+What the value check still shows: on the road the **newest big lorry of each era wins most routes** (Barlow in the
+1930s, Dunmore in the 1960s, Carrow in the 1970s-80s, Meridian in the 2000s): incomes are large against running
+costs, so speed and size beat cheapness. That is partly the wanted urge to replace, but the small and cheap lorries
+only win thin routes. A calmer fix than retuning each lorry is the economy's own ratio of income to running cost
+(spec 07/12), which is not the roster's to change alone.
+
+**The buy windows**: reviewed `interface`'s (pass5/interface): columns instead of free text, a per-tonne or per-seat
+figure, chips that do not overflow (cargo as a compact choice limited to the line's cargoes), counts on duty chips,
+a tag on every row, "replaced by" on leaving rows. Sent to `interface`.
+
+**Held for the overnight import** (pre-tested; release = drop the ids from `tools/content/fleet_hold.txt`, run
+`fleet_rows.py` and `road_roster.py --write`, bless, ctest): Grebe (`dmu_1956_a_*`), Sanderling (`dmu_1985_a_*`),
+Harrier (`hst_1976_a_power*`), saloon car, steel mineral wagon, electric ferry.
+
+### The next round, per artist (the thin spots of the table above)
+
+**`art-trains`** (in order):
+1. Release only (built): Grebe, Sanderling, Harrier, saloon car, mineral wagon.
+2. **Pochard railbus** `dmu_1958_railbus_a`, 1958-1975: one four-wheel car, cab both ends, 45 seats, the cheapest
+   local train (local rail 1966-84 has only the Grebe).
+3. **Whimbrel** Co-Co freight diesel `loco_diesel_1998_freight_a`, 1998-2045: the modern freight workhorse, less
+   power than the Buzzard but cheap to run and reliable (a second freight engine after 1970).
+4. **Snipe** electric freight locomotive `loco_electric_1985_freight_a`, 1985-2035, needs wires: heavy freight under
+   the wires.
+5. **Ptarmigan** electric express locomotive `loco_electric_1974_express_a`, 1974-2010, needs wires, 175 km/h
+   (express after 1960 is only the high-speed sets).
+6. **Peewit** express diesel `loco_diesel_1961_express_a`, 1961-1985: fast, dear, temperamental.
+7. **Dunnock** outer-suburban electric unit `emu_1988_a_cab/_mid/_cab_rear`, 1988-2030: a second suburban unit.
+8. **Wagtail** bi-mode unit `dmu_2018_a_cab/_mid/_cab_rear`, 2018-: local after 2035.
+9. Wagons: steel van `wagon_van_1930_a` and steel tank `wagon_tank_1930_a` (1925-1985); then modern wagons
+   2005-: intermodal flat `wagon_intermodal_2005_a`, box `wagon_box_2005_a`, tank `wagon_tank_2005_a`, hopper
+   `wagon_hopper_2005_a` (a third and fourth generation).
+10. **Double-deck coach** `coach_dd_2032_a`, 2032-: a second loco-hauled coach for the 2030s-40s.
+
+**`art-road`**:
+1. **Tolland** modern rigid lorry `lorry_2012_a` (+ tipper, box), 2010-2045: a second rigid after the Brackley.
+2. **Fenwold midibus** `bus_2006_midi_a`, 2005-2040: small and cheap for thin town routes.
+3. **Penrose double-deck coach** `coach_2010_dd_a`, 2010-: a second motor coach.
+4. A light mail van 1975-2010 `van_1978_a` (one mail van per decade today).
+
+**`art-air`**:
+1. **Skimmer** blended wing `aircraft_2046_bwb_a` (overnight list already).
+2. **Skylark** new-generation narrowbody `aircraft_2018_narrowbody_a`, 2018-: 180 seats, paved 140, cheap to run
+   (the 2020s have three types).
+
+**`art-ships`**: nothing urgent; every decade has 3-8 hulls. If time: a 1990s motor coaster `ship_coaster_1992_a`
+(river, 1,200 t) between the 1935 coaster and the hydrogen one.
+
+Numbers for each will go into `tools/content/fleet_rows.py` and `road_roster.py` before the art lands, as today.
+
 ## 1. What exists today (main of 2026-11-15)
 
 193 rows: 58 rail, 57 road, 72 water, 6 air. One row is one buyable thing; road vehicles and ships have
@@ -353,6 +452,10 @@ Cut first if time runs short: the scenery cars before any of 1 to 6, then 12, 11
   ferry, packet and container feeder rebuilt. New hulls take 2-3 h, variants under an hour.
 - `art-air`: (1) the livery system on the six; (2) Kite; (3) the 2042 airliner rebuilt; (4) Fulmar; (5) Puffin;
   (6) Shearwater; (7) the 1953 and 1934 rebuilt; (8) Ibis; (9) Pelican; (10) Swallow; (11) airports; (12) the rest.
+
+**Only imported meshes in a build**: a row whose sidecar is on main but whose mesh the integrator has not yet
+imported waits in `tools/content/fleet_hold.txt` (both generators skip it; a held variant puts its borrow back).
+`tools/content/fleet_imported.py` checks the roster against the build checkout's `import_state.json`.
 
 **How a body becomes a model**: `tools/content/fleet_rows.py` holds every new model's numbers and writes its row into
 `content/vehicles.wbveh` (between `# ---- fleet ----` markers) once its sidecar is in `art/export/`, with the

@@ -126,7 +126,7 @@
    9.8
   ]
  },
- "tris": 22232,
+ "tris": 22280,
  "materials": [
   "m_stone_precast",
   "m_clad_profiled",
@@ -136,6 +136,7 @@
   "m_matte",
   "glass_office",
   "nosnow_interior",
+  "m_civic_1995",
   "m_zinc",
   "m_planting",
   "m_paving_slab",
@@ -145,8 +146,8 @@
   "emit_window"
  ],
  "vertex_color": true,
- "textures": 18,
- "bytes": 33843456,
+ "textures": 21,
+ "bytes": 34963476,
  "problems": [],
  "notes": "Big-box DIY and garden store of 1996 on 10 x 8 tiles on the ring road (front -Y): a clad shed with a band in the brand's colour (paint group 'panel_a'), a glazed entrance pod with a canopy and the name, a garden centre yard of plants in colour, a car park of about 150 bays with planted islands, trolley shelters, lighting columns and a pylon sign. Anchors: door, tree_0.. (plant trees in the islands), light_0..3. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -154,11 +155,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 8.3,
-  "coverage": 0.637,
-  "area_m2": 9736.3,
+  "px_per_m": 8.2,
+  "coverage": 0.628,
+  "area_m2": 9726.53,
   "borrowed_faces": 97,
-  "seconds": 60.2,
+  "seconds": 12.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -171,10 +172,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.292,
-   0.01,
-   0.087,
-   0.668
+   0.296,
+   0.009,
+   0.085,
+   0.666
   ]
  },
  "footprint_m": [

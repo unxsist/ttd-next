@@ -135,7 +135,7 @@ void Gen::farms_and_fields() {
                             }
                             if (!passable(i, j)) break;
                         }
-                    if (best_e >= 0 && best_len <= 110)
+                    if (best_e >= 0 && best_len <= 50) // (a farm track runs straight, but not for a kilometre)
                         for (i32 d = best_len; d >= 0; --d) path.emplace_back(x + kEdgeDx[best_e] * d, y + kEdgeDy[best_e] * d);
                 }
                 if (path.empty()) {
@@ -280,7 +280,7 @@ void Gen::farms_and_fields() {
             open[ti(sx, sy)] = 2;
             i64 ns = 0, ew = 0, ne = 0, nw = 0, sxx = 0, syy = 0;
             for (std::size_t qi = lo; qi < idx.size(); ++qi) {
-                const i32 x = static_cast<i32>(idx[qi] % static_cast<u32>(N)), y = static_cast<i32>(idx[qi] / static_cast<u32>(N));
+                const i32 x = static_cast<i32>(idx[qi] & nmask), y = static_cast<i32>(idx[qi] >> nshift);
                 sxx += x;
                 syy += y;
                 static const i32 ddx[4] = {1, 0, -1, 0}, ddy[4] = {0, 1, 0, -1};
@@ -333,7 +333,7 @@ void Gen::farms_and_fields() {
                 i64 a0 = 1LL << 60, a1 = -(1LL << 60), b0 = 1LL << 60, b1 = -(1LL << 60);
                 i64 x0 = 1 << 30, x1 = -(1 << 30), y0 = 1 << 30, y1 = -(1 << 30);
                 for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const i64 x = idx[k] % static_cast<u32>(N), y = idx[k] / static_cast<u32>(N);
+                    const i64 x = idx[k] & nmask, y = idx[k] >> nshift;
                     const i64 a = (2 * x + 1) * uc + (2 * y + 1) * us, b = -(2 * x + 1) * us + (2 * y + 1) * uc;
                     a0 = min_of(a0, a);
                     a1 = max_of(a1, a);
@@ -362,7 +362,7 @@ void Gen::farms_and_fields() {
                 want = want * (70 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 333) % 70)) / 100;
                 const i32 ea = static_cast<i32>((a1 - a0) / 2048 + 1), eb = static_cast<i32>((b1 - b0) / 2048 + 1); // tiles
                 const bool long_thin = max_of(ea, eb) > 5 * min_of(ea, eb) && max_of(ea, eb) > 40;
-                if ((static_cast<i64>(n) <= want && !long_thin) || max_of(ea, eb) < 10 || n < 40 || r.depth > 40) {
+                if ((static_cast<i64>(n) <= want && !long_thin) || max_of(ea, eb) < 10 || n < 40 || r.depth % 1000 > 40) {
                     Leaf lf;
                     // Rows along the field's long side, to the nearest of the four row directions.
                     const int long_dir = ea >= eb ? r.lie : (r.lie + 8) & 15;
@@ -370,7 +370,7 @@ void Gen::farms_and_fields() {
                     lf.lie = static_cast<u8>(q4 == 0 ? 0 : q4 == 2 ? 1 : q4 == 1 ? 2 : 3);
                     const u32 id = static_cast<u32>(leaves.size());
                     for (std::size_t k = r.lo; k < r.hi; ++k) {
-                        const i32 x = static_cast<i32>(idx[k] % static_cast<u32>(N)), y = static_cast<i32>(idx[k] / static_cast<u32>(N));
+                        const i32 x = static_cast<i32>(idx[k] & nmask), y = static_cast<i32>(idx[k] >> nshift);
                         leaf_of[idx[k]] = id;
                         lf.x0 = min_of(lf.x0, x);
                         lf.y0 = min_of(lf.y0, y);
@@ -395,7 +395,7 @@ void Gen::farms_and_fields() {
                 const bool kink = (kk >> 12) % 100 < kink_pct && n > 300;
                 i64 p0 = 1LL << 60, p1 = -(1LL << 60), qmin = 1LL << 60, qmax = -(1LL << 60);
                 for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const i64 x2 = 2 * static_cast<i64>(idx[k] % static_cast<u32>(N)) + 1, y2 = 2 * static_cast<i64>(idx[k] / static_cast<u32>(N)) + 1;
+                    const i64 x2 = 2 * static_cast<i64>(idx[k] & nmask) + 1, y2 = 2 * static_cast<i64>(idx[k] >> nshift) + 1;
                     const i64 pp = x2 * n1c + y2 * n1s, qq = -x2 * n1s + y2 * n1c;
                     p0 = min_of(p0, pp);
                     p1 = max_of(p1, pp);
@@ -411,7 +411,7 @@ void Gen::farms_and_fields() {
                 const i64 cut2 = kink ? (cut * ((n2c * n1c + n2s * n1s) / 1024) + qk * ((-n2c * n1s + n2s * n1c) / 1024)) / 1024 : 0;
                 const bool kink_high = ((kk >> 28) & 1) != 0;
                 const auto side = [&](u32 t) {
-                    const i64 x = t % static_cast<u32>(N), y = t / static_cast<u32>(N);
+                    const i64 x = t & nmask, y = t >> nshift;
                     if (kink) {
                         const i64 qq = -(2 * x + 1) * n1s + (2 * y + 1) * n1c;
                         if (kink_high ? qq >= qk : qq < qk) return (2 * x + 1) * n2c + (2 * y + 1) * n2s < cut2;
@@ -424,13 +424,13 @@ void Gen::farms_and_fields() {
                         std::swap(idx[k], idx[mid]);
                         ++mid;
                     }
-                if (mid - r.lo < 20 || r.hi - mid < 20) { // no useful split here: a leaf
-                    stack.push_back(Range{r.lo, r.hi, r.lie, r.key, 99});
+                if (mid - r.lo < 20 || r.hi - mid < 20) { // no useful split here: once more square to it, then a leaf
+                    stack.push_back(Range{r.lo, r.hi, static_cast<u8>((r.lie + 4) & 15), r.key + 1, r.depth >= 1000 ? 99 : r.depth + 1000}); // (1000: tried square)
                     continue;
                 }
                 const u32 ka = h3(static_cast<i64>(r.key), r.depth, 337), kb = h3(static_cast<i64>(r.key), r.depth, 339);
-                stack.push_back(Range{mid, r.hi, r.lie, kb, r.depth + 1});
-                stack.push_back(Range{r.lo, mid, r.lie, ka, r.depth + 1});
+                stack.push_back(Range{mid, r.hi, r.lie, kb, r.depth % 1000 + 1});
+                stack.push_back(Range{r.lo, mid, r.lie, ka, r.depth % 1000 + 1});
             }
             idx.resize(lo); // (the block's tiles are no longer needed)
         }
@@ -780,12 +780,12 @@ void Gen::farms_and_fields() {
             }
         }
     for (const auto& d : diag) {
-        const u32 a = field_root(static_cast<i32>(d.first % static_cast<u32>(N)), static_cast<i32>(d.first / static_cast<u32>(N)));
+        const u32 a = field_root(static_cast<i32>(d.first & nmask), static_cast<i32>(d.first >> nshift));
         const u32 b = d.second < leaves.size() ? leaves[d.second].root : 0xFFFFFFFFu;
         if (a == 0xFFFFFFFFu || b == 0xFFFFFFFFu || a == b) continue;
         if (open_boundary(leaves[a].use) && open_boundary(leaves[b].use)) continue;
         if (leaves[a].use == static_cast<u8>(Ground::ForestFloor) && leaves[b].use == static_cast<u8>(Ground::ForestFloor)) continue;
-        const i32 x = static_cast<i32>(d.first % static_cast<u32>(N)), y = static_cast<i32>(d.first / static_cast<u32>(N));
+        const i32 x = static_cast<i32>(d.first & nmask), y = static_cast<i32>(d.first >> nshift);
         if (cm.tile(x, y).ground == static_cast<u8>(Ground::ForestFloor)) continue;
         const u8 kind = boundary_kind(zone_at(x, y), h3(min_of(a, b), max_of(a, b), 363), false);
         if (kind == kHedgeNone) continue;
@@ -796,18 +796,30 @@ void Gen::farms_and_fields() {
     tick(860);
 
     // ---- Hedgerow standards: an oak (an ash, a field maple) every few tiles along a hedgerow, standing in the
-    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do ----
+    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do. A trimmed
+    // hedge (the downs, the plain) keeps one now and then; a pasture an old oak or two in the open ----
     i64 standards = 0;
     for (i32 y = 1; y < N - 1; ++y)
         for (i32 x = 1; x < N - 1; ++x) {
             Tile& t = m.tile(x, y);
             if (t.forest_density != 0 || t.ground == static_cast<u8>(Ground::ForestFloor) || t.ground == static_cast<u8>(Ground::Water)) continue;
             int edge = -1;
+            bool trimmed = false;
             if (hedge_south(t) == kHedgeRow) edge = kEdgeS;
             else if (hedge_west(t) == kHedgeRow) edge = kEdgeW;
             else if (hedge_diagonal(t) == kHedgeRow) edge = 4;
-            if (edge < 0 || !hedge_tree_at(x, y, edge)) continue;
+            else if (hedge_south(t) == kHedgeTrimmed) { edge = kEdgeS; trimmed = true; }
+            else if (hedge_west(t) == kHedgeTrimmed) { edge = kEdgeW; trimmed = true; }
             const u32 r = h3(x, y, 381);
+            if (edge < 0 || !hedge_tree_at(x, y, edge) || (trimmed && (r >> 12) % 4 != 0)) {
+                // Lone trees in the grass: an old oak left standing in a pasture or meadow, now and then.
+                if (edge < 0 && (t.ground == static_cast<u8>(Ground::Pasture) || t.ground == static_cast<u8>(Ground::Meadow)) && (r >> 8) % 700 == 0) {
+                    t.forest_type = tree(oak, oak);
+                    t.forest_density = static_cast<u8>(40 + r % 20);
+                    ++standards;
+                }
+                continue;
+            }
             t.forest_type = tree(r % 10 < 7 ? oak : (r % 10 < 9 ? lime : beech), oak);
             t.forest_density = static_cast<u8>(55 + r % 30);
             ++standards;

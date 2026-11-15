@@ -2,165 +2,145 @@
  "id": "car_1936_a",
  "category": "roadveh",
  "footprint_tiles": null,
- "length": 4.395,
+ "length": 4.51,
  "bounds": {
   "min": [
-   -0.855,
-   -2.18,
-   0.3
+   -0.79,
+   -2.23,
+   0.17
   ],
   "max": [
-   0.855,
-   2.2145,
-   1.62
+   0.79,
+   2.28,
+   1.6196
   ]
  },
  "parts": [
   {
-   "mesh": "wheel_car_1930_a",
+   "mesh": "wheel_car_1936_b",
    "kind": "wheel",
    "at": [
-    0.71,
-    -1.43,
-    0.34
+    0.65,
+    -1.38,
+    0.345
    ],
-   "radius": 0.34,
+   "radius": 0.345,
    "side": "right",
    "steer": true
   },
   {
-   "mesh": "wheel_car_1930_a",
+   "mesh": "wheel_car_1936_b",
    "kind": "wheel",
    "at": [
-    -0.71,
-    -1.43,
-    0.34
+    -0.65,
+    -1.38,
+    0.345
    ],
-   "radius": 0.34,
+   "radius": 0.345,
    "side": "left",
    "steer": true
   },
   {
-   "mesh": "wheel_car_1930_a",
+   "mesh": "wheel_car_1936_b",
    "kind": "wheel",
    "at": [
-    0.71,
-    1.32,
-    0.34
+    0.65,
+    1.34,
+    0.345
    ],
-   "radius": 0.34,
+   "radius": 0.345,
    "side": "right"
   },
   {
-   "mesh": "wheel_car_1930_a",
+   "mesh": "wheel_car_1936_b",
    "kind": "wheel",
    "at": [
-    -0.71,
-    1.32,
-    0.34
+    -0.65,
+    1.34,
+    0.345
    ],
-   "radius": 0.34,
+   "radius": 0.345,
    "side": "left"
   }
  ],
  "anchors": {
   "light_head_l": [
-   -0.42,
-   -1.97,
-   1.1
+   -0.44,
+   -2.0,
+   0.86
   ],
   "light_head_r": [
-   0.42,
-   -1.97,
-   1.1
-  ],
-  "light_tail_l": [
-   -0.73,
-   2.08,
-   0.84
-  ],
-  "light_tail_r": [
-   0.73,
-   2.08,
-   0.84
-  ],
-  "light_brake_l": [
-   -0.4113,
-   2.08,
-   0.72
-  ],
-  "light_brake_r": [
-   0.4113,
-   2.08,
-   0.72
+   0.44,
+   -2.0,
+   0.86
   ],
   "indicator_fl": [
-   -0.3713,
-   -2.08,
-   0.84
+   -0.67,
+   -1.72,
+   0.85
   ],
   "indicator_fr": [
-   0.3713,
-   -2.08,
-   0.84
-  ],
-  "indicator_rl": [
-   -0.4113,
-   2.08,
-   0.69
-  ],
-  "indicator_rr": [
-   0.4113,
-   2.08,
-   0.69
-  ],
-  "exhaust": [
-   0.38,
-   2.13,
-   0.35
+   0.67,
+   -1.72,
+   0.85
   ],
   "driver": [
-   -0.36,
-   0.035,
-   1.3
+   -0.32,
+   0.05,
+   1.23
   ],
   "door_l_1": [
-   -0.638,
-   -0.05,
-   0.41
+   -0.73,
+   0.05,
+   0.42
   ],
   "door_r_1": [
-   0.638,
-   -0.05,
-   0.41
+   0.73,
+   0.05,
+   0.42
   ],
-  "door_l_2": [
-   -0.638,
-   0.69,
-   0.41
+  "light_tail_l": [
+   -0.62,
+   2.12,
+   0.68
   ],
-  "door_r_2": [
-   0.638,
-   0.69,
-   0.41
+  "light_tail_r": [
+   0.62,
+   2.12,
+   0.68
+  ],
+  "light_brake_l": [
+   -0.62,
+   2.12,
+   0.64
+  ],
+  "light_brake_r": [
+   0.62,
+   2.12,
+   0.64
+  ],
+  "exhaust": [
+   0.35,
+   2.15,
+   0.34
   ]
  },
- "tris": 13120,
+ "tris": 15380,
  "materials": [
-  "m_car_paint",
-  "nosnow_black",
-  "glass_car",
   "m_chrome",
-  "nosnow_steel",
-  "m_car_trim",
-  "emit_head",
-  "emit_tail",
+  "nosnow_black",
+  "m_brass",
+  "m_car_paint",
+  "m_car_paint2",
   "nosnow_rubber",
-  "m_wheel_paint"
+  "emit_head",
+  "nosnow_steel",
+  "glass_car",
+  "nosnow_black_rubber"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 925284,
+ "bytes": 1019508,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
  "wmask": {
@@ -168,11 +148,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 65.7,
-  "coverage": 0.505,
-  "area_m2": 30.73,
-  "borrowed_faces": 1140,
-  "seconds": 2.9,
+  "px_per_m": 61.1,
+  "coverage": 0.493,
+  "area_m2": 34.67,
+  "borrowed_faces": 200,
+  "seconds": 1.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -185,21 +165,21 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.274,
-   0.086,
-   0.164,
-   0.51
+   0.38,
+   0.09,
+   0.117,
+   0.441
   ]
  },
- "width": 1.71,
- "height": 1.62,
- "wheelbase": 2.75,
- "front_axle_y": -1.43,
- "track": 1.42,
+ "width": 1.58,
+ "height": 1.58,
+ "wheelbase": 2.72,
+ "front_axle_y": -1.3800000000000001,
+ "track": 1.3,
  "era": 1934,
- "max_speed_kmh": 105,
+ "max_speed_kmh": 100,
  "paint_slot": "m_car_paint",
- "tris_all_parts_drawn": 16256,
+ "tris_all_parts_drawn": 18516,
  "age": 0.6,
  "surfaces": {
   "nosnow_black": {
@@ -216,17 +196,17 @@
   }
  },
  "shared_part_meshes": [
-  "wheel_car_1930_a"
+  "wheel_car_1936_b"
  ],
  "material_params": {
-  "m_car_paint": {
+  "m_chrome": {
    "base_color_linear": [
-    0.807,
-    0.807,
-    0.7913
+    0.6172,
+    0.6308,
+    0.6584
    ],
-   "roughness": 0.32,
-   "metallic": 0.0
+   "roughness": 0.16,
+   "metallic": 1.0
   },
   "nosnow_black": {
    "base_color_linear": [
@@ -237,58 +217,31 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
-  "glass_car": {
+  "m_brass": {
    "base_color_linear": [
-    0.008,
-    0.011,
-    0.0137
+    0.7454,
+    0.4125,
+    0.0648
    ],
-   "roughness": 0.05,
-   "metallic": 0.0
-  },
-  "m_chrome": {
-   "base_color_linear": [
-    0.6172,
-    0.6308,
-    0.6584
-   ],
-   "roughness": 0.16,
+   "roughness": 0.22,
    "metallic": 1.0
   },
-  "nosnow_steel": {
+  "m_car_paint": {
    "base_color_linear": [
-    0.552,
-    0.5647,
-    0.5906
+    0.807,
+    0.807,
+    0.7913
    ],
-   "roughness": 0.28,
-   "metallic": 1.0
-  },
-  "m_car_trim": {
-   "base_color_linear": [
-    0.0116,
-    0.0123,
-    0.013
-   ],
-   "roughness": 0.62,
+   "roughness": 0.32,
    "metallic": 0.0
   },
-  "emit_head": {
+  "m_car_paint2": {
    "base_color_linear": [
-    1.0,
-    0.9216,
-    0.807
+    0.807,
+    0.807,
+    0.7913
    ],
-   "roughness": 0.5,
-   "metallic": 0.0
-  },
-  "emit_tail": {
-   "base_color_linear": [
-    1.0,
-    0.0212,
-    0.0091
-   ],
-   "roughness": 0.5,
+   "roughness": 0.34,
    "metallic": 0.0
   },
   "nosnow_rubber": {
@@ -300,40 +253,68 @@
    "roughness": 0.86,
    "metallic": 0.0
   },
-  "m_wheel_paint": {
+  "emit_head": {
    "base_color_linear": [
-    0.117,
-    0.1195,
-    0.1144
+    1.0,
+    0.9216,
+    0.807
    ],
-   "roughness": 0.55,
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "glass_car": {
+   "base_color_linear": [
+    0.008,
+    0.011,
+    0.0137
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
    "metallic": 0.0
   }
  },
  "axles": [
   {
-   "y": -1.43,
-   "radius": 0.34,
-   "track": 1.42,
+   "y": -1.38,
+   "radius": 0.345,
+   "track": 1.3,
    "steer": true,
    "dual": false
   },
   {
-   "y": 1.32,
-   "radius": 0.34,
-   "track": 1.42,
+   "y": 1.34,
+   "radius": 0.345,
+   "track": 1.3,
    "steer": false,
    "dual": false
   }
  ],
- "rear_axle_y": 1.32,
- "overhang_front": 0.75,
- "overhang_rear": 0.8945,
+ "rear_axle_y": 1.34,
+ "overhang_front": 0.85,
+ "overhang_rear": 0.94,
  "max_steer_deg": 34.0,
- "turn_radius_m": 5.608,
- "roll_z": 0.567,
+ "turn_radius_m": 5.502,
+ "roll_z": 0.553,
  "paint_slots": [
-  "m_car_paint"
+  "m_car_paint",
+  "m_car_paint2"
  ],
  "palette": [
   {
@@ -345,6 +326,11 @@
      28,
      29,
      31
+    ],
+    [
+     22,
+     22,
+     22
     ]
    ]
   },
@@ -357,6 +343,11 @@
      59,
      30,
      34
+    ],
+    [
+     22,
+     22,
+     22
     ]
    ]
   },
@@ -369,6 +360,11 @@
      34,
      54,
      42
+    ],
+    [
+     22,
+     22,
+     22
     ]
    ]
   },
@@ -381,6 +377,11 @@
      34,
      41,
      63
+    ],
+    [
+     22,
+     22,
+     22
     ]
    ]
   },
@@ -393,6 +394,11 @@
      90,
      70,
      48
+    ],
+    [
+     22,
+     22,
+     22
     ]
    ]
   },
@@ -405,6 +411,11 @@
      122,
      42,
      34
+    ],
+    [
+     22,
+     22,
+     22
     ]
    ]
   },
@@ -417,6 +428,11 @@
      201,
      185,
      142
+    ],
+    [
+     42,
+     38,
+     32
     ]
    ]
   },
@@ -429,6 +445,11 @@
      47,
      79,
      111
+    ],
+    [
+     22,
+     22,
+     22
     ]
    ]
   },
@@ -437,6 +458,11 @@
    "to": 1952,
    "weight": 3.0,
    "pair": [
+    [
+     24,
+     25,
+     27
+    ],
     [
      24,
      25,
@@ -453,6 +479,11 @@
      74,
      31,
      38
+    ],
+    [
+     24,
+     25,
+     27
     ]
    ]
   },
@@ -465,6 +496,11 @@
      37,
      64,
      47
+    ],
+    [
+     24,
+     25,
+     27
     ]
    ]
   },
@@ -477,6 +513,11 @@
      31,
      42,
      68
+    ],
+    [
+     24,
+     25,
+     27
     ]
    ]
   },
@@ -489,6 +530,11 @@
      107,
      90,
      68
+    ],
+    [
+     58,
+     42,
+     34
     ]
    ]
   },
@@ -501,6 +547,11 @@
      216,
      204,
      170
+    ],
+    [
+     90,
+     42,
+     36
     ]
    ]
   },
@@ -513,6 +564,11 @@
      95,
      111,
      120
+    ],
+    [
+     42,
+     44,
+     48
     ]
    ]
   },
@@ -525,6 +581,11 @@
      138,
      43,
      38
+    ],
+    [
+     26,
+     26,
+     26
     ]
    ]
   },
@@ -537,6 +598,11 @@
      231,
      223,
      200
+    ],
+    [
+     122,
+     34,
+     48
     ]
    ]
   },
@@ -549,6 +615,11 @@
      156,
      188,
      196
+    ],
+    [
+     235,
+     231,
+     218
     ]
    ]
   },
@@ -561,6 +632,11 @@
      159,
      174,
      138
+    ],
+    [
+     230,
+     223,
+     200
     ]
    ]
   },
@@ -573,6 +649,11 @@
      138,
      143,
      148
+    ],
+    [
+     168,
+     48,
+     42
     ]
    ]
   },
@@ -581,6 +662,11 @@
    "to": 1966,
    "weight": 1.2,
    "pair": [
+    [
+     27,
+     28,
+     30
+    ],
     [
      27,
      28,
@@ -597,6 +683,11 @@
      47,
      79,
      63
+    ],
+    [
+     226,
+     220,
+     198
     ]
    ]
   },
@@ -609,6 +700,11 @@
      184,
      69,
      47
+    ],
+    [
+     235,
+     232,
+     214
     ]
    ]
   },
@@ -621,6 +717,11 @@
      36,
      52,
      90
+    ],
+    [
+     217,
+     212,
+     196
     ]
    ]
   },
@@ -633,6 +734,11 @@
      217,
      184,
      74
+    ],
+    [
+     235,
+     232,
+     214
     ]
    ]
   },

@@ -54,7 +54,7 @@
  ],
  "vertex_color": true,
  "textures": 23,
- "bytes": 43301516,
+ "bytes": 44190340,
  "problems": [],
  "notes": "People living here: 4. Contemporary: a brick detached house with a brown concrete tile roof, white windows, a porch canopy, an attached garage with an up-and-over door, a block-paved drive, wheelie bins, a dish, a fenced back garden with a table and a furled parasol. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -66,8 +66,8 @@
   "coverage": 0.527,
   "area_m2": 1385.31,
   "borrowed_faces": 10018,
-  "seconds": 24.1,
-  "device": "GPU",
+  "seconds": 8.3,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -80,8 +80,8 @@
   },
   "mean": [
    0.46,
-   0.032,
-   0.164,
+   0.018,
+   0.163,
    0.283
   ]
  },
@@ -91,6 +91,9 @@
  ],
  "made_by": "art/blender/village",
  "suggested_age": 0.32,
+ "paint": {
+  "era": 3
+ },
  "height_m": 9.13,
  "era": 1995,
  "population": 4,

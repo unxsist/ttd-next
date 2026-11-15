@@ -11,6 +11,7 @@
 
 #include "wb/api.h"
 #include "wb/compress.h"
+#include "wb/present/traffic.h"
 #include "wb/text.h"
 #include "wb/world.h"
 
@@ -76,6 +77,12 @@ int main(int argc, char** argv) {
     std::printf("map %d x %d (%.1f km), %u objects, %u towns, %u industries: loaded in %.2f s\n", w.map.width(), w.map.height(), w.map.width() * 0.008,
                 w.map.objects.live_count(), w.towns.live_count(), w.industries.live_count(), load_s);
     std::printf("memory: %.0f MB resident for the world and its first snapshot (%.1f bytes a tile)\n", rss1 - rss0, (rss1 - rss0) * 1048576.0 / tiles);
+    {
+        t0 = std::chrono::steady_clock::now();
+        std::vector<u16> per_tile;
+        present::road_traffic(*sim.snapshot(), per_tile);
+        std::printf("road_traffic (the game calls it when the map snapshot changes): %.0f ms\n", seconds_since(t0) * 1000.0);
+    }
     // A tick, and an economy month.
     t0 = std::chrono::steady_clock::now();
     double worst = 0;

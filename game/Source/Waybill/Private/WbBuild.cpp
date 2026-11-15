@@ -53,7 +53,7 @@ namespace
 	const FLinearColor ColKeep(0.85f, 0.90f, 1.0f, 0.16f);
 	const FLinearColor ColRemove(1.0f, 0.55f, 0.15f, 0.95f);
 	const FLinearColor ColBad(1.0f, 0.12f, 0.08f, 0.95f);
-	const FLinearColor ColFill(0.86f, 0.70f, 0.40f, 0.26f);   // Engine A: calmer (the banks' slabs shouted over the line)
+	const FLinearColor ColFill(0.46f, 0.34f, 0.19f, 0.30f);   // Engine A: earth, like the cut (a cream fill glowed as a pale slab at a drag's start)
 	const FLinearColor ColCut(0.42f, 0.27f, 0.13f, 0.50f);
 	const FLinearColor ColBridge(0.78f, 0.82f, 0.90f, 0.55f);
 	const FLinearColor ColTunnel(0.72f, 0.56f, 1.0f, 0.90f);

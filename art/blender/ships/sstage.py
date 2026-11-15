@@ -193,7 +193,8 @@ def shoot(tag, objs, cams, **common):
 
 
 def init():
-    sk.init()
+    import ww
+    ww.init()
     import surf
     surf.dress(True, True)
     tint_paint()
@@ -298,13 +299,17 @@ def canal_scene():
     shoot("canal_pieces", objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(70.0, 85.0, 2.6, 36.0), az=232.0))], target=(0.0, 4.0, 0.5))
 
 
-def harbour_ground(water_z, x0=-60.0, x1=60.0, y_edge=-3.92, land_z=0.0):
+def harbour_ground(water_z, x0=-60.0, x1=60.0, y_edge=-3.92, land_z=0.0, hole=None):
     """Land behind the quay line at land_z, a sea-bed in front falling away, the water at water_z."""
     from railstruct import family as F
 
     def terrain(X, Y):
         land = land_z - 0.02 + 0.04 * np.sin(X * 0.3 + Y * 0.2) * np.clip((Y - 6.0) / 10.0, 0, 1)
-        return np.where(Y > y_edge + 0.05, land, water_z - 4.0)
+        z = np.where(Y > y_edge + 0.05, land, water_z - 4.0)
+        if hole is not None:
+            hx0, hx1, hy0, hy1 = hole
+            z = np.where((X > hx0) & (X < hx1) & (Y > hy0) & (Y < hy1), water_z - 4.0, z)
+        return z
     gm = F.ground_mat("review_harbour", ("grass_rough", "pasture"), layers=[("meadow_flowers", ("noise", 0.03, 0.55, 0.7))], vary=0.28)
     F._grid("terrain", terrain, -320.0, 320.0, -60.0, 260.0, 1.0, gm)
     wm = F.water_mat()
@@ -354,7 +359,7 @@ def boatyard_scene(aid="boatyard_a"):
     q = "quay_concrete_1950_a" if "1960" in aid else "quay_stone_1850_a"
     for k, x in enumerate((-8.0, 8.0)):
         objs += place("building", q, x=x, seed=81 + k)
-    harbour_ground(-1.5, x0=-60.0, x1=60.0, y_edge=-4.0)
+    harbour_ground(-1.5, x0=-60.0, x1=60.0, y_edge=-4.0, hole=(-4.0, 0.2, -4.5, 2.6))
     try:
         objs += place("ship", "ship_motorbarge_1905_a" if "1960" in aid else "ship_narrowboat_1850_a", x=10.0 if "1960" in aid else 4.0, y=-4.0 - 2.6 - 0.3 if "1960" in aid else -7.5,
                       z=-1.5, yaw=90.0, loaded=False, seed=84)

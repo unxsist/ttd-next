@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "sim_internal.h"
+#include "water_internal.h"
 #include "wb/mapfile.h"
 
 namespace wb {
@@ -304,6 +305,7 @@ void Sim::publish_locked() {
             if (world_.trains.alive_at(k) && world_.trains.at(k).line == v.id && world_.trains.at(k).state != TrainState::Limbo) ++v.trains;
         snap->lines.push_back(std::move(v));
     }
+    water_publish(world_, *snap);
     snap->trains.reserve(world_.trains.live_count());
     for (u32 i = 0; i < world_.trains.slot_count(); ++i) {
         if (!world_.trains.alive_at(i)) continue;

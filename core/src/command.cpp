@@ -1375,6 +1375,7 @@ const char* err_text(Err e) {
     case Err::AirportsTooClose: return "the airports are too close together";
     case Err::AircraftUsingIt: return "an aircraft is using it";
     case Err::NotAnAirport: return "that station has no airport";
+    case Err::ClimbTooSteep: return "the ends are further apart in height than the track can climb between them";
     default: break;
     }
     return "?";

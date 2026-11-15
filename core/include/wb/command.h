@@ -243,6 +243,8 @@ enum class Err : u16 {
     AirportsTooClose,  // an air line's stops must be 2 km apart
     AircraftUsingIt,   // an aircraft is on the airport or bound for it
     NotAnAirport,      // the station has no airport
+    // Building over relief (docs/mechanics/19)
+    ClimbTooSteep,     // n1 = metres between the ends asked for, n2 = the most this route can climb at its gradient
     Count
 };
 

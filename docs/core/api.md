@@ -614,7 +614,8 @@ if (ghost.ok()) sim.submit(lay);
 - **The profile.** Every tile of the route gets a level. Track may climb or fall one level per
   straight tile; diagonals, junctions, platforms and depots are level. The land is never
   changed: each tile gets a **formation** (`Tile::formation`, `formation_level`), which may
-  stand up to 3 m above the ground (a bank) or 6 m below it (a cutting) at each corner. Only
+  stand up to 6 m above the ground (a bank) or 6 m below it (a cutting) at each corner (the first half metre
+  at a corner is free: topsoil; docs/mechanics/19). Only
   where the ground or water is further below does the tile become a **bridge** deck (`layer`
   1), and only where it is further above a **tunnel** (`layer` 2); both are level and straight,
   and both also carry the route over or under track that is already there. The tool chooses the
@@ -928,7 +929,7 @@ tool::nearest_corner(x_mm, y_mm, cx, cy);   // the corner under the pointer
   map's contents cannot be undone.
 - **Shaping the land.** `ShapeLand` raises or lowers corners by a metre; neighbours follow as far
   as the steepest slope (4 m per tile edge) needs, breadth first. ¤150 per corner-metre moved.
-  Land under track may move as long as the track's bank stays within 3 m and its cutting within
+  Land under track may move as long as the track's bank stays within 6 m and its cutting within
   6 m (the track never moves; the growing earthworks are paid for at ¤40 a corner-metre), and
   under bridges and tunnels as long as they still stand. It is refused under buildings, in
   water, at the map's edge and beyond height 0..60. Items are `PlanWhat::Land`: `x`, `y` the
@@ -1278,7 +1279,7 @@ tier keeps the money its `company` line says.
 ```cpp
 #include "wb/present/why.h"
 std::string a = wb::why_train(*snapshot, train_view);  // "Waiting at Elmby for Madderbridge - Elmby train 1 to clear the track ahead."
-std::string b = wb::why_problem(plan.problems[0]);       // "The ground here is 5 m below the track, and an embankment can be at most 3 m high. ..."
+std::string b = wb::why_problem(plan.problems[0]);       // "The ground here is 9 m below the track, and an embankment can be at most 6 m high. ..."
 std::string c = wb::train_name(*snapshot, train_id);     // "the Madderbridge - Elmby train", "Madderbridge - Elmby train 2"
 std::string d = wb::money_text(-1234567);                // "-¤1,234,567"
 ```
@@ -2868,3 +2869,85 @@ Speeds on arcs are v = sqrt(a R_lane): car 2.5, bus and rigid lorry 1.8, articul
 A tagged block `'RGEO'` (0x4F454752) holds the road curves, road bridges and interchanges. It
 is written only when there are any. Old saves load unchanged: their `kTileRoadDeck` tiles become
 `RoadBridge` records on load, and their vehicles re-plan their paths at once.
+
+## 25. Building over relief (quality pass, `build-core`)
+
+Spec: `docs/mechanics/19-building-over-relief.md`. The promise: `tool::drag_track` from A to B over
+any land returns a line that can be built, its structures chosen by the tool and named in the plan.
+Height alone is never a refusal. Status is given per item below; everything not marked is on main.
+
+### 25.1 Drag options
+
+```cpp
+tool::DragOptions opt;
+opt.start_level = -1;        // metres; -1: the track at the start node, else the ground there
+opt.end_level = -1;          // metres; -1: the track at the end node, else wherever is cheapest
+opt.grade_tiles = 1;         // the steepest gradient: at least this many tiles of route per metre of climb
+                             // (1 = 1 in 8, 12.5 %, the steepest track allows; 2 = 1 in 16; 4 = 1 in 32)
+opt.force.push_back({x0, y0, x1, y1, tool::Force::Bridge});   // route tiles in this rectangle are a bridge
+                             // (Force::Tunnel, Force::Ground: banks and cuttings only, no structure)
+Command c = tool::drag_track(map, content, a, b, opt, &reached);
+```
+
+- **Never empty for height.** When the ends are further apart in height than the route can climb at
+  the gradient, the line climbs as far as it can and the plan carries `Err::ClimbTooSteep` on its last
+  item (n1: the metres between the ends; n2: the most this route can climb). Empty commands remain
+  only for no route at all (a start or end off the map, a route over 1,024 pieces).
+- **Bridges** now also cross a road or railway the line cannot cross on the level (6 m of headroom
+  over a road, 7 m over track); **tunnels** also pass under roads, track, buildings and water with
+  7 m of cover. The plan refuses a deck less than 6 m over a road (`Err::NoClearance`) and a bore
+  with less than 7 m under a road, a building or water (`Err::NoCover`), also for commands that do
+  not come from the tool.
+- **Diagonals over water, valleys and ridges.** Bridges and tunnels are straight; where a diagonal
+  run needs one, the tool bends the route to cross on a straight, as near the drawn line as it can
+  (spec 19, 4.2). `reached` is still where the pointer is. The ghost simply shows the route.
+
+### 25.2 The plan's parts and side profile
+
+For a `LayTrack` whose items run end to end (every drag), `Plan` also has:
+
+```cpp
+for (const PlanPart& part : plan.parts) { ... }      // the line from start to end, in order
+for (const ProfilePoint& pt : plan.profile) { ... }  // one point per node: items + 1
+```
+
+| `PlanPart` | |
+|---|---|
+| `kind` | `PartKind::Ground` (within 1 m of the land), `Embankment`, `Cutting`, `Bridge`, `Tunnel`, `Crossing` (a level crossing), `Site` (a levelled station or depot site) |
+| `first_item`, `last_item` | indices into `Plan::items` (inclusive) |
+| `tiles`, `length_m` | its size |
+| `extent_m` | tallest bank, deepest cutting, tallest pier (bridge) or deepest cover over the floor (tunnel), metres |
+| `cost` | its items' price (as scaled in the plan) |
+| `bridge_kind` | for a bridge: index into `Content::bridges` (its `name` and `top_speed_mm_s` for the label) |
+| `bad` | one of its items is refused: draw the label red |
+
+| `ProfilePoint` | |
+|---|---|
+| `dist_mm` | along the track from the start node |
+| `ground_mm` | the land at that node (mean of the two corners of that tile edge) |
+| `water_mm` | the water surface there, or `kNoWaterMm` |
+| `track_mm` | the rail base height at the node |
+| `layer` | the layer of the piece that leads to this node (the first point: of the first piece) |
+| `bad` | the piece leading here is refused |
+
+Suggested strip text from a part: "Embankment, 12 tiles, up to 5 m: ¤1,840", "Masonry arches, 9 tiles,
+14 m tall: ¤18,600", "Tunnel, 23 tiles: ¤25,800". `why_problem` for each problem as before.
+
+### 25.3 Stations and depots on a slope
+
+`tool::platform` and `tool::depot` pick the flat level that moves the least earth over the whole
+site (or the level of track already at its ends). The plan prices the earthworks (`cost_earth`,
+`d[4]` per item, a `Site` part). More than 9 m of relief along the site is refused at the worst
+tile with the numbers.
+
+### 25.4 Sentences with the place
+
+`std::string why_problem(const Snapshot& s, const PlanProblem& p)` (`wb/present/why.h`): the same
+sentence as `why_problem(p)` with the place first ("Near Highmarsh: ..."), and for a building the
+town's name.
+
+### 25.5 Speed
+
+`build/core/wb_drag_probe --state region.wbsave --drags 600` drags between random points of a
+map and prints how many plans are buildable, why the others are not, and the time of
+`drag_track` and `plan`. Measured figures are below as each piece lands.

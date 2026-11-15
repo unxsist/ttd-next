@@ -12,6 +12,12 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#endif
 
 #include "wb/api.h"
 #include "wb/command.h"
@@ -35,6 +41,11 @@ double rss_mb() {
     return n == 2 ? static_cast<double>(resident) * 4096.0 / 1048576.0 : 0;
 }
 double peak_mb() {
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS pmc{};
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof pmc)) return static_cast<double>(pmc.PeakWorkingSetSize) / 1048576.0;
+    return 0;
+#endif
     FILE* f = std::fopen("/proc/self/status", "r");
     if (f == nullptr) return 0;
     char line[256];
@@ -336,7 +347,7 @@ int main(int argc, char** argv) {
     rep.ctx = &timer;
     rep.stage_done = [](void* ctx, u32, const char* name) {
         Timer& t = *static_cast<Timer*>(ctx);
-        if (t.hashes) std::printf("  stage %-24s hash %016llx\n", name, static_cast<unsigned long long>(t.w->hash()));
+        if (t.hashes) std::printf("  stage %-24s hash %016llx  rss %.0f MB peak %.0f MB\n", name, static_cast<unsigned long long>(t.w->hash()), rss_mb(), peak_mb());
         t.times.emplace_back(name, since(t.t0));
         t.t0 = std::chrono::steady_clock::now();
     };

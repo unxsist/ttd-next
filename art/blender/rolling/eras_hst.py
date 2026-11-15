@@ -35,6 +35,8 @@ GW, GS = "glass_window", "glass_saloon"
 ERA, YEARS, CLS = 1995, (1994, 2035), "Peregrine"
 PREFIX = "hst_1995_a"
 BAND, LINE, SKIRT = RD, WH, CH
+BODY, ROOFC = WH, WH                      # the body's main colour and the roof's (the Harrier: grey and grey)
+DIESEL = False                            # the Harrier: no pantograph, no breaker; radiator grilles and an exhaust on the roof
 NOSE_SHAPE = (1.04, 1.6, 1.5, 2.2, 0.78)      # tip height, roof-line exponents, plan exponents
 
 W = 1.45
@@ -210,13 +212,13 @@ def power_car(rear=False):
             for (a, b, g0, g1) in grilles:
                 if a < sm < b and ROWS_Z[r] is not None and g0 - 0.01 <= ROWS_Z[r] < g1 - 1e-6:
                     return NB
-        return {"skirt": SKIRT, "skirt_line": RB, "low": WH, "line": LINE, "band": BAND, "high": WH, "roof": WH}[zn]
+        return {"skirt": SKIRT, "skirt_line": RB, "low": BODY, "line": LINE, "band": BAND, "high": BODY, "roof": ROOFC}[zn]
 
     sk = E.loft(loops, slot, name="body", part="body", tip_front=(0.0, Y(-0.03), 0.86), floor_slot=NB, sharp=40.0)
     E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: q.y < Y(NOSE + 1.5), lining="nosnow_floor_dark")
     o = [sk]
     x, z = loops[-1][1], loops[-1][2]
-    o.append(E.end_wall(x, z, loops[-1][0], 0.05, WH, 1, "end_wall", "ends"))
+    o.append(E.end_wall(x, z, loops[-1][0], 0.05, BODY, 1, "end_wall", "ends"))
     o += E.gangway(loops[-1][0], 1, 0.45, 1.0, 2.25, 0.34, RB, "gangway")
     anchors = {}
     # lamps: a cluster in each side of the lower nose (head lamp and tail lamp behind one glass), the coupler cover's joint
@@ -245,18 +247,28 @@ def power_car(rear=False):
         for k in range(n):
             zz = g0 + (g1 - g0) * (k + 0.5) / n
             xx = SEC.x_of_z(zz)
-            sl = rs.box(xx - 0.03, xx + 0.003, Y(a + 0.03), Y(b - 0.03), zz - 0.012, zz + 0.012, WH, 0.003, "slat", "grilles", frame="+X")
+            sl = rs.box(xx - 0.03, xx + 0.003, Y(a + 0.03), Y(b - 0.03), zz - 0.012, zz + 0.012, BODY, 0.003, "slat", "grilles", frame="+X")
             rs.rot(sl, "Y", -30.0, (xx, 0, zz))
             side.append(sl)
     for q in side:
         o += rs.both(q)
     # roof: the well's floor, insulators and the line to the breaker, a fairing ahead of the pantograph, aerials
-    o.append(rs.box(-0.95, 0.95, Y(WELL[0] + 0.3), Y(WELL[1] - 0.3), WELL[2] - 0.06, WELL[2] - 0.005, WH, 0.0, "well_floor", "roof"))
-    o.append(rs.revolve([(0, WELL[2]), (0.10, WELL[2]), (0.10, WELL[2] + 0.05)] + [(0.07 if k % 2 else 0.12, WELL[2] + 0.08 + 0.05 * k) for k in range(6)] + [(0.08, WELL[2] + 0.40), (0, WELL[2] + 0.40)],
-                        "Z", (0, Y(WELL[0] + 0.7), 0), 18, "nosnow_insulator", "breaker_insulator", "roof"))
-    o.append(rs.revolve([(0, -0.35), (0.11, -0.33), (0.12, -0.27), (0.12, 0.27), (0.11, 0.33), (0, 0.35)], "Y", (0, Y(WELL[0] + 0.7), WELL[2] + 0.52), 18, "nosnow_panto", "breaker", "roof"))
-    o.append(rs.tube([(0.30, Y(PANTO_S + 1.05), WELL[2] + 0.12), (0.30, Y(WELL[0] + 1.1), WELL[2] + 0.12), (0.08, Y(WELL[0] + 0.85), WELL[2] + 0.42)], 0.018, "m_copper", 8, fillet=0.1,
-                     name="roof_line", part="roof"))
+    o.append(rs.box(-0.95, 0.95, Y(WELL[0] + 0.3), Y(WELL[1] - 0.3), WELL[2] - 0.06, WELL[2] - 0.005, ROOFC, 0.0, "well_floor", "roof"))
+    if DIESEL:       # the radiator fans and the exhausts in the roof well instead of the electrical gear
+        for k in range(2):
+            yf_ = Y(WELL[0] + 1.1 + 1.5 * k)
+            o.append(rs.revolve([(0, WELL[2] - 0.05), (0.62, WELL[2] - 0.05), (0.64, WELL[2] + 0.02), (0.60, WELL[2] + 0.03), (0.58, WELL[2] - 0.02), (0, WELL[2] - 0.02)], "Z", (0, yf_, 0), 32,
+                                NB, "fan_well", "roof"))
+            for kk in range(12):
+                o.append(rs.rot(rs.box(-0.58, 0.58, yf_ - 0.008, yf_ + 0.008, WELL[2] - 0.02, WELL[2] + 0.01, ROOFC, 0.002, "fan_guard", "roof"), "Z", kk * 15.0, (0, yf_, 0)))
+        o.append(rs.revolve([(0, WELL[2] - 0.05), (0.12, WELL[2] - 0.05), (0.12, WELL[2] + 0.30), (0.14, WELL[2] + 0.32), (0, WELL[2] + 0.32)], "Z", (0.35, Y(WELL[1] - 0.6), 0), 16,
+                            "m_paint_black_matt", "exhaust", "roof"))
+    if not DIESEL:
+        o.append(rs.revolve([(0, WELL[2]), (0.10, WELL[2]), (0.10, WELL[2] + 0.05)] + [(0.07 if k % 2 else 0.12, WELL[2] + 0.08 + 0.05 * k) for k in range(6)] + [(0.08, WELL[2] + 0.40), (0, WELL[2] + 0.40)],
+                            "Z", (0, Y(WELL[0] + 0.7), 0), 18, "nosnow_insulator", "breaker_insulator", "roof"))
+        o.append(rs.revolve([(0, -0.35), (0.11, -0.33), (0.12, -0.27), (0.12, 0.27), (0.11, 0.33), (0, 0.35)], "Y", (0, Y(WELL[0] + 0.7), WELL[2] + 0.52), 18, "nosnow_panto", "breaker", "roof"))
+        o.append(rs.tube([(0.30, Y(PANTO_S + 1.05), WELL[2] + 0.12), (0.30, Y(WELL[0] + 1.1), WELL[2] + 0.12), (0.08, Y(WELL[0] + 0.85), WELL[2] + 0.42)], 0.018, "m_copper", 8, fillet=0.1,
+                         name="roof_line", part="roof"))
     for yy in (Y(NOSE + 1.6), Y(NOSE + 2.4)):
         o.append(rs.plate([(yy - 0.20, Z_CROWN - 0.01, 0.0), (yy + 0.18, Z_CROWN - 0.01, 0.0), (yy + 0.14, Z_CROWN + 0.14, 0.02), (yy + 0.02, Z_CROWN + 0.22, 0.03), (yy - 0.06, Z_CROWN + 0.17, 0.02)],
                           0.04, "m_paint_charcoal", "+X", 0.02, name="aerial", part="roof", chamfer=0.01, grid=0.0))
@@ -318,14 +330,14 @@ def trailer():
         if z0 is not None and Z_W0 - 1e-6 <= z0 < Z_W1 - 1e-6 and any(a < sm < b for a, b in wins):
             return GS
         if door[0] < sm < door[1] and zn == "band":
-            return WH
-        return {"skirt": SKIRT, "skirt_line": RB, "low": WH, "line": LINE, "band": BAND, "high": WH, "roof": WH}[zn]
+            return BODY
+        return {"skirt": SKIRT, "skirt_line": RB, "low": BODY, "line": LINE, "band": BAND, "high": BODY, "roof": ROOFC}[zn]
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=40.0)
     E.line_skin(sk, 0.04, floor_z=1.3)
     o = [sk]
     for sg, l_ in ((-1, loops[0]), (1, loops[-1])):
-        o.append(E.end_wall(l_[1], l_[2], l_[0], 0.05, WH, sg, "end_wall", "ends"))
+        o.append(E.end_wall(l_[1], l_[2], l_[0], 0.05, BODY, sg, "end_wall", "ends"))
         o += E.gangway(l_[0], sg, 0.45, 1.0, 2.25, 0.34, RB, "gangway")
         o.append(rs.box(-0.25, 0.25, *sorted((sg * (L / 2 - 0.62), sg * (L / 2 - 0.04))), 0.82, 1.10, NB, 0.02, "coupler_bar", "underframe"))
     # rubber gaskets round the windows (the panes are flush), the door's step and handles, roof a/c fairing
@@ -339,7 +351,7 @@ def trailer():
     side.append(rs.box(W - 0.006, W + 0.012, door[1] - 0.12, door[1] - 0.06, 1.75, 1.95, ST, 0.004, "door_handle", "doors", frame="+X"))
     for q in side:
         o += rs.both(q)
-    o.append(rs.box(-0.85, 0.85, -3.2, 3.2, Z_CROWN - 0.06, Z_CROWN + 0.08, WH, 0.05, "ac_fairing", "roof"))
+    o.append(rs.box(-0.85, 0.85, -3.2, 3.2, Z_CROWN - 0.06, Z_CROWN + 0.08, ROOFC, 0.05, "ac_fairing", "roof"))
     for yy in (-2.6, -1.2, 1.2, 2.6):
         o.append(rs.box(-0.60, 0.60, yy - 0.35, yy + 0.35, Z_CROWN + 0.079, Z_CROWN + 0.086, NB, 0.0, "ac_grille", "roof"))
     o.append(rs.box(-1.25, 1.25, ya + 3.6, yb - 3.6, 0.55, 1.28, NB, 0.02, "underfloor", "underframe"))
@@ -406,6 +418,21 @@ def use_tern():
     NOTES = NOTES.replace("Peregrine class high-speed electric set (1995)", "Tern class high-speed electric set (2040)").replace("hst_1995_a", "hst_2040_a")
 
 
+def use_harrier():
+    """The Harrier class (1976): the diesel high-speed set's power cars, before the Peregrine. A shorter, blunter wedge nose,
+    no pantograph (radiator fans and an exhaust in the roof well), the railway's blue band over grey with a yellow line; its
+    trailers are the intercity coaches (coach_1995_a)."""
+    global ERA, YEARS, CLS, PREFIX, BAND, LINE, SKIRT, NOSE_SHAPE, NOSE, BODY, ROOFC, DIESEL, MARK, NOTES, F_WS0, F_WS1, F_L0, F_L1
+    ERA, YEARS, CLS, PREFIX = 1976, (1976, 2015), "Harrier", "hst_1976_a"
+    BAND, LINE, SKIRT, BODY, ROOFC = "m_paint_rail_blue", "m_paint_warn_yellow", CH, "m_paint_coach_grey", "m_paint_coach_grey"
+    NOSE_SHAPE = (1.20, 1.15, 1.3, 1.6, 0.95)
+    NOSE = 4.6
+    DIESEL = True
+    MARK = ("union_mark", None, "m_paint_rail_blue")
+    F_WS0, F_WS1, F_L0, F_L1 = 0.30, 0.52, 0.76, 0.85
+    NOTES = NOTES.replace("Peregrine class high-speed electric set (1995)", "Harrier class high-speed diesel set (1976)").replace("hst_1995_a", "hst_1976_a")
+
+
 NOTES = ("Peregrine class high-speed electric set (1995): two power cars (hst_1995_a_power leading, hst_1995_a_power_rear trailing: the same car modelled turned round, "
          "tail lamps lit; place it like any car, do not rotate it) and up to ten hst_1995_a_trailer. Not articulated: every car has two bogies (one mesh, used twice, its "
          "wheelsets listed under it). The noses carry their couplers under a cover (coupler_front at the tip, z 0.86); inner ends couple by bars under gangway bellows. "
@@ -417,7 +444,11 @@ def main():
     only = args.get("only", "").split(",") if args.get("only") else None
     if args.get("set") == "tern":
         use_tern()
-    extra = {"era": ERA, "years_on_sale": list(YEARS), "class_name": CLS, "traction": "electric", "needs": "highspeed"}
+    if args.get("set") == "harrier":
+        use_harrier()
+    extra = {"era": ERA, "years_on_sale": list(YEARS), "class_name": CLS, "traction": "diesel" if DIESEL else "electric"}
+    if not DIESEL:
+        extra["needs"] = "highspeed"
     for vid in (PREFIX + "_power", PREFIX + "_power_rear", PREFIX + "_trailer"):
         if only and vid not in only:
             continue
@@ -429,21 +460,22 @@ def main():
             ys = (-BOGIE_P, BOGIE_P)
             ents = entries_for(bid, wid, ys)
             pid = PREFIX + "_panto"
-            bo, pm, pe = E.pantograph(pid, (0.0, Y(PANTO_S), WELL[2] + 0.24), rest_h=0.16)
-            pe = dict(pe)
-            pe["flip"] = True                       # its arms reach towards the nose
-            for q in bo:
-                q.data.transform(Matrix.Translation((0, Y(PANTO_S), 0)) @ Matrix.Scale(-1, 4, (0, 1, 0)) @ Matrix.Translation((0, -Y(PANTO_S), 0)))
-                q.data.flip_normals()
-                q.data.update()
-            objs += bo
-            meshes.update(pm)
-            ents.append(pe)
+            if not DIESEL:
+                bo, pm, pe = E.pantograph(pid, (0.0, Y(PANTO_S), WELL[2] + 0.24), rest_h=0.16)
+                pe = dict(pe)
+                pe["flip"] = True                       # its arms reach towards the nose
+                for q in bo:
+                    q.data.transform(Matrix.Translation((0, Y(PANTO_S), 0)) @ Matrix.Scale(-1, 4, (0, 1, 0)) @ Matrix.Translation((0, -Y(PANTO_S), 0)))
+                    q.data.flip_normals()
+                    q.data.update()
+                objs += bo
+                meshes.update(pm)
+                ents.append(pe)
             stories(sk, ys, -LP / 2)
             export = dict(meshes) if not rear else {}
             if rear:
                 anchors, ents = E.turn_round(objs, anchors, ents)
-            notes = NOTES + E.PANTO_NOTES + " The power car's pantograph entry has flip true: it is mirrored in Y (its arms reach towards the nose)."
+            notes = NOTES + ("" if DIESEL else E.PANTO_NOTES + " The power car's pantograph entry has flip true: it is mirrored in Y (its arms reach towards the nose).")
             L = LP
         else:
             objs, sk, anchors, wins = trailer()

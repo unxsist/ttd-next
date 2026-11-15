@@ -236,7 +236,8 @@ def _bonnet_front_rest(o, s, y0, rad_w, rz0, st, yc0):
     o.append(rs.tube([(-s.get("lamp_x", rad_w + 0.24), y0 + 0.12, s["chassis_z1"] + 0.02), (s.get("lamp_x", rad_w + 0.24), y0 + 0.12, s["chassis_z1"] + 0.02)], 0.02, NB, 8,
                      name="lamp_bar", part="lamps"))
     bz = s.get("bumper_z", s["chassis_z0"] + 0.02)
-    o.append(rs.box(-track / 2 - 0.10, track / 2 + 0.10, y0 - 0.20, y0 - 0.12, bz, bz + 0.13, NB if st < 1940 else CH, 0.012, "bumper", "bumpers"))
+    if not s.get("no_bumper"):
+        o.append(rs.box(-track / 2 - 0.10, track / 2 + 0.10, y0 - 0.20, y0 - 0.12, bz, bz + 0.13, NB if st < 1940 else CH, 0.012, "bumper", "bumpers"))
     for sx in (-1, 1):
         o.append(rs.box(sx * 0.42 - 0.035, sx * 0.42 + 0.035, y0 - 0.14, y0 + 0.3, bz + 0.01, bz + 0.11, NB, 0.006, "dumb_iron", "chassis"))
     o.append(rs.tube([(0, y0 - 0.25, rz0 - 0.05), (0, y0 - 0.12, rz0 - 0.05), (0, y0 - 0.04, rz0 + 0.04)], 0.014, "nosnow_steel", 6, name="starting_handle", part="chassis"))

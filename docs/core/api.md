@@ -2708,8 +2708,8 @@ carry hedges yet (the county and Hollowbrook keep their hedge objects).
 
 ## 24. Roads in eight directions, motorways, road vehicles that drive (quality pass, roads-core)
 
-> **Status (2026-11-15).** On main: 24.1 to 24.5 (not yet the upgrade tool, parts and
-> profile), 24.6 the motorway class and corridor (not yet lanes, interchanges, plans), 24.7. Rules: `docs/mechanics/14-road-vehicles.md` section 8.
+> **Status (2026-11-15).** On main: 24.1 to 24.5 (the upgrade tool not yet), 24.6 (not yet
+> interchanges), 24.7. Rules: `docs/mechanics/14-road-vehicles.md` section 8.
 > Built against it: `roads-engine` (drawing), `world` (generator), `build-lead` (the tool's feel),
 > `build-core` (earthworks). Tests: `core/tests/test_road.cpp` from
 > `a_lorry_takes_a_diagonal_road_and_a_curve_without_a_zigzag` on.
@@ -2815,7 +2815,7 @@ void road_lane_at(const Map&, const Terrain*, const RoadStep&, double along_mm, 
 | `tool::drag_road(map, ax, ay, bx, by, opt)` | The old tile-to-tile form, kept as it was (axes, one right-angled corner) for the old tool and the autopilot; the road tool should move to the node form. |
 | `tool::road_dogleg`, `tool::fit_road_curves`, `tool::road_route_items` (`RoadRoute`: a start node and a heading per piece) | The parts of the node drag, for tools and the generator that find their own way: a route in headings, the curves fitted to its bends (the staircases put into the route), its tiles and arms. |
 | `tool::road_polyline(map, pts_mm, opt)` | For the generator. Any polyline is snapped to 8-heading legs with curves at the bends (`opt.curve_radius_m`), one command. Free while a map is made. |
-| `tool::road_upgrade_along(map, from, to, cls, gen)` | `SetRoadClass` (69). Every road tile of the drag's route becomes `cls` (and a motorway's generation). It pays the difference per arm and gives a fifth back on going down. A town's road may be raised but not lowered. Plan items `PlanWhat::Road` with `Keep` where nothing changes. |
+| `tool::road_upgrade_along(map, from, to, cls)` (on main) | A `BuildRoad` over the road already there along the dogleg from node to node. Every tile with the road's piece becomes `cls` (street, main road, arterial, or motorway where the shape allows: no junctions, its corridor free). It pays the difference per arm; a town's road stays the town's. Only raising (taking back is not there yet). |
 | `cmd::build_road(items, cls, surface, curves)` | `BuildRoad` (60). Curves follow the items in the ext (a0 count), as `lay_track` does. |
 | `cmd::build_road_bridge(...)`, `cmd::build_interchange(...)` | 24.5, 24.6 (numbers 70, 71) |
 
@@ -2848,27 +2848,43 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
 - The old straight water bridges of the tile drag (`kTileRoadDeck`) stay as they were; the node drag makes
   records.
 
-### 24.6 Motorways and interchanges
+### 24.6 Motorways (on main; interchanges not yet)
 
-- A motorway is road of class 5 along one path, straights and chords only, curves of at least
-  400 m.
-- `Map::corridor` (derived, rebuilt on load) marks every tile within 16 m of a motorway's centre
-  line. Nothing else may be built there but bridges over it.
-  - `motorway_corridor_at(map, x, y)` answers.
-  - `Err::MotorwayCorridor` refuses the rest.
-- `Map::interchanges`: `Interchange { u8 kind; i32 hx, hy; u8 heading; u8 gen; u32 road_tile; }`, a
-  diamond where a road crosses at the node, or an end.
-  - Its slip roads' lanes are parametric (`present::interchange_lanes`).
-  - Map line: `interchange diamond|end hx hy heading`.
-- For the engine, `MotorwayView` gives per run the carriageways' lane count, the reserve and
-  shoulder widths and the barrier kind by generation. `InterchangeView` gives the slip roads'
-  lane lines (as RoadLines) and its bridge.
-
-**Walking the road** (ambient traffic, `wb/present/road_pose.h`): `road_step_start(map, x, y, piece, dir, step)`
-places a car on any piece; `road_next_steps(map, step, list)` lists what may follow (allocation-free,
-`RoadStepList` of 4: tile, entry, exit, move); finish each step with `road_fill_step(map, &prev, step, &next)`
-(`wb/road.h`) once its successor is chosen, exactly as the simulation does, then `road_lane_at`.
-`road_movements_conflict(road, entry_a, exit_a, entry_b, exit_b)` is the box rule's table.
+- **The class.** `kRoadMotorway` (5), from 1960 (`NotOnSale` before).
+  - One path of tiles with two arms each: straights and chords, and big curves of 400 m or more. No
+    junctions on it (`Err::MotorwayJunction`).
+  - Its surface bits are its **generation** (`road_era_surface(5, year)`: 0 until 1985, 1 until 2015,
+    2 until 2040, then 3). The yearly paving raises it in place.
+  - Speed by generation 110, 120, 130, 160 km/h (`road_speed_mm_s`).
+  - Cross-section in `wb/road.h`: `kMotorwayLanes` (2, 3, 3, 4), `kMotorwayReserveHalfMm`,
+    `kMotorwayLaneMm`, `kMotorwayShoulderMm`, and `motorway_lane_offset_mm(gen, lane)` (lane 0 the
+    outer one).
+- **The corridor.** Tiles whose centres lie beside its centre line within 16 m (`kCorridorMm`) are
+  `Tile::road` of class 5 with no arms (`road_is_corridor`).
+  - Nothing else may be built there (`Err::MotorwayInTheWay`); towns keep off it.
+  - Roads and railways cross it on bridges (24.5); the drags do that by themselves.
+  - Taking a motorway away takes its corridor.
+- **Joining it.** An ordinary road joins a motorway only end-on: lay an arterial or main road up to the
+  motorway's end node, in line. Interchanges (diamonds) come later.
+- **Building.** `RoadDragOptions::cls = 5` on the node drag or `road_polyline`. It costs ¤600 per tile
+  per generation, corridor included. It upgrades an ordinary road in line in place.
+- **Lanes.** Vehicles keep to the outer lane.
+  - They pull out when held below 85 % of their speed and the next lane is free alongside and ahead.
+  - They come back in when the inner lane is clear 150 m ahead.
+  - Within 500 m of leaving the motorway they move to the outer lane.
+  - A change takes 3 s (`kLaneChangeTicks`). `RoadVehicle::mlane`, `mlane_from` and `mlane_t` hold it
+    (the view has them).
+  - `RoadVehiclePose::lane_m` is the offset used, eased through a change and over 30 m where a motorway
+    meets another road.
+  - `road_step_motorway(map, step)` gives a step's generation, or -1 off a motorway.
+- **The road authority** (a running game): `cmd::plan_motorway(year, gen_or_-1, points_mm,
+  interchanges)` (71), map line `plan motorway <year> <gen> <x y ...> [interchange <hx hy> ...]`.
+  - It keeps the land (`kTileRoadReserve` on the path and corridor: towns build no houses there).
+  - In the year it opens, the authority lays it as a town's motorway (owner 0xFF; nobody pays) with
+    `road_polyline`, its curves and bridges. A plan whose year has passed is laid at once.
+  - If something stands in its way (a station, a building, steep ground), it tries again each year
+    (`MotorwayPlan::tries`).
+  - `World::motorway_plans`, saved in 'RGEO'.
 
 ### 24.7 Road vehicles
 
@@ -2983,6 +2999,40 @@ Half the pieces' price (`balance::kRelayPercent`) plus the new earthworks. Refus
   climbs at the limit throughout, a junction, a bridge or tunnel at another level), nothing is relaid
   and the plan says what is in the way, as before (`NeedsLevelTrack` / `FormationDiffers`).
 
+### 25.3b Finding a way: `tool::route_track`
+
+```cpp
+tool::Node reached;
+Command c = tool::route_track(map, content, a, b, opt, &reached);   // same options, same plan as drag_track
+```
+
+- **The drawn line when it can be built.** When the dogleg (as `drag_track` with the same
+  `bend_late`) has a buildable profile and nothing in its way, the result is exactly `drag_track`'s.
+- **Otherwise it finds a way**: round buildings, industries, stations, depots and other companies'
+  track; across roads square (a level crossing where the land is level) or on a bridge; across water
+  and over lines on straights; 45 degree turns only, at the start continuing the track it leaves and at
+  the end joining the track it reaches within 45 degrees. A search over nodes and headings, kept within
+  40 % of the drag's length either side of the line from `a` to `b` (at least 8 tiles), preferring few
+  bends, then straightened: every stretch that can be a dogleg becomes one when the profile still
+  builds. Then profiled exactly as a drag (structures, parts, profile, relaying).
+- **When `b` cannot be reached** (the pointer on a house, in a station), the route ends at the node it
+  can reach nearest to `b`: `reached` says which. The plan is buildable up to there.
+- Deterministic; reads the map only. Measured on the 32 km region (the build PC, 600 drags of 20 to 400 tiles):
+  544 buildable against 506 for the dogleg, median 1.8 ms, p99 15 ms (plan p99 2.5 ms).
+
+**Buying houses in the way.** `DragOptions::buy_buildings`: the town's houses, shops and the like on the
+line's tiles are bought and cleared (not industries, works, survivors or buildings a town keeps), at
+¤60 a resident plus ¤250 a tile of footprint (`kPriceClearPerson`, `kPriceClearTile`, as an elevated
+station's plaza). The command carries it (`LayTrack` `a[4]` bit 0); the plan lists each building as a
+`PlanWhat::Building` item (`Remove`, after the line's items) and one `PartKind::Cleared` part (`tiles`:
+how many buildings, `cost`). Undo puts them back in their town. Offer it as the fix for "a building is
+in the way" with its price from the plan.
+
+**What a structure is for** (both tools): a tunnel only where the land itself stands too high for a
+cutting (more than 6 m over the track at a corner). Never a cutting dug on level land to pass under a
+house, a road or a line: the drag says what is in the way, `route_track` goes round or crosses on the
+level or on a bridge. `DragOptions::force` with `Force::Tunnel` still builds one where the player asks.
+
 ### 25.4 Sentences with the place
 
 `std::string why_problem(const Snapshot& s, const PlanProblem& p)` (`wb/present/why.h`): the same
@@ -2990,6 +3040,12 @@ sentence as `why_problem(p)` with the place first ("Near Highmarsh: ..."), and f
 town's name.
 
 ### 25.5 Speed
+
+`Sim::plan` and `Sim::validate` no longer take the world lock for the plan: they plan on a copy of the
+world taken when the lock was free, refreshed when track, land or names changed or half a second of game
+time passed (`perf-cpu` measured single ticks of 70 ms on the busy region; a ghost planned during one
+waited for it). Money and reservations in a plan may be that old; `submit` checks the command on the
+real world when it runs. Planners on several threads take turns on the copy.
 
 `build/core/wb_drag_probe --state region.wbsave --drags 600` drags between random points of a
 map and prints how many plans are buildable, why the others are not, and the time of

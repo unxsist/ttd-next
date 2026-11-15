@@ -73,8 +73,7 @@ void shut_industry(World& w, u32 slot) {
     ind.state = kIndustryClosed;
     ind.closes_month = static_cast<i32>(w.economy_month()); // (now: when it closed)
     world_event(w, EventType::IndustryClosed, w.industries.id_at(slot), 0, ind.type);
-    for (u32 s = 0; s < w.stations.slot_count(); ++s)
-        if (w.stations.alive_at(s)) station_update_acceptance(w, s);
+    stations_update_acceptance(w);
     ++w.meta_revision;
 }
 
@@ -91,8 +90,7 @@ void close_industry(World& w, u32 slot) {
             }
     w.industries.destroy(id);
     world_event(w, EventType::LandChanged, 0, 0);
-    for (u32 s = 0; s < w.stations.slot_count(); ++s)
-        if (w.stations.alive_at(s)) station_update_acceptance(w, s);
+    stations_update_acceptance(w);
     ++w.land_revision;
     ++w.meta_revision;
 }

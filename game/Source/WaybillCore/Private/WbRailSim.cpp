@@ -451,12 +451,23 @@ wb::Command FWbRailSim::Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis
 
 wb::Command FWbRailSim::Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const { return wb::tool::depot(Map, X, Y, Entry); }
 
-wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls) const
+wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls, bool bRoute) const
 {
 	wb::tool::RoadDragOptions O;
 	O.bend_late = bBendLate;
 	O.cls = Cls;
+	O.route = bRoute;   // core 1: round houses and water, rivers bridged, track crossed square (else the one-corner shape)
 	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
+}
+
+wb::Command FWbRailSim::RoadStop(const wb::Map& Map, int X, int Y, bool bLorry, int XMm, int YMm) const
+{
+	return wb::tool::road_stop(Map, X, Y, bLorry, XMm, YMm, -1);
+}
+
+wb::Command FWbRailSim::RoadDepot(const wb::Map& Map, int X, int Y, int XMm, int YMm) const
+{
+	return wb::tool::road_depot(Map, X, Y, XMm, YMm);
 }
 
 wb::Command FWbRailSim::DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const

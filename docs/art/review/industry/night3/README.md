@@ -80,8 +80,10 @@ along Y; copies stand side by side as the yard piles. wood `load_logs`, planks `
 
 ## Not good enough yet
 
-- **The machines are the weakest parts**: the 1970 mine's shovel and truck and the forest's harvester read right from the
-  game camera but are simple close up.
+- **The machines** (the 1970 mine's shovel and dump truck, the 1970 works' goliath crane, the forest's harvester and
+  forwarder) were rebuilt in a second pass: crawlers with shoes and grousers, lugged tyres with rims and bolts, bogie
+  tracks, chamfered panels, chipped paint, a harvester head with feed rollers and knives. They hold up from the game
+  camera and at the near views; at a hand's breadth they are still plainer than the buildings.
 - **The modern paper mill's colour bands** come out grey under the cladding texture; the 1975 and 1985 buildings lean on
   their textures and read plainer than the brick works of 1890.
 - **The yards' stock places stand empty** until the engine fills them; a bare levelled deck reads a little sterile on its own.

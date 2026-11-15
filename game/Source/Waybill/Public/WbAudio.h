@@ -20,12 +20,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Async/Future.h"
 #include "Components/SynthComponent.h"
 #include "GameFramework/Actor.h"
 #include "WbAudioEvents.h"
 #include "WbAudio.generated.h"
 
-namespace wba { class Engine; }
+#include <memory>
+
+namespace wba { class Engine; struct Track; }
 struct FWbMapData;
 class IFileHandle;
 
@@ -77,6 +80,12 @@ private:
 	void Life(const FVector& Ear, const FVector& Look, double Height, double Dt);
 	void Interface(double Dt);
 	void Building();
+	// audio (night 4): music by era, the other modes (road vehicles, ships, aircraft), their events
+	void Music();
+	void Modes(const FVector& Ear, double Dt);
+	void ModeEvent(uint8 Type, uint32 A, uint32 B, const FVector& Ear);
+	bool VehiclePos(uint8 Type, uint32 Id, FVector& Out) const;
+	int32 SoundYear() const;
 	void ReadTune();
 	void OpenWav(const FString& Path);
 	void WriteWav(const float* Stereo, int32 Frames);
@@ -135,4 +144,17 @@ private:
 	bool bToolBound = false;
 
 	FRandomStream Stream { 1857 };
+
+	// music (audio, night 4): pieces of the era (or the main menu's), read off disk on a worker thread
+	TArray<FString> MusicFiles;                       // the staged pieces (names without extension)
+	FString MusicSet;                                 // "menu", "victorian", "wire", "mid", "late", "future"
+	FString MusicLast;
+	bool bMusicPlaying = false, bMusicLoading = false;
+	double MusicNextAt = 0.0, MusicStartedAt = 0.0;
+	TFuture<std::shared_ptr<const wba::Track>> MusicLoad;
+	TArray<std::shared_ptr<const wba::Track>> MusicHeld;   // never freed on the device's thread
+	// the other modes
+	struct FMover { double Rolled = 0.0; double Speed = 0.0; double LastSeen = 0.0; };
+	TMap<uint32, FMover> Movers;
+	TMap<uint32, uint8> TrainTraction;                // train id -> 0 steam, 1 diesel, 2 electric, 3 maglev (this frame's)
 };

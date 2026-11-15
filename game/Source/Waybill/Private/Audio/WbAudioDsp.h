@@ -164,6 +164,8 @@ namespace wba
 		float pauseGain = 0.55f;
 		float ui = 1.0f;
 		float hover = 1.0f;
+		float diesel = 1.0f;          // the recorded diesel engine (idle and working)
+		float electric = 1.0f;        // the recorded electric motors
 	};
 
 	class Engine
@@ -183,6 +185,7 @@ namespace wba
 		bool HasClip(const std::string& name) const;
 		bool HasGroup(const std::string& prefix) const;
 		float ClipSeconds(const std::string& name) const;
+		float ClipRms(const std::string& name) const;
 
 		// ---- the game thread, once a frame ----
 		void Begin();

@@ -128,6 +128,10 @@ public:
 	uint32 GetTrackRevision() const { return BuiltTrackRevision; }
 	/** A whistle the sound decided on (before a viaduct): the plume and the lineside's answer, as for the simulation's. */
 	void WhistleFx(uint32 TrainId) { Steam.Whistle(TrainId); Lineside.OnWhistle(TrainId); }
+	/** audio (night 4): the other modes as the screen poses them this frame (map metres). */
+	const TArray<FWbShipView>& GetSoundShips() const { return Modes.ShipViews; }
+	const TArray<FWbAircraftView>& GetSoundAircraft() const { return Modes.AircraftViews; }
+	const FWbTraffic& GetSoundTraffic() const { return Traffic; }
 	// <<< sound
 
 private:

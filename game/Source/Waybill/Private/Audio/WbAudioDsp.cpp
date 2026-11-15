@@ -268,6 +268,7 @@ namespace wba
 		uint32_t beats = 0;
 		float beatRate = 0.0f;
 		LoopPlayer hiss, valve, fast, roll, girder, feather;
+		LoopPlayer dieselIdle, dieselRun, electricRun;   // audio (night 4): recorded engines of the trains that are not steam
 		std::vector<int64_t> joint;              // per axle: index of the last joint it crossed
 		double jointPhase = 0.0;
 		double stillFor = 0.0, movingFor = 0.0, dwellFor = 0.0;
@@ -696,7 +697,10 @@ namespace wba
 			t.fast.clip = Find("train/exhaust_fast_loop");
 			t.roll.clip = Find("train/roll_loop");
 			t.girder.clip = Find("train/bridge_girder_loop");
-			for (LoopPlayer* lp : { &t.hiss, &t.valve, &t.fast, &t.roll, &t.girder, &t.feather })
+			t.dieselIdle.clip = Find("train/diesel_idle_loop");
+			t.dieselRun.clip = Find("train/diesel_run_loop");
+			t.electricRun.clip = Find("train/electric_run_loop");
+			for (LoopPlayer* lp : { &t.hiss, &t.valve, &t.fast, &t.roll, &t.girder, &t.feather, &t.dieselIdle, &t.dieselRun, &t.electricRun })
 			{
 				if (lp->clip) { lp->pos = double(t.rng.F()) * double(lp->clip->Frames()); }
 			}
@@ -972,6 +976,22 @@ namespace wba
 				if (in.traction == 1) { f0 = Lerp(24.0f, 46.0f, Clamp(t.effort * 0.7f + sp / 60.0f, 0.0f, 1.0f)); g = 0.16f * (0.45f + 0.55f * t.effort); partials = 8; }
 				else if (in.traction == 2) { f0 = 70.0f + sp * 22.0f; g = 0.035f * Clamp(sp / 4.0f, 0.0f, 1.0f) * (0.4f + 0.6f * t.effort); partials = 3; }
 				else { f0 = 100.0f; g = 0.02f; partials = 2; }
+				// The recorded engines (ElevenLabs, the working notes), at the level of the steam recordings (-20 dBFS RMS);
+				// the synthesised drone or whine stays under them as body.
+				auto Norm = [](const LoopPlayer& lp) { return lp.clip && lp.clip->rms > 1e-5f ? 0.1f / lp.clip->rms : 0.0f; };
+				if (in.traction == 1 && t.dieselRun.clip)
+				{
+					const float work = Clamp(t.effort * 1.2f + sp / 45.0f, 0.0f, 1.0f);
+					t.dieselIdle.Add(t.eng.dry, tune.diesel * trainGain * Norm(t.dieselIdle) * 0.55f * (1.0f - work), 1.0f, coef);
+					t.dieselRun.Add(t.eng.dry, tune.diesel * trainGain * Norm(t.dieselRun) * (0.25f + 0.6f * work), Clamp(0.88f + 0.22f * work, 0.88f, 1.12f), coef);
+					g *= 0.35f;
+				}
+				else if (in.traction == 2 && t.electricRun.clip)
+				{
+					const float run = Clamp(sp / 6.0f, 0.0f, 1.0f);
+					t.electricRun.Add(t.eng.dry, tune.electric * trainGain * Norm(t.electricRun) * 0.6f * run * (0.55f + 0.45f * t.effort), Clamp(0.75f + sp / 120.0f, 0.75f, 1.35f), coef);
+					g *= 0.5f;
+				}
 				const float wg = in.traction == 3 ? 0.6f * Clamp((sp / 50.0f) * (sp / 50.0f), 0.0f, 2.0f) : 0.0f;
 				t.whoosh.Bandpass(380.0 + 14.0 * double(sp), 0.5);
 				for (int i = 0; i < kBlock; ++i)
@@ -1542,6 +1562,7 @@ namespace wba
 	bool Engine::HasClip(const std::string& name) const { return impl_->byName.count(name) != 0; }
 	bool Engine::HasGroup(const std::string& prefix) const { auto it = impl_->groups.find(prefix); return it != impl_->groups.end() && !it->second.empty(); }
 	float Engine::ClipSeconds(const std::string& name) const { const Clip* c = impl_->Find(name); return c ? float(c->Frames()) / float(kRate) : 0.0f; }
+	float Engine::ClipRms(const std::string& name) const { const Clip* c = impl_->Find(name); return c ? c->rms : 0.0f; }
 
 	void Engine::Begin()
 	{
@@ -1630,7 +1651,7 @@ namespace wba
 			{ "valve", &t.valve }, { "brakes", &t.brakes }, { "clanks", &t.clanks }, { "doors", &t.doors }, { "bridge", &t.bridge },
 			{ "doppler", &t.doppler }, { "reverb", &t.reverb }, { "reverb_seconds", &t.reverbSeconds }, { "train_ref", &t.trainRef },
 			{ "joint_spacing", &t.jointSpacing }, { "limit", &t.limit }, { "pause_cutoff", &t.pauseCutoff }, { "pause_gain", &t.pauseGain },
-			{ "ui", &t.ui }, { "hover", &t.hover },
+			{ "ui", &t.ui }, { "hover", &t.hover }, { "diesel", &t.diesel }, { "electric", &t.electric },
 		};
 		for (const F& f : fields) { if (n == f.name) { *f.at = v; return true; } }
 		return false;

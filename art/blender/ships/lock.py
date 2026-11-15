@@ -230,7 +230,11 @@ def build(args):
                                     "side": "right" if side > 0 else "left", "swing_s": 6.0})
             anchors = {"paddle_r": [HW + 1.05, 1.25, T + 0.9], "paddle_l": [-HW - 1.05, 1.25, T + 0.9], "sill": [0.0, GY, BED + 0.3]} if kind.startswith("head") else \
                 {"ladder": [HW, 0.0, T]}
-            info = dict(water=water, rise=rise, module="lock", piece=kind, tile=8.0, towpath="+X", overhang_m=0.95)
+            wtr = dict(water)
+            if kind.startswith("head"):
+                wtr["outside_water_z"] = float(rise) if upper else 0.0
+                wtr["outside_bed_z"] = (float(rise) if upper else 0.0) + BED
+            info = dict(water=wtr, rise=rise, module="lock", piece=kind, tile=8.0, towpath="+X", overhang_m=0.95)
             notes = (f"Lock piece ({kind}, rise {rise} m). Origin at the tile centre, z = 0 at the LOW water; -Y is the outer end of a head, +Y the chamber. "
                      + ("Place at the high end turned 180 degrees; its gates hang at at.z = rise. " if upper else "")
                      + "The gate leaves' entries give the hinge (`at`), closed_deg and open_deg (degrees about Z).")

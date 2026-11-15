@@ -155,15 +155,31 @@ def taxi_piece(kind):
     return rs.join([o for o in objs if o is not None], f"airport_taxi_{kind}", "piece")
 
 
-def apron_piece(kind):
-    objs = [P.slab(T, T, "m_apron_concrete", name="apron")]
+VARIANTS = {"": (0, 0.0), "_b": (1, 4.0), "_c": (2, 0.0), "_d": (3, 4.0)}     # suffix: (quarter turns, UV shift m): the slab joints stay on the grid
+
+
+def apron_piece(kind, variant="", number=None):
+    """An apron tile. variant turns the slab's texture by quarter turns and shifts it half a tile (joints stay at 2 and 6 m), so
+    neighbouring tiles do not repeat; number paints a faded stand number beside the lead-in, readable from the cockpit."""
+    turns, shift = VARIANTS[variant]
+    sl = P.slab(T, T, "m_apron_concrete", name="apron", u0=T / 2 + 2.0 + shift, v0=T / 2 + 2.0 + shift)
+    if turns:
+        rs.xf(sl, Matrix.Rotation(math.radians(90 * turns), 4, "Z"))
+    objs = [sl]
     if kind == "stand":
         q = [P.rect(-0.15, 0.15, -2.4, T / 2)]
         q.append(P.rect(-1.2, 1.2, -2.95, -2.65))
+        if number is not None:
+            import ac_kit
+            rects, length = ac_kit.letter_rects(str(number), 1.1, gap=0.2)
+            x0 = 2.9
+            for (r0, r1, b0, b1) in rects:          # read by a pilot taxiing toward -Y: text runs toward -X, tops toward -Y
+                q.append([(x0 - r1, 1.6 - b1), (x0 - r0, 1.6 - b1), (x0 - r0, 1.6 - b0), (x0 - r1, 1.6 - b0)])
         objs.append(P.paint_quads(q, "m_runway_paint_yellow", name="lead_in"))
         r = [P.rect(-T / 2 + 0.3, -T / 2 + 0.5, -T / 2 + 0.3, T / 2 - 0.3), P.rect(T / 2 - 0.5, T / 2 - 0.3, -T / 2 + 0.3, T / 2 - 0.3)]
         objs.append(P.paint_quads(r, "m_runway_paint_red", name="restraint"))
-    return rs.join([o for o in objs if o is not None], f"airport_apron{'' if kind == 'plain' else '_' + kind}", "piece")
+    name = "airport_apron" + ("" if kind == "plain" else "_" + kind) + variant + (f"_{number:02d}" if number is not None else "")
+    return rs.join([o for o in objs if o is not None], name, "piece")
 
 
 def story_piece(ob, kind, role=None, W=8.0, seed=0.0):
@@ -177,6 +193,10 @@ def story_piece(ob, kind, role=None, W=8.0, seed=0.0):
         story.mark(ob, P.scuffs(0.22, 3.0, 0.61, "grunge_blotch"), (0.62, 0.60, 0.57))
     if kind == "runway" and role == "end":
         story.mark(ob, P.scuffs(0.35, 8.0, 0.3, "grunge_blotch"), (0.55, 0.52, 0.48))
+    if kind == "apron":                           # the paint itself scuffed and dirtied by tyres and de-icer
+        def fade(Pp, N):
+            return np.clip(0.45 * story.ss(0.3, 0.8, story.sample("grunge_blotch", Pp[:, 0] / 2.5 + seed, Pp[:, 1] / 2.5)), 0, 0.5) * (Pp[:, 2] > P.TOP + 0.003)
+        story.mark(ob, fade, (0.55, 0.52, 0.47))
     if kind == "taxi" and "corner" in ob.name:     # tyre scrub where nose wheels turn on the curve
         def scrub(Pp, N):
             r = np.hypot(Pp[:, 0] - T / 2, Pp[:, 1] + T / 2)
@@ -191,7 +211,7 @@ def story_piece(ob, kind, role=None, W=8.0, seed=0.0):
         if "stand" in ob.name:                    # where the nose wheel stops and the engines idle: oil, tyre scrub, hydraulic drips
             def stand(Pp, N):
                 stop = np.exp(-((Pp[:, 0] / 0.9) ** 2 + ((Pp[:, 1] + 2.4) / 1.6) ** 2))
-                lead = np.exp(-(Pp[:, 0] / 0.7) ** 2) * (Pp[:, 1] > -2.6) * 0.5
+                lead = (np.exp(-(Pp[:, 0] / 0.35) ** 2) + 0.7 * np.exp(-((np.abs(Pp[:, 0]) - 2.6) / 0.5) ** 2)) * (Pp[:, 1] > -2.6) * 0.9
                 drip = story.ss(0.45, 0.85, story.sample("oil_grease", Pp[:, 0] / 3.0 + 0.4, Pp[:, 1] / 3.0)) * 0.8
                 return np.clip(0.75 * stop + 0.35 * lead * story.sample("streaks_rain", Pp[:, 0] / 2.0, Pp[:, 1] / 4.0) + drip, 0, 0.85)
             story.mark(ob, stand, (0.30, 0.28, 0.25))
@@ -239,12 +259,18 @@ def main():
                      "cross": "four ways", "hold": "taxiway along Y with the holding position across it; the runway is toward -Y (dashed lines on its side)"}[k]
             rows.append((ob, f"airport_taxi_{k}", [1, 1], {}, notes, None))
     if not only or only == "apron":
-        for k in ("plain", "stand"):
-            ob = apron_piece(k)
-            story_piece(ob, "apron")
-            pid = "airport_apron" if k == "plain" else "airport_apron_stand"
-            rows.append((ob, pid, [1, 1], {"stand_stop": (0.0, -2.8, 0.0)} if k == "stand" else {},
-                         "apron tile" if k == "plain" else "aircraft stand: the yellow lead-in along Y from +Y, the nose stops at the bar near -Y", None))
+        for i, v in enumerate(VARIANTS):
+            ob = apron_piece("plain", v)
+            story_piece(ob, "apron", seed=0.31 * i)
+            rows.append((ob, "airport_apron" + v, [1, 1], {}, "apron tile" + (f" (variant {v[1:]}: the same concrete turned and shifted, its own stains; pick "
+                                                                                "one per tile from a hash of the tile so the apron never repeats)" if v else
+                                                                                "; variants airport_apron_b/_c/_d break the repeat"), None))
+        for n in [None] + list(range(1, 13)):
+            ob = apron_piece("stand", "_b" if n and n % 2 else "", number=n)
+            story_piece(ob, "apron", seed=0.13 * (n or 0))
+            pid = "airport_apron_stand" + (f"_{n:02d}" if n else "")
+            rows.append((ob, pid, [1, 1], {"stand_stop": (0.0, -2.8, 0.0)}, "aircraft stand: the yellow lead-in along Y from +Y, the nose stops at the bar near -Y"
+                         + (f"; stand number {n} painted beside the lead-in" if n else "; airport_apron_stand_01.._12 carry their stand numbers"), None))
     for ob, pid, tiles, anchors, notes, extra in rows:
         if not a.get("noexport"):
             export(ob, pid, tiles, anchors, notes, extra)

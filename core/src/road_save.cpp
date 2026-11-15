@@ -295,6 +295,7 @@ void road_geo_save_block(const World& w, std::vector<u8>& out) {
         o.put_i8(p.gen);
         o.put_u8(p.state);
         o.put_u16(p.tries);
+        o.put_u32(p.built);
         o.put_u32(static_cast<u32>(p.points.size()));
         for (const auto& q : p.points) {
             o.put_i32(q.first);
@@ -379,6 +380,7 @@ bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
         p.gen = r.get_i8();
         p.state = r.get_u8();
         p.tries = r.get_u16();
+        p.built = r.get_u32();
         p.points.resize(r.get_count(8));
         for (auto& q : p.points) {
             q.first = r.get_i32();

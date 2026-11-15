@@ -545,6 +545,7 @@ struct MotorwayPlan {
     i8 gen = -1;       // its generation then (-1: the year's)
     u8 state = 0;      // 0 waiting, 1 laid
     u16 tries = 0;     // years it could not be laid yet
+    u32 built = 0;     // which of its interchanges are built (bit per interchange, the first 32)
     std::vector<std::pair<i32, i32>> points;       // its line, mm (road_polyline)
     std::vector<std::pair<i32, i32>> interchanges; // nodes where an interchange goes (half tiles)
 };

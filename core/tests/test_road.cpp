@@ -7,6 +7,7 @@
 #include "test_util.h"
 #include "wb/api.h"
 #include "wb/road.h"
+#include "wb/tool.h"
 
 using namespace wb;
 
@@ -404,4 +405,29 @@ WB_TEST(a_road_bridges_a_river_and_buses_cross_it) {
     std::vector<RoadItem> taken;
     road_items_of(rm, taken);
     WB_EXPECT_EQ(taken.size(), 5u);
+}
+
+WB_TEST(a_road_drag_crosses_plain_track_on_the_level) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    // A railway north to south across the road's line, laid by the player's drag (it may stand on a low bank).
+    WB_MUST(w, tool::drag_track(w.map, *w.content, tool::Node{2 * 40 + 1, 2 * 4}, tool::Node{2 * 40 + 1, 2 * 28}, tool::DragOptions{}));
+    WB_EXPECT(w.map.tile(40, kRow + 4).track != 0);
+    // A second road across it, a little north: a level crossing.
+    const Command road = tool::drag_road(w.map, 36, kRow + 4, 44, kRow + 4);
+    const Plan p = expect_plan_ok(w, road, "road across the railway");
+    WB_EXPECT(p.ok());
+    WB_MUST(w, road);
+    WB_EXPECT_EQ(road_edges(w.map.tile(40, kRow + 4).road), 2 | 8);
+    // Turning on the track tile is refused, with the reason.
+    WB_EXPECT(w.plan(tool::drag_road(w.map, 40, kRow + 6, 44, kRow + 8, tool::RoadDragOptions{true})).first_error() == Err::TrackInTheWay);
+    // The routed drag finds a way that crosses square.
+    tool::RoadDragOptions routed;
+    routed.route = true;
+    const Command way = tool::drag_road(w.map, 38, kRow + 9, 43, kRow + 11, routed);
+    WB_EXPECT(w.plan(way).ok());
+    std::vector<RoadItem> its;
+    road_items_of(way, its);
+    WB_EXPECT(its.size() <= 9u); // across the line where it is, not round by the crossing to the south
 }

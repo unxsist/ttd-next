@@ -80,6 +80,26 @@ void road_vehicles_close_month(World& w);                   // running costs, th
 void build_keep_undo(World& w, UndoRecord& rec, const Command& c, i64 money);
 void build_clear_loose(World& w, std::vector<u32> tiles, UndoRecord* rec);
 
+// economy.cpp, shared with demand.cpp
+i64 cargo_payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 dest_tile, u32 transit); // spec 07 4.1
+void cargo_deliver(World& w, const Station& st, u32 cargo, u32 units, PlaceRef to); // to an industry in reach (`to` first), else the town
+bool station_reaches_industry_of(const World& w, const Station& st, const Industry& ind);
+bool industry_takes(const IndustryType& it, u32 cargo);
+// demand.cpp: destinations and transfers (docs/core/api.md 19)
+void demand_set_rule(World& w, u8 rule);
+// A station receives `n` whole units from a place; under the destinations rule they get
+// destinations (and passengers and mail the volume factor). Returns the units that now wait.
+u32 demand_receive(World& w, u32 station_slot, u32 cargo, PlaceRef from, u32 n);
+void demand_remove_waiting(StationCargo& sc, u32 n); // losses: the newest packets first
+void demand_station_update(World& w, u32 station_slot); // at each rating update: re-plan
+void demand_exchange(World& w, Carrier& c, u32 id, u8 mode, u16 stop_index); // a vehicle's loading step under destinations (any mode)
+void demand_close_month(World& w);
+void demand_step(World& w);                              // the places' monthly tables, each at its tick
+void demand_save(const World& w, Writer& out);           // the 'DEST' block's payload
+bool demand_load(World& w, Reader& r);
+void demand_station_groups(const World& w, const StationCargo& sc, std::vector<WaitingGroup>& out);
+void demand_flows(const World& w, std::vector<FlowView>& flows, std::vector<std::vector<DestinationView>>* town_dest,
+                  std::vector<std::vector<DestinationView>>* industry_dest);
 // towns.cpp: towns through the decades (docs/core/api.md 17.5), once a tick
 void towns_step(World& w);
 

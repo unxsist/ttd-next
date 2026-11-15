@@ -493,7 +493,11 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
                 if (!ld.run(cmd::set_tier(tier))) return false;
                 continue;
             }
-            if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks, free or tier <id>");
+            if (ln[1] == "destinations" || ln[1] == "anywhere") { // docs/core/api.md 19.1
+                if (!ld.run(cmd::set_demand(ln[1] == "destinations" ? kDemandDestinations : kDemandAnywhere))) return false;
+                continue;
+            }
+            if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks, free, destinations, anywhere or tier <id>");
             if (!ld.run(cmd::set_rules(ln[1] == "station_blocks" ? 1 : 0))) return false;
         } else if (k == "road") {
             i32 a[5] = {0, 0, 0, 0, 0};
@@ -799,6 +803,7 @@ void map_save_text(const World& world, std::string& out) {
     }
 
     if (world.signalling != 0) out += "\n# With no signals the track from one station to the next is one block.\nrules station_blocks\n";
+    if (world.demand_rule == kDemandDestinations) out += "# People and goods go to particular places and change between lines.\nrules destinations\n";
     if (world.tier != 0xFF && world.content->default_tier != world.tier) {
         out += "rules tier ";
         out += world.content->tiers[world.tier].id;

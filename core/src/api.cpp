@@ -246,6 +246,8 @@ void Sim::publish_locked() {
             out.loaded_last_month = sc.loaded_last;
             out.delivered_last_month = sc.delivered_last;
             out.lost_last_month = sc.lost_last;
+            out.transferred_last_month = sc.transferred_last;
+            if (!sc.packets.empty()) demand_station_groups(world_, sc, out.groups);
         }
         snap->stations.push_back(std::move(v));
     }
@@ -263,6 +265,10 @@ void Sim::publish_locked() {
         }
         snap->industries.push_back(std::move(v));
     }
+    snap->demand_rule = world_.demand_rule;
+    std::vector<std::vector<DestinationView>> town_dest, industry_dest;
+    demand_flows(world_, snap->flows, &town_dest, &industry_dest);
+    for (std::size_t k = 0; k < industry_dest.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = std::move(industry_dest[k]);
     for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
         if (!world_.towns.alive_at(i)) continue;
         const Town& town = world_.towns.at(i);
@@ -281,6 +287,7 @@ void Sim::publish_locked() {
         v.no_room = town.no_room;
         v.want_cargo = static_cast<i16>(town_want_of(world_, town, v.want_amount));
         if (v.want_cargo >= 0) v.want_received_last_month = town.received_last[v.want_cargo];
+        if (snap->towns.size() < town_dest.size()) v.destinations = std::move(town_dest[snap->towns.size()]);
         snap->towns.push_back(std::move(v));
     }
     for (u32 i = 0; i < world_.lines.slot_count(); ++i) {
@@ -294,6 +301,8 @@ void Sim::publish_locked() {
         v.cost_last_month = l.last_month.cost;
         v.carried_month.assign(l.carried_month, l.carried_month + cargo_kinds);
         v.carried_last_month.assign(l.carried_last, l.carried_last + cargo_kinds);
+        v.leg_income_month = l.leg_income_month;
+        v.leg_income_last_month = l.leg_income_last;
         for (u32 k = 0; k < world_.trains.slot_count(); ++k)
             if (world_.trains.alive_at(k) && world_.trains.at(k).line == v.id && world_.trains.at(k).state != TrainState::Limbo) ++v.trains;
         snap->lines.push_back(std::move(v));

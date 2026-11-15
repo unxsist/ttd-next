@@ -241,6 +241,8 @@ def build_bus_stop(era, seed=None):
     """stop_bus_<era>_a: a drive-through stop drawn on the straight road module (road along Y)."""
     rng = random.Random(seed or era)
     g = vg.Geo(era)
+    if era >= 2030:
+        g.push(vg.translate(0.0, 0.0, -0.08))     # the shared street of 2030 on has no kerbs: its paving is about 8 cm lower
     # the -X kerb serves vehicles going +Y (they keep left), the +X kerb those going -Y
     for sx in (-1, 1):
         yflag = 2.6 * -sx                 # the flag stands where the bus's front stops, looking along its way
@@ -259,6 +261,8 @@ def build_bus_stop(era, seed=None):
         x, y = sx * rng.uniform(3.2, 3.9), rng.uniform(-3.5, 3.5)
         g.add([(x, y, FOOT_Z + 0.004), (x + 0.04, y, FOOT_Z + 0.004), (x + 0.04, y + 0.06, FOOT_Z + 0.004), (x, y + 0.06, FOOT_Z + 0.004)], [(0, 1, 2, 3)],
               "m_matte", jit(srgb("#D8CCB0"), rng, 0.1))
+    if era >= 2030:
+        g.pop()
     g.anchor("stop_l", (-LANE, 2.4, 0.0))       # a bus going +Y, its front here
     g.anchor("stop_r", (LANE, -2.4, 0.0))       # a bus going -Y
     return {"main": g, "parts": [], "age": 0.5}
@@ -326,8 +330,9 @@ def build_lorry_bay(era, seed=None):
         # the back: a wall with two goods doors
         bw = pt.Shell(-3.95, 3.6, 3.95, 3.95, zd, 5.0)
         doors = [bw.opening(0, s, 2.6, 0.0, 2.7, reveal=0.15) for s in (2.0, 5.9)]
-        bw.build(g, wall if era < 1950 else (("m_corrugated", (0.62, 0.64, 0.62)) if era < 1990 else ("m_alu", srgb("#6A7478"))), walls=(0,),
-                 uvoff=(rng.uniform(0, 2), 0), cell=1.5)
+        bwm = wall if era < 1950 else (("m_corrugated", (0.62, 0.64, 0.62)) if era < 1990 else ("m_alu", srgb("#6A7478")))
+        bw.build(g, bwm, uvoff=(rng.uniform(0, 2), 0), cell=1.5)          # all four faces: it is seen from behind too
+        g.box((-3.97, 3.58, 5.0), (3.97, 3.97, 5.08), "m_alu" if era >= 1950 else "m_ashlar_trim", tk.ALU if era >= 1950 else ik.STONE_GREY)
         for i, f in enumerate(doors):
             g.push(f)
             g.add([(-1.3, 0.25, 0.0), (1.3, 0.25, 0.0), (1.3, 0.25, 2.7), (-1.3, 0.25, 2.7)], [(0, 1, 2, 3)], "nosnow_interior", (0.03, 0.03, 0.03))
@@ -341,7 +346,13 @@ def build_lorry_bay(era, seed=None):
         for x in (-3.7, 0.0, 3.7):
             g.box((x - 0.1, cy0 - 0.1, 0.0), (x + 0.1, cy0 + 0.1, zc), "m_iron", jit(srgb("#3A4A44") if era < 1950 else srgb("#5A6064"), rng, 0.05))
         if era < 1990:
-            g.box((-3.95, cy0 - 0.2, zc), (3.95, 3.6, zc + 0.25), "m_stone_concrete" if era >= 1950 else "m_matte", (0.72, 0.72, 0.7) if era >= 1950 else (0.25, 0.25, 0.24))
+            # a concrete slab with a fascia and an upstand, felt or gravel on top laid to falls, ponding, a gutter at the front
+            g.box((-3.95, cy0 - 0.2, zc), (3.95, 3.58, zc + 0.22), "m_stone_concrete", (0.72, 0.72, 0.7), bevel=True)
+            tk.flat_roof(g, -3.95, cy0 - 0.2, 3.95, 3.58, zc + 0.22, rng, parapet=0.18, wall=0.12, parapet_slot="m_stone_concrete", parapet_col=(0.7, 0.7, 0.68),
+                         coping="m_stone_concrete", coping_col=(0.66, 0.66, 0.64), surface="m_paving_gravel" if era >= 1950 else "m_matte",
+                         col=(0.46, 0.46, 0.45) if era >= 1950 else (0.16, 0.16, 0.155), puddles=1, seed=era + 7, edges=(0, 1, 3), ext=False)
+            ik.pipe(g, [(-3.9, cy0 - 0.28, zc + 0.12), (3.9, cy0 - 0.28, zc + 0.12)], 0.06, srgb("#3A3E3C"))
+            ik.pipe(g, [(3.9, cy0 - 0.28, zc + 0.12), (3.75, cy0 - 0.12, zc - 0.2), (3.75, cy0 - 0.12, 0.1)], 0.04, srgb("#3A3E3C"))
         else:
             g.box((-3.95, cy0 - 0.2, zc), (3.95, 3.6, zc + 0.12), "m_alu", srgb("#8A9094"))
             if era >= 2030:

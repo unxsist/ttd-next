@@ -1146,6 +1146,11 @@ CmdResult dispatch(World& w, const Command& c, bool exec) {
     case CmdType::SetCalendarPace:
     case CmdType::SetCalendarDate:
     case CmdType::SetName: return do_world(w, c, exec);
+    case CmdType::SetDemand: {
+        if (c.a[0] != kDemandAnywhere && c.a[0] != kDemandDestinations) return fail(Err::BadArgument);
+        if (exec) demand_set_rule(w, static_cast<u8>(c.a[0]));
+        return done();
+    }
     case CmdType::LineSetConsist: return do_line(w, c, exec);
     case CmdType::BuyTrain: return do_buy_train(w, c, exec);
     default: break; // the building commands of slice 1 never come here: see command_apply
@@ -1218,6 +1223,7 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::SellRoadVehicle, "sell_road_vehicle"},
     {CmdType::RoadVehicleSetLine, "road_vehicle_set_line"},
     {CmdType::RoadVehicleToDepot, "road_vehicle_to_depot"},
+    {CmdType::SetDemand, "set_demand"},
 };
 
 } // namespace command_impl

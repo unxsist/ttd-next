@@ -1,4 +1,5 @@
 #include "WbObjects.h"
+#include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbLife.h"
@@ -736,6 +737,7 @@ int32 AWbObjects::Reseat(const FBox2D& Area, TFunctionRef<double(double X, doubl
 void AWbObjects::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Objects);
 	const AWbSky* Sky = AWbSky::Get(this);
 	if (Sky)
 	{

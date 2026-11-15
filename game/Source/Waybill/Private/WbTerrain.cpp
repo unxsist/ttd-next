@@ -1,4 +1,5 @@
 #include "WbTerrain.h"
+#include "WbProfile.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
@@ -1165,6 +1166,7 @@ void AWbTerrain::RedoPlace(const FIntRect& R, const TArray<FWbTrackLine>& Lines)
 void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Terrain);
 	FollowGround();
 	// big maps and memory: the chunks follow the camera, a few a frame (a bigger budget for the first seconds of a map).
 	if (RootLevel > 0 || Live.Num() > 0)

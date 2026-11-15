@@ -1,4 +1,5 @@
 #include "WbGameMode.h"
+#include "WbProfile.h"
 #include "WbAudio.h"   // sound
 #include "WbFuture.h"   // future (look)
 #include "WbCamera.h"
@@ -43,10 +44,11 @@ FWbSimBridge* AWbGameMode::GetSim(const UObject* WorldContext)
 void AWbGameMode::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(GameMode);
 	if (FWbSimBridge* Bridge = GetSim())
 	{
 		// In a fixed-step run (capture, stills) every frame waits for its ticks: repeatable.
-		Bridge->Advance(DeltaTime, FApp::UseFixedTimeStep());
+		{ WB_SCOPE(SimAdvance); Bridge->Advance(DeltaTime, FApp::UseFixedTimeStep()); }
 		// The land changed in the simulation (a terraform command): redraw what differs.
 		bool bLand = false, bTrack = false;
 		if (Bridge->ConsumeMapChange(bLand, bTrack) && bLand)
@@ -57,14 +59,14 @@ void AWbGameMode::Tick(float DeltaTime)
 			AWbTerrain* Terrain = AWbTerrain::Get(this);
 			if (Terrain && Bridge->GetChangedChunks().Num() > 0)
 			{
-				Terrain->OnLandChunks(Bridge->GetChangedChunks(), [Bridge](FWbMapData& M, const FIntRect& R) { Bridge->CopyLand(M, R); });
+				{ WB_SCOPE(LandChunks); Terrain->OnLandChunks(Bridge->GetChangedChunks(), [Bridge](FWbMapData& M, const FIntRect& R) { Bridge->CopyLand(M, R); }); }
 			}
 			// The towns' new buildings appear, and what they took down goes.
 			if (AWbObjects* Objects = AWbObjects::Get(this))
 			{
 				TArray<FWbMapObject> Added, Removed;
-				Bridge->DiffObjects(Added, Removed);
-				if (Added.Num() > 0 || Removed.Num() > 0) { Objects->ApplyChanges(Added, Removed, Terrain); }
+				{ WB_SCOPE(DiffObjects); Bridge->DiffObjects(Added, Removed); }
+				{ WB_SCOPE(ApplyObjects); if (Added.Num() > 0 || Removed.Num() > 0) { Objects->ApplyChanges(Added, Removed, Terrain); } }
 			}
 		}
 	}

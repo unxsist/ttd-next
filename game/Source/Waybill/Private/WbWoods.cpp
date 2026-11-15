@@ -1,4 +1,5 @@
 #include "WbWoods.h"
+#include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbSky.h"
@@ -194,6 +195,7 @@ void AWbWoods::Release(FChunk& Chunk)
 void AWbWoods::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Woods);
 	if (!Terrain || Chunks.Num() == 0) { return; }
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || !PC->PlayerCameraManager) { return; }

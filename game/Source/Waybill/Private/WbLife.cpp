@@ -1,4 +1,5 @@
 #include "WbLife.h"
+#include "WbProfile.h"
 #include "Async/Async.h"
 #include "WbLifeShared.h"
 #include "WbAssets.h"
@@ -792,6 +793,7 @@ void AWbLife::Draw(double Alpha, bool bCut)
 void AWbLife::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Life);
 	if (!bBegun || bOff || Agents.Num() == 0) { return; }
 	// big maps and memory: the walking grid covers the ground's window round the camera; when that moves, so does the grid.
 	// It is built on a worker thread from the people's kept lists, with the terrain's ground pinned meanwhile, and swapped in

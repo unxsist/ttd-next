@@ -1,4 +1,5 @@
 #include "WbSky.h"
+#include "WbProfile.h"
 #include "WbCommon.h"
 #include "WbTune.h"
 
@@ -196,6 +197,7 @@ void AWbSky::SetSeason(float InSeason, float OverSeconds)
 void AWbSky::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Sky);
 	if (GlideDuration > 0.0f)
 	{
 		GlideTime += DeltaTime;

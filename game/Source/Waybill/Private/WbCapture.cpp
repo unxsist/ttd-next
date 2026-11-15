@@ -1,4 +1,5 @@
 #include "WbCapture.h"
+#include "WbProfile.h"
 #include "EngineUtils.h"
 #include "WbBuild.h"
 #include "WbCamera.h"
@@ -315,6 +316,7 @@ void AWbCapture::RequestStill(const FString& Name)
 void AWbCapture::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Capture);
 	if (bFinished)
 	{
 		return;

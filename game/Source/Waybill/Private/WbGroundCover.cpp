@@ -1,4 +1,5 @@
 #include "WbGroundCover.h"
+#include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbGround.h"
@@ -506,6 +507,7 @@ void AWbGroundCover::QueueArea(double MinX, double MinY, double MaxX, double Max
 void AWbGroundCover::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(GroundCover);
 	if (Queued.Num() > 0)
 	{
 		// rail (building): a few of the chunks that wait, grown side by side and planted here.

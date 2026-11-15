@@ -1,4 +1,5 @@
 #include "WbSimBridge.h"
+#include "WbProfile.h"
 #include "WbRailSim.h"
 #include "WbSimThread.h"
 #include "WbUiSimHost.h"
@@ -542,7 +543,7 @@ void FWbSimBridge::Start()
 	Impl->TickAtStart = Impl->Sim->tick();
 	SimSeconds = 0.0;
 	wb::Sim* Sim = Impl->Sim.Get();
-	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim](uint64) { Sim->step(1); });
+	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim](uint64) { WB_SCOPE(SimTick); Sim->step(1); });   // (the simulation thread: its own column in the profile)
 }
 
 void FWbSimBridge::Stop()

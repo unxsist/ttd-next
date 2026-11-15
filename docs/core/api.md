@@ -614,7 +614,8 @@ if (ghost.ok()) sim.submit(lay);
 - **The profile.** Every tile of the route gets a level. Track may climb or fall one level per
   straight tile; diagonals, junctions, platforms and depots are level. The land is never
   changed: each tile gets a **formation** (`Tile::formation`, `formation_level`), which may
-  stand up to 3 m above the ground (a bank) or 6 m below it (a cutting) at each corner. Only
+  stand up to 6 m above the ground (a bank) or 6 m below it (a cutting) at each corner (the first half metre
+  at a corner is free: topsoil; docs/mechanics/19). Only
   where the ground or water is further below does the tile become a **bridge** deck (`layer`
   1), and only where it is further above a **tunnel** (`layer` 2); both are level and straight,
   and both also carry the route over or under track that is already there. The tool chooses the
@@ -928,7 +929,7 @@ tool::nearest_corner(x_mm, y_mm, cx, cy);   // the corner under the pointer
   map's contents cannot be undone.
 - **Shaping the land.** `ShapeLand` raises or lowers corners by a metre; neighbours follow as far
   as the steepest slope (4 m per tile edge) needs, breadth first. ¤150 per corner-metre moved.
-  Land under track may move as long as the track's bank stays within 3 m and its cutting within
+  Land under track may move as long as the track's bank stays within 6 m and its cutting within
   6 m (the track never moves; the growing earthworks are paid for at ¤40 a corner-metre), and
   under bridges and tunnels as long as they still stand. It is refused under buildings, in
   water, at the map's edge and beyond height 0..60. Items are `PlanWhat::Land`: `x`, `y` the
@@ -1278,7 +1279,7 @@ tier keeps the money its `company` line says.
 ```cpp
 #include "wb/present/why.h"
 std::string a = wb::why_train(*snapshot, train_view);  // "Waiting at Elmby for Madderbridge - Elmby train 1 to clear the track ahead."
-std::string b = wb::why_problem(plan.problems[0]);       // "The ground here is 5 m below the track, and an embankment can be at most 3 m high. ..."
+std::string b = wb::why_problem(plan.problems[0]);       // "The ground here is 9 m below the track, and an embankment can be at most 6 m high. ..."
 std::string c = wb::train_name(*snapshot, train_id);     // "the Madderbridge - Elmby train", "Madderbridge - Elmby train 2"
 std::string d = wb::money_text(-1234567);                // "-¤1,234,567"
 ```
@@ -2668,7 +2669,7 @@ for (const ProfilePoint& pt : plan.profile) { ... }  // one point per node: item
 | `layer` | the layer of the piece that leads to this node (the first point: of the first piece) |
 | `bad` | the piece leading here is refused |
 
-Suggested strip text from a part: "Embankment, 12 tiles, up to 3 m: ¤1,840", "Masonry arches, 9 tiles,
+Suggested strip text from a part: "Embankment, 12 tiles, up to 5 m: ¤1,840", "Masonry arches, 9 tiles,
 14 m tall: ¤18,600", "Tunnel, 23 tiles: ¤25,800". `why_problem` for each problem as before.
 
 ### 23.3 Stations and depots on a slope

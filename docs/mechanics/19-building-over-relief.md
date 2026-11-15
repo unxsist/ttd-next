@@ -24,7 +24,7 @@ earthworks and no price before building. That is the experience we are replacing
 
 | Keep | Why |
 |---|---|
-| The formation model: 3 m of bank, 6 m of cutting at any corner; decks and bores beyond (spec 01) | Arithmetic the player can read; already built, saved and drawn |
+| The formation model: a bank or a cutting at any corner, decks and bores beyond (spec 01) | Arithmetic the player can read; already built, saved and drawn |
 | Decks and bores carry one straight, level piece | The art and the train model have them; diagonal structures would need a new kit (open question 1) |
 | The drag's shape: a run, one 45 degree bend, a run (spec 02 4.10) | Familiar; predictable |
 | One command, all or nothing, equal to its preview | Spec 02 |
@@ -49,7 +49,7 @@ Each piece's tile is carried by the cheapest legal structure for the heights at 
 
 | Structure | Legal when (spec 01, plus this spec) |
 |---|---|
-| Ground (formation) | every corner within 3 m of fill and 6 m of cut; clear of water; no building; a road only as a square level crossing on flat ground at the ground's level; existing track only at the same formation |
+| Ground (formation) | every corner within 6 m of fill and 6 m of cut (the bank limit was 3 m: a floodplain became a viaduct over fields; the first 0.5 m at a corner is free, so near-level land costs only its pieces); clear of water; no building; a road only as a square level crossing on flat ground at the ground's level; existing track only at the same formation |
 | Bridge (deck) | straight and level, at a whole metre; the ground (or bed) at least 1 m below at every corner; at most 40 m of pier and within the kind's height; **clearance** over what is beneath: 7 m over track, **6 m over a road**, 2 m over water; never over a building or a road bridge |
 | Tunnel (bore) | straight and level, at a whole metre; at least 3 m of ground over the floor at every corner, and **7 m under anything built**: track (formation), a **road**, a **building**, or **water** |
 

@@ -333,17 +333,15 @@ def _bake(work, mat, size, samples):
     nt.nodes.active = node
     compat.select_only(work)
     kw = dict(type="EMIT", use_selected_to_active=False, margin=0, use_clear=True, target="IMAGE_TEXTURES", uv_layer=UV_NAME)
-    if sc.cycles.device == "GPU":           # one GPU, many jobs: take turns
-        from lib.gpulock import gpu_lock
-        with gpu_lock(label="(wmask)"):
-            res = bpy.ops.object.bake(**kw)
-    else:
-        res = bpy.ops.object.bake(**kw)
-    if res != {"FINISHED"}:
-        raise RuntimeError(f"wmask bake returned {res}")
     w, h = im.size
-    a = np.empty(w * h * 4, np.float32)
-    im.pixels.foreach_get(a)
+    if sc.cycles.device == "GPU":           # one GPU, many jobs: take turns, in a child Blender (lib/gpulock.py)
+        from lib import gpulock
+        a = gpulock.bake(kw, image=im.name, label="(wmask)")
+    else:
+        if bpy.ops.object.bake(**kw) != {"FINISHED"}:
+            raise RuntimeError("wmask bake did not finish")
+        a = np.empty(w * h * 4, np.float32)
+        im.pixels.foreach_get(a)
     a = a.reshape(h, w, 4)[::-1].copy()
     nt.nodes.remove(node)
     bpy.data.images.remove(im)

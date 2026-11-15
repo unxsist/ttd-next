@@ -276,14 +276,14 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			bool bFresh = SD > -1.2f && SD < 0.9f && Built < 0.3f;
 			if (bFresh)
 			{
-				const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+				const int32 RTX = FMath::FloorToInt32(X / 8.0), RTY = FMath::FloorToInt32(Y / 8.0);
 				for (int32 DY = -3; DY <= 3 && bFresh; ++DY)
 				{
 					for (int32 DX = -3; DX <= 3 && bFresh; ++DX)
 					{
-						if (!M.HasTile(TX + DX, TY + DY)) { bFresh = false; break; }
-						const int32 I = M.TileIndex(TX + DX, TY + DY);
-						if (M.Ground[I] == uint8(EWbGround::Water) && (M.GroundVar[I] & 0x03) == 3) { bFresh = false; }   // wb::kWorkSea
+						if (!M.HasTile(RTX + DX, RTY + DY)) { bFresh = false; break; }
+						const int32 RI = M.TileIndex(RTX + DX, RTY + DY);
+						if (M.Ground[RI] == uint8(EWbGround::Water) && (M.GroundVar[RI] & 0x03) == 3) { bFresh = false; }   // wb::kWorkSea
 					}
 				}
 			}

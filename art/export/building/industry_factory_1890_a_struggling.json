@@ -20,17 +20,18 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 11023,
+ "tris": 11178,
  "materials": [
   "m_timber_bare",
   "nosnow_interior",
   "m_matte",
+  "m_overgrowth",
   "foliage_grass",
   "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 5,
- "bytes": 7763308,
+ "textures": 8,
+ "bytes": 13517452,
  "problems": [],
  "notes": "Overlay for industry_factory_1890_a when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -38,11 +39,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 59.9,
-  "coverage": 0.462,
-  "area_m2": 33.81,
+  "px_per_m": 47.3,
+  "coverage": 0.413,
+  "area_m2": 48.47,
   "borrowed_faces": 10612,
-  "seconds": 2.5,
+  "seconds": 4.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -55,10 +56,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.084,
-   0.088,
-   0.19,
-   0.95
+   0.175,
+   0.059,
+   0.126,
+   0.971
   ]
  },
  "footprint_m": [

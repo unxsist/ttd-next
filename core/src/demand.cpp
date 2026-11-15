@@ -604,9 +604,9 @@ struct Ranked {
     i64 a = 0;
 };
 
-void keep_top(std::vector<Ranked>& v) {
+void keep_top(std::vector<Ranked>& v, std::size_t keep = static_cast<std::size_t>(kTopDestinations)) {
     std::sort(v.begin(), v.end(), [](const Ranked& x, const Ranked& y) { return x.a != y.a ? x.a > y.a : x.to < y.to; });
-    if (v.size() > static_cast<std::size_t>(kTopDestinations)) v.resize(kTopDestinations);
+    if (v.size() > keep) v.resize(keep);
 }
 
 // Each destination's potential: for people, its share of what the houses offer, the shares
@@ -687,7 +687,7 @@ void industry_month(World& w, u32 slot) {
             const PlaceRef to = place_town(w.towns.id_at(i));
             top.push_back(Ranked{to, attraction(w, from, to, true)});
         }
-        keep_top(top);
+        keep_top(top, static_cast<std::size_t>(kTopIndustryDestinations));
         i64 total = 0;
         for (const Ranked& r : top) total += r.a;
         i64 made = ind.cargo[c].produced_last;

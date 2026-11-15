@@ -14,7 +14,7 @@
   ],
   "max": [
    7.45,
-   7.4526,
+   7.45,
    6.2906
   ]
  },
@@ -41,23 +41,23 @@
    0.0
   ]
  },
- "tris": 73976,
+ "tris": 54736,
  "materials": [
-  "m_brick_red",
-  "m_stone_rubble",
-  "m_ashlar_trim",
-  "m_timber",
-  "m_paint",
   "m_paving_mud",
   "glass_water_puddle",
+  "m_brick_red",
   "m_timber_bare",
   "nosnow_interior",
+  "m_timber",
   "m_hay_rick",
   "m_hay_straw",
   "m_roof_clay",
   "m_roof_clay_plain",
+  "m_paint",
   "m_iron",
+  "m_stone_rubble",
   "m_matte",
+  "m_ashlar_trim",
   "m_hay_thatch",
   "glass_water_pond",
   "foliage_grass",
@@ -65,21 +65,19 @@
  ],
  "vertex_color": true,
  "textures": 35,
- "bytes": 70191936,
- "problems": [
-  "73976 triangles, over the 60000 guideline for 'building'"
- ],
+ "bytes": 68412460,
+ "problems": [],
  "notes": "Arable farm yard of about 1905 on 2 x 2 tiles: a tarred weatherboarded barn on a brick plinth under an old half-hipped clay roof with a midstrey porch (great doors folded back, the threshing floor inside), an open-fronted cart shed with two carts, a round corn rick on staddle stones with a thatched cone and a long hipped rick half used, a weatherboarded granary on nine staddle stones with its steps stopping short, sacks of grain at their foot and on a cart in the yard, a pump and stone trough, a hen house on iron wheels, a muck heap with a fork in it, a yard of mud and straw with ruts and puddles, a post-and-rail fence along the lane with the field gate standing open. No farmhouse: place farmhouse_a beside it. No moving parts, no chimneys. Anchors: door (the barn porch), door_b (the granary steps), pump, hens (where the engine's hens should scratch about). Front (-Y) is the yard's railway side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground (cinders, mud, setts) is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
   "file": "industry_farm_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 14.7,
-  "coverage": 0.372,
-  "area_m2": 1808.06,
-  "borrowed_faces": 37949,
-  "seconds": 6.6,
+  "px_per_m": 15.0,
+  "coverage": 0.388,
+  "area_m2": 1800.91,
+  "borrowed_faces": 19797,
+  "seconds": 23.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -92,9 +90,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.437,
-   0.068,
-   0.192,
+   0.433,
+   0.067,
+   0.199,
    0.261
   ]
  },

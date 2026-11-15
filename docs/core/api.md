@@ -2012,6 +2012,12 @@ month turns). Gathering the overlay and the places' destinations costs 0.8 ms an
 second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load or
 `publish`), and so are the station windows' groups (0.1 to 0.2 ms).
 
+On core 5's 32 km region (seed 3, 1935: 150 places, 1,218 industries; the build PC, MSVC): every
+place's destinations are built in 24 ms when the map loads; the overlay holds 4,564 flows (1,196
+from towns, 3,368 from industries: an industry keeps its top four destinations) and gathers them in
+0.6 ms once a second. **The interface should not draw them all**: show people or freight, cull to
+the view, and hide flows under a few units a month at region zoom.
+
 ## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
 
 > **Status (2026-11-15): on main and tested** (`core/tests/test_road.cpp`): the shared
@@ -2492,9 +2498,9 @@ Events (`Event::mode` 2): `ShipBought`, `ShipLeftDepot`, `ShipArrived`, `ShipDep
 
 ### 22.7 The roster
 
-36 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
+72 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
 the art id: narrowboat (1850-1935, canal, 6 km/h, 30 t), sailing barge (1850-1914, canal, 80 t),
-paddle packet (1850-1925, river, 250 passengers or mail), motor barge (1905-1965, canal, 350 t),
+paddle packet (1850-1925, river, 250 passengers or mail), steam launch (1880-1960, canal, 12 km/h, 60 passengers or mail: a river bus), motor barge (1905-1965, canal, 350 t),
 steel motor barge (1965-, canal, 16 km/h, 400 t), motor coaster (1935-1975, river, 750 t), ferry (1965-2040, sea, 600 passengers), container feeder
 (1975-, sea, 4,000 crates of goods), hydrogen coaster (2040-, river, 3,000 t). Ids `<hull>_<cargo>`.
 
@@ -2530,7 +2536,11 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 
 ### 22.10 Not there yet
 
-Aqueducts; `drag_waterway` puts locks only on straight stretches of three tiles;
-no lanes lead to the coast's ports; ships age (running costs) but do not break down; the shipped counties' primary
-industries mostly stand away from water, so the autopilot finds few ship lines without placing
-industries; one boat per quay (a long quay does not take two).
+- No real port town: the villages keep 17 tiles or more off the coast, so a port's quay reaches no
+  houses; passengers by sea or by the river launch need buses feeding them at shared stations.
+- One boat at a quay at a time, however long the quay.
+- Ships age (running cost) but do not break down.
+- `drag_waterway` puts locks only on straight stretches of three tiles; no aqueducts.
+- The 4 km maps' industries stand away from the water: the pilot finds no ship line there.
+- A road bridge built at +1 m over a river closes it to boats (canal boats need 2 m): core 1's
+  decks have no ramps yet.

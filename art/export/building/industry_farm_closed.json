@@ -9,30 +9,32 @@
  "bounds": {
   "min": [
    -7.6447,
-   -7.4077,
+   -7.2926,
    -0.1134
   ],
   "max": [
    6.9885,
-   7.2869,
+   7.0616,
    6.5716
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 31614,
+ "tris": 32190,
  "materials": [
   "m_matte",
   "nosnow_interior",
   "m_timber_bare",
+  "m_overgrowth",
+  "m_overgrowth_moss",
   "m_timber",
   "m_paint",
   "foliage_grass",
   "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 8,
- "bytes": 15277100,
+ "textures": 14,
+ "bytes": 27298896,
  "problems": [],
  "notes": "Overlay for industry_farm when the industry is closed: drawn on top of it at the same origin and rotation. Most panes boarded or broken, weeds, willowherb and saplings on the yard, rust bloom on the steel, the gate shut with a hoarding or temporary mesh fencing, a blank agent's board. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (closed) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -40,11 +42,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 44.4,
-  "coverage": 0.543,
-  "area_m2": 288.26,
+  "px_per_m": 36.9,
+  "coverage": 0.485,
+  "area_m2": 372.51,
   "borrowed_faces": 30800,
-  "seconds": 24.1,
+  "seconds": 8.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -57,10 +59,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.525,
-   0.021,
-   0.068,
-   0.856
+   0.667,
+   0.015,
+   0.06,
+   0.637
   ]
  },
  "footprint_m": [

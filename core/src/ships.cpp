@@ -1,7 +1,6 @@
 // Ships: quays, shipyards, buying, routing over water, movement, locks at work, berthing
 // (docs/mechanics/15-water.md 4.3 to 4.6, docs/core/api.md 22).
 #include <algorithm>
-#include <map>
 
 #include "sim_internal.h"
 #include "water_internal.h"
@@ -155,6 +154,51 @@ struct SearchNode {
     bool closed = false;
 };
 
+// The search's nodes by tile: a flat table with open addressing (lookups only, never iterated, so its
+// order cannot leak into the result). Grows by doubling; a reference holds until the next new key.
+class NodeTable {
+public:
+    NodeTable() { reset(1u << 12); }
+    SearchNode& operator[](u32 key) {
+        if ((used_ + 1) * 4 > keys_.size() * 3) grow();
+        u32 i = slot(key);
+        if (keys_[i] == kNoId) {
+            keys_[i] = key;
+            vals_[i] = SearchNode();
+            ++used_;
+        }
+        return vals_[i];
+    }
+
+private:
+    std::vector<u32> keys_;
+    std::vector<SearchNode> vals_;
+    u32 used_ = 0;
+    void reset(std::size_t n) {
+        keys_.assign(n, kNoId);
+        vals_.assign(n, SearchNode());
+        used_ = 0;
+    }
+    u32 slot(u32 key) const {
+        const u32 mask = static_cast<u32>(keys_.size() - 1);
+        u32 i = (key * 2654435761u) & mask;
+        while (keys_[i] != kNoId && keys_[i] != key) i = (i + 1) & mask;
+        return i;
+    }
+    void grow() {
+        std::vector<u32> keys = std::move(keys_);
+        std::vector<SearchNode> vals = std::move(vals_);
+        reset(keys.size() * 2);
+        for (std::size_t k = 0; k < keys.size(); ++k) {
+            if (keys[k] == kNoId) continue;
+            const u32 i = slot(keys[k]);
+            keys_[i] = keys[k];
+            vals_[i] = vals[k];
+            ++used_;
+        }
+    }
+};
+
 // The cheapest way over the water from tile `start` to any tile of `goals` (sorted tile indices).
 // Returns false when there is none; `tiles` from start to the goal reached.
 bool search(const World& w, const Hull& h, u32 start, const std::vector<u32>& goals, std::vector<u32>& tiles, i32* why_x = nullptr, i32* why_y = nullptr) {
@@ -174,7 +218,7 @@ bool search(const World& w, const Hull& h, u32 start, const std::vector<u32>& go
         const i64 lo = min_of(dx, dy), hi = max_of(dx, dy);
         return (hi - lo) * kStraightMm + lo * 11313;
     };
-    std::map<u32, SearchNode> nodes;
+    NodeTable nodes;
     std::vector<std::pair<i64, u32>> open; // (f, tile), a min-heap by f then tile
     const auto cmp = [](const std::pair<i64, u32>& a, const std::pair<i64, u32>& b) { return a.first != b.first ? a.first > b.first : a.second > b.second; };
     nodes[start].g = 0;

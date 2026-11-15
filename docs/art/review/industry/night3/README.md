@@ -32,6 +32,18 @@ it, turned to face it), then the early side and the modern side closer.
 ![Iron and steel to goods](chain_steel.jpg)
 ![Oil and fuel](chain_oil.jpg)
 
+## The original industries, modernised
+
+The four industries of 1905 had no later asset, so a 1980 county showed Edwardian pits. Each now has a successor
+(core 3 picks it by year): `industry_colliery_1960_a` (a steel tower headgear with two sheave rotors, clad heapstead
+and washery, brick winder and fan houses, pithead baths, a rapid-loading bunker over the siding),
+`industry_power_station_1960_a` (brick boiler house and turbine hall with tall glazing, a 70 m concrete stack, a
+precipitator, coal galleries, a transformer compound; the cooling towers are their own asset), `industry_farm_1970_a`
+(a steel portal barn of straw bales, galvanised grain bins and a dryer, a tractor and trailer) and
+`industry_flour_mill_1960_a` (concrete silos with a head house, a concrete-frame mill block, intake and loading docks).
+
+![Colliery and power station from 1960, farm from 1970, flour mill from 1960](modern_originals.jpg)
+
 ## The road station parts
 
 Core 1's four kinds (`docs/core/api.md` 20.1), five eras each (1910, 1930, 1965, 1995, 2045; depots 1905 to 2045):
@@ -78,6 +90,17 @@ along Y; copies stand side by side as the yard piles. wood `load_logs`, planks `
 ![The loads, a second copy of each beside it](loads_near.jpg)
 ![Ore, the skid tank, drums](loads_near2.jpg)
 
+## Counts and budgets
+
+| Set | Assets | Triangles |
+|---|---|---|
+| New-chain industries, early and modern | 20 (+ 7 moving parts) | 12k to 60k each |
+| The four original industries, modernised | 4 (+ sheave rotor) | 20k to 42k |
+| The four 1905 industries, made leaner tonight | 4 | 92k/90k/76k/83k down to 59k/67k/55k/62k |
+| Struggling and closed overlays | 56 | 1k to 46k each (most of it merged weeds) |
+| Road station parts (bus stop, goods stop, bus bay, lorry bay, five eras; depots 1905-2045) | 25 | 0.8k to 6k |
+| Cargo loads | 20 | 0.4k to 6.7k |
+
 ## Not good enough yet
 
 - **The machines** (the 1970 mine's shovel and dump truck, the 1970 works' goliath crane, the forest's harvester and
@@ -87,6 +110,11 @@ along Y; copies stand side by side as the yard piles. wood `load_logs`, planks `
 - **The modern paper mill's colour bands** come out grey under the cladding texture; the 1975 and 1985 buildings lean on
   their textures and read plainer than the brick works of 1890.
 - **The yards' stock places stand empty** until the engine fills them; a bare levelled deck reads a little sterile on its own.
+- **Not yet seen in the game.** Everything here is Cycles on the build PC with the shared weathering preview; the Unreal look
+  (its glass, its weathering, the decay overlays switched by state) is unjudged until the engine shows them.
+- **The tall modern assets** (the 70 m stack, the 30 m silo mill) are cropped by the review's game camera framing.
+- **The 1905 power station and flour mill** are still a little over the 60k guideline (67k, 62k) after tonight's slimming;
+  their slate roofs are laid slate by slate and could move to course roofs.
 - **Drive-through goods stops** are modest (a shelter and a bench each side); they could carry more.
 - The lorries' beds (another artist's) carry built-in loads or closed bodies, so the engine cannot show our loads on them yet
   (raised with the plan).

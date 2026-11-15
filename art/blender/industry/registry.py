@@ -223,7 +223,7 @@ ASSETS["shop_1890_corner_a"] = dict(
 # (n3_wood.py, n3_steel.py, n3_oil.py, n3_stops.py), so they can be written side by side.
 import importlib  # noqa: E402
 
-for _m in ("n3_wood", "n3_steel", "n3_oil", "n3_stops", "n3_loads"):
+for _m in ("n3_wood", "n3_steel", "n3_oil", "n3_stops", "n3_loads", "n3_modern", "n3_modern2"):
     try:
         _mod = importlib.import_module(_m)
     except ModuleNotFoundError as _e:
@@ -260,7 +260,8 @@ for _id, _rn in (("industry_sawmill_1890_a", _SAW), ("industry_sawmill_1975_a", 
 # Night 3: every industry's struggling and closed overlays (n3_decay.py)
 import n3_decay  # noqa: E402
 
-_DECAY_IDS = ["industry_colliery", "industry_power_station", "industry_farm", "industry_flour_mill"] + sorted(
+_DECAY_IDS = ["industry_colliery", "industry_power_station", "industry_farm", "industry_flour_mill",
+              "industry_colliery_1960_a", "industry_power_station_1960_a", "industry_farm_1970_a", "industry_flour_mill_1960_a"] + sorted(
     k for k in ASSETS if k.startswith("industry_") and any(k.startswith(p) for p in (
         "industry_forest_", "industry_sawmill_", "industry_papermill_", "industry_printworks_", "industry_ironmine_", "industry_steelworks_",
         "industry_factory_1890", "industry_factory_1990", "industry_oilwells_", "industry_refinery_", "industry_fueldepot_"))

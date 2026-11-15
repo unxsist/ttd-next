@@ -371,7 +371,11 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			// Nettles and docks: where the ground is rich and nobody cuts: against buildings and walls, round gateways and troughs, under hedgerow trees.
 			const float Rich = FMath::Max3(1.0f - CoverSmooth(0.6f, 2.2f, Building), CoverSmooth(0.05f, 0.22f, Wear), Tree * 0.6f);
 			float Nettle = 0.050f * Rich * FMath::Max(Verge, 0.35f) * CoverSmooth(0.30f, 0.55f, N5);
-			if (bGarden || bPasture) { Herb *= 0.5f; }
+			if (bPasture) { Herb *= 0.5f; }
+			// colour (quality pass): gardens are full of flowers, in beds along their edges and against the house; hay meadows
+			// show drifts of buttercup and clover in May. The share of the same plant budget, not more plants.
+			if (bGarden) { Herb = 0.05f * FMath::Max(Verge, 1.0f - CoverSmooth(0.6f, 3.0f, Building)) * CoverSmooth(0.2f, 0.5f, Drift) + 0.012f; }
+			if (bMeadow) { Herb += 0.02f * CoverSmooth(0.40f, 0.70f, Drift); }
 			if (bStreet) { Herb *= 0.3f; Tall *= 0.5f; }
 			const float Sum = Tall + Short + Herb + Nettle;
 			const float Pick = R4 / FMath::Max(Density, 0.01f);

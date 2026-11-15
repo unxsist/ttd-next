@@ -276,6 +276,22 @@ def cab_fronts(c, yf_front, yf_rear, win_z):
             o.append(hg)
         yg = yf(2.10, 0.0) + sg * 0.09
         o += E.handrail([(-0.75, yg - sg * 0.07, 2.10), (-0.75, yg, 2.10), (0.75, yg, 2.10), (0.75, yg - sg * 0.07, 2.10)], 0.014, ST, f"front_rail_{end}")
+        # the windscreens' rubber gaskets: a thick round section standing proud of the raked face all round each pane
+        # (quality pass: the panes read as flat black holes from the game camera)
+        for sx in (-1, 1):
+            x0, x1 = 0.13, 0.93
+            z0, z1 = win_z[0] + 0.04, win_z[1] - 0.04
+            loop = []
+            for t in np.linspace(0, 1, 10, endpoint=False):
+                loop.append((x0 + (x1 - x0) * t, z0))
+            for t in np.linspace(0, 1, 6, endpoint=False):
+                loop.append((x1, z0 + (z1 - z0) * t))
+            for t in np.linspace(0, 1, 10, endpoint=False):
+                loop.append((x1 - (x1 - x0) * t, z1))
+            for t in np.linspace(0, 1, 6, endpoint=False):
+                loop.append((x0, z1 - (z1 - z0) * t))
+            pts = [(sx * xx, yf(zz, xx) + sg * 0.010, zz) for (xx, zz) in loop]
+            o.append(rs.tube(pts, 0.022, RB, 8, fillet=0.06, name=f"windscreen_gasket_{end}", part="front_fittings", closed=True))
     return o
 
 
@@ -292,6 +308,12 @@ def side_fittings(c, sec, Y):
         side += rs.steps(Y(d0 + 0.06), Y(d1 - 0.06), c.x_max - 0.02, c.z_bot, treads=(0.46, 0.86), slot=NB, name="cab_steps", out=0.06, inn=0.16)
         # the side window's frame and a rain strip over the door
         side.append(rs.bar([(c.x_max + 0.012, Y(d0 - 0.05), 3.06), (c.x_max + 0.012, Y(d1 + 0.05), 3.06)], 0.03, 0.016, getattr(c, "body_slot", BL), 0.003, "rain_strip", "doors", up=(0, 0, 1)))
+    # the gutter along the cant rail the length of the body, and the jacking pads at the corners of the underframe
+    zg = c.z_cant - 0.03
+    side.append(rs.bar([(sec.x_of_z(zg) + 0.012, Y(c.cab - 0.10), zg), (sec.x_of_z(zg) + 0.012, Y(2 * c.hb - c.cab + 0.10), zg)], 0.028, 0.022,
+                       getattr(c, "body_slot", BL), 0.004, "gutter", "body_trim", up=(0, 0, 1)))
+    for s_ in (0.55, 2 * c.hb - 0.55):
+        side.append(rs.box(1.32, 1.46, Y(s_) - 0.16, Y(s_) + 0.16, 0.98, 1.10, NB, 0.01, "jacking_pad", "underframe", frame="+X"))
     # small engine-room windows have rubber frames; body-side panel fixings are the seams
     for s in c.windows:
         for zz in (2.55, 2.95):

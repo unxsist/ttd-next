@@ -90,9 +90,10 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-14 (after the guideway's drawn ramps): no
-warnings at `/W4`; 92 of 92 tests pass; the golden replays give the same hashes as on Linux. Send
-`content/eras.wbdata`, `content/tiers.wbdata` and every map the tests read (`content/maps/*.wbmap`).
+Last checked 2026-11-15 (core 4, after the water: canals, locks, ships, the coast): no warnings
+at `/W4`; 155 of 155 tests pass; the golden replays give the same hashes as on Linux. Send
+`content/eras.wbdata`, `content/tiers.wbdata`, every map the tests read (`content/maps/*.wbmap`) and
+`core/tools` (a test includes `water_pilot.h`).
 
 ## The decades game
 

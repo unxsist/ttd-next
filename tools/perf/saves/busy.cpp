@@ -61,7 +61,9 @@ int main(int argc, char** argv) {
     std::FILE* f = std::fopen(argv[4], "w");
     if (f == nullptr) return 1;
     const Town& t = w.towns.at(big);
-    std::fprintf(f, "{\n  \"year\": %d,\n  \"map_tiles\": %d,\n  \"biggest_town\": {\"name\": \"%s\", \"tile\": [%d, %d], \"people\": %u},\n", w.cal.year, w.map.width(),
+    // perf-gpu's camera paths read map_m, city (metres), train (1-based railway train number, 0 none) and plane.
+    std::fprintf(f, "{\n  \"map_m\": %d, \"city\": [%d, %d], \"train\": %u, \"plane\": %u,\n", w.map.width() * 8, t.cx * 8 + 4, t.cy * 8 + 4, n_tr > 0 ? 1u : 0u, n_ac > 0 ? 1u : 0u);
+    std::fprintf(f, "  \"year\": %d,\n  \"map_tiles\": %d,\n  \"biggest_town\": {\"name\": \"%s\", \"tile\": [%d, %d], \"people\": %u},\n", w.cal.year, w.map.width(),
                  t.name.c_str(), t.cx, t.cy, t.population);
     std::fprintf(f, "  \"trains\": %u, \"road_vehicles\": %u, \"ships\": %u, \"aircraft\": %u, \"lines\": %u, \"stations\": %u,\n", n_tr, n_rv, n_sh, n_ac, n_ln, n_st);
     std::fprintf(f, "  \"towns\": %u, \"objects\": %u\n}\n", w.towns.live_count(), w.map.objects.live_count());

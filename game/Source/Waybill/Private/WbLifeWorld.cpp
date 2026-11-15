@@ -7,6 +7,7 @@
 #include "WbTerrain.h"
 
 #include "Algo/Reverse.h"
+#include "Async/ParallelFor.h"
 
 namespace
 {
@@ -202,7 +203,9 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 
 	// ---- The grid.
 	const bool bGround = Ground.IsValid();
-	for (int32 Cy = 0; Cy < NY; ++Cy)
+	// big maps and memory: rows in parallel (every cell reads the land and the ground and writes only itself), so the
+	// grid's rebuild when the ground's window moves is a short pause, not a hitch.
+	ParallelFor(NY, [&](int32 Cy)
 	{
 		for (int32 Cx = 0; Cx < NX; ++Cx)
 		{
@@ -251,7 +254,7 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 			if (bCross && Track < 2.2f) { K += 4; }
 			Cost[C] = uint8(K);
 		}
-	}
+	});
 
 	// ---- Things that stand in the way, doors, and the ways through and over.
 	const auto BlockBox = [this](const FVector2D& Pos, double Bearing, FVector2D Min, FVector2D Max, uint8 Bits)

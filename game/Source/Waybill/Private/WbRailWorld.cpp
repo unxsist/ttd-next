@@ -354,9 +354,19 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	// is worked out anew from the snapshot (cheap), but only what differs reaches the renderer: the land is told
 	// which tiles changed, and the track and the lineside are held in chunks that are written only when their
 	// instances differ (FWbInstanceChunks).
+	WB_SCOPE(RailRebuild);
 	const double T0 = FPlatformTime::Seconds();
 	const wb::Map& Map = Snapshot.map->map;
-	TellLand(Map);
+	// perf-cpu: each stage's time on the first build (a big network's took minutes on the region; which one?)
+	double StageT = T0;
+	const auto Stage = [this, &StageT](const TCHAR* Name)
+	{
+		const double Now = FPlatformTime::Seconds();
+		if (!BuiltMap || Now - StageT > 0.05) { UE_LOG(LogWb, Display, TEXT("LogWb: rail: rebuild stage %s %.0f ms"), Name, (Now - StageT) * 1000.0); }
+		StageT = Now;
+	};
+	{ WB_SCOPE(RailTellLand); TellLand(Map); }
+	Stage(TEXT("tell land"));
 	const double T1 = FPlatformTime::Seconds();
 	if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu) { Sim->BuildGeometry(Map, Geometry); bHaveGeometry = true; }   // the first time CreateWorld() may already have
 	BuiltTrackRevision = Snapshot.map->track_revision;
@@ -366,13 +376,17 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		// (the simulation never knew of them). A map's own track is left alone: its maker saw to it.
 		for (wb::u32 i = 0; i < Map.tile_count(); ++i) { if (Map.tile_at(i).track != 0) { ChangedTiles.Add(FIntPoint(Map.tile_x(i), Map.tile_y(i))); } }
 	}
-	ClearTheWay();
+	Stage(TEXT("geometry"));
+	{ WB_SCOPE(RailClearWay); ClearTheWay(); }
+	Stage(TEXT("clear the way"));
 	if (bTraffic) { const wb::Map& Rails = Map; Traffic.OnTrackChanged([&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }   // rail (the decades)
 	const double T2 = FPlatformTime::Seconds();
 	Track.SetYear(Snapshot.year);   // rail (the decades): the guideway kit of the years
 	TrackKitSwift = FWbRailTrack::IsSwiftYear(Snapshot.year);
-	Track.Build(this, Map, Geometry);
-	Wires.Build(this, Map, Geometry);   // rail (the decades)
+	{ WB_SCOPE(RailTrackBuild); Track.Build(this, Map, Geometry); }
+	Stage(TEXT("track"));
+	{ WB_SCOPE(RailWires); Wires.Build(this, Map, Geometry); }   // rail (the decades)
+	Stage(TEXT("wires"));
 	const double T3 = FPlatformTime::Seconds();
 	const wb::Content& Content = Sim->Content();
 	const FWbSite Site = FWbSite::Of(AWbTerrain::Get(this), WbRail::Origin());
@@ -414,8 +428,10 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 			PlacedThings.Add({ IdName, FWbRailFrame::Facing(FVector(Pos.X, Pos.Y, Z), Front, FVector::UpVector), bRailProp && !Id.Contains(TEXT("fence")) && !Id.Contains(TEXT("crossing_deck")) });
 		}
 	}
+	Stage(TEXT("placed things"));
 	Lineside.bPathSignals = Bridge != nullptr && Sim->Signalling() != 0;   // new games: the simulation's own signals are drawn
-	Lineside.Build(this, Map, Geometry, Track, PlacedTypes, Site);
+	{ WB_SCOPE(RailLineside); Lineside.Build(this, Map, Geometry, Track, PlacedTypes, Site); }
+	Stage(TEXT("lineside"));
 	const double T4 = FPlatformTime::Seconds();
 
 	// The site-fit check (WbRailSite.h): what the lineside laid is in it already; add what the map places
@@ -423,7 +439,8 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	// again whenever the track changes, so a line the player builds is checked like the map's own.
 	FWbSiteFit& Fit = Lineside.GetFit();
 	for (const FPlacedThing& Thing : PlacedThings) { Fit.Add(Thing.Id, Thing.Frame, 0, Thing.bStands, true); }
-	SiteProblems = Fit.Run(Map, Site);
+	{ WB_SCOPE(RailSiteFit); SiteProblems = Fit.Run(Map, Site); }
+	Stage(TEXT("site fit"));
 	const double T5 = FPlatformTime::Seconds();
 	if (!bSceneryBuilt)
 	{
@@ -434,7 +451,9 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		PaveRoadBridges();
 	}
 
+	Stage(TEXT("scenery"));
 	BuildBoreDarkness();
+	Stage(TEXT("bores"));
 
 	// Smoke from the chimneys of the map's buildings (anchors named chimney_*): about one hearth in three is lit.
 	if (!bChimneysLit && FWbTune::Get().F(TEXT("steam.chimneys"), 1.0f) > 0.5f)
@@ -497,6 +516,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		// <<< rail
 		UE_LOG(LogWb, Display, TEXT("LogWb: rail: %d chimneys smoking, %d on industries"), Lit, Works);
 	}
+	Stage(TEXT("chimneys"));
 	const FWbRailTrack::FStats& S = Track.GetStats();
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: track built in %.1f ms: %.0f m, %d plain lines, %d turnouts, %d instances in %d components, %d spline mesh components; lineside %d instances in %d components, %d signals"),
 		S.BuildMs, S.Metres, S.Lines, S.Junctions, S.Instances, S.Components, S.SplineComponents, Lineside.GetStats().Instances, Lineside.GetStats().Components, Lineside.GetStats().Signals);
@@ -645,7 +665,9 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		{
 			const wb::Map& Rails = Snap->map->map;
 			Traffic.Init(this);
-			Traffic.Rebuild(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
+			const double Tt = FPlatformTime::Seconds();
+			{ WB_SCOPE(TrafficRebuild); Traffic.Rebuild(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }
+			UE_LOG(LogWb, Display, TEXT("LogWb: rail: traffic rebuilt in %.0f ms"), (FPlatformTime::Seconds() - Tt) * 1000.0);
 		}
 		else { bTraffic = false; }
 	}

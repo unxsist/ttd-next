@@ -784,6 +784,7 @@ void FWbPlaced::Set(const TArray<FItem>& Items)
 		for (const FWbAssetPart& Part : Info->Parts)
 		{
 			if (Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom") || Part.Kind == TEXT("gate") || Part.Kind == TEXT("cargo") || !WbRail::FindMesh(Part.Mesh)) { continue; }
+			if (I.bNoRotors && Part.Kind == TEXT("rotor")) { continue; }
 			Xf.FindOrAdd(Part.Mesh).Add(FTransform(FWbAssets::AssetToUE(Part.At)) * Root);
 			Custom.FindOrAdd(Part.Mesh).Append(W, WbWeather::NumFloats);
 		}
@@ -1088,6 +1089,8 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		if (!bLit) { Air.SetRunways(Runways); bLit = true; }
 	}
 	Ships.Update(AllShips, GameSeconds, CameraMap);
+	DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
+	CraneClock = GameSeconds;
 	if (!FollowWhat.IsEmpty())
 	{
 		// The camera follows the first ship or aircraft (its middle, a little above the water or at its height).
@@ -1221,6 +1224,7 @@ namespace
 		S.Water = (TX >= 0 && TY >= 0 && TX < int32(M.width()) && TY < int32(M.height()) && wb::water_is_sea(M, TX, TY)) ? 1 : 0;
 		S.Livery = Livery(int32(V.owner));
 		if constexpr (requires { V.load > 0u; }) { S.bLoaded = V.load > 0u; }   // the cargo part only when it carries some
+		if constexpr (requires { V.state; }) { S.bBerthed = uint8(V.state) == 8; }   // ShipState::Berthed
 			Out.Add(S);
 	}
 
@@ -1234,6 +1238,7 @@ namespace
 void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* Traffic)
 {
 	Lamps.Reset();   // this frame's moving and flickering lamps: the works' here, the ships' and aircraft's in Update
+	Cranes.Reset();
 	ShipViews.Reset();
 	AircraftViews.Reset();
 	if (!Snap.map || !Snap.map->content) { return; }
@@ -1340,7 +1345,9 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 								FWbPlaced::FItem Crane = I;
 								Crane.Asset = bLate ? FName(TEXT("crane_dock_1955_a")) : FName(TEXT("crane_dock_1880_a"));
 								Crane.Pos = I.Pos + FVector(At->X * FMath::Cos(Yaw) - At->Y * FMath::Sin(Yaw), At->X * FMath::Sin(Yaw) + At->Y * FMath::Cos(Yaw), At->Z);
+								Crane.bNoRotors = true;   // its jib slews (DrawCranes)
 								Placed.Add(Crane);
+								Cranes.Add({ Crane.Asset, Crane.Pos, Crane.Bearing });
 							}
 						}
 					}
@@ -1803,4 +1810,42 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 		}
 	}
 	(void)M;
+}
+
+void FWbModes::DrawCranes(const TArray<FWbShipView>& Ships, double GameSeconds, double Dt)
+{
+	// Each dock crane's jib (its rotor part about Z; 0 = over the water) slews between the hold and the quay while a ship
+	// lies berthed within reach, and swings back to rest over the quay when none does.
+	TMap<FName, TArray<FTransform>> Xf;
+	JibAngle.SetNum(Cranes.Num());
+	for (int32 i = 0; i < Cranes.Num(); ++i)
+	{
+		const FCrane& Cr = Cranes[i];
+		const FWbAssetInfo* Info = FWbAssets::Get().Find(Cr.Asset);
+		if (!Info) { continue; }
+		bool bWork = false;
+		for (const FWbShipView& S : Ships) { bWork = bWork || (S.bBerthed && FVector2D::DistSquared(S.Pos, FVector2D(Cr.Pos.X, Cr.Pos.Y)) < 40.0 * 40.0); }
+		const double Phase = double(uint32(Cr.Pos.X * 7.0 + Cr.Pos.Y * 13.0) % 360);
+		const double Cycle = FMath::Sin((GameSeconds / 36.0 + Phase / 360.0) * UE_DOUBLE_TWO_PI);
+		const double Want = bWork ? FMath::Clamp(Cycle * 1.6, -1.0, 1.0) * 80.0 : 150.0;   // to and fro over the hold; at rest swung in over the quay
+		const double Rate = 14.0 * Dt;                                                     // degrees a second: a slewing crane is slow
+		JibAngle[i] = JibAngle[i] + FMath::Clamp(Want - JibAngle[i], -Rate, Rate);
+		const FTransform Root(FRotator(0.0, FWbAssets::YawForBearing(Cr.Bearing), 0.0), WbRail::ToUE(Cr.Pos));
+		for (const FWbAssetPart& Part : Info->Parts)
+		{
+			if (Part.Kind != TEXT("rotor") || !WbRail::FindMesh(Part.Mesh)) { continue; }
+			// Unreal is the asset's space mirrored in y: a turn of +a about the asset's Z is -a in Unreal
+			Xf.FindOrAdd(Part.Mesh).Add(FTransform(FRotator(0.0, -JibAngle[i], 0.0), FWbAssets::AssetToUE(Part.At)) * Root);
+		}
+	}
+	for (TPair<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>>& C : JibComponents) { if (!Xf.Contains(C.Key) && C.Value.IsValid()) { C.Value->ClearInstances(); } }
+	for (TPair<FName, TArray<FTransform>>& P : Xf)
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent>& Weak = JibComponents.FindOrAdd(P.Key);
+		if (!Weak.IsValid()) { Weak = WbRail::MakeInstances(Owner, P.Key, WbWeather::NumFloats, true); }
+		UInstancedStaticMeshComponent* C = Weak.Get();
+		if (!C) { continue; }
+		if (C->GetInstanceCount() != P.Value.Num()) { C->ClearInstances(); C->AddInstances(P.Value, false, true); }
+		else { C->BatchUpdateInstancesTransforms(0, P.Value, true, true, false); }
+	}
 }

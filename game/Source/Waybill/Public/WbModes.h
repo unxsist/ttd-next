@@ -42,6 +42,7 @@ struct FWbShipView
 	double Length = 20.0, Beam = 4.0, Draught = 1.2;   // used when there is no art
 	uint8 Water = 0;                     // 0 river or canal, 1 sea (rolls more, wake lasts longer)
 	bool bLoaded = true;                 // its cargo part (sheeted hold, containers) is drawn
+	bool bBerthed = false;               // alongside a quay: the cranes there work
 	bool bVisible = true;
 	FLinearColor Livery = FLinearColor(0.08f, 0.10f, 0.14f, -1.0f);   // alpha below 0: the art's own paint_default
 };
@@ -145,7 +146,7 @@ private:
 class WAYBILL_API FWbPlaced
 {
 public:
-	struct FItem { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };   // map metres; compass bearing the art's front (-Y) faces
+	struct FItem { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; bool bNoRotors = false; };   // bNoRotors: its rotor parts are drawn by someone else (they move)   // map metres; compass bearing the art's front (-Y) faces
 	void Init(AActor* InOwner, const TCHAR* InLabel = TEXT("station parts")) { Owner = InOwner; Label = InLabel; }
 	void Set(const TArray<FItem>& Items);
 	int32 Num() const { return Shown; }
@@ -206,6 +207,13 @@ private:
 	FWbAir Air;
 	FWbPlaced Parts;
 	FWbPlaced Apron;                          // what stands round an aircraft at its stand
+	// Dock cranes: their jibs slew to and fro while a ship lies berthed near them
+	struct FCrane { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };
+	TArray<FCrane> Cranes;
+	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> JibComponents;
+	TArray<double> JibAngle;
+	double CraneClock = 0.0;
+	void DrawCranes(const TArray<FWbShipView>& Ships, double GameSeconds, double Dt);
 	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
 	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
 	void DrawLamps();

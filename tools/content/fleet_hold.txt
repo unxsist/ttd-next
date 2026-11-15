@@ -23,3 +23,5 @@ ship_containerbarge_1990_a
 ship_steamer_1895_a
 ship_waterbus_1998_a
 van_2045_a
+ship_hydrofoil_1965_a
+ship_pushconvoy_2025_a

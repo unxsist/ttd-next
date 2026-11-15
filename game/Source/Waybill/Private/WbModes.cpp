@@ -1104,7 +1104,7 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	}
 	Ships.Update(AllShips, GameSeconds, CameraMap);
 	DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
-	DrawCrew(AllShips, Terrain, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
+	DrawCrew(AllShips, Terrain, Map, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	DrawCrowd(FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	CraneClock = GameSeconds;
 	if (!FollowWhat.IsEmpty())
@@ -1907,7 +1907,7 @@ void FWbModes::DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds
 	}
 }
 
-void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, double GameSeconds, double Dt)
+void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, const FWbMapData* Map, double GameSeconds, double Dt)
 {
 	if (HelmKind < 0) { HelmKind = Life.KindOf(TEXT("person_man_a")); HorseKind = Life.KindOf(TEXT("animal_horse_a")); BoyKind = Life.KindOf(TEXT("person_child_a")); }
 	if (HelmKind < 0 && HorseKind < 0) { return; }
@@ -1946,8 +1946,17 @@ void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Te
 		if (const FVector* Tow = Info->Anchors.Find(FName(TEXT("towline"))); Tow && HorseKind >= 0)
 		{
 			const FVector Post = Hull.Point(*Tow) + Origin;
-			const FVector2D Side(-D.Y * S.TowSide, D.X * S.TowSide);
-			const FVector2D H2 = FVector2D(Post.X, Post.Y) + D * 22.0 + Side * 5.0;
+			// the towpath's bank: the side the core says, else whichever bank is dry ground (a horse never walks on water)
+			const auto Wet = [Map](const FVector2D& P) { return Map && Map->IsWater(FMath::FloorToInt32(P.X / 8.0), FMath::FloorToInt32(P.Y / 8.0)); };
+			FVector2D Side(-D.Y * S.TowSide, D.X * S.TowSide);
+			FVector2D H2 = FVector2D(Post.X, Post.Y) + D * 22.0 + Side * 5.0;
+			if (Wet(H2)) { Side = -Side; H2 = FVector2D(Post.X, Post.Y) + D * 22.0 + Side * 5.0; }
+			if (Wet(H2))
+			{
+				if (Cr.Horse >= 0) { Life.Hide(HorseKind, Cr.Horse); }
+				if (Cr.Boy >= 0) { Life.Hide(BoyKind, Cr.Boy); }
+				continue;
+			}
 			const double HZ = Terrain ? Terrain->HeightAt(H2.X, H2.Y) : S.WaterZ + 1.0;
 			const double Move = FMath::Abs(S.Speed) * Dt;
 			const bool bWalk = FMath::Abs(S.Speed) > 0.15;

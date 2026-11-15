@@ -22,7 +22,7 @@ constexpr i32 kCornerCost = 9000;        // a right-angled corner (two kinks at 
 constexpr i32 kStopPassedCost = 24000;
 constexpr i32 kPlaceTakenCost = 120000;
 constexpr u32 kSearchLimit = 150000;      // states looked at in one route search at most
-constexpr u64 kTickStates = 120000;       // route-search states a tick may spend: past it, vehicles wait a tick for their turn
+constexpr u64 kTickStates = 40000;        // route-search states a tick may spend: past it, vehicles wait a tick for their turn
 constexpr i64 kEstimateWeight = 3;        // the estimate counts half again (x 3 / 2): a near-best way, found much sooner
 constexpr u32 kRetryTicks = 900;            // no way to its stop: it looks again in 30 s, or at once when a road changes
 constexpr u32 kDwellMin = 150;            // at least 5 s at a stop ...
@@ -124,7 +124,11 @@ void register_vehicle(const Map& m, const RoadVehicle& v, u32 slot, std::vector<
 
 // The distance (mm) from the vehicle's front to the tail of the nearest other vehicle ahead in its
 // lanes, within kLookMm; -1 when there is none.
-i32 obstacle_ahead(const Map& m, const RoadVehicle& v, u32 self, const std::vector<Occ>& occ, u32* who, i32* who_speed_q = nullptr, i32 lane = -1, i64 look = kLookMm) {
+i32 obstacle_ahead(const Map& m, const RoadVehicle& v, u32 self, const std::vector<Occ>& occ, u32* who, i32* who_speed_q = nullptr, i32 lane = -1, i64 look = -1) {
+    if (look < 0) { // as far as it needs to stop from its speed, and 30 m more (90 m at most)
+        const i64 vms = static_cast<i64>(v.speed_q) * kTicksPerSecond / 65536;
+        look = min_of<i64>(kLookMm, vms * vms / 1000 + 30000); // (braking at 0.5 m/s^2 or better)
+    }
     i64 dist = 0;
     i64 best = -1;
     for (u32 k = v.head_idx; k < v.path.size() && dist <= look; ++k) {
@@ -363,18 +367,27 @@ constexpr u32 kGoalBit = 0x80000000u;
 // can leak into what the search finds).
 class StateMap {
 public:
-    StateMap() { grow(4096); }
+    // A fresh search: entries of earlier ones are stale by their stamp (no clearing, no allocation once grown).
+    void begin() {
+        if (keys_.empty()) grow(4096);
+        if (++stamp_ == 0) { // (wrapped: clear the stamps once)
+            std::fill(stamps_.begin(), stamps_.end(), 0u);
+            stamp_ = 1;
+        }
+        used_ = 0;
+    }
     Node* find(u32 key) {
         for (u32 i = slot(key);; i = (i + 1) & mask_) {
-            if (keys_[i] == kEmpty) return nullptr;
+            if (stamps_[i] != stamp_) return nullptr;
             if (keys_[i] == key) return &vals_[i];
         }
     }
     Node& operator[](u32 key) {
         if ((used_ + 1) * 2 > keys_.size()) grow(static_cast<u32>(keys_.size()) * 2);
         for (u32 i = slot(key);; i = (i + 1) & mask_) {
-            if (keys_[i] == key) return vals_[i];
-            if (keys_[i] == kEmpty) {
+            if (stamps_[i] == stamp_ && keys_[i] == key) return vals_[i];
+            if (stamps_[i] != stamp_) {
+                stamps_[i] = stamp_;
                 keys_[i] = key;
                 vals_[i] = Node();
                 ++used_;
@@ -384,23 +397,31 @@ public:
     }
 
 private:
-    static constexpr u32 kEmpty = 0xFFFFFFFFu;
     u32 slot(u32 key) const { return (key * 0x9E3779B1u) & mask_; }
     void grow(u32 n) {
-        std::vector<u32> ok = std::move(keys_);
+        std::vector<u32> ok = std::move(keys_), os = std::move(stamps_);
         std::vector<Node> ov = std::move(vals_);
-        keys_.assign(n, kEmpty);
+        keys_.assign(n, 0u);
+        stamps_.assign(n, 0u);
         vals_.assign(n, Node());
         mask_ = n - 1;
         used_ = 0;
+        const u32 was = stamp_;
         for (std::size_t i = 0; i < ok.size(); ++i)
-            if (ok[i] != kEmpty) (*this)[ok[i]] = ov[i];
+            if (os[i] == was) (*this)[ok[i]] = ov[i];
     }
-    std::vector<u32> keys_;
+    std::vector<u32> keys_, stamps_;
     std::vector<Node> vals_;
     u32 mask_ = 0;
     u32 used_ = 0;
+    u32 stamp_ = 0;
 };
+
+// The search's table, kept between searches on this thread (its contents never outlive one search).
+StateMap& search_states() {
+    static thread_local StateMap table;
+    return table;
+}
 
 // The cheapest way from state (tile, entry) to the goal; appends the steps to `steps` (the first
 // is the movement through `tile`), and says where in them the vehicle stops. False when there is none.
@@ -431,7 +452,8 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         }
         return best;
     };
-    StateMap nodes;
+    StateMap& nodes = search_states();
+    nodes.begin();
     using Item = std::pair<i64, u32>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
     const u32 start = (start_tile << 6) | (static_cast<u32>(start_entry) << 4) | min_of<u32>(start_heading, 8u);

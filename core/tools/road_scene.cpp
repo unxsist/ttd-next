@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -468,7 +469,7 @@ int trace(int argc, char** argv) {
 }
 
 // A road along tile points on a generated region, planned (not built): its bridges, curves and problems.
-//   wb_road_scene --probe <content> <seed> <size> <year> <class> x0 y0 x1 y1 ...
+//   wb_road_scene --probe <content> <seed> <size> <year> <class>[:bx0,by0,bx1,by1] x0 y0 x1 y1 ...
 int probe(int argc, char** argv) {
     if (argc < 11) return 1;
     std::string err;
@@ -491,10 +492,39 @@ int probe(int argc, char** argv) {
     road_bridges_of(c, bridges);
     std::vector<TrackCurve> curves;
     road_curves_of(c, curves);
+    { // how much of the route the region has already laid as a motorway (its own plans)
+        tool::RoadRoute rr;
+        std::vector<RoadItem> items;
+        if (road_route_of(c, rr)) tool::road_route_items(rr, items);
+        std::size_t laid = 0;
+        for (const RoadItem& it : items)
+            if (world.map.has_tile(it.x, it.y) && road_is_motorway(world.map.tile(it.x, it.y).road)) ++laid;
+        std::printf("%zu of the route's %zu tiles are a motorway already\n", laid, items.size());
+    }
     const Plan p = world.plan(c);
     std::printf("%zu bridges, %zu curves, %zu problems\n", bridges.size(), curves.size(), p.problems.size());
     for (const RoadBridge& b : bridges) std::printf("  bridge from %d,%d heading %d, %d pieces, top %.1f m\n", b.hx / 2, b.hy / 2, b.heading, b.pieces, b.top_mm / 1000.0);
     for (const auto& pr : p.problems) std::printf("  problem %s at %d,%d (%d, %d)\n", err_text(pr.code), pr.x, pr.y, pr.n1, pr.n2);
+    // class:x0,y0,x1,y1 (e.g. 5:3160,790,3185,810): also the route's pieces in that tile box, with their tiles' ground
+    if (const char* box = std::strchr(argv[6], ':'); box != nullptr) {
+        ++box;
+        int bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
+        tool::RoadRoute rr;
+        if (std::sscanf(box, "%d,%d,%d,%d", &bx0, &by0, &bx1, &by1) == 4 && road_route_of(c, rr)) {
+            i32 hx = rr.hx, hy = rr.hy;
+            for (std::size_t i = 0; i < rr.heads.size(); ++i) {
+                const u8 h = rr.heads[i];
+                const i32 tx = (2 * hx + kHeadingHx[h]) / 4, ty = (2 * hy + kHeadingHy[h]) / 4;
+                if (tx >= bx0 && tx <= bx1 && ty >= by0 && ty <= by1 && world.map.has_tile(tx, ty)) {
+                    const Tile& t = world.map.tile(tx, ty);
+                    std::printf("  piece %zu node %d,%d heading %d tile %d,%d ground %d water %d low %d high %d road %04x\n", i, hx, hy, h, tx, ty, t.ground, t.water_level,
+                                world.map.tile_low(tx, ty), world.map.tile_high(tx, ty), t.road);
+                }
+                hx += kHeadingHx[h];
+                hy += kHeadingHy[h];
+            }
+        }
+    }
     // the tiles along the first leg: ground, water, road
     if (pts.size() >= 2) {
         const i32 x0 = pts[0].first / 8000, y0 = pts[0].second / 8000, x1 = pts[1].first / 8000, y1 = pts[1].second / 8000;

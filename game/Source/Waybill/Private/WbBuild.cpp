@@ -2717,7 +2717,7 @@ void AWbBuild::BuildGhost()
 	// build-lead (quality pass): a track drag's line as what it will be, and the land's height round it.
 	const double TLine0 = FPlatformTime::Seconds();
 	if (Plan->bLine && !bLayingNow) { DrawLine(*Plan, RailW, BedW, ArcTiles); DrawTwin(*Plan, RailW); DrawRelaid(*Plan, RailW); DrawSignals(*Plan); }
-	if (Plan->bRoadLine && State.Tool == EWbBuildTool::Road && !bLayingNow) { DrawRoadBand(*Plan); }
+	if (Plan->bRoadLine && State.Tool == EWbBuildTool::Road && !bLayingNow && FWbTune::Get().F(TEXT("build.road_band"), 0.0f) > 0.5f) { DrawRoadBand(*Plan); }
 	GhostLineMs = (FPlatformTime::Seconds() - TLine0) * 1000.0;
 	if ((Plan->bLine || Plan->bRoadLine) && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f && State.bPointerOnLand)
 	{
@@ -2996,7 +2996,7 @@ void AWbBuild::BuildGhost()
 		if (Item.what == wb::PlanWhat::Road)
 		{
 			// build-lead: a road drag's new road is drawn as one smooth band along its route (DrawRoadBand), not tile by tile.
-			if (Plan->bRoadLine && State.Tool == EWbBuildTool::Road && !bRemove && Laid <= 0.0 && Item.action != wb::PlanAction::Keep) { continue; }
+			if (Plan->bRoadLine && State.Tool == EWbBuildTool::Road && !bRemove && Laid <= 0.0 && Item.action != wb::PlanAction::Keep && FWbTune::Get().F(TEXT("build.road_band"), 0.0f) > 0.5f) { continue; }
 			// Engine A (night 3): a road tile: each arm it gains as its two kerbs and a dashed middle line from the tile's middle
 			// to its edge; the arms already there faint, so a junction shows its whole shape, with a ring where three or more
 			// meet. Laid: the asphalt goes down behind a short head. Taken up: the arms fade.

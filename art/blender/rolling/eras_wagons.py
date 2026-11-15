@@ -33,6 +33,17 @@ for _k, _v, _r in (("m_paint_wagon_grey", S._srgb(72, 74, 74), 0.6), ("m_paint_g
     S.MATERIALS.setdefault(_k, (_v, _r, 0.0))
     surf.SURFACES.setdefault(_k, (surf.PAINT, 0.75, 0.18, 1.0, False))
 GREY, BUFF, BLUE, MAROON = "m_paint_wagon_grey", "m_paint_grain_buff", "m_paint_container_blue", "m_paint_container_maroon"
+import livery as LV  # noqa: E402
+for _k, _v, _r in (("m_paint_container_orange", S._srgb(206, 98, 40), 0.5), ("m_paint_container_teal", S._srgb(28, 104, 100), 0.5),
+                   ("m_paint_container_grey", S._srgb(150, 152, 150), 0.5)):
+    S.MATERIALS.setdefault(_k, (_v, _r, 0.0))
+    surf.SURFACES.setdefault(_k, (surf.PAINT, 0.70, 0.14, 1.0, False))
+# the container flat's body variants: which two boxes it carries (owner's colour, 2d's logo mask or None, logo slot)
+BOXES = {"orvane": (BLUE, "box_orvane", "m_paint_po_letter"), "castellan": (MAROON, "box_castellan", "m_paint_po_letter"),
+         "brightsea": ("m_paint_container_orange", "box_brightsea", "m_paint_po_letter"), "teal": ("m_paint_container_teal", "box_orvane", "m_paint_po_letter"),
+         "union": ("m_paint_container_grey", "union_mark", "m_paint_charcoal")}
+FLAT_VARIANTS = {"wagon_container_1970_a": ("orvane", "castellan"), "wagon_container_1970_a_v2": ("brightsea", "orvane"),
+                 "wagon_container_1970_a_v3": ("castellan", "union"), "wagon_container_1970_a_v4": ("teal", "brightsea")}
 R_W, WB = 0.46, 1.83
 YEARS = {"wagon_hopper_1970_a": (1968, 2010), "wagon_grain_1970_a": (1968, 2010), "wagon_container_1970_a": (1966, 2015)}
 LEN = {"wagon_hopper_1970_a": 15.0, "wagon_grain_1970_a": 15.0, "wagon_container_1970_a": 20.0}
@@ -172,10 +183,15 @@ def grain(cid):
     return o, {"hatch": (0.0, 0.0, zt + 0.5)}
 
 
-def container(x0, y0, y1, z0, slot, name, doors_at):
-    """A 20 ft container: corrugated sides and roof, corner castings, cam-lock doors at one end."""
+def container(x0, y0, y1, z0, slot, name, doors_at, logo=None):
+    """A 20 ft container: corrugated sides and roof, corner castings, cam-lock doors at one end; the logo on both
+    sides (2d's box_* masks, traced in front of the corrugation)."""
     o = []
     w, h = 1.22, 2.59
+    if logo:
+        job, lslot = logo
+        m = LV.mask(job, cols=220)
+        o += LV.side_decal(m, ["white"], x0 + w + 0.026, y0 + 0.45, y1 - 0.45, z0 + 1.15, z0 + 2.05, {"white": lslot}, off=0.002, name=name + "_logo", part="containers")
     o.append(rs.box(x0 - w, x0 + w, y0, y1, z0, z0 + h, slot, 0.01, name, "containers"))
     n = int((y1 - y0) / 0.28)
     for k in range(n):                   # trapezoidal corrugation, as pressed ribs standing proud of the box
@@ -195,7 +211,7 @@ def container(x0, y0, y1, z0, slot, name, doors_at):
     return o
 
 
-def flat(cid):
+def flat(cid, variant=None):
     o = []
     L = LEN[cid]
     hb = L / 2 - S.BUFFER_CLEAR - S.BUFFER_LENGTH
@@ -206,8 +222,10 @@ def flat(cid):
     for yy in (-6.35, -0.05, 0.05, 6.35):              # spigots for the containers' corner castings
         for sx in (-1.13, 1.13):
             o.append(rs.box(sx - 0.06, sx + 0.06, yy - 0.08, yy + 0.08, zd, zd + 0.05, "m_paint_warn_yellow", 0.006, "spigot", "deck"))
-    o += container(0.0, -6.25, -0.15, zd, BLUE, "container_a", -1)
-    o += container(0.0, 0.15, 6.25, zd, MAROON, "container_b", 1)
+    ba, bb = FLAT_VARIANTS[variant or cid]
+    for (bx, y0_, y1_, nm, da) in ((ba, -6.25, -0.15, "container_a", -1), (bb, 0.15, 6.25, "container_b", 1)):
+        col, job, lslot = BOXES[bx]
+        o += container(0.0, y0_, y1_, zd, col, nm, da, logo=(job, lslot))
     o += ends(L, deck_z=zd)
     o += brake_gear(L, BOGIE[cid])
     return o, {"container_a": (0.0, -3.2, zd), "container_b": (0.0, 3.2, zd)}
@@ -224,7 +242,7 @@ def parts():
 def tell_story(cid, objs):
     for o in objs:
         nm = o.data.materials[0].name if o.data.materials else ""
-        if nm in (GREY, BUFF, BLUE, MAROON):
+        if nm in (GREY, BUFF, BLUE, MAROON) or nm.startswith("m_paint_container"):
             story.mark(o, E.brake_dust([-BOGIE[cid], BOGIE[cid]], 2.2, 2.4, 0.35), (0.55, 0.47, 0.38))
             story.mark(o, lambda P, N: 0.3 + 0.7 * story.sample("grunge_blotch", P[:, 1] / 2.5, P[:, 2] / 2.5), (0.82, 0.77, 0.70))
             if cid == "wagon_hopper_1970_a":
@@ -237,11 +255,13 @@ def main():
     args = kit.args()
     only = args.get("only", "").split(",") if args.get("only") else None
     first = True
-    for cid, fn in (("wagon_hopper_1970_a", hopper), ("wagon_grain_1970_a", grain), ("wagon_container_1970_a", flat)):
-        if only and cid not in only:
+    jobs = [("wagon_hopper_1970_a", hopper, None), ("wagon_grain_1970_a", grain, None)] + [("wagon_container_1970_a", flat, v) for v in FLAT_VARIANTS]
+    for cid, fn, variant in jobs:
+        vid = variant or cid
+        if only and vid not in only:
             continue
         rs.init()
-        objs, anchors = fn(cid)
+        objs, anchors = fn(cid, variant) if variant else fn(cid)
         meshes, wid, bid = parts()
         half = WB / 2
         ents = [{"mesh": bid, "kind": "bogie", "at": [0, sy * BOGIE[cid], 0], "wheelbase": WB,
@@ -251,17 +271,22 @@ def main():
         tell_story(cid, objs)
         L = LEN[cid]
         anchors.update({"coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z)})
-        body = rs.finish(objs, cid)
+        body = rs.finish(objs, vid)
         notes = ("1970s bogie freight wagon of the corporate railway. Both bogies are one mesh (wagon_1970_bogie, with wagon_1970_wheelset), shared by the three 1970 wagons: "
                  "each entry lists its wheelsets. left = -X, right = +X.")
         extra = {"era": 1970, "years_on_sale": list(YEARS[cid]), "shared_part_meshes": [bid, wid]}
+        if vid == "wagon_container_1970_a":
+            extra["body_variants"] = list(FLAT_VARIANTS)
+            notes += " Body variants: " + ", ".join(list(FLAT_VARIANTS)[1:]) + " (other owners' containers; same dimensions and parts): pick one per wagon."
+        elif variant:
+            extra["variant_of"] = "wagon_container_1970_a"
         if "local" in args:
             import eras_local
             for o_ in meshes.values():
                 o_.hide_render = True
             eras_local.shot(cid, [body] + kit.pose(meshes, ents, 0.0), args)
         else:
-            kit.export_vehicle(cid, body, meshes if (first or only) else {}, ents, anchors, L, notes, axles=kit.axle_table(ents), dry="noexport" in args, extra=extra,
+            kit.export_vehicle(vid, body, meshes if (first or (only and "wagon_hopper_1970_a" not in only and vid == only[0])) else {}, ents, anchors, L, notes, axles=kit.axle_table(ents), dry="noexport" in args, extra=extra,
                                all_meshes=meshes, soot=None, age=0.7, mask_size=1024)
         first = False
         for o_ in [body] + list(meshes.values()):

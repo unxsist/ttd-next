@@ -311,6 +311,8 @@ private:
 	// the line's drawing (structures, contours, snap marks).
 	TSharedPtr<FAsyncPlan> Async;
 	FIntPoint FixEnd = FIntPoint(MIN_int32, 0), FixEndFor = FIntPoint(MIN_int32, 0);
+	FVector2D PressMap = FVector2D::ZeroVector;   // where the drag's button went down (map metres)
+	bool bStartOnTrack = false;                   // the drag started on track or road it snapped to (its node stays)
 	void LaunchTrackPlan(const struct FWbTrackAsk& Ask, uint64 Key);
 	struct FWbTrackAsk MakeTrackAsk(const FIntPoint& To) const;
 	void DrawLine(const FPlanData& D, double RailW, double BedW, const TSet<FIntPoint>& ArcTiles);

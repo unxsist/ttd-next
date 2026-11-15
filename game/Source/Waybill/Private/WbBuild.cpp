@@ -1457,7 +1457,32 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		PlannedTo = FIntPoint(MIN_int32, 0);
 		State.EndNudge = 0;   // build-lead: a new drag starts at the tool's own heights
 		FixEnd = FixEndFor = FIntPoint(MIN_int32, 0);
+		PressMap = FVector2D(State.PointerMap.X, State.PointerMap.Y);
+		bStartOnTrack = State.bSnapped;
 		LastPainted = FIntPoint(MIN_int32, 0);
+	}
+	// build-lead: a drag that starts on open land starts from the edge of the pressed tile that suits the way it goes (a
+	// node is an edge's middle, and the nearest one to the press may face the wrong way: a north-south drag from an east
+	// edge cannot run straight and was cut short). On track it starts where it snapped.
+	if ((State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Road) && State.bDragging && !bStartOnTrack)
+	{
+		const FVector2D Dir = FVector2D(State.PointerMap.X, State.PointerMap.Y) - PressMap;
+		if (Dir.Size() > 6.0)
+		{
+			const FVector2D U = Dir.GetSafeNormal();
+			const FIntPoint T(FMath::FloorToInt32(PressMap.X / 8.0), FMath::FloorToInt32(PressMap.Y / 8.0));
+			FIntPoint Best = StartNode;
+			double BestScore = 1e18;
+			for (int32 E = 0; E < 4; ++E)
+			{
+				const FIntPoint N(2 * T.X + wb::kEdgeHx[E], 2 * T.Y + wb::kEdgeHy[E]);
+				const FVector2D Off = NodeXY(N.X, N.Y) - PressMap;
+				const double Along = FVector2D::DotProduct(Off, U), Across = FMath::Abs(Off.X * U.Y - Off.Y * U.X);
+				const double Score = Across + (Along > 0.0 ? Along * 0.6 : 0.0);
+				if (Score < BestScore) { BestScore = Score; Best = N; }
+			}
+			if (Best != StartNode) { StartNode = Best; bDirty = true; }
+		}
 	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
 	FIntPoint Key = bTrackTool || State.Tool == EWbBuildTool::Road ? FIntPoint(Node.hx, Node.hy) : Tile;
@@ -2397,7 +2422,27 @@ void AWbBuild::BuildGhost()
 		for (const wb::TrackCurve& C : P.curves)
 		{
 			std::vector<wb::present::Vec2> Pts;
-			if (!FWbRailSim::CurveLine(Map, C, 1.0, Pts) || Pts.size() < 2) { continue; }
+			if (C.layer == 7)
+			{
+				// build-lead: a road's curve (roads-core, layer 7) from its record: the arc between the tangent points, as the
+				// core lays it out (track.cpp curve_walk), since the track's curve line does not draw roads.
+				const auto U = [](int32 H) { return FVector2D(wb::kHeadingHx[H & 7], wb::kHeadingHy[H & 7]).GetSafeNormal(); };
+				const int32 Hin = C.heading, Hout = (C.heading + C.turn) & 7, SideH = (C.heading + (C.turn > 0 ? 2 : 6)) & 7;
+				const double R = C.radius_mm / 1000.0, T = R * FMath::Tan(FMath::DegreesToRadians(22.5));
+				const FVector2D Corner(C.hx * 4.0, C.hy * 4.0);
+				const FVector2D T1 = Corner - U(Hin) * T, Centre = T1 + U(SideH) * R;
+				const double A0 = FMath::Atan2(T1.Y - Centre.Y, T1.X - Centre.X), Sweep = -double(C.turn) * PI / 4.0;
+				const int32 N = FMath::Clamp(FMath::RoundToInt32(R * PI / 4.0 / 2.0), 4, 400);
+				for (int32 k = 0; k <= N; ++k)
+				{
+					const double A = A0 + Sweep * k / N;
+					wb::present::Vec2 V;
+					V.x = Centre.X + R * FMath::Cos(A);
+					V.y = Centre.Y + R * FMath::Sin(A);
+					Pts.push_back(V);
+				}
+			}
+			else if (!FWbRailSim::CurveLine(Map, C, 1.0, Pts) || Pts.size() < 2) { continue; }
 			// The arc's height from the plan's pieces under it: the tile's own, else the nearest piece's within a tile; where
 			// neither is, between the heights before and after along the arc (never the ground: a guideway's arc fell to it
 			// and back between its pieces).

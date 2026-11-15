@@ -1,0 +1,630 @@
+{
+ "id": "ship_collier_1860_a",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": 42.0,
+ "bounds": {
+  "min": [
+   -3.6529,
+   -21.0,
+   -2.9
+  ],
+  "max": [
+   3.6529,
+   21.8328,
+   17.2072
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "ship_collier_1860_a_coal",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    -2.3
+   ],
+   "cargo": [
+    "coal"
+   ],
+   "fill": "scale_z"
+  },
+  {
+   "mesh": "ship_collier_1860_a_ore",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    -2.3
+   ],
+   "cargo": [
+    "iron_ore"
+   ],
+   "fill": "scale_z"
+  },
+  {
+   "mesh": "ship_collier_1860_a_covers",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cargo": [
+    "*"
+   ]
+  }
+ ],
+ "anchors": {
+  "bow": [
+   0.0,
+   -20.9,
+   0.0
+  ],
+  "stern": [
+   0.0,
+   20.4,
+   0.0
+  ],
+  "funnel_main": [
+   0.0,
+   13.3314,
+   10.6224
+  ],
+  "prop_main": [
+   0.0,
+   19.4,
+   -2.0
+  ],
+  "light_mast": [
+   0.0,
+   -14.1,
+   16.9772
+  ],
+  "light_port": [
+   3.4,
+   8.5,
+   5.7224
+  ],
+  "light_starboard": [
+   -3.4,
+   8.5,
+   5.7224
+  ],
+  "helm": [
+   0.0,
+   9.9,
+   4.5224
+  ],
+  "soot_funnel": [
+   0.0,
+   13.3314,
+   10.6224
+  ],
+  "whistle": [
+   0.0,
+   12.5286,
+   10.2224
+  ]
+ },
+ "tris": 89396,
+ "materials": [
+  "m_hull_paint",
+  "nosnow_hull_under",
+  "m_hull_boot",
+  "m_timber_deck",
+  "m_hull_black",
+  "m_paint_boat_varnish",
+  "m_hull_paint2",
+  "m_iron_paint",
+  "m_iron",
+  "m_timber_tar",
+  "m_timber_tar_tarp",
+  "m_ship_buff",
+  "m_ship_black",
+  "m_canvas_tan",
+  "m_rope_dark",
+  "m_timber_dark",
+  "m_ship_green",
+  "m_brass",
+  "m_canvas",
+  "nosnow_black",
+  "m_ship_white",
+  "m_ship_red",
+  "glass_ship",
+  "m_timber_oak",
+  "m_rope"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 5678384,
+ "problems": [],
+ "notes": "Iron screw collier of about 1870 (1860-1935): coal smoke from funnel_main, thick and dark under way, a white plume from the whistle. Cargo parts by cargo id: _coal, _ore (open hatches, fill scale_z), _covers for every other load. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
+ "beam": 7.2,
+ "draught": 2.9,
+ "draught_empty": 1.2,
+ "freeboard": 1.05,
+ "max_speed_kmh": 16,
+ "era": 1860,
+ "era_to": 1935,
+ "capacity_t": 300,
+ "cargo": [
+  "coal",
+  "iron_ore",
+  "grain",
+  "goods",
+  "steel",
+  "wood",
+  "planks"
+ ],
+ "waters": [
+  "river",
+  "sea"
+ ],
+ "paint_default": "#1c1d1f",
+ "paint_slot": "m_hull_paint",
+ "paint_slot2": "m_hull_paint2",
+ "paint2_default": "#e6dcc4",
+ "age": 0.7,
+ "surfaces": {
+  "m_hull_paint": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_hull_under": {
+   "texture": "hull_steel_red",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_hull_boot": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_deck": {
+   "texture": "deck_planks",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_hull_black": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_hull_paint2": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_tar": {
+   "texture": "timber_tarred",
+   "library": "ships",
+   "covers_m": [
+    1.5,
+    1.5
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_buff": {
+   "texture": "paint_white_superstructure",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_black": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_dark": {
+   "texture": "timber_tarred",
+   "library": "ships",
+   "covers_m": [
+    1.5,
+    1.5
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_green": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_canvas": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.4,
+   "normal_strength": 0.5,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_white": {
+   "texture": "paint_white_superstructure",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_red": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_oak": {
+   "texture": "lock_gate_timber",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_hull_paint": {
+   "base_color_linear": [
+    0.6308,
+    0.6172,
+    0.5776
+   ],
+   "roughness": 0.48,
+   "metallic": 0.0
+  },
+  "nosnow_hull_under": {
+   "base_color_linear": [
+    0.2159,
+    0.0232,
+    0.0144
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_hull_boot": {
+   "base_color_linear": [
+    0.0116,
+    0.011,
+    0.011
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_timber_deck": {
+   "base_color_linear": [
+    0.2874,
+    0.2462,
+    0.1746
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "m_hull_black": {
+   "base_color_linear": [
+    0.0103,
+    0.0103,
+    0.011
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_boat_varnish": {
+   "base_color_linear": [
+    0.1812,
+    0.0482,
+    0.0116
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_hull_paint2": {
+   "base_color_linear": [
+    0.7605,
+    0.7305,
+    0.6584
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_iron_paint": {
+   "base_color_linear": [
+    0.016,
+    0.016,
+    0.016
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_timber_tar": {
+   "base_color_linear": [
+    0.013,
+    0.0103,
+    0.008
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_timber_tar_tarp": {
+   "base_color_linear": [
+    0.0176,
+    0.0423,
+    0.0232
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_ship_buff": {
+   "base_color_linear": [
+    0.4342,
+    0.2623,
+    0.0844
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_ship_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0097
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_canvas_tan": {
+   "base_color_linear": [
+    0.162,
+    0.0395,
+    0.016
+   ],
+   "roughness": 0.92,
+   "metallic": 0.0
+  },
+  "m_rope_dark": {
+   "base_color_linear": [
+    0.0452,
+    0.0343,
+    0.0212
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "m_timber_dark": {
+   "base_color_linear": [
+    0.0423,
+    0.0273,
+    0.0176
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "m_ship_green": {
+   "base_color_linear": [
+    0.0194,
+    0.0612,
+    0.0296
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "m_canvas": {
+   "base_color_linear": [
+    0.162,
+    0.15,
+    0.107
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_ship_white": {
+   "base_color_linear": [
+    0.6724,
+    0.6445,
+    0.5647
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_ship_red": {
+   "base_color_linear": [
+    0.2623,
+    0.016,
+    0.0103
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "glass_ship": {
+   "base_color_linear": [
+    0.0044,
+    0.006,
+    0.007
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_timber_oak": {
+   "base_color_linear": [
+    0.1384,
+    0.0887,
+    0.0482
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "m_rope": {
+   "base_color_linear": [
+    0.2159,
+    0.15,
+    0.0762
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  }
+ },
+ "wmask": {
+  "file": "ship_collier_1860_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 35.0,
+  "coverage": 0.508,
+  "area_m2": 1736.93,
+  "borrowed_faces": 3052,
+  "seconds": 463.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.192,
+   0.037,
+   0.232,
+   0.53
+  ]
+ }
+}

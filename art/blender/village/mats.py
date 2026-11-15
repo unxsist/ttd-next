@@ -29,25 +29,39 @@ def srgb(hexstr):
 #         flat: the colour used while a swatch is missing (linear), mean: pull the swatch's mean colour to this (sRGB hex)
 SLOTS = {
     # masonry and roofs: the shared photographic library (art/2d/world), used at its own colour; tints stay near 1
-    "m_brick_red": dict(tex="brick_red", world="brick_red", tile=2.0, rough=(0.9, -0.06, 0.03), flat=srgb("#7F695A"), normal=1.2),
-    "m_brick_buff": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#A39377"), normal=1.2),
-    "m_brick_lime": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#C6BFA9"), normal=1.2, mean="#C2BBA6", sat=0.4),   # limewashed brick
+    "m_brick_red": dict(tex="brick_red", world="brick_red", tile=2.0, rough=(0.9, -0.06, 0.03), flat=srgb("#86513F"), normal=1.2, mean="#86513F", sat=1.35),   # the photograph is grey-brown (#6F5B4D): lifted to a real red brick
+    "m_brick_buff": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#B09270"), normal=1.2, mean="#B09270", sat=1.25),
+    # the town's clays and roofs (2d and colour, 15 Nov: art/2d/world/, built into the shared library on the build PC); repeat sizes from the library
+    "m_brick_red_stock": dict(tex="brick_red", world="brick_red_b", tile=2.6, rough=(0.9, -0.06, 0.03), flat=srgb("#9D6648"), normal=1.2),
+    "m_brick_red_deep": dict(tex="brick_red", world="brick_red_c", tile=2.6, rough=(0.88, -0.06, 0.03), flat=srgb("#733C2F"), normal=1.1),
+    "m_brick_yellow": dict(tex="brick_brown", world="brick_yellow_b", tile=2.6, rough=(0.9, -0.06, 0.03), flat=srgb("#B38E5B"), normal=1.2),
+    "m_brick_wirecut": dict(tex="brick_brown", world="brick_buff_b", tile=2.6, rough=(0.88, -0.06, 0.03), flat=srgb("#A58566"), normal=1.0),
+    "m_brick_engineering": dict(tex="brick_brown", world="brick_engineering_b", tile=2.6, rough=(0.8, -0.06, 0.03), flat=srgb("#5F5757"), normal=1.0),
+    "m_brick_purple": dict(tex="brick_brown", world="brick_purple_b", tile=2.6, rough=(0.9, -0.06, 0.03), flat=srgb("#735850"), normal=1.2),
+    "m_brick_polychrome": dict(tex="brick_red", world="brick_polychrome_b", tile=2.6, rough=(0.9, -0.06, 0.03), flat=srgb("#8A5A44"), normal=1.2),
+    "m_roof_slate_b": dict(tex="slate", world="roof_slate_b", tile=2.6, rough=(0.78, -0.08, 0.04), flat=srgb("#575961"), normal=0.35, rows=12),
+    "m_roof_clay_b": dict(tex="roof_clay", world="roof_tile_clay_b", tile=2.4, rough=(0.93, -0.04, 0.03), flat=srgb("#98573E"), normal=0.15, rows=24),
+    "m_roof_clay_c": dict(tex="roof_clay", world="roof_tile_clay_c", tile=2.4, rough=(0.93, -0.04, 0.03), flat=srgb("#865142"), normal=0.15, rows=24),
+    "m_roof_clay_pantile": dict(tex="roof_clay", world="roof_pantile_b", tile=2.6, rough=(0.92, -0.04, 0.03), flat=srgb("#B4633E"), normal=0.2, rows=12),
+    "m_roof_clay_concrete": dict(tex="roof_clay", world="roof_concrete_tile", tile=2.6, rough=(0.9, -0.04, 0.03), flat=srgb("#7F4E3B"), normal=0.2, rows=10),
+    "m_roof_clay_concrete_grey": dict(tex="roof_clay", world="roof_concrete_tile_grey", tile=2.6, rough=(0.9, -0.04, 0.03), flat=srgb("#6D635C"), normal=0.2, rows=10),
+    "m_brick_lime": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#CFC6AE"), normal=1.2, mean="#CFC6AE", sat=0.8),   # limewashed brick
     "m_plaster": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.92, -0.04, 0.02), flat=srgb("#B5A98B"), normal=0.12),
     "m_plaster_ochre": dict(tex="plaster", world="plaster_ochre", tile=2.0, rough=(0.92, -0.04, 0.02), flat=srgb("#B89765"), normal=0.12),
     # dressed stone in single pieces (sills, lintels, copings, steps, quoins): the plaster photograph levelled to limestone, no block joints
-    "m_ashlar_trim": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.9, -0.04, 0.02), flat=srgb("#A29A88"), normal=0.12, mean="#A49C8A", sat=0.35),
+    "m_ashlar_trim": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.9, -0.04, 0.02), flat=srgb("#B3A88F"), normal=0.12, mean="#B3A88F", sat=0.7),
     "m_stone_ashlar": dict(tex="stone_ashlar", world="limestone_ashlar", tile=2.4, rough=(0.9, -0.05, 0.03), flat=srgb("#8F897B"), normal=1.0),
     "m_stone_rubble": dict(tex="stone_rubble", world="stone_rubble", tile=2.4, rough=(0.92, -0.05, 0.03), flat=srgb("#867D6F"), normal=1.3),
     # roofs: the photographed courses; `rows` is the number of courses in the photograph (the geometry's gauge follows it)
-    "m_roof_clay": dict(tex="roof_clay", world="roof_tile_clay", tile=1.0, rough=(0.93, -0.04, 0.03), flat=srgb("#6F5949"), normal=0.15, rows=23),
+    "m_roof_clay": dict(tex="roof_clay", world="roof_tile_clay", tile=1.0, rough=(0.93, -0.04, 0.03), flat=srgb("#8E5640"), normal=0.15, rows=23, mean="#8E5640", sat=1.3),   # source #665242: lifted to real clay
     "m_roof_slate": dict(tex="slate", world="roof_slate", tile=1.0, rough=(0.78, -0.08, 0.04), flat=srgb("#6A6A6A"), normal=0.35, rows=12),
     # plain fired clay and plain slate (ridge tiles, chimney pots, replaced tiles): my own swatches, levelled to the photographs
-    "m_roof_clay_plain": dict(tex="roof_clay", tile=1.0, rough=(0.93, -0.04, 0.03), flat=srgb("#7A5647"), normal=0.15, mean="#7A5647", sat=0.6),
-    "m_roof_slate_plain": dict(tex="slate", tile=1.0, rough=(0.78, -0.08, 0.04), flat=srgb("#5C5E62"), normal=0.35, mean="#5C5E62", sat=0.5),
+    "m_roof_clay_plain": dict(tex="roof_clay", tile=1.0, rough=(0.93, -0.04, 0.03), flat=srgb("#8E5640"), normal=0.15, mean="#8E5640", sat=1.0),
+    "m_roof_slate_plain": dict(tex="slate", tile=1.0, rough=(0.78, -0.08, 0.04), flat=srgb("#545A64"), normal=0.35, mean="#545A64", sat=1.0),
     "m_timber": dict(tex="timber", world="timber_dark", tile=1.0, rough=(0.85, -0.06, 0.03), flat=srgb("#554F49"), normal=0.5),          # tarred and dark oak
     "m_timber_bare": dict(tex="timber", world="timber_weathered", tile=1.0, rough=(0.9, -0.06, 0.03), flat=srgb("#827B70"), normal=0.5),   # bare grey wood
-    "m_cobble": dict(tex="cobble", world="cobblestone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#736B60"), normal=1.4),
-    "m_paving": dict(tex="cobble", world="paving_flagstone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#7D7364"), normal=1.0),
+    "m_cobble": dict(tex="cobble", world="cobblestone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#8C8374"), normal=1.4, mean="#8C8374", sat=1.0),   # warm grey setts, not near black
+    "m_paving": dict(tex="cobble", world="paving_flagstone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#A39A88"), normal=1.0, mean="#A39A88", sat=1.0),   # pale buff flags
     "m_paint": dict(tex=None, tile=1.0, rough=0.5, flat=(1, 1, 1)),               # painted joinery only (peels to grey wood in the engine); colour from the tint
     "m_iron": dict(tex=None, tile=1.0, rough=0.55, flat=(1, 1, 1)),               # painted cast and wrought iron: gutters, pipes, railings, hinges, hoops
     "m_brass": dict(tex=None, tile=1.0, rough=0.38, flat=(1, 1, 1), metal=1.0),   # door furniture, bells, gilding
@@ -78,6 +92,12 @@ SLOTS = {
     "m_paving_gravel": dict(tex="cobble", world="ballast_fine", tile=1.5, rough=(0.92, -0.04, 0.03), flat=srgb("#8A8378"), normal=1.0),
     "m_sign_cafe": dict(tex="sign_cafe", tile=1.0, rough=0.45, flat=srgb("#2F4A3C"), raw=True),
     "m_sign_shop": dict(tex="sign_shop", tile=1.0, rough=0.45, flat=srgb("#8A4B3A"), raw=True),
+    # the town's signs (art/blender/town/signs.py): fascias, enamel, ghost signs and posters of an era packed in one atlas; UVs are atlas UVs
+    "m_signs_1890": dict(tex="signs_1890", tile=1.0, rough=0.55, flat=srgb("#5A4A3A"), raw=True),
+    "m_signs_1930": dict(tex="signs_1930", tile=1.0, rough=0.4, flat=srgb("#2A3A30"), raw=True),
+    "m_signs_1965": dict(tex="signs_1965", tile=1.0, rough=0.4, flat=srgb("#B8642E"), raw=True),
+    "m_signs_2045": dict(tex="signs_2045", tile=1.0, rough=0.5, flat=srgb("#3A3C3E"), raw=True),
+    "m_display_1890": dict(tex="display_1890", tile=1.0, rough=0.7, flat=srgb("#6A5A48"), raw=True),
     "m_alu": dict(tex=None, tile=1.0, rough=0.42, flat=(1, 1, 1), metal=0.0),      # powder-coated aluminium and coated steel: frames, copings, casings; colour from the tint
     "m_zinc": dict(tex=None, tile=1.0, rough=0.5, flat=(1, 1, 1), metal=0.85),     # galvanised steel and zinc: posts, railings, standing seams
     # review scenes only (never exported): a photographic ground
@@ -99,6 +119,16 @@ def tile_of(slot):
 
 
 def _source(name):
+    if name.startswith(("signs_", "display_")):
+        town = os.path.join(HERE, "..", "town")
+        if town not in sys.path:
+            sys.path.append(town)
+        import town_signs
+        try:
+            return town_signs.build(name)
+        except Exception as e:  # noqa: BLE001  (a missing sign atlas must not stop a build: the slot falls back to its flat colour)
+            print(f"mats: sign atlas {name} failed: {type(e).__name__}: {e}")
+            return None
     for p in (os.path.join(ROOT, "art", "2d", "world", name + ".png"), os.path.join(ROOT, "art", "2d", "world", name, name + ".png"),
               os.path.join(ROOT, "art", "2d", "village", "swatch_" + name, name + ".png"),
               os.path.join(ROOT, "art", "2d", "village", name + "_2050", name + ".png"),

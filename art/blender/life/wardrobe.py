@@ -29,9 +29,10 @@ from actors import clip, idle_c, walk_c, talk_c, step_c, SIT_A, SIT_B, SEAT_NOTE
 import motion2 as m2  # noqa: E402
 import figure  # noqa: E402
 
-C.CREASE = 1.0              # creases in the cloth and combed, broken hair: the close camera (plan, 12:50: "smooth clay dolls with helmet hair")
+C.CREASE = 0.38             # creases in the cloth and combed, broken hair: the close camera (plan, 12:50: "smooth clay dolls with helmet hair")
 figure.HAIR_DETAIL = 1.0
 figure.BAG_BOX = True
+C.EMIT_NUMPY = True         # five of the eight bakes off the GPU (each GPU bake is a child Blender)
 
 # ---------------------------------------------------------------- cuts (standard 1.72 m coordinates; the knee is at z 0.50, the ankle 0.085)
 
@@ -49,7 +50,7 @@ BLAZER = dict(hem=0.84, flare=0.016, vee=(1.43, 1.16, 0.072))
 
 def skirt(hem, r_hem=(0.235, 0.225), **kw):
     """A skirt or the skirt of a dress, worn with legs below it: hem height in standard coordinates."""
-    return dict(lower="dress_short", skirt_cfg=dict(hem=hem, r_hip=(0.197, 0.163), r_hem=r_hem, fold_amp=kw.pop("fold", 0.016), folds=kw.pop("folds", 9),
+    return dict(lower="dress_short", skirt_cfg=dict(hem=hem, r_hip=(0.186, 0.155), r_hem=r_hem, fold_amp=kw.pop("fold", 0.016), folds=kw.pop("folds", 9),
                                                     back=0.02, **kw), leg_r=LEGS)
 
 
@@ -123,6 +124,40 @@ def seated(aid, sex, h, seed, about, outfit, read=False, carry=None, extra=None)
     n = 300 if sex == "m" else 270
     return dict(id=aid, sex=sex, height=h, seed=seed, about=about, outfit=outfit, bind=bind, carry=carry or [], extra_parts=extra or [], notes=SEAT_NOTE,
                 clips=[clip("sit", n, lambda H, st, s=seed, r=read: m2.sit(H, n, seed=s, read=r), face=True)])
+
+
+def pram(aid, sex, h, seed, about, outfit, col="navy", style="coach"):
+    """Pushing a pram (letter p: the game casts these rarely). Its push is exported as `walk`, so the engine walks it with the pram."""
+    n = 36 if sex == "m" else 34
+    st = 1.30 if sex == "m" else 1.16
+    return dict(id=aid, sex=sex, height=h, seed=seed, about=about, outfit=outfit, carry=[("pram", -1, col, style)],
+                bones=["truck", "truck_wheel", "pram_wheel_f"], tris=2980,
+                clips=[clip("idle", 260, lambda H, st_, s=seed: m2.pram_idle(H, 260, seed=s), face=True),
+                       clip("walk", n, lambda H, st_, s=seed, sx=sex: m2.pram_push(H, n, st_, seed=s, style="man" if sx == "m" else "woman"), stride=st)])
+
+
+def era_prams():
+    """One parent with a pram per era from 1930: a coach-built pram until the 1970s, then a pushchair."""
+    return [
+        pram("person_1930_woman_p", "f", 1.63, 1191, "a young mother in a forest-green coat and a cloche, pushing a navy coach pram",
+             look(top="coat", top_paint="forest", shirt="cream", hat="cloche", hat_paints=("camel", "brown", "red"), hair="bob", hair_paint="hair_brown",
+                  **skirt(0.30, (0.225, 0.215)), lower_paint="forest", legs_paint="skin_tan", shoes="black", button_paint="black"), "navy"),
+        pram("person_1955_woman_p", "f", 1.64, 1291, "a mother in a cornflower coat and a headscarf, pushing a cream coach pram",
+             look(top="coat", top_paint="cornflower", shirt="white", hat="headscarf", hat_paints=("cherry", "cherry", "red"), hair="bob", hair_paint="hair_dark",
+                  **skirt(0.32, (0.24, 0.23)), lower_paint="cornflower", legs_paint="skin_tan", shoes="black"), "cream"),
+        pram("person_1972_woman_p", "f", 1.65, 1391, "a mother in a rust coat with long hair, pushing a navy pram",
+             look(top="frock", top_paint="rust", top_cfg=dict(LONGCOAT, hem=0.44), shirt="cream", button_paint="brown", **skirt(0.40, (0.23, 0.22)),
+                  lower_paint="brown70", legs_paint="skin_tan", hair="long", hair_paint="hair_auburn", shoes="brown70"), "navy"),
+        pram("person_1992_woman_p", "f", 1.64, 1491, "a mother in a teal anorak and jeans, pushing a pushchair",
+             look(top="jacket", top_paint="teal", top_cfg=PARKA, zip="navy", lower="trousers", lower_paint="denim", trouser_r=STRAIGHT, hair="curly",
+                  hair_paint="hair_brown", shoes="sole_white", soles="sole_white"), "blue_bright", "buggy"),
+        pram("person_2015_man_p", "m", 1.79, 1591, "a father in a grey puffer and jeans, pushing a pushchair",
+             look(top="jacket", top_paint="grey", top_cfg=PUFFER, quilt="charcoal", zip="black", lower_paint="denim", trouser_r=SLIM, hair_paint="hair_brown",
+                  beard="full", shoes="sole_white", soles="sole_white"), "black_tech", "buggy"),
+        pram("person_2045_woman_p", "f", 1.67, 1691, "a mother in a sand coat and wide navy trousers, pushing a sage pushchair",
+             look(top="frock", top_paint="sand", top_cfg=dict(LONGCOAT, hem=0.40), zip="sand", shirt="offwhite", lower="trousers", lower_paint="navy",
+                  trouser_r=WIDE, hair="bun", hair_paint="hair_black", skin="skin_brown", shoes="sole_white", soles="sole_white"), "sage", "buggy"),
+    ]
 
 
 def lapbag(F, ctx):
@@ -561,6 +596,8 @@ def cast(years=None):
             out += fn()
     if years is None or "staff" in years:
         out += era_staff()
+    if years is None or "prams" in years:
+        out += era_prams()
     for sp in out:
         sp.setdefault("lods", A.LODS)
     return out

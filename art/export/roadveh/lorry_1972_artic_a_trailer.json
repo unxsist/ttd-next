@@ -59,6 +59,54 @@
    ],
    "radius": 0.5,
    "side": "left"
+  },
+  {
+   "mesh": "lorry_1972_artic_a_trailer_sign_trailer_1965_brennock_transport",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "lorry_1972_artic_a_trailer_sign_trailer_1965_hargreaves_haulage",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "lorry_1972_artic_a_trailer_sign_trailer_1965_northvale_freight",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "lorry_1972_artic_a_trailer_sign_trailer_1965_t_pellow_and_sons",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
   }
  ],
  "anchors": {
@@ -128,7 +176,7 @@
   "coverage": 0.486,
   "area_m2": 202.7,
   "borrowed_faces": 560,
-  "seconds": 23.3,
+  "seconds": 3.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

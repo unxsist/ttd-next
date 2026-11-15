@@ -16,6 +16,7 @@
 
 #include "sim_internal.h"
 #include "wb/balance.h"
+#include "wb/road.h"
 
 namespace wb {
 
@@ -49,7 +50,7 @@ bool town_road_at(const Tile& t) { return t.road != 0 || t.ground == static_cast
 
 // Land a town may build on: nothing on it, not water, no track, no road.
 bool town_free_tile(const Tile& t) {
-    return (t.flags & kTileBlocked) == 0 && t.track == 0 && t.formation == kFormNone && t.bridge == kAxisNone && t.station == 0 && t.depot == 0 &&
+    return (t.flags & (kTileBlocked | kTileRoadReserve)) == 0 && t.track == 0 && t.formation == kFormNone && t.bridge == kAxisNone && t.station == 0 && t.depot == 0 &&
            t.ground != static_cast<u8>(Ground::Water) && !town_road_at(t) && t.owner == 0xFF;
 }
 
@@ -72,6 +73,7 @@ bool building_rect(const Map& m, const ObjectType& ot, const MapObject& o, i32& 
 // roads tarred from 1920 and every town road by 1950, markings on main roads and arterials from
 // 1950. Country roads follow ten years behind. Renewal only raises a surface, never lowers it.
 u8 era_surface(const World& w, u8 cls, bool town) {
+    if (cls >= kRoadMotorway) return road_era_surface(cls, w.cal.year); // a motorway's generation (docs/core/api.md 24.6)
     const Content& c = *w.content;
     const i32 cob = c.available_from("road_cobbles");
     const i32 tar = c.available_from("road_tarmac");
@@ -1370,6 +1372,7 @@ bool extend_street(World& w, u32 slot) {
         for (i32 x = max_of(l.x0 + 1, t.cx - r); x <= min_of(l.x1 - 1, t.cx + r); ++x) {
             const Tile& from = m.tile(x, y);
             if (from.road == 0 || from.track != 0 || from.station != 0 || (from.flags & kTileRoadDeck) != 0) continue; // a stop's road and a bridge stay straight
+            if (road_class(from.road) == kRoadMotorway) continue; // a motorway has no side streets (docs/core/api.md 24.6)
             for (int e = 0; e < 4; ++e) {
                 if ((from.flags & kTilePylon) != 0 && !road_takes_pylon(static_cast<u16>(from.road | (1u << e)))) continue; // a guideway pylon on its verge
                 const i32 nx = x + kEdgeDx[e];
@@ -1422,6 +1425,7 @@ bool extend_street(World& w, u32 slot) {
     Tile& ft = w.map.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
     ft.road = static_cast<u16>(ft.road | (1u << p.e));
     world_event(w, EventType::RoadOpened, tid, w.map.tile_index(p.x, p.y));
+    road_vehicles_on_road_change(w); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
     yards_in(w, p.x - kYardReach - 1, p.y - kYardReach - 1, p.x + kYardReach + 1, p.y + kYardReach + 1, true);
     towns_changed(w, min_of(p.x, p.x + kEdgeDx[back]), min_of(p.y, p.y + kEdgeDy[back]), max_of(p.x, p.x + kEdgeDx[back]), max_of(p.y, p.y + kEdgeDy[back]), kNoId,
                   kNoId);
@@ -1442,7 +1446,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         if (budget == 0) break;
         if (p.opened || (p.opens_at > t.population && !need_room) || !m.has_tile(p.x, p.y)) continue;
         const Tile& tile = m.tile(p.x, p.y);
-        if (tile.station != 0 || tile.depot != 0 || tile.ground == static_cast<u8>(Ground::Water)) continue;
+        if (tile.station != 0 || tile.depot != 0 || tile.ground == static_cast<u8>(Ground::Water) || road_class(tile.road) == kRoadMotorway) continue;
         if ((tile.flags & kTileBlocked) != 0) {
             // A building in the way goes first (the era bible 6.1, rule 4), unless it is a survivor.
             if (l.in(p.x, p.y) && l.house[l.at(p.x, p.y)] != 0 && !l.info[l.house[l.at(p.x, p.y)] - 1].keep) clear.push_back(l.house[l.at(p.x, p.y)] - 1);
@@ -1455,7 +1459,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
             if ((road_edges(p.road) & (1u << e)) == 0) continue;
             const i32 nx = p.x + kEdgeDx[e];
             const i32 ny = p.y + kEdgeDy[e];
-            if (!m.has_tile(nx, ny) || m.tile(nx, ny).road == 0) continue;
+            if (!m.has_tile(nx, ny) || m.tile(nx, ny).road == 0 || road_class(m.tile(nx, ny).road) == kRoadMotorway) continue;
             const Tile& nb = m.tile(nx, ny);
             const u16 joined = static_cast<u16>(nb.road | (1u << opposite_edge(static_cast<Edge>(e))));
             if ((nb.station != 0 || (nb.flags & kTileRoadDeck) != 0) && joined != nb.road) continue; // a stop's road and a bridge stay straight (docs/core/api.md 20)
@@ -1477,6 +1481,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         --budget;
         changed = true;
         world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
+        road_vehicles_on_road_change(w); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
         towns_changed(w, p.x - 1, p.y - 1, p.x + 1, p.y + 1, kNoId, kNoId); // the road and its neighbours' edges
         yards_in(w, p.x - kYardReach, p.y - kYardReach, p.x + kYardReach, p.y + kYardReach, true);
     }
@@ -1699,7 +1704,10 @@ void towns_step(World& w) {
             if (t.cal_month < 0) town_begin(w, s);
             t.cal_month = month;
             if (w.cal.frozen) continue;
-            if (month % 12 == 0 && !paved) pave_country(w);
+            if (month % 12 == 0 && !paved) {
+                pave_country(w);
+                motorway_plans_year(w); // the road authority's motorways whose year has come (docs/core/api.md 24.6)
+            }
             paved = true;
             town_month(w, s);
         }

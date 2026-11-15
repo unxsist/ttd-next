@@ -200,10 +200,10 @@ four-wheelers (to 1975), as it did.
 | Brackley rigid lorry | Brackley | 1984-2015 | lorry | quick, 14 t | 90 | 14 t | 7,500 | 850 | new |
 | Orwell express coach | Orwell | 1985-2035 | coach | motorway coach, fare 1150 | 110 | 49 | 12,000 | 1,700 | new |
 | Meridian articulated lorry (and mail van) | Meridian | 1995- | lorry, mail | | 90 | 30 t / 40 bags | 11,000 | 1,150 | exists |
-| Fenwick low-floor bus | Fenwick | 1995- | town bus | | 90 | 70 | 9,200 | 1,900 | exists |
-| Fenwick articulated bus | Fenwick | 1998-2040 | town bus | bendy: the most seats, slow to load | 80 | 110 | 14,000 | 2,200 | new |
+| Fenwold low-floor bus | Fenwold | 1995- | town bus | | 90 | 70 | 9,200 | 1,900 | exists |
+| Fenwold articulated bus | Fenwold | 1998-2040 | town bus | bendy: the most seats, slow to load | 80 | 110 | 14,000 | 2,200 | new |
 | Sorrel electric lorry | Sorrel | 2022- | lorry | cheap to run, short life, 12 t | 90 | 12 t | 14,000 | 500 | new |
-| Fenwick electric bus | Fenwick | 2024- | town bus | quiet, cheap to run, dear | 90 | 70 | 13,000 | 700 | new |
+| Fenwold electric bus | Fenwold | 2024- | town bus | quiet, cheap to run, dear | 90 | 70 | 13,000 | 700 | new |
 | Glide autonomous pod | Glide | 2040- | town bus | | 60 | 8 | 2,600 | 260 | exists |
 | Driverless lorry, bus, van | Meridian | 2040- | lorry, town bus, mail | no driver: cheapest to run | 100 | 32 t / 60 / 60 | | | new |
 
@@ -267,7 +267,7 @@ works: mixed traffic and tanks), Calderbank Foundry (freight engines, steam to d
 Electric (electrics, 1930-2045), Brennock Engineering (diesels and railcars, 1934-2005), Vale Traction
 (modern diesels and units), Orrin Rail (high speed, maglev, driverless), Saltmarsh Carriage & Wagon
 (coaches and wagons). Road: Hobday & Sons (horse-drawn), Thornbury, Ashcombe, Pelham, Selwood,
-Barlow, Tamar, Hallam, Penrose, Corrie, Dunmore, Carrow, Linton, Brackley, Orwell, Meridian, Fenwick,
+Barlow, Tamar, Hallam, Penrose, Corrie, Dunmore, Carrow, Linton, Brackley, Orwell, Meridian, Fenwold,
 Sorrel, Glide.
 
 ## 4. What the artists build, in order
@@ -305,8 +305,8 @@ exists into one order; the merged order is theirs to keep in their report.
 6. Orwell express coach (1985-2035).
 7. Horse omnibus, carrier's wagon and mail cart (1850-1920): the horses from the life system (`prop_life_cart_*`), agreed with `art-people` and `roads-engine`.
 8. Brackley rigid lorry (1984-2015).
-9. Fenwick articulated bus (1998-2040).
-10. Sorrel electric lorry and Fenwick electric bus (2022-).
+9. Fenwold articulated bus (1998-2040).
+10. Sorrel electric lorry and Fenwold electric bus (2022-).
 11. Driverless lorry, bus and van (2040-).
 12. Ashcombe charabanc (1913-1930).
 
@@ -361,15 +361,13 @@ merge, and the integrator imports the meshes.
 ## 5. Borrows (to pay back)
 
 A new model may only use an existing body that is honestly close, until its own arrives. Every
-borrow is listed here and removed when paid back.
+borrow is listed here and removed when paid back. Paid back: the Wren and the Valley coaches from 1850 (the
+Lapwing, Dunlin and four-wheel carriages landed, 2026-11-15); every engine now has its own tender.
 
 | Model | Borrows | Why it is honest enough | Until |
 |---|---|---|---|
-| Wren 0-6-0 tank, from 1850 (its own years 1880-1935) | itself | a small six-coupled tank engine existed in the 1850s; makes 1850-1879 playable now | Dunlin and Lapwing land; then back to 1880 |
-| Valley compartment coach and brake, from 1850 | themselves | a bogie coach is 25 years early; nothing else carries passengers | the four-wheel carriage lands |
 | Hobby, extended to 1960 | itself | closes the 1956-57 hole; streamliners ran into the 1960s | (permanent) |
 | Blue-and-grey coach, extended to 2035 | itself | loco-hauled passenger trains after 2025 | the intercity coach lands; then back to 2025 |
-| Every tender engine on the wrong tender | `tender_a` | a six-wheel tender | `tender_early_a`, `tender_large_a`, `tender_late_a` land |
 | Harrier trailers | `coach_1970_a` | a 1970s steel coach | its own trailer, if ever |
 
 ## 6. Balance

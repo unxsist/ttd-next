@@ -278,7 +278,7 @@
  },
  "tris": 45153,
  "materials": [
-  "m_paint_green",
+  "m_paint_deco_blue",
   "nosnow_steel",
   "m_paint_deco_cream",
   "nosnow_black_rubber",
@@ -296,19 +296,19 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3183688,
+ "bytes": 3183692,
  "problems": [],
  "notes": "Hobby class 4-6-2, streamlined (1937). Sides: left = -X, right = +X. Wheel angle a = distance / radius, positive about Blender +X when running forward (towards -Y); crank pin of side s at angle a + phase_deg(s) from straight down towards +Y; the driver wheelsets are modelled at a = 0. coupling_rod: one mesh over the three coupled wheels (two lengths and a knuckle), origin = the LEADING crank pin when straight down, translates only. crosshead: exact slide r sin(a+p) + L - sqrt(L^2 - r^2 cos^2(a+p)), L = rod_length. connecting_rod: origin = small end, modelled pointing +Y, pitch = asin(-r cos(a+p) / L). The leading bogie and the trailing truck are bogies (the truck has one wheelset, at its pivot). The casing and valances hide the boiler; under them: frames, splashers, cylinders, slide bars, the expansion link (the valve gear's rods are not modelled). glass_window: the cab's side and front windows. emit_lamp: the two lamps in the prow; emit_firebox: the fire door (seen in the cab).  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 13.4,
  "tris_all_parts_drawn": 122293,
  "material_params": {
-  "m_paint_green": {
+  "m_paint_deco_blue": {
    "base_color_linear": [
-    0.0056,
-    0.0423,
-    0.0176
+    0.013,
+    0.0369,
+    0.1329
    ],
-   "roughness": 0.27,
+   "roughness": 0.28,
    "metallic": 0.0
   },
   "nosnow_steel": {
@@ -437,13 +437,13 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
-  "nosnow_wheel_green": {
+  "nosnow_wheel_red": {
    "base_color_linear": [
-    0.0056,
-    0.0423,
-    0.0176
+    0.1384,
+    0.0116,
+    0.0103
    ],
-   "roughness": 0.34,
+   "roughness": 0.36,
    "metallic": 0.0
   }
  },
@@ -519,14 +519,14 @@
  "traction": "steam",
  "age": 0.4,
  "surfaces": {
-  "m_paint_green": {
+  "m_paint_deco_blue": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
     1.0,
     1.0
    ],
-   "albedo_gain": 0.85,
+   "albedo_gain": 0.7,
    "normal_strength": 0.14,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
@@ -613,7 +613,7 @@
   "coverage": 0.708,
   "area_m2": 357.59,
   "borrowed_faces": 1252,
-  "seconds": 21.4,
+  "seconds": 40.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

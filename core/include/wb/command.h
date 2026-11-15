@@ -103,6 +103,11 @@ enum class CmdType : u8 {
     SellRoadVehicle = 66,// a0 road vehicle, in a depot
     RoadVehicleSetLine = 67, // a0 road vehicle, a1 line (-1: none)
     RoadVehicleToDepot = 68, // a0 road vehicle, a1 depot or -1 the nearest
+    SetRoadCurve = 69,   // a0 hx, a1 hy (the corner node), a2 heading in (0..7), a3 turn (+1 right, -1 left), a4 radius mm (0 removes the
+                         // curve at that corner). A big road curve (docs/core/api.md 24.2); map making, free
+    RemoveRoadBridge = 70, // a0 hx, a1 hy: the road bridge with an end at that node goes whole (a fifth of its price back)
+    PlanMotorway = 71,   // a0 the year it opens, a1 its generation (-1 the year's), a2 interchanges; ext: x, y (mm) per point, then
+                         // hx, hy per interchange. The road authority lays it that year (docs/core/api.md 24.6); map making
     // Core 2, destinations and transfers (docs/core/api.md 19): numbers 80 to 99.
     SetDemand = 80,      // a0 the demand rule: 0 anywhere (slice 1), 1 destinations. (Game setup.)
     // Water (night 3, core 4: docs/core/api.md 22). Numbers 120-139.
@@ -150,6 +155,10 @@ struct TrackItem {
     i8 level = 0;       // surface: the formation's low level. Bridge: deck level. Tunnel: track level.
     u8 bridge_kind = 0; // bridge: index into Content::bridges
     u8 rail = 0;        // LayTrack: kRailPlain for ordinary track, kRailMaglev for a guideway
+    // LayTrack, BuildPlatform (docs/mechanics/19 4.5): the company's own surface track on this tile is
+    // relaid on this formation (all its pieces; `piece` is added if it is not there). For a station on
+    // track that climbs, a branch from a climbing tile, and the ramps either side.
+    bool relay = false;
 };
 
 // One tile layer of a SetRail command: the rail kind its track shall have.
@@ -243,6 +252,11 @@ enum class Err : u16 {
     AirportsTooClose,  // an air line's stops must be 2 km apart
     AircraftUsingIt,   // an aircraft is on the airport or bound for it
     NotAnAirport,      // the station has no airport
+    // Building over relief (docs/mechanics/19)
+    ClimbTooSteep,     // n1 = metres between the ends asked for, n2 = the most this route can climb at its gradient
+    // Motorways (docs/core/api.md 24.6)
+    MotorwayInTheWay,  // a motorway's corridor: only a bridge crosses it
+    MotorwayJunction,  // a motorway has no junctions on the level (interchanges only), and no kinks (curves of 400 m or more)
     Count
 };
 
@@ -310,6 +324,9 @@ inline Command set_name(i32 kind, u32 id, std::string_view name) {
 
 
 // ---- Slice 1 ----------------------------------------------------------------
+// a[1], a[2]: the far end's wanted level + 1 and the climb the route has (ClimbTooSteep); a[3]: the line's own
+// item count when relay items follow; a[4] bit 0: buy and clear the town's buildings on its tiles
+// (docs/core/api.md 25). The tools set them.
 Command lay_track(const std::vector<TrackItem>& items, const std::vector<TrackCurve>& curves = {});
 Command lift_track(const std::vector<TrackItem>& items);
 // layer kLayerGuide (3): a platform up on an elevated guideway at `level` (docs/core/api.md 17.8);
@@ -317,6 +334,9 @@ Command lift_track(const std::vector<TrackItem>& items);
 inline Command build_platform(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station = kNoId, i32 layer = 0) {
     return make(CmdType::BuildPlatform, x, y, axis | (layer << 4), length, level, static_cast<i32>(station));
 }
+// The same with track relaid first (TrackItem::relay; docs/mechanics/19 4.4): the platform tiles' track
+// levelled and the ramps either side re-profiled, in one command (tool::platform makes it).
+Command build_platform_relaying(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station, const std::vector<TrackItem>& relay);
 inline Command build_depot(i32 x, i32 y, i32 entry_edge, i32 level, i32 rail = 0) { return make(CmdType::BuildDepot, x, y, entry_edge, level, rail); }
 inline Command remove_depot(u32 depot) { return make(CmdType::RemoveDepot, static_cast<i32>(depot)); }
 inline Command create_town(i32 cx, i32 cy, std::string_view name) {

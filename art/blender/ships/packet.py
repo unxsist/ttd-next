@@ -113,16 +113,18 @@ def paddle_box(H, side):
     # the outer face: a half disc, with a raised rim and radial slats (the vents) as geometry
     out = [(SHAFT_Y - R, ZB), (SHAFT_Y - R, SHAFT_Z)] + [(SHAFT_Y - R * math.cos(math.pi * i / 24), SHAFT_Z + R * math.sin(math.pi * i / 24) * 0.82) for i in range(1, 24)] + \
         [(SHAFT_Y + R, SHAFT_Z), (SHAFT_Y + R, ZB)]
-    face = rs.plate(out, 0.06, WHITE, "+X", BOX_X1 + 0.03, name="box_face", part="boxes", chamfer=0.01, grid=0.4)
+    face = rs.plate(out, 0.06, "m_hull_paint", "+X", BOX_X1 + 0.03, name="box_face", part="boxes", chamfer=0.01, grid=0.4)   # the company's colour
     o.append(face if s > 0 else rs.mirror_x(face, "box_face_l", "boxes"))
     rim = rs.tube([(BOX_X1 + 0.05, y, z) for (y, z) in out], 0.045, BUFF, 6, name="box_rim", part="boxes")
     o.append(rim if s > 0 else rs.mirror_x(rim, "box_rim_l", "boxes"))
-    for k in range(13):              # the fan: slats from a small boss to near the rim
-        a = math.pi * (k + 1) / 14
-        p0 = (BOX_X1 + 0.05, SHAFT_Y - 0.55 * math.cos(a), SHAFT_Z + 0.45 * math.sin(a))
-        p1 = (BOX_X1 + 0.05, SHAFT_Y - (R - 0.25) * math.cos(a), SHAFT_Z + (R - 0.25) * math.sin(a) * 0.82)
-        sl = rs.bar([p0, p1], 0.05, 0.035, BUFF, 0.006, "fan", "boxes", up=(1, 0, 0))
-        o.append(sl if s > 0 else rs.mirror_x(sl, "fan_l", "boxes"))
+    # the name in an arc and the carved fan under it, gilt on the company's colour (2d's paddlebox_1850, traced)
+    L_ = sk.mark_layers("paddlebox_1850", (0.0, 0.0, 1.0, 1.0), cols=220, layers=("white",))
+    if "white" in L_:
+        w_, h_, z0_ = 4.6, 2.55, SHAFT_Z - 0.35
+        xf_ = s * (BOX_X1 + 0.03 + 0.004)
+        gilt = sk.traced(L_["white"], lambda a, b, s=s: (xf_, (SHAFT_Y - w_ / 2 + a) if s > 0 else (SHAFT_Y + w_ / 2 - a), z0_ + b), w_, h_, "m_brass", name="gilt")
+        if gilt is not None:
+            o.append(gilt)
     boss = rs.revolve([(0, -0.03), (0.5, -0.03), (0.45, 0.05), (0, 0.07)], "X", (BOX_X1 + 0.03, SHAFT_Y, SHAFT_Z), 20, BUFF, "boss", "boxes")
     o.append(boss if s > 0 else rs.mirror_x(boss, "boss_l", "boxes"))
     # the inner (hull-side) face above the deck is the box's back; its forward and aft open quarter under the arch is dark

@@ -190,7 +190,7 @@ def car(kind, rear=False):
         o.append(rs.box(-0.30, 0.30, yb - 0.025, yb + 0.03, zr - 0.09, zr + 0.09, RB, 0.01, "route_box", "front", frame="-Y"))
         o.append(rs.box(-0.26, 0.26, yb - 0.029, yb - 0.021, zr - 0.06, zr + 0.06, "nosnow_lens_dark", 0.0, "route_glass", "front", frame="-Y"))
         for sx in (-1, 1):
-            head, tail = ("nosnow_lens_dark", "emit_tail") if rear else ("emit_head", "nosnow_lens_dark")
+            head, tail = "emit_head", "emit_tail"      # both at every cab end (the engine lights them by direction)
             for (xx, zz, slot_, r) in ((0.78, 1.55, head, 0.07), (1.02, 1.55, "nosnow_lens_dark", 0.05), (1.02, 1.72, tail, 0.04)):
                 o += E.lamp((sx * xx, yf_front(zz, xx) - 0.004, zz), r, -1, slot_, NB, "lamp", 0.06)
             anchors[f"light_head_{'l' if sx < 0 else 'r'}"] = (sx * 0.78, -HB - 0.06, 1.55)

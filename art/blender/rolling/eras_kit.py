@@ -47,7 +47,7 @@ ERA_MATERIALS = {
     "m_paint_rail_blue":   (_s(36, 62, 94), 0.42, 0.0),
     "m_paint_warn_yellow": (_s(222, 172, 30), 0.44, 0.0),
     "m_paint_coach_grey":  (_s(174, 178, 176), 0.42, 0.0),
-    "m_paint_roof_grey":   (_s(78, 80, 80), 0.62, 0.0),
+    "m_paint_roof_grey":   (_s(138, 140, 142), 0.62, 0.0),     # quality pass (colour.md): 1960s-on roofs #8A8C8E, was 78
     # Glass and Current: white, a deep red band, charcoal skirts and fairings
     "m_paint_white":       (_s(222, 221, 215), 0.30, 0.0),
     "m_paint_band_red":    (_s(146, 22, 34), 0.30, 0.0),
@@ -835,19 +835,33 @@ def wiper(pivot, length, angle_deg, normal, slot=RB, name="wiper"):
 
 
 def gangway(y_wall, sg, hw=0.42, hh=1.0, zc=2.1, depth=0.22, slot=RB, name="gangway"):
-    """Rubber gangway bellows at a plain end, from the end wall at y_wall out towards the coupling plane (sg = +1 / -1)."""
+    """Rubber gangway bellows at a plain end, from the end wall at y_wall out towards the coupling plane (sg = +1 / -1):
+    folds every 2.5 cm that stand out and fall back (quality pass: the first pass's 9 shallow loops read as a black blob
+    from above), and a steel face plate with its opening and a rubber rim where the next car's gangway meets it."""
     loops = []
-    for i, t in enumerate(np.linspace(0.0, 1.0, 9)):
-        k = 1.0 + (0.05 if i % 2 else 0.0)
+    face_t = min(0.05, depth * 0.2)
+    bel = depth - face_t + 0.005      # the last fold ends inside the face plate, never in its plane
+    n = max(9, int(bel / 0.0125)) | 1
+    for i, t in enumerate(np.linspace(0.0, 1.0, n)):
+        k = 1.0 + (0.065 if i % 2 else 0.0)
         r = 0.16
         pts = rs._round([(-hw * k, zc - hh * k, r), (hw * k, zc - hh * k, r), (hw * k, zc + hh * k, r), (-hw * k, zc + hh * k, r)], 5, lambda q: q)
-        yy = y_wall + sg * depth * t
+        yy = y_wall + sg * bel * t
         loops.append([(px, yy, pz) for px, pz in (pts if sg > 0 else pts[::-1])])
     b = shapes.bridge_loops(loops, name=name, mat=slot, part="gangway", closed_loops=True, cap_start=False, cap_end=True)
     rs.material(slot)
     rs.recalc(b)
     rs.sharp(b, 60.0)
-    return [b]
+    # the face plate: a steel frame round the passage, standing on the bellows' last fold
+    yf = y_wall + sg * depth
+    fr = "+Y" if sg > 0 else "-Y"
+    w, h, o_w, o_h = hw * 1.10, hh * 1.06, hw * 0.62, hh * 0.86
+    out = []
+    for (a0, a1, b0, b1) in ((-w, w, zc + o_h, zc + h), (-w, w, zc - h, zc - o_h), (-w, -o_w, zc - o_h, zc + o_h), (o_w, w, zc - o_h, zc + o_h)):
+        out.append(rs.box(a0, a1, yf - sg * face_t, yf, b0, b1, NB, 0.008, name + "_face", "gangway", frame=fr))
+    for (a0, a1, b0, b1) in ((-w, w, zc + h - 0.03, zc + h), (-w, w, zc - h, zc - h + 0.03), (-w, -w + 0.03, zc - h, zc + h), (w - 0.03, w, zc - h, zc + h)):
+        out.append(rs.box(a0, a1, yf, yf + sg * 0.012, b0, b1, slot, 0.004, name + "_rim", "gangway", frame=fr))
+    return [b] + out
 
 
 def seats(y0, y1, z_floor, half_w, pitch=0.95, aisle=0.30, skip=(), face=None, slot="nosnow_seat", head_p=0.18, seed=3, name="seat"):

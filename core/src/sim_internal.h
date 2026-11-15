@@ -69,6 +69,11 @@ i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wa
 constexpr u32 kSaveBlockRoad = 0x44414F52u; // "ROAD"
 void road_save_block(const World& w, std::vector<u8>& out);
 bool road_load_block(World& w, const u8* data, std::size_t size, const std::vector<u16>& vehicle_map);
+constexpr u32 kSaveBlockRoadGeo = 0x4F454752u; // 'RGEO' (docs/core/api.md 24.8): after 'ROAD', before 'WATR'
+void road_geo_save_block(const World& w, std::vector<u8>& out);
+bool road_geo_load_block(World& w, const u8* data, std::size_t size);
+void road_geo_after_old_load(World& w);
+void motorway_plans_year(World& w); // lays the motorway plans whose year has come (road.cpp)
 
 // road.cpp: road vehicles (docs/core/api.md 20)
 void road_vehicle_refresh(const World& w, RoadVehicle& v); // derived fields from its type

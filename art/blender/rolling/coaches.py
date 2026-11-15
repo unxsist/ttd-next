@@ -24,6 +24,7 @@ import standards as S  # noqa: E402
 import kit  # noqa: E402
 import fit  # noqa: E402
 import story  # noqa: E402
+import livery as LV  # noqa: E402
 
 L = 13.52                      # over couplers
 BODY = 12.50
@@ -50,8 +51,12 @@ BAYS = {
     "G": {"len": 2 * BAY, "lights": [(0.32, 0.82, Z_W0, Z_W1), (2.07, 2.43, Z_W0 + 0.14, Z_W1), (2.67, 3.03, Z_W0 + 0.14, Z_W1)], "doors": [(0.25, 0.89), (1.95, 2.55), (2.55, 3.15)], "droplights": [0],
           "ducket": (1.12, 1.62), "seats": False},
 }
-LAYOUTS = {"coach_a": ["C"] * 6, "coach_brake_a": ["C"] * 4 + ["G"]}
-AGE = {"coach_a": 0.42, "coach_brake_a": 0.5}      # suggested weathering ages: in daily service, washed now and then
+BAYS["S"] = {"len": BAY, "lights": [(0.22, 1.73, Z_W0, Z_W1)], "doors": [], "droplights": [], "seats": True}      # an open saloon bay: one big window
+LAYOUTS = {"coach_a": ["C"] * 6, "coach_brake_a": ["C"] * 4 + ["G"], "coach_saloon_1905_a": ["C", "S", "S", "S", "S", "C"]}
+LIVERIES = {"coach_saloon_1905_a": ("m_paint_teak", "m_paint_teak")}      # the saloon: varnished teak all over, lined in gilt
+FOUR = None          # coach_4w.py: the axle y of a four-wheel carriage (W-irons on the solebars instead of bogies)
+EARLY = False        # coach_4w.py: an 1850s carriage: no gas lighting, no truss, no continuous brake, no batteries
+AGE = {"coach_a": 0.42, "coach_brake_a": 0.5, "coach_saloon_1905_a": 0.35}      # suggested weathering ages: in daily service, washed now and then
 MARKED = {}
 
 
@@ -115,6 +120,13 @@ def side(layout):
             continue
         o.append(rs.plate(rs.rect(y0, Z_SILL + 0.062, y1, Z_WAIST - 0.042), 0.008, C, "+X", X_BODY + 0.004, lines=rs.line_only(C, 0.026, line=0.009), name="lower_panel", part="beading", chamfer=0.002,
                           grid=0.26, line_corner=0.022, corner_n=3))
+    # the company's crest on a lower panel near the middle (the Hollowbrook & Marlvale Railway's garter, 2d's hmr_crest)
+    ci = (3 if layout[3] == "C" else 2) if len(layout) > 3 else (1 if len(layout) == 3 else 0)
+    cy0 = starts[ci][0] + 0.056 if starts else 0.0
+    m = LV.mask("hmr_crest", cols=150)
+    o += LV.side_decal(m, ["red", "blue", "yellow", "white"], X_BODY + 0.004, cy0 + 0.02, cy0 + 0.56, Z_SILL + 0.16, Z_WAIST - 0.12,
+                       {"red": "m_paint_crest_red", "blue": "m_paint_crest_blue", "yellow": "m_paint_crest_yellow", "white": "m_paint_crest_gilt"},
+                       sides=(1, -1), name="crest", part="beading", off=0.0028, step=0.0012)
     # a fine gold line along the waist and the eaves mouldings
     for zc in (Z_WAIST, Z_EAVE):
         o.append(rs.box(X_BODY + 0.008, X_BODY + 0.0162, YA + 0.03, YB - 0.03, zc - 0.006, zc + 0.006, "m_lining", 0.0015, "gold_line", "beading", frame="+X"))
@@ -208,7 +220,7 @@ def body(variant):
     o = []
     sd, starts = side(layout)
     for q in sd:
-        o += rs.both(q)
+        o += [q] if q.name.startswith("crest") else rs.both(q)      # lettering is built for each side, never mirrored
     # ---- ends
     arc = [(1.20 * math.cos(math.radians(t)), Z_CANT + 0.44 * math.sin(math.radians(t))) for t in np.linspace(0, 180, 25)][1:-1]
     xe = X_BODY - 0.02    # the end sheet fits between the side sheets
@@ -228,12 +240,14 @@ def body(variant):
                              name="end_handrail", part="end_fittings"))
         o.append(rs.bar([(0.55 * sgn, yy + sgn * 0.02, Z_SILL + 0.30), (0.55 * sgn, yy + sgn * 0.02, Z_SILL + 0.46)], 0.045, 0.012, NB, 0.003, "lamp_iron", "end_fittings", up=(1, 0, 0)))
         yb_ = yy
-        o.append(rs.tube([(0.36 * sgn, yb_ - sgn * 0.03, S.BEAM_Z0 + 0.02), (0.36 * sgn, yb_ + sgn * 0.07, S.BEAM_Z0 + 0.04), (0.36 * sgn, yb_ + sgn * 0.07, Z_SILL + 0.24), (0.36 * sgn, yb_ + sgn * 0.13, Z_SILL + 0.29)],
-                         0.024, NB, 10, fillet=0.05, name="vacuum_pipe", part="end_fittings"))
-        o += fit.hose((0.36 * sgn, yb_ + sgn * 0.13, Z_SILL + 0.29), (0.52 * sgn, yb_ + sgn * 0.05, S.BEAM_Z0 + 0.13), 0.24, 0.031, sgn, "vacuum_hose")
-        o += fit.hose((-0.36 * sgn, yb_ + sgn * 0.02, S.BEAM_Z0 + 0.02), (-0.33 * sgn, yb_ + sgn * 0.06, S.BEAM_Z0 - 0.40), 0.05, 0.026, sgn, "steam_heat_hose")
+        if not EARLY:
+            o.append(rs.tube([(0.36 * sgn, yb_ - sgn * 0.03, S.BEAM_Z0 + 0.02), (0.36 * sgn, yb_ + sgn * 0.07, S.BEAM_Z0 + 0.04), (0.36 * sgn, yb_ + sgn * 0.07, Z_SILL + 0.24), (0.36 * sgn, yb_ + sgn * 0.13, Z_SILL + 0.29)],
+                             0.024, NB, 10, fillet=0.05, name="vacuum_pipe", part="end_fittings"))
+            o += fit.hose((0.36 * sgn, yb_ + sgn * 0.13, Z_SILL + 0.29), (0.52 * sgn, yb_ + sgn * 0.05, S.BEAM_Z0 + 0.13), 0.24, 0.031, sgn, "vacuum_hose")
+            o += fit.hose((-0.36 * sgn, yb_ + sgn * 0.02, S.BEAM_Z0 + 0.02), (-0.33 * sgn, yb_ + sgn * 0.06, S.BEAM_Z0 - 0.40), 0.05, 0.026, sgn, "steam_heat_hose")
         if sgn > 0:      # every coach carries its screw coupling on its rear hook; and the gas main climbs this end to the roof
             o += fit.screw_coupling(L / 2 - S.HOOK_REACH, S.COUPLER_Z - 0.038, 1, "coupling")
+        if sgn > 0 and not EARLY:
             o.append(rs.tube([(0.16, yy + 0.03, Z_SILL + 0.05), (0.16, yy + 0.03, Z_CANT + 0.36), (0.16, yy - 0.10, Z_ROOF + 0.004)], 0.014, "m_paint_black", 8, fillet=0.04, name="gas_riser", part="end_fittings"))
         for q in rs.buffer(sgn * (L / 2 - S.BUFFER_CLEAR), sgn, name="buffer"):
             o += rs.both(q)
@@ -267,9 +281,10 @@ def body(variant):
             zv = _roof_z(0.66)
             o.append(rs.revolve([(0, zv - 0.03), (0.04, zv - 0.03), (0.035, zv + 0.06), (0, zv + 0.06)], "Z", (xv, yc + 0.46, 0), 10, "m_paint_black", "vent_stem", "roof_fittings"))
             o.append(rs.revolve([(0, -0.17), (0.03, -0.155), (0.058, -0.09), (0.066, 0.0), (0.058, 0.09), (0.03, 0.155), (0, 0.17)], "Y", (xv, yc + 0.46, zv + 0.085), 12, "m_paint_black", "vent", "roof_fittings"))
-    o.append(rs.tube([(0.16, lamps[0], Z_ROOF + 0.004), (0.16, lamps[-1], Z_ROOF + 0.004)], 0.014, "m_paint_black", 8, name="gas_pipe", part="roof_fittings"))
-    for yc in lamps:
-        o.append(rs.tube([(0.16, yc, Z_ROOF + 0.004), (0.07, yc, Z_ROOF + 0.02)], 0.012, "m_paint_black", 6, name="gas_branch", part="roof_fittings"))
+    if not EARLY:          # the 1850s pot lamps burn oil: no gas main
+        o.append(rs.tube([(0.16, lamps[0], Z_ROOF + 0.004), (0.16, lamps[-1], Z_ROOF + 0.004)], 0.014, "m_paint_black", 8, name="gas_pipe", part="roof_fittings"))
+        for yc in lamps:
+            o.append(rs.tube([(0.16, yc, Z_ROOF + 0.004), (0.07, yc, Z_ROOF + 0.02)], 0.012, "m_paint_black", 6, name="gas_branch", part="roof_fittings"))
     # ---- inside: floor, partitions, seats; the guard's van is left open with a brake standard
     o.append(rs.box(-X_BODY + 0.03, X_BODY - 0.03, YA + 0.03, YB - 0.03, Z_SILL - 0.03, Z_FLOOR, IN, 0.0, "floor", "floor"))
     walls = [YA + 0.05] + [s for s, _ in starts][1:] + [YB - 0.05]
@@ -300,20 +315,28 @@ def body(variant):
     # ---- underframe
     o += rs.both(rs.box(1.00, 1.15, YA + 0.02, YB - 0.02, S.SOLEBAR_Z0, S.SOLEBAR_Z0 + S.SOLEBAR_H + 0.005, NB, 0.008, "solebar", frame="+X"))
     o.append(rs.box(-1.16, 1.16, YA + 0.03, YB - 0.03, 1.08, Z_SILL - 0.02, NB, 0.0, "underfloor"))
-    for sy in (-1, 1):
+    if FOUR:            # a four-wheel carriage: W-irons, axleboxes and leaf springs hung from the solebars
+        for sy in (-1, 1):
+            for q in rs.axlebox(sy * FOUR, R_W, 1.19, f"axlebox{0 if sy < 0 else 1}", NB, spring_len=1.10, hang_to=S.SOLEBAR_Z0 + 0.03):
+                q["part"] = "running_gear"
+                o += rs.both(q)
+            o.append(rs.box(-0.94, 0.94, sy * FOUR - 0.035, sy * FOUR + 0.035, 0.92, 1.10, NB, 0.006, "cross_member", "cross_members"))
+    for sy in ((-1, 1) if not FOUR else ()):
         o.append(rs.box(-1.03, 1.03, sy * BOGIE_Y - 0.16, sy * BOGIE_Y + 0.16, 0.90, 1.10, NB, 0.012, "body_bolster", "bolsters"))
-    for sx in (-1, 1):   # truss: queen posts and the rod
+    for sx in ((-1, 1) if not EARLY else ()):   # truss: queen posts and the rod
         for sy in (-1, 1):
             o.append(rs.box(sx * 0.80 - 0.03, sx * 0.80 + 0.03, sy * 1.25 - 0.03, sy * 1.25 + 0.03, 0.44, 1.09, NB, 0.006, "queen_post", "truss"))
         o.append(rs.tube([(sx * 0.80, -BOGIE_Y + 1.75, 1.04), (sx * 0.80, -1.25, 0.47), (sx * 0.80, 1.25, 0.47), (sx * 0.80, BOGIE_Y - 1.75, 1.04)], 0.022, NB, 8, name="truss_rod", part="truss"))
         o.append(rs.box(sx * 0.80 - 0.05, sx * 0.80 + 0.05, -BOGIE_Y + 1.62, -BOGIE_Y + 1.80, 1.0, 1.09, NB, 0.006, "truss_anchor", "truss"))
         o.append(rs.box(sx * 0.80 - 0.05, sx * 0.80 + 0.05, BOGIE_Y - 1.80, BOGIE_Y - 1.62, 1.0, 1.09, NB, 0.006, "truss_anchor", "truss"))
-    for sx in (-1, 1):   # gas cylinders with brass bands, slung under the floor
+    for sx in ((-1, 1) if not EARLY else ()):   # gas cylinders with brass bands, slung under the floor
         cyl = rs.revolve([(0, -1.25), (0.10, -1.24), (0.19, -1.19), (0.215, -1.10), (0.215, 1.10), (0.19, 1.19), (0.10, 1.24), (0, 1.25)], "Y", (sx * 0.36, 0.0, 0.70), 24, NB, "gas_cylinder", "gas_cylinders")
         o.append(cyl)
         for yy in (-0.75, 0.0, 0.75):
             o.append(rs.revolve([(0.21, -0.03), (0.224, -0.03), (0.224, 0.03), (0.21, 0.03), (0.21, -0.03)], "Y", (sx * 0.36, yy, 0.70), 24, BR, "gas_band", "gas_cylinders"))
             o.append(rs.box(sx * 0.36 - 0.03, sx * 0.36 + 0.03, yy - 0.02, yy + 0.02, 0.88, 1.09, NB, 0.004, "gas_strap", "gas_cylinders"))
+    if EARLY:
+        return _early_rest(o, variant)
     o.append(rs.revolve([(0, -0.30), (0.15, -0.29), (0.17, -0.26), (0.17, 0.26), (0.15, 0.29), (0, 0.30)], "Y", (0.0, 2.05, 0.80), 18, NB, "brake_cylinder", "brake_gear"))
     o.append(rs.box(-0.04, 0.04, 2.0, 2.10, 0.94, 1.09, NB, 0.004, "brake_hanger", "brake_gear"))
     # one side only: the battery box and the brake V-hanger (nothing under a coach is symmetrical)
@@ -342,6 +365,24 @@ def body(variant):
             q.data.transform(__import__("mathutils").Matrix.Translation((0, 2 * (y_l + 0.156), 0)))
             q.data.flip_normals()
         anchors["light_rear"] = (0.55, y_l + 0.17, Z_SILL + 0.55)
+    return o, anchors
+
+
+def _early_rest(o, variant):
+    """The end of body() for the 1850s carriages: footboards, the turn-under, anchors and the brake van's tail lamp."""
+    fb = [rs.box(1.14, 1.345, YA + 0.22, YB - 0.22, 1.085, 1.12, "m_wood", 0.006, "footboard", "footboards")]
+    for yy in np.linspace(YA + 0.5, YB - 0.5, 5):
+        fb.append(rs.box(1.10, 1.32, yy - 0.02, yy + 0.02, 1.05, 1.09, NB, 0.004, "footboard_bracket", "footboards"))
+    for q in fb:
+        o += rs.both(q)
+    tumblehome(o)
+    MARKED["objs"] = o
+    anchors = {"coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z), "soot_roof_a": (0, -BODY / 4, Z_ROOF + 0.3), "soot_roof_b": (0, BODY / 4, Z_ROOF + 0.3)}
+    if "brake" in variant:
+        y_l = YB + 0.02
+        o.append(rs.box(0.47, 0.63, YB, YB + 0.15, Z_SILL + 0.44, Z_SILL + 0.66, "m_paint_black", 0.012, "tail_lamp", "tail_lamp", frame="+Y"))
+        o.append(rs.revolve([(0, 0.0), (0.06, 0.0), (0.062, 0.008), (0, 0.012)], "Y", (0.55, YB + 0.15, Z_SILL + 0.55), 16, "emit_tail", "tail_lens", "tail_lamp"))
+        anchors["light_rear"] = (0.55, YB + 0.17, Z_SILL + 0.55)
     return o, anchors
 
 
@@ -430,6 +471,8 @@ def main():
         if only and variant != only:
             continue
         rs.init()
+        global C, CR
+        C, CR = LIVERIES.get(variant, ("m_paint_claret", "m_paint_cream"))
         body_objs, anchors = body(variant)
         meshes, entries = build_parts()
         rep = None

@@ -27,6 +27,7 @@ import kit  # noqa: E402
 import fit  # noqa: E402
 import story  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery as LV  # noqa: E402
 
 NB, ST, RB = "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
 
@@ -53,6 +54,9 @@ def spec_1935():
     c.roof_vents = True
     c.seat = "nosnow_seat"
     c.class_name = "Deco steel open coach"
+    # the Vale & Northern's roundel on the lower side by the middle, the running number near the end (2d: vnr_marks, union_numerals)
+    c.mark = ("vnr_marks", (0.0, 0.64), -0.30, 0.30, 1.30, 1.88, {"red": "m_paint_crest_red", "blue": "m_paint_crest_blue", "white": "m_paint_deco_cream"})   # the crest
+    c.number = ("3871", 1.36, 1.50, "m_paint_deco_cream")
     return c
 
 
@@ -66,7 +70,7 @@ def spec_1970():
     c.win_w, c.win_pitch, c.n_win = 1.62, 2.10, 9
     c.doors = (10.42,)
     c.door_w = 0.70
-    c.frame_slot, c.frame_r = RB, 0.12
+    c.frame_slot, c.frame_r = "nosnow_steel", 0.12      # quality pass: bright aluminium frames (were black rubber), they catch the sun
     c.toplight = True
     c.ribs = True
     c.bogie_y = 6.25
@@ -74,10 +78,113 @@ def spec_1970():
     c.roof_vents = False
     c.seat = "nosnow_seat"
     c.class_name = "Corridor coach, second class"
+    c.mark = ("union_mark", None, -0.30, 0.30, 1.42, 1.86, {"white": "m_paint_po_letter"})
+    c.number = ("5214", 1.40, 1.54, "m_paint_po_letter")
     return c
 
 
-SPECS = {"coach_1935_a": spec_1935, "coach_1970_a": spec_1970}
+def spec_1995():
+    """The intercity coach of 1990-2045 (Larkspur): 23 m, flush sides, plug doors at the ends, a dark window band over white,
+    a pale roof; what the Shrike and the Curlew pull once the blue-and-grey coaches are gone."""
+    c = Spec()
+    c.id, c.era, c.years, c.age = "coach_1995_a", 1995, (1990, 2045), 0.4
+    c.L, c.body = 23.0, 22.36
+    c.lower, c.upper, c.roof, c.line = "m_paint_white", "m_paint_charcoal", "m_paint_coach_grey", "m_paint_band_red"
+    c.z_bot, c.z_split, c.z_w0, c.z_w1, c.z_top_bar, c.z_cant, c.z_crown = 1.05, 1.98, 2.06, 2.78, 2.60, 3.10, 3.86
+    c.x_bot, c.x_max, c.x_cant = 1.36, 1.41, 1.38
+    c.win_w, c.win_pitch, c.n_win = 1.18, 1.72, 11
+    c.doors = (10.55,)
+    c.door_w = 0.84
+    c.frame_slot, c.frame_r = RB, 0.10
+    c.toplight = False
+    c.ribs = False
+    c.bogie_y = 6.25
+    c.bogie = "b4"
+    c.roof_vents = False
+    c.seat = "nosnow_seat"
+    c.class_name = "Intercity coach"
+    c.mark = ("larkspur", (0.0, 1.0, 0.0, 0.50), -1.6, 1.6, 1.36, 1.72, {"white": "m_paint_band_red"})
+    c.number = ("42118", 1.30, 1.44, "m_paint_charcoal")
+    return c
+
+
+def spec_mail():
+    """The bogie mail van of 1935-2015: no saloon, a few small lights high up, wide doors for the bags, letter-box red with
+    a black waist and the railway's crest."""
+    c = Spec()
+    c.id, c.era, c.years, c.age = "coach_mail_1935_a", 1935, (1935, 2015), 0.5
+    c.L, c.body = 20.0, 19.20
+    c.lower, c.upper, c.roof, c.line = "m_paint_mail_red", "m_paint_mail_red", "m_roof", "m_paint_black"
+    c.z_bot, c.z_split, c.z_w0, c.z_w1, c.z_top_bar, c.z_cant, c.z_crown = 1.12, 2.00, 2.52, 2.92, 2.80, 3.12, 3.88
+    c.x_bot, c.x_max, c.x_cant = 1.29, 1.435, 1.415
+    c.win_w, c.win_pitch, c.n_win = 0.55, 3.10, 5
+    c.doors = (3.05, 7.85)
+    c.door_w = 1.10
+    c.frame_slot, c.frame_r = "nosnow_steel", 0.06
+    c.toplight = False
+    c.ribs = False
+    c.bogie_y = 6.25
+    c.bogie = "coach_a"
+    c.roof_vents = True
+    c.seat = "nosnow_seat"
+    c.class_name = "Bogie mail van"
+    c.mark = ("vnr_marks", (0.0, 0.64), -0.30, 0.30, 1.30, 1.88, {"red": "m_paint_crest_red", "blue": "m_paint_crest_blue", "white": "m_paint_crest_gilt"})
+    c.number = ("80312", 1.36, 1.50, "m_paint_crest_gilt")
+    return c
+
+
+def cab_front(c, y):
+    """The flat cab end of an electric unit at y (facing -Y): two framed windscreens, the route indicator over them, head and
+    tail lamps on both sides, grab rails, the driver's desk behind."""
+    o = []
+    for (x0, x1) in ((-1.02, -0.14), (0.14, 1.02)):
+        o.append(rs.box(x0, x1, y - 0.012, y - 0.006, c.z_w0, c.z_w1, "glass_window", 0.0, "windscreen", "cab_front", frame="-Y"))
+        for (a0, a1, b0, b1) in ((x0 - 0.04, x1 + 0.04, c.z_w1, c.z_w1 + 0.04), (x0 - 0.04, x1 + 0.04, c.z_w0 - 0.04, c.z_w0), (x0 - 0.04, x0, c.z_w0, c.z_w1), (x1, x1 + 0.04, c.z_w0, c.z_w1)):
+            o.append(rs.box(a0, a1, y - 0.016, y - 0.002, b0, b1, NB, 0.003, "windscreen_frame", "cab_front", frame="-Y"))
+    zr = c.z_w1 + 0.10
+    o.append(rs.box(-0.36, 0.36, y - 0.08, y - 0.002, zr, zr + 0.20, NB, 0.01, "route_box", "cab_front", frame="-Y"))
+    o.append(rs.box(-0.32, 0.32, y - 0.086, y - 0.080, zr + 0.03, zr + 0.17, "nosnow_lens_dark", 0.0, "route_glass", "cab_front", frame="-Y"))
+    for sx in (-1, 1):
+        o += E.lamp((sx * 0.70, y - 0.004, 1.48), 0.075, -1, "emit_head", NB, "lamp", 0.07)
+        o += E.lamp((sx * 1.08, y - 0.004, 1.40), 0.055, -1, "emit_tail", NB, "lamp", 0.06)
+        o += E.handrail([(sx * 1.16, y + 0.004, 1.55), (sx * 1.16, y - 0.07, 1.55), (sx * 1.16, y - 0.07, 2.55), (sx * 1.16, y + 0.004, 2.55)], 0.013, ST, "cab_grab")
+    o.append(rs.box(-1.20, 1.20, y + 0.30, y + 0.85, c.z_bot + 0.10, c.z_split - 0.05, NB, 0.04, "desk", "cab"))
+    o.append(rs.box(-c.x_max + 0.06, c.x_max - 0.06, y + 1.95, y + 1.99, c.z_bot + 0.1, c.z_cant, "nosnow_interior", 0.0, "cab_back", "cab"))
+    return o
+
+
+def spec_starling(kind):
+    """The Starling class electric suburban unit of 1932 (three cars: cab + motor + cab, turned round): steel compartment cars
+    with a slam door to every compartment, a flat cab end with two windscreens and a route box, a pantograph on the motor
+    car. Malachite green all over, a black waist line. Its silhouette is a row of doors, not a row of windows."""
+    c = Spec()
+    c.id = {"cab": "emu_1932_a_cab", "mid": "emu_1932_a_mid", "rear": "emu_1932_a_cab_rear"}[kind]
+    c.era, c.years, c.age = 1932, (1930, 1975), 0.55
+    c.L, c.body = 19.20, 18.40
+    c.lower, c.upper, c.roof, c.line = "m_paint_malachite", "m_paint_malachite", "m_roof", "m_paint_black"
+    c.z_bot, c.z_split, c.z_w0, c.z_w1, c.z_top_bar, c.z_cant, c.z_crown = 1.12, 2.00, 2.20, 2.86, 2.70, 3.10, 3.84
+    c.x_bot, c.x_max, c.x_cant = 1.29, 1.42, 1.40
+    c.win_w, c.win_pitch, c.n_win = 0.86, 2.05, 7
+    c.doors = (1.025, 3.075, 5.125, 7.175)
+    c.door_w = 0.66
+    c.frame_slot, c.frame_r = NB, 0.05
+    c.toplight = False
+    c.ribs = False
+    c.bogie_y = 6.20
+    c.bogie = "coach_a"
+    c.roof_vents = True
+    c.seat = "nosnow_seat"
+    c.class_name = "Starling electric unit, " + {"cab": "driving car", "mid": "motor car", "rear": "driving car (rear)"}[kind]
+    c.cab = kind in ("cab", "rear")
+    c.rear = kind == "rear"
+    c.panto = kind == "mid"
+    c.number = ("8103", 1.36, 1.50, "m_paint_deco_cream")
+    c.years_override = True
+    return c
+
+
+SPECS = {"coach_1935_a": spec_1935, "coach_1970_a": spec_1970, "coach_1995_a": spec_1995, "coach_mail_1935_a": spec_mail,
+         "emu_1932_a_cab": lambda: spec_starling("cab"), "emu_1932_a_mid": lambda: spec_starling("mid"), "emu_1932_a_cab_rear": lambda: spec_starling("rear")}
 
 
 def section(c):
@@ -167,13 +274,38 @@ def body(c):
     o.append(sk)
     for sg, y in ((-1, ya), (1, yb)):
         o.append(E.end_wall(x, z, y, 0.05, c.upper if c.ribs else c.lower, sg, "end_wall", "ends"))
-        o += E.gangway(y, sg, 0.42, 1.0, 2.15, (c.L - c.body) / 2 - 0.02, RB, "gangway")
+        if getattr(c, "cab", False) and sg < 0:
+            o += cab_front(c, y)
+        else:
+            o += E.gangway(y, sg, 0.42, 1.0, 2.15, (c.L - c.body) / 2 - 0.02, RB, "gangway")
     o += window_frames(c, sec, wins, doors)
     o += roof_fittings(c, sec)
     o += underframe(c)
     o += interior(c, wins, doors)
     o += door_fittings(c, sec, doors)
+    o += markings(c, sec)
     return o, sk, sec, wins, doors
+
+
+def markings(c, sec):
+    """the mark and the running number, traced from 2d's masks onto both sides of the skin (never mirrored)."""
+    o = []
+    xo = lambda y, z: sec.x_of_z(z)      # noqa: E731
+    mk = getattr(c, "mark", None)
+    if mk:
+        job, crop, y0, y1, z0, z1, slots = mk
+        m = LV.mask(job, cols=180)
+        if crop:
+            m = LV.crop_mask(m, *crop)
+        keys = [k for k in ("red", "blue", "white") if k in slots]
+        o += LV.side_decal(m, keys, 0.0, y0, y1, z0, z1, slots, off=0.003, name="mark", part="markings", x_of=xo)
+    num = getattr(c, "number", None)
+    if num:
+        text, z0, z1, slot = num
+        m = LV.number(text)
+        y1 = c.body / 2 - 1.35
+        o += LV.side_decal(m, ["white"], 0.0, y1 - 1.0, y1, z0, z1, {"white": slot}, off=0.003, name="number", part="markings", x_of=xo, align="right")
+    return o
 
 
 def ring(y0, y1, z0, z1, r, w, xfun, proud, slot, name="frame", part="window_frames", n=5):
@@ -365,6 +497,16 @@ def main():
         rs.init()
         objs, sk, sec, wins, doors = body(c)
         meshes, entries, export, shared = bogie_parts(c)
+        if getattr(c, "panto", False):       # the motor car's pantograph on the roof, its arms reaching towards the middle
+            hz = c.z_crown + 0.06
+            pb, pm, pe = E.pantograph(c.id.rsplit("_", 1)[0] + "_panto", (0.0, -1.6, hz), rest_h=0.16)
+            objs += pb
+            meshes.update(pm)
+            export.update(pm)
+            entries.append(pe)
+            for k in range(2):
+                objs.append(rs.revolve([(0, c.z_crown - 0.04), (0.06, c.z_crown - 0.04), (0.05, c.z_crown + 0.10)] + [(0.045 if j % 2 else 0.07, c.z_crown + 0.12 + 0.04 * j) for j in range(4)] +
+                                       [(0.04, c.z_crown + 0.30), (0, c.z_crown + 0.30)], "Z", (0.45 * (1 if k else -1), 1.2, 0), 14, "nosnow_insulator", "insulator", "roof"))
         if "noreport" not in args:
             kit.report(cid, objs, meshes, entries, budget=150000)
         tell_story(c, sk, wins, doors)
@@ -374,6 +516,9 @@ def main():
             anchors[f"door_r_{k + 1}"] = (c.x_max, (d0 + d1) / 2, c.z_bot)
         anchors["soot_roof_a"] = (0, -c.body / 4, c.z_crown + 0.3)
         anchors["soot_roof_b"] = (0, c.body / 4, c.z_crown + 0.3)
+        if getattr(c, "rear", False):
+            anchors, entries = E.turn_round(objs, anchors, entries)
+            export = {}
         body_ob = rs.finish(objs, cid)
         notes = (f"{c.class_name} ({c.era}). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the "
                  "light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the "
@@ -382,6 +527,10 @@ def main():
                  "lit_glass": {"glass_saloon": {"how": "raise the Glow of this slot's glass material instance for dusk; its base colour is the light inside", "glow": 2.5}}}
         if c.bogie == "coach_a":
             extra["shared_part_meshes"] = shared
+        if getattr(c, "cab", False) or getattr(c, "panto", False):
+            extra.update({"traction": "electric", "needs": "electric"})
+            notes += (" Electric unit: emu_1932_a_cab + emu_1932_a_mid + emu_1932_a_cab_rear (the cab car turned round). Lamps: emit_head and emit_tail at the cab "
+                      "end. " + (E.PANTO_NOTES if getattr(c, "panto", False) else ""))
         if "local" in args:
             import eras_local
             for o_ in meshes.values():

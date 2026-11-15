@@ -111,9 +111,9 @@ private:
 
 	AActor* Owner = nullptr;
 	FWbSteam* Steam = nullptr;
-	struct FFunnel { int32 Handle = INDEX_NONE; bool bUsed = false; };
+	struct FFunnel { int32 Handle = INDEX_NONE; bool bUsed = false; uint8 Kind = 1; };
 	TMap<uint64, FFunnel> Funnels;            // per ship and funnel anchor: a chimney of the steam (WbSteam.h) that moves with it
-	TArray<int32> SpareFunnels;               // chimneys of ships gone, kept at no strength for the next one
+	TArray<int32> SpareFunnels[4];            // by the steam's kind (a funnel's coal smoke, a motor's breath)               // chimneys of ships gone, kept at no strength for the next one
 	TMap<uint32, FHistory> Histories;
 	TMap<uint64, FBatch> Batches;
 	FBatch Stand;                        // stand-in hulls (boxes)

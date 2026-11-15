@@ -26,7 +26,7 @@
    0.0
   ]
  },
- "tris": 4454,
+ "tris": 4360,
  "materials": [
   "m_timber_clad",
   "m_stone_concrete_white",
@@ -37,6 +37,7 @@
   "m_paint",
   "m_sedum",
   "m_matte",
+  "m_civic_1995",
   "glass_window",
   "emit_room",
   "m_timber_new",
@@ -45,8 +46,8 @@
   "m_paving_slab"
  ],
  "vertex_color": true,
- "textures": 16,
- "bytes": 25993044,
+ "textures": 19,
+ "bytes": 27094340,
  "problems": [],
  "notes": "Vertical farm of 2041 on 3 x 3 tiles (front -Y): a 46 m glass tower whose twelve growing floors glow magenta behind the glass (emit_room tinted; lit by day too), white concrete slab edges and corners, timber fins on two faces, a timber base with a shop and a loading bay, air handlers and solar on the crown. Anchors: door. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -54,11 +55,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 6.6,
-  "coverage": 0.435,
-  "area_m2": 10327.75,
+  "px_per_m": 7.4,
+  "coverage": 0.519,
+  "area_m2": 9808.92,
   "borrowed_faces": 217,
-  "seconds": 14.4,
+  "seconds": 64.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -71,10 +72,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.179,
-   0.017,
-   0.089,
-   0.345
+   0.168,
+   0.016,
+   0.091,
+   0.356
   ]
  },
  "footprint_m": [

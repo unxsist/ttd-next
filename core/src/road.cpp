@@ -839,6 +839,21 @@ Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& pt
     std::vector<RoadBridge> bridges;
     if (pts.size() >= 2) {
         at = nearest_node(pts[0].first, pts[0].second);
+        { // the start: the node near the first point from which the first leg runs exactly (a north-south run leaves only
+          // the middle of a south or north edge)
+            const Node next = nearest_node(pts[1].first, pts[1].second);
+            i64 best = -1;
+            const Node near0 = at;
+            for (i32 dy = -2; dy <= 2; ++dy)
+                for (i32 dx = -2; dx <= 2; ++dx) {
+                    const Node cand{near0.hx + dx, near0.hy + dy};
+                    RoadRoute leg;
+                    if (((cand.hx ^ cand.hy) & 1) == 0 || !road_dogleg(cand, next, false, leg)) continue;
+                    const i64 off = static_cast<i64>(cand.hx * kHalfTileMm - pts[0].first) * (cand.hx * kHalfTileMm - pts[0].first) +
+                                    static_cast<i64>(cand.hy * kHalfTileMm - pts[0].second) * (cand.hy * kHalfTileMm - pts[0].second);
+                    if (best < 0 || off < best) best = off, at = cand;
+                }
+        }
         route.hx = at.hx;
         route.hy = at.hy;
         for (std::size_t i = 1; i < pts.size(); ++i) {
@@ -1547,6 +1562,7 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
             if (std::binary_search(path_tiles.begin(), path_tiles.end(), ti)) continue;
             const Tile& t = m.tile_at(ti);
             if (road_is_motorway(t.road)) continue; // already a motorway's
+            if (t.ground == static_cast<u8>(Ground::Water) && t.road == 0) continue; // water beside it stays water (a river along it, a bank between bridges)
             const i32 x = m.tile_x(ti), y = m.tile_y(ti);
             Err e = Err::Ok;
             if (t.road != 0) e = Err::RoadInTheWay;

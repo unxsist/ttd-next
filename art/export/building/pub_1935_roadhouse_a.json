@@ -58,8 +58,8 @@
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 24,
- "bytes": 44186848,
+ "textures": 27,
+ "bytes": 45386896,
  "problems": [],
  "notes": "Roadhouse pub of 1934 on 3 x 3 tiles, on a main road (front -Y): brewers' Tudor, brick below and render with black timber framing above (render is the paint group 'render'), two jettied gables with bargeboards and canted bays, a hipped red clay roof with clustered chimneys, a porch, a tarmac car park with white bays, a sign on a post. Anchors: door, chimney_a, chimney_b. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -71,7 +71,7 @@
   "coverage": 0.348,
   "area_m2": 2529.21,
   "borrowed_faces": 11136,
-  "seconds": 36.0,
+  "seconds": 15.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

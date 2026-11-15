@@ -26,7 +26,7 @@
    0.0
   ]
  },
- "tris": 13570,
+ "tris": 13572,
  "materials": [
   "m_brick_wirecut",
   "m_alu",
@@ -38,14 +38,15 @@
   "glass_water_puddle",
   "glass_window",
   "nosnow_interior",
+  "m_civic_1965",
   "m_iron",
   "m_paving_gravel",
   "m_zinc",
   "m_corrugated"
  ],
  "vertex_color": true,
- "textures": 18,
- "bytes": 32986844,
+ "textures": 21,
+ "bytes": 34123352,
  "problems": [],
  "notes": "System-built comprehensive school of 1963 on 6 x 4 tiles (front -Y): a two-storey teaching block with ribbon windows and bands of coloured panels (paint groups 'panel_a', 'panel_b'), rooflights, an entrance link with a canopy, a sports hall in profiled sheeting, a tarmac playground with white and yellow courts, a car park, a bicycle shelter, a weldmesh fence. Anchors: door. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -55,9 +56,9 @@
   "uv_index": 1,
   "px_per_m": 11.3,
   "coverage": 0.513,
-  "area_m2": 4185.41,
+  "area_m2": 4188.29,
   "borrowed_faces": 427,
-  "seconds": 12.6,
+  "seconds": 79.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -72,7 +73,7 @@
   "mean": [
    0.212,
    0.03,
-   0.14,
+   0.138,
    0.566
   ]
  },

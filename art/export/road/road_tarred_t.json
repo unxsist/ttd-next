@@ -27,7 +27,7 @@
  ],
  "vertex_color": true,
  "textures": 12,
- "bytes": 24816660,
+ "bytes": 24999036,
  "problems": [],
  "notes": "Road module, surface tarred, t: origin at the tile's middle on the formation; turn in 90 degree steps.",
  "wmask": {
@@ -39,8 +39,8 @@
   "coverage": 0.823,
   "area_m2": 71.37,
   "borrowed_faces": 50,
-  "seconds": 5.0,
-  "device": "GPU",
+  "seconds": 5.7,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -53,7 +53,7 @@
   },
   "mean": [
    0.071,
-   0.006,
+   0.008,
    0.0,
    0.91
   ]

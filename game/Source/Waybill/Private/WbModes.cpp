@@ -798,6 +798,7 @@ void FWbPlaced::Set(const TArray<FItem>& Items)
 		{
 			if (Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom") || Part.Kind == TEXT("gate") || Part.Kind == TEXT("cargo") || !WbRail::FindMesh(Part.Mesh)) { continue; }
 			if (I.bNoRotors && Part.Kind == TEXT("rotor")) { continue; }
+			if (Part.Kind == TEXT("jet_bridge")) { continue; }   // they move (FWbModes::DrawBridges)
 			Xf.FindOrAdd(Part.Mesh).Add(FTransform(FWbAssets::AssetToUE(Part.At)) * Root);
 			Custom.FindOrAdd(Part.Mesh).Append(W, WbWeather::NumFloats);
 		}
@@ -1129,6 +1130,7 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	}
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
 	Air.Update(AllAir, GameSeconds, CameraMap);
+	DrawBridges(AllAir, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	if (Traffic) { for (const FWbTraffic::FFleetLamp& L : Traffic->GetFleetLamps()) { Lamps.Add({ L.Pos, L.Colour, L.Strength, L.Size }); } }
 	DrawLamps();
 	// At a stand: steps at the front door, a fuel bowser by the right wing root, a tug with three baggage carts behind the left
@@ -1263,6 +1265,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	Lamps.Reset();   // this frame's moving and flickering lamps: the works' here, the ships' and aircraft's in Update
 	Cranes.Reset();
 	CrowdSpots.Reset();
+	Terminals.Reset();
 	ShipViews.Reset();
 	AircraftViews.Reset();
 	if (!Snap.map || !Snap.map->content) { return; }
@@ -1489,7 +1492,11 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			I.Asset = FName(*Id); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg;
 			Placed.Add(I);
 		}
-		for (const auto& O : D.objects) { FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Placed.Add(I); }
+		for (const auto& O : D.objects)
+		{
+			FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Placed.Add(I);
+			if (const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset)) { for (const FWbAssetPart& P : Info->Parts) { if (P.Kind == TEXT("jet_bridge")) { Terminals.Add({ I.Asset, I.Pos, I.Bearing }); break; } } }
+		}
 	}
 	if (!bDemo) { Air.SetLamps(EdgeLamps, ApproachLamps); }
 #endif
@@ -2026,4 +2033,98 @@ void FWbModes::DrawCrowd(double Dt)
 	}
 	for (int32 i = CrowdSpots.Num(); i < Crowd.Num(); ++i) { if (Crowd[i].Slot >= 0) { Life.Hide(Crowd[i].Kind, Crowd[i].Slot); } }
 	Life.Push(false);
+}
+
+void FWbModes::DrawBridges(const TArray<FWbAircraftView>& InAir, double Dt)
+{
+	const FVector Origin = WbRail::Origin();
+	TMap<FName, TArray<FTransform>> Xf;
+	const auto Num2 = [](const TSharedPtr<FJsonObject>& J, const TCHAR* F, double A, double B, double& OutA, double& OutB)
+	{
+		OutA = A; OutB = B;
+		const TArray<TSharedPtr<FJsonValue>>* V = nullptr;
+		if (J.IsValid() && J->TryGetArrayField(F, V) && V->Num() >= 2) { OutA = (*V)[0]->AsNumber(); OutB = (*V)[1]->AsNumber(); }
+	};
+	// the front doors of the aircraft standing at stands, in Unreal space
+	TArray<FVector> Doors;
+	for (const FWbAircraftView& A : InAir)
+	{
+		if (!A.bAtStand) { continue; }
+		const FWbAssetInfo* Info = FWbAssets::Get().Find(A.Asset);
+		const FVector* Door = Info ? Info->Anchors.Find(FName(TEXT("door_l1"))) : nullptr;
+		if (!Door) { continue; }
+		const FWbRailFrame Body = FWbRailFrame::Facing(A.Pos - Origin, A.Forward, A.Up);
+		Doors.Add(WbRail::ToUE(Body.Point(*Door)));
+	}
+	for (int32 t = 0; t < Terminals.Num(); ++t)
+	{
+		const FCrane& T = Terminals[t];
+		const FWbAssetInfo* Info = FWbAssets::Get().Find(T.Asset);
+		if (!Info) { continue; }
+		const FTransform Root(FRotator(0.0, FWbAssets::YawForBearing(T.Bearing), 0.0), WbRail::ToUE(T.Pos));
+		int32 b = 0;
+		for (const FWbAssetPart& Part : Info->Parts)
+		{
+			if (Part.Kind != TEXT("jet_bridge")) { continue; }
+			const uint64 Key = (uint64(t) << 8) | uint64(b++);
+			double Y0, Y1, P0, P1, R0, R1;
+			Num2(Part.Json, TEXT("yaw_deg"), -70.0, 70.0, Y0, Y1);
+			Num2(Part.Json, TEXT("pitch_deg"), -12.0, 4.0, P0, P1);
+			Num2(Part.Json, TEXT("reach_m"), 14.0, 22.0, R0, R1);
+			const FVector Pivot = Root.TransformPosition(FWbAssets::AssetToUE(Part.At));
+			const FVector Rest = Root.TransformVectorNoScale(FWbAssets::AssetToUE(FVector(0.0, -1.0, 0.0))).GetSafeNormal2D();
+			// the nearest door in reach and in the bridge's swing
+			FVector Want(0.0, 0.0, 0.0);   // yaw, pitch, slide
+			double Best = 1e18;
+			for (const FVector& D : Doors)
+			{
+				const FVector To = D - Pivot;
+				const double Dist = To.Size2D() / 100.0;
+				if (Dist < R0 * 0.7 || Dist > R1 + 1.0) { continue; }
+				const FVector Dir = FVector(To.X, To.Y, 0.0).GetSafeNormal();
+				const double Yaw = FMath::Atan2(Rest.X * Dir.Y - Rest.Y * Dir.X, FVector::DotProduct(Rest, Dir));
+				if (FMath::RadiansToDegrees(FMath::Abs(Yaw)) > FMath::Max(FMath::Abs(Y0), FMath::Abs(Y1))) { continue; }
+				if (Dist < Best)
+				{
+					Best = Dist;
+					const double Pitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(To.Z / 100.0, Dist)), P0, P1);
+					Want = FVector(Yaw, FMath::DegreesToRadians(Pitch), FMath::Clamp(Dist - R0, 0.0, R1 - R0));
+				}
+			}
+			// it drives there slowly (and back to rest when the aircraft has gone)
+			FVector& Now = BridgeNow.FindOrAdd(Key, FVector::ZeroVector);
+			Now.X += FMath::Clamp(Want.X - Now.X, -0.12 * Dt, 0.12 * Dt);
+			Now.Y += FMath::Clamp(Want.Y - Now.Y, -0.05 * Dt, 0.05 * Dt);
+			Now.Z += FMath::Clamp(Want.Z - Now.Z, -0.8 * Dt, 0.8 * Dt);
+			// yaw about the world's up at the pivot, then tilt about the bridge's own X (a positive tilt raises the far end)
+			const FQuat Q = FQuat(FVector::UpVector, Now.X) * Root.GetRotation() * FQuat(FVector(1, 0, 0), -Now.Y);
+			const FTransform Bridge(Q, Pivot);
+			if (WbRail::FindMesh(Part.Mesh)) { Xf.FindOrAdd(Part.Mesh).Add(Bridge); }
+			const TArray<TSharedPtr<FJsonValue>>* Nested = nullptr;
+			if (Part.Json.IsValid() && Part.Json->TryGetArrayField(TEXT("parts"), Nested))
+			{
+				for (const TSharedPtr<FJsonValue>& V : *Nested)
+				{
+					const TSharedPtr<FJsonObject> J = V->AsObject();
+					FString Mesh;
+					if (!J.IsValid() || !J->TryGetStringField(TEXT("mesh"), Mesh) || !WbRail::FindMesh(FName(*Mesh))) { continue; }
+					FVector At = FVector::ZeroVector;
+					const TArray<TSharedPtr<FJsonValue>>* AV = nullptr;
+					if (J->TryGetArrayField(TEXT("at"), AV) && AV->Num() >= 3) { At = FVector((*AV)[0]->AsNumber(), (*AV)[1]->AsNumber(), (*AV)[2]->AsNumber()); }
+					// the cab telescopes out along the bridge's -Y by the slide
+					Xf.FindOrAdd(FName(*Mesh)).Add(FTransform(FWbAssets::AssetToUE(At + FVector(0.0, -Now.Z, 0.0))) * Bridge);
+				}
+			}
+		}
+	}
+	for (TPair<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>>& C : BridgeComponents) { if (!Xf.Contains(C.Key) && C.Value.IsValid()) { C.Value->ClearInstances(); } }
+	for (TPair<FName, TArray<FTransform>>& P : Xf)
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent>& Weak = BridgeComponents.FindOrAdd(P.Key);
+		if (!Weak.IsValid()) { Weak = WbRail::MakeInstances(Owner, P.Key, WbWeather::NumFloats, true); }
+		UInstancedStaticMeshComponent* C = Weak.Get();
+		if (!C) { continue; }
+		if (C->GetInstanceCount() != P.Value.Num()) { C->ClearInstances(); C->AddInstances(P.Value, false, true); }
+		else { C->BatchUpdateInstancesTransforms(0, P.Value, true, true, false); }
+	}
 }

@@ -10,9 +10,11 @@
 
 namespace wb {
 
+std::size_t road_route_ext(const Command& c);
+
 void road_items_of(const Command& c, std::vector<RoadItem>& out) {
     out.clear();
-    const std::size_t curves = c.type == CmdType::BuildRoad ? static_cast<std::size_t>(max_of(c.a[2], 0)) * 5 + static_cast<std::size_t>(max_of(c.a[3], 0)) * 8 : 0;
+    const std::size_t curves = c.type == CmdType::BuildRoad ? static_cast<std::size_t>(max_of(c.a[2], 0)) * 5 + static_cast<std::size_t>(max_of(c.a[3], 0)) * 8 + road_route_ext(c) : 0;
     const std::size_t end = c.ext.size() >= curves ? c.ext.size() - curves : 0;
     for (std::size_t i = 0; i + 2 < end; i += 3) {
         RoadItem it;
@@ -68,12 +70,25 @@ Command remove_road(const std::vector<RoadItem>& items) {
 }
 } // namespace cmd
 
+// The route a BuildRoad carries last in its ext (a4 its pieces: hx, hy, then a heading a piece), for the plan's profile.
+std::size_t road_route_ext(const Command& c) { return c.type == CmdType::BuildRoad && c.a[4] > 0 ? static_cast<std::size_t>(c.a[4]) + 2 : 0; }
+bool road_route_of(const Command& c, tool::RoadRoute& out) {
+    out = tool::RoadRoute();
+    const std::size_t n = road_route_ext(c);
+    if (n == 0 || c.ext.size() < n) return false;
+    const std::size_t at = c.ext.size() - n;
+    out.hx = c.ext[at];
+    out.hy = c.ext[at + 1];
+    for (std::size_t i = at + 2; i < c.ext.size(); ++i) out.heads.push_back(static_cast<u8>(c.ext[i] & 7));
+    return true;
+}
 void road_bridges_of(const Command& c, std::vector<RoadBridge>& out) {
     out.clear();
     if (c.type != CmdType::BuildRoad || c.a[3] <= 0) return;
     const std::size_t n = static_cast<std::size_t>(c.a[3]);
-    if (c.ext.size() < n * 8) return;
-    for (std::size_t i = c.ext.size() - n * 8; i + 7 < c.ext.size(); i += 8) {
+    const std::size_t tail = road_route_ext(c);
+    if (c.ext.size() < n * 8 + tail) return;
+    for (std::size_t i = c.ext.size() - tail - n * 8; i + 7 < c.ext.size() - tail; i += 8) {
         RoadBridge b;
         b.hx = c.ext[i];
         b.hy = c.ext[i + 1];
@@ -91,7 +106,7 @@ void road_curves_of(const Command& c, std::vector<TrackCurve>& out) {
     out.clear();
     if (c.type != CmdType::BuildRoad || c.a[2] <= 0) return;
     const std::size_t n = static_cast<std::size_t>(c.a[2]);
-    const std::size_t after = static_cast<std::size_t>(max_of(c.a[3], 0)) * 8;
+    const std::size_t after = static_cast<std::size_t>(max_of(c.a[3], 0)) * 8 + road_route_ext(c);
     if (c.ext.size() < n * 5 + after) return;
     for (std::size_t i = c.ext.size() - after - n * 5; i + 4 < c.ext.size() - after; i += 5) {
         TrackCurve cv;
@@ -700,6 +715,14 @@ std::vector<RoadBridge> route_bridges(const Map& m, const RoadRoute& route, i32 
     }
     return out;
 }
+// The route itself rides last in the command, for the plan's parts and side profile.
+void with_route(Command& c, const RoadRoute& route) {
+    if (route.heads.empty()) return;
+    c.a[4] = static_cast<i32>(route.heads.size());
+    c.ext.push_back(route.hx);
+    c.ext.push_back(route.hy);
+    for (const u8 h : route.heads) c.ext.push_back(h);
+}
 void route_items_skipping(const RoadRoute& route, const std::vector<u8>& skip, std::vector<RoadItem>& out) {
     out.clear();
     RoadRoute part;
@@ -760,7 +783,9 @@ Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt
         route_items_skipping(route, skip, items);
     }
     if (reached != nullptr) *reached = end;
-    return cmd::build_road(items, opt.cls, opt.surface, curves, bridges);
+    Command c = cmd::build_road(items, opt.cls, opt.surface, curves, bridges);
+    with_route(c, route);
+    return c;
 }
 
 Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& pts, const RoadDragOptions& opt, Node* reached) {
@@ -789,7 +814,9 @@ Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& pt
         route_items_skipping(route, skip, items);
     }
     if (reached != nullptr) *reached = at;
-    return cmd::build_road(items, opt.cls, opt.surface, curves, bridges);
+    Command c = cmd::build_road(items, opt.cls, opt.surface, curves, bridges);
+    with_route(c, route);
+    return c;
 }
 
 namespace {
@@ -1160,6 +1187,112 @@ void motorway_corridor_of(const Map& m, const std::vector<RoadItem>& items, std:
     out.erase(std::unique(out.begin(), out.end()), out.end());
 }
 
+// The plan's named parts in route order and its side profile, one point a node (docs/core/api.md 25, as the track
+// drag's): Ground runs, a Crossing per level crossing, a Bridge per bridge. Only for commands that carry their route.
+void road_plan_parts(const World& w, const Command& c, std::size_t n_items, const std::vector<RoadBridge>& bridges, Plan& plan) {
+    const Map& m = w.map;
+    tool::RoadRoute rr;
+    if (!road_route_of(c, rr) || rr.heads.empty()) return;
+    std::vector<std::pair<u32, i32>> at_tile; // tile -> plan item, for the ground items
+    for (std::size_t i = 0; i < n_items && i < plan.items.size(); ++i)
+        if (m.has_tile(plan.items[i].x, plan.items[i].y)) at_tile.push_back({m.tile_index(plan.items[i].x, plan.items[i].y), static_cast<i32>(i)});
+    std::sort(at_tile.begin(), at_tile.end());
+    std::vector<u8> bad(plan.items.size(), 0);
+    for (const PlanProblem& pr : plan.problems)
+        if (pr.item >= 0 && static_cast<std::size_t>(pr.item) < bad.size()) bad[static_cast<std::size_t>(pr.item)] = 1;
+    // which bridge each piece is on, and its plan item
+    i32 hx = rr.hx, hy = rr.hy, dist = 0;
+    std::vector<i32> bridge_first(bridges.size(), 0);
+    for (std::size_t j = 0, k = n_items; j < bridges.size(); k += bridges[j].pieces, ++j) bridge_first[j] = static_cast<i32>(k);
+    i32 on_bridge = -1, bridge_piece = 0, prev_item = -1;
+    const auto push_point = [&](i32 x, i32 y, u8 layer, i32 road_mm, bool is_bad) {
+        ProfilePoint pt;
+        pt.dist_mm = dist;
+        const i32 cx0 = (x & 1) != 0 ? (x - 1) / 2 : x / 2, cy0 = (x & 1) != 0 ? y / 2 : (y - 1) / 2;
+        const i32 cx1 = (x & 1) != 0 ? cx0 + 1 : cx0, cy1 = (x & 1) != 0 ? cy0 : cy0 + 1;
+        if (m.has_corner(cx0, cy0) && m.has_corner(cx1, cy1)) pt.ground_mm = (m.corner(cx0, cy0) + m.corner(cx1, cy1)) * 500;
+        pt.track_mm = road_mm == INT32_MIN ? pt.ground_mm : road_mm;
+        pt.layer = layer;
+        pt.bad = is_bad;
+        plan.profile.push_back(pt);
+    };
+    push_point(hx, hy, kLayerSurface, INT32_MIN, false);
+    for (std::size_t i = 0; i < rr.heads.size(); ++i) {
+        const u8 h = rr.heads[i];
+        const i32 nx = hx + kHeadingHx[h], ny = hy + kHeadingHy[h];
+        const i32 tx = (hx + nx) / 4, ty = (hy + ny) / 4;
+        const i32 len = (h & 1) != 0 ? kDiagonalMm : kStraightMm;
+        if (on_bridge < 0)
+            for (std::size_t j = 0; j < bridges.size(); ++j)
+                if (bridges[j].hx == hx && bridges[j].hy == hy && bridges[j].heading == h) {
+                    on_bridge = static_cast<i32>(j);
+                    bridge_piece = 0;
+                }
+        PartKind kind = PartKind::Ground;
+        i32 item = -1;
+        if (on_bridge >= 0) {
+            kind = PartKind::Bridge;
+            item = bridge_first[static_cast<std::size_t>(on_bridge)] + bridge_piece;
+        } else if (m.has_tile(tx, ty)) {
+            const auto it = std::lower_bound(at_tile.begin(), at_tile.end(), std::pair<u32, i32>{m.tile_index(tx, ty), -1});
+            if (it != at_tile.end() && it->first == m.tile_index(tx, ty)) item = it->second;
+            if (m.tile(tx, ty).track != 0) kind = PartKind::Crossing;
+        }
+        const bool is_bad = item >= 0 && static_cast<std::size_t>(item) < bad.size() && bad[static_cast<std::size_t>(item)] != 0;
+        PlanPart* last = plan.parts.empty() ? nullptr : &plan.parts.back();
+        const bool same = last != nullptr && last->kind == kind && kind != PartKind::Crossing &&
+                          (kind != PartKind::Bridge || (bridge_piece != 0));
+        if (!same) {
+            PlanPart p;
+            p.kind = kind;
+            p.first_item = p.last_item = item;
+            if (kind == PartKind::Bridge) {
+                const RoadBridge& b = bridges[static_cast<std::size_t>(on_bridge)];
+                p.bridge_kind = b.kind == 0xFF ? 0 : b.kind;
+                p.why = Err::WaterInTheWay;
+                i32 lowest = b.top_mm;
+                for (i32 q = 0; q < b.pieces; ++q) {
+                    i32 ax = 0, ay = 0;
+                    road_bridge_node(b, q, ax, ay);
+                    const i32 qx = (2 * ax + kHeadingHx[b.heading]) / 4, qy = (2 * ay + kHeadingHy[b.heading]) / 4;
+                    if (!m.has_tile(qx, qy)) continue;
+                    const Tile& t = m.tile(qx, qy);
+                    lowest = min_of(lowest, m.tile_low(qx, qy) * 1000);
+                    if (t.track != 0) p.why = Err::TrackInTheWay;
+                    else if (t.road != 0 && p.why != Err::TrackInTheWay) p.why = Err::RoadInTheWay;
+                }
+                p.extent_m = (b.top_mm - lowest) / 1000;
+            }
+            plan.parts.push_back(p);
+            last = &plan.parts.back();
+        }
+        if (!same) prev_item = -1;
+        if (item >= 0 && item != prev_item) {
+            if (last->first_item < 0) last->first_item = item;
+            last->first_item = min_of(last->first_item, item);
+            last->last_item = max_of(last->last_item, item);
+            ++last->tiles;
+            last->cost += plan.items[static_cast<std::size_t>(item)].cost;
+        }
+        prev_item = item;
+        last->length_m += len / 1000;
+        last->bad = last->bad || is_bad;
+        dist += len;
+        i32 road_mm = INT32_MIN;
+        u8 layer = kLayerSurface;
+        if (on_bridge >= 0) {
+            const RoadBridge& b = bridges[static_cast<std::size_t>(on_bridge)];
+            ++bridge_piece;
+            road_mm = road_bridge_z_mm(b, bridge_piece * len);
+            layer = kLayerBridge;
+            if (bridge_piece >= b.pieces) on_bridge = -1;
+        }
+        push_point(nx, ny, layer, road_mm, is_bad);
+        hx = nx;
+        hy = ny;
+    }
+}
+
 void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
     const Map& m = w.map;
     std::vector<RoadItem> items;
@@ -1443,6 +1576,7 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         if (b.kind == 0xFF) b.kind = static_cast<u8>(max_of(kind, 0));
     }
     plan.cost = plan.cost_track + plan.cost_bridge;
+    road_plan_parts(w, c, items.size(), bridges, plan);
     finish(w, c, plan);
     if (exec && plan.ok() && (!ch.empty() || !bridges.empty())) {
         for (const TrackCurve& cv : curves) { // (they apply as the tiles change: apply_changes rebuilds them)

@@ -68,6 +68,22 @@ SCENES = {
         views={"town": ((420.0, 85.0, 2.8, 46.0), (-20.0, 10.0, 4.0)), "near": ((140.0, 85.0, 2.2, 38.0), (-30.0, 30.0, 8.0))}),
 }
 
+# 1965: the replanned town's buildings among the estate kit (council terraces, point blocks, walk-ups, the precinct)
+SCENES["1965"] = dict(
+    paved=[(-6, -4, 6, 3, "m_paving")], roads=[(-16, -6, 16, -4), (-16, 3, 16, 5), (-8, -16, -6, 16), (6, -16, 8, 16)],
+    assets=[at("baths_1968_a", -5, 5, 5, 3), at("church_1965_a", 1, 5, 3, 3), at("pub_1965_estate_a", 4, 5, 2, 2), at("shop_1965_precinct_a", -5, -8, 4, 2, rot=180),
+            at("school_1965_a", -16, -16, 6, 4), at("unit_1965_light_a", 9, -10, 4, 3, rot=270), at("tower_1965_point_a", 0, -9, 3, 3, rot=180),
+            at("house_1960_estate_a", -14, 6, 3, 2), at("house_1960_estate_a", -11, 6, 3, 2), at("flats_1960_walkup_a", 9, 6, 3, 2), at("house_1960_estate_a", 12, 6, 3, 2),
+            at("house_1975_semi_a", -12, -3, 2, 2, rot=90)],
+    views={"town": ((300.0, 85.0, 2.6, 44.0), (0.0, 0.0, 6.0)), "near": ((120.0, 85.0, 2.2, 38.0), (0.0, 40.0, 6.0))})
+# 2045: The Quiet's buildings among the timber towers and townhouses
+SCENES["2045"] = dict(
+    paved=[(-6, -4, 6, 3, "m_paving")], roads=[(-16, -6, 16, -4), (-16, 3, 16, 5), (-8, -16, -6, 16), (6, -16, 8, 16)],
+    assets=[at("library_2035_a", -3, 5, 3, 3), at("farm_2040_vertical_a", 1, 5, 3, 3), at("school_2025_a", -16, 6, 5, 4), at("data_2045_hall_a", 9, -10, 6, 4, rot=270),
+            at("tower_2045_timber_a", -5, -9, 3, 3, rot=180), at("house_2040_row_a", -1, -8, 3, 2, rot=180), at("flats_2035_row_a", 2, -8, 3, 2, rot=180),
+            at("block_2040_court_a", 9, 6, 6, 6), at("office_1998_park_a", -14, -10, 4, 3)],
+    views={"town": ((300.0, 85.0, 2.6, 44.0), (0.0, 0.0, 8.0)), "near": ((120.0, 85.0, 2.2, 38.0), (0.0, 40.0, 10.0))})
+
 
 def ground(scene, size=480.0):
     flora = os.path.join(ROOT, "flora")

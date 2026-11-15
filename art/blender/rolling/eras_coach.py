@@ -270,7 +270,7 @@ def body(c):
         return c.upper
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=38.0)
-    E.line_skin(sk, 0.045, floor_z=c.z_bot + 0.1)
+    E.line_skin(sk, 0.045, floor_z=c.z_bot + 0.1, recess=0.03)
     o.append(sk)
     for sg, y in ((-1, ya), (1, yb)):
         o.append(E.end_wall(x, z, y, 0.05, c.upper if c.ribs else c.lower, sg, "end_wall", "ends"))

@@ -87,7 +87,7 @@ def structures(H):
     o = []
     hw = (HX1 - HX0) / 2
     for (y0, y1) in BAYS:
-        o.append(sk.box(HX0, HX1, y0 - 0.25, y1 + 0.25, DZ - 0.05, DZ + 1.4, "m_hull_paint", 0.03, "coaming", "hatches"))
+        o.append(sk.box(HX0, HX1, y0 - 0.25, y1 + 0.25, DZ - 0.05, DZ + 1.4, P2, 0.03, "coaming", "hatches"))
         for k in range(2):
             x0 = HX0 + k * hw + 0.03
             o.append(sk.box(x0, x0 + hw - 0.06, y0 - 0.2, y1 + 0.2, DZ + 1.4, DZ + 1.7, GREY, 0.03, "pontoon", "hatches"))
@@ -159,7 +159,9 @@ def structures(H):
         for yy in (-44.0, -38.0, 44.0, 48.0):
             o += sk.bollard(side * (float(H.bd(yy)) - 1.2), yy, float(H.sheer(yy)), r=0.2, h=0.55, slot=DARK)
     o += H.bulwark(-49.9, -40.5, 1.0, t=0.05, slot="m_hull_paint", cap="m_hull_paint")
-    o += H.strake_bar(-46.0, 49.0, DZ - 0.35, r=0.05, slot="m_ship_blue", name="sheer_line", flat=True, w=0.05, h=0.35)
+    o += H.strake_bar(-46.0, 49.0, DZ - 0.35, r=0.05, slot=P2, name="sheer_line", flat=True, w=0.05, h=0.35)
+    o += sk.hull_name(H, "names_cargo2040", (0.0, 0.1, 1.0, 0.38), -36.0, DZ - 1.4, 9.0, 0.75)       # HALCYON TERN, the bow
+    o += sk.hull_name(H, "names_cargo2040", (0.0, 0.1, 1.0, 0.38), 6.0, DZ - 2.4, 30.0, 2.4)         # and large amidships, as modern ships carry it
     return o
 
 

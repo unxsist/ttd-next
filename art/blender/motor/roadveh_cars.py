@@ -66,6 +66,7 @@ def _apply_body(v, cb):
     v.bed = cb.bed
     if getattr(cb, "sign", None):
         v.sign = cb.sign
+    v.sign_specs = list(getattr(v, "sign_specs", [])) + list(getattr(cb, "signs", []))
     v.info["height"] = round(max(v.info.get("height") or 0.0, cb.top), 3)
     for q in cb.objs:
         q["part"] = q.get("part") or "body"

@@ -159,7 +159,7 @@ def car(kind, rear=False):
         return GR
 
     sk = E.loft(all_loops, slot, name="body", part="body", floor_slot=NB, sharp=36.0, axis_z=2.4)
-    E.line_skin(sk, 0.04, floor_z=1.25)
+    E.line_skin(sk, 0.04, floor_z=1.25, recess=0.03)
     o.append(sk)
     last = loops[-1]
     o.append(E.end_wall(last[1], last[2], last[0], 0.05, GR, 1, "end_wall", "ends"))

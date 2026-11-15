@@ -60,6 +60,8 @@ def gear(H):
     for y in HOLD:
         o.append(sk.box(-CX, CX, y - 0.05, y + 0.05, z, z + hc, P1, 0.01, "coaming_end", "hatch", grid=0))
     o += H.strake_bar(-21.5, 22.0, DZ - 0.12, r=0.05, slot=P2, name="sheer_band")
+    o += sk.hull_name(H, "cbarge_1990", (0.0, 0.12, 0.85, 0.3), -17.5, 0.95, 2.6, 0.33)                       # RHINE MARL
+    o += sk.flat_mark("cbarge_1990", (0.3, 0.72, 1.0, 0.92), CX + 0.05, -2.0, DZ + 0.5, 5.0, 0.55, slot=P2, cols=240, name="boxline")
     o += H.strake_bar(-21.0, 21.8, 0.3, r=0.06, slot=BLK, name="rubbing")
     # the foredeck: anchor winch, bollards, the mast with its light, a rail
     zf = float(H.sheer(-20.6))

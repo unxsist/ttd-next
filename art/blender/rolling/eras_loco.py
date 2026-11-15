@@ -40,19 +40,21 @@ class Spec:
 def raven():
     c = Spec()
     c.id, c.cls, c.kind, c.era, c.years, c.age = "loco_diesel_1960_a", "Raven", "diesel", 1960, (1960, 1995), 0.60
-    c.L, c.hb = 20.0, 9.42
+    c.L, c.hb = 20.0, 8.30                # quality pass: the body proper stops 1.12 m short of each end for the noses
+    c.nose = 1.12                         # a short bonnet ahead of each cab: the Co-Co diesel's face (the electric is flat-fronted)
     c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.20, 1.40, 3.12, 1.37, 3.90
-    c.cab = 2.32                          # cab length from the front plane
-    c.cab_win, c.door = (0.72, 1.36), (1.58, 2.24)
+    c.rake_win, c.rake_dome = 0.10, 0.30  # an upright windscreen under a deep rounded dome
+    c.cab = 2.20                          # cab length from the cab front
+    c.cab_win, c.door = (0.66, 1.28), (1.48, 2.10)
     c.bogie_y, c.axles, c.R = 6.15, (-1.98, 0.0, 1.98), 0.55
-    c.windows = [4.0, 6.6, 12.25, 14.85]  # small engine-room windows (centre s from the -Y front)
-    c.grilles = [(13.25, 15.55, 1.70, 2.98)]              # the radiator: big louvre panels low on the sides
-    c.louvres = [(3.0, 5.55, 2.50, 2.98), (9.0, 11.6, 2.50, 2.98)]      # air intakes in the upper side
-    c.seams = [5.9, 8.5, 11.95, 16.55 - 0.0]
+    c.windows = [3.35, 5.75, 10.85, 13.25]   # small engine-room windows (centre s from the -Y cab front)
+    c.grilles = [(11.55, 13.85, 1.70, 2.98)]              # the radiator: big louvre panels low on the sides
+    c.louvres = [(2.65, 4.85, 2.50, 2.98), (7.55, 10.05, 2.50, 2.98)]      # air intakes in the upper side
+    c.seams = [5.0, 7.3, 10.45, 14.4]
     c.well = None
     c.pantos = ()
     c.body_slot = "m_paint_green_dark"
-    c.mark = ("union_mark", 6.55, 7.85, 1.80, 2.42, "m_paint_po_letter")         # the railway's mark mid-side, between the seams
+    c.mark = ("union_mark", 5.45, 6.85, 1.80, 2.42, "m_paint_po_letter")         # the railway's mark mid-side, between the seams
     c.number = ("D1742", 2.02, 2.17, "m_paint_po_letter")
     c.green = True                         # quality pass: delivered in two-tone green with small yellow warning panels (colour.md 4)
     return c
@@ -64,6 +66,7 @@ def heron():
     c.L, c.hb = 17.0, 8.12
     c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.22, 1.40, 3.12, 1.37, 3.94
     c.cab = 2.20
+    c.rake_win, c.rake_dome = 0.36, 0.06  # a flat face raked back hard, its roof meeting it at a sharp brow
     c.cab_win, c.door = (0.70, 1.30), (1.50, 2.12)
     c.bogie_y, c.axles, c.R = 4.85, (-1.55, 1.55), 0.575
     c.windows = []
@@ -92,11 +95,12 @@ def section(c):
 def rake(c, z):
     """How far the front face stands back from the front plane at height z: upright to the waist, then the windscreens and
     the dome lean back."""
+    rw, rd = getattr(c, "rake_win", 0.17), getattr(c, "rake_dome", 0.20)
     if z < 2.24:
         return 0.0
     if z < c.z_cant:
-        return 0.17 * (z - 2.24) / (c.z_cant - 2.24)
-    return 0.17 + 0.20 * ((z - c.z_cant) / (c.z_crown - c.z_cant)) ** 1.4
+        return rw * (z - 2.24) / (c.z_cant - 2.24)
+    return rw + rd * ((z - c.z_cant) / (c.z_crown - c.z_cant)) ** 1.4
 
 
 def body(c):
@@ -197,7 +201,7 @@ def body(c):
         return BLc
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=34.0, axis_z=2.4)
-    E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: abs(q.y) > c.hb - c.cab - 0.3, lining="nosnow_floor_dark")
+    E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: abs(q.y) > c.hb - c.cab - 0.3, lining="nosnow_floor_dark", recess=0.03)
     o.append(sk)
     # the two cab fronts
     fx, fz, fy = front[0][1], front[0][2], front[0][0]
@@ -224,7 +228,45 @@ def body(c):
     o += underframe(c, Y)
     o += cab_interiors(c, Y)
     o += markings(c, sec, Y)
+    o += noses(c, Y)
     return o, sk, Y
+
+
+def noses(c, Y):
+    """The Raven's short bonnets ahead of both cabs: a low rounded box narrower than the body over the buffer beam, its
+    front with a grille, the route indicator on top, lamps, a hand rail and steps up to the cab front; the warning panel
+    on its face. From above: the nose reads as a step down in front of each cab, which no flat-fronted engine has."""
+    o = []
+    n = getattr(c, "nose", 0.0)
+    if not n:
+        return o
+    body_slot = getattr(c, "body_slot", BL)
+    for sg in (-1, 1):
+        y_cab = sg * c.hb                     # the cab front plane
+        y_tip = sg * (c.hb + n)
+        fr = "-Y" if sg < 0 else "+Y"
+        w, zb, zt = 1.06, c.z_bot - 0.01, 2.16
+        prof = [(-w, zb, 0.0), (w, zb, 0.0), (w, zt, 0.28), (-w, zt, 0.28)]
+        nose = rs.plate(prof, n + 0.06, body_slot, fr, y_tip, name="nose", part="nose", chamfer=0.05, cuts=fit.cuts(n, 0.18))
+        o.append(nose)
+        # the face: a radiator grille in a frame and the yellow warning panel round it
+        o.append(rs.box(-0.90, 0.90, y_tip - sg * 0.012, y_tip + sg * 0.004, zb + 0.18, zt - 0.10, YE, 0.01, "nose_panel", "nose", frame=fr))
+        o.append(rs.box(-0.55, 0.55, y_tip - sg * 0.024, y_tip - sg * 0.010, zb + 0.30, zt - 0.32, NB, 0.006, "nose_grille_frame", "nose", frame=fr))
+        for k in range(9):
+            zz = zb + 0.36 + (zt - 0.38 - zb - 0.36) * k / 8
+            o.append(rs.box(-0.52, 0.52, y_tip - sg * 0.034, y_tip - sg * 0.022, zz - 0.012, zz + 0.012, body_slot, 0.002, "nose_grille_bar", "nose", frame=fr))
+        # the route indicator on top of the nose, against the cab front
+        o.append(rs.box(-0.42, 0.42, y_cab + sg * 0.02, y_cab + sg * 0.32, zt - 0.02, zt + 0.20, NB, 0.02, "route_box", "nose"))
+        o.append(rs.box(-0.38, 0.38, y_cab + sg * 0.322, y_cab + sg * 0.328, zt + 0.02, zt + 0.17, "nosnow_lens_dark", 0.0, "route_glass", "nose", frame=fr))
+        # lamps low on the face, both sides; hand rails along the nose top and steps up its sides
+        for sx in (-1, 1):
+            o += E.lamp((sx * 0.72, y_tip - sg * 0.004, zb + 0.22), 0.07, sg, "emit_head", NB, "lamp_nose", 0.06)
+            o += E.lamp((sx * 0.94, y_tip - sg * 0.004, zb + 0.22), 0.05, sg, "emit_tail", NB, "lamp_nose", 0.05)
+            o += E.handrail([(sx * 0.80, y_tip - sg * 0.10, zt + 0.004), (sx * 0.80, y_tip - sg * 0.10, zt + 0.10), (sx * 0.80, y_cab + sg * 0.05, zt + 0.10),
+                             (sx * 0.80, y_cab + sg * 0.05, zt + 0.004)], 0.013, ST, "nose_rail")
+            for k, zz in enumerate((1.45, 1.80)):
+                o.append(rs.box(sx * (w - 0.02), sx * (w + 0.06), y_tip - sg * 0.30 - 0.08, y_tip - sg * 0.30 + 0.08, zz, zz + 0.025, NB, 0.004, "nose_step", "nose"))
+    return o
 
 
 def markings(c, sec, Y):
@@ -253,18 +295,20 @@ def cab_fronts(c, yf_front, yf_rear, win_z):
     o = []
     for end, yf, sg in (("front", yf_front, -1), ("rear", yf_rear, 1)):
         head, tail = "emit_head", "emit_tail"      # every cab end carries both: the engine lights the leading head and the trailing tail lamps
-        for sx in (-1, 1):
+        for sx in ((-1, 1) if not getattr(c, "nose", 0.0) else ()):      # a nosed engine carries its lamps on the nose
             for (xx, zz, slot_, r) in ((0.86, 1.52, head, 0.075), (1.08, 1.52, tail, 0.055)):
                 p = (sx * xx, yf(zz, xx) + sg * 0.005, zz)
                 o += E.lamp(p, r, sg, slot_, NB, f"lamp_{end}", 0.07)
-        # the route indicator: a dark glass box in a rubber frame on the dome, over the windscreens
+        # the route indicator: a dark glass box in a rubber frame on the dome, over the windscreens (on the nose instead, when there is one)
         zr = c.z_cant + 0.20
         yb = yf(zr, 0.0)
         box = rs.box(-0.40, 0.40, yb - 0.02 if sg < 0 else yb - 0.03, yb + 0.03 if sg < 0 else yb + 0.02, zr - 0.10, zr + 0.10, RB, 0.01, "route_box", "front_fittings",
                      frame="-Y" if sg < 0 else "+Y")
-        o.append(box)
+        if not getattr(c, "nose", 0.0):
+            o.append(box)
         gl = rs.box(-0.36, 0.36, yb + sg * 0.03 - 0.004, yb + sg * 0.03 + 0.004, zr - 0.07, zr + 0.07, "nosnow_lens_dark", 0.0, "route_glass", "front_fittings", frame="-Y" if sg < 0 else "+Y")
-        o.append(gl)
+        if not getattr(c, "nose", 0.0):
+            o.append(gl)
         # wipers parked along the bottom of each windscreen, a grab rail under them, a horn grille each side of the box
         for sx in (-1, 1):
             xp = sx * 0.53
@@ -392,8 +436,9 @@ def roof_fittings(c, sec, Y):
 def underframe(c, Y):
     o = []
     hb = c.hb
-    o += rs.both(rs.box(1.24, 1.40, Y(0.30), Y(2 * hb - 0.30), 0.96, c.z_bot + 0.01, NB, 0.008, "solebar", "underframe", frame="+X"))
-    o.append(rs.box(-1.26, 1.26, Y(0.3), Y(2 * hb - 0.3), 1.00, c.z_bot + 0.005, NB, 0.0, "underfloor", "underframe"))
+    ext = (c.L / 2 - 0.62) if getattr(c, "nose", 0.0) else (hb - 0.30)       # under the noses too
+    o += rs.both(rs.box(1.24, 1.40, -ext, ext, 0.96, c.z_bot + 0.01, NB, 0.008, "solebar", "underframe", frame="+X"))
+    o.append(rs.box(-1.26, 1.26, -ext, ext, 1.00, c.z_bot + 0.005, NB, 0.0, "underfloor", "underframe"))
     for sy in (-1, 1):
         o.append(rs.box(-1.03, 1.03, sy * c.bogie_y - 0.20, sy * c.bogie_y + 0.20, 0.98, 1.06, NB, 0.012, "body_bolster", "underframe"))
     if c.kind == "diesel":
@@ -522,7 +567,10 @@ def main():
                 story.mark(o_, E.front_bugs(-c.hb, 1.2, 0.6), (0.60, 0.55, 0.47))
                 story.mark(o_, lambda P, N: 0.25 + 0.6 * story.sample("grunge_blotch", P[:, 0] / 1.8, P[:, 2] / 1.8), (0.80, 0.78, 0.74))
         anchors = {"coupler_front": (0, -c.L / 2, S.COUPLER_Z), "coupler_rear": (0, c.L / 2, S.COUPLER_Z),
-                   "light_head_l": (-0.86, -c.hb - 0.05, 1.52), "light_head_r": (0.86, -c.hb - 0.05, 1.52), "light_tail_l": (-1.08, c.hb + 0.05, 1.52), "light_tail_r": (1.08, c.hb + 0.05, 1.52),
+                   "light_head_l": (-0.86, -c.hb - getattr(c, "nose", 0.0) - 0.05, 1.52 if not getattr(c, "nose", 0.0) else c.z_bot + 0.22),
+                   "light_head_r": (0.86, -c.hb - getattr(c, "nose", 0.0) - 0.05, 1.52 if not getattr(c, "nose", 0.0) else c.z_bot + 0.22),
+                   "light_tail_l": (-1.08, c.hb + getattr(c, "nose", 0.0) + 0.05, 1.52 if not getattr(c, "nose", 0.0) else c.z_bot + 0.22),
+                   "light_tail_r": (1.08, c.hb + getattr(c, "nose", 0.0) + 0.05, 1.52 if not getattr(c, "nose", 0.0) else c.z_bot + 0.22),
                    "cab_front": (0.0, Y(1.0), 2.5), "cab_rear": (0.0, Y(2 * c.hb - 1.0), 2.5), "horn": (0.0, -c.hb + 0.3, c.z_cant + 0.2)}
         if c.kind == "diesel":
             anchors.update({"exhaust_a": (0.0, Y(8.75), c.z_crown + 0.10), "exhaust_b": (0.0, Y(10.05), c.z_crown + 0.10)})

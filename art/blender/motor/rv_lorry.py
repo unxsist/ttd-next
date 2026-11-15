@@ -70,6 +70,15 @@ class Body:
         self.objs, self.loads, self.anchors = [], {}, {}
         self.bed = None
         self.top = 0.0
+        self.signs = []          # [{jobs, x, y, z, w, h, group, ellipse}]: 2d's names for this body (rv_livery.attach)
+
+
+def _era_job(gen, table):
+    return table[max(k for k in table if k <= gen)]
+
+
+TIPPER_ART = {1905: ("tipper_1932",), 1948: ("tipper_1965",), 1985: ("tipper_2000",)}
+TANK_ART = {1905: ("tanker_1932",), 1972: ("tanker_modern/tanker_1972",), 1995: ("tanker_modern/tanker_2000",)}
 
 
 def _box(x0, x1, y0, y1, z0, z1, slot, ch=0.006, name="box", part="body"):
@@ -178,6 +187,8 @@ def tipper(hw, y0, y1, zf, gen, high=False, canopy=0.0, ram=None, seed=1):
         b.loads["ore"] = _heap("load_ore", -xi, xi, y0 + 0.08, y1 - 0.04, zf + hs * 0.45, z1 + 0.08, ("m_load_ore", "m_load_ore_bright"), seed + 1, "load")
     b.bed = (-hw + 0.05, hw - 0.05, y0 + 0.05, y1 - 0.02, zf)
     b.top = zfront
+    b.signs.append({"jobs": _era_job(gen, TIPPER_ART), "x": hw + (0.026 if g["plank"] else 0.058), "y": (y0 + y1) / 2, "z": zf + hs * 0.55,
+                    "w": (y1 - y0) * 0.62, "h": hs * 0.55})
     return b
 
 
@@ -257,6 +268,13 @@ def tanker(hw, y0, y1, zf, gen, frameless=False, seed=1):
     b.bed = None
     b.top = zc + bh + 0.13
     b.zc, b.bh = zc, bh
+    if slot != "m_alu":                  # a painted barrel: the name between two bands, never across one
+        sp_ = (y1 - y0 - 1.0) / max(nb - 1, 1)
+        ys_ = y0 + 0.5 + sp_ * ((nb - 1) // 2) + sp_ / 2 if nb > 1 else (y0 + y1) / 2
+        ws_ = min(sp_ - 0.25, (y1 - y0) * 0.55)
+    else:
+        ys_, ws_ = (y0 + y1) / 2, (y1 - y0) * 0.55
+    b.signs.append({"jobs": _era_job(gen, TANK_ART), "x": a, "y": ys_, "z": zc + bh * 0.05, "w": ws_, "h": bh * 0.55, "ellipse": (a + 0.006, bh + 0.006, zc)})
     return b
 
 

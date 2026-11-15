@@ -177,3 +177,20 @@ the v0.4 package and on the pass (`tools/building/film.txt`). If it does not rea
 | `build-core` | the drag and the plan (spec 19, api.md 23): parts, profile, never refused for height, overrides, sites levelled, relay |
 | `roads-core` | the road drag in 8 headings, its parts and profile, ending at a street instead of a house |
 | `interface` | the strip, the side profile, the tags, the option chips, the keys (from `FWbBuildState`, `WbBuild.h`) |
+
+## 9. Status (15 November)
+
+In the game on `pass5/build-lead` (world side) with build-core's pieces 1 to 3 and roads-core's node drag on main:
+
+- Track, road and canal share the grammar: press, drag, release; the line's parts and side profile in `FWbBuildState`
+  for the strip; contours along the drag and round the pointer; the same fixes (going round, the other bend, keep
+  level, buy the houses, stop before it) one key away.
+- The track ghost is solid preview geometry with structures and tags; the road ghost an asphalt band with kerbs, curves
+  as arcs, diagonals as chords; the canal keeps its own ghost with lock tags.
+- Planning runs on a worker; contours are cached per tile; the ghost's game-thread cost is logged above 2 ms.
+- A drag on open land starts from the edge that suits its direction; the station tool snaps onto a line pointed near.
+
+Not good enough yet: the strip, side profile and summary chip are the interface's work in progress (the world draws
+plain stand-in tags with `build.part_tags 1`); bridges are a generic girder, not their real kit; a long `route_track`
+through a town can still bend more than a person would (build-core); road bridges as records draw with the old deck
+ghost.

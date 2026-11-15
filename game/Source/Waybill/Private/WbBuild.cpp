@@ -131,7 +131,8 @@ namespace
 	const FLinearColor ColBridgeLine(0.34f, 0.52f, 0.76f, 0.95f);
 	const FLinearColor ColTunnelLine(0.50f, 0.38f, 0.80f, 0.95f);
 	const FLinearColor ColContour(0.09f, 0.075f, 0.06f, 0.40f);   // dark, like a map's contours (white ones read as stray wires)
-	const FLinearColor ColBedBand(0.03f, 0.03f, 0.035f, 0.30f);  // the track bed under the ghost's rails: a band, not four hairlines
+	const FLinearColor ColBedBand(0.03f, 0.03f, 0.035f, 0.30f);
+	const FLinearColor ColRoadFill(0.26f, 0.26f, 0.27f, 0.72f);   // the road to be: asphalt grey, translucent  // the track bed under the ghost's rails: a band, not four hairlines
 
 	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
 
@@ -746,6 +747,71 @@ namespace
 		}
 	}
 
+	/**
+	 * A canal drag's line (docs/ui/building.md 4): tile by tile, the water's level, and a lock where it climbs (core 4's
+	 * waterway puts them in), so the strip and the side profile say the same of a canal as of track.
+	 */
+	void ComputeCanalLine(AWbBuild::FPlanData& D)
+	{
+		const wb::Plan& P = D.Plan;
+		const wb::Map& Map = D.Snapshot->map->map;
+		TArray<int32> Items;
+		for (int32 i = 0; i < int32(P.items.size()); ++i)
+		{
+			const wb::PlanItem& It = P.items[size_t(i)];
+			if ((It.what != wb::PlanWhat::Canal && It.what != wb::PlanWhat::Lock) || It.action == wb::PlanAction::Remove || !Map.has_tile(It.x, It.y)) { continue; }
+			const double G = 0.25 * (Map.corner(It.x, It.y) + Map.corner(It.x + 1, It.y) + Map.corner(It.x + 1, It.y + 1) + Map.corner(It.x, It.y + 1));
+			D.RouteNodes.Add(FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, double(It.level) + (It.what == wb::PlanWhat::Lock ? double(It.rail) : 0.0)));
+			D.RouteGround.Add(float(G));
+			D.RouteHalf.Add(FIntPoint(It.x * 2 + 1, It.y * 2 + 1));
+			D.RouteItems.Add(i);
+			Items.Add(i);
+		}
+		const int32 N = Items.Num();
+		if (N < 2) { return; }
+		D.bRoadLine = true;   // (the same use: parts, profile and contours; the canal's own ghost draws it)
+		double Dist = 0.0;
+		for (int32 k = 0; k < N; ++k)
+		{
+			const wb::PlanItem& It = P.items[size_t(Items[k])];
+			if (k > 0)
+			{
+				Dist += FVector::Dist2D(D.RouteNodes[k], D.RouteNodes[k - 1]);
+				const double Dz = D.RouteNodes[k].Z - D.RouteNodes[k - 1].Z;
+				(Dz > 0.0 ? D.RiseM : D.FallM) += FMath::Abs(Dz);
+			}
+			FWbProfilePoint Pt;
+			Pt.DistM = float(Dist);
+			Pt.GroundM = D.RouteGround[k];
+			Pt.TrackM = float(D.RouteNodes[k].Z);
+			Pt.WaterM = Pt.TrackM;
+			Pt.bBad = It.bad;
+			D.Profile.Add(Pt);
+		}
+		D.LengthM = Dist + 8.0;
+		D.StartM = D.RouteNodes[0].Z;
+		D.EndM = D.RouteNodes.Last().Z;
+		for (int32 k = 0; k < N; )
+		{
+			const bool bLock = P.items[size_t(Items[k])].what == wb::PlanWhat::Lock;
+			int32 e = k;
+			while (e + 1 < N && (P.items[size_t(Items[e + 1])].what == wb::PlanWhat::Lock) == bLock) { ++e; }
+			FWbBuildPart Part;
+			Part.Kind = bLock ? EWbPartKind::Lock : EWbPartKind::Canal;
+			Part.Tiles = e - k + 1;
+			Part.LengthM = Part.Tiles * 8.0;
+			Part.FromM = D.Profile[k].DistM;
+			Part.ToM = D.Profile[e].DistM + 8.0;
+			for (int32 j = k; j <= e; ++j) { const wb::PlanItem& It = P.items[size_t(Items[j])]; Part.Cost += It.cost; Part.bBad |= It.bad; if (bLock) { Part.ExtentM = FMath::Max(Part.ExtentM, double(It.rail)); } }
+			const FVector M = D.RouteNodes[(k + e) / 2];
+			Part.MapPos = FVector(M.X, M.Y, M.Z + 3.0);
+			Part.Label = bLock ? FString::Printf(TEXT("Lock · lifts %s"), *Metres(Part.ExtentM)) : FString::Printf(TEXT("Canal · %s"), *Metres(Part.LengthM));
+			Part.bTag = bLock;
+			D.Parts.Add(MoveTemp(Part));
+			k = e + 1;
+		}
+	}
+
 	wb::tool::DragOptions TrackOptions(const FWbTrackAsk& Ask)
 	{
 		wb::tool::DragOptions O;
@@ -1148,8 +1214,8 @@ void AWbBuild::ReadKeys()
 	// Engine A: R (the player's "tool.rotate", key 12) turns a station or a depot before it is placed.
 	if (UsesRotateKey() && PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::R) : FKey(EKeys::R)))
 	{
-		if (State.Tool == EWbBuildTool::Platform) { SetBendLate(!State.bBendLate); }
-		else { State.DepotTurn = (State.DepotTurn + 1) & 3; bDirty = true; }
+		State.DepotTurn = (State.DepotTurn + 1) & 3;   // build-lead: a station's own turn too (not the track's shape)
+		bDirty = true;
 	}
 	if (FWbTune::Get().F(TEXT("build.keys"), 1.0f) > 0.5f)
 	{
@@ -1775,9 +1841,29 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			}
 			else
 			{
+				// build-lead: pointed near a line, the platform goes on it: the nearest tile within one that carries straight
+				// track (a click just beside the line put a platform across open land at right angles to it).
+				const auto Straight = [&Map](const FIntPoint& T) { return Map.has_tile(T.X, T.Y) ? ((Map.tile(T.X, T.Y).track | Map.tile(T.X, T.Y).guide) & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) : 0u; };
+				if (Straight(Tile) == 0)
+				{
+					double Best = 1e18;
+					for (int32 OY = -1; OY <= 1; ++OY)
+					{
+						for (int32 OX = -1; OX <= 1; ++OX)
+						{
+							const FIntPoint T = Tile + FIntPoint(OX, OY);
+							if (Straight(T) == 0) { continue; }
+							const double D = FVector2D::DistSquared(FVector2D(State.PointerMap.X, State.PointerMap.Y), FVector2D(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0));
+							if (D < Best) { Best = D; X = T.X; Y = T.Y; }
+						}
+					}
+				}
 				// Along the track that is there, or the guideway over it (rail, the decades: a station up on the guideway).
-				if (Map.has_tile(Tile.X, Tile.Y) && ((Map.tile(Tile.X, Tile.Y).track | Map.tile(Tile.X, Tile.Y).guide) & wb::piece_bit(wb::kPieceNS)) != 0) { Axis = wb::kAxisNS; }
-				if (State.bBendLate) { Axis = Axis == wb::kAxisNS ? wb::kAxisEW : wb::kAxisNS; }   // B turns it a quarter
+				const uint32 There = Map.has_tile(X, Y) ? (Map.tile(X, Y).track | Map.tile(X, Y).guide) : 0u;
+				if ((There & wb::piece_bit(wb::kPieceNS)) != 0) { Axis = wb::kAxisNS; }
+				// On open land R turns it a quarter (its own turn: it shared the track's shape, so "slant first" turned stations
+				// across lines); on a line it always runs along it.
+				if ((There & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) == 0 && (State.DepotTurn & 1) != 0) { Axis = wb::kAxisNS; }
 				(Axis == wb::kAxisEW ? X : Y) -= (Length - 1) / 2;
 			}
 			Data->Command = Sim->Platform(Map, X, Y, Axis, FMath::Clamp(Length, 1, 24));
@@ -1826,6 +1912,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		{
 			const double Room = State.StandingRoomM;
 			if (!TrackReady.IsValid()) { Data->Plan = Sim->Plan(Data->Command); }
+			if (State.Tool == EWbBuildTool::Canal && !Data->bRemove) { ComputeCanalLine(*Data); }   // build-lead
 			if (State.Tool == EWbBuildTool::Road && !Data->bRemove)
 			{
 				// build-lead: the road's line, and when refused the same fixes as track's: the other bend, or stop before it.
@@ -2345,10 +2432,14 @@ void AWbBuild::FlushGhost()
 		const float Data[4] = { Boxes[i].Color.R, Boxes[i].Color.G, Boxes[i].Color.B, Boxes[i].Color.A };
 		Ghost->SetCustomData(i, MakeArrayView(Data, 4), i + 1 == Boxes.Num());
 	}
+	const double Ms = GhostT0 > 0.0 ? (FPlatformTime::Seconds() - GhostT0) * 1000.0 : 0.0;
+	if (Ms > 2.0) { UE_LOG(LogWb, Display, TEXT("LogWb: build: the ghost (%d boxes) took %.2f ms on the game thread"), Boxes.Num(), Ms); }
+	GhostT0 = 0.0;
 }
 
 void AWbBuild::BuildGhost()
 {
+	GhostT0 = FPlatformTime::Seconds();   // build-lead: the ghost's cost on the game thread (logged when over 2 ms)
 	Boxes.Reset();
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	const auto GroundAt = [Terrain](double X, double Y) { return Terrain ? Terrain->HeightAt(X, Y) : 0.0; };
@@ -2515,6 +2606,7 @@ void AWbBuild::BuildGhost()
 					A.Z = GroundAt(A.X, A.Y) + 0.2;
 					B.Z = GroundAt(B.X, B.Y) + 0.2;
 					const FVector Side = FVector((B - A).GetSafeNormal2D().Y, -(B - A).GetSafeNormal2D().X, 0.0);
+					Box(A - FVector(0, 0, 0.05), B - FVector(0, 0, 0.05), HalfW * 2.0, 0.12, ColRoadFill);
 					Box(A + Side * HalfW, B + Side * HalfW, EWr, 0.05, Kerb);
 					Box(A - Side * HalfW, B - Side * HalfW, EWr, 0.05, Kerb);
 					if ((i % 3) == 0) { Box(A, FMath::Lerp(A, B, 0.6), EWr * 0.9, 0.05, Faded(Kerb, 0.7f)); }
@@ -2852,7 +2944,7 @@ void AWbBuild::BuildGhost()
 			const uint8 Had = Map.has_tile(Item.x, Item.y) ? wb::road_edges(Map.tile(Item.x, Item.y).road) : 0;
 			const uint8 Arms = bKeep ? 0 : uint8(Item.piece & 15);
 			const double HalfW = bDeck ? 2.2 : State.RoadClass >= wb::kRoadMain ? 3.4 : 2.7;
-			const double EW = FMath::Max(0.09, RailW * 0.8);
+			const double EW = FMath::Max(0.12, MetresPerPixel() * 2.2);   // build-lead: kerbs that read from the default camera
 			if (bDeck && !(Laid > 0.0 && !bRemove))
 			{
 				const bool bAlongX = ((Arms | Had) & (2 | 8)) != 0;
@@ -2890,6 +2982,7 @@ void AWbBuild::BuildGhost()
 				for (int32 E = 0; E < 4; ++E) { if (AllArms & (1 << E)) { (E1 < 0 ? E1 : E2) = E; } }
 				const FVector2D P0 = C + Dir4[E1] * 4.0, P1 = C + Dir4[E2] * 4.0;
 				const FVector2D Dd = (P1 - P0).GetSafeNormal(), L(-Dd.Y, Dd.X);
+				Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + 0.15), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + 0.15), HalfW * 2.0, 0.12, Item.bad ? Faded(ColBad, 0.5f) : ColRoadFill);
 				for (int32 S2 = -1; S2 <= 1; S2 += 2)
 				{
 					const FVector2D K0 = P0 + L * (HalfW * S2), K1 = P1 + L * (HalfW * S2);
@@ -2914,6 +3007,8 @@ void AWbBuild::BuildGhost()
 				}
 				if (bNew && Laid > 0.0 && bRemove) { if (Laid >= 1.0) { continue; } }
 				const FLinearColor Col = bNew ? (Laid > 0.0 ? Faded(Line, float(1.0 - Laid)) : Line) : Faded(ColKeep, 0.5f);
+				// build-lead: the road to be, solid: an asphalt band under its kerbs (a wireframe vanished at the default camera).
+				if (bNew && !bRemove && Laid <= 0.0) { Box(FVector(P0.X, P0.Y, Z - 0.05), FVector(P1.X, P1.Y, Z - 0.05), HalfW * 2.0, 0.12, Item.bad ? Faded(ColBad, 0.5f) : ColRoadFill); }
 				for (int32 S2 = -1; S2 <= 1; S2 += 2)
 				{
 					Box(FVector(P0.X + L.X * HalfW * S2, P0.Y + L.Y * HalfW * S2, Z), FVector(P1.X + L.X * HalfW * S2, P1.Y + L.Y * HalfW * S2, Z), EW, 0.05, bNew ? Col : Faded(Col, 0.4f));
@@ -3472,7 +3567,8 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 				const double T = double(h) / NH;
 				const FVector Pt = FMath::Lerp(A, B, T);
 				const double Height = Pt.Z - FMath::Lerp(GA, GB, T);
-				const int32 Sign = FMath::Abs(Height) < 0.5 ? 0 : Height > 0.0 ? 1 : -1;
+				// A refused piece draws its red bed only: its slopes (often of an impossible height) painted red slabs over towns.
+				const int32 Sign = FMath::Abs(Height) < 0.5 || It.bad ? 0 : Height > 0.0 ? 1 : -1;
 				const FVector In = Pt + Side * (Shoulder * Sgn) + Up * 0.2;
 				const FVector OutXY = Pt + Side * ((Shoulder + 1.5 * FMath::Abs(Height)) * Sgn);
 				const FVector Out(OutXY.X, OutXY.Y, GroundAt(OutXY.X, OutXY.Y) + 0.15);
@@ -3532,35 +3628,49 @@ void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	if (!Terrain) { return; }
 	// The land as it is drawn (smooth, not the tiles' whole-metre corners, whose contours run as staircases), sampled
-	// every 4 m: a tile's 3 x 3 points, four cells.
+	// every 4 m: a tile's 3 x 3 points, four cells. Each tile's lines are kept until the land changes, so a drag that
+	// moves samples only the tiles it has not seen.
+	const uint32 LandRev = Snap->map->land_revision;
+	if (LandRev != ContourRevision || Every != ContourEvery || ContourCache.Num() > 20000) { ContourCache.Reset(); ContourRevision = LandRev; ContourEvery = Every; }
 	for (const FIntPoint& T : Tiles)
 	{
-		if (!Map.has_tile(T.X, T.Y) || Map.tile(T.X, T.Y).water_level != wb::kNoWater) { continue; }   // no lines on a river's bed
-		double H[3][3];
-		for (int32 J = 0; J < 3; ++J) { for (int32 I = 0; I < 3; ++I) { H[J][I] = Terrain->HeightAt(T.X * 8.0 + I * 4.0, T.Y * 8.0 + J * 4.0); } }
-		for (int32 CJ = 0; CJ < 2; ++CJ)
+		const TArray<FVector4>* Lines = ContourCache.Find(T);
+		if (!Lines)
 		{
-			for (int32 CI = 0; CI < 2; ++CI)
+			TArray<FVector4>& Made = ContourCache.Add(T);
+			Lines = &Made;
+			if (!Map.has_tile(T.X, T.Y) || Map.tile(T.X, T.Y).water_level != wb::kNoWater) { continue; }   // no lines on a river's bed
+			double H[3][3];
+			for (int32 J = 0; J < 3; ++J) { for (int32 I = 0; I < 3; ++I) { H[J][I] = Terrain->HeightAt(T.X * 8.0 + I * 4.0, T.Y * 8.0 + J * 4.0); } }
+			for (int32 CJ = 0; CJ < 2; ++CJ)
 			{
-				const double C[4] = { H[CJ][CI], H[CJ][CI + 1], H[CJ + 1][CI + 1], H[CJ + 1][CI] };
-				const double X0 = T.X * 8.0 + CI * 4.0, Y0 = T.Y * 8.0 + CJ * 4.0;
-				const FVector2D Q[4] = { FVector2D(X0, Y0), FVector2D(X0 + 4.0, Y0), FVector2D(X0 + 4.0, Y0 + 4.0), FVector2D(X0, Y0 + 4.0) };
-				const double Lo = FMath::Min(FMath::Min(C[0], C[1]), FMath::Min(C[2], C[3])), Hi = FMath::Max(FMath::Max(C[0], C[1]), FMath::Max(C[2], C[3]));
-				for (double Z = FMath::CeilToDouble(Lo / Every) * Every; Z < Hi; Z += Every)
+				for (int32 CI = 0; CI < 2; ++CI)
 				{
-					FVector2D Cross[4];
-					int32 N = 0;
-					for (int32 e = 0; e < 4 && N < 4; ++e)
+					const double C[4] = { H[CJ][CI], H[CJ][CI + 1], H[CJ + 1][CI + 1], H[CJ + 1][CI] };
+					const double X0 = T.X * 8.0 + CI * 4.0, Y0 = T.Y * 8.0 + CJ * 4.0;
+					const FVector2D Q[4] = { FVector2D(X0, Y0), FVector2D(X0 + 4.0, Y0), FVector2D(X0 + 4.0, Y0 + 4.0), FVector2D(X0, Y0 + 4.0) };
+					const double Lo = FMath::Min(FMath::Min(C[0], C[1]), FMath::Min(C[2], C[3])), Hi = FMath::Max(FMath::Max(C[0], C[1]), FMath::Max(C[2], C[3]));
+					for (double Z = FMath::CeilToDouble(Lo / Every) * Every; Z < Hi; Z += Every)
 					{
-						const double A = C[e], B = C[(e + 1) & 3];
-						if ((A < Z) == (B < Z)) { continue; }
-						Cross[N++] = FMath::Lerp(Q[e], Q[(e + 1) & 3], (Z - A) / (B - A));
+						FVector2D Cross[4];
+						int32 N = 0;
+						for (int32 e = 0; e < 4 && N < 4; ++e)
+						{
+							const double A = C[e], B = C[(e + 1) & 3];
+							if ((A < Z) == (B < Z)) { continue; }
+							Cross[N++] = FMath::Lerp(Q[e], Q[(e + 1) & 3], (Z - A) / (B - A));
+						}
+						for (int32 k = 0; k + 1 < N; k += 2) { Made.Add(FVector4(Cross[k].X, Cross[k].Y, Cross[k + 1].X, Cross[k + 1].Y)); Made.Last().W = Cross[k + 1].Y; Made.Add(FVector4(Z, 0.0, 0.0, 0.0)); }
 					}
-					const bool bMajor = FMath::IsNearlyZero(FMath::Fmod(Z, Major), 0.01);
-					const FLinearColor Col = bMajor ? Faded(ColContour, 0.72f) : ColContour;
-					for (int32 k = 0; k + 1 < N; k += 2) { Box(FVector(Cross[k].X, Cross[k].Y, Z + 0.15), FVector(Cross[k + 1].X, Cross[k + 1].Y, Z + 0.15), bMajor ? EW * 1.7 : EW, 0.04, Col); }
 				}
 			}
+		}
+		for (int32 k = 0; k + 1 < Lines->Num(); k += 2)
+		{
+			const FVector4& Seg = (*Lines)[k];
+			const double Z = (*Lines)[k + 1].X;
+			const bool bMajor = FMath::IsNearlyZero(FMath::Fmod(Z, Major), 0.01);
+			Box(FVector(Seg.X, Seg.Y, Z + 0.15), FVector(Seg.Z, Seg.W, Z + 0.15), bMajor ? EW * 1.7 : EW, 0.04, bMajor ? Faded(ColContour, 0.72f) : ColContour);
 		}
 	}
 }

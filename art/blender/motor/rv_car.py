@@ -442,3 +442,28 @@ def set_decades():
 
 
 C.SETS["decades"] = set_decades
+
+
+def set_sixties():
+    """The 1960s and 1970s cars rebuilt on the body tool (same ids): a small two-door, a square family saloon and its estate;
+    chrome bumpers, round lamps, a chrome grille."""
+    out = []
+    out.append(modern_car("car_1965_a", 1959, dict(L=3.55, W=1.50, H=1.38, wb=2.20, fo=0.62, r=0.275, tw=0.15, rim=0.17, zb=0.18, zb_f=0.26, zb_r=0.28, hood0=0.74, hood1=0.86,
+                                                  sc0=0.98, sc1=1.46, rf1=2.52, tail=0.86, tail_y=2.95, belt0=0.85, belt1=0.86, tumble=0.12, bulge=0.02, plan_f=0.24, plan_r=0.26,
+                                                  dome_f=0.06, dome_r=0.08, crown=0.07, rt=0.12, kind="saloon", windows=[(1.52, 2.08), (2.13, 2.48)], doors=[(0.98, 2.10)],
+                                                  lamp_z=0.62, grille_w=0.24, chrome=True, wheel_id="wheel_car_1965_b", wheel_style="disc", vmax=115, handle_slot=CH,
+                                                  mirror_slot=CH, pillar_slot=P1, age=0.6, dirt=1.0)))
+    out.append(modern_car("car_1972_a", 1966, dict(L=4.30, W=1.66, H=1.40, wb=2.52, fo=0.78, r=0.30, tw=0.17, rim=0.19, zb=0.18, zb_f=0.26, zb_r=0.28, hood0=0.80, hood1=0.88,
+                                                  sc0=1.30, sc1=1.84, rf1=3.02, tail=0.90, tail_y=3.52, belt0=0.88, belt1=0.90, tumble=0.12, bulge=0.02, plan_f=0.12, plan_r=0.12,
+                                                  dome_f=0.04, dome_r=0.05, crown=0.04, rt=0.07, kind="saloon", windows=[(1.88, 2.30), (2.38, 2.98)], doors=[(1.30, 2.34), (2.34, 3.10)],
+                                                  lamp_z=0.66, grille_w=0.36, chrome=True, wheel_id="wheel_car_1972_b", wheel_style="disc", vmax=135, handle_slot=CH,
+                                                  mirror_slot=CH, pillar_slot=P1, crease=30.0, age=0.6, dirt=1.0)))
+    out.append(modern_car("car_1972_b", 1967, dict(L=4.38, W=1.66, H=1.42, wb=2.52, fo=0.78, r=0.30, tw=0.17, rim=0.19, zb=0.18, zb_f=0.26, zb_r=0.30, hood0=0.80, hood1=0.88,
+                                                  sc0=1.30, sc1=1.84, rf1=4.20, tail=1.30, belt0=0.88, belt1=0.92, tumble=0.10, bulge=0.02, plan_f=0.12, plan_r=0.10,
+                                                  dome_f=0.04, dome_r=0.05, crown=0.04, rt=0.07, kind="hatch", windows=[(1.88, 2.30), (2.38, 3.02), (3.10, 4.12)],
+                                                  doors=[(1.30, 2.34), (2.34, 3.10)], lamp_z=0.66, grille_w=0.36, chrome=True, wheel_id="wheel_car_1972_b", wheel_style="disc",
+                                                  vmax=130, handle_slot=CH, mirror_slot=CH, pillar_slot=P1, crease=30.0, age=0.6, dirt=1.0, roof_drop=0.01)))
+    return out
+
+
+C.SETS["sixties"] = set_sixties

@@ -61,9 +61,10 @@ _s = S._srgb
 # m_timber_* bare, tarred and deck timber (class timber); nosnow_hull_under: below the waterline, not weathered
 MATS = {
     "m_hull_paint": (_s(208, 206, 200), 0.48, 0.0),   # near white: the engine tints it per company (sidecar paint_slot)
+    "m_hull_paint2": (_s(226, 222, 212), 0.45, 0.0),  # near white: the company's SECONDARY colour (sidecar paint_slot2): bands, sheer line, funnel band
     "m_hull_boot": (_s(28, 27, 27), 0.55, 0.0),       # boot-topping band at the waterline
     "m_hull_black": (_s(26, 26, 27), 0.50, 0.0),      # topsides that are always black (riveted lighters, the packet)
-    "nosnow_hull_under": (_s(92, 36, 27), 0.72, 0.0), # red oxide antifouling, mostly under water
+    "nosnow_hull_under": (_s(128, 42, 32), 0.70, 0.0), # red antifouling: under water loaded, a bright band when the hull rides light
     "m_ship_white": (_s(214, 210, 198), 0.45, 0.0),
     "m_ship_cream": (_s(196, 180, 140), 0.50, 0.0),
     "m_ship_buff": (_s(176, 140, 82), 0.50, 0.0),     # masts, derricks, ventilators of the 1930s
@@ -88,10 +89,22 @@ MATS = {
     "m_timber_oak": (_s(104, 84, 62), 0.80, 0.0),     # bare oak: rubbing strakes, tillers, gates
     "m_timber_dark": (_s(58, 46, 36), 0.80, 0.0),
     "m_paint_boat_livery": (_s(200, 196, 186), 0.42, 0.0),   # near white: a narrowboat's cabin livery, tinted per company
-    "m_paint_boat_red": (_s(120, 30, 26), 0.42, 0.0),
-    "m_paint_boat_green": (_s(30, 66, 44), 0.42, 0.0),
-    "m_paint_boat_cream": (_s(198, 178, 130), 0.42, 0.0),
-    "m_paint_boat_blue": (_s(30, 50, 92), 0.42, 0.0),
+    "m_paint_boat_livery2": (_s(222, 216, 200), 0.40, 0.0),  # near white: the company's secondary (paint_slot2): the cabin's lining
+    "m_paint_boat_red": (_s(152, 34, 26), 0.38, 0.0),      # coach enamels as the canal carriers kept them: deep, glossy, honest
+    "m_paint_boat_green": (_s(24, 86, 52), 0.38, 0.0),
+    "m_paint_boat_cream": (_s(212, 190, 140), 0.40, 0.0),
+    "m_paint_boat_blue": (_s(30, 66, 132), 0.38, 0.0),
+    "m_paint_boat_yellow": (_s(210, 160, 52), 0.38, 0.0),  # ochre-yellow lining and diamonds
+    "m_rope_white": (_s(214, 206, 184), 0.90, 0.0),
+    "m_paint_boat_varnish": (_s(118, 62, 28), 0.30, 0.0),  # varnished teak and mahogany: wheelhouses, deckhouses, hatch slides
+    "m_timber_tar_tarp": (_s(36, 58, 42), 0.70, 0.0),       # green tarpaulin over hatch boards (class tar: no pale film)
+    "m_ship_hatch": (_s(58, 98, 76), 0.55, 0.0),            # painted steel hatch covers, Rhine green
+    "m_coal": (_s(22, 21, 20), 0.62, 0.0),                  # loads: not weathered (they are the cargo)
+    "m_load_ore": (_s(104, 52, 34), 0.85, 0.0),
+    "m_load_planks": (_s(186, 148, 98), 0.80, 0.0),         # fresh sawn softwood
+    "m_load_wood_end": (_s(196, 164, 112), 0.85, 0.0),
+    "m_bark": (_s(72, 60, 46), 0.92, 0.0),         # scrubbed cotton: the boat's pride (strings, fenders, Turk's heads, the tail)
+    "m_timber_tar_cloth": (_s(22, 21, 20), 0.66, 0.0),      # tarred cloths (class tar: stays black, no pale film)
     "m_paint_boat_black": (_s(24, 24, 24), 0.45, 0.0),
     "m_canvas": (_s(92, 84, 64), 0.92, 0.0),          # tarpaulin, weathered
     "m_canvas_tar": (_s(38, 37, 34), 0.75, 0.0),      # tarred black sheeting (narrowboat cloths, hatch tarpaulins)
@@ -113,7 +126,7 @@ for _k, _v in MATS.items():
 # micro surfaces (rolling/surf.py's scheme, written into every sidecar's `surfaces`): (texture, albedo gain, normal, roughness spread, rotate)
 # from the world library until the ships' own swatches (art/2d/night3/ships) are built into C:\ttd\textures\ships
 SURF = {
-    "m_hull_paint": ("wrought_iron_paint", 0.55, 0.30, 1.0, False), "m_hull_black": ("wrought_iron_paint", 0.55, 0.30, 1.0, False),
+    "m_hull_paint": ("wrought_iron_paint", 0.55, 0.30, 1.0, False), "m_hull_paint2": ("wrought_iron_paint", 0.45, 0.30, 1.0, False), "m_hull_black": ("wrought_iron_paint", 0.55, 0.30, 1.0, False),
     "m_hull_boot": ("wrought_iron_paint", 0.45, 0.25, 1.0, False), "nosnow_hull_under": ("wrought_iron_paint", 0.6, 0.3, 1.0, False),
     "m_ship_white": ("wrought_iron_paint", 0.45, 0.22, 1.0, False), "m_ship_cream": ("wrought_iron_paint", 0.5, 0.22, 1.0, False),
     "m_ship_buff": ("wrought_iron_paint", 0.5, 0.22, 1.0, False), "m_ship_black": ("wrought_iron_paint", 0.5, 0.25, 1.0, False),
@@ -121,12 +134,13 @@ SURF = {
     "m_ship_green": ("wrought_iron_paint", 0.5, 0.25, 1.0, False), "m_ship_grey": ("wrought_iron_paint", 0.5, 0.25, 1.0, False),
     "m_timber_deck": ("timber_weathered", 0.85, 1.0, 0.8, True), "m_timber_tar": ("timber_dark", 0.7, 1.0, 0.8, True),
     "m_timber_oak": ("timber_weathered", 0.8, 1.0, 0.8, True), "m_timber_dark": ("timber_dark", 0.8, 1.0, 0.8, True),
-    "m_paint_boat_livery": ("planks_painted_cream", 0.45, 0.6, 0.8, True), "m_paint_boat_green": ("planks_painted_green", 0.5, 0.6, 0.8, True),
+    "m_paint_boat_livery": ("planks_painted_cream", 0.45, 0.6, 0.8, True), "m_paint_boat_livery2": ("planks_painted_cream", 0.4, 0.6, 0.8, True), "m_paint_boat_green": ("planks_painted_green", 0.5, 0.6, 0.8, True),
     "m_paint_boat_cream": ("planks_painted_cream", 0.5, 0.6, 0.8, True), "m_paint_boat_red": ("planks_painted_green", 0.35, 0.6, 0.8, True),
     "m_canvas_tar": ("cinder_ash", 0.5, 0.5, 0.6, False), "m_canvas": ("cinder_ash", 0.4, 0.5, 0.6, False),
+    "m_timber_tar_cloth": ("cinder_ash", 0.15, 0.5, 0.6, False),
 }
 SURF_SHIPS = {      # the same slots on the ships' own swatches, once surfaces_build.py has made them
-    "m_hull_paint": ("hull_steel_painted", 0.55, 0.35, 1.0, False), "m_hull_black": ("hull_steel_painted", 0.6, 0.35, 1.0, False),
+    "m_hull_paint": ("hull_steel_painted", 0.55, 0.35, 1.0, False), "m_hull_paint2": ("hull_steel_painted", 0.45, 0.35, 1.0, False), "m_hull_black": ("hull_steel_painted", 0.6, 0.35, 1.0, False),
     "m_hull_boot": ("hull_steel_painted", 0.45, 0.3, 1.0, False), "nosnow_hull_under": ("hull_steel_red", 0.6, 0.35, 1.0, False),
     "m_ship_white": ("paint_white_superstructure", 0.5, 0.25, 1.0, False), "m_ship_cream": ("paint_white_superstructure", 0.5, 0.25, 1.0, False),
     "m_ship_buff": ("paint_white_superstructure", 0.5, 0.25, 1.0, False), "m_ship_red": ("hull_steel_painted", 0.45, 0.3, 1.0, False), "m_ship_oxide": ("hull_steel_rusty", 0.5, 0.4, 1.0, False),
@@ -831,6 +845,11 @@ def export(vid, body, parts, entries, anchors, info, notes, age=0.55, mask_size=
                         part_kind=kind or "rotor", wmask_ground_z=None)
     extra = dict(info)
     extra.setdefault("paint_slot", "m_hull_paint")
+    names = [m.name for m in body.data.materials if m]
+    for s2 in ("m_hull_paint2", "m_paint_boat_livery2"):      # the company's secondary colour (one slot per sidecar)
+        if s2 in names:
+            extra.setdefault("paint_slot2", s2)
+            extra.setdefault("paint2_default", "#e6dcc4")
     extra.update({"age": age, "surfaces": surf.table([m.name for m in body.data.materials if m]),
                   "material_params": {m.name: {"base_color_linear": list(S.MATERIALS[m.name][0]), "roughness": S.MATERIALS[m.name][1], "metallic": S.MATERIALS[m.name][2]}
                                       for m in body.data.materials if m and m.name in S.MATERIALS}})
@@ -917,7 +936,11 @@ def local_shot(asset_id, objs, views=("q", "side", "front", "top"), samples=10, 
         cam.location = tgt + Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))) * dist
         cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = os.path.join(out, f"{asset_id}_{v}.png")
-        bpy.ops.render.render(write_still=True)
+        try:
+            from lib import gpulock          # a short-lived child renders it on the build PC and frees the card (integrator)
+            gpulock.render(label=f"ships local {asset_id} {v}")
+        except ImportError:
+            bpy.ops.render.render(write_still=True)
         g.hide_render = False
         print("LOCAL", sc.render.filepath)
     for o in made:
@@ -1011,3 +1034,31 @@ def funnel_band(x, y, z_base, za, zb, a, b, rake, slot, grow=0.006, n=32, name="
         k1 = (k + 1) % n
         F.append((k, k1, n + k1, n + k))
     return rs.mesh(name, V, F, slot, "funnel", True)
+
+
+# ------------------------------------------------------------------ bulk loads (cargo parts)
+
+def _bnoise(x, y, seed, amp):
+    return amp * (math.sin(x * 3.1 + seed) * math.sin(y * 2.3 + seed * 1.7) * 0.5 + 0.3 * math.sin(x * 7.9 - y * 5.3 + seed * 2.9)
+                  + 0.2 * math.sin(x * 13.7 + y * 11.1 + seed * 0.7))
+
+
+def bulk_heap(x0, x1, y0, y1, crest, slot, seed=1.0, name="heap", cones=None, slope=0.62, amp=0.06, base=None, part="load"):
+    """A bulk load in an open hold or hatch: the cones each loading chute left (peaks of different heights, flanks at the
+    angle of repose) merged over a level fill that reaches the sides; lumpy at two scales. The slab hangs 0.25 m deep."""
+    import random
+    rnd = random.Random(int(seed * 1000))
+    cones = cones or max(1, int(round((y1 - y0) / 4.8)))
+    span = (y1 - y0) / cones
+    hw = (x1 - x0) / 2
+    peaks = [(y0 + span * (k + 0.5) + rnd.uniform(-0.2, 0.2) * span, (x0 + x1) / 2 + rnd.uniform(-0.18, 0.18) * hw, crest + rnd.uniform(-0.3, 0.25)) for k in range(cones)]
+    zb = (crest - 1.0) if base is None else base
+    e = min(1.2, (y1 - y0) * 0.2)
+
+    def zfn(x, y):
+        z = zb
+        for (py, px, pz) in peaks:
+            z = max(z, pz - slope * math.hypot(y - py, (x - px) * 1.15))
+        z -= 0.25 * (1 - float(ss(y0, y0 + e, y))) + 0.25 * float(ss(y1 - e, y1, y))
+        return z + _bnoise(x * 1.7, y * 1.3, seed, amp) + 0.45 * amp * math.sin(x * 17.3 + y * 3.1 + seed) * math.sin(y * 14.9 - x * 4.3 + seed * 1.3)
+    return slab(zfn, x0, x1, y0, y1, max(8, int((x1 - x0) / 0.13)), max(6, int((y1 - y0) / 0.13)), 0.25, slot, name, part)

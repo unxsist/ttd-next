@@ -90,6 +90,18 @@ def tint_paint(slots=("m_hull_paint", "m_paint_boat_livery", "m_car_paint")):
         nt.links.new(out, s)
 
 
+def secondary(hexcol="#e6dcc4"):
+    """The company's secondary colour on the paint_slot2 slots (review: company pair 1's cream unless told)."""
+    for slot in ("m_hull_paint2", "m_paint_boat_livery2"):
+        m = bpy.data.materials.get(slot)
+        if m is None:
+            continue
+        b = m.node_tree.nodes.get("Principled BSDF")
+        s_ = b.inputs["Base Color"]
+        if not s_.is_linked:
+            s_.default_value = (*_lin(hexcol), 1.0)
+
+
 def daylight():
     for slot in [k for k in sk.MATS if k.startswith("emit_")]:
         m = bpy.data.materials.get(slot)
@@ -102,7 +114,7 @@ def daylight():
         b.inputs["Roughness"].default_value = 0.03
 
 
-def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, loaded=True, damp=0.35, soot=0.4, weathered=True, spin=0.0, gate_deg=None):
+def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, loaded=True, damp=0.35, soot=0.4, weathered=True, spin=0.0, gate_deg=None, cargo=None):
     """One exported asset with its parts at (x, y, z), heading yaw degrees (0 = nose to -Y). Returns its objects."""
     from weather import preview
     import time as _t
@@ -117,6 +129,12 @@ def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, l
     for e in side.get("parts") or []:
         if e["kind"] == "cargo" and not loaded:
             continue
+        if e["kind"] == "cargo":     # the engine's rule: the part for this cargo, else the "*" parts (a part without a list is "*")
+            want = cargo or str(sk.ARGS.get("cargo", "")) or None
+            ids = e.get("cargo") or ["*"]
+            match = [p for p in side.get("parts") or [] if p["kind"] == "cargo" and want in (p.get("cargo") or [])]
+            if want and (want not in ids if match else "*" not in ids):
+                continue
         psrc, pside = load(cat, e["mesh"])
         d = shapes.duplicate(psrc, f"{e['mesh']}_{len(PLACED)}")
         d.hide_render = False
@@ -205,6 +223,7 @@ def init():
     import surf
     surf.dress(True, True)
     tint_paint()
+    secondary(str(sk.ARGS.get("secondary", "#e6dcc4")))
     daylight()
 
 

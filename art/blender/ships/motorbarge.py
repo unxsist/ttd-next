@@ -19,12 +19,16 @@ import numpy as np  # noqa: E402
 import rs  # noqa: E402
 
 VID = "ship_motorbarge_1905_a"
-M = dict(modern=False)          # build(): the 1905 riveted barge, or the 1965 welded one
+M = dict(modern=False, deck="m_ship_green", tank=False)          # build(): the 1905 riveted barge, or the 1965 welded one
 L = 38.5
 HOLD = (-14.6, 9.8)
 HOUSE = (11.0, 17.3)
 WH = (11.4, 13.6)
 DECK, GREY, WHITE, BLK, OAK = "m_ship_deck", "m_ship_grey", "m_ship_white", "m_ship_black", "m_timber_oak"
+VARN, CREAM, RED = "m_paint_boat_varnish", "m_ship_cream", "m_ship_red"
+Z_FLOOR = -1.9
+CX = 2.52 - 0.55          # the hold's inner half-width (the coamings)
+STACK = (HOLD[0] + 0.15, HOLD[0] + 2.0)   # the hatch covers stacked over the fore end of the hold when it is open
 
 
 def hull():
@@ -37,42 +41,48 @@ def hull():
         full=[(-19.25, 3.0), (-17.5, 7.0), (-15.0, 10.0), (15.0, 10.0), (19.25, 3.0)],
         flare=1.2, camber=0.06, boot=0.25, strakes=1.6 if M["modern"] else 0.75, lap=0.004 if M["modern"] else 0.010, frame=0.6 if M["modern"] else 0.5,
         dish=0.004 if M["modern"] else 0.008, step=0.22, bot_n=10, deck_n=6, top_dz=0.25,
-        sig={"bw": 0.5, "bd": 0.5, "keel": 0.25, "sheer": 0.6, "full": 0.5}, holds=[(HOLD[0], HOLD[1], -1.9, 0.55)])
+        sig={"bw": 0.5, "bd": 0.5, "keel": 0.25, "sheer": 0.6, "full": 0.5}, holds=[] if M["tank"] else [(HOLD[0], HOLD[1], -1.9, 0.55)])
 
     def slots(ym, zm, r):
         if r >= H.R_DECK:
             hf, _, _ = H.hold_at(ym)
             if hf > 0.5 and r > H.R_DECK:
                 return "m_hull_black"                       # the hold's inside: black, scraped by grabs
-            return DECK
+            return M["deck"]
         return None
-    ob = H.build(top="m_hull_paint", deck=DECK, under="nosnow_hull_under", boot="m_hull_boot", slot_fn=slots, name=VID)
+    ob = H.build(top="m_hull_paint", deck=M["deck"], under="nosnow_hull_under", boot="m_hull_boot", slot_fn=slots, name=VID)
     return H, ob
 
 
 def gear(H):
     o = []
     zm = float(H.sheer(0.0))
-    # coamings round the hold and the arched hatch covers, one per 1.6 m, alternately a shade lighter or rusted
-    cx = 2.52 - 0.55
-    o.append(sk.box(cx - 0.05, cx + 0.03, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_r", "hatch"))
-    o.append(sk.box(-cx - 0.03, -cx + 0.05, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_l", "hatch"))
-    for y in (HOLD[0], HOLD[1]):
-        o.append(sk.box(-cx, cx, y - 0.04, y + 0.04, zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_end", "hatch"))
-    n = int((HOLD[1] - HOLD[0]) / 1.6)
-    w = (HOLD[1] - HOLD[0]) / n
-    for k in range(n):
-        y0 = HOLD[0] + k * w + 0.02
-        y1 = y0 + w - 0.04
-        lift = 0.0 if k % 5 else 0.03
-        rise_ = 0.14 if M["modern"] else 0.32
-        cov = sk.slab(lambda x, y: zm + 0.66 + lift + rise_ * (1 - (x / (cx + 0.08)) ** 2), -cx - 0.08, cx + 0.08, y0, y1, 10, 3, 0.03,
-                      "m_ship_blue" if (M["modern"] and k % 4 == 2) else GREY, "cover", "hatch", edge_slot=GREY)
-        if k % 3 == 1:
-            rs.set_tone(cov, 0.12)
-        o.append(cov)
-        o.append(rs.tube([(x, (y0 + y1) / 2, zm + 0.70 + lift + 0.32 * (1 - (x / (cx + 0.08)) ** 2)) for x in np.linspace(-cx, cx, 9)], 0.012, sk.IRON, 4, name="handle_bar",
-                         part="hatch"))
+    if M["tank"]:
+        o += tank_deck(H)
+    else:
+        # coamings round the hold and the arched hatch covers, one per 1.6 m, alternately a shade lighter or rusted
+        cx = 2.52 - 0.55
+        o.append(sk.box(cx - 0.05, cx + 0.03, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_r", "hatch"))
+        o.append(sk.box(-cx - 0.03, -cx + 0.05, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_l", "hatch"))
+        for y in (HOLD[0], HOLD[1]):
+            o.append(sk.box(-cx, cx, y - 0.04, y + 0.04, zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_end", "hatch"))
+        # a cream cap along the coamings' tops: the line that draws the hold from the air
+        for side in (1, -1):
+            o.append(sk.box(side * cx - 0.06, side * cx + 0.04, HOLD[0] - 0.04, HOLD[1] + 0.04, zm + 0.62, zm + 0.65, CREAM, 0.008, "coaming_cap", "hatch", grid=0))
+        # the hatch covers stacked over the fore end of the hold, the hold open behind them (the load is a part: see cargo_parts)
+        if M["modern"]:
+            for k in range(4):
+                zz = zm + 0.66 + 0.2 * k
+                cov = sk.slab(lambda x, y, zz=zz: zz + 0.12 * (1 - (x / (cx + 0.1)) ** 2), -cx - 0.1 - 0.03 * k, cx + 0.1 + 0.03 * k, STACK[0] - 0.04 * k, STACK[1] + 0.04 * k,
+                              8, 3, 0.03, "m_ship_hatch", "cover_stack", "hatch", edge_slot="m_ship_hatch")
+                rs.set_tone(cov, 0.06 * (k % 2))
+                o.append(cov)
+        else:
+            for k in range(6):                          # the hatch boards, flat, and the rolled tarpaulin on them
+                zz = zm + 0.66 + 0.065 * k
+                dy = 0.05 * ((k * 7) % 3 - 1)
+                o.append(sk.box(-cx - 0.08, cx + 0.08, STACK[0] + dy, STACK[1] + dy, zz, zz + 0.06, "m_timber_tar", 0.008, "board_stack", "hatch", grid=0))
+            o.append(rs.tube([(-cx, STACK[0] + 0.9, zm + 1.12), (cx, STACK[0] + 0.9, zm + 1.12)], 0.22, "m_timber_tar_tarp", 12, name="tarp_roll", part="hatch"))
     # the gangboards: the side decks are the hull's own deck strip; a rail post or two, and the walking boards' toe rail
     # bow: windlass, bollards, the forward mast in its tabernacle with the anchor light, the hawse pipes
     zb = float(H.sheer(-17.0))
@@ -93,24 +103,24 @@ def gear(H):
     y0, y1 = HOUSE
     zh = float(H.sheer(y0))
     xw = 2.0
-    o += sk.house(-xw, xw, y0, y1, zh, zh + 1.25, slot=WHITE, roof=DECK, r=0.3, name="deckhouse", roof_lip=0.06)
+    o += sk.house(-xw, xw, y0, y1, zh, zh + 1.25, slot=WHITE if M["modern"] else VARN, roof=WHITE if M["modern"] else CREAM, r=0.3, name="deckhouse", roof_lip=0.06)
     for side in (1, -1):
         for yy in (y0 + 3.0, y0 + 3.9, y0 + 4.8, y1 - 0.6):
             o += sk.porthole(xw + 0.01, yy, zh + 0.75, r=0.15, side=side, slot_rim="m_brass")
     o.append(sk.box(-xw - 0.03, -xw + 0.0, y0 + 0.6, y0 + 1.4, zh + 0.05, zh + 1.15, "m_ship_green", 0.01, "side_door", "deckhouse"))
-    o.append(sk.box(0.5, 1.5, y0 + 3.6, y0 + 4.6, zh + 1.31, zh + 1.6, OAK, 0.02, "skylight", "deckhouse"))
+    o.append(sk.box(0.5, 1.5, y0 + 3.6, y0 + 4.6, zh + 1.31, zh + 1.6, VARN, 0.02, "skylight", "deckhouse"))
     if not M["modern"]:
             # the wheelhouse: varnished timber below the windows, windows all round, a curved roof with an overhang
         zw = zh + 1.31
         wx = 1.15
-        o.append(sk.box(-wx, wx, WH[0], WH[1], zw, zw + 1.05, OAK, 0.02, "wh_lower", "wheelhouse"))
+        o.append(sk.box(-wx, wx, WH[0], WH[1], zw, zw + 1.05, VARN, 0.02, "wh_lower", "wheelhouse"))
         for side in (1, -1):
-            o += sk.window_row(wx, WH[0] + 0.1, WH[1] - 0.1, zw + 1.1, zw + 1.85, 3, side=side, frame=OAK, gap=0.1, r=0.03, name="wh_win")
-            o.append(sk.box(side * wx - 0.04, side * wx + 0.04, WH[0], WH[1], zw + 1.85, zw + 1.95, OAK, 0.01, "wh_head", "wheelhouse"))
+            o += sk.window_row(wx, WH[0] + 0.1, WH[1] - 0.1, zw + 1.1, zw + 1.85, 3, side=side, frame=WHITE, gap=0.1, r=0.03, name="wh_win")
+            o.append(sk.box(side * wx - 0.04, side * wx + 0.04, WH[0], WH[1], zw + 1.85, zw + 1.95, VARN, 0.01, "wh_head", "wheelhouse"))
             for yy in (WH[0] + 0.02, WH[1] - 0.06):
-                o.append(sk.box(side * wx - 0.06, side * wx + 0.0, yy, yy + 0.06, zw + 1.0, zw + 1.95, OAK, 0.008, "wh_post", "wheelhouse"))
-        o += sk.window_row_y(WH[0], -wx + 0.1, wx - 0.1, zw + 1.1, zw + 1.85, 3, toward=-1, frame=OAK, gap=0.1, r=0.03)
-        o.append(sk.box(-wx, wx, WH[1] - 0.05, WH[1], zw + 1.05, zw + 1.95, OAK, 0.01, "wh_back", "wheelhouse"))
+                o.append(sk.box(side * wx - 0.06, side * wx + 0.0, yy, yy + 0.06, zw + 1.0, zw + 1.95, VARN, 0.008, "wh_post", "wheelhouse"))
+        o += sk.window_row_y(WH[0], -wx + 0.1, wx - 0.1, zw + 1.1, zw + 1.85, 3, toward=-1, frame=WHITE, gap=0.1, r=0.03)
+        o.append(sk.box(-wx, wx, WH[1] - 0.05, WH[1], zw + 1.05, zw + 1.95, VARN, 0.01, "wh_back", "wheelhouse"))
         o.append(sk.slab(lambda x, y: zw + 2.02 + 0.12 * (1 - (x / 1.35) ** 2), -1.35, 1.35, WH[0] - 0.25, WH[1] + 0.2, 8, 6, 0.05, "m_ship_white", "wh_roof", "wheelhouse"))
         o.append(rs.revolve([(0, 0), (0.12, 0), (0.12, 0.25), (0.09, 0.32), (0, 0.33)], "Z", (0.6, WH[0] + 0.5, zw + 2.1), 12, "m_brass", "horn", "wheelhouse"))
 
@@ -139,6 +149,8 @@ def gear(H):
     else:
         o.append(rs.revolve([(0, 0), (0.17, 0), (0.15, 2.4), (0.17, 2.42), (0.17, 2.5), (0, 2.5)], "Z", (-0.9, sy, zh + 1.31), 14, BLK, "stack", "aft"))
         o.append(rs.revolve([(0, 0), (0.32, 0), (0.30, 0.04), (0, 0.18)], "Z", (-0.9, sy, zh + 1.31 + 2.62), 14, BLK, "stack_cap", "aft"))
+        for (za, zb, sl) in ((1.2, 1.5, "m_hull_paint"), (1.5, 1.62, "m_hull_paint2"), (1.62, 1.92, "m_hull_paint")):
+            o.append(rs.revolve([(0.158, zh + 1.31 + za), (0.166, zh + 1.31 + za), (0.162, zh + 1.31 + zb), (0.154, zh + 1.31 + zb)], "Z", (-0.9, sy, 0), 16, sl, "stack_band", "aft"))
     for k in range(0 if M["modern"] else 3):
         o.append(rs.tube([(-0.9 + 0.17 * math.cos(a), sy + 0.17 * math.sin(a), zh + 1.31 + 2.5) for a in (2 * math.pi * k / 3, 2 * math.pi * k / 3)] +
                          [(-0.9 + 0.3 * math.cos(2 * math.pi * k / 3), sy + 0.3 * math.sin(2 * math.pi * k / 3), zh + 1.31 + 2.62)], 0.01, BLK, 4, name="cap_leg", part="aft"))
@@ -168,16 +180,184 @@ def gear(H):
     o.append(sk.coil(1.0, -16.8, float(H.sheer(-16.8)) + 0.02, r=0.3, turns=4, rr=0.018, slot="m_rope"))
     o.append(sk.coil(-1.2, 18.2, float(H.sheer(18.2)) + 0.02, r=0.28, turns=4, rr=0.018, slot="m_rope"))
     o += H.strake_bar(-18.4, 18.8, 0.45, r=0.05, slot=BLK, name="rubbing_low")
-    o += H.strake_bar(-17.0, 18.6, float(H.sheer(0.0)) - 0.12, r=0.045, slot=BLK, name="rubbing_high")
+    o += H.strake_bar(-17.0, 18.6, float(H.sheer(0.0)) - 0.12, r=0.045, slot="m_hull_paint2", name="rubbing_high")
+    # the house pennant on its staff at the stern (two colours, swallowtail), a little wind in it
+    zs_ = float(H.sheer(19.0))
+    o.append(rs.tube([(0.0, 19.05, zs_), (0.0, 19.25, zs_ + 2.4)], 0.025, VARN, 8, name="ensign_staff", part="aft"))
+    for k, (za, zb, sl) in enumerate(((0.0, 0.3, RED), (0.3, 0.6, WHITE))):
+        pts = [(0.0, 19.25 + 0.05 * u, zs_ + 2.35 - za - (zb - za) * 0.0) for u in (0,)]
+        fl = rs.plate([(0.0, -za), (1.1, -za - 0.04 * (1 + k)), (0.85, -(za + zb) / 2), (1.1, -zb + 0.02 * k), (0.0, -zb)], 0.006, sl, "+X", 0.0, name="pennant", part="aft",
+                      chamfer=0.001, grid=0.0)
+        fl.data.transform(__import__("mathutils").Matrix.Translation((0.0, 19.25, zs_ + 2.35)) @ __import__("mathutils").Matrix.Rotation(math.radians(-8), 4, "Z"))
+        o.append(fl)
     o += sk.rail([(2.0, 17.4, float(H.sheer(17.4))), (2.0, 18.6, float(H.sheer(18.6))), (1.5, 19.15, float(H.sheer(19.15)))], h=0.9, posts=0.9, slot=WHITE, rows=2, name="stern_rail")
     o += sk.rail([(-2.0, 17.4, float(H.sheer(17.4))), (-2.0, 18.6, float(H.sheer(18.6))), (-1.5, 19.15, float(H.sheer(19.15)))], h=0.9, posts=0.9, slot=WHITE, rows=2, name="stern_rail")
     return o
 
 
+def _noise(x, y, seed, amp):
+    return amp * (np.sin(x * 3.1 + seed) * np.sin(y * 2.3 + seed * 1.7) * 0.5 + 0.3 * np.sin(x * 7.9 - y * 5.3 + seed * 2.9)
+                  + 0.2 * np.sin(x * 13.7 + y * 11.1 + seed * 0.7))
+
+
+def heap(H, slot, seed, crest, name, cones=5, slope=0.62, amp=0.06, base=None):
+    """A bulk load in the open hold (sk.bulk_heap over the hold's floor plan)."""
+    return sk.bulk_heap(-CX + 0.02, CX - 0.02, HOLD[0] + 0.05, HOLD[1] - 0.05, crest, slot, seed=seed, name=name, cones=cones, slope=slope, amp=amp, base=base)
+
+
+def logs(H, seed=3):
+    """Round timber along the hold, piled a little over the coamings: bark, pale cut ends, a fill under the top layers."""
+    import random
+    rnd = random.Random(seed)
+    o = []
+    zc = float(H.sheer(0.0)) + 0.62
+    o.append(sk.slab(lambda x, y: zc - 0.25, -CX + 0.02, CX - 0.02, HOLD[0] + 0.05, HOLD[1] - 0.05, 4, 12, 0.3, "m_bark", "log_fill", "load"))
+    for layer, (n, z) in enumerate(((13, zc - 0.05), (12, zc + 0.24), (9, zc + 0.52))):
+        y = HOLD[0] + 0.15
+        while y < HOLD[1] - 2.0:
+            Lg = rnd.uniform(3.6, 4.6)
+            span = CX * 2 - 0.3 - layer * 0.5
+            for i in range(n):
+                r = rnd.uniform(0.12, 0.17)
+                x = -span / 2 + span * (i + 0.5) / n + rnd.uniform(-0.03, 0.03)
+                yy = y + rnd.uniform(-0.15, 0.15)
+                o.append(rs.revolve([(0, 0), (r, 0), (r * 0.97, Lg), (0, Lg)], "Y", (x, yy, z + r), 10, "m_bark", "log", "load"))
+                for yend in (yy - 0.004, yy + Lg + 0.004):
+                    o.append(rs.revolve([(0, -0.003), (r * 0.95, -0.003), (r * 0.95, 0.003), (0, 0.003)], "Y", (x, yend, z + r), 10, "m_load_wood_end", "log_end", "load"))
+            y += Lg + rnd.uniform(0.05, 0.25)
+    for yb in np.arange(HOLD[0] + 2.0, HOLD[1] - 1.0, 4.4):     # the chains over the pile
+        o.append(rs.tube([(-CX, yb, zc), (-CX + 0.5, yb, zc + 0.75), (CX - 0.5, yb, zc + 0.75), (CX, yb, zc)], 0.015, sk.IRON, 4, name="chain", part="load"))
+    return o
+
+
+def planks(H, seed=5):
+    """Sawn timber in strapped bundles, two tiers, the top tier a little over the coamings."""
+    import random
+    rnd = random.Random(seed)
+    o = []
+    zc = float(H.sheer(0.0)) + 0.62
+    o.append(sk.slab(lambda x, y: zc - 0.6, -CX + 0.02, CX - 0.02, HOLD[0] + 0.05, HOLD[1] - 0.05, 4, 12, 0.3, "m_load_planks", "plank_fill", "load"))
+    y = HOLD[0] + 0.1
+    while y < HOLD[1] - 3.0:
+        Lb = rnd.uniform(4.2, 5.4)
+        for tier, z in enumerate((zc - 0.6, zc + 0.15)):
+            for i, (x0, x1) in enumerate(((-CX + 0.04, -0.03), (0.03, CX - 0.04))):
+                if tier == 1 and rnd.random() < 0.18:
+                    continue
+                h = rnd.uniform(0.62, 0.74)
+                b = sk.box(x0, x1, y, y + Lb, z, z + h, "m_load_planks", 0.01, "bundle", "load", grid=0.6)
+                rs.set_tone(b, rnd.uniform(0.0, 0.12))
+                o.append(b)
+                for yb in (y + 0.6, y + Lb - 0.6):
+                    o.append(sk.box(x0 - 0.005, x1 + 0.005, yb, yb + 0.04, z - 0.005, z + h + 0.006, "m_ship_black", 0.002, "strap", "load", grid=0))
+        y += Lb + rnd.uniform(0.08, 0.3)
+    return o
+
+
+def covers(H):
+    """The hatches closed over the hold (every load not shown open): tarpaulined boards on a ridge (1905) or sliding steel covers (1965)."""
+    o = []
+    zm = float(H.sheer(0.0))
+    a, b = STACK[1] + 0.05, HOLD[1]
+    n = int(round((b - a) / 1.6))
+    w = (b - a) / n
+    rise_ = 0.16 if M["modern"] else 0.36
+    for k in range(n):
+        y0 = a + k * w + 0.02
+        y1 = y0 + w - 0.04
+        sl = "m_ship_hatch" if M["modern"] else "m_timber_tar_tarp"
+        cov = sk.slab(lambda x, y: zm + 0.66 + rise_ * (1 - (x / (CX + 0.08)) ** 2), -CX - 0.08, CX + 0.08, y0, y1, 10, 3, 0.03, sl, "cover", "covers", edge_slot=sl)
+        rs.set_tone(cov, (0.04, 0.0, 0.09, 0.02, 0.06)[k % 5])
+        o.append(cov)
+        if M["modern"]:
+            o.append(rs.tube([(x, (y0 + y1) / 2, zm + 0.70 + rise_ * (1 - (x / (CX + 0.08)) ** 2)) for x in np.linspace(-CX, CX, 9)], 0.014, "m_ship_white", 4,
+                             name="handle_bar", part="covers"))
+        else:   # battens and the ridge pole over the tarpaulin
+            o.append(rs.tube([(x, y1 - 0.02, zm + 0.70 + rise_ * (1 - (x / (CX + 0.08)) ** 2)) for x in np.linspace(-CX - 0.05, CX + 0.05, 9)], 0.02, "m_timber_tar", 4,
+                             name="batten", part="covers"))
+    if not M["modern"]:
+        o.append(rs.tube([(0.0, a, zm + 0.66 + rise_ + 0.05), (0.0, b, zm + 0.66 + rise_ + 0.05)], 0.05, VARN, 8, name="ridge", part="covers"))
+    return o
+
+
+def tank_deck(H):
+    """A tank barge's deck in place of the hold: the low expansion trunk over the tanks with its domes and ullage lids,
+    the cargo lines and the manifold amidships with its valves, vent posts, and the raised catwalk from the foredeck to the
+    deckhouse with its rails (the crew's dry way over a deck that may be awash)."""
+    o = []
+    zm = float(H.sheer(0.0))
+    a, b = HOLD[0] + 0.2, HOLD[1] - 0.2
+    tw = 1.65                                         # the trunk's half-width
+    zt = zm + 0.06 + 0.5
+    o.append(sk.box(-tw, tw, a, b, zm - 0.04, zt, "m_hull_paint", 0.03, "trunk", "tank", grid=1.2))
+    o.append(sk.box(-tw - 0.03, tw + 0.03, a - 0.03, b + 0.03, zt, zt + 0.04, M["deck"], 0.01, "trunk_top", "tank", grid=1.2))
+    pipe = "m_ship_yellow" if M["modern"] else "m_ship_black"
+    domes = np.linspace(a + 1.6, b - 1.6, 5)
+    for k, y in enumerate(domes):
+        r = 0.55 if M["modern"] else 0.62
+        h = 0.55 if M["modern"] else 0.75
+        o.append(rs.revolve([(0, 0), (r, 0), (r, h), (r + 0.05, h), (r + 0.05, h + 0.06), (r * 0.6, h + 0.12), (0, h + 0.13)], "Z", (0.0, y, zt + 0.02), 24,
+                            "m_ship_cream" if M["modern"] else "m_hull_paint", "dome", "tank"))
+        for sx in (-1.0, 1.0):     # ullage lids, small round hatches either side
+            o.append(rs.revolve([(0, 0), (0.22, 0), (0.22, 0.12), (0.18, 0.16), (0, 0.17)], "Z", (sx * 1.05, y + 0.9, zt + 0.02), 14, "m_ship_black", "ullage", "tank"))
+        if k % 2 == 0:              # vent posts with their flame screens
+            o.append(rs.revolve([(0, 0), (0.06, 0), (0.06, 1.6), (0.12, 1.65), (0.12, 1.85), (0, 1.9)], "Z", (-1.3, y - 0.7, zt), 10, "m_ship_red", "vent", "tank"))
+    for xp in (-0.45, 0.45):      # the cargo lines along the trunk
+        o.append(rs.tube([(xp, a + 0.3, zt + 0.16), (xp, b - 0.3, zt + 0.16)], 0.075, pipe, 10, name="cargo_line", part="tank"))
+        for y in np.arange(a + 0.6, b - 0.3, 2.4):
+            o.append(sk.box(xp - 0.1, xp + 0.1, y - 0.04, y + 0.04, zt + 0.02, zt + 0.1, "m_ship_black", 0.005, "pipe_shoe", "tank", grid=0))
+    ym = (a + b) / 2 + 1.0         # the manifold: the lines cross to both sides, a valve wheel at each end
+    for side in (1, -1):
+        o.append(rs.tube([(0.0, ym, zt + 0.16), (side * 1.6, ym, zt + 0.16), (side * 2.2, ym, zm + 0.5)], 0.075, pipe, 10, name="manifold", part="tank", fillet=0.2))
+        o.append(rs.revolve([(0.0, -0.02), (0.18, -0.02), (0.18, 0.02), (0.0, 0.02)], "Y", (side * 1.25, ym, zt + 0.42), 16, "m_ship_red", "valve_wheel", "tank"))
+        o.append(rs.tube([(side * 1.25, ym, zt + 0.16), (side * 1.25, ym, zt + 0.42)], 0.03, pipe, 6, name="valve_spindle", part="tank"))
+    # the catwalk: grating on posts down the centre line, a rail each side
+    zc = zt + 1.15
+    ya, yb = HOLD[0] - 1.0, HOUSE[0] - 0.05
+    o.append(sk.box(-0.38, 0.38, ya, yb, zc - 0.05, zc, "m_ship_grey", 0.005, "catwalk", "catwalk", grid=0.8))
+    for y in np.arange(ya + 0.3, yb, 2.5):
+        zbase = zt if a < y < b else zm
+        o.append(rs.tube([(0.0, y, zbase), (0.0, y, zc - 0.05)], 0.05, "m_ship_white", 8, name="catwalk_post", part="catwalk"))
+    for side in (1, -1):
+        o += sk.rail([(side * 0.36, ya, zc), (side * 0.36, yb, zc)], h=0.9, posts=1.25, slot="m_ship_white", rows=2, name="catwalk_rail")
+    # a red day-signal pole on the foredeck (dangerous cargo)
+    return o
+
+
+LOADS = [  # (suffix, cargo ids, builder, fill)
+    ("coal", ["coal"], lambda H: [heap(H, "m_coal", 1.3, float(H.sheer(0.0)) + 1.35, "coal")], True),
+    ("ore", ["iron_ore"], lambda H: [heap(H, "m_load_ore", 2.1, float(H.sheer(0.0)) + 0.95, "ore", cones=6, slope=0.72, amp=0.045)], True),
+    ("logs", ["wood", "pulp"], logs, False),
+    ("planks", ["planks"], planks, False),
+    ("covers", ["*"], covers, False),
+]
+
+
+def cargo_parts(H):
+    parts, entries = {}, []
+    for suf, ids, fn, fill in LOADS:
+        mid = f"{VID}_{suf}"
+        ob = sk.part_mesh([p for p in fn(H) if p is not None], mid)
+        e = {"mesh": mid, "kind": "cargo", "at": [0.0, 0.0, 0.0], "cargo": ids}
+        if fill:
+            rs.move(ob, 0.0, 0.0, -Z_FLOOR)        # its origin on the hold floor, so the engine can scale it by the load
+            e["at"] = [0.0, 0.0, Z_FLOOR]
+            e["fill"] = "scale_z"
+        parts[mid] = ob
+        entries.append(e)
+    return parts, entries
+
+
 VARIANTS = {
-    "ship_motorbarge_1905_a": dict(modern=False, era=1905, era_to=1965, speed=14, cap=350, paint="#24392c", age=0.65,
+    "ship_motorbarge_1905_tank_a": dict(modern=False, tank=True, deck="m_ship_green", era=1910, era_to=1965, speed=14, cap=330, paint="#3a2a24", age=0.7,
+                                        notes="Riveted tank barge of about 1915 for oil and fuel (the 1905 motor barge's hull with a tank deck): expansion trunk, domes, "
+                                              "cargo lines and manifold, a raised catwalk. Diesel exhaust at exhaust_main."),
+    "ship_motorbarge_1965_tank_a": dict(modern=True, tank=True, deck="m_ship_deck", era=1965, era_to=2050, speed=16, cap=380, paint="#2a2d33", age=0.5,
+                                        notes="Welded tank barge of about 1968 for oil and fuel: trunk deck with cream domes, yellow cargo lines, manifold amidships, "
+                                              "raised catwalk; the wheelhouse on its column. Diesel exhaust at exhaust_main."),
+    "ship_motorbarge_1905_a": dict(modern=False, deck="m_ship_green", era=1905, era_to=1965, speed=14, cap=350, paint="#24392c", age=0.65,
                                    notes="Riveted motor barge of about 1910, a family aboard. Diesel (hot-bulb) exhaust at exhaust_main: a thin grey-blue puff."),
-    "ship_motorbarge_1965_a": dict(modern=True, era=1965, era_to=2050, speed=16, cap=400, paint="#1f2b3a", age=0.5,
+    "ship_motorbarge_1965_a": dict(modern=True, deck="m_ship_deck", era=1965, era_to=2050, speed=16, cap=400, paint="#1f2b3a", age=0.5,
                                    notes="Welded motor barge of about 1968 (the same 38.5 x 5.05 m, so it fits the 6 m locks), a family aboard: the wheelhouse on its hydraulic "
                                          "column, radar, two exhausts. Anchor `car`: stand the skipper's car (car_1965_a or later) on the aft deck there, facing +X, "
                                          "when the engine likes; diesel exhaust at exhaust_main."),
@@ -191,6 +371,8 @@ def build(args):
         v = VARIANTS[vid]
         VID = vid
         M["modern"] = v["modern"]
+        M["deck"] = v["deck"]
+        M["tank"] = v.get("tank", False)
         build_one(args, v)
 
 
@@ -203,16 +385,19 @@ def build_one(args, v):
     sy = WH[1] + 1.0
     anchors = {"bow": [0.0, -19.2, 0.0], "stern": [0.0, 19.2, 0.0], "exhaust_main": [-0.9, sy, zh + 1.31 + (2.25 if v["modern"] else 2.6)], "prop_main": [0.0, 18.3, -1.5],
                "light_mast": [0.0, -15.4, float(H.sheer(-15.4)) + 7.4], "light_port": [1.2, WH[0] + 0.3, zh + 3.4], "light_starboard": [-1.2, WH[0] + 0.3, zh + 3.4],
-               "helm": [0.0, WH[0] + 0.8, zh + 2.6], "door": [-2.1, HOUSE[0] + 1.0, zh]}
+               "helm": [0.0, WH[0] + 0.8, zh + (2.21 if v["modern"] else 1.31)], "door": [-2.1, HOUSE[0] + 1.0, zh]}
     if v["modern"]:
         anchors["car"] = [0.0, 18.0, float(H.sheer(18.0)) + 0.02]
     info = dict(length=38.5, beam=5.05, draught=2.4, draught_empty=0.8, freeboard=0.62, max_speed_kmh=v["speed"], era=v["era"], era_to=v["era_to"], capacity_t=v["cap"],
-                cargo=["coal", "grain", "goods", "stone", "steel", "wood", "paper"], waters=["canal", "river"], paint_default=v["paint"])
+                cargo=["coal", "iron_ore", "grain", "flour", "goods", "steel", "wood", "pulp", "planks", "paper", "oil", "fuel"], waters=["canal", "river"], paint_default=v["paint"])
     if args.get("local") or sk.LOCAL:
         sk.local_shot(VID, [body], views=str(args.get("views", "q,side,front,top")).split(","))
         return
     rust_k = 0.6 if v["modern"] else 1.0
-    return sk.export(VID, body, {}, [], anchors, info, v["notes"], age=v["age"], mask_size=2048,
+    parts, entries = ({}, []) if M["tank"] else cargo_parts(H)
+    if M["tank"]:
+        info["cargo"] = ["oil", "fuel"]
+    return sk.export(VID, body, parts, entries, anchors, info, v["notes"], age=v["age"], mask_size=2048,
                      marks=sk.hull_story(H, rust_sources=[(-18.3, 0.9, 1, 1.0), (-18.3, 0.9, -1, 1.0)] + [(y, 0.5, s, 0.6) for y in np.arange(-15.0, 16.0, 3.7) for s in (1, -1)],
                                          scuffs=[(-17.0, 17.0, -0.1, 0.65)], strength=rust_k), dry=bool(args.get("noexport")))
 

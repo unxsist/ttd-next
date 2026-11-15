@@ -34,8 +34,52 @@ def clip(name, n, make, loop=True, stride=None, face=False, slide=True, before=N
     return dict(name=name, n=n, make=make, loop=loop, stride=stride, face=face, slide=slide, before=before, dense=dense, more=more)
 
 
+def vat_lods(ob, aid, out_dir, lods):
+    """Smaller meshes of an animated figure for the distance (perf-gpu, 2026-11-15: a person is about 11 px tall at the default camera).
+    Each is the finished game mesh decimated, its `vat` layer pointing at the columns of the full mesh (the nearest vertex of the rest pose),
+    so it plays the same textures; its first UV layer is the full mesh's, so it uses the same material and texture.
+    Writes <id>_lod<n>.glb (no images: the importer gives it LOD0's material). Returns the sidecar entries."""
+    from lib import export as lexport
+    from lib import sdf as lsdf
+    me = ob.data
+    full = shapes.verts_of(ob).astype(np.float64)
+    nv = len(full)
+    entries = []
+    for n_, (tris, screen) in enumerate(lods, 1):
+        d = shapes.duplicate(ob, f"{aid}_lod{n_}")
+        if "vat" in d.data.uv_layers:
+            d.data.uv_layers.remove(d.data.uv_layers["vat"])
+        lsdf.decimate(d, tris)
+        V = shapes.verts_of(d).astype(np.float64)
+        near = np.empty(len(V), np.int64)
+        for i0 in range(0, len(V), 256):
+            dd = ((V[i0:i0 + 256, None, :] - full[None, :, :]) ** 2).sum(-1)
+            near[i0:i0 + 256] = dd.argmin(1)
+        dm = d.data
+        li = np.empty(len(dm.loops), np.int32)
+        dm.loops.foreach_get("vertex_index", li)
+        first = dm.uv_layers.active
+        layer = dm.uv_layers.new(name="vat", do_init=False)
+        uvd = np.stack([(near[li] + 0.5) / nv, np.full(len(li), 0.5)], 1).astype(np.float32)
+        layer.data.foreach_set("uv", uvd.ravel()) if not hasattr(layer, "uv") else layer.uv.foreach_set("vector", uvd.ravel())
+        if first is not None:
+            dm.uv_layers.active = first
+            first.active_render = True
+        dm.update()
+        name = f"{aid}_lod{n_}.glb"
+        lexport.export_glb([d], os.path.join(out_dir, name), images="NONE")
+        t = shapes.tri_count(d)
+        entries.append({"mesh": name, "tris": int(t), "screen_size": screen})
+        print(f"LIFE lod {aid} lod{n_}: {t} tris, {len(V)} verts", flush=True)
+        shapes.remove(d)
+    return entries
+
+
+LODS = ((520, 0.04), (150, 0.012))     # (triangles, the screen size below which it is drawn)
+
+
 def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", extra=None, pinned=(), smooth=4, category="life", tex=512,
-            wash=0.28, weather=0.6, foot="none", sole_h=0.045, soft_floor=0.008, after=None, shape=None, keep=(), cage=None):
+            wash=0.28, weather=0.6, foot="none", sole_h=0.045, soft_floor=0.008, after=None, shape=None, keep=(), cage=None, lods=None):
     """Finishes one animated asset: game mesh, textures, skin weights, every clip baked to the vertex textures, the export with its vat block.
       F       the field the figure was sculpted from (parts tagged with bones)
       R       the rig: R.solve(pose) -> bone transforms, R.reach_err
@@ -99,6 +143,8 @@ def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", 
             kept.append((c["name"], P, c["face"], c.get("dense", False)))
             print(f"LIFE clip {aid} {c['name']}: {len(P)} frames, stride {st}, slide {entry.get('foot_slide_cm_per_frame')}, overreach {R.reach_err:.4f}")
         block = rig.write_vat(ob, out, os.path.join(wb.export_dir(), category), aid)
+        if lods and category == "life":
+            block["lods"] = vat_lods(ob, aid, os.path.join(wb.export_dir(), category), lods)
         if "turn" in C.ARGS:            # the rest mesh turned round in ten steps: for judging a sculpt from every side
             rest = np.asarray(kept[0][1][0], np.float64)
             kept.append(("turn", np.stack([rest @ rig.rz(36.0 * i).T for i in range(10)]).astype(np.float32), False, False))
@@ -147,7 +193,8 @@ def build(spec):
         return P
     return animate(aid, high, info["field"], H, figure.HUMAN_BONES + extra_bones, spec["clips"], ("foot_l", "foot_r"), tris=spec.get("tris", 2900), k=H.k,
                    extra=extra, pinned=extra_bones, smooth=spec.get("smooth", 4), wash=spec.get("wash", 0.28), weather=spec.get("weather", 0.6),
-                   notes=spec.get("notes", ""), shape=shape, after=spec.get("after"), keep=spec.get("keep", ("head", "hand_l", "hand_r")), cage=0.03)
+                   notes=spec.get("notes", ""), shape=shape, after=spec.get("after"), keep=spec.get("keep", ("head", "hand_l", "hand_r")), cage=0.03,
+                   lods=spec.get("lods"))
 
 
 def strips(ids, per_row=10, spacing=0.95, rows=5.0, side=False, tall=1.8, far=True, portrait=False):
@@ -340,6 +387,9 @@ CAST = [
                "under it. The .glb is frame 0 of `work_fish`; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
          clips=[clip("work_fish", 300, lambda H, st: m2.fish(H, 300, seed=85))]),
 ]
+
+
+OLD_CAST = {spec["id"]: spec for spec in CAST}
 
 
 def main():

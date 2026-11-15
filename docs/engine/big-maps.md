@@ -149,7 +149,18 @@ world of the core's `Sim::new_world` (no objects): 4.3 GB / 5.7 GB, the size-bou
 drawn at all: from above the region read as a green quilt. `AWbWoods` grows the type's own tree art for them in 128 m
 chunks within `woods.range_m` (2,500 m) of the camera, `woods.trees_per_tile` (1.4) at full density, and the ground
 material draws the forest floor as canopy from `ground.canopy_from_mpp` (0.25 m a pixel, about 1.8 km from the camera)
-outward. To be judged from frames later.
+outward. Seen on the region (`docs/review/big-maps/32km_woods_near.jpg`, `_mid`, `_far`, `32km_region.jpg`):
+a full wood near, the canopy reading as woods from 9 and 20 km up. Not good enough yet: at 3.2 km the grown trees
+still end in a chunk-shaped edge against the canopy (since fixed in code, not yet seen: chunks are grown again thinner
+as the camera moves away). Frame rate with the woods: 77 fps at 3.2 km, 78 from 20 km up.
+
+**Air from far up.** v0.4's region from altitude was grey haze (the sky's aerial perspective over 15 to 20 km of air).
+Past `atmo.aerial_ref_m` (3 km) from the subject the air now counts as if 3 km (never less than `atmo.aerial_min`, 0.12),
+and the game view's own haze thins with it; the classic view is unchanged. `docs/review/big-maps/32km_region_20km_up_before_after.jpg`.
+
+**Autosave.** On a 32 km map `save_state` was 7.9 s on the game thread every three game months. The bridge now takes
+core 5's `Sim::capture()` on the game thread and encodes and writes on a worker (`FWbSimBridge::SaveInBackground`, for
+autosaves; a player's save stays immediate). Compiled, not yet run.
 
 ## 4. Not done, and what is next
 
@@ -169,6 +180,11 @@ outward. To be judged from frames later.
   RAM and video memory at Ultra. The answer is the terrain's: objects in region chunks round the camera (core 5 offers a
   spatial `objects_in_chunk`), far regions as merged impostors, small things (hedges, props) out of ray tracing.
 - The walking grid's rebuild when the ground window moves is 50 to 65 ms on the game thread (once per ~800 m of panning).
+- **A levelled industry site** shows a neat two-step kerb at its footprint's edge (v0.4's refinery), like a model's
+  base board: the site is held on the tile plane and the land's flat shoulder (`land.flat_shoulder_m`, 6 m) cannot
+  bridge a step of a level or two. It should blend into the land with a soft bank (Earthworks' 1 in 1.5 for track is
+  the model): next for the terrain.
+- **Objects by region** (core 5's `present::ObjectChunks`) and far-town impostors (`present::town_footprints`).
 - Kind map past 8 km at 4 m: 660 MB of video memory at 32 km (two textures); a near window at 2 m and a far map at 8 m
   would halve it.
 

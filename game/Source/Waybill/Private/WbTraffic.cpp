@@ -869,7 +869,10 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 				if (Delta.SizeSquared() < 9.0) { Shift = FVector(Delta.X, Delta.Y, 0.0); }   // a lane's width at most: a stale place is ignored
 			}
 		}
-		const auto Ground = [Terrain](const FVector& Q) { return Terrain ? Terrain->HeightAt(Q.X, Q.Y) : Q.Z; };
+		// On the drawn land, except where the core has it well above the land (a bridge's deck): then the core's own height.
+		const double CoreZ = Car.Pos.Z;
+		const bool bDeck = Terrain && CoreZ - Terrain->HeightAt(Car.Pos.X, Car.Pos.Y) > 1.0;
+		const auto Ground = [Terrain, bDeck, CoreZ](const FVector& Q) { return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) : CoreZ; };
 		const FVector P = Car.Pos + Shift;
 		FVector F = FVector(Car.Forward.X, Car.Forward.Y, 0.0).GetSafeNormal();
 		if (F.IsNearlyZero()) { F = FVector(0, 1, 0); }

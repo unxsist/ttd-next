@@ -1199,6 +1199,20 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 					I.Bearing = 180.0 - 90.0 * double(Part.rot & 3);
 					I.Asset = bLate ? FName(TEXT("quay_concrete_1950_a")) : FName(TEXT("quay_stone_1850_a"));
 					Placed.Add(I);
+					// The quay's clutter: a few barrels or crates on some tiles, each turned and set its own way (never the same spot twice).
+					{
+						const uint32 H = HashCombine(GetTypeHash(Part.x0 + dx), GetTypeHash(Part.y0 + dy * 7919));
+						if (H % 3 != 0)
+						{
+							const double Yaw = FMath::DegreesToRadians(180.0 - I.Bearing);
+							const double LX = (double((H >> 4) % 100) / 100.0 - 0.5) * 5.0, LY = 0.8 + double((H >> 12) % 100) / 100.0 * 2.2;   // behind the edge, on the quay
+							FWbPlaced::FItem Clutter = I;
+							Clutter.Asset = (H >> 20) & 1 ? FName(TEXT("prop_quay_barrels_a")) : FName(TEXT("prop_quay_crates_a"));
+							Clutter.Pos = I.Pos + FVector(LX * FMath::Cos(Yaw) - LY * FMath::Sin(Yaw), LX * FMath::Sin(Yaw) + LY * FMath::Cos(Yaw), 0.0);
+							Clutter.Bearing = I.Bearing + double((H >> 8) % 360);
+							Placed.Add(Clutter);
+						}
+					}
 					if (dx + dy == 0 || ((dx + dy) % 3) == 2)
 					{
 						if (const FWbAssetInfo* Q = FWbAssets::Get().Find(I.Asset))
@@ -1273,7 +1287,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			const double X = D.x * 8.0 + 4.0, Y = D.y * 8.0 + 4.0;
 			I.Pos = FVector(X, Y, GroundAt(X, Y));
 			I.Bearing = 180.0 - 90.0 * double(D.entry & 3);
-			I.Asset = TEXT("boatyard_a");
+			I.Asset = Snap.year >= 1950 ? FName(TEXT("boatyard_1960_a")) : FName(TEXT("boatyard_a"));
 			Placed.Add(I);
 			continue;
 		}

@@ -436,7 +436,13 @@ def collect_parts(sidecars):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args = []
+    for a in sys.argv[1:]:
+        if a.startswith("@") and os.path.exists(a[1:]):      # @file: ids or prefixes, one per line (long batches)
+            with open(a[1:], encoding="utf-8") as f:
+                args += [x.strip() for x in f if x.strip()]
+        elif not a.startswith("--"):
+            args.append(a)
     force = "--force" in sys.argv
     rematerial = "--rematerial" in sys.argv
     t0 = time.time()

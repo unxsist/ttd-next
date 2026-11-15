@@ -4395,6 +4395,7 @@ vehicle loco_passenger_1865_a
   name "Plover class 2-4-0"
   duty mixed
   maker "Ashby & Kell"
+  successor loco_mixed_1906_a
   tender tender_1865_a
   role loco
   length 8700
@@ -4420,6 +4421,7 @@ vehicle loco_goods_1880_a
   name "Dotterel class 0-6-0 goods"
   duty freight
   maker "Calderbank Foundry"
+  successor loco_heavy_1911_a
   tender tender_early_a
   role loco
   length 8400
@@ -4438,6 +4440,97 @@ vehicle loco_goods_1880_a
   years 1878 1930
   life 40
   reliability 930
+  traction steam
+end
+
+vehicle tender_large_a
+  name "Osprey large tender"
+  duty tender
+  maker "Northgate Works"
+  role tender
+  length 7400
+  axle 1250 625
+  axle 3450 625
+  axle 5650 625
+  guide 1250 5650
+  mass 46000
+  brake 800
+  price 2000
+  running_cost 120
+  stays_with_engine
+  years 1906 1965
+  life 40
+end
+
+vehicle loco_mixed_1906_a
+  name "Osprey class 4-6-0"
+  duty mixed
+  maker "Northgate Works"
+  tender tender_large_a
+  role loco
+  length 11800
+  bogie 2000 480 -1050 1050
+  axle 4150 915 driver
+  axle 6250 915 driver
+  axle 8350 915 driver
+  guide 2000 6250
+  mass 70000
+  power 900000
+  tractive 110000
+  max_speed 29167
+  brake 800
+  price 11000
+  running_cost 1700
+  cab front
+  years 1906 1960
+  life 40
+  reliability 920
+  traction steam
+end
+
+vehicle tender_large_b
+  name "Bittern large tender"
+  duty tender
+  maker "Calderbank Foundry"
+  role tender
+  length 7400
+  axle 1250 625
+  axle 3450 625
+  axle 5650 625
+  guide 1250 5650
+  mass 48000
+  brake 800
+  price 2000
+  running_cost 120
+  stays_with_engine
+  years 1911 1965
+  life 40
+end
+
+vehicle loco_heavy_1911_a
+  name "Bittern class 2-8-0"
+  duty freight
+  maker "Calderbank Foundry"
+  tender tender_large_b
+  role loco
+  length 12100
+  bogie 1550 480 0
+  axle 3450 710 driver
+  axle 5100 710 driver
+  axle 6750 710 driver
+  axle 8400 710 driver
+  guide 1550 5925
+  mass 72000
+  power 1000000
+  tractive 160000
+  max_speed 19444
+  brake 800
+  price 12500
+  running_cost 1900
+  cab front
+  years 1911 1965
+  life 40
+  reliability 920
   traction steam
 end
 

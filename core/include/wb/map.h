@@ -297,7 +297,7 @@ public:
 
     std::string name;
     WorldId world = kHomeWorld; // which world this map is
-    Pool<MapObject> objects;
+    CowPool<MapObject> objects; // chunks shared between copies until written (wb/pool.h)
     Backdrop backdrop;
     // Big curves (docs/core/api.md 8.1), and what each is on the map (rebuild_curves() after a change).
     std::vector<TrackCurve> curves;

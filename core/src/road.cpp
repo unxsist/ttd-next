@@ -516,19 +516,59 @@ struct TileChange {
     Tile after;
 };
 
+// Hedges, walls, gates and props lying within `margin` mm of a tile built on go too (an edge object sits
+// on a tile's boundary, often counted to the neighbour), so nothing runs across a road or a yard.
+void clear_margin(World& w, const std::vector<u32>& tiles, i32 margin, UndoRecord& rec) {
+    if (tiles.empty()) return;
+    Map& m = w.map;
+    std::vector<u32> sorted = tiles;
+    std::sort(sorted.begin(), sorted.end());
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const ObjectType& type = w.content->objects[o.type];
+        if ((type.flags & (kObjBlocks | kObjOnWater)) != 0) continue;
+        bool close_by = false;
+        for (i32 dy = -1; dy <= 1 && !close_by; ++dy)
+            for (i32 dx = -1; dx <= 1 && !close_by; ++dx) {
+                const i32 tx = (o.x_mm + dx * margin) / kTileMm, ty = (o.y_mm + dy * margin) / kTileMm;
+                close_by = m.has_tile(tx, ty) && std::binary_search(sorted.begin(), sorted.end(), m.tile_index(tx, ty));
+            }
+        if (!close_by) continue;
+        UndoObject gone;
+        gone.id = m.objects.id_at(i);
+        gone.object = o;
+        rec.objects.push_back(gone);
+        m.objects.destroy(m.objects.id_at(i));
+    }
+}
+
 void apply_changes(World& w, const std::vector<TileChange>& ch, const Command& c, i64 cost, bool clear, u32 made_station, u32 made_depot) {
     UndoRecord rec;
     std::vector<u32> cleared;
+    std::vector<u32> yards;
     for (const TileChange& tc : ch) {
         UndoTile ut;
         ut.index = tc.index;
         ut.before = w.map.tile_at(tc.index);
-        if (clear && ut.before.road == 0) cleared.push_back(tc.index);
-        w.map.tile_at(tc.index) = tc.after;
-        ut.after = tc.after;
+        Tile after = tc.after;
+        if (clear && ut.before.road == 0) {
+            cleared.push_back(tc.index);
+            // No crop under a road or a yard: grass under a road (its verges), gravel in a bay's or depot's yard.
+            const u8 g = after.ground;
+            if (g >= static_cast<u8>(Ground::FieldCereal) && g <= static_cast<u8>(Ground::FieldPloughed))
+                after.ground = static_cast<u8>(after.road != 0 ? Ground::Grass : Ground::Gravel);
+            if (after.road == 0) yards.push_back(tc.index);
+        }
+        w.map.tile_at(tc.index) = after;
+        ut.after = after;
         rec.tiles.push_back(ut);
     }
-    if (clear) build_clear_loose(w, cleared, &rec);
+    if (clear) {
+        build_clear_loose(w, cleared, &rec);
+        clear_margin(w, cleared, 1000, rec);          // a road: what lies on its tiles' edges
+        clear_margin(w, yards, kTileMm, rec);         // a bay or a depot: a tile round its yard
+    }
     for (UndoTile& ut : rec.tiles) ut.after = w.map.tile_at(ut.index);
     rec.station = made_station;
     rec.depot = made_depot;
@@ -626,6 +666,20 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         pi.piece = adds != 0 ? adds : it.arms;
         pi.level = static_cast<i8>(m.tile_low(it.x, it.y));
         if (adds == 0) {
+            // A better road over one that is there: its class raised (lanes and streets to a main road), for the difference.
+            if (cls > road_class(t.road) && (t.flags & kTileRoadDeck) == 0) {
+                const i64 diff = arm_count(has) * (kPriceArm[cls] - kPriceArm[road_class(t.road)]);
+                pi.cost = static_cast<i32>(scaled(w, diff));
+                pi.piece = has;
+                plan.items.push_back(pi);
+                plan.cost_track += pi.cost;
+                TileChange tc;
+                tc.index = m.tile_index(it.x, it.y);
+                tc.after = t;
+                tc.after.road = make_road(cls, has, max_of<u8>(road_surface(t.road), surface));
+                ch.push_back(tc);
+                continue;
+            }
             pi.action = PlanAction::Keep;
             plan.items.push_back(pi);
             continue;

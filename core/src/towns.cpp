@@ -1533,18 +1533,51 @@ void pave_roads(World& w, u32 slot) {
     towns_changed(w, 0, 0, -1, -1, kNoId, kNoId); // surfaces: no picture shows them
 }
 
+// The lowest road surface of each class in tile chunk ci, kept until the chunk is written.
+const u8* road_lowest(World& w, i32 cx, i32 cy) {
+    const Map& m = w.map;
+    World::RoadSurfaceCache& rc = w.road_surface_cache;
+    const std::size_t nchunks = static_cast<std::size_t>(m.chunks_x()) * static_cast<std::size_t>(m.chunks_y());
+    if (rc.version.size() != nchunks) {
+        rc.version.assign(nchunks, 0);
+        rc.lowest.assign(nchunks * 8, 0xFF);
+    }
+    const std::size_t ci = static_cast<std::size_t>(cy) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(cx);
+    u8* lowest = &rc.lowest[ci * 8];
+    if (rc.version[ci] != m.chunk_version(cx, cy) + 1) {
+        for (int k = 0; k < 8; ++k) lowest[k] = 0xFF;
+        const i32 x1 = min_of(m.width(), (cx + 1) * kMapChunk), y1 = min_of(m.height(), (cy + 1) * kMapChunk);
+        for (i32 y = cy * kMapChunk; y < y1; ++y)
+            for (i32 x = cx * kMapChunk; x < x1; ++x) {
+                const u16 road = m.tile(x, y).road;
+                if (road != 0) lowest[road_class(road)] = min_of(lowest[road_class(road)], road_surface(road));
+            }
+        rc.version[ci] = m.chunk_version(cx, cy) + 1;
+    }
+    return lowest;
+}
+
 // Once a year: the roads out in the country, all at once (nobody watches them change).
 void pave_country(World& w) {
     const Map& m = w.map; // read through a const map: only the tiles paved are written (and their chunks copied)
     u8 want[8];
     for (u8 c = 0; c < 8; ++c) want[c] = era_surface(w, c, false);
     bool changed = false;
-    for (i32 y = 0; y < m.height(); ++y)
-        for (i32 x = 0; x < m.width(); ++x) {
-            const u16 road = m.tile(x, y).road;
-            if (road == 0 || road_surface(road) >= want[road_class(road)]) continue;
-            w.map.tile(x, y).road = make_road(road_class(road), road_edges(road), want[road_class(road)]);
-            changed = true;
+    // By tile chunk (road_lowest): a year's end reads only chunks that may need paving (docs/core/api.md 21.5).
+    for (i32 cy = 0; cy < m.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < m.chunks_x(); ++cx) {
+            const u8* lowest = road_lowest(w, cx, cy);
+            const i32 x1 = min_of(m.width(), (cx + 1) * kMapChunk), y1 = min_of(m.height(), (cy + 1) * kMapChunk);
+            bool due = false;
+            for (int k = 0; k < 8 && !due; ++k) due = lowest[k] != 0xFF && lowest[k] < want[k];
+            if (!due) continue;
+            for (i32 y = cy * kMapChunk; y < y1; ++y)
+                for (i32 x = cx * kMapChunk; x < x1; ++x) {
+                    const u16 road = m.tile(x, y).road;
+                    if (road == 0 || road_surface(road) >= want[road_class(road)]) continue;
+                    w.map.tile(x, y).road = make_road(road_class(road), road_edges(road), want[road_class(road)]);
+                    changed = true;
+                }
         }
     if (changed) towns_changed(w, 0, 0, -1, -1, kNoId, kNoId);
 }
@@ -1647,6 +1680,11 @@ u32 town_yards_settle(World& w) {
 }
 void town_yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1) {
     towns_impl::yards_in(w, x0 - towns_impl::kYardReach, y0 - towns_impl::kYardReach, x1 + towns_impl::kYardReach, y1 + towns_impl::kYardReach, false);
+}
+
+void towns_warm_caches(World& w) {
+    for (i32 cy = 0; cy < w.map.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < w.map.chunks_x(); ++cx) towns_impl::road_lowest(w, cx, cy);
 }
 
 void towns_step(World& w) {

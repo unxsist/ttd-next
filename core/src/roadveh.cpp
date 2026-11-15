@@ -587,9 +587,8 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
         if (d == nullptr) return;
         u32 front = 0;
         if (!neighbour(w.map, d->tile, d->entry, front)) return;
-        // The door is clear when nobody is on the tile in front of it, and nobody else is coming out.
+        // Nobody else is coming out of this door.
         bool busy = false;
-        for (const Occ& o : occ) busy = busy || (o.key >> 3) == front;
         for (u32 i = 0; i < w.road_vehicles.slot_count() && !busy; ++i) {
             if (i == slot || !w.road_vehicles.alive_at(i)) continue;
             const RoadVehicle& o = w.road_vehicles.at(i);
@@ -607,6 +606,20 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
         v.speed_q = 0;
         if (!plan_ahead(w, slot)) {
             v.path.clear();
+            return;
+        }
+        // The lane it pulls into is clear, and so is the lane that runs into it there (traffic coming along).
+        if (v.path.size() > 1 && v.path[1].tile == front) {
+            const u8 out = v.path[1].exit;
+            const u64 into = lane_key(front, out, 1);
+            const u64 along = lane_key(front, static_cast<u8>((out + 2) & 3u), 0);
+            for (const Occ& o : occ) busy = busy || o.key == into || o.key == along || ((o.key >> 3) == front && ((o.key >> 1) & 3u) == d->entry);
+        }
+        if (busy) {
+            v.path.clear();
+            v.goal_idx = kNoId;
+            v.reason = WaitReason::TrackOccupied;
+            v.retry_in = 10;
             return;
         }
         v.state = RoadState::LeavingDepot;

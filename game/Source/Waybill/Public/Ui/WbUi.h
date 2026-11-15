@@ -560,6 +560,8 @@ public:
 	TFunction<void(const FString& What)> OnBuildKey;
 	double TeachSeen[10] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };   // when a kind of part first showed in this drag (the first-time pulse)
 	bool bTeachDrag = false;
+	FString TeachLine;                  // the first builds: why the tool chose a structure (the profile says it)
+	uint8 TeachKind = 0;
 	bool BuildKey(const FKey& Key);
 	void DrawToolProfile(const FWbRect& Strip);
 	FWbRect DrawLineStrip(const FWbVmTool& T, float Show);

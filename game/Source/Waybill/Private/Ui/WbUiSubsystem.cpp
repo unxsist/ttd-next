@@ -330,7 +330,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		});
 	};
 	Ui->OnGoTo = [this](const FVector2f& MapM) { GoTo(MapM); };
-	Ui->OnAction = [this](const FWbUiAction& Action, FString& OutProblem) { return HandleAction(Action, OutProblem); };
+	Ui->OnAction = [this](const FWbUiAction& Action, FString& OutProblem) { bModelDirty = true; return HandleAction(Action, OutProblem); };
 	// Quality pass: the building keys go to the world's tool (docs/ui/building.md 3.3); they work mid-drag.
 	Ui->OnBuildKey = [this](const FString& What)
 	{
@@ -341,7 +341,8 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		else if (What == TEXT("raise")) { Build->NudgeEndLevel(+1); }
 		else if (What == TEXT("lower")) { Build->NudgeEndLevel(-1); }
 		else if (What == TEXT("fix")) { WbUiApplyFix(Build); }
-		else if (What == TEXT("shape")) { WbUiToggleRoadShape(Build); }      // the road's shape (the track's is its option)
+		else if (What == TEXT("shape")) { WbUiToggleRoadShape(Build); }
+		else if (What == TEXT("cancel")) { Build->Cancel(); }      // the road's shape (the track's is its option)
 	};
 	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool == TEXT("guideway") ? FString(TEXT("track")) : Tool, Tool == TEXT("guideway") ? 4 : Option); };
 	// The player's settings (WbUiMenus.cpp): read for every world, applied at once when changed, and kept.

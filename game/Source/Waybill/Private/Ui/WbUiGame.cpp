@@ -1802,6 +1802,7 @@ void UWbUiSubsystem::UpdateThings()
 {
 	FWbUiModel& M = Ui->Model;
 	Ui->Things.Reset();
+	VehicleThingAt.Reset();
 	if (Mode == 0 || !WS) { return; }
 	// Night 3 (a region has 150 towns): the towns by id once a frame, not a search per place.
 	TMap<FString, const FWbVmTown*> TownById;
@@ -1855,7 +1856,7 @@ void UWbUiSubsystem::UpdateThings()
 		T.Anchor = V.LabelAnchor; T.MapPos = V.MapPos;
 		T.bOnDemand = true;
 		T.Alert = V.Alert; T.AlertWhy = TEXT("vehicle:") + V.Id;
-		Ui->Things.Add(T);
+		VehicleThingAt.Add(V.SimTrain, Ui->Things.Add(T));
 	}
 }
 
@@ -1931,8 +1932,82 @@ void UWbUiSubsystem::UpdateWorld()
 		}
 	}
 	ApplyClock(*S);
-	if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); }
-	UpdateThings();
+	// Quality pass (perf-cpu measured 3.6 to 4.1 ms a frame on the busy region): the model is read from the snapshot
+	// at most eight times a second, or at once after the player did something; between, only what moves (the trains'
+	// places, for their tags and pick boxes) is brought up to date. Money, loads and states do not need 60 Hz.
+	const double NowS = FPlatformTime::Seconds();
+	const bool bModelDue = Mode != 2 || bModelDirty || NowS - ModelReadAt >= 0.125 || WS->BuiltFor != LastModelPlaces;
+	if (bModelDue)
+	{
+		{ TRACE_CPUPROFILER_EVENT_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); } }
+		ModelReadAt = NowS; bModelDirty = false; LastModelPlaces = WS->BuiltFor;
+		{ TRACE_CPUPROFILER_EVENT_SCOPE(UiThings); UpdateThings(); }
+	}
+	else
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(UiMoving);
+		RefreshMoving(*S);
+	}
+}
+
+void UWbUiSubsystem::RefreshMoving(const wb::Snapshot& S)
+{
+	// The trains where the railway draws them this frame (the same reading ApplyReal makes), their pick boxes, and the
+	// anchors of their things; nothing else.
+	FWbUiModel& M = Ui->Model;
+	TMap<uint32, int32, TInlineSetAllocator<256>> TrainAt;
+	for (int32 i = 0; i < int32(S.trains.size()); ++i) { TrainAt.Add(S.trains[i].id, i); }
+	const wb::Content* Content = S.map ? S.map->content.get() : nullptr;
+	WS->TrainBoxes.Reset();
+	TMap<uint32, int32, TInlineSetAllocator<256>> VehicleOf;
+	for (int32 v = 0; v < M.Vehicles.Num(); ++v)
+	{
+		FWbVmVehicle& V = M.Vehicles[v];
+		if (V.SimTrain == 0xFFFFFFFFu || V.bInDepot) { continue; }
+		const int32* Ti = TrainAt.Find(V.SimTrain);
+		if (!Ti) { continue; }
+		VehicleOf.Add(V.SimTrain, v);
+		const wb::present::TrainView& T = S.trains[*Ti];
+		const int32 NumVehicles = int32(T.vehicles.size());
+		bool bAny = false;
+		for (int32 k = 0; k < NumVehicles; ++k)
+		{
+			FWbRailVehicleInfo Info;
+			if (!TrainVehicle(T.id, k, Info)) { break; }
+			const FVector Pos = Wb::ToUE(Info.Position);
+			const FVector Fwd = FVector(Info.Forward.X, -Info.Forward.Y, Info.Forward.Z).GetSafeNormal();
+			const FVector Up = FVector(Info.Up.X, -Info.Up.Y, Info.Up.Z).GetSafeNormal();
+			const double LengthM = Content && T.vehicles[k] < Content->vehicles.size() ? Content->vehicles[T.vehicles[k]].length_mm / 1000.0 : 12.0;
+			FWbUiPickBox B;
+			B.Thing = ThingId(TEXT("vehicle"), T.id);
+			B.C = Pos + Up * 190.0;
+			B.Ax = Fwd; B.Az = Up; B.Ay = FVector::CrossProduct(Up, Fwd).GetSafeNormal();
+			B.Half = FVector(LengthM * 50.0, 150.0, 190.0);
+			WS->TrainBoxes.Add(B);
+			if (k == 0) { V.LabelAnchor = Pos + Up * 400.0; V.MapPos = FVector2f(float(Info.Position.X), float(Info.Position.Y)); V.WorldPos = Pos; V.WorldDir = Fwd; bAny = true; }
+			if (k == FMath::Min(1, NumVehicles - 1)) { V.WorldPos = Pos; V.WorldDir = Fwd; }
+		}
+		if (!bAny && !T.path.empty())
+		{
+			double Pos[3], Dir[3];
+			if (FWbUiSimHost::TrainPoint(S, T.id, 6.0, Pos, Dir))
+			{
+				V.WorldPos = Wb::ToUE(Pos[0], Pos[1], Pos[2]);
+				V.WorldDir = FVector(Dir[0], -Dir[1], Dir[2]).GetSafeNormal();
+				V.LabelAnchor = V.WorldPos + FVector(0.0, 0.0, 400.0);
+				V.MapPos = FVector2f(float(Pos[0]), float(Pos[1]));
+			}
+		}
+	}
+	// The vehicles' things follow (UpdateThings kept where each one is).
+	for (const auto& KV : VehicleOf)
+	{
+		const int32* At = VehicleThingAt.Find(KV.Key);
+		if (!At || !Ui->Things.IsValidIndex(*At)) { continue; }
+		const FWbVmVehicle& V = M.Vehicles[KV.Value];
+		FWbWorldThing& Th = Ui->Things[*At];
+		Th.Anchor = V.LabelAnchor; Th.MapPos = V.MapPos;
+	}
 }
 
 void UWbUiSubsystem::SetMode(int32 NewMode)

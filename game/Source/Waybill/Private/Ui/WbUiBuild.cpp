@@ -136,6 +136,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		}
 		// The first builds teach: the first bank, cutting, bridge or tunnel of a drag says why the tool chose it (its dot
 		// pulses once), until three lines have been built.
+		TeachLine.Reset();
 		if (Set.LineBuilds < 3 && ToolWhyNot.IsEmpty())
 		{
 			if (!bTeachDrag) { for (double& T0 : TeachSeen) { T0 = -1.0; } bTeachDrag = true; }
@@ -148,8 +149,8 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 					: Pt.Kind == 2 ? FString(TEXT("the land rises here: a cutting keeps the line on its gradient"))
 					: Pt.Kind == 3 ? FString(TEXT("the land is too low for a bank here"))
 					: FString(TEXT("the land is too high for a cutting here"));
-				Runs.Add({ TEXT("    "), F4, P->Text3 });
-				Runs.Add({ FString::Printf(TEXT("%s: %s"), *FString(PartName(Pt.Kind)).Left(1).ToUpper().Append(FString(PartName(Pt.Kind)).Mid(1)), *Because), F4, P->Text2 });
+				TeachLine = FString::Printf(TEXT("%s: %s"), *FString(PartName(Pt.Kind)).Left(1).ToUpper().Append(FString(PartName(Pt.Kind)).Mid(1)), *Because);
+				TeachKind = Pt.Kind;
 				break;
 			}
 		}
@@ -331,7 +332,11 @@ void FWbUi::DrawToolProfile(const FWbRect& Strip)
 			}
 		}
 	}
-	// ---- the line itself, by what carries it; refused stretches in red
+	// ---- the line itself, by what carries it; refused stretches in red. Runs of one colour are one polyline (joined
+	// corners, no gaps where the gradient changes); a tunnel is dashed.
+	TArray<FVector2f> Run;
+	FWbCol RunC;
+	const auto FlushRun = [&]() { if (Run.Num() > 1) { D.Lines(Run, RunC, 2.0f); } Run.Reset(); };
 	for (int32 i = 0; i + 1 < Pr.Num(); ++i)
 	{
 		const FWbToolProfilePt& A = Pr[i];
@@ -351,8 +356,16 @@ void FWbUi::DrawToolProfile(const FWbRect& Strip)
 				D.Lines({ FMath::Lerp(P0, P1, T0 / FMath::Max(SegLen, 0.01f)), FMath::Lerp(P0, P1, T1 / FMath::Max(SegLen, 0.01f)) }, C, 2.0f);
 			}
 		}
-		else { D.Lines({ P0, P1 }, C, 2.0f); }
+		else
+		{
+			const bool bSame = Run.Num() > 0 && RunC.R == C.R && RunC.G == C.G && RunC.B == C.B && RunC.A == C.A && Run.Last().Equals(P0, 0.01f);
+			if (!bSame) { FlushRun(); Run.Add(P0); RunC = C; }
+			Run.Add(P1);
+			continue;
+		}
+		FlushRun();
 	}
+	FlushRun();
 	// The steepest stretch, named where it is.
 	if (L.SteepOneIn > 0)
 	{
@@ -395,6 +408,15 @@ void FWbUi::DrawToolProfile(const FWbRect& Strip)
 	D.Text(Kx, Fy, TEXT("raise or lower the end"), Fn, P->Text3);
 	D.Text(Plot.R(), Fy, FString::Printf(TEXT("heights ×%d"), FMath::Max(1, FMath::RoundToInt32(Exag))), Fn, P->Text3, 1.0f);
 	if (L.bPlanning) { D.Text(Plot.X + Plot.W * 0.5f, Fy, TEXT("working it out"), Fn, P->Text3, 0.5f); }
+	// The first builds: why the tool chose the first bank, cutting, bridge or tunnel, over the profile's top edge.
+	if (!TeachLine.IsEmpty())
+	{
+		const FWbFont Ft = FWbFont::W(500, 11.0f);
+		D.Fill(FWbRect(Plot.X, R.Y + 6.0f, 6.0f, 6.0f), PartColour(TeachKind), 3.0f);
+		D.PushClip(FWbRect(Plot.X, R.Y, Plot.W, 16.0f));
+		D.Text(Plot.X + 10.0f, R.Y + 13.0f, TeachLine, Ft, P->Text2);
+		D.PopClip();
+	}
 	EndSurface();
 	if (E < 1.0f) { D.PopXf(); }
 }

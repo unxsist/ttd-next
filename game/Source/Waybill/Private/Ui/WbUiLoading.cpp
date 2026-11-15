@@ -106,7 +106,9 @@ public:
 			FSlateFontInfo F(GLoadingFont, Px * S * 72.0f / 96.0f, FName(Face));
 			F.LetterSpacing = int32(Spacing * 1000.0f);
 			if (F.LetterSpacing == 0) { F.LetterSpacing = 1; }      // keeps Barlow's GPOS kerning on (WbUiCore.cpp)
-			FSlateDrawElement::MakeText(Out, L, Geo.ToPaintGeometry(FVector2f(Size.X, Px * S * 1.6f), FSlateLayoutTransform(FVector2f(X, Top))), Str, F, ESlateDrawEffect::None, C);
+			// a soft dark copy one pixel down: the words stay readable over a bright field
+			FSlateDrawElement::MakeText(Out, L, Geo.ToPaintGeometry(FVector2f(Size.X, Px * S * 1.6f), FSlateLayoutTransform(FVector2f(X, Top + FMath::Max(1.0f, S)))), Str, F, ESlateDrawEffect::None, FLinearColor(0.0f, 0.0f, 0.0f, 0.55f * C.A));
+			FSlateDrawElement::MakeText(Out, L + 1, Geo.ToPaintGeometry(FVector2f(Size.X, Px * S * 1.6f), FSlateLayoutTransform(FVector2f(X, Top))), Str, F, ESlateDrawEffect::None, C);
 		};
 		// The picture fills the screen (cropped, never stretched), quietened by the scrim; without one the ground colour.
 		Box(0, 0, Size.X, Size.Y, GLook.Ground, Layer);
@@ -123,12 +125,12 @@ public:
 		}
 		// Bottom left, on the interface's margins: the caption, what is coming, the stage, and the bar.
 		const float X = FMath::RoundToFloat(64.0f * S);
-		const float BarW = FMath::RoundToFloat(360.0f * S), BarH = FMath::Max(FMath::RoundToFloat(3.0f * S), 2.0f);
+		const float BarW = FMath::RoundToFloat(420.0f * S), BarH = FMath::Max(FMath::RoundToFloat(4.0f * S), 2.0f);
 		const float BarY = FMath::RoundToFloat(Size.Y - 72.0f * S);
 		const FString Caption = V.Caption.IsEmpty() ? FString(TEXT("LOADING")) : V.Caption;
-		Text(X, BarY - 92.0f * S, Caption, TEXT("TightSemiBold"), 11.0f, 0.14f, GLook.Text3, Layer + 3);
-		Text(X, BarY - 74.0f * S, V.What.IsEmpty() ? FString(TEXT("Waybill")) : V.What, TEXT("SemiBold"), 22.0f, 0.0f, GLook.Text, Layer + 3);
-		if (!V.Stage.IsEmpty()) { Text(X, BarY - 34.0f * S, V.Stage, TEXT("Regular"), 13.0f, 0.0f, GLook.Text2, Layer + 3); }
+		Text(X, BarY - 108.0f * S, Caption, TEXT("TightSemiBold"), 12.0f, 0.14f, GLook.Text2, Layer + 3);
+		Text(X, BarY - 88.0f * S, V.What.IsEmpty() ? FString(TEXT("Waybill")) : V.What, TEXT("SemiBold"), 28.0f, 0.0f, GLook.Text, Layer + 3);
+		if (!V.Stage.IsEmpty()) { Text(X, BarY - 36.0f * S, V.Stage, TEXT("Regular"), 14.0f, 0.0f, GLook.Text, Layer + 3); }
 		Box(X, BarY, BarW, BarH, GLook.Track, Layer + 3);
 		// The fill eases towards the reported share; before any share is known a short light shuttles along the track.
 		const float Target = V.bStepped ? FMath::Clamp(V.Fraction, 0.0f, 1.0f) : 0.0f;
@@ -140,7 +142,7 @@ public:
 		const float Span = FillW > Run * 2.0f ? FillW : BarW;
 		const float RunX = X + (Span - Run) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI));
 		Box(RunX, BarY, Run, BarH, FillW > Run * 2.0f ? GLook.Glow : GLook.Accent, Layer + 5);
-		return Layer + 6;
+		return Layer + 7;
 	}
 
 	virtual bool ComputeVolatility() const override { return true; }

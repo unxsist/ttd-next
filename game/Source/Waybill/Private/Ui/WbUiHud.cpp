@@ -1050,6 +1050,8 @@ bool FWbUi::Back()
 	if (Menu.bOn) { Menu.bOn = false; return true; }
 	if (Why.bOn) { Why.bOn = false; return true; }
 	if (!LineEdit.IsEmpty()) { EndLineEdit(); return true; }
+	// A drag in hand goes first (docs/ui/building.md 3.3): Esc drops it, a second Esc puts the tool away.
+	if (!Tool.IsEmpty() && ToolLine.bDragging && OnBuildKey) { OnBuildKey(TEXT("cancel")); ToolLine.bDragging = false; return true; }
 	if (!Tool.IsEmpty()) { SetTool(FString()); return true; }
 	if (bWhyMode) { bWhyMode = false; return true; }
 	if (!bHud) { bHud = true; return true; }

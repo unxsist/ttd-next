@@ -738,7 +738,7 @@ void FWbUi::DrawSettings()
 		if (SelectRow(TEXT("set.cap"), TEXT("Frame rate limit"), nullptr, CapNames, CapAt)) { Set.FrameCap = Caps[CapAt]; bChanged = true; }
 		bChanged |= SwitchRow(TEXT("set.vsync"), TEXT("Vertical sync"), TEXT("No tearing; a little more delay between the mouse and the picture."), Set.bVSync);
 		// Quality pass: the frame-time governor (perf-gpu's WbGraphics), on by default, and what it is doing now.
-		const FString HoldHint = FString::Printf(TEXT("When a scene is heavy the game draws fewer pixels and sharpens them back, so it never falls under %d frames a second."), Hz);
+		const FString HoldHint = FString::Printf(TEXT("Heavy scenes draw fewer pixels, so it never falls under %d frames a second."), Hz);
 		bChanged |= SwitchRow(TEXT("set.hold"), TEXT("Hold the monitor's refresh"), *HoldHint, Set.bHoldRefresh);
 		if (Set.bHoldRefresh)
 		{
@@ -785,7 +785,7 @@ void FWbUi::DrawSettings()
 		if (OverallHint.IsEmpty())
 		{
 			const int64 Mb = WbGraphics::VideoMemoryMB();
-			OverallHint = Mb > 0 ? FString::Printf(TEXT("Sets everything below. This card has %.0f GB of video memory: %s suits it."), Mb / 1024.0, *OverallNames[WbGraphics::Recommended()])
+			OverallHint = Mb > 0 ? FString::Printf(TEXT("Sets everything below. %s suits this card's %.0f GB."), *OverallNames[WbGraphics::Recommended()], Mb / 1024.0)
 				: FString(TEXT("Sets everything below. Change one and this reads Custom."));
 		}
 		if (SegRow(TEXT("set.overall"), TEXT("Overall"), *OverallHint, OverallNames, Overall, true) && Overall < 4)
@@ -807,7 +807,7 @@ void FWbUi::DrawSettings()
 		bChanged |= SegRow(TEXT("set.life"), TEXT("Life"), *Cost(TEXT("Life"), Set.Life, TEXT("How near people and animals must be to move.")), Levels(), Set.Life, true);
 		bChanged |= SegRow(TEXT("set.aa"), TEXT("Anti-aliasing"), *Cost(TEXT("Aa"), Set.Aa, TEXT("Smooth edges on rails, fences and roofs.")), Levels(), Set.Aa, true);
 		bChanged |= SegRow(TEXT("set.view"), TEXT("View distance"), *Cost(TEXT("ViewDist"), Set.ViewDist, TEXT("How far away trees, houses and trains are still drawn.")), Levels(), Set.ViewDist, true);
-		bChanged |= SegRow(TEXT("set.textures"), TEXT("Textures"), *Cost(TEXT("Textures"), Set.Textures, TEXT("How much of the art stays sharp in video memory; lower it on a card with 8 GB or less.")), Levels(), Set.Textures, true);
+		bChanged |= SegRow(TEXT("set.textures"), TEXT("Textures"), *Cost(TEXT("Textures"), Set.Textures, TEXT("How much of the art stays sharp; lower it on 8 GB cards.")), Levels(), Set.Textures, true);
 	}
 	else if (SettingsTab == 2)
 	{
@@ -1337,18 +1337,23 @@ void FWbUi::DrawLoading()
 	}
 	const FString What = !LoadingWhat.IsEmpty() ? LoadingWhat : L.What.IsEmpty() ? FString(TEXT("Waybill")) : L.What;
 	const FString Caption = !LoadingCaption.IsEmpty() ? LoadingCaption : !L.Caption.IsEmpty() ? L.Caption : FString(TEXT("LOADING"));
-	const float X = 64.0f, BarW = 360.0f, BarY = H - 72.0f;
-	D.TextBox(X, BarY - 92.0f, 16.0f, Caption, FWbFont::Tight(11.0f, 0.14f, 600), P->Text3);
-	D.TextBox(X, BarY - 74.0f, 30.0f, What, FWbFont::W(600, 22.0f), P->Text);
-	if (L.bActive && !L.Stage.IsEmpty()) { D.TextBox(X, BarY - 34.0f, 20.0f, L.Stage, FWbFont::W(400, 13.0f), P->Text2); }
-	D.Fill(FWbRect(X, BarY, BarW, 3.0f), FWbCol::Hex(0xFFFFFF, 0.16f));
+	const float X = 64.0f, BarW = 420.0f, BarY = H - 72.0f, BarH = 4.0f;
+	const auto Said = [&](float Top, float LineH, const FString& S, const FWbFont& F, const FWbCol& C)
+	{
+		D.TextBox(X, Top + 1.0f, LineH, S, F, FWbCol(0.0f, 0.0f, 0.0f, 0.55f * C.A));      // a soft dark copy: readable over a bright field
+		D.TextBox(X, Top, LineH, S, F, C);
+	};
+	Said(BarY - 108.0f, 18.0f, Caption, FWbFont::Tight(12.0f, 0.14f, 600), P->Text2);
+	Said(BarY - 88.0f, 38.0f, What, FWbFont::W(600, 28.0f), P->Text);
+	if (L.bActive && !L.Stage.IsEmpty()) { Said(BarY - 36.0f, 22.0f, L.Stage, FWbFont::W(400, 14.0f), P->Text); }
+	D.Fill(FWbRect(X, BarY, BarW, BarH), FWbCol::Hex(0xFFFFFF, 0.16f));
 	const float Target = L.bStepped ? (L.bActive ? L.Fraction : 1.0f) : 0.0f;
 	LoadingFill += (Target - LoadingFill) * FMath::Clamp(Dt * 6.0f, 0.0f, 1.0f);
 	const float FillW = FMath::RoundToFloat(BarW * (bCapture ? Target : LoadingFill));
-	if (FillW > 0.5f) { D.Fill(FWbRect(X, BarY, FillW, 3.0f), P->Accent); }
+	if (FillW > 0.5f) { D.Fill(FWbRect(X, BarY, FillW, BarH), P->Accent); }
 	const float Run = 48.0f, U = bCapture ? 0.5f : float(FMath::Fmod(FPlatformTime::Seconds() - L.Since, 1.6) / 1.6);
 	const float Span = FillW > Run * 2.0f ? FillW : BarW;
-	D.Fill(FWbRect(X + (Span - Run) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI)), BarY, Run, 3.0f), FillW > Run * 2.0f ? P->AccentHi : P->Accent);
+	D.Fill(FWbRect(X + (Span - Run) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI)), BarY, Run, BarH), FillW > Run * 2.0f ? P->AccentHi : P->Accent);
 	EndSurface();
 }
 

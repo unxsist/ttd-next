@@ -403,7 +403,8 @@ void FWbUi::KeyChip(float X, float Y, const FString& Key, bool bOnAccent)
 	const FWbRect R(X, Y, Wd, 15.0f);
 	D.Fill(R, bOnAccent ? FWbCol(0.0f, 0.0f, 0.0f, 0.16f) : P->Well, 2.0f);
 	if (!bOnAccent) { D.Stroke(R, P->Line, 2.0f); }
-	const FWbFont F = FWbFont::Tight(10.0f, 0.02f);
+	// Barlow, not the condensed face: at 10 px the condensed Q loses its tail and reads as a nought.
+	const FWbFont F = Key.Len() == 1 ? FWbFont::W(600, 10.0f) : FWbFont::Tight(10.0f, 0.02f);
 	D.Text(X + Wd * 0.5f, Y + 11.5f, Key, F, bOnAccent ? P->TextOnAccent.MulA(0.8f) : P->Text2, 0.5f);
 }
 

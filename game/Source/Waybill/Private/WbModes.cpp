@@ -755,7 +755,7 @@ void FWbPlaced::Set(const TArray<FItem>& Items)
 		C->MarkRenderStateDirty();
 		Shown += P.Value.Num();
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: modes: %d station parts and depots drawn"), Shown);
+	UE_LOG(LogWb, Display, TEXT("LogWb: modes: %d station parts, depots and piles drawn (of %d asked)"), Shown, Items.Num());
 }
 
 // ---- The demo: made-up ships and aircraft, to judge the look before the simulation has them ---------------
@@ -1314,6 +1314,19 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	if (!bDemo) { Air.SetLamps(EdgeLamps, ApproachLamps); }
 #endif
 	ReadPiles(Snap, Placed);
+	{
+		// what the snapshot held when the set changes (a part that comes and goes is a finding for the core)
+		static int32 LastParts = -1;
+		if (Placed.Num() != LastParts)
+		{
+			int32 NParts = 0;
+#if WB_MODES_PARTS
+			for (const wb::StationView& St : Snap.map->stations) { NParts += int32(St.parts.size()); }
+#endif
+			UE_LOG(LogWb, Display, TEXT("LogWb: modes: tick %u: %d stations (%d parts), %d depots -> %d placed"), Snap.tick, int32(Snap.map->stations.size()), NParts, int32(Snap.map->depots.size()), Placed.Num());
+			LastParts = Placed.Num();
+		}
+	}
 	Parts.Set(Placed);
 #if WB_MODES_SHIPS
 	ReadWaterworks(Snap, Alpha);

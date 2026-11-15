@@ -1,0 +1,4 @@
+# Core 4's coast scene (Sallowwold 1950): the port at tiles x 210, y 135..140 (front east) and the sea beyond.
+shot port    dur=14 look=1700,1100 dist=420 bearing=70 pitch=34 fov=15 blur=0.8
+shot sea     dur=12 look=1860,1100 dist=1100 bearing=80 pitch=40 fov=15 blur=1
+shot north   dur=10 look=1916,190 dist=420 bearing=70 pitch=34 fov=15 blur=0.8

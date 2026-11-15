@@ -191,6 +191,54 @@ std::string why_train(const Snapshot& s, const present::TrainView& t) {
     return "Running.";
 }
 
+std::string road_vehicle_name(const Snapshot& s, u32 id) {
+    using namespace why_impl;
+    const present::RoadVehicleView* v = nullptr;
+    for (const present::RoadVehicleView& r : s.road_vehicles)
+        if (r.id == id) v = &r;
+    if (v == nullptr) return "a road vehicle";
+    const bool bus = s.map->content != nullptr && v->type < s.map->content->vehicles.size() && s.map->content->vehicles[v->type].cargo == s.map->content->passengers;
+    const std::string kind = bus ? "bus" : "lorry";
+    u32 nth = 0, count = 0;
+    for (const present::RoadVehicleView& r : s.road_vehicles) {
+        if (r.line != v->line || v->line == kNoId) continue;
+        ++count;
+        if (r.id <= id) ++nth;
+    }
+    for (const LineView& l : s.map->lines)
+        if (l.id == v->line && v->line != kNoId) return "the " + l.name + " " + kind + (count > 1 ? " " + num(nth) : std::string());
+    return kind + " " + num(pool_index(id) + 1);
+}
+
+std::string why_road_vehicle(const Snapshot& s, const present::RoadVehicleView& v) {
+    using namespace why_impl;
+    const std::string next = v.next_station != kNoId ? station_name(s, v.next_station) : std::string();
+    const std::string here = v.station != kNoId ? station_name(s, v.station) : std::string();
+    switch (static_cast<RoadState>(v.state)) {
+    case RoadState::InDepot:
+        if (v.depot_target == kNoId && v.reason == static_cast<u8>(WaitReason::NoLine)) return "Waiting in " + depot_name(s, v.depot) + ": its line needs two stops before it can set off.";
+        if (v.reason == static_cast<u8>(WaitReason::TrackOccupied)) return "Waiting in " + depot_name(s, v.depot) + " for the road outside the door to clear.";
+        if (v.reason == static_cast<u8>(WaitReason::NoRoute)) return "Waiting in " + depot_name(s, v.depot) + ": no road leads from here to its line's stops.";
+        return "Stopped in " + depot_name(s, v.depot) + ". Give it a line to send it out again, or sell it for " + money_text(v.value) + ".";
+    case RoadState::Loading: return "Loading at " + here + ": " + num(v.load) + " of " + num(v.capacity) + " aboard.";
+    case RoadState::Queued:
+        return next.empty() ? std::string("Waiting for the road ahead to clear.")
+                            : "Waiting behind another vehicle on its way to " + next + ": at a junction, or for a free place at the stop.";
+    case RoadState::Crossing: return "Waiting at the level crossing for a train to pass.";
+    case RoadState::BrokenDown:
+        return "Broken down at the roadside. It will limp on at half speed in a moment" +
+               (v.age_years >= v.life_years ? ": at " + num(v.age_years) + " years it is past its working life of " + num(v.life_years) + ", and old vehicles fail more often." : std::string("."));
+    case RoadState::NoRoute:
+        return next.empty() ? std::string("No road leads to where it is going.")
+                            : "No road leads from here to " + next + " (or the stop there does not take what it carries). Build a road to join them.";
+    case RoadState::Idle: return "This vehicle has no line to run. Give it a line with two or more stops.";
+    default: break;
+    }
+    if (v.depot_target != kNoId) return "On its way to " + depot_name(s, v.depot_target) + ".";
+    if (!next.empty()) return "On its way to " + next + ".";
+    return "Driving.";
+}
+
 std::string why_problem(Err code, i32 n1, i32 n2) {
     using namespace why_impl;
     switch (code) {

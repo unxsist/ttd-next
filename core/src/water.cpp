@@ -564,6 +564,21 @@ Plan water_command(World& w, const Command& c, bool exec) {
 
 // ---- Tools ------------------------------------------------------------------------------------
 
+std::vector<std::pair<i32, i32>> find_ports(const Map& m) {
+    std::vector<std::pair<i32, i32>> out;
+    for (i32 x = m.width() / 2; x + 1 < m.width(); ++x) {
+        i32 run = 0;
+        for (i32 y = 0; y < m.height(); ++y) {
+            const bool ok = !is_water(m.tile(x, y)) && water_class(m, x + 1, y) == kWaterSea && water_depth(m, x + 1, y) >= 3 &&
+                            m.tile_high(x, y) <= m.tile(x + 1, y).water_level + kQuayMaxHeight;
+            run = ok ? run + 1 : 0;
+            if (run == 6) out.emplace_back(x, y - 5);
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const std::pair<i32, i32>& a, const std::pair<i32, i32>& b) { return a.second != b.second ? a.second < b.second : a.first < b.first; });
+    return out;
+}
+
 namespace tool {
 
 Command drag_canal(const Map& m, const Content& /*content*/, i32 x0, i32 y0, i32 x1, i32 y1, bool bend_late) {

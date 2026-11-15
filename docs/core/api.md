@@ -1983,10 +1983,10 @@ second of game time (`Sim` keeps it between snapshots, and gathers afresh after 
 > model, the road tool (one-corner and routed drags, bridges), stops, bays, depots, road vehicles
 > with lines, the snapshot views and poses. Rules in `docs/mechanics/14-road-vehicles.md` section
 > 7. Headers: `wb/station.h` (parts), `wb/road.h` (roads, road vehicles), `wb/present/road_pose.h`.
-> Not yet: the junction box rule (crossing streams pass through each other), road vehicle
-> breakdowns, the autopilot's road lines. A scene for the engine: `wb_road_scene <map> <content>
-> <out.wbsave> [seconds]` builds bus lines in and between Marlvale's towns and a lorry line and
-> saves the running game.
+> Since then: the junction rule, breakdowns, level crossings by the road tool, road
+> vehicles over the towns' stone bridges, "Why?" sentences, the autopilot's road company. A scene
+> for the engine: `wb_road_scene <map> <content> <out.wbsave> [seconds]` builds bus lines in and
+> between Marlvale's towns and a lorry line with the era's vehicles and saves the running game.
 
 ### 20.1 The shared model: modes, carriers, parts (agreed with cores 2, 4, 5)
 
@@ -2107,6 +2107,25 @@ Road vehicles drive over it at the deck's height (`pose_road_vehicle`). For the 
 road deck on every `kTileRoadDeck` tile at `bridge_level` with the kind's kit and the road's
 surface on top; the banks either side are ordinary road tiles. Roads may climb 3 m across a tile
 (`road_balance::kMaxClimbM`).
+
+### 20.4c Traffic rules, breakdowns, words
+
+- **Junctions** (three or four arms): a vehicle waits at the line (`RoadState::Queued`) while another
+  is in the junction on a movement that crosses its own; the two straight streams, and two left
+  turns from opposite sides, share it. A vehicle stood still for 30 s drives on regardless (a jam
+  clears). **Level crossings**: it waits at the edge (`Crossing`) while a train holds or has
+  reserved the crossing's track. Ambient traffic never holds a player's vehicle up.
+- **Breakdowns** follow the tier like trains': 10 s standing at the roadside (`BrokenDown`, event
+  `RoadVehicleBrokeDown`), then 30 s at half speed; old vehicles fail more often.
+- **The towns' stone bridges** (`bridge_road_*` objects, no road tiles under them) carry road
+  vehicles as a straight road at the land's level at their ends. On every bridge, a player's or a
+  town's, the path step says the road's height: `RoadStep::deck_mm` (-1 on the ground),
+  `RoadPlace::deck_m`; `pose_road_vehicle` uses it.
+- **Words** (`wb/present/why.h`): `why_road_vehicle(snapshot, view)` ("Waiting at the level crossing
+  for a train to pass.", "Loading at Madderbridge: 31 of 56 aboard.") and `road_vehicle_name`.
+- **The autopilot** (`wb_autopilot --roads`, on in `--until`) runs a road company beside the railway
+  (`core/tools/road_pilot.h`): town buses with one stop joined to the railway's station, buses between
+  the nearest towns, lorries from producers no station serves; a "road lines" table at the end.
 
 ### 20.4 Roads for the engine
 

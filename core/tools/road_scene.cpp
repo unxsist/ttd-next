@@ -86,12 +86,31 @@ bool find_off_road(const World& w, i32 cx, i32 cy, i32 r, i32& ox, i32& oy, int&
     return false;
 }
 
-u32 line_of(const std::vector<u32>& stations, const char* vehicle, const char* name) {
+// The era's road vehicle for a cargo (on sale this year: the most capacity times speed).
+int era_vehicle(const char* cargo_id) {
+    const World& w = *g_w;
+    const int cargo = w.content->find_cargo(cargo_id);
+    int best = -1;
+    i64 score = 0;
+    for (std::size_t i = 0; i < w.content->vehicles.size(); ++i) {
+        const VehicleType& vt = w.content->vehicles[i];
+        if (vt.mode != kModeRoad || vt.cargo != cargo || !vt.on_sale(w.cal.year)) continue;
+        const i64 sc = static_cast<i64>(vt.capacity) * vt.max_speed_mm_s;
+        if (best < 0 || sc > score) {
+            best = static_cast<int>(i);
+            score = sc;
+        }
+    }
+    return best;
+}
+
+u32 line_of(const std::vector<u32>& stations, const char* cargo_id, const char* name) {
     u32 line = kNoId;
     if (!ok(cmd::create_line(), "line", &line)) return kNoId;
     ok(cmd::set_name(2, line, name), "name");
     for (const u32 s : stations) ok(cmd::line_add_stop(line, s, 0, 0), "stop");
-    const int v = g_w->content->find_vehicle(vehicle);
+    const int v = era_vehicle(cargo_id);
+    std::printf("  %s: %s\n", name, v >= 0 ? g_w->content->vehicles[static_cast<std::size_t>(v)].id.c_str() : "nothing on sale");
     if (v < 0 || !ok(cmd::line_set_consist(line, {v}), "consist")) return kNoId;
     return line;
 }
@@ -160,14 +179,14 @@ int main(int argc, char** argv) {
     int drot = 0;
     if (find_off_road(w, big->cx, big->cy, 12, dx, dy, drot)) ok(cmd::build_road_depot(dx, dy, drot), "depot", &depot);
     std::printf("Madderbridge stops at %d,%d and %d,%d, depot at %d,%d\n", ax, ay, bx, by, dx, dy);
-    const u32 town_line = sa != kNoId && sb != kNoId ? line_of({sa, sb}, "bus_1910_a", "Madderbridge cross-town") : kNoId;
+    const u32 town_line = sa != kNoId && sb != kNoId ? line_of({sa, sb}, "passengers", "Madderbridge cross-town") : kNoId;
     for (int k = 0; k < 3 && town_line != kNoId; ++k) ok(cmd::buy_road_vehicle(town_line, depot), "bus");
     // 2. A bus to Elmby, if a road leads there.
     if (other != nullptr) {
         i32 ex = 0, ey = 0;
         if (find_stop_tile(w, other->cx, other->cy, 0, 10, ex, ey, used) && ok(cmd::build_road_stop(ex, ey, kPartBusStop, 0, -2), "Elmby stop", &sc)) {
             used.push_back(w.map.tile_index(ex, ey));
-            const u32 l2 = line_of({sb, sc}, "bus_1910_a", "Madderbridge - Elmby");
+            const u32 l2 = line_of({sb, sc}, "passengers", "Madderbridge - Elmby");
             for (int k = 0; k < 2 && l2 != kNoId; ++k) ok(cmd::buy_road_vehicle(l2, depot), "bus to Elmby");
             std::printf("Elmby stop at %d,%d\n", ex, ey);
         }
@@ -179,8 +198,8 @@ int main(int argc, char** argv) {
         const char* to;
         const char* lorry;
     };
-    const Pair pairs[] = {{"iron_mine", "steel_mill", "lorry_1905_iron_ore"}, {"colliery", "power_station", "lorry_1905_coal"}, {"farm", "flour_mill", "lorry_1905_grain"},
-                          {"forest", "sawmill", "lorry_1905_wood"}};
+    const Pair pairs[] = {{"iron_mine", "steel_mill", "iron_ore"}, {"colliery", "power_station", "coal"}, {"farm", "flour_mill", "grain"},
+                          {"forest", "sawmill", "wood"}};
     for (const Pair& pr : pairs) {
         const Industry* a = nullptr;
         const Industry* b = nullptr;
@@ -268,7 +287,7 @@ int main(int argc, char** argv) {
                 ok(cmd::build_road_stop(lx, ly, kPartLorryBay, lrot, static_cast<i32>(k == 0 ? sb : sc)), "goods bay", &bays[k]);
         }
         if (bays[0] != kNoId && bays[1] != kNoId) {
-            const u32 l = line_of({bays[0], bays[1]}, "lorry_1905_goods", "Lorries");
+            const u32 l = line_of({bays[0], bays[1]}, "goods", "Lorries");
             for (int k = 0; k < 3 && l != kNoId; ++k) ok(cmd::buy_road_vehicle(l, depot), "goods lorry");
             std::printf("goods lorries between Madderbridge and Elmby\n");
         }

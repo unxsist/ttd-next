@@ -83,17 +83,75 @@ def building(st, bid):
     out, parts, anchors, tiles, notes = AB.make(bid)
     body = rs.join([o for o in out if o is not None], bid, "building")
     objs = [body]
+    joined = {}
     for mid, (pobjs, pv, e) in parts.items():
         if pobjs:
-            objs.append(rs.join(pobjs, mid, e["kind"]))
-        elif e.get("mesh"):
-            src = [o for o in objs if o.name.startswith(e["mesh"])]
-            if src:
-                d = shapes.duplicate(src[0], mid.replace("#", "_"))
-                spv = parts[e["mesh"]][1]
-                rs.xf(d, Matrix.Translation(Vector(pv) - Vector(spv)))
-                objs.append(d)
+            joined[mid] = (rs.join(pobjs, mid, e["kind"]), Vector(pv), e)
+    bridges = []
+    for o, _, _ in joined.values():
+        rs.white_vertex_colour(o)
+    for mid, (pobjs, pv, e) in parts.items():
+        src = joined.get(e.get("mesh", mid))
+        if src is None:
+            continue
+        ob, spv, se = src
+        if not pobjs:
+            ob = shapes.duplicate(ob, mid.replace("#", "_"))
+            rs.xf(ob, Matrix.Translation(Vector(pv) - spv))
+        if e["kind"] == "jet_bridge":
+            cab, cpv, _ = joined[mid.split("#")[0] + "_cab"]
+            cab = shapes.duplicate(cab, mid.replace("#", "_") + "_cab")
+            rs.xf(cab, Matrix.Translation(Vector(pv) - spv))
+            bridges.append((ob, cab, Vector(pv), e))
+            continue
+        if e["kind"] == "jet_bridge_cab":
+            ob.hide_render = True
+            continue
+        objs.append(ob)
     st.add(bid, objs)
+    st.bridges = getattr(st, "bridges", {})
+    st.bridges[bid] = bridges
+    for ob, cab, pv, e in bridges:
+        ob.hide_render = True
+        cab.hide_render = True
+    st.anchors = getattr(st, "anchors", {})
+    st.anchors[bid] = anchors
+
+
+def dock(st, bid, place, k, door_world):
+    """Poses bridge k of a placed terminal so its cab's bumper meets door_world (the sill on the fuselage side)."""
+    x, y, rot = place
+    M = Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(math.radians(rot), 4, "Z")
+    ob, cab, pv, e = st.bridges[bid][k]
+    P = M @ pv
+    rest = (M.to_3x3() @ Vector((0, -1, 0))).normalized()
+    v = Vector((door_world[0] - P.x, door_world[1] - P.y, 0.0))
+    d = v.length
+    yaw = math.atan2(rest.x * v.y - rest.y * v.x, rest.dot(v))
+    pitch = math.atan2(door_world[2] - P.z, d)
+    lo, hi = e["reach_m"]
+    slide = min(max(d - lo, 0.0), hi - lo)
+    side = Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(-pitch, 4, Vector((1, 0, 0)))
+    pose = M @ Matrix.Translation(pv) @ side @ Matrix.Translation(-pv)
+    for o, extra in ((ob, Matrix.Identity(4)), (cab, Matrix.Translation((0.0, -slide, 0.0)))):
+        dcp = o.copy()
+        bpy.context.scene.collection.objects.link(dcp)
+        dcp.matrix_world = pose @ extra
+        dcp.hide_render = False
+        st.placed.append(dcp)
+    print(f"dock {bid}[{k}]: distance {d:.1f} m, yaw {math.degrees(yaw):.0f}, pitch {math.degrees(pitch):.1f}, slide {slide:.1f}")
+
+
+def undocked(st, bid, place, k):
+    x, y, rot = place
+    M = Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(math.radians(rot), 4, "Z")
+    ob, cab, pv, e = st.bridges[bid][k]
+    for o in (ob, cab):
+        dcp = o.copy()
+        bpy.context.scene.collection.objects.link(dcp)
+        dcp.matrix_world = M
+        dcp.hide_render = False
+        st.placed.append(dcp)
 
 
 def piece(st, pid):
@@ -106,20 +164,21 @@ def piece(st, pid):
         ob = AP.taxi_piece(pid.split("_")[-1])
         AP.story_piece(ob, "taxi")
     else:
-        ob = AP.apron_piece("stand" if pid.endswith("stand") else "plain")
-        AP.story_piece(ob, "apron")
-        if pid == "airport_apron":               # three more variants with their own stains, so the tiles do not repeat
-            for k in range(1, 4):
-                v = AP.apron_piece("plain")
-                AP.story_piece(v, "apron", seed=0.31 * k)
-                rs.xf(v, Matrix.Rotation(math.radians(90 * k), 4, "Z"))
-                st.add(f"{pid}#{k}", [v])
+        if pid == "airport_apron":                # the plain tile and its three variants, as exported
+            for i, v in enumerate(AP.VARIANTS):
+                ob = AP.apron_piece("plain", v)
+                AP.story_piece(ob, "apron", seed=0.31 * i)
+                st.add("airport_apron" + v, [ob])
+            return
+        n = int(pid.rsplit("_", 1)[1]) if pid[-2:].isdigit() else None
+        ob = AP.apron_piece("stand", "_b" if n and n % 2 else "", number=n)
+        AP.story_piece(ob, "apron", seed=0.13 * (n or 0))
     st.add(pid, [ob])
 
 
 def apron(st, x, y):
     k = int(abs(x * 7.0 + y * 13.0) / 8.0) % 4
-    st.put("airport_apron" if k == 0 else f"airport_apron#{k}", x, y)
+    st.put("airport_apron" + list(AP.VARIANTS)[k], x, y)
 
 
 def props(st):
@@ -128,7 +187,7 @@ def props(st):
         st.add(pid, [rs.join([o for o in out if o is not None], pid, "prop")])
 
 
-def service(st, x, y, rot, door, length, sill=1.6, fuel_at=None):
+def service(st, x, y, rot, door, length, sill=1.6, fuel_at=None, stairs=True):
     """Ground vehicles round an aircraft parked at (x, y) turned rot: a stair truck at the front left door, a tug with three
     carts by the rear hold, chocks at the nose wheel, a fuel bowser under the right wing."""
     R = Matrix.Rotation(math.radians(rot), 3, "Z")
@@ -139,7 +198,8 @@ def service(st, x, y, rot, door, length, sill=1.6, fuel_at=None):
     key = "prop_air_stairs_b" if sill < 2.6 else "prop_air_stairs_a"
     dx, dy = door
     px, py = at(dx - 3.3, dy)                     # the truck stands off the left side, square to it, platform to the door
-    st.put(key, px, py, rot + 90.0)
+    if stairs:
+        st.put(key, px, py, rot + 90.0)
     tx, ty = at(-4.5, length * 0.28)
     st.put("prop_air_tug_a", tx, ty, rot + 180.0 - 15.0)
     for k in range(3):
@@ -176,7 +236,7 @@ def scene_1965(st, a):
         building(st, bid)
     props(st)
     for pid in ("airport_rwy_jet_end", "airport_rwy_jet_threshold", "airport_rwy_jet_tdz", "airport_rwy_jet_aim", "airport_rwy_jet_mid", "airport_rwy_jet_gap",
-                "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_taxi_tee", "airport_apron", "airport_apron_stand"):
+                "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_taxi_tee", "airport_apron", "airport_apron_stand_01", "airport_apron_stand_02", "airport_apron_stand_03", "airport_apron_stand_04"):
         piece(st, pid)
     runway(st, "jet", 0.0, -220.0, 56)
     # parallel taxiway at x = 48, linked to the runway at both ends of the apron
@@ -192,7 +252,7 @@ def scene_1965(st, a):
         for iy in range(-6, 6):
             x, y = ix * TILE + 4.0, iy * TILE + 4.0
             if ix == 11 and iy in (-5, -2, 1, 4):
-                st.put("airport_apron_stand", x, y, 90.0)
+                st.put(f"airport_apron_stand_{(-5, -2, 1, 4).index(iy) + 1:02d}", x, y, 90.0)
             else:
                 apron(st, x, y)
     st.put("terminal_1960_a", 112.0 + 7.0, 0.0, -90.0)
@@ -252,7 +312,7 @@ def scene_2005(st, a):
         building(st, bid)
     props(st)
     for pid in ("airport_rwy_jet_end", "airport_rwy_jet_threshold", "airport_rwy_jet_tdz", "airport_rwy_jet_aim", "airport_rwy_jet_mid", "airport_rwy_jet_gap",
-                "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_apron", "airport_apron_stand"):
+                "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_apron", "airport_apron_stand_01", "airport_apron_stand_02", "airport_apron_stand_03", "airport_apron_stand_04"):
         piece(st, pid)
     runway(st, "jet", 0.0, -260.0, 66)
     for y in range(-14, 12):
@@ -267,13 +327,29 @@ def scene_2005(st, a):
         for iy in range(-8, 8):
             apron(st, ix * TILE + 4.0, iy * TILE + 4.0)
     st.put("terminal_2000_a", 148.0, 0.0, -90.0)
+    # the widebody nose-in at the gate: placed so its forward left door is where the bridge reaches, 17 m out at 35 degrees
+    tp = (148.0, 0.0, -90.0)
+    M = Matrix.Translation((tp[0], tp[1], 0.0)) @ Matrix.Rotation(math.radians(tp[2]), 4, "Z")
+    ks = sorted(range(len(st.bridges["terminal_2000_a"])), key=lambda k: (M @ st.bridges["terminal_2000_a"][k][2]).y)
+    kd = ks[-1]                                            # the bridge on +Y
+    P = M @ st.bridges["terminal_2000_a"][kd][2]
+    rest = (M.to_3x3() @ Vector((0, -1, 0))).normalized()
+    target = P + (Matrix.Rotation(math.radians(-35.0), 3, "Z") @ rest) * 17.0
+    wr = 90.0
+    R = Matrix.Rotation(math.radians(wr), 3, "Z")
+    door_local = Vector((-2.84 - 0.25, -24.1, 0.0))
+    wpos = Vector((target.x, target.y, 0.0)) - R @ door_local
+    st.wide_at = (wpos.x, wpos.y, wr)
+    dock(st, "terminal_2000_a", tp, kd, (target.x, target.y, 3.4))
+    undocked(st, "terminal_2000_a", tp, ks[0])
     st.put("tower_2000_a", 140.0, -80.0, 0.0)
     st.put("hangar_2000_a", 92.0, -100.0, 0.0)
-    st.put("aircraft_1994_widebody_a", 86.0, 15.0, 90.0)
+    st.put("aircraft_1994_widebody_a", *st.wide_at)
     st.put("aircraft_2042_clean_a", 96.0, -52.0, 90.0)
-    service(st, 86.0, 15.0, 90.0, (-2.84, -8.8), 64.0, 3.4, fuel_at=(14.0, 4.0))
+    wx, wy, _ = st.wide_at
+    service(st, wx, wy, 90.0, (-2.84, -8.8), 64.0, 3.4, fuel_at=(14.0, 4.0), stairs=False)
     for k in range(4):                                # a train of baggage containers waiting by the widebody's hold
-        st.put("prop_air_uld_a", 74.0 - 2.2 * k, 6.0, 90.0)
+        st.put("prop_air_uld_a", wx - 12.0 - 2.2 * k, wy - 9.0, 90.0)
     for y in (-60.0, -20.0, 20.0, 60.0):
         st.put("prop_air_floodlight_a", 58.0, y, -90.0)
     for k in range(12):
@@ -293,7 +369,7 @@ def scene_1935(st, a):
         building(st, bid)
     props(st)
     for pid in ("airport_rwy_paved_end", "airport_rwy_paved_threshold", "airport_rwy_paved_tdz", "airport_rwy_paved_aim", "airport_rwy_paved_mid",
-                "airport_rwy_paved_gap", "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_apron", "airport_apron_stand"):
+                "airport_rwy_paved_gap", "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_apron", "airport_apron_stand_01", "airport_apron_stand_02", "airport_apron_stand_03", "airport_apron_stand_04"):
         piece(st, pid)
     runway(st, "paved", 0.0, -200.0, 50)
     for y in range(-6, 5):
@@ -307,7 +383,7 @@ def scene_1935(st, a):
         for iy in range(-4, 4):
             x, y = ix * TILE + 4.0, iy * TILE + 4.0
             if ix == 7 and iy in (-3, 1):
-                st.put("airport_apron_stand", x, y, 90.0)
+                st.put(f"airport_apron_stand_{(-3, 1).index(iy) + 1:02d}", x, y, 90.0)
             else:
                 apron(st, x, y)
     st.put("terminal_1930_a", 72.0 + 7.4, -2.0, -90.0)

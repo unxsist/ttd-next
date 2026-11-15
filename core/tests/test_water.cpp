@@ -266,14 +266,19 @@ WB_TEST(water_a_coaster_sails_between_the_ports_of_sallowwold) {
     WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
     w.companies[0].unlimited = true;
     w.cal.year = 1950;
-    // The generator's ports: quay ground at x 210, y 135..140 and x 238, y 21..26, fronts east.
-    const Plan qa = w.plan(cmd::build_quay(210, 135, kEdgeE, 5, -2));
+    // The generator's two ports: quay ground on a straight shore, the sea dredged deep in front.
+    const std::vector<std::pair<i32, i32>> ports = find_ports(w.map);
+    WB_EXPECT_EQ(ports.size(), static_cast<std::size_t>(2));
+    if (ports.size() < 2) return;
+    const i32 px = ports[0].first, py = ports[0].second;
+    const Plan qa = w.plan(cmd::build_quay(px, py, kEdgeE, 5, -2));
     if (!qa.ok()) std::printf("  quay: %s at %d,%d\n", why_problem(qa.problems[0]).c_str(), qa.problems[0].x, qa.problems[0].y);
     WB_EXPECT(qa.ok());
-    const u32 a = WB_MUST(w, cmd::build_quay(210, 135, kEdgeE, 5, -2)).id;
-    const u32 b = WB_MUST(w, cmd::build_quay(238, 21, kEdgeE, 6, -2)).id;
-    const u32 yard = WB_MUST(w, cmd::build_shipyard(210, 140, kEdgeE)).id;
-    WB_EXPECT_EQ(water_class(w.map, 211, 137), kWaterSea); // dredged
+    const u32 a = WB_MUST(w, cmd::build_quay(px, py, kEdgeE, 5, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(ports[1].first, ports[1].second, kEdgeE, 6, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(px, py + 5, kEdgeE)).id;
+    WB_EXPECT_EQ(water_class(w.map, px + 1, py + 2), kWaterSea); // dredged
+    // The port town takes goods (its houses within the quay's reach).
     ShipRun r = ship_line(w, a, b, yard, "coaster_goods");
     run_ships(w, r, 60000);
     WB_EXPECT(r.arrived_a >= 1);

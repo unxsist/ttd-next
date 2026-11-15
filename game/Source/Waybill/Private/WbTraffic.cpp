@@ -284,7 +284,7 @@ void FWbTraffic::BuildKinds()
 		}
 	}
 	KindIndex.Reset();
-	for (int32 K = 0; K < Kinds.Num(); ++K) { KindIndex.Add(Kinds[K].Asset, K); }
+	for (int32 KI = 0; KI < Kinds.Num(); ++KI) { KindIndex.Add(Kinds[KI].Asset, KI); }
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d kinds (%d of them the company's only), %d with art: %d with their axles in the sidecar, %d with their own palette"), Kinds.Num(), Kinds.Num() - 21, WithArt, WithAxles, WithPalette);
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d kinds of road vehicle, %d drawn as their art (the others as boxes of their size)"), Kinds.Num(), WithArt);
 }
@@ -1368,7 +1368,8 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	// the snapshot's (kept while it is used). Switching anew places every vehicle again.
 	MapNow = Snapshot.map;
 #ifdef WB_HAVE_ROAD_GEOM
-	const bool bWantCore = MapNow && Net.IsFromCore() && FWbTune::Get().F(TEXT("traffic.core_lanes"), 1.0f) > 0.5f;
+	// (only with the road surfaces drawn as geometry: the kit's modules draw a two-armed tile as an L, the core as a chord)
+	const bool bWantCore = MapNow && Net.IsFromCore() && FWbRoadKit::bModulesOff && FWbTune::Get().F(TEXT("traffic.core_lanes"), 1.0f) > 0.5f;
 #else
 	const bool bWantCore = false;
 #endif

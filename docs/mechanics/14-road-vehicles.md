@@ -660,6 +660,11 @@ Where the code differs from 8.1 to 8.7, this is what it does (api.md 24 has the 
   - A vehicle joining from a link gives way at its end to anyone in the outer lane within 50 m behind.
 - **The road authority** lays the generator's motorway plans in their year. Each long straight stretch
   near a town gets a road across it and a diamond.
+- **Trunk roads**: once a month, from 1920, the authority takes one pair of big towns 1 to 12 km apart.
+  "Big" means at least 6,000 people before 1950, 3,500 before 1980, then 2,000. The pair is the month's
+  turn through all such pairs. It finds the way the roads already run between the two towns,
+  preferring the faster roads, and makes that way's lanes and main roads arterial, a stretch at a
+  time. Town streets, level crossings, bridges, stops and depots stay as they are.
 - **Turning round** at a dead end is a three-point turn in the turning head. A bay's two places are side by
   side; the manoeuvre in a bay is the same three-point turn, moved to its place's side.
 - **Long trips**: a coarse guide leads the route search. Each tile chunk (32 tiles) is two nodes, its
@@ -673,4 +678,4 @@ Where the code differs from 8.1 to 8.7, this is what it does (api.md 24 has the 
 - **A motorway curve over a river** is drawn tighter until the crossing and its ramps are on a straight
   beside it (a bridge is straight).
 - **Not built**: cuttings for motorways through steep ground, one-way roads for the player, taking a road back down a class, interchanges on diagonal
-  motorways, motorway-to-motorway junctions, trunk-road upgrades other than the authority's motorways.
+  motorways, motorway-to-motorway junctions.

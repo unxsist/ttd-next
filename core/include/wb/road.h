@@ -137,6 +137,9 @@ i32 road_link_from(const Map& map, i32 hx, i32 hy, u32 heading);
 i32 road_link_len_mm(const RoadLink& l);
 // Whether node (hx, hy) is the end of any road bridge.
 bool road_bridge_end_at(const Map& map, i32 hx, i32 hy);
+// The road authority's monthly trunk road (docs/core/api.md 24.6): one pair of big towns (the calendar's turn),
+// the country stretches of the road between them made arterial. Called by the towns' month; public for tests.
+void trunk_roads_month(World& w);
 // Whether node (hx, hy) is either end of any slip-road link.
 bool road_link_end_at(const Map& map, i32 hx, i32 hy);
 // Whether a road arm out to node (hx, hy) goes on there with no road tile beyond: a road bridge or a slip-road link

@@ -373,6 +373,12 @@ int stress(int argc, char** argv) {
     std::vector<double> ms;
     const int ticks = seconds * static_cast<int>(kTicksPerSecond);
     u64 s0 = 0, st0 = 0, f0 = 0, n0 = 0, c0 = 0;
+    const auto arterials = [&]() {
+        u32 n = 0;
+        for (u32 ti = 0; ti < w.map.tile_count(); ++ti) n += road_class(w.map.tile_at(ti).road) == kRoadArterial ? 1u : 0u;
+        return n;
+    };
+    const u32 arterial0 = arterials();
     const u64 writes0 = w.map.write_version();
     struct TickNote {
         double ms;
@@ -515,6 +521,7 @@ int stress(int argc, char** argv) {
         std::printf(" [t %d %.1f ms: %llu searches, %llu states, nets %llu, guide %llu]", notes[k].t, notes[k].ms, static_cast<unsigned long long>(notes[k].searches),
                     static_cast<unsigned long long>(notes[k].states), static_cast<unsigned long long>(notes[k].nets), static_cast<unsigned long long>(notes[k].guide));
     std::printf("\n");
+    std::printf("arterial road tiles: %u at the start, %u at the end\n", arterial0, arterials());
     std::printf("map chunk writes: %.1f a tick\n", static_cast<double>(w.map.write_version() - writes0) / max_of(ticks, 1));
     std::printf("searches in all: %llu (states %llu, failed %llu), networks made %llu\n", static_cast<unsigned long long>(w.road_cache.searches),
                 static_cast<unsigned long long>(w.road_cache.states), static_cast<unsigned long long>(w.road_cache.failed), static_cast<unsigned long long>(w.road_cache.nets_built));

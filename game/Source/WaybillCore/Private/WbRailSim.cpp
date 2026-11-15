@@ -1,6 +1,8 @@
 // See WbRailSim.h. Plain C++ on purpose: it also builds on the small machine against the core's CMake
 // library (tools/rail/check_layout.sh), which is how the layouts below were checked.
 #include "WbRailSim.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 #include <algorithm>
 #include <chrono>
@@ -279,10 +281,22 @@ bool FWbRailSim::BuildTestLayout(bool bSecondTrainRuns, std::string& Err)
 	Ok = Ok && Must(cmd::line_add_stop(Line, Station, 1, 14 * kTicksPerSecond), Err);
 	Ok = Ok && Must(cmd::create_train(Line), Err, &R);
 	const u32 Express = R.id;
-	const char* Consist[] = {"loco_express_a", "tender_a", "coach_a", "coach_a", "coach_a", "coach_a", "coach_brake_a"};
-	for (const char* V : Consist)
+	// -railexpress=id,id,... and -railfreight=id,id,... (vehicles-engine: any consist on the review layout, so the art
+	// jobs can see their stock in motion); defaults as before.
+	const auto ConsistOf = [](const TCHAR* Key, std::vector<std::string> Default)
 	{
-		const int Type = FindVehicle(C, V);
+		FString List;
+		if (!FParse::Value(FCommandLine::Get(), Key, List, false)) { return Default; }
+		TArray<FString> Ids;
+		List.ParseIntoArray(Ids, TEXT(","), true);
+		std::vector<std::string> Out;
+		for (const FString& Id : Ids) { Out.push_back(TCHAR_TO_UTF8(*Id.TrimStartAndEnd())); }
+		return Out.empty() ? Default : Out;
+	};
+	const std::vector<std::string> Consist = ConsistOf(TEXT("railexpress="), {"loco_express_a", "tender_a", "coach_a", "coach_a", "coach_a", "coach_a", "coach_brake_a"});
+	for (const std::string& V : Consist)
+	{
+		const int Type = FindVehicle(C, V.c_str());
 		if (Type < 0) { Err = std::string("no vehicle ") + V; return false; }
 		Ok = Ok && Must(cmd::train_add_vehicle(Express, Type), Err);
 	}
@@ -302,10 +316,10 @@ bool FWbRailSim::BuildTestLayout(bool bSecondTrainRuns, std::string& Err)
 		}
 		Ok = Ok && Must(cmd::create_train(GoodsLine), Err, &R);
 		const u32 Goods = R.id;
-		const char* GoodsConsist[] = {"loco_tank_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_van_a"};
-		for (const char* V : GoodsConsist)
+		const std::vector<std::string> GoodsConsist = ConsistOf(TEXT("railfreight="), {"loco_tank_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_van_a"});
+		for (const std::string& V : GoodsConsist)
 		{
-			const int Type = FindVehicle(C, V);
+			const int Type = FindVehicle(C, V.c_str());
 			if (Type >= 0) { Ok = Ok && Must(cmd::train_add_vehicle(Goods, Type), Err); }
 		}
 		Ok = Ok && Must(cmd::place_train(Goods, 31, 10, kLayerSurface, kPieceEW, 0, 2000), Err);

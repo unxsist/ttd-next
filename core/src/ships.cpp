@@ -1204,6 +1204,7 @@ void apply_edge_tiles(World& w, const std::vector<std::pair<u32, Tile>>& tiles, 
         built.push_back(ch.first);
     }
     build_impl::clear_loose_objects(w, built, &rec);
+    clear_edges_across(w, built, 1, rec); // and the boundaries on and round it
     for (UndoTile& ut : rec.tiles) ut.after = w.map.tile_at(ut.index);
     w.graph_dirty = true;
     ++w.track_revision;

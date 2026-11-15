@@ -249,6 +249,8 @@ private:
 	int32 LayCount = 0;
 	TMap<int32, int32> LayRank;
 	TArray<FWbLayEvent> LayEvents;
+	TArray<FVector> LayPlaces;        // each rank's place (dust goes up there as the front passes)
+	int32 LayDustNext = 0;
 	uint32 LaySubmittedRevision = 0xFFFFFFFFu;
 	double LayHold = 0.0;             // after the submit: the laid overlay stays until the track appears (or this runs out)
 	FVector LastBuiltAt = FVector::ZeroVector;

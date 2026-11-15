@@ -152,6 +152,22 @@ FVector FWbSteam::Gust(const FVector& P) const
 		0.7f * FMath::Sin(X * 0.41f - T * 0.71f + 4.2f) + 0.45f * FMath::Sin(Y * 1.33f + T * 1.19f + 0.4f) + 0.25f * FMath::Sin(X * 2.7f + T * 2.1f + Y * 0.9f));
 }
 
+void FWbSteam::Dust(const FVector& MapPos, float Strength)
+{
+	// Engine A: two or three puffs a little apart, thrown out low and sideways, earth-brown; they thin but do not
+	// evaporate like steam, and lie under a ceiling a metre and a half up.
+	const int32 N = 2 + int32(Rand() * 2.0f);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FVector Off((Rand() - 0.5f) * 3.0f, (Rand() - 0.5f) * 3.0f, 0.15f);
+		const FVector Vel((Rand() - 0.5f) * 1.8f, (Rand() - 0.5f) * 1.8f, 0.4f + Rand() * 0.5f);
+		FPuff& P = Spawn(uint16(0xFFF0), MapPos + Off, Vel, 1.3f + Rand() * 0.9f, 0.8f * Strength, 1.7f * Strength, 0.5f, 0.04f, 1.6f);
+		P.Tint = FLinearColor(0.60f, 0.53f, 0.43f);
+		P.Evaporate = 0.0f;
+		P.Ceiling = 1.5f;
+	}
+}
+
 FWbSteam::FPuff& FWbSteam::Spawn(uint16 Group, const FVector& Pos, const FVector& Vel, float Life, float Size0, float Grow, float Dens, float Lift, float Drag)
 {
 	static FPuff Dummy;

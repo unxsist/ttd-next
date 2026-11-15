@@ -44,16 +44,18 @@ namespace
 	const FLinearColor ColKeep(0.85f, 0.90f, 1.0f, 0.16f);
 	const FLinearColor ColRemove(1.0f, 0.55f, 0.15f, 0.95f);
 	const FLinearColor ColBad(1.0f, 0.12f, 0.08f, 0.95f);
-	const FLinearColor ColFill(0.95f, 0.72f, 0.25f, 0.34f);
+	const FLinearColor ColFill(0.86f, 0.70f, 0.40f, 0.26f);   // Engine A: calmer (the banks' slabs shouted over the line)
 	const FLinearColor ColCut(0.42f, 0.27f, 0.13f, 0.50f);
 	const FLinearColor ColBridge(0.78f, 0.82f, 0.90f, 0.55f);
 	const FLinearColor ColTunnel(0.72f, 0.56f, 1.0f, 0.90f);
 	const FLinearColor ColPlatform(0.93f, 0.91f, 0.84f, 0.36f);
 	const FLinearColor ColMarker(1.0f, 1.0f, 1.0f, 0.85f);
 	// Engine A: the construction animation (ballast and rails going down behind a warm laying front) and a snapped node.
-	const FLinearColor ColBallast(0.50f, 0.46f, 0.40f, 0.92f);
-	const FLinearColor ColSteel(0.86f, 0.87f, 0.90f, 1.0f);
-	const FLinearColor ColHead(1.0f, 0.80f, 0.45f, 0.95f);
+	// (the ghost's material is unlit: these are the colours as seen, so darker than the real stone and steel)
+	const FLinearColor ColBallast(0.22f, 0.20f, 0.18f, 0.96f);
+	const FLinearColor ColSleeper(0.30f, 0.21f, 0.14f, 1.0f);
+	const FLinearColor ColSteel(0.66f, 0.67f, 0.70f, 1.0f);
+	const FLinearColor ColHead(1.0f, 0.72f, 0.32f, 0.95f);
 	const FLinearColor ColSnap(1.0f, 0.86f, 0.42f, 0.95f);
 	const FLinearColor ColRibbon(0.45f, 1.0f, 0.62f, 0.62f);
 
@@ -457,6 +459,7 @@ void AWbBuild::ReadKeys()
 //   <seconds> click <x> <y>
 //   <seconds> move <x> <y>                                      the pointer goes there, button up
 //   <seconds> key bend|level|longer|shorter|cancel
+//   <seconds> undo                                              the last build undone (AWbBuild::Undo)
 
 void AWbBuild::LoadScript(const FString& Path)
 {
@@ -481,6 +484,7 @@ void AWbBuild::LoadScript(const FString& Path)
 		else if (Tok[1] == TEXT("click")) { Step.Kind = 3; Step.A = Step.B = FVector2D(Num(2), Num(3)); Step.Dur = 0.0; }
 		else if (Tok[1] == TEXT("move")) { Step.Kind = 4; Step.A = Step.B = FVector2D(Num(2), Num(3)); Step.Dur = 0.3; }
 		else if (Tok[1] == TEXT("key")) { Step.Kind = 5; Step.Arg = Tok.IsValidIndex(2) ? Tok[2] : FString(); }
+		else if (Tok[1] == TEXT("undo")) { Step.Kind = 6; }   // Engine A: the last build undone, as the interface's Ctrl+Z does
 		else { continue; }
 		Script.Add(Step);
 	}
@@ -501,6 +505,10 @@ void AWbBuild::RunScript(double Seconds)
 			else SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
 				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : Step.Arg == TEXT("signal") ? EWbBuildTool::Signal
 				: Step.Arg == TEXT("land") ? EWbBuildTool::Land : Step.Arg == TEXT("upgrade") ? EWbBuildTool::Upgrade : EWbBuildTool::None);
+		}
+		else if (Step.Kind == 6)
+		{
+			Undo();
 		}
 		else if (Step.Kind == 5)
 		{
@@ -611,6 +619,13 @@ void AWbBuild::Tick(float DeltaTime)
 	{
 		LayT += DeltaTime;
 		LayFront = LayDur > 0.0 ? LayT / LayDur * double(LayCount) : double(LayCount);
+		// Dust where the pieces go down (or come up), at most about fourteen puffs of it along the route.
+		const int32 DustEvery = FMath::Max(1, LayCount / 14);
+		while (LayDustNext < LayPlaces.Num() && double(LayDustNext) <= LayFront - 0.3)
+		{
+			if (LayDustNext % DustEvery == 0 && Rail.IsValid()) { Rail->BuildDust(LayPlaces[LayDustNext], 1.0f); }
+			++LayDustNext;
+		}
 		if (LayT >= LayDur || bPressed) { FinishLaying(); }
 		else { BuildGhost(); return; }
 	}
@@ -666,7 +681,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	State.bSnapped = false;
 	if (bTrackTool && FWbTune::Get().F(TEXT("build.snap_px"), 16.0f) > 0.0f)
 	{
-		const double Radius = FMath::Clamp(MetresPerPixel() * FWbTune::Get().F(TEXT("build.snap_px"), 16.0f), 2.5, 32.0);
+		const double Radius = FMath::Clamp(MetresPerPixel() * FWbTune::Get().F(TEXT("build.snap_px"), 16.0f), 4.0, 32.0);   // at least a node's spacing
 		Node = SnapToTrack(Map, FVector2D(State.PointerMap.X, State.PointerMap.Y), Node, Radius, State.bGuideway && State.Tool == EWbBuildTool::Track, State.bSnapped);
 	}
 	EndNode = FIntPoint(Node.hx, Node.hy);
@@ -997,6 +1012,8 @@ void AWbBuild::StartLaying(const TSharedPtr<FPlanData>& Laying)
 		Sum += Places.Last();
 	}
 	LayCount = Places.Num();
+	LayPlaces = Places;
+	LayDustNext = 0;
 	State.bDragging = false;
 	State.bLaying = true;
 	if (LayCount == 0) { LayT = 0.0; LayDur = 0.0; FinishLaying(); return; }
@@ -1122,7 +1139,8 @@ void AWbBuild::BuildGhost()
 	// dragging one on the node it would end at; drawn to existing track (snapped), the ring is larger and warm.
 	if (bTrackTool && (State.bPointerOnLand || State.bDragging) && !State.bLaying)
 	{
-		const double W = FMath::Max(0.22, RailW * 1.8), S = FMath::Max(1.6, RailW * 9.0);
+		const double Px = MetresPerPixel();
+		const double W = FMath::Max(0.22, Px * 2.5), S = FMath::Max(1.6, Px * 14.0);   // about 14 pixels across, 2.5 thick
 		const auto Ring = [&](const FIntPoint& N, double Size, const FLinearColor& C)
 		{
 			const FVector2D P = NodeXY(N.X, N.Y);
@@ -1295,15 +1313,30 @@ void AWbBuild::BuildGhost()
 					continue;
 				}
 				const double Bed = FMath::Clamp(Laid * 1.6, 0.0, 1.0), Rails = FMath::Clamp(Laid * 1.6 - 0.6, 0.0, 1.0);
+				const double Sleepers = FMath::Clamp(Laid * 1.6 - 0.25, 0.0, 1.0);
 				if (Item.layer == wb::kLayerGuide) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, Faded(ColBallast, 0.5f + 0.45f * float(Bed))); }
-				else { Box(A + Up * 0.12, B + Up * 0.12, BedW * (0.55 + 0.45 * Bed), 0.22 * Bed + 0.02, Faded(ColBallast, 0.35f + 0.6f * float(Bed))); }
+				else
+				{
+					Box(A + Up * 0.12, B + Up * 0.12, BedW * (0.55 + 0.45 * Bed), 0.22 * Bed + 0.02, Faded(ColBallast, 0.35f + 0.6f * float(Bed)));
+					// The sleepers, one after another along the piece (only where they are big enough to see).
+					if (Sleepers > 0.0 && RailW <= 0.35)
+					{
+						const int32 N = FMath::Max(1, FMath::RoundToInt32(FVector::Dist2D(A, B) / 0.65));
+						const int32 Shown = FMath::RoundToInt32(N * Sleepers);
+						for (int32 k = 0; k < Shown; ++k)
+						{
+							const FVector Pk = A + (B - A) * ((k + 0.5) / N) + Up * 0.3;
+							Box(Pk - Side * 1.3, Pk + Side * 1.3, 0.26, 0.14, ColSleeper);
+						}
+					}
+				}
 				if (Rails > 0.0 && !bOnArc)
 				{
 					const double Drop = (1.0 - Rails) * 1.2;
 					Box(A + Side * Half2 + Up * (0.45 + Drop), B + Side * Half2 + Up * (0.45 + Drop), RailW, 0.11, ColSteel);
 					Box(A - Side * Half2 + Up * (0.45 + Drop), B - Side * Half2 + Up * (0.45 + Drop), RailW, 0.11, ColSteel);
 				}
-				if (Laid < 1.0) { Box(A + Up * 0.6, B + Up * 0.6, BedW * 1.15, 0.06, Faded(ColHead, 0.9f * float(1.0 - Laid))); }
+				if (Laid < 1.0) { Box(A + Up * 0.9, B + Up * 0.9, BedW * 1.2, 0.9, Faded(ColHead, 0.85f * float(1.0 - Laid))); }   // the front
 				continue;
 			}
 			if (Item.layer == wb::kLayerGuide && !bRemove && !bKeep)
@@ -1409,11 +1442,11 @@ void AWbBuild::BuildGhost()
 		// The top, eight metres wide: along the way it rises, when it does.
 		if (wb::form_kind(Item.formation) == wb::kFormRiseN || wb::form_kind(Item.formation) == wb::kFormRiseS)
 		{
-			Box(FVector(X0 + 4.0, Y0, 0.5 * (F[0] + F[1])), FVector(X0 + 4.0, Y0 + 8.0, 0.5 * (F[2] + F[3])), 8.0, 0.05, Faded(Earth, Earth.A * 0.7f));
+			Box(FVector(X0 + 4.0, Y0, 0.5 * (F[0] + F[1])), FVector(X0 + 4.0, Y0 + 8.0, 0.5 * (F[2] + F[3])), 8.0, 0.05, Faded(Earth, Earth.A * 0.45f));
 		}
 		else
 		{
-			Box(FVector(X0, Y0 + 4.0, 0.5 * (F[0] + F[3])), FVector(X0 + 8.0, Y0 + 4.0, 0.5 * (F[1] + F[2])), 8.0, 0.05, Faded(Earth, Earth.A * 0.7f));
+			Box(FVector(X0, Y0 + 4.0, 0.5 * (F[0] + F[3])), FVector(X0 + 8.0, Y0 + 4.0, 0.5 * (F[1] + F[2])), 8.0, 0.05, Faded(Earth, Earth.A * 0.45f));
 		}
 		static const int32 EdgeDX[4] = { 0, 1, 0, -1 }, EdgeDY[4] = { -1, 0, 1, 0 };   // south, east, north, west
 		for (int32 e = 0; e < 4; ++e)

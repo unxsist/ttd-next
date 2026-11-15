@@ -201,6 +201,26 @@ Since: the fields' rebuilds in place upload only what changed (`fefb7c9f`), the 
 while the camera zooms (`db93966c`), and the signals' arms no longer explode at the fastest speed (`dcd67825`: the 0.7-11 s
 frames there).
 
+### v0.5c (Shipping, main `earlier`, packaged in `C:\Games\WaybillTestB`)
+
+Busy 1965, 3440 x 1440 offscreen, quiet the build PC, the game's own rows:
+
+| View | v0.5b fps | **v0.5c fps** | frame p99 (ms) | game thread mean / max |
+|---|---|---|---|---|
+| Opening view | 69.1 | **74.8** | 21.3 | 6.2 / 28 |
+| Biggest town | 73.0 | **79.3** | 21.7 | 6.5 / 29 |
+| Busiest platform | 46.9 | **77.2** | 21.4 | 5.9 / 156 |
+| High street | 51.4 | **80.3** | 20.9 | 6.5 / 30 |
+| Whole region (card-bound) | 61.3 | **60.0** | 21.3 | 5.5 / 77 |
+| Zooming 120 m to 18 km and back | 6.8-17.4 | **60.1-63.2** | 25-37 | 10-16 / 43 |
+| Panning fast at 900 m | 10.7-54 | **48.7-57.9** | 46-80 | 14.5-19.6 / 98 |
+| Fastest speed | 8.2 (one 11.5 s frame) | **65.4** | 35.7 | 13.1 / 160 |
+| Following a train | 51.2 | **63.7** | 25.4 | 7.2 / 24 |
+
+Memory: working set settles at 6.4 GB as in v0.5b, but **peaks at 10.0 GB while zooming and panning** (commit 19.7 GB,
+video 9.7 GB; v0.5b 6.6 / 15.1 / 8.4): more is streamed in while the camera moves, and let go a few dozen chunks a frame.
+Next: the panning hitches (p99 46-80 ms) and that peak.
+
 ## 3. Fixed
 
 | When | What | Before | After |

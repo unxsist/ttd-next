@@ -705,8 +705,9 @@ sim.submit(cmd::buy_train(line, depot));
 
 - Houses (`ObjectType::population > 0`) belong to the nearest **town** (`cmd::create_town`, or
   the map's `town` lines, which come before the objects). Ten times a month each offers
-  passengers and mail to the best-rated station that reaches it; the station's rating is the
-  share that comes, the rest stays at home.
+  passengers and mail to the stations that reach it: the best rating among them is the share
+  that comes (the rest stays at home), and the stations share it in proportion to their ratings
+  (spec 06 4.4; since 2026-11-15, before that the best-rated took all).
 - A station **collects** a cargo from the moment a train that carries it is bought for a line
   that calls there (so people are waiting when the first train arrives), and **accepts** a
   cargo when the buildings in reach add up to 100 acceptance points
@@ -776,7 +777,6 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | Where a train stops | centred on the platform (as in M1) | far end by default (06 4.3) |
 | Vehicles beyond the platform | load all the same | do not load (06, 11) |
 | Lines | stations in order, round and round | orders with load and unload flags (11) |
-| What houses offer | all to the best-rated station in reach | split between stations by rating (06 4.4) |
 | Waiting cargo | a count per station and cargo under the anywhere rule; under `rules destinations` (new county games) packets with origin, destination, next stop and age, changes and leg payment (section 19) | batches with origin and age, transfers (06 4.5, 07 4.4; 15) |
 | Frequency in the rating | since a train that carries the cargo last stood there | since one last loaded some (06 4.6) |
 | Vehicle age in the rating | always new | by age (06, 10) |
@@ -986,8 +986,9 @@ flour (three shops in a station's reach are enough).
   the type's ("Westbank Colliery"). Map files: `industry <type id> x y`, after the towns.
 - **Production** (spec 09 4.2, 4.4): every 300 ticks an industry makes a tenth of its month.
   A primary industry makes its base output; a processing one makes as many runs as its stock and
-  capacity allow. It offers that to the best-rated station whose reach (12 tiles) touches its
-  footprint and that collects the cargo, which gets the rating's share. A station collects a
+  capacity allow. It offers that to the stations whose reach (12 tiles) touches its footprint and
+  that collect the cargo: the best rating is the share that comes, and they share it by rating
+  (spec 06 4.4), so a lorry bay or a quay beside a railway station gets its part. A station collects a
   freight cargo once a train that carries it is bought for a line calling there.
 - **Acceptance**: an industry gives 100 points for each cargo it takes in; buildings with
   `accepts` add theirs. Delivered cargo is paid as in spec 07 (coal, grain and flour have their

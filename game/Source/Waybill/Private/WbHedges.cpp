@@ -42,7 +42,6 @@ bool AWbHedges::Build(AWbTerrain* InTerrain)
 	KindAsset[1] = TEXT("hedge_8m_a_wood");
 	KindAsset[2] = TEXT("hedge_8m_b_wood");
 	KindAsset[3] = TEXT("prop_village_wall_stone_8m");
-	for (const TCHAR* T : { TEXT("tree_oak_a_wood"), TEXT("tree_oak_b_wood"), TEXT("tree_oak_c_wood"), TEXT("tree_beech_a_wood"), TEXT("tree_lime_a_wood") }) { TreeAssets.Add(T); }
 	const int32 Per = FWbMapData::HedgeCell;
 	ChunksX = (M.W + Per - 1) / Per;
 	ChunksY = (M.H + Per - 1) / Per;
@@ -142,11 +141,7 @@ void AWbHedges::Grow(const FChunk& Chunk, FGrown& Out) const
 				// The wall is a plain edge object (its length along the asset's x): a quarter turn more than a hedge (edge_y).
 				const bool bWall = Edges[E].Kind == wb::kHedgeWall;
 				Add(KindAsset[Edges[E].Kind], Edges[E].Pos, Edges[E].Bearing + Turn + (bWall ? 90.0 : 0.0), Edges[E].Length, bWall ? 1.0 : 0.94 + 0.12 * HedgeRand(S, 4), S, bWall);
-				if (Edges[E].Kind == wb::kHedgeRow && TreeAssets.Num() > 0 && wb::hedge_tree_at(TX, TY, Edges[E].Edge))
-				{
-					const FName Tree = TreeAssets[FMath::Min(TreeAssets.Num() - 1, int32(HedgeRand(S, 5) * TreeAssets.Num()))];
-					Add(Tree, Edges[E].Pos, HedgeRand(S, 6) * 360.0, 1.0, 0.8 + 0.35 * HedgeRand(S, 7), S ^ 0xBEEFu);
-				}
+				// (A hedgerow's standard trees are the map's own sparse tile forest on the hedge's tile: the woods draw them.)
 			}
 		}
 	}
@@ -255,7 +250,6 @@ void AWbHedges::Tick(float DeltaTime)
 		const int32 PerFrame = Live == 0 ? Want.Num() : FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("hedges.chunks_per_frame"), 6.0f)));
 		const int32 Count = FMath::Min(PerFrame, Want.Num());
 		for (const FName& A : KindAsset) { if (!A.IsNone()) { Kind(A); } }   // the meshes are loaded here, before the workers grow
-		for (const FName& A : TreeAssets) { Kind(A); }
 		TArray<FGrown> Grown;
 		Grown.SetNum(Count);
 		ParallelFor(Count, [&](int32 K) { Grow(Chunks[Want[K].Value], Grown[K]); });

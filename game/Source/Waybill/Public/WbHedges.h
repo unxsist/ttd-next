@@ -14,8 +14,8 @@ class UStaticMesh;
  * objects: the 32 km region has about 800,000 edges of them. They are drawn here in 128 m chunks round the camera,
  * within hedges.range_m of it (2,500 m), a few chunks a frame, and let go 30 % further out; beyond, the ground draws
  * the field boundaries itself. The pieces are the art the hedge objects used (hedge_8m_a, hedge_8m_b,
- * prop_village_wall_stone_8m), one per 8 m edge, a diagonal one stretched; a hedgerow carries a standard tree where
- * the core's hedge_tree_at says. A chunk is grown again when its hedges change (a field built over, cleared again:
+ * prop_village_wall_stone_8m), one per 8 m edge, a diagonal one stretched (a hedgerow's standard trees are the map's
+ * sparse tile forest, drawn by the woods). A chunk is grown again when its hedges change (a field built over, cleared again:
  * FWbMapData::HedgeRev).
  */
 UCLASS()
@@ -53,7 +53,6 @@ private:
 	TArray<FChunk> Chunks;
 	TMap<FName, FKind> Kinds;
 	FName KindAsset[4];      // by HedgeKind (0 none)
-	TArray<FName> TreeAssets;
 	int32 ChunksX = 0, ChunksY = 0;
 	int32 Live = 0, Instances = 0;
 	double LogClock = 0.0, RevClock = 0.0;

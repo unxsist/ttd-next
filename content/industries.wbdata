@@ -22,10 +22,10 @@
 # station in reach (12 tiles of its footprint); it gives 100 acceptance points for each cargo
 # it takes in.
 
-industry colliery      "Colliery"      primary    footprint 3 3 produce coal 120 era 1850 900 1920 1300 1960 1100 2000 500 2050 250 density 12 town_dist 12 60 apart 30 hills
-industry power_station "Power Station" consumer   footprint 3 3 accept coal years 1880 0 density 6 town_dist 8 50 apart 60
-industry farm          "Farm"          primary    footprint 2 2 produce grain 90 density 20 town_dist 8 50 apart 20
-industry flour_mill    "Flour Mill"    processing footprint 2 2 input grain 10 output flour 8 capacity 30 density 6 town_dist 4 30 apart 40
+industry colliery      "Colliery"      primary    footprint 3 3 produce coal 120 era 1850 900 1920 1300 1960 1100 2000 500 2050 250 density 12 town_dist 12 60 apart 30 hills asset industry_colliery asset industry_colliery_1960_a from 1960
+industry power_station "Power Station" consumer   footprint 3 3 accept coal years 1880 0 density 6 town_dist 8 50 apart 60 asset industry_power_station asset industry_power_station_1960_a from 1960
+industry farm          "Farm"          primary    footprint 2 2 produce grain 90 density 20 town_dist 8 50 apart 20 asset industry_farm asset industry_farm_1970_a from 1970
+industry flour_mill    "Flour Mill"    processing footprint 2 2 input grain 10 output flour 8 capacity 30 density 6 town_dist 4 30 apart 40 asset industry_flour_mill asset industry_flour_mill_1960_a from 1960
 
 # The night 3 chains (docs/mechanics/09-industries.md 7.2). The looks are the industry artist's.
 industry forest         "Forest"         primary    footprint 4 4 produce wood 150 era 1850 1100 2050 900 density 14 town_dist 14 80 apart 30 woods 8 asset industry_forest_1900_a asset industry_forest_1980_a from 1980

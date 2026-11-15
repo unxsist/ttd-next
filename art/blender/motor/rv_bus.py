@@ -326,11 +326,11 @@ def coach_1952(vid="coach_1952_a", era=1951):
         x, y, z = c
         if n.z < -0.6 or z < 0.47:
             return NB
+        if y < y0 + 0.9 and z > 2.52 and (n.y < -0.2 or n.z > 0.3):
+            return B1                                     # the dome over the screen: the roof's colour, one clean line
         if n.y < -0.45 and y < y0 + 0.9:                  # the front
             if gz0 - 0.05 < z < 2.52:
                 return GLC
-            if 2.56 < z < 2.74 and abs(x) < 0.62:
-                return NB
             return B1 if z < waist else B2
         if n.y > 0.45 and y > y1 - 0.9:                   # the back
             if 1.80 < z < 2.50 and abs(x) < 0.85:
@@ -426,7 +426,7 @@ def coach_1988(vid="coach_1988_a", era=1986):
     gz0, gz1 = 1.92, 3.02
     door = (y0 + 0.30, y0 + 1.25)
     breaks = [y0 + 1.40, y1 - 0.45] + list(door) + [a for ya in (yfa, yr1, yr2) for a in (ya - 0.62, ya + 0.62)]
-    B = BusBody(dict(y0=y0, y1=y1, W=W, zb=0.42, zt=zt, crown=0.10, rb=0.05, rt=0.22, rows=[0.50, 0.62, 0.80, 1.00, 1.20, 1.45, waist - 0.06, waist, gz0, gz1, 3.12],
+    B = BusBody(dict(y0=y0, y1=y1, W=W, zb=0.42, zt=zt, crown=0.10, rb=0.05, rt=0.22, rows=[0.50, 0.62, 0.80, 1.00, 1.20, 1.45, 1.55, waist - 0.06, waist, gz0, gz1, 3.12],
                      waist=waist, tumble=0.06, plan_f=0.22, plan_r=0.32, dome_f=0.20, dome_r=0.25, rake=13.0, rake_len=2.4,
                      arches=[(yfa, r, r + 0.07), (yr1, r, r + 0.07), (yr2, r, r + 0.07)], breaks=breaks, step=0.14, crease=35.0))
 
@@ -455,8 +455,7 @@ def coach_1988(vid="coach_1988_a", era=1986):
                 return GLC
             if n.x < 0 and y0 + 0.25 < y < y0 + 1.40 and 1.30 < z < gz1:     # the driver's side window, deep
                 return GLC
-            d = z - stripe(y)
-            if 0.0 < d < 0.10 or 0.18 < d < 0.24 or 0.32 < d < 0.35:
+            if 1.00 < z < 1.20 or 1.45 < z < 1.55:          # two straight stripes along the side (the operator's art comes from 2d)
                 return B2
             return B1
         return B1

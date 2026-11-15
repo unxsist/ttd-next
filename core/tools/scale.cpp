@@ -96,6 +96,12 @@ int main(int argc, char** argv) {
     const double run = seconds_since(t0);
     std::printf("%d ticks: %.3f ms a tick on average, %.1f ms the worst (a 30 Hz tick has 33 ms)\n", ticks, run * 1000.0 / ticks, worst * 1000.0);
     std::printf("memory after running: %.0f MB resident\n", rss_mb() - rss0);
+    // A capture (what save_state and state_hash copy under the lock).
+    {
+        const auto tc = std::chrono::steady_clock::now();
+        const std::shared_ptr<const World> cap = sim.capture();
+        std::printf("capture (under the world lock): %.1f ms\n", seconds_since(tc) * 1000.0);
+    }
     // A save.
     t0 = std::chrono::steady_clock::now();
     std::vector<u8> save;

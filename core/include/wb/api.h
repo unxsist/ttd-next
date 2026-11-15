@@ -201,6 +201,9 @@ struct CompanyView {
 };
 
 // The state of the world after `tick` ticks.
+// The save bytes of a captured game (Sim::capture), compressed: what Sim::save_state gives.
+void encode_state(const World& captured, std::vector<u8>& out);
+
 struct Snapshot {
     u32 tick = 0;
     // Calendar.
@@ -266,6 +269,11 @@ public:
     void drain_events(std::vector<Event>& out); // appends everything that happened since the last call
     u64 state_hash() const;
     void save_state(std::vector<u8>& out) const;
+    // A copy of the running game taken in a moment, under the lock for a few milliseconds: the map's
+    // tile and object chunks are shared with the running game, not copied. Encode it on any thread
+    // (encode_state, or its hash()) while the game runs on: an autosave of a 32 km map then stalls
+    // nobody (docs/core/api.md 21.5). The copy is the state after the last completed tick.
+    std::shared_ptr<const World> capture() const;
     u32 tick() const;
 
     // Direct access for tools and tests. Simulation thread only.

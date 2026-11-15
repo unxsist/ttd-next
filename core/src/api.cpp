@@ -86,15 +86,21 @@ void Sim::drain_events(std::vector<Event>& out) {
     events_.clear();
 }
 
-u64 Sim::state_hash() const {
+// Both work on a capture: the world lock is held only while it is copied (its map chunks shared),
+// so the simulation thread is not held up for the seconds a 32 km map takes to encode.
+u64 Sim::state_hash() const { return capture()->hash(); }
+
+void Sim::save_state(std::vector<u8>& out) const { encode_state(*capture(), out); }
+
+std::shared_ptr<const World> Sim::capture() const {
     std::lock_guard<std::mutex> lock(world_mutex_);
-    return world_.hash();
+    auto copy = std::make_shared<World>(world_);
+    copy->log = nullptr;
+    copy->events.clear();
+    return copy;
 }
 
-void Sim::save_state(std::vector<u8>& out) const {
-    std::lock_guard<std::mutex> lock(world_mutex_);
-    world_.save_snapshot(out);
-}
+void encode_state(const World& captured, std::vector<u8>& out) { captured.save_snapshot(out); }
 
 u32 Sim::tick() const {
     std::lock_guard<std::mutex> lock(out_mutex_);

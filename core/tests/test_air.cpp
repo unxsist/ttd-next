@@ -379,3 +379,20 @@ WB_TEST(object_chunks_follow_changes_and_summaries_add_up) {
     for (const present::TownFootprint& t : towns)
         std::printf("  town %u: tiles (%d, %d) to (%d, %d), %u buildings, %u people, tallest %u m\n", t.town, t.x0, t.y0, t.x1, t.y1, t.buildings, t.population, t.tallest_m);
 }
+
+WB_TEST(a_captured_game_saves_while_the_game_runs_on) {
+    Sim sim(wbt::game_content());
+    World& w = sim.world();
+    make_air_world(w, 2);
+    for (int t = 0; t < 3000; ++t) sim.step(1);
+    std::vector<u8> direct;
+    sim.save_state(direct);
+    const u64 h = sim.state_hash();
+    const std::shared_ptr<const World> cap = sim.capture();
+    for (int t = 0; t < 2000; ++t) sim.step(1); // the game runs on; the capture keeps the old state
+    std::vector<u8> later;
+    encode_state(*cap, later);
+    WB_EXPECT(later == direct);
+    WB_EXPECT(cap->hash() == h);
+    WB_EXPECT(sim.state_hash() != h);
+}

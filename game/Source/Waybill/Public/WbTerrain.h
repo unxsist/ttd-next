@@ -236,6 +236,16 @@ private:
 	static constexpr int32 GroundSlices = 8;
 	void StepGroundSlices();
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkComponents;
+	// perf-cpu: the meshes of dropped chunks give their render data back in stages instead of at the next garbage collection
+	// (zooming and panning dropped a few hundred a minute: 2-3 GB of memory that waited up to a minute, the "memory rise"
+	// of v0.5c). Pending: dropped this frame; Settling: the frame after (the scene has let the primitive go once this
+	// fence is passed), then their resources are released; Releasing: their CPU copy freed once that fence is passed.
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> RetiredPending;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> RetiredSettling;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> RetiredReleasing;
+	FRenderCommandFence SettlingFence, ReleasingFence;
+	void RetireChunkComponent(UStaticMeshComponent* Component);
+	void StepRetired();
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
 	UPROPERTY() TObjectPtr<class AWbWoods> Woods;

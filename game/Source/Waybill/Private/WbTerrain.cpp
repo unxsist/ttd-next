@@ -162,15 +162,42 @@ int32 AWbTerrain::NumMissingChunks() const
 	return N;
 }
 
+void AWbTerrain::RetireChunkComponent(UStaticMeshComponent* Component)
+{
+	UStaticMesh* Mesh = Component->GetStaticMesh();
+	ChunkComponents.Remove(Component);
+	Component->DestroyComponent();
+	// only the meshes made here (WbMesh::Finish with this actor as their outer), never an asset
+	if (Mesh && Mesh->GetOuter() == this && FWbTune::Get().F(TEXT("terrain.retire_meshes"), 1.0f) > 0.5f) { RetiredPending.Add(Mesh); }
+}
+
+void AWbTerrain::StepRetired()
+{
+	if (RetiredReleasing.Num() > 0 && ReleasingFence.IsFenceComplete())
+	{
+		for (UStaticMesh* Mesh : RetiredReleasing) { if (Mesh) { Mesh->SetRenderData(nullptr); } }   // its GPU resources are gone: the CPU copy now
+		RetiredReleasing.Reset();
+	}
+	if (RetiredSettling.Num() > 0 && SettlingFence.IsFenceComplete() && RetiredReleasing.Num() == 0)
+	{
+		for (UStaticMesh* Mesh : RetiredSettling) { if (Mesh) { Mesh->ReleaseResources(); } }
+		RetiredReleasing = MoveTemp(RetiredSettling);
+		RetiredSettling.Reset();
+		ReleasingFence.BeginFence();
+	}
+	if (RetiredPending.Num() > 0 && RetiredSettling.Num() == 0)
+	{
+		RetiredSettling = MoveTemp(RetiredPending);
+		RetiredPending.Reset();
+		SettlingFence.BeginFence();
+	}
+}
+
 void AWbTerrain::DropChunk(uint64 Key)
 {
 	if (FChunk* C = Live.Find(Key))
 	{
-		if (C->Component)
-		{
-			ChunkComponents.Remove(C->Component);
-			C->Component->DestroyComponent();
-		}
+		if (C->Component) { RetireChunkComponent(C->Component); }
 		Live.Remove(Key);
 		++Dropped;
 	}
@@ -803,11 +830,7 @@ void AWbTerrain::AttachChunkMesh(FChunk& Chunk, UStaticMesh* Mesh)
 
 	// A fresh static component per build: the old one is dropped. Static mobility keeps the
 	// chunk in every cache (shadows, Lumen) between edits.
-	if (Chunk.Component)
-	{
-		ChunkComponents.Remove(Chunk.Component);
-		Chunk.Component->DestroyComponent();
-	}
+	if (Chunk.Component) { RetireChunkComponent(Chunk.Component); }
 	UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this);
 	Comp->SetMobility(EComponentMobility::Static);
 	Comp->SetStaticMesh(Mesh);
@@ -1343,6 +1366,7 @@ void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	WB_SCOPE(Terrain);
+	StepRetired();
 	{ WB_SCOPE(TerrainGround); FollowGround(); }
 	// big maps and memory: the chunks follow the camera, a few a frame (a bigger budget for the first seconds of a map).
 	if (RootLevel > 0 || Live.Num() > 0)

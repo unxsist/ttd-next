@@ -2497,9 +2497,9 @@ Events (`Event::mode` 2): `ShipBought`, `ShipLeftDepot`, `ShipArrived`, `ShipDep
 
 ### 22.7 The roster
 
-36 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
+72 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
 the art id: narrowboat (1850-1935, canal, 6 km/h, 30 t), sailing barge (1850-1914, canal, 80 t),
-paddle packet (1850-1925, river, 250 passengers or mail), motor barge (1905-1965, canal, 350 t),
+paddle packet (1850-1925, river, 250 passengers or mail), steam launch (1880-1960, canal, 12 km/h, 60 passengers or mail: a river bus), motor barge (1905-1965, canal, 350 t),
 steel motor barge (1965-, canal, 16 km/h, 400 t), motor coaster (1935-1975, river, 750 t), ferry (1965-2040, sea, 600 passengers), container feeder
 (1975-, sea, 4,000 crates of goods), hydrogen coaster (2040-, river, 3,000 t). Ids `<hull>_<cargo>`.
 

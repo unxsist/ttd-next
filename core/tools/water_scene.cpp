@@ -212,6 +212,20 @@ int main(int argc, char** argv) {
         }
         std::printf("paid %lld after %u ticks\n", static_cast<long long>(paid), t);
         if (paid == 0) return 1;
+        if (canal) { // then on until a boat comes up to a lock's gates: the save opens just before it locks through
+            for (u32 k = 0; k < 40000; ++k) {
+                bool at_gate = false;
+                for (u32 i = 0; i < w.ships.slot_count() && !at_gate; ++i)
+                    at_gate = w.ships.alive_at(i) && w.ships.at(i).lock_wait != kNoId && w.ships.at(i).state != ShipState::InLock;
+                if (at_gate) break;
+                w.step();
+                w.events.clear();
+                ++t;
+            }
+            for (u32 i = 0; i < w.ships.slot_count(); ++i)
+                if (w.ships.alive_at(i) && w.ships.at(i).lock_wait != kNoId)
+                    std::printf("a boat at the gates of the lock at %d,%d, tick %u\n", w.map.tile_x(w.ships.at(i).lock_wait), w.map.tile_y(w.ships.at(i).lock_wait), t);
+        }
         std::vector<u8> bytes;
         w.save_snapshot(bytes);
         if (!write_file(out, bytes.data(), bytes.size())) return 1;

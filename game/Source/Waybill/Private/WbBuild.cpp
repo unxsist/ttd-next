@@ -1808,6 +1808,32 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			State.Available = P.available;
 			for (int32 i = 0; i < 4; ++i) { State.Info[i] = P.info[i]; }
 			// build-lead: the line in words and numbers for the strip, the side profile and the tags.
+			if (!Data->bLine && !Data->bRoadLine && !P.parts.empty())
+			{
+				// build-lead: a station's or a depot's plan on a slope: the levelled site and the line relaid to meet it
+				// (build-core 25.3), for the strip and a tag.
+				State.Parts.Reset();
+				for (const wb::PlanPart& CP : P.parts)
+				{
+					FWbBuildPart Part;
+					Part.Kind = EWbPartKind(FMath::Min<uint8>(uint8(CP.kind), uint8(EWbPartKind::Relaid)));
+					Part.Tiles = CP.tiles;
+					Part.LengthM = CP.length_m;
+					Part.ExtentM = CP.extent_m;
+					Part.Cost = CP.cost;
+					Part.bBad = CP.bad;
+					if (P.items.size() > size_t(CP.first_item))
+					{
+						const wb::PlanItem& It = P.items[size_t(CP.first_item)];
+						Part.MapPos = FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, double(It.level) + 3.0);
+					}
+					Part.Label = Part.Kind == EWbPartKind::Relaid ? FString::Printf(TEXT("Line relaid level to meet it · %d m"), CP.length_m)
+						: Part.Kind == EWbPartKind::Site ? (CP.extent_m > 0 ? FString::Printf(TEXT("Site levelled · up to %d m of earth"), CP.extent_m) : FString(TEXT("Level site")))
+						: FString();
+					Part.bTag = Part.Kind == EWbPartKind::Relaid || (Part.Kind == EWbPartKind::Site && CP.extent_m >= 2);
+					if (!Part.Label.IsEmpty()) { State.Parts.Add(MoveTemp(Part)); }
+				}
+			}
 			if (Data->bLine || Data->bRoadLine)
 			{
 				State.Parts = Data->Parts;
@@ -1898,7 +1924,15 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else { State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to take up the track") : TEXT("Drag along the track to take up")) : TEXT("Press on track or a road and drag along it, or click what to take away"); }
 		break;
 	}
-	case EWbBuildTool::Platform: State.Hint = State.bOk ? (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length")) : TEXT("A platform needs straight level track"); break;
+	case EWbBuildTool::Platform:
+	{
+		// build-lead: on a slope the core levels the site and relays the line to meet it; the hint says so.
+		const bool bRelaid = State.Parts.ContainsByPredicate([](const FWbBuildPart& Pt) { return Pt.Kind == EWbPartKind::Relaid; });
+		State.Hint = !State.bOk ? (State.Problems.Num() > 0 ? State.Problems[0].Text : FString(TEXT("The station cannot stand here")))
+			: bRelaid ? (State.bDragging ? TEXT("Release to build: the line is relaid level under the platform") : TEXT("Click to build: the line is relaid level under the platform"))
+			: (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length"));
+		break;
+	}
 	case EWbBuildTool::Depot: State.Hint = State.bOk ? TEXT("Click to build the depot") : TEXT("The depot cannot stand here"); break;
 	case EWbBuildTool::Upgrade: State.Hint = State.bDragging ? (State.bOk ? (State.UpgradeKind == wb::kRailPlain ? TEXT("Release to take the track back to plain") : TEXT("Release to convert the track")) : TEXT("Cannot be converted like this"))
 		: State.UpgradeKind == wb::kRailElectric ? TEXT("Press on the track and drag along it to wire it") : State.UpgradeKind == wb::kRailHighSpeed ? TEXT("Press on the track and drag along it to relay it for high speed") : TEXT("Press on the track and drag along it to take it back to plain"); break;

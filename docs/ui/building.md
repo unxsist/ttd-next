@@ -55,20 +55,32 @@ If any of these needs the manual, the tool is wrong.
 ### 3.2 The drag
 
 - The route is the dogleg (a run, one 45 degree bend, a run), as before; `W` swaps which comes first. The core bends a
-  diagonal where it must cross on a straight (spec 19, 4.2).
-- **The line is drawn as what it will be:**
+  diagonal where it must cross on a straight (spec 19, 4.2). A third shape, **find a way** (build-core's
+  `route_track`, coming), goes round houses and works and crosses roads square; it is also the first fix offered when
+  the dogleg is refused.
+- **The first answer must be the sensible one.** At-grade first (cross a road on the level, join or cross a line
+  square), then a small detour, then a bridge, and a tunnel only where the land itself is high. Never a cutting dug in a
+  flat field to pass under a farmhouse or another line (build-core scores those as a last resort); the player can still
+  force a bridge or tunnel.
+- **The line is drawn as what it will be**: solid, translucent preview geometry shaded by a fixed low sun (the ghost
+  material is unlit, so each face gets its own shade), with a bright outline that reads from the default camera and
+  from far out. Widths are real close in and never thinner than about 18 pixels for the bed far out. Hachures and
+  wireframes were tried first and read as a CAD overlay; they are gone.
 
-  | Part | Ghost | Label (when long or big enough) |
+  | Part | Ghost | Tag (only the big things) |
   |---|---|---|
-  | On the ground | the bed and two rails, in the build colour | none |
-  | Embankment | a raised bed with sloping sides down to the land, amber | "Embankment 6 m" over 4 m |
-  | Cutting | the bed sunk with sides up to the land, umber | "Cutting 5 m deep" over 4 m |
-  | Bridge | a deck, piers every tile down to the ground or the river bed, steel blue | "Masonry arches 230 m · 14 m tall · £18,600 · 110 km/h"; the reason when the tool chose it over a bank |
-  | Tunnel | two portals, the line under the hill dashed on the surface, violet | "Tunnel 184 m · £25,800" |
-  | Level crossing | the crossing plate, build colour | none |
+  | On the ground | a ballast bed (stone grey) with two steel rails and bright edges | none |
+  | Embankment | the bed raised, its slopes as earth surfaces (ochre) down to where they meet the land, the toe outlined | over 6 m high and 80 m long |
+  | Cutting | the bed sunk, its slopes as darker earth surfaces up to the land, the crest outlined (rust) | over 6 m deep and 80 m long |
+  | Bridge | a girder deck (steel blue), a pier under every tile down to the ground or the river, its shadow on the land | always over 16 m: "Stone arch bridge · 232 m · 6 m tall · 110 km/h · £27,542", and why ("over the water") |
+  | Tunnel | the hill darkened along the bore with its edges dashed (violet), a stone portal with its dark arch at each mouth | always over 16 m: "Tunnel · 184 m · 7 m under · £25,800", and why |
+  | Relaid line | the company's own track at its new levels, teal | "Line relaid to meet it · 96 m" |
+  | Level crossing | the bed across the road | none |
   | Refused | that stretch red | the reason and the fix (3.5) |
 
-  Labels are anchored to their part in the world and drawn by the interface as tags, never overlapping.
+  Tags are anchored to their part in the world and drawn by the interface, never overlapping; everything else is in
+  the strip and the side profile. One summary sits at the pointer: length, climb, steepest, total price, and the fix
+  key when refused.
 - **The pointer chip** shows the total price, large; red when it cannot be paid.
 - **The strip** (interface) says what it is: "Track 640 m · climbs 29 m · steepest 1 in 11", the parts as coloured
   chips in order, the price, and the options with their names.
@@ -151,7 +163,13 @@ the first-time hints stop.
 - The ghost is one instanced mesh (boxes); a 400-tile plan draws in under a millisecond on the game thread.
 - Contours: marching squares over the corridor's corner heights, only when the route changes.
 
-## 7. Who does what
+## 7. Filming it
+
+Before and after are filmed as the player plays: the default camera (bearing 45, 40 degrees down, 900 m, the 15 degree
+lens), full screen at 3440 x 1440, drags at a hand's speed (a screen's width in about three seconds), the same script on
+the v0.4 package and on the pass (`tools/building/film.txt`). If it does not read there, it is not done.
+
+## 8. Who does what
 
 | | |
 |---|---|

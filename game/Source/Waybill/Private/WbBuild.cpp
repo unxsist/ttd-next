@@ -133,6 +133,53 @@ namespace
 
 	bool IsWater(const wb::Map& Map, int32 X, int32 Y) { return Map.has_tile(X, Y) && Map.tile(X, Y).ground == uint8(wb::Ground::Water); }
 
+	/**
+	 * Engine A (night 3): what the remove tool takes away at tile A (a drag from A to B: the rectangle, for the kinds that
+	 * come away by the rectangle: canals, quays and platforms). Candidates, the likeliest first; empty when there is nothing
+	 * the tool takes by a click there (track and roads are dragged).
+	 */
+	void RemovalsAt(const wb::Map& Map, const FIntPoint& A, const FIntPoint& B, bool bDragged, TArray<wb::Command>& Out)
+	{
+		Out.Reset();
+		if (!Map.has_tile(A.X, A.Y)) { return; }
+		const wb::Tile& T = Map.tile(A.X, A.Y);
+		const int32 X0 = FMath::Min(A.X, B.X), Y0 = FMath::Min(A.Y, B.Y), X1 = FMath::Max(A.X, B.X), Y1 = FMath::Max(A.Y, B.Y);
+		if (wb::water_work(T) == wb::kWorkCanal) { Out.Add(wb::cmd::remove_canal(X0, Y0, X1, Y1)); return; }
+		if (bDragged)
+		{
+			if (T.station != 0) { Out.Add(wb::cmd::remove_quay(X0, Y0, X1, Y1)); Out.Add(wb::cmd::remove_station(X0, Y0, X1, Y1)); }
+			return;
+		}
+		if (T.depot != 0)
+		{
+			const wb::u32 Depot = wb::u32(T.depot - 1);
+			Out.Add(wb::cmd::remove_depot(Depot));
+			Out.Add(wb::cmd::remove_shipyard(Depot));
+		}
+		if (wb::water_work(T) == wb::kWorkLock)
+		{
+			// The lock's id is its low end tile's index: walk down the chamber (its edge points to the high end).
+			static const int32 EX[4] = { 0, 1, 0, -1 }, EY[4] = { -1, 0, 1, 0 };
+			const int32 Down = (int32(wb::water_work_edge(T)) + 2) & 3;
+			int32 LX = A.X, LY = A.Y;
+			for (int32 k = 0; k < 8; ++k)
+			{
+				const int32 NX = LX + EX[Down], NY = LY + EY[Down];
+				if (!Map.has_tile(NX, NY) || wb::water_work(Map.tile(NX, NY)) != wb::kWorkLock) { break; }
+				LX = NX;
+				LY = NY;
+			}
+			Out.Add(wb::cmd::remove_lock(Map.tile_index(LX, LY)));
+		}
+		if (T.station != 0)
+		{
+			Out.Add(wb::cmd::remove_road_stop(A.X, A.Y));
+			Out.Add(wb::cmd::remove_quay(A.X, A.Y, A.X, A.Y));
+			Out.Add(wb::cmd::remove_airport(wb::u32(T.station - 1)));
+			Out.Add(wb::cmd::remove_station(A.X, A.Y, A.X, A.Y));
+		}
+	}
+
 	/** Engine A (night 3): the edge of tile T with water beyond it (the one nearer the pointer), else the edge nearest the pointer. */
 	int32 WaterEdge(const wb::Map& Map, const FIntPoint& T, const FVector2D& Pointer)
 	{
@@ -885,7 +932,22 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		TSharedPtr<FPlanData> Data = MakeShared<FPlanData>();
 		Data->Snapshot = Snap;
 		bool bHave = false;
-		if (State.Tool == EWbBuildTool::Upgrade && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
+		// Engine A (night 3): the remove tool over a depot, a stop, a quay, a lock, a shipyard, a canal, a platform or an
+		// airport: what a click takes away (the first of the candidates the core would do, else the first, for its reason).
+		TArray<wb::Command> Removals;
+		if (State.Tool == EWbBuildTool::Remove)
+		{
+			const bool bDragged = State.bDragging && StartTile != Tile;
+			RemovalsAt(Map, State.bDragging ? StartTile : Tile, Tile, bDragged, Removals);
+		}
+		if (Removals.Num() > 0)
+		{
+			Data->Command = Removals[0];
+			for (const wb::Command& Try : Removals) { if (Sim->Plan(Try).ok()) { Data->Command = Try; break; } }
+			Data->bRemove = true;
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Upgrade && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
 		{
 			// rail (the decades): the track along the drag's route becomes the kind in hand.
 			wb::tool::Node From;
@@ -2154,9 +2216,16 @@ void AWbBuild::BuildGhost()
 				if (Laid < 1.0) { Box(FVector(X0 + 0.2, Y0 + 4.0, Z + 0.3), FVector(X0 + 7.8, Y0 + 4.0, Z + 0.3), 7.6, 0.5, Faded(ColHead, 0.8f * float(1.0 - Laid))); }
 				continue;
 			}
+			if (Laid > 0.0 && bRemove)
+			{
+				// Engine A: taken down: the shed sinks into its floor and fades.
+				const double H = 5.2 * FMath::Clamp(1.0 - Laid * 1.2, 0.0, 1.0);
+				if (H > 0.05) { Box(FVector(X0 + 0.6, Y0 + 4.0, Z + H * 0.5), FVector(X0 + 7.4, Y0 + 4.0, Z + H * 0.5), 6.8, H, Faded(ColRemove, 0.5f * float(H / 5.2))); }
+				continue;
+			}
 			// Engine A: as an outline like the rest of the ghost: its footprint on the ground, its eaves, and the ridge.
 			{
-				const FLinearColor Shed = Item.bad ? ColBad : State.bOk ? FLinearColor(0.96f, 0.96f, 0.90f, 0.85f) : ColWarn;
+				const FLinearColor Shed = Item.bad ? ColBad : bRemove ? ColRemove : State.bOk ? FLinearColor(0.96f, 0.96f, 0.90f, 0.85f) : ColWarn;
 				const double EWd = FMath::Max(0.09, RailW * 0.8);
 				for (const double Zl : { Z + 0.15, Z + 4.2 })
 				{

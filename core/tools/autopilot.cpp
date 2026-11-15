@@ -1514,6 +1514,16 @@ struct Pilot {
         if (year >= content->available_from("track_electric") && best_speed(kRailElectric) > best_speed(kRailPlain))
             for (LineRec& l : lines)
                 if (l.rail == kRailPlain && upgrade(l, kRailElectric, "wired")) return;
+        // The busy game: one passenger line under wires as soon as an electric unit is on sale (a suburban line).
+        if (g_busy > 0 && year >= content->available_from("track_electric")) {
+            bool unit = false, wired = false;
+            for (const VehicleType& vt : content->vehicles)
+                unit = unit || (vt.mode == kModeRail && vt.needs == kRailElectric && vt.capacity > 0 && vt.on_sale(year));
+            for (const LineRec& l : lines) wired = wired || l.rail != kRailPlain;
+            if (unit && !wired)
+                for (LineRec& l : lines)
+                    if (l.kind == Kind::Passengers && l.rail == kRailPlain && upgrade(l, kRailElectric, "wired for the suburban units")) return;
+        }
         // High speed for the busiest passenger line, once its trains are on sale.
         const int hst = content->find_vehicle("hst_1995_a_power");
         if (hst >= 0 && content->vehicles[static_cast<std::size_t>(hst)].on_sale(year) && year >= content->available_from("track_highspeed")) {

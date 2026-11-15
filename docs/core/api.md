@@ -1037,8 +1037,10 @@ and several outputs (the sawmill: planks and pulp).
   before the era curve (0 until its first review: the type's base; `industry_level_of` reads it);
   `good_month`, the last month its share was 60 % or more; `prod3`, `trans3`, the last three
   months' production and carriage (`industry_share3`);
-- `Industry::state`: `kIndustryOpen` or `kIndustryClosing` (notice given; `closes_month` the
-  economy month it goes); `failing_months`, `ok_months`, `opened_month`, `last_change` (a
+- `Industry::state`: `kIndustryOpen`, `kIndustryClosing` (notice given; `closes_month` the
+  economy month it goes) or `kIndustryClosed` (derelict: it stands for `kIndustryDerelictMonths`,
+  60, making and taking nothing (`station_reaches_industry` is false for it), then its yard is
+  cleared; `closes_month` is then when it closed); `failing_months`, `ok_months`, `opened_month`, `last_change` (a
   `wb::IndustryChange`: `kChangeWellServed`, `kChangeServed`, `kChangeDropped`, `kChangeUnserved`).
 - **When**: `industries_month(world)` once an economy month as the books close
   (`core/src/industries.cpp`): levels, failing, notices and closing, then perhaps one opening.
@@ -1055,7 +1057,10 @@ industry window read them.
 
 **What the screen reads**: `IndustryStatus` (`Snapshot::industries`) adds per output cargo
 `level`, `made_month` (what it makes a month now, the era applied) and `share3` (per mille
-carried over three months); and `state`, `closes_month`, `last_change`, `why` (a
+carried over three months); and `state`, `closes_month`, `last_change`, `look` (a
+`wb::IndustryLook` for the art's overlays: `kLookRunning`; `kLookStruggling`, draw
+`<asset>_struggling`, while under notice, failing six months or more, losing its service or idle;
+`kLookClosed`, draw `<asset>_closed`, derelict), `why` (a
 `wb::IndustryWhy`: `kWhyIndSteady`, `Unserved`, `Rising`, `FallingDropped`, `FallingUnserved`,
 `Closing`, `IdleWorks`, `WaitingForInput`, `AtCapacity`, `Consumer`) with `why_cargo`.
 `why_industry(snapshot, industry_id)` (`wb/present/why.h`) gives the sentence: "Nobody carries

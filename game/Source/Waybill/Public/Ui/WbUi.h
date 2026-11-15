@@ -700,7 +700,7 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	// the new game form
 	FString NgCompany = TEXT("Marlvale Railway");
 	int32 NgCardSlot[2] = { 2, 4 };   // night 3: the size last chosen on the Marlvale and Sallowwold cards (their NgMap slots)
-	int32 NgMap = 2, NgSeed = 7, NgMode = 0;
+	int32 NgMap = 6, NgSeed = 7, NgMode = 0;      // quality pass: the 32 km region is the default card (world, perf-cpu)
 	static bool bRegionMaker;           // perf-cpu's region maker is in this build: the region is made for any year (WbUiMenus.cpp)   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
 	// The decades: when a game begins, and how fast its years go (content/eras.wbdata).
 	struct FNgEra { FString Id, Name; int32 From = 1850; };

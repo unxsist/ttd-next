@@ -2815,6 +2815,120 @@ vehicle lorry_2000_wood
 end
 # ---- end road ----
 
+# The steel motor barge (1965-): canals and locks through the late game.
+vehicle motorbarge1965_coal
+  name "Steel motor barge (coal)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity coal 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_grain
+  name "Steel motor barge (grain)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity grain 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_iron_ore
+  name "Steel motor barge (ore)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity iron_ore 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_goods
+  name "Steel motor barge (goods)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity goods 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_oil
+  name "Steel motor barge (oil)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity oil 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_fuel
+  name "Steel motor barge (fuel)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity fuel 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_wood
+  name "Steel motor barge (wood)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity wood 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+vehicle motorbarge1965_pulp
+  name "Steel motor barge (pulp)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 4444
+  price 9000
+  running_cost 1200
+  capacity pulp 400
+  years 1965 0
+  life 45
+  asset ship_motorbarge_1965_a
+end
+
 # ---- Aircraft (docs/mechanics/18-aircraft-and-airports.md 4.3) ----
 # air: approach speed mm/s, cruise level m (game altitude), runway surface and tiles needed, landing fee.
 # The ids are the art ids (art/export/aircraft). max_speed is the cruise speed.

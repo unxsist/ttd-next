@@ -12,6 +12,8 @@ want="${*:-water coast trains air}"
 res="${RES:-3440x1440}"
 for f in water_shots trains_shots coast_shots canal_dig air_shots parade_shots; do scp -q tools/vehicles/$f.txt buildpc:C:/ttd/vehicles/$f.txt 2>/dev/null; done
 S='C:\ttd\smoke\v04'
+# the art manifest is not in git: take main's (the imports write it there), or this checkout draws yesterday's art
+tools/buildpc/brun.sh 'Copy-Item C:\dev\ttd-next\game\Content\Data\assets.json C:\dev\ttd-next-sound\game\Content\Data\assets.json.new -Force; Move-Item C:\dev\ttd-next-sound\game\Content\Data\assets.json.new C:\dev\ttd-next-sound\game\Content\Data\assets.json -Force' >/dev/null 2>&1
 for w in $want; do
   case "$w" in
     water)  tools/rail/run.sh ve_${tag}_water capture 50 --shots tools/vehicles/water_shots.txt --res $res -load=$S\\canal_lock.wbsave -buildscript=C:/ttd/vehicles/canal_dig.txt

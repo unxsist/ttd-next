@@ -1326,3 +1326,18 @@ WB_TEST(a_diamond_interchange_takes_buses_on_and_off_a_motorway) {
     WB_EXPECT(loaded);
     if (loaded) WB_EXPECT_EQ(back.hash(), w.hash());
 }
+
+WB_TEST(the_road_authority_gives_a_town_near_its_new_motorway_a_way_on) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 256, 96, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    add_town(w, "Ashby", 120, 16);
+    WB_MUST(w, tool::drag_road(w.map, 104, 16, 136, 16)); // its high street (rows kRow and kRow + 1 are clear of houses)
+    WB_MUST(w, cmd::set_calendar_date(1975, 100));
+    WB_MUST(w, cmd::plan_motorway(1970, -1, {{20 * 8000, 48 * 8000 + 4000}, {230 * 8000, 48 * 8000 + 4000}}));
+    std::printf("  laid: state %u, %zu links, %zu bridges\n", w.motorway_plans[0].state, w.map.road_links.size(), w.map.road_bridges.size());
+    WB_EXPECT_EQ(w.motorway_plans[0].state, 1u);
+    WB_EXPECT_EQ(w.map.road_links.size(), 4u);
+    WB_EXPECT(w.map.road_bridges.size() >= 1u);
+}

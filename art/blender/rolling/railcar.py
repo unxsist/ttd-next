@@ -131,7 +131,7 @@ def body():
     tip_f = (0.0, -L / 2, float(np.mean(zt_)))
     tip_r = (0.0, L / 2, tip_f[2])
     sk = E.loft(loops, slot, name="body", part="body", tip_front=tip_f, tip_rear=tip_r, floor_slot=NB, sharp=38.0)
-    E.line_skin(sk, 0.04, floor_z=Z_SKIRT + 0.1, keep=lambda q: abs(q.y) < L / 2 - NOSE * 0.25)
+    E.line_skin(sk, 0.04, floor_z=Z_SKIRT + 0.1, keep=lambda q: abs(q.y) < L / 2 - NOSE * 0.25, recess=0.03)
     o.append(sk)
     # a polished line along the waist and under the windows, the length of the car
     for zz in (Z_BAND0 - 0.01, 1.30):

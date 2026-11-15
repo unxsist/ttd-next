@@ -100,7 +100,7 @@ def build_retail_shed(seed=1996):
     for x in np.arange(gx0 + 1.0, gx1 - 0.5, 1.4):
         for y in np.arange(gy0 + 1.0, gy1 - 0.5, 1.6):
             c = rng.choice([srgb("#3E6A2E"), srgb("#4E7A3A"), srgb("#B8342A"), srgb("#D9A82A"), srgb("#E6E2D6"), srgb("#7A3A8A"), srgb("#2E5A2A")])
-            g.box((x - 0.55, y - 0.6, 0.05), (x + 0.55, y + 0.6, 0.05 + rng.uniform(0.25, 0.6)), "foliage_hedge", jit(c, rng, 0.08), skip=("z0",))
+            g.box((x - 0.55, y - 0.6, 0.05), (x + 0.55, y + 0.6, 0.05 + rng.uniform(0.25, 0.6)), "m_planting", jit(c, rng, 0.08), skip=("z0",))
     tk.lane(g, gx0, gy0, gx1, gy1, rng, slot="m_paving_slab", col=(0.82, 0.82, 0.8), z=0.04, seed=seed + 1, puddles=1)
     # the car park: tarmac, rows of bays, planted islands (tree anchors), trolley shelters, lighting columns
     tk.lane(g, -39.4, -31.4, 39.4, sy0 - 0.02, rng, slot="m_paving_gravel", col=(0.38, 0.38, 0.39), z=0.04, seed=seed + 2, puddles=4, water=(0.32, 0.32, 0.34))

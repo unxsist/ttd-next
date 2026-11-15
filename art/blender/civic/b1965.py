@@ -112,7 +112,7 @@ def build_estate_pub(seed=1966):
         g.box((x - 0.6, y0 - 1.0, 0.0), (x + 0.6, y0 - 0.6, 0.5), PC, (0.85, 0.85, 0.83), bevel=True)
         for k in range(6):
             c = (srgb("#C8342A"), srgb("#D9A82A"), srgb("#E6E2D6"))[k % 3]
-            g.box((x - 0.5 + k * 0.17, y0 - 0.92, 0.5), (x - 0.38 + k * 0.17, y0 - 0.68, 0.5 + rng.uniform(0.12, 0.25)), "foliage_hedge", jit(c, rng, 0.08), skip=("z0",))
+            g.box((x - 0.5 + k * 0.17, y0 - 0.92, 0.5), (x - 0.38 + k * 0.17, y0 - 0.68, 0.5 + rng.uniform(0.12, 0.25)), "m_planting", jit(c, rng, 0.08), skip=("z0",))
     return {"main": g, "plants": P, "age": 0.5}
 
 

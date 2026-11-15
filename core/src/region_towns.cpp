@@ -154,7 +154,8 @@ void Gen::build_places() {
                     g.st[a] = 2;
                 i64 d = isqrt64(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y)) * (1024 + vnoise(x, y, max_of<i32>(6, R / 2), 103) * 30 / 100) / 1024;
                 const i32 rd = road_d[a];
-                d = d * (rd <= 3 ? 70 : rd <= 10 ? 70 + (rd - 3) * 4 : 100) / 100;
+                if (p.rank >= 2) d = d * (rd <= 2 ? 38 : rd <= 6 ? 38 + (rd - 2) * 15 : 100) / 100; // a village is a street along its road
+                else d = d * (rd <= 3 ? 70 : rd <= 10 ? 70 + (rd - 3) * 4 : 100) / 100;
                 i32 yr = 1650;
                 const i64 want_pm = d * d * hist_now / max_of<i64>(1, static_cast<i64>(R) * R);
                 while (yr < 2100 && hist(yr) < want_pm) yr += 5;
@@ -324,7 +325,8 @@ void Gen::build_places() {
         int lines = 0;
         // Twice: a block that would not split (its shape against the lines of its lie) is tried again in the
         // other orientation, so no district is left as one big empty block.
-        for (int pass = 0; pass < 2; ++pass) {
+        // (A village or hamlet makes no new lanes: it is a street of houses along its roads, its green and church.)
+        for (int pass = 0; pass < (p.rank >= 2 ? 0 : 2); ++pass) {
         if (pass == 1)
             for (std::size_t a = 0; a < GN; ++a)
                 if (seen[a] == 1) seen[a] = 0;

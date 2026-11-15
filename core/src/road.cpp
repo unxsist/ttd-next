@@ -2277,6 +2277,81 @@ Command motorway_plan_command(const World& w, const MotorwayPlan& p) {
 }
 
 // Lays a plan whose year has come; false when something stands in its way (it tries again next year).
+void plan_interchange(World& w, const Command& c, bool exec, Plan& plan);
+
+// Runs a command of the road authority's (company 0xFF): planned, then done when it plans. True when done.
+bool authority_does(World& w, Command c, void (*fn)(World&, const Command&, bool, Plan&)) {
+    c.company = 0xFF;
+    Plan plan;
+    fn(w, c, false, plan);
+    if (!plan.ok()) return false;
+    Plan done;
+    fn(w, c, true, done);
+    return true;
+}
+
+// Where a newly laid motorway runs straight along an axis for 45 tiles or more with a town within 2.5 km of the
+// stretch's middle, the authority gives the town a way on (docs/core/api.md 24.6): a road across the motorway there
+// (16 tiles each side; it bridges by itself), joined to the town's nearest street, and a diamond.
+void auto_interchanges(World& w, const tool::RoadRoute& rr) {
+    constexpr i32 kStretch = 45, kReach = 312, kAcross = 16;
+    std::vector<u32> served;
+    std::size_t i = 0;
+    while (i < rr.heads.size()) {
+        std::size_t j = i;
+        while (j < rr.heads.size() && rr.heads[j] == rr.heads[i]) ++j;
+        const u8 h = rr.heads[i];
+        if ((h & 1) == 0 && j - i >= static_cast<std::size_t>(kStretch)) {
+            const std::size_t mid = i + (j - i) / 2;
+            tool::Node n{rr.hx, rr.hy};
+            for (std::size_t k = 0; k < mid; ++k) {
+                n.hx += kHeadingHx[rr.heads[k]];
+                n.hy += kHeadingHy[rr.heads[k]];
+            }
+            const i32 cx = (2 * n.hx + kHeadingHx[h]) / 4, cy = (2 * n.hy + kHeadingHy[h]) / 4; // the crossing line's tile
+            u32 town = kNoId;
+            i32 best = 0;
+            for (u32 t = 0; t < w.towns.slot_count(); ++t) {
+                if (!w.towns.alive_at(t)) continue;
+                const Town& tw = w.towns.at(t);
+                const i32 d = max_of(abs_of(tw.cx - cx), abs_of(tw.cy - cy));
+                if (d > kReach || std::find(served.begin(), served.end(), w.towns.id_at(t)) != served.end()) continue;
+                if (town == kNoId || d < best) town = w.towns.id_at(t), best = d;
+            }
+            if (town != kNoId) {
+                const Town& tw = *w.towns.get(town);
+                const i32 lx = -kHeadingHy[h] / 2, ly = kHeadingHx[h] / 2; // a tile to the left
+                // across: from the edge kAcross tiles to one side to the edge kAcross tiles to the other, through the line's tile
+                const tool::Node a{2 * (cx - lx * kAcross) + 1 - lx, 2 * (cy - ly * kAcross) + 1 - ly};
+                const tool::Node b{2 * (cx + lx * kAcross) + 1 + lx, 2 * (cy + ly * kAcross) + 1 + ly};
+                tool::RoadDragOptions ro;
+                ro.cls = kRoadMain;
+                bool ok = authority_does(w, tool::drag_road(w.map, a, b, ro), plan_build_road);
+                if (ok) { // joined to the town's nearest street, from the end nearer the town
+                    const tool::Node from = abs_of(a.hx / 2 - tw.cx) + abs_of(a.hy / 2 - tw.cy) <= abs_of(b.hx / 2 - tw.cx) + abs_of(b.hy / 2 - tw.cy) ? a : b;
+                    i32 tx = -1, ty = -1, td = 0;
+                    for (i32 y = tw.cy - 24; y <= tw.cy + 24; ++y)
+                        for (i32 x = tw.cx - 24; x <= tw.cx + 24; ++x) {
+                            if (!w.map.has_tile(x, y)) continue;
+                            const u16 r = w.map.tile(x, y).road;
+                            if (road_class(r) < kRoadStreet || road_class(r) > kRoadArterial) continue;
+                            const i32 d = abs_of(x - from.hx / 2) + abs_of(y - from.hy / 2);
+                            if (tx < 0 || d < td) tx = x, ty = y, td = d;
+                        }
+                    if (tx >= 0 && td > 1) {
+                        // to the edge of that street's tile facing the way it comes
+                        const i32 ex = from.hx / 2 < tx ? 2 * tx : (from.hx / 2 > tx ? 2 * tx + 2 : 2 * tx + 1);
+                        const i32 ey = ex == 2 * tx + 1 ? (from.hy / 2 < ty ? 2 * ty : 2 * ty + 2) : 2 * ty + 1;
+                        ok = authority_does(w, tool::road_polyline(w.map, {{from.hx * kHalfTileMm, from.hy * kHalfTileMm}, {ex * kHalfTileMm, ey * kHalfTileMm}}, ro), plan_build_road);
+                    }
+                }
+                if (ok && authority_does(w, cmd::build_interchange(n.hx, n.hy, h), plan_interchange)) served.push_back(town);
+            }
+        }
+        i = j;
+    }
+}
+
 bool lay_motorway_plan(World& w, MotorwayPlan& p) {
     const Command c = motorway_plan_command(w, p);
     Plan plan;
@@ -2299,10 +2374,12 @@ bool lay_motorway_plan(World& w, MotorwayPlan& p) {
         Tile& t = w.map.tile_at(ti);
         t.flags = static_cast<u8>(t.flags & ~kTileRoadReserve);
     }
+    if (p.interchanges.empty()) {
+        tool::RoadRoute rr;
+        if (road_route_of(c, rr)) auto_interchanges(w, rr);
+    }
     return true;
 }
-
-void plan_interchange(World& w, const Command& c, bool exec, Plan& plan);
 
 // The interchanges of a laid plan whose crossing roads are there (the others are tried again each year).
 void build_plan_interchanges(World& w, MotorwayPlan& p) {

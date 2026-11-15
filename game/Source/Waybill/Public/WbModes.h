@@ -60,6 +60,7 @@ struct FWbAircraftView
 	bool bGearDown = true;
 	double Gear = 1.0;                   // 0 up .. 1 down (the legs fold through their retract angle)
 	double AboveGround = 0.0;            // metres: a taildragger flies level only once it is off the ground
+	bool bAtStand = false;               // parked at its stand: the ground crew's steps, bowser and baggage come to it
 	bool bVisible = true;
 	FLinearColor Livery = FLinearColor(0.85f, 0.85f, 0.85f, -1.0f);   // alpha below 0: the art's own paint_default
 };
@@ -200,6 +201,7 @@ private:
 	FWbShips Ships;
 	FWbAir Air;
 	FWbPlaced Parts;
+	FWbPlaced Apron;                          // what stands round an aircraft at its stand
 	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
 	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
 	void DrawLamps();

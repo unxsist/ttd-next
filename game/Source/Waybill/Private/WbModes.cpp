@@ -1038,6 +1038,7 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	Ships.Lamps = &Lamps;
 	Air.Lamps = &Lamps;
 	Parts.Init(Owner, TEXT("station parts, depots, airports and piles"));
+	Apron.Init(Owner, TEXT("the stands' ground equipment"));
 	Canals.Init(Owner, TEXT("canals and locks"));
 	bInit = true;
 	FString Follow;
@@ -1088,6 +1089,31 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
 	Air.Update(AllAir, GameSeconds, CameraMap);
 	DrawLamps();
+	// At a stand: steps at the front door, a fuel bowser by the right wing root, a tug with three baggage carts behind the left
+	// wing (the aircraft artist's stand review). Placed in the aircraft's own frame, standing on the apron.
+	{
+		TArray<FWbPlaced::FItem> Kit;
+		for (const FWbAircraftView& A : AllAir)
+		{
+			if (!A.bAtStand) { continue; }
+			const FWbAssetInfo* Info = FWbAssets::Get().Find(A.Asset);
+			if (!Info) { continue; }
+			const FVector F = FVector(A.Forward.X, A.Forward.Y, 0.0).GetSafeNormal(), R = FVector(F.Y, -F.X, 0.0);   // forward, right
+			const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(F.X, F.Y));                               // compass, the way the nose points
+			const auto At = [&](const FVector& Local) { return A.Pos + R * Local.X - F * Local.Y; };              // asset space: +X right, -Y forward
+			const auto Add = [&](const TCHAR* Asset, const FVector& Local, double Turn) { FWbPlaced::FItem I; I.Asset = Asset; I.Pos = At(Local); I.Bearing = Bearing + Turn; Kit.Add(I); };
+			const double Size = FMath::Max(Info->BoundsM.IsValid ? Info->BoundsM.GetSize().Y : 20.0, 10.0);
+			if (const FVector* Door = Info->Anchors.Find(FName(TEXT("door_l1"))))
+			{
+				Add(Door->Z > 2.6 ? TEXT("prop_air_stairs_a") : TEXT("prop_air_stairs_b"), FVector(Door->X - 2.0, Door->Y, 0.0), 90.0);   // facing the door
+			}
+			Add(TEXT("prop_air_fuel_a"), FVector(Size * 0.16 + 3.0, -Size * 0.02, 0.0), 0.0);
+			Add(TEXT("prop_air_tug_a"), FVector(-Size * 0.22 - 3.0, Size * 0.18, 0.0), 180.0);
+			for (int32 k = 0; k < 3; ++k) { Add(TEXT("prop_air_cart_a"), FVector(-Size * 0.22 - 3.0, Size * 0.18 + 3.4 + k * 3.0, 0.0), 180.0); }
+			Add(TEXT("prop_air_chocks_a"), FVector(0.0, Size * 0.05, 0.0), 0.0);
+		}
+		Apron.Set(Kit);
+	}
 }
 
 void FWbModes::DrawLamps()
@@ -1404,6 +1430,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 		A.bGearDown = P.gear > 0.5;
 		A.Gear = P.gear;
 		A.AboveGround = P.on_ground ? 0.0 : FMath::Max(0.0, A.Pos.Z - GroundAt(A.Pos.X, A.Pos.Y));
+		A.bAtStand = V.phase == 1;   // wb::AirPhase::AtStand
 		bool bJet = false;
 		if (const FWbAssetInfo* Info = FWbAssets::Get().Find(A.Asset); Info && Info->Sidecar.IsValid()) { Info->Sidecar->TryGetBoolField(TEXT("jet"), bJet); }
 		A.bJet = bJet;

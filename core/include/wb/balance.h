@@ -156,7 +156,7 @@ constexpr i64 kMinPaidM = 160;         // deliveries pay from 20 tiles
 // ---- Destinations and transfers (docs/mechanics/15, docs/core/api.md 19) ----------------
 constexpr i64 kDemandD0Tiles = 128;        // attraction halves at this distance (1 km)
 constexpr i64 kDemandRefAttraction = 400;  // a destination this attractive brings a full share
-constexpr i64 kDemandMaxShare = 2000;      // per mille: all destinations together at most double the volume
+constexpr i64 kDemandMaxShare = 3000;      // per mille: all destinations together at most triple the volume
 constexpr i64 kDemandSelfTiles = 8;        // the distance of a trip within a town
 constexpr i64 kDemandFreightSize = 1000;   // the size of a place that takes freight
 constexpr i64 kRouteDetourPermille = 1250; // the way is this much longer than the straight line

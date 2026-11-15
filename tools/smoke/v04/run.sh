@@ -57,14 +57,14 @@ if [[ "$what" == saves || "$what" == all ]]; then
       echo "jshot ${name}_c"
       echo "quit"
     } > "$s"
-    specs+=("v04-$name:$s@-load=$remote\\$name.wbsave${follow:+@$follow}")
+    specs+=("${SMOKE_PREFIX:-v04}-$name:$s@-load=$remote\\$name.wbsave${follow:+@$follow}")
   done < <(grep '^| `' tools/smoke/v04/README.md)
 fi
 
 if [[ "$what" == scripts || "$what" == all ]]; then
   for s in tools/integration/v04/*.txt; do
     n=$(basename "$s" .txt); [[ -n "$only" && "$n" != "$only" ]] && continue
-    specs+=("v04-$n:$s@-wbplainstart")
+    specs+=("${SMOKE_PREFIX:-v04}-$n:$s@-wbplainstart")
   done
 fi
 

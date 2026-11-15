@@ -133,14 +133,15 @@ receives from town `T` in one offer then go out as follows:
    same company that belongs to `U` (a town's stations: those whose town is `U`; an industry's:
    those whose reach touches its footprint), accepts the cargo, and is not this station.
 2. **Volume (passengers and mail).** `S = min(MAX_SHARE, sum over reachable U of s(T, U))`,
-   `MAX_SHARE = 2,000`. The station receives `n x S / 1000` units, the thousandths carried
+   `MAX_SHARE = 3,000`. The station receives `n x S / 1000` units, the thousandths carried
    per station and cargo. One destination of full share gives today's volume; a second one (a
-   feeder to another town, a bus across the city) adds its own, up to twice.
+   feeder to another town, a bus across the city) adds its own, up to three times.
    **Freight** keeps its volume: `n` units, split by attraction alone.
-3. **Each unit's destination** is drawn among the reachable places in proportion to `a(T, U)`
-   (people and freight alike: the cap on each share limits how many come, not where they go, so a
-   city of 40,000 still draws more than a town of 4,000 once both are past a full share), by keyed randomness (seed, tick, station, origin, unit number): deterministic
-   and independent of every other draw.
+3. **Each unit's destination** is drawn among the reachable places in proportion to `s(T, U)`
+   for people (each destination brings its own share, so adding one never takes people from
+   another until the shares together pass `MAX_SHARE`; a trip within the town is one destination,
+   not the whole town's weight) and to `a` for freight, by keyed randomness (seed, tick, station,
+   origin, unit number): deterministic and independent of every other draw.
 4. **Nothing reachable**: the units wait with destination *anywhere* (4.1) and board any vehicle.
 
 The town's statistics (offered, carried) count `n`, before the volume factor, so that town
@@ -262,8 +263,8 @@ Monthly, each town at its own tick (as town growth, spec 08), and each industry 
 
 - **Potential**: its top `TOP_DESTINATIONS = 8` destinations by attraction among all towns (an
   industry: its top 4 among the places that take its cargo; a 32 km region has 1,200 industries), with a monthly potential
-  what the houses offer in a month times the shares of the eight together (capped at `MAX_SHARE`,
-  as if all were served), split by attraction (industries: base or last month's output split by
+  what the houses offer in a month times each destination's share, all of them together capped at
+  `MAX_SHARE` as if all were served (industries: base or last month's output split by
   attraction). A town's first destination is often itself
   (trips within the town: `from == to`; the overlay draws it as a ring at the town or leaves it out). Searching all towns
   for one town is O(towns); the month spreads the towns over its 3,000 ticks. On a 4,096-tile
@@ -296,7 +297,7 @@ One plain sentence per waiting group and per flow, in `present_why.cpp`:
 |---|---|---|
 | `D0` | 128 tiles | `balance::kDemandD0Tiles` |
 | `A_REF` | 400 | `balance::kDemandRefAttraction` |
-| `MAX_SHARE` | 2,000 per mille | `balance::kDemandMaxShare` |
+| `MAX_SHARE` | 3,000 per mille | `balance::kDemandMaxShare` |
 | within-town distance | 8 tiles | `balance::kDemandSelfTiles` |
 | `FREIGHT_SIZE` | 1,000 | `balance::kDemandFreightSize` |
 | `DETOUR` | 1,250 per mille | `balance::kRouteDetourPermille` |

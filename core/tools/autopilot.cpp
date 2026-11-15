@@ -1527,19 +1527,29 @@ struct Pilot {
                 if (w.towns.alive_at(i)) towns.push_back(i);
             std::sort(towns.begin(), towns.end(), [&](u32 a, u32 b) { return w.towns.at(a).population > w.towns.at(b).population; });
             if (towns.size() < 2) return;
-            // Its far end: the biggest town at least kMaglevApartTiles (1.2 km) from the biggest (a
-            // maglev is for distance; a near town has its railway), else the second biggest.
+            // The pair with the best expected return among the five biggest towns at least kMaglevApartTiles
+            // (1.2 km) apart (a maglev is for distance; a near town has its railway): a year's fares grow with
+            // the people at both ends, the guideway's price with the distance, so people x people / distance
+            // (core 2's measurement, 2026-11-15: the biggest town's far pair did not pay back by 2050).
+            // None so far apart: the two biggest.
             constexpr i32 kMaglevApartTiles = 150;
-            std::size_t far = 1;
-            for (std::size_t k = 1; k < towns.size(); ++k) {
-                const Town& t0 = w.towns.at(towns[0]);
-                const Town& tk = w.towns.at(towns[k]);
-                if (max_of(abs_of(tk.cx - t0.cx), abs_of(tk.cy - t0.cy)) >= kMaglevApartTiles) {
-                    far = k;
-                    break;
+            std::size_t near_i = 0, far = 1;
+            i64 best_score = -1;
+            const std::size_t top = min_of<std::size_t>(towns.size(), 5);
+            for (std::size_t i = 0; i < top; ++i)
+                for (std::size_t j = i + 1; j < top; ++j) {
+                    const Town& ti = w.towns.at(towns[i]);
+                    const Town& tj = w.towns.at(towns[j]);
+                    const i32 d = max_of(abs_of(ti.cx - tj.cx), abs_of(ti.cy - tj.cy));
+                    if (d < kMaglevApartTiles) continue;
+                    const i64 score = static_cast<i64>(ti.population) * static_cast<i64>(tj.population) / d;
+                    if (score > best_score) {
+                        best_score = score;
+                        near_i = i;
+                        far = j;
+                    }
                 }
-            }
-            Project pr{Kind::Passengers, town_place(w, towns[0]), town_place(w, towns[far]), {}, kRailMaglev};
+            Project pr{Kind::Passengers, town_place(w, towns[near_i]), town_place(w, towns[far]), {}, kRailMaglev};
             if (co.money < estimate(pr) + reserve) return;
             const std::size_t before = lines.size();
             if (build_line(pr)) {

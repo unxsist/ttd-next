@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Direction C: menus</title>
+<link rel="stylesheet" href="revisit.css">
+<style>
+/* C: the way OpenTTD players already think, made calm: a menu bar of words across the top (each opens a list of
+   everything under it, with names and keys), a small tool palette that stays where you put it, windows you can move. */
+.menubar { left: 0; right: 0; top: 0; height: 38px; border-radius: 0; border-width: 0 0 1px; display: flex; align-items: center; padding: 0 8px; gap: 2px; }
+.menubar .mi { height: 30px; padding: 0 12px; display: flex; align-items: center; gap: 7px; border-radius: 4px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.menubar .mi.on { background: var(--hover); color: var(--text); }
+.menubar .mi .i.i-chevron_down { opacity: .6; }
+.menu { width: 300px; padding: 4px; }
+.menu .h { padding: 6px 10px 2px; }
+.menu .r { height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 4px; font-size: 13px; }
+.menu .r.on { background: var(--hover); }
+.menu .r .k { margin-left: auto; }
+.menu .r.dis { color: var(--text-3); }
+.palette { width: 196px; padding: 0 0 6px; }
+.palette .ttl { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.palette .r { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 13px; font-weight: 500; }
+.palette .r.on { background: var(--select); box-shadow: inset 2px 0 0 var(--accent); color: var(--text); }
+.palette .r .key { margin-left: auto; }
+.palette .op { padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); }
+.win { width: 460px; }
+.win .ttl { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--line); }
+.win .tabs { display: flex; gap: 16px; padding: 0 10px; height: 30px; align-items: flex-end; border-bottom: 1px solid var(--line); }
+.win .tabs span { font-size: 12px; font-weight: 500; color: var(--text-2); padding-bottom: 6px; }
+.win .tabs span.on { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.win .sec { padding: 10px; border-bottom: 1px solid var(--line); }
+.status { left: 0; right: 0; bottom: 0; height: 28px; border-radius: 0; border-width: 1px 0 0; display: flex; align-items: center; gap: 16px; padding: 0 12px; font-size: 12px; color: var(--text-2); }
+.dlg { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 900px; }
+.dlg .ttl { height: 34px; display: flex; align-items: center; padding: 0 12px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+.form2 { display: grid; grid-template-columns: 160px 1fr; row-gap: 12px; column-gap: 16px; padding: 16px; align-items: center; }
+.form2 .label { font-size: 12px; }
+.inp { height: 28px; background: var(--well); border: 1px solid var(--line); border-radius: 4px; display: flex; align-items: center; padding: 0 10px; }
+.sel { height: 28px; background: var(--raise); border: 1px solid var(--line); border-radius: 4px; display: flex; align-items: center; padding: 0 10px; gap: 8px; }
+</style></head>
+<body><div id="world"></div><div id="ui"></div>
+<script src="scene.js"></script><script src="common.js"></script>
+<script>
+const M = MOMENT;
+world(M === 'newgame');
+function menubar(on) {
+  const items = [['plan', 'Build'], ['bus', 'Vehicles'], ['lines', 'Lines'], ['finances', 'Company'], ['map', 'Map']];
+  add(`<div class="menubar pane abs">${icon('logo', 20, 'acc')}<span style="width:8px"></span>${items.map(m => `<span class="mi ${m[1] === on ? 'on' : ''}">${icon(m[0], 16)}${m[1]}${icon('chevron_down', 12)}</span>`).join('')}
+    <span class="grow"></span><span class="b6" style="font-size:15px">${CO.money}</span><span class="pos b5" style="margin:0 14px 0 6px">${CO.month}</span><span class="sep-v"></span>
+    <span class="b6" style="margin:0 6px">${CO.date}</span><span class="seg quiet"><span>${icon('pause', 12)}</span><span class="on">${icon('play', 12)}</span><span>${icon('fast', 12)}</span></span>${icon('bell', 16, 't2')}&nbsp;${icon('settings', 16, 't2')}</div>`);
+}
+if (M !== 'newgame') {
+  // A status line along the foot: what the pointer is over, the news, the mini-map's toggle. Quiet text, no buttons.
+  add(`<div class="status pane abs">${icon('news', 14)}<span>First train reaches Millford: the town cheers the Heron</span><span class="grow"></span><span>${CO.name}</span><span class="t3">·</span><span>${CO.era}</span></div>`);
+}
+if (M === 'calm') { places(); menubar(''); }
+if (M === 'build') {
+  places(); guideMarks(); menubar('Build');
+  // The build palette: opened from Build ▸ Railway, it stays where it was put; the tool in hand shows its choices at its foot.
+  add(`<div class="palette pane abs lit" style="left:12px;top:50px"><div class="ttl">${icon('track', 16, 'acc')}Railway<span class="grow"></span>${icon('close', 14, 't3')}</div>
+    <div class="r on">${icon('track', 20, 'acc')}Track${key('1')}</div><div class="r">${icon('station', 20, 't2')}Station${key('2')}</div><div class="r">${icon('depot', 20, 't2')}Depot${key('3')}</div>
+    <div class="r">${icon('signals', 20, 't2')}Signals${key('4')}</div><div class="r">${icon('level_land', 20, 't2')}Land${key('9')}</div><div class="r">${icon('remove', 20, 't2')}Remove${key('0')}</div>
+    <div class="op"><span class="seg"><span class="on">Single</span><span>Double</span></span><span class="seg"><span class="on">Follow land</span><span>Level</span></span></div></div>`);
+  const S = SCENES.build; if (S.pointer) pointer(S.pointer.x, S.pointer.y, '£14,720 · 1,840 m', 'curve 620 m');
+  guideCard(220, 50, 0, 'Press beside Ashby, drag towards Millford and let go.', '');
+}
+if (M === 'calm' && Q.get('menu')) {
+  add(`<div class="menu over abs" style="left:46px;top:40px"><div class="h micro">Build</div>
+    ${[['track', 'Railway', 'Y'], ['road', 'Roads and stops', 'U'], ['ship', 'Waterways', 'I'], ['aircraft', 'Airports', 'O']].map(r => `<div class="r">${icon(r[0], 16, 't2')}${r[1]}<span class="k">${key(r[2])}</span></div>`).join('')}
+    <div class="sep-h" style="margin:4px 6px"></div>${[['level_land', 'Land', '9'], ['trees', 'Trees', ''], ['remove', 'Remove', '0']].map(r => `<div class="r">${icon(r[0], 16, 't2')}${r[1]}<span class="k">${r[2] ? key(r[2]) : ''}</span></div>`).join('')}</div>`);
+}
+if (M === 'train') {
+  places(); menubar('');
+  // A window like any other: it opens beside what was clicked, can be moved and pinned; tabs keep it short.
+  add(`<div class="win pane abs" style="right:24px;top:60px">
+    <div class="ttl">${icon('diesel', 16, 't2')}<span class="b6" style="font-size:14px">${TRAIN.name}</span><span class="pill" style="background:${LINE.hex};color:#11151B">${LINE.code}</span><span class="t3">${LINE.name}</span><span class="grow"></span>${icon('follow', 16, 'acc')}${icon('pin', 16, 't3')}${icon('close', 16, 't3')}</div>
+    <div style="padding:10px 10px 0">${liveView(438, 210)}</div>
+    <div class="tabs"><span class="on">Overview</span><span>Stops</span><span>Money</span><span>Details</span></div>
+    <div class="sec">${lineDiagram(438)}</div>
+    <div class="sec"><div class="kv"><span>Now</span><span>${TRAIN.state}</span><span>Speed</span><span>${TRAIN.speed}</span><span>On board</span><span>${TRAIN.load} of ${TRAIN.cap}</span><span>This year</span><span class="pos">${TRAIN.profit}</span><span>Last year</span><span class="pos">${TRAIN.last}</span></div></div>
+    <div class="row" style="padding:8px 10px"><span class="btn">${icon('depot', 16)}Send to depot</span><span class="btn">${icon('replace', 16)}Replace</span><span class="grow"></span><span class="btn">${icon('clone', 16)}Buy another</span></div></div>`);
+}
+if (M === 'newgame') {
+  // A plain dialog: every choice a row with its name on the left; the map's picture in the corner; more under a fold.
+  add(`<div class="dlg over abs"><div class="ttl">New game<span class="grow"></span>${icon('close', 16, 't3')}</div>
+    <div style="display:grid;grid-template-columns:1fr 300px"><div class="form2">
+      <span class="label">Company name</span><div class="inp">Burfield Region Transport</div>
+      <span class="label">Map</span><div class="sel">${icon('map', 16, 't2')}Region, 32 km<span class="t3">42 towns</span><span class="grow"></span>${icon('chevron_down', 12, 't3')}</div>
+      <span class="label">Starting year</span><div class="row"><div class="inp" style="width:90px">1955</div><span class="t2">Cold war modern: diesels take over from steam</span></div>
+      <span class="label">Difficulty</span><div class="seg">${['Relaxed', 'Standard', 'Hard', 'Custom'].map((t, i) => `<span class="${i === 0 ? 'on' : ''}">${t}</span>`).join('')}</div>
+      <span class="label">Pace</span><div class="seg quiet"><span>Long</span><span class="on">Normal</span><span>Saga</span></div>
+      <span class="label">Guide</span><div class="row"><span class="switch on"></span><span class="t2">Lead me through my first line</span></div>
+      <span class="label"></span><div class="row t2">${icon('chevron_right', 12)}More settings: money, prices, breakdowns, towns</div></div>
+      <div style="padding:16px 16px 16px 0"><div style="height:268px;border-radius:4px;background:url(img/map_region.jpg) center/cover"></div><div class="t3" style="font-size:12px;margin-top:6px">Rivers, a coast, towns far apart</div></div></div>
+    <div class="row" style="padding:10px 12px;border-top:1px solid var(--line)"><span class="btn ghost">${key('Esc')}Cancel</span><span class="grow"></span><span class="btn primary lg">Start ${key('Enter')}</span></div></div>`);
+}
+</script></body></html>

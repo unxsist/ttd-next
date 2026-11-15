@@ -211,7 +211,22 @@ autumn), marsh and reed, salt marsh, shingle, scrub with yellow gorse, orchards 
 parks. Crops by era: poppies and cornflowers at the corn's edges before about 1955; rape from 1970; maize
 from 1975; flax (sky blue in June) and bulb fields (April strips of red, yellow, pink) as rare accents.
 
-## 7. Checking work against this
+## 7. What has changed (15 November)
+
+- **Sources**: 17 clean, clearly coloured world textures from 2d (`art/2d/world/`: brick in red, deep red,
+  yellow stock, buff, engineering blue, purple, polychrome; clay tile, pantile, concrete tile, Welsh slate;
+  painted boards in green, red, cream and blue). Wall and roof scans now carry the material's
+  real colour, clean; the weathering adds the dirt.
+- **Paint schemes per instance** (art-town's design, `docs/art/town-colour.md` section 3): eight schemes per
+  group and era in `recipe.json` "paint", repainted by the game's year with a lag per house.
+- **Recipe**: clay tile fades less and toward a warm brown; painted joinery 0.5 to 0.3 fade; chimney soot on
+  roofs 1.5/1.4 to 1.1; coach roofs no longer bleach to white.
+- **The land**: core's new kinds (heath, marsh, salt marsh, shingle, scrub, orchard, allotment, park, maize,
+  flax, bulbs, potato); flax flowers sky blue in June, bulb fields in April strips, potatoes flower, poppies
+  and cornflowers in the corn before 1960; gardens grow flower beds, hay meadows drifts of flowers.
+- **The per-era look** applies again, relative to the tuned look.
+
+## 8. Checking work against this
 
 `tools/look/colour/measure.py <frames>` on a frame at the game camera. A town frame at the middle zoom
 should reach `hues >= 6`, `Hent >= 0.45`, `C90 >= 32`, `grey <= 0.40`. Look at it as well: numbers say

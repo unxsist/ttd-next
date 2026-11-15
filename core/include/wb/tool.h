@@ -56,6 +56,17 @@ struct DragOptions {
     std::vector<ForceStretch> force; // stretches the player wants bridged, tunnelled or kept on the ground
     bool match_parallel = true; // keep level with parallel track on the next tile over (a double track
                                 // reads as one line), where that costs little more
+    // Double track (docs/core/api.md 25.6): 2 lays a second line beside the first, a track over on the
+    // left of the drag's direction (twin_right: on the right), at the first line's level tile by tile,
+    // sharing its structures. Big curves are not laid on a double drag (kinks).
+    i32 tracks = 1;
+    bool twin_right = false;
+    // Signals laid with the track: one every `signal_every` tiles (0: none), on plain pieces, never on a
+    // turnout, a crossing or the tile at a bridge's end. Single track: a pair that keeps it two-way
+    // (signals_one_way: one-way in the drag's direction). Double track: each line one-way, left-hand
+    // running (trains keep to the line on their left; with twin_right, to their right).
+    i32 signal_every = 0;
+    bool signals_one_way = false;
     bool buy_buildings = false; // buy and clear the town's houses, shops and the like that stand in the way
                                 // (not industries, works or buildings a town keeps): priced in the plan
                                 // (a Cleared part), put back by undo

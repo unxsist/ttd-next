@@ -513,6 +513,14 @@ def main():
     # a figure's lower levels of detail are files of their own (<id>_lod1.glb) but parts of its mesh, never assets
     lod_files = {l.get("mesh", "")[:-4] for side in sidecars.values() for l in ((side.get("vat") or {}).get("lods") or [])}
     todo = [t for t in todo if t[1] not in lod_files]
+    for lod_id in sorted(lod_files & set(manifest)):      # imported as assets of their own before 15 November
+        cat = manifest[lod_id].get("category", "life")
+        folder = f"{ASSETS}/{cat}/{lod_id}"
+        if EAL.does_directory_exist(folder):
+            EAL.delete_directory(folder)
+        del manifest[lod_id]
+        state.pop(lod_id, None)
+        log(f"IMPORT_NOTE {lod_id}: a level of detail, not an asset: removed")
 
     def save():
         with open(MANIFEST, "w", encoding="utf-8") as f:

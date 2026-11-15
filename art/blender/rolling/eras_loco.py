@@ -276,6 +276,22 @@ def cab_fronts(c, yf_front, yf_rear, win_z):
             o.append(hg)
         yg = yf(2.10, 0.0) + sg * 0.09
         o += E.handrail([(-0.75, yg - sg * 0.07, 2.10), (-0.75, yg, 2.10), (0.75, yg, 2.10), (0.75, yg - sg * 0.07, 2.10)], 0.014, ST, f"front_rail_{end}")
+        # the windscreens' rubber gaskets: a thick round section standing proud of the raked face all round each pane
+        # (quality pass: the panes read as flat black holes from the game camera)
+        for sx in (-1, 1):
+            x0, x1 = 0.13, 0.93
+            z0, z1 = win_z[0] + 0.04, win_z[1] - 0.04
+            loop = []
+            for t in np.linspace(0, 1, 10, endpoint=False):
+                loop.append((x0 + (x1 - x0) * t, z0))
+            for t in np.linspace(0, 1, 6, endpoint=False):
+                loop.append((x1, z0 + (z1 - z0) * t))
+            for t in np.linspace(0, 1, 10, endpoint=False):
+                loop.append((x1 - (x1 - x0) * t, z1))
+            for t in np.linspace(0, 1, 6, endpoint=False):
+                loop.append((x0, z1 - (z1 - z0) * t))
+            pts = [(sx * xx, yf(zz, xx) + sg * 0.010, zz) for (xx, zz) in loop]
+            o.append(rs.tube(pts, 0.022, RB, 8, fillet=0.06, name=f"windscreen_gasket_{end}", part="front_fittings", closed=True))
     return o
 
 

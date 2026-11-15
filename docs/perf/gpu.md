@@ -115,6 +115,38 @@ Lumen, ray tracing on).
   view. The next costs to attack are the base pass (3.8 ms mean, p99 8.3: what is not Nanite, the ground first)
   and the shadow depths (1.6 ms).
 
+## v0.5b, the player's evening build (-): the gate on the package itself
+
+`C:\Games\WaybillTestB`, Shipping, main e1c91b74 (the new Ultra light, the governor, perf-cpu's game-thread fixes,
+roads-engine's traffic). The busy region (perf-cpu's saves), 3440 x 1440 borderless, Ultra, interface on, uncapped
+(vsync off), every path flown twice in one load: the governor off, then on. fps / GPU ms / game-thread ms per path,
+governor off; "gov" is the GPU with the governor on.
+
+| Path | 1905 fps | GPU | game | 1965 fps | GPU | game | 2030 fps | GPU | game | GPU, gov |
+|---|---|---|---|---|---|---|---|---|---|---|
+| close (140 m) | 34 | 11.8 | 16.1 | 59 | 11.4 | 16.0 | 70 | 10.8 | 14.2 | 11.0 to 11.9 |
+| default (900 m) | 65 | 13.0 | 11.5 | 51 | 12.6 | 18.0 | 67 | 11.8 | 14.8 | 12.0 to 13.1 |
+| fully out (18 km) | 59 | 14.4 | 13.3 | 63 | 14.4 | 13.5 | 60 | 15.2 | 13.3 | 14.9 to 15.5 |
+| panning fast | 55 | 12.6 | 17.7 | 41 | 13.1 | 24.0 | 41 | 13.2 | 23.8 | 13.0 to 13.4 |
+| zooming in and out | 18 | 15.9 | 44.9 | 14 | 17.7 | 57.6 | 20 | 16.9 | 38.3 | 13.5 to 14.0 |
+| crowded platform | 64 | 12.3 | 11.1 | 65 | 10.8 | 13.7 | 72 | 11.4 | 11.5 | 10.8 to 12.3 |
+| high street | 43 | 11.4 | 16.6 | 53 | 11.8 | 17.3 | 64 | 10.6 | 15.0 | 10.6 to 11.6 |
+| following a train | 69 | 11.2 | 9.5 | 75 | 11.8 | 12.4 | 78 | 11.3 | 11.6 | 11.4 to 14.1 |
+| following a plane | | | | 56 | 12.6 | 16.0 | | | | 12.9 |
+
+Whole runs: GPU mean 12.2 to 12.8 ms, p99 19.4 to 19.8, worst 30 to 32 ms. Game thread mean 16.0 to 17.7 ms, p99 72 to 82.
+Peak video memory 7.8 to 8.4 GB (card 12.6 GB with everything else), commit 15.3 to 15.7 GB.
+
+- **The GPU now fits a 60 Hz frame at native 3440 x 1440 on every path in steady view** (10.6 to 15.2 ms), and the
+  governor brings zooming from 16 to 18 ms down to 13.5 to 14. Against the morning's 17.5 to 21 ms that is about 6 ms
+  less (the new light, TSR history 100 %, and less to draw on the new region).
+- **The gate still fails, on the game thread**: zooming 38 to 61 ms, panning 24 ms, and 13 to 18 ms elsewhere. Frames
+  under the FreeSync floor (48 Hz) come almost all from there (`perf-cpu`).
+- The GPU's own spikes: p99 19.5 ms and single frames of 30 ms at cuts and fast zooms (streaming, Lumen's surface cache
+  catching up). The governor reacts after two frames over; a cut is one frame. Next: those spikes, then the base pass.
+- This build logs the governor's resolution as 100 % throughout (the logging fix 791fc81d came after it), so the
+  "GPU, gov" column is the evidence that it acts: it only differs where the GPU was over budget (zooming).
+
 ## Next
 
 1. Stills side by side at 3440 x 1440 (Ultra, software Lumen with ray tracing off, 75 % and 67 %) in

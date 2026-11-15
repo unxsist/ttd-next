@@ -1886,7 +1886,7 @@ struct Pilot {
             else return;
         }
         // A ship line once a year until there is one, where a maker and a taker share water.
-        if (g_until > 0 && ship_lines.empty() && w.cal.year >= 1910 && co.money >= 50000 + reserve && w.economy_month() % 12 == 5) {
+        if (g_until > 0 && ship_lines.empty() && w.cal.year >= 1910 && co.money >= 20000 + reserve && w.economy_month() % 12 == 5) {
             water_pilot::ShipLine sl;
             if (water_pilot::open_ship_line(w, sl, 2, true)) {
                 LineRec rec;
@@ -2347,7 +2347,11 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
         w.events.clear();
         p.monthly();
-        if (g_roads) roads.monthly(w, g_quiet);
+        if (g_roads) {
+            roads.monthly(w, g_quiet);
+            for (const road_pilot::RLine& rl : roads.lines) // core 1's road company: its month in the road column
+                if (const Line* line = w.lines.get(rl.line); line != nullptr) p.dec_road_income += line->last_month.income;
+        }
         const Company& co = w.companies[0];
         if (month >= 24) {
             for (LineRec& l : p.lines) {

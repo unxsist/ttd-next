@@ -72,7 +72,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 {
 	const bool bTrack = T.Id == TEXT("track");
 	const FWbToolLine& L = ToolLine;
-	const FWbFont F6 = FWbFont::W(600, 12.0f), F5 = FWbFont::W(500, 12.0f), F4 = FWbFont::W(400, 12.0f);
+	const FWbFont F6 = FWbFont::W(600, 13.0f), F5 = FWbFont::W(500, 13.0f), F4 = FWbFont::W(400, 13.0f);
 	// ---- the settings, each a chip with its value and its key; a click steps it, its tooltip names every choice
 	struct FChip { FString Icon, Value, Key, Title, Desc; const TCHAR* Do; };
 	TArray<FChip, TInlineAllocator<3>> Chips;

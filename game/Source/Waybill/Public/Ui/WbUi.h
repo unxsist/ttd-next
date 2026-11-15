@@ -582,6 +582,10 @@ public:
 	void DrawNextStep(float BarTop);
 	bool bHintDismissed = false;
 	FString RosterCargo;                // night 3: the cargo whose lorries (ships ...) a non-rail depot lists
+	// quality pass (fleet): the buy window's duty chip, sort and toggles (WbUiPlay.cpp)
+	FString RosterDuty, RosterDutyFor;
+	bool RosterDutyEngine = false, bRosterComing = false, bRosterGone = false;
+	int32 RosterSort = 0;
 	// The demand overlay (night 3): flows between places, served and unserved, anchored to the world; N toggles it.
 	bool bDemand = false;
 	bool bDemandFreight = false;        // the overlay shows people (passengers), or freight

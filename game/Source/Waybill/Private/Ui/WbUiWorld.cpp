@@ -326,8 +326,8 @@ void FWbUi::DrawToolProblems()
 		}
 	}
 	if (!Project || Tool.IsEmpty() || Cands.Num() == 0) { return; }
-	const FWbFont Fn = FWbFont::W(500, 12.0f);
-	const float MaxW = 360.0f, TagH = 20.0f;
+	const FWbFont Fn = FWbFont::W(500, 13.0f);
+	const float MaxW = 380.0f, TagH = 22.0f;
 	const FWbRect Safe(8.0f, 36.0f + 8.0f, W - 16.0f, H - 36.0f - 8.0f - 104.0f);   // under the top bar, over the strip
 	const FWbRect MiniMap(0.0f, H - 190.0f, 190.0f, 190.0f);
 	TArray<FWbRect, TInlineAllocator<16>> Kept;
@@ -396,11 +396,11 @@ void FWbUi::DrawToolProblems()
 		if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
 		D.Fill(R, P->WorldLabel, 3.0f);
 		D.Stroke(R, Edge.MulA(0.55f), 3.0f, 1.0f, false);
-		D.Fill(FWbRect(R.X + 6.0f, R.Y + 7.0f, 6.0f, 6.0f), Edge, 3.0f);
+		D.Fill(FWbRect(R.X + 6.0f, R.Y + 8.0f, 6.0f, 6.0f), Edge, 3.0f);
 		const float Tw = RowText(D, R.X + 18.0f, R.Y, TagH, Tg.Text, Fn, P->Text);
 		if (!Tg.Fix.IsEmpty())
 		{
-			KeyChip(R.X + 18.0f + Tw + 10.0f, R.Y + 2.5f, Tg.Fix);
+			KeyChip(R.X + 18.0f + Tw + 10.0f, R.Y + 3.5f, Tg.Fix);
 			RowText(D, R.X + 18.0f + Tw + 10.0f + KeyChipWidth(Tg.Fix) + 4.0f, R.Y, TagH, TEXT("fixes it"), Fn, P->AccentText);
 		}
 	}
@@ -422,7 +422,8 @@ void FWbUi::DrawCursorChip()
 	const int64 Cost = ToolCost != 0 ? ToolCost : ToolCount > 0 ? T->Price * ToolCount : PartsCost;
 	const bool bRefused = !ToolWhyNot.IsEmpty(), bShort = Cost > Model.Company.Balance && Model.Company.bMoneyKnown;
 	const bool bLine = ToolLine.bOn;      // quality pass: a line's chip is its price, large; the strip and the profile say the rest
-	const FWbFont F6 = FWbFont::W(600, bLine ? 14.0f : 12.0f), F4 = FWbFont::W(400, 11.0f);
+	// Quality pass: while a line is dragged this is the most readable thing on the screen (the plan's ask at 3440 x 1440).
+	const FWbFont F6 = FWbFont::W(600, bLine ? 17.0f : 12.0f), F4 = FWbFont::W(bLine ? 500 : 400, bLine ? 13.0f : 11.0f);
 	const FString Price = Cost < 0 ? WbFmt::Money(-Cost) + TEXT(" back") : WbFmt::Money(Cost);
 	FString Curve;
 	bool bTight = false;
@@ -440,19 +441,20 @@ void FWbUi::DrawCursorChip()
 		if (Climb > 0) { Summary += FString::Printf(TEXT(" \u00B7 %s %d m"), ToolLine.RiseM >= ToolLine.FallM ? TEXT("climbs") : TEXT("falls"), Climb); }
 		if (ToolLine.SteepOneIn > 0) { Summary += FString::Printf(TEXT(" \u00B7 1 in %d"), ToolLine.SteepOneIn); }
 	}
-	const FWbFont FS = FWbFont::W(500, 12.0f);
+	const FWbFont FS = FWbFont::W(500, 15.0f);
 	const float SummaryW = Summary.IsEmpty() ? 0.0f : D.TextW(Summary, FS) + 10.0f;
 	const float PriceW = D.TextW(Price, F6), CurveW = (Curve.IsEmpty() ? 0.0f : 8.0f + D.TextW(Curve, F4)) + (FixKey.IsEmpty() ? 0.0f : KeyChipWidth(FixKey) + 4.0f);
-	const float Wd = FMath::CeilToFloat(8.0f + (bRefused ? 12.0f : 0.0f) + SummaryW + PriceW + CurveW + 8.0f);
-	FWbRect R(FMath::RoundToFloat(Pointer.X + 18.0f), FMath::RoundToFloat(Pointer.Y + 18.0f), Wd, bLine ? 24.0f : 20.0f);
+	const float Pad = bLine ? 12.0f : 8.0f;
+	const float Wd = FMath::CeilToFloat(Pad + (bRefused ? 12.0f : 0.0f) + SummaryW + PriceW + CurveW + Pad);
+	FWbRect R(FMath::RoundToFloat(Pointer.X + 20.0f), FMath::RoundToFloat(Pointer.Y + 20.0f), Wd, bLine ? 32.0f : 20.0f);
 	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(Pointer.X - 12.0f - Wd); }
 	if (R.B() > H - 104.0f) { R.Y = FMath::RoundToFloat(Pointer.Y - 12.0f - R.H); }
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
 	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
 	if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
-	D.Fill(R, P->WorldLabel, 3.0f);
+	D.Fill(R, bLine ? P->PaneOver : P->WorldLabel, bLine ? 5.0f : 3.0f);
 	if (bRefused || bShort) { D.Stroke(R, P->Neg.MulA(0.6f), 3.0f, 1.0f, false); }
-	float X = R.X + 8.0f;
+	float X = R.X + Pad;
 	if (bRefused) { D.Fill(FWbRect(X, R.Y + (R.H - 6.0f) * 0.5f, 6.0f, 6.0f), P->Neg, 3.0f); X += 12.0f; }
 	if (!Summary.IsEmpty()) { X += RowText(D, X, R.Y, R.H, Summary, FS, P->Text2) + 10.0f; }
 	X += RowText(D, X, R.Y, R.H, Price, F6, bRefused || bShort ? P->Neg : Cost < 0 ? P->Pos : P->Text);

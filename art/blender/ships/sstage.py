@@ -70,7 +70,7 @@ def load(cat, mid):
     return _cache[(cat, mid)]
 
 
-def tint_paint(slots=("m_hull_paint", "m_paint_boat_livery")):
+def tint_paint(slots=("m_hull_paint", "m_paint_boat_livery", "m_car_paint")):
     """The livery slots take the object's colour (ob.color), as the engine's per-instance tint does."""
     from weather.nodes import B
     for slot in slots:
@@ -126,6 +126,8 @@ def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, l
             R = Matrix.Rotation(math.radians(e.get("open_deg" if gate_deg == "open" else "closed_deg", 0.0)), 4, "Z")
         if e.get("mirror"):
             R = R @ Matrix.Scale(-1, 4, (1, 0, 0))
+        if e["kind"] == "wheel" and e.get("side") == "left":
+            R = R @ Matrix.Rotation(math.pi, 4, "Z")
         d.matrix_world = M @ Matrix.Translation(e["at"]) @ R
         objs.append((d, pside))
     if not loaded and side.get("draught_empty") is not None:
@@ -224,6 +226,15 @@ def ship_scene(vid, loaded=True, empty_too=True, river=True):
     objs = place("ship", vid, x=-half * 0.25, y=0.0, yaw=8.0, loaded=loaded, seed=3, weathered=wx)
     if empty_too and any(e["kind"] == "cargo" for e in side.get("parts") or []):
         objs += place("ship", vid, x=half * 0.45, y=-L * 0.35, yaw=180.0 - 4.0, loaded=False, seed=11, age=min(0.9, side.get("age", 0.55) + 0.15), weathered=wx)
+    car = side.get("anchors", {}).get("car")
+    if car:
+        try:
+            yaw0 = 8.0
+            M_ = Matrix.Translation((-half * 0.25, 0.0, 0.0)) @ Matrix.Rotation(math.radians(yaw0), 4, "Z")
+            p_ = M_ @ __import__("mathutils").Vector(car)
+            objs += place("roadveh", "car_1965_a", x=p_.x, y=p_.y, z=p_.z, yaw=yaw0 + 90.0, tint="#9a2b2b", seed=5)
+        except Exception as e:  # noqa: BLE001
+            print("ship_scene: no car", e)
     tgt = (0.0, -L * 0.1, 0.6)
     shoot(vid + str(sk.ARGS.get("tag", "")), objs, CAMS_SHIP(L), target=tgt)
 

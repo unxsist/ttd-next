@@ -550,6 +550,8 @@ public:
 		int32 GradeTiles = 1, EndNudge = 0;
 		bool bRoadDirect = false;        // road: one corner (true) or the way round what is there
 		bool bBendLate = false;          // the slant first
+		int32 Tracks = 1;                // build-lead: single (1) or double (2) track in one drag; 0: the world cannot yet
+		int32 SignalEvery = 0;           // signals laid with the track every n pieces (0 none); -1: the world cannot yet
 		FString Joins;
 		TArray<FWbToolPart> Parts;
 		TArray<FWbToolProfilePt> Profile;

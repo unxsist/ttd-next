@@ -62,6 +62,8 @@ bool FWbUi::BuildKey(const FKey& Key)
 	}
 	if (bTrack && KeyIs(Key, TEXT("build.height"))) { OnBuildKey(TEXT("height")); return true; }
 	if (bTrack && KeyIs(Key, TEXT("build.grade"))) { OnBuildKey(TEXT("grade")); return true; }
+	if (bTrack && ToolLine.Tracks > 0 && KeyIs(Key, TEXT("build.tracks"))) { OnBuildKey(TEXT("tracks")); return true; }
+	if (bTrack && ToolLine.SignalEvery >= 0 && KeyIs(Key, TEXT("build.signals"))) { OnBuildKey(TEXT("signals")); return true; }
 	if (ToolLine.bDragging && KeyIs(Key, TEXT("build.raise"))) { OnBuildKey(TEXT("raise")); return true; }
 	if (ToolLine.bDragging && KeyIs(Key, TEXT("build.lower"))) { OnBuildKey(TEXT("lower")); return true; }
 	if (ToolLine.bOn && ToolLine.Fixes.Num() > 0 && KeyIs(Key, TEXT("build.fix"))) { OnBuildKey(TEXT("fix")); return true; }
@@ -97,6 +99,16 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		const int32 Hm = FMath::Clamp(int32(L.HeightMode), 0, 2);
 		Chips.Add({ IconOr(Hm == 1 ? TEXT("stay_level") : Hm == 2 ? TEXT("embankment") : TEXT("gradient"), TEXT("track")), HeightNames[Hm], KeyText(TEXT("build.height")),
 			TEXT("Height"), FString::Printf(TEXT("%s The key steps through: follows the land, keeps level, no bridges or tunnels."), HeightDescs[Hm]), TEXT("height") });
+		if (L.Tracks > 0)
+		{
+			Chips.Add({ IconOr(TEXT("track"), TEXT("track")), L.Tracks == 2 ? TEXT("Double") : TEXT("Single"), KeyText(TEXT("build.tracks")),
+				TEXT("Single or double track"), TEXT("Double lays a second line on the left, level with the first and sharing its bridges and tunnels."), TEXT("tracks") });
+		}
+		if (L.SignalEvery >= 0)
+		{
+			Chips.Add({ IconOr(TEXT("signals"), TEXT("track")), L.SignalEvery > 0 ? FString::Printf(TEXT("Signals every %d"), L.SignalEvery) : FString(TEXT("No signals")), KeyText(TEXT("build.signals")),
+				TEXT("Signals laid with the track"), TEXT("Every so many pieces a signal, so trains can follow each other; on double track each line runs one way, on the left. The key steps through none, 8, 4 and 16."), TEXT("signals") });
+		}
 		const int32 OneIn = 8 * FMath::Max(L.GradeTiles, 1);
 		Chips.Add({ IconOr(TEXT("gradient"), TEXT("track")), FString::Printf(TEXT("1 in %d"), OneIn), KeyText(TEXT("build.grade")),
 			TEXT("Steepest gradient"), TEXT("How steep the line may climb: 1 in 8 is the steepest a train manages, 1 in 16 gentler, 1 in 32 gentle enough for any train at speed."), TEXT("grade") });

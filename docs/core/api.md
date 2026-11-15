@@ -2535,7 +2535,11 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 
 ### 22.10 Not there yet
 
-Aqueducts; `drag_waterway` puts locks only on straight stretches of three tiles;
-no lanes lead to the coast's ports; ships age (running costs) but do not break down; the shipped counties' primary
-industries mostly stand away from water, so the autopilot finds few ship lines without placing
-industries; one boat per quay (a long quay does not take two).
+- No real port town: the villages keep 17 tiles or more off the coast, so a port's quay reaches no
+  houses; passengers by sea or by the river launch need buses feeding them at shared stations.
+- One boat at a quay at a time, however long the quay.
+- Ships age (running cost) but do not break down.
+- `drag_waterway` puts locks only on straight stretches of three tiles; no aqueducts.
+- The 4 km maps' industries stand away from the water: the pilot finds no ship line there.
+- A road bridge built at +1 m over a river closes it to boats (canal boats need 2 m): core 1's
+  decks have no ramps yet.

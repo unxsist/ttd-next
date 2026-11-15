@@ -51,6 +51,7 @@ GROUPS = [
     ("moorhen", ["loco_shunter_1952_a", "wagon_coal_a_v4", "wagon_coal_a_v2", "wagon_van_a"]),
     ("dipper", ["dmu_1936_a"]),
     ("saloon", ["coach_saloon_1905_a", "coach_a"]),
+    ("sanderling", ["dmu_1985_a_cab", "dmu_1985_a_cab_rear"]),
     ("grebe", ["dmu_1956_a_cab", "dmu_1956_a_cab_rear"]),
     ("mineral", ["wagon_mineral_1930_a", "wagon_mineral_1930_a", "wagon_mineral_1930_a", "wagon_mineral_1930_a"]),
     ("starling", ["emu_1932_a_cab", "emu_1932_a_mid", "emu_1932_a_cab_rear"]),

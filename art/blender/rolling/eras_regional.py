@@ -96,7 +96,27 @@ def grebe():
     return c
 
 
-SPECS = {"emu_2005_a": linnet, "emu_2040_a": avocet, "dmu_1956_a": grebe}
+def sanderling():
+    """The Sanderling class two-car diesel unit of 1985: long 23 m cars with their doors near the ends, a gently raked cab,
+    the regional railway's pale grey with a dark blue window band and blue doors."""
+    c = Spec()
+    c.base, c.cls, c.era, c.years, c.age = "dmu_1985_a", "Sanderling", 1985, (1985, 2030), 0.5
+    c.L, c.hb = 23.0, 11.12
+    c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.08, 1.40, 3.10, 1.33, 3.84
+    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_coach_grey", "m_paint_charcoal", "m_paint_rail_blue", "m_paint_rail_blue", "m_paint_roof_grey", "m_paint_rail_blue"
+    c.win = (2.02, 2.76)
+    c.line_z = (1.80, 1.88)
+    c.doors, c.door_w = (-6.6, 6.6), 1.10
+    c.pillar = 0.16
+    c.bogie_y, c.wb, c.R = 7.6, 2.6, 0.42
+    c.rc, c.rake_top, c.rake_mid = 0.30, 0.62, 0.16
+    c.well = (-3.2, 3.2, 3.62)
+    c.diesel = True
+    c.mark = ("union_mark", 1.30, 1.62, "m_paint_rail_blue")
+    return c
+
+
+SPECS = {"emu_2005_a": linnet, "emu_2040_a": avocet, "dmu_1956_a": grebe, "dmu_1985_a": sanderling}
 
 
 def section(c):

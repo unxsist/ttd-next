@@ -9,12 +9,12 @@
  "bounds": {
   "min": [
    -11.0,
-   -10.5,
+   -10.9,
    -0.1
   ],
   "max": [
    11.0,
-   10.5,
+   10.9,
    11.58
   ]
  },
@@ -22,16 +22,16 @@
  "anchors": {
   "door": [
    0.0,
-   -9.9,
+   -10.0,
    0.0
   ],
   "aircraft_in": [
    0.0,
-   0.1,
+   0.0,
    0.1
   ]
  },
- "tris": 7980,
+ "tris": 8664,
  "materials": [
   "m_stone_concrete",
   "m_brick_red",
@@ -40,11 +40,13 @@
   "m_iron_corrugated",
   "m_paint_steel_light",
   "nosnow_door_dark",
+  "emit_lamp",
+  "m_paint_red",
   "m_paint_cream"
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 831452,
+ "bytes": 896640,
  "problems": [],
  "notes": "Barrel-vault hangar of the 1930s: a corrugated steel vault on brick side walls with buttresses and steel windows, a glazed fanlight over steel sliding doors, the middle bay open. Airside (apron) at -Y.",
  "wmask": {
@@ -52,11 +54,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 11.5,
+  "px_per_m": 11.4,
   "coverage": 0.622,
-  "area_m2": 4967.34,
-  "borrowed_faces": 180,
-  "seconds": 5.3,
+  "area_m2": 4982.53,
+  "borrowed_faces": 296,
+  "seconds": 5.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -69,10 +71,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.306,
+   0.307,
    0.011,
-   0.053,
-   0.229
+   0.052,
+   0.228
   ]
  },
  "era": 1932,
@@ -110,6 +112,18 @@
    ],
    "albedo_gain": 0.95,
    "normal_strength": 0.9,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -190,6 +204,24 @@
     0.0086
    ],
    "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "emit_lamp": {
+   "base_color_linear": [
+    1.0,
+    0.8388,
+    0.5149
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
    "metallic": 0.0
   },
   "m_paint_cream": {

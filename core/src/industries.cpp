@@ -192,7 +192,7 @@ void review(World& w, u32 slot, const IndRules& rules) {
 
 // Is (x, y) a site the type's placement rule allows (docs/mechanics/09-industries.md 7.6)? Only the
 // rule: the footprint itself (land, flat enough, free) is PlaceIndustry's.
-bool site_ok(const World& w, const IndustryType& it, i32 x0, i32 y0) {
+bool site_ok(const World& w, const IndustryType& it, i32 x0, i32 y0, bool dry_ok = false) {
     const Map& m = w.map;
     if (x0 < 2 || y0 < 2 || x0 + it.fp_w + 2 >= m.width() || y0 + it.fp_h + 2 >= m.height()) return false;
     const i32 cx = x0 + it.fp_w / 2;
@@ -227,7 +227,7 @@ bool site_ok(const World& w, const IndustryType& it, i32 x0, i32 y0) {
             }
             if (!fed) return false;
         }
-    if (it.near_water >= 0) {
+    if (it.near_water >= 0 && !dry_ok) {
         bool wet = false;
         for (i32 y = y0 - it.near_water; y < y0 + it.fp_h + it.near_water && !wet; ++y)
             for (i32 x = x0 - it.near_water; x < x0 + it.fp_w + it.near_water && !wet; ++x)
@@ -330,7 +330,8 @@ i32 industries_place_start(World& w, i32 year, u64 seed, TileFree free, const vo
             }
         if (it.supply_min >= 0 && feeders.empty()) continue; // nothing to feed it
         i64 placed = 0;
-        for (u32 k = 0; k < 6000 && placed < target; ++k) {
+        for (u32 k = 0; k < 12000 && placed < target; ++k) {
+            const bool dry_ok = k >= 6000; // (water is a preference: the second half of the tries go without it)
             const u32 h = hash3(static_cast<u32>(seed), static_cast<u32>(t) * 7919u + 17u, k);
             i32 x = 4 + static_cast<i32>(h % static_cast<u32>(max_of(1, N - 8 - it.fp_w)));
             i32 y = 4 + static_cast<i32>((h >> 16) % static_cast<u32>(max_of(1, m.height() - 8 - it.fp_h)));
@@ -344,7 +345,7 @@ i32 industries_place_start(World& w, i32 year, u64 seed, TileFree free, const vo
             bool ok = true;
             for (i32 yy = y - 1; yy <= y + it.fp_h && ok; ++yy)
                 for (i32 xx = x - 1; xx <= x + it.fp_w && ok; ++xx) ok = m.has_tile(xx, yy) && (free == nullptr || free(ctx, xx, yy));
-            if (!ok || !industries_impl::site_ok(w, it, x, y)) continue;
+            if (!ok || !industries_impl::site_ok(w, it, x, y, dry_ok)) continue;
             if (!w.execute(cmd::place_industry(static_cast<i32>(t), x, y)).ok()) continue;
             ++placed;
             ++placed_all;

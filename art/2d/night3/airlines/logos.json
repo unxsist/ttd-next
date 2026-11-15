@@ -1,0 +1,5 @@
+{
+ "1930": {"word": {"file": "hollowbrook_word.png", "cols": 320}, "emblem": {"file": "hollowbrook_emblem.png", "cols": 150}},
+ "1955": {"word": {"file": "marlvale_word.png", "cols": 300}, "emblem": {"file": "marlvale_emblem.png", "cols": 120}},
+ "1995": {"word": {"file": "aldermere_word.png", "cols": 260}, "emblem": {"file": "aldermere_emblem.png", "cols": 120}}
+}

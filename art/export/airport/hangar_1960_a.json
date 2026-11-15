@@ -8,30 +8,30 @@
  "length": null,
  "bounds": {
   "min": [
-   -14.5903,
-   -14.935,
+   -14.695,
+   -15.375,
    -0.1
   ],
   "max": [
-   14.5903,
-   14.935,
+   14.695,
+   15.375,
    14.0
   ]
  },
  "parts": [],
  "anchors": {
   "door": [
-   0.8797,
-   -14.165,
+   0.775,
+   -14.125,
    0.0
   ],
   "aircraft_in": [
-   0.8797,
-   0.135,
+   0.775,
+   0.175,
    0.1
   ]
  },
- "tris": 8404,
+ "tris": 9332,
  "materials": [
   "m_stone_concrete",
   "m_iron_corrugated",
@@ -39,11 +39,13 @@
   "glass_window",
   "m_paint_steel_light",
   "nosnow_door_dark",
+  "emit_lamp",
+  "m_paint_red",
   "m_paint_cream"
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 923352,
+ "bytes": 1019936,
  "problems": [],
  "notes": "Steel jet hangar of the 1960s: corrugated cladding on a steel frame with clerestory glazing, a lattice girder over a 30 m door of six leaves (the middle two open), a concrete workshop wing. Airside (apron) at -Y.",
  "wmask": {
@@ -52,10 +54,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 8.2,
-  "coverage": 0.7,
-  "area_m2": 10785.55,
-  "borrowed_faces": 4540,
-  "seconds": 23.4,
+  "coverage": 0.701,
+  "area_m2": 10810.06,
+  "borrowed_faces": 4938,
+  "seconds": 5.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -97,6 +99,18 @@
    ],
    "albedo_gain": 0.95,
    "normal_strength": 0.9,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -168,6 +182,24 @@
     0.0086
    ],
    "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "emit_lamp": {
+   "base_color_linear": [
+    1.0,
+    0.8388,
+    0.5149
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
    "metallic": 0.0
   },
   "m_paint_cream": {

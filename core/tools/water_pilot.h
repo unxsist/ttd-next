@@ -9,6 +9,8 @@
 
 #include "wb/command.h"
 #include "wb/content.h"
+#include "wb/road.h"
+#include "wb/station.h"
 #include "wb/water.h"
 #include "wb/world.h"
 
@@ -43,9 +45,8 @@ inline std::vector<i32> industry_makes(const Content& c, const Industry& ind) {
 
 // A quay of 3 tiles (2, 1) whose catchment (8 tiles) covers the industry's yard and whose front lies on
 // water of at least `cls`. Returns the plan-clean command, or a Nop.
-inline Command quay_for(const World& w, const Industry& ind, u8 cls, i32* front_level = nullptr) {
+inline Command quay_for(const World& w, const Industry& ind, u8 cls, i32* front_level = nullptr, i32 reach = 8) {
     const IndustryType& t = w.content->industries[ind.type];
-    const i32 reach = 8; // the quay's catchment
     Command best;
     i64 best_d = static_cast<i64>(1) << 60;
     for (i32 len = 3; len >= 1; --len)
@@ -93,6 +94,54 @@ inline i32 ship_for(const Content& c, i32 cargo, i32 year, u8 cls) {
 
 // Opens the best ship line it can: an industry pair 30 tiles or more apart, each with a quay on
 // water ships can sail between. Buys `ships` ships. Executes on `w` (company 0). False when none.
+// A lorry stop on a straight road within reach of the industry, as a part of `station` (a quay up to
+// 16 tiles away): one station of many parts, so the quay's boats take what the industry makes (or bring
+// what it takes). Plans and builds on `w`; false when no road there takes one.
+inline bool gather_by_road(World& w, const Industry& ind, u32 station) {
+    const IndustryType& t = w.content->industries[ind.type];
+    for (i32 r = 0; r <= 8; ++r)
+        for (i32 y = ind.y - r; y < ind.y + t.fp_h + r; ++y)
+            for (i32 x = ind.x - r; x < ind.x + t.fp_w + r; ++x) {
+                if (!w.map.has_tile(x, y) || w.map.tile(x, y).road == 0) continue;
+                const Command c = cmd::build_road_stop(x, y, kPartLorryStop, 0, static_cast<i32>(station));
+                if (!w.plan(c).ok()) continue;
+                return w.execute(c).ok();
+            }
+    return false;
+}
+
+// Can a ship of this type reach both stations' quays from the yard? (Each stop on its own: a line
+// that calls at one station twice.)
+inline bool reaches_both(World& trial, u32 yard, u32 sa, u32 sb, i32 type) {
+    for (const u32 st : {sa, sb}) {
+        const u32 line = trial.execute(cmd::create_line()).id;
+        trial.execute(cmd::line_add_stop(line, st, 0, 0));
+        trial.execute(cmd::line_add_stop(line, st, 0, 0));
+        trial.execute(cmd::line_set_consist(line, {type}));
+        const bool ok = trial.plan(cmd::buy_ship(line, yard)).ok();
+        trial.execute(cmd::delete_line(line));
+        if (!ok) return false;
+    }
+    return true;
+}
+
+// The weirs' locks: a lock in each weir line (tool::suggest_lock at its piece), built on `w`. Returns
+// how many it built.
+inline int lock_the_weirs(World& w) {
+    int built = 0;
+    for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+        if (!w.map.objects.alive_at(i)) continue;
+        const MapObject& o = w.map.objects.at(i);
+        if (w.content->objects[o.type].id != "weir_a") continue;
+        bool locked = false; // one lock to a weir
+        for (const Lock& l : w.locks) locked = locked || (abs_of(l.x - o.x_mm / kTileMm) <= 8 && abs_of(l.y - o.y_mm / kTileMm) <= 8);
+        if (locked) continue;
+        const Command c = tool::suggest_lock(w.map, o.x_mm / kTileMm, o.y_mm / kTileMm);
+        if (c.type == CmdType::BuildLock && w.plan(c).ok() && w.execute(c).ok()) ++built;
+    }
+    return built;
+}
+
 inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false) {
     struct Pair {
         u32 a, b;
@@ -117,34 +166,47 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
         const Industry& a = *w.industries.get(p.a);
         const Industry& b = *w.industries.get(p.b);
         i32 la = 0, lb = 0;
-        const Command qa = quay_for(w, a, kWaterCanal, &la);
-        const Command qb = quay_for(w, b, kWaterCanal, &lb);
+        Command qa = quay_for(w, a, kWaterCanal, &la);
+        Command qb = quay_for(w, b, kWaterCanal, &lb);
+        // An industry away from the water: a quay within 14 tiles, and a lorry stop by the industry joins it.
+        const bool feed_a = qa.type != CmdType::BuildQuay, feed_b = qb.type != CmdType::BuildQuay;
+        if (feed_a) qa = quay_for(w, a, kWaterCanal, &la, 14);
+        if (feed_b) qb = quay_for(w, b, kWaterCanal, &lb, 14);
         if (qa.type != CmdType::BuildQuay || qb.type != CmdType::BuildQuay) continue;
         const i32 vt = ship_for(*w.content, p.cargo, w.cal.year, kWaterSea);
         if (vt < 0) continue;
         // Try it on a copy first: the shipyard, the line, and whether the ship can sail it.
         World trial = w;
         const u32 sa = trial.execute(qa).id, sb = trial.execute(qb).id;
+        if ((feed_a && !gather_by_road(trial, *trial.industries.get(p.a), sa)) || (feed_b && !gather_by_road(trial, *trial.industries.get(p.b), sb))) continue;
         const Command yc = yard_near(trial, qa.a[0], qa.a[1]);
         if (yc.type != CmdType::BuildShipyard) continue;
         const u32 yard = trial.execute(yc).id;
         const u32 line = trial.execute(cmd::create_line()).id;
         trial.execute(cmd::line_add_stop(line, sa, 0, 0));
         trial.execute(cmd::line_add_stop(line, sb, 0, 0));
-        // The biggest ship that reaches both quays from the yard.
+        // The biggest ship that reaches both quays from the yard; if none, a lock at the weir may join them.
+        bool weir_locks = false;
         i32 chosen = -1;
-        for (u8 cls = kWaterSea; cls >= kWaterCanal && chosen < 0; --cls) {
-            const i32 v = ship_for(*w.content, p.cargo, w.cal.year, cls);
-            if (v < 0) continue;
-            trial.execute(cmd::line_set_consist(line, {v}));
-            const Plan buy = trial.plan(cmd::buy_ship(line, yard));
-            if (buy.ok()) chosen = v;
+        for (int attempt = 0; attempt < 2 && chosen < 0; ++attempt) {
+            if (attempt == 1) {
+                if (lock_the_weirs(trial) == 0) break;
+                weir_locks = true;
+            }
+            for (u8 cls = kWaterSea; cls >= kWaterCanal && chosen < 0; --cls) {
+                const i32 v = ship_for(*w.content, p.cargo, w.cal.year, cls);
+                if (v >= 0 && reaches_both(trial, yard, sa, sb, v)) chosen = v;
+            }
         }
         if (chosen < 0) continue;
+        (void)line;
         // Build it for real.
         const i64 before = w.companies[0].money;
+        if (weir_locks) lock_the_weirs(w);
         out.from = w.execute(qa).id;
         out.to = w.execute(qb).id;
+        if (feed_a) gather_by_road(w, *w.industries.get(p.a), out.from);
+        if (feed_b) gather_by_road(w, *w.industries.get(p.b), out.to);
         out.yard = w.execute(yc).id;
         out.line = w.execute(cmd::create_line()).id;
         w.execute(cmd::line_add_stop(out.line, out.from, 0, 0));

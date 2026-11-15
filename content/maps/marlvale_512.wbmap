@@ -17029,6 +17029,7 @@ industry iron_mine 95 324
 industry steel_mill 184 109
 industry factory 137 168
 industry oil_wells 106 26
+industry refinery 132 116
 
 # object id x-mm y-mm rotation variant   (rotation: quarter turns, or q+f with f 64ths of a quarter turn more)
 object church_a 1984000 1876000 0 90906009
@@ -29287,11 +29288,6 @@ object prop_rail_fence_8m 1048588 902626 2+57 402792089
 object prop_rail_fence_8m 1049977 910632 0+57 372617537
 object prop_rail_fence_8m 1051366 918637 0+57 1115022965
 object prop_rail_fence_8m 1052755 926642 2+57 3260051053
-object prop_rail_fence_8m 1054144 934648 2+57 3453347527
-object prop_rail_fence_8m 1055533 942653 2+57 3021964893
-object prop_rail_fence_8m 1056922 950658 2+57 1764727437
-object prop_rail_fence_8m 1058311 958664 0+57 1962607631
-object prop_rail_fence_8m 1059700 966669 0+57 535540416
 object prop_rail_fence_8m 1061089 974674 2+57 272708760
 object prop_rail_fence_8m 1062478 982679 2+57 1392370037
 object prop_rail_fence_8m 1065256 998690 2+57 3867357732
@@ -29531,7 +29527,6 @@ object hedge_8m_a 1021508 964912 3+57 3465284114
 object hedge_8m_a 1029681 963494 3+57 2410748478
 object hedge_8m_a 1037854 962076 3+57 3795708061
 object hedge_8m_a 1046028 960658 1+57 2431305057
-object hedge_8m_a 1054201 959240 3+57 822699699
 object hedge_8m_a 988958 974715 2+57 1676320669
 object hedge_8m_a 990358 982783 2+57 2376361465
 object hedge_8m_a 991758 990852 0+57 2359354741

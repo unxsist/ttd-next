@@ -35,7 +35,7 @@
   "coverage": 0.349,
   "area_m2": 202.24,
   "borrowed_faces": 0,
-  "seconds": 2.8,
+  "seconds": 2.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -60,11 +60,11 @@
  ],
  "surfaces": {
   "m_airfield_grass": {
-   "texture": "grass_airfield",
-   "library": "aircraft",
+   "texture": "grass_flock_a",
+   "library": "world",
    "covers_m": [
-    8.0,
-    8.0
+    7.2026,
+    7.2026
    ],
    "albedo_gain": 0.95,
    "normal_strength": 0.5,
@@ -76,9 +76,9 @@
  "material_params": {
   "m_airfield_grass": {
    "base_color_linear": [
-    0.107,
-    0.162,
-    0.0343
+    0.0976,
+    0.1441,
+    0.0273
    ],
    "roughness": 0.95,
    "metallic": 0.0

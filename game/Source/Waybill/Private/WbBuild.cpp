@@ -2674,7 +2674,7 @@ void AWbBuild::BuildGhost()
 		&& !State.bDragging && !State.bLaying && State.bPointerOnLand)
 	{
 		if (State.Tool == EWbBuildTool::Track) { DrawSnapMarks(); }
-		if (FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f)
+		if (FWbTune::Get().F(TEXT("build.contours"), 0.0f) > 0.5f)
 		{
 			TSet<FIntPoint> Around;
 			const FIntPoint T(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
@@ -2823,7 +2823,7 @@ void AWbBuild::BuildGhost()
 	if (Plan->bLine && !bLayingNow) { DrawLine(*Plan, RailW, BedW, ArcTiles); DrawTwin(*Plan, RailW); DrawRelaid(*Plan, RailW); DrawSignals(*Plan); }
 	if (Plan->bRoadLine && State.Tool == EWbBuildTool::Road && !bLayingNow && FWbTune::Get().F(TEXT("build.road_band"), 0.0f) > 0.5f) { DrawRoadBand(*Plan); }
 	GhostLineMs = (FPlatformTime::Seconds() - TLine0) * 1000.0;
-	if ((Plan->bLine || Plan->bRoadLine) && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f && State.bPointerOnLand)
+	if ((Plan->bLine || Plan->bRoadLine) && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 0.0f) > 0.5f && State.bPointerOnLand)
 	{
 		// Round the drag's end (the pointer) only: along the whole drag, on a slope, they ran as long straight lines across
 		// land and woods that read as nothing.

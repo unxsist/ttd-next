@@ -1207,6 +1207,8 @@ namespace
 		if (Cargo == "iron_ore") { return TEXT("load_ore_short_a"); }
 		if (Cargo == "goods") { return TEXT("load_goods_short_a"); }
 		if (Cargo == "oil" || Cargo == "fuel") { return TEXT("load_drums_short_a"); }
+		if (Cargo == "coal") { return TEXT("load_coal_short_a"); }
+		if (Cargo == "grain" || Cargo == "flour") { return TEXT("load_sacks_short_a"); }
 		return NAME_None;
 	}
 	[[maybe_unused]] FName AssetOf(const wb::Content& C, uint32 Type)
@@ -1773,6 +1775,8 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 		if (Cargo == "steel") { return TEXT("load_coils_short_a"); }
 		if (Cargo == "goods") { return TEXT("load_goods_short_a"); }
 		if (Cargo == "iron_ore") { return TEXT("load_ore_short_a"); }
+		if (Cargo == "coal") { return TEXT("load_coal_short_a"); }
+		if (Cargo == "grain" || Cargo == "flour") { return TEXT("load_sacks_short_a"); }
 		return NAME_None;
 	};
 	const int32 NI = FMath::Min(int32(Works.Num()), int32(Snap.industries.size()));

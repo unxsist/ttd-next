@@ -50,7 +50,7 @@ BLAZER = dict(hem=0.84, flare=0.016, vee=(1.43, 1.16, 0.072))
 
 def skirt(hem, r_hem=(0.235, 0.225), **kw):
     """A skirt or the skirt of a dress, worn with legs below it: hem height in standard coordinates."""
-    return dict(lower="dress_short", skirt_cfg=dict(hem=hem, r_hip=(0.197, 0.163), r_hem=r_hem, fold_amp=kw.pop("fold", 0.016), folds=kw.pop("folds", 9),
+    return dict(lower="dress_short", skirt_cfg=dict(hem=hem, r_hip=(0.186, 0.155), r_hem=r_hem, fold_amp=kw.pop("fold", 0.016), folds=kw.pop("folds", 9),
                                                     back=0.02, **kw), leg_r=LEGS)
 
 

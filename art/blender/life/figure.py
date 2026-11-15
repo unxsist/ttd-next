@@ -218,7 +218,7 @@ def hair_fn(kind, hatted=False):
     back and sides), curly (full, close curls), shoulder (a man's 1970s hair over the collar)."""
     def fn0(P):
         if kind in ("bob", "long", "shoulder"):
-            d = sdf.ellipsoid(P, (0, 0.016, 1.630), (0.097, 0.110, 0.104))
+            d = sdf.ellipsoid(P, (0, 0.016, 1.638), (0.098, 0.111, 0.110))
             if kind == "long":
                 d = sdf.smin(d, sdf.capsule(P, (0, 0.050, 1.60), (0, 0.072, 1.37), 0.090, 0.072), 0.03)
                 d = np.maximum(d, -np.maximum(np.abs(P[:, 0]) - 0.060, P[:, 1] + 0.005))     # it parts behind the neck's front

@@ -100,6 +100,13 @@ void AWbGameMode::ApplyRendererSettings()
 		{ TEXT("r.TSR.ShadingRejection.Flickering"), 1.0f },
 		// The long lens looks at things 0.3 to 2 km away: nothing may be culled or coarsened for distance.
 		{ TEXT("r.RayTracing.Culling"), 0.0f },
+		// Lumen traces its own distance fields, not the card's ray tracing (perf-gpu, 15 November): from the game camera the
+		// light is the same (the working notes), and building the 32 km map's ray tracing scene every frame
+		// cost 3.5 ms, Lumen's hardware traces another 2.5 to 5 ms at 3440 x 1440 (docs/perf/README.md). Ray tracing off
+		// also frees its structures (about 2 GB of video memory). "cvar.r.Lumen.HardwareRayTracing = 1" and
+		// "cvar.r.RayTracing.Enable = 1" in a tune file bring it back.
+		{ TEXT("r.Lumen.HardwareRayTracing"), 0.0f },
+		{ TEXT("r.RayTracing.Enable"), 0.0f },
 		{ TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), -1.5f },
 		{ TEXT("r.Shadow.Virtual.MaxPhysicalPages"), 8192.0f },
 		{ TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), 12.0f },

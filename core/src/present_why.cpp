@@ -277,6 +277,14 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::RoadNotOwned: return "This road belongs to the town (or another company): only your own roads can be taken away.";
     case Err::VehicleInTheWay: return "A vehicle stands there. Wait until it has gone.";
     case Err::CurveInTheWay: return "A wide curve passes here: no other track on its tiles, and nothing joining it but straight track at its ends.";
+    // Aircraft and airports (docs/mechanics/18).
+    case Err::AirportTooSteep: return "The land here would have to move " + num(n1) + " m to make the field level (12 m at most). Find flatter ground.";
+    case Err::TownRefusesNoise:
+        return "The town will not have it: " + num(n2) + " of its houses lie under the take-offs and landings. Move the airport further out, turn it so the runway points away from the town, or build a smaller field.";
+    case Err::RunwayTooShort: return "That aircraft needs a runway of " + num(n2) + " tiles (" + num(n2 * 8) + " m), and one airport of the line has a shorter one (or grass, where it needs a paved runway).";
+    case Err::AirportsTooClose: return "The airports of an air line must be at least 2 km apart: for a shorter hop a train or a bus does better.";
+    case Err::AircraftUsingIt: return "An aircraft is on this airport or on its way to it. Send it elsewhere first.";
+    case Err::NotAnAirport: return "That station has no airport.";
     // Water (docs/core/api.md 22.8)
     case Err::CanalLandTooHigh:
         return "The land here is " + num(n1) + " m above the canal's banks, and a cutting can be at most " + num(n2) + " m deep. A lock would lift the canal, or lead it round lower ground.";

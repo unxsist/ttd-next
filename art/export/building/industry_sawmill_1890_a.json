@@ -14,7 +14,7 @@
   ],
   "max": [
    11.45,
-   11.4796,
+   11.45,
    19.201
   ]
  },
@@ -35,13 +35,43 @@
    1.0,
    8.7995
   ],
+  "pile_timber_0": [
+   -9.4,
+   -9.4,
+   0.068
+  ],
+  "pile_timber_1": [
+   -7.0,
+   -9.4,
+   0.071
+  ],
+  "pile_timber_2": [
+   -4.6,
+   -9.4,
+   0.07
+  ],
+  "pile_timber_3": [
+   -9.4,
+   -6.0,
+   0.068
+  ],
+  "pile_timber_4": [
+   -7.0,
+   -6.0,
+   0.07
+  ],
+  "pile_timber_5": [
+   -4.6,
+   -6.0,
+   0.07
+  ],
   "door": [
    7.0,
    -11.95,
    0.0
   ]
  },
- "tris": 28133,
+ "tris": 24865,
  "materials": [
   "m_timber_bare",
   "m_iron",
@@ -62,14 +92,15 @@
   "glass_window",
   "nosnow_interior",
   "emit_hearth",
+  "m_paving_cinder",
   "m_stone_concrete",
   "m_timber_stackend",
   "m_paving_sawdust",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 38,
- "bytes": 71441904,
+ "textures": 41,
+ "bytes": 77418912,
  "problems": [],
  "notes": "A country steam sawmill of about 1890 on 3 x 3 tiles: an open-sided saw shed of timber posts with knee braces and a slate roof, boarded at the back and up the gables, with a rack bench (a log on its carriage at the circular saw, sawn boards coming off), line shafting and belts from a brick engine and boiler house (arched windows, a louvred gable vent, its door open on a glowing firebox: emit_hearth) and a 19 m round chimney behind; a log yard on skids at the back under a timber travelling gantry crane (a log hanging in its dogs); in front, sawn boards drying in stickered stacks under board roofs, a sawdust heap, a slab pile, sawn baulks, a cart being loaded at the gate in a post-and-rail fence. Anchors: chimney_a, steam_a (the engine's exhaust), light_firing, door (the gate). Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -77,11 +108,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 14.0,
-  "coverage": 0.447,
-  "area_m2": 2376.23,
-  "borrowed_faces": 7241,
-  "seconds": 17.5,
+  "px_per_m": 14.9,
+  "coverage": 0.442,
+  "area_m2": 2088.82,
+  "borrowed_faces": 5843,
+  "seconds": 39.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -94,10 +125,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.352,
+   0.301,
    0.05,
-   0.14,
-   0.404
+   0.146,
+   0.453
   ]
  },
  "footprint_m": [

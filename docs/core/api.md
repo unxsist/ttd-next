@@ -1830,7 +1830,9 @@ Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinat
 Passengers, mail and freight go to **places** (towns and industries), choose their way over the
 company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
 Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`)
-for trains; road vehicles join through 19.4 when core 1's carriers land.
+for trains and road vehicles (a bus from a village out of the railway's reach feeds the train at a
+bus stop of the same station: 362 changes in eight months, the bus paid its legs). Ships and
+aircraft join through 19.4.
 
 ### 19.1 The rule
 
@@ -1868,7 +1870,8 @@ the places' monthly tables; only flows with a potential or anything carried or w
 | `waiting` | units of it waiting at stations now |
 | `state` | `FlowState::Unserved` (nothing carried or waiting), `Served`, `Stuck` (some wait and cannot get there) |
 
-Draw `Served` flows in the network colour with a width from `carried_last_month`, `Unserved` ones
+A flow with `from == to` is trips within one town (buses across a city): draw it as a ring at
+the town, or leave it out. Draw `Served` flows in the network colour with a width from `carried_last_month`, `Unserved` ones
 as faint dashed arcs with a width from `potential`, `Stuck` ones in the warning colour. Hide flows
 with a potential under a few units a month at county zoom. `why_flow(snapshot, flow)` gives the
 sentence for the hover: "About 120 people a month would travel from Madderbridge to Elmby. You
@@ -2392,4 +2395,11 @@ The decades game under destinations, Cozy:
 
 The autopilot builds only direct lines, so it never changes trains: transfers are measured by
 `core/tests/test_demand.cpp` (a two-line chain: 282 changes at the middle station in six months,
-each paid its leg) until road feeders land.
+each paid its leg; a bus feeding a train: 362 changes in eight months, legs of ¤1,774 to the bus).
+
+**Cost** (measured 2026-11-15 on the small machine under load, a 1,024-tile world with 300 towns, 147
+stations, 73 lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations rule
+adds about 0.1 ms a tick to the simulation (offers, re-planning, routes cached until the lines
+change or the month turns). Gathering the overlay and the places' destinations costs 0.8 ms and is
+done once a second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load
+or `publish`); the station windows' groups cost 0.1 ms a snapshot.

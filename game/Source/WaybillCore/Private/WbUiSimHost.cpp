@@ -117,3 +117,8 @@ std::string FWbUiSimHost::WhyTrain(const wb::Snapshot& S, wb::u32 TrainId)
 }
 
 std::string FWbUiSimHost::TrainName(const wb::Snapshot& S, wb::u32 TrainId) { return wb::train_name(S, TrainId); }
+
+std::string FWbUiSimHost::PlaceName(const wb::Snapshot& S, wb::PlaceRef P) { return wb::place_name(S, P); }
+std::string FWbUiSimHost::WhyFlow(const wb::Snapshot& S, const wb::FlowView& F) { return wb::why_flow(S, F); }
+std::string FWbUiSimHost::WhyWaiting(const wb::Snapshot& S, wb::u32 StationId, wb::u8 Cargo, const wb::WaitingGroup& G) { return wb::why_waiting(S, StationId, Cargo, G); }
+bool FWbUiSimHost::PlaceCentre(const wb::Snapshot& S, wb::PlaceRef P, double& OutX, double& OutY) { return wb::present::place_centre(S, P, OutX, OutY); }

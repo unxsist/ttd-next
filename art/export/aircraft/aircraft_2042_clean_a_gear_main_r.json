@@ -7,12 +7,12 @@
   "min": [
    -0.42,
    -0.4,
-   -2.2
+   -2.1
   ],
   "max": [
    0.42,
-   0.9149,
-   0.0855
+   0.8605,
+   0.0858
   ]
  },
  "parts": [],
@@ -21,13 +21,13 @@
  "materials": [
   "nosnow_air_gear",
   "nosnow_air_chrome",
-  "m_air_livery",
+  "m_air_livery2",
   "nosnow_tyre",
   "nosnow_air_wheel"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 117232,
+ "bytes": 118388,
  "problems": [],
  "notes": "moving part of aircraft_2042_clean_a: folds forward into the sponson; origin at its pivot",
  "part_kind": "gear",
@@ -36,11 +36,11 @@
   "size": 256,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 56.3,
-  "coverage": 0.554,
-  "area_m2": 11.47,
+  "px_per_m": 56.7,
+  "coverage": 0.55,
+  "area_m2": 11.21,
   "borrowed_faces": 0,
-  "seconds": 6.5,
+  "seconds": 383.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -53,26 +53,26 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.339,
-   0.141,
-   0.252,
-   0.476
+   0.343,
+   0.14,
+   0.246,
+   0.474
   ]
  },
  "part_of": "aircraft_2042_clean_a",
  "surfaces": {
-  "m_air_livery": {
+  "m_air_livery2": {
    "texture": "film_aged",
    "library": "rolling",
    "covers_m": [
     1.0,
     1.0
    ],
-   "albedo_gain": 0.55,
-   "normal_strength": 0.1,
-   "roughness_spread": 0.8,
+   "albedo_gain": 0.4,
+   "normal_strength": 0.08,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   }
  },
- "age": 0.35
+ "age": 0.3
 }

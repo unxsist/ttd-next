@@ -586,6 +586,12 @@ for (int L = 0; L < 4; L++)
             // woodland floor: litter and ivy in deep shade, bare dark earth in places, moss and thin grass where light gets in
             lc = lerp(lc, eD * float3(0.52, 0.48, 0.42), smoothstep(0.55, 0.80, n5 * 0.6 + n2 * 0.4) * 0.8);
             lc = lerp(lc, luD * float3(0.78, 0.84, 0.70), smoothstep(0.44, 0.66, n17 * 0.7 + n5 * 0.3) * 0.55);
+            // big maps and memory: from about where the woods' trees stop being drawn (AWbWoods, past Tune6.w metres a pixel)
+            // the floor is seen as the canopy over it: dark, mottled crowns, their shade in the hollows between them.
+            float canopyF = saturate((px - Tune6.w) / max(Tune6.w * 0.8, 0.01));
+            float3 canopy = float3(0.030, 0.044, 0.021) * (0.72 + 0.56 * n17) * lerp(1.08, 0.78, smoothstep(0.35, 0.75, n5));
+            lc = lerp(lc, canopy, canopyF);
+            ln *= 1.0 - canopyF * 0.6;
         }
         if (kind == 13 && fmod(ids[L], 256.0) > 127.5)
         {
@@ -996,7 +1002,7 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     }
     for name in ("GrassTint", "GrassDry", "CropGrowth", "CropRipe", "Stubble", "RapeBloom", "Flowers", "Snow", "Leaf", "Season"):
         nodes[name] = g.mpc(mpc, name)
-    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0)}
+    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0.25)}
     for name, value in defaults.items():
         nodes[name] = (g.vector(name, value), "RGBA")
     inputs = []

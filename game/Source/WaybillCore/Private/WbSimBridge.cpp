@@ -247,6 +247,14 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.Building.SetNumZeroed(M.W * M.H);   // rail (the decades)
 	M.Yard.SetNumZeroed(M.W * M.H);
 	M.Station.SetNumZeroed(M.W * M.H);
+	M.ForestType.SetNumZeroed(M.W * M.H);
+	M.ForestDensity.SetNumZeroed(M.W * M.H);
+	M.ForestAsset.Reset();
+	for (size_t K = 0; K < Content.objects.size() && K < 255; ++K)
+	{
+		const wb::ObjectType& Type = Content.objects[K];
+		M.ForestAsset.Add(FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str())));
+	}
 	for (int32 Y = 0; Y < M.H; ++Y)
 	{
 		for (int32 X = 0; X < M.W; ++X)
@@ -265,6 +273,8 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 			M.Building[I] = ((T.flags & wb::kTileBlocked) != 0 && T.track == 0 && T.station == 0 && T.depot == 0 && wb::road_class(T.road) == 0) ? 1 : 0;   // rail (the decades)
 			M.Yard[I] = YardOf(T);
 			M.Station[I] = T.station != 0 ? 1 : 0;
+			M.ForestType[I] = T.forest_type;
+			M.ForestDensity[I] = T.forest_density;
 		}
 	}
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
@@ -425,6 +435,7 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 			}
 			if (M.Yard.Num() == M.W * M.H) { M.Yard[I] = YardOf(T); }
 			if (M.Station.Num() == M.W * M.H) { M.Station[I] = T.station != 0 ? 1 : 0; }
+			if (M.ForestType.Num() == M.W * M.H) { M.ForestType[I] = T.forest_type; M.ForestDensity[I] = T.forest_density; }
 			if (bForm)
 			{
 				M.Formation[I] = T.formation;

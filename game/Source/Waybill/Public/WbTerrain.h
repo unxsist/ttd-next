@@ -204,6 +204,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkComponents;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
+	UPROPERTY() TObjectPtr<class AWbWoods> Woods;
 	TArray<FColor> KindPixels, ParcelPixels, GroundPixelsA, GroundPixelsB;
 	TArray<uint64> DirtyChunks;   // rail (building): chunks to rebuild, oldest first (quadtree keys; gone ones are skipped)
 	TArray<FIntRect> DirtyPlaces;   // rail (building): tile rectangles whose ground maps wait to be redone

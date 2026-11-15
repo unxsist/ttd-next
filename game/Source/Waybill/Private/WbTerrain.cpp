@@ -6,6 +6,7 @@
 #include "WbMeshBuild.h"
 #include "WbObjects.h"
 #include "WbTune.h"
+#include "WbWoods.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
@@ -486,7 +487,7 @@ void AWbTerrain::ApplyTune()
 		T.F(TEXT("ground.warp"), 1.0f), T.F(TEXT("ground.flowers"), 1.0f)));
 	// big maps and memory: the aerial look from far up (wb_ground.py, farF): strength, from (metres a pixel), over (metres a pixel).
 	TerrainMaterial->SetVectorParameterValue(TEXT("Tune6"), FLinearColor(T.F(TEXT("ground.far_soft"), 1.0f), T.F(TEXT("ground.far_from_mpp"), 0.5f),
-		T.F(TEXT("ground.far_over_mpp"), 2.0f), 0.0f));
+		T.F(TEXT("ground.far_over_mpp"), 2.0f), T.F(TEXT("ground.canopy_from_mpp"), 0.25f)));
 }
 
 void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight, FWbSimBridge* Bridge)
@@ -539,6 +540,12 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	{
 		Cover = GetWorld()->SpawnActor<AWbGroundCover>(AWbGroundCover::StaticClass(), FTransform::Identity);
 		Cover->Build(this);
+		// big maps and memory: the core's tile forest, grown as trees round the camera (WbWoods.h)
+		if (Map->ForestType.Num() == Map->W * Map->H && FWbTune::Get().F(TEXT("woods.on"), 1.0f) > 0.5f)
+		{
+			Woods = GetWorld()->SpawnActor<AWbWoods>(AWbWoods::StaticClass(), FTransform::Identity);
+			if (!Woods->Build(this)) { Woods->Destroy(); Woods = nullptr; }
+		}
 	}
 }
 

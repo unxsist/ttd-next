@@ -221,6 +221,43 @@ Memory: working set settles at 6.4 GB as in v0.5b, but **peaks at 10.0 GB while 
 video 9.7 GB; v0.5b 6.6 / 15.1 / 8.4): more is streamed in while the camera moves, and let go a few dozen chunks a frame.
 Next: the panning hitches (p99 46-80 ms) and that peak.
 
+### Where it stands (15 November, paused)
+
+**Ready on `pass5/perf-cpu` up to `0f817878`** (measured in the WaybillPerfCpu package
+from `c69f88e3`, busy 1965, 3440x1440 Ultra, while the build PC sat at 91 % CPU from another job, so the numbers are low):
+zoom 53-62 fps, pan 47-54 (p99 58-79 ms), views 75-77, train 62, fastest speed 43 (SimTick 11 ms mean, 51 max: build-core's).
+
+**Compiled, not measured: `e85a91d2`** (in `C:\Games\WaybillPerfCpu`). A moved ground square now goes
+to the card one eighth a frame into a back texture pair, and the material switches when the pair is complete. That
+costs 128 MB more video memory on windowed maps, and the back pair is made at load. The old square's fields and pixels
+are now freed on a worker after a render fence. Until now the whole 2 x 64 MB went up in one frame (render p99 74 ms
+while panning), and freeing the old square took 30-45 ms of the game thread at every move (TerrainGround spikes). The
+places waiting to be redone wait until the slices are done. Measure it before handing it over: `build/tmp/go.sh slice_65 1965`
+(the zoom and pan legs).
+
+**My list for the night** (biggest first):
+1. **Panning hitches.** Measure `e85a91d2`. What remains is (a) frames whose time no thread explains (64-90 ms frames
+   with game 16-21, render 8-17, GPU 14 ms): an Insights trace of `p_1..p_4` (`run.sh --trace`), on a quiet the build PC;
+   (b) TerrainStream, 5.8 ms a frame while panning, about 1.9 ms per chunk in `WbMesh::Finish`
+   (`BuildFromMeshDescriptions` on the game thread): a lower budget while panning fast, as while zooming, or the
+   render data built off the game thread.
+2. **The 156-189 ms frame at `c_platform`** (v0.5c 156 ms, zoom2 189 ms). Game 11, render 11, GPU 12 in the CSV, so
+   the stall sits outside every scope: likely a garbage collection, a `FlushRenderingCommands` or a synchronous load.
+   Trace it (`run.sh --trace` on that view) and check `gc.` timings in the log.
+3. **The memory rise in v0.5c.** While zooming or panning the working set peaks at 10.0-10.6 GB, commit at 19.7 GB and
+   video at 9.1-9.7 GB, then it settles near 6.4 GB. Suspects: woods, cover and hedges chunks planted faster than they
+   are released (release caps 24-32 a frame), terrain chunk jobs (24 in flight while panning), and the two ground
+   squares alive together during a move (the retire-after-fence change shortens that). Sample memory per system with
+   `memreport -full` at the peak and cap what is in flight.
+4. **Fastest speed:** RailWorld and Traffic spikes of 150-160 ms at `c_fast`. Look at them once build-core's sim tick is
+   in.
+5. **Hedges at shallow angles** (world's proposal): `AWbHedges` lays each piece along its tile edge, so a 22.5°
+   boundary draws as a saw tooth. The fix: walk the chains of connected pieces, fit the direction over ±3 pieces, and lay
+   each mesh along the smoothed line (offset at most half a tile, stretched to meet its neighbours). A real corner
+   (a turn of more than about 50° within the window) stays a corner. This is in my file (`WbHedges.cpp`, `Grow` on the
+   worker), so I'll do it unless the generator-side fix (0/45/90/135° cuts) makes it unneeded.
+6. Interface's `UiWorld`/`UiApplyReal` spikes (16-74 ms while panning) go to `interface` with the numbers.
+
 ## 3. Fixed
 
 | When | What | Before | After |

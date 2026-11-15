@@ -317,3 +317,42 @@ WB_TEST(road_vehicle_poses_are_continuous_and_on_the_road) {
     WB_EXPECT(worst_jump < 0.01);
     WB_EXPECT(worst_off_road < 8.5); // the depot is the tile beside the road: 8 m off its centre line
 }
+
+WB_TEST(lorries_carry_coal_from_bay_to_bay_by_road) {
+    // The real roster: a 1905 steam wagon for coal, a colliery and a power station 40 tiles apart.
+    ContentPtr content = wbt::game_content();
+    World w;
+    w.init(content, 72, 32, kLand, 5);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 200000;
+    WB_MUST(w, cmd::place_industry(content->find_industry("colliery"), 6, kRow + 2));
+    WB_MUST(w, cmd::place_industry(content->find_industry("power_station"), 60, kRow + 2));
+    w.companies[0].unlimited = false;
+    WB_MUST(w, tool::drag_road(w.map, 4, kRow, 66, kRow));
+    const u32 pit = WB_MUST(w, cmd::build_road_stop(9, kRow + 1, kPartLorryBay, kEdgeS)).id;
+    const u32 plant = WB_MUST(w, cmd::build_road_stop(59, kRow + 1, kPartLorryBay, kEdgeS)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(30, kRow - 1, kEdgeN)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, pit, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, plant, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("lorry_1905_coal")}));
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+    u32 coal = 0;
+    i64 income = 0;
+    for (int t = 0; t < 3000 * 6; ++t) {
+        w.step();
+        for (const Event& e : w.events)
+            if (e.type == EventType::CargoDelivered && e.mode == kModeRoad) {
+                coal += e.d;
+                income += e.value;
+            }
+        w.events.clear();
+    }
+    std::printf("  three steam wagons, six months: %u t of coal, %lld earned, line running cost %lld last month\n", coal, static_cast<long long>(income),
+                static_cast<long long>(w.lines.get(line)->last_month.cost));
+    const Station* sp = w.stations.get(pit);
+    std::printf("  pit: coal waiting %u rating %d active %d; plant accepts %d\n", sp->cargo[content->find_cargo("coal")].waiting, sp->cargo[content->find_cargo("coal")].rating,
+                sp->cargo[content->find_cargo("coal")].active ? 1 : 0, w.stations.get(plant)->cargo[content->find_cargo("coal")].accepted ? 1 : 0);
+    WB_EXPECT(coal > 30);
+    WB_EXPECT(income > 0);
+}

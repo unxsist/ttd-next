@@ -561,7 +561,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
         hard = ob - kRoadMinGapMm;
         held_by_vehicle = true;
     }
-    hard = max_of<i64>(hard, 0);
+    hard = clamp_of<i64>(hard, 0, 1 << 20); // (a kilometre: the square root below stays in range)
     allow = min_of(allow, allow_q(brake_q, hard, 0));
     // Power: the tractive effort, then the power at speed.
     const i64 v_mm_s = v_now * kTicksPerSecond / 65536;

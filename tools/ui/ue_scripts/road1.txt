@@ -21,27 +21,28 @@ xkey One
 expect tool road
 cam set 1000 1000 20 50 600
 wait 60
-xdrag map:930,960 map:1030,1004 120 hold
+xdrag map:930,1012 map:1030,1004 120 hold
 jshot r01_road_drag
 xrelease
 wait 60
 jshot r02_road_built
 xkey Two
 expect tool road.stop
-xmouse map:990,975
+xmouse map:980,1010
 wait 30
 jshot r03_bus_stop_ghost
 xclick
 wait 60
 xkey Four
 expect tool road.depot
-xmouse map:960,950
+xmouse map:960,1022
 wait 30
 jshot r04_depot_ghost
 xclick
 wait 60
 xkey Escape
 wait 10
+jshot r04b_stop_and_depot_built
 xkey V
 wait 40
 jshot r05_road_depot_window

@@ -8,8 +8,8 @@
  "length": null,
  "bounds": {
   "min": [
-   -11.3378,
-   -9.278,
+   -9.4433,
+   -10.8516,
    0.0091
   ],
   "max": [
@@ -20,16 +20,17 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 8332,
+ "tris": 8487,
  "materials": [
   "m_timber_bare",
   "m_matte",
+  "m_overgrowth",
   "foliage_grass",
   "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 5,
- "bytes": 7514184,
+ "textures": 8,
+ "bytes": 13268328,
  "problems": [
   "origin: lowest point is 0.009 m above the ground; sink it 5 to 15 cm below z = 0"
  ],
@@ -39,11 +40,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 67.5,
-  "coverage": 0.512,
-  "area_m2": 29.43,
+  "px_per_m": 66.7,
+  "coverage": 0.487,
+  "area_m2": 28.76,
   "borrowed_faces": 8136,
-  "seconds": 26.7,
+  "seconds": 2.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -56,10 +57,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.039,
-   0.038,
-   0.076,
-   0.979
+   0.247,
+   0.04,
+   0.078,
+   0.98
   ]
  },
  "footprint_m": [

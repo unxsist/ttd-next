@@ -89,6 +89,7 @@ void Gen::farms_and_fields() {
         const Tile& t = cm.tile(x, y);
         return (t.flags & kTileBlocked) == 0 && t.station == 0 && t.road == 0 && t.track == 0;
     };
+    const auto farm_free = [&](i32 x, i32 y) { return open_tile(x, y) && (cm.tile(x, y).flags & kTileRoadReserve) == 0; }; // (no farmyard on a motorway's kept land)
     const auto near_place = [&](i32 x, i32 y) {
         i32 best = 1 << 30;
         for (const Place& p : places) best = min_of(best, max_of(abs_of(p.x - x), abs_of(p.y - y)) - p.radius);
@@ -113,7 +114,7 @@ void Gen::farms_and_fields() {
                 // A flat, dry spot with room for the yard (3 x 3).
                 bool ok = true;
                 for (i32 j = y - 2; j <= y + 2 && ok; ++j)
-                    for (i32 i = x - 2; i <= x + 2 && ok; ++i) ok = open_tile(i, j);
+                    for (i32 i = x - 2; i <= x + 2 && ok; ++i) ok = farm_free(i, j);
                 if (!ok || flatness(x, y, 3) > 2) continue;
                 // Its lane: straight to the nearest road along one of the four ways (a farm track runs
                 // straight), else round the obstacles, breadth first over open land (at most about 1.2 km).
@@ -256,10 +257,8 @@ void Gen::farms_and_fields() {
         for (i32 x = 0; x < N; ++x) open[ti(x, y)] = open_tile(x, y) ? 1 : 0;
     // Bisected tiles (a boundary runs across them corner to corner): the tile and the field on its far side.
     std::vector<std::pair<u32, u32>> diag;
-    std::vector<u8> diag_dir(NT, 0); // the far half: 1 N and E, 3 S and W (a north-west to south-east diagonal); 2 S and E, 4 N and W
     std::vector<Leaf> leaves;
     std::vector<u32> idx;
-    idx.reserve(NT / 2);
     // Sixteen directions, 11.25 degrees apart, as cos and sin x 1024 (whole numbers: the same on every machine).
     static const i32 kDirC[16] = {1024, 1004, 946, 851, 724, 569, 392, 200, 0, -200, -392, -569, -724, -851, -946, -1004};
     static const i32 kDirS[16] = {0, 200, 392, 569, 724, 851, 946, 1004, 1024, 1004, 946, 851, 724, 569, 392, 200};
@@ -270,20 +269,17 @@ void Gen::farms_and_fields() {
         int depth;
     };
     std::vector<Range> stack;
-    std::vector<std::pair<i32, i32>> q;
     i64 blocks = 0;
     for (i32 sy = 0; sy < N; ++sy) {
         for (i32 sx = 0; sx < N; ++sx) {
             if (open[ti(sx, sy)] != 1) continue;
             // A block: the open land reached from here without crossing a road, water or a place.
             const std::size_t lo = idx.size();
-            q.clear();
-            q.emplace_back(sx, sy);
+            idx.push_back(static_cast<u32>(ti(sx, sy))); // (the block's tiles are its own search queue)
             open[ti(sx, sy)] = 2;
             i64 ns = 0, ew = 0, ne = 0, nw = 0, sxx = 0, syy = 0;
-            for (std::size_t qi = 0; qi < q.size(); ++qi) {
-                const i32 x = q[qi].first, y = q[qi].second;
-                idx.push_back(static_cast<u32>(ti(x, y)));
+            for (std::size_t qi = lo; qi < idx.size(); ++qi) {
+                const i32 x = static_cast<i32>(idx[qi] % static_cast<u32>(N)), y = static_cast<i32>(idx[qi] / static_cast<u32>(N));
                 sxx += x;
                 syy += y;
                 static const i32 ddx[4] = {1, 0, -1, 0}, ddy[4] = {0, 1, 0, -1};
@@ -293,7 +289,7 @@ void Gen::farms_and_fields() {
                     const std::size_t nt = ti(nx, ny);
                     if (open[nt] == 1) {
                         open[nt] = 2;
-                        q.emplace_back(nx, ny);
+                        idx.push_back(static_cast<u32>(nt));
                     } else if ((mark[nt] & kMarkRoad) != 0) { // the roads round it give it its lie
                         const u8 arms = road_edges(cm.tile(nx, ny).road);
                         if (arms == 5) ++ns;
@@ -305,13 +301,13 @@ void Gen::farms_and_fields() {
             }
             ++blocks;
             const u32 key = h3(sx, sy, 331);
-            const i32 bcx = static_cast<i32>(sxx / static_cast<i64>(q.size())), bcy = static_cast<i32>(syy / static_cast<i64>(q.size()));
+            const i32 bcx = static_cast<i32>(sxx / static_cast<i64>(idx.size() - lo)), bcy = static_cast<i32>(syy / static_cast<i64>(idx.size() - lo));
             int lie = 0;
             if (ns + ew + ne + nw >= 12) {
                 const i64 best = max_of(max_of(ns, ew), max_of(ne, nw));
                 lie = best == ew ? 0 : best == ne ? 4 : best == ns ? 8 : 12;
             } else { // along the contour
-                const i32 gx = hd[ci(min_of(bcx + 6, N), bcy)] - hd[ci(max_of(bcx - 6, 0), bcy)], gy = hd[ci(bcx, min_of(bcy + 6, N))] - hd[ci(bcx, max_of(bcy - 6, 0))];
+                const i32 gx = cm.corner(min_of(bcx + 6, N), bcy) - cm.corner(max_of(bcx - 6, 0), bcy), gy = cm.corner(bcx, min_of(bcy + 6, N)) - cm.corner(bcx, max_of(bcy - 6, 0));
                 i64 bd = -1;
                 for (int k = 0; k < 16; ++k) {
                     const i64 d = abs_of(static_cast<i64>(-gy) * kDirC[k] + static_cast<i64>(gx) * kDirS[k]);
@@ -444,6 +440,7 @@ void Gen::farms_and_fields() {
     }
     std::vector<u32>().swap(idx);
     std::vector<u8>().swap(open);
+    std::vector<u8> diag_dir(NT, 0); // the far half: 1 N and E, 3 S and W (a north-west to south-east diagonal); 2 S and E, 4 N and W
     // Corners cut: where a field's boundary steps round a tile (two neighbouring edges of the tile border
     // the same other field, the other two its own), the boundary runs across the tile's diagonal instead,
     // so a boundary at any angle is a chain of straight and diagonal pieces, not a staircase.
@@ -499,7 +496,7 @@ void Gen::farms_and_fields() {
         const u8 z = zone_at(cx, cy);
         const u32 r = h3(cx, cy, 351);
         const u32 pct = r % 100;
-        const i32 hgt = hd[ci(cx, cy)];
+        const i32 hgt = cm.corner(cx, cy);
         const i32 steep = flatness(cx, cy, 4);
         const bool wet = wet_near(cx, cy, 4) && hgt <= 12;
         const i32 vd = near_place(cx, cy);
@@ -650,37 +647,39 @@ void Gen::farms_and_fields() {
                 }
             }
         }
-    // Ragged wood edges: scrub and thin trees where a wood meets the open, now in, now out.
+    // Ragged wood edges: scrub and thin trees where a wood meets the open, now in, now out (decided on the
+    // ground as it was, then applied).
     {
         const u8 FF = static_cast<u8>(Ground::ForestFloor);
-        std::vector<u8> was(NT, 0);
-        for (i32 y = 0; y < N; ++y)
-            for (i32 x = 0; x < N; ++x) was[ti(x, y)] = cm.tile(x, y).ground == FF ? 1 : 0;
+        struct Edit {
+            u32 t;
+            u8 ground, type, density;
+        };
+        std::vector<Edit> edits;
         for (i32 y = 1; y < N - 1; ++y)
             for (i32 x = 1; x < N - 1; ++x) {
                 const u32 l = leaf_of[ti(x, y)];
                 if (l == 0xFFFFFFFFu) continue;
-                const bool wood = was[ti(x, y)] != 0;
+                const bool wood = cm.tile(x, y).ground == FF;
                 int from = -1;
                 for (int e = 0; e < 4 && from < 0; ++e) {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                     if (leaf_of[ti(nx, ny)] == 0xFFFFFFFFu) continue;
-                    if ((was[ti(nx, ny)] != 0) != wood) from = e;
+                    if ((cm.tile(nx, ny).ground == FF) != wood) from = e;
                 }
                 if (from < 0) continue;
                 const i64 v = vnoise(x, y, 4, 367) + vnoise(x, y, 13, 368) / 2;
-                Tile& t = m.tile(x, y);
-                if (wood && v > 250) { // the wood thins to scrub
-                    t.ground = static_cast<u8>(Ground::Scrub);
-                    if (v > 600) t.forest_density = 0;
-                    else t.forest_density = 95;
-                } else if (!wood && v > 420 && t.ground != static_cast<u8>(Ground::Heath)) { // trees and bramble creep into the field's edge
-                    const Tile& src = cm.tile(x + kEdgeDx[from], y + kEdgeDy[from]);
-                    t.ground = static_cast<u8>(Ground::Scrub);
-                    t.forest_type = src.forest_type;
-                    t.forest_density = 100;
-                }
+                const Tile& t = cm.tile(x, y);
+                if (wood && v > 250) edits.push_back(Edit{static_cast<u32>(ti(x, y)), static_cast<u8>(Ground::Scrub), t.forest_type, static_cast<u8>(v > 600 ? 0 : 95)});
+                else if (!wood && v > 420 && t.ground != static_cast<u8>(Ground::Heath))
+                    edits.push_back(Edit{static_cast<u32>(ti(x, y)), static_cast<u8>(Ground::Scrub), cm.tile(x + kEdgeDx[from], y + kEdgeDy[from]).forest_type, 100});
             }
+        for (const Edit& e : edits) {
+            Tile& t = m.tile_at(e.t);
+            t.ground = e.ground;
+            t.forest_type = e.type;
+            t.forest_density = e.density;
+        }
     }
     tick(720);
 

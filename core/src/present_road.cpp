@@ -169,7 +169,7 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
     out.id = v.id;
     out.lane_m = lane;
     out.speed_m_s = v.speed_q / 65536.0 * kTicksPerSecond / 1000.0;
-    out.rolled_m = (v.odometer_mm - (1.0 - alpha) * v.last_move_q / 65536.0) / 1000.0;
+    out.rolled_m = (static_cast<double>(v.odometer_mm) - (1.0 - alpha) * v.last_move_q / 65536.0) / 1000.0;
     if (v.path.empty() || v.state == static_cast<u8>(RoadState::InDepot)) {
         out.visible = false;
         return;

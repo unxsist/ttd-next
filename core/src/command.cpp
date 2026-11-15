@@ -1,6 +1,7 @@
 // Command validation and execution. Every command is one function that first
 // checks everything and prices the work, and only then, when `exec` is set,
 // changes the world. Validation and execution therefore cannot disagree.
+#include <algorithm>
 #include "wb/command.h"
 
 #include <string>
@@ -632,6 +633,10 @@ CmdResult do_remove_station(World& w, const Command& c, bool exec) {
             if (t.station == 0) continue;
             const u32 slot = static_cast<u32>(t.station - 1);
             const u32 ti = m.tile_index(x, y);
+            if (w.stations.alive_at(slot)) { // only platform tiles: a station's other parts have their own commands
+                const Station& sp = w.stations.at(slot);
+                if (std::find(sp.tiles.begin(), sp.tiles.end(), ti) == sp.tiles.end()) continue;
+            }
             t.station = 0;
             t.flags = static_cast<u8>(t.flags & ~(kTilePlatformA | kTilePlatformB));
             if (!w.stations.alive_at(slot)) continue;
@@ -642,8 +647,8 @@ CmdResult do_remove_station(World& w, const Command& c, bool exec) {
                     break;
                 }
             }
-            if (st.tiles.empty()) w.stations.destroy(w.stations.id_at(slot));
-            else if (st.ref_tile == ti) st.ref_tile = st.tiles[0];
+            if (st.tiles.empty() && st.parts.empty()) w.stations.destroy(w.stations.id_at(slot));
+            else if (st.ref_tile == ti) st.ref_tile = !st.tiles.empty() ? st.tiles[0] : m.tile_index(st.parts[0].x0, st.parts[0].y0);
         }
     }
     track_changed(w);

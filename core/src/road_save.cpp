@@ -20,8 +20,8 @@ void save_part(Writer& w, const StationPart& p) {
     w.put_u8(p.kind);
     w.put_i16(p.x0);
     w.put_i16(p.y0);
-    w.put_u8(p.w);
-    w.put_u8(p.h);
+    w.put_u16(p.w);
+    w.put_u16(p.h);
     w.put_u8(p.rot);
     w.put_i16(p.built_year);
     w.put_u32(p.extra);
@@ -30,8 +30,8 @@ void load_part(Reader& r, StationPart& p) {
     p.kind = r.get_u8();
     p.x0 = r.get_i16();
     p.y0 = r.get_i16();
-    p.w = r.get_u8();
-    p.h = r.get_u8();
+    p.w = r.get_u16();
+    p.h = r.get_u16();
     p.rot = r.get_u8();
     p.built_year = r.get_i16();
     p.extra = r.get_u32();
@@ -189,7 +189,7 @@ bool road_load_block(World& w, const u8* data, std::size_t size, const std::vect
     const u32 stations = r.get_count(8);
     for (u32 k = 0; k < stations && r.ok(); ++k) {
         Station* st = w.stations.get(r.get_u32());
-        std::vector<StationPart> parts(r.get_count(12));
+        std::vector<StationPart> parts(r.get_count(14));
         for (StationPart& p : parts) load_part(r, p);
         if (st == nullptr) return false;
         st->parts = std::move(parts);

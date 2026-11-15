@@ -22,7 +22,7 @@ enum StationPartKind : u8 {
 struct StationPart {
     u8 kind = 0;          // StationPartKind
     i16 x0 = 0, y0 = 0;   // south-west tile
-    u8 w = 1, h = 1;      // tiles along x and y
+    u16 w = 1, h = 1;     // tiles along x and y (an airport is hundreds long)
     // A drive-through stop: 0 the road runs north-south, 1 east-west. A bay, a quay: the edge its
     // opening faces (0 S, 1 E, 2 N, 3 W: the MapObject::rot sense, the art's -Y front faces it).
     u8 rot = 0;
@@ -48,7 +48,7 @@ constexpr i32 part_reach_tiles(u8 kind) {
     case kPartBusBay:
     case kPartLorryBay: return 8;
     case kPartQuay: return 8;
-    case kPartAirport: return 12;
+    case kPartAirport: return 16;
     default: return 12;
     }
 }

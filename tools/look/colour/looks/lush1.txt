@@ -1,0 +1,10 @@
+# lush 1: deeper, cleaner greens on the land; trees from fresh yellow-green to deep blue-green; colour kept in the shade
+ground.grass_tint = 0.86, 1.0, 0.80
+foliage.spring = 1.04, 1.06, 0.72
+foliage2.spring = 0.70, 0.90, 0.78
+grade.saturation = 1.04
+grade.shadow_saturation = 1.15
+sun.color.spring = 1.0, 0.90, 0.76
+exposure = -0.30
+cover.brightness = 1.15
+air.high.top = 0.11

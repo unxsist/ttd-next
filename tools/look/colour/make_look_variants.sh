@@ -20,7 +20,7 @@ apply() { sed -e 's/#.*//' -e '/=/!d' "$1" | while IFS='=' read -r k v; do k="$(
   while read -r name x y b p d; do
     echo "cam set $x $y $b $p $d"; echo "wait 420"
     for look in "$@"; do
-      apply "$here/looks/shipped.txt"
+      apply "$here/looks/${BASE:-shipped}.txt"
       apply "$here/looks/$look.txt"
       echo "wait 45"; echo "jshot ${yr}_${name}_${look}"
     done
@@ -28,6 +28,7 @@ apply() { sed -e 's/#.*//' -e '/=/!d' "$1" | while IFS='=' read -r k v; do k="$(
 town 1892 1876 45 40 900
 street 1892 1876 45 40 300
 county 2048 2048 45 45 2600
+field 2300 2200 45 40 400
 VIEWS
   echo "quit"
 } > "$out"

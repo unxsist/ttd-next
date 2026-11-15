@@ -60,6 +60,10 @@ object house_watermill_a    building footprint 1 1 height 9    # NO ASSET YET
 # high-rise), plot what kind of place it suits, years the calendar years towns build it in.
 object house_1890_terrace_a building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917 weight 40
 object house_1890_terrace_b building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917 weight 25
+object house_1890_terrace_c building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917 weight 25
+object house_1890_terrace_d building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917 weight 20
+object house_1890_terrace_e building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917 weight 30
+object house_1890_terrace_f building footprint 1 2 height 12 population 10 accept 10 5 class 2 years 1860 1917 weight 20
 object shop_1890_a building footprint 1 2 height 15 population 6 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 3 plot centre years 1870 1917
 object shop_1890_b building footprint 1 2 height 15 population 6 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 3 plot centre years 1870 1917
 object shop_1890_c building footprint 1 2 height 15 population 6 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 3 plot centre years 1870 1917
@@ -351,7 +355,9 @@ object almshouse_1860_a building footprint 4 2 height 11 population 12 accept 8 
 
 # ---- art-town's town kit, batches 1a and 1b (detached houses, the prefab, street and park pieces) ----------------
 object house_1930_detached_a building footprint 2 2 height 10 population 4 accept 8 4 class 1 years 1920 1949
+object house_1975_detached_a building footprint 2 2 height 8 population 4 accept 8 4 class 1 years 1965 1989
 object house_1950_prefab_a building footprint 1 1 height 4 population 3 accept 6 3 class 1 years 1945 1959
+object house_2005_detached_a building footprint 1 1 height 8 population 4 accept 8 4 class 1 years 1995 0
 object prop_town_bunting_a prop height 6
 object prop_town_kiosk_1935_a prop height 3
 object prop_town_bikes_a prop height 1

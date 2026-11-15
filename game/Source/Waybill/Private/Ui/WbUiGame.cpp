@@ -857,6 +857,20 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			}
 			M.Stock.Add(St);
 		}
+		// Night 3: the airport tool's options are the airports the content offers (docs/core/api.md 21.1), in content
+		// order: the world reads the option as the layout's index.
+		for (FWbVmTool& T : M.Tools)
+		{
+			if (T.Id != TEXT("air.airport")) { continue; }
+			T.Options.Reset();
+			for (int32 a = 0; a < int32(Content->airports.size()) && a < 5; ++a)
+			{
+				const wb::AirportLayout& Al = Content->airports[a];
+				static const TCHAR* const Surfaces[3] = { TEXT("grass"), TEXT("paved"), TEXT("jet") };
+				T.Options.Add({ a == 0 ? TEXT("airfield") : TEXT("airport"), Str(Al.name),
+					FString::Printf(TEXT("%d by %d tiles, a %s runway of %d tiles, from %d. %s."), int32(Al.w), int32(Al.h), Surfaces[FMath::Min<int32>(Al.surface, 2)], int32(Al.rw_len), Al.year_from, *WbFmt::Money(Al.price)) });
+			}
+		}
 	}
 	auto StationName = [&](wb::u32 Id) { for (const wb::StationView& St : Ms.stations) { if (St.id == Id) { return Str(St.name); } } return FString(); };
 

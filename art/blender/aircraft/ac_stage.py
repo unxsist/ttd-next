@@ -232,7 +232,8 @@ def scene_1925(st, a):
     st.put("airport_shed_1920_a", 34.0, -4.0, -90.0)
     st.put("hangar_1920_a", 38.0, 18.0, -90.0)
     st.put("airport_windsock_a", 24.0, -40.0, 25.0)
-    st.put("prop_air_pump_1920_a", 30.0, 12.0, -90.0)
+    st.put("prop_air_pump_1920_a", 30.0, 9.0, -90.0)
+    st.put("aircraft_1922_biplane_a", 39.5, 18.0, -90.0)          # a second one in the hangar's open half, nose out
     st.put("prop_air_chocks_a", 21.0, 4.6, -70.0)
     for k in range(10):                               # boundary cones along both edges of the strip
         for x in (-14.5, 14.5):

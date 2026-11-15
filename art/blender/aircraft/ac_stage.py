@@ -42,8 +42,9 @@ class Stage:
         self.lib = {}       # name -> list of source objects (hidden), placed by linked copies
         self.placed = []
 
-    def put(self, key, x, y, rot=0.0, z=0.0):
-        M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, "Z")
+    def put(self, key, x, y, rot=0.0, z=0.0, pitch=0.0, bank=0.0):
+        M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, "Z") @ Matrix.Rotation(math.radians(-pitch), 4, "X") @ \
+            Matrix.Rotation(math.radians(bank), 4, "Y")
         for src in self.lib[key]:
             d = src.copy()
             bpy.context.scene.collection.objects.link(d)
@@ -71,6 +72,8 @@ def aircraft(st, aid):
         if o and e["kind"] == "rotor_disc":
             o.hide_render = True
     st.add(aid, objs)
+    gear = {o.name for o, _, e in parts.values() if o and e["kind"] == "gear"}
+    st.lib[aid + "_flight"] = [o for o in objs if o.name not in gear]      # gear retracted (hidden), as the engine does
 
 
 def building(st, bid):
@@ -156,7 +159,8 @@ def scene_1965(st, a):
     st.put("aircraft_1953_turboprop_a", 92.0 - 14.0, 1 * TILE + 4.0, 90.0)
     st.put("aircraft_1966_jet_a", 48.0, 30.0, 180.0)
     st.put("aircraft_1953_turboprop_a", 0.0, -100.0, 180.0)
-    return {"far": (60.0, -10.0, 0.0), "mid": (76.0, -30.0, 0.0), "near": (88.0, -38.0, 2.5), "dist": {"far": 700.0, "mid": 260.0}}
+    st.put("aircraft_1966_jet_a_flight", -6.0, 150.0, 186.0, z=38.0, pitch=8.0, bank=-6.0)
+    return {"far": (60.0, -10.0, 0.0), "mid": (76.0, -30.0, 0.0), "near": (88.0, -38.0, 2.5), "air": (-6.0, 150.0, 30.0), "dist": {"far": 700.0, "mid": 260.0}}
 
 
 def scene_1925(st, a):
@@ -173,7 +177,8 @@ def scene_1925(st, a):
     st.put("aircraft_1922_biplane_a", 22.0, 6.0, -70.0)
     st.put("aircraft_1934_twin_a", 18.0, -18.0, -100.0)
     st.put("aircraft_1922_biplane_a", 0.0, -150.0, 180.0)
-    return {"far": (20.0, -10.0, 0.0), "mid": (24.0, -2.0, 0.0), "near": (22.0, 4.0, 1.5), "dist": {"far": 420.0, "mid": 180.0}}
+    st.put("aircraft_1934_twin_a_flight", 4.0, 120.0, 182.0, z=26.0, pitch=0.0, bank=8.0)
+    return {"far": (20.0, -10.0, 0.0), "mid": (24.0, -2.0, 0.0), "near": (22.0, 4.0, 1.5), "air": (4.0, 120.0, 22.0), "dist": {"far": 420.0, "mid": 180.0}}
 
 
 def scene_2005(st, a):
@@ -204,7 +209,8 @@ def scene_2005(st, a):
     st.put("aircraft_2042_clean_a", 96.0, -52.0, 90.0)
     st.put("aircraft_1966_jet_a", 56.0, 40.0, 180.0)
     st.put("aircraft_2042_clean_a", 0.0, -150.0, 180.0)
-    return {"far": (80.0, -10.0, 0.0), "mid": (96.0, 6.0, 0.0), "near": (108.0, 10.0, 4.0), "dist": {"far": 800.0, "mid": 320.0}}
+    st.put("aircraft_1994_widebody_a_flight", 10.0, 200.0, 180.0, z=55.0, pitch=7.0, bank=0.0)
+    return {"far": (80.0, -10.0, 0.0), "mid": (96.0, 6.0, 0.0), "near": (108.0, 10.0, 4.0), "air": (10.0, 200.0, 45.0), "dist": {"far": 800.0, "mid": 320.0}}
 
 
 SCENES = {"1925": scene_1925, "1965": scene_1965, "2005": scene_2005}
@@ -243,9 +249,10 @@ def main():
                     print("preview failed for", o.name, e)
         ac_export.glass_opaque()
     dist = targets.get("dist", {})
-    shots = {"far": (dist.get("far", 600.0), 135.0, 4.0, 40.0), "mid": (dist.get("mid", 250.0), 135.0, 2.8, 38.0), "near": (60.0, 85.0, 2.8, 28.0)}
+    shots = {"far": (dist.get("far", 600.0), 135.0, 4.0, 40.0), "mid": (dist.get("mid", 250.0), 135.0, 2.8, 38.0), "near": (60.0, 85.0, 2.8, 28.0),
+             "air": (260.0, 135.0, 2.8, 32.0)}
     print(f"stage {sc}: {len(st.placed)} objects placed, {sum(shapes.tri_count(o) for o in st.placed)} triangles")
-    for name in [n for n in a.get("shots", "far,mid,near").split(",") if n and n != "none"]:
+    for name in [n for n in a.get("shots", "far,mid,near,air").split(",") if n and n != "none"]:
         wb.gamecam(st.placed, wb.out(f"stage_{sc}_{name}.jpg"), shot=shots[name], target=targets[name], samples=int(a.get("samples", 64)), ground=False,
                    figure=False)
 

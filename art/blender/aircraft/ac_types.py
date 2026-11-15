@@ -163,7 +163,7 @@ def jet_1966(aid="aircraft_1966_jet_a"):
     nose = K.gear_leg((0.0, -13.25, 1.55), 0.0, (-0.17, 0.17), 0.34, 0.2, name="gear_n", oleo_r=0.055, axle_y=0.12, drag_brace=False)
     B.part(f"{aid}_gear_nose", nose, (0.0, -13.25, 1.55), kind="gear", retract_axis=[1, 0, 0], retract_deg=95.0, note="folds forward into the nose bay")
     for side in (1, -1):
-        leg = K.gear_leg((side * 2.55, 1.0, 1.6), 0.0, (-0.24, 0.24), 0.52, 0.30, name=f"gear_m{side}", oleo_r=0.085, axle_y=0.05)
+        leg = K.gear_leg((side * 2.55, 1.0, 1.6), 0.0, (-0.24, 0.24), 0.52, 0.30, name=f"gear_m{side}", oleo_r=0.085, axle_y=0.05, door=(side, 0.7))
         B.part(f"{aid}_gear_main_{'r' if side > 0 else 'l'}", leg, (side * 2.55, 1.0, 1.6), kind="gear", retract_axis=[0, 1, 0], retract_deg=88.0 * side,
                note="swings inward into the wing root and belly")
     B.anchors["cg"] = (0.0, -0.8, 2.75)
@@ -287,11 +287,11 @@ def biplane_1922(aid="aircraft_1922_biplane_a"):
     # wings: two-bay biplane, fabric over wooden ribs
     def up_st(s, c=2.0):
         return {"s": s, "le": -3.95 + (2.0 - c) * 0.3, "c": c, "z": 3.38 + s * math.tan(math.radians(1.0)), "t": 0.105, "camber": 0.045, "twist": 2.0}
-    upper = K.Wing([up_st(0.0), up_st(6.6), up_st(7.0, 1.9)], span="x", n=18)
+    upper = K.Wing([up_st(0.0), up_st(6.6), up_st(7.0, 1.9)], span="x", n=18, span_step=0.055, sag=(0.0045, 0.33, 0.25))
 
     def lo_st(s, c=1.9):
         return {"s": s, "le": -3.6 + (1.9 - c) * 0.3, "c": c, "z": 1.32 + (s - 0.4) * math.tan(math.radians(3.0)), "t": 0.10, "camber": 0.045, "twist": 2.0}
-    lower = K.Wing([lo_st(0.4), lo_st(6.1), lo_st(6.5, 1.8)], span="x", n=18)
+    lower = K.Wing([lo_st(0.4), lo_st(6.1), lo_st(6.5, 1.8)], span="x", n=18, span_step=0.055, sag=(0.0045, 0.33, 0.7))
     fab = lambda s, xc, up: "m_air_fabric"   # noqa: E731
     B.add(upper.build(name="wing_upper", slot_fn=fab))
     B.add(lower.build(name="wing_lower", slot_fn=fab))
@@ -621,7 +621,8 @@ def turboprop_1953(aid="aircraft_1953_turboprop_a"):
             B.engines.append((Vector((x, y0, ze)), 0.55, "turboprop"))
             B.anchors[f"engine_{len(pivots)}"] = (x, y0 - 0.3, ze)
             if inner:
-                leg = K.gear_leg((x, d["le"] + 1.4, ze - 0.3), 0.0, (-0.3, 0.3), 0.55, 0.3, name="gear_m", oleo_r=0.09, axle_y=0.1)
+                leg = K.gear_leg((x, d["le"] + 1.4, ze - 0.3), 0.0, (-0.3, 0.3), 0.55, 0.3, name="gear_m", oleo_r=0.09, axle_y=0.1, door=(side, 0.8),
+                                 door_slot="m_air_alu")
                 B.part(f"{aid}_gear_main_{'r' if side > 0 else 'l'}", leg, (x, d["le"] + 1.4, ze - 0.3), kind="gear", retract_axis=[1, 0, 0], retract_deg=95.0,
                        note="folds back into the inner nacelle")
     prop_pair(B, aid, pivots, 1.95, 4, 0.3, spinner=(0.3, 0.85), rpm=1050, pitch=26.0, twist=-18.0, t_root=0.5)
@@ -755,7 +756,8 @@ def widebody_1994(aid="aircraft_1994_widebody_a"):
     # gear: six-wheel bogies on two main legs, twin nose wheels
     for side in (1, -1):
         top = (side * 5.5, 3.6, 2.6)
-        leg = K.gear_leg(top, 0.0, (-0.38, 0.38), 0.62, 0.42, name="gear_m", oleo_r=0.16, axle_y=0.0, bogie=[-1.45, 0.0, 1.45])
+        leg = K.gear_leg(top, 0.0, (-0.38, 0.38), 0.62, 0.42, name="gear_m", oleo_r=0.16, axle_y=0.0, bogie=[-1.45, 0.0, 1.45], door=(side, 1.2),
+                         door_slot="m_air_paint_grey")
         B.part(f"{aid}_gear_main_{'r' if side > 0 else 'l'}", leg, top, kind="gear", retract_axis=[0, 1, 0], retract_deg=88.0 * side,
                note="swings inward into the belly; the bogie is level here")
     nose = K.gear_leg((0.0, -26.6, 2.6), 0.0, (-0.28, 0.28), 0.6, 0.36, name="gear_n", oleo_r=0.1, axle_y=0.1, drag_brace=True)
@@ -885,7 +887,7 @@ def clean_2042(aid="aircraft_2042_clean_a"):
     # gear: main legs in the sponsons, nose gear
     for side in (1, -1):
         top = (side * 2.1, 0.6, 2.2)
-        leg = K.gear_leg(top, 0.0, (-0.26, 0.26), 0.55, 0.32, name="gear_m", oleo_r=0.1, axle_y=0.2)
+        leg = K.gear_leg(top, 0.0, (-0.26, 0.26), 0.55, 0.32, name="gear_m", oleo_r=0.1, axle_y=0.2, door=(side, 0.8), door_slot="m_air_livery")
         B.part(f"{aid}_gear_main_{'r' if side > 0 else 'l'}", leg, top, kind="gear", retract_axis=[1, 0, 0], retract_deg=-90.0, note="folds forward into the sponson")
     nose = K.gear_leg((0.0, -16.0, 1.7), 0.0, (-0.2, 0.2), 0.4, 0.24, name="gear_n", oleo_r=0.07, axle_y=0.1, drag_brace=False)
     B.part(f"{aid}_gear_nose", nose, (0.0, -16.0, 1.7), kind="gear", retract_axis=[1, 0, 0], retract_deg=95.0, note="folds forward")

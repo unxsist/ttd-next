@@ -92,6 +92,17 @@ constexpr i64 kPricePlatformTile = 400;
 constexpr i64 kPriceDepot = 1500;
 constexpr i64 kSalvagePercent = 20;  // of the piece price, on removal
 constexpr i64 kWaterFactorPercent = 150; // a deck tile standing in water
+// Water (docs/mechanics/15-water.md)
+constexpr i64 kCanalTile = 450;
+constexpr i64 kLockBase = 2500;
+constexpr i64 kLockPerMetre = 900;
+constexpr i64 kLockTile = 300;
+constexpr i64 kQuayTile = 700;
+constexpr i64 kShipyard = 2000;
+constexpr i64 kUpkeepCanalTile = 6;   // per economy year
+constexpr i64 kUpkeepLock = 40;
+constexpr i64 kUpkeepQuayTile = 20;
+constexpr i64 kUpkeepShipyard = 150;
 
 // ---- Upkeep per economy year (spec 12 4.6) and start -----------------------------
 constexpr i64 kUpkeepPiece = 4;

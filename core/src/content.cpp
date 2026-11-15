@@ -85,6 +85,13 @@ bool role_from(std::string_view s, VehicleRole& out) {
 }
 
 bool vehicle_ok(const VehicleType& v, std::string& why) {
+    if (v.waters != 0) { // a ship: one hull, no guide points or wheels
+        if (v.length_mm < 5000 || v.length_mm > 250000) why = "a ship's length must be 5 to 250 m";
+        else if (v.beam_mm < 1000 || v.beam_mm > 60000) why = "a ship needs its beam, 1 to 60 m";
+        else if (v.max_speed_mm_s <= 0) why = "a ship needs its max_speed";
+        else return true;
+        return false;
+    }
     if (v.length_mm < 2000 || v.length_mm > 40000) why = "length out of range";
     else if (v.mass_kg <= 0) why = "mass missing";
     else if (v.guide_front_mm < 0 || v.guide_rear_mm <= v.guide_front_mm || v.guide_rear_mm > v.length_mm)
@@ -244,6 +251,12 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
             if (!parse_i32(ln[1], v.life_years) || v.life_years < 1 || v.life_years > 200) return text_error(err, ln.line_no, "life needs years, 1 to 200");
         } else if (k == "fare") {
             if (!parse_i32(ln[1], v.fare_permille) || v.fare_permille < 100 || v.fare_permille > 10000) return text_error(err, ln.line_no, "fare needs per mille, 100 to 10000");
+        } else if (k == "waters") {
+            const std::string_view t = ln[1];
+            if (t == "canal") v.waters = 1;
+            else if (t == "river") v.waters = 2;
+            else if (t == "sea") v.waters = 3;
+            else return text_error(err, ln.line_no, "waters must be canal, river or sea");
         } else if (k == "reliability") {
             if (!parse_i32(ln[1], v.reliability) || v.reliability < 100 || v.reliability > 1000) return text_error(err, ln.line_no, "reliability needs per mille, 100 to 1000");
         } else if (k == "traction") {
@@ -300,6 +313,7 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
             else if (k == "brake") field = &v.brake_mm_s2;
             else if (k == "price") field = &v.price;
             else if (k == "running_cost") field = &v.running_cost;
+            else if (k == "beam") field = &v.beam_mm;
             if (field == nullptr) return text_error(err, ln.line_no, "unknown vehicle attribute");
             if (!parse_i32(ln[1], *field) || *field < 0) return text_error(err, ln.line_no, "bad number");
         }

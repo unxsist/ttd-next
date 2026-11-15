@@ -1229,6 +1229,18 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::RoadVehicleSetLine, "road_vehicle_set_line"},
     {CmdType::RoadVehicleToDepot, "road_vehicle_to_depot"},
     {CmdType::SetDemand, "set_demand"},
+    {CmdType::BuildCanal, "build_canal"},
+    {CmdType::RemoveCanal, "remove_canal"},
+    {CmdType::BuildLock, "build_lock"},
+    {CmdType::RemoveLock, "remove_lock"},
+    {CmdType::BuildQuay, "build_quay"},
+    {CmdType::RemoveQuay, "remove_quay"},
+    {CmdType::BuildShipyard, "build_shipyard"},
+    {CmdType::RemoveShipyard, "remove_shipyard"},
+    {CmdType::BuyShip, "buy_ship"},
+    {CmdType::SellShip, "sell_ship"},
+    {CmdType::ShipSetLine, "ship_set_line"},
+    {CmdType::ShipToDepot, "ship_to_depot"},
 };
 
 } // namespace command_impl
@@ -1335,6 +1347,20 @@ const char* err_text(Err e) {
     case Err::TooSteep: return "too steep for a road";
     case Err::RoadNotOwned: return "this road is not yours to remove";
     case Err::VehicleInTheWay: return "a vehicle stands there";
+    case Err::CanalLandTooHigh: return "the land is too high for the canal";
+    case Err::CanalLandTooLow: return "the land is too low for the canal";
+    case Err::WaterLevelDiffers: return "the water here is at another level";
+    case Err::LockNoWaterBelow: return "no water at the lock's low end";
+    case Err::LockNoWaterAbove: return "no water at the lock's high end";
+    case Err::LockRiseTooHigh: return "a lock rises 4 m at most";
+    case Err::LockRiseNone: return "the water is not higher at the lock's high end";
+    case Err::QuayNoWater: return "a quay needs open water in front";
+    case Err::QuayTooHigh: return "the quay would stand too high over the water";
+    case Err::ShipTooBig: return "the ship is too big for a canal or lock on the way";
+    case Err::ShipTooDeep: return "the ship needs deeper water";
+    case Err::NoWaterRoute: return "no water leads there";
+    case Err::ShipInTheWay: return "a ship is in the way";
+    case Err::NotAShipyard: return "ships are bought at a shipyard";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }

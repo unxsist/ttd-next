@@ -235,6 +235,29 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::RoadNotOwned: return "This road belongs to the town (or another company): only your own roads can be taken away.";
     case Err::VehicleInTheWay: return "A vehicle stands there. Wait until it has gone.";
     case Err::CurveInTheWay: return "A wide curve passes here: no other track on its tiles, and nothing joining it but straight track at its ends.";
+    // Water (docs/core/api.md 22.8)
+    case Err::CanalLandTooHigh:
+        return "The land here is " + num(n1) + " m above the canal's banks, and a cutting can be at most " + num(n2) + " m deep. A lock would lift the canal, or lead it round lower ground.";
+    case Err::CanalLandTooLow:
+        return "The land here is " + num(n1) + " m below the canal's banks, and an embankment can make up at most " + num(n2) + " m. A lock would lower the canal, or lead it round higher ground.";
+    case Err::WaterLevelDiffers:
+        return "The water here is at " + num(n1) + " m and the canal at " + num(n2) + " m. A lock joins water at two levels.";
+    case Err::LockNoWaterBelow: return "A lock needs a canal or open water beyond its low end. Dig the canal up to it first.";
+    case Err::LockNoWaterAbove: return "A lock needs a canal or open water beyond its high end. Dig the canal up to it first.";
+    case Err::LockRiseTooHigh:
+        return "The water rises " + num(n1) + " m here, and one lock lifts at most " + num(n2) + " m. Build two locks with a stretch of canal between them.";
+    case Err::LockRiseNone:
+        return n1 < 0 ? std::string("The water is lower at this end: turn the lock round.") : std::string("The water is at the same level at both ends: no lock is needed, a canal joins them.");
+    case Err::QuayNoWater: return "A quay needs open water in front of it, deep enough for a boat: a canal, a river's channel or the sea.";
+    case Err::QuayTooHigh:
+        return "The quay would stand " + num(n1) + " m above the water, and boats load from a quay at most " + num(n2) + " m high. Build it nearer the water.";
+    case Err::ShipTooBig:
+        return "This ship is " + num(n1) + " m long and " + num(n2) + " m wide: too big for a canal or a lock on the way. Choose a smaller boat, or a longer lock.";
+    case Err::ShipTooDeep:
+        return n1 >= 3 ? std::string("This ship needs the sea's deep water; the water here is too shallow.") : std::string("This ship needs a river's deep channel; a canal or shallow water is too shallow.");
+    case Err::NoWaterRoute: return "No water leads from here to there. A canal, or a lock where the water steps, would join them.";
+    case Err::ShipInTheWay: return "A boat is here. Wait until it has passed.";
+    case Err::NotAShipyard: return "Ships are bought at a shipyard on the water.";
     default: break;
     }
     return "This cannot be done.";

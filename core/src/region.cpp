@@ -175,6 +175,7 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     if (!next("land")) return false;
     g.lay_sea();
     g.find_rivers();
+    g.make_spit();
     if (!next("rivers found")) return false;
     g.carve_rivers();
     if (!next("rivers carved")) return false;

@@ -100,7 +100,14 @@ void Gen::lay_out_land() {
             if (seam[ti(x, y)] != 0) c = x;
         coast[static_cast<std::size_t>(y)] = c;
     }
-    // Every tile's distance to the shore (to the sea for land, to the land for the sea).
+    measure_shore();
+    // Gaps in the downs: one, or two on the big map, away from the map's ends.
+    const int ng = N >= 4096 ? 2 : 1;
+    for (int k = 0; k < ng; ++k) gaps.push_back(N * (k + 1) / (ng + 1) + static_cast<i32>(h3(k, 7, 207) % static_cast<u32>(N / 6)) - N / 12);
+}
+
+// Every tile's distance to the shore (to the sea for land, to the land for the sea).
+void Gen::measure_shore() {
     shore_d.assign(seam.size(), 4000);
     {
         std::vector<u32> q;
@@ -126,9 +133,48 @@ void Gen::lay_out_land() {
             }
         }
     }
-    // Gaps in the downs: one, or two on the big map, away from the map's ends.
-    const int ng = N >= 4096 ? 2 : 1;
-    for (int k = 0; k < ng; ++k) gaps.push_back(N * (k + 1) / (ng + 1) + static_cast<i32>(h3(k, 7, 207) % static_cast<u32>(N / 6)) - N / 12);
+}
+
+// A spit: a bar of shingle and sand growing along the coast from one side of the main river's mouth
+// across part of it, curving out to sea, a channel left between its tip and the far shore.
+void Gen::make_spit() {
+    if (mouth_x < 0 || mouth_y < 0) return;
+    const i32 side = h3(mouth_x, mouth_y, 231) % 2 == 0 ? 1 : -1; // it grows from the north (1) or the south (-1)
+    const i32 len = static_cast<i32>(sc(170)), gap = 10;
+    const i32 y_s = mouth_y + side * (len - gap), y_e = mouth_y - side * gap / 2;
+    if (y_s < 8 || y_s >= N - 8) return;
+    const i32 base = coast[static_cast<std::size_t>(y_s)];
+    if (base >= N - 20) return;
+    int laid = 0;
+    for (i32 k = 0;; ++k) {
+        const i32 y = y_s - side * k;
+        if ((side > 0 && y < y_e) || (side < 0 && y > y_e) || y < 1 || y >= N - 1) break;
+        // Out from the shore as it goes: a gentle curve, 0 at its root to about 24 tiles at its tip.
+        const i32 out = static_cast<i32>(static_cast<i64>(k) * k * 24 / max_of(1, len * len));
+        const i32 wd = 2 + static_cast<i32>(h3(k / 6, 0, 233) % 2);
+        for (i32 x = base + out - 1; x < base + out + wd; ++x) {
+            if (x < 1 || x >= N - 1) continue;
+            const std::size_t t = ti(x, y);
+            if (seam[t] == 0) continue;
+            seam[t] = 0;
+            mark[t] = static_cast<u8>(mark[t] & ~(kMarkWater | kMarkSea));
+            ++laid;
+        }
+    }
+    if (laid == 0) return;
+    // Its corners a metre over the sea, its foot under water around it.
+    for (i32 y = 1; y < N; ++y)
+        for (i32 x = 1; x < N; ++x) {
+            bool land = false, sea = false;
+            for (int q = 0; q < 4; ++q) {
+                const std::size_t t = ti(x - 1 + (q & 1), y - 1 + (q >> 1));
+                land = land || seam[t] == 0;
+                sea = sea || seam[t] != 0;
+            }
+            if (land && !sea && hd[ci(x, y)] < (kSea + 1) * 10) hd[ci(x, y)] = (kSea + 1) * 10;
+        }
+    measure_shore();
+    note("a spit of " + std::to_string(laid) + " tiles at the estuary");
 }
 
 i64 Gen::coast_off(i32 x, i32 y) const {

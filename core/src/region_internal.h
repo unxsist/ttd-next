@@ -103,6 +103,8 @@ struct Gen {
     i64 land_dm(i32 x, i32 y) const;
     void shape_land();
     void lay_sea();
+    void measure_shore();
+    void make_spit();
     void find_rivers();
     void carve_rivers();
     void settle_heights();

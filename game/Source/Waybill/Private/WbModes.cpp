@@ -1036,6 +1036,17 @@ namespace
 		static const FLinearColor C = FWbTune::Get().C(TEXT("modes.livery"), FLinearColor::FromSRGBColor(FColor(18, 84, 88)));
 		return C;
 	}
+	/** The short load (a lorry's bed, a bay's dock) for a cargo, by its id (art 13's load_*_short_a). */
+	[[maybe_unused]] FName ShortLoadFor(const std::string& Cargo)
+	{
+		if (Cargo == "wood" || Cargo == "pulp") { return TEXT("load_logs_short_a"); }
+		if (Cargo == "planks") { return TEXT("load_timber_short_a"); }
+		if (Cargo == "paper") { return TEXT("load_paper_short_a"); }
+		if (Cargo == "steel") { return TEXT("load_coils_short_a"); }
+		if (Cargo == "iron_ore") { return TEXT("load_ore_short_a"); }
+		if (Cargo == "oil" || Cargo == "fuel" || Cargo == "goods") { return TEXT("load_drums_short_a"); }
+		return NAME_None;
+	}
 	[[maybe_unused]] FName AssetOf(const wb::Content& C, uint32 Type)
 	{
 		if (Type >= C.vehicles.size()) { return NAME_None; }
@@ -1135,8 +1146,9 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	};
 	(void)GroundAt; (void)EraAsset;
 #if WB_MODES_PARTS
-	for (const wb::StationView& St : Snap.map->stations)
+	for (int32 StIndex = 0; StIndex < int32(Snap.map->stations.size()); ++StIndex)
 	{
+		const wb::StationView& St = Snap.map->stations[size_t(StIndex)];
 		for (const wb::StationPart& Part : St.parts)
 		{
 			if (Part.kind == wb::kPartQuay)
@@ -1184,6 +1196,34 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 				I.Bearing = bThrough ? (Part.rot & 1 ? 90.0 : 180.0) : 180.0 - 90.0 * double(Part.rot & 3);
 				I.Asset = bBus ? EraAsset(TEXT("stop_bus"), { 1910, 1930, 1965, 1995, 2045 }) : EraAsset(TEXT("stop_lorry"), { 1910, 1930, 1965, 1995, 2045 });
 				Placed.Add(I);
+				// A lorry bay's dock: the freight waiting there, as short loads laid across it (pile_0, pile_1).
+				if (Part.kind == wb::kPartLorryBay && StIndex < int32(Snap.stations.size()))
+				{
+					const wb::StationStatus& Status = Snap.stations[size_t(StIndex)];
+					int32 Best = -1; wb::u32 Most = 0;
+					for (int32 c = 0; c < int32(Status.cargo.size()) && c < int32(C.cargo.size()); ++c)
+					{
+						if (c == C.passengers || c == C.mail) { continue; }
+						if (Status.cargo[size_t(c)].waiting > Most) { Most = Status.cargo[size_t(c)].waiting; Best = c; }
+					}
+					const FName Load = Best >= 0 ? ShortLoadFor(C.cargo[size_t(Best)].id) : NAME_None;
+					const FWbAssetInfo* Bay = FWbAssets::Get().Find(I.Asset);
+					if (!Load.IsNone() && Bay)
+					{
+						const int32 Spots = Most >= 60 ? 2 : Most > 0 ? 1 : 0;
+						const double Yaw = FMath::DegreesToRadians(180.0 - I.Bearing);
+						for (int32 k = 0; k < Spots; ++k)
+						{
+							const FVector* At = Bay->Anchors.Find(FName(*FString::Printf(TEXT("pile_%d"), k)));
+							if (!At) { continue; }
+							FWbPlaced::FItem L;
+							L.Asset = Load;
+							L.Pos = I.Pos + FVector(At->X * FMath::Cos(Yaw) - At->Y * FMath::Sin(Yaw), At->X * FMath::Sin(Yaw) + At->Y * FMath::Cos(Yaw), At->Z);
+							L.Bearing = I.Bearing + 90.0;   // across the bay (the sidecar's pile_axis x)
+							Placed.Add(L);
+						}
+					}
+				}
 			}
 		}
 	}
@@ -1463,12 +1503,12 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 	}
 	const auto LoadFor = [](const std::string& Cargo) -> FName
 	{
-		if (Cargo == "wood" || Cargo == "pulp") { return TEXT("load_logs_a"); }
-		if (Cargo == "planks") { return TEXT("load_timber_a"); }
-		if (Cargo == "paper") { return TEXT("load_paper_a"); }
-		if (Cargo == "steel") { return TEXT("load_coils_a"); }
-		if (Cargo == "iron_ore") { return TEXT("load_ore"); }
-		if (Cargo == "oil" || Cargo == "fuel") { return TEXT("load_drums_a"); }
+		if (Cargo == "wood" || Cargo == "pulp") { return TEXT("load_logs_short_a"); }   // the yards' anchors are spaced for the short loads
+		if (Cargo == "planks") { return TEXT("load_timber_short_a"); }
+		if (Cargo == "paper") { return TEXT("load_paper_short_a"); }
+		if (Cargo == "steel") { return TEXT("load_coils_short_a"); }
+		if (Cargo == "goods") { return TEXT("load_drums_short_a"); }
+		if (Cargo == "iron_ore") { return TEXT("load_ore_short_a"); }
 		return NAME_None;
 	};
 	const int32 NI = FMath::Min(int32(Works.Num()), int32(Snap.industries.size()));

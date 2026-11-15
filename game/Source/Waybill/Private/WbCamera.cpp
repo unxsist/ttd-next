@@ -138,7 +138,10 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 		// Engine A: the wheel zooms toward (and away from) the ground under the cursor, which stays under it
 		// (cam.zoom_to_cursor 0: toward the middle of the view, as before).
 		const double OldDist = Target.Dist;
-		const double NewDist = FMath::Clamp(OldDist * (bWheelIn ? WheelStep : 1.0 / WheelStep), double(T.F(TEXT("cam.dist.min"), 28.0f)), double(T.F(TEXT("cam.dist.max"), 2300.0f)));
+		// The limits are ClampTarget's (they grow with the map): zoom, clamp, then shift the look by what was allowed.
+		Target.Dist = OldDist * (bWheelIn ? WheelStep : 1.0 / WheelStep);
+		ClampTarget();
+		const double NewDist = Target.Dist;
 		FVector RayAt, RayDir;
 		if (T.F(TEXT("cam.zoom_to_cursor"), 1.0f) > 0.5f && bHaveLookZ && PC->DeprojectMousePositionToWorld(RayAt, RayDir) && RayDir.Z < -1e-3)
 		{

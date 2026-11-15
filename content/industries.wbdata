@@ -9,14 +9,31 @@
 #   output     processing: <cargo> <units one run makes>
 #   capacity   processing: runs per economy month at most
 #   accept     consumer: <cargo> it takes in (a processing industry takes its inputs)
-#   asset      what the renderer draws on the footprint (default: industry_<id>). NO ART YET:
-#              these ids are the art needed (docs/core/api.md, 15.5).
+#   asset      what the renderer draws on the footprint (default: industry_<id>); asset <id> from
+#              <year>: the look it takes on in that year (docs/core/api.md 15.5, 15.7)
+#   years      <first> <last>: none placed or opened outside them; past the last they close
+#   era        <year> <permille>...: production (primary) or capacity (processing) through the
+#              years, straight between the points (docs/mechanics/09-industries.md 7.2)
+#   density    target count per 1,000,000 land tiles, for industries opening over time
+#   town_dist <min> <max>, apart <n>, near_water <n>, hills, woods <n>: where one may open (7.6)
 #
 # Every 300 ticks an industry makes a tenth of its month and offers it to the best-rated
 # station in reach (12 tiles of its footprint); it gives 100 acceptance points for each cargo
 # it takes in.
 
-industry colliery      "Colliery"      primary    footprint 3 3 produce coal 120
-industry power_station "Power Station" consumer   footprint 3 3 accept coal
-industry farm          "Farm"          primary    footprint 2 2 produce grain 90
-industry flour_mill    "Flour Mill"    processing footprint 2 2 input grain 10 output flour 8 capacity 30
+industry colliery      "Colliery"      primary    footprint 3 3 produce coal 120 era 1850 900 1920 1300 1960 1100 2000 500 2050 250 density 12 town_dist 12 60 apart 30 hills
+industry power_station "Power Station" consumer   footprint 3 3 accept coal years 1880 0 density 6 town_dist 8 50 apart 60
+industry farm          "Farm"          primary    footprint 2 2 produce grain 90 density 20 town_dist 8 50 apart 20
+industry flour_mill    "Flour Mill"    processing footprint 2 2 input grain 10 output flour 8 capacity 30 density 6 town_dist 4 30 apart 40
+
+# The night 3 chains (docs/mechanics/09-industries.md 7.2). The looks are the industry artist's.
+industry forest         "Forest"         primary    footprint 4 4 produce wood 100 era 1850 1100 2050 900 density 14 town_dist 14 80 apart 30 woods 8 asset industry_forest_1900_a asset industry_forest_1980_a from 1980
+industry sawmill        "Sawmill"        processing footprint 3 3 input wood 10 output planks 6 output pulp 3 capacity 30 density 6 town_dist 6 40 apart 40 asset industry_sawmill_1890_a asset industry_sawmill_1975_a from 1975
+industry paper_mill     "Paper Mill"     processing footprint 4 4 input pulp 10 output paper 7 capacity 30 years 1870 0 density 4 town_dist 8 50 apart 60 near_water 4 asset industry_papermill_1890_a asset industry_papermill_1975_a from 1975
+industry printing_works "Printing Works" processing footprint 3 2 input paper 10 output goods 8 capacity 25 density 4 town_dist 0 12 apart 50 asset industry_printworks_1910_a asset industry_printworks_1985_a from 1985
+industry iron_mine      "Iron Ore Mine"  primary    footprint 3 3 produce iron_ore 120 era 1850 900 1900 1200 1950 1200 1990 600 2050 300 density 8 town_dist 12 70 apart 40 hills asset industry_ironmine_1890_a asset industry_ironmine_1970_a from 1970
+industry steel_mill     "Steel Mill"     processing footprint 5 5 input iron_ore 10 input coal 5 output steel 8 capacity 30 years 1860 0 era 1860 600 1950 1300 2000 700 2050 600 density 4 town_dist 6 40 apart 70 asset industry_steelworks_1900_a asset industry_steelworks_1970_a from 1970
+industry factory        "Factory"        processing footprint 4 4 input steel 10 output goods 10 capacity 30 years 1880 0 density 5 town_dist 4 30 apart 50 asset industry_factory_1890_a asset industry_factory_1990_a from 1990
+industry oil_wells      "Oil Wells"      primary    footprint 4 4 produce oil 90 years 1900 0 era 1900 500 1950 1300 2000 1000 2050 600 density 6 town_dist 14 80 apart 30 asset industry_oilwells_1900_a asset industry_oilwells_1970_a from 1970
+industry refinery       "Oil Refinery"   processing footprint 5 5 input oil 10 output fuel 9 capacity 40 years 1905 0 density 3 town_dist 10 60 apart 80 near_water 4 asset industry_refinery_1910_a asset industry_refinery_1970_a from 1970
+industry fuel_depot     "Fuel Depot"     consumer   footprint 3 3 accept fuel years 1920 0 density 5 town_dist 2 14 apart 40 asset industry_fueldepot_1920_a asset industry_fueldepot_1980_a from 1980

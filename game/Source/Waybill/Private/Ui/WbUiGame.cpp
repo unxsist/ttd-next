@@ -1111,17 +1111,28 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			return true;
 		};
 		Ui->Flows.Reset();
-		for (const wb::FlowView& F : S.flows)
+		// Quality pass: on a region there are a thousand flows; the biggest first, the place names asked once per place, and
+		// the sentence (the card's) only for the flows the map can show (DrawDemand draws the 240 biggest).
+		TArray<int32> ByPotential;
+		ByPotential.Reserve(int32(S.flows.size()));
+		for (int32 i = 0; i < int32(S.flows.size()); ++i) { if (S.flows[i].from != S.flows[i].to && S.flows[i].potential > 0) { ByPotential.Add(i); } }
+		ByPotential.Sort([&S](int32 X, int32 Y) { return S.flows[X].potential > S.flows[Y].potential; });
+		TMap<FString, FString> Names;
+		TMap<FString, FVector> Places;
+		auto NameOf = [&](wb::PlaceRef P, const FString& K) -> const FString& { if (const FString* N = Names.Find(K)) { return *N; } return Names.Add(K, Str(FWbUiSimHost::PlaceName(S, P))); };
+		auto PlaceAt = [&](wb::PlaceRef P, const FString& K, FVector& Out) { if (const FVector* V = Places.Find(K)) { Out = *V; return true; } if (!At(P, Out)) { return false; } Places.Add(K, Out); return true; };
+		int32 Said[2] = { 0, 0 };      // people, freight
+		for (int32 Fi : ByPotential)
 		{
-			if (F.from == F.to || F.potential == 0) { continue; }      // trips within a town, and mail (it has no potential)
+			const wb::FlowView& F = S.flows[Fi];
 			FWbVmFlow V;
-			if (!At(F.from, V.A) || !At(F.to, V.B)) { continue; }
 			V.From = Key(F.from); V.To = Key(F.to);
-			V.FromName = Str(FWbUiSimHost::PlaceName(S, F.from)); V.ToName = Str(FWbUiSimHost::PlaceName(S, F.to));
+			if (!PlaceAt(F.from, V.From, V.A) || !PlaceAt(F.to, V.To, V.B)) { continue; }
+			V.FromName = NameOf(F.from, V.From); V.ToName = NameOf(F.to, V.To);
 			if (F.cargo < Content->cargo.size()) { V.Cargo = Str(Content->cargo[F.cargo].id); }
 			V.Potential = int32(F.potential); V.Carried = int32(F.carried_month); V.CarriedLast = int32(F.carried_last_month); V.Waiting = int32(F.waiting);
 			V.State = uint8(F.state);
-			V.Why = Str(FWbUiSimHost::WhyFlow(S, F));
+			if (Said[V.Cargo == TEXT("passengers") ? 0 : 1]++ < 300) { V.Why = Str(FWbUiSimHost::WhyFlow(S, F)); }
 			Ui->Flows.Add(V);
 		}
 		Ui->bFlowsReal = true;

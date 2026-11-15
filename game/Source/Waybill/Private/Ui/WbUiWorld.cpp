@@ -506,19 +506,32 @@ void FWbUi::DrawDemand()
 	TArray<FArc> Arcs;
 	struct FNode { FVector At; FString Name, Key; int32 Total = 0; };
 	TArray<FNode> Nodes;
-	auto Node = [&Nodes](const FString& Key, const FString& Name, const FVector& At, int32 N)
+	// Quality pass: a region has hundreds of places and a thousand flows; the places by key once a frame (was a search
+	// per flow), and only the biggest flows drawn (MaxArcs, by how many want to go), the one under the card always.
+	TMap<FString, int32> NodeAt;
+	NodeAt.Reserve(256);
+	auto Node = [&Nodes, &NodeAt](const FString& Key, const FString& Name, const FVector& At, int32 N)
 	{
-		for (FNode& Nd : Nodes) { if (Nd.Key == Key) { Nd.Total += N; return; } }
+		if (const int32* I = NodeAt.Find(Key)) { Nodes[*I].Total += N; return; }
+		NodeAt.Add(Key, Nodes.Num());
 		Nodes.Add(FNode{ At, Name, Key, N });
 	};
 	int32 Best = INDEX_NONE;
 	float BestD = 1e9f;
-	for (int32 f = 0; f < Flows.Num(); ++f)
+	constexpr int32 MaxArcs = 240;
+	TArray<int32, TInlineAllocator<512>> Order;
+	for (int32 f = 0; f < Flows.Num(); ++f) { if ((Flows[f].Cargo == TEXT("passengers")) != bDemandFreight) { Order.Add(f); } }
+	Order.Sort([this](int32 X, int32 Y) { return Flows[X].Potential > Flows[Y].Potential; });
+	const FString CardKey = DemandCard.IsSet() ? DemandCard->Key : FString();
+	const FWbRect Screen(-200.0f, -200.0f, W + 400.0f, H + 400.0f);
+	int32 Drawn = 0;
+	for (int32 f : Order)
 	{
 		const FWbVmFlow& Fl = Flows[f];
-		if ((Fl.Cargo == TEXT("passengers")) == bDemandFreight) { continue; }      // people, or freight: one at a time
 		Node(Fl.From, Fl.FromName, Fl.A, Fl.Potential);
 		Node(Fl.To, Fl.ToName, Fl.B, Fl.Potential);
+		const bool bCard = !CardKey.IsEmpty() && CardKey == Fl.From + TEXT(">") + Fl.To;
+		if (Drawn >= MaxArcs && !bCard) { continue; }
 		const FVector Ab = Fl.B - Fl.A;
 		const double Len = Ab.Size2D();
 		if (Len < 1.0) { continue; }
@@ -528,17 +541,26 @@ void FWbUi::DrawDemand()
 		Arc.Flow = f;
 		Arc.Band = Width(Fl.Potential);
 		Arc.Core = Fl.CarriedLast > 0 ? FMath::Min(Width(Fl.CarriedLast), Arc.Band - 1.0f) : 0.0f;
+		// The ends and the middle first: an arc wholly off the screen is not drawn; a short one on screen needs few pieces.
+		FVector2f Pa, Pm, Pb;
+		if (!Project(Fl.A, Pa) || !Project(MidW, Pm) || !Project(Fl.B, Pb)) { continue; }
+		const FWbRect Box(FMath::Min3(Pa.X, Pm.X, Pb.X), FMath::Min3(Pa.Y, Pm.Y, Pb.Y), 0.0f, 0.0f);
+		const float Bx1 = FMath::Max3(Pa.X, Pm.X, Pb.X), By1 = FMath::Max3(Pa.Y, Pm.Y, Pb.Y);
+		if (Bx1 < Screen.X || By1 < Screen.Y || Box.X > Screen.R() || Box.Y > Screen.B()) { continue; }
+		const int32 Pieces = FMath::Clamp(int32((FVector2f::Distance(Pa, Pm) + FVector2f::Distance(Pm, Pb)) / 18.0f) / 2 * 2, 6, 32);
 		bool bOk = true;
-		for (int32 k = 0; k <= 32 && bOk; ++k)
+		Arc.Pts.Reserve(Pieces + 1);
+		for (int32 k = 0; k <= Pieces && bOk; ++k)
 		{
-			const double U = k / 32.0;
+			const double U = double(k) / Pieces;
 			const FVector Pw = Fl.A * (1.0 - U) * (1.0 - U) + MidW * 2.0 * U * (1.0 - U) + Fl.B * U * U;
 			FVector2f Px;
 			bOk = Project(Pw, Px);
 			Arc.Pts.Add(Px);
 		}
 		if (!bOk) { continue; }
-		Arc.Mid = Arc.Pts[16];
+		Arc.Mid = Arc.Pts[Pieces / 2];
+		++Drawn;
 		for (int32 k = 1; k < Arc.Pts.Num(); ++k)
 		{
 			const FVector2f P0 = Arc.Pts[k - 1], P1 = Arc.Pts[k], Dv = P1 - P0;
@@ -600,6 +622,10 @@ void FWbUi::DrawDemand()
 	}
 	// The places: a ring sized by what leaves and arrives there, and the name beside it.
 	const FWbFont FName6 = FWbFont::W(700, 13.0f), FNum = FWbFont::W(600, 11.0f), F4 = FWbFont::W(400, 11.0f);
+	// Biggest first; a name that would touch one already written is left out (its ring stays), so the furthest zoom over a
+	// region reads as a map, not a pile of names.
+	Nodes.Sort([](const FNode& X, const FNode& Y) { return X.Total > Y.Total; });
+	TArray<FWbRect, TInlineAllocator<64>> NameBoxes;
 	for (const FNode& Nd : Nodes)
 	{
 		FVector2f Px;
@@ -609,9 +635,14 @@ void FWbUi::DrawDemand()
 		D.Fill(FWbRect(Px.X - R, Px.Y - R, 2.0f * R, 2.0f * R), FWbCol(1.0f, 1.0f, 1.0f, 0.95f), R);
 		D.Fill(FWbRect(Px.X - R + 3.0f, Px.Y - R + 3.0f, 2.0f * R - 6.0f, 2.0f * R - 6.0f), P->EdgeLo.MulA(0.85f), R - 3.0f);
 		const float Tx = Px.X + R + 6.0f, Ty = Px.Y - 9.0f;
+		const FString Fig = FString::Printf(TEXT("%s a month"), *WbFmt::Int(Nd.Total));
+		const FWbRect NameBox(Px.X - R, Ty - 2.0f, R + 6.0f + FMath::Max(D.TextW(Nd.Name, FName6), D.TextW(Fig, F4)) + 4.0f, 36.0f);
+		bool bRoom = true;
+		for (const FWbRect& Kb : NameBoxes) { if (Overlap(NameBox, Kb, 4.0f)) { bRoom = false; break; } }
+		if (!bRoom) { continue; }
+		NameBoxes.Add(NameBox);
 		D.Text(Tx + 1.0f, Ty + 14.0f, Nd.Name, FName6, P->EdgeLo.MulA(0.9f));
 		D.Text(Tx, Ty + 13.0f, Nd.Name, FName6, FWbCol(1.0f, 1.0f, 1.0f, 1.0f));
-		const FString Fig = FString::Printf(TEXT("%s a month"), *WbFmt::Int(Nd.Total));
 		D.Text(Tx + 1.0f, Ty + 28.0f, Fig, F4, P->EdgeLo.MulA(0.9f));
 		D.Text(Tx, Ty + 27.0f, Fig, F4, FWbCol(1.0f, 1.0f, 1.0f, 0.78f));
 	}

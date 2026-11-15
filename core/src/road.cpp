@@ -903,16 +903,22 @@ Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& pt
     std::vector<RoadBridge> bridges;
     if (pts.size() >= 2) {
         at = nearest_node(pts[0].first, pts[0].second);
-        { // the start: the node near the first point from which the first leg runs exactly (a north-south run leaves only
-          // the middle of a south or north edge)
-            const Node next = nearest_node(pts[1].first, pts[1].second);
+        // The start: a first point given on a node is kept (a slip road starts at its link's node); one between nodes
+        // (a tile's centre) starts at the node near it from which the first leg runs exactly (a north-south run leaves
+        // only the middle of a south or north edge).
+        const Node second = nearest_node(pts[1].first, pts[1].second);
+        const auto runs = [&](Node from) {
+            RoadRoute leg;
+            return ((from.hx ^ from.hy) & 1) != 0 && (road_dogleg(from, second, false, leg) || road_dogleg(from, second, true, leg));
+        };
+        const bool on_node = pts[0].first % kHalfTileMm == 0 && pts[0].second % kHalfTileMm == 0 && ((at.hx ^ at.hy) & 1) != 0;
+        if (!on_node && !runs(at)) {
             i64 best = -1;
-            const Node near0 = at;
+            const Node first = at;
             for (i32 dy = -2; dy <= 2; ++dy)
                 for (i32 dx = -2; dx <= 2; ++dx) {
-                    const Node cand{near0.hx + dx, near0.hy + dy};
-                    RoadRoute leg;
-                    if (((cand.hx ^ cand.hy) & 1) == 0 || !road_dogleg(cand, next, false, leg)) continue;
+                    const Node cand{first.hx + dx, first.hy + dy};
+                    if (!runs(cand)) continue;
                     const i64 off = static_cast<i64>(cand.hx * kHalfTileMm - pts[0].first) * (cand.hx * kHalfTileMm - pts[0].first) +
                                     static_cast<i64>(cand.hy * kHalfTileMm - pts[0].second) * (cand.hy * kHalfTileMm - pts[0].second);
                     if (best < 0 || off < best) best = off, at = cand;

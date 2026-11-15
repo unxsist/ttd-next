@@ -342,6 +342,7 @@ public:
     // copy of this map taken before (an earlier snapshot): nothing in it has changed since.
     bool chunk_unchanged(const Map& older, i32 cx, i32 cy) const;
     u64 chunk_copies() const { return copies_; } // chunks copied on write so far (a measure)
+    u64 write_version() const { return versions_; } // changes whenever any chunk_version does
     // A number that changes whenever tile chunk (cx, cy) may have been written (any non-const
     // access to one of its tiles): caches of per-chunk sums compare it (docs/core/api.md 21.5).
     u64 chunk_version(i32 cx, i32 cy) const { return tile_chunks_[static_cast<std::size_t>(cy * tcx_ + cx)]->version; }

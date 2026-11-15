@@ -272,12 +272,13 @@ def build_cloud():
 
 def main():
     index = world_index()
+    wx_mpc = wb_weather.build_mpc()   # first and once: the terrain and the asset masters read WxYear from it (colour)
     mpc = build_mpc()
     surface, foliage = build_season_functions(mpc)
     arrays, covers, means = wb_ground.build_terrain_arrays(index, WORLD)
     wb_ground.build_terrain(mpc, surface, arrays, covers, means, os.path.join(TEXTURE_DIR, "..", "weather", "overlays"))
     wb_ground.build_water(mpc, index, WORLD)
-    weathering = wb_weather.build_function(STAMP, wb_weather.build_mpc())
+    weathering = wb_weather.build_function(STAMP, wx_mpc)
     build_asset(surface, weathering, "M_Asset", True)
     build_asset(surface, weathering, "M_AssetNoSnow", False)
     build_asset(surface, weathering, "M_AssetBend", True, bend=True)

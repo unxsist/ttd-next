@@ -1083,8 +1083,14 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     }
     for name in ("GrassTint", "GrassDry", "CropGrowth", "CropRipe", "Stubble", "RapeBloom", "Flowers", "Snow", "Leaf", "Season"):
         nodes[name] = g.mpc(mpc, name)
-    import wb_weather   # colour: the game's year (MPC_Weather.WxYear) for what grows in the fields of each era
-    nodes["Year"] = g.mpc(wb_weather.build_mpc(), "WxYear")
+    # colour: the game's year (MPC_Weather.WxYear) for what grows in the fields of each era. Loaded, never rebuilt here:
+    # rebuilding a collection gives its parameters new ids and breaks every material built against the old ones.
+    from content_lib import load
+    wx_mpc = load(f"{MAT}/MPC_Weather")
+    if wx_mpc is None:
+        import wb_weather
+        wx_mpc = wb_weather.build_mpc()
+    nodes["Year"] = g.mpc(wx_mpc, "WxYear")
     defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0)}
     for name, value in defaults.items():
         nodes[name] = (g.vector(name, value), "RGBA")

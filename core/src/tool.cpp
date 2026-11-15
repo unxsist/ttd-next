@@ -1232,7 +1232,7 @@ Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep>
     if (o.tracks >= 2) o.curve_radius_m = -1;
     Command c = lay_steps_one(map, content, steps, from, end, o);
     std::vector<TrackItem> throat;
-    const bool has_throat = o.tracks < 2 && !c.ext.empty() && station_throat(map, steps, from, end, o.rail, throat);
+    const bool has_throat = o.station_throat && o.tracks < 2 && !c.ext.empty() && station_throat(map, steps, from, end, o.rail, throat);
     if ((o.tracks < 2 && o.signal_every <= 0 && !has_throat) || c.ext.empty()) return c;
     std::vector<TrackItem> items;
     track_items_of(c, items);

@@ -726,7 +726,9 @@ WB_TEST(relief_a_drag_onto_a_platform_end_lays_the_throat) {
     // A station of three platform tracks (rows 29, 30, 31), x 60 to 67.
     for (const i32 row : {29, 30, 31}) WB_MUST(w, tool::platform(w.map, 60, row, kAxisEW, 8));
     // The line arrives on the middle track's west end: the throat joins all three.
-    const Command c = tool::drag_track(w.map, *content, west_node(30, 30), west_node(60, 30), tool::DragOptions{});
+    tool::DragOptions o;
+    o.station_throat = true;
+    const Command c = tool::drag_track(w.map, *content, west_node(30, 30), west_node(60, 30), o);
     const Plan p = w.plan(c);
     show(p);
     WB_EXPECT(p.ok());

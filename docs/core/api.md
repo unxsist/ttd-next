@@ -3128,7 +3128,7 @@ both ends stay clear of turnouts, crossings, roads, buildings and other stations
 
 ### 25.9 A drag onto a station lays its throat
 
-A single-track drag (`drag_track` or `route_track`) that ends on the end of a platform track, its last
+With `DragOptions::station_throat` (off by default: scripted layouts lay their own), a single-track drag (`drag_track` or `route_track`) that ends on the end of a platform track, its last
 pieces running straight on into it, also joins the station's other platform tracks beside that one (up to
 eight each side): a ladder per side, a diagonal spine leaving the line one tile per track before the
 station and a straight from each of its nodes to the next track's end, flat at the platform's level. Every

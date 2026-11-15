@@ -67,7 +67,10 @@ struct DragOptions {
     // running (trains keep to the line on their left; with twin_right, to their right).
     i32 signal_every = 0;
     bool signals_one_way = false;
-    bool buy_buildings = false; // buy and clear the town's houses, shops and the like that stand in the way
+    bool buy_buildings = false;
+    // A drag that ends on a platform's end also lays the station's throat: a ladder to every platform track
+    // beside it (docs/core/api.md 25.9). Off by default (scripted layouts lay their own); the game's tool sets it.
+    bool station_throat = false; // buy and clear the town's houses, shops and the like that stand in the way
                                 // (not industries, works or buildings a town keeps): priced in the plan
                                 // (a Cleared part), put back by undo
 };

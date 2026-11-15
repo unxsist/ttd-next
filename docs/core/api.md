@@ -2939,6 +2939,10 @@ Vehicles still hand `RoadVehicleView` to:
 Speeds on arcs are v = sqrt(a R_lane): car 2.5, bus and rigid lorry 1.8, articulated lorry
 1.3 m/s^2. Following, the box rule, turning round, stops: mechanics 14 8.3.
 
+`trunk_roads_month(w)` (road.h) is the road authority's monthly trunk road. Its
+country stretches between two big towns become arterial (mechanics 14 8.8). The towns'
+month calls it, and it is public for tests.
+
 Long routes are led by a coarse guide over tile chunks (mechanics 14 8.8). It lives in
 `World::road_cache` (`guide_*`), is derived and is never saved. `wb_road_scene --links` lists the
 slip links and whether each can be driven onto and off. `--stress` reports motorway traffic, where

@@ -1,6 +1,7 @@
 // Roads the player builds, road stops and depots, and road vehicles (docs/core/api.md 20,
 // docs/mechanics/14-road-vehicles.md section 7). Keep left.
 #include <algorithm>
+#include <queue>
 #include <functional>
 #include <map>
 #include <vector>
@@ -2694,6 +2695,125 @@ void road_command(World& w, const Command& c, bool exec, Plan& plan) {
     case CmdType::BuildInterchange: plan_interchange(w, c, exec, plan); break;
     default: problem(plan, Err::UnknownCommand, -1, -1); break;
     }
+}
+
+// Trunk roads (docs/core/api.md 24.6): once a month the road authority takes one pair of big towns (both at
+// least kTrunkPeople, which falls with the decades), finds the way the roads already run between them, and makes
+// its country stretches (lanes and main roads; never a town's streets, a level crossing or a bridge) arterial.
+// The pair is the calendar's: the month counts through them, so every pair comes round again and nothing is saved.
+namespace road_impl {
+u32 trunk_people(i32 year) { return year < 1950 ? 6000u : (year < 1980 ? 3500u : 2000u); }
+
+// The way along roads from near (ax, ay) to near (bx, by), within their box and kTrunkMargin round it, preferring
+// the faster roads (Dijkstra on tiles with an estimate). False when there is none there.
+bool trunk_way(const Map& m, i32 ax, i32 ay, i32 bx, i32 by, std::vector<u32>& out) {
+    constexpr i32 kMargin = 64;
+    const i32 x0 = max_of(0, min_of(ax, bx) - kMargin), y0 = max_of(0, min_of(ay, by) - kMargin);
+    const i32 x1 = min_of(m.width() - 1, max_of(ax, bx) + kMargin), y1 = min_of(m.height() - 1, max_of(ay, by) + kMargin);
+    const i32 bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    const auto usable = [&](i32 x, i32 y) {
+        const u16 r = m.tile(x, y).road;
+        return road_class(r) != kRoadNone && !road_is_motorway(r) && road_edges(r) != 0;
+    };
+    // the ends: the road tiles nearest the towns' centres
+    const auto nearest = [&](i32 cx, i32 cy, i32& rx, i32& ry) {
+        i32 best = -1;
+        for (i32 y = cy - 8; y <= cy + 8; ++y)
+            for (i32 x = cx - 8; x <= cx + 8; ++x) {
+                if (x < x0 || x > x1 || y < y0 || y > y1 || !usable(x, y)) continue;
+                const i32 d = abs_of(x - cx) + abs_of(y - cy);
+                if (best < 0 || d < best) best = d, rx = x, ry = y;
+            }
+        return best >= 0;
+    };
+    i32 sx = 0, sy = 0, gx = 0, gy = 0;
+    if (!nearest(ax, ay, sx, sy) || !nearest(bx, by, gx, gy)) return false;
+    const auto at = [&](i32 x, i32 y) { return static_cast<std::size_t>(y - y0) * static_cast<std::size_t>(bw) + static_cast<std::size_t>(x - x0); };
+    std::vector<u32> cost(static_cast<std::size_t>(bw) * static_cast<std::size_t>(bh), 0xFFFFFFFFu);
+    std::vector<u8> from(cost.size(), 0xFF); // the edge it was entered by
+    using Item = std::pair<u32, u32>;        // (cost + estimate, box index)
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    const auto est = [&](i32 x, i32 y) { return static_cast<u32>(6 * (abs_of(x - gx) + abs_of(y - gy))); };
+    cost[at(sx, sy)] = 0;
+    open.push({est(sx, sy), static_cast<u32>(at(sx, sy))});
+    u32 looked = 0;
+    bool found = false;
+    while (!open.empty() && looked < 400000) {
+        const auto [f, bi] = open.top();
+        open.pop();
+        const i32 x = x0 + static_cast<i32>(bi % static_cast<u32>(bw)), y = y0 + static_cast<i32>(bi / static_cast<u32>(bw));
+        if (f != cost[bi] + est(x, y)) continue; // a stale entry
+        ++looked;
+        if (x == gx && y == gy) {
+            found = true;
+            break;
+        }
+        const u16 r = m.tile(x, y).road;
+        for (int e = 0; e < 4; ++e) {
+            if ((road_edges(r) & (1u << e)) == 0) continue;
+            const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+            if (nx < x0 || nx > x1 || ny < y0 || ny > y1 || !usable(nx, ny)) continue;
+            const u16 nr = m.tile(nx, ny).road;
+            if ((road_edges(nr) & (1u << ((e + 2) & 3))) == 0) continue;
+            const i32 cls = road_class(nr);
+            const u32 c = cost[bi] + (cls >= kRoadArterial ? 6u : (cls == kRoadMain ? 8u : 12u));
+            const std::size_t ni = at(nx, ny);
+            if (c >= cost[ni]) continue;
+            cost[ni] = c;
+            from[ni] = static_cast<u8>(e);
+            open.push({c + est(nx, ny), static_cast<u32>(ni)});
+        }
+    }
+    if (!found) return false;
+    out.clear();
+    i32 x = gx, y = gy;
+    for (;;) {
+        out.push_back(m.tile_index(x, y));
+        const u8 e = from[at(x, y)];
+        if (e == 0xFF) break;
+        x -= kEdgeDx[e];
+        y -= kEdgeDy[e];
+    }
+    std::reverse(out.begin(), out.end());
+    return true;
+}
+} // namespace road_impl
+
+void trunk_roads_month(World& w) {
+    using namespace road_impl;
+    const i32 year = w.cal.year;
+    if (year < road_class_year(kRoadArterial) || w.content == nullptr) return;
+    const Map& m = w.map;
+    const u32 need = trunk_people(year);
+    std::vector<const Town*> big;
+    for (u32 s = 0; s < w.towns.slot_count(); ++s)
+        if (w.towns.alive_at(s) && w.towns.at(s).population >= need) big.push_back(&w.towns.at(s));
+    std::vector<std::pair<std::size_t, std::size_t>> pairs; // 1 km to 12 km apart
+    for (std::size_t i = 0; i < big.size(); ++i)
+        for (std::size_t j = i + 1; j < big.size(); ++j) {
+            const i32 d = max_of(abs_of(big[i]->cx - big[j]->cx), abs_of(big[i]->cy - big[j]->cy));
+            if (d >= 125 && d <= 1500) pairs.push_back({i, j});
+        }
+    if (pairs.empty()) return;
+    i32 month = 1, day = 1;
+    calendar_month_day(w.cal.day_of_year(), month, day);
+    const auto& pr = pairs[static_cast<std::size_t>(year * 12 + month) % pairs.size()];
+    std::vector<u32> way;
+    if (!trunk_way(m, big[pr.first]->cx, big[pr.first]->cy, big[pr.second]->cx, big[pr.second]->cy, way)) return;
+    // Its country stretches, each made arterial on its own (one refused leaves the others).
+    std::vector<RoadItem> run;
+    const auto lay = [&]() {
+        if (run.size() >= 2) authority_does(w, cmd::build_road(run, kRoadArterial, -1), plan_build_road);
+        run.clear();
+    };
+    for (const u32 ti : way) {
+        const Tile& t = m.tile_at(ti);
+        const i32 cls = road_class(t.road);
+        if ((cls == kRoadLane || cls == kRoadMain) && t.track == 0 && (t.flags & kTileRoadDeck) == 0 && t.station == 0 && t.depot == 0)
+            run.push_back(RoadItem{m.tile_x(ti), m.tile_y(ti), road_edges(t.road), false});
+        else lay();
+    }
+    lay();
 }
 
 void motorway_plans_year(World& w) {

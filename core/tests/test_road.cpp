@@ -1418,6 +1418,41 @@ WB_TEST(a_polyline_keeps_a_first_point_given_on_a_node) {
     WB_EXPECT(abs_of(rr.hx - 61) <= 2 && abs_of(rr.hy - 21) <= 2 && !rr.heads.empty());
 }
 
+// Trunk roads: the road authority makes the country road between two big towns arterial, a stretch at a time,
+// leaving a level crossing on it as it was.
+WB_TEST(the_road_authority_makes_the_road_between_two_big_towns_arterial) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 256, 64, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    WB_MUST(w, cmd::set_calendar_date(1935, 100));
+    tool::RoadDragOptions mo;
+    mo.cls = kRoadMain;
+    WB_MUST(w, tool::drag_road(w.map, 20, kRow, 200, kRow, mo));
+    add_town(w, "Ashby", 20, kRow);
+    add_town(w, "Brandon", 200, kRow);
+    for (u32 s = 0; s < w.towns.slot_count(); ++s)
+        if (w.towns.alive_at(s)) w.towns.at(s).population = 8000;
+    trunk_roads_month(w);
+    u32 arterial = 0, main = 0;
+    for (i32 x = 20; x <= 200; ++x) {
+        const i32 c = road_class(w.map.tile(x, kRow).road);
+        arterial += c == kRoadArterial ? 1u : 0u;
+        main += c == kRoadMain ? 1u : 0u;
+    }
+    std::printf("  trunk road: %u tiles arterial, %u main\n", arterial, main);
+    WB_EXPECT(arterial >= 170u);
+    // Small towns: nothing.
+    World v;
+    v.init(content, 256, 64, kLand, 3);
+    WB_MUST(v, cmd::set_calendar_date(1935, 100));
+    WB_MUST(v, tool::drag_road(v.map, 20, kRow, 200, kRow, mo));
+    add_town(v, "Ashby", 20, kRow);
+    add_town(v, "Brandon", 200, kRow);
+    trunk_roads_month(v);
+    WB_EXPECT_EQ(road_class(v.map.tile(100, kRow).road), kRoadMain);
+}
+
 WB_TEST(a_save_from_before_the_road_geometry_loads_and_its_buses_run_on) {
     // A running road game saved, then its 'RGEO' block taken out: what a save from before this pass looks like.
     RoadGame g;

@@ -484,7 +484,8 @@ void AWbBuild::LoadScript(const FString& Path)
 		else if (Tok[1] == TEXT("click")) { Step.Kind = 3; Step.A = Step.B = FVector2D(Num(2), Num(3)); Step.Dur = 0.0; }
 		else if (Tok[1] == TEXT("move")) { Step.Kind = 4; Step.A = Step.B = FVector2D(Num(2), Num(3)); Step.Dur = 0.3; }
 		else if (Tok[1] == TEXT("key")) { Step.Kind = 5; Step.Arg = Tok.IsValidIndex(2) ? Tok[2] : FString(); }
-		else if (Tok[1] == TEXT("undo")) { Step.Kind = 6; }   // Engine A: the last build undone, as the interface's Ctrl+Z does
+		else if (Tok[1] == TEXT("undo")) { Step.Kind = 6; }
+		else if (Tok[1] == TEXT("rotate")) { Step.Kind = 7; }   // Engine A: R on a station or depot in hand   // Engine A: the last build undone, as the interface's Ctrl+Z does
 		else { continue; }
 		Script.Add(Step);
 	}
@@ -509,6 +510,11 @@ void AWbBuild::RunScript(double Seconds)
 		else if (Step.Kind == 6)
 		{
 			Undo();
+		}
+		else if (Step.Kind == 7)
+		{
+			if (State.Tool == EWbBuildTool::Platform) { SetBendLate(!State.bBendLate); }
+			else if (State.Tool == EWbBuildTool::Depot) { State.DepotTurn = (State.DepotTurn + 1) & 3; bDirty = true; }
 		}
 		else if (Step.Kind == 5)
 		{
@@ -720,7 +726,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		{
 			const wb::Tile& Under = Map.tile(Tile.X, Tile.Y);
 			const FVector2D P(State.PointerMap.X - Tile.X * 8.0, State.PointerMap.Y - Tile.Y * 8.0);
-			double Best = 3.5;   // metres from the piece's line, at most
+			double Best = FMath::Max(3.5, MetresPerPixel() * 14.0);   // metres from the piece's line, at most (Engine A: or 14 pixels)
 			const auto Try = [&](int32 Layer, int32 Piece)
 			{
 				const FVector2D A(wb::kEdgeHx[wb::kPieceEndA[Piece]] * 4.0, wb::kEdgeHy[wb::kPieceEndA[Piece]] * 4.0), B(wb::kEdgeHx[wb::kPieceEndB[Piece]] * 4.0, wb::kEdgeHy[wb::kPieceEndB[Piece]] * 4.0);
@@ -950,8 +956,8 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		{
 			// Engine A: track laid, taken up or converted goes down (or comes up) along its route first, piece by piece
 			// with a thump each, then the plan is handed in (build.lay 0: at once).
-			const bool bLay = (State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade)
-				&& FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
+			const bool bLay = (State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade
+				|| State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot) && FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
 			if (bLay) { StartLaying(Plan); }
 			else { Sim->Submit(Plan->Command); }
 			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
@@ -1003,7 +1009,7 @@ void AWbBuild::StartLaying(const TSharedPtr<FPlanData>& Laying)
 	{
 		const wb::PlanItem& It = P.items[size_t(I)];
 		if (It.action == wb::PlanAction::Keep) { continue; }
-		if (It.what != wb::PlanWhat::Track && It.what != wb::PlanWhat::Rail && It.what != wb::PlanWhat::Platform) { continue; }
+		if (It.what != wb::PlanWhat::Track && It.what != wb::PlanWhat::Rail && It.what != wb::PlanWhat::Platform && It.what != wb::PlanWhat::Depot) { continue; }
 		LayRank.Add(I, Places.Num());
 		const double CX = It.x * 8.0 + 4.0, CY = It.y * 8.0 + 4.0;
 		const double Z = It.layer == wb::kLayerSurface && Terrain ? Terrain->HeightAt(CX, CY) : double(It.level);
@@ -1071,6 +1077,21 @@ void AWbBuild::Undo()
 
 bool AWbBuild::GetFocus(FVector& OutMap) const
 {
+	// The train whose window is in front, then the plan in hand, then the last thing built.
+	const UWbUiSubsystem* Ui = bUiBound && GetWorld() ? GetWorld()->GetSubsystem<UWbUiSubsystem>() : nullptr;
+	uint32 TrainId = 0xFFFFFFFFu;
+	if (Ui && Ui->GetSelectedTrain(TrainId) && Rail.IsValid())
+	{
+		const FWbTrainRender& Trains = Rail->GetTrainRender();
+		if (const FWbTrainState* T = Trains.FindTrain(TrainId))
+		{
+			if (Trains.GetBodies().IsValidIndex(T->FirstVehicle))
+			{
+				OutMap = Trains.GetBodies()[T->FirstVehicle].O + WbRail::Origin();
+				return true;
+			}
+		}
+	}
 	if (Plan.IsValid() && !Plan->Plan.items.empty())
 	{
 		FVector Sum = FVector::ZeroVector;
@@ -1256,6 +1277,39 @@ void AWbBuild::BuildGhost()
 			}
 		}
 	}
+	// Engine A: the station's catchment while a platform is in hand: the core's reach (balance::kReachTiles, counted from
+	// every platform tile, the larger of the two distances) as a soft line on the ground round the platform.
+	if (State.Tool == EWbBuildTool::Platform && FWbTune::Get().F(TEXT("build.catchment"), 1.0f) > 0.5f)
+	{
+		int32 MinX = MAX_int32, MinY = MAX_int32, MaxX = MIN_int32, MaxY = MIN_int32;
+		bool bBad = false;
+		for (const wb::PlanItem& It : P.items)
+		{
+			if (It.what != wb::PlanWhat::Platform) { continue; }
+			MinX = FMath::Min(MinX, It.x); MaxX = FMath::Max(MaxX, It.x); MinY = FMath::Min(MinY, It.y); MaxY = FMath::Max(MaxY, It.y);
+			bBad |= It.bad;
+		}
+		if (MinX <= MaxX)
+		{
+			const int32 Reach = wb::balance::kReachTiles;
+			const double X0 = (MinX - Reach) * 8.0, X1 = (MaxX + Reach + 1) * 8.0, Y0 = (MinY - Reach) * 8.0, Y1 = (MaxY + Reach + 1) * 8.0;
+			const double Wd = FMath::Max(0.35, MetresPerPixel() * 2.5);
+			const FLinearColor Col = bBad ? Faded(ColBad, 0.45f) : FLinearColor(0.55f, 0.86f, 1.0f, 0.55f);
+			const auto Side = [&](const FVector2D& A, const FVector2D& B)
+			{
+				const int32 N = FMath::Max(1, FMath::RoundToInt32(FVector2D::Distance(A, B) / 8.0));
+				for (int32 k = 0; k < N; ++k)
+				{
+					const FVector2D P0 = FMath::Lerp(A, B, double(k) / N), P1 = FMath::Lerp(A, B, double(k + 1) / N);
+					Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + 0.6), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + 0.6), Wd, 0.12, Col);
+				}
+			};
+			Side(FVector2D(X0, Y0), FVector2D(X1, Y0));
+			Side(FVector2D(X1, Y0), FVector2D(X1, Y1));
+			Side(FVector2D(X1, Y1), FVector2D(X0, Y1));
+			Side(FVector2D(X0, Y1), FVector2D(X0, Y0));
+		}
+	}
 	for (int32 ItemIndex = 0; ItemIndex < int32(P.items.size()); ++ItemIndex)
 	{
 		const wb::PlanItem& Item = P.items[size_t(ItemIndex)];
@@ -1301,6 +1355,24 @@ void AWbBuild::BuildGhost()
 				// Engine A: the construction. Laid: the ballast bed spreads and settles, then the rails come down on it,
 				// a warm front glowing where the work is. Taken up: the rails rise and fade, and the piece is gone.
 				const double Half2 = FMath::Max(0.7175, RailW * 1.6);
+				if (Item.what == wb::PlanWhat::Platform && !bRemove)
+				{
+					// A platform: its slabs rise out of the ground either side of the track, which goes down first.
+					const bool bNS = Item.piece == wb::kPieceNS;
+					const double Rise = FMath::Clamp(Laid * 1.4, 0.0, 1.0);
+					const double Zt = Item.level + 0.5 - (1.0 - Rise) * 1.2;
+					for (int32 S2 = -1; S2 <= 1; S2 += 2)
+					{
+						const FVector PA = bNS ? FVector(X0 + 4.0 + S2 * 2.9, Y0, Zt) : FVector(X0, Y0 + 4.0 + S2 * 2.9, Zt);
+						const FVector PB = bNS ? FVector(X0 + 4.0 + S2 * 2.9, Y0 + 8.0, Zt) : FVector(X0 + 8.0, Y0 + 4.0 + S2 * 2.9, Zt);
+						Box(PA, PB, 2.2, 1.0, Faded(ColPlatform, 0.5f + 0.45f * float(Rise)));
+					}
+					Box(A + Up * 0.12, B + Up * 0.12, BedW, 0.22, ColBallast);
+					Box(A + Side * Half2 + Up * 0.45, B + Side * Half2 + Up * 0.45, RailW, 0.11, ColSteel);
+					Box(A - Side * Half2 + Up * 0.45, B - Side * Half2 + Up * 0.45, RailW, 0.11, ColSteel);
+					if (Laid < 1.0) { Box(A + Up * 1.4, B + Up * 1.4, 8.0, 0.9, Faded(ColHead, 0.7f * float(1.0 - Laid))); }
+					continue;
+				}
 				if (bRemove)
 				{
 					if (Laid < 1.0)
@@ -1336,7 +1408,13 @@ void AWbBuild::BuildGhost()
 					Box(A + Side * Half2 + Up * (0.45 + Drop), B + Side * Half2 + Up * (0.45 + Drop), RailW, 0.11, ColSteel);
 					Box(A - Side * Half2 + Up * (0.45 + Drop), B - Side * Half2 + Up * (0.45 + Drop), RailW, 0.11, ColSteel);
 				}
-				if (Laid < 1.0) { Box(A + Up * 0.9, B + Up * 0.9, BedW * 1.2, 0.9, Faded(ColHead, 0.85f * float(1.0 - Laid))); }   // the front
+				if (Laid < 1.0)
+				{
+					// The front: a short bright head where the work is, running along the piece.
+					const FVector H = A + (B - A) * Laid;
+					const FVector Hd = (B - A).GetSafeNormal() * 0.7;
+					Box(H - Hd + Up * 0.7, H + Hd + Up * 0.7, BedW * 1.3, 0.8, Faded(ColHead, 0.9f));
+				}
 				continue;
 			}
 			if (Item.layer == wb::kLayerGuide && !bRemove && !bKeep)
@@ -1427,7 +1505,31 @@ void AWbBuild::BuildGhost()
 		{
 			// The shed, as a block over its tile.
 			const double Z = Item.level;
+			if (Laid > 0.0 && !bRemove)
+			{
+				// Engine A: built: the shed rises from its floor, a warm line round its foot while it does.
+				const double H = 5.2 * FMath::Clamp(Laid * 1.2, 0.05, 1.0);
+				Box(FVector(X0 + 0.6, Y0 + 4.0, Z + H * 0.5), FVector(X0 + 7.4, Y0 + 4.0, Z + H * 0.5), 6.8, H, Faded(ColPlatform, 0.55f + 0.4f * float(Laid)));
+				if (Laid < 1.0) { Box(FVector(X0 + 0.2, Y0 + 4.0, Z + 0.3), FVector(X0 + 7.8, Y0 + 4.0, Z + 0.3), 7.6, 0.5, Faded(ColHead, 0.8f * float(1.0 - Laid))); }
+				continue;
+			}
 			Box(FVector(X0 + 0.6, Y0 + 4.0, Z + 2.6), FVector(X0 + 7.4, Y0 + 4.0, Z + 2.6), 6.8, 5.2, Item.bad ? Faded(ColBad, 0.45f) : Faded(ColPlatform, 0.40f));
+			// Engine A: which way its track leaves: an arrow on the ground out of the door (R turns it).
+			if (State.Tool == EWbBuildTool::Depot && PlannedTo.X != MIN_int32)
+			{
+				const int32 Edge = ((PlannedTo.X % 4) + 4) % 4;   // south, east, north, west (UpdatePlan's key)
+				static const FVector2D Out[4] = { FVector2D(0, -1), FVector2D(1, 0), FVector2D(0, 1), FVector2D(-1, 0) };
+				const FVector2D C(X0 + 4.0, Y0 + 4.0), D = Out[Edge], L(-D.Y, D.X);
+				const FVector2D Tip = C + D * 8.5;
+				const double Az = Z + 0.45, Wd = FMath::Max(0.45, MetresPerPixel() * 3.0);
+				const FLinearColor Col = Item.bad ? ColBad : ColSnap;
+				Box(FVector(C.X + D.X * 3.0, C.Y + D.Y * 3.0, Az), FVector(Tip.X, Tip.Y, Az), Wd, 0.12, Col);
+				for (int32 Sd = -1; Sd <= 1; Sd += 2)
+				{
+					const FVector2D Arm = Tip - D * 2.4 + L * (2.4 * Sd);
+					Box(FVector(Arm.X, Arm.Y, Az), FVector(Tip.X, Tip.Y, Az), Wd, 0.12, Col);
+				}
+			}
 		}
 		// Earthworks of a surface item: the formation's top where it is not the ground, and a skirt down or up to
 		// the ground along every edge of the tile that is not shared with another tile of the plan.

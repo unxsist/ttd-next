@@ -612,19 +612,19 @@ void FWbUi::DrawDemand()
 			D.TextBox(R.X + 40.0f, Y, 18.0f, Rows[r].Name, F4, P->Text2);
 		}
 		// People or freight: one at a time, so neither drowns the other.
-		const TCHAR* const Kinds[2] = { TEXT("People"), TEXT("Freight") };
+		const TCHAR* const FlowKinds[2] = { TEXT("People"), TEXT("Freight") };
 		float Cx = R.X + 10.0f;
 		for (int32 k = 0; k < 2; ++k)
 		{
-			const float Cw = D.TextW(Kinds[k], F6) + 18.0f;
+			const float Cw = D.TextW(FlowKinds[k], F6) + 18.0f;
 			const FWbRect C(Cx, R.B() - 28.0f, Cw, 20.0f);
 			const uint32 Id = MakeId(MakeId(TEXT("demand.kind")), uint32(k));
 			bool bHover = false;
 			const bool bOn = (k == 1) == bDemandFreight;
 			if (Click(Id, C, &bHover)) { bDemandFreight = k == 1; }
-			Mark(FString(TEXT("demand:")) + Kinds[k], C);
+			Mark(FString(TEXT("demand:")) + FlowKinds[k], C);
 			D.Fill(C, bOn ? P->Select : bHover ? P->Hover : P->Raise, 10.0f);
-			D.TextBox(C.X, C.Y, 20.0f, Kinds[k], F6, bOn ? P->AccentText : P->Text2, C.W, 0.5f);
+			D.TextBox(C.X, C.Y, 20.0f, FlowKinds[k], F6, bOn ? P->AccentText : P->Text2, C.W, 0.5f);
 			Cx += Cw + 6.0f;
 		}
 		EndSurface();

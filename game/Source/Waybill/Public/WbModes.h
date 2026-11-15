@@ -78,6 +78,7 @@ struct FWbAircraftView
 	double CorePitch = 0.0, CoreBank = 0.0;   // FWbAir: degrees, the attitude given (instant); the screen eases its own from it
 	double Rolled = 0.0;                 // metres rolled on the ground (wheels)
 	bool bOnGround = true;
+	double TurnRate = 0.0;               // set by FWbAir: rad/s, clockwise +, eased (nose-wheel steering)
 	double Power = 0.0, PropTurns = 0.0; // set by FWbAir: engine power 0..1 (eased), propeller turns so far
 	double TailUp = 0.0;                 // set by FWbAir: a taildragger's tail lifted (0 sitting on its tail wheel .. 1 level)
 };
@@ -103,7 +104,7 @@ private:
 	struct FCargoSel { TArray<FName> Cargo; bool bAny = true; bool bFillZ = false; };
 	TMap<FName, TArray<FCargoSel>> CargoSels;
 	const TArray<FCargoSel>& CargoSelOf(const FWbAssetInfo& Info);
-	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; };
+	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom, LastCustom; };
 	FBatch& Hulls(FName Mesh, FName PaintSlot = NAME_None, const FLinearColor& Paint = FLinearColor::White, FName PaintSlot2 = NAME_None, const FLinearColor& Paint2 = FLinearColor::White);
 	void BuildFoam(const TArray<FWbShipView>& Ships, double Now);
 
@@ -139,7 +140,7 @@ public:
 private:
 	struct FPuff { FVector Pos; double Born = 0.0; };
 	struct FTrail { TArray<FPuff> Left, Right; FVector LastL = FVector::ZeroVector; bool bHave = false; double Seen = 0.0; };
-	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; };
+	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom, LastCustom; };
 	FBatch& Discs(FName Mesh);
 	UMaterialInterface* DiscMaterial = nullptr;
 	FBatch& Bodies(FName Mesh, FName PaintSlot = NAME_None, const FLinearColor& Paint = FLinearColor::White, FName PaintSlot2 = NAME_None, const FLinearColor& Paint2 = FLinearColor::White);
@@ -157,7 +158,7 @@ private:
 	bool bRunwaysDirty = false;
 	TArray<FVector> EdgeLamps, ApproachLamps;
 	uint32 LampSig = 0;
-	struct FAttitude { double Pitch = 0.0, Bank = 0.0, Tail = 0.0, Squat = 0.0, PrevAbove = 0.0, Power = 0.0, PropTurns = 0.0; bool bHave = false, bSeen = false; };
+	struct FAttitude { double Pitch = 0.0, Bank = 0.0, Tail = 0.0, Squat = 0.0, PrevAbove = 0.0, Power = 0.0, PropTurns = 0.0, PrevHeading = 0.0, TurnRate = 0.0; bool bHeading = false; bool bHave = false, bSeen = false; };
 	TMap<uint32, FAttitude> Attitudes;        // the eased attitude per aircraft (motion with weight)
 	TMap<uint32, double> GearNow;             // the gear eased over eight seconds (the core says up or down)
 	TMap<uint32, double> WasAbove;            // last frame's height over the ground (a touchdown is the step to zero)

@@ -41,13 +41,15 @@ void FWbTrainRender::Init(AActor* InOwner, FWbRailSim* InSim)
 	Sim = InSim;
 }
 
-int32 FWbTrainRender::BatchOf(FName Mesh)
+int32 FWbTrainRender::BatchOf(FName Mesh, const TArray<TPair<FName, FLinearColor>>& Tints, int32 Look)
 {
-	if (const int32* Found = BatchIndex.Find(Mesh)) { return *Found; }
+	const FName Key = Look > 0 ? FName(*FString::Printf(TEXT("%s#look%d"), *Mesh.ToString(), Look)) : Mesh;
+	if (const int32* Found = BatchIndex.Find(Key)) { return *Found; }
 	FBatch Batch;
 	Batch.Mesh = Mesh;
+	Batch.Tints = Tints;
 	const int32 Index = Batches.Add(MoveTemp(Batch));
-	BatchIndex.Add(Mesh, Index);
+	BatchIndex.Add(Key, Index);
 	return Index;
 }
 
@@ -63,7 +65,10 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 		// vehicles-engine (quality pass): body variants (private owners' wagons, numbered coaches): full exports of their own
 		// with the same parts, one picked per vehicle (BodyBatchFor). Only those imported count.
 		Kind.BodyBatches.Reset();
-		Kind.BodyBatches.Add(Kind.BodyBatch);
+		TArray<FName> BodyIds = { Kind.Asset };
+		// Colour variants ("variants": [{"slot": ..., "colors": ["#rrggbb", ...]}]): combination k paints every listed slot
+		// in its k-th colour (modulo its list), so a type has as many looks as its longest list.
+		TArray<TArray<TPair<FName, FLinearColor>>> Combos;
 		if (const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset); Info && Info->Sidecar.IsValid())
 		{
 			const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
@@ -72,9 +77,36 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 				for (const TSharedPtr<FJsonValue>& V : *List)
 				{
 					const FName Id(*V->AsString());
-					if (Id != Kind.Asset && !Id.IsNone() && WbRail::FindMesh(Id)) { Kind.BodyBatches.Add(BatchOf(Id)); }
+					if (Id != Kind.Asset && !Id.IsNone() && WbRail::FindMesh(Id)) { BodyIds.Add(Id); }
 				}
 			}
+			const TArray<TSharedPtr<FJsonValue>>* Vars = nullptr;
+			if (Info->Sidecar->TryGetArrayField(TEXT("variants"), Vars) && Vars)
+			{
+				int32 Most = 0;
+				TArray<TPair<FName, TArray<FLinearColor>>> Slots;
+				for (const TSharedPtr<FJsonValue>& V : *Vars)
+				{
+					const TSharedPtr<FJsonObject> O = V.IsValid() ? V->AsObject() : nullptr;
+					FString Slot;
+					const TArray<TSharedPtr<FJsonValue>>* Colours = nullptr;
+					if (!O.IsValid() || !O->TryGetStringField(TEXT("slot"), Slot) || !O->TryGetArrayField(TEXT("colors"), Colours)) { continue; }
+					TPair<FName, TArray<FLinearColor>>& S = Slots.AddDefaulted_GetRef();
+					S.Key = FName(*Slot);
+					for (const TSharedPtr<FJsonValue>& C : *Colours) { S.Value.Add(FLinearColor::FromSRGBColor(FColor::FromHex(C->AsString()))); }
+					Most = FMath::Max(Most, S.Value.Num());
+				}
+				for (int32 k = 0; k < FMath::Min(Most, 12); ++k)
+				{
+					TArray<TPair<FName, FLinearColor>>& C = Combos.AddDefaulted_GetRef();
+					for (const TPair<FName, TArray<FLinearColor>>& S : Slots) { if (S.Value.Num() > 0) { C.Emplace(S.Key, S.Value[k % S.Value.Num()]); } }
+				}
+			}
+		}
+		for (const FName& BodyId : BodyIds)
+		{
+			if (Combos.Num() == 0) { Kind.BodyBatches.Add(BodyId == Kind.Asset ? Kind.BodyBatch : BatchOf(BodyId)); continue; }
+			for (int32 k = 0; k < Combos.Num(); ++k) { Kind.BodyBatches.Add(BatchOf(BodyId, Combos[k], k + 1)); }
 		}
 		const FWbRailAssetDef& Def = WbRail::Asset(Kind.Asset);
 		int32 Bogies = 0;
@@ -240,6 +272,24 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 			{
 				New->SetHasPerInstancePrevTransforms(true);
 				SetLampRoles(New);
+				// a colour variant: its slots tinted (the art's paint slots carry dirt and detail; the colour is the look's)
+				if (UStaticMesh* M = New->GetStaticMesh())
+				{
+					const TArray<FStaticMaterial>& Slots = M->GetStaticMaterials();
+					for (const TPair<FName, FLinearColor>& T : Batch.Tints)
+					{
+						for (int32 i = 0; i < Slots.Num(); ++i)
+						{
+							if (Slots[i].MaterialSlotName != T.Key && Slots[i].ImportedMaterialSlotName != T.Key) { continue; }
+							if (UMaterialInterface* Base = New->GetMaterial(i))
+							{
+								UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Owner);
+								Mid->SetVectorParameterValue(TEXT("Tint"), T.Value);
+								New->SetMaterial(i, Mid);
+							}
+						}
+					}
+				}
 			}
 		}
 		Batch.Previous.Reset();

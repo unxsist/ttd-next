@@ -102,20 +102,23 @@ namespace
 	{
 		UInstancedStaticMeshComponent* C = B.Component.Get();
 		if (!C) { return; }
-		if (C->GetInstanceCount() != B.Xf.Num())
+		const bool bNewCount = C->GetInstanceCount() != B.Xf.Num();
+		if (bNewCount)
 		{
 			C->ClearInstances();
 			if (B.Xf.Num() > 0) { C->AddInstances(B.Xf, false, true); }
 		}
 		else if (B.Xf.Num() > 0)
 		{
-			C->BatchUpdateInstancesTransforms(0, B.Xf, true, false, false);
+			C->BatchUpdateInstancesTransforms(0, B.Xf, true, true, false);
 		}
-		if (Floats > 0 && B.Custom.Num() == B.Xf.Num() * Floats)
+		// (the custom data, the weathering, changes only when the set of vehicles in the batch does: written then only)
+		if (Floats > 0 && B.Custom.Num() == B.Xf.Num() * Floats && (bNewCount || B.Custom != B.LastCustom))
 		{
 			for (int32 i = 0; i < B.Xf.Num(); ++i) { C->SetCustomData(i, MakeArrayView(&B.Custom[i * Floats], Floats), false); }
+			B.LastCustom = B.Custom;
+			C->MarkRenderStateDirty();
 		}
-		C->MarkRenderStateDirty();
 	}
 	/** The frame turned about an axis given in its own coordinates (a propeller's tilted shaft, a gear leg's hinge). */
 	FWbRailFrame AboutAxis(const FWbRailFrame& In, const FVector& AxisLocal, double Angle)
@@ -706,6 +709,14 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 		A.Up = (Up0 * FMath::Cos(B) + R2 * FMath::Sin(B)).GetSafeNormal();
 		A.Pos.Z -= S.Squat;
 		A.TailUp = bTail ? S.Tail : 1.0;
+		{
+			double DH = A.Heading - S.PrevHeading;
+			while (DH > UE_DOUBLE_PI) { DH -= UE_DOUBLE_TWO_PI; } while (DH < -UE_DOUBLE_PI) { DH += UE_DOUBLE_TWO_PI; }
+			const double Rate = Dt > 1e-4 && S.bHeading ? DH / Dt : 0.0;   // rad/s, clockwise +
+			S.TurnRate += (Rate - S.TurnRate) * (1.0 - FMath::Exp(-Dt / 0.4));
+			S.PrevHeading = A.Heading; S.bHeading = true;
+			A.TurnRate = S.TurnRate;
+		}
 		// The engines: idle on the ground (a slow, visible turn), full power on the take-off roll and the climb, less in
 		// cruise, low on the way down; stopped at the stand and in the hangar. Eased over three seconds.
 		static const float PowerByPhase[12] = { 0.0f, 0.0f, 0.22f, 0.22f, 1.0f, 0.95f, 0.8f, 0.55f, 0.65f, 0.6f, 0.45f, 0.22f };
@@ -800,6 +811,49 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 					const double Up = 1.0 - FMath::Clamp(A.Gear, 0.0, 1.0);
 					if (Up > 0.999 && FMath::Abs(Retract) > 60.0) { continue; }
 					F = AboutAxis(F, Axis, FMath::DegreesToRadians(Retract * Up));
+					// Its own parts ("parts" in the gear's entry, "at" from the gear's pivot): wheelsets roll on the ground by the
+					// distance rolled over their radius; a steer part (the nose leg's lower half) turns about its Z with the
+					// taxi turn, its wheels with it.
+					const TArray<TSharedPtr<FJsonValue>>* Kids = nullptr;
+					if (Part.Json.IsValid() && Part.Json->TryGetArrayField(TEXT("parts"), Kids))
+					{
+						const auto Vec = [](const TSharedPtr<FJsonObject>& O, const TCHAR* Key, const FVector& Default)
+						{
+							const TArray<TSharedPtr<FJsonValue>>* V = nullptr;
+							return (O->TryGetArrayField(Key, V) && V->Num() >= 3) ? FVector((*V)[0]->AsNumber(), (*V)[1]->AsNumber(), (*V)[2]->AsNumber()) : Default;
+						};
+						FWbRailFrame SteerFrame = F;
+						bool bSteered = false;
+						for (int32 Pass = 0; Pass < 2; ++Pass)   // the steer part first: the wheels under it ride on it
+						for (const TSharedPtr<FJsonValue>& KV : *Kids)
+						{
+							const TSharedPtr<FJsonObject> K = KV.IsValid() ? KV->AsObject() : nullptr;
+							FString KMesh, KKind;
+							if (!K.IsValid() || !K->TryGetStringField(TEXT("mesh"), KMesh)) { continue; }
+							K->TryGetStringField(TEXT("kind"), KKind);
+							const bool bSteer = KKind == TEXT("steer");
+							if (bSteer != (Pass == 0) || !WbRail::FindMesh(FName(*KMesh))) { continue; }
+							const FVector At = Vec(K, TEXT("at"), FVector::ZeroVector);
+							FWbRailFrame KF;
+							if (bSteer)
+							{
+								const double Wheelbase = FMath::Max(FMath::Abs(Part.At.Y), 2.0);
+								const double Steer = A.bOnGround ? FMath::Clamp(FMath::Atan2(A.TurnRate * Wheelbase, FMath::Max(FMath::Abs(A.Speed), 1.0)), -1.05, 1.05) : 0.0;
+								KF = F.Child(At).AboutZ(-Steer);
+								SteerFrame = KF; bSteered = true;
+							}
+							else
+							{
+								double R = 0.5;
+								K->TryGetNumberField(TEXT("radius"), R);
+								const FWbRailFrame& Parent = bSteered ? SteerFrame : F;
+								KF = AboutAxis(Parent.Child(bSteered ? At - Vec(K, TEXT("steer_at"), FVector::ZeroVector) : At), Vec(K, TEXT("axis"), FVector(1, 0, 0)), -A.Rolled / FMath::Max(R, 0.1));
+							}
+							FBatch& KB = Bodies(FName(*KMesh), Slot, Paint, Slot2, Paint2);
+							KB.Xf.Add(KF.ToUE());
+							KB.Custom.Append(Weather, WbWeather::NumFloats);
+						}
+					}
 				}
 				else if (Part.Kind == TEXT("rotor"))
 				{

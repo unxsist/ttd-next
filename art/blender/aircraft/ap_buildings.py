@@ -1098,6 +1098,7 @@ def main():
             from ttd import wb
             import ac_export
             from weather import preview
+            objs = [body] + [o for o, _, _ in pobs.values() if o]
             for o in objs:
                 try:
                     preview.apply(o, age=0.55, damp=0.3, soot=0.3, seed=len(bid), category="airport")

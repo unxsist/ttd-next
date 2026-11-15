@@ -25,6 +25,10 @@ std::string why_problem(Err code, i32 n1 = 0, i32 n2 = 0);
 // train 2" when its line has more than one; "train 7" without a line.
 std::string train_name(const Snapshot& s, u32 train_id);
 
+// What an industry's window says about it (docs/mechanics/09-industries.md 4.10, docs/core/api.md
+// 15.7): "Nobody carries Westbank Colliery's coal. It makes 120 t a month."
+std::string why_industry(const Snapshot& s, u32 industry_id);
+
 // Money as the interface writes it: "¤12,345", "-¤600".
 std::string money_text(i64 amount);
 

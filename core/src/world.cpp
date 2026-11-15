@@ -567,7 +567,19 @@ void save_industry(Writer& ww, const Industry& d) {
     for (const IndustryCargo& c : d.cargo) {
         for (const u32 v : {c.produced_month, c.produced_last, c.transported_month, c.transported_last, c.received_month, c.received_last, c.stock}) ww.put_u32(v);
         ww.put_u16(c.rem);
+        ww.put_i32(c.level);
+        ww.put_i32(c.good_month);
+        for (int k = 0; k < 3; ++k) {
+            ww.put_u32(c.prod3[k]);
+            ww.put_u32(c.trans3[k]);
+        }
     }
+    ww.put_u8(d.state);
+    ww.put_i32(d.closes_month);
+    ww.put_u16(d.failing_months);
+    ww.put_u16(d.ok_months);
+    ww.put_i32(d.opened_month);
+    ww.put_u8(d.last_change);
 }
 void load_industry(Reader& rr, Industry& d) {
     d.world = rr.get_u8();
@@ -581,7 +593,19 @@ void load_industry(Reader& rr, Industry& d) {
     for (IndustryCargo& c : d.cargo) {
         for (u32* v : {&c.produced_month, &c.produced_last, &c.transported_month, &c.transported_last, &c.received_month, &c.received_last, &c.stock}) *v = rr.get_u32();
         c.rem = rr.get_u16();
+        c.level = rr.get_i32();
+        c.good_month = rr.get_i32();
+        for (int k = 0; k < 3; ++k) {
+            c.prod3[k] = rr.get_u32();
+            c.trans3[k] = rr.get_u32();
+        }
     }
+    d.state = rr.get_u8();
+    d.closes_month = rr.get_i32();
+    d.failing_months = rr.get_u16();
+    d.ok_months = rr.get_u16();
+    d.opened_month = rr.get_i32();
+    d.last_change = rr.get_u8();
 }
 
 void save_depot(Writer& ww, const Depot& d) {

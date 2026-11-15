@@ -78,7 +78,7 @@ void industry_produce(World& w, u32 slot) {
         for (const CargoAmount& out : it.produce) { // a month's output in ten steps, the remainder carried
             if (out.cargo < 0 || out.cargo >= kMaxCargo) continue;
             IndustryCargo& ic = ind.cargo[out.cargo];
-            const u32 sum = ic.rem + static_cast<u32>(static_cast<i64>(out.amount) * industry_era_permille(it, w.cal.year) / 1000); // (the era curve, spec 09 7.2)
+            const u32 sum = ic.rem + static_cast<u32>(static_cast<i64>(industry_level_of(ind, it, out.cargo)) * industry_era_permille(it, w.cal.year) / 1000); // its level, by the era curve (spec 09 7.2, 7.4)
             ic.rem = static_cast<u16>(sum % 10u);
             make(out.cargo, sum / 10u);
         }
@@ -363,6 +363,7 @@ void close_month(World& w) {
             ic.produced_month = ic.transported_month = ic.received_month = 0;
         }
     }
+    industries_month(w); // service, closing and opening (industries.cpp)
 }
 
 // What `n` units pay, carried from the tile where they boarded to this station.

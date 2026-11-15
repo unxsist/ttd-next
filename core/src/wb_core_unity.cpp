@@ -10,6 +10,7 @@
 #include "compress.cpp"
 #include "content.cpp"
 #include "economy.cpp"
+#include "industries.cpp"
 #include "map.cpp"
 #include "mapfile.cpp"
 #include "present_pose.cpp"

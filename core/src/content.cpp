@@ -418,6 +418,18 @@ bool load_tiers_text(std::string_view text, Content& content, std::string* err) 
                 t.auto_resolve = true;
                 continue;
             }
+            if (k == "industry_close_last") {
+                t.ind_keep_last = false;
+                continue;
+            }
+            if (k == "industry_decline") { // industry_decline <unserved> <dropped> (per mille of base a month)
+                i64 a = 0, b = 0;
+                if (!parse_i64(ln[i + 1], a) || !parse_i64(ln[i + 2], b) || a < 0 || b < 0 || a > 1000 || b > 1000) return text_error(err, ln.line_no, "industry_decline needs two per-mille values");
+                t.ind_decline_unserved = static_cast<i32>(a);
+                t.ind_decline_dropped = static_cast<i32>(b);
+                i += 2;
+                continue;
+            }
             if (k == "breakdowns") {
                 const std::string_view b = ln[i + 1];
                 ++i;
@@ -439,6 +451,7 @@ bool load_tiers_text(std::string_view text, Content& content, std::string* err) 
             else if (k == "rating_floor") t.rating_floor = static_cast<i32>(v);
             else if (k == "natural") t.natural_service = static_cast<i32>(v);
             else if (k == "recall_fee") t.recall_fee_permille = static_cast<i32>(v);
+            else if (k == "industry_warn") t.ind_warn_years = static_cast<i32>(v); // economy years failing before notice (0 never)
             else return text_error(err, ln.line_no, "unknown tier attribute");
         }
         if (content.tiers.size() >= 16) return text_error(err, ln.line_no, "too many tiers");
@@ -684,6 +697,8 @@ void finish_content(Content& content) {
             w.put_i32(t.recall_fee_permille);
             w.put_bool(t.auto_resolve);
             w.put_u8(t.breakdowns);
+            for (const i32 v : {t.ind_decline_unserved, t.ind_decline_dropped, t.ind_warn_years}) w.put_i32(v);
+            w.put_bool(t.ind_keep_last);
         }
         w.put_i16(content.default_tier);
     }

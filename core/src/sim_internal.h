@@ -51,6 +51,7 @@ u32 town_nearest(const World& w, i32 x, i32 y);  // the town a tile belongs to, 
 
 // economy.cpp
 void economy_step(World& w);                          // once a tick, before the trains
+void industries_month(World& w);                      // once an economy month: service, closing, opening (industries.cpp)
 void station_update_acceptance(World& w, u32 slot);   // which cargo the buildings in reach want
 void train_exchange(World& w, u32 index);             // one loading step of a train at a platform
 void train_called_at(World& w, u32 index, u32 station_id); // it has come to a stand there

@@ -654,7 +654,7 @@ WB_TEST(a_new_game_starts_with_its_tiers_money) {
     WB_EXPECT_EQ(w.companies[0].money, content->tiers[static_cast<std::size_t>(content->default_tier)].start_money); // the county is a Cozy game
     WB_MUST(w, cmd::set_tier(content->find_tier("medium")));                                                     // chosen on the new-game screen
     WB_EXPECT_EQ(w.companies[0].money, 120000);
-    WB_EXPECT_EQ(w.industries.live_count(), 4);
+    WB_EXPECT(w.industries.live_count() >= 4 + 7); // the first chains and the cargo web's (docs/mechanics/09-industries.md 7)
     w.step();
     WB_MUST(w, cmd::set_tier(content->find_tier("hard"))); // later it changes the rules, not the money
     WB_EXPECT_EQ(w.companies[0].money, 120000);
@@ -1139,7 +1139,9 @@ WB_TEST(industries_produce_accept_and_process) {
     mill_made = mill.cargo[flour].produced_month + mill.cargo[flour].produced_last;
     // A whole month at its base, in tenths, times the era curve (docs/mechanics/09-industries.md 7.2).
     const IndustryType& col_type = w.content->industries[w.industries.get(f.colliery)->type];
-    WB_EXPECT_EQ(colliery_made, static_cast<u32>(120 * industry_era_permille(col_type, w.cal.year) / 1000));
+    // (served, its level has begun to climb: docs/mechanics/09-industries.md 7.4)
+    const u32 at_base = static_cast<u32>(120 * industry_era_permille(col_type, w.cal.year) / 1000);
+    WB_EXPECT(colliery_made >= at_base && colliery_made <= 4 * at_base);
     WB_EXPECT(delivered[coal] > 0 && paid[coal] > 0 && power_got > 0);
     WB_EXPECT(delivered[grain] > 0 && mill_got > 0);
     WB_EXPECT(mill_made > 0);

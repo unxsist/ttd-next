@@ -20,7 +20,7 @@ remote="C:/ttd/captures-mem/$label"; rwin="${remote//\//\\}"; gwin="${game//\//\
 out="art/out/mem/$label"; rm -rf "$out"; mkdir -p "$out"
 # the build PC's Unreal slot (the working notes section 0): wait for it and hold it while this script runs.
 export UE_SLOT_LABEL="${UE_SLOT_LABEL:-engine-b}"
-tools/buildpc/ue-slot.sh ensure --label "$UE_SLOT_LABEL" --pid $$ --why "tools/mem/run.sh $label" --dirs "C:/dev/ttd-next-ground;$game" || { echo "no the build PC slot: not started"; exit 1; }
+tools/buildpc/ue-slot.sh ensure --slot game --label "$UE_SLOT_LABEL" --pid $$ --why "tools/mem/run.sh $label" --dirs "C:/dev/ttd-next-ground;$game" || { echo "no the build PC slot: not started"; exit 1; }
 ps_ "New-Item -ItemType Directory -Force '$rwin' | Out-Null; Remove-Item -Recurse -Force '$rwin\\*' -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force '$gwin\\Windows\\Waybill\\Saved\\Profiling\\MemReports','$gwin\\Windows\\Waybill\\Saved\\Profiling\\LLM' -ErrorAction SilentlyContinue; exit 0" >/dev/null
 scp -q "$script" "buildpc:$remote/script.txt"; scp -q tools/mem/mem_watch.ps1 tools/mem/launch.ps1 "buildpc:$remote/"
 ( ssh_ "powershell -NoProfile -ExecutionPolicy Bypass -File $rwin\\mem_watch.ps1 -Seconds 2400 -Match $(basename "$game") -Out $rwin\\mem.csv" >/dev/null 2>&1 & )

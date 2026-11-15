@@ -46,4 +46,20 @@ xkey V
 wait 40
 jshot r05_road_depot_window
 closeall
+# the demand overlay from high up (core 2 fills every town's destinations when the map loads)
+demand on
+wait 30
+cam set 1024 1024 20 62 3000
+wait 90
+xkey N
+wait 60
+jshot r06_demand_people
+xmouse ui:demand:Freight
+xclick
+wait 30
+jshot r07_demand_freight
+xmouse @town
+xclick
+wait 40
+jshot r08_town_destinations
 quit

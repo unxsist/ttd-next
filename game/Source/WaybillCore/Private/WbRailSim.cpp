@@ -3,6 +3,7 @@
 #include "WbRailSim.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Containers/StringConv.h"
 
 #include <algorithm>
 #include <chrono>
@@ -290,7 +291,7 @@ bool FWbRailSim::BuildTestLayout(bool bSecondTrainRuns, std::string& Err)
 		TArray<FString> Ids;
 		List.ParseIntoArray(Ids, TEXT(","), true);
 		std::vector<std::string> Out;
-		for (const FString& Id : Ids) { Out.push_back(TCHAR_TO_UTF8(*Id.TrimStartAndEnd())); }
+		for (const FString& Id : Ids) { const FTCHARToUTF8 U(*Id.TrimStartAndEnd()); Out.emplace_back(U.Get(), size_t(U.Length())); }
 		return Out.empty() ? Default : Out;
 	};
 	const std::vector<std::string> Consist = ConsistOf(TEXT("railexpress="), {"loco_express_a", "tender_a", "coach_a", "coach_a", "coach_a", "coach_a", "coach_brake_a"});

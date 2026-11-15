@@ -436,16 +436,16 @@ void FWbShips::BuildFoam(const TArray<FWbShipView>& Ships, double Now)
 		if (Live && SpeedNow > 0.3)
 		{
 			const FVector2D D = Live->Dir, N(-D.Y, D.X);
-			const float Strength = float(FMath::Clamp(Froude * 3.2, 0.0, 1.0));
-			const float A = float(FMath::Clamp(Froude * 4.0, 0.0, 1.0));
+			const float Strength = float(FMath::Clamp(Froude * 2.5, 0.0, 1.0));
+			const float A = float(FMath::Clamp(Froude * 3.0, 0.0, 0.9));
 			for (const double Sign : { 1.0, -1.0 })
 			{
 				for (int32 i = 0; i <= 8; ++i)
 				{
 					const double T = i / 8.0;                       // 0 the stem .. 1 a third of the way aft
 					const double X = L * 0.5 - T * L * 0.38;        // along the hull from its middle
-					const double Flare = B * 0.5 * FMath::Min(1.0, 0.25 + T * 2.2) + 0.05 + T * 0.5;
-					const double W = 0.18 + T * (0.45 + 0.02 * L);
+					const double Flare = B * 0.5 * FMath::Min(1.0, 0.25 + T * 2.2) + 0.03 + T * 0.3;
+					const double W = 0.10 + T * (0.25 + 0.008 * L);
 					const FVector2D C = Live->Pos + D * X + N * (Sign * (Flare + W * 0.6));
 					const FVector Lp(C.X + N.X * W, C.Y + N.Y * W, Live->WaterZ + Lift + 0.01), Rp(C.X - N.X * W, C.Y - N.Y * W, Live->WaterZ + Lift + 0.01);
 					Strip.Add(Lp, Rp, -X, 0.0, Strength, float(A * (1.0 - T * 0.55)), 2.0f, i == 0);

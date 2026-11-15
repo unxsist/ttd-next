@@ -29,9 +29,10 @@ float x = abs(UV0.x);
 float drift = Time * 0.03;
 float fresh = saturate(S * A);
 // Churned water near the screw: clotted foam, torn into patches by two scales of noise.
-float n1 = fn.noise(p * 0.7 + float2(drift, -drift * 0.6));
-float n2 = fn.noise(p * 2.3 + float2(7.1, 3.3) - drift);
-float clot = n1 * 0.55 + n2 * 0.45;
+float n1 = fn.noise(p * 1.6 + float2(drift, -drift * 0.6));
+float n2 = fn.noise(p * 4.7 + float2(7.1, 3.3) - drift);
+float n3 = fn.noise(p * 11.0 + float2(2.9, 5.1));
+float clot = n1 * 0.45 + n2 * 0.35 + n3 * 0.20;
 // Flecks: what is left of it a few seconds on (and all a slow boat makes): small bubbles in strings.
 float f1 = fn.noise(p * 9.0 + float2(4.4, 2.2) + n2 * 1.5);
 float f2 = fn.noise(p * 23.0 + float2(1.3, 8.8));
@@ -40,11 +41,11 @@ float strings = smoothstep(0.62, 0.70, n2) * smoothstep(0.70, 0.78, f2);   // fl
 float across = 1.0 - smoothstep(0.35, 1.0, x + (n2 - 0.5) * 0.6);
 float cover;
 if (kind > 1.5)        // the bow wave: a white roll at the stem, breaking into flecks aft
-    cover = smoothstep(0.55 - 0.45 * fresh, 0.75 - 0.45 * fresh, clot * (1.15 - x * 0.6)) * (1.0 - smoothstep(0.6, 1.0, x));
+    cover = max(smoothstep(0.66 - 0.22 * fresh, 0.72 - 0.22 * fresh, clot * (1.1 - x * 0.5)), flecks) * (1.0 - smoothstep(0.5, 1.0, x));
 else if (kind > 0.5)   // the wedge's arms: feathered crests of flecks along the line
     cover = max(flecks, strings) * saturate(1.0 - x * x) * saturate(0.4 + 0.8 * sin(UV0.y * 0.9 + n2 * 6.0));
 else                   // the wash: clots where it is fresh, flecks and strings as it ages
-    cover = max(smoothstep(0.78 - 0.30 * fresh * fresh, 0.86 - 0.30 * fresh * fresh, clot) * fresh, max(flecks, strings)) * across;
+    cover = max(smoothstep(0.74 - 0.22 * fresh * fresh, 0.79 - 0.22 * fresh * fresh, clot) * fresh, max(flecks, strings)) * across;
 OAlpha = saturate(cover * saturate(A * 1.5) * Max);
 OColour = lerp(Thin, Thick, saturate(cover * (0.5 + 0.5 * fresh)));
 return OAlpha;
@@ -68,7 +69,7 @@ def build_wake():
     c = g.custom(WAKE, [("WP", g.node(unreal.MaterialExpressionWorldPosition)), ("Time", g.node(unreal.MaterialExpressionTime)),
                         ("UV0", g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0)),
                         ("UV1", g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)),
-                        ("S", vc, "R"), ("A", vc, "A"), ("Max", g.scalar("MaxOpacity", 0.88)),
+                        ("S", vc, "R"), ("A", vc, "A"), ("Max", g.scalar("MaxOpacity", 0.78)),
                         ("Thin", g.vector("ThinColour", (0.50, 0.53, 0.50))), ("Thick", g.vector("FoamColour", (0.86, 0.87, 0.84)))],
                  F1, "Wake", outputs=[("OAlpha", F1), ("OColour", F3)])
     # Soft where the foam meets the hull and the bank: no hard line.

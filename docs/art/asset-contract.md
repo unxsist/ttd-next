@@ -748,8 +748,11 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
   on both footways), anchors `stop_l` (a vehicle going +Y stops with its front here, keeping left) and `stop_r`.
   `stop_bus_bay_<era>_a` (bus bay) and `stop_lorry_<era>_a` (lorry bay) stand on their own tile, opening to -Y onto the
   road in front: anchors `bay_0` (`bay_1`), `door`; a lorry bay has `pile_0`, `pile_1` on its dock with
-  `extra.pile_axis = "x"` (the waiting freight lies across the bay). Road depots `depot_road_<year>_a` (1905, 1930,
-  1965, 1995, 2045): door on -Y, anchors `door` and `inside`.
+  `extra.pile_axis = "x"` (the waiting freight lies across the bay). Lengths in the 8 m tile: a lorry's tail stands at
+  `bay_*` (y = 0.9) against the 2.4 m dock, so a lorry up to about 4.9 m stands fully inside and a 6.7 m one overhangs
+  the approach by 1.8 m; a bus's front stands at `bay_0` (y = 2.9), so a 12 m bus overhangs by about 5 m, like an
+  artic (raised with core 1, 2026-11-15: a 1x2 bus bay or a shallow lorry dock if they want full fits). Road depots
+  `depot_road_<year>_a` (1905, 1930, 1965, 1995, 2045): door on -Y, anchors `door` and `inside`.
 - **An industry failing:** every industry asset has two overlays, `<asset>_struggling` and `<asset>_closed` (category
   `building`, `extra.overlay_of`, `extra.industry_state`), drawn over the industry at the same origin and rotation
   when its state says so. Struggling: a few panes broken and boarded, slipped slates, weeds at the walls' feet, rust

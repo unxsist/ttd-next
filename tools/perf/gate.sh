@@ -91,9 +91,10 @@ for row in "${rows[@]}"; do
   lockoff
   "$root/tools/buildpc/ue-slot.sh" release "$UE_SLOT_LABEL" >/dev/null 2>&1
   ssh_ "schtasks /delete /tn WbPerf_$label /f" >/dev/null 2>&1
-  for f in report.json present.csv mem.csv timeline.txt profile.csv presentmon.out.txt presentmon.err.txt; do scp -q "buildpc:$rf/$f" "$o/" 2>/dev/null; done
+  for f in report.json frames.csv present.csv mem.csv timeline.txt profile.csv presentmon.out.txt presentmon.err.txt; do scp -q "buildpc:$rf/$f" "$o/" 2>/dev/null; done
   scp -q -r "buildpc:$rf/ui" "$o/" 2>/dev/null
   ps_ "if (Test-Path '$r\\Waybill.log') { Get-Content '$r\\Waybill.log' | Select-String -Pattern 'LogWb: (graphics|interface: (settings|display|graphics)|run |ui perf|run finished)|Error:|Fatal|Ensure|map did not load|stand-in' | ForEach-Object { \$_.Line.Substring(0, [Math]::Min(400, \$_.Line.Length)) } | Select-Object -Last 40 }" > "$o/summary.txt"
+  grep -q "map did not load\|stand-in" "$o/summary.txt" && noise="${noise:+$noise; }THE MAP DID NOT LOAD (stand-in): numbers are void"
   q2=$(others)
   { python3 "$here/report.py" "$o" "$name" "$here/$targets"; echo "  others' video memory: before ${q%% *} MB, after ${q2%% *} MB${noise:+  ** $noise **}"; } | tee "$o/numbers.txt"
   [[ -f "$o/profile.csv" ]] && gzip -f "$o/profile.csv"

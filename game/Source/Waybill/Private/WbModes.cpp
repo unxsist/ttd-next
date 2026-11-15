@@ -149,6 +149,38 @@ namespace
 			P->CreateMeshSection_LinearColor(0, UE, Tris, Normals, UV0, UV1, None, None, Colours, Tangents, false);
 		}
 	};
+	/** A paint slot tinted on a new instanced component (the slot carries only dirt and detail; the colour is the company's). */
+	void TintSlot(UInstancedStaticMeshComponent* C, FName Slot, const FLinearColor& Colour, AActor* Owner)
+	{
+		UStaticMesh* M = C ? C->GetStaticMesh() : nullptr;
+		if (!M || Slot.IsNone()) { return; }
+		const TArray<FStaticMaterial>& Slots = M->GetStaticMaterials();
+		for (int32 i = 0; i < Slots.Num(); ++i)
+		{
+			if (Slots[i].MaterialSlotName != Slot && Slots[i].ImportedMaterialSlotName != Slot) { continue; }
+			if (UMaterialInterface* Base = C->GetMaterial(i))
+			{
+				UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Owner);
+				Mid->SetVectorParameterValue(TEXT("Tint"), Colour);
+				C->SetMaterial(i, Mid);
+			}
+		}
+	}
+	/** The colour an asset is painted in: the view's, or (alpha below 0) the sidecar's paint_default ("#rrggbb"). */
+	FLinearColor PaintOf(const FWbAssetInfo* Info, const FLinearColor& Want, FName& OutSlot)
+	{
+		OutSlot = NAME_None;
+		if (!Info || !Info->Sidecar.IsValid()) { return Want; }
+		FString Slot, Hex;
+		if (Info->Sidecar->TryGetStringField(TEXT("paint_slot"), Slot)) { OutSlot = FName(*Slot); }
+		if (Want.A >= 0.0f) { return FLinearColor(Want.R, Want.G, Want.B, 1.0f); }
+		if (Info->Sidecar->TryGetStringField(TEXT("paint_default"), Hex)) { return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }
+		return FLinearColor(0.5f, 0.5f, 0.5f);
+	}
+	FString BatchKey(FName Mesh, FName Slot, const FLinearColor& C)
+	{
+		return Slot.IsNone() ? Mesh.ToString() : FString::Printf(TEXT("%s#%s"), *Mesh.ToString(), *C.ToFColor(true).ToHex());
+	}
 	float Smooth01(double X) { const double T = FMath::Clamp(X, 0.0, 1.0); return float(T * T * (3.0 - 2.0 * T)); }
 }
 
@@ -160,14 +192,15 @@ void FWbShips::Init(AActor* InOwner)
 	FoamMaterial = LoadMaterial(TEXT("/Game/Generated/Materials/Modes/M_WbWake.M_WbWake"));
 }
 
-FWbShips::FBatch& FWbShips::Hulls(FName Mesh)
+FWbShips::FBatch& FWbShips::Hulls(FName Mesh, FName PaintSlot, const FLinearColor& Paint)
 {
-	FBatch& B = Batches.FindOrAdd(Mesh);
+	FBatch& B = Batches.FindOrAdd(BatchKey(Mesh, PaintSlot, Paint));
 	if (!B.Component.IsValid() && Owner)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true))
 		{
 			C->SetHasPerInstancePrevTransforms(true);
+			TintSlot(C, PaintSlot, Paint, Owner);
 			B.Component = C;
 		}
 	}
@@ -179,7 +212,7 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 	if (!Owner) { return; }
 	const double Dt = FMath::Clamp(GameSeconds - Clock, 0.0, 0.5);
 	Clock = GameSeconds;
-	for (TPair<FName, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
+	for (TPair<FString, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
 	Stand.Xf.Reset();
 	const FVector Origin = WbRail::Origin();
 	for (const FWbShipView& S : Ships)
@@ -225,7 +258,9 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 			const FWbRailFrame Body = FWbRailFrame::Facing(At - Origin, Forward, Up);
 			float Weather[WbWeather::NumFloats];
 			WbWeather::Fill(Weather, 0.5f, 1.0f, WbWeather::ForVehicle(*Info, S.Id));
-			FBatch& B = Hulls(S.Asset);
+			FName Slot;
+			const FLinearColor Paint = PaintOf(Info, S.Livery, Slot);
+			FBatch& B = Hulls(S.Asset, Slot, Paint);
 			B.Xf.Add(Body.ToUE());
 			B.Custom.Append(Weather, WbWeather::NumFloats);
 			// Paddle wheels, rotor sails and radar turn (sidecar parts of kind rotor).
@@ -254,7 +289,7 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 	}
 	// Forget ships gone for longer than their wake lasts.
 	for (auto It = Histories.CreateIterator(); It; ++It) { if (GameSeconds - It.Value().Seen > 120.0 || GameSeconds < It.Value().Seen - 1.0) { It.RemoveCurrent(); } }
-	for (TPair<FName, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
+	for (TPair<FString, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
 	if (Stand.Xf.Num() > 0 && !Stand.Component.IsValid()) { Stand.Component = MakeStandIns(Owner, FLinearColor(0.10f, 0.11f, 0.13f)); }
 	Flush(Stand, 0);
 	BuildFoam(Ships, GameSeconds);
@@ -364,14 +399,15 @@ void FWbAir::Init(AActor* InOwner)
 	TrailMaterial = LoadMaterial(TEXT("/Game/Generated/Materials/Modes/M_WbContrail.M_WbContrail"));
 }
 
-FWbAir::FBatch& FWbAir::Bodies(FName Mesh)
+FWbAir::FBatch& FWbAir::Bodies(FName Mesh, FName PaintSlot, const FLinearColor& Paint)
 {
-	FBatch& B = Batches.FindOrAdd(Mesh);
+	FBatch& B = Batches.FindOrAdd(BatchKey(Mesh, PaintSlot, Paint));
 	if (!B.Component.IsValid() && Owner)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true))
 		{
 			C->SetHasPerInstancePrevTransforms(true);
+			TintSlot(C, PaintSlot, Paint, Owner);
 			B.Component = C;
 		}
 	}
@@ -382,7 +418,7 @@ void FWbAir::Update(const TArray<FWbAircraftView>& Aircraft, double GameSeconds,
 {
 	if (!Owner) { return; }
 	Clock = GameSeconds;
-	for (TPair<FName, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
+	for (TPair<FString, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
 	Stand.Xf.Reset();
 	const FVector Origin = WbRail::Origin();
 	FWbTune& Tune = FWbTune::Get();
@@ -398,7 +434,9 @@ void FWbAir::Update(const TArray<FWbAircraftView>& Aircraft, double GameSeconds,
 		{
 			float Weather[WbWeather::NumFloats];
 			WbWeather::Fill(Weather, 0.5f, 1.0f, WbWeather::ForVehicle(*Info, A.Id, 50.0, 2.0));
-			FBatch& B = Bodies(A.Asset);
+			FName Slot;
+			const FLinearColor Paint = PaintOf(Info, A.Livery, Slot);
+			FBatch& B = Bodies(A.Asset, Slot, Paint);
 			B.Xf.Add(Body.ToUE());
 			B.Custom.Append(Weather, WbWeather::NumFloats);
 			for (const FWbAssetPart& Part : Info->Parts)
@@ -448,7 +486,7 @@ void FWbAir::Update(const TArray<FWbAircraftView>& Aircraft, double GameSeconds,
 		else { T.bHave = false; }
 	}
 	for (auto It = Trails.CreateIterator(); It; ++It) { if (GameSeconds - It.Value().Seen > 90.0 || GameSeconds < It.Value().Seen - 1.0) { It.RemoveCurrent(); } }
-	for (TPair<FName, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
+	for (TPair<FString, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
 	if (Stand.Xf.Num() > 0 && !Stand.Component.IsValid()) { Stand.Component = MakeStandIns(Owner, FLinearColor(0.80f, 0.80f, 0.78f)); }
 	Flush(Stand, 0);
 	BuildTrails(GameSeconds, CameraMap);
@@ -644,20 +682,20 @@ void FWbModesDemo::Ships(double T, TArray<FWbShipView>& Out) const
 	// Up and down each way: a working boat at a steady speed, turning at the ends.
 	struct FKind { const TCHAR* Asset; double Length, Beam, Speed; };
 	static const FKind Kinds[] = {
-		{ TEXT("ship_narrowboat_1850_a"), 21.0, 2.1, 1.6 }, { TEXT("ship_motorbarge_1905_a"), 38.0, 5.0, 3.2 },
-		{ TEXT("ship_coaster_1935_a"), 55.0, 9.0, 4.5 }, { TEXT("ship_packet_1850_a"), 45.0, 7.5, 4.0 },
+		{ TEXT("ship_narrowboat_1850_a"), 21.0, 2.1, 2.0 }, { TEXT("ship_packet_1850_a"), 45.0, 7.5, 4.5 },
+		{ TEXT("ship_barge_1850_a"), 25.0, 5.0, 2.4 }, { TEXT("ship_narrowboat_1850_a"), 21.0, 2.1, 1.8 },
 	};
 	uint32 Id = 1;
 	for (int32 RI = 0; RI < Rivers.Num(); ++RI)
 	{
 		const FRoute& R = Rivers[RI];
-		for (int32 K = 0; K < 4; ++K)
+		for (int32 K = 0; K < 2; ++K)
 		{
-			const FKind& Kind = Kinds[(K + RI) % 4];
+			const FKind& Kind = Kinds[(K + RI * 2) % 4];
 			const double Margin = Kind.Length * 0.6 + 10.0;
 			const double Run = FMath::Max(R.Length - 2.0 * Margin, 10.0);
 			const double Lap = 2.0 * Run / Kind.Speed + 40.0;   // there and back, twenty seconds turning at each end
-			double Ph = FMath::Fmod(T + Lap * K / 4.0 + RI * 17.0, Lap);
+			double Ph = FMath::Fmod(T + Lap * K / 2.0 + RI * 17.0, Lap);
 			FWbShipView V;
 			V.Id = Id++;
 			V.Asset = FName(Kind.Asset);

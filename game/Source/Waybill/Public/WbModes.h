@@ -37,7 +37,7 @@ struct FWbShipView
 	double Length = 20.0, Beam = 4.0, Draught = 1.2;   // used when there is no art
 	uint8 Water = 0;                     // 0 river or canal, 1 sea (rolls more, wake lasts longer)
 	bool bVisible = true;
-	FLinearColor Livery = FLinearColor(0.08f, 0.10f, 0.14f);
+	FLinearColor Livery = FLinearColor(0.08f, 0.10f, 0.14f, -1.0f);   // alpha below 0: the art's own paint_default
 };
 
 /** An aircraft as the screen needs it. */
@@ -53,7 +53,7 @@ struct FWbAircraftView
 	bool bJet = false;                   // contrails at cruise
 	bool bGearDown = true;
 	bool bVisible = true;
-	FLinearColor Livery = FLinearColor(0.85f, 0.85f, 0.85f);
+	FLinearColor Livery = FLinearColor(0.85f, 0.85f, 0.85f, -1.0f);   // alpha below 0: the art's own paint_default
 };
 
 class WAYBILL_API FWbShips
@@ -68,12 +68,12 @@ private:
 	struct FTrailPoint { FVector2D Pos, Dir; double Z = 0.0, Born = 0.0, Speed = 0.0, Dist = 0.0; };
 	struct FHistory { TArray<FTrailPoint> Points; double Beam = 4.0, Length = 20.0; double Seen = 0.0; uint8 Water = 0; double Rolled = 0.0; FVector2D Last = FVector2D::ZeroVector; bool bHave = false; };
 	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; };
-	FBatch& Hulls(FName Mesh);
+	FBatch& Hulls(FName Mesh, FName PaintSlot = NAME_None, const FLinearColor& Paint = FLinearColor::White);
 	void BuildFoam(const TArray<FWbShipView>& Ships, double Now);
 
 	AActor* Owner = nullptr;
 	TMap<uint32, FHistory> Histories;
-	TMap<FName, FBatch> Batches;
+	TMap<FString, FBatch> Batches;
 	FBatch Stand;                        // stand-in hulls (boxes)
 	TWeakObjectPtr<UProceduralMeshComponent> Foam;
 	UMaterialInterface* FoamMaterial = nullptr;
@@ -96,13 +96,13 @@ private:
 	struct FPuff { FVector Pos; double Born = 0.0; };
 	struct FTrail { TArray<FPuff> Left, Right; FVector LastL = FVector::ZeroVector; bool bHave = false; double Seen = 0.0; };
 	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; };
-	FBatch& Bodies(FName Mesh);
+	FBatch& Bodies(FName Mesh, FName PaintSlot = NAME_None, const FLinearColor& Paint = FLinearColor::White);
 	void BuildTrails(double Now, const FVector& CameraMap);
 	void BuildLights(const FVector& CameraMap);
 
 	AActor* Owner = nullptr;
 	TMap<uint32, FTrail> Trails;
-	TMap<FName, FBatch> Batches;
+	TMap<FString, FBatch> Batches;
 	FBatch Stand;
 	TWeakObjectPtr<UProceduralMeshComponent> Contrails;
 	TWeakObjectPtr<UInstancedStaticMeshComponent> Lights;

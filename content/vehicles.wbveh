@@ -2559,6 +2559,306 @@ vehicle lorry_1932_wood
   traction diesel
 end
 
+vehicle lorry_1948_coal
+  name "Hallam eight-wheeler (coal)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_coal
+  mode road
+  role wagon
+  asset lorry_1948_8w_tipper_a
+  length 9230
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1365 8415
+  price 6000
+  running_cost 800
+  capacity coal 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_grain
+  name "Hallam eight-wheeler (grain)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_grain
+  mode road
+  role wagon
+  asset lorry_1948_8w_a
+  length 9226
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1363 8413
+  price 6000
+  running_cost 800
+  capacity grain 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_pulp
+  name "Hallam eight-wheeler (pulp)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_pulp
+  mode road
+  role wagon
+  asset lorry_1948_8w_a
+  length 9226
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1363 8413
+  price 6000
+  running_cost 800
+  capacity pulp 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_iron_ore
+  name "Hallam eight-wheeler (ore)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_iron_ore
+  mode road
+  role wagon
+  asset lorry_1948_8w_tipper_a
+  length 9230
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1365 8415
+  price 6000
+  running_cost 800
+  capacity iron_ore 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_flour
+  name "Hallam eight-wheeler (flour)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_flour
+  mode road
+  role wagon
+  asset lorry_1948_8w_a
+  length 9226
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1363 8413
+  price 6000
+  running_cost 800
+  capacity flour 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_planks
+  name "Hallam eight-wheeler (timber)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_planks
+  mode road
+  role wagon
+  asset lorry_1948_8w_a
+  length 9226
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1363 8413
+  price 6000
+  running_cost 800
+  capacity planks 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_paper
+  name "Hallam eight-wheeler (paper)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_paper
+  mode road
+  role wagon
+  asset lorry_1948_8w_a
+  length 9226
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1363 8413
+  price 6000
+  running_cost 800
+  capacity paper 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_steel
+  name "Hallam eight-wheeler (steel)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_steel
+  mode road
+  role wagon
+  asset lorry_1948_8w_a
+  length 9226
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1363 8413
+  price 6000
+  running_cost 800
+  capacity steel 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_goods
+  name "Hallam eight-wheeler (goods)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_goods
+  mode road
+  role wagon
+  asset lorry_1948_8w_a
+  length 9226
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1363 8413
+  price 6000
+  running_cost 800
+  capacity goods 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_oil
+  name "Hallam eight-wheeler (oil tanker)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_oil
+  mode road
+  role wagon
+  asset lorry_1948_8w_tanker_a
+  length 9280
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1390 8440
+  price 6000
+  running_cost 800
+  capacity oil 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_fuel
+  name "Hallam eight-wheeler (fuel tanker)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_fuel
+  mode road
+  role wagon
+  asset lorry_1948_8w_tanker_a
+  length 9280
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1390 8440
+  price 6000
+  running_cost 800
+  capacity fuel 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1948_wood
+  name "Hallam eight-wheeler (log)"
+  duty lorry
+  maker "Hallam"
+  successor lorry_1972_wood
+  mode road
+  role wagon
+  asset lorry_1948_8w_a
+  length 9226
+  mass 14000
+  power 110000
+  tractive 50000
+  max_speed 13889
+  brake 1400
+  guide 1363 8413
+  price 6000
+  running_cost 800
+  capacity wood 15
+  cab front
+  years 1946 1975
+  life 20
+  reliability 880
+  traction diesel
+end
+
 vehicle lorry_1972_coal
   name "Carrow articulated lorry (coal)"
   duty lorry
@@ -4480,5 +4780,55 @@ vehicle tanker1960_fuel
   years 1960 2040
   life 35
   asset ship_bulk_1960_tank_a
+end
+vehicle aircraft_1971_jumbo_a
+  name "Pelican jumbo"
+  duty airliner
+  mode air
+  role coach
+  length 70000
+  mass 99000
+  max_speed 250000
+  price 160000
+  running_cost 22000
+  capacity passengers 380
+  capacity2 mail 400
+  air approach 75000 cruise_level 500 runway paved 200 fee 9000
+  years 1970 2010
+  life 30
+end
+
+vehicle aircraft_1989_narrowbody_a
+  name "Kite narrowbody"
+  duty airliner
+  mode air
+  role coach
+  length 38000
+  mass 44000
+  max_speed 227778
+  price 70000
+  running_cost 8500
+  capacity passengers 160
+  capacity2 mail 150
+  air approach 69444 cruise_level 450 runway paved 140 fee 4000
+  years 1988 2040
+  life 30
+end
+
+vehicle aircraft_1996_regional_a
+  name "Shearwater regional"
+  duty airliner
+  mode air
+  role coach
+  length 30000
+  mass 24000
+  max_speed 180556
+  price 40000
+  running_cost 4800
+  capacity passengers 80
+  capacity2 mail 60
+  air approach 58333 cruise_level 400 runway paved 100 fee 2200
+  years 1995 2040
+  life 30
 end
 # ---- end fleet ----

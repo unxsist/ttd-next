@@ -153,14 +153,15 @@ WATER = [
     ('eferry', 'ship_eferry_2035_a', 'Electric ferry', (2035, 0), 'sea', 35, {'passengers': 800}, 45000, 3500, 35),
 ]
 
-# ---- Air (3.6): id, name, years, seats, bags, km/h cruise, approach km/h, cruise level m, runway, tiles, fee, price, running, life
+# ---- Air (3.6). Runways fit the layouts of content/airports.wbdata: the airfield's grass 48 tiles, the airport's paved
+# 100, the city airport's 200, the international 280. id, name, years, seats, bags, km/h cruise, approach km/h, cruise level m, runway, tiles, fee, price, running, life
 AIR = [
     ('aircraft_1928_trimotor_a', 'Ibis trimotor', (1926, 1945), 12, 20, 180, 100, 180, 'grass', 44, 300, 6000, 1100, 20),
     ('aircraft_1947_propliner_a', 'Fulmar propliner', (1946, 1968), 60, 60, 480, 180, 300, 'paved', 100, 1600, 26000, 4200, 25),
-    ('aircraft_1962_commuter_a', 'Puffin commuter', (1960, 2000), 44, 40, 450, 160, 250, 'grass', 60, 900, 18000, 2600, 25),
+    ('aircraft_1962_commuter_a', 'Puffin commuter', (1960, 2000), 44, 40, 450, 160, 250, 'grass', 48, 900, 18000, 2600, 25),
     ('aircraft_1971_jumbo_a', 'Pelican jumbo', (1970, 2010), 380, 400, 900, 270, 500, 'paved', 200, 9000, 160000, 22000, 30),
     ('aircraft_1989_narrowbody_a', 'Kite narrowbody', (1988, 2040), 160, 150, 820, 250, 450, 'paved', 140, 4000, 70000, 8500, 30),
-    ('aircraft_1996_regional_a', 'Shearwater regional', (1995, 2040), 80, 60, 650, 210, 400, 'paved', 110, 2200, 40000, 4800, 30),
+    ('aircraft_1996_regional_a', 'Shearwater regional', (1995, 2040), 80, 60, 650, 210, 400, 'paved', 100, 2200, 40000, 4800, 30),
     ('aircraft_2038_ecommuter_a', 'Swallow electric commuter', (2035, 0), 19, 10, 350, 150, 200, 'grass', 40, 500, 15000, 900, 20),
 ]
 

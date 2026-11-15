@@ -248,17 +248,19 @@ Mail by water ends with the steam launch (1960), as it did.
 | Fulmar propliner | `aircraft_1947_propliner_a` | 1946-1968 | 60 / 60 | paved 100 | four engines, pressurised | new |
 | Corvid turboprop | `aircraft_1953_turboprop_a` | 1952-1982 | 76 / 80 | paved 100 | | exists |
 | Gannet jet | `aircraft_1958_quadjet_a` | 1958-1985 | 150 / 150 | paved 200 | four jets, fast, thirsty | new (late) |
-| Puffin commuter | `aircraft_1962_commuter_a` | 1960-2000 | 44 / 40 | grass 60 | high wing, small fields | new |
+| Puffin commuter | `aircraft_1962_commuter_a` | 1960-2000 | 44 / 40 | grass 48 | high wing, small fields | new |
 | Skua jet | `aircraft_1966_jet_a` | 1965-2000 | 110 / 120 | paved 180 | (was "Swift") | exists |
 | Pelican jumbo | `aircraft_1971_jumbo_a` | 1970-2010 | 380 / 400 | paved 200 | the most seats | new |
 | Kite narrowbody | `aircraft_1989_narrowbody_a` | 1988-2040 | 160 / 150 | paved 140 | the mainstay | new |
 | Albatross widebody | `aircraft_1994_widebody_a` | 1993-2045 | 300 / 300 | paved 250 | | exists |
-| Shearwater regional | `aircraft_1996_regional_a` | 1995-2040 | 80 / 60 | paved 110 | | new |
+| Shearwater regional | `aircraft_1996_regional_a` | 1995-2040 | 80 / 60 | paved 100 | | new |
 | Swallow electric commuter | `aircraft_2038_ecommuter_a` | 2035- | 19 / 10 | grass 40 | quiet, cheap to run, short range | new |
 | Petrel clean airliner | `aircraft_2042_clean_a` | 2040- | 180 / 150 | paved 100 | | exists |
 | Skimmer blended wing | `aircraft_2046_bwb_a` | 2046- | 450 / 400 | paved 250 | | new (late) |
 
-Every decade from 1930 then has a small, a medium and a large type where history had them.
+Every decade from 1930 then has a small, a medium and a large type where history had them. Runways are set to
+the airport layouts: grass 48 tiles fits the airfield, paved 100 the airport, 200 the city airport, 280 the
+international one, so each size of airport has something to fly in every era.
 
 ### 3.7 Makers
 

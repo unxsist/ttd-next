@@ -97,6 +97,7 @@ private:
 	struct FTrailPoint { FVector2D Pos, Dir; double Z = 0.0, Born = 0.0, Speed = 0.0, Dist = 0.0; };
 	struct FHistory { TArray<FTrailPoint> Points; double Beam = 4.0, Length = 20.0; double Seen = 0.0; uint8 Water = 0; double Rolled = 0.0; FVector2D Last = FVector2D::ZeroVector; bool bHave = false;
 		double Laden = -1.0;               // 0 empty .. 1 loaded, eased (below 0: not seen yet)
+		FVector2D PrevDir = FVector2D(0, 1); bool bHaveDir = false; double Heel = 0.0;   // the heel in a turn, degrees, eased
 		FWbRailFrame Body; bool bBody = false; };
 	/** Per asset, per sidecar part: which cargoes a "cargo" part shows for (none listed or "*": any), and its fill rule. */
 	struct FCargoSel { TArray<FName> Cargo; bool bAny = true; bool bFillZ = false; };

@@ -67,6 +67,9 @@ private:
 		bool bFlip = false;
 		FVector Offset = FVector::ZeroVector;
 		double AngleX = 0.0;
+		FVector OffsetDown = FVector::ZeroVector;   // a pantograph folded (Offset and AngleX: raised to the wire)
+		double AngleXDown = 0.0;
+		int8 PantoEnd = 0;           // a pantograph: 0 always up (a lone one), -1 / +1 the vehicle's end it stands at (up when that end trails)
 		double Height = 1.0;         // a load (kind cargo): its own height, by which it sinks into the wagon as it empties
 	};
 	struct FKind

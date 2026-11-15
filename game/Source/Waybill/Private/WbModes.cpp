@@ -266,7 +266,14 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 		const double Sea = S.Water == 1 ? 1.0 : 0.18;
 		const double Phase = double(S.Id % 97) * 0.731;
 		const double Scale = FMath::Clamp(30.0 / FMath::Max(Length, 5.0), 0.25, 2.0);   // a long hull moves slower and less
-		const double Roll = FMath::DegreesToRadians(Sea * Scale * (1.6 * FMath::Sin(GameSeconds * 0.9 * FMath::Sqrt(Scale) + Phase) + 0.6 * FMath::Sin(GameSeconds * 1.7 + Phase * 2.1)));
+		// A hull turning at speed heels outward a little, and settles back as the turn ends (eased: it has weight).
+		{
+			const double Turn = H.bHaveDir && Dt > 1e-4 ? FMath::Asin(FMath::Clamp(H.PrevDir.X * S.Dir.Y - H.PrevDir.Y * S.Dir.X, -1.0, 1.0)) / Dt : 0.0;   // rad/s, + to the left
+			const double WantHeel = FMath::Clamp(Turn * Speed * (S.Water == 1 ? 8.0 : 4.0), -3.5, 3.5);   // degrees, outward: about 8 per m/s^2 of turn
+			H.Heel += (WantHeel - H.Heel) * (1.0 - FMath::Exp(-Dt / 2.5));
+			H.PrevDir = S.Dir; H.bHaveDir = true;
+		}
+		const double Roll = FMath::DegreesToRadians(Sea * Scale * (1.6 * FMath::Sin(GameSeconds * 0.9 * FMath::Sqrt(Scale) + Phase) + 0.6 * FMath::Sin(GameSeconds * 1.7 + Phase * 2.1)) + H.Heel);
 		const double Pitch = FMath::DegreesToRadians(Sea * Scale * 0.7 * FMath::Sin(GameSeconds * 0.63 * FMath::Sqrt(Scale) + Phase * 1.3)
 			+ FMath::Clamp(Speed * Speed * 0.004 * Scale, 0.0, 0.9));
 		const double Heave = Sea * Scale * 0.12 * FMath::Sin(GameSeconds * 0.8 + Phase * 0.7) - FMath::Clamp(Speed * 0.012, 0.0, 0.12);
@@ -739,15 +746,28 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 				{
 					if (const FVector* At = Info->Anchors.Find(FName(Name))) { Lamps->Add({ Body.Point(*At) + Origin, C, K, Size }); }
 				};
-				Lamp(TEXT("light_nav_l"), FLinearColor(1.0f, 0.10f, 0.06f), 7.0f, 0.7f);
-				Lamp(TEXT("light_nav_r"), FLinearColor(0.12f, 1.0f, 0.30f), 7.0f, 0.7f);
-				Lamp(TEXT("tail"), FLinearColor(1.0f, 1.0f, 1.0f), 6.0f, 0.6f);
-				const double Beat = FMath::Fmod(GameSeconds + double(A.Id % 7) * 0.13, 1.1);
-				if (Beat < 0.12) { Lamp(TEXT("beacon_top"), FLinearColor(1.0f, 0.08f, 0.04f), 14.0f, 0.9f); Lamp(TEXT("beacon_bottom"), FLinearColor(1.0f, 0.08f, 0.04f), 14.0f, 0.9f); }
-				if (A.Gear > 0.5 && A.AboveGround > 2.0 && A.AboveGround < 250.0)
+				// nav and tail lights whenever the engines run or it flies; the red beacons flash while the engines run (also
+				// at the stand before it leaves); white strobes double-flash in flight; landing lights below 300 m with the gear
+				// down and on the runway. Small and sharp: they must read at the default zoom without blooming into blobs.
+				const bool bRunning = A.Power > 0.02 || A.AboveGround > 1.0;
+				if (bRunning)
 				{
-					Lamp(TEXT("landing_l"), FLinearColor(1.0f, 0.97f, 0.9f), 30.0f, 1.4f);
-					Lamp(TEXT("landing_r"), FLinearColor(1.0f, 0.97f, 0.9f), 30.0f, 1.4f);
+					Lamp(TEXT("light_nav_l"), FLinearColor(1.0f, 0.10f, 0.06f), 6.0f, 0.55f);
+					Lamp(TEXT("light_nav_r"), FLinearColor(0.12f, 1.0f, 0.30f), 6.0f, 0.55f);
+					Lamp(TEXT("tail"), FLinearColor(1.0f, 1.0f, 1.0f), 5.0f, 0.5f);
+					Lamp(TEXT("light_tail"), FLinearColor(1.0f, 1.0f, 1.0f), 5.0f, 0.5f);
+					const double Beat = FMath::Fmod(GameSeconds + double(A.Id % 7) * 0.13, 1.1);
+					if (Beat < 0.12) { Lamp(TEXT("beacon_top"), FLinearColor(1.0f, 0.08f, 0.04f), 12.0f, 0.7f); Lamp(TEXT("beacon_bottom"), FLinearColor(1.0f, 0.08f, 0.04f), 12.0f, 0.7f); }
+				}
+				if (!A.bOnGround)
+				{
+					const double S = FMath::Fmod(GameSeconds + double(A.Id % 5) * 0.21, 1.3);
+					if (S < 0.05 || (S > 0.16 && S < 0.21)) { Lamp(TEXT("light_strobe_l"), FLinearColor(1.0f, 1.0f, 1.0f), 22.0f, 0.6f); Lamp(TEXT("light_strobe_r"), FLinearColor(1.0f, 1.0f, 1.0f), 22.0f, 0.6f); }
+				}
+				if ((!A.bOnGround && A.Gear > 0.5 && A.AboveGround < 300.0) || (A.bOnGround && (A.Phase == 4 || A.Phase == 10)))
+				{
+					Lamp(TEXT("landing_l"), FLinearColor(1.0f, 0.97f, 0.9f), 16.0f, 0.9f);
+					Lamp(TEXT("landing_r"), FLinearColor(1.0f, 0.97f, 0.9f), 16.0f, 0.9f);
 				}
 			}
 			bool bHasDisc = false;

@@ -90,18 +90,27 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 				// leads with its front) is raised to the contact wire, the others folded; a lone one is raised.
 				int32 Pantos = 0;
 				for (const FWbRailPartDef& Q : Def.Parts) { Pantos += Q.Kind == EWbRailPart::Pantograph ? 1 : 0; }
-				const bool bRaised = Pantos <= 1 || P.At.Y > 0.0;
+				// vehicles-engine (quality pass): solved both ways, raised and folded; which one shows is chosen per vehicle
+				// as it runs (the trailing one up: PoseVehicle), a lone one always up.
 				const double WireZ = FWbTune::Get().F(TEXT("rail.contact_wire_m"), 5.5f);
-				const double H = FMath::Max(bRaised ? WireZ - P.At.Z - P.PantoHeadTopDz : P.PantoRestH, 0.05);
 				const double D0 = P.PantoHeadDy, L1 = FMath::Max(P.PantoL1, 0.1), L2 = FMath::Max(P.PantoL2, 0.1);
-				const double Dist = FMath::Clamp(FMath::Sqrt(D0 * D0 + H * H), 0.01, L1 + L2 - 0.001);
-				const double Alpha = FMath::Atan2(H, D0);
-				const double Gamma = FMath::Acos(FMath::Clamp((L1 * L1 + Dist * Dist - L2 * L2) / (2.0 * L1 * Dist), -1.0, 1.0));
-				const double T1 = Alpha - Gamma;
-				const FVector Knee(0.0, L1 * FMath::Cos(T1), L1 * FMath::Sin(T1));
-				const double B = FMath::Atan2(H - Knee.Z, Knee.Y - D0);
+				double T1s[2], Bs[2], Hs[2];
+				FVector Knees[2];
+				for (int32 Up = 0; Up < 2; ++Up)
+				{
+					const double H = FMath::Max(Up ? WireZ - P.At.Z - P.PantoHeadTopDz : P.PantoRestH, 0.05);
+					const double Dist = FMath::Clamp(FMath::Sqrt(D0 * D0 + H * H), 0.01, L1 + L2 - 0.001);
+					const double Alpha = FMath::Atan2(H, D0);
+					const double Gamma = FMath::Acos(FMath::Clamp((L1 * L1 + Dist * Dist - L2 * L2) / (2.0 * L1 * Dist), -1.0, 1.0));
+					T1s[Up] = Alpha - Gamma;
+					Knees[Up] = FVector(0.0, L1 * FMath::Cos(T1s[Up]), L1 * FMath::Sin(T1s[Up]));
+					Bs[Up] = FMath::Atan2(H - Knees[Up].Z, Knees[Up].Y - D0);
+					Hs[Up] = H;
+				}
+				const int8 End = Pantos <= 1 ? 0 : (P.At.Y > 0.0 ? 1 : -1);   // 0: always up; else the end of the vehicle it stands at
 				Part.bFlip = P.bPantoFlip;
-				Part.AngleX = T1;
+				Part.PantoEnd = End;
+				Part.AngleX = T1s[1]; Part.AngleXDown = T1s[0];
 				Kind.Parts.Add(Part);
 				for (const FWbRailPartDef& C : P.Children)
 				{
@@ -110,8 +119,9 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 					Child.Kind = EWbRailPart::Pantograph;
 					Child.At = P.At;
 					Child.bFlip = P.bPantoFlip;
-					if (C.Kind == EWbRailPart::PantographUpper) { Child.Offset = Knee; Child.AngleX = -B; }
-					else { Child.Offset = FVector(0.0, D0, H); Child.AngleX = 0.0; }
+					Child.PantoEnd = End;
+					if (C.Kind == EWbRailPart::PantographUpper) { Child.Offset = Knees[1]; Child.AngleX = -Bs[1]; Child.OffsetDown = Knees[0]; Child.AngleXDown = -Bs[0]; }
+					else { Child.Offset = FVector(0.0, D0, Hs[1]); Child.OffsetDown = FVector(0.0, D0, Hs[0]); }
 					Kind.Parts.Add(Child);
 				}
 				continue;
@@ -376,7 +386,9 @@ void FWbTrainRender::PoseVehicle(const FKind& Kind, const wb::present::VehiclePo
 					// rail (the decades): from the hinge (turned half round for one that reaches the other way).
 					FWbRailFrame Hinge = Parent.Child(Part.At);
 					if (Part.bFlip) { Hinge = Hinge.AboutZ(UE_DOUBLE_PI); }
-					F = Hinge.Child(Part.Offset).AboutX(Part.AngleX);
+					// the trailing one is up: the vehicle's back (+Y) trails unless it runs reversed
+					const bool bUp = Part.PantoEnd == 0 || Part.PantoEnd == (Vp.reversed ? -1 : 1);
+					F = bUp ? Hinge.Child(Part.Offset).AboutX(Part.AngleX) : Hinge.Child(Part.OffsetDown).AboutX(Part.AngleXDown);
 					break;
 				}
 				default:

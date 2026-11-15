@@ -42,6 +42,7 @@ using namespace wb;
 namespace {
 
 bool g_quiet = false;
+std::string g_save_path; // --save <file>: the game as it stands at the end (the v0.4 smoke's saves)
 bool g_demand_report = false; // --demand: print what the overlay, the town and station windows would show at the end
 int g_destinations = -1; // --destinations 1, --anywhere 0, else the map's rule (docs/core/api.md 19)
 bool g_roads = false; // --roads (on in the decades game): the road company too (road_pilot.h)
@@ -1886,7 +1887,7 @@ struct Pilot {
             else return;
         }
         // A ship line once a year until there is one, where a maker and a taker share water.
-        if (g_until > 0 && ship_lines.empty() && w.cal.year >= 1910 && co.money >= 50000 + reserve && w.economy_month() % 12 == 5) {
+        if (g_until > 0 && ship_lines.empty() && w.cal.year >= 1910 && co.money >= 20000 + reserve && w.economy_month() % 12 == 5) {
             water_pilot::ShipLine sl;
             if (water_pilot::open_ship_line(w, sl, 2, true)) {
                 LineRec rec;
@@ -2347,7 +2348,11 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
         w.events.clear();
         p.monthly();
-        if (g_roads) roads.monthly(w, g_quiet);
+        if (g_roads) {
+            roads.monthly(w, g_quiet);
+            for (const road_pilot::RLine& rl : roads.lines) // core 1's road company: its month in the road column
+                if (const Line* line = w.lines.get(rl.line); line != nullptr) p.dec_road_income += line->last_month.income;
+        }
         const Company& co = w.companies[0];
         if (month >= 24) {
             for (LineRec& l : p.lines) {
@@ -2641,6 +2646,12 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
     }
     if (g_demand_report && g_print) demand_report(w);
+    if (!g_save_path.empty() && g_print) {
+        std::vector<u8> bytes;
+        w.save_snapshot(bytes);
+        if (!write_file(g_save_path.c_str(), bytes.data(), bytes.size())) OUT("cannot write %s\n", g_save_path.c_str());
+        else OUT("saved %zu bytes to %s\n", bytes.size(), g_save_path.c_str());
+    }
     if (!check) return out;
     // The targets (docs/core/api.md 16.1).
     int failures = 0;
@@ -2694,9 +2705,10 @@ int main(int argc, char** argv) {
         else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]), g_roads = true;
         else if (a == "--destinations") g_destinations = 1;
         else if (a == "--demand") g_demand_report = true;
+        else if (a == "--save" && i + 1 < argc) g_save_path = argv[++i];
         else if (a == "--anywhere") g_destinations = 0;
         else {
-            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--quiet] [--check]\n");
+            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--save file] [--quiet] [--check]\n");
             return 2;
         }
     }

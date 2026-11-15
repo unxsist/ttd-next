@@ -15,7 +15,7 @@ sys.path.append(HERE)
 import sk  # noqa: E402
 
 VESSELS = ["narrowboat", "barge", "packet", "motorbarge", "coaster", "ferry", "container", "cargo2040"]
-WATERWAYS = ["canal", "lock", "quay", "cranes", "boatyard"]
+WATERWAYS = ["canal", "lock", "quay", "cranes", "sts", "terminal", "boatyard"]
 
 
 def main():

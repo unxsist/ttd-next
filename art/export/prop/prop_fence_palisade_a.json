@@ -1,0 +1,59 @@
+{
+ "id": "prop_fence_palisade_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.05,
+   -0.05,
+   -0.3
+  ],
+  "max": [
+   4.05,
+   0.13,
+   2.52
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2364,
+ "materials": [
+  "m_iron"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 298908,
+ "problems": [],
+ "notes": "Steel palisade fence, an 8 m run along X. Origin on the ground at its middle.",
+ "wmask": {
+  "file": "prop_fence_palisade_a_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 49.1,
+  "coverage": 0.28,
+  "area_m2": 30.45,
+  "borrowed_faces": 0,
+  "seconds": 2.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.159,
+   0.388,
+   0.375,
+   0.752
+  ]
+ },
+ "age": 0.55,
+ "module": "terminal"
+}

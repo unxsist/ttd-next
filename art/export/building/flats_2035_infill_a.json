@@ -48,7 +48,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 43886488,
+ "bytes": 44068872,
  "problems": [],
  "notes": "People living here: 24. The Quiet, renewal of a single old plot: five-storey timber flats, a white concrete ground floor with a workshop behind big glass, larch above, deep planted balconies, a green roof under a solar glass pergola, bikes at the door. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -60,8 +60,8 @@
   "coverage": 0.678,
   "area_m2": 5410.21,
   "borrowed_faces": 9315,
-  "seconds": 13.7,
-  "device": "GPU",
+  "seconds": 16.3,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -74,7 +74,7 @@
   },
   "mean": [
    0.298,
-   0.026,
+   0.007,
    0.087,
    0.164
   ]

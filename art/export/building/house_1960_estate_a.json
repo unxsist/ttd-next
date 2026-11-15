@@ -51,7 +51,7 @@
    7.7701
   ]
  },
- "tris": 23204,
+ "tris": 23212,
  "materials": [
   "m_brick_buff",
   "m_ashlar_trim",
@@ -73,7 +73,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 48086652,
+ "bytes": 48269980,
  "problems": [],
  "notes": "People living here: 14. Concrete and Sodium: a council terrace of four in buff brick under a shallow concrete tile roof, big windows with coloured panels under the upper ones, flat canopies over the doors, open-plan front lawns with paths, sheds, fences and washing behind. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -82,11 +82,11 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 15.8,
-  "coverage": 0.569,
-  "area_m2": 2392.12,
+  "coverage": 0.57,
+  "area_m2": 2392.88,
   "borrowed_faces": 4365,
-  "seconds": 13.5,
-  "device": "GPU",
+  "seconds": 8.3,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -98,10 +98,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.338,
-   0.036,
+   0.339,
+   0.015,
    0.148,
-   0.31
+   0.308
   ]
  },
  "footprint_m": [

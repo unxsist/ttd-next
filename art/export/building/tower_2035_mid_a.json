@@ -151,7 +151,7 @@
    0.15
   ]
  },
- "tris": 42008,
+ "tris": 42016,
  "materials": [
   "m_stone_concrete_white",
   "m_timber_new",
@@ -173,7 +173,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 47561272,
+ "bytes": 47744728,
  "problems": [],
  "notes": "People living here: 180. The Quiet: the 16-storey timber mid-rise of the station quarter: white concrete ground floor, slab bands and corner piers, pale larch panels (greyed on the lower floors), deep planted balconies in the middle of each face, stepping back on two sides over the top four floors with planted terraces, a green roof under solar glass in a white frame, a lit ground floor with a cafe. Anchor: door. Anchors shrub_NN mark planters where the map should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces for a small tree. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -183,10 +183,10 @@
   "uv_index": 1,
   "px_per_m": 3.3,
   "coverage": 0.472,
-  "area_m2": 46562.11,
-  "borrowed_faces": 16714,
-  "seconds": 8.4,
-  "device": "GPU",
+  "area_m2": 46568.18,
+  "borrowed_faces": 16718,
+  "seconds": 9.4,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -199,7 +199,7 @@
   },
   "mean": [
    0.377,
-   0.013,
+   0.005,
    0.026,
    0.046
   ]
@@ -210,6 +210,9 @@
  ],
  "made_by": "art/blender/village",
  "suggested_age": 0.25,
+ "paint": {
+  "era": 4
+ },
  "height_m": 58.0,
  "era": 2035,
  "population": 180,

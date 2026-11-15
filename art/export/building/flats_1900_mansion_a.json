@@ -51,7 +51,7 @@
    0.0
   ]
  },
- "tris": 51239,
+ "tris": 51303,
  "materials": [
   "m_brick_red_deep",
   "m_ashlar_trim",
@@ -69,7 +69,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 37081192,
+ "bytes": 37102248,
  "problems": [
   "footprint: 32.44 x 14.90 m does not fit 4 x 2 tiles with 0.5 m margin (31.0 x 15.0 m)"
  ],
@@ -80,10 +80,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 8.4,
-  "coverage": 0.315,
-  "area_m2": 4710.59,
+  "coverage": 0.319,
+  "area_m2": 4766.49,
   "borrowed_faces": 12296,
-  "seconds": 22.9,
+  "seconds": 55.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -96,10 +96,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.376,
-   0.043,
-   0.198,
-   0.453
+   0.371,
+   0.042,
+   0.199,
+   0.462
   ]
  },
  "footprint_m": [

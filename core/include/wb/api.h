@@ -16,6 +16,7 @@
 #include "wb/command.h"
 #include "wb/content.h"
 #include "wb/map.h"
+#include "wb/present/air.h"
 #include "wb/present/pose.h"
 #include "wb/present/ship.h"
 #include "wb/world.h"
@@ -158,8 +159,17 @@ struct IndustryStatus {
         u32 transported_last_month = 0; // what stations took of it
         u32 received_last_month = 0;    // what was delivered to it
         u32 stock = 0;                  // processing: delivered, waiting to be used
+        i32 level = 0;                  // primary output: its level, units a month before the era curve (0: not an output)
+        i32 made_month = 0;             // ... what it makes a month now (the level by the era curve)
+        i32 share3 = -1;                // ... per mille of it carried over the last three months (-1: none made)
     };
     std::vector<PerCargo> cargo; // one per Content::cargo
+    // Its life (docs/core/api.md 15.7).
+    u8 state = 0;          // IndustryState: open, or closing
+    i32 closes_month = 0;  // closing: the economy month it goes
+    u8 last_change = 0;    // IndustryChange: why its level last moved
+    u8 why = 0;            // IndustryWhy: the one thing to say about it (why_industry gives the sentence) ...
+    i16 why_cargo = -1;    // ... and the cargo it is about
     std::vector<DestinationView> destinations; // where its freight goes (docs/core/api.md 19.3)
 };
 
@@ -218,6 +228,9 @@ struct Snapshot {
     // reserved path runs past and whose head has not yet passed. Every other signal on the map
     // (Tile::signals) shows stop.
     std::vector<PieceRef> clear_signals;
+    // Aircraft and airports (docs/core/api.md 21).
+    std::vector<present::AircraftView> aircraft;
+    std::vector<present::AirportView> airports;
     // Water (docs/core/api.md 22.5): every ship (those in shipyards too, not visible), every lock.
     std::vector<present::ShipView> ships;
     std::vector<present::LockView> locks;

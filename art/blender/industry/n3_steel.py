@@ -639,9 +639,9 @@ def blast_furnace(g, rng, cx, cy, tag, dust_dx):
     g.anchor(f"smoke_top_{tag}", (cx, cy, Z_DECK + 4.2))
 
 
-def cowper(g, rng, cx, cy, h=24.0, r=2.7):
+def cowper(g, rng, cx, cy, h=24.0, r=2.7, plate=None):
     """A hot-blast stove: a tall riveted cylinder on a stone plinth with a domed top, its valves and a ladder."""
-    plate = jit(PLATE, rng, 0.06)
+    plate = jit(plate or PLATE, rng, 0.06)
     g.lathe([(r + 0.25, -0.2), (r + 0.25, 0.7), (r, 0.7)], 20, "m_ashlar_trim", jit(ik.STONE_GREY, rng, 0.05), center=(cx, cy, 0.0), cap_ends=False)
     n = 6
     for k in range(n):
@@ -656,7 +656,7 @@ def cowper(g, rng, cx, cy, h=24.0, r=2.7):
     g.lathe(dome, 20, "m_plate_riveted", tuple(c * 0.7 for c in plate), center=(cx, cy, 0.0), cap_ends=False)
     pt.ladder(g, (cx + r + 0.38, cy - 0.6, 0.6), (cx + r + 0.14, cy - 0.6, h + 0.6), rng, w=0.42)
     for z in (h - 0.3, h * 0.5):
-        g.lathe([(r + 0.02, z), (r + 0.9, z), (r + 0.9, z + 0.06), (r + 0.02, z + 0.06)], 16, "m_iron", ik.SOOT, center=(cx, cy, 0.0), cap_ends=False, arc=(-60.0, 60.0))
+        g.lathe([(r + 0.02, z), (r + 0.9, z), (r + 0.9, z + 0.06), (r + 0.02, z + 0.06)], 16, "m_iron", ik.SOOT, center=(cx, cy, 0.0), cap_ends=False, arc=(-38.0, 38.0))
     g.box((cx - 0.5, cy - r - 0.6, 1.0), (cx + 0.5, cy - r + 0.2, 2.0), "m_iron", ik.SOOT)
 
 
@@ -1104,8 +1104,8 @@ ASSETS["industry_factory_1890_a"] = dict(
 # ================================================================ modern helpers
 
 CLAD_GREY = (0.82, 0.84, 0.86)
-CLAD_BLUE = srgb("#6E8296")
-CLAD_GREEN = srgb("#7E8C7A")
+CLAD_BLUE = (0.72, 0.82, 0.95)       # tints on m_clad_profiled multiply a levelled grey photograph: keep them near 1, the hue only
+CLAD_GREEN = (0.74, 0.82, 0.72)
 CLAD_CREAM = srgb("#C8C2AE")
 
 
@@ -1332,68 +1332,266 @@ def quarry(g, rng, x0, x1, y0, y1, levels, P=None):
     return lambda x, y: float(terr(np.array([[x]]), np.array([[y]]))[0, 0]) + 0.08
 
 
-def excavator(g, rng, x, y, z, rz, col=None):
-    """An electric rope shovel of the 1970s on crawlers: the lower works and tracks, the machinery house with its cab, the
-    boom, dipper stick and dipper, the hoist ropes."""
-    col = col or jit(srgb("#8C7840"), rng, 0.05)          # a mustard yellow gone brown with ore dust and years
-    g.push(vg.translate(x, y, z) @ vg.rot_z(rz))
-    for sy in (-1.6, 1.6):
-        g.box((-2.8, sy - 0.65, 0.0), (2.8, sy + 0.65, 1.1), "m_iron", jit(srgb("#2C2A28"), rng, 0.05))
-        for sx in (-2.8, 2.8):
-            g.push(vg.frame((sx, sy, 0.55), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
-            g.lathe([(0.0, -0.66), (0.55, -0.66), (0.55, 0.66), (0.0, 0.66)], 10, "m_iron", jit(srgb("#2C2A28"), rng, 0.05))
+# ---------------------------------------------------------------- heavy plant (shared by the 1970 mine and steelworks)
+
+PLANT_YELLOW = srgb("#B3A066")       # plant yellow, faded by twenty summers to a chalky ochre
+MUD = srgb("#6A5040")                 # the mud of the pit, a red-brown
+
+
+def dirty(col, k):
+    """A tint dulled toward the pit's mud by k (0 clean .. 1 all mud)."""
+    return tuple(c * (1 - k) + m * k for c, m in zip(col, MUD))
+
+
+def cbox(g, lo, hi, slot, col, ch=0.15, bottom=True):
+    """A box with its vertical edges chamfered (cab and machinery-house corners rounded off by the press brake)."""
+    x0, y0, z0 = lo
+    x1, y1, z1 = hi
+    ch = min(ch, (x1 - x0) / 3, (y1 - y0) / 3)
+    out = [(x0 + ch, y0), (x1 - ch, y0), (x1, y0 + ch), (x1, y1 - ch), (x1 - ch, y1), (x0 + ch, y1), (x0, y1 - ch), (x0, y0 + ch)]
+    g.prism(out, z0, z1, slot, col, cap_bottom=bottom)
+
+
+def chips(g, rng, a, u, v, n, col_bg):
+    """Paint chips and rust spots on a panel: small quads a hair proud of the plane a + s u + t v (s, t in 0..1)."""
+    a, u, v = (np.asarray(p, float) for p in (a, u, v))
+    nrm = np.cross(u, v)
+    nrm = nrm / np.linalg.norm(nrm) * 0.004
+    for _ in range(n):
+        s, t = rng.uniform(0.05, 0.9), rng.uniform(0.05, 0.9)
+        w, h = rng.uniform(0.04, 0.16), rng.uniform(0.03, 0.12)
+        p = a + u * s + v * t + nrm
+        du, dv = u / np.linalg.norm(u) * w, v / np.linalg.norm(v) * h
+        c = jit(rng.choice([srgb("#5A3E2E"), srgb("#3A3632"), srgb("#7A5A3A")]), rng, 0.1)
+        g.add([p, p + du, p + du + dv, p + dv], [(0, 1, 2, 3)], "m_matte", c)
+
+
+def tyre(g, rng, at, r=0.95, w=0.62, axis="y", lugs=16, mud=0.5):
+    """An earthmover tyre: a lathed carcass with shoulders and a tread band, chevron lugs round it, a steel wheel rim,
+    caked mud on the lower part."""
+    fr = vg.frame(at, (1, 0, 0), (0, 0, 1), (0, 1, 0)) if axis == "y" else vg.frame(at, (0, 1, 0), (0, 0, 1), (1, 0, 0))
+    g.push(fr)
+    rub = (0.05, 0.048, 0.046)
+    g.lathe([(r * 0.55, -w / 2), (r * 0.82, -w / 2 - 0.03), (r - 0.07, -w / 2 + 0.02), (r - 0.04, -w / 2 + 0.08), (r - 0.04, w / 2 - 0.08), (r - 0.07, w / 2 - 0.02),
+             (r * 0.82, w / 2 + 0.03), (r * 0.55, w / 2)], 20, "m_matte", rub, cap_ends=False)
+    g.lathe([(0.0, -w / 2 + 0.02), (r * 0.55, -w / 2 + 0.02)], 14, "m_iron", jit(srgb("#4A4844"), rng, 0.05), cap_ends=False)
+    g.lathe([(0.0, w / 2 - 0.02), (r * 0.55, w / 2 - 0.02)][::-1], 14, "m_iron", jit(srgb("#4A4844"), rng, 0.05), cap_ends=False)
+    g.lathe([(0.0, w / 2 + 0.06), (0.22, w / 2 + 0.06), (0.22, w / 2 - 0.02)], 10, "m_iron", ik.SOOT, cap_ends=False)
+    for k in range(lugs):
+        a = 2 * math.pi * k / lugs
+        for side in (-1, 1):
+            g.push(vg.frame((0, 0, 0), (math.cos(a), math.sin(a), 0), (-math.sin(a), math.cos(a), 0)))
+            g.box((r - 0.05, -0.06 + side * 0.05, side * 0.05 if side > 0 else -w / 2 + 0.04), (r + 0.045, 0.06 + side * 0.05, w / 2 - 0.04 if side > 0 else -0.05),
+                  "m_matte", rub)
             g.pop()
-    g.lathe([(0.0, 1.1), (2.0, 1.1), (2.0, 1.5), (0.0, 1.5)], 16, "m_iron", ik.SOOT)
-    g.box((-3.2, -2.2, 1.5), (2.2, 2.2, 4.6), "m_paint", col, bevel=True)
-    g.box((-3.4, -2.3, 4.6), (2.4, 2.3, 4.75), "m_paint", tuple(c * 0.8 for c in col))
-    g.box((1.4, -2.2, 4.75), (2.2, -0.6, 6.4), "m_paint", col, bevel=True)
-    g.box((2.21, -2.1, 5.3), (2.23, -0.7, 6.2), "glass_window", (1, 1, 1))
-    g.box((-3.2, -2.2, 1.5), (-3.25, 2.2, 3.0), "m_iron", ik.SOOT)
-    for k in range(4):
-        g.box((-3.0 + k * 0.8, 2.21, 2.6), (-2.6 + k * 0.8, 2.23, 4.2), "m_alu", tk.ALU_DARK)
-    # boom, A-frame, stick, dipper
-    bt = np.array([2.0, 0.0, 2.0])
-    btop = np.array([11.0, 0.0, 10.5])
-    g.beam(bt, btop, 0.62, 0.85, "m_paint", col, up=(0, 1, 0), taper=0.7)
-    g.beam((-1.6, -1.2, 4.75), (0.6, 0.0, 9.0), 0.35, 0.35, "m_paint", col, up=(0, 0, 1))
-    g.beam((-1.6, 1.2, 4.75), (0.6, 0.0, 9.0), 0.35, 0.35, "m_paint", col, up=(0, 0, 1))
-    ik.rope(g, [(0.6, 0.0, 9.0), btop + (0, 0, 0.2)], r=0.05)
-    ik.rope(g, [(-2.8, 0.0, 4.75), (0.6, 0.0, 9.0)], r=0.05)
-    sp = np.array([6.0, 0.0, 6.0])
-    se = np.array([10.4, 0.0, 2.2])
-    g.beam(sp - (se - sp) * 0.35, se, 0.42, 0.5, "m_paint", tuple(c * 0.9 for c in col), up=(0, 1, 0))
-    g.push(vg.translate(*se) @ vg.frame((0, 0, 0), (0.8, 0, -0.6), (0, 1, 0)))
-    g.box((-0.6, -1.2, -0.2), (1.8, 1.2, 1.9), "m_iron", jit(srgb("#3A3530"), rng, 0.06), skip=("z1",))
-    for k in range(5):
-        g.box((1.8, -1.0 + k * 0.5, -0.3), (2.15, -0.85 + k * 0.5, -0.05), "m_iron", ik.SOOT)
-    ik.load(g, -0.5, 1.7, -1.1, 1.1, 1.6, 0.4, "m_ore_iron", (0.9, 0.9, 0.9), seed=rng.randrange(999), n=5)
     g.pop()
-    ik.rope(g, [btop + (0, 0, 0.2), se + (0.3, 0, 1.8)], r=0.045)
+    if mud > 0:
+        # caked mud on the tyre's lower half, outer face
+        for _ in range(int(6 * mud)):
+            a = rng.uniform(math.pi * 1.1, math.pi * 1.9)
+            p = np.asarray(at, float) + np.array([math.cos(a) * r * 0.8, 0.0, math.sin(a) * r * 0.8])
+            n = (0, 1, 0) if axis == "y" else (1, 0, 0)
+            sz = rng.uniform(0.12, 0.3)
+            g.blob(tuple(p + np.array(n) * (w / 2 + 0.02) * (1 if rng.random() < 0.5 else -1)), (sz, sz * 0.5 if axis == "x" else sz, sz * 0.6), "m_matte",
+                   jit(MUD, rng, 0.1), seed=rng.randrange(9999), detail=0, lump=0.3)
+
+
+def crawler(g, rng, y, L=6.2, W=1.25, H=1.3, col=None):
+    """A crawler track along X at side y: the side frame, the track belt in shoes with grousers running round the drive
+    tumbler and the idler, the bottom rollers, mud packed in."""
+    col = col or PLANT_YELLOW
+    R = H / 2
+    xa, xb = -L / 2 + R, L / 2 - R
+    path = []
+    for t in np.linspace(0, 1, 9):
+        path.append((xa + (xb - xa) * t, -R))
+    for a in np.linspace(-math.pi / 2, math.pi / 2, 9)[1:]:
+        path.append((xb + R * math.cos(a), R * math.sin(a)))
+    for t in np.linspace(1, 0, 9)[1:]:
+        path.append((xa + (xb - xa) * t, R))
+    for a in np.linspace(math.pi / 2, 3 * math.pi / 2, 9)[1:]:
+        path.append((xa + R * math.cos(a), R * math.sin(a)))
+    pts3 = [(px, y, pz + R + 0.02) for (px, pz) in path]
+    shoe = jit(srgb("#3A3632"), rng, 0.05)
+    g.sweep([(-W / 2, -0.06), (W / 2, -0.06), (W / 2, 0.06), (-W / 2, 0.06)], pts3 + [pts3[0]], "m_iron", shoe, up=(0, 1, 0), caps=False)
+    # grousers: one bar per shoe across the belt
+    per = 0.4
+    tot = 2 * (xb - xa) + 2 * math.pi * R
+    n = int(tot / per)
+    for i in range(n):
+        s_ = i * tot / n
+        if s_ < xb - xa:
+            px, pz, nx, nz = xa + s_, -R, 0.0, -1.0
+        elif s_ < xb - xa + math.pi * R:
+            a = -math.pi / 2 + (s_ - (xb - xa)) / R
+            px, pz, nx, nz = xb + R * math.cos(a), R * math.sin(a), math.cos(a), math.sin(a)
+        elif s_ < 2 * (xb - xa) + math.pi * R:
+            px, pz, nx, nz = xb - (s_ - (xb - xa) - math.pi * R), R, 0.0, 1.0
+        else:
+            a = math.pi / 2 + (s_ - 2 * (xb - xa) - math.pi * R) / R
+            px, pz, nx, nz = xa + R * math.cos(a), R * math.sin(a), math.cos(a), math.sin(a)
+        c = (px + nx * 0.08, y, pz + nz * 0.08 + R + 0.02)
+        g.push(vg.frame(c, (nz, 0, -nx), (0, 1, 0), (nx, 0, nz)))
+        g.box((-0.035, -W / 2, -0.03), (0.035, W / 2, 0.06), "m_iron", jit(shoe, rng, 0.08), skip=("z0",))
+        g.pop()
+    # the side frame inside the loop, rollers, tumbler and idler
+    g.box((xa, y - W / 2 + 0.08, 0.32), (xb, y + W / 2 - 0.08, H - 0.12), "m_paint", dirty(col, 0.55))
+    for k in range(5):
+        rx = xa + 0.3 + k * (xb - xa - 0.6) / 4
+        g.push(vg.frame((rx, y, 0.3), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
+        g.lathe([(0.0, -W / 2 + 0.1), (0.18, -W / 2 + 0.1), (0.18, W / 2 - 0.1), (0.0, W / 2 - 0.1)], 10, "m_iron", ik.SOOT)
+        g.pop()
+    for (ex, teeth) in ((xa, True), (xb, False)):
+        g.push(vg.frame((ex, y, R + 0.02), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
+        g.lathe([(0.0, -W / 2 - 0.06), (R - 0.12, -W / 2 - 0.06), (R - 0.12, -W / 2 + 0.02), (R - 0.12, W / 2 - 0.02), (R - 0.12, W / 2 + 0.06), (0.0, W / 2 + 0.06)], 14,
+                "m_iron", dirty(col, 0.6) if not teeth else ik.SOOT)
+        g.pop()
+    for _ in range(5):
+        mx = rng.uniform(xa, xb)
+        g.blob((mx, y + rng.choice((-1, 1)) * (W / 2 + 0.03), rng.uniform(0.15, 0.5)), (rng.uniform(0.2, 0.45), 0.08, rng.uniform(0.1, 0.25)), "m_matte",
+               jit(MUD, rng, 0.1), seed=rng.randrange(9999), detail=0, lump=0.3)
+
+
+def excavator(g, rng, x, y, z, rz, col=None, scale=1.0, raised=False):
+    """An electric rope shovel of the 1970s: crawlers with shoes and grousers, the carbody and swing circle, the machinery
+    house with its rounded corners, louvres and handrails, a counterweight at the back, the operator's cab at the front left,
+    the A-frame, a box boom with stiffeners and its point sheaves, the suspension ropes, the twin dipper handle through the
+    shipper shaft, the dipper with its teeth and door, the hoist ropes. Paint faded to chalky ochre, chipped, mud low down."""
+    col = col or jit(PLANT_YELLOW, rng, 0.03)
+    g.push(vg.translate(x, y, z) @ vg.rot_z(rz) @ np.diag([scale, scale, scale, 1.0]))
+    for sy in (-1.75, 1.75):
+        crawler(g, rng, sy, col=col)
+    cbox(g, (-1.9, -1.2, 0.5), (1.9, 1.2, 1.35), "m_paint", dirty(col, 0.5), ch=0.5)
+    g.lathe([(0.0, 1.35), (2.15, 1.35), (2.15, 1.55), (0.0, 1.55)], 24, "m_iron", ik.SOOT)
+    g.box((-3.8, -2.35, 1.55), (2.7, 2.35, 1.85), "m_iron", jit(srgb("#3E3A36"), rng, 0.05))
+    # the machinery house and its counterweight, louvres down both sides, a crowned roof with a handrail
+    hc = jit(col, rng, 0.03)
+    cbox(g, (-3.5, -2.2, 1.85), (1.6, 2.2, 4.75), "m_paint", hc, ch=0.4)
+    g.box((-4.05, -2.25, 1.75), (-3.45, 2.25, 3.7), "m_paint", dirty(hc, 0.35), skip=("z0",))
+    for sy in (-1, 1):
+        yy = sy * 2.2
+        for k in range(3):
+            xa = -2.9 + k * 1.3
+            for zz in np.arange(2.7, 3.9, 0.16):
+                g.beam((xa, yy + sy * 0.02, zz), (xa + 0.9, yy + sy * 0.02, zz), 0.12, 0.02, "m_alu", tk.ALU_DARK, up=(0, -sy * 0.7, 0.7))
+            g.add([(xa, yy - sy * 0.002, 2.6), (xa + 0.9, yy - sy * 0.002, 2.6), (xa + 0.9, yy - sy * 0.002, 4.0), (xa, yy - sy * 0.002, 4.0)][::sy], [(0, 1, 2, 3)],
+                  "nosnow_interior", (0.03, 0.03, 0.03))
+        chips(g, rng, (-3.3, yy + sy * 0.005, 1.9), (4.6, 0, 0), (0, 0, 0.6), 10, hc)
+    g.box((-3.4, -2.1, 4.75), (1.5, 2.1, 4.85), "m_paint", dirty(hc, 0.2))
+    railing(g, [(-3.4, -2.1), (1.5, -2.1), (1.5, 2.1), (-3.4, 2.1), (-3.4, -2.1)], 4.85, rng, jit(srgb("#3A3632"), rng, 0.05), h=0.95, post_every=1.2)
+    steel_stair(g, (-0.6, 2.95, 1.6), (-3.0, 2.95, 4.85), rng, jit(srgb("#3A3632"), rng, 0.05), w=0.7)
+    # the cab: rounded corners, windows on three sides, a sun visor, the door
+    cc = jit(col, rng, 0.03)
+    cbox(g, (1.6, -2.35, 1.85), (3.0, -0.95, 4.35), "m_paint", cc, ch=0.28)
+    g.box((1.55, -2.45, 4.35), (3.15, -0.85, 4.48), "m_paint", dirty(cc, 0.2))
+    g.add([(3.002, -2.15, 3.0), (3.002, -1.15, 3.0), (3.002, -1.15, 4.15), (3.002, -2.15, 4.15)], [(0, 1, 2, 3)], "glass_window", (1, 1, 1))
+    g.add([(1.9, -2.352, 3.0), (2.65, -2.352, 3.0), (2.65, -2.352, 4.15), (1.9, -2.352, 4.15)][::-1], [(0, 1, 2, 3)], "glass_window", (1, 1, 1))
+    g.box((3.0, -2.3, 4.2), (3.35, -1.0, 4.26), "m_paint", dirty(cc, 0.3))
+    # the A-frame
+    apex = np.array([-0.5, 0.0, 10.4])
+    for sy in (-1, 1):
+        g.beam((-1.3, sy * 1.6, 4.85), apex + (0, sy * 0.4, 0), 0.32, 0.4, "m_paint", hc, up=(1, 0, 0))
+        g.beam((-3.3, sy * 1.5, 4.85), apex + (0, sy * 0.4, 0), 0.28, 0.34, "m_paint", hc, up=(1, 0, 0))
+    g.push(vg.frame(apex + (0, 0, 0.1), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
+    g.lathe([(0.0, -0.55), (0.45, -0.55), (0.45, 0.55), (0.0, 0.55)], 12, "m_iron", ik.SOOT)
+    g.pop()
+    # the boom: a tapering box with stiffener bands, its foot pin, the point sheaves
+    foot = np.array([2.3, 0.0, 2.1])
+    point = np.array([11.4, 0.0, 11.2])
+    g.beam(foot, point, 0.78, 1.0, "m_paint", hc, up=(-0.7, 0, 0.7), taper=0.62)
+    t = (point - foot) / np.linalg.norm(point - foot)
+    for f in np.linspace(0.12, 0.88, 7):
+        p = foot + (point - foot) * f
+        wf = 1.0 - 0.38 * f
+        g.beam(p - t * 0.05, p + t * 0.05, 0.84 * wf, 1.06 * wf, "m_paint", dirty(hc, 0.15), up=(-0.7, 0, 0.7))
+    chips(g, rng, foot + (0, -0.4, 0.3), point - foot, (0, 0, 0.4), 8, hc)
+    for sy in (-0.32, 0.32):
+        g.push(vg.frame(point + (0.1, sy, 0.2), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
+        g.lathe([(0.0, -0.12), (0.62, -0.12), (0.62, 0.12), (0.0, 0.12)], 16, "m_iron", ik.SOOT)
+        g.pop()
+    for sy in (-0.35, 0.35):
+        ik.rope(g, [apex + (0, sy, 0.1), point + (-0.4, sy, 0.7)], r=0.04)
+    # the shipper shaft saddle, the twin dipper handle, the dipper
+    sad = foot + (point - foot) * 0.42
+    g.box((sad[0] - 0.55, -0.75, sad[2] - 0.4), (sad[0] + 0.55, 0.75, sad[2] + 0.5), "m_paint", dirty(hc, 0.25))
+    hb = sad + np.array([-1.6, 0, 0.9])
+    he = np.array([7.6, 0.0, 7.0]) if raised else np.array([10.4, 0.0, 3.2])
+    for sy in (-0.48, 0.48):
+        g.beam(hb + (0, sy, 0), he + (0, sy, 0), 0.32, 0.42, "m_paint", dirty(hc, 0.2), up=(0, 1, 0))
+    d = (he - hb) / np.linalg.norm(he - hb)
+    g.push(vg.frame(he, (d[0], 0, d[2]), (0, 1, 0), (-d[2], 0, d[0])))
+    dc = jit((0.78, 0.76, 0.74), rng, 0.05)
+    g.hexa([(-0.6, -1.05, -1.2), (1.6, -1.15, -1.0), (1.6, 1.15, -1.0), (-0.6, 1.05, -1.2), (-0.6, -1.0, 0.9), (1.9, -1.1, 0.9), (1.9, 1.1, 0.9), (-0.6, 1.0, 0.9)],
+           "m_plate_riveted", dc)
+    for k in range(5):
+        yy = -0.9 + k * 0.45
+        g.hexa([(1.85, yy - 0.12, -1.0), (2.35, yy - 0.06, -0.95), (2.35, yy + 0.06, -0.95), (1.85, yy + 0.12, -1.0),
+                (1.85, yy - 0.12, -0.75), (2.35, yy - 0.06, -0.88), (2.35, yy + 0.06, -0.88), (1.85, yy + 0.12, -0.75)], "m_iron", jit(srgb("#5A5650"), rng, 0.05))
+    ik.load(g, -0.5, 1.7, -0.95, 0.95, 0.85, 0.35, "m_ore_iron", (0.9, 0.9, 0.9), seed=rng.randrange(999), n=5)
+    g.pop()
+    for sy in (-0.3, 0.3):
+        ik.rope(g, [point + (0.6, sy, 0.0), he + np.array([1.2, sy, 1.4])], r=0.045)
     g.pop()
 
 
 def dump_truck(g, rng, x, y, z, rz, load=True):
-    """A rigid dump truck of the 1970s: cab offset to one side, a ribbed body over it, four big tyres."""
-    col = jit(srgb("#8E7C46"), rng, 0.05)
+    """A rigid haul truck of the 1970s (about 35 t): the cab on the left deck over the front axle with its windows, the
+    radiator grille and the deck's handrail and ladder, a shaped dump body with ribs and a canopy over the cab, the hoist
+    rams, lugged tyres (duals at the back), faded yellow, mud up the lower third."""
+    col = jit(PLANT_YELLOW, rng, 0.04)
     g.push(vg.translate(x, y, z) @ vg.rot_z(rz))
-    for sx in (-2.0, 1.9):
-        for sy in (-1.45, 1.45):
-            g.push(vg.frame((sx, sy, 0.95), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
-            g.lathe([(0.0, -0.4), (0.62, -0.4), (0.95, -0.3), (0.95, 0.3), (0.62, 0.4), (0.0, 0.4)], 14, "m_matte", (0.06, 0.06, 0.06))
-            g.pop()
-    g.box((-3.0, -1.0, 0.9), (2.9, 1.0, 1.6), "m_iron", jit(srgb("#2C2A28"), rng, 0.05))
-    g.box((2.0, -1.6, 1.6), (3.2, 0.0, 3.6), "m_paint", col, bevel=True)
-    g.box((3.21, -1.5, 2.6), (3.23, -0.1, 3.4), "glass_window", (1, 1, 1))
-    g.box((-3.4, -1.75, 1.8), (2.0, 1.75, 2.0), "m_paint", col)
+    fa, ra = 2.05, -1.75
+    for sy in (-1.42, 1.42):
+        tyre(g, rng, (fa, sy, 0.95), axis="y")
+    for sy in (-1.12, -1.82, 1.12, 1.82):
+        tyre(g, rng, (ra, sy, 0.95), axis="y", mud=0.4)
+    low = dirty(col, 0.6)
+    for sy in (-0.5, 0.5):
+        g.box((-3.0, sy - 0.12, 0.75), (3.1, sy + 0.12, 1.3), "m_iron", dirty(srgb("#3A3632"), 0.4))
+    g.box((ra - 0.25, -1.4, 0.75), (ra + 0.25, 1.4, 1.15), "m_iron", ik.SOOT)
+    g.box((3.35, -1.9, 0.65), (3.7, 1.9, 1.0), "m_paint", dirty(col, 0.5))
+    g.box((3.0, -0.95, 0.95), (3.36, 0.95, 2.2), "m_paint", dirty(col, 0.3))
+    for zz in np.arange(1.05, 2.15, 0.13):
+        g.beam((3.37, -0.85, zz), (3.37, 0.85, zz), 0.05, 0.1, "m_iron", ik.SOOT, up=(0.7, 0, 0.7))
+    g.box((0.9, -0.95, 1.3), (3.0, 0.95, 2.3), "m_paint", col)
+    g.box((1.85, -2.0, 2.2), (3.55, 2.0, 2.32), "m_iron", jit(srgb("#3E3A36"), rng, 0.05))
+    railing(g, [(3.55, -2.0), (3.55, 2.0)], 2.32, rng, jit(srgb("#3A3632"), rng, 0.05), h=0.9, post_every=1.0)
+    pt.ladder(g, (3.62, -1.55, 0.62), (3.5, -1.55, 2.25), rng, w=0.42)
+    cc = jit(col, rng, 0.03)
+    cbox(g, (1.0, -1.98, 2.32), (2.75, -0.5, 4.2), "m_paint", cc, ch=0.18)
+    g.box((0.95, -2.03, 4.2), (2.8, -0.45, 4.3), "m_paint", dirty(cc, 0.2))
+    g.add([(2.752, -1.85, 3.2), (2.752, -0.65, 3.2), (2.752, -0.65, 4.05), (2.752, -1.85, 4.05)], [(0, 1, 2, 3)], "glass_window", (1, 1, 1))
+    g.add([(1.25, -1.982, 3.2), (2.5, -1.982, 3.2), (2.5, -1.982, 4.05), (1.25, -1.982, 4.05)][::-1], [(0, 1, 2, 3)], "glass_window", (1, 1, 1))
+    g.add([(1.25, -0.498, 3.2), (2.5, -0.498, 3.2), (2.5, -0.498, 4.05), (1.25, -0.498, 4.05)], [(0, 1, 2, 3)], "glass_window", (1, 1, 1))
+    g.beam((2.6, -2.0, 3.9), (2.9, -2.45, 3.9), 0.04, 0.04, "m_iron", ik.SOOT, up=Z)
+    g.box((2.85, -2.5, 3.6), (2.9, -2.4, 3.95), "m_matte", (0.05, 0.05, 0.05))
+    # the dump body: a floor rising to the tail, flared sides with ribs and a top rail, a front wall and the canopy over the cab
+    bc = jit(col, rng, 0.03)
+    zf = 2.05
+    fl = [(0.85, zf), (-3.0, zf), (-4.0, zf + 0.75)]
+    for (a_, b_) in zip(fl[:-1], fl[1:]):
+        g.add([(a_[0], -1.75, a_[1]), (b_[0], -1.75, b_[1]), (b_[0], 1.75, b_[1]), (a_[0], 1.75, a_[1])][::-1], [(0, 1, 2, 3)], "m_paint", dirty(bc, 0.3))
     for sy in (-1, 1):
-        g.box((-3.4, sy * 1.75 - 0.08 * (sy < 0), 2.0), (2.0, sy * 1.75 + 0.08 * (sy > 0), 3.2), "m_paint", col)
-    g.box((-3.5, -1.75, 2.0), (-3.4, 1.75, 2.9), "m_paint", col)
-    g.box((1.9, -1.75, 2.0), (2.0, 1.75, 4.0), "m_paint", col)
-    for xr in np.linspace(-3.0, 1.5, 5):
-        for sy in (-1, 1):
-            g.box((xr - 0.07, sy * 1.84 - 0.06, 2.0), (xr + 0.07, sy * 1.84 + 0.06, 3.15), "m_paint", tuple(c * 0.85 for c in col))
+        q = [(0.85, sy * 1.75, zf), (-4.0, sy * 1.75, zf + 0.75), (-4.0, sy * 1.98, 3.55), (1.05, sy * 1.98, 3.75)]
+        g.add(q if sy > 0 else q[::-1], [(0, 1, 2, 3)], "m_paint", bc)
+        g.add(q[::-1] if sy > 0 else q, [(0, 1, 2, 3)], "m_paint", dirty(bc, 0.4))
+        for xr in np.linspace(-3.5, 0.5, 5):
+            zt = 3.55 + (xr + 4.0) / 5.05 * 0.2
+            zb = zf + max(0.0, (-3.0 - xr)) * 0.75
+            g.box((xr - 0.07, sy * 1.98 - 0.05 + (0.05 if sy < 0 else 0), zb), (xr + 0.07, sy * 1.98 + (0.05 if sy > 0 else 0), zt), "m_paint", dirty(bc, 0.15))
+        g.beam((-4.05, sy * 2.0, 3.55), (1.1, sy * 2.0, 3.76), 0.14, 0.14, "m_paint", dirty(bc, 0.1), up=Z)
+        chips(g, rng, (-3.8, sy * 1.99 + sy * 0.003, 2.4), (4.4, 0, 0.15), (0, 0, 1.0), 9, bc)
+        for _ in range(6):
+            mx = rng.uniform(-3.6, 0.6)
+            g.blob((mx, sy * 2.0, zf + 0.2), (rng.uniform(0.2, 0.5), 0.06, rng.uniform(0.1, 0.3)), "m_matte", jit(MUD, rng, 0.1), seed=rng.randrange(9999), detail=0,
+                   lump=0.3)
+    g.add([(0.85, -1.75, zf), (0.85, 1.75, zf), (1.05, 1.98, 3.75), (1.05, -1.98, 3.75)], [(0, 1, 2, 3)], "m_paint", bc)
+    g.add([(1.05, -1.98, 3.75), (1.05, 1.98, 3.75), (1.05, 1.98, 4.55), (1.05, -1.98, 4.55)], [(0, 1, 2, 3)], "m_paint", bc)
+    g.box((1.05, -2.02, 4.45), (3.05, 2.02, 4.6), "m_paint", dirty(bc, 0.15))
+    for sy in (-0.7, 0.7):
+        ik.pipe(g, [(0.4, sy, 1.3), (0.6, sy, zf - 0.05)], 0.11, col=tk.ALU, slot="m_alu", segs=6)
     if load:
-        ik.load(g, -3.3, 1.85, -1.65, 1.65, 2.9, 0.7, "m_ore_iron", (0.9, 0.9, 0.9), seed=rng.randrange(999), n=6)
+        ik.load(g, -3.6, 0.75, -1.7, 1.7, zf + 0.9, 0.85, "m_ore_iron", (0.9, 0.9, 0.9), seed=rng.randrange(999), n=6)
     g.pop()
 
 
@@ -1426,35 +1624,37 @@ def build_ironmine_modern(seed=1970):
             sz = rng.uniform(0.18, 0.4)
             g.blob((x, y, hq(x, y) + sz * 0.4), (sz, sz * 0.8, sz * 0.6), "m_ore_iron", jit((0.8, 0.72, 0.7), rng, 0.1), seed=rng.randrange(9999), detail=0, lump=0.35)
     # the shovel at the foot of the bottom face, loading a truck
-    excavator(g, rng, -4.6, -1.0, hq(-4.6, -1.0) - 0.05, 75.0)
-    dump_truck(g, rng, 0.4, -4.4, pad.height(0.4, -4.4) - 0.02, 30.0, load=True)
+    # a mid-size shovel at the foot of the face, swung round with a full dipper over the crusher hopper; a loaded truck
+    # pulling away toward the bunker
+    excavator(g, rng, -4.0, -2.4, hq(-4.0, -2.4) - 0.05, 0.0, scale=0.8, raised=True)
+    dump_truck(g, rng, 0.0, -6.6, pad.height(0.0, -6.6) - 0.02, 0.0, load=True)
     # the crusher hopper on the floor and the clad conveyor up to the loading bunker over the road at the front right
     hx, hy = 4.2, -1.8
     zf = pad.height(hx, hy) - 0.05
     g.box((hx - 1.6, hy - 1.6, zf), (hx + 1.6, hy + 1.6, zf + 2.6), "m_stone_concrete", (0.78, 0.74, 0.7))
     g.hexa([(hx - 1.5, hy - 1.5, zf + 2.6), (hx + 1.5, hy - 1.5, zf + 2.6), (hx + 1.5, hy + 1.5, zf + 2.6), (hx - 1.5, hy + 1.5, zf + 2.6),
             (hx - 2.2, hy - 2.2, zf + 4.2), (hx + 2.2, hy - 2.2, zf + 4.2), (hx + 2.2, hy + 2.2, zf + 4.2), (hx - 2.2, hy + 2.2, zf + 4.2)], "m_plate_riveted",
-           jit(srgb("#5A5048"), rng, 0.05), skip=("z1",))
+           jit((0.86, 0.82, 0.78), rng, 0.05), skip=("z1",))
     ik.heap(g, hx, hy, 1.9, 1.9, 0.6, "m_ore_iron", (0.9, 0.9, 0.9), seed=81, base=zf + 3.6, rings=4, segs=14, rough=0.3, sink=0.02, skirt=1.0)
-    steel_stair(g, (hx - 2.4, hy + 1.0, zf), (hx - 2.4, hy - 1.6, zf + 4.2), rng, jit(srgb("#C8A23A"), rng, 0.06))
+    steel_stair(g, (hx - 2.4, hy + 1.0, zf), (hx - 2.4, hy - 1.6, zf + 4.2), rng, jit(srgb("#3A3632"), rng, 0.05))
     bx, by = 6.8, -7.6
     a = np.array([hx + 0.6, hy - 1.0, zf + 1.4])
     b = np.array([bx - 1.0, by + 2.6, 10.0])
     conveyor(g, rng, a, b, jit(srgb("#4A4A48"), rng, 0.04), ground=pad.height)
-    for sx in (-2.0, 2.0):
+    for sx in (-2.45, 2.45):
         for sy in (-2.0, 2.0):
-            g.box((bx + sx - 0.35, by + sy - 0.35, -0.1), (bx + sx + 0.35, by + sy + 0.35, 6.4), "m_stone_concrete", (0.76, 0.75, 0.72), bevel=True)
+            g.box((bx + sx - 0.3, by + sy - 0.35, -0.1), (bx + sx + 0.3, by + sy + 0.35, 6.4), "m_stone_concrete", (0.76, 0.75, 0.72), bevel=True)
     g.box((bx - 2.6, by - 2.6, 6.4), (bx + 2.6, by + 2.6, 7.0), "m_stone_concrete", (0.74, 0.73, 0.7), bevel=True)
     g.box((bx - 2.5, by - 2.5, 7.0), (bx + 2.5, by + 2.5, 11.2), "m_clad_profiled", jit(CLAD_GREY, rng, 0.04))
     g.box((bx - 2.7, by - 2.7, 11.2), (bx + 2.7, by + 2.7, 11.4), "m_alu", tk.ALU_DARK)
     g.hexa([(bx - 0.6, by - 0.6, 4.4), (bx + 0.6, by - 0.6, 4.4), (bx + 0.6, by + 0.6, 4.4), (bx - 0.6, by + 0.6, 4.4),
-            (bx - 2.2, by - 2.2, 6.4), (bx + 2.2, by - 2.2, 6.4), (bx + 2.2, by + 2.2, 6.4), (bx - 2.2, by + 2.2, 6.4)], "m_plate_riveted", jit(srgb("#5A5048"), rng, 0.05),
+            (bx - 2.2, by - 2.2, 6.4), (bx + 2.2, by - 2.2, 6.4), (bx + 2.2, by + 2.2, 6.4), (bx - 2.2, by + 2.2, 6.4)], "m_plate_riveted", jit((0.86, 0.82, 0.78), rng, 0.05),
            skip=("z1",))
-    steel_stair(g, (bx + 2.95, by + 2.4, 0.1), (bx + 2.95, by - 2.2, 7.0), rng, jit(srgb("#C8A23A"), rng, 0.06))
+    steel_stair(g, (bx + 3.3, by + 2.4, 0.1), (bx + 3.3, by - 2.2, 7.0), rng, jit(srgb("#3A3632"), rng, 0.05))
     g.anchor("loading_a", (bx, by, 4.0))
-    dump_truck(g, rng, bx, by - 0.3, pad.height(bx, by), 90.0, load=False)
+    dump_truck(g, rng, bx, by + 0.4, pad.height(bx, by), 90.0, load=False)
     # the stock ground by the road: the engine stacks the ore here (pile_ore_0..5); the site cabin, a fuel tank
-    piles(g, "ore", (-9.4, -7.0, -4.6), (-9.8, -6.4), pad.height)
+    piles(g, "ore", (-10.0, -7.6, -5.2), (-9.9, -6.5), pad.height)
     cxo, cyo = 0.6, -10.2
     g.box((cxo - 2.0, cyo - 1.2, 0.1), (cxo + 2.0, cyo + 1.2, 2.7), "m_clad_profiled", jit(CLAD_GREEN, rng, 0.04))
     g.box((cxo - 2.1, cyo - 1.3, 2.7), (cxo + 2.1, cyo + 1.3, 2.85), "m_alu", tk.ALU_DARK)
@@ -1480,8 +1680,8 @@ ASSETS["industry_ironmine_1970_a"] = dict(
     cam={"far": dict(shot=(170.0, 135.0, 1.4, 40.0), target=(0, 0, 0.0)), "near": dict(shot=(46.0, 85.0, 2.0, 32.0), target=(0.0, -2.0, -1.0))},
     notes="Opencast ore working of about 1970 on 3 x 3 tiles: the ore body rises behind the working floor in three benched faces of broken "
           "red ore and rock (3.4, 6.6 and 9.6 m), haul benches between, the unworked top under soil and grass, the sides falling away as spoil "
-          "slopes (all above z = 0: nothing is dug below the terrain); an electric rope shovel at the foot of the bottom face loading a dump "
-          "truck, a crusher hopper on the floor and a clad conveyor gallery up to a steel loading bunker on concrete legs over the loading road "
+          "slopes (all above z = 0: nothing is dug below the terrain); an electric rope shovel at the foot of the bottom face swinging "
+          "a full dipper over the crusher hopper, a loaded dump truck pulling away, a crusher hopper on the floor and a clad conveyor gallery up to a steel loading bunker on concrete legs over the loading road "
           "at the front right (an empty truck waits under it: loading_a), the stock ground by the road where the engine stacks "
           "ore (pile_ore_0..5), a site cabin, a fuel tank, red dust and ruts over "
           "the floor. Gate at the front middle (door)." + _N)
@@ -1492,7 +1692,7 @@ ASSETS["industry_ironmine_1970_a"] = dict(
 
 BF = (-8.6, 4.4)              # the blast furnace
 BF_TOP = 36.0
-STOVES70 = ((-16.2, 15.6), (-9.8, 15.6), (-3.4, 15.6))
+STOVES70 = ((-16.3, 16.3), (-10.1, 16.3), (-3.9, 16.3))     # west and back, where the game camera sees two of them past the tower
 DUSTC = (-0.8, 3.0)
 
 
@@ -1527,7 +1727,7 @@ def modern_furnace(g, rng, cx, cy):
     """A big blast furnace of about 1970 in its steel tower: the hearth in cooling staves with their water pipes, the
     bosh and the welded stack, the bustle main and tuyeres, the tower's four corner columns and braced floors, the top
     with its four uptakes, bleeders and the downcomer to the dust catcher. The tapholes glow in the cast house."""
-    plate = jit(srgb("#4E4844"), rng, 0.05)
+    plate = jit((0.95, 0.92, 0.9), rng, 0.04)        # a tint on the riveted plate photograph, which carries its own rust
     g.lathe([(6.6, -0.2), (6.6, 1.0), (5.4, 1.0)], 32, "m_stone_concrete", (0.7, 0.68, 0.66), center=(cx, cy, 0.0), cap_ends=False)
     g.lathe([(5.4, 1.0), (5.4, 9.0)], 32, "m_plate_riveted", tuple(c * 0.85 for c in plate), center=(cx, cy, 0.0), cap_ends=False)
     for z in np.linspace(1.8, 8.2, 7):
@@ -1546,7 +1746,7 @@ def modern_furnace(g, rng, cx, cy):
         ik.pipe(g, [(cx + 7.4 * ca, cy + 7.4 * sa, 13.8), (cx + 7.3 * ca, cy + 7.3 * sa, 9.0), (cx + 5.6 * ca, cy + 5.6 * sa, 7.0)], 0.18, col=ik.SOOT, slot="m_iron", segs=6)
     # the tower: four corner columns, floors at intervals, X bracing on the outer faces
     d = 8.6
-    col = jit(srgb("#5A5650"), rng, 0.04)
+    col = jit(srgb("#7E7870"), rng, 0.04)
     cs = [(cx - d, cy - d), (cx + d, cy - d), (cx + d, cy + d), (cx - d, cy + d)]
     for (x, y) in cs:
         g.beam((x, y, -0.1), (x, y, BF_TOP + 4.0), 0.7, 0.7, "m_iron", col, up=(1, 0, 0))
@@ -1563,8 +1763,13 @@ def modern_furnace(g, rng, cx, cy):
             p_, q_ = cs[k], cs[(k + 1) % 4]
             g.beam((p_[0], p_[1], za + 0.4), (q_[0], q_[1], zb - 0.4), 0.25, 0.25, "m_iron", col, up=Z)
             g.beam((q_[0], q_[1], za + 0.4), (p_[0], p_[1], zb - 0.4), 0.25, 0.25, "m_iron", col, up=Z)
-    deck(g, cx - d - 0.6, cy - d - 0.6, cx + d + 0.6, cy + d + 0.6, BF_TOP, rng, jit(srgb("#4A4642"), rng, 0.04))
-    deck(g, cx - 4.0, cy - 4.0, cx + 4.0, cy + 4.0, BF_TOP + 4.0, rng, jit(srgb("#4A4642"), rng, 0.04))
+    # the top floor is a ring of grating round the throat, not a slab over the whole tower (the stoves show past it)
+    deck(g, cx - 5.4, cy - 5.4, cx + 5.4, cy + 5.4, BF_TOP, rng, jit(srgb("#6A6660"), rng, 0.04))
+    for k in range(4):
+        p_, q_ = cs[k], cs[(k + 1) % 4]
+        m_ = ((p_[0] + q_[0]) / 2, (p_[1] + q_[1]) / 2)
+        g.beam((m_[0], m_[1], BF_TOP - 0.3), (cx + (m_[0] - cx) * 0.63, cy + (m_[1] - cy) * 0.63, BF_TOP - 0.3), 0.4, 0.6, "m_iron", col, up=Z)
+    deck(g, cx - 4.0, cy - 4.0, cx + 4.0, cy + 4.0, BF_TOP + 4.0, rng, jit(srgb("#6A6660"), rng, 0.04))
     for (x, y) in ((cx - 3.8, cy - 3.8), (cx + 3.8, cy - 3.8), (cx + 3.8, cy + 3.8), (cx - 3.8, cy + 3.8)):
         g.beam((x, y, BF_TOP), (x, y, BF_TOP + 3.9), 0.3, 0.3, "m_iron", col, up=(1, 0, 0))
     steel_stair(g, (cx + d - 1.0, cy - d - 1.2, 0.1), (cx + d - 1.0, cy - d + 6.0, 11.0), rng, jit(srgb("#C8A23A"), rng, 0.06))
@@ -1608,27 +1813,76 @@ def coil(g, rng, x, y, z, axis="y", r=0.95, r_in=0.3, w=1.3):
 
 
 def gantry_crane(g, rng, x0, x1, y0, y1, h, col, xm=None):
-    """A goliath crane over a stock yard: two A-frame legs on rails running along X at y0 and y1 (from x0 to x1), the box
-    girder across with its crab and hook, the cab under one end. xm: where along its rails it stands (default the middle)."""
+    """A goliath crane over a stock yard, on rails along X at y0 and y1 (from x0 to x1), standing at xm: two box girders
+    across the span with stiffener ribs, a walkway with its handrail along one, end ties; at each end an A-frame of two box
+    legs on a sill beam with a two-wheeled bogie at each end on the rail; the trolley on the girders with its hoist house,
+    the operator's cab under it, four falls of hoist rope and the hook block; a ladder up one leg. Faded yellow, dirty low."""
     xm = (x0 + x1) / 2 if xm is None else xm
+    col = jit(PLANT_YELLOW, rng, 0.03)
     for y in (y0, y1):
-        g.beam((x0, y, 0.15), (x1, y, 0.15), 0.12, 0.15, "m_iron", ik.SOOT, up=Z)
-        for sx in (-1.4, 1.4):
-            g.beam((xm + sx, y, 0.4), (xm, y, h - 0.6), 0.45, 0.45, "m_paint", col, up=(0, 1, 0))
-        g.box((xm - 1.9, y - 0.35, 0.1), (xm + 1.9, y + 0.35, 0.6), "m_paint", tuple(c * 0.8 for c in col))
-    g.box((xm - 0.6, y0 - 0.5, h - 0.6), (xm + 0.6, y1 + 0.5, h + 0.8), "m_paint", col)
-    yc = y0 + (y1 - y0) * 0.38
-    g.box((xm - 1.1, yc - 1.0, h + 0.8), (xm + 1.1, yc + 1.0, h + 2.0), "m_paint", tuple(c * 0.9 for c in col))
-    ik.rope(g, [(xm, yc, h - 0.6), (xm, yc, h - 5.0)], r=0.04)
-    g.box((xm - 0.5, yc - 0.3, h - 5.6), (xm + 0.5, yc + 0.3, h - 5.0), "m_iron", ik.SOOT)
-    g.box((xm + 0.6, y1 - 2.2, h - 2.6), (xm + 2.1, y1 - 0.8, h - 0.6), "m_paint", col)
-    g.box((xm + 2.11, y1 - 2.1, h - 2.3), (xm + 2.13, y1 - 0.9, h - 1.0), "glass_window", (1, 1, 1))
+        g.beam((x0, y, 0.12), (x1, y, 0.12), 0.1, 0.14, "m_iron", ik.SOOT, up=Z)
+        g.beam((x0, y, 0.205), (x1, y, 0.205), 0.07, 0.03, "nosnow_steel_track", (0.85, 0.83, 0.8), up=Z)
+    gx = (xm - 0.85, xm + 0.85)
+    ga, gb = y0 - 0.2, y1 + 0.2
+    for x in gx:
+        g.box((x - 0.32, ga, h - 0.8), (x + 0.32, gb, h + 0.6), "m_paint", col)
+        for yy in np.arange(ga + 0.6, gb - 0.3, 1.25):
+            for sx in (-1, 1):
+                g.box((x + sx * 0.32 - (0.035 if sx < 0 else 0.0), yy - 0.04, h - 0.8), (x + sx * 0.32 + (0.035 if sx > 0 else 0.0), yy + 0.04, h + 0.6), "m_paint",
+                      dirty(col, 0.12))
+        g.box((x - 0.06, ga, h + 0.6), (x + 0.06, gb, h + 0.72), "m_iron", ik.SOOT)
+    for yy in (ga, gb):
+        g.box((gx[0] - 0.32, yy - 0.15 if yy == ga else yy, h - 0.8), (gx[1] + 0.32, yy if yy == ga else yy + 0.15, h + 0.6), "m_paint", dirty(col, 0.1))
+    wx = gx[1] + 0.32
+    g.box((wx, ga, h - 0.86), (wx + 0.75, gb, h - 0.8), "m_iron", jit(srgb("#3A3632"), rng, 0.05))
+    railing(g, [(wx + 0.75, ga), (wx + 0.75, gb)], h - 0.8, rng, jit(srgb("#3A3632"), rng, 0.05), h=1.0, post_every=1.4)
+    chips(g, rng, (gx[0] - 0.325, ga + 0.4, h - 0.7), (0, gb - ga - 0.8, 0), (0, 0, 1.2), 10, col)
+    # the legs: an A-frame at each rail, on a sill beam with bogies
+    for y in (y0, y1):
+        sgn = -1 if y == y0 else 1
+        g.box((xm - 2.9, y - 0.35, 0.7), (xm + 2.9, y + 0.35, 1.25), "m_paint", dirty(col, 0.45))
+        for bx in (xm - 2.4, xm + 2.4):
+            g.box((bx - 0.75, y - 0.3, 0.25), (bx + 0.75, y + 0.3, 0.75), "m_paint", dirty(col, 0.6))
+            for wxx in (bx - 0.45, bx + 0.45):
+                g.push(vg.frame((wxx, y, 0.42), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
+                g.lathe([(0.0, -0.12), (0.32, -0.12), (0.34, -0.06), (0.34, 0.12), (0.0, 0.12)], 12, "m_iron", ik.SOOT)
+                g.pop()
+        for sx in (-1, 1):
+            g.beam((xm + sx * 2.3, y, 1.2), (gx[(sx + 1) // 2], y - sgn * 0.0, h - 0.8), 0.55, 0.6, "m_paint", col, up=(0, 1, 0), taper=0.75)
+        g.beam((xm - 1.35, y, 4.5), (xm + 1.35, y, 4.5), 0.3, 0.34, "m_paint", col, up=Z)
+    pt.ladder(g, (xm + 2.0, y1 + 0.45, 1.3), (gx[1] + 0.05, y1 + 0.45, h - 0.9), rng, w=0.42)
+    # the trolley, its hoist house, the cab under it, the ropes and the hook
+    yc = y0 + (y1 - y0) * 0.42
+    g.box((xm - 1.25, yc - 1.3, h + 0.72), (xm + 1.25, yc + 1.3, h + 1.0), "m_paint", dirty(col, 0.15))
+    for sx in (-0.85, 0.85):
+        for sy in (-1.0, 1.0):
+            g.push(vg.frame((xm + sx, yc + sy, h + 0.86), (0, 1, 0), (0, 0, 1), (1, 0, 0)))
+            g.lathe([(0.0, -0.08), (0.2, -0.08), (0.2, 0.08), (0.0, 0.08)], 10, "m_iron", ik.SOOT)
+            g.pop()
+    cbox(g, (xm - 1.1, yc - 1.1, h + 1.0), (xm + 0.9, yc + 1.1, h + 2.3), "m_paint", col, ch=0.2)
+    g.box((xm - 1.15, yc - 1.15, h + 2.3), (xm + 0.95, yc + 1.15, h + 2.38), "m_paint", dirty(col, 0.2))
+    for zz in np.arange(h + 1.3, h + 2.1, 0.14):
+        g.beam((xm + 0.92, yc - 0.6, zz), (xm + 0.92, yc + 0.6, zz), 0.1, 0.02, "m_alu", tk.ALU_DARK, up=(0.7, 0, 0.7))
+    cb = (xm + 1.0, yc - 0.7, h - 2.9)
+    cbox(g, cb, (cb[0] + 1.5, cb[1] + 1.4, h - 1.0), "m_paint", col, ch=0.15)
+    g.box((xm + 0.95, cb[1] - 0.05, h - 1.0), (cb[0] + 1.55, cb[1] + 1.45, h - 0.92), "m_paint", dirty(col, 0.2))
+    g.add([(cb[0] + 1.502, cb[1] + 0.15, h - 2.6), (cb[0] + 1.502, cb[1] + 1.25, h - 2.6), (cb[0] + 1.502, cb[1] + 1.25, h - 1.3), (cb[0] + 1.502, cb[1] + 0.15, h - 1.3)],
+          [(0, 1, 2, 3)], "glass_window", (1, 1, 1))
+    g.add([(cb[0] + 0.2, cb[1] - 0.002, h - 2.6), (cb[0] + 1.3, cb[1] - 0.002, h - 2.6), (cb[0] + 1.3, cb[1] - 0.002, h - 1.3), (cb[0] + 0.2, cb[1] - 0.002, h - 1.3)][::-1],
+          [(0, 1, 2, 3)], "glass_window", (1, 1, 1))
+    g.beam((cb[0] + 0.3, yc, h - 0.95), (cb[0] + 0.3, yc, h + 0.72), 0.12, 0.12, "m_iron", ik.SOOT, up=(1, 0, 0))
+    zh = h - 4.2
+    for sx in (-0.22, 0.22):
+        for sy in (-0.22, 0.22):
+            ik.rope(g, [(xm + sx, yc + sy, h + 0.72), (xm + sx * 0.8, yc + sy * 0.8, zh + 0.6)], r=0.022)
+    g.box((xm - 0.4, yc - 0.3, zh), (xm + 0.4, yc + 0.3, zh + 0.65), "m_paint", jit(srgb("#B8902C"), rng, 0.05))
+    g.lathe([(0.0, 0.0), (0.05, 0.0), (0.16, -0.18), (0.12, -0.42), (0.02, -0.5), (0.0, -0.5)], 8, "m_iron", ik.SOOT, center=(xm, yc, zh))
 
 
 def gas_holder(g, rng, x, y, r, h):
     """A waterless gas holder: a polygon of steel panels between vertical stanchions, a domed roof, a stair winding up."""
     n = 16
-    col = jit(srgb("#6A7068"), rng, 0.04)
+    col = jit((0.76, 0.84, 0.78), rng, 0.04)
     for k in range(n):
         a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
         c = jit(col, rng, 0.04)
@@ -1662,17 +1916,20 @@ def build_steelworks_modern(seed=1970):
     pad.build(g, "m_paving_steelyard", (0.96, 0.95, 0.94), var=0.22, wet=0.5)
     modern_furnace(g, rng, *BF)
     for (sx, sy) in STOVES70:
-        cowper(g, rng, sx, sy, h=32.0, r=2.9)
+        cowper(g, rng, sx, sy, h=32.0, r=2.9, plate=(0.92, 0.9, 0.88))
     yb = STOVES70[0][1] - 2.9 - 1.1
-    ik.pipe(g, [(STOVES70[0][0] - 1.0, yb, 14.5), (STOVES70[-1][0] + 1.0, yb, 14.5)], 0.75, col=jit(PLATE, rng, 0.05), slot="m_plate_riveted", segs=12)
+    ik.pipe(g, [(STOVES70[0][0] - 1.0, yb, 14.5), (STOVES70[-1][0] + 1.0, yb, 14.5)], 0.75, col=jit((0.9, 0.88, 0.85), rng, 0.05), slot="m_plate_riveted", segs=12)
     for (sx, sy) in STOVES70:
-        ik.pipe(g, [(sx, sy - 2.85, 14.5), (sx, yb, 14.5)], 0.55, col=jit(PLATE, rng, 0.05), slot="m_plate_riveted", segs=10)
-    ik.pipe(g, [(BF[0], yb, 14.5), (BF[0], BF[1] + 7.4, 14.5)], 0.75, col=jit(PLATE, rng, 0.05), slot="m_plate_riveted", segs=12)
+        ik.pipe(g, [(sx, sy - 2.85, 14.5), (sx, yb, 14.5)], 0.55, col=jit((0.9, 0.88, 0.85), rng, 0.05), slot="m_plate_riveted", segs=10)
+    ik.pipe(g, [(BF[0], yb, 14.5), (BF[0], BF[1] + 7.4, 14.5)], 0.75, col=jit((0.9, 0.88, 0.85), rng, 0.05), slot="m_plate_riveted", segs=12)
     concrete_stack(g, rng, 0.9, 14.6, 62.0, 2.0, 1.45, name="chimney_a")
+    # the waste-gas flue: a short stub from each stove into one main behind them, to the stack
+    fy = 18.85
     for (sx, sy) in STOVES70:
-        ik.pipe(g, [(sx, sy + 2.0, 1.4), (sx, 18.4, 1.4), (0.9, 18.4, 1.4), (0.9, 16.5, 1.4)], 0.5, col=jit(srgb("#3A3530"), rng, 0.05), slot="m_iron", segs=8)
+        ik.pipe(g, [(sx + 1.2, sy + 1.9, 1.4), (sx + 1.2, fy - 0.45, 1.4)], 0.42, col=jit(srgb("#4A4540"), rng, 0.05), slot="m_iron", segs=8)
+    ik.pipe(g, [(STOVES70[0][0] + 0.5, fy, 1.4), (0.9, fy, 1.4), (0.9, 16.4, 1.4)], 0.5, col=jit(srgb("#4A4540"), rng, 0.05), slot="m_iron", segs=8)
     # the cast house: a clad shed in front of the furnace, its roof monitor, the glow in its open end
-    clad_shed(g, rng, -17.4, -9.2, 0.2, -1.8, 9.0, 8.0, srgb("#6E5A4E"), ops=[(3, 3.7, 5.0, 6.0, "shutter_up"), (0, 4.0, 4.0, 5.0, "shutter_up"),
+    clad_shed(g, rng, -17.4, -9.2, 0.2, -1.8, 9.0, 8.0, (0.95, 0.8, 0.68), ops=[(3, 3.7, 5.0, 6.0, "shutter_up"), (0, 4.0, 4.0, 5.0, "shutter_up"),
                                                                           (0, 12.0, 3.0, 2.0, "louvre")], dado=1.5, dado_slot="m_stone_concrete", rooflights=0,
               seed=seed + 1, monitor=True)
     g.box((-15.6, -8.6, 0.25), (-12.0, -7.2, 0.35), "emit_hearth", (0.6, 0.42, 0.34))
@@ -1680,28 +1937,28 @@ def build_steelworks_modern(seed=1970):
     g.anchor("light_cast", (-14.0, -6.0, 1.0))
     g.anchor("smoke_cast", (-8.6, -5.5, 13.0))
     # the stock house and the skip incline rising to the furnace top over the cast house
-    clad_shed(g, rng, -18.9, -18.9, -12.4, -12.4, 7.5, 6.0, srgb("#7A786E"), ops=[(1, 3.4, 3.6, 4.4, "shutter_up")], rooflights=1, seed=seed + 2)
+    clad_shed(g, rng, -18.9, -18.9, -12.4, -12.4, 7.5, 6.0, (0.86, 0.84, 0.78), ops=[(1, 3.4, 3.6, 4.4, "shutter_up")], rooflights=1, seed=seed + 2)
     a = np.array([-15.0, -13.0, 6.0])
     b = np.array([BF[0] - 1.0, BF[1] - 3.2, BF_TOP + 2.5])
     conveyor(g, rng, a, b, jit(srgb("#5A5650"), rng, 0.04), w=2.2, h=1.8, clad=False, ground=pad.height)
     sk = a + (b - a) * 0.58
     t = (b - a) / np.linalg.norm(b - a)
     g.push(vg.frame(sk, t, np.cross(Z, t) / np.linalg.norm(np.cross(Z, t))))
-    g.box((-1.2, -0.7, 0.95), (1.2, 0.7, 2.3), "m_plate_riveted", jit(srgb("#4A4642"), rng, 0.05))
+    g.box((-1.2, -0.7, 0.95), (1.2, 0.7, 2.3), "m_plate_riveted", jit((0.8, 0.78, 0.76), rng, 0.05))
     g.pop()
     # the BOS steel plant: a tall converter aisle and a lower charging aisle in blue-grey cladding, fume stacks behind
     clad_shed(g, rng, 3.4, -5.4, 11.2, 14.4, 28.0, 6.0, CLAD_BLUE, ops=[(0, 3.9, 5.6, 9.0, "shutter_up"), (3, 4.0, 4.0, 3.0, "louvre"), (3, 14.0, 4.0, 3.0, "louvre")],
               dado=2.4, dado_slot="m_stone_concrete", rooflights=0, seed=seed + 3, monitor=True)
-    clad_shed(g, rng, 11.2, -5.4, 18.9, 14.4, 19.0, 6.0, srgb("#7C8C98"), ops=[(0, 4.0, 5.0, 7.0, "shutter"), (1, 6.0, 5.0, 7.0, "shutter_up")], dado=2.4,
+    clad_shed(g, rng, 11.2, -5.4, 18.9, 14.4, 19.0, 6.0, (0.82, 0.88, 0.94), ops=[(0, 4.0, 5.0, 7.0, "shutter"), (1, 6.0, 5.0, 7.0, "shutter_up")], dado=2.4,
               dado_slot="m_stone_concrete", rooflights=3, seed=seed + 4, walls=(0, 1, 2))
     g.box((5.6, -5.75, 0.3), (9.0, -4.9, 2.6), "emit_hearth", (0.35, 0.22, 0.16))
     g.anchor("light_bos", (7.3, -6.0, 2.0))
     for (x, y) in ((6.2, 17.2), (10.4, 17.2)):
-        g.lathe([(1.25, 0.0), (1.25, 48.0), (1.1, 48.4)], 18, "m_plate_riveted", jit(srgb("#5C5854"), rng, 0.04), center=(x, y, 0.0), cap_ends=False)
+        g.lathe([(1.25, 0.0), (1.25, 48.0), (1.1, 48.4)], 18, "m_plate_riveted", jit((0.9, 0.88, 0.86), rng, 0.04), center=(x, y, 0.0), cap_ends=False)
         g.lathe([(1.26, 44.0), (1.32, 44.0), (1.32, 48.0), (1.26, 48.0)], 18, "m_iron", ik.SOOT, center=(x, y, 0.0), cap_ends=False)
         g.add([(x + 1.05 * math.cos(a), y + 1.05 * math.sin(a), 47.5) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)], [tuple(range(12))], "nosnow_interior",
               (0.01, 0.01, 0.01))
-        ik.pipe(g, [(x, y - 1.2, 22.0), (x, 14.4 + 0.3, 22.0)], 0.9, col=jit(srgb("#5C5854"), rng, 0.04), slot="m_plate_riveted", segs=10)
+        ik.pipe(g, [(x, y - 1.2, 22.0), (x, 14.4 + 0.3, 22.0)], 0.9, col=jit((0.9, 0.88, 0.86), rng, 0.04), slot="m_plate_riveted", segs=10)
         for sx in (-1, 1):
             g.beam((x + sx * 1.8, y + 1.8, -0.1), (x + sx * 0.9, y + 0.9, 30.0), 0.3, 0.3, "m_iron", ik.SOOT, up=(1, 0, 0))
     g.anchor("chimney_b", (6.2, 17.2, 48.5))
@@ -1717,7 +1974,7 @@ def build_steelworks_modern(seed=1970):
         g.box((bxx - 1.2, TY - 1.0, rt + 0.8), (bxx + 1.2, TY + 1.0, rt + 1.3), "m_iron", ik.SOOT)
     g.push(vg.frame((tx, TY, rt + 2.5), (0, 1, 0), (0, 0, 1), (1, 0, 0)))
     g.lathe([(0.0, -5.6), (0.9, -5.4), (1.6, -3.6), (1.75, -1.0), (1.75, 1.0), (1.6, 3.6), (0.9, 5.4), (0.0, 5.6)], 16, "m_plate_riveted",
-            jit(srgb("#3A3633"), rng, 0.05))
+            jit((0.62, 0.6, 0.58), rng, 0.05))
     g.pop()
     g.lathe([(0.0, 0.0), (0.55, 0.0), (0.55, 0.5), (0.0, 0.5)], 12, "m_iron", ik.SOOT, center=(tx, TY, rt + 4.15))
     g.lathe([(0.0, 0.5), (0.4, 0.5)], 12, "emit_hearth", (0.45, 0.26, 0.16), center=(tx, TY, rt + 4.16), cap_ends=False)
@@ -1726,17 +1983,20 @@ def build_steelworks_modern(seed=1970):
     for y in np.arange(-1.0, 14.0, 3.0):
         g.beam((2.0, y, -0.1), (2.0, y, 7.0), 0.3, 0.3, "m_iron", ik.SOOT, up=(1, 0, 0))
         g.beam((1.2, y, 7.0), (2.8, y, 7.0), 0.25, 0.3, "m_iron", ik.SOOT, up=Z)
-    for k, (dxp, r_, c_) in enumerate(((-0.45, 0.35, srgb("#5C5854")), (0.0, 0.22, srgb("#3E5A7A")), (0.4, 0.18, srgb("#7A3A30")))):
+    for k, (dxp, r_, c_) in enumerate(((-0.45, 0.35, srgb("#817B76")), (0.0, 0.22, srgb("#3E5A7A")), (0.4, 0.18, srgb("#7A3A30")))):
         ik.pipe(g, [(2.0 + dxp, -1.5, 7.15 + r_), (2.0 + dxp, 13.5, 7.15 + r_)], r_, col=jit(c_, rng, 0.05), slot="m_iron", segs=8)
     # the gas holder, the gas main to it from the dust catcher on trestles
     gas_holder(g, rng, 12.6, -12.4, 5.2, 26.0)
     # (high, east of the cast house, over the pipe rack and the hot-metal line, down into the holder's inlet)
-    ik.pipe(g, [(DUSTC[0] + 1.6, DUSTC[1] - 1.8, 9.0), (2.4, -1.0, 12.0), (2.4, -12.4, 12.0), (7.3, -12.4, 12.0), (7.3, -12.4, 6.0)], 0.75,
-            col=jit(srgb("#5C5854"), rng, 0.04), slot="m_plate_riveted", segs=10)
-    for y in (-5.0, -15.8):
-        for xx in (1.8, 3.0):
-            g.beam((xx, y, -0.1), (xx, y, 11.2), 0.25, 0.25, "m_iron", ik.SOOT, up=(1, 0, 0))
-        g.beam((1.6, y, 11.2), (3.2, y, 11.2), 0.3, 0.3, "m_iron", ik.SOOT, up=Z)
+    # (high between the cast house and the steel plant, along in front of the plant, down into the holder's base)
+    ik.pipe(g, [(DUSTC[0] + 1.6, DUSTC[1] - 1.8, 9.0), (2.4, -1.0, 12.0), (2.4, -6.8, 12.0), (7.8, -6.8, 12.0), (7.8, -6.8, 1.0), (9.2, -8.6, 1.0)], 0.6,
+            col=jit((0.9, 0.88, 0.86), rng, 0.04), slot="m_plate_riveted", segs=10)
+    for xx in (1.8, 3.0):
+        g.beam((xx, -4.6, -0.1), (xx, -4.6, 11.3), 0.25, 0.25, "m_iron", ik.SOOT, up=(1, 0, 0))
+    g.beam((1.6, -4.6, 11.3), (3.2, -4.6, 11.3), 0.3, 0.3, "m_iron", ik.SOOT, up=Z)
+    for yy in (-6.2, -7.4):
+        g.beam((5.2, yy, -0.1), (5.2, yy, 11.3), 0.25, 0.25, "m_iron", ik.SOOT, up=(1, 0, 0))
+    g.beam((5.2, -6.0, 11.3), (5.2, -7.6, 11.3), 0.3, 0.3, "m_iron", ik.SOOT, up=Z)
     # the coil yard in front: coils in rows on the ground, a plate stack, the goliath crane over them
     # the coil yard under the goliath crane: the engine lays out the coils it holds here (pile_steel_0..7); a stack of plate
     piles(g, "steel", (-8.6, -6.2, -3.8, -1.4), (-16.9, -13.5), pad.height)
@@ -1744,7 +2004,7 @@ def build_steelworks_modern(seed=1970):
         z0 = pad.height(5.6, -15.6) + k * 0.32
         g.box((4.0 + rng.uniform(-0.05, 0.05), -17.4, z0), (7.6 + rng.uniform(-0.05, 0.05), -14.8, z0 + 0.3), "m_plate_stack", jit((0.92, 0.9, 0.9), rng, 0.05),
               uvrot=True)
-    gantry_crane(g, rng, -11.6, 4.4, -19.0, -11.75, 12.0, jit(srgb("#8C7840"), rng, 0.05), xm=1.4)
+    gantry_crane(g, rng, -11.6, 4.4, -19.0, -11.75, 12.0, jit(srgb("#8C7840"), rng, 0.05), xm=2.8)
     # a rail siding along the front edge for the coils going out, a flat wagon
     g.anchor("loading_a", (-3.0, -15.0, 1.0))
     g.anchor("door", (6.0, -19.8, 0.0))

@@ -46,10 +46,10 @@ S.MATERIALS.update(MATS)
 
 SURFACES = {
     "m_runway_concrete": ("runway_concrete", 0.95, 0.40, 0.8, False),
-    "m_runway_asphalt": ("runway_asphalt", 0.95, 0.40, 0.8, False),
-    "m_taxi_asphalt": ("taxiway_asphalt", 0.95, 0.40, 0.8, False),
-    "m_runway_shoulder": ("taxiway_asphalt", 0.90, 0.40, 0.8, False),
-    "m_apron_concrete": ("apron_concrete_stained", 0.95, 0.40, 0.8, False),
+    "m_runway_asphalt": ("runway_asphalt", 0.5, 0.40, 0.8, False),
+    "m_taxi_asphalt": ("taxiway_asphalt", 0.55, 0.40, 0.8, False),
+    "m_runway_shoulder": ("taxiway_asphalt", 0.6, 0.40, 0.8, False),
+    "m_apron_concrete": ("apron_concrete_stained", 0.5, 0.40, 0.8, False),
     "m_runway_paint": ("paint_marking_worn", 0.55, 0.30, 0.8, False),
     "m_runway_paint_yellow": ("paint_marking_worn", 0.55, 0.30, 0.8, False),
     "m_runway_paint_red": ("paint_marking_worn", 0.80, 0.30, 0.8, False),

@@ -6,25 +6,25 @@
  "bounds": {
   "min": [
    -1.3431,
-   -5.95,
+   -5.9347,
    2.58
   ],
   "max": [
    1.34,
-   5.95,
-   3.0644
+   5.9347,
+   3.053
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 11232,
+ "tris": 11170,
  "materials": [
   "m_load_ore",
   "m_load_ore_bright"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2187472,
+ "bytes": 2175576,
  "problems": [],
  "notes": "moving part of wagon_ore_1970_a; its origin is its pivot",
  "part_kind": "cargo",
@@ -33,11 +33,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 82.4,
-  "coverage": 0.478,
-  "area_m2": 73.8,
+  "px_per_m": 82.6,
+  "coverage": 0.479,
+  "area_m2": 73.55,
   "borrowed_faces": 530,
-  "seconds": 16.6,
+  "seconds": 28.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -50,10 +50,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.066,
+   0.064,
    0.036,
-   0.002,
-   0.518
+   0.004,
+   0.517
   ]
  },
  "part_of": "wagon_ore_1970_a",

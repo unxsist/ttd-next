@@ -6,6 +6,7 @@
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
 #include "WbCamera.h"
+#include "WbBuild.h"
 #include "WbCommon.h"
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
@@ -26,6 +27,38 @@
 #include "UnrealClient.h"
 
 #include <string>
+
+namespace
+{
+	// ui (night 3): what the world's build tools offer, asked where it exists, so either branch can land first.
+	// ui (night 3): the mode of a vehicle type, a depot or a line (docs/core/api.md 20.1), where the core has it yet.
+	template <typename TV> uint8 WbUiModeOf(const TV& V)
+	{
+		if constexpr (requires { V.mode; }) { return uint8(V.mode); }
+		else { return 0; }
+	}
+	// ui (night 3): a station's parts by kind (StationView::parts), where the core has them yet.
+	template <typename TSv> void WbUiPartsOf(const TSv& Sv, TArray<TPair<uint8, int32>>& Out)
+	{
+		Out.Reset();
+		if constexpr (requires { Sv.parts; })
+		{
+			for (const auto& Pt : Sv.parts)
+			{
+				const uint8 K = uint8(Pt.kind);
+				if (K == 0) { continue; }
+				bool bSeen = false;
+				for (TPair<uint8, int32>& Have : Out) { if (Have.Key == K) { ++Have.Value; bSeen = true; } }
+				if (!bSeen) { Out.Add(TPair<uint8, int32>(K, 1)); }
+			}
+		}
+	}
+	template <typename TB> bool WbUiWorldUndo(TB* Build)
+	{
+		if constexpr (requires { Build->Undo(); }) { if (Build) { Build->Undo(); return true; } }
+		return false;
+	}
+}
 
 namespace
 {
@@ -417,6 +450,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		Vm.Name = Dv.name.empty() ? FString::Printf(TEXT("Depot %d"), M.Depots.Num() + 1) : Str(Dv.name);
 		Vm.Anchor = Wb::ToUE(Pos.X, Pos.Y, Z + 4.0);
 		Vm.MapPos = FVector2f(float(Pos.X), float(Pos.Y));
+		Vm.Mode = WbUiModeOf(Dv);
 		M.Depots.Add(Vm);
 		FWbUiPlace Place;
 		Place.Thing = Thing; Place.Type = 4; Place.Key = Vm.Id; Place.Name = Vm.Name; Place.Anchor = Vm.Anchor; Place.MapPos = Vm.MapPos;
@@ -717,58 +751,71 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			T.Id = Id; T.Icon = Id; T.Key = Key; T.Name = Name; T.Desc = Desc; T.Unit = Unit; T.Price = Price;
 			return T;
 		};
-		M.Tools.Add(Tool(TEXT("track"), TEXT("1"), TEXT("Track"), TEXT("Drag to lay track. Banks, cuttings, bridges and tunnels are added where the land needs them."), TEXT("tile"), wb::balance::kPriceStraight));
-		// rail (building): the two shapes a dragged route can take, and the level line (AWbBuild::OnUiTool reads the index;
-		// the core's bend_late is "the slant first")
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Straight first"), TEXT("The route runs straight on, then slants across to the pointer.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Slant first"), TEXT("The route slants across at once, then runs straight to the pointer.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, straight first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, slant first"), TEXT("Keeps the starting level and slants first.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Guideway"), TEXT("A maglev guideway: a network of its own that never joins ordinary track (from 2008).") });   // rail (the decades)
-		M.Tools.Add(Tool(TEXT("station"), TEXT("2"), TEXT("Station"), TEXT("Drag to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile));
-		M.Tools.Add(Tool(TEXT("depot"), TEXT("3"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot));
-		M.Tools.Add(Tool(TEXT("remove"), TEXT("4"), TEXT("Remove"), TEXT("Drag along track to take it up. A fifth of its price comes back."), TEXT(""), 0));
-		// >>> rail (signals): path signals (AWbBuild draws the ghost and submits; the option's index is read by AWbBuild::OnUiTool)
-		M.Tools.Add(Tool(TEXT("signals"), TEXT("5"), TEXT("Signals"), TEXT("Click track to set a signal where a train may wait; click again to take it away. Drag along track for one every few tiles."), TEXT("signal"), 60));
-		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("One way"), TEXT("Each signal faces trains running the way you point: the track becomes one-way.") });
-		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("Both ways"), TEXT("A pair of signals, one for each direction: the track stays open both ways.") });
-		M.Tools.Add(Tool(TEXT("land"), TEXT("6"), TEXT("Land"), TEXT("Click a corner of the land to raise or lower it, or draw over the land. Track keeps its level: its banks and cuttings grow."), TEXT("corner-metre"), 150));
-		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise"), TEXT("Raise a corner of the land a metre.") });
-		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower"), TEXT("Lower a corner of the land a metre.") });
-		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise a tile"), TEXT("Raise the four corners of a tile a metre.") });
-		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower a tile"), TEXT("Lower the four corners of a tile a metre.") });
-		// >>> rail (the decades): upgrading track in place (docs/core/api.md 17.3; AWbBuild draws the ghost and submits)
-		M.Tools.Add(Tool(TEXT("upgrade"), TEXT("7"), TEXT("Upgrade"), TEXT("Drag along track to wire it for electric trains or relay it for high speed. Old track keeps working meanwhile."), TEXT("tile"), 120));
-		M.Tools.Last().Options.Add({ TEXT("upgrade"), TEXT("Wires"), TEXT("Overhead wires: electric trains can run here (from 1895).") });
-		M.Tools.Last().Options.Add({ TEXT("upgrade"), TEXT("High speed"), TEXT("Relaid for high speed, wired too: up to 300 km/h (from 1964).") });
-		M.Tools.Last().Options.Add({ TEXT("upgrade"), TEXT("Take back"), TEXT("Back to plain track: a fifth of the difference is paid back.") });
-		// <<< rail
-		// <<< rail
+		// >>> ui (night 3): the build bar by mode. Each mode's tools take the digits 1, 2, 3 ... in this order; land (9) and
+		// remove (0) are in every mode. The ids are the world's (AWbBuild::OnUiTool); a tool the world does not know yet is
+		// on the bar, dimmed, saying when it comes (bReady, refreshed by UWbUiSubsystem from AWbBuild::SupportsTool).
+		auto Add = [&M, &Tool](const TCHAR* Mode, const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, const TCHAR* Unit, int64 Price, const TCHAR* Icon = nullptr)
+		{
+			M.Tools.Add(Tool(Id, TEXT(""), Name, Desc, Unit, Price));
+			M.Tools.Last().Mode = Mode;
+			if (Icon) { M.Tools.Last().Icon = Icon; }
+			return &M.Tools.Last();
+		};
+		auto Opt = [&M](const TCHAR* Icon, const TCHAR* Name, const TCHAR* Desc) { M.Tools.Last().Options.Add({ Icon, Name, Desc }); };
+		// ---- rail ----
+		Add(TEXT("rail"), TEXT("track"), TEXT("Track"), TEXT("Drag to lay track. Banks, cuttings, bridges and tunnels are added where the land needs them."), TEXT("tile"), wb::balance::kPriceStraight);
+		// the two shapes a dragged route can take, and the level line (AWbBuild::OnUiTool reads the index; the core's bend_late
+		// is "the slant first"); the guideway is its fifth option in the world, a tool of its own on the bar
+		Opt(TEXT("track"), TEXT("Straight first"), TEXT("The route runs straight on, then slants across to the pointer."));
+		Opt(TEXT("track"), TEXT("Slant first"), TEXT("The route slants across at once, then runs straight to the pointer."));
+		Opt(TEXT("track"), TEXT("Level, straight first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients."));
+		Opt(TEXT("track"), TEXT("Level, slant first"), TEXT("Keeps the starting level and slants first."));
+		Add(TEXT("rail"), TEXT("station"), TEXT("Station"), TEXT("Drag beside a town to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile);
+		Add(TEXT("rail"), TEXT("depot"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot);
+		Add(TEXT("rail"), TEXT("signals"), TEXT("Signals"), TEXT("Click track to set a signal where a train may wait; click again to take it away. Drag along track for one every few tiles."), TEXT("signal"), 60);
+		Opt(TEXT("signals"), TEXT("One way"), TEXT("Each signal faces trains running the way you point: the track becomes one-way."));
+		Opt(TEXT("signals"), TEXT("Both ways"), TEXT("A pair of signals, one for each direction: the track stays open both ways."));
+		Add(TEXT("rail"), TEXT("upgrade"), TEXT("Upgrade"), TEXT("Drag along track to wire it for electric trains or relay it for high speed. Old track keeps working meanwhile."), TEXT("tile"), 120, TEXT("electric"));
+		Opt(TEXT("electric"), TEXT("Wires"), TEXT("Overhead wires: electric trains can run here (from 1895)."));
+		Opt(TEXT("fastest"), TEXT("High speed"), TEXT("Relaid for high speed, wired too: up to 300 km/h (from 1964)."));
+		Opt(TEXT("undo"), TEXT("Take back"), TEXT("Back to plain track: a fifth of the difference is paid back."));
+		Add(TEXT("rail"), TEXT("guideway"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320, TEXT("maglev"));
+		// ---- road (docs/core/api.md 20.2) ----
+		Add(TEXT("road"), TEXT("road"), TEXT("Road"), TEXT("Drag from tile to tile, with one corner at most. Its ends join the towns' streets: your buses and lorries use both."), TEXT("tile"), 0, TEXT("road_piece"));
+		Opt(TEXT("road_piece"), TEXT("Street"), TEXT("A street: what towns build, fine for buses and lorries."));
+		Opt(TEXT("road"), TEXT("Main road"), TEXT("A wider main road between towns."));
+		Add(TEXT("road"), TEXT("road.stop"), TEXT("Bus stop"), TEXT("Click near a road: a stop goes onto the nearest straight road, a bay opens onto the road beside it. It joins a station within reach, or starts one."), TEXT("stop"), 0, TEXT("bus_stop_b"));
+		Opt(TEXT("road_piece"), TEXT("On the road"), TEXT("Buses stop on the road itself: it must be straight there."));
+		Opt(TEXT("station_parts"), TEXT("Bay"), TEXT("A bay beside the road, opening onto it: buses pull in out of the way."));
+		Add(TEXT("road"), TEXT("road.bay"), TEXT("Lorry stop"), TEXT("Click near a road: a lorry stop goes onto the nearest straight road, a loading bay opens onto the road beside it. Lorries load and unload cargo there."), TEXT("stop"), 0, TEXT("lorry_bay_b"));
+		Opt(TEXT("road_piece"), TEXT("On the road"), TEXT("Lorries stop on the road itself: it must be straight there."));
+		Opt(TEXT("station_parts"), TEXT("Bay"), TEXT("A loading bay beside the road, opening onto it."));
+		Add(TEXT("road"), TEXT("road.depot"), TEXT("Road depot"), TEXT("Click beside a road to build a depot opening onto it. Buses and lorries are bought there."), TEXT("depot"), 0, TEXT("road_depot"));
+		// ---- water (docs/core/api.md 22) ----
+		Add(TEXT("water"), TEXT("water.canal"), TEXT("Canal"), TEXT("Drag to dig a canal, straight or with one corner. Ships sail on rivers, canals and the sea."), TEXT("tile"), 450, TEXT("canal"));
+		Add(TEXT("water"), TEXT("water.lock"), TEXT("Lock"), TEXT("Click a canal or river where the land rises: the lock goes through or next to that tile and lifts ships from one level to the next."), TEXT("lock"), 2500, TEXT("canal_lock_b"));
+		Add(TEXT("water"), TEXT("water.quay"), TEXT("Quay"), TEXT("Drag along a shore, 1 to 8 tiles, its front to the water: ships load and unload there. It joins a station within reach, or starts one."), TEXT("quay tile"), 0, TEXT("dock"));
+		Add(TEXT("water"), TEXT("water.shipyard"), TEXT("Shipyard"), TEXT("Click on the shore: the shipyard opens onto the water. Ships are bought there."), TEXT("shipyard"), 0, TEXT("ship_depot"));
+		// ---- air ----
+		Add(TEXT("air"), TEXT("air.airport"), TEXT("Airport"), TEXT("Click on open, level land to build an airport. Planes need room: big maps, long distances."), TEXT("airport"), 0, TEXT("airport"));
+		// ---- in every mode ----
+		Add(TEXT("shared"), TEXT("land"), TEXT("Land"), TEXT("Click a corner of the land to raise or lower it, or draw over the land. Track keeps its level: its banks and cuttings grow."), TEXT("corner-metre"), 150, TEXT("raise_land"));
+		Opt(TEXT("raise_land"), TEXT("Raise"), TEXT("Raise a corner of the land a metre."));
+		Opt(TEXT("lower_land"), TEXT("Lower"), TEXT("Lower a corner of the land a metre."));
+		Opt(TEXT("raise_land"), TEXT("Raise a tile"), TEXT("Raise the four corners of a tile a metre."));
+		Opt(TEXT("lower_land"), TEXT("Lower a tile"), TEXT("Lower the four corners of a tile a metre."));
+		Add(TEXT("shared"), TEXT("remove"), TEXT("Remove"), TEXT("Drag along what you built to take it up: a drag that starts on track takes track, one on a road takes the road. A fifth of its price comes back."), TEXT(""), 0, TEXT("remove"));
+		static const TCHAR* const Coming[] = { TEXT("road"), TEXT("water"), TEXT("air") };
+		for (FWbVmTool& T : M.Tools)
+		{
+			for (const TCHAR* C : Coming) { if (T.Mode == C) { T.bReady = false; T.Later = FString::Printf(TEXT("Arrives with the %s update tonight."), C); } }
+		}
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));
+		M.Panels.Add(Tool(TEXT("demand"), TEXT("N"), TEXT("Demand"), TEXT("Who would travel where: an arc from each town to each town people want to reach, bright where your lines carry them, faint where nobody does yet."), TEXT(""), 0));
+		M.StandIns.Add(TEXT("the demand overlay: an estimate by the interface (bigger and nearer towns more) until the simulation's flows land (docs/core/api.md 19.3)"));
 		M.Stock.Reset();
-		// >>> ui (the decades): the upgrade tool's icon, and the guideway as a tool of its own on the bar (the world lays it as
-		// the track tool's fifth option: UWbUiSubsystem::GetTool says "track", 4 while it is in hand)
-		for (FWbVmTool& T : M.Tools)
-		{
-			// Icons the art kit has for what the engine side named by id.
-			if (T.Id == TEXT("upgrade"))
-			{
-				T.Icon = TEXT("electric");
-				static const TCHAR* OptIcons[] = { TEXT("electric"), TEXT("fastest"), TEXT("undo") };
-				for (int32 o = 0; o < T.Options.Num() && o < 3; ++o) { T.Options[o].Icon = OptIcons[o]; }
-			}
-			if (T.Id == TEXT("land"))
-			{
-				T.Icon = TEXT("raise_land");
-				static const TCHAR* OptIcons[] = { TEXT("raise_land"), TEXT("lower_land"), TEXT("raise_land"), TEXT("lower_land") };
-				for (int32 o = 0; o < T.Options.Num() && o < 4; ++o) { T.Options[o].Icon = OptIcons[o]; }
-			}
-			if (T.Id == TEXT("track") && T.Options.Num() > 4) { T.Options.SetNum(4); }
-		}
-		M.Tools.Add(Tool(TEXT("guideway"), TEXT("8"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320));
-		M.Tools.Last().Icon = TEXT("maglev");
 		// <<< ui
 	}
 	if (M.Stock.Num() == 0 && Content)
@@ -792,6 +839,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.YearFrom = Vt.year_from; St.YearTo = Vt.year_to; St.LifeYears = Vt.life_years; St.Reliability = Vt.reliability; St.Needs = Vt.needs;
 			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
 			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
+			St.Mode = WbUiModeOf(Vt);
 			if (bCarries)
 			{
 				const wb::CargoType& Ct = Content->cargo[Vt.cargo];
@@ -869,6 +917,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			if (Ms.stations[k].id != SimId) { continue; }
 			St.Name = Str(Ms.stations[k].name);
 			if (Ms.stations[k].town != wb::kNoId) { St.Town = FString::Printf(TEXT("w%u"), Ms.stations[k].town); }
+			WbUiPartsOf(Ms.stations[k], St.Parts);
 			if (k >= int32(S.stations.size()) || !Content) { break; }
 			const wb::StationStatus& Ss = S.stations[k];
 			for (int32 c = 0; c < int32(Ss.cargo.size()) && c < int32(Content->cargo.size()); ++c)
@@ -884,11 +933,53 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 				Row.bActive = Cs.active; Row.bAccepted = Cs.accepted; Row.AcceptPoints = Cs.accept_points;
 				Row.Rating = Cs.active ? FMath::RoundToInt(Cs.rating / 10.0f) : -1;
 				Row.LoadedLast = int32(Cs.loaded_last_month); Row.DeliveredLast = int32(Cs.delivered_last_month); Row.LostLast = int32(Cs.lost_last_month);
+				// Night 3: what waits, by where it goes and where it next gets off, with the core's sentence for each.
+				Row.TransferredLast = int32(Cs.transferred_last_month);
+				for (int32 g = 0; g < int32(Cs.groups.size()) && g < 4; ++g)
+				{
+					const wb::WaitingGroup& Wg = Cs.groups[g];
+					FWbVmWaitGroup Gv;
+					Gv.Amount = int32(Wg.amount);
+					Gv.To = Str(FWbUiSimHost::PlaceName(S, Wg.to));
+					for (const wb::StationView& Nv : Ms.stations) { if (Nv.id == Wg.next) { Gv.Next = Str(Nv.name); } }
+					Gv.bStuck = !Wg.to.none() && Wg.next == wb::kNoId;
+					Gv.Why = Str(FWbUiSimHost::WhyWaiting(S, Ms.stations[k].id, wb::u8(c), Wg));
+					Row.Groups.Add(Gv);
+				}
 				St.Cargo.Add(Row);
 			}
 			break;
 		}
 	}
+
+	// ---- night 3: demand between places (docs/core/api.md 19.3), for the overlay and the town window, every 2 s ----
+	if (!S.flows.empty() && Content && FPlatformTime::Seconds() - FlowsReadAt > 2.0)
+	{
+		FlowsReadAt = FPlatformTime::Seconds();
+		auto Key = [](wb::PlaceRef P) { return P.kind == wb::PlaceKind::Industry ? FString::Printf(TEXT("i%u"), P.id) : FString::Printf(TEXT("w%u"), P.id); };
+		auto At = [&S](wb::PlaceRef P, FVector& Out)
+		{
+			double X = 0.0, Y = 0.0;
+			if (!FWbUiSimHost::PlaceCentre(S, P, X, Y)) { return false; }
+			Out = Wb::ToUE(X, Y, Ground(X, Y) + 12.0);
+			return true;
+		};
+		Ui->Flows.Reset();
+		for (const wb::FlowView& F : S.flows)
+		{
+			FWbVmFlow V;
+			if (!At(F.from, V.A) || !At(F.to, V.B)) { continue; }
+			V.From = Key(F.from); V.To = Key(F.to);
+			V.FromName = Str(FWbUiSimHost::PlaceName(S, F.from)); V.ToName = Str(FWbUiSimHost::PlaceName(S, F.to));
+			if (F.cargo < Content->cargo.size()) { V.Cargo = Str(Content->cargo[F.cargo].id); }
+			V.Potential = int32(F.potential); V.Carried = int32(F.carried_month); V.CarriedLast = int32(F.carried_last_month); V.Waiting = int32(F.waiting);
+			V.State = uint8(F.state);
+			V.Why = Str(FWbUiSimHost::WhyFlow(S, F));
+			Ui->Flows.Add(V);
+		}
+		Ui->bFlowsReal = true;
+	}
+	else if (S.flows.empty()) { Ui->bFlowsReal = false; }
 
 	// ---- industries: last month's output, what stations took, what came in ----
 	for (int32 i = 0; i < M.Industries.Num() && Content; ++i)
@@ -1394,6 +1485,8 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 	case EWbAct::DeleteLine: { const FWbVmLine* Line = M.Line(Action.A); return Line && Do(wb::cmd::delete_line(Line->SimId)); }
 	case EWbAct::Undo:
 	{
+		// The building engineer's undo plays the lifting in the world, then submits the core's undo (night 3).
+		if (WbUiWorldUndo(AWbBuild::Get(GetWorld()))) { UndoCheckIn = 0; return true; }
 		wb::Command C = wb::cmd::undo();
 		C.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(C);

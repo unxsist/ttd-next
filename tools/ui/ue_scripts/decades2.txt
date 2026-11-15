@@ -197,7 +197,7 @@ jshot d12_roster_1941
 closeall
 tool none
 # ---- the upgrade tool: wires along the line, and high speed refused before 1964 (Why not?) ----
-xkey Seven
+xkey Five
 expect tool upgrade
 xkey W
 cam set 1190 664 0 52 560
@@ -212,7 +212,7 @@ jshot d14_upgrade_wires
 xrelease
 wait 30
 tool none
-xkey Eight
+xkey Six
 expect tool guideway
 xdrag map:980,760 map:1300,760 120 hold
 jshot d15_guideway_why_not

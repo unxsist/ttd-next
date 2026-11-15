@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "wb/air.h"
 #include "wb/command.h"
 #include "wb/content.h"
 #include "wb/demand.h"
@@ -22,7 +23,7 @@
 
 namespace wb {
 
-constexpr u32 kSnapshotVersion = 7; // 7: 16 cargo slots (night 3, the cargo web)
+constexpr u32 kSnapshotVersion = 8; // 7: 16 cargo slots; 8: industries through service (night 3, the cargo web)
 constexpr int kMaxCompanies = 8;
 
 // ---- Calendar --------------------------------------------------------------
@@ -155,7 +156,22 @@ struct IndustryCargo {
     u32 received_last = 0;
     u32 stock = 0;             // processing: delivered and not yet used
     u16 rem = 0;               // tenths of a month's output not yet made
+    // Service (docs/mechanics/09-industries.md 7.4): a primary output's level (units a month before
+    // the era curve; 0: the type's base, not yet reviewed), the last month at least 60 % of it was
+    // carried, and the last three months' production and carriage.
+    i32 level = 0;
+    i32 good_month = -1000;
+    u32 prod3[3] = {0, 0, 0};
+    u32 trans3[3] = {0, 0, 0};
 };
+enum IndustryState : u8 { kIndustryOpen = 0, kIndustryClosing = 1 };
+// The one thing an industry's window says about it (docs/mechanics/09-industries.md 4.10).
+enum IndustryWhy : u8 {
+    kWhyIndSteady = 0, kWhyIndUnserved = 1, kWhyIndRising = 2, kWhyIndFallingDropped = 3, kWhyIndFallingUnserved = 4,
+    kWhyIndClosing = 5, kWhyIndIdleWorks = 6, kWhyIndWaitingForInput = 7, kWhyIndAtCapacity = 8, kWhyIndConsumer = 9
+};
+// Why a level last changed (docs/mechanics/09-industries.md 7.4).
+enum IndustryChange : u8 { kChangeNone = 0, kChangeWellServed = 1, kChangeServed = 2, kChangeDropped = 3, kChangeUnserved = 4 };
 
 struct Industry {
     WorldId world = kHomeWorld; // the world it is on
@@ -167,6 +183,13 @@ struct Industry {
     u32 town = kNoId;
     u16 cap_rem = 0; // processing: tenths of a month's capacity carried over
     IndustryCargo cargo[kMaxCargo];
+    // Its life (docs/mechanics/09-industries.md 7.5, 7.6).
+    u8 state = kIndustryOpen;
+    i32 closes_month = 0;     // closing: the economy month it goes
+    u16 failing_months = 0;   // months in a row it has been failing
+    u16 ok_months = 0;        // closing: months in a row it has not been
+    i32 opened_month = 0;     // the economy month it opened (0: with the map)
+    u8 last_change = kChangeNone;
     std::vector<PlaceFlow> flows; // destinations of its freight (docs/core/api.md 19)
 };
 
@@ -393,6 +416,55 @@ struct Train : Carrier {
     TrainSpec spec;        // derived
 };
 
+// ---- Aircraft and airports (docs/core/api.md 21) ----------------------------------
+// What an airport is doing (one per airport part).
+struct AirportState {
+    u32 station = kNoId;
+    u16 layout = 0;
+    i32 x0 = 0, y0 = 0;      // the footprint's south-west tile
+    u8 rot = 0;
+    i32 level = 0;           // the level the footprint stands at
+    i32 built_year = 0;
+    u8 owner = 0;
+    u32 runway = kNoId;      // the aircraft that holds the runway (rolling, or on the approach and landing)
+    u32 arrival = kNoId;     // the arrival given the next landing (sequenced; it takes the runway at the approach)
+    std::vector<u32> stands; // per stand: the aircraft that holds it, or kNoId
+    u8 wind_end = 0;         // 0 land and take off towards the layout's north end, 1 the south end
+    u32 built_seq = 0;       // the undo record that built it (UndoRecord::seq), 0 none
+};
+
+struct Aircraft : Carrier { // vehicles = {type}; cargo: passengers and mail (CargoLoad::vehicle 0)
+    u16 type = 0;             // vehicle type index
+    AirPhase phase = AirPhase::InHangar;
+    u32 airport = kNoId;      // the station whose airport it is on (ground phases), or kNoId in the air
+    u32 dest = kNoId;         // the station it is bound for
+    u16 next_stop = 0;        // index of the line stop it stands at or is bound for
+    i16 stand = -1;           // the stand it holds (at `airport`, or at `dest` once cleared)
+    u8 runway_end = 0;        // the direction it uses the runway in (AirportState::wind_end)
+    bool cleared = false;     // an arrival that holds the destination's runway and a stand
+    bool has_runway = false;  // it holds the runway of `airport` (departing) or `dest` (arriving)
+    bool gear_down = true;
+    bool reverse = false;     // pushing back: it moves tail first
+    // Position in 1/256 mm (z: above level 0); heading.
+    i64 px = 0, py = 0, pz = 0;
+    Angle heading = 0;
+    i32 speed_q = 0;          // Q16 mm per tick along the heading (negative pushing back)
+    i32 climb_q = 0;          // Q16 mm per tick, + up
+    i32 turn = 0;             // heading change in the last tick
+    i64 prev_px = 0, prev_py = 0, prev_pz = 0; // the tick before (for interpolation)
+    Angle prev_heading = 0;
+    // A ground path: points in mm (map coordinates), followed in order.
+    std::vector<i32> path;    // x0, y0, x1, y1, ...
+    u32 path_at = 0;          // the point it heads for
+    u32 release_at = 0xFFFFFFFFu; // ground: it gives the runway back on reaching this path point
+    u32 wait = 0;             // ticks to the next loading step
+    u32 asked_tick = 0;       // when it asked for the runway (first come, first served)
+    u8 hold_slot = 0;         // its level in the stack while holding
+    i64 rolled_mm = 0;        // wheel travel on the ground
+    bool to_hangar = false;   // sent to the hangar: it stays there on arrival
+    u32 stood = 0;            // ticks at the stand
+};
+
 // ---- Road vehicles (docs/core/api.md 20) -----------------------------------------
 enum class RoadState : u8 {
     Idle = 0,          // on the road without a line to run
@@ -605,6 +677,20 @@ enum class EventType : u8 {
     TrainBrokeDown = 20,  // a train id, c 1 = it stopped, 0 = it limps on
     TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
     TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
+    // Aircraft (docs/core/api.md 21; a is the aircraft id):
+    AircraftBought = 140,     // b station (its hangar), value the price
+    AircraftPushback = 141,   // b station
+    AircraftTookOff = 142,    // b station, c runway end
+    AircraftLanded = 143,     // b station, c runway end
+    AircraftAtStand = 144,    // b station, c stand
+    AircraftHolding = 145,    // b station: it began to circle
+    AircraftLandingFee = 146, // b station, value the fee
+    AircraftSold = 147,       // value what it fetched
+    // Industries through time (docs/core/api.md 15.7; core 3's range 100 to 109).
+    IndustryOpened = 100,  // a industry id
+    IndustryClosing = 101, // a industry id, b the economy month it will close (0: the notice withdrawn)
+    IndustryClosed = 102,  // a industry id (gone now), c its type
+    IndustryChanged = 103, // a industry id, b cargo, c the new level, d the cause (IndustryChange)
     // Road vehicles (docs/core/api.md 20.3; Event::mode is kModeRoad). a is the road vehicle id.
     RoadVehicleBought = 60,      // b depot id, value = the price
     RoadVehicleLeftDepot = 61,   // b depot id
@@ -653,6 +739,8 @@ struct World {
     Pool<Town> towns;
     Pool<Depot> depots;
     Pool<Industry> industries;
+    Pool<AirportState> airports; // docs/core/api.md 21: one per airport part
+    Pool<Aircraft> aircraft;
     Pool<RoadVehicle> road_vehicles; // docs/core/api.md 20
     std::vector<Lock> locks; // by id (the low end tile's index); docs/core/api.md 22.3
     Pool<Ship> ships;        // docs/core/api.md 22.5
@@ -767,5 +855,16 @@ u32 town_yards_settle(World& w);
 // The tick a building site will be finished (its new building standing, or the land cleared), as
 // its stages are planned now (docs/core/api.md 17.5).
 u32 site_finishes(const World& w, const Site& s);
+
+// Industries through time (core/src/industries.cpp, docs/core/api.md 15.7): whether a site keeps a
+// type's placement rule, and a primary output's level (units a month before the era curve).
+bool industry_site_ok(const World& w, u16 type, i32 x, i32 y);
+// The one thing to say about an industry (IndustryWhy), and the cargo it is about (-1: none).
+u8 industry_why(const World& w, const Industry& ind, i32& cargo);
+// Per mille of a primary output carried over the last three months, -1 when none was made.
+i32 industry_share3(const IndustryCargo& ic);
+// Once an economy month (the economy calls it as the month's books close; tests may too).
+void industries_month(World& w);
+i32 industry_level_of(const Industry& ind, const IndustryType& it, int cargo);
 
 } // namespace wb

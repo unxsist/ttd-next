@@ -290,6 +290,17 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.25 + 0.2 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
 				}
 			}
+			// The skipper's car on the aft deck (the art's car anchor), turned across the boat.
+			if (const FVector* CarAt = Info->Anchors.Find(FName(TEXT("car"))))
+			{
+				static const FName CarAsset(TEXT("car_1965_a"));
+				if (WbRail::FindMesh(CarAsset))
+				{
+					FBatch& CB = Hulls(CarAsset, NAME_None, FLinearColor::White);
+					CB.Xf.Add(Body.Child(*CarAt).AboutZ(UE_DOUBLE_HALF_PI).ToUE());
+					CB.Custom.Append(Weather, WbWeather::NumFloats);
+				}
+			}
 			// Navigation lights: red to port, green to starboard, white at the masthead.
 			if (Lamps)
 			{

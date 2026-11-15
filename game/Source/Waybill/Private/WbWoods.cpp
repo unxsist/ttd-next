@@ -209,6 +209,7 @@ void AWbWoods::Tick(float DeltaTime)
 		if (!C.bGrown && D < Range) { Want.Emplace(D, I); }
 		else if (C.bGrown && D > Range * 1.3) { Release(C); }
 	}
+	int32 Planted = 0;
 	if (Want.Num() > 0)
 	{
 		Want.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; });
@@ -230,8 +231,9 @@ void AWbWoods::Tick(float DeltaTime)
 		Grown.SetNum(Count);
 		ParallelFor(Count, [&](int32 K) { Grow(Chunks[Want[K].Value], Grown[K]); });
 		for (int32 K = 0; K < Count; ++K) { Plant(Chunks[Want[K].Value], Grown[K]); }
+		Planted = Count;
 	}
-	bPending = Want.Num() > (Live == 0 ? 0 : FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("woods.chunks_per_frame"), 4.0f))));
+	bPending = Want.Num() > Planted;
 	LogClock += DeltaTime;
 	if (LogClock > 10.0)
 	{

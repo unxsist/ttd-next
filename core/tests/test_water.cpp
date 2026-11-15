@@ -299,6 +299,7 @@ WB_TEST(water_ship_pose_is_continuous) {
     sim.publish();
     present::ShipPose before, after;
     double worst_jump = 0, worst_turn = 0, lowest = 1e9, highest = -1e9;
+    bool saw_lock = false, saw_alongside = false;
     std::shared_ptr<const Snapshot> prev = sim.snapshot();
     for (int t = 0; t < 30000; ++t) {
         sim.step(1);
@@ -318,8 +319,12 @@ WB_TEST(water_ship_pose_is_continuous) {
             lowest = std::min(lowest, after.pos.z);
             highest = std::max(highest, after.pos.z);
         }
+        const std::string why = why_ship(*cur, cur->ships[0]);
+        saw_lock = saw_lock || why.find("rising 1 m") != std::string::npos;
+        saw_alongside = saw_alongside || why.find("Alongside at") != std::string::npos;
         prev = cur;
     }
+    WB_EXPECT(saw_lock && saw_alongside); // the "Why?" line follows the boat
     if (worst_jump > 0.01 || worst_turn > 2.0) std::printf("  pose jumps %.3f m, turns %.2f deg in a tick\n", worst_jump, worst_turn);
     WB_EXPECT(worst_jump <= 0.01);
     WB_EXPECT(worst_turn <= 2.0);

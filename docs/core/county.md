@@ -510,6 +510,37 @@ people (2 km), the 4 km county's 43,484.
 **Not good enough yet** (start years): the 2 km county's town stops near 14,000; the figures
 wear 1905 clothes; most of a later county's buildings are stand-ins until the era art lands.
 
+## The coast (night 3)
+
+![Sallowwold, seed 9, the sea along its east edge (debug, north up): the estuary's bay, a headland north of it, the two ports' quay ground at the shore](sallowwold_map.jpg)
+
+`county --seed <n> --coast east` makes a **coastal county**: the same county with the sea along its
+east edge. Without `--coast` nothing changes (Marlvale and its years are byte for byte as before).
+The county that ships is **Sallowwold**, seed 9: `content/maps/sallowwold.wbmap` (check:
+`county_coast_matches_its_seed`).
+
+- **The coastline** runs north to south some 28 tiles in from the east edge, wandering 15 tiles
+  either way over half a kilometre with smaller headlands and bays on it, and is drawn back into a
+  **bay** 10 tiles deep round the river's mouth.
+- **The sea** is at the lower river's level (3 m), a metre deep at the shore, 2 m a tile out and
+  3 m from three tiles out (`water_class` sea). Its tiles carry `kWorkSea` (`wb/water.h`), written in
+  the map as `water x0 y0 x1 y1 3 sea`.
+- **The estuary**: the river widens over its last 50 tiles to the sea, to about 100 m at the mouth,
+  2 m deep in the middle (river class), so a coaster can come up it.
+- **The shore**: where the coast is low (most of it), a coastal plain a metre over the sea behind a
+  beach of sand; on stretches away from the estuary the land runs to the sea as it lies and the
+  slope rule cuts it into **cliffs** (four metres an edge). Woods and fields come down to them.
+- **Two ports**: a row of six tiles of quay ground along a straightened shore, kept free as a
+  station ground is, the sea dredged 3 m deep from its front edge (a container ship can berth
+  there), one beside the estuary and one 80 to 140 tiles along the coast. The generator prints
+  them: Sallowwold `port 1: quay ground x 210, y 135..140, front east` and `port 2: x 238,
+  y 21..26`. A quay there is `cmd::build_quay(210, 135, kEdgeE, 6)`.
+- Only `east` tonight (the river flows west to east, so its mouth is there).
+
+**Not good enough yet**: no road reaches the ports (a lane to each is the next step); no fishing
+village, harbour wall, jetties or boats on the coast; the coastal plain is very even; the beaches
+are one tile of sand; the backdrop's sea is flat.
+
 ## Running it
 
 ```sh

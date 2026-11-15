@@ -1,0 +1,4 @@
+# Core 1's road scene (Marlvale 1905): the cross-town stops at tiles (101,96) and (131,99), the depot at (120,103).
+shot stopa   dur=14 look=812,772 dist=230 bearing=30 pitch=34 fov=15 blur=0.8
+shot stopb   dur=14 look=1052,796 dist=230 bearing=220 pitch=34 fov=15 blur=0.8
+shot depot   dur=8  look=964,828 dist=200 bearing=60 pitch=32 fov=15 blur=0.8

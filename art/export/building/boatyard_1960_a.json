@@ -1,0 +1,338 @@
+{
+ "id": "boatyard_1960_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0432,
+   -6.519,
+   -2.6
+  ],
+  "max": [
+   4.2,
+   5.0098,
+   4.85
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "smoke": [
+   3.2,
+   3.8,
+   5.35
+  ],
+  "launch": [
+   -1.9,
+   -6.0,
+   -1.5
+  ],
+  "berth_centre": [
+   -1.9,
+   -6.0,
+   -1.5
+  ],
+  "work": [
+   -0.4,
+   0.5,
+   0.0
+  ]
+ },
+ "tris": 15748,
+ "materials": [
+  "m_stone_concrete_quay",
+  "m_ashlar_wet",
+  "m_rail_trim",
+  "m_ship_oxide",
+  "m_ship_grey",
+  "m_timber_dark",
+  "m_ship_yellow",
+  "m_ship_blue",
+  "m_ship_black",
+  "m_iron",
+  "m_iron_paint",
+  "m_rope",
+  "m_paving_quay"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1205872,
+ "problems": [],
+ "notes": "Shipyard (ship depot): a steel shipyard of about 1960: a steel tug hull in red-oxide primer on a concrete slip. One tile, the water at -Y: the slip runs 2.5 m beyond the front edge under the water in front. Origin on the yard's ground.",
+ "wmask": {
+  "file": "boatyard_1960_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 28.6,
+  "coverage": 0.486,
+  "area_m2": 621.5,
+  "borrowed_faces": 0,
+  "seconds": 4.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.406,
+   0.191,
+   0.124,
+   0.272
+  ]
+ },
+ "water": {
+  "water_z": -1.5,
+  "water_z_range": [
+   -3.0,
+   -1.0
+  ],
+  "water_edge_y": -4.0,
+  "wet_slots": [
+   "m_ashlar_wet"
+  ]
+ },
+ "module": "shipyard",
+ "entry": "-Y",
+ "slip_reaches_y": -6.5,
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.75,
+ "surfaces": {
+  "m_stone_concrete_quay": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ashlar_wet": {
+   "texture": "stone_wet_algae",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.9,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_oxide": {
+   "texture": "hull_steel_rusty",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.4,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_grey": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_dark": {
+   "texture": "timber_tarred",
+   "library": "ships",
+   "covers_m": [
+    1.5,
+    1.5
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_blue": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_black": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paving_quay": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 0.7,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_stone_concrete_quay": {
+   "base_color_linear": [
+    0.305,
+    0.2961,
+    0.2623
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  "m_ashlar_wet": {
+   "base_color_linear": [
+    0.0612,
+    0.0648,
+    0.0452
+   ],
+   "roughness": 0.35,
+   "metallic": 0.0
+  },
+  "m_rail_trim": {
+   "base_color_linear": [
+    0.0802,
+    0.0723,
+    0.0648
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6
+  },
+  "m_ship_oxide": {
+   "base_color_linear": [
+    0.0976,
+    0.0212,
+    0.013
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_ship_grey": {
+   "base_color_linear": [
+    0.15,
+    0.162,
+    0.162
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_timber_dark": {
+   "base_color_linear": [
+    0.0423,
+    0.0273,
+    0.0176
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "m_ship_yellow": {
+   "base_color_linear": [
+    0.552,
+    0.305,
+    0.013
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_ship_blue": {
+   "base_color_linear": [
+    0.0116,
+    0.0343,
+    0.0931
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_ship_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0097
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_iron_paint": {
+   "base_color_linear": [
+    0.016,
+    0.016,
+    0.016
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_rope": {
+   "base_color_linear": [
+    0.2159,
+    0.15,
+    0.0762
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "m_paving_quay": {
+   "base_color_linear": [
+    0.2623,
+    0.2542,
+    0.2232
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  }
+ }
+}

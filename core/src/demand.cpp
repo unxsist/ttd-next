@@ -394,7 +394,7 @@ struct Candidate {
     i64 weight = 0;
 };
 
-bool industry_takes_cargo(const World& w, const Industry& ind, u32 cargo) { return industry_takes(w.content->industries[ind.type], cargo); }
+bool industry_takes_cargo(const World& w, const Industry& ind, u32 cargo) { return ind.state != kIndustryClosed && industry_takes(w.content->industries[ind.type], cargo); } // (a derelict works takes nothing: core 3)
 
 // For each place a reachable station serves: its cheapest such station. Sorted by place.
 void reachable_places(World& w, const Station& here, u32 here_id, u8 cargo, std::vector<Candidate>& out) {

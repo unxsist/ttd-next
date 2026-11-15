@@ -631,7 +631,11 @@ void Gen_sites(Gen& g) {
             // One village across the river from the town if the land allows it.
             const bool na = g.bank(sites[a].x * kT, sites[a].y * kT).side > 0;
             const bool nb = g.bank(sites[b].x * kT, sites[b].y * kT).side > 0;
-            const i64 score = sites[a].score + sites[b].score + (na || nb ? 0 : 500) + (na && nb ? 250 : 0);
+            i64 score = sites[a].score + sites[b].score + (na || nb ? 0 : 500) + (na && nb ? 250 : 0);
+            if (g_coast >= 0) { // a port town: one of the villages as near the coast as the land lets it stand
+                const i64 ca = -g.sea_d(sites[a].x * kT, sites[a].y * kT), cb = -g.sea_d(sites[b].x * kT, sites[b].y * kT);
+                score += std::max<i64>(0, std::min(ca, cb)) / kT * 40;
+            }
             if (score < best) {
                 best = score;
                 ba = static_cast<int>(a);
@@ -884,6 +888,19 @@ struct Build {
             qx = lo_x;
             return true;
         };
+        // Port 1 beside the port town (the place nearest the coast, if one stands within 40 tiles of
+        // it), else beside the estuary; port 2 80 tiles or more along the coast.
+        i64 target_y = mouth;
+        {
+            i64 nearest = 40 * S * kT;
+            for (const Town& tn : g.towns) {
+                const i64 c = -g.sea_d(tn.cx * kT, tn.cy * kT);
+                if (c >= 0 && c < nearest) {
+                    nearest = c;
+                    target_y = tn.cy * kT;
+                }
+            }
+        }
         for (int pass = 0; pass < 2; ++pass) {
             int best_y = -1, best_x = -1;
             i64 best = static_cast<i64>(1) << 60;
@@ -891,7 +908,7 @@ struct Build {
                 int qx = -1;
                 if (!site(y, qx)) continue;
                 const i64 dm = std::abs((y + len / 2) * kT - mouth);
-                i64 score = dm;
+                i64 score = std::abs((y + len / 2) * kT - target_y);
                 if (pass == 0 && dm < 14 * S * kT) continue; // beside the estuary, not in its mouth
                 if (pass == 1) {
                     const int d = std::abs(y - port_list[0].y0);

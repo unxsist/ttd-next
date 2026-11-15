@@ -170,6 +170,7 @@ struct IndustryStatus {
     u8 state = 0;          // IndustryState: open, or closing
     i32 closes_month = 0;  // closing: the economy month it goes
     u8 last_change = 0;    // IndustryChange: why its level last moved
+    u8 look = 0;           // IndustryLook: running, struggling (asset_struggling), closed (asset_closed, derelict)
     u8 why = 0;            // IndustryWhy: the one thing to say about it (why_industry gives the sentence) ...
     i16 why_cargo = -1;    // ... and the cargo it is about
     std::vector<DestinationView> destinations; // where its freight goes (docs/core/api.md 19.3)

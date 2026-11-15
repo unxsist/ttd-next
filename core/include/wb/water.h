@@ -86,6 +86,10 @@ i32 lock_index_at(const World& w, i32 x, i32 y);
 // The chamber's surface now, in mm (between low and high as it fills or empties).
 i32 lock_chamber_mm(const Lock& l, u32 tick);
 
+// A coastal county's ports (docs/core/county.md, "The coast"): rows of 6 tiles of land whose fronts
+// face east onto water dredged to sea depth. (x, y0) of each, from south to north.
+std::vector<std::pair<i32, i32>> find_ports(const Map& map);
+
 // ---- Tools (docs/core/api.md 22.2, 22.3) -------------------------------------------------------
 struct Content;
 struct Command;

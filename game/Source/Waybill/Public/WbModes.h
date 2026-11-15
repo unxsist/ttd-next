@@ -27,6 +27,9 @@ class UInstancedStaticMeshComponent;
 struct FWbMapData;
 namespace wb { struct Snapshot; }
 
+/** A small lamp that moves with something (a ship's or an aircraft's navigation lights), for this frame. */
+struct FWbLamp { FVector Pos = FVector::ZeroVector; FLinearColor Colour = FLinearColor::White; float Strength = 5.0f; float Size = 1.0f; };
+
 /** A ship as the screen needs it. */
 struct FWbShipView
 {
@@ -57,6 +60,7 @@ struct FWbAircraftView
 	bool bGearDown = true;
 	double Gear = 1.0;                   // 0 up .. 1 down (the legs fold through their retract angle)
 	double AboveGround = 0.0;            // metres: a taildragger flies level only once it is off the ground
+	bool bAtStand = false;               // parked at its stand: the ground crew's steps, bowser and baggage come to it
 	bool bVisible = true;
 	FLinearColor Livery = FLinearColor(0.85f, 0.85f, 0.85f, -1.0f);   // alpha below 0: the art's own paint_default
 };
@@ -65,6 +69,7 @@ class WAYBILL_API FWbShips
 {
 public:
 	void Init(AActor* InOwner, FWbSteam* InSteam = nullptr);
+	TArray<FWbLamp>* Lamps = nullptr;   // where its navigation lights go this frame (FWbModes draws them)
 	/** Every frame with the ships placed for it. GameSeconds: the game's clock (the foam ages with it and stops when paused). */
 	void Update(const TArray<FWbShipView>& Ships, double GameSeconds, const FVector& CameraMap);
 	int32 NumFoamVerts() const { return FoamVerts; }
@@ -95,6 +100,8 @@ class WAYBILL_API FWbAir
 public:
 	void Init(AActor* InOwner);
 	void Update(const TArray<FWbAircraftView>& Aircraft, double GameSeconds, const FVector& CameraMap);
+	TArray<FWbLamp>* Lamps = nullptr;
+	FWbSteam* Steam = nullptr;          // a puff of tyre smoke at touchdown
 
 	/** A runway to light (from the 1950s): threshold to threshold, map metres, and its width. */
 	struct FRunway { FVector A, B; double Width = 45.0; int32 Year = 1950; };
@@ -123,6 +130,9 @@ private:
 	TArray<FVector> EdgeLamps, ApproachLamps;
 	uint32 LampSig = 0;
 	TMap<uint32, double> GearNow;             // the gear eased over eight seconds (the core says up or down)
+	TMap<uint32, double> WasAbove;            // last frame's height over the ground (a touchdown is the step to zero)
+	struct FTouch { int32 Handle = INDEX_NONE; double Until = 0.0; };
+	TArray<FTouch> Touches;                   // the tyre-smoke vents, reused
 	double Clock = 0.0;
 	FVector Wind = FVector(3.0, 1.0, 0.0);   // m/s at height
 };
@@ -136,12 +146,13 @@ class WAYBILL_API FWbPlaced
 {
 public:
 	struct FItem { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };   // map metres; compass bearing the art's front (-Y) faces
-	void Init(AActor* InOwner) { Owner = InOwner; }
+	void Init(AActor* InOwner, const TCHAR* InLabel = TEXT("station parts")) { Owner = InOwner; Label = InLabel; }
 	void Set(const TArray<FItem>& Items);
 	int32 Num() const { return Shown; }
 
 private:
 	AActor* Owner = nullptr;
+	const TCHAR* Label = TEXT("");
 	uint32 Signature = 0;
 	int32 Shown = 0;
 	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;
@@ -174,7 +185,7 @@ class WAYBILL_API FWbModes
 {
 public:
 	void Init(AActor* InOwner, bool bDemo, FWbSteam* Steam = nullptr);
-	void Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap);
+	void Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap, const FWbTraffic* Traffic = nullptr);
 	/**
 	 * The simulation's ships, aircraft and road vehicles (docs/core/api.md 20.3, 21.2, 22.5), posed for the frame. Each mode
 	 * switches on by itself when the core's header for it is there. Road vehicles go to the traffic (FWbTraffic::SetFleet).
@@ -194,12 +205,18 @@ private:
 	FWbShips Ships;
 	FWbAir Air;
 	FWbPlaced Parts;
+	FWbPlaced Apron;                          // what stands round an aircraft at its stand
+	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
+	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
+	void DrawLamps();
 	// Canals and locks (docs/core/api.md 22): the canal's pieces by chunk (32 x 32 tiles), found again only where the map
 	// changed; the locks' heads and chambers; the gate leaves and the chamber's water, which move.
 	FWbPlaced Canals;
 	// Cargo piles (night 3): each industry's art and where it stands, found again when the industries change
-	struct FWorks { uint32 Id = 0; FName Asset; FVector Pos = FVector::ZeroVector; double Yaw = 0.0; };   // yaw: counter-clockwise degrees (object_yaw_deg)
+	struct FWorks { uint32 Id = 0; FName Asset; FVector Pos = FVector::ZeroVector; double Yaw = 0.0; uint8 Fail = 0; double HalfX = 12.0, HalfY = 12.0; };   // Fail: 0 working, 1 struggling, 2 closed (smoke damped to match)   // yaw: counter-clockwise degrees (object_yaw_deg)
 	TArray<FWorks> Works;
+	TSet<uint64> WorksSmoking;                // industries whose smoke_* stacks are lit (by id and asset)
+	FWbSteam* SteamRef = nullptr;
 	uint32 WorksSig = 0;
 	double WorksAt = -1e9;
 	void ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out);

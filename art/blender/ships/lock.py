@@ -57,6 +57,9 @@ def wall_side(sgn, rise, recess, seed, behind):
         o.append(ww.sweep([a, b], [(0.6, BED - 0.1), (0.03, BED - 0.1), (0.03, -0.6), (0.6, -0.6)], "m_ashlar_wet", name="wall_foot", part="walls"))
     o += ww.copings(pts, T, width=0.5, thick=0.3, seed=seed, block=(0.8, 1.3))
     straight = [(HW, -4.0), (HW, 4.0)] if sgn > 0 else [(-HW, 4.0), (-HW, -4.0)]
+    wpts = ww.edge_points(straight, 0.5 + (REC if recess else 0.0) + 0.04, T - 0.02, step=0.2, seed=seed + 5, keep=0.9)
+    wpts += ww.edge_points(pts, -0.02, (rise + 0.15, T - 0.5), step=0.7, seed=seed + 6, keep=0.2)
+    o.append(sk.tufts(wpts, h=0.26, seed=seed, blades=(6, 12)))
     if behind == "towpath":
         o.append(ww.strip(straight, 0.5 + (REC if recess else 0.0), 1.95, T - 0.03, "m_gravel_towpath", name="towpath", fall=0.04, edge=0.15))
     else:
@@ -100,12 +103,12 @@ def sill_lower():
 
 def breast_wall(rise):
     """The upper head's breast wall: the step in the bed under the upper gates, from the chamber bed up to the upper sill."""
-    o = ww.ashlar_face([(HW, GY + 0.25), (-HW, GY + 0.25)], -0.6, rise - 1.75, z_wet=rise - 0.2, seed=41)
+    o = ww.ashlar_face([(-HW, GY + 0.25), (HW, GY + 0.25)], -0.6, rise - 1.75, z_wet=rise - 0.2, seed=41)
     o.append(rs.plate([(-HW, -4.0), (HW, -4.0), (HW, GY + 0.27), (-HW, GY + 0.27)], 0.3, "m_silt_wet", "+Z", rise + BED, name="upper_bed", part="bed", chamfer=0.0, grid=1.0))
     t = math.tan(math.radians(MITRE))
-    pts = [(-HW, GY - 0.35), (0.0, GY - 0.35 + HW * t * 0.0), (HW, GY - 0.35), (HW, GY + 0.27), (0.0, GY + 0.27), (-HW, GY + 0.27)]
-    o.append(rs.plate([(-HW, GY - 0.35), (HW, GY - 0.35), (HW, GY + 0.27), (-HW, GY + 0.27)], 0.25, "m_ashlar_wet", "+Z", rise + BED + 0.27, name="upper_sill", part="sill",
-                      chamfer=0.02, grid=0.6))
+    # the upper sill: a chevron under the closed leaves, its point out toward the upper pound (-Y), on the upper bed
+    pts = [(-HW, GY + 0.25), (0.0, GY + 0.25 - HW * t), (HW, GY + 0.25), (HW, GY - 0.3), (0.0, max(GY - 0.3 - HW * t, -3.99)), (-HW, GY - 0.3)]
+    o.append(rs.plate(pts, 0.27, "m_ashlar_wet", "+Z", rise + BED + 0.27, name="upper_sill", part="sill", chamfer=0.02, grid=0.6))
     return o
 
 
@@ -201,7 +204,7 @@ def build(args):
                 if not gates_done:
                     for side, sfx in ((1, "r"), (-1, "l")):
                         mid = f"lock_gate_upper_a_{sfx}"
-                        parts[mid] = leaf_mesh(mid, BED + 0.3 + 0.27, 1.0 - 0.15, 1.3, False, side)
+                        parts[mid] = leaf_mesh(mid, BED + 0.27 + 0.02, 1.0 - 0.15, 1.3, False, side)
                     gates_done = True
                 if local:
                     sk.local_shot(f"lock_gates_r{rise}", list(parts.values()), views=["q"])
@@ -226,7 +229,7 @@ def build(args):
                 gz = float(rise) if upper else 0.0
                 for side, sfx in ((1, "r"), (-1, "l")):
                     mid = f"lock_gate_upper_a_{sfx}" if upper else f"lock_gate_lower_a_r{rise}_{sfx}"
-                    entries.append({"mesh": mid, "kind": "gate", "axis": [0, 0, 1], "at": [side * HINGE_X, GY, gz], "closed_deg": -MITRE * side, "open_deg": -88.0 * side,
+                    entries.append({"mesh": mid, "kind": "gate", "axis": [0, 0, 1], "at": [side * HINGE_X, GY, gz], "closed_deg": (MITRE if upper else -MITRE) * side, "open_deg": -88.0 * side,
                                     "side": "right" if side > 0 else "left", "swing_s": 6.0})
             anchors = {"paddle_r": [HW + 1.05, 1.25, T + 0.9], "paddle_l": [-HW - 1.05, 1.25, T + 0.9], "sill": [0.0, GY, BED + 0.3]} if kind.startswith("head") else \
                 {"ladder": [HW, 0.0, T]}

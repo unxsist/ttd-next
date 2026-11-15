@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -4.0,
-   -4.0,
+   -4.155,
+   -4.0778,
    -2.301
   ],
   "max": [
-   4.0,
-   4.0,
-   1.0117
+   4.0833,
+   4.1452,
+   1.4256
   ]
  },
  "parts": [],
@@ -23,18 +23,19 @@
    0.0
   ]
  },
- "tris": 1470,
+ "tris": 2364,
  "materials": [
   "m_brick_blue",
   "m_brick_blue_wet",
   "m_ashlar_trim",
+  "foliage_weeds",
   "m_earth_bank",
   "m_earth_side",
   "m_silt_wet"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 126644,
+ "bytes": 277284,
  "problems": [],
  "notes": "Canal piece (-Y, +X, +Y, -X), towpath none. Origin at the tile centre on the water surface; mirror X for the towpath on the other side. The towpath reaches 0.95 m beyond the tile edge onto the bank.",
  "wmask": {
@@ -42,11 +43,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 65.8,
-  "coverage": 0.839,
-  "area_m2": 203.53,
-  "borrowed_faces": 0,
-  "seconds": 5.2,
+  "px_per_m": 64.3,
+  "coverage": 0.81,
+  "area_m2": 205.7,
+  "borrowed_faces": 888,
+  "seconds": 7.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -59,10 +60,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.123,
-   0.022,
+   0.129,
+   0.023,
    0.097,
-   0.535
+   0.533
   ]
  },
  "water": {
@@ -192,6 +193,15 @@
     0.2462
    ],
    "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "foliage_weeds": {
+   "base_color_linear": [
+    0.2159,
+    0.2874,
+    0.0545
+   ],
+   "roughness": 0.9,
    "metallic": 0.0
   },
   "m_earth_bank": {

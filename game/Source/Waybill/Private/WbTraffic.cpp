@@ -131,6 +131,7 @@ void FWbTraffic::BuildKinds()
 		Kind.Palette = Name.StartsWith(TEXT("bus_")) ? BusPalette : Name.StartsWith(TEXT("pod_")) ? PodPalette
 			: Kind.From < 1945 ? EarlyPalette : Kind.From >= 1988 ? LatePalette : CarPalette;
 		Wheels(*Info, Kind.Wheels);
+		for (const FWbAssetPart& P : Info->Parts) { if (P.Kind == TEXT("cargo")) { FKind::FWheel C; C.Mesh = P.Mesh; C.At = P.At; Kind.Cargo.Add(C); } }   // modes (engine C)
 		Kind.Ahead = Kind.Behind = Kind.Length * 0.5;
 		FString Trailer;
 		if (J->TryGetStringField(TEXT("trailer"), Trailer) && Vec(J, TEXT("hitch"), Kind.Hitch))
@@ -735,6 +736,9 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 			};
 			Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Colour, Car.bParked), Body.ToUE());
 			PutWheels(Body, Kind.Wheels);
+			// modes (engine C): most working lorries are seen loaded
+			if (Kind.Cargo.Num() && ((uint32(Car.Paint) * 2654435761u + uint32(Car.Town + 7) * 40503u) >> 8) % 10u < 7u)   // stable per vehicle (its Rng moves)
+			 { for (const FKind::FWheel& C : Kind.Cargo) { Put(ArtBatch(C.Mesh, NAME_None, 0, FLinearColor::White, Car.bParked), Body.Child(C.At).ToUE()); } }
 			if (!Kind.Trailer.IsNone())
 			{
 				// The trailer: its kingpin on the tractor's hitch, its axles following the way the tractor has come.
@@ -842,7 +846,9 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 // >>> modes (engine C, night 3)
 void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 {
+	FleetLamps.Reset();
 	if (Fleet.Num() == 0) { return; }
+	LampClock = Clock;
 	const FVector Origin = WbRail::Origin();
 	static TSet<FName> Logged;
 	for (const FFleetCar& Car : Fleet)
@@ -870,7 +876,16 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 				if (Delta.SizeSquared() < 9.0) { Shift = FVector(Delta.X, Delta.Y, 0.0); }   // a lane's width at most: a stale place is ignored
 			}
 		}
-		const auto Ground = [Terrain, this](const FVector& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : Terrain ? Terrain->HeightAt(Q.X, Q.Y) : Q.Z; };
+		// On the drawn land, except where the core has it well above the land (a bridge's deck): then the core's own height.
+		// Engine A: a road bridge's deck tiles (FWbRoadNet::DeckAt) first, as the ambient traffic drives them.
+		const double CoreZ = Car.Pos.Z;
+		const bool bDeck = Car.Middle.DeckM >= 0.0 || (Terrain && CoreZ - Terrain->HeightAt(Car.Pos.X, Car.Pos.Y) > 1.0);
+		const auto Ground = [Terrain, bDeck, CoreZ, this](const FVector& Q)
+		{
+			double Deck = 0.0;
+			if (Net.DeckAt(Q.X, Q.Y, Deck)) { return Deck; }
+			return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) : CoreZ;
+		};
 		const FVector P = Car.Pos + Shift;
 		FVector F = FVector(Car.Forward.X, Car.Forward.Y, 0.0).GetSafeNormal();
 		if (F.IsNearlyZero()) { F = FVector(0, 1, 0); }
@@ -895,6 +910,44 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 		};
 		Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Car.Livery), Body.ToUE());
 		PutWheels(Body, Kind.Wheels);
+		// Its load on the bed (the art's bed anchor: the floor's middle), when it carries something.
+		const auto PutLoad = [&](const FWbRailFrame& Frame, FName Asset, FName Mesh, int32 Count)
+		{
+			const FWbAssetInfo* A = FWbAssets::Get().Find(Asset);
+			const FVector* Bed = A ? A->Anchors.Find(FName(TEXT("bed"))) : nullptr;
+			if (!Bed || Mesh.IsNone() || !WbRail::FindMesh(Mesh)) { return; }
+			double BedLen = 6.0;
+			if (A->Sidecar.IsValid()) { A->Sidecar->TryGetNumberField(TEXT("bed_length"), BedLen); }
+			for (int32 k = 0; k < Count; ++k)
+			{
+				const double Y = Count > 1 ? (k - (Count - 1) * 0.5) * (BedLen / Count) : 0.0;
+				Put(ArtBatch(Mesh, NAME_None, 0, FLinearColor::White), Frame.Child(*Bed + FVector(0.0, Y, 0.0)).ToUE());
+			}
+		};
+		// its own load (the art's cargo part: sacks, a sheeted load) when it carries something; else one of art 13's loads on the bed
+		if (!Car.Load.IsNone() && Kind.Cargo.Num()) { for (const FKind::FWheel& C : Kind.Cargo) { Put(ArtBatch(C.Mesh, NAME_None, 0, FLinearColor::White), Body.Child(C.At).ToUE()); } }
+		else if (!Car.Load.IsNone() && Kind.Trailer.IsNone()) { PutLoad(Body, Kind.Asset, Car.Load, 1); }
+		// Brake lights while it slows or stands; the near-side indicators blinking while it stands at its stop, the off-side
+		// ones as it pulls away (keep left: the kerb is on the left).
+		const auto Lamps = [&](const FWbRailFrame& Frame, FName Asset)
+		{
+			const FWbAssetInfo* A = FWbAssets::Get().Find(Asset);
+			if (!A) { return; }
+			const bool bBrake = Car.State == 5 || Car.State == 7 || Car.State == 8 || Car.State == 9;
+			const bool bBlinkOn = FMath::Fmod(LampClock + double(Car.Id % 5) * 0.11, 0.8) < 0.4;
+			const bool bLeft = Car.State == 8 && bBlinkOn, bRight = Car.State == 6 && bBlinkOn;
+			for (const TPair<FName, FVector>& L : A->Anchors)
+			{
+				const FString N = L.Key.ToString();
+				if (bBrake && N.StartsWith(TEXT("light_brake"))) { FleetLamps.Add({ Frame.Point(L.Value) + Origin, FLinearColor(1.0f, 0.04f, 0.02f), 9.0f, 0.35f }); }
+				else if (N.StartsWith(TEXT("indicator")))
+				{
+					const bool bNear = N.EndsWith(TEXT("l"));   // indicator_fl, _rl
+					if ((bNear && bLeft) || (!bNear && bRight)) { FleetLamps.Add({ Frame.Point(L.Value) + Origin, FLinearColor(1.0f, 0.45f, 0.02f), 10.0f, 0.3f }); }
+				}
+			}
+		};
+		Lamps(Body, Kind.Asset);
 		if (Car.bTrailer && !Kind.Trailer.IsNone())
 		{
 			const FVector TP = Car.TrailerPos + Shift;
@@ -907,6 +960,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Paint, Car.Livery), Trailer.ToUE());
 			PutWheels(Trailer, Kind.TrailerWheels);
+			Lamps(Trailer, Kind.Trailer);
 		}
 	}
 }

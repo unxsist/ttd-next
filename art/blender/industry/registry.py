@@ -255,3 +255,14 @@ for _id, _rn in (("industry_sawmill_1890_a", _SAW), ("industry_sawmill_1975_a", 
                  ("industry_ironmine_1890_a", [("pile_ore", "pile_iron_ore")]), ("industry_ironmine_1970_a", [("pile_ore", "pile_iron_ore")])):
     if _id in ASSETS:
         ASSETS[_id]["build"] = _cargo_piles(ASSETS[_id]["build"], _rn)
+
+
+# Night 3: every industry's struggling and closed overlays (n3_decay.py)
+import n3_decay  # noqa: E402
+
+_DECAY_IDS = ["industry_colliery", "industry_power_station", "industry_farm", "industry_flour_mill"] + sorted(
+    k for k in ASSETS if k.startswith("industry_") and any(k.startswith(p) for p in (
+        "industry_forest_", "industry_sawmill_", "industry_papermill_", "industry_printworks_", "industry_ironmine_", "industry_steelworks_",
+        "industry_factory_1890", "industry_factory_1990", "industry_oilwells_", "industry_refinery_", "industry_fueldepot_"))
+    and not k.endswith(("_crane", "_sheave", "_beam", "_crank", "_pitman")))
+n3_decay.register(ASSETS, _DECAY_IDS)

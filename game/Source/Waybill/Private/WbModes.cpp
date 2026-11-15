@@ -290,6 +290,14 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.25 + 0.2 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
 				}
 			}
+			// Navigation lights: red to port, green to starboard, white at the masthead.
+			if (Lamps)
+			{
+				static const FName Port(TEXT("light_port")), Star(TEXT("light_starboard")), Mast(TEXT("light_mast"));
+				if (const FVector* A = Info->Anchors.Find(Port)) { Lamps->Add({ Body.Point(*A) + Origin, FLinearColor(1.0f, 0.12f, 0.08f), 6.0f, 0.6f }); }
+				if (const FVector* A = Info->Anchors.Find(Star)) { Lamps->Add({ Body.Point(*A) + Origin, FLinearColor(0.15f, 1.0f, 0.35f), 6.0f, 0.6f }); }
+				if (const FVector* A = Info->Anchors.Find(Mast)) { Lamps->Add({ Body.Point(*A) + Origin, FLinearColor(1.0f, 0.95f, 0.85f), 6.0f, 0.6f }); }
+			}
 			// Paddle wheels, rotor sails and radar turn (sidecar parts of kind rotor).
 			H.Rolled += Speed * Dt;
 			for (const FWbAssetPart& Part : Info->Parts)
@@ -541,6 +549,24 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 			FBatch& B = Bodies(A.Asset, Slot, Paint);
 			B.Xf.Add(Body.ToUE());
 			B.Custom.Append(Weather, WbWeather::NumFloats);
+			// Navigation lights (red left, green right, white tail), the red beacons flashing, landing lights low with the gear down.
+			if (Lamps)
+			{
+				const auto Lamp = [&](const TCHAR* Name, const FLinearColor& C, float K, float Size)
+				{
+					if (const FVector* At = Info->Anchors.Find(FName(Name))) { Lamps->Add({ Body.Point(*At) + Origin, C, K, Size }); }
+				};
+				Lamp(TEXT("light_nav_l"), FLinearColor(1.0f, 0.10f, 0.06f), 7.0f, 0.7f);
+				Lamp(TEXT("light_nav_r"), FLinearColor(0.12f, 1.0f, 0.30f), 7.0f, 0.7f);
+				Lamp(TEXT("tail"), FLinearColor(1.0f, 1.0f, 1.0f), 6.0f, 0.6f);
+				const double Beat = FMath::Fmod(GameSeconds + double(A.Id % 7) * 0.13, 1.1);
+				if (Beat < 0.12) { Lamp(TEXT("beacon_top"), FLinearColor(1.0f, 0.08f, 0.04f), 14.0f, 0.9f); Lamp(TEXT("beacon_bottom"), FLinearColor(1.0f, 0.08f, 0.04f), 14.0f, 0.9f); }
+				if (A.Gear > 0.5 && A.AboveGround > 2.0 && A.AboveGround < 250.0)
+				{
+					Lamp(TEXT("landing_l"), FLinearColor(1.0f, 0.97f, 0.9f), 30.0f, 1.4f);
+					Lamp(TEXT("landing_r"), FLinearColor(1.0f, 0.97f, 0.9f), 30.0f, 1.4f);
+				}
+			}
 			for (const FWbAssetPart& Part : Info->Parts)
 			{
 				if (!WbRail::FindMesh(Part.Mesh)) { continue; }
@@ -605,6 +631,27 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 			}
 		}
 		else { T.bHave = false; }
+	}
+	// Touchdown: the main wheels meet the runway at speed and smoke for a moment.
+	if (Steam)
+	{
+		for (FTouch& T : Touches) { if (T.Handle != INDEX_NONE && GameSeconds > T.Until) { Steam->SetChimneyStrength(T.Handle, 0.0f); } }
+		for (const FWbAircraftView& A : Aircraft)
+		{
+			double* Was = WasAbove.Find(A.Id);
+			if (Was && *Was > 0.4 && A.AboveGround <= 0.05 && A.Speed > 20.0)
+			{
+				FTouch* Free = Touches.FindByPredicate([GameSeconds](const FTouch& T) { return GameSeconds > T.Until + 2.0; });
+				if (!Free) { Free = &Touches.AddDefaulted_GetRef(); }
+				const FVector Right = FVector::CrossProduct(A.Forward, A.Up).GetSafeNormal();
+				const FVector At = A.Pos - Origin + FVector(0, 0, 0.3) + Right * 0.0;
+				if (Free->Handle == INDEX_NONE) { Free->Handle = Steam->AddChimney(At, 0.0f, 2); }
+				Steam->MoveChimney(Free->Handle, At);
+				Steam->SetChimneyStrength(Free->Handle, 6.0f);
+				Free->Until = GameSeconds + 0.7;
+			}
+			WasAbove.Add(A.Id, A.AboveGround);
+		}
 	}
 	for (auto It = Trails.CreateIterator(); It; ++It) { if (GameSeconds - It.Value().Seen > 90.0 || GameSeconds < It.Value().Seen - 1.0) { It.RemoveCurrent(); } }
 	for (TPair<FString, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
@@ -755,7 +802,7 @@ void FWbPlaced::Set(const TArray<FItem>& Items)
 		C->MarkRenderStateDirty();
 		Shown += P.Value.Num();
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: modes: %d station parts and depots drawn"), Shown);
+	UE_LOG(LogWb, Display, TEXT("LogWb: modes: %s: %d drawn (of %d asked)"), Label, Shown, Items.Num());
 }
 
 // ---- The demo: made-up ships and aircraft, to judge the look before the simulation has them ---------------
@@ -1008,9 +1055,14 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	Owner = InOwner;
 	bDemo = bInDemo;
 	Ships.Init(Owner, Steam);
+	SteamRef = Steam;
 	Air.Init(Owner);
-	Parts.Init(Owner);
-	Canals.Init(Owner);
+	Ships.Lamps = &Lamps;
+	Air.Lamps = &Lamps;
+	Air.Steam = Steam;
+	Parts.Init(Owner, TEXT("station parts, depots, airports and piles"));
+	Apron.Init(Owner, TEXT("the stands' ground equipment"));
+	Canals.Init(Owner, TEXT("canals and locks"));
 	bInit = true;
 	FString Follow;
 	if (FParse::Value(FCommandLine::Get(), TEXT("modesfollow="), Follow))
@@ -1021,7 +1073,7 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	UE_LOG(LogWb, Display, TEXT("LogWb: modes: ships, aircraft%s"), bDemo ? TEXT(" (the demo's made-up traffic)") : TEXT(""));
 }
 
-void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap)
+void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap, const FWbTraffic* Traffic)
 {
 	if (!bInit) { return; }
 	TArray<FWbShipView> AllShips = ShipViews;
@@ -1058,6 +1110,60 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	}
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
 	Air.Update(AllAir, GameSeconds, CameraMap);
+	if (Traffic) { for (const FWbTraffic::FFleetLamp& L : Traffic->GetFleetLamps()) { Lamps.Add({ L.Pos, L.Colour, L.Strength, L.Size }); } }
+	DrawLamps();
+	// At a stand: steps at the front door, a fuel bowser by the right wing root, a tug with three baggage carts behind the left
+	// wing (the aircraft artist's stand review). Placed in the aircraft's own frame, standing on the apron.
+	{
+		TArray<FWbPlaced::FItem> Kit;
+		for (const FWbAircraftView& A : AllAir)
+		{
+			if (!A.bAtStand) { continue; }
+			const FWbAssetInfo* Info = FWbAssets::Get().Find(A.Asset);
+			if (!Info) { continue; }
+			const FVector F = FVector(A.Forward.X, A.Forward.Y, 0.0).GetSafeNormal(), R = FVector(F.Y, -F.X, 0.0);   // forward, right
+			const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(F.X, F.Y));                               // compass, the way the nose points
+			const auto At = [&](const FVector& Local) { return A.Pos + R * Local.X - F * Local.Y; };              // asset space: +X right, -Y forward
+			const auto Add = [&](const TCHAR* Asset, const FVector& Local, double Turn) { FWbPlaced::FItem I; I.Asset = Asset; I.Pos = At(Local); I.Bearing = Bearing + Turn; Kit.Add(I); };
+			const double Size = FMath::Max(Info->BoundsM.IsValid ? Info->BoundsM.GetSize().Y : 20.0, 10.0);
+			if (const FVector* Door = Info->Anchors.Find(FName(TEXT("door_l1"))))
+			{
+				Add(Door->Z > 2.6 ? TEXT("prop_air_stairs_a") : TEXT("prop_air_stairs_b"), FVector(Door->X - 2.0, Door->Y, 0.0), 90.0);   // facing the door
+			}
+			Add(TEXT("prop_air_fuel_a"), FVector(Size * 0.16 + 3.0, -Size * 0.02, 0.0), 0.0);
+			Add(TEXT("prop_air_tug_a"), FVector(-Size * 0.22 - 3.0, Size * 0.18, 0.0), 180.0);
+			for (int32 k = 0; k < 3; ++k) { Add(TEXT("prop_air_cart_a"), FVector(-Size * 0.22 - 3.0, Size * 0.18 + 3.4 + k * 3.0, 0.0), 180.0); }
+			Add(TEXT("prop_air_chocks_a"), FVector(0.0, Size * 0.05, 0.0), 0.0);
+		}
+		Apron.Set(Kit);
+	}
+}
+
+void FWbModes::DrawLamps()
+{
+	UInstancedStaticMeshComponent* C = LampComponent.Get();
+	if (!C && Lamps.Num() == 0) { return; }
+	if (!C)
+	{
+		static UMaterialInterface* Lamp = LoadMaterial(TEXT("/Game/Generated/Materials/Modes/M_WbLamp.M_WbLamp"));
+		C = NewObject<UInstancedStaticMeshComponent>(Owner);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->NumCustomDataFloats = 4;
+		if (Lamp) { C->SetMaterial(0, Lamp); }
+		C->SetupAttachment(Owner->GetRootComponent());
+		C->RegisterComponent();
+		LampComponent = C;
+	}
+	TArray<FTransform> Xf;
+	Xf.Reserve(Lamps.Num());
+	for (const FWbLamp& L : Lamps) { Xf.Add(FTransform(FQuat::Identity, WbRail::ToUE(L.Pos), FVector(0.01 * L.Size))); }
+	if (C->GetInstanceCount() != Xf.Num()) { C->ClearInstances(); if (Xf.Num()) { C->AddInstances(Xf, false, true); } }
+	else if (Xf.Num()) { C->BatchUpdateInstancesTransforms(0, Xf, true, false, false); }
+	for (int32 i = 0; i < Lamps.Num(); ++i) { C->SetCustomData(i, { Lamps[i].Colour.R, Lamps[i].Colour.G, Lamps[i].Colour.B, Lamps[i].Strength }, false); }
+	C->MarkRenderStateDirty();
 }
 
 namespace
@@ -1127,6 +1233,7 @@ namespace
 
 void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* Traffic)
 {
+	Lamps.Reset();   // this frame's moving and flickering lamps: the works' here, the ships' and aircraft's in Update
 	ShipViews.Reset();
 	AircraftViews.Reset();
 	if (!Snap.map || !Snap.map->content) { return; }
@@ -1157,10 +1264,19 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			F.Rolled = P.rolled_m;
 			F.Steer = float(P.steer_rad);
 			F.Company = int32(V.owner);
+			F.State = uint8(V.state);
 			F.Livery = Livery(F.Company);
 			wb::present::RoadPlace At;
 			FWbRailSim::RoadPlace(M, V, Alpha, double(V.length_mm) * 0.0005, At);
 			F.Middle.X = At.x; F.Middle.Y = At.y; F.Middle.Entry = int32(At.entry); F.Middle.Exit = int32(At.exit); F.Middle.Along = At.along; F.Middle.bValid = At.valid;
+			if constexpr (requires { At.deck_m; }) { F.Middle.DeckM = At.deck_m; }   // on a bridge: the core's road height
+			// what it carries, on its bed
+			if (V.load > 0 && V.type < C.vehicles.size() && C.vehicles[V.type].cargo >= 0 && size_t(C.vehicles[V.type].cargo) < C.cargo.size())
+			{
+				F.Load = ShortLoadFor(C.cargo[size_t(C.vehicles[V.type].cargo)].id);
+				const FString Short = F.Load.ToString();
+				F.LoadLong = Short.EndsWith(TEXT("_short_a")) ? FName(*Short.Replace(TEXT("_short_a"), TEXT("_a"))) : NAME_None;
+			}
 			Fleet.Add(F);
 		}
 		Traffic->SetFleet(MoveTemp(Fleet));
@@ -1199,6 +1315,20 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 					I.Bearing = 180.0 - 90.0 * double(Part.rot & 3);
 					I.Asset = bLate ? FName(TEXT("quay_concrete_1950_a")) : FName(TEXT("quay_stone_1850_a"));
 					Placed.Add(I);
+					// The quay's clutter: a few barrels or crates on some tiles, each turned and set its own way (never the same spot twice).
+					{
+						const uint32 H = HashCombine(GetTypeHash(Part.x0 + dx), GetTypeHash(Part.y0 + dy * 7919));
+						if (H % 3 != 0)
+						{
+							const double Yaw = FMath::DegreesToRadians(180.0 - I.Bearing);
+							const double LX = (double((H >> 4) % 100) / 100.0 - 0.5) * 5.0, LY = 0.8 + double((H >> 12) % 100) / 100.0 * 2.2;   // behind the edge, on the quay
+							FWbPlaced::FItem Clutter = I;
+							Clutter.Asset = (H >> 20) & 1 ? FName(TEXT("prop_quay_barrels_a")) : FName(TEXT("prop_quay_crates_a"));
+							Clutter.Pos = I.Pos + FVector(LX * FMath::Cos(Yaw) - LY * FMath::Sin(Yaw), LX * FMath::Sin(Yaw) + LY * FMath::Cos(Yaw), 0.0);
+							Clutter.Bearing = I.Bearing + double((H >> 8) % 360);
+							Placed.Add(Clutter);
+						}
+					}
 					if (dx + dy == 0 || ((dx + dy) % 3) == 2)
 					{
 						if (const FWbAssetInfo* Q = FWbAssets::Get().Find(I.Asset))
@@ -1273,7 +1403,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			const double X = D.x * 8.0 + 4.0, Y = D.y * 8.0 + 4.0;
 			I.Pos = FVector(X, Y, GroundAt(X, Y));
 			I.Bearing = 180.0 - 90.0 * double(D.entry & 3);
-			I.Asset = TEXT("boatyard_a");
+			I.Asset = Snap.year >= 1950 ? FName(TEXT("boatyard_1960_a")) : FName(TEXT("boatyard_a"));
 			Placed.Add(I);
 			continue;
 		}
@@ -1300,6 +1430,19 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	if (!bDemo) { Air.SetLamps(EdgeLamps, ApproachLamps); }
 #endif
 	ReadPiles(Snap, Placed);
+	{
+		// what the snapshot held when the set changes (a part that comes and goes is a finding for the core)
+		static int32 LastParts = -1;
+		if (Placed.Num() != LastParts)
+		{
+			int32 NParts = 0;
+#if WB_MODES_PARTS
+			for (const wb::StationView& St : Snap.map->stations) { NParts += int32(St.parts.size()); }
+#endif
+			UE_LOG(LogWb, Display, TEXT("LogWb: modes: tick %u: %d stations (%d parts), %d depots -> %d placed"), Snap.tick, int32(Snap.map->stations.size()), NParts, int32(Snap.map->depots.size()), Placed.Num());
+			LastParts = Placed.Num();
+		}
+	}
 	Parts.Set(Placed);
 #if WB_MODES_SHIPS
 	ReadWaterworks(Snap, Alpha);
@@ -1320,6 +1463,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 		A.bGearDown = P.gear > 0.5;
 		A.Gear = P.gear;
 		A.AboveGround = P.on_ground ? 0.0 : FMath::Max(0.0, A.Pos.Z - GroundAt(A.Pos.X, A.Pos.Y));
+		A.bAtStand = V.phase == 1;   // wb::AirPhase::AtStand
 		bool bJet = false;
 		if (const FWbAssetInfo* Info = FWbAssets::Get().Find(A.Asset); Info && Info->Sidecar.IsValid()) { Info->Sidecar->TryGetBoolField(TEXT("jet"), bJet); }
 		A.bJet = bJet;
@@ -1528,6 +1672,7 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 			for (int32 dy = 0; dy < T.fp_h; ++dy) for (int32 dx = 0; dx < T.fp_w; ++dx) { ByTile.Add(FIntPoint(I.x + dx, I.y + dy), k); }
 			FWorks W;
 			W.Id = I.id;
+			W.HalfX = T.fp_w * 4.0 + 6.0; W.HalfY = T.fp_h * 4.0 + 6.0;
 			Works.Add(W);
 		}
 		if (ByTile.Num() > 0)
@@ -1566,8 +1711,66 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 		const FWorks& W = Works[k];
 		const FWbAssetInfo* Info = W.Asset.IsNone() ? nullptr : FWbAssets::Get().Find(W.Asset);
 		if (!Info || Info->Anchors.Num() == 0) { continue; }
+		// The works in motion: a refinery's flare burning and guttering, the glow of firing doors and molten metal, and the
+		// smoke_* stacks (the chimney_* and steam_* ones are the railway's, WbRailWorld).
+		{
+			const double Yw = FMath::DegreesToRadians(W.Yaw);
+			const auto Place = [&](const FVector& A) { return W.Pos + FVector(A.X * FMath::Cos(Yw) - A.Y * FMath::Sin(Yw), A.X * FMath::Sin(Yw) + A.Y * FMath::Cos(Yw), A.Z); };
+			bool bWorking = false;
+			for (const wb::IndustryStatus::PerCargo& PC : Snap.industries[size_t(k)].cargo) { bWorking = bWorking || PC.produced_last_month > 0 || PC.stock > 0; }
+			bWorking = (bWorking || Snap.economy_month == 0) && Snap.industries[size_t(k)].state != 2 && Works[k].Fail != 2;   // closed: cold
+			const uint64 Key = (uint64(W.Id) << 32) ^ uint64(GetTypeHash(W.Asset));
+			const bool bLight = !WorksSmoking.Contains(Key);
+			if (bLight) { WorksSmoking.Add(Key); }
+			const double T = FPlatformTime::Seconds();
+			for (const TPair<FName, FVector>& A : Info->Anchors)
+			{
+				const FString N = A.Key.ToString();
+				if (N == TEXT("flare") && bWorking)
+				{
+					const float Flick = 0.65f + 0.35f * float(FMath::Sin(T * 13.0 + W.Id) * 0.5 + FMath::Sin(T * 5.3 + W.Id * 2.0) * 0.5);
+					Lamps.Add({ Place(A.Value) + FVector(0, 0, 1.2), FLinearColor(1.0f, 0.55f, 0.15f), 45.0f * Flick, 2.6f });
+					Lamps.Add({ Place(A.Value) + FVector(0, 0, 2.6), FLinearColor(1.0f, 0.75f, 0.35f), 25.0f * Flick, 1.6f });
+					if (bLight && SteamRef) { SteamRef->AddChimney(Place(A.Value) + FVector(0, 0, 3.5) - WbRail::Origin(), 0.5f, 1); }
+				}
+				else if (N.StartsWith(TEXT("light_")) && bWorking)
+				{
+					const bool bMetal = N.Contains(TEXT("cast")) || N.Contains(TEXT("tap")) || N.Contains(TEXT("slag"));
+					const float Flick = 0.85f + 0.15f * float(FMath::Sin(T * 7.0 + A.Value.X));
+					Lamps.Add({ Place(A.Value), bMetal ? FLinearColor(1.0f, 0.45f, 0.08f) : FLinearColor(1.0f, 0.6f, 0.25f), (bMetal ? 30.0f : 12.0f) * Flick, bMetal ? 1.6f : 0.8f });
+				}
+				else if (N.StartsWith(TEXT("smoke_")) && bLight && SteamRef)
+				{
+					SteamRef->AddChimney(Place(A.Value) - WbRail::Origin(), 1.2f, 1);
+				}
+			}
+		}
 		const wb::IndustryStatus& St = Snap.industries[size_t(k)];
 		const double Yaw = FMath::DegreesToRadians(W.Yaw);
+		// Failing: notice given (closing) is the closed look; a level falling (dropped or unserved) the struggling one. The art's
+		// overlay on top, the smoke damped, and nothing in the yard once it has closed.
+		// core 3's look (IndustryStatus::look: 0 running, 1 struggling, 2 closed) once it is there; until then from its state and why
+		const auto LookOf = [](const auto& Status) -> uint8
+		{
+			if constexpr (requires { Status.look; }) { return uint8(Status.look); }
+			else { return Status.state >= 1 ? 2 : (Status.why == 3 || Status.why == 4) ? 1 : 0; }
+		};
+		const uint8 Fail = FMath::Min<uint8>(LookOf(St), 2);
+		if (Fail != W.Fail && SteamRef)
+		{
+			const FVector2D Mid(W.Pos.X - WbRail::Origin().X, W.Pos.Y - WbRail::Origin().Y);
+			SteamRef->DampChimneysIn(FBox2D(Mid - FVector2D(W.HalfX, W.HalfY), Mid + FVector2D(W.HalfX, W.HalfY)), Fail == 2 ? 0.0f : Fail == 1 ? 0.45f : 1.0f);
+		}
+		Works[k].Fail = Fail;
+		if (Fail > 0)
+		{
+			FWbPlaced::FItem O;
+			O.Asset = FName(*(W.Asset.ToString() + (Fail == 2 ? TEXT("_closed") : TEXT("_struggling"))));
+			O.Pos = W.Pos;
+			O.Bearing = 180.0 - W.Yaw;
+			Out.Add(O);
+		}
+		if (Fail == 2) { continue; }
 		for (int32 c = 0; c < int32(St.cargo.size()) && c < int32(C.cargo.size()); ++c)
 		{
 			const wb::IndustryStatus::PerCargo& PC = St.cargo[size_t(c)];

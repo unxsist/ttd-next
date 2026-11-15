@@ -67,12 +67,14 @@ private:
 		bool bFlip = false;
 		FVector Offset = FVector::ZeroVector;
 		double AngleX = 0.0;
+		double Height = 1.0;         // a load (kind cargo): its own height, by which it sinks into the wagon as it empties
 	};
 	struct FKind
 	{
 		FName Asset;
 		int32 BodyBatch = -1;
 		double DriverRadius = 0.5;
+		double Capacity = 0.0;       // units the vehicle carries (its load's fill is load / capacity)
 		TArray<FPart> Parts;
 	};
 	struct FBatch
@@ -81,6 +83,7 @@ private:
 		TArray<FTransform> Transforms;
 		TArray<FTransform> Previous;     // last frame's, handed to the renderer for motion vectors
 		TArray<float> Custom;            // per-instance custom data: the weathering of the vehicle each instance belongs to
+		TMap<int32, FVector2f> Lamps;    // body instances with lamps lit: head end, tail end (the art's Y: -1 front, +1 back; 0 off)
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
 		int32 Count = 0;
 		TArray<TPair<int32, FTransform>> Hidden;   // rail (depot doors): slots drawn by the door layer this frame, where they really were
@@ -91,6 +94,7 @@ private:
 	};
 
 	int32 BatchOf(FName Mesh);
+	void SetLampRoles(class UInstancedStaticMeshComponent* C) const;
 	/** The body and every part of one vehicle, posed: each instance handed to Out with its batch. */
 	void PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out) const;
 

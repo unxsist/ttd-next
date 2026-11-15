@@ -1214,10 +1214,15 @@ if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
     float2 sw3 = normalize(float2(wd.x, wd.y) + float2(-0.4, 0.5));
     float k3 = 6.2832 / 7.5, w3 = sqrt(9.81 * k3);
     g -= sw3 * (0.06 * cos(dot(m, sw3) * k3 - w3 * WindTime) * fn.noise(m * 0.05 - wd * WindTime * 0.3));
-    // whitecaps: here and there a crest breaks white for a moment in the wind
-    float capN = fn.noise(m * 0.16 + wd * WindTime * 0.9) * 0.65 + fn.noise(m * 0.7 - wd * WindTime * 0.4) * 0.35;
-    float capT = 0.5 + 0.5 * sin(WindTime * 1.3 + fn.noise(m * 0.05) * 40.0);
-    OFoam = saturate(max(OFoam, smoothstep(0.80, 0.86, capN) * smoothstep(0.55, 0.9, capT) * 0.8));
+    // whitecaps: here and there a crest breaks white for a moment in the wind. Few and small, streaked down the wind, a
+    // lace of bubbles rather than a sheet (vehicles-engine, quality pass: the old ones read as scraps of paper on the sea),
+    // and gone where a pixel is too big to hold one.
+    float2 wcr = float2(-wd.y, wd.x);
+    float2 ms = float2(dot(m, wd) * 0.4, dot(m, wcr));
+    float capN = fn.noise(ms * 0.32 - float2(WindTime * 0.3, 0.0)) * 0.6 + fn.noise(ms * 1.25 + 4.0) * 0.4;
+    float capT = 0.5 + 0.5 * sin(WindTime * 0.9 + fn.noise(m * 0.03) * 40.0);
+    float capLace = smoothstep(0.30, 0.78, fn.noise(m * 2.3 + 1.7) * 0.6 + fn.noise(m * 6.1) * 0.4);
+    OFoam = saturate(max(OFoam, smoothstep(0.84, 0.96, capN) * smoothstep(0.6, 0.95, capT) * capLace * saturate(1.6 - px * 2.5) * 0.5));
     // the shore: the distance, blurred over a few metres and warped by noise (the kind map steps in coarse blocks along a
     // shore: its grid must not show in the surf), and the way to the beach
     int smax = int(KindRect.w) - 1;
@@ -1244,13 +1249,18 @@ if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
         float along = dot(m, float2(-toShore.y, toShore.x));
         float wob = (fn.noise(float2(along * 0.07, Time * 0.05)) - 0.5) * 6.0 + (fn.noise(float2(along * 0.31, 3.0)) - 0.5) * 1.5;
         float ph = (sd + wob) * 0.42 + Time * 0.78;
-        float crest = smoothstep(0.80, 0.97, sin(ph));
+        // every breaker its own (vehicles-engine, quality pass: the old rows of identical crescents): which set this crest
+        // is (it keeps its number as it runs in; the count steps in the trough), how hard it breaks along its length and
+        // from one set to the next; the white is a soft lace, not dashes.
+        float set = floor((ph + 1.5708) / 6.2832);
+        float amp = smoothstep(0.2, 0.75, fn.noise(float2(along * 0.045 + set * 3.7, set * 1.31)));
+        float crest = smoothstep(0.50, 0.98, sin(ph)) * amp;
         float breaking = smoothstep(11.0, 4.0, sd) * smoothstep(0.0, 1.2, sd);
-        float spill = smoothstep(0.55, 0.62, fn.noise(m * 1.7 + float2(Time * 0.3, -Time * 0.2)) * 0.6 + fn.noise(m * 5.3) * 0.4);
-        float surf = crest * breaking * (0.55 + 0.45 * spill);
+        float lace = smoothstep(0.28, 0.80, fn.noise(m * 2.1 + float2(Time * 0.25, -Time * 0.15)) * 0.55 + fn.noise(m * 5.7 - Time * 0.1) * 0.45);
+        float surf = crest * breaking * lace * saturate(1.6 - px * 1.5);
         // behind each breaker a sheet of spent foam, thinning; the swash: a lace edge sliding up and back at the waterline
-        float spent = smoothstep(0.2, 0.95, sin(ph - 0.9)) * breaking * 0.45 * smoothstep(0.52, 0.66, fn.noise(m * 2.4 + Time * 0.1));
-        float swash = (1.0 - smoothstep(0.1, 1.0 + 0.7 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.50, 0.66, fn.noise(m * 3.1 + float2(0.0, Time * 0.4))) * 0.8;
+        float spent = smoothstep(0.0, 0.9, sin(ph - 1.1)) * breaking * 0.35 * amp * smoothstep(0.42, 0.78, fn.noise(m * 2.4 + Time * 0.1));
+        float swash = (1.0 - smoothstep(0.1, 1.0 + 0.7 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.40, 0.75, fn.noise(m * 3.1 + float2(0.0, Time * 0.4))) * 0.7;
         OFoam = saturate(max(OFoam, max(surf, max(spent, swash))));
         g += toShore * crest * breaking * 0.25;                  // the steep face of the wave as it stands up
         OBright = max(OBright, 1.0 + 0.25 * surf);

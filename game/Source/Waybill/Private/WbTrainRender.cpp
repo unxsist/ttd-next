@@ -73,6 +73,11 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 			Part.Crank = P.CrankRadius;
 			Part.Phase = P.PhaseRad;
 			Part.Rod = P.RodLength;
+			if (P.Kind == EWbRailPart::Cargo)
+			{
+				const FWbAssetInfo* LoadInfo = FWbAssets::Get().Find(P.Mesh);
+				Part.Height = LoadInfo && LoadInfo->BoundsM.IsValid ? FMath::Max(LoadInfo->BoundsM.Max.Z - FMath::Max(LoadInfo->BoundsM.Min.Z, 0.0), 0.1) : 1.0;
+			}
 			if (P.Kind == EWbRailPart::Wheelset)
 			{
 				if (P.CrankRadius > 0.0 && Driver <= 0.0) { Driver = P.Radius; }
@@ -134,13 +139,14 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 			}
 		}
 		Kind.DriverRadius = Driver > 0.0 ? Driver : (AnyWheel > 0.0 ? AnyWheel : 0.5);
+		Kind.Capacity = double(Content.vehicles[size_t(i)].capacity);
 	}
 	bKindsBuilt = true;
 }
 
 void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 {
-	for (FBatch& Batch : Batches) { Batch.Count = 0; Batch.Custom.Reset(); }
+	for (FBatch& Batch : Batches) { Batch.Count = 0; Batch.Custom.Reset(); Batch.Lamps.Reset(); }
 	Layouts.SetNum(int32(Snapshot.trains.size()));
 	Trains.SetNum(int32(Snapshot.trains.size()));
 	int32 Vehicles = 0;
@@ -173,6 +179,15 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 				FMemory::Memcpy(&B.Custom[B.Count * WbWeather::NumFloats], Data, sizeof(Data));
 				Layout.Slots.Add(B.Count++);
 			};
+			// Lamps (M_Emit, custom floats 12 and 13; slots emit_head and emit_tail): the white head lamps at the leading end
+			// of the first vehicle only, the red tail lamps at the trailing end of the last only (the art's Y of that end:
+			// -1 its front, +1 its back; 0 off). The consist counts from the front of the way it runs.
+			{
+				const int32 V = State.NumVehicles, N = int32(View.vehicles.size());
+				const bool bBack = V < int32(View.vehicle_flags.size()) && (View.vehicle_flags[size_t(V)] & 1) != 0;
+				FBatch& B = Batches[Kind.BodyBatch];
+				B.Lamps.Add(B.Count, FVector2f(V == 0 ? (bBack ? 1.0f : -1.0f) : 0.0f, V == N - 1 ? (bBack ? -1.0f : 1.0f) : 0.0f));
+			}
 			Take(Kind.BodyBatch);
 			for (const FPart& Part : Kind.Parts) { Take(Part.Batch); }
 			++State.NumVehicles;
@@ -192,10 +207,14 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 		for (FTransform& Xf : Batch.Transforms) { Xf = FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector::OneVector); }
 		if (Batch.Count > 0 && !Batch.Component.IsValid())
 		{
-			Batch.Component = WbRail::MakeInstances(Owner, Batch.Mesh, WbWeather::NumFloats, true);
+			Batch.Component = WbRail::MakeInstances(Owner, Batch.Mesh, WbWeather::NumFloats + 2, true);   // + the lamps' two
 			// Without the previous transform of every instance the temporal anti-aliasing smears whatever moves:
 			// the rods and spokes came out as ghosts in the first captures.
-			if (UInstancedStaticMeshComponent* New = Batch.Component.Get()) { New->SetHasPerInstancePrevTransforms(true); }
+			if (UInstancedStaticMeshComponent* New = Batch.Component.Get())
+			{
+				New->SetHasPerInstancePrevTransforms(true);
+				SetLampRoles(New);
+			}
 		}
 		Batch.Previous.Reset();
 		if (UInstancedStaticMeshComponent* C = Batch.Component.Get())
@@ -206,11 +225,38 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 				C->AddInstances(Batch.Transforms, false, true);
 				for (int32 i = 0; i < Batch.Count && (i + 1) * WbWeather::NumFloats <= Batch.Custom.Num(); ++i)
 				{
-					C->SetCustomData(i, MakeArrayView(&Batch.Custom[i * WbWeather::NumFloats], WbWeather::NumFloats), i + 1 == Batch.Count);
+					C->SetCustomData(i, MakeArrayView(&Batch.Custom[i * WbWeather::NumFloats], WbWeather::NumFloats), false);
 				}
+				for (int32 i = 0; i < Batch.Count && C->NumCustomDataFloats >= WbWeather::NumFloats + 2; ++i)
+				{
+					const FVector2f* L = Batch.Lamps.Find(i);
+					C->SetCustomDataValue(i, WbWeather::NumFloats, L ? L->X : 0.0f, false);
+					C->SetCustomDataValue(i, WbWeather::NumFloats + 1, L ? L->Y : 0.0f, false);
+				}
+				C->MarkRenderStateDirty();
 			}
 			Stats.Instances += Batch.Count;
 			++Stats.Components;
+		}
+	}
+}
+
+void FWbTrainRender::SetLampRoles(UInstancedStaticMeshComponent* C) const
+{
+	// M_Emit's LampRole: 1 a head lamp, 2 a tail lamp (lit by the instance's custom floats 12 and 13); 0, the default, always lit.
+	UStaticMesh* M = C ? C->GetStaticMesh() : nullptr;
+	if (!M || !Owner) { return; }
+	const TArray<FStaticMaterial>& Slots = M->GetStaticMaterials();
+	for (int32 i = 0; i < Slots.Num(); ++i)
+	{
+		const FString Name = (Slots[i].ImportedMaterialSlotName.IsNone() ? Slots[i].MaterialSlotName : Slots[i].ImportedMaterialSlotName).ToString();
+		const float Role = Name.StartsWith(TEXT("emit_head")) ? 1.0f : Name.StartsWith(TEXT("emit_tail")) ? 2.0f : 0.0f;
+		if (Role <= 0.0f) { continue; }
+		if (UMaterialInterface* Base = C->GetMaterial(i))
+		{
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Owner);
+			Mid->SetScalarParameterValue(TEXT("LampRole"), Role);
+			C->SetMaterial(i, Mid);
 		}
 	}
 }
@@ -316,6 +362,15 @@ void FWbTrainRender::PoseVehicle(const FKind& Kind, const wb::present::VehiclePo
 					if (Part.Kind == EWbRailPart::ConnectingRod) { F = F.AboutX(FMath::Asin(Lift / L)); }
 					break;
 				}
+				case EWbRailPart::Cargo:
+				{
+					// The load shows only while the wagon carries some, and sinks into it as it empties (by its own height
+					// times the share missing; the wagon's sides hide what has sunk). An empty wagon on its way back is empty.
+					const double Fill = Kind.Capacity > 0.0 ? FMath::Clamp(double(Vp.load) / Kind.Capacity, 0.0, 1.0) : (Vp.load > 0 ? 1.0 : 0.0);
+					if (Vp.load == 0) { Out(Part.Batch, FTransform(FQuat::Identity, FVector(0.0, 0.0, -1.0e7))); continue; }
+					F = Parent.Child(Part.At - FVector(0.0, 0.0, (1.0 - FMath::Lerp(0.25, 1.0, Fill)) * Part.Height));
+					break;
+				}
 				case EWbRailPart::Pantograph:
 				{
 					// rail (the decades): from the hinge (turned half round for one that reaches the other way).
@@ -343,6 +398,7 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 	{
 		Sig = Sig * 1099511628211ull + View.id;
 		for (const wb::u16 Type : View.vehicles) { Sig = Sig * 1099511628211ull + Type; }
+		for (const wb::u8 Flag : View.vehicle_flags) { Sig = Sig * 1099511628211ull + Flag; }   // which way each faces: its lamps
 	}
 	bool bRebuilt = false;
 	if (Sig != Signature)

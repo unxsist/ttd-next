@@ -1,0 +1,2 @@
+# The dug canal, close and oblique (map metres)
+shot canal dur=30 look=1220,900 dist=220 bearing=60 pitch=40 fov=30 blur=0.0

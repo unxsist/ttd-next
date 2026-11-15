@@ -10,7 +10,7 @@ class UInstancedStaticMeshComponent;
 class AActor;
 
 /** Part kinds of the asset contract. */
-enum class EWbRailPart : uint8 { Wheelset, CouplingRod, Crosshead, ConnectingRod, Bogie, Rotor, Other, Pantograph, PantographUpper, PantographHead };
+enum class EWbRailPart : uint8 { Wheelset, CouplingRod, Crosshead, ConnectingRod, Bogie, Rotor, Other, Pantograph, PantographUpper, PantographHead, Cargo };
 
 /** One moving part of a sidecar. Positions are asset space: Blender metres, Z up, front at -Y. */
 struct FWbRailPartDef

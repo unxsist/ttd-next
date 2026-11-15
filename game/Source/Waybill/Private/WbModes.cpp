@@ -186,9 +186,20 @@ namespace
 		if (Info->Sidecar->TryGetStringField(TEXT("paint_default"), Hex)) { return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }
 		return FLinearColor(0.5f, 0.5f, 0.5f);
 	}
-	FString BatchKey(FName Mesh, FName Slot, const FLinearColor& C)
+	/** The second paint slot (sidecar paint_slot2) and its colour; none when the art has no second slot or Want2 is unset. */
+	FLinearColor Paint2Of(const FWbAssetInfo* Info, const FLinearColor& Want2, FName& OutSlot)
 	{
-		return Slot.IsNone() ? Mesh.ToString() : FString::Printf(TEXT("%s#%s"), *Mesh.ToString(), *C.ToFColor(true).ToHex());
+		OutSlot = NAME_None;
+		FString Slot;
+		if (!Info || !Info->Sidecar.IsValid() || Want2.A < 0.0f || !Info->Sidecar->TryGetStringField(TEXT("paint_slot2"), Slot)) { return FLinearColor::White; }
+		OutSlot = FName(*Slot);
+		return FLinearColor(Want2.R, Want2.G, Want2.B, 1.0f);
+	}
+	FString BatchKey(FName Mesh, FName Slot, const FLinearColor& C, FName Slot2 = NAME_None, const FLinearColor& C2 = FLinearColor::White)
+	{
+		FString K = Slot.IsNone() ? Mesh.ToString() : FString::Printf(TEXT("%s#%s"), *Mesh.ToString(), *C.ToFColor(true).ToHex());
+		if (!Slot2.IsNone()) { K += FString::Printf(TEXT("#%s"), *C2.ToFColor(true).ToHex()); }
+		return K;
 	}
 	float Smooth01(double X) { const double T = FMath::Clamp(X, 0.0, 1.0); return float(T * T * (3.0 - 2.0 * T)); }
 }
@@ -202,15 +213,16 @@ void FWbShips::Init(AActor* InOwner, FWbSteam* InSteam)
 	FoamMaterial = LoadMaterial(TEXT("/Game/Generated/Materials/Modes/M_WbWake.M_WbWake"));
 }
 
-FWbShips::FBatch& FWbShips::Hulls(FName Mesh, FName PaintSlot, const FLinearColor& Paint)
+FWbShips::FBatch& FWbShips::Hulls(FName Mesh, FName PaintSlot, const FLinearColor& Paint, FName PaintSlot2, const FLinearColor& Paint2)
 {
-	FBatch& B = Batches.FindOrAdd(BatchKey(Mesh, PaintSlot, Paint));
+	FBatch& B = Batches.FindOrAdd(BatchKey(Mesh, PaintSlot, Paint, PaintSlot2, Paint2));
 	if (!B.Component.IsValid() && Owner)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true))
 		{
 			C->SetHasPerInstancePrevTransforms(true);
 			TintSlot(C, PaintSlot, Paint, Owner);
+			TintSlot(C, PaintSlot2, Paint2, Owner);
 			B.Component = C;
 		}
 	}
@@ -263,15 +275,31 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 		FVector Forward = (Fwd2 * FMath::Cos(Pitch) + FVector::UpVector * FMath::Sin(Pitch)).GetSafeNormal();
 		FVector Up = (FVector::UpVector * FMath::Cos(Roll) + Side * FMath::Sin(Roll));
 		Up = (Up - Forward * FVector::DotProduct(Up, Forward)).GetSafeNormal();
-		const FVector At(S.Pos.X, S.Pos.Y, S.WaterZ + Heave);
+		// An empty hull rides high: lifted by the sidecar's draught less its draught_empty, eased over about six seconds
+		// as the hold fills or empties (the art's z = 0 is the loaded waterline).
+		double Lift = 0.0;
+		{
+			const double Want = S.bLoaded ? 1.0 : 0.0;
+			H.Laden = H.Laden < 0.0 ? Want : FMath::Clamp(H.Laden + FMath::Clamp(Want - H.Laden, -Dt / 6.0, Dt / 6.0), 0.0, 1.0);
+			double Full = 0.0, Empty = 0.0;
+			if (Info && Info->Sidecar.IsValid() && Info->Sidecar->TryGetNumberField(TEXT("draught"), Full) && Info->Sidecar->TryGetNumberField(TEXT("draught_empty"), Empty) && Full > Empty)
+			{
+				Lift = (Full - Empty) * (1.0 - double(Smooth01(H.Laden)));
+			}
+		}
+		const FVector At(S.Pos.X, S.Pos.Y, S.WaterZ + Heave + Lift);
+		H.bBody = false;
 		if (Info && WbRail::FindMesh(S.Asset))
 		{
 			const FWbRailFrame Body = FWbRailFrame::Facing(At - Origin, Forward, Up);
+			H.Body = Body; H.bBody = true;
 			float Weather[WbWeather::NumFloats];
 			WbWeather::Fill(Weather, 0.5f, 1.0f, WbWeather::ForVehicle(*Info, S.Id));
 			FName Slot;
 			const FLinearColor Paint = PaintOf(Info, S.Livery, Slot);
-			FBatch& B = Hulls(S.Asset, Slot, Paint);
+			FName Slot2;
+			const FLinearColor Paint2 = Paint2Of(Info, S.Livery2, Slot2);
+			FBatch& B = Hulls(S.Asset, Slot, Paint, Slot2, Paint2);
 			B.Xf.Add(Body.ToUE());
 			B.Custom.Append(Weather, WbWeather::NumFloats);
 			// Smoke from the funnels (coal smoke, climbing) or a motor ship's exhausts (a thin grey breath), harder under way.
@@ -313,14 +341,27 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 			}
 			// Paddle wheels, rotor sails and radar turn (sidecar parts of kind rotor).
 			H.Rolled += Speed * Dt;
-			for (const FWbAssetPart& Part : Info->Parts)
+			// The load: only the cargo parts whose "cargo" list holds what it carries; if none does, those for any ("*" or
+			// no list). A heap with "fill": "scale_z" rises from 0.4 to full height with the load, about its origin.
+			const TArray<FCargoSel>& Sel = CargoSelOf(*Info);
+			bool bListed = false;
+			if (S.bLoaded && !S.Cargo.IsNone())
 			{
+				for (int32 p = 0; p < Info->Parts.Num() && p < Sel.Num(); ++p) { bListed = bListed || (Info->Parts[p].Kind == TEXT("cargo") && Sel[p].Cargo.Contains(S.Cargo)); }
+			}
+			for (int32 p = 0; p < Info->Parts.Num(); ++p)
+			{
+				const FWbAssetPart& Part = Info->Parts[p];
 				if (!WbRail::FindMesh(Part.Mesh)) { continue; }
 				if (Part.Kind == TEXT("cargo"))
 				{
-					if (!S.bLoaded) { continue; }
+					if (!S.bLoaded || !Sel.IsValidIndex(p)) { continue; }
+					const FCargoSel& C = Sel[p];
+					if (bListed ? !C.Cargo.Contains(S.Cargo) : !C.bAny) { continue; }
+					FTransform Xf = Body.Child(Part.At).ToUE();
+					if (C.bFillZ) { Xf.SetScale3D(FVector(1.0, 1.0, FMath::Lerp(0.4, 1.0, FMath::Clamp(S.LoadFrac, 0.0, 1.0)))); }
 					FBatch& CB = Hulls(Part.Mesh);
-					CB.Xf.Add(Body.Child(Part.At).ToUE());
+					CB.Xf.Add(Xf);
 					CB.Custom.Append(Weather, WbWeather::NumFloats);
 					continue;
 				}
@@ -392,6 +433,30 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 			Water->SetVectorParameterValue(TEXT("ShipL"), Lengths);
 		}
 	}
+}
+
+const TArray<FWbShips::FCargoSel>& FWbShips::CargoSelOf(const FWbAssetInfo& Info)
+{
+	if (const TArray<FCargoSel>* Found = CargoSels.Find(Info.Id)) { return *Found; }
+	TArray<FCargoSel>& Out = CargoSels.Add(Info.Id);
+	for (const FWbAssetPart& Part : Info.Parts)
+	{
+		FCargoSel& C = Out.AddDefaulted_GetRef();
+		if (Part.Kind != TEXT("cargo") || !Part.Json.IsValid()) { continue; }
+		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+		if (Part.Json->TryGetArrayField(TEXT("cargo"), List) && List)
+		{
+			C.bAny = false;
+			for (const TSharedPtr<FJsonValue>& V : *List)
+			{
+				const FString Id = V.IsValid() ? V->AsString() : FString();
+				if (Id == TEXT("*")) { C.bAny = true; } else if (!Id.IsEmpty()) { C.Cargo.Add(FName(*Id)); }
+			}
+		}
+		FString Fill;
+		C.bFillZ = Part.Json->TryGetStringField(TEXT("fill"), Fill) && Fill == TEXT("scale_z");
+	}
+	return Out;
 }
 
 void FWbShips::BuildFoam(const TArray<FWbShipView>& Ships, double Now)
@@ -497,17 +562,34 @@ void FWbAir::Init(AActor* InOwner)
 {
 	Owner = InOwner;
 	TrailMaterial = LoadMaterial(TEXT("/Game/Generated/Materials/Modes/M_WbContrail.M_WbContrail"));
+	DiscMaterial = LoadMaterial(TEXT("/Game/Generated/Materials/Modes/M_WbPropDisc.M_WbPropDisc"));   // missing: blades only, never an opaque disc
 }
 
-FWbAir::FBatch& FWbAir::Bodies(FName Mesh, FName PaintSlot, const FLinearColor& Paint)
+FWbAir::FBatch& FWbAir::Bodies(FName Mesh, FName PaintSlot, const FLinearColor& Paint, FName PaintSlot2, const FLinearColor& Paint2)
 {
-	FBatch& B = Batches.FindOrAdd(BatchKey(Mesh, PaintSlot, Paint));
+	FBatch& B = Batches.FindOrAdd(BatchKey(Mesh, PaintSlot, Paint, PaintSlot2, Paint2));
 	if (!B.Component.IsValid() && Owner)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true))
 		{
 			C->SetHasPerInstancePrevTransforms(true);
 			TintSlot(C, PaintSlot, Paint, Owner);
+			TintSlot(C, PaintSlot2, Paint2, Owner);
+			B.Component = C;
+		}
+	}
+	return B;
+}
+
+FWbAir::FBatch& FWbAir::Discs(FName Mesh)
+{
+	// a propeller's blur: its own translucent material on every slot (M_WbPropDisc, modes_materials.py), no shadow
+	FBatch& B = Batches.FindOrAdd(Mesh.ToString() + TEXT("#disc"));
+	if (!B.Component.IsValid() && Owner)
+	{
+		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true, false))
+		{
+			for (int32 i = 0; i < C->GetNumMaterials(); ++i) { C->SetMaterial(i, DiscMaterial); }
 			B.Component = C;
 		}
 	}
@@ -529,6 +611,92 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 		A.Gear = *G;
 		A.bGearDown = *G > 0.5;
 	}
+	// Motion with weight (presentation only; the core's path is kept, its attitude is not taken as it is): the nose comes
+	// up about the main wheels at rotation speed and the aircraft lifts off a beat later; it flares before touchdown, mains
+	// first, and lowers its nose on the roll-out; it rolls into and out of turns over about two seconds; a taildragger lifts
+	// its tail on the take-off roll and drops it after landing; a little pitch and roll in the air; the oleos squat at touchdown.
+	for (TPair<uint32, FAttitude>& P : Attitudes) { P.Value.bSeen = false; }
+	for (FWbAircraftView& A : Aircraft)
+	{
+		FAttitude& S = Attitudes.FindOrAdd(A.Id);
+		{
+			// what the core (or the demo) gives: heading, pitch and bank out of its forward and up
+			const FVector F0 = A.Forward.GetSafeNormal();
+			A.Heading = FMath::Atan2(F0.X, F0.Y);
+			A.CorePitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(F0.Z, -1.0, 1.0)));
+			const FVector Rt(FMath::Cos(A.Heading), -FMath::Sin(A.Heading), 0.0);
+			const FVector U0 = FVector::CrossProduct(Rt, F0).GetSafeNormal(), Rr = FVector::CrossProduct(F0, U0);
+			A.CoreBank = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(A.Up, Rr), FVector::DotProduct(A.Up, U0)));
+			A.bOnGround = A.bOnGround && A.AboveGround < 0.5;
+		}
+		const FWbAssetInfo* Info = A.Asset.IsNone() ? nullptr : FWbAssets::Get().Find(A.Asset);
+		double GroundPitch = 0.0;
+		if (Info && Info->Sidecar.IsValid()) { Info->Sidecar->TryGetNumberField(TEXT("ground_pitch_deg"), GroundPitch); }
+		const bool bTail = GroundPitch > 0.5;
+		const double Speed = FMath::Abs(A.Speed);
+		const double Vr = A.RotateSpeed > 1.0 ? A.RotateSpeed : 60.0, Va = Vr / 1.25;
+		const double Rotate = bTail ? 3.0 : (A.bJet ? 9.0 : 7.0), Flare = bTail ? 2.0 : (A.bJet ? 3.5 : 4.5), FlareH = A.bJet ? 14.0 : 8.0;
+		double WantPitch = 0.0, WantBank = 0.0, WantTail = 1.0;
+		if (!A.bOnGround)
+		{
+			WantPitch = A.CorePitch;
+			WantBank = A.CoreBank;
+			if ((A.Phase == 9 || A.Phase == 10) && A.AboveGround < FlareH)
+			{
+				WantPitch = FMath::Lerp(WantPitch, Flare, double(Smooth01(1.0 - A.AboveGround / FlareH)));
+			}
+		}
+		else if (A.Phase == 4)
+		{
+			WantPitch = Rotate * double(Smooth01((Speed - 0.9 * Vr) / (0.1 * Vr)));
+			WantTail = double(Smooth01((Speed - 0.3 * Vr) / (0.3 * Vr)));
+		}
+		else if (A.Phase == 10)
+		{
+			WantPitch = Flare * double(Smooth01((Speed - 0.72 * Va) / (0.2 * Va)));   // the nose comes down as the roll slows
+			WantTail = double(Smooth01((Speed - 0.3 * Vr) / (0.3 * Vr)));
+		}
+		else { WantTail = 0.0; }
+		if (!S.bHave) { S.Pitch = WantPitch; S.Bank = WantBank; S.Tail = WantTail; S.PrevAbove = A.AboveGround; S.bHave = true; }
+		const auto Ease = [Dt](double& V, double Want, double Tau, double RateUp, double RateDown)
+		{
+			const double Step = (Want - V) * (1.0 - FMath::Exp(-Dt / Tau));
+			V += FMath::Clamp(Step, -RateDown * Dt, RateUp * Dt);
+		};
+		Ease(S.Pitch, WantPitch, 0.35, 4.0, 3.0);
+		Ease(S.Bank, WantBank, 0.8, 15.0, 15.0);
+		Ease(S.Tail, WantTail, 0.6, 1.5, 1.0);
+		// touchdown: the oleos give a little, then come back
+		if (S.PrevAbove > 0.3 && A.AboveGround <= 0.05 && Speed > 15.0) { S.Squat = A.bJet ? 0.28 : 0.16; }
+		S.Squat *= FMath::Exp(-Dt / 0.3);
+		S.PrevAbove = A.AboveGround;
+		S.bSeen = true;
+		// a little air in the air: slow pitch and roll that fade in with height
+		const double Air = double(Smooth01((A.AboveGround - 20.0) / 130.0));
+		const double Ph = double(A.Id % 61) * 0.83;
+		const double Pitch = S.Pitch + Air * (0.35 * FMath::Sin(GameSeconds * 0.37 + Ph) + 0.15 * FMath::Sin(GameSeconds * 1.13 + Ph * 1.7));
+		const double Bank = S.Bank + Air * (0.8 * FMath::Sin(GameSeconds * 0.29 + Ph * 0.6) + 0.3 * FMath::Sin(GameSeconds * 0.83 + Ph * 2.3));
+		// the frame as the core builds it, from heading, pitch and bank
+		const double P = FMath::DegreesToRadians(Pitch), B = FMath::DegreesToRadians(Bank);
+		const double Sh = FMath::Sin(A.Heading), Ch = FMath::Cos(A.Heading);
+		const FVector Fwd(FMath::Cos(P) * Sh, FMath::Cos(P) * Ch, FMath::Sin(P));
+		const FVector Right(Ch, -Sh, 0.0);
+		const FVector Up0 = FVector::CrossProduct(Right, Fwd);
+		const FVector R2 = FVector::CrossProduct(Fwd, Up0);
+		A.Forward = Fwd;
+		A.Up = (Up0 * FMath::Cos(B) + R2 * FMath::Sin(B)).GetSafeNormal();
+		A.Pos.Z -= S.Squat;
+		A.TailUp = bTail ? S.Tail : 1.0;
+		// The engines: idle on the ground (a slow, visible turn), full power on the take-off roll and the climb, less in
+		// cruise, low on the way down; stopped at the stand and in the hangar. Eased over three seconds.
+		static const float PowerByPhase[12] = { 0.0f, 0.0f, 0.22f, 0.22f, 1.0f, 0.95f, 0.8f, 0.55f, 0.65f, 0.6f, 0.45f, 0.22f };
+		const double WantPower = A.Phase < 12 ? double(PowerByPhase[A.Phase]) : (A.AboveGround > 1.0 ? 0.8 : (Speed > 0.5 ? 0.22 : 0.0));
+		S.Power += FMath::Clamp(WantPower - S.Power, -Dt / 3.0, Dt / 3.0);
+		S.PropTurns += Dt * S.Power * (0.6 + 2.4 * S.Power);   // turns a second as drawn (a real one strobes): about 0.2 at idle, 3 at full power
+		A.Power = S.Power;
+		A.PropTurns = S.PropTurns;
+	}
+	for (auto It = Attitudes.CreateIterator(); It; ++It) { if (!It.Value().bSeen) { It.RemoveCurrent(); } }
 	for (TPair<FString, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
 	Stand.Xf.Reset();
 	const FVector Origin = WbRail::Origin();
@@ -548,7 +716,7 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 			FVector Pivot = FVector::ZeroVector;
 			const TArray<TSharedPtr<FJsonValue>>* PV = nullptr;
 			if (Info->Sidecar->TryGetArrayField(TEXT("pitch_pivot"), PV) && PV->Num() >= 3) { Pivot = FVector((*PV)[0]->AsNumber(), (*PV)[1]->AsNumber(), (*PV)[2]->AsNumber()); }
-			const double Level = FMath::DegreesToRadians(GroundPitch) * FMath::Clamp(A.AboveGround / 4.0, 0.0, 1.0);
+			const double Level = FMath::DegreesToRadians(GroundPitch) * FMath::Clamp(A.TailUp, 0.0, 1.0);   // the tail lifts with speed on the roll
 			const FWbRailFrame P = Body.Child(Pivot).AboutX(Level);
 			Body = P;
 			Body.O = P.O - P.X * Pivot.X - P.Y * Pivot.Y - P.Z * Pivot.Z;
@@ -559,7 +727,9 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 			WbWeather::Fill(Weather, 0.5f, 1.0f, WbWeather::ForVehicle(*Info, A.Id, 50.0, 2.0));
 			FName Slot;
 			const FLinearColor Paint = PaintOf(Info, A.Livery, Slot);
-			FBatch& B = Bodies(A.Asset, Slot, Paint);
+			FName Slot2;
+			const FLinearColor Paint2 = Paint2Of(Info, A.Livery2, Slot2);
+			FBatch& B = Bodies(A.Asset, Slot, Paint, Slot2, Paint2);
 			B.Xf.Add(Body.ToUE());
 			B.Custom.Append(Weather, WbWeather::NumFloats);
 			// Navigation lights (red left, green right, white tail), the red beacons flashing, landing lights low with the gear down.
@@ -580,11 +750,12 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 					Lamp(TEXT("landing_r"), FLinearColor(1.0f, 0.97f, 0.9f), 30.0f, 1.4f);
 				}
 			}
+			bool bHasDisc = false;
+			for (const FWbAssetPart& Part : Info->Parts) { bHasDisc = bHasDisc || (DiscMaterial && Part.Kind == TEXT("rotor_disc")); }
 			for (const FWbAssetPart& Part : Info->Parts)
 			{
 				if (!WbRail::FindMesh(Part.Mesh)) { continue; }
 				FWbRailFrame F = Body.Child(Part.At);
-				const bool bRunning = A.Speed > 0.5 || A.AboveGround > 1.0;
 				if (Part.Kind == TEXT("gear"))
 				{
 					// The leg folds about its hinge through retract_deg as the gear comes up; tucked away, it is not drawn.
@@ -602,16 +773,21 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 				}
 				else if (Part.Kind == TEXT("rotor"))
 				{
+					// a propeller: blades turning at idle and on the way up; above 40 % power the blur disc instead
+					if (A.Power > 0.4 && bHasDisc) { continue; }
 					double Spin = 1.0;
 					if (Part.Json.IsValid()) { Part.Json->TryGetNumberField(TEXT("spin"), Spin); }
-					const double Rpm = bRunning ? 1100.0 : 0.0;   // a propeller turns while the engines run
-					F = AboutAxis(F, Part.Axis, Spin * GameSeconds * Rpm / 60.0 * UE_DOUBLE_TWO_PI * 0.07);   // shown slowed: a real one strobes
+					F = AboutAxis(F, Part.Axis, Spin * (A.PropTurns + double(A.Id % 5) * 0.11) * UE_DOUBLE_TWO_PI);
 				}
 				else if (Part.Kind == TEXT("rotor_disc"))
 				{
-					if (!bRunning) { continue; }   // the blur of the blades, only while they turn
+					if (A.Power <= 0.4 || !DiscMaterial) { continue; }   // the blur of the blades, only while they turn fast
+					FBatch& DB = Discs(Part.Mesh);
+					DB.Xf.Add(F.ToUE());
+					DB.Custom.Append(Weather, WbWeather::NumFloats);
+					continue;
 				}
-				FBatch& PB = Bodies(Part.Mesh);
+				FBatch& PB = Bodies(Part.Mesh, Slot, Paint, Slot2, Paint2);   // cowls and spinners on parts wear the livery too
 				PB.Xf.Add(F.ToUE());
 				PB.Custom.Append(Weather, WbWeather::NumFloats);
 			}
@@ -1190,11 +1366,29 @@ void FWbModes::DrawLamps()
 namespace
 {
 	[[maybe_unused]] FVector V3(const wb::present::Vec3& V) { return FVector(V.x, V.y, V.z); }
-	/** The company's colour (one company tonight): a deep teal no town vehicle wears. Tune modes.livery = r g b (linear). */
+	/**
+	 * The company's two colours (docs/art/colour.md section 5): the primary on what is seen from above (roof, crown, fin,
+	 * cowls, hull, funnel), the secondary on stripes and accents. Company 0 is the player's. A company keeps its colours
+	 * through the decades; age shows in the weathering. Tune modes.livery / modes.livery2 = r g b (linear) for company 0.
+	 */
+	const FColor GLiveries[12][2] = {
+		{ FColor(0x9E, 0x2A, 0x2B), FColor(0xE6, 0xDC, 0xC4) }, { FColor(0x1F, 0x2F, 0x55), FColor(0xC9, 0xA0, 0x3A) },
+		{ FColor(0x2E, 0x5A, 0x3F), FColor(0xE3, 0xD7, 0xB5) }, { FColor(0x1F, 0x6E, 0x72), FColor(0xE8, 0xE6, 0xE0) },
+		{ FColor(0x2A, 0x4F, 0xA0), FColor(0xB8, 0x30, 0x2C) }, { FColor(0xD2, 0x66, 0x2A), FColor(0x4A, 0x30, 0x22) },
+		{ FColor(0x6B, 0x1F, 0x28), FColor(0xB8, 0xBC, 0xBE) }, { FColor(0x6F, 0x9F, 0xC7), FColor(0x22, 0x30, 0x4E) },
+		{ FColor(0xC9, 0x9A, 0x2E), FColor(0x1E, 0x1E, 0x1E) }, { FColor(0x4E, 0x8A, 0x3A), FColor(0xE8, 0xE6, 0xE0) },
+		{ FColor(0x5C, 0x2D, 0x7E), FColor(0xE8, 0xC2, 0x30) }, { FColor(0xE8, 0xE6, 0xE0), FColor(0xC4, 0x28, 0x2C) } };
 	[[maybe_unused]] FLinearColor Livery(int32 Company)
 	{
-		static const FLinearColor C = FWbTune::Get().C(TEXT("modes.livery"), FLinearColor::FromSRGBColor(FColor(18, 84, 88)));
-		return C;
+		const int32 I = ((Company % 12) + 12) % 12;
+		const FLinearColor C = FLinearColor::FromSRGBColor(GLiveries[I][0]);
+		return I == 0 ? FWbTune::Get().C(TEXT("modes.livery"), C) : C;
+	}
+	[[maybe_unused]] FLinearColor Livery2(int32 Company)
+	{
+		const int32 I = ((Company % 12) + 12) % 12;
+		const FLinearColor C = FLinearColor::FromSRGBColor(GLiveries[I][1]);
+		return I == 0 ? FWbTune::Get().C(TEXT("modes.livery2"), C) : C;
 	}
 	/** The short load (a lorry's bed, a bay's dock) for a cargo, by its id (art 13's load_*_short_a). */
 	[[maybe_unused]] FName ShortLoadFor(const std::string& Cargo)
@@ -1243,7 +1437,13 @@ namespace
 		const int32 TX = FMath::FloorToInt32(P.pos.x / 8.0), TY = FMath::FloorToInt32(P.pos.y / 8.0);
 		S.Water = (TX >= 0 && TY >= 0 && TX < int32(M.width()) && TY < int32(M.height()) && wb::water_is_sea(M, TX, TY)) ? 1 : 0;
 		S.Livery = Livery(int32(V.owner));
+		S.Livery2 = Livery2(int32(V.owner));
 		if constexpr (requires { V.load > 0u; }) { S.bLoaded = V.load > 0u; }   // the cargo part only when it carries some
+		if constexpr (requires { V.capacity; }) { S.LoadFrac = V.capacity > 0u ? double(V.load) / double(V.capacity) : (S.bLoaded ? 1.0 : 0.0); }
+		if (V.type < C.vehicles.size() && C.vehicles[V.type].cargo >= 0 && size_t(C.vehicles[V.type].cargo) < C.cargo.size())
+		{
+			S.Cargo = FName(UTF8_TO_TCHAR(C.cargo[size_t(C.vehicles[V.type].cargo)].id.c_str()));
+		}
 		if constexpr (requires { V.state; }) { S.bBerthed = uint8(V.state) == 8; }   // ShipState::Berthed
 		// the towpath: on a canal the side its tile says (water_work_edge); on a river the left bank
 		if (TX >= 0 && TY >= 0 && TX < int32(M.width()) && TY < int32(M.height()) && wb::water_work(M.tile(TX, TY)) == wb::kWorkCanal)
@@ -1300,6 +1500,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			F.Company = int32(V.owner);
 			F.State = uint8(V.state);
 			F.Livery = Livery(F.Company);
+			if constexpr (requires { F.Livery2; }) { F.Livery2 = Livery2(F.Company); }
 			wb::present::RoadPlace At;
 			FWbRailSim::RoadPlace(M, V, Alpha, double(V.length_mm) * 0.0005, At);
 			F.Middle.X = At.x; F.Middle.Y = At.y; F.Middle.Entry = int32(At.entry); F.Middle.Exit = int32(At.exit); F.Middle.Along = At.along; F.Middle.bValid = At.valid;
@@ -1541,6 +1742,11 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 		if (const FWbAssetInfo* Info = FWbAssets::Get().Find(A.Asset); Info && Info->Sidecar.IsValid()) { Info->Sidecar->TryGetBoolField(TEXT("jet"), bJet); }
 		A.bJet = bJet;
 		A.Livery = Livery(int32(V.owner));
+		A.Livery2 = Livery2(int32(V.owner));
+		A.Phase = V.phase;
+		A.Rolled = P.rolled_m;
+		A.bOnGround = P.on_ground;
+		if (V.type < C.vehicles.size()) { A.RotateSpeed = double(C.vehicles[V.type].air.approach_mm_s) * 1.25 / 1000.0; }
 		AircraftViews.Add(A);
 	}
 #endif
@@ -1946,7 +2152,8 @@ void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Te
 		Cr.Seen = GameSeconds;
 		const FVector2D D = S.Speed >= 0.0 ? S.Dir : -S.Dir;
 		const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(S.Dir.X, S.Dir.Y));
-		const FWbRailFrame Hull = FWbRailFrame::Facing(FVector(S.Pos.X, S.Pos.Y, S.WaterZ) - Origin, FVector(S.Dir.X, S.Dir.Y, 0.0), FVector::UpVector);
+		FWbRailFrame Hull = FWbRailFrame::Facing(FVector(S.Pos.X, S.Pos.Y, S.WaterZ) - Origin, FVector(S.Dir.X, S.Dir.Y, 0.0), FVector::UpVector);
+		Ships.BodyOf(S.Id, Hull);   // the hull as drawn (rolling, and riding high when empty)
 		// the helmsman at the helm, facing ahead
 		if (const FVector* Helm = Info->Anchors.Find(FName(TEXT("helm"))))
 		{
@@ -1988,7 +2195,8 @@ void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Te
 		if (!S.bVisible || !S.bBerthed) { continue; }
 		const FWbAssetInfo* Info = S.Asset.IsNone() ? nullptr : FWbAssets::Get().Find(S.Asset);
 		if (!Info) { continue; }
-		const FWbRailFrame Hull = FWbRailFrame::Facing(FVector(S.Pos.X, S.Pos.Y, S.WaterZ) - Origin, FVector(S.Dir.X, S.Dir.Y, 0.0), FVector::UpVector);
+		FWbRailFrame Hull = FWbRailFrame::Facing(FVector(S.Pos.X, S.Pos.Y, S.WaterZ) - Origin, FVector(S.Dir.X, S.Dir.Y, 0.0), FVector::UpVector);
+		Ships.BodyOf(S.Id, Hull);
 		double Beam = S.Beam, Free = 1.2;
 		if (Info->Sidecar.IsValid()) { Info->Sidecar->TryGetNumberField(TEXT("beam"), Beam); Info->Sidecar->TryGetNumberField(TEXT("freeboard"), Free); }
 		const FVector2D Left(-S.Dir.Y, S.Dir.X);

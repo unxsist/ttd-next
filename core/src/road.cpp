@@ -17,6 +17,7 @@ void road_items_of(const Command& c, std::vector<RoadItem>& out) {
         it.x = c.ext[i];
         it.y = c.ext[i + 1];
         it.arms = static_cast<u8>(c.ext[i + 2] & 0xF);
+        it.deck = (c.ext[i + 2] & 0x10) != 0;
         out.push_back(it);
     }
 }
@@ -27,7 +28,7 @@ Command build_road(const std::vector<RoadItem>& items, i32 cls, i32 surface) {
     for (const RoadItem& it : items) {
         c.ext.push_back(it.x);
         c.ext.push_back(it.y);
-        c.ext.push_back(it.arms);
+        c.ext.push_back(it.arms | (it.deck ? 0x10 : 0));
     }
     return c;
 }
@@ -69,6 +70,18 @@ void road_route(i32 ax, i32 ay, i32 bx, i32 by, bool bend_late, std::vector<Road
 }
 } // namespace
 
+// Tiles a road cannot lie on but a bridge can cross: water, or a dip.
+bool wants_deck(const Map& m, i32 x, i32 y) {
+    const Tile& t = m.tile(x, y);
+    return t.road == 0 && t.track == 0 && t.station == 0 && t.depot == 0 && (t.flags & kTileBlocked) == 0 && t.ground == static_cast<u8>(Ground::Water);
+}
+
+// The level a straight road meets edge e of tile (x, y) at, when both corners of that edge agree; else -1000.
+i32 bank_level(const Map& m, i32 x, i32 y, int e) {
+    i32 level = 0;
+    return m.edge_level(x, y, static_cast<Edge>(e), level) ? level : -1000;
+}
+
 // May a road run through tile t, coming in by `in` (4: it starts here) and leaving by `out` (4: it ends here)?
 bool road_may_pass(const Map& m, i32 x, i32 y, int in, int out) {
     if (!m.has_tile(x, y)) return false;
@@ -87,7 +100,7 @@ bool road_may_pass(const Map& m, i32 x, i32 y, int in, int out) {
     return m.tile_high(x, y) - m.tile_low(x, y) <= road_balance::kMaxClimbM;
 }
 
-bool find_road_way(const Map& m, i32 ax, i32 ay, i32 bx, i32 by, std::vector<RoadItem>& out) {
+bool find_road_way(const Map& m, i32 ax, i32 ay, i32 bx, i32 by, std::vector<RoadItem>& out, bool bridges) {
     // States: tile and the edge it was entered by (4: the start). A* on tiles, a bend costs half a tile,
     // a tile with a road already a third of one.
     const auto key = [&](i32 x, i32 y, int e) { return (static_cast<u64>(m.tile_index(x, y)) << 3) | static_cast<u64>(e); };
@@ -126,12 +139,25 @@ bool find_road_way(const Map& m, i32 ax, i32 ay, i32 bx, i32 by, std::vector<Roa
         for (int e = 0; e < 4; ++e) {
             if (e == in) continue;
             if (!road_may_pass(m, x, y, in, e)) continue;
-            const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+            i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
             if (!m.has_tile(nx, ny)) continue;
             const int back = (e + 2) & 3;
-            if (!road_may_pass(m, nx, ny, back, 4)) continue;
+            i64 extra = 0;
+            if (!road_may_pass(m, nx, ny, back, 4)) {
+                // A bridge: over water to a bank at the level of this one.
+                if (!bridges || !wants_deck(m, nx, ny)) continue;
+                const i32 level = bank_level(m, x, y, e);
+                i32 span = 0;
+                while (span < kRoadBridgeMaxTiles && m.has_tile(nx, ny) && wants_deck(m, nx, ny)) {
+                    nx += kEdgeDx[e];
+                    ny += kEdgeDy[e];
+                    ++span;
+                }
+                if (span >= kRoadBridgeMaxTiles || !m.has_tile(nx, ny) || level <= -1000 || bank_level(m, nx, ny, back) != level || !road_may_pass(m, nx, ny, back, 4)) continue;
+                extra = static_cast<i64>(span) * 30; // a bridge costs: go round when it is cheap to
+            }
             const bool has = (road_edges(m.tile(nx, ny).road) & (1u << back)) != 0;
-            const i64 g = n.g + (has ? 2 : 6) + (in < 4 && e != ((in + 2) & 3) ? 3 : 0);
+            const i64 g = n.g + extra + (has ? 2 : 6) + (in < 4 && e != ((in + 2) & 3) ? 3 : 0);
             const u64 nk = key(nx, ny, back);
             auto it = nodes.find(nk);
             if (it != nodes.end() && (it->second.closed || it->second.g <= g)) continue;
@@ -144,9 +170,19 @@ bool find_road_way(const Map& m, i32 ax, i32 ay, i32 bx, i32 by, std::vector<Roa
         }
     }
     if (found == ~0ull) return false;
-    std::vector<u32> tiles;
-    for (u64 k = found; k != ~0ull; k = nodes[k].parent) tiles.push_back(static_cast<u32>(k >> 3));
-    std::reverse(tiles.begin(), tiles.end());
+    std::vector<u32> hops;
+    for (u64 k = found; k != ~0ull; k = nodes[k].parent) hops.push_back(static_cast<u32>(k >> 3));
+    std::reverse(hops.begin(), hops.end());
+    std::vector<u32> tiles; // with the bridged tiles between hops
+    for (std::size_t i = 0; i < hops.size(); ++i) {
+        if (i > 0) {
+            const i32 x0 = m.tile_x(hops[i - 1]), y0 = m.tile_y(hops[i - 1]);
+            const i32 sx = m.tile_x(hops[i]) > x0 ? 1 : (m.tile_x(hops[i]) < x0 ? -1 : 0);
+            const i32 sy = m.tile_y(hops[i]) > y0 ? 1 : (m.tile_y(hops[i]) < y0 ? -1 : 0);
+            for (i32 x = x0 + sx, y = y0 + sy; x != m.tile_x(hops[i]) || y != m.tile_y(hops[i]); x += sx, y += sy) tiles.push_back(m.tile_index(x, y));
+        }
+        tiles.push_back(hops[i]);
+    }
     out.clear();
     for (std::size_t i = 0; i < tiles.size(); ++i) {
         RoadItem it;
@@ -164,10 +200,34 @@ bool find_road_way(const Map& m, i32 ax, i32 ay, i32 bx, i32 by, std::vector<Roa
     return true;
 }
 
+// Marks the decks: every run of tiles along a straight that wants a bridge, between two banks at one level.
+void mark_bridges(const Map& m, std::vector<RoadItem>& items) {
+    for (std::size_t i = 1; i + 1 < items.size(); ++i) {
+        if (!wants_deck(m, items[i].x, items[i].y)) continue;
+        // The run, and the banks either side.
+        std::size_t j = i;
+        while (j + 1 < items.size() && wants_deck(m, items[j + 1].x, items[j + 1].y)) ++j;
+        if (j + 1 >= items.size()) break;
+        const RoadItem& a = items[i - 1];
+        const RoadItem& b = items[j + 1];
+        const i32 dx = items[i].x - a.x, dy = items[i].y - a.y;
+        bool straight = true;
+        for (std::size_t k = i; k <= j + 1; ++k) straight = straight && items[k].x - items[k - 1].x == dx && items[k].y - items[k - 1].y == dy;
+        int e = 0;
+        while (e < 3 && !(kEdgeDx[e] == dx && kEdgeDy[e] == dy)) ++e;
+        const i32 la = bank_level(m, a.x, a.y, e);
+        const i32 lb = bank_level(m, b.x, b.y, (e + 2) & 3);
+        if (straight && j - i + 1 <= static_cast<std::size_t>(kRoadBridgeMaxTiles) && la == lb && la > -1000)
+            for (std::size_t k = i; k <= j; ++k) items[k].deck = true;
+        i = j;
+    }
+}
+
 Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt) {
     std::vector<RoadItem> items;
     if (map.has_tile(ax, ay) && map.has_tile(bx, by) && (ax != bx || ay != by)) {
-        if (!opt.route || !find_road_way(map, ax, ay, bx, by, items)) road_route(ax, ay, bx, by, opt.bend_late, items);
+        if (!opt.route || !find_road_way(map, ax, ay, bx, by, items, opt.bridges)) road_route(ax, ay, bx, by, opt.bend_late, items);
+        if (opt.bridges) mark_bridges(map, items);
     }
     return cmd::build_road(items, opt.cls, opt.surface);
 }
@@ -179,6 +239,24 @@ Command drag_road_remove(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const R
     for (RoadItem& it : items) {
         it.arms = static_cast<u8>(it.arms & road_edges(map.tile(it.x, it.y).road));
         if (it.arms != 0) there.push_back(it);
+    }
+    // A bridge touched goes whole.
+    for (std::size_t i = 0; i < there.size(); ++i) {
+        if ((map.tile(there[i].x, there[i].y).flags & kTileRoadDeck) == 0) continue;
+        there[i].arms = road_edges(map.tile(there[i].x, there[i].y).road);
+        for (u8 e = 0; e < 4; ++e) {
+            if ((there[i].arms & (1u << e)) == 0) continue;
+            const i32 nx = there[i].x + kEdgeDx[e], ny = there[i].y + kEdgeDy[e];
+            if (!map.has_tile(nx, ny) || (map.tile(nx, ny).flags & kTileRoadDeck) == 0) continue;
+            bool listed = false;
+            for (const RoadItem& o : there) listed = listed || (o.x == nx && o.y == ny);
+            if (listed) continue;
+            RoadItem more;
+            more.x = nx;
+            more.y = ny;
+            more.arms = road_edges(map.tile(nx, ny).road);
+            there.push_back(more);
+        }
     }
     return cmd::remove_road(there);
 }
@@ -352,6 +430,7 @@ Err road_fits(const World& w, i32 x, i32 y, u16 road, i32& n1, i32& n2) {
     const Map& m = w.map;
     const Tile& t = m.tile(x, y);
     n1 = n2 = 0;
+    if ((t.flags & kTileRoadDeck) != 0 && road_edges(road) != road_edges(t.road)) return Err::RoadJunction; // nothing joins a bridge but at its ends
     if (t.ground == static_cast<u8>(Ground::Water)) return Err::WaterInTheWay;
     if ((t.flags & kTilePylon) != 0) {
         if (!road_takes_pylon(road)) return Err::ObjectInTheWay;
@@ -415,6 +494,25 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
     }
     const u8 surface = c.a[1] < 0 ? road_era_surface(cls, w.cal.year) : static_cast<u8>(c.a[1]);
     std::vector<TileChange> ch;
+    // Each run of decks: its level is the banks' (the items just before and after, a straight line on).
+    std::vector<i32> deck_levels(items.size(), -1000);
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (!items[i].deck) continue;
+        std::size_t j = i;
+        while (j + 1 < items.size() && items[j + 1].deck) ++j;
+        if (i > 0 && j + 1 < items.size() && m.has_tile(items[i - 1].x, items[i - 1].y) && m.has_tile(items[j + 1].x, items[j + 1].y)) {
+            const i32 dx = items[i].x - items[i - 1].x, dy = items[i].y - items[i - 1].y;
+            bool straight = abs_of(dx) + abs_of(dy) == 1;
+            for (std::size_t k = i; k <= j + 1 && straight; ++k) straight = items[k].x - items[k - 1].x == dx && items[k].y - items[k - 1].y == dy;
+            int e = 0;
+            while (e < 3 && !(kEdgeDx[e] == dx && kEdgeDy[e] == dy)) ++e;
+            i32 la = 0, lb = 0;
+            if (straight && j - i + 1 <= static_cast<std::size_t>(kRoadBridgeMaxTiles) && m.edge_level(items[i - 1].x, items[i - 1].y, static_cast<Edge>(e), la) &&
+                m.edge_level(items[j + 1].x, items[j + 1].y, static_cast<Edge>((e + 2) & 3), lb) && la == lb)
+                for (std::size_t k = i; k <= j; ++k) deck_levels[k] = la;
+        }
+        i = j;
+    }
     for (const RoadItem& it : items) {
         PlanItem pi;
         pi.what = PlanWhat::Road;
@@ -427,6 +525,45 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
             continue;
         }
         const Tile& t = m.tile(it.x, it.y);
+        if (it.deck) { // a bridge deck (docs/core/api.md 20.5)
+            pi.layer = kLayerBridge;
+            const i32 level = deck_levels[static_cast<std::size_t>(at)];
+            pi.level = static_cast<i8>(level);
+            pi.piece = it.arms;
+            plan.items.push_back(pi);
+            if (level <= -1000) {
+                problem(plan, Err::BridgeNeedsStraight, it.x, it.y, at); // banks at one level either side of a straight run
+                continue;
+            }
+            if (it.arms != 5 && it.arms != 10) {
+                problem(plan, Err::NotStraight, it.x, it.y, at);
+                continue;
+            }
+            if (t.road != 0 || t.track != 0 || t.station != 0 || t.depot != 0 || t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0) {
+                problem(plan, t.road != 0 ? Err::AlreadyBuilt : Err::ObjectInTheWay, it.x, it.y, at);
+                continue;
+            }
+            // (A road deck needs a metre over the water, not a railway's two: fit it as one a metre higher.)
+            const rules::Fit fit = rules::fit_deck(m, *w.content, it.x, it.y, level + 1, -1);
+            if (fit.err != Err::Ok) {
+                problem(plan, fit.err, it.x, it.y, at, fit.n1, fit.n2);
+                continue;
+            }
+            const i64 cost = 2 * kPriceArm[cls] + fit.price;
+            plan.items[static_cast<std::size_t>(at)].cost = static_cast<i32>(scaled(w, cost));
+            plan.items[static_cast<std::size_t>(at)].bridge_kind = static_cast<u8>(fit.kind);
+            plan.cost_bridge += plan.items[static_cast<std::size_t>(at)].cost;
+            TileChange tc;
+            tc.index = m.tile_index(it.x, it.y);
+            tc.after = t;
+            tc.after.road = make_road(cls, it.arms, surface);
+            tc.after.flags = static_cast<u8>(t.flags | kTileRoadDeck);
+            tc.after.bridge_level = static_cast<i8>(level);
+            tc.after.bridge_kind = static_cast<u8>(fit.kind);
+            tc.after.owner = c.company;
+            ch.push_back(tc);
+            continue;
+        }
         const u8 has = road_edges(t.road);
         const u8 adds = static_cast<u8>(it.arms & ~has);
         pi.piece = adds != 0 ? adds : it.arms;
@@ -465,7 +602,7 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         tc.after.forest_density = 0;
         ch.push_back(tc);
     }
-    plan.cost = plan.cost_track;
+    plan.cost = plan.cost_track + plan.cost_bridge;
     finish(w, c, plan);
     if (exec && plan.ok() && !ch.empty()) apply_changes(w, ch, c, plan.cost, true, kNoId, kNoId);
 }
@@ -542,6 +679,24 @@ void plan_remove_road(World& w, const Command& c, bool exec, Plan& plan) {
         tc.index = m.tile_index(it.x, it.y);
         tc.after = t;
         const u8 left = static_cast<u8>(road_edges(t.road) & ~takes);
+        if ((t.flags & kTileRoadDeck) != 0) { // a bridge goes whole: every deck of it in this command, both arms
+            bool whole = left == 0;
+            for (u8 k = 0; k < 4 && whole; ++k) {
+                if ((takes & (1u << k)) == 0) continue;
+                const i32 nx = it.x + kEdgeDx[k], ny = it.y + kEdgeDy[k];
+                if (!m.has_tile(nx, ny) || (m.tile(nx, ny).flags & kTileRoadDeck) == 0) continue;
+                bool listed = false;
+                for (const RoadItem& o : items) listed = listed || (o.x == nx && o.y == ny);
+                whole = listed;
+            }
+            if (!whole) {
+                problem(plan, Err::NotStraight, it.x, it.y, at); // take the whole bridge
+                continue;
+            }
+            tc.after.flags = static_cast<u8>(t.flags & ~kTileRoadDeck);
+            tc.after.bridge_level = 0;
+            tc.after.bridge_kind = 0;
+        }
         tc.after.road = left == 0 ? static_cast<u16>(0) : make_road(cls, left, road_surface(t.road));
         if (left == 0 && t.track == 0) tc.after.owner = 0xFF;
         ch.push_back(tc);

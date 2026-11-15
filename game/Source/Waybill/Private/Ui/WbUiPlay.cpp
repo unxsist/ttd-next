@@ -234,7 +234,19 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	if (RosterDuty.IsEmpty() || !Duties.Contains(RosterDuty) || RosterDutyFor != Win.Key || RosterDutyEngine != bHasEngine)
 	{
 		const bool bGoodsEngine = EngineDuty == TEXT("freight") || EngineDuty == TEXT("trip");
-		FString Want = !bRail || !bHasEngine ? (Duties.Num() > 0 ? Duties[0] : FString()) : bGoodsEngine ? FString(TEXT("wagon")) : FString(TEXT("coach"));
+		// fleet: open on the line's job (a goods line on Freight, a passenger line, or no line, on Mixed traffic), never on an
+		// empty chip: then the first with models in the order Mixed, Express, Local, Suburban, Freight, Shunting.
+		FString Want;
+		if (!bRail) { Want = Duties.Num() > 0 ? Duties[0] : FString(); }
+		else if (bHasEngine) { Want = bGoodsEngine ? TEXT("wagon") : TEXT("coach"); }
+		else
+		{
+			const FWbVmLine* For = DraftLine.IsEmpty() ? nullptr : Model.Lines.FindByPredicate([this](const FWbVmLine& Ln) { return Ln.Id == DraftLine; });
+			const bool bGoodsLine = For && !For->Cargo.IsEmpty() && For->Cargo != TEXT("passengers") && For->Cargo != TEXT("mail");
+			Want = bGoodsLine ? TEXT("freight") : TEXT("mixed");
+			static const TCHAR* const Fallback[] = { TEXT("mixed"), TEXT("express"), TEXT("local"), TEXT("suburban"), TEXT("freight"), TEXT("trip") };
+			for (const TCHAR* Fb : Fallback) { if (Duties.Contains(Want)) { break; } Want = Fb; }
+		}
 		if (!Duties.Contains(Want) && Duties.Num() > 0) { Want = Duties[0]; }
 		if (RosterDutyFor != Win.Key || RosterDutyEngine != bHasEngine || RosterDuty.IsEmpty() || !Duties.Contains(RosterDuty)) { RosterDuty = Want; }
 		RosterDutyFor = Win.Key; RosterDutyEngine = bHasEngine;

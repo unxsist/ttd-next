@@ -172,7 +172,7 @@ def mill_block(g, rng, loft):
     # faded on the lofts, kept as a memory of the mill
     import town_signs
     g.push(sh.frame(3, D / 2, ZP + 0.12))
-    if any("SPINNING" in it.get("name", "") for it in town_signs.items("display_1890", "lettering")):     # waits for 2d's mill name
+    if len(town_signs.items("display_1890", "lettering")) > 4:      # item 4: MARLVALE SPINNING CO · COTTON MILL (2d's industrial_lettering_b)
         town_signs.board(g, "display_1890", "lettering", 4, 0.0, -0.01, 0.0, 1.0, w=8.2)
     g.pop()
     g.box((X0 - 0.2, Y0 - 0.3, ZP - 0.22), (X1, Y0 + 0.25, ZP + 0.0), "m_ashlar_trim", st, bevel=True)

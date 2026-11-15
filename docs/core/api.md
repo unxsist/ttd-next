@@ -2909,6 +2909,10 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
     `road_polyline`, its curves and bridges. A plan whose year has passed is laid at once.
   - If something stands in its way (a station, a building, steep ground), it tries again each year
     (`MotorwayPlan::tries`).
+  - Its interchanges: the plan's nodes when it gives them (built once their crossing roads are there,
+    `MotorwayPlan::built`). Without nodes the authority places its own: on every straight axis stretch of 45
+    tiles or more whose middle lies within 2.5 km of a town, it lays a main road across (16 tiles each side,
+    bridging by itself), joins it to the town's nearest street, and builds a diamond, one per town per link.
   - `World::motorway_plans`, saved in 'RGEO'.
 
 ### 24.7 Road vehicles

@@ -179,7 +179,7 @@
   "coverage": 0.551,
   "area_m2": 781.37,
   "borrowed_faces": 12970,
-  "seconds": 11.8,
+  "seconds": 12.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -219,9 +219,9 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.35,
-   "normal_strength": 0.08,
-   "roughness_spread": 0.6,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_paint_black": {
@@ -243,9 +243,9 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.4,
-   "normal_strength": 0.08,
-   "roughness_spread": 0.6,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_paint_grey": {
@@ -279,8 +279,8 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.35,
-   "normal_strength": 0.06,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
    "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -376,7 +376,7 @@
     0.6939,
     0.7157
    ],
-   "roughness": 0.13,
+   "roughness": 0.22,
    "metallic": 1.0
   },
   "m_air_paint_white": {

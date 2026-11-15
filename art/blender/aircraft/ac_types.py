@@ -442,7 +442,7 @@ def trimotor_1928(aid="aircraft_1928_trimotor_a"):
     B.add(K.side_windows(fus, [-4.4 + 0.86 * i for i in range(6)], 2.42, 2.92, 0.5, 0.05, frame=0.025, frame_slot="m_air_paint_dark", name="cabin_win"))
     B.add(K.door_outline(fus, 2.0, 2.75, 1.5, 3.1, 0.06, side=-1, width=0.016, name="door"))
     B.anchors["door_l1"] = (-0.8, 2.38, 1.5)
-    B.add(K.company_title(fus, "1925", 2.9, 6.6, 2.0, 0.5, seed=101, slot="m_air_livery_fabric"))
+    B.add(K.company_title(fus, "1925", 2.9, 6.6, 2.0, 0.5, seed=101, slot="m_air_livery_fabric", off=0.014))
     # flight deck: an enclosed cabin at the front under the wing's leading edge
     B.add(cockpit(fus, z0=3.0, z1=3.4, xw=0.55, side_ys=[(-5.9, -5.4), (-5.3, -4.8)], rise=0.03, frame=0.03))
     # thick cantilever wing on top, a little dihedral, painted
@@ -456,7 +456,7 @@ def trimotor_1928(aid="aircraft_1928_trimotor_a"):
     B.add(wing.control_surface(7.2, 11.2, 0.74, name="aileron"))
     for s in np.arange(0.6, 11.3, 0.9):
         B.add(wing.line_span(float(s), 0.02, 0.98, False, width=0.025, slot="m_air_fabric_tape", n=10, name="rib_tape"))
-    B.add(K.wing_letters(wing, 3.0, 10.0, 0.16, 0.66, seed=102, slot="m_air_livery2"))
+    B.add(K.wing_letters(wing, 3.0, 10.0, 0.16, 0.66, seed=102, slot="m_air_livery2", off=0.022))
     B.wings.append(wing)
     # engines: three uncowled radials with polished speed rings
     def engine(x, y, z, name):
@@ -922,21 +922,21 @@ def turboprop_1953(aid="aircraft_1953_turboprop_a"):
     for s, inner in ((4.8, True), (9.6, False)):
         d = wing.at(s)
         ze = d["z"] + 0.18
-        y0 = d["le"] - 1.9
+        y0 = d["le"] - 2.6
         y1 = d["le"] + d["c"] * (1.15 if inner else 0.8)
         for side in (1, -1):
             x = side * s
             nac = K.Fuselage({"y0": y0, "y1": y1, "x0": x, "k": 13, "step": 0.3, "nt": 2.1, "nb": 2.2,
-                              "w": [(y0, 0.22), (y0 + 0.3, 0.42), (y0 + 1.1, 0.52), (d["le"] + 0.8, 0.5), (d["le"] + d["c"] * 0.7, 0.3), (y1, 0.04)],
-                              "zt": [(y0, ze + 0.2), (y0 + 0.3, ze + 0.42), (y0 + 1.1, ze + 0.52), (d["le"] + 0.8, ze + 0.4), (d["le"] + d["c"] * 0.6, ze + 0.05),
+                              "w": [(y0, 0.37), (y0 + 0.7, 0.45), (y0 + 1.7, 0.49), (d["le"] + 0.8, 0.47), (d["le"] + d["c"] * 0.7, 0.28), (y1, 0.04)],
+                              "zt": [(y0, ze + 0.37), (y0 + 0.7, ze + 0.45), (y0 + 1.7, ze + 0.5), (d["le"] + 0.8, ze + 0.38), (d["le"] + d["c"] * 0.6, ze + 0.05),
                                      (y1, ze - 0.02)],
-                              "zb": [(y0, ze - 0.25), (y0 + 0.3, ze - 0.48), (y0 + 1.1, ze - 0.62), (d["le"] + 1.2, ze - (0.8 if inner else 0.5)),
+                              "zb": [(y0, ze - 0.37), (y0 + 0.7, ze - 0.55), (y0 + 1.7, ze - 0.64), (d["le"] + 1.2, ze - (0.8 if inner else 0.5)),
                                      (y1, ze - 0.12)],
                               "slot": lambda y, f, sd: ("m_air_livery2" if y < y0 + 0.45 else "m_air_livery") if f > -0.2 else "m_air_alu_polished",
                               "rows": [-0.2], "breaks": [y0 + 0.45]})
             B.add(nac.build("nacelle", cap_nose=False))
             B.add(K.ring_seam(nac, y0 + 1.25, width=0.01))
-            B.add(K.patch(lambda a, b: nac.on_side(a, b, 1, 0.004) if False else Vector((x + a, y0 + 0.35, ze - 0.45 + b)), [K.rrect(-0.16, 0.16, -0.06, 0.06, 0.05)],
+            B.add(K.patch(lambda a, b: nac.on_side(a, b, 1, 0.004) if False else Vector((x + a, y0 + 0.75, ze - 0.53 + b)), [K.rrect(-0.16, 0.16, -0.06, 0.06, 0.05)],
                           "nosnow_air_intake", name="chin_intake"))
             # jet pipe over the wing, outboard
             jp = (x + side * 0.47, d["le"] + 0.95, ze + 0.05)       # the jet pipe ends in a short stub on the outboard flank
@@ -950,7 +950,7 @@ def turboprop_1953(aid="aircraft_1953_turboprop_a"):
                                  door_slot="m_air_alu")
                 B.part(f"{aid}_gear_main_{'r' if side > 0 else 'l'}", leg, (x, d["le"] + 1.4, ze - 0.3), kind="gear", retract_axis=[1, 0, 0], retract_deg=95.0,
                        note="folds back into the inner nacelle")
-    prop_pair(B, aid, pivots, 1.95, 4, 0.3, spinner=(0.3, 0.85), spinner_slot="m_air_livery2", rpm=1050, pitch=26.0, twist=-18.0, t_root=0.5)
+    prop_pair(B, aid, pivots, 1.95, 4, 0.3, spinner=(0.37, 1.2), spinner_slot="m_air_livery2", rpm=1050, pitch=26.0, twist=-18.0, t_root=0.5)
     # tail: fin with a dorsal fillet, tailplane with dihedral
     fin = K.Wing([{"s": 3.6, "le": 9.6, "c": 6.2, "z": 0.0, "t": 0.12}, {"s": 4.3, "le": 11.6, "c": 4.6, "z": 0.0, "t": 0.12},
                   {"s": 9.4, "le": 14.0, "c": 2.4, "z": 0.0, "t": 0.11}], span="z", n=16)
@@ -1095,7 +1095,7 @@ def commuter_1962(aid="aircraft_1962_commuter_a"):
     B.part(f"{aid}_gear_nose", nose, (0.0, -9.9, 1.25), kind="gear", retract_axis=[1, 0, 0], retract_deg=95.0, note="folds forward into the nose")
     B.anchors["cg"] = (0.0, -1.2, 2.5)
     B.info.update({"length": L, "span": round(2 * tip.x + 0.2, 2), "era": 1960, "era_end": 2000, "max_speed_kmh": 460, "jet": False, "seats": 44,
-                   "paint_slot": "m_air_livery", "paint_slot2": "m_air_livery2", "runway": "grass", "runway_tiles": 60, "engines": 2,
+                   "paint_slot": "m_air_livery", "paint_slot2": "m_air_livery2", "runway": "grass", "runway_tiles": 48, "engines": 2,
                    "notes": "High-wing twin turboprop commuter of the 1960s (the Puffin): oval windows, a high straight wing, two turboprops in long "
                             "nacelles that take the main gear, a conventional tail with a long dorsal fin. The primary owns the crown, wing fairing, fin "
                             "and nacelle tops; the secondary is the cheatline, the nacelle noses and the spinners."})
@@ -1629,7 +1629,7 @@ def regional_1996(aid="aircraft_1996_regional_a"):
     B.part(f"{aid}_gear_nose", nose, (0.0, -12.1, 1.7), kind="gear", retract_axis=[1, 0, 0], retract_deg=95.0, note="folds forward into the nose bay")
     B.anchors["cg"] = (0.0, -0.6, 2.9)
     B.info.update({"length": L, "span": round(2 * (12.6 + 0.3) + 0.1, 2), "era": 1995, "era_end": 2040, "max_speed_kmh": 820, "jet": True, "seats": 80,
-                   "paint_slot": "m_air_livery", "paint_slot2": "m_air_livery2", "runway": "paved", "runway_tiles": 110, "engines": 2,
+                   "paint_slot": "m_air_livery", "paint_slot2": "m_air_livery2", "runway": "paved", "runway_tiles": 100, "engines": 2,
                    "notes": "Regional twinjet of the mid 1990s (the Shearwater): 3.0 m four-abreast fuselage, 27-degree wing with small winglets, two fans "
                             "under the wing, a tall swept fin. The primary owns the crown, fin, winglets and fan cowls; the secondary sweeps from the belly "
                             "up across the tail cone."})

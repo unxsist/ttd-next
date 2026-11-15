@@ -415,8 +415,10 @@ def build_lido(seed=1937):
         g.beam((a[0], a[1], 1.1), (b[0], b[1], 1.1), 0.3, 2.6, ren, (1.0, 1.0, 0.98), up=Z, bevel=True)
         g.beam((a[0], a[1], 2.45), (b[0], b[1], 2.45), 0.4, 0.12, ren, (0.92, 0.92, 0.9), up=Z, bevel=True)
     # terraces of pale concrete flags round the pool, the pool itself with a white coping
-    tk.lane(g, -W + 0.15, ey1, W - 0.15, D - 0.15, rng, slot="m_paving_slab", col=(1.0, 0.99, 0.95), z=0.06, seed=seed + 2, puddles=2, water=(0.6, 0.62, 0.62))
     px, py0, py1 = 15.5, -4.2, 8.4
+    for k, (ax0, ay0, ax1, ay1) in enumerate(((-W + 0.15, ey1, W - 0.15, py0 - 0.5), (-W + 0.15, py1 + 0.5, W - 0.15, D - 0.15),
+                                              (-W + 0.15, py0 - 0.5, -px - 0.5, py1 + 0.5), (px + 0.5, py0 - 0.5, W - 0.15, py1 + 0.5))):
+        tk.lane(g, ax0, ay0, ax1, ay1, rng, slot="m_paving_slab", col=(1.0, 0.99, 0.95), z=0.06, seed=seed + 2 + k, puddles=1 if k < 2 else 0, water=(0.6, 0.62, 0.62))
     water = jit(srgb("#4FA4B4"), rng, 0.03)
     g.add([(-px, py0, 0.02), (px, py0, 0.02), (px, py1, 0.02), (-px, py1, 0.02)], [(0, 1, 2, 3)], "nosnow_pool_water", water)
     for k in range(5):                         # the lane ropes' floats as dotted lines on the water

@@ -82,7 +82,7 @@ DEFAULTS = dict(
     cab="full", s_cab=(6.95, 8.40), Z_EAVES=3.25, Z_CROWN=3.50,
     s_end=None, brakes=True, vacuum=True, sandboxes=True, lamps=1,
     body=K, line="red", wheel=NB, beam=RD, smokebox=KM, roof=KM,
-    tender=None, initials=False, spec_x=0.74, drive=None, fall=True,
+    tender=None, initials=False, spec_x=0.74, drive=None, fall=True, deflectors=False,
     hood_w=1.90, s_hood=(0.75, 5.55), hood_top=2.95, s_cab2=None, wasp=True, ends=True, bogie_y=None, axles=None, R=0.50, z_bot=1.20, hb=None,
     # tender
     t_axles=(1.15, 2.95, 4.75), t_D=1.12, t_tank=(0.70, 5.60), t_deck=2.35, t_coping="flare", t_frames="outside", X_TANK=1.12,
@@ -658,6 +658,25 @@ def fittings(c, Y):
     return o
 
 
+def deflectors(c, Y):
+    """Smoke deflectors: a tall plate each side of the smokebox standing on the running plate, its top front corner swept
+    back, a handhold cut in it, stays back to the smokebox. From above, two bright lines either side of the chimney."""
+    o = []
+    if not c.deflectors:
+        return o
+    zr = c.Z_RP
+    x = c.R_SB + 0.30
+    s0, s1 = c.s_sb[0] - 0.25, c.s_sb[1] + 0.35
+    ztop = c.Z_B + c.R_SB * 0.55
+    out = [(Y(s0), zr - 0.01, 0.0), (Y(s1), zr - 0.01, 0.0), (Y(s1), ztop, 0.05), (Y(s0 + 0.35), ztop, 0.20), (Y(s0), ztop - 0.55, 0.0)]
+    o += rs.both(rs.plate(out, 0.014, c.body, "+X", x + 0.014, lines=lines_for(c), name="deflector", part="deflectors", chamfer=0.003, grid=0.15))
+    for sx in (-1, 1):
+        for zz in (ztop - 0.25, c.Z_B - 0.30):
+            o.append(rs.bar([(sx * x, Y(s1 - 0.25), zz), (sx * (c.R_SB + 0.02), Y(s1 - 0.25), zz)], 0.04, 0.012, NB, 0.003, "deflector_stay", "deflectors", up=(0, 1, 0)))
+        o.append(rs.box(sx * (x - 0.004) - 0.004, sx * (x + 0.020) + 0.004, Y(s0 + 0.55), Y(s0 + 0.80), ztop - 0.30, ztop - 0.22, "nosnow_interior", 0.0, "handhold", "deflectors"))
+    return o
+
+
 # ================================================================ the engine's moving parts
 
 def build_parts(c, Y):
@@ -1000,6 +1019,7 @@ def build_engine(c, args):
     anchors["steam_left"] = (-steam[0], steam[1], steam[2])
     objs += running_gear(c, Y)
     objs += fittings(c, Y)
+    objs += deflectors(c, Y)
     objs += lettering(c, Y)
     meshes, entries = build_parts(c, Y)
     if "noreport" not in args:
@@ -1224,7 +1244,7 @@ SPECS = {
                               L=12.10, lead=("pony", 1.55, 0.96), coupled=(3.45, 5.10, 6.75, 8.40), D=1.42, crank=0.33, drive=2,
                               cylinders="outside", x_cyl=1.05, s_cyl=(1.25, 2.15), r_cyl=0.27, s_xhead=2.95,
                               Z_B=2.62, R_B=0.80, R_SB=0.84, s_sb=(0.95, 2.25), s_fb=(7.75, 10.15), R_FB=0.82, firebox="belpaire",
-                              chimney="plain", s_chim=1.55, h_chim=0.56, dome="paint", s_dome=4.90, safety="columns", s_safety=8.25,
+                              chimney="copper", s_chim=1.55, h_chim=0.62, dome="brass", s_dome=4.90, safety="columns", s_safety=8.25,       # the old company's brass
                               platform="high", splashers=False, Z_RP=1.66, X_RP=1.32, X_SIDE=1.30,
                               cab="window", s_cab=(10.10, 11.90), s_end=11.90, Z_EAVES=3.70, Z_CROWN=3.96, spec_x=0.98,
                               body=K, line="red", wheel=NB, lamps=2, tender="tender_large_b"),
@@ -1250,7 +1270,7 @@ SPECS = {
                               L=11.20, lead=("pony", 1.70, 0.96), coupled=(3.75, 5.65, 7.55), D=1.60, crank=0.33,
                               cylinders="outside", x_cyl=1.06, s_cyl=(1.35, 2.25), r_cyl=0.26, s_xhead=3.05,
                               Z_B=2.70, R_B=0.78, R_SB=0.82, s_sb=(1.00, 2.30), s_fb=(7.20, 9.30), R_FB=0.80, firebox="round",
-                              chimney="plain", s_chim=1.65, h_chim=0.50, dome="paint", s_dome=4.80, safety="pop", s_safety=7.60,
+                              chimney="plain", s_chim=1.65, h_chim=0.50, dome=None, s_dome=4.80, safety="pop", s_safety=7.60,       # domeless: a clean boiler top
                               platform="high", splashers=False, Z_RP=1.80, X_RP=1.34, X_SIDE=1.32,
                               cab="window", s_cab=(9.25, 11.00), s_end=11.00, Z_EAVES=3.74, Z_CROWN=3.98, spec_x=1.0,
                               body=K, line="red", wheel=NB, lamps=2, tender="tender_late_a"),
@@ -1263,7 +1283,10 @@ SPECS = {
                               chimney="plain", s_chim=1.60, h_chim=0.46, dome="paint", s_dome=5.30, safety="pop", s_safety=9.10,
                               platform="high", splashers=False, Z_RP=1.74, X_RP=1.36, X_SIDE=1.34,
                               cab="window", s_cab=(11.35, 13.20), s_end=13.20, Z_EAVES=3.78, Z_CROWN=4.02, spec_x=1.02,
-                              body=K, line=None, wheel=NB, lamps=2, tender="tender_late_a"),
+                              body=K, line=None, wheel=NB, lamps=2, tender="tender_late_b", deflectors=True),
+    "tender_late_b": Spec(id="tender_late_b", kind="tender", cls="Six-wheel high-sided tender, 1954", name="the Fieldfare's tender", era=1954, years=(1954, 1968), age=0.85,
+                          L=8.70, t_axles=(1.30, 4.10, 6.90), t_D=1.20, t_tank=(0.60, 8.10), t_deck=3.32, t_coping="plain", t_frames="inside", X_TANK=1.36, X_RP=1.38,
+                          body=K, line=None, wheel=NB),
     "tender_late_a": Spec(id="tender_late_a", kind="tender", cls="Six-wheel tender, 1946", name="the last steam engines' tender", era=1946, years=(1946, 1968), age=0.8,
                           L=8.10, t_axles=(1.30, 3.80, 6.30), t_D=1.20, t_tank=(0.70, 7.45), t_deck=3.00, t_coping="plain", t_frames="inside", X_TANK=1.32, X_RP=1.36,
                           body=K, line=None, wheel=NB),

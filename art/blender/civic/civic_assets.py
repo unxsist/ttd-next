@@ -1,6 +1,7 @@
 """Every asset the civic area exports: id -> how to build it, its category, footprint, cameras and notes for the importer.
 The registry lines for content/objects.wbreg are in REGISTRY (world appends them)."""
 import b1880
+import b1905
 import b1930
 import b1965
 import b1995
@@ -194,17 +195,66 @@ ASSETS["library_2035_a"] = dict(
           "planted sawtooth roof with glazed north lights (warm lit ceilings behind them), white concrete seating steps, terrace tables. "
           "Anchors: door, tree_0..3." + _N)
 
+ASSETS["house_1880_villa_a"] = dict(
+    build=b1880.build_villa, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0], age=0.6, budget=45000,
+    cam={"far": dict(shot=(120.0, 85.0, 2.4, 40.0), target=(0, 0, 5.0)), "near": dict(shot=(45.0, 85.0, 2.2, 32.0), target=(-1.0, -3.0, 5.0))},
+    notes="Detached villa of about 1872 on 2 x 2 tiles (front -Y): polychrome brick, a street gable with painted fretted bargeboards over a "
+          "two-storey canted bay, a slim corner tower with a pyramid roof, a porch on columns, a glass conservatory on -X, a walled garden with "
+          "railings and a gravel drive. Anchors: door, chimney_a, chimney_b, tree_0..2." + _N)
+
+ASSETS["flats_1900_mansion_a"] = dict(
+    build=b1880.build_mansion_flats, category="building", footprint=[4, 2], footprint_m=[32.0, 15.0], age=0.7, budget=60000, strict=False,
+    cam={"far": dict(shot=(150.0, 85.0, 2.4, 40.0), target=(0, 0, 9.0)), "near": dict(shot=(60.0, 85.0, 2.2, 32.0), target=(0, -4.0, 10.0))},
+    notes="Mansion flats of 1899 on 4 x 2 tiles (front -Y; side walls are party walls on the tile edges, strict=False): five storeys of red brick "
+          "and terracotta, three full-height canted bay stacks rising to shaped Dutch gables, iron balconies between (paint group 'iron'), two "
+          "stone-framed entrances, a slate roof with rows of stacks, area railings. Anchors: door, door_b, chimney_a..d." + _N)
+
+ASSETS["almshouse_1860_a"] = dict(
+    build=b1880.build_almshouses, category="building", footprint=[4, 2], footprint_m=[31.0, 15.0], age=0.7, budget=45000,
+    cam={"far": dict(shot=(130.0, 85.0, 2.4, 40.0), target=(0, 0, 3.0)), "near": dict(shot=(50.0, 85.0, 2.2, 32.0), target=(0, -2.0, 3.5))},
+    notes="Almshouses of 1862 on 4 x 2 tiles (front -Y): eight Tudor-Gothic dwellings of rubble stone with attics, steep clay roofs with gabled "
+          "dormers, clustered stacks, a central gabled hall with a bellcote, a blue-and-gilt clock and the founder's painted arms, doors in many "
+          "colours, front gardens of bedding behind a low wall, a pump. Anchors: door, bell, chimney_a..d." + _N)
+
+ASSETS["hotel_1890_station_a"] = dict(
+    build=b1905.build_station_hotel, category="building", footprint=[4, 3], footprint_m=[31.0, 23.0], age=0.7, budget=60000,
+    cam={"far": dict(shot=(150.0, 85.0, 2.4, 40.0), target=(0, 0, 10.0)), "near": dict(shot=(65.0, 85.0, 2.2, 32.0), target=(0, -6.0, 11.0))},
+    notes="Railway hotel of 1888 on 4 x 3 tiles on the station square (front -Y): four storeys of red brick with pale stone over a stone ground "
+          "floor, slate mansards with pedimented dormers, three pavilion roofs with zinc tops and iron cresting ('iron'), a glazed porte-cochere "
+          "with the name, tall stacks, a flag, lamps. Anchors: door, chimney_a..d, light_0, light_1." + _N)
+
+ASSETS["post_1905_a"] = dict(
+    build=b1905.build_post_office, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0], age=0.55, budget=45000, strict=False,
+    cam={"far": dict(shot=(130.0, 85.0, 2.4, 40.0), target=(0, 0, 7.0)), "near": dict(shot=(50.0, 85.0, 2.2, 32.0), target=(-3.0, -4.0, 7.0))},
+    notes="Head post office of 1906 on 2 x 2 tiles at a street corner (corner -X/-Y; the +X wall a party wall, strict=False): banded red brick and "
+          "white stone, a stone ground floor of round-arched windows, a canted corner door under an open cupola with a copper dome, a balustrade, "
+          "a red pillar box by the door. Anchors: door." + _N)
+
+ASSETS["library_1905_a"] = dict(
+    build=b1905.build_library, category="building", footprint=[3, 2], footprint_m=[23.0, 15.0], age=0.55, budget=45000,
+    cam={"far": dict(shot=(130.0, 85.0, 2.4, 40.0), target=(0, 0, 6.0)), "near": dict(shot=(55.0, 85.0, 2.2, 32.0), target=(0, -4.0, 6.0))},
+    notes="Free library of 1905 on 3 x 2 tiles (front -Y): one tall storey of red brick and white stone, a stone entrance bay with paired columns, "
+          "a segmental pediment with the name and a copper dome on a drum, tall round-headed reading-room windows, a glazed roof lantern, steps "
+          "and lamps. Anchors: door, light_0, light_1." + _N)
+
+ASSETS["police_1890_a"] = dict(
+    build=b1905.build_police_station, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0], age=0.65, budget=40000,
+    cam={"far": dict(shot=(130.0, 85.0, 2.4, 40.0), target=(0, 0, 5.0)), "near": dict(shot=(45.0, 85.0, 2.2, 32.0), target=(0, -4.0, 4.0))},
+    notes="Police station of 1891 on 2 x 2 tiles (front -Y): red brick with stone bands, a street gable, a stone doorcase with the blue lamp "
+          "(emit_window, anchor light_blue: lit at dusk), a single-storey cell block with barred windows, a walled yard with a van gate, a "
+          "noticeboard. Anchors: door, light_blue." + _N)
+
 # content/objects.wbreg lines (world appends them; site keys per world's ObjectType::site)
 REGISTRY = {
     "civic_1880_townhall_a": "object civic_1880_townhall_a building footprint 4 3 height 40 population 30 accept 60 40 class 3 plot centre site square years 1860 1917 per 5000 keep",
     "market_1880_hall_a": "object market_1880_hall_a building footprint 4 3 height 17 population 20 accept 80 30 accepts flour 60 accepts goods 60 class 2 plot centre site square years 1860 1917 per 3000 keep",
     "civic_1885_chapel_a": "object civic_1885_chapel_a building footprint 2 3 height 16 population 0 accept 20 6 class 2 plot housing years 1850 1917 per 2500 keep",
-    "warehouse_1880_quay_a": "object warehouse_1880_quay_a building footprint 3 2 height 23 population 20 accept 8 6 accepts grain 40 accepts goods 30 class 3 plot industry site water years 1850 1917",
+    "warehouse_1880_quay_a": "object warehouse_1880_quay_a building footprint 3 2 height 23 population 20 accept 8 6 accepts grain 40 accepts goods 30 class 3 plot industry site water years 1850 1917 keep",
     "school_1895_board_a": "object school_1895_board_a building footprint 4 3 height 18 population 12 accept 30 10 class 2 plot housing years 1870 1917 per 3000 keep",
     "bank_1890_a": "object bank_1890_a building footprint 2 2 height 21 population 12 accept 40 40 accepts goods 20 class 3 plot centre site corner years 1860 1917 per 4000 keep",
     "cemetery_1870_a": "object cemetery_1870_a building footprint 6 6 height 23 population 2 accept 4 2 class 1 site edge years 1850 1917 per 6000 keep",
     "park_1890_bandstand_a": "object park_1890_bandstand_a building footprint 3 3 height 9 population 0 accept 6 0 class 1 site green years 1870 1917 per 4000 keep",
-    "brewery_1880_a": "object brewery_1880_a building footprint 4 3 height 32 population 40 accept 10 8 accepts grain 60 class 3 plot industry site edge years 1850 1917 per 6000",
+    "brewery_1880_a": "object brewery_1880_a building footprint 4 3 height 32 population 40 accept 10 8 accepts grain 60 class 3 plot industry site edge years 1850 1917 per 6000 keep",
     "ground_1910_football_a": "object ground_1910_football_a building footprint 13 9 height 11 population 4 accept 20 4 class 1 site edge years 1880 0 per 8000 keep",
     "pub_1935_roadhouse_a": "object pub_1935_roadhouse_a building footprint 3 3 height 13 population 6 accept 30 8 accepts goods 20 class 2 plot centre years 1925 1949 per 4000 main_road keep",
     "fire_1935_a": "object fire_1935_a building footprint 2 2 height 18 population 8 accept 10 6 class 2 plot centre years 1925 1949 per 6000 main_road keep",
@@ -222,4 +272,11 @@ REGISTRY = {
     "farm_2040_vertical_a": "object farm_2040_vertical_a building footprint 3 3 height 49 population 40 accept 20 10 accepts goods 20 class 4 plot industry years 2035 0 per 15000",
     "data_2045_hall_a": "object data_2045_hall_a building footprint 6 4 height 11 population 15 accept 10 30 class 2 plot industry site edge years 2030 0 per 20000",
     "library_2035_a": "object library_2035_a building footprint 3 3 height 11 population 6 accept 40 20 class 2 plot centre years 2030 0 per 8000 keep",
+    "house_1880_villa_a": "object house_1880_villa_a building footprint 2 2 height 15 population 7 accept 10 6 class 1 plot housing years 1850 1917",
+    "flats_1900_mansion_a": "object flats_1900_mansion_a building footprint 4 2 height 21 population 50 accept 30 15 class 3 plot centre years 1885 1917",
+    "hotel_1890_station_a": "object hotel_1890_station_a building footprint 4 3 height 24 population 60 accept 60 30 accepts goods 30 accepts flour 20 class 3 plot station_quarter years 1860 1917 per 8000 keep",
+    "post_1905_a": "object post_1905_a building footprint 2 2 height 18 population 15 accept 30 80 class 3 plot centre site corner years 1895 1917 per 6000 keep",
+    "library_1905_a": "object library_1905_a building footprint 3 2 height 15 population 4 accept 30 15 class 2 plot centre years 1895 1917 per 6000 keep",
+    "police_1890_a": "object police_1890_a building footprint 2 2 height 13 population 10 accept 15 10 class 2 plot centre years 1860 1917 per 5000 keep",
+    "almshouse_1860_a": "object almshouse_1860_a building footprint 4 2 height 11 population 12 accept 8 4 class 1 plot housing years 1850 1917 per 6000 keep",
 }

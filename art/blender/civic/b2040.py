@@ -123,7 +123,7 @@ def build_school_2025(seed=2024):
     for k in range(10):                        # the rain garden: low planting in a gravel swale (tree anchors too)
         x = 1.0 + k * 1.6
         c = rng.choice([srgb("#5A7A3A"), srgb("#6A8A3A"), srgb("#8A6AA0"), srgb("#D9B22E")])
-        g.box((x - 0.6, -9.8, 0.04), (x + 0.6, -8.4, 0.04 + rng.uniform(0.3, 0.6)), "foliage_hedge", jit(c, rng, 0.08), skip=("z0",))
+        g.box((x - 0.6, -9.8, 0.04), (x + 0.6, -8.4, 0.04 + rng.uniform(0.3, 0.6)), "m_planting", jit(c, rng, 0.08), skip=("z0",))
     for i, (x, y) in enumerate(((3.0, -12.5), (9.0, -12.5), (15.0, -12.5), (-16.0, 15.0))):
         g.anchor(f"tree_{i}", (x, y, 0.0))
     tk.lane(g, -19.4, y1 + 0.6, 19.4, 15.4, rng, slot="m_paving_slab", col=(0.82, 0.82, 0.8), z=0.04, seed=seed + 2, puddles=0)
@@ -165,7 +165,7 @@ def build_vertical_farm(seed=2041):
         pass
     g.anchor("door", (-2.0, y0 - 2.4, 0.0))
     # the tower: on each face a glass skin with the growing racks behind it, lit magenta; the slab edges in white concrete
-    glow = srgb("#C24AB8")
+    glow = (0.26, 0.035, 0.24)           # magenta grow light; the engine glows emit_ at 14 x tint, so this is a bright-lit room, not a lamp
     for k, (a, b, n) in enumerate((((x0, y0), (x1, y0), (0, -1)), ((x1, y0), (x1, y1), (1, 0)), ((x1, y1), (x0, y1), (0, 1)), ((x0, y1), (x0, y0), (-1, 0)))):
         a, b, n = np.array(a, float), np.array(b, float), np.array(n, float)
         for f in range(nf):
@@ -178,10 +178,10 @@ def build_vertical_farm(seed=2041):
                 g.add([(*(ai + n * 0.05), zr - 0.04), (*(bi + n * 0.05), zr - 0.04), (*(bi + n * 0.05), zr + 0.04), (*(ai + n * 0.05), zr + 0.04)], [(0, 1, 2, 3)],
                       "nosnow_interior", (0.05, 0.04, 0.05))
             g.beam((*(a + n * 0.12), za + 0.2), (*(b + n * 0.12), za + 0.2), 0.3, 0.4, CONC, (1.0, 1.0, 1.0), up=Z, ext=(0.3, 0.3))
-        if k in (0, 3):                         # timber fins on the sunny faces
+        if k in (1, 2):                         # timber fins on the back faces (the camera side shows the glow)
             L = np.linalg.norm(b - a)
             t = (b - a) / L
-            for s in np.arange(0.8, L, 1.4):
+            for s in np.arange(0.8, L, 2.2):
                 p = a + t * s + n * 0.35
                 g.box((p[0] - 0.08 - abs(n[0]) * 0.25, p[1] - 0.08 - abs(n[1]) * 0.25, zb), (p[0] + 0.08 + abs(n[0]) * 0.25, p[1] + 0.08 + abs(n[1]) * 0.25, zt),
                       "m_timber_new", jit((1.0, 1.0, 1.0), rng, 0.04))

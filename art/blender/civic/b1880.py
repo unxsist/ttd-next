@@ -49,7 +49,7 @@ def build_townhall(seed=1879):
     lower_m = [(msh.opening(0, s, 1.5, 0.9, 2.6, reveal=0.32), 1.5, 2.6) for s in front_s]
     upper_m = [(_lancet_opening(msh, 0, s, 1.7, zg + 1.0, 3.0, 1.2), 1.7, 3.0, 1.2) for s in front_s]
     back_m = [(msh.opening(2, s, 1.2, 1.0, 2.2, reveal=0.26), 1.2, 2.2) for s in (1.7, 14.3)]
-    msh.build(g, wallmat, walls=(0, 2), zsplit=[zg + 0.02], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0)
+    msh.build(g, wallmat, walls=(0, 2), zsplit=[zg + 0.02], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0, bevel=False)
 
     # ------------------------------------------------------------------ the wings, gables to the square
     wz = 13.2
@@ -73,7 +73,7 @@ def build_townhall(seed=1879):
             ops.append(("sash", sh.opening(side_k, s, 1.3, 0.9, 2.5, reveal=0.3), 1.3, 2.5, 0))
             ops.append(("lancet1", _lancet_opening(sh, side_k, s, 1.1, zg + 1.0, 3.0, 0.8), 1.1, 3.0, 0.8))
         # inner side wall: the bit that returns in front of the main range
-        sh.build(g, wallmat, clip=piece.wall_clip(), walls=(0, 1, 2, 3), zsplit=[zg + 0.02, wz], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0)
+        sh.build(g, wallmat, clip=piece.wall_clip(), walls=(0, 1, 2, 3), zsplit=[zg + 0.02, wz], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0, bevel=False)
         pt.quoins(g, sh, corners=(0, 1), z0=zg + 0.05, z1=wz, col=DRESS, size=(0.55, 0.3, 0.42))
         wings.append((x0, x1, y0, y1, piece, sh, ops))
         tk.course_roof_y(g, x0, x1, y0, y1, wz, 58.0, rng, slot="m_roof_slate_b", col=(1.0, 1.0, 1.02), oh=0.25, verge=-0.05)
@@ -110,7 +110,7 @@ def build_townhall(seed=1879):
             hall_ops.append((hsh.opening(k, s, 1.4, 3.2, 3.4, arch="round", rise=0.7, reveal=0.3), 1.4, 3.4, 0.7))
     hall_door = hsh.opening(2, 6.0, 1.8, 0.0, 2.6, arch="seg", rise=0.35, reveal=0.32)
     hall_rose = hsh.opening(2, 6.0, 2.6, 4.2, 2.8, arch="point", rise=1.4, reveal=0.3)
-    hsh.build(g, (brick, tuple(c * 0.95 for c in btint)), clip=hpiece.wall_clip(), walls=(1, 2, 3), zsplit=[hz], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0)
+    hsh.build(g, (brick, tuple(c * 0.95 for c in btint)), clip=hpiece.wall_clip(), walls=(1, 2, 3), zsplit=[hz], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0, bevel=False)
     tk.course_roof_y(g, hx0, hx1, 2.0, hy1, hz, 50.0, rng, slot="m_roof_slate_b", col=(0.96, 0.97, 1.0), oh=0.3, verge=-0.05)
     cv.gable_coping(g, (hx0 - 0.05, hy1), (hx1 + 0.05, hy1), hz, hpiece.z_ridge, rng)
     # a louvred ventilator on the hall's ridge (the hall is heated by gas): a little lantern with a lead cap
@@ -141,7 +141,7 @@ def build_townhall(seed=1879):
         if z < zg + 0.02:
             return (stone, st)
         return (brick, btint)
-    tsh.build(g, tmat, zsplit=[zg + 0.02, 12.6, 21.0, 25.4], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=zt), cell=2.0)
+    tsh.build(g, tmat, zsplit=[zg + 0.02, 12.6, 21.0, 25.4], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=zt), cell=2.0, bevel=False)
     pt.quoins(g, tsh, corners=(0, 1, 2, 3), z0=zg + 0.05, z1=zt - 0.4, col=DRESS, size=(0.55, 0.3, 0.42))
     # stone bands round the tower: the clock stage and the belfry stand on deep string courses
     for zb, hb, pr in ((zg, 0.24, 0.12), (12.6, 0.18, 0.08), (21.0, 0.3, 0.14), (25.4, 0.22, 0.1), (zt - 0.3, 0.42, 0.22)):
@@ -266,13 +266,13 @@ def build_townhall(seed=1879):
         g.box((x0b, -9.4, -0.05), (x1b, -8.0, 0.24), "m_ashlar_trim", jit(DRESS, rng, 0.03), bevel=True)
         g.box((x0b + 0.12, -9.28, 0.2), (x1b - 0.12, -8.12, 0.26), "m_matte", srgb("#3B2F24"))
         # clipped box round bedding in the municipal colours: red, yellow and white as a carpet of small plants
-        g.hedge((x0b + 0.15, -9.25, 0.2), (x1b - 0.15, -9.0, 0.55), "foliage_hedge", jit((0.42, 0.52, 0.32), rng, 0.05), cell=0.2, rnd=0.08, lump=0.02, seed=rng.randrange(999))
+        g.hedge((x0b + 0.15, -9.25, 0.2), (x1b - 0.15, -9.0, 0.55), "m_planting", jit((0.42, 0.52, 0.32), rng, 0.05), cell=0.2, rnd=0.08, lump=0.02, seed=rng.randrange(999))
         for k in range(int((x1b - x0b - 0.6) / 0.16)):
             for j in range(4):
                 x = x0b + 0.35 + k * 0.16 + rng.uniform(-0.03, 0.03)
                 y = -8.85 + j * 0.17 + rng.uniform(-0.03, 0.03)
                 c = (srgb("#B8281E"), srgb("#D9A82A"), srgb("#E6E2D6"))[(k // 3 + j) % 3]
-                g.box((x - 0.06, y - 0.06, 0.24), (x + 0.06, y + 0.06, 0.24 + rng.uniform(0.12, 0.2)), "foliage_hedge", jit(c, rng, 0.08), skip=("z0",))
+                g.box((x - 0.06, y - 0.06, 0.24), (x + 0.06, y + 0.06, 0.24 + rng.uniform(0.12, 0.2)), "m_planting", jit(c, rng, 0.08), skip=("z0",))
     return {"main": g, "plants": P, "age": 0.65}
 
 
@@ -1496,7 +1496,7 @@ def build_bandstand(seed=1898):
             for rr in (br0 + 0.22, br0 + 0.45, br0 + 0.68):
                 x, y = rr * math.cos(a), rr * math.sin(a)
                 c = bed[(k + j // 4 + int(rr * 3)) % 4] if rr < br0 + 0.6 else (0.3, 0.42, 0.24)
-                g.box((x - 0.09, y - 0.09, 0.06), (x + 0.09, y + 0.09, 0.06 + rng.uniform(0.12, 0.22)), "foliage_hedge", jit(c, rng, 0.08), skip=("z0",))
+                g.box((x - 0.09, y - 0.09, 0.06), (x + 0.09, y + 0.09, 0.06 + rng.uniform(0.12, 0.22)), "m_planting", jit(c, rng, 0.08), skip=("z0",))
     tk.lane(g, -1.4, -11.4, 1.4, -9.0, rng, slot="m_paving_gravel", col=(0.96, 0.92, 0.84), z=0.035, seed=seed + 1, puddles=0)
     for k in range(8):
         a = 2 * math.pi * (k + 0.5) / 8
@@ -1822,3 +1822,356 @@ def build_football_ground(seed=1906):
     tk.lane(g, -51.3, -35.3, 51.3, sy0 - 0.05, rng, slot="m_paving_cinder", col=(0.9, 0.88, 0.85), z=0.04, seed=seed + 1, puddles=2)
     g.anchor("door", (6.0 + sx0, sy0 - 0.8, 0.0))
     return {"main": g, "plants": P, "age": 0.65}
+
+
+def _canted_bay(g, sh, wall, s, z0, z1, rng, w=2.6, d=0.8, brick=("m_brick_red", (1.0, 1.0, 1.0)), sash=None, floors=2, fz=None, roof="lead"):
+    """A canted bay on wall k centred at s: three faces of sash windows on one or two floors, stone mullions, a lead or slate
+    roof. Built in the wall's frame (x along the wall, -y out of it)."""
+    sash = sash or mats.WHITE
+    g.push(sh.frame(wall, s, 0.0))
+    pts = [(-w / 2, 0.0), (-w / 2 + d * 0.8, -d), (w / 2 - d * 0.8, -d), (w / 2, 0.0)]
+    zs = [z0] + (fz or []) + [z1]
+    for (a, b) in zip(pts[:-1], pts[1:]):
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        fr = vg.frame((a[0], a[1], 0.0), (b[0] - a[0], b[1] - a[1], 0.0), None)
+        g.push(fr)
+        g.box((0.0, -0.02, -0.2), (L, 0.3, z0 + 0.8), brick[0], brick[1])
+        for (za, zb) in zip(zs[:-1], zs[1:]):
+            g.push(vg.translate(L / 2, 0.0, za + 0.8))
+            pt.window(g, L - 0.24, zb - za - 1.4, rng, kind="sash", panes=(1, 2), col=sash, head=None, with_sill=True, interior=rng.choice(["curtains", "lace", None]))
+            g.pop()
+            g.box((0.0, -0.06, zb - 0.6), (L, 0.3, zb), brick[0], brick[1])
+            g.box((-0.02, -0.1, zb - 0.62), (L + 0.02, 0.3, zb - 0.5), "m_ashlar_trim", DRESS)
+        for x in (0.0, L):
+            g.box((x - 0.12, -0.06, z0 + 0.8), (x + 0.12, 0.3, z1), "m_ashlar_trim", DRESS)
+        g.pop()
+    top = [(p[0], p[1]) for p in pts]
+    if roof == "lead":
+        g.prism([(-w / 2 - 0.1, 0.1)] + [(p[0] * 1.03, p[1] - 0.12) for p in top[1:3]] + [(w / 2 + 0.1, 0.1)], z1, z1 + 0.25, "m_ashlar_trim", DRESS)
+        g.add([(-w / 2, 0.05, z1 + 0.25), (w / 2, 0.05, z1 + 0.25), (top[2][0], top[2][1], z1 + 0.25), (top[1][0], top[1][1], z1 + 0.25)], [(3, 2, 1, 0)], "m_matte", cv.LEAD)
+    g.pop()
+
+
+def build_villa(seed=1872):
+    """house_1880_villa_a, 2 x 2 tiles (16 x 16 m), on the better side of town: a detached villa of about 1872 in
+    polychrome brick. Two storeys and an attic, a steep gable to the street with fretted bargeboards, a canted bay through
+    both floors under it, a slim three-storey tower with a pyramid roof and iron cresting at the corner, a gabled porch, a
+    glass conservatory at the side, tall stacks, a front garden behind a dwarf wall with iron railings and gate piers, a
+    gravel drive. From above: a busy slate roofscape with a tower and a glass roof among trees' places."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1890"
+    P = []
+    brick, bt = rng.choice([("m_brick_polychrome", (1.0, 1.0, 1.0)), ("m_brick_yellow", (1.0, 0.98, 0.95)), ("m_brick_red", (0.98, 0.95, 0.93))])
+    x0, x1, y0, y1 = -4.0, 5.4, -2.6, 5.8
+    ze, pitch = 6.6, 48.0
+    main = rf.ridge_piece(x0, x1, y0, y1, ze, pitch, "x", (1.0, 1.0), oh=0.4, verge=(0.0, 0.0), verge_kind=(None, None), hip_pitch=55.0, sag=0.0, seed=seed)
+    sh = pt.Shell(x0, y0, x1, y1, -0.25, ze)
+    L0 = x1 - x0
+    ops = [("sash", sh.opening(0, s, 1.1, zz, 2.0 if zz < 2 else 1.7, reveal=0.24)) for s in (6.8,) for zz in (1.0, 4.1)]
+    ops += [("sash", sh.opening(k, s, 1.1, zz, 1.9, reveal=0.24)) for k in (1, 2, 3) for s in (2.2, 5.8) for zz in (1.0, 4.1) if not (k == 3 and s == 5.8 and zz < 2)]
+    pdoor = sh.opening(0, 4.6, 1.1, 0.0, 2.4, reveal=0.3)
+    soot = cv.soot(z_top=ze + 4.0, top_dark=0.08)
+    sh.build(g, (brick, bt), uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
+    for z in (0.0, 3.6, ze - 0.3):
+        pt.band(g, sh, z, 0.3 if z else 0.5, 0.08, "m_ashlar_trim", DRESS)
+    cv.hipped_roof(g, x0, x1, y0, y1, ze, pitch, rng, slot="m_roof_slate_b", col=(0.95, 0.96, 1.0), oh=0.4)
+    zr = ze + (y1 - y0) / 2 * math.tan(math.radians(pitch))
+    # the street gable: a cross wing to -Y with fretted bargeboards and the bay through both floors
+    gx0, gx1 = x0 + 0.2, x0 + 4.2
+    gp = rf.ridge_piece(gx0, gx1, y0 - 1.0, y0 + 2.0, ze, 55.0, "y", (0.0, 0.0), oh=0.35, verge=(0.4, 0.0), verge_kind=("barge", None), sag=0.0, seed=seed + 1)
+    gsh = pt.Shell(gx0, y0 - 1.0, gx1, y0 + 0.2, -0.25, gp.z_ridge)
+    gw = gsh.opening(0, 2.0, 0.9, ze + 0.6, 1.4, arch="round", rise=0.45, reveal=0.24)
+    gsh.build(g, (brick, bt), clip=gp.wall_clip(), walls=(0, 1, 3), zsplit=[ze], uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
+    tk.course_roof_y(g, gx0, gx1, y0 - 1.0, y0 + 2.4, ze, 55.0, rng, slot="m_roof_slate_b", col=(0.95, 0.96, 1.0), oh=0.35, verge=0.4)
+    gcx = (gx0 + gx1) / 2
+    bcol = jit(srgb("#E3D9C0"), rng, 0.04)
+    with g.paint("joinery", base=bcol, slots=("m_paint",)):
+        for sx in (-1, 1):
+            a = np.array([gcx + sx * (2.0 + 0.62), y0 - 1.4, ze - 0.45])
+            b = np.array([gcx, y0 - 1.4, gp.z_ridge + 0.35])
+            g.beam(a, b, 0.3, 0.04, "m_paint", bcol, up=(0, -1, 0))
+            for k in range(1, 8):           # the fretwork: little pendants under the board
+                p = a + (b - a) * k / 8
+                g.box((p[0] - 0.03, p[1] - 0.02, p[2] - 0.35), (p[0] + 0.03, p[1] + 0.02, p[2] - 0.1), "m_paint", bcol)
+        g.lathe([(0.0, 0.0), (0.06, 0.0), (0.04, 0.9), (0.0, 1.0)], 6, "m_paint", bcol, center=(gcx, y0 - 1.4, gp.z_ridge + 0.2))
+    _canted_bay(g, gsh, 0, 2.0, 0.0, ze - 0.1, rng, w=2.8, d=0.85, brick=(brick, bt), fz=[3.4])
+    g.push(gw)
+    cv.arched_sash(g, 0.9, 1.4, 0.45, rng, panes=(1, 2), keystone=False)
+    g.pop()
+    # the corner tower (+X/-Y): slim, three storeys, a steep pyramid roof with cresting
+    tx0, ty0, tw = x1 - 2.8, y0 - 0.6, 2.8
+    tsh = pt.Shell(tx0, ty0, tx0 + tw, ty0 + tw, -0.25, ze + 3.4)
+    tops = [tsh.opening(k, tw / 2, 0.8, ze + 1.0, 1.6, arch="round", rise=0.4, reveal=0.22) for k in (0, 1)]
+    tsh.build(g, (brick, bt), uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0, zsplit=[ze])
+    pt.band(g, tsh, ze - 0.3, 0.3, 0.08, "m_ashlar_trim", DRESS)
+    pt.band(g, tsh, ze + 3.1, 0.3, 0.14, "m_ashlar_trim", DRESS)
+    cv.pyramid_cap(g, tx0 + tw / 2, ty0 + tw / 2, ze + 3.4, tw / 2 + 0.3, 4.2, "m_roof_slate_b", (0.92, 0.93, 0.97), concave=0.3)
+    with g.paint("iron", base=IRON_GREEN, slots=("m_iron",)):
+        g.lathe([(0.0, 0.0), (0.05, 0.0), (0.03, 1.2), (0.0, 1.25)], 6, "m_iron", IRON_GREEN, center=(tx0 + tw / 2, ty0 + tw / 2, ze + 7.5))
+    for f in tops:
+        g.push(f)
+        cv.arched_sash(g, 0.8, 1.6, 0.4, rng, panes=(1, 2), keystone=False)
+        g.pop()
+    # the porch: stone columns, a little gable
+    g.push(pdoor)
+    pt.door(g, 1.1, 2.4, rng, col=jit(rng.choice([srgb("#2F4A3C"), srgb("#5E1F1F"), srgb("#1E2A44")]), rng, 0.05), frame_col=mats.WHITE, panels=4, fanlight=0.0, steps=2)
+    g.pop()
+    px = x0 + 4.6
+    for sx in (-1, 1):
+        g.lathe([(0.14, 0.0), (0.12, 2.5), (0.18, 2.65), (0.0, 2.65)], 8, "m_ashlar_trim", DRESS, center=(px + sx * 0.95, y0 - 1.5, 0.0))
+    pp = rf.ridge_piece(px - 1.2, px + 1.2, y0 - 1.8, y0 + 0.1, 2.7, 50.0, "y", (0.0, 0.0), oh=0.1, verge=(0.15, 0.0), verge_kind=("plain", None), sag=0.0, seed=seed + 2)
+    tk.course_roof_y(g, px - 1.2, px + 1.2, y0 - 1.8, y0 + 0.2, 2.7, 50.0, rng, slot="m_roof_slate_b", col=(0.95, 0.96, 1.0), oh=0.15, verge=0.15)
+    g.anchor("door", (px, y0 - 2.4, 0.0))
+    for kind, f in ops:
+        g.push(f)
+        pt.window(g, 1.1, 1.9, rng, kind="sash", panes=(1, 2), col=mats.WHITE, head="keystone", interior=rng.choice(["curtains", "lace", "both", None]))
+        g.pop()
+    # the stacks
+    for (cx, cy, nm) in ((x0 + 0.5, 1.6, "chimney_a"), (x1 - 0.5, 3.6, "chimney_b")):
+        pt.chimney(g, cx, cy, main.height(cx, cy) - 0.5, zr + 1.3, 0.62, 1.3, brick, bt, 3, [main], rng, nm)
+    # the conservatory on the -X side: white-painted timber and glass, a ridged glass roof
+    cx0, cx1, cy0, cy1 = x0 - 3.0, x0, 0.4, 4.6
+    white = jit(srgb("#E8E4DA"), rng, 0.03)
+    g.box((cx0, cy0, -0.1), (cx1, cy1, 0.6), brick, bt)
+    with g.paint("joinery", base=white, slots=("m_paint",)):
+        for (a, b) in (((cx0, cy0), (cx0, cy1)), ((cx0, cy0), (cx1, cy0)), ((cx0, cy1), (cx1, cy1))):
+            a3, b3 = np.array([a[0], a[1], 0.6]), np.array([b[0], b[1], 0.6])
+            L = np.linalg.norm(b3 - a3)
+            t = (b3 - a3) / L
+            n = np.array([t[1], -t[0], 0.0])
+            g.add([a3 + n * 0.0, b3, b3 + Z * 2.0, a3 + Z * 2.0], [(0, 1, 2, 3)] if (a[0] == cx0 and b[0] == cx0) or a[1] == cy1 else [(3, 2, 1, 0)], "glass_window")
+            for k in range(int(L / 0.6) + 1):
+                p = a3 + t * min(L, k * 0.6)
+                g.box((p[0] - 0.03, p[1] - 0.03, 0.6), (p[0] + 0.03, p[1] + 0.03, 2.6), "m_paint", white)
+            g.beam(a3 + Z * 2.0, b3 + Z * 2.0, 0.08, 0.1, "m_paint", white, up=Z)
+        for sgn in (-1, 1):
+            ym = (cy0 + cy1) / 2
+            ea, eb = (cx0, ym + sgn * 2.1, 2.6), (cx1, ym + sgn * 2.1, 2.6)
+            ra, rb = (cx0, ym, 3.5), (cx1, ym, 3.5)
+            q = [ea, eb, rb, ra] if sgn < 0 else [eb, ea, ra, rb]
+            g.add(q, [(0, 1, 2, 3)], "glass_window")
+            for k in range(6):
+                x = cx0 + (cx1 - cx0) * k / 5
+                g.beam((x, ym + sgn * 2.1, 2.62), (x, ym, 3.52), 0.04, 0.05, "m_paint", white)
+    g.add([(cx0, cy0, 0.6), (cx1, cy0, 0.6), (cx1, cy1, 0.6), (cx0, cy1, 0.6)], [(0, 1, 2, 3)], "nosnow_interior", (0.06, 0.08, 0.05))
+    # the garden: dwarf wall and railings, gate piers, a gravel drive and path, tree anchors
+    cv.railing(g, (-7.3, -7.2), (7.3, -7.2), h=1.0, gate=(9.0, 12.0), rng=rng, wall_slot=brick, wall_col=bt, dwarf=0.5)
+    for x in (-7.3, 7.3):
+        pt.low_wall(g, (x, -7.2), (x, 7.2), rng, h=1.6, th=0.23, slot=brick, col=bt, coping=ik.STONE_GREY, piers=False)
+    tk.lane(g, 1.6, -7.0, 4.6, y0 - 0.4, rng, slot="m_paving_gravel", col=(0.95, 0.9, 0.82), z=0.03, seed=seed + 3, puddles=1)
+    tk.lane(g, px - 0.6, y0 - 2.6, px + 0.6, y0 - 1.6, rng, slot="m_paving", col=(0.9, 0.88, 0.85), z=0.04, seed=seed + 4, puddles=0)
+    for i, (x, y) in enumerate(((-5.0, -5.2), (5.8, 6.2), (-6.0, 6.4))):
+        g.anchor(f"tree_{i}", (x, y, 0.0))
+    return {"main": g, "plants": P, "age": 0.6}
+
+
+def build_mansion_flats(seed=1899):
+    """flats_1900_mansion_a, 4 x 2 tiles (32 x 16 m), on a main road near the centre (front -Y; the side walls are party
+    walls on the tile edges, strict=False): mansion flats of 1899. Five storeys of hard red brick with bands of buff
+    terracotta, three stacks of canted bays rising the full height to shaped Dutch gables, iron balconies on the
+    flats between them, two stone-framed entrances with the block's name over them, a slate roof behind the gables with
+    rows of tall stacks, area railings to the basement. From above: three shaped gables, a long slate roof, many stacks."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1890"
+    P = []
+    brick, bt = "m_brick_red_deep", (1.0, 0.97, 0.95)
+    terra = jit(srgb("#C9895E"), rng, 0.03)
+    x0, x1, y0, y1 = -16.0, 16.0, -4.4, 6.4
+    floors = [0.0, 3.4, 6.5, 9.6, 12.7]
+    ze = 15.6
+    pitch = 45.0
+    sh = pt.Shell(x0, y0, x1, y1, -0.25, ze)
+    L0 = x1 - x0
+    bays = [5.0, 16.0, 27.0]
+    mids = [10.5, 21.5]
+    ops = []
+    for s in mids:
+        for zf in floors:
+            ops.append(("sash", sh.opening(0, s - 1.4, 1.2, zf + 0.9, 2.0, reveal=0.24)))
+            ops.append(("sash", sh.opening(0, s + 1.4, 1.2, zf + 0.9, 2.0, reveal=0.24)))
+    doors = [sh.opening(0, s, 1.4, 0.0, 2.6, arch="round", rise=0.7, reveal=0.4) for s in (1.6, L0 - 1.6)]
+    for s in np.arange(2.0, L0 - 1.0, 4.0):
+        for zf in floors:
+            ops.append(("sash_b", sh.opening(2, s, 1.1, zf + 1.0, 1.8, reveal=0.24)))
+    soot = cv.soot(z_top=ze + 4.0, top_dark=0.12)
+    sh.build(g, (brick, bt), uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0, zsplit=floors[1:])
+    for zf in floors[1:]:
+        pt.band(g, sh, zf - 0.35, 0.35, 0.06, "m_ashlar_trim", terra, walls=(0,))
+    pt.band(g, sh, ze - 0.4, 0.4, 0.22, "m_ashlar_trim", terra, walls=(0, 2))
+    tk.course_roof(g, x0, x1, y0, y1, ze, pitch, rng, slot="m_roof_slate_b", col=(0.95, 0.96, 1.0), oh=0.3, verge=-0.1)
+    zr = ze + (y1 - y0) / 2 * math.tan(math.radians(pitch))
+    for s in bays:
+        # the bay stack: a canted bay on every floor, then a shaped Dutch gable rising above the eaves
+        _canted_bay(g, sh, 0, s, 0.0, ze - 0.05, rng, w=3.4, d=0.9, brick=(brick, bt), fz=floors[1:])
+        x = x0 + s
+        gw, gh = 4.4, 4.6
+        prof = [(-gw / 2, 0.0), (-gw / 2, 1.0), (-gw / 2 + 0.6, 1.5), (-gw / 2 + 0.6, 2.6), (-0.9, 3.2), (-0.9, 4.0), (0.0, gh), (0.9, 4.0), (0.9, 3.2),
+                (gw / 2 - 0.6, 2.6), (gw / 2 - 0.6, 1.5), (gw / 2, 1.0), (gw / 2, 0.0)]
+        g.extrude([(x + px, y0 - 0.9, ze - 0.1 + pz) for px, pz in prof], (0, 0.5, 0), brick, bt)
+        for (p, q) in zip(prof[:-1], prof[1:]):
+            if abs(p[0] - q[0]) > 1e-6:          # copings on the level and sloping steps of the shaped gable
+                g.beam((x + p[0], y0 - 0.95, ze - 0.1 + p[1] + 0.08), (x + q[0], y0 - 0.95, ze - 0.1 + q[1] + 0.08), 0.62, 0.16, "m_ashlar_trim", terra, up=(0, 0, 1),
+                       ext=(0.05, 0.05))
+        g.push(vg.translate(x, y0 - 0.92, ze + 1.0))
+        cv.arched_sash(g, 1.0, 1.6, 0.5, rng, panes=(1, 2), keystone=False, head_col=terra)
+        g.pop()
+        # the gable's roof running back to the main ridge
+        for sx in (-1, 1):
+            ea, eb = (x + sx * (gw / 2 + 0.05), y0 - 0.4, ze + 0.85), (x + sx * (gw / 2 + 0.05), y0 + 4.0, ze + 0.85)
+            ra, rb = (x, y0 - 0.4, ze + gh - 0.3), (x, y0 + 4.0, ze + gh - 0.3)
+            if sx < 0:
+                ea, eb, ra, rb = eb, ea, rb, ra
+            cv._strips(g, ea, eb, ra, rb, rng, "m_roof_slate_b", (0.95, 0.96, 1.0), gauge=0.3)
+    # iron balconies on the flats between the bays, floors 1 to 4
+    iron = jit(IRON_GREEN, rng, 0.04)
+    with g.paint("iron", base=iron, slots=("m_iron",)):
+        for s in mids:
+            x = x0 + s
+            for zf in floors[1:]:
+                g.box((x - 2.4, y0 - 0.9, zf - 0.1), (x + 2.4, y0 + 0.02, zf + 0.05), "m_ashlar_trim", DRESS)
+                g.beam((x - 2.4, y0 - 0.9, zf + 1.0), (x + 2.4, y0 - 0.9, zf + 1.0), 0.04, 0.05, "m_iron", iron, up=Z)
+                for xx in np.arange(x - 2.35, x + 2.4, 0.12):
+                    g.box((xx - 0.008, y0 - 0.91, zf + 0.05), (xx + 0.008, y0 - 0.89, zf + 1.0), "m_iron", iron)
+                for xx in (x - 2.4, x + 2.4):
+                    g.box((xx - 0.02, y0 - 0.9, zf + 0.05), (xx + 0.02, y0, zf + 1.0), "m_iron", iron)
+    # stacks along the ridge on the party walls and between
+    for k, xs in enumerate((x0 + 0.4, x0 + 10.5, x0 + 21.5, x1 - 0.4)):
+        g.box((xs - 0.4, (y0 + y1) / 2 - 1.1, zr - 1.0), (xs + 0.4, (y0 + y1) / 2 + 1.1, zr + 1.6), brick, bt, bevel=True)
+        for j in range(4):
+            g.lathe([(0.12, 0.0), (0.12, 0.5), (0.16, 0.6), (0.0, 0.6)], 8, "m_brick_red", srgb("#9A5A3A"), center=(xs, (y0 + y1) / 2 - 0.75 + j * 0.5, zr + 1.6))
+        g.anchor(f"chimney_{'abcd'[k]}", (xs, (y0 + y1) / 2, zr + 2.2))
+    sash = jit(srgb("#E8E2D2"), rng, 0.03)
+    for kind, f in ops:
+        g.push(f)
+        pt.window(g, 1.2 if kind == "sash" else 1.1, 2.0 if kind == "sash" else 1.8, rng, kind="sash", panes=(1, 2) if kind == "sash" else (2, 2), col=sash,
+                  head="stone", interior=rng.choice(["curtains", "lace", "both", None]))
+        g.pop()
+    for i, f in enumerate(doors):
+        g.push(f)
+        pt.door(g, 1.4, 2.6, rng, col=jit(srgb("#2F4A3C"), rng, 0.05), frame_col=jit(srgb("#2F4A3C"), rng, 0.05), panels=4, steps=0, with_steps=False)
+        out = [(-0.7, 2.6)] + [(p[0] - 0.7, 2.6 + p[1]) for p in pt.arch_points(1.4, "round", 0.7, n=8)[1:-1]] + [(0.7, 2.6)]
+        g.add([(x, 0.15, z) for x, z in reversed(out)], [tuple(range(len(out)))], "glass_window")
+        g.box((-1.1, -0.3, 0.0), (-0.85, 0.02, 3.8), "m_ashlar_trim", DRESS, bevel=True)
+        g.box((0.85, -0.3, 0.0), (1.1, 0.02, 3.8), "m_ashlar_trim", DRESS, bevel=True)
+        g.box((-1.25, -0.4, 3.4), (1.25, 0.02, 3.9), "m_ashlar_trim", DRESS, bevel=True)
+        g.pop()
+        g.anchor("door" if i == 0 else "door_b", (x0 + (1.6 if i == 0 else L0 - 1.6), y0 - 1.2, 0.0))
+    # area railings along the front, the footway
+    cv.railing(g, (x0 + 3.0, y0 - 1.5), (x1 - 3.0, y0 - 1.5), h=1.0, rng=rng, dwarf=0.25)
+    tk.lane(g, x0, -7.45, x1, y0 - 0.02, rng, slot="m_paving", col=(0.9, 0.88, 0.85), z=0.06, seed=seed + 1, puddles=1)
+    tk.lane(g, x0 + 0.3, y1 + 0.02, x1 - 0.3, 7.45, rng, slot="m_paving_setts", col=(0.84, 0.82, 0.78), z=0.05, seed=seed + 2, puddles=1)
+    return {"main": g, "plants": P, "age": 0.7}
+
+
+def build_almshouses(seed=1862):
+    """almshouse_1860_a, 4 x 2 tiles (32 x 16 m), in a quiet street (front -Y): almshouses of 1862, eight one-storey
+    dwellings with attics in a Tudor-Gothic row of pale stone, steep clay-tile roofs with gabled dormers, tall clustered
+    stacks in pairs, a central gabled hall with a bellcote and a clock and the founder's arms, each door under its own
+    pointed arch, front gardens behind a low wall, a path and a pump. From above: a long red-brown roof with a row of
+    dormers and stacks, a bellcote in the middle, green strips of garden."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1890"
+    P = []
+    stone = ("m_stone_rubble", (1.0, 1.0, 1.0))
+    x0, x1, y0, y1 = -14.9, 14.9, 0.0, 6.2
+    ze, pitch = 3.2, 52.0
+    sh = pt.Shell(x0, y0, x1, y1, -0.25, ze)
+    L0 = x1 - x0
+    unit_w = (L0 - 4.4) / 8
+    ops = []
+    for u in range(8):
+        s0 = u * unit_w + (4.4 if u >= 4 else 0.0)
+        ops.append((u, "door", sh.opening(0, s0 + unit_w * 0.3, 0.9, 0.0, 1.9, arch="point", rise=0.4, reveal=0.32)))
+        ops.append((u, "win", sh.opening(0, s0 + unit_w * 0.7, 1.0, 0.8, 1.3, reveal=0.3)))
+        ops.append((u, "back", sh.opening(2, L0 - (s0 + unit_w * 0.5), 0.9, 0.9, 1.2, reveal=0.3)))
+    sh.build(g, stone, uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=8.0, top_dark=0.06), cell=2.0)
+    pt.quoins(g, sh, corners=(0, 1, 2, 3), z0=0.1, z1=ze - 0.2, col=DRESS)
+    pt.band(g, sh, ze - 0.25, 0.25, 0.1, "m_ashlar_trim", DRESS)
+    zr = cv.hipped_roof(g, x0, x1, y0, y1, ze, pitch, rng, slot="m_roof_clay_c", col=(1.0, 0.97, 0.95), oh=0.35, hips=(False, False))
+    for xe in (x0, x1):
+        tri = [(xe, y0, ze), (xe, y1, ze), (xe, (y0 + y1) / 2, zr)]
+        g.add(tri if xe > 0 else tri[::-1], [(0, 1, 2)], stone[0], stone[1])
+        cv.gable_coping(g, (xe, y0 - 0.1), (xe, y1 + 0.1), ze, zr, rng, w=0.36, h=0.2)
+    # gabled dormers, one per dwelling
+    for u in range(8):
+        s0 = u * unit_w + (4.4 if u >= 4 else 0.0)
+        dx = x0 + s0 + unit_w * 0.7
+        yd = y0 + 0.4
+        zd = ze + 0.2
+        g.box((dx - 0.65, yd - 0.1, zd - 0.6), (dx + 0.65, yd + 1.6, zd + 1.2), stone[0], stone[1])
+        for sx in (-1, 1):
+            ea, eb = (dx + sx * 0.8, yd - 0.25, zd + 1.15), (dx + sx * 0.8, yd + 1.8, zd + 1.15)
+            ra, rb = (dx, yd - 0.25, zd + 2.0), (dx, yd + 1.8, zd + 2.0)
+            if sx < 0:
+                ea, eb, ra, rb = eb, ea, rb, ra
+            cv._strips(g, ea, eb, ra, rb, rng, "m_roof_clay_c", (1.0, 0.97, 0.95), gauge=0.2)
+        g.add([(dx - 0.65, yd - 0.1, zd + 1.2), (dx + 0.65, yd - 0.1, zd + 1.2), (dx, yd - 0.1, zd + 1.95)], [(0, 1, 2)], stone[0], stone[1])
+        g.push(vg.translate(dx, yd - 0.1, zd))
+        pt.window(g, 0.7, 0.9, rng, kind="casement", panes=(2, 3), col=jit(srgb("#E4DED0"), rng, 0.03), head=None, with_sill=True, interior="curtains")
+        g.pop()
+    # clustered stacks between pairs of dwellings
+    for k in range(4):
+        s = (2 * k + 1) * unit_w + (4.4 if k >= 2 else 0.0)
+        cx, cy = x0 + s, (y0 + y1) / 2 + 0.6
+        zb = ze + (y1 - cy) * math.tan(math.radians(pitch)) - 0.4
+        g.box((cx - 0.55, cy - 0.35, zb), (cx + 0.55, cy + 0.35, zr + 0.4), stone[0], stone[1], bevel=True)
+        for dx in (-0.25, 0.25):
+            g.lathe([(0.2, 0.0), (0.2, 1.6), (0.26, 1.7), (0.26, 1.85), (0.17, 1.85)], 8, "m_brick_red", srgb("#9A5A3A"), center=(cx + dx, cy, zr + 0.4))
+        g.anchor(f"chimney_{'abcd'[k]}", (cx, cy, zr + 2.3))
+    # the central hall: taller, gabled to the street, a bellcote, a clock and the founder's arms
+    hx0, hx1 = -2.2, 2.2
+    hp = rf.ridge_piece(hx0, hx1, y0 - 0.8, y1, 5.6, 55.0, "y", (0.0, 0.0), oh=0.0, verge=(-0.1, 0.0), verge_kind=(None, None), sag=0.0, seed=seed + 3)
+    hsh = pt.Shell(hx0, y0 - 0.8, hx1, y1, -0.25, hp.z_ridge)
+    hd = hsh.opening(0, 2.2, 1.3, 0.0, 2.3, arch="point", rise=0.6, reveal=0.4)
+    hw = hsh.opening(0, 2.2, 1.6, 3.1, 1.6, arch="point", rise=0.7, reveal=0.32)
+    hsh.build(g, stone, clip=hp.wall_clip(), walls=(0, 2), zsplit=[5.6], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=10.0, top_dark=0.06), cell=2.0)
+    pt.quoins(g, hsh, corners=(0, 1), z0=0.1, z1=5.4, col=DRESS)
+    tk.course_roof_y(g, hx0, hx1, y0 - 0.8, y1, 5.6, 55.0, rng, slot="m_roof_clay_c", col=(1.0, 0.97, 0.95), oh=0.3, verge=-0.05)
+    cv.gable_coping(g, (hx0 - 0.05, y0 - 0.8), (hx1 + 0.05, y0 - 0.8), 5.6, hp.z_ridge, rng, w=0.36, h=0.2, finial=False)
+    g.box((-0.45, y0 - 1.0, hp.z_ridge - 0.2), (0.45, y0 - 0.4, hp.z_ridge + 1.2), "m_ashlar_trim", DRESS, bevel=True)
+    g.box((-0.3, y0 - 1.02, hp.z_ridge + 0.3), (0.3, y0 - 0.4, hp.z_ridge + 1.0), "nosnow_interior", mats.DARK)
+    g.lathe([(0.0, 0.0), (0.18, 0.02), (0.22, 0.4), (0.0, 0.45)], 10, "m_brass", srgb("#7A6A3A"), center=(0.0, y0 - 0.7, hp.z_ridge + 0.4))
+    g.extrude([(-0.55, y0 - 1.0, hp.z_ridge + 1.2), (0.55, y0 - 1.0, hp.z_ridge + 1.2), (0.0, y0 - 1.0, hp.z_ridge + 1.8)], (0, 0.6, 0), "m_ashlar_trim", DRESS, bevel=True)
+    g.anchor("bell", (0.0, y0 - 0.7, hp.z_ridge + 0.6))
+    g.push(vg.translate(0.0, y0 - 0.8, 0.0))
+    cv.clock_face(g, 0.0, 0.0, 6.9, 0.42, rng, dial=srgb("#1F2D55"), marks="gilt")
+    g.box((-0.45, -0.08, 5.05), (0.45, 0.0, 5.75), "m_paint", jit(srgb("#7A1E22"), rng, 0.04))      # the founder's arms, painted
+    g.box((-0.12, -0.1, 5.2), (0.12, -0.07, 5.6), "m_brass", mats.BRASS)
+    g.pop()
+    g.push(hd)
+    pt.door(g, 1.3, 2.3, rng, col=jit(srgb("#3A2A1E"), rng, 0.05), frame_col=jit(srgb("#3A2A1E"), rng, 0.05), planks=True, steps=1)
+    g.pop()
+    g.push(hw)
+    church.lancet(g, 1.6, 1.6, 0.7, rng, lights=2, depth=0.28, hood=True, jewel=False)
+    g.pop()
+    g.anchor("door", (0.0, y0 - 1.6, 0.0))
+    # the dwellings' doors and windows: each door its own colour
+    for (u, kind, f) in ops:
+        g.push(f)
+        if kind == "door":
+            pt.door(g, 0.9, 1.9, rng, col=jit(rng.choice([srgb("#2F4A3C"), srgb("#5E1F1F"), srgb("#1E2A44"), srgb("#7A2620")]), rng, 0.05),
+                    frame_col=jit(srgb("#3A2A1E"), rng, 0.04), planks=True, steps=1, paint=("joinery", "door"))
+            g.add([(-0.45, 0.1, 1.9)] + [(p[0] - 0.45, 0.1, 1.9 + p[1]) for p in pt.arch_points(0.9, "point", 0.4, n=6)[1:-1]] + [(0.45, 0.1, 1.9)],
+                  [tuple(reversed(range(7)))], "m_timber", jit(ik.TAR, rng, 0.05))
+        else:
+            pt.window(g, 1.0, 1.3 if kind == "win" else 1.2, rng, kind="casement", panes=(2, 3), col=jit(srgb("#E4DED0"), rng, 0.03), head="stone",
+                      interior=rng.choice(["curtains", "lace", None]), flowerbox=kind == "win" and rng.random() < 0.5)
+        g.pop()
+    # front gardens: a low stone wall with gate gaps, flagged paths, bedding by each door; the pump
+    pt.low_wall(g, (-15.3, -7.2), (15.3, -7.2), rng, h=0.7, th=0.32, slot="m_stone_rubble", col=(1.0, 1.0, 1.0), coping=ik.STONE_GREY, gate=(14.6, 16.0), piers=True)
+    tk.lane(g, -0.7, -7.0, 0.7, y0 - 0.85, rng, slot="m_paving", col=(0.9, 0.88, 0.85), z=0.04, seed=seed + 4, puddles=0)
+    tk.lane(g, -15.2, -2.0, 15.2, y0 - 0.05, rng, slot="m_paving", col=(0.88, 0.86, 0.83), z=0.04, seed=seed + 5, puddles=0)
+    bed = (srgb("#B8281E"), srgb("#D9A82A"), srgb("#E6E2D6"), srgb("#7A3A8A"), srgb("#C86A8A"))
+    for x in np.arange(-14.8, 14.9, 0.42):
+        if abs(x) < 1.0:
+            continue
+        for y in (-6.3, -5.9, -2.6):
+            c = bed[int((x + 15) * 1.7 + y) % len(bed)] if rng.random() < 0.7 else (0.3, 0.42, 0.24)
+            g.box((x - 0.15, y - 0.15, 0.03), (x + 0.15, y + 0.15, 0.03 + rng.uniform(0.15, 0.4)), "m_planting", jit(c, rng, 0.08), skip=("z0",))
+    g.box((-1.6, -4.6, 0.0), (-1.3, -4.3, 1.5), "m_iron", ik.IRON)
+    g.box((-1.75, -4.75, 0.0), (-1.15, -4.15, 0.25), "m_ashlar_trim", DRESS)
+    tk.lane(g, -15.3, y1 + 0.4, 15.3, 7.4, rng, slot="m_paving_setts", col=(0.84, 0.82, 0.78), z=0.04, seed=seed + 6, puddles=0)
+    return {"main": g, "plants": P, "age": 0.7}

@@ -24,7 +24,7 @@ srgb = S._srgb
 
 MATS = {
     "m_air_livery2": (srgb(236, 236, 232), 0.36, 0.0),          # the company's secondary colour: near white, the engine tints it
-    "m_air_alu_polished": (srgb(214, 217, 220), 0.13, 1.0),     # polished bare metal: bright, mirror-like, the 1930s to 1960s
+    "m_air_alu_polished": (srgb(214, 217, 220), 0.22, 1.0),     # polished bare metal: bright, mirror-like, the 1930s to 1960s
     "m_air_paint_black": (srgb(24, 25, 27), 0.52, 0.0),         # anti-glare panels, walkways, de-icing surrounds
     "m_air_paint_red": (srgb(168, 30, 26), 0.40, 0.0),          # warning red: fixed (wing walk edges, prop warning)
     "m_air_paint_cream": (srgb(226, 214, 186), 0.42, 0.0),      # period cream (1920s to 1950s trim)
@@ -35,12 +35,12 @@ S.MATERIALS.update(MATS)
 K.MATS.update(MATS)
 
 SURFACES = {
-    "m_air_livery2": ("film_aged", 0.40, 0.08, 0.6, False),
+    "m_air_livery2": ("film_aged", 0.15, 0.02, 0.5, False),
     "m_air_alu_polished": ("alu_skin_weathered", 0.45, 0.05, 0.6, False),
     "m_air_paint_black": ("film_aged", 0.45, 0.10, 0.8, False),
     "m_air_paint_red": ("film_aged", 0.45, 0.08, 0.6, False),
     "m_air_paint_cream": ("film_aged", 0.45, 0.08, 0.6, False),
-    "m_air_paint_white": ("film_aged", 0.35, 0.06, 0.5, False),
+    "m_air_paint_white": ("film_aged", 0.15, 0.02, 0.5, False),
 }
 
 

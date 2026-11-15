@@ -456,8 +456,12 @@ void FWbSimBridge::DiffObjects(TArray<FWbMapObject>& OutAdded, TArray<FWbMapObje
 	const wb::Map& B = Impl->SeenMap->map;
 	const wb::Content& Content = *Impl->Content;
 	const wb::u32 N = FMath::Max(A.objects.slot_count(), B.objects.slot_count());
+	// big maps and memory: the pool is copy-on-write in chunks of slots; a chunk both maps share is skipped whole (a 32 km
+	// map has 560,000 objects, and this ran over all of them at every change of the map).
+	constexpr wb::u32 Shift = wb::CowPool<wb::MapObject>::kChunkShift;
 	for (wb::u32 I = 0; I < N; ++I)
 	{
+		if ((I & ((1u << Shift) - 1u)) == 0 && B.objects.chunk_unchanged(A.objects, I >> Shift)) { I += (1u << Shift) - 1u; continue; }
 		const bool bA = A.objects.alive_at(I), bB = B.objects.alive_at(I);
 		if (!bA && !bB) { continue; }
 		bool bSame = bA && bB && A.objects.id_at(I) == B.objects.id_at(I);

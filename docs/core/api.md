@@ -2184,7 +2184,7 @@ h` its footprint in tiles (already rotated: w is the x extent), `rot` 0..3, `bui
 side; `rot` turns it counter-clockwise like a map object. Every footprint tile has
 `Tile::station` = the station's slot + 1 and `kTileBlocked`; the land under it is level at the
 airport's `level` (the build levels it and eases the ground round it). Its catchment is the
-footprint grown by 16 tiles.
+footprint grown by 40 tiles (320 m: an airport draws people from a wide area; `part_reach_tiles`).
 
 | Layout | From | Footprint (rot 0) | Runway | Stands | Price (base) |
 |---|---|---|---|---|---|
@@ -2311,20 +2311,52 @@ destinations).
 
 ### 21.5 Big maps (4,096 tiles)
 
-Maps up to 4,096 x 4,096 tiles (32.8 km): `kMaxMapSize` 4,096. Measured numbers (memory per
-tile, chunk storage, generator time, tick cost with many towns and vehicles, save size) follow
-here when measured. The big county: `county --seed 5 --size 4096` (several cities, countryside
-regions, a coast when Core 4's coast is in).
+Maps up to **4,096 x 4,096 tiles (32.8 km)**: `kMaxMapSize` 4,096. The big region generator is
+`tools/mapgen/region.cpp` (`docs/core/county.md`, "The region"); it writes a compressed state that
+the game loads with `Sim::load_state` (a 32 km map as text would be 400 MB).
 
-**For the engine's streaming (Engine B)**, `wb/present/farfield.h` (coming):
+What changed in the core for it (all on main, the goldens unchanged):
 
-| Call | Gives |
+- **Train reservations** are kept in pages of 1,024 tiles made on first use. They were dense, 24
+  bytes for every tile: 400 MB at 4,096.
+- **The month's upkeep** is summed by tile chunk and cached while a chunk is unwritten
+  (`Map::chunk_version`, a number that changes at every writing access to a chunk); the cache is
+  filled at load. A month's end read all 16.7 million tiles (a 55 ms stall at 4,096); now it reads
+  the chunks written that month. The towns' yearly paving of country roads likewise (it was a
+  45 ms stall). The upkeep of one tile is one function, `tile_upkeep`.
+- **The map's objects** are a copy-on-write pool in chunks of 1,024 slots (`CowPool`,
+  `wb/pool.h`): a snapshot shares them as it shares the tile chunks. Publishing a snapshot of the
+  32 km region (557,000 objects) copied them whole on every land change (5-7 ms each); now it
+  copies a pointer a chunk. `objects.chunk_unchanged(older, c)` tells which slot chunks changed.
+
+**Measured** on the small machine (one core of an i5-12400, GCC -O2; the machine was busy with other
+builds, so times are on the slow side), region seed 3 at 4,096 tiles, 1935:
+
+| | |
 |---|---|
-| `summarize_chunk(map, cx, cy, ChunkSummary&)` | for one 32 x 32 chunk: lowest, highest and mean level, the dominant ground cover, how much is water, forest, fields, built-up, track and road (per mille), and how many objects stand in it |
-| `height_grid(map, x0, y0, step, nx, ny, out_dm)` | a coarse grid of natural heights (decimetres) for far terrain, any step in tiles |
-| `town_footprints(snap, out)` | per town: bounding rectangle of its buildings, centre, population, buildings by height class, tallest, its level: for town impostors |
-| `objects_in_chunk(map, cx, cy, out)` | the object ids standing in a chunk (an index the core keeps), so the near field streams objects by chunk instead of walking the whole pool |
-| `Map::chunk_unchanged` (12.1) | as before: rebuild a chunk only when it changed |
+| The region | 150 places (3 cities of 8,000-9,000, 11 market towns, villages, hamlets: 58,600 people), 8,400 buildings, 557,000 objects (550,000 hedge lengths), 1,218 industries (core 3's placement), 49 rivers, woods 16 %, fields 68 % |
+| Generating it | 6 to 10 s (18 s with the machine loaded); 640 MB at the peak |
+| Memory per tile | 33 bytes (the 32-byte `Tile` and a corner): 531 MB for the tiles of a bare 4,096 map, before objects |
+| The game holding it | about 580 MB resident (world and its first snapshot) |
+| Save | 27.6 MB compressed; 5.5 to 17 s to write, 3.7 to 9 s to load (500 MB of raw stream: too slow, see below) |
+| A tick, a game year with 150 towns growing, 1,218 industries and four aircraft | 0.07 ms on average without industries, 0.6-0.7 ms with them; the worst ticks 10-35 ms (a town's monthly planning, one town a tick), once 64 ms on the loaded machine; month ends no longer show |
+| Publishing a snapshot | under 5 ms (was 5-7 ms on every land change) |
+| `state_hash` | 0.8 s at 4,096 (it streams the whole state): fine for a save check, too slow for a lockstep check every few seconds |
+| Aircraft on it | two 1930s airports 35 km apart (cities of 8,000 and a town of 1,600), four twins: 8 take-offs and 4 landings a game year (35 km at 300 km/h is seven minutes a leg), fares 9,500 against 1,800 in landing fees; the company gains |
+
+Not good enough yet, said plainly:
+
+- **33 bytes a tile is still 531 MB** at 4,096: within a 16 GB machine's budget, but the `Tile` is
+  32 bytes of which a field tile uses five. The next step is splitting it: ground, heights and
+  forest dense; track, bridges, signals, guideways, depots, roads, stations in sparse per-chunk
+  tables (a change of every `Tile&` user, so not tonight).
+- **Save and load take seconds** at 4,096 (the raw stream is every tile's record); a save should
+  write a chunk's tiles as a run and the compressor should see runs of equal tiles.
+- **A town's monthly planning** costs 5-15 ms on the big map, one town a tick (towns.cpp).
+- **Far-field queries for Engine B** (`summarize_chunk`, `height_grid`, `town_footprints`,
+  `objects_in_chunk`) are proposed, not built: no request came back. `chunk_version`,
+  `chunk_unchanged` and the object pool's `chunk_unchanged` are there for change tracking.
+
 ## 22. Water: canals, locks, quays, ships (night 3, core 4)
 
 The rules are `docs/mechanics/15-water.md`. Headers: `wb/water.h` (tiles, classes, locks, the

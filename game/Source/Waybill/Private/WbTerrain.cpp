@@ -1,4 +1,5 @@
 #include "WbTerrain.h"
+#include "WbLoadSteps.h"
 #include "WbProfile.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -8,6 +9,7 @@
 #include "WbObjects.h"
 #include "WbTune.h"
 #include "WbWoods.h"
+#include "WbHedges.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
@@ -200,20 +202,26 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 			if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
 			const TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = Jobs[J];
 			Jobs.RemoveAt(J);
-			if (Job->Rev != LandRev || Live.Contains(Job->Key)) { continue; }   // the land changed meanwhile, or built already
+			if (Job->bStale || Job->Rev != LandRev) { continue; }   // the land changed meanwhile
+			FChunk* Old = Job->bRebuild ? Live.Find(Job->Key) : nullptr;
+			if (Job->bRebuild ? Old == nullptr : Live.Contains(Job->Key)) { continue; }   // gone since, or built already
 			const double F0 = FPlatformTime::Seconds();
 			UStaticMesh* Mesh = WbMesh::Finish(this, Job->Desc, Job->Bounds, TerrainMaterial, true);
 			StreamMeshMs += (FPlatformTime::Seconds() - F0) * 1000.0;
 			StreamGeoMs += Job->Ms;
-			AttachChunkMesh(Job->Chunk, Mesh);
-			Live.Add(Job->Key, Job->Chunk);
+			if (Old) { AttachChunkMesh(*Old, Mesh); }
+			else
+			{
+				AttachChunkMesh(Job->Chunk, Mesh);
+				Live.Add(Job->Key, Job->Chunk);
+			}
 			++Built;
 		}
 		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f))) * (Missing.Num() > 48 ? 2 : 1);
 		for (const TPair<double, uint64>& M : Missing)
 		{
 			if (Jobs.Num() >= MaxJobs) { break; }
-			if (Jobs.ContainsByPredicate([&](const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J) { return J->Key == M.Value; })) { continue; }
+			if (Jobs.ContainsByPredicate([&](const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J) { return J->Key == M.Value && !J->bStale; })) { continue; }
 			TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = MakeShared<FChunkJob, ESPMode::ThreadSafe>();
 			Job->Key = M.Value;
 			Job->Chunk = MakeChunk(M.Value);
@@ -235,6 +243,7 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 	}
 	while (Next < Missing.Num())
 	{
+		WbLoad::Pump();   // perf-cpu: the first build of a big map's land is seconds of this
 		if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
 		// A batch: the geometry of several chunks worked out at once on the worker threads (the land's heights and
 		// normals), then each made into a mesh here. As many as the time left is expected to hold.
@@ -388,8 +397,10 @@ void AWbTerrain::BuildGround()
 	{
 		SimBridge->GetTrack(Lines, Structures);
 	}
-	Ground.Build(Land, Lines, GroundWindowAt(FocusNow()));
-	Ground.Encode(GroundPixelsA, GroundPixelsB);
+	// perf-cpu: built on a worker while the window keeps answering (seconds on a big map); the land does not change meanwhile.
+	const FBox2D Window = GroundWindowAt(FocusNow());
+	WbLoad::Step(TEXT("Laying the ground"), 0.4f);
+	WbLoad::OffThread([this, &Lines, Window]() { Ground.Build(Land, Lines, Window); Ground.Encode(GroundPixelsA, GroundPixelsB); });
 	UploadGround();
 }
 
@@ -399,6 +410,40 @@ void AWbTerrain::WaitChunkJobs()
 	for (const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J : Jobs) { while (!J->bDone.load()) { FPlatformProcess::Sleep(0.0f); } }
 	Jobs.Reset();
 	++LandRev;
+}
+
+void AWbTerrain::StaleJobsIn(double X0, double Y0, double X1, double Y1)
+{
+	for (const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J : Jobs)
+	{
+		const FChunk& C = J->Chunk;
+		if (C.Origin.X <= X1 && C.Origin.X + C.Size >= X0 && C.Origin.Y <= Y1 && C.Origin.Y + C.Size >= Y0) { J->bStale = true; }
+	}
+}
+
+void AWbTerrain::QueueRebuildJob(uint64 Key)
+{
+	const FChunk* C = Live.Find(Key);
+	if (!C) { return; }
+	for (const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J : Jobs) { if (J->Key == Key) { J->bStale = true; } }   // the newer land wins
+	TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = MakeShared<FChunkJob, ESPMode::ThreadSafe>();
+	Job->Key = Key;
+	Job->Chunk = *C;
+	Job->Chunk.Component = nullptr;
+	Job->Rev = LandRev;
+	Job->bRebuild = true;
+	Jobs.Add(Job);
+	const AWbTerrain* Self = this;
+	Async(EAsyncExecution::ThreadPool, [Job, Self]()
+	{
+		const double G0 = FPlatformTime::Seconds();
+		TArray<FWbMeshVertex> Verts;
+		TArray<uint32> Inds;
+		Self->ChunkGeometry(Job->Chunk, Verts, Inds);
+		WbMesh::Describe(Verts, Inds, Job->Desc, Job->Bounds);
+		Job->Ms = (FPlatformTime::Seconds() - G0) * 1000.0;
+		Job->bDone.store(true);
+	});
 }
 
 void AWbTerrain::EndPlay(const EEndPlayReason::Type Reason)
@@ -429,6 +474,9 @@ void AWbTerrain::FinishGround()
 	GroundPixelsB = MoveTemp(Next->PixelsB);
 	UploadGround();
 	++GroundRevision;
+	// perf-cpu: the places redone on the old fields while these were built (the land does not wait for this worker)
+	DirtyPlaces.Append(PlacesDuringGround);
+	PlacesDuringGround.Reset();
 	UE_LOG(LogWb, Display, TEXT("LogWb: ground: the fine fields moved to (%.0f, %.0f) .. (%.0f, %.0f), built off the game thread in %.0f ms"),
 		Ground.Min, Ground.MinYM, Ground.Min + Ground.Size(), Ground.MinYM + Ground.Size(), Next->Ms);
 }
@@ -443,7 +491,10 @@ void AWbTerrain::FollowGround()
 	if (!Ground.IsValid() || !Map.IsValid()) { return; }
 	const FVector2D Focus = FocusNow();
 	const FBox2D Want = GroundWindowAt(Focus);
-	if (!bGroundDirty)
+	// perf-cpu: the towns change kinds every second or so on a big map; the fields (1.5 s on a worker) follow at most every
+	// few seconds (ground.dirty_every_s, 4): the old ones show meanwhile. A move of the window is never held back.
+	bool bForDirty = bGroundDirty && FPlatformTime::Seconds() - GroundStartedAt >= FWbTune::Get().F(TEXT("ground.dirty_every_s"), 4.0f);
+	if (!bForDirty)
 	{
 		if (!Want.bIsValid) { return; }
 		// Move when the camera's look-at point is more than a fifth of the square from its middle (so the cover in view,
@@ -451,7 +502,8 @@ void AWbTerrain::FollowGround()
 		const double Size = Ground.Size(), Q = Size * 0.3;
 		if (Ground.bWindowed && Focus.X > Ground.Min + Q && Focus.X < Ground.Min + Size - Q && Focus.Y > Ground.MinYM + Q && Focus.Y < Ground.MinYM + Size - Q) { return; }
 	}
-	bGroundDirty = false;
+	bGroundDirty = false;   // (a move reads the land as it is now: the kinds' change is in it too)
+	GroundStartedAt = FPlatformTime::Seconds();
 	TSharedPtr<FNextGround> Next = MakeShared<FNextGround>();
 	if (SimBridge) { TArray<FWbTrackStructure> Structures; SimBridge->GetTrack(Next->Lines, Structures); }
 	NextGround = Next;
@@ -498,8 +550,13 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	Map = InMap;
 	SimBridge = Bridge;
 	MapSizeM = FMath::Max(InMap->SizeX(), InMap->SizeY());
+	// perf-cpu: each stage's time (the 32 km region's terrain took 24 s of a 44 s load)
+	double StageT = T0;
+	const auto Stage = [&StageT](const TCHAR* Name) { const double Now = FPlatformTime::Seconds(); UE_LOG(LogWb, Display, TEXT("LogWb: terrain: build stage %s %.0f ms"), Name, (Now - StageT) * 1000.0); StageT = Now; WbLoad::Pump(); };
 	Land.Build(InMap, MoveTemp(CoreHeight));
+	Stage(TEXT("land"));
 	BuildGround();
+	Stage(TEXT("ground"));
 	AWbCameraPawn::GroundHeight = [this](double X, double Y) { return Land.Height(X, Y); };
 
 	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Terrain.M_Terrain"));
@@ -515,6 +572,7 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	KindCell = FMath::Max(Map->SizeX(), Map->SizeY()) > FWbTune::Get().F(TEXT("terrain.kind_2m_max_m"), 8192.0f) ? 4.0 : 2.0;
 	KindN = FMath::RoundToInt32(KindSize / KindCell);
 	BuildKindMap();
+	Stage(TEXT("kind map"));
 	TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
 	TerrainMaterial->SetVectorParameterValue(TEXT("KindRect"),
 		FLinearColor(float(KindMin * Wb::CmPerM), float(-(KindMin + KindSize) * Wb::CmPerM), float(1.0 / (KindSize * Wb::CmPerM)), float(KindN)));
@@ -531,11 +589,13 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	EyeNow(Eye);
 	SelectLod(Eye);
 	StreamChunks(1e9, 1 << 30);
+	Stage(TEXT("first chunks"));
 	int32 Triangles = 0;
 	for (const TPair<uint64, FChunk>& P : Live) { Triangles += P.Value.Cells * P.Value.Cells * 2; }
 	const int32 NumChunks = Live.Num();
 	FirstViewClock = 0.0;
 	BuildWater();
+	Stage(TEXT("water"));
 	UE_LOG(LogWb, Display, TEXT("LogWb: terrain built: %d chunks round (%.0f, %.0f, %.0f m), %d triangles, quadtree %d levels, cells %.0f px in view and %.0f px out of it, %.0f ms"), NumChunks, Eye.X, Eye.Y, Eye.Z, Triangles, RootLevel + 1, CellPx, CellPxOff, (FPlatformTime::Seconds() - T0) * 1000.0);
 	// What grows on it (not on the gallery's review floor).
 	if (FCString::Strifind(FCommandLine::Get(), TEXT("-gallery")) == nullptr)
@@ -547,6 +607,12 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 		{
 			Woods = GetWorld()->SpawnActor<AWbWoods>(AWbWoods::StaticClass(), FTransform::Identity);
 			if (!Woods->Build(this)) { Woods->Destroy(); Woods = nullptr; }
+		}
+		// perf-cpu: the core's field boundaries as tile bits (a region made by the core's generator), drawn round the camera
+		if (Map->Hedge.Num() == Map->W * Map->H && FWbTune::Get().F(TEXT("hedges.on"), 1.0f) > 0.5f)
+		{
+			Hedges = GetWorld()->SpawnActor<AWbHedges>(AWbHedges::StaticClass(), FTransform::Identity);
+			if (!Hedges->Build(this)) { Hedges->Destroy(); Hedges = nullptr; }
 		}
 	}
 }
@@ -996,6 +1062,7 @@ int32 AWbTerrain::RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMas
 	{
 		if (bMasks)
 		{
+			WaitGround();   // (water: rare, the land tool or a canal) the workers read the masks this rebuilds
 			Land.RebuildMasks();
 		}
 		// The smooth surface reaches three tiles from a changed corner.
@@ -1003,7 +1070,9 @@ int32 AWbTerrain::RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMas
 		// Parcels, margins and damp follow the ground's kinds: redone (the whole map) only when kinds, water or flat
 		// flags changed. A change of heights alone (the terraform tool) leaves them be. rail (building)
 		// big maps and memory: redone on a worker thread (FollowGround); the old fields show until it is done.
-		if (bKinds) { bGroundDirty = true; }
+		// perf-cpu: only a change inside the fields' square (2 km round the camera) needs them again; the rest of a 32 km map
+		// is drawn from the kind map below.
+		if (bKinds && (!Ground.bWindowed || (MX1 >= Ground.Min && MX0 <= Ground.Min + Ground.Size() && MY1 >= Ground.MinYM && MY0 <= Ground.MinYM + Ground.Size()))) { bGroundDirty = true; }
 		UpdateKindMapRegion(MX0, MY0, MX1, MY1);
 		// rail (building): the chunks in reach a frame at a time (Tick), and the ground cover the same way.
 		ForEachLiveIn(MX0, MY0, MX1, MY1, [&](uint64 K) { DirtyChunks.AddUnique(K); ++Count; });
@@ -1026,7 +1095,13 @@ int32 AWbTerrain::RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMas
 
 double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void(FWbMapData&, const FIntRect&)> Fill)
 {
-	WaitGround();   // big maps: the ground's worker reads the land this changes
+	// perf-cpu: no waiting here. The towns change the land every second or two on a big map, and waiting for the ground's
+	// worker (1.5 s for the fields) or the terrain's chunk jobs made 200-550 ms frames. The workers read on: a chunk job
+	// over a changed place is dropped (and asked for again), the fields being built get the changed places again when
+	// they take over (PlacesDuringGround), and the kinds' change waits for the next build of the fields. Only a change of
+	// water waits (RedoLandRect).
+	WB_SCOPE(TerrainLandChange);
+	for (const FIntRect& R : Areas) { StaleJobsIn((R.Min.X - 3) * 8.0, (R.Min.Y - 3) * 8.0, (R.Max.X + 3) * 8.0, (R.Max.Y + 3) * 8.0); }
 	// rail (chunks): the simulation's map changed in these chunks (docs/core/api.md 12.1). Each is compared with what is
 	// drawn: a town's new house changes only built-up flags, which are redone round those tiles (as track is); heights,
 	// ground kinds and water (the land tool) are redone as OnMapChanged does, over the rectangle they span.
@@ -1128,14 +1203,16 @@ void AWbTerrain::QueuePlaces(const TArray<FIntPoint>& Tiles)
 	{
 		Land.UpdateFlat(Pair.Value.Min.X, Pair.Value.Min.Y, Pair.Value.Max.X, Pair.Value.Max.Y);
 		DirtyPlaces.Add(Pair.Value);
+		if (NextGround.IsValid()) { PlacesDuringGround.Add(Pair.Value); }   // perf-cpu: the fields being built may not have it
 	}
 }
 
 double AWbTerrain::OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<void(FWbMapData&)> Edit)
 {
-	WaitGround();   // big maps: the ground's worker reads the land this changes
+	// perf-cpu: as OnLandChunks, no waiting for the workers: jobs over these tiles are dropped and asked for again.
 	const double T0 = FPlatformTime::Seconds();
 	if (!Map || Tiles.Num() == 0) { return 0.0; }
+	for (const FIntPoint& T : Tiles) { StaleJobsIn((T.X - 3) * 8.0, (T.Y - 3) * 8.0, (T.X + 4) * 8.0, (T.Y + 4) * 8.0); }
 	Edit(*Map);
 	const int32 Before = DirtyPlaces.Num();
 	QueuePlaces(Tiles);   // rail (chunks): shared with OnLandChunks
@@ -1206,6 +1283,7 @@ void AWbTerrain::Tick(float DeltaTime)
 	if (DirtyPlaces.Num() > 0)
 	{
 		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
+		WB_SCOPE(TerrainPlaces);
 		TArray<FWbTrackLine> Lines;
 		TArray<FWbTrackStructure> Structures;
 		if (SimBridge) { SimBridge->GetTrack(Lines, Structures); }
@@ -1215,9 +1293,11 @@ void AWbTerrain::Tick(float DeltaTime)
 	}
 	else if (DirtyChunks.Num() > 0)
 	{
-		// rail (building): the chunks a change reached, a few a frame (tune terrain.rebuild_per_frame, 1).
-		const int32 Count = FMath::Min(DirtyChunks.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.rebuild_per_frame"), 1.0f))));
-		for (int32 I = 0; I < Count; ++I) { if (FChunk* C = Live.Find(DirtyChunks[I])) { BuildChunk(*C); } }
+		// rail (building): the chunks a change reached. perf-cpu: made again on the worker threads (a chunk's geometry is
+		// ~40 ms), the old mesh showing until the new one is ready; a few started a frame (terrain.rebuild_per_frame, 8).
+		WB_SCOPE(TerrainRebuild);
+		const int32 Count = FMath::Min(DirtyChunks.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.rebuild_per_frame"), 8.0f))));
+		for (int32 I = 0; I < Count; ++I) { QueueRebuildJob(DirtyChunks[I]); }
 		DirtyChunks.RemoveAt(0, Count, EAllowShrinking::No);
 	}
 	if (TuneRevision != FWbTune::Get().Revision)

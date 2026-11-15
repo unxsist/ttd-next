@@ -83,6 +83,32 @@ namespace
 		return true;
 	}
 
+	/** perf-cpu: the hedges as drawn (FWbMapData::Hedge) over tiles [X0, X1) x [Y0, Y1); a cell's HedgeRev moves when one changes. */
+	void FillHedges(const wb::Map& Map, FWbMapData& M, int32 X0, int32 Y0, int32 X1, int32 Y1)
+	{
+		X0 = FMath::Max(X0, 0); Y0 = FMath::Max(Y0, 0); X1 = FMath::Min(X1, M.W); Y1 = FMath::Min(Y1, M.H);
+		const int32 CellsX = (M.W + FWbMapData::HedgeCell - 1) / FWbMapData::HedgeCell;
+		for (int32 Y = Y0; Y < Y1; ++Y)
+		{
+			for (int32 X = X0; X < X1; ++X)
+			{
+				const int32 I = Y * M.W + X;
+				uint8 H = 0;
+				if (Map.tile(X, Y).hedge != 0)
+				{
+					bool bNwSe = false;
+					const uint8 D = wb::hedge_diagonal_drawn(Map, X, Y, &bNwSe);
+					H = uint8(wb::hedge_drawn(Map, X, Y, wb::kEdgeS) | (wb::hedge_drawn(Map, X, Y, wb::kEdgeW) << 2) | (D << 4) | (D != 0 && bNwSe ? 0x40 : 0));
+				}
+				if (H != M.Hedge[I])
+				{
+					M.Hedge[I] = H;
+					++M.HedgeRev[(Y / FWbMapData::HedgeCell) * CellsX + X / FWbMapData::HedgeCell];
+				}
+			}
+		}
+	}
+
 	/** The simulation's season starts on 1 March; the presentation's 0 is the late-spring look of mid May. */
 	float PresentationSeason(double CoreSeason)
 	{
@@ -96,6 +122,12 @@ struct FWbSimBridge::FImpl
 	TUniquePtr<wb::Sim> Sim;
 	wb::present::Terrain Terrain;
 	std::shared_ptr<const wb::MapSnapshot> BuiltFrom;     // what Terrain was built from
+	// perf-cpu: the track's centre lines, worked out once per track revision. GetTrack was asked for them every frame a
+	// town built somewhere (the ground of that place) and made the whole map's geometry each time: 200-300 ms on the region.
+	TArray<FWbTrackLine> TrackLines;
+	TArray<FWbTrackStructure> TrackStructures;
+	uint32 TrackRev = 0;
+	bool bHaveTrack = false;
 	// rail (chunks): the map at the last ConsumeMapChange, and the one before it (what DiffObjects compares). Holding
 	// them keeps their chunks alive, so comparing against them is exact (docs/core/api.md 12.1).
 	std::shared_ptr<const wb::MapSnapshot> SeenMap, PrevSeenMap;
@@ -283,6 +315,10 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.Station.SetNumZeroed(M.W * M.H);
 	M.ForestType.SetNumZeroed(M.W * M.H);
 	M.ForestDensity.SetNumZeroed(M.W * M.H);
+	// perf-cpu: the hedges as drawn (WbMapData.h)
+	M.Hedge.SetNumZeroed(M.W * M.H);
+	M.HedgeRev.SetNumZeroed(((M.W + FWbMapData::HedgeCell - 1) / FWbMapData::HedgeCell) * ((M.H + FWbMapData::HedgeCell - 1) / FWbMapData::HedgeCell));
+	FillHedges(Map, M, 0, 0, M.W, M.H);
 	M.ForestAsset.Reset();
 	for (size_t K = 0; K < Content.objects.size() && K < 255; ++K)
 	{
@@ -365,9 +401,16 @@ double FWbSimBridge::TerrainHeight(double X, double Y) const
 
 void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures)
 {
+	WB_SCOPE(GetTrack);
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
+	if (Impl->bHaveTrack && Snap && Snap->map && Snap->map->track_revision == Impl->TrackRev)
+	{
+		OutLines = Impl->TrackLines;
+		OutStructures = Impl->TrackStructures;
+		return;
+	}
 	OutLines.Reset();
 	OutStructures.Reset();
-	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
 	wb::present::TrackGeometry Geo;
 	wb::present::build_track_geometry(Snap->map->map, &Impl->Terrain, wb::present::GeometryOptions(), Geo);
 	OutLines.Reserve(int32(Geo.lines.size()));
@@ -397,6 +440,10 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 		S.X = R.x; S.Y = R.y; S.Tiles = R.tiles; S.Level = R.level;
 		S.PortalA = R.portal_a_m; S.PortalB = R.portal_b_m;
 	}
+	Impl->TrackLines = OutLines;
+	Impl->TrackStructures = OutStructures;
+	Impl->TrackRev = Snap->map->track_revision;
+	Impl->bHaveTrack = true;
 }
 
 bool FWbSimBridge::ConsumeMapChange(bool& bOutLand, bool& bOutTrack)
@@ -477,6 +524,8 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 			}
 		}
 	}
+	// perf-cpu: a hedge shows by what stands on both sides of it: the tiles round the rectangle too.
+	if (M.Hedge.Num() == M.W * M.H) { FillHedges(Map, M, X0 - 1, Y0 - 1, X1 + 1, Y1 + 1); }
 }
 
 void FWbSimBridge::DiffObjects(TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved) const

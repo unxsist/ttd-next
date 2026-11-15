@@ -31,6 +31,14 @@ from ttd import wb  # noqa: E402
 
 tex = kit.tex
 ARGS = kit.ARGS
+if "cpumask" in ARGS:
+    # --cpumask: bake the weathering masks on the CPU at below-normal priority (the mask baker's switch for a long GPU queue)
+    os.environ["TTD_WMASK_DEVICE"] = "CPU"
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)
+    except Exception:  # noqa: BLE001
+        pass
 SAMPLES = int(ARGS.get("samples", 48))
 STEP = 0.10                     # grid spacing, metres
 EDGE_FADE = 0.7                 # wear fades out over this distance from a tile edge
@@ -64,7 +72,25 @@ PERIOD["road_paint"] = 2.0
 PERIOD["road_paint_yellow"] = 2.0
 
 
+# Street surfaces levelled to real tones (art-town with roads-engine and colour, 15 Nov: from the game camera setts and flags
+# read near black; real ones are warm grey and buff). The mean of the albedo is pulled to these sRGB colours, detail kept.
+LEVEL = {"road_setts": "#8C8374", "road_flags": "#A39A88", "road_slabs": "#A29C90"}
+
+
+def _level(a, hexc):
+    c = np.array([int(hexc[i:i + 2], 16) / 255.0 for i in (1, 3, 5)], np.float32)
+    lin = lambda x: np.where(x > 0.04045, ((x + 0.055) / 1.055) ** 2.4, x / 12.92)          # noqa: E731
+    srgb = lambda x: np.where(x > 0.0031308, 1.055 * np.power(np.maximum(x, 0), 1 / 2.4) - 0.055, x * 12.92)  # noqa: E731
+    la = lin(np.clip(a[..., :3], 0, 1))
+    la = la * (lin(c) / np.maximum(la.reshape(-1, 3).mean(0), 1e-4))
+    out = a.copy()
+    out[..., :3] = np.clip(srgb(la), 0, 1)
+    return out
+
+
 def _save_set(name, a, n, orm):
+    if name in LEVEL:
+        a = _level(np.asarray(a, np.float32), LEVEL[name])
     for suffix, arr in (("bc", a), ("n", n), ("orm", orm)):
         img.save(os.path.join(kit.WORK, f"{name}_{suffix}.png"), arr)
 
@@ -73,7 +99,7 @@ def road_textures():
     os.makedirs(kit.WORK, exist_ok=True)
     meta = os.path.join(kit.WORK, "road_sets.json")
     stamp = {k: round(os.path.getmtime(os.path.join(lib.ROOT, v[0])), 1) for k, v in GPT.items() if os.path.exists(os.path.join(lib.ROOT, v[0]))}
-    stamp["_v"] = 2
+    stamp["_v"] = 3       # 3: street surfaces levelled (LEVEL)
     if "retex" not in ARGS and os.path.exists(meta):
         with open(meta) as f:
             if json.load(f) == stamp:

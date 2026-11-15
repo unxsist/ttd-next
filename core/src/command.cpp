@@ -251,7 +251,9 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
     const i32 fine = c.a[5];
     if (rot < 0 || rot > 3 || fine < 0 || fine > 63) return fail(Err::BadArgument);
     // Only footprints follow the grid; everything else stands anywhere and turns freely.
-    if (fine != 0 && (type.flags & kObjBlocks) != 0) return fail(Err::NotAligned);
+    // (A square footprint may turn finely too: its tiles are the same at any angle. The towns face a
+    // diagonal street with houses turned 45 degrees.)
+    if (fine != 0 && (type.flags & kObjBlocks) != 0 && type.fp_w != type.fp_h) return fail(Err::NotAligned);
     if (x_mm < 0 || y_mm < 0 || x_mm > m.width() * kTileMm || y_mm > m.height() * kTileMm) return fail(Err::OutOfMap);
     const bool on_water = (type.flags & kObjOnWater) != 0;
     Rect fp{};
@@ -1229,6 +1231,8 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::BuildRoad, "build_road"},
     {CmdType::SetRoadCurve, "set_road_curve"},
     {CmdType::RemoveRoadBridge, "remove_road_bridge"},
+    {CmdType::PlanMotorway, "plan_motorway"},
+    {CmdType::BuildInterchange, "build_interchange"},
     {CmdType::RemoveRoad, "remove_road"},
     {CmdType::BuildRoadStop, "build_road_stop"},
     {CmdType::RemoveRoadStop, "remove_road_stop"},

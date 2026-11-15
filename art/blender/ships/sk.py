@@ -106,7 +106,7 @@ MATS = {
     "m_load_planks": (_s(186, 148, 98), 0.80, 0.0),         # fresh sawn softwood
     "m_load_wood_end": (_s(196, 164, 112), 0.85, 0.0),
     "m_bark": (_s(72, 60, 46), 0.92, 0.0),         # scrubbed cotton: the boat's pride (strings, fenders, Turk's heads, the tail)
-    "m_timber_tar_cloth": (_s(22, 21, 20), 0.66, 0.0),      # tarred cloths (class tar: stays black, no pale film)
+    "m_timber_tar_cloth": (_s(20, 19, 18), 0.88, 0.0),      # tarred cloths (class tar: stays black, no pale film)
     "m_paint_boat_black": (_s(24, 24, 24), 0.45, 0.0),
     "m_canvas": (_s(92, 84, 64), 0.92, 0.0),          # tarpaulin, weathered
     "m_canvas_tar": (_s(38, 37, 34), 0.75, 0.0),      # tarred black sheeting (narrowboat cloths, hatch tarpaulins)
@@ -1356,3 +1356,20 @@ def wheelhouse(x0, x1, y0, y1, z0, wall=1.0, glass=0.95, wall_slot="m_ship_white
         o.append(box(xc - 0.07, xc + 0.07, yc - 0.07, yc + 0.07, zh, zh + 0.7, frame, 0.005, name + "_radar_post", name, grid=0))
         o.append(box(xc - 0.8, xc + 0.8, yc - 0.06, yc + 0.06, zh + 0.7, zh + 0.82, "m_ship_dark", 0.01, name + "_radar", name, grid=0))
     return o
+
+
+def flat_mark(job, crop, x_face, y_mid, z_mid, w, h, slot="m_hull_paint2", off=0.008, cols=260, layer="white", sides=(1, -1), name="mark"):
+    """A traced mark on the flat side faces x = +-x_face (a coaming, a casing, a wall), centred at (y_mid, z_mid), reading
+    left to right from each side."""
+    L = mark_layers(job, crop, cols=cols, layers=(layer,))
+    if layer not in L:
+        return []
+    out = []
+    for side in sides:
+        def where(s, t, side=side):
+            yy = (y_mid - w / 2 + s) if side > 0 else (y_mid + w / 2 - s)
+            return (side * (x_face + off), yy, z_mid - h / 2 + t)
+        ob = traced(L[layer], where, w, h, slot, name=name, step=0.5)
+        if ob is not None:
+            out.append(ob)
+    return out

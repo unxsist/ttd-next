@@ -2,6 +2,7 @@
 #include "wb/tool.h"
 
 #include <algorithm>
+#include <queue>
 #include <vector>
 
 #include "build_rules.h"
@@ -321,6 +322,7 @@ struct StepInfo {
     i32 h[4] = {0, 0, 0, 0}; // the land at its corners
     bool flat = false;       // all four corners at one height (a level crossing needs it)
     u8 abut = kAxisNone;     // an existing bridge's abutment stands here: only straight track along its axis
+    i64 buy = 0;             // buy_buildings: the price of the town's building on this tile (0: none, or not buyable)
     i32 relay_h2 = -1;       // the company's climbing track here is relaid level at this height (half metres) for
                              // the route's first or last piece (a branch from it, a join onto it); -1 no
 };
@@ -385,7 +387,7 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
         const rules::Fit fit = rules::fit_ground_on(t, si.h, formation, level);
         const bool under = t.bridge == kAxisNone || t.bridge_level * kLevelMm - top_mm >= balance::kUnderRail * kLevelMm;
         const bool over = t.tunnel == kAxisNone || base_mm - t.tunnel_level * kLevelMm >= balance::kBoreHeadroom * kLevelMm;
-        if (fit.err == Err::Ok && under && over && !si.blocked && road_ok) surface = piece + fit.price;
+        if (fit.err == Err::Ok && under && over && (!si.blocked || si.buy > 0) && road_ok) surface = piece + fit.price + si.buy;
         if (si.abut != kAxisNone && st.piece != axis_piece(si.abut)) surface = kBadCost;
         const bool road_blocks = t.road != 0 && !road_ok; // a road it cannot cross on the level
         too_low = fit.err == Err::GroundTooLow || fit.err == Err::WaterInTheWay || fit.err == Err::BankInWater || road_blocks;
@@ -431,7 +433,12 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
         } else if (too_high || force == Force::Tunnel) {
             const rules::Fit fit = rules::fit_bore_on(t, si.h, metres);
             const bool clear = t.formation == kFormNone || t.formation_level * kLevelMm - top_mm >= balance::kBoreHeadroom * kLevelMm;
-            if (fit.err == Err::Ok && clear && piece + fit.price < best.cost) {
+            // Only where the land itself stands too high for a cutting (docs/mechanics/19 4.1): never a
+            // cutting dug on level land to pass under a house, a road or a line (go round, cross on the
+            // level, or bridge it). The player may still ask for one (force).
+            const i32 highest = max_of(max_of(si.h[0], si.h[1]), max_of(si.h[2], si.h[3]));
+            const bool natural = (highest - metres) > balance::kCutMax;
+            if (fit.err == Err::Ok && clear && (natural || force == Force::Tunnel) && piece + fit.price < best.cost) {
                 best.cost = piece + fit.price;
                 best.layer = kLayerTunnel;
             } else if (force == Force::Tunnel && best.layer != kLayerTunnel) {
@@ -518,6 +525,7 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
                        i32 finish_h2 = -1, bool open_start = true, bool open_end = true);
 Command profile_route_cmd(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 std::vector<std::vector<RouteStep>> bend_candidates(Node from, Node end, const std::vector<RouteStep>& steps, i32 bad_first, i32 bad_last);
+Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep> steps, Node from, Node end, const DragOptions& options);
 Command profile_guide(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 Command lay_route_once(const Map& map, const Content& content, const std::vector<PieceRef>& route_in, const DragOptions& options, const std::vector<TrackCurve>* given,
                        const std::vector<Node>& kinked);
@@ -532,6 +540,14 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
     if (!route_between(from, to, options.bend_late, steps, end) || steps.size() > 1024) return none;
     if (!options.elevated) square_to_roads(map, from, end, options.bend_late, steps); // (a guideway passes over the roads)
     if (reached != nullptr) *reached = end;
+    return lay_steps(map, content, steps, from, end, options);
+}
+
+namespace {
+// A route's pieces as a LayTrack: bends for what only a straight structure carries, the profile, big curves.
+Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep> steps, Node from, Node end, const DragOptions& options) {
+    Command none = cmd::lay_track({});
+    none.company = options.company;
     // A diagonal that only a bridge or a tunnel could carry: bend the route to cross on a straight,
     // as near the drawn line as it can (docs/mechanics/19 4.2).
     if (!options.elevated) {
@@ -593,6 +609,7 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
             c.a[1] = first.c.a[1];
             c.a[2] = first.c.a[2];
             c.a[3] = first.c.a[3];
+            c.a[4] = first.c.a[4];
             first.c = c;
         }
         if (options.curve_radius_m < 0) return first.c;
@@ -610,6 +627,355 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
         return lay_route(map, content, route, options);
     }
     return profile_route_cmd(map, content, steps, from, end, options);
+}
+} // namespace
+
+// ---- Finding a way (docs/mechanics/19 4.7) ------------------------------------------------------
+
+namespace {
+
+constexpr i32 kWayMoveX[8] = {0, 1, 2, 1, 0, -1, -2, -1}; // the move of each heading (0 N .. 7 NW), half tiles
+constexpr i32 kWayMoveY[8] = {2, 1, 0, -1, -2, -1, 0, 1};
+constexpr i64 kWayBend = 150;       // per 45 degree change of heading
+constexpr i64 kWayCrossing = 200;   // a level crossing (or a bridge) over a road at right angles
+constexpr i64 kWayRoadBridge = 1200; // a bridge over a road it cannot cross on the level
+constexpr i64 kWayWater = 900;      // a bridge over water, per tile
+constexpr i64 kWayDiamond = 300;    // crossing the company's own straight track
+constexpr i64 kWayJoin = 150;       // a turnout where the route leaves or joins track
+constexpr i64 kWayTrackBridge = 2000; // a bridge over a line it cannot cross on the level
+constexpr i32 kWayMostStates = 60000;
+constexpr i64 kWayGreed = 300;      // the distance still to go counts 1.5 times: a good way found fast, not the very best slowly
+
+// What laying the piece of `st` costs the search (heights aside), or -1 where it cannot go.
+// `at_end`: the route's first or last piece (it may share a tile with track it leaves or joins).
+i64 way_cost(const Map& m, const RouteStep& st, u8 company, bool at_end) {
+    if (st.x < 1 || st.y < 1 || st.x >= m.width() - 1 || st.y >= m.height() - 1) return -1;
+    const Tile& t = m.tile(st.x, st.y);
+    const bool straight = piece_is_straight(st.piece);
+    i64 c = straight ? 100 : 71;
+    if ((t.flags & (kTileBlocked | kTileRoadDeck)) != 0 || t.station != 0 || t.depot != 0) return -1;
+    if (t.track != 0) {
+        const bool own = t.owner == company;
+        if (own && (t.track & piece_bit(st.piece)) != 0) return c / 2; // the company's own track, used again
+        if (own && at_end) return c + kWayJoin;
+        const bool diamond = own && straight && (t.track == piece_bit(kPieceNS) || t.track == piece_bit(kPieceEW)) && form_kind(t.formation) == kFormFlat;
+        if (diamond) return c + kWayDiamond;
+        return straight ? c + kWayTrackBridge : -1; // over it on a bridge
+    }
+    if (t.guide != 0 && (t.flags & kTilePylon) != 0) return -1;
+    if (t.ground == static_cast<u8>(Ground::Water)) {
+        if (!straight) return -1;
+        c += kWayWater;
+    }
+    if (t.road != 0) {
+        if (!straight) return -1;
+        const bool level = m.tile_low(st.x, st.y) == m.tile_high(st.x, st.y); // a level crossing wants level ground
+        c += road_track_compatible(t.road, piece_bit(st.piece)) && level ? kWayCrossing : kWayRoadBridge;
+    }
+    return c;
+}
+
+// The headings track already at node `n` lets a route take away from it (bit h), or 0xFF: any.
+u8 headings_from(const Map& m, Node n) {
+    u8 mask = 0;
+    bool any = false;
+    const bool horizontal_edge = (n.hx & 1) != 0;
+    for (int side = 0; side < 2; ++side) {
+        const i32 x = horizontal_edge ? (n.hx - 1) / 2 : (side == 0 ? n.hx / 2 : n.hx / 2 - 1);
+        const i32 y = horizontal_edge ? (side == 0 ? n.hy / 2 : n.hy / 2 - 1) : (n.hy - 1) / 2;
+        const Edge e = horizontal_edge ? (side == 0 ? kEdgeS : kEdgeN) : (side == 0 ? kEdgeW : kEdgeE);
+        if (!m.has_tile(x, y)) continue;
+        const Tile& t = m.tile(x, y);
+        for (int p = 0; p < kPieceCount; ++p) {
+            if ((t.track & (1u << p)) == 0) continue;
+            u32 dir = 2;
+            if (kPieceEndB[p] == e) dir = 0; // the piece runs A to B into the node
+            else if (kPieceEndA[p] == e) dir = 1;
+            if (dir == 2) continue;
+            any = true;
+            const u32 h = kPieceHeading[p][dir]; // the heading arriving at the node: go on within 45 degrees
+            mask = static_cast<u8>(mask | (1u << h) | (1u << ((h + 1) & 7)) | (1u << ((h + 7) & 7)));
+        }
+    }
+    return any ? mask : static_cast<u8>(0xFF);
+}
+
+// The headings a route may arrive at node `n` with, to join the track there (bit h), or 0xFF: any.
+u8 headings_into(const Map& m, Node n) {
+    const u8 away = headings_from(m, n);
+    if (away == 0xFF) return away;
+    u8 mask = 0;
+    for (int h = 0; h < 8; ++h) // arriving at h means the route, reversed, leaves at h + 4 into track that goes on
+        if ((away & (1u << ((h + 4) & 7))) != 0) mask = static_cast<u8>(mask | (1u << h));
+    return mask;
+}
+
+// The states the search has seen: an open-addressed table of keys, in insertion order (lookups only).
+template <class V>
+struct KeyTable {
+    std::vector<u64> keys;   // 0: empty slot (keys are never 0: a heading bit pattern is part of them, plus 1)
+    std::vector<u32> slots;  // index into values
+    std::vector<V> values;
+    void reset(std::size_t want) {
+        std::size_t cap = 1024;
+        while (cap < want * 2) cap *= 2;
+        keys.assign(cap, 0);
+        slots.assign(cap, 0);
+        values.clear();
+    }
+    V* find(u64 key) {
+        const std::size_t mask = keys.size() - 1;
+        for (std::size_t i = (key * 0x9E3779B97F4A7C15ull) >> 40 & mask;; i = (i + 1) & mask) {
+            if (keys[i] == 0) return nullptr;
+            if (keys[i] == key + 1) return &values[slots[i]];
+        }
+    }
+    V& put(u64 key, const V& v) {
+        if ((values.size() + 1) * 2 > keys.size()) grow();
+        const std::size_t mask = keys.size() - 1;
+        for (std::size_t i = (key * 0x9E3779B97F4A7C15ull) >> 40 & mask;; i = (i + 1) & mask) {
+            if (keys[i] == key + 1) return values[slots[i]] = v;
+            if (keys[i] == 0) {
+                keys[i] = key + 1;
+                slots[i] = static_cast<u32>(values.size());
+                values.push_back(v);
+                return values.back();
+            }
+        }
+    }
+    void grow() {
+        std::vector<u64> old_keys = std::move(keys);
+        std::vector<u32> old_slots = std::move(slots);
+        keys.assign(old_keys.size() * 2, 0);
+        slots.assign(old_keys.size() * 2, 0);
+        const std::size_t mask = keys.size() - 1;
+        for (std::size_t j = 0; j < old_keys.size(); ++j) {
+            if (old_keys[j] == 0) continue;
+            for (std::size_t i = ((old_keys[j] - 1) * 0x9E3779B97F4A7C15ull) >> 40 & mask;; i = (i + 1) & mask)
+                if (keys[i] == 0) {
+                    keys[i] = old_keys[j];
+                    slots[i] = old_slots[j];
+                    break;
+                }
+        }
+    }
+};
+
+int step_heading(Node at, const RouteStep& st) {
+    for (int h = 0; h < 8; ++h)
+        if (st.to.hx - at.hx == kWayMoveX[h] && st.to.hy - at.hy == kWayMoveY[h]) return h;
+    return -1;
+}
+
+bool turn_ok(int a, int b) { return a < 0 || b < 0 || ((a - b + 8) & 7) <= 1 || ((b - a + 8) & 7) <= 1; }
+
+// A found way, straightened: wherever a stretch of it can be a dogleg (one bend) that goes only where
+// the way may go and turns no sharper at its ends, it becomes one (fewer bends, the drawn line's shape).
+void straighten(const Map& m, u8 company, Node from, u8 start_ok, u8 goal_ok, std::vector<RouteStep>& steps) {
+    const std::size_t n = steps.size();
+    std::vector<Node> node(n + 1);
+    node[0] = from;
+    for (std::size_t k = 0; k < n; ++k) node[k + 1] = steps[k].to;
+    std::vector<int> head(n);
+    for (std::size_t k = 0; k < n; ++k) head[k] = step_heading(node[k], steps[k]);
+    std::vector<RouteStep> out;
+    std::vector<RouteStep> trial;
+    int prev = -1; // the heading of the last step laid
+    std::size_t i = 0;
+    while (i < n) {
+        bool done = false;
+        for (std::size_t j = min_of(n, i + 96); j >= i + 2 && !done; --j) {
+            // The bends the original has between i and j: a dogleg must not have more.
+            int had = 0;
+            for (std::size_t k = i + 1; k < j; ++k) had += head[k] != head[k - 1];
+            if (had < 2) continue; // already a dogleg or straight
+            for (const bool diagonal_first : {false, true}) {
+                if (!dogleg(node[i], node[j], diagonal_first, trial)) continue;
+                const int h0 = step_heading(node[i], trial.front());
+                Node before_last = node[i];
+                for (std::size_t k = 0; k + 1 < trial.size(); ++k) before_last = trial[k].to;
+                const int h1 = step_heading(before_last, trial.back());
+                if (i == 0 ? (start_ok & (1u << h0)) == 0 : !turn_ok(prev, h0)) continue;
+                if (j == n ? (goal_ok & (1u << h1)) == 0 : !turn_ok(h1, head[j])) continue;
+                bool clear = true;
+                for (std::size_t k = 0; k < trial.size() && clear; ++k)
+                    clear = way_cost(m, trial[k], company, (i == 0 && k == 0) || (j == n && k + 1 == trial.size())) >= 0;
+                if (!clear) continue;
+                out.insert(out.end(), trial.begin(), trial.end());
+                prev = h1;
+                i = j;
+                done = true;
+                break;
+            }
+            if (j == i + 2) break;
+        }
+        if (done) continue;
+        out.push_back(steps[i]);
+        prev = head[i];
+        ++i;
+    }
+    steps = std::move(out);
+}
+
+i64 isqrt64(i64 v) {
+    if (v <= 0) return 0;
+    i64 r = 1;
+    while (r * r <= v) r *= 2;
+    i64 lo = r / 2, hi = r;
+    while (lo + 1 < hi) {
+        const i64 mid = (lo + hi) / 2;
+        if (mid * mid <= v) lo = mid;
+        else hi = mid;
+    }
+    return lo;
+}
+
+} // namespace
+
+Command route_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
+    Command none = cmd::lay_track({});
+    none.company = options.company;
+    if (reached != nullptr) *reached = from;
+    if (!node_ok(from) || options.elevated) return options.elevated ? drag_track(map, content, from, to, options, reached) : none;
+    // The corridor: within 40 % of the line's length of the segment from `from` to `to` (half tiles).
+    const i64 ax = from.hx, ay = from.hy, bx = to.hx, by = to.hy;
+    const i64 len = max_of<i64>(1, isqrt64((bx - ax) * (bx - ax) + (by - ay) * (by - ay)));
+    const i64 reach = max_of<i64>(16, len * 2 / 5);
+    const auto off_line = [&](i64 x, i64 y) { // distance from the segment, half tiles
+        const i64 vx = bx - ax, vy = by - ay;
+        const i64 t = (x - ax) * vx + (y - ay) * vy;
+        if (t <= 0) return isqrt64((x - ax) * (x - ax) + (y - ay) * (y - ay));
+        if (t >= len * len) return isqrt64((x - bx) * (x - bx) + (y - by) * (y - by));
+        const i64 cross = (x - ax) * vy - (y - ay) * vx;
+        return abs_of(cross) / len;
+    };
+    // The way still to go: the distance (counted kWayGreed %), and the bends it needs at least: none when
+    // the goal lies straight ahead, one when the heading is one of the two a dogleg to it would use.
+    const auto heuristic = [&](i64 x, i64 y, int h) {
+        const i64 ddx = bx - x, ddy = by - y;
+        const i64 dx = abs_of(ddx), dy = abs_of(ddy);
+        const i64 d = min_of(dx, dy);
+        const i64 dist = (71 * d + 100 * ((max_of(dx, dy) - d) / 2)) * kWayGreed / 100;
+        if (dx == 0 && dy == 0) return dist;
+        const auto sgn = [](i64 v) { return v > 0 ? 1 : (v < 0 ? -1 : 0); };
+        // The two headings of the dogleg: the axis one and the diagonal one.
+        const int axis_h = dx >= dy ? (ddx > 0 ? 2 : 6) : (ddy > 0 ? 0 : 4);
+        int diag_h = -1;
+        for (int k = 1; k < 8; k += 2)
+            if (sgn(kWayMoveX[k]) == sgn(ddx) && sgn(kWayMoveY[k]) == sgn(ddy)) diag_h = k;
+        const bool straight_on = (dx == dy && h == diag_h) || (d == 0 && h == axis_h);
+        i64 bends = straight_on ? 0 : (h == axis_h || h == diag_h ? 1 : 2);
+        return dist + bends * kWayBend;
+    };
+    const auto key_of = [](i64 x, i64 y, int h) { return (static_cast<u64>(static_cast<u32>(y)) << 36) | (static_cast<u64>(static_cast<u32>(x)) << 4) | static_cast<u64>(h); };
+    struct Entry {
+        i64 f, g;
+        u64 key;
+        bool operator<(const Entry& o) const { return f != o.f ? f > o.f : (g != o.g ? g < o.g : key > o.key); } // a min-heap, fully ordered
+    };
+    struct Seen {
+        i64 g;
+        u64 parent; // ~0: the start
+        RouteStep st;
+    };
+    std::priority_queue<Entry> open;
+    KeyTable<Seen> seen;
+    seen.reset(4096);
+    const u8 start_ok = headings_from(map, from);
+    const u8 goal_ok = headings_into(map, to);
+    // The line as drawn, when nothing is in its way.
+    {
+        std::vector<RouteStep> line;
+        if (dogleg(from, to, options.bend_late, line) && line.size() <= 1024) {
+            bool clear = true;
+            for (std::size_t k = 0; k < line.size() && clear; ++k) clear = way_cost(map, line[k], options.company, k == 0 || k + 1 == line.size()) >= 0;
+            const int h0 = step_heading(from, line.front());
+            const Node before_last = line.size() > 1 ? line[line.size() - 2].to : from;
+            clear = clear && (start_ok & (1u << h0)) != 0 && (goal_ok & (1u << step_heading(before_last, line.back()))) != 0;
+            if (clear) clear = profile_route(map, content, line, from, to, options).bad == 0; // and a buildable profile
+            if (clear) {
+                if (reached != nullptr) *reached = to;
+                return lay_steps(map, content, std::move(line), from, to, options);
+            }
+        }
+    }
+    for (int h = 0; h < 8; ++h) {
+        if ((start_ok & (1u << h)) == 0) continue;
+        RouteStep st;
+        if (!step_from(from, kWayMoveX[h], kWayMoveY[h], st)) continue;
+        const i64 c = way_cost(map, st, options.company, true);
+        if (c < 0) continue;
+        const u64 k = key_of(st.to.hx, st.to.hy, h);
+        const Seen* had = seen.find(k);
+        if (had != nullptr && had->g <= c) continue;
+        seen.put(k, Seen{c, ~0ull, st});
+        open.push(Entry{c + heuristic(st.to.hx, st.to.hy, h), c, k});
+    }
+    u64 goal = ~0ull;
+    u64 nearest = ~0ull;
+    i64 nearest_d = -1;
+    i32 states = 0;
+    while (!open.empty() && states < kWayMostStates) {
+        const Entry e = open.top();
+        open.pop();
+        const Seen cur = *seen.find(e.key);
+        if (cur.g != e.g) continue; // a better way here was found since
+        ++states;
+        const i32 x = static_cast<i32>((e.key >> 4) & 0xFFFFFFFFu);
+        const i32 y = static_cast<i32>(e.key >> 36);
+        const int h = static_cast<int>(e.key & 15u);
+        const i64 d = (static_cast<i64>(x) - bx) * (x - bx) + (static_cast<i64>(y) - by) * (y - by);
+        if (x == to.hx && y == to.hy && (goal_ok & (1u << h)) != 0) {
+            goal = e.key;
+            break;
+        }
+        if (nearest_d < 0 || d < nearest_d || (d == nearest_d && e.key < nearest)) {
+            nearest_d = d;
+            nearest = e.key;
+        }
+        for (const int turn : {0, -1, 1}) {
+            const int nh = (h + 8 + turn) & 7;
+            RouteStep st;
+            if (!step_from(Node{x, y}, kWayMoveX[nh], kWayMoveY[nh], st)) continue;
+            if (off_line(st.to.hx, st.to.hy) > reach) continue;
+            const bool last = st.to.hx == to.hx && st.to.hy == to.hy;
+            const i64 c = way_cost(map, st, options.company, last);
+            if (c < 0) continue;
+            // Near the drawn line where it costs no more: a little for every half tile off it.
+            const i64 g = e.g + c + (turn != 0 ? kWayBend : 0) + off_line(st.to.hx, st.to.hy) / 4;
+            const u64 k = key_of(st.to.hx, st.to.hy, nh);
+            const Seen* had = seen.find(k);
+            if (had != nullptr && had->g <= g) continue;
+            seen.put(k, Seen{g, e.key, st});
+            open.push(Entry{g + heuristic(st.to.hx, st.to.hy, nh), g, k});
+        }
+    }
+    const u64 last = goal != ~0ull ? goal : nearest;
+    if (last == ~0ull) return none;
+    std::vector<RouteStep> steps;
+    for (u64 k = last; k != ~0ull;) {
+        const Seen* s = seen.find(k);
+        if (s == nullptr) break;
+        steps.push_back(s->st);
+        k = s->parent;
+    }
+    std::reverse(steps.begin(), steps.end());
+    if (steps.empty() || steps.size() > 4096) return none;
+    // Straightened where that still builds (heights are the profile's business, not the search's).
+    {
+        std::vector<RouteStep> straight = steps;
+        straighten(map, options.company, from, start_ok, goal_ok, straight);
+        if (straight.size() != steps.size() || !std::equal(straight.begin(), straight.end(), steps.begin(), [](const RouteStep& p, const RouteStep& q) {
+                return p.x == q.x && p.y == q.y && p.piece == q.piece;
+            })) {
+            const Node e = steps.back().to;
+            const i32 bad_straight = profile_route(map, content, straight, from, e, options).bad;
+            if (bad_straight == 0 || bad_straight <= profile_route(map, content, steps, from, e, options).bad) steps = std::move(straight);
+        }
+    }
+    const Node end = steps.back().to;
+    if (reached != nullptr) *reached = end;
+    return lay_steps(map, content, std::move(steps), from, end, options);
 }
 
 Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route_in, const DragOptions& options, const std::vector<TrackCurve>* given) {
@@ -669,6 +1035,7 @@ Command lay_route_once(const Map& map, const Content& content, const std::vector
         d.a[1] = c.a[1]; // the far end asked for, and the climb the route has (ClimbTooSteep)
         d.a[2] = c.a[2];
         d.a[3] = c.a[3]; // the line's own items (the rest relay track that is there)
+        d.a[4] = c.a[4]; // buy the buildings in the way
         return d;
     };
     std::vector<RouteStep> steps;
@@ -1077,6 +1444,40 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
         hi = max_of(hi, static_cast<i32>(map.tile_high(st.x, st.y)));
     }
     // It starts on the track that is there, else at the level asked for, else on the ground.
+    // Buildings to buy (buy_buildings): one pass over the objects, only when the route meets one. A building
+    // is priced on the first of its tiles the route crosses (the plan prices it once); its other tiles 1.
+    if (options.buy_buildings) {
+        std::vector<std::pair<u32, std::size_t>> want; // tile, step
+        for (std::size_t i = 0; i < n; ++i)
+            if (info[i].blocked && (info[i].t->flags & kTilePylon) == 0) want.push_back({map.tile_index(steps[i].x, steps[i].y), i});
+        std::sort(want.begin(), want.end());
+        if (!want.empty())
+            for (u32 o = 0; o < map.objects.slot_count(); ++o) {
+                if (!map.objects.alive_at(o)) continue;
+                const MapObject& mo = map.objects.at(o);
+                const ObjectType& ot = content.objects[mo.type];
+                if (ot.fp_w == 0 || (ot.flags & kObjBlocks) == 0) continue;
+                const bool buyable = !ot.keep && ot.plot != 2 /* industry */ && ot.category == ObjCategory::Building && ot.per_people == 0;
+                const i32 fw = (mo.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+                const i32 fh = (mo.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+                const i32 x0 = (mo.x_mm - fw * kHalfTileMm) / kTileMm;
+                const i32 y0 = (mo.y_mm - fh * kHalfTileMm) / kTileMm;
+                std::size_t first = n;
+                for (i32 y = y0; y < y0 + fh; ++y)
+                    for (i32 x = x0; x < x0 + fw; ++x) {
+                        if (!map.has_tile(x, y)) continue;
+                        auto it = std::lower_bound(want.begin(), want.end(), std::pair<u32, std::size_t>{map.tile_index(x, y), 0});
+                        for (; it != want.end() && it->first == map.tile_index(x, y); ++it) {
+                            if (!buyable) info[it->second].buy = -1;
+                            else if (info[it->second].buy == 0) info[it->second].buy = 1;
+                            first = min_of(first, it->second);
+                        }
+                    }
+                if (buyable && first < n) info[first].buy = balance::kPriceClearPerson * ot.population + balance::kPriceClearTile * fw * fh;
+            }
+        for (StepInfo& si : info)
+            if (si.buy < 0) si.buy = 0;
+    }
     // A route whose first or last tile is built on already (a branch from the side of a line's tile, a
     // join onto one): that tile's formation sets the level at the node.
     const auto formation_h2 = [&](const RouteStep& st, bool exit_node) {
@@ -1283,7 +1684,8 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
     items.insert(items.end(), ramps.begin(), ramps.end());
     out.c = cmd::lay_track(items);
     out.c.company = options.company;
-    if (!ramps.empty()) out.c.a[3] = static_cast<i32>(route_items); // the line's own items; the rest relay what is there
+    if (!ramps.empty()) out.c.a[3] = static_cast<i32>(route_items);
+    if (options.buy_buildings) out.c.a[4] = 1; // the line's own items; the rest relay what is there
     if (finish >= 0) { // the far end asked for: the plan checks the line gets there (ClimbTooSteep)
         i32 can = 0;   // half metres the route can climb at this gradient
         i32 cool = 0;

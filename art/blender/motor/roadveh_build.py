@@ -13,6 +13,7 @@ _ROLLING = os.path.join(HERE, "..", "rolling")     # the rolling stock kit (rs, 
 if _ROLLING not in sys.path:
     sys.path.append(_ROLLING)
 
+import bpy  # noqa: E402
 from lib import shapes  # noqa: E402
 import kit  # noqa: E402
 import rs  # noqa: E402
@@ -66,6 +67,9 @@ def _preview(v, body, cargos, args):
             if o.name.startswith(("_asphalt", "Plane")):
                 _PV.setdefault("ground", []).append(o)
     sc, cam = _PV["scene"]
+    hidden = [o for o in sc.objects if not o.hide_render and o.type == "MESH"]
+    for o in hidden:                     # everything else of the set (unjoined parts of vehicles not yet exported) out of the shot
+        o.hide_render = True
     for o in _PV.get("ground", []):
         o.hide_render = False
     wheels = R.pose_wheels(v.wheels, v.entries)
@@ -84,6 +88,9 @@ def _preview(v, body, cargos, args):
         shapes.remove(w)
     for o in _PV.get("ground", []):
         o.hide_render = True
+    for o in hidden:
+        if o.name in bpy.data.objects:
+            o.hide_render = False
 
 
 def main():
@@ -127,17 +134,17 @@ def main():
                     e["cargo"] = list(c[2])           # the cargo ids this load is shown for (none: any)
                 entries.append(e)
                 print(f"ROADVEH {v.id}: load part {c[0]} {shapes.tri_count(c[1])} tris")
+            if args.get("views"):                          # the shape check in the same run, before the bakes touch anything
+                _preview(v, body, cargos, args)
             from lib import gpulock
             with gpulock.turn(label=f"roadveh {v.id}"):      # one wait at the GPU for the vehicle's bakes and masks, not one per bake
                 R.export(v.id, body, v.wheels, entries, anchors, info, notes, dry="noexport" in args, age=v.age, cargo=cargos)
-            if args.get("views"):                          # the shape check in the same run: two views of what was just exported
-                _preview(v, body, cargos, args)
             import rv_livery as livery
             livery.attach(v)
             for lv in getattr(v, "liveries", []):          # signwriting and fleet names (2d's art) as parts of kind livery
                 from ttd import wb
                 sid = f"{v.id}_sign_{lv['name']}"
-                ob = livery.plate(sid, lv["png"], lv["places"], lv["size"], slot="m_sign_" + lv["name"])
+                ob = livery.plate(sid, lv["png"], lv["places"], lv["size"], slot="m_sign_" + lv["name"], ellipse=lv.get("ellipse"))
                 if "noexport" not in args:
                     wb.export_asset(ob, sid, "roadveh", ground=False, notes=f"signwriting of {v.id} (kind livery, group {lv['group']}): same origin as the body",
                                     extra={"part_of": v.id, "group": lv["group"]}, vertex_color="NONE", part_kind="livery", wmask=False)

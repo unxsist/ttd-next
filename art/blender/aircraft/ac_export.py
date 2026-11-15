@@ -22,17 +22,18 @@ TEX = os.environ.get("TTD_TEXTURES", r"C:\ttd\textures")
 
 # slot: (texture, albedo gain, normal strength, roughness spread, rotate)
 SURFACES = {
-    "m_air_paint": ("film_aged", 0.55, 0.10, 0.8, False),
-    "m_air_livery": ("film_aged", 0.55, 0.10, 0.8, False),
-    "m_air_paint_grey": ("film_aged", 0.60, 0.12, 0.8, False),
-    "m_air_paint_dark": ("film_aged", 0.50, 0.12, 0.8, False),
-    "m_air_composite": ("film_aged", 0.45, 0.08, 0.6, False),
+    "m_air_paint": ("film_aged", 0.15, 0.02, 0.5, False),
+    "m_air_livery": ("film_aged", 0.15, 0.02, 0.5, False),
+    "m_air_paint_grey": ("film_aged", 0.40, 0.10, 0.8, False),
+    "m_air_paint_light": ("film_aged", 0.35, 0.08, 0.7, False),
+    "m_air_paint_dark": ("film_aged", 0.45, 0.12, 0.8, False),
+    "m_air_composite": ("film_aged", 0.12, 0.02, 0.4, False),
     "m_air_alu": ("alu_skin_weathered", 0.85, 0.10, 1.0, False),
     "m_air_alu_dull": ("alu_skin_weathered", 0.90, 0.12, 1.0, False),
     "m_air_spinner": ("alu_skin_weathered", 0.70, 0.08, 0.8, False),
     "m_air_fabric": ("doped_fabric", 0.90, 0.25, 0.8, False),
     "m_air_fabric_tape": ("doped_fabric", 0.80, 0.25, 0.8, False),
-    "m_air_livery_fabric": ("doped_fabric", 0.80, 0.25, 0.8, False),
+    "m_air_livery_fabric": ("doped_fabric", 0.45, 0.2, 0.7, False),
     "m_air_fabric_dark": ("doped_fabric", 0.70, 0.25, 0.8, False),
     "m_air_wood": ("timber_dark", 0.45, 0.30, 0.5, False),
     "m_air_engine": ("paint_enamel_worn", 0.55, 0.30, 1.0, False),
@@ -42,6 +43,8 @@ SURFACES = {
 
 def install_surfaces():
     import surf
+    import ac_livery
+    SURFACES.update(ac_livery.SURFACES)
     surf.SURFACES.update(SURFACES)
     orig = surf.find
 
@@ -93,21 +96,20 @@ def tell(body, B):
         cx = np.floor(P[:, 0] / 2.2) + 3 * (P[:, 0] > 0)
         h = np.sin(cy * 12.9898 + cz * 78.233 + cx * 37.719) * 43758.5453
         r = h - np.floor(h)
-        return (0.06 + 0.30 * r ** 2) * age
+        return (0.015 + 0.075 * r ** 2) * age
     story.mark(body, panels, (0.74, 0.73, 0.71))
 
     # grime in the panel edges and round fasteners: fine speckle, heavier low down
     def speckle(P, N):
         lowk = 0.5 + 0.5 * ss(lo[2] + 0.6 * (hi[2] - lo[2]), lo[2], P[:, 2])
-        return np.clip(0.35 * age * lowk * ss(0.45, 0.85, smp("dust_speckle", P[:, 0] / 1.7 + P[:, 2] * 0.21, P[:, 1] / 1.7)), 0, 0.4)
+        return np.clip(0.18 * age * lowk * ss(0.45, 0.85, smp("dust_speckle", P[:, 0] / 1.7 + P[:, 2] * 0.21, P[:, 1] / 1.7)), 0, 0.4)
     story.mark(body, speckle, (0.5, 0.48, 0.45))
 
     # a film of dust and exhaust on every upward face, streaked fore and aft by the airflow
     def film(P, N):
         up = ss(0.2, 0.9, N[:, 2])
-        st = 0.35 + 0.9 * smp("streaks_rain", P[:, 0] / 7.0 + 0.1, P[:, 1] / 11.0)
-        bl = 0.5 + 0.8 * smp("grunge_blotch", P[:, 0] / 9.0, P[:, 1] / 9.0)
-        return np.clip(0.32 * age * up * st * bl, 0.0, 0.45)
+        st = 0.25 + 0.9 * smp("streaks_rain", P[:, 0] / 3.0 + 0.1, P[:, 1] / 14.0)
+        return np.clip(0.12 * age * up * st, 0.0, 0.25)
     story.mark(body, film, (0.56, 0.54, 0.50))
 
     # belly film: grey-brown, thickening aft of the wing, streaked fore and aft
@@ -117,7 +119,7 @@ def tell(body, B):
         down = ss(-0.05, -0.65, N[:, 2])
         aft = 0.45 + 0.55 * ss(yw - 2.0, yw + 6.0, P[:, 1])
         streak = 0.35 + 0.9 * smp("streaks_rain", P[:, 0] / 5.0 + 0.3, P[:, 1] / 9.0)
-        return np.clip(0.95 * age * down * aft * streak, 0.0, 0.85)
+        return np.clip(0.7 * age * down * aft * streak, 0.0, 0.7)
     story.mark(body, belly, (0.42, 0.39, 0.35))
 
     # leading edges and the nose: insects and grit
@@ -165,7 +167,7 @@ def tell(body, B):
         def wtop(P, N):
             up = ss(0.6, 0.95, N[:, 2]) * (np.abs(P[:, 2] - zwing) < 1.2)
             root = np.exp(-np.maximum(np.abs(P[:, 0]) - st.get("root_x", 1.7), 0.0) / 2.0)
-            return np.clip(age * up * (0.18 * smp("streaks_rain", P[:, 0] / 6.0, P[:, 1] / 2.5) + 0.25 * root * smp("grunge_blotch", P[:, 0] / 2.0, P[:, 1] / 2.0)), 0, 0.5)
+            return np.clip(age * up * (0.10 * smp("streaks_rain", P[:, 0] / 6.0, P[:, 1] / 2.5) + 0.18 * root * smp("grunge_blotch", P[:, 0] / 2.0, P[:, 1] / 2.0)), 0, 0.4)
         story.mark(body, wtop, (0.55, 0.53, 0.50))
 
     # walkway scuffs and grime where wing meets fuselage (people, fuel hoses, de-icing, water pooling at the root)

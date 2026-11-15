@@ -43,7 +43,7 @@ namespace
 			Def.Kind = Kind == TEXT("wheelset") ? EWbRailPart::Wheelset : Kind == TEXT("coupling_rod") ? EWbRailPart::CouplingRod : Kind == TEXT("crosshead") ? EWbRailPart::Crosshead
 				: Kind == TEXT("connecting_rod") ? EWbRailPart::ConnectingRod : Kind == TEXT("bogie") ? EWbRailPart::Bogie : Kind == TEXT("rotor") ? EWbRailPart::Rotor
 				: Kind == TEXT("pantograph") ? EWbRailPart::Pantograph : Kind == TEXT("pantograph_upper") ? EWbRailPart::PantographUpper : Kind == TEXT("pantograph_head") ? EWbRailPart::PantographHead
-				: EWbRailPart::Other;
+				: Kind == TEXT("cargo") ? EWbRailPart::Cargo : EWbRailPart::Other;
 			Def.At = ReadVecField(P, TEXT("at"));
 			double Number = 0.0;
 			if (P->TryGetNumberField(TEXT("radius"), Number)) { Def.Radius = Number; }

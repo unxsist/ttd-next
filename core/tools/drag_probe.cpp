@@ -35,7 +35,8 @@ int main(int argc, char** argv) {
     int max_len = 400;
     int show = 5;
     bool stay = false;
-    bool kinks = false; // the game asks for the widest big curves (curve_radius_m 0); --kinks keeps 45 degree kinks
+    bool kinks = false;
+    bool route = false; // tool::route_track instead of drag_track // the game asks for the widest big curves (curve_radius_m 0); --kinks keeps 45 degree kinks
     for (int i = 1; i < argc; ++i) {
         const bool more = i + 1 < argc;
         if (std::strcmp(argv[i], "--content") == 0 && more) content_dir = argv[++i];
@@ -48,6 +49,7 @@ int main(int argc, char** argv) {
         else if (std::strcmp(argv[i], "--show") == 0 && more) show = std::atoi(argv[++i]);
         else if (std::strcmp(argv[i], "--stay") == 0) stay = true;
         else if (std::strcmp(argv[i], "--kinks") == 0) kinks = true;
+        else if (std::strcmp(argv[i], "--route") == 0) route = true;
     }
     std::string err;
     const ContentPtr content = load_content_dir(content_dir.c_str(), &err);
@@ -78,7 +80,8 @@ int main(int argc, char** argv) {
     const Map& m = w.map;
     Rng rng;
     rng.seed(seed);
-    int empty = 0, ok = 0, bad = 0;
+    int empty = 0, ok = 0, bad = 0, short_of = 0;
+    i64 bends = 0, pieces = 0;
     std::map<std::string, int> first_codes;
     std::map<std::string, int> all_codes;
     std::vector<double> t_drag, t_plan;
@@ -105,7 +108,9 @@ int main(int argc, char** argv) {
         if (stay) opt.profile = tool::Profile::StayLevel;
         opt.curve_radius_m = kinks ? -1 : 0;
         auto t0 = std::chrono::steady_clock::now();
-        const Command c = tool::drag_track(m, *content, a, b, opt);
+        tool::Node got = b;
+        const Command c = route ? tool::route_track(m, *content, a, b, opt, &got) : tool::drag_track(m, *content, a, b, opt, &got);
+        if (got.hx != b.hx || got.hy != b.hy) ++short_of;
         t_drag.push_back(ms_since(t0));
         std::vector<TrackItem> items;
         track_items_of(c, items);
@@ -118,6 +123,14 @@ int main(int argc, char** argv) {
             }
             continue;
         }
+        // Bends: changes of heading along the route (a diagonal run alternates two pieces: no bend).
+        for (std::size_t i = 2; i < items.size(); ++i) {
+            const bool s0 = piece_is_straight(static_cast<Piece>(items[i].piece));
+            const bool s1 = piece_is_straight(static_cast<Piece>(items[i - 1].piece));
+            const bool s2 = piece_is_straight(static_cast<Piece>(items[i - 2].piece));
+            if (s0 != s1 || (s0 && items[i].piece != items[i - 1].piece) || (!s0 && !s1 && !s2 && items[i].piece != items[i - 2].piece)) ++bends;
+        }
+        pieces += static_cast<i64>(items.size());
         t0 = std::chrono::steady_clock::now();
         const Plan p = w.plan(c);
         t_plan.push_back(ms_since(t0));
@@ -162,6 +175,7 @@ int main(int argc, char** argv) {
     std::sort(t_plan.begin(), t_plan.end());
     const auto pct = [](const std::vector<double>& v, double q) { return v.empty() ? 0.0 : v[std::min(v.size() - 1, static_cast<std::size_t>(q * static_cast<double>(v.size())))]; };
     std::printf("\n%d drags of %d to %d tiles on %s: %d buildable, %d with problems, %d empty\n", drags, min_len, max_len, m.name.c_str(), ok, bad, empty);
+    std::printf("ended short of the pointer: %d; %.2f bends a route, %.0f pieces a route\n", short_of, static_cast<double>(bends) / drags, static_cast<double>(pieces) / drags);
     std::printf("bridge tiles %lld, tunnel tiles %lld, tiles with >1 m cut %lld, >1 m fill %lld\n", static_cast<long long>(bridges), static_cast<long long>(tunnels),
                 static_cast<long long>(cut_tiles), static_cast<long long>(fill_tiles));
     std::printf("first problem:\n");

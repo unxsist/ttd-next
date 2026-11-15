@@ -25,6 +25,8 @@ ps_() { local enc; enc=$(printf '%s' "\$ProgressPreference='SilentlyContinue'; $
 remote="C:/ttd/captures-perf/$label"; rwin="${remote//\//\\}"; gwin="${game//\//\\}"
 out="art/out/perf/$label"; rm -rf "$out"; mkdir -p "$out/csv"
 saves='C:\ttd\perf\saves'
+# <year> may name a folder of older saves: v1/1965 is C:\ttd\perf\saves\v1\busy_1965 (the "before" of a comparison)
+if [[ "$year" == */* ]]; then saves="$saves\\${year%/*}"; year="${year#*/}"; fi
 targets=$(ssh_ "type $saves\\busy_$year.json") || { echo "no targets for $year: make the saves (tools/perf/saves/make.sh)"; exit 1; }
 echo "$targets" > "$out/targets.json"
 read -r cx cy tid <<< "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); print(t["city"][0], t["city"][1], t.get("train_id",0))' "$out/targets.json")"
@@ -38,9 +40,9 @@ script="$out/script.txt"
   if [[ $plane == 1 ]]; then
     view c_plane; echo "wait 300"; view c_plane2
   else
-    view c_default
-    echo "cam set $cx $cy 30 40 300"; echo "wait 600"; view c_close
-    echo "console wb.Set cam.dist.max 20000"; echo "cam set $half $half 45 60 20000"; echo "wait 900"; view c_out
+    echo "jshot s_default"; view c_default
+    echo "cam set $cx $cy 30 40 300"; echo "wait 600"; echo "jshot s_close"; view c_close
+    echo "console wb.Set cam.dist.max 20000"; echo "cam set $half $half 45 60 20000"; echo "wait 900"; echo "jshot s_out"; view c_out
     echo "cam set $cx $cy 30 42 760"; echo "wait 600"; echo "speed 3"; echo "wait 300"; view c_fast; echo "speed 1"
     [[ "$tid" != "0" ]] && { echo "cam follow t$tid"; echo "wait 600"; view c_train; echo "cam follow off"; }
   fi
@@ -61,7 +63,7 @@ ps_ "Get-Process blender,UnrealEditor*,Waybill* -ErrorAction SilentlyContinue | 
 ps_ "New-Item -ItemType Directory -Force '$rwin' | Out-Null; Remove-Item -Recurse -Force '$rwin\\*' -ErrorAction SilentlyContinue; Remove-Item -Recurse -Force '$gwin\\Windows\\Waybill\\Saved\\Profiling\\CSV' -ErrorAction SilentlyContinue; exit 0" >/dev/null
 scp -q "$script" "buildpc:$remote/script.txt"; scp -q tools/mem/mem_watch.ps1 "buildpc:$remote/" 2>/dev/null
 exe=$(ps_ "(Get-ChildItem '$gwin\\Windows\\Waybill\\Binaries\\Win64' -Filter 'Waybill*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName" | tr -d '\r' | tail -1)
-echo "game: $exe"
+echo "game: $exe ($(ps_ "(Get-Item '$exe').LastWriteTime.ToString('yyyy-MM-dd HH:mm')" | tr -d '\r' | tail -1))"
 ( ssh_ "powershell -NoProfile -ExecutionPolicy Bypass -File $rwin\\mem_watch.ps1 -Seconds 1500 -Match $(basename "$game") -Out $rwin\\mem.csv" >/dev/null 2>&1 & )
 rx=${res%x*}; ry=${res#*x}
 ps_ "\$a = @('-RenderOffscreen', '-resx=$rx', '-resy=$ry', '-windowed', '-unattended', '-nosplash', '-nosound', '-log', '-abslog=$rwin\\Waybill.log', '-wbout=$rwin', '-wbuiscript=$rwin\\script.txt', '-csvGpuStats', '-dpcvars=r.GPUStatsEnabled=1,r.GPUCsvStatsEnabled=1') + ('$args'.Trim() -split ' ')
@@ -73,5 +75,6 @@ ps_ "\$a = @('-RenderOffscreen', '-resx=$rx', '-resy=$ry', '-windowed', '-unatte
 scp -q "buildpc:$remote/ui/perf.json" "buildpc:$remote/mem.csv" "$out/" 2>/dev/null
 scp -q "buildpc:$remote/Waybill.log" "$out/" 2>/dev/null
 scp -q "buildpc:$remote/csv/*.csv" "$out/csv/" 2>/dev/null
+scp -q "buildpc:$remote/ui/*.jpg" "$out/" 2>/dev/null
 [[ $trace == 1 ]] && echo "trace on the build PC: $rwin\\trace.utrace (tools/mem/hitches.sh to list the long frames)"
 python3 tools/perf/cpu/report.py "$out" | tee "$out/report.txt"

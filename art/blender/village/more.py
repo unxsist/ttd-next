@@ -22,20 +22,31 @@ PRODUCE = {"apple": mats.srgb("#B8342A"), "pear": mats.srgb("#A8B03A"), "cabbage
 
 # ---------------------------------------------------------------- small shared pieces
 
-def awning(g, x0, x1, y_wall, z_top, rng, colours, out=1.25, drop=0.55, stays=True):
-    """A striped canvas blind over a shop front: stripes as separate strips, a scalloped valance, iron stays."""
+def awning(g, x0, x1, y_wall, z_top, rng, colours, out=1.25, drop=0.55, stays=True, plain=False):
+    """A canvas blind over a shop front: stripes as separate strips (the coloured one the broader, so it reads as colour from
+    above in strong sun) or plain coloured canvas, a scalloped valance, iron stays."""
     a, b = colours
+    if plain:
+        b = a
     n = max(4, int(round((x1 - x0) / 0.24)))
+    if n % 2:
+        n += 1
     y1, z1 = y_wall - out, z_top - drop
+    # stripe edges: coloured 0.3 m, cream 0.18 m
+    ws = [0.3 if i % 2 == 0 else 0.18 for i in range(n)]
+    tot = sum(ws)
+    edges = [x0]
+    for w_ in ws:
+        edges.append(edges[-1] + (x1 - x0) * w_ / tot)
     for i in range(n):
-        xa, xb = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        xa, xb = edges[i], edges[i + 1]
         c = vg.tint(a if i % 2 == 0 else b, rng, 0.03, 0.01)
         sag = 0.035
         ym, zm = (y_wall + y1) / 2, (z_top + z1) / 2 - sag
         v = [(xa, y_wall, z_top), (xb, y_wall, z_top), (xa, ym, zm), (xb, ym, zm), (xa, y1, z1), (xb, y1, z1), (xa, y1 - 0.005, z1 - 0.16), (xb, y1 - 0.005, z1 - 0.16),
              ((xa + xb) / 2, y1 - 0.005, z1 - 0.23)]
         f = [(0, 2, 3, 1), (2, 4, 5, 3), (4, 6, 7, 5), (6, 8, 7)]
-        with g.paint("canvas" if i % 2 == 0 else None, base=a):      # the coloured stripes repaint per instance; the cream ones stay
+        with g.paint("canvas" if (i % 2 == 0 or plain) else None, base=a):      # the coloured stripes repaint per instance; the cream ones stay
             g.add(v, f, "m_matte", c)
             g.add([(p[0], p[1] + 0.008, p[2] - 0.008) for p in v], [tuple(reversed(q)) for q in f], "nosnow_under", tuple(q * 0.7 for q in c))
     g.beam((x0 - 0.03, y1, z1), (x1 + 0.03, y1, z1), 0.03, 0.03, "m_iron", mats.IRON, up=Z)

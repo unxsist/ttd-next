@@ -26,9 +26,10 @@ ATLASES = {
     "signs_2045": [("fascia", "fascias_2045", 5, (1010, 126)), ("poster", "posters_2045", 6, (400, 200))],
     # what is seen behind and in front of shops: window displays (lit, no glass), market crates from above, painted works names
     "display_1890": [("window", "windows_1890", 8, (498, 332)), ("crate", "market_crates", 16, (248, 165)),
-                     ("lettering", "industrial_lettering", 4, (1010, 126)), ("pubsign", "pub_signs", 8, (180, 240))],
+                     ("lettering", "industrial_lettering", 4, (1010, 126)), ("lettering", "industrial_lettering_b", 4, (1010, 126)),
+                     ("pubsign", "pub_signs", 8, (180, 240))],
 }
-VERSION = 6
+VERSION = 7
 
 _META = {}
 

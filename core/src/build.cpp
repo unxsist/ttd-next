@@ -484,7 +484,7 @@ void describe_relaid(Plan& plan, std::size_t first) {
     PlanPart p;
     p.kind = PartKind::Relaid;
     p.first_item = static_cast<i32>(first);
-    for (std::size_t i = first; i < plan.items.size(); ++i) {
+    for (std::size_t i = first; i < plan.items.size() && plan.items[i].what == PlanWhat::Track; ++i) {
         const PlanItem& it = plan.items[i];
         p.last_item = static_cast<i32>(i);
         p.tiles += 1;
@@ -495,6 +495,22 @@ void describe_relaid(Plan& plan, std::size_t first) {
     }
     p.length_m = (p.length_m + 500) / 1000;
     plan.parts.push_back(p);
+}
+
+// The town's buildings a line buys and clears (PlanWhat::Building items): one part.
+void describe_bought(Plan& plan) {
+    PlanPart p;
+    p.kind = PartKind::Cleared;
+    p.first_item = -1;
+    for (std::size_t i = 0; i < plan.items.size(); ++i) {
+        const PlanItem& it = plan.items[i];
+        if (it.what != PlanWhat::Building) continue;
+        if (p.first_item < 0) p.first_item = static_cast<i32>(i);
+        p.last_item = static_cast<i32>(i);
+        p.tiles += 1; // buildings
+        p.cost += it.cost;
+    }
+    if (p.first_item >= 0) plan.parts.push_back(p);
 }
 
 // `chain`: how many of the plan's items, from the first, make the line (the rest relay track that is there).
@@ -1071,9 +1087,51 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vecto
     }
 }
 
-void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
+void building_rect(const ObjectType& ot, const MapObject& o, i32& x0, i32& y0, i32& x1, i32& y1);
+u32 town_building_at(const World& w, i32 x, i32 y);
+
+// May a town's building be bought and cleared for the company's track or station? Houses, shops and
+// the like; never a building the town keeps, an industry's, a survivor or a works.
+bool buyable_building(const ObjectType& bt) { return !bt.keep && bt.plot != kPlotIndustry && bt.category == ObjCategory::Building && bt.per_people == 0; }
+
+// LayTrack with a[4] bit 0 (docs/mechanics/19 4.6c): the town's buildings standing on its surface
+// pieces' tiles are bought and cleared first, priced as for an elevated station's plaza.
+void plan_buy_buildings(const World& w, const std::vector<TrackItem>& items, Plan& plan, Overlay& ov, std::vector<u32>& bought, std::vector<PlanItem>& gone) {
+    const Map& m = w.map;
+    for (const TrackItem& in : items) {
+        if (in.layer != kLayerSurface || !m.has_tile(in.x, in.y)) continue;
+        if ((ov.get(m.tile_index(in.x, in.y)).flags & (kTileBlocked | kTilePylon)) != kTileBlocked) continue;
+        const u32 b = town_building_at(w, in.x, in.y);
+        const MapObject* bo = b != kNoId ? m.objects.get(b) : nullptr;
+        if (bo == nullptr || !buyable_building(w.content->objects[bo->type]) || std::find(bought.begin(), bought.end(), b) != bought.end()) continue;
+        const ObjectType& bt = w.content->objects[bo->type];
+        i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        building_rect(bt, *bo, x0, y0, x1, y1);
+        for (i32 fy = y0; fy <= y1; ++fy)
+            for (i32 fx = x0; fx <= x1; ++fx)
+                if (m.has_tile(fx, fy)) {
+                    Tile& ft = ov.edit(m.tile_index(fx, fy));
+                    ft.flags = static_cast<u8>(ft.flags & ~kTileBlocked);
+                }
+        const i64 price = kPriceClearPerson * bt.population + kPriceClearTile * (x1 - x0 + 1) * (y1 - y0 + 1);
+        PlanItem it;
+        it.action = PlanAction::Remove;
+        it.what = PlanWhat::Building;
+        it.x = x0;
+        it.y = y0;
+        it.cost = static_cast<i32>(price);
+        gone.push_back(it);
+        plan.cost += price;
+        plan.cost_track += price;
+        bought.push_back(b);
+    }
+}
+
+void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov, std::vector<u32>* bought = nullptr) {
     std::vector<TrackItem> items;
     track_items_of(c, items);
+    std::vector<PlanItem> gone;
+    if ((c.a[4] & 1) != 0 && bought != nullptr) plan_buy_buildings(w, items, plan, ov, *bought, gone);
     std::vector<TrackCurve> curves;
     track_curves_of(c, curves);
     if ((items.empty() && curves.empty()) || items.size() > 4096 || curves.size() > 64) {
@@ -1160,6 +1218,7 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         std::sort(keys.begin(), keys.end());
         check_guide(w, ov, plan, keys);
     }
+    plan.items.insert(plan.items.end(), gone.begin(), gone.end()); // the buildings bought, after the line's own items
 }
 
 // ---- LiftTrack ---------------------------------------------------------------
@@ -2192,7 +2251,8 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     Overlay ov{w.map, {}};
     switch (c.type) {
     case CmdType::LayTrack: {
-        plan_lay_track(w, c, plan, ov);
+        std::vector<u32> bought;
+        plan_lay_track(w, c, plan, ov, &bought);
         finish_money(w, c, plan);
         {
             std::vector<TrackItem> its;
@@ -2202,10 +2262,21 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             else
                 while (chain < its.size() && !its[chain].relay) ++chain;
             describe_line(w, plan, c.a[1] > 0 ? c.a[1] - 1 : -1, c.a[2], chain);
+            describe_bought(plan);
         }
         if (exec && plan.ok()) {
             UndoRecord rec;
             apply_overlay(w, ov, true, &rec);
+            for (const u32 b : bought) { // the town's buildings bought for it (an undo puts them back in their town)
+                const MapObject* o = w.map.objects.get(b);
+                if (o == nullptr) continue;
+                UndoObject u;
+                u.id = b;
+                u.object = *o;
+                rec.objects.push_back(u);
+                town_drop_object(w, b);
+                w.map.objects.destroy(b);
+            }
             book_construction(w, c.company, plan.cost);
             keep_undo(w, rec, c, plan.cost);
         }
@@ -2560,7 +2631,9 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     case CmdType::RoadVehicleSetLine:
     case CmdType::RoadVehicleToDepot:
     case CmdType::SetRoadCurve:
-    case CmdType::RemoveRoadBridge: road_command(w, c, exec, plan); break;
+    case CmdType::RemoveRoadBridge:
+    case CmdType::PlanMotorway:
+    case CmdType::BuildInterchange: road_command(w, c, exec, plan); break;
     case CmdType::SetRules: {
         if (c.a[0] < 0 || c.a[0] > 1) {
             problem(plan, Err::BadArgument, -1, -1, -1);

@@ -60,8 +60,8 @@ SLOTS = {
     "m_roof_slate_plain": dict(tex="slate", tile=1.0, rough=(0.78, -0.08, 0.04), flat=srgb("#545A64"), normal=0.35, mean="#545A64", sat=1.0),
     "m_timber": dict(tex="timber", world="timber_dark", tile=1.0, rough=(0.85, -0.06, 0.03), flat=srgb("#554F49"), normal=0.5),          # tarred and dark oak
     "m_timber_bare": dict(tex="timber", world="timber_weathered", tile=1.0, rough=(0.9, -0.06, 0.03), flat=srgb("#827B70"), normal=0.5),   # bare grey wood
-    "m_cobble": dict(tex="cobble", world="cobblestone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#736B60"), normal=1.4),
-    "m_paving": dict(tex="cobble", world="paving_flagstone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#7D7364"), normal=1.0),
+    "m_cobble": dict(tex="cobble", world="cobblestone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#8C8374"), normal=1.4, mean="#8C8374", sat=1.0),   # warm grey setts, not near black
+    "m_paving": dict(tex="cobble", world="paving_flagstone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#A39A88"), normal=1.0, mean="#A39A88", sat=1.0),   # pale buff flags
     "m_paint": dict(tex=None, tile=1.0, rough=0.5, flat=(1, 1, 1)),               # painted joinery only (peels to grey wood in the engine); colour from the tint
     "m_iron": dict(tex=None, tile=1.0, rough=0.55, flat=(1, 1, 1)),               # painted cast and wrought iron: gutters, pipes, railings, hinges, hoops
     "m_brass": dict(tex=None, tile=1.0, rough=0.38, flat=(1, 1, 1), metal=1.0),   # door furniture, bells, gilding

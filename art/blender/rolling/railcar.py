@@ -72,14 +72,14 @@ def stations():
     out = []
     n = 26
     for k in range(n + 1):
-        f = (k / n) ** 0.8
+        f = 0.975 * (k / n) ** 0.8           # the last loop stays 7 cm behind the tip, which closes the nose
         out.append((-L / 2 + NOSE * (1 - f), f))
     edges = [v for w_ in WINDOWS for v in w_] + [v + d for dd in DOORS for v in dd for d in (-0.004, 0.004)]
     mid = sorted(set(round(v, 4) for v in E.fill([-L / 2 + NOSE, L / 2 - NOSE] + edges, 0.30) if -L / 2 + NOSE < v < L / 2 - NOSE))
     out = sorted(out, key=lambda q: q[0])
     out += [(y, 0.0) for y in mid]
     for k in range(n, -1, -1):
-        f = (k / n) ** 0.8
+        f = 0.975 * (k / n) ** 0.8
         out.append((L / 2 - NOSE * (1 - f), f))
     seen, res = set(), []
     for y, f in sorted(out, key=lambda q: q[0]):
@@ -98,7 +98,7 @@ def body():
         if f <= 1e-6:
             x, z = SEC.at(ROWS_S)
         else:
-            x, z = nose_section(min(f, 0.985))
+            x, z = nose_section(f)
         loops.append((y, np.asarray(x), np.asarray(z)))
 
     def zrow(r):
@@ -127,10 +127,11 @@ def body():
                     return GW
         return HIGH if z0 >= Z_BAND0 - 1e-6 else LOW
 
-    tip_f = (0.0, -L / 2 + 0.01, nose_section(0.985)[1].mean())
-    tip_r = (0.0, L / 2 - 0.01, tip_f[2])
+    xt, zt_ = nose_section(0.975)
+    tip_f = (0.0, -L / 2, float(np.mean(zt_)))
+    tip_r = (0.0, L / 2, tip_f[2])
     sk = E.loft(loops, slot, name="body", part="body", tip_front=tip_f, tip_rear=tip_r, floor_slot=NB, sharp=38.0)
-    E.line_skin(sk, 0.04, floor_z=Z_SKIRT + 0.1, keep=lambda q: abs(q.y) < L / 2 - NOSE * 0.25)
+    E.line_skin(sk, 0.04, floor_z=Z_SKIRT + 0.1, keep=lambda q: abs(q.y) < L / 2 - NOSE * 0.25, recess=0.03)
     o.append(sk)
     # a polished line along the waist and under the windows, the length of the car
     for zz in (Z_BAND0 - 0.01, 1.30):
@@ -153,15 +154,23 @@ def body():
     o.append(rs.box(-1.0, 1.0, -3.2, 2.6, 0.62, 1.12, NB, 0.04, "engine", "underframe"))
     o.append(rs.box(-1.15, 1.15, -L / 2 + NOSE - 0.3, L / 2 - NOSE + 0.3, 1.10, 1.18, NB, 0.0, "underfloor", "underframe"))
     # lamps in each nose: head lamps and a tail lamp at both ends (the engine lights them by direction)
+    def on_nose(xq, zq):
+        """y (as the front nose's offset from -L/2) where the nose's skin passes through (xq, zq): the station whose section
+        is just wide enough there."""
+        for f in np.linspace(0.0, 0.975, 120):
+            x, z = nose_section(f) if f > 0 else SEC.at(ROWS_S)
+            x, z = np.asarray(x), np.asarray(z)
+            # the half width at height zq on the wall side (rows below the crown, z rising)
+            k = int(np.argmax(z))
+            if not (z[0] <= zq <= z[k]):
+                return NOSE * (1 - f)
+            if float(np.interp(zq, z[:k + 1], x[:k + 1])) < abs(xq):
+                return NOSE * (1 - f)
+        return 0.0
     for sg in (-1, 1):
-        f = 0.80
-        x, z = nose_section(f)
-        yl = sg * (L / 2 - NOSE * (1 - f ** 1.25)) - sg * 0.02
-        zl = 1.05
-        xl = float(np.interp(zl, z[np.argsort(z)], x[np.argsort(z)])) * 0.55
-        for sx in (-1, 1):
-            o += E.lamp((sx * xl, yl, zl), 0.07, sg, "emit_head", NB, "lamp", 0.06)
-        o += E.lamp((0.0, yl + sg * 0.02, zl + 0.30), 0.05, sg, "emit_tail", NB, "lamp", 0.05)
+        for (xq, zq, slot_, r_) in ((0.62, 1.30, "emit_head", 0.07), (-0.62, 1.30, "emit_head", 0.07), (0.0, 1.62, "emit_tail", 0.05)):
+            d = on_nose(xq, zq)
+            o += E.lamp((xq, sg * (L / 2 - d) - sg * 0.005, zq), r_, sg, slot_, NB, "lamp", 0.05)
     # the crest on each side, on the lower panel at the middle (Vale & Northern)
     m = LV.crop_mask(LV.mask("vnr_marks", cols=170), 0.0, 0.64)
     o += LV.side_decal(m, ["red", "blue", "white"], 0.0, -0.30, 0.30, 1.32, 1.88, {"red": "m_paint_crest_red", "blue": "m_paint_crest_blue", "white": HIGH}, off=0.003,

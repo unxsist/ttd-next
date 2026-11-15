@@ -2,13 +2,19 @@
 // towns and a lorry line bay to bay, built with the player's own commands, run for a while and
 // saved. The engine loads the save to judge road vehicles in motion.
 //   wb_road_scene <map.wbmap> <content dir> <out.wbsave> [seconds]
+//   wb_road_scene --stress <content dir> [vehicles 3000] [seconds 120] [year 1990] [size 4096] [seed 3]
+//     the region generator's map with bus lines in and between its towns and that many vehicles on them: the cost
+//     of a tick (docs/core/api.md 24; the performance gate)
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
 
+#include <chrono>
+
 #include "wb/api.h"
+#include "wb/region.h"
 #include "wb/road.h"
 #include "wb/text.h"
 
@@ -146,7 +152,138 @@ bool joined(const World& w, u32 a, u32 b, std::vector<u8>* out = nullptr) {
 
 } // namespace
 
+int stress(int argc, char** argv) {
+    const std::string content_dir = argc > 2 ? argv[2] : "content";
+    const int want = argc > 3 ? std::atoi(argv[3]) : 3000;
+    const int seconds = argc > 4 ? std::atoi(argv[4]) : 120;
+    RegionParams rp;
+    rp.year = argc > 5 ? std::atoi(argv[5]) : 1990;
+    rp.size = argc > 6 ? std::atoi(argv[6]) : 4096;
+    rp.seed = argc > 7 ? static_cast<u64>(std::atoll(argv[7])) : 3;
+    std::string err;
+    ContentPtr content = load_content_dir(content_dir.c_str(), &err);
+    if (content == nullptr) {
+        std::printf("content: %s\n", err.c_str());
+        return 1;
+    }
+    static World world;
+    g_w = &world;
+    const auto t0 = std::chrono::steady_clock::now();
+    if (!generate_region(rp, content, world, nullptr, &err)) {
+        std::printf("region: %s\n", err.c_str());
+        return 1;
+    }
+    World& w = world;
+    std::printf("region %d in %d made in %.1f s: %u towns, %zu road bridges, %zu road curves, %zu motorway plans\n", rp.size, rp.year,
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(), w.towns.live_count(), w.map.road_bridges.size(), w.map.road_curves.size(),
+                w.motorway_plans.size());
+    w.companies[0].active = true;
+    w.companies[0].unlimited = true;
+    // Towns by size; in each, two stops and a depot; a town line, and a line to the next town within 6 km.
+    std::vector<const Town*> towns;
+    for (u32 i = 0; i < w.towns.slot_count(); ++i)
+        if (w.towns.alive_at(i)) towns.push_back(&w.towns.at(i));
+    std::sort(towns.begin(), towns.end(), [](const Town* a, const Town* b) { return a->population != b->population ? a->population > b->population : a->cx < b->cx; });
+    struct Served {
+        i32 x, y;
+        u32 a, b, depot;
+    };
+    std::vector<Served> served;
+    std::vector<u32> avoid;
+    std::vector<std::pair<u32, u32>> lines; // line, depot
+    for (const Town* t : towns) {
+        if (served.size() >= 120) break;
+        i32 ax = 0, ay = 0, bx = 0, by = 0, dx = 0, dy = 0;
+        int drot = 0;
+        if (!find_stop_tile(w, t->cx, t->cy, 1, 6, ax, ay, avoid)) continue;
+        avoid.push_back(w.map.tile_index(ax, ay));
+        if (!find_stop_tile(w, t->cx, t->cy, 4, 14, bx, by, avoid)) continue;
+        avoid.push_back(w.map.tile_index(bx, by));
+        Served s{t->cx, t->cy, kNoId, kNoId, kNoId};
+        if (!ok(cmd::build_road_stop(ax, ay, kPartBusStop, 0, -2), "stop", &s.a) || !ok(cmd::build_road_stop(bx, by, kPartBusStop, 0, -2), "stop", &s.b)) continue;
+        if (!find_off_road(w, t->cx, t->cy, 12, dx, dy, drot) || !ok(cmd::build_road_depot(dx, dy, drot), "depot", &s.depot)) continue;
+        const u32 l = line_of({s.a, s.b}, "passengers", t->name.c_str());
+        if (l != kNoId) lines.push_back({l, s.depot});
+        served.push_back(s);
+    }
+    for (std::size_t i = 0; i < served.size(); ++i) {
+        std::size_t best = served.size();
+        i32 bd = 0;
+        for (std::size_t j = 0; j < served.size(); ++j) {
+            if (j == i) continue;
+            const i32 d = std::abs(served[i].x - served[j].x) + std::abs(served[i].y - served[j].y);
+            if (d < 750 && (best == served.size() || d < bd)) best = j, bd = d;
+        }
+        if (best == served.size()) continue;
+        const u32 l = line_of({served[i].a, served[best].a}, "passengers", "between towns");
+        if (l != kNoId) lines.push_back({l, served[i].depot});
+    }
+    // More doors: a depot of its own for each line, near its town (vehicles come out one at a time a door).
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const Served& s = served[i % served.size()];
+        i32 dx = 0, dy = 0;
+        int drot = 0;
+        u32 d = kNoId;
+        if (find_off_road(w, s.x + static_cast<i32>(i % 7) - 3, s.y + static_cast<i32>(i % 5) - 2, 16, dx, dy, drot) && ok(cmd::build_road_depot(dx, dy, drot), "depot", &d))
+            lines[i].second = d;
+    }
+    if (lines.empty()) {
+        std::printf("no lines\n");
+        return 1;
+    }
+    for (int k = 0; k < want; ++k) {
+        const auto& ld = lines[static_cast<std::size_t>(k) % lines.size()];
+        const CmdResult r = w.execute(cmd::buy_road_vehicle(ld.first, ld.second));
+        (void)r;
+    }
+    std::printf("%zu towns served, %zu lines, %u road vehicles bought\n", served.size(), lines.size(), w.road_vehicles.live_count());
+    // Run: the cost of each tick.
+    std::vector<double> ms;
+    const int ticks = seconds * static_cast<int>(kTicksPerSecond);
+    u64 s0 = 0, st0 = 0, f0 = 0, n0 = 0, c0 = 0;
+    for (int t = 0; t < ticks; ++t) {
+        const auto a = std::chrono::steady_clock::now();
+        w.step();
+        w.events.clear();
+        ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count());
+        if (ms.back() > 50 || (t + 1) % (30 * 30) == 0) {
+            u32 on = 0, queued = 0, noroute = 0;
+            for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+                if (w.road_vehicles.alive_at(i)) {
+                    const RoadVehicle& v = w.road_vehicles.at(i);
+                    on += v.state != RoadState::InDepot ? 1u : 0u;
+                    queued += v.state == RoadState::Queued ? 1u : 0u;
+                    noroute += v.reason == WaitReason::NoRoute ? 1u : 0u;
+                }
+            std::printf("  t %d: %.1f ms; %u on the road, %u queued, %u no route; searches %llu (states %llu, failed %llu), networks made %llu, road changes %llu since\n", t,
+                        ms.back(), on, queued, noroute, static_cast<unsigned long long>(w.road_cache.searches - s0), static_cast<unsigned long long>(w.road_cache.states - st0),
+                        static_cast<unsigned long long>(w.road_cache.failed - f0), static_cast<unsigned long long>(w.road_cache.nets_built - n0),
+                        static_cast<unsigned long long>(w.road_cache.road_changes - c0));
+            n0 = w.road_cache.nets_built;
+            c0 = w.road_cache.road_changes;
+            s0 = w.road_cache.searches;
+            st0 = w.road_cache.states;
+            f0 = w.road_cache.failed;
+        }
+    }
+    u32 on_road = 0;
+    std::size_t steps = 0;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+        if (w.road_vehicles.alive_at(i)) {
+            on_road += w.road_vehicles.at(i).state != RoadState::InDepot ? 1u : 0u;
+            steps += w.road_vehicles.at(i).path.size();
+        }
+    std::vector<double> late(ms.begin() + static_cast<std::ptrdiff_t>(ms.size() / 2), ms.end()); // the second half: most are out
+    std::sort(late.begin(), late.end());
+    double sum = 0;
+    for (const double x : late) sum += x;
+    std::printf("ticks %d: %u on the road at the end, %zu path steps held (%.1f MB); second half: mean %.3f ms, p50 %.3f, p99 %.3f, max %.3f\n", ticks, on_road, steps,
+                static_cast<double>(steps * sizeof(RoadStep)) / 1e6, sum / static_cast<double>(late.size()), late[late.size() / 2], late[late.size() * 99 / 100], late.back());
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--stress") return stress(argc, argv);
     if (argc < 4) {
         std::printf("usage: wb_road_scene <map.wbmap> <content dir> <out.wbsave> [seconds]\n");
         return 1;

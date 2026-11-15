@@ -32,11 +32,14 @@ import standards as S  # noqa: E402
 import stage  # noqa: E402
 import surf  # noqa: E402
 import roadveh as R  # noqa: E402
+import rv_lorry  # noqa: E402,F401  (registers the second paint slots and the load materials before rs.init)
+import rv_car  # noqa: E402,F401  (lamp, lens and plate materials)
 
 CAT = "roadveh"
 # what I would have the shared recipe do with a road vehicle's slots (it has no rules for them yet: m_car_paint falls to
 # "matte", which streaks and greens it like a wall): painted vehicle metal, cleaned now and then, like the engines' paint
-CLASSES = {"m_car_paint": "road_paint", "m_bus_paint": "road_paint", "m_lorry_paint": "road_paint", "m_bus_relief": "road_paint", "m_wheel_paint": "road_wheel",
+CLASSES = {"m_car_paint": "road_paint", "m_bus_paint": "road_paint", "m_lorry_paint": "road_paint", "m_car_paint2": "road_paint", "m_bus_paint2": "road_paint",
+           "m_lorry_paint2": "road_paint", "m_alu": "steel_run", "m_bus_relief": "road_paint", "m_wheel_paint": "road_wheel",
            "m_chrome": "steel_run", "m_car_trim": "underframe"}
 GZ = 0.0
 _cache = {}
@@ -551,7 +554,8 @@ def main():
             objs = couple(vid, 1.8, yy, 0.0, tint, 51 + k, c[5] if len(c) > 5 else None) if vid.startswith(("lorry_", "tram_")) else place(vid, 1.8, yy, 0.0, tint, 51 + k)[0]
             L = sidecar(vid)["length"] + (sidecar(c[5])["length"] - 2.0 if len(c) > 5 else 0.0)
             for nm, az, dist, el in (("close", 214.0, 6.5 + 1.0 * L, 16.0), ("side", 262.0, 5.5 + 0.9 * L, 9.0)):
-                wb.gamecam(objs, wb.out("roadveh", f"{key}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
+                wb.gamecam(objs, wb.out("roadveh", f"{key}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + ((sidecar(c[5] if len(c) > 5 else sidecar(vid)["trailer"])["length"] / 2.0 - 1.0) if (len(c) > 5 or sidecar(vid).get("trailer")) else 0.0),
+                                   0.8 if "bus" not in vid else 1.9),
                            ground=False, figure=False, samples=samples, res=res, look=stage.LOOK, ground_z=0.0, **sun)
             drop(objs)
     print("ROADVEH_STAGE done")

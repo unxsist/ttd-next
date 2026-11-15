@@ -51,10 +51,12 @@ BAYS = {
     "G": {"len": 2 * BAY, "lights": [(0.32, 0.82, Z_W0, Z_W1), (2.07, 2.43, Z_W0 + 0.14, Z_W1), (2.67, 3.03, Z_W0 + 0.14, Z_W1)], "doors": [(0.25, 0.89), (1.95, 2.55), (2.55, 3.15)], "droplights": [0],
           "ducket": (1.12, 1.62), "seats": False},
 }
-LAYOUTS = {"coach_a": ["C"] * 6, "coach_brake_a": ["C"] * 4 + ["G"]}
+BAYS["S"] = {"len": BAY, "lights": [(0.22, 1.73, Z_W0, Z_W1)], "doors": [], "droplights": [], "seats": True}      # an open saloon bay: one big window
+LAYOUTS = {"coach_a": ["C"] * 6, "coach_brake_a": ["C"] * 4 + ["G"], "coach_saloon_1905_a": ["C", "S", "S", "S", "S", "C"]}
+LIVERIES = {"coach_saloon_1905_a": ("m_paint_teak", "m_paint_teak")}      # the saloon: varnished teak all over, lined in gilt
 FOUR = None          # coach_4w.py: the axle y of a four-wheel carriage (W-irons on the solebars instead of bogies)
 EARLY = False        # coach_4w.py: an 1850s carriage: no gas lighting, no truss, no continuous brake, no batteries
-AGE = {"coach_a": 0.42, "coach_brake_a": 0.5}      # suggested weathering ages: in daily service, washed now and then
+AGE = {"coach_a": 0.42, "coach_brake_a": 0.5, "coach_saloon_1905_a": 0.35}      # suggested weathering ages: in daily service, washed now and then
 MARKED = {}
 
 
@@ -469,6 +471,8 @@ def main():
         if only and variant != only:
             continue
         rs.init()
+        global C, CR
+        C, CR = LIVERIES.get(variant, ("m_paint_claret", "m_paint_cream"))
         body_objs, anchors = body(variant)
         meshes, entries = build_parts()
         rep = None

@@ -108,7 +108,7 @@ void Gen::lay_out_land() {
 
 // Every tile's distance to the shore (to the sea for land, to the land for the sea).
 void Gen::measure_shore() {
-    shore_d.assign(seam.size(), 4000);
+    shore_d.assign(seam.size(), 255);
     {
         std::vector<u32> q;
         for (i32 y = 0; y < N; ++y)
@@ -123,12 +123,12 @@ void Gen::measure_shore() {
             }
         for (std::size_t k = 0; k < q.size(); ++k) {
             const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
-            const u16 d = shore_d[q[k]];
-            if (d >= 3999) continue;
+            const u8 d = shore_d[q[k]];
+            if (d >= 254) continue;
             for (int e = 0; e < 4; ++e) {
                 const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                 if (!in_map(nx, ny) || seam[ti(nx, ny)] != seam[q[k]] || shore_d[ti(nx, ny)] <= d + 1) continue;
-                shore_d[ti(nx, ny)] = static_cast<u16>(d + 1);
+                shore_d[ti(nx, ny)] = static_cast<u8>(d + 1);
                 q.push_back(static_cast<u32>(ti(nx, ny)));
             }
         }
@@ -263,17 +263,28 @@ void Gen::shape_land() {
     }
     // Zones per tile, from the same lines.
     zone.assign(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), kZoneVale);
+    // The heath's slow field on a coarse grid (every 8 tiles), eased between (it varies over kilometres).
+    const i32 HG = N / 8 + 2;
+    std::vector<i32> heath_f(static_cast<std::size_t>(HG) * static_cast<std::size_t>(HG));
+    for (i32 j = 0; j < HG; ++j)
+        for (i32 i = 0; i < HG; ++i) heath_f[static_cast<std::size_t>(j * HG + i)] = static_cast<i32>(fbm(i * 8, j * 8, sc(700), 3, 223));
+    const auto heath_at = [&](i32 x, i32 y) {
+        const i32 i = x / 8, j = y / 8, fx = x - i * 8, fy = y - j * 8;
+        const auto f = [&](i32 a, i32 b) { return static_cast<i64>(heath_f[static_cast<std::size_t>(b * HG + a)]); };
+        return ((f(i, j) * (8 - fx) + f(i + 1, j) * fx) * (8 - fy) + (f(i, j + 1) * (8 - fx) + f(i + 1, j + 1) * fx) * fy) / 64;
+    };
+    const i64 moor_wobble = sc(40);
     for (i32 y = 0; y < N; ++y) {
         const i32 mx = moor_x(y), sx = scarp_x(y), dx = downs_end_x(y);
         for (i32 x = 0; x < N; ++x) {
             u8 z = kZoneVale;
             if (seam[ti(x, y)] != 0) z = kZoneSea;
-            else if (x < mx + static_cast<i32>(vnoise(x, y, sc(90), 221) * sc(40) / 1024)) z = kZoneMoor;
+            else if (x < mx - moor_wobble || (x <= mx + moor_wobble && x < mx + static_cast<i32>(vnoise(x, y, sc(90), 221) * moor_wobble / 1024))) z = kZoneMoor; // (the noise only where it can decide)
             else if (x >= sx - sc(4) && x < sx + sc(34)) z = kZoneScarp;
             else if (x >= sx + sc(34) && x < dx) z = kZoneDowns;
             else if (x >= dx) z = kZonePlain;
             // Sandy heath: patches on the vale's edge below the scarp and by the moor.
-            if ((z == kZoneVale || z == kZonePlain) && fbm(x, y, sc(700), 3, 223) > 430) z = kZoneHeath;
+            if ((z == kZoneVale || z == kZonePlain) && heath_at(x, y) > 430) z = kZoneHeath;
             zone[ti(x, y)] = z;
         }
     }
@@ -485,11 +496,13 @@ void Gen::find_rivers() {
 // a brook in a narrow dell, the trunk in a broad flat floodplain.
 void Gen::carve_rivers() {
     const std::size_t nc = hd.size();
-    std::vector<i32> best_d(nc, 1 << 30);
-    std::vector<i16> best_l(nc, 0);
+    // (Small types: 7 bytes a tile, not 15. A squared distance here is at most 2 x 144^2 quarter tiles.)
+    constexpr u16 kFar = 0xFFFF;
+    std::vector<u16> best_d(nc, kFar);
+    std::vector<i8> best_l(nc, 0);
     std::vector<u8> best_w(nc, 0);
-    std::vector<i32> tile_level(mark.size(), -1);
-    std::vector<i32> tile_d(mark.size(), 1 << 30);
+    std::vector<i8> tile_level(mark.size(), -1);
+    std::vector<u16> tile_d(mark.size(), kFar);
     for (const River& r : rivers) {
         for (std::size_t k = 0; k < r.px.size(); ++k) {
             const i32 px = r.px[k], py = r.py[k], wdt = r.width[k], lv = r.level[k];
@@ -502,8 +515,8 @@ void Gen::carve_rivers() {
                     const i32 d2 = ddx * ddx + ddy * ddy;
                     const std::size_t c = ci(x, y);
                     if (d2 < best_d[c] || (d2 == best_d[c] && lv < best_l[c])) {
-                        best_d[c] = d2;
-                        best_l[c] = static_cast<i16>(lv);
+                        best_d[c] = static_cast<u16>(d2);
+                        best_l[c] = static_cast<i8>(lv);
                         best_w[c] = static_cast<u8>(wdt);
                     }
                     if (x < N && y < N) {
@@ -511,15 +524,15 @@ void Gen::carve_rivers() {
                         const i32 t2 = tdx * tdx + tdy * tdy;
                         const std::size_t t = ti(x, y);
                         if (t2 * 4 <= wdt * wdt * 16 && t2 < tile_d[t]) {
-                            tile_d[t] = t2;
-                            tile_level[t] = lv;
+                            tile_d[t] = static_cast<u16>(t2);
+                            tile_level[t] = static_cast<i8>(lv);
                         }
                     }
                 }
         }
     }
     for (std::size_t c = 0; c < nc; ++c) {
-        if (best_d[c] == (1 << 30)) continue;
+        if (best_d[c] == kFar) continue;
         const i32 d4 = static_cast<i32>(isqrt64(best_d[c]));
         const i32 lv = best_l[c], wdt = best_w[c];
         const i32 half4 = wdt * 2;
@@ -598,14 +611,16 @@ void Gen::write_land() {
     }
     for (i32 y = 0; y <= N; ++y)
         for (i32 x = 0; x <= N; ++x) m.set_corner(x, y, clamp_of(hd[ci(x, y)], 0, kMaxHeight));
+    std::vector<i32>().swap(hd); // (from here on the map's own corners: 67 MB less at 32 km)
 }
 
-i32 Gen::flatness(i32 x, i32 y, i32 r) const { // highest minus lowest corner round a tile (metres once settled)
+i32 Gen::flatness(i32 x, i32 y, i32 r) const { // highest minus lowest corner round a tile (decimetres while the land is shaped, metres after)
     i32 lo = 1 << 20, hi = -(1 << 20);
     for (i32 j = max_of(0, y - r); j <= min_of(N, y + r); j += 2)
         for (i32 i = max_of(0, x - r); i <= min_of(N, x + r); i += 2) {
-            lo = min_of<i32>(lo, hd[ci(i, j)]);
-            hi = max_of<i32>(hi, hd[ci(i, j)]);
+            const i32 h = hd.empty() ? w->map.corner(i, j) : hd[ci(i, j)];
+            lo = min_of<i32>(lo, h);
+            hi = max_of<i32>(hi, h);
         }
     return hi - lo;
 }

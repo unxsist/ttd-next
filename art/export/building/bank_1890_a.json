@@ -1,0 +1,109 @@
+{
+ "id": "bank_1890_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.5,
+   -7.45,
+   -0.25
+  ],
+  "max": [
+   8.0,
+   7.45,
+   21.33
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "chimney_a": [
+   6.9126,
+   -0.735,
+   17.002
+  ],
+  "chimney_b": [
+   0.4573,
+   3.5976,
+   16.8307
+  ],
+  "door": [
+   2.05,
+   -7.5,
+   0.0
+  ],
+  "light_0": [
+   -6.9,
+   -6.9,
+   3.7
+  ]
+ },
+ "tris": 41200,
+ "materials": [
+  "m_stone_ashlar",
+  "m_brick_red",
+  "m_ashlar_trim",
+  "m_roof_slate",
+  "m_paint",
+  "m_iron",
+  "m_roof_slate_plain",
+  "m_roof_clay_plain",
+  "m_matte",
+  "nosnow_interior",
+  "m_brass",
+  "glass_window",
+  "m_timber_bare",
+  "m_paving",
+  "glass_water_puddle",
+  "m_paving_setts"
+ ],
+ "vertex_color": true,
+ "textures": 27,
+ "bytes": 53929720,
+ "problems": [
+  "footprint: 15.50 x 14.90 m does not fit 2 x 2 tiles with 0.5 m margin (15.0 x 15.0 m)"
+ ],
+ "notes": "Country bank of 1888 on 2 x 2 tiles at a street corner (the corner at -X/-Y; front -Y, side street -X): a sandstone palazzo of three storeys, round-arched banking hall windows, a portico of two columns at the door with the bank's name, a balustrade, and a corner pavilion under a green copper dome with a lantern (top about 21 m). The +X wall stands on the tile edge as a party wall (strict=False). Anchors: door, chimney_a, chimney_b, light_0. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
+ "wmask": {
+  "file": "bank_1890_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 13.5,
+  "coverage": 0.455,
+  "area_m2": 2599.3,
+  "borrowed_faces": 3243,
+  "seconds": 24.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.428,
+   0.051,
+   0.222,
+   0.421
+  ]
+ },
+ "footprint_m": [
+  15.0,
+  15.0
+ ],
+ "made_by": "art/blender/civic",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 21.33,
+ "paint": {
+  "era": 0
+ }
+}

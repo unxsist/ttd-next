@@ -25,6 +25,7 @@ i64 base_of_class(u8 cls) {
     case kRoadStreet: return 70;
     case kRoadMain: return 320;
     case kRoadArterial: return 900;
+    case kRoadMotorway: return 2400; // both carriageways (docs/core/api.md 24.6)
     default: return 0;
     }
 }
@@ -49,7 +50,7 @@ i32 traffic_at(const Snapshot& s, const std::vector<Place>& places, i32 x, i32 y
     const Map& m = s.map->map;
     if (!m.has_tile(x, y)) return 0;
     const u16 road = m.tile(x, y).road;
-    if (road == 0) return 0;
+    if (road == 0 || road_edges(road) == 0) return 0; // (a motorway's corridor carries none)
     const Place* home = nullptr;
     i64 best = 64;
     for (const Place& p : places) {
@@ -65,6 +66,10 @@ i32 traffic_at(const Snapshot& s, const std::vector<Place>& places, i32 x, i32 y
         size = home->size;
         const double f = static_cast<double>(best) / static_cast<double>(std::max<i64>(1, home->radius));
         where = f <= 1.0 ? 1.0 - f * (2.0 / 3.0) : std::max(0.1 / 3.0, (1.0 / 3.0) / (1.0 + 2.0 * (f - 1.0)));
+    }
+    if (road_class(road) == kRoadMotorway) { // through traffic: busy out in the country too, about a city's size
+        where = std::max(where, 0.6);
+        size = std::max(size, 1.0);
     }
     const double v = static_cast<double>(base_of_class(road_class(road))) * static_cast<double>(traffic_of_year(s.year)) / 1000.0 * size * where;
     return static_cast<i32>(std::lround(v));

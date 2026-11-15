@@ -483,3 +483,48 @@ bool place_centre(const Snapshot& s, PlaceRef p, double& x_m, double& y_m) {
 } // namespace present
 
 } // namespace wb
+
+namespace wb {
+
+std::string why_ship(const Snapshot& s, const present::ShipView& v) {
+    using namespace why_impl;
+    const std::string next = v.next_station != kNoId ? station_name(s, v.next_station) : std::string("its next quay");
+    const std::string here = v.station != kNoId ? station_name(s, v.station) : next;
+    const std::string yard = depot_name(s, v.depot);
+    std::string unit = "tonnes";
+    if (s.map != nullptr && v.type < s.map->content->vehicles.size()) {
+        const i16 c = s.map->content->vehicles[v.type].cargo;
+        if (c >= 0 && static_cast<std::size_t>(c) < s.map->content->cargo.size()) unit = s.map->content->cargo[static_cast<std::size_t>(c)].unit + "s";
+    }
+    const present::LockView* lock = nullptr;
+    for (const present::LockView& l : s.locks)
+        if (l.id == v.lock) lock = &l;
+    switch (v.state) {
+    case ShipState::InDepot:
+        if (v.reason == WaitReason::Stopped) return "Laid up in " + yard + ". Give it a line to send it out again, or sell it.";
+        if (v.reason == WaitReason::NoLine) return "Waiting in " + yard + ": its line needs two stations with a quay.";
+        if (v.reason == WaitReason::NoRoute)
+            return "Waiting in " + yard + ": no water it can use leads from here to its line's quays. A canal, or a lock where the water steps, would join them; a big ship needs a river or the sea.";
+        return "Waiting in " + yard + ".";
+    case ShipState::Leaving: return "Launching from " + yard + ".";
+    case ShipState::UnderWay: return "Under way to " + next + ".";
+    case ShipState::Slowing: return "Slowing for " + next + ".";
+    case ShipState::Turning: return v.berthed ? "Coming alongside at " + here + "." : std::string("Turning round.");
+    case ShipState::WaitingLock:
+        if (lock != nullptr && lock->ship != kNoId && lock->ship != v.id) return "Waiting at the lock gates: the lock is working for another boat.";
+        return "Waiting at the lock gates while the lock is made ready.";
+    case ShipState::InLock:
+        if (lock != nullptr && lock->phase == LockPhase::Filling) return "In the lock, rising " + num(lock->rise) + " m.";
+        if (lock != nullptr && lock->phase == LockPhase::Emptying) return "In the lock, going down " + num(lock->rise) + " m.";
+        return "In the lock while the gates are worked.";
+    case ShipState::WaitingBerth: return "Holding off the quay at " + next + " while another boat lies alongside. A second quay there would take it.";
+    case ShipState::Berthed: return "Alongside at " + here + ": " + num(v.load) + " " + unit + " aboard of " + num(v.capacity) + ".";
+    case ShipState::NoRoute:
+        return "No water this boat can use leads from here to " + next + ". A canal, or a lock where the water steps, would join them; a canal or lock may be too small for it, or a bridge too low (a boat needs 2 m under a deck, a ship 7 m).";
+    case ShipState::Idle: return "This boat has no line. Give it a line with two stations that have a quay.";
+    case ShipState::Entering: return "Going into " + yard + ".";
+    }
+    return "Under way.";
+}
+
+} // namespace wb

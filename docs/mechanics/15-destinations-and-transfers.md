@@ -135,8 +135,9 @@ receives from town `T` in one offer then go out as follows:
    per station and cargo. One destination of full share gives today's volume; a second one (a
    feeder to another town, a bus across the city) adds its own, up to twice.
    **Freight** keeps its volume: `n` units, split by attraction alone.
-3. **Each unit's destination** is drawn among the reachable places in proportion to `s(T, U)`
-   (freight: `a`), by keyed randomness (seed, tick, station, origin, unit number): deterministic
+3. **Each unit's destination** is drawn among the reachable places in proportion to `a(T, U)`
+   (people and freight alike: the cap on each share limits how many come, not where they go, so a
+   city of 40,000 still draws more than a town of 4,000 once both are past a full share), by keyed randomness (seed, tick, station, origin, unit number): deterministic
    and independent of every other draw.
 4. **Nothing reachable**: the units wait with destination *anywhere* (4.1) and board any vehicle.
 
@@ -163,7 +164,8 @@ Cargo that arrives within `PACKET_WINDOW` (900 ticks) of a packet going the same
 `from`, `to`, `target`, `next` and origin) joins it: amounts and `paid` add, `transit` is averaged
 by amount. So packets stay in the order they came, vehicles take the oldest first, and a busy
 station holds a few dozen packets, not thousands. The station's `waiting` is the sum of its
-packets. Losses (06 4.5) take the newest packets first.
+packets. Losses (06 4.5) take the newest packets first, and those still at the start of their
+journey before any who changed here (people halfway do not go home).
 
 ### 4.5 The line graph and routing
 
@@ -254,8 +256,9 @@ Monthly, each town at its own tick (as town growth, spec 08), and each industry 
 
 - **Potential**: its top `TOP_DESTINATIONS = 8` destinations by attraction among all towns (and,
   for an industry, the places that take its cargo), with a monthly potential
-  `offered last month x s / 1000`, the eight shares together capped at `MAX_SHARE` as if all were
-  served (industries: production x a / sum of a). A town's first destination is often itself
+  what the houses offer in a month times the shares of the eight together (capped at `MAX_SHARE`,
+  as if all were served), split by attraction (industries: base or last month's output split by
+  attraction). A town's first destination is often itself
   (trips within the town: `from == to`; the overlay draws it as a ring at the town or leaves it out). Searching all towns
   for one town is O(towns); the month spreads the towns over its 3,000 ticks. On a 4,096-tile
   county with 500 towns this is 250,000 attraction sums a month, about 80 a tick.

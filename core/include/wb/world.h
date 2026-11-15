@@ -492,6 +492,7 @@ struct RoadStep {
     u8 exit = 0;   // Edge it leaves by (== entry: it turns round, or a bay, or in at a depot door)
     u8 move = 0;   // RoadMove
     u16 len = 0;   // mm along its lane
+    i32 deck_mm = -1; // on a bridge: the road's height there (mm); -1 on the ground
 };
 
 struct RoadVehicle : Carrier {
@@ -770,6 +771,18 @@ struct World {
         TownsCache(TownsCache&&) = default;
         TownsCache& operator=(TownsCache&&) = default;
     } towns_cache;
+    // The towns' own road bridges (bridge_road_* objects) as road for road vehicles: (tile << 16) | (arms << 8) | level,
+    // sorted; rebuilt when land_revision moves (roadveh.cpp).
+    struct RoadCache {
+        std::vector<u64> bridges;
+        u32 revision = 0xFFFFFFFFu;
+    } road_cache;
+    // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
+    // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).
+    struct UpkeepCache {
+        std::vector<u64> version; // per chunk: the version the sums are of, + 1 (0: none)
+        std::vector<i64> sums;    // per chunk, kMaxCompanies each
+    } upkeep_cache;
     // demand.cpp's line graph and route searches (derived; rebuilt when its inputs change).
     struct DemandCache {
         std::shared_ptr<void> p;
@@ -848,6 +861,13 @@ bool industry_site_ok(const World& w, u16 type, i32 x, i32 y);
 u8 industry_why(const World& w, const Industry& ind, i32& cargo);
 // Per mille of a primary output carried over the last three months, -1 when none was made.
 i32 industry_share3(const IndustryCargo& ic);
+// A map generator's starting industries for the cargo web (docs/mechanics/09-industries.md 7.6):
+// each type with a density that is open in `year` and not in `skip`, up to its target count, at
+// keyed sites that keep its placement rule (a works searched for round the makers of its first
+// input), where `free(x, y)` says a tile may take an industry (and a tile round it). Returns how
+// many it placed.
+using TileFree = bool (*)(const void* ctx, i32 x, i32 y);
+i32 industries_place_start(World& w, i32 year, u64 seed, TileFree free, const void* ctx, const std::vector<std::string>& skip);
 // Once an economy month (the economy calls it as the month's books close; tests may too).
 void industries_month(World& w);
 i32 industry_level_of(const Industry& ind, const IndustryType& it, int cargo);

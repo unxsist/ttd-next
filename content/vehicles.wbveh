@@ -1746,9 +1746,9 @@ vehicle lorry_1905_coal
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity coal 5
+  price 1800
+  running_cost 260
+  capacity coal 6
   cab front
   years 1900 1934
   life 20
@@ -1768,9 +1768,9 @@ vehicle lorry_1905_grain
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity grain 5
+  price 1800
+  running_cost 260
+  capacity grain 6
   cab front
   years 1900 1934
   life 20
@@ -1790,9 +1790,9 @@ vehicle lorry_1905_pulp
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity pulp 5
+  price 1800
+  running_cost 260
+  capacity pulp 6
   cab front
   years 1900 1934
   life 20
@@ -1812,9 +1812,9 @@ vehicle lorry_1905_iron_ore
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity iron_ore 5
+  price 1800
+  running_cost 260
+  capacity iron_ore 6
   cab front
   years 1900 1934
   life 20
@@ -1834,9 +1834,9 @@ vehicle lorry_1905_flour
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity flour 5
+  price 1800
+  running_cost 260
+  capacity flour 6
   cab front
   years 1900 1934
   life 20
@@ -1856,9 +1856,9 @@ vehicle lorry_1905_planks
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity planks 5
+  price 1800
+  running_cost 260
+  capacity planks 6
   cab front
   years 1900 1934
   life 20
@@ -1878,9 +1878,9 @@ vehicle lorry_1905_paper
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity paper 5
+  price 1800
+  running_cost 260
+  capacity paper 6
   cab front
   years 1900 1934
   life 20
@@ -1900,9 +1900,9 @@ vehicle lorry_1905_steel
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity steel 5
+  price 1800
+  running_cost 260
+  capacity steel 6
   cab front
   years 1900 1934
   life 20
@@ -1922,9 +1922,9 @@ vehicle lorry_1905_goods
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity goods 5
+  price 1800
+  running_cost 260
+  capacity goods 6
   cab front
   years 1900 1934
   life 20
@@ -1944,9 +1944,9 @@ vehicle lorry_1905_oil
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity oil 5
+  price 1800
+  running_cost 260
+  capacity oil 6
   cab front
   years 1900 1934
   life 20
@@ -1966,9 +1966,9 @@ vehicle lorry_1905_fuel
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity fuel 5
+  price 1800
+  running_cost 260
+  capacity fuel 6
   cab front
   years 1900 1934
   life 20
@@ -1988,9 +1988,9 @@ vehicle lorry_1905_wood
   max_speed 5556
   brake 900
   guide 825 4625
-  price 2000
-  running_cost 600
-  capacity wood 5
+  price 1800
+  running_cost 260
+  capacity wood 6
   cab front
   years 1900 1934
   life 20
@@ -2010,9 +2010,9 @@ vehicle lorry_1932_coal
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity coal 7
+  price 3400
+  running_cost 420
+  capacity coal 8
   cab front
   years 1926 1970
   life 20
@@ -2032,9 +2032,9 @@ vehicle lorry_1932_grain
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity grain 7
+  price 3400
+  running_cost 420
+  capacity grain 8
   cab front
   years 1926 1970
   life 20
@@ -2054,9 +2054,9 @@ vehicle lorry_1932_pulp
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity pulp 7
+  price 3400
+  running_cost 420
+  capacity pulp 8
   cab front
   years 1926 1970
   life 20
@@ -2076,9 +2076,9 @@ vehicle lorry_1932_iron_ore
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity iron_ore 7
+  price 3400
+  running_cost 420
+  capacity iron_ore 8
   cab front
   years 1926 1970
   life 20
@@ -2098,9 +2098,9 @@ vehicle lorry_1932_flour
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity flour 7
+  price 3400
+  running_cost 420
+  capacity flour 8
   cab front
   years 1926 1970
   life 20
@@ -2120,9 +2120,9 @@ vehicle lorry_1932_planks
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity planks 7
+  price 3400
+  running_cost 420
+  capacity planks 8
   cab front
   years 1926 1970
   life 20
@@ -2142,9 +2142,9 @@ vehicle lorry_1932_paper
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity paper 7
+  price 3400
+  running_cost 420
+  capacity paper 8
   cab front
   years 1926 1970
   life 20
@@ -2164,9 +2164,9 @@ vehicle lorry_1932_steel
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity steel 7
+  price 3400
+  running_cost 420
+  capacity steel 8
   cab front
   years 1926 1970
   life 20
@@ -2186,9 +2186,9 @@ vehicle lorry_1932_goods
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity goods 7
+  price 3400
+  running_cost 420
+  capacity goods 8
   cab front
   years 1926 1970
   life 20
@@ -2208,9 +2208,9 @@ vehicle lorry_1932_oil
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity oil 7
+  price 3400
+  running_cost 420
+  capacity oil 8
   cab front
   years 1926 1970
   life 20
@@ -2230,9 +2230,9 @@ vehicle lorry_1932_fuel
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity fuel 7
+  price 3400
+  running_cost 420
+  capacity fuel 8
   cab front
   years 1926 1970
   life 20
@@ -2252,9 +2252,9 @@ vehicle lorry_1932_wood
   max_speed 13889
   brake 1500
   guide 898 4898
-  price 3800
-  running_cost 1000
-  capacity wood 7
+  price 3400
+  running_cost 420
+  capacity wood 8
   cab front
   years 1926 1970
   life 20
@@ -2275,9 +2275,9 @@ vehicle lorry_1972_coal
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity coal 20
+  price 8500
+  running_cost 950
+  capacity coal 22
   cab front
   years 1966 2004
   life 18
@@ -2298,9 +2298,9 @@ vehicle lorry_1972_grain
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity grain 20
+  price 8500
+  running_cost 950
+  capacity grain 22
   cab front
   years 1966 2004
   life 18
@@ -2321,9 +2321,9 @@ vehicle lorry_1972_pulp
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity pulp 20
+  price 8500
+  running_cost 950
+  capacity pulp 22
   cab front
   years 1966 2004
   life 18
@@ -2344,9 +2344,9 @@ vehicle lorry_1972_iron_ore
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity iron_ore 20
+  price 8500
+  running_cost 950
+  capacity iron_ore 22
   cab front
   years 1966 2004
   life 18
@@ -2367,9 +2367,9 @@ vehicle lorry_1972_flour
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity flour 20
+  price 8500
+  running_cost 950
+  capacity flour 22
   cab front
   years 1966 2004
   life 18
@@ -2390,9 +2390,9 @@ vehicle lorry_1972_planks
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity planks 20
+  price 8500
+  running_cost 950
+  capacity planks 22
   cab front
   years 1966 2004
   life 18
@@ -2413,9 +2413,9 @@ vehicle lorry_1972_paper
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity paper 20
+  price 8500
+  running_cost 950
+  capacity paper 22
   cab front
   years 1966 2004
   life 18
@@ -2436,9 +2436,9 @@ vehicle lorry_1972_steel
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity steel 20
+  price 8500
+  running_cost 950
+  capacity steel 22
   cab front
   years 1966 2004
   life 18
@@ -2459,9 +2459,9 @@ vehicle lorry_1972_goods
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity goods 20
+  price 8500
+  running_cost 950
+  capacity goods 22
   cab front
   years 1966 2004
   life 18
@@ -2482,9 +2482,9 @@ vehicle lorry_1972_oil
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity oil 20
+  price 8500
+  running_cost 950
+  capacity oil 22
   cab front
   years 1966 2004
   life 18
@@ -2505,9 +2505,9 @@ vehicle lorry_1972_fuel
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity fuel 20
+  price 8500
+  running_cost 950
+  capacity fuel 22
   cab front
   years 1966 2004
   life 18
@@ -2528,9 +2528,9 @@ vehicle lorry_1972_wood
   max_speed 22222
   brake 1800
   guide 880 4080
-  price 9500
-  running_cost 2400
-  capacity wood 20
+  price 8500
+  running_cost 950
+  capacity wood 22
   cab front
   years 1966 2004
   life 18
@@ -2551,9 +2551,9 @@ vehicle lorry_2000_coal
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity coal 28
+  price 11000
+  running_cost 1150
+  capacity coal 30
   cab front
   years 1995 0
   life 18
@@ -2574,9 +2574,9 @@ vehicle lorry_2000_grain
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity grain 28
+  price 11000
+  running_cost 1150
+  capacity grain 30
   cab front
   years 1995 0
   life 18
@@ -2597,9 +2597,9 @@ vehicle lorry_2000_pulp
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity pulp 28
+  price 11000
+  running_cost 1150
+  capacity pulp 30
   cab front
   years 1995 0
   life 18
@@ -2620,9 +2620,9 @@ vehicle lorry_2000_iron_ore
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity iron_ore 28
+  price 11000
+  running_cost 1150
+  capacity iron_ore 30
   cab front
   years 1995 0
   life 18
@@ -2643,9 +2643,9 @@ vehicle lorry_2000_flour
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity flour 28
+  price 11000
+  running_cost 1150
+  capacity flour 30
   cab front
   years 1995 0
   life 18
@@ -2666,9 +2666,9 @@ vehicle lorry_2000_planks
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity planks 28
+  price 11000
+  running_cost 1150
+  capacity planks 30
   cab front
   years 1995 0
   life 18
@@ -2689,9 +2689,9 @@ vehicle lorry_2000_paper
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity paper 28
+  price 11000
+  running_cost 1150
+  capacity paper 30
   cab front
   years 1995 0
   life 18
@@ -2712,9 +2712,9 @@ vehicle lorry_2000_steel
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity steel 28
+  price 11000
+  running_cost 1150
+  capacity steel 30
   cab front
   years 1995 0
   life 18
@@ -2735,9 +2735,9 @@ vehicle lorry_2000_goods
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity goods 28
+  price 11000
+  running_cost 1150
+  capacity goods 30
   cab front
   years 1995 0
   life 18
@@ -2758,9 +2758,9 @@ vehicle lorry_2000_oil
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity oil 28
+  price 11000
+  running_cost 1150
+  capacity oil 30
   cab front
   years 1995 0
   life 18
@@ -2781,9 +2781,9 @@ vehicle lorry_2000_fuel
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity fuel 28
+  price 11000
+  running_cost 1150
+  capacity fuel 30
   cab front
   years 1995 0
   life 18
@@ -2804,9 +2804,9 @@ vehicle lorry_2000_wood
   max_speed 25000
   brake 2200
   guide 1112 4812
-  price 12500
-  running_cost 3000
-  capacity wood 28
+  price 11000
+  running_cost 1150
+  capacity wood 30
   cab front
   years 1995 0
   life 18

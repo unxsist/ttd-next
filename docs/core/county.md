@@ -535,9 +535,11 @@ The county that ships is **Sallowwold**, seed 9: `content/maps/sallowwold.wbmap`
   there), one beside the estuary and one 80 to 140 tiles along the coast. The generator prints
   them: Sallowwold `port 1: quay ground x 210, y 135..140, front east` and `port 2: x 238,
   y 21..26`. A quay there is `cmd::build_quay(210, 135, kEdgeE, 6)`.
+- **Sallowwold at 4 km** (`--size 512`, the decades county with the same coast):
+  `content/maps/sallowwold_512.wbmap`, ports at x 455, y 262..267 and x 437, y 477..482.
 - Only `east` tonight (the river flows west to east, so its mouth is there).
 
-**Not good enough yet**: no road reaches the ports (a lane to each is the next step); no fishing
+**Not good enough yet**: a lane reaches each port, but no station ground for a railway beside it; no fishing
 village, harbour wall, jetties or boats on the coast; the coastal plain is very even; the beaches
 are one tile of sand; the backdrop's sea is flat.
 

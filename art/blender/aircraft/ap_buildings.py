@@ -767,6 +767,12 @@ def roof_lights(W, D, H, rise, n=5, skip=0.6):
 
 def detail_terminal_1960(out, anchors):
     W, D, H = 29.6, 10.6, 8.4
+    for (y, f) in ((-D / 2 + 0.8, -1), (D / 2 - 0.8, 1)):     # doors and a lit interior strip behind the ground-floor glass
+        for x in (-8.0, 8.0, 0.0):
+            out.append(blk(x - 0.9, x + 0.9, y + f * 0.07, y + f * 0.09, 0.25, 2.5, "m_paint_steel", ch=0.004, name="door_frame"))
+        out.append(blk(-W / 2 + 1.2, W / 2 - 1.2, y - f * 0.4, y - f * 0.38, 2.8, 3.2, "m_plaster_white", ch=0.004, name="ceiling_strip"))
+    for x in np.arange(-W / 2 + 2.0, W / 2 - 1.0, 4.0):            # planters along the landside
+        out.append(blk(x - 0.6, x + 0.6, D / 2 + 2.8, D / 2 + 3.4, -SINK, 0.5, "m_stone_concrete", ch=0.03, name="planter"))
     for (y, f) in ((-D / 2 - 0.3, -1), (D / 2 + 0.3, 1)):                   # spandrel band under the curtain, the name on the fascia
         out.append(blk(-W / 2 + 0.6, W / 2 - 0.6, y + f * 0.0, y - f * 0.05, 4.42, 4.75, "m_paint_steel", ch=0.004, name="spandrel"))
     out += letters(-6.0, 6.0, D / 2 + 0.3, 7.45, 0.6, face=1, seed=3)
@@ -842,13 +848,35 @@ def detail_tower_1960(out, anchors):
 
 def detail_tower_2000(out, anchors):
     out.append(blk(-3.4, -3.3, -1.6, 1.6, 2.9, 3.2, "m_paint_steel_light", name="door_canopy"))
+    # the base block glazed on its long sides, a plant level and a balcony ring under the cab, lightning rod and obstruction lights
+    for (y, f) in ((-3.4, -1), (3.4, 1)):
+        out += window_band(-2.8, 2.8, y, 0.6, 3.4, mull=0.9, face=f, frame="m_paint_steel_light", name="base_glass")
+    out.append(blk(-3.55, 3.55, -3.55, 3.55, 4.0, 4.25, "m_stone_concrete_white", ch=0.02, name="base_coping"))
+    cab = 38.0
+    out.append(rs.revolve([(0.0, cab - 6.0), (2.2, cab - 6.0), (2.2, cab - 3.2), (0.0, cab - 3.2)], axis="Z", seg=24, slot="m_stone_concrete_white", name="plant"))
+    for k in range(10):                               # louvre bands round the plant level
+        a = 2 * math.pi * k / 10
+        out.append(blk(-0.45, 0.45, -0.02, 0.02, cab - 5.6, cab - 3.6, "m_paint_steel", ch=0.004, name="louvre"))
+        rs.xf(out[-1], Matrix.Translation((2.22 * math.cos(a), 2.22 * math.sin(a), 0.0)) @ Matrix.Rotation(a + math.pi / 2, 4, "Z"))
+    for z in np.arange(6.5, cab - 7.0, 3.6):          # floor lines up the shaft
+        r = 2.4 - 0.5 * min(1.0, z / (cab * 0.6)) - 0.15 * max(0.0, (z - cab * 0.6) / (cab * 0.4))
+        out.append(rs.revolve([(r - 0.02, z), (r + 0.05, z), (r + 0.05, z + 0.12), (r - 0.02, z + 0.12)], axis="Z", seg=28, slot="m_stone_concrete_white",
+                              name="floor_line"))
+    ring = [(3.6 * math.cos(2 * math.pi * k / 24), 3.6 * math.sin(2 * math.pi * k / 24), cab + 0.05) for k in range(25)]
+    out += railing(ring, h=1.05, post=1.2, slot="m_paint_steel_light", name="cab_rail")
+    out.append(rs.revolve([(0.0, cab - 0.25), (3.65, cab - 0.25), (3.65, cab + 0.05), (0.0, cab + 0.05)], axis="Z", seg=24, slot="m_stone_concrete_white",
+                          name="balcony"))
+    out.append(rs.tube([(-1.2, 1.2, cab + 10.6), (-1.2, 1.2, cab + 12.4)], 0.02, slot="m_copper", n=5, name="rod"))
+    for a in (0.0, 2.1, 4.2):
+        out.append(rs.revolve([(0.0, 0.0), (0.07, 0.0), (0.07, 0.1), (0.0, 0.14)], axis="Z", at=(3.42 * math.cos(a), 3.42 * math.sin(a), cab + 4.6), seg=8,
+                              slot="emit_beacon", name="obstruction"))
     out += letters(-1.4, 1.4, -3.42, 3.3, 0.35, face=-1, seed=31, slot="m_paint_steel")
     return out
 
 
 def detail_hangar_1960(out, anchors):
     W, D, H = 26.0, 28.6, 14.0
-    out += roof_lights(W + 1.0, D, H, 1.35, n=7, skip=0.3)
+    out += roof_lights(W + 1.0, D, H, 1.35, n=4, skip=0.4)
     out += letters(-7.0, 7.0, -D / 2 - 0.46, H - 3.7, 1.0, face=-1, seed=41, slot="m_paint_cream")
     for f in (-1, 1):
         for y in (-D / 2 + 0.6, D / 2 - 0.6):

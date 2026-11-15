@@ -69,6 +69,7 @@ void save_road_vehicle(Writer& w, const RoadVehicle& v) {
         w.put_u32(s.tile);
         w.put_u8(static_cast<u8>(s.entry | (s.exit << 2) | (s.move << 4)));
         w.put_u16(s.len);
+        w.put_i32(s.deck_mm);
     }
     w.put_u32(v.head_idx);
     w.put_i32(v.head_off);
@@ -118,7 +119,7 @@ void load_road_vehicle(Reader& r, RoadVehicle& v) {
     load_money(r, v.last_month);
     v.income_total = r.get_i64();
     v.state = static_cast<RoadState>(r.get_u8());
-    v.path.resize(r.get_count(7));
+    v.path.resize(r.get_count(11));
     for (RoadStep& s : v.path) {
         s.tile = r.get_u32();
         const u8 b = r.get_u8();
@@ -126,6 +127,7 @@ void load_road_vehicle(Reader& r, RoadVehicle& v) {
         s.exit = static_cast<u8>((b >> 2) & 3u);
         s.move = static_cast<u8>(b >> 4);
         s.len = r.get_u16();
+        s.deck_mm = r.get_i32();
     }
     v.head_idx = r.get_u32();
     v.head_off = r.get_i32();

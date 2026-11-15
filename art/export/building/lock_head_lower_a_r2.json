@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   -4.25,
-   -4.0,
+   -4.2851,
+   -4.0516,
    -2.3
   ],
   "max": [
    5.1,
-   4.0,
+   4.0923,
    4.55
   ]
  },
@@ -70,11 +70,12 @@
    -1.7
   ]
  },
- "tris": 7280,
+ "tris": 8925,
  "materials": [
   "m_ashlar",
   "m_ashlar_wet",
   "m_ashlar_trim",
+  "foliage_weeds",
   "m_gravel_towpath",
   "m_earth_side",
   "m_earth_bank",
@@ -84,7 +85,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 840804,
+ "bytes": 1120076,
  "problems": [],
  "notes": "Lock piece (head_lower, rise 2 m). Origin at the tile centre, z = 0 at the LOW water; -Y is the outer end of a head, +Y the chamber. The gate leaves' entries give the hinge (`at`), closed_deg and open_deg (degrees about Z).",
  "wmask": {
@@ -92,11 +93,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 33.4,
-  "coverage": 0.659,
-  "area_m2": 618.49,
-  "borrowed_faces": 48,
-  "seconds": 7.9,
+  "px_per_m": 33.3,
+  "coverage": 0.66,
+  "area_m2": 622.35,
+  "borrowed_faces": 2742,
+  "seconds": 11.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -109,10 +110,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.528,
+   0.53,
    0.02,
    0.381,
-   0.316
+   0.314
   ]
  },
  "water": {
@@ -131,7 +132,9 @@
    "m_ashlar_wet",
    "m_silt_wet"
   ],
-  "note": "z = 0 is the low water; the chamber's water rises from low_z to high_z"
+  "note": "z = 0 is the low water; the chamber's water rises from low_z to high_z",
+  "outside_water_z": 0.0,
+  "outside_bed_z": -2.0
  },
  "rise": 2,
  "module": "lock",
@@ -268,6 +271,15 @@
     0.2462
    ],
    "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "foliage_weeds": {
+   "base_color_linear": [
+    0.2159,
+    0.2874,
+    0.0545
+   ],
+   "roughness": 0.9,
    "metallic": 0.0
   },
   "m_gravel_towpath": {

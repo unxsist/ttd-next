@@ -42,6 +42,40 @@ struct Occ {
 
 bool in_lanes(u8 move) { return move <= kMoveTurn; }
 
+// Who is in which junction at the start of the tick, and on what movement (the box rule, docs/mechanics/14 4.4).
+struct Box {
+    u32 tile = 0;
+    u8 entry = 0, exit = 0, move = 0;
+    u32 slot = 0;
+    bool operator<(const Box& o) const { return tile != o.tile ? tile < o.tile : slot < o.slot; }
+};
+
+bool is_junction(const Map& m, u32 tile) {
+    const u8 a = road_edges(m.tile_at(tile).road);
+    return ((a & 1) + ((a >> 1) & 1) + ((a >> 2) & 1) + ((a >> 3) & 1)) >= 3;
+}
+
+// Two movements through one junction that may share it: one behind the other in the same lane (the
+// following rule keeps them apart), the two straight streams, or two left turns from opposite sides.
+bool movements_share(u8 e1, u8 x1, u8 m1, u8 e2, u8 x2, u8 m2) {
+    if (e1 == e2 && x1 == x2) return true;
+    if (m1 == kMoveStraight && m2 == kMoveStraight && ((e1 + 2) & 3) == e2) return true;
+    if (m1 == kMoveLeft && m2 == kMoveLeft && ((e1 + 2) & 3) == e2) return true;
+    if ((m1 == kMoveLeft && m2 == kMoveStraight && x1 != x2 && e2 != ((e1 + 2) & 3)) || (m2 == kMoveLeft && m1 == kMoveStraight && x1 != x2 && e1 != ((e2 + 2) & 3)))
+        return true; // a left turn beside a straight stream that neither crosses nor meets it
+    return false;
+}
+
+void register_boxes(const World& w, const RoadVehicle& v, u32 slot, std::vector<Box>& out) {
+    if (v.state == RoadState::InDepot || v.path.empty()) return;
+    i64 left = v.length_mm;
+    for (u32 k = v.head_idx + 1; k-- > 0 && left > 0;) {
+        const RoadStep& s = v.path[k];
+        left -= k == v.head_idx ? v.head_off : s.len;
+        if (in_lanes(s.move) && is_junction(w.map, s.tile)) out.push_back(Box{s.tile, s.entry, s.exit, s.move, slot});
+    }
+}
+
 void register_vehicle(const RoadVehicle& v, u32 slot, std::vector<Occ>& out) {
     if (v.state == RoadState::InDepot || v.path.empty()) return;
     i64 left = v.length_mm;
@@ -93,6 +127,51 @@ i32 obstacle_ahead(const RoadVehicle& v, u32 self, const std::vector<Occ>& occ, 
 
 // ---- The map ----------------------------------------------------------------------
 
+// The towns' road bridges (objects whose id starts "bridge_road"): their footprint tiles carry a
+// straight road along the object at the level of the land at its ends.
+void refresh_bridges(World& w) {
+    if (w.road_cache.revision == w.land_revision) return;
+    w.road_cache.revision = w.land_revision;
+    w.road_cache.bridges.clear();
+    const Map& m = w.map;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const ObjectType& type = w.content->objects[o.type];
+        if (type.fp_w == 0 || type.id.compare(0, 11, "bridge_road") != 0) continue;
+        const bool turned = (o.rot & 1) != 0;
+        const i32 fw = turned ? type.fp_h : type.fp_w;
+        const i32 fh = turned ? type.fp_w : type.fp_h;
+        const i32 x0 = o.x_mm / kTileMm - fw / 2;
+        const i32 y0 = o.y_mm / kTileMm - fh / 2;
+        if (!m.has_tile(x0, y0) || !m.has_tile(x0 + fw - 1, y0 + fh - 1)) continue;
+        i32 level = 0;
+        if (!turned)
+            for (i32 x = x0; x <= x0 + fw; ++x) level = max_of(level, max_of(m.corner(x, y0), m.corner(x, y0 + fh)));
+        else
+            for (i32 y = y0; y <= y0 + fh; ++y) level = max_of(level, max_of(m.corner(x0, y), m.corner(x0 + fw, y)));
+        const u64 arms = turned ? 10u : 5u; // the road runs along the object's Y: north-south at rotation 0
+        for (i32 y = y0; y < y0 + fh; ++y)
+            for (i32 x = x0; x < x0 + fw; ++x)
+                w.road_cache.bridges.push_back((static_cast<u64>(m.tile_index(x, y)) << 16) | (arms << 8) | static_cast<u64>(level & 0xFF));
+    }
+    std::sort(w.road_cache.bridges.begin(), w.road_cache.bridges.end());
+}
+
+const u64* bridge_at(const World& w, u32 ti) {
+    const auto& b = w.road_cache.bridges;
+    auto it = std::lower_bound(b.begin(), b.end(), static_cast<u64>(ti) << 16);
+    return it != b.end() && (*it >> 16) == ti ? &*it : nullptr;
+}
+
+// The road's arms on a tile for road vehicles: its own, or a town bridge's.
+u8 arms_at(const World& w, u32 ti) {
+    const u16 road = w.map.tile_at(ti).road;
+    if (road != 0) return road_edges(road);
+    const u64* b = bridge_at(w, ti);
+    return b != nullptr ? static_cast<u8>((*b >> 8) & 0xF) : static_cast<u8>(0);
+}
+
 const StationPart* part_at(const World& w, u32 ti, u32* station_id = nullptr) {
     const Tile& t = w.map.tile_at(ti);
     if (t.station == 0 || !w.stations.alive_at(t.station - 1u)) return nullptr;
@@ -137,13 +216,17 @@ i32 step_cap_mm_s(const World& w, const RoadStep& s) {
     return road != 0 ? road_speed_mm_s(road) : 8333;
 }
 
-RoadStep make_step(u32 tile, u8 entry, u8 exit, u8 move) {
+RoadStep make_step(const World& w, u32 tile, u8 entry, u8 exit, u8 move) {
     RoadStep s;
     s.tile = tile;
     s.entry = entry;
     s.exit = exit;
     s.move = move;
     s.len = kMoveLenMm[move];
+    const Tile& t = w.map.tile_at(tile);
+    if ((t.flags & kTileRoadDeck) != 0) s.deck_mm = t.bridge_level * 1000;
+    else if (t.road == 0)
+        if (const u64* b = bridge_at(w, tile)) s.deck_mm = static_cast<i32>(*b & 0xFF) * 1000;
     return s;
 }
 
@@ -160,7 +243,11 @@ bool step_valid(const World& w, const RoadStep& s) {
         const Depot* d = road_depot_at(w, s.tile);
         return d != nullptr && d->entry == s.entry;
     }
-    default: return (road_edges(t.road) & (1u << s.entry)) != 0 && (road_edges(t.road) & (1u << s.exit)) != 0;
+    default: {
+        (void)t;
+        const u8 a = arms_at(w, s.tile);
+        return (a & (1u << s.entry)) != 0 && (a & (1u << s.exit)) != 0;
+    }
     }
 }
 
@@ -281,14 +368,14 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
             }
         }
         // Onwards: through a bay (in, turn, out the same way) only when it is the goal; on the road by any arm.
-        if (t.road == 0) continue;
-        const u8 arms = road_edges(t.road);
+        const u8 arms = arms_at(w, ti);
+        if (arms == 0) continue;
         if ((arms & (1u << e)) == 0) continue;
         const bool junction = (arms & 1) + ((arms >> 1) & 1) + ((arms >> 2) & 1) + ((arms >> 3) & 1) >= 3;
         for (u8 o = 0; o < 4; ++o) {
             if ((arms & (1u << o)) == 0) continue;
             const u8 move = road_move_of(e, o);
-            i64 c = cost + move_cost(move, move == kMoveStraight ? road_speed_mm_s(t.road) : kMoveSpeedMmS[move]);
+            i64 c = cost + move_cost(move, move == kMoveStraight ? (t.road != 0 ? road_speed_mm_s(t.road) : 8333) : kMoveSpeedMmS[move]);
             if (junction) c += kJunctionCost;
             if (move == kMoveTurn && arms != (1u << e)) c += kTurnPenaltyStreet;
             if (move == kMoveStraight && p != nullptr && part_is_drive_through(p->kind) && sid != goal.station) c += kStopPassedCost;
@@ -296,7 +383,8 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
             if (!neighbour(m, ti, o, nb)) continue;
             const u8 back = static_cast<u8>((o + 2) & 3u);
             const Tile& n = m.tile_at(nb);
-            bool enter = (road_edges(n.road) & (1u << back)) != 0;
+            (void)n;
+            bool enter = (arms_at(w, nb) & (1u << back)) != 0;
             if (!enter) { // a bay or a depot of the goal opening here
                 u32 nsid = kNoId;
                 const StationPart* np = part_at(w, nb, &nsid);
@@ -316,20 +404,20 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     std::vector<RoadStep> rev;
     const StationPart* gp = part_at(w, gti);
     if (goal.depot != kNoId) {
-        rev.push_back(make_step(gti, ge, ge, kMoveDepotIn));
+        rev.push_back(make_step(w, gti, ge, ge, kMoveDepotIn));
         stop_off = kMoveLenMm[kMoveDepotIn];
     } else if (gp != nullptr && part_is_bay(gp->kind)) {
-        rev.push_back(make_step(gti, ge, ge, kMoveBay));
+        rev.push_back(make_step(w, gti, ge, ge, kMoveBay));
         stop_off = kMoveLenMm[kMoveBay] / 2;
     } else {
-        rev.push_back(make_step(gti, ge, static_cast<u8>((ge + 2) & 3u), kMoveStraight));
+        rev.push_back(make_step(w, gti, ge, static_cast<u8>((ge + 2) & 3u), kMoveStraight));
         stop_off = kMoveLenMm[kMoveStraight] - kStopShortMm;
     }
     u32 k = found;
     while (nodes[k].parent != 0xFFFFFFFFu) {
         const Node& n = nodes[k];
         const u32 pk = n.parent;
-        rev.push_back(make_step(pk >> 2, static_cast<u8>(pk & 3u), n.out, road_move_of(static_cast<u8>(pk & 3u), n.out)));
+        rev.push_back(make_step(w, pk >> 2, static_cast<u8>(pk & 3u), n.out, road_move_of(static_cast<u8>(pk & 3u), n.out)));
         k = pk;
     }
     const std::size_t base = steps.size();
@@ -464,7 +552,21 @@ void trim_history(RoadVehicle& v) {
     }
 }
 
-void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
+void maybe_break_down(World& w, u32 slot) {
+    RoadVehicle& v = w.road_vehicles.at(slot);
+    const TierRules* tier = w.tier_rules();
+    u8 mode = tier != nullptr ? tier->breakdowns : 0;
+    if (v.owner < kMaxCompanies && w.companies[v.owner].unlimited) mode = 0;
+    if (mode == 0 || v.breakdown_stop != 0 || v.breakdown_slow != 0 || v.speed_q == 0) return;
+    if ((w.tick + 41u * slot) % 300u != 0) return;
+    const u32 chance = static_cast<u32>(1000 - train_reliability(w, v)) / 10;
+    if (hash3(static_cast<u32>(w.seed) ^ 0x524F4144u, w.road_vehicles.id_at(slot), w.tick) % 1000u >= chance) return;
+    v.breakdown_stop = mode >= 2 ? 300u : 0u; // 10 s on the verge
+    v.breakdown_slow = 900u;
+    world_event(w, EventType::RoadVehicleBrokeDown, w.road_vehicles.id_at(slot), 0, mode >= 2 ? 1u : 0u, 0, 0, kModeRoad);
+}
+
+void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector<Box>& boxes) {
     RoadVehicle& v = w.road_vehicles.at(slot);
     const u32 id = w.road_vehicles.id_at(slot);
     v.last_move_q = 0;
@@ -498,7 +600,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
             return;
         }
         v.path.clear();
-        v.path.push_back(make_step(d->tile, d->entry, d->entry, kMoveDepotOut));
+        v.path.push_back(make_step(w, d->tile, d->entry, d->entry, kMoveDepotOut));
         v.head_idx = 0;
         v.head_off = 0;
         v.frac_q = 0;
@@ -516,6 +618,14 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
         ++v.stood;
         if (v.stood % kTicksPerSecond == 1) carrier_exchange(w, v, id, kModeRoad, v.next_stop);
         if ((v.stood >= kDwellMin && !v.loaded_last_step) || v.stood >= kDwellMax) depart(w, slot);
+        return;
+    }
+    maybe_break_down(w, slot);
+    if (v.breakdown_stop > 0) {
+        --v.breakdown_stop;
+        v.speed_q = 0;
+        v.state = RoadState::BrokenDown;
+        v.reason = WaitReason::BrokenDown;
         return;
     }
     // Plans: none yet, or what it planned is gone.
@@ -548,6 +658,16 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
             if (w.map.tile_at(s.tile).track != 0 && crossing_closed(w, s.tile)) {
                 hard = min_of(hard, dist - 500);
                 held_by_crossing = true;
+            }
+            // A junction: it waits at the line while another is in it on a movement that crosses its own.
+            if (k == v.head_idx + 1 && v.still < kJamTicks && in_lanes(s.move) && is_junction(w.map, s.tile)) {
+                auto it = std::lower_bound(boxes.begin(), boxes.end(), Box{s.tile, 0, 0, 0, 0});
+                for (; it != boxes.end() && it->tile == s.tile; ++it) {
+                    if (it->slot == slot || movements_share(s.entry, s.exit, s.move, it->entry, it->exit, it->move)) continue;
+                    hard = min_of(hard, dist);
+                    held_by_vehicle = true;
+                    break;
+                }
             }
         }
         allow = min_of(allow, allow_q(brake_q, dist, q_of_mm_s(step_cap_mm_s(w, s))));
@@ -614,13 +734,19 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
 void road_vehicles_step(World& w) {
     using namespace roadveh_impl;
     if (w.road_vehicles.slot_count() == 0) return;
+    refresh_bridges(w);
     // Where everyone is at the start of the tick: who follows whom does not depend on the order.
     std::vector<Occ> occ;
+    std::vector<Box> boxes;
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
-        if (w.road_vehicles.alive_at(i)) register_vehicle(w.road_vehicles.at(i), i, occ);
+        if (w.road_vehicles.alive_at(i)) {
+            register_vehicle(w.road_vehicles.at(i), i, occ);
+            register_boxes(w, w.road_vehicles.at(i), i, boxes);
+        }
     std::sort(occ.begin(), occ.end());
+    std::sort(boxes.begin(), boxes.end());
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
-        if (w.road_vehicles.alive_at(i)) step_one(w, i, occ);
+        if (w.road_vehicles.alive_at(i)) step_one(w, i, occ, boxes);
 }
 
 void road_vehicles_on_road_change(World& w) {

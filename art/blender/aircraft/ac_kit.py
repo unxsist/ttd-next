@@ -59,7 +59,7 @@ MATS = {
     "nosnow_air_wheel": (srgb(120, 122, 124), 0.40, 0.7),     # wheel hubs
     "nosnow_air_intake": (srgb(26, 27, 29), 0.50, 0.3),       # inside of intakes and cowls
     "nosnow_air_fan": (srgb(120, 124, 128), 0.32, 1.0),       # titanium fan
-    "m_air_seam": (srgb(70, 72, 74), 0.50, 0.3),              # panel seams, door gaps, hinge lines
+    "m_air_seam": (srgb(104, 106, 108), 0.50, 0.3),              # panel seams, door gaps, hinge lines
     "m_rotor_disc": (srgb(40, 40, 42), 0.6, 0.0),             # the blur disc's colour; the engine makes it see-through
     "glass_cockpit": (srgb(28, 34, 40), 0.05, 0.0),
     "glass_cabin": (srgb(22, 26, 30), 0.05, 0.0),

@@ -138,8 +138,75 @@ def chocks():
     return out, {}, "A pair of yellow wheel chocks joined by a rope"
 
 
+
+def floodlight():
+    """An apron floodlight mast: a tapered steel pole of 18 m on a concrete base, a head frame of six lamps aimed down at -Y,
+    a service ladder."""
+    out = []
+    H = 18.0
+    out.append(blk(-0.6, 0.6, -0.6, 0.6, -0.1, 0.3, "m_stone_concrete", name="base"))
+    out.append(rs.revolve([(0.0, 0.3), (0.28, 0.3), (0.14, H), (0.0, H)], axis="Z", seg=12, slot="m_paint_steel_light", name="pole"))
+    out.append(blk(-1.3, 1.3, -0.15, 0.15, H - 0.1, H + 0.1, "m_paint_steel", name="frame"))
+    out.append(blk(-1.3, 1.3, -0.15, 0.15, H + 0.9, H + 1.1, "m_paint_steel", name="frame_top"))
+    anchors = {}
+    k = 0
+    for row, z in enumerate((H + 0.25, H + 0.75)):
+        for x in (-0.9, 0.0, 0.9):
+            b = blk(-0.3, 0.3, -0.12, 0.12, -0.2, 0.2, "m_paint_steel", ch=0.02, name="lamp")
+            g = blk(-0.26, 0.26, -0.13, -0.12, -0.17, 0.17, "emit_landing", ch=0.004, name="lens")
+            for o in (b, g):
+                rs.xf(o, Matrix.Translation((x, -0.3, z)) @ Matrix.Rotation(math.radians(35), 4, "X"))
+                out.append(o)
+            anchors[f"light_{k}"] = (x, -0.45, z - 0.1)
+            k += 1
+    for z in np.arange(1.0, H - 1.0, 0.35):
+        out.append(rs.tube([(-0.18, 0.2, z), (0.18, 0.2, z)], 0.012, slot="m_paint_steel", n=5, name="rung"))
+    for x in (-0.18, 0.18):
+        out.append(rs.tube([(x, 0.2, 0.9), (x, 0.2, H - 0.8)], 0.016, slot="m_paint_steel", n=5, name="rail"))
+    return out, anchors, "Apron floodlight mast, 18 m: six lamps aimed down toward -Y, a service ladder"
+
+
+def lamp():
+    """A landside street lamp of the 1960s: a concrete column with an outreach arm and a lantern over -Y."""
+    out = [rs.revolve([(0.0, -0.1), (0.13, -0.1), (0.09, 7.6), (0.0, 7.6)], axis="Z", seg=10, slot="m_stone_concrete", name="column")]
+    out.append(rs.tube([(0.0, 0.0, 7.4), (0.0, -0.6, 7.8), (0.0, -1.4, 7.85)], 0.04, slot="m_paint_steel", n=6, name="arm", fillet=0.2))
+    out.append(blk(-0.22, 0.22, -2.0, -1.2, 7.7, 7.95, "m_paint_steel", ch=0.03, name="lantern"))
+    out.append(blk(-0.18, 0.18, -1.95, -1.25, 7.66, 7.7, "emit_landing", ch=0.004, name="lens"))
+    return out, {"light": (0.0, -1.6, 7.6)}, "Landside street lamp of the 1960s on: concrete column, outreach arm, lantern over -Y"
+
+
+def barrier():
+    """A 4 m length of airside security fence: posts, mesh panel, a cranked top with three wires."""
+    out = []
+    for x in (-2.0, 0.0, 2.0):
+        out.append(rs.tube([(x, 0.0, -0.1), (x, 0.0, 2.2), (x, -0.35, 2.55)], 0.03, slot="m_paint_steel_light", n=6, name="post", fillet=0.05))
+        out.append(blk(x - 0.12, x + 0.12, -0.12, 0.12, -0.1, 0.06, "m_stone_concrete", name="foot"))
+    for z in (0.1, 1.1, 2.15):
+        out.append(rs.tube([(-2.0, 0.0, z), (2.0, 0.0, z)], 0.018, slot="m_paint_steel_light", n=5, name="rail"))
+    for k in range(41):
+        x = -2.0 + k * 0.1
+        out.append(rs.tube([(x, 0.0, 0.1), (x, 0.0, 2.15)], 0.003, slot="nosnow_steel", n=3, name="mesh"))
+    for t in (0.33, 0.66, 1.0):
+        out.append(rs.tube([(-2.0, -0.35 * t, 2.2 + 0.35 * t), (2.0, -0.35 * t, 2.2 + 0.35 * t)], 0.004, slot="nosnow_steel", n=4, name="wire"))
+    return out, {"joint_l": (-2.0, 0.0, 0.0), "joint_r": (2.0, 0.0, 0.0)}, "Airside security fence, one 4 m length along X; the outrigger leans to -Y (the land side)"
+
+
+def uld():
+    """A baggage container on its dolly (1980s on): a contoured aluminium can with a curtain, on a four-wheel cart."""
+    out = []
+    out.append(blk(-0.8, 0.8, -0.8, 0.8, 0.35, 0.45, "m_paint_steel", name="deck"))
+    can = AB.prism([(-0.76, 0.0), (0.76, 0.0), (0.76, 1.6), (0.3, 1.6), (-0.76, 1.15)], -0.76, 0.76, "m_air_alu_dull", name="can", axis="Y")
+    rs.xf(can, Matrix.Translation((0, 0, 0.46)))
+    out.append(can)
+    out.append(blk(-0.7, 0.7, -0.78, -0.77, 0.55, 1.95, "m_canvas_gse", ch=0.004, name="curtain"))
+    out.append(rs.tube([(0.0, -0.8, 0.4), (0.0, -1.6, 0.35)], 0.03, slot="m_paint_steel", n=6, name="towbar"))
+    out += wheels((-0.6, 0.6), (-0.55, 0.55), 0.18, 0.1)
+    return out, {"hitch_front": (0.0, -1.6, 0.35)}, "Baggage container on its dolly: an aluminium can with a canvas curtain at -Y"
+
+
+
 PROPS = {"prop_air_tug_a": tug, "prop_air_cart_a": cart, "prop_air_stairs_a": stairs, "prop_air_stairs_b": lambda: stairs(2.0), "prop_air_fuel_a": fuel,
-         "prop_air_chocks_a": chocks}
+         "prop_air_chocks_a": chocks, "prop_air_floodlight_a": floodlight, "prop_air_lamp_a": lamp, "prop_air_fence_a": barrier, "prop_air_uld_a": uld}
 
 
 def main():

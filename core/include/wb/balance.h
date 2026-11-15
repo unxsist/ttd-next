@@ -120,6 +120,7 @@ constexpr i64 kProfileBendCost = 200;  // per change of gradient
 constexpr i32 kReachTiles = 12;        // how far a platform tile collects and delivers
 constexpr i32 kAcceptMin = 100;        // acceptance points a station needs to accept a cargo
 constexpr i32 kSitePlanksPoints = 50;  // a town building site in reach takes planks (spec 09 7.3)
+constexpr i32 kIndustryOpenChance = 150; // per mille, once an economy month: an industry opens where its type is short (spec 09 7.6)
 constexpr i32 kComfortBase = 100;      // units that can wait without anyone minding ...
 constexpr i32 kComfortPlatformTile = 40; // ... plus this per platform tile
 constexpr u32 kRatingPeriod = 150;

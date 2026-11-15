@@ -23,7 +23,7 @@
 
 namespace wb {
 
-constexpr u32 kSnapshotVersion = 7; // 7: 16 cargo slots (night 3, the cargo web)
+constexpr u32 kSnapshotVersion = 8; // 7: 16 cargo slots; 8: industries through service (night 3, the cargo web)
 constexpr int kMaxCompanies = 8;
 
 // ---- Calendar --------------------------------------------------------------
@@ -156,7 +156,22 @@ struct IndustryCargo {
     u32 received_last = 0;
     u32 stock = 0;             // processing: delivered and not yet used
     u16 rem = 0;               // tenths of a month's output not yet made
+    // Service (docs/mechanics/09-industries.md 7.4): a primary output's level (units a month before
+    // the era curve; 0: the type's base, not yet reviewed), the last month at least 60 % of it was
+    // carried, and the last three months' production and carriage.
+    i32 level = 0;
+    i32 good_month = -1000;
+    u32 prod3[3] = {0, 0, 0};
+    u32 trans3[3] = {0, 0, 0};
 };
+enum IndustryState : u8 { kIndustryOpen = 0, kIndustryClosing = 1 };
+// The one thing an industry's window says about it (docs/mechanics/09-industries.md 4.10).
+enum IndustryWhy : u8 {
+    kWhyIndSteady = 0, kWhyIndUnserved = 1, kWhyIndRising = 2, kWhyIndFallingDropped = 3, kWhyIndFallingUnserved = 4,
+    kWhyIndClosing = 5, kWhyIndIdleWorks = 6, kWhyIndWaitingForInput = 7, kWhyIndAtCapacity = 8, kWhyIndConsumer = 9
+};
+// Why a level last changed (docs/mechanics/09-industries.md 7.4).
+enum IndustryChange : u8 { kChangeNone = 0, kChangeWellServed = 1, kChangeServed = 2, kChangeDropped = 3, kChangeUnserved = 4 };
 
 struct Industry {
     WorldId world = kHomeWorld; // the world it is on
@@ -168,6 +183,13 @@ struct Industry {
     u32 town = kNoId;
     u16 cap_rem = 0; // processing: tenths of a month's capacity carried over
     IndustryCargo cargo[kMaxCargo];
+    // Its life (docs/mechanics/09-industries.md 7.5, 7.6).
+    u8 state = kIndustryOpen;
+    i32 closes_month = 0;     // closing: the economy month it goes
+    u16 failing_months = 0;   // months in a row it has been failing
+    u16 ok_months = 0;        // closing: months in a row it has not been
+    i32 opened_month = 0;     // the economy month it opened (0: with the map)
+    u8 last_change = kChangeNone;
     std::vector<PlaceFlow> flows; // destinations of its freight (docs/core/api.md 19)
 };
 
@@ -664,6 +686,11 @@ enum class EventType : u8 {
     AircraftHolding = 145,    // b station: it began to circle
     AircraftLandingFee = 146, // b station, value the fee
     AircraftSold = 147,       // value what it fetched
+    // Industries through time (docs/core/api.md 15.7; core 3's range 100 to 109).
+    IndustryOpened = 100,  // a industry id
+    IndustryClosing = 101, // a industry id, b the economy month it will close (0: the notice withdrawn)
+    IndustryClosed = 102,  // a industry id (gone now), c its type
+    IndustryChanged = 103, // a industry id, b cargo, c the new level, d the cause (IndustryChange)
     // Road vehicles (docs/core/api.md 20.3; Event::mode is kModeRoad). a is the road vehicle id.
     RoadVehicleBought = 60,      // b depot id, value = the price
     RoadVehicleLeftDepot = 61,   // b depot id
@@ -828,5 +855,16 @@ u32 town_yards_settle(World& w);
 // The tick a building site will be finished (its new building standing, or the land cleared), as
 // its stages are planned now (docs/core/api.md 17.5).
 u32 site_finishes(const World& w, const Site& s);
+
+// Industries through time (core/src/industries.cpp, docs/core/api.md 15.7): whether a site keeps a
+// type's placement rule, and a primary output's level (units a month before the era curve).
+bool industry_site_ok(const World& w, u16 type, i32 x, i32 y);
+// The one thing to say about an industry (IndustryWhy), and the cargo it is about (-1: none).
+u8 industry_why(const World& w, const Industry& ind, i32& cargo);
+// Per mille of a primary output carried over the last three months, -1 when none was made.
+i32 industry_share3(const IndustryCargo& ic);
+// Once an economy month (the economy calls it as the month's books close; tests may too).
+void industries_month(World& w);
+i32 industry_level_of(const Industry& ind, const IndustryType& it, int cargo);
 
 } // namespace wb

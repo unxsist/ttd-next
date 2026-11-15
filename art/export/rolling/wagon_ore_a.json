@@ -75,7 +75,7 @@
  "problems": [],
  "notes": "Four-wheel steel ore hopper with a bottom pocket; load: a heap of iron ore (part wagon_ore_a_load, kind cargo). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 6.0,
- "tris_all_parts_drawn": 33232,
+ "tris_all_parts_drawn": 32712,
  "material_params": {
   "m_paint_wagon_steel": {
    "base_color_linear": [
@@ -191,7 +191,7 @@
   "coverage": 0.612,
   "area_m2": 92.63,
   "borrowed_faces": 816,
-  "seconds": 8.3,
+  "seconds": 28.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

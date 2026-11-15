@@ -21,9 +21,9 @@ constexpr i32 kKinkCost = 2500;          // a 45 degree kink on the way
 constexpr i32 kCornerCost = 9000;        // a right-angled corner (two kinks at one node)
 constexpr i32 kStopPassedCost = 24000;
 constexpr i32 kPlaceTakenCost = 120000;
-constexpr u32 kSearchLimit = 150000;      // states looked at in one route search at most
+constexpr u32 kSearchLimit = 60000;       // states looked at in one route search at most
 constexpr u64 kTickStates = 40000;        // route-search states a tick may spend: past it, vehicles wait a tick for their turn
-constexpr i64 kEstimateWeight = 3;        // the estimate counts half again (x 3 / 2): a near-best way, found much sooner
+constexpr i64 kEstimateWeight = 5;        // the estimate counts x 5 / 2: a good way (a few per cent longer at worst in practice), found many times sooner
 constexpr u32 kRetryTicks = 900;            // no way to its stop: it looks again in 30 s, or at once when a road changes
 constexpr u32 kDwellMin = 150;            // at least 5 s at a stop ...
 constexpr u32 kDwellMax = 600;            // ... at most 20 s
@@ -680,10 +680,43 @@ u32 net_find(std::vector<u32>& parent, u32 a) {
 }
 void nets_build(World& w) {
     const Map& m = w.map;
-    std::vector<u32> tiles; // every tile a road vehicle may be on, in order: road tiles, by chunk rows, and the towns' bridges
-    for (i32 y = 0; y < m.height(); ++y)
-        for (i32 x = 0; x < m.width(); ++x)
-            if (m.tile(x, y).road != 0) tiles.push_back(m.tile_index(x, y));
+    // Every tile a road vehicle may be on, in order: the road tiles (made again only in the chunks written since the
+    // last time: Map::chunk_version), and the towns' bridges.
+    auto& known = w.road_cache.nets_road_tiles;
+    auto& vers = w.road_cache.nets_chunk_versions;
+    const std::size_t nchunks = static_cast<std::size_t>(m.chunks_x()) * static_cast<std::size_t>(m.chunks_y());
+    const bool full = vers.size() != nchunks;
+    if (full) {
+        vers.assign(nchunks, ~0ull);
+        known.clear();
+    }
+    std::vector<u8> changed(nchunks, 0);
+    for (i32 cy = 0; cy < m.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < m.chunks_x(); ++cx) {
+            const std::size_t c = static_cast<std::size_t>(cy) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(cx);
+            const u64 now = m.chunk_version(cx, cy);
+            if (now != vers[c]) {
+                changed[c] = 1;
+                vers[c] = now;
+            }
+        }
+    const auto chunk_of = [&](u32 ti) {
+        return static_cast<std::size_t>(m.tile_y(ti) >> kMapChunkShift) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(m.tile_x(ti) >> kMapChunkShift);
+    };
+    std::vector<u32> tiles;
+    tiles.reserve(known.size() + 1024);
+    for (const u32 ti : known)
+        if (changed[chunk_of(ti)] == 0) tiles.push_back(ti);
+    for (i32 cy = 0; cy < m.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < m.chunks_x(); ++cx) {
+            if (changed[static_cast<std::size_t>(cy) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(cx)] == 0) continue;
+            const i32 x1 = min_of(m.width(), (cx + 1) * kMapChunk), y1 = min_of(m.height(), (cy + 1) * kMapChunk);
+            for (i32 y = cy * kMapChunk; y < y1; ++y)
+                for (i32 x = cx * kMapChunk; x < x1; ++x)
+                    if (m.tile(x, y).road != 0) tiles.push_back(m.tile_index(x, y));
+        }
+    std::sort(tiles.begin(), tiles.end());
+    known = tiles;
     for (const u64 b : w.road_cache.bridges) tiles.push_back(static_cast<u32>(b >> 16));
     std::sort(tiles.begin(), tiles.end());
     tiles.erase(std::unique(tiles.begin(), tiles.end()), tiles.end());
@@ -846,8 +879,10 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
     }
     if (!ok) {
         if (v.reason != WaitReason::NoRoute) world_event(w, EventType::RoadVehicleLost, id, g.station, 0, 0, 0, kModeRoad);
+        // Again in 30 s; after a search that ran out (the road networks say it may get there), in 2 minutes.
+        const bool long_search = w.road_cache.states - w.road_cache.states_at_tick >= kSearchLimit;
         v.reason = WaitReason::NoRoute;
-        v.retry_in = kRetryTicks;
+        v.retry_in = long_search ? kRetryTicks * 4 : kRetryTicks;
         return false;
     }
     v.reason = WaitReason::None;
@@ -1105,6 +1140,12 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
         if ((v.stood >= kDwellMin && !v.loaded_last_step) || v.stood >= kDwellMax) depart(w, slot);
         return;
     }
+    // Standing in a queue it looks again every fourth tick (a driver's moment to react; most of a jam's cost).
+    if (v.state == RoadState::Queued && v.speed_q == 0 && ((w.tick + slot) & 3u) != 0) {
+        v.last_move_q = 0;
+        ++v.still;
+        return;
+    }
     maybe_break_down(w, slot);
     if (v.breakdown_stop > 0) {
         --v.breakdown_stop;
@@ -1248,7 +1289,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
     if (move > 0) v.still = 0;
     else if (!held_by_crossing) ++v.still;
     // Held up long away from its goal: another way, if there is a reasonable one (docs/mechanics/14 4.7).
-    if (move == 0 && held_by_vehicle && v.still == kReplanTicks && v.head_idx + 2 < v.path.size() && (v.goal_idx == kNoId || v.goal_idx > v.head_idx + 8))
+    if (move == 0 && held_by_vehicle && v.still >= kReplanTicks && v.still < kReplanTicks + 4 && v.head_idx + 2 < v.path.size() && (v.goal_idx == kNoId || v.goal_idx > v.head_idx + 8))
         plan_ahead(w, slot, v.path[v.head_idx + 2].tile);
     if (v.state == RoadState::LeavingDepot && v.head_idx > 0) {
         v.state = RoadState::Driving;

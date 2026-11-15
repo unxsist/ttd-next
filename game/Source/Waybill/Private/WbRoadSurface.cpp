@@ -508,7 +508,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	const double ChunkM = ChunkTiles * 8.0;
 	const FVector OriginMap((Key.X + 0.5) * ChunkM, (Key.Y + 0.5) * ChunkM, 0.0);
 	const FVector OriginUE = Wb::ToUE(OriginMap.X, OriginMap.Y, 0.0);
-	constexpr double Lift = 0.05;
+	constexpr double Lift = FWbRoadKit::SurfaceLift;   // above the land: clear of its coarser levels of detail
 	Out.OriginMap = OriginMap;
 	Out.OriginUE = OriginUE;
 	TMap<uint32, FBucket>& Buckets = Out.Buckets;
@@ -1162,7 +1162,7 @@ bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 			PM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			PM->SetCanEverAffectNavigation(false);
 			PM->SetGenerateOverlapEvents(false);
-			PM->SetCastShadow(true);
+			PM->SetCastShadow(false);   // a road lying on the land casts nothing worth its cost, and its own shadow shimmers on the land
 			PM->bAffectDistanceFieldLighting = false;
 			PM->SetVisibility(false);
 			PM->SetupAttachment(Owner->GetRootComponent());

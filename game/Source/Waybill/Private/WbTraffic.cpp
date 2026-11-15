@@ -1869,7 +1869,7 @@ void FWbTraffic::ShowParked(FCar& Car, const AWbTerrain* Terrain)
 	// On the ground at both axles.
 	const FVector2D Fr = Car.Pos - Car.Dir * Kind.FrontY, Re = Car.Pos - Car.Dir * Kind.RearY;
 	const double ZF = Ground(Fr), ZR = Ground(Re);
-	const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+	const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + (Car.bCourt ? 0.0 : FWbRoadKit::RideLift());
 	const FVector Forward = FVector(Car.Dir.X, Car.Dir.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 	// At a town street's kerb its near-side wheels stand on the raised footway: the body tilts up on that side.
 	FVector Up = FVector::UpVector;
@@ -2006,7 +2006,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		const auto GroundCar = [&Ground, Deck](const FVector2D& Q) { return Deck > -1e8 ? Deck : Ground(Q); };
 		const FVector2D Fr = P - D * Kind.FrontY, Re = P - D * Kind.RearY;
 		const double ZF = GroundCar(Fr), ZR = GroundCar(Re);
-		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + FWbRoadKit::RideLift();   // on the drawn road
 		const FVector Forward = FVector(D.X, D.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 		if (!Kind.bArt)
 		{
@@ -2239,7 +2239,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 		const FVector2D P = St.Rear + Body2 * Kind.RearY;
 		const FVector2D Fr = P - Body2 * Kind.FrontY, Re = P - Body2 * Kind.RearY;
 		const double ZF = Ground2(Fr), ZR = Ground2(Re);
-		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + FWbRoadKit::RideLift();
 		const FVector Forward = FVector(Body2.X, Body2.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 		const FWbRailFrame Body = FWbRailFrame::Facing(FVector(P.X, P.Y, Z) - Origin, Forward, FVector::UpVector);
 		const uint32 PaintKey = 1000u + uint32(Car.Company & 255);   // the company's colours: one batch per company and mesh

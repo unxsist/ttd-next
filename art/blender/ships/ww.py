@@ -257,3 +257,19 @@ def export_building(asset_id, ob, parts=None, entries=None, anchors=None, info=N
                                       for m in ob.data.materials if m and m.name in S.MATERIALS}})
     return wb.export_asset(ob, asset_id, "building", footprint_tiles=None, parts=entries or [], anchors=anchors or {}, ground=False, notes=notes, extra=extra,
                            vertex_color="ACTIVE", wmask_ground_z=ground_z)
+
+
+def edge_points(pl, o, z, step=0.5, seed=1, keep=0.6, jitter=0.15, clumps=True):
+    """Points along a wall's polyline, o metres behind its face (negative: in front, over the water), at height z
+    (a number or (z0, z1)), thinned to `keep` and gathered into clumps with bare lengths between."""
+    rng = np.random.default_rng(seed)
+    P, N = _normals(resample(pl, step)[0])
+    out = []
+    cl = np.sin(np.linspace(0, 1, len(P)) * rng.uniform(6, 14) + rng.uniform(0, 6)) if clumps else np.ones(len(P))
+    for p, n, c in zip(P, N, cl):
+        if rng.random() > keep * (0.4 + 0.9 * max(c, 0.0)):
+            continue
+        oo = o + float(rng.uniform(-jitter, jitter)) * (1 if o > 0 else 0.2)
+        zz = float(rng.uniform(*z)) if isinstance(z, tuple) else z
+        out.append((float(p[0] - n[0] * oo), float(p[1] - n[1] * oo), zz))
+    return out

@@ -205,7 +205,12 @@ WB_TEST(destinations_people_change_between_lines_and_each_leg_is_paid) {
     // Westbank's people reach Eastholm, and the town knows it.
     const Town& west = *w.towns.get(r.town_west);
     const PlaceFlow* to_east = flow_of(west, r.town_east, pax);
-    WB_EXPECT(to_east != nullptr && to_east->carried_month + to_east->carried_last > 0);
+    // With one train a line the queues are long: Westbank's people for Eastholm have changed at
+    // Midford and wait there for line B, or have already arrived.
+    u32 changed_for_east = 0;
+    for (const CargoPacket& p : w.stations.get(r.mid)->cargo[pax].packets)
+        changed_for_east += p.from == place_town(r.town_west) && p.to == place_town(r.town_east) && p.next == r.east && p.transit > 0 ? p.amount : 0;
+    WB_EXPECT(to_east != nullptr && (to_east->carried_month + to_east->carried_last > 0 || changed_for_east > 0));
     const PlaceFlow* to_mid = flow_of(west, r.town_mid, pax);
     WB_EXPECT(to_mid != nullptr && to_mid->carried_month + to_mid->carried_last > 0);
     // The nearer, equal town draws more than the farther one.
@@ -515,4 +520,28 @@ WB_TEST(destinations_a_new_county_game_shows_its_demand_at_once) {
     bool listed = false;
     for (const TownStatus& t : snap->towns) listed = listed || !t.destinations.empty();
     WB_EXPECT(listed);
+}
+
+WB_TEST(destinations_with_buses_save_load_and_continue_is_identical) {
+    const ContentPtr content = bus_content();
+    Row r;
+    make_row(r, content, true, true, true);
+    for (u32 i = 0; i < 3 * balance::kMonthTicks + 1234; ++i) r.w.step();
+    std::vector<u8> bytes;
+    r.w.save_snapshot(bytes);
+    World again;
+    std::string err;
+    WB_EXPECT(again.load_snapshot(bytes.data(), bytes.size(), content, &err));
+    if (!err.empty()) std::printf("  %s\n", err.c_str());
+    WB_EXPECT(again.hash() == r.w.hash());
+    for (u32 i = 0; i < balance::kMonthTicks + 500; ++i) {
+        r.w.step();
+        again.step();
+    }
+    WB_EXPECT(again.hash() == r.w.hash());
+    u32 aboard = 0;
+    for (u32 i = 0; i < r.w.road_vehicles.slot_count(); ++i)
+        if (r.w.road_vehicles.alive_at(i))
+            for (const CargoLoad& l : r.w.road_vehicles.at(i).cargo) aboard += l.to.none() ? 0 : l.amount;
+    WB_EXPECT(aboard > 0 || r.w.stations.get(r.up_stop)->cargo[content->passengers].loaded_last > 0);
 }

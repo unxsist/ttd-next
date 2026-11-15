@@ -57,6 +57,9 @@ def wall_side(sgn, rise, recess, seed, behind):
         o.append(ww.sweep([a, b], [(0.6, BED - 0.1), (0.03, BED - 0.1), (0.03, -0.6), (0.6, -0.6)], "m_ashlar_wet", name="wall_foot", part="walls"))
     o += ww.copings(pts, T, width=0.5, thick=0.3, seed=seed, block=(0.8, 1.3))
     straight = [(HW, -4.0), (HW, 4.0)] if sgn > 0 else [(-HW, 4.0), (-HW, -4.0)]
+    wpts = ww.edge_points(straight, 0.5 + (REC if recess else 0.0) + 0.04, T - 0.02, step=0.2, seed=seed + 5, keep=0.9)
+    wpts += ww.edge_points(pts, -0.02, (rise + 0.15, T - 0.5), step=0.7, seed=seed + 6, keep=0.2)
+    o.append(sk.tufts(wpts, h=0.26, seed=seed, blades=(6, 12)))
     if behind == "towpath":
         o.append(ww.strip(straight, 0.5 + (REC if recess else 0.0), 1.95, T - 0.03, "m_gravel_towpath", name="towpath", fall=0.04, edge=0.15))
     else:
@@ -230,7 +233,11 @@ def build(args):
                                     "side": "right" if side > 0 else "left", "swing_s": 6.0})
             anchors = {"paddle_r": [HW + 1.05, 1.25, T + 0.9], "paddle_l": [-HW - 1.05, 1.25, T + 0.9], "sill": [0.0, GY, BED + 0.3]} if kind.startswith("head") else \
                 {"ladder": [HW, 0.0, T]}
-            info = dict(water=water, rise=rise, module="lock", piece=kind, tile=8.0, towpath="+X", overhang_m=0.95)
+            wtr = dict(water)
+            if kind.startswith("head"):
+                wtr["outside_water_z"] = float(rise) if upper else 0.0
+                wtr["outside_bed_z"] = (float(rise) if upper else 0.0) + BED
+            info = dict(water=wtr, rise=rise, module="lock", piece=kind, tile=8.0, towpath="+X", overhang_m=0.95)
             notes = (f"Lock piece ({kind}, rise {rise} m). Origin at the tile centre, z = 0 at the LOW water; -Y is the outer end of a head, +Y the chamber. "
                      + ("Place at the high end turned 180 degrees; its gates hang at at.z = rise. " if upper else "")
                      + "The gate leaves' entries give the hinge (`at`), closed_deg and open_deg (degrees about Z).")

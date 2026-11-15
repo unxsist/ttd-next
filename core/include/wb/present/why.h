@@ -14,6 +14,9 @@ namespace wb {
 // What a train is doing, or why it stands: "Waiting at Madderbridge for the Elmby line's train 2
 // to clear the single track ahead."
 std::string why_train(const Snapshot& s, const present::TrainView& train);
+// What a ship is doing, or why it waits (docs/core/api.md 22.5): "Waiting for the lock at
+// Madderbridge weir: it is filling for another boat."
+std::string why_ship(const Snapshot& s, const present::ShipView& ship);
 
 // Why a plan cannot be built, from one of its problems: "The ground here is 5 m below the
 // track, and an embankment can be at most 3 m high. A bridge would carry it."

@@ -42,6 +42,40 @@ struct Occ {
 
 bool in_lanes(u8 move) { return move <= kMoveTurn; }
 
+// Who is in which junction at the start of the tick, and on what movement (the box rule, docs/mechanics/14 4.4).
+struct Box {
+    u32 tile = 0;
+    u8 entry = 0, exit = 0, move = 0;
+    u32 slot = 0;
+    bool operator<(const Box& o) const { return tile != o.tile ? tile < o.tile : slot < o.slot; }
+};
+
+bool is_junction(const Map& m, u32 tile) {
+    const u8 a = road_edges(m.tile_at(tile).road);
+    return ((a & 1) + ((a >> 1) & 1) + ((a >> 2) & 1) + ((a >> 3) & 1)) >= 3;
+}
+
+// Two movements through one junction that may share it: one behind the other in the same lane (the
+// following rule keeps them apart), the two straight streams, or two left turns from opposite sides.
+bool movements_share(u8 e1, u8 x1, u8 m1, u8 e2, u8 x2, u8 m2) {
+    if (e1 == e2 && x1 == x2) return true;
+    if (m1 == kMoveStraight && m2 == kMoveStraight && ((e1 + 2) & 3) == e2) return true;
+    if (m1 == kMoveLeft && m2 == kMoveLeft && ((e1 + 2) & 3) == e2) return true;
+    if ((m1 == kMoveLeft && m2 == kMoveStraight && x1 != x2 && e2 != ((e1 + 2) & 3)) || (m2 == kMoveLeft && m1 == kMoveStraight && x1 != x2 && e1 != ((e2 + 2) & 3)))
+        return true; // a left turn beside a straight stream that neither crosses nor meets it
+    return false;
+}
+
+void register_boxes(const World& w, const RoadVehicle& v, u32 slot, std::vector<Box>& out) {
+    if (v.state == RoadState::InDepot || v.path.empty()) return;
+    i64 left = v.length_mm;
+    for (u32 k = v.head_idx + 1; k-- > 0 && left > 0;) {
+        const RoadStep& s = v.path[k];
+        left -= k == v.head_idx ? v.head_off : s.len;
+        if (in_lanes(s.move) && is_junction(w.map, s.tile)) out.push_back(Box{s.tile, s.entry, s.exit, s.move, slot});
+    }
+}
+
 void register_vehicle(const RoadVehicle& v, u32 slot, std::vector<Occ>& out) {
     if (v.state == RoadState::InDepot || v.path.empty()) return;
     i64 left = v.length_mm;
@@ -464,7 +498,21 @@ void trim_history(RoadVehicle& v) {
     }
 }
 
-void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
+void maybe_break_down(World& w, u32 slot) {
+    RoadVehicle& v = w.road_vehicles.at(slot);
+    const TierRules* tier = w.tier_rules();
+    u8 mode = tier != nullptr ? tier->breakdowns : 0;
+    if (v.owner < kMaxCompanies && w.companies[v.owner].unlimited) mode = 0;
+    if (mode == 0 || v.breakdown_stop != 0 || v.breakdown_slow != 0 || v.speed_q == 0) return;
+    if ((w.tick + 41u * slot) % 300u != 0) return;
+    const u32 chance = static_cast<u32>(1000 - train_reliability(w, v)) / 10;
+    if (hash3(static_cast<u32>(w.seed) ^ 0x524F4144u, w.road_vehicles.id_at(slot), w.tick) % 1000u >= chance) return;
+    v.breakdown_stop = mode >= 2 ? 300u : 0u; // 10 s on the verge
+    v.breakdown_slow = 900u;
+    world_event(w, EventType::RoadVehicleBrokeDown, w.road_vehicles.id_at(slot), 0, mode >= 2 ? 1u : 0u, 0, 0, kModeRoad);
+}
+
+void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector<Box>& boxes) {
     RoadVehicle& v = w.road_vehicles.at(slot);
     const u32 id = w.road_vehicles.id_at(slot);
     v.last_move_q = 0;
@@ -518,6 +566,14 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
         if ((v.stood >= kDwellMin && !v.loaded_last_step) || v.stood >= kDwellMax) depart(w, slot);
         return;
     }
+    maybe_break_down(w, slot);
+    if (v.breakdown_stop > 0) {
+        --v.breakdown_stop;
+        v.speed_q = 0;
+        v.state = RoadState::BrokenDown;
+        v.reason = WaitReason::BrokenDown;
+        return;
+    }
     // Plans: none yet, or what it planned is gone.
     if (v.retry_in > 0) --v.retry_in;
     bool need_plan = v.goal_idx == kNoId && v.retry_in == 0;
@@ -548,6 +604,16 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
             if (w.map.tile_at(s.tile).track != 0 && crossing_closed(w, s.tile)) {
                 hard = min_of(hard, dist - 500);
                 held_by_crossing = true;
+            }
+            // A junction: it waits at the line while another is in it on a movement that crosses its own.
+            if (k == v.head_idx + 1 && v.still < kJamTicks && in_lanes(s.move) && is_junction(w.map, s.tile)) {
+                auto it = std::lower_bound(boxes.begin(), boxes.end(), Box{s.tile, 0, 0, 0, 0});
+                for (; it != boxes.end() && it->tile == s.tile; ++it) {
+                    if (it->slot == slot || movements_share(s.entry, s.exit, s.move, it->entry, it->exit, it->move)) continue;
+                    hard = min_of(hard, dist);
+                    held_by_vehicle = true;
+                    break;
+                }
             }
         }
         allow = min_of(allow, allow_q(brake_q, dist, q_of_mm_s(step_cap_mm_s(w, s))));
@@ -616,11 +682,16 @@ void road_vehicles_step(World& w) {
     if (w.road_vehicles.slot_count() == 0) return;
     // Where everyone is at the start of the tick: who follows whom does not depend on the order.
     std::vector<Occ> occ;
+    std::vector<Box> boxes;
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
-        if (w.road_vehicles.alive_at(i)) register_vehicle(w.road_vehicles.at(i), i, occ);
+        if (w.road_vehicles.alive_at(i)) {
+            register_vehicle(w.road_vehicles.at(i), i, occ);
+            register_boxes(w, w.road_vehicles.at(i), i, boxes);
+        }
     std::sort(occ.begin(), occ.end());
+    std::sort(boxes.begin(), boxes.end());
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
-        if (w.road_vehicles.alive_at(i)) step_one(w, i, occ);
+        if (w.road_vehicles.alive_at(i)) step_one(w, i, occ, boxes);
 }
 
 void road_vehicles_on_road_change(World& w) {

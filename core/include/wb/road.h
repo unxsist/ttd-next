@@ -160,6 +160,7 @@ constexpr i32 motorway_lane_offset_mm(i32 gen, i32 lane) {
     return kMotorwayReserveHalfMm[g] + kMotorwayStripMm + kMotorwayLaneMm[g] * (n - l) - kMotorwayLaneMm[g] / 2;
 }
 constexpr u16 kLaneChangeTicks = 90;      // a change of lane takes 3 s
+constexpr i32 kRoadHistoryMm = 32000;     // a vehicle keeps the steps of its way this far behind its tail (the pose's easing)
 // A step's motorway generation, or -1 when it is not on a motorway (a bridge of one counts).
 inline i32 road_step_motorway(const Map& map, const RoadStep& s) {
     if (s.move == kMoveLink) return -1;

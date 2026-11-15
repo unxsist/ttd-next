@@ -163,7 +163,8 @@ i32 obstacle_ahead(const Map& m, const RoadVehicle& v, u32 self, const std::vect
 // The towns' road bridges (objects whose id starts "bridge_road"): their footprint tiles carry a
 // straight road along the object at the level of the land at its ends.
 void refresh_bridges(World& w) {
-    if (w.road_cache.revision == w.land_revision) return;
+    // The towns' bridges are the map's: looked for again when the land has changed, at most every 30 s (a scan of every object).
+    if (w.road_cache.revision == w.land_revision || (w.road_cache.revision != 0xFFFFFFFFu && w.tick % 900u != 0)) return;
     w.road_cache.revision = w.land_revision;
     w.road_cache.bridges.clear();
     const Map& m = w.map;
@@ -732,6 +733,66 @@ bool goal_reachable(const World& w, u32 from, const Goal& g) {
     return false;
 }
 
+// ---- A long way kept short: the steps far ahead packed (RoadVehicle::later) ------------------------------
+constexpr u32 kWindowSteps = 128; // steps ahead of the front kept whole
+u64 pack_step(const RoadStep& s) {
+    return static_cast<u64>(s.tile) | (static_cast<u64>(s.entry & 3u) << 32) | (static_cast<u64>(s.exit & 3u) << 34) | (static_cast<u64>(s.move & 7u) << 36) |
+           (static_cast<u64>(s.bridge) << 40);
+}
+RoadStep unpack_step(const World& w, u64 p) {
+    RoadStep s;
+    s.tile = static_cast<u32>(p & 0xFFFFFFFFu);
+    s.entry = static_cast<u8>((p >> 32) & 3u);
+    s.exit = static_cast<u8>((p >> 34) & 3u);
+    s.move = static_cast<u8>((p >> 36) & 7u);
+    s.bridge = static_cast<u16>((p >> 40) & 0xFFFFu);
+    s.len = kMoveLenMm[s.move];
+    const Map& m = w.map;
+    if (s.bridge != 0 && s.move != kMoveLink && s.bridge <= m.road_bridges.size()) { // on a deck: its height at the piece's middle
+        const RoadBridge& b = m.road_bridges[s.bridge - 1u];
+        const i32 step = (b.heading & 1) != 0 ? kDiagonalMm : kStraightMm;
+        for (i32 k = 0; k < b.pieces; ++k) {
+            i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            road_bridge_node(b, k, x0, y0);
+            road_bridge_node(b, k + 1, x1, y1);
+            if (static_cast<u32>(m.tile_index((x0 + x1) / 4, (y0 + y1) / 4)) == s.tile) {
+                s.deck_mm = road_bridge_z_mm(b, k * step + step / 2);
+                break;
+            }
+        }
+    } else if (s.move != kMoveLink && s.tile < m.tile_count()) {
+        const Tile& t = m.tile_at(s.tile);
+        if ((t.flags & kTileRoadDeck) != 0) s.deck_mm = t.bridge_level * 1000;
+        else if (t.road == 0)
+            if (const u64* tb = bridge_at(w, s.tile)) s.deck_mm = static_cast<i32>(*tb & 0xFF) * 1000;
+    }
+    return s;
+}
+// Keeps kWindowSteps whole ahead of the front and packs the rest.
+void pack_far(RoadVehicle& v) {
+    const std::size_t keep = static_cast<std::size_t>(v.head_idx) + kWindowSteps;
+    if (v.path.size() <= keep) return;
+    std::vector<u64> more;
+    more.reserve(v.path.size() - keep + v.later.size());
+    for (std::size_t k = keep; k < v.path.size(); ++k) more.push_back(pack_step(v.path[k]));
+    more.insert(more.end(), v.later.begin(), v.later.end());
+    v.later = std::move(more);
+    v.path.resize(keep);
+}
+// Takes the next steps of the far part into the path when the front gets within half the window of its end.
+void unpack_near(const World& w, RoadVehicle& v) {
+    if (v.later.empty() || v.path.size() > static_cast<std::size_t>(v.head_idx) + kWindowSteps / 2) return;
+    const std::size_t n = min_of<std::size_t>(v.later.size(), kWindowSteps / 2);
+    const std::size_t was = v.path.size();
+    for (std::size_t k = 0; k < n; ++k) v.path.push_back(unpack_step(w, v.later[k]));
+    v.later.erase(v.later.begin(), v.later.begin() + static_cast<std::ptrdiff_t>(n));
+    road_fill_geometry(w.map, v.path, was > 0 ? was - 1 : 0, v.path.size()); // the old last step's exit too
+    if (v.goal_idx != kNoId && v.goal_idx < v.path.size()) { // its stop has come into the window
+        const RoadStep& gs = v.path[v.goal_idx];
+        if (road_step_on_piece(gs)) v.goal_off = max_of(0, gs.len - kStopShortMm);
+    }
+}
+
 // Plans from the end of the step the front is in. True when a route was found.
 bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
     RoadVehicle& v = w.road_vehicles.at(slot);
@@ -742,6 +803,7 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
         return false;
     }
     v.path.resize(v.head_idx + 1);
+    v.later.clear();
     v.goal_idx = kNoId;
     Goal g;
     if (!current_goal(w, v, g)) {
@@ -768,11 +830,21 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
     }
     v.reason = WaitReason::None;
     v.goal_idx = stop_step;
-    // The lanes' lengths, the head's exit too (its next step may have changed).
-    road_fill_geometry(w.map, v.path, v.head_idx, v.path.size());
+    // The far part of a long way packed; the lanes' lengths of what is kept, the head's exit too.
+    const bool on_piece_goal = road_step_on_piece(v.path[stop_step]);
+    pack_far(v);
+    road_fill_geometry(w.map, v.path, v.head_idx, v.path.size() + (v.later.empty() ? 0u : 0u));
+    if (!v.later.empty() && !v.path.empty()) { // the kept part's last step: its exit kink needs the next one
+        RoadStep next = unpack_step(w, v.later.front());
+        road_fill_step(w.map, v.path.size() > 1 ? &v.path[v.path.size() - 2] : nullptr, v.path.back(), &next);
+    }
     if (v.head_off > v.path[v.head_idx].len) v.head_off = v.path[v.head_idx].len;
-    const RoadStep& gs = v.path[stop_step];
-    v.goal_off = gs.move == kMoveStraight || gs.move == kMoveLeft || gs.move == kMoveRight ? max_of(0, gs.len - kStopShortMm) : stop_off;
+    if (stop_step < v.path.size()) {
+        const RoadStep& gs = v.path[stop_step];
+        v.goal_off = on_piece_goal ? max_of(0, gs.len - kStopShortMm) : stop_off;
+    } else {
+        v.goal_off = on_piece_goal ? 0 : stop_off; // (set when its step comes near: unpack_near)
+    }
     return true;
 }
 
@@ -780,6 +852,10 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
 
 i64 q_of_mm_s(i64 v) { return v * 65536 / kTicksPerSecond; }
 i64 allow_q(i64 brake_q, i64 dist_mm, i64 cap_q) { return isqrt64(cap_q * cap_q + 2 * brake_q * max_of<i64>(0, dist_mm) * 65536); }
+// The same squared: the caps are folded as squares and rooted once a vehicle a tick.
+i64 allow_sq(i64 brake_q, i64 dist_mm, i64 cap_q) { return cap_q * cap_q + 2 * brake_q * max_of<i64>(0, dist_mm) * 65536; }
+// An arc's cap, squared, in Q16 mm a tick: lat * r (mm^2/s^2) in those units.
+i64 arc_cap_sq(i32 lat_acc, i32 radius_mm) { return static_cast<i64>(lat_acc) * max_of(radius_mm, 500) * 65536 / (kTicksPerSecond * kTicksPerSecond) * 65536; }
 
 void arrive(World& w, u32 slot) {
     RoadVehicle& v = w.road_vehicles.at(slot);
@@ -840,7 +916,7 @@ void depart(World& w, u32 slot) {
 }
 
 void trim_history(RoadVehicle& v) {
-    i64 left = v.length_mm;
+    i64 left = v.length_mm + kRoadHistoryMm; // its length and 32 m behind it (the screen eases lanes over that)
     u32 k = v.head_idx;
     left -= v.head_off;
     while (left > 0 && k > 0) {
@@ -1019,6 +1095,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
     if (v.retry_in > 0) --v.retry_in;
     // (A way that a change of the roads cut is dropped there and then: road_vehicles_on_road_change.)
     if (v.goal_idx == kNoId && v.retry_in == 0) plan_ahead(w, slot);
+    unpack_near(w, v);
 
     const i64 brake_q = q_of_mm_s(max_of(vt->brake_mm_s2, 500)) / kTicksPerSecond;
     const i32 lat = lat_acc_of(*vt);
@@ -1028,7 +1105,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
         --v.breakdown_slow;
     }
     const i64 v_now = v.speed_q;
-    i64 allow = q_of_mm_s(vmax);
+    i64 allow_s = q_of_mm_s(vmax) * q_of_mm_s(vmax); // squared until the end
     i64 hard = 1LL << 40; // never move further than this (mm)
     bool held_by_vehicle = false, held_by_crossing = false;
     // Caps of the steps ahead, the goal, the end of the plan, a full bay, a closed crossing.
@@ -1045,6 +1122,28 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
             if (s.bridge == 0 && w.map.tile_at(s.tile).track != 0 && crossing_closed(w, s.tile)) {
                 hard = min_of(hard, dist - 500);
                 held_by_crossing = true;
+            }
+            // Joining a motorway from a slip road's link: it gives way to whoever comes along the outer lane within
+            // 50 m behind where it joins (docs/mechanics/14 8.8).
+            if (k == v.head_idx + 1 && v.path[v.head_idx].move == kMoveLink && road_step_motorway(w.map, s) >= 0 && v.still < kJamTicks) {
+                const Map& m = w.map;
+                const u32 h = road_step_heading(s);
+                bool busy = false;
+                i32 tx = m.tile_x(s.tile), ty = m.tile_y(s.tile);
+                for (int q = 0; q < 7 && !busy; ++q) { // its tile and six behind it, along the motorway
+                    if (!m.has_tile(tx, ty)) break;
+                    const u32 ti = m.tile_index(tx, ty);
+                    for (const u64 key : {lane_key(ti, s.entry, 0, 0), lane_key(ti, s.exit, 1, 0)}) {
+                        const auto it = std::lower_bound(occ.begin(), occ.end(), Occ{key, -1, 0, 0});
+                        busy = busy || (it != occ.end() && it->key == key && it->slot != slot);
+                    }
+                    tx -= kHeadingHx[h] / ((h & 1) != 0 ? 1 : 2);
+                    ty -= kHeadingHy[h] / ((h & 1) != 0 ? 1 : 2);
+                }
+                if (busy) {
+                    hard = min_of(hard, dist);
+                    held_by_vehicle = true;
+                }
             }
             // A junction (the box rule, docs/mechanics/14 8.3): it waits at the line while another is in it on a
             // movement that crosses its own, while another waiting at a line for a crossing movement came first,
@@ -1069,18 +1168,18 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
                 }
             }
         }
-        allow = min_of(allow, allow_q(brake_q, dist, q_of_mm_s(step_cap_mm_s(w, s))));
+        allow_s = min_of(allow_s, allow_sq(brake_q, dist, q_of_mm_s(step_cap_mm_s(w, s))));
         if (s.rmin_mm > 0) { // its arcs, where they are
             i32 in_end = 0, out_start = 0;
             step_arcs(s, in_end, out_start);
-            const i64 cap = q_of_mm_s(arc_cap_mm_s(lat, s.rmin_mm));
-            if (in_end > from) allow = min_of(allow, allow_q(brake_q, dist, cap));
-            if (out_start < s.len) allow = min_of(allow, allow_q(brake_q, dist + max_of<i64>(0, out_start - from), cap));
+            const i64 cap2 = arc_cap_sq(lat, s.rmin_mm);
+            if (in_end > from) allow_s = min_of(allow_s, cap2 + 2 * brake_q * dist * 65536);
+            if (out_start < s.len) allow_s = min_of(allow_s, cap2 + 2 * brake_q * (dist + max_of<i64>(0, out_start - from)) * 65536);
         }
         if (v.goal_idx == k) hard = min_of<i64>(hard, dist + v.goal_off - from);
         dist += s.len - from;
     }
-    if (v.goal_idx == kNoId || v.goal_idx >= v.path.size()) hard = min_of(hard, dist); // the end of what it has planned
+    if ((v.goal_idx == kNoId || v.goal_idx >= v.path.size()) && v.later.empty()) hard = min_of(hard, dist); // the end of what it has planned
     u32 who = kNoId;
     i32 lead_q = 0;
     const i32 ob = obstacle_ahead(w.map, v, slot, occ, &who, &lead_q);
@@ -1093,10 +1192,11 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
             hard = max_of<i64>(0, room);
             held_by_vehicle = true;
         }
-        allow = min_of(allow, allow_q(brake_q, max_of<i64>(0, ob - kRoadMinGapMm), max_of<i64>(0, lead_q)));
+        allow_s = min_of(allow_s, allow_sq(brake_q, max_of<i64>(0, ob - kRoadMinGapMm), max_of<i64>(0, lead_q)));
     }
     hard = clamp_of<i64>(hard, 0, 1 << 20); // (a kilometre: the square root below stays in range)
-    allow = min_of(allow, allow_q(brake_q, hard, 0));
+    allow_s = min_of(allow_s, allow_sq(brake_q, hard, 0));
+    const i64 allow = isqrt64(allow_s);
     // Power: the tractive effort, then the power at speed.
     const i64 v_mm_s = v_now * kTicksPerSecond / 65536;
     const i64 mass = max_of(vt->mass_kg, 500);
@@ -1244,13 +1344,15 @@ void road_vehicles_on_road_change(World& w, bool only_added) {
         if (!w.road_vehicles.alive_at(i)) continue;
         RoadVehicle& v = w.road_vehicles.at(i);
         if (v.state == RoadState::InDepot || v.at_stop) continue;
-        for (u32 k = v.head_idx + 1; k < v.path.size(); ++k)
-            if (!step_valid(w, v.path[k])) {
-                v.path.resize(v.head_idx + 1);
-                v.goal_idx = kNoId;
-                v.retry_in = 0;
-                break;
-            }
+        bool cut = false;
+        for (u32 k = v.head_idx + 1; k < v.path.size() && !cut; ++k) cut = !step_valid(w, v.path[k]);
+        for (std::size_t k = 0; k < v.later.size() && !cut; ++k) cut = !step_valid(w, unpack_step(w, v.later[k]));
+        if (cut) {
+            v.path.resize(v.head_idx + 1);
+            v.later.clear();
+            v.goal_idx = kNoId;
+            v.retry_in = 0;
+        }
         if (v.reason == WaitReason::NoRoute) v.retry_in = 0;
     }
 }

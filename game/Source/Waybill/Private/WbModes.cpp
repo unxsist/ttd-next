@@ -1034,6 +1034,7 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	Owner = InOwner;
 	bDemo = bInDemo;
 	Ships.Init(Owner, Steam);
+	SteamRef = Steam;
 	Air.Init(Owner);
 	Ships.Lamps = &Lamps;
 	Air.Lamps = &Lamps;
@@ -1064,7 +1065,6 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		static bool bLit = false;
 		if (!bLit) { Air.SetRunways(Runways); bLit = true; }
 	}
-	Lamps.Reset();
 	Ships.Update(AllShips, GameSeconds, CameraMap);
 	if (!FollowWhat.IsEmpty())
 	{
@@ -1210,6 +1210,7 @@ namespace
 
 void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* Traffic)
 {
+	Lamps.Reset();   // this frame's moving and flickering lamps: the works' here, the ships' and aircraft's in Update
 	ShipViews.Reset();
 	AircraftViews.Reset();
 	if (!Snap.map || !Snap.map->content) { return; }
@@ -1677,6 +1678,40 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 		const FWorks& W = Works[k];
 		const FWbAssetInfo* Info = W.Asset.IsNone() ? nullptr : FWbAssets::Get().Find(W.Asset);
 		if (!Info || Info->Anchors.Num() == 0) { continue; }
+		// The works in motion: a refinery's flare burning and guttering, the glow of firing doors and molten metal, and the
+		// smoke_* stacks (the chimney_* and steam_* ones are the railway's, WbRailWorld).
+		{
+			const double Yw = FMath::DegreesToRadians(W.Yaw);
+			const auto Place = [&](const FVector& A) { return W.Pos + FVector(A.X * FMath::Cos(Yw) - A.Y * FMath::Sin(Yw), A.X * FMath::Sin(Yw) + A.Y * FMath::Cos(Yw), A.Z); };
+			bool bWorking = false;
+			for (const wb::IndustryStatus::PerCargo& PC : Snap.industries[size_t(k)].cargo) { bWorking = bWorking || PC.produced_last_month > 0 || PC.stock > 0; }
+			bWorking = bWorking || Snap.economy_month == 0;
+			const uint64 Key = (uint64(W.Id) << 32) ^ uint64(GetTypeHash(W.Asset));
+			const bool bLight = !WorksSmoking.Contains(Key);
+			if (bLight) { WorksSmoking.Add(Key); }
+			const double T = FPlatformTime::Seconds();
+			for (const TPair<FName, FVector>& A : Info->Anchors)
+			{
+				const FString N = A.Key.ToString();
+				if (N == TEXT("flare") && bWorking)
+				{
+					const float Flick = 0.65f + 0.35f * float(FMath::Sin(T * 13.0 + W.Id) * 0.5 + FMath::Sin(T * 5.3 + W.Id * 2.0) * 0.5);
+					Lamps.Add({ Place(A.Value) + FVector(0, 0, 1.2), FLinearColor(1.0f, 0.55f, 0.15f), 45.0f * Flick, 2.6f });
+					Lamps.Add({ Place(A.Value) + FVector(0, 0, 2.6), FLinearColor(1.0f, 0.75f, 0.35f), 25.0f * Flick, 1.6f });
+					if (bLight && SteamRef) { SteamRef->AddChimney(Place(A.Value) + FVector(0, 0, 3.5) - WbRail::Origin(), 0.5f, 1); }
+				}
+				else if (N.StartsWith(TEXT("light_")) && bWorking)
+				{
+					const bool bMetal = N.Contains(TEXT("cast")) || N.Contains(TEXT("tap")) || N.Contains(TEXT("slag"));
+					const float Flick = 0.85f + 0.15f * float(FMath::Sin(T * 7.0 + A.Value.X));
+					Lamps.Add({ Place(A.Value), bMetal ? FLinearColor(1.0f, 0.45f, 0.08f) : FLinearColor(1.0f, 0.6f, 0.25f), (bMetal ? 30.0f : 12.0f) * Flick, bMetal ? 1.6f : 0.8f });
+				}
+				else if (N.StartsWith(TEXT("smoke_")) && bLight && SteamRef)
+				{
+					SteamRef->AddChimney(Place(A.Value) - WbRail::Origin(), 1.2f, 1);
+				}
+			}
+		}
 		const wb::IndustryStatus& St = Snap.industries[size_t(k)];
 		const double Yaw = FMath::DegreesToRadians(W.Yaw);
 		for (int32 c = 0; c < int32(St.cargo.size()) && c < int32(C.cargo.size()); ++c)

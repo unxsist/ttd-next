@@ -211,6 +211,8 @@ private:
 	// Cargo piles (night 3): each industry's art and where it stands, found again when the industries change
 	struct FWorks { uint32 Id = 0; FName Asset; FVector Pos = FVector::ZeroVector; double Yaw = 0.0; };   // yaw: counter-clockwise degrees (object_yaw_deg)
 	TArray<FWorks> Works;
+	TSet<uint64> WorksSmoking;                // industries whose smoke_* stacks are lit (by id and asset)
+	FWbSteam* SteamRef = nullptr;
 	uint32 WorksSig = 0;
 	double WorksAt = -1e9;
 	void ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out);

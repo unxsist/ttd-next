@@ -14,6 +14,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "WbTraffic.h"
+#include "WbCamera.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 #include "wb/api.h"
 #include "wb/map.h"
@@ -770,6 +773,12 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo)
 	Ships.Init(Owner);
 	Air.Init(Owner);
 	bInit = true;
+	FString Follow;
+	if (FParse::Value(FCommandLine::Get(), TEXT("modesfollow="), Follow))
+	{
+		FString Dist;
+		if (Follow.Split(TEXT(":"), &FollowWhat, &Dist)) { FollowDist = FCString::Atod(*Dist); } else { FollowWhat = Follow; }
+	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: modes: ships, aircraft%s"), bDemo ? TEXT(" (the demo's made-up traffic)") : TEXT(""));
 }
 
@@ -788,6 +797,24 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		if (!bLit) { Air.SetRunways(Runways); bLit = true; }
 	}
 	Ships.Update(AllShips, GameSeconds, CameraMap);
+	if (!FollowWhat.IsEmpty())
+	{
+		// The camera follows the first ship or aircraft (its middle, a little above the water or at its height).
+		bFollowHave = false;
+		if (FollowWhat == TEXT("ship") && AllShips.Num()) { FollowAt = FVector(AllShips[0].Pos.X, AllShips[0].Pos.Y, AllShips[0].WaterZ + 2.0); bFollowHave = true; }
+		if (FollowWhat == TEXT("air") && AllAir.Num()) { FollowAt = AllAir[0].Pos; bFollowHave = true; }
+		if (bFollowHave && !bFollowing && Owner)
+		{
+			if (AWbCameraPawn* Cam = AWbCameraPawn::Get(Owner))
+			{
+				FWbCamPose Pose = Cam->GetTarget();
+				if (FollowDist > 0.0) { Pose.Dist = FollowDist; }
+				Cam->SetTarget(Pose);
+				Cam->SetFollow([this](FVector& Out) { Out = FollowAt + WbRail::Origin(); return bFollowHave; }, 0.0);
+				bFollowing = true;
+			}
+		}
+	}
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
 	Air.Update(AllAir, GameSeconds, CameraMap);
 }

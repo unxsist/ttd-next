@@ -158,5 +158,10 @@ private:
 	FWbAir Air;
 	FWbModesDemo Demo;
 	bool bDemo = false;
+	// -modesfollow=ship|air[:dist]: the player camera follows the first such vehicle (to judge it from the game camera)
+	FString FollowWhat;
+	double FollowDist = 0.0;
+	FVector FollowAt = FVector::ZeroVector;
+	bool bFollowing = false, bFollowHave = false;
 	bool bInit = false;
 };

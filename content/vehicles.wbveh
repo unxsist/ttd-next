@@ -340,6 +340,7 @@ vehicle coach_1970_a
   name "Blue-and-grey coach"
   duty coach
   maker "Saltmarsh Carriage & Wagon"
+  successor coach_1995_a
   role coach
   length 23000
   bogie 5250 457 -1300 1300
@@ -351,7 +352,7 @@ vehicle coach_1970_a
   price 5000
   running_cost 300
   capacity passengers 72
-  years 1966 2035
+  years 1966 2025
   life 40
 end
 
@@ -4778,6 +4779,84 @@ vehicle loco_heavy_1954_a
   traction steam
 end
 
+vehicle emu_1932_a_cab
+  name "Starling cab car"
+  duty suburban
+  maker "Harrowfield Electric"
+  successor emu_1970_a_cab
+  role loco
+  length 19200
+  bogie 3400 525 -1200 1200
+  bogie 15800 525 -1200 1200
+  guide 3400 15800
+  mass 38000
+  power 250000
+  tractive 40000
+  max_speed 25000
+  brake 800
+  price 6000
+  running_cost 600
+  capacity passengers 60
+  cab front
+  years 1930 1975
+  life 35
+  reliability 920
+  traction electric
+  needs electric
+end
+
+vehicle emu_1932_a_mid
+  name "Starling middle car"
+  duty suburban
+  maker "Harrowfield Electric"
+  successor emu_1970_a_mid
+  role loco
+  length 19200
+  bogie 3400 525 -1200 1200
+  bogie 15800 525 -1200 1200
+  guide 3400 15800
+  mass 36000
+  power 250000
+  tractive 40000
+  max_speed 25000
+  brake 800
+  price 6000
+  running_cost 600
+  capacity passengers 70
+  cab none
+  years 1930 1975
+  life 35
+  reliability 920
+  traction electric
+  needs electric
+end
+
+vehicle emu_1932_a_cab_rear
+  name "Starling cab car (rear)"
+  duty suburban
+  maker "Harrowfield Electric"
+  successor emu_1970_a_cab_rear
+  role loco
+  length 19200
+  bogie 3400 525 -1200 1200
+  bogie 15800 525 -1200 1200
+  guide 3400 15800
+  mass 38000
+  power 250000
+  tractive 40000
+  max_speed 25000
+  brake 800
+  price 6000
+  running_cost 600
+  capacity passengers 60
+  cab front
+  years 1930 1975
+  life 35
+  reliability 920
+  traction electric
+  needs electric
+end
+
 vehicle loco_diesel_1959_bobo_a
   name "Jackdaw class diesel"
   duty mixed
@@ -4838,6 +4917,43 @@ vehicle coach_brake_4w_1850_a
   capacity mail 10
   years 1850 1895
   life 40
+end
+
+vehicle coach_mail_1935_a
+  name "Bogie mail van"
+  duty coach
+  maker "Saltmarsh Carriage & Wagon"
+  role coach
+  length 20000
+  bogie 3750 525 -1200 1200
+  bogie 16250 525 -1200 1200
+  guide 3750 16250
+  mass 30000
+  brake 800
+  price 2600
+  running_cost 200
+  capacity mail 60
+  years 1935 2015
+  life 40
+end
+
+vehicle coach_1995_a
+  name "Intercity coach"
+  duty coach
+  maker "Saltmarsh Carriage & Wagon"
+  role coach
+  length 23000
+  bogie 5250 457 -1300 1300
+  bogie 17750 457 -1300 1300
+  guide 5250 17750
+  mass 36000
+  max_speed 55556
+  brake 800
+  price 8000
+  running_cost 500
+  capacity passengers 76
+  years 1976 0
+  life 35
 end
 vehicle collier_coal
   name "Steam collier (coal)"
@@ -5142,6 +5258,57 @@ vehicle tanker1960_fuel
   life 35
   asset ship_bulk_1960_tank_a
 end
+vehicle aircraft_1928_trimotor_a
+  name "Ibis trimotor"
+  duty airliner
+  mode air
+  role coach
+  length 17000
+  mass 7000
+  max_speed 50000
+  price 6000
+  running_cost 1100
+  capacity passengers 12
+  capacity2 mail 20
+  air approach 27778 cruise_level 180 runway grass 44 fee 300
+  years 1926 1945
+  life 20
+end
+
+vehicle aircraft_1947_propliner_a
+  name "Fulmar propliner"
+  duty airliner
+  mode air
+  role coach
+  length 32000
+  mass 19000
+  max_speed 133333
+  price 26000
+  running_cost 4200
+  capacity passengers 60
+  capacity2 mail 60
+  air approach 50000 cruise_level 300 runway paved 100 fee 1600
+  years 1946 1968
+  life 25
+end
+
+vehicle aircraft_1962_commuter_a
+  name "Puffin commuter"
+  duty airliner
+  mode air
+  role coach
+  length 23500
+  mass 15000
+  max_speed 125000
+  price 18000
+  running_cost 2600
+  capacity passengers 44
+  capacity2 mail 40
+  air approach 44444 cruise_level 250 runway grass 48 fee 900
+  years 1960 2000
+  life 25
+end
+
 vehicle aircraft_1971_jumbo_a
   name "Pelican jumbo"
   duty airliner
@@ -5191,5 +5358,22 @@ vehicle aircraft_1996_regional_a
   air approach 58333 cruise_level 400 runway paved 100 fee 2200
   years 1995 2040
   life 30
+end
+
+vehicle aircraft_2038_ecommuter_a
+  name "Swallow electric commuter"
+  duty airliner
+  mode air
+  role coach
+  length 17200
+  mass 8750
+  max_speed 97222
+  price 15000
+  running_cost 900
+  capacity passengers 19
+  capacity2 mail 10
+  air approach 41667 cruise_level 200 runway grass 40 fee 500
+  years 2035 0
+  life 20
 end
 # ---- end fleet ----

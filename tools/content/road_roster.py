@@ -24,6 +24,9 @@ def vehicle(vid, name, asset, years, life, kmh, mass, power, tractive, brake, pr
             trailer=None, reliability=880, duty=None, maker=None, successor=None, fare=None):
     d = side(asset)
     f, r, L = axles(d)
+    if "length_with_horses" in d:  # a horse-drawn vehicle is as long as its team and the cart (the horses walk ahead of it)
+        ahead = int(round(d["length_with_horses"] * 1000)) - L
+        f, r, L = f + ahead, r + ahead, L + ahead
     if duty is None: duty = "town_bus" if cargo == "passengers" else ("mail" if cargo == "mail" else "lorry")
     lines = [f"vehicle {vid}", f'  name "{name}"', f"  duty {duty}"] + ([f'  maker "{maker}"'] if maker else []) + \
             ([f"  successor {successor}"] if successor else []) + ["  mode road", "  role coach" if cargo in ("passengers", "mail") else "  role wagon"]

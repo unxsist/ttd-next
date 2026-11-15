@@ -81,16 +81,8 @@ def gear(H):
     zc = zh + 1.36
     o.append(sk.box(-0.4, 0.4, y0 + 0.6, y0 + 1.4, zc, zc + 1.6, GREY, 0.02, "wh_column", "wheelhouse", grid=0))
     zw = zc + 1.6
-    o.append(sk.box(-1.45, 1.45, y0 - 0.2, y0 + 2.2, zw, zw + 1.0, WHITE, 0.03, "wh_lower", "wheelhouse", grid=0.6))
-    o.append(sk.box(-1.45, 1.45, y0 - 0.21, y0 - 0.15, zw + 1.0, zw + 1.95, "glass_ship", 0.004, "wh_screen", "wheelhouse", grid=0))
-    for side in (1, -1):
-        o.append(sk.box(side * 1.45 - 0.03, side * 1.45 + 0.03, y0 - 0.15, y0 + 2.15, zw + 1.0, zw + 1.95, "glass_ship", 0.004, "wh_side_glass", "wheelhouse", grid=0))
-    o.append(sk.box(-1.45, 1.45, y0 + 2.15, y0 + 2.2, zw + 1.0, zw + 1.95, WHITE, 0.004, "wh_back", "wheelhouse", grid=0))
-    for (xx, yy) in ((1.42, y0 - 0.18), (-1.42, y0 - 0.18), (1.42, y0 + 2.17), (-1.42, y0 + 2.17)):
-        o.append(sk.box(xx - 0.04, xx + 0.04, yy - 0.04, yy + 0.04, zw + 1.0, zw + 1.95, WHITE, 0.005, "wh_post", "wheelhouse", grid=0))
-    o.append(sk.box(-1.6, 1.6, y0 - 0.4, y0 + 2.3, zw + 1.95, zw + 2.05, P2, 0.02, "wh_roof", "wheelhouse", grid=0))
-    o.append(sk.box(-0.06, 0.06, y0 + 1.0, y0 + 1.12, zw + 2.05, zw + 2.5, GREY, 0.005, "radar_post", "wheelhouse", grid=0))
-    o.append(sk.box(-0.8, 0.8, y0 + 1.0, y0 + 1.12, zw + 2.5, zw + 2.62, "m_ship_dark", 0.01, "radar", "wheelhouse", grid=0))
+    o += sk.wheelhouse(-1.45, 1.45, y0 - 0.2, y0 + 2.2, zw, wall=0.95, glass=0.95, wall_slot=P2, frame=WHITE, roof=WHITE, rake=0.15, panes=(4, 3), door_side=1,
+                       radar=True, name="wh")
     for xx in (-1.6, -1.25):
         o.append(rs.revolve([(0, 0), (0.08, 0), (0.08, 2.4), (0.065, 2.45), (0, 2.45)], "Z", (xx, y1 - 0.6, zh + 1.36), 12, BLK, "exhaust", "aft"))
     o += sk.rail([(2.4, y1 + 0.2, float(H.sheer(y1 + 0.2))), (2.4, 21.9, float(H.sheer(21.9))), (-2.4, 21.9, float(H.sheer(21.9))), (-2.4, y1 + 0.2, float(H.sheer(y1 + 0.2)))],

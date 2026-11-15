@@ -68,10 +68,9 @@ def house(H):
     z2 = zp + 2.67
     o += sk.house(-hw + 0.4, hw - 0.4, y0 + 0.8, y1 - 1.4, z2, z2 + 2.5, slot=WHITE, roof=DECK, r=0.35, name="house2", roof_lip=0.12)
     z3 = z2 + 2.62
-    o += sk.house(-hw + 0.9, hw - 0.9, y0 + 0.8, y0 + 4.4, z3, z3 + 2.5, slot=WHITE, roof=WHITE, r=0.3, name="wheelhouse", roof_lip=0.35)
-    o += sk.window_row_y(y0 + 0.8, -hw + 1.1, hw - 1.1, z3 + 1.2, z3 + 2.15, 6, toward=-1, frame=GREY, gap=0.12, r=0.04)
+    o += sk.wheelhouse(-hw + 0.9, hw - 0.9, y0 + 0.8, y0 + 4.4, z3, wall=1.15, glass=1.15, wall_slot=WHITE, frame=WHITE, roof=WHITE, rake=0.2, panes=(6, 3), door_side=-1,
+                       gear=("horn", "searchlight"), name="wh")
     for side in (1, -1):
-        o += sk.window_row(hw - 0.9, y0 + 1.1, y0 + 4.1, z3 + 1.2, z3 + 2.15, 3, side=side, frame=GREY, gap=0.12, r=0.04, name="wh_side")
         for (zz, xx, ya, yb_) in ((zp, hw, y0 + 0.6, y1 - 0.6), (z2, hw - 0.4, y0 + 1.3, y1 - 1.9)):
             for yy in np.arange(ya, yb_, 1.3):
                 o += sk.porthole(xx + 0.005, yy, zz + 1.55, r=0.22, side=side, slot_rim=GREY)
@@ -88,7 +87,7 @@ def house(H):
     o += sk.rail(H.edge_path(POOP + 0.1, 35.6, -1, inset=0.05), h=1.0, posts=1.3, slot=WHITE, rows=3, name="poop_rail")
     o += sk.rail([(-5.4, POOP + 0.05, zp), (5.4, POOP + 0.05, zp)], h=1.0, posts=1.2, slot=WHITE, rows=3, name="poop_front_rail")
     # the radar mast on the wheelhouse and its scanner (a part), the signal yard, the horn
-    zr = z3 + 2.6
+    zr = z3 + 2.4
     o.append(sk.box(-0.25, 0.25, y0 + 2.3, y0 + 2.8, zr, zr + 3.2, WHITE, 0.02, "radar_mast", "mast", grid=0))
     o.append(sk.box(-2.0, 2.0, y0 + 2.48, y0 + 2.62, zr + 2.4, zr + 2.52, WHITE, 0.01, "yard", "mast", grid=0))
     o.append(rs.revolve([(0, 0), (0.18, 0), (0.24, 0.5), (0, 0.5)], "Y", (0.6, y0 + 2.3, zr + 0.6), 12, "m_brass", "horn", "mast"))

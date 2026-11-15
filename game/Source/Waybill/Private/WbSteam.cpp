@@ -199,7 +199,33 @@ FWbSteam::FPuff& FWbSteam::Spawn(uint16 Group, const FVector& Pos, const FVector
 void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, FEmitter& E, float Dt)
 {
 	const FWbRailAssetDef& Def = WbRail::Asset(Train.LocoAsset);
-	if (!Def.bValid || !Def.Anchors.Contains(TEXT("smoke"))) { return; }
+	if (!Def.bValid) { return; }
+	if (!Def.Anchors.Contains(TEXT("smoke")))
+	{
+		// vehicles-engine (quality pass): a diesel's exhausts (anchors exhaust_*): a thin dark breath at idle, a grey-black
+		// gout as it opens up to pull away, a faint haze at speed. Electrics have none.
+		const FVector Up = Loco.Z, Fwd = -Loco.Y;
+		const bool bMoving = Train.Speed > 0.03;
+		const float Work = bMoving ? (wb::TrainState(Train.State) == wb::TrainState::Braking ? 0.05f : FMath::Clamp(0.15f + float(Train.Accel) / 0.25f, 0.1f, 1.0f)) : 0.08f;
+		for (const TPair<FName, FVector>& A : Def.Anchors)
+		{
+			if (!A.Key.ToString().StartsWith(TEXT("exhaust"))) { continue; }
+			E.IdleClock += Dt * FMath::Lerp(4.0f, 22.0f, Work);
+			while (E.IdleClock > 1.0f)
+			{
+				E.IdleClock -= 1.0f;
+				FPuff& P = Spawn(E.Group, Loco.Point(A.Value) + FVector(RandRange(-0.05f, 0.05f), RandRange(-0.05f, 0.05f), 0.05),
+					Fwd * Train.Speed * 0.85f + Up * FMath::Lerp(1.5f, 4.5f, Work) * RandRange(0.7f, 1.3f) + FVector(RandRange(-0.3f, 0.3f), RandRange(-0.3f, 0.3f), 0),
+					FMath::Lerp(2.0f, 4.5f, Work) * RandRange(0.7f, 1.3f), RandRange(0.25f, 0.4f), FMath::Lerp(0.5f, 1.0f, Work) * RandRange(0.8f, 1.2f),
+					FMath::Lerp(0.10f, 0.45f, Work * Work) * RandRange(0.7f, 1.2f), 0.25f, 0.7f);
+				const float V = FMath::Lerp(0.42f, 0.16f, Work) * RandRange(0.9f, 1.1f);
+				P.Tint = FLinearColor(V, V * 0.98f, V * 0.96f);
+				P.Evaporate = 0.0f;
+				P.Turb = FMath::Lerp(0.6f, 1.3f, Work);
+			}
+		}
+		return;
+	}
 	const FWbTune& T = FWbTune::Get();
 	const FVector Forward = -Loco.Y, Up = Loco.Z, Left = Loco.X;
 	const FVector TrainVel = Forward * Train.Speed;

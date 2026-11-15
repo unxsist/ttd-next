@@ -572,11 +572,11 @@ void AWbGroundCover::Tick(float DeltaTime)
 		const int32 NY = ChunksX > 0 ? Chunks.Num() / ChunksX : 0;
 		const int32 I0 = FMath::Clamp(FMath::FloorToInt32((Cam.X - Reach) / ChunkSize), 0, FMath::Max(ChunksX - 1, 0)), I1 = FMath::Clamp(FMath::FloorToInt32((Cam.X + Reach) / ChunkSize), 0, FMath::Max(ChunksX - 1, 0));
 		const int32 J0 = FMath::Clamp(FMath::FloorToInt32((Cam.Y - Reach) / ChunkSize), 0, FMath::Max(NY - 1, 0)), J1 = FMath::Clamp(FMath::FloorToInt32((Cam.Y + Reach) / ChunkSize), 0, FMath::Max(NY - 1, 0));
-		TArray<int32> Look;
-		for (int32 J = J0; J <= J1 && ChunksX > 0; ++J) { for (int32 I = I0; I <= I1; ++I) { Look.Add(J * ChunksX + I); } }
-		for (const int32 G : GrownSet) { if ((G % FMath::Max(ChunksX, 1)) < I0 || (G % FMath::Max(ChunksX, 1)) > I1 || G / FMath::Max(ChunksX, 1) < J0 || G / FMath::Max(ChunksX, 1) > J1) { Look.Add(G); } }
+		TArray<int32> Around;
+		for (int32 J = J0; J <= J1 && ChunksX > 0; ++J) { for (int32 I = I0; I <= I1; ++I) { Around.Add(J * ChunksX + I); } }
+		for (const int32 G : GrownSet) { if ((G % FMath::Max(ChunksX, 1)) < I0 || (G % FMath::Max(ChunksX, 1)) > I1 || G / FMath::Max(ChunksX, 1) < J0 || G / FMath::Max(ChunksX, 1) > J1) { Around.Add(G); } }
 		const TSet<int32> QueuedSet(Queued);
-		for (const int32 C : Look)
+		for (const int32 C : Around)
 		{
 			FChunk& Chunk = Chunks[C];
 			const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);

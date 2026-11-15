@@ -105,7 +105,7 @@ private:
 	struct FCargoSel { TArray<FName> Cargo; bool bAny = true; bool bFillZ = false; };
 	TMap<FName, TArray<FCargoSel>> CargoSels;
 	const TArray<FCargoSel>& CargoSelOf(const FWbAssetInfo& Info);
-	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom, LastCustom; };
+	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf, Prev; TArray<float> Custom, LastCustom; };   // Prev: last frame's, for the motion vectors
 	FBatch& Hulls(FName Mesh, FName PaintSlot = NAME_None, const FLinearColor& Paint = FLinearColor::White, FName PaintSlot2 = NAME_None, const FLinearColor& Paint2 = FLinearColor::White);
 	void BuildFoam(const TArray<FWbShipView>& Ships, double Now);
 
@@ -141,7 +141,7 @@ public:
 private:
 	struct FPuff { FVector Pos; double Born = 0.0; };
 	struct FTrail { TArray<FPuff> Left, Right; FVector LastL = FVector::ZeroVector; bool bHave = false; double Seen = 0.0; };
-	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom, LastCustom; };
+	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf, Prev; TArray<float> Custom, LastCustom; };   // Prev: last frame's, for the motion vectors
 	FBatch& Discs(FName Mesh);
 	UMaterialInterface* DiscMaterial = nullptr;
 	FBatch& Bodies(FName Mesh, FName PaintSlot = NAME_None, const FLinearColor& Paint = FLinearColor::White, FName PaintSlot2 = NAME_None, const FLinearColor& Paint2 = FLinearColor::White);

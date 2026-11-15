@@ -19,6 +19,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Dom/JsonObject.h"
 #include "wb/map.h"
+#ifdef WB_HAVE_ROAD_GEOM
+#include "wb/road.h"
+#endif
 
 using namespace WbRoad;
 
@@ -418,6 +421,8 @@ void FWbTraffic::OnRoadsPatched(const wb::Map& Rails, const FWbMapData& Map, con
 			if (!Valid(Car.Path[K])) { Car.Path.SetNum(K); ++Replanned; break; }
 			Car.Path[K] = MakeStep(Car.Path[K].Tile, Car.Path[K].In, Car.Path[K].Out);   // its length (a lane narrowed or widened)
 		}
+		for (int32 K = 0; K < Car.Path.Num(); ++K) { FillStep(Car, K); }
+		Car.S = FMath::Min(Car.S, double(Car.Path[0].Len));
 	}
 	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
 	static int32 Logged = 0;
@@ -481,9 +486,128 @@ FWbTraffic::FStep FWbTraffic::MakeStep(int32 Tile, int32 In, int32 Out) const
 	St.In = uint8(In);
 	St.Out = uint8(Out);
 	const FWbRoadTile& T = Net.Tiles()[Tile];
+#ifdef WB_HAVE_ROAD_GEOM
+	if (bCoreLanes && MapNow)
+	{
+		// The core's step through the tile; its length and radius are the core's once FillStep knows its neighbours.
+		const wb::Map& M = MapNow->map;
+		St.Core = wb::RoadStep();
+		St.Core.tile = M.tile_index(T.X, T.Y);
+		St.Core.entry = uint8(In);
+		St.Core.exit = uint8(Out);
+		St.Core.move = wb::road_move_of(uint8(In), uint8(Out));
+		St.Core.len = wb::kMoveLenMm[St.Core.move];
+		if (T.bDeck) { St.Core.deck_mm = int32(T.DeckZ * 1000.0f); }
+		St.Lane = float(FWbRailSim::RoadLaneOffsetM(T.Surface, T.Class, Year > 0 ? Year : 1950));
+		St.Len = float(St.Core.len) / 1000.0f;
+		St.Radius = St.Core.move == wb::kMoveStraight ? 1e6f : 4.0f;
+		St.bFilled = false;
+		return St;
+	}
+#endif
 	St.Len = float(Net.WayLength(T, In, Out));
 	St.Radius = float(Net.WayMinRadius(T, In, Out));
+	St.bFilled = true;
 	return St;
+}
+
+void FWbTraffic::FillStep(FCar& Car, int32 K) const
+{
+#ifdef WB_HAVE_ROAD_GEOM
+	if (!bCoreLanes || !MapNow || !Car.Path.IsValidIndex(K)) { return; }
+	FStep& St = Car.Path[K];
+	const wb::RoadStep* Prev = K > 0 ? &Car.Path[K - 1].Core : (Car.Behind[0].Tile != INDEX_NONE ? &Car.Behind[0].Core : nullptr);
+	const wb::RoadStep* Next = K + 1 < Car.Path.Num() ? &Car.Path[K + 1].Core : nullptr;
+	FWbRailSim::RoadFillStep(MapNow->map, Prev, St.Core, Next, FMath::RoundToInt32(St.Lane * 1000.0f));
+	St.Len = FMath::Max(float(St.Core.len) / 1000.0f, 0.05f);
+	St.Radius = St.Core.rmin_mm > 0 ? float(St.Core.rmin_mm) / 1000.0f : 1e6f;
+	St.bFilled = Next != nullptr;
+#else
+	(void)Car; (void)K;
+#endif
+}
+
+void FWbTraffic::LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse) const
+{
+	if (bOutReverse) { *bOutReverse = false; }
+#ifdef WB_HAVE_ROAD_GEOM
+	if (bCoreLanes && MapNow)
+	{
+		wb::present::RoadLanePoint Pt;
+		FWbRailSim::RoadLaneAt(MapNow->map, St.Core, FMath::Clamp(S, 0.0, double(St.Len)) * 1000.0, double(St.Lane), Pt);
+		OutPos = FVector2D(Pt.x, Pt.y);
+		OutDir = FVector2D(Pt.hx, Pt.hy).GetSafeNormal();
+		if (OutDir.IsNearlyZero()) { OutDir = FVector2D(1, 0); }
+		OutCurv = Pt.curvature;
+		if (bOutReverse) { *bOutReverse = Pt.reverse; }
+		return;
+	}
+#endif
+	Net.WayPointK(Net.Tiles()[St.Tile], St.In, St.Out, S, OutPos, OutDir, OutCurv);
+}
+
+bool FWbTraffic::Conflict(const FWbRoadTile& T, int32 InA, int32 OutA, int32 InB, int32 OutB) const
+{
+#ifdef WB_HAVE_ROAD_GEOM
+	if (bCoreLanes && MapNow) { return FWbRailSim::RoadMovementsConflict(MapNow->map.tile(T.X, T.Y).road, uint8(InA), uint8(OutA), uint8(InB), uint8(OutB)); }
+#endif
+	return Net.WaysConflict(T, InA, OutA, InB, OutB);
+}
+
+bool FWbTraffic::NextStep(FCar& Car, FStep& Out)
+{
+	const FStep& Last = Car.Path.Last();
+#ifdef WB_HAVE_ROAD_GEOM
+	if (bCoreLanes && MapNow)
+	{
+		// The core's walker: every way on from the last step's exit. Straight on is judged by heading (a diagonal goes on as
+		// a diagonal), the rest by the same tastes as the tile net (into lanes seldom, dead ends now and then, the busier road).
+		const wb::Map& M = MapNow->map;
+		wb::present::RoadStepList List;
+		FWbRailSim::RoadNextSteps(M, Last.Core, List);
+		if (List.n == 0) { return false; }
+		const auto Heading = [](uint8 In, uint8 Exit) { return In == Exit ? -Inward(In) : (EdgeMid(Exit) - EdgeMid(In)).GetSafeNormal(); };
+		const FVector2D Was = Heading(Last.In, Last.Out);
+		const FTown* Town = Towns.IsValidIndex(Car.Town) ? &Towns[Car.Town] : nullptr;
+		float W[4] = { 0, 0, 0, 0 };
+		int32 Tiles[4] = { INDEX_NONE, INDEX_NONE, INDEX_NONE, INDEX_NONE };
+		float Total = 0.0f;
+		for (int32 I = 0; I < List.n; ++I)
+		{
+			const wb::RoadStep& C = List.v[I];
+			const int32 Tile = Net.IndexAt(M.tile_x(C.tile), M.tile_y(C.tile));
+			if (Tile == INDEX_NONE) { continue; }
+			Tiles[I] = Tile;
+			const FWbRoadTile& T = Net.Tiles()[Tile];
+			float Wt = FVector2D::DotProduct(Was, Heading(C.entry, C.exit)) > 0.85 ? 4.0f : 1.5f;
+			if (C.entry == C.exit) { Wt = 0.05f; }   // turning round: only when there is no other way
+			const int32 Beyond = Net.Beyond(Tile, C.exit);
+			if (C.entry != C.exit)
+			{
+				if (Beyond == INDEX_NONE) { continue; }   // never off the map's edge
+				const FWbRoadTile& N = Net.Tiles()[Beyond];
+				if (N.Class < T.Class) { Wt *= 0.3f; }
+				if (N.Degree() == 1) { Wt *= 0.25f; }
+				if (Town && FVector2D::Distance(N.Centre(), Town->Centre) > Town->Radius * 1.15) { Wt *= 0.15f; }
+				if (BusyMap.Num() > 0) { Wt *= FMath::Clamp((float(BusyOf(Beyond)) + 10.0f) / (float(BusyOf(Tile)) + 10.0f), 0.15f, 2.5f); }
+			}
+			W[I] = Wt;
+			Total += Wt;
+		}
+		if (Total <= 0.0f) { return false; }
+		float Pick = Rand01(Car.Rng) * Total;
+		int32 Chosen = -1;
+		for (int32 I = 0; I < List.n; ++I) { Pick -= W[I]; if (W[I] > 0.0f && Pick <= 0.0f) { Chosen = I; break; } }
+		if (Chosen < 0) { for (int32 I = List.n - 1; I >= 0; --I) { if (W[I] > 0.0f) { Chosen = I; break; } } }
+		Out = MakeStep(Tiles[Chosen], List.v[Chosen].entry, List.v[Chosen].exit);
+		return true;
+	}
+#endif
+	const int32 Next = Net.Beyond(Last.Tile, Last.Out);
+	if (Next == INDEX_NONE) { return false; }
+	const int32 In = Opposite(Last.Out);
+	Out = MakeStep(Next, In, ChooseOut(Car, Next, In));
+	return true;
 }
 
 void FWbTraffic::StartAt(FCar& Car, int32 Tile, int32 In, int32 Out, double S)
@@ -491,6 +615,7 @@ void FWbTraffic::StartAt(FCar& Car, int32 Tile, int32 In, int32 Out, double S)
 	Car.Path.Reset();
 	Car.Path.Add(MakeStep(Tile, In, Out));
 	Car.Behind[0] = Car.Behind[1] = FStep();
+	FillStep(Car, 0);
 	Car.S = FMath::Clamp(S, 0.0, double(Car.Path[0].Len));
 	Car.Speed = 0.0;
 	Car.Accel = 0.0;
@@ -502,7 +627,7 @@ void FWbTraffic::StartAt(FCar& Car, int32 Tile, int32 In, int32 Out, double S)
 	const FKind& Kind = Kinds[Car.Kind];
 	FVector2D P, D;
 	double K = 0.0;
-	Net.WayPointK(Net.Tiles()[Tile], In, Out, Car.S, P, D, K);
+	LanePoint(Car.Path[0], Car.S, P, D, K);
 	const FVector2D Left(-D.Y, D.X);
 	Car.Front = P + Left * Car.Lat;
 	Car.Rear = Car.Front - D * Kind.Wheelbase;
@@ -517,26 +642,28 @@ void FWbTraffic::StartAt(FCar& Car, int32 Tile, int32 In, int32 Out, double S)
 void FWbTraffic::PlanAhead(FCar& Car, double Need)
 {
 	if (Car.Path.Num() == 0) { return; }
+	// Until the last step planned starts beyond what it needs: every step it can reach then has the step after it known,
+	// so its length and radius are the core's own (a fillet's share depends on the turn after it).
 	double Have = double(Car.Path[0].Len) - Car.S;
 	for (int32 K = 1; K < Car.Path.Num(); ++K) { Have += Car.Path[K].Len; }
-	while (Have < Need && Car.Path.Num() < 7)
+	while (Car.Path.Num() < 8 && Have - Car.Path.Last().Len < Need)
 	{
-		const FStep& Last = Car.Path.Last();
-		const int32 Next = Net.Beyond(Last.Tile, Last.Out);
-		if (Next == INDEX_NONE) { break; }   // the map's edge (ChooseOut keeps them off it)
-		const int32 In = Opposite(Last.Out);
-		const int32 Out = ChooseOut(Car, Next, In);
-		Car.Path.Add(MakeStep(Next, In, Out));
-		Have += Car.Path.Last().Len;
+		FStep Next;
+		if (!NextStep(Car, Next)) { break; }   // the map's edge
+		Car.Path.Add(Next);
+		const int32 K = Car.Path.Num() - 2;
+		const float WasLen = Car.Path[K].Len;
+		FillStep(Car, K);
+		Have += double(Car.Path[K].Len - WasLen) + Next.Len;
 	}
 }
 
-void FWbTraffic::SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv) const
+void FWbTraffic::SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse) const
 {
 	int32 K = 0;
 	while (K < Car.Path.Num() - 1 && S > Car.Path[K].Len) { S -= Car.Path[K].Len; ++K; }
 	const FStep& St = Car.Path[K];
-	Net.WayPointK(Net.Tiles()[St.Tile], St.In, St.Out, S, OutPos, OutDir, OutCurv);
+	LanePoint(St, S, OutPos, OutDir, OutCurv, bOutReverse);
 	// Off the end of a plan that could not go on (the map's edge): straight on.
 	if (S > St.Len) { OutPos += OutDir * (S - St.Len); }
 }
@@ -555,7 +682,8 @@ void FWbTraffic::Settle(FCar& Car, double FromS, double ToS)
 	for (int32 I = 1; I <= N; ++I)
 	{
 		const double S = FromS + Run * double(I) / double(N);
-		SampleAhead(Car, S, P, D, K);
+		bool bReverse = false;
+		SampleAhead(Car, S, P, D, K, &bReverse);
 		// The kerb offset eases in or out over its distance.
 		if (Car.LatLeft > 0.0)
 		{
@@ -568,7 +696,8 @@ void FWbTraffic::Settle(FCar& Car, double FromS, double ToS)
 		Car.Front = P + Left * Car.Lat;
 		const FVector2D Back = Car.Front - Car.Rear;
 		const double L = Back.Size();
-		if (L > 1e-6) { Car.Rear = Car.Front - Back / L * Kind.Wheelbase; }
+		if (bReverse) { Car.Rear = Car.Front - D * Kind.Wheelbase; }   // backing in a three-point turn: the body as the lane faces
+		else if (L > 1e-6) { Car.Rear = Car.Front - Back / L * Kind.Wheelbase; }
 		if (bTrailer)
 		{
 			const FVector2D Body = (Car.Front - Car.Rear).GetSafeNormal();
@@ -739,7 +868,7 @@ double FWbTraffic::RoomBeyond(const FCar& Car, int32 K) const
 		if (const TArray<int32, TInlineAllocator<2>>* On = ObstaclesOn.Find(St.Tile))
 		{
 			FVector2D P, D; double Kc = 0.0;
-			Net.WayPointK(Net.Tiles()[St.Tile], St.In, St.Out, 0.0, P, D, Kc);
+			LanePoint(St, 0.0, P, D, Kc);
 			for (const int32 I : *On)
 			{
 				const FObstacle& Ob = Obstacles[I];
@@ -818,7 +947,7 @@ void FWbTraffic::GrantBoxes()
 			{
 				int32 In2 = 0, Out2 = 0, At2 = 0;
 				if (!Cars.IsValidIndex(J) || !MoveOf(Cars[J], In2, Out2, At2)) { continue; }
-				if (Net.WaysConflict(T, In, Out, In2, Out2)) { bConflict = true; break; }
+				if (Conflict(T, In, Out, In2, Out2)) { bConflict = true; break; }
 			}
 			// A company vehicle in the box, not going our way, holds it.
 			if (!bConflict)
@@ -832,7 +961,7 @@ void FWbTraffic::GrantBoxes()
 			for (int32 H = 0; H < HeldEarlier.Num() && !bConflict; ++H)
 			{
 				int32 In2 = 0, Out2 = 0, At2 = 0;
-				if (MoveOf(Cars[HeldEarlier[H]], In2, Out2, At2) && Net.WaysConflict(T, In, Out, In2, Out2)) { bConflict = true; }
+				if (MoveOf(Cars[HeldEarlier[H]], In2, Out2, At2) && Conflict(T, In, Out, In2, Out2)) { bConflict = true; }
 			}
 			if (bConflict) { HeldEarlier.Add(I); continue; }
 			const FKind& Kind = Kinds[Car.Kind];
@@ -1060,6 +1189,7 @@ void FWbTraffic::Step(double Dt)
 				if (FJunctionBox* B = Boxes.Find(Bx.Tile)) { B->Waiting.Remove(I); }
 				Car.Path.SetNum(BoxAt);
 				Car.Path.Add(MakeStep(Bx.Tile, Bx.In, Best));
+				FillStep(Car, BoxAt - 1);
 				Car.BoxTile = INDEX_NONE;
 				++Stats.Rerouted;
 			}
@@ -1131,6 +1261,24 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	Stats.Year = Year;
 	UpdateView();
 	TerrainNow = Terrain;
+	// roads-engine: on the core's roads (eight directions) the traffic drives the core's own lanes. The map it asks about is
+	// the snapshot's (kept while it is used). Switching anew places every vehicle again.
+	MapNow = Snapshot.map;
+#ifdef WB_HAVE_ROAD_GEOM
+	const bool bWantCore = MapNow && Net.IsFromCore() && FWbTune::Get().F(TEXT("traffic.core_lanes"), 1.0f) > 0.5f;
+#else
+	const bool bWantCore = false;
+#endif
+	if (bWantCore != bCoreLanes)
+	{
+		bCoreLanes = bWantCore;
+		for (FCar& Car : Cars) { HideParked(Car); }
+		Cars.Reset();
+		Boxes.Reset();
+		KerbsTaken.Reset();
+		PopulatedFor = 0;
+		UE_LOG(LogWb, Display, TEXT("LogWb: traffic: drives %s"), bCoreLanes ? TEXT("the core's lanes (eight directions, arcs)") : TEXT("the tile net's ways"));
+	}
 	// The counts follow the decade and the towns' sizes (to the nearest thousand people).
 	uint32 Sig = uint32(Year) * 2654435761u;
 	for (const wb::TownStatus& T : Snapshot.towns) { Sig = Sig * 16777619u + (T.population / 1000u) + T.id; }

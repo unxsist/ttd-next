@@ -13,8 +13,8 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
 #include "wb/map.h"
-#if __has_include("wb/present/road_geom.h")
-#include "wb/present/road_geom.h"
+#include "WbRailSim.h"   // the core's road geometry, through its module (WB_HAVE_ROAD_GEOM)
+#ifdef WB_HAVE_ROAD_GEOM
 #define WB_ROAD_GEOM 1
 #else
 #define WB_ROAD_GEOM 0
@@ -143,7 +143,7 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 {
 #if WB_ROAD_GEOM
 	wb::present::RoadGeometry G;
-	wb::present::build_road_geometry(Map, nullptr, X0, Y0, X1, Y1, G, 1.0);
+	FWbRailSim::BuildRoadGeometry(Map, X0, Y0, X1, Y1, G, 1.0);
 	// The ends of the runs, to give each junction arm the heading its road comes in at.
 	struct FEnd { FVector2D P, Out; uint8 Cls, Surface; };
 	TArray<FEnd> Ends;

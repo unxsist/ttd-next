@@ -36,6 +36,10 @@
 #include "wb/present/road_pose.h"
 #define WB_HAVE_ROAD_POSE 1
 #endif
+#if __has_include("wb/present/road_geom.h")
+#include "wb/present/road_geom.h"
+#define WB_HAVE_ROAD_GEOM 1   // roads-engine: roads in eight directions (docs/core/api.md 24)
+#endif
 #if __has_include("wb/present/air.h")
 #include "wb/present/air.h"
 #define WB_HAVE_AIR_POSE 1
@@ -145,6 +149,15 @@ public:
 #ifdef WB_HAVE_AIR_POSE
 	static void PoseAircraft(const wb::present::AircraftView& View, double Alpha, wb::present::AircraftPose& Out);
 	static void AirportDraw(const wb::Content& Content, const wb::present::AirportView& View, wb::present::AirportDraw& Out);
+#endif
+#ifdef WB_HAVE_ROAD_GEOM
+	// roads-engine: the road's geometry and its lanes, for drawing roads and driving the town's traffic (api.md 24.3)
+	static void BuildRoadGeometry(const wb::Map& Map, wb::i32 X0, wb::i32 Y0, wb::i32 X1, wb::i32 Y1, wb::present::RoadGeometry& Out, double StepM);
+	static void RoadLaneAt(const wb::Map& Map, const wb::RoadStep& Step, double AlongMm, double LaneM, wb::present::RoadLanePoint& Out);
+	static void RoadNextSteps(const wb::Map& Map, const wb::RoadStep& From, wb::present::RoadStepList& Out);
+	static void RoadFillStep(const wb::Map& Map, const wb::RoadStep* Prev, wb::RoadStep& Step, const wb::RoadStep* Next, wb::i32 LaneMm);
+	static bool RoadMovementsConflict(wb::u16 Road, wb::u8 EntryA, wb::u8 ExitA, wb::u8 EntryB, wb::u8 ExitB);
+	static double RoadLaneOffsetM(wb::u8 Surface, wb::u8 Cls, wb::i32 Year);
 #endif
 #ifdef WB_HAVE_ROAD_POSE
 	static void PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out);

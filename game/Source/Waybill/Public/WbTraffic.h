@@ -19,6 +19,7 @@
 
 #include "CoreMinimal.h"
 #include "WbRoads.h"
+#include "WbRailSim.h"   // the core's roads (WB_HAVE_ROAD_GEOM: roads in eight directions, api.md 24)
 
 #include "wb/api.h"
 
@@ -125,7 +126,17 @@ private:
 		const FPaint* PaintFor(int32 InYear, uint8 Pick) const;
 	};
 	/** roads-engine: one lane step: a way through a tile, from the edge it enters by to the edge it leaves by. */
-	struct FStep { int32 Tile = INDEX_NONE; uint8 In = 0, Out = 0; float Len = 8.0f, Radius = 1e6f; };
+	struct FStep
+	{
+		int32 Tile = INDEX_NONE; uint8 In = 0, Out = 0; float Len = 8.0f, Radius = 1e6f;
+		// roads-engine: on the core's roads (eight directions, arcs), the core's own step and the lane it drives, its length
+		// and radius exactly as the core measures them once the step after it is known (bFilled).
+		float Lane = 1.5f;
+		bool bFilled = false;
+#ifdef WB_HAVE_ROAD_GEOM
+		wb::RoadStep Core;
+#endif
+	};
 	enum class ECar : uint8 { Driving, Parked, ParkingIn, PullingOut };
 	struct FCar
 	{
@@ -214,7 +225,16 @@ private:
 	// roads-engine
 	FStep MakeStep(int32 Tile, int32 In, int32 Out) const;
 	void PlanAhead(FCar& Car, double Need);
-	void SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv) const;
+	void SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse = nullptr) const;
+	/** A point of a step's lane (the core's when it has the roads, else the tile's way). */
+	void LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse = nullptr) const;
+	/** Its length and radius as the core measures them, now that the steps either side are known. */
+	void FillStep(FCar& Car, int32 K) const;
+	bool Conflict(const FWbRoadTile& T, int32 InA, int32 OutA, int32 InB, int32 OutB) const;
+	/** The next step after the last one planned: the core's walker on its roads, else the tile net. False: none. */
+	bool NextStep(FCar& Car, FStep& Out);
+	bool bCoreLanes = false;   // the town's traffic drives the core's lanes (diagonals, arcs, fillets)
+	std::shared_ptr<const wb::MapSnapshot> MapNow;
 	void Settle(FCar& Car, double FromS, double ToS);   // the axles and trailer dragged along from FromS to ToS
 	void PoseBody(FCar& Car) const;
 	void StartAt(FCar& Car, int32 Tile, int32 In, int32 Out, double S);

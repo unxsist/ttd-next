@@ -150,6 +150,7 @@ struct Gen {
     // (region_farms.cpp)
     void farms_and_fields();
     void weirs();
+    void wind_farms();
     // (region.cpp)
     void industries();
     void finish();

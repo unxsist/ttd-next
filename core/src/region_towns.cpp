@@ -91,7 +91,7 @@ void Gen::build_places() {
         return -1;
     };
     const int church = ct.find_object("church_a"), inn = ct.find_object("inn_a"), school = ct.find_object("school_a"), smithy = ct.find_object("smithy_a");
-    int houses = 0, people_all = 0, streets_all = 0, plans_all = 0, station_sites = 0;
+    int houses = 0, people_all = 0, streets_all = 0, plans_all = 0, station_sites = 0, station_ends = 0;
     std::vector<int> fail_count(256, 0);
     // The biggest first: a village does not take a city's land.
     std::vector<std::size_t> order(places.size());
@@ -224,6 +224,7 @@ void Gen::build_places() {
             if (p.rank <= 2 && year >= 1830) {
                 const i32 L = p.rank == 0 ? 22 : p.rank == 1 ? 18 : 12, Wd = p.rank <= 1 ? 3 : 2;
                 bool done_site = false;
+                for (int want_ends = 1; want_ends >= 0 && !done_site; --want_ends) // (with clear approaches; else the strip alone)
                 for (i32 off = max_of<i32>(3, R / 6); off <= max_of<i32>(6, R / 2) && !done_site; ++off)
                     for (int side = -1; side <= 1 && !done_site; side += 2)
                         for (i32 sh = 0; sh <= L && !done_site; sh += 2)
@@ -233,13 +234,42 @@ void Gen::build_places() {
                                 const i32 sw = ns ? Wd : L, shh = ns ? L : Wd;
                                 const i32 x0 = side < 0 && ns ? ax0 - Wd + 1 : ax0, y0 = side < 0 && !ns ? ay0 - Wd + 1 : ay0;
                                 bool ok = true;
+                                i32 lo_h = 1 << 20, hi_h = -(1 << 20);
                                 for (i32 j = y0 - 1; j <= y0 + shh && ok; ++j)
                                     for (i32 i = x0 - 1; i <= x0 + sw && ok; ++i) {
                                         const bool inner = i >= x0 && i < x0 + sw && j >= y0 && j < y0 + shh;
                                         if (!g.in(i, j) || !in_map(i, j)) { ok = false; break; }
                                         if (inner && (!free_at(i, j) || cm.tile_high(i, j) - cm.tile_low(i, j) > 1 || (mark[ti(i, j)] & kMarkWater) != 0)) ok = false;
+                                        if (inner) {
+                                            lo_h = min_of<i32>(lo_h, cm.tile_low(i, j));
+                                            hi_h = max_of<i32>(hi_h, cm.tile_high(i, j));
+                                        }
+                                    }
+                                if (!ok || hi_h - lo_h > 2) continue; // (at one level, or near it)
+                                // The approaches: 10 tiles straight on from each end, the track's line, free of
+                                // buildings and water (a street may cross: a level crossing); held open below.
+                                const i32 ex = ns ? 0 : 1, ey = ns ? 1 : 0;
+                                const i32 lx = ns ? x0 + (side > 0 ? 0 : sw - 1) : x0, ly = ns ? y0 : y0 + (side > 0 ? 0 : shh - 1); // the track's row: the far side from the forecourt
+                                const i32 tx0 = ns ? (side > 0 ? x0 + sw - 1 : x0) : x0, ty0 = ns ? y0 : (side > 0 ? y0 + shh - 1 : y0);
+                                (void)lx;
+                                (void)ly;
+                                const i32 ln = ns ? shh : sw;
+                                for (int end = 0; end < 2 && ok && want_ends != 0; ++end)
+                                    for (i32 k = 1; k <= 10 && ok; ++k) {
+                                        const i32 qx = end == 0 ? tx0 - ex * k : tx0 + ex * (ln - 1 + k), qy = end == 0 ? ty0 - ey * k : ty0 + ey * (ln - 1 + k);
+                                        if (!g.in(qx, qy) || !in_map(qx, qy) || (mark[ti(qx, qy)] & kMarkWater) != 0 || (cm.tile(qx, qy).flags & kTileBlocked) != 0 ||
+                                            g.st[g.at(qx, qy)] == 2)
+                                            ok = false;
                                     }
                                 if (!ok) continue;
+                                for (int end = 0; end < 2 && want_ends != 0; ++end)
+                                    for (i32 k = 1; k <= 10; ++k) {
+                                        const i32 qx = end == 0 ? tx0 - ex * k : tx0 + ex * (ln - 1 + k), qy = end == 0 ? ty0 - ey * k : ty0 + ey * (ln - 1 + k);
+                                        if (g.st[g.at(qx, qy)] == 0) {
+                                            g.st[g.at(qx, qy)] = 2; // (held open: no house, no street along it)
+                                            m.tile(qx, qy).forest_density = 0;
+                                        }
+                                    }
                                 // The forecourt: the long row nearest the high street.
                                 for (i32 j = y0; j < y0 + shh; ++j)
                                     for (i32 i = x0; i < x0 + sw; ++i) {
@@ -266,6 +296,7 @@ void Gen::build_places() {
                                     fy += sty_;
                                 }
                                 ++station_sites;
+                                if (want_ends != 0) ++station_ends;
                                 done_site = true;
                             }
             }
@@ -1290,7 +1321,7 @@ void Gen::build_places() {
         }
     }
     char buf[160];
-    std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d, station sites %d", places.size(), houses, people_all, streets_all, plans_all, station_sites);
+    std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d, station sites %d (%d with clear approaches)", places.size(), houses, people_all, streets_all, plans_all, station_sites, station_ends);
     note(buf);
     for (int e = 0; e < 256; ++e)
         if (fail_count[static_cast<std::size_t>(e)] > 0) {

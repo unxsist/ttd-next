@@ -755,7 +755,7 @@ void FWbPlaced::Set(const TArray<FItem>& Items)
 		C->MarkRenderStateDirty();
 		Shown += P.Value.Num();
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: modes: %d station parts, depots and piles drawn (of %d asked)"), Shown, Items.Num());
+	UE_LOG(LogWb, Display, TEXT("LogWb: modes: %s: %d drawn (of %d asked)"), Label, Shown, Items.Num());
 }
 
 // ---- The demo: made-up ships and aircraft, to judge the look before the simulation has them ---------------
@@ -1009,8 +1009,8 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	bDemo = bInDemo;
 	Ships.Init(Owner, Steam);
 	Air.Init(Owner);
-	Parts.Init(Owner);
-	Canals.Init(Owner);
+	Parts.Init(Owner, TEXT("station parts, depots, airports and piles"));
+	Canals.Init(Owner, TEXT("canals and locks"));
 	bInit = true;
 	FString Follow;
 	if (FParse::Value(FCommandLine::Get(), TEXT("modesfollow="), Follow))

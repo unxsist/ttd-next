@@ -136,12 +136,13 @@ class WAYBILL_API FWbPlaced
 {
 public:
 	struct FItem { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };   // map metres; compass bearing the art's front (-Y) faces
-	void Init(AActor* InOwner) { Owner = InOwner; }
+	void Init(AActor* InOwner, const TCHAR* InLabel = TEXT("station parts")) { Owner = InOwner; Label = InLabel; }
 	void Set(const TArray<FItem>& Items);
 	int32 Num() const { return Shown; }
 
 private:
 	AActor* Owner = nullptr;
+	const TCHAR* Label = TEXT("");
 	uint32 Signature = 0;
 	int32 Shown = 0;
 	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;

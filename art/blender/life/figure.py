@@ -183,9 +183,42 @@ def face_paint(skin, hair):
     return fn
 
 
+def _face_cut(P, d, brow=1.650, front=-0.030):
+    """Keeps hair off the face: removes what lies in front of the face below the brow."""
+    return np.maximum(d, -np.maximum(P[:, 1] - front, P[:, 2] - brow))
+
+
 def hair_fn(kind, hatted=False):
-    """short (men), full (a 1905 pompadour), bun (full with a knot on top), nape (full with a knot low at the back), plaits (a girl)."""
+    """short (men), full (a 1905 pompadour), bun (full with a knot on top), nape (full with a knot low at the back), plaits (a girl).
+    The decades (2026-11-15): bob (to the jaw, a fringe), long (loose to the shoulders), ponytail, bald (a fringe of hair round the
+    back and sides), curly (full, close curls), shoulder (a man's 1970s hair over the collar)."""
     def fn(P):
+        if kind in ("bob", "long", "shoulder"):
+            d = sdf.ellipsoid(P, (0, 0.016, 1.630), (0.097, 0.110, 0.104))
+            if kind == "long":
+                d = sdf.smin(d, sdf.capsule(P, (0, 0.050, 1.60), (0, 0.072, 1.37), 0.090, 0.072), 0.03)
+                d = np.maximum(d, -np.maximum(np.abs(P[:, 0]) - 0.060, P[:, 1] + 0.005))     # it parts behind the neck's front
+                low = 1.34
+            elif kind == "shoulder":
+                d = sdf.smin(d, sdf.capsule(P, (0, 0.055, 1.60), (0, 0.065, 1.46), 0.080, 0.070), 0.03)
+                low = 1.44
+            else:
+                low = 1.505
+            d = _face_cut(P, d, brow=1.648 if kind != "shoulder" else 1.655)
+            return np.maximum(d, low - P[:, 2])
+        if kind == "ponytail":
+            d = sdf.ellipsoid(P, (0, 0.016, 1.648), (0.093, 0.106, 0.088))
+            line = (P[:, 2] - 1.590) * 0.67 + (P[:, 1] + 0.042) * 0.74
+            d = np.maximum(d, -line)
+            return sdf.smin(d, sdf.capsule(P, (0, 0.105, 1.655), (0, 0.140, 1.47), 0.026, 0.014), 0.012)
+        if kind == "bald":
+            d = sdf.ellipsoid(P, (0, 0.016, 1.622), (0.081, 0.098, 0.094))
+            d = np.maximum(d, P[:, 2] - (1.615 + 0.10 * np.clip(-P[:, 1], 0, 1)))
+            return np.maximum(d, -(P[:, 1] + 0.010))
+        if kind == "curly":
+            d = sdf.ellipsoid(P, (0, 0.014, 1.645), (0.104, 0.114, 0.100))
+            d = d - 0.0045 * np.sin(P[:, 0] * 160.0) * np.sin(P[:, 1] * 150.0 + 1.0) * np.sin(P[:, 2] * 170.0 + 2.0)
+            return np.maximum(_face_cut(P, d, brow=1.652), 1.56 - P[:, 2])
         if kind == "short":
             d = sdf.ellipsoid(P, (0, 0.013, 1.630), (0.082, 0.099, 0.096))
             line = (P[:, 2] - (1.625 if hatted else 1.598)) * 0.67 + (P[:, 1] + 0.036) * 0.74
@@ -200,6 +233,22 @@ def hair_fn(kind, hatted=False):
                 for s in (-1, 1):
                     d = sdf.smin(d, sdf.capsule(P, (0.07 * s, 0.03, 1.58), (0.085 * s, -0.01, 1.36), 0.022, 0.017), 0.015)
         return np.maximum(d, -line)
+    return fn
+
+
+def beard_fn(kind):
+    """full (cheeks, jaw and chin), moustache, goatee. Head-local standard coordinates, like head_fn."""
+    def fn(P):
+        tache = sdf.ellipsoid(P, (0, -0.088, 1.563), (0.028, 0.016, 0.009))
+        if kind == "moustache":
+            return tache
+        if kind == "goatee":
+            return sdf.smin(tache, sdf.ellipsoid(P, (0, -0.080, 1.520), (0.022, 0.022, 0.026)), 0.01)
+        d = sdf.ellipsoid(P, (0, -0.030, 1.548), (0.076, 0.072, 0.060))
+        d = np.maximum(d, P[:, 2] - (1.590 - 0.25 * np.clip(-P[:, 1] - 0.06, 0, 1)))     # up to the cheekbones at the sides, under the mouth in front
+        d = np.maximum(d, P[:, 1] - 0.025)
+        d = np.maximum(d, -np.maximum(np.abs(P[:, 0]) - 0.020, np.maximum(-P[:, 1] - 0.115, np.abs(P[:, 2] - 1.552) - 0.006)))   # the mouth stays open
+        return sdf.smin(d, tache, 0.006)
     return fn
 
 
@@ -284,6 +333,63 @@ def hat_parts(kind, c1="black", c2="black", c3="red"):
             return sdf.smin(crown, brim, 0.012)
         out.append((fn, (-0.14, -0.15, -0.03), (0.14, 0.15, 0.09), paint_where((lambda Q: (Q[:, 2] > 0.010) & (Q[:, 2] < 0.034) & (_ellr(Q, a, b) < 1.18), c2), default=c1)))
         out.append((lambda Q: sdf.ellipsoid(Q, (-0.075, -0.045, 0.040), (0.030, 0.030, 0.026)), (-0.11, -0.08, 0.01), (-0.04, -0.01, 0.07), c3))
+    elif kind == "trilby":           # a soft felt hat with a pinched crown and a brim turned down in front (1920s to 1960s)
+        def fn(Q):
+            crown = np.maximum(sdf.ellipsoid(Q, (0, 0.004, 0.012), (a + 0.006, b + 0.008, 0.100)), Q[:, 2] - 0.098)
+            crown = np.maximum(crown, -Q[:, 2])
+            crown = np.maximum(crown, -sdf.ellipsoid(Q, (0, 0.010, 0.112), (0.020, 0.075, 0.030)))          # the crease along the top
+            rr = _ellr(Q, 0.150, 0.168)
+            zb = 0.004 + 0.016 * np.clip(-Q[:, 1] / 0.168, 0, 1) ** 2 * -1.0 + 0.010 * np.clip(Q[:, 1] / 0.168, 0, 1) ** 2
+            brim = np.maximum((rr - 1.0) * 0.150, np.abs(Q[:, 2] - zb) - 0.006)
+            return sdf.smin(crown, brim, 0.010) - 0.002
+        out.append((fn, (-0.17, -0.19, -0.03), (0.17, 0.19, 0.12), paint_where((lambda Q: (Q[:, 2] > 0.010) & (Q[:, 2] < 0.032) & (_ellr(Q, a, b) < 1.16), c2), default=c1)))
+    elif kind == "cloche":           # a close bell of felt pulled down to the brows (1920s and early 1930s)
+        def fn(Q):
+            d = sdf.ellipsoid(Q, (0, 0.006, 0.0), (a + 0.014, b + 0.014, 0.096))
+            edge = Q[:, 2] + 0.030 - 0.22 * np.clip(Q[:, 1], -1, 1)                    # lower behind than in front
+            d = np.maximum(d, -edge)
+            lip = np.maximum(sdf.ellipsoid(Q, (0, 0.006, -0.0), (a + 0.030, b + 0.030, 0.10)), np.abs(edge - 0.010) - 0.009)
+            return sdf.smin(d, lip, 0.008) - 0.002
+        out.append((fn, (-0.14, -0.15, -0.09), (0.14, 0.15, 0.11), paint_where((lambda Q: (Q[:, 2] + 0.030 - 0.22 * Q[:, 1] < 0.034) & (Q[:, 2] + 0.030 - 0.22 * Q[:, 1] > 0.020), c2), default=c1)))
+    elif kind == "headscarf":        # a square scarf over the hair, knotted under the chin (1940s to 1960s)
+        def fn(Q):
+            d = sdf.ellipsoid(Q, (0, 0.012, -0.030), (a + 0.012, b + 0.012, 0.118))
+            d = np.maximum(d, -np.maximum(Q[:, 1] + 0.028, Q[:, 2] + 0.005))                # the face shows
+            d = np.maximum(d, -(Q[:, 2] + 0.150))
+            knot = sdf.ellipsoid(Q, (0, -0.050, -0.152), (0.020, 0.018, 0.016))
+            return sdf.smin(d, knot, 0.012)
+        out.append((fn, (-0.12, -0.13, -0.18), (0.12, 0.14, 0.10), c1))
+    elif kind == "beanie":           # a knitted hat with a turned-up band
+        def fn(Q):
+            d = np.maximum(sdf.ellipsoid(Q, (0, 0.006, -0.004), (a + 0.010, b + 0.010, 0.098)), -(Q[:, 2] + 0.022))
+            band = np.maximum(sdf.ellipsoid(Q, (0, 0.006, -0.004), (a + 0.017, b + 0.017, 0.10)), np.abs(Q[:, 2] + 0.004) - 0.018)
+            return np.minimum(d, band) - 0.0015 * np.sin(np.arctan2(Q[:, 1], Q[:, 0]) * 40.0)
+        out.append((fn, (-0.12, -0.13, -0.04), (0.12, 0.14, 0.11), c1))
+    elif kind == "baseball":         # a peaked cotton cap (1980s on)
+        Rv = rx(-10).astype(np.float32)
+
+        def fn(Q):
+            crown = np.maximum(sdf.ellipsoid(Q, (0, 0.006, -0.004), (a + 0.006, b + 0.006, 0.084)), -(Q[:, 2] + 0.008))
+            V = (Q - np.array([0, -0.120, -0.002], np.float32)) @ Rv
+            peak = np.maximum(sdf.ellipsoid(V, (0, 0, 0), (0.078, 0.072, 0.006)), V[:, 1] - 0.018)
+            return np.minimum(crown, peak) - 0.001
+        out.append((fn, (-0.12, -0.21, -0.04), (0.12, 0.13, 0.10), paint_where((lambda Q: Q[:, 1] < -0.10, c2), default=c1)))
+    elif kind == "tophat":           # a tall silk hat (the Victorian gentleman)
+        def fn(Q):
+            t = np.clip(Q[:, 2] / 0.165, 0.0, 1.0)
+            rr = _ellr(Q, a + 0.004 + 0.008 * t, b + 0.004 + 0.008 * t)
+            crown = np.maximum((rr - 1.0) * a, np.abs(Q[:, 2] - 0.083) - 0.083)
+            br = _ellr(Q, 0.136, 0.152)
+            zb = 0.004 + 0.022 * np.clip(np.abs(Q[:, 0]) / 0.136, 0, 1.2) ** 4
+            brim = np.maximum((br - 1.0) * 0.136, np.abs(Q[:, 2] - zb) - 0.006)
+            return sdf.smin(crown, brim, 0.008) - 0.002
+        out.append((fn, (-0.15, -0.17, -0.03), (0.15, 0.17, 0.19), paint_where((lambda Q: (Q[:, 2] > 0.010) & (Q[:, 2] < 0.036) & (_ellr(Q, a, b) < 1.2), c2), default=c1)))
+    elif kind == "headphones":       # over-ear headphones on bare hair (2000s on)
+        def fn(Q):
+            band = np.maximum(sdf.torus(Q, (0, 0.012, -0.040), 0.112, 0.009, axis=(0, 1, 0)), -(Q[:, 2] + 0.020))
+            cups = np.minimum(sdf.ellipsoid(Q, (0.094, 0.012, -0.060), (0.020, 0.036, 0.040)), sdf.ellipsoid(Q, (-0.094, 0.012, -0.060), (0.020, 0.036, 0.040)))
+            return np.minimum(band, cups)
+        out.append((fn, (-0.13, -0.05, -0.11), (0.13, 0.07, 0.09), c1))
     elif kind == "bonnet":
         def fn(Q):
             d = sdf.ellipsoid(Q, (0, 0.030, -0.035), (0.097, 0.110, 0.100))
@@ -440,27 +546,42 @@ def build_person(spec, voxel=0.0045):
         toe = an + td * 0.172 - up * 0.056
         toes[sd] = toe
         F.skin = "foot_" + SIDE[sd]
-        if lower in ("trousers", "dress_short") or stance != "stand" or out.get("show_shoes", False):
+        if out.get("soles"):          # trainers: a pale sole under a coloured upper (1980s on)
+            shoe = paint_where((lambda P, an=an, up=up: P[:, 2] < an[2] - 0.062, out["soles"]), default=out.get("shoes", "black"))
+        if lower in ("trousers", "dress_short", "shorts") or stance != "stand" or out.get("show_shoes", False):
             F.cap(heel, toe, 0.040, 0.031, shoe, k=0.0)
             F.cap(an - up * 0.02, an - up * 0.05 + td * 0.03, 0.040, 0.040, shoe, k=0.02)
             F.cap(heel - td * 0.004 - up * 0.02, heel + td * 0.02 - up * 0.02, 0.034, 0.034, shoe, k=0.0)
         else:
             F.cap(an + td * 0.09 - up * 0.052, toe + td * 0.035, 0.034, 0.028, shoe, k=0.0)   # a shoe tip under the hem
-    if lower == "trousers":
+    if lower in ("trousers", "shorts"):
+        # trouser_r: (thigh top, knee, knee, hem) radii; the default is the full trouser of 1905, slim (0.084, 0.062, 0.058, 0.046) is
+        # a 1960s or 2010s cut, flared (0.090, 0.066, 0.064, 0.098) the 1970s bell-bottom, wide (0.096, 0.080, 0.080, 0.078) the 1940s or 2040s
+        tr = out.get("trouser_r", (0.092, 0.071, 0.069, 0.061))
         F.skin = "pelvis"
         F.ell((0, 0.005, B["pelvis_z"] - 0.03), (B["hip_r"][0] + 0.004, B["hip_r"][1] + 0.002, 0.125), lp, k=0.0, frame=T, cloth=0.003)
         for sd in (1, -1):
             F.skin = "thigh_" + SIDE[sd]
-            F.cap(hips[sd], knees[sd], 0.092, 0.071, lp, k=0.045, cloth=0.009, cloth_f=(10.0, 10.0, 5.0))
+            if lower == "shorts":     # to a hand above the knee, bare (or stockinged) legs below
+                kp = hips[sd] + (knees[sd] - hips[sd]) * 0.86
+                F.cap(hips[sd], kp, tr[0], tr[1] + 0.006, lp, k=0.045, cloth=0.008, cloth_f=(10.0, 10.0, 5.0))
+                F.cap(hips[sd], knees[sd], 0.070, 0.050, out.get("legs_paint", skin), k=0.02)
+                F.skin = "shin_" + SIDE[sd]
+                F.cap(knees[sd], ankles[sd], 0.050, 0.038, out.get("legs_paint", skin), k=0.02)
+                continue
+            F.cap(hips[sd], knees[sd], tr[0], tr[1], lp, k=0.045, cloth=0.009, cloth_f=(10.0, 10.0, 5.0))
             F.skin = "shin_" + SIDE[sd]
-            F.cap(knees[sd], ankles[sd] + np.array([0, 0, 0.012]), 0.069, 0.061, lp, k=0.03, cloth=0.009, cloth_f=(10.0, 10.0, 6.0))
-    elif lower == "dress_short":      # a child's legs under a short dress
+            F.cap(knees[sd], ankles[sd] + np.array([0, 0, 0.012]), tr[2], tr[3], lp, k=0.03, cloth=0.009, cloth_f=(10.0, 10.0, 6.0))
+    elif lower == "dress_short":      # legs under a short dress or skirt: a child's, or (leg_r) a woman's in stockings
         lgp = out.get("legs_paint", "charcoal")
+        lr = out.get("leg_r", (0.072, 0.052, 0.050, 0.040))
         for sd in (1, -1):
             F.skin = "thigh_" + SIDE[sd]
-            F.cap(hips[sd], knees[sd], 0.072, 0.052, lgp, k=0.03)
+            F.cap(hips[sd], knees[sd], lr[0], lr[1], lgp, k=0.03)
             F.skin = "shin_" + SIDE[sd]
-            F.cap(knees[sd], ankles[sd], 0.050, 0.040, lgp, k=0.02)
+            F.cap(knees[sd], ankles[sd], lr[2], lr[3], lgp, k=0.02)
+            if len(lr) > 4:           # a calf
+                F.cap(knees[sd] + (ankles[sd] - knees[sd]) * 0.18, knees[sd] + (ankles[sd] - knees[sd]) * 0.55, lr[4], lr[3], lgp, k=0.03)
 
     # ---- the torso and what is worn on it
     top = out.get("top", "jacket")
@@ -478,8 +599,14 @@ def build_person(spec, voxel=0.0045):
                "frock": dict(hem=0.56, flare=0.040, vee=(1.43, 1.30, 0.050)),
                "coat": dict(hem=0.98, flare=0.0, vee=(1.43, 1.30, 0.045), grow=0.012)}[top]
         cfg.update(out.get("top_cfg", {}))
-        F.local(jacket_fn(B, **cfg), tl, th, tp, frame=T, cloth=0.008, cloth_f=(9.0, 9.0, 6.0))
-        nb = out.get("buttons", {"jacket": 2, "waistcoat": 4, "uniform": 5, "frock": 4, "coat": 3}[top])
+        jp = tp
+        if out.get("quilt"):
+            jp = paint_where((lambda P: np.sin(P[:, 2] * 2 * np.pi / 0.070) > 0.80, out["quilt"]), default=tp)
+        if out.get("zip"):        # a zipped front: a thin line of another colour instead of buttons
+            jp = paint_where((lambda P: (np.abs(P[:, 0]) < 0.006) & (P[:, 1] < 0.0), out["zip"]), default=jp) if not callable(jp) else paint_where(
+                (lambda P: (np.abs(P[:, 0]) < 0.006) & (P[:, 1] < 0.0), out["zip"]), (lambda P: np.sin(P[:, 2] * 2 * np.pi / 0.070) > 0.80, out["quilt"]), default=tp)
+        F.local(jacket_fn(B, **cfg), tl, th, jp, frame=T, cloth=0.008, cloth_f=(9.0, 9.0, 6.0))
+        nb = out.get("buttons", {"jacket": 2, "waistcoat": 4, "uniform": 5, "frock": 4, "coat": 3}[top]) if not out.get("zip") else 0
         bp = out.get("button_paint", "black")
         ztop = (cfg["vee"][1] - 0.035) if cfg.get("vee") else 1.40
         zbot = max(cfg["hem"] + 0.08, 0.92)
@@ -502,7 +629,9 @@ def build_person(spec, voxel=0.0045):
             rules.append((lambda P: (P[:, 1] < 0.0) & (np.abs(P[:, 0]) < 0.085) & (P[:, 2] < 1.36), out["bib"]))
         if out.get("yoke"):    # a contrasting collar and front
             rules.append((lambda P: (P[:, 2] > 1.36 - 0.5 * np.abs(P[:, 0])) & (P[:, 1] < 0.03), out["yoke"]))
-        F.local(torso_fn(B, 0.007), tl, th, paint_where(*rules, default=tp), frame=T, cloth=0.004)
+        if out.get("quilt"):      # quilted bands of a padded jacket
+            rules.append((lambda P: np.sin(P[:, 2] * 2 * np.pi / 0.070) > 0.80, out["quilt"]))
+        F.local(torso_fn(B, out.get("top_grow", 0.007)), tl, th, paint_where(*rules, default=tp), frame=T, cloth=0.004)
     if out.get("work_apron"):      # a leather or sacking apron over trousers: bib to the chest, skirt to the knees
         def wapron(P, base=torso_fn(B, 0.016)):
             d = base(P)
@@ -525,6 +654,17 @@ def build_person(spec, voxel=0.0045):
             wedge = np.maximum(np.abs(P[:, 0]) - 0.20 * np.clip((P[:, 2] - 1.27) / 0.16, 0, 1), P[:, 1] + 0.02)
             return np.maximum(d, -wedge)
         F.local(shawl, tl, th, out["shawl"], frame=T, cloth=0.006)
+
+    if out.get("vest"):            # a high-visibility vest over whatever is worn: two silver bands round the body (1985 on)
+        vg = (cfg.get("grow", 0.014) if top in ("jacket", "waistcoat", "uniform", "frock", "coat") else out.get("top_grow", 0.007)) + 0.012
+        F.skin = torso_skin(T)
+        F.local(jacket_fn(B, hem=0.93, flare=0.0, vee=(1.44, 1.24, 0.060), grow=vg, overlap=False), tl, th,
+                paint_where((lambda P: (np.abs(P[:, 2] - 1.02) < 0.016) | (np.abs(P[:, 2] - 1.19) < 0.016), "reflect"), default=out["vest"]),
+                frame=T, cloth=0.003)
+    if out.get("hood"):            # the hood of a parka, an anorak or a hooded top, lying on the back of the neck
+        F.skin = neck_skin(T)
+        F.local(lambda P: sdf.ellipsoid(P, (0, 0.085, 1.425), (0.105, 0.060, 0.065)), (-0.13, 0.0, 1.33), (0.13, 0.17, 1.52), out["hood"], frame=T, cloth=0.004)
+        F.skin = torso_skin(T)
 
     # ---- a skirt hangs plumb from the pelvis
     F.soft = None
@@ -611,9 +751,11 @@ def build_person(spec, voxel=0.0045):
     F.local(head_fn, *hb, face_paint(skin, out.get("hair_paint", "hair_brown")), k=0.02, frame=Hd)
     if hair != "none":
         F.local(hair_fn(hair, bool(out.get("hat"))), (-0.12, -0.13, 1.33), (0.12, 0.17, 1.80), out.get("hair_paint", "hair_brown"), frame=Hd)
+    if out.get("beard"):
+        F.local(beard_fn(out["beard"]), (-0.10, -0.13, 1.47), (0.10, 0.06, 1.62), out.get("beard_paint", out.get("hair_paint", "hair_brown")), frame=Hd)
     hat = out.get("hat")
     if hat:
-        hz_ = out.get("hat_z", 1.656 if hair == "short" else 1.682)
+        hz_ = out.get("hat_z", 1.656 if hair in ("short", "bald") else 1.682)
         Hh = Frame((0, 0, 0), Hd.w((0, 0.010, hz_)), Hd.R @ rz(out.get("hat_yaw", 0.0)), k_head * out.get("hat_k", 1.0))
         for fn, lo_, hi_, p in hat_parts(hat, *out.get("hat_paints", ("black", "black", "red"))):
             F.local(fn, lo_, hi_, p, frame=Hh)
@@ -622,7 +764,7 @@ def build_person(spec, voxel=0.0045):
     # ---- arms
     sleeve = out.get("sleeve", tp)
     rolled = out.get("rolled", False)
-    wide = {"jacket": 0.0, "uniform": 0.0, "frock": 0.002, "coat": -0.004}.get(top, -0.008)
+    wide = {"jacket": 0.0, "uniform": 0.0, "frock": 0.002, "coat": -0.004}.get(top, -0.008) + out.get("sleeve_grow", 0.0)
     if sex == "f":
         wide -= 0.006
     hands = {}
@@ -646,7 +788,22 @@ def build_person(spec, voxel=0.0045):
         r0, r1, r2 = 0.058 + wide, 0.049 + wide, 0.042 + wide
         shoulders[sd], elbows[sd], wrists[sd] = sh, el, wr
         F.skin = "upper_arm_" + SIDE[sd]
-        F.cap(sh, el, r0, r1, sleeve, k=0.03, cloth=0.008, cloth_f=(12.0, 12.0, 9.0))
+        sp_ = sleeve
+        if out.get("quilt") and out.get("quilt_sleeves", True):
+            sp_ = paint_where((lambda P: np.sin(P[:, 2] * 2 * np.pi / 0.070) > 0.80, out["quilt"]), default=sleeve)
+        if out.get("sleeve_len") == "short":      # a T-shirt or a summer dress: the sleeve stops half way down the upper arm
+            F.cap(sh, sh + (el - sh) * 0.48, r0 + 0.004, r1 + 0.006, sp_, k=0.03, cloth=0.006)
+            F.cap(sh, el, 0.046, 0.040, skin, k=0.02)
+            F.skin = "forearm_" + SIDE[sd]
+            F.cap(el, wr, 0.040, 0.031, skin, k=0.01)
+            hands[sd] = wr + fd * 0.055
+            F.skin = "hand_" + SIDE[sd]
+            if a[-1] != "nohand":
+                F.cap(wr - fd * 0.01, wr + fd * 0.012, 0.030, 0.029, skin, k=0.01)
+                hand_parts(F, wr, fd, skin, sd)
+            shoulders[sd], elbows[sd], wrists[sd] = sh, el, wr
+            continue
+        F.cap(sh, el, r0, r1, sp_, k=0.03, cloth=0.008, cloth_f=(12.0, 12.0, 9.0))
         if out.get("shawl"):
             F.cap(sh, sh + (el - sh) * 0.72, r0 + 0.022, r1 + 0.026, out["shawl"], k=0.03, cloth=0.006)
         F.skin = "forearm_" + SIDE[sd]
@@ -654,7 +811,7 @@ def build_person(spec, voxel=0.0045):
             F.cap(el, el + fd * 0.05, r1 + 0.006, r1 + 0.004, sleeve, k=0.0)
             F.cap(el, wr, 0.040, 0.031, skin, k=0.01)
         else:
-            F.cap(el, wr - fd * 0.01, r1, r2, sleeve, k=0.025, cloth=0.008, cloth_f=(12.0, 12.0, 9.0))
+            F.cap(el, wr - fd * 0.01, r1, r2, sp_, k=0.025, cloth=0.008, cloth_f=(12.0, 12.0, 9.0))
             cuff = out.get("cuff", "white" if (sex == "m" and top in ("jacket", "frock", "uniform")) else None)
             if cuff:
                 F.cap(wr - fd * 0.02, wr + fd * 0.012, r2 - 0.005, r2 - 0.006, cuff, k=0.0)
@@ -754,6 +911,29 @@ def build_person(spec, voxel=0.0045):
                                                                      sdf.cylinder(P, cw - np.array([0.012, 0, 0], np.float32), cw + np.array([0.012, 0, 0], np.float32), 0.09) - 0.004),
                       cw - 0.13, cw + 0.13, "iron")
             info["truck"] = {"axle": base + np.array([0.0, lean_y + 0.03, 0.115]), "handle": np.array([base[0], base[1], topz]), "wheel_r": 0.114}
+        elif kind == "phone":      # a phone in the hand, screen to the palm (2005 on)
+            F.box(h + np.array([0.0, -0.016, -0.028]), (0.0045, 0.036, 0.074), 0.004, "phone_black", R=rx(-8), frame=fr)
+        elif kind == "coffee":     # a takeaway cup (2000 on)
+            c = h + np.array([0.0, -0.040, -0.004])
+            F.cap(c - np.array([0, 0, 0.055]), c + np.array([0, 0, 0.050]), 0.030, 0.040, "cup_white", frame=fr)
+            F.cap(c + np.array([0, 0, 0.050]), c + np.array([0, 0, 0.062]), 0.042, 0.040, item[2] if len(item) > 2 else "black_tech", frame=fr)
+        elif kind == "carrier":    # a carrier bag of shopping (1970s on): plastic, or a cloth bag in The Quiet
+            c = h + np.array([0.0, 0.0, -0.21])
+            F.box(c, (0.045, 0.150, 0.150), 0.040, item[2] if len(item) > 2 else "plastic_white", cloth=0.008, frame=fr)
+            for dy in (-0.05, 0.05):          # the handles, gathered in the hand
+                F.cap(h + np.array([0.0, dy * 0.3, -0.01]), c + np.array([0.0, dy, 0.14]), 0.008, 0.008, item[2] if len(item) > 2 else "plastic_white", frame=fr)
+        elif kind in ("backpack", "shoulderbag"):
+            F.skin = torso_skin(T)
+            col = item[2] if len(item) > 2 else "black_tech"
+            if kind == "backpack":   # on both shoulders (1980s on)
+                F.local(lambda P: sdf.box(P, (0, 0.205, 1.20), (0.135, 0.062, 0.185), 0.045), (-0.18, 0.12, 0.96), (0.18, 0.30, 1.44), col, frame=T)
+                for sx in (-1, 1):
+                    F.local(lambda P, sx=sx: sdf.capsule(P, (sx * 0.085, 0.150, 1.38), (sx * 0.105, -0.115, 1.27), 0.014, 0.012),
+                            (-0.16, -0.16, 1.20), (0.16, 0.18, 1.45), col, frame=T)
+            else:                    # across the body, the bag at the hip on the other side
+                F.local(lambda P: sdf.capsule(P, (sd * 0.13, 0.0, 1.41), (-sd * 0.17, -0.03, 0.98), 0.024, 0.024),
+                        (-0.24, -0.16, 0.90), (0.24, 0.16, 1.46), col, frame=T)
+                F.local(lambda P: sdf.box(P, (-sd * 0.205, -0.02, 0.92), (0.035, 0.120, 0.095), 0.025), (-0.30, -0.20, 0.78), (0.30, 0.16, 1.05), col, frame=T)
         elif kind == "reins":
             pass
     # the ground: flat soles

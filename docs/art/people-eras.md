@@ -1,0 +1,50 @@
+# People of every era: the wardrobe plan
+
+Owner: `art-people` (quality pass, 15 November 2026). Every person in the game wore 1905 clothes in every year. This is
+how that ends.
+
+## How it works
+
+- **Same people, new clothes.** The map still places era-neutral ids (`person_man_a`, `person_woman_b`,
+  `person_traveller_a`, `person_child_a`...). The game dresses each one for its year from the era sets:
+  `person_<year>_<pool>_<letter>` (`art/blender/life/wardrobe.py`; engine: `game/Source/Waybill/Private/WbLifeWardrobe.cpp`).
+- **Pools**: `man`, `woman` (from `person_man_*`, `person_woman_*`), `girl`, `boy` (`child_a`, `child_b`), `traveller_m`,
+  `traveller_f`, `seated_m`, `seated_f`; later `porter`, `guard`, `stationmaster`, `labourer`, `farmhand`, `angler`.
+  Letter `d` in `man`/`woman` is an old person, dressed one era behind.
+- **Which era.** A set covers the years nearer to it than to its neighbours (1905 set to 1917, 1930 set 1918 to 1942,
+  1955 set 1943 to 1963, 1972 set 1964 to 1981, 1992 set 1982 to 2003, 2015 set 2004 to 2029, 2045 set from 2030).
+  Early in an era up to 38% of adults still wear the last era's clothes, falling to 8% (the old, the slow); children
+  never. The choice is the person's own seed, so nobody flickers between years.
+- **When the era turns during a game**, people change out of sight (indoors, aboard, more than 350 m from the camera).
+- **Old trades end.** The smith, the mower and the carter are not cast once their era is 35 years gone.
+- No era set imported: everything is drawn as before (the 1905 cast).
+
+## The eras (silhouette first, then colour)
+
+From the game camera a person is 10 to 40 pixels tall: hats or no hats, hem length, coat length, trousers on women and
+the colour of the top half carry the decade. Colours follow `docs/art/colour.md` section 4; about one person in four
+wears a clear colour even in the dark eras.
+
+| Set | Years | Silhouette | Colour |
+|---|---|---|---|
+| 1905 (the existing cast) | to 1917 | bowlers, toppers, boaters, wide flowered hats; floor-length skirts, frock coats | black, brown, navy, white, claret; madder and mustard shawls |
+| 1930 | 1918–1942 | trilbies, cloche hats, long overcoats, calf-length coats and dresses (legs show), wide trousers, gymslips and shorts | camel, bottle green, burgundy, cornflower, charcoal |
+| 1955 | 1943–1963 | hats going (some trilbies), headscarves, raincoats, full calf skirts, pencil skirts, leather jacket and jeans | grey, brown, beige macs; cherry, pastel pink, powder blue, mint, teal |
+| 1972 | 1964–1981 | long hair, beards and moustaches, flares, minis and maxis, parkas with hoods, polo necks, denim | mustard, orange, rust, brown, denim, cherry, teal |
+| 1992 | 1982–2003 | perms, baseball caps, shell suits, cagoules, shoulder pads, leggings, white trainers, backpacks | purple, teal, fuchsia, royal blue, red, denim, yellow |
+| 2015 | 2004–2029 | puffer jackets, hoodies, skinny jeans, beanies, headphones, phones in hand, takeaway coffee, a headscarf | black, grey, camel, olive; pink and red on children; a mixed town |
+| 2045 (The Quiet) | 2030 on | long light coats, loose wide trousers, work jackets, sling and cloth bags, no hats | white, sand, sage, grey, navy; accents rust, mustard, cobalt |
+
+Per era: 3 men, 3 women, an old man and an old woman, a girl, a boy, two travellers with luggage, a man and a woman
+seated: 14 figures, each with the clips of its pool (idle, walk, talk; run for children; step_up for travellers; sit).
+New idle gesture `phone` (the phone comes up and is read, head bowed) for 2005 on.
+
+References: `art/2d/pass5/people/era_<year>/lineup.png` (GPT image, for silhouette and colour only).
+
+## Still to come (in this order)
+
+1. Railway staff by era: guard, porter, stationmaster (hi-vis from the 1980s), labourer and farm hand.
+2. Per-instance colour (a dye mask in the figure's texture and a hue from the instance's seed) so no two in a crowd
+   match: needs `M_Life` to read one more float; asked of the integrator.
+3. 1870 Victorian set (crinolines, bustles, top hats, smocks) for the earliest starts.
+4. Prams and pushchairs (1930 on, `push`), wheeled suitcases (1990 on), bicycles with riders (with the road traffic).

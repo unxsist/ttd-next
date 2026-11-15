@@ -7,7 +7,12 @@
 #include "WbObjects.h"
 #include "WbTune.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/GameViewportClient.h"
+#include "UnrealClient.h"
+#include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "EngineUtils.h"
@@ -16,6 +21,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "TextureResource.h"
+#include "Async/Async.h"
+#include "RenderingThread.h"
 
 AWbTerrain::AWbTerrain()
 {
@@ -38,25 +45,183 @@ AWbTerrain* AWbTerrain::Get(const UObject* WorldContext)
 	return nullptr;
 }
 
-void AWbTerrain::AddRing(int32 Ring, double Min, double Max, double HoleMin, double HoleMax, double ChunkSize, int32 Cells)
+// ---- The quadtree of chunks round the camera (big maps and memory) -------------------------------------------
+
+AWbTerrain::FChunk AWbTerrain::MakeChunk(uint64 Key) const
 {
-	for (double Y = Min; Y < Max - 1e-3; Y += ChunkSize)
+	FChunk C;
+	C.Level = KeyLevel(Key);
+	C.Size = NodeSize(C.Level);
+	C.Origin = FVector2D(RootMin + KeyI(Key) * C.Size, RootMin + KeyJ(Key) * C.Size);
+	C.Cells = FMath::RoundToInt32(64.0 / FWbTune::Get().F(TEXT("terrain.cell0_m"), 1.0f));
+	return C;
+}
+
+bool AWbTerrain::EyeNow(FVector& OutEyeM) const
+{
+	const UWorld* World = GetWorld();
+	if (const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr; PC && PC->PlayerCameraManager)
 	{
-		for (double X = Min; X < Max - 1e-3; X += ChunkSize)
+		OutEyeM = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
+		// Before the camera is placed it sits at the origin: look at the map's middle from high up instead.
+		if (OutEyeM.IsNearlyZero(1.0)) { OutEyeM = FVector(MapSizeM * 0.5, MapSizeM * 0.5, FMath::Max(400.0, MapSizeM * 0.4)); return false; }
+		return true;
+	}
+	OutEyeM = FVector(MapSizeM * 0.5, MapSizeM * 0.5, FMath::Max(400.0, MapSizeM * 0.4));
+	return false;
+}
+
+void AWbTerrain::SelectLod(const FVector& EyeM)
+{
+	Wanted.Reset();
+	Split.Reset();
+	LastEye = EyeM;
+	// How big a cell may look: the camera's own lens and the screen's width (the game's long lens makes far land big).
+	EyeFwd = FVector(0.0, 0.0, -1.0);
+	double FovDeg = 15.0, Width = 1920.0;
+	const UWorld* World = GetWorld();
+	if (const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr; PC && PC->PlayerCameraManager)
+	{
+		const FVector F = PC->PlayerCameraManager->GetCameraRotation().Vector();
+		EyeFwd = FVector(F.X, -F.Y, F.Z).GetSafeNormal();
+		FovDeg = FMath::Clamp(double(PC->PlayerCameraManager->GetFOVAngle()), 1.0, 170.0);
+	}
+	if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport) { Width = FMath::Max(320.0, double(GEngine->GameViewport->Viewport->GetSizeXY().X)); }
+	const FWbTune& T = FWbTune::Get();
+	PixelAngle = FMath::DegreesToRadians(FovDeg) / Width;
+	CellPx = FMath::Max(2.0, double(T.F(TEXT("terrain.cell_px"), 12.0f)));
+	CellPxOff = FMath::Max(CellPx, double(T.F(TEXT("terrain.cell_px_off"), 48.0f)));
+	// What counts as in view: the lens's angle times this, so a turn of the camera finds the land already fine.
+	ViewCos = FMath::Cos(FMath::Min(PI * 0.5, FMath::DegreesToRadians(FovDeg) * 0.5 * FMath::Max(1.0, double(T.F(TEXT("terrain.view_margin"), 2.5f)))));
+	SelectNode(RootLevel, 0, 0, EyeM);
+}
+
+void AWbTerrain::SelectNode(int32 Level, int32 I, int32 J, const FVector& EyeM)
+{
+	const double S = NodeSize(Level);
+	const double X0 = RootMin + I * S, Y0 = RootMin + J * S, X1 = X0 + S, Y1 = Y0 + S;
+	const double DomainMax = KindMin + KindSize;
+	if (X0 >= DomainMax || Y0 >= DomainMax || X1 <= KindMin || Y1 <= KindMin) { return; }   // beyond the scenery: nothing drawn
+	// The finest level a node may split to: the map itself 0 (1 m cells), its first 512 m of scenery 2 (4 m), beyond 4 (16 m).
+	auto Outside = [&](double M) { return X1 <= -M || Y1 <= -M || X0 >= MapSizeM + M || Y0 >= MapSizeM + M; };
+	const int32 MinLevel = Outside(512.0) ? 4 : Outside(0.0) ? 2 : 0;
+	const uint64 Key = NodeKey(Level, I, J);
+	if (Level > MinLevel)
+	{
+		const double CX = FMath::Clamp(EyeM.X, X0, X1), CY = FMath::Clamp(EyeM.Y, Y0, Y1);
+		const double GZ = Land.Height(CX, CY);
+		const double DZ = FMath::Max(0.0, EyeM.Z - GZ);
+		const double D = FMath::Max(1.0, FMath::Sqrt(FMath::Square(EyeM.X - CX) + FMath::Square(EyeM.Y - CY) + DZ * DZ));
+		// In view: the node's middle within the widened lens, allowing for the node's own size.
+		const FVector Mid((X0 + X1) * 0.5, (Y0 + Y1) * 0.5, GZ);
+		const FVector To = Mid - EyeM;
+		const double Dist = To.Size();
+		const double Radius = S * 0.7071;
+		bool bInView = Dist <= Radius * 1.05;
+		if (!bInView)
 		{
-			const bool bInHole = X >= HoleMin - 1e-3 && X + ChunkSize <= HoleMax + 1e-3 && Y >= HoleMin - 1e-3 && Y + ChunkSize <= HoleMax + 1e-3;
-			if (bInHole)
-			{
-				continue;
-			}
-			FChunk C;
-			C.Origin = FVector2D(X, Y);
-			C.Size = ChunkSize;
-			C.Cells = Cells;
-			C.Ring = Ring;
-			Chunks.Add(C);
+			const double C = FVector::DotProduct(To / Dist, EyeFwd);
+			const double Spread = FMath::Asin(FMath::Min(1.0, Radius / Dist));
+			bInView = FMath::Acos(FMath::Clamp(C, -1.0, 1.0)) - Spread <= FMath::Acos(ViewCos);
+		}
+		const double CellPixels = (S / 64.0) / (D * PixelAngle);
+		if (CellPixels > (bInView ? CellPx : CellPxOff))
+		{
+			Split.Add(Key);
+			for (int32 K = 0; K < 4; ++K) { SelectNode(Level - 1, I * 2 + (K & 1), J * 2 + (K >> 1), EyeM); }
+			return;
 		}
 	}
+	Wanted.Add(Key);
+}
+
+bool AWbTerrain::Covered(uint64 Key) const
+{
+	if (Wanted.Contains(Key)) { return Live.Contains(Key); }
+	if (Split.Contains(Key))
+	{
+		const int32 L = KeyLevel(Key), I = KeyI(Key), J = KeyJ(Key);
+		for (int32 K = 0; K < 4; ++K) { if (!Covered(NodeKey(L - 1, I * 2 + (K & 1), J * 2 + (K >> 1)))) { return false; } }
+	}
+	return true;
+}
+
+int32 AWbTerrain::NumMissingChunks() const
+{
+	int32 N = 0;
+	for (uint64 K : Wanted) { N += Live.Contains(K) ? 0 : 1; }
+	return N;
+}
+
+void AWbTerrain::DropChunk(uint64 Key)
+{
+	if (FChunk* C = Live.Find(Key))
+	{
+		if (C->Component)
+		{
+			ChunkComponents.Remove(C->Component);
+			C->Component->DestroyComponent();
+		}
+		Live.Remove(Key);
+		++Dropped;
+	}
+}
+
+int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
+{
+	const double T0 = FPlatformTime::Seconds();
+	TArray<TPair<double, uint64>> Missing;
+	for (uint64 K : Wanted)
+	{
+		if (Live.Contains(K)) { continue; }
+		const double S = NodeSize(KeyLevel(K));
+		const double CX = RootMin + (KeyI(K) + 0.5) * S, CY = RootMin + (KeyJ(K) + 0.5) * S;
+		// Nearest for its size first: what fills the most of the screen.
+		Missing.Emplace(FVector::Dist(LastEye, FVector(CX, CY, LastEye.Z > 0 ? 0.0 : LastEye.Z)) / S, K);
+	}
+	Missing.Sort([](const TPair<double, uint64>& A, const TPair<double, uint64>& B) { return A.Key < B.Key; });
+	int32 Built = 0;
+	for (const TPair<double, uint64>& M : Missing)
+	{
+		if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
+		FChunk C = MakeChunk(M.Value);
+		BuildChunk(C);
+		Live.Add(M.Value, C);
+		++Built;
+	}
+	if (Built > 0 || Missing.Num() == 0)
+	{
+		// Drop what is no longer wanted once what replaces it is there.
+		TArray<uint64> Drop;
+		for (const TPair<uint64, FChunk>& P : Live)
+		{
+			const uint64 K = P.Key;
+			if (Wanted.Contains(K)) { continue; }
+			if (Split.Contains(K)) { if (Covered(K)) { Drop.Add(K); } continue; }
+			bool bReplaced = true;   // outside the domain now, unless an ancestor is wanted and not built yet
+			for (int32 L = KeyLevel(K) + 1, I = KeyI(K) >> 1, J = KeyJ(K) >> 1; L <= RootLevel; ++L, I >>= 1, J >>= 1)
+			{
+				const uint64 A = NodeKey(L, I, J);
+				if (Wanted.Contains(A)) { bReplaced = Live.Contains(A); break; }
+			}
+			if (bReplaced) { Drop.Add(K); }
+		}
+		for (uint64 K : Drop) { DropChunk(K); }
+	}
+	return Built;
+}
+
+void AWbTerrain::ForEachLiveIn(double X0, double Y0, double X1, double Y1, TFunctionRef<void(uint64)> Do) const
+{
+	TArray<uint64> Keys;
+	for (const TPair<uint64, FChunk>& P : Live)
+	{
+		const FChunk& Chunk = P.Value;
+		// One cell of margin: normals at a chunk's edge read their neighbours' heights.
+		const double M = Chunk.Size / Chunk.Cells;
+		if (Chunk.Origin.X - M < X1 && Chunk.Origin.X + Chunk.Size + M > X0 && Chunk.Origin.Y - M < Y1 && Chunk.Origin.Y + Chunk.Size + M > Y0) { Keys.Add(P.Key); }
+	}
+	for (uint64 K : Keys) { Do(K); }
 }
 
 namespace
@@ -75,6 +240,13 @@ namespace
 		FMemory::Memcpy(Data, Pixels.GetData(), Pixels.Num() * sizeof(FColor));
 		Tex->GetPlatformData()->Mips[0].BulkData.Unlock();
 		Tex->UpdateResource();
+		// big maps and memory: the texture is made from Pixels and later changed through UpdateTextureRegions from the same
+		// arrays, so its own copy of the texels is not needed once the GPU has them (it was a third copy: 0.7 GB on the 4 km map).
+		if (FWbTune::Get().F(TEXT("terrain.free_texel_copies"), 1.0f) > 0.5f)
+		{
+			FlushRenderingCommands();
+			Tex->GetPlatformData()->Mips[0].BulkData.RemoveBulkData();
+		}
 		return Tex;
 	}
 
@@ -86,16 +258,36 @@ namespace
 	}
 }
 
-void AWbTerrain::BuildGround()
+FBox2D AWbTerrain::GroundWindowAt(const FVector2D& Focus) const
 {
-	TArray<FWbTrackLine> Lines;
-	TArray<FWbTrackStructure> Structures;
-	if (SimBridge)
-	{
-		SimBridge->GetTrack(Lines, Structures);
-	}
-	Ground.Build(Land, Lines);
-	Ground.Encode(GroundPixelsA, GroundPixelsB);
+	// big maps and memory: the ground's fine fields (0.5 m) cover a square round the camera, not the map. A map that
+	// fits the square whole gets the whole map, as before (Hollowbrook, Marlvale at High).
+	const double Size = FMath::Max(512.0, double(FWbTune::Get().F(TEXT("ground.window_m"), 2048.0f)));
+	const double MapSize = Map.IsValid() ? FMath::Max(Map->SizeX(), Map->SizeY()) : 0.0;
+	if (MapSize + 2.0 * FWbGround::Margin <= Size + 1e-3) { return FBox2D(ForceInit); }
+	// On a 64 m grid, so a small pan does not move it.
+	const double X0 = FMath::RoundToDouble((Focus.X - Size * 0.5) / 64.0) * 64.0, Y0 = FMath::RoundToDouble((Focus.Y - Size * 0.5) / 64.0) * 64.0;
+	return FBox2D(FVector2D(X0, Y0), FVector2D(X0 + Size, Y0 + Size));
+}
+
+FVector2D AWbTerrain::FocusNow() const
+{
+	if (const AWbCameraPawn* Cam = AWbCameraPawn::Get(this)) { return Cam->GetPose().Look; }
+	if (AWbCameraPawn::bHaveStartLook) { return AWbCameraPawn::StartLook; }
+	return FVector2D(MapSizeM * 0.5, MapSizeM * 0.5);
+}
+
+void AWbTerrain::SetGroundParams()
+{
+	if (!TerrainMaterial) { return; }
+	TerrainMaterial->SetTextureParameterValue(TEXT("GroundA"), GroundMapA);
+	TerrainMaterial->SetTextureParameterValue(TEXT("GroundB"), GroundMapB);
+	TerrainMaterial->SetVectorParameterValue(TEXT("GroundRect"),
+		FLinearColor(float(Ground.Min * Wb::CmPerM), float(-(Ground.MinYM + Ground.Size()) * Wb::CmPerM), float(1.0 / (Ground.Size() * Wb::CmPerM)), float(Ground.N)));
+}
+
+void AWbTerrain::UploadGround()
+{
 	if (GroundMapA && GroundMapA->GetSizeX() == Ground.N)
 	{
 		TerrainUploadAll(GroundMapA, GroundPixelsA, Ground.N);
@@ -106,29 +298,71 @@ void AWbTerrain::BuildGround()
 		GroundMapA = TerrainDataTexture(Ground.N, GroundPixelsA, TF_Bilinear, TEXT("WbGroundMapA"));
 		GroundMapB = TerrainDataTexture(Ground.N, GroundPixelsB, TF_Bilinear, TEXT("WbGroundMapB"));
 	}
+	SetGroundParams();
 }
 
-void AWbTerrain::ApplyTune()
+void AWbTerrain::BuildGround()
 {
-	// The ground's look constants, live: wb.Set ground.<key> <value> or a --tune file (docs/spikes/08-ground.md).
-	const FWbTune& T = FWbTune::Get();
-	TuneRevision = T.Revision;
-	if (!TerrainMaterial)
+	WaitGround();
+	TArray<FWbTrackLine> Lines;
+	TArray<FWbTrackStructure> Structures;
+	if (SimBridge)
 	{
+		SimBridge->GetTrack(Lines, Structures);
+	}
+	Ground.Build(Land, Lines, GroundWindowAt(FocusNow()));
+	Ground.Encode(GroundPixelsA, GroundPixelsB);
+	UploadGround();
+}
+
+void AWbTerrain::WaitGround()
+{
+	if (!NextGround.IsValid()) { return; }
+	GroundTask.Wait();
+	FinishGround();
+}
+
+void AWbTerrain::FinishGround()
+{
+	// The square built on a worker thread takes over: its fields, its textures and their place in the material.
+	TSharedPtr<FNextGround> Next = MoveTemp(NextGround);
+	NextGround.Reset();
+	GroundTask = TFuture<void>();
+	if (!Next.IsValid()) { return; }
+	Ground = MoveTemp(Next->Ground);
+	GroundPixelsA = MoveTemp(Next->PixelsA);
+	GroundPixelsB = MoveTemp(Next->PixelsB);
+	UploadGround();
+	UE_LOG(LogWb, Display, TEXT("LogWb: ground: the fine fields moved to (%.0f, %.0f) .. (%.0f, %.0f), built off the game thread in %.0f ms"),
+		Ground.Min, Ground.MinYM, Ground.Min + Ground.Size(), Ground.MinYM + Ground.Size(), Next->Ms);
+}
+
+void AWbTerrain::FollowGround()
+{
+	if (NextGround.IsValid())
+	{
+		if (GroundTask.IsReady()) { FinishGround(); }
 		return;
 	}
-	FLinearColor C = T.C(TEXT("ground.grass_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
-	TerrainMaterial->SetVectorParameterValue(TEXT("Tune0"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.mottle"), 1.0f)));
-	TerrainMaterial->SetVectorParameterValue(TEXT("Tune1"), FLinearColor(T.F(TEXT("ground.verge_width"), 1.0f), T.F(TEXT("ground.verge_dark"), 1.0f),
-		T.F(TEXT("ground.headland"), 1.0f), T.F(TEXT("ground.lines"), 1.0f)));
-	C = T.C(TEXT("ground.soil_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
-	TerrainMaterial->SetVectorParameterValue(TEXT("Tune2"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.wet_dark"), 1.0f)));
-	TerrainMaterial->SetVectorParameterValue(TEXT("Tune3"), FLinearColor(T.F(TEXT("ground.detail"), 1.0f), T.F(TEXT("ground.relief"), 1.0f),
-		T.F(TEXT("ground.puddles"), 1.0f), T.F(TEXT("ground.wear"), 1.0f)));
-	C = T.C(TEXT("ground.crop_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
-	TerrainMaterial->SetVectorParameterValue(TEXT("Tune4"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.saturation"), 1.0f)));
-	TerrainMaterial->SetVectorParameterValue(TEXT("Tune5"), FLinearColor(T.F(TEXT("ground.debug"), 0.0f), T.F(TEXT("ground.lane_width"), 1.0f),
-		T.F(TEXT("ground.warp"), 1.0f), T.F(TEXT("ground.flowers"), 1.0f)));
+	if (!Ground.IsValid() || !Map.IsValid()) { return; }
+	const FVector2D Focus = FocusNow();
+	const FBox2D Want = GroundWindowAt(Focus);
+	if (!Want.bIsValid) { return; }
+	// Move when the camera's look-at point leaves the middle half of the square.
+	const double Size = Ground.Size(), Q = Size * 0.25;
+	if (Focus.X > Ground.Min + Q && Focus.X < Ground.Min + Size - Q && Focus.Y > Ground.MinYM + Q && Focus.Y < Ground.MinYM + Size - Q) { return; }
+	TSharedPtr<FNextGround> Next = MakeShared<FNextGround>();
+	if (SimBridge) { TArray<FWbTrackStructure> Structures; SimBridge->GetTrack(Next->Lines, Structures); }
+	NextGround = Next;
+	const FWbLand* LandPtr = &Land;
+	// The worker reads the land and the map; everything that changes them waits for it first (WaitGround).
+	GroundTask = Async(EAsyncExecution::ThreadPool, [Next, LandPtr, Want]()
+	{
+		const double T0 = FPlatformTime::Seconds();
+		Next->Ground.Build(*LandPtr, Next->Lines, Want);
+		Next->Ground.Encode(Next->PixelsA, Next->PixelsB);
+		Next->Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	});
 }
 
 void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight, FWbSimBridge* Bridge)
@@ -149,33 +383,33 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	TerrainMaterial = UMaterialInstanceDynamic::Create(Base, this);
 	// rail (building): the kind map covers the map and 1792 m round it, in whole far chunks (256 m).
 	KindSize = FMath::Max(4096.0, FMath::CeilToDouble((FMath::Max(Map->SizeX(), Map->SizeY()) - 2.0 * KindMin) / 256.0) * 256.0);
+	// big maps and memory: past 8 km the kind map's cells are 4 m (an 8 m tile is still two cells; 16 km would be 1.3 GB at 2 m).
+	KindCell = FMath::Max(Map->SizeX(), Map->SizeY()) > FWbTune::Get().F(TEXT("terrain.kind_2m_max_m"), 8192.0f) ? 4.0 : 2.0;
 	KindN = FMath::RoundToInt32(KindSize / KindCell);
 	BuildKindMap();
 	TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
 	TerrainMaterial->SetVectorParameterValue(TEXT("KindRect"),
 		FLinearColor(float(KindMin * Wb::CmPerM), float(-(KindMin + KindSize) * Wb::CmPerM), float(1.0 / (KindSize * Wb::CmPerM)), float(KindN)));
 	TerrainMaterial->SetTextureParameterValue(TEXT("ParcelMap"), ParcelMap);
-	TerrainMaterial->SetTextureParameterValue(TEXT("GroundA"), GroundMapA);
-	TerrainMaterial->SetTextureParameterValue(TEXT("GroundB"), GroundMapB);
-	TerrainMaterial->SetVectorParameterValue(TEXT("GroundRect"),
-		FLinearColor(float(Ground.Min * Wb::CmPerM), float(-(Ground.Min + Ground.Size()) * Wb::CmPerM), float(1.0 / (Ground.Size() * Wb::CmPerM)), float(Ground.N)));
+	SetGroundParams();
 	TerrainMaterial->SetScalarParameterValue(TEXT("MapSize"), float(FMath::Max(Map->SizeX(), Map->SizeY())));
 	ApplyTune();
 
-	const FWbTune& T = FWbTune::Get();
-	const double MapSize = FMath::Max(Map->SizeX(), Map->SizeY());
-	const int32 Cells0 = FMath::RoundToInt32(64.0 / T.F(TEXT("terrain.cell0_m"), 1.0f));
-	AddRing(0, 0.0, MapSize, 1.0, 0.0, 64.0, Cells0);
-	AddRing(1, -512.0, MapSize + 512.0, 0.0, MapSize, 256.0, 64);
-	AddRing(2, KindMin, KindMin + KindSize, -512.0, MapSize + 512.0, 256.0, 16);
+	// The quadtree's root covers the map and its scenery (the kind map's square), in 64 m chunks times a power of two.
+	MapSizeM = FMath::Max(Map->SizeX(), Map->SizeY());
+	RootMin = KindMin;
+	RootLevel = 0;
+	while (NodeSize(RootLevel) < KindSize - 1e-3) { ++RootLevel; }
+	FVector Eye;
+	EyeNow(Eye);
+	SelectLod(Eye);
+	StreamChunks(1e9, 1 << 30);
 	int32 Triangles = 0;
-	for (FChunk& Chunk : Chunks)
-	{
-		BuildChunk(Chunk);
-		Triangles += Chunk.Cells * Chunk.Cells * 2;
-	}
+	for (const TPair<uint64, FChunk>& P : Live) { Triangles += P.Value.Cells * P.Value.Cells * 2; }
+	const int32 NumChunks = Live.Num();
+	FirstViewClock = 0.0;
 	BuildWater();
-	UE_LOG(LogWb, Display, TEXT("LogWb: terrain built: %d chunks, %d triangles, %.0f ms"), Chunks.Num(), Triangles, (FPlatformTime::Seconds() - T0) * 1000.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: terrain built: %d chunks round (%.0f, %.0f, %.0f m), %d triangles, quadtree %d levels, cells %.0f px in view and %.0f px out of it, %.0f ms"), NumChunks, Eye.X, Eye.Y, Eye.Z, Triangles, RootLevel + 1, CellPx, CellPxOff, (FPlatformTime::Seconds() - T0) * 1000.0);
 	// What grows on it (not on the gallery's review floor).
 	if (FCString::Strifind(FCommandLine::Get(), TEXT("-gallery")) == nullptr)
 	{
@@ -191,6 +425,10 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 	const int32 S = N + 3;   // one extra sample all round, for the normals
 	TArray<float> H;
 	H.SetNumUninitialized(S * S);
+	// big maps and memory: a big chunk at the scenery's edge is cut to it (its cells past the edge fold onto it).
+	const double Lo = KindMin, Hi = KindMin + KindSize;
+	auto Px = [&](int32 I) { return FMath::Clamp(Chunk.Origin.X + I * Cell, Lo, Hi); };
+	auto Py = [&](int32 J) { return FMath::Clamp(Chunk.Origin.Y + J * Cell, Lo, Hi); };
 	for (int32 J = 0; J < S; ++J)
 	{
 		for (int32 I = 0; I < S; ++I)
@@ -203,7 +441,6 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 	TArray<uint32> Indices;
 	Vertices.Reserve((N + 1) * (N + 1) + 4 * (N + 1));
 	Indices.Reserve(N * N * 6 + 4 * N * 12);
-	const float CmCell = float(Cell * Wb::CmPerM);
 	for (int32 J = 0; J <= N; ++J)
 	{
 		for (int32 I = 0; I <= N; ++I)
@@ -213,9 +450,11 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 			const float DzDy = (H[K + S] - H[K - S]) / float(2.0 * Cell);
 			FWbMeshVertex V;
 			// Local space: x east, Unreal y south, so map north is -Y.
-			V.Position = FVector3f(I * CmCell, -(J * CmCell), H[K] * float(Wb::CmPerM));
+			const double X = Px(I), Y = Py(J);
+			const float Z = (X == Chunk.Origin.X + I * Cell && Y == Chunk.Origin.Y + J * Cell) ? H[K] : float(Land.Height(X, Y));
+			V.Position = FVector3f(float((X - Chunk.Origin.X) * Wb::CmPerM), -float((Y - Chunk.Origin.Y) * Wb::CmPerM), Z * float(Wb::CmPerM));
 			V.Normal = FVector3f(-DzDx, DzDy, 1.0f).GetSafeNormal();
-			V.UV = FVector2f(float((Chunk.Origin.X + I * Cell) / 8.0), float((Chunk.Origin.Y + J * Cell) / 8.0));
+			V.UV = FVector2f(float(X / 8.0), float(Y / 8.0));
 			Vertices.Add(V);
 		}
 	}
@@ -229,7 +468,8 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 		}
 	}
 	// A skirt hides the hairline gaps where rings of different resolution meet.
-	const float Drop = float(FMath::Max(Cell * 0.75, 1.0) * Wb::CmPerM);
+	// Levels meet with twice the cells on one side: the skirt drops further than the gap can open on a slope.
+	const float Drop = float(FMath::Max(Cell * 2.0, 2.0) * Wb::CmPerM);
 	auto Skirt = [&](int32 I0, int32 J0, int32 DI, int32 DJ)
 	{
 		uint32 PrevTop = 0, PrevLow = 0;
@@ -352,21 +592,13 @@ void AWbTerrain::UpdateKindMapRegion(double MinX, double MinY, double MaxX, doub
 
 double AWbTerrain::EditHeights(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, TFunctionRef<void(FWbMapData&)> Edit, int32* OutChunks)
 {
+	WaitGround();   // big maps: the ground's worker reads the land this changes
 	const double T0 = FPlatformTime::Seconds();
 	Edit(*Map);
 	// A corner moves the spline up to two tiles away.
 	const double X0 = (MinX - 2) * 8.0, Y0 = (MinY - 2) * 8.0, X1 = (MaxX + 2) * 8.0, Y1 = (MaxY + 2) * 8.0;
 	int32 Count = 0;
-	for (FChunk& Chunk : Chunks)
-	{
-		// One cell of margin: normals at a chunk's edge read their neighbours' heights.
-		const double M = Chunk.Size / Chunk.Cells;
-		if (Chunk.Origin.X - M < X1 && Chunk.Origin.X + Chunk.Size + M > X0 && Chunk.Origin.Y - M < Y1 && Chunk.Origin.Y + Chunk.Size + M > Y0)
-		{
-			BuildChunk(Chunk);
-			++Count;
-		}
-	}
+	ForEachLiveIn(X0, Y0, X1, Y1, [&](uint64 K) { BuildChunk(Live[K]); ++Count; });
 	if (OutChunks)
 	{
 		*OutChunks = Count;
@@ -531,6 +763,7 @@ void AWbTerrain::BuildWater()
 
 double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 {
+	WaitGround();   // big maps: the ground's worker reads the land this changes
 	const double T0 = FPlatformTime::Seconds();
 	FWbMapData& Old = *Map;
 	if (Old.W != NewMap.W || Old.H != NewMap.H)
@@ -602,16 +835,7 @@ int32 AWbTerrain::RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMas
 		if (bKinds) { BuildGround(); }
 		UpdateKindMapRegion(MX0, MY0, MX1, MY1);
 		// rail (building): the chunks in reach a frame at a time (Tick), and the ground cover the same way.
-		for (int32 C = 0; C < Chunks.Num(); ++C)
-		{
-			const FChunk& Chunk = Chunks[C];
-			const double M = Chunk.Size / Chunk.Cells;
-			if (Chunk.Origin.X - M < MX1 && Chunk.Origin.X + Chunk.Size + M > MX0 && Chunk.Origin.Y - M < MY1 && Chunk.Origin.Y + Chunk.Size + M > MY0)
-			{
-				DirtyChunks.AddUnique(C);
-				++Count;
-			}
-		}
+		ForEachLiveIn(MX0, MY0, MX1, MY1, [&](uint64 K) { DirtyChunks.AddUnique(K); ++Count; });
 		if (bMasks)
 		{
 			BuildWater();
@@ -631,6 +855,7 @@ int32 AWbTerrain::RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMas
 
 double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void(FWbMapData&, const FIntRect&)> Fill)
 {
+	WaitGround();   // big maps: the ground's worker reads the land this changes
 	// rail (chunks): the simulation's map changed in these chunks (docs/core/api.md 12.1). Each is compared with what is
 	// drawn: a town's new house changes only built-up flags, which are redone round those tiles (as track is); heights,
 	// ground kinds and water (the land tool) are redone as OnMapChanged does, over the rectangle they span.
@@ -737,6 +962,7 @@ void AWbTerrain::QueuePlaces(const TArray<FIntPoint>& Tiles)
 
 double AWbTerrain::OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<void(FWbMapData&)> Edit)
 {
+	WaitGround();   // big maps: the ground's worker reads the land this changes
 	const double T0 = FPlatformTime::Seconds();
 	if (!Map || Tiles.Num() == 0) { return 0.0; }
 	Edit(*Map);
@@ -762,18 +988,42 @@ void AWbTerrain::RedoPlace(const FIntRect& R, const TArray<FWbTrackLine>& Lines)
 	UpdateKindMapRegion(X0 - 8.0, Y0 - 8.0, X1 + 8.0, Y1 + 8.0);
 	// The formation's banks and cuttings reach three tiles from it.
 	const double MX0 = X0 - 24.0, MY0 = Y0 - 24.0, MX1 = X1 + 24.0, MY1 = Y1 + 24.0;
-	for (int32 C = 0; C < Chunks.Num(); ++C)
-	{
-		const FChunk& Chunk = Chunks[C];
-		const double M = Chunk.Size / Chunk.Cells;
-		if (Chunk.Origin.X - M < MX1 && Chunk.Origin.X + Chunk.Size + M > MX0 && Chunk.Origin.Y - M < MY1 && Chunk.Origin.Y + Chunk.Size + M > MY0) { DirtyChunks.AddUnique(C); }
-	}
+	ForEachLiveIn(MX0, MY0, MX1, MY1, [&](uint64 K) { DirtyChunks.AddUnique(K); });
 	if (Cover) { Cover->QueueArea(X0 - 8.0, Y0 - 8.0, X1 + 8.0, Y1 + 8.0); }
 }
 
 void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	FollowGround();
+	// big maps and memory: the chunks follow the camera, a few a frame (a bigger budget for the first seconds of a map).
+	if (RootLevel > 0 || Live.Num() > 0)
+	{
+		FVector Eye;
+		EyeNow(Eye);
+		const double Moved = FVector::Dist(Eye, LastEye);
+		FVector Fwd = EyeFwd;
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager) { const FVector F = PC->PlayerCameraManager->GetCameraRotation().Vector(); Fwd = FVector(F.X, -F.Y, F.Z).GetSafeNormal(); }
+		if (Moved > FMath::Max(4.0, 0.02 * FMath::Max(0.0, Eye.Z)) || FVector::DotProduct(Fwd, EyeFwd) < 0.9986 || FWbTune::Get().Revision != LodRevision)
+		{
+			LodRevision = FWbTune::Get().Revision;
+			SelectLod(Eye);
+		}
+		FirstViewClock += DeltaTime;
+		const FWbTune& T = FWbTune::Get();
+		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+		const double S0 = FPlatformTime::Seconds();
+		const int32 Built = StreamChunks(Budget, 1);
+		if (Built > 0) { StreamBuilt += Built; StreamMs += (FPlatformTime::Seconds() - S0) * 1000.0; }
+		StreamLogClock += DeltaTime;
+		if (StreamLogClock >= 10.0)
+		{
+			StreamLogClock = 0.0;
+			UE_LOG(LogWb, Display, TEXT("LogWb: terrain: %d chunks drawn, %d wanted not built, eye (%.0f, %.0f, %.0f m); %d built in the last 10 s (%.2f ms each), %d dropped"),
+				Live.Num(), NumMissingChunks(), Eye.X, Eye.Y, Eye.Z, StreamBuilt, StreamBuilt ? StreamMs / StreamBuilt : 0.0, Dropped);
+			StreamBuilt = 0; StreamMs = 0.0; Dropped = 0;
+		}
+	}
 	if (DirtyPlaces.Num() > 0)
 	{
 		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
@@ -788,7 +1038,7 @@ void AWbTerrain::Tick(float DeltaTime)
 	{
 		// rail (building): the chunks a change reached, a few a frame (tune terrain.rebuild_per_frame, 1).
 		const int32 Count = FMath::Min(DirtyChunks.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.rebuild_per_frame"), 1.0f))));
-		for (int32 I = 0; I < Count; ++I) { BuildChunk(Chunks[DirtyChunks[I]]); }
+		for (int32 I = 0; I < Count; ++I) { if (FChunk* C = Live.Find(DirtyChunks[I])) { BuildChunk(*C); } }
 		DirtyChunks.RemoveAt(0, Count, EAllowShrinking::No);
 	}
 	if (TuneRevision != FWbTune::Get().Revision)

@@ -7,6 +7,7 @@
 // writes the saved games, makes the counties and their pictures, and drifts the camera.
 #include "Ui/WbUi.h"
 #include "WbCommon.h"
+#include "WbGraphics.h"
 
 #include "Engine/Texture.h"
 
@@ -40,8 +41,8 @@ namespace
 		static const TArray<FString> Names = { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra") };
 		return Names;
 	}
-	// The overall preset is a row of this table; anything else reads Custom. Shadows, light, cover, life, edges, distance.
-	const int32 Presets[4][6] = { { 0, 0, 0, 0, 0, 0 }, { 1, 1, 1, 1, 1, 1 }, { 2, 2, 2, 2, 2, 2 }, { 3, 3, 3, 3, 3, 3 } };
+	// The overall preset is a row of this table; anything else reads Custom. Shadows, light, cover, life, edges, distance, textures.
+	const int32 Presets[4][7] = { { 0, 0, 0, 0, 0, 0, 0 }, { 1, 1, 1, 1, 1, 1, 1 }, { 2, 2, 2, 2, 2, 2, 2 }, { 3, 3, 3, 3, 3, 3, 3 } };
 
 	/** Camera keys and the options of a tool in hand share Q W E R by design; everything else must differ. */
 	bool KeysClash(const FName A, const FName B)
@@ -712,26 +713,35 @@ void FWbUi::DrawSettings()
 	}
 	else if (SettingsTab == 1)
 	{
-		int32* Six[6] = { &Set.Shadows, &Set.Gi, &Set.Cover, &Set.Life, &Set.Aa, &Set.ViewDist };
+		int32* Six[7] = { &Set.Shadows, &Set.Gi, &Set.Cover, &Set.Life, &Set.Aa, &Set.ViewDist, &Set.Textures };
 		int32 Overall = 4;
 		for (int32 p = 0; p < 4; ++p)
 		{
 			bool bSame = true;
-			for (int32 k = 0; k < 6; ++k) { bSame &= *Six[k] == Presets[p][k]; }
+			for (int32 k = 0; k < 7; ++k) { bSame &= *Six[k] == Presets[p][k]; }
 			if (bSame) { Overall = p; }
 		}
 		static const TArray<FString> OverallNames = { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra"), TEXT("Custom") };
-		if (SegRow(TEXT("set.overall"), TEXT("Overall"), TEXT("Sets everything below. Change one and this reads Custom."), OverallNames, Overall, true) && Overall < 4)
+		// big maps and memory: the card's memory and the preset made for it.
+		static FString OverallHint;
+		if (OverallHint.IsEmpty())
 		{
-			for (int32 k = 0; k < 6; ++k) { *Six[k] = Presets[Overall][k]; }
+			const int64 Mb = WbGraphics::VideoMemoryMB();
+			OverallHint = Mb > 0 ? FString::Printf(TEXT("Sets everything below. This card has %.0f GB of video memory: %s suits it."), Mb / 1024.0, *OverallNames[WbGraphics::Recommended()])
+				: FString(TEXT("Sets everything below. Change one and this reads Custom."));
+		}
+		if (SegRow(TEXT("set.overall"), TEXT("Overall"), *OverallHint, OverallNames, Overall, true) && Overall < 4)
+		{
+			for (int32 k = 0; k < 7; ++k) { *Six[k] = Presets[Overall][k]; }
 			bChanged = true;
 		}
 		bChanged |= SegRow(TEXT("set.shadows"), TEXT("Shadows"), TEXT("Sharper and further shadows cost the most of anything here."), Levels(), Set.Shadows, true);
-		bChanged |= SegRow(TEXT("set.gi"), TEXT("Global illumination"), TEXT("Light that bounces: the glow under trees and in station roofs."), Levels(), Set.Gi, true);
+		bChanged |= SegRow(TEXT("set.gi"), TEXT("Global illumination"), TEXT("Light that bounces: the glow under trees and in station roofs. High and Ultra trace it with ray tracing."), Levels(), Set.Gi, true);
 		bChanged |= SegRow(TEXT("set.cover"), TEXT("Ground cover"), TEXT("Grass, crops and wild flowers. Low leaves the fields nearly bare."), Levels(), Set.Cover, true);
 		bChanged |= SegRow(TEXT("set.life"), TEXT("Life"), TEXT("How near people and animals must be to move; on Low they cast no shadows."), Levels(), Set.Life, true);
 		bChanged |= SegRow(TEXT("set.aa"), TEXT("Anti-aliasing"), TEXT("Smooth edges on rails, fences and roofs."), Levels(), Set.Aa, true);
 		bChanged |= SegRow(TEXT("set.view"), TEXT("View distance"), TEXT("How far away trees, houses and trains are still drawn."), Levels(), Set.ViewDist, true);
+		bChanged |= SegRow(TEXT("set.textures"), TEXT("Textures"), TEXT("How much of the art stays sharp in video memory. Lower it on a card with 8 GB or less."), Levels(), Set.Textures, true);
 	}
 	else if (SettingsTab == 2)
 	{
@@ -838,7 +848,7 @@ void FWbUi::DrawSettings()
 		switch (SettingsTab)
 		{
 		case 0: Set.WindowMode = Def.WindowMode; Set.ResX = Def.ResX; Set.ResY = Def.ResY; Set.FrameCap = Def.FrameCap; Set.bVSync = Def.bVSync; break;
-		case 1: Set.Shadows = Def.Shadows; Set.Gi = Def.Gi; Set.Cover = Def.Cover; Set.Life = Def.Life; Set.Aa = Def.Aa; Set.ViewDist = Def.ViewDist; break;
+		case 1: Set.Shadows = Def.Shadows; Set.Gi = Def.Gi; Set.Cover = Def.Cover; Set.Life = Def.Life; Set.Aa = Def.Aa; Set.ViewDist = Def.ViewDist; Set.Textures = Def.Textures; break;
 		case 2: Set.ScalePct = Def.ScalePct; Set.Labels = Def.Labels; Set.bLight = Def.bLight; Set.bBlur = Def.bBlur; break;
 		case 3: Set.bEdgeScroll = Def.bEdgeScroll; Set.bInvertTurn = Def.bInvertTurn; Set.bInvertZoom = Def.bInvertZoom; Set.PanPct = Def.PanPct; Set.TurnPct = Def.TurnPct; Set.ZoomPct = Def.ZoomPct; Set.Keys.Reset(); break;
 		case 4: Set.AutosaveMonths = Def.AutosaveMonths; Set.StartSpeed = Def.StartSpeed; Set.Units = Def.Units; break;

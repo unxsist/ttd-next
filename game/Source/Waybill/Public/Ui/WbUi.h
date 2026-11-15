@@ -205,6 +205,7 @@ struct FWbSettings
 	bool bVSync = true;
 	// Graphics
 	int32 Shadows = 3, Gi = 3, Cover = 3, Life = 3, Aa = 3, ViewDist = 3;   // 3 is the look as it was made; lower levels give some of it up
+	int32 Textures = 3;            // big maps and memory: the streaming pools (WbGraphics.h)
 	// Interface
 	int32 ScalePct = 100, Labels = 0;   // names in the world: 0 towns and stations, 1 towns only, 2 none
 	bool bLight = false, bBlur = true;

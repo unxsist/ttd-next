@@ -59,11 +59,19 @@ public:
 		int32 Tiles = 0;
 	};
 
-	void Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLines);
+	/**
+	 * Works everything out. Window (map metres), when valid, limits the fields to that square (big maps and memory:
+	 * the terrain keeps one round the camera and builds the next on a worker thread); otherwise the map and its margin.
+	 * Parcels always cover the whole map.
+	 */
+	void Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLines, const FBox2D& Window = FBox2D(ForceInit));
 	bool IsValid() const { return N > 0; }
 
 	int32 N = 0;             // cells per side
-	double Min = 0.0;        // south-west corner (x and y alike), map metres
+	double Min = 0.0;        // west edge, map metres
+	double MinYM = 0.0;      // south edge, map metres (the window need not sit on the diagonal)
+	bool bWindowed = false;  // a square round the camera (Build's Window), not the whole map
+	static constexpr double FadeM = 96.0;   // a window's textures fade to "far from everything" over this much of its edge
 	double Size() const { return N * Cell; }
 
 	// Row 0 is the south edge. Distances are clamped at the Max values above (Road at 24 m here, 8 m in the texture).

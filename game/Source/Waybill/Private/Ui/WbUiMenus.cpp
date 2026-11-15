@@ -35,6 +35,7 @@
 #include "HAL/PlatformProcess.h"
 #include "RHI.h"
 #include "Scalability.h"
+#include "WbGraphics.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "UnrealClient.h"
@@ -115,7 +116,7 @@ namespace
 	const FIntField IntFields[] = {
 		{ TEXT("windowMode"), &FWbSettings::WindowMode }, { TEXT("resX"), &FWbSettings::ResX }, { TEXT("resY"), &FWbSettings::ResY }, { TEXT("frameCap"), &FWbSettings::FrameCap },
 		{ TEXT("shadows"), &FWbSettings::Shadows }, { TEXT("gi"), &FWbSettings::Gi }, { TEXT("cover"), &FWbSettings::Cover }, { TEXT("life"), &FWbSettings::Life },
-		{ TEXT("aa"), &FWbSettings::Aa }, { TEXT("viewDistance"), &FWbSettings::ViewDist }, { TEXT("scale"), &FWbSettings::ScalePct }, { TEXT("labels"), &FWbSettings::Labels },
+		{ TEXT("aa"), &FWbSettings::Aa }, { TEXT("viewDistance"), &FWbSettings::ViewDist }, { TEXT("textures"), &FWbSettings::Textures }, { TEXT("scale"), &FWbSettings::ScalePct }, { TEXT("labels"), &FWbSettings::Labels },
 		{ TEXT("panSpeed"), &FWbSettings::PanPct }, { TEXT("turnSpeed"), &FWbSettings::TurnPct }, { TEXT("zoomSpeed"), &FWbSettings::ZoomPct },
 		{ TEXT("autosaveMonths"), &FWbSettings::AutosaveMonths }, { TEXT("startSpeed"), &FWbSettings::StartSpeed }, { TEXT("units"), &FWbSettings::Units },
 		{ TEXT("master"), &FWbSettings::Master }, { TEXT("music"), &FWbSettings::Music }, { TEXT("effects"), &FWbSettings::Effects }, { TEXT("ambience"), &FWbSettings::Ambience },
@@ -375,8 +376,22 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 			UE_LOG(LogWb, Display, TEXT("LogWb: interface: display: mode %d, %dx%d, cap %.0f, vsync %d%s"), S.WindowMode, S.ResX, S.ResY, Cap, S.bVSync ? 1 : 0, bOffscreen ? TEXT(" (offscreen: kept, not applied)") : TEXT(""));
 		}
 	}
+	// big maps and memory: a player who never chose graphics gets the preset for the card's memory (an 8 GB card Medium,
+	// 12 GB High); the game as it was made needs 14 GB or more. The settings screen then shows that preset.
+	if (bStart && (S.Chosen & 2) == 0 && !bOffscreen)
+	{
+		const int32 R = WbGraphics::Recommended();
+		if (R < 3)
+		{
+			FWbSettings& W = Ui->Set;
+			W.Shadows = W.Gi = W.Cover = W.Life = W.Aa = W.ViewDist = W.Textures = R;
+			UE_LOG(LogWb, Display, TEXT("LogWb: graphics: %lld MB of video memory: the %s preset until the player chooses"), WbGraphics::VideoMemoryMB(), R == 2 ? TEXT("High") : R == 1 ? TEXT("Medium") : TEXT("Low"));
+			ApplySettings(1, false);
+		}
+	}
 	if (Wants(1))
 	{
+		WbGraphics::Apply(S.Gi, S.Textures, S.ViewDist);   // big maps and memory: ray tracing, streaming pools, the land's detail
 		// Shadows: the virtual shadow maps' resolution and the soft shadows' rays, the costliest part of the frame.
 		const int32 Sh = FMath::Clamp(S.Shadows, 0, 3);
 		static const float LodBias[3] = { 1.5f, 0.5f, -0.5f }, Rays[3] = { 2.0f, 4.0f, 8.0f }, Samples[3] = { 2.0f, 2.0f, 4.0f }, Pages[3] = { 4096.0f, 4096.0f, 8192.0f };

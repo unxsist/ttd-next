@@ -67,15 +67,15 @@ void FWbGround::SplatSegment(TArray<float>& Field, const FVector2D& A, const FVe
 {
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.X, B.X) - MaxD - Min) / Cell), 0, N - 1);
 	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.X, B.X) + MaxD - Min) / Cell), 0, N - 1);
-	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - MaxD - Min) / Cell), 0, N - 1);
-	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + MaxD - Min) / Cell), 0, N - 1);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - MaxD - MinYM) / Cell), 0, N - 1);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + MaxD - MinYM) / Cell), 0, N - 1);
 	const FVector2D AB = B - A;
 	const double L2 = AB.SizeSquared();
 	for (int32 J = J0; J <= J1; ++J)
 	{
 		for (int32 I = I0; I <= I1; ++I)
 		{
-			const FVector2D P(Min + (I + 0.5) * Cell, Min + (J + 0.5) * Cell);
+			const FVector2D P(Min + (I + 0.5) * Cell, MinYM + (J + 0.5) * Cell);
 			const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
 			const float D = float((A + AB * T - P).Size());
 			float& F = Field[J * N + I];
@@ -89,14 +89,14 @@ void FWbGround::SplatBox(TArray<float>& Field, const FVector2D& Centre, const FV
 	const double Reach = FMath::Max(LocalMin.Size(), LocalMax.Size()) + MaxD;
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((Centre.X - Reach - Min) / Cell), 0, N - 1);
 	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((Centre.X + Reach - Min) / Cell), 0, N - 1);
-	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((Centre.Y - Reach - Min) / Cell), 0, N - 1);
-	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((Centre.Y + Reach - Min) / Cell), 0, N - 1);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((Centre.Y - Reach - MinYM) / Cell), 0, N - 1);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((Centre.Y + Reach - MinYM) / Cell), 0, N - 1);
 	const double C = FMath::Cos(YawCw), S = FMath::Sin(YawCw);
 	for (int32 J = J0; J <= J1; ++J)
 	{
 		for (int32 I = I0; I <= I1; ++I)
 		{
-			const double DX = Min + (I + 0.5) * Cell - Centre.X, DY = Min + (J + 0.5) * Cell - Centre.Y;
+			const double DX = Min + (I + 0.5) * Cell - Centre.X, DY = MinYM + (J + 0.5) * Cell - Centre.Y;
 			const double LX = DX * C - DY * S, LY = DX * S + DY * C;
 			const double OX = FMath::Max3(LocalMin.X - LX, LX - LocalMax.X, 0.0), OY = FMath::Max3(LocalMin.Y - LY, LY - LocalMax.Y, 0.0);
 			float& F = Field[J * N + I];
@@ -109,15 +109,15 @@ void FWbGround::SplatCapsule(TArray<float>& Field, const FVector2D& A, const FVe
 {
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.X, B.X) - R1 - Min) / Cell), 0, N - 1);
 	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.X, B.X) + R1 - Min) / Cell), 0, N - 1);
-	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - R1 - Min) / Cell), 0, N - 1);
-	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + R1 - Min) / Cell), 0, N - 1);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - R1 - MinYM) / Cell), 0, N - 1);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + R1 - MinYM) / Cell), 0, N - 1);
 	const FVector2D AB = B - A;
 	const double L2 = AB.SizeSquared();
 	for (int32 J = J0; J <= J1; ++J)
 	{
 		for (int32 I = I0; I <= I1; ++I)
 		{
-			const FVector2D P(Min + (I + 0.5) * Cell, Min + (J + 0.5) * Cell);
+			const FVector2D P(Min + (I + 0.5) * Cell, MinYM + (J + 0.5) * Cell);
 			const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
 			const double D = (A + AB * T - P).Size();
 			const float V = Value * float(1.0 - FMath::SmoothStep(R0, R1, D));
@@ -133,7 +133,7 @@ float FWbGround::Sample(const TArray<float>& Field, double X, double Y, float Ou
 	{
 		return Outside;
 	}
-	const double U = (X - Min) / Cell - 0.5, V = (Y - Min) / Cell - 0.5;
+	const double U = (X - Min) / Cell - 0.5, V = (Y - MinYM) / Cell - 0.5;
 	if (U < 0.0 || V < 0.0 || U > N - 1.0 || V > N - 1.0)
 	{
 		return Outside;
@@ -165,14 +165,26 @@ FWbGround::FParcel FWbGround::ParcelAt(double X, double Y) const
 	return P;
 }
 
-void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLines)
+void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLines, const FBox2D& Window)
 {
 	const double T0 = FPlatformTime::Seconds();
 	const FWbMapData& M = Land.GetMap();
 	Map = &M;
 	const double MapSize = FMath::Max(M.SizeX(), M.SizeY());
-	N = FMath::RoundToInt32((MapSize + 2.0 * Margin) / Cell);
-	Min = -Margin;
+	bWindowed = Window.bIsValid;
+	if (Window.bIsValid)
+	{
+		// big maps and memory: only a square round the camera, aligned to whole cells.
+		N = FMath::Max(8, FMath::RoundToInt32(FMath::Max(Window.GetSize().X, Window.GetSize().Y) / Cell));
+		Min = FMath::FloorToDouble(Window.Min.X / Cell) * Cell;
+		MinYM = FMath::FloorToDouble(Window.Min.Y / Cell) * Cell;
+	}
+	else
+	{
+		N = FMath::RoundToInt32((MapSize + 2.0 * Margin) / Cell);
+		Min = -Margin;
+		MinYM = -Margin;
+	}
 	Edge.Init(MaxEdge, N * N);
 	Barrier.Init(MaxBarrier, N * N);
 	Road.Init(24.0f, N * N);
@@ -454,12 +466,12 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		const FVector2D AB = Pad.To - Pad.From;
 		const double L2 = AB.SizeSquared();
 		const int32 I0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(Pad.From.X, Pad.To.X) - 24.0 - Min) / Cell), 0, N - 1), I1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(Pad.From.X, Pad.To.X) + 24.0 - Min) / Cell), 0, N - 1);
-		const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(Pad.From.Y, Pad.To.Y) - 24.0 - Min) / Cell), 0, N - 1), J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(Pad.From.Y, Pad.To.Y) + 24.0 - Min) / Cell), 0, N - 1);
+		const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(Pad.From.Y, Pad.To.Y) - 24.0 - MinYM) / Cell), 0, N - 1), J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(Pad.From.Y, Pad.To.Y) + 24.0 - MinYM) / Cell), 0, N - 1);
 		for (int32 J = J0; J <= J1; ++J)
 		{
 			for (int32 I = I0; I <= I1; ++I)
 			{
-				const FVector2D P(Min + (I + 0.5) * Cell, Min + (J + 0.5) * Cell);
+				const FVector2D P(Min + (I + 0.5) * Cell, MinYM + (J + 0.5) * Cell);
 				const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - Pad.From, AB) / L2, 0.0, 1.0) : 0.0;
 				float& F = Road[J * N + I];
 				F = FMath::Min(F, float((Pad.From + AB * T - P).Size()) + Pad.RoadNarrow);
@@ -660,7 +672,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		{
 			for (int32 I = 0; I < HN; ++I)
 			{
-				const double X = Min + (I + 0.5) * HCell, Y = Min + (J + 0.5) * HCell;
+				const double X = Min + (I + 0.5) * HCell, Y = MinYM + (J + 0.5) * HCell;
 				const float Z = float(Land.Height(X, Y));
 				H[J * HN + I] = Z;
 				float SD = 0.0f, WZ = 0.0f;
@@ -709,15 +721,15 @@ void FWbGround::UpdateTrack(const TArray<FWbTrackLine>& TrackLines, double MinX,
 	if (N <= 2 || Track.Num() != N * N) { return; }
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((MinX - MaxTrack - Min) / Cell), 1, N - 2);
 	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((MaxX + MaxTrack - Min) / Cell), 1, N - 2);
-	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((MinY - MaxTrack - Min) / Cell), 1, N - 2);
-	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((MaxY + MaxTrack - Min) / Cell), 1, N - 2);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((MinY - MaxTrack - MinYM) / Cell), 1, N - 2);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((MaxY + MaxTrack - MinYM) / Cell), 1, N - 2);
 	if (I1 < I0 || J1 < J0) { return; }
 	for (int32 J = J0; J <= J1; ++J)
 	{
 		for (int32 I = I0; I <= I1; ++I) { Track[J * N + I] = MaxTrack; }
 	}
 	// Every piece of line near the rectangle, splatted into the rectangle only.
-	const double RX0 = Min + I0 * Cell - MaxTrack, RX1 = Min + (I1 + 1) * Cell + MaxTrack, RY0 = Min + J0 * Cell - MaxTrack, RY1 = Min + (J1 + 1) * Cell + MaxTrack;
+	const double RX0 = Min + I0 * Cell - MaxTrack, RX1 = Min + (I1 + 1) * Cell + MaxTrack, RY0 = MinYM + J0 * Cell - MaxTrack, RY1 = MinYM + (J1 + 1) * Cell + MaxTrack;
 	for (const FWbTrackLine& Line : TrackLines)
 	{
 		for (int32 S = 0; S + 1 < Line.Samples.Num(); ++S)
@@ -728,14 +740,14 @@ void FWbGround::UpdateTrack(const TArray<FWbTrackLine>& TrackLines, double MinX,
 			const FVector2D A(SA.Pos.X, SA.Pos.Y), B(SB.Pos.X, SB.Pos.Y);
 			if (FMath::Max(A.X, B.X) < RX0 || FMath::Min(A.X, B.X) > RX1 || FMath::Max(A.Y, B.Y) < RY0 || FMath::Min(A.Y, B.Y) > RY1) { continue; }
 			const int32 SI0 = FMath::Max(I0, FMath::FloorToInt32((FMath::Min(A.X, B.X) - MaxTrack - Min) / Cell)), SI1 = FMath::Min(I1, FMath::CeilToInt32((FMath::Max(A.X, B.X) + MaxTrack - Min) / Cell));
-			const int32 SJ0 = FMath::Max(J0, FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - MaxTrack - Min) / Cell)), SJ1 = FMath::Min(J1, FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + MaxTrack - Min) / Cell));
+			const int32 SJ0 = FMath::Max(J0, FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - MaxTrack - MinYM) / Cell)), SJ1 = FMath::Min(J1, FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + MaxTrack - MinYM) / Cell));
 			const FVector2D AB = B - A;
 			const double L2 = AB.SizeSquared();
 			for (int32 J = SJ0; J <= SJ1; ++J)
 			{
 				for (int32 I = SI0; I <= SI1; ++I)
 				{
-					const FVector2D P(Min + (I + 0.5) * Cell, Min + (J + 0.5) * Cell);
+					const FVector2D P(Min + (I + 0.5) * Cell, MinYM + (J + 0.5) * Cell);
 					const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
 					float& F = Track[J * N + I];
 					F = FMath::Min(F, float((A + AB * T - P).Size()));
@@ -770,8 +782,12 @@ void FWbGround::Encode(TArray<FColor>& OutA, TArray<FColor>& OutB) const
 				OutB[Row * N + I] = FColor(255, 255, 255, 0);
 				continue;
 			}
-			OutA[Row * N + I] = FColor(Byte(Edge[K] / MaxEdge), Byte(Barrier[K] / MaxBarrier), Byte(Wear[K]), Byte(Wet[K]));
-			OutB[Row * N + I] = FColor(Byte(Road[K] / MaxRoad), Byte(Track[K] / MaxTrack), Byte(Building[K] / MaxBuilding), Byte(Tree[K]));
+			// big maps and memory: a window round the camera fades to "far from everything" over its outer FadeM, the same
+			// values the material reads beyond it, so its edge never shows as a line.
+			const float W = bWindowed ? FMath::Clamp(float(FMath::Min(FMath::Min(I, J), FMath::Min(N - 1 - I, N - 1 - J)) * Cell / FadeM), 0.0f, 1.0f) : 1.0f;
+			auto Far = [W](float V, float FarV) { return FMath::Lerp(FarV, V, W); };
+			OutA[Row * N + I] = FColor(Byte(Far(Edge[K] / MaxEdge, 1.0f)), Byte(Far(Barrier[K] / MaxBarrier, 1.0f)), Byte(Far(Wear[K], 0.0f)), Byte(Far(Wet[K], 0.0f)));
+			OutB[Row * N + I] = FColor(Byte(Far(Road[K] / MaxRoad, 1.0f)), Byte(Far(Track[K] / MaxTrack, 1.0f)), Byte(Far(Building[K] / MaxBuilding, 1.0f)), Byte(Far(Tree[K], 0.0f)));
 		}
 	});
 }

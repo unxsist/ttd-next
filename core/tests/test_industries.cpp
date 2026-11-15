@@ -257,3 +257,26 @@ WB_TEST(two_stations_share_an_industrys_output_by_rating) {
     WB_EXPECT(wa < 4 * wb);
     WB_EXPECT_EQ(wa + wb, ind.cargo[coal].transported_month);
 }
+
+// No tree in an industry's yard (the integrator's v0.4 frames): placing an industry clears the trees and bushes
+// on its footprint and a tile round it, and the forest's own trees there; a tree further off stays.
+WB_TEST(an_industry_clears_the_trees_in_and_beside_its_yard) {
+    World w;
+    const ContentPtr content = wbt::game_content();
+    plain_map(w, content, "cozy");
+    const i32 oak = content->find_object("tree_oak_a");
+    const i32 bush = content->find_object("bush_a");
+    WB_EXPECT(oak >= 0 && bush >= 0);
+    WB_MUST(w, cmd::set_forest(36, 36, 48, 48, oak, 200));
+    const auto at = [&](i32 type, i32 tx, i32 ty) { return WB_MUST(w, cmd::place_object(type, tx * kTileMm + kHalfTileMm, ty * kTileMm + kHalfTileMm, 0, 0)).id; };
+    const u32 inside = at(oak, 41, 41);   // in the yard (40..42)
+    const u32 beside = at(oak, 39, 41);   // a tile west of it
+    const u32 corner = at(bush, 43, 43);  // the margin's corner
+    const u32 off = at(oak, 46, 41);      // four tiles off
+    place(w, "colliery", 40, 40);         // 3 x 3
+    WB_EXPECT(!w.map.objects.valid(inside) && !w.map.objects.valid(beside) && !w.map.objects.valid(corner));
+    WB_EXPECT(w.map.objects.valid(off));
+    for (i32 y = 39; y <= 43; ++y)
+        for (i32 x = 39; x <= 43; ++x) WB_EXPECT_EQ(static_cast<int>(w.map.tile(x, y).forest_density), 0);
+    WB_EXPECT(w.map.tile(45, 41).forest_density > 0);
+}

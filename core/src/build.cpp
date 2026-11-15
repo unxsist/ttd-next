@@ -2099,6 +2099,24 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             }
         }
         clear_loose_objects(w, tiles, nullptr);
+        // A tile round the yard: trees and bushes go too (no crown over the yard's fence), and the
+        // forest's own trees on those tiles (docs/core/api.md 15.7).
+        const i32 mx0 = max_of(0, x0 - 1), my0 = max_of(0, y0 - 1);
+        const i32 mx1 = min_of(m.width() - 1, x0 + it.fp_w), my1 = min_of(m.height() - 1, y0 + it.fp_h);
+        for (i32 y = my0; y <= my1; ++y)
+            for (i32 x = mx0; x <= mx1; ++x) {
+                Tile& t = w.map.tile(x, y);
+                t.forest_type = 0;
+                t.forest_density = 0;
+            }
+        for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+            if (!w.map.objects.alive_at(i)) continue;
+            const MapObject& o = w.map.objects.at(i);
+            const ObjectType& ot = w.content->objects[o.type];
+            if (ot.category != ObjCategory::Nature || (ot.flags & (kObjBlocks | kObjOnWater)) != 0) continue;
+            const i32 tx = o.x_mm / kTileMm, ty = o.y_mm / kTileMm;
+            if (tx >= mx0 && tx <= mx1 && ty >= my0 && ty <= my1) w.map.objects.destroy(w.map.objects.id_at(i));
+        }
         for (u32 s = 0; s < w.stations.slot_count(); ++s)
             if (w.stations.alive_at(s)) station_update_acceptance(w, s);
         ++w.land_revision;

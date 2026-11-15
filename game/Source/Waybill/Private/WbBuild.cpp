@@ -47,6 +47,7 @@ namespace
 	// up elsewhere, red where this piece is refused; the formation's edges and sleeper ticks faint under them.
 	const FLinearColor ColBuild(0.74f, 1.0f, 0.80f, 0.95f);
 	const FLinearColor ColWarn(1.0f, 0.74f, 0.28f, 0.95f);
+	const FLinearColor ColNoise(0.78f, 0.36f, 0.06f, 0.9f);   // an airport's noise and the houses under it
 	const FLinearColor ColBed(0.62f, 0.86f, 1.0f, 0.30f);
 	const FLinearColor ColKeep(0.85f, 0.90f, 1.0f, 0.16f);
 	const FLinearColor ColRemove(1.0f, 0.55f, 0.15f, 0.95f);
@@ -1573,7 +1574,7 @@ void AWbBuild::BuildGhost()
 			wb::airport_extent(Lay, ARot, W, H);
 			const double EWd = FMath::Max(0.14, MetresPerPixel() * 2.2);
 			const FLinearColor Col = State.bOk ? ColBuild : ColBad;
-			const auto Rect = [&](double X0r, double Y0r, double X1r, double Y1r, const FLinearColor& C, double Lift)
+			const auto Rect = [&](double X0r, double Y0r, double X1r, double Y1r, const FLinearColor& C, double Lift, double LineW)
 			{
 				const FVector2D Cn[4] = { FVector2D(X0r, Y0r), FVector2D(X1r, Y0r), FVector2D(X1r, Y1r), FVector2D(X0r, Y1r) };
 				for (int32 i = 0; i < 4; ++i)
@@ -1583,19 +1584,32 @@ void AWbBuild::BuildGhost()
 					for (int32 k = 0; k < N; ++k)
 					{
 						const FVector2D P0 = FMath::Lerp(A2, B2, double(k) / N), P1 = FMath::Lerp(A2, B2, double(k + 1) / N);
-						Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + Lift), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + Lift), EWd, 0.08, C);
+						Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + Lift), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + Lift), LineW, 0.08, C);
 					}
 				}
 			};
-			Rect(AX * 8.0, AY * 8.0, (AX + W) * 8.0, (AY + H) * 8.0, Faded(Col, 0.6f), 0.4);
+			Rect(AX * 8.0, AY * 8.0, (AX + W) * 8.0, (AY + H) * 8.0, Faded(Col, 0.6f), 0.4, EWd);
 			// The runway: its two corner tiles placed by the core's own rule, the rectangle round them.
 			int32 RX0 = 0, RY0 = 0, RX1 = 0, RY1 = 0;
 			wb::airport_to_map(Lay, ARot, Lay.rw_x0, Lay.rw_y0, RX0, RY0);
 			wb::airport_to_map(Lay, ARot, Lay.rw_x0 + Lay.rw_w - 1, Lay.rw_y0 + Lay.rw_len - 1, RX1, RY1);
 			const double Rx0 = (AX + FMath::Min(RX0, RX1)) * 8.0, Rx1 = (AX + FMath::Max(RX0, RX1) + 1) * 8.0;
 			const double Ry0 = (AY + FMath::Min(RY0, RY1)) * 8.0, Ry1 = (AY + FMath::Max(RY0, RY1) + 1) * 8.0;
-			Rect(Rx0, Ry0, Rx1, Ry1, Col, 0.6);
 			const bool bAlongY = (Ry1 - Ry0) >= (Rx1 - Rx0);
+			// A paved runway (from the 1930 airport on) as tarmac to be: a dark see-through strip under its outline, in
+			// pieces along it so it lies on the ground; the airfield's is grass and keeps only its outline.
+			if (Lay.year_from >= 1930 && State.bOk)
+			{
+				const double Wd = bAlongY ? Rx1 - Rx0 : Ry1 - Ry0, Ln = bAlongY ? Ry1 - Ry0 : Rx1 - Rx0;
+				for (double T = 0.0; T < Ln - 0.01; T += 16.0)
+				{
+					const double T1 = FMath::Min(T + 16.0, Ln);
+					const FVector2D P0 = bAlongY ? FVector2D(0.5 * (Rx0 + Rx1), Ry0 + T) : FVector2D(Rx0 + T, 0.5 * (Ry0 + Ry1));
+					const FVector2D P1 = bAlongY ? FVector2D(0.5 * (Rx0 + Rx1), Ry0 + T1) : FVector2D(Rx0 + T1, 0.5 * (Ry0 + Ry1));
+					Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + 0.3), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + 0.3), Wd, 0.01, FLinearColor(0.07f, 0.07f, 0.08f, 0.4f));
+				}
+			}
+			Rect(Rx0, Ry0, Rx1, Ry1, Col, 0.6, EWd * 1.6);   // the runway's outline a little bolder than the footprint's
 			const double Len = bAlongY ? Ry1 - Ry0 : Rx1 - Rx0;
 			for (double T = 6.0; T + 6.0 < Len; T += 18.0)
 			{
@@ -1607,14 +1621,18 @@ void AWbBuild::BuildGhost()
 			const wb::Plan& AP = Plan->Plan;
 			if (AP.noise[2] >= AP.noise[0] && AP.noise[3] >= AP.noise[1])
 			{
-				Rect(AP.noise[0] * 8.0, AP.noise[1] * 8.0, (AP.noise[2] + 1) * 8.0, (AP.noise[3] + 1) * 8.0, Faded(ColWarn, 0.75f), 0.8);
+				Rect(AP.noise[0] * 8.0, AP.noise[1] * 8.0, (AP.noise[2] + 1) * 8.0, (AP.noise[3] + 1) * 8.0, ColNoise, 0.8, EWd);
 			}
+			// Each house under the noise: a pin over its roof, as big on screen at any zoom (the ghost's glow makes amber
+			// read white: the noise is a deeper orange).
+			const double Pin = FMath::Max(1.6, MetresPerPixel() * 9.0);
 			for (const wb::u32 Id : AP.noise_houses)
 			{
 				if (const wb::MapObject* O = Map.objects.get(Id))
 				{
-					const double HX = O->x_mm / 1000.0, HY = O->y_mm / 1000.0, HZ = GroundAt(HX, HY);
-					Box(FVector(HX, HY, HZ + 11.0), FVector(HX, HY, HZ + 14.0), 1.6, 1.6, ColWarn);
+					const double HX = O->x_mm / 1000.0, HY = O->y_mm / 1000.0, HZ = GroundAt(HX, HY) + 9.0;
+					Box(FVector(HX, HY, HZ), FVector(HX, HY, HZ + Pin * 3.0), Pin * 0.3, Pin * 0.3, ColNoise);
+					Box(FVector(HX, HY, HZ + Pin * 3.0), FVector(HX, HY, HZ + Pin * 4.0), Pin, Pin, ColNoise);
 				}
 			}
 		}
@@ -2061,6 +2079,8 @@ void AWbBuild::BuildGhost()
 		}
 		if (Item.what == wb::PlanWhat::Land)
 		{
+			// An airport's levelling is hundreds of corners: its footprint and price say it; a plate on each was a dot field.
+			if (State.Tool == EWbBuildTool::Airport) { continue; }
 			// A corner of the land, moved: a post from where the ground is to where it will be, and a plate there.
 			const double CX = Item.x * 8.0, CY = Item.y * 8.0;
 			const double To = Item.level, From = double(Item.level) - Item.d[0];

@@ -73,6 +73,7 @@ constexpr u32 kSaveBlockRoadGeo = 0x4F454752u; // 'RGEO' (docs/core/api.md 24.8)
 void road_geo_save_block(const World& w, std::vector<u8>& out);
 bool road_geo_load_block(World& w, const u8* data, std::size_t size);
 void road_geo_after_old_load(World& w);
+void motorway_plans_year(World& w); // lays the motorway plans whose year has come (road.cpp)
 
 // road.cpp: road vehicles (docs/core/api.md 20)
 void road_vehicle_refresh(const World& w, RoadVehicle& v); // derived fields from its type

@@ -1038,6 +1038,10 @@ u32 new_station(World& w, u8 company, u32 ti) {
 i64 scaled(const World& w, i64 v) { return tier_price(w, v); }
 
 void finish(const World& w, const Command& c, Plan& plan) {
+    if (c.company >= kMaxCompanies) { // the road authority: no money asked
+        plan.available = static_cast<i64>(1) << 60;
+        return;
+    }
     const Company& co = w.companies[c.company];
     plan.available = co.unlimited ? (static_cast<i64>(1) << 60) : co.money;
     if (!co.unlimited && plan.cost > co.money)
@@ -1045,6 +1049,7 @@ void finish(const World& w, const Command& c, Plan& plan) {
 }
 
 void book(World& w, u8 company, i64 cost, i64 Books::*column) {
+    if (company >= kMaxCompanies) return; // the road authority
     Company& co = w.companies[company];
     if (co.unlimited) return;
     co.money -= cost;
@@ -1155,7 +1160,7 @@ void apply_changes(World& w, const std::vector<TileChange>& ch, const Command& c
     rec.station = made_station;
     rec.depot = made_depot;
     book(w, c.company, cost, &Books::construction);
-    build_keep_undo(w, rec, c, cost);
+    if (c.company < kMaxCompanies) build_keep_undo(w, rec, c, cost);
     ++w.land_revision;
     ++w.track_revision;
     world_event(w, EventType::LandChanged, 0, 0);
@@ -2190,7 +2195,7 @@ void road_vehicle_refresh(const World& w, RoadVehicle& v) {
 
 i64 road_vehicle_value(const World& w, const RoadVehicle& v) { return road_impl::value_of(w, v); }
 
-bool road_handles(CmdType t) { return static_cast<int>(t) >= static_cast<int>(CmdType::BuildRoad) && static_cast<int>(t) <= static_cast<int>(CmdType::RemoveRoadBridge); }
+bool road_handles(CmdType t) { return static_cast<int>(t) >= static_cast<int>(CmdType::BuildRoad) && static_cast<int>(t) <= static_cast<int>(CmdType::PlanMotorway); }
 
 namespace road_impl {
 // A big road curve record (map making). It applies once its staircase is road (Map::rebuild_road_curves).
@@ -2215,6 +2220,74 @@ void plan_set_curve(World& w, const Command& c, bool exec, Plan& plan) {
     ++w.land_revision;
     road_vehicles_on_road_change(w);
 }
+// ---- The road authority's motorways (docs/core/api.md 24.6) -------------------------------------------
+// The command the authority lays a plan with: the polyline as a motorway, its curves and bridges.
+Command motorway_plan_command(const World& w, const MotorwayPlan& p) {
+    tool::RoadDragOptions opt;
+    opt.cls = kRoadMotorway;
+    opt.surface = p.gen >= 0 ? p.gen : -1;
+    opt.curve_radius_m = 0;
+    Command c = tool::road_polyline(w.map, p.points, opt);
+    c.company = 0xFF; // the authority: a town's road, nobody pays
+    return c;
+}
+
+// Lays a plan whose year has come; false when something stands in its way (it tries again next year).
+bool lay_motorway_plan(World& w, MotorwayPlan& p) {
+    const Command c = motorway_plan_command(w, p);
+    Plan plan;
+    plan_build_road(w, c, false, plan);
+    if (!plan.ok()) {
+        ++p.tries;
+        return false;
+    }
+    Plan done;
+    plan_build_road(w, c, true, done);
+    p.state = 1;
+    // its land is no longer kept: it is the motorway's now
+    std::vector<RoadItem> items;
+    road_items_of(c, items);
+    std::vector<u32> keep;
+    motorway_corridor_of(w.map, items, keep);
+    for (const RoadItem& it : items)
+        if (w.map.has_tile(it.x, it.y)) keep.push_back(w.map.tile_index(it.x, it.y));
+    for (const u32 ti : keep) {
+        Tile& t = w.map.tile_at(ti);
+        t.flags = static_cast<u8>(t.flags & ~kTileRoadReserve);
+    }
+    return true;
+}
+
+void plan_motorway_cmd(World& w, const Command& c, bool exec, Plan& plan) {
+    const std::size_t ni = static_cast<std::size_t>(max_of(c.a[2], 0));
+    if (c.a[0] < road_class_year(kRoadMotorway) || c.a[1] > 3 || c.ext.size() < 4 + ni * 2 || (c.ext.size() - ni * 2) % 2 != 0) {
+        problem(plan, Err::BadArgument, -1, -1);
+        return;
+    }
+    MotorwayPlan p;
+    p.opens = c.a[0];
+    p.gen = static_cast<i8>(c.a[1]);
+    const std::size_t np = (c.ext.size() - ni * 2) / 2;
+    for (std::size_t i = 0; i < np; ++i) p.points.push_back({c.ext[2 * i], c.ext[2 * i + 1]});
+    for (std::size_t i = 0; i < ni; ++i) p.interchanges.push_back({c.ext[2 * np + 2 * i], c.ext[2 * np + 2 * i + 1]});
+    if (!exec) return;
+    // Keep its land: towns build no houses where it will run.
+    {
+        const Command lay = motorway_plan_command(w, p);
+        std::vector<RoadItem> items;
+        road_items_of(lay, items);
+        std::vector<u32> keep;
+        motorway_corridor_of(w.map, items, keep);
+        for (const RoadItem& it : items)
+            if (w.map.has_tile(it.x, it.y)) keep.push_back(w.map.tile_index(it.x, it.y));
+        for (const u32 ti : keep) {
+            Tile& t = w.map.tile_at(ti);
+            if ((t.flags & kTileRoadReserve) == 0) t.flags = static_cast<u8>(t.flags | kTileRoadReserve);
+        }
+    }
+    w.motorway_plans.push_back(p);
+    if (p.opens <= w.cal.year) lay_motorway_plan(w, w.motorway_plans.back());
+}
 } // namespace road_impl
 
 void road_command(World& w, const Command& c, bool exec, Plan& plan) {
@@ -2231,8 +2304,14 @@ void road_command(World& w, const Command& c, bool exec, Plan& plan) {
     case CmdType::RoadVehicleToDepot: plan_vehicle(w, c, exec, plan); break;
     case CmdType::SetRoadCurve: plan_set_curve(w, c, exec, plan); break;
     case CmdType::RemoveRoadBridge: plan_remove_bridge(w, c, exec, plan); break;
+    case CmdType::PlanMotorway: plan_motorway_cmd(w, c, exec, plan); break;
     default: problem(plan, Err::UnknownCommand, -1, -1); break;
     }
+}
+
+void motorway_plans_year(World& w) {
+    for (MotorwayPlan& p : w.motorway_plans)
+        if (p.state == 0 && p.opens <= w.cal.year) road_impl::lay_motorway_plan(w, p);
 }
 
 } // namespace wb

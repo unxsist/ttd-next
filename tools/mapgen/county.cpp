@@ -1981,10 +1981,10 @@ struct Build {
         int pts = 0;
         for (const House& h : houses) {
             const int type = g.content->find_object(h.id);
-            if (type < 0 || flour < 0 || g.content->objects[static_cast<std::size_t>(type)].accept_cargo != flour) continue;
+            if (type < 0 || flour < 0 || g.content->objects[static_cast<std::size_t>(type)].accepts_points(flour) == 0) continue;
             const int tx = h.x + h.w / 2;
             const int ty = h.y + h.h / 2;
-            if (std::max(std::max({0, st.x0 - tx, tx - st.x1}), std::max({0, st.y0 - ty, ty - st.y1})) <= balance::kReachTiles) pts += g.content->objects[static_cast<std::size_t>(type)].accept_cargo_points;
+            if (std::max(std::max({0, st.x0 - tx, tx - st.x1}), std::max({0, st.y0 - ty, ty - st.y1})) <= balance::kReachTiles) pts += g.content->objects[static_cast<std::size_t>(type)].accepts_points(flour);
         }
         return pts;
     }
@@ -2027,11 +2027,11 @@ struct Build {
             if (!m.objects.alive_at(i)) continue;
             const MapObject& o = m.objects.at(i);
             const ObjectType& type = g.content->objects[o.type];
-            if (flour < 0 || type.accept_cargo != flour) continue;
+            if (flour < 0 || type.accepts_points(flour) == 0) continue;
             const int tx = std::min(o.x_mm / static_cast<i32>(kT), N - 1);
             const int ty = std::min(o.y_mm / static_cast<i32>(kT), N - 1);
             const int d = std::max(std::max({0, st.x0 - tx, tx - st.x1}), std::max({0, st.y0 - ty, ty - st.y1}));
-            if (d <= balance::kReachTiles) pts += type.accept_cargo_points;
+            if (d <= balance::kReachTiles) pts += type.accepts_points(flour);
         }
         return pts;
     }

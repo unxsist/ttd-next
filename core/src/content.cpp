@@ -1,5 +1,7 @@
 #include "wb/content.h"
 
+#include <algorithm>
+
 #include "wb/serial.h"
 #include "wb/text.h"
 
@@ -171,8 +173,11 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
                 // accepts <cargo id> <points>: one more cargo it takes in
                 const int cargo = content.find_cargo(ln[i + 1]);
                 if (cargo < 0 || !parse_i32(ln[i + 2], a) || a < 0 || a > 255) return text_error(err, ln.line_no, "accepts needs a known cargo id and points, 0 to 255");
-                t.accept_cargo = static_cast<i16>(cargo);
-                t.accept_cargo_points = static_cast<u8>(a);
+                if (t.accept_cargo < 0) {
+                    t.accept_cargo = static_cast<i16>(cargo);
+                    t.accept_cargo_points = static_cast<u8>(a);
+                }
+                t.accepts.push_back({static_cast<i16>(cargo), static_cast<u8>(a)});
                 i += 2;
             } else if (k == "edge") {
                 t.flags = static_cast<u8>(t.flags | kObjEdge);
@@ -314,10 +319,21 @@ bool load_cargo_text(std::string_view text, Content& content, std::string* err) 
             else if (k == "mass") field = &c.mass_kg;
             else if (k == "handling") field = &c.handling;
             else if (k == "patience") field = &c.patience_ticks;
+            else if (k == "class") {
+                const std::string_view v = ln[i + 1];
+                if (v == "passengers") c.cls = kCargoPassengers;
+                else if (v == "mail") c.cls = kCargoMail;
+                else if (v == "bulk") c.cls = kCargoBulk;
+                else if (v == "piece") c.cls = kCargoPiece;
+                else if (v == "liquid") c.cls = kCargoLiquid;
+                else if (v == "timber") c.cls = kCargoTimber;
+                else return text_error(err, ln.line_no, "cargo class must be passengers, mail, bulk, piece, liquid or timber");
+                continue;
+            }
             if (field == nullptr || !parse_i32(ln[i + 1], *field) || *field < 0) return text_error(err, ln.line_no, "bad cargo attribute");
         }
         if (c.handling < 1 || c.slow_ticks < 1 || c.patience_ticks < 1) return text_error(err, ln.line_no, "cargo needs handling, slow and patience above zero");
-        if (content.cargo.size() >= 8) return text_error(err, ln.line_no, "too many cargo types");
+        if (content.cargo.size() >= static_cast<std::size_t>(kMaxCargo)) return text_error(err, ln.line_no, "too many cargo types");
         content.cargo.push_back(std::move(c));
     }
     return true;
@@ -478,8 +494,39 @@ bool load_industries_text(std::string_view text, Content& content, std::string* 
                 i += 1;
             } else if (k == "asset") {
                 if (ln[i + 1].empty()) return text_error(err, ln.line_no, "asset needs an id");
-                t.asset = std::string(ln[i + 1]);
+                if (i + 3 < ln.size() && ln[i + 2] == "from") { // asset <id> from <year>: a later look
+                    if (!parse_i32(ln[i + 3], a) || a < 1800 || a > 2200) return text_error(err, ln.line_no, "asset ... from needs a year");
+                    t.assets.push_back({a, std::string(ln[i + 1])});
+                    i += 3;
+                } else {
+                    t.asset = std::string(ln[i + 1]);
+                    i += 1;
+                }
+            } else if (k == "years") {
+                if (!parse_i32(ln[i + 1], a) || !parse_i32(ln[i + 2], b) || a < 0 || b < 0) return text_error(err, ln.line_no, "years needs two years (0: open)");
+                t.year_from = static_cast<i16>(a);
+                t.year_to = static_cast<i16>(b);
+                i += 2;
+            } else if (k == "era") { // era <year> <permille> [<year> <permille>]...
+                std::size_t j = i + 1;
+                while (j + 1 < ln.size() && parse_i32(ln[j], a) && a >= 1800 && a <= 2200 && parse_i32(ln[j + 1], b) && b >= 0 && b <= 10000) {
+                    if (!t.era.empty() && t.era.back().first >= a) return text_error(err, ln.line_no, "era years must rise");
+                    t.era.push_back({a, b});
+                    j += 2;
+                }
+                if (t.era.empty()) return text_error(err, ln.line_no, "era needs year and per-mille pairs");
+                i = j - 1;
+            } else if (k == "density" || k == "apart" || k == "near_water" || k == "woods") {
+                if (!parse_i32(ln[i + 1], a) || a < 0) return text_error(err, ln.line_no, "needs a number");
+                (k == "density" ? t.density : (k == "apart" ? t.apart : (k == "near_water" ? t.near_water : t.woods))) = a;
                 i += 1;
+            } else if (k == "town_dist") {
+                if (!parse_i32(ln[i + 1], a) || !parse_i32(ln[i + 2], b) || a < 0 || b < a) return text_error(err, ln.line_no, "town_dist needs a least and a most");
+                t.town_min = a;
+                t.town_max = b;
+                i += 2;
+            } else if (k == "hills") {
+                t.hills = true;
             } else {
                 return text_error(err, ln.line_no, "unknown industry attribute");
             }
@@ -491,9 +538,28 @@ bool load_industries_text(std::string_view text, Content& content, std::string* 
         if (t.kind == IndustryKind::Processing)
             for (const CargoAmount& in : t.inputs) t.accepts.push_back(in.cargo);
         if (content.industries.size() >= 250) return text_error(err, ln.line_no, "too many industry types");
+        std::sort(t.assets.begin(), t.assets.end());
         content.industries.push_back(std::move(t));
     }
     return true;
+}
+
+i32 industry_era_permille(const IndustryType& t, i32 year) {
+    if (t.era.empty()) return 1000;
+    if (year <= t.era.front().first) return t.era.front().second;
+    for (std::size_t k = 1; k < t.era.size(); ++k) {
+        const auto& a = t.era[k - 1];
+        const auto& b = t.era[k];
+        if (year <= b.first) return a.second + (b.second - a.second) * (year - a.first) / (b.first - a.first);
+    }
+    return t.era.back().second;
+}
+
+const std::string& industry_asset(const IndustryType& t, i32 year) {
+    const std::string* best = &t.asset;
+    for (const auto& a : t.assets)
+        if (year >= a.first) best = &a.second;
+    return *best;
 }
 
 void finish_content(Content& content) {
@@ -516,6 +582,11 @@ void finish_content(Content& content) {
         if (t.accept_cargo >= 0) { // (absent from the hash when unused, so older content keeps its hash)
             w.put_i16(t.accept_cargo);
             w.put_u8(t.accept_cargo_points);
+            if (t.accepts.size() > 1)
+                for (std::size_t k = 1; k < t.accepts.size(); ++k) {
+                    w.put_i16(t.accepts[k].first);
+                    w.put_u8(t.accepts[k].second);
+                }
         }
         if (t.height_class != 0 || t.keep) {
             w.put_u8(t.height_class);
@@ -571,6 +642,7 @@ void finish_content(Content& content) {
     for (const CargoType& c : content.cargo) {
         w.put_str(c.id);
         for (const i32 f : {c.rate_milli, c.base_m, c.fast_ticks, c.slow_ticks, c.floor_permille, c.mass_kg, c.handling, c.patience_ticks}) w.put_i32(f);
+        w.put_u8(c.cls);
     }
     w.put_u32(static_cast<u32>(content.bridges.size()));
     for (const BridgeKind& b : content.bridges) {
@@ -594,6 +666,13 @@ void finish_content(Content& content) {
             w.put_i32(t.capacity);
             w.put_u32(static_cast<u32>(t.accepts.size()));
             for (const i16 c : t.accepts) w.put_i16(c);
+            for (const i32 f : {static_cast<i32>(t.year_from), static_cast<i32>(t.year_to), t.density, t.town_min, t.town_max, t.apart, t.near_water, t.woods}) w.put_i32(f);
+            w.put_bool(t.hills);
+            w.put_u32(static_cast<u32>(t.era.size()));
+            for (const auto& e : t.era) {
+                w.put_i32(e.first);
+                w.put_i32(e.second);
+            }
         }
     }
     if (!content.tiers.empty()) {

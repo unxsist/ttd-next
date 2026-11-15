@@ -1005,6 +1005,66 @@ Simplified against spec 09: no fields (a farm always makes its base), no level c
 closures or new industries (M3), one cargo per wagon (no refitting), deliveries go to one
 industry even if two in reach take the cargo.
 
+### 15.7 The cargo web and industries through time (night 3, core 3)
+
+The spec is docs/mechanics/09-industries.md section 7. This is what other code builds against.
+
+**Cargo ids** (`content/cargo.wbdata`, in this order; `kMaxCargo` is 16): `passengers`,
+`mail`, `coal`, `grain`, `flour`, `wood`, `planks`, `pulp`, `paper`, `iron_ore`, `steel`,
+`goods`, `oil`, `fuel`. Look them up by id (`Content::find_cargo`), never by number. New per
+cargo: `class` (`passengers`, `mail`, `bulk`, `piece`, `liquid`, `timber`: `CargoDef::cls`), what
+kind of vehicle carries it. Lorries and ships may name a class in `capacity` and be offered for
+every cargo of it; each bought vehicle carries one cargo.
+
+**Industry type ids** (`content/industries.wbdata`): `colliery`, `power_station`, `farm`,
+`flour_mill`, `forest`, `sawmill`, `paper_mill`, `printing_works`, `iron_mine`, `steel_mill`,
+`factory`, `oil_wells`, `refinery`, `fuel_depot`. New attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `years <first> <last>` | none placed or opened outside; past the last, standing ones close with notice |
+| `era <year> <permille>...` | production (primary) or capacity (processing) through the years, straight between points |
+| `asset <id> from <year>` | a second look the works takes on in that year (`IndustryType::assets`: `(from_year, id)`, the first from 0); `industry_asset(type, year)` picks |
+| `density <n>` | target count per 1,000,000 land tiles (at least one while its chain has a taker) |
+| `town_dist <min> <max>`, `apart <n>`, `near_water <n>`, `hills`, `woods <n>` | placement rule (spec 7.6) |
+
+Recipes may have several inputs (the steel mill: 10 t of ore and 5 t of coal a run, both needed)
+and several outputs (the sawmill: planks and pulp).
+
+**State** (`Industry`, saved and hashed):
+
+- `IndustryCargo::level`: the production level of a primary output, units per economy month
+  before the era curve (starts at the type's base);
+- `IndustryCargo::good_month`: the last month its share was 60 % or more;
+- `Industry::state`: `kIndustryOpen`, `kIndustryClosing` (notice given; `closes_month` the economy
+  month it goes), and `failing_months`;
+- `Industry::opened_month`, `Industry::last_change` (the cause of the last level change, a
+  `wb::IndustryChange`: `well_served`, `served`, `dropped`, `unserved`, `era`).
+
+**Events** (`Snapshot::events`): `IndustryOpened`, `IndustryClosing` (`a` industry, `b` the
+month it closes), `IndustryClosed`, `IndustryChanged` (`a` industry, `b` cargo, `c` new level,
+`d` cause) when a level crosses a quarter of its base. The Gazette and the industry window read
+them.
+
+**What the screen reads**: `IndustryView` adds per output cargo the level and this month's
+production (era applied), the share carried over three months, the state and closing month,
+and `why` (a `wb::IndustryWhy`: `unserved`, `rising`, `steady`, `falling_dropped`,
+`falling_unserved`, `closing`, `idle_works`, `waiting_for_input`, `at_capacity`) with
+`why_industry(snapshot, industry)` giving the sentence (spec 4.10). The asset to draw is
+`industry_asset(content.industries[type], year)`.
+
+**Towns take**: `accepts <cargo> <points>` may now be given several times on one building
+type (`ObjectType::accepts`, a list); shops take flour, goods and planks; offices goods and a
+little paper; garages and car parks fuel. A town building site in a station's reach accepts
+planks while it is going up.
+
+**Rail wagons** for the new cargoes (`content/vehicles.wbveh`, spec 7.7): `wagon_timber_a`,
+`wagon_plank_a`, `wagon_pulp_a`, `wagon_paper_a`, `wagon_ore_a`, `wagon_steel_a`,
+`wagon_goods_a`, `wagon_tank_a` (oil), `wagon_fuel_a` (1860 to 1975), and from 1965
+`wagon_timber_1970_a`, `wagon_plank_1970_a`, `wagon_pulp_1970_a`, `wagon_paper_1970_a`,
+`wagon_ore_1970_a`, `wagon_steel_1970_a`, `wagon_goods_1970_a`, `wagon_tank_1970_a`,
+`wagon_fuel_1970_a`. Until their art exists each names an existing wagon's look in `asset`.
+
 ### 15.6 Towns grow
 
 Spec 08 4.4 in its simplest form, at the Cozy tier's numbers.

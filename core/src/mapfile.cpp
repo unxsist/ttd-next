@@ -734,8 +734,12 @@ void map_save_text(const World& world, std::string& out) {
     }
 
     out += "\n# Ground per tile:";
+    bool ground_used[static_cast<int>(Ground::Count)] = {};
+    for (u32 i = 0; i < m.tile_count(); ++i)
+        if (m.tile_at(i).ground < static_cast<u8>(Ground::Count)) ground_used[m.tile_at(i).ground] = true;
     for (int g = 0; g < static_cast<int>(Ground::Count); ++g) {
         if (static_cast<Ground>(g) == Ground::Water) continue;
+        if (g > static_cast<int>(Ground::Garden) && !ground_used[g]) continue; // (the kinds of api.md 23.2 only when used: older maps keep their text)
         out += " ";
         out.push_back(ground_code(static_cast<Ground>(g)));
         out += "=";

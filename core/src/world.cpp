@@ -279,6 +279,7 @@ namespace world_impl {
 
 constexpr u32 kMagic = 0x56534257u; // "WBSV"
 
+constexpr u32 kTagHedge = 0x47444548u; // 'HEDG': field boundaries (docs/core/api.md 23.3), after 'ROAD', before 'WATR'
 constexpr u32 kTagDest = 0x54534544u; // 'DEST': destinations and transfers (demand.cpp)
 
 template <class Fn>
@@ -951,9 +952,22 @@ void World::save(Writer& w) const {
         w.put_u32(static_cast<u32>(road.size()));
         w.put_bytes(road.data(), road.size());
     }
+    // 'HEDG' (0x47444548, docs/core/api.md 23.3): the field boundaries, one byte a tile, only when there are any.
+    {
+        bool any = false;
+        for (u32 i = 0; i < map.tile_count() && !any; ++i) any = map.tile_at(i).hedge != 0;
+        if (any)
+            world_impl::save_block(w, world_impl::kTagHedge, [&](Writer& o) {
+                std::vector<u8> row(static_cast<std::size_t>(map.width()));
+                for (i32 y = 0; y < map.height(); ++y) {
+                    for (i32 x = 0; x < map.width(); ++x) row[static_cast<std::size_t>(x)] = map.tile(x, y).hedge;
+                    o.put_bytes(row.data(), row.size());
+                }
+            });
+    }
     {
         std::vector<u8> block;
-        road_geo_save_block(*this, block); // 'RGEO': road curves and the road vehicles' step geometry
+        road_geo_save_block(*this, block); // 'RGEO' (0x4F454752): road curves and the road vehicles' step geometry
         if (!block.empty()) world_impl::save_block(w, kSaveBlockRoadGeo, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
     }
     // 'WATR' (0x52544157), 'AIRS' (0x53524941), then 'DEST', whose cargo records follow the ships and aircraft.
@@ -1098,6 +1112,13 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         Reader br(block.data(), block.size());
         if (tag == kSaveBlockRoad) {
             if (!road_load_block(tmp, block.data(), block.size(), vehicle_map)) return text_error(err, 0, "snapshot is damaged (roads)");
+        } else if (tag == world_impl::kTagHedge) {
+            if (block.size() != static_cast<std::size_t>(tmp.map.tile_count())) return text_error(err, 0, "snapshot is damaged (hedges)");
+            for (i32 y = 0; y < tmp.map.height(); ++y)
+                for (i32 x = 0; x < tmp.map.width(); ++x) {
+                    const u8 v = block[static_cast<std::size_t>(y) * static_cast<std::size_t>(tmp.map.width()) + static_cast<std::size_t>(x)];
+                    if (v != 0) tmp.map.tile(x, y).hedge = v;
+                }
         } else if (tag == kSaveBlockRoadGeo) {
             if (!road_geo_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (road geometry)");
             road_geo = true;

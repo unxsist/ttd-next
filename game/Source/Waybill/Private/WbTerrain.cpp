@@ -383,8 +383,9 @@ void AWbTerrain::FollowGround()
 	if (!bGroundDirty)
 	{
 		if (!Want.bIsValid) { return; }
-		// Move when the camera's look-at point leaves the middle half of the square.
-		const double Size = Ground.Size(), Q = Size * 0.25;
+		// Move when the camera's look-at point is more than a fifth of the square from its middle (so the cover in view,
+		// which grows only inside the square, always has half a kilometre of it ahead).
+		const double Size = Ground.Size(), Q = Size * 0.3;
 		if (Ground.bWindowed && Focus.X > Ground.Min + Q && Focus.X < Ground.Min + Size - Q && Focus.Y > Ground.MinYM + Q && Focus.Y < Ground.MinYM + Size - Q) { return; }
 	}
 	bGroundDirty = false;

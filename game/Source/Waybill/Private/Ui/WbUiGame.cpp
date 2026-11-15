@@ -933,11 +933,53 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 				Row.bActive = Cs.active; Row.bAccepted = Cs.accepted; Row.AcceptPoints = Cs.accept_points;
 				Row.Rating = Cs.active ? FMath::RoundToInt(Cs.rating / 10.0f) : -1;
 				Row.LoadedLast = int32(Cs.loaded_last_month); Row.DeliveredLast = int32(Cs.delivered_last_month); Row.LostLast = int32(Cs.lost_last_month);
+				// Night 3: what waits, by where it goes and where it next gets off, with the core's sentence for each.
+				Row.TransferredLast = int32(Cs.transferred_last_month);
+				for (int32 g = 0; g < int32(Cs.groups.size()) && g < 4; ++g)
+				{
+					const wb::WaitingGroup& Wg = Cs.groups[g];
+					FWbVmWaitGroup Gv;
+					Gv.Amount = int32(Wg.amount);
+					Gv.To = Str(FWbUiSimHost::PlaceName(S, Wg.to));
+					for (const wb::StationView& Nv : Ms.stations) { if (Nv.id == Wg.next) { Gv.Next = Str(Nv.name); } }
+					Gv.bStuck = !Wg.to.none() && Wg.next == wb::kNoId;
+					Gv.Why = Str(FWbUiSimHost::WhyWaiting(S, Ms.stations[k].id, wb::u8(c), Wg));
+					Row.Groups.Add(Gv);
+				}
 				St.Cargo.Add(Row);
 			}
 			break;
 		}
 	}
+
+	// ---- night 3: demand between places (docs/core/api.md 19.3), for the overlay and the town window, every 2 s ----
+	if (!S.flows.empty() && Content && FPlatformTime::Seconds() - FlowsReadAt > 2.0)
+	{
+		FlowsReadAt = FPlatformTime::Seconds();
+		auto Key = [](wb::PlaceRef P) { return FString::Printf(P.kind == wb::PlaceKind::Industry ? TEXT("i%u") : TEXT("w%u"), P.id); };
+		auto At = [&S](wb::PlaceRef P, FVector& Out)
+		{
+			double X = 0.0, Y = 0.0;
+			if (!FWbUiSimHost::PlaceCentre(S, P, X, Y)) { return false; }
+			Out = Wb::ToUE(X, Y, Ground(X, Y) + 12.0);
+			return true;
+		};
+		Ui->Flows.Reset();
+		for (const wb::FlowView& F : S.flows)
+		{
+			FWbVmFlow V;
+			if (!At(F.from, V.A) || !At(F.to, V.B)) { continue; }
+			V.From = Key(F.from); V.To = Key(F.to);
+			V.FromName = Str(FWbUiSimHost::PlaceName(S, F.from)); V.ToName = Str(FWbUiSimHost::PlaceName(S, F.to));
+			if (F.cargo < Content->cargo.size()) { V.Cargo = Str(Content->cargo[F.cargo].id); }
+			V.Potential = int32(F.potential); V.Carried = int32(F.carried_month); V.CarriedLast = int32(F.carried_last_month); V.Waiting = int32(F.waiting);
+			V.State = uint8(F.state);
+			V.Why = Str(FWbUiSimHost::WhyFlow(S, F));
+			Ui->Flows.Add(V);
+		}
+		Ui->bFlowsReal = true;
+	}
+	else if (S.flows.empty()) { Ui->bFlowsReal = false; }
 
 	// ---- industries: last month's output, what stations took, what came in ----
 	for (int32 i = 0; i < M.Industries.Num() && Content; ++i)

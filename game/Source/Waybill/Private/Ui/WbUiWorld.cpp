@@ -474,8 +474,10 @@ void FWbUi::DrawDemand()
 		const FVector Ab = Fl.B - Fl.A;
 		const double Len = Ab.Size2D();
 		if (Len < 1.0) { continue; }
-		const FVector Side = FVector(Ab.Y, -Ab.X, 0.0).GetSafeNormal() * Len * 0.035;
-		const FVector Mid = (Fl.A + Fl.B) * 0.5 + FVector(0.0, 0.0, Len * 0.16) + Side;
+		// bowed to its right on the ground (the two directions of a pair make a lens: readable from straight above), a
+		// little lifted so it clears roofs between
+		const FVector Side = FVector(Ab.Y, -Ab.X, 0.0).GetSafeNormal() * Len * 0.12;
+		const FVector Mid = (Fl.A + Fl.B) * 0.5 + FVector(0.0, 0.0, Len * 0.05) + Side;
 		FArc Arc;
 		Arc.Flow = f;
 		Arc.Width = Fl.State == 1 ? FMath::Clamp(1.5f + FMath::Sqrt(float(FMath::Max(Fl.CarriedLast, 1))) * 0.45f, 1.5f, 7.0f) : FMath::Clamp(1.0f + FMath::Sqrt(float(Fl.Potential)) * 0.22f, 1.0f, 4.0f);
@@ -506,7 +508,7 @@ void FWbUi::DrawDemand()
 	{
 		const FWbVmFlow& Fl = Flows[Arc.Flow];
 		const bool bHot = HoverF != INDEX_NONE && Arc.Flow == HoverF;
-		const FWbCol C = Fl.State == 2 ? P->Warn : Fl.State == 1 ? P->Accent : P->Text.MulA(bHot ? 0.85f : 0.42f);
+		const FWbCol C = Fl.State == 2 ? P->Neg : Fl.State == 1 ? P->Accent : P->Text.MulA(bHot ? 0.9f : 0.55f);
 		const float Wd = Arc.Width + (bHot ? 1.5f : 0.0f);
 		// a dark edge under every arc so it reads on grass, water and roofs alike
 		if (Fl.State == 0)
@@ -548,6 +550,24 @@ void FWbUi::DrawDemand()
 			D.Lines({ Arc.Pts[K] - Dir * S + Sd * S * 0.7f, Arc.Pts[K], Arc.Pts[K] - Dir * S - Sd * S * 0.7f }, C, FMath::Max(1.5f, Wd * 0.6f));
 		}
 	}
+	// A ring at each place the arcs leave from or go to, so the ends read as places.
+	{
+		TArray<FVector> Seen;
+		for (const FWbVmFlow& Fl : Flows)
+		{
+			for (const FVector& Pw : { Fl.A, Fl.B })
+			{
+				bool bDone = false;
+				for (const FVector& Sw : Seen) { bDone |= FVector::DistSquared(Sw, Pw) < 1.0; }
+				if (bDone) { continue; }
+				Seen.Add(Pw);
+				FVector2f Px;
+				if (!Project(Pw, Px)) { continue; }
+				D.Fill(FWbRect(Px.X - 6.0f, Px.Y - 6.0f, 12.0f, 12.0f), P->EdgeLo.MulA(0.6f), 6.0f);
+				D.Fill(FWbRect(Px.X - 4.0f, Px.Y - 4.0f, 8.0f, 8.0f), P->Text, 4.0f);
+			}
+		}
+	}
 	// The tag of the arc under the pointer, at the pointer: from, to, how many, and the sentence.
 	if (HoverF != INDEX_NONE)
 	{
@@ -565,7 +585,7 @@ void FWbUi::DrawDemand()
 		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 7.0f, 1.0f, false);
 		if (bBlur) { D.Blur(R, 6.0f, Theme.Px(TEXT("blur"), 22.0f)); }
 		D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 6.0f);
-		D.Stroke(R, Fl.State == 2 ? P->Warn : Fl.State == 1 ? P->Accent.MulA(0.6f) : P->LineStrong, 6.0f, 1.0f, false);
+		D.Stroke(R, Fl.State == 2 ? P->Neg : Fl.State == 1 ? P->Accent.MulA(0.6f) : P->LineStrong, 6.0f, 1.0f, false);
 		const float Hw = RowText(D, R.X + 10.0f, R.Y + 4.0f, 20.0f, Head, F6, P->Text);
 		RowText(D, R.X + 10.0f + Hw + 16.0f, R.Y + 4.0f, 20.0f, Fig, F4, Fl.State == 1 ? P->AccentText : P->Text2);
 		float Ty = R.Y + 28.0f;
@@ -578,9 +598,9 @@ void FWbUi::DrawDemand()
 		BeginSurface(MakeId(TEXT("demand.legend")), R);
 		Pane(R);
 		Ico(TEXT("demand"), R.X + 10.0f, R.Y + 8.0f, 16.0f, P->Text);
-		D.TextBox(R.X + 32.0f, R.Y + 6.0f, 20.0f, bFlowsReal ? TEXT("Demand") : TEXT("Demand (estimate)"), F6, P->Text);
+		D.TextBox(R.X + 32.0f, R.Y + 6.0f, 20.0f, bFlowsReal ? TEXT("Demand") : TEXT("Demand (an estimate)"), F6, P->Text);
 		KeyChip(R.R() - 10.0f - KeyChipWidth(KeyText(TEXT("view.demand"))), R.Y + 8.0f, KeyText(TEXT("view.demand")));
-		const struct { const TCHAR* Name; FWbCol C; bool bDash; } Rows[3] = { { TEXT("Carried by your lines"), P->Accent, false }, { TEXT("Would travel, not served"), P->Text.MulA(0.6f), true }, { TEXT("Waiting, cannot get there"), P->Warn, false } };
+		const struct { const TCHAR* Name; FWbCol C; bool bDash; } Rows[3] = { { TEXT("Carried by your lines"), P->Accent, false }, { TEXT("Would travel, not served"), P->Text.MulA(0.6f), true }, { TEXT("Waiting, cannot get there"), P->Neg, false } };
 		for (int32 r = 0; r < 3; ++r)
 		{
 			const float Y = R.Y + 34.0f + 18.0f * r;

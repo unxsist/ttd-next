@@ -10,6 +10,7 @@
 #include "WbTerrain.h"
 #include "WbTrains.h"
 #include "WbUiSimHost.h"
+#include "wb/command.h"
 
 #include "Components/SceneCaptureComponent2D.h"
 #include "DynamicRHI.h"
@@ -1115,6 +1116,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	}
 	else if (C == TEXT("mark")) { for (const FWbWindow& Win : Ui->Windows) { if (Win.Kind == Arg && !Win.bClosing) { Marked = FVector2f(Win.X, Win.Y); } } }
 	else if (C == TEXT("expect")) { Expect(A); }
+	else if (C == TEXT("demand") && Sim) { Sim->Submit(wb::cmd::set_demand(Arg == TEXT("on") ? 1 : 0)); }      // night 3: destinations on (core 2's rule)
 	else if (C == TEXT("film") && A.Num() > 2)
 	{
 		// film <name> <frames> [every N]: a run of JPG captures, interface included, one every N frames.

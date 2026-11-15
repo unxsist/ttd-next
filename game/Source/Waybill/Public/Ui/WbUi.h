@@ -102,6 +102,8 @@ struct FWbVmVehicle
 	int64 IncomeLast = 0, IncomeTotal = 0, CostLast = 0;   // Income and Costs are this economy month
 	int32 LengthM = 0;
 };
+/** Night 3 (docs/core/api.md 19.3 WaitingGroup): some of what waits here, by where it goes and where it next gets off. */
+struct FWbVmWaitGroup { FString To, Next, Why; int32 Amount = 0; bool bStuck = false; };
 struct FWbVmStationCargo
 {
 	FString Cargo, Name, Unit;
@@ -111,6 +113,8 @@ struct FWbVmStationCargo
 	bool bActive = false, bAccepted = false;   // collected here; deliveries here are paid
 	int32 AcceptPoints = 0;                    // of the 100 a station needs
 	int32 LoadedLast = 0, DeliveredLast = 0, LostLast = 0;   // last economy month
+	TArray<FWbVmWaitGroup> Groups;             // night 3: the largest groups of what waits, by destination and next stop
+	int32 TransferredLast = 0;                 // night 3: units that changed here last month
 };
 struct FWbVmStation
 {

@@ -1368,6 +1368,21 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 				RowTextRight(D, Rr, Y - 4.0f, 18.0f, FString::Printf(TEXT("last month: %d out, %d in%s"), C.LoadedLast, C.DeliveredLast, C.LostLast > 0 ? *FString::Printf(TEXT(", %d gave up"), C.LostLast) : TEXT("")), FWbFont::W(400, 11.0f), P->Text3);
 			}
 			Y += 16.0f + 3.0f;
+			// Night 3: where it is going and where it next gets off, the largest groups first; the sentence on hover.
+			for (int32 g = 0; g < C.Groups.Num(); ++g)
+			{
+				const FWbVmWaitGroup& Gv = C.Groups[g];
+				const FWbRect Gr(L + 24.0f, Y - 2.0f, Inner - 24.0f, 18.0f);
+				Ico(Gv.bStuck ? TEXT("warning") : IconOr(TEXT("next_hop"), TEXT("arrow_right")), L + 28.0f, Y, 14.0f, Gv.bStuck ? P->Warn : P->Text3);
+				const float GTx = L + 48.0f + RowText(D, L + 48.0f, Y - 2.0f, 18.0f, FString::Printf(TEXT("%s for %s"), *WbFmt::Int(Gv.Amount), Gv.To.IsEmpty() ? TEXT("anywhere") : *Gv.To), FWbFont::W(500, 11.0f), Gv.bStuck ? P->Warn : P->Text);
+				const FString Via = Gv.bStuck ? FString(TEXT("cannot get there")) : Gv.Next.IsEmpty() || Gv.Next == Gv.To ? FString() : TEXT("change at ") + Gv.Next;
+				if (!Via.IsEmpty()) { RowText(D, GTx + 8.0f, Y - 2.0f, 18.0f, Via, FWbFont::W(400, 11.0f), Gv.bStuck ? P->Warn : P->Text2); }
+				if (Hover(Gr) && !Gv.Why.IsEmpty()) { Tip(Gr, FWbTip{ Gv.bStuck ? TEXT("Why can't they get there?") : TEXT("Where they go"), FString(), Gv.Why, FString(), 1 }); }
+				Mark(FString::Printf(TEXT("group:%s:%d"), *C.Cargo, g), Gr);
+				Y += 18.0f;
+			}
+			if (C.TransferredLast > 0) { RowText(D, L + 28.0f, Y - 2.0f, 18.0f, FString::Printf(TEXT("%s changed trains here last month"), *WbFmt::Int(C.TransferredLast)), FWbFont::W(400, 11.0f), P->Text3); Y += 18.0f; }
+			if (C.Groups.Num() > 0 || C.TransferredLast > 0) { Y += 3.0f; }
 		}
 		Y += 6.0f;
 		HLine(X, Y, Wd, P->Line);

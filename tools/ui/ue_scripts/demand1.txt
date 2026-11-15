@@ -1,5 +1,6 @@
-# Night 3, the demand overlay: Marlvale 1905 with no railway yet, N shows who would travel where (all of it unserved,
-# faint and dashed), from high enough to see the three towns; a hover on an arc says it in a sentence; N again hides it.
+# Night 3, the demand overlay: Marlvale 1905 with no railway yet and core 2's destinations on (demand on), N shows who
+# would travel where (all of it unserved: faint dashed arcs, a lens per pair of towns), from as high as the camera goes;
+# a town's window says where its people want to go; N again hides the overlay.
 #   tools/ui/ue_run.sh demand1 tools/ui/ue_scripts/demand1.txt --res 1920x1080 -wbplainstart
 capture off
 mode real
@@ -13,18 +14,27 @@ xclick
 wait 10
 xkey Enter
 waitfor ingame
-wait 200
-cam set 1024 1024 20 58 2600
+wait 60
+demand on
+xkey Equals
+xkey Equals
+wait 900
+xkey Hyphen
+xkey Hyphen
+cam set 1024 1024 20 62 3000
 wait 90
 xkey N
-wait 60
+wait 90
 jshot e00_demand_county
-xmouse @town
-wait 10
-cam set 1024 1024 20 40 1500
+cam set 1024 1024 20 42 1700
 wait 90
 jshot e01_demand_low
+xmouse @town
+xclick
+wait 40
+jshot e02_town_destinations
+closeall
 xkey N
 wait 30
-jshot e02_demand_hidden
+jshot e03_demand_hidden
 quit

@@ -276,6 +276,11 @@ private:
     std::shared_ptr<const MapSnapshot> map_snapshot_;
     std::vector<Event> events_;
     std::vector<Command> inbox_;
+    // The demand overlay and the places' destinations (docs/core/api.md 19.3), gathered once a
+    // second of game time and shared by the snapshots between (simulation thread only).
+    std::vector<FlowView> flows_cache_;
+    std::vector<std::vector<DestinationView>> town_dest_cache_, industry_dest_cache_;
+    u32 flows_tick_ = 0xFFFFFFFFu;
 };
 
 } // namespace wb

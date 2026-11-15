@@ -25,6 +25,7 @@ bool Sim::load_map(std::string_view map_text, std::string* err) {
     loaded.log = world_.log;
     world_ = std::move(loaded);
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
     return true;
 }
@@ -33,6 +34,7 @@ bool Sim::load_state(const u8* data, std::size_t size, std::string* err) {
     std::lock_guard<std::mutex> lock(world_mutex_);
     if (!world_.load_snapshot(data, size, content_, err)) return false;
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
     return true;
 }
@@ -41,6 +43,7 @@ void Sim::new_world(i32 width, i32 height, i32 base_level, u64 seed) {
     std::lock_guard<std::mutex> lock(world_mutex_);
     world_.init(content_, width, height, base_level, seed);
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
 }
 
@@ -98,6 +101,7 @@ u32 Sim::tick() const {
 
 void Sim::publish() {
     std::lock_guard<std::mutex> lock(world_mutex_);
+    flows_tick_ = 0xFFFFFFFFu; // the world was changed directly: gather the demand afresh
     publish_locked();
 }
 
@@ -282,9 +286,17 @@ void Sim::publish_locked() {
         snap->industries.push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;
-    std::vector<std::vector<DestinationView>> town_dest, industry_dest;
-    demand_flows(world_, snap->flows, &town_dest, &industry_dest);
-    for (std::size_t k = 0; k < industry_dest.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = std::move(industry_dest[k]);
+    if (flows_tick_ == 0xFFFFFFFFu || world_.tick < flows_tick_ || world_.tick - flows_tick_ >= static_cast<u32>(kTicksPerSecond) ||
+        (world_.demand_rule == kDemandAnywhere) != flows_cache_.empty()) {
+        flows_cache_.clear();
+        town_dest_cache_.clear();
+        industry_dest_cache_.clear();
+        demand_flows(world_, flows_cache_, &town_dest_cache_, &industry_dest_cache_);
+        flows_tick_ = world_.tick;
+    }
+    snap->flows = flows_cache_;
+    const std::vector<std::vector<DestinationView>>& town_dest = town_dest_cache_;
+    for (std::size_t k = 0; k < industry_dest_cache_.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = industry_dest_cache_[k];
     for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
         if (!world_.towns.alive_at(i)) continue;
         const Town& town = world_.towns.at(i);
@@ -303,7 +315,7 @@ void Sim::publish_locked() {
         v.no_room = town.no_room;
         v.want_cargo = static_cast<i16>(town_want_of(world_, town, v.want_amount));
         if (v.want_cargo >= 0) v.want_received_last_month = town.received_last[v.want_cargo];
-        if (snap->towns.size() < town_dest.size()) v.destinations = std::move(town_dest[snap->towns.size()]);
+        if (snap->towns.size() < town_dest.size()) v.destinations = town_dest[snap->towns.size()];
         snap->towns.push_back(std::move(v));
     }
     for (u32 i = 0; i < world_.lines.slot_count(); ++i) {

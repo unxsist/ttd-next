@@ -1868,7 +1868,7 @@ Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinat
 Passengers, mail and freight go to **places** (towns and industries), choose their way over the
 company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
 Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`,
-15 tests; GCC, Clang-clean flags, MSVC /W4, ASan and UBSan) for every mode: trains, buses and
+15 tests; GCC at the project's warnings, MSVC /W4, ASan and UBSan) for every mode: trains, buses and
 lorries, ships and aircraft (19.4). A bus from a village out of the railway's reach feeds the train
 at a bus stop of the same station; a lorry brings coal to a train; each leg is paid.
 

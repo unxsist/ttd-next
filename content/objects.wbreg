@@ -20,7 +20,7 @@
 #              belongs to the nearest town of the map)
 #   accept     <passenger points> <mail points>: a station accepts a cargo when the buildings
 #              within its reach add up to 100 points
-#   accepts    <cargo id> <points>: one more cargo the building takes in (shops and inns: flour)
+#   accepts    <cargo id> <points>: a cargo the building takes in; give it once per cargo (shops: flour, goods, planks; garages: fuel; docs/core/api.md 15.7)
 #   class      1 to 6: the height class towns build it as (docs/art/eras.md 6.2); without it towns never build it
 #   plot       housing | centre | industry | station_quarter: the kind of place it suits (housing)
 #   years      <first> <last>: the calendar years towns build it in (last 0 = still built)
@@ -46,8 +46,8 @@ object house_terrace_b      building footprint 1 1 height 8 population 7 accept 
 object house_timber_a       building footprint 1 1 height 10 population 6 accept 8 4 class 1 years 1850 1900
 object house_corner_a       building footprint 1 1 height 9 population 8 accept 10 5 class 2 years 1850 1917
 object house_villa_a        building footprint 2 1 height 10 population 7 accept 10 6 class 1 years 1850 1917
-object shop_a               building footprint 1 1 height 10 population 4 accept 20 10 accepts flour 40 class 2 plot centre years 1850 1917
-object shop_b               building footprint 1 1 height 10 population 4 accept 20 10 accepts flour 40 class 2 plot centre years 1850 1917
+object shop_a building footprint 1 1 height 10 population 4 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 2 plot centre years 1850 1917
+object shop_b building footprint 1 1 height 10 population 4 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 2 plot centre years 1850 1917
 object inn_a                building footprint 2 1 height 10 population 10 accept 25 8 accepts flour 30 keep
 object school_a             building footprint 1 1 height 10 population 0 accept 10 4 keep
 object smithy_a             building footprint 1 1 height 7 population 3 accept 6 3
@@ -60,33 +60,33 @@ object house_watermill_a    building footprint 1 1 height 9    # NO ASSET YET
 # high-rise), plot what kind of place it suits, years the calendar years towns build it in.
 object house_1890_terrace_a building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917
 object house_1890_terrace_b building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917
-object shop_1890_a          building footprint 1 2 height 15 population 6  accept 20 10 accepts flour 40 class 3 plot centre years 1870 1917
+object shop_1890_a building footprint 1 2 height 15 population 6 accept 20 10 accepts flour 40 accepts goods 40 accepts planks 20 accepts fuel 10 class 3 plot centre years 1870 1917
 object house_1930_semi_a    building footprint 2 2 height 11 population 8  accept 10 5 class 2 years 1918 1949
 object house_1930_semi_b    building footprint 2 2 height 11 population 8  accept 10 5 class 2 years 1918 1949
 object flats_1935_deco_a    building footprint 4 2 height 16 population 32 accept 30 15 class 3 years 1930 1949
-object shop_1930_parade_a   building footprint 4 1 height 9  population 8  accept 40 20 accepts flour 60 class 2 plot centre years 1925 1949
+object shop_1930_parade_a building footprint 4 1 height 9 population 8 accept 40 20 accepts flour 60 accepts goods 60 accepts planks 30 accepts fuel 10 class 2 plot centre years 1925 1949
 object house_1960_estate_a  building footprint 3 2 height 8  population 14 accept 15 8 class 2 years 1950 1985
 object flats_1960_slab_a    building footprint 8 2 height 32 population 200 accept 60 30 class 4 years 1955 1980
 object flats_1960_slab_b    building footprint 8 2 height 32 population 200 accept 60 30 class 4 years 1955 1980
 object tower_1965_point_a   building footprint 3 3 height 59 population 160 accept 50 25 class 5 years 1958 1985
 object tower_1965_point_b   building footprint 3 3 height 59 population 160 accept 50 25 class 5 years 1958 1985
-object shop_1965_precinct_a building footprint 4 2 height 12 population 6  accept 60 30 accepts flour 80 class 2 plot centre years 1955 1989
+object shop_1965_precinct_a building footprint 4 2 height 12 population 6 accept 60 30 accepts flour 80 accepts goods 80 accepts planks 30 class 2 plot centre years 1955 1989
 object house_1995_a         building footprint 2 2 height 9  population 4  accept 8 4 class 1 years 1990 2029
 object flats_1995_a         building footprint 4 2 height 17 population 40 accept 30 15 class 3 years 1990 2029
-object office_1995_a        building footprint 4 3 height 44 population 120 accept 80 60 class 4 plot centre years 1990 2029
+object office_1995_a building footprint 4 3 height 44 population 120 accept 80 60 accepts goods 40 accepts paper 30 class 4 plot centre years 1990 2029
 object tower_2005_a         building footprint 3 3 height 93 population 220 accept 60 30 class 6 years 1998 2029
 object tower_2005_b         building footprint 3 3 height 91 population 220 accept 60 30 class 6 years 1998 2029
 object house_2040_row_a     building footprint 3 2 height 12 population 10 accept 10 5 class 2 years 2030 0
-object block_2040_court_a   building footprint 6 6 height 25 population 300 accept 80 40 accepts flour 60 class 4 years 2030 0
+object block_2040_court_a building footprint 6 6 height 25 population 300 accept 80 40 accepts flour 60 accepts goods 50 class 4 years 2030 0
 object tower_2045_timber_a  building footprint 3 3 height 94 population 250 accept 60 30 class 6 years 2030 0
 object tower_2045_white_a   building footprint 4 4 height 148 population 400 accept 80 40 class 6 plot station_quarter years 2035 0
 # Building one old plot taller: the bible's P2 rows, and four ids it does not have yet (marked NEW:
 # proposed to the era bible) so that a town can densify plot by plot in every era.
-object shop_1890_corner_a   building footprint 2 2 height 20 population 8  accept 30 15 accepts flour 40 class 3 plot centre years 1870 1917
+object shop_1890_corner_a building footprint 2 2 height 20 population 8 accept 30 15 accepts flour 40 accepts goods 50 accepts planks 25 accepts fuel 10 class 3 plot centre years 1870 1917
 object house_1925_council_a building footprint 2 2 height 9  population 8  accept 10 5 class 2 years 1919 1939
 object flats_1960_walkup_a  building footprint 3 2 height 14 population 36 accept 25 12 class 3 years 1950 1989
 object house_1975_semi_a    building footprint 2 2 height 7  population 7  accept 10 5 class 2 years 1965 1989
-object office_1970_a        building footprint 5 2 height 54 population 100 accept 70 50 class 4 plot centre years 1965 1989
+object office_1970_a building footprint 5 2 height 54 population 100 accept 70 50 accepts goods 40 accepts paper 30 class 4 plot centre years 1965 1989
 object house_2005_town_a    building footprint 3 2 height 11 population 10 accept 10 5 class 2 years 2000 2029
 object flats_2000_infill_a  building footprint 2 2 height 17 population 20 accept 15 8 class 3 years 1995 2029
 object flats_2035_infill_a  building footprint 2 2 height 19 population 24 accept 15 8 class 3 years 2030 0
@@ -97,10 +97,10 @@ object tower_1995_glass_a   building footprint 3 3 height 65 population 170 acce
 object tower_2035_mid_a     building footprint 3 3 height 58 population 180 accept 70 40 class 5 years 2030 0
 # The centre and civic set and the interwar works (their sidecars: footprint, height, plot, years, class)
 object cinema_1935_a        building footprint 3 4 height 22 population 0  accept 60 20 class 3 plot centre years 1928 1949 per 3000 keep
-object civic_1970_a         building footprint 6 5 height 18 population 0  accept 80 60 class 3 plot centre years 1962 1989 per 8000
-object carpark_1968_a       building footprint 6 4 height 18 population 0  accept 30 10 class 3 plot centre years 1960 1989 per 6000 main_road
-object garage_1930_a        building footprint 2 2 height 10 population 3  accept 10 5 class 1 plot centre years 1925 1949 per 1500 main_road
-object garage_1965_a        building footprint 4 3 height 9  population 4  accept 10 5 class 1 plot centre years 1958 1989 per 2000 main_road
+object civic_1970_a building footprint 6 5 height 18 population 0 accept 80 60 accepts goods 40 accepts paper 20 class 3 plot centre years 1962 1989 per 8000
+object carpark_1968_a building footprint 6 4 height 18 population 0 accept 30 10 accepts fuel 40 class 3 plot centre years 1960 1989 per 6000 main_road
+object garage_1930_a building footprint 2 2 height 10 population 3 accept 10 5 accepts fuel 80 class 1 plot centre years 1925 1949 per 1500 main_road
+object garage_1965_a building footprint 4 3 height 9 population 4 accept 10 5 accepts fuel 100 class 1 plot centre years 1958 1989 per 2000 main_road
 object factory_1935_a       building footprint 6 4 height 30 population 80 accept 20 20 class 3 plot industry years 1928 1949 per 4000
 
 # ---- farms and landmarks ----------------------------------------------------
@@ -295,13 +295,13 @@ object animal_sheep_c       life height 1
 # corner with a street on that side too.
 object building_2050_apartments_a building footprint 2 2 height 17 population 22 accept 30 14
 object building_2050_terrace_a    building footprint 2 1 height 11 population 9 accept 12 6
-object building_2050_corner_a     building footprint 2 1 height 14 population 12 accept 26 10
-object building_2050_market_a     building footprint 2 2 height 10 population 0 accept 40 12
+object building_2050_corner_a building footprint 2 1 height 14 population 12 accept 26 10 accepts goods 40
+object building_2050_market_a building footprint 2 2 height 10 population 0 accept 40 12 accepts goods 80 accepts planks 30
 object building_2050_infill_a     building footprint 1 1 height 10 population 4 accept 8 4
 
 # ---- The Quiet, a second model at H4 and H5 (village artist, 895a1e6) ----------------------
 # So the tall-model rule (docs/core/api.md 17.5) has an alternative in each class from 2030.
 # Appended, so the types before them keep their indices. office_2040_a can renew
 # office_1995_a's plot (the same 4 x 3); tower_2040_terrace_a is a staircase of planted terraces.
-object office_2040_a        building footprint 4 3 height 42 population 120 accept 80 60 class 4 plot centre years 2030 0
+object office_2040_a building footprint 4 3 height 42 population 120 accept 80 60 accepts goods 40 accepts paper 30 class 4 plot centre years 2030 0
 object tower_2040_terrace_a building footprint 3 3 height 75 population 190 accept 70 40 class 5 years 2030 0

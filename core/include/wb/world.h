@@ -507,6 +507,7 @@ struct RoadStep {
     u16 cpos = 0;                 // the piece's place along that curve
     i32 rmin_mm = 0;              // the tightest lane radius in the step (its speed), 0 straight
     u8 lane = 0;                  // a motorway lane, 0 the left one
+    u16 bridge = 0;               // on a road bridge's deck: its index in Map::road_bridges + 1 (the tile is the one under it)
 };
 
 struct RoadVehicle : Carrier {

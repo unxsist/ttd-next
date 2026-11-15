@@ -277,6 +277,50 @@ void build_road_geometry(const Map& m, const Terrain* terrain, i32 x0, i32 y0, i
             line.shape_hash = shape_of(line);
             out.lines.push_back(std::move(line));
         }
+    // Road bridges whose first piece is in the rectangle: each whole, as one deck line.
+    for (std::size_t bi = 0; bi < m.road_bridges.size(); ++bi) {
+        const RoadBridge& b = m.road_bridges[bi];
+        const i32 tx = (2 * b.hx + kHeadingHx[b.heading]) / 4, ty = (2 * b.hy + kHeadingHy[b.heading]) / 4;
+        if (tx < x0 || tx >= x1 || ty < y0 || ty >= y1) continue;
+        RoadLine line;
+        line.kind = RoadLineKind::Run;
+        line.cls = road_class(b.road);
+        line.surface = road_surface(b.road);
+        line.deck = true;
+        line.x0 = tx;
+        line.y0 = ty;
+        line.id = 0xB000000000000000ull | (static_cast<u64>(static_cast<u32>(b.hy)) << 24) | (static_cast<u64>(static_cast<u32>(b.hx)) << 3) | b.heading;
+        for (i32 k = 0; k < b.pieces; ++k) {
+            i32 ax = 0, ay = 0, bx = 0, by = 0;
+            road_bridge_node(b, k, ax, ay);
+            road_bridge_node(b, k + 1, bx, by);
+            const i32 px = (ax + bx) / 4, py = (ay + by) / 4;
+            RoadStep st;
+            st.tile = m.tile_index(px, py);
+            for (u8 e = 0; e < 4; ++e) {
+                if (kEdgeHx[e] == ax - 2 * px && kEdgeHy[e] == ay - 2 * py) st.entry = e;
+                if (kEdgeHx[e] == bx - 2 * px && kEdgeHy[e] == by - 2 * py) st.exit = e;
+            }
+            st.move = road_move_of(st.entry, st.exit);
+            st.bridge = static_cast<u16>(bi + 1);
+            st.len = static_cast<u16>((b.heading & 1) != 0 ? kDiagonalMm : kStraightMm);
+            add_samples(m, terrain, st, 0, st.len, std::min(step_m, 2.0), line, k + 1 == b.pieces);
+        }
+        line.shape_hash = shape_of(line);
+        RoadBridgeView v;
+        v.index = static_cast<u32>(bi);
+        v.heading = b.heading;
+        v.pieces = b.pieces;
+        v.top_m = b.top_mm / 1000.0;
+        v.kind = b.kind;
+        v.cls = line.cls;
+        v.surface = line.surface;
+        v.a = line.samples.empty() ? Vec3{} : line.samples.front().pos;
+        v.b = line.samples.empty() ? Vec3{} : line.samples.back().pos;
+        v.line = static_cast<u32>(out.lines.size());
+        out.bridges.push_back(v);
+        out.lines.push_back(std::move(line));
+    }
 }
 
 } // namespace wb::present

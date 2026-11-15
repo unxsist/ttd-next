@@ -37,6 +37,7 @@ i64 part_arc(i32 base, i32 t, i32 d, i32 turn, i32 lane) {
 bool plain_beyond(const Map& m, u32 tile, u8 edge, bool forward, RoadStep& out) {
     u32 nb = 0;
     if (!across(m, tile, edge, nb)) return false;
+    if (!m.road_bridge_ends.empty() && road_bridge_end_at(m, 2 * m.tile_x(tile) + kEdgeHx[edge], 2 * m.tile_y(tile) + kEdgeHy[edge])) return false; // a bridge goes on there
     const u16 road = m.tile_at(nb).road;
     if (road_class(road) == kRoadNone || road_arm_count(road) != 2) return false;
     const u8 back = static_cast<u8>((edge + 2) & 3u);
@@ -177,6 +178,39 @@ void Map::rebuild_road_curves() {
     std::sort(road_curve_index.begin(), road_curve_index.end());
 }
 
+void Map::rebuild_road_bridges() {
+    road_bridge_ends.clear();
+    for (std::size_t i = 0; i < road_bridges.size(); ++i) {
+        const RoadBridge& b = road_bridges[i];
+        if (b.pieces == 0) continue; // taken away (its index stays, so vehicles' steps keep theirs)
+        i32 bx = 0, by = 0;
+        road_bridge_node(b, b.pieces, bx, by);
+        road_bridge_ends.push_back({(static_cast<u32>(b.hy & 0xFFFF) << 16) | static_cast<u32>(b.hx & 0xFFFF), static_cast<u32>(i << 1)});
+        road_bridge_ends.push_back({(static_cast<u32>(by & 0xFFFF) << 16) | static_cast<u32>(bx & 0xFFFF), static_cast<u32>(i << 1 | 1u)});
+    }
+    std::sort(road_bridge_ends.begin(), road_bridge_ends.end());
+}
+
+i32 road_bridge_from(const Map& map, i32 hx, i32 hy, u32 heading, bool* from_b) {
+    const u32 key = (static_cast<u32>(hy & 0xFFFF) << 16) | static_cast<u32>(hx & 0xFFFF);
+    for (auto it = std::lower_bound(map.road_bridge_ends.begin(), map.road_bridge_ends.end(), std::pair<u32, u32>{key, 0u});
+         it != map.road_bridge_ends.end() && it->first == key; ++it) {
+        const u32 i = it->second >> 1;
+        const bool b_end = (it->second & 1u) != 0;
+        const u32 h = b_end ? (map.road_bridges[i].heading + 4u) & 7u : map.road_bridges[i].heading;
+        if (h != (heading & 7u)) continue;
+        if (from_b != nullptr) *from_b = b_end;
+        return static_cast<i32>(i);
+    }
+    return -1;
+}
+
+bool road_bridge_end_at(const Map& map, i32 hx, i32 hy) {
+    const u32 key = (static_cast<u32>(hy & 0xFFFF) << 16) | static_cast<u32>(hx & 0xFFFF);
+    const auto it = std::lower_bound(map.road_bridge_ends.begin(), map.road_bridge_ends.end(), std::pair<u32, u32>{key, 0u});
+    return it != map.road_bridge_ends.end() && it->first == key;
+}
+
 i32 road_curve_at(const Map& map, u32 tile, int piece, i32* pos) {
     if (map.road_curve_index.empty() || piece < 0) return -1;
     const u32 key = ref_key(make_ref(tile, kLayerSurface, static_cast<Piece>(piece), 0));
@@ -256,6 +290,10 @@ void road_fill_step(const Map& map, const RoadStep* prev, RoadStep& s, const Roa
     s.rmin_mm = 0;
     if (!road_step_on_piece(s)) {
         s.len = kMoveLenMm[s.move];
+        return;
+    }
+    if (s.bridge != 0) { // on a bridge: straight on, its own length
+        s.len = static_cast<u16>(kPieceLenMm[road_piece_of(s.entry, s.exit)]);
         return;
     }
     u32 dir = 0;

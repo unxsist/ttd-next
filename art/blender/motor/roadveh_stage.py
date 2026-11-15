@@ -143,8 +143,21 @@ def place(vid, x, y, yaw=0.0, tint="#888888", seed=1, age=None, roll=0.0):
     body.hide_render = False
     body.matrix_world = M
     body.color = (*_lin(tint), 1.0)
-    meshes = {e["mesh"]: load(e["mesh"])[0] for e in side["parts"]}
-    wheels = R.pose_wheels(meshes, side["parts"], origin=(x, y, GZ), yaw=yaw, angle=roll)
+    # the wheels, one load (the first cargo part, by the seed) and one sign of each livery group, as the engine shows them
+    parts, groups = [], set()
+    cargos = [e for e in side["parts"] if e.get("kind") == "cargo"]
+    for e in side["parts"]:
+        if e.get("kind") == "wheel":
+            parts.append(e)
+        elif e.get("kind") == "livery":
+            liv = [q for q in side["parts"] if q.get("kind") == "livery" and q.get("group") == e.get("group")]
+            if e.get("group") not in groups:
+                groups.add(e.get("group"))
+                parts.append(liv[seed % len(liv)])
+    if cargos:
+        parts.append(cargos[seed % len(cargos)])
+    meshes = {e["mesh"]: load(e["mesh"])[0] for e in parts}
+    wheels = R.pose_wheels(meshes, [dict(e, radius=e.get("radius", 1e9)) for e in parts], origin=(x, y, GZ), yaw=yaw, angle=roll)
     a = age if age is not None else side.get("age", 0.55)
     for k, o in enumerate([body] + wheels):
         for sl in o.material_slots:      # weather per object: a mesh-linked slot would hand the weathered copy to every
@@ -165,10 +178,10 @@ def place(vid, x, y, yaw=0.0, tint="#888888", seed=1, age=None, roll=0.0):
     return [body] + wheels, side
 
 
-def couple(tractor, x, y, yaw, tint, seed):
-    """A tractor and its trailer, the trailer's kingpin on the tractor's fifth wheel."""
+def couple(tractor, x, y, yaw, tint, seed, trailer=None):
+    """A tractor and its trailer (its own, or `trailer`), the trailer's kingpin on the tractor's fifth wheel."""
     out, side = place(tractor, x, y, yaw, tint, seed)
-    tid = side.get("trailer")
+    tid = trailer or side.get("trailer")
     if tid:
         th = side["hitch"]
         ts = sidecar(tid)
@@ -389,6 +402,29 @@ def cast_1905():
             ("car_1908_a", -1.75, -22.0, 180.0, P[1])]
 
 
+def cast_lorries_1935():
+    """The 1932 lorry with its cargo bodies, parked down both kerbs and one coming along the street."""
+    T = ["#2a4f36", "#7a1f1f", "#24345a", "#c8a24a", "#6b5a44", "#2f6b3a"]
+    ids = ["lorry_1932_a", "lorry_1932_tipper_a", "lorry_1932_bulk_a", "lorry_1932_tanker_a", "lorry_1932_timber_a", "lorry_1932_box_a"]
+    out = []
+    for k, vid in enumerate(ids):
+        side = 1 if k % 2 == 0 else -1
+        out.append((vid, side * 2.95, -30.0 + 11.0 * k, 0.0 if side > 0 else 180.0, T[k]))
+    return out
+
+
+def cast_trailers_1995():
+    """The 2000 tractor with each cargo trailer, down both kerbs."""
+    T = ["#eceae6", "#a8262a", "#1f3f7a", "#2f6b3f", "#e07a1f", "#eceae6"]
+    tr = ["lorry_2000_artic_a_trailer", "lorry_2000_artic_tipper_trailer", "lorry_2000_artic_bulk_trailer", "lorry_2000_artic_tanker_trailer",
+          "lorry_2000_artic_timber_trailer", "lorry_2000_artic_flat_trailer"]
+    out = []
+    for k, t in enumerate(tr):
+        side = 1 if k % 2 == 0 else -1
+        out.append(("lorry_2000_artic_a", side * 2.95, -36.0 + 13.0 * k, 0.0 if side > 0 else 180.0, T[k], t))
+    return out
+
+
 def main():
     args = kit.args()
     era = args.get("era", "1965")
@@ -398,18 +434,20 @@ def main():
     tint_paint()
     glass_dark()
     lamps_off()
-    cast = {"1965": cast_1965, "1995": cast_1995, "1935": cast_1935, "1905": cast_1905}[era]()
+    cast = {"1965": cast_1965, "1995": cast_1995, "1935": cast_1935, "1905": cast_1905, "lorries_1935": cast_lorries_1935, "trailers_1995": cast_trailers_1995}[era]()
+    era_street = {"lorries_1935": "1935", "trailers_1995": "1995"}.get(era, era)
     present = {c[0] for c in cast if os.path.exists(os.path.join(wb.export_dir(), CAT, c[0] + ".glb"))}
     focus = []
-    for k, (vid, x, y, yaw, tint) in enumerate(cast):
+    for k, c in enumerate(cast):
+        vid, x, y, yaw, tint = c[:5]
         if vid not in present:
             print("roadveh_stage: missing", vid)
             continue
         if abs(x) > 2.5:            # parked at the kerb (3.65 m out): 15 cm off it, by the vehicle's own width
             x = math.copysign(3.65 - 0.15 - 0.5 * float(sidecar(vid).get("width") or 1.8), x)
-        objs = couple(vid, x, y, yaw, tint, 11 + k) if vid.startswith(("lorry_", "tram_")) else place(vid, x, y, yaw, tint, 11 + k)[0]
+        objs = couple(vid, x, y, yaw, tint, 11 + k, c[5] if len(c) > 5 else None) if vid.startswith(("lorry_", "tram_")) else place(vid, x, y, yaw, tint, 11 + k)[0]
         focus.append((vid, objs, x, y))
-    street(-48.0, 48.0, era)
+    street(-48.0, 48.0, era_street)
     samples = int(args.get("samples", 48))
     res = tuple(int(v) for v in args.get("res", "1920x1080").split("x"))
     sun = dict(sun_az=292.0, sun_el=33.0)
@@ -452,15 +490,17 @@ def main():
                 o.hide_render = True
         seen = []
         only = [v for v in args.get("only", "").split(",") if v]
-        for k, (vid, x, y, yaw, tint) in enumerate(cast):
-            if vid in seen or vid not in present or (only and vid not in only):
+        for k, c in enumerate(cast):
+            vid, x, y, yaw, tint = c[:5]
+            key = c[5] if len(c) > 5 else vid
+            if key in seen or vid not in present or (only and key not in only and vid not in only):
                 continue
-            seen.append(vid)
+            seen.append(key)
             yy = -38.0
-            objs = couple(vid, 1.8, yy, 0.0, tint, 51 + k) if vid.startswith(("lorry_", "tram_")) else place(vid, 1.8, yy, 0.0, tint, 51 + k)[0]
-            L = sidecar(vid)["length"]
+            objs = couple(vid, 1.8, yy, 0.0, tint, 51 + k, c[5] if len(c) > 5 else None) if vid.startswith(("lorry_", "tram_")) else place(vid, 1.8, yy, 0.0, tint, 51 + k)[0]
+            L = sidecar(vid)["length"] + (sidecar(c[5])["length"] - 2.0 if len(c) > 5 else 0.0)
             for nm, az, dist, el in (("close", 214.0, 6.5 + 1.0 * L, 16.0), ("side", 262.0, 5.5 + 0.9 * L, 9.0)):
-                wb.gamecam(objs, wb.out("roadveh", f"{vid}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
+                wb.gamecam(objs, wb.out("roadveh", f"{key}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
                            ground=False, figure=False, samples=samples, res=res, look=stage.LOOK, ground_z=0.0, **sun)
             drop(objs)
     print("ROADVEH_STAGE done")

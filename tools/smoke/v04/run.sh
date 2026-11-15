@@ -59,7 +59,7 @@ if [[ "$what" == saves || "$what" == all ]]; then
       echo "quit"
     } > "$s"
     specs+=("${SMOKE_PREFIX:-v04}-$name:$s@-load=$remote\\$name.wbsave${follow:+@$follow}")
-  done < <(grep '^| `' tools/smoke/v04/README.md)
+  done < <(grep '^| `' "${SMOKE_README:-tools/smoke/v04/README.md}")
 fi
 
 if [[ "$what" == scripts || "$what" == all ]]; then

@@ -122,6 +122,12 @@ weathered and smoking, and fit their sites; the depot reads as a brick and slate
   scene (`v04b-road_lorries`) a pine grows through the 1930 road depot's roof: the forest scatter keeps off neither
   industry footprints nor the player's road buildings (not mine; raised).
 - **The 1910 bus stop** is right for its year (a shelter, a bench, two posts) but barely reads at play distance.
+- **The 1910 refinery's tanks** come out one even rust-pink in the game (the integrator's read too): the iron class's
+  weathering covers their oxide and black paints alike. They want differing paints and ages per tank, stains and runs
+  that show at play distance (runs as geometry or their own slot, since vertex tints need vertices).
+- **The 1890 iron mine's calcining kilns** read from above as a box with three round holes (the integrator took them for
+  ore bins). True to a kiln bank, but they need ore heaps and tubs on the charging deck, a hoist, and the engine's smoke
+  on their `smoke_kiln_*` anchors to read as kilns.
 - The refinery's footprint shows a neat two-step kerb all round, a little like a model's base board: that is the
   engine's levelled site, not the asset (the yard's own ground sinks its rim below z = 0).
 

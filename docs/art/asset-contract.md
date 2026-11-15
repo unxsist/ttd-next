@@ -750,6 +750,15 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
   road in front: anchors `bay_0` (`bay_1`), `door`; a lorry bay has `pile_0`, `pile_1` on its dock with
   `extra.pile_axis = "x"` (the waiting freight lies across the bay). Road depots `depot_road_<year>_a` (1905, 1930,
   1965, 1995, 2045): door on -Y, anchors `door` and `inside`.
+- **An industry failing:** every industry asset has two overlays, `<asset>_struggling` and `<asset>_closed` (category
+  `building`, `extra.overlay_of`, `extra.industry_state`), drawn over the industry at the same origin and rotation
+  when its state says so. Struggling: a few panes broken and boarded, slipped slates, weeds at the walls' feet, rust
+  starting. Closed: most panes boarded or smashed, holes in the roofs and their glazing, moss on the roofs, ivy up the
+  walls, broad weed patches and willowherb on the yard, the gate shut (a timber hoarding before 1950, temporary mesh
+  fencing with a padlock after), a blank agent's board. With them the engine stops (closed) or thins (struggling) the
+  smoke, steam and fire glow on the industry's anchors, stops its moving parts, draws no stock on its `pile_*`
+  anchors, and raises the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed).
+  Machines' cab glass is on its own slot `glass_cab` (glass for the engine; the overlays leave it alone).
 - **Cargo loads** (category `prop`): `load_<what>_a` for a wagon's bed (about 6 x 2.4 m) and `load_<what>_short_a` for a
   lorry's (about 3.2 x 2.2 m): `logs` (wood), `timber` (planks), `chips` (pulp), `paper`, `ore` (iron_ore), `coils`
   (steel), `goods`, `drums` and the skid `tank_a` (oil, fuel). Origin at the middle of the bed, z = 0 the bed's top,

@@ -134,11 +134,13 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail, bool bKe
 			bNS = (Tile.track & wb::piece_bit(wb::kPieceNS)) != 0;
 			return true;
 		};
-		// The whole map, also when the grid is a window: the people keep the indices of platforms, doors and links
-		// between rebuilds (AWbLife), so these lists must come out the same every time.
-		for (int32 Y = 0; Y < Core->height(); ++Y)
+		// The whole map the first time; when the grid follows the ground's window (bKeepPlaces) the lists are kept as they
+		// were and only the decks round the window are wanted, so only its tiles are looked at.
+		const int32 TY0 = bKeepPlaces ? FMath::Max(0, OY / 8 - 32) : 0, TY1 = bKeepPlaces ? FMath::Min(Core->height(), (OY + NY) / 8 + 32) : Core->height();
+		const int32 TX0 = bKeepPlaces ? FMath::Max(0, OX / 8 - 32) : 0, TX1 = bKeepPlaces ? FMath::Min(Core->width(), (OX + NX) / 8 + 32) : Core->width();
+		for (int32 Y = TY0; Y < TY1; ++Y)
 		{
-			for (int32 X = 0; X < Core->width(); ++X)
+			for (int32 X = TX0; X < TX1; ++X)
 			{
 				for (const uint8 F : { wb::kTilePlatformA, wb::kTilePlatformB })
 				{
@@ -179,8 +181,11 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail, bool bKe
 		}
 	}
 	// ---- Road bridges: the deck runs from bank to bank over a crown.
+	// When the lists are kept, things far outside the window change nothing here: they are not looked at.
+	const auto Far = [this, bKeepPlaces](const FWbMapObject& O) { return bKeepPlaces && (O.Pos.X < OX - 64.0 || O.Pos.Y < OY - 64.0 || O.Pos.X > OX + NX + 64.0 || O.Pos.Y > OY + NY + 64.0); };
 	for (const FWbMapObject& O : Map.Objects)
 	{
+		if (Far(O)) { continue; }
 		if (!O.Asset.ToString().StartsWith(TEXT("bridge_road"))) { continue; }
 		const FWbAssetInfo* Info = Assets.Resolve(O.Asset);
 		const FVector* Ra = Info ? Info->Anchors.Find(TEXT("road_a")) : nullptr;
@@ -296,6 +301,7 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail, bool bKe
 	for (const FWbMapObject& O : Map.Objects)
 	{
 		++ObjectIndex;
+		if (Far(O)) { continue; }
 		const FString Id = O.Asset.ToString();
 		const FWbAssetInfo* Info = Assets.Resolve(O.Asset);
 		const bool bBounds = Info && Info->BoundsM.IsValid;

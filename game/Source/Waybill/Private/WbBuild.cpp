@@ -1645,16 +1645,41 @@ void AWbBuild::BuildGhost()
 			};
 			if (Item.what == wb::PlanWhat::Canal)
 			{
+				// The cut, not tiles: its copings as bright lines (1 m over the water) only where the canal ends at the
+				// bank, the water faint and dark below them, so a run reads as one channel. Dug: dark water fills it
+				// from the bed up behind the head.
 				const double Z = double(Item.level);
+				const double Cope = Z + 1.0;   // copings stand a metre over the water
+				bool bOpen[4] = { false, false, false, false };
+				for (int32 E = 0; E < 4; ++E)
+				{
+					const int32 NX = Item.x + int32(Out4[E].X), NY = Item.y + int32(Out4[E].Y);
+					for (const wb::PlanItem& O : P.items)
+					{
+						if ((O.what == wb::PlanWhat::Canal || O.what == wb::PlanWhat::Lock) && O.x == NX && O.y == NY) { bOpen[E] = true; break; }
+					}
+					if (!bOpen[E] && IsWater(Map, NX, NY)) { bOpen[E] = true; }   // it joins water that is there
+				}
 				if (Laid > 0.0 && !bRemove)
 				{
 					const double Rise = FMath::Clamp(Laid * 1.3, 0.0, 1.0);
-					Box(FVector(X0, Cc.Y, Z - 1.6 * (1.0 - Rise)), FVector(X0 + 8.0, Cc.Y, Z - 1.6 * (1.0 - Rise)), 8.0, 0.08, FLinearColor(0.16f, 0.27f, 0.32f, 0.92f));
-					if (Laid < 1.0) { Box(FVector(X0, Cc.Y, Z + 0.4), FVector(X0 + 8.0, Cc.Y, Z + 0.4), 8.0, 0.5, Faded(ColHead, 0.6f * float(1.0 - Laid))); }
+					const double WZ = Z - 1.6 * (1.0 - Rise);
+					Box(FVector(X0, Cc.Y, WZ), FVector(X0 + 8.0, Cc.Y, WZ), 8.0, 0.02, FLinearColor(0.035f, 0.065f, 0.075f, 0.55f + 0.3f * float(Rise)));
+					if (Laid < 1.0) { Box(FVector(X0, Cc.Y, Cope + 0.3), FVector(X0 + 8.0, Cc.Y, Cope + 0.3), 8.0, 0.3, Faded(ColHead, 0.45f * float(1.0 - Laid))); }
 					continue;
 				}
-				Box(FVector(X0 + 0.5, Cc.Y, Z), FVector(X0 + 7.5, Cc.Y, Z), 7.0, 0.04, Faded(WaterLine, 0.22f));
-				Outline(0.5, Z + 0.05, WaterLine);
+				Box(FVector(X0, Cc.Y, Z), FVector(X0 + 8.0, Cc.Y, Z), 8.0, 0.01, FLinearColor(0.04f, 0.075f, 0.09f, 0.32f));
+				for (int32 E = 0; E < 4; ++E)
+				{
+					if (bOpen[E]) { continue; }
+					const FVector2D Mid = Cc + Out4[E] * 3.6, Along(-Out4[E].Y, Out4[E].X);
+					const FVector2D A2 = Mid - Along * 4.0, B2 = Mid + Along * 4.0;
+					Box(FVector(A2.X, A2.Y, Cope), FVector(B2.X, B2.Y, Cope), EW, 0.05, WaterLine);
+				}
+				// Ripple ticks across the channel, one a tile, faint: the flow line of the cut.
+				const bool bNS = bOpen[0] || bOpen[2];
+				const FVector2D T0 = bNS ? FVector2D(X0 + 2.5, Cc.Y) : FVector2D(Cc.X, Y0 + 2.5), T1 = bNS ? FVector2D(X0 + 5.5, Cc.Y) : FVector2D(Cc.X, Y0 + 5.5);
+				Box(FVector(T0.X, T0.Y, Z + 0.05), FVector(T1.X, T1.Y, Z + 0.05), EW * 0.7, 0.03, Faded(WaterLine, 0.35f));
 				continue;
 			}
 			if (Item.what == wb::PlanWhat::Lock)

@@ -229,3 +229,31 @@ WB_TEST(works_with_two_inputs_and_two_outputs) {
     const u32 pulp = s.cargo[content->find_cargo("pulp")].produced_month + s.cargo[content->find_cargo("pulp")].produced_last;
     WB_EXPECT(planks == 30 && pulp == 15);
 }
+
+// Spec 06 4.4: two stations at one colliery share its coal by rating (the better-rated one no longer takes all),
+// and between them carry the best rating's share.
+WB_TEST(two_stations_share_an_industrys_output_by_rating) {
+    World w;
+    const ContentPtr content = wbt::game_content();
+    plain_map(w, content, "cozy");
+    w.companies[0].unlimited = false;
+    const u32 col = place(w, "colliery", 60, 60);
+    const u32 a = WB_MUST(w, cmd::build_platform(56, 57, kAxisEW, 6, 4)).id;
+    const u32 b = WB_MUST(w, cmd::build_platform(56, 65, kAxisEW, 6, 4)).id;
+    const int coal = content->find_cargo("coal");
+    Station* sa = w.stations.get(a);
+    Station* sb = w.stations.get(b);
+    WB_EXPECT(sa != nullptr && sb != nullptr && sa != sb);
+    if (sa == nullptr || sb == nullptr) return;
+    sa->cargo[coal].active = true;
+    sa->cargo[coal].rating = 700;
+    sb->cargo[coal].active = true;
+    sb->cargo[coal].rating = 350;
+    for (u32 t = 0; t < balance::kGenPeriod * 4; ++t) w.step();
+    const u32 wa = w.stations.get(a)->cargo[coal].waiting, wb = w.stations.get(b)->cargo[coal].waiting;
+    const Industry& ind = *w.industries.get(col);
+    std::printf("  colliery made %u, carried %u: %u to the better station, %u to the other\n", ind.cargo[coal].produced_month, ind.cargo[coal].transported_month, wa, wb);
+    WB_EXPECT(wb > 0 && wa > wb);
+    WB_EXPECT(wa < 4 * wb);
+    WB_EXPECT_EQ(wa + wb, ind.cargo[coal].transported_month);
+}

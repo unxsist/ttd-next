@@ -931,6 +931,7 @@ struct Pilot {
     std::vector<LineRec> air_lines;
     i64 dec_air_income = 0;
     i32 air_retry_year = 0;
+    std::vector<u32> ships_to_sell; // old ships sent to their yard, sold once they are in
     i32 site_min_d = 0;         // a guideway's stations: how far from the town's centre at least (it grows with failed attempts)
     bool site_central = false;  // ... and whether a station may buy the houses under its plaza (and the far one go without a depot)
     std::vector<Project> projects;
@@ -1884,6 +1885,33 @@ struct Pilot {
         if (g_until > 0 && air_lines.empty() && w.cal.year >= 1925 && w.cal.year >= air_retry_year && co.money >= 80000 + reserve && w.economy_month() % 12 == 8) {
             if (!open_air_line()) air_retry_year = w.cal.year + 5;
             else return;
+        }
+        // Ships renewed: one past its life replaced by the era's best for its water and sent to the yard,
+        // sold when it is in.
+        for (std::size_t k = 0; k < ships_to_sell.size();) {
+            const Ship* s = w.ships.get(ships_to_sell[k]);
+            if (s == nullptr) { ships_to_sell.erase(ships_to_sell.begin() + static_cast<std::ptrdiff_t>(k)); continue; }
+            if (s->state == ShipState::InDepot && w.execute(cmd::sell_ship(ships_to_sell[k])).ok()) { ships_to_sell.erase(ships_to_sell.begin() + static_cast<std::ptrdiff_t>(k)); continue; }
+            ++k;
+        }
+        for (LineRec& l : ship_lines) {
+            for (u32 si = 0; si < w.ships.slot_count(); ++si) {
+                if (!w.ships.alive_at(si) || w.ships.at(si).line != l.line || w.ships.at(si).vehicles.empty()) continue;
+                const u32 old = w.ships.id_at(si);
+                if (std::find(ships_to_sell.begin(), ships_to_sell.end(), old) != ships_to_sell.end()) continue;
+                const Ship& s = w.ships.at(si);
+                const VehicleType& vt = content->vehicles[s.vehicles[0]];
+                const i32 age = w.cal.year - s.built_year;
+                if (age < vt.life_years) continue;
+                const i32 nv = water_pilot::ship_for(*content, l.cargo, w.cal.year, vt.waters);
+                if (nv < 0 || co.money < content->vehicles[static_cast<std::size_t>(nv)].price + reserve) continue;
+                w.execute(cmd::line_set_consist(l.line, {nv}));
+                if (!w.execute(cmd::buy_ship(l.line, l.depot)).ok()) continue;
+                w.execute(cmd::ship_to_depot(old, static_cast<i32>(l.depot)));
+                ships_to_sell.push_back(old);
+                SAY("  %d: %s renewed (a %s of %d years, now a %s)\n", w.cal.year, l.name.c_str(), vt.id.c_str(), age, content->vehicles[static_cast<std::size_t>(nv)].id.c_str());
+                return;
+            }
         }
         // A ship line once a year until there is one, where a maker and a taker share water.
         if (g_until > 0 && ship_lines.empty() && w.cal.year >= 1910 && co.money >= 20000 + reserve && w.economy_month() % 12 == 5) {

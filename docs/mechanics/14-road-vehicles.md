@@ -441,9 +441,22 @@ to the station; transfers between its parts are transfers at one station.
 - **No route:** it stands where it is and reports `NoRoute` with the stop it cannot reach;
   it retries every 5 s.
 
-### 7.4 Left for later (said plainly)
+### 7.4 Built after the first landing (night 3)
 
-One-way roads and passing, the junction box rule, trams, road bridges and tunnels, the
-council's permission for town roads, road works, roadside stops holding up ambient traffic,
-rows of stop tiles used furthest-first (each tile is its own place), and the "Why?" sentences
-of 4.10 beyond `NoRoute`, `Queued` and `LevelCrossing`.
+- **Road bridges**: a straight drag bridges water (up to 16 tiles) between banks at one level; the
+  deck sits at the banks' level, a metre at least over the water; removed whole. The towns' stone
+  bridges carry road vehicles too.
+- **The junction rule**, simplified from 4.4: a vehicle waits at the line while another in the
+  junction is on a movement crossing its own; the straight streams and opposite left turns share.
+  No "clear to leave" test yet: a jam is broken by a vehicle stood 30 s driving on.
+- **Breakdowns** as trains', by tier; **level crossings** by the road tool across one plain straight
+  track piece; **road upgrades** (a main road dragged over a street).
+- Building clears hedges, walls and props on and beside its tiles, and crops under them.
+
+### 7.5 Left for later (said plainly)
+
+One-way roads and passing, trams, tunnels, raised bridge decks with approach ramps (so a deck can
+clear boats by more than a metre), the council's permission for town roads, road works, roadside
+stops holding up ambient traffic, rows of stop tiles used furthest-first (each tile is its own
+place), undo of a removed stop, and the "Why?" sentences of 4.10 beyond waiting, crossing, no route
+and breakdowns.

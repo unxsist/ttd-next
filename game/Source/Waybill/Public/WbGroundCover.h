@@ -60,7 +60,6 @@ public:
 	int32 NumQueued() const { return Queued.Num(); }
 
 	virtual void Tick(float DeltaTime) override;
-	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	int32 GetInstanceCount() const { return TotalInstances; }
 
@@ -112,8 +111,5 @@ private:
 	static constexpr double ChunkSize = 64.0;
 	int32 ChunksX = 0;          // perf-cpu: chunks a row (the grid), so a frame looks only at those round the camera
 	TSet<int32> GrownSet;
-	double ChunkMsAvg = 4.0;    // perf-cpu: what planting a chunk has cost lately
-	/** perf-cpu: a chunk grown on a worker thread (the ground's fields pinned meanwhile), planted here when done. */
-	struct FCoverJob { int32 Chunk = 0; FGrown Grown; std::atomic<bool> bDone { false }; };
-	TArray<TSharedPtr<FCoverJob, ESPMode::ThreadSafe>> CoverJobs;       // perf-cpu: the chunks with plants (262,144 chunks on a 32 km map were walked twice a frame)
+	double ChunkMsAvg = 4.0;    // perf-cpu: what growing and planting a chunk has cost lately       // perf-cpu: the chunks with plants (262,144 chunks on a 32 km map were walked twice a frame)
 };

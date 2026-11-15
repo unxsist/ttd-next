@@ -492,6 +492,7 @@ struct RoadStep {
     u8 exit = 0;   // Edge it leaves by (== entry: it turns round, or a bay, or in at a depot door)
     u8 move = 0;   // RoadMove
     u16 len = 0;   // mm along its lane
+    i32 deck_mm = -1; // on a bridge: the road's height there (mm); -1 on the ground
 };
 
 struct RoadVehicle : Carrier {
@@ -770,6 +771,12 @@ struct World {
         TownsCache(TownsCache&&) = default;
         TownsCache& operator=(TownsCache&&) = default;
     } towns_cache;
+    // The towns' own road bridges (bridge_road_* objects) as road for road vehicles: (tile << 16) | (arms << 8) | level,
+    // sorted; rebuilt when land_revision moves (roadveh.cpp).
+    struct RoadCache {
+        std::vector<u64> bridges;
+        u32 revision = 0xFFFFFFFFu;
+    } road_cache;
     // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
     // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).
     struct UpkeepCache {

@@ -54,8 +54,8 @@
   "m_paving_setts"
  ],
  "vertex_color": true,
- "textures": 18,
- "bytes": 34607232,
+ "textures": 21,
+ "bytes": 37241196,
  "problems": [],
  "notes": "Free library of 1905 on 3 x 2 tiles (front -Y): one tall storey of red brick and white stone, a stone entrance bay with paired columns, a segmental pediment with the name and a copper dome on a drum, tall round-headed reading-room windows, a glazed roof lantern, steps and lamps. Anchors: door, light_0, light_1. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -67,7 +67,7 @@
   "coverage": 0.498,
   "area_m2": 2371.81,
   "borrowed_faces": 776,
-  "seconds": 12.0,
+  "seconds": 12.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

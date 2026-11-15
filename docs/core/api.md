@@ -3104,3 +3104,34 @@ Command c = tool::drag_track(map, content, a, b, o);   // or route_track
   Double track: each line one-way, left-hand running (trains in the drag's direction on the left line;
   with `twin_right`, on the right).
 - One command, one undo: the double line with its signals.
+
+### 25.7 The snapshot's slow lists are shared (`SharedList`)
+
+`Snapshot::towns`, `lines`, `industries` and `flows` are `wb::SharedList<T>`: read them as a const
+`std::vector` (`size()`, `empty()`, `[]`, range-for, `begin`/`end`, `front`/`back`, `data()`, or as a
+`const std::vector<T>&`). They are made again once a second of game time, when the map's picture is new,
+and after any command; the snapshots between share one copy (they were allocated and freed every tick:
+thousands of records on the 32 km region). Station statuses, trains, road vehicles, ships and aircraft are
+still made every tick. The map's picture (`Snapshot::map`) is taken again at once when track, names or a
+command changed it, and at most every 10 ticks when only the towns' own building moved the land.
+
+### 25.8 Platforms that size themselves
+
+```cpp
+Command c = tool::platform_for(map, x, y, axis, longest_train_mm);   // longest_train_mm: max TrainView::length_mm, 0 none
+```
+
+Long enough for the company's longest train plus 2 m at each end (whole tiles, 3 to 24; five tiles before
+the first train), along the track under tile (x, y) (else `axis`), centred on it as far as it can be while
+both ends stay clear of turnouts, crossings, roads, buildings and other stations. Otherwise as
+`tool::platform` (the level that moves least earth, relaying track that climbs).
+
+### 25.9 A drag onto a station lays its throat
+
+With `DragOptions::station_throat` (off by default: scripted layouts lay their own), a single-track drag (`drag_track` or `route_track`) that ends on the end of a platform track, its last
+pieces running straight on into it, also joins the station's other platform tracks beside that one (up to
+eight each side): a ladder per side, a diagonal spine leaving the line one tile per track before the
+station and a straight from each of its nodes to the next track's end, flat at the platform's level. Every
+track can then be reached from the line and the line from every track. The pieces come after the line's
+own items (counted in `Command::a[5]` with a double track's second line). Not yet: a drag that starts from
+a platform end, and double track into a station.

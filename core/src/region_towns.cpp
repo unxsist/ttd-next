@@ -152,7 +152,7 @@ void Gen::build_places() {
                 else if ((mk & (kMarkWater | kMarkTown)) != 0 || (t.flags & (kTileBlocked | kTileRoadReserve)) != 0 || t.station != 0 || t.track != 0 || (t.flags & kTileRoadDeck) != 0 ||
                          cm.tile_high(x, y) - cm.tile_low(x, y) > 2)
                     g.st[a] = 2;
-                i64 d = isqrt64(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y)) * (1024 + vnoise(x, y, max_of<i32>(6, R / 2), 103) * 30 / 100) / 1024;
+                i64 d = isqrt64(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y)) * (1024 + vnoise(x, y, max_of<i32>(6, R / 2), 103) * 30 / 100 + vnoise(x, y, max_of<i32>(4, R / 7), 107) * 16 / 100) / 1024; // (a ragged edge at two scales)
                 const i32 rd = road_d[a];
                 if (p.rank >= 2) d = d * (rd <= 2 ? 38 : rd <= 6 ? 38 + (rd - 2) * 15 : 100) / 100; // a village is a street along its road
                 else d = d * (rd <= 3 ? 70 : rd <= 10 ? 70 + (rd - 3) * 4 : 100) / 100;
@@ -610,7 +610,14 @@ void Gen::build_places() {
                 mark[ti(x, y)] |= kMarkRoad | kMarkTown;
                 ++st_tiles;
             }
-        // Every road tile here: arms to a road neighbour that has an arm back are kept; ones into nothing go.
+        // Every road tile here: arms to a road neighbour that has an arm back are kept, and arms to a node where a road
+        // bridge or a slip road starts or ends (records, with no road tile behind them: roads-core); ones into nothing go.
+        const auto node_goes_on = [&](i32 hx, i32 hy) {
+            if (road_bridge_end_at(cm, hx, hy)) return true;
+            for (const RoadLink& l : cm.road_links)
+                if (l.len_mm > 0 && ((l.ax == hx && l.ay == hy) || (l.bx == hx && l.by == hy))) return true;
+            return false;
+        };
         for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
             for (i32 x = p.x - g.E; x <= p.x + g.E; ++x) {
                 if (!in_map(x, y)) continue;
@@ -622,7 +629,7 @@ void Gen::build_places() {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                     if (!in_map(nx, ny)) continue;
                     const Tile& o = cm.tile(nx, ny);
-                    const bool back = o.road != 0 && (road_edges(o.road) & (1u << ((e + 2) & 3))) != 0;
+                    const bool back = (o.road != 0 && (road_edges(o.road) & (1u << ((e + 2) & 3))) != 0) || node_goes_on(2 * x + kEdgeHx[e], 2 * y + kEdgeHy[e]);
                     if (!back) arms = static_cast<u8>(arms & ~(1u << e));
                 }
                 if (arms != road_edges(t.road)) t.road = make_road(road_class(t.road), arms, road_surface(t.road));
@@ -716,6 +723,9 @@ void Gen::build_places() {
                 if (!g.in(x, y) || !free_at(x, y)) continue;
                 // Beyond today's edge only the ribbon: houses strung along the roads out, with gaps.
                 if (!today(x, y) && !(road_d[g.at(x, y)] == 1 && g.built[g.at(x, y)] <= year + 30 && h3(x / 3, y / 3, 149) % 100 < 60)) continue;
+                // The youngest ring (built in the last fifteen years) is still filling: lots left open in runs, so a town
+                // frays into its fields instead of stopping at a line.
+                if (p.rank <= 1 && today(x, y) && g.built[g.at(x, y)] > year - 15 && h3(x / 4, y / 4, 151) % 100 < 45) continue;
                 bool by_road = false;
                 for (int e = 0; e < 4 && !by_road; ++e) {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];

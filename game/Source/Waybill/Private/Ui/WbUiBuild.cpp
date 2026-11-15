@@ -251,7 +251,9 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 	if (bFix)
 	{
 		Tx += 12.0f;
-		KeyChip(Tx, R.Y + 11.5f, FixKey);
+		// The first builds: the fix's key stands out (an accent chip), so the first refusal teaches where the way out is.
+		if (Set.LineBuilds < 3) { D.Fill(FWbRect(Tx - 3.0f, R.Y + 8.5f, KeyChipWidth(FixKey) + 6.0f, 21.0f), P->Accent, 4.0f); KeyChip(Tx, R.Y + 11.5f, FixKey, true); }
+		else { KeyChip(Tx, R.Y + 11.5f, FixKey); }
 		Tx += KeyChipWidth(FixKey) + 6.0f;
 		Tx += LineRowText(D, Tx, R.Y, R.H, L.Fixes[0].Text, F5, P->Text);
 		if (L.Fixes.Num() > 1) { LineRowText(D, Tx + 12.0f, R.Y, R.H, TEXT("or: ") + L.Fixes[1].Text, F4, P->Text2); }

@@ -1,13 +1,13 @@
-# Performance (quality pass): two parts, perf-cpu (the game thread, streaming, loading) and perf-gpu (the GPU frame)
+# Performance: the game thread, streaming, hitches and loading (perf-cpu)
 
-## Performance: the game thread, streaming, hitches and loading (perf-cpu)
+(The GPU frame is `perf-gpu`'s, in `docs/perf/gpu.md`.)
 
 The quality pass's performance gate (the working notes): the machine (the build PC), 3440 x 1440, Ultra,
 interface on, the 32 km region in 1905, 1965 and 2030 with a busy company; never under 60 fps, no frame over 25 ms
 in steady play. `perf-gpu` owns the GPU frame (`tools/perf/gate.sh`, the real window); this file is the rest: the
 game thread, the render thread's submission, streaming, hitches and loading.
 
-### How it is measured
+## How it is measured
 
 - **Build:** a Development package (`tools/buildpc/ue-package.sh`, `UE_GAME_DIR=C:/Games/WaybillPerfCpu`). The Test
   configuration cannot be built with the launcher engine ("Targets cannot be built in the Test configuration with
@@ -25,7 +25,27 @@ game thread, the render thread's submission, streaming, hitches and loading.
   its own CSV column (`WB_SCOPE`, `game/Source/WaybillCore/Public/WbProfile.h`); `tools/perf/cpu/report.py` prints
   mean / p99 / max per system and what filled each slow frame. Memory every 2 s (`tools/mem/mem_watch.ps1`).
 
-### 1. Before (15 November): v0.4's game code on main, busy region 1965
+## The repeatable measurement (for the integrator's smoke test)
+
+From the repository root on the small machine, the build PC awake; each command waits for the build PC's slots and holds them itself.
+
+```sh
+tools/perf/saves/make.sh                       # the busy saves 1905 / 1965 / 2030 on the build PC (once per core change of the save format)
+tools/perf/saves/targets.sh                    # their camera targets again (city, platform, street, first train / plane)
+UE_SLOT_LABEL=perf-cpu-<label> tools/perf/cpu/run.sh <label> 1965 [--game C:/Games/WaybillTest] [--plane] [--roads]
+python3 tools/perf/cpu/report.py art/out/perf/<label>      # the table again from a finished run
+tools/perf/cpu/relink.sh                       # a C++-only change into C:/Games/WaybillPerfCpu without a cook (build slot only)
+tools/perf/saves/tickprof.sh 3000 'C:\ttd\perf\saves\busy_1965.wbsave'   # the simulation's tick by part (build-core's)
+```
+
+`run.sh` prints, per view (opening, biggest town, busiest platform, high street, whole region, fastest speed, following a
+train; `--plane` follows an aircraft instead), fps, frame / game / render / RHI / GPU mean, p99 and max, frames over 25 ms,
+every `Wb/*` system column and what filled each slow frame, then the memory peaks; stills of the views and of the fields
+round the town go to `art/out/perf/<label>/`. A smoke passes when every view is over 60 fps with no frame over 25 ms in
+steady play (the gate); today's numbers are below. Busier still: `C:\ttd\perf\saves\busy_swarm` (build-core: 280 trains,
+1,306 road vehicles, 2030).
+
+## 1. Before (15 November): v0.4's game code on main, busy region 1965
 
 Commit `6243acea` (main's game code with the profiling scopes and the load fix in section 2). 36 trains, 36 road
 vehicles, 6 ships, 27 lines, 150 towns, 711,000 map objects (697,000 of them hedge pieces). the build PC quiet.
@@ -67,7 +87,7 @@ over the 16.7 ms budget before any hitch.
 the railway's first build 3 s (geometry 0.8 s, lineside 0.35, site fit 0.57, scenery 1.0), the ground 3.7 s, the land
 the rest.
 
-### 2. After the first fixes (15 November): the same save and views
+## 2. After the first fixes (15 November): the same save and views
 
 Executable at `cbe7c9e6` (relinked into the same package, `tools/perf/cpu/relink.sh`), busy region 1965 (v1 save), the build PC quiet.
 
@@ -86,7 +106,85 @@ traffic); the steady cost is the traffic (7-8 ms), the interface (4 ms: `UiApply
 (3.4-4.8), audio (2.3, all in the ambient beds); the render thread is now as big as the game thread (19-29 ms mean,
 spikes of 300-600 ms) and is next; at the fastest speed the simulation's thread itself (`build-core` has it).
 
-### 3. Fixed
+### With `roads-engine`'s traffic rewrite (15 November)
+
+This branch merged with `pass5/roads-engine` `b8788138` (a town's road patches the net in place; only vehicles
+within 3.5 km are stepped and drawn), the **new** busy 1965 save (world's generator: 35,000 objects, hedges as tile bits),
+the build PC quiet:
+
+| View | fps | frame mean / p99 / max (ms) | game thread mean / p99 | render thread mean | GPU | frames > 25 ms |
+|---|---|---|---|---|---|---|
+| Opening view | **56.1** | 17.8 / 35.2 / 63 | 17.5 / 34.6 | 14.1 | 13.9 | 107 of 1,116 |
+| Biggest town, 300 m | **54.2** | 18.5 / 37.3 / 82 | 18.2 / 36.5 | 14.1 | 13.2 | 116 of 1,078 |
+| Whole region, 20 km | **56.3** | 17.8 / 33.6 / 181 | 13.8 / 32.9 | 16.8 | 16.1 | 88 of 1,122 |
+| Following a train | 52.3 | 19.1 / 51.5 / 194 | 18.4 / 61.8 | 15.4 | 14.5 | 150 of 1,037 |
+| Fastest speed | 19.4 | 51.6 / 173 / 1,622 | 47.9 / 169 | 25.9 | 14.7 | 319 of 385 |
+| Opening view, road surfaces as geometry (`roads.surface 1`) | 46.0 | 21.7 / 48.3 / 143 | 21.5 / 47.4 | 13.8 | 14.6 | 223 of 916 |
+
+Memory peaks: working set 6.2 GB, commit 14.9 GB, video 8.9 GB. A town's road now costs nothing (RoadsChanged 0.0 ms).
+**Left on the game thread:** steam 4-4.6 ms (5,200 puffs, its cap, all the time: self-shadow 2-2.5, mesh 1.5), the
+interface 4 ms with 18-20 ms p99 spikes (ApplyReal), the traffic 1-3.4 ms, the rest of the rail world ~1.5 ms; ground cover
+streams 88-176 ms frames while following a train fast; the simulation's own thread at the fastest speed (20 ms a frame,
+`build-core`). Hedges drawn from the bits along the field edges: the working notes
+(December: bare wood). **Loading** the save: 37 s, the terrain's kind map alone 14.7 s.
+
+### The other scenes (15 November): 2030, and following a plane
+
+Same combination at `13c7ac6e` (adds: steam's far plumes, the kind map off the game thread, ground cover on a budget, the
+water's weir grid), quiet the build PC:
+
+| Scene | fps | frame mean / p99 (ms) | game thread mean / p99 | render thread mean | GPU |
+|---|---|---|---|---|---|
+| 2030, opening view | 49.3 | 20.3 / 41.8 | 19.1 / 40.5 | 18.2 | 13.0 |
+| 2030, biggest town | 44.4 | 22.5 / 46.0 | 19.0 / 42.7 | 21.1 | 12.4 |
+| 2030, whole region | 56.7 | 17.6 / 38.5 | 14.7 / 37.9 | 16.2 | 15.4 |
+| 2030, fastest speed | 33.9 | 29.5 / 82.0 | 27.8 / 64.8 | 21.6 | 13.2 |
+| 2030, following a train | 38.3 | 26.1 / 82.7 | 23.7 / 82.5 | 18.6 | 13.4 |
+| 1965, following a plane | 33.6 (v0.4: 16) | 29.8 / 95.3 | 27.1 / 96.0 | 16.1 | 14.3 |
+| 1965, following a plane, second 20 s | 47.0 | 21.3 / 85.0 | 17.9 / 82.2 | 16.0 | 14.9 |
+
+Following anything fast, the ground cover grew a chunk on the game thread (40-90 ms each): now on workers (`a111bec6`).
+The load got **worse** with the kind map off the game thread (56 s: the workers and the game thread fought over the same
+cores, the kind map 44 s instead of 15). The real cause of the load's slowness, and of the terrain chunks' 40 ms and the
+cover's 40-90 ms: every land height and ground lookup walked all the map's made-ground pads (`0f97e43e`).
+
+### The pads: loading and every height lookup (15 November)
+
+Executable `1b86d971` (main with roads-engine's traffic and the interface's 8 Hz model, plus this branch), busy 1965:
+
+| View | fps | frame mean / p99 (ms) | game thread mean | GPU |
+|---|---|---|---|---|
+| Opening view | **72.4** | 13.8 / 28.4 | 8.8 | 12.5 |
+| Biggest town | **76.6** | 13.0 / 27.6 | 9.2 | 11.6 |
+| Busiest platform | **75.2** | 13.3 / 28.7 | 9.4 | 11.9 |
+| High street | **75.7** | 13.2 / 30.5 | 9.7 | 11.6 |
+| Whole region | 58.4 | 17.1 / 34.0 | 7.5 | 15.7 (the card) |
+| Following a train | 62.6 | 16.0 / 31.7 | 8.6 | 14.8 |
+| Fastest speed | 35.6 | 28.1 / 61.4 | 25.1 | 12.6 |
+
+**Loading the save: 14.1 s** (was 37-44 s): land 1.9 s, ground 1.1, kind map 1.7 (was 14.7), first chunks 0.07, water 1.4,
+railway 3.4 (scenery 1.75: next). Memory peaks: working set 8.8 GB, commit 17.8 GB, video 9.2 GB.
+
+### v0.5b itself (Shipping, main `e1c91b74`)
+
+`C:\Games\WaybillTestB`, busy 1965, 3440 x 1440 offscreen, the game's own rows (Shipping has no CSV profiler):
+
+| View | fps | frame mean / p99 / max (ms) | game thread mean / max | GPU |
+|---|---|---|---|---|
+| Opening view | 69.1 | 14.5 / 28.1 / 61 | 14.3 / 61 | 12.0 |
+| Biggest town | 73.0 | 13.7 / 30.7 / 88 | 13.1 / 78 | 11.5 |
+| Busiest platform | 46.9 | 21.3 / 113 / 190 | 15.7 / 151 | 11.9 |
+| High street | 51.4 | 19.5 / 108 / 149 | 17.9 / 147 | 11.2 |
+| Whole region | 61.3 | 16.3 / 28.0 / 93 | 11.4 / 77 | 14.7 |
+| Zooming 120 m to 18 km and back | **6.8-17.4** | 58-147 / 141-231 | 45-119 | 12-16 |
+| Panning fast at 900 m | **10.7-16.2** (first leg 54) | 62-93 / 135-147 | 51-81 | 12-15 |
+| Fastest speed | **8.2** | 122 / 246 / **11,558** | 114 / 11,547 | 12.6 |
+| Following a train | 51.2 | 19.5 / 133 / 277 | 15.7 / 142 | 12.6 |
+
+Memory peaks: working set 6.6 GB, commit 15.1 GB, video 8.4 GB. Zooming, fast panning and the fastest speed are the
+gate's worst; v0.5c gets the pads fix (section above) and the work below.
+
+## 3. Fixed
 
 | When | What | Before | After |
 |---|---|---|---|
@@ -95,108 +193,5 @@ spikes of 300-600 ms) and is next; at the fastest speed the simulation's thread 
 | | Building sites re-laid, named and re-sent to the renderer every frame, all over the map | Renewal 1-2 ms (20 ms on the 1935 region) | four times a second, within 3 km |
 | | Ground cover walked all 262,144 chunks of the map twice a frame | 1.8 ms | the chunks round the camera |
 | | Hedges are tile bits in world's new region (32,000 map objects instead of 712,000): drawn by `AWbHedges` in 128 m chunks round the camera, and the ground's field boundaries read the bits | the region's fields met in hard 8 m steps | (first run on the new save next) |
+| | Every land height and ground lookup walked all the map's made-ground pads (hundreds on the region): the terrain's chunks, the ground cover, the kind map, the woods and the water all paid for it | load 37-44 s, game thread 16-18 ms | load 14 s, game thread 7.5-9.7 ms (a 32 m grid of the pads) |
 
-## Performance at the player's setup: the GPU side (perf-gpu, quality pass)
-
-Owner: `perf-gpu`. The game thread, streaming and loading are `perf-cpu`'s (`tools/perf/cpu/`). Started 15 November 2026.
-
-### How it is measured
-
-`tools/perf/gate.sh <label> [--game C:/Games/<pkg>] [--scenes a,b] [--paths ...] [--csv] [--tune overlay.txt] [--ab variants.txt]`
-
-- The packaged game runs on the build PC's desktop as the player plays it: borderless at **3440 x 1440**, Ultra (no settings file),
-  the interface on. It runs as a scheduled task in the session, so it has a real swap chain. The own settings are
-  moved aside and put back afterwards.
-- It holds both Unreal slots and `C:\ttd\locks\player.lock`. It waits up to 3 minutes for other processes to give up
-  their video memory (a Blender job holds 2 to 3 GB). The whole run fits in a 15-minute hold, and on the build PC the
-  session removes its lock itself.
-- **Camera paths** (`tools/perf/paths.py`), each with a 3 s settle that is left out of the numbers: *close* (140 m
-  over the biggest city, turning), *default* (900 m), *out* (the furthest zoom, 18.4 km on the 32 km map), *pan*
-  (about 600 m/s at 900 m), *zoom* (120 m to 18.4 km and back every 5 s), *train* and *plane* (following one).
-- **Numbers** come from the game's own perf mode, every frame (`frames.csv`): frame, game, render and GPU ms per
-  shot. With `--csv` (a Development package) Unreal's CSV profile adds the per-pass GPU times and `perf-cpu`'s
-  `Wb/*` game-thread columns.
-- `--ab variants.txt` flies the same paths several times in one load, switching console variables between rounds,
-  so the variants are compared on the same scene and the same moment of the game.
-- PresentMon (`C:\ttd\tools\presentmon`, Intel's, signed) runs beside the game but records nothing from it so far
-  (no presents seen, even unfiltered). The game's own frame times stand in for it.
-
-### The first numbers (before any change)
-
-**v0.4 Shipping package** (`C:\Games\WaybillTest`, 223fc59a). Region 1935 around Ivydale, 3440 x 1440, Ultra,
-uncapped. the build PC was not quiet: about 11 GB of other processes' video memory, so read this as a floor:
-
-| Path | fps | GPU ms |
-|---|---|---|
-| close | 54 | 15.9 |
-| default (900 m) | 52 | 17.3 |
-| fully out | 44 | 20.6 |
-| panning fast | 2 to 47 (by 2 s segment) | 18 to 20 |
-| zooming in and out | 17 to 28 | 20.5 to 21.9 |
-| following a plane (two airports save) | 4 | 215 (the card was over its memory) |
-
-Game thread mean 21.7 ms, p99 77 ms, max 526 ms.
-
-**Development package** (`C:\Games\WaybillPerf`, 81ca602f = main + perf-cpu's profiling scopes), two_airports
-(region 1935, Highmarsh), the build PC quiet (0 MB of others' video memory at the start):
-
-- **Frames: 3 to 18 fps on every path.** Game thread mean 66 ms (p99 358, max 599) and render thread 30 ms (p99
-  391) set the frame. The GPU alone would allow about 50 to 60 fps.
-- **GPU per pass**, mean / p99 ms over the whole run, where the variants change some of them:
-
-| Pass | mean | p99 |
-|---|---|---|
-| RayTracingScene (building the ray tracing scene) | 3.51 | 5.96 |
-| Basepass | 3.48 | 7.74 |
-| ShadowDepths (virtual shadow maps) | 1.39 | 2.78 |
-| TemporalSuperResolution | 1.23 | 1.89 |
-| ShadowProjection | 0.76 | 1.49 |
-| RenderDeferredLighting | 0.67 | 1.19 |
-| Lights | 0.60 | 1.27 |
-| NaniteVisBuffer | 0.55 | 1.27 |
-| LumenReflections | 0.47 | 1.43 |
-| NaniteBasePass | 0.41 | 0.97 |
-| SingleLayerWater + its depth prepass | 0.63 | 1.12 |
-| SkyAtmosphere + LUTs | 0.44 | 0.79 |
-| RayTracingGeometry | 0.29 | 0.70 |
-| DepthOfField | 0.29 | 0.39 |
-| Postprocessing | 0.28 | 0.32 |
-| DistanceFields + DistanceFieldShadows | 0.46 | 3.0 |
-| VolumetricCloudShadow + compose | 0.31 | 0.68 |
-| LumenSceneUpdate | 0.18 | 0.83 |
-| Fog | 0.16 | 0.27 |
-
-### A/B 1 (same load): GPU ms per frame, median, at 3440 x 1440
-
-Each variant is Ultra plus that one change. The last two also set the TSR history to 100 %.
-
-| Variant | close | default | out | vs Ultra |
-|---|---|---|---|---|
-| Ultra as made (native, TSR history 200 %, ray tracing unculled, hardware Lumen, VSM bias -1.5, 12x6 rays) | 17.5 | 20.6 | 20.5 | |
-| TSR history 100 % | 16.7 | 17.9 | 19.8 | -0.8 to -2.7 |
-| ray tracing culls what is behind the camera | 17.3 | 18.8 | 20.9 | about 0 (noise) |
-| **software Lumen** (distance fields; ray tracing scene still built) | **14.6** | **15.7** | **18.0** | **-2.5 to -4.9** |
-| VSM at Epic density (bias -0.5, 8x4 rays) | 17.1 | 18.0 | 20.9 | -0.4 to -2.6 |
-| 75 % of the screen, upscaled | 12.9 | 14.0 | 14.5 | -4.6 to -6.6 |
-| 67 % of the screen, upscaled | 11.8 | 12.8 | 13.1 | -5.7 to -7.8 |
-| Ultra again (close only) | 17.3 | | | |
-
-Noise between two Ultra rounds is about 0.3 ms at close. The default path of the first Ultra round ran with a game
-thread of 174 ms, so read its 20.6 as about 18.5.
-
-**What it says**
-- Hardware ray tracing costs most: the ray tracing scene is built every frame for every instance on the 32 km map
-  (3.5 ms), and Lumen's hardware traces cost another 2.5 to 5 ms. With software Lumen *and* ray tracing off, Ultra
-  at native should come out about 6 to 8 ms cheaper. That is measured next, with stills side by side, because it
-  changes the light.
-- Rendering under native helps about as much, at a cost in sharpness that must be judged at the resolution.
-- The TSR history at 200 % is about 1 to 2 ms for little to see from the game camera.
-- **None of this matters on screen until the game thread is fixed** (`perf-cpu`): 66 ms against a GPU of 12 to 20 ms.
-
-### Next
-
-1. Stills side by side at 3440 x 1440 (Ultra, software Lumen with ray tracing off, 75 % and 67 %) in
-   the working notes.
-2. A new Ultra: whatever keeps the picture. Then the governor (dynamic resolution, from 60 % to 100 %, holding the
-   display's refresh; `WbGraphics::SetGovernor`) measured through zooms and cuts.
-3. The presets, each measured at 3440 x 1440 and 1920 x 1080 (`docs/perf/presets.md`).

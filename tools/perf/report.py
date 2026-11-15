@@ -70,8 +70,9 @@ def main():
             name = names.get(int(r['shot']), 'shot' + r['shot'])
             if name.startswith('settle_'):
                 continue
-            G = groups.setdefault(name.split('_')[0], {'ft': [], 'gpu': 0.0, 'n': 0, 'game': []})
+            G = groups.setdefault(name.split('_')[0], {'ft': [], 'gpu': 0.0, 'n': 0, 'game': [], 'pct': []})
             G['ft'].append(float(r['frame_ms'])); G['gpu'] += float(r['gpu_ms']); G['n'] += 1; G['game'].append(float(r['game_ms']))
+            G['pct'].append(float(r.get('screen_pct') or 100.0))
         ft = measured
     elif rep.get('shots') and ft:
         counts = [(s['shot'], int(s['frames']), s.get('gpu_ms_avg', 0.0)) for s in rep['shots']]
@@ -98,16 +99,18 @@ def main():
     else:
         measured = ft
     print(f'{scene}: {w}x{h}, {len(measured)} frames measured' + ('' if ft else ' (no per-frame data: an older build, per-shot means only)'))
-    hdr = f'  {"path":9s} {"fps":>6s} {"1%low":>6s} {"p99":>6s} {"worst":>7s} {">25ms":>6s} {"<48Hz":>6s} {"<60":>5s} {"GPU ms":>7s} {"game ms":>8s}'
+    hdr = f'  {"path":9s} {"fps":>6s} {"1%low":>6s} {"p99":>6s} {"worst":>7s} {">25ms":>6s} {"<48Hz":>6s} {"<60":>5s} {"GPU ms":>7s} {"game ms":>8s} {"res %":>6s}'
     print(hdr)
-    def line(name, s, gpu, game=None):
+    def line(name, s, gpu, game=None, pct=None):
         ok = s['p99'] <= 1000.0 / TARGET_FPS and s['over25'] == 0
         g = f'{game:8.2f}' if game is not None else ' ' * 8
-        print(f'  {name:9s} {s["fps"]:6.1f} {s["low1"]:6.1f} {s["p99"]:6.1f} {s["worst"]:7.1f} {s["over25"]:6d} {s["under48"]:6d} {s["under60"]:5d} {gpu:7.2f} {g}  {"pass" if ok else "FAIL"}')
+        p = f'{pct:6.0f}' if pct is not None else ' ' * 6
+        print(f'  {name:9s} {s["fps"]:6.1f} {s["low1"]:6.1f} {s["p99"]:6.1f} {s["worst"]:7.1f} {s["over25"]:6d} {s["under48"]:6d} {s["under60"]:5d} {gpu:7.2f} {g} {p}  {"pass" if ok else "FAIL"}')
     for k, G in groups.items():
         s = stats(G['ft'])
         if s:
-            line(k, s, G['gpu'] / max(1, G['n']), sum(G['game']) / len(G['game']) if G.get('game') else None)
+            line(k, s, G['gpu'] / max(1, G['n']), sum(G['game']) / len(G['game']) if G.get('game') else None,
+                 sum(G['pct']) / len(G['pct']) if G.get('pct') else None)
     if not ft and rep.get('shots'):
         # an older build: the per-shot means are all there is
         for sh in rep['shots']:

@@ -45,6 +45,15 @@ New idle gesture `phone` (the phone comes up and is read, head bowed) for 2005 o
 
 References: `art/2d/pass5/people/era_<year>/lineup.png` (GPT image, for silhouette and colour only).
 
+## State (15 November)
+
+All 122 figures built and exported (`C:\ttd\export\life`): 1870, 1930, 1955, 1972, 1992, 2015 and 2045 sets of 14 plus a
+pram parent each from 1930 (cast for about 6% of adults), railway staff and workers for 1955, 1992 and 2045. Reviewed
+on the review stage at 150 m and close (the working notes, `1804_*`); colour's verdicts applied.
+LOD0 only in game for now: Unreal 5.8's import commandlet refused the `_lod1`/`_lod2` files as LODs; the integrator will
+try `set_lods_from_static_mesh` in a full editor session. Next: look at them in the game, then the 1905 cast with the
+same creases and hair.
+
 ## Still to come (in this order)
 
 1. Built, first pass: railway staff and workers in 1955, 1992 and 2045 clothes (guard, porter, stationmaster, labourer,

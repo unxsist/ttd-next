@@ -305,3 +305,29 @@ object building_2050_infill_a     building footprint 1 1 height 10 population 4 
 # office_1995_a's plot (the same 4 x 3); tower_2040_terrace_a is a staircase of planted terraces.
 object office_2040_a building footprint 4 3 height 42 population 120 accept 80 60 accepts goods 40 accepts paper 30 class 4 plot centre years 2030 0
 object tower_2040_terrace_a building footprint 3 3 height 75 population 190 accept 70 40 class 5 years 2030 0
+
+# art-civic (quality pass): a town's landmarks, placed by the region by plot, `site` and `per` (docs/core/region.md).
+# Appended, so the types before them keep their indices.
+object civic_1885_chapel_a building footprint 2 3 height 16 population 0 accept 20 6 class 2 plot housing years 1850 1917 per 2500 keep
+object school_1895_board_a building footprint 4 3 height 18 population 12 accept 30 10 class 2 plot housing years 1870 1917 per 3000 keep
+object bank_1890_a building footprint 2 2 height 21 population 12 accept 40 40 accepts goods 20 class 3 plot centre site corner years 1860 1917 per 4000 keep
+object market_1880_hall_a building footprint 4 3 height 17 population 20 accept 80 30 accepts flour 60 accepts goods 60 class 2 plot centre site square years 1860 1917 per 3000 keep
+object warehouse_1880_quay_a building footprint 3 2 height 23 population 20 accept 8 6 accepts grain 40 accepts goods 30 class 3 plot industry site water years 1850 1917 keep
+object cemetery_1870_a building footprint 6 6 height 23 population 2 accept 4 2 class 1 site edge years 1850 1917 per 6000 keep
+object brewery_1880_a building footprint 4 3 height 32 population 40 accept 10 8 accepts grain 60 class 3 plot industry site edge years 1850 1917 per 6000 keep
+object pub_1935_roadhouse_a building footprint 3 3 height 13 population 6 accept 30 8 accepts goods 20 class 2 plot centre years 1925 1949 per 4000 main_road keep
+object fire_1935_a building footprint 2 2 height 18 population 8 accept 10 6 class 2 plot centre years 1925 1949 per 6000 main_road keep
+object store_1930_dept_a building footprint 4 2 height 23 population 30 accept 80 30 accepts goods 100 accepts flour 20 class 3 plot centre years 1920 1949 per 8000 keep
+object park_1890_bandstand_a building footprint 3 3 height 9 population 0 accept 6 0 class 1 site green years 1870 1917 per 4000 keep
+object ground_1910_football_a building footprint 13 9 height 11 population 4 accept 20 4 class 1 site edge years 1880 0 per 8000 keep
+object school_1935_a building footprint 5 3 height 14 population 12 accept 30 10 class 1 plot housing years 1920 1949 per 4000 keep
+object pub_1965_estate_a building footprint 2 2 height 6 population 4 accept 25 6 accepts goods 20 class 1 plot centre years 1955 1989 per 3000 main_road keep
+object church_1965_a building footprint 3 3 height 23 population 0 accept 15 4 class 1 plot housing years 1955 1989 per 6000 keep
+object baths_1968_a building footprint 5 3 height 10 population 6 accept 40 6 class 2 plot centre years 1960 1989 per 10000 keep
+object school_1965_a building footprint 6 4 height 9 population 20 accept 40 12 class 2 plot housing years 1955 1989 per 6000 keep
+object unit_1965_light_a building footprint 4 3 height 8 population 30 accept 10 8 accepts goods 30 accepts steel 20 class 2 plot industry years 1960 1995 per 3000
+object retail_1995_shed_a building footprint 10 8 height 10 population 40 accept 60 10 accepts goods 120 accepts planks 60 class 2 plot centre site edge years 1988 0 per 15000 main_road
+object office_1998_park_a building footprint 4 3 height 13 population 80 accept 50 50 accepts goods 20 accepts paper 30 class 3 plot industry years 1988 2029 per 3000
+object school_2025_a building footprint 5 4 height 10 population 14 accept 30 10 class 2 plot housing years 2010 0 per 5000 keep
+object data_2045_hall_a building footprint 6 4 height 11 population 15 accept 10 30 class 2 plot industry site edge years 2030 0 per 20000
+object library_2035_a building footprint 3 3 height 11 population 6 accept 40 20 class 2 plot centre years 2030 0 per 8000 keep

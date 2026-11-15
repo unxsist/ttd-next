@@ -244,17 +244,38 @@ ASSETS["police_1890_a"] = dict(
           "(emit_window, anchor light_blue: lit at dusk), a single-storey cell block with barred windows, a walled yard with a van gate, a "
           "noticeboard. Anchors: door, light_blue." + _N)
 
+ASSETS["leisure_1995_a"] = dict(
+    build=b1995.build_leisure_centre, category="building", footprint=[5, 4], footprint_m=[39.0, 31.0], age=0.3, budget=40000,
+    cam={"far": dict(shot=(160.0, 85.0, 2.4, 40.0), target=(0, 0, 4.0)), "near": dict(shot=(60.0, 85.0, 2.2, 32.0), target=(0, -4.0, 4.0))},
+    notes="Leisure centre of 1994 on 5 x 4 tiles (front -Y): a pool hall under a curved standing-seam roof with a glass front on yellow mullions "
+          "('accent'), a sports hall in profiled cladding with a blue band ('panel_a', 'panel_b'), a glazed entrance drum under a red canopy, the "
+          "name on a blue-and-yellow panel, red brick paving, bollards, a car park. Anchors: door, tree_0..3." + _N)
+
+ASSETS["health_1970_a"] = dict(
+    build=b1965.build_health_centre, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0], age=0.45, budget=25000,
+    cam={"far": dict(shot=(120.0, 85.0, 2.4, 40.0), target=(0, 0, 2.0)), "near": dict(shot=(40.0, 85.0, 2.2, 32.0), target=(0, -3.0, 2.0))},
+    notes="Health centre of 1972 on 2 x 2 tiles (front -Y): one storey of brown brick under a deep fascia of teal panels ('panel_a') with the name, "
+          "ribbon windows, a flat roof with a plant room, a concrete canopy over the entrance with a ramp, planters, a car park with an ambulance "
+          "bay. Anchors: door." + _N)
+
+ASSETS["hospital_1902_a"] = dict(
+    build=b1905.build_cottage_hospital, category="building", footprint=[4, 3], footprint_m=[31.0, 23.0], age=0.55, budget=45000,
+    cam={"far": dict(shot=(150.0, 85.0, 2.4, 40.0), target=(0, 0, 4.0)), "near": dict(shot=(60.0, 85.0, 2.2, 32.0), target=(-6.0, -3.0, 4.0))},
+    notes="Cottage hospital of 1902 on 4 x 3 tiles (front -Y): Arts and Crafts, roughcast ('render') over a brick plinth, a two-storey centre "
+          "under a hipped clay roof with a white cupola, single-storey ward wings with tall sashes and glazed verandas with beds wheeled out, a "
+          "lawn, a drive, a flag. Anchors: door, chimney_a, chimney_b, bell, tree_0..3." + _N)
+
 # content/objects.wbreg lines (world appends them; site keys per world's ObjectType::site)
 REGISTRY = {
     "civic_1880_townhall_a": "object civic_1880_townhall_a building footprint 4 3 height 40 population 30 accept 60 40 class 3 plot centre site square years 1860 1917 per 5000 keep",
     "market_1880_hall_a": "object market_1880_hall_a building footprint 4 3 height 17 population 20 accept 80 30 accepts flour 60 accepts goods 60 class 2 plot centre site square years 1860 1917 per 3000 keep",
     "civic_1885_chapel_a": "object civic_1885_chapel_a building footprint 2 3 height 16 population 0 accept 20 6 class 2 plot housing years 1850 1917 per 2500 keep",
-    "warehouse_1880_quay_a": "object warehouse_1880_quay_a building footprint 3 2 height 23 population 20 accept 8 6 accepts grain 40 accepts goods 30 class 3 plot industry site water years 1850 1917",
+    "warehouse_1880_quay_a": "object warehouse_1880_quay_a building footprint 3 2 height 23 population 20 accept 8 6 accepts grain 40 accepts goods 30 class 3 plot industry site water years 1850 1917 keep",
     "school_1895_board_a": "object school_1895_board_a building footprint 4 3 height 18 population 12 accept 30 10 class 2 plot housing years 1870 1917 per 3000 keep",
     "bank_1890_a": "object bank_1890_a building footprint 2 2 height 21 population 12 accept 40 40 accepts goods 20 class 3 plot centre site corner years 1860 1917 per 4000 keep",
     "cemetery_1870_a": "object cemetery_1870_a building footprint 6 6 height 23 population 2 accept 4 2 class 1 site edge years 1850 1917 per 6000 keep",
     "park_1890_bandstand_a": "object park_1890_bandstand_a building footprint 3 3 height 9 population 0 accept 6 0 class 1 site green years 1870 1917 per 4000 keep",
-    "brewery_1880_a": "object brewery_1880_a building footprint 4 3 height 32 population 40 accept 10 8 accepts grain 60 class 3 plot industry site edge years 1850 1917 per 6000",
+    "brewery_1880_a": "object brewery_1880_a building footprint 4 3 height 32 population 40 accept 10 8 accepts grain 60 class 3 plot industry site edge years 1850 1917 per 6000 keep",
     "ground_1910_football_a": "object ground_1910_football_a building footprint 13 9 height 11 population 4 accept 20 4 class 1 site edge years 1880 0 per 8000 keep",
     "pub_1935_roadhouse_a": "object pub_1935_roadhouse_a building footprint 3 3 height 13 population 6 accept 30 8 accepts goods 20 class 2 plot centre years 1925 1949 per 4000 main_road keep",
     "fire_1935_a": "object fire_1935_a building footprint 2 2 height 18 population 8 accept 10 6 class 2 plot centre years 1925 1949 per 6000 main_road keep",
@@ -278,5 +299,8 @@ REGISTRY = {
     "post_1905_a": "object post_1905_a building footprint 2 2 height 18 population 15 accept 30 80 class 3 plot centre site corner years 1895 1917 per 6000 keep",
     "library_1905_a": "object library_1905_a building footprint 3 2 height 15 population 4 accept 30 15 class 2 plot centre years 1895 1917 per 6000 keep",
     "police_1890_a": "object police_1890_a building footprint 2 2 height 13 population 10 accept 15 10 class 2 plot centre years 1860 1917 per 5000 keep",
+    "leisure_1995_a": "object leisure_1995_a building footprint 5 4 height 10 population 10 accept 40 6 class 2 plot centre years 1985 0 per 15000 keep",
+    "health_1970_a": "object health_1970_a building footprint 2 2 height 6 population 12 accept 30 10 class 1 plot housing years 1965 0 per 6000 keep",
+    "hospital_1902_a": "object hospital_1902_a building footprint 4 3 height 12 population 20 accept 25 10 class 2 plot housing years 1890 1917 per 8000 keep",
     "almshouse_1860_a": "object almshouse_1860_a building footprint 4 2 height 11 population 12 accept 8 4 class 1 plot housing years 1850 1917 per 6000 keep",
 }

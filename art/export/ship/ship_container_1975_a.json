@@ -273,9 +273,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_ship_green": {
@@ -437,7 +437,7 @@
   "coverage": 0.649,
   "area_m2": 19479.29,
   "borrowed_faces": 13808,
-  "seconds": 19.6,
+  "seconds": 27.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

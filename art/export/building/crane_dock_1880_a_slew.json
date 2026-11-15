@@ -1,0 +1,127 @@
+{
+ "id": "crane_dock_1880_a_slew",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.45,
+   -9.4149,
+   -0.3
+  ],
+  "max": [
+   1.45,
+   3.4,
+   9.2598
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1776,
+ "materials": [
+  "m_timber_dark",
+  "m_iron",
+  "m_timber_oak",
+  "m_ship_black",
+  "m_iron_paint",
+  "m_ship_oxide"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 154636,
+ "problems": [],
+ "notes": "moving part of crane_dock_1880_a; its origin is its pivot",
+ "part_kind": "rotor",
+ "wmask": {
+  "file": "crane_dock_1880_a_slew_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 41.0,
+  "coverage": 0.217,
+  "area_m2": 135.31,
+  "borrowed_faces": 0,
+  "seconds": 9.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.294,
+   0.046,
+   0.0,
+   1.0
+  ]
+ },
+ "part_of": "crane_dock_1880_a",
+ "age": 0.6,
+ "surfaces": {
+  "m_timber_dark": {
+   "texture": "timber_tarred",
+   "library": "ships",
+   "covers_m": [
+    1.5,
+    1.5
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_oak": {
+   "texture": "lock_gate_timber",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_black": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_oxide": {
+   "texture": "hull_steel_rusty",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.4,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ }
+}

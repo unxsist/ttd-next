@@ -540,6 +540,67 @@ def build_ore(seed=61, short=False):
     return {"main": g, "parts": [], "age": 0.5}
 
 
+# ---------------------------------------------------------------- goods: cartons and crates on pallets, a sheet over some
+def build_goods(seed=81, short=False):
+    """Manufactured goods as they travel: stacks of cardboard cartons and wooden crates on pallets, banded or wrapped,
+    some under a roped tarpaulin. Uneven heights, a few cartons set crooked."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = 1.1
+    nx, ny = (2, 5) if not short else (2, 2)
+    x00 = -nx * P / 2 - (0.01 if nx > 1 else 0.0)
+    y00 = -ny * (P + 0.02) / 2
+    CART = [srgb("#B8996A"), srgb("#A88A5E"), srgb("#C4A878"), srgb("#9E8058")]
+    for ix in range(nx):
+        for iy in range(ny):
+            x0, y0 = x00 + ix * (P + 0.02), y00 + iy * (P + 0.02)
+            zt = pallet(g, x0, x0 + P, y0, y0 + P, SINK, rng)
+            kind = rng.random()
+            if kind < 0.25:                    # a wooden crate, battened
+                h = rng.uniform(0.7, 1.0)
+                c = jit(srgb("#9A8462"), rng, 0.08)
+                g.box((x0 + 0.04, y0 + 0.04, zt), (x0 + P - 0.04, y0 + P - 0.04, zt + h), "m_timber_bare", c, bevel=True)
+                for zz in (zt + 0.05, zt + h - 0.1):
+                    g.box((x0 + 0.03, y0 + 0.03, zz), (x0 + P - 0.03, y0 + P - 0.03, zz + 0.07), "m_timber_bare", jit(c, rng, 0.06), skip=("z0", "z1"))
+            elif kind < 0.45:                  # stretch-wrapped tower under a tarpaulin
+                h = rng.uniform(0.9, 1.3)
+                g.box((x0 + 0.03, y0 + 0.03, zt), (x0 + P - 0.03, y0 + P - 0.03, zt + h), "m_matte", jit(srgb("#4A5A4A"), rng, 0.08), bevel=True)
+                for t in (0.3, 0.7):
+                    yy = y0 + P * t
+                    ik.rope(g, [(x0 + 0.02, yy, zt + 0.1), (x0 + 0.02, yy, zt + h + 0.01), (x0 + P - 0.02, yy, zt + h + 0.01), (x0 + P - 0.02, yy, zt + 0.1)],
+                            r=0.007, col=jit(srgb("#8A7A5A"), rng, 0.1))
+            else:                              # cartons in layers, the top layer part-taken
+                layers = rng.randint(2, 4)
+                cw = P / 3
+                for L in range(layers):
+                    for i in range(3):
+                        for j in range(3):
+                            if L == layers - 1 and rng.random() < 0.3:
+                                continue
+                            xa, ya = x0 + i * cw + 0.01, y0 + j * cw + 0.01
+                            za = zt + L * 0.3
+                            dx = rng.uniform(-0.01, 0.01) if L == layers - 1 else 0.0
+                            g.box((xa + dx, ya, za), (xa + cw - 0.02 + dx, ya + cw - 0.02, za + 0.29), "m_matte", jit(rng.choice(CART), rng, 0.05),
+                                  skip=("z0",) if L else ())
+                for t in (0.33, 0.67):         # banding straps
+                    xx = x0 + P * t
+                    hh = zt + layers * 0.3
+                    g.box((xx - 0.012, y0 + 0.005, zt), (xx + 0.012, y0 + 0.012, hh), "m_matte", (0.12, 0.12, 0.12), skip=("y1",))
+                    g.box((xx - 0.012, y0 + P - 0.012, zt), (xx + 0.012, y0 + P - 0.005, hh), "m_matte", (0.12, 0.12, 0.12), skip=("y0",))
+    return {"main": g, "parts": [], "age": 0.4}
+
+
+# ---------------------------------------------------------------- pulp: wood chips heaped like the ore
+ik.slot("m_chips_load", tex="industry_wood_chips", tile=1.6, rough=(0.9, -0.04, 0.03), flat=srgb("#B8945E"), normal=1.0, mean="#A8865A", sat=0.7)
+
+
+def build_chips(seed=91, short=False):
+    g = vg.Geo(seed)
+    L, W, h = (5.9, 2.36, 1.3) if not short else (3.15, 2.16, 1.0)
+    _heap(g, -W / 2, W / 2, -L / 2, L / 2, SINK, h, "m_chips_load", seed=seed, n=14 if not short else 11, rough=0.08, p=1.3)
+    return {"main": g, "parts": [], "age": 0.35}
+
+
 # ---------------------------------------------------------------- skid tank
 def build_tank(seed=71):
     rng = random.Random(seed)
@@ -629,9 +690,9 @@ ASSETS = {
     "load_drums_a": _entry(lambda: build_drums(seed=21), "fuel", "wagon", (6.0, 2.4),
                            "Thirty-two 200-litre steel drums on eight timber pallets, two across and four along (the bed's ends free for lashing); "
                            "faded paint in several colours, scuffed feet, a few dented."),
-    "load_timber_a": _entry(lambda: build_timber(seed=31), "timber", "wagon", (6.0, 2.4),
+    "load_timber_a": _entry(lambda: build_timber(seed=31), "planks", "wagon", (6.0, 2.4),
                             "Four strapped packs of sawn boards, two across and two high, on bearers; the board ends show in a grid, steel straps.", age=0.25),
-    "load_timber_short_a": _entry(lambda: build_timber(seed=32, short=True), "timber", "lorry", (3.2, 2.2),
+    "load_timber_short_a": _entry(lambda: build_timber(seed=32, short=True), "planks", "lorry", (3.2, 2.2),
                                   "Two strapped packs of sawn boards side by side on bearers; the board ends show in a grid, steel straps.", age=0.25),
     "load_coils_a": _entry(lambda: build_coils(seed=41), "steel", "wagon", (6.0, 2.4),
                            "Three hot-rolled steel coils lying eye along Y in timber cradles, blue-grey mill scale with rust, the faces in bands of "
@@ -648,6 +709,16 @@ ASSETS = {
                          "wagon the body's sides hide its lower part."),
     "load_ore_short_a": _entry(lambda: build_ore(seed=62, short=True), "iron_ore", "lorry", (3.2, 2.2),
                                "A heaped load of red-brown iron ore for a tipper body, rising to about 0.85 m, lumps on it."),
+    "load_goods_a": _entry(lambda: build_goods(seed=81), "goods", "wagon", (6.0, 2.4),
+                           "Ten pallets of manufactured goods, two across and five along: stacks of cardboard cartons (the top layers part-taken, "
+                           "banded), battened wooden crates, and wrapped towers under roped tarpaulins; no lettering.", age=0.4),
+    "load_goods_short_a": _entry(lambda: build_goods(seed=82, short=True), "goods", "lorry", (3.2, 2.2),
+                                 "Four pallets of goods, two by two: cartons, a crate, a wrapped tower; no lettering.", age=0.4),
+    "load_chips_a": _entry(lambda: build_chips(seed=91), "pulp", "wagon", (6.0, 2.4),
+                           "A heaped load of pulp wood chips filling the bed's rectangle, about 1.3 m high; in a high-sided wagon its sides hide "
+                           "the lower part.", age=0.3),
+    "load_chips_short_a": _entry(lambda: build_chips(seed=92, short=True), "pulp", "lorry", (3.2, 2.2),
+                                 "A heaped load of pulp wood chips for a tipper or walking-floor body, about 1 m high.", age=0.3),
     "load_tank_a": _entry(lambda: build_tank(seed=71), "oil", "wagon", (6.0, 2.4),
                           "A 6 m skid tank: a welded horizontal cylinder (2.04 m across) in faded dark green with rust streaks, dished heads, two "
                           "I-section skids and three saddles, a manhole and lid on top, a vent, a valve and pipe at one end, a ladder at the other.",

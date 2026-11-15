@@ -870,7 +870,10 @@ def clean_2042(aid="aircraft_2042_clean_a"):
                     span="x", n=12, tip=False)
         obs = py.build(name="pylon", slot="m_air_composite", mirror=False)
         if side < 0:
-            obs = [rs.mirror_x(o) for o in obs]
+            m = [rs.mirror_x(o) for o in obs]
+            for o in obs:
+                shapes_remove(o)
+            obs = m
         B.add(obs)
         piv_f.append((c.x, c.y + 1.2, c.z))
         piv_a.append((c.x, c.y + 2.25, c.z))

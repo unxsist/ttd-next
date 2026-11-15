@@ -533,3 +533,153 @@ for _e in (1905, 1930, 1965, 1995, 2045):
         extra=dict(station_part="road_depot", era=ERAS[_e], years=YEARS[_e]),
         cam={"far": dict(shot=(60.0, 135.0, 1.4, 40.0), target=(0, 0, 2.5)), "near": dict(shot=(22.0, 85.0, 2.0, 18.0), target=(0.0, -2.0, 2.5))},
         notes=f"Road depot of about {_e}: {WHAT_DEPOT[_e]}." + _DEPOT + _T)
+
+
+# ---------------------------------------------------------------- night 3, second set: core 1's other two road parts
+# kPartLorryStop (2): a drive-through goods stop on a straight road; kPartBusBay (3): a bus bay off the road.
+
+def build_lorry_kerb(era, seed=None):
+    """stop_lorry_kerb_<era>_a: a drive-through goods stop drawn on the straight road module (road along Y): on each
+    footway a goods shelter against the tile edge with a waist-high loading bench, a flag post with a blank square
+    goods plate, a sack truck and a few crates; a loading box marked along the kerbs from 1950."""
+    rng = random.Random(seed or era + 5)
+    g = vg.Geo(era + 5)
+    if era >= 2030:
+        g.push(vg.translate(0.0, 0.0, -0.08))
+    lo = lambda a, b: (min(a, b), max(a, b))
+    for sx in (-1, 1):
+        xb, xf = sx * 3.95, sx * 3.3
+        y0, y1 = -sx * 1.0 - 1.8, -sx * 1.0 + 1.8
+        if era <= 1940:
+            post, roof = jit(srgb("#3A3026") if era <= 1915 else srgb("#2E4A3A"), rng, 0.05), ("m_corrugated", (0.62, 0.62, 0.6))
+        elif era < 2030:
+            post, roof = jit(srgb("#5A5E60"), rng, 0.04), ("m_alu", srgb("#8A9094"))
+        else:
+            post, roof = jit(srgb("#3A3A36"), rng, 0.04), ("m_timber_bare", jit(srgb("#B08A60"), rng, 0.05))
+        # posts at the back, a lean-to roof sloping to the road, the back screened
+        for yy in (y0 + 0.05, y1 - 0.05):
+            a, b = lo(xb - sx * 0.08, xb - sx * 0.02)
+            g.box((a, yy - 0.05, FOOT_Z - 0.05), (b, yy + 0.05, FOOT_Z + 2.6), "m_timber" if era <= 1915 else "m_iron", post)
+        a, b = lo(xb - sx * 0.02, xb)
+        if era <= 1915:
+            ik.board_wall(g, (xb - sx * 0.01, y0), (xb - sx * 0.01, y1), FOOT_Z + 0.05, FOOT_Z + 2.4, rng, col=jit(srgb("#4A3E30"), rng, 0.05), out=(sx, 0))
+        else:
+            g.box((a, y0, FOOT_Z), (b, y1, FOOT_Z + 2.4), roof[0] if roof[0] != "m_timber_bare" else "m_timber_bare", roof[1])
+        zr0, zr1 = FOOT_Z + 2.65, FOOT_Z + 2.4
+        q = [(xb, y0 - 0.1, zr0), (xb, y1 + 0.1, zr0), (sx * 3.15, y1 + 0.1, zr1), (sx * 3.15, y0 - 0.1, zr1)]
+        if sx > 0:
+            q = q[::-1]
+        g.add(q, [(0, 1, 2, 3)], roof[0], roof[1])
+        g.add(q[::-1], [(0, 1, 2, 3)], "nosnow_under", (0.3, 0.3, 0.29))
+        # the loading bench, waist high, along the back
+        a, b = lo(xb - sx * 0.04, xb - sx * 0.62)
+        bench_slot = "m_timber_bare" if era < 1950 else "m_stone_concrete"
+        g.box((a, y0 + 0.15, FOOT_Z - 0.02), (b, y1 - 0.15, FOOT_Z + 0.82), bench_slot, jit(srgb("#7A6A52") if era < 1950 else srgb("#B4B2AC"), rng, 0.06), bevel=True)
+        for k in range(rng.randint(2, 4)):          # crates and parcels on it
+            yy = rng.uniform(y0 + 0.4, y1 - 0.6)
+            w, d, h = rng.uniform(0.3, 0.55), rng.uniform(0.3, 0.45), rng.uniform(0.25, 0.5)
+            xc = sx * 3.62
+            c = jit(rng.choice([srgb("#8A7050"), srgb("#B89A6A"), srgb("#6A5A44")]), rng, 0.06)
+            g.box((xc - d / 2, yy, FOOT_Z + 0.82), (xc + d / 2, yy + w, FOOT_Z + 0.82 + h), "m_timber_bare" if era < 1950 else "m_matte", c, bevel=True)
+        # a sack truck leaning on the bench
+        st = sx * 3.25
+        g.beam((st, y1 - 0.4, FOOT_Z + 0.02), (st + sx * 0.12, y1 - 0.4, FOOT_Z + 1.2), 0.04, 0.04, "m_iron", ik.IRON, up=(0, 1, 0))
+        g.beam((st, y1 - 0.75, FOOT_Z + 0.02), (st + sx * 0.12, y1 - 0.75, FOOT_Z + 1.2), 0.04, 0.04, "m_iron", ik.IRON, up=(0, 1, 0))
+        for yy in (y1 - 0.4, y1 - 0.75):
+            g.push(vg.translate(st - sx * 0.05, yy, FOOT_Z + 0.12) @ vg.frame((0, 0, 0), (0, 1, 0), (1, 0, 0), (0, 0, -1)) if False else vg.translate(st - sx * 0.05, yy, FOOT_Z + 0.12))
+            g.lathe([(0.0, -0.025), (0.12, -0.025), (0.12, 0.025), (0.0, 0.025)], 10, "m_matte", (0.06, 0.06, 0.06))
+            g.pop()
+        # the flag: a post with a blank square plate in goods brown
+        fx, fy = sx * 3.3, -sx * 3.4
+        _feet(g, fx, fy, FOOT_Z + 2.4, "m_iron" if era < 1950 else "m_zinc", post, r=0.04)
+        g.box((fx - 0.02, fy - 0.2, FOOT_Z + 1.95), (fx + 0.02, fy + 0.2, FOOT_Z + 2.35), "m_paint", jit(srgb("#7A5A2E") if era < 2030 else srgb("#5A6A4A"), rng, 0.05), bevel=True)
+        g.box((fx - 0.025, fy - 0.16, FOOT_Z + 2.05), (fx + 0.025, fy + 0.16, FOOT_Z + 2.25), "m_paint", jit(srgb("#E4DCC4"), rng, 0.04))
+    if era >= 1950:                           # loading boxes along both kerbs, dashed
+        col = (1.0, 1.0, 1.0) if era < 2030 else (0.3, 0.3, 0.3)
+        for sx in (-1, 1):
+            xo = sx * 2.2
+            a, b = (min(xo - 0.05, xo + 0.05), max(xo - 0.05, xo + 0.05))
+            for k in range(16):
+                ya = -3.9 + k * 0.5
+                g.box((a, ya, 0.072), (b, ya + 0.25, 0.076), "m_paint_road", col, skip=("z0",))
+    if era >= 2030:
+        g.pop()
+    g.anchor("stop_l", (-LANE, 1.5, 0.0))
+    g.anchor("stop_r", (LANE, -1.5, 0.0))
+    return {"main": g, "parts": [], "age": 0.55}
+
+
+def build_bus_bay(era, seed=None):
+    """stop_bus_bay_<era>_a: a bus bay on a tile of its own off the road, opening to -Y: a paved lay-by where a bus
+    stands along Y (front to +Y) beside a raised island platform along +X with a shelter, benches and a flag; a wall
+    or hedge at the back."""
+    rng = random.Random(seed or era + 9)
+    g = vg.Geo(era + 9)
+    surf = ("m_cobble", (0.86, 0.84, 0.8)) if era <= 1915 else (("m_stone_concrete", (0.72, 0.72, 0.7)) if era < 2030 else ("m_paving_slab", (0.82, 0.81, 0.78)))
+    pad = ik.Pad(-3.95, 1.55, -3.95, 3.95, z=0.02, step=0.5, seed=era, relief=0.015, water=(0.4, 0.4, 0.42))
+    pad.dip(-1.2, -2.5, 0.7, 0.4, 0.04)
+    pad.rut((-1.9, -3.9), (-1.9, 3.5), hw=0.16, depth=0.015)
+    pad.rut((0.1, -3.9), (0.1, 3.5), hw=0.16, depth=0.015)
+    pad.build(g, surf[0], surf[1], var=0.16, wet=0.35)
+    # the platform island: kerb edge at x 1.6, top at the footway height
+    kerb = ("m_paving_kerb" if era < 1950 else "m_stone_concrete")
+    top = "m_cobble" if era <= 1915 else ("m_paving_slab" if era >= 1950 else "m_stone_concrete")
+    g.box((1.55, -3.95, -0.05), (1.8, 3.95, FOOT_Z), "m_ashlar_trim" if era < 1950 else "m_stone_concrete", (0.72, 0.72, 0.7), bevel=True)
+    g.box((1.8, -3.95, -0.05), (3.95, 3.95, FOOT_Z - 0.01), top, (0.84, 0.83, 0.8))
+    if era >= 1990:
+        g.box((1.85, -3.0, FOOT_Z - 0.01), (2.25, 3.0, FOOT_Z + 0.006), "m_paving_tactile", jit(srgb("#C9A642"), rng, 0.04), skip=("z0",))
+    # shelter, benches, flag, bin, a lamp; the shelter's back on the +X edge
+    shelter(g, 1, 0.6, 3.2 if era >= 1950 else 2.6, era, rng)
+    bus_flag(g, 2.1, 3.0, era, rng, 1)
+    if era >= 1930:
+        bin_(g, 2.2, -3.2, era, rng)
+    # a back wall (brick before 1950, a low concrete wall with railings after, a hedge-planter in the 2040s)
+    if era < 1950:
+        g.box((-3.95, 3.7, -0.05), (1.55, 3.95, 1.4), "m_brick_red", (0.88, 0.84, 0.8), uvoff=(rng.uniform(0, 2), 0))
+        g.box((-4.0, 3.66, 1.4), (1.6, 3.99, 1.5), "m_ashlar_trim", ik.STONE_GREY, bevel=True)
+    elif era < 2030:
+        g.box((-3.95, 3.75, -0.05), (1.55, 3.95, 0.7), "m_stone_concrete", (0.76, 0.76, 0.74), bevel=True)
+        for k in range(12):
+            x = -3.85 + k * 0.47
+            g.box((x - 0.015, 3.83, 0.7), (x + 0.015, 3.87, 1.6), "m_iron", srgb("#3A3E3C"))
+        g.box((-3.9, 3.82, 1.55), (1.5, 3.88, 1.6), "m_iron", srgb("#3A3E3C"))
+    else:
+        g.box((-3.95, 3.3, -0.05), (1.55, 3.95, 0.55), "m_timber_bare", jit(srgb("#9A7A58"), rng, 0.05), bevel=True)
+        g.box((-3.9, 3.35, 0.5), (1.5, 3.9, 0.56), "m_paving_mud", (0.42, 0.38, 0.3))
+    P = []
+    if era >= 2030:
+        pr = random.Random(era)
+        for k in range(8):
+            ik.plant(P, "grass_tuft_a", (pr.uniform(-3.6, 1.2), pr.uniform(3.45, 3.8), 0.55), pr, 0.8)
+    for k in range(5):
+        x, y = rng.uniform(-3.4, 1.0), rng.uniform(-3.5, 3.0)
+        r = rng.uniform(0.2, 0.45)
+        g.add([(x + r * math.cos(a), y + r * 0.7 * math.sin(a), pad.height(x, y) + 0.006) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)], [tuple(range(8))],
+              "m_matte", (0.12, 0.12, 0.12))
+    g.anchor("bay_0", (-0.9, 2.9, 0.0))       # a bus's front here, standing along Y (front to +Y) at the platform
+    g.anchor("door", (-0.9, -3.9, 0.0))
+    return {"main": g, "parts": [], "plants": P, "age": 0.5}
+
+
+WHAT_KERB = {1910: "a timber goods shelter with a boarded back and a slate-grey corrugated lean-to over a loading bench on each footway, a flag post with a blank square goods plate, crates and a sack truck",
+             1930: "a green-painted goods shelter with a corrugated lean-to over a timber loading bench on each footway, a goods flag (blank), crates, a sack truck",
+             1965: "a steel goods shelter with an aluminium roof over a concrete loading bench on each footway, a goods flag (blank), parcels, a sack truck, dashed loading boxes along both kerbs",
+             1995: "a steel goods shelter with an aluminium roof over a concrete loading bench each side, a goods flag (blank), parcels, a sack truck, loading boxes",
+             2045: "a timber-roofed goods shelter over a concrete bench each side, a goods flag (blank), parcels, a sack truck, pale loading marks"}
+WHAT_BUSBAY = {1910: "a setted lay-by beside a raised setted island with a timber shelter, the flag and a bench, a brick wall at the back",
+               1930: "a concrete lay-by beside a raised island with a green timber and glass shelter, the flag, a bin, a brick wall at the back",
+               1965: "a concrete lay-by beside a slab-paved island with a concrete and steel shelter, the flag, a bin, a low wall with railings at the back",
+               1995: "a concrete lay-by beside a slab-paved island with a tactile edge, an aluminium and glass shelter with a lit panel, the flag, a bin, a low wall with railings",
+               2045: "a paved lay-by beside an island with a timber shelter under a planted roof, the flag with a lit display, a timber planter along the back"}
+for _e in (1910, 1930, 1965, 1995, 2045):
+    ASSETS[f"stop_lorry_kerb_{_e}_a"] = dict(
+        build=(lambda e=_e: build_lorry_kerb(e)), category="building", footprint=[1, 1], footprint_m=[8.0, 8.0], age=0.55, bevel=0.006, strict=False,
+        extra=dict(station_part="lorry_stop", drive_through=True, era=ERAS[_e], years=YEARS[_e], overlay_on="road_straight"),
+        cam={"far": dict(shot=(60.0, 135.0, 1.4, 40.0), target=(0, 0, 1.0)), "near": dict(shot=(18.0, 85.0, 2.0, 22.0), target=(2.5, 0.0, 1.2))},
+        notes=f"Drive-through goods (lorry) stop of about {_e} (core 1's kPartLorryStop): {WHAT_KERB[_e]}." + _STOP.replace("a bus going", "a lorry going") + _T)
+    ASSETS[f"stop_bus_bay_{_e}_a"] = dict(
+        build=(lambda e=_e: build_bus_bay(e)), category="building", footprint=[1, 1], footprint_m=[8.0, 8.0], age=0.5, bevel=0.006, strict=False,
+        extra=dict(station_part="bus_bay", drive_through=False, era=ERAS[_e], years=YEARS[_e]),
+        cam={"far": dict(shot=(60.0, 135.0, 1.4, 40.0), target=(0, 0, 1.0)), "near": dict(shot=(20.0, 85.0, 2.0, 22.0), target=(1.0, 0.0, 1.2))},
+        notes=f"Bus bay of about {_e} on a tile of its own off the road (core 1's kPartBusBay), opening to -Y: {WHAT_BUSBAY[_e]}. Anchors bay_0 "
+              "(where a bus's front stands, the bus along Y, front to +Y, beside the platform), door (the opening on the -Y edge)." + _T)

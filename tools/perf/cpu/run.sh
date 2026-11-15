@@ -29,7 +29,7 @@ saves='C:\ttd\perf\saves'
 if [[ "$year" == */* ]]; then saves="$saves\\${year%/*}"; year="${year#*/}"; fi
 targets=$(ssh_ "type $saves\\busy_$year.json") || { echo "no targets for $year: make the saves (tools/perf/saves/make.sh)"; exit 1; }
 echo "$targets" > "$out/targets.json"
-read -r cx cy tid <<< "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); print(t["city"][0], t["city"][1], t.get("train_id",0))' "$out/targets.json")"
+read -r cx cy tid px py sx sy <<< "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); c=t["city"]; p=t.get("platform",c); s=t.get("street",c); print(c[0], c[1], t.get("train_id",0), p[0], p[1], s[0], s[1])' "$out/targets.json")"
 half=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["map_m"]//2)' "$out/targets.json")
 
 # The views. Each: a CSV profile around the game's own perf row of 20 s, after the view has settled.
@@ -42,6 +42,8 @@ script="$out/script.txt"
   else
     echo "jshot s_default"; view c_default
     echo "cam set $cx $cy 30 40 300"; echo "wait 600"; echo "jshot s_close"; view c_close
+    echo "cam set $px $py 35 38 160"; echo "wait 600"; echo "jshot s_platform"; view c_platform
+    echo "cam set $sx $sy 20 32 140"; echo "wait 600"; echo "jshot s_street"; view c_street
     echo "console wb.Set cam.dist.max 20000"; echo "cam set $half $half 45 60 20000"; echo "wait 900"; echo "jshot s_out"; view c_out
     echo "cam set $cx $cy 30 42 760"; echo "wait 600"; echo "speed 3"; echo "wait 300"; view c_fast; echo "speed 1"
     [[ "$tid" != "0" ]] && { echo "cam follow t$tid"; echo "wait 600"; view c_train; echo "cam follow off"; }

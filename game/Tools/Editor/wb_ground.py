@@ -721,6 +721,11 @@ for (int L = 0; L < 4; L++)
             // the floor is seen as the canopy over it: dark, mottled crowns, their shade in the hollows between them.
             float canopyF = saturate((px - Tune6.w) / max(Tune6.w * 0.8, 0.01));
             float3 canopy = float3(0.046, 0.074, 0.026) * (0.72 + 0.56 * n17) * lerp(1.10, 0.80, smoothstep(0.35, 0.75, n5));          // the crowns' sunlit green, not their shade
+            // colour (lush, night 4): a living wood from the air is many greens, crown by crown: fresh yellow-green, deep
+            // blue-green, now and then a copper beech; not one dark olive
+            float crownH = fn.noise(m / 9.0 + 3.3);
+            canopy *= lerp(float3(0.88, 1.12, 0.72), float3(1.02, 1.08, 1.12), smoothstep(0.3, 0.7, crownH)) * float3(0.92, 1.10, 0.86);
+            canopy = lerp(canopy, float3(0.060, 0.030, 0.022), step(0.93, fn.hash(floor(m / 11.0) + 7.0)) * 0.7);
             lc = lerp(lc, canopy, canopyF);
             ln *= 1.0 - canopyF * 0.6;
         }

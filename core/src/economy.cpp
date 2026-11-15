@@ -366,6 +366,7 @@ void close_month(World& w) {
         if (t.station != 0) year += kUpkeepPlatformTile;
         if (t.depot != 0) year += kUpkeepDepot;
         if (t.road != 0 && t.track == 0) year += piece_count_of(road_edges(t.road)) * road_balance::kUpkeepArm; // the company's own road
+        if ((t.flags & kTileRoadDeck) != 0) year += kUpkeepDeck;                                            // ... and its bridges
         if (water_work(t) == kWorkCanal) year += kUpkeepCanalTile; // canals and locks (docs/mechanics/15-water.md)
         else if (water_work(t) == kWorkLock) year += kUpkeepLock / 3;
         year = year * kUpkeepRailPermille[rail_of(t, kLayerSurface)] / 1000; // wires and fast track cost more to keep

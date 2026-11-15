@@ -439,3 +439,80 @@ WB_TEST(destinations_an_overloaded_link_spills_onto_another_way) {
                 after.second);
     WB_EXPECT(after.second > 0 && after.first == 0);
 }
+
+WB_TEST(destinations_a_bus_across_one_town_carries_trips_within_it) {
+    // Bigton: two quarters 40 tiles apart along one road, a bus stop in each, a bus between.
+    const ContentPtr content = bus_content();
+    World w;
+    w.init(content, 80, 40, kLand, 5);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 1000000;
+    WB_MUST(w, cmd::create_town(38, 20, "Bigton"));
+    const char* kinds[3] = {"house_cottage_a", "house_terrace_a", "house_cottage_b"};
+    int n = 0;
+    for (const i32 qx : {16, 58})
+        for (i32 y = 12; y <= 28; y += 2) {
+            if (y == 20 || y == 21) continue;
+            for (i32 x = qx - 6; x <= qx + 6; x += 2) {
+                WB_MUST(w, cmd::place_object(content->find_object(kinds[n % 3]), x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, n));
+                ++n;
+            }
+        }
+    WB_MUST(w, cmd::set_rules(1));
+    WB_MUST(w, cmd::set_demand(1));
+    WB_MUST(w, tool::drag_road(w.map, 4, 20, 74, 20));
+    const u32 a = WB_MUST(w, cmd::build_road_stop(17, 20, kPartBusStop, 0, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_road_stop(57, 20, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(37, 21, kEdgeS)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_bus")}));
+    WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+    WB_EXPECT(w.towns.at(0).houses.size() > 100);
+    u32 delivered = 0;
+    i64 income = 0;
+    int firsts = 0;
+    for (u32 i = 0; i < 4 * balance::kMonthTicks; ++i) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type == EventType::CargoDelivered) {
+                delivered += e.d;
+                income += e.value;
+            }
+            firsts += e.type == EventType::FirstArrival ? 1 : 0;
+        }
+        w.events.clear();
+    }
+    const u32 town = w.towns.id_at(0);
+    const PlaceFlow* self = flow_of(w.towns.at(0), town, content->passengers);
+    std::printf("  within Bigton: %u delivered for %lld; the town's own flow carried %u + %u\n", delivered, static_cast<long long>(income),
+                self != nullptr ? self->carried_last : 0, self != nullptr ? self->carried_month : 0);
+    WB_EXPECT(delivered > 50 && income > 0);
+    WB_EXPECT(self != nullptr && self->carried_last + self->carried_month > 0);
+    WB_EXPECT_EQ(firsts, 0); // trips within a town are not news
+}
+
+WB_TEST(destinations_a_new_county_game_shows_its_demand_at_once) {
+    // Marlvale as a new game starts: no railway yet, and the overlay already shows who would travel where.
+    const ContentPtr content = wbt::game_content();
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    Sim sim(content);
+    WB_EXPECT(sim.load_map(text, &err));
+    const auto snap = sim.snapshot();
+    WB_EXPECT_EQ(snap->demand_rule, kDemandDestinations);
+    u32 between = 0, freight = 0;
+    for (const FlowView& f : snap->flows) {
+        WB_EXPECT(f.state == FlowState::Unserved);
+        if (f.from != f.to && f.from.kind == PlaceKind::Town && f.potential > 0) ++between;
+        if (f.from.kind == PlaceKind::Industry && f.potential > 0) ++freight;
+    }
+    std::printf("  at the start: %zu flows, %u between towns, %u of freight\n", snap->flows.size(), between, freight);
+    WB_EXPECT(between >= 3);
+    WB_EXPECT(freight >= 2);
+    bool listed = false;
+    for (const TownStatus& t : snap->towns) listed = listed || !t.destinations.empty();
+    WB_EXPECT(listed);
+}

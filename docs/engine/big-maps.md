@@ -1,0 +1,115 @@
+# Big maps and memory
+
+Night 3, Engine B. Goal: a 32 km map (4,096 tiles) in 16 GB of system memory and a 12 GB card at High (8 GB at
+Medium), memory flat as the map grows, 60 fps. Tools: `tools/mem/` (see the end).
+
+## 1. What used memory in v0.3 (measured 14-15 November)
+
+The 4 km decades county started in 1965, the v0.3.0 test package (`C:\Games\WaybillTest`), 1920 x 1080,
+the build PC otherwise idle. `tools/mem/run.sh base1965 tools/mem/m_county_1965.txt` (memreports at the opening view,
+zoomed out to the whole county, a town street) and the same with `-llm -llmcsv`.
+
+**Commit is not RAM.** The game's working set (what it really keeps in RAM) peaked at **8.2 GB** and settled at
+7.5 GB. Its private commit peaked at 20.4 GB and settled at 17 GB. The difference is Windows charging commit for
+the video memory the game allocates (D3D12 allocations are backed by commit so they can be paged out), plus
+reservations: commit = the engine's allocator (6.9 GB) + video memory (9.4 GB) + ~0.6 GB of code and stacks.
+At the main menu (Hollowbrook behind it) the game already holds 5.2 GB of video memory and 7.1 GB of commit.
+
+**Under a 16 GB commit cap** (a Windows job object, `--commit-cap 16`) the game died while loading the county:
+D3D12 `E_OUTOFMEMORY`, then "Ran out of memory allocating 110592 bytes" (the page file is too small). So on a
+16 GB PC with a normal page file v0.3 would page, not crash, but it needs RAM and card both cut.
+
+| Video memory (opening view, 9.4 GB in all) | MB |
+|---|---|
+| Ray-tracing acceleration structures | 2,206 |
+| Render targets, UAV textures and transient heaps (Lumen, VSM, TSR at 1080p) | ~2,500 |
+| Virtual shadow map physical page pool | 1,024 |
+| Vertex and index buffers (the terrain's 4,740 chunks: 1,260 of them) | 1,354 |
+| Streamed textures (975 textures) | 1,021 |
+| Nanite streaming pool | 528 |
+| The ground's whole-map data textures (GroundA, GroundB 272 each, KindMap, ParcelMap 56 each) | 657 |
+
+| System memory (engine allocator 6.9 GB) | MB |
+|---|---|
+| Built while the map loads (`LoadMapMisc`): the ground's eight float fields at 0.5 m over the whole map (8,448², 2,280), the encoded ground and kind pixels and their texture copies (~1,300), the terrain chunks' mesh data | 4,630 |
+| Instance data of 4,006 instanced mesh components (objects, ground cover, roads) | 565 |
+| Imported art in memory (463 meshes 85, materials, shaders) | ~400 |
+
+The terrain alone: 4,740 runtime chunks, 35 M triangles, the whole map at 1 m cells, built in **37 s** of the load.
+Imported art is small (463 meshes, 85 MB): loading only the current era's assets is not where the memory is.
+
+At 32 km all of the terrain and ground data grow 64 times (the ground textures alone would be ~40 GB): v0.3's
+terrain cannot load a 32 km map.
+
+**What each renderer setting frees, live** (`m_settings_1965.txt` on the same package, same view, the game's own
+dedicated video memory; other jobs used the card at the same time, so fps is a floor):
+
+| Step (cumulative) | Video memory | fps (GPU ms) | Seen |
+|---|---|---|---|
+| As made (Ultra) | 9,279 MB | 105.8 (7.3) | |
+| `r.Lumen.HardwareRayTracing 0`, `r.RayTracing.Enable 0` | 6,355 MB (-2.9 GB; the 2.2 GB of acceleration structures freed at run time) | 120.7 (6.3) | the same picture to the eye (`s01_ultra` against `s02_no_rt`) |
+| + 2,048 virtual shadow pages, directional bias 1 | 6,112 MB | 120.8 (6.3) | |
+| + texture pool 1,200 MB, Nanite pool 256 MB | 5,884 MB | 90.2 (7.3, streaming) | |
+
+## 2. What changed
+
+- **Terrain: a quadtree round the camera** (`AWbTerrain`, `SelectLod`/`StreamChunks`). Chunks of 64 x 64 cells:
+  64 m chunks of 1 m cells near the camera, each level out twice the size. A chunk splits while one of its cells
+  would look bigger than `terrain.cell_px` pixels through the camera's own lens (the game's 15 degree long lens
+  makes far land big, so this is measured in pixels, not metres), or `terrain.cell_px_off` outside a widened view
+  (`terrain.view_margin` times the lens): the land behind and beside the camera still casts shadows and bounces
+  light, coarser. Scenery beyond the map never gets finer than 4 m cells within 512 m of it, or 16 m further
+  (the old rings). Built a few a frame (`terrain.build_ms`, 3; `terrain.build_ms_first`, 30, for the first 8 s); a
+  chunk that is no longer wanted stays until what replaces it is built, so the land never shows a hole. The skirts
+  are twice a cell deep so levels meet without a crack. Edits rebuild the drawn chunks they touch, as before.
+- **The ground's fine fields as a window** (`FWbGround::Build(..., Window)`): 0.5 m fields over a square round the
+  camera's look-at point (`ground.window_m`, 2,048 m at High and Ultra), not the whole map. When the look-at point
+  leaves the middle half, the next square is built on a worker thread and swapped in; anything that changes the
+  land waits for that worker first. A change of ground kinds (a road, a field) rebuilds the square on the worker
+  too (it was 2.6 s on the game thread on the 4 km map). The window's textures fade to "far from everything" over
+  their outer 96 m, which is what the material reads beyond them, so the edge never shows.
+- **Kind map** cells are 4 m on maps past 8 km (`terrain.kind_2m_max_m`): an 8 m tile is still two cells.
+- **The data textures' own copies** of their texels are freed once the card has them (`terrain.free_texel_copies`).
+- **Graphics presets that change memory** (`WbGraphics`, Settings, Graphics): Light at Medium and Low turns ray
+  tracing off (Lumen traces its distance fields; the acceleration structures are freed, `r.RayTracing.Enable`
+  works at run time with `r.RayTracing.EnableOnDemand`); a new Textures row sizes the texture and Nanite streaming
+  pools; View distance sets `terrain.cell_px` and `ground.window_m`. A player who never chose gets the preset for
+  the card's video memory (14 GB Ultra, 10 GB High, 6 GB Medium, else Low); the Overall row says which.
+- **Camera**: on maps past 4 km it draws back further in proportion (20 km at most), to see a region.
+- **Shipping**: `tools/buildpc/ue-package.sh --shipping` (the Shipping executable keeps the name `Waybill.exe`), and the
+  content archive compressed with Oodle Leviathan (level 7 for Shipping, 4 while developing).
+
+## 3. Results
+
+The 4 km county started in 1965, the same script and views as section 1 (`tools/mem/run.sh after1965...` on this
+branch's package, `C:\Games\WaybillMem`), 1080p; the build PC shared with Blender jobs, so fps is a floor.
+
+| | v0.3 | Ultra | High |
+|---|---|---|---|
+| Working set, peak | 8,219 MB | 3,548 MB | 3,373 MB |
+| Commit, peak | 20,446 MB | 9,727 MB | 8,933 MB |
+| The game's video memory, peak | 11,454 MB | 6,478 MB | 6,324 MB |
+| Engine allocator (memreport, opening view) | 6,908 MB | 2,494 MB | |
+| Ray-tracing structures | 2,206 MB | 452 MB | |
+| Vertex buffers | 1,120 MB | 232 MB | |
+| Terrain chunks drawn | 4,740 | 223 at load, 300-430 in play | |
+| Terrain's part of the load | 36,980 ms | 3,776 ms | |
+| fps opening / county / street (p99 ms) | 104 / 97 / 106 (40 / 23 / 20) | 97 / 107 / 85 (39 / 21 / 31) | 86 / 103 / 89 (38 / 26 / 35) |
+
+Frames: `docs/review/big-maps/4km_1965_*_before_after.jpg` (left v0.3, right after). The land, fields, hedges, water
+and towns read the same; people and cars differ because they move.
+
+A new chunk cost 8.6 to 9.9 ms on the game thread in that build (one a frame while the camera moved fast: 351 in 10 s
+while zooming out). Since then the geometry and the mesh description are made on the worker threads in batches
+(`StreamChunks`), levels have a quarter of hysteresis, and coarse chunks take the land's normals at 4 m.
+
+## 4. Tools
+
+- `tools/mem/run.sh <label> <script> [--game C:/Games/...] [--commit-cap GB] [--ws-cap GB] [game args]`: one
+  measured game through the build PC's Unreal slot: memory every 2 s (`mem.csv`: working set, commit, the game's dedicated
+  and shared video memory, the card's, free RAM), memreports, LLM csvs (`-llm -llmcsv`), stills and frame times, in
+  `art/out/mem/<label>/`.
+- `tools/mem/ue-env.sh`: this branch's checkout on the build PC (`C:\dev\ttd-next-ground`, content junctioned to main's)
+  and its package (`C:\Games\WaybillMem`).
+- Scripts: `m_county_1965.txt` (and `_high`, `_medium`), `m_settings_1965.txt` (what each renderer setting frees,
+  live), `m_8km.txt` (the 8 km county: `county --seed 5 --size 1024`).

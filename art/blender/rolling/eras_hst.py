@@ -194,8 +194,8 @@ def power_car(rear=False):
             if F_L0 < fm < F_L1 and R_LAMP[0] <= r < R_LAMP[2]:          # the lamp clusters, flush in the nose's skin
                 if F_L0 + 0.012 < fm < F_L1 - 0.012:
                     if r >= R_LAMP[1]:
-                        return "nosnow_lens_dark" if rear else "emit_head"
-                    return "emit_tail" if rear else "nosnow_lens_dark"
+                        return "emit_head"
+                    return "emit_tail"
                 return "nosnow_lens_dark"
             if zn == "band" and F_SW0 < fm < F_SW1 and ROWS_Z[r] is not None and Z_W0 - 1e-6 <= ROWS_Z[r] < Z_W1 - 1e-6:
                 return GW

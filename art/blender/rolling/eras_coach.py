@@ -27,6 +27,7 @@ import kit  # noqa: E402
 import fit  # noqa: E402
 import story  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery as LV  # noqa: E402
 
 NB, ST, RB = "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
 
@@ -53,6 +54,9 @@ def spec_1935():
     c.roof_vents = True
     c.seat = "nosnow_seat"
     c.class_name = "Deco steel open coach"
+    # the Vale & Northern's roundel on the lower side by the middle, the running number near the end (2d: vnr_marks, union_numerals)
+    c.mark = ("vnr_marks", (0.0, 0.64), -0.30, 0.30, 1.30, 1.88, {"red": "m_paint_crest_red", "blue": "m_paint_crest_blue", "white": "m_paint_deco_cream"})   # the crest
+    c.number = ("3871", 1.36, 1.50, "m_paint_deco_cream")
     return c
 
 
@@ -66,7 +70,7 @@ def spec_1970():
     c.win_w, c.win_pitch, c.n_win = 1.62, 2.10, 9
     c.doors = (10.42,)
     c.door_w = 0.70
-    c.frame_slot, c.frame_r = RB, 0.12
+    c.frame_slot, c.frame_r = "nosnow_steel", 0.12      # quality pass: bright aluminium frames (were black rubber), they catch the sun
     c.toplight = True
     c.ribs = True
     c.bogie_y = 6.25
@@ -74,6 +78,8 @@ def spec_1970():
     c.roof_vents = False
     c.seat = "nosnow_seat"
     c.class_name = "Corridor coach, second class"
+    c.mark = ("union_mark", None, -0.30, 0.30, 1.42, 1.86, {"white": "m_paint_po_letter"})
+    c.number = ("5214", 1.40, 1.54, "m_paint_po_letter")
     return c
 
 
@@ -173,7 +179,29 @@ def body(c):
     o += underframe(c)
     o += interior(c, wins, doors)
     o += door_fittings(c, sec, doors)
+    o += markings(c, sec)
     return o, sk, sec, wins, doors
+
+
+def markings(c, sec):
+    """the mark and the running number, traced from 2d's masks onto both sides of the skin (never mirrored)."""
+    o = []
+    xo = lambda y, z: sec.x_of_z(z)      # noqa: E731
+    mk = getattr(c, "mark", None)
+    if mk:
+        job, crop, y0, y1, z0, z1, slots = mk
+        m = LV.mask(job, cols=180)
+        if crop:
+            m = LV.crop_mask(m, *crop)
+        keys = [k for k in ("red", "blue", "white") if k in slots]
+        o += LV.side_decal(m, keys, 0.0, y0, y1, z0, z1, slots, off=0.003, name="mark", part="markings", x_of=xo)
+    num = getattr(c, "number", None)
+    if num:
+        text, z0, z1, slot = num
+        m = LV.number(text)
+        y1 = c.body / 2 - 1.35
+        o += LV.side_decal(m, ["white"], 0.0, y1 - 1.0, y1, z0, z1, {"white": slot}, off=0.003, name="number", part="markings", x_of=xo, align="right")
+    return o
 
 
 def ring(y0, y1, z0, z1, r, w, xfun, proud, slot, name="frame", part="window_frames", n=5):

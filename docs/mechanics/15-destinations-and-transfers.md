@@ -1,8 +1,10 @@
 # 15. Destinations and transfers
 
-Status: draft 1, night 3 (2026-11-14). Implemented in `core/src/demand.cpp`; the integration
-guide is `docs/core/api.md` section 19. It extends spec 06 (4.4 what a station collects, 4.5
-waiting cargo) and replaces spec 07 4.4 (transfers and line shares).
+Status: built and tested on the night of 2026-11-14 (`core/src/demand.cpp`,
+`core/tests/test_demand.cpp`); the integration guide is `docs/core/api.md` section 19. New county
+and region games use it; Hollowbrook and older saves keep the anywhere rule. It extends spec 06
+(4.4 what a station collects, 4.5 waiting cargo) and replaces spec 07 4.4 (transfers and line
+shares). Section 5's cases are tests, except 10 (measured instead: api.md 19.6).
 
 ## 1. Purpose
 

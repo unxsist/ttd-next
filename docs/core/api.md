@@ -705,8 +705,9 @@ sim.submit(cmd::buy_train(line, depot));
 
 - Houses (`ObjectType::population > 0`) belong to the nearest **town** (`cmd::create_town`, or
   the map's `town` lines, which come before the objects). Ten times a month each offers
-  passengers and mail to the best-rated station that reaches it; the station's rating is the
-  share that comes, the rest stays at home.
+  passengers and mail to the stations that reach it: the best rating among them is the share
+  that comes (the rest stays at home), and the stations share it in proportion to their ratings
+  (spec 06 4.4; since 2026-11-15, before that the best-rated took all).
 - A station **collects** a cargo from the moment a train that carries it is bought for a line
   that calls there (so people are waiting when the first train arrives), and **accepts** a
   cargo when the buildings in reach add up to 100 acceptance points
@@ -776,7 +777,6 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | Where a train stops | centred on the platform (as in M1) | far end by default (06 4.3) |
 | Vehicles beyond the platform | load all the same | do not load (06, 11) |
 | Lines | stations in order, round and round | orders with load and unload flags (11) |
-| What houses offer | all to the best-rated station in reach | split between stations by rating (06 4.4) |
 | Waiting cargo | a count per station and cargo under the anywhere rule; under `rules destinations` (new county games) packets with origin, destination, next stop and age, changes and leg payment (section 19) | batches with origin and age, transfers (06 4.5, 07 4.4; 15) |
 | Frequency in the rating | since a train that carries the cargo last stood there | since one last loaded some (06 4.6) |
 | Vehicle age in the rating | always new | by age (06, 10) |
@@ -986,8 +986,9 @@ flour (three shops in a station's reach are enough).
   the type's ("Westbank Colliery"). Map files: `industry <type id> x y`, after the towns.
 - **Production** (spec 09 4.2, 4.4): every 300 ticks an industry makes a tenth of its month.
   A primary industry makes its base output; a processing one makes as many runs as its stock and
-  capacity allow. It offers that to the best-rated station whose reach (12 tiles) touches its
-  footprint and that collects the cargo, which gets the rating's share. A station collects a
+  capacity allow. It offers that to the stations whose reach (12 tiles) touches its footprint and
+  that collect the cargo: the best rating is the share that comes, and they share it by rating
+  (spec 06 4.4), so a lorry bay or a quay beside a railway station gets its part. A station collects a
   freight cargo once a train that carries it is bought for a line calling there.
 - **Acceptance**: an industry gives 100 points for each cargo it takes in; buildings with
   `accepts` add theirs. Delivered cargo is paid as in spec 07 (coal, grain and flour have their
@@ -2490,16 +2491,16 @@ The buy's plan checks that the ship reaches the line's quays from the yard (`Err
 `Err::ShipTooBig`); `info[0]` capacity, `info[2]` length. `SellShip` (129, in its yard),
 `ShipSetLine` (130), `ShipToDepot` (131, -1 the nearest). Routing: the shortest way over water the
 ship may use (class, beam and lock length, room under bridges: 2 m for a canal boat, 7 m for bigger
-ships), recomputed for every leg. One boat lies at a quay at a time; others hold off.
+ships), recomputed for every leg. A quay takes as many boats alongside as fit along it (2 m apart); the others hold off.
 Events (`Event::mode` 2): `ShipBought`, `ShipLeftDepot`, `ShipArrived`, `ShipDeparted`,
 `ShipEnteredDepot`, `ShipSold`, `ShipLost`, `LockCycle` (a lock, b phase, c ship), `ShipHorn`, and
 `CargoDelivered` from the shared exchange.
 
 ### 22.7 The roster
 
-36 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
+72 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
 the art id: narrowboat (1850-1935, canal, 6 km/h, 30 t), sailing barge (1850-1914, canal, 80 t),
-paddle packet (1850-1925, river, 250 passengers or mail), motor barge (1905-1965, canal, 350 t),
+paddle packet (1850-1925, river, 250 passengers or mail), steam launch (1880-1960, canal, 12 km/h, 60 passengers or mail: a river bus), motor barge (1905-1965, canal, 350 t),
 steel motor barge (1965-, canal, 16 km/h, 400 t), motor coaster (1935-1975, river, 750 t), ferry (1965-2040, sea, 600 passengers), container feeder
 (1975-, sea, 4,000 crates of goods), hydrogen coaster (2040-, river, 3,000 t). Ids `<hull>_<cargo>`.
 
@@ -2535,7 +2536,10 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 
 ### 22.10 Not there yet
 
-Aqueducts; `drag_waterway` puts locks only on straight stretches of three tiles;
-no lanes lead to the coast's ports; ships age (running costs) but do not break down; the shipped counties' primary
-industries mostly stand away from water, so the autopilot finds few ship lines without placing
-industries; one boat per quay (a long quay does not take two).
+- No real port town: the villages keep 17 tiles or more off the coast, so a port's quay reaches no
+  houses; passengers by sea or by the river launch need buses feeding them at shared stations.
+- Ships age (running cost) but do not break down.
+- `drag_waterway` puts locks only on straight stretches of three tiles; no aqueducts.
+- The 4 km maps' industries stand away from the water: the pilot finds no ship line there.
+- A road bridge built at +1 m over a river closes it to boats (canal boats need 2 m): core 1's
+  decks have no ramps yet.

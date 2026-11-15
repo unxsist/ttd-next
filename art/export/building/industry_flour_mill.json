@@ -13,7 +13,7 @@
    -0.37
   ],
   "max": [
-   7.4514,
+   7.45,
    7.45,
    24.062
   ]
@@ -41,14 +41,13 @@
    24.11
   ]
  },
- "tris": 78403,
+ "tris": 62321,
  "materials": [
+  "m_paving_setts",
+  "glass_water_puddle",
   "m_brick_red",
   "m_brick_buff",
   "m_ashlar_trim",
-  "m_paint",
-  "m_paving_setts",
-  "glass_water_puddle",
   "glass_window",
   "nosnow_interior",
   "m_iron",
@@ -58,15 +57,16 @@
   "m_matte",
   "m_roof_slate",
   "m_roof_slate_plain",
+  "m_paint",
   "m_plaster",
   "m_brass",
   "foliage_grass"
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 53201336,
+ "bytes": 51637672,
  "problems": [
-  "78403 triangles, over the 60000 guideline for 'building'"
+  "62321 triangles, over the 60000 guideline for 'building'"
  ],
  "notes": "Steam roller mill of about 1905 on 2 x 2 tiles: five floors of red brick with buff bands at every floor (eaves 15.4 m), segmental-arched iron windows, iron tie plates, a slate roof, a weatherboarded lucam on the front wall with the loading doors stacked below it (some open, dusted with flour) and a sack of grain hanging on the hoist rope (anchor hoist), the cart door under a floury canopy, an engine and boiler wing to the east and a 23 m square brick chimney behind it, a setted yard with a cart of grain sacks under the hoist, flour sacks on a sack barrow, flour dust lying pale on the setts (slot m_flour), a brick wall along the west side. No moving parts. Anchors: chimney_a (smoke), steam_a (the engine's exhaust), door (the cart door), hoist. Front (-Y) is the yard's railway side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground (cinders, mud, setts) is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -74,11 +74,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 13.8,
-  "coverage": 0.388,
-  "area_m2": 2128.18,
-  "borrowed_faces": 18876,
-  "seconds": 6.9,
+  "px_per_m": 14.0,
+  "coverage": 0.397,
+  "area_m2": 2127.78,
+  "borrowed_faces": 11566,
+  "seconds": 9.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -91,10 +91,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.369,
-   0.057,
-   0.182,
-   0.459
+   0.368,
+   0.054,
+   0.179,
+   0.462
   ]
  },
  "footprint_m": [

@@ -116,7 +116,7 @@
  ],
  "vertex_color": true,
  "textures": 29,
- "bytes": 52714716,
+ "bytes": 52714700,
  "problems": [],
  "notes": "Factory on an industrial estate of about 1990 on 4 x 4 tiles, making goods from steel: a portal-frame shed in grey profiled cladding with a faded blue band under the eaves over a blockwork dado, roof lights and extract fans, two dock doors with black dock shelters and yellow wheel guides (one open: loading_a, loading_b), a lower green annex with the same band and a roller shutter, a dust extractor and a slim flue (chimney_a), a two-storey brick office with ribbon windows and a rendered top, a glazed entrance bay with a canopy and its lights (door), a forecourt with bike stands and flagpoles, a kerbed car park with two staff bays (park_a, park_b), planting along the front, a smoking shelter, a concrete yard with yellow bay lines, oil stains and lorries' tyre marks, a box trailer at the first dock, a forklift, skips, stacked stillages, pallets, a caged LPG tank, floodlights (light_flood_a/b), a stock ground on the right where the engine stacks the goods (pile_goods_0..5), a palisade fence and a striped barrier at the gate. Front (-Y) is the gate and the road or siding side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -125,10 +125,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 11.8,
-  "coverage": 0.498,
-  "area_m2": 3736.9,
+  "coverage": 0.499,
+  "area_m2": 3735.04,
   "borrowed_faces": 11383,
-  "seconds": 27.3,
+  "seconds": 5.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -141,10 +141,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.275,
-   0.026,
+   0.276,
+   0.027,
    0.168,
-   0.504
+   0.502
   ]
  },
  "footprint_m": [

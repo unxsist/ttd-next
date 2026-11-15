@@ -48,7 +48,8 @@ if [[ "$what" == saves || "$what" == all ]]; then
       echo "perf ${name} 12"
       [[ -z "$follow" ]] && { echo "cam set $x $y 120 34 $(( d * 6 / 10 ))"; echo "wait 300"; }
       echo "jshot ${name}_b"
-      echo "film ${name}_take 16 20"; echo "wait 400"
+      if [[ "$name" == *airport* ]]; then echo "film ${name}_take 48 30"; echo "wait 1500"     # a landing comes seldom: ~24 s
+      else echo "film ${name}_take 16 20"; echo "wait 400"; fi
       echo "wait 300"
       IFS=';' read -ra checks <<< "$proof"
       for c in "${checks[@]}"; do c=$(echo "$c" | tr -d '`' | xargs); [[ -n "$c" ]] && echo "$c"; done

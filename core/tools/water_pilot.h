@@ -147,7 +147,8 @@ inline int lock_the_weirs(World& w) {
     return built;
 }
 
-inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false) {
+// `cargo`: only pairs of that cargo (index into Content::cargo), -1 any.
+inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false, i32 cargo = -1) {
     struct Pair {
         u32 a, b;
         i32 cargo;
@@ -157,7 +158,8 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
     for (u32 i = 0; i < w.industries.slot_count(); ++i) {
         if (!w.industries.alive_at(i)) continue;
         const Industry& a = w.industries.at(i);
-        for (const i32 cg : industry_makes(*w.content, a))
+        for (const i32 cg : industry_makes(*w.content, a)) {
+            if (cargo >= 0 && cg != cargo) continue;
             for (u32 j = 0; j < w.industries.slot_count(); ++j) {
                 if (j == i || !w.industries.alive_at(j)) continue;
                 const Industry& b = w.industries.at(j);
@@ -166,6 +168,7 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
                 if (d < 30) continue;
                 pairs.push_back({w.industries.id_at(i), w.industries.id_at(j), cg, d});
             }
+        }
     }
     // Primary producers first (a mine or a farm makes its cargo from the start; a mill only from what it is
     // brought), then the shorter leg.

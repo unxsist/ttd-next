@@ -998,7 +998,7 @@ def main():
             lo, hi = shapes.bounds(objs)
             size = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
             for shot in a.get("shots", "far,near").split(","):
-                sh = (max(150.0, size * 3.5), 135.0, 2.0, 40.0) if shot == "far" else (max(45.0, size * 1.5), 85.0, 2.8, 30.0)
+                sh = (max(150.0, size * 4.5), 135.0, 2.0, 40.0) if shot == "far" else (max(50.0, size * 2.4), 85.0, 2.8, 30.0)
                 tgt = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z * 0.4))
                 wb.gamecam(objs, wb.out(f"{bid}_{shot}.jpg"), shot=sh, target=tgt, samples=int(a.get("samples", 48)), ground=False)
             shapes.remove(g)

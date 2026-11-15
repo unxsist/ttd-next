@@ -1,0 +1,53 @@
+# Night 3, the build bar by mode: Marlvale 1905, the bar in each mode (Y U I O), a tool that comes later, the next
+# thing to do, a track drag with the price at the pointer, and the keys moved (land 9, remove 0).
+#   tools/ui/ue_run.sh build1 tools/ui/ue_scripts/build1.txt --res 1920x1080 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+expect screen newgame
+xmouse ui:card_marlvale
+xclick
+wait 10
+xkey Enter
+waitfor ingame
+wait 200
+expect startscreen off
+jshot b00_rail_bar_and_next_step
+xkey U
+wait 20
+jshot b01_road_mode
+xmouse ui:tool:road.stop
+wait 40
+jshot b02_road_tool_tooltip
+xkey I
+wait 20
+jshot b03_water_mode
+xkey O
+wait 20
+jshot b04_air_mode
+xkey Y
+wait 20
+xkey One
+expect tool track
+cam set 1000 1000 20 50 700
+wait 60
+xdrag map:900,980 map:1160,1060 120 hold
+jshot b05_track_drag_price_at_pointer
+xkey Escape
+xrelease
+wait 20
+tool none
+xkey Nine
+expect tool land
+jshot b06_land_shared
+xkey Zero
+expect tool remove
+xkey U
+expect tool remove
+jshot b07_remove_stays_in_road_mode
+xkey Escape
+wait 10
+quit

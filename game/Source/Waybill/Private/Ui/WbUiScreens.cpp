@@ -842,11 +842,19 @@ void FWbUi::DrawSettings()
 		{
 			const FString IdStr = Def.Id.ToString();
 			FString Label = Def.Label;
-			if (IdStr.StartsWith(TEXT("tool.")))
+			// A mode's n-th tool is named per mode now.
+			if (IdStr.StartsWith(TEXT("tool.")) && IdStr.Mid(5).IsNumeric())
 			{
 				const int32 N = FCString::Atoi(*IdStr.Mid(5));
-				if (N > Model.Tools.Num()) { continue; }
-				Label = Model.Tools[N - 1].Name;
+				TArray<FString> Names;
+				static const TCHAR* const Modes[] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
+				for (const TCHAR* Mo : Modes)
+				{
+					const TArray<int32> Mine = ModeTools(Mo);
+					if (N >= 1 && Mine.IsValidIndex(N - 1) && Model.Tools.IsValidIndex(Mine[N - 1])) { Names.Add(Model.Tools[Mine[N - 1]].Name); }
+				}
+				if (Names.Num() == 0) { continue; }      // no mode has an n-th tool in this game
+				Label = FString::Join(Names, TEXT(", "));
 			}
 			if (!Group || FCString::Strcmp(Group, Def.Group) != 0)
 			{

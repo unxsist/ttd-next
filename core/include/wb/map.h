@@ -332,6 +332,9 @@ public:
     // A number that changes whenever tile chunk (cx, cy) may have been written (any non-const
     // access to one of its tiles): caches of per-chunk sums compare it (docs/core/api.md 21.5).
     u64 chunk_version(i32 cx, i32 cy) const { return tile_chunks_[static_cast<std::size_t>(cy * tcx_ + cx)]->version; }
+    // Which copy of tile chunk (cx, cy) this map holds: with chunk_version, what a cache of a chunk's
+    // contents compares (a chunk shared with an older copy of the map is the same object).
+    const void* chunk_id(i32 cx, i32 cy) const { return tile_chunks_[static_cast<std::size_t>(cy * tcx_ + cx)].get(); }
 
     TileSlope slope(i32 x, i32 y) const;
     bool tile_flat(i32 x, i32 y) const { return slope(x, y).kind == SlopeKind::Flat; }

@@ -16,6 +16,7 @@
 
 #include "CoreMinimal.h"
 #include <memory>
+#include "WbLifeRender.h"
 
 class AActor;
 class AWbTerrain;
@@ -43,6 +44,7 @@ struct FWbShipView
 	uint8 Water = 0;                     // 0 river or canal, 1 sea (rolls more, wake lasts longer)
 	bool bLoaded = true;                 // its cargo part (sheeted hold, containers) is drawn
 	bool bBerthed = false;               // alongside a quay: the cranes there work
+	double TowSide = 1.0;                // the towpath's side of a horse-drawn boat: +1 left of its way, -1 right
 	bool bVisible = true;
 	FLinearColor Livery = FLinearColor(0.08f, 0.10f, 0.14f, -1.0f);   // alpha below 0: the art's own paint_default
 };
@@ -214,6 +216,14 @@ private:
 	TArray<double> JibAngle;
 	double CraneClock = 0.0;
 	void DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds, double Dt);
+	// Crew: a helmsman at each ship's helm; a horse-drawn boat's horse on the towpath with a boy beside it, roped to its
+	// towline anchor (the ambient life's figures, drawn by a renderer of our own)
+	FWbLifeRender Life;
+	struct FCrew { int32 Helm = -1, Horse = -1, Boy = -1; FWbLifeAnim HelmAnim, HorseAnim, BoyAnim; double Seen = 0.0; };
+	TMap<uint32, FCrew> Crews;
+	int32 HelmKind = -1, HorseKind = -1, BoyKind = -1;
+	TWeakObjectPtr<UInstancedStaticMeshComponent> Ropes;
+	void DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, double GameSeconds, double Dt);
 	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
 	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
 	void DrawLamps();

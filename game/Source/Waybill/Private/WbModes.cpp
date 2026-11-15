@@ -1062,6 +1062,7 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	Air.Lamps = &Lamps;
 	Air.Steam = Steam;
 	Parts.Init(Owner, TEXT("station parts, depots, airports and piles"));
+	Life.Init(Owner);
 	Apron.Init(Owner, TEXT("the stands' ground equipment"));
 	Canals.Init(Owner, TEXT("canals and locks"));
 	bInit = true;
@@ -1090,6 +1091,7 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	}
 	Ships.Update(AllShips, GameSeconds, CameraMap);
 	DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
+	DrawCrew(AllShips, Terrain, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	CraneClock = GameSeconds;
 	if (!FollowWhat.IsEmpty())
 	{
@@ -1225,6 +1227,13 @@ namespace
 		S.Livery = Livery(int32(V.owner));
 		if constexpr (requires { V.load > 0u; }) { S.bLoaded = V.load > 0u; }   // the cargo part only when it carries some
 		if constexpr (requires { V.state; }) { S.bBerthed = uint8(V.state) == 8; }   // ShipState::Berthed
+		// the towpath: on a canal the side its tile says (water_work_edge); on a river the left bank
+		if (TX >= 0 && TY >= 0 && TX < int32(M.width()) && TY < int32(M.height()) && wb::water_work(M.tile(TX, TY)) == wb::kWorkCanal)
+		{
+			static const FVector2D EdgeDir[4] = { FVector2D(0, -1), FVector2D(1, 0), FVector2D(0, 1), FVector2D(-1, 0) };
+			const FVector2D Left(-S.Dir.Y, S.Dir.X);
+			S.TowSide = FVector2D::DotProduct(EdgeDir[int32(wb::water_work_edge(M.tile(TX, TY))) & 3], Left) >= 0.0 ? 1.0 : -1.0;
+		}
 			Out.Add(S);
 	}
 
@@ -1858,5 +1867,96 @@ void FWbModes::DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds
 		if (!C) { continue; }
 		if (C->GetInstanceCount() != P.Value.Num()) { C->ClearInstances(); C->AddInstances(P.Value, false, true); }
 		else { C->BatchUpdateInstancesTransforms(0, P.Value, true, true, false); }
+	}
+}
+
+void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, double GameSeconds, double Dt)
+{
+	if (HelmKind < 0) { HelmKind = Life.KindOf(TEXT("person_man_a")); HorseKind = Life.KindOf(TEXT("animal_horse_a")); BoyKind = Life.KindOf(TEXT("person_child_a")); }
+	if (HelmKind < 0 && HorseKind < 0) { return; }
+	const FVector Origin = WbRail::Origin();
+	TArray<FTransform> RopeXf;
+	const auto Figure = [&](int32 Kind, int32& Slot, FWbLifeAnim& Anim, uint32 Seed, const FVector& At, double BearingDeg, bool bWalk, double Move)
+	{
+		if (Kind < 0) { return; }
+		if (Slot < 0) { Slot = Life.Add(Kind, Seed); }
+		const FWbLifeKind& K = Life.Kind(Kind);
+		const int32 Clip = K.Resolve(bWalk ? EWbClip::Walk : EWbClip::Idle);
+		if (Clip >= 0 && Anim.Clip != Clip) { Anim.Play(Clip, -1.0); }
+		const FWbLifeClip* C = K.Clips.IsValidIndex(Anim.Clip) ? &K.Clips[Anim.Clip] : nullptr;
+		const double Frames = (bWalk && C && C->StrideM > 0.0f) ? Move / C->StrideM * C->Frames : Dt * K.Fps;
+		Anim.Advance(Frames, Dt * K.Fps, Dt);
+		const FTransform Xf(FRotator(0.0, FWbAssets::YawForBearing(BearingDeg), 0.0), WbRail::ToUE(At - Origin));
+		if (K.bVat) { Life.Set(Kind, Slot, Xf, Anim); } else { Life.SetTransform(Kind, Slot, Xf); }
+	};
+	for (TPair<uint32, FCrew>& C : Crews) { C.Value.Seen = -1.0; }
+	for (const FWbShipView& S : InShips)
+	{
+		if (!S.bVisible) { continue; }
+		const FWbAssetInfo* Info = S.Asset.IsNone() ? nullptr : FWbAssets::Get().Find(S.Asset);
+		if (!Info) { continue; }
+		FCrew& Cr = Crews.FindOrAdd(S.Id);
+		Cr.Seen = GameSeconds;
+		const FVector2D D = S.Speed >= 0.0 ? S.Dir : -S.Dir;
+		const double Bearing = FMath::RadiansToDegrees(FMath::Atan2(S.Dir.X, S.Dir.Y));
+		const FWbRailFrame Hull = FWbRailFrame::Facing(FVector(S.Pos.X, S.Pos.Y, S.WaterZ) - Origin, FVector(S.Dir.X, S.Dir.Y, 0.0), FVector::UpVector);
+		// the helmsman at the helm, facing ahead
+		if (const FVector* Helm = Info->Anchors.Find(FName(TEXT("helm"))))
+		{
+			Figure(HelmKind, Cr.Helm, Cr.HelmAnim, S.Id * 31u + 7u, Hull.Point(*Helm) + Origin, Bearing, false, 0.0);
+		}
+		// the horse on the towpath ahead, the boy beside it, the line from the boat's towing post to its collar
+		if (const FVector* Tow = Info->Anchors.Find(FName(TEXT("towline"))); Tow && HorseKind >= 0)
+		{
+			const FVector Post = Hull.Point(*Tow) + Origin;
+			const FVector2D Side(-D.Y * S.TowSide, D.X * S.TowSide);
+			const FVector2D H2 = FVector2D(Post.X, Post.Y) + D * 22.0 + Side * 5.0;
+			const double HZ = Terrain ? Terrain->HeightAt(H2.X, H2.Y) : S.WaterZ + 1.0;
+			const double Move = FMath::Abs(S.Speed) * Dt;
+			const bool bWalk = FMath::Abs(S.Speed) > 0.15;
+			const double HB = FMath::RadiansToDegrees(FMath::Atan2(D.X, D.Y));
+			Figure(HorseKind, Cr.Horse, Cr.HorseAnim, S.Id * 17u + 3u, FVector(H2.X, H2.Y, HZ), HB, bWalk, Move);
+			const FVector2D B2 = H2 - D * 1.2 + Side * 1.1;
+			Figure(BoyKind, Cr.Boy, Cr.BoyAnim, S.Id * 13u + 5u, FVector(B2.X, B2.Y, Terrain ? Terrain->HeightAt(B2.X, B2.Y) : HZ), HB, bWalk, Move);
+			// the line: a taut rope, a little sag ignored
+			const FVector Collar(H2.X - D.X * 0.6, H2.Y - D.Y * 0.6, HZ + 1.25);
+			const FVector A = WbRail::ToUE(Post - Origin), B = WbRail::ToUE(Collar - Origin);
+			const FVector Mid = (A + B) * 0.5, Dir = (B - A);
+			const double Len = Dir.Size();
+			if (Len > 1.0) { RopeXf.Add(FTransform(FRotationMatrix::MakeFromZ(Dir / Len).ToQuat(), Mid, FVector(0.0004, 0.0004, Len / 100.0))); }
+		}
+	}
+	for (auto It = Crews.CreateIterator(); It; ++It)
+	{
+		if (It.Value().Seen >= 0.0) { continue; }
+		if (It.Value().Helm >= 0) { Life.Hide(HelmKind, It.Value().Helm); }
+		if (It.Value().Horse >= 0) { Life.Hide(HorseKind, It.Value().Horse); }
+		if (It.Value().Boy >= 0) { Life.Hide(BoyKind, It.Value().Boy); }
+		It.RemoveCurrent();
+	}
+	Life.Push(false);
+	// the ropes: thin dark cylinders (the engine's 1 m cylinder, scaled)
+	if (RopeXf.Num() && !Ropes.IsValid())
+	{
+		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(Owner);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(true);
+		static UMaterialInterface* Marker = LoadMaterial(TEXT("/Game/Generated/Materials/M_Marker.M_Marker"));
+		if (Marker)
+		{
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Marker, Owner);
+			Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.16f, 0.14f, 0.11f));   // tarred hemp
+			C->SetMaterial(0, Mid);
+		}
+		C->SetupAttachment(Owner->GetRootComponent());
+		C->RegisterComponent();
+		Ropes = C;
+	}
+	if (UInstancedStaticMeshComponent* C = Ropes.Get())
+	{
+		if (C->GetInstanceCount() != RopeXf.Num()) { C->ClearInstances(); if (RopeXf.Num()) { C->AddInstances(RopeXf, false, true); } }
+		else if (RopeXf.Num()) { C->BatchUpdateInstancesTransforms(0, RopeXf, true, true, false); }
 	}
 }

@@ -1,0 +1,205 @@
+{
+ "id": "flats_2020_colour_b",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.25,
+   -7.45,
+   -0.12
+  ],
+  "max": [
+   11.25,
+   7.035,
+   26.4026
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "shrub_01": [
+   -7.276,
+   -6.67,
+   7.37
+  ],
+  "shrub_02": [
+   8.196,
+   -6.67,
+   7.37
+  ],
+  "shrub_03": [
+   -7.947,
+   -6.67,
+   13.37
+  ],
+  "shrub_04": [
+   8.945,
+   -6.67,
+   13.37
+  ],
+  "shrub_05": [
+   -7.375,
+   -6.67,
+   19.37
+  ],
+  "shrub_06": [
+   8.121,
+   -6.67,
+   19.37
+  ],
+  "shrub_07": [
+   10.47,
+   -4.325,
+   7.37
+  ],
+  "shrub_08": [
+   10.47,
+   4.341,
+   7.37
+  ],
+  "shrub_09": [
+   10.47,
+   -3.611,
+   13.37
+  ],
+  "shrub_10": [
+   10.47,
+   5.309,
+   13.37
+  ],
+  "shrub_11": [
+   10.47,
+   -3.586,
+   19.37
+  ],
+  "shrub_12": [
+   10.47,
+   4.72,
+   19.37
+  ],
+  "shrub_13": [
+   8.251,
+   6.67,
+   7.37
+  ],
+  "shrub_14": [
+   -8.594,
+   6.67,
+   7.37
+  ],
+  "shrub_15": [
+   7.948,
+   6.67,
+   13.37
+  ],
+  "shrub_16": [
+   -8.233,
+   6.67,
+   13.37
+  ],
+  "shrub_17": [
+   7.872,
+   6.67,
+   19.37
+  ],
+  "shrub_18": [
+   -8.646,
+   6.67,
+   19.37
+  ],
+  "shrub_19": [
+   -10.47,
+   3.316,
+   7.37
+  ],
+  "shrub_20": [
+   -10.47,
+   -4.768,
+   7.37
+  ],
+  "shrub_21": [
+   -10.47,
+   3.58,
+   13.37
+  ],
+  "shrub_22": [
+   -10.47,
+   -4.411,
+   13.37
+  ],
+  "shrub_23": [
+   -10.47,
+   3.568,
+   19.37
+  ],
+  "shrub_24": [
+   -10.47,
+   -4.385,
+   19.37
+  ],
+  "door": [
+   0.0,
+   -7.5,
+   0.15
+  ]
+ },
+ "tris": 14852,
+ "materials": [
+  "m_alu",
+  "m_stone_concrete_white",
+  "m_timber_new",
+  "glass_window",
+  "nosnow_interior",
+  "emit_room",
+  "m_timber_clad",
+  "m_planting",
+  "m_zinc",
+  "m_matte",
+  "m_stone_concrete",
+  "nosnow_under",
+  "m_paving_gravel",
+  "m_paving",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 20,
+ "bytes": 36711884,
+ "problems": [],
+ "notes": "",
+ "wmask": {
+  "file": "flats_2020_colour_b_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 8.4,
+  "coverage": 0.663,
+  "area_m2": 9961.43,
+  "borrowed_faces": 5918,
+  "seconds": 18.7,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.283,
+   0.004,
+   0.052,
+   0.13
+  ]
+ },
+ "made_by": "art/blender/town",
+ "suggested_age": 0.35,
+ "paint": {
+  "era": 3
+ }
+}

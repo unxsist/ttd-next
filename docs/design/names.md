@@ -30,3 +30,26 @@ Arterial (close to "Arteria", a traffic city builder announced for 2026), Steaml
 **Viaduct**, with Marlvale as the close second. Viaduct says "transport" and "built to last" in one word, works
 unchanged in Dutch, and its mark is a picture a player has seen in the game. Marlvale has the better mark and the more
 ownable name, but says less about what the game is until you have played it.
+
+## Round two: titles with presence (2026-11-16)
+
+The plan: the first logos read as software-company marks. Round two gives the five best names two bolder title
+treatments each, custom lettering, a mark with an idea in it, a restrained metallic or enamel finish, shown over a dark
+photo-like menu ground with the small icon in the corner: the working notes, sources
+`art/2d/pass5/names/r2_*/`. Ordered best first on the sheet; my read:
+
+1. **Viaduct B**: bronze capitals under three rising arches with a small lamp on the last: elegant, an idea you can
+   read at a glance, the arches still work as an icon. My favourite of the twenty.
+2. **Ferrovale A**: rails running into a green vale between two hills, steel capitals: the strongest picture; the chrome
+   bevel is a little heavy and would want toning down for the final.
+3. **Marlvale B**: gold script with a vale-and-sunrise roundel: warm and crafted, but leans toward a label (wine, golf).
+4. **Ferrovale B**: a three-lamp signal with a rising sun as the top lamp, refined serif with a rail F: clever, quieter.
+5. Viaduct A: deep teal capitals with rails through the arch, but the V reads as a W ("WIADUCT"): would need redrawing.
+6. Marlvale A: the junction M is a good idea; the orange bevel looks like a mobile game.
+7. Permanent Way A: interlocked PW of rails; a little busy.
+8. Permanent Way B: track that becomes a horizon is a fine idea; the gradient lettering is loud.
+9. Waymark B: glowing obelisk post; reads as a monument more than a route.
+10. Waymark A: three lines into one arrow; the clearest diagram, the least charm.
+
+All of these are concept art for the direction: the final logo should be redrawn as clean vector artwork from the chosen
+one (lettering spaced by hand, the bevel reduced), which GPT image cannot do exactly.

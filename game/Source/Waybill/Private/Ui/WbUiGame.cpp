@@ -340,6 +340,7 @@ uint32 UWbUiSubsystem::PickAt(const FVector2f& RefPx, bool* bOutLabel, FVector* 
 
 void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 {
+	const double BuildStart = FPlatformTime::Seconds();
 	const wb::MapSnapshot& Ms = *S.map;
 	const wb::Map& Map = Ms.map;
 	WS->BuiltFor = S.map.get();
@@ -359,13 +360,19 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		const wb::MapObject& O = Map.objects.at(I);
 		if (O.type >= Content.objects.size()) { continue; }
 		const wb::ObjectType& Type = Content.objects[O.type];
+		// Night 3 (big maps: hundreds of thousands of objects): only buildings are places, and only buildings and what
+		// stands 10 m or more can hide a train from a live view; everything else (trees, hedges) is passed over before
+		// its ground is asked for.
+		const bool bBuilding = Type.category == wb::ObjCategory::Building;
+		const bool bOccludes = (bBuilding ? Type.height_m >= 3 : Type.height_m >= 10) && (Type.flags & wb::kObjEdge) == 0;
+		if (!bBuilding && !bOccludes) { continue; }
 		const FVector2D Pos(O.x_mm / 1000.0, O.y_mm / 1000.0);
 		const bool bTurned = (O.rot & 1) != 0;
 		const bool bFoot = Type.fp_w > 0 && Type.fp_h > 0;
 		const double HalfX = bFoot ? (bTurned ? Type.fp_h : Type.fp_w) * 4.0 : FMath::Max(Type.radius_dm / 10.0, 1.0);
 		const double HalfY = bFoot ? (bTurned ? Type.fp_w : Type.fp_h) * 4.0 : FMath::Max(Type.radius_dm / 10.0, 1.0);
 		const double Z = Ground(Pos.X, Pos.Y);
-		if (Type.height_m >= 3 && (Type.flags & wb::kObjEdge) == 0)
+		if (bOccludes)
 		{
 			// Anything this tall can stand between a live view's camera and its train.
 			FWbUiOccluder Occ;
@@ -687,7 +694,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		}
 		WS->MiniTexture.Reset(Tex);
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: interface: %d places on the map (%d stations, %d village buildings), %d pick boxes, %d occluders"), WS->Places.Num(), M.Stations.Num(), Village.Num(), WS->StaticBoxes.Num(), WS->Occluders.Num());
+	UE_LOG(LogWb, Display, TEXT("LogWb: interface: %d places on the map (%d stations, %d village buildings), %d pick boxes, %d occluders, built in %.1f ms"), WS->Places.Num(), M.Stations.Num(), Village.Num(), WS->StaticBoxes.Num(), WS->Occluders.Num(), (FPlatformTime::Seconds() - BuildStart) * 1000.0);
 }
 
 // ------------------------------------------------------------------------------------------------ the model from the simulation
@@ -1018,7 +1025,10 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 	}
 	// ---- night 3: demand between places (docs/core/api.md 19.3), for the overlay and the town window, every 2 s ----
-	if (!S.flows.empty() && Content && FPlatformTime::Seconds() - FlowsReadAt > 2.0)
+	// Only while something shows them (the overlay, a town's window): on a region there are thousands, each with its sentence.
+	bool bFlowsWanted = Ui->bDemand;
+	for (const FWbWindow& Win : Ui->Windows) { bFlowsWanted |= Win.Kind == TEXT("town") && !Win.bClosing; }
+	if (bFlowsWanted && !S.flows.empty() && Content && FPlatformTime::Seconds() - FlowsReadAt > 2.0)
 	{
 		FlowsReadAt = FPlatformTime::Seconds();
 		auto Key = [](wb::PlaceRef P) { return P.kind == wb::PlaceKind::Industry ? FString::Printf(TEXT("i%u"), P.id) : FString::Printf(TEXT("w%u"), P.id); };
@@ -1793,7 +1803,10 @@ void UWbUiSubsystem::UpdateWorld()
 	// alone (a town's new house: in a decades game every few moments) at most every five seconds.
 	if (S->map.get() != WS->BuiltFor)
 	{
-		const bool bNow = WS->BuiltFor == nullptr || S->map->track_revision != WS->BuiltTrackRev || S->map->meta_revision != WS->BuiltMetaRev || FPlatformTime::Seconds() - WS->BuiltAt > 5.0;
+		// Night 3: on a big map a rebuild is a frame's worth of work, so the towns' growth (the land's revision) waits
+		// longer there: 5 s on a county, 20 s on a region; track and names (a station, a depot) still at once.
+		const double LandEvery = S->map->map.width() > 1024 ? 20.0 : S->map->map.width() > 300 ? 10.0 : 5.0;
+		const bool bNow = WS->BuiltFor == nullptr || S->map->track_revision != WS->BuiltTrackRev || S->map->meta_revision != WS->BuiltMetaRev || FPlatformTime::Seconds() - WS->BuiltAt > LandEvery;
 		if (bNow) { BuildPlaces(*S); }
 	}
 	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace && Frame > 8)      // after the camera's own start-up, which sets its default view

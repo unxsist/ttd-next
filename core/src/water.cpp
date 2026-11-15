@@ -54,9 +54,6 @@ u8 water_class(const Map& m, i32 x, i32 y) {
     return d >= 3 ? kWaterSea : (d >= 2 ? kWaterRiver : (d >= 1 ? kWaterCanal : kWaterNone));
 }
 
-// Until ships sail (ships.cpp): no tile has one.
-bool ship_on_tile(const World& /*w*/, i32 /*x*/, i32 /*y*/) { return false; }
-
 // ---- Locks ----------------------------------------------------------------------------------
 
 i32 lock_index_at(const World& w, i32 x, i32 y) {
@@ -462,7 +459,15 @@ bool water_handles(CmdType t) {
     case CmdType::BuildCanal:
     case CmdType::RemoveCanal:
     case CmdType::BuildLock:
-    case CmdType::RemoveLock: return true;
+    case CmdType::RemoveLock:
+    case CmdType::BuildQuay:
+    case CmdType::RemoveQuay:
+    case CmdType::BuildShipyard:
+    case CmdType::RemoveShipyard:
+    case CmdType::BuyShip:
+    case CmdType::SellShip:
+    case CmdType::ShipSetLine:
+    case CmdType::ShipToDepot: return true;
     default: break;
     }
     return false;
@@ -484,7 +489,7 @@ Plan water_command(World& w, const Command& c, bool exec) {
         clear = true;
         break;
     case CmdType::RemoveLock: plan_remove_lock(w, c, plan, tiles); break;
-    default: problem(plan, Err::UnknownCommand, -1, -1, -1, 0, 0); return plan;
+    default: return ship_command(w, c, exec);
     }
     build_impl::finish_money(w, c, plan);
     if (exec && plan.ok() && !tiles.empty()) {
@@ -598,11 +603,142 @@ namespace wb {
 
 // ---- Saving (the optional block 'WATR' at the end of the state: docs/core/api.md 20.1) ----------
 
+namespace {
+
+void ship_save(Writer& wr, const Ship& s) {
+    wr.put_u8(s.owner);
+    wr.put_u32(s.line);
+    wr.put_u32(static_cast<u32>(s.vehicles.size()));
+    for (const u16 v : s.vehicles) wr.put_u16(v);
+    wr.put_u32(static_cast<u32>(s.cargo.size()));
+    for (const CargoLoad& c : s.cargo) {
+        wr.put_u8(c.vehicle);
+        wr.put_u8(c.cargo);
+        wr.put_u16(c.amount);
+        wr.put_u32(c.origin_station);
+        wr.put_u32(c.origin_tile);
+        wr.put_u32(c.loaded_tick);
+    }
+    wr.put_u32(s.last_station);
+    wr.put_u32(s.depot);
+    wr.put_u8(static_cast<u8>(s.reason));
+    wr.put_bool(s.loaded_last_step);
+    wr.put_i32(s.built_year);
+    wr.put_u32(s.built_q16);
+    wr.put_bool(s.ever_left);
+    wr.put_i64(s.price_paid);
+    wr.put_u32(s.built_tick);
+    wr.put_i64(s.month.income);
+    wr.put_i64(s.month.cost);
+    wr.put_i64(s.last_month.income);
+    wr.put_i64(s.last_month.cost);
+    wr.put_i64(s.income_total);
+    wr.put_u8(static_cast<u8>(s.state));
+    wr.put_u32(static_cast<u32>(s.route.size()));
+    for (const ShipPoint& p : s.route) {
+        wr.put_i32(p.x);
+        wr.put_i32(p.y);
+        wr.put_u8(p.kind);
+        wr.put_u32(p.lock);
+    }
+    wr.put_u32(s.seg);
+    wr.put_i32(s.seg_off);
+    wr.put_u32(s.frac_q);
+    wr.put_i32(s.speed_q);
+    wr.put_i32(s.last_move_q);
+    wr.put_i64(s.odometer_mm);
+    wr.put_u16(s.next_stop);
+    wr.put_u32(s.quay_station);
+    wr.put_u8(s.quay_part);
+    wr.put_u16(s.heading);
+    wr.put_u16(s.turn_from);
+    wr.put_i32(s.turn_by);
+    wr.put_u32(s.turn_left);
+    wr.put_u32(s.turn_total);
+    wr.put_u8(static_cast<u8>(s.after_turn));
+    wr.put_u32(s.stood);
+    wr.put_u32(s.retry_in);
+    wr.put_u32(s.depot_target);
+    wr.put_bool(s.hold);
+    wr.put_u32(s.lock_wait);
+    wr.put_i32(s.z_mm);
+    wr.put_i32(s.z_prev_mm);
+}
+
+bool ship_load(Reader& r, Ship& s, const std::vector<u16>& vehicle_map) {
+    bool bad = false;
+    s.owner = r.get_u8();
+    s.line = r.get_u32();
+    s.vehicles.resize(r.get_count(2));
+    for (u16& v : s.vehicles) {
+        v = r.get_u16();
+        if (v >= vehicle_map.size()) bad = true;
+        else v = vehicle_map[v];
+    }
+    s.cargo.resize(r.get_count(16));
+    for (CargoLoad& c : s.cargo) {
+        c.vehicle = r.get_u8();
+        c.cargo = r.get_u8();
+        c.amount = r.get_u16();
+        c.origin_station = r.get_u32();
+        c.origin_tile = r.get_u32();
+        c.loaded_tick = r.get_u32();
+    }
+    s.last_station = r.get_u32();
+    s.depot = r.get_u32();
+    s.reason = static_cast<WaitReason>(r.get_u8());
+    s.loaded_last_step = r.get_bool();
+    s.built_year = r.get_i32();
+    s.built_q16 = r.get_u32();
+    s.ever_left = r.get_bool();
+    s.price_paid = r.get_i64();
+    s.built_tick = r.get_u32();
+    s.month.income = r.get_i64();
+    s.month.cost = r.get_i64();
+    s.last_month.income = r.get_i64();
+    s.last_month.cost = r.get_i64();
+    s.income_total = r.get_i64();
+    s.state = static_cast<ShipState>(r.get_u8());
+    s.route.resize(r.get_count(13));
+    for (ShipPoint& p : s.route) {
+        p.x = r.get_i32();
+        p.y = r.get_i32();
+        p.kind = r.get_u8();
+        p.lock = r.get_u32();
+    }
+    s.seg = r.get_u32();
+    s.seg_off = r.get_i32();
+    s.frac_q = r.get_u32();
+    s.speed_q = r.get_i32();
+    s.last_move_q = r.get_i32();
+    s.odometer_mm = r.get_i64();
+    s.next_stop = r.get_u16();
+    s.quay_station = r.get_u32();
+    s.quay_part = r.get_u8();
+    s.heading = r.get_u16();
+    s.turn_from = r.get_u16();
+    s.turn_by = r.get_i32();
+    s.turn_left = r.get_u32();
+    s.turn_total = r.get_u32();
+    s.after_turn = static_cast<ShipState>(r.get_u8());
+    s.stood = r.get_u32();
+    s.retry_in = r.get_u32();
+    s.depot_target = r.get_u32();
+    s.hold = r.get_bool();
+    s.lock_wait = r.get_u32();
+    s.z_mm = r.get_i32();
+    s.z_prev_mm = r.get_i32();
+    if (static_cast<u8>(s.state) > 11 || (!s.route.empty() && s.seg >= s.route.size())) bad = true;
+    return !bad;
+}
+
+} // namespace
+
 void water_save_block(const World& w, std::vector<u8>& out) {
     out.clear();
-    if (w.locks.empty()) return;
+    if (w.locks.empty() && w.ships.live_count() == 0) return;
     Writer wr(&out);
-    wr.put_u32(1); // the block's own version
+    wr.put_u32(2); // the block's own version
     wr.put_u32(static_cast<u32>(w.locks.size()));
     for (const Lock& l : w.locks) {
         wr.put_u32(l.id);
@@ -620,11 +756,14 @@ void water_save_block(const World& w, std::vector<u8>& out) {
         wr.put_u32(l.ship);
         wr.put_u32(l.idle_since);
     }
+    // Ships, slot by slot (their ids stay what they were).
+    w.ships.save(wr, ship_save);
 }
 
-bool water_load_block(World& w, const u8* data, std::size_t n) {
+bool water_load_block(World& w, const u8* data, std::size_t n, const std::vector<u16>& vehicle_map) {
     Reader r(data, n);
-    if (r.get_u32() != 1) return false;
+    const u32 version = r.get_u32();
+    if (version != 1 && version != 2) return false;
     w.locks.resize(r.get_count(24));
     for (Lock& l : w.locks) {
         l.id = r.get_u32();
@@ -642,6 +781,11 @@ bool water_load_block(World& w, const u8* data, std::size_t n) {
         l.ship = r.get_u32();
         l.idle_since = r.get_u32();
         if (l.up > 3 || static_cast<u8>(l.phase) > 5) return false;
+    }
+    if (version >= 2) {
+        bool bad = false;
+        w.ships.load(r, [&](Reader& rr, Ship& s) { bad = !ship_load(rr, s, vehicle_map) || bad; });
+        if (bad) return false;
     }
     return r.ok() && r.at_end();
 }

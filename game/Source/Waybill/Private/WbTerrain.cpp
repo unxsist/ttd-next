@@ -550,8 +550,13 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	Map = InMap;
 	SimBridge = Bridge;
 	MapSizeM = FMath::Max(InMap->SizeX(), InMap->SizeY());
+	// perf-cpu: each stage's time (the 32 km region's terrain took 24 s of a 44 s load)
+	double StageT = T0;
+	const auto Stage = [&StageT](const TCHAR* Name) { const double Now = FPlatformTime::Seconds(); UE_LOG(LogWb, Display, TEXT("LogWb: terrain: build stage %s %.0f ms"), Name, (Now - StageT) * 1000.0); StageT = Now; WbLoad::Pump(); };
 	Land.Build(InMap, MoveTemp(CoreHeight));
+	Stage(TEXT("land"));
 	BuildGround();
+	Stage(TEXT("ground"));
 	AWbCameraPawn::GroundHeight = [this](double X, double Y) { return Land.Height(X, Y); };
 
 	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Terrain.M_Terrain"));
@@ -567,6 +572,7 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	KindCell = FMath::Max(Map->SizeX(), Map->SizeY()) > FWbTune::Get().F(TEXT("terrain.kind_2m_max_m"), 8192.0f) ? 4.0 : 2.0;
 	KindN = FMath::RoundToInt32(KindSize / KindCell);
 	BuildKindMap();
+	Stage(TEXT("kind map"));
 	TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
 	TerrainMaterial->SetVectorParameterValue(TEXT("KindRect"),
 		FLinearColor(float(KindMin * Wb::CmPerM), float(-(KindMin + KindSize) * Wb::CmPerM), float(1.0 / (KindSize * Wb::CmPerM)), float(KindN)));
@@ -583,11 +589,13 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	EyeNow(Eye);
 	SelectLod(Eye);
 	StreamChunks(1e9, 1 << 30);
+	Stage(TEXT("first chunks"));
 	int32 Triangles = 0;
 	for (const TPair<uint64, FChunk>& P : Live) { Triangles += P.Value.Cells * P.Value.Cells * 2; }
 	const int32 NumChunks = Live.Num();
 	FirstViewClock = 0.0;
 	BuildWater();
+	Stage(TEXT("water"));
 	UE_LOG(LogWb, Display, TEXT("LogWb: terrain built: %d chunks round (%.0f, %.0f, %.0f m), %d triangles, quadtree %d levels, cells %.0f px in view and %.0f px out of it, %.0f ms"), NumChunks, Eye.X, Eye.Y, Eye.Z, Triangles, RootLevel + 1, CellPx, CellPxOff, (FPlatformTime::Seconds() - T0) * 1000.0);
 	// What grows on it (not on the gallery's review floor).
 	if (FCString::Strifind(FCommandLine::Get(), TEXT("-gallery")) == nullptr)

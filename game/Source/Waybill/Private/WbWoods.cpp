@@ -51,12 +51,17 @@ bool AWbWoods::Build(AWbTerrain* InTerrain)
 			C.MinZ = 1e9; C.MaxZ = -1e9;
 			for (int32 TY = CY * TilesPer; TY < FMath::Min(M.H, (CY + 1) * TilesPer); ++TY)
 			{
-				for (int32 TX = CX * TilesPer; TX < FMath::Min(M.W, (CX + 1) * TilesPer); ++TX)
+				for (int32 TX = CX * TilesPer; TX < FMath::Min(M.W, (CX + 1) * TilesPer); ++TX) { C.Trees += M.ForestType[M.TileIndex(TX, TY)] != 0 ? 1 : 0; }
+			}
+			// perf-cpu: the height range from the corners and the middle (the land's height at every forest tile was 10 s of a
+			// 32 km region's load); enough to measure the camera's distance, with a margin.
+			if (C.Trees > 0)
+			{
+				for (int32 K = 0; K < 5; ++K)
 				{
-					if (M.ForestType[M.TileIndex(TX, TY)] == 0) { continue; }
-					++C.Trees;
-					const double Z = Terrain->HeightAt(TX * 8.0 + 4.0, TY * 8.0 + 4.0);
-					C.MinZ = FMath::Min(C.MinZ, Z); C.MaxZ = FMath::Max(C.MaxZ, Z + 30.0);
+					const double X = FMath::Min((CX + (K == 4 ? 0.5 : (K & 1))) * ChunkM, M.W * 8.0 - 1.0), Y = FMath::Min((CY + (K == 4 ? 0.5 : (K >> 1))) * ChunkM, M.H * 8.0 - 1.0);
+					const double Z = Terrain->HeightAt(X, Y);
+					C.MinZ = FMath::Min(C.MinZ, Z - 15.0); C.MaxZ = FMath::Max(C.MaxZ, Z + 45.0);
 				}
 			}
 			Forest += C.Trees;

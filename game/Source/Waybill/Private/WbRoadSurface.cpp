@@ -49,7 +49,12 @@ namespace
 		const FName Family = FWbRoadKit::SurfaceName(T, Year, true);
 		FProfile P;
 		// The carriageway is two lanes wide: the lanes the traffic keeps (FWbRoadNet::LaneOffset) are centred in their halves.
+#ifdef WB_HAVE_ROAD_GEOM
+		// The core's lanes (the traffic drives them): the carriageway is two lane offsets either side (api.md 24.3).
+		P.Half = FMath::Max(2.0 * FWbRailSim::RoadLaneOffsetM(Surface, Cls, Year), 1.2);
+#else
 		P.Half = FMath::Max(2.0 * FWbRoadNet::LaneOffset(T), 1.2);
+#endif
 		if (Family == Lane) { return P; }
 		if (Family == Shared) { P.bLevelFoot = true; P.Foot = FMath::Max(4.0 - P.Half, 0.8); P.KerbH = 0.02; return P; }
 		if (bTown)
@@ -517,6 +522,35 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 		}
 	};
 	for (const FLine& L : In.Lines) { Sides(L.S, L.Cls, L.Surface, L.bTown, L.bDeck, true); }
+	// Street lamps along the town's runs (the kit's lamp of the era), every 26 m by the distance along the road, the
+	// sides taking turns, on the footway half a metre in from the kerb; none within a few metres of a run's ends.
+	const TCHAR* LampName = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960")
+		: (Year >= 2030 && FWbAssets::Get().Find(FName(TEXT("prop_road_lamp_2040")))) ? TEXT("prop_road_lamp_2040") : TEXT("prop_road_lamp_led");
+	const FName LampId(LampName);
+	TArray<FTransform> Lamps;
+	if (FWbAssets::Get().Find(LampId))
+	{
+		const FVector Origin = WbRail::Origin();
+		for (const FLine& L : In.Lines)
+		{
+			if (!L.bTown || L.bDeck || L.S.Num() < 2) { continue; }
+			const FProfile P = ProfileOf(L.Cls, L.Surface, Year, true);
+			if (P.Kerb <= 0.0 && !P.bLevelFoot) { continue; }
+			const double D0 = L.S[0].Dist + 4.0, D1 = L.S.Last().Dist - 4.0;
+			constexpr double Every = 26.0;
+			for (double D = FMath::CeilToDouble(D0 / Every) * Every; D <= D1; D += Every)
+			{
+				const FSample Sm = SampleAt(L.S, D);
+				const double Side = (int64(FMath::RoundToDouble(D / Every)) & 1) ? 1.0 : -1.0;
+				const FVector2D Left = LeftOf(Sm.D);
+				const FVector2D XY = FVector2D(Sm.P.X, Sm.P.Y) + Left * Side * (P.Half + P.Kerb + 0.45);
+				const double Z = GroundAt(XY.X, XY.Y) + Lift + P.KerbH;
+				// Facing the road (the kit's lamp spots face the road with their -Y).
+				const FWbRailFrame F = FWbRailFrame::Facing(FVector(XY.X, XY.Y, Z) - Origin, FVector(-Left.X * Side, -Left.Y * Side, 0.0), FVector::UpVector);
+				Lamps.Add(F.ToUE());
+			}
+		}
+	}
 	// Junctions: one pad, its outline round the arms' kerbs with a rounded corner between each two.
 	for (const FJunction& J : In.Junctions)
 	{
@@ -705,6 +739,20 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 	FWbWeatherInstance Weather;
 	if (const FWbAssetInfo* Info = FWbAssets::Get().Find(FName(TEXT("road_tarmac_straight")))) { Weather = WbWeather::ForPlaced(*Info, OriginMap); }
 	WbWeather::Fill(Custom, 0.5f, 1.0f, Weather);
+	if (Lamps.Num() > 0)
+	{
+		if (UInstancedStaticMeshComponent* LC = WbRail::MakeInstances(Owner, LampId, WbWeather::NumFloats, false))
+		{
+			float LampCustom[WbWeather::NumFloats];
+			FWbWeatherInstance LW;
+			if (const FWbAssetInfo* LI = FWbAssets::Get().Find(LampId)) { LW = WbWeather::ForPlaced(*LI, OriginMap); }
+			WbWeather::Fill(LampCustom, 0.5f, 1.0f, LW);
+			LC->AddInstances(Lamps, false, true);
+			for (int32 K = 0; K < Lamps.Num(); ++K) { LC->SetCustomData(K, MakeArrayView(LampCustom, WbWeather::NumFloats), false); }
+			LC->MarkRenderStateDirty();
+			Chunk.Parts.Add(LC);
+		}
+	}
 	for (TPair<UMaterialInterface*, FBucket>& Pair : Buckets)
 	{
 		FBucket& B = Pair.Value;

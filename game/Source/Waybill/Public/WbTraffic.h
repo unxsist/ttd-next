@@ -76,6 +76,7 @@ public:
 		int32 Company = 0;
 		bool bVisible = true;
 		FName Load, LoadLong;                         // what it carries (art 13's short and full loads), none when empty
+		FName Cargo;                                  // roads-engine: the cargo's id (content), for the art's load part of that cargo
 		uint8 State = 4;                              // wb::RoadState: its brake lights and indicators follow it
 	};
 	/** A lamp of the player's vehicles this frame (brake lights, indicators), map metres: drawn by the modes (FWbModes). */
@@ -111,7 +112,10 @@ private:
 		FName PaintSlot, PaintSlot2;         // the slots tinted per vehicle (sidecar paint_slots)
 		struct FPaint { int32 From = 0, To = 9999; float Weight = 1.0f; FLinearColor A, B; bool bTwo = false; };
 		TArray<FPaint> Palette;              // the colours its kind is painted in, by years (sidecar palette)
-		struct FWheel { FName Mesh; FVector At = FVector::ZeroVector; double Radius = 0.4; bool bSteer = false, bLeft = false; };
+		struct FWheel { FName Mesh; FVector At = FVector::ZeroVector; double Radius = 0.4; bool bSteer = false, bLeft = false; TArray<FName> Cargoes; };
+		/** roads-engine: signwriting (art-road: kind "livery"): at most one per group per vehicle, picked by its seed. */
+		struct FSign { FName Mesh; FVector At = FVector::ZeroVector; FName Group; float Weight = 1.0f; bool bOptional = false; };
+		TArray<FSign> Signs;
 		TArray<FWheel> Wheels;
 		TArray<FWheel> Cargo;             // modes (engine C): the load as parts of kind cargo (sidecar), shown when it carries something
 		double Wheelbase = 2.5;
@@ -125,6 +129,44 @@ private:
 		/** Its colour pair in a year, picked by a number of the vehicle's own. */
 		const FPaint* PaintFor(int32 InYear, uint8 Pick) const;
 	};
+	/** roads-engine: the load parts to show for a cargo (a part without a list shows for any load); none: one by the seed. */
+	template <typename FPut>
+	static void PutLoad(const TArray<FKind::FWheel>& Parts, FName Cargo, uint32 Seed, FPut&& Put)
+	{
+		if (Parts.Num() == 0) { return; }
+		if (Cargo.IsNone())
+		{
+			TArray<FName, TInlineAllocator<8>> All;
+			for (const FKind::FWheel& P : Parts) { for (const FName& C : P.Cargoes) { All.AddUnique(C); } }
+			if (All.Num() > 0) { Cargo = All[int32((Seed >> 7) % uint32(All.Num()))]; }
+		}
+		for (const FKind::FWheel& P : Parts) { if (P.Cargoes.Num() == 0 || P.Cargoes.Contains(Cargo)) { Put(P); } }
+	}
+	/** roads-engine: signwriting, at most one part per group by the seed (an optional group sometimes none); the company's
+	 *  vehicles skip the side and door groups (their own fleet name comes later). */
+	template <typename FPut>
+	static void PutSigns(const FKind& Kind, uint32 Seed, bool bCompany, FPut&& Put)
+	{
+		static const FName Side(TEXT("side")), Door(TEXT("door"));
+		TArray<FName, TInlineAllocator<4>> Groups;
+		for (const FKind::FSign& S : Kind.Signs) { Groups.AddUnique(S.Group); }
+		for (int32 G = 0; G < Groups.Num(); ++G)
+		{
+			if (bCompany && (Groups[G] == Side || Groups[G] == Door)) { continue; }
+			float Total = 0.0f;
+			bool bOptional = false;
+			for (const FKind::FSign& S : Kind.Signs) { if (S.Group == Groups[G]) { Total += S.Weight; bOptional |= S.bOptional; } }
+			const uint32 H = (Seed ^ (uint32(G + 1) * 0x9E3779B9u)) * 2654435761u;
+			if (bOptional && (H >> 24) < 90u) { continue; }   // about a third go without
+			float X = float((H >> 8) & 0xFFFF) / 65536.0f * Total;
+			for (const FKind::FSign& S : Kind.Signs)
+			{
+				if (S.Group != Groups[G]) { continue; }
+				X -= S.Weight;
+				if (X <= 0.0f) { Put(S); break; }
+			}
+		}
+	}
 	/** roads-engine: one lane step: a way through a tile, from the edge it enters by to the edge it leaves by. */
 	struct FStep
 	{
@@ -178,6 +220,8 @@ private:
 		float Stood = 0.0f;           // seconds at rest outside a kerb
 		uint32 Uid = 0;               // its own number (instances keep their weathering by it)
 		TArray<TPair<int32, int32>, TInlineAllocator<8>> Slots;   // parked: its instances in the parked batches (batch, slot)
+		float Weather[16] = {};       // its weathering (custom data), worked out once
+		bool bWeather = false;
 		bool IsParked() const { return State == ECar::Parked; }
 	};
 	// A town, or (bCountry) a kilometre square of country road outside every town: its through traffic.
@@ -290,6 +334,7 @@ private:
 	// The art: a component per mesh and paint (a body's paint slot tinted), wheels per mesh.
 	TArray<FDrawn> Batches;                   // roads-engine: the art's batches (a component per mesh and paint), by index
 	TMap<FString, int32> BatchIndex;
+	TMap<uint64, int32> BatchFast;
 	void ShowParked(FCar& Car, const AWbTerrain* Terrain);
 	void HideParked(FCar& Car);
 	void FlushBatches();

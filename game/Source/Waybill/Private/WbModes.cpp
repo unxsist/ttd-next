@@ -1310,6 +1310,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			if (V.load > 0 && V.type < C.vehicles.size() && C.vehicles[V.type].cargo >= 0 && size_t(C.vehicles[V.type].cargo) < C.cargo.size())
 			{
 				F.Load = ShortLoadFor(C.cargo[size_t(C.vehicles[V.type].cargo)].id);
+				F.Cargo = FName(UTF8_TO_TCHAR(C.cargo[size_t(C.vehicles[V.type].cargo)].id.c_str()));   // roads-engine: the art's load part of that cargo
 				const FString Short = F.Load.ToString();
 				F.LoadLong = Short.EndsWith(TEXT("_short_a")) ? FName(*Short.Replace(TEXT("_short_a"), TEXT("_a"))) : NAME_None;
 			}

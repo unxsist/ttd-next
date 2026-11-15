@@ -351,7 +351,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		: (Year >= 2030 && Assets.Find(FName(TEXT("prop_road_lamp_2040")))) ? TEXT("prop_road_lamp_2040") : TEXT("prop_road_lamp_led");   // rail (the decades): the 2040 lamp
 	const FName LampId(Lamp);
 	const FWbAssetInfo* LampInfo = Assets.Find(LampId);
-	static const FName Straight(TEXT("straight")), LaneFamily(TEXT("lane"));
+	static const FName Straight(TEXT("straight")), LaneFamily(TEXT("lane")), Curve(TEXT("curve"));
 	// What the era asks of every tile (the years its surfaces change at, its lamp, who decides the surfaces, the
 	// narrowing): when that changed since the last build, every tile is looked at again whatever the caller knows.
 	const uint32 Era = HashCombineFast(GetTypeHash(LampId), (Year < 1925 ? 1u : 0u) | (Year < 1950 ? 2u : 0u) | (Year >= 1990 ? 4u : 0u) | (Year >= 2030 ? 8u : 0u)
@@ -453,7 +453,10 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 			if (!bModulesOff) { Add(Tile.Modules, Id, Xf, WbWeather::ForPlaced(*Info, FVector(C.X, C.Y, Z))); }
 			// rail (the decades): street trees on the kit's tree spots (shared streets, boulevards): a young lime or birch.
 			const TArray<TSharedPtr<FJsonValue>>* TreeSpots = nullptr;
-			if (!T.bDeck && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("trees"), TreeSpots))
+			// roads-engine: with the surfaces drawn as geometry a two-armed bend is a diagonal chord or a rounded corner, not the
+			// kit's L: its lamp and tree spots would stand in the road (the surfaces place their own along the runs).
+			const bool bSpots = !(bModulesOff && Kind == Curve);
+			if (bSpots && !T.bDeck && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("trees"), TreeSpots))
 			{
 				for (const TSharedPtr<FJsonValue>& V : *TreeSpots)
 				{
@@ -479,7 +482,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 			}
 			// The era's lamps on every other street tile's furniture spots (not on a country lane).
 			const TArray<TSharedPtr<FJsonValue>>* Spots = nullptr;
-			if (LampInfo && !T.bDeck && Surface != LaneFamily && ((T.X + T.Y) & 1) == 0 && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("furniture"), Spots))
+			if (!bModulesOff && LampInfo && !T.bDeck && Surface != LaneFamily && ((T.X + T.Y) & 1) == 0 && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("furniture"), Spots))
 			{
 				for (const TSharedPtr<FJsonValue>& V : *Spots)
 				{

@@ -195,7 +195,25 @@ void FWbTraffic::BuildKinds()
 			for (const FLinearColor& C : Old) { FKind::FPaint P; P.A = P.B = C; Kind.Palette.Add(P); }
 		}
 		Wheels(*Info, Kind.Wheels);
-		for (const FWbAssetPart& P : Info->Parts) { if (P.Kind == TEXT("cargo")) { FKind::FWheel C; C.Mesh = P.Mesh; C.At = P.At; Kind.Cargo.Add(C); } }   // modes (engine C)
+		for (const FWbAssetPart& P : Info->Parts)
+		{
+			// modes (engine C): the load as parts; roads-engine: each for the cargoes it lists (none listed: any load)
+			if (P.Kind == TEXT("cargo"))
+			{
+				FKind::FWheel C; C.Mesh = P.Mesh; C.At = P.At;
+				const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+				if (P.Json.IsValid() && P.Json->TryGetArrayField(TEXT("cargo"), List)) { for (const TSharedPtr<FJsonValue>& V : *List) { C.Cargoes.Add(FName(*V->AsString())); } }
+				Kind.Cargo.Add(C);
+			}
+			else if (P.Kind == TEXT("livery"))
+			{
+				FKind::FSign Sg; Sg.Mesh = P.Mesh; Sg.At = P.At;
+				FString Group; double Wt = 1.0;
+				if (P.Json.IsValid()) { P.Json->TryGetStringField(TEXT("group"), Group); P.Json->TryGetNumberField(TEXT("weight"), Wt); P.Json->TryGetBoolField(TEXT("optional"), Sg.bOptional); }
+				Sg.Group = FName(*Group); Sg.Weight = float(Wt);
+				Kind.Signs.Add(Sg);
+			}
+		}
 		// The axles: the sidecar's numbers (art-road, quality pass), else the steering wheels' and the rearmost wheels' Y.
 		double NoseY = -Kind.Length * 0.5, TailY = Kind.Length * 0.5;
 		const TSharedPtr<FJsonObject>* Bounds = nullptr;
@@ -1686,10 +1704,15 @@ namespace
 int32 FWbTraffic::ArtBatch(FName Mesh, FName PaintSlot, FName PaintSlot2, uint32 PaintKey, const FLinearColor& Colour, const FLinearColor& Colour2, bool bStatic)
 {
 	const bool bPainted = !PaintSlot.IsNone() || !PaintSlot2.IsNone();
+	// Found by a number made of the mesh's name, the paint and whether it is the parked kind (called for every part of
+	// every vehicle every frame: no strings).
+	const uint64 Fast = (uint64(GetTypeHash(Mesh)) << 32) ^ (uint64(bPainted ? PaintKey + 1u : 0u) << 1) ^ (bStatic ? 1ull : 0ull);
+	if (const int32* Found = BatchFast.Find(Fast)) { return *Found; }
 	const FString Key = (bStatic ? TEXT("parked|") : TEXT("")) + (bPainted ? FString::Printf(TEXT("%s#%u"), *Mesh.ToString(), PaintKey) : Mesh.ToString());
-	if (const int32* Found = BatchIndex.Find(Key)) { return *Found; }
+	if (const int32* Found = BatchIndex.Find(Key)) { BatchFast.Add(Fast, *Found); return *Found; }
 	const int32 Index = Batches.AddDefaulted();
 	BatchIndex.Add(Key, Index);
+	BatchFast.Add(Fast, Index);
 	FDrawn& D = Batches[Index];
 	D.bStatic = bStatic;
 	if (!Owner) { return Index; }
@@ -1749,7 +1772,17 @@ void FWbTraffic::ShowParked(FCar& Car, const AWbTerrain* Terrain)
 	const double ZF = Ground(Fr), ZR = Ground(Re);
 	const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
 	const FVector Forward = FVector(Car.Dir.X, Car.Dir.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
-	const FWbRailFrame Body = FWbRailFrame::Facing(FVector(Car.Pos.X, Car.Pos.Y, Z) - Origin, Forward, FVector::UpVector);
+	// At a town street's kerb its near-side wheels stand on the raised footway: the body tilts up on that side.
+	FVector Up = FVector::UpVector;
+	double Lift = 0.0;
+	if (!Car.bCourt && Car.Kerb != INDEX_NONE && Net.Tiles().IsValidIndex(Car.Kerb / 4) && Net.Tiles()[Car.Kerb / 4].Class >= 2 && Net.Tiles()[Car.Kerb / 4].Surface >= 2)
+	{
+		const double KerbH = 0.12, Track = FMath::Max(Kind.Width - 0.25, 1.0);
+		const FVector Left(-Car.Dir.Y, Car.Dir.X, 0.0);
+		Up = (FVector::UpVector - Left * (KerbH / Track)).GetSafeNormal();
+		Lift = KerbH * 0.5;
+	}
+	const FWbRailFrame Body = FWbRailFrame::Facing(FVector(Car.Pos.X, Car.Pos.Y, Z + Lift) - Origin, Forward, Up);
 	Put(Kind.Asset, Kind.PaintSlot, Kind.PaintSlot2, Body);
 	for (const FKind::FWheel& W : Kind.Wheels)
 	{
@@ -1858,7 +1891,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	int32 DrawnCount = 0;
 	for (int32 CarIndex = 0; CarIndex < Cars.Num(); ++CarIndex)
 	{
-		const FCar& Car = Cars[CarIndex];
+		FCar& Car = Cars[CarIndex];
 		if (!Car.bActive || Car.bLimbo || Car.State == ECar::Parked || Car.Path.Num() == 0) { continue; }
 		const FKind& Kind = Kinds[Car.Kind];
 		// Between its last two steps (a car stepped every fourth step is drawn between those).
@@ -1899,9 +1932,14 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		const FKind::FPaint* Paint = Kind.PaintFor(Year, Car.Paint);
 		const uint32 PaintKey = Paint ? uint32(Paint - Kind.Palette.GetData()) : 0u;
 		const FLinearColor CA = Paint ? Paint->A : FLinearColor::White, CB = Paint ? Paint->B : FLinearColor::White;
-		float Weather[WbWeather::NumFloats];
-		const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset);
-		WbWeather::Fill(Weather, 0.5f, 1.0f, Info ? WbWeather::ForVehicle(*Info, Car.Uid * 2654435761u) : FWbWeatherInstance());
+		// Its weathering, worked out once.
+		if (!Car.bWeather)
+		{
+			const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset);
+			WbWeather::Fill(Car.Weather, 0.5f, 1.0f, Info ? WbWeather::ForVehicle(*Info, Car.Uid * 2654435761u) : FWbWeatherInstance());
+			Car.bWeather = true;
+		}
+		const float* Weather = Car.Weather;
 		uint32 PartId = Car.Uid * 64u;
 		const auto Put = [&](int32 Index, const FWbRailFrame& F)
 		{
@@ -1928,8 +1966,10 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		// modes (engine C): most working lorries are seen loaded
 		if (Kind.Cargo.Num() && ((uint32(Car.Paint) * 2654435761u + uint32(Car.Town + 7) * 40503u) >> 8) % 10u < 7u)
 		{
-			for (const FKind::FWheel& C : Kind.Cargo) { Put(ArtBatch(C.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(C.At)); }
+			PutLoad(Kind.Cargo, NAME_None, Car.Uid * 2246822519u, [&](const FKind::FWheel& C) { Put(ArtBatch(C.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(C.At)); });
 		}
+		// roads-engine: signwriting, one per group by its seed (an optional group now and then without)
+		PutSigns(Kind, Car.Uid * 2654435761u, false, [&](const FKind::FSign& Sg) { Put(ArtBatch(Sg.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(Sg.At)); });
 		FWbRailFrame Trailer;
 		const bool bTrailer = !Kind.Trailer.IsNone();
 		if (bTrailer)
@@ -2131,7 +2171,8 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 				Put(ArtBatch(Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Frame.Child(*Bed + FVector(0.0, Y, 0.0)));
 			}
 		};
-		if (!Car.Load.IsNone() && Kind.Cargo.Num()) { for (const FKind::FWheel& C : Kind.Cargo) { Put(ArtBatch(C.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(C.At)); } }
+		if (!Car.Load.IsNone() && Kind.Cargo.Num()) { PutLoad(Kind.Cargo, Car.Cargo, Car.Id * 2246822519u, [&](const FKind::FWheel& C) { Put(ArtBatch(C.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(C.At)); }); }
+		PutSigns(Kind, Car.Id * 2654435761u, true, [&](const FKind::FSign& Sg) { Put(ArtBatch(Sg.Mesh, NAME_None, NAME_None, 0, FLinearColor::White, FLinearColor::White), Body.Child(Sg.At)); });
 		else if (!Car.Load.IsNone() && Kind.Trailer.IsNone()) { PutLoad(Body, Kind.Asset, Car.Load, 1); }
 		// Brake lights while it slows or stands; the near-side indicators blinking while it stands at its stop, the off-side
 		// ones as it pulls away (keep left: the kerb is on the left).

@@ -66,12 +66,37 @@ for _k, _v in EXTRA.items():
 _village_source = mats._source
 
 
-def _source(name):
-    """The village lookup, plus this area's GPT-image textures (art/2d/industry/<name>/albedo.png)."""
+def _own_texture(name):
+    """This area's GPT-image textures: art/2d/industry/<name>/albedo.png, then night 3's art/2d/night3/<name>/
+    (albedo.png, or the one PNG in the folder)."""
     p = os.path.join(ROOT, "art", "2d", "industry", name, "albedo.png")
     if os.path.exists(p):
         return p
-    return _village_source(name)
+    d = os.path.join(ROOT, "art", "2d", "night3", name)
+    if os.path.isdir(d):
+        if os.path.exists(os.path.join(d, "albedo.png")):
+            return os.path.join(d, "albedo.png")
+        pngs = sorted(f for f in os.listdir(d) if f.endswith(".png") and not f.startswith("ref_"))
+        if pngs:
+            return os.path.join(d, pngs[0])
+    return None
+
+
+def _source(name):
+    """The village lookup, plus this area's GPT-image textures."""
+    return _own_texture(name) or _village_source(name)
+
+
+def slot(name, tex=None, **kw):
+    """Registers a material slot whose texture may not exist yet (night 3's textures land during the night): with the
+    texture when its PNG is there, else as a flat colour (kw 'flat'). kw as mats.SLOTS: tile, rough, flat, normal, mean,
+    sat, metal, emit, alpha."""
+    d = dict(kw)
+    d["tex"] = tex if (tex and _own_texture(tex)) else None
+    if d["tex"] is None:
+        r = d.get("rough", 0.8)
+        d["rough"] = r[0] if isinstance(r, tuple) else r
+    mats.SLOTS[name] = d
 
 
 mats._source = _source

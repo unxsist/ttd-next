@@ -83,12 +83,12 @@ void industry_produce(World& w, u32 slot) {
         for (const CargoAmount& out : it.produce) { // a month's output in ten steps, the remainder carried
             if (out.cargo < 0 || out.cargo >= kMaxCargo) continue;
             IndustryCargo& ic = ind.cargo[out.cargo];
-            const u32 sum = ic.rem + static_cast<u32>(out.amount);
+            const u32 sum = ic.rem + static_cast<u32>(static_cast<i64>(out.amount) * industry_era_permille(it, w.cal.year) / 1000); // (the era curve, spec 09 7.2)
             ic.rem = static_cast<u16>(sum % 10u);
             make(out.cargo, sum / 10u);
         }
     } else if (it.kind == IndustryKind::Processing) {
-        const u32 cap = ind.cap_rem + static_cast<u32>(it.capacity);
+        const u32 cap = ind.cap_rem + static_cast<u32>(static_cast<i64>(it.capacity) * industry_era_permille(it, w.cal.year) / 1000);
         u32 runs = cap / 10u;
         for (const CargoAmount& in : it.inputs)
             if (in.cargo >= 0 && in.cargo < kMaxCargo) runs = min_of(runs, ind.cargo[in.cargo].stock / static_cast<u32>(in.amount));
@@ -448,8 +448,13 @@ void station_update_acceptance(World& w, u32 slot) {
             const ObjectType& type = w.content->objects[o->type];
             if (pax >= 0 && pax < kMaxCargo) points[pax] += type.accept_passengers;
             if (mail >= 0 && mail < kMaxCargo) points[mail] += type.accept_mail;
-            if (type.accept_cargo >= 0 && type.accept_cargo < kMaxCargo) points[type.accept_cargo] += type.accept_cargo_points;
+            for (const auto& a : type.accepts)
+                if (a.first >= 0 && a.first < kMaxCargo) points[a.first] += a.second;
         }
+        // A building going up takes planks (docs/mechanics/09-industries.md 7.3).
+        if (const int planks = w.content->find_cargo("planks"); planks >= 0 && planks < kMaxCargo)
+            for (const Site& site : w.towns.at(ti).sites)
+                if (station_reaches(w.map, st, w.map.tile_index(site.x0, site.y0))) points[planks] += kSitePlanksPoints;
     }
     // An industry gives 100 points for each cargo it takes in (spec 09 4.1).
     for (u32 i = 0; i < w.industries.slot_count(); ++i) {

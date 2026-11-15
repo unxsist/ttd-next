@@ -1,0 +1,247 @@
+"""The ships' review stage: vessels and waterway pieces from their EXPORTED files (.glb, sidecar, weathering mask), tinted
+and weathered as the engine will, on a water plane at z = 0 between photographed banks, from the game camera.
+
+    tools/buildpc/bl.sh ships art/blender/ships/sstage.py -- --only=ship_narrowboat_1850_a [--cams=far,near,close] [--samples=40]
+
+Water and terrain are review props (the engine owns both). Nothing is exported from here.
+"""
+import json
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(HERE)
+import sk  # noqa: E402
+import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Matrix  # noqa: E402
+
+from lib import shapes  # noqa: E402
+from ttd import wb  # noqa: E402
+import rs  # noqa: E402
+import standards as S  # noqa: E402
+
+LOOK = "AgX - Base Contrast"
+_cache = {}
+PLACED = []
+
+
+def _lin(h):
+    h = h.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+def sidecar(cat, mid):
+    with open(os.path.join(wb.export_dir(), cat, mid + ".json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load(cat, mid):
+    if (cat, mid) in _cache:
+        return _cache[(cat, mid)]
+    path = os.path.join(wb.export_dir(), cat, mid + ".glb")
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path, merge_vertices=False)
+    new = [o for o in bpy.data.objects if o not in before]
+    ob = next(o for o in new if o.type == "MESH")
+    shapes.apply_transform(ob)
+    for o in new:
+        if o is not ob:
+            bpy.data.objects.remove(o, do_unlink=True)
+    for i, m in enumerate(ob.data.materials):
+        base = m.name.split(".")[0]
+        if base in S.MATERIALS:
+            ob.data.materials[i] = rs.material(base)
+    me = ob.data
+    if len(me.color_attributes) and "Color" not in me.color_attributes:
+        me.color_attributes[0].name = "Color"
+    rs.white_vertex_colour(ob)
+    side = sidecar(cat, mid)
+    wm = side.get("wmask")
+    if wm and len(me.uv_layers) > 1:
+        me.uv_layers[min(wm.get("texcoord", len(me.uv_layers) - 1), len(me.uv_layers) - 1)].name = "wmask"
+        me.uv_layers[0].active_render = True
+        me.uv_layers.active_index = 0
+    ob.hide_render = True
+    ob.location = (0, 0, -500)
+    _cache[(cat, mid)] = (ob, side)
+    return _cache[(cat, mid)]
+
+
+def tint_paint(slots=("m_hull_paint", "m_paint_boat_livery")):
+    """The livery slots take the object's colour (ob.color), as the engine's per-instance tint does."""
+    from weather.nodes import B
+    for slot in slots:
+        m = bpy.data.materials.get(slot)
+        if m is None or m.get("tinted"):
+            continue
+        m["tinted"] = 1
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        s = bsdf.inputs["Base Color"]
+        src = s.links[0].from_socket if s.is_linked else None
+        b = B(nt)
+        oi = b.node("ShaderNodeObjectInfo")
+        out = b.mixc(src if src is not None else tuple(s.default_value), oi.outputs["Color"], 1.0, "MULTIPLY")
+        for ln in list(s.links):
+            nt.links.remove(ln)
+        nt.links.new(out, s)
+
+
+def daylight():
+    for slot in [k for k in sk.MATS if k.startswith("emit_")]:
+        m = bpy.data.materials.get(slot)
+        if m:
+            m.node_tree.nodes.get("Principled BSDF").inputs["Emission Strength"].default_value = 0.0
+    m = bpy.data.materials.get("glass_ship")
+    if m:
+        b = m.node_tree.nodes.get("Principled BSDF")
+        b.inputs["Alpha"].default_value = 1.0
+        b.inputs["Roughness"].default_value = 0.03
+
+
+def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, loaded=True, damp=0.35, soot=0.4, weathered=True, spin=0.0, gate_deg=None):
+    """One exported asset with its parts at (x, y, z), heading yaw degrees (0 = nose to -Y). Returns its objects."""
+    from weather import preview
+    src, side = load(cat, vid)
+    M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
+    objs = []
+    body = shapes.duplicate(src, f"{vid}_{len(PLACED)}")
+    body.hide_render = False
+    body.matrix_world = M
+    objs.append((body, side))
+    for e in side.get("parts") or []:
+        if e["kind"] == "cargo" and not loaded:
+            continue
+        psrc, pside = load(cat, e["mesh"])
+        d = shapes.duplicate(psrc, f"{e['mesh']}_{len(PLACED)}")
+        d.hide_render = False
+        R = Matrix.Identity(4)
+        if e["kind"] == "rotor":
+            ax = e.get("axis", [0, 0, 1])
+            R = Matrix.Rotation(math.radians(spin), 4, "X" if ax[0] else ("Y" if ax[1] else "Z"))
+        if e["kind"] == "gate":
+            R = Matrix.Rotation(math.radians(e.get("closed_deg", 0.0) if gate_deg is None else gate_deg), 4, "Z")
+        if e.get("mirror"):
+            R = R @ Matrix.Scale(-1, 4, (1, 0, 0))
+        d.matrix_world = M @ Matrix.Translation(e["at"]) @ R
+        objs.append((d, pside))
+    if not loaded and side.get("draught_empty") is not None:
+        lift = float(side.get("draught", 0)) - float(side["draught_empty"])
+        for o, _ in objs:
+            o.matrix_world = Matrix.Translation((0, 0, lift)) @ o.matrix_world
+    col = (*_lin(tint or side.get("paint_default") or "#d0d0d0"), 1.0)
+    a = age if age is not None else side.get("age", 0.55)
+    for k, (o, sd) in enumerate(objs):
+        o.color = col
+        for sl in o.material_slots:
+            m = sl.material
+            sl.link = "OBJECT"
+            sl.material = m
+        if weathered:
+            wm = sd.get("wmask")
+            mp = os.path.join(wb.export_dir(), cat, wm["file"]) if wm else None
+            if mp and (not os.path.exists(mp) or "wmask" not in o.data.uv_layers):
+                mp = None
+            preview.apply(o, age=a, damp=damp, soot=soot, seed=seed * 7 + k, category=cat, mask=mp, anchors=sd.get("anchors"),
+                          ground=0.0 if cat == "ship" else sd.get("ground_z", 0.0))
+    PLACED.extend(o for o, _ in objs)
+    return [o for o, _ in objs]
+
+
+# ------------------------------------------------------------------ the water and its banks (review props)
+
+def water(x0=-600, x1=600, y0=-600, y1=600, z=0.0, colour=(0.016, 0.026, 0.020), name="water"):
+    from railstruct import family as F
+    m = F.water_mat()
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*colour, 1.0)
+    return F._grid(name, lambda X, Y: np.full_like(X, z), x0, x1, y0, y1, 10.0, m)
+
+
+def river_banks(half_w=22.0, bank_h=1.4, length=600.0, z_water=0.0, seed=3, sea=False):
+    """Terrain with a river along Y between banks at x = +-half_w, rising to bank_h above the water; reeds-free review ground."""
+    from railstruct import family as F
+
+    def terrain(X, Y):
+        t = np.abs(X) - half_w
+        lumps = 0.12 * np.sin(X * 0.21 + Y * 0.13) + 0.08 * np.sin(X * 0.53 - Y * 0.37) + 0.04 * np.sin(X * 1.3 + Y * 0.9)
+        bank = np.clip(t / 3.0, -1.0, 1.0)
+        z = np.where(t < 0, z_water - 1.5 - 0.6 * np.clip(-t / 6.0, 0, 1), z_water - 0.4 + (bank_h + 0.4) * np.clip(t / 3.5, 0, 1) ** 0.8)
+        return z + lumps * np.clip((t + 2.0) / 6.0, 0, 1)
+    gm = F.ground_mat("review_banks", ("grass_rough", "pasture"), layers=[("river_bank", ("below", z_water + 0.55, 0.4, 0.5)), ("meadow_flowers", ("noise", 0.03, 0.55, 0.7))],
+                      vary=0.28)
+    return F._grid("banks", terrain, -260, 260, -length / 2, length / 2, 0.7, gm)
+
+
+def shoot(tag, objs, cams, **common):
+    samples = int(sk.ARGS.get("samples", 40))
+    want = sk.ARGS.get("cams")
+    out = []
+    for cname, kw in cams:
+        if want and cname not in str(want).split(","):
+            continue
+        k = dict(ground=False, figure=False, look=LOOK, samples=samples, sun_az=292.0, sun_el=35.0)
+        k.update(common)
+        k.update(kw)
+        p = wb.gamecam(objs, wb.out(f"{tag}_{cname}.jpg"), **k)
+        print("SHOT", p)
+        out.append(p)
+    return out
+
+
+def init():
+    sk.init()
+    import surf
+    surf.dress(True, True)
+    tint_paint()
+    daylight()
+
+
+# ------------------------------------------------------------------ the scenes
+
+CAMS_SHIP = lambda L: [  # noqa: E731
+    ("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)),
+    ("mid", dict(shot=(max(60.0, L * 2.2), 85.0, 2.6, 35.0), az=232.0)),
+    ("near", dict(shot=(max(28.0, L * 1.1), 70.0, 2.8, 26.0), az=238.0)),
+]
+
+
+def ship_scene(vid, loaded=True, empty_too=True, river=True):
+    lib_reset()
+    init()
+    src, side = load("ship", vid)
+    L = float(side.get("length", 20.0))
+    half = max(14.0, float(side.get("beam", 3.0)) * 4.0)
+    if river:
+        river_banks(half_w=half, length=max(600.0, L * 6))
+    water()
+    wx = "noweather" not in sk.ARGS
+    objs = place("ship", vid, x=-half * 0.25, y=0.0, yaw=8.0, loaded=loaded, seed=3, weathered=wx)
+    if empty_too and any(e["kind"] == "cargo" for e in side.get("parts") or []):
+        objs += place("ship", vid, x=half * 0.45, y=-L * 0.35, yaw=180.0 - 4.0, loaded=False, seed=11, age=min(0.9, side.get("age", 0.55) + 0.15), weathered=wx)
+    tgt = (0.0, -L * 0.1, 0.6)
+    shoot(vid + str(sk.ARGS.get("tag", "")), objs, CAMS_SHIP(L), target=tgt)
+
+
+def lib_reset():
+    import lib
+    lib.reset()
+    _cache.clear()
+    PLACED.clear()
+    for m in list(bpy.data.materials):
+        if m.get("tinted"):
+            m["tinted"] = 0
+
+
+def main():
+    only = str(sk.ARGS.get("only", "")).split(",")
+    for vid in only:
+        if vid.startswith("ship_"):
+            ship_scene(vid)
+
+
+if __name__ == "__main__":
+    main()

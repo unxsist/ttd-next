@@ -1,0 +1,104 @@
+{
+ "id": "stop_lorry_1995_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.95,
+   -3.95,
+   -0.1
+  ],
+  "max": [
+   3.95,
+   3.95,
+   5.0
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "bay_0": [
+   -1.9,
+   2.0,
+   0.0
+  ],
+  "bay_1": [
+   1.9,
+   2.0,
+   0.0
+  ],
+  "door": [
+   0.0,
+   -3.9,
+   0.0
+  ]
+ },
+ "tris": 1522,
+ "materials": [
+  "m_alu",
+  "m_stone_concrete",
+  "glass_water_puddle",
+  "m_iron",
+  "m_matte",
+  "nosnow_interior",
+  "m_zinc",
+  "nosnow_under",
+  "emit_window",
+  "m_timber_bare",
+  "m_paint_road",
+  "m_paint"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 10577232,
+ "problems": [
+  "footprint: 7.90 x 7.90 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
+ ],
+ "notes": "Lorry loading bay of about 1995: a concrete yard, bay lines, a concrete dock, roller shutters in a clad wall, a metal canopy with lights, bollards, pallets. A tile of its own beside the road, entered from -Y; its yard is in the mesh, 8 cm proud. Anchors bay_0, bay_1 (where a lorry's tail stands, backed up to the dock, nose toward -Y), door (the entrance on the -Y edge). One tile (8 x 8 m). Vertex colour RGB is the tint and must multiply base colour. No lettering anywhere.",
+ "wmask": {
+  "file": "stop_lorry_1995_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 47.1,
+  "coverage": 0.723,
+  "area_m2": 342.34,
+  "borrowed_faces": 0,
+  "seconds": 6.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.358,
+   0.034,
+   0.09,
+   0.269
+  ]
+ },
+ "footprint_m": [
+  8.0,
+  8.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.6,
+ "suggested_age": 0.6,
+ "height_m": 5.0,
+ "station_part": "lorry_bay",
+ "drive_through": false,
+ "era": "contemporary",
+ "years": [
+  1990,
+  2034
+ ]
+}

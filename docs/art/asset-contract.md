@@ -33,7 +33,7 @@ Blender runs on the build PC. Exports go to `%TTD_EXPORT%` (`C:\ttd\export`):
 <category>/<asset_id>.json     the sidecar (pulled back to art/export/ and committed)
 ```
 
-Categories: `rolling`, `track`, `road`, `building`, `nature`, `prop`, `life`. Asset ids are
+Categories: `rolling`, `roadveh`, `ship`, `track`, `road`, `building`, `nature`, `prop`, `life`. Asset ids are
 `snake_case`, unique across categories, prefixed by kind: `loco_`, `tender_`, `wagon_`, `coach_`,
 `track_`, `road_`, `house_`, `station_`, `tree_`, `bush_`, `prop_`, `animal_`, `person_`.
 
@@ -973,3 +973,51 @@ its rest pose. Sites with work going on carry anchors `worker_*` and a `people` 
   stand at x = +/-11.3 (bays) and +/-14.0 (entry), clear of the guideway's axial pylons. Sidecar block `station_kit`
   (`module_m`, `role`, `floor_z`, `ground_z`, `platform_edge_x`, `edge_doors_x`, `roof_crown_z`).
 
+## Ships and waterways (ships artist, 2026-11-15; core: docs/mechanics/15-water.md)
+
+Vessels are their own category, built like road vehicles; locks, canals, quays, cranes and boatyards are `building`
+pieces in the manner of the weir ("Structures that stand in water"). Generators: `art/blender/ships/` (`build_all.py`).
+
+### Vessels: category `ship`, ids `ship_<kind>_<year>_a`
+
+- **Origin and axes.** Nose at Blender -Y, origin at the middle of the hull's length on the centre line, **z = 0 at the
+  LOADED waterline**: the engine floats z = 0 on the water surface and the hull below it goes under. True scale, true length
+  (no cap: a 125 m ship is 16 tiles).
+- **Sidecar numbers** (top level): `length` overall, `beam`, `draught` (loaded, below z = 0), `draught_empty` (lift the hull by
+  `draught - draught_empty` when empty), `freeboard`, `max_speed_kmh`, `era` and `era_to`, `capacity_t` or `passengers` or
+  `teu`, `cargo` (kinds), `waters` (`canal`, `river`, `sea`: the sim's three water classes), `paint_slot` and `paint_default`.
+- **Livery.** The slot named by `paint_slot` (`m_hull_paint` on steel ships, `m_paint_boat_livery` on the narrowboat's cabin) is
+  near-white with the dirt baked in: the engine tints it per company. `paint_default` is the colour the review used.
+- **Slots and weathering classes** (`recipe.json`): `m_hull_*` painted hull plating (class `hull_paint`: rust runs from
+  fixings and scuppers, scuffs, a salt film); `m_ship_*` and `m_box_*` painted steel superstructure, funnels, masts, deck
+  machinery and containers (class `ship_paint`); `nosnow_hull_under` the antifouling under the waterline (not weathered);
+  `m_timber_*` deck, tarred and bare timber (class `timber`); `m_paint_boat_*` painted timber (class `paint_timber`);
+  `glass_ship`, `emit_nav_red/green/white`, `emit_cabin`. The waterline is the asset's "ground" for the mask (`ground_z` 0):
+  the damp, green band belongs there.
+- **Anchors:** `bow` (the stem at the waterline), `stern` (where the wash starts), `funnel_*` (steam or diesel smoke),
+  `exhaust_*`, `prop_*` (screws: under water, anchors only), `light_mast`, `light_port` (+X, red), `light_starboard` (-X, green),
+  `towline` (the horse's line on a horse-drawn boat), `helm`, `door`.
+- **Parts:** paddle wheels (kind `rotor`, `axis` [1, 0, 0], `radius`: turn by distance / radius), rotor sails and radar
+  scanners (kind `rotor`, `axis` [0, 0, 1], `rpm`), the visible load (kind `cargo`, same origin: shown when loaded, hidden
+  when empty: a narrowboat's sheeted hold, a coal heap, containers). Each part is its own `.glb`, origin at its pivot.
+- **Budget:** 150k triangles for the biggest ships with every part drawn; a narrowboat about 40k. One texture set; flat
+  factor slots, the surfaces listed in the sidecar's `surfaces` like the rolling stock's.
+
+### Waterways: category `building`
+
+Canal and lock widths follow the sim: **6.0 m of water** between the copings in a one-tile (8 m) cut; a lock is a straight
+row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 m at each end.
+
+- `canal_straight_a`, `canal_corner_a`, `canal_end_a`, `canal_t_a`, `canal_cross_a`: one tile each, origin at the tile's centre
+  at the **water level** (z = 0), the cut running along Y, a 1.6 m towpath on the +X side. The water surface is the engine's;
+  the faces it covers are in `_wet` slots and the sidecar's `water` block gives `water_z`, the bed and the channel's x extent.
+- `lock_head_a` (one end tile with its gate pair, paddle gear, copings and bollards; walls tall enough for a 4 m rise) and
+  `lock_chamber_a` (one repeatable 8 m middle segment). Origin at the tile centre, z = 0 at the **lower** water; the
+  chamber's water rises from `lower_z` to `upper_z` (given per placement, 1 to 4 m). `lock_gate_a`: one mitre leaf with its
+  balance beam, kind `gate`, origin = the heel-post hinge, swings about Z; the head's sidecar lists the two leaves with `at`,
+  `closed_deg`, `open_deg` (open lies in the wall recess).
+- Quays (station parts): `quay_stone_1850_a`, `quay_concrete_1950_a`, one tile, the water edge at -Y (`water_edge_y`), top
+  1.0 to 3.0 m above the water (`water_z` per placement; the wall reaches 4 m below the top), anchors `berth_*`, `pile_*`,
+  `crane_*`. Cranes are their own assets with a slewing part (kind `rotor`, axis Z) and, for the container crane, a
+  trolley. `boatyard_a`: one tile, the slipway into the water at -Y, the shed behind; may overhang 1 to 2 m onto the land
+  behind, never onto the neighbours.

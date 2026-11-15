@@ -20,9 +20,8 @@
 
 namespace wb {
 
-constexpr u32 kSnapshotVersion = 6;
+constexpr u32 kSnapshotVersion = 7; // 7: 16 cargo slots (night 3, the cargo web)
 constexpr int kMaxCompanies = 8;
-constexpr int kMaxCargo = 8; // cargo types a game can have (Content::cargo)
 
 // ---- Calendar --------------------------------------------------------------
 // Calendar time (the date, the season) runs at its own pace, separate from

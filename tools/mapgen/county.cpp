@@ -3245,6 +3245,10 @@ struct Build {
             return false;
         }
         if (use_at(x, y) == uWorks || use_at(x, y) == uStation) return false; // an industry's yard, ground kept for a station
+        if (g.content->objects[static_cast<std::size_t>(type)].category == ObjCategory::Nature) // no tree or bush beside a yard either (a crown over its fence)
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx)
+                    if (use_at(x + dx * kT, y + dy * kT) == uWorks) return false;
         steps &= 255;
         if (!g.w.execute(cmd::place_object(type, static_cast<i32>(x), static_cast<i32>(y), steps >> 6, static_cast<i32>(hash3(x, y, 99)), steps & 63)).ok()) return false;
         dots[Gen::ti(static_cast<int>(std::min<i64>(x / kT, N - 1)), static_cast<int>(std::min<i64>(y / kT, N - 1)))].push_back({static_cast<i32>(x), static_cast<i32>(y), static_cast<i32>(r), static_cast<u8>(tree ? 1 : 0)});

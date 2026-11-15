@@ -979,7 +979,35 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 	case EWbAct::Continue:
 	case EWbAct::QuickLoad:
 		return Load(Ui->Saves.Num() > 0 ? &Ui->Saves[0] : nullptr);
-	case EWbAct::Load: return Load(Find(Action.Text));
+	case EWbAct::Load:
+		if (Action.A == TEXT("showcase"))
+		{
+			// Night 4: a showcase game (fleet's, content/showcase) is copied among the player's saves, with its view and
+			// name, and loaded like any other: the player plays on in the copy, the showcase stays as it was.
+			const TSharedPtr<FJsonObject> J = ReadJson(Action.Text);
+			FString Save;
+			if (!J.IsValid() || !J->TryGetStringField(TEXT("save"), Save)) { OutProblem = TEXT("That showcase game could not be read."); return false; }
+			const int32 Year = int32(J->GetNumberField(TEXT("year")));
+			const FString Base = FString::Printf(TEXT("Showcase_%d"), Year);
+			const FString From = FPaths::GetPath(Action.Text) / Save;
+			if (IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".wbsave"))), *From) != COPY_OK) { OutProblem = TEXT("That showcase game could not be copied."); return false; }
+			FString Title, Map;
+			J->TryGetStringField(TEXT("title"), Title);
+			if (!J->TryGetStringField(TEXT("map"), Map)) { Map = TEXT("Region"); }
+			const TSharedPtr<FJsonObject> Side = MakeShared<FJsonObject>();
+			Side->SetStringField(TEXT("name"), FString::Printf(TEXT("Showcase, %d"), Year));
+			Side->SetStringField(TEXT("map"), Map);
+			const TSharedPtr<FJsonObject>* View = nullptr;
+			if (J->TryGetObjectField(TEXT("view"), View)) { Side->SetObjectField(TEXT("view"), *View); }
+			FString Out;
+			FJsonSerializer::Serialize(Side.ToSharedRef(), TJsonWriterFactory<>::Create(&Out));
+			FFileHelper::SaveStringToFile(Out, *(FWbSimBridge::SaveDir() / (Base + TEXT(".json"))));
+			FString Pic;
+			if (J->TryGetStringField(TEXT("picture"), Pic) && FPaths::FileExists(FPaths::GetPath(Action.Text) / Pic)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *(FPaths::GetPath(Action.Text) / Pic)); }
+			ListSaves();
+			return Load(Find(Base));
+		}
+		return Load(Find(Action.Text));
 	case EWbAct::Save: return SaveGame(Action.Text, Action.A, Action.B, OutProblem);
 	case EWbAct::DeleteSave: return DeleteSave(Action.Text, OutProblem);
 	case EWbAct::Preview: AskPreview(Action.List.Num() > 0 ? Action.List[0] : 0); return true;

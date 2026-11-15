@@ -720,6 +720,11 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	/** The picture behind the curtain (a saved game's; an era's): a JPG or PNG on disk, empty for none. */
 	void SetLoadingPicture(const FString& Path);
 	TStrongObjectPtr<UTexture2D> LoadingPicture;
+	/** New game, night 4: fleet's showcase games (content/showcase/showcase_<year>.json), a busy company in each era. */
+	struct FShowcase { int32 Year = 0; FString Title, Json, Picture; TStrongObjectPtr<UTexture2D> Tex; };
+	TArray<FShowcase> Showcases;
+	bool bShowcasesRead = false;
+	void ReadShowcases();
 	TStrongObjectPtr<UTexture2D> RegionCardPicture;     // New game: the region card's picture (the era's, until the region is made)
 	FString RegionCardPicturePath;
 	FString LoadingPicturePath;

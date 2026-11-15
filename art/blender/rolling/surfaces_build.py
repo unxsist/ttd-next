@@ -28,6 +28,13 @@ SPECS = {
                           "Worn engine enamel: every painted slot of the rolling stock (used as a gain on the slot's livery colour)"),
     "film_aged": ("art/2d/rolling/film_aged/albedo.png", 1.0, 0.14, (0.36, 0.08, 0.05),
                   "Fifteen-year-old livery film on aluminium (washing-plant scratches, traffic film, stone chips): the 2050 maglev's body slots, as a gain on the slot's colour"),
+    # night 3 freight loads and tanks: the 2D GPT image scans (art/2d/night3/industry_*/)
+    "log_ends": ("art/2d/night3/industry_log_ends/albedo.png", 1.6, 0.30, (0.70, 0.08, 0.05), "Cut log ends of the log loads on timber wagons (rings, cracks, bark rims)"),
+    "timber_stack": ("art/2d/night3/industry_timber_stack/albedo.png", 1.4, 0.30, (0.72, 0.08, 0.05), "Sawn plank packs with stickers on the stake wagon (ends and sides)"),
+    "ore_heap": ("art/2d/night3/industry_ore_heap/albedo.png", 2.0, 0.45, (0.82, 0.08, 0.06), "Iron ore heaped in the ore hoppers"),
+    "steel_plate_stack": ("art/2d/night3/industry_steel_plate_stack/albedo.png", 1.4, 0.30, (0.55, 0.10, 0.05), "Steel plate stacks on the plate wagons (mill scale, flash rust)"),
+    "steel_coil_ends": ("art/2d/night3/industry_steel_coil_ends/albedo.png", 2.4, 0.28, (0.52, 0.10, 0.05), "Hot-rolled steel coils on the coil carrier"),
+    "tank_paint": ("art/2d/night3/industry_tank_paint/albedo.png", 3.0, 0.16, (0.45, 0.08, 0.05), "Weathered painted steel of the tank wagons' barrels (streaks, weld seams), as a gain on the slot colour"),
 }
 
 

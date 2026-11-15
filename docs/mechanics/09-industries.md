@@ -1,8 +1,9 @@
 # 09. Industries
 
-Status: draft 1. M2 needs production, the two starting chains and the statistics (4.1 to
-4.4, with levels fixed if time is short). Level changes, closures, new industries, funding
-and recessions are M3.
+Status: draft 2 (night 3, 2026-11-15). M2 built production, the two starting chains and the
+statistics (4.1 to 4.4). Night 3 adds the three new chains (section 7), the industry life cycle
+by service and by era (4.5 to 4.7, as built: 7.4 to 7.6) and the towns' demand for the new
+cargoes (7.3). Funding and recessions stay for later.
 
 ## 1. Purpose
 
@@ -294,6 +295,173 @@ withdrawn, and industries close only after ten years of producing for nobody.
 | `recession` | "Production is down {x} % everywhere until the recession ends." | none |
 | `source_closed` (on a line) | "{Industry} has closed. {Line} has nothing to collect at {station}." | "Reroute the line" / "Retire the line". |
 
+## 7. The cargo web (night 3)
+
+the player's choice for night 3: three new chains, industries that respond to service, and the eras
+opening and closing them. Everything here is content data plus the rules of 4.5 to 4.7.
+
+### 7.1 Cargoes
+
+| Id | Name | Unit | Class | Rate | Fast | Slow | Floor | Handling | Patience |
+|---|---|---|---|---|---|---|---|---|---|
+| `passengers` | Passengers | passenger | passengers | 12,000 | 1,800 | 7,200 | 300 | 6 | 3,000 |
+| `mail` | Mail | bag | mail | 16,000 | 2,400 | 9,000 | 300 | 4 | 4,500 |
+| `coal` | Coal | tonne | bulk | 28,000 | 9,000 | 36,000 | 500 | 10 | 6,000 |
+| `grain` | Grain | tonne | bulk | 26,000 | 6,000 | 24,000 | 400 | 10 | 6,000 |
+| `flour` | Flour | tonne | piece | 32,000 | 4,500 | 18,000 | 350 | 8 | 4,500 |
+| `wood` | Wood | tonne | timber | 22,000 | 12,000 | 48,000 | 500 | 8 | 7,000 |
+| `planks` | Sawn timber | tonne | piece | 30,000 | 7,500 | 30,000 | 450 | 8 | 6,000 |
+| `pulp` | Wood pulp | tonne | bulk | 20,000 | 9,000 | 36,000 | 500 | 12 | 6,000 |
+| `paper` | Paper | tonne | piece | 36,000 | 4,500 | 18,000 | 400 | 8 | 4,500 |
+| `iron_ore` | Iron ore | tonne | bulk | 24,000 | 10,000 | 40,000 | 550 | 12 | 7,000 |
+| `steel` | Steel | tonne | piece | 34,000 | 6,000 | 24,000 | 450 | 8 | 6,000 |
+| `goods` | Goods | crate | piece | 44,000 | 3,000 | 12,000 | 300 | 6 | 3,000 |
+| `oil` | Crude oil | kilolitre | liquid | 27,000 | 9,000 | 36,000 | 500 | 14 | 6,000 |
+| `fuel` | Fuel | kilolitre | liquid | 38,000 | 4,500 | 18,000 | 350 | 12 | 4,500 |
+
+Rate: thousandths of a unit of money per unit and kilometre; fast and slow in ticks; floor and
+the rest as in spec 07 and `content/cargo.wbdata`. Raw materials pay little but wait long;
+finished goods pay most and spoil fast, so a works near its market and a fast service for goods
+both pay. The **class** says what kind of vehicle carries it: one wagon, lorry or ship carries
+one cargo, and every mode needs a vehicle for each class in each era (7.7).
+
+### 7.2 Industries
+
+| Id | Kind | Footprint | Makes | Takes (one run) | Capacity | Years | Era curve (‰ of base) |
+|---|---|---|---|---|---|---|---|
+| `colliery` | primary | 3 x 3 | coal 120 | | | 1850 to 2050 | 1850: 900, 1920: 1300, 1960: 1100, 2000: 500, 2050: 250 |
+| `farm` | primary | 2 x 2 | grain 90 | | | 1850 to 2050 | flat |
+| `forest` | primary | 4 x 4 | wood 100 | | | 1850 to 2050 | 1850: 1100, 2050: 900 |
+| `iron_mine` | primary | 3 x 3 | iron_ore 120 | | | 1850 to 2050 | 1850: 900, 1900: 1200, 1950: 1200, 1990: 600, 2050: 300 |
+| `oil_wells` | primary | 4 x 4 | oil 90 | | | 1900 to 2050 | 1900: 500, 1950: 1300, 2000: 1000, 2050: 600 |
+| `flour_mill` | processing | 2 x 2 | flour 8 | grain 10 | 30 | 1850 to 2050 | flat |
+| `sawmill` | processing | 3 x 3 | planks 6, pulp 3 | wood 10 | 30 | 1850 to 2050 | flat |
+| `paper_mill` | processing | 4 x 4 | paper 7 | pulp 10 | 30 | 1870 to 2050 | flat |
+| `printing_works` | processing | 3 x 2 | goods 8 | paper 10 | 25 | 1850 to 2050 | flat |
+| `steel_mill` | processing | 5 x 5 | steel 8 | iron_ore 10, coal 5 | 30 | 1860 to 2050 | 1860: 600, 1950: 1300, 2000: 700, 2050: 600 (of capacity) |
+| `factory` | processing | 4 x 4 | goods 10 | steel 10 | 30 | 1880 to 2050 | flat |
+| `refinery` | processing | 5 x 5 | fuel 9 | oil 10 | 40 | 1905 to 2050 | flat |
+| `power_station` | consumer | 3 x 3 | | coal | | 1880 to 2050 | |
+| `fuel_depot` | consumer | 3 x 3 | | fuel | | 1920 to 2050 | |
+
+- **The chains.** Wood: forest to sawmill; planks to towns; pulp to the paper mill, paper to the
+  printing works, goods to towns. Iron and steel: iron mine and colliery to the steel mill (both
+  needed: a run takes 10 t of ore and 5 t of coal), steel to the factory, goods to towns. Oil:
+  oil wells to the refinery, fuel to towns and to fuel depots.
+- **Era curve** (`era <year> <‰>...` in the data): the type's production (primary) or capacity
+  (processing) through the years, straight between the points. Collieries peak in the 1920s and
+  run down after the 1960s; iron mines peak mid-century; oil arrives in 1900 and peaks in the
+  1950s and 60s; steel peaks mid-century; paper and goods persist.
+- **Years**: before its first year a type is not placed and none opens; after its last none
+  opens and those standing close with notice (4.6).
+- **Looks by era** (`asset <id> from <year>` in the data, the industry artist's models; gate on
+  -Y): the works modernises in place when the calendar reaches the second look's year.
+
+| Type | Early look | Modern look, from |
+|---|---|---|
+| `forest` | `industry_forest_1900_a` | `industry_forest_1980_a`, 1980 |
+| `sawmill` | `industry_sawmill_1890_a` | `industry_sawmill_1975_a`, 1975 |
+| `paper_mill` | `industry_papermill_1890_a` | `industry_papermill_1975_a`, 1975 |
+| `printing_works` | `industry_printworks_1910_a` | `industry_printworks_1985_a`, 1985 |
+| `iron_mine` | `industry_ironmine_1890_a` | `industry_ironmine_1970_a`, 1970 |
+| `steel_mill` | `industry_steelworks_1900_a` | `industry_steelworks_1970_a`, 1970 |
+| `factory` | `industry_factory_1890_a` | `industry_factory_1990_a`, 1990 |
+| `oil_wells` | `industry_oilwells_1900_a` | `industry_oilwells_1970_a`, 1970 |
+| `refinery` | `industry_refinery_1910_a` | `industry_refinery_1970_a`, 1970 |
+| `fuel_depot` | `industry_fueldepot_1920_a` | `industry_fueldepot_1980_a`, 1980 |
+
+### 7.3 What towns take
+
+Towns take the finished goods through their buildings (`accepts <cargo> <points>`, which a
+building may now give for several cargoes):
+
+| Cargo | Who takes it in towns |
+|---|---|
+| `flour` | shops, inns, courts (as before) |
+| `goods` | shops, offices, department stores, courts |
+| `planks` | shops (the builders' merchants among them) and every town building site while it is going up |
+| `fuel` | garages and car parks; fuel depots (an industry, in or by a town) |
+| `paper` | offices (a little); printing works (an industry) |
+
+A town building site accepts planks: a growing town is a market for timber.
+
+### 7.4 Service: the level (4.5, as built)
+
+Each output cargo of each primary industry has a **level** (its base at the start). Its monthly
+production is `level x era(year) / 1000`. Once an economy month, staggered by industry
+(`(41 x id) mod 3,000` ticks), the share of the last three months that was carried decides:
+
+| Share carried (last three months) | Level |
+|---|---|
+| 80 % or more | + 5 % of base |
+| 60 % to 80 % | + 2 % of base |
+| 30 % to 60 % | no change |
+| under 30 %, served well within the last 12 months (**dropped**) | - `DECLINE_DROPPED` |
+| under 30 %, otherwise (**unserved**) | - `DECLINE_UNSERVED` |
+
+The level stays between half its base and four times its base. The tier constants are 4.9's
+table. Processing industries have no level: their output follows their input; their capacity
+follows the era curve. A served industry grows from 120 to 480 t in about five economy years.
+
+### 7.5 Closing (4.6, as built)
+
+**Failing**: a primary industry at its floor carrying less than 10 %; a processing industry
+that has made no run for twelve months. After `WARN_YEARS` economy years of failing it gives a
+year's notice (`closing`, with the month), withdrawn if it stops failing for three months;
+then it closes and its tiles are cleared. Never closed: consumers, and below Hard the last
+industry of a type whose cargo some standing industry or town takes. Industries past their
+type's last year close with two years' notice on every tier.
+
+### 7.6 Opening (4.7, as built)
+
+Each type has a target count per 1,000 square tiles of land (`density` in the data, scaled by
+map area, at least one while the type's chain has a taker). Once an economy month the type
+furthest below its target, among those whose years cover the date, tries to open one: a chance
+of 150 ‰, then up to 40 keyed tries for a site that keeps the type's placement rule:
+
+| Rule | Meaning |
+|---|---|
+| `town_dist <min> <max>` | tiles from the nearest town centre |
+| `apart <tiles>` | from the nearest industry of the same type |
+| `near_water <tiles>` | river or sea water (`wb::water_class(map, x, y) >= kWaterRiver`, core 4) within this many tiles of the yard (4: a quay there reaches the yard) |
+| `hills` | the site at least 3 m above the lowest land within 16 tiles (iron mine, colliery) |
+| `woods <n>` | at least n tree objects within 6 tiles (forest) |
+
+The county generator places the starting industries by the same rules (`tools/mapgen/county.cpp`),
+those of types open in the start year.
+
+### 7.7 Vehicles for the new cargoes
+
+One vehicle carries one cargo. Rail wagons per cargo and era (`content/vehicles.wbveh`):
+
+| Cargo | 1860 to 1975 | From 1965 |
+|---|---|---|
+| `wood` | `wagon_timber_a` (bolster wagon with logs) | `wagon_timber_1970_a` (bogie log wagon) |
+| `planks` | `wagon_plank_a` (stake wagon, sawn timber) | `wagon_timber_1970_a` (with planks) |
+| `pulp` | `wagon_coal_a` look (open wagon, chips) | `wagon_hopper_1970_a` look |
+| `paper` | `wagon_van_a` look | `wagon_container_1970_a` look |
+| `iron_ore` | `wagon_ore_a` (small ore hopper) | `wagon_ore_1970_a` (bogie ore hopper) |
+| `steel` | `wagon_steel_a` (flat with plate and bar) | `wagon_steel_1970_a` (coil and plate carrier) |
+| `goods` | `wagon_van_a` look | `wagon_container_1970_a` look |
+| `oil` | `wagon_tank_a` (four-wheel tank, black) | `wagon_tank_1970_a` (bogie tank) |
+| `fuel` | `wagon_tank_a` look | `wagon_tank_1970_a` look |
+
+New wagon art needed (nine): `wagon_timber_a`, `wagon_plank_a`, `wagon_ore_a`, `wagon_steel_a`,
+`wagon_tank_a`, `wagon_timber_1970_a`, `wagon_ore_1970_a`, `wagon_steel_1970_a`,
+`wagon_tank_1970_a`. Until they exist each draws an existing wagon (`asset` in the roster).
+
+Lorries (core 1) and ships (core 4) need one vehicle per **class** and era: `bulk` (tipper,
+hopper barge), `piece` (flatbed or van, general cargo ship), `liquid` (tanker, tank barge),
+`timber` (log lorry, timber barge), plus passengers and mail. A vehicle whose `capacity` names
+a class may be offered for every cargo of that class (each bought vehicle still carries one).
+
+### 7.8 Balance targets (the decades autopilot)
+
+Each chain must pay where it fits: a primary-to-works line pays back within about three years on
+Medium; a full chain (raw to works to town) earns more per train than either half alone; road
+pays on hops under about 3 km and as feeder, ships pay on bulk over water, aircraft on long
+passenger hops only. Measured in docs/core/api.md 16.1 once the modes land.
+
 ## 5. Test cases
 
 1. **Steady production.** A colliery at level 120 offers exactly 120 t over ten periods and
@@ -330,6 +498,17 @@ withdrawn, and industries close only after ten years of producing for nobody.
 15. **Staggering.** Production, reviews and field planting of different industries fall on
     different ticks according to their offsets; the totals per month do not depend on the
     offset.
+
+16. **Two inputs.** A steel mill with 100 t of ore and no coal makes nothing and reports
+    `waiting_for_input`; with 50 t of coal added it makes 10 runs, 80 t of steel.
+17. **Era curve.** A colliery at level 120 in 2000 makes 60 t a month (era 500 ‰); its level
+    still climbs with service.
+18. **Opening.** On a map below its forest target, forests open over the years at sites that
+    keep their rule; no type opens outside its years.
+19. **Closing by era.** A type whose last year passes gives every industry of it two years'
+    notice, then they close.
+20. **Towns take goods.** Shops in a station's reach take goods; a town building site in reach
+    takes planks while it goes up.
 
 ## 6. Open questions
 

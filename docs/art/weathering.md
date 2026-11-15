@@ -589,6 +589,7 @@ the slot name, optionally limited to a category):
 | `m_paint_*`, `m_lining` | rolling | `loco_paint` (also coach panels) |
 | `m_roof` | rolling | `coach_roof` |
 | `m_wood` | rolling | `wagon_timber` |
+| `m_hull_*` / `m_ship_*`, `m_box_*` | any | `hull_paint` / `ship_paint` (ships: painted steel; `nosnow_hull_under` is not weathered) |
 | `m_brass`, `m_copper` | any | `bright_metal` |
 | `nosnow_steel` | any | `steel_run` (rods, tyres, buffers) |
 | `nosnow_black`, `nosnow_wheel*`, `nosnow_*wheels` | rolling, carts | `underframe` |

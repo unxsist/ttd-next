@@ -1,7 +1,7 @@
 # Waybill cargo table. Read by the simulation core (core/src/content.cpp), before the vehicles.
 #
 #   cargo <id> "<name>" <unit> rate <n> base <m> fast <ticks> slow <ticks> floor <permille>
-#         mass <kg> handling <units> patience <ticks>
+#         mass <kg> handling <units> patience <ticks> class <class>
 #
 #   rate      payment in thousandths of the currency unit per unit and kilometre
 #   base      metres added to every journey (boarding distance)
@@ -11,11 +11,24 @@
 #   mass      kg per unit
 #   handling  units one vehicle loads or unloads per second
 #   patience  ticks a pick-up may be awaited before the station's rating suffers
+#   class     passengers | mail | bulk | piece | liquid | timber: what kind of vehicle carries it
+#             (docs/mechanics/09-industries.md 7.1, 7.7)
 #
-# Values are the starting values of docs/mechanics/07-cargo-payment.md (4.3), 06 (4.6), 11 (4.4).
+# Values are the starting values of docs/mechanics/07-cargo-payment.md (4.3), 06 (4.6), 11 (4.4);
+# the night 3 chains' cargoes are docs/mechanics/09-industries.md 7.1. Look cargoes up by id.
 
-cargo passengers "Passengers" passenger rate 12000 base 250 fast 1800 slow 7200 floor 300 mass 80 handling 6 patience 3000
-cargo mail       "Mail"       bag       rate 16000 base 250 fast 2400 slow 9000 floor 300 mass 50 handling 4 patience 4500
-cargo coal       "Coal"       tonne     rate 28000 base 100 fast 9000 slow 36000 floor 500 mass 1000 handling 10 patience 6000
-cargo grain      "Grain"      tonne     rate 26000 base 100 fast 6000 slow 24000 floor 400 mass 1000 handling 10 patience 6000
-cargo flour      "Flour"      tonne     rate 32000 base 100 fast 4500 slow 18000 floor 350 mass 1000 handling 8 patience 4500
+cargo passengers "Passengers" passenger rate 12000 base 250 fast 1800 slow 7200 floor 300 mass 80 handling 6 patience 3000 class passengers
+cargo mail       "Mail"       bag       rate 16000 base 250 fast 2400 slow 9000 floor 300 mass 50 handling 4 patience 4500 class mail
+cargo coal       "Coal"       tonne     rate 28000 base 100 fast 9000 slow 36000 floor 500 mass 1000 handling 10 patience 6000 class bulk
+cargo grain      "Grain"      tonne     rate 26000 base 100 fast 6000 slow 24000 floor 400 mass 1000 handling 10 patience 6000 class bulk
+cargo flour      "Flour"      tonne     rate 32000 base 100 fast 4500 slow 18000 floor 350 mass 1000 handling 8 patience 4500 class piece
+# The night 3 chains (docs/mechanics/09-industries.md 7.1): wood and paper, iron and steel, oil.
+cargo wood       "Wood"        tonne     rate 22000 base 100 fast 12000 slow 48000 floor 500 mass 1000 handling 8 patience 7000 class timber
+cargo planks     "Sawn timber" tonne     rate 30000 base 100 fast 7500 slow 30000 floor 450 mass 1000 handling 8 patience 6000 class piece
+cargo pulp       "Wood pulp"   tonne     rate 20000 base 100 fast 9000 slow 36000 floor 500 mass 1000 handling 12 patience 6000 class bulk
+cargo paper      "Paper"       tonne     rate 36000 base 100 fast 4500 slow 18000 floor 400 mass 1000 handling 8 patience 4500 class piece
+cargo iron_ore   "Iron ore"    tonne     rate 24000 base 100 fast 10000 slow 40000 floor 550 mass 1000 handling 12 patience 7000 class bulk
+cargo steel      "Steel"       tonne     rate 34000 base 100 fast 6000 slow 24000 floor 450 mass 1000 handling 8 patience 6000 class piece
+cargo goods      "Goods"       crate     rate 44000 base 100 fast 3000 slow 12000 floor 300 mass 500 handling 6 patience 3000 class piece
+cargo oil        "Crude oil"   kilolitre rate 27000 base 100 fast 9000 slow 36000 floor 500 mass 900 handling 14 patience 6000 class liquid
+cargo fuel       "Fuel"        kilolitre rate 38000 base 100 fast 4500 slow 18000 floor 350 mass 800 handling 12 patience 4500 class liquid

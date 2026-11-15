@@ -466,7 +466,9 @@ def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask, sidecar=No
     slots = [str(m.get_editor_property("material_slot_name")).lower() for m in mesh.get_editor_property("static_materials")]
     # (Unreal 5.8 names it shape_preservation; the older preserve_area property is gone from Python.)
     keep_area = unreal.NaniteShapePreservation.PRESERVE_AREA
-    if any(n.startswith("foliage_") for n in slots) and settings.get_editor_property("shape_preservation") != keep_area:
+    # Only for plants (category nature): on a building with a few merged flower patches it enlarged the big flat roofs
+    # as the mesh got small on screen, as white sheets over the streets (v0.5b, office_1970_a; art-town's diagnosis).
+    if category == "nature" and any(n.startswith("foliage_") for n in slots) and settings.get_editor_property("shape_preservation") != keep_area:
         settings.set_editor_property("shape_preservation", keep_area)
         mesh.set_editor_property("nanite_settings", settings)   # setting the property rebuilds the mesh
     # <<< integration

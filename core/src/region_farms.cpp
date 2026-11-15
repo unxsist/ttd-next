@@ -89,6 +89,7 @@ void Gen::farms_and_fields() {
         const Tile& t = cm.tile(x, y);
         return (t.flags & kTileBlocked) == 0 && t.station == 0 && t.road == 0 && t.track == 0;
     };
+    const auto farm_free = [&](i32 x, i32 y) { return open_tile(x, y) && (cm.tile(x, y).flags & kTileRoadReserve) == 0; }; // (no farmyard on a motorway's kept land)
     const auto near_place = [&](i32 x, i32 y) {
         i32 best = 1 << 30;
         for (const Place& p : places) best = min_of(best, max_of(abs_of(p.x - x), abs_of(p.y - y)) - p.radius);
@@ -113,7 +114,7 @@ void Gen::farms_and_fields() {
                 // A flat, dry spot with room for the yard (3 x 3).
                 bool ok = true;
                 for (i32 j = y - 2; j <= y + 2 && ok; ++j)
-                    for (i32 i = x - 2; i <= x + 2 && ok; ++i) ok = open_tile(i, j);
+                    for (i32 i = x - 2; i <= x + 2 && ok; ++i) ok = farm_free(i, j);
                 if (!ok || flatness(x, y, 3) > 2) continue;
                 // Its lane: straight to the nearest road along one of the four ways (a farm track runs
                 // straight), else round the obstacles, breadth first over open land (at most about 1.2 km).

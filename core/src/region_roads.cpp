@@ -480,8 +480,18 @@ void Gen::plan_motorways() {
             if (c < cell_cost.size() && cell_cost[c] > 0) cell_cost[c] = static_cast<i16>(min_of<i32>(cell_cost[c] * 8, 30000));
         }
     }
+    // The links of later years: roads-core's plans (api.md 24.6). The road authority keeps their land now (no
+    // houses there) and lays each in its year in a running game.
+    int planned = 0;
+    for (std::size_t k = 0; k < motorway_lines.size(); ++k) {
+        if (motorway_years[k] <= year || motorway_lines[k].size() < 2) continue;
+        std::vector<std::pair<i32, i32>> mm;
+        for (const auto& t : motorway_lines[k]) mm.emplace_back(t.first * kTileMm, t.second * kTileMm + kHalfTileMm);
+        if (w->execute(cmd::plan_motorway(motorway_years[k], -1, mm)).ok()) ++planned;
+    }
     int open_now = 0;
     for (const i32 y : motorway_years) open_now += y <= year ? 1 : 0;
+    note("motorway plans for later years: " + std::to_string(planned));
     note("motorways: " + std::to_string(motorway_lines.size()) + " links planned, " + std::to_string(open_now) + " open by the start year, " + std::to_string(tiles) + " tiles");
 }
 

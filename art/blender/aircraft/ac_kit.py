@@ -1219,6 +1219,7 @@ def fus_decal(fus, mask, y0, y1, z0, h, slot="m_air_livery", sides=(1, -1), off=
             outl.append([(a0, b0), (a1, b0), (a1, b1), (a0, b1)])
         ob = patch(lambda a, b, s=side: fus.on_side(a, b, s, off), outl, slot, name=name, rings=(0.0, 1.0), step=max(0.08, h * 0.25))
         orient_out(ob, lambda c: fus.normal(c))
+        _skin_normals(ob, lambda c: fus.normal(c))
         obs.append(ob)
     return obs
 
@@ -1249,6 +1250,7 @@ def fin_decal(fin, mask, s0, s1, xc0, xc1, slot="m_air_paint", off=0.006, name="
             return p + n * off
         ob = patch(where, outl, slot, name=name, rings=(0.0, 1.0), step=0.15)
         orient_out(ob, lambda c, up=up: Vector((1 if up else -1, 0, 0)))
+        ob.data.shade_flat()
         obs.append(ob)
     return obs
 
@@ -1285,3 +1287,16 @@ def company_emblem(fin, era, s0, s1, xc0, xc1, slot="m_air_paint"):
     if m is None:
         return []
     return fin_decal(fin, m, s0, s1, xc0, xc1, slot=slot)
+
+
+def _skin_normals(ob, normal_fn):
+    """Custom split normals from the skin under a decal, so its traced cells shade exactly as the paint around them."""
+    me = ob.data
+    me.shade_smooth()
+    ns = []
+    for loop in me.loops:
+        ns.append(tuple(normal_fn(me.vertices[loop.vertex_index].co)))
+    try:
+        me.normals_split_custom_set(ns)
+    except Exception:  # noqa: BLE001
+        me.shade_flat()

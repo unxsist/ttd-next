@@ -1712,6 +1712,11 @@ void UWbUiSubsystem::UpdateThings()
 	FWbUiModel& M = Ui->Model;
 	Ui->Things.Reset();
 	if (Mode == 0 || !WS) { return; }
+	// Night 3 (a region has 150 towns): the towns by id once a frame, not a search per place.
+	TMap<FString, const FWbVmTown*> TownById;
+	TownById.Reserve(M.Towns.Num());
+	for (const FWbVmTown& Tw : M.Towns) { TownById.Add(Tw.Id, &Tw); }
+	Ui->Things.Reserve(WS->Places.Num() + M.Vehicles.Num());
 	for (const FWbUiPlace& Pl : WS->Places)
 	{
 		FWbWorldThing T;
@@ -1728,7 +1733,7 @@ void UWbUiSubsystem::UpdateThings()
 			T.bOnDemand = Pl.Type == 4;
 			if (Pl.Type == 0)
 			{
-				if (const FWbVmTown* Town = M.Town(Pl.Key)) { if (Town->bReal && Town->Population > 0) { T.Note = WbFmt::Int(Town->Population); } }
+				if (const FWbVmTown* const* Found = TownById.Find(Pl.Key)) { const FWbVmTown* Town = *Found; if (Town->bReal && Town->Population > 0) { T.Note = WbFmt::Int(Town->Population); } }
 			}
 			if (Pl.Type == 1) { for (const FWbVmStation& St : M.Stations) { if (St.Id == Pl.Key) { T.Text = St.Name; } } }
 		}

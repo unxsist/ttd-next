@@ -140,13 +140,14 @@ float roadD = GroundB.SampleLevel(GroundBSampler, guv + laneWarp * float2(1.0, -
 
 // ---- the grass family is one cover whose character changes; everything else is a layer of its own
 // character: x long (0 grazed short .. 1 hay), y lush, z flowers, w worn patches
-int kinds[4];
+int kinds[4], rawk[4];
 float ids[4], lw[4];
 float wG = 0.0, gTone = 0.0, gDate = 0.0, gPasture = 0.0, gMeadow = 0.0, gStreet = 0.0;
 float4 gp = 0.0;
 for (int q = 0; q < 4; q++)
 {
     int k = int(kk[q].r * 255.0 + 0.5);
+    rawk[q] = k;
     // colour (quality pass): the kinds core added after Garden (16 heath .. 27 potato, docs/core/api.md 23.2) draw as
     // their nearest old kind until each has a look of its own: heath, marsh and scrub as meadow, salt marsh as sand,
     // shingle as gravel, orchard as pasture, allotment as garden, park as grass, maize and potato as roots, flax as
@@ -547,6 +548,45 @@ for (int L = 0; L < 4; L++)
                     }
                 }
             }
+            // colour (quality pass): the crops that carry colour of their own, in their weeks of the year
+            int rk = rawk[L];
+            if (rk == 25)
+            {
+                // flax: a short sky-blue flowering in June, pale and a little lilac from above, opening by patches
+                float fl = fn.window(Season, 0.10, 0.14, 0.20, 0.24) * smoothstep(0.25, 0.55, n17 + 0.25 * date);
+                crop = lerp(crop, float3(0.24, 0.31, 0.60) * (0.85 + 0.3 * n06), 0.75 * fl);
+            }
+            else if (rk == 26)
+            {
+                // bulbs: in April strips of one colour each down the rows, red, yellow, pink, white, orange, purple; then green
+                float strip = floor(across / 4.8 + tone * 7.0);
+                float pick = fn.hash(float2(strip, 17.0 + date * 13.0)) * 6.0;
+                float3 bc = pick < 1.0 ? float3(0.50, 0.035, 0.03) : pick < 2.0 ? float3(0.72, 0.50, 0.02) : pick < 3.0 ? float3(0.70, 0.22, 0.32)
+                          : pick < 4.0 ? float3(0.72, 0.70, 0.62) : pick < 5.0 ? float3(0.70, 0.22, 0.03) : float3(0.22, 0.07, 0.32);
+                float bl = fn.window(Season, 0.88, 0.93, 0.02, 0.07) * (0.8 + 0.2 * n06);
+                float gap = smoothstep(0.04, 0.12, abs(frac(across / 4.8 + tone * 7.0) - 0.5) * 2.0);
+                crop = lerp(crop, bc, bl * gap * 0.9);
+            }
+            else if (rk == 27)
+            {
+                // potatoes in flower in early summer: white and lilac flecks over the leaf
+                float pf = fn.window(Season, 0.14, 0.18, 0.26, 0.30) * smoothstep(0.62, 0.8, fn.noise(uvr * 3.1 + tone * 9.0));
+                crop = lerp(crop, float3(0.55, 0.50, 0.60), 0.5 * pf);
+            }
+            else if (rk == 24)
+            {
+                // maize: a dark blue-green crop, tall and late
+                crop *= float3(0.72, 0.90, 0.80);
+            }
+            else if (kind == 3 && Year < 1960.0)
+            {
+                // before the sprays: poppies and cornflowers in the edges of the corn in early summer, thinning into the field
+                float marg = 1.0 - smoothstep(1.5, 9.0, edge + (n5 - 0.5) * 3.0);
+                float pop = fn.window(Season, 0.12, 0.17, 0.27, 0.33) * smoothstep(0.55, 0.85, fn.noise(uvr * 2.3 + tone * 5.0)) * marg
+                          * (1.0 - smoothstep(1950.0, 1960.0, Year));
+                float blue = step(0.82, fn.hash(floor(uvr * 2.3) + 3.0));
+                crop = lerp(crop, lerp(float3(0.52, 0.035, 0.025), float3(0.12, 0.20, 0.62), blue), 0.85 * pop);
+            }
             crop *= Tune4.rgb * clamp(lerp(1.0, mottle9, 0.7 * tMottle), 0.6, 1.4);
             lc = lerp(lc, crop, standing);
             ln = lerp(ln, cn, standing);
@@ -915,7 +955,7 @@ TERRAIN_INPUTS = [
     ("WP", "float3"), ("VN", "float3"), ("KindMap", "Texture2D"), ("ParcelMap", "Texture2D"), ("GroundA", "Texture2D"), ("GroundB", "Texture2D"),
     ("Wx", "Texture2D"), ("KindRect", "float4"), ("GroundRect", "float4"), ("TexD", "Texture2DArray"), ("TexN", "Texture2DArray"), ("TexO", "Texture2DArray"),
     ("GrassTint", "float3"), ("GrassDry", "float"), ("CropGrowth", "float"), ("CropRipe", "float"), ("Stubble", "float"), ("RapeBloom", "float"),
-    ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("NormalStrength", "float"), ("MapSize", "float"),
+    ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("Year", "float"), ("NormalStrength", "float"), ("MapSize", "float"),
     ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"), ("Tune6", "float4"),
 ]
 TERRAIN_OUTPUTS = [("ONormal", "float3"), ("ORough", "float"), ("OAO", "float"), ("OVeg", "float"), ("OSnowScale", "float")]
@@ -1013,6 +1053,8 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     }
     for name in ("GrassTint", "GrassDry", "CropGrowth", "CropRipe", "Stubble", "RapeBloom", "Flowers", "Snow", "Leaf", "Season"):
         nodes[name] = g.mpc(mpc, name)
+    import wb_weather   # colour: the game's year (MPC_Weather.WxYear) for what grows in the fields of each era
+    nodes["Year"] = g.mpc(wb_weather.build_mpc(), "WxYear")
     defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0)}
     for name, value in defaults.items():
         nodes[name] = (g.vector(name, value), "RGBA")

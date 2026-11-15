@@ -180,11 +180,12 @@
   "nosnow_door_dark",
   "glass_window",
   "m_paint_steel_light",
+  "m_paint_steel_zinc",
   "m_paint_steel"
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 1324328,
+ "bytes": 1325544,
  "problems": [],
  "notes": "Glass terminal of the 1990s on: a tall curtain wall under a wave roof on tapered columns, a mezzanine inside, two glazed links to gate rotundas with swinging jet bridges (parts). Airside (apron) at -Y.",
  "wmask": {
@@ -196,7 +197,7 @@
   "coverage": 0.712,
   "area_m2": 10584.1,
   "borrowed_faces": 5776,
-  "seconds": 19.8,
+  "seconds": 446.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -237,6 +238,18 @@
     1.0
    ],
    "albedo_gain": 0.75,
+   "normal_strength": 0.15,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_zinc": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
    "normal_strength": 0.15,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
@@ -292,6 +305,15 @@
    ],
    "roughness": 0.5,
    "metallic": 0.2
+  },
+  "m_paint_steel_zinc": {
+   "base_color_linear": [
+    0.305,
+    0.3916,
+    0.4452
+   ],
+   "roughness": 0.38,
+   "metallic": 0.3
   },
   "m_paint_steel": {
    "base_color_linear": [

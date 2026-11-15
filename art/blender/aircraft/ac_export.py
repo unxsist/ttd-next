@@ -165,7 +165,8 @@ def tell(body, B):
     zwing = st.get("wing_z")
     if zwing is not None:
         def wtop(P, N):
-            up = ss(0.6, 0.95, N[:, 2]) * (np.abs(P[:, 2] - zwing) < 1.2)
+            on_wing = (np.abs(P[:, 0]) > st.get("root_x", 1.7) * 0.9)          # the wing, not a crown that happens to sit at its height
+            up = ss(0.6, 0.95, N[:, 2]) * (np.abs(P[:, 2] - zwing) < 1.2) * on_wing
             root = np.exp(-np.maximum(np.abs(P[:, 0]) - st.get("root_x", 1.7), 0.0) / 2.0)
             return np.clip(age * up * (0.10 * smp("streaks_rain", P[:, 0] / 6.0, P[:, 1] / 2.5) + 0.18 * root * smp("grunge_blotch", P[:, 0] / 2.0, P[:, 1] / 2.0)), 0, 0.4)
         story.mark(body, wtop, (0.55, 0.53, 0.50))
@@ -176,7 +177,8 @@ def tell(body, B):
 
         def root(P, N):
             ax = np.abs(P[:, 0])
-            near = np.exp(-np.maximum(ax - rx, 0.0) / 0.9) * (np.abs(P[:, 2] - zwing) < 1.4)
+            chord = (np.abs(P[:, 1] - st.get("wing_y", 0.0)) < st.get("wing_c", 4.5))   # along the root's chord only
+            near = np.exp(-np.abs(ax - rx) / 0.9) * (np.abs(P[:, 2] - zwing) < 1.4) * chord
             walk = (ax > rx) * (ax < rx + 2.6) * ss(0.7, 0.95, N[:, 2]) * (np.abs(P[:, 2] - zwing) < 1.0)
             return np.clip(0.55 * near * smp("grunge_blotch", P[:, 0] / 1.2, P[:, 1] / 1.2) + 0.45 * walk * (0.5 + smp("dust_speckle", P[:, 0], P[:, 1])), 0, 0.7)
         story.mark(body, root, (0.40, 0.38, 0.36))

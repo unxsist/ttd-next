@@ -2444,7 +2444,14 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
   `--scene coast --map content/maps/sallowwold.wbmap`: quays at both ports, two coasters and a motor
   barge (year 1950). The saves load like any `.wbsave`.
 - `core/tools/water_pilot.h` (header-only): `open_ship_line(world, out, ships)` finds an industry pair
-  by water and serves it; `place_waterside_pair(...)` places one to measure with.
+  and serves it by water: a quay in reach of each, or, for an industry away from the water, a quay
+  within 14 tiles and a lorry stop on a road by the industry as part of the same station (one station
+  of many parts); and a lock in the weir line when the weir stands between them (`lock_the_weirs`).
+  `place_waterside_pair(...)` places a pair to measure with.
+- **On the shipped Marlvale** it serves the colliery (up the spur) and the power station (above the
+  weir): a river quay with a lorry stop on the colliery's lane, the weir lock, two motor barges:
+  ¤18,975 in all, about 690 t of coal a year, nets ¤16,300 a year (test
+  `water_marlvale_coal_goes_by_barge_through_the_weir`).
   `wb_water_scene --scene pilot --map <map> --place colliery,power_station --years 4 --ships 1`.
 - **Measured** (Marlvale, Cozy, a colliery and a power station placed 54 tiles apart by the river,
   one motor barge): ¤10,275 for two quays, a shipyard and the boat; about 780 t of coal a year; it

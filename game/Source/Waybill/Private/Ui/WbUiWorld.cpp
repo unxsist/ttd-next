@@ -534,7 +534,7 @@ void FWbUi::DrawDemand()
 	};
 	int32 Best = INDEX_NONE;
 	float BestD = 1e9f;
-	constexpr int32 MaxArcs = 150;      // measured on the busy region: 240 dashed arcs were 30,000 draw commands, 6 to 7 ms a frame
+	constexpr int32 MaxArcs = 70;       // the region: 240 arcs were an unreadable web and 30,000 draw commands (6 to 7 ms a frame); the 70 biggest say what to build next
 	TArray<int32, TInlineAllocator<512>> Order;
 	for (int32 f = 0; f < Flows.Num(); ++f) { if ((Flows[f].Cargo == TEXT("passengers")) != bDemandFreight) { Order.Add(f); } }
 	Order.Sort([this](int32 X, int32 Y) { return Flows[X].Potential > Flows[Y].Potential; });

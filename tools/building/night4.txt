@@ -1,0 +1,100 @@
+# Night 4 (build-lead): what the player named, played at the default camera at 3440 x 1440 through the interface's pointer.
+#   tools/building/run.sh bln4 tools/building/night4.txt --res 3440x1440 -map=marlvale
+capture off
+mode real
+waitfor ingame
+wait 90
+xkey Y
+wait 10
+xkey One
+cam set 560 1460 45 40 900
+wait 60
+xmouse map:330,1460
+wait 30
+xpress
+wait 4
+xmouse map:560,1460
+wait 30
+xmouse map:790,1460
+wait 60
+jshot n01_track_ghost
+xrelease
+wait 200
+xkey Four
+wait 20
+xmouse map:500,1461
+wait 40
+jshot n02_signal_hover
+xclick
+wait 60
+xmouse map:640,1459
+wait 40
+xclick
+wait 60
+jshot n03_signals_set
+xkey Three
+wait 20
+xmouse map:600,1470
+wait 40
+jshot n04_depot_facing
+xclick
+wait 120
+xkey Two
+wait 20
+xmouse map:720,1465
+wait 40
+jshot n05_station_near_line
+xclick
+wait 150
+jshot n06_station_built
+xkey Escape
+wait 10
+xkey U
+wait 10
+xkey One
+cam set 1030 520 45 40 900
+wait 50
+xmouse map:900,360
+wait 30
+xpress
+wait 4
+xmouse map:1000,500
+wait 30
+xmouse map:1160,680
+wait 60
+jshot n07_road_band
+xkey Escape
+wait 10
+xrelease
+wait 20
+xkey Y
+wait 10
+cam set 520 1704 45 40 600
+wait 60
+xkey Two
+wait 10
+xmouse map:564,1700
+wait 30
+xclick
+wait 60
+xmouse map:564,1708
+wait 30
+xclick
+wait 90
+xkey Escape
+wait 10
+xkey One
+wait 10
+xmouse map:300,1690
+wait 30
+xpress
+wait 4
+xmouse map:420,1700
+wait 20
+xmouse map:528,1700
+wait 60
+jshot n08_throat_drag
+xrelease
+wait 200
+jshot n09_throat_built
+quit

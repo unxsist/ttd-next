@@ -216,7 +216,23 @@ public:
 
 private:
     static constexpr std::size_t kSlotsPerTile = 6;
-    std::vector<u32> slots_; // 6 per tile: surface, surface, bridge, tunnel, guideway, guideway
+    // 6 per tile: surface, surface, bridge, tunnel, guideway, guideway. Kept in pages of 1,024
+    // tiles that are made on the first reservation in them, so a 4,096-tile map with a railway in
+    // one corner holds a few pages, not 400 MB (docs/core/api.md 21.5).
+    static constexpr u32 kPageShift = 10;
+    std::vector<std::vector<u32>> pages_;
+    u32 get(std::size_t i) const {
+        const std::vector<u32>& pg = pages_[i / (kSlotsPerTile << kPageShift)];
+        return pg.empty() ? 0u : pg[i % (kSlotsPerTile << kPageShift)];
+    }
+    void set(std::size_t i, u32 v) {
+        std::vector<u32>& pg = pages_[i / (kSlotsPerTile << kPageShift)];
+        if (pg.empty()) {
+            if (v == 0) return;
+            pg.assign(kSlotsPerTile << kPageShift, 0u);
+        }
+        pg[i % (kSlotsPerTile << kPageShift)] = v;
+    }
 };
 
 } // namespace wb

@@ -276,6 +276,9 @@ public:
     // copy of this map taken before (an earlier snapshot): nothing in it has changed since.
     bool chunk_unchanged(const Map& older, i32 cx, i32 cy) const;
     u64 chunk_copies() const { return copies_; } // chunks copied on write so far (a measure)
+    // A number that changes whenever tile chunk (cx, cy) may have been written (any non-const
+    // access to one of its tiles): caches of per-chunk sums compare it (docs/core/api.md 21.5).
+    u64 chunk_version(i32 cx, i32 cy) const { return tile_chunks_[static_cast<std::size_t>(cy * tcx_ + cx)]->version; }
 
     TileSlope slope(i32 x, i32 y) const;
     bool tile_flat(i32 x, i32 y) const { return slope(x, y).kind == SlopeKind::Flat; }
@@ -305,6 +308,7 @@ public:
 private:
     struct TileChunk {
         Tile t[kMapChunk * kMapChunk];
+        u64 version = 0; // set from Map::versions_ at each writing access (chunk_version)
     };
     struct CornerChunk {
         i8 c[kMapChunk * kMapChunk];
@@ -318,6 +322,7 @@ private:
             p = std::make_shared<TileChunk>(*p);
             ++copies_;
         }
+        p->version = ++versions_;
         return *p;
     }
     CornerChunk& own_corners(i32 x, i32 y) {
@@ -336,6 +341,7 @@ private:
     std::vector<std::shared_ptr<TileChunk>> tile_chunks_;
     std::vector<std::shared_ptr<CornerChunk>> corner_chunks_;
     u64 copies_ = 0;
+    u64 versions_ = 0;
 };
 
 constexpr int kEdgeDx[4] = {0, 1, 0, -1};

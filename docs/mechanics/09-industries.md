@@ -309,9 +309,9 @@ opening and closing them. Everything here is content data plus the rules of 4.5 
 | `coal` | Coal | tonne | bulk | 28,000 | 9,000 | 36,000 | 500 | 10 | 6,000 |
 | `grain` | Grain | tonne | bulk | 26,000 | 6,000 | 24,000 | 400 | 10 | 6,000 |
 | `flour` | Flour | tonne | piece | 32,000 | 4,500 | 18,000 | 350 | 8 | 4,500 |
-| `wood` | Wood | tonne | timber | 22,000 | 12,000 | 48,000 | 500 | 8 | 7,000 |
+| `wood` | Wood | tonne | timber | 26,000 | 12,000 | 48,000 | 500 | 8 | 7,000 |
 | `planks` | Sawn timber | tonne | piece | 30,000 | 7,500 | 30,000 | 450 | 8 | 6,000 |
-| `pulp` | Wood pulp | tonne | bulk | 20,000 | 9,000 | 36,000 | 500 | 12 | 6,000 |
+| `pulp` | Wood pulp | tonne | bulk | 24,000 | 9,000 | 36,000 | 500 | 12 | 6,000 |
 | `paper` | Paper | tonne | piece | 36,000 | 4,500 | 18,000 | 400 | 8 | 4,500 |
 | `iron_ore` | Iron ore | tonne | bulk | 24,000 | 10,000 | 40,000 | 550 | 12 | 7,000 |
 | `steel` | Steel | tonne | piece | 34,000 | 6,000 | 24,000 | 450 | 8 | 6,000 |
@@ -331,9 +331,9 @@ one cargo, and every mode needs a vehicle for each class in each era (7.7).
 |---|---|---|---|---|---|---|---|
 | `colliery` | primary | 3 x 3 | coal 120 | | | 1850 to 2050 | 1850: 900, 1920: 1300, 1960: 1100, 2000: 500, 2050: 250 |
 | `farm` | primary | 2 x 2 | grain 90 | | | 1850 to 2050 | flat |
-| `forest` | primary | 4 x 4 | wood 100 | | | 1850 to 2050 | 1850: 1100, 2050: 900 |
+| `forest` | primary | 4 x 4 | wood 150 | | | 1850 to 2050 | 1850: 1100, 2050: 900 |
 | `iron_mine` | primary | 3 x 3 | iron_ore 120 | | | 1850 to 2050 | 1850: 900, 1900: 1200, 1950: 1200, 1990: 600, 2050: 300 |
-| `oil_wells` | primary | 4 x 4 | oil 90 | | | 1900 to 2050 | 1900: 500, 1950: 1300, 2000: 1000, 2050: 600 |
+| `oil_wells` | primary | 4 x 4 | oil 120 | | | 1900 to 2050 | 1900: 500, 1950: 1300, 2000: 1000, 2050: 600 |
 | `flour_mill` | processing | 2 x 2 | flour 8 | grain 10 | 30 | 1850 to 2050 | flat |
 | `sawmill` | processing | 3 x 3 | planks 6, pulp 3 | wood 10 | 30 | 1850 to 2050 | flat |
 | `paper_mill` | processing | 4 x 4 | paper 7 | pulp 10 | 30 | 1870 to 2050 | flat |
@@ -425,7 +425,8 @@ of 150 ‰, then up to 40 keyed tries for a site that keeps the type's placement
 | `apart <tiles>` | from the nearest industry of the same type |
 | `near_water <tiles>` | river or sea water (`wb::water_class(map, x, y) >= kWaterRiver`, core 4) within this many tiles of the yard (4: a quay there reaches the yard) |
 | `hills` | the site at least 3 m above the lowest land within 16 tiles (iron mine, colliery) |
-| `woods <n>` | at least n tree objects within 6 tiles (forest) |
+| `woods <n>` | at least n tiles of woodland within 6 tiles (forest) |
+| `supply <min> <max>` | a works: for each input, an industry making it this many tiles off (so chains are short enough to pay; none opens without its suppliers) |
 
 The county generator places the starting industries by the same rules (`tools/mapgen/county.cpp`),
 those of types open in the start year.

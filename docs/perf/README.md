@@ -165,6 +165,25 @@ Executable `1b86d971` (main with roads-engine's traffic and the interface's 8 Hz
 **Loading the save: 14.1 s** (was 37-44 s): land 1.9 s, ground 1.1, kind map 1.7 (was 14.7), first chunks 0.07, water 1.4,
 railway 3.4 (scenery 1.75: next). Memory peaks: working set 8.8 GB, commit 17.8 GB, video 9.2 GB.
 
+### v0.5b itself (Shipping, main `e1c91b74`)
+
+`C:\Games\WaybillTestB`, busy 1965, 3440 x 1440 offscreen, the game's own rows (Shipping has no CSV profiler):
+
+| View | fps | frame mean / p99 / max (ms) | game thread mean / max | GPU |
+|---|---|---|---|---|
+| Opening view | 69.1 | 14.5 / 28.1 / 61 | 14.3 / 61 | 12.0 |
+| Biggest town | 73.0 | 13.7 / 30.7 / 88 | 13.1 / 78 | 11.5 |
+| Busiest platform | 46.9 | 21.3 / 113 / 190 | 15.7 / 151 | 11.9 |
+| High street | 51.4 | 19.5 / 108 / 149 | 17.9 / 147 | 11.2 |
+| Whole region | 61.3 | 16.3 / 28.0 / 93 | 11.4 / 77 | 14.7 |
+| Zooming 120 m to 18 km and back | **6.8-17.4** | 58-147 / 141-231 | 45-119 | 12-16 |
+| Panning fast at 900 m | **10.7-16.2** (first leg 54) | 62-93 / 135-147 | 51-81 | 12-15 |
+| Fastest speed | **8.2** | 122 / 246 / **11,558** | 114 / 11,547 | 12.6 |
+| Following a train | 51.2 | 19.5 / 133 / 277 | 15.7 / 142 | 12.6 |
+
+Memory peaks: working set 6.6 GB, commit 15.1 GB, video 8.4 GB. Zooming, fast panning and the fastest speed are the
+gate's worst; v0.5c gets the pads fix (section above) and the work below.
+
 ## 3. Fixed
 
 | When | What | Before | After |

@@ -34,7 +34,9 @@ public:
 	/** RoadAround: bit k set when the neighbour tile in the k-th of eight directions (0 east, anticlockwise) is road. */
 	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; uint8 RoadAround = 0; };
 	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; };
-	struct FInput { TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; };
+	/** A slip road's link to or from a motorway: a lane from A to B easing sideways from one lane offset to the other. */
+	struct FLink { FVector2D A = FVector2D::ZeroVector, B = FVector2D::ZeroVector; double LaneA = 0.0, LaneB = 0.0; uint8 Cls = 3, Surface = 4; };
+	struct FInput { TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; TArray<FLink> Links; };
 
 	/**
 	 * roads-core's geometry (docs/core/api.md 24.3) as input, when the core has it: runs as lines, junctions with the

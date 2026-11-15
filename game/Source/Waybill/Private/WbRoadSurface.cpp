@@ -228,6 +228,18 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		}
 		Out.Junctions.Add(MoveTemp(Junc));
 	}
+	// The interchanges' slip-road links (the core's records; build_road_geometry leaves them out): those starting here.
+	for (const wb::RoadLink& K : Map.road_links)
+	{
+		const FVector2D A(K.ax * 4.0, K.ay * 4.0), B(K.bx * 4.0, K.by * 4.0);
+		const int32 TX = FMath::FloorToInt32(A.X / 8.0), TY = FMath::FloorToInt32(A.Y / 8.0);
+		if (TX < X0 || TX >= X1 || TY < Y0 || TY >= Y1) { continue; }
+		FLink L;
+		L.A = A; L.B = B;
+		L.LaneA = K.lane_a_mm / 1000.0; L.LaneB = K.lane_b_mm / 1000.0;
+		L.Cls = wb::road_class(K.road); L.Surface = wb::road_surface(K.road);
+		Out.Links.Add(L);
+	}
 	for (const wb::present::RoadDeadEnd& D : G.dead_ends)
 	{
 		FDeadEnd End;
@@ -849,6 +861,28 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		}
 	};
 	for (const FLine& L : In.Lines) { Sides(L.S, L.Cls, L.Surface, L.bTown, L.bDeck, true); }
+	// Slip-road links: a lane's width of the motorway's surface along the eased lane, an edge line either side.
+	for (const FLink& K : In.Links)
+	{
+		const FVector2D D = (K.B - K.A).GetSafeNormal();
+		const double Len = FVector2D::Distance(K.A, K.B);
+		if (Len < 1.0) { continue; }
+		const int32 N = FMath::Max(2, FMath::CeilToInt32(Len / 2.0));
+		TArray<FSample> S;
+		for (int32 I = 0; I <= N; ++I)
+		{
+			const double F = double(I) / N, Smooth = F * F * (3.0 - 2.0 * F);
+			FSample Sm;
+			Sm.P = FVector(K.A + D * (Len * F) + LeftOf(D) * FMath::Lerp(K.LaneA, K.LaneB, Smooth), 0.0);
+			Sm.D = D;
+			Sm.Dist = Len * F;
+			S.Add(Sm);
+		}
+		const uint8 C = K.Cls >= 5 ? 4 : K.Cls, Sf = K.Cls >= 5 ? 4 : K.Surface;   // a motorway's links in its own tarmac
+		Strip(Bucket(C, Sf, Year, EPart::Carriage), S, false, -1.9, 1.9, 0.0, 0.0, 2, 1.0);
+		FBucket* PB = Bucket(C, Sf, Year, EPart::Paint);
+		for (const double Side : { -1.0, 1.0 }) { Strip(PB, S, false, Side * 1.75 - 0.06, Side * 1.75 + 0.06, 0.008, 0.008, 1, 1.0); }
+	}
 	// Street lamps along the town's runs (the kit's lamp of the era), every 26 m by the distance along the road, the
 	// sides taking turns, on the footway half a metre in from the kerb; none within a few metres of a run's ends.
 	if (FWbAssets::Get().Find(LampId))

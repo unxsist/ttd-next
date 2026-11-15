@@ -5,12 +5,12 @@
  "length": null,
  "bounds": {
   "min": [
-   -4.0,
+   -4.0482,
    -4.52,
    -6.5
   ],
   "max": [
-   4.0,
+   4.0489,
    4.0,
    0.7386
   ]
@@ -43,7 +43,7 @@
    0.0
   ]
  },
- "tris": 3142,
+ "tris": 3841,
  "materials": [
   "m_ashlar",
   "m_ashlar_wet",
@@ -51,11 +51,12 @@
   "m_cobble",
   "m_iron_paint",
   "m_iron",
-  "m_timber_pile"
+  "m_timber_pile",
+  "foliage_weeds"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 295236,
+ "bytes": 410368,
  "problems": [],
  "notes": "granite quay of about 1860: a station part (quay), one tile. Front (the water) at -Y. Origin on the quay surface at the tile centre.",
  "wmask": {
@@ -63,11 +64,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 46.1,
-  "coverage": 0.763,
-  "area_m2": 376.37,
-  "borrowed_faces": 0,
-  "seconds": 14.4,
+  "px_per_m": 46.0,
+  "coverage": 0.762,
+  "area_m2": 377.11,
+  "borrowed_faces": 1170,
+  "seconds": 4.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -81,8 +82,8 @@
   },
   "mean": [
    0.298,
-   0.021,
-   0.162,
+   0.022,
+   0.163,
    0.375
   ]
  },
@@ -245,6 +246,15 @@
     0.0423
    ],
    "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "foliage_weeds": {
+   "base_color_linear": [
+    0.2159,
+    0.2874,
+    0.0545
+   ],
+   "roughness": 0.9,
    "metallic": 0.0
   }
  }

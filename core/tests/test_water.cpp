@@ -266,14 +266,19 @@ WB_TEST(water_a_coaster_sails_between_the_ports_of_sallowwold) {
     WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
     w.companies[0].unlimited = true;
     w.cal.year = 1950;
-    // The generator's ports: quay ground at x 210, y 135..140 and x 238, y 21..26, fronts east.
-    const Plan qa = w.plan(cmd::build_quay(210, 135, kEdgeE, 5, -2));
+    // The generator's two ports: quay ground on a straight shore, the sea dredged deep in front.
+    const std::vector<std::pair<i32, i32>> ports = find_ports(w.map);
+    WB_EXPECT_EQ(ports.size(), static_cast<std::size_t>(2));
+    if (ports.size() < 2) return;
+    const i32 px = ports[0].first, py = ports[0].second;
+    const Plan qa = w.plan(cmd::build_quay(px, py, kEdgeE, 5, -2));
     if (!qa.ok()) std::printf("  quay: %s at %d,%d\n", why_problem(qa.problems[0]).c_str(), qa.problems[0].x, qa.problems[0].y);
     WB_EXPECT(qa.ok());
-    const u32 a = WB_MUST(w, cmd::build_quay(210, 135, kEdgeE, 5, -2)).id;
-    const u32 b = WB_MUST(w, cmd::build_quay(238, 21, kEdgeE, 6, -2)).id;
-    const u32 yard = WB_MUST(w, cmd::build_shipyard(210, 140, kEdgeE)).id;
-    WB_EXPECT_EQ(water_class(w.map, 211, 137), kWaterSea); // dredged
+    const u32 a = WB_MUST(w, cmd::build_quay(px, py, kEdgeE, 5, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(ports[1].first, ports[1].second, kEdgeE, 6, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(px, py + 5, kEdgeE)).id;
+    WB_EXPECT_EQ(water_class(w.map, px + 1, py + 2), kWaterSea); // dredged
+    // The port town takes goods (its houses within the quay's reach).
     ShipRun r = ship_line(w, a, b, yard, "coaster_goods");
     run_ships(w, r, 60000);
     WB_EXPECT(r.arrived_a >= 1);
@@ -299,6 +304,7 @@ WB_TEST(water_ship_pose_is_continuous) {
     sim.publish();
     present::ShipPose before, after;
     double worst_jump = 0, worst_turn = 0, lowest = 1e9, highest = -1e9;
+    bool saw_lock = false, saw_alongside = false;
     std::shared_ptr<const Snapshot> prev = sim.snapshot();
     for (int t = 0; t < 30000; ++t) {
         sim.step(1);
@@ -318,8 +324,12 @@ WB_TEST(water_ship_pose_is_continuous) {
             lowest = std::min(lowest, after.pos.z);
             highest = std::max(highest, after.pos.z);
         }
+        const std::string why = why_ship(*cur, cur->ships[0]);
+        saw_lock = saw_lock || why.find("rising 1 m") != std::string::npos;
+        saw_alongside = saw_alongside || why.find("Alongside at") != std::string::npos;
         prev = cur;
     }
+    WB_EXPECT(saw_lock && saw_alongside); // the "Why?" line follows the boat
     if (worst_jump > 0.01 || worst_turn > 2.0) std::printf("  pose jumps %.3f m, turns %.2f deg in a tick\n", worst_jump, worst_turn);
     WB_EXPECT(worst_jump <= 0.01);
     WB_EXPECT(worst_turn <= 2.0);
@@ -347,4 +357,33 @@ WB_TEST(water_two_ships_share_a_quay_in_turn) {
     }
     WB_EXPECT(r.arrived_a >= 3);
     WB_EXPECT(calls_second >= 3);
+}
+
+WB_TEST(water_a_waterway_puts_its_own_locks_in) {
+    // A slope west of the river climbing a metre a tile to a plateau at 10 m: dragged from the river
+    // bank up onto it, the waterway keeps to the land and climbs through a lock where it must.
+    World w;
+    make_water_world(w);
+    w.companies[0].unlimited = true;
+    for (i32 y = 0; y <= 48; ++y)
+        for (i32 x = 0; x <= 18; ++x) w.map.set_corner(x, y, x <= 14 ? 10 : 24 - x);
+    WB_EXPECT(w.map.heights_valid());
+    const Command c = tool::drag_waterway(w.map, *w.content, 39, 20, 4, 20);
+    const Plan p = w.plan(c);
+    if (!p.ok()) std::printf("  waterway: %s at %d,%d\n", why_problem(p.problems[0]).c_str(), p.problems[0].x, p.problems[0].y);
+    WB_EXPECT(p.ok());
+    int lock_items = 0;
+    for (const PlanItem& it : p.items) lock_items += it.what == PlanWhat::Lock ? 1 : 0;
+    WB_EXPECT_EQ(lock_items, 3);
+    WB_EXPECT(w.execute(c).ok());
+    WB_EXPECT_EQ(w.locks.size(), static_cast<std::size_t>(1));
+    if (!w.locks.empty()) {
+        WB_EXPECT_EQ(static_cast<i32>(w.locks[0].rise), 3);
+        WB_EXPECT_EQ(static_cast<i32>(w.locks[0].up), static_cast<i32>(kEdgeW));
+    }
+    WB_EXPECT_EQ(w.map.tile(8, 20).water_level, 6); // the upper reach
+    WB_EXPECT_EQ(w.map.tile(30, 20).water_level, 3);
+    // And it all comes back with one undo.
+    WB_EXPECT(w.execute(cmd::undo()).ok());
+    WB_EXPECT(w.locks.empty());
 }

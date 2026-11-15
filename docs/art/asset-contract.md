@@ -727,6 +727,43 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
 - **`wagon_grain_a`** (rolling stock): the four-wheel kit's underframe and length (6.00 m over couplers), sharing
   `wagon_wheelset_a`; anchors `hatch_a..c` (grain pours in) and `outlet_a/b` (it runs out below).
 
+### The new chains, stock piles, road station parts and loads (industry artist, night 3, 2026-11-15)
+
+- **Two assets per industry type**, an early and a modern one, named in `content/industries.wbdata` (`asset ... asset ...
+  from <year>`): `industry_<short type>_<year>_a`, e.g. `industry_steelworks_1900_a` / `industry_steelworks_1970_a`. Same
+  rules as above (yard in the mesh, front -Y, origin at the footprint's middle). The forests carry **`tree_<n>`** anchors
+  where the engine plants the flora area's spruce and pine (no trees in the mesh).
+- **Stock piles: `pile_<cargo id>_<n>`** (the simulation's cargo ids: `wood`, `planks`, `pulp`, `paper`, `iron_ore`, `steel`,
+  `goods`), 6 to 8 per output, each the centre of one short load's footprint on clear level yard at the yard's surface
+  height, 2.4 m apart in X and 3.4 m in Y, the load laid along Y. The engine draws the stock as copies of the load meshes
+  there, as many as the amount needs. Oil and fuel stand in the tanks and have none.
+- **More moving parts:** kind **`rocker`** (rocks about `axis` at `at` by +-`amplitude_deg` over `period_s`, optional
+  `phase_deg`): the pumpjacks' walking beams `industry_oilwells_1970_a_beam` and the 1975 sawmill's log loader
+  `industry_sawmill_1975_a_crane` (about Z, its rest pose mid-arc); kind `rotor` for the pumpjacks' cranks
+  (`_crank`, one turn per beam period) and the iron mine's sheaves; kind **`rocker_link`** for the pitmans (`_pitman`:
+  `at` the crank pin, kept pointing at `to`, the beam's tail pin).
+- **Road station parts** (core 1's kinds, `docs/core/api.md` 20.1), one tile each, eras 1910, 1930, 1965, 1995, 2045:
+  `stop_bus_<era>_a` (drive-through bus stop) and `stop_lorry_kerb_<era>_a` (drive-through goods stop) are drawn **over**
+  the straight road module of their tile (road along Y, origin at the tile centre on the formation; the furniture stands
+  on both footways), anchors `stop_l` (a vehicle going +Y stops with its front here, keeping left) and `stop_r`.
+  `stop_bus_bay_<era>_a` (bus bay) and `stop_lorry_<era>_a` (lorry bay) stand on their own tile, opening to -Y onto the
+  road in front: anchors `bay_0` (`bay_1`), `door`; a lorry bay has `pile_0`, `pile_1` on its dock with
+  `extra.pile_axis = "x"` (the waiting freight lies across the bay). Road depots `depot_road_<year>_a` (1905, 1930,
+  1965, 1995, 2045): door on -Y, anchors `door` and `inside`.
+- **An industry failing:** every industry asset has two overlays, `<asset>_struggling` and `<asset>_closed` (category
+  `building`, `extra.overlay_of`, `extra.industry_state`), drawn over the industry at the same origin and rotation
+  when its state says so. Struggling: a few panes broken and boarded, slipped slates, weeds at the walls' feet, rust
+  starting. Closed: most panes boarded or smashed, holes in the roofs and their glazing, moss on the roofs, ivy up the
+  walls, broad weed patches and willowherb on the yard, the gate shut (a timber hoarding before 1950, temporary mesh
+  fencing with a padlock after), a blank agent's board. With them the engine stops (closed) or thins (struggling) the
+  smoke, steam and fire glow on the industry's anchors, stops its moving parts, draws no stock on its `pile_*`
+  anchors, and raises the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed).
+  Machines' cab glass is on its own slot `glass_cab` (glass for the engine; the overlays leave it alone).
+- **Cargo loads** (category `prop`): `load_<what>_a` for a wagon's bed (about 6 x 2.4 m) and `load_<what>_short_a` for a
+  lorry's (about 3.2 x 2.2 m): `logs` (wood), `timber` (planks), `chips` (pulp), `paper`, `ore` (iron_ore), `coils`
+  (steel), `goods`, `drums` and the skid `tank_a` (oil, fuel). Origin at the middle of the bed, z = 0 the bed's top,
+  length along Y, nothing overhanging, so copies stand side by side; `extra.cargo` names the cargo, `extra.bed_m` the bed.
+
 ## Road vehicles (traffic engineer, 2026-11-14: what the ambient traffic needs)
 
 Cars, vans, lorries, buses and trams that drive the town's roads on their own (presentation only;
@@ -1019,8 +1056,8 @@ row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 
   LOW water**, copings at N + 1. In a head -Y is the outer end and +Y the chamber; the gates hang at y = -3 (a metre in
   from the outer edge). The upper head has the breast wall and its sill at +N. Gate leaves are parts listed in each head's
   sidecar: `lock_gate_lower_a_rN_r` / `_l` (lower heads, at.z = 0) and `lock_gate_upper_a_r` / `_l` (upper heads, at.z =
-  N): kind `gate`, axis Z, `at` = the heel post's axis (x = +-3.12, y = -3), `closed_deg` -18 / +18 (the mitre points into
-  the chamber), `open_deg` -88 / +88 (folded into the wall recesses on the chamber side), `swing_s` 6. The `water` block
+  N): kind `gate`, axis Z, `at` = the heel post's axis (x = +-3.12, y = -3), `closed_deg` (right/left leaf) -18 / +18 in a lower head and +18 / -18 in an upper head (the mitre always points
+  upstream: into the chamber at the low end, out to the upper pound at the high end), `open_deg` -88 / +88 (folded into the wall recesses on the chamber side), `swing_s` 6. The `water` block
   gives `low_z`, `high_z`, `bed_z`, `coping_z`, `chamber_x`, `gate_y`. Exported without a footprint (like the weir: they
   run to the tile's edges and the towpath over them).
 - Quays (station parts): `quay_stone_1850_a`, `quay_concrete_1950_a`, one tile, the water edge at -Y (`water_edge_y`), top
@@ -1073,8 +1110,12 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
     and `light_edge_r`. They also carry `light_threshold_*`, `light_approach_0` on `_end`, and `light_centre`.
   - **Taxiway pieces** (1 x 1): `airport_taxi_{straight,corner,tee,cross,hold}`. The corner joins -Y to +X and the tee
     branches to +X. On the hold piece the runway is toward -Y: the dashed lines are on its side.
-  - **Apron pieces:** `airport_apron` and `airport_apron_stand`. On the stand, the yellow lead-in runs from +Y, the nose
-    stops at the bar near -Y, and the anchor is `stand_stop`.
+  - **Apron pieces:**
+    - `airport_apron`, with the variants `_b`, `_c` and `_d`. Each variant is the same concrete turned and shifted half a
+      tile, with its own stains. Pick one per tile from a tile hash.
+    - `airport_apron_stand`, plus the numbered `airport_apron_stand_01` to `_12`. The yellow lead-in runs from +Y and the
+      nose stops at the bar near -Y; the anchor is `stand_stop`. The stand number is painted beside the lead-in,
+      readable from the cockpit.
 - **Buildings** follow the building rules (whole tiles, 0.5 m margin, sunk 10 cm). **Their -Y side faces the apron**
   (sidecar `airside: "-Y"`): hangar doors, gates, the tower's view.
   - **Grass field:** `airport_shed_1920_a` (1x1), `airport_windsock_a` (1x1), and `hangar_1920_a` (2x2).
@@ -1084,8 +1125,15 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
   - **Moving parts:**
     - `airport_windsock_a_sock`: kind `rotor`, axis Z; it yaws to stream downwind, along -Y at 0 degrees.
     - `tower_1960_a_radar`: kind `rotor`, axis Z.
-    - `terminal_2000_a_bridge`: kind `jet_bridge`, used twice. Its pivot is the rotunda, it swings about Z, and it
-      telescopes along its own -Y over `reach_m`.
+    - `terminal_2000_a_bridge`: kind `jet_bridge`, used twice. It is the outer tunnel. Its pivot is the rotunda at
+      floor height 4.3 m. It yaws about Z within `yaw_deg` and tilts about its own X within `pitch_deg`.
+    - `terminal_2000_a_bridge_cab`: kind `jet_bridge_cab`, nested in the bridge's `parts`. It holds the inner tunnel,
+      cab, bellows and drive wheels, and slides along the bridge's own -Y by `slide_m` (0 to 8 m). Its pivot, the
+      bumper's foot, meets the door sill.
+    - **To dock at a door D:**
+      - yaw is the angle in plan from the rest direction to D;
+      - pitch = atan2(D.z - 4.3, horizontal distance);
+      - slide = distance - `reach_m[0]`.
     - `terminal_2000_a_pier`: kind `fixed`, used twice. It is the glazed link and gate rotunda on their columns, which
       reach 12 m beyond the terminal's footprint over the apron, so they are a part rather than the body. It never moves.
   - `airport_approach_light_a` (1x1): one approach light bar, five lamps facing -Y on a 2.4 m mast, with anchors

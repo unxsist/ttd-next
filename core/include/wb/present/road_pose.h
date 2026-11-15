@@ -52,6 +52,7 @@ struct RoadPlace {
     u8 exit = 0;        // equal to entry: turning round, in a bay, or at a depot door
     u8 move = 0;        // RoadMove: straight, left, right, turn round, bay, out of a depot, into a depot
     double along = 0;   // 0..1 through the movement
+    double deck_m = -1; // on a bridge (a road deck, or a town's stone bridge): the road's height there; -1 on the ground
     bool valid = false;
 };
 

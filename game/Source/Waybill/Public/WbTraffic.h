@@ -45,7 +45,7 @@ public:
 	// >>> modes (engine C, night 3): the player's road vehicles (docs/core/api.md 20.3), drawn as the traffic is, in the
 	// company's colour. The core's pose places them; the raw placement (road_place) puts the middle on exactly the lane the
 	// ambient cars use here (the kit's lane, narrowed streets and all), and the whole vehicle is moved by that difference.
-	struct FFleetPlace { int32 X = 0, Y = 0, Entry = 0, Exit = 0; double Along = 0.0; bool bValid = false; };   // Along 0..1
+	struct FFleetPlace { int32 X = 0, Y = 0, Entry = 0, Exit = 0; double Along = 0.0; bool bValid = false; double DeckM = -1.0; };   // Along 0..1; DeckM: on a bridge, the road's height
 	struct FFleetCar
 	{
 		uint32 Id = 0;
@@ -60,7 +60,12 @@ public:
 		FLinearColor Livery = FLinearColor(0.5f, 0.05f, 0.04f);
 		int32 Company = 0;
 		bool bVisible = true;
+		FName Load, LoadLong;                         // what it carries (art 13's short and full loads), none when empty
+		uint8 State = 4;                              // wb::RoadState: its brake lights and indicators follow it
 	};
+	/** A lamp of the player's vehicles this frame (brake lights, indicators), map metres: drawn by the modes (FWbModes). */
+	struct FFleetLamp { FVector Pos; FLinearColor Colour; float Strength = 8.0f; float Size = 0.5f; };
+	const TArray<FFleetLamp>& GetFleetLamps() const { return FleetLamps; }
 	/** Every frame, before Update: the player's vehicles placed for the frame. */
 	void SetFleet(TArray<FFleetCar>&& InFleet) { Fleet = MoveTemp(InFleet); }
 	int32 NumFleet() const { return Fleet.Num(); }
@@ -84,6 +89,7 @@ private:
 		TArray<FLinearColor> Palette;     // the colours its kind is painted in, in its years
 		struct FWheel { FName Mesh; FVector At = FVector::ZeroVector; double Radius = 0.4; bool bSteer = false, bLeft = false; };
 		TArray<FWheel> Wheels;
+		TArray<FWheel> Cargo;             // modes (engine C): the load as parts of kind cargo (sidecar), shown when it carries something
 		double Wheelbase = 2.5;
 		// An articulated lorry's trailer: its asset, the tractor's hitch and the trailer's kingpin (asset metres).
 		FName Trailer;
@@ -163,6 +169,8 @@ private:
 	TMap<FString, FDrawn> ArtDrawn;
 	FDrawn& ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour, bool bStatic = false);
 	TArray<FFleetCar> Fleet;                  // modes (engine C)
+	TArray<FFleetLamp> FleetLamps;
+	double LampClock = 0.0;
 	void DrawFleet(const AWbTerrain* Terrain);   // modes (engine C)
 	FStats Stats;
 };

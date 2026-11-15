@@ -30,6 +30,11 @@ def wall_run(pl, behind="bank", seed=1, behind_pl=None):
     o = [ww.brick_wall(pl, BED - 0.05, WALL_TOP, z_wet=0.0)]
     o += ww.copings(pl, TOP, width=COP, seed=seed)
     bp = behind_pl or pl
+    pts = ww.edge_points(pl, COP + 0.05, TOP - 0.02, step=0.18, seed=seed * 3 + 1, keep=0.9)          # along the coping's back
+    pts += ww.edge_points(pl, -0.02, (0.03, 0.25), step=0.6, seed=seed * 3 + 2, keep=0.25)            # from the joints just above the water
+    if behind == "towpath":
+        pts += ww.edge_points(pl, TOW + 0.08, TOP - 0.06, step=0.15, seed=seed * 3 + 3, keep=1.0)       # the towpath's grassy outer edge
+    o.append(sk.tufts(pts, h=0.26, seed=seed, blades=(6, 12)))
     if behind == "towpath":
         o.append(ww.strip(bp, COP, TOW, TOP - 0.03, "m_gravel_towpath", name="towpath", fall=0.04, edge=0.15))
     elif behind == "bank":

@@ -88,6 +88,10 @@ def stone():
         o.append(rs.revolve([(0.075, -0.02), (0.1, -0.02), (0.1, 0.02), (0.075, 0.02), (0.075, -0.02)], "Y", (x, FACE_Y - 0.05, -0.75), 12, sk.IRON, "ring", "fittings"))
     o += ladder_recess(0.9, 0.0, -3.4)
     o += piles([-3.4, -1.0, 2.0], -3.6, 0.15)
+    rng = np.random.default_rng(23)
+    wp = ww.edge_points(front_pl(), 0.79, 0.0, step=0.3, seed=24, keep=0.7)
+    wp += [(float(rng.uniform(-3.9, 3.9)), float(rng.uniform(-3.0, 3.9)), 0.0) for _ in range(22)]     # between the setts
+    o.append(sk.tufts(wp, h=0.12, seed=25, blades=(3, 7)))
     anchors = {"berth_centre": [0.0, FACE_Y, -2.0], "pile_0": [-1.5, 0.8, 0.0], "pile_1": [1.8, 0.8, 0.0], "crane_0": [-2.0, -1.4, 0.0], "lamp": [3.6, FACE_Y + 1.2, 0.0]}
     return o, anchors, "granite quay of about 1860"
 

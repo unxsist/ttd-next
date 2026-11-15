@@ -125,6 +125,7 @@ std::string why_industry(const Snapshot& s, u32 industry_id) {
         return name + " is cutting back: only " + num(share) + " % of its " + cargo + " has been carried lately. Above 60 % it grows again.";
     case kWhyIndFallingUnserved: return name + " is running down for want of customers: only " + num(share) + " % of its " + cargo + " is carried.";
     case kWhyIndClosing: {
+        if (st->state == kIndustryClosed) return name + " has closed. Its yard stands empty until it is cleared.";
         const i32 left = static_cast<i32>(st->closes_month) - static_cast<i32>(s.economy_month);
         return name + " will close in " + num(max_of(0, left)) + (left == 1 ? " month" : " months") + " unless its " + cargo +
                " is carried again for three months running.";
@@ -188,6 +189,54 @@ std::string why_train(const Snapshot& s, const present::TrainView& t) {
     if (t.depot_target != kNoId) return "On its way to " + depot_name(s, t.depot_target) + ".";
     if (!next.empty()) return "On its way to " + next + ".";
     return "Running.";
+}
+
+std::string road_vehicle_name(const Snapshot& s, u32 id) {
+    using namespace why_impl;
+    const present::RoadVehicleView* v = nullptr;
+    for (const present::RoadVehicleView& r : s.road_vehicles)
+        if (r.id == id) v = &r;
+    if (v == nullptr) return "a road vehicle";
+    const bool bus = s.map->content != nullptr && v->type < s.map->content->vehicles.size() && s.map->content->vehicles[v->type].cargo == s.map->content->passengers;
+    const std::string kind = bus ? "bus" : "lorry";
+    u32 nth = 0, count = 0;
+    for (const present::RoadVehicleView& r : s.road_vehicles) {
+        if (r.line != v->line || v->line == kNoId) continue;
+        ++count;
+        if (r.id <= id) ++nth;
+    }
+    for (const LineView& l : s.map->lines)
+        if (l.id == v->line && v->line != kNoId) return "the " + l.name + " " + kind + (count > 1 ? " " + num(nth) : std::string());
+    return kind + " " + num(pool_index(id) + 1);
+}
+
+std::string why_road_vehicle(const Snapshot& s, const present::RoadVehicleView& v) {
+    using namespace why_impl;
+    const std::string next = v.next_station != kNoId ? station_name(s, v.next_station) : std::string();
+    const std::string here = v.station != kNoId ? station_name(s, v.station) : std::string();
+    switch (static_cast<RoadState>(v.state)) {
+    case RoadState::InDepot:
+        if (v.depot_target == kNoId && v.reason == static_cast<u8>(WaitReason::NoLine)) return "Waiting in " + depot_name(s, v.depot) + ": its line needs two stops before it can set off.";
+        if (v.reason == static_cast<u8>(WaitReason::TrackOccupied)) return "Waiting in " + depot_name(s, v.depot) + " for the road outside the door to clear.";
+        if (v.reason == static_cast<u8>(WaitReason::NoRoute)) return "Waiting in " + depot_name(s, v.depot) + ": no road leads from here to its line's stops.";
+        return "Stopped in " + depot_name(s, v.depot) + ". Give it a line to send it out again, or sell it for " + money_text(v.value) + ".";
+    case RoadState::Loading: return "Loading at " + here + ": " + num(v.load) + " of " + num(v.capacity) + " aboard.";
+    case RoadState::Queued:
+        return next.empty() ? std::string("Waiting for the road ahead to clear.")
+                            : "Waiting behind another vehicle on its way to " + next + ": at a junction, or for a free place at the stop.";
+    case RoadState::Crossing: return "Waiting at the level crossing for a train to pass.";
+    case RoadState::BrokenDown:
+        return "Broken down at the roadside. It will limp on at half speed in a moment" +
+               (v.age_years >= v.life_years ? ": at " + num(v.age_years) + " years it is past its working life of " + num(v.life_years) + ", and old vehicles fail more often." : std::string("."));
+    case RoadState::NoRoute:
+        return next.empty() ? std::string("No road leads to where it is going.")
+                            : "No road leads from here to " + next + " (or the stop there does not take what it carries). Build a road to join them.";
+    case RoadState::Idle: return "This vehicle has no line to run. Give it a line with two or more stops.";
+    default: break;
+    }
+    if (v.depot_target != kNoId) return "On its way to " + depot_name(s, v.depot_target) + ".";
+    if (!next.empty()) return "On its way to " + next + ".";
+    return "Driving.";
 }
 
 std::string why_problem(Err code, i32 n1, i32 n2) {
@@ -481,5 +530,50 @@ bool place_centre(const Snapshot& s, PlaceRef p, double& x_m, double& y_m) {
 }
 
 } // namespace present
+
+} // namespace wb
+
+namespace wb {
+
+std::string why_ship(const Snapshot& s, const present::ShipView& v) {
+    using namespace why_impl;
+    const std::string next = v.next_station != kNoId ? station_name(s, v.next_station) : std::string("its next quay");
+    const std::string here = v.station != kNoId ? station_name(s, v.station) : next;
+    const std::string yard = depot_name(s, v.depot);
+    std::string unit = "tonnes";
+    if (s.map != nullptr && v.type < s.map->content->vehicles.size()) {
+        const i16 c = s.map->content->vehicles[v.type].cargo;
+        if (c >= 0 && static_cast<std::size_t>(c) < s.map->content->cargo.size()) unit = s.map->content->cargo[static_cast<std::size_t>(c)].unit + "s";
+    }
+    const present::LockView* lock = nullptr;
+    for (const present::LockView& l : s.locks)
+        if (l.id == v.lock) lock = &l;
+    switch (v.state) {
+    case ShipState::InDepot:
+        if (v.reason == WaitReason::Stopped) return "Laid up in " + yard + ". Give it a line to send it out again, or sell it.";
+        if (v.reason == WaitReason::NoLine) return "Waiting in " + yard + ": its line needs two stations with a quay.";
+        if (v.reason == WaitReason::NoRoute)
+            return "Waiting in " + yard + ": no water it can use leads from here to its line's quays. A canal, or a lock where the water steps, would join them; a big ship needs a river or the sea.";
+        return "Waiting in " + yard + ".";
+    case ShipState::Leaving: return "Launching from " + yard + ".";
+    case ShipState::UnderWay: return "Under way to " + next + ".";
+    case ShipState::Slowing: return "Slowing for " + next + ".";
+    case ShipState::Turning: return v.berthed ? "Coming alongside at " + here + "." : std::string("Turning round.");
+    case ShipState::WaitingLock:
+        if (lock != nullptr && lock->ship != kNoId && lock->ship != v.id) return "Waiting at the lock gates: the lock is working for another boat.";
+        return "Waiting at the lock gates while the lock is made ready.";
+    case ShipState::InLock:
+        if (lock != nullptr && lock->phase == LockPhase::Filling) return "In the lock, rising " + num(lock->rise) + " m.";
+        if (lock != nullptr && lock->phase == LockPhase::Emptying) return "In the lock, going down " + num(lock->rise) + " m.";
+        return "In the lock while the gates are worked.";
+    case ShipState::WaitingBerth: return "Holding off the quay at " + next + " while another boat lies alongside. A second quay there would take it.";
+    case ShipState::Berthed: return "Alongside at " + here + ": " + num(v.load) + " " + unit + " aboard of " + num(v.capacity) + ".";
+    case ShipState::NoRoute:
+        return "No water this boat can use leads from here to " + next + ". A canal, or a lock where the water steps, would join them; a canal or lock may be too small for it, or a bridge too low (a boat needs 2 m under a deck, a ship 7 m).";
+    case ShipState::Idle: return "This boat has no line. Give it a line with two stations that have a quay.";
+    case ShipState::Entering: return "Going into " + yard + ".";
+    }
+    return "Under way.";
+}
 
 } // namespace wb

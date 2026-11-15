@@ -14,6 +14,14 @@ namespace wb {
 // What a train is doing, or why it stands: "Waiting at Madderbridge for the Elmby line's train 2
 // to clear the single track ahead."
 std::string why_train(const Snapshot& s, const present::TrainView& train);
+// What a bus or lorry is doing, or why it stands (docs/core/api.md 20.3): "Waiting behind another
+// bus for its place at Madderbridge.", "Waiting at the level crossing for a train to pass."
+std::string why_road_vehicle(const Snapshot& s, const present::RoadVehicleView& v);
+// "the Madderbridge buses' bus 2", "lorry 7": how a road vehicle is called in sentences.
+std::string road_vehicle_name(const Snapshot& s, u32 road_vehicle_id);
+// What a ship is doing, or why it waits (docs/core/api.md 22.5): "Waiting for the lock at
+// Madderbridge weir: it is filling for another boat."
+std::string why_ship(const Snapshot& s, const present::ShipView& ship);
 
 // Why a plan cannot be built, from one of its problems: "The ground here is 5 m below the
 // track, and an embankment can be at most 3 m high. A bridge would carry it."

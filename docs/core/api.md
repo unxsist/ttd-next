@@ -1037,8 +1037,10 @@ and several outputs (the sawmill: planks and pulp).
   before the era curve (0 until its first review: the type's base; `industry_level_of` reads it);
   `good_month`, the last month its share was 60 % or more; `prod3`, `trans3`, the last three
   months' production and carriage (`industry_share3`);
-- `Industry::state`: `kIndustryOpen` or `kIndustryClosing` (notice given; `closes_month` the
-  economy month it goes); `failing_months`, `ok_months`, `opened_month`, `last_change` (a
+- `Industry::state`: `kIndustryOpen`, `kIndustryClosing` (notice given; `closes_month` the
+  economy month it goes) or `kIndustryClosed` (derelict: it stands for `kIndustryDerelictMonths`,
+  60, making and taking nothing (`station_reaches_industry` is false for it), then its yard is
+  cleared; `closes_month` is then when it closed); `failing_months`, `ok_months`, `opened_month`, `last_change` (a
   `wb::IndustryChange`: `kChangeWellServed`, `kChangeServed`, `kChangeDropped`, `kChangeUnserved`).
 - **When**: `industries_month(world)` once an economy month as the books close
   (`core/src/industries.cpp`): levels, failing, notices and closing, then perhaps one opening.
@@ -1055,7 +1057,10 @@ industry window read them.
 
 **What the screen reads**: `IndustryStatus` (`Snapshot::industries`) adds per output cargo
 `level`, `made_month` (what it makes a month now, the era applied) and `share3` (per mille
-carried over three months); and `state`, `closes_month`, `last_change`, `why` (a
+carried over three months); and `state`, `closes_month`, `last_change`, `look` (a
+`wb::IndustryLook` for the art's overlays: `kLookRunning`; `kLookStruggling`, draw
+`<asset>_struggling`, while under notice, failing six months or more, losing its service or idle;
+`kLookClosed`, draw `<asset>_closed`, derelict), `why` (a
 `wb::IndustryWhy`: `kWhyIndSteady`, `Unserved`, `Rising`, `FallingDropped`, `FallingUnserved`,
 `Closing`, `IdleWorks`, `WaitingForInput`, `AtCapacity`, `Consumer`) with `why_cargo`.
 `why_industry(snapshot, industry_id)` (`wb/present/why.h`) gives the sentence: "Nobody carries
@@ -1927,16 +1932,61 @@ tables) is written in a tagged block at the end of the state stream (`'DEST'`), 
 rule is on or anything of it exists, so games on the anywhere rule keep their exact stream and
 hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascending tags.
 
+### 19.6 Balance under destinations (re-measured 2026-11-15, on main with core 3's chains)
+
+New county games use destinations (`tools/mapgen/county.cpp` and the three Marlvale maps say
+`rules destinations`). `wb_autopilot --destinations` / `--anywhere` force a rule; without either it
+plays the map's; `--demand` prints what the overlay and the windows would show at the end. The
+same games, both rules (the build PC, MSVC build, Cozy, after core 3's autopilot fix 4dc047ac):
+
+| Game | Anywhere | Destinations |
+|---|---|---|
+| Marlvale 256, 20 years: balance at the end | ¤1,822,024 | ¤1,804,990 (-0.9 %) |
+| First line pays back | 1 y 9 m | 1 y 10 m |
+| Decades game (4 km, 1905 to 2050): balance in 2050 | ¤1,892,423 | ¤2,042,901 (+8 %) |
+| Passengers a year in 2050 | 242,478 | 248,539 |
+| Maglev Madderbridge - Elmby pays back | 3 y 0 m (243 pieces, ¤117,806) | 4 y 8 m (332 pieces, ¤161,000) |
+
+The passenger trains run full under either rule (117 to 119 a trip of 120 on Marlvale, 172 to 175
+of the maglev's), so where people go changes little of the money. The maglev's slower payback
+comes from its route: in both measurements the route finder laid a longer, dearer guideway under
+destinations (the towns grow a little differently); per trip it earns the same.
+
+The decades game under destinations, Cozy (units a year by cargo; ratings):
+
+| Year | Balance | Passengers | Coal | Grain | Flour | Wood | Iron | Road | Passenger rating | Freight rating | Trains |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 0 | 0 | 0 | 79 % | 81 % | 8 |
+| 1930 | 323,171 | 99,004 | 15,288 | 20,952 | 20,022 | 14,280 | 26,418 | 0 | 56 % | 71 % | 12 |
+| 1950 | 572,258 | 150,158 | 21,840 | 25,608 | 27,072 | 15,708 | 30,192 | 34,595 | 57 % | 74 % | 12 |
+| 1970 | 793,419 | 145,751 | 24,024 | 24,444 | 27,072 | 18,564 | 33,966 | 31,951 | 56 % | 72 % | 13 |
+| 1990 | 1,254,517 | 183,796 | 18,928 | 16,214 | 17,670 | 14,980 | 28,360 | 35,105 | 58 % | 73 % | 13 |
+| 2010 | 1,193,169 | 178,381 | 29,848 | 26,532 | 22,560 | 14,980 | 38,286 | 35,369 | 59 % | 73 % | 14 |
+| 2030 | 1,677,834 | 262,709 | 28,392 | 28,278 | 27,072 | 14,980 | 42,540 | 36,554 | 55 % | 72 % | 14 |
+| 2050 | 2,042,901 | 248,539 | 21,112 | 17,688 | 27,072 | 16,050 | 28,360 | 36,056 | 56 % | 73 % | 14 |
+
+The autopilot builds only direct lines, so it never changes trains: transfers are measured by
+`core/tests/test_demand.cpp` (a two-line chain with changes at the middle station, each leg paid;
+a bus feeding a train: 362 changes in eight months, legs of ¤1,774 to the bus; a bus across one
+town; an overloaded express spilling onto the way through a change).
+
+**Cost** (measured on the small machine under load, a 1,024-tile world with 300 towns, 147 stations, 73
+lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations rule adds about
+0.1 ms a tick to the simulation (offers, re-planning, routes cached until the lines change or the
+month turns). Gathering the overlay and the places' destinations costs 0.8 ms and is done once a
+second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load or
+`publish`); the station windows' groups cost 0.1 ms a snapshot.
+
 ## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
 
 > **Status (2026-11-15): on main and tested** (`core/tests/test_road.cpp`): the shared
 > model, the road tool (one-corner and routed drags, bridges), stops, bays, depots, road vehicles
 > with lines, the snapshot views and poses. Rules in `docs/mechanics/14-road-vehicles.md` section
 > 7. Headers: `wb/station.h` (parts), `wb/road.h` (roads, road vehicles), `wb/present/road_pose.h`.
-> Not yet: the junction box rule (crossing streams pass through each other), road vehicle
-> breakdowns, the autopilot's road lines. A scene for the engine: `wb_road_scene <map> <content>
-> <out.wbsave> [seconds]` builds bus lines in and between Marlvale's towns and a lorry line and
-> saves the running game.
+> Since then: the junction rule, breakdowns, level crossings by the road tool, road
+> vehicles over the towns' stone bridges, "Why?" sentences, the autopilot's road company. A scene
+> for the engine: `wb_road_scene <map> <content> <out.wbsave> [seconds]` builds bus lines in and
+> between Marlvale's towns and a lorry line with the era's vehicles and saves the running game.
 
 ### 20.1 The shared model: modes, carriers, parts (agreed with cores 2, 4, 5)
 
@@ -2057,6 +2107,25 @@ Road vehicles drive over it at the deck's height (`pose_road_vehicle`). For the 
 road deck on every `kTileRoadDeck` tile at `bridge_level` with the kind's kit and the road's
 surface on top; the banks either side are ordinary road tiles. Roads may climb 3 m across a tile
 (`road_balance::kMaxClimbM`).
+
+### 20.4c Traffic rules, breakdowns, words
+
+- **Junctions** (three or four arms): a vehicle waits at the line (`RoadState::Queued`) while another
+  is in the junction on a movement that crosses its own; the two straight streams, and two left
+  turns from opposite sides, share it. A vehicle stood still for 30 s drives on regardless (a jam
+  clears). **Level crossings**: it waits at the edge (`Crossing`) while a train holds or has
+  reserved the crossing's track. Ambient traffic never holds a player's vehicle up.
+- **Breakdowns** follow the tier like trains': 10 s standing at the roadside (`BrokenDown`, event
+  `RoadVehicleBrokeDown`), then 30 s at half speed; old vehicles fail more often.
+- **The towns' stone bridges** (`bridge_road_*` objects, no road tiles under them) carry road
+  vehicles as a straight road at the land's level at their ends. On every bridge, a player's or a
+  town's, the path step says the road's height: `RoadStep::deck_mm` (-1 on the ground),
+  `RoadPlace::deck_m`; `pose_road_vehicle` uses it.
+- **Words** (`wb/present/why.h`): `why_road_vehicle(snapshot, view)` ("Waiting at the level crossing
+  for a train to pass.", "Loading at Madderbridge: 31 of 56 aboard.") and `road_vehicle_name`.
+- **The autopilot** (`wb_autopilot --roads`, on in `--until`) runs a road company beside the railway
+  (`core/tools/road_pilot.h`): town buses with one stop joined to the railway's station, buses between
+  the nearest towns, lorries from producers no station serves; a "road lines" table at the end.
 
 ### 20.4 Roads for the engine
 
@@ -2222,77 +2291,85 @@ regions, a coast when Core 4's coast is in).
 | `Map::chunk_unchanged` (12.1) | as before: rebuild a chunk only when it changed |
 ## 22. Water: canals, locks, quays, ships (night 3, core 4)
 
-The rules are `docs/mechanics/15-water.md`. Headers: `wb/water.h` (tiles, classes, locks),
-`wb/present/ship.h` (ship and lock views and poses), the factories in `wb/command.h`, the tools
-in `wb/tool.h`. **Status: draft interface, published before the code (15 Nov).** Names
-and fields below are what lands; anything marked *later* is not there tonight.
+The rules are `docs/mechanics/15-water.md`. Headers: `wb/water.h` (tiles, classes, locks, the
+water tools), `wb/present/ship.h` (ship and lock views and poses), the factories in
+`wb/command.h`, `wb/present/why.h` (`why_ship`). **Status (15 Nov): everything below is on
+main and tested** (`core/tests/test_water.cpp`; MSVC: no warnings at /W4, all tests pass with the
+Linux hashes).
 
 ### 22.1 Water on the map
 
 Water is what it was: `Tile::ground == Water`, surface at `Tile::water_level` (metres). Draw the
-water plane there; the terrain is below it. New: **what kind of water** a tile is, in the low
-bits of `Tile::ground_var` on water tiles (the bits were always 0 on water, so every existing map
-and golden is unchanged):
+water plane there; the terrain is below it. What kind of water a tile is sits in the low bits of
+`Tile::ground_var` on water tiles (they were always 0 on water, so old maps read as natural water):
 
 ```cpp
 #include "wb/water.h"
-u8 k = wb::water_work(tile);        // kWorkNone (natural: river, pond, sea), kWorkCanal, kWorkLock
+u8 k = wb::water_work(tile);            // kWorkNone (river, pond), kWorkCanal, kWorkLock, kWorkSea
 wb::Edge e = wb::water_work_edge(tile); // canal: the side its towpath is on; lock: towards the high end
-u8 c = wb::water_class(map, x, y);  // kWaterNone 0, kWaterCanal 1, kWaterRiver 2, kWaterSea 3 (derived)
-bool sea = wb::water_is_sea(map, x, y); // natural water at the county's sea level and joined to the map's sea edge
+u8 c = wb::water_class(map, x, y);      // kWaterNone 0, kWaterCanal 1, kWaterRiver 2, kWaterSea 3 (derived)
+bool sea = wb::water_is_sea(map, x, y); // kWorkSea
+i32 deck = wb::deck_level(tile);        // a rail or road bridge deck over it, or kNoWater
 ```
 
+- **Class** (derived): canals and locks are class canal (2 m deep); natural water is classed by
+  its depth (`water_level` minus its lowest corner: 1 canal, 2 river, 3+ sea) when it is *open*
+  (two or more corners under the surface); a shore tile with one wet corner is class none.
 - **Canal tiles**: ground Water, `water_level` = the canal's surface; copings 1 m above it; 6 m of
-  water centred in the tile along the canal's way; towpath (1.6 m) on edge `water_work_edge`. Its
-  ways out: every neighbour that is water at the same level and not a lock's side (a canal draws
-  straight, corner, T, cross and end pieces from that). The land's corners are unchanged (a
-  canal is a cut and a bank, like track's formation): draw the cut walls down from the land to
-  the copings, or the embankment up to them.
-- **Lock tiles**: ground Water, `water_level` = the lock's **low** level; the row's axis is
-  `water_work_edge`'s. Its live state (chamber level, gates) is in the snapshot (22.5).
-- **Sea**: natural water whose `water_is_sea` is true (surf, swell, the coast line on screen).
-  The coastline is where sea tiles meet land; beaches are `Sand` tiles a metre above the sea,
-  cliffs are land that rises 3 to 4 m an edge from the water.
+  water in the middle of the tile; towpath (1.6 m) on edge `water_work_edge`. Its ways out: every
+  neighbour that is water at the same level (draw straight, corner, T, cross and end pieces from
+  that). The land's corners are unchanged: draw the cut walls from the land down to the copings,
+  or the bank up to them (the land lies between the water level and 4 m above it).
+- **Lock tiles**: ground Water, `water_level` = the lock's **low** level; a row of 3 to 6 along
+  `water_work_edge`. Its live state is in the snapshot (22.5).
+- **Sea**: natural water marked kWorkSea (map file: `water x0 y0 x1 y1 L sea`). Beaches are
+  `Sand` tiles beside it a metre up; cliffs are land stepping 4 m an edge. See county.md, "The coast".
+- On Marlvale the river is class canal along its whole length on both sides of the weir (barges,
+  narrowboats and motor barges go everywhere), river class above the weir and in stretches below.
 
 ### 22.2 Canals
 
 ```cpp
-wb::Command c = wb::tool::drag_canal(map, content, x0, y0, x1, y1, bend_late); // a straight run or an L
-wb::Plan p = sim.plan(c);   // items: one per tile (Build / Keep), d[4] = land minus copings per corner
-if (p.ok()) sim.submit(c);
+wb::Command c = wb::tool::drag_canal(map, content, x0, y0, x1, y1, bend_late);  // straight, or an L
+wb::Plan p = sim.plan(c);   // items PlanWhat::Canal: Build or Keep, level, d[4] = land minus copings
 ```
 
-`CmdType::BuildCanal` (120): `a0` level of the water, `ext` the tiles in order (x, y pairs).
-`RemoveCanal` (121): `a0..a3` a tile rectangle. Prices: `balance::kCanalTile` 450 and earthworks
-as for track; salvage 20 %.
+**A waterway that climbs:** `tool::drag_waterway(map, content, x0, y0, x1, y1, bend_late)` follows the
+land and, wherever it rises or falls beyond the canal's reach, puts a lock of three tiles in (rise 1
+to 4 m, straight on): one command, one ghost (plan items `Canal` and `Lock`), one price. Where no
+lock fits (a bend, the end of the drag) the plan names the tile. This is the tool the build bar's
+canal button should use.
+
+`BuildCanal` (120): `a0` the water level, `ext` the tiles (x, y pairs); or `a1` = 1 and `ext` (x, y,
+info) triples, info = level | lock << 8 | up edge << 9 | rise << 11 (what `drag_waterway` makes). The tool takes the level of
+the water beside its first tile, else the first tile's lowest corner less a metre. The land may
+lie 1 m below the copings (a bank) to 3 m above (a cutting); water beside it at another level is not
+joined (`Err::WaterLevelDiffers` if the drag runs into it). `RemoveCanal` (121): a rectangle.
+Price `kCanalTile` 450 + 40 a corner-metre of earthworks; salvage 20 %; upkeep 6 a year.
 
 ### 22.3 Locks
 
 ```cpp
-wb::Command c = wb::tool::lock(map, x, y, up_edge, length);     // (x, y) the low end tile; length 3..6
-wb::Command s = wb::tool::suggest_lock(map, x, y);              // the best lock through or next to that tile, or an empty command
+wb::Command s = wb::tool::suggest_lock(map, x, y);         // the best lock through or beside (x, y), or Nop
+wb::Command l = wb::cmd::build_lock(x, y, up_edge, length); // (x, y) the low end tile, length 3..6
 ```
 
-`BuildLock` (122): `a0 x, a1 y, a2 up Edge, a3 length`. Result id = lock. `RemoveLock` (123):
-`a0` lock id. Price `kLockBase` 2,500 + `kLockPerMetre` 900 x rise + `kLockTile` 300 a tile.
-`World::locks` is a `Pool<Lock>` (`wb/water.h`): `x, y, up, length, low, rise` and its cycle.
+`BuildLock` (122) joins water at its low end (the tile beyond, at `low`) to water at its high end
+(at `low + rise`, rise 1..4 m): build the canals first. Its tiles may be land, shore or open water;
+weir pieces in its row go (a lock in the weir line, as real ones stand). **At Marlvale's weir**,
+`suggest_lock` at the weir's tile gives a 6-tile lock in the weir line (x 111..116, y 116). Result id
+= lock id = the low end tile's index. `RemoveLock` (123). Price `kLockBase` 2,500 + `kLockPerMetre`
+900 a metre + `kLockTile` 300 a tile. `World::locks` (`Lock`: x, y, up, length, low, rise, phase).
 
 ### 22.4 Quays and shipyards
 
-A quay is a station part (`StationPart`, kind `kPartQuay` 5, core 1's section 20): a row of 1 to 8
-tiles, one deep, `rot` = the edge its front faces (towards the water; 0 S, 1 E, 2 N, 3 W).
-
-```cpp
-wb::Command q = wb::tool::quay(map, x, y, rot, length, station);   // station: -1 nearest of the company, -2 new, or an id
-wb::Command d = wb::tool::shipyard(map, x, y, rot);
-```
-
-`BuildQuay` (124): `a0 x, a1 y` (first tile; the row runs east for `rot` S/N, north for E/W),
-`a2 rot, a3 length, a4 station`. `RemoveQuay` (125): `a0..a3` rectangle. `BuildShipyard` (126):
-`a0 x, a1 y, a2 rot`: a `Depot` with `mode` 2, `entry` = rot. `RemoveShipyard` (127): `a0` depot.
-A quay tile's ground becomes `Paving`, `Tile::station` = station slot + 1; a shipyard's tile
-`Tile::depot`. Draw the quay edge at the tile's front edge, its top at the tile's land height
-(1 to 3 m over the water in front). Catchment 8 tiles round a quay tile.
+A quay is a station part (kind `kPartQuay` 5, section 20.1): a row of 1 to 8 tiles one deep, `rot` =
+the edge its front faces (the water; 0 S, 1 E, 2 N, 3 W). `cmd::build_quay(x, y, rot, length,
+station)` (124): the row runs east for rot S/N, north for E/W; station -1 nearest, -2 new, an id.
+Each tile is land or a shore tile, at most 3 m over the open water in front of it. It becomes
+`Paving` with `Tile::station`; the station is named "<Town> Quay". `RemoveQuay` (125): a rectangle.
+`cmd::build_shipyard(x, y, rot)` (126): one tile at the water's edge, a `Depot` with `mode` 2 and
+`entry` = rot. `RemoveShipyard` (127). Draw the quay edge at the tile's front edge. Catchment 8.
 
 ### 22.5 Ships and locks in the snapshot
 
@@ -2300,8 +2377,9 @@ A quay tile's ground becomes `Paving`, `Tile::station` = station slot + 1; a shi
 for (const wb::present::ShipView& s : snap->ships) {
     wb::present::ShipPose pose;
     wb::present::pose_ship(map, content, s, alpha, pose);
-    // content.vehicles[s.type].asset is the mesh; pose.pos (x, y, z: middle of the hull, at the waterline),
-    // pose.forward (unit, horizontal), pose.up (0, 0, 1), pose.speed_m_s, pose.visible
+    // content.vehicles[s.type].asset is the mesh; pose.pos (middle of the hull, at the waterline),
+    // pose.forward, pose.heading_deg, pose.speed_m_s, pose.visible
+    std::string why = wb::why_ship(*snap, s);   // "In the lock, rising 1 m."
 }
 for (const wb::present::LockView& l : snap->locks) {
     wb::present::LockPose lp;
@@ -2309,136 +2387,74 @@ for (const wb::present::LockView& l : snap->locks) {
 }
 ```
 
-`ShipView`: `id` (stable), `type` (index into `Content::vehicles`; `asset` is the mesh id),
-`owner`, `line`, `state` (`ShipState`), `reason` (`WaitReason`), `station` (the station whose quay
-it is berthed at, else kNoId), `quay` (that part's index), `lock` (the lock it waits for or is in),
-`speed_q`, `load` (units aboard) and `capacity`, `income_month`, `income_last_month`, and opaque
-path fields for the pose. Ships waiting inside a shipyard are listed with state `InDepot` and
-`pose.visible == false`.
+`ShipView`: `id`, `type`, `owner`, `line`, `state` (`ShipState`), `reason`, `station` / `quay` (the
+quay it holds or heads for), `berthed`, `lock`, `depot`, `next_station`, `speed_q`, `load`,
+`capacity`, income and cost; the rest is for the pose. `ShipState`: `InDepot` (hidden), `Leaving`
+(down the slipway at 1 m/s), `UnderWay`, `Slowing`, `Turning` (on the spot: alongside a quay, or
+before setting off the other way; 12 s for half a turn, 30 s over 60 m), `WaitingLock`, `InLock`
+(z follows the chamber), `WaitingBerth` (holding off a quay another boat lies at), `Berthed`,
+`NoRoute`, `Idle`, `Entering`.
 
-`ShipState`:
-
-| State | Meaning | On screen |
-|---|---|---|
-| `InDepot` | bought, in the shipyard | hidden |
-| `Leaving` | sliding out of the shipyard onto the water | launch |
-| `UnderWay` | moving along its route | bow wave and wake by speed |
-| `Slowing` | braking for a berth, a lock or a held berth | |
-| `Turning` | turning on the spot (at a berth or before reversing its way) | slow rotation, stern wash |
-| `WaitingLock` | holding at a lock's gate | idle |
-| `InLock` | in the chamber; its z follows the chamber's water | |
-| `WaitingBerth` | holding off a quay another ship holds | |
-| `Berthed` | alongside a quay, loading and unloading | cranes, mooring lines |
-| `NoRoute`, `Idle` | no water leads to its next stop / no line | |
-
-**The pose is continuous.** The simulation moves a ship along straight lines between waypoints
-(tile middles where the heading changes, a lock's gates and middle, the berth point); `pose_ship`
-rounds every corner with a circular arc (the arc starts up to 40 m before the corner, never more
-than half of either straight), so the heading changes smoothly. `alpha` interpolates between
-ticks exactly as for trains (section 4). A ship turning on the spot rotates about its middle.
-`pose.z` is the water surface under the ship (in a lock, the chamber's level as it moves).
-
-`LockView`: `id`, `x, y, up, length, low, rise` (static), `phase` (`LockPhase`: `RestLow`,
-`RestHigh`, `Closing`, `Filling`, `Emptying`, `Opening`), the phase's start and end tick, the
-`ship` in it (kNoId). `pose_lock` turns that into the chamber's water height and both gate pairs'
-opening (0..1); swing the gate leaves by it.
+**The pose is continuous** (tested: under 1 cm and 2 degrees a tick through launch, corners, a lock
+both ways, berths): the simulation moves along straight lines between waypoints; `pose_ship` rounds
+every corner with an arc of up to 40 m. A ship lies alongside a quay with its side 0.3 m off the
+edge, its middle opposite the quay's middle. `LockView`: `id`, `x, y, up, length, low, rise`,
+`phase` (`RestLow`, `RestHigh`, `Closing`, `Filling`, `Emptying`, `Opening`), `heading` (1: towards
+high), `phase_from`, `phase_to`, `tick`, `ship`.
 
 ### 22.6 Lines and ships
 
 ```cpp
-sim.submit(wb::cmd::create_line());
-sim.submit(wb::cmd::line_add_stop(line, station_a, 0, 0));   // stations with a quay
-sim.submit(wb::cmd::line_add_stop(line, station_b, 0, 0));
-sim.submit(wb::cmd::line_set_consist(line, {barge_coal}));    // one ship type: the line becomes mode 2
-sim.submit(wb::cmd::buy_ship(line, shipyard));                // BuyShip (128); result id = ship, event ShipBought
+sim.submit(cmd::create_line());
+sim.submit(cmd::line_add_stop(line, quay_station_a, 0, 0));
+sim.submit(cmd::line_add_stop(line, quay_station_b, 0, 0));
+sim.submit(cmd::line_set_consist(line, {content.find_vehicle("barge_coal")}));  // the line becomes mode 2
+sim.submit(cmd::buy_ship(line, shipyard));                                     // BuyShip (128)
 ```
 
-`SellShip` (129, `a0` ship, in its shipyard), `ShipSetLine` (130, `a0` ship, `a1` line or -1),
-`ShipToDepot` (131, `a0` ship, `a1` shipyard or -1). The plan of `buy_ship` gives price,
-capacity and whether the ship can reach the line's quays from the shipyard (`Err::NoWaterRoute`,
-`Err::ShipTooBig` with the tile of the lock or canal in the way).
+The buy's plan checks that the ship reaches the line's quays from the yard (`Err::NoWaterRoute`,
+`Err::ShipTooBig`); `info[0]` capacity, `info[2]` length. `SellShip` (129, in its yard),
+`ShipSetLine` (130), `ShipToDepot` (131, -1 the nearest). Routing: the shortest way over water the
+ship may use (class, beam and lock length, room under bridges: 2 m for a canal boat, 7 m for bigger
+ships), recomputed for every leg. One boat lies at a quay at a time; others hold off.
+Events (`Event::mode` 2): `ShipBought`, `ShipLeftDepot`, `ShipArrived`, `ShipDeparted`,
+`ShipEnteredDepot`, `ShipSold`, `ShipLost`, `LockCycle` (a lock, b phase, c ship), `ShipHorn`, and
+`CargoDelivered` from the shared exchange.
 
-Events (`Event::mode` 2): `ShipBought` (ship, shipyard, value price), `ShipLeftDepot`, `ShipArrived`
-(ship, station), `ShipDeparted`, `ShipEnteredDepot`, `ShipSold` (value), `ShipLost` (ship, station);
-`CargoDelivered` with mode 2; and `LockCycle` (a lock, b `LockPhase`, c ship): a gate's creak, the
-rush of water; `ShipHorn` (a ship) as it leaves a berth or calls at a lock.
+### 22.7 The roster
 
-### 22.7 What a ship's numbers are
+28 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
+the art id: narrowboat (1850-1935, canal, 6 km/h, 30 t), sailing barge (1850-1914, canal, 80 t),
+paddle packet (1850-1925, river, 250 passengers or mail), motor barge (1905-1965, canal, 350 t),
+motor coaster (1935-1975, river, 750 t), ferry (1965-2040, sea, 600 passengers), container feeder
+(1975-, sea, 4,000 crates of goods), hydrogen coaster (2040-, river, 3,000 t). Ids `<hull>_<cargo>`.
 
-Roster rows (`content/vehicles.wbveh`, `mode water`): `length`, `beam` (mm), `waters canal|river|sea`,
-`max_speed`, `capacity <cargo> <units>`, `price`, `running_cost`, `life`, `years`. One row per
-asset and cargo (`barge_coal`, `barge_grain` ... asset `ship_barge_1850_a`); the buy window groups
-by `asset`.
+### 22.8 Why not (`wb::Err`, `why_problem`)
 
-### 22.8 Why not (`wb::Err`, sentence from `err_text`, numbers in `n1`, `n2`)
+`CanalLandTooHigh` / `CanalLandTooLow` (n1 metres, n2 the reach), `WaterLevelDiffers` (n1 the water's
+level, n2 the canal's), `LockNoWaterBelow` / `LockNoWaterAbove`, `LockRiseTooHigh` (n1, n2 = 4),
+`LockRiseNone` (n1 < 0: turn it round), `QuayNoWater`, `QuayTooHigh` (n1, n2 = 3), `ShipTooBig` (n1
+length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipyard`; and the shared
+`TrackInTheWay`, `RoadInTheWay`, `StationInTheWay`, `ObjectInTheWay`, `NoClearance`, `NotOwner`.
 
-| Err | Sentence (n1, n2) |
-|---|---|
-| `CanalLandTooHigh` | The land here is n1 m above the canal's banks (a cutting can be 3 m): a lock lifts the canal |
-| `CanalLandTooLow` | The land here is n1 m below the canal's banks (a bank can be 1 m): a lock lowers it |
-| `WaterLevelDiffers` | The water beside this is at n1 m and the canal at n2 m: a lock joins them |
-| `LockNoWaterBelow` / `LockNoWaterAbove` | A lock needs open water or a canal beyond its low / high end |
-| `LockRiseTooHigh` | A lock rises 4 m at most (n1 m here) |
-| `LockRiseNone` | The water is at the same level at both ends: no lock is needed |
-| `QuayNoWater` | A quay needs open water in front of it (canal, river or sea) |
-| `QuayTooHigh` | The quay would stand n1 m above the water (3 m at most) |
-| `ShipTooBig` | This ship is too big for the canal or lock here (n1 m long, n2 m wide) |
-| `ShipTooDeep` | This ship needs river (2 m) or sea (3 m) water; this is shallower |
-| `NoWaterRoute` | No water leads from here to that quay |
-| `ShipInTheWay` | A ship is on this tile |
-| `NotAShipyard` | Ships are bought at a shipyard |
+### 22.9 Scenes, the autopilot and balance
 
-### 22.9 The county's water
+- `wb_water_scene --scene weir --map content/maps/marlvale.wbmap --out weir.wbsave [--ticks n]`: a lock
+  in the weir line, quays above and below, a canal with a lock off the lower river, three boats.
+  `--scene coast --map content/maps/sallowwold.wbmap`: quays at both ports, two coasters and a motor
+  barge (year 1950). The saves load like any `.wbsave`.
+- `core/tools/water_pilot.h` (header-only): `open_ship_line(world, out, ships)` finds an industry pair
+  by water and serves it; `place_waterside_pair(...)` places one to measure with.
+  `wb_water_scene --scene pilot --map <map> --place colliery,power_station --years 4 --ships 1`.
+- **Measured** (Marlvale, Cozy, a colliery and a power station placed 54 tiles apart by the river,
+  one motor barge): ¤10,275 for two quays, a shipyard and the boat; about 780 t of coal a year; it
+  nets about ¤10,900 a year after running costs. A coal train nets about ¤21,000 a train-year on a
+  line that costs about ¤50,000 (16.1). Ships: half a train's income for a fifth of the capital, slow
+  and patient; the mine's output, not the boat, limits it.
 
-Inland counties: the river's middle channel is at least 2 m deep (river class) from edge to edge
-on both sides of the weir, and the map names the **lock site** beside the weir:
-`water lock_site x y up length` (the lock `suggest_lock` would build there). Coastal counties
-(`county --coast east|west|north|south`): one edge is the sea at the lower river's level (3 m),
-3 m deep from a few tiles out, with beaches, cliffs and an estuary, and the port town's **quay
-ground** (`water quay_site x y rot length`). See `docs/core/county.md`, "The coast".
+### 22.10 Not there yet
 
-### 19.6 Balance under destinations (measured 2026-11-15)
-
-New county games use destinations (`tools/mapgen/county.cpp` and the three Marlvale maps say
-`rules destinations`). `wb_autopilot --destinations` / `--anywhere` force a rule; without either it
-plays the map's. The same games, both rules (the build PC, MSVC build, Cozy):
-
-| Game | Anywhere | Destinations |
-|---|---|---|
-| Marlvale 256, 20 years: balance at the end | ¤1,746,562 | ¤1,738,945 (-0.4 %) |
-| First line pays back | 1 y 9 m | 1 y 10 m |
-| Lowest balance | ¤101,278 | ¤100,113 |
-| Second train's rating (with / twin without) | 52 % / 45 % | 53 % / 45 % |
-| Decades game (4 km, 1905 to 2050): balance in 2050 | ¤1,445,231 | ¤1,463,963 (+1.3 %) |
-| Passengers a year in 2050 | 238,633 | 246,281 |
-| Maglev Madderbridge - Elmby pays back | 3 y 8 m (282 pieces, ¤150,143) | 5 y 1 m (368 pieces, ¤171,149) |
-
-The passenger trains run full under either rule (117 to 119 a trip of 120 on Marlvale), so where
-people go changes little of the money; what it changes is who rides with whom and that changes
-pay each leg. The maglev's slower payback comes from its route: the route finder laid a longer,
-dearer guideway in that game (the towns grew a little differently); per trip it earns the same.
-
-The decades game under destinations, Cozy:
-
-| Year | Balance | Passengers | Coal | Grain | Flour | Passenger rating | Freight rating | Trains |
-|---|---|---|---|---|---|---|---|---|
-| 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 79 % | 81 % | 8 |
-| 1920 | 195,130 | 109,457 | 19,656 | 20,952 | 21,679 | 67 % | 77 % | 9 |
-| 1930 | 350,900 | 110,814 | 19,656 | 20,952 | 23,406 | 56 % | 73 % | 9 |
-| 1950 | 545,521 | 150,151 | 21,840 | 25,608 | 27,072 | 57 % | 76 % | 9 |
-| 1970 | 701,529 | 145,754 | 24,024 | 24,444 | 27,072 | 56 % | 75 % | 10 |
-| 1990 | 1,049,240 | 183,829 | 18,928 | 16,214 | 17,633 | 58 % | 75 % | 10 |
-| 2010 | 893,960 | 178,505 | 29,848 | 26,532 | 22,560 | 59 % | 78 % | 11 |
-| 2030 | 1,200,488 | 262,325 | 12,581 | 28,743 | 27,072 | 54 % | 79 % | 11 |
-| 2050 | 1,463,963 | 246,281 | 8,503 | 17,688 | 27,037 | 55 % | 81 % | 11 |
-
-The autopilot builds only direct lines, so it never changes trains: transfers are measured by
-`core/tests/test_demand.cpp` (a two-line chain: 282 changes at the middle station in six months,
-each paid its leg; a bus feeding a train: 362 changes in eight months, legs of ¤1,774 to the bus).
-
-**Cost** (measured 2026-11-15 on the small machine under load, a 1,024-tile world with 300 towns, 147
-stations, 73 lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations rule
-adds about 0.1 ms a tick to the simulation (offers, re-planning, routes cached until the lines
-change or the month turns). Gathering the overlay and the places' destinations costs 0.8 ms and is
-done once a second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load
-or `publish`); the station windows' groups cost 0.1 ms a snapshot.
+Aqueducts; `drag_waterway` puts locks only on straight stretches of three tiles;
+no lanes lead to the coast's ports; ships do not age or break down; the shipped counties' primary
+industries mostly stand away from water, so the autopilot finds few ship lines without placing
+industries; one boat per quay (a long quay does not take two).

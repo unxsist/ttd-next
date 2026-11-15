@@ -164,7 +164,12 @@ struct IndustryCargo {
     u32 prod3[3] = {0, 0, 0};
     u32 trans3[3] = {0, 0, 0};
 };
-enum IndustryState : u8 { kIndustryOpen = 0, kIndustryClosing = 1 };
+// Closed: it stands derelict for kIndustryDerelictMonths (makes and takes nothing), then its yard is cleared.
+enum IndustryState : u8 { kIndustryOpen = 0, kIndustryClosing = 1, kIndustryClosed = 2 };
+constexpr i32 kIndustryDerelictMonths = 60;
+// How an industry looks (the art's overlays, docs/core/api.md 15.7): running, struggling (its
+// service falling, idle, or under notice), closed (derelict).
+enum IndustryLook : u8 { kLookRunning = 0, kLookStruggling = 1, kLookClosed = 2 };
 // The one thing an industry's window says about it (docs/mechanics/09-industries.md 4.10).
 enum IndustryWhy : u8 {
     kWhyIndSteady = 0, kWhyIndUnserved = 1, kWhyIndRising = 2, kWhyIndFallingDropped = 3, kWhyIndFallingUnserved = 4,
@@ -492,6 +497,7 @@ struct RoadStep {
     u8 exit = 0;   // Edge it leaves by (== entry: it turns round, or a bay, or in at a depot door)
     u8 move = 0;   // RoadMove
     u16 len = 0;   // mm along its lane
+    i32 deck_mm = -1; // on a bridge: the road's height there (mm); -1 on the ground
 };
 
 struct RoadVehicle : Carrier {
@@ -770,6 +776,12 @@ struct World {
         TownsCache(TownsCache&&) = default;
         TownsCache& operator=(TownsCache&&) = default;
     } towns_cache;
+    // The towns' own road bridges (bridge_road_* objects) as road for road vehicles: (tile << 16) | (arms << 8) | level,
+    // sorted; rebuilt when land_revision moves (roadveh.cpp).
+    struct RoadCache {
+        std::vector<u64> bridges;
+        u32 revision = 0xFFFFFFFFu;
+    } road_cache;
     // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
     // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).
     struct UpkeepCache {
@@ -860,6 +872,13 @@ bool industry_site_ok(const World& w, u16 type, i32 x, i32 y);
 u8 industry_why(const World& w, const Industry& ind, i32& cargo);
 // Per mille of a primary output carried over the last three months, -1 when none was made.
 i32 industry_share3(const IndustryCargo& ic);
+// A map generator's starting industries for the cargo web (docs/mechanics/09-industries.md 7.6):
+// each type with a density that is open in `year` and not in `skip`, up to its target count, at
+// keyed sites that keep its placement rule (a works searched for round the makers of its first
+// input), where `free(x, y)` says a tile may take an industry (and a tile round it). Returns how
+// many it placed.
+using TileFree = bool (*)(const void* ctx, i32 x, i32 y);
+i32 industries_place_start(World& w, i32 year, u64 seed, TileFree free, const void* ctx, const std::vector<std::string>& skip);
 // Once an economy month (the economy calls it as the month's books close; tests may too).
 void industries_month(World& w);
 i32 industry_level_of(const Industry& ind, const IndustryType& it, int cargo);

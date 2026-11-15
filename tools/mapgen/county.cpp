@@ -631,7 +631,11 @@ void Gen_sites(Gen& g) {
             // One village across the river from the town if the land allows it.
             const bool na = g.bank(sites[a].x * kT, sites[a].y * kT).side > 0;
             const bool nb = g.bank(sites[b].x * kT, sites[b].y * kT).side > 0;
-            const i64 score = sites[a].score + sites[b].score + (na || nb ? 0 : 500) + (na && nb ? 250 : 0);
+            i64 score = sites[a].score + sites[b].score + (na || nb ? 0 : 500) + (na && nb ? 250 : 0);
+            if (g_coast >= 0) { // a port town: one of the villages as near the coast as the land lets it stand
+                const i64 ca = -g.sea_d(sites[a].x * kT, sites[a].y * kT), cb = -g.sea_d(sites[b].x * kT, sites[b].y * kT);
+                score += std::max<i64>(0, std::min(ca, cb)) / kT * 40;
+            }
             if (score < best) {
                 best = score;
                 ba = static_cast<int>(a);
@@ -884,6 +888,19 @@ struct Build {
             qx = lo_x;
             return true;
         };
+        // Port 1 beside the port town (the place nearest the coast, if one stands within 40 tiles of
+        // it), else beside the estuary; port 2 80 tiles or more along the coast.
+        i64 target_y = mouth;
+        {
+            i64 nearest = 40 * S * kT;
+            for (const Town& tn : g.towns) {
+                const i64 c = -g.sea_d(tn.cx * kT, tn.cy * kT);
+                if (c >= 0 && c < nearest) {
+                    nearest = c;
+                    target_y = tn.cy * kT;
+                }
+            }
+        }
         for (int pass = 0; pass < 2; ++pass) {
             int best_y = -1, best_x = -1;
             i64 best = static_cast<i64>(1) << 60;
@@ -891,7 +908,7 @@ struct Build {
                 int qx = -1;
                 if (!site(y, qx)) continue;
                 const i64 dm = std::abs((y + len / 2) * kT - mouth);
-                i64 score = dm;
+                i64 score = std::abs((y + len / 2) * kT - target_y);
                 if (pass == 0 && dm < 14 * S * kT) continue; // beside the estuary, not in its mouth
                 if (pass == 1) {
                     const int d = std::abs(y - port_list[0].y0);
@@ -1232,6 +1249,14 @@ struct Build {
             if (!is_water(bx, by)) lane(sx, sy, bx, by);
         }
         lane_cls = kRoadLane;
+        // A lane down to each port's quay ground, from the nearest place (docs/core/county.md, "The coast").
+        for (const Port& pt : port_list) {
+            const int px = pt.x - 1, py = pt.y0 + pt.len / 2;
+            std::size_t best = 0;
+            for (std::size_t k = 1; k < g.towns.size(); ++k)
+                if (std::abs(g.towns[k].cx - px) + std::abs(g.towns[k].cy - py) < std::abs(g.towns[best].cx - px) + std::abs(g.towns[best].cy - py)) best = k;
+            lane(g.towns[best].cx, g.towns[best].cy, px, py);
+        }
         if (S > 1) {
             // The decades county: lanes over the country between the places, a point about every
             // 48 tiles joined to the nearest road and to its nearest neighbour, so farms have lanes
@@ -2136,32 +2161,25 @@ struct Build {
     // year, up to its target count, at keyed sites on free land (off the towns' growth land and the
     // guideway's corridor) that keep the core's own placement rule.
     int new_works = 0;
-    void place_new_chains() {
-        const i64 area = static_cast<i64>(N) * N;
-        for (std::size_t t = 0; t < g.content->industries.size(); ++t) {
-            const IndustryType& it = g.content->industries[t];
-            if (it.id == "colliery" || it.id == "power_station" || it.id == "farm" || it.id == "flour_mill") continue; // (the chains above)
-            if (it.density <= 0 || (it.year_from != 0 && g.year < it.year_from) || (it.year_to != 0 && g.year > it.year_to)) continue;
-            const i64 target = std::max<i64>(1, it.density * area / 1000000);
-            i64 placed = 0;
-            for (u32 k = 0; k < 6000 && placed < target; ++k) {
-                const u32 h = wb::hash3(static_cast<u32>(g.seed), static_cast<u32>(t) * 7919u + 17u, k);
-                const int x = 4 + static_cast<int>(h % static_cast<u32>(N - 8 - it.fp_w));
-                const int y = 4 + static_cast<int>((h >> 16) % static_cast<u32>(N - 8 - it.fp_h));
-                bool free = true;
-                for (int yy = y - 1; yy <= y + it.fp_h && free; ++yy)
-                    for (int xx = x - 1; xx <= x + it.fp_w && free; ++xx)
-                        free = in(xx, yy) && !is_water(xx, yy) && (used(xx, yy) == uFree || used(xx, yy) == uWood) && (line_t.empty() || line_t[static_cast<std::size_t>(Gen::ti(xx, yy))] == 0) &&
-                               (planned.empty() || planned[static_cast<std::size_t>(Gen::ti(xx, yy))] == 0);
-                if (!free || !wb::industry_site_ok(g.w, static_cast<u16>(t), x, y)) continue;
-                const CmdResult res = g.w.execute(cmd::place_industry(static_cast<i32>(t), x, y));
-                if (!res.ok()) continue;
-                for (int yy = y; yy < y + it.fp_h; ++yy)
-                    for (int xx = x; xx < x + it.fp_w; ++xx) used(xx, yy) = uWorks;
-                ++placed;
-                ++new_works;
-            }
+    void place_new_chains() { // (the rules and the search are the core's: industries_place_start)
+        const auto free = [](const void* ctx, i32 x, i32 y) {
+            const Build& b = *static_cast<const Build*>(ctx);
+            if (!b.in(x, y) || b.is_water(x, y) || (b.used(x, y) != uFree && b.used(x, y) != uWood)) return false;
+            const std::size_t i = static_cast<std::size_t>(Gen::ti(x, y));
+            return (b.line_t.empty() || b.line_t[i] == 0) && (b.planned.empty() || b.planned[i] == 0);
+        };
+        const i32 before = static_cast<i32>(g.w.industries.live_count());
+        new_works = wb::industries_place_start(g.w, g.year, g.seed, free, this, {"colliery", "power_station", "farm", "flour_mill"});
+        // Their yards are taken: nothing else is laid there.
+        for (u32 i = 0; i < g.w.industries.slot_count(); ++i) {
+            if (!g.w.industries.alive_at(i)) continue;
+            const Industry& ind = g.w.industries.at(i);
+            const IndustryType& it = g.content->industries[ind.type];
+            if (it.id == "colliery" || it.id == "power_station" || it.id == "farm" || it.id == "flour_mill") continue;
+            for (int yy = ind.y; yy < ind.y + it.fp_h; ++yy)
+                for (int xx = ind.x; xx < ind.x + it.fp_w; ++xx) used(xx, yy) = uWorks;
         }
+        (void)before;
     }
     // Flour taken at a station on a strip: the points of the shops and inns in its reach.
     int flour_points(const Strip& st) const {

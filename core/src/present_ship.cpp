@@ -181,6 +181,7 @@ void water_publish(const World& w, Snapshot& snap) {
         v.berthed = s.state == ShipState::Berthed || (s.state == ShipState::Turning && s.after_turn == ShipState::Berthed);
         v.lock = s.lock_wait;
         v.depot = s.depot;
+        if (const Line* line = w.lines.get(s.line); line != nullptr && !line->stops.empty()) v.next_station = line->stops[s.next_stop % line->stops.size()].station;
         v.speed_q = s.speed_q;
         for (const CargoLoad& c : s.cargo) v.load += c.amount;
         if (!s.vehicles.empty() && s.vehicles[0] < w.content->vehicles.size()) v.capacity = static_cast<u32>(w.content->vehicles[s.vehicles[0]].capacity);

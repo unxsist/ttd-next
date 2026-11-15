@@ -86,6 +86,10 @@ i32 lock_index_at(const World& w, i32 x, i32 y);
 // The chamber's surface now, in mm (between low and high as it fills or empties).
 i32 lock_chamber_mm(const Lock& l, u32 tick);
 
+// A coastal county's ports (docs/core/county.md, "The coast"): rows of 6 tiles of land whose fronts
+// face east onto water dredged to sea depth. (x, y0) of each, from south to north.
+std::vector<std::pair<i32, i32>> find_ports(const Map& map);
+
 // ---- Tools (docs/core/api.md 22.2, 22.3) -------------------------------------------------------
 struct Content;
 struct Command;
@@ -93,6 +97,9 @@ namespace tool {
 // A canal from tile (x0, y0) to (x1, y1): along x then y (bend_late: y then x). Its level is the water it
 // starts from (on or beside its first tile), else the first tile's lowest corner less a metre.
 Command drag_canal(const Map& map, const Content& content, i32 x0, i32 y0, i32 x1, i32 y1, bool bend_late = false);
+// The same, following the land: where it rises or falls beyond the canal's reach, a lock of three
+// tiles (rise 1 to 4 m) goes in, straight on (one command: one ghost, one price).
+Command drag_waterway(const Map& map, const Content& content, i32 x0, i32 y0, i32 x1, i32 y1, bool bend_late = false);
 Command lock(i32 x, i32 y, i32 up, i32 length);
 // The best lock through or beside tile (x, y) (within 2 tiles): longest first, nearest; an empty command (Nop) when none fits.
 Command suggest_lock(const Map& map, i32 x, i32 y);

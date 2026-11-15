@@ -36,6 +36,8 @@ if HERE not in sys.path or sys.path.index(HERE) > 0:
         sys.path.remove(HERE)
     sys.path.insert(0, HERE)
 
+import civic_signs  # noqa: E402,F401  (registers the lettering slots before textures are prepared)
+
 Z = np.array([0.0, 0.0, 1.0])
 srgb = mats.srgb
 mats.SLOTS.setdefault("nosnow_pool_water", dict(tex=None, tile=1.0, rough=0.06, flat=(1, 1, 1)))   # a pool: colour from the vertex tint, glossy

@@ -778,6 +778,14 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
         i32 bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
     };
     std::vector<Owner> own(static_cast<std::size_t>(ww) * static_cast<std::size_t>(y1 - y0 + 1));
+    // The towns' buildings whose yard reach touches the area, in the towns' order: one pass over all of
+    // them (the passes below read only these; a map's thousands of others are far away).
+    struct Near {
+        u32 object;
+        const MapObject* o;
+        i32 bx0, by0, bx1, by1;
+    };
+    std::vector<Near> nearby;
     for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
         if (!w.towns.alive_at(ts)) continue;
         for (const House& h : w.towns.at(ts).houses) {
@@ -792,11 +800,18 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
             const i32 bx1 = bx0 + fw - 1;
             const i32 by1 = by0 + fh - 1;
             if (bx1 + kYardReach < x0 || bx0 - kYardReach > x1 || by1 + kYardReach < y0 || by0 - kYardReach > y1) continue;
+            nearby.push_back(Near{h.object, o, bx0, by0, bx1, by1});
+        }
+    }
+    for (const Near& nb : nearby) {
+        {
+            const u32 object = nb.object;
+            const i32 bx0 = nb.bx0, by0 = nb.by0, bx1 = nb.bx1, by1 = nb.by1;
             for (i32 y = max_of(y0, by0 - kYardReach); y <= min_of(y1, by1 + kYardReach); ++y)
                 for (i32 x = max_of(x0, bx0 - kYardReach); x <= min_of(x1, bx1 + kYardReach); ++x) {
                     const i32 d = max_of(x < bx0 ? bx0 - x : x - bx1, y < by0 ? by0 - y : y - by1);
                     Owner& ow = own[static_cast<std::size_t>((y - y0) * ww + (x - x0))];
-                    if (d < ow.d || (d == ow.d && (by0 < ow.by0 || (by0 == ow.by0 && bx0 < ow.bx0)))) ow = Owner{d, h.object, bx0, by0, bx1, by1};
+                    if (d < ow.d || (d == ow.d && (by0 < ow.by0 || (by0 == ow.by0 && bx0 < ow.bx0)))) ow = Owner{d, object, bx0, by0, bx1, by1};
                 }
         }
     }
@@ -805,11 +820,9 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
     // street within kYardReach (a rectangle bounded by the building and the street, never a square
     // of its own in the open). It is the building's whatever is nearer.
     std::vector<u8> fore(own.size(), 0);
-    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
-        if (!w.towns.alive_at(ts)) continue;
-        for (const House& h : w.towns.at(ts).houses) {
-            const MapObject* o = m.objects.get(h.object);
-            if (o == nullptr) continue;
+    for (const Near& nb : nearby) {
+        {
+            const MapObject* o = nb.o;
             const ObjectType& ot = c.objects[o->type];
             const i32 era = ot.year_from != 0 ? ot.year_from : 1850;
             if (ot.fp_w == 0 || !(ot.plot == kPlotCentre || ot.plot == kPlotStationQuarter || ot.plot == kPlotIndustry || (era >= 2030 && ot.height_class >= 2))) continue;
@@ -886,12 +899,9 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
     // street along one of its sides, and a tile clear of any other such building's ground (so two
     // courts never run together).
     const auto idx = [&](i32 x, i32 y) { return static_cast<std::size_t>((y - y0) * ww + (x - x0)); };
-    std::vector<u32> courted; // the objects that may have a court
-    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
-        if (!w.towns.alive_at(ts)) continue;
-        for (const House& h : w.towns.at(ts).houses)
-            if (const MapObject* o = m.objects.get(h.object); o != nullptr && has_court(c.objects[o->type])) courted.push_back(h.object);
-    }
+    std::vector<u32> courted; // the objects that may have a court (only those near can own ground here, or have one here)
+    for (const Near& nb : nearby)
+        if (has_court(c.objects[nb.o->type])) courted.push_back(nb.object);
     std::sort(courted.begin(), courted.end());
     std::vector<u8> court(own.size(), 0);
     for (const u32 id : courted) {

@@ -1,0 +1,449 @@
+{
+ "id": "aircraft_1994_widebody_a",
+ "category": "aircraft",
+ "footprint_tiles": null,
+ "length": 64.0,
+ "bounds": {
+  "min": [
+   -30.3959,
+   -32.0,
+   0.0663
+  ],
+  "max": [
+   30.3959,
+   33.0,
+   17.768
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "aircraft_1994_widebody_a_gear_main_r",
+   "kind": "gear",
+   "at": [
+    5.5,
+    3.6,
+    2.6
+   ],
+   "retract_axis": [
+    0,
+    1,
+    0
+   ],
+   "retract_deg": 88.0,
+   "note": "swings inward into the belly; the bogie is level here"
+  },
+  {
+   "mesh": "aircraft_1994_widebody_a_gear_main_l",
+   "kind": "gear",
+   "at": [
+    -5.5,
+    3.6,
+    2.6
+   ],
+   "retract_axis": [
+    0,
+    1,
+    0
+   ],
+   "retract_deg": -88.0,
+   "note": "swings inward into the belly; the bogie is level here"
+  },
+  {
+   "mesh": "aircraft_1994_widebody_a_gear_nose",
+   "kind": "gear",
+   "at": [
+    0.0,
+    -26.6,
+    2.6
+   ],
+   "retract_axis": [
+    1,
+    0,
+    0
+   ],
+   "retract_deg": 95.0,
+   "note": "folds forward"
+  }
+ ],
+ "anchors": {
+  "door_l1": [
+   -2.84,
+   -24.1,
+   3.4
+  ],
+  "door_l2": [
+   -2.84,
+   -8.8,
+   3.4
+  ],
+  "door_r1": [
+   2.84,
+   -24.1,
+   3.4
+  ],
+  "engine_2": [
+   10.4,
+   -0.4568,
+   1.7088
+  ],
+  "engine_1": [
+   -10.4,
+   -0.4568,
+   1.7088
+  ],
+  "wingtip_r": [
+   30.2588,
+   10.9476,
+   5.4707
+  ],
+  "wingtip_l": [
+   -30.2588,
+   10.9476,
+   5.4707
+  ],
+  "tail": [
+   0.0,
+   32.1,
+   6.85
+  ],
+  "light_nav_r": [
+   30.2588,
+   10.9476,
+   5.4707
+  ],
+  "light_nav_l": [
+   -30.2588,
+   10.9476,
+   5.4707
+  ],
+  "beacon_top": [
+   0.0,
+   -10.0,
+   7.85
+  ],
+  "beacon_bottom": [
+   0.0,
+   4.0,
+   1.6
+  ],
+  "apu": [
+   0.0,
+   33.0,
+   6.82
+  ],
+  "cg": [
+   0.0,
+   0.5,
+   4.8
+  ]
+ },
+ "tris": 65020,
+ "materials": [
+  "m_air_paint_grey",
+  "m_air_paint",
+  "glass_cabin",
+  "m_air_seam",
+  "glass_cockpit",
+  "m_air_paint_dark",
+  "m_air_livery",
+  "nosnow_air_chrome",
+  "m_air_alu",
+  "nosnow_air_intake",
+  "nosnow_air_fan",
+  "m_air_alu_dull",
+  "m_air_metal_hot",
+  "emit_nav_green",
+  "emit_nav_red",
+  "emit_strobe",
+  "emit_beacon"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 3378768,
+ "problems": [],
+ "notes": "Widebody twin of the 1990s: a 5.7 m fuselage, 31-degree wing with raked tips, two big high-bypass fans, six-wheel main bogies. White with a grey belly; the fin and the fan cowls carry the company colour. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
+ "wmask": {
+  "file": "aircraft_1994_widebody_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 13.7,
+  "coverage": 0.512,
+  "area_m2": 2882.0,
+  "borrowed_faces": 2460,
+  "seconds": 4.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.078,
+   0.01,
+   0.034,
+   0.455
+  ]
+ },
+ "span": 60.72,
+ "era": 1993,
+ "era_end": 2045,
+ "max_speed_kmh": 900,
+ "jet": true,
+ "seats": 300,
+ "paint_slot": "m_air_livery",
+ "runway": "paved",
+ "runway_tiles": 250,
+ "engines": 2,
+ "height": 17.77,
+ "bounds_note": "z = 0 is the ground under the wheels, gear down",
+ "surfaces": {
+  "m_air_paint_grey": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.12,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_paint": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.1,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_paint_dark": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.12,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_livery": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.1,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_alu": {
+   "texture": "alu_skin_weathered",
+   "library": "aircraft",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.1,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_alu_dull": {
+   "texture": "alu_skin_weathered",
+   "library": "aircraft",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 0.12,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_metal_hot": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_air_paint_grey": {
+   "base_color_linear": [
+    0.305,
+    0.314,
+    0.3231
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_air_paint": {
+   "base_color_linear": [
+    0.7305,
+    0.7157,
+    0.6584
+   ],
+   "roughness": 0.38,
+   "metallic": 0.0
+  },
+  "glass_cabin": {
+   "base_color_linear": [
+    0.008,
+    0.0103,
+    0.013
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_air_seam": {
+   "base_color_linear": [
+    0.1384,
+    0.1441,
+    0.15
+   ],
+   "roughness": 0.5,
+   "metallic": 0.3
+  },
+  "glass_cockpit": {
+   "base_color_linear": [
+    0.0116,
+    0.016,
+    0.0212
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_air_paint_dark": {
+   "base_color_linear": [
+    0.0252,
+    0.0284,
+    0.0343
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_air_livery": {
+   "base_color_linear": [
+    0.8388,
+    0.8388,
+    0.807
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "nosnow_air_chrome": {
+   "base_color_linear": [
+    0.7157,
+    0.7157,
+    0.7305
+   ],
+   "roughness": 0.12,
+   "metallic": 1.0
+  },
+  "m_air_alu": {
+   "base_color_linear": [
+    0.4452,
+    0.4564,
+    0.4678
+   ],
+   "roughness": 0.3,
+   "metallic": 1.0
+  },
+  "nosnow_air_intake": {
+   "base_color_linear": [
+    0.0103,
+    0.011,
+    0.0123
+   ],
+   "roughness": 0.5,
+   "metallic": 0.3
+  },
+  "nosnow_air_fan": {
+   "base_color_linear": [
+    0.1878,
+    0.2016,
+    0.2159
+   ],
+   "roughness": 0.32,
+   "metallic": 1.0
+  },
+  "m_air_alu_dull": {
+   "base_color_linear": [
+    0.305,
+    0.305,
+    0.2961
+   ],
+   "roughness": 0.46,
+   "metallic": 1.0
+  },
+  "m_air_metal_hot": {
+   "base_color_linear": [
+    0.0545,
+    0.0423,
+    0.0343
+   ],
+   "roughness": 0.55,
+   "metallic": 0.8
+  },
+  "emit_nav_green": {
+   "base_color_linear": [
+    0.0212,
+    1.0,
+    0.1022
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_nav_red": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.013
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_strobe": {
+   "base_color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_beacon": {
+   "base_color_linear": [
+    1.0,
+    0.0452,
+    0.0212
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  }
+ },
+ "shared_part_meshes": [],
+ "age": 0.45,
+ "tris_all_parts_drawn": 74708
+}

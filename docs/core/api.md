@@ -2310,7 +2310,14 @@ wb::Command c = wb::tool::drag_canal(map, content, x0, y0, x1, y1, bend_late);  
 wb::Plan p = sim.plan(c);   // items PlanWhat::Canal: Build or Keep, level, d[4] = land minus copings
 ```
 
-`BuildCanal` (120): `a0` the water level, `ext` the tiles (x, y pairs). The tool takes the level of
+**A waterway that climbs:** `tool::drag_waterway(map, content, x0, y0, x1, y1, bend_late)` follows the
+land and, wherever it rises or falls beyond the canal's reach, puts a lock of three tiles in (rise 1
+to 4 m, straight on): one command, one ghost (plan items `Canal` and `Lock`), one price. Where no
+lock fits (a bend, the end of the drag) the plan names the tile. This is the tool the build bar's
+canal button should use.
+
+`BuildCanal` (120): `a0` the water level, `ext` the tiles (x, y pairs); or `a1` = 1 and `ext` (x, y,
+info) triples, info = level | lock << 8 | up edge << 9 | rise << 11 (what `drag_waterway` makes). The tool takes the level of
 the water beside its first tile, else the first tile's lowest corner less a metre. The land may
 lie 1 m below the copings (a bank) to 3 m above (a cutting); water beside it at another level is not
 joined (`Err::WaterLevelDiffers` if the drag runs into it). `RemoveCanal` (121): a rectangle.
@@ -2423,7 +2430,7 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 
 ### 22.10 Not there yet
 
-Aqueducts; the canal tool does not put locks in by itself (build the two reaches, then the lock);
+Aqueducts; `drag_waterway` puts locks only on straight stretches of three tiles;
 no lanes lead to the coast's ports; ships do not age or break down; the shipped counties' primary
 industries mostly stand away from water, so the autopilot finds few ship lines without placing
 industries; one boat per quay (a long quay does not take two).

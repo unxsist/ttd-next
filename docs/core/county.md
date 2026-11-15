@@ -537,7 +537,7 @@ The county that ships is **Sallowwold**, seed 9: `content/maps/sallowwold.wbmap`
   y 21..26`. A quay there is `cmd::build_quay(210, 135, kEdgeE, 6)`.
 - Only `east` tonight (the river flows west to east, so its mouth is there).
 
-**Not good enough yet**: no road reaches the ports (a lane to each is the next step); no fishing
+**Not good enough yet**: a lane reaches each port, but no station ground for a railway beside it; no fishing
 village, harbour wall, jetties or boats on the coast; the coastal plain is very even; the beaches
 are one tile of sand; the backdrop's sea is flat.
 

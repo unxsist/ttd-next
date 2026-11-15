@@ -165,7 +165,7 @@ def build_vertical_farm(seed=2041):
         pass
     g.anchor("door", (-2.0, y0 - 2.4, 0.0))
     # the tower: on each face a glass skin with the growing racks behind it, lit magenta; the slab edges in white concrete
-    glow = srgb("#C24AB8")
+    glow = (0.26, 0.035, 0.24)           # magenta grow light; the engine glows emit_ at 14 x tint, so this is a bright-lit room, not a lamp
     for k, (a, b, n) in enumerate((((x0, y0), (x1, y0), (0, -1)), ((x1, y0), (x1, y1), (1, 0)), ((x1, y1), (x0, y1), (0, 1)), ((x0, y1), (x0, y0), (-1, 0)))):
         a, b, n = np.array(a, float), np.array(b, float), np.array(n, float)
         for f in range(nf):
@@ -178,10 +178,10 @@ def build_vertical_farm(seed=2041):
                 g.add([(*(ai + n * 0.05), zr - 0.04), (*(bi + n * 0.05), zr - 0.04), (*(bi + n * 0.05), zr + 0.04), (*(ai + n * 0.05), zr + 0.04)], [(0, 1, 2, 3)],
                       "nosnow_interior", (0.05, 0.04, 0.05))
             g.beam((*(a + n * 0.12), za + 0.2), (*(b + n * 0.12), za + 0.2), 0.3, 0.4, CONC, (1.0, 1.0, 1.0), up=Z, ext=(0.3, 0.3))
-        if k in (0, 3):                         # timber fins on the sunny faces
+        if k in (1, 2):                         # timber fins on the back faces (the camera side shows the glow)
             L = np.linalg.norm(b - a)
             t = (b - a) / L
-            for s in np.arange(0.8, L, 1.4):
+            for s in np.arange(0.8, L, 2.2):
                 p = a + t * s + n * 0.35
                 g.box((p[0] - 0.08 - abs(n[0]) * 0.25, p[1] - 0.08 - abs(n[1]) * 0.25, zb), (p[0] + 0.08 + abs(n[0]) * 0.25, p[1] + 0.08 + abs(n[1]) * 0.25, zt),
                       "m_timber_new", jit((1.0, 1.0, 1.0), rng, 0.04))

@@ -848,7 +848,7 @@ def detail_tower_2000(out, anchors):
 
 def detail_hangar_1960(out, anchors):
     W, D, H = 26.0, 28.6, 14.0
-    out += roof_lights(W + 1.0, D, H, 1.35, n=7, skip=0.3)
+    out += roof_lights(W + 1.0, D, H, 1.35, n=4, skip=0.4)
     out += letters(-7.0, 7.0, -D / 2 - 0.46, H - 3.7, 1.0, face=-1, seed=41, slot="m_paint_cream")
     for f in (-1, 1):
         for y in (-D / 2 + 0.6, D / 2 - 0.6):

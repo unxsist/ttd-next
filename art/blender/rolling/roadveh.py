@@ -475,14 +475,21 @@ def rust_at_arches(B, strength=1.0, tint=(0.52, 0.31, 0.19)):
 
 # ================================================================ export
 
-def export(vid, body, wheels, entries, anchors, info, notes, dry=False, age=0.55):
+def export(vid, body, wheels, entries, anchors, info, notes, dry=False, age=0.55, cargo=None):
     """Bakes occlusion and the stories into vertex colour, exports the wheels (once per mesh) and the body with its sidecar."""
     import kit
     import surf
     from ttd import wb
-    kit.weather(body, {k: v for k, v in wheels.items() if not v.get("exported")}, [], None, strength=0.5, floor=0.5, samples=24)
+    parts = {k: v for k, v in wheels.items() if not v.get("exported")}
+    if cargo:
+        parts[cargo[0]] = cargo[1]
+    kit.weather(body, parts, [], None, strength=0.5, floor=0.5, samples=24)
     if dry:
         return None
+    if cargo:                       # the visible load: same origin as the body, shown when the vehicle carries something
+        wb.export_asset(cargo[1], cargo[0], CATEGORY, ground=False, notes=f"the load of {vid} (kind cargo): same origin as the body; hide it when the vehicle is empty",
+                        extra={"part_of": vid, "surfaces": surf.table([m.name for m in cargo[1].data.materials if m]), "age": age}, vertex_color="ACTIVE", part_kind="cargo",
+                        wmask_ground_z=None)
     for mid, ob in wheels.items():
         if not ob.get("exported"):
             wb.export_asset(ob, mid, CATEGORY, ground=False, notes=f"wheel of {vid} and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",

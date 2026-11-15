@@ -727,6 +727,34 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
 - **`wagon_grain_a`** (rolling stock): the four-wheel kit's underframe and length (6.00 m over couplers), sharing
   `wagon_wheelset_a`; anchors `hatch_a..c` (grain pours in) and `outlet_a/b` (it runs out below).
 
+### The new chains, stock piles, road station parts and loads (industry artist, night 3, 2026-11-15)
+
+- **Two assets per industry type**, an early and a modern one, named in `content/industries.wbdata` (`asset ... asset ...
+  from <year>`): `industry_<short type>_<year>_a`, e.g. `industry_steelworks_1900_a` / `industry_steelworks_1970_a`. Same
+  rules as above (yard in the mesh, front -Y, origin at the footprint's middle). The forests carry **`tree_<n>`** anchors
+  where the engine plants the flora area's spruce and pine (no trees in the mesh).
+- **Stock piles: `pile_<cargo id>_<n>`** (the simulation's cargo ids: `wood`, `planks`, `pulp`, `paper`, `iron_ore`, `steel`,
+  `goods`), 6 to 8 per output, each the centre of one short load's footprint on clear level yard at the yard's surface
+  height, 2.4 m apart in X and 3.4 m in Y, the load laid along Y. The engine draws the stock as copies of the load meshes
+  there, as many as the amount needs. Oil and fuel stand in the tanks and have none.
+- **More moving parts:** kind **`rocker`** (rocks about `axis` at `at` by +-`amplitude_deg` over `period_s`, optional
+  `phase_deg`): the pumpjacks' walking beams `industry_oilwells_1970_a_beam` and the 1975 sawmill's log loader
+  `industry_sawmill_1975_a_crane` (about Z, its rest pose mid-arc); kind `rotor` for the pumpjacks' cranks
+  (`_crank`, one turn per beam period) and the iron mine's sheaves; kind **`rocker_link`** for the pitmans (`_pitman`:
+  `at` the crank pin, kept pointing at `to`, the beam's tail pin).
+- **Road station parts** (core 1's kinds, `docs/core/api.md` 20.1), one tile each, eras 1910, 1930, 1965, 1995, 2045:
+  `stop_bus_<era>_a` (drive-through bus stop) and `stop_lorry_kerb_<era>_a` (drive-through goods stop) are drawn **over**
+  the straight road module of their tile (road along Y, origin at the tile centre on the formation; the furniture stands
+  on both footways), anchors `stop_l` (a vehicle going +Y stops with its front here, keeping left) and `stop_r`.
+  `stop_bus_bay_<era>_a` (bus bay) and `stop_lorry_<era>_a` (lorry bay) stand on their own tile, opening to -Y onto the
+  road in front: anchors `bay_0` (`bay_1`), `door`; a lorry bay has `pile_0`, `pile_1` on its dock with
+  `extra.pile_axis = "x"` (the waiting freight lies across the bay). Road depots `depot_road_<year>_a` (1905, 1930,
+  1965, 1995, 2045): door on -Y, anchors `door` and `inside`.
+- **Cargo loads** (category `prop`): `load_<what>_a` for a wagon's bed (about 6 x 2.4 m) and `load_<what>_short_a` for a
+  lorry's (about 3.2 x 2.2 m): `logs` (wood), `timber` (planks), `chips` (pulp), `paper`, `ore` (iron_ore), `coils`
+  (steel), `goods`, `drums` and the skid `tank_a` (oil, fuel). Origin at the middle of the bed, z = 0 the bed's top,
+  length along Y, nothing overhanging, so copies stand side by side; `extra.cargo` names the cargo, `extra.bed_m` the bed.
+
 ## Road vehicles (traffic engineer, 2026-11-14: what the ambient traffic needs)
 
 Cars, vans, lorries, buses and trams that drive the town's roads on their own (presentation only;

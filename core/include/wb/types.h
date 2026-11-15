@@ -40,7 +40,7 @@ constexpr i32 kDiagonalMm = 5657;  // diagonal track piece, edge midpoint to adj
 // Terrain rules (docs/core/design.md, "Terrain").
 constexpr i32 kMaxCornerStep = 4;  // neighbouring corners differ by at most this many levels per tile edge
 constexpr i32 kMaxHeight = 60;     // highest corner level
-constexpr i32 kMaxMapSize = 2048;  // tiles per side
+constexpr i32 kMaxMapSize = 4096;  // tiles per side (32.8 km: docs/core/api.md 21.5)
 
 constexpr u32 kNoId = 0xFFFFFFFFu;
 

@@ -770,6 +770,12 @@ struct World {
         TownsCache(TownsCache&&) = default;
         TownsCache& operator=(TownsCache&&) = default;
     } towns_cache;
+    // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
+    // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).
+    struct UpkeepCache {
+        std::vector<u64> version; // per chunk: the version the sums are of, + 1 (0: none)
+        std::vector<i64> sums;    // per chunk, kMaxCompanies each
+    } upkeep_cache;
     // demand.cpp's line graph and route searches (derived; rebuilt when its inputs change).
     struct DemandCache {
         std::shared_ptr<void> p;

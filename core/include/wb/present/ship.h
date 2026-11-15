@@ -21,6 +21,7 @@ struct ShipView {
     bool berthed = false;
     u32 lock = kNoId;    // the lock it waits for or is in
     u32 depot = kNoId;
+    u32 next_station = kNoId; // the station of the line stop it heads for (or lies at)
     i32 speed_q = 0;
     u32 load = 0;        // units aboard
     u32 capacity = 0;

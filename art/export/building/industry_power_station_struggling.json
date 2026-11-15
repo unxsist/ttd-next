@@ -8,19 +8,19 @@
  "length": null,
  "bounds": {
   "min": [
-   -11.2759,
-   -11.2434,
-   -0.2898
+   -11.1806,
+   -10.8312,
+   -0.1725
   ],
   "max": [
-   11.1043,
-   11.4327,
-   10.4544
+   11.0798,
+   11.2649,
+   9.7042
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 8120,
+ "tris": 10465,
  "materials": [
   "nosnow_interior",
   "m_matte",
@@ -30,19 +30,19 @@
  ],
  "vertex_color": true,
  "textures": 5,
- "bytes": 7836908,
+ "bytes": 8053428,
  "problems": [],
  "notes": "Overlay for industry_power_station when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
   "file": "industry_power_station_struggling_wmask.png",
-  "size": 512,
+  "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 58.6,
-  "coverage": 0.52,
-  "area_m2": 39.72,
-  "borrowed_faces": 7608,
-  "seconds": 6.1,
+  "px_per_m": 84.2,
+  "coverage": 0.691,
+  "area_m2": 102.2,
+  "borrowed_faces": 9072,
+  "seconds": 4.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -55,10 +55,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.151,
-   0.0,
-   0.0,
-   1.0
+   0.173,
+   0.018,
+   0.003,
+   0.958
   ]
  },
  "footprint_m": [
@@ -68,7 +68,7 @@
  "made_by": "art/blender/industry",
  "age": 0.7,
  "suggested_age": 0.7,
- "height_m": 10.45,
+ "height_m": 9.7,
  "overlay_of": "industry_power_station",
  "industry_state": "struggling",
  "era": null,

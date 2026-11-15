@@ -77,9 +77,9 @@ Each sheet: the industry as it runs, struggling and closed, from the game camera
 ![The 1980 forest](decay_forest_1980_a.jpg)
 ![The 1985 printing works](decay_printworks_1985_a.jpg)
 
-From the game camera the closed state reads by its roofs (holes, moss), its yard (weeds) and, in the engine, its cold
-chimneys; the struggling state is deliberately slight (a few boards, slipped slates, weeds starting): the engine's
-thinner smoke and deeper weathering carry most of it.
+From the game camera the three states read apart by their roofs: running clean; struggling with faded plastic
+tarpaulins weighted with tyres and sandbags over the leaks (a firm patching instead of repairing); closed with holes,
+moss and overgrowth. The engine's thinner, then cold, chimneys complete it.
 
 ## The cargo loads
 

@@ -8,19 +8,19 @@
  "length": null,
  "bounds": {
   "min": [
-   -11.036,
-   -10.1781,
+   -11.2146,
+   -10.6574,
    0.02
   ],
   "max": [
-   10.4999,
-   11.4111,
-   9.279
+   10.0618,
+   10.7158,
+   9.0161
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 7419,
+ "tris": 8378,
  "materials": [
   "nosnow_interior",
   "m_timber_bare",
@@ -31,21 +31,21 @@
  ],
  "vertex_color": true,
  "textures": 8,
- "bytes": 13167944,
+ "bytes": 13252048,
  "problems": [
   "origin: lowest point is 0.020 m above the ground; sink it 5 to 15 cm below z = 0"
  ],
  "notes": "Overlay for industry_colliery when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
   "file": "industry_colliery_struggling_wmask.png",
-  "size": 512,
+  "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 55.1,
-  "coverage": 0.541,
-  "area_m2": 46.67,
-  "borrowed_faces": 6816,
-  "seconds": 1.8,
+  "px_per_m": 84.7,
+  "coverage": 0.656,
+  "area_m2": 95.76,
+  "borrowed_faces": 6552,
+  "seconds": 12.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -58,10 +58,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.242,
-   0.012,
-   0.032,
-   0.993
+   0.318,
+   0.027,
+   0.015,
+   0.91
   ]
  },
  "footprint_m": [
@@ -71,7 +71,7 @@
  "made_by": "art/blender/industry",
  "age": 0.7,
  "suggested_age": 0.7,
- "height_m": 9.28,
+ "height_m": 9.02,
  "overlay_of": "industry_colliery",
  "industry_state": "struggling",
  "era": null,

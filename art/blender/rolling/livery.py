@@ -48,6 +48,8 @@ LIVERY_MATERIALS = {
     "m_paint_vc_teal":       (_s(26, 108, 114), 0.32, 0.0),
     "m_paint_vc_purple":     (_s(94, 46, 128), 0.32, 0.0),
     "m_paint_vc_yellow":     (_s(226, 190, 52), 0.32, 0.0),
+    "m_paint_mail_red":      (_s(168, 30, 30), 0.36, 0.0),        # the mail vans' letter-box red
+    "m_paint_malachite":     (_s(36, 104, 68), 0.34, 0.0),        # the 1930s electric units' bright green
 }
 S.MATERIALS.update(LIVERY_MATERIALS)
 try:

@@ -6,6 +6,7 @@
 #include "WbRailSim.h"
 #include "WbRailAssets.h"
 #include "WbRailSite.h"
+#include "WbRoadSurface.h"
 #include "WbRailWorld.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
@@ -3868,6 +3869,16 @@ void AWbBuild::DrawSignals(const FPlanData& D)
 	}
 }
 
+namespace
+{
+	/** roads-engine's centre line of a planned road, as its surface will draw it, once that is in the build (else false). */
+	template <typename TSurface> bool RoadPlanCentreLine(const wb::Plan& Plan, TFunctionRef<double(double, double)> GroundAt, TArray<FVector>& Out)
+	{
+		if constexpr (requires { TSurface::PlanCentreLine(Plan, GroundAt, Out); }) { return TSurface::PlanCentreLine(Plan, GroundAt, Out); }
+		else { return false; }
+	}
+}
+
 void AWbBuild::DrawRoadBand(const FPlanData& D)
 {
 	// The road to be as the smooth band it will be: its tiles' middles in route order, rounded off (Chaikin, three times)
@@ -3876,10 +3887,16 @@ void AWbBuild::DrawRoadBand(const FPlanData& D)
 	// its edge middles lie on one line), from the first tile's middle to the last's.
 	if (D.RouteNodes.Num() < 2) { return; }
 	TArray<FVector> Pts;
-	Pts.Add(D.RouteNodes[0]);
-	for (int32 i = 0; i + 1 < D.RouteNodes.Num(); ++i) { Pts.Add((D.RouteNodes[i] + D.RouteNodes[i + 1]) * 0.5); }
-	Pts.Add(D.RouteNodes.Last());
-	for (int32 Pass = 0; Pass < 3; ++Pass)
+	const AWbTerrain* Terrain = AWbTerrain::Get(this);
+	const bool bSurfaceLine = Terrain && RoadPlanCentreLine<FWbRoadSurface>(D.Plan, [Terrain](double X, double Y) { return Terrain->HeightAt(X, Y); }, Pts) && Pts.Num() >= 2;
+	if (!bSurfaceLine)
+	{
+		Pts.Reset();
+		Pts.Add(D.RouteNodes[0]);
+		for (int32 i = 0; i + 1 < D.RouteNodes.Num(); ++i) { Pts.Add((D.RouteNodes[i] + D.RouteNodes[i + 1]) * 0.5); }
+		Pts.Add(D.RouteNodes.Last());
+	}
+	for (int32 Pass = 0; Pass < (bSurfaceLine ? 0 : 3); ++Pass)
 	{
 		TArray<FVector> Next;
 		Next.Reserve(Pts.Num() * 2);

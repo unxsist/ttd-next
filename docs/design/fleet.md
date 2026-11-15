@@ -168,7 +168,7 @@ Plover, Dotterel), `tender_a` (Kestrel, exists), `tender_large_a` (Osprey, Bitte
 | Saloon car | Saltmarsh C&W | 1905-1960 | fewer, dearer seats: fare 1400 | 28 | new |
 | Steel-panelled coach | Saltmarsh C&W | 1935-1975 | the interwar standard | 60 | exists |
 | Bogie mail van (`coach_mail_1935_a`) | Saltmarsh C&W | 1935-2015 | the travelling post office: mail after the brake coach | mail 60 | new |
-| Blue-and-grey coach | Saltmarsh C&W | 1966-2035 | the cold-war standard | 72 | exists |
+| Blue-and-grey coach | Saltmarsh C&W | 1966-2025 | the cold-war standard | 72 | exists |
 | Intercity coach (`coach_1995_a`) | Saltmarsh C&W | 1976- | for the Harrier (its trailers), Shrike and Curlew: 200 km/h, quiet | 76 | new |
 
 Wagons: four generations instead of two, each a choice of cheap and small against big and dear while
@@ -369,7 +369,6 @@ Lapwing, Dunlin and four-wheel carriages landed, 2026-11-15); every engine now h
 | Model | Borrows | Why it is honest enough | Until |
 |---|---|---|---|
 | Hobby, extended to 1960 | itself | closes the 1956-57 hole; streamliners ran into the 1960s | (permanent) |
-| Blue-and-grey coach, extended to 2035 | itself | loco-hauled passenger trains after 2025 | the intercity coach lands; then back to 2025 |
 
 ## 6. Balance
 

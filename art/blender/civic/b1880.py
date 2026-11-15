@@ -49,7 +49,7 @@ def build_townhall(seed=1879):
     lower_m = [(msh.opening(0, s, 1.5, 0.9, 2.6, reveal=0.32), 1.5, 2.6) for s in front_s]
     upper_m = [(_lancet_opening(msh, 0, s, 1.7, zg + 1.0, 3.0, 1.2), 1.7, 3.0, 1.2) for s in front_s]
     back_m = [(msh.opening(2, s, 1.2, 1.0, 2.2, reveal=0.26), 1.2, 2.2) for s in (1.7, 14.3)]
-    msh.build(g, wallmat, walls=(0, 2), zsplit=[zg + 0.02], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0)
+    msh.build(g, wallmat, walls=(0, 2), zsplit=[zg + 0.02], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0, bevel=False)
 
     # ------------------------------------------------------------------ the wings, gables to the square
     wz = 13.2
@@ -73,7 +73,7 @@ def build_townhall(seed=1879):
             ops.append(("sash", sh.opening(side_k, s, 1.3, 0.9, 2.5, reveal=0.3), 1.3, 2.5, 0))
             ops.append(("lancet1", _lancet_opening(sh, side_k, s, 1.1, zg + 1.0, 3.0, 0.8), 1.1, 3.0, 0.8))
         # inner side wall: the bit that returns in front of the main range
-        sh.build(g, wallmat, clip=piece.wall_clip(), walls=(0, 1, 2, 3), zsplit=[zg + 0.02, wz], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0)
+        sh.build(g, wallmat, clip=piece.wall_clip(), walls=(0, 1, 2, 3), zsplit=[zg + 0.02, wz], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0, bevel=False)
         pt.quoins(g, sh, corners=(0, 1), z0=zg + 0.05, z1=wz, col=DRESS, size=(0.55, 0.3, 0.42))
         wings.append((x0, x1, y0, y1, piece, sh, ops))
         tk.course_roof_y(g, x0, x1, y0, y1, wz, 58.0, rng, slot="m_roof_slate_b", col=(1.0, 1.0, 1.02), oh=0.25, verge=-0.05)
@@ -110,7 +110,7 @@ def build_townhall(seed=1879):
             hall_ops.append((hsh.opening(k, s, 1.4, 3.2, 3.4, arch="round", rise=0.7, reveal=0.3), 1.4, 3.4, 0.7))
     hall_door = hsh.opening(2, 6.0, 1.8, 0.0, 2.6, arch="seg", rise=0.35, reveal=0.32)
     hall_rose = hsh.opening(2, 6.0, 2.6, 4.2, 2.8, arch="point", rise=1.4, reveal=0.3)
-    hsh.build(g, (brick, tuple(c * 0.95 for c in btint)), clip=hpiece.wall_clip(), walls=(1, 2, 3), zsplit=[hz], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0)
+    hsh.build(g, (brick, tuple(c * 0.95 for c in btint)), clip=hpiece.wall_clip(), walls=(1, 2, 3), zsplit=[hz], uvoff=(rng.uniform(0, 2), 0), shade=sh_soot, cell=2.0, bevel=False)
     tk.course_roof_y(g, hx0, hx1, 2.0, hy1, hz, 50.0, rng, slot="m_roof_slate_b", col=(0.96, 0.97, 1.0), oh=0.3, verge=-0.05)
     cv.gable_coping(g, (hx0 - 0.05, hy1), (hx1 + 0.05, hy1), hz, hpiece.z_ridge, rng)
     # a louvred ventilator on the hall's ridge (the hall is heated by gas): a little lantern with a lead cap
@@ -141,7 +141,7 @@ def build_townhall(seed=1879):
         if z < zg + 0.02:
             return (stone, st)
         return (brick, btint)
-    tsh.build(g, tmat, zsplit=[zg + 0.02, 12.6, 21.0, 25.4], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=zt), cell=2.0)
+    tsh.build(g, tmat, zsplit=[zg + 0.02, 12.6, 21.0, 25.4], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=zt), cell=2.0, bevel=False)
     pt.quoins(g, tsh, corners=(0, 1, 2, 3), z0=zg + 0.05, z1=zt - 0.4, col=DRESS, size=(0.55, 0.3, 0.42))
     # stone bands round the tower: the clock stage and the belfry stand on deep string courses
     for zb, hb, pr in ((zg, 0.24, 0.12), (12.6, 0.18, 0.08), (21.0, 0.3, 0.14), (25.4, 0.22, 0.1), (zt - 0.3, 0.42, 0.22)):
@@ -1982,7 +1982,8 @@ def build_mansion_flats(seed=1899):
     floors = [0.0, 3.4, 6.5, 9.6, 12.7]
     ze = 15.6
     pitch = 45.0
-    sh = pt.Shell(x0, y0, x1, y1, -0.25, ze)
+    mp = rf.ridge_piece(x0, x1, y0, y1, ze, pitch, "x", (0.0, 0.0), oh=0.0, verge=(-0.1, -0.1), verge_kind=(None, None), sag=0.0, seed=seed)
+    sh = pt.Shell(x0, y0, x1, y1, -0.25, mp.z_ridge)
     L0 = x1 - x0
     bays = [5.0, 16.0, 27.0]
     mids = [10.5, 21.5]
@@ -1996,7 +1997,7 @@ def build_mansion_flats(seed=1899):
         for zf in floors:
             ops.append(("sash_b", sh.opening(2, s, 1.1, zf + 1.0, 1.8, reveal=0.24)))
     soot = cv.soot(z_top=ze + 4.0, top_dark=0.12)
-    sh.build(g, (brick, bt), uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0, zsplit=floors[1:])
+    sh.build(g, (brick, bt), clip=mp.wall_clip(), uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0, zsplit=floors[1:] + [ze])
     for zf in floors[1:]:
         pt.band(g, sh, zf - 0.35, 0.35, 0.06, "m_ashlar_trim", terra, walls=(0,))
     pt.band(g, sh, ze - 0.4, 0.4, 0.22, "m_ashlar_trim", terra, walls=(0, 2))

@@ -209,7 +209,7 @@ def build_fire_station(seed=1936):
         g.pop()
     try:
         import civic_signs
-        civic_signs.board(g, "civic_1930", 0, (x0 + x1) / 2, y0 - 0.03, zg - 0.3, 0.42, w=4.2)
+        civic_signs.board(g, "civic_1930", 0, (x0 + x1) / 2, y0 - 0.03, zg - 0.3, 0.42, w=3.4)
     except Exception:  # noqa: BLE001
         pass
     # the hose tower on the +X side

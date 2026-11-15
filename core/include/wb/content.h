@@ -32,8 +32,14 @@ struct ObjectType {
     u16 population = 0;   // people; they produce passengers and mail
     u8 accept_passengers = 0; // acceptance points: a station accepts a cargo when the buildings
     u8 accept_mail = 0;       // in its reach add up to 100
-    i16 accept_cargo = -1;    // one more cargo it takes in (a shop: flour), index into Content::cargo
+    i16 accept_cargo = -1;    // the first cargo it takes in (a shop: flour), index into Content::cargo ...
     u8 accept_cargo_points = 0;
+    std::vector<std::pair<i16, u8>> accepts; // ... and every one, with its points (docs/core/api.md 15.7)
+    u8 accepts_points(int cargo) const {
+        for (const auto& a : accepts)
+            if (a.first == cargo) return a.second;
+        return 0;
+    }
     // What towns build (docs/core/api.md 17.5; the era bible, docs/art/eras.md 6):
     u8 height_class = 0;  // 1 to 6 (H1 cottage .. H6 high-rise); 0: towns never build it
     u8 plot = 0;          // PlotKind it suits: 0 housing, 1 centre, 2 industry, 3 station quarter
@@ -46,6 +52,8 @@ struct ObjectType {
 };
 
 // ---- Cargo -----------------------------------------------------------------------
+constexpr int kMaxCargo = 16; // cargo types a game can have (Content::cargo)
+
 struct CargoType {
     std::string id;       // "passengers", "mail", ...
     std::string name;
@@ -58,7 +66,9 @@ struct CargoType {
     i32 mass_kg = 0;      // per unit
     i32 handling = 0;     // units one vehicle loads or unloads in a loading step (one second)
     i32 patience_ticks = 0; // how long a pick-up may be awaited before the rating suffers
+    u8 cls = 0;           // CargoClass: what kind of vehicle carries it (docs/core/api.md 15.7)
 };
+enum CargoClass : u8 { kCargoPassengers = 0, kCargoMail = 1, kCargoBulk = 2, kCargoPiece = 3, kCargoLiquid = 4, kCargoTimber = 5 };
 
 // ---- Bridge kinds ------------------------------------------------------------------
 struct BridgeKind {
@@ -92,7 +102,19 @@ struct IndustryType {
     std::vector<CargoAmount> outputs; // ... and makes
     i32 capacity = 0;                 // processing: runs per economy month at most
     std::vector<i16> accepts;         // consumer: what it takes in (processing takes its inputs)
+    // Through the years (docs/mechanics/09-industries.md 7.2): none opens outside its years; its
+    // production (primary) or capacity (processing) follows the era curve; it takes a second look.
+    i16 year_from = 0, year_to = 0;   // 0: always
+    std::vector<std::pair<i32, i32>> era; // (year, permille), ascending; empty: 1000
+    std::vector<std::pair<i32, std::string>> assets; // (from year, asset): the first from 0 (the `asset`)
+    i32 density = 0;                  // target count per 1,000,000 land tiles (0: placed by the map only)
+    // Placement rule (7.6): -1 where it does not apply.
+    i32 town_min = -1, town_max = -1, apart = -1, near_water = -1, woods = -1;
+    bool hills = false;
 };
+// An industry type's era factor (per mille) and look in a year.
+i32 industry_era_permille(const IndustryType& t, i32 year);
+const std::string& industry_asset(const IndustryType& t, i32 year);
 
 // ---- Eras and paces (content/eras.wbdata) ---------------------------------------------
 // The calendar years fall into eras; each brings its own buildings, roads, track and trains
@@ -176,6 +198,10 @@ struct VehicleType {
     u8 traction = 0;           // Traction: what drives it (sound, smoke, looks)
     u8 needs = 0;              // RailKind it must run on: 0 any rail, 1 electrified, 2 high-speed, 3 maglev guideway
     i32 fare_permille = 1000;  // what its passengers pay against an ordinary coach's fare (a premium service: more)
+    // A ship (docs/core/api.md 22.7): its beam, and the shallowest water it may use (WaterClass:
+    // 1 canal, 2 river, 3 sea; 0 not a ship). Roster keys `beam <mm>`, `waters canal|river|sea`.
+    i32 beam_mm = 0;
+    u8 waters = 0;
     bool on_sale(i32 year) const { return (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };
 

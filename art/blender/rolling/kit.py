@@ -76,6 +76,8 @@ def pose(meshes, entries, angle_deg=0.0, origin=(0, 0, 0), yaw_deg=0.0, bogie_ya
                 r = w.get("radius", 0.5)
                 a = angle_deg * (ref / r) if ref else angle_deg   # smaller wheels turn faster: angle = distance / radius
                 put(w["mesh"], B @ Matrix.Translation(Vector(w["at"])) @ Matrix.Rotation(math.radians(a), 4, "X"), "bws")
+        elif k == "cargo":          # a visible load: same origin as the body, shown when the vehicle carries something
+            put(e["mesh"], Matrix.Translation(at), "cargo")
         elif k == "coupling_rod":
             dy, dz = pin_offset(e["crank_radius"], angle_deg + e["phase_deg"])
             put(e["mesh"], Matrix.Translation(at + Vector((0, dy, e["crank_radius"] + dz))), "cr")

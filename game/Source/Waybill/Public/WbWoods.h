@@ -54,5 +54,7 @@ private:
 	int32 Live = 0, Instances = 0;
 	double LogClock = 0.0;
 	bool bLeavesShown = true;
+	bool bPending = true;
+	FVector LastCam = FVector(1e30);
 	static constexpr double ChunkM = 128.0;
 };

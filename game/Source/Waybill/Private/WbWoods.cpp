@@ -194,6 +194,9 @@ void AWbWoods::Tick(float DeltaTime)
 			for (UInstancedStaticMeshComponent* C : AllComponents) { if (C && C->ComponentHasTag(TEXT("leaf"))) { C->SetVisibility(bLeaves); } }
 		}
 	}
+	// The chunks are looked at again when the camera has moved 16 m (65,536 of them on a 32 km map), or while some wait.
+	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending) { return; }
+	LastCam = Cam;
 	TArray<TPair<double, int32>> Want;
 	for (int32 I = 0; I < Chunks.Num(); ++I)
 	{
@@ -228,6 +231,7 @@ void AWbWoods::Tick(float DeltaTime)
 		ParallelFor(Count, [&](int32 K) { Grow(Chunks[Want[K].Value], Grown[K]); });
 		for (int32 K = 0; K < Count; ++K) { Plant(Chunks[Want[K].Value], Grown[K]); }
 	}
+	bPending = Want.Num() > (Live == 0 ? 0 : FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("woods.chunks_per_frame"), 4.0f))));
 	LogClock += DeltaTime;
 	if (LogClock > 10.0)
 	{

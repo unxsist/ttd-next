@@ -741,7 +741,7 @@ namespace
 			D.LengthM = D.Profile.Last().DistM;
 			D.StartM = D.Profile[0].TrackM;
 			D.EndM = D.Profile.Last().TrackM;
-			D.CoreSteepestOneIn = CoreSteepest > 0.0 ? FMath::RoundToInt32(1.0 / CoreSteepest) : 0;
+			D.SteepestOneIn = CoreSteepest > 0.0 ? FMath::RoundToInt32(1.0 / CoreSteepest) : 0;
 		}
 	}
 

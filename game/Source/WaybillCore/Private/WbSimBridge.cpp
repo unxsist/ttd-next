@@ -246,6 +246,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.FormationLevel.SetNumUninitialized(M.W * M.H);
 	M.Building.SetNumZeroed(M.W * M.H);   // rail (the decades)
 	M.Yard.SetNumZeroed(M.W * M.H);
+	M.Station.SetNumZeroed(M.W * M.H);
 	for (int32 Y = 0; Y < M.H; ++Y)
 	{
 		for (int32 X = 0; X < M.W; ++X)
@@ -263,6 +264,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 			M.FormationLevel[I] = T.formation_level;
 			M.Building[I] = ((T.flags & wb::kTileBlocked) != 0 && T.track == 0 && T.station == 0 && T.depot == 0 && wb::road_class(T.road) == 0) ? 1 : 0;   // rail (the decades)
 			M.Yard[I] = YardOf(T);
+			M.Station[I] = T.station != 0 ? 1 : 0;
 		}
 	}
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
@@ -422,6 +424,7 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 				M.Building[I] = ((T.flags & wb::kTileBlocked) != 0 && T.track == 0 && T.station == 0 && T.depot == 0 && wb::road_class(T.road) == 0) ? 1 : 0;
 			}
 			if (M.Yard.Num() == M.W * M.H) { M.Yard[I] = YardOf(T); }
+			if (M.Station.Num() == M.W * M.H) { M.Station[I] = T.station != 0 ? 1 : 0; }
 			if (bForm)
 			{
 				M.Formation[I] = T.formation;

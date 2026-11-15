@@ -242,6 +242,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			const bool bSand = Kind == uint8(EWbGround::Sand);
 			const bool bForest = Kind == uint8(EWbGround::ForestFloor);
 			if (Kind == uint8(EWbGround::Paving) || Kind == uint8(EWbGround::Rock)) { continue; }
+			// Nothing grows on a station's parts (runways, taxiways, aprons, stops, bays, quays, platforms): an airfield's grass
+			// is the ground's own, mown (the core's station tiles, FWbMapData::Station).
+			if (M.Station.Num() == M.W * M.H && M.Station[M.TileIndex(TX, TY)] != 0) { continue; }
 			if (bStreet && Road < 3.0f) { continue; }
 			if (bLane && Road < 1.55f * LaneW && !(Road < 0.30f)) { continue; }       // the trodden width, but for the strip between the ruts
 

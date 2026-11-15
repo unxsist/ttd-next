@@ -6,7 +6,8 @@
  "instance_age": {
   "note": "suggested age per kind of thing; the game adds +-0.12 per instance from its seed",
   "loco_express": 0.25, "loco_goods": 0.75, "coach": 0.4, "wagon": 0.7, "track_main": 0.45, "track_siding": 0.85,
-  "station": 0.45, "house": 0.5, "farm": 0.65, "church": 0.7, "viaduct": 0.7, "prop": 0.55
+  "station": 0.45, "house": 0.5, "farm": 0.65, "church": 0.7, "viaduct": 0.7, "prop": 0.55,
+  "ship_working": 0.65, "ship_passenger": 0.4, "quay": 0.7, "lock": 0.75
  },
  "defaults": {
   "var": 0.10, "inst": 0.05,
@@ -27,6 +28,12 @@
   "porous": 0.5, "rvar": 0.15, "ground": 0.0
  },
  "classes": {
+  "hull_paint": {"var": 0.07, "fade": 0.18, "fade_tint": [1.05, 1.08, 1.1], "wash": 0.8, "film": 0.25, "streak": 0.42, "leak": 0.75, "streak_col": [0.26, 0.13, 0.06],
+   "wear": 0.55, "under_col": [0.2, 0.1, 0.05], "under_rough": 0.6, "under_metal": 0.3, "rust": 0.9, "bloom": 0.5, "algae": 0.35, "dust": 0.25, "dust_h": 0.8, "splash": 0.6,
+   "porous": 0.05, "rvar": 0.3},
+  "ship_paint": {"var": 0.06, "fade": 0.15, "fade_tint": [1.04, 1.06, 1.08], "wash": 0.85, "film": 0.22, "streak": 0.36, "leak": 0.55, "streak_col": [0.24, 0.13, 0.07],
+   "wear": 0.4, "under_col": [0.18, 0.1, 0.06], "under_rough": 0.6, "under_metal": 0.3, "rust": 0.7, "bloom": 0.4, "algae": 0.05, "soot_self": 0.1, "dust": 0.35, "dust_h": 1.2,
+   "splash": 0.3, "porous": 0.05, "rvar": 0.3},
   "loco_paint": {"inst": 0.03, "var": 0.07, "fade": 0.22, "fade_tint": [1.0, 1.08, 1.1], "wash": 0.9, "film": 0.2, "streak": 0.34, "leak": 0.3,
                  "streak_col": [0.14, 0.12, 0.095], "wear": 0.42, "under_col": [0.09, 0.085, 0.08], "under_rough": 0.45, "under_metal": 0.8,
                  "rust": 0.6, "algae": 0.0, "soot_self": 0.15, "dust": 0.9, "dust_h": 1.5, "splash": 0.2, "porous": 0.1, "rvar": 0.38},
@@ -96,11 +103,14 @@
   ["^nosnow_(interior|seat)", null, null],
   ["^glass_water", null, null],
   ["_wet$", null, null],
+  ["^nosnow_hull_under", null, null],
+  ["^m_hull_", null, "hull_paint"],
+  ["^m_(ship|box)_", null, "ship_paint"],
   ["^glass_", null, "glass"],
   ["^m_(car|bus|lorry)_paint|^m_bus_relief", null, "road_paint"],
   ["^m_wheel_paint", null, "road_wheel"],
   ["^m_car_trim", null, "underframe"],
-  ["^m_chrome", null, "steel_run"],
+  ["^m_air_(paint|livery|composite)", null, "road_paint"], ["^m_air_(alu|spinner)", null, "steel_run"], ["^(m_air_(engine|metal_hot)|nosnow_air_(gear|wheel|chrome))", null, "underframe"], ["^nosnow_tyre", null, "road_wheel"], ["^m_(runway|apron|taxi)", null, "paving"], ["^m_chrome", null, "steel_run"],
   ["^m_paint_black", "rolling", "loco_black"],
   ["^m_(paint|lining)", "rolling", "loco_paint"],
   ["^m_roof$", "rolling", "coach_roof"],

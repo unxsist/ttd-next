@@ -1232,6 +1232,7 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::SetRoadCurve, "set_road_curve"},
     {CmdType::RemoveRoadBridge, "remove_road_bridge"},
     {CmdType::PlanMotorway, "plan_motorway"},
+    {CmdType::BuildInterchange, "build_interchange"},
     {CmdType::RemoveRoad, "remove_road"},
     {CmdType::BuildRoadStop, "build_road_stop"},
     {CmdType::RemoveRoadStop, "remove_road_stop"},
@@ -1399,7 +1400,7 @@ Command pack_items(CmdType type, const std::vector<TrackItem>& items) {
         c.ext.push_back(it.y);
         c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.formation) << 8) | (static_cast<i32>(it.rail & 3) << 16) |
                         (it.relay ? (1 << 20) : 0));
-        c.ext.push_back((static_cast<i32>(it.level) & 0xFF) | (static_cast<i32>(it.bridge_kind) << 8));
+        c.ext.push_back((static_cast<i32>(it.level) & 0xFF) | (static_cast<i32>(it.bridge_kind) << 8) | (static_cast<i32>(it.signals & 3) << 16));
     }
     return c;
 }
@@ -1486,6 +1487,7 @@ void track_items_of(const Command& c, std::vector<TrackItem>& out) {
         it.formation = static_cast<u8>((c.ext[i + 2] >> 8) & 0xFF);
         it.level = static_cast<i8>(static_cast<u8>(c.ext[i + 3] & 0xFF));
         it.bridge_kind = static_cast<u8>((c.ext[i + 3] >> 8) & 0xFF);
+        it.signals = static_cast<u8>((c.ext[i + 3] >> 16) & 3);
         it.rail = static_cast<u8>((c.ext[i + 2] >> 16) & 3);
         it.relay = ((c.ext[i + 2] >> 20) & 1) != 0;
         out.push_back(it);

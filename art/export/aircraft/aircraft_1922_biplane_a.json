@@ -103,14 +103,14 @@
    1.8333
   ]
  },
- "tris": 60342,
+ "tris": 60662,
  "materials": [
-  "m_air_alu_dull",
+  "m_air_alu_polished",
   "m_air_livery_fabric",
   "m_air_seam",
   "glass_cabin",
   "m_air_paint_dark",
-  "m_paint_black",
+  "m_air_livery2",
   "nosnow_air_intake",
   "glass_cockpit",
   "m_air_engine",
@@ -127,7 +127,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3308056,
+ "bytes": 3401488,
  "problems": [],
  "notes": "Single-engine two-bay biplane of the early 1920s: a seven-cylinder radial, the pilot in an open cockpit ahead of a four-seat cabin, fabric over wooden ribs (rib tapes in geometry), wooden struts and steel wires, fixed split-axle undercarriage and a tail skid. Exported in its ground attitude (nose up on wheels and skid). COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -135,11 +135,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 60.3,
-  "coverage": 0.673,
-  "area_m2": 194.38,
-  "borrowed_faces": 2970,
-  "seconds": 10.9,
+  "px_per_m": 60.2,
+  "coverage": 0.672,
+  "area_m2": 194.68,
+  "borrowed_faces": 4966,
+  "seconds": 17.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -152,10 +152,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.192,
+   0.197,
    0.028,
-   0.028,
-   0.371
+   0.029,
+   0.37
   ]
  },
  "span": 14.26,
@@ -166,6 +166,7 @@
  "seats": 4,
  "mail_t": 0.5,
  "paint_slot": "m_air_livery_fabric",
+ "paint_slot2": "m_air_livery2",
  "runway": "grass",
  "runway_tiles": 40,
  "engines": 1,
@@ -178,16 +179,16 @@
  "height": 3.7,
  "bounds_note": "z = 0 is the ground under the wheels, gear down",
  "surfaces": {
-  "m_air_alu_dull": {
+  "m_air_alu_polished": {
    "texture": "alu_skin_weathered",
    "library": "aircraft",
    "covers_m": [
     1.0,
     1.0
    ],
-   "albedo_gain": 0.9,
-   "normal_strength": 0.12,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.45,
+   "normal_strength": 0.05,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_livery_fabric": {
@@ -197,9 +198,9 @@
     0.5,
     0.5
    ],
-   "albedo_gain": 0.8,
-   "normal_strength": 0.25,
-   "roughness_spread": 0.8,
+   "albedo_gain": 0.45,
+   "normal_strength": 0.2,
+   "roughness_spread": 0.7,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_paint_dark": {
@@ -209,21 +210,21 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.5,
+   "albedo_gain": 0.45,
    "normal_strength": 0.12,
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_black": {
-   "texture": "paint_enamel_worn",
+  "m_air_livery2": {
+   "texture": "film_aged",
    "library": "rolling",
    "covers_m": [
     1.0,
     1.0
    ],
-   "albedo_gain": 0.55,
-   "normal_strength": 0.18,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_engine": {
@@ -288,13 +289,13 @@
   }
  },
  "material_params": {
-  "m_air_alu_dull": {
+  "m_air_alu_polished": {
    "base_color_linear": [
-    0.305,
-    0.305,
-    0.2961
+    0.6724,
+    0.6939,
+    0.7157
    ],
-   "roughness": 0.46,
+   "roughness": 0.22,
    "metallic": 1.0
   },
   "m_air_livery_fabric": {
@@ -317,11 +318,11 @@
   },
   "glass_cabin": {
    "base_color_linear": [
-    0.008,
-    0.0103,
-    0.013
+    0.0144,
+    0.0212,
+    0.0319
    ],
-   "roughness": 0.05,
+   "roughness": 0.06,
    "metallic": 0.0
   },
   "m_air_paint_dark": {
@@ -333,13 +334,13 @@
    "roughness": 0.45,
    "metallic": 0.0
   },
-  "m_paint_black": {
+  "m_air_livery2": {
    "base_color_linear": [
-    0.0091,
-    0.0091,
-    0.0103
+    0.8388,
+    0.8388,
+    0.807
    ],
-   "roughness": 0.42,
+   "roughness": 0.36,
    "metallic": 0.0
   },
   "nosnow_air_intake": {
@@ -353,9 +354,9 @@
   },
   "glass_cockpit": {
    "base_color_linear": [
-    0.0116,
-    0.016,
-    0.0212
+    0.0176,
+    0.0273,
+    0.0423
    ],
    "roughness": 0.05,
    "metallic": 0.0
@@ -462,5 +463,5 @@
  },
  "shared_part_meshes": [],
  "age": 0.6,
- "tris_all_parts_drawn": 61910
+ "tris_all_parts_drawn": 62230
 }

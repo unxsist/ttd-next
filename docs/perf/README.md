@@ -1,5 +1,7 @@
 # Performance: the game thread, streaming, hitches and loading (perf-cpu)
 
+(The GPU frame is `perf-gpu`'s, in `docs/perf/gpu.md`.)
+
 The quality pass's performance gate (the working notes): the machine (the build PC), 3440 x 1440, Ultra,
 interface on, the 32 km region in 1905, 1965 and 2030 with a busy company; never under 60 fps, no frame over 25 ms
 in steady play. `perf-gpu` owns the GPU frame (`tools/perf/gate.sh`, the real window); this file is the rest: the
@@ -86,7 +88,7 @@ spikes of 300-600 ms) and is next; at the fastest speed the simulation's thread 
 
 ### With `roads-engine`'s traffic rewrite (15 November)
 
-This branch merged with `pass5/roads-engine` `earlier` (a town's road patches the net in place; only vehicles
+This branch merged with `pass5/roads-engine` `b8788138` (a town's road patches the net in place; only vehicles
 within 3.5 km are stepped and drawn), the **new** busy 1965 save (world's generator: 35,000 objects, hedges as tile bits),
 the build PC quiet:
 

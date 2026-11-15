@@ -1,0 +1,103 @@
+{
+ "id": "pub_1935_roadhouse_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.4,
+   -11.5861,
+   -0.37
+  ],
+  "max": [
+   11.4,
+   9.98,
+   13.7437
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "chimney_a": [
+   -4.2,
+   6.6,
+   13.7437
+  ],
+  "chimney_b": [
+   4.2,
+   6.6,
+   13.7437
+  ],
+  "door": [
+   0.0,
+   -1.4,
+   0.0
+  ]
+ },
+ "tris": 35298,
+ "materials": [
+  "m_brick_red_deep",
+  "m_plaster_white",
+  "m_timber",
+  "m_ashlar_trim",
+  "m_roof_clay_b",
+  "m_iron",
+  "m_paint",
+  "glass_window",
+  "nosnow_interior",
+  "m_brass",
+  "m_timber_bare",
+  "m_paving_gravel",
+  "glass_water_puddle",
+  "m_matte",
+  "m_display_1890",
+  "foliage_herbs",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 24,
+ "bytes": 43107004,
+ "problems": [],
+ "notes": "Roadhouse pub of 1934 on 3 x 3 tiles, on a main road (front -Y): brewers' Tudor, brick below and render with black timber framing above (render is the paint group 'render'), two jettied gables with bargeboards and canted bays, a hipped red clay roof with clustered chimneys, a porch, a tarmac car park with white bays, a sign on a post. Anchors: door, chimney_a, chimney_b. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
+ "wmask": {
+  "file": "pub_1935_roadhouse_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 12.0,
+  "coverage": 0.348,
+  "area_m2": 2527.21,
+  "borrowed_faces": 11136,
+  "seconds": 17.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.387,
+   0.054,
+   0.189,
+   0.399
+  ]
+ },
+ "footprint_m": [
+  23.0,
+  23.0
+ ],
+ "made_by": "art/blender/civic",
+ "age": 0.5,
+ "suggested_age": 0.5,
+ "height_m": 13.74,
+ "paint": {
+  "era": 1
+ }
+}

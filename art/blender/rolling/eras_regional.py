@@ -232,7 +232,7 @@ def car(c, kind, rear=False):
         return c.body
 
     sk = E.loft(all_loops, slot, name="body", part="body", floor_slot=NB, sharp=36.0, axis_z=2.4)
-    E.line_skin(sk, 0.04, floor_z=1.2)
+    E.line_skin(sk, 0.04, floor_z=1.2, recess=0.03)
     if cab:
         E.recolor(sk, "nosnow_lining_pale", "nosnow_floor_dark", lambda q: q.y < -c.hb + 2.65)
     o = [sk]

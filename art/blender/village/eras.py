@@ -537,10 +537,10 @@ def _balcony_60(g, sh, wall, s, z, w, d, rng, P, clad=False):
             c2 = np.array(rng.choice(CURT_95)) * 0.85
             g.add([(-w / 2 + 0.1, -d + 0.1, 1.0), (-w / 2 + 0.9, -d + 0.1, 1.0), (-w / 2 + 0.9, -d + 0.1, 2.45), (-w / 2 + 0.1, -d + 0.1, 2.45)], [(0, 1, 2, 3)], "nosnow_interior", c2)
     else:
-        with g.paint("panel_b", base=c, slots=("m_stone_concrete",)):       # the balcony fronts: painted concrete, the facade's second colour
-            g.box((-w / 2, -d, 0.0), (w / 2, -d + 0.1, 0.98), "m_stone_concrete", c, skip=("y1",))
+        with g.paint("panel_b", base=c, slots=("m_alu",)):       # the balcony fronts: painted sheet panels, the facade's second colour
+            g.box((-w / 2, -d, 0.0), (w / 2, -d + 0.1, 0.98), "m_alu", c, skip=("y1",))
             for (x0_, x1_) in ((-w / 2, -w / 2 + 0.1), (w / 2 - 0.1, w / 2)):
-                g.box((x0_, -d, 0.0), (x1_, 0.0, 0.98), "m_stone_concrete", c, skip=("y1",))
+                g.box((x0_, -d, 0.0), (x1_, 0.0, 0.98), "m_alu", c, skip=("y1",))
         rc = vg.tint(rng.choice((mats.srgb("#3E5A4A"), mats.srgb("#2E3A44"), mats.srgb("#6A3A2E"))), rng, 0.08, 0.02)
         with g.paint("iron", base=rc, slots=("m_iron",)):
             g.box((-w / 2, -d - 0.01, 0.98), (w / 2, -d + 0.07, 1.03), "m_iron", rc)
@@ -667,10 +667,10 @@ def build_point(seed=1965, clad=False, variant="a"):
             if variant == "b":       # vertical panel stripes: exposed-aggregate panels between smooth coloured ones, 1.2 m apart
                 col_ = int(s / 2.4)
                 if col_ % 2 == 1:
-                    return ("m_stone_concrete", tint(k, col_, fl, REF("panel_a"), 0.04), PA("panel_a"))
+                    return ("m_alu", tint(k, col_, fl, REF("panel_a"), 0.04), PA("panel_a"))
                 return ("m_stone_concrete", tint(k, col_, fl, (0.8, 0.79, 0.74), 0.04))
             if rel < 0.85:           # the spandrel panels: the horizontal bands of colour (painted or enamelled panels)
-                return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + 1, REF("panel_a"), 0.04), PA("panel_a"))
+                return ("m_alu", tint(k, int(s / 3.6), fl * 2 + 1, REF("panel_a"), 0.04), PA("panel_a"))      # enamelled infill panels: smooth, so the colour reads clean
             return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2, (0.97, 0.96, 0.93), 0.05))
     sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=(3.6 if variant == "a" else 2.4), bevel=False)
     for z in ([z1] + floors[1:] + [zr]) if variant == "a" else ([z1] + floors[1::2] + [zr]):
@@ -840,7 +840,7 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
         else:
             base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)
         if rel < 0.85 and k == 2 and variant != "b":      # the back's spandrel bands: the facade's second colour
-            return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + 1, REF("panel_b"), 0.04), PA("panel_b"))
+            return ("m_alu", tint(k, int(s / 3.6), fl * 2 + 1, REF("panel_b"), 0.04), PA("panel_b"))
         return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + (rel < 0.85), base, 0.05))
     sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=3.6, bevel=False)
     if mural:
@@ -867,8 +867,8 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
             for k in range(npan):
                 pa, pb = sa + (sb - sa) * k / npan, sa + (sb - sa) * (k + 1) / npan
                 # the deck parapets: the long bands of colour down the street side (painted precast panels)
-                with g.paint("panel_a", base=(0.95, 0.94, 0.9), slots=("m_stone_concrete",)):
-                    g.box((pa + 0.01, yd, z), (pb - 0.01, yd + 0.12, z + 1.0), "m_stone_concrete", tint(9, k + int(sa), i, (0.95, 0.94, 0.9), 0.05), skip=("y1",))
+                with g.paint("panel_a", base=(0.95, 0.94, 0.9), slots=("m_alu",)):
+                    g.box((pa + 0.01, yd, z), (pb - 0.01, yd + 0.12, z + 1.0), "m_alu", tint(9, k + int(sa), i, (0.95, 0.94, 0.9), 0.05), skip=("y1",))
                 g.box((pa + 0.01, yd + 0.04, z + 0.42), (pb - 0.01, yd + 0.045, z + 0.46), "nosnow_interior", (0.2, 0.2, 0.2))   # the groove in the panel
             with g.paint("iron", base=rc, slots=("m_iron",)):
                 g.box((sa, yd - 0.01, z + 1.0), (sb, yd + 0.07, z + 1.05), "m_iron", rc)
@@ -1401,7 +1401,10 @@ def build_deco_flats(seed=1935):
         for k_ in (1, 3):
             W(k_, LY / 2 + 1.5, z + 0.85, 1.6, 1.45)
     tint = panel_grid(rng)
-    sh.build(g, lambda k, s, z: ("m_plaster_white", tint(k, int(s / 4.0), int(z / 1.5), (0.97, 0.96, 0.93), 0.025)) if z > 0.4 else ("m_brick_red", (0.5, 0.42, 0.4)),
+    g.era = "1930"      # the render repaints per instance (white, cream, eau de nil, pale pink: docs/art/town-colour.md)
+    REF = np.asarray(vg.paint_ref("1930", "render"))
+    sh.build(g, lambda k, s, z: ("m_plaster_white", tuple(REF * np.asarray(tint(k, int(s / 4.0), int(z / 1.5), (0.97, 0.96, 0.93), 0.025)) / 0.97), vg.paint_alpha("render"))
+             if z > 0.4 else ("m_brick_red", (0.5, 0.42, 0.4)),
              zsplit=[0.4] + floors + [zt], uvoff=(rng.uniform(0, 2), 0.0), cell=4.0)
     for z in floors[1:]:
         T.band(g, sh, z + 0.77, h=0.07, proud=0.05, slot="m_plaster_white", col=(0.93, 0.93, 0.9))

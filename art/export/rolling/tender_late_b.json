@@ -1,0 +1,326 @@
+{
+ "id": "tender_late_b",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 8.7,
+ "bounds": {
+  "min": [
+   -1.46,
+   -4.25,
+   0.125
+  ],
+  "max": [
+   1.46,
+   4.32,
+   3.9118
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tender_late_b_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -3.05,
+    0.6
+   ],
+   "radius": 0.6
+  },
+  {
+   "mesh": "tender_late_b_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -0.25,
+    0.6
+   ],
+   "radius": 0.6
+  },
+  {
+   "mesh": "tender_late_b_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    2.5500000000000007,
+    0.6
+   ],
+   "radius": 0.6
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -4.35,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   4.35,
+   1.05
+  ],
+  "coal": [
+   0.0,
+   -1.425,
+   3.77
+  ],
+  "water_filler": [
+   0.0,
+   2.325,
+   3.52
+  ],
+  "light_rear": [
+   0.0,
+   3.79,
+   1.58
+  ],
+  "soot_front": [
+   0.0,
+   -3.45,
+   4.02
+  ]
+ },
+ "tris": 73846,
+ "materials": [
+  "m_paint_black",
+  "m_paint_red",
+  "nosnow_black",
+  "m_paint_black_matt",
+  "m_coal",
+  "m_coal_bright",
+  "nosnow_steel",
+  "m_wood_dark"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 10888688,
+ "problems": [],
+ "notes": "Six-wheel high-sided tender, 1954: the Fieldfare's tender. Steam kit tender. The front coupling plane is the drawbar: couple it to the engine's coupler_rear. One wheelset mesh, used for every axle. Flat PBR factors per slot (material_params). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 8.7,
+ "tris_all_parts_drawn": 96046,
+ "material_params": {
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_black_matt": {
+   "base_color_linear": [
+    0.011,
+    0.0103,
+    0.0097
+   ],
+   "roughness": 0.74,
+   "metallic": 0.0
+  },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal_bright": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.016
+   ],
+   "roughness": 0.21,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_wood_dark": {
+   "base_color_linear": [
+    0.0423,
+    0.0232,
+    0.013
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -3.05,
+   "radius": 0.6,
+   "on": "body",
+   "mesh": "tender_late_b_wheelset",
+   "driven": false
+  },
+  {
+   "y": -0.25,
+   "radius": 0.6,
+   "on": "body",
+   "mesh": "tender_late_b_wheelset",
+   "driven": false
+  },
+  {
+   "y": 2.55,
+   "radius": 0.6,
+   "on": "body",
+   "mesh": "tender_late_b_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [],
+ "rigid_span": 5.6,
+ "era": 1954,
+ "years_on_sale": [
+  1954,
+  1968
+ ],
+ "class_name": "Six-wheel high-sided tender, 1954",
+ "age": 0.85,
+ "surfaces": {
+  "m_paint_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black_matt": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal_bright": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood_dark": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "tender_late_b_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 92.7,
+  "coverage": 0.626,
+  "area_m2": 305.29,
+  "borrowed_faces": 9578,
+  "seconds": 21.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.382,
+   0.067,
+   0.133,
+   0.366
+  ]
+ }
+}

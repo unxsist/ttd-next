@@ -129,10 +129,13 @@ RAIL = [
      dict(capacity=('mail', 10), successor='coach_brake_a')),
     ('coach_saloon_1905_a', 'Saloon car', 'coach', 'Saltmarsh Carriage & Wagon', 'coach', (1905, 1960), 0, 0, 0, 30, 3200, 300, 40, 0, None,
      dict(capacity=('passengers', 28), fare=1400)),
-    ('van_mail_1935_a', 'Bogie mail van', 'coach', 'Saltmarsh Carriage & Wagon', 'coach', (1935, 2015), 0, 0, 0, 30, 2600, 200, 40, 0, None,
+    ('coach_mail_1935_a', 'Bogie mail van', 'coach', 'Saltmarsh Carriage & Wagon', 'coach', (1935, 2015), 0, 0, 0, 30, 2600, 200, 40, 0, None,
      dict(capacity=('mail', 60))),
-    ('coach_ic_1998_a', 'Intercity coach', 'coach', 'Vale Traction', 'coach', (1998, 0), 200, 0, 0, 40, 8000, 500, 35, 0, None,
-     dict(capacity=('passengers', 76))),
+    ('coach_1995_a', 'Intercity coach', 'coach', 'Saltmarsh Carriage & Wagon', 'coach', (1976, 0), 200, 0, 0, 36, 8000, 500, 35, 0, None,
+     dict(capacity=('passengers', 76))),  # also the Harrier's trailers
+    # Wagons.
+    ('wagon_mineral_1930_a', 'Steel mineral wagon', 'wagon', 'Saltmarsh Carriage & Wagon', 'wagon', (1925, 1985), 0, 0, 0, 30, 900, 70, 40, 0, None,
+     dict(capacity=('coal', 24), successor='wagon_hopper_1970_a')),
 ]
 
 # ---- Water (3.5): id, asset, name, years, waters, km/h, cargo rows {cargo: units}, price, running cost, life ----------
@@ -150,15 +153,20 @@ WATER = [
     ('eferry', 'ship_eferry_2035_a', 'Electric ferry', (2035, 0), 'sea', 35, {'passengers': 800}, 45000, 3500, 35),
 ]
 
-# ---- Air (3.6): id, name, years, seats, bags, km/h cruise, approach km/h, cruise level m, runway, tiles, fee, price, running, life
+# ---- Air (3.6). Runways fit the layouts of content/airports.wbdata: the airfield's grass 48 tiles, the airport's paved
+# 100, the city airport's 200, the international 280. id, name, years, seats, bags, km/h cruise, approach km/h, cruise level m, runway, tiles, fee, price, running, life
 AIR = [
     ('aircraft_1928_trimotor_a', 'Ibis trimotor', (1926, 1945), 12, 20, 180, 100, 180, 'grass', 44, 300, 6000, 1100, 20),
     ('aircraft_1947_propliner_a', 'Fulmar propliner', (1946, 1968), 60, 60, 480, 180, 300, 'paved', 100, 1600, 26000, 4200, 25),
-    ('aircraft_1962_commuter_a', 'Puffin commuter', (1960, 2000), 44, 40, 450, 160, 250, 'grass', 60, 900, 18000, 2600, 25),
+    ('aircraft_1962_commuter_a', 'Puffin commuter', (1960, 2000), 44, 40, 450, 160, 250, 'grass', 48, 900, 18000, 2600, 25),
     ('aircraft_1971_jumbo_a', 'Pelican jumbo', (1970, 2010), 380, 400, 900, 270, 500, 'paved', 200, 9000, 160000, 22000, 30),
     ('aircraft_1989_narrowbody_a', 'Kite narrowbody', (1988, 2040), 160, 150, 820, 250, 450, 'paved', 140, 4000, 70000, 8500, 30),
-    ('aircraft_1996_regional_a', 'Shearwater regional', (1995, 2040), 80, 60, 650, 210, 400, 'paved', 110, 2200, 40000, 4800, 30),
-    ('aircraft_2038_ecommuter_a', 'Swallow electric commuter', (2035, 0), 19, 10, 350, 150, 200, 'grass', 40, 500, 15000, 900, 20),
+    ('aircraft_1996_regional_a', 'Shearwater regional', (1995, 2040), 80, 60, 650, 210, 400, 'paved', 100, 2200, 40000, 4800, 30),
+    ('aircraft_1958_quadjet_a', 'Gannet jet', (1958, 1985), 150, 150, 900, 260, 450, 'paved', 200, 3500, 75000, 12000, 25),
+    ('aircraft_1933_feeder_a', 'Chough feeder', (1933, 1952), 8, 10, 210, 100, 150, 'grass', 36, 150, 4500, 700, 20),
+    ('aircraft_1932_large_a', 'Bustard airliner', (1931, 1950), 38, 40, 190, 110, 200, 'grass', 48, 700, 14000, 2600, 20),
+    ('aircraft_2046_bwb_a', 'Skimmer blended wing', (2046, 0), 450, 400, 900, 260, 500, 'paved', 250, 9000, 200000, 20000, 30),
+    ('aircraft_2038_ecommuter_a', 'Swallow electric commuter', (2035, 0), 19, 10, 400, 150, 200, 'grass', 40, 500, 15000, 900, 20),
 ]
 
 def roster_ids():
@@ -187,7 +195,7 @@ def rail_rows():
         r.append(f'  mass {t * 1000}')
         if kw: r += [f'  power {kw * 1000}', f'  tractive {kn * 1000}']
         if speed: r.append(f'  max_speed {kmh(speed)}')
-        r.append(f'  brake {800 if role == "loco" else 800}')
+        r.append(f'  brake {550 if role == "wagon" else 800}')
         r += [f'  price {price}', f'  running_cost {run}']
         if 'capacity' in x: r.append(f'  capacity {x["capacity"][0]} {x["capacity"][1]}')
         if 'fare' in x: r.append(f'  fare {x["fare"]}')

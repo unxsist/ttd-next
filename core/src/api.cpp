@@ -541,7 +541,7 @@ void Sim::publish_locked() {
             v.next_station = line->stops[(r.at_stop ? r.next_stop + 1u : r.next_stop) % line->stops.size()].station;
         // The steps the screen needs: from one behind its tail to some 100 m ahead (not the whole route).
         {
-            i64 left = r.length_mm - r.head_off;
+            i64 left = r.length_mm + kRoadHistoryMm - r.head_off;
             u32 k0 = r.head_idx;
             while (left > 0 && k0 > 0) left -= r.path[--k0].len;
             if (k0 > 0) --k0;

@@ -1003,9 +1003,14 @@ void AWbRailWorld::Tick(float DeltaTime)
 			if (bRoads)
 			{
 				const wb::Map& Rails = Snap->map->map;
-				{ WB_SCOPE(RoadsChanged); Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }
+				// roads-engine: a town's new street costs its own tiles (the net patched in place), a new map everything.
+				WB_SCOPE(RoadsChanged);
+				if (RoadsChanged.Num() > 0) { Traffic.OnRoadsPatched(Rails, Land->GetLand().GetMap(), RoadsChanged, [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }
+				else { Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }
 			}
 		}
+		// roads-engine: whether the road surfaces are drawn as geometry is known before the kit lays (it then lays no modules).
+		FWbRoadKit::bModulesOff = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
 		if ((Band != RoadKitBand || bRoads) && Land)
 		{
 			// rail (chunks): a street built or paved is laid where it changed; a new era's surfaces and lamps everywhere.
@@ -1013,6 +1018,36 @@ void AWbRailWorld::Tick(float DeltaTime)
 			RoadKitBand = Band;
 			{ WB_SCOPE(RoadKit); RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")),
 				bLocal ? &RoadsChanged : nullptr); }
+			RoadSurface.MarkDirty(bLocal ? &RoadsChanged : nullptr);   // roads-engine
+		}
+		// roads-engine: the road surfaces as geometry near the camera (the kit then lays only its lamps and trees).
+		const bool bSurface = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
+		if (bSurface != RoadSurface.IsOn())
+		{
+			const bool bWasLaid = bSurfaceSeen && RoadKitBand != -1;
+			RoadSurface.SetOn(bSurface);
+			if (!bSurface) { RoadSurface.Reset(); }
+			if (bWasLaid) { RoadKitBand = -1; }   // switched while running: the kit laid again with or without its modules
+			bSurfaceSeen = true;
+		}
+		if (bSurface && Land)
+		{
+			FVector SurfCam = FVector::ZeroVector;
+			if (const APlayerController* SurfPC = GetWorld()->GetFirstPlayerController(); SurfPC && SurfPC->PlayerCameraManager) { SurfCam = Wb::ToMap(SurfPC->PlayerCameraManager->GetCameraLocation()); }
+			const wb::Map& RoadsMap = Snap->map->map;
+			const FWbRoadNet& SurfNet = Traffic.GetNet();
+			WB_SCOPE(RoadSurface);
+			RoadSurface.Update(this, SurfCam, Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); },
+				[&SurfNet, &RoadsMap](int32 SurfX0, int32 SurfY0, int32 SurfX1, int32 SurfY1, FWbRoadSurface::FInput& SurfIn)
+				{
+					// A town street: a building (a blocked tile) within two tiles.
+					const auto SurfInTown = [&RoadsMap](int32 TX, int32 TY)
+					{
+						for (int32 DY2 = -2; DY2 <= 2; ++DY2) { for (int32 DX2 = -2; DX2 <= 2; ++DX2) { if (RoadsMap.has_tile(TX + DX2, TY + DY2) && (RoadsMap.tile(TX + DX2, TY + DY2).flags & wb::kTileBlocked) != 0) { return true; } } }
+						return false;
+					};
+					if (!FWbRoadSurface::FromCore(RoadsMap, SurfX0, SurfY0, SurfX1, SurfY1, SurfInTown, SurfIn)) { FWbRoadSurface::FromNet(SurfNet, SurfX0, SurfY0, SurfX1, SurfY1, SurfInTown, SurfIn); }
+				});
 		}
 	}
 

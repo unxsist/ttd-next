@@ -82,7 +82,7 @@ bool road_handles(CmdType t);                                // the commands of 
 void road_command(World& w, const Command& c, bool exec, Plan& plan); // plans them, and applies when exec and ok
 // roadveh.cpp
 void road_vehicles_step(World& w);                          // every road vehicle, once a tick, after the trains
-void road_vehicles_on_road_change(World& w);                // roads or stops changed: routes that run over what is gone are planned again
+void road_vehicles_on_road_change(World& w, bool only_added = false); // only_added: arms were only added (a town's growth)                // roads or stops changed: routes that run over what is gone are planned again
 void road_vehicles_close_month(World& w);                   // running costs, the month's books roll over
 // build.cpp, for road.cpp
 void build_keep_undo(World& w, UndoRecord& rec, const Command& c, i64 money);

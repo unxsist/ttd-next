@@ -643,3 +643,24 @@ The town keeps ownership.
     slower ones and are faster door to door than on the old road.
 22. **Old saves.** Every save and map in `core/tests/data` loads, and its vehicles still reach
     their stops.
+
+### 8.8 As built (2026-11-15, evening)
+
+Where the code differs from 8.1 to 8.7, this is what it does (api.md 24 has the calls):
+
+- **Arterials** stay one lane each way: a marked main road for 110 km/h. Only the motorway has more lanes.
+- **Bridges** climb 1 m per tile from each bank to their top. Clearances: 7 m over track, 6 m over a road
+  or motorway, 2 m over water. A bridge is a straight run in any of the eight headings. Its ramps need a
+  straight on the route; where there is none, the plan names the tile.
+- **The corridor** of a motorway is the tiles beside its centre line within 16 m (two tiles each side of a
+  straight). It is road of class 5 with no arms.
+- **Interchanges**: diamonds only, on axis motorways.
+  - Slip roads run three tiles out, then diagonally to a T where the crossing road is first on the ground.
+  - Links ease 17 m sideways over 80 m between the motorway's outer lane and the slip road's lane, at 70 km/h.
+  - A vehicle joining from a link gives way at its end to anyone in the outer lane within 50 m behind.
+- **The road authority** lays the generator's motorway plans in their year. Each long straight stretch
+  near a town gets a road across it and a diamond.
+- **Turning round** at a dead end is a three-point turn in the turning head. A bay's two places are side by
+  side; the manoeuvre in a bay is the same three-point turn, moved to its place's side.
+- **Not built**: one-way roads for the player, taking a road back down a class, interchanges on diagonal
+  motorways, motorway-to-motorway junctions, trunk-road upgrades other than the authority's motorways.

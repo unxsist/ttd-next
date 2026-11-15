@@ -1,6 +1,7 @@
 #include "WbGameMode.h"
 #include "WbLoadSteps.h"
 #include "PipelineStateCache.h"
+#include "WbGraphics.h"
 #include "WbProfile.h"
 #include "WbAudio.h"   // sound
 #include "WbFuture.h"   // future (look)
@@ -110,11 +111,19 @@ void AWbGameMode::ApplyRendererSettings()
 		{ TEXT("r.SceneColorFringeQuality"), 0.0f },
 		{ TEXT("r.Tonemapper.Sharpen"), 0.35f },
 		{ TEXT("r.LensFlareQuality"), 0.0f },
-		// Temporal super resolution at native resolution, history at 200 %: crisp and stable.
-		{ TEXT("r.TSR.History.ScreenPercentage"), 200.0f },
+		// Temporal super resolution, history at the screen's own size (perf-gpu, 15 November: 200 % cost 0.8 to 2.7 ms at
+		// 3440 x 1440 for nothing seen from the game camera; docs/perf/README.md, A/B 1).
+		{ TEXT("r.TSR.History.ScreenPercentage"), 100.0f },
 		{ TEXT("r.TSR.ShadingRejection.Flickering"), 1.0f },
 		// The long lens looks at things 0.3 to 2 km away: nothing may be culled or coarsened for distance.
 		{ TEXT("r.RayTracing.Culling"), 0.0f },
+		// Lumen traces its own distance fields, not the card's ray tracing (perf-gpu, 15 November): from the game camera the
+		// light is the same (the working notes), and building the 32 km map's ray tracing scene every frame
+		// cost 3.5 ms, Lumen's hardware traces another 2.5 to 5 ms at 3440 x 1440 (docs/perf/README.md). Ray tracing off
+		// also frees its structures (about 2 GB of video memory). "cvar.r.Lumen.HardwareRayTracing = 1" and
+		// "cvar.r.RayTracing.Enable = 1" in a tune file bring it back.
+		{ TEXT("r.Lumen.HardwareRayTracing"), 0.0f },
+		{ TEXT("r.RayTracing.Enable"), 0.0f },
 		{ TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), -1.5f },
 		{ TEXT("r.Shadow.Virtual.MaxPhysicalPages"), 8192.0f },
 		{ TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"), 12.0f },
@@ -161,6 +170,12 @@ void AWbGameMode::ApplyRendererSettings()
 			UE_LOG(LogWb, Warning, TEXT("LogWb: tune file names an unknown console variable: %s"), *Name);
 		}
 	});
+	// The frame-time governor (perf-gpu): on by default, holding the display's refresh, unless the player's settings
+	// already said otherwise. Tune perf.governor 0 turns it off (the gate's uncapped measurements).
+	if (!WbGraphics::GovernorWasSet())
+	{
+		WbGraphics::SetGovernor(T.F(TEXT("perf.governor"), 1.0f) > 0.5f, T.F(TEXT("perf.governor_hz"), 0.0f), int32(T.F(TEXT("perf.governor_min_pct"), 60.0f)));
+	}
 }
 
 void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)

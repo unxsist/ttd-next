@@ -187,7 +187,10 @@ void finish_path_steps(const Map& map, std::vector<PathStep>& steps, std::size_t
 // Nodes are directed pieces, edges are the allowed connections.
 class TrackGraph {
 public:
+    // Rebuilds the graph. The pieces are gathered chunk by chunk, and a chunk the map has not
+    // written since the last build is not read again (on a 32 km map a full read took 100 ms).
     void build(const Map& map);
+    void forget(); // the next build reads every chunk (a map loaded or replaced)
     u32 directed_count() const { return static_cast<u32>(keys_.size() * 2); }
     u32 piece_count() const { return static_cast<u32>(keys_.size()); }
     i32 find(PieceRef ref) const; // dense directed index, or -1
@@ -200,6 +203,12 @@ private:
     std::vector<PieceRef> keys_; // undirected pieces in ascending order
     std::vector<u32> first_;
     std::vector<u32> succ_;
+    // The pieces of each tile chunk as last read, and which copy and version of the chunk that was.
+    std::vector<const void*> chunk_id_;
+    std::vector<u64> chunk_ver_;
+    std::vector<u32> chunk_at_;  // offset into chunk_keys_
+    std::vector<u32> chunk_n_;
+    std::vector<PieceRef> chunk_keys_;
 };
 
 // ---- Reservations (derived from the trains, rebuilt on load) ------------------

@@ -1,0 +1,32 @@
+{
+ "id": "coach_1952_a_sign_blind_aldermere",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4414,
+   -4.4054,
+   2.575
+  ],
+  "max": [
+   0.4414,
+   -4.4054,
+   2.725
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2,
+ "materials": [
+  "m_sign_blind_aldermere"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 183256,
+ "problems": [],
+ "notes": "signwriting of coach_1952_a (kind livery, group blind): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "coach_1952_a",
+ "group": "blind"
+}

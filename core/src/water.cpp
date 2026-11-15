@@ -531,6 +531,47 @@ void apply_tiles(World& w, const std::vector<std::pair<u32, Tile>>& tiles, UndoR
     if (clear) {
         build_impl::clear_loose_objects(w, built, &rec);
         clear_edges_across(w, built, 0, rec);
+        // The towpath kept clear: the trees of the land beside it (their crowns would stand on the path) and any
+        // loose object within 3 m beyond the path's edge go too.
+        {
+            Map& m = w.map;
+            struct Strip {
+                i32 x0, y0, x1, y1; // mm
+            };
+            std::vector<Strip> strips;
+            for (const auto& ch : tiles) {
+                const Tile& t = m.tile_at(ch.first);
+                if (water_work(t) != kWorkCanal) continue;
+                const Edge e = water_work_edge(t);
+                const i32 x = m.tile_x(ch.first), y = m.tile_y(ch.first);
+                const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                if (m.has_tile(nx, ny) && !is_water(m.tile(nx, ny)) && m.tile(nx, ny).forest_density != 0) {
+                    UndoTile ut;
+                    ut.index = m.tile_index(nx, ny);
+                    ut.before = m.tile(nx, ny);
+                    rec.tiles.push_back(ut);
+                    m.tile(nx, ny).forest_density = 0;
+                    m.tile(nx, ny).forest_type = 0;
+                }
+                const i32 ex = e == kEdgeE ? (x + 1) * kTileMm : (e == kEdgeW ? x * kTileMm : -1), ey = e == kEdgeN ? (y + 1) * kTileMm : (e == kEdgeS ? y * kTileMm : -1);
+                if (ex >= 0) strips.push_back(Strip{ex - 3000, y * kTileMm, ex + 3000, (y + 1) * kTileMm});
+                else strips.push_back(Strip{x * kTileMm, ey - 3000, (x + 1) * kTileMm, ey + 3000});
+            }
+            if (!strips.empty())
+                for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+                    if (!m.objects.alive_at(i)) continue;
+                    const MapObject& o = m.objects.at(i);
+                    if ((w.content->objects[o.type].flags & (kObjBlocks | kObjOnWater | kObjEdge)) != 0) continue;
+                    bool on = false;
+                    for (const Strip& sp : strips) on = on || (o.x_mm >= sp.x0 && o.x_mm <= sp.x1 && o.y_mm >= sp.y0 && o.y_mm <= sp.y1);
+                    if (!on) continue;
+                    UndoObject gone;
+                    gone.id = m.objects.id_at(i);
+                    gone.object = o;
+                    rec.objects.push_back(gone);
+                    m.objects.destroy(m.objects.id_at(i));
+                }
+        }
         // What stands in the water there goes too: reeds, lilies, a weir's bay where a lock takes it.
         std::vector<u32> sorted = built;
         std::sort(sorted.begin(), sorted.end());

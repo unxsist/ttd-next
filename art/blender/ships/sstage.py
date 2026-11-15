@@ -238,6 +238,7 @@ CAMS_SHIP = lambda L: [  # noqa: E731
     ("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)),
     ("mid", dict(shot=(max(60.0, L * 2.2), 85.0, 2.6, 35.0), az=232.0)),
     ("near", dict(shot=(max(28.0, L * 1.1), 70.0, 2.8, 26.0), az=238.0)),
+    ("aft", dict(shot=(max(34.0, L * 1.1), 65.0, 2.8, 28.0), az=232.0, target=(-0.05 * L - 3.0, L * 0.33, 2.5))),     # the stern: wheelhouse, funnel, cabin
 ]
 
 

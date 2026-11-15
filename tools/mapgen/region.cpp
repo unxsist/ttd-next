@@ -358,10 +358,12 @@ int main(int argc, char** argv) {
     if (!ok) std::fprintf(stderr, "%s\n", err.c_str());
     for (const auto& t : timer.times) std::printf("  %-22s %6.2f s\n", t.first.c_str(), t.second);
     for (const std::string& l : rep.log) std::printf("  %s\n", l.c_str());
+    bool all_places = false;
+    for (int i = 1; i < argc; ++i) all_places = all_places || std::strcmp(argv[i], "--places") == 0;
     for (const RegionPlace& p : rep.places)
-        if (p.rank <= 1) {
+        if (p.rank <= 1 || all_places) {
             const Town* t = w.towns.get(p.town);
-            std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : "town", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
+            std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : p.rank == 1 ? "town" : p.rank == 2 ? "village" : "hamlet", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
         }
     // --twice: the same seed and year make the same world (determinism); prints both hashes.
     for (int i = 1; i < argc; ++i)
@@ -404,6 +406,12 @@ int main(int argc, char** argv) {
             return 1;
         }
         std::printf("  saved %s: %.1f MB in %.1f s\n", out.c_str(), static_cast<double>(bytes.size()) / 1048576.0, since(ts));
+        // It loads as the game loads it (Sim::load_state), to the same state.
+        Sim back(content);
+        std::string lerr;
+        const bool lok = back.load_state(bytes.data(), bytes.size(), &lerr);
+        std::printf("  loads: %s\n", lok ? "yes" : lerr.c_str());
+        if (!lok) return 1;
     }
     if (!wbmap.empty()) {
         std::string text;

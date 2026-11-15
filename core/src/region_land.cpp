@@ -263,17 +263,28 @@ void Gen::shape_land() {
     }
     // Zones per tile, from the same lines.
     zone.assign(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), kZoneVale);
+    // The heath's slow field on a coarse grid (every 8 tiles), eased between (it varies over kilometres).
+    const i32 HG = N / 8 + 2;
+    std::vector<i32> heath_f(static_cast<std::size_t>(HG) * static_cast<std::size_t>(HG));
+    for (i32 j = 0; j < HG; ++j)
+        for (i32 i = 0; i < HG; ++i) heath_f[static_cast<std::size_t>(j * HG + i)] = static_cast<i32>(fbm(i * 8, j * 8, sc(700), 3, 223));
+    const auto heath_at = [&](i32 x, i32 y) {
+        const i32 i = x / 8, j = y / 8, fx = x - i * 8, fy = y - j * 8;
+        const auto f = [&](i32 a, i32 b) { return static_cast<i64>(heath_f[static_cast<std::size_t>(b * HG + a)]); };
+        return ((f(i, j) * (8 - fx) + f(i + 1, j) * fx) * (8 - fy) + (f(i, j + 1) * (8 - fx) + f(i + 1, j + 1) * fx) * fy) / 64;
+    };
+    const i64 moor_wobble = sc(40);
     for (i32 y = 0; y < N; ++y) {
         const i32 mx = moor_x(y), sx = scarp_x(y), dx = downs_end_x(y);
         for (i32 x = 0; x < N; ++x) {
             u8 z = kZoneVale;
             if (seam[ti(x, y)] != 0) z = kZoneSea;
-            else if (x < mx + static_cast<i32>(vnoise(x, y, sc(90), 221) * sc(40) / 1024)) z = kZoneMoor;
+            else if (x < mx - moor_wobble || (x <= mx + moor_wobble && x < mx + static_cast<i32>(vnoise(x, y, sc(90), 221) * moor_wobble / 1024))) z = kZoneMoor; // (the noise only where it can decide)
             else if (x >= sx - sc(4) && x < sx + sc(34)) z = kZoneScarp;
             else if (x >= sx + sc(34) && x < dx) z = kZoneDowns;
             else if (x >= dx) z = kZonePlain;
             // Sandy heath: patches on the vale's edge below the scarp and by the moor.
-            if ((z == kZoneVale || z == kZonePlain) && fbm(x, y, sc(700), 3, 223) > 430) z = kZoneHeath;
+            if ((z == kZoneVale || z == kZonePlain) && heath_at(x, y) > 430) z = kZoneHeath;
             zone[ti(x, y)] = z;
         }
     }

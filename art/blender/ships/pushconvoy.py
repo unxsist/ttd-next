@@ -46,7 +46,7 @@ def barge_hull():
     def slots(ym, zm, r):
         if r >= H.R_DECK:
             hf, _, _ = H.hold_at(ym)
-            return "m_hull_black" if (hf > 0.5 and r > H.R_DECK) else DECK
+            return "m_ship_oxide" if (hf > 0.5 and r > H.R_DECK) else DECK
         return None
     ob = H.build(top=P1, deck=DECK, under="nosnow_hull_under", boot=BLK, slot_fn=slots, name="barge", cap_rear=P1)
     rs.move(ob, 0.0, cy, 0.0)
@@ -81,6 +81,9 @@ def barge_gear(H, cy):
         o += sk.bollard(side * 2.3, 8.2, float(H.sheer(8.2 - cy)), r=0.11, h=0.38, slot=BLK)
     for y in HOLD:
         o.append(sk.box(-CX, CX, y - 0.06, y + 0.06, z, z + hc, P1, 0.01, "coaming_end", "hatch", grid=0))
+    # the operator on the coamings, the barge's number at its bow (2d's convoy_2025)
+    o += sk.flat_mark("convoy_2025", (0.0, 0.15, 1.0, 0.48), CX + 0.06, -6.0, z + 0.55, 7.0, 0.6, slot=P2, cols=280)
+    o += sk.flat_mark("convoy_2025", (0.0, 0.52, 0.5, 0.85), CX + 0.06, -16.5, z + 0.55, 1.6, 0.6, slot=P2, cols=120, name="number")
     # the sheer band, built in the barge hull's own frame (centred at y = 0), moved to its place
     for ob in H.strake_bar(-15.5, 15.8, DZ - 0.12, r=0.05, slot=P2, name="sheer_band"):
         o.append(rs.move(ob, 0.0, cy, 0.0))

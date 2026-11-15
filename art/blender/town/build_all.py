@@ -242,9 +242,11 @@ def build_allotment(seed=13):
 
 
 import t2050 as T  # noqa: E402
+import houses  # noqa: E402
 
 ASSETS = {
     "prop_town_paint_test": dict(build=build_paint_test, category="prop", wmask=False),
+    **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008) for k, v in houses.HOUSES.items()},
     "prop_town_bunting_a": dict(build=build_bunting, category="prop"),
     "prop_town_planter_1965_a": dict(build=build_planter_1965, category="prop", strict=False),      # the plants can push the bounds off centre
     "prop_town_bikes_a": dict(build=build_bikes, category="prop"),
@@ -267,7 +269,7 @@ def make(asset_id, do_export=True, shots=()):
     if do_export:
         wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=built["main"].anchors, notes=built.get("notes", ""),
                         vertex_color="ACTIVE", strict=spec.get("strict", True), wmask=spec.get("wmask"),
-                        extra={"made_by": "art/blender/town", **spec.get("extra", {}),
+                        extra={"made_by": "art/blender/town", **spec.get("extra", {}), **({"suggested_age": built["age"]} if "age" in built else {}),
                                **({"paint": {"era": ("1890", "1930", "1965", "1995", "2045").index(built["main"].era)}} if built["main"].painted else {})})
     for shot in shots:
         wb.gamecam([ob], wb.out(f"{asset_id}_{shot}.jpg"), shot=shot)

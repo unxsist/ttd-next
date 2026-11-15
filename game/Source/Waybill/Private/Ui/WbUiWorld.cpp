@@ -604,7 +604,9 @@ void FWbUi::DrawDemand()
 		D.TextBox(R.X + 32.0f, R.Y + 6.0f, 20.0f, bFlowsReal ? TEXT("Demand") : TEXT("Demand (an estimate)"), F6, P->Text);
 		KeyChip(R.R() - 10.0f - KeyChipWidth(KeyText(TEXT("view.demand"))), R.Y + 8.0f, KeyText(TEXT("view.demand")));
 		const struct { const TCHAR* Name; FWbCol C; bool bDash; } Rows[3] = { { TEXT("Carried by your lines"), P->Accent, false }, { TEXT("Would travel, not served"), P->Text.MulA(0.6f), true }, { TEXT("Waiting, cannot get there"), P->Neg, false } };
-		for (int32 r = 0; r < 3; ++r)
+		// Nothing to draw (no one would travel yet, or none of this kind): said, so the overlay never looks broken.
+		if (Arcs.Num() == 0) { D.TextBox(R.X + 10.0f, R.Y + 34.0f, 18.0f, bDemandFreight ? TEXT("No freight to move yet.") : TEXT("No one would travel yet."), F4, P->Text3); }
+		for (int32 r = 0; r < 3 && Arcs.Num() > 0; ++r)
 		{
 			const float Y = R.Y + 34.0f + 18.0f * r;
 			if (Rows[r].bDash) { D.Lines({ { R.X + 10.0f, Y + 9.0f }, { R.X + 18.0f, Y + 9.0f } }, Rows[r].C, 2.0f); D.Lines({ { R.X + 22.0f, Y + 9.0f }, { R.X + 30.0f, Y + 9.0f } }, Rows[r].C, 2.0f); }

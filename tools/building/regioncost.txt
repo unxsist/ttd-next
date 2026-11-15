@@ -7,7 +7,7 @@ startscreen on
 wait 120
 xkey N
 wait 90
-xmouse ui:card region
+xmouse ui:card_region
 xclick
 wait 10
 xkey Enter
@@ -35,12 +35,16 @@ wait 40
 jshot k01_track_default
 xrelease
 wait 200
-xwheel -6
+xwheel -25
 wait 90
-xmouse 500 400
+xmouse 300 300
 wait 20
 xpress
 wait 4
+xmove 400 100
+wait 20
+xmove 400 100
+wait 20
 xmove 400 100
 wait 20
 xmove 400 100

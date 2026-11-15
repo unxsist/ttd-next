@@ -516,7 +516,7 @@ void FWbUi::DrawNextStep(float BarTop)
 	NextStep(Text, Key, Do);
 	const uint32 AnimId = MakeId(TEXT("next.anim"));
 	// Out of the way while a tooltip is up or a plan is in hand (the strip and the tooltip say what matters then).
-	const bool bBusy = bTipVisible || ToolCount > 0;
+	const bool bBusy = bTipVisible || ToolCount > 0 || bDemand;      // the demand map is a view of its own
 	const float Show = Anim(AnimId, !Text.IsEmpty() && !bHintDismissed && LineEdit.IsEmpty() && !bBusy ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	if (Show <= 0.01f || Text.IsEmpty()) { return; }
 	const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 12.0f);

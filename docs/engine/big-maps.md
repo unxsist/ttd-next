@@ -153,7 +153,16 @@ outward. To be judged from frames later.
 
 ## 4. Not done, and what is next
 
-- **The 1 s hitches on the 32 km region**: to be found with an Insights trace (`tools/mem/m_region_hitch.txt`).
+- **The 1 s hitches on the 32 km region** (Insights trace, `tools/mem/m_region_hitch.txt`, exported with
+  `tools/mem/hitches.sh`): ten frames of 981 to 1,048 ms in 130 s, every one inside `UWbUiSubsystem`'s tick (only ~37 ms
+  of each the minimap texture): the interface's `BuildPlaces`, which walks all 558,781 map objects and rebuilds places,
+  pick boxes, occluders and the minimap every 5 s while the land changes. For the interface (core 5's
+  `present::ObjectChunks` lets it redo only changed chunks). The subsystem's tick is also 4.4 ms a frame there. Other
+  engine-side costs found and fixed tonight: `FWbSimBridge::DiffObjects` walked all object slots at every map change
+  (now skips the pool's unchanged chunks), house smoke from every chimney on the map, far-off people stepped every
+  frame, the walking grid rebuilt on the game thread; Engine C's traffic fix (road busy-ness only when roads change)
+  is in. From wb_scale on the region: save_state 7.9 s and state_hash 1.4 s (core 5 is told: an autosave the game
+  thread waits on would stall).
 - **Objects by region.** Every map object is one instance, all loaded, all in ray tracing: about 2.7 KB of RAM and
   2 KB of video memory each (8 to 16 km: +474,000 objects, +1.3 GB RAM, +0.95 GB video). Core 5's region has 559,000
   (mostly hedges) and fits (above); a 32 km map at the 16 km county's density (~2.8 M) would come to roughly 11 GB of

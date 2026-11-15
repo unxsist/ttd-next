@@ -54,6 +54,134 @@ def nav_lights(B, wl, wr, tail):
     B.anchors.update({"wingtip_r": tuple(wr), "wingtip_l": tuple(wl), "tail": tuple(tail), "light_nav_r": tuple(wr), "light_nav_l": tuple(wl)})
 
 
+# ================================================================ 1958: the first long-range four-jet (the Gannet)
+
+def quadjet_1958(aid="aircraft_1958_quadjet_a"):
+    """A 1958 long-range jet: a 3.75 m fuselage, a 35-degree wing with four early turbojets in slim pods on pylons, a tall fin
+    with a long dorsal fillet and a probe on top, polished metal below and on the wings. Livery: the primary owns the crown,
+    fin and pod fronts; the secondary cheatline runs through the windows to an arrow at the nose."""
+    B = Build(aid)
+    L = 45.0
+    zt0, zb0 = 5.85, 2.05
+    zwin = 4.05
+    f_crown = 0.42
+
+    def slot(y, f, side):
+        if y < -22.0:
+            return "m_air_paint_black"
+        if f < -0.30:
+            return "m_air_alu_polished"
+        if f > f_crown and y > -19.6:
+            return "m_air_livery"
+        return "m_air_paint_white"
+    fus = K.Fuselage({
+        "y0": -22.5, "y1": 22.5, "k": 23, "step": 0.38, "nt": 2.0, "nb": 2.0,
+        "w": [(-22.5, 0.03), (-22.0, 0.6), (-21.0, 1.2), (-19.6, 1.66), (-17.8, 1.87), (-16.0, 1.88), (11.0, 1.88), (15.0, 1.6), (19.0, 0.95), (21.6, 0.38),
+              (22.5, 0.06)],
+        "zt": [(-22.5, 3.75), (-21.9, 4.35), (-21.0, 4.95), (-19.8, 5.45), (-18.2, 5.78), (-16.5, zt0), (11.0, zt0), (16.0, 5.7), (22.5, 5.3)],
+        "zb": [(-22.5, 3.65), (-21.9, 3.0), (-21.0, 2.55), (-19.4, 2.2), (-17.0, zb0), (8.0, zb0), (12.0, 2.45), (16.5, 3.4), (20.5, 4.4), (22.5, 5.05)],
+        "rows": [-0.30, f_crown], "breaks": [-22.0, -19.6], "slot": slot,
+    })
+    B.fus = fus
+    B.add(fus.build("fuselage"))
+    B.add(LV.skin_band(fus, -21.0, -19.55, [(-21.0, 0.95), (-20.6, 0.66), (-19.55, f_crown)], 1.0, "m_air_livery", name="crown_nose"))
+    lo = [(-22.3, 0.0), (-21.2, -0.14), (-19.4, -0.04), (16.0, -0.04), (19.6, 0.10), (21.8, 0.26)]
+    hi = [(-22.3, 0.0), (-21.2, 0.12), (-19.4, 0.32), (16.0, 0.32), (19.6, 0.30), (21.8, 0.26)]
+    B.add(LV.skin_band(fus, -22.3, 21.8, lo, hi, "m_air_livery2", name="cheatline", dy=0.18))
+    B.add(LV.skin_band(fus, -20.0, 16.0, [(-20.0, -0.12), (-19.0, -0.105), (15.0, -0.105), (16.0, -0.09)], [(-20.0, -0.12), (-19.0, -0.08), (15.0, -0.08), (16.0, -0.09)],
+                       "m_air_livery", name="pinstripe", dy=0.3))
+    ys = [y for y in np.arange(-16.8, 16.0, 0.51) if not (-1.6 < y < -0.4 or 13.6 < y < 14.6)]
+    B.add(K.side_windows(fus, ys, zwin, zwin + 0.36, 0.24, 0.1, name="cabin_win"))
+    B.add(cockpit(fus, z0=4.8, z1=5.22, xw=0.75, side_ys=[(-20.5, -19.95), (-19.85, -19.3)], rise=0.05))
+    B.add(K.company_title(fus, "1955", -14.0, -3.0, 5.0, 0.62, seed=141, slot="m_air_livery2"))
+    panel_seams(B, fus, -21.0, 20.0, 1.8)
+    B.add(K.fus_titles(fus, 16.8, 19.8, 3.3, 0.36, slot="m_air_paint_dark", seed=142, name="registration"))
+    for side in (1, -1):
+        B.add(K.door_outline(fus, -18.0, -17.15, 2.75, 4.7, 0.15, side=side, name="door_fwd"))
+        B.add(K.door_outline(fus, 13.7, 14.5, 2.95, 4.8, 0.15, side=side, name="door_aft"))
+        for yy in (-1.35, -0.65):
+            B.add(K.door_outline(fus, yy - 0.26, yy + 0.26, 3.9, 4.8, 0.06, side=side, name="exit"))
+        B.add(K.pitot(fus.on_side(-21.0, 3.9, side), side))
+    B.anchors.update({"door_l1": (-1.88, -17.55, 2.75), "door_r1": (1.88, -17.55, 2.75), "door_l2": (-1.8, 14.1, 2.95)})
+    for (y, up) in ((-10.0, True), (-2.0, True), (8.0, True), (-6.0, False), (4.0, False)):
+        B.add(K.blade_antenna((0.0, y, fus.top_z(y, 0.0, top=up)), up=up, h=0.26))
+    wbf = K.Fuselage({"y0": -7.2, "y1": 7.6, "k": 11, "step": 0.5, "nt": 2.0, "nb": 3.0,
+                      "w": [(-7.2, 0.25), (-5.6, 2.0), (-2.0, 2.3), (4.0, 2.3), (7.6, 0.7)], "zt": [(-7.2, 2.95), (0.0, 3.3), (7.6, 3.15)],
+                      "zb": [(-7.2, 2.1), (-5.2, 1.85), (5.0, 1.85), (7.6, 2.15)], "slot": lambda y, f, s: "m_air_alu_polished"})
+    B.add(wbf.build("fairing"))
+    sw = math.tan(math.radians(35.0))
+
+    def ws(s, c, t, tw=0.0, le=None):
+        return {"s": s, "le": (-5.6 + (s - 1.8) * sw) if le is None else le, "c": c, "z": 2.55 + (s - 1.8) * math.tan(math.radians(7.0)), "t": t,
+                "camber": 0.018, "twist": tw}
+    wing = K.Wing([ws(1.4, 10.0, 0.14, 2.5, le=-5.8), ws(2.2, 9.6, 0.135, 2.5), ws(8.0, 5.6, 0.12, 1.0), ws(21.4, 2.1, 0.09, -2.0)], span="x", n=22)
+
+    def wslot(s, xc, up):
+        return "m_air_alu_polished"
+    B.add(wing.build(name="wing", slot_fn=wslot))
+    B.add(wing.control_surface(14.6, 20.8, 0.74, name="aileron"))
+    B.add(wing.control_surface(2.4, 14.2, 0.72, name="flap"))
+    for s in (5.0, 8.0, 12.0, 15.0, 18.0):
+        B.add(wing.line_span(s, 0.0, 0.72, True, width=0.009, name="rib_seam"))
+    B.add(wing.line_chord(2.0, 21.0, 0.3, True, width=0.008, name="spar_seam"))
+    for xc in (0.2, 0.55):
+        B.add(wing.line_chord(2.0, 5.0, xc, True, width=0.035, slot="m_air_paint_black", n=8, name="walkway"))
+    for s in (7.0, 10.6, 14.0, 17.0):
+        p, n = wing.surface(s, 0.6, False)
+        for sx in (1, -1):
+            B.add(K.canoe((sx * p.x, p.y, p.z + 0.04), 3.2, 0.2, slot="m_air_alu_polished", name="canoe"))
+    for xc in (0.0,):                            # wing fences on the upper surface at the outer engines
+        for s in (11.4,):
+            B.add(wing.line_chord(s - 0.01, s + 0.01, 0.3, True, width=0.02, slot="m_air_alu", n=2, name="fence"))
+    B.wings.append(wing)
+    ex = []
+    for s in (7.0, 13.0):
+        d = wing.at(s)
+        for side in (1, -1):
+            c = Vector((side * s, d["le"] - 1.8, d["z"] - 1.15))
+            B.add(K.turbofan(tuple(c), 0.62, 5.2, name=f"jet{side}", slot="m_air_alu_polished", lip_slot="m_air_livery", exhaust=0.12, core_r=0.42, fan_blades=18))
+            py = K.Wing([{"s": c.z + 0.45, "le": c.y + 0.4, "c": 3.6, "z": 0.0, "t": 0.12}, {"s": d["z"] + 0.25, "le": c.y + 1.2, "c": 3.8, "z": 0.0, "t": 0.11}],
+                        span="z", n=12, x0=c.x, tip=False)
+            B.add(py.build(name="pylon", slot="m_air_alu_polished"))
+            B.engines.append((c, 0.62, "jet"))
+            ex.append((tuple(c), 0.45, c.y + 3.0))
+    for i, (c, r, k) in enumerate(sorted(B.engines, key=lambda e: e[0].x)):
+        B.anchors[f"engine_{i + 1}"] = (c.x, c.y + 2.6 + 0.12 * 5.2, c.z)
+    fsw = math.tan(math.radians(38.0))
+    fin = K.Wing([{"s": 5.0, "le": 12.0, "c": 9.5, "z": 0.0, "t": 0.11}, {"s": 6.0, "le": 15.6, "c": 6.4, "z": 0.0, "t": 0.11},
+                  {"s": 12.6, "le": 15.6 + 6.6 * fsw, "c": 2.6, "z": 0.0, "t": 0.10}], span="z", n=18)
+    B.add(fin.build(name="fin", slot_fn=lambda s, xc, up: "m_air_livery" if s > 5.5 else "m_air_paint_white"))
+    B.add(fin.control_surface(6.3, 12.2, 0.68, name="rudder"))
+    B.add(LV.wing_band(fin, 11.6, 12.4, 0.0, 1.0, "m_air_livery2", name="fin_band"))
+    B.add(K.company_emblem(fin, "1955", 7.0, 11.0, 0.12, 0.64, slot="m_air_livery2"))
+    ft = fin.tip_point()
+    B.add(rs.tube([(0.0, ft.y - 0.6, ft.z - 0.1), (0.0, ft.y - 3.2, ft.z - 0.15)], 0.05, slot="m_air_alu", n=8, name="hf_probe", part="tail"))
+    tp = K.Wing([{"s": 0.8, "le": 16.8, "c": 4.4, "z": 5.0, "t": 0.11},
+                 {"s": 7.0, "le": 16.8 + 6.2 * math.tan(math.radians(35)), "c": 1.7, "z": 5.0 + 6.2 * math.tan(math.radians(7)), "t": 0.10}], span="x", n=14)
+    B.add(tp.build(name="tailplane", slot_fn=lambda s, xc, up: "m_air_alu_polished"))
+    B.add(tp.control_surface(1.2, 6.7, 0.7, name="elevator"))
+    tip = wing.tip_point()
+    nav_lights(B, Vector((-tip.x, tip.y, tip.z)), tip, Vector((0.0, 22.55, 5.25)))
+    B.add(K.beacon((0.0, -6.0, zt0), name="beacon_top"))
+    B.add(K.beacon((0.0, 3.0, 1.85), up=False, name="beacon_bot"))
+    B.anchors.update({"beacon_top": (0.0, -6.0, zt0 + 0.1), "beacon_bottom": (0.0, 3.0, 1.75), "landing_l": (-3.0, -5.0, 2.4), "landing_r": (3.0, -5.0, 2.4),
+                      "cg": (0.0, -0.5, 3.9)})
+    for side in (1, -1):
+        top = (side * 3.4, 1.4, 2.6)
+        leg = K.gear_leg(top, 0.0, (-0.3, 0.3), 0.55, 0.32, name="gear_m", oleo_r=0.11, axle_y=0.0, bogie=[-0.6, 0.6], door=(side, 0.9),
+                         door_slot="m_air_alu_polished")
+        B.part(f"{aid}_gear_main_{'r' if side > 0 else 'l'}", leg, top, kind="gear", retract_axis=[0, 1, 0], retract_deg=88.0 * side,
+               note="swings inward into the wing root and belly; four-wheel bogie")
+    nose = K.gear_leg((0.0, -18.6, 2.45), 0.0, (-0.22, 0.22), 0.42, 0.24, name="gear_n", oleo_r=0.08, axle_y=0.12, drag_brace=True)
+    B.part(f"{aid}_gear_nose", nose, (0.0, -18.6, 2.45), kind="gear", retract_axis=[1, 0, 0], retract_deg=95.0, note="folds forward into the nose bay")
+    B.info.update({"length": L, "span": round(2 * tip.x + 0.2, 2), "era": 1958, "era_end": 1985, "max_speed_kmh": 900, "jet": True, "seats": 150,
+                   "paint_slot": "m_air_livery", "paint_slot2": "m_air_livery2", "runway": "paved", "runway_tiles": 200, "engines": 4,
+                   "notes": "The first long-range four-jet (the Gannet, 1958): a 3.75 m fuselage, a 35-degree polished wing with four slim early-jet pods on "
+                            "pylons, a tall fin with a dorsal fillet and a probe. The primary owns the crown, fin and pod lips; the secondary is the cheatline."})
+    B.story = {"kind": "jet", "exhaust": ex, "age": 0.55, "wing_y": -1.0, "wing_c": 5.0, "wing_z": 2.9, "window_z": zwin, "gear": [(sx * 3.4, 1.4) for sx in (1, -1)], "root_x": 2.1}
+    return B
+
+
 # ================================================================ 1966: narrow-body twinjet, rear engines, T-tail
 
 def jet_1966(aid="aircraft_1966_jet_a"):
@@ -100,7 +228,7 @@ def jet_1966(aid="aircraft_1966_jet_a"):
     ys = [(-10.4 + 0.51 * i) for i in range(36) if i not in (14, 15)]
     B.add(K.side_windows(fus, ys, 2.98, 3.30, 0.23, 0.085, name="cabin_win"))
     B.add(cockpit(fus, z0=3.22, z1=3.62, xw=0.52, side_ys=[(-14.95, -14.4), (-14.3, -13.75)], rise=0.06))
-    B.add(K.company_title(fus, "1955", -11.0, -0.5, 3.74, 0.5, seed=11, slot="m_air_livery2"))
+    B.add(K.company_title(fus, "1975", -11.0, -1.0, 3.74, 0.52, seed=11, slot="m_air_livery2"))
     panel_seams(B, fus, -14.6, 13.4, 1.6)
     B.add(K.fus_titles(fus, 5.5, 8.2, 2.35, 0.28, slot="m_air_paint_dark", seed=12, name="registration"))
     for side in (1, -1):
@@ -158,7 +286,7 @@ def jet_1966(aid="aircraft_1966_jet_a"):
         return "m_air_livery" if s > 4.05 else "m_air_paint_white"
     B.add(fin.build(name="fin", slot_fn=fslot))
     B.add(fin.control_surface(4.8, 8.6, 0.72, name="rudder"))
-    B.add(K.company_emblem(fin, "1955", 5.0, 8.4, 0.08, 0.68, slot="m_air_livery2"))
+    B.add(K.company_emblem(fin, "1975", 5.0, 8.4, 0.08, 0.68, slot="m_air_livery2"))
     ssw = math.tan(math.radians(30.0))
 
     def hs(s, c, t=0.10):
@@ -540,6 +668,131 @@ def trimotor_1928(aid="aircraft_1928_trimotor_a"):
     B.story = {"kind": "radial", "exhaust": [((0.44, -4.6, ze0 - 0.75), 0.15, -4.6)], "oil": [((0.0, -6.8, ze0), 0.55)] + [((sx * 2.9, d["le"] + 0.2, d["z"] - 1.15), 0.5)
                                                                                                                        for sx in (1, -1)],
                "age": 0.6, "wing_y": -4.0, "wing_z": 3.7, "window_z": 2.42, "gear": [], "root_x": 0.9}
+    return B
+
+
+# ================================================================ 1933: twin-engine biplane feeder (the Chough)
+
+def feeder_1933(aid="aircraft_1933_feeder_a"):
+    """A 1930s eight-seat feeder liner: a slim plywood-and-fabric fuselage with a glazed nose cabin, single-bay tapered biplane
+    wings, two inline engines in slim faired nacelles on the lower wing, trousered main wheels under them, a tail wheel. As the
+    period painted them: the upper wing's top and the fuselage in the company primary, the secondary on the cheatline, the
+    wheel trousers, the nacelle noses and the rudder."""
+    B = Build(aid)
+    L = 10.6
+
+    def slot(y, f, side):
+        if -0.05 < f < 0.12 and -3.8 < y < 4.2:
+            return "m_air_livery2"                        # a cheatline under the windows
+        return "m_air_livery_fabric"
+    fus = K.Fuselage({
+        "y0": -4.9, "y1": 5.7, "k": 17, "step": 0.2, "nt": 3.2, "nb": 3.6,
+        "w": [(-4.9, 0.05), (-4.6, 0.42), (-3.9, 0.66), (-2.5, 0.72), (1.0, 0.68), (3.5, 0.4), (5.7, 0.05)],
+        "zt": [(-4.9, 1.9), (-4.6, 2.2), (-3.9, 2.55), (-2.8, 2.72), (1.0, 2.68), (3.5, 2.45), (5.7, 2.25)],
+        "zb": [(-4.9, 1.82), (-4.5, 1.45), (-3.6, 1.2), (-1.0, 1.15), (1.5, 1.3), (4.0, 1.72), (5.7, 2.05)],
+        "rows": [-0.05, 0.12], "breaks": [-3.8, 4.2], "slot": slot,
+    })
+    B.fus = fus
+    B.add(fus.build("fuselage"))
+    for y in (-3.9, 0.0, 2.4):
+        B.add(K.ring_seam(fus, y, width=0.012))
+    for f in (-0.55, 0.62):
+        B.add(K.long_seam(fus, -3.8, 5.0, f, width=0.018, slot="m_air_livery_fabric", name="stringer"))
+    B.add(K.side_windows(fus, [-2.5 + 0.62 * i for i in range(5)], 1.95, 2.35, 0.42, 0.05, frame=0.024, frame_slot="m_air_paint_dark", name="cabin_win"))
+    B.add(cockpit(fus, z0=2.18, z1=2.55, xw=0.42, side_ys=[(-4.05, -3.65), (-3.55, -3.15)], rise=0.03, frame=0.03))
+    B.add(K.door_outline(fus, 1.0, 1.6, 1.35, 2.5, 0.06, side=-1, width=0.016, name="door"))
+    B.anchors["door_l1"] = (-0.7, 1.3, 1.3)
+    B.add(K.company_title(fus, "1925", 1.8, 4.9, 1.95, 0.36, seed=151, slot="m_air_livery2", off=0.012))
+
+    def up_st(s, c):
+        return {"s": s, "le": -3.4 + (1.8 - c) * 0.5 + s * 0.04, "c": c, "z": 2.95 + s * math.tan(math.radians(2.5)), "t": 0.11, "camber": 0.045, "twist": 1.5}
+    upper = K.Wing([up_st(0.0, 1.8), up_st(2.4, 1.75), up_st(7.1, 1.05)], span="x", n=18, span_step=0.06, sag=(0.004, 0.32, 0.25), root_cap=False)
+
+    def lo_st(s, c):
+        return {"s": s, "le": -3.05 + (1.6 - c) * 0.5 + s * 0.04, "c": c, "z": 1.28 + (s - 0.6) * math.tan(math.radians(3.5)), "t": 0.105, "camber": 0.045,
+                "twist": 1.5}
+    lower = K.Wing([lo_st(0.6, 1.6), lo_st(2.4, 1.55), lo_st(6.1, 0.95)], span="x", n=18, span_step=0.06, sag=(0.004, 0.32, 0.7))
+    B.add(upper.build(name="wing_upper", slot_fn=lambda s, xc, up: "m_air_livery_fabric" if up else "m_air_fabric"))
+    B.add(lower.build(name="wing_lower", slot_fn=lambda s, xc, up: "m_air_livery_fabric" if up else "m_air_fabric"))
+    for w, s0, s1 in ((upper, 0.1, 7.05), (lower, 0.65, 6.05)):
+        for s in np.arange(s0 + 0.1, s1, 0.32):
+            for up in (True, False):
+                B.add(w.line_span(float(s), 0.01, 0.985, up, width=0.03, slot="m_air_livery_fabric" if up else "m_air_fabric_tape", off=0.003, n=12, name="rib_tape"))
+    B.add(upper.control_surface(4.2, 6.9, 0.74, name="aileron"))
+    B.add(K.wing_letters(upper, 1.6, 6.4, 0.2, 0.62, seed=152, slot="m_air_livery2", off=0.02))
+    B.wings += [upper, lower]
+    piv = []
+    for side in (1, -1):
+        x = side * 2.35
+        d = lower.at(2.35)
+        ze = d["z"] + 0.12
+        y0 = d["le"] - 1.35
+        nac = K.Fuselage({"y0": y0, "y1": d["le"] + d["c"] * 0.95, "x0": x, "k": 13, "step": 0.15, "nt": 2.4, "nb": 2.2,
+                          "w": [(y0, 0.18), (y0 + 0.4, 0.3), (y0 + 1.2, 0.32), (d["le"] + d["c"] * 0.95, 0.05)],
+                          "zt": [(y0, ze + 0.18), (y0 + 0.4, ze + 0.34), (y0 + 1.2, ze + 0.36), (d["le"] + d["c"] * 0.95, ze + 0.06)],
+                          "zb": [(y0, ze - 0.18), (y0 + 0.4, ze - 0.3), (y0 + 1.2, ze - 0.32), (d["le"] + d["c"] * 0.95, ze - 0.02)],
+                          "slot": lambda y, f, sd, y0=y0: "m_air_livery2" if y < y0 + 0.5 else "m_air_alu_polished", "breaks": [y0 + 0.5]})
+        B.add(nac.build("nacelle", cap_nose=True))
+        for k in range(3):
+            B.add(rs.tube([(x + side * 0.3, y0 + 0.7 + 0.2 * k, ze + 0.05), (x + side * 0.36, y0 + 0.75 + 0.2 * k, ze + 0.02)], 0.03, slot="m_air_metal_hot", n=6,
+                          name="stub", part="engine"))
+        pv = (x, y0 - 0.12, ze)
+        piv.append(pv)
+        B.engines.append((Vector((x, y0, ze)), 0.32, "inline"))
+        B.anchors[f"engine_{len(piv)}"] = pv
+        # trousered main wheel under the nacelle
+        r = 0.36
+        tr = K.Fuselage({"y0": y0 + 0.45, "y1": y0 + 1.75, "x0": x, "k": 11, "step": 0.1, "nt": 2.0, "nb": 2.0,
+                         "w": [(y0 + 0.45, 0.04), (y0 + 0.8, 0.12), (y0 + 1.3, 0.12), (y0 + 1.75, 0.03)],
+                         "zt": [(y0 + 0.45, r + 0.1), (y0 + 0.8, ze - 0.1), (y0 + 1.3, ze - 0.1), (y0 + 1.75, ze - 0.25)],
+                         "zb": [(y0 + 0.45, r - 0.05), (y0 + 0.8, r - 0.2), (y0 + 1.3, r - 0.2), (y0 + 1.75, r + 0.1)], "slot": lambda y, f, sd: "m_air_livery2"})
+        B.add(tr.build("trouser"))
+        B.add(K.wheel((x, y0 + 1.05, r), r, 0.13, name="main_wheel"))
+    for s in (3.9,):                              # one bay of interplane struts outboard of the engines
+        for xc in (0.15, 0.7):
+            pu, _ = upper.surface(s, xc, False)
+            pl, _ = lower.surface(s - 0.05, xc, True)
+            for sx in (1, -1):
+                B.add(K.strut((sx * pl.x, pl.y, pl.z - 0.02), (sx * pu.x, pu.y, pu.z + 0.02), 0.08, 0.03, slot="m_air_paint_dark", name="istrut"))
+                for dx in (-0.02, 0.02):
+                    B.add(K.wire((sx * pl.x, pl.y + dx, pl.z), (sx * 0.5, pu.y + dx, upper.surface(0.5, xc, False)[0].z), r=0.0035))
+    for xc in (0.15, 0.65):
+        pu, _ = upper.surface(0.45, xc, False)
+        for sx in (1, -1):
+            pf = fus.on_top(pu.y, sx * 0.36, -0.03)
+            B.add(K.strut((pf.x, pf.y, pf.z), (sx * pu.x, pu.y, pu.z + 0.02), 0.07, 0.028, slot="m_air_paint_dark", name="cabane"))
+    fin = K.Wing([{"s": 2.1, "le": 4.4, "c": 1.2, "z": 0.0, "t": 0.08}, {"s": 3.25, "le": 4.85, "c": 0.8, "z": 0.0, "t": 0.08}], span="z", n=12)
+    B.add(fin.build(name="fin", slot_fn=lambda s, xc, up: "m_air_livery2"))
+    B.add(fin.control_surface(2.2, 3.2, 0.45, name="rudder"))
+    tp = K.Wing([{"s": 0.0, "le": 4.3, "c": 1.25, "z": 2.2, "t": 0.07}, {"s": 2.2, "le": 4.55, "c": 0.85, "z": 2.2, "t": 0.07}], span="x", n=12)
+    B.add(tp.build(name="tailplane", slot_fn=lambda s, xc, up: "m_air_livery_fabric" if up else "m_air_fabric"))
+    B.add(tp.control_surface(0.3, 2.1, 0.62, name="elevator"))
+    r_tw = 0.15
+    zt_w = 1.35
+    B.add(K.wheel((0.0, 5.0, zt_w + r_tw), r_tw, 0.08, name="tail_wheel"))
+    B.add(rs.tube([(0.0, 4.8, 1.85), (0.0, 5.0, zt_w + r_tw + 0.06)], 0.03, slot="nosnow_air_gear", n=8, name="tail_leg", part="gear"))
+    tip = upper.tip_point()
+    nav_lights(B, Vector((-tip.x, tip.y, tip.z)), tip, Vector((0.0, 5.75, 2.25)))
+    ya = lower.at(2.35)["le"] - 1.35 + 1.05
+    B.pitch = math.degrees(math.atan2(zt_w, 5.0 - ya))
+    B.pitch_pivot = (0.0, ya, 0.0)
+    prop = K.propeller(1.05, 2, 0.17, f"{aid}_prop", slot="m_air_wood", tip_slot="m_brass", hub_r=0.07, spinner=(0.18, 0.4), spinner_slot="m_air_livery2", pitch=22.0,
+                       twist=-14.0, t_root=0.45, tip_band=0.06)
+    disc = K.rotor_disc(1.05, 0.12, f"{aid}_prop_disc")
+    rs.xf(prop, Matrix.Translation(piv[0]))
+    rs.xf(disc, Matrix.Translation(piv[0]))
+    B.part(f"{aid}_prop", prop, piv[0], kind="rotor", axis=[0, -1, 0], blades=2, rpm_hint=1900, radius=1.05, note="two-bladed wooden propeller")
+    B.part(f"{aid}_prop_disc", disc, piv[0], kind="rotor_disc", axis=[0, -1, 0], radius=1.05)
+    shared_part(B, f"{aid}_prop#1", f"{aid}_prop", piv[1], kind="rotor", axis=[0, -1, 0], blades=2, rpm_hint=1900, radius=1.05, spin=-1)
+    shared_part(B, f"{aid}_prop_disc#1", f"{aid}_prop_disc", piv[1], kind="rotor_disc", axis=[0, -1, 0], radius=1.05)
+    B.anchors["cg"] = (0.0, -1.6, 1.9)
+    B.info.update({"length": L, "span": round(2 * tip.x + 0.1, 2), "era": 1933, "era_end": 1952, "max_speed_kmh": 210, "jet": False, "seats": 8,
+                   "paint_slot": "m_air_livery_fabric", "paint_slot2": "m_air_livery2", "runway": "grass", "runway_tiles": 36, "engines": 2,
+                   "notes": "Twin-engine biplane feeder of the 1930s (the Chough): plywood-and-fabric fuselage, single-bay tapered wings, two inline engines "
+                            "in slim nacelles on the lower wing, trousered main wheels, a tail wheel. The fuselage and wing tops in the company primary; the "
+                            "secondary on the cheatline, trousers, nacelle noses, spinners and fin."})
+    B.story = {"kind": "radial", "exhaust": [((sx * 2.7, -3.6, 1.5), 0.12, -3.6) for sx in (1, -1)], "oil": [((sx * 2.35, -3.4, 1.5), 0.3) for sx in (1, -1)],
+               "age": 0.6, "wing_y": -2.6, "wing_c": 1.8, "wing_z": 1.3, "window_z": 1.95, "gear": [], "root_x": 0.8}
     return B
 
 
@@ -1149,8 +1402,8 @@ def jumbo_1971(aid="aircraft_1971_jumbo_a"):
     ys = [y for y in np.arange(-29.0, 27.0, 0.51) if not any(a < y < a + 1.15 for a in (-26.6, -12.4, 1.0, 14.0, 24.8))]
     B.add(K.side_windows(fus, ys, zwin, zwin + 0.42, 0.25, 0.1, name="cabin_win"))
     B.add(K.side_windows(hump, [y for y in np.arange(-25.4, -11.0, 0.51) if not (-21.8 < y < -20.6)], 9.0, 9.42, 0.25, 0.1, name="upper_win"))
-    B.add(cockpit(hump, z0=9.35, z1=9.78, xw=0.95, side_ys=[(-31.4, -30.8), (-30.7, -30.1)], rise=0.06))
-    B.add(K.company_title(fus, "1955", -10.0, 8.0, 7.25, 1.05, seed=121, slot="m_air_livery2"))
+    B.add(cockpit(hump, z0=8.75, z1=9.3, xw=1.0, side_ys=[(-30.3, -29.7), (-29.6, -29.0)], rise=0.07))
+    B.add(K.company_title(fus, "1975", -9.0, 7.0, 7.25, 1.05, seed=121, slot="m_air_livery2"))
     panel_seams(B, fus, -33.0, 31.0, 2.4, longs=(0.62, 0.30, -0.42))
     B.add(K.fus_titles(fus, 20.0, 25.0, 4.4, 0.48, slot="m_air_paint_dark", seed=122, name="registration"))
     for side in (1, -1):
@@ -1211,7 +1464,7 @@ def jumbo_1971(aid="aircraft_1971_jumbo_a"):
     B.add(fin.build(name="fin", slot_fn=lambda s, xc, up: "m_air_livery" if s > 8.7 else "m_air_paint_white"))
     B.add(fin.control_surface(9.6, 18.8, 0.7, name="rudder"))
     B.add(LV.wing_band(fin, 9.6, 10.6, 0.0, 1.0, "m_air_livery2", name="fin_band"))
-    B.add(K.company_emblem(fin, "1955", 11.2, 18.2, 0.12, 0.66, slot="m_air_livery2"))
+    B.add(K.company_emblem(fin, "1975", 11.2, 18.2, 0.12, 0.66, slot="m_air_livery2"))
     tp = K.Wing([{"s": 0.8, "le": 26.0, "c": 7.6, "z": 7.55, "t": 0.11},
                  {"s": 11.0, "le": 26.0 + 10.2 * math.tan(math.radians(37)), "c": 2.6, "z": 7.55 + 10.2 * math.tan(math.radians(7)), "t": 0.10}], span="x", n=16)
     B.add(tp.build(name="tailplane", slot_fn=lambda s, xc, up: "m_air_alu_polished" if xc < 0.03 else ("m_air_paint_light" if up else "m_air_paint_grey")))
@@ -1236,7 +1489,7 @@ def jumbo_1971(aid="aircraft_1971_jumbo_a"):
                    "notes": "Four-engine widebody of 1970 (the Pelican): a 6.5 m main deck with the flight deck and upper deck in a hump over the front, "
                             "a 37.5-degree wing with four big fans, sixteen main wheels on four bogies, a very tall fin. 1970s colour top: the primary owns "
                             "the hump, crown, fin and fan cowls; the secondary is the broad cheatline."})
-    B.story = {"kind": "jet", "exhaust": ex, "age": 0.5, "wing_y": -2.0, "wing_z": 3.8, "window_z": zwin, "gear": [(sx * 5.6, 1.6) for sx in (1, -1)], "root_x": 3.3}
+    B.story = {"kind": "jet", "exhaust": ex, "age": 0.5, "wing_y": -2.0, "wing_c": 8.0, "wing_z": 3.8, "window_z": zwin, "gear": [(sx * 5.6, 1.6) for sx in (1, -1)], "root_x": 3.3}
     return B
 
 
@@ -1369,7 +1622,7 @@ def widebody_1994(aid="aircraft_1994_widebody_a"):
                    "paint_slot": "m_air_livery", "paint_slot2": "m_air_livery2", "runway": "paved", "runway_tiles": 250, "engines": 2,
                    "notes": "Widebody twin of the 1990s: a 5.7 m fuselage, 31-degree wing with raked tips, two big high-bypass fans, six-wheel main bogies. "
                             "White with a grey belly; the fin and the fan cowls carry the company colour."})
-    B.story = {"kind": "jet", "exhaust": ex, "age": 0.45, "wing_y": 2.0, "wing_z": 3.6, "window_z": zwin, "gear": [(sx * 5.5, 3.6) for sx in (1, -1)], "root_x": 3.0}
+    B.story = {"kind": "jet", "exhaust": ex, "age": 0.45, "wing_y": 2.0, "wing_c": 7.5, "wing_z": 3.6, "window_z": zwin, "gear": [(sx * 5.5, 3.6) for sx in (1, -1)], "root_x": 3.0}
     return B
 
 
@@ -1910,4 +2163,5 @@ TYPES = {"aircraft_1922_biplane_a": biplane_1922, "aircraft_1934_twin_a": twin_1
          "aircraft_1994_widebody_a": widebody_1994, "aircraft_1989_narrowbody_a": narrowbody_1989,
          "aircraft_1947_propliner_a": propliner_1947, "aircraft_1962_commuter_a": commuter_1962,
          "aircraft_1928_trimotor_a": trimotor_1928, "aircraft_1996_regional_a": regional_1996,
-         "aircraft_1971_jumbo_a": jumbo_1971, "aircraft_2038_ecommuter_a": ecommuter_2038, "aircraft_2042_clean_a": clean_2042}
+         "aircraft_1971_jumbo_a": jumbo_1971, "aircraft_2038_ecommuter_a": ecommuter_2038,
+         "aircraft_1958_quadjet_a": quadjet_1958, "aircraft_1933_feeder_a": feeder_1933, "aircraft_2042_clean_a": clean_2042}

@@ -39,6 +39,7 @@ struct AWbBuild::FPlanData
 	wb::Plan Plan;
 	std::shared_ptr<const wb::Snapshot> Snapshot;   // the map the plan was made on
 	bool bRemove = false;
+	FIntRect Area = FIntRect(0, 0, -1, -1);   // Engine A: what a removal without items takes away (an airport's footprint), tiles
 };
 
 namespace
@@ -946,6 +947,21 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			for (const wb::Command& Try : Removals) { if (Sim->Plan(Try).ok()) { Data->Command = Try; break; } }
 			Data->bRemove = true;
 			bHave = true;
+			if (Data->Command.type == wb::CmdType::RemoveAirport)
+			{
+				// Its plan lists no tiles: the footprint is the station's tiles round the pointer (a runway is at most 284 long).
+				const FIntPoint At = State.bDragging ? StartTile : Tile;
+				const uint16 Sid = Map.tile(At.X, At.Y).station;
+				FIntRect R(At.X, At.Y, At.X, At.Y);
+				for (int32 Y = FMath::Max(At.Y - 290, 0); Y <= FMath::Min(At.Y + 290, Map.height() - 1); ++Y)
+				{
+					for (int32 X = FMath::Max(At.X - 290, 0); X <= FMath::Min(At.X + 290, Map.width() - 1); ++X)
+					{
+						if (Map.tile(X, Y).station == Sid) { R.Include(FIntPoint(X, Y)); }
+					}
+				}
+				Data->Area = R;
+			}
 		}
 		else if (State.Tool == EWbBuildTool::Upgrade && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
 		{
@@ -1110,9 +1126,10 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			State.StandingRoomM = Room;
 			const wb::Plan& P = Data->Plan;
 			State.bHasPlan = true;
-			State.bOk = P.ok() && !P.items.empty();
+			State.bOk = P.ok() && (!P.items.empty() || Data->Area.Max.X >= Data->Area.Min.X);
 			State.Items = 0;
 			for (const wb::PlanItem& Item : P.items) { State.Items += Item.action != wb::PlanAction::Keep ? 1 : 0; }
+			if (State.Items == 0 && Data->Area.Max.X >= Data->Area.Min.X) { State.Items = 1; }   // a removal by area (an airport)
 			State.Cost = P.cost;
 			State.CostTrack = P.cost_track;
 			State.CostEarth = P.cost_earth;
@@ -1698,6 +1715,26 @@ void AWbBuild::BuildGhost()
 				}
 			}
 		}
+	}
+	// Engine A (night 3): a removal by area (an airport): its footprint outlined in the remove colour, crossed corner to corner.
+	if (Plan->Area.Max.X >= Plan->Area.Min.X)
+	{
+		const double EWd = FMath::Max(0.14, MetresPerPixel() * 2.2);
+		const FLinearColor Col = State.bOk ? ColRemove : ColBad;
+		const double AX0 = Plan->Area.Min.X * 8.0, AY0 = Plan->Area.Min.Y * 8.0, AX1 = (Plan->Area.Max.X + 1) * 8.0, AY1 = (Plan->Area.Max.Y + 1) * 8.0;
+		const FVector2D Cn[4] = { FVector2D(AX0, AY0), FVector2D(AX1, AY0), FVector2D(AX1, AY1), FVector2D(AX0, AY1) };
+		const auto Run = [&](const FVector2D& A2, const FVector2D& B2, const FLinearColor& C)
+		{
+			const int32 N = FMath::Max(1, FMath::RoundToInt32(FVector2D::Distance(A2, B2) / 8.0));
+			for (int32 k = 0; k < N; ++k)
+			{
+				const FVector2D P0 = FMath::Lerp(A2, B2, double(k) / N), P1 = FMath::Lerp(A2, B2, double(k + 1) / N);
+				Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + 0.5), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + 0.5), EWd, 0.08, C);
+			}
+		};
+		for (int32 i = 0; i < 4; ++i) { Run(Cn[i], Cn[(i + 1) & 3], Col); }
+		Run(Cn[0], Cn[2], Faded(Col, 0.45f));
+		Run(Cn[1], Cn[3], Faded(Col, 0.45f));
 	}
 	for (int32 ItemIndex = 0; ItemIndex < int32(P.items.size()); ++ItemIndex)
 	{

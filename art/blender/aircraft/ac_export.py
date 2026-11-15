@@ -22,18 +22,18 @@ TEX = os.environ.get("TTD_TEXTURES", r"C:\ttd\textures")
 
 # slot: (texture, albedo gain, normal strength, roughness spread, rotate)
 SURFACES = {
-    "m_air_paint": ("film_aged", 0.30, 0.06, 0.6, False),
-    "m_air_livery": ("film_aged", 0.35, 0.08, 0.6, False),
+    "m_air_paint": ("film_aged", 0.15, 0.02, 0.5, False),
+    "m_air_livery": ("film_aged", 0.15, 0.02, 0.5, False),
     "m_air_paint_grey": ("film_aged", 0.40, 0.10, 0.8, False),
     "m_air_paint_light": ("film_aged", 0.35, 0.08, 0.7, False),
     "m_air_paint_dark": ("film_aged", 0.45, 0.12, 0.8, False),
-    "m_air_composite": ("film_aged", 0.25, 0.05, 0.5, False),
+    "m_air_composite": ("film_aged", 0.12, 0.02, 0.4, False),
     "m_air_alu": ("alu_skin_weathered", 0.85, 0.10, 1.0, False),
     "m_air_alu_dull": ("alu_skin_weathered", 0.90, 0.12, 1.0, False),
     "m_air_spinner": ("alu_skin_weathered", 0.70, 0.08, 0.8, False),
     "m_air_fabric": ("doped_fabric", 0.90, 0.25, 0.8, False),
     "m_air_fabric_tape": ("doped_fabric", 0.80, 0.25, 0.8, False),
-    "m_air_livery_fabric": ("doped_fabric", 0.80, 0.25, 0.8, False),
+    "m_air_livery_fabric": ("doped_fabric", 0.45, 0.2, 0.7, False),
     "m_air_fabric_dark": ("doped_fabric", 0.70, 0.25, 0.8, False),
     "m_air_wood": ("timber_dark", 0.45, 0.30, 0.5, False),
     "m_air_engine": ("paint_enamel_worn", 0.55, 0.30, 1.0, False),

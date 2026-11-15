@@ -38,6 +38,8 @@ struct FWbRoadTile
 	uint8 Class = 1;          // 1 lane, 2 street, 3 main, 4 arterial
 	uint8 Surface = 0;        // WbRoad::ESurface
 	bool bCrossing = false;   // a level crossing: straight track across a straight road
+	bool bDeck = false;       // Engine A (night 3): on a road bridge's deck (docs/core/api.md 20.4b), at DeckZ
+	float DeckZ = 0.0f;
 	int32 Degree() const { return FMath::CountBits(Edges); }
 	FVector2D Centre() const { return FVector2D(X * 8.0 + 4.0, Y * 8.0 + 4.0); }
 };
@@ -60,6 +62,16 @@ public:
 	/** The road tile beyond an edge of tile I, or INDEX_NONE (the map's edge, or no road there). */
 	int32 Beyond(int32 I, int32 Edge) const { const FWbRoadTile& T = Roads[I]; return IndexAt(T.X + WbRoad::DX[Edge], T.Y + WbRoad::DY[Edge]); }
 
+	/** Engine A (night 3): the deck's surface when (X, Y) (map metres) is on a road bridge's deck. */
+	bool DeckAt(double X, double Y, double& OutZ) const
+	{
+		if (Decks.Num() == 0) { return false; }
+		const float* Z = Decks.Find(FIntPoint(FMath::FloorToInt32(X / 8.0), FMath::FloorToInt32(Y / 8.0)));
+		if (!Z) { return false; }
+		OutZ = double(*Z);
+		return true;
+	}
+
 	/** Half the gap between the two lanes' centres: how far left of the centre line traffic keeps. */
 	static double LaneOffset(const FWbRoadTile& T);
 	/** The way through tile T from edge In to edge Out (Out == In: it turns round), keeping left. */
@@ -73,6 +85,7 @@ private:
 
 	TArray<FWbRoadTile> Roads;
 	TMap<FIntPoint, int32> Index;
+	TMap<FIntPoint, float> Decks;   // road bridge deck tiles and their deck's level
 	bool bFromCore = false;
 	mutable TMap<uint32, FWay> Ways;   // local ways by (in, out, offset in centimetres)
 };

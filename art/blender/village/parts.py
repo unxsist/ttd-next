@@ -250,6 +250,7 @@ def _add_multi(g, verts, faces, slots, cols, uvs, bevel, uvoff):
         b.M.append(s)
     b.UV.append(np.asarray(uvs, np.float64).reshape(-1, 2) + np.asarray(uvoff, np.float64))
     b.C.append(np.asarray(cols, np.float64).reshape(-1, 3))
+    b.A.append(np.full(len(v), g._paint[-1]))
     b.n += len(v)
 
 

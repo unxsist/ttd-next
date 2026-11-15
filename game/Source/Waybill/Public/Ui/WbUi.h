@@ -706,6 +706,10 @@ private:
 	void DrawWorld();
 	void DrawToolProblems();
 	void DrawCursorChip();
+	// Money rising at a station (night 3): what a delivery paid, or a change to another line's leg.
+	struct FWbPop { FVector At = FVector::ZeroVector; int64 Value = 0; double Born = 0.0; bool bChange = false; FString Station; };
+	TArray<FWbPop> Pops;
+	void DrawPops();
 	void DrawProtoLabels();
 	void DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward);
 	void DrawToasts();

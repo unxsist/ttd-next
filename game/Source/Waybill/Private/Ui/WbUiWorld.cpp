@@ -10,6 +10,7 @@
 // Labels are part of the world for input too: they are not surfaces, never take the wheel or a drag,
 // and a click on one is a click on the thing it names (UWbUiSubsystem::PickAt).
 #include "Ui/WbUi.h"
+#include "Ui/WbUiEvents.h"
 #include "WbCommon.h"
 
 namespace
@@ -609,5 +610,58 @@ void FWbUi::DrawDemand()
 			D.TextBox(R.X + 40.0f, Y, 18.0f, Rows[r].Name, F4, P->Text2);
 		}
 		EndSurface();
+	}
+}
+
+namespace WbUiEvents
+{
+	namespace { TArray<FEvent>& Queue() { static TArray<FEvent> Q; return Q; } }
+	void Push(uint8 Type, uint32 A, uint32 B, uint32 C, uint32 D, int64 Value)
+	{
+		// Only what the interface answers: money at a station (CargoDelivered 6, CargoTransferred 80).
+		if (Type != 6 && Type != 80) { return; }
+		TArray<FEvent>& Q = Queue();
+		if (Q.Num() < 256) { Q.Add(FEvent{ Type, A, B, C, D, Value }); }
+	}
+	void Drain(TArray<FEvent>& Out) { Out = MoveTemp(Queue()); Queue().Reset(); }
+}
+
+void FWbUi::DrawPops()
+{
+	// What a delivery paid rises from the station, in the money colour, and fades: the game answers the moment it pays.
+	// A change to another line says so. Several at once at one station add up into one. Only stations on the screen.
+	TArray<WbUiEvents::FEvent> Got;
+	WbUiEvents::Drain(Got);
+	if (bDemo || !bWorldLabels) { Pops.Reset(); return; }
+	for (const WbUiEvents::FEvent& E : Got)
+	{
+		if (E.Value <= 0) { continue; }
+		const FString Key = FString::Printf(TEXT("s%u"), E.B);
+		const FWbWorldThing* St = nullptr;
+		for (const FWbWorldThing& T : Things) { if (T.Type == 1 && T.OpenKey == Key) { St = &T; } }
+		if (!St) { continue; }
+		const bool bChange = E.Type == 80;
+		FWbPop* Same = Pops.FindByPredicate([&](const FWbPop& Pp) { return Pp.Station == Key && Pp.bChange == bChange && Now - Pp.Born < 0.4; });
+		if (Same) { Same->Value += E.Value; continue; }
+		if (Pops.Num() >= 12) { Pops.RemoveAt(0); }
+		Pops.Add(FWbPop{ St->Anchor, E.Value, Now, bChange, Key });
+	}
+	const FWbFont F6 = FWbFont::W(600, 13.0f), F4 = FWbFont::W(400, 11.0f);
+	for (int32 i = Pops.Num() - 1; i >= 0; --i)
+	{
+		const FWbPop& Pp = Pops[i];
+		const float Age = float(Now - Pp.Born);
+		if (Age > 2.4f) { Pops.RemoveAt(i); continue; }
+		FVector2f Px;
+		if (!Project || !Project(Pp.At, Px) || Px.X < 0.0f || Px.X > W || Px.Y < 40.0f || Px.Y > H - 60.0f) { continue; }
+		const float Rise = 34.0f * (1.0f - FMath::Pow(1.0f - FMath::Min(Age / 2.4f, 1.0f), 2.0f));
+		const float A = Age < 0.15f ? Age / 0.15f : Age > 1.5f ? FMath::Max(0.0f, 1.0f - (Age - 1.5f) / 0.9f) : 1.0f;
+		const FString Money = TEXT("+") + WbFmt::Money(Pp.Value);
+		const float Mw = D.TextW(Money, F6), Cw = Pp.bChange ? 6.0f + D.TextW(TEXT("change"), F4) : 0.0f;
+		const float X0 = FMath::RoundToFloat(Px.X - (Mw + Cw) * 0.5f), Y0 = FMath::RoundToFloat(Px.Y - 46.0f - Rise);
+		// a dark halo under the figure so it reads on any roof
+		D.Text(X0 + 1.0f, Y0 + 1.0f, Money, F6, P->EdgeLo.MulA(0.7f * A));
+		D.Text(X0, Y0, Money, F6, P->Pos.MulA(A));
+		if (Pp.bChange) { D.Text(X0 + Mw + 6.0f + 1.0f, Y0 + 1.0f, TEXT("change"), F4, P->EdgeLo.MulA(0.7f * A)); D.Text(X0 + Mw + 6.0f, Y0, TEXT("change"), F4, P->Text.MulA(A)); }
 	}
 }

@@ -92,7 +92,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	else
 	{
-		if (bHud) { DrawDemand(); DrawWorld(); DrawToolProblems(); DrawCursorChip(); }
+		if (bHud) { DrawDemand(); DrawWorld(); DrawPops(); DrawToolProblems(); DrawCursorChip(); }
 		DrawWindows();
 		if (bHud)
 		{

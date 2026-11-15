@@ -14,11 +14,17 @@ wait 900
 console trace.bookmark region_start
 perf h_region 25
 console trace.bookmark region_end
-cam set 16384 16384 45 40 900
+cam set 18176 7936 45 38 900
 wait 900
 console trace.bookmark woods_start
 jshot h03_woods
 perf h_woods 12
 console trace.bookmark woods_end
+cam set 18176 7936 45 45 3200
+wait 600
+jshot h04_woods_far
+cam set 18176 7936 45 55 9000
+wait 600
+jshot h05_woods_region
 wait 200
 quit

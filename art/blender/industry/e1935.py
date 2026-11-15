@@ -247,7 +247,7 @@ def build_parade(seed=1931):
     for i, f in enumerate(fronts):
         g.push(f)
         g.unit = 1 + i % 7
-        tk.shopfront(g, sw - 0.6, zg - 0.15, rng, era="1930", col=jit(cols[i % len(cols)], rng, 0.04), fascia=0.55)
+        tk.shopfront(g, sw - 0.6, zg - 0.15, rng, era="1930", col=jit(cols[i % len(cols)], rng, 0.04), fascia=0.72, sign=(i * 2 + 1) % 5)
         g.unit = 0
         g.pop()
     for f in ups:

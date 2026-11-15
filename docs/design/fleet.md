@@ -361,15 +361,13 @@ merge, and the integrator imports the meshes.
 ## 5. Borrows (to pay back)
 
 A new model may only use an existing body that is honestly close, until its own arrives. Every
-borrow is listed here and removed when paid back.
+borrow is listed here and removed when paid back. Paid back: the Wren and the Valley coaches from 1850 (the
+Lapwing, Dunlin and four-wheel carriages landed, 2026-11-15); every engine now has its own tender.
 
 | Model | Borrows | Why it is honest enough | Until |
 |---|---|---|---|
-| Wren 0-6-0 tank, from 1850 (its own years 1880-1935) | itself | a small six-coupled tank engine existed in the 1850s; makes 1850-1879 playable now | Dunlin and Lapwing land; then back to 1880 |
-| Valley compartment coach and brake, from 1850 | themselves | a bogie coach is 25 years early; nothing else carries passengers | the four-wheel carriage lands |
 | Hobby, extended to 1960 | itself | closes the 1956-57 hole; streamliners ran into the 1960s | (permanent) |
 | Blue-and-grey coach, extended to 2035 | itself | loco-hauled passenger trains after 2025 | the intercity coach lands; then back to 2025 |
-| Every tender engine on the wrong tender | `tender_a` | a six-wheel tender | `tender_early_a`, `tender_large_a`, `tender_late_a` land |
 | Harrier trailers | `coach_1970_a` | a 1970s steel coach | its own trailer, if ever |
 
 ## 6. Balance

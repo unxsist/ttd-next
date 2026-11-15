@@ -155,6 +155,18 @@ constexpr i32 motorway_lane_offset_mm(i32 gen, i32 lane) {
     const i32 l = lane < 0 ? 0 : (lane >= n ? n - 1 : lane);
     return kMotorwayReserveHalfMm[g] + kMotorwayStripMm + kMotorwayLaneMm[g] * (n - l) - kMotorwayLaneMm[g] / 2;
 }
+constexpr u16 kLaneChangeTicks = 90;      // a change of lane takes 3 s
+// A step's motorway generation, or -1 when it is not on a motorway (a bridge of one counts).
+inline i32 road_step_motorway(const Map& map, const RoadStep& s) {
+    if (s.bridge != 0) {
+        if (s.bridge > map.road_bridges.size()) return -1;
+        const u16 r = map.road_bridges[s.bridge - 1u].road;
+        return road_is_motorway(r) ? road_surface(r) : -1;
+    }
+    if (s.tile >= map.tile_count()) return -1;
+    const u16 r = map.tile_at(s.tile).road;
+    return road_is_motorway(r) && road_edges(r) != 0 ? road_surface(r) : -1;
+}
 constexpr i64 kPriceMotorwayTile = 600;   // per tile of centre line and generation (the corridor included)
 constexpr i64 kUpkeepMotorwayTile = 20;
 
@@ -212,6 +224,19 @@ Command remove_road(const std::vector<RoadItem>& items);
 inline Command set_road_curve(i32 hx, i32 hy, i32 heading, i32 turn, i32 radius_mm) { return make(CmdType::SetRoadCurve, hx, hy, heading, turn, radius_mm); }
 // The road bridge with an end at node (hx, hy) goes whole (docs/core/api.md 24.5).
 inline Command remove_road_bridge(i32 hx, i32 hy) { return make(CmdType::RemoveRoadBridge, hx, hy); }
+// A motorway the road authority lays in year `opens` along `points_mm` (docs/core/api.md 24.6). Map making.
+inline Command plan_motorway(i32 opens, i32 gen, const std::vector<std::pair<i32, i32>>& points_mm, const std::vector<std::pair<i32, i32>>& interchanges = {}) {
+    Command c = make(CmdType::PlanMotorway, opens, gen, static_cast<i32>(interchanges.size()));
+    for (const auto& p : points_mm) {
+        c.ext.push_back(p.first);
+        c.ext.push_back(p.second);
+    }
+    for (const auto& p : interchanges) {
+        c.ext.push_back(p.first);
+        c.ext.push_back(p.second);
+    }
+    return c;
+}
 inline Command build_road_stop(i32 x, i32 y, i32 kind, i32 rot, i32 station = -1) { return make(CmdType::BuildRoadStop, x, y, kind, rot, station); }
 inline Command remove_road_stop(i32 x, i32 y) { return make(CmdType::RemoveRoadStop, x, y); }
 inline Command build_road_depot(i32 x, i32 y, i32 door) { return make(CmdType::BuildRoadDepot, x, y, door); }
@@ -251,6 +276,11 @@ Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt
 // eight headings and a run in a neighbouring one, and big curves are fitted at its 45 degree bends. One
 // BuildRoad command (free while a map is being made). `reached`: where it really ends.
 Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& points_mm, const RoadDragOptions& opt = {}, Node* reached = nullptr);
+// Upgrade the road along a drag in place (docs/mechanics/14 8.6): every tile of the dogleg from `from` to `to`
+// that has the road's piece there becomes class `cls` (a street, a main road, an arterial, a motorway where the
+// shape allows), paying the difference; a town's road stays the town's. A BuildRoad command over road already
+// there (its plan: an item a tile, Keep where nothing changes).
+Command road_upgrade_along(const Map& map, Node from, Node to, i32 cls);
 // The nodes of a road route: the start node and a heading (0 N .. 7 NW) per piece. For tools and the generator.
 struct RoadRoute {
     i32 hx = 0, hy = 0;

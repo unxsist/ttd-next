@@ -305,7 +305,7 @@ def curtain(g, w, h, rng, bay=1.5, floor=3.6, spandrel=1.0, mull=ALU, glass="gla
             g.pop()
 
 
-def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass_tone=None):
+def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass_tone=None, sign=None):
     """A shop front in a full-width opening (parts.window's frame). era "1890": painted timber, pilasters with consoles,
     stall riser, three lights with fine mullions, a recessed door with a fanlight, transom lights, a fascia with a
     blank sign board, a cornice. "1930": bronze-and-black, a tiled stall riser, big panes, a flat fascia. "1965":
@@ -313,10 +313,10 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
     col = col or jit(rng.choice([srgb("#2F4A3C"), srgb("#5A2A2A"), srgb("#2A3A52"), srgb("#3A3530"), srgb("#4A3A2A")]), rng, 0.05)
     # paint schemes per instance (docs/art/town-colour.md): the whole painted front is the fascia group
     with g.paint("fascia", base=col, slots=("m_paint",)):
-        _shopfront(g, w, h, rng, era, col, door, fascia, glass_tone)
+        _shopfront(g, w, h, rng, era, col, door, fascia, glass_tone, sign)
 
 
-def _shopfront(g, w, h, rng, era, col, door, fascia, glass_tone):
+def _shopfront(g, w, h, rng, era, col, door, fascia, glass_tone, sign=None):
     y0 = 0.08
     hs = h - fascia
     if era == "1890":
@@ -331,7 +331,7 @@ def _shopfront(g, w, h, rng, era, col, door, fascia, glass_tone):
         # the sign-written board (an invented trade from the town's sign atlas): as wide as the fascia allows at its own aspect
         import town_signs
         bh = fascia - 0.22
-        town_signs.board(g, "signs_1890", "fascia", rng.randrange(1000), 0.0, -0.136, hs + 0.11, bh, w=min(bh * 8.0, w - 2 * pil - 0.4))
+        town_signs.board(g, "signs_1890", "fascia", rng.randrange(1000) if sign is None else sign, 0.0, -0.136, hs + 0.11, bh, w=min(bh * 8.0, w - 2 * pil - 0.4))
         g.box((-w / 2 + pil + 0.12, -0.135, hs + 0.08), (w / 2 - pil - 0.12, -0.125, hs + 0.11), "m_brass", mats.BRASS)
         g.box((-w / 2 + pil + 0.12, -0.135, h - 0.11), (w / 2 - pil - 0.12, -0.125, h - 0.08), "m_brass", mats.BRASS)
         g.box((-w / 2 - 0.1, -0.26, h), (w / 2 + 0.1, 0.06, h + 0.16), "m_paint", tuple(c * 0.9 for c in col), bevel=True)
@@ -378,6 +378,10 @@ def _shopfront(g, w, h, rng, era, col, door, fascia, glass_tone):
         g.box((-w / 2, -0.06, 0.0), (w / 2, y0 + 0.1, 0.55), "m_glazed_faience", jit(srgb("#2A3A30"), rng, 0.05), bevel=True)
         g.box((-w / 2, -0.12, hs), (w / 2, 0.06, h), "m_paint", col, bevel=True)
         g.box((-w / 2 + 0.2, -0.14, hs + 0.12), (w / 2 - 0.2, -0.12, h - 0.12), "m_paint", jit(srgb("#D8D0B8"), rng, 0.04))
+        import town_signs      # the shop's name in Vitrolite and gilt (2d's 1930s fascias)
+        with g.paint(None):
+            bh = h - hs - 0.26
+            town_signs.board(g, "signs_1930", "fascia", rng.randrange(1000) if sign is None else sign, 0.0, -0.142, hs + 0.13, bh, w=min(bh * 8.0, w - 0.5))
         nl = max(2, int(round(w / 1.8)))
         dl = rng.randrange(nl)
         shop_lit = rng.random() < 0.85

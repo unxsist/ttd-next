@@ -136,6 +136,11 @@ def main():
         import traceback
         traceback.print_exc()
     try:
+        import rv_horse  # noqa: F401  (registers its sets)
+    except Exception:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+    try:
         import rv_car  # noqa: F401  (registers its sets)
     except Exception:  # noqa: BLE001  a broken new builder must not stop the others
         import traceback
@@ -183,4 +188,5 @@ def main():
     print("RVLOCAL DONE")
 
 
-main()
+if __name__ == "__main__":
+    main()

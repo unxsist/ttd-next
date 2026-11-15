@@ -205,6 +205,13 @@ def panel_grid(rng, n=400):
 
 
 # ================================================================ 1890: the town terrace
+def _yard_roof(rng):
+    """The roofs of the back: re-roofed piecemeal over the years, slate and three clays mixed (colour, 15 Nov: from the game
+    camera a terrace is mostly roof, and every roof one grey slate read as a grey town)."""
+    kind, slot = rng.choice((("slate", "m_roof_slate_b"), ("clay", "m_roof_clay_b"), ("clay", "m_roof_clay_c"), ("clay", "m_roof_clay_pantile"), ("slate", "m_roof_slate")))
+    return rf.style(kind, (1.0, 1.0, 1.0), mat=slot)
+
+
 def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
     """One house's back: the outrigger (kitchen and scullery under a lean-to), the yard with its privy and coal store, the
     wall to the alley with a gate, the dustbin, a tin bath on a nail, the wash on a line. side = -1 for the left house."""
@@ -240,7 +247,7 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
         add_w(yard_wall, Ly / 2, 3.95, 0.85, 1.25)
     sh.build(g, (sl, tone), clip=piece.wall_clip(), walls=(1, 2, 3), uvoff=(rng.uniform(0, 2), 0.0))
     pt.ROOM_DEPTH = 2.6
-    rf.build(g, [piece], rf.style("slate", (0.9, 0.9, 0.92)), seed=rng.randrange(999))
+    rf.build(g, [piece], _yard_roof(rng), seed=rng.randrange(999))
     pt.chimney(g, (ox0 + ox1) / 2 + side * 0.6, oy0 + 0.6, zt, zt + ow * math.tan(math.radians(pitch)) + 1.0, 0.5, 0.5, sl, (0.85, 0.8, 0.78), 1, [piece], rng, None)
     # the yard: walls 1.8 m, the privy and coal store against the back wall, a gate to the alley
     yb = 7.3 if kind == "a" else 6.95
@@ -251,11 +258,13 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
     dws = 1 if side < 0 else 3
     f = psh.opening(0, psh.wall_len(0) / 2, 0.7, 0.05, 1.75, reveal=0.1)
     g.push(f)
-    g.box((-0.35, 0.05, 0.0), (0.35, 0.09, 1.75), "m_timber_bare", vg.tint((0.95, 0.9, 0.85), rng, 0.06, 0.02), uvrot=False)
+    dc = vg.tint(rng.choice((mats.srgb("#2B4A3C"), mats.srgb("#7A3326"), mats.srgb("#3E5682"), mats.srgb("#57402E"))), rng, 0.06, 0.02)
+    with g.paint("garage", base=dc, slots=("m_paint",)):      # the privy door, painted (green, red oxide, blue, brown), repainting with the years
+        g.box((-0.35, 0.05, 0.0), (0.35, 0.09, 1.75), "m_paint", dc, uvrot=False)
     g.box((-0.25, 0.04, 1.45), (0.25, 0.05, 1.55), "nosnow_interior", (0.02, 0.02, 0.02))      # the vent slot over the privy door
     g.pop()
     psh.build(g, (sl, (0.92, 0.88, 0.86)), clip=pp.wall_clip(), walls=(0, dws), uvoff=(rng.uniform(0, 2), 0.0))
-    rf.build(g, [pp], rf.style("slate", (0.85, 0.85, 0.88)), seed=rng.randrange(999))
+    rf.build(g, [pp], _yard_roof(rng), seed=rng.randrange(999))
     # walls round the yard: to the neighbour (on the party line beyond the outrigger) and to the alley, with a gate
     xm = 0.0
     yard_x0, yard_x1 = (xa, xm) if side < 0 else (xm, xb)
@@ -266,7 +275,9 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
     for (a, b) in (((px1 if side < 0 else yard_x0), gx - 0.5), (gx + 0.5, (yard_x1 if side < 0 else px0))):
         if b - a > 0.2:
             pt.low_wall(g, (a, yb - 0.12, 0.0), (b, yb - 0.12, 0.0), rng, h=1.8, th=0.23, slot=sl, col=(0.88, 0.84, 0.82))
-    g.box((gx - 0.5, yb - 0.2, 0.05), (gx + 0.5, yb - 0.16, 1.7), "m_timber_bare", vg.tint((0.8, 0.75, 0.7), rng, 0.08, 0.02))
+    gc_ = vg.tint(rng.choice((mats.srgb("#2B4A3C"), mats.srgb("#7A3326"), mats.srgb("#57402E"), mats.srgb("#3A3A36"))), rng, 0.06, 0.02)
+    with g.paint("garage", base=gc_, slots=("m_paint",)):     # the yard gate to the alley, painted
+        g.box((gx - 0.5, yb - 0.2, 0.05), (gx + 0.5, yb - 0.16, 1.7), "m_paint", gc_)
     # the yard floor: blue bricks and flags, a drain
     g.box((min(yard_x0, yard_x1), y_back, -0.1), (max(yard_x0, yard_x1), yb - 0.12, 0.03), "m_paving", (0.78, 0.76, 0.74), skip=("z0",), uvoff=(rng.uniform(0, 2), 0))
     # life in the yard
@@ -309,6 +320,7 @@ def build_terrace_1890(kind="a", seed=1890, wall=None, roof=None):
         if p["bay"]:
             for bb in p["bay"]:
                 bb["mat"] = (wall, bb["mat"][1])
+    roof = roof or (("slate", "m_roof_slate_b") if a else ("clay", "m_roof_clay_pantile"))     # the darker slate; pantile on the works houses
     if roof:          # and another roof: (style, slot), e.g. ("clay", "m_roof_clay_b")
         p["roof"] = roof[0]
         p["roof_style"] = {"mat": roof[1]}

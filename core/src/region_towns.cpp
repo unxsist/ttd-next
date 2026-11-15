@@ -149,7 +149,7 @@ void Gen::build_places() {
                 const u8 mk = mark[ti(x, y)];
                 if (joinable_road(t)) g.st[a] = 1;
                 else if (t.road != 0) g.st[a] = 2; // a motorway's corridor, a bridge
-                else if ((mk & (kMarkWater | kMarkTown)) != 0 || (t.flags & kTileBlocked) != 0 || t.station != 0 || t.track != 0 || (t.flags & kTileRoadDeck) != 0 ||
+                else if ((mk & (kMarkWater | kMarkTown)) != 0 || (t.flags & (kTileBlocked | kTileRoadReserve)) != 0 || t.station != 0 || t.track != 0 || (t.flags & kTileRoadDeck) != 0 ||
                          cm.tile_high(x, y) - cm.tile_low(x, y) > 2)
                     g.st[a] = 2;
                 i64 d = isqrt64(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y)) * (1024 + vnoise(x, y, max_of<i32>(6, R / 2), 103) * 30 / 100) / 1024;

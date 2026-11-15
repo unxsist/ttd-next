@@ -32,7 +32,8 @@ def vehicle(vid, name, asset, years, life, kmh, mass, power, tractive, brake, pr
         t = side(trailer)
         tl = int(round(t["length"] * 1000))
         hitch = r  # the fifth wheel over the tractor's rear axle
-        L = hitch + tl - 1500
+        kp = int(round((t["length"] / 2 + t["kingpin"][1]) * 1000)) if "kingpin" in t else 1500  # the kingpin, from the trailer's front
+        L = hitch + tl - kp
         lines.append(f"  trailer {trailer} {tl} {hitch}")
     lines += [f"  length {L}", f"  mass {mass}", f"  power {power}", f"  tractive {tractive}", f"  max_speed {mms(kmh)}",
               f"  brake {brake}", f"  guide {f} {r}", f"  price {price}", f"  running_cost {run}", f"  capacity {cargo} {cap}",

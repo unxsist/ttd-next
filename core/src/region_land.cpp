@@ -100,7 +100,14 @@ void Gen::lay_out_land() {
             if (seam[ti(x, y)] != 0) c = x;
         coast[static_cast<std::size_t>(y)] = c;
     }
-    // Every tile's distance to the shore (to the sea for land, to the land for the sea).
+    measure_shore();
+    // Gaps in the downs: one, or two on the big map, away from the map's ends.
+    const int ng = N >= 4096 ? 2 : 1;
+    for (int k = 0; k < ng; ++k) gaps.push_back(N * (k + 1) / (ng + 1) + static_cast<i32>(h3(k, 7, 207) % static_cast<u32>(N / 6)) - N / 12);
+}
+
+// Every tile's distance to the shore (to the sea for land, to the land for the sea).
+void Gen::measure_shore() {
     shore_d.assign(seam.size(), 4000);
     {
         std::vector<u32> q;
@@ -126,9 +133,48 @@ void Gen::lay_out_land() {
             }
         }
     }
-    // Gaps in the downs: one, or two on the big map, away from the map's ends.
-    const int ng = N >= 4096 ? 2 : 1;
-    for (int k = 0; k < ng; ++k) gaps.push_back(N * (k + 1) / (ng + 1) + static_cast<i32>(h3(k, 7, 207) % static_cast<u32>(N / 6)) - N / 12);
+}
+
+// A spit: a bar of shingle and sand growing along the coast from one side of the main river's mouth
+// across part of it, curving out to sea, a channel left between its tip and the far shore.
+void Gen::make_spit() {
+    if (mouth_x < 0 || mouth_y < 0) return;
+    const i32 side = h3(mouth_x, mouth_y, 231) % 2 == 0 ? 1 : -1; // it grows from the north (1) or the south (-1)
+    const i32 len = static_cast<i32>(sc(170)), gap = 10;
+    const i32 y_s = mouth_y + side * (len - gap), y_e = mouth_y - side * gap / 2;
+    if (y_s < 8 || y_s >= N - 8) return;
+    const i32 base = coast[static_cast<std::size_t>(y_s)];
+    if (base >= N - 20) return;
+    int laid = 0;
+    for (i32 k = 0;; ++k) {
+        const i32 y = y_s - side * k;
+        if ((side > 0 && y < y_e) || (side < 0 && y > y_e) || y < 1 || y >= N - 1) break;
+        // Out from the shore as it goes: a gentle curve, 0 at its root to about 24 tiles at its tip.
+        const i32 out = static_cast<i32>(static_cast<i64>(k) * k * 24 / max_of(1, len * len));
+        const i32 wd = 2 + static_cast<i32>(h3(k / 6, 0, 233) % 2);
+        for (i32 x = base + out - 1; x < base + out + wd; ++x) {
+            if (x < 1 || x >= N - 1) continue;
+            const std::size_t t = ti(x, y);
+            if (seam[t] == 0) continue;
+            seam[t] = 0;
+            mark[t] = static_cast<u8>(mark[t] & ~(kMarkWater | kMarkSea));
+            ++laid;
+        }
+    }
+    if (laid == 0) return;
+    // Its corners a metre over the sea, its foot under water around it.
+    for (i32 y = 1; y < N; ++y)
+        for (i32 x = 1; x < N; ++x) {
+            bool land = false, sea = false;
+            for (int q = 0; q < 4; ++q) {
+                const std::size_t t = ti(x - 1 + (q & 1), y - 1 + (q >> 1));
+                land = land || seam[t] == 0;
+                sea = sea || seam[t] != 0;
+            }
+            if (land && !sea && hd[ci(x, y)] < (kSea + 1) * 10) hd[ci(x, y)] = (kSea + 1) * 10;
+        }
+    measure_shore();
+    note("a spit of " + std::to_string(laid) + " tiles at the estuary");
 }
 
 i64 Gen::coast_off(i32 x, i32 y) const {
@@ -140,14 +186,19 @@ i64 Gen::land_dm(i32 x, i32 y) const {
     const i32 yy = clamp_of(y, 0, N - 1);
     // The vale: low, rolling, a few low hills.
     i64 h = 105 + fbm(x, y, N / 8, 4, 31) * 45 / 1024 + rg_hump(static_cast<i64>(clamp_of<i64>(1024 - fbm(x, y, N / 20, 2, 33), 0, 2048)), 700) * 0 +
-            max_of<i64>(0, fbm(x, y, N / 24, 3, 35) - 350) * 120 / 674;
+            max_of<i64>(0, fbm(x, y, N / 24, 3, 35) - 260) * 170 / 764; // knolls and low hills, up to 17 m
     // The moor in the west: a high plateau with rounded tops and deep valleys of its own.
     const i32 mx = moor_x(yy);
-    const i64 ramp_m = sc(260);
+    const i64 ramp_m = sc(150);
     const i64 tm = clamp_of<i64>((static_cast<i64>(mx) + ramp_m - x) * 1024 / (2 * ramp_m), 0, 1024);
     if (tm > 0) {
-        const i64 ridge = 1024 - abs_of(vnoise(x, y, N / 18, 43));
-        const i64 moor = 400 + fbm(x, y, N / 10, 4, 41) * 110 / 1024 + ridge * 50 / 1024;
+        // Rounded tops on a plateau, cut by dales (the lines where a slow noise crosses zero), deeper
+        // towards the moor's edge where the water leaves it.
+        const i64 ridge = 1024 - abs_of(vnoise(x, y, N / 22, 43));
+        const i64 dale_n = abs_of(vnoise(x + vnoise(x, y, N / 30, 46) * N / 90 / 1024, y, N / 16, 45));
+        const i64 dale = max_of<i64>(0, 260 - dale_n) * 1024 / 260; // 1024 in a dale's floor
+        i64 moor = 420 + fbm(x, y, N / 12, 4, 41) * 150 / 1024 + ridge * 70 / 1024 - rg_ease(dale) * 150 / 1024;
+        moor = max_of<i64>(moor, 160);
         h = h + (moor - h) * rg_ease(tm) / 1024;
     }
     // The chalk: a steep scarp facing west, the downs on top falling east, dry valleys in them.
@@ -161,7 +212,7 @@ i64 Gen::land_dm(i32 x, i32 y) const {
         const i64 top = 455 + fbm(x, y, N / 12, 3, 213) * 40 / 1024;
         i64 downs = top - (top - 70) * fall / 1024; // to the plain's height at the downs' end
         // Dry valleys: long hollows running down the dip slope (east), deeper further down.
-        const i64 dv = 1024 - abs_of(vnoise(x / 4, y, N / 34, 215));
+        const i64 dv = 1024 - abs_of(vnoise(x / 3, y + vnoise(x, y, N / 28, 216) * N / 70 / 1024, N / 34, 215)); // wandering, not ruled
         const i64 valley = max_of<i64>(0, dv - 760) * 1024 / 264; // 0..1024 in the valley's floor
         downs -= valley * (60 + fall * 70 / 1024) / 1024;
         downs = downs * (1024 - gap * 8 / 10) / 1024 + 90 * gap * 8 / 10 / 1024; // the gap
@@ -179,8 +230,11 @@ i64 Gen::land_dm(i32 x, i32 y) const {
         const i64 plain = 45 + fbm(x, y, N / 30, 2, 53) * 15 / 1024;
         h = h + (plain - h) * rg_ease(east) / 1024;
     }
-    if (cliff_at(tx, yy)) {
-        h = max_of<i64>(h, 160 + vnoise(x, y, sc(60), 55) * 40 / 1024);
+    if (cliff_at(tx, yy) && inland < sc(220)) {
+        // The cliff top: the land held up near the shore, easing back to its own height inland.
+        const i64 lift = 160 + vnoise(x, y, sc(60), 55) * 40 / 1024;
+        const i64 keep = min_of<i64>(1024, inland * 1024 / sc(220));
+        h = max_of<i64>(h, lift + (h - lift) * keep / 1024);
         const i64 t = min_of<i64>(1024, inland * 1024 / 6);
         return 30 + (h - 30) * t / 1024;
     }

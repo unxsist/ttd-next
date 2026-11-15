@@ -84,6 +84,7 @@ constexpr i32 kBoreHeadroom = 7;   // a bore under anything built on the ground
 // ---- Building prices (spec 02 4.8, spec 06 4.1) --------------------------------
 constexpr i64 kPriceStraight = 100;
 constexpr i64 kPriceDiagonal = 71;
+constexpr i64 kRelayPercent = 50;   // relaying a piece on a new formation (docs/mechanics/19 4.5): half its price, plus the new earthworks
 constexpr i64 kPriceTurnout = 150;   // per pair of pieces of one tile that share a node
 constexpr i64 kPriceDiamond = 100;   // the two straights crossing
 constexpr i64 kEarthUnit = 40;       // per corner-level of fill or cut

@@ -764,6 +764,9 @@ struct World {
     bool graph_dirty = true;
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
+    // While a map is made (the region generator): a placed building leaves the yards round it to one
+    // town_yards_settle at the end. Not saved, not hashed; false in a game.
+    bool defer_yards = false;
     u32 ships_checked_revision = 0xFFFFFFFFu; // the land_revision the ships' routes were last checked against (ships.cpp)
     u32 track_revision = 0; // bumped when track, bridges, tunnels or stations change
     u32 meta_revision = 0;  // bumped when lines or names change

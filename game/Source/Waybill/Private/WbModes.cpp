@@ -1116,6 +1116,8 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		const int32 Which = FollowWhat.Len() > 3 && FChar::IsDigit(FollowWhat[FollowWhat.Len() - 1]) ? FCString::Atoi(*FollowWhat.Right(1)) : 0;
 		if (FollowWhat.StartsWith(TEXT("ship")) && AllShips.IsValidIndex(Which)) { FollowAt = FVector(AllShips[Which].Pos.X, AllShips[Which].Pos.Y, AllShips[Which].WaterZ + 2.0); bFollowHave = true; }
 		if (FollowWhat.StartsWith(TEXT("air")) && AllAir.IsValidIndex(Which)) { FollowAt = AllAir[Which].Pos; bFollowHave = true; }
+		// roads-engine: road, road1 ...: the company's road vehicles (in the snapshot's order), at their roof
+		if (FollowWhat.StartsWith(TEXT("road")) && Traffic && Which < Traffic->NumFleet()) { FollowAt = Traffic->FleetPos(Which) + FVector(0, 0, 2.0) - WbRail::Origin(); bFollowHave = true; }
 		if (bFollowHave && !bFollowing && Owner)
 		{
 			if (AWbCameraPawn* Cam = AWbCameraPawn::Get(Owner))

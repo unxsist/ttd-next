@@ -3,11 +3,18 @@
 // Presentation only, on the game clock in fixed steps like the life system (it pauses, runs fast and is
 // repeatable with the game): nothing here is game state. Each town has as many vehicles about as its size and
 // the decade give (in 1905 a motor car is a rare sight; horses and carts are the life system's), some on the move
-// and some parked at the kerb. A vehicle keeps left on the road net (FWbRoadNet), follows the one ahead at a safe
-// gap, waits to enter a junction another is crossing, and stops at a level crossing while a train is near.
+// and some parked at the kerb.
 //
-// Until the road vehicles' art exists (docs/art/asset-contract.md, "Road vehicles"), each kind is drawn as a plain
-// box of its true size and colour: a stand-in, never for a film.
+// roads-engine (quality pass): how they drive. Each vehicle plans a few lane steps ahead and drives them with weight:
+// it pulls away and brakes smoothly (an intelligent-driver law with a jerk limit), slows for the bends ahead by its own
+// lateral grip, follows the tail ahead along the lanes (never closer than 2 m, never into each other), and enters a
+// junction or a level crossing only when it is granted the box: no crossing movement inside, room beyond, first come
+// first served. Its front axle runs on the lane; the rear axle and a trailer are dragged behind it (the body cuts the
+// corner as a real one does) and the front wheels steer by the angle between the body and the lane. Cars park at the
+// kerb and pull out with their indicators. They give way to the company's vehicles. Only towns near the camera are
+// stepped and drawn; nothing teleports in view.
+//
+// A kind without its art is drawn as a plain box of its true size and colour: a stand-in, never for a film.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -25,7 +32,7 @@ struct FWbMapData;
 class WAYBILL_API FWbTraffic
 {
 public:
-	struct FStats { int32 Moving = 0, Parked = 0, Waiting = 0, Towns = 0; int32 Year = 0; double StepMs = 0.0, DrawMs = 0.0; };
+	struct FStats { int32 Moving = 0, Parked = 0, Waiting = 0, Towns = 0, Active = 0, Drawn = 0, Respawned = 0, Rerouted = 0; int32 Year = 0; double StepMs = 0.0, DrawMs = 0.0; };
 
 	void Init(AActor* InOwner);
 	/** The road network again (a new map, track laid over a road). The vehicles are placed anew. */
@@ -58,6 +65,7 @@ public:
 		double Rolled = 0.0;
 		float Steer = 0.0f;
 		FLinearColor Livery = FLinearColor(0.5f, 0.05f, 0.04f);
+		FLinearColor Livery2 = FLinearColor(0.78f, 0.74f, 0.62f);   // roads-engine: the second tone (the art's second paint slot)
 		int32 Company = 0;
 		bool bVisible = true;
 		FName Load, LoadLong;                         // what it carries (art 13's short and full loads), none when empty
@@ -69,6 +77,8 @@ public:
 	/** Every frame, before Update: the player's vehicles placed for the frame. */
 	void SetFleet(TArray<FFleetCar>&& InFleet) { Fleet = MoveTemp(InFleet); }
 	int32 NumFleet() const { return Fleet.Num(); }
+	/** roads-engine: where a company vehicle is (map metres), for a camera that follows it. */
+	FVector FleetPos(int32 Index) const { return Fleet.IsValidIndex(Index) ? Fleet[Index].Pos : FVector::ZeroVector; }
 	// <<< modes
 	const FStats& GetStats() const { return Stats; }
 
@@ -82,43 +92,88 @@ private:
 		double MaxSpeed = 13.0;       // metres a second
 		bool bBox = false;            // bus, lorry or van: the stand-in's cab is as long as its body
 		FLinearColor Colour = FLinearColor::Gray;
+		// roads-engine: how it drives. Pull-away and comfortable braking (m/s^2), the lateral grip it takes bends with
+		// (car 2.5, bus and rigid lorry 1.8, articulated 1.3: mechanics 14, 8.3), its steering lock.
+		double Accel = 1.5, Brake = 2.2, Grip = 2.5, MaxSteer = 0.6;
+		// Along the body from the front axle: how far the nose is ahead of it and the tail (or the trailer's tail) behind it.
+		double Nose = 1.0, Tail = 3.0;
 		// The art, once imported (its sidecar's numbers replace the ones above).
 		bool bArt = false;
-		double Ahead = 2.0, Behind = 2.0; // how far it reaches before and behind its middle (a trailer behind)
-		FName PaintSlot;                  // the slot tinted per vehicle (sidecar paint_slot)
-		TArray<FLinearColor> Palette;     // the colours its kind is painted in, in its years
+		double FrontY = -1.25, RearY = 1.25; // the axles along the asset's Y (+Y is the rear); the wheelbase between them
+		double RollZ = 0.6;                  // the body leans about this height
+		FName PaintSlot, PaintSlot2;         // the slots tinted per vehicle (sidecar paint_slots)
+		struct FPaint { int32 From = 0, To = 9999; float Weight = 1.0f; FLinearColor A, B; bool bTwo = false; };
+		TArray<FPaint> Palette;              // the colours its kind is painted in, by years (sidecar palette)
 		struct FWheel { FName Mesh; FVector At = FVector::ZeroVector; double Radius = 0.4; bool bSteer = false, bLeft = false; };
 		TArray<FWheel> Wheels;
 		TArray<FWheel> Cargo;             // modes (engine C): the load as parts of kind cargo (sidecar), shown when it carries something
 		double Wheelbase = 2.5;
-		// An articulated lorry's trailer: its asset, the tractor's hitch and the trailer's kingpin (asset metres).
+		// An articulated lorry's trailer: its asset, the tractor's hitch and the trailer's kingpin (asset metres), its
+		// rear axle group's middle along its own Y.
 		FName Trailer;
 		FVector Hitch = FVector::ZeroVector, Kingpin = FVector::ZeroVector;
+		double TrailerRearY = 4.0;
 		TArray<FWheel> TrailerWheels;
-		FName TrailerPaintSlot;
+		FName TrailerPaintSlot, TrailerPaintSlot2;
+		/** Its colour pair in a year, picked by a number of the vehicle's own. */
+		const FPaint* PaintFor(int32 InYear, uint8 Pick) const;
 	};
+	/** roads-engine: one lane step: a way through a tile, from the edge it enters by to the edge it leaves by. */
+	struct FStep { int32 Tile = INDEX_NONE; uint8 In = 0, Out = 0; float Len = 8.0f, Radius = 1e6f; };
+	enum class ECar : uint8 { Driving, Parked, ParkingIn, PullingOut };
 	struct FCar
 	{
 		int32 Kind = 0;
 		int32 Town = -1;
-		int32 Tile = INDEX_NONE;      // road tile index
-		int32 In = 0, Out = 0;        // the edges it entered by and leaves by
-		double S = 0.0;               // metres along the way through the tile
-		double Speed = 0.0;
+		ECar State = ECar::Driving;
+		// The step its front axle is on and the plan ahead ([0] now); the two steps it came by (its tail may be in them).
+		TArray<FStep, TInlineAllocator<8>> Path;
+		FStep Behind[2];
+		double S = 0.0;               // metres along Path[0]
+		double Speed = 0.0, Accel = 0.0;
 		uint32 Rng = 1;
-		bool bParked = false;
 		bool bWaiting = false;
-		float Waited = 0.0f;          // seconds held at a junction: after a while it goes on, carefully (no two junctions wait on each other)
+		// The box (junction or crossing) ahead: the tile it waits at, since when, and whether it may go in.
+		int32 BoxTile = INDEX_NONE;
+		double ArrivedAt = 0.0;
+		bool bGranted = false;
+		float Waited = 0.0f;          // seconds standing at a box's line
+		// Where it is: the front and rear axles on the ground, the trailer's rear axle; the body's origin and heading for
+		// this step and the last (drawn between them).
+		FVector2D Front = FVector2D::ZeroVector, Rear = FVector2D::ZeroVector, TRear = FVector2D::ZeroVector;
 		FVector2D Pos = FVector2D::ZeroVector, Dir = FVector2D(1, 0), WasPos = FVector2D::ZeroVector, WasDir = FVector2D(1, 0);
-		uint8 Paint = 0;              // index into its kind's palette
+		FVector2D TPos = FVector2D::ZeroVector, TDir = FVector2D(1, 0), WasTPos = FVector2D::ZeroVector, WasTDir = FVector2D(1, 0);
+		double Lat = 0.0, LatFrom = 0.0, LatTo = 0.0, LatLeft = 0.0, LatOver = 1.0;   // to the left of the lane (at the kerb), easing in or out over a distance
+		uint8 Paint = 0;              // picks its colours
 		double Rolled = 0.0, WasRolled = 0.0;   // metres run (its wheels turn by it)
-		float Steer = 0.0f;           // radians, the front wheels' turn
-		TArray<FVector2D> Trail;      // where it has been, every half metre, newest first (a trailer follows it)
+		float Steer = 0.0f, WasSteer = 0.0f;    // radians, the front wheels' turn (+ left)
+		float Pitch = 0.0f, Roll = 0.0f, WasPitch = 0.0f, WasRoll = 0.0f;   // the body's lean under braking and in bends
+		int8 Blink = 0;               // indicators: +1 left, -1 right
+		bool bBrakeLit = false;
+		float Park = 0.0f;            // seconds until it pulls out (parked) or looks for a kerb (driving)
+		int32 Kerb = INDEX_NONE;      // the kerb place it parks at or stands at (tile * 4 + side)
+		bool bActive = false;         // its town is near the camera: stepped and drawn
+		bool bCourt = false;          // a court's car (never moves)
+		bool bLimbo = false;          // waiting for a place out of sight to start from
+		uint8 Every = 1;              // stepped every n steps (far from the camera)
+		int64 SteppedAt = 0;          // the step it was last stepped at
+		float Desire = 1.0f;          // how fast it likes to go, against the road's speed
+		float Stood = 0.0f;           // seconds at rest outside a kerb
+		uint32 Uid = 0;               // its own number (instances keep their weathering by it)
+		TArray<TPair<int32, int32>, TInlineAllocator<8>> Slots;   // parked: its instances in the parked batches (batch, slot)
+		bool IsParked() const { return State == ECar::Parked; }
 	};
-	struct FTown { FVector2D Centre = FVector2D::ZeroVector; double Radius = 100.0; int32 Moving = 0, Parked = 0; TArray<int32> Tiles, Kerbs; };
+	// A town, or (bCountry) a kilometre square of country road outside every town: its through traffic.
+	struct FTown { FVector2D Centre = FVector2D::ZeroVector; double Radius = 100.0; int32 Moving = 0, Parked = 0; TArray<int32> Tiles, Kerbs; bool bActive = false, bCountry = false; };
+	/** A box's waiting and granted vehicles. */
+	struct FJunctionBox { TArray<int32, TInlineAllocator<8>> Waiting, Inside; };
+	/** A company vehicle as an obstacle for the town's traffic: its middle, heading, half length and width. */
+	struct FObstacle { FVector2D Pos, Dir; double Half = 3.0, Width = 2.4; int32 Tile = INDEX_NONE; };
 
 	void BuildKinds();
-	void FindTownTiles(FTown& Town) const;   // rail (chunks): the road tiles in a town's reach, and its kerbs
+	/** roads-engine: every road tile to the nearest town within its reach (one pass); the rest to country squares (new towns appended). */
+	void AssignTownTiles(int32 RealTowns);
+	int32 RealTowns = 0;
 	TArray<FVector2D> TownCentres;            // every town's middle: a road tile is the nearest town's (within its reach)
 	// The core's busy-ness of every map tile (vehicles an hour both ways), the map and year it is for, and the motor share.
 	TArray<uint16> BusyMap;
@@ -141,18 +196,44 @@ private:
 	const void* CourtsSeen = nullptr;
 	int32 CourtsYear = 0, CourtsLogged = 0;
 	double CourtsAt = 0.0;
-	bool Place(FCar& Car, bool bParked);
+	bool Place(FCar& Car, bool bAnywhere = false);
 	int32 ChooseOut(FCar& Car, int32 Tile, int32 In) const;
 	void Step(double Dt);
 	void Draw(double Alpha, const AWbTerrain* Terrain);
 	bool CrossingClosed(int32 Tile) const;
+	// roads-engine
+	FStep MakeStep(int32 Tile, int32 In, int32 Out) const;
+	void PlanAhead(FCar& Car, double Need);
+	void SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv) const;
+	void Settle(FCar& Car, double FromS, double ToS);   // the axles and trailer dragged along from FromS to ToS
+	void PoseBody(FCar& Car) const;
+	void StartAt(FCar& Car, int32 Tile, int32 In, int32 Out, double S);
+	bool IsBox(int32 Tile) const { const FWbRoadTile& T = Net.Tiles()[Tile]; return T.Degree() >= 3 || T.bCrossing; }
+	bool InView(const FVector2D& P, double Margin = 30.0) const;
+	void UpdateView();
+	void GrantBoxes();
+	double RoomBeyond(const FCar& Car, int32 BoxIndex) const;
+	TMap<int32, FJunctionBox> Boxes;
+	TArray<FObstacle> Obstacles;
+	TMap<int32, TArray<int32, TInlineAllocator<2>>> ObstaclesOn;   // road tile -> obstacles on it
+	TSet<int32> KerbsTaken;
+	TSet<int32> FreshTiles;
+	TArray<FVector4d> People;                                     // on foot near the camera: x, y, velocity
+	TMap<int32, TArray<int32, TInlineAllocator<2>>> PeopleOn;     // road tile -> people on it   // tiles a car was just started on (no two on one)
+	FVector CamMap = FVector::ZeroVector, CamFwd = FVector(0, 1, -1);
+	double CamTanHalf = 0.3, CamTanHalfV = 0.15, CamHeight = 300.0;
+	const AWbTerrain* TerrainNow = nullptr;
+	int64 StepIndex = 0;
+	bool bHaveCam = false;
+	double SinceView = 1e9;
+	double Now = 0.0;
 
 	AActor* Owner = nullptr;
 	FWbRoadNet Net;
 	TArray<FKind> Kinds;
 	TArray<FCar> Cars;
 	TArray<FTown> Towns;
-	TArray<TArray<int32>> OnTile;             // per road tile: the cars on it this step
+	TArray<TArray<int32, TInlineAllocator<4>>> OnTile;   // per road tile: the moving cars whose front axle is on it this step
 	TArray<FVector> TrainPoints;              // map metres: the trains' vehicles this step (crossings)
 	TArray<FVector2D> TrainHeads;             // per point: its heading on the ground
 	TArray<float> TrainSpeeds;
@@ -162,14 +243,32 @@ private:
 	int64 StepsDone = 0;
 	bool bBuilt = false;
 	// Drawing: stand-in boxes, two per vehicle (body and cab), one component for each kind's colour.
-	struct FDrawn { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; int32 Shown = 0; bool bStatic = false; };
+	struct FDrawn
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
+		TArray<FTransform> Xf; TArray<float> Custom; TArray<uint32> Ids, WasIds; int32 Shown = 0; bool bStatic = false;
+		// roads-engine: the parked batches are written per instance: free places, and what changes this frame.
+		TArray<int32> Free;
+		struct FPending { int32 Slot; FTransform Xf; float Custom[16]; bool bHide; };
+		TArray<FPending> Pending;
+		int32 Count = 0;   // instances the component holds (the moving batches keep spare hidden ones: never resized per frame)
+	};
 	// rail (the decades): parked cars (at the kerb and in the courts) stand still: their instances are written again only
 	// for a few frames after the set changes (new cars, a new court), not every frame with the moving ones.
 	int32 StaticDirtyFrames = 3;
 	TArray<FDrawn> Drawn;                     // per kind
 	// The art: a component per mesh and paint (a body's paint slot tinted), wheels per mesh.
-	TMap<FString, FDrawn> ArtDrawn;
-	FDrawn& ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour, bool bStatic = false);
+	TArray<FDrawn> Batches;                   // roads-engine: the art's batches (a component per mesh and paint), by index
+	TMap<FString, int32> BatchIndex;
+	void ShowParked(FCar& Car, const AWbTerrain* Terrain);
+	void HideParked(FCar& Car);
+	void FlushBatches();
+	uint32 NextUid = 1;
+	int32 ParkedChanged = 0;
+	// The company's vehicles: their axles dragged as the town's are (by vehicle id), so they turn the same way.
+	struct FFleetState { FVector2D Front, Rear, TRear, Lane; float Steer = 0.0f; double Seen = 0.0; };
+	TMap<uint32, FFleetState> FleetStates;
+	int32 ArtBatch(FName Mesh, FName PaintSlot, FName PaintSlot2, uint32 PaintKey, const FLinearColor& Colour, const FLinearColor& Colour2, bool bStatic = false);
 	TArray<FFleetCar> Fleet;                  // modes (engine C)
 	TArray<FFleetLamp> FleetLamps;
 	double LampClock = 0.0;

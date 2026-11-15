@@ -967,6 +967,34 @@ void AWbRailWorld::Tick(float DeltaTime)
 			RoadKitBand = Band;
 			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")),
 				bLocal ? &RoadsChanged : nullptr);
+			RoadSurface.MarkDirty(bLocal ? &RoadsChanged : nullptr);   // roads-engine
+		}
+		// roads-engine: the road surfaces as geometry near the camera (the kit then lays only its lamps and trees).
+		const bool bSurface = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
+		if (bSurface != RoadSurface.IsOn())
+		{
+			RoadSurface.SetOn(bSurface);
+			if (!bSurface) { RoadSurface.Reset(); }
+			FWbRoadKit::bModulesOff = bSurface;
+			RoadKitBand = -1;   // the kit laid again with or without its modules
+		}
+		if (bSurface && Land)
+		{
+			FVector SurfCam = FVector::ZeroVector;
+			if (const APlayerController* SurfPC = GetWorld()->GetFirstPlayerController(); SurfPC && SurfPC->PlayerCameraManager) { SurfCam = Wb::ToMap(SurfPC->PlayerCameraManager->GetCameraLocation()); }
+			const wb::Map& RoadsMap = Snap->map->map;
+			const FWbRoadNet& SurfNet = Traffic.GetNet();
+			RoadSurface.Update(this, SurfCam, Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); },
+				[&SurfNet, &RoadsMap](int32 SurfX0, int32 SurfY0, int32 SurfX1, int32 SurfY1, FWbRoadSurface::FInput& SurfIn)
+				{
+					// A town street: a building (a blocked tile) within two tiles.
+					const auto SurfInTown = [&RoadsMap](int32 TX, int32 TY)
+					{
+						for (int32 DY2 = -2; DY2 <= 2; ++DY2) { for (int32 DX2 = -2; DX2 <= 2; ++DX2) { if (RoadsMap.has_tile(TX + DX2, TY + DY2) && (RoadsMap.tile(TX + DX2, TY + DY2).flags & wb::kTileBlocked) != 0) { return true; } } }
+						return false;
+					};
+					if (!FWbRoadSurface::FromCore(RoadsMap, SurfX0, SurfY0, SurfX1, SurfY1, SurfInTown, SurfIn)) { FWbRoadSurface::FromNet(SurfNet, SurfX0, SurfY0, SurfX1, SurfY1, SurfInTown, SurfIn); }
+				});
 		}
 	}
 

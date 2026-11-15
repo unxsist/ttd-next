@@ -103,6 +103,7 @@ double FWbRoadNet::LaneOffset(const FWbRoadTile& T)
 int32 FWbRoadKit::LaidYear = 1905;
 bool FWbRoadKit::bLaidFromCore = true;
 bool FWbRoadKit::bLaidNarrow = true;
+bool FWbRoadKit::bModulesOff = false;
 
 double FWbRoadKit::Across(const FWbRoadTile& T, FName Family)
 {
@@ -112,6 +113,14 @@ double FWbRoadKit::Across(const FWbRoadTile& T, FName Family)
 	if (Family == Cobble) { return bLane ? 0.60 : 0.72; }   // a back lane of setts; a Victorian street, 5.8 m kerb to kerb with its flags
 	if (Family == Tarred) { return bLane ? 0.62 : 0.76; }
 	return bLane ? 0.66 : 0.80;                              // tarmac and cycle streets: 6.4 m and a grass strip each side
+}
+
+void FWbRoadNet::Cubic(const FWay& W, double T, FVector2D& P, FVector2D& D1, FVector2D& D2)
+{
+	const double U = 1.0 - T;
+	P = W.C[0] * (U * U * U) + W.C[1] * (3.0 * U * U * T) + W.C[2] * (3.0 * U * T * T) + W.C[3] * (T * T * T);
+	D1 = (W.C[1] - W.C[0]) * (3.0 * U * U) + (W.C[2] - W.C[1]) * (6.0 * U * T) + (W.C[3] - W.C[2]) * (3.0 * T * T);
+	D2 = (W.C[2] - W.C[1] * 2.0 + W.C[0]) * (6.0 * U) + (W.C[3] - W.C[2] * 2.0 + W.C[1]) * (6.0 * T);
 }
 
 const FWbRoadNet::FWay& FWbRoadNet::WayOf(int32 In, int32 Out, double Offset) const
@@ -124,23 +133,46 @@ const FWbRoadNet::FWay& FWbRoadNet::WayOf(int32 In, int32 Out, double Offset) co
 	const FVector2D DirOut = In == Out ? -DirIn : -Inward(Out);
 	const FVector2D P0 = EdgeMid(In) + Left(DirIn) * Offset;
 	const FVector2D P3 = EdgeMid(Out) + Left(DirOut) * Offset;
-	// A cubic from lane to lane: a straight is a line, a turn a near-circular sweep, a dead end a loop round its head.
+	// A cubic from lane to lane: a straight is a line, a turn a near-circular sweep (0.552 of the chord's legs is a
+	// quarter circle's), a dead end a loop round its head.
 	double K = 0.0;
 	if (In == Out) { K = 4.5; }
 	else if (FVector2D::DotProduct(DirIn, DirOut) > 0.5) { K = FVector2D::Distance(P0, P3) / 3.0; }
 	else { K = FVector2D::Distance(P0, P3) * 0.39; }
-	const FVector2D P1 = P0 + DirIn * K, P2 = P3 - DirOut * K;
 	FWay Way;
-	constexpr int32 Steps = 12;
+	Way.C[0] = P0; Way.C[1] = P0 + DirIn * K; Way.C[2] = P3 - DirOut * K; Way.C[3] = P3;
+	// roads-engine: 48 samples by the curve's parameter; the arc length between them, and the tightest radius.
+	constexpr int32 Steps = 48;
 	for (int32 I = 0; I <= Steps; ++I)
 	{
-		const double T = double(I) / Steps, U = 1.0 - T;
-		const FVector2D P = P0 * (U * U * U) + P1 * (3.0 * U * U * T) + P2 * (3.0 * U * T * T) + P3 * (T * T * T);
+		const double T = double(I) / Steps;
+		FVector2D P, D1, D2;
+		Cubic(Way, T, P, D1, D2);
 		Way.Along.Add(Way.Points.Num() == 0 ? 0.0 : Way.Along.Last() + FVector2D::Distance(Way.Points.Last(), P));
 		Way.Points.Add(P);
+		Way.Params.Add(T);
+		const double Speed = D1.Size();
+		if (Speed > 1e-6)
+		{
+			const double Curv = FMath::Abs(D1.X * D2.Y - D1.Y * D2.X) / (Speed * Speed * Speed);
+			if (Curv > 1e-6) { Way.MinRadius = FMath::Min(Way.MinRadius, 1.0 / Curv); }
+		}
 	}
 	Way.Length = Way.Along.Last();
 	return Ways.Add(Key, MoveTemp(Way));
+}
+
+double FWbRoadNet::ParamAt(const FWay& Way, double S) const
+{
+	const double C = FMath::Clamp(S, 0.0, Way.Length);
+	// The samples are near-even in length: start from the even guess and walk.
+	const int32 N = Way.Along.Num();
+	int32 I = FMath::Clamp(int32(C / FMath::Max(Way.Length, 1e-6) * (N - 1)), 1, N - 1);
+	while (I > 1 && Way.Along[I - 1] > C) { --I; }
+	while (I < N - 1 && Way.Along[I] < C) { ++I; }
+	const double Seg = FMath::Max(Way.Along[I] - Way.Along[I - 1], 1e-9);
+	const double F = FMath::Clamp((C - Way.Along[I - 1]) / Seg, 0.0, 1.0);
+	return FMath::Lerp(Way.Params[I - 1], Way.Params[I], F);
 }
 
 double FWbRoadNet::WayLength(const FWbRoadTile& T, int32 In, int32 Out) const
@@ -148,16 +180,62 @@ double FWbRoadNet::WayLength(const FWbRoadTile& T, int32 In, int32 Out) const
 	return WayOf(In, Out, LaneOffset(T)).Length;
 }
 
+double FWbRoadNet::WayMinRadius(const FWbRoadTile& T, int32 In, int32 Out) const
+{
+	return WayOf(In, Out, LaneOffset(T)).MinRadius;
+}
+
 void FWbRoadNet::WayPoint(const FWbRoadTile& T, int32 In, int32 Out, double S, FVector2D& OutPos, FVector2D& OutDir) const
 {
+	double K = 0.0;
+	WayPointK(T, In, Out, S, OutPos, OutDir, K);
+}
+
+void FWbRoadNet::WayPointK(const FWbRoadTile& T, int32 In, int32 Out, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurvature) const
+{
 	const FWay& Way = WayOf(In, Out, LaneOffset(T));
-	const double C = FMath::Clamp(S, 0.0, Way.Length);
-	int32 I = 1;
-	while (I < Way.Along.Num() - 1 && Way.Along[I] < C) { ++I; }
-	const double Seg = FMath::Max(Way.Along[I] - Way.Along[I - 1], 1e-6);
-	const double F = FMath::Clamp((C - Way.Along[I - 1]) / Seg, 0.0, 1.0);
-	OutPos = T.Centre() + FMath::Lerp(Way.Points[I - 1], Way.Points[I], F);
-	OutDir = (Way.Points[I] - Way.Points[I - 1]).GetSafeNormal();
+	FVector2D P, D1, D2;
+	Cubic(Way, ParamAt(Way, S), P, D1, D2);
+	OutPos = T.Centre() + P;
+	const double Speed = D1.Size();
+	OutDir = Speed > 1e-9 ? D1 / Speed : (Way.C[3] - Way.C[0]).GetSafeNormal();
+	OutCurvature = Speed > 1e-6 ? (D1.X * D2.Y - D1.Y * D2.X) / (Speed * Speed * Speed) : 0.0;
+}
+
+bool FWbRoadNet::WaysConflict(const FWbRoadTile& T, int32 InA, int32 OutA, int32 InB, int32 OutB) const
+{
+	if (InA == InB) { return false; }    // the same lane in: the one behind follows
+	if (OutA == OutB) { return true; }   // into the same lane
+	const double Offset = LaneOffset(T);
+	const uint32 Key = uint32(InA) | (uint32(OutA) << 2) | (uint32(InB) << 4) | (uint32(OutB) << 6) | (uint32(FMath::RoundToInt32(Offset * 100.0)) << 8);
+	if (const bool* Known = Conflicts.Find(Key)) { return *Known; }
+	// The lane lines cross, or come closer than a metre (two bodies would touch): the polylines tested segment by segment.
+	const FWay& A = WayOf(InA, OutA, Offset);
+	const FWay& B = WayOf(InB, OutB, Offset);
+	const auto PointSeg = [](const FVector2D& P, const FVector2D& S0, const FVector2D& S1)
+	{
+		const FVector2D D = S1 - S0;
+		const double L2 = D.SizeSquared();
+		const double T = L2 > 1e-12 ? FMath::Clamp(FVector2D::DotProduct(P - S0, D) / L2, 0.0, 1.0) : 0.0;
+		return FVector2D::Distance(P, S0 + D * T);
+	};
+	const auto Cross = [](const FVector2D& U, const FVector2D& V) { return U.X * V.Y - U.Y * V.X; };
+	bool bCross = false;
+	for (int32 I = 1; I < A.Points.Num() && !bCross; ++I)
+	{
+		const FVector2D& A0 = A.Points[I - 1];
+		const FVector2D& A1 = A.Points[I];
+		for (int32 J = 1; J < B.Points.Num() && !bCross; ++J)
+		{
+			const FVector2D& B0 = B.Points[J - 1];
+			const FVector2D& B1 = B.Points[J];
+			const double D1 = Cross(A1 - A0, B0 - A0), D2 = Cross(A1 - A0, B1 - A0), D3 = Cross(B1 - B0, A0 - B0), D4 = Cross(B1 - B0, A1 - B0);
+			if (((D1 > 0) != (D2 > 0)) && ((D3 > 0) != (D4 > 0))) { bCross = true; break; }
+			const double Near = FMath::Min(FMath::Min(PointSeg(A0, B0, B1), PointSeg(A1, B0, B1)), FMath::Min(PointSeg(B0, A0, A1), PointSeg(B1, A0, A1)));
+			if (Near < 1.0) { bCross = true; }
+		}
+	}
+	return Conflicts.Add(Key, bCross);
 }
 
 // ---- The road kit -------------------------------------------------------------------------------------------
@@ -242,7 +320,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 	// What the era asks of every tile (the years its surfaces change at, its lamp, who decides the surfaces, the
 	// narrowing): when that changed since the last build, every tile is looked at again whatever the caller knows.
 	const uint32 Era = HashCombineFast(GetTypeHash(LampId), (Year < 1925 ? 1u : 0u) | (Year < 1950 ? 2u : 0u) | (Year >= 1990 ? 4u : 0u) | (Year >= 2030 ? 8u : 0u)
-		| (bLaidFromCore ? 16u : 0u) | (bLaidNarrow ? 32u : 0u) | (Net.IsFromCore() ? 64u : 0u));
+		| (bLaidFromCore ? 16u : 0u) | (bLaidNarrow ? 32u : 0u) | (Net.IsFromCore() ? 64u : 0u) | (bModulesOff ? 128u : 0u));
 	const bool bFirst = LaidTiles.Num() == 0;
 	const bool bLocal = Near && !bFirst && Era == EraKey;
 	EraKey = Era;
@@ -314,6 +392,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		uint32 Stamp = HashCombineFast(GetTypeHash(Kind), GetTypeHash(Surface));
 		Stamp = HashCombineFast(Stamp, (uint32(T.Edges) << 8) | (uint32(Turns) << 4) | uint32(T.Class));
 		Stamp = HashCombineFast(Stamp, HashCombineFast(GetTypeHash(LampId), uint32(FMath::RoundToInt32(Z * 100.0)) ^ (uint32(FMath::RoundToInt32(Width * 1000.0)) << 20)));
+		Stamp = HashCombineFast(Stamp, bModulesOff ? 0x5EEDu : 0u);
 		Stamp = Stamp == 0 ? 1u : Stamp;   // 0 is a tile not laid yet
 		FLaidTile& Tile = LaidTiles.FindOrAdd(Key);
 		if (Tile.Stamp == Stamp) { return; }
@@ -336,7 +415,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 			// across, the tile's own ground (a verge, a front strip) showing either side. Junctions, curves and ends keep the kit's width.
 			FTransform Xf = Frame.ToUE();
 			if (Width < 0.999) { Xf.SetScale3D(Xf.GetScale3D() * FVector(Width, 1.0, 1.0)); Tile.bNarrowed = true; }
-			Add(Tile.Modules, Id, Xf, WbWeather::ForPlaced(*Info, FVector(C.X, C.Y, Z)));
+			if (!bModulesOff) { Add(Tile.Modules, Id, Xf, WbWeather::ForPlaced(*Info, FVector(C.X, C.Y, Z))); }
 			// rail (the decades): street trees on the kit's tree spots (shared streets, boulevards): a young lime or birch.
 			const TArray<TSharedPtr<FJsonValue>>* TreeSpots = nullptr;
 			if (!T.bDeck && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("trees"), TreeSpots))

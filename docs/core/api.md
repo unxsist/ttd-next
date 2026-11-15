@@ -2410,7 +2410,7 @@ Not good enough yet, said plainly:
 | Call | Gives |
 |---|---|
 | `present::ObjectChunks oc; oc.update(snap->map->map)` | the map's objects by tile chunk (32 x 32 tiles): `oc.in_chunk(cx, cy)` the object ids standing in it, `oc.revision(cx, cy)` a number that changes whenever an object in it appears, goes or moves. Keep one `ObjectChunks` and call `update` with each new map snapshot: it re-reads only the object pool's slot chunks that changed (they are shared between snapshots), so it costs what changed, not the map |
-| `present::summarize_chunk(map, cx, cy, summary, &oc)` | a chunk from afar: lowest, highest and mean level; the commonest ground; water, forest, field, built-up, road and track per mille; mean forest density; objects in it |
+| `present::summarize_chunk(map, cx, cy, summary, &oc)` | a chunk from afar: lowest, highest and mean level; the commonest ground; water, forest, field, built-up, road and track per mille; forest tiles, the commonest tree (`forest_type`) and mean forest density; objects in it |
 | `present::town_footprints(*snap->map, out)` | per town: the rectangle of its buildings, centre, people, buildings by height class, the tallest, the level: for impostors |
 | `Map::chunk_version(cx, cy)`, `Map::chunk_unchanged(older, cx, cy)` | tile chunks, as before: which changed |
 

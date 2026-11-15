@@ -82,6 +82,7 @@ void summarize_chunk(const Map& map, i32 cx, i32 cy, ChunkSummary& out, const Ob
     const i32 x1 = min_of(map.width(), x0 + kMapChunk), y1 = min_of(map.height(), y0 + kMapChunk);
     if (x0 >= x1 || y0 >= y1) return;
     u32 counts[static_cast<int>(Ground::Count)] = {};
+    u32 kinds[256] = {};
     u32 water = 0, forest = 0, field = 0, built = 0, road = 0, track = 0, density = 0, tiles = 0;
     i32 lo = 1 << 30, hi = -(1 << 30);
     i64 sum = 0, corners = 0;
@@ -103,6 +104,7 @@ void summarize_chunk(const Map& map, i32 cx, i32 cy, ChunkSummary& out, const Ob
             if (g == Ground::ForestFloor || t.forest_density > 0) {
                 ++forest;
                 density += t.forest_density;
+                ++kinds[t.forest_type];
             }
             if (g >= Ground::FieldCereal && g <= Ground::FieldPloughed) ++field;
             if ((t.flags & kTileBlocked) != 0) ++built;
@@ -124,6 +126,9 @@ void summarize_chunk(const Map& map, i32 cx, i32 cy, ChunkSummary& out, const Ob
     out.road = pm(road);
     out.track = pm(track);
     out.forest_density = static_cast<u16>(forest > 0 ? density / forest : 0);
+    out.forest_tiles = static_cast<u16>(forest);
+    for (int k = 1; k < 256; ++k)
+        if (kinds[k] > kinds[out.forest_type] || (out.forest_type == 0 && kinds[k] > 0)) out.forest_type = static_cast<u8>(k);
     out.objects = objects != nullptr && cx < objects->chunks_x() && cy < objects->chunks_y() ? static_cast<u32>(objects->in_chunk(cx, cy).size()) : 0;
 }
 

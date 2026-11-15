@@ -370,6 +370,7 @@ WB_TEST(object_chunks_follow_changes_and_summaries_add_up) {
     present::ChunkSummary sum;
     present::summarize_chunk(after, 3, 3, sum, &oc);
     WB_EXPECT(sum.highest >= sum.lowest && sum.objects == oc.in_chunk(3, 3).size());
+    WB_EXPECT(sum.forest_tiles == 0 || sum.forest_type != 0 || sum.forest_density == 0);
     Sim sim(wbt::game_content());
     WB_EXPECT(sim.load_map(text, &err));
     std::vector<present::TownFootprint> towns;

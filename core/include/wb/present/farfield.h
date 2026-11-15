@@ -49,6 +49,8 @@ struct ChunkSummary {
     u8 cover = 0;                // the commonest Ground of its tiles
     u16 water = 0, forest = 0, field = 0, built = 0, road = 0, track = 0; // per mille of its tiles
     u16 forest_density = 0;      // mean Tile::forest_density over its forest tiles (0..255)
+    u8 forest_type = 0;          // the commonest Tile::forest_type among them (object type index + 1; 0 none)
+    u16 forest_tiles = 0;        // how many of its tiles carry forest
     u32 objects = 0;             // objects standing in it (from an ObjectChunks, when given)
 };
 void summarize_chunk(const Map& map, i32 cx, i32 cy, ChunkSummary& out, const ObjectChunks* objects = nullptr);

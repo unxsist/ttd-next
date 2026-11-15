@@ -413,6 +413,46 @@ int stress(int argc, char** argv) {
         std::printf("motorways: %u tiles of centre line, %zu links, %zu plans; %u vehicles on one now, %u with one on their way\n", mw_tiles, w.map.road_links.size(),
                     w.motorway_plans.size(), on_mw, mw_ever);
     }
+    { // where the queues are: the chunks with the most queued vehicles, with what their fronts stand on
+        std::vector<std::pair<u32, u32>> at; // (chunk, slot)
+        for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+            if (w.road_vehicles.alive_at(i) && w.road_vehicles.at(i).state == RoadState::Queued && !w.road_vehicles.at(i).path.empty()) {
+                const RoadVehicle& v = w.road_vehicles.at(i);
+                const u32 ti = v.path[v.head_idx].tile;
+                at.push_back({static_cast<u32>((w.map.tile_y(ti) >> 4) * 4096 + (w.map.tile_x(ti) >> 4)), i});
+            }
+        std::sort(at.begin(), at.end());
+        std::vector<std::pair<u32, u32>> counts; // (count, chunk)
+        for (std::size_t i = 0; i < at.size();) {
+            std::size_t j = i;
+            while (j < at.size() && at[j].first == at[i].first) ++j;
+            counts.push_back({static_cast<u32>(j - i), at[i].first});
+            i = j;
+        }
+        std::sort(counts.rbegin(), counts.rend());
+        u32 still[4] = {0, 0, 0, 0}; // not moved: under 30 s, 30 s to 2 min, 2 to 5 min, longer
+        for (const auto& a : at) {
+            const u32 st = w.road_vehicles.at(a.second).still;
+            ++still[st < 900 ? 0 : st < 3600 ? 1 : st < 9000 ? 2 : 3];
+        }
+        std::printf("queued: %zu in %zu places of 16 tiles; still under 30 s %u, to 2 min %u, to 5 min %u, longer %u; the most:\n", at.size(), counts.size(), still[0], still[1],
+                    still[2], still[3]);
+        for (std::size_t k = 0; k < counts.size() && k < 8; ++k) {
+            const u32 c = counts[k].second;
+            std::printf("  %u at tiles %u..%u, %u..%u:", counts[k].first, (c % 4096) * 16, (c % 4096) * 16 + 15, (c / 4096) * 16, (c / 4096) * 16 + 15);
+            int shown = 0;
+            for (const auto& a : at) {
+                if (a.first != c || shown >= 4) continue;
+                const RoadVehicle& v = w.road_vehicles.at(a.second);
+                const RoadStep& h = v.path[v.head_idx];
+                const u16 r = w.map.tile_at(h.tile).road;
+                std::printf(" [%d,%d move %d in %d out %d class %d arms %x%s]", w.map.tile_x(h.tile), w.map.tile_y(h.tile), h.move, h.entry, h.exit, road_class(r), r & 15,
+                            h.bridge != 0 ? (h.move == kMoveLink ? " link" : " bridge") : "");
+                ++shown;
+            }
+            std::printf("\n");
+        }
+    }
     std::printf("map chunk writes: %.1f a tick\n", static_cast<double>(w.map.write_version() - writes0) / max_of(ticks, 1));
     std::printf("searches in all: %llu (states %llu, failed %llu), networks made %llu\n", static_cast<unsigned long long>(w.road_cache.searches),
                 static_cast<unsigned long long>(w.road_cache.states), static_cast<unsigned long long>(w.road_cache.failed), static_cast<unsigned long long>(w.road_cache.nets_built));

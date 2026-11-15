@@ -2849,6 +2849,9 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
 - `cmd::remove_road_bridge(hx, hy)` (70) takes one away whole from either end, a fifth back. It is refused
   while a vehicle's way runs over it.
 - `road_bridge_from(map, hx, hy, heading)` gives the bridge leaving a node.
+- `road_node_goes_on(map, hx, hy)` is true where a road bridge or a slip link starts or ends at a node.
+  An arm out to that node has no road tile behind it, so any tidy-up of arms "into nothing" must keep
+  it (the region's town streets once cut the slip roads off their links).
 - Vehicles cross them as one move: their steps have `RoadStep::bridge` set, and `road_lane_at` gives the
   deck's height.
 - **For the engine:** `RoadGeometry::bridges` (`RoadBridgeView`: ends, heading, pieces, top, kind, its
@@ -2935,6 +2938,11 @@ Vehicles still hand `RoadVehicleView` to:
 
 Speeds on arcs are v = sqrt(a R_lane): car 2.5, bus and rigid lorry 1.8, articulated lorry
 1.3 m/s^2. Following, the box rule, turning round, stops: mechanics 14 8.3.
+
+Long routes are led by a coarse guide over tile chunks (mechanics 14 8.8). It lives in
+`World::road_cache` (`guide_*`), is derived and is never saved. `wb_road_scene --links` lists the
+slip links and whether each can be driven onto and off. `--stress` reports motorway traffic, where
+the queues are, and how often the map is written each tick.
 
 ### 24.8 Saving
 

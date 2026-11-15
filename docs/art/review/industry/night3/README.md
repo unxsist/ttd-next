@@ -32,6 +32,18 @@ it, turned to face it), then the early side and the modern side closer.
 ![Iron and steel to goods](chain_steel.jpg)
 ![Oil and fuel](chain_oil.jpg)
 
+## The original industries, modernised
+
+The four industries of 1905 had no later asset, so a 1980 county showed Edwardian pits. Each now has a successor
+(core 3 picks it by year): `industry_colliery_1960_a` (a steel tower headgear with two sheave rotors, clad heapstead
+and washery, brick winder and fan houses, pithead baths, a rapid-loading bunker over the siding),
+`industry_power_station_1960_a` (brick boiler house and turbine hall with tall glazing, a 70 m concrete stack, a
+precipitator, coal galleries, a transformer compound; the cooling towers are their own asset), `industry_farm_1970_a`
+(a steel portal barn of straw bales, galvanised grain bins and a dryer, a tractor and trailer) and
+`industry_flour_mill_1960_a` (concrete silos with a head house, a concrete-frame mill block, intake and loading docks).
+
+![Colliery and power station from 1960, farm from 1970, flour mill from 1960](modern_originals.jpg)
+
 ## The road station parts
 
 Core 1's four kinds (`docs/core/api.md` 20.1), five eras each (1910, 1930, 1965, 1995, 2045; depots 1905 to 2045):

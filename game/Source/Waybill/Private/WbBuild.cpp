@@ -1195,7 +1195,23 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	switch (State.Tool)
 	{
 	case EWbBuildTool::Track: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build") : TEXT("Cannot be built like this")) : TEXT("Drag to where the track should go")) : TEXT("Press where the track starts and drag"); break;
-	case EWbBuildTool::Remove: State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to take up the track") : TEXT("Drag along the track to take up")) : TEXT("Press on the track and drag along it"); break;
+	case EWbBuildTool::Remove:
+	{
+		// Engine A (night 3): what a click takes away, by the command in hand; else the track's or the road's drag.
+		const wb::CmdType Taking = Plan.IsValid() ? Plan->Command.type : wb::CmdType::Nop;
+		const TCHAR* What = Taking == wb::CmdType::RemoveDepot ? TEXT("the depot") : Taking == wb::CmdType::RemoveShipyard ? TEXT("the shipyard")
+			: Taking == wb::CmdType::RemoveRoadStop ? TEXT("the stop") : Taking == wb::CmdType::RemoveQuay ? TEXT("the quay") : Taking == wb::CmdType::RemoveLock ? TEXT("the lock")
+			: Taking == wb::CmdType::RemoveCanal ? TEXT("the canal") : Taking == wb::CmdType::RemoveAirport ? TEXT("the airport") : Taking == wb::CmdType::RemoveStation ? TEXT("the platform")
+			: Taking == wb::CmdType::RemoveRoad ? TEXT("the road") : nullptr;
+		if (What)
+		{
+			FString Named(What);
+			Named[0] = FChar::ToUpper(Named[0]);
+			State.Hint = State.bOk ? FString::Printf(TEXT("%s to take away %s"), State.bDragging ? TEXT("Release") : TEXT("Click"), What) : Named + TEXT(" cannot be taken away");
+		}
+		else { State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to take up the track") : TEXT("Drag along the track to take up")) : TEXT("Press on track or a road and drag along it, or click what to take away"); }
+		break;
+	}
 	case EWbBuildTool::Platform: State.Hint = State.bOk ? (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length")) : TEXT("A platform needs straight level track"); break;
 	case EWbBuildTool::Depot: State.Hint = State.bOk ? TEXT("Click to build the depot") : TEXT("The depot cannot stand here"); break;
 	case EWbBuildTool::Upgrade: State.Hint = State.bDragging ? (State.bOk ? (State.UpgradeKind == wb::kRailPlain ? TEXT("Release to take the track back to plain") : TEXT("Release to convert the track")) : TEXT("Cannot be converted like this"))

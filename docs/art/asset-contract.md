@@ -819,6 +819,18 @@ road transport as a business is M3). Many are on screen at once, seen from the g
   included; textures at most 1024 px for a car, 2048 for a bus or tram, one texture set. Nanite is
   on, so bevels and panel lines in geometry, no interior. Weathering masks as rolling stock
   (`part_kind="body"`), a suggested `age` in the sidecar.
+- **Movement numbers, colour, loads and signs (art-road, quality pass, 2026-11-15; `art/blender/motor/rv_numbers.py`).**
+  Every road vehicle's sidecar also has: `axles` [{`y`, `radius`, `track`, `steer`, `dual`}] front to back, `rear_axle_y`
+  (the middle of the rear group: the bicycle model's rear pivot; trailers too), `overhang_front`, `overhang_rear`,
+  `max_steer_deg`, `turn_radius_m` (the outer front wheel at full lock), `roll_z`; a trailer `kingpin` (= its `hitch`) and
+  `trailer_max_angle_deg`; a tram's or bendy bus's leading car `joint` and `joint_max_deg`. `paint_slots` (one or two:
+  `m_<kind>_paint`, then `m_<kind>_paint2` for the second tone: wings, relief bands, window surrounds, chassis) and
+  `palette` [{`from`, `to`, `weight`, `pair`: [[r, g, b], [r, g, b]]}] in sRGB 0-255 inside `#161616`..`#EBEBEB`:
+  `pair[k]` tints `paint_slots[k]`. Loads: a vehicle may have several parts of kind `cargo`, each with `cargo`: [cargo ids]
+  (a tipper's `_load_coal` and `_load_ore`); show the one that holds what it carries, a part without the list for any load.
+  Signs: parts of kind `livery` (`<id>_sign_<name>`, same origin as the body, untextured slots none: a GPT-image panel on
+  a plate 4 mm off the body) with `group` (`side`, `door`, `band`), `weight`, `optional`: at most one per group per
+  vehicle, untinted; company vehicles skip `side` and `door`.
 - **What each era needs first** (the smallest set that makes a street read as its decade):
   1905: an open tourer, a steam waggon, an open-top motor bus, an open-top electric tram.
   1935: two saloons, a delivery van, a flatbed lorry, a single-deck and a double-deck bus, an enclosed tram.

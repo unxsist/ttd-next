@@ -2607,3 +2607,85 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 - The 4 km maps' industries stand away from the water: the pilot finds no ship line there.
 - A road bridge built at +1 m over a river closes it to boats (canal boats need 2 m): core 1's
   decks have no ramps yet.
+
+## 23. The region generator, land covers and hedges (quality pass, `world`)
+
+Spec first; code follows on `pass5/world` and is merged into main in small steps. Status per item in brackets.
+
+### 23.1 Generating a region in the game [spec]
+
+```cpp
+#include "wb/region.h"
+struct RegionParams {
+    u64 seed = 3;
+    i32 size = 4096;     // tiles per side: 1024, 2048 or 4096 (8, 16, 32 km)
+    i32 year = 1935;     // start year, 1850..2050: towns, roads, motorways, crops and fields are of that year
+};
+struct RegionProgress {             // read from any thread while generate_region runs
+    std::atomic<u32> permille{0};   // 0..1000
+    std::atomic<u32> stage{0};      // index into region_stage_name()
+    std::atomic<bool> cancel{false};// set by the caller; checked between stages and inside the long ones
+};
+const char* region_stage_name(u32 stage); // "The land", "Rivers", "Towns", "Roads", "Farms and fields", "Woods", "Industries", "Finishing"
+// A new game on a generated region: the same World for the same params on every machine.
+// Pure: no globals, safe on a worker thread (one call per thread). Returns false when cancelled
+// (out is then unusable) or when the land could not be made valid (err says why).
+bool generate_region(const RegionParams& p, ContentPtr content, World& out, RegionProgress* progress, std::string* err);
+```
+
+Budget (agreed with `perf-cpu`): under 8 s on the build PC at 32 km, peak memory under 1 GB, its save under 40 MB,
+map objects (other than trees in tile forest) under 150,000. `tools/mapgen/region` stays as the command line
+wrapper (previews, --play).
+
+### 23.2 New land covers (`Ground`, appended; nothing renumbers) [spec]
+
+| Value | Kind | Where the generator puts it | Drawn until it has its own look (colour) |
+|---|---|---|---|
+| 16 | `Heath` | high, poor, sandy or acid ground: heather and bracken | Meadow |
+| 17 | `Marsh` | wet ground by rivers, in hollows and behind the coast: reeds, rushes, wet grass | wet Meadow |
+| 18 | `SaltMarsh` | estuaries and sheltered coast between the tides' reach and the fields | Sand with grass |
+| 19 | `Shingle` | beaches under cliffs, spits | Gravel |
+| 20 | `Scrub` | rough grazing, gorse and bramble on steep and abandoned ground | Meadow |
+| 21 | `Orchard` | round villages and farms in the vale (fruit trees in rows: tile cover, not objects) | Pasture |
+| 22 | `Allotment` | town edges, by the railway land and the river | Garden |
+| 23 | `Park` | town parks, greens, the grounds of big houses | Grass |
+| 24 | `FieldMaize` | arable from 1975 | FieldCereal |
+| 25 | `FieldFlax` | arable, rare, every era | FieldCereal |
+| 26 | `FieldBulbs` | sandy ground near the coast, rare, from 1900 | FieldRoots |
+| 27 | `FieldPotato` | arable (split out of FieldRoots, which stays beet and turnips) | FieldRoots |
+
+Fields (`FieldCereal` .. `FieldPloughed` and 24..27) keep `ground_var`'s field layout (rows, stage, tone). The
+generator sets the **stage** per farm, not per field: a farm's fields share their harvest week and the next farm
+is a little earlier or later. Helper: `bool ground_is_field(u8 g)`.
+
+### 23.3 Hedges, hedgerows and walls as tile bits (`Tile::hedge`) [spec]
+
+Field boundaries are no longer map objects (690,000 hedge objects on the 32 km region). Each tile holds its
+**south** and **west** edges and one **diagonal**; the north and east edges belong to the neighbours.
+
+```
+Tile::hedge (u8): bits 0-1 the south edge's kind, bits 2-3 the west edge's kind,
+                  bits 4-5 the diagonal's kind, bit 6 the diagonal's direction
+                  (0: south-west corner to north-east corner, 1: north-west corner to south-east corner), bit 7 spare.
+kinds (HedgeKind): 0 none, 1 hedge (trimmed, about 1.5 m), 2 hedgerow (overgrown, 2.5-4 m, a standard tree
+                   in it every few tiles), 3 dry-stone wall (uplands).
+```
+
+```cpp
+enum HedgeKind : u8 { kHedgeNone = 0, kHedgeTrimmed = 1, kHedgeRow = 2, kHedgeWall = 3 };
+u8 hedge_on_edge(const Map& m, i32 x, i32 y, Edge e);   // the kind on any edge of tile (x, y) (N and E read the neighbour)
+u8 hedge_diagonal(const Tile& t, bool* nw_se);           // the diagonal's kind and direction
+```
+
+Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place), so the engine and
+the core agree without storing them. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
+field). Building over a hedge (track, road, a station, a house) clears that tile's bits; the land tool and
+demolition leave them. Saved in the snapshot (version 9) and in text maps.
+
+### 23.4 What the region is (for the screen and for the other generators) [spec]
+
+- Roads are laid with `roads-core`'s model (section 21, roads in eight directions): lanes between villages and
+  farms, streets in the towns, main roads between towns, arterials into cities from 1920, motorways between the
+  cities from 1960 (start years before 1960 have none; a running game grows them as `roads-core` provides).
+- Towns are drawn from plans of their own (an old core with a market place and a high street, radial roads,
+  districts by era, parks, a river front or harbour), with `plan_road` tiles to grow along.

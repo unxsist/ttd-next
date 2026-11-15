@@ -933,6 +933,12 @@ struct Pilot {
     i64 dec_air_income = 0;
     i32 air_retry_year = 0;
     std::vector<u32> ships_to_sell; // old ships sent to their yard, sold once they are in
+    struct RoadFreight {
+        u32 from = kNoId, to = kNoId; // industry ids
+        i32 cargo = -1;
+        std::string name;
+    };
+    std::vector<RoadFreight> road_freight_wanted; // freight the railway could not reach, for core 1's road company
     i32 site_min_d = 0;         // a guideway's stations: how far from the town's centre at least (it grows with failed attempts)
     bool site_central = false;  // ... and whether a station may buy the houses under its plaza (and the far one go without a depot)
     std::vector<Project> projects;
@@ -1991,7 +1997,12 @@ struct Pilot {
                 SAY("  %s: could not build %s - %s (%s)\n", date().c_str(), projects[next_project].a.name.c_str(), projects[next_project].b.name.c_str(),
                     log.empty() ? "?" : log.back().c_str());
                 failed_project = true;
-                // Freight the railway cannot reach goes by road instead, when the road is in the game.
+                // Freight the railway cannot reach goes by road instead: core 1's road company builds it.
+                const Project& fp = projects[next_project];
+                if (g_until > 0 && g_roads && fp.kind != Kind::Passengers && fp.rail != kRailMaglev && fp.a.industry != kNoId && fp.b.industry != kNoId &&
+                    max_of(abs_of(fp.a.cx - fp.b.cx), abs_of(fp.a.cy - fp.b.cy)) <= 80) // (road is for short hops: over 200 tiles lorries earned 800 a year)
+                    road_freight_wanted.push_back(RoadFreight{fp.a.industry, fp.b.industry, content->find_cargo(kKindName[static_cast<int>(fp.kind)]), fp.a.name + " - " + fp.b.name});
+                // (without core 1's road company: the autopilot's own road lines)
                 if (g_until > 0 && !g_roads && projects[next_project].kind != Kind::Passengers && projects[next_project].rail != kRailMaglev) {
                     road_projects.insert(road_projects.begin() + static_cast<std::ptrdiff_t>(next_road), RoadProject{projects[next_project].kind, projects[next_project].a, projects[next_project].b});
                     SAY("  %s: %s - %s goes by road instead\n", date().c_str(), projects[next_project].a.name.c_str(), projects[next_project].b.name.c_str());
@@ -2181,6 +2192,54 @@ void demand_report(const World& w) {
 }
 
 // One game. max_trains 1 plays the twin that never buys a second train.
+// A lorry line for one pair (the railway found no way): core 1's road company's own steps for its lorry
+// lines (core/tools/road_pilot.h), a bay by each yard (a road laid to the nearest one first where none
+// passes), the bays joined by main road, a depot, two lorries. False when a step is refused.
+bool road_freight_line(World& w, road_pilot::RoadPilot& rp, u32 from_id, u32 to_id, i32 cargo) {
+    const Industry* ends[2] = {w.industries.get(from_id), w.industries.get(to_id)};
+    if (ends[0] == nullptr || ends[1] == nullptr || cargo < 0 || road_pilot::RoadPilot::best_vehicle(w, cargo) < 0) return false;
+    road_pilot::RLine l;
+    l.freight = true;
+    l.name = ends[0]->name + " to " + ends[1]->name + " lorries";
+    u32 st[2] = {kNoId, kNoId};
+    u32 fronts[2] = {0, 0};
+    for (int k = 0; k < 2; ++k) {
+        const IndustryType& it = w.content->industries[ends[k]->type];
+        i32 bx = 0, by = 0;
+        int rot = 0;
+        if (!road_pilot::RoadPilot::off_road(w, ends[k]->x + it.fp_w / 2, ends[k]->y + it.fp_h / 2, it.fp_w + 4, kPartLorryBay, bx, by, rot)) {
+            const i32 cx = ends[k]->x + it.fp_w / 2, cy = ends[k]->y - 2;
+            if (!w.map.has_tile(cx, cy - 1)) return false;
+            i64 best = -1;
+            u32 to = 0;
+            for (i32 y = cy - 40; y <= cy + 40; ++y)
+                for (i32 x = cx - 40; x <= cx + 40; ++x)
+                    if (w.map.has_tile(x, y) && w.map.tile(x, y).road != 0 && w.map.tile(x, y).track == 0 && (abs_of(x - cx) + abs_of(y - cy) < best || best < 0)) {
+                        best = abs_of(x - cx) + abs_of(y - cy);
+                        to = w.map.tile_index(x, y);
+                    }
+            if (best < 0) return false;
+            tool::RoadDragOptions o;
+            o.route = true;
+            const Command road = tool::drag_road(w.map, cx, cy - 1, w.map.tile_x(to), w.map.tile_y(to), o);
+            const Plan p = w.plan(road);
+            if (!p.ok() || p.cost > 30000 || !rp.build(w, road, &l.built, nullptr, "lorry road")) return false;
+            if (!road_pilot::RoadPilot::off_road(w, cx, cy, 3, kPartLorryBay, bx, by, rot)) return false;
+        }
+        if (!rp.build(w, cmd::build_road_stop(bx, by, kPartLorryBay, rot, -2), &l.built, &st[k], "lorry bay")) return false;
+        fronts[k] = w.map.tile_index(bx + kEdgeDx[rot], by + kEdgeDy[rot]);
+    }
+    if (!rp.connect(w, fronts[0], fronts[1], 60000, l.built)) return false;
+    l.st_a = st[0];
+    l.st_b = st[1];
+    const Station* sa = w.stations.get(st[0]);
+    i32 dx = 0, dy = 0;
+    int rot = 0;
+    if (sa == nullptr || !road_pilot::RoadPilot::off_road(w, sa->parts[0].x0, sa->parts[0].y0, 8, 0, dx, dy, rot) || !rp.build(w, cmd::build_road_depot(dx, dy, rot), &l.built, &l.depot, "road depot"))
+        return false;
+    return rp.open_line(w, l, cargo, 2);
+}
+
 Outcome run_game(const std::string& content_dir, const std::string& map_path, const std::string& tier, int years, bool check, u32 max_trains,
                  const std::vector<std::pair<std::string, i32>>* twin) {
     Outcome out;
@@ -2388,6 +2447,13 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         p.monthly();
         if (g_roads) {
             roads.monthly(w, g_quiet);
+            // Freight the railway could not reach, by road, one pair a month while the money allows.
+            if (!p.road_freight_wanted.empty() && w.companies[0].money >= 30000 + p.reserve) {
+                const Pilot::RoadFreight f = p.road_freight_wanted.front();
+                p.road_freight_wanted.erase(p.road_freight_wanted.begin());
+                const bool ok = road_freight_line(w, roads, f.from, f.to, f.cargo);
+                SAY("  %d: %s by road: %s\n", w.cal.year, f.name.c_str(), ok ? "lorries opened" : (roads.notes.empty() ? "refused" : roads.notes.back().c_str()));
+            }
             for (const road_pilot::RLine& rl : roads.lines) // core 1's road company: its month in the road column
                 if (const Line* line = w.lines.get(rl.line); line != nullptr) p.dec_road_income += line->last_month.income;
         }

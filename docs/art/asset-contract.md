@@ -248,6 +248,19 @@ What the import and the game do with an animated asset, and what that asks of th
   every farmhouse and barn. **Not used yet:** `animal_dog_a` (the map places none; he belongs
   with the shepherd or a farm).
 
+### People of every era (art-people, 2026-11-15; `art/blender/life/wardrobe.py`, plan `docs/art/people-eras.md`)
+
+- **Ids** `person_<year>_<pool>_<letter>`, year one of 1930, 1955, 1972, 1992, 2015, 2045; pools `man`, `woman`,
+  `girl`, `boy`, `traveller_m`, `traveller_f`, `seated_m`, `seated_f` (later `porter`, `guard`, ...). The map keeps
+  placing the 1905 ids; the engine dresses them by the game year (`WbLifeWardrobe.cpp`). Same rig, same clip names
+  and the same sidecar as the 1905 cast; `seated_*` carry `seat_height`. A new idle gesture, `phone`, is inside `idle`.
+- **LODs.** Every era figure also exports `<id>_lod1.glb` (about 520 triangles) and `<id>_lod2.glb` (about 150), no
+  images. Their first UV layer is the full mesh's (same material and texture); their `vat` layer (second UV) points at
+  the columns of the full mesh, so they play the same `_vat_pos.exr` / `_vat_nrm.png`. The sidecar's `vat.lods` lists
+  them: `[{"mesh": "<id>_lod1.glb", "tris": 520, "screen_size": 0.04}, {"mesh": "<id>_lod2.glb", "tris": 150,
+  "screen_size": 0.012}]` (perf-gpu: a person is about 11 px tall at the default camera). **Importer:** take them as
+  LOD1 and LOD2 of the same static mesh, with those screen sizes, LOD0's material, full-precision UVs, no Nanite.
+
 ## Materials and textures
 
 Standard glTF PBR, embedded: base colour (sRGB), normal (OpenGL convention), and one ORM

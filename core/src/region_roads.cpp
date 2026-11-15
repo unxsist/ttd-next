@@ -344,6 +344,7 @@ int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int
 void Gen::plan_motorways() {
     motorway_lines.clear();
     motorway_years.clear();
+    motorway_ends.clear();
     std::vector<int> cities, towns;
     for (std::size_t k = 0; k < places.size(); ++k) {
         if (places[k].rank == 0) cities.push_back(static_cast<int>(k));
@@ -466,6 +467,7 @@ void Gen::plan_motorways() {
         cells.back() = {bx, by};
         motorway_lines.push_back(simplify(cells, 16));
         motorway_years.push_back(link_year[li]);
+        motorway_ends.push_back(links[li]);
     }
     // Laid now as marked arterials (the road model's class 5 to come), before any other road.
     i64 tiles = 0;
@@ -478,6 +480,17 @@ void Gen::plan_motorways() {
         for (const auto& t : laid) {
             const std::size_t c = static_cast<std::size_t>(t.second / 4) * static_cast<std::size_t>(N / 4) + static_cast<std::size_t>(t.first / 4);
             if (c < cell_cost.size() && cell_cost[c] > 0) cell_cost[c] = static_cast<i16>(min_of<i32>(cell_cost[c] * 8, 30000));
+        }
+        // Each end joins its town by an arterial, end-on and in line with the motorway's last leg, then into the middle.
+        if (laid.empty() || line.size() < 2) continue;
+        for (int end = 0; end < 2; ++end) {
+            const auto e0 = end == 0 ? line.front() : line.back();
+            const auto e1 = end == 0 ? line[1] : line[line.size() - 2];
+            const Place& pl = places[static_cast<std::size_t>(end == 0 ? motorway_ends[k].first : motorway_ends[k].second)];
+            const i32 sx = e0.first > e1.first ? 1 : (e0.first < e1.first ? -1 : 0), sy = e0.second > e1.second ? 1 : (e0.second < e1.second ? -1 : 0);
+            std::vector<std::pair<i32, i32>> art{e0, {e0.first + sx * 6, e0.second + sy * 6}, {pl.x, pl.y}};
+            std::vector<std::pair<i32, i32>> laid2;
+            lay_polyline(art, kRoadArterial, kSurfaceMarked, &laid2);
         }
     }
     // The links of later years: roads-core's plans (api.md 24.6). The road authority keeps their land now (no

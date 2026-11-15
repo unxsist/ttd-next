@@ -2341,15 +2341,15 @@ builds, so times are on the slow side), region seed 3 at 4,096 tiles, 1935:
 
 | | |
 |---|---|
-| The region | 150 places (3 cities of 8,000-9,000, 11 market towns, villages, hamlets: 58,600 people), 8,400 buildings, 557,000 objects (550,000 hedge lengths), 1,218 industries (core 3's placement), 49 rivers, woods 16 %, fields 68 % |
-| Generating it | 6 to 10 s (18 s with the machine loaded); 640 MB at the peak |
+| The region | 150 places (3 cities of 20,000-24,000, 11 market towns, 46 villages, 90 hamlets), 14,800 buildings, 712,000 objects (690,000 hedge lengths on parcel boundaries and roadsides), 1,255 industries (core 3's placement), 49 rivers, woods 16 %, fields 68 % in parcels of 2-10 ha |
+| Generating it | 6 to 10 s on a quiet small machine, 17-26 s with the machine busy; 645 MB at the peak |
 | Memory per tile | 33 bytes (the 32-byte `Tile` and a corner): 531 MB for the tiles of a bare 4,096 map, before objects |
 | The game holding it | about 580 MB resident (world and its first snapshot) |
 | Save | 27.6 MB compressed; 5.5 to 17 s to write, 3.7 to 9 s to load (500 MB of raw stream: too slow, see below) |
 | A tick, a game year with 150 towns growing, 1,218 industries and four aircraft | 0.07 ms on average without industries, 0.6-0.7 ms with them; the worst ticks 10-35 ms (a town's monthly planning, one town a tick), once 64 ms on the loaded machine; month ends no longer show |
 | Publishing a snapshot | under 5 ms (was 5-7 ms on every land change) |
 | `state_hash` | 0.8 s at 4,096 (it streams the whole state): fine for a save check, too slow for a lockstep check every few seconds |
-| Aircraft on it | two 1930s airports 35 km apart (cities of 8,000 and a town of 1,600), four twins: 8 take-offs and 4 landings a game year (35 km at 300 km/h is seven minutes a leg), fares 9,500 against 1,800 in landing fees; the company gains |
+| Aircraft on it | two 1930s airports 32-35 km apart by a city and a market town, four twins: 8 take-offs and 4 landings a game year (35 km at 300 km/h is seven minutes a leg), fares 9,500 against 1,800 in landing fees; the company gains. `tools/smoke/v04/two_airports.sh` saves this at the first fare |
 
 Not good enough yet, said plainly:
 

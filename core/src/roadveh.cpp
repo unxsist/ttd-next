@@ -3,6 +3,7 @@
 // Keep left. Ambient town traffic is scenery and never holds a vehicle up.
 #include <algorithm>
 #include <map>
+#include <unordered_map>
 #include <queue>
 #include <vector>
 
@@ -22,7 +23,7 @@ constexpr i32 kCornerCost = 9000;        // a right-angled corner (two kinks at 
 constexpr i32 kStopPassedCost = 24000;
 constexpr i32 kPlaceTakenCost = 120000;
 constexpr u32 kSearchLimit = 300000;      // states looked at in one route search at most
-constexpr u32 kRetryTicks = 150;
+constexpr u32 kRetryTicks = 900;            // no way to its stop: it looks again in 30 s, or at once when a road changes
 constexpr u32 kDwellMin = 150;            // at least 5 s at a stop ...
 constexpr u32 kDwellMax = 600;            // ... at most 20 s
 constexpr i32 kStopShortMm = 1000;        // the front stops this short of the stop tile's far edge
@@ -318,7 +319,17 @@ struct Goal {
 constexpr i64 kAvoidCost = 400000;
 
 // Is a drive-through place (the lane that leaves by `exit`) or a bay taken by someone else?
+u64 place_key(u32 ti, u8 exit, bool bay) { return (static_cast<u64>(ti) << 3) | (bay ? 4u : static_cast<u64>(exit & 3u)); }
+
 bool place_taken(const World& w, u32 ti, u8 exit, bool bay, u32 self) {
+    if (w.road_cache.places_tick == w.tick) { // this tick's index
+        const auto& pl = w.road_cache.places;
+        const u64 key = place_key(ti, exit, bay);
+        u32 n = 0;
+        for (auto it = std::lower_bound(pl.begin(), pl.end(), std::pair<u64, u32>{key, 0u}); it != pl.end() && it->first == key; ++it)
+            if (it->second != self) ++n;
+        return bay ? n >= static_cast<u32>(kRoadStopPlaces) : n > 0;
+    }
     u32 inside = 0;
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
         if (i == self || !w.road_vehicles.alive_at(i)) continue;
@@ -371,7 +382,8 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         }
         return best * 3900;
     };
-    std::map<u32, Node> nodes;
+    std::unordered_map<u32, Node> nodes; // (looked up, never walked: its order does not matter)
+    nodes.reserve(4096);
     using Item = std::pair<i64, u32>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
     const u32 start = (start_tile << 6) | (static_cast<u32>(start_entry) << 4) | min_of<u32>(start_heading, 8u);
@@ -780,15 +792,17 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
         if (d == nullptr) return;
         u32 front = 0;
         if (!neighbour(w.map, d->tile, d->entry, front)) return;
-        // Nobody else is coming out of this door.
+        // (Nobody else is coming out of this door: road_vehicles_step lets only the first waiting try, when it is free.)
         bool busy = false;
-        for (u32 i = 0; i < w.road_vehicles.slot_count() && !busy; ++i) {
-            if (i == slot || !w.road_vehicles.alive_at(i)) continue;
-            const RoadVehicle& o = w.road_vehicles.at(i);
-            busy = o.state != RoadState::InDepot && !o.path.empty() && o.head_idx <= 1 && o.path[0].tile == d->tile && o.path[0].move == kMoveDepotOut;
+        // Anybody on the tile in front, in any lane: wait before looking for a way.
+        {
+            const u64 k0 = static_cast<u64>(front) << 6, k1 = static_cast<u64>(front + 1) << 6;
+            const auto it = std::lower_bound(occ.begin(), occ.end(), Occ{k0, -1, 0, 0});
+            busy = it != occ.end() && it->key < k1;
         }
         if (busy) {
             v.reason = WaitReason::TrackOccupied;
+            v.retry_in = 10;
             return;
         }
         v.path.clear();
@@ -806,7 +820,9 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
             const u8 out = v.path[1].exit;
             const u64 into = lane_key(front, out, 1);
             const u64 along = lane_key(front, static_cast<u8>((out + 2) & 3u), 0);
-            for (const Occ& o : occ) busy = busy || o.key == into || o.key == along || ((o.key >> 6) == front && ((o.key >> 1) & 3u) == d->entry);
+            const u64 k0 = static_cast<u64>(front) << 6, k1 = static_cast<u64>(front + 1) << 6;
+            for (auto it = std::lower_bound(occ.begin(), occ.end(), Occ{k0, -1, 0, 0}); it != occ.end() && it->key < k1 && !busy; ++it)
+                busy = it->key == into || it->key == along || ((it->key >> 1) & 3u) == d->entry;
         }
         if (busy) {
             v.path.clear();
@@ -985,8 +1001,58 @@ void road_vehicles_step(World& w) {
     std::sort(occ.begin(), occ.end());
     std::sort(boxes.begin(), boxes.end());
     std::sort(waits.begin(), waits.end());
-    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
-        if (w.road_vehicles.alive_at(i)) step_one(w, i, occ, boxes, waits);
+    // The stop places held, and per depot the doors in use and the first vehicle waiting to come out (in slot order:
+    // the others wait their turn without looking for a way, which is what costs).
+    auto& pl = w.road_cache.places;
+    pl.clear();
+    std::vector<u32> doors;              // depot tiles whose door a vehicle is coming out of
+    std::vector<std::pair<u32, u32>> first; // (depot id, slot) of the first waiting at each
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        const RoadVehicle& v = w.road_vehicles.at(i);
+        if (v.state == RoadState::InDepot) {
+            if (!v.hold && (first.empty() || first.back().first != v.depot || true)) first.push_back({v.depot, i});
+            continue;
+        }
+        if (v.path.empty()) continue;
+        const RoadStep& h = v.path[v.head_idx];
+        if (h.move == kMoveBay) pl.push_back({place_key(h.tile, 0, true), i});
+        else if (v.at_stop) pl.push_back({place_key(h.tile, h.exit, false), i});
+        if (v.head_idx <= 1 && v.path[0].move == kMoveDepotOut) doors.push_back(v.path[0].tile);
+    }
+    std::sort(pl.begin(), pl.end());
+    std::sort(doors.begin(), doors.end());
+    std::sort(first.begin(), first.end()); // by depot, then the lowest slot first
+    w.road_cache.places_tick = w.tick;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        const RoadVehicle& v = w.road_vehicles.at(i);
+        if (v.state == RoadState::InDepot) {
+            if (v.hold) continue;
+            const auto it = std::lower_bound(first.begin(), first.end(), std::pair<u32, u32>{v.depot, 0u});
+            const Depot* d = w.depots.get(v.depot);
+            if (it == first.end() || it->second != i || (d != nullptr && std::binary_search(doors.begin(), doors.end(), d->tile))) {
+                w.road_vehicles.at(i).reason = WaitReason::TrackOccupied; // its turn at the door comes
+                continue;
+            }
+        }
+        // Where it stands before and after its step: the places index follows it.
+        const auto where = [&](const RoadVehicle& r) -> u64 {
+            if (r.state == RoadState::InDepot || r.path.empty()) return ~0ull;
+            const RoadStep& h = r.path[r.head_idx];
+            return h.move == kMoveBay ? place_key(h.tile, 0, true) : (r.at_stop ? place_key(h.tile, h.exit, false) : ~0ull - 1);
+        };
+        const u64 before = where(v);
+        step_one(w, i, occ, boxes, waits);
+        if (!w.road_vehicles.alive_at(i)) continue;
+        const u64 after = where(w.road_vehicles.at(i));
+        if (after == before) continue;
+        if (before < ~0ull - 1) {
+            const auto it = std::lower_bound(pl.begin(), pl.end(), std::pair<u64, u32>{before, i});
+            if (it != pl.end() && it->first == before && it->second == i) pl.erase(it);
+        }
+        if (after < ~0ull - 1) pl.insert(std::upper_bound(pl.begin(), pl.end(), std::pair<u64, u32>{after, i}), {after, i});
+    }
 }
 
 void road_vehicles_on_road_change(World& w) {

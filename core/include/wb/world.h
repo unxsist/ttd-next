@@ -811,6 +811,10 @@ struct World {
     struct RoadCache {
         std::vector<u64> bridges;
         u32 revision = 0xFFFFFFFFu;
+        // Who stands at which stop place this tick ((tile << 3) | exit, or | 4 in a bay; and the vehicle's slot),
+        // sorted; kept up to date as vehicles arrive and leave within the tick (roadveh.cpp).
+        std::vector<std::pair<u64, u32>> places;
+        u32 places_tick = 0xFFFFFFFFu;
     } road_cache;
     // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
     // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).

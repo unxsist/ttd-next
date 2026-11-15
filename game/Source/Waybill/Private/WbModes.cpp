@@ -1431,9 +1431,9 @@ void FWbModesDemo::Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAi
 		// then sees the flare, the touchdown, the roll and the rotation. The others follow at even gaps.
 		static double T0 = -1.0;
 		if (T0 < 0.0) { T0 = T; }
-		double At = -1.0;
-		FParse::Value(FCommandLine::Get(), TEXT("modesairat="), At);
-		const double S = At >= 0.0 ? FMath::Fmod((T - T0) * Kind.Speed + At + Lap * double(K) / double(Kinds.Num()) + Lap, Lap)
+		double At = 0.0;
+		const bool bAt = FParse::Value(FCommandLine::Get(), TEXT("modesairat="), At);
+		const double S = bAt ? FMath::Fmod((T - T0) * Kind.Speed + At + Lap * double(K) / double(Kinds.Num()) + Lap, Lap)
 			: FMath::Fmod(T * Kind.Speed + Lap * (0.15 + double(K) / double(Kinds.Num())), Lap);
 		FVector2D P, Dir, P2, Dir2;
 		Place(S, P, Dir);

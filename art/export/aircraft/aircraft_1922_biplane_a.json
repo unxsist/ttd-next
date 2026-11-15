@@ -103,7 +103,7 @@
    1.8333
   ]
  },
- "tris": 59484,
+ "tris": 60342,
  "materials": [
   "m_air_alu_dull",
   "m_air_livery_fabric",
@@ -127,7 +127,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3264764,
+ "bytes": 3308056,
  "problems": [],
  "notes": "Single-engine two-bay biplane of the early 1920s: a seven-cylinder radial, the pilot in an open cockpit ahead of a four-seat cabin, fabric over wooden ribs (rib tapes in geometry), wooden struts and steel wires, fixed split-axle undercarriage and a tail skid. Exported in its ground attitude (nose up on wheels and skid). COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -135,11 +135,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 60.5,
-  "coverage": 0.674,
-  "area_m2": 193.37,
+  "px_per_m": 60.3,
+  "coverage": 0.673,
+  "area_m2": 194.38,
   "borrowed_faces": 2970,
-  "seconds": 8.3,
+  "seconds": 10.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -152,10 +152,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.187,
-   0.029,
+   0.192,
    0.028,
-   0.368
+   0.028,
+   0.371
   ]
  },
  "span": 14.26,
@@ -462,5 +462,5 @@
  },
  "shared_part_meshes": [],
  "age": 0.6,
- "tris_all_parts_drawn": 61052
+ "tris_all_parts_drawn": 61910
 }

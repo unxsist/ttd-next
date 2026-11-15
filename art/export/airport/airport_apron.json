@@ -25,7 +25,7 @@
  "textures": 0,
  "bytes": 40340,
  "problems": [],
- "notes": "apron tile",
+ "notes": "apron tile; variants airport_apron_b/_c/_d break the repeat",
  "wmask": {
   "file": "airport_apron_wmask.png",
   "size": 1024,

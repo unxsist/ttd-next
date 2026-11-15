@@ -1,0 +1,163 @@
+{
+ "id": "industry_papermill_1975_a",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  4
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -15.45,
+   -15.45,
+   -0.4065
+  ],
+  "max": [
+   15.45,
+   15.45,
+   45.0
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "steam_a": [
+   -2.4,
+   2.6,
+   17.0045
+  ],
+  "steam_b": [
+   -0.2,
+   2.6,
+   17.0045
+  ],
+  "steam_c": [
+   2.0,
+   2.6,
+   17.0045
+  ],
+  "steam_d": [
+   4.2,
+   2.6,
+   17.0045
+  ],
+  "chimney_a": [
+   12.8,
+   11.6,
+   45.2
+  ],
+  "pile_paper_0": [
+   -7.0,
+   -7.4,
+   0.068
+  ],
+  "pile_paper_1": [
+   -4.6,
+   -7.4,
+   0.079
+  ],
+  "pile_paper_2": [
+   -2.2,
+   -7.4,
+   0.086
+  ],
+  "pile_paper_3": [
+   -7.0,
+   -4.0,
+   0.073
+  ],
+  "pile_paper_4": [
+   -4.6,
+   -4.0,
+   0.087
+  ],
+  "pile_paper_5": [
+   -2.2,
+   -4.0,
+   0.088
+  ],
+  "door": [
+   -4.1,
+   -15.95,
+   0.0
+  ]
+ },
+ "tris": 21167,
+ "materials": [
+  "m_alu",
+  "m_paint",
+  "m_paving_oilyard",
+  "glass_water_puddle",
+  "m_stone_concrete",
+  "m_cladding",
+  "m_cladding_roof",
+  "m_zinc",
+  "m_iron",
+  "nosnow_interior",
+  "m_brass",
+  "glass_window",
+  "m_paving_gravel",
+  "m_matte",
+  "m_timber_bare",
+  "m_bark_chips",
+  "glass_water_pond",
+  "m_paper_reelstack",
+  "nosnow_under",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 25,
+ "bytes": 45293404,
+ "problems": [],
+ "notes": "A paper mill of the 1970s on 4 x 4 tiles: a long tall machine hall in cream profiled cladding on a concrete plinth with a strip of high windows and a raised dryer section whose four roof fans steam all the time (anchors steam_a..d); a concrete stock-preparation block with slot windows and a 21 m pulp tower; a covered chip conveyor gallery on trestles from the reclaim hopper to the top of the stock block; two chip piles on a concrete pad (industry_wood_chips); a boiler house with a 45 m concrete stack banded red at the top (chimney_a) and a pipe bridge to the hall; a clarifier with its bridge; reels of paper stacked under a canopy at the hall (the photographed reel ends, industry_paper_reels), the deck south of the hall kept clear for the engine's stock (pile_paper_0..5), a forklift; a palisade fence with the gate (door). Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
+ "wmask": {
+  "file": "industry_papermill_1975_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 10.6,
+  "coverage": 0.549,
+  "area_m2": 5118.46,
+  "borrowed_faces": 8962,
+  "seconds": 43.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.177,
+   0.016,
+   0.086,
+   0.569
+  ]
+ },
+ "footprint_m": [
+  31.0,
+  31.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 45.0,
+ "industry": "paper_mill",
+ "era": "concrete_and_sodium",
+ "years": [
+  1955,
+  2100
+ ],
+ "cargo": {
+  "accepts": [
+   "wood"
+  ],
+  "produces": [
+   "paper"
+  ]
+ },
+ "plot": "industry"
+}

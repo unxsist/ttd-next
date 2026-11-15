@@ -115,10 +115,11 @@ def build_prop_disc():
     T = unreal.TranslucencyLightingMode
     g = Graph(MAT, "M_WbPropDisc", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, two_sided=True,
               translucency_lighting_mode=T.TLM_SURFACE_PER_PIXEL_LIGHTING, tangent_space_normal=False)
-    try:
-        g.mat.set_editor_property("used_with_instanced_static_meshes", True)
-    except Exception as e:
-        log(f"prop disc: {e}")
+    for flag in ("used_with_instanced_static_meshes", "used_with_nanite"):   # the aircraft are Nanite: without the flag the default material showed
+        try:
+            g.mat.set_editor_property(flag, True)
+        except Exception as e:
+            log(f"prop disc: {flag}: {e}")
     # a faint, even blur (the disc's size differs by aircraft, so no ring at a fixed radius); MaxOpacity per taste
     a = g.scalar("MaxOpacity", 0.16)
     g.out(g.vector("Colour", (0.035, 0.035, 0.034)), "", MP.MP_BASE_COLOR)

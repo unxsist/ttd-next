@@ -27,7 +27,7 @@
  ],
  "vertex_color": true,
  "textures": 12,
- "bytes": 25551168,
+ "bytes": 25731984,
  "problems": [],
  "notes": "Road module, surface cycle, t: origin at the tile's middle on the formation; turn in 90 degree steps.",
  "wmask": {
@@ -39,8 +39,8 @@
   "coverage": 0.815,
   "area_m2": 70.81,
   "borrowed_faces": 47,
-  "seconds": 16.7,
-  "device": "GPU",
+  "seconds": 7.4,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -53,7 +53,7 @@
   },
   "mean": [
    0.064,
-   0.005,
+   0.007,
    0.001,
    0.913
   ]

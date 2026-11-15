@@ -108,6 +108,8 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("build.raise")), TEXT("While dragging: raise the end"), TEXT("Building"), EKeys::PageUp },
 		{ FName(TEXT("build.lower")), TEXT("While dragging: lower the end"), TEXT("Building"), EKeys::PageDown },
 		{ FName(TEXT("build.fix")), TEXT("Take the fix the tool offers"), TEXT("Building"), EKeys::F },
+		{ FName(TEXT("build.tracks")), TEXT("Track: single or double"), TEXT("Building"), EKeys::Q },
+		{ FName(TEXT("build.signals")), TEXT("Track: signals laid with it"), TEXT("Building"), EKeys::R },
 		{ FName(TEXT("win.trains")), TEXT("Buy trains"), TEXT("Windows"), EKeys::V },
 		{ FName(TEXT("win.lines")), TEXT("Lines"), TEXT("Windows"), EKeys::L },
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },

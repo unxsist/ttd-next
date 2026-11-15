@@ -21,4 +21,31 @@ jshot u02_busy_demand
 wait 600
 xkey N
 wait 60
+xkey Y
+xkey V
+wait 40
+jshot b00_rail_engines
+xmouse ui:roster:Wagons
+xclick
+wait 20
+jshot b01_rail_wagons
+xmouse ui:roster:Suburban
+xclick
+wait 20
+jshot b02_rail_suburban_units
+closeall
+xkey U
+xkey V
+wait 40
+jshot b03_road_depot
+xmouse ui:roster:Lorries
+xclick
+wait 20
+jshot b04_road_lorries
+closeall
+xkey I
+xkey V
+wait 40
+jshot b05_shipyard
+closeall
 quit

@@ -1190,6 +1190,12 @@ bool town_step(World& w, u32 slot, Step step) {
         const MapObject* ob = w.map.objects.get(l.info[h].object);
         return ob != nullptr ? static_cast<i32>(ob->type) : -1;
     };
+    struct Tall3 {
+        i32 x0, y0;
+        u32 type;
+    };
+    std::vector<Tall3> tall3;
+    bool tall3_ready = false;
     const auto varied = [&](const ObjectType& ot, u16 ti, const Fit& f, const Anchor& at) {
         for (i32 y = f.y0 - 1; y <= f.y1 + 1; ++y)
             for (i32 x = f.x0 - 1; x <= f.x1 + 1; ++x) {
@@ -1210,12 +1216,18 @@ bool town_step(World& w, u32 slot, Step step) {
             }
         u32 same = 0;
         u32 all = 0;
-        for (const HouseInfo& hi : l.info) {
-            if (!hi.alive || hi.cls < 3 || abs_of(hi.x0 - at.x) > 12 || abs_of(hi.y0 - at.y) > 12) continue;
-            const MapObject* ob = w.map.objects.get(hi.object);
-            if (ob == nullptr) continue;
+        if (!tall3_ready) { // the town's buildings of class 3 and up, once a step (it read every building for every plot tried)
+            tall3_ready = true;
+            for (const HouseInfo& hi : l.info) {
+                if (!hi.alive || hi.cls < 3) continue;
+                const MapObject* ob = w.map.objects.get(hi.object);
+                if (ob != nullptr) tall3.push_back(Tall3{hi.x0, hi.y0, ob->type});
+            }
+        }
+        for (const Tall3& tb : tall3) {
+            if (abs_of(tb.x0 - at.x) > 12 || abs_of(tb.y0 - at.y) > 12) continue;
             ++all;
-            same += ob->type == ti ? 1u : 0u;
+            same += tb.type == ti ? 1u : 0u;
         }
         return same < 4 || same * 10 <= all * 4;
     };

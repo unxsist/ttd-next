@@ -20,3 +20,9 @@ def _combo(*names):
 
 C.SETS["batch_roster"] = _combo("horse", "lorries_1905", "tractors", "rigid2", "vans", "van35", "coaches")
 C.SETS["batch_scenery"] = _combo("t2045", "modern", "sixties", "cars30", "decades")
+
+_coaches = C.SETS.get("coaches")
+if _coaches is not None:              # the late re-run: the coaches (front edge) and the 1955 car (two-tone on the roof only)
+    C.SETS["coaches_only"] = _coaches
+    C.SETS["coaches"] = _combo("coaches_only", "c55")
+C.SETS["c52"] = lambda: [v for v in C.SETS["coaches_only"]() if v.id == "coach_1952_a"] if "coaches_only" in C.SETS else []

@@ -190,10 +190,11 @@ namespace
 	FLinearColor Paint2Of(const FWbAssetInfo* Info, const FLinearColor& Want2, FName& OutSlot)
 	{
 		OutSlot = NAME_None;
-		FString Slot;
-		if (!Info || !Info->Sidecar.IsValid() || Want2.A < 0.0f || !Info->Sidecar->TryGetStringField(TEXT("paint_slot2"), Slot)) { return FLinearColor::White; }
-		OutSlot = FName(*Slot);
-		return FLinearColor(Want2.R, Want2.G, Want2.B, 1.0f);
+		FString Slot, Hex;
+		if (!Info || !Info->Sidecar.IsValid() || !Info->Sidecar->TryGetStringField(TEXT("paint_slot2"), Slot)) { return FLinearColor::White; }
+		if (Want2.A >= 0.0f) { OutSlot = FName(*Slot); return FLinearColor(Want2.R, Want2.G, Want2.B, 1.0f); }
+		if (Info->Sidecar->TryGetStringField(TEXT("paint2_default"), Hex)) { OutSlot = FName(*Slot); return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }
+		return FLinearColor::White;
 	}
 	FString BatchKey(FName Mesh, FName Slot, const FLinearColor& C, FName Slot2 = NAME_None, const FLinearColor& C2 = FLinearColor::White)
 	{
@@ -370,6 +371,17 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 					FBatch& CB = Hulls(Part.Mesh);
 					CB.Xf.Add(Xf);
 					CB.Custom.Append(Weather, WbWeather::NumFloats);
+					continue;
+				}
+				if (Part.Kind == TEXT("sail"))
+				{
+					// a sail set under way, furled alongside ("show": "moving" or "still")
+					FString Show;
+					if (Part.Json.IsValid()) { Part.Json->TryGetStringField(TEXT("show"), Show); }
+					if ((Show == TEXT("moving")) != (Speed > 0.5)) { continue; }
+					FBatch& SB = Hulls(Part.Mesh, Slot, Paint, Slot2, Paint2);
+					SB.Xf.Add(Body.Child(Part.At).ToUE());
+					SB.Custom.Append(Weather, WbWeather::NumFloats);
 					continue;
 				}
 				if (Part.Kind != TEXT("rotor")) { continue; }
@@ -770,8 +782,6 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 					Lamp(TEXT("landing_r"), FLinearColor(1.0f, 0.97f, 0.9f), 16.0f, 0.9f);
 				}
 			}
-			bool bHasDisc = false;
-			for (const FWbAssetPart& Part : Info->Parts) { bHasDisc = bHasDisc || (DiscMaterial && Part.Kind == TEXT("rotor_disc")); }
 			for (const FWbAssetPart& Part : Info->Parts)
 			{
 				if (!WbRail::FindMesh(Part.Mesh)) { continue; }
@@ -794,7 +804,7 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 				else if (Part.Kind == TEXT("rotor"))
 				{
 					// a propeller: blades turning at idle and on the way up; above 40 % power the blur disc instead
-					if (A.Power > 0.4 && bHasDisc) { continue; }
+					if (A.Power > 0.4 && Info->Parts.ContainsByPredicate([&Part, this](const FWbAssetPart& D) { return DiscMaterial && D.Kind == TEXT("rotor_disc") && D.At.Equals(Part.At, 0.05); })) { continue; }   // its disc (same pivot) shows instead
 					double Spin = 1.0;
 					if (Part.Json.IsValid()) { Part.Json->TryGetNumberField(TEXT("spin"), Spin); }
 					F = AboutAxis(F, Part.Axis, Spin * (A.PropTurns + double(A.Id % 5) * 0.11) * UE_DOUBLE_TWO_PI);
@@ -2184,7 +2194,15 @@ void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Te
 		{
 			const FVector Post = Hull.Point(*Tow) + Origin;
 			// the towpath's bank: the side the core says, else whichever bank is dry ground (a horse never walks on water)
-			const auto Wet = [Map](const FVector2D& P) { return Map && Map->IsWater(FMath::FloorToInt32(P.X / 8.0), FMath::FloorToInt32(P.Y / 8.0)); };
+			// wet: a water tile, or ground the drawn water stands over (by a weir, a lock, a river's rounded bank)
+			const double WaterZ = S.WaterZ;
+			const auto Wet = [Map, Terrain, WaterZ](const FVector2D& P)
+			{
+				if (Map && Map->IsWater(FMath::FloorToInt32(P.X / 8.0), FMath::FloorToInt32(P.Y / 8.0))) { return true; }
+				if (!Terrain) { return false; }
+				float SD = 0.0f, WZ = 0.0f;
+				return Terrain->HeightAt(P.X, P.Y) < WaterZ + 0.25 || (Terrain->GetLand().Shore(P.X, P.Y, SD, WZ) && SD < 1.0f && Terrain->HeightAt(P.X, P.Y) < double(WZ) + 0.25);
+			};
 			FVector2D Side(-D.Y * S.TowSide, D.X * S.TowSide);
 			FVector2D H2 = FVector2D(Post.X, Post.Y) + D * 22.0 + Side * 5.0;
 			if (Wet(H2)) { Side = -Side; H2 = FVector2D(Post.X, Post.Y) + D * 22.0 + Side * 5.0; }

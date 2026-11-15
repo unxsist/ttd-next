@@ -60,6 +60,22 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 		Kind.Asset = AssetOfVehicle(Content.vehicles[size_t(i)]);
 		Kind.Parts.Reset();
 		Kind.BodyBatch = BatchOf(Kind.Asset);
+		// vehicles-engine (quality pass): body variants (private owners' wagons, numbered coaches): full exports of their own
+		// with the same parts, one picked per vehicle (BodyBatchFor). Only those imported count.
+		Kind.BodyBatches.Reset();
+		Kind.BodyBatches.Add(Kind.BodyBatch);
+		if (const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset); Info && Info->Sidecar.IsValid())
+		{
+			const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+			if (Info->Sidecar->TryGetArrayField(TEXT("body_variants"), List) && List)
+			{
+				for (const TSharedPtr<FJsonValue>& V : *List)
+				{
+					const FName Id(*V->AsString());
+					if (Id != Kind.Asset && !Id.IsNone() && WbRail::FindMesh(Id)) { Kind.BodyBatches.Add(BatchOf(Id)); }
+				}
+			}
+		}
 		const FWbRailAssetDef& Def = WbRail::Asset(Kind.Asset);
 		int32 Bogies = 0;
 		double Driver = 0.0, AnyWheel = 0.0;
@@ -195,10 +211,10 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 			{
 				const int32 V = State.NumVehicles, N = int32(View.vehicles.size());
 				const bool bBack = V < int32(View.vehicle_flags.size()) && (View.vehicle_flags[size_t(V)] & 1) != 0;
-				FBatch& B = Batches[Kind.BodyBatch];
+				FBatch& B = Batches[BodyBatchFor(Kind, View, V)];
 				B.Lamps.Add(B.Count, FVector2f(V == 0 ? (bBack ? 1.0f : -1.0f) : 0.0f, V == N - 1 ? (bBack ? -1.0f : 1.0f) : 0.0f));
 			}
-			Take(Kind.BodyBatch);
+			Take(BodyBatchFor(Kind, View, State.NumVehicles));
 			for (const FPart& Part : Kind.Parts) { Take(Part.Batch); }
 			++State.NumVehicles;
 			++Vehicles;
@@ -286,8 +302,8 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		if (!Kinds.IsValidIndex(Type)) { return; }
 		const FKind& Kind = Kinds[Type];
 		if (Slot + 1 + Kind.Parts.Num() > Layout.Slots.Num()) { return; }
+		Batches[BodyBatchFor(Kind, View, BodyIndex - State.FirstVehicle)].Transforms[Layout.Slots[Slot++]] = Away;
 		Bodies[BodyIndex++] = FWbRailFrame::Facing(FVector(0.0, 0.0, -1.0e5), FVector(0.0, 1.0, 0.0), FVector::UpVector);
-		Batches[Kind.BodyBatch].Transforms[Layout.Slots[Slot++]] = Away;
 		for (const FPart& Part : Kind.Parts) { Batches[Part.Batch].Transforms[Layout.Slots[Slot++]] = Away; }
 	};
 	State.State = View.state;
@@ -318,13 +334,27 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		if (Slot + 1 + Kind.Parts.Num() > Layout.Slots.Num()) { break; }
 		const FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
 		Bodies[BodyIndex++] = Body;
-		PoseVehicle(Kind, Vp, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; });
+		const int32 BodyBatch = BodyBatchFor(Kind, View, BodyIndex - 1 - State.FirstVehicle);
+		PoseVehicle(Kind, Vp, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch);
 	}
 }
 
-void FWbTrainRender::PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out) const
+int32 FWbTrainRender::BodyBatchFor(const FKind& Kind, const wb::present::TrainView& View, int32 V) const
 {
-	Out(Kind.BodyBatch, Body.ToUE());
+	if (Kind.BodyBatches.Num() <= 1) { return Kind.BodyBatch; }
+	// By the train and the vehicle's place counted from the nearer end, and which way it faces against that end: the same
+	// wagon keeps its livery when its train turns round (the core then counts the consist from the other end).
+	const int32 N = int32(View.vehicles.size());
+	const int32 Near = FMath::Min(V, N - 1 - V);
+	const bool bBack = V >= 0 && V < int32(View.vehicle_flags.size()) && (View.vehicle_flags[size_t(V)] & 1) != 0;
+	const uint32 Side = uint32((V < N - 1 - V) != bBack);
+	const uint32 H = HashCombine(GetTypeHash(View.id * 2654435761u), GetTypeHash(uint32(Near) * 2u + Side));
+	return Kind.BodyBatches[int32(H % uint32(Kind.BodyBatches.Num()))];
+}
+
+void FWbTrainRender::PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out, int32 BodyBatch) const
+{
+	Out(BodyBatch >= 0 ? BodyBatch : Kind.BodyBatch, Body.ToUE());
 		// One angle for everything on the driving axles, so rods and wheels can never drift apart.
 		const double Drive = RolledM / Kind.DriverRadius;
 		FWbRailFrame BogieFrame = Body;
@@ -561,7 +591,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 			if (Shown >= 0.999f) { Slot += Count; continue; }
 			for (int32 k = 0; k < Count; ++k, ++Slot)
 			{
-				const int32 BatchAt = k == 0 ? Kind.BodyBatch : Kind.Parts[k - 1].Batch;
+				const int32 BatchAt = k == 0 ? BodyBatchFor(Kind, View, v) : Kind.Parts[k - 1].Batch;
 				FBatch& B = Batches[BatchAt];
 				const int32 Index = Layout.Slots[Slot];
 				const FTransform Real = B.Transforms[Index];
@@ -639,7 +669,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 			PoseVehicle(Kind, Vp, Body, Pose.rolled_m + G.Ahead, [&](int32 Batch, const FTransform& Xf)
 			{
 				Put(Batch, (uint64(G.View.id) << 24) | (uint64(VehicleIndex) << 10) | uint64(k++), Xf, nullptr, Data, Shown);
-			});
+			}, BodyBatchFor(Kind, G.View, VehicleIndex));
 		}
 		if (!bAny || G.Age > 20.0 || OnMap.Contains(It.Key())) { It.RemoveCurrent(); }
 	}

@@ -60,6 +60,7 @@ Agreed, not built yet: `wheelset` nested in a gear entry (spin on the ground by 
 | slots `emit_head`, `emit_tail` | `M_Emit` with `LampRole` 1 / 2: head lamps lit only at the leading end of the first vehicle, tail lamps only at the trailing end of the last (by which half of the mesh, asset Y < 0 front). A cab end needs both slots |
 | `emit_lamp`, `emit_firebox`, other `emit_*` | always lit (as before) |
 | part `kind: pantograph` | two or more: the trailing one up to the wire (`rail.contact_wire_m`), the others folded; a lone one up |
+| `body_variants` | ["<the type>", "<variant>", ...]: one body per vehicle (a hash of its train and place, kept when the train turns); variants are full exports with the same parts; only imported ones are used |
 
 Planned: per-instance colour `variants` (private-owner wagons, containers), doors at platforms, diesel exhaust, lit
 saloon glass once the game has a dusk.

@@ -305,8 +305,8 @@ def harbour_ground(water_z, x0=-60.0, x1=60.0, y_edge=-3.92, land_z=0.0):
     def terrain(X, Y):
         land = land_z - 0.02 + 0.04 * np.sin(X * 0.3 + Y * 0.2) * np.clip((Y - 6.0) / 10.0, 0, 1)
         return np.where(Y > y_edge + 0.05, land, water_z - 4.0)
-    gm = F.ground_mat("review_harbour", ("grass_rough", "pasture"), layers=[("river_bank", ("below", land_z + 0.2, 0.3, 0.3))], vary=0.28)
-    F._grid("terrain", terrain, x0, x1, -120.0, 80.0, 0.5, gm)
+    gm = F.ground_mat("review_harbour", ("grass_rough", "pasture"), layers=[("meadow_flowers", ("noise", 0.03, 0.55, 0.7))], vary=0.28)
+    F._grid("terrain", terrain, -320.0, 320.0, -60.0, 260.0, 1.0, gm)
     wm = F.water_mat()
     F._grid("water", lambda X, Y: np.full_like(X, water_z), -400.0, 400.0, -400.0, y_edge + 0.3, 5.0, wm)
 
@@ -317,16 +317,24 @@ def quay_scene(era=1850):
     objs = []
     wz = -2.0
     if era == 1850:
-        for k, x in enumerate((-12.0, -4.0, 4.0, 12.0)):
-            objs += place("building", "quay_stone_1850_a", x=x, seed=50 + k)
+        for k, x in enumerate(np.arange(-36.0, 37.0, 8.0)):
+            objs += place("building", "quay_stone_1850_a", x=float(x), seed=50 + k)
         objs += place("building", "crane_dock_1880_a", x=-6.0, y=-1.4, seed=55, spin=-20.0)
-        ships = [("ship_packet_1850_a", 0.0, -3.92 - 11.6 / 2 - 0.3, True), ("ship_barge_1850_a", -24.0, -3.92 - 2.3 - 0.3, True)]
+        ships = [("ship_packet_1850_a", 0.0, -3.92 - 11.6 / 2 - 0.3, True), ("ship_barge_1850_a", -44.0, -3.92 - 2.3 - 0.3, True)]
+        rng = np.random.default_rng(7)
+        for k in range(9):
+            pid = "prop_quay_barrels_a" if k % 2 else "prop_quay_crates_a"
+            try:
+                objs += place("prop", pid, x=float(rng.uniform(-34, 34)), y=float(rng.uniform(0.5, 3.2)), yaw=float(rng.uniform(0, 360)), seed=90 + k)
+            except Exception as e:  # noqa: BLE001
+                print("quay_scene: no", pid, e)
     else:
-        for k, x in enumerate((-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0)):
-            objs += place("building", "quay_concrete_1950_a", x=x, seed=60 + k)
-        objs += place("building", "crane_dock_1955_a", x=-14.0, seed=65, spin=15.0)
-        objs += place("building", "crane_container_1975_a", x=10.0, seed=66)
-        ships = [("ship_container_1975_a", 4.0, -3.92 - 10.0 - 0.3, True), ("ship_coaster_1935_a", -40.0, -3.92 - 4.75 - 0.3, False)]
+        for k, x in enumerate(np.arange(-64.0, 81.0, 8.0)):
+            objs += place("building", "quay_concrete_1950_a", x=float(x), seed=60 + k)
+        objs += place("building", "crane_dock_1955_a", x=-56.0, seed=65, spin=15.0)
+        objs += place("building", "crane_container_1975_a", x=-12.0, seed=66)
+        objs += place("building", "crane_container_1975_a", x=20.0, seed=67)
+        ships = [("ship_container_1975_a", 4.0, -3.92 - 10.0 - 0.3, True)]
     harbour_ground(wz, x0=-90.0, x1=90.0)
     for (vid, x, y, loaded) in ships:
         try:

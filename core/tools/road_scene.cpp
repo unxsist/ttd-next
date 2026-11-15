@@ -15,6 +15,9 @@
 
 #include "wb/api.h"
 #include "wb/region.h"
+#include "wb/present/road_geom.h"
+#include "wb/present/road_pose.h"
+#include "wb/tool.h"
 #include "wb/road.h"
 #include "wb/text.h"
 
@@ -218,6 +221,12 @@ int stress(int argc, char** argv) {
         const u32 l = line_of({served[i].a, served[best].a}, "passengers", "between towns");
         if (l != kNoId) lines.push_back({l, served[i].depot});
     }
+    // Lines between the biggest towns, far apart (the motorways' traffic).
+    for (std::size_t i = 0; i < served.size() && i < 5; ++i)
+        for (std::size_t j = i + 1; j < served.size() && j < 5; ++j) {
+            const u32 l = line_of({served[i].a, served[j].a}, "passengers", "between cities");
+            if (l != kNoId) lines.push_back({l, served[i].depot});
+        }
     // More doors: a depot of its own for each line, near its town (vehicles come out one at a time a door).
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const Served& s = served[i % served.size()];
@@ -273,6 +282,93 @@ int stress(int argc, char** argv) {
             on_road += w.road_vehicles.at(i).state != RoadState::InDepot ? 1u : 0u;
             steps += w.road_vehicles.at(i).path.size();
         }
+    {
+        u32 mw_tiles = 0, on_mw = 0, mw_ever = 0;
+        for (u32 ti = 0; ti < w.map.tile_count(); ++ti) mw_tiles += road_is_motorway(w.map.tile_at(ti).road) && road_edges(w.map.tile_at(ti).road) != 0 ? 1u : 0u;
+        for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+            if (w.road_vehicles.alive_at(i)) {
+                const RoadVehicle& v = w.road_vehicles.at(i);
+                if (v.path.empty() || v.state == RoadState::InDepot) continue;
+                on_mw += road_step_motorway(w.map, v.path[v.head_idx]) >= 0 ? 1u : 0u;
+                bool any = false;
+                for (const RoadStep& st : v.path) any = any || road_step_motorway(w.map, st) >= 0;
+                mw_ever += any ? 1u : 0u;
+            }
+        u32 ends_joined = 0, ends_open = 0;
+        for (i32 y = 0; y < w.map.height(); ++y)
+            for (i32 x = 0; x < w.map.width(); ++x) {
+                const u16 r = w.map.tile(x, y).road;
+                if (!road_is_motorway(r) || road_edges(r) == 0) continue;
+                for (int e = 0; e < 4; ++e) {
+                    if ((r & (1u << e)) == 0) continue;
+                    const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                    if (!w.map.has_tile(nx, ny)) continue;
+                    const u16 n = w.map.tile(nx, ny).road;
+                    if (road_is_motorway(n) && road_edges(n) != 0) continue;
+                    if (road_class(n) != 0 && !road_is_corridor(n) && (n & (1u << ((e + 2) & 3))) != 0) ++ends_joined;
+                    else if (!road_bridge_end_at(w.map, 2 * x + kEdgeHx[e], 2 * y + kEdgeHy[e])) {
+                        ++ends_open;
+                        if (ends_open <= 6) std::printf("  an open motorway end at tile %d,%d edge %d (beyond: road %04x)\n", x, y, e, n);
+                    }
+                }
+            }
+        std::printf("motorway ends: %u joined to a road, %u open (or on a bridge)\n", ends_joined, ends_open);
+        { // which towns a motorway reaches by road (arms, bridges, links; either way)
+            const Map& m = w.map;
+            std::vector<u8> seen(m.tile_count(), 0);
+            std::vector<u32> todo;
+            for (u32 ti = 0; ti < m.tile_count() && todo.empty(); ++ti)
+                if (road_is_motorway(m.tile_at(ti).road) && road_edges(m.tile_at(ti).road) != 0) todo.push_back(ti), seen[ti] = 1;
+            const auto push = [&](i32 x, i32 y) {
+                if (!m.has_tile(x, y)) return;
+                const u32 n = m.tile_index(x, y);
+                if (seen[n] == 0 && m.tile_at(n).road != 0 && !road_is_corridor(m.tile_at(n).road)) seen[n] = 1, todo.push_back(n);
+            };
+            for (int round = 0; round < 8; ++round) {
+            for (const RoadLink& l : m.road_links) { // a link joins the roads at its two ends
+                const i32 ax = (2 * l.ax - kHeadingHx[l.heading]) / 4, ay = (2 * l.ay - kHeadingHy[l.heading]) / 4;
+                const i32 bx = (2 * l.bx + kHeadingHx[l.heading]) / 4, by = (2 * l.by + kHeadingHy[l.heading]) / 4;
+                if (!m.has_tile(ax, ay) || !m.has_tile(bx, by)) continue;
+                if (seen[m.tile_index(ax, ay)] != 0) push(bx, by);
+                if (seen[m.tile_index(bx, by)] != 0) push(ax, ay);
+            }
+            while (!todo.empty()) {
+                const u32 t = todo.back();
+                todo.pop_back();
+                const i32 x = m.tile_x(t), y = m.tile_y(t);
+                const u16 r = m.tile_at(t).road;
+                for (int e = 0; e < 4; ++e)
+                    if ((r & (1u << e)) != 0) {
+                        push(x + kEdgeDx[e], y + kEdgeDy[e]);
+                        const i32 hx = 2 * x + kEdgeHx[e], hy = 2 * y + kEdgeHy[e];
+                        for (u32 h = 0; h < 8; ++h) {
+                            bool fb = false;
+                            const i32 bi = road_bridge_from(m, hx, hy, h, &fb);
+                            if (bi >= 0) {
+                                const RoadBridge& b = m.road_bridges[static_cast<std::size_t>(bi)];
+                                i32 ex = 0, ey = 0;
+                                road_bridge_node(b, fb ? 0 : b.pieces, ex, ey);
+                                push((2 * ex + kHeadingHx[h]) / 4, (2 * ey + kHeadingHy[h]) / 4);
+                            }
+                        }
+                    }
+            }
+            }
+            u32 reached = 0, total = 0;
+            for (const Town* t : towns) {
+                ++total;
+                bool r = false;
+                for (i32 dy = -6; dy <= 6 && !r; ++dy)
+                    for (i32 dx = -6; dx <= 6 && !r; ++dx)
+                        r = m.has_tile(t->cx + dx, t->cy + dy) && seen[m.tile_index(t->cx + dx, t->cy + dy)] != 0;
+                reached += r ? 1u : 0u;
+                if (r) std::printf("  the motorway reaches %s (%u people)\n", t->name.c_str(), t->population);
+            }
+            std::printf("motorway network: %u of %u towns\n", reached, total);
+        }
+        std::printf("motorways: %u tiles of centre line, %zu links, %zu plans; %u vehicles on one now, %u with one on their way\n", mw_tiles, w.map.road_links.size(),
+                    w.motorway_plans.size(), on_mw, mw_ever);
+    }
     std::vector<double> late(ms.begin() + static_cast<std::ptrdiff_t>(ms.size() / 2), ms.end()); // the second half: most are out
     std::sort(late.begin(), late.end());
     double sum = 0;
@@ -282,8 +378,89 @@ int stress(int argc, char** argv) {
     return 0;
 }
 
+// A small scene of every road shape (a town grid with a T and a crossroads, a diagonal with a big curve, a
+// dead end, a motorway with a diamond) and buses on it; writes the road geometry's lines and the buses' body
+// positions and fronts as CSV (kind,x,y,...) for a picture (tools/look/roads/trace.py).
+int trace(int argc, char** argv) {
+    const std::string content_dir = argc > 2 ? argv[2] : "content";
+    const std::string out = argc > 3 ? argv[3] : "trace.csv";
+    std::string err;
+    ContentPtr content = load_content_dir(content_dir.c_str(), &err);
+    if (content == nullptr) {
+        std::printf("content: %s\n", err.c_str());
+        return 1;
+    }
+    Sim sim(content);
+    World& w = sim.world();
+    g_w = &w;
+    w.init(content, 200, 96, 4, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].unlimited = true;
+    ok(cmd::set_calendar_date(1990, 100), "date");
+    tool::RoadDragOptions st;
+    // A town grid: streets every 6 tiles, x 10..40, y 10..40.
+    for (i32 y = 10; y <= 40; y += 6) ok(tool::drag_road(w.map, tool::Node{20, 2 * y + 1}, tool::Node{82, 2 * y + 1}, st), "grid row");
+    for (i32 x = 10; x <= 40; x += 6) ok(tool::drag_road(w.map, tool::Node{2 * x + 1, 20}, tool::Node{2 * x + 1, 82}, st), "grid column");
+    // A main road from the grid's east side north-east on a diagonal, a big curve, east to a dead end.
+    tool::RoadDragOptions mr;
+    mr.cls = kRoadMain;
+    ok(tool::drag_road(w.map, tool::Node{82, 2 * 22 + 1}, tool::Node{182, 2 * 22 + 1 + 40}, mr), "main road");
+    // A motorway along row 70 with a crossing road at column 100 and a diamond.
+    tool::RoadDragOptions mo;
+    mo.cls = kRoadMotorway;
+    ok(tool::drag_road(w.map, tool::Node{20, 141}, tool::Node{380, 141}, mo), "motorway");
+    ok(tool::drag_road(w.map, tool::Node{201, 2 * 40}, tool::Node{201, 2 * 95}, st), "crossing road");
+    ok(tool::drag_road(w.map, tool::Node{200, 2 * 40 + 1}, tool::Node{82, 2 * 40 + 1}, st), "to the grid"); // (joins the grid's north-east corner)
+    ok(cmd::build_interchange(200, 141, 2), "interchange");
+    tool::RoadDragOptions art;
+    art.cls = kRoadArterial;
+    ok(tool::drag_road(w.map, tool::Node{380, 141}, tool::Node{398, 141}, art), "arterial on from the motorway's end");
+    u32 s5 = kNoId;
+    ok(cmd::build_road_stop(196, 70, kPartBusStop, 0, -2), "stop", &s5);
+    // Stops and buses: round the grid, out along the main road, and onto the motorway.
+    u32 s1 = kNoId, s2 = kNoId, s3 = kNoId, s4 = kNoId, dep = kNoId;
+    ok(cmd::build_road_stop(13, 16, kPartBusStop, 0, -2), "stop", &s1);
+    ok(cmd::build_road_stop(34, 37, kPartBusStop, 0, -2), "stop", &s2);
+    ok(cmd::build_road_stop(22, 26, kPartBusStop, 0, -2), "stop", &s3);
+    ok(cmd::build_road_stop(100, 90, kPartBusStop, 0, -2), "stop", &s4);
+    ok(cmd::build_road_depot(14, 17, kEdgeS), "depot", &dep);
+    const int bus = era_vehicle("passengers");
+    for (const auto& pair : {std::pair<u32, u32>{s1, s2}, std::pair<u32, u32>{s1, s3}, std::pair<u32, u32>{s2, s4}, std::pair<u32, u32>{s4, s5}}) {
+        u32 l = kNoId;
+        if (!ok(cmd::create_line(), "line", &l)) continue;
+        ok(cmd::line_add_stop(l, pair.first, 0, 0), "stop");
+        ok(cmd::line_add_stop(l, pair.second, 0, 0), "stop");
+        ok(cmd::line_set_consist(l, {bus}), "consist");
+        for (int k = 0; k < 3; ++k) ok(cmd::buy_road_vehicle(l, dep), "bus");
+    }
+    std::FILE* f = std::fopen(out.c_str(), "w");
+    if (f == nullptr) return 1;
+    present::RoadGeometry g;
+    present::build_road_geometry(w.map, nullptr, 0, 0, w.map.width(), w.map.height(), g);
+    for (std::size_t i = 0; i < g.lines.size(); ++i)
+        for (const present::RoadSample& smp : g.lines[i].samples)
+            std::fprintf(f, "line,%zu,%.3f,%.3f,%d\n", i, smp.pos.x, smp.pos.y, g.lines[i].cls);
+    sim.publish();
+    for (int t = 0; t < 30 * 600; ++t) {
+        sim.step(1);
+        if (t % 3 != 0) continue;
+        std::shared_ptr<const Snapshot> snap = sim.snapshot();
+        for (const present::RoadVehicleView& v : snap->road_vehicles) {
+            present::RoadVehiclePose pose;
+            present::pose_road_vehicle(snap->map->map, *snap->map->content, v, 1.0, pose);
+            if (!pose.visible) continue;
+            std::fprintf(f, "car,%u,%.3f,%.3f,%.3f,%.3f,%d\n", v.id, pose.body.pos.x, pose.body.pos.y, pose.body.forward.x, pose.body.forward.y, pose.reversing ? 1 : 0);
+        }
+    }
+    std::fclose(f);
+    std::printf("trace written: %s\n", out.c_str());
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && std::string(argv[1]) == "--stress") return stress(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "--trace") return trace(argc, argv);
     if (argc < 4) {
         std::printf("usage: wb_road_scene <map.wbmap> <content dir> <out.wbsave> [seconds]\n");
         return 1;

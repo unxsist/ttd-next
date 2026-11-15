@@ -59,13 +59,14 @@
   "glass_window",
   "m_paint_steel",
   "glass_tower",
+  "m_paint_steel_red",
   "m_paint_steel_light",
   "m_paint_green",
   "m_copper"
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 582928,
+ "bytes": 584164,
  "problems": [],
  "notes": "Concrete control tower of the 1960s: a board-marked shaft with stair windows, an octagonal cab with sloped glazing, a catwalk, a mast and a turning radar. Airside (apron) at -Y.",
  "wmask": {
@@ -77,7 +78,7 @@
   "coverage": 0.628,
   "area_m2": 1170.47,
   "borrowed_faces": 45,
-  "seconds": 5.1,
+  "seconds": 21.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -119,6 +120,18 @@
    ],
    "albedo_gain": 0.6,
    "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.2,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -185,6 +198,15 @@
    ],
    "roughness": 0.05,
    "metallic": 0.0
+  },
+  "m_paint_steel_red": {
+   "base_color_linear": [
+    0.4342,
+    0.0194,
+    0.013
+   ],
+   "roughness": 0.45,
+   "metallic": 0.1
   },
   "m_paint_steel_light": {
    "base_color_linear": [

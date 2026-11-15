@@ -176,22 +176,60 @@ void finish_path_steps(const Map& map, std::vector<PathStep>& steps, std::size_t
 
 // ---- TrackGraph ------------------------------------------------------------
 
+void TrackGraph::forget() {
+    chunk_id_.clear();
+    chunk_ver_.clear();
+    chunk_at_.clear();
+    chunk_n_.clear();
+    chunk_keys_.clear();
+}
+
 void TrackGraph::build(const Map& map) {
     keys_.clear();
     first_.clear();
     succ_.clear();
-    const u32 tiles = map.tile_count();
-    for (u32 ti = 0; ti < tiles; ++ti) {
-        const Tile& t = map.tile_at(ti);
-        if (t.track != 0) {
-            for (int p = 0; p < kPieceCount; ++p)
-                if ((t.track & (1u << p)) != 0) keys_.push_back(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0));
-        }
-        if (t.bridge != kAxisNone) keys_.push_back(make_ref(ti, kLayerBridge, axis_piece(t.bridge), 0));
-        if (t.tunnel != kAxisNone) keys_.push_back(make_ref(ti, kLayerTunnel, axis_piece(t.tunnel), 0));
-        for (int p = 0; p < kPieceCount; ++p)
-            if ((t.guide & (1u << p)) != 0) keys_.push_back(make_ref(ti, kLayerGuide, static_cast<Piece>(p), 0));
+    const i32 cxs = map.chunks_x();
+    const i32 cys = map.chunks_y();
+    const std::size_t chunks = static_cast<std::size_t>(cxs) * static_cast<std::size_t>(cys);
+    if (chunk_id_.size() != chunks) {
+        forget();
+        chunk_id_.assign(chunks, nullptr);
+        chunk_ver_.assign(chunks, 0);
+        chunk_at_.assign(chunks, 0);
+        chunk_n_.assign(chunks, 0);
     }
+    std::vector<PieceRef> fresh;
+    fresh.reserve(chunk_keys_.size() + 64);
+    for (i32 cy = 0; cy < cys; ++cy)
+        for (i32 cx = 0; cx < cxs; ++cx) {
+            const std::size_t c = static_cast<std::size_t>(cy) * static_cast<std::size_t>(cxs) + static_cast<std::size_t>(cx);
+            const u32 at = static_cast<u32>(fresh.size());
+            if (chunk_id_[c] == map.chunk_id(cx, cy) && chunk_ver_[c] == map.chunk_version(cx, cy)) {
+                fresh.insert(fresh.end(), chunk_keys_.begin() + chunk_at_[c], chunk_keys_.begin() + chunk_at_[c] + chunk_n_[c]);
+            } else {
+                const i32 x1 = min_of((cx + 1) * kMapChunk, map.width());
+                const i32 y1 = min_of((cy + 1) * kMapChunk, map.height());
+                for (i32 y = cy * kMapChunk; y < y1; ++y)
+                    for (i32 x = cx * kMapChunk; x < x1; ++x) {
+                        const Tile& t = map.tile(x, y);
+                        if (t.track == 0 && t.bridge == kAxisNone && t.tunnel == kAxisNone && t.guide == 0) continue;
+                        const u32 ti = map.tile_index(x, y);
+                        for (int p = 0; p < kPieceCount; ++p)
+                            if ((t.track & (1u << p)) != 0) fresh.push_back(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0));
+                        if (t.bridge != kAxisNone) fresh.push_back(make_ref(ti, kLayerBridge, axis_piece(t.bridge), 0));
+                        if (t.tunnel != kAxisNone) fresh.push_back(make_ref(ti, kLayerTunnel, axis_piece(t.tunnel), 0));
+                        for (int p = 0; p < kPieceCount; ++p)
+                            if ((t.guide & (1u << p)) != 0) fresh.push_back(make_ref(ti, kLayerGuide, static_cast<Piece>(p), 0));
+                    }
+                chunk_id_[c] = map.chunk_id(cx, cy);
+                chunk_ver_[c] = map.chunk_version(cx, cy);
+            }
+            chunk_at_[c] = at;
+            chunk_n_[c] = static_cast<u32>(fresh.size()) - at;
+        }
+    chunk_keys_ = fresh;
+    keys_ = std::move(fresh);
+    std::sort(keys_.begin(), keys_.end()); // (chunk by chunk is not tile order)
     const u32 dn = directed_count();
     first_.reserve(dn + 1);
     for (u32 d = 0; d < dn; ++d) {

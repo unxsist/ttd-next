@@ -525,7 +525,17 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
         u32 idx = 0;
         double off = 0;
         locate(v, alpha, back_mm, idx, off);
-        road_lane_at(map, terrain, v.path[idx], off, lane_of(idx, off), p);
+        const RoadStep& st = v.path[idx];
+        road_lane_at(map, terrain, st, off, lane_of(idx, off), p);
+        if (st.move == kMoveBay && st.len > 0) { // a bay's two places side by side: its manoeuvre moved to its own side,
+            // eased in over the first 3 m and out over the last (where it meets the road's lane)
+            const double ix = kInX[st.entry], iy = kInY[st.entry]; // into the bay
+            const double rx = iy, ry = -ix;                         // to the right of the way in
+            const double e = std::clamp(std::min(off, st.len - off) / 3000.0, 0.0, 1.0);
+            const double shift = (v.slot == 0 ? -1.3 : 1.3) * e * e * (3 - 2 * e);
+            p.x += rx * shift;
+            p.y += ry * shift;
+        }
     };
     const double front = vt != nullptr ? vt->guide_front_mm : 1000;
     const double rear = vt != nullptr && vt->guide_rear_mm > 0 ? vt->guide_rear_mm : len - 1000;

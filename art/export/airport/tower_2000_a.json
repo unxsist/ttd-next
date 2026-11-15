@@ -42,6 +42,7 @@
   "glass_window",
   "glass_tower",
   "m_paint_steel",
+  "m_paint_steel_red",
   "m_paint_steel_light",
   "nosnow_door_dark",
   "m_copper",
@@ -49,7 +50,7 @@
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 596020,
+ "bytes": 597264,
  "problems": [],
  "notes": "Control tower of the 1990s on: a slender tapered shaft of white concrete with a glazed stair, a flared cab with outward-leaning glass, a crown, a mast and a radome. Airside (apron) at -Y.",
  "wmask": {
@@ -61,7 +62,7 @@
   "coverage": 0.549,
   "area_m2": 1813.04,
   "borrowed_faces": 45,
-  "seconds": 6.0,
+  "seconds": 54.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -103,6 +104,18 @@
    ],
    "albedo_gain": 0.6,
    "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.2,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -157,6 +170,15 @@
    ],
    "roughness": 0.55,
    "metallic": 0.2
+  },
+  "m_paint_steel_red": {
+   "base_color_linear": [
+    0.4342,
+    0.0194,
+    0.013
+   ],
+   "roughness": 0.45,
+   "metallic": 0.1
   },
   "m_paint_steel_light": {
    "base_color_linear": [

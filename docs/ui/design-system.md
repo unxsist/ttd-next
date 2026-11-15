@@ -505,6 +505,31 @@ One long game from any year between 1850 and 2050 (the plan, "After M2"; docs/co
 - **Buying follows the mode**: V opens a depot of the mode in hand (road depot, shipyard, airport), whose roster
   shows only its mode's vehicles. Without one, a snack says where they are bought and the key of the tool.
 
+### 4.9 The quality pass: building over the land, loading, the frame floor
+
+The design is build-lead's `docs/ui/building.md`; this is the interface's side of it (`WbUiBuild.cpp`).
+
+- **The strip for a line tool** (track, road). Its settings are named chips with their keys, never bare icons: track
+  *Straight first / Slant first* (W), *Follows the land / Keeps level / No bridges or tunnels* (E), *1 in 8 / 16 / 32*
+  (G); road *Street / Main road* (Q), *Finds its way / One corner* (W). Then what the drag is: "Track 640 m · climbs
+  29 m · steepest 1 in 11" (steeper than 1 in 12 in the warning tone), what carries it by kind with a dot in its
+  colour ("cutting 120 m, 6 m deep"), the price, and when refused "Why not?" with the fix's key chip and what it does.
+- **Part colours** (shared with the world's ghost; data colours, never the accent): embankment `#C8964A`, cutting
+  `#9C7653`, bridge `#7FA7CF`, tunnel `#9B87D6`, levelled site `#8F9AA6`, on the ground `#A9B1BC`, refused `neg`.
+- **The side profile**, over the strip while the button is down, as wide as the strip (520 to 760): the land as a
+  filled band with its edge, water, banks filled in their colour, cuttings as the land taken away, bridge piers every
+  8 m, a tunnel dashed through the hill, the steepest stretch named, the heights at both ends, "end +2 m" when the
+  player moved it (PgUp / PgDn, Shift and the wheel), and how much taller it is drawn ("heights ×8").
+- **Tags in the world**: bridges, tunnels and tall banks carry a tag edged in their colour ("Masonry arches · 48 m ·
+  10 m tall · £9,600"); the first problem's tag ends with the fix key. The price at the pointer is the total only.
+- **The first builds teach**: until three lines are built, the first bank, cutting, bridge or tunnel of a drag says why
+  in the strip and its dot pulses once (900 ms). No window of text, ever.
+- **Loading** never shows black or a still: a picture (the saved game's own, or the era's for a new game), what is
+  coming, the stage the world reports, and a bar that fills while a light runs along it. The movie player draws it on its
+  own thread through the level's load; the interface's twin keeps it up until the world says it is ready (`WbLoading.h`).
+- **Settings, Display**: "Hold the monitor's refresh" (on by default) with the lowest resolution it may use (50, 60, 67,
+  75 %) and a live line of what it is doing; Graphics: presets and each switch with its measured cost.
+
 ## 5. Input
 
 - **A hotkey for every tool and window**, shown in its tooltip and in the corner of build-bar buttons. Build

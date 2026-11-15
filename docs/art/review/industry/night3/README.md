@@ -90,6 +90,12 @@ along Y; copies stand side by side as the yard piles. wood `load_logs`, planks `
 ![The loads, a second copy of each beside it](loads_near.jpg)
 ![Ore, the skid tank, drums](loads_near2.jpg)
 
+Steel before coil (core 3: "steel plate and bar"): `load_bar_a` and `load_bar_short_a`, tied bundles of round bar, a
+plate stack and rolled steel joists on bearers, for any year and the only steel load before about 1950 (hot-rolled coil
+is a later product), here beside the coils.
+
+![Bar, plate and joists (left, wagon and lorry) beside the coils (right)](loads_steel.jpg)
+
 ## In the game (v0.4 smoke, Marlvale 1905)
 
 The integrator's v0.4 smoke caught the six early industries of Marlvale and the first road depot and bus stop in the
@@ -122,7 +128,7 @@ weathered and smoking, and fit their sites; the depot reads as a brick and slate
 | The four 1905 industries, made leaner tonight | 4 | 92k/90k/76k/83k down to 59k/67k/55k/62k |
 | Struggling and closed overlays | 56 | 1k to 46k each (most of it merged weeds) |
 | Road station parts (bus stop, goods stop, bus bay, lorry bay, five eras; depots 1905-2045) | 25 | 0.8k to 6k |
-| Cargo loads | 20 | 0.4k to 6.7k |
+| Cargo loads | 22 | 0.4k to 6.7k |
 
 ## Not good enough yet
 

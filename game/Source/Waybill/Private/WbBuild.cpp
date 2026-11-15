@@ -1226,7 +1226,12 @@ void AWbBuild::ReadKeys()
 	bool bUiLeft = false;
 	const bool bUiOn = Ui && Ui->GetWorldPointer(UiPx, bUiLeft);
 	// Engine A: R (the player's "tool.rotate", key 12) turns a station or a depot before it is placed.
-	if (UsesRotateKey() && PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::R) : FKey(EKeys::R)))
+	// build-lead (night 4): turning a station, depot or airport is no longer R (the camera's tilt): the player's "tool.rotate"
+	// key, by default the full stop, or Ctrl + the wheel.
+	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
+	const bool bTurnKey = PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::Period) : FKey(EKeys::Period))
+		|| (bCtrl && (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) || PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)));
+	if (UsesRotateKey() && bTurnKey && !bUiOn)   // with the interface on, its T calls Turn() (docs/ui/keys.md)
 	{
 		State.DepotTurn = (State.DepotTurn + 1) & 3;   // build-lead: a station's own turn too (not the track's shape)
 		bDirty = true;
@@ -1258,14 +1263,15 @@ void AWbBuild::ReadKeys()
 	// tool offers for a refused plan (docs/ui/building.md 3.3, 3.5); without the interface E cycles the height mode.
 	if ((State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Road) && State.bDragging && !bUiOn)   // with the interface on, its keys call the setters
 	{
+		// Never a camera key (W A S D, Q E, R F, Z X, G): PgUp/PgDn the end, Enter the fix, H the height, B the shape.
 		if (PC->WasInputKeyJustPressed(EKeys::PageUp)) { NudgeEndLevel(+1); }
 		if (PC->WasInputKeyJustPressed(EKeys::PageDown)) { NudgeEndLevel(-1); }
-		if (PC->WasInputKeyJustPressed(EKeys::F) && !State.bOk && State.Fixes.Num() > 0) { ApplyFix(0); }
-		if (PC->WasInputKeyJustPressed(EKeys::E)) { CycleHeightMode(); }
+		if (PC->WasInputKeyJustPressed(EKeys::Enter) && !State.bOk && State.Fixes.Num() > 0) { ApplyFix(0); }
+		if (PC->WasInputKeyJustPressed(EKeys::H)) { CycleHeightMode(); }
 	}
 	// build-lead: the road's shape (one corner, or the way round) is a named choice the interface toggles (W:
 	// ToggleRoadShape), no longer a hidden Shift; without the interface W toggles it here.
-	if (!bUiOn && State.Tool == EWbBuildTool::Road && PC->WasInputKeyJustPressed(EKeys::W)) { ToggleRoadShape(); }
+	if (!bUiOn && State.Tool == EWbBuildTool::Road && PC->WasInputKeyJustPressed(EKeys::B)) { ToggleRoadShape(); }
 	if (bUiOn) { return; }
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) && State.Tool != EWbBuildTool::None) { Cancel(); }
 	// A right click (not a right drag, which turns the camera) puts the drag or the tool away.
@@ -2192,6 +2198,10 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	{
 		if (Plan.IsValid() && State.bOk)
 		{
+			// build-lead (night 4): counted for the guide.
+			++State.Built[FMath::Clamp<int32>(uint8(State.Tool), 0, 31)];
+			for (const wb::PlanItem& It : Plan->Plan.items) { if (It.action == wb::PlanAction::Build) { State.SignalsBuilt += (It.signal & 1) + ((It.signal >> 1) & 1); } }
+			if (State.Tool == EWbBuildTool::Track && !State.Joins.IsEmpty()) { ++State.JoinsBuilt; }
 			// Engine A: track laid, taken up or converted goes down (or comes up) along its route first, piece by piece
 			// with a thump each, then the plan is handed in (build.lay 0: at once).
 			const bool bLay = (State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade

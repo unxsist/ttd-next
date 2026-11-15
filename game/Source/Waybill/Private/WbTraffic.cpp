@@ -410,7 +410,7 @@ void FWbTraffic::OnRoadsPatched(const wb::Map& Rails, const FWbMapData& Map, con
 	for (const FIntPoint& P : Changed) { const int32 I = Net.IndexAt(P.X, P.Y); if (I != INDEX_NONE) { Known.Add(I); } }
 	// Only the vehicles with a step on a changed tile: a step that no longer leads the way it did ends the plan there (it
 	// plans again); one standing on such a step leaves (its road was taken up under it).
-	const auto Valid = [&Tiles](const FStep& St) { if (!Tiles.IsValidIndex(St.Tile)) { return false; } const FWbRoadTile& T = Tiles[St.Tile]; return T.Class != 0 && (T.Edges & (1 << St.In)) != 0 && (St.Out == St.In || (T.Edges & (1 << St.Out)) != 0); };
+	const auto Valid = [&Tiles](const FStep& St) { if (St.Bridge != 0) { return true; } if (!Tiles.IsValidIndex(St.Tile)) { return false; } const FWbRoadTile& T = Tiles[St.Tile]; return T.Class != 0 && (T.Edges & (1 << St.In)) != 0 && (St.Out == St.In || (T.Edges & (1 << St.Out)) != 0); };
 	int32 Dropped = 0, Replanned = 0;
 	for (int32 I = Cars.Num() - 1; I >= 0; --I)
 	{
@@ -497,13 +497,14 @@ void FWbTraffic::OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFu
 
 // ---- Lane steps (roads-engine) ------------------------------------------------------------------------------
 
-FWbTraffic::FStep FWbTraffic::MakeStep(int32 Tile, int32 In, int32 Out) const
+FWbTraffic::FStep FWbTraffic::MakeStep(int32 Tile, int32 In, int32 Out, int32 MLane) const
 {
 	FStep St;
 	St.Tile = Tile;
 	St.In = uint8(In);
 	St.Out = uint8(Out);
 	const FWbRoadTile& T = Net.Tiles()[Tile];
+	St.Cls = T.Class;
 #ifdef WB_HAVE_ROAD_GEOM
 	if (bCoreLanes && MapNow)
 	{
@@ -511,12 +512,13 @@ FWbTraffic::FStep FWbTraffic::MakeStep(int32 Tile, int32 In, int32 Out) const
 		const wb::Map& M = MapNow->map;
 		St.Core = wb::RoadStep();
 		St.Core.tile = M.tile_index(T.X, T.Y);
+		St.CoreTile = St.Core.tile;
 		St.Core.entry = uint8(In);
 		St.Core.exit = uint8(Out);
 		St.Core.move = wb::road_move_of(uint8(In), uint8(Out));
 		St.Core.len = wb::kMoveLenMm[St.Core.move];
 		if (T.bDeck) { St.Core.deck_mm = int32(T.DeckZ * 1000.0f); }
-		St.Lane = float(FWbRailSim::RoadLaneOffsetM(T.Surface, T.Class, Year > 0 ? Year : 1950));
+		St.Lane = LaneOf(T.Class, T.Surface, MLane);
 		St.Len = float(St.Core.len) / 1000.0f;
 		St.Radius = St.Core.move == wb::kMoveStraight ? 1e6f : 4.0f;
 		St.bFilled = false;
@@ -527,6 +529,23 @@ FWbTraffic::FStep FWbTraffic::MakeStep(int32 Tile, int32 In, int32 Out) const
 	St.Radius = float(Net.WayMinRadius(T, In, Out));
 	St.bFilled = true;
 	return St;
+}
+
+float FWbTraffic::LaneOf(uint8 Cls, uint8 Surface, int32 MLane) const
+{
+#ifdef WB_HAVE_ROAD_GEOM
+	if (Cls >= 5)
+	{
+		// A motorway (its surface the generation): the lane the car keeps, 0 the outer one (docs/core/api.md 24.6).
+		const int32 Gen = FMath::Clamp(int32(Surface), 0, 3);
+		return float(wb::motorway_lane_offset_mm(Gen, FMath::Clamp(MLane, 0, wb::kMotorwayLanes[Gen] - 1))) / 1000.0f;
+	}
+	return float(FWbRailSim::RoadLaneOffsetM(Surface, Cls, Year > 0 ? Year : 1950));
+#else
+	(void)MLane;
+	FWbRoadTile T; T.Class = Cls; T.Surface = Surface; T.Edges = 1 | 4;
+	return float(FWbRoadNet::LaneOffset(T));
+#endif
 }
 
 void FWbTraffic::FillStep(FCar& Car, int32 K) const
@@ -545,9 +564,10 @@ void FWbTraffic::FillStep(FCar& Car, int32 K) const
 #endif
 }
 
-void FWbTraffic::LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse) const
+void FWbTraffic::LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse, double* OutZ) const
 {
 	if (bOutReverse) { *bOutReverse = false; }
+	if (OutZ) { *OutZ = -1e9; }
 #ifdef WB_HAVE_ROAD_GEOM
 	if (bCoreLanes && MapNow)
 	{
@@ -558,6 +578,7 @@ void FWbTraffic::LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector
 		if (OutDir.IsNearlyZero()) { OutDir = FVector2D(1, 0); }
 		OutCurv = Pt.curvature;
 		if (bOutReverse) { *bOutReverse = Pt.reverse; }
+		if (OutZ) { *OutZ = Pt.z; }
 		return;
 	}
 #endif
@@ -594,6 +615,15 @@ bool FWbTraffic::NextStep(FCar& Car, FStep& Out)
 		{
 			const wb::RoadStep& C = List.v[I];
 			const int32 Tile = Net.IndexAt(M.tile_x(C.tile), M.tile_y(C.tile));
+			if (C.bridge != 0)
+			{
+				// Onto a bridge, along it, off it: always (a bridge goes somewhere); the tile under may have no road at all.
+				if (C.bridge > M.road_bridges.size()) { continue; }
+				Tiles[I] = Tile;
+				W[I] = 6.0f;
+				Total += W[I];
+				continue;
+			}
 			if (Tile == INDEX_NONE) { continue; }
 			Tiles[I] = Tile;
 			const FWbRoadTile& T = Net.Tiles()[Tile];
@@ -617,7 +647,21 @@ bool FWbTraffic::NextStep(FCar& Car, FStep& Out)
 		int32 Chosen = -1;
 		for (int32 I = 0; I < List.n; ++I) { Pick -= W[I]; if (W[I] > 0.0f && Pick <= 0.0f) { Chosen = I; break; } }
 		if (Chosen < 0) { for (int32 I = List.n - 1; I >= 0; --I) { if (W[I] > 0.0f) { Chosen = I; break; } } }
-		Out = MakeStep(Tiles[Chosen], List.v[Chosen].entry, List.v[Chosen].exit);
+		// The walker's own step (a bridge's index and deck height kept), its class and lane from its road.
+		const wb::RoadStep& C = List.v[Chosen];
+		const wb::u16 Road = C.bridge != 0 ? M.road_bridges[C.bridge - 1u].road : M.tile(M.tile_x(C.tile), M.tile_y(C.tile)).road;
+		Out = FStep();
+		Out.Tile = Tiles[Chosen];
+		Out.In = C.entry;
+		Out.Out = C.exit;
+		Out.Core = C;
+		Out.CoreTile = C.tile;
+		Out.Bridge = C.bridge;
+		Out.Cls = wb::road_class(Road);
+		Out.Lane = LaneOf(Out.Cls, wb::road_surface(Road), Car.MLane);
+		Out.Len = float(C.len) / 1000.0f;
+		Out.Radius = C.move == wb::kMoveStraight ? 1e6f : 4.0f;
+		Out.bFilled = false;
 		return true;
 	}
 #endif
@@ -676,12 +720,17 @@ void FWbTraffic::PlanAhead(FCar& Car, double Need)
 	}
 }
 
-void FWbTraffic::SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse) const
+void FWbTraffic::SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse, double* OutDeckZ) const
 {
 	int32 K = 0;
 	while (K < Car.Path.Num() - 1 && S > Car.Path[K].Len) { S -= Car.Path[K].Len; ++K; }
 	const FStep& St = Car.Path[K];
-	LanePoint(St, S, OutPos, OutDir, OutCurv, bOutReverse);
+	double Z = -1e9;
+	LanePoint(St, S, OutPos, OutDir, OutCurv, bOutReverse, &Z);
+	if (OutDeckZ) { *OutDeckZ = St.Bridge != 0 ? Z : -1e9; }
+	// Past the step it is on, where the next has another lane offset: where it would be with its own offset kept (it is
+	// eased over once it gets there), so nothing jumps sideways at the boundary.
+	if (K > 0 && FMath::Abs(Car.Path[0].Lane - St.Lane) > 0.05f) { OutPos += FVector2D(-OutDir.Y, OutDir.X) * double(Car.Path[0].Lane - St.Lane); }
 	// Off the end of a plan that could not go on (the map's edge): straight on.
 	if (S > St.Len) { OutPos += OutDir * (S - St.Len); }
 }
@@ -701,7 +750,9 @@ void FWbTraffic::Settle(FCar& Car, double FromS, double ToS)
 	{
 		const double S = FromS + Run * double(I) / double(N);
 		bool bReverse = false;
-		SampleAhead(Car, S, P, D, K, &bReverse);
+		double DeckZ = -1e9;
+		SampleAhead(Car, S, P, D, K, &bReverse, &DeckZ);
+		Car.DeckZ = DeckZ;
 		// The kerb offset eases in or out over its distance.
 		if (Car.LatLeft > 0.0)
 		{
@@ -875,10 +926,10 @@ double FWbTraffic::RoomBeyond(const FCar& Car, int32 K) const
 	for (int32 M = K + 1; M < Car.Path.Num() && M <= K + 3 && Room >= 1e6; ++M)
 	{
 		const FStep& St = Car.Path[M];
-		for (const int32 J : OnTile[St.Tile])
+		if (const TArray<int32, TInlineAllocator<4>>* Occ = Occupants(St)) for (const int32 J : *Occ)
 		{
 			const FCar& O = Cars[J];
-			if (&O == &Car || O.Path.Num() == 0 || O.Path[0].In != St.In) { continue; }
+			if (&O == &Car || O.Path.Num() == 0 || O.Path[0].In != St.In || O.Path[0].Bridge != St.Bridge) { continue; }
 			const double Tail = Base + O.S - Kinds[O.Kind].Tail + O.Speed * 1.5;
 			Room = FMath::Min(Room, Tail);
 		}
@@ -998,11 +1049,15 @@ void FWbTraffic::Step(double Dt)
 	Now += Dt;
 	++StepsDone;
 	for (TArray<int32, TInlineAllocator<4>>& L : OnTile) { L.Reset(); }
+	BridgeOn.Reset();
 	FreshTiles.Reset();
 	for (int32 I = 0; I < Cars.Num(); ++I)
 	{
 		const FCar& C = Cars[I];
-		if (C.State != ECar::Parked && C.bActive && !C.bLimbo && C.Path.Num() > 0 && OnTile.IsValidIndex(C.Path[0].Tile)) { OnTile[C.Path[0].Tile].Add(I); }
+		if (C.State == ECar::Parked || !C.bActive || C.bLimbo || C.Path.Num() == 0) { continue; }
+		const FStep& St = C.Path[0];
+		if (St.Bridge != 0) { BridgeOn.FindOrAdd((int64(St.Bridge) << 32) | int64(St.CoreTile)).Add(I); }
+		else if (OnTile.IsValidIndex(St.Tile)) { OnTile[St.Tile].Add(I); }
 	}
 	GrantBoxes();
 	const double EraSlow = Year < 1918 ? 0.75 : 1.0;
@@ -1016,7 +1071,7 @@ void FWbTraffic::Step(double Dt)
 		const double H = Dt * double(FMath::Clamp<int64>(StepsDone - Car.SteppedAt, 1, Car.Every));
 		Car.SteppedAt = StepsDone;
 		Car.WasPos = Car.Pos; Car.WasDir = Car.Dir; Car.WasTPos = Car.TPos; Car.WasTDir = Car.TDir;
-		Car.WasRolled = Car.Rolled; Car.WasSteer = Car.Steer; Car.WasPitch = Car.Pitch; Car.WasRoll = Car.Roll;
+		Car.WasRolled = Car.Rolled; Car.WasSteer = Car.Steer; Car.WasPitch = Car.Pitch; Car.WasRoll = Car.Roll; Car.WasDeckZ = Car.DeckZ;
 		const FKind& Kind = Kinds[Car.Kind];
 		if (Car.bLimbo) { Car.Park -= float(H); if (Car.Park > 0.0f) { continue; } Car.Park = 1.0f; if (Place(Car)) { Car.WasPos = Car.Pos; Car.WasDir = Car.Dir; Car.WasTPos = Car.TPos; Car.WasTDir = Car.TDir; } continue; }
 		if (Car.State == ECar::Parked)
@@ -1043,16 +1098,15 @@ void FWbTraffic::Step(double Dt)
 		// The plan: as far ahead as it could need to brake, and a little more.
 		const double Look = FMath::Max(30.0, Car.Speed * Car.Speed / (2.0 * Kind.Brake) + 25.0);
 		PlanAhead(Car, Look);
-		const FWbRoadTile& T0 = Tiles[Car.Path[0].Tile];
 		// What it wants: the road's speed (its own taste a little either side), less in the bends ahead (its grip on the
 		// lane's radius), braking for each in good time.
-		double Want = FMath::Min(Kind.MaxSpeed, ClassSpeed(T0.Class) * Car.Desire) * EraSlow;
+		double Want = FMath::Min(Kind.MaxSpeed, ClassSpeed(Car.Path[0].Cls) * Car.Desire) * EraSlow;
 		{
 			double D = -Car.S;
 			for (int32 K = 0; K < Car.Path.Num() && D < Look; ++K)
 			{
 				const FStep& St = Car.Path[K];
-				const double Cap = FMath::Min(FMath::Sqrt(Kind.Grip * FMath::Max(double(St.Radius), 1.0)), ClassSpeed(Tiles[St.Tile].Class) * Car.Desire * EraSlow);
+				const double Cap = FMath::Min(FMath::Sqrt(Kind.Grip * FMath::Max(double(St.Radius), 1.0)), ClassSpeed(St.Cls) * Car.Desire * EraSlow);
 				const double Reach = FMath::Max(D, 0.0);
 				Want = FMath::Min(Want, FMath::Sqrt(Cap * Cap + 2.0 * Kind.Brake * 0.8 * Reach));
 				D += St.Len;
@@ -1067,11 +1121,11 @@ void FWbTraffic::Step(double Dt)
 		for (int32 K = 0; K < Car.Path.Num() && D < Look; ++K)
 		{
 			const FStep& St = Car.Path[K];
-			for (const int32 J : OnTile[St.Tile])
+			if (const TArray<int32, TInlineAllocator<4>>* Occ = Occupants(St)) for (const int32 J : *Occ)
 			{
 				if (J == I) { continue; }
 				const FCar& O = Cars[J];
-				if (O.Path[0].In != St.In || (K == 0 && O.S <= Car.S)) { continue; }
+				if (O.Path[0].In != St.In || O.Path[0].Bridge != St.Bridge || (K == 0 && O.S <= Car.S)) { continue; }
 				Consider(D + O.S - Kinds[O.Kind].Tail - Kind.Nose, O.Speed);
 			}
 			if (const TArray<int32, TInlineAllocator<2>>* On = ObstaclesOn.Find(St.Tile))
@@ -1099,7 +1153,7 @@ void FWbTraffic::Step(double Dt)
 					if (Along > 0.0 && Along < FMath::Min(Look, 18.0) && Side < Kind.Width * 0.5 + 0.6) { Consider(Along - Kind.Nose - 1.2, 0.0); }
 				}
 			}
-			if (K >= 1 && BoxAt == INDEX_NONE && IsBox(St.Tile)) { BoxAt = K; BoxLine = D - Kind.Nose - 0.6; }
+			if (K >= 1 && BoxAt == INDEX_NONE && St.Bridge == 0 && Tiles.IsValidIndex(St.Tile) && IsBox(St.Tile)) { BoxAt = K; BoxLine = D - Kind.Nose - 0.6; }
 			D += St.Len;
 		}
 		const bool bFirstInLane = Gap > BoxLine;
@@ -1234,8 +1288,17 @@ void FWbTraffic::Step(double Dt)
 			Car.Behind[1] = Car.Behind[0];
 			Car.Behind[0] = Car.Path[0];
 			Car.Path.RemoveAt(0);
+			// Where the lane's offset changes (a wider road, onto or off a motorway) it keeps its place across and eases over.
+			const double Jump = double(Car.Behind[0].Lane - Car.Path[0].Lane);
+			if (Car.State == ECar::Driving && FMath::Abs(Jump) > 0.05)
+			{
+				Car.Lat += Jump;
+				Car.LatFrom = Car.Lat; Car.LatTo = 0.0;
+				Car.LatOver = Car.LatLeft = FMath::Clamp(FMath::Abs(Car.Lat) * 8.0, 6.0, 40.0);
+			}
 		}
 		if (Car.State == ECar::PullingOut && Car.LatLeft <= 0.0) { Car.State = ECar::Driving; Car.Blink = 0; Car.Lat = 0.0; }
+
 		// Indicators: for the turn at the next box ahead, from 30 m out.
 		if (Car.State == ECar::Driving)
 		{
@@ -1247,7 +1310,7 @@ void FWbTraffic::Step(double Dt)
 			}
 			// Looking for a kerb now and then (a street, a free place on its side, not in view's middle of a junction).
 			Car.Park -= float(H);
-			if (Car.Park <= 0.0f && Car.Path.Num() > 2)
+			if (Car.Park <= 0.0f && Car.Path.Num() > 2 && Car.Path[2].Bridge == 0 && Tiles.IsValidIndex(Car.Path[2].Tile))
 			{
 				Car.Park = 30.0f + 90.0f * Rand01(Car.Rng);
 				const FStep& St = Car.Path[2];
@@ -1530,6 +1593,7 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 			if (Car.Rng == 0) { Car.Rng = 1; }
 			Car.Paint = uint8(Rand01(Car.Rng) * 255.0f);
 			Car.Desire = 0.88f + 0.22f * Rand01(Car.Rng);
+			Car.MLane = uint8(Car.Desire > 1.06f ? 2 : Car.Desire > 0.98f ? 1 : 0);   // on a motorway: the quicker further in
 			Car.Park = 20.0f + 100.0f * Rand01(Car.Rng);
 			float Pick = Rand01(Car.Rng) * TotalWeight;
 			Car.Kind = Choice.Last();
@@ -1902,9 +1966,11 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		if (D.IsNearlyZero()) { D = Car.Dir; }
 		const double CamDist = bHaveCam ? FVector::Distance(FVector(P.X, P.Y, CamMap.Z - CamHeight), CamMap) : 0.0;
 		++DrawnCount;
-		// On the ground at both axles; the body leans about its roll height.
+		// On the ground at both axles (on a bridge's deck, the deck's road); the body leans about its roll height.
+		const double Deck = Car.DeckZ > -1e8 && Car.WasDeckZ > -1e8 ? FMath::Lerp(Car.WasDeckZ, Car.DeckZ, A) : Car.DeckZ > -1e8 ? Car.DeckZ : Car.WasDeckZ;
+		const auto GroundCar = [&Ground, Deck](const FVector2D& Q) { return Deck > -1e8 ? Deck : Ground(Q); };
 		const FVector2D Fr = P - D * Kind.FrontY, Re = P - D * Kind.RearY;
-		const double ZF = Ground(Fr), ZR = Ground(Re);
+		const double ZF = GroundCar(Fr), ZR = GroundCar(Re);
 		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
 		const FVector Forward = FVector(D.X, D.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 		if (!Kind.bArt)
@@ -1979,7 +2045,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 			FVector2D TD = (Car.WasTDir * (1.0 - A) + Car.TDir * A).GetSafeNormal();
 			if (TD.IsNearlyZero()) { TD = D; }
 			const FVector2D TB = FVector2D(Pin.X, Pin.Y) - TD * (Kind.TrailerRearY - Kind.Kingpin.Y);
-			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - Ground(TB)) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
+			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - GroundCar(TB)) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
 			Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Kind.TrailerPaintSlot2, PaintKey, CA, CB), Trailer);

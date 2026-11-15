@@ -175,6 +175,9 @@ private:
 		// and radius exactly as the core measures them once the step after it is known (bFilled).
 		float Lane = 1.5f;
 		bool bFilled = false;
+		uint8 Cls = 1;          // its road's class (a bridge's own)
+		uint16 Bridge = 0;      // on a road bridge's deck: its index + 1 (Tile is then the road under it, or none)
+		uint32 CoreTile = 0;    // the map's tile index (the one under a deck)
 #ifdef WB_HAVE_ROAD_GEOM
 		wb::RoadStep Core;
 #endif
@@ -222,6 +225,8 @@ private:
 		TArray<TPair<int32, int32>, TInlineAllocator<8>> Slots;   // parked: its instances in the parked batches (batch, slot)
 		float Weather[16] = {};       // its weathering (custom data), worked out once
 		bool bWeather = false;
+		uint8 MLane = 0;              // on a motorway the lane it keeps (0 the outer one; quicker drivers further in)
+		double DeckZ = -1e9, WasDeckZ = -1e9;   // on a bridge's deck: the road's height there
 		bool IsParked() const { return State == ECar::Parked; }
 	};
 	// A town, or (bCountry) a kilometre square of country road outside every town: its through traffic.
@@ -267,11 +272,20 @@ private:
 	void Draw(double Alpha, const AWbTerrain* Terrain);
 	bool CrossingClosed(int32 Tile) const;
 	// roads-engine
-	FStep MakeStep(int32 Tile, int32 In, int32 Out) const;
+	FStep MakeStep(int32 Tile, int32 In, int32 Out, int32 MLane = 0) const;
+	/** The lane a step is driven in: its road's lane offset, a motorway's lane by the car's choice. */
+	float LaneOf(uint8 Cls, uint8 Surface, int32 MLane) const;
+	/** The vehicles whose front axle is on a step's way (a tile's, or a bridge piece's). */
+	const TArray<int32, TInlineAllocator<4>>* Occupants(const FStep& St) const
+	{
+		if (St.Bridge == 0) { return OnTile.IsValidIndex(St.Tile) ? &OnTile[St.Tile] : nullptr; }
+		return BridgeOn.Find((int64(St.Bridge) << 32) | int64(St.CoreTile));
+	}
+	TMap<int64, TArray<int32, TInlineAllocator<4>>> BridgeOn;
 	void PlanAhead(FCar& Car, double Need);
-	void SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse = nullptr) const;
-	/** A point of a step's lane (the core's when it has the roads, else the tile's way). */
-	void LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse = nullptr) const;
+	void SampleAhead(const FCar& Car, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse = nullptr, double* OutDeckZ = nullptr) const;
+	/** A point of a step's lane (the core's when it has the roads, else the tile's way); OutZ: the lane's height. */
+	void LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurv, bool* bOutReverse = nullptr, double* OutZ = nullptr) const;
 	/** Its length and radius as the core measures them, now that the steps either side are known. */
 	void FillStep(FCar& Car, int32 K) const;
 	bool Conflict(const FWbRoadTile& T, int32 InA, int32 OutA, int32 InB, int32 OutB) const;

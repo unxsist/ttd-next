@@ -70,6 +70,8 @@ constexpr u8 kTilePylon = 0x08;     // a guideway pylon stands here (docs/core/a
 // A road bridge deck (docs/core/api.md 20.5): Tile::road runs on a deck at bridge_level (a straight along
 // its arms), of kind bridge_kind; Tile::bridge stays kAxisNone (that is a rail deck). Nothing else on the tile.
 constexpr u8 kTileRoadDeck = 0x10;
+// Land kept for a motorway that is planned and not yet built (docs/core/api.md 24.6): towns build no houses there.
+constexpr u8 kTileRoadReserve = 0x20;
 
 struct Tile {
     u8 ground = 0;       // Ground

@@ -120,7 +120,18 @@ yellow stock brick) next to `_a` (slate, red brick). `world` agrees each new lin
   towns build like houses (footprint, class 1, plot housing, years): `park_*`, `allotment_*`, `playground_*`,
   `pitch_*`.
 
-## 6. Order of work
+## 6. Signs are legible (the plan's decision, 15 November 2026)
+
+Shop fascias, pub names, enamel signs, ghost signs, posters and lightboxes carry **legible lettering**. This replaces the
+older "never legible" lines in `docs/art/eras.md`. Real sign-writing is a large part of what makes a street read as real
+and of its period, and the player can zoom right in. The conditions:
+
+- Every name is invented and checked against real brands and firms. 2d retook four that were real.
+- Nothing imitates a real logo or a trademark typeface.
+- Names fit the county's invented places and families (Marlvale, Aldermere, Sallowwold, Hollowbrook, Harker, Pell, ...).
+- A street never repeats a name: shop variants now, a per-instance sign pick in the material later (`colour`).
+
+## 7. Order of work
 
 Era by era, where the most screen is: **1890** terraces and high street, then **1965**, **2045**, **1930** and **1995**,
 then industries and stations (painted ironwork, company colours, tanks, containers, stacked goods, canopies and benches

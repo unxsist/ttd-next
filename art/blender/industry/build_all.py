@@ -27,6 +27,14 @@ import mats  # noqa: E402
 import registry  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "cpumask" in ARGS:
+    # --cpumask: bake the weathering masks on the CPU at below-normal priority (the mask baker's switch for a long GPU queue)
+    os.environ["TTD_WMASK_DEVICE"] = "CPU"
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _geo(part):

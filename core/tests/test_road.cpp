@@ -974,6 +974,10 @@ WB_TEST(a_motorway_with_its_corridor_carries_coaches_faster) {
     coach.length_mm = 12000;
     coach.guide_rear_mm = 9000;
     c->vehicles.push_back(coach);
+    VehicleType slow = coach;
+    slow.id = "test_slow_lorry";
+    slow.max_speed_mm_s = 16667; // 60 km/h
+    c->vehicles.push_back(slow);
     ContentPtr content = c;
     World w;
     w.init(content, 192, 48, kLand, 3);
@@ -1012,18 +1016,30 @@ WB_TEST(a_motorway_with_its_corridor_carries_coaches_faster) {
     WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
     WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
     WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_coach")}));
+    const u32 slow_line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(slow_line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(slow_line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(slow_line, {content->find_vehicle("test_slow_lorry")}));
+    for (int k = 0; k < 2; ++k) WB_MUST(w, cmd::buy_road_vehicle(slow_line, depot));
     for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(line, depot));
     i32 top = 0;
-    u32 arrivals = 0;
+    u32 arrivals = 0, overtaking = 0, changes = 0;
     for (int t = 0; t < 30 * 600; ++t) {
         w.step();
         for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
         w.events.clear();
         for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
-            if (w.road_vehicles.alive_at(i)) top = std::max(top, w.road_vehicles.at(i).speed_q);
+            if (w.road_vehicles.alive_at(i)) {
+                const RoadVehicle& v = w.road_vehicles.at(i);
+                if (v.vehicles[0] == static_cast<u16>(content->find_vehicle("test_coach"))) top = std::max(top, v.speed_q);
+                overtaking += v.mlane > 0 ? 1u : 0u;
+                changes += v.mlane_t == kLaneChangeTicks ? 1u : 0u;
+            }
     }
     const double kmh = top / 65536.0 * kTicksPerSecond * 3.6 / 1000.0;
-    std::printf("  coaches: %u arrivals in 10 minutes, top speed %.0f km/h\n", arrivals, kmh);
+    std::printf("  coaches and slow lorries: %u arrivals in 10 minutes, coaches' top speed %.0f km/h, %u lane changes, %u vehicle-ticks in an overtaking lane\n", arrivals,
+                kmh, changes, overtaking);
+    WB_EXPECT(changes >= 2);
     WB_EXPECT(arrivals >= 4);
     WB_EXPECT(kmh > 112);
 }
@@ -1098,6 +1114,15 @@ WB_TEST(a_road_bridges_a_motorway_and_buses_climb_over_it) {
     if (!bridges.empty())
         std::printf("  bridge: %d pieces from node (%d, %d), top %.1f m, banks %.1f and %.1f m; plan %lld (bridge %lld)\n", bridges[0].pieces, bridges[0].hx, bridges[0].hy,
                     bridges[0].top_mm / 1000.0, bridges[0].a_mm / 1000.0, bridges[0].b_mm / 1000.0, static_cast<long long>(p.cost), static_cast<long long>(p.cost_bridge));
+    // Its parts, in order (ground, the bridge, ground), and its side profile a point a node.
+    std::printf("  parts:");
+    for (const PlanPart& pp : p.parts) std::printf(" %d(%d tiles, %d m, extent %d, %lld)", static_cast<int>(pp.kind), pp.tiles, pp.length_m, pp.extent_m, static_cast<long long>(pp.cost));
+    std::printf("; profile %zu points\n", p.profile.size());
+    WB_EXPECT(p.parts.size() == 3 && p.parts[1].kind == PartKind::Bridge && p.parts[1].extent_m >= 6 && p.parts[1].why == Err::RoadInTheWay);
+    WB_EXPECT_EQ(p.profile.size(), 38u);
+    i32 top = 0;
+    for (const ProfilePoint& pt : p.profile) top = std::max(top, pt.track_mm);
+    WB_EXPECT(top >= (kLand + 6) * 1000);
     WB_MUST(w, c);
     WB_EXPECT_EQ(w.map.road_bridges.size(), 1u);
     // The corridor under it is untouched.
@@ -1140,6 +1165,26 @@ WB_TEST(a_road_bridges_a_motorway_and_buses_climb_over_it) {
     WB_EXPECT(back.load_snapshot(snap.data(), snap.size(), content, &err));
     WB_EXPECT_EQ(back.hash(), w.hash());
     WB_EXPECT_EQ(back.map.road_bridges.size(), 1u);
+    // Ambient traffic's walker goes over it too: from the street south of it northwards, straight on.
+    {
+        RoadStep ws;
+        WB_EXPECT(present::road_step_start(w.map, 40, 8, kPieceNS, 0, ws));
+        u32 on = 0, after = 0;
+        for (int k = 0; k < 40; ++k) {
+            present::RoadStepList next;
+            present::road_next_steps(w.map, ws, next);
+            if (next.n == 0) break;
+            int pick = 0;
+            for (int q = 0; q < next.n; ++q)
+                if (next.v[q].exit == kEdgeN) pick = q;
+            ws = next.v[pick];
+            if (ws.bridge != 0) ++on;
+            else if (on > 0) ++after;
+        }
+        std::printf("  the walker: %u steps on the bridge, %u after it\n", on, after);
+        WB_EXPECT_EQ(on, 17u);
+        WB_EXPECT(after > 3);
+    }
     // The geometry draws it.
     present::RoadGeometry g;
     present::build_road_geometry(w.map, nullptr, 0, 0, 96, 48, g);
@@ -1172,4 +1217,37 @@ WB_TEST(a_diagonal_road_bridges_a_river) {
         WB_MUST(w, cmd::remove_road_bridge(bx, by));
         WB_EXPECT(w.map.road_bridges[0].pieces == 0 && road_bridge_from(w.map, bridges[0].hx, bridges[0].hy, bridges[0].heading) < 0);
     }
+}
+
+WB_TEST(the_road_authority_lays_a_planned_motorway_when_its_year_comes) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 192, 48, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    add_town(w, "Ashby", 12, kRow);
+    add_town(w, "Brandon", 178, kRow);
+    WB_MUST(w, cmd::set_calendar_date(1955, 100));
+    // From the edge of one town to the other's, along row 30 with a bend north-east and back.
+    const std::vector<std::pair<i32, i32>> line = {{20 * 8000, 30 * 8000 + 4000}, {60 * 8000, 30 * 8000 + 4000}, {75 * 8000, 45 * 8000 + 4000}, {170 * 8000, 45 * 8000 + 4000}};
+    WB_MUST(w, cmd::plan_motorway(1962, -1, line));
+    WB_EXPECT_EQ(w.motorway_plans.size(), 1u);
+    WB_EXPECT((w.map.tile(40, 30).flags & kTileRoadReserve) != 0 && w.map.tile(40, 30).road == 0);
+    // It saves and loads as a plan.
+    std::vector<u8> snap;
+    w.save_snapshot(snap);
+    World back;
+    std::string err;
+    WB_EXPECT(back.load_snapshot(snap.data(), snap.size(), content, &err));
+    WB_EXPECT_EQ(back.motorway_plans.size(), 1u);
+    // 1962 comes: it is laid, a town's road, with its corridor; its land is no longer kept.
+    WB_MUST(w, cmd::set_calendar_date(1962, 364));
+    for (int t = 0; t < 30 * 60 * 3; ++t) w.step();
+    std::printf("  in %d: plan state %u, tries %u\n", w.cal.year, w.motorway_plans[0].state, w.motorway_plans[0].tries);
+    WB_EXPECT_EQ(w.motorway_plans[0].state, 1u);
+    WB_EXPECT(road_is_motorway(w.map.tile(40, 30).road) && w.map.tile(40, 30).owner == 0xFF);
+    WB_EXPECT((w.map.tile(40, 30).flags & kTileRoadReserve) == 0);
+    WB_EXPECT(road_is_corridor(w.map.tile(40, 32).road));
+    // A plan whose year has passed is laid at once (a map that starts late).
+    WB_MUST(w, cmd::plan_motorway(1960, -1, {{20 * 8000, 10 * 8000 + 4000}, {60 * 8000, 10 * 8000 + 4000}}));
+    WB_EXPECT(w.motorway_plans.back().state == 1 && road_is_motorway(w.map.tile(40, 10).road));
 }

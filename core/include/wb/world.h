@@ -532,7 +532,20 @@ struct RoadVehicle : Carrier {
     u32 breakdown_stop = 0;     // ticks it still stands after a fault
     u32 breakdown_slow = 0;     // ticks it still runs at half speed
     i64 kerb_odo = -1;          // its odometer when it last pulled away from a kerbside stop (the screen eases it back into its lane), -1 none
+    u8 mlane = 0;               // on a motorway: its lane (0 the outer, slow one; docs/core/api.md 24.6)
+    u8 mlane_from = 0;          // the lane it is changing from, while mlane_t runs
+    u16 mlane_t = 0;            // ticks left of a lane change (kLaneChangeTicks), 0 none
     i32 length_mm = 0;          // derived from its type
+};
+
+// A motorway the road authority will build (docs/core/api.md 24.6): the generator's plan for a running game.
+struct MotorwayPlan {
+    i32 opens = 0;     // the year it is laid
+    i8 gen = -1;       // its generation then (-1: the year's)
+    u8 state = 0;      // 0 waiting, 1 laid
+    u16 tries = 0;     // years it could not be laid yet
+    std::vector<std::pair<i32, i32>> points;       // its line, mm (road_polyline)
+    std::vector<std::pair<i32, i32>> interchanges; // nodes where an interchange goes (half tiles)
 };
 
 // ---- Ships (docs/core/api.md 22, docs/mechanics/15-water.md 4.6) ----------------------------
@@ -745,6 +758,7 @@ struct World {
     Pool<AirportState> airports; // docs/core/api.md 21: one per airport part
     Pool<Aircraft> aircraft;
     Pool<RoadVehicle> road_vehicles; // docs/core/api.md 20
+    std::vector<MotorwayPlan> motorway_plans; // docs/core/api.md 24.6
     std::vector<Lock> locks; // by id (the low end tile's index); docs/core/api.md 22.3
     Pool<Ship> ships;        // docs/core/api.md 22.5
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block

@@ -52,7 +52,7 @@ the street life of a real Victorian town**, which the 1905 village does not yet 
 | Houses | Cottages (exist), then **terraces**: two-up two-down and larger bay-fronted terraces in long rows straight from the street, back yards with privies and wash-houses, back alleys | Northern English and Flemish industrial terraces. Red or yellow stock brick, stone or brick dressings, slate roofs, many chimney stacks, sash windows, doorsteps on the pavement |
 | Better houses | Semi-detached and detached villas in their own gardens toward the edge, behind walls and railings | Victorian villas: polychrome brick, bay windows, gables with bargeboards, conservatories |
 | Flats | Few: tenement blocks of four storeys near the works in the biggest towns | Model dwellings: plain brick, iron balconies, courtyards |
-| Shops and centre | Shops on the ground floor of three- and four-storey buildings on the main streets, timber shop fronts with plate glass and striped canvas awnings; a covered market hall; a bank and a corn exchange in stone; hotels by the station | High Victorian commercial: stone, terracotta, cast iron, painted signs (never legible) |
+| Shops and centre | Shops on the ground floor of three- and four-storey buildings on the main streets, timber shop fronts with plate glass and striped canvas awnings; a covered market hall; a bank and a corn exchange in stone; hotels by the station | High Victorian commercial: stone, terracotta, cast iron, painted signs (legible invented names since 15 November 2026: `town-colour.md` section 6) |
 | Civic | Town hall with a clock tower; board school (tall windows, bell turret); chapels; a Carnegie-style library; a drill hall; public baths | Gothic and classical revival in stone and red brick |
 | Industry | Mills and warehouses of five storeys with rows of iron-framed windows and a tall square chimney; maltings with kilns; a gasworks with a gasholder in a lattice frame; foundries; a brewery; coal yards | Brick, iron, slate; everything sooted; steam and smoke from every stack |
 | Stations | Brick or stone station building with platform canopies on iron columns with valance boards, footbridges, goods sheds, engine sheds, signal boxes, water towers (all exist for the country station). A town station has an iron-and-glass train shed over its platforms | Station building and canopy kit (exists); add the train shed |
@@ -139,7 +139,7 @@ tile.
 - **Wires**: everywhere: timber poles with crossarms and many wires along every street (power and
   telephone), tram span wires, trolleybus wires on main roads from the late 1930s.
 - **Signs and furniture**: enamel road signs with symbols, telephone kiosks, bus stop flags,
-  petrol pumps at the kerb, pillar boxes, hoardings with (illegible) posters, shelters on the
+  petrol pumps at the kerb, pillar boxes, hoardings with posters (legible invented names: `town-colour.md` section 6), shelters on the
   promenade.
 - **Planting**: street trees in the suburbs, front gardens, recreation grounds, allotments.
 

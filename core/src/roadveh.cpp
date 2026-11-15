@@ -35,7 +35,7 @@ constexpr i32 kLookMm = 90000;            // how far ahead a vehicle looks for o
 // ---- Lanes ----------------------------------------------------------------------
 // Each movement runs through two half-lanes: the inbound one at the edge it comes in by, then the
 // outbound one at the edge it leaves by; each is 4,000 lane units long, whatever the movement's length.
-u64 lane_key(u32 tile, u8 edge, u8 out) { return (static_cast<u64>(tile) << 3) | (static_cast<u64>(edge) << 1) | out; }
+u64 lane_key(u32 tile, u8 edge, u8 out, u8 lane = 0) { return (static_cast<u64>(tile) << 6) | (static_cast<u64>(lane & 7u) << 3) | (static_cast<u64>(edge) << 1) | out; }
 
 struct Occ {
     u64 key = 0;
@@ -99,7 +99,7 @@ void register_wait(const World& w, const RoadVehicle& v, u32 slot, std::vector<W
     out.push_back(Wait{n.tile, n.entry, n.exit, v.still, slot});
 }
 
-void register_vehicle(const RoadVehicle& v, u32 slot, std::vector<Occ>& out) {
+void register_vehicle(const Map& m, const RoadVehicle& v, u32 slot, std::vector<Occ>& out) {
     if (v.state == RoadState::InDepot || v.path.empty()) return;
     i64 left = v.length_mm;
     for (u32 k = v.head_idx + 1; k-- > 0 && left > 0;) {
@@ -109,27 +109,33 @@ void register_vehicle(const RoadVehicle& v, u32 slot, std::vector<Occ>& out) {
         left -= hi - lo;
         if (!in_lanes(s.move) || s.len == 0) continue;
         const i32 mid = s.len / 2;
-        if (lo < mid) out.push_back(Occ{lane_key(s.tile, s.entry, 0), lo * 8000 / s.len, min_of(hi, mid) * 8000 / s.len, slot, v.speed_q});
-        if (hi > mid) out.push_back(Occ{lane_key(s.tile, s.exit, 1), (max_of(lo, mid) - mid) * 8000 / s.len, (hi - mid) * 8000 / s.len, slot, v.speed_q});
+        // On a motorway it is in its lane (and while changing, in the one it leaves too).
+        const bool mw = road_step_motorway(m, s) >= 0;
+        for (int l = 0; l < (mw && v.mlane_t > 0 ? 2 : 1); ++l) {
+            const u8 lane = !mw ? static_cast<u8>(0) : (l == 0 ? v.mlane : v.mlane_from);
+            if (lo < mid) out.push_back(Occ{lane_key(s.tile, s.entry, 0, lane), lo * 8000 / s.len, min_of(hi, mid) * 8000 / s.len, slot, v.speed_q});
+            if (hi > mid) out.push_back(Occ{lane_key(s.tile, s.exit, 1, lane), (max_of(lo, mid) - mid) * 8000 / s.len, (hi - mid) * 8000 / s.len, slot, v.speed_q});
+        }
     }
 }
 
 // The distance (mm) from the vehicle's front to the tail of the nearest other vehicle ahead in its
 // lanes, within kLookMm; -1 when there is none.
-i32 obstacle_ahead(const RoadVehicle& v, u32 self, const std::vector<Occ>& occ, u32* who, i32* who_speed_q = nullptr) {
+i32 obstacle_ahead(const Map& m, const RoadVehicle& v, u32 self, const std::vector<Occ>& occ, u32* who, i32* who_speed_q = nullptr, i32 lane = -1, i64 look = kLookMm) {
     i64 dist = 0;
     i64 best = -1;
-    for (u32 k = v.head_idx; k < v.path.size() && dist <= kLookMm; ++k) {
+    for (u32 k = v.head_idx; k < v.path.size() && dist <= look; ++k) {
         const RoadStep& s = v.path[k];
         const i32 from = k == v.head_idx ? v.head_off : 0;
         if (in_lanes(s.move) && s.len > 0) {
             const i32 mid = s.len / 2;
+            const u8 ln = road_step_motorway(m, s) >= 0 ? static_cast<u8>(lane >= 0 ? lane : v.mlane) : static_cast<u8>(0);
             for (int h = 0; h < 2; ++h) {
                 const i32 h0 = h == 0 ? 0 : mid;
                 const i32 h1 = h == 0 ? mid : s.len;
                 const i32 f = max_of(from, h0);
                 if (f >= h1 && !(h == 1 && f == h1 && k == v.head_idx)) continue;
-                const u64 key = lane_key(s.tile, h == 0 ? s.entry : s.exit, static_cast<u8>(h));
+                const u64 key = lane_key(s.tile, h == 0 ? s.entry : s.exit, static_cast<u8>(h), ln);
                 const i32 cf = (f - h0) * 8000 / s.len;
                 auto it = std::lower_bound(occ.begin(), occ.end(), Occ{key, -1, 0, 0});
                 for (; it != occ.end() && it->key == key; ++it) {
@@ -686,6 +692,73 @@ void maybe_break_down(World& w, u32 slot) {
     world_event(w, EventType::RoadVehicleBrokeDown, w.road_vehicles.id_at(slot), 0, mode >= 2 ? 1u : 0u, 0, 0, kModeRoad);
 }
 
+// Is lane `lane` free beside it: nobody alongside or just behind (as far back as its path still reaches), and
+// nobody within `ahead_mm` ahead going slower than it?
+bool lane_free(const World& w, const RoadVehicle& v, u32 slot, const std::vector<Occ>& occ, u8 lane, i64 ahead_mm) {
+    i32 lead_q = 0;
+    u32 lead = kNoId;
+    const i32 ahead = obstacle_ahead(w.map, v, slot, occ, &lead, &lead_q, lane, ahead_mm + 1000);
+    if (ahead >= 0 && (ahead < 2 * kRoadMinGapMm || (ahead < ahead_mm && lead_q < v.speed_q))) return false;
+    i64 left = v.length_mm + 12000; // alongside and 12 m behind its tail
+    for (u32 k = v.head_idx + 1; k-- > 0 && left > 0;) {
+        const RoadStep& s = v.path[k];
+        if (!in_lanes(s.move) || s.len == 0) continue;
+        const i32 hi = k == v.head_idx ? v.head_off : s.len;
+        const i32 lo = static_cast<i32>(max_of<i64>(0, hi - left));
+        left -= hi - lo;
+        const i32 mid = s.len / 2;
+        for (int h = 0; h < 2; ++h) {
+            const i32 a = h == 0 ? lo : max_of(lo, mid) - mid, b = h == 0 ? min_of(hi, mid) : hi - mid;
+            if (b <= a && !(h == 0 && lo < mid)) continue;
+            const u64 key = lane_key(s.tile, h == 0 ? s.entry : s.exit, static_cast<u8>(h), lane);
+            const i32 ua = a * 8000 / s.len, ub = b * 8000 / s.len;
+            for (auto it = std::lower_bound(occ.begin(), occ.end(), Occ{key, -1, 0, 0}); it != occ.end() && it->key == key; ++it)
+                if (it->slot != slot && it->a < ub && it->b > ua) return false;
+        }
+    }
+    return true;
+}
+
+// On a motorway (docs/mechanics/14 8.5): out to the next lane when held up by a slower vehicle and it is free; back
+// in when the lane inside is free well ahead; to the outer lane before it leaves the motorway. A change takes 3 s.
+void change_lane(World& w, u32 slot, const std::vector<Occ>& occ, i32 ob, i32 lead_q, i64 vmax) {
+    RoadVehicle& v = w.road_vehicles.at(slot);
+    if (v.mlane_t > 0) --v.mlane_t;
+    if (v.path.empty()) return;
+    const RoadStep& hs = v.path[v.head_idx];
+    const i32 gen = road_step_motorway(w.map, hs);
+    if (gen < 0) { // off the motorway: no lanes
+        v.mlane = 0;
+        v.mlane_from = 0;
+        v.mlane_t = 0;
+        return;
+    }
+    if (v.mlane_t > 0) return;
+    const i32 n = kMotorwayLanes[clamp_of(gen, 0, 3)];
+    if (v.mlane >= n) v.mlane = static_cast<u8>(n - 1);
+    // Leaving the motorway within 500 m (a slip road, its end)?
+    bool leaving = false;
+    i64 d = -v.head_off;
+    for (u32 k = v.head_idx; k < v.path.size() && d < 500000 && !leaving; ++k) {
+        leaving = road_step_motorway(w.map, v.path[k]) < 0;
+        d += v.path[k].len;
+    }
+    const i64 cap_q = q_of_mm_s(min_of<i64>(vmax, road_speed_mm_s(make_road(kRoadMotorway, 0, gen))));
+    i32 target = v.mlane;
+    i64 need = 0;
+    if (leaving) {
+        if (v.mlane > 0) target = v.mlane - 1, need = 20000;
+    } else if (ob >= 0 && ob < 100000 && static_cast<i64>(lead_q) * 100 < cap_q * 85 && v.mlane + 1 < n) {
+        target = v.mlane + 1, need = 60000;
+    } else if (v.mlane > 0 && (ob < 0 || ob > 150000)) {
+        target = v.mlane - 1, need = 150000;
+    }
+    if (target == v.mlane || !lane_free(w, v, slot, occ, static_cast<u8>(target), need)) return;
+    v.mlane_from = v.mlane;
+    v.mlane = static_cast<u8>(target);
+    v.mlane_t = kLaneChangeTicks;
+}
+
 void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector<Box>& boxes, const std::vector<Wait>& waits) {
     RoadVehicle& v = w.road_vehicles.at(slot);
     const u32 id = w.road_vehicles.id_at(slot);
@@ -733,7 +806,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
             const u8 out = v.path[1].exit;
             const u64 into = lane_key(front, out, 1);
             const u64 along = lane_key(front, static_cast<u8>((out + 2) & 3u), 0);
-            for (const Occ& o : occ) busy = busy || o.key == into || o.key == along || ((o.key >> 3) == front && ((o.key >> 1) & 3u) == d->entry);
+            for (const Occ& o : occ) busy = busy || o.key == into || o.key == along || ((o.key >> 6) == front && ((o.key >> 1) & 3u) == d->entry);
         }
         if (busy) {
             v.path.clear();
@@ -807,7 +880,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
                                (it->still > v.still || (it->still == v.still && it->slot < slot));
                 }
                 u32 lead = kNoId;
-                const i32 ahead = obstacle_ahead(v, slot, occ, &lead);
+                const i32 ahead = obstacle_ahead(w.map, v, slot, occ, &lead);
                 const i64 room = dist + s.len + v.length_mm + kRoadMinGapMm; // all of it clear of the box beyond it
                 if (ahead >= 0 && ahead > dist && ahead < room && (v.goal_idx == kNoId || v.goal_idx > k)) wait = true;
                 if (wait) {
@@ -830,7 +903,8 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
     if (v.goal_idx == kNoId || v.goal_idx >= v.path.size()) hard = min_of(hard, dist); // the end of what it has planned
     u32 who = kNoId;
     i32 lead_q = 0;
-    const i32 ob = obstacle_ahead(v, slot, occ, &who, &lead_q);
+    const i32 ob = obstacle_ahead(w.map, v, slot, occ, &who, &lead_q);
+    change_lane(w, slot, occ, ob, lead_q, vmax);
     if (ob >= 0) {
         // Never closer than the gap; a stopped vehicle waits until the gap has grown (no creep and stop);
         // and it follows smoothly: it may go as fast as lets it stop behind the one ahead, that one going on.
@@ -904,7 +978,7 @@ void road_vehicles_step(World& w) {
     std::vector<Wait> waits;
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
         if (w.road_vehicles.alive_at(i)) {
-            register_vehicle(w.road_vehicles.at(i), i, occ);
+            register_vehicle(w.map, w.road_vehicles.at(i), i, occ);
             register_boxes(w, w.road_vehicles.at(i), i, boxes);
             register_wait(w, w.road_vehicles.at(i), i, waits);
         }

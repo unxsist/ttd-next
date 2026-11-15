@@ -102,7 +102,7 @@ def attach(v):
         picks = [(p, x, yc, zc, mw, mh) for p in _cuts(*jobs)]
     elif getattr(v, "sign", None):
         sg = v.sign
-        gen = max(k for k in ERA_VANS if k <= max(v.era, 1905))
+        gen = max(k for k in ERA_VANS if k <= max(v.era + 3, 1905))
         (x, yc, zc), (mw, mh) = sg["side_r"], sg["size"]
         picks = [(p, x + 0.004, yc, zc, mw, mh) for p in _cuts(*ERA_VANS[gen])]
     for (png, x, yc, zc, mw, mh) in picks:

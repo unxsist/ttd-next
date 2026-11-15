@@ -62,8 +62,9 @@ def hatch(H, y0, y1, w=2.8, hc=0.85):
         for yy in np.arange(y0 + 0.4, y1, 0.9):
             o.append(sk.box(side * (w + 0.06) - 0.06 * (1 - side) / 2 - 0.0, side * (w + 0.06) + 0.06 * (1 + side) / 2, yy - 0.06, yy + 0.06, z + hc - 0.34, z + hc - 0.1,
                             "m_hull_paint", 0.005, "cleat", "hatches"))
-    for xx in np.linspace(-w + 0.5, w - 0.5, 4):           # the end battens across
-        pass
+    for yy in np.linspace(y0 + 1.2, y1 - 1.2, max(2, int((y1 - y0) / 3.0))):     # locking bars across the tarpaulin, the hatch's rhythm from the air
+        o.append(rs.tube([(-w - 0.08, yy, z + hc - 0.12), (-w + 0.2, yy, z + hc + 0.2), (w - 0.2, yy, z + hc + 0.2), (w + 0.08, yy, z + hc - 0.12)], 0.035, "m_ship_black", 6,
+                         name="hatch_bar", part="hatches", fillet=0.15))
     return o
 
 

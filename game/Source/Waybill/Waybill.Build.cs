@@ -24,6 +24,8 @@ public class Waybill : ModuleRules
 		// >>> sound: the mixer's output is a synth component (Audio/WbAudio.cpp)
 		PrivateDependencyModuleNames.Add("AudioMixer");
 		// <<< sound
+		// [interface] The loading screen: the movie player draws it on its own thread; pumping the window's messages; pictures from disk.
+		PrivateDependencyModuleNames.AddRange(new string[] { "MoviePlayer", "ApplicationCore", "ImageWrapper" });
 		if (Target.bBuildEditor)
 		{
 			// Editor-only helpers called from the headless Python scripts (the Landscape spike).

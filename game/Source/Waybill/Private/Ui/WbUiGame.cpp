@@ -1996,7 +1996,15 @@ void UWbUiSubsystem::RefreshMoving(const wb::Snapshot& S)
 		const wb::present::TrainView& T = S.trains[*Ti];
 		const int32 NumVehicles = int32(T.vehicles.size());
 		bool bAny = false;
-		for (int32 k = 0; k < NumVehicles; ++k)
+		// Off the screen only the front is asked (its tag and the mini-map's dot): nothing points at a coach nobody sees.
+		bool bNear = true;
+		if (WS->View.bValid)
+		{
+			FVector2D Px;
+			const FIntRect& Vr = WS->View.Rect;
+			bNear = WS->View.Project(V.WorldPos, Px) && Px.X > Vr.Min.X - 600 && Px.X < Vr.Max.X + 600 && Px.Y > Vr.Min.Y - 600 && Px.Y < Vr.Max.Y + 600;
+		}
+		for (int32 k = 0; k < (bNear ? NumVehicles : FMath::Min(NumVehicles, 1)); ++k)
 		{
 			FWbRailVehicleInfo Info;
 			if (!TrainVehicle(T.id, k, Info)) { break; }

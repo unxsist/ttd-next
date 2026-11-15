@@ -89,6 +89,10 @@ def _cuts(*jobs, exclude=("fenwicks",)):
 SIDES = {
     "lorry_1972_artic_a_trailer": (("trailer_1965",), 1.255, 0.0, 2.70, 9.2, 2.0),
     "lorry_2000_artic_a_trailer": (("trailer_1995a", "trailer_1995b"), 1.318, 0.0, 2.58, 12.6, 2.5),
+    # municipal fleet names and crests on the double-deckers' cream relief band (town buses; the company's buses skip "side")
+    "bus_1932_dd_a": (("busband_1932",), 1.232, 0.10, 2.45, 2.6, 0.30),
+    "bus_1958_dd_a": (("busband_1958",), 1.232, 0.10, 2.45, 2.6, 0.30),
+    "bus_1970_dd_a": (("busband_1970",), 1.250, 0.30, 2.33, 2.6, 0.36),
 }
 ERA_VANS = {1905: ("van_1935_a", "van_1935_b"), 1932: ("van_1935_a", "van_1935_b"), 1948: ("van_1935_a", "van_1935_b"), 1962: ("van_1965_a", "van_1965_b"),
             1985: ("van_1995_a", "van_1995_b"), 2000: ("van_1995_a", "van_1995_b"), 2045: ("van_2045_a", "van_2045_b")}

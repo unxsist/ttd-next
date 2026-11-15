@@ -130,12 +130,11 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 			bNS = (Tile.track & wb::piece_bit(wb::kPieceNS)) != 0;
 			return true;
 		};
-		// big maps: only the tiles of the grid's window (and a platform's length beyond it)
-		const int32 TY0 = FMath::Max(0, OY / 8 - 32), TY1 = FMath::Min(Core->height(), (OY + NY) / 8 + 32);
-		const int32 TX0 = FMath::Max(0, OX / 8 - 32), TX1 = FMath::Min(Core->width(), (OX + NX) / 8 + 32);
-		for (int32 Y = TY0; Y < TY1; ++Y)
+		// The whole map, also when the grid is a window: the people keep the indices of platforms, doors and links
+		// between rebuilds (AWbLife), so these lists must come out the same every time.
+		for (int32 Y = 0; Y < Core->height(); ++Y)
 		{
-			for (int32 X = TX0; X < TX1; ++X)
+			for (int32 X = 0; X < Core->width(); ++X)
 			{
 				for (const uint8 F : { wb::kTilePlatformA, wb::kTilePlatformB })
 				{
@@ -176,10 +175,8 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 		}
 	}
 	// ---- Road bridges: the deck runs from bank to bank over a crown.
-	const auto Near = [this](const FVector2D& P) { return P.X > OX - 64.0 && P.Y > OY - 64.0 && P.X < OX + NX + 64.0 && P.Y < OY + NY + 64.0; };
 	for (const FWbMapObject& O : Map.Objects)
 	{
-		if (!Near(FVector2D(O.Pos.X, O.Pos.Y))) { continue; }   // big maps: outside the grid's window
 		if (!O.Asset.ToString().StartsWith(TEXT("bridge_road"))) { continue; }
 		const FWbAssetInfo* Info = Assets.Resolve(O.Asset);
 		const FVector* Ra = Info ? Info->Anchors.Find(TEXT("road_a")) : nullptr;
@@ -295,7 +292,6 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 	for (const FWbMapObject& O : Map.Objects)
 	{
 		++ObjectIndex;
-		if (!Near(FVector2D(O.Pos.X, O.Pos.Y))) { continue; }   // big maps: outside the grid's window
 		const FString Id = O.Asset.ToString();
 		const FWbAssetInfo* Info = Assets.Resolve(O.Asset);
 		const bool bBounds = Info && Info->BoundsM.IsValid;

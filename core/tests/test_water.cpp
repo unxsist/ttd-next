@@ -534,3 +534,63 @@ WB_TEST(water_a_long_quay_takes_two_boats_alongside) {
     }
     WB_EXPECT(both);
 }
+
+#include "wb/road.h"
+#include "wb/station.h"
+
+WB_TEST(water_buses_feed_a_packet_between_sallowwolds_ports) {
+    // People from Garthden ride a bus to its port, change to the paddle packet, cross to the other port
+    // and change to the bus into Old Quillhurst (destinations and transfers, docs/core/api.md 19).
+    World w;
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/sallowwold.wbmap").c_str(), text));
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    w.companies[0].unlimited = true;
+    const std::vector<std::pair<i32, i32>> ports = find_ports(w.map);
+    WB_EXPECT(ports.size() >= 2);
+    if (ports.size() < 2) return;
+    const u32 qa = WB_MUST(w, cmd::build_quay(ports[0].first, ports[0].second, kEdgeE, 6, -2)).id;
+    const u32 qb = WB_MUST(w, cmd::build_quay(ports[1].first, ports[1].second, kEdgeE, 6, -2)).id;
+    const u32 yard = w.execute(water_pilot::yard_near(w, ports[0].first, ports[0].second + 3)).id;
+    const auto stop_near = [&](i32 cx, i32 cy, i32 r, i32 join) {
+        for (i32 d = 0; d <= r; ++d)
+            for (i32 y = cy - d; y <= cy + d; ++y)
+                for (i32 x = cx - d; x <= cx + d; ++x) {
+                    if (max_of(abs_of(x - cx), abs_of(y - cy)) != d || !w.map.has_tile(x, y) || w.map.tile(x, y).road == 0) continue;
+                    const Command c = cmd::build_road_stop(x, y, kPartBusStop, 0, join);
+                    if (w.plan(c).ok()) return w.execute(c).id;
+                }
+        return kNoId;
+    };
+    const auto depot_near = [&](i32 cx, i32 cy) {
+        for (i32 d = 1; d <= 10; ++d)
+            for (i32 y = cy - d; y <= cy + d; ++y)
+                for (i32 x = cx - d; x <= cx + d; ++x)
+                    for (i32 r = 0; r < 4; ++r)
+                        if (w.plan(cmd::build_road_depot(x, y, r)).ok()) return w.execute(cmd::build_road_depot(x, y, r)).id;
+        return kNoId;
+    };
+    WB_EXPECT_EQ(stop_near(ports[0].first - 1, ports[0].second + 2, 4, static_cast<i32>(qa)), qa); // the bus stop is part of the port
+    WB_EXPECT_EQ(stop_near(ports[1].first - 1, ports[1].second + 2, 4, static_cast<i32>(qb)), qb);
+    const u32 ga = stop_near(w.towns.at(1).cx, w.towns.at(1).cy, 6, -2), ob = stop_near(w.towns.at(2).cx, w.towns.at(2).cy, 6, -2);
+    const u32 da = depot_near(w.towns.at(1).cx + 4, w.towns.at(1).cy), db = depot_near(w.towns.at(2).cx + 4, w.towns.at(2).cy);
+    const auto line = [&](u32 s1, u32 s2, const char* v) {
+        const u32 l = WB_MUST(w, cmd::create_line()).id;
+        WB_MUST(w, cmd::line_add_stop(l, s1, 0, 0));
+        WB_MUST(w, cmd::line_add_stop(l, s2, 0, 0));
+        WB_MUST(w, cmd::line_set_consist(l, {w.content->find_vehicle(v)}));
+        return l;
+    };
+    const u32 bus_a = line(ga, qa, "bus_1910_a"), packet = line(qa, qb, "packet_passengers"), bus_b = line(qb, ob, "bus_1910_a");
+    WB_MUST(w, cmd::buy_road_vehicle(bus_a, da));
+    WB_MUST(w, cmd::buy_road_vehicle(bus_b, db));
+    WB_MUST(w, cmd::buy_ship(packet, yard));
+    u32 changed = 0;
+    for (int m = 0; m < 24; ++m) {
+        for (int t = 0; t < 3000; ++t) w.step();
+        for (const Event& e : w.events)
+            if (e.type == EventType::CargoTransferred) changed += e.d;
+        w.events.clear();
+    }
+    WB_EXPECT(changed > 100);
+}

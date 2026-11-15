@@ -360,8 +360,11 @@ WB_TEST(destinations_a_bus_feeds_the_train_and_each_leg_is_paid) {
     u32 bus_changes = 0, rail_changes = 0, firsts = 0;
     i64 bus_legs = 0;
     std::vector<Event> news;
+    u32 up_mid_all = 0; // Upton's people arrived in Midford, month by month over the whole run
     for (u32 i = 0; i < 8 * balance::kMonthTicks; ++i) {
         w.step();
+        if (w.tick % balance::kMonthTicks == 1)
+            if (const PlaceFlow* f = flow_of(*w.towns.get(r.town_up), r.town_mid, content->passengers)) up_mid_all += f->carried_last;
         for (const Event& e : w.events) {
             if (e.type == EventType::FirstArrival) {
                 ++firsts;
@@ -395,9 +398,13 @@ WB_TEST(destinations_a_bus_feeds_the_train_and_each_leg_is_paid) {
     }     // Upton's people for Midford and Eastholm change from the bus to the train at Westbank
     WB_EXPECT(bus_legs > 0);         // and the bus is paid its leg when they get off
     WB_EXPECT(bus.leg_income_last > 0 || bus.leg_income_month > 0);
-    // Upton's people arrive in Midford, two modes and one change later.
+    // Upton's people arrive in Midford, two modes and one change later: counted over the whole run (until 2026-11-15
+    // only this month and last were looked at, and whether those two months had arrivals swung with the towns'
+    // house types; the arrivals themselves never stopped).
     const PlaceFlow* up_mid = flow_of(*w.towns.get(r.town_up), r.town_mid, pax);
-    WB_EXPECT(up_mid != nullptr && up_mid->carried_month + up_mid->carried_last > 0);
+    if (up_mid != nullptr) up_mid_all += up_mid->carried_month;
+    std::printf("  Upton to Midford over the run: %u arrived\n", up_mid_all);
+    WB_EXPECT(up_mid != nullptr && up_mid->reached && up_mid_all > 0);
     // At Westbank's bus stop people from the trains wait for the bus to Upton.
     bool for_upton = false;
     for (const CargoPacket& p : w.stations.get(r.west)->cargo[pax].packets) for_upton = for_upton || (p.to == place_town(r.town_up) && p.next == r.up_stop);

@@ -22,9 +22,45 @@
 #include "wb/road.h"
 #include "wb/text.h"
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <time.h>
+#endif
+
 using namespace wb;
 
 namespace {
+
+// This thread's CPU time in ms (a tick's cost while the machine is busy with others; wall clock is not).
+#ifdef _WIN32
+double g_cycles_per_ms = 0;
+double thread_ms() {
+    ULONG64 c = 0;
+    QueryThreadCycleTime(GetCurrentThread(), &c);
+    if (g_cycles_per_ms == 0) { // the best of a few short spins (the least interrupted)
+        for (int k = 0; k < 8; ++k) {
+            const auto t0 = std::chrono::steady_clock::now();
+            ULONG64 c0 = 0, c1 = 0;
+            QueryThreadCycleTime(GetCurrentThread(), &c0);
+            volatile unsigned long long x = 0;
+            while (std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() < 20) x = x + 1;
+            QueryThreadCycleTime(GetCurrentThread(), &c1);
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            g_cycles_per_ms = std::max(g_cycles_per_ms, static_cast<double>(c1 - c0) / ms);
+        }
+    }
+    return static_cast<double>(c) / g_cycles_per_ms;
+}
+#else
+double thread_ms() {
+    timespec ts{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) / 1e6;
+}
+#endif
 
 World* g_w = nullptr;
 
@@ -60,9 +96,9 @@ bool find_stop_tile(const World& w, i32 cx, i32 cy, i32 min_d, i32 max_d, i32& o
             if ((e != 5 && e != 10) || t.track != 0 || t.station != 0 || road_class(t.road) < kRoadStreet) continue;
             const i32 d = std::max(std::abs(x - cx), std::abs(y - cy));
             if (d < min_d || d > max_d) continue;
-            bool near = false;
-            for (const u32 a : avoid) near = near || std::max(std::abs(w.map.tile_x(a) - x), std::abs(w.map.tile_y(a) - y)) < 6;
-            if (near) continue;
+            bool close_by = false;
+            for (const u32 a : avoid) close_by = close_by || std::max(std::abs(w.map.tile_x(a) - x), std::abs(w.map.tile_y(a) - y)) < 6;
+            if (close_by) continue;
             const i64 score = static_cast<i64>(std::abs(d - (min_d + max_d) / 2)) * 1000 + y * 7 + x;
             if (best < 0 || score < best) {
                 best = score;
@@ -338,9 +374,19 @@ int stress(int argc, char** argv) {
     const int ticks = seconds * static_cast<int>(kTicksPerSecond);
     u64 s0 = 0, st0 = 0, f0 = 0, n0 = 0, c0 = 0;
     const u64 writes0 = w.map.write_version();
+    struct TickNote {
+        double ms;
+        int t;
+        u64 searches, states, nets, guide;
+    };
+    std::vector<TickNote> notes;
     for (int t = 0; t < ticks; ++t) {
+        const u64 ns0 = w.road_cache.searches, nst0 = w.road_cache.states, nn0 = w.road_cache.nets_built, ng0 = w.road_cache.guide_gen;
         const auto a = std::chrono::steady_clock::now();
+        const double cpu0 = thread_ms();
         w.step();
+        notes.push_back({thread_ms() - cpu0, t, w.road_cache.searches - ns0, w.road_cache.states - nst0,
+                         w.road_cache.nets_built - nn0, w.road_cache.guide_gen - ng0});
         w.events.clear();
         ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count());
         if (ms.back() > 50 || (t + 1) % (30 * 30) == 0) {
@@ -453,6 +499,22 @@ int stress(int argc, char** argv) {
             std::printf("\n");
         }
     }
+    {
+        double sum = 0;
+        u32 over = 0;
+        for (std::size_t k = notes.size() / 2; k < notes.size(); ++k) {
+            sum += notes[k].ms;
+            over += notes[k].ms > 5.0 ? 1u : 0u;
+        }
+        std::printf("second half, this thread's CPU time: mean %.3f ms, ticks over 5 ms %u of %zu\n", sum / static_cast<double>(max_of<std::size_t>(1, notes.size() - notes.size() / 2)),
+                    over, notes.size() - notes.size() / 2);
+    }
+    std::sort(notes.begin(), notes.end(), [](const TickNote& x, const TickNote& y) { return x.ms != y.ms ? x.ms > y.ms : x.t < y.t; });
+    std::printf("the slowest ticks (this thread's CPU time):");
+    for (std::size_t k = 0; k < notes.size() && k < 10; ++k)
+        std::printf(" [t %d %.1f ms: %llu searches, %llu states, nets %llu, guide %llu]", notes[k].t, notes[k].ms, static_cast<unsigned long long>(notes[k].searches),
+                    static_cast<unsigned long long>(notes[k].states), static_cast<unsigned long long>(notes[k].nets), static_cast<unsigned long long>(notes[k].guide));
+    std::printf("\n");
     std::printf("map chunk writes: %.1f a tick\n", static_cast<double>(w.map.write_version() - writes0) / max_of(ticks, 1));
     std::printf("searches in all: %llu (states %llu, failed %llu), networks made %llu\n", static_cast<unsigned long long>(w.road_cache.searches),
                 static_cast<unsigned long long>(w.road_cache.states), static_cast<unsigned long long>(w.road_cache.failed), static_cast<unsigned long long>(w.road_cache.nets_built));

@@ -842,11 +842,31 @@ Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& pt
         route.hx = at.hx;
         route.hy = at.hy;
         for (std::size_t i = 1; i < pts.size(); ++i) {
-            const Node want = nearest_node(pts[i].first, pts[i].second);
-            RoadRoute leg;
-            Node got = at;
+            Node want = nearest_node(pts[i].first, pts[i].second);
             // The leg's first run continues the heading the route arrives with, where it can.
             const bool diag_first = !route.heads.empty() && (route.heads.back() & 1) != 0;
+            // A corner between two legs: the node near the point from which both the leg in and the leg out run
+            // exactly, turning at most 45 degrees at it (a straight north-south run leaves only from the middle of a
+            // south or north edge, an east-west one from an east or west edge).
+            if (i + 1 < pts.size()) {
+                const Node next = nearest_node(pts[i + 1].first, pts[i + 1].second);
+                i64 best = -1;
+                for (i32 dy = -2; dy <= 2; ++dy)
+                    for (i32 dx = -2; dx <= 2; ++dx) {
+                        const Node cand{want.hx + dx, want.hy + dy};
+                        if (((cand.hx ^ cand.hy) & 1) == 0) continue;
+                        RoadRoute in, out;
+                        if (!road_dogleg(at, cand, diag_first, in) || in.heads.empty()) continue;
+                        if (!road_dogleg(cand, next, (in.heads.back() & 1) != 0, out) || out.heads.empty()) continue;
+                        const u32 d = (out.heads.front() - in.heads.back()) & 7u;
+                        if (d >= 2 && d <= 6) continue; // sharper than 45 degrees
+                        const i64 off = static_cast<i64>(cand.hx * kHalfTileMm - pts[i].first) * (cand.hx * kHalfTileMm - pts[i].first) +
+                                        static_cast<i64>(cand.hy * kHalfTileMm - pts[i].second) * (cand.hy * kHalfTileMm - pts[i].second);
+                        if (best < 0 || off < best) best = off, want = cand;
+                    }
+            }
+            RoadRoute leg;
+            Node got = at;
             if (!drag_route(at, want, diag_first, leg, got)) continue;
             route.heads.insert(route.heads.end(), leg.heads.begin(), leg.heads.end());
             at = got;

@@ -126,21 +126,22 @@
  "tris": 80860,
  "materials": [
   "m_paint_black",
-  "m_paint_coach_grey",
+  "m_paint_rail_blue",
   "nosnow_steel",
   "m_paint_black_matt",
   "nosnow_interior",
+  "m_paint_warn_yellow",
   "nosnow_black",
   "glass_window",
+  "m_paint_roof_grey",
   "emit_head",
   "emit_tail",
   "nosnow_lens_dark",
-  "m_paint_warn_yellow",
   "nosnow_carbon"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4789560,
+ "bytes": 4790912,
  "problems": [],
  "notes": "Buzzard class Co-Co diesel (1976): heavy freight diesel. Steam kit, kind hood: a bonnet and one cab on two bogies (the era diesels' bogie, fuel tank and ends). Each bogie entry lists its wheelsets relative to the pivot. Lamps: emit_head and emit_tail at both ends. exhaust_a: the stack. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 19.4,
@@ -155,11 +156,11 @@
    "roughness": 0.42,
    "metallic": 0.0
   },
-  "m_paint_coach_grey": {
+  "m_paint_rail_blue": {
    "base_color_linear": [
-    0.4233,
-    0.4452,
-    0.4342
+    0.0176,
+    0.0482,
+    0.1119
    ],
    "roughness": 0.42,
    "metallic": 0.0
@@ -191,6 +192,15 @@
    "roughness": 0.7,
    "metallic": 0.0
   },
+  "m_paint_warn_yellow": {
+   "base_color_linear": [
+    0.7305,
+    0.4125,
+    0.013
+   ],
+   "roughness": 0.44,
+   "metallic": 0.0
+  },
   "nosnow_black": {
    "base_color_linear": [
     0.008,
@@ -207,6 +217,15 @@
     0.0273
    ],
    "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_paint_roof_grey": {
+   "base_color_linear": [
+    0.2542,
+    0.2623,
+    0.2705
+   ],
+   "roughness": 0.62,
    "metallic": 0.0
   },
   "emit_head": {
@@ -234,15 +253,6 @@
     0.0103
    ],
    "roughness": 0.1,
-   "metallic": 0.0
-  },
-  "m_paint_warn_yellow": {
-   "base_color_linear": [
-    0.7305,
-    0.4125,
-    0.013
-   ],
-   "roughness": 0.44,
    "metallic": 0.0
   },
   "nosnow_carbon": {
@@ -348,7 +358,7 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_coach_grey": {
+  "m_paint_rail_blue": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
@@ -384,6 +394,18 @@
    "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
+  "m_paint_warn_yellow": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
   "nosnow_black": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
@@ -396,15 +418,15 @@
    "roughness_spread": 1.2,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_warn_yellow": {
+  "m_paint_roof_grey": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
     1.0,
     1.0
    ],
-   "albedo_gain": 0.7,
-   "normal_strength": 0.14,
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   }
@@ -418,7 +440,7 @@
   "coverage": 0.706,
   "area_m2": 746.01,
   "borrowed_faces": 1024,
-  "seconds": 20.9,
+  "seconds": 26.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

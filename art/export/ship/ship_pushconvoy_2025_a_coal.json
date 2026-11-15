@@ -1,0 +1,46 @@
+{
+ "id": "ship_pushconvoy_2025_a_coal",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.45,
+   -19.54,
+   2.3681
+  ],
+  "max": [
+   2.45,
+   7.54,
+   5.145
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 31764,
+ "materials": [
+  "m_coal"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1414752,
+ "problems": [],
+ "notes": "moving part of ship_pushconvoy_2025_a; its origin is its pivot",
+ "part_kind": "cargo",
+ "part_of": "ship_pushconvoy_2025_a",
+ "age": 0.3,
+ "surfaces": {
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ }
+}

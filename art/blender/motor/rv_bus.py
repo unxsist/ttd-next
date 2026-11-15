@@ -343,15 +343,17 @@ def coach_1952(vid="coach_1952_a", era=1951):
         t = np.clip((y - (y0 + 1.8)) / 3.5, 0, 1)
         return 1.30 - 0.48 * t * t * (3 - 2 * t)
 
-    def rule(c, n):
+    r_g0, r_g1 = B.row_index(gz0), B.row_index(gz1)
+
+    def rule(c, n, row):
         x, y, z = c
         if n.z < -0.6 or z < 0.47:
             return NB
-        if y < y0 + 0.9 and z > 2.52 and (n.y < -0.2 or n.z > 0.3):
-            return B1                                     # the dome over the screen: the roof's colour, one clean line
-        if n.y < -0.45 and y < y0 + 0.9:                  # the front
-            if gz0 - 0.05 < z < 2.52:
+        if y < y0 + 0.9 and (n.y < -0.2 or n.z > 0.3) and row >= 0:     # the front, decided by section row: clean edges
+            if r_g0 <= row < r_g1:
                 return GLC
+            if row >= r_g1:
+                return B1                                 # the dome over the screen: the roof's colour
             return B1 if z < waist else B2
         if n.y > 0.45 and y > y1 - 0.9:                   # the back
             if 1.80 < z < 2.50 and abs(x) < 0.85:

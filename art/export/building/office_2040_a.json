@@ -181,7 +181,7 @@
    0.15
   ]
  },
- "tris": 39788,
+ "tris": 39808,
  "materials": [
   "m_stone_concrete_white",
   "m_timber_new",
@@ -203,7 +203,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 47257952,
+ "bytes": 47443020,
  "problems": [],
  "notes": "People living here: 0. The Quiet, class 4, centre plot (renews office_1995_a's plot): an office and mixed-use block of ten storeys. A two-storey lit glazed ground floor of shops and a cafe under a timber soffit, white composite slab bands, floor-to-ceiling glass behind paired vertical larch louvres, a planted loggia slot in each long face, the top two floors set back behind planted terraces, a white crown frame with solar glass over a roof garden; cafe tables, bikes and a planter on the forecourt. Anchor: door. Anchors shrub_NN mark planters for a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and roof gardens for a small tree. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -213,10 +213,10 @@
   "uv_index": 1,
   "px_per_m": 4.1,
   "coverage": 0.518,
-  "area_m2": 32390.52,
-  "borrowed_faces": 17680,
-  "seconds": 10.8,
-  "device": "GPU",
+  "area_m2": 32401.96,
+  "borrowed_faces": 17684,
+  "seconds": 8.4,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -228,9 +228,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.239,
-   0.011,
-   0.045,
+   0.24,
+   0.003,
+   0.046,
    0.084
   ]
  },
@@ -240,6 +240,9 @@
  ],
  "made_by": "art/blender/village",
  "suggested_age": 0.25,
+ "paint": {
+  "era": 4
+ },
  "height_m": 42.35,
  "era": 2040,
  "population": 0,

@@ -109,6 +109,13 @@ void Gen::industries() {
 }
 
 void Gen::finish() {
+    // The generator's own maps go before the core rebuilds what it derives (that is the run's highest point).
+    std::vector<u8>().swap(mark);
+    std::vector<u8>().swap(zone);
+    std::vector<u8>().swap(seam);
+    std::vector<u8>().swap(shore_d);
+    std::vector<i16>().swap(cell_cost);
+    std::vector<i16>().swap(cell_h);
     w->map.name = rg_place_name(seed * 31 + 5, gseed) + " Region";
     w->execute(cmd::set_calendar_pace(36000));
     w->execute(cmd::set_rules(1));

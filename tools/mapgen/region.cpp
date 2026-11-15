@@ -347,7 +347,7 @@ int main(int argc, char** argv) {
     rep.ctx = &timer;
     rep.stage_done = [](void* ctx, u32, const char* name) {
         Timer& t = *static_cast<Timer*>(ctx);
-        if (t.hashes) std::printf("  stage %-24s hash %016llx\n", name, static_cast<unsigned long long>(t.w->hash()));
+        if (t.hashes) std::printf("  stage %-24s hash %016llx  rss %.0f MB peak %.0f MB\n", name, static_cast<unsigned long long>(t.w->hash()), rss_mb(), peak_mb());
         t.times.emplace_back(name, since(t.t0));
         t.t0 = std::chrono::steady_clock::now();
     };

@@ -256,7 +256,6 @@ void Gen::farms_and_fields() {
         for (i32 x = 0; x < N; ++x) open[ti(x, y)] = open_tile(x, y) ? 1 : 0;
     // Bisected tiles (a boundary runs across them corner to corner): the tile and the field on its far side.
     std::vector<std::pair<u32, u32>> diag;
-    std::vector<u8> diag_dir(NT, 0); // the far half: 1 N and E, 3 S and W (a north-west to south-east diagonal); 2 S and E, 4 N and W
     std::vector<Leaf> leaves;
     std::vector<u32> idx;
     // Sixteen directions, 11.25 degrees apart, as cos and sin x 1024 (whole numbers: the same on every machine).
@@ -440,6 +439,7 @@ void Gen::farms_and_fields() {
     }
     std::vector<u32>().swap(idx);
     std::vector<u8>().swap(open);
+    std::vector<u8> diag_dir(NT, 0); // the far half: 1 N and E, 3 S and W (a north-west to south-east diagonal); 2 S and E, 4 N and W
     // Corners cut: where a field's boundary steps round a tile (two neighbouring edges of the tile border
     // the same other field, the other two its own), the boundary runs across the tile's diagonal instead,
     // so a boundary at any angle is a chain of straight and diagonal pieces, not a staircase.
@@ -646,37 +646,39 @@ void Gen::farms_and_fields() {
                 }
             }
         }
-    // Ragged wood edges: scrub and thin trees where a wood meets the open, now in, now out.
+    // Ragged wood edges: scrub and thin trees where a wood meets the open, now in, now out (decided on the
+    // ground as it was, then applied).
     {
         const u8 FF = static_cast<u8>(Ground::ForestFloor);
-        std::vector<u8> was(NT, 0);
-        for (i32 y = 0; y < N; ++y)
-            for (i32 x = 0; x < N; ++x) was[ti(x, y)] = cm.tile(x, y).ground == FF ? 1 : 0;
+        struct Edit {
+            u32 t;
+            u8 ground, type, density;
+        };
+        std::vector<Edit> edits;
         for (i32 y = 1; y < N - 1; ++y)
             for (i32 x = 1; x < N - 1; ++x) {
                 const u32 l = leaf_of[ti(x, y)];
                 if (l == 0xFFFFFFFFu) continue;
-                const bool wood = was[ti(x, y)] != 0;
+                const bool wood = cm.tile(x, y).ground == FF;
                 int from = -1;
                 for (int e = 0; e < 4 && from < 0; ++e) {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                     if (leaf_of[ti(nx, ny)] == 0xFFFFFFFFu) continue;
-                    if ((was[ti(nx, ny)] != 0) != wood) from = e;
+                    if ((cm.tile(nx, ny).ground == FF) != wood) from = e;
                 }
                 if (from < 0) continue;
                 const i64 v = vnoise(x, y, 4, 367) + vnoise(x, y, 13, 368) / 2;
-                Tile& t = m.tile(x, y);
-                if (wood && v > 250) { // the wood thins to scrub
-                    t.ground = static_cast<u8>(Ground::Scrub);
-                    if (v > 600) t.forest_density = 0;
-                    else t.forest_density = 95;
-                } else if (!wood && v > 420 && t.ground != static_cast<u8>(Ground::Heath)) { // trees and bramble creep into the field's edge
-                    const Tile& src = cm.tile(x + kEdgeDx[from], y + kEdgeDy[from]);
-                    t.ground = static_cast<u8>(Ground::Scrub);
-                    t.forest_type = src.forest_type;
-                    t.forest_density = 100;
-                }
+                const Tile& t = cm.tile(x, y);
+                if (wood && v > 250) edits.push_back(Edit{static_cast<u32>(ti(x, y)), static_cast<u8>(Ground::Scrub), t.forest_type, static_cast<u8>(v > 600 ? 0 : 95)});
+                else if (!wood && v > 420 && t.ground != static_cast<u8>(Ground::Heath))
+                    edits.push_back(Edit{static_cast<u32>(ti(x, y)), static_cast<u8>(Ground::Scrub), cm.tile(x + kEdgeDx[from], y + kEdgeDy[from]).forest_type, 100});
             }
+        for (const Edit& e : edits) {
+            Tile& t = m.tile_at(e.t);
+            t.ground = e.ground;
+            t.forest_type = e.type;
+            t.forest_density = e.density;
+        }
     }
     tick(720);
 

@@ -73,16 +73,18 @@ float farF = saturate((px - Tune6.y) / max(Tune6.z, 0.01)) * Tune6.x;
 
 // Level of detail (with perf-gpu, 15 Nov): what is finer than a pixel is not worked out. px is smooth over the screen, so
 // these branches are coherent and cost nothing; past each band the term's average stands in for it.
-bool lod1 = px > 0.6;      // the 0.6 m detail (noise at 0.57 m, the ragged border, garden flecks) is sub-pixel
-bool lod2 = px > 1.5;      // one grass photograph instead of two blended
-bool lod3 = px > 4.0;      // no detail normals or ORM from the photographs; one layer where one covers the pixel
+// The bands are Tune7.xyz (metres a pixel; tune ground.lod_px1..3), Tune7.w > 0.5 turns them on (tune ground.lod).
+bool lodOn = Tune7.w > 0.5;
+bool lod1 = lodOn && px > Tune7.x;      // the 0.6 m detail (noise at 0.57 m, the ragged border, garden flecks) is sub-pixel
+bool lod2 = lodOn && px > Tune7.y;      // one grass photograph instead of two blended
+bool lod3 = lodOn && px > Tune7.z;      // no detail normals or ORM from the photographs; one layer where one covers the pixel
 
 // slow noises everything shares
 float n150 = fn.noise(m / 151.0 + 3.1);
 float n47 = fn.fbm(m / 47.0 + 3.7);
 float n17 = fn.fbm(m / 17.0 + 1.3);
-float n5 = px > 6.0 ? 0.5 : fn.noise(m / 5.3 + 9.0);
-float n2 = px > 2.5 ? 0.5 : fn.noise(m / 1.9 + 21.0);
+float n5 = (lodOn && px > 6.0) ? 0.5 : fn.noise(m / 5.3 + 9.0);
+float n2 = (lodOn && px > 2.5) ? 0.5 : fn.noise(m / 1.9 + 21.0);
 float n06 = lod1 ? 0.5 : fn.noise(m / 0.57 + 5.0);
 
 // ================================================================ what is near (true position: built things stay where they are)
@@ -115,7 +117,7 @@ if (k0.b > 0.004 && k0.b < 0.996)
 float2 warpLow = float2(fn.noise(m * 0.031), fn.noise(m * 0.031 + 37.0)) - 0.5;
 float2 warpMid = float2(fn.noise(m * 0.085 + 11.0), fn.noise(m * 0.085 + 71.0)) - 0.5;
 float2 warpFine = float2(0.0, 0.0);
-if (px < 2.5)
+if (!lodOn || px < 2.5)
 {
     warpFine = (float2(fn.noise(m * 0.41 + 5.0), fn.noise(m * 0.41 + 31.0)) - 0.5) * 0.45;
     if (!lod1) { warpFine += (float2(fn.noise(m * 1.7 + 5.0), fn.noise(m * 1.7 + 31.0)) - 0.5) * 0.2; }
@@ -1034,7 +1036,7 @@ TERRAIN_INPUTS = [
     ("Wx", "Texture2D"), ("KindRect", "float4"), ("GroundRect", "float4"), ("TexD", "Texture2DArray"), ("TexN", "Texture2DArray"), ("TexO", "Texture2DArray"),
     ("GrassTint", "float3"), ("GrassDry", "float"), ("CropGrowth", "float"), ("CropRipe", "float"), ("Stubble", "float"), ("RapeBloom", "float"),
     ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("Year", "float"), ("NormalStrength", "float"), ("MapSize", "float"),
-    ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"), ("Tune6", "float4"),
+    ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"), ("Tune6", "float4"), ("Tune7", "float4"),
 ]
 TERRAIN_OUTPUTS = [("ONormal", "float3"), ("ORough", "float"), ("OAO", "float"), ("OVeg", "float"), ("OSnowScale", "float")]
 
@@ -1148,7 +1150,7 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
         import wb_weather
         wx_mpc = wb_weather.build_mpc()
     nodes["Year"] = g.mpc(wx_mpc, "WxYear")
-    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0.25)}
+    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0.25), "Tune7": (0.6, 1.5, 4.0, 1.0)}
     for name, value in defaults.items():
         nodes[name] = (g.vector(name, value), "RGBA")
     inputs = []

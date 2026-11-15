@@ -405,6 +405,40 @@ if (wDet > 0.01)
 gCol *= detGain;
 gNrm += detN;
 float gVeg = 1.0 - mole;
+// colour (quality pass): back gardens are a mosaic, not one lawn: plots of about 5 x 3.5 m, each a lawn in its own tone,
+// a vegetable bed in rows, a flower bed or a path; from 900 m it reads as the speckle real back gardens have
+if (gGarden > 0.01)
+{
+    float2 gc = floor(m / float2(5.0, 3.5));
+    float gh = fn.hash(gc + 11.0);
+    float3 bed = eD * float3(0.62, 0.52, 0.42);
+    float3 gm = gCol * (0.90 + 0.22 * fn.hash(gc + 4.0));                                   // a lawn, each its own green
+    if (gh < 0.20)
+    {
+        float row = smoothstep(0.25, 0.55, abs(frac(m.x / 0.6 + gh * 9.0) - 0.5) * 2.0);     // vegetables in rows
+        gm = lerp(bed, gCol * float3(0.70, 0.95, 0.68), row * 0.85);
+    }
+    else if (gh < 0.40)
+    {
+        // a lawn edged with borders: about a metre of leaf along the plot's sides, flecked with flowers (small and sparse,
+        // a few colours per border, never solid blocks of colour)
+        float2 pf = frac(m / float2(5.0, 3.5)) * float2(5.0, 3.5);
+        float border = 1.0 - smoothstep(0.7, 1.1, min(min(pf.x, 5.0 - pf.x), min(pf.y, 3.5 - pf.y)) + (n06 - 0.5) * 0.3);
+        float3 leaf = lerp(bed, gCol * float3(0.70, 0.85, 0.62), 0.75);
+        float pk = fn.hash(floor(m * 6.5) + 3.0 + gh * 17.0);
+        float fleck = step(0.70, pk) * smoothstep(0.45, 0.7, fn.noise(m * 1.7 + gh * 31.0));
+        float pc = fn.hash(gc + floor(pk * 3.0) + 41.0) * 5.0;
+        float3 fc = pc < 1.0 ? float3(0.42, 0.06, 0.05) : pc < 2.0 ? float3(0.55, 0.42, 0.06) : pc < 3.0 ? float3(0.52, 0.24, 0.32)
+                  : pc < 4.0 ? float3(0.55, 0.53, 0.48) : float3(0.24, 0.12, 0.34);
+        gm = lerp(gm, lerp(leaf, fc, fleck * Flowers), border);
+    }
+    else if (gh < 0.45)
+    {
+        gm = float3(0.30, 0.27, 0.23) * (0.9 + 0.2 * n06);                                    // a path, a yard of flags or concrete
+    }
+    gCol = lerp(gCol, gm, gGarden);
+    gVeg *= 1.0 - gGarden * step(gh, 0.20) * 0.8;
+}
 
 // ================================================================ fields and hard ground, layer by layer
 float3 col = gCol * wGs;

@@ -869,3 +869,49 @@ WB_TEST(road_geometry_draws_diagonals_and_junctions_and_joins_across_chunks) {
     std::printf("  %zu runs in 4 chunks, %u ends on a chunk edge without a partner\n", parts.size(), unmatched);
     WB_EXPECT_EQ(unmatched, 0u);
 }
+
+WB_TEST(the_node_drag_lays_a_run_a_bend_on_a_big_curve_and_a_diagonal) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 96, 96, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 500000;
+    w.companies[0].unlimited = false;
+    tool::RoadDragOptions opt;
+    opt.cls = kRoadMain;
+    tool::Node reached;
+    const Command c = tool::drag_road(w.map, tool::Node{8, 21}, tool::Node{78, 51}, opt, &reached);
+    std::vector<TrackCurve> curves;
+    road_curves_of(c, curves);
+    const Plan p = expect_plan_ok(w, c, "drag");
+    std::printf("  drag: %zu tiles, %zu curve(s), radius %d m, reached (%d, %d), price %lld\n", p.items.size(), curves.size(), curves.empty() ? 0 : curves[0].radius_mm / 1000,
+                reached.hx, reached.hy, static_cast<long long>(p.cost));
+    WB_EXPECT(reached.hx == 78 && reached.hy == 51);
+    WB_EXPECT_EQ(curves.size(), 1u);
+    WB_EXPECT_EQ(p.curves.size(), 1u);
+    WB_MUST(w, c);
+    WB_EXPECT_EQ(w.map.road_curves.size(), 1u);
+    WB_EXPECT(!w.map.road_curve_info.empty() && w.map.road_curve_info[0].ok);
+    // Every tile of it is a plain road (two arms): no staircase corners left over, no junctions.
+    u32 plain = 0, other = 0;
+    for (i32 y = 0; y < 96; ++y)
+        for (i32 x = 0; x < 96; ++x) {
+            const u16 r = w.map.tile(x, y).road;
+            if (r == 0) continue;
+            (road_arm_count(r) == 2 ? plain : other) += 1;
+        }
+    WB_EXPECT_EQ(other, 0u);
+    WB_EXPECT(plain > 40);
+    // A drag that ends on a house stops short of it.
+    WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 60 * kTileMm + kHalfTileMm, 10 * kTileMm + kHalfTileMm, 0, 1));
+    const Command short_c = tool::drag_road(w.map, tool::Node{80, 21}, tool::Node{122, 21}, opt, &reached);
+    std::printf("  a drag onto a house at tile 60: reached node (%d, %d)\n", reached.hx, reached.hy);
+    WB_EXPECT(reached.hx == 120 && reached.hy == 21);
+    WB_EXPECT(w.plan(short_c).ok());
+    // A polyline: snapped into eight headings with curves at its bends.
+    const Command pl = tool::road_polyline(w.map, {{8000 * 5, 8000 * 60 + 4000}, {8000 * 30, 8000 * 60 + 4000}, {8000 * 50, 8000 * 80 + 4000}, {8000 * 80, 8000 * 80 + 4000}}, opt, &reached);
+    road_curves_of(pl, curves);
+    std::printf("  polyline: %zu curves, reached (%d, %d)\n", curves.size(), reached.hx, reached.hy);
+    WB_EXPECT_EQ(curves.size(), 2u);
+    WB_MUST(w, pl);
+}

@@ -813,6 +813,7 @@ void road_vehicles_step(World& w) {
 
 void road_vehicles_on_road_change(World& w) {
     using namespace roadveh_impl;
+    if (!w.map.road_curves.empty()) w.map.rebuild_road_curves(); // a curve applies only while its staircase is all road
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
         if (!w.road_vehicles.alive_at(i)) continue;
         RoadVehicle& v = w.road_vehicles.at(i);

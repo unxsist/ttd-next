@@ -1422,6 +1422,7 @@ bool extend_street(World& w, u32 slot) {
     Tile& ft = w.map.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
     ft.road = static_cast<u16>(ft.road | (1u << p.e));
     world_event(w, EventType::RoadOpened, tid, w.map.tile_index(p.x, p.y));
+    road_vehicles_on_road_change(w); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
     yards_in(w, p.x - kYardReach - 1, p.y - kYardReach - 1, p.x + kYardReach + 1, p.y + kYardReach + 1, true);
     towns_changed(w, min_of(p.x, p.x + kEdgeDx[back]), min_of(p.y, p.y + kEdgeDy[back]), max_of(p.x, p.x + kEdgeDx[back]), max_of(p.y, p.y + kEdgeDy[back]), kNoId,
                   kNoId);
@@ -1477,6 +1478,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         --budget;
         changed = true;
         world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
+        road_vehicles_on_road_change(w); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
         towns_changed(w, p.x - 1, p.y - 1, p.x + 1, p.y + 1, kNoId, kNoId); // the road and its neighbours' edges
         yards_in(w, p.x - kYardReach, p.y - kYardReach, p.x + kYardReach, p.y + kYardReach, true);
     }

@@ -41,7 +41,7 @@ bool plain_beyond(const Map& m, u32 tile, u8 edge, bool forward, RoadStep& out) 
     if (road_class(road) == kRoadNone || road_arm_count(road) != 2) return false;
     const u8 back = static_cast<u8>((edge + 2) & 3u);
     if ((road & (1u << back)) == 0) return false;
-    const u8 other = static_cast<u8>(__builtin_ctz(static_cast<u32>(road & 0xFu & ~(1u << back))));
+    const u8 other = road_first_arm(road & 0xFu & ~(1u << back));
     out = RoadStep();
     out.tile = nb;
     out.entry = forward ? back : other;
@@ -78,12 +78,92 @@ bool road_piece_between(const Map& map, i32 hx0, i32 hy0, i32 hx1, i32 hy1, Piec
     return true;
 }
 
-bool road_curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out) {
-    if (c.layer != kRoadCurveLayer || c.radius_mm > kRoadCurveMaxRadiusMm) {
-        out = CurveInfo();
-        return false;
+bool road_curve_nodes(const TrackCurve& c, std::vector<std::pair<i32, i32>>& nodes, i32* len_mm, i32* tangent_mm) {
+    // The track's own walk (track.cpp curve_walk), on nodes alone: at each node the piece that stays closest
+    // to the smooth line (the line in, the arc, the line out), from A (whole steps back from the corner, at
+    // least the tangent) to B (the same on the line out).
+    constexpr i64 kUx[8] = {0, 707107, 1000000, 707107, 0, -707107, -1000000, -707107};
+    constexpr i64 kUy[8] = {1000000, 707107, 0, -707107, -1000000, -707107, 0, 707107};
+    constexpr i64 kPpm = 1000000;
+    const auto step_mm = [](int h) -> i64 { return (h & 1) != 0 ? kDiagonalMm : kStraightMm; };
+    const auto step_nmm = [](int h) -> i64 { return (h & 1) != 0 ? 5656854249LL : 8000000000LL; };
+    const auto leaves = [](i32 hx, int h) { return (h & 1) != 0 || ((h == 0 || h == 4) ? (hx & 1) != 0 : (hx & 1) == 0); };
+    nodes.clear();
+    if ((c.turn != 1 && c.turn != -1) || c.heading > 7 || c.radius_mm < 1000 || c.radius_mm > kRoadCurveMaxRadiusMm) return false;
+    const int hin = c.heading;
+    const int hout = (hin + c.turn) & 7;
+    const i64 r = c.radius_mm;
+    const i64 t = r * kTan22Ppm / kPpm;
+    const i64 px = static_cast<i64>(c.hx) * kHalfTileMm, py = static_cast<i64>(c.hy) * kHalfTileMm;
+    const i64 t1x = px - t * kUx[hin] / kPpm, t1y = py - t * kUy[hin] / kPpm;
+    const i64 t2x = px + t * kUx[hout] / kPpm, t2y = py + t * kUy[hout] / kPpm;
+    const int side = (hin + (c.turn > 0 ? 2 : 6)) & 7;
+    const i64 cx = t1x + r * kUx[side] / kPpm, cy = t1y + r * kUy[side] / kPpm;
+    const auto off = [&](i32 hx, i32 hy) -> i64 {
+        const i64 x = static_cast<i64>(hx) * kHalfTileMm, y = static_cast<i64>(hy) * kHalfTileMm;
+        if ((x - t1x) * kUx[hin] + (y - t1y) * kUy[hin] <= 0) return abs_of((x - t1x) * kUy[hin] - (y - t1y) * kUx[hin]) / kPpm;
+        if ((x - t2x) * kUx[hout] + (y - t2y) * kUy[hout] >= 0) return abs_of((x - t2x) * kUy[hout] - (y - t2y) * kUx[hout]) / kPpm;
+        return abs_of(isqrt64((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r);
+    };
+    const i64 ka = (t * 1000000 + step_nmm(hin) - 1) / step_nmm(hin);
+    i32 x = c.hx - static_cast<i32>(ka) * kHeadingHx[hin];
+    i32 y = c.hy - static_cast<i32>(ka) * kHeadingHy[hin];
+    nodes.push_back({x, y});
+    int hc = hin;
+    for (int n = 0; n < 4096; ++n) {
+        if (n > 0 && hc == hout) {
+            const i64 dx = x - c.hx, dy = y - c.hy;
+            const bool on_line = dx * kHeadingHy[hout] - dy * kHeadingHx[hout] == 0;
+            const i64 along = dx * kHeadingHx[hout] + dy * kHeadingHy[hout];
+            const i64 kb = along / (kHeadingHx[hout] * kHeadingHx[hout] + kHeadingHy[hout] * kHeadingHy[hout]);
+            if (on_line && along > 0 && kb * step_nmm(hout) >= t * 1000000) {
+                if (len_mm != nullptr) *len_mm = static_cast<i32>(ka * step_mm(hin) - t + r * kQuarterPiPpm / kPpm + kb * step_mm(hout) - t);
+                if (tangent_mm != nullptr) *tangent_mm = static_cast<i32>(t);
+                return true;
+            }
+        }
+        int best = -1;
+        i64 best_off = 0;
+        for (const int h : {hc, hc == hin ? hout : hin}) {
+            if (!leaves(x, h)) continue;
+            const i64 o = off(x + kHeadingHx[h], y + kHeadingHy[h]);
+            if (best < 0 || o < best_off) {
+                best = h;
+                best_off = o;
+            }
+        }
+        if (best < 0) return false;
+        x += kHeadingHx[best];
+        y += kHeadingHy[best];
+        hc = best;
+        nodes.push_back({x, y});
     }
-    return curve_walk(map, c, out); // track.cpp walks a road curve over road pieces (road_piece_between)
+    return false;
+}
+
+bool road_curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out) {
+    out = CurveInfo();
+    std::vector<std::pair<i32, i32>> nodes;
+    i32 len = 0, tangent = 0;
+    if (!road_curve_nodes(c, nodes, &len, &tangent)) return false;
+    for (std::size_t i = 0; i + 1 < nodes.size(); ++i) {
+        PieceRef pr = 0;
+        if (!road_piece_between(map, nodes[i].first, nodes[i].second, nodes[i + 1].first, nodes[i + 1].second, pr)) {
+            out.pieces.clear();
+            return false;
+        }
+        out.pieces.push_back(pr);
+    }
+    out.ahx = nodes.front().first;
+    out.ahy = nodes.front().second;
+    out.bhx = nodes.back().first;
+    out.bhy = nodes.back().second;
+    out.len_mm = len;
+    out.tangent_mm = tangent;
+    out.cum.assign(1, 0);
+    for (const u32 p : out.pieces) out.cum.push_back(out.cum.back() + ref_base_len(p));
+    out.ok = !out.pieces.empty();
+    return out.ok;
 }
 
 void Map::rebuild_road_curves() {
@@ -121,7 +201,7 @@ i32 road_run_mm(const Map& map, u32 tile, int piece, u32 dir, bool forward) {
         if (road_class(road) == kRoadNone || road_arm_count(road) != 2) break;
         const u8 back = static_cast<u8>((edge + 2) & 3u);
         if ((road & (1u << back)) == 0) break;
-        const u8 other = static_cast<u8>(__builtin_ctz(static_cast<u32>(road & 0xFu & ~(1u << back))));
+        const u8 other = road_first_arm(road & 0xFu & ~(1u << back));
         u32 qd = 0;
         const int q = forward ? road_piece_of(back, other, &qd) : road_piece_of(other, back, &qd);
         if (q < 0 || kPieceHeading[q][qd] != h) break;

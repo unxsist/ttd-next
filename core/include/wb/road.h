@@ -6,6 +6,7 @@
 
 #include "wb/command.h"
 #include "wb/map.h"
+#include "wb/tool.h"
 #include "wb/track.h"
 #include "wb/types.h"
 #include "wb/world.h"
@@ -58,6 +59,8 @@ constexpr u8 road_era_surface(i32 cls, i32 year) {
 // Every pair of a tile's arms is a piece between their edge midpoints, the track's six pieces: two
 // opposite arms a straight, two adjacent ones a chord at 45 degrees. A run of chords is a diagonal road.
 constexpr int road_arm_count(u16 road) { return ((road >> 0) & 1) + ((road >> 1) & 1) + ((road >> 2) & 1) + ((road >> 3) & 1); }
+// The lowest edge among a set of arms (S 1, E 2, N 4, W 8), 4 when none.
+constexpr u8 road_first_arm(u32 arms) { return (arms & 1u) != 0 ? 0 : ((arms & 2u) != 0 ? 1 : ((arms & 4u) != 0 ? 2 : ((arms & 8u) != 0 ? 3 : 4))); }
 constexpr bool road_is_junction(u16 road) { return road_class(road) != kRoadNone && road_arm_count(road) >= 3; }
 constexpr bool road_is_dead_end(u16 road) { return road_class(road) != kRoadNone && road_arm_count(road) == 1; }
 // The piece between two edges of a tile (and the direction that runs from `from` to `to`), or -1.
@@ -90,8 +93,11 @@ constexpr i32 kRoadCurveMaxRadiusMm = 2000000;
 constexpr i32 road_curve_least_radius_mm(i32 cls) { return cls >= kRoadMotorway ? 400000 : (cls == kRoadArterial ? 120000 : (cls == kRoadMain ? 60000 : 30000)); }
 // The directed road piece from node (hx0, hy0) to the next node (hx1, hy1) (a PieceRef on the surface layer), or false.
 bool road_piece_between(const Map& map, i32 hx0, i32 hy0, i32 hx1, i32 hy1, PieceRef& out);
-// The staircase of a road curve (TrackCurve with layer kRoadCurveLayer): as curve_walk for track.
+// The staircase of a road curve (TrackCurve with layer kRoadCurveLayer): as curve_walk for track. False
+// (and ok false) when any of its pieces is not road.
 bool road_curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out);
+// The same staircase's nodes on any map (A first, B last), its length along the smooth line, its tangent.
+bool road_curve_nodes(const TrackCurve& c, std::vector<std::pair<i32, i32>>& nodes, i32* len_mm = nullptr, i32* tangent_mm = nullptr);
 // The road curve the piece of tile `tile` belongs to (index into Map::road_curves) and its place, or -1.
 i32 road_curve_at(const Map& map, u32 tile, int piece, i32* pos = nullptr);
 // How long the plain run is from a directed road piece onwards (forward) or back from it (backward):
@@ -137,10 +143,13 @@ struct RoadItem {
 };
 constexpr i32 kRoadBridgeMaxTiles = 16; // the longest road bridge
 void road_items_of(const Command& c, std::vector<RoadItem>& out);
+void road_curves_of(const Command& c, std::vector<TrackCurve>& out); // a BuildRoad's big curves
 
 namespace cmd {
 // a0 class (1 lane .. 4 arterial), a1 surface (-1: the era's); ext: x, y, arms per tile.
 Command build_road(const std::vector<RoadItem>& items, i32 cls = kRoadStreet, i32 surface = -1);
+// The same with big road curves (TrackCurve, layer kRoadCurveLayer) laid with it: a2 their count, after the items in the ext.
+Command build_road(const std::vector<RoadItem>& items, i32 cls, i32 surface, const std::vector<TrackCurve>& curves);
 Command remove_road(const std::vector<RoadItem>& items);
 // kind: kPartBusStop, kPartLorryStop (on a straight road; rot ignored), kPartBusBay, kPartLorryBay (on free
 // land, opening to edge rot). station: -1 join the company's station within 4 tiles, -2 a new one, else that one.
@@ -167,10 +176,36 @@ struct RoadDragOptions {
     // Bridge water (and ground too low for the road) on a straight stretch from bank to bank, up to
     // kRoadBridgeMaxTiles, where both banks are at one level.
     bool bridges = true;
+    // The node drag and polylines (docs/core/api.md 24.4): big curves at the route's 45 degree bends. -1 keeps
+    // the kinks (arcs of up to the class's fillet), 0 the widest curve that fits each bend, else this radius (m).
+    i32 curve_radius_m = 0;
 };
 // A road from tile (ax, ay) to tile (bx, by): along the axes with at most one right-angle corner.
 // Every tile of the route gets the arms that join it to its neighbours on the route.
 Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt = {});
+// A road from node to node (edge midpoints, tool::nearest_node), in the track drag's grammar (docs/core/api.md
+// 24.4): a run in one of the eight headings, at most one 45 degree bend, a run in the neighbouring heading
+// (opt.bend_late: the diagonal first), a big curve fitted to the bend (opt.curve_radius_m). When `to` cannot
+// be reached exactly the route ends at the nearest node that can; when its last tiles cannot take a road (a
+// house, a station, water) it ends short of them. `reached` gets where it really ends, and the plan's info
+// carries a sentence when it ends short (RoadPlanNote).
+Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt = {}, Node* reached = nullptr);
+// A road along any polyline (millimetres): each leg between two points is snapped to a run in one of the
+// eight headings and a run in a neighbouring one, and big curves are fitted at its 45 degree bends. One
+// BuildRoad command (free while a map is being made). `reached`: where it really ends.
+Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& points_mm, const RoadDragOptions& opt = {}, Node* reached = nullptr);
+// The nodes of a road route: the start node and a heading (0 N .. 7 NW) per piece. For tools and the generator.
+struct RoadRoute {
+    i32 hx = 0, hy = 0;
+    std::vector<u8> heads;
+};
+// The dogleg between two nodes (a run, a 45 degree bend, a run); false when there is none exactly.
+bool road_dogleg(Node from, Node to, bool diagonal_first, RoadRoute& out);
+// Big curves fitted to a route's 45 degree bends (radius_m as RoadDragOptions::curve_radius_m), each at least
+// the class's least radius; the route's pieces between each curve's ends become its staircase.
+std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m);
+// The tiles and arms of a route (one RoadItem per tile, in route order).
+void road_route_items(const RoadRoute& route, std::vector<RoadItem>& out);
 // A stop where the pointer is (tile x, y), the way a player means it: on a road tile, a drive-through
 // stop (a bus stop for passenger kinds, else a lorry stop); on free land, a bay facing the road beside it
 // (a straight road first, then the edge nearest the pointer's position within the tile, x_mm/y_mm; -1 none).

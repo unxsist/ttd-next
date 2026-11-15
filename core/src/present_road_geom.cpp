@@ -24,7 +24,7 @@ RoadStep plain_step(const Map& m, u32 t, u8 entry) {
     RoadStep s;
     s.tile = t;
     s.entry = entry;
-    s.exit = static_cast<u8>(__builtin_ctz(static_cast<u32>(road & 0xFu & ~(1u << entry))));
+    s.exit = road_first_arm(road & 0xFu & ~(1u << entry));
     s.move = road_move_of(s.entry, s.exit);
     if ((m.tile_at(t).flags & kTileRoadDeck) != 0) s.deck_mm = m.tile_at(t).bridge_level * 1000;
     return s;
@@ -149,7 +149,7 @@ void build_road_geometry(const Map& m, const Terrain* terrain, i32 x0, i32 y0, i
                 RoadDeadEnd d;
                 d.x = x;
                 d.y = y;
-                d.arm = static_cast<u8>(__builtin_ctz(static_cast<u32>(road & 0xFu)));
+                d.arm = road_first_arm(road & 0xFu);
                 RoadStep s;
                 s.tile = t;
                 s.entry = d.arm;
@@ -235,7 +235,7 @@ void build_road_geometry(const Map& m, const Terrain* terrain, i32 x0, i32 y0, i
             // A plain tile: the run through it, if it was not drawn yet from another of its tiles.
             if (!mark(t)) continue;
             // Back to where the run begins (in this rectangle), then forwards to where it ends.
-            RoadStep s = plain_step(m, t, static_cast<u8>(__builtin_ctz(static_cast<u32>(road & 0xFu))));
+            RoadStep s = plain_step(m, t, road_first_arm(road & 0xFu));
             RoadStep first = s;
             for (int guard = 0; guard < 4 * (rw + (y1 - y0)) + 8; ++guard) {
                 RoadStep b;

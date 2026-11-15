@@ -1816,7 +1816,6 @@ bool build_handles(CmdType t) {
     case CmdType::SetTier:
     case CmdType::ShapeLand:
     case CmdType::SetRoad:
-    case CmdType::SetRoadCurve:
     case CmdType::PlanRoad:
     case CmdType::PlanBlock:
     case CmdType::PlanReserve:
@@ -2237,7 +2236,8 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     case CmdType::BuyRoadVehicle:
     case CmdType::SellRoadVehicle:
     case CmdType::RoadVehicleSetLine:
-    case CmdType::RoadVehicleToDepot: road_command(w, c, exec, plan); break;
+    case CmdType::RoadVehicleToDepot:
+    case CmdType::SetRoadCurve: road_command(w, c, exec, plan); break;
     case CmdType::SetRules: {
         if (c.a[0] < 0 || c.a[0] > 1) {
             problem(plan, Err::BadArgument, -1, -1, -1);

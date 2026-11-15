@@ -927,6 +927,7 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	Ships.Init(Owner, Steam);
 	Air.Init(Owner);
 	Parts.Init(Owner);
+	Canals.Init(Owner);
 	bInit = true;
 	FString Follow;
 	if (FParse::Value(FCommandLine::Get(), TEXT("modesfollow="), Follow))
@@ -1084,6 +1085,9 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 #endif
 	Parts.Set(Placed);
 #if WB_MODES_SHIPS
+	ReadWaterworks(Snap, Alpha);
+#endif
+#if WB_MODES_SHIPS
 	for (const wb::present::ShipView& V : Snap.ships)
 	{
 		wb::present::ShipPose P;
@@ -1121,3 +1125,163 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	}
 #endif
 }
+
+#if WB_MODES_SHIPS
+namespace
+{
+	// Compass bearing of a tile edge (0 S, 1 E, 2 N, 3 W): the way the art's -Y side faces when turned to it.
+	double EdgeBearing(int32 Edge) { static const double B[4] = { 180.0, 90.0, 0.0, 270.0 }; return B[Edge & 3]; }
+	constexpr int32 EDX[4] = { 0, 1, 0, -1 };
+	constexpr int32 EDY[4] = { -1, 0, 1, 0 };
+}
+
+void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
+{
+	const wb::Map& M = Snap.map->map;
+	// 1. Canals: each canal tile's piece from the ways it joins (straight, corner, tee, cross, end; the art's way runs along
+	// Y, the towpath on +X), turned to fit. Only the chunks that changed since the last map are looked at again.
+	if (Snap.map.get() != CanalMapSeen)
+	{
+		const wb::MapSnapshot* Old = CanalMapHeld ? static_cast<const wb::MapSnapshot*>(CanalMapHeld.get()) : nullptr;
+		const bool bAll = !Old || Old->map.width() != M.width() || Old->map.height() != M.height();
+		for (int32 CY = 0; CY < M.chunks_y(); ++CY)
+		for (int32 CX = 0; CX < M.chunks_x(); ++CX)
+		{
+			if (!bAll && M.chunk_unchanged(Old->map, CX, CY)) { continue; }
+			TArray<FWbPlaced::FItem>& Items = CanalChunks.FindOrAdd(CY * 4096 + CX);
+			Items.Reset();
+			const int32 X0 = CX * 32, Y0 = CY * 32, X1 = FMath::Min(X0 + 32, int32(M.width())), Y1 = FMath::Min(Y0 + 32, int32(M.height()));
+			for (int32 Y = Y0; Y < Y1; ++Y)
+			for (int32 X = X0; X < X1; ++X)
+			{
+				const wb::Tile& T = M.tile(X, Y);
+				if (T.ground != uint8(wb::Ground::Water) || wb::water_work(T) != wb::kWorkCanal) { continue; }
+				int32 Ways = 0;
+				for (int32 E = 0; E < 4; ++E)
+				{
+					const int32 NX = X + EDX[E], NY = Y + EDY[E];
+					if (NX < 0 || NY < 0 || NX >= int32(M.width()) || NY >= int32(M.height())) { continue; }
+					const wb::Tile& N = M.tile(NX, NY);
+					if (N.ground != uint8(wb::Ground::Water)) { continue; }
+					// the same water, or a lock whose row runs this way (its low end joins the lower pound, its high end the upper)
+					if (N.water_level == T.water_level || wb::water_work(N) == wb::kWorkLock) { Ways |= 1 << E; }
+				}
+				FWbPlaced::FItem I;
+				I.Pos = FVector(X * 8.0 + 4.0, Y * 8.0 + 4.0, double(T.water_level));
+				const int32 Towpath = int32(wb::water_work_edge(T)) & 3;
+				const int32 Count = FMath::CountBits(uint32(Ways));
+				if (Count >= 4) { I.Asset = TEXT("canal_cross_a"); I.Bearing = 180.0; }
+				else if (Count == 3)
+				{
+					int32 Missing = 0; for (int32 E = 0; E < 4; ++E) { if (!(Ways & (1 << E))) { Missing = E; } }
+					static const double ByMissing[4] = { 90.0, 0.0, 270.0, 180.0 };   // the art's tee lacks its W way at 180
+					I.Asset = TEXT("canal_tee_a"); I.Bearing = ByMissing[Missing];
+				}
+				else if (Count == 2 && (Ways == 5 || Ways == 10))
+				{
+					// straight: along Y at 180 (towpath east) or 0 (towpath west); across at 90 (towpath north) or 270 (south)
+					I.Asset = TEXT("canal_straight_a");
+					I.Bearing = Ways == 5 ? (Towpath == 3 ? 0.0 : 180.0) : (Towpath == 0 ? 270.0 : 90.0);
+				}
+				else if (Count == 2)
+				{
+					// corner: the art's ways are S and E at 180; E, N at 90; N, W at 0; W, S at 270
+					I.Asset = TEXT("canal_corner_a");
+					I.Bearing = Ways == (1 | 2) ? 180.0 : Ways == (2 | 4) ? 90.0 : Ways == (4 | 8) ? 0.0 : 270.0;
+				}
+				else
+				{
+					int32 Way = 0; for (int32 E = 0; E < 4; ++E) { if (Ways & (1 << E)) { Way = E; } }
+					I.Asset = TEXT("canal_end_a"); I.Bearing = EdgeBearing(Way);
+				}
+				Items.Add(I);
+			}
+		}
+		CanalMapSeen = Snap.map.get();
+		CanalMapHeld = std::static_pointer_cast<const void>(Snap.map);
+	}
+	TArray<FWbPlaced::FItem> All;
+	for (const TPair<int32, TArray<FWbPlaced::FItem>>& C : CanalChunks) { All.Append(C.Value); }
+	// 2. Locks: the lower head at the low end, chambers, the upper head at the high end turned about; z = the low water.
+	for (TPair<FName, FGateSet>& G : Gates) { G.Value.Xf.Reset(); }
+	TArray<FTransform> WaterXf;
+	const FVector Origin = WbRail::Origin();
+	for (const wb::present::LockView& L : Snap.locks)
+	{
+		wb::present::LockPose LP;
+		wb::present::pose_lock(L, Alpha, LP);
+		const int32 Rise = FMath::Clamp(int32(L.rise + 0.5), 1, 4);
+		const int32 Up = int32(L.up) & 3, Down = (Up + 2) & 3;
+		const int32 Len = FMath::Max(int32(L.length), 2);
+		for (int32 i = 0; i < Len; ++i)
+		{
+			FWbPlaced::FItem I;
+			const int32 TX = L.x + EDX[Up] * i, TY = L.y + EDY[Up] * i;
+			I.Pos = FVector(TX * 8.0 + 4.0, TY * 8.0 + 4.0, double(L.low));
+			const bool bLow = i == 0, bHigh = i == Len - 1;
+			I.Asset = FName(*FString::Printf(TEXT("%s_r%d"), bLow ? TEXT("lock_head_lower_a") : bHigh ? TEXT("lock_head_upper_a") : TEXT("lock_chamber_a"), Rise));
+			I.Bearing = bHigh ? EdgeBearing(Up) : EdgeBearing(Down);
+			All.Add(I);
+			// The head's gate leaves, swung by how far that pair is open.
+			if (bLow || bHigh)
+			{
+				const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset);
+				if (!Info) { continue; }
+				const double Open = FMath::Clamp(double(bLow ? LP.gate_low_open : LP.gate_high_open), 0.0, 1.0);
+				const FRotator Turn(0.0, FWbAssets::YawForBearing(I.Bearing), 0.0);
+				for (const FWbAssetPart& Part : Info->Parts)
+				{
+					if (Part.Kind != TEXT("gate")) { continue; }
+					double Closed = 0.0, OpenDeg = 90.0;
+					if (Part.Json.IsValid()) { Part.Json->TryGetNumberField(TEXT("closed_deg"), Closed); Part.Json->TryGetNumberField(TEXT("open_deg"), OpenDeg); }
+					const double Ease = Open * Open * (3.0 - 2.0 * Open);
+					const double Deg = FMath::Lerp(Closed, OpenDeg, Ease);
+					// asset space: (x, y, z) Blender metres -> Unreal local (x, -y, z) cm; the leaf turns about Z at its hinge
+					const FVector Hinge(Part.At.X * 100.0, -Part.At.Y * 100.0, Part.At.Z * 100.0);
+					const FTransform Local(FRotator(0.0, -Deg, 0.0), Hinge);
+					const FTransform World = Local * FTransform(Turn, WbRail::ToUE(I.Pos));
+					Gates.FindOrAdd(Part.Mesh).Xf.Add(World);
+				}
+			}
+		}
+		// The chamber's water: between the heads, at the level the lock is at now.
+		const double ChamberLen = Len * 8.0 - 2.0 - 8.0;   // from the lower gates to the upper (one metre in from each end, heads included)
+		const FVector2D Mid = FVector2D(L.x * 8.0 + 4.0, L.y * 8.0 + 4.0) + FVector2D(EDX[Up], EDY[Up]) * ((Len - 1) * 4.0);
+		const bool bAlongY = Up == 0 || Up == 2;
+		const FVector Scale = bAlongY ? FVector(6.0 / 1.0, ChamberLen / 1.0, 1.0) : FVector(ChamberLen, 6.0, 1.0);
+		WaterXf.Add(FTransform(FQuat::Identity, WbRail::ToUE(FVector(Mid.X, Mid.Y, LP.chamber_z + 0.01)), Scale));
+	}
+	Canals.Set(All);
+	for (TPair<FName, FGateSet>& G : Gates)
+	{
+		if (!G.Value.Component.IsValid() && G.Value.Xf.Num()) { G.Value.Component = WbRail::MakeInstances(Owner, G.Key, WbWeather::NumFloats, true); }
+		UInstancedStaticMeshComponent* C = G.Value.Component.Get();
+		if (!C) { continue; }
+		if (C->GetInstanceCount() != G.Value.Xf.Num()) { C->ClearInstances(); if (G.Value.Xf.Num()) { C->AddInstances(G.Value.Xf, false, true); } }
+		else if (G.Value.Xf.Num()) { C->BatchUpdateInstancesTransforms(0, G.Value.Xf, true, true, false); }
+	}
+	// One plane per chamber (the engine's 1 m plane, scaled) in the land's own water material: plain components, as the
+	// water master is not made for instancing.
+	while (ChamberWater.Num() < WaterXf.Num())
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		if (const AWbTerrain* Terrain = AWbTerrain::Get(Owner)) { if (UMaterialInterface* W = Terrain->GetWaterMaterial()) { C->SetMaterial(0, W); } }
+		C->SetupAttachment(Owner->GetRootComponent());
+		C->RegisterComponent();
+		ChamberWater.Add(C);
+	}
+	for (int32 i = 0; i < ChamberWater.Num(); ++i)
+	{
+		if (UStaticMeshComponent* C = ChamberWater[i].Get())
+		{
+			C->SetVisibility(i < WaterXf.Num());
+			if (i < WaterXf.Num()) { C->SetRelativeTransform(WaterXf[i]); }
+		}
+	}
+	(void)Origin;
+}
+#endif

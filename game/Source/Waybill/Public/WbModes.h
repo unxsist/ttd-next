@@ -15,6 +15,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <memory>
 
 class AActor;
 class AWbTerrain;
@@ -171,6 +172,7 @@ public:
 	 * switches on by itself when the core's header for it is there. Road vehicles go to the traffic (FWbTraffic::SetFleet).
 	 */
 	void ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* Traffic);
+	void ReadWaterworks(const wb::Snapshot& Snap, double Alpha);   // canals and locks (when the core has wb/water.h)
 
 	FWbShips& GetShips() { return Ships; }
 	FWbPlaced& GetParts() { return Parts; }
@@ -184,6 +186,15 @@ private:
 	FWbShips Ships;
 	FWbAir Air;
 	FWbPlaced Parts;
+	// Canals and locks (docs/core/api.md 22): the canal's pieces by chunk (32 x 32 tiles), found again only where the map
+	// changed; the locks' heads and chambers; the gate leaves and the chamber's water, which move.
+	FWbPlaced Canals;
+	TMap<int32, TArray<FWbPlaced::FItem>> CanalChunks;
+	const void* CanalMapSeen = nullptr;
+	std::shared_ptr<const void> CanalMapHeld;   // the snapshot's map the chunks were read from (kept alive to compare against)
+	struct FGateSet { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; };
+	TMap<FName, FGateSet> Gates;
+	TArray<TWeakObjectPtr<class UStaticMeshComponent>> ChamberWater;
 	FWbModesDemo Demo;
 	bool bDemo = false;
 	// -modesfollow=ship|air[:dist]: the player camera follows the first such vehicle (to judge it from the game camera)

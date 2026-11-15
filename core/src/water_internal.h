@@ -28,6 +28,10 @@ namespace water_impl {
 Err tile_taken(const Tile& t);                 // track, a road, a station or depot, a building: what water may not be built over
 i32 corner_at(const Map& m, i32 x, i32 y, int k); // corner k (0 SW, 1 SE, 2 NE, 3 NW) of tile (x, y)
 } // namespace water_impl
+// Field boundaries (hedges, walls, fences, gates: edge objects, 8 m long) whose length crosses one of
+// the tiles, or comes within `margin` tiles of it, go too (into the undo record). Built-on tiles keep no
+// boundary half across them.
+void clear_edges_across(World& w, const std::vector<u32>& tiles, i32 margin, UndoRecord& rec);
 bool ship_on_tile(const World& w, i32 x, i32 y);           // a ship stands on or moves over this tile
 
 } // namespace wb

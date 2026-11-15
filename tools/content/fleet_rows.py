@@ -136,13 +136,16 @@ RAIL = [
 # ---- Water (3.5): id, asset, name, years, waters, km/h, cargo rows {cargo: units}, price, running cost, life ----------
 BULK = ('coal', 'grain', 'iron_ore', 'pulp', 'wood', 'planks', 'flour', 'goods', 'paper', 'steel')
 WATER = [
-    ('collier', 'ship_collier_1860_a', 'Steam collier', (1860, 1935), 'river', 15, {c: 300 for c in BULK}, 5000, 900, 35),
+    ('collier', 'ship_collier_1860_a', 'Steam collier', (1860, 1935), 'river', 15,
+     {c: 300 for c in ('coal', 'iron_ore', 'grain', 'goods', 'steel', 'wood', 'planks')}, 5000, 900, 35),
     ('steamer', 'ship_steamer_1895_a', 'River steamer', (1895, 1960), 'river', 20, {'passengers': 400}, 12000, 2000, 35),
     ('bulk1960', 'ship_bulk_1960_a', 'Bulk coaster', (1960, 2040), 'river', 22, {c: 1500 for c in BULK}, 26000, 4200, 35),
-    ('tanker1960', 'ship_bulk_1960_tank_a', 'Product tanker', (1960, 2040), 'river', 22, {'oil': 1200, 'fuel': 1200}, 26000, 4000, 35),
+    ('tanker1960', 'ship_bulk_1960_tank_a', 'Product tanker', (1960, 2040), 'river', 22, {'oil': 1400, 'fuel': 1400}, 26000, 4000, 35),
     ('hydrofoil', 'ship_hydrofoil_1965_a', 'Hydrofoil', (1965, 2010), 'river', 60, {'passengers': 150}, 24000, 4500, 25),
     ('containerbarge', 'ship_containerbarge_1990_a', 'Container barge', (1990, 0), 'canal', 14, {'goods': 600}, 14000, 1500, 40),
     ('waterbus', 'ship_waterbus_1998_a', 'Water bus', (1998, 0), 'canal', 20, {'passengers': 100}, 6000, 700, 30),
+    ('pushconvoy', 'ship_pushconvoy_2025_a', 'Electric push convoy', (2025, 0), 'canal', 12, {c: 800 for c in BULK}, 20000, 1100, 40),
+    ('eferry', 'ship_eferry_2035_a', 'Electric ferry', (2035, 0), 'sea', 35, {'passengers': 800}, 45000, 3500, 35),
 ]
 
 # ---- Air (3.6): id, name, years, seats, bags, km/h cruise, approach km/h, cruise level m, runway, tiles, fee, price, running, life
@@ -201,7 +204,7 @@ def water_rows():
         if d is None:
             waiting.append(asset)
             continue
-        beam = mm(d['bounds']['max'][0] - d['bounds']['min'][0])
+        beam = mm(d['beam']) if 'beam' in d else mm(d['bounds']['max'][0] - d['bounds']['min'][0])
         for c, units in cargo.items():
             label = {'iron_ore': 'ore'}.get(c, c)
             duty = 'passenger' if c == 'passengers' else ('mail' if c == 'mail' else 'freight_water')

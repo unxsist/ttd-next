@@ -18,6 +18,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "Engine/PostProcessVolume.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -549,7 +550,9 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 					Part(TEXT("bridge"), St->CostBridge);
 					Part(TEXT("tunnel"), St->CostTunnel);
 				}
-				if (St->Tool == EWbBuildTool::Platform && St->bOk) { Notes.Add(FString::Printf(TEXT("%s houses, %s people in reach"), *WbFmt::Int(St->Info[0]), *WbFmt::Int(St->Info[1]))); }
+				// A platform's, a stop's or a bay's reach (core 1: a stop's plan has the same info, its 8-tile reach)
+				const bool bReach = St->Tool == EWbBuildTool::Platform || Ui->Tool == TEXT("road.stop") || Ui->Tool == TEXT("road.bay");
+				if (bReach && St->bOk && St->Info[0] + St->Info[1] > 0) { Notes.Add(FString::Printf(TEXT("%s houses, %s people in reach"), *WbFmt::Int(St->Info[0]), *WbFmt::Int(St->Info[1]))); }
 				if (St->Tool == EWbBuildTool::Track && St->bRouteCutShort) { Notes.Add(TEXT("the route ends where it can")); }
 				if (St->Tool == EWbBuildTool::Signal && St->bOk && St->StandingRoomM > 0.5)
 				{
@@ -571,6 +574,7 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 		}
 	}
 	StepSimulation(DeltaTime);
+	UpdateDemandLook(DeltaTime);
 	UpdateWorld();
 	UpdateLiveViews();
 	if (FilmLeft > 0 && !bShotPending)
@@ -955,7 +959,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("waitfor"))
 	{
 		// waitfor preview: until the county of the new game screen is made (at most a minute)
-		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[0].IsValid() || !Ui->NgPreview[1].IsValid() || !Ui->NgPreview[2].IsValid() || !Ui->NgPreview[3].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }   // every card's picture
+		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[0].IsValid() || !Ui->NgPreview[1].IsValid() || !Ui->NgPreview[2].IsValid() || !Ui->NgPreview[3].IsValid() || !Ui->NgPreview[4].IsValid() || !Ui->NgPreview[5].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }   // every card's picture
 		// waitfor ingame: until a game is running (after a new game, a load, or a county made in its year; at most 8000 frames)
 		if (Arg == TEXT("ingame") && (Ui->bStartScreen || Ui->bLoading || !Ui->Model.bFromSimulation) && ++WaitForFrames < 8000) { --ScriptAt; ScriptWait = 1; return true; }
 		// waitfor year N: until the calendar reaches that year (at most 40000 frames)
@@ -1117,6 +1121,13 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("mark")) { for (const FWbWindow& Win : Ui->Windows) { if (Win.Kind == Arg && !Win.bClosing) { Marked = FVector2f(Win.X, Win.Y); } } }
 	else if (C == TEXT("expect")) { Expect(A); }
 	else if (C == TEXT("demand") && Sim) { Sim->Submit(wb::cmd::set_demand(Arg == TEXT("on") ? 1 : 0)); }      // night 3: destinations on (core 2's rule)
+	else if (C == TEXT("demandcard"))
+	{
+		// night 3: the card of the biggest flow of the kind on show (as a click on it would open)
+		const FWbVmFlow* Biggest = nullptr;
+		for (const FWbVmFlow& Fv : Ui->Flows) { if ((Fv.Cargo == TEXT("passengers")) != Ui->bDemandFreight && (!Biggest || Fv.Potential > Biggest->Potential)) { Biggest = &Fv; } }
+		if (Biggest) { Ui->DemandCard = FWbUi::FDemandCard{ Biggest->From + TEXT(">") + Biggest->To, Ui->Now }; }
+	}
 	else if (C == TEXT("film") && A.Num() > 2)
 	{
 		// film <name> <frames> [every N]: a run of JPG captures, interface included, one every N frames.
@@ -1377,4 +1388,29 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	ExpectFailed += bOk ? 0 : 1;
 	if (!bOk) { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: %s"), *ExpectLog.Last()); }
 	return bOk;
+}
+
+void UWbUiSubsystem::UpdateDemandLook(float DeltaTime)
+{
+	// The demand overlay is a map mode: the world behind the arcs recedes, half its colour and darker, so the flows
+	// read over any landscape. An unbound post-process volume of the interface's own, eased in and out (0.25 s).
+	const float Want = Ui && Ui->bDemand && !Ui->MenuUp() ? 1.0f : 0.0f;
+	DemandLookW = FMath::FInterpConstantTo(DemandLookW, Want, DeltaTime, 4.0f);
+	if (DemandLookW <= 0.0f && !DemandLook) { return; }
+	UWorld* World = GetWorld();
+	if (!World) { return; }
+	if (!DemandLook)
+	{
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		DemandLook = World->SpawnActor<APostProcessVolume>(Params);
+		if (!DemandLook) { return; }
+		DemandLook->bUnbound = true;
+		DemandLook->Priority = 1000.0f;
+		FPostProcessSettings& Pp = DemandLook->Settings;
+		Pp.bOverride_ColorSaturation = true; Pp.ColorSaturation = FVector4(0.45, 0.45, 0.45, 1.0);
+		Pp.bOverride_ColorGain = true; Pp.ColorGain = FVector4(0.62, 0.64, 0.68, 1.0);
+	}
+	DemandLook->BlendWeight = DemandLookW;
+	DemandLook->bEnabled = DemandLookW > 0.0f;
 }

@@ -1,0 +1,70 @@
+# Night 3, road mode end to end from the bar: U, a road dragged across the fields into the lane by Madderbridge (it
+# joins), a bus stop on it, a road depot beside it, then V: the road depot's window with the buses and lorries on sale.
+#   tools/ui/ue_run.sh road1 tools/ui/ue_scripts/road1.txt --res 1920x1080 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+expect screen newgame
+xmouse ui:card_marlvale
+xclick
+wait 10
+xkey Enter
+waitfor ingame
+wait 120
+xkey U
+wait 20
+jshot r00_road_mode
+xkey One
+expect tool road
+cam set 1000 1000 20 50 600
+wait 60
+xdrag map:930,1012 map:1030,1004 120 hold
+jshot r01_road_drag
+xrelease
+wait 60
+jshot r02_road_built
+xkey Two
+expect tool road.stop
+xmouse map:980,1010
+wait 30
+jshot r03_bus_stop_ghost
+xclick
+wait 60
+xkey Four
+expect tool road.depot
+xmouse map:960,1022
+wait 30
+jshot r04_depot_ghost
+xclick
+wait 60
+xkey Escape
+wait 10
+jshot r04b_stop_and_depot_built
+xkey V
+wait 40
+jshot r05_road_depot_window
+closeall
+# the demand overlay from high up (core 2 fills every town's destinations when the map loads)
+demand on
+wait 30
+cam set 1024 1024 20 62 3000
+wait 90
+xkey N
+wait 60
+jshot r06_demand_people
+demandcard
+wait 20
+jshot r06b_demand_card
+xkey Escape
+xmouse ui:demand:Freight
+xclick
+wait 30
+jshot r07_demand_freight
+xmouse @town
+xclick
+wait 40
+jshot r08_town_destinations
+quit

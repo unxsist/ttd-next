@@ -1,5 +1,6 @@
 #include "WbRailWorld.h"
 #include "WbAudioEvents.h"   // sound
+#include "Ui/WbUiEvents.h"   // ui (night 3)
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SceneComponent.h"
@@ -975,6 +976,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	{
 		if (E.type == wb::EventType::TrainWhistle) { Steam.Whistle(E.a); Lineside.OnWhistle(E.a); }
 		WbAudio::SimEvent(uint8(E.type), E.a, E.b, E.value);   // sound: the guard and the whistle, money arriving
+		WbUiEvents::Push(uint8(E.type), E.a, E.b, E.c, E.d, E.value);   // ui (night 3): money rising at the station
 	}
 	Lineside.SetClearSignals(Snap->clear_signals);
 	Lineside.Update(Trains, Dt);

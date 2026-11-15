@@ -701,6 +701,9 @@ enum class EventType : u8 {
     RoadVehicleBrokeDown = 66,   // c 1 = it stopped
     RoadVehicleLost = 67,        // b the station it cannot reach
     CargoTransferred = 80, // a vehicle id, b station id, c cargo, d units, value = the leg's payment (docs/core/api.md 19)
+    FirstArrival = 81,     // the first cargo from one place reached another: a the origin place's id, b the destination's,
+                           // c cargo, d bits: 1 origin is an industry, 2 destination is an industry, 4 it changed on the way;
+                           // value = the vehicle id (Event::mode its pool). News: wb::news_first_arrival.
     // Ships (docs/core/api.md 22.6; Event::mode is kModeWater). a is the ship id.
     ShipBought = 120,       // b shipyard (depot) id, value = the price
     ShipLeftDepot = 121,    // b shipyard id

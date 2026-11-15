@@ -20,6 +20,7 @@
 #include "wb/text.h"
 #include "wb/water.h"
 #include "wb/world.h"
+#include "water_pilot.h"
 
 using namespace wb;
 
@@ -181,6 +182,41 @@ int main(int argc, char** argv) {
     if (year != w.cal.year) w.execute(cmd::set_calendar_date(year, w.cal.day_of_year()));
     if (std::strcmp(scene, "weir") == 0) scene_weir(w);
     else if (std::strcmp(scene, "coast") == 0) scene_coast(w);
+    else if (std::strcmp(scene, "pilot") == 0) { // the autopilot's ship line, measured year by year
+        water_pilot::ShipLine sl;
+        const int ships = option(argc, argv, "--ships") != nullptr ? std::atoi(option(argc, argv, "--ships")) : 2;
+        if (option(argc, argv, "--place") != nullptr) { // --place colliery,power_station: a waterside pair to measure with
+            const std::string what = option(argc, argv, "--place");
+            const std::size_t comma = what.find(',');
+            if (comma == std::string::npos || !water_pilot::place_waterside_pair(w, what.substr(0, comma).c_str(), what.substr(comma + 1).c_str(), 50, 140)) std::printf("could not place %s\n", what.c_str());
+        }
+        if (!water_pilot::open_ship_line(w, sl, ships)) {
+            std::printf("no ship line found\n");
+            return 1;
+        }
+        const int years = option(argc, argv, "--years") != nullptr ? std::atoi(option(argc, argv, "--years")) : 3;
+        i64 income = 0, cost = 0;
+        u32 carried = 0;
+        for (int y = 0; y < years; ++y) {
+            i64 yi = 0, yc = 0;
+            u32 yt = 0;
+            for (int mth = 0; mth < 12; ++mth) {
+                for (int t = 0; t < 3000; ++t) w.step();
+                w.events.clear();
+                const Line* l = w.lines.get(sl.line);
+                yi += l->last_month.income;
+                yc += l->last_month.cost;
+                yt += l->carried_last[sl.cargo];
+            }
+            std::printf("  year %d: income %lld, running %lld, %u %s carried\n", y + 1, static_cast<long long>(yi), static_cast<long long>(yc), yt,
+                        w.content->cargo[static_cast<std::size_t>(sl.cargo)].unit.c_str());
+            income += yi;
+            cost += yc;
+            carried += yt;
+        }
+        std::printf("pilot: built for %lld; %d years: income %lld, running %lld, net %lld a year, %u carried\n", static_cast<long long>(sl.cost), years,
+                    static_cast<long long>(income), static_cast<long long>(cost), static_cast<long long>((income - cost) / max_of(years, 1)), carried);
+    }
     else {
         std::printf("unknown scene %s\n", scene);
         return 2;

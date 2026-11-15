@@ -2039,128 +2039,143 @@ road; the road tile in front has an arm pointing at it (draw it as the entrance)
 
 ## 21. Aircraft, airports and big maps (night 3, Core 5)
 
-> **Status: draft, 15 November. Interface first, code following.** The rules are
-> `docs/mechanics/18-aircraft-and-airports.md`. Station parts, `Carrier`, `Line::mode`,
-> `VehicleType::mode` and `Event::mode` are Core 1's (`wb/station.h`, its section); this section
-> uses them. Names below are what the code will have; anything that changes is marked here.
+> **Status: on main (15 November).** Rules: `docs/mechanics/18-aircraft-and-airports.md`.
+> Headers: `wb/air.h` (layouts, phases, integer angles), `wb/present/air.h` (views, pose, draw
+> list), `wb/world.h` (`AirportState`, `Aircraft : Carrier`). Tests: `core/tests/test_air.cpp`.
 
 ### 21.1 Airports on the map
 
-An airport is one station part (`StationPart`, kind `kPartAirport`): `x0, y0, w, h` its
-footprint in tiles (already rotated: w is the x extent), `rot` 0..3, `built_year`, `extra` = the
-layout index into `Content::airports`. At rot 0 the runway runs north-south; `rot` turns it
-counter-clockwise like a map object. Every tile of the footprint has `Tile::station` = the
-station's slot + 1 and `kTileBlocked`; the land under it is level at `Airport::level`.
+An airport is one station part (`StationPart`, kind `kPartAirport`, section 20.1): `x0, y0, w,
+h` its footprint in tiles (already rotated: w is the x extent), `rot` 0..3, `built_year`,
+`extra` = the layout index into `Content::airports` (`content/airports.wbdata`, written by
+`tools/air/airports_gen.py`). At rot 0 the runway runs north-south along the footprint's west
+side; `rot` turns it counter-clockwise like a map object. Every footprint tile has
+`Tile::station` = the station's slot + 1 and `kTileBlocked`; the land under it is level at the
+airport's `level` (the build levels it and eases the ground round it). Its catchment is the
+footprint grown by 16 tiles.
 
-`snap->map->airports` lists every airport (`present::AirportView`):
+| Layout | From | Footprint (rot 0) | Runway | Stands | Price (base) |
+|---|---|---|---|---|---|
+| `airfield` | 1919 | 12 x 52 | grass, 3 x 48 tiles | 2 | 9,000 |
+| `airport_1930` | 1932 | 16 x 104 | paved, 4 x 100 | 4 | 60,000 |
+| `airport_1960` | 1958 | 22 x 204 | jet, 6 x 200 | 8 | 320,000 |
+| `airport_2000` | 1990 | 28 x 284 | jet, 6 x 280 | 12 | 900,000 |
 
-| Field | |
-|---|---|
-| `station` | its station id |
-| `layout` | index into `Content::airports` (`AirportLayout`: `id`, `name`, `year_from`, `surface` grass/paved/jet, runway width and length in tiles, stands, noise footprint, price) |
-| `x0, y0, w, h, rot` | the footprint, as the part |
-| `level` | the level (m) the whole footprint stands at |
-| `built_year` | the year it was built: runway and approach lights from 1950 (`lights`) |
-| `wind_end` | the runway end aircraft land towards now: 0 = the end at the layout's north (rot 0), 1 = south. Changes at the start of an economy month |
-| `runway_busy`, `stands_taken` | for the windsock and the tower's mood |
+**`snap->airports`** (in the `Snapshot`, refreshed every tick; `present::AirportView`):
+`station`, `layout`, `x0, y0, w, h, rot`, `level` (m), `built_year`, `lights` (from 1950),
+`wind_end` (the end aircraft land towards now: 0 = the layout's north end), `wind_heading_deg`
+(where the wind blows from, clockwise from north: point the windsock away from it),
+`runway_busy`, `stands`, `stands_taken`.
 
-**What to draw** comes from the core, so the engine never interprets the layout grid:
+**What to draw** is the core's, so the engine never reads the layout grid:
 
 ```cpp
 wb::present::AirportDraw d;
-wb::present::airport_draw(content, view, d);
-for (const auto& p : d.pieces) {   // one per tile (runway rows: one per row, the full width)
-    // p.asset   e.g. "airport_rwy_jet_threshold", "airport_taxi_corner", "airport_apron_stand"
-    // p.pos     metres, the piece's centre at the airport's level; p.yaw_deg as object_yaw_deg
-    // p.kind    Runway, Taxiway, Hold, Apron, Stand, Grass
-}
-for (const auto& o : d.objects) {  // terminal, tower, hangar, shed, windsock: registry objects
-    // o.asset, o.pos (footprint centre), o.yaw_deg
-}
-// d.edge_lights, d.approach_lights: positions and yaw of airport_light_edge / airport_light_approach
+wb::present::airport_draw(*snap->map->content, snap->airports[i], d);   // rebuild when the list changes
+for (const auto& p : d.pieces)  { /* p.asset, p.kind, p.pos (m, at the airport level), p.yaw_deg */ }
+for (const auto& o : d.objects) { /* terminal, tower, hangar, shed, windsock: footprint centre */ }
+// d.edge_lights, d.approach_lights (from 1950): airport_light_edge, airport_light_approach
 ```
 
-Runway pieces along each runway, from the end aircraft land towards first: `_end` (2 rows),
-`_threshold` (2), `_tdz` (3), `_aim` (2), `_tdz` (3), then `_mid` and `_gap` alternating, and the
-same mirrored from the other end. Surface prefix by layout: `airport_rwy_grass_*`,
-`airport_rwy_paved_*`, `airport_rwy_jet_*` (the art kit; widths 3, 4 and 6 tiles).
+`yaw_deg` is counter-clockwise about +z in the `object_yaw_deg` sense (0: the asset's front, -Y,
+faces south). Art conventions the draw list assumes (the art kit):
 
-**Building** (Core 5's commands are 140..159):
+- **Runway pieces** (`airport_rwy_<grass|paved|jet>_<end|threshold|tdz|aim|mid|gap>`): one per row,
+  the runway's full width, the runway along the asset's Y. Each is made for the **south end of a
+  runway running along Y** (the overrun towards -Y); the core turns the north end's pieces round.
+  Order from each end: `end` 2 rows, `threshold` 2, `tdz` 3, `aim` 2, `tdz` 3, then `mid` and
+  `gap` alternating.
+- **Taxiways** (one tile): at yaw 0 `airport_taxi_straight` runs north-south,
+  `airport_taxi_corner` joins the south and east edges, `airport_taxi_tee` joins east, south and
+  west, `airport_taxi_cross` all four; `airport_taxi_hold` is a straight taxiway tile with the
+  hold bars across it (it lies between the runway and the parallel taxiway).
+- **Apron** `airport_apron`; **stand** `airport_apron_stand`: its front (-Y) is where a parked
+  aircraft's nose points (the terminal); the lead-in line comes from +Y.
+
+**Building** (Core 5's commands are 140..159; factories in `wb/command.h`):
 
 | Factory | Does |
 |---|---|
-| `cmd::build_airport(x, y, rot, layout, station)` | an airport with its south-west tile at (x, y); `station` -1 joins (Core 1's join rule), -2 a new station, or an id. Plan: `items` every footprint tile, `d[4]` the earthworks per corner, `cost_earth`, `info[0]` houses in reach, `info[1]` people, `info[2]` houses under the noise footprint, `info[3]` the town (or kNoId); `Plan::noise` the footprint rectangle (x0, y0, x1, y1) and `Plan::noise_houses` the object ids of the houses inside, for the ghost |
-| `cmd::remove_airport(station)` | refused while an aircraft is on the ground there or bound for it |
-| `cmd::buy_aircraft(line, station)` | one of the line's type into that airport's hangar; `TrainBought`-like event `AircraftBought` |
-| `cmd::sell_aircraft(id)` | in a hangar or at a stand |
-| `cmd::send_aircraft_to_hangar(id)` | it flies to the nearest airport of its line and stays in the hangar |
+| `cmd::build_airport(x, y, rot, layout, station)` | south-west tile (x, y); `station` -1 joins the company's station within 4 tiles, -2 a new one, or an id. Plan: `items` the corners moved (`PlanWhat::Land`, `level` the new height, `d[0]` the change), `cost_track` the airport, `cost_earth` the levelling, `info[0]` houses in reach, `info[1]` people, `info[2]` houses under the noise footprint, `info[3]` the first town with houses there; `Plan::noise` the footprint rectangle (x0, y0, x1, y1) and `Plan::noise_houses` their map object ids, for the ghost |
+| `cmd::remove_airport(station)` | refused while an aircraft is on it or bound for it; 20 % back |
+| `cmd::buy_aircraft(line, station)` | the line's aircraft (its consist is one aircraft type), bought into that airport's hangar; refused when a runway of the line is too short |
+| `cmd::sell_aircraft(id)` | in the hangar or at a stand |
+| `cmd::aircraft_to_hangar(id)` | it stops at its next stand and stays (sell it there) |
+| `cmd::aircraft_set_line(id, line)` | back to work, or onto another line of the same type |
 
-Errors (sentences in `err_text`, Why? wording in `why_problem`): `AirportTooSteep` (n1 metres),
-`TownRefusesNoise` (n1 town, n2 houses), `RunwayTooShort` (n1 the station, n2 the tiles it needs),
-`AirportsTooClose`, `AircraftUsingIt`, `NotAnAirport`; things in the way use the existing
-errors (`BuildingInTheWay`, `TrackInTheWay`, `WaterInTheWay`, ...).
+An air line is an ordinary `Line` (`mode` 3): `create_line`, `line_add_stop` (stations with an
+airport), `line_set_consist(line, {aircraft type})`.
 
-Lines: an air line is a `Line` with `mode == 3`, stops at stations that have an airport; its
-consist is one aircraft type. `line_add_stop` refuses a station without an airport for an air
-line.
+Errors with Why? sentences (`why_problem`): `AirportTooSteep` (n1 m), `TownRefusesNoise` (n1 the
+town id, n2 its houses inside: name the town from `snap->towns`), `RunwayTooShort` (n1 the
+station, n2 the tiles needed), `AirportsTooClose` (under 2 km), `AircraftUsingIt`,
+`NotAnAirport`; things in the way use `TrackInTheWay`, `StationInTheWay`, `ObjectInTheWay`,
+`RoadInTheWay`, `WaterInTheWay`, `OutOfMap`; `NotOnSale` before the layout's year.
 
 ### 21.2 Aircraft in the snapshot
 
-`snap->aircraft` has one `present::AircraftView` per aircraft:
+`snap->aircraft`: one `present::AircraftView` per aircraft:
 
 | Field | |
 |---|---|
-| `id` | stable for its life (`wb::pool_index` for a dense index) |
-| `type` | vehicle type index; `content.vehicles[type].asset` is the mesh (`aircraft_1922_biplane_a`, ...) |
-| `owner`, `line` | |
-| `phase` | `wb::AirPhase` (below) |
-| `station` | the airport it is on (ground phases), else kNoId; `next_station` where it is bound |
-| `stand` | the stand it holds or is taxiing to (-1 none) |
-| `runway_end` | when it holds or uses a runway: which end it lands or takes off towards (as `wind_end`) |
-| `x_mm, y_mm, z_mm`, `heading` | now; `prev_*` the same one tick earlier (heading: binary angle, 0 north, 16384 east) |
-| `speed_q`, `climb_q`, `turn` | speed along its heading (Q16 mm/tick), vertical speed (Q16 mm/tick, + up), heading change last tick |
-| `load_passengers`, `load_mail`, money fields, `reason` | as TrainView (income this month and last, value, age) |
-| `gear_down` | the simulation's gear state (down on the ground, up from 150 m on the climb, down from the final fix) |
+| `id` | stable for its life |
+| `type` | vehicle index; `content.vehicles[type].asset` is the mesh (`aircraft_1966_jet_a`, ...) |
+| `owner`, `line`, `phase` | `phase` is a `wb::AirPhase` (below) |
+| `station`, `next_station` | the airport it is on (ground phases; kNoId in the air), where it is bound |
+| `stand`, `runway_end` | the stand it holds or taxis to (-1), the direction it uses the runway in |
+| `gear_down`, `on_ground` | |
+| `px, py, pz`, `prev_*`, `heading`, `prev_heading`, `speed_q`, `climb_q`, `turn` | integer state: give the view to `pose_aircraft` |
+| `load_passengers`, `load_mail`, `income_month`, `income_last_month`, `income_total`, `cost_month`, `cost_last_month`, `value`, `age_years`, `to_hangar` | for the windows |
 
-`AirPhase`: `InHangar`, `AtStand`, `TaxiOut`, `HoldShort`, `TakeoffRoll`, `Climb`, `Cruise`,
-`Descent`, `Holding`, `Approach`, `Landing`, `TaxiIn`. (Pushback is part of `TaxiOut`'s first
-seconds: the aircraft moves backwards off the stand; `speed_q` is negative then.)
-
-**Pose** (`wb/present/air.h`):
+`AirPhase`: `InHangar`, `AtStand` (loading), `TaxiOut` (its first leg is the pushback: tail first,
+`speed_q` negative), `HoldShort`, `TakeoffRoll`, `Climb`, `Cruise`, `Descent`, `Holding`
+(circling, stacked 60 m apart), `Approach` (on the centre line, down a 1 in 12 glide), `Landing`
+(flare, touch down, roll out to an exit), `TaxiIn`.
 
 ```cpp
 wb::present::AircraftPose p;
 wb::present::pose_aircraft(view, alpha, p);   // alpha as for trains
-// p.body: pos (metres; z is the altitude above level 0, the wheels' contact point with gear down:
-//         the asset's origin), forward, up. Pitch and bank are the core's: pitch from climb_q,
-//         bank from turn (at most 30 degrees), the flare's nose-up on landing, rotation on take-off.
-// p.speed_m_s, p.rolled_m (wheel angle = rolled_m / radius on the ground), p.gear (0 up .. 1 down,
-// eased over 8 s), p.on_ground
+// p.body: pos (m; z the altitude of the asset's origin, the main wheels' contact point with the gear
+//         down), forward, up: pitch and bank are the core's (bank from the turn, at most 30 degrees;
+//         a slight nose-up in flight; level on the ground).
+// p.speed_m_s, p.rolled_m (wheel angle = rolled_m / radius), p.gear (1 down, 0 up: ease it over a few
+// seconds), p.on_ground, p.pitch_deg, p.bank_deg
 ```
 
-**Altitude is the simulation's and is already compressed**: cruise levels are 150 m (biplane)
-to 500 m (widebody), approach from 120 m, hold stacks 60 m apart. Draw what the pose says; do not
-scale it again.
+**Altitude is the simulation's and already compressed for the camera**: cruise at 150 m
+(biplane) to 500 m (widebody), holding from 120 m, the approach from 120 m. Draw what the pose
+says.
 
-**Events** (with `Event::mode` = 3): `AircraftBought` (a id, b station, value price),
-`AircraftPushback` (a, b station), `AircraftTookOff` (a, b station, c runway end),
-`AircraftLanded` (a, b station, c runway end), `AircraftAtStand` (a, b station, c stand),
-`AircraftHolding` (a, b station: it began to circle), and the shared `CargoDelivered` with
-mode 3, plus `AircraftLandingFee` (a, b station, value).
+**Events** (`Event::mode` 3, `a` the aircraft): `AircraftBought` (b station, value price),
+`AircraftPushback` (b station), `AircraftTookOff` (b station, c runway end), `AircraftLanded`
+(b station, c runway end), `AircraftAtStand` (b station, c stand), `AircraftHolding` (b station;
+c 1 = a go-around), `AircraftLandingFee` (b station, value), `AircraftSold` (value), and the
+shared `CargoDelivered` / `CargoTransferred` with mode 3.
 
 ### 21.3 Aircraft types
 
-`VehicleType` with `mode == 3` (air): `capacity` passengers, `capacity2` mail (second cargo
-`cargo2`), `max_speed_mm_s` cruise, and an `air` block: `approach_mm_s`, `cruise_level_m`,
-`runway_surface` (0 grass, 1 paved), `runway_tiles` (length needed), `landing_fee`,
-`climb_permille` / `sink_permille` (gradients), `turn_rate` (binary angle per tick). The six types
-and their numbers are in spec 18, 4.3.
+`VehicleType` with `mode` air: `capacity` passengers, `capacity2` mail (`cargo2`),
+`max_speed_mm_s` the cruise speed, and `air` (`AirSpec`): `approach_mm_s`, `cruise_level_m`,
+`runway_surface` (0 grass: any runway; 1 paved only), `runway_tiles`, `landing_fee`,
+`climb_permille`, `sink_permille`, `turn_rate`. Roster lines `capacity2 mail <n>` and
+`air approach <mm/s> cruise_level <m> runway grass|paved <tiles> fee <n>`.
+
+| id | Years | Seats / bags | Cruise | Runway | Price | Running / yr | Fee |
+|---|---|---|---|---|---|---|---|
+| `aircraft_1922_biplane_a` | 1919-1940 | 4 / 10 | 160 km/h | grass 40 | 3,000 | 600 | 150 |
+| `aircraft_1934_twin_a` | 1933-1960 | 16 / 30 | 300 | grass 48 | 9,000 | 1,500 | 600 |
+| `aircraft_1953_turboprop_a` | 1952-1980 | 76 / 80 | 560 | paved 100 | 30,000 | 4,500 | 2,000 |
+| `aircraft_1966_jet_a` | 1965-2000 | 110 / 120 | 850 | paved 180 | 60,000 | 9,000 | 3,000 |
+| `aircraft_1994_widebody_a` | 1993-2045 | 300 / 300 | 900 | paved 250 | 140,000 | 18,000 | 8,000 |
+| `aircraft_2042_clean_a` | 2040- | 180 / 150 | 760 | paved 100 | 90,000 | 9,000 | 4,000 |
 
 ### 21.4 Undo, saving
 
-`build_airport` is undone like any build (land, objects, station, money); an airport with an
-aircraft on it cannot be undone (`AircraftUsingIt`). Aircraft and airports are saved, loaded and
-hashed with the world (snapshot version bumps).
+`build_airport` is undone like any build (land, cleared trees and hedges, the station, money);
+refused while an aircraft is on it. Airports and aircraft are saved in the `'AIRS'` block (after
+`'ROAD'`, before `'DEST'`), only when there are any: games without aircraft save and hash as
+before. Loading and continuing is identical to never having stopped (tested, also under
+destinations).
 
 ### 21.5 Big maps (4,096 tiles)
 

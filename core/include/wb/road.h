@@ -53,7 +53,9 @@ struct RoadItem {
     i32 x = 0;
     i32 y = 0;
     u8 arms = 0;
+    bool deck = false; // BuildRoad: this tile is a bridge deck (a straight; the run of decks spans from bank to bank)
 };
+constexpr i32 kRoadBridgeMaxTiles = 16; // the longest road bridge
 void road_items_of(const Command& c, std::vector<RoadItem>& out);
 
 namespace cmd {
@@ -80,6 +82,9 @@ struct RoadDragOptions {
     // cheapest, preferring roads that are there and few bends) instead of the one-corner route. When
     // there is none, the one-corner route is returned and its plan says what is in the way.
     bool route = false;
+    // Bridge water (and ground too low for the road) on a straight stretch from bank to bank, up to
+    // kRoadBridgeMaxTiles, where both banks are at one level.
+    bool bridges = true;
 };
 // A road from tile (ax, ay) to tile (bx, by): along the axes with at most one right-angle corner.
 // Every tile of the route gets the arms that join it to its neighbours on the route.

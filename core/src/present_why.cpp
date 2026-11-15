@@ -438,6 +438,24 @@ std::string why_flow(const Snapshot& s, const FlowView& f) {
     return out;
 }
 
+std::string news_first_arrival(const Snapshot& s, const Event& e) {
+    using namespace why_impl;
+    const PlaceRef from{(e.d & 1) != 0 ? PlaceKind::Industry : PlaceKind::Town, e.a};
+    const PlaceRef to{(e.d & 2) != 0 ? PlaceKind::Industry : PlaceKind::Town, e.b};
+    const u8 cargo = static_cast<u8>(e.c);
+    std::string what;
+    if (s.map != nullptr && s.map->content != nullptr && cargo < s.map->content->cargo.size()) {
+        const std::string& id = s.map->content->cargo[cargo].id;
+        what = id == "passengers" ? "passengers" : id == "mail" ? "mail" : cargo_name(s, cargo);
+    } else {
+        what = "goods";
+    }
+    std::string out = "The first " + what + " from " + place_name(s, from) + (what == "passengers" ? " have" : " has") + " arrived " +
+                      (to.kind == PlaceKind::Town ? "in " : "at ") + place_name(s, to);
+    out += (e.d & 4) != 0 ? ", changing on the way." : ".";
+    return out;
+}
+
 namespace present {
 
 bool place_centre(const Snapshot& s, PlaceRef p, double& x_m, double& y_m) {

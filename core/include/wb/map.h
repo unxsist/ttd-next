@@ -50,6 +50,9 @@ constexpr u8 kTileBlocked = 0x01;   // covered by the footprint of a blocking ob
 constexpr u8 kTilePlatformA = 0x02; // station platform on the west side (NS track) or south side (EW track)
 constexpr u8 kTilePlatformB = 0x04; // station platform on the east side (NS track) or north side (EW track)
 constexpr u8 kTilePylon = 0x08;     // a guideway pylon stands here (docs/core/api.md 17.8); the tile is kTileBlocked too
+// A road bridge deck (docs/core/api.md 20.5): Tile::road runs on a deck at bridge_level (a straight along
+// its arms), of kind bridge_kind; Tile::bridge stays kAxisNone (that is a rail deck). Nothing else on the tile.
+constexpr u8 kTileRoadDeck = 0x10;
 
 struct Tile {
     u8 ground = 0;       // Ground

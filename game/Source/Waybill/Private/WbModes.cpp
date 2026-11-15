@@ -1426,7 +1426,15 @@ void FWbModesDemo::Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAi
 	{
 		const FKind& Kind = Kinds[K];
 		const double Lap_T = Lap / Kind.Speed;
-		const double S = FMath::Fmod(T * Kind.Speed + Lap * (0.15 + double(K) / double(Kinds.Num())), Lap);
+		// -modesairat=<metres>: the first aircraft starts that far round the circuit (0: 2.85 km out on the final, 140 m up;
+		// it touches down about 30 s later and goes round again), counted from the demo's first frame: a review capture
+		// then sees the flare, the touchdown, the roll and the rotation. The others follow at even gaps.
+		static double T0 = -1.0;
+		if (T0 < 0.0) { T0 = T; }
+		double At = -1.0;
+		FParse::Value(FCommandLine::Get(), TEXT("modesairat="), At);
+		const double S = At >= 0.0 ? FMath::Fmod((T - T0) * Kind.Speed + At + Lap * double(K) / double(Kinds.Num()) + Lap, Lap)
+			: FMath::Fmod(T * Kind.Speed + Lap * (0.15 + double(K) / double(Kinds.Num())), Lap);
 		FVector2D P, Dir, P2, Dir2;
 		Place(S, P, Dir);
 		Place(S + 30.0, P2, Dir2);

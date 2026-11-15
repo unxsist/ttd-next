@@ -110,7 +110,8 @@ weathered and smoking, and fit their sites; the depot reads as a brick and slate
   scene (`v04b-road_lorries`) a pine grows through the 1930 road depot's roof: the forest scatter keeps off neither
   industry footprints nor the player's road buildings (not mine; raised).
 - **The 1910 bus stop** is right for its year (a shelter, a bench, two posts) but barely reads at play distance.
-- The refinery's yard stands on a raised slab with a hard edge, a little like a model's base board.
+- The refinery's footprint shows a neat two-step kerb all round, a little like a model's base board: that is the
+  engine's levelled site, not the asset (the yard's own ground sinks its rim below z = 0).
 
 ## Counts and budgets
 

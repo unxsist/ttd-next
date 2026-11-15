@@ -212,7 +212,9 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (bHover) { Tip(R, FWbTip{ St.Name, FString(), TEXT("Click to add it to the train."), FString::Printf(TEXT("Lasts|%d years"), St.LifeYears) }); }
 		if (bAdd)
 		{
-			if (St.Role == TEXT("engine"))
+			// Night 3: a bus, a lorry, a ship or an aircraft is the whole vehicle: choosing one replaces the choice.
+			if (Depot->Mode != 0) { Draft.Reset(); Draft.Add(St.Type); }
+			else if (St.Role == TEXT("engine"))
 			{
 				// Engines lead: in front of everything that is not an engine.
 				int32 At = 0;
@@ -280,13 +282,16 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		else if (St->Capacity > 0) { Goods.FindOrAdd(St->CargoName.ToLower()) += St->Capacity; }
 		if (St->Role == TEXT("engine")) { bEngine = true; Top = Top == 0 ? St->TopSpeed : FMath::Min(Top, St->TopSpeed); }
 		if (!St->OnSale(Model.Clock.Year) && NotSold.IsEmpty()) { NotSold = St->Name; }
+		if (Depot->Mode != 0) { bEngine = true; Top = St->TopSpeed; }      // night 3: it drives, sails or flies itself
 	}
-	D.Text(L, Y + 14.0f, TEXT("The train"), Head, P->Text2);
+	static const TCHAR* const WhatIs[4] = { TEXT("The train"), TEXT("The bus or lorry"), TEXT("The ship"), TEXT("The aircraft") };
+	D.Text(L, Y + 14.0f, WhatIs[FMath::Min<int32>(Depot->Mode, 3)], Head, P->Text2);
 	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, (Set.Units == 1 ? FString::Printf(TEXT("%d yd long"), FMath::RoundToInt(LengthMm / 914.4f)) : FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f))), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
 	Y += 22.0f;
 	if (Draft.Num() == 0)
 	{
-		RowText(D, L, Y, 22.0f, TEXT("Click an engine above, then coaches, vans or wagons."), Small, P->Text3);
+		static const TCHAR* const Pick[4] = { TEXT("Click an engine above, then coaches, vans or wagons."), TEXT("Click a bus or a lorry above."), TEXT("Click a ship above."), TEXT("Click an aircraft above.") };
+		RowText(D, L, Y, 22.0f, Pick[FMath::Min<int32>(Depot->Mode, 3)], Small, P->Text3);
 		Y += 22.0f;
 	}
 	else

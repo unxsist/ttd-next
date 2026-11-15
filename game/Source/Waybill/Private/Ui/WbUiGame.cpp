@@ -1377,13 +1377,14 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 		else if (Ui->LineEdit != Line->Id)
 		{
 			WS->BuyWhenReady.bOn = false;
-			wb::Command Buy = wb::cmd::buy_train(Line->SimId, WS->BuyWhenReady.Depot);
+			const FWbVmDepot* WhereDp = M.Depots.FindByPredicate([&](const FWbVmDepot& Dx) { return Dx.SimId == WS->BuyWhenReady.Depot; });
+			wb::Command Buy = WhereDp && WhereDp->Mode == 2 ? wb::cmd::buy_ship(Line->SimId, WS->BuyWhenReady.Depot) : wb::cmd::buy_train(Line->SimId, WS->BuyWhenReady.Depot);
 			Buy.company = WS->Company;
 			const wb::Plan Plan = Sim->Plan(Buy);
 			if (Plan.ok())
 			{
 				Sim->Submit(Buy);
-				Ui->ShowSnack(TEXT("check"), 2, TEXT("Train bought for ") + Line->Name, TEXT("\u2212") + WbFmt::Money(Plan.cost), FString(), FString(), 5.0f);
+				Ui->ShowSnack(TEXT("check"), 2, FString(WhereDp && WhereDp->Mode == 2 ? TEXT("Ship bought for ") : TEXT("Train bought for ")) + Line->Name, TEXT("\u2212") + WbFmt::Money(Plan.cost), FString(), FString(), 5.0f);
 			}
 			else
 			{
@@ -1445,15 +1446,16 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 	{
 		const FWbVmDepot* Depot = M.Depot(Action.A);
 		if (!Depot) { OutProblem = TEXT("A train is bought in a depot. Build one beside the track first (3)."); return false; }
-		bool bEngine = false;
+		bool bEngine = Depot->Mode != 0;      // night 3: a bus, a lorry, a ship or an aircraft moves itself
 		int64 Price = 0;
 		for (int32 Type : Action.List) { if (const FWbVmStock* St = M.StockOf(Type)) { bEngine |= St->bCanLead; Price += St->Price; } }
-		if (Action.List.Num() == 0) { OutProblem = TEXT("Put a train together first: an engine and something for it to pull."); return false; }
+		if (Action.List.Num() == 0) { OutProblem = Depot->Mode != 0 ? FString(TEXT("Choose one above first.")) : FString(TEXT("Put a train together first: an engine and something for it to pull.")); return false; }
 		if (!bEngine) { OutProblem = TEXT("The train has no engine."); return false; }
+		if (Depot->Mode == 1 || Depot->Mode == 3) { OutProblem = Depot->Mode == 1 ? TEXT("Buses and lorries can be bought once the road update is in this build.") : TEXT("Aircraft can be bought once the air update is in this build."); return false; }
 		if (M.Company.bMoneyKnown && Price > M.Company.Balance) { OutProblem = FString::Printf(TEXT("This train costs %s and the company has %s."), *WbFmt::Money(Price), *WbFmt::Money(M.Company.Balance)); return false; }
 		// The game must be able to buy at all before a line is made for the train.
 		{
-			wb::Command Probe = wb::cmd::buy_train(wb::kNoId, Depot->SimId);
+			wb::Command Probe = Depot->Mode == 2 ? wb::cmd::buy_ship(wb::kNoId, Depot->SimId) : wb::cmd::buy_train(wb::kNoId, Depot->SimId);
 			Probe.company = WS->Company;
 			if (Sim->Plan(Probe).first_error() == wb::Err::NotImplemented) { OutProblem = TEXT("The game cannot buy trains yet."); return false; }
 		}
@@ -1466,12 +1468,12 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 			for (int32 Type : Action.List) { Types.push_back(Type); }
 			if (!Do(wb::cmd::line_set_consist(Line->SimId, Types))) { return false; }
 			// The design changes on the simulation's next tick; the train is bought right behind it.
-			wb::Command Buy = wb::cmd::buy_train(Line->SimId, Depot->SimId);
+			wb::Command Buy = Depot->Mode == 2 ? wb::cmd::buy_ship(Line->SimId, Depot->SimId) : wb::cmd::buy_train(Line->SimId, Depot->SimId);
 			Buy.company = WS->Company;
 			Sim->Submit(Buy);
 			return true;
 		}
-		return Do(wb::cmd::buy_train(Line->SimId, Depot->SimId));
+		return Do(Depot->Mode == 2 ? wb::cmd::buy_ship(Line->SimId, Depot->SimId) : wb::cmd::buy_train(Line->SimId, Depot->SimId));
 	}
 	case EWbAct::CreateLine: return NewLine(TArray<int32>(), wb::kNoId, Action.Text);
 	case EWbAct::LineAddStop:

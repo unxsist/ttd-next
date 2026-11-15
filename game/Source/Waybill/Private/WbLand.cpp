@@ -173,8 +173,18 @@ namespace
 		return true;
 	}
 
-	bool OnPad(const FWbMapData& M, double X, double Y, double SideMargin, double EndMargin)
+	bool OnPad(const FWbMapData& M, double X, double Y, double SideMargin, double EndMargin, const TArray<int32>* Only = nullptr)
 	{
+		if (Only)   // perf-cpu: only these pads (those near the row being worked out)
+		{
+			for (const int32 K : *Only)
+			{
+				const FWbPad& Pad = M.Pads[K];
+				double Along = 0.0, Side = 0.0, Length = 0.0;
+				if (!Pad.bCut && !Pad.bDeck && PadCoords(Pad, X, Y, Along, Side, Length) && Along >= 0.0 && Along <= Length + EndMargin && Side <= Pad.HalfWidth + SideMargin) { return true; }
+			}
+			return false;
+		}
 		for (const FWbPad& Pad : M.Pads)
 		{
 			double Along = 0.0, Side = 0.0, Length = 0.0;
@@ -199,8 +209,22 @@ void FWbLand::RebuildMasks()
 	Level.Init(-1000.0f, N * N);
 	TArray<int32> Queue;
 	Queue.Reserve(N * N);
-	for (int32 J = 0; J < N; ++J)
+	// perf-cpu: the rows side by side (a 32 km map's masks took 2.6 s of its load); each row keeps its own water cells, joined
+	// in row order after, so the flood below starts from the same queue as before.
+	TArray<TArray<int32>> RowQueue;
+	RowQueue.SetNum(N);
+	ParallelFor(N, [&](int32 J)
 	{
+		// the made-ground pads that reach this row (their ends and sides with the margins below)
+		TArray<int32> RowPads;
+		const double RY = DetailMin + (J + 0.5) * DetailCell;
+		for (int32 K = 0; K < M.Pads.Num(); ++K)
+		{
+			const FWbPad& Pad = M.Pads[K];
+			if (Pad.bCut || Pad.bDeck) { continue; }
+			const double R = Pad.HalfWidth + 2.5 + 1.0 + 1.0;
+			if (RY >= FMath::Min(Pad.From.Y, Pad.To.Y) - R && RY <= FMath::Max(Pad.From.Y, Pad.To.Y) + R) { RowPads.Add(K); }
+		}
 		for (int32 I = 0; I < N; ++I)
 		{
 			const double X = DetailMin + (I + 0.5) * DetailCell, Y = DetailMin + (J + 0.5) * DetailCell;
@@ -208,11 +232,11 @@ void FWbLand::RebuildMasks()
 			bool bWater = false;
 			if (M.HasTile(TX, TY))
 			{
-				bWater = M.IsWater(TX, TY) && !OnPad(M, X, Y, 2.5, 1.0);   // rail (site fit): made ground is not water
+				bWater = M.IsWater(TX, TY) && !OnPad(M, X, Y, 2.5, 1.0, &RowPads);   // rail (site fit): made ground is not water
 				if (bWater)
 				{
 					Level[J * N + I] = float(M.WaterLevel[M.TileIndex(TX, TY)]) - float(M.WaterDrop);
-					Queue.Add(J * N + I);
+					RowQueue[J].Add(J * N + I);
 				}
 			}
 			else
@@ -231,7 +255,9 @@ void FWbLand::RebuildMasks()
 			}
 			Soft[J * N + I] = bWater ? 1.0f : 0.0f;
 		}
-	}
+	});
+	for (TArray<int32>& Row : RowQueue) { Queue.Append(Row); }
+	RowQueue.Empty();
 	// The shoreline. Distance to the tile-shaped water first, then the distance field itself is
 	// smoothed: its zero line rounds the 8 m steps of the tiles into a flowing bank, and a river
 	// one tile wide keeps its width (blurring the mask instead would thin it away).

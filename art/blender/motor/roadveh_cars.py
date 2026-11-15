@@ -16,6 +16,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (os.path.join(HERE, ".."), HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
+_ROLLING = os.path.join(HERE, "..", "rolling")     # the rolling stock kit (rs, kit, fit, story, standards, surf): appended, never first
+if _ROLLING not in sys.path:
+    sys.path.append(_ROLLING)
 
 import numpy as np  # noqa: E402
 from mathutils import Matrix  # noqa: E402
@@ -120,7 +123,8 @@ def car(vid, era, d):
     glass_rear = None if kind in ("estate", "hatch", "suv") else (Y(rf1) + 0.03, Y(rw1) - 0.02)
     spec = dict(L=L, top=top, rail=rail, belt=belt, bot=bot, wb=wb_, wt=wt, sig=d.get("sig", {"top": 0.05, "rail": 0.04, "belt": 0.06, "bot": 0.05, "wb": 0.03, "wt": 0.05}),
                 bulge=d.get("bulge", 0.012), rs=d.get("rs", 0.05), arches=[(ya_f, r, ar), (ya_r, r, ar)], x_in=track / 2 - tw / 2 - 0.035,
-                up_f=[0.07, 0.5, 0.93], low_f=[0.3, 0.62], roof_n=5, roof_ex=d.get("roof_ex", 3.2), step=d.get("step", 0.135), arch_step=d.get("arch_step", 0.07),
+                up_f=d.get("up_f", [0.07, 0.5, 0.93]), low_f=d.get("low_f", [0.3, 0.62]), roof_n=d.get("roof_n", 5), roof_ex=d.get("roof_ex", 3.2), step=d.get("step", 0.135),
+                arch_step=d.get("arch_step", 0.07),
                 glass_side=[(Y(a), Y(b)) for a, b in d["windows"]], glass_front=glass_front, glass_rear=glass_rear,
                 breaks=[Y(a) for a, b in d["doors"]] + [Y(b) for a, b in d["doors"]], crease=d.get("crease", 34.0))
     B = R.Body(spec)
@@ -682,7 +686,8 @@ def set_1965():
 
 # ================================================================ 1990 to 2050
 
-M95 = dict(style="modern", wheel_style="alloy", tw=0.19, rust=0.0, dirt=0.8, age=0.45, roof_ex=3.0)
+M95 = dict(style="modern", wheel_style="alloy", tw=0.19, rust=0.0, dirt=0.8, age=0.45, roof_ex=3.0, step=0.075, arch_step=0.05, roof_n=8,
+           low_f=[0.12, 0.28, 0.45, 0.62, 0.8, 0.92], up_f=[0.05, 0.35, 0.7, 0.95], crease=55.0)
 
 
 def box_trailer(vid, era, L=13.6, kp=None, curtain=True, axles=(3.95, 5.25, 6.55 - 0.0)):
@@ -984,11 +989,11 @@ def car_1930s(vid, era, d):
 def set_1995():
     out = []
     # a rounded five-door hatchback of the 1990s (4.0 m)
-    out.append(car("car_1995_a", 1993, dict(M95, L=3.98, W=1.70, H=1.44, wb=2.52, fo=0.80, r=0.30, zb=0.16, zb_f=0.26, zb_r=0.30, hood0=0.66, hood1=0.93, belt0=0.93, belt1=1.02,
-                                           sc0=0.98, sc1=1.86, rf1=3.20, rw1=3.92, tail=1.05, roof_w=0.62, rail=1.34, crown=0.05, kind="saloon", doors=[(1.00, 2.08), (2.08, 2.95)],
-                                           windows=[(1.88, 2.06), (2.11, 2.90), (2.98, 3.24)], wheel_id="wheel_car_1995_a", rim_r=0.19, plan_r=0.32, lamp_z=0.66, vmax=170,
-                                           sig={"top": 0.10, "rail": 0.08, "belt": 0.08, "bot": 0.06, "wb": 0.06, "wt": 0.08}, tail_lamp_z=(0.82, 1.02), crease=40.0,
-                                           handle_slot="m_car_trim")))
+    out.append(car("car_1995_a", 1993, dict(M95, L=4.02, W=1.70, H=1.42, wb=2.47, fo=0.82, r=0.305, zb=0.15, zb_f=0.22, zb_r=0.26, hood0=0.74, hood1=0.96, belt0=0.97, belt1=1.04,
+                                           sc0=1.02, sc1=1.86, rf1=3.62, rw1=4.02, tail=1.05, roof_w=0.60, rail=1.33, crown=0.05, kind="hatch", tail_drop=0.12,
+                                           doors=[(1.02, 2.05), (2.05, 2.92)], windows=[(1.88, 2.03), (2.09, 2.88), (2.96, 3.50)], wheel_id="wheel_car_1995_a", rim_r=0.19,
+                                           plan_r=0.13, lamp_z=0.66, vmax=170, sig={"top": 0.06, "rail": 0.05, "belt": 0.05, "bot": 0.05, "wb": 0.04, "wt": 0.06},
+                                           tail_lamp_z=(0.80, 1.00), handle_slot="m_car_trim")))
     # a compact SUV of the 2010s (4.45 m)
     out.append(car("car_2012_a", 2010, dict(M95, L=4.45, W=1.82, H=1.65, wb=2.65, fo=0.90, r=0.36, tw=0.22, zb=0.22, zb_f=0.34, zb_r=0.36, hood0=0.86, hood1=1.06, belt0=1.06, belt1=1.13,
                                            sc0=1.12, sc1=1.95, rf1=4.25, rw1=4.45, tail=1.0, roof_w=0.70, rail=1.53, crown=0.05, kind="suv", tail_drop=0.10, doors=[(1.12, 2.30), (2.30, 3.25)],

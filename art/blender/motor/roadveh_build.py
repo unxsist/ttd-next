@@ -1,6 +1,6 @@
 """Builds and exports the road vehicles of one era (or all) to %TTD_EXPORT%/roadveh, sidecars to art/export/roadveh.
 
-    tools/buildpc/bl.sh rolling art/blender/rolling/roadveh_build.py [-- --era=1965] [--only=car_1965_a,bus_1965_dd_a] [--noexport]
+    tools/buildpc/bl.sh motor art/blender/motor/roadveh_build.py [-- --era=1965] [--only=car_1965_a,bus_1965_dd_a] [--noexport]
 """
 import os
 import sys
@@ -9,12 +9,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (os.path.join(HERE, ".."), HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
+_ROLLING = os.path.join(HERE, "..", "rolling")     # the rolling stock kit (rs, kit, fit, story, standards, surf): appended, never first
+if _ROLLING not in sys.path:
+    sys.path.append(_ROLLING)
 
 from lib import shapes  # noqa: E402
 import kit  # noqa: E402
 import rs  # noqa: E402
 import roadveh as R  # noqa: E402
 import roadveh_cars as C  # noqa: E402
+import rv_numbers  # noqa: E402
 
 NOTES = ("Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. "
          "Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees "
@@ -59,6 +63,17 @@ def main():
                 print(f"ROADVEH {v.id}: load part {cargo[0]} {shapes.tri_count(cargo[1])} tris")
             R.export(v.id, body, v.wheels, entries, anchors, info, notes, dry="noexport" in args, age=v.age, cargo=cargo)
             body.hide_render = True
+    # the movement numbers and the palettes (rv_numbers.py) on every sidecar this run wrote
+    import glob
+    import json
+    from ttd import wb
+    for f in glob.glob(os.path.join(wb.export_dir(), "roadveh", "*.json")):
+        d = json.load(open(f))
+        if only and d.get("id") not in only:
+            continue
+        rv_numbers.extend(d)
+        with open(f, "w", encoding="utf-8") as fh:
+            json.dump(d, fh, indent=1)
     print("ROADVEH_BUILD OK")
 
 

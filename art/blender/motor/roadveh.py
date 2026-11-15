@@ -1,6 +1,6 @@
 """Road vehicles for the ambient traffic (docs/art/asset-contract.md, "Road vehicles"): one kit for every era.
 
-    tools/buildpc/bl.sh rolling art/blender/rolling/roadveh_build.py [-- --era=1965] [--only=car_1965_a] [--noexport]
+    tools/buildpc/bl.sh motor art/blender/motor/roadveh_build.py [-- --era=1965] [--only=car_1965_a] [--noexport]
 
 Origin at the middle of the body's length on the centre line, nose at -Y, z = 0 where the tyres touch the road.
 
@@ -20,6 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (os.path.join(HERE, ".."), HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
+_ROLLING = os.path.join(HERE, "..", "rolling")     # the rolling stock kit (rs, kit, fit, story, standards, surf): appended, never first
+if _ROLLING not in sys.path:
+    sys.path.append(_ROLLING)
 
 import bmesh  # noqa: E402
 import numpy as np  # noqa: E402

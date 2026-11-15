@@ -2,7 +2,7 @@
 weathering mask), each tinted from an era palette the way the engine will, weathered by the shared preview, in low sun on a
 photographic ground, from the game camera (where a car is a few dozen pixels, and where it is 15 to 20) and close.
 
-    tools/buildpc/bl.sh rolling art/blender/rolling/roadveh_stage.py -- --era=1965 [--shots=tiny,far,near,close] [--samples=48]
+    tools/buildpc/bl.sh motor art/blender/motor/roadveh_stage.py -- --era=1965 [--shots=tiny,far,near,close] [--samples=48]
 
 The street is review scaffolding (asphalt, kerbs, flagstone pavements, concrete lamp standards); the houses are the village
 area's exports, the trees the nature area's (instanced).
@@ -16,6 +16,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (os.path.join(HERE, ".."), HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
+_ROLLING = os.path.join(HERE, "..", "rolling")     # the rolling stock kit (rs, kit, fit, story, standards, surf): appended, never first
+if _ROLLING not in sys.path:
+    sys.path.append(_ROLLING)
 
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402

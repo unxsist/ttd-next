@@ -206,10 +206,34 @@
  "wheelbase": 7.6,
  "front_axle_y": -4.6,
  "axles": [
-  -4.6,
-  -3.0,
-  3.0,
-  4.6
+  {
+   "y": -4.6,
+   "radius": 0.33,
+   "track": 1.505,
+   "steer": false,
+   "dual": false
+  },
+  {
+   "y": -3.0,
+   "radius": 0.33,
+   "track": 1.505,
+   "steer": false,
+   "dual": false
+  },
+  {
+   "y": 3.0,
+   "radius": 0.33,
+   "track": 1.505,
+   "steer": false,
+   "dual": false
+  },
+  {
+   "y": 4.6,
+   "radius": 0.33,
+   "track": 1.505,
+   "steer": false,
+   "dual": false
+  }
  ],
  "track": 1.505,
  "era": 1997,
@@ -313,5 +337,91 @@
    "roughness": 0.5,
    "metallic": 0.0
   }
- }
+ },
+ "rear_axle_y": 0.0,
+ "overhang_front": 2.9,
+ "overhang_rear": 7.5125,
+ "roll_z": 1.1,
+ "joint": [
+  0.0,
+  -7.58,
+  0.6
+ ],
+ "paint_slots": [
+  "m_bus_paint"
+ ],
+ "palette": [
+  {
+   "from": 1895,
+   "to": 1960,
+   "weight": 1.4,
+   "pair": [
+    [
+     106,
+     26,
+     34
+    ]
+   ]
+  },
+  {
+   "from": 1895,
+   "to": 1960,
+   "weight": 1.0,
+   "pair": [
+    [
+     34,
+     73,
+     47
+    ]
+   ]
+  },
+  {
+   "from": 1900,
+   "to": 1960,
+   "weight": 0.8,
+   "pair": [
+    [
+     31,
+     58,
+     100
+    ]
+   ]
+  },
+  {
+   "from": 1990,
+   "to": 2100,
+   "weight": 1.0,
+   "pair": [
+    [
+     236,
+     234,
+     230
+    ]
+   ]
+  },
+  {
+   "from": 1990,
+   "to": 2100,
+   "weight": 0.8,
+   "pair": [
+    [
+     236,
+     234,
+     230
+    ]
+   ]
+  },
+  {
+   "from": 1990,
+   "to": 2100,
+   "weight": 0.7,
+   "pair": [
+    [
+     236,
+     234,
+     230
+    ]
+   ]
+  }
+ ]
 }

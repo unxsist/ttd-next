@@ -48,6 +48,37 @@ NOTES = ("Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Roa
 
 
 T0 = __import__("time").time() - 2.0
+_PV = {}
+
+
+def _preview(v, body, cargos, args):
+    """Renders the exported vehicle (body, posed wheels, its first load) from a few views into TTD_OUT/local (rv_local's rig)."""
+    import rv_local
+    if "scene" not in _PV:
+        _PV["scene"] = rv_local.scene(int(args.get("samples", 16)), tuple(int(x) for x in args.get("res", "900x520").split("x")))
+        rv_local.game_glass()
+        for o in _PV["scene"][0].objects:
+            if o.name.startswith(("_asphalt", "Plane")):
+                _PV.setdefault("ground", []).append(o)
+    sc, cam = _PV["scene"]
+    for o in _PV.get("ground", []):
+        o.hide_render = False
+    wheels = R.pose_wheels(v.wheels, v.entries)
+    objs = [body] + wheels + ([cargos[-1][1]] if cargos else [])
+    for o in objs:
+        o.hide_render = False
+    rv_local.tint(objs, abs(hash(v.id)) % 6)
+    out = os.path.abspath(os.path.join(os.environ.get("TTD_OUT", "/tmp"), "local"))
+    os.makedirs(out, exist_ok=True)
+    from lib import gpulock
+    with gpulock.turn(label=f"preview {v.id}"):
+        rv_local.shoot(sc, cam, v.id, objs, args["views"].split(","), out)
+    for o in objs:
+        o.hide_render = True
+    for w in wheels:
+        shapes.remove(w)
+    for o in _PV.get("ground", []):
+        o.hide_render = True
 
 
 def main():
@@ -94,6 +125,8 @@ def main():
             from lib import gpulock
             with gpulock.turn(label=f"roadveh {v.id}"):      # one wait at the GPU for the vehicle's bakes and masks, not one per bake
                 R.export(v.id, body, v.wheels, entries, anchors, info, notes, dry="noexport" in args, age=v.age, cargo=cargos)
+            if args.get("views"):                          # the shape check in the same run: two views of what was just exported
+                _preview(v, body, cargos, args)
             import rv_livery as livery
             livery.attach(v)
             for lv in getattr(v, "liveries", []):          # signwriting and fleet names (2d's art) as parts of kind livery

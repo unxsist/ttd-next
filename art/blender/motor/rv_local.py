@@ -183,4 +183,5 @@ def main():
     print("RVLOCAL DONE")
 
 
-main()
+if __name__ == "__main__":
+    main()

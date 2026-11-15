@@ -247,6 +247,12 @@ bool road_bridge_end_at(const Map& map, i32 hx, i32 hy) {
     return it != map.road_bridge_ends.end() && it->first == key;
 }
 
+bool road_link_end_at(const Map& map, i32 hx, i32 hy) {
+    for (const RoadLink& l : map.road_links)
+        if (l.len_mm > 0 && ((l.ax == hx && l.ay == hy) || (l.bx == hx && l.by == hy))) return true;
+    return false;
+}
+
 i32 road_curve_at(const Map& map, u32 tile, int piece, i32* pos) {
     if (map.road_curve_index.empty() || piece < 0) return -1;
     const u32 key = ref_key(make_ref(tile, kLayerSurface, static_cast<Piece>(piece), 0));

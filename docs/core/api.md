@@ -2687,8 +2687,10 @@ u8 hedge_on_edge(const Map& m, i32 x, i32 y, Edge e);   // the kind on any edge 
 u8 hedge_diagonal(const Tile& t, bool* nw_se);           // the diagonal's kind and direction
 ```
 
-Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place), so the engine and
-the core agree without storing them. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
+Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place). The region generator
+already stands those trees as sparse tile forest on the hedge's own tile (an oak, now and then a lime or beech,
+density 55-85), so **the engine draws no extra trees for kHedgeRow**: the hedge itself, and the tile's forest as
+everywhere. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
 field).
 
 **Draw with `hedge_drawn(map, x, y, edge)` and `hedge_diagonal_drawn(map, x, y)`**, not the raw bits: a hedge

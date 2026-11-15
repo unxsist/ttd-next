@@ -793,6 +793,25 @@ void Gen::farms_and_fields() {
     }
     tick(860);
 
+    // ---- Hedgerow standards: an oak (an ash, a field maple) every few tiles along a hedgerow, standing in the
+    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do ----
+    i64 standards = 0;
+    for (i32 y = 1; y < N - 1; ++y)
+        for (i32 x = 1; x < N - 1; ++x) {
+            Tile& t = m.tile(x, y);
+            if (t.forest_density != 0 || t.ground == static_cast<u8>(Ground::ForestFloor) || t.ground == static_cast<u8>(Ground::Water)) continue;
+            int edge = -1;
+            if (hedge_south(t) == kHedgeRow) edge = kEdgeS;
+            else if (hedge_west(t) == kHedgeRow) edge = kEdgeW;
+            else if (hedge_diagonal(t) == kHedgeRow) edge = 4;
+            if (edge < 0 || !hedge_tree_at(x, y, edge)) continue;
+            const u32 r = h3(x, y, 381);
+            t.forest_type = tree(r % 10 < 7 ? oak : (r % 10 < 9 ? lime : beech), oak);
+            t.forest_density = static_cast<u8>(55 + r % 30);
+            ++standards;
+        }
+    note("hedgerow standards " + std::to_string(standards));
+
     // ---- The rivers' banks: willows and alders in lines, reeds, wet grass ----
     i64 bank_trees = 0;
     for (i32 y = 1; y < N - 1; ++y)

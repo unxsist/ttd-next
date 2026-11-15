@@ -28,6 +28,7 @@
 #include "wb/road.h"
 #include "wb/station.h"
 #include "wb/water.h"
+#include "wb/air.h"
 #include "wb/track.h"
 #include "wb/track_curve.h"
 
@@ -294,7 +295,9 @@ void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 		: Tool == TEXT("road") ? EWbBuildTool::Road : (Tool == TEXT("road.stop") || Tool == TEXT("road.bay")) ? EWbBuildTool::RoadStop
 		: Tool == TEXT("road.depot") ? EWbBuildTool::RoadDepot
 		: Tool == TEXT("water.canal") ? EWbBuildTool::Canal : Tool == TEXT("water.lock") ? EWbBuildTool::Lock
-		: Tool == TEXT("water.quay") ? EWbBuildTool::Quay : Tool == TEXT("water.shipyard") ? EWbBuildTool::Shipyard : EWbBuildTool::None);
+		: Tool == TEXT("water.quay") ? EWbBuildTool::Quay : Tool == TEXT("water.shipyard") ? EWbBuildTool::Shipyard
+		: Tool == TEXT("air.airport") ? EWbBuildTool::Airport : EWbBuildTool::None);
+	if (Tool == TEXT("air.airport") && Option != State.AirportLayout) { State.AirportLayout = FMath::Max(Option, 0); bDirty = true; }   // the option is the layout
 	// Engine A (night 3): the road tools' options: a street or a main road; a stop on the road or a bay beside it.
 	if (Tool == TEXT("road")) { const int32 Cls = Option == 1 ? wb::kRoadMain : wb::kRoadStreet; if (Cls != State.RoadClass) { State.RoadClass = Cls; bDirty = true; } }
 	if (Tool == TEXT("road.stop")) { const uint8 K = Option == 1 ? wb::kPartBusBay : wb::kPartBusStop; if (K != State.RoadStopKind) { State.RoadStopKind = K; bDirty = true; } }
@@ -587,6 +590,7 @@ void AWbBuild::RunScript(double Seconds)
 			if (Step.Arg == TEXT("lock")) { SetTool(EWbBuildTool::Lock); bRoadTool = true; }
 			if (Step.Arg == TEXT("quay")) { SetTool(EWbBuildTool::Quay); bRoadTool = true; }
 			if (Step.Arg == TEXT("shipyard")) { SetTool(EWbBuildTool::Shipyard); bRoadTool = true; }
+			if (Step.Arg.StartsWith(TEXT("airport"))) { State.AirportLayout = FCString::Atoi(*Step.Arg.RightChop(7)); SetTool(EWbBuildTool::Airport); bDirty = true; bRoadTool = true; }   // airport, airport1 .. airport4
 			if (bRoadTool) {}
 			else if (State.bGuideway) { SetTool(EWbBuildTool::Track); bDirty = true; }
 			else SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
@@ -796,7 +800,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	const int32 PlaceDoor = bThroughStop ? 0 : ((DoorEdge(Map, Tile, PointerXY) + State.DepotTurn) & 3);
 	if (bPressed && State.bPointerOnLand)
 	{
-		State.bDragging = State.Tool != EWbBuildTool::Depot && !bRoadPlace && State.Tool != EWbBuildTool::Lock && State.Tool != EWbBuildTool::Shipyard;
+		State.bDragging = State.Tool != EWbBuildTool::Depot && !bRoadPlace && State.Tool != EWbBuildTool::Lock && State.Tool != EWbBuildTool::Shipyard && State.Tool != EWbBuildTool::Airport;
 		StartNode = FIntPoint(Node.hx, Node.hy);
 		StartTile = State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
 		PlannedTo = FIntPoint(MIN_int32, 0);
@@ -806,6 +810,22 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
 	if (bRoadPlace) { Key = FIntPoint(PlaceTile.X * 4 + PlaceDoor, PlaceTile.Y); }
 	if (State.Tool == EWbBuildTool::Shipyard || State.Tool == EWbBuildTool::Quay) { Key = FIntPoint(Tile.X * 4 + WaterDoor, Tile.Y); }
+	// Engine A (night 3): an airport is placed with its footprint's middle at the pointer, turned by R, of the layout in hand.
+	int32 AirX = 0, AirY = 0, AirRot = 0, AirLayout = -1;
+	if (State.Tool == EWbBuildTool::Airport)
+	{
+		const std::vector<wb::AirportLayout>& Layouts = Sim->Content().airports;
+		if (!Layouts.empty())
+		{
+			AirLayout = FMath::Clamp(State.AirportLayout, 0, int32(Layouts.size()) - 1);
+			AirRot = State.DepotTurn & 3;
+			int32 W = 0, H = 0;
+			wb::airport_extent(Layouts[size_t(AirLayout)], AirRot, W, H);
+			AirX = Tile.X - W / 2;
+			AirY = Tile.Y - H / 2;
+		}
+		Key = FIntPoint(Tile.X * 4 + AirRot, Tile.Y * 16 + FMath::Max(AirLayout, 0));
+	}
 	if (State.Tool == EWbBuildTool::Depot)
 	{
 		// The depot's track leaves by the edge of the tile nearest the pointer.
@@ -899,6 +919,11 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else if (State.Tool == EWbBuildTool::Canal && State.bDragging && StartTile != Tile)
 		{
 			Data->Command = Sim->DragCanal(Map, StartTile.X, StartTile.Y, Tile.X, Tile.Y, State.bBendLate);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Airport && AirLayout >= 0)
+		{
+			Data->Command = wb::cmd::build_airport(AirX, AirY, AirRot, AirLayout, -1);
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::Lock)
@@ -1106,13 +1131,14 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	case EWbBuildTool::Lock: State.Hint = State.bOk ? TEXT("Click to build the lock") : TEXT("A lock goes where a canal or river changes level"); break;
 	case EWbBuildTool::Quay: State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to build the quay") : TEXT("The quay cannot stand here")) : TEXT("Press on the shore and drag along it for the quay's length"); break;
 	case EWbBuildTool::Shipyard: State.Hint = State.bOk ? TEXT("Click to build the shipyard") : TEXT("A shipyard opens onto the water beside it"); break;
+	case EWbBuildTool::Airport: State.Hint = State.bOk ? TEXT("Click to build the airport (R turns it)") : TEXT("The airport cannot stand here"); break;
 	default: State.Hint.Reset(); break;
 	}
 
 	// Handing it in: release ends a drag, a click builds a depot (and a platform that was not dragged).
 	const bool bLandPaint = State.Tool == EWbBuildTool::Land && bDown && State.bPointerOnLand && Key != LastPainted && (bPressed || State.bDragging);
 	const bool bClickTool = State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot
-		|| State.Tool == EWbBuildTool::Lock || State.Tool == EWbBuildTool::Shipyard;
+		|| State.Tool == EWbBuildTool::Lock || State.Tool == EWbBuildTool::Shipyard || State.Tool == EWbBuildTool::Airport;
 	const bool bSubmit = bLandPaint || (bClickTool && bPressed) || (!bClickTool && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging);
 	if (bReleased) { State.bDragging = false; }
 	if (bSubmit)
@@ -1127,12 +1153,20 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				|| State.Tool == EWbBuildTool::Quay || State.Tool == EWbBuildTool::Shipyard) && FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
 			if (bLay) { StartLaying(Plan); }
 			else { Sim->Submit(Plan->Command); }
+			if (State.Tool == EWbBuildTool::Airport)
+			{
+				// Engine A (night 3): an airport goes down at once: a thump and a cloud of dust over its middle.
+				FWbLayEvent E;
+				E.MapPos = State.PointerMap;
+				LayEvents.Add(E);
+				if (Rail.IsValid()) { for (int32 k = 0; k < 6; ++k) { Rail->BuildDust(State.PointerMap + FVector((k % 3 - 1) * 12.0, (k / 3 - 0.5) * 16.0, 0.0), 2.0f); } }
+			}
 			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
 			UE_LOG(LogWb, Display, TEXT("LogWb: build: %s: %d pieces for %lld (track %lld, earth %lld, bridge %lld, tunnel %lld)"),
 				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built")
 					: State.Tool == EWbBuildTool::Road ? TEXT("road built") : State.Tool == EWbBuildTool::RoadStop ? TEXT("road stop built") : State.Tool == EWbBuildTool::RoadDepot ? TEXT("road depot built")
 					: State.Tool == EWbBuildTool::Canal ? TEXT("canal dug") : State.Tool == EWbBuildTool::Lock ? TEXT("lock built") : State.Tool == EWbBuildTool::Quay ? TEXT("quay built")
-					: State.Tool == EWbBuildTool::Shipyard ? TEXT("shipyard built")
+					: State.Tool == EWbBuildTool::Shipyard ? TEXT("shipyard built") : State.Tool == EWbBuildTool::Airport ? TEXT("airport built")
 					: State.Tool == EWbBuildTool::Signal ? TEXT("signals set") : State.Tool == EWbBuildTool::Land ? TEXT("land shaped") : State.Tool == EWbBuildTool::Upgrade ? TEXT("track converted") : TEXT("depot built"),
 				State.Items, State.Cost, State.CostTrack, State.CostEarth, State.CostBridge, State.CostTunnel);
 			HoldGhost = State.Tool == EWbBuildTool::Land || bLay ? 0.0 : 0.35;   // the land tool goes on painting
@@ -1255,6 +1289,7 @@ bool AWbBuild::SupportsTool(const FString& Id) const
 		TEXT("road"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot") };
 	// Water's tools are in (Canal, Lock, Quay, Shipyard) and say yes here once they are seen working in game.
 	if (FWbTune::Get().F(TEXT("build.water_tools"), 0.0f) > 0.5f && Id.StartsWith(TEXT("water."))) { return true; }
+	if (FWbTune::Get().F(TEXT("build.air_tools"), 0.0f) > 0.5f && Id == TEXT("air.airport")) { return true; }
 	for (const TCHAR* K : Known) { if (Id == K) { return true; } }
 	return false;
 }
@@ -1522,6 +1557,66 @@ void AWbBuild::BuildGhost()
 			Side(FVector2D(X1, Y0), FVector2D(X1, Y1));
 			Side(FVector2D(X1, Y1), FVector2D(X0, Y1));
 			Side(FVector2D(X0, Y1), FVector2D(X0, Y0));
+		}
+	}
+	// Engine A (night 3): an airport in hand: its footprint on the ground, the runway (a bright outline and its dashed middle
+	// line), the noise footprint the town will judge, and a mark over each house inside it.
+	if (State.Tool == EWbBuildTool::Airport && Rail.IsValid() && Rail->GetRailSim() && Plan->Command.type == wb::CmdType::BuildAirport)
+	{
+		const std::vector<wb::AirportLayout>& Layouts = Rail->GetRailSim()->Content().airports;
+		const wb::Command& Cm = Plan->Command;
+		const int32 AX = Cm.a[0], AY = Cm.a[1], ARot = Cm.a[2], ALi = Cm.a[3];
+		if (ALi >= 0 && ALi < int32(Layouts.size()))
+		{
+			const wb::AirportLayout& Lay = Layouts[size_t(ALi)];
+			int32 W = 0, H = 0;
+			wb::airport_extent(Lay, ARot, W, H);
+			const double EWd = FMath::Max(0.14, MetresPerPixel() * 2.2);
+			const FLinearColor Col = State.bOk ? ColBuild : ColBad;
+			const auto Rect = [&](double X0r, double Y0r, double X1r, double Y1r, const FLinearColor& C, double Lift)
+			{
+				const FVector2D Cn[4] = { FVector2D(X0r, Y0r), FVector2D(X1r, Y0r), FVector2D(X1r, Y1r), FVector2D(X0r, Y1r) };
+				for (int32 i = 0; i < 4; ++i)
+				{
+					const FVector2D A2 = Cn[i], B2 = Cn[(i + 1) & 3];
+					const int32 N = FMath::Max(1, FMath::RoundToInt32(FVector2D::Distance(A2, B2) / 8.0));
+					for (int32 k = 0; k < N; ++k)
+					{
+						const FVector2D P0 = FMath::Lerp(A2, B2, double(k) / N), P1 = FMath::Lerp(A2, B2, double(k + 1) / N);
+						Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + Lift), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + Lift), EWd, 0.08, C);
+					}
+				}
+			};
+			Rect(AX * 8.0, AY * 8.0, (AX + W) * 8.0, (AY + H) * 8.0, Faded(Col, 0.6f), 0.4);
+			// The runway: its two corner tiles placed by the core's own rule, the rectangle round them.
+			int32 RX0 = 0, RY0 = 0, RX1 = 0, RY1 = 0;
+			wb::airport_to_map(Lay, ARot, Lay.rw_x0, Lay.rw_y0, RX0, RY0);
+			wb::airport_to_map(Lay, ARot, Lay.rw_x0 + Lay.rw_w - 1, Lay.rw_y0 + Lay.rw_len - 1, RX1, RY1);
+			const double Rx0 = (AX + FMath::Min(RX0, RX1)) * 8.0, Rx1 = (AX + FMath::Max(RX0, RX1) + 1) * 8.0;
+			const double Ry0 = (AY + FMath::Min(RY0, RY1)) * 8.0, Ry1 = (AY + FMath::Max(RY0, RY1) + 1) * 8.0;
+			Rect(Rx0, Ry0, Rx1, Ry1, Col, 0.6);
+			const bool bAlongY = (Ry1 - Ry0) >= (Rx1 - Rx0);
+			const double Len = bAlongY ? Ry1 - Ry0 : Rx1 - Rx0;
+			for (double T = 6.0; T + 6.0 < Len; T += 18.0)
+			{
+				const FVector2D P0 = bAlongY ? FVector2D(0.5 * (Rx0 + Rx1), Ry0 + T) : FVector2D(Rx0 + T, 0.5 * (Ry0 + Ry1));
+				const FVector2D P1 = bAlongY ? FVector2D(0.5 * (Rx0 + Rx1), Ry0 + T + 9.0) : FVector2D(Rx0 + T + 9.0, 0.5 * (Ry0 + Ry1));
+				Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + 0.6), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + 0.6), EWd * 1.4, 0.08, Faded(Col, 0.8f));
+			}
+			// The noise footprint, and the houses under it.
+			const wb::Plan& AP = Plan->Plan;
+			if (AP.noise[2] >= AP.noise[0] && AP.noise[3] >= AP.noise[1])
+			{
+				Rect(AP.noise[0] * 8.0, AP.noise[1] * 8.0, (AP.noise[2] + 1) * 8.0, (AP.noise[3] + 1) * 8.0, Faded(ColWarn, 0.75f), 0.8);
+			}
+			for (const wb::u32 Id : AP.noise_houses)
+			{
+				if (const wb::MapObject* O = Map.objects.get(Id))
+				{
+					const double HX = O->x_mm / 1000.0, HY = O->y_mm / 1000.0, HZ = GroundAt(HX, HY);
+					Box(FVector(HX, HY, HZ + 11.0), FVector(HX, HY, HZ + 14.0), 1.6, 1.6, ColWarn);
+				}
+			}
 		}
 	}
 	for (int32 ItemIndex = 0; ItemIndex < int32(P.items.size()); ++ItemIndex)

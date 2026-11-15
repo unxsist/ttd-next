@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "air_internal.h"
 #include "sim_internal.h"
 #include "wb/balance.h"
 
@@ -18,6 +19,10 @@ bool station_reaches(const Map& m, const Station& st, u32 tile) {
     const i32 y = m.tile_y(tile);
     for (const u32 ti : st.tiles)
         if (max_of(abs_of(m.tile_x(ti) - x), abs_of(m.tile_y(ti) - y)) <= kReachTiles) return true;
+    for (const StationPart& p : st.parts) { // (provisional until Core 1's version: parts reach part_reach_tiles round their rectangle)
+        const i32 r = part_reach_tiles(p.kind);
+        if (x >= p.x0 - r && x < p.x0 + p.w + r && y >= p.y0 - r && y < p.y0 + p.h + r) return true;
+    }
     return false;
 }
 
@@ -29,6 +34,10 @@ bool station_reaches_rect(const Map& m, const Station& st, i32 x0, i32 y0, i32 x
         const i32 dx = sx < x0 ? x0 - sx : (sx > x1 ? sx - x1 : 0);
         const i32 dy = sy < y0 ? y0 - sy : (sy > y1 ? sy - y1 : 0);
         if (max_of(dx, dy) <= kReachTiles) return true;
+    }
+    for (const StationPart& p : st.parts) {
+        const i32 r = part_reach_tiles(p.kind);
+        if (x1 >= p.x0 - r && x0 < p.x0 + p.w + r && y1 >= p.y0 - r && y0 < p.y0 + p.h + r) return true;
     }
     return false;
 }
@@ -294,6 +303,7 @@ void close_month(World& w) {
         t.last_month = t.month;
         t.month = MoneyPair();
     }
+    air_close_month(w); // aircraft running costs, airport upkeep (docs/mechanics/18)
     i64 upkeep[kMaxCompanies] = {};
     const Map& m = w.map; // read only: a writing access would copy every chunk a snapshot shares
     for (u32 ti = 0; ti < m.tile_count(); ++ti) {
@@ -539,6 +549,12 @@ void train_exchange(World& w, u32 index) {
     }
     train_refresh_spec(w, t);
 }
+
+// For the other modes (aircraft): the payment and an industry's delivery, as trains have them.
+i64 cargo_payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 dest_tile, u32 transit) {
+    return economy_impl::payment(w, ct, n, origin_tile, dest_tile, transit);
+}
+void cargo_to_industry(World& w, const Station& st, u32 cargo, u32 units) { economy_impl::deliver_to_industry(w, st, cargo, units); }
 
 // A train has come to a stand at a platform of this station.
 void train_called_at(World& w, u32 index, u32 station_id) {

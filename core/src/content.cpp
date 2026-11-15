@@ -83,6 +83,12 @@ bool role_from(std::string_view s, VehicleRole& out) {
 }
 
 bool vehicle_ok(const VehicleType& v, std::string& why) {
+    if (v.is_aircraft()) { // no rail figures: its length (up to 100 m) and its cruise speed
+        if (v.length_mm < 2000 || v.length_mm > 100000) why = "length out of range";
+        else if (v.max_speed_mm_s <= v.air.approach_mm_s) why = "an aircraft's max_speed (cruise) must exceed its approach speed";
+        else return true;
+        return false;
+    }
     if (v.length_mm < 2000 || v.length_mm > 40000) why = "length out of range";
     else if (v.mass_kg <= 0) why = "mass missing";
     else if (v.guide_front_mm < 0 || v.guide_rear_mm <= v.guide_front_mm || v.guide_rear_mm > v.length_mm)
@@ -237,6 +243,34 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
                 return text_error(err, ln.line_no, "years needs: <first year on sale> <last year, 0 = still on sale>");
         } else if (k == "life") {
             if (!parse_i32(ln[1], v.life_years) || v.life_years < 1 || v.life_years > 200) return text_error(err, ln.line_no, "life needs years, 1 to 200");
+        } else if (k == "mode" && ln.size() == 2 && ln[1] == "air") { // (provisional: Core 1's VehicleType::mode replaces this)
+        } else if (k == "capacity2") { // a second hold: capacity2 <cargo> <units> (an aircraft's mail)
+            const int ci = ln.size() == 3 ? content.find_cargo(ln[1]) : -1;
+            if (ci < 0 || !parse_i32(ln[2], v.capacity2) || v.capacity2 < 0) return text_error(err, ln.line_no, "capacity2 needs a known cargo id and units");
+            v.cargo2 = static_cast<i16>(ci);
+        } else if (k == "air") { // air approach <mm/s> cruise_level <m> runway grass|paved <tiles> fee <money> [climb <permille>] [sink <permille>] [turn <angle a tick>]
+            for (std::size_t i = 1; i + 1 < ln.size(); i += 2) {
+                const std::string_view a = ln[i];
+                i32 n = 0;
+                if (a == "runway" && i + 2 < ln.size()) {
+                    if (ln[i + 1] == "grass") v.air.runway_surface = 0;
+                    else if (ln[i + 1] == "paved") v.air.runway_surface = 1;
+                    else return text_error(err, ln.line_no, "runway needs grass or paved and tiles");
+                    if (!parse_i32(ln[i + 2], n) || n < 8 || n > 1000) return text_error(err, ln.line_no, "runway needs tiles, 8 to 1000");
+                    v.air.runway_tiles = static_cast<u16>(n);
+                    ++i;
+                    continue;
+                }
+                if (!parse_i32(ln[i + 1], n) || n < 0) return text_error(err, ln.line_no, "bad air attribute");
+                if (a == "approach") v.air.approach_mm_s = n;
+                else if (a == "cruise_level") v.air.cruise_level_m = n;
+                else if (a == "fee") v.air.landing_fee = n;
+                else if (a == "climb") v.air.climb_permille = n;
+                else if (a == "sink") v.air.sink_permille = n;
+                else if (a == "turn") v.air.turn_rate = n;
+                else return text_error(err, ln.line_no, "unknown air attribute");
+            }
+            if (v.air.runway_tiles == 0 || v.air.approach_mm_s <= 0 || v.air.cruise_level_m <= 0) return text_error(err, ln.line_no, "air needs approach, cruise_level and runway");
         } else if (k == "fare") {
             if (!parse_i32(ln[1], v.fare_permille) || v.fare_permille < 100 || v.fare_permille > 10000) return text_error(err, ln.line_no, "fare needs per mille, 100 to 10000");
         } else if (k == "reliability") {
@@ -566,6 +600,13 @@ void finish_content(Content& content) {
             w.put_u8(v.needs);
         }
         if (v.fare_permille != 1000) w.put_i32(v.fare_permille);
+        if (v.is_aircraft() || v.cargo2 >= 0) { // (rosters without aircraft keep their hash)
+            w.put_i16(v.cargo2);
+            w.put_i32(v.capacity2);
+            for (const i32 f : {v.air.approach_mm_s, v.air.cruise_level_m, v.air.landing_fee, v.air.climb_permille, v.air.sink_permille, v.air.turn_rate}) w.put_i32(f);
+            w.put_u8(v.air.runway_surface);
+            w.put_u16(v.air.runway_tiles);
+        }
     }
     w.put_u32(static_cast<u32>(content.cargo.size()));
     for (const CargoType& c : content.cargo) {
@@ -625,6 +666,17 @@ void finish_content(Content& content) {
             w.put_i32(a.second);
         }
     }
+    if (!content.airports.empty()) {
+        w.put_u32(static_cast<u32>(content.airports.size()));
+        for (const AirportLayout& l : content.airports) {
+            w.put_str(l.id);
+            for (const i32 f : {l.year_from, static_cast<i32>(l.surface), static_cast<i32>(l.w), static_cast<i32>(l.h), static_cast<i32>(l.rw_x0), static_cast<i32>(l.rw_w),
+                                static_cast<i32>(l.rw_y0), static_cast<i32>(l.rw_len), static_cast<i32>(l.noise_side), static_cast<i32>(l.noise_end), l.price,
+                                static_cast<i32>(l.hangar_x), static_cast<i32>(l.hangar_y)})
+                w.put_i32(f);
+            w.put_bytes(l.grid.data(), l.grid.size());
+        }
+    }
     content.hash = h.finish();
 }
 
@@ -645,6 +697,7 @@ constexpr ContentFile kContentFiles[] = {
     {"industries.wbdata", false, load_industries_text},
     {"objects.wbreg", true, load_objects_text},
     {"vehicles.wbveh", true, load_vehicles_text},
+    {"airports.wbdata", false, load_airports_text},
 };
 
 bool read_from_dir(void* user, const char* name, std::string& out) {

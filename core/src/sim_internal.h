@@ -56,6 +56,8 @@ void train_exchange(World& w, u32 index);             // one loading step of a t
 void train_called_at(World& w, u32 index, u32 station_id); // it has come to a stand there
 void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
 i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wants (or -1) and how much a month
+i64 cargo_payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 dest_tile, u32 transit);
+void cargo_to_industry(World& w, const Station& st, u32 cargo, u32 units);
 
 // towns.cpp: towns through the decades (docs/core/api.md 17.5), once a tick
 void towns_step(World& w);

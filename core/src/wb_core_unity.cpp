@@ -4,6 +4,11 @@
 // .cpp), and the CMake target wb_core_unity builds it on every run so that it
 // stays valid: file-local helpers must have unique names across all files.
 // tests/check_sources.cmake fails when a .cpp in this directory is not listed.
+#include "air.cpp"
+#include "air_build.cpp"
+#include "air_economy.cpp"
+#include "air_math.cpp"
+#include "air_state.cpp"
 #include "api.cpp"
 #include "build.cpp"
 #include "command.cpp"
@@ -12,6 +17,7 @@
 #include "economy.cpp"
 #include "map.cpp"
 #include "mapfile.cpp"
+#include "present_air.cpp"
 #include "present_pose.cpp"
 #include "present_terrain.cpp"
 #include "present_traffic.cpp"

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "air_internal.h"
 #include "sim_internal.h"
 #include "wb/balance.h"
 #include "wb/text.h"
@@ -46,6 +47,8 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     towns.clear();
     depots.clear();
     industries.clear();
+    airports.clear();
+    aircraft.clear();
     undo.clear();
     undo_seq = 0;
     signalling = 0;
@@ -166,6 +169,7 @@ Plan World::plan(const Command& c) const {
     // one problem found.
     if (c.company < kMaxCompanies && companies[c.company].active && build_handles(c.type))
         return build_command(const_cast<World&>(*this), c, false);
+    if (air_handles(c.type)) return air_command(const_cast<World&>(*this), c, false);
     Plan p;
     const CmdResult r = validate(c);
     p.cost = r.cost;
@@ -231,6 +235,7 @@ void World::step() {
 // One world's tick: its towns, industries and stations, then its trains.
 void World::step_world() {
     economy_step(*this);
+    air_step(*this); // aircraft (docs/core/api.md 21)
     const u32 n = trains.slot_count();
     if (signalling == 0) {
         for (u32 i = 0; i < n; ++i)
@@ -883,6 +888,8 @@ void World::save(Writer& w) const {
     }
     w.put_u32(static_cast<u32>(queue.size()));
     for (const Command& c : queue) world_impl::save_command(w, c);
+    // Tagged blocks, ascending tags, each only when it has anything (docs/core/api.md 20.1).
+    air_save(w, *this);
 }
 
 u64 World::hash() const {
@@ -1001,6 +1008,14 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     }
     tmp.queue.resize(r.get_count(66));
     for (Command& c : tmp.queue) world_impl::load_command(r, c);
+    while (r.ok() && !r.at_end()) { // tagged blocks
+        const u32 tag = r.get_u32();
+        if (tag == 0x20524941u) {
+            if (!air_load(r, tmp)) r.fail();
+        } else {
+            r.fail();
+        }
+    }
     if (!r.ok() || !r.at_end()) return text_error(err, 0, "snapshot is damaged");
 
     // Remap content indices and check every reference into the map.

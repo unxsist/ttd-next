@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "air_internal.h"
 #include "sim_internal.h"
 #include "wb/balance.h"
 
@@ -1196,6 +1197,12 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::PlanBlock, "plan_block"},
     {CmdType::PlanReserve, "plan_reserve"},
     {CmdType::Recall, "recall"},
+    {CmdType::BuildAirport, "build_airport"},
+    {CmdType::RemoveAirport, "remove_airport"},
+    {CmdType::BuyAircraft, "buy_aircraft"},
+    {CmdType::SellAircraft, "sell_aircraft"},
+    {CmdType::AircraftToHangar, "aircraft_to_hangar"},
+    {CmdType::AircraftSetLine, "aircraft_set_line"},
 };
 
 } // namespace command_impl
@@ -1203,9 +1210,9 @@ constexpr NameEntry kCmdNames[] = {
 CmdResult command_apply(World& w, const Command& c, bool exec) {
     if (c.company >= kMaxCompanies || !w.companies[c.company].active) return command_impl::fail(Err::BadArgument);
     if (c.world != w.map.world) return command_impl::fail(Err::OutOfMap); // there is one world today
-    if (build_handles(c.type)) {
+    if (build_handles(c.type) || air_handles(c.type)) {
         // These plan first; the result is the plan in short.
-        const Plan plan = build_command(w, c, exec);
+        const Plan plan = air_handles(c.type) ? air_command(w, c, exec) : build_command(w, c, exec);
         CmdResult r;
         r.cost = plan.cost;
         r.id = plan.id;
@@ -1295,6 +1302,12 @@ const char* err_text(Err e) {
     case Err::CurveInTheWay: return "a curve is in the way";
     case Err::RoadInTheWay: return "a road is in the way";
     case Err::NotImplemented: return "not implemented yet";
+    case Err::AirportTooSteep: return "the land is too steep for an airport here";
+    case Err::TownRefusesNoise: return "the town refuses an airport this close: too noisy";
+    case Err::RunwayTooShort: return "the runway is too short for that aircraft";
+    case Err::AirportsTooClose: return "the airports are too close together";
+    case Err::AircraftUsingIt: return "an aircraft is using it";
+    case Err::NotAnAirport: return "that station has no airport";
     default: break;
     }
     return "?";

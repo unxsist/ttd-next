@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "build_rules.h"
+#include "air_internal.h"
 #include "sim_internal.h"
 
 namespace wb {
@@ -1597,6 +1598,7 @@ void plan_undo(const World& w, const Command& c, Plan& plan, i32& which) {
             break;
         }
     }
+    if (air_undo_blocked(w, rec)) problem(plan, Err::AircraftUsingIt, -1, -1, -1);
     plan.cost = -rec.money; // it all comes back (and salvage that was paid out is paid back)
     plan.cost_track = plan.cost;
 }
@@ -1625,6 +1627,7 @@ void apply_undo(World& w, i32 which) {
         m.tile_at(ut.index) = ut.before;
     }
     for (const UndoCorner& uc : rec.corners) m.set_corner(uc.x, uc.y, uc.before);
+    air_undo(w, rec); // an airport it built (docs/core/api.md 21.4)
     for (std::size_t k = rec.objects.size(); k-- > 0;) { // back under the ids they had, when those are still free
         u32 id = rec.objects[k].id;
         if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) id = m.objects.create(rec.objects[k].object);

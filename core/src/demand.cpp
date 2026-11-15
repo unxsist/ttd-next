@@ -497,6 +497,31 @@ bool plan_packet(World& w, u32 here_id, u8 cargo, CargoPacket& p) {
         p.next = c.next;
         return true;
     }
+    // Its industry closed (or is gone): freight goes to the most attractive place it can reach that
+    // takes it instead, or anywhere that does.
+    if (p.to.kind == PlaceKind::Industry) {
+        const Industry* ind = w.industries.get(p.to.id);
+        if (ind == nullptr || !industry_takes_cargo(w, *ind, cargo)) {
+            const Candidate* best = nullptr;
+            i64 best_a = -1;
+            for (const Candidate& c : places) {
+                const i64 a = attraction(w, p.from.none() ? c.place : p.from, c.place, true);
+                if (a > best_a) {
+                    best_a = a;
+                    best = &c;
+                }
+            }
+            if (best != nullptr) {
+                p.to = best->place;
+                p.target = best->target;
+                p.next = best->next;
+            } else {
+                p.to = kPlaceNone;
+                p.target = p.next = kNoId;
+            }
+            return true;
+        }
+    }
     p.next = kNoId;
     return false;
 }

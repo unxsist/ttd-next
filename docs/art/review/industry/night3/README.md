@@ -50,6 +50,25 @@ Core 1's four kinds (`docs/core/api.md` 20.1), five eras each (1910, 1930, 1965,
 ![1995](stops_1995.jpg)
 ![2045](stops_2045.jpg)
 
+## An industry failing
+
+Every industry has a struggling and a closed overlay (`art/blender/industry/n3_decay.py`), made from its own geometry:
+its glass panes are boarded (on the wall's face, over the whole opening: fresh deal or old planks before 1950, plywood
+or steel screens after) or smashed; its roofs lose slates in holes with the battens showing, their glazing is smashed,
+moss greens them; ivy climbs its walls from the ground; weeds and willowherb take the yard; its steel blooms with rust;
+the gate is shut. The engine adds the rest: cold chimneys, no fire glow, machines still, no stock, deeper weathering.
+Each sheet: the industry as it runs, struggling and closed, from the game camera; then struggling and closed close.
+
+![The 1890 factory: running, struggling, closed](decay_factory_1890_a.jpg)
+![The 1900 steelworks (the pig beds' glow is the base mesh's: the engine dims it when closed)](decay_steelworks_1900_a.jpg)
+![The 1910 refinery](decay_refinery_1910_a.jpg)
+![The 1980 forest](decay_forest_1980_a.jpg)
+![The 1985 printing works](decay_printworks_1985_a.jpg)
+
+From the game camera the closed state reads by its roofs (holes, moss), its yard (weeds) and, in the engine, its cold
+chimneys; the struggling state is deliberately slight (a few boards, slipped slates, weeds starting): the engine's
+thinner smoke and deeper weathering carry most of it.
+
 ## The cargo loads
 
 For wagons (about 6 x 2.4 m) and lorries (`_short_a`, about 3.2 x 2.2 m), origin at the bed's centre on its top, length
@@ -61,8 +80,10 @@ along Y; copies stand side by side as the yard piles. wood `load_logs`, planks `
 
 ## Not good enough yet
 
-- **The machines are the weakest parts**: the 1970 mine's shovel and truck and the forest's harvester read right from the
-  game camera but are simple close up.
+- **The machines** (the 1970 mine's shovel and dump truck, the 1970 works' goliath crane, the forest's harvester and
+  forwarder) were rebuilt in a second pass: crawlers with shoes and grousers, lugged tyres with rims and bolts, bogie
+  tracks, chamfered panels, chipped paint, a harvester head with feed rollers and knives. They hold up from the game
+  camera and at the near views; at a hand's breadth they are still plainer than the buildings.
 - **The modern paper mill's colour bands** come out grey under the cladding texture; the 1975 and 1985 buildings lean on
   their textures and read plainer than the brick works of 1890.
 - **The yards' stock places stand empty** until the engine fills them; a bare levelled deck reads a little sterile on its own.

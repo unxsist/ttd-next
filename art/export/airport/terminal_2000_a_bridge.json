@@ -5,43 +5,40 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.6,
-   -18.7,
-   -4.0
+   -1.5,
+   -10.92,
+   -0.1
   ],
   "max": [
-   1.6,
+   1.5,
    -1.8,
-   3.1
+   2.8
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 1940,
+ "tris": 1056,
  "materials": [
   "m_paint_steel_light",
   "glass_window",
-  "m_paint_steel",
-  "nosnow_door_dark",
-  "nosnow_tyre",
-  "nosnow_air_wheel"
+  "m_paint_steel"
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 154716,
+ "bytes": 111492,
  "problems": [],
- "notes": "moving part of terminal_2000_a: swings about the rotunda (Z) and telescopes along its own -Y; parked pointing -Y; origin at its pivot",
+ "notes": "moving part of terminal_2000_a: swings about Z and tilts about its own X at the rotunda; its cab (nested part) telescopes out to reach a door. To dock: yaw so the bridge points at the door, pitch = atan2(sill - 4.3, horizontal distance), slide = distance - reach_m[0] (0..8); origin at its pivot",
  "part_kind": "jet_bridge",
  "wmask": {
   "file": "terminal_2000_a_bridge_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 53.7,
-  "coverage": 0.799,
-  "area_m2": 290.25,
+  "px_per_m": 53.3,
+  "coverage": 0.77,
+  "area_m2": 283.58,
   "borrowed_faces": 0,
-  "seconds": 4.5,
+  "seconds": 7.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -54,10 +51,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.228,
-   0.03,
-   0.283,
-   0.545
+   0.329,
+   0.015,
+   0.265,
+   0.326
   ]
  },
  "part_of": "terminal_2000_a",

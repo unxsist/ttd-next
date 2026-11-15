@@ -165,7 +165,9 @@ Cargo that arrives within `PACKET_WINDOW` (900 ticks) of a packet going the same
 by amount. So packets stay in the order they came, vehicles take the oldest first, and a busy
 station holds a few dozen packets, not thousands. The station's `waiting` is the sum of its
 packets. Losses (06 4.5) take the newest packets first, and those still at the start of their
-journey before any who changed here (people halfway do not go home).
+journey before any who changed here (people halfway do not go home). Whoever has waited four times the
+cargo's patience at one station (four months for passengers) gives up too (`GIVE_UP` = 4): a crowd
+that a line cannot carry does not grow old on the platform.
 
 ### 4.5 The line graph and routing
 
@@ -228,7 +230,9 @@ At a stop, for each vehicle (spec 11 4.4), in this order:
 `next` can no longer be reached by a direct ride from this station, or whose `next` is *none*,
 are planned again. A line removed or a bus taken off therefore re-routes the waiting crowd within
 seconds; those who still cannot get there stay *none* and the station says why. They give up
-and go home once they have waited so for longer than the cargo's patience (counted as lost).
+and go home once they have waited so for longer than the cargo's patience (counted as lost). Freight
+whose industry closes (or goes) makes for the most attractive place it can still reach that takes
+it, or, with none, for anywhere that takes it.
 
 ### 4.7 Payment by leg (replaces 07 4.4)
 

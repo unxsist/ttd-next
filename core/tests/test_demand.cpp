@@ -539,6 +539,7 @@ WB_TEST(destinations_with_buses_save_load_and_continue_is_identical) {
         again.step();
     }
     WB_EXPECT(again.hash() == r.w.hash());
+    std::printf("  end state hash %016llx (compare across compilers)\n", static_cast<unsigned long long>(r.w.hash()));
     u32 aboard = 0;
     for (u32 i = 0; i < r.w.road_vehicles.slot_count(); ++i)
         if (r.w.road_vehicles.alive_at(i))
@@ -610,4 +611,19 @@ WB_TEST(destinations_a_lorry_brings_coal_to_the_train) {
     WB_EXPECT(off_lorries > 30 && lorry_legs > 0);
     WB_EXPECT(by_train > 30 && train_pay > 0);
     WB_EXPECT(carried > 0);
+    // The power station goes (as an industry closing would): the coal on its way makes for any
+    // station that takes coal instead of waiting for nothing.
+    u32 before = 0;
+    for (const u32 st : {a, pit_bay})
+        for (const CargoPacket& p : w.stations.get(st)->cargo[coal].packets) before += p.to == place_industry(plant) ? p.amount : 0;
+    w.industries.destroy(plant);
+    for (u32 i = 0; i < 3 * balance::kRatingPeriod; ++i) w.step();
+    u32 still = 0, anywhere = 0;
+    for (const u32 st : {a, pit_bay})
+        for (const CargoPacket& p : w.stations.get(st)->cargo[coal].packets) {
+            still += p.to == place_industry(plant) ? p.amount : 0;
+            anywhere += p.to.none() ? p.amount : 0;
+        }
+    std::printf("  the power station gone: %u t were for it, %u t still are, %u t now go anywhere\n", before, still, anywhere);
+    WB_EXPECT(before > 0 && still == 0 && anywhere > 0);
 }

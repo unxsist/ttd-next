@@ -217,6 +217,12 @@ def story_piece(ob, kind, role=None, W=8.0, seed=0.0):
             story.mark(ob, stand, (0.30, 0.28, 0.25))
     if kind == "runway" and role and "grass" in ob.name:
         story.mark(ob, P.scuffs(0.3, 9.0, 0.5, "grunge_blotch"), (0.75, 0.72, 0.55))
+
+        def worn(Pp, N):                         # the take-off line worn into the turf, wheel tracks either side of it
+            x = Pp[:, 0]
+            band = 0.5 * np.exp(-(x / 3.5) ** 2) + 0.6 * np.exp(-((np.abs(x) - 1.6) / 0.35) ** 2)
+            return np.clip(band * (0.45 + 0.8 * story.sample("grunge_blotch", x / 7.0 + 0.3, Pp[:, 1] / 11.0)), 0, 0.7)
+        story.mark(ob, worn, (0.80, 0.70, 0.50))
     story.bake_into_colour(ob)
 
 

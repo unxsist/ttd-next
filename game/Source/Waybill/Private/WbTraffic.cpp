@@ -694,7 +694,8 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	StaticDirtyFrames = FMath::Max(StaticDirtyFrames - 1, 0);
 	for (TPair<FString, FDrawn>& A : ArtDrawn) { if (!A.Value.bStatic || bStaticToo) { A.Value.Xf.Reset(); A.Value.Custom.Reset(); } }
 	const FVector Origin = WbRail::Origin();
-	const auto Ground = [Terrain](const FVector2D& Q) { return Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
+	// Engine A (night 3): on a road bridge's deck the traffic drives at the deck, not on the river under it.
+	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
 	for (const TArray<FCar>* List : { &Cars, &CourtCars })   // rail (the decades): the streets' vehicles, then the courts' cars
 	for (const FCar& Car : *List)
 	{
@@ -876,9 +877,15 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			}
 		}
 		// On the drawn land, except where the core has it well above the land (a bridge's deck): then the core's own height.
+		// Engine A: a road bridge's deck tiles (FWbRoadNet::DeckAt) first, as the ambient traffic drives them.
 		const double CoreZ = Car.Pos.Z;
 		const bool bDeck = Car.Middle.DeckM >= 0.0 || (Terrain && CoreZ - Terrain->HeightAt(Car.Pos.X, Car.Pos.Y) > 1.0);
-		const auto Ground = [Terrain, bDeck, CoreZ](const FVector& Q) { return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) : CoreZ; };
+		const auto Ground = [Terrain, bDeck, CoreZ, this](const FVector& Q)
+		{
+			double Deck = 0.0;
+			if (Net.DeckAt(Q.X, Q.Y, Deck)) { return Deck; }
+			return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) : CoreZ;
+		};
 		const FVector P = Car.Pos + Shift;
 		FVector F = FVector(Car.Forward.X, Car.Forward.Y, 0.0).GetSafeNormal();
 		if (F.IsNearlyZero()) { F = FVector(0, 1, 0); }

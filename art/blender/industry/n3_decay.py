@@ -14,7 +14,7 @@ import random
 import numpy as np
 
 import ik
-from ik import jit, srgb, vg
+from ik import jit, srgb, vg, mats
 
 GLASS = ("glass_window", "glass_office", "glass_")
 WALLS = ("m_brick", "m_corrugated", "m_clad", "m_alu", "m_plaster", "m_stone_precast", "m_stone_concrete", "m_ashlar", "m_timber",
@@ -133,9 +133,14 @@ def _rust(g, rng, c, u, v, n, ext, big):
 
 
 ROOF = ("m_roof", "m_slate", "m_corrugated", "m_clad", "m_alu", "m_zinc", "m_paving_gravel", "m_felt", "m_matte")
-GREEN = [srgb("#6A7A38"), srgb("#7A8640"), srgb("#5E7034"), srgb("#8A8A4A"), srgb("#9A9050"), srgb("#6E8238")]
+# overgrowth on the yard and moss on the roofs: the library's photographed rough grass, tinted (never a flat colour)
+mats.SLOTS.setdefault("m_overgrowth", dict(tex="hedge", world="grass_rough", tile=3.0, rough=(0.92, -0.04, 0.03), flat=srgb("#5A6634"), normal=1.0))
+mats.SLOTS.setdefault("m_overgrowth_moss", dict(tex="hedge", world="moss", tile=2.0, rough=(0.92, -0.04, 0.03), flat=srgb("#5E6634"), normal=0.8))
+mats.SLOTS.setdefault("m_overgrowth_ivy", dict(tex="hedge", world="leaf_surface_broadleaf", tile=0.9, rough=(0.85, -0.04, 0.03), flat=srgb("#3E5428"),
+                                              normal=0.6))
+GREEN = [(0.92, 0.95, 0.85), (0.8, 0.86, 0.72), (1.0, 0.98, 0.84), (0.86, 0.84, 0.7), (0.74, 0.8, 0.66)]
 IVY = [srgb("#3E5428"), srgb("#4A602E"), srgb("#36482A")]
-MOSS = [srgb("#6A7034"), srgb("#7A7A3E"), srgb("#5E6A30")]
+MOSS = [(0.95, 0.95, 0.9), (1.0, 1.0, 0.92), (0.85, 0.88, 0.8)]
 
 
 LIM = [99.0, 99.0]                  # the footprint's half sizes less the margin, set per overlay
@@ -249,7 +254,7 @@ def overlay(base_build, stage, seed, early, footprint):
         if m.startswith(ROOF) and 0.25 < n[2] < 0.97 and c[2] > 2.5 and area > 0.4:
             roofs.append((area, c, n, P))
         elif m.startswith(WALLS) and abs(n[2]) < 0.2 and P[:, 2].min() < 0.4 and area > 0.6:
-            walls.append((n, P))
+            walls.append((n, P, m))
         if m.startswith(YARD) and n[2] > 0.95 and c[2] < 0.6 and area > 0.05:
             yards.append((area, P))
         if m.startswith(STEEL) and abs(n[2]) < 0.25 and area > (0.8 if closed else 1.6):
@@ -296,7 +301,7 @@ def overlay(base_build, stage, seed, early, footprint):
     # weeds at the walls' feet (candidates first, then a capped sample: merged plants are not cheap)
     plants = []
     feet = []
-    for n, P in walls:
+    for n, P, _m in walls:
         lo = P[P[:, 2] < P[:, 2].min() + 0.05]
         if len(lo) < 2:
             continue
@@ -353,12 +358,14 @@ def overlay(base_build, stage, seed, early, footprint):
             if not (0 <= i < nx and 0 <= j < ny) or occ[i, j] or abs(p[0]) > W - 1.5 or abs(p[1]) > D - 1.5:
                 continue
             r = rng.uniform(1.6, 3.6) * (1.0 if closed else 0.55)
-            _blot(g, rng, p, np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), r, "m_matte", jit(rng.choice(GREEN), rng, 0.08), 0.012,
-                  k=13, sq=rng.uniform(0.5, 1.0))
+            for kk in range(3):                    # three overlapping blots: a ragged patch, its middle thicker
+                q = p + np.array([rng.uniform(-r, r) * 0.5, rng.uniform(-r, r) * 0.5, 0.0])
+                _blot(g, rng, q, np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), r * (0.9 - 0.25 * kk), "m_overgrowth",
+                      jit(rng.choice(GREEN), rng, 0.06), 0.012 + 0.004 * kk, k=16, sq=rng.uniform(0.5, 1.0))
             npatch -= 1
     # ivy climbing the walls from the ground: broad dark-green fans on the brick and cladding
     rng.shuffle(walls)
-    for n, P in walls[: (14 if closed else 3)]:
+    for n, P, _m in [w for w in walls if w[2].startswith(("m_brick", "m_ashlar", "m_stone", "m_plaster", "m_timber"))][: (14 if closed else 3)]:
         u, v = _frame(n)
         lo = P[:, 2].min()
         top = P[:, 2].max()
@@ -380,7 +387,7 @@ def overlay(base_build, stage, seed, early, footprint):
             pts.append((wdt * 0.15 + wdt * 0.5 * math.sin(t * math.pi / 2) * rng.uniform(0.8, 1.1), h * t * rng.uniform(0.85, 1.0)))
         Q = [base + u * a + v * b2 + n * 0.02 for a, b2 in pts]
         if _inside(Q):
-            g.add(Q, [tuple(range(len(Q)))], "m_matte", jit(rng.choice(IVY), rng, 0.08))
+            g.add(Q, [tuple(range(len(Q)))], "m_overgrowth_ivy", jit((0.62, 0.68, 0.56), rng, 0.08))
     # moss and weeds greening the roofs of a closed works
     if closed and roofs:
         for _ in range(8):
@@ -389,7 +396,7 @@ def overlay(base_build, stage, seed, early, footprint):
             w = np.array([rng.random() for _ in range(len(P))])
             w /= w.sum()
             q = (P * w[:, None]).sum(0)
-            _blot(g, rng, q, u, v, n, rng.uniform(0.8, 2.0), "m_matte", jit(rng.choice(MOSS), rng, 0.08), 0.045, k=12, sq=rng.uniform(0.4, 0.8))
+            _blot(g, rng, q, u, v, n, rng.uniform(0.8, 2.0), "m_overgrowth_moss", jit(rng.choice(MOSS), rng, 0.06), 0.045, k=14, sq=rng.uniform(0.4, 0.8))
     # the gate shut (closed only): across the -Y edge where the yard is open, nearest the door
     if closed:
         door = anchors.get("door") or anchors.get("loading_a") or (0.0, -D, 0.0)

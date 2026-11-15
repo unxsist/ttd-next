@@ -29,23 +29,27 @@ if [[ "$what" == saves || "$what" == all ]]; then
     scp -q "$work/saves/$name.wbsave" "buildpc:C:/ttd/smoke/v04/$name.wbsave" || { echo "$name: copy to the build PC failed"; continue; }
     read -r cx cy cd <<< "$cam"
     x=$(( ${cx:-128} * 8 + 4 )); y=$(( ${cy:-128} * 8 + 4 )); d=${cd:-400}
+    # ships and aircraft: Engine C's follow camera keeps the first one in view (a plane through its landing)
+    follow=""
+    case "$name" in *airport*) follow="-modesfollow=air:600" ;; *ship*|*lock*) follow="-modesfollow=ship:300" ;; esac
     s="$work/scripts/$name.txt"
     {
       echo "# v0.4 smoke: $name ($owner): $shows"
       echo "capture off"; echo "mode real"
       echo "waitfor ingame"; echo "wait 200"
-      echo "cam set $x $y 30 42 $d"; echo "wait 300"
+      [[ -z "$follow" ]] && { echo "cam set $x $y 30 42 $d"; echo "wait 300"; }
       echo "jshot ${name}_a"
       echo "perf ${name} 12"
-      echo "cam set $x $y 120 34 $(( d * 6 / 10 ))"; echo "wait 300"
+      [[ -z "$follow" ]] && { echo "cam set $x $y 120 34 $(( d * 6 / 10 ))"; echo "wait 300"; }
       echo "jshot ${name}_b"
-      echo "wait 600"
+      echo "film ${name}_take 16 20"; echo "wait 400"
+      echo "wait 300"
       IFS=';' read -ra checks <<< "$proof"
       for c in "${checks[@]}"; do c=$(echo "$c" | tr -d '`' | xargs); [[ -n "$c" ]] && echo "$c"; done
       echo "jshot ${name}_c"
       echo "quit"
     } > "$s"
-    specs+=("v04-$name:$s@-load=$remote\\$name.wbsave")
+    specs+=("v04-$name:$s@-load=$remote\\$name.wbsave${follow:+@$follow}")
   done < <(grep '^| `' tools/smoke/v04/README.md)
 fi
 

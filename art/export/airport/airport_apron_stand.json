@@ -33,7 +33,7 @@
  "textures": 0,
  "bytes": 50320,
  "problems": [],
- "notes": "aircraft stand: the yellow lead-in along Y from +Y, the nose stops at the bar near -Y",
+ "notes": "aircraft stand: the yellow lead-in along Y from +Y, the nose stops at the bar near -Y; airport_apron_stand_01.._12 carry their stand numbers",
  "wmask": {
   "file": "airport_apron_stand_wmask.png",
   "size": 1024,
@@ -43,7 +43,7 @@
   "coverage": 0.798,
   "area_m2": 74.8,
   "borrowed_faces": 0,
-  "seconds": 45.7,
+  "seconds": 3.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

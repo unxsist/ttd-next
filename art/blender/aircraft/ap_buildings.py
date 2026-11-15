@@ -215,8 +215,6 @@ def shed_1920():
         for (x, f) in ((-W / 2, -1), (W / 2, 1)):
             out.append(blk(x, x + f * 0.02, -D / 2, D / 2, z - 0.012, z, "m_paint_cream", ch=0.004, name="lap"))
     ridge = H + 1.0
-    roof = prism([(-W / 2 - 0.5, H - 0.05), (W / 2 + 0.5, H - 0.05), (W / 2 + 0.5, H + 0.02), (0.0, ridge + 0.04), (-W / 2 - 0.5, H + 0.02)], -D / 2 - 0.4, D / 2 + 0.4,
-                 "m_iron_corrugated", name="roof", axis="Y")
     roof = prism([(-D / 2 - 0.45, H - 0.02), (D / 2 + 0.45, H - 0.02), (D / 2 + 0.45, H + 0.05), (0.0, ridge + 0.06), (-D / 2 - 0.45, H + 0.05)], -W / 2 - 0.35, W / 2 + 0.35,
                  "m_iron_corrugated", name="roof", axis="X")
     out.append(roof)

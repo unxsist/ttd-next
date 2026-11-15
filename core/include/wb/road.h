@@ -274,4 +274,7 @@ Command road_depot(const Map& map, i32 x, i32 y, i32 x_mm = -1, i32 y_mm = -1);
 Command drag_road_remove(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt = {});
 } // namespace tool
 
+// The route a road drag or polyline carries in its command (for the plan's parts and side profile); false: none.
+bool road_route_of(const Command& c, tool::RoadRoute& out);
+
 } // namespace wb

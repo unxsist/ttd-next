@@ -1098,6 +1098,15 @@ WB_TEST(a_road_bridges_a_motorway_and_buses_climb_over_it) {
     if (!bridges.empty())
         std::printf("  bridge: %d pieces from node (%d, %d), top %.1f m, banks %.1f and %.1f m; plan %lld (bridge %lld)\n", bridges[0].pieces, bridges[0].hx, bridges[0].hy,
                     bridges[0].top_mm / 1000.0, bridges[0].a_mm / 1000.0, bridges[0].b_mm / 1000.0, static_cast<long long>(p.cost), static_cast<long long>(p.cost_bridge));
+    // Its parts, in order (ground, the bridge, ground), and its side profile a point a node.
+    std::printf("  parts:");
+    for (const PlanPart& pp : p.parts) std::printf(" %d(%d tiles, %d m, extent %d, %lld)", static_cast<int>(pp.kind), pp.tiles, pp.length_m, pp.extent_m, static_cast<long long>(pp.cost));
+    std::printf("; profile %zu points\n", p.profile.size());
+    WB_EXPECT(p.parts.size() == 3 && p.parts[1].kind == PartKind::Bridge && p.parts[1].extent_m >= 6 && p.parts[1].why == Err::RoadInTheWay);
+    WB_EXPECT_EQ(p.profile.size(), 38u);
+    i32 top = 0;
+    for (const ProfilePoint& pt : p.profile) top = std::max(top, pt.track_mm);
+    WB_EXPECT(top >= (kLand + 6) * 1000);
     WB_MUST(w, c);
     WB_EXPECT_EQ(w.map.road_bridges.size(), 1u);
     // The corridor under it is untouched.

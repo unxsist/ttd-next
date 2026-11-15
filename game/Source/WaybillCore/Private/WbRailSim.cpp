@@ -12,6 +12,7 @@
 #include "wb/turtle.h"
 #include "wb/present/traffic.h"
 #include "wb/present/why.h"
+#include "wb/road.h"
 
 using namespace wb;
 
@@ -434,6 +435,19 @@ wb::Command FWbRailSim::Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis
 }
 
 wb::Command FWbRailSim::Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const { return wb::tool::depot(Map, X, Y, Entry); }
+
+wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls) const
+{
+	wb::tool::RoadDragOptions O;
+	O.bend_late = bBendLate;
+	O.cls = Cls;
+	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
+}
+
+wb::Command FWbRailSim::DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const
+{
+	return wb::tool::drag_road_remove(Map, AX, AY, BX, BY);
+}
 
 wb::Plan FWbRailSim::Plan(const wb::Command& C) const { return Sim_ ? Sim_->plan(C) : wb::Plan(); }
 

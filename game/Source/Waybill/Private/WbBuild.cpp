@@ -25,6 +25,8 @@
 
 #include "wb/balance.h"
 #include "wb/map.h"
+#include "wb/road.h"
+#include "wb/station.h"
 #include "wb/track.h"
 #include "wb/track_curve.h"
 
@@ -101,6 +103,47 @@ namespace
 			if (D < Best) { Best = D; Out.hx = N.Key.X; Out.hy = N.Key.Y; bOutSnapped = true; }
 		}
 		return Out;
+	}
+
+	bool HasRoad(const wb::Map& Map, int32 X, int32 Y) { return Map.has_tile(X, Y) && wb::road_class(Map.tile(X, Y).road) != wb::kRoadNone; }
+
+	/** Engine A: the pointer's tile drawn to a road tile within Radius metres (the town's streets): the nearest one. */
+	FIntPoint SnapToRoad(const wb::Map& Map, const FVector2D& Pointer, const FIntPoint& Raw, double Radius, bool& bOutSnapped)
+	{
+		bOutSnapped = false;
+		if (HasRoad(Map, Raw.X, Raw.Y)) { bOutSnapped = true; return Raw; }
+		double Best = Radius;
+		FIntPoint Out = Raw;
+		const int32 R = FMath::CeilToInt32(Radius / 8.0) + 1;
+		for (int32 OY = -R; OY <= R; ++OY)
+		{
+			for (int32 OX = -R; OX <= R; ++OX)
+			{
+				const FIntPoint T = Raw + FIntPoint(OX, OY);
+				if (!HasRoad(Map, T.X, T.Y)) { continue; }
+				const double D = FVector2D::Distance(Pointer, FVector2D(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0));
+				if (D < Best) { Best = D; Out = T; bOutSnapped = true; }
+			}
+		}
+		return Out;
+	}
+
+	/** Engine A: the edge (0 S, 1 E, 2 N, 3 W) of tile T that opens onto a road beside it (the one nearer the pointer), else the edge nearest the pointer. */
+	int32 DoorEdge(const wb::Map& Map, const FIntPoint& T, const FVector2D& Pointer)
+	{
+		static const int32 EX[4] = { 0, 1, 0, -1 }, EY[4] = { -1, 0, 1, 0 };
+		const double U = Pointer.X / 8.0 - T.X, V = Pointer.Y / 8.0 - T.Y;
+		const double D[4] = { V, 1.0 - U, 1.0 - V, U };
+		int32 Best = -1;
+		for (int32 E = 0; E < 4; ++E)
+		{
+			if (!HasRoad(Map, T.X + EX[E], T.Y + EY[E])) { continue; }
+			if (Best < 0 || D[E] < D[Best]) { Best = E; }
+		}
+		if (Best >= 0) { return Best; }
+		Best = 0;
+		for (int32 E = 1; E < 4; ++E) { if (D[E] < D[Best]) { Best = E; } }
+		return Best;
 	}
 
 	FString Money(int64 V)
@@ -226,7 +269,13 @@ void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 {
 	SetTool(Tool == TEXT("track") ? EWbBuildTool::Track : Tool == TEXT("station") ? EWbBuildTool::Platform : Tool == TEXT("depot") ? EWbBuildTool::Depot
 		: Tool == TEXT("remove") ? EWbBuildTool::Remove : Tool == TEXT("signals") ? EWbBuildTool::Signal : Tool == TEXT("land") ? EWbBuildTool::Land
-		: Tool == TEXT("upgrade") ? EWbBuildTool::Upgrade : EWbBuildTool::None);
+		: Tool == TEXT("upgrade") ? EWbBuildTool::Upgrade
+		: Tool == TEXT("road") ? EWbBuildTool::Road : (Tool == TEXT("road.stop") || Tool == TEXT("road.bay")) ? EWbBuildTool::RoadStop
+		: Tool == TEXT("road.depot") ? EWbBuildTool::RoadDepot : EWbBuildTool::None);
+	// Engine A (night 3): the road tools' options: a street or a main road; a stop on the road or a bay beside it.
+	if (Tool == TEXT("road")) { const int32 Cls = Option == 1 ? wb::kRoadMain : wb::kRoadStreet; if (Cls != State.RoadClass) { State.RoadClass = Cls; bDirty = true; } }
+	if (Tool == TEXT("road.stop")) { const uint8 K = Option == 1 ? wb::kPartBusBay : wb::kPartBusStop; if (K != State.RoadStopKind) { State.RoadStopKind = K; bDirty = true; } }
+	if (Tool == TEXT("road.bay")) { const uint8 K = Option == 1 ? wb::kPartLorryBay : wb::kPartLorryStop; if (K != State.RoadStopKind) { State.RoadStopKind = K; bDirty = true; } }
 	if (Tool == TEXT("signals")) { SetSignalBoth(Option == 1); }
 	if (Tool == TEXT("land")) { State.LandDelta = (Option % 2) == 0 ? 1 : -1; State.LandSize = Option >= 2 ? 1 : 0; bDirty = true; }
 	if (Tool == TEXT("upgrade")) { State.UpgradeKind = Option == 1 ? wb::kRailHighSpeed : Option == 2 ? wb::kRailPlain : wb::kRailElectric; bDirty = true; }   // rail (the decades)
@@ -505,7 +554,14 @@ void AWbBuild::RunScript(double Seconds)
 		if (Step.Kind == 1)
 		{
 			State.bGuideway = Step.Arg == TEXT("guideway");   // rail (the decades): the track tool laying a guideway
-			if (State.bGuideway) { SetTool(EWbBuildTool::Track); bDirty = true; }
+			// Engine A (night 3): the road tools by name: road, mainroad, busstop, busbay, lorrystop, lorrybay, roaddepot.
+			const TPair<const TCHAR*, uint8> Stops[] = { { TEXT("busstop"), wb::kPartBusStop }, { TEXT("busbay"), wb::kPartBusBay }, { TEXT("lorrystop"), wb::kPartLorryStop }, { TEXT("lorrybay"), wb::kPartLorryBay } };
+			bool bRoadTool = false;
+			for (const TPair<const TCHAR*, uint8>& St : Stops) { if (Step.Arg == St.Key) { State.RoadStopKind = St.Value; SetTool(EWbBuildTool::RoadStop); bDirty = true; bRoadTool = true; } }
+			if (Step.Arg == TEXT("road") || Step.Arg == TEXT("mainroad")) { State.RoadClass = Step.Arg == TEXT("road") ? wb::kRoadStreet : wb::kRoadMain; SetTool(EWbBuildTool::Road); bDirty = true; bRoadTool = true; }
+			if (Step.Arg == TEXT("roaddepot")) { SetTool(EWbBuildTool::RoadDepot); bRoadTool = true; }
+			if (bRoadTool) {}
+			else if (State.bGuideway) { SetTool(EWbBuildTool::Track); bDirty = true; }
 			else SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
 				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : Step.Arg == TEXT("signal") ? EWbBuildTool::Signal
 				: Step.Arg == TEXT("land") ? EWbBuildTool::Land : Step.Arg == TEXT("upgrade") ? EWbBuildTool::Upgrade : EWbBuildTool::None);
@@ -517,7 +573,7 @@ void AWbBuild::RunScript(double Seconds)
 		else if (Step.Kind == 7)
 		{
 			if (State.Tool == EWbBuildTool::Platform) { SetBendLate(!State.bBendLate); }
-			else if (State.Tool == EWbBuildTool::Depot) { State.DepotTurn = (State.DepotTurn + 1) & 3; bDirty = true; }
+			else if (UsesRotateKey()) { State.DepotTurn = (State.DepotTurn + 1) & 3; bDirty = true; }
 		}
 		else if (Step.Kind == 5)
 		{
@@ -695,16 +751,30 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	}
 	EndNode = FIntPoint(Node.hx, Node.hy);
 
+	// Engine A (night 3): the road tools. A road's tile (and a stop on the road) snaps to the town's streets within about
+	// 16 pixels; a bay or a road depot opens onto the road beside it (R turns it on from there).
+	const FVector2D PointerXY(State.PointerMap.X, State.PointerMap.Y);
+	FIntPoint RoadTile = Tile;
+	const bool bRoadSnap = State.Tool == EWbBuildTool::Road || (State.Tool == EWbBuildTool::RoadStop && wb::part_is_drive_through(State.RoadStopKind));
+	if (bRoadSnap)
+	{
+		RoadTile = SnapToRoad(Map, PointerXY, Tile, FMath::Clamp(MetresPerPixel() * 16.0, 5.0, 40.0), State.bSnapped);
+	}
+	const bool bRoadPlace = State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot;
+	const bool bThroughStop = State.Tool == EWbBuildTool::RoadStop && wb::part_is_drive_through(State.RoadStopKind);
+	const FIntPoint PlaceTile = bThroughStop ? RoadTile : Tile;
+	const int32 PlaceDoor = bThroughStop ? 0 : ((DoorEdge(Map, Tile, PointerXY) + State.DepotTurn) & 3);
 	if (bPressed && State.bPointerOnLand)
 	{
-		State.bDragging = State.Tool != EWbBuildTool::Depot;
+		State.bDragging = State.Tool != EWbBuildTool::Depot && !bRoadPlace;
 		StartNode = FIntPoint(Node.hx, Node.hy);
-		StartTile = Tile;
+		StartTile = State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
 		PlannedTo = FIntPoint(MIN_int32, 0);
 		LastPainted = FIntPoint(MIN_int32, 0);
 	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
-	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : Tile;
+	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
+	if (bRoadPlace) { Key = FIntPoint(PlaceTile.X * 4 + PlaceDoor, PlaceTile.Y); }
 	if (State.Tool == EWbBuildTool::Depot)
 	{
 		// The depot's track leaves by the edge of the tile nearest the pointer.
@@ -770,6 +840,29 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			From.hx = StartNode.X;
 			From.hy = StartNode.Y;
 			Data->Command = Sim->RailAlong(Map, From, Node, State.UpgradeKind);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Remove && State.bDragging && StartTile != Tile && Map.has_tile(StartTile.X, StartTile.Y)
+			&& HasRoad(Map, StartTile.X, StartTile.Y) && Map.tile(StartTile.X, StartTile.Y).track == 0)
+		{
+			// Engine A (night 3): the remove tool started on a road (and not on track): the road along the drag is taken up.
+			Data->Command = Sim->DragRoadRemove(Map, StartTile.X, StartTile.Y, Tile.X, Tile.Y);
+			Data->bRemove = true;
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Road && State.bDragging && StartTile != RoadTile)
+		{
+			Data->Command = Sim->DragRoad(Map, StartTile.X, StartTile.Y, RoadTile.X, RoadTile.Y, State.bBendLate, State.RoadClass);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::RoadStop)
+		{
+			Data->Command = wb::cmd::build_road_stop(PlaceTile.X, PlaceTile.Y, State.RoadStopKind, PlaceDoor, -1);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::RoadDepot)
+		{
+			Data->Command = wb::cmd::build_road_depot(PlaceTile.X, PlaceTile.Y, PlaceDoor);
 			bHave = true;
 		}
 		else if (bTrackTool && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
@@ -946,12 +1039,18 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	case EWbBuildTool::Land: State.Hint = !State.bOk ? TEXT("The land cannot be moved here") : State.LandDelta > 0 ? TEXT("Click to raise the land, or draw over it") : TEXT("Click to lower the land, or draw over it"); break;
 	case EWbBuildTool::Signal: State.Hint = !State.bHasPlan ? TEXT("Point at track: a signal stands at the nearer end of the piece")
 		: !State.bOk ? TEXT("No signal can stand here") : (Plan.IsValid() && Plan->bRemove) ? TEXT("Click to take the signal away") : State.bDragging && Key.X >= 1000000 ? TEXT("Release to set the signals") : TEXT("Click to set the signal, or drag along the track for a row"); break;
+	// Engine A (night 3)
+	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : TEXT("The road cannot be built like this")) : TEXT("Drag to where the road should go"))
+		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;
+	case EWbBuildTool::RoadStop: State.Hint = State.bOk ? TEXT("Click to build the stop") : wb::part_is_drive_through(State.RoadStopKind) ? TEXT("A stop stands on a straight road") : TEXT("A bay opens onto a road beside it"); break;
+	case EWbBuildTool::RoadDepot: State.Hint = State.bOk ? TEXT("Click to build the road depot") : TEXT("A road depot opens onto a road beside it"); break;
 	default: State.Hint.Reset(); break;
 	}
 
 	// Handing it in: release ends a drag, a click builds a depot (and a platform that was not dragged).
 	const bool bLandPaint = State.Tool == EWbBuildTool::Land && bDown && State.bPointerOnLand && Key != LastPainted && (bPressed || State.bDragging);
-	const bool bSubmit = bLandPaint || (State.Tool == EWbBuildTool::Depot && bPressed) || (State.Tool != EWbBuildTool::Depot && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging);
+	const bool bClickTool = State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot;
+	const bool bSubmit = bLandPaint || (bClickTool && bPressed) || (!bClickTool && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging);
 	if (bReleased) { State.bDragging = false; }
 	if (bSubmit)
 	{
@@ -960,7 +1059,8 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			// Engine A: track laid, taken up or converted goes down (or comes up) along its route first, piece by piece
 			// with a thump each, then the plan is handed in (build.lay 0: at once).
 			const bool bLay = (State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade
-				|| State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot) && FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
+				|| State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::Road
+				|| State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot) && FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
 			if (bLay) { StartLaying(Plan); }
 			else { Sim->Submit(Plan->Command); }
 			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
@@ -1012,7 +1112,8 @@ void AWbBuild::StartLaying(const TSharedPtr<FPlanData>& Laying)
 	{
 		const wb::PlanItem& It = P.items[size_t(I)];
 		if (It.action == wb::PlanAction::Keep) { continue; }
-		if (It.what != wb::PlanWhat::Track && It.what != wb::PlanWhat::Rail && It.what != wb::PlanWhat::Platform && It.what != wb::PlanWhat::Depot) { continue; }
+		if (It.what != wb::PlanWhat::Track && It.what != wb::PlanWhat::Rail && It.what != wb::PlanWhat::Platform && It.what != wb::PlanWhat::Depot
+			&& It.what != wb::PlanWhat::Road && It.what != wb::PlanWhat::RoadStop) { continue; }
 		LayRank.Add(I, Places.Num());
 		const double CX = It.x * 8.0 + 4.0, CY = It.y * 8.0 + 4.0;
 		const double Z = It.layer == wb::kLayerSurface && Terrain ? Terrain->HeightAt(CX, CY) : double(It.level);
@@ -1082,7 +1183,8 @@ bool AWbBuild::SupportsTool(const FString& Id) const
 {
 	// The railway's tools, and the shared ones. Road, water and air join this list as their world side lands
 	// (each needs its core's commands on main first).
-	static const TCHAR* Known[] = { TEXT("track"), TEXT("station"), TEXT("depot"), TEXT("signals"), TEXT("upgrade"), TEXT("guideway"), TEXT("land"), TEXT("remove") };
+	static const TCHAR* Known[] = { TEXT("track"), TEXT("station"), TEXT("depot"), TEXT("signals"), TEXT("upgrade"), TEXT("guideway"), TEXT("land"), TEXT("remove"),
+		TEXT("road"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot") };
 	for (const TCHAR* K : Known) { if (Id == K) { return true; } }
 	return false;
 }
@@ -1189,6 +1291,24 @@ void AWbBuild::BuildGhost()
 		else if (PlannedTo.X != MIN_int32)
 		{
 			Ring(PlannedTo, S * (State.bSnapped ? 1.25 : 1.0), State.bSnapped ? ColSnap : ColMarker);
+		}
+	}
+	// Engine A (night 3): the road drag's handles, on tile middles: where it starts, where it would end (warm when drawn to a street).
+	if ((State.Tool == EWbBuildTool::Road || State.Tool == EWbBuildTool::RoadStop) && (State.bPointerOnLand || State.bDragging) && !State.bLaying && PlannedTo.X != MIN_int32)
+	{
+		const double Px = MetresPerPixel();
+		const double W = FMath::Max(0.22, Px * 2.5), S = FMath::Max(1.8, Px * 14.0);
+		const auto TileRing = [&](const FIntPoint& T, double Size, const FLinearColor& C)
+		{
+			const FVector2D P0(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0);
+			const double Z = GroundAt(P0.X, P0.Y) + 0.35;
+			const FVector2D K[4] = { FVector2D(Size, 0.0), FVector2D(0.0, Size), FVector2D(-Size, 0.0), FVector2D(0.0, -Size) };
+			for (int32 i = 0; i < 4; ++i) { Box(FVector(P0.X + K[i].X, P0.Y + K[i].Y, Z), FVector(P0.X + K[(i + 1) & 3].X, P0.Y + K[(i + 1) & 3].Y, Z), W, 0.14, C); }
+		};
+		if (State.Tool == EWbBuildTool::Road)
+		{
+			if (State.bDragging) { TileRing(StartTile, S, ColMarker); }
+			if (!State.bDragging || PlannedTo != StartTile) { TileRing(PlannedTo, S * (State.bSnapped ? 1.25 : 1.0), State.bSnapped ? ColSnap : ColMarker); }
 		}
 	}
 	// Engine A: while a plan is laid, each piece's rank on the route (TileRank for the arcs), and how far the front is.
@@ -1300,19 +1420,21 @@ void AWbBuild::BuildGhost()
 	}
 	// Engine A: the station's catchment while a platform is in hand: the core's reach (balance::kReachTiles, counted from
 	// every platform tile, the larger of the two distances) as a soft line on the ground round the platform.
-	if (State.Tool == EWbBuildTool::Platform && FWbTune::Get().F(TEXT("build.catchment"), 1.0f) > 0.5f)
+	if ((State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::RoadStop) && FWbTune::Get().F(TEXT("build.catchment"), 1.0f) > 0.5f && !State.bLaying)
 	{
 		int32 MinX = MAX_int32, MinY = MAX_int32, MaxX = MIN_int32, MaxY = MIN_int32;
 		bool bBad = false;
+		int32 ReachTiles = wb::balance::kReachTiles;   // a platform's; a road stop's is its part's (night 3)
 		for (const wb::PlanItem& It : P.items)
 		{
-			if (It.what != wb::PlanWhat::Platform) { continue; }
+			if (It.what == wb::PlanWhat::RoadStop && It.piece != 0) { ReachTiles = wb::part_reach_tiles(It.piece); }
+			else if (It.what != wb::PlanWhat::Platform) { continue; }
 			MinX = FMath::Min(MinX, It.x); MaxX = FMath::Max(MaxX, It.x); MinY = FMath::Min(MinY, It.y); MaxY = FMath::Max(MaxY, It.y);
 			bBad |= It.bad;
 		}
 		if (MinX <= MaxX)
 		{
-			const int32 Reach = wb::balance::kReachTiles;
+			const int32 Reach = ReachTiles;
 			const double X0 = (MinX - Reach) * 8.0, X1 = (MaxX + Reach + 1) * 8.0, Y0 = (MinY - Reach) * 8.0, Y1 = (MaxY + Reach + 1) * 8.0;
 			const double Wd = FMath::Max(0.35, MetresPerPixel() * 2.5);
 			const FLinearColor Col = bBad ? Faded(ColBad, 0.45f) : FLinearColor(0.55f, 0.86f, 1.0f, 0.55f);
@@ -1341,6 +1463,91 @@ void AWbBuild::BuildGhost()
 		const int32* LayRankOf = bLayingNow ? LayRank.Find(ItemIndex) : nullptr;
 		const double Laid = LayRankOf ? LaidOf(*LayRankOf) : -1.0;
 		FLinearColor Line = Item.bad ? ColBad : bRemove ? ColRemove : bKeep ? ColKeep : Item.layer == wb::kLayerTunnel ? ColTunnel : State.bOk ? ColBuild : ColWarn;
+		if (Item.what == wb::PlanWhat::Road)
+		{
+			// Engine A (night 3): a road tile: each arm it gains as its two kerbs and a dashed middle line from the tile's middle
+			// to its edge; the arms already there faint, so a junction shows its whole shape, with a ring where three or more
+			// meet. Laid: the asphalt goes down behind a short head. Taken up: the arms fade.
+			const FVector2D C(X0 + 4.0, Y0 + 4.0);
+			const double Z = GroundAt(C.X, C.Y) + 0.2;
+			const uint8 Had = Map.has_tile(Item.x, Item.y) ? wb::road_edges(Map.tile(Item.x, Item.y).road) : 0;
+			const uint8 Arms = bKeep ? 0 : uint8(Item.piece & 15);
+			const double HalfW = State.RoadClass >= wb::kRoadMain ? 3.4 : 2.7;
+			const double EW = FMath::Max(0.09, RailW * 0.8);
+			static const FVector2D Dir4[4] = { FVector2D(0, -1), FVector2D(1, 0), FVector2D(0, 1), FVector2D(-1, 0) };
+			const FLinearColor Asphalt(0.17f, 0.17f, 0.18f, 0.95f);
+			for (int32 E = 0; E < 4; ++E)
+			{
+				const bool bNew = (Arms & (1 << E)) != 0, bOld = (Had & (1 << E)) != 0;
+				if (!bNew && !bOld) { continue; }
+				const FVector2D D = Dir4[E], L(-D.Y, D.X);
+				const FVector2D P0 = C, P1 = C + D * 4.0;
+				if (bNew && Laid > 0.0 && !bRemove)
+				{
+					const double W = HalfW * 2.0 * (0.4 + 0.6 * FMath::Clamp(Laid * 1.5, 0.0, 1.0));
+					Box(FVector(P0.X, P0.Y, Z), FVector(P1.X, P1.Y, Z), W, 0.08, Asphalt);
+					if (Laid < 1.0) { const FVector2D H = FMath::Lerp(P0, P1, Laid); Box(FVector(H.X - D.X * 0.6, H.Y - D.Y * 0.6, Z + 0.5), FVector(H.X + D.X * 0.6, H.Y + D.Y * 0.6, Z + 0.5), HalfW * 2.3, 0.7, Faded(ColHead, 0.9f)); }
+					continue;
+				}
+				if (bNew && Laid > 0.0 && bRemove) { if (Laid >= 1.0) { continue; } }
+				const FLinearColor Col = bNew ? (Laid > 0.0 ? Faded(Line, float(1.0 - Laid)) : Line) : Faded(ColKeep, 0.5f);
+				for (int32 S2 = -1; S2 <= 1; S2 += 2)
+				{
+					Box(FVector(P0.X + L.X * HalfW * S2, P0.Y + L.Y * HalfW * S2, Z), FVector(P1.X + L.X * HalfW * S2, P1.Y + L.Y * HalfW * S2, Z), EW, 0.05, bNew ? Col : Faded(Col, 0.4f));
+				}
+				if (bNew) { const FVector2D M0 = FMath::Lerp(P0, P1, 0.15), M1 = FMath::Lerp(P0, P1, 0.55); Box(FVector(M0.X, M0.Y, Z), FVector(M1.X, M1.Y, Z), EW * 0.9, 0.05, Faded(Col, 0.7f)); }
+			}
+			if (FMath::CountBits(uint32(Had | Arms)) >= 3 && Arms != 0 && Laid <= 0.0)
+			{
+				const double S3 = FMath::Max(1.6, MetresPerPixel() * 12.0);
+				const FVector2D K[4] = { FVector2D(S3, 0.0), FVector2D(0.0, S3), FVector2D(-S3, 0.0), FVector2D(0.0, -S3) };
+				for (int32 i = 0; i < 4; ++i) { Box(FVector(C.X + K[i].X, C.Y + K[i].Y, Z + 0.1), FVector(C.X + K[(i + 1) & 3].X, C.Y + K[(i + 1) & 3].Y, Z + 0.1), EW * 1.4, 0.06, ColSnap); }
+			}
+			continue;
+		}
+		if (Item.what == wb::PlanWhat::RoadStop)
+		{
+			// Engine A (night 3): a stop, a bay or a road depot (piece 0): its footprint outlined, a stop's two standing places
+			// along the kerbs, a bay's or a depot's door as an arrow out to the road. Built: it rises.
+			const uint8 Kind = Item.piece;
+			const int32 Rot = int32(Item.level) & 3;
+			const double Z = GroundAt(X0 + 4.0, Y0 + 4.0) + 0.25;
+			const FLinearColor Col = Item.bad ? ColBad : bRemove ? ColRemove : State.bOk ? FLinearColor(0.96f, 0.96f, 0.90f, 0.9f) : ColWarn;
+			const double EW = FMath::Max(0.09, RailW * 0.8);
+			if (Laid > 0.0 && !bRemove)
+			{
+				const double H = (Kind == 0 ? 5.0 : 3.0) * FMath::Clamp(Laid * 1.2, 0.05, 1.0);
+				Box(FVector(X0 + 0.8, Y0 + 4.0, Z + H * 0.5), FVector(X0 + 7.2, Y0 + 4.0, Z + H * 0.5), 6.4, H, Faded(ColPlatform, 0.55f + 0.4f * float(Laid)));
+				if (Laid < 1.0) { Box(FVector(X0 + 0.4, Y0 + 4.0, Z + 0.3), FVector(X0 + 7.6, Y0 + 4.0, Z + 0.3), 7.2, 0.5, Faded(ColHead, 0.8f * float(1.0 - Laid))); }
+				continue;
+			}
+			const FVector2D Q[4] = { FVector2D(X0 + 0.6, Y0 + 0.6), FVector2D(X0 + 7.4, Y0 + 0.6), FVector2D(X0 + 7.4, Y0 + 7.4), FVector2D(X0 + 0.6, Y0 + 7.4) };
+			for (int32 i = 0; i < 4; ++i) { Box(FVector(Q[i].X, Q[i].Y, Z), FVector(Q[(i + 1) & 3].X, Q[(i + 1) & 3].Y, Z), EW, 0.06, Faded(Col, 0.75f)); }
+			if (wb::part_is_drive_through(Kind))
+			{
+				// The road runs north-south or east-west through it; a place at each kerb.
+				const uint8 Ed = Map.has_tile(Item.x, Item.y) ? wb::road_edges(Map.tile(Item.x, Item.y).road) : 0;
+				const bool bNS = (Ed & 5) != 0;
+				for (int32 S2 = -1; S2 <= 1; S2 += 2)
+				{
+					const double Off = 2.0 * S2;
+					const FVector A2 = bNS ? FVector(X0 + 4.0 + Off, Y0 + 1.2, Z + 0.05) : FVector(X0 + 1.2, Y0 + 4.0 + Off, Z + 0.05);
+					const FVector B2 = bNS ? FVector(X0 + 4.0 + Off, Y0 + 6.8, Z + 0.05) : FVector(X0 + 6.8, Y0 + 4.0 + Off, Z + 0.05);
+					Box(A2, B2, 2.2, 0.06, Faded(Col, 0.35f));
+				}
+			}
+			else
+			{
+				static const FVector2D Out4[4] = { FVector2D(0, -1), FVector2D(1, 0), FVector2D(0, 1), FVector2D(-1, 0) };
+				const FVector2D Cc(X0 + 4.0, Y0 + 4.0), D = Out4[Rot], L(-D.Y, D.X);
+				const FVector2D Tip = Cc + D * 8.5;
+				const double Wd = FMath::Max(0.45, MetresPerPixel() * 3.0);
+				const FLinearColor Ac = Item.bad ? ColBad : ColSnap;
+				Box(FVector(Cc.X + D.X * 3.0, Cc.Y + D.Y * 3.0, Z + 0.2), FVector(Tip.X, Tip.Y, Z + 0.2), Wd, 0.12, Ac);
+				for (int32 S2 = -1; S2 <= 1; S2 += 2) { const FVector2D Arm = Tip - D * 2.4 + L * (2.4 * S2); Box(FVector(Arm.X, Arm.Y, Z + 0.2), FVector(Tip.X, Tip.Y, Z + 0.2), Wd, 0.12, Ac); }
+			}
+			continue;
+		}
 		if (Item.what == wb::PlanWhat::Rail && Map.has_tile(Item.x, Item.y))
 		{
 			// rail (the decades): a converted tile: its pieces in the kind's colour (wires blue-white with the contact

@@ -101,6 +101,10 @@ public:
 	wb::tool::Node NearestNode(int XMm, int YMm) const;
 	wb::Command DragTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
 	wb::Command DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const;
+	/** Engine A (night 3): the core's road drag from tile to tile, one corner at most (wb::tool::drag_road, docs/core/api.md 20.2). */
+	wb::Command DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls) const;
+	/** Engine A (night 3): the same route taken up (the company's own arms; wb::tool::drag_road_remove). */
+	wb::Command DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const;
 	/** rail (the decades): the track along a drag's route converted to a kind (wb::tool::rail_along, api.md 17.3). */
 	wb::Command RailAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, wb::u8 Kind) const;
 	// rail (chunks, the decades): the core's functions the game module calls (the core is compiled into this module and

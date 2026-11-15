@@ -63,7 +63,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
 UENUM()
-enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal, Land, Upgrade };
+enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal, Land, Upgrade, Road, RoadStop, RoadDepot };   // Engine A: the road tools (night 3)
 
 /** One problem of the plan in hand, in words, where it is. */
 struct FWbBuildProblem
@@ -108,6 +108,8 @@ struct FWbBuildState
 	bool bSnapped = false;       // the pointer's node was drawn to existing track (an end, a station's throat, a junction)
 	bool bLaying = false;        // a plan handed in is being laid along its route (the construction animation), then submitted
 	int32 DepotTurn = 0;         // depot: quarter turns the player gave it (R) on top of the edge nearest the pointer
+	int32 RoadClass = 2;         // road: wb::RoadClass the drag lays (2 a street, 3 a main road)
+	uint8 RoadStopKind = 1;      // road.stop / road.bay: wb::StationPartKind (1 bus stop, 2 lorry stop, 3 bus bay, 4 lorry bay)
 };
 
 /** Engine A: one piece of a plan being laid or lifted, for the sound (a thump per piece, in time with the picture). */
@@ -155,7 +157,7 @@ public:
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
 	bool WantsMouse() const { return State.Tool != EWbBuildTool::None; }
 	/** Engine A: true while R turns the thing in hand (a station or a depot) rather than tilting the camera. */
-	bool UsesRotateKey() const { return State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot; }
+	bool UsesRotateKey() const { return State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot; }
 	/**
 	 * Engine A: undo the company's last build (the core's undo): its pieces are lifted (or laid again) along their route
 	 * with the same animation and sound as building, then the undo is handed in. The interface's Ctrl+Z and its bar's Undo

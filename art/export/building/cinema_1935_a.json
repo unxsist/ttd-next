@@ -60,7 +60,7 @@
  ],
  "vertex_color": true,
  "textures": 25,
- "bytes": 48500524,
+ "bytes": 48500780,
  "problems": [],
  "notes": "The interwar landmark on 3 x 4 tiles: a cream faience front with a curved corner block and ribbon windows, a stepped fin tower of 22 m with three neon tubes up its edge, three tall windows between fluted piers, a stepped parapet, a canopy with rounded ends across the whole front with neon on its fascia and lights in its soffit, glazed bronze doors, poster cases (colour only); behind, the brick auditorium under a low hipped slate roof with exit doors and a steel fire escape. Neon and soffit lights are emit_neon / emit_window: the engine lights them at dusk only. Anchors: door, light_neon_fin, light_neon_canopy. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
@@ -70,9 +70,9 @@
   "uv_index": 1,
   "px_per_m": 9.7,
   "coverage": 0.495,
-  "area_m2": 5513.8,
+  "area_m2": 5510.5,
   "borrowed_faces": 12027,
-  "seconds": 8.2,
+  "seconds": 10.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -86,9 +86,9 @@
   },
   "mean": [
    0.31,
-   0.061,
-   0.173,
-   0.439
+   0.059,
+   0.174,
+   0.44
   ]
  },
  "footprint_m": [

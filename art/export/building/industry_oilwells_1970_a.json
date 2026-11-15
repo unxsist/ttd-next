@@ -1,0 +1,313 @@
+{
+ "id": "industry_oilwells_1970_a",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  4
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -15.516,
+   -15.45,
+   -0.2
+  ],
+  "max": [
+   15.45,
+   15.45,
+   8.5
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "industry_oilwells_1970_a_beam",
+   "kind": "rocker",
+   "at": [
+    -6.5,
+    9.2,
+    5.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amplitude_deg": 18.0,
+   "period_s": 5.66,
+   "phase_deg": 0.0
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_crank",
+   "kind": "rotor",
+   "at": [
+    -9.1,
+    9.2,
+    1.9
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "period_s": 5.66,
+   "phase_deg": 0.0,
+   "spin": 1,
+   "radius": 1.003
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_pitman",
+   "kind": "rocker_link",
+   "at": [
+    -9.903,
+    9.2,
+    1.9
+   ],
+   "to": [
+    -9.1,
+    9.2,
+    5.02
+   ]
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_beam",
+   "kind": "rocker",
+   "at": [
+    8.0,
+    10.2,
+    5.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amplitude_deg": 18.0,
+   "period_s": 6.08,
+   "phase_deg": 133.2
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_crank",
+   "kind": "rotor",
+   "at": [
+    5.4,
+    10.2,
+    1.9
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "period_s": 6.08,
+   "phase_deg": 133.2,
+   "spin": 1,
+   "radius": 1.003
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_pitman",
+   "kind": "rocker_link",
+   "at": [
+    4.597,
+    10.2,
+    1.9
+   ],
+   "to": [
+    5.4,
+    10.2,
+    5.02
+   ]
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_beam",
+   "kind": "rocker",
+   "at": [
+    -5.5,
+    -0.8,
+    5.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amplitude_deg": 18.0,
+   "period_s": 5.48,
+   "phase_deg": 266.4
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_crank",
+   "kind": "rotor",
+   "at": [
+    -8.1,
+    -0.8,
+    1.9
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "period_s": 5.48,
+   "phase_deg": 266.4,
+   "spin": 1,
+   "radius": 1.003
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_pitman",
+   "kind": "rocker_link",
+   "at": [
+    -8.903,
+    -0.8,
+    1.9
+   ],
+   "to": [
+    -8.1,
+    -0.8,
+    5.02
+   ]
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_beam",
+   "kind": "rocker",
+   "at": [
+    7.5,
+    -1.8,
+    5.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "amplitude_deg": 18.0,
+   "period_s": 5.42,
+   "phase_deg": 39.6
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_crank",
+   "kind": "rotor",
+   "at": [
+    4.9,
+    -1.8,
+    1.9
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "period_s": 5.42,
+   "phase_deg": 39.6,
+   "spin": 1,
+   "radius": 1.003
+  },
+  {
+   "mesh": "industry_oilwells_1970_a_pitman",
+   "kind": "rocker_link",
+   "at": [
+    4.097,
+    -1.8,
+    1.9
+   ],
+   "to": [
+    4.9,
+    -1.8,
+    5.02
+   ]
+  }
+ ],
+ "anchors": {
+  "chimney_a": [
+   4.5,
+   -8.8,
+   8.55
+  ],
+  "loading_a": [
+   9.4,
+   -12.7,
+   2.1
+  ],
+  "door_cabin": [
+   13.25,
+   -8.4,
+   0.0
+  ],
+  "door": [
+   10.0,
+   -15.8,
+   0.0
+  ]
+ },
+ "tris": 22618,
+ "materials": [
+  "m_paving_oilfield",
+  "glass_water_puddle",
+  "m_stone_concrete",
+  "m_iron",
+  "m_matte",
+  "m_iron_tank_silver",
+  "nosnow_interior",
+  "m_clad_profiled",
+  "glass_window",
+  "m_alu",
+  "m_paint",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 13,
+ "bytes": 23065560,
+ "problems": [],
+ "notes": "An onshore oil field of about 1970 on 4 x 4 tiles: four beam pumping units (pumpjacks) in dull field green on concrete pads, each with its skid, samson post, gearbox, electric motor and yellow belt guard, a yellow guard rail round the crank, and a wellhead with crude dripped round it; flowlines on concrete sleepers to a horizontal separator and a heater-treater with a stovepipe (chimney_a), two grey tanks in a concrete bund, a road tanker loading point by the gate (loading_a), a site cabin (door_cabin), a chain-link fence with barbed-wire arms, oil-stained gravel and earth. MOVING PARTS, three per pumpjack, all in the rest pose (beam level, cranks pointing to -X): industry_oilwells_1970_a_beam kind rocker (origin on the centre bearing's axis, rocks about axis by +-amplitude_deg with period_s and phase_deg; the horsehead, bridle and polished rod rigid on it); industry_oilwells_1970_a_crank kind rotor (origin on the gearbox shaft, one turn per period_s about axis, phase_deg as the beam; crank angle 0 = pins to -X = beam level; the pins are at the top when the beam's tail is up); industry_oilwells_1970_a_pitman kind rocker_link (origin at the crank pins' middle in the rest pose, 'to' the equaliser's pins on the beam's tail: keep it pointing there as both move). The crank radius equals the tail arm times sin(amplitude), so the three stay joined. Front (-Y) is the road side with the gate (anchor door). Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; oil puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
+ "wmask": {
+  "file": "industry_oilwells_1970_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 14.0,
+  "coverage": 0.451,
+  "area_m2": 2405.12,
+  "borrowed_faces": 8022,
+  "seconds": 14.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.243,
+   0.027,
+   0.091,
+   0.574
+  ]
+ },
+ "footprint_m": [
+  32.0,
+  32.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 8.5,
+ "industry": "oil_wells",
+ "era": "concrete_and_sodium",
+ "years": [
+  1955,
+  2040
+ ],
+ "cargo": {
+  "produces": [
+   "oil"
+  ]
+ },
+ "shared_part_meshes": [
+  "industry_oilwells_1970_a_beam",
+  "industry_oilwells_1970_a_crank",
+  "industry_oilwells_1970_a_pitman"
+ ]
+}

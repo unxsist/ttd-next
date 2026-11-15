@@ -1,0 +1,134 @@
+{
+ "id": "industry_ironmine_1970_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.45,
+   -11.5,
+   -0.454
+  ],
+  "max": [
+   11.45,
+   11.45,
+   11.4
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "loading_a": [
+   6.8,
+   -7.6,
+   4.0
+  ],
+  "door": [
+   0.0,
+   -11.8,
+   0.0
+  ],
+  "pile_iron_ore_0": [
+   -10.0,
+   -9.9,
+   0.105
+  ],
+  "pile_iron_ore_1": [
+   -7.6,
+   -9.9,
+   0.089
+  ],
+  "pile_iron_ore_2": [
+   -5.2,
+   -9.9,
+   0.089
+  ],
+  "pile_iron_ore_3": [
+   -10.0,
+   -6.5,
+   0.102
+  ],
+  "pile_iron_ore_4": [
+   -7.6,
+   -6.5,
+   0.097
+  ],
+  "pile_iron_ore_5": [
+   -5.2,
+   -6.5,
+   0.109
+  ]
+ },
+ "tris": 33760,
+ "materials": [
+  "m_stone_concrete",
+  "m_paving_steelyard",
+  "glass_water_puddle",
+  "m_ore_iron",
+  "m_paving_mud",
+  "m_iron",
+  "m_paint",
+  "m_alu",
+  "nosnow_interior",
+  "m_matte",
+  "glass_window",
+  "m_plate_riveted",
+  "m_timber_bare",
+  "m_clad_profiled",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 22,
+ "bytes": 42744656,
+ "problems": [],
+ "notes": "Opencast ore working of about 1970 on 3 x 3 tiles: the ore body rises behind the working floor in three benched faces of broken red ore and rock (3.4, 6.6 and 9.6 m), haul benches between, the unworked top under soil and grass, the sides falling away as spoil slopes (all above z = 0: nothing is dug below the terrain); an electric rope shovel at the foot of the bottom face swinging a full dipper over the crusher hopper, a loaded dump truck pulling away, a crusher hopper on the floor and a clad conveyor gallery up to a steel loading bunker on concrete legs over the loading road at the front right (an empty truck waits under it: loading_a), the stock ground by the road where the engine stacks ore (pile_ore_0..5), a site cabin, a fuel tank, red dust and ruts over the floor. Gate at the front middle (door). Front (-Y) is the gate and the road or siding side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
+ "wmask": {
+  "file": "industry_ironmine_1970_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 14.2,
+  "coverage": 0.562,
+  "area_m2": 2920.79,
+  "borrowed_faces": 9640,
+  "seconds": 7.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.28,
+   0.036,
+   0.111,
+   0.389
+  ]
+ },
+ "footprint_m": [
+  24.0,
+  24.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.6,
+ "suggested_age": 0.6,
+ "height_m": 11.4,
+ "industry": "iron_mine",
+ "era": "concrete_and_sodium",
+ "years": [
+  1955,
+  2100
+ ],
+ "cargo": {
+  "produces": [
+   "iron_ore"
+  ]
+ }
+}

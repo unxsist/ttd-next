@@ -1298,6 +1298,41 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 	float Y = Y0 + 8.0f;
 	const float L = X + 10.0f, Inner = Wd - 20.0f, Rr = L + Inner;
 	const FWbFont Head = FWbFont::W(600, 11.0f, 0.01f), Small = FWbFont::W(400, 12.0f);
+	if (S.Parts.Num() > 0)
+	{
+		// ---- night 3: what the station is made of, a chip each kind (platforms, stops, bays, quays, the airport) ----
+		D.Text(L, Y + 14.0f, TEXT("Made of"), Head, P->Text2);
+		Y += 22.0f;
+		struct FPartName { uint8 Kind; const TCHAR* Icon; const TCHAR* One; const TCHAR* Many; const TCHAR* Desc; };
+		static const FPartName Names[] = {
+			{ 0, TEXT("station"), TEXT("platform"), TEXT("platforms"), TEXT("Trains stop here. The houses within 12 tiles use the station.") },
+			{ 1, TEXT("bus_stop_b"), TEXT("bus stop"), TEXT("bus stops"), TEXT("Buses stop on the road here, for passengers and mail. Its reach is 8 tiles.") },
+			{ 2, TEXT("lorry_bay_b"), TEXT("lorry stop"), TEXT("lorry stops"), TEXT("Lorries stop on the road here for freight and mail. Its reach is 8 tiles.") },
+			{ 3, TEXT("bus_stop_b"), TEXT("bus bay"), TEXT("bus bays"), TEXT("Buses pull in off the road here. Its reach is 8 tiles.") },
+			{ 4, TEXT("lorry_bay_b"), TEXT("lorry bay"), TEXT("lorry bays"), TEXT("Lorries load off the road here. Its reach is 8 tiles.") },
+			{ 5, TEXT("dock"), TEXT("quay"), TEXT("quays"), TEXT("Ships load and unload here. Its reach is 8 tiles.") },
+			{ 6, TEXT("airport"), TEXT("airport"), TEXT("airports"), TEXT("Aircraft land, load and take off here.") } };
+		float Cx = L;
+		auto Chip = [&](const FPartName& Pn, int32 Count, int32 Idx)
+		{
+			const FString Text = FString::Printf(TEXT("%d %s"), Count, Count == 1 ? Pn.One : Pn.Many);
+			const float Cw = 8.0f + 16.0f + 6.0f + D.TextW(Text, Small) + 10.0f;
+			if (Cx + Cw > Rr) { Cx = L; Y += 28.0f; }
+			const FWbRect C(Cx, Y, Cw, 24.0f);
+			D.Fill(C, P->Raise, 12.0f);
+			D.Stroke(C, P->Line, 12.0f);
+			Ico(IconOr(Pn.Icon, TEXT("station")), C.X + 8.0f, C.Y + 4.0f, 16.0f, P->Text2);
+			RowText(D, C.X + 30.0f, C.Y, 24.0f, Text, Small, P->Text);
+			if (Hover(C)) { Tip(C, FWbTip{ Text, FString(), Pn.Desc, FString(), 1 }); }
+			Mark(FString::Printf(TEXT("part:%d"), Idx), C);
+			Cx += Cw + 6.0f;
+		};
+		if (S.Platforms > 0) { Chip(Names[0], S.Platforms, 0); }
+		for (const TPair<uint8, int32>& Pt : S.Parts) { if (Pt.Key < UE_ARRAY_COUNT(Names)) { Chip(Names[Pt.Key], Pt.Value, Pt.Key); } }
+		Y += 24.0f + 10.0f;
+		HLine(X, Y, Wd, P->Line);
+		Y += 1.0f + 8.0f;
+	}
 	if (S.Cargo.Num() > 0)
 	{
 		// ---- what waits here, how the service is rated, what last month brought ----
@@ -1333,6 +1368,21 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 				RowTextRight(D, Rr, Y - 4.0f, 18.0f, FString::Printf(TEXT("last month: %d out, %d in%s"), C.LoadedLast, C.DeliveredLast, C.LostLast > 0 ? *FString::Printf(TEXT(", %d gave up"), C.LostLast) : TEXT("")), FWbFont::W(400, 11.0f), P->Text3);
 			}
 			Y += 16.0f + 3.0f;
+			// Night 3: where it is going and where it next gets off, the largest groups first; the sentence on hover.
+			for (int32 g = 0; g < C.Groups.Num(); ++g)
+			{
+				const FWbVmWaitGroup& Gv = C.Groups[g];
+				const FWbRect Gr(L + 24.0f, Y - 2.0f, Inner - 24.0f, 18.0f);
+				Ico(Gv.bStuck ? TEXT("warning") : IconOr(TEXT("next_hop"), TEXT("arrow_right")), L + 28.0f, Y, 14.0f, Gv.bStuck ? P->Warn : P->Text3);
+				const float GTx = L + 48.0f + RowText(D, L + 48.0f, Y - 2.0f, 18.0f, FString::Printf(TEXT("%s for %s"), *WbFmt::Int(Gv.Amount), Gv.To.IsEmpty() ? TEXT("anywhere") : *Gv.To), FWbFont::W(500, 11.0f), Gv.bStuck ? P->Warn : P->Text);
+				const FString Via = Gv.bStuck ? FString(TEXT("cannot get there")) : Gv.Next.IsEmpty() || Gv.Next == Gv.To ? FString() : TEXT("change at ") + Gv.Next;
+				if (!Via.IsEmpty()) { RowText(D, GTx + 8.0f, Y - 2.0f, 18.0f, Via, FWbFont::W(400, 11.0f), Gv.bStuck ? P->Warn : P->Text2); }
+				if (Hover(Gr) && !Gv.Why.IsEmpty()) { Tip(Gr, FWbTip{ Gv.bStuck ? TEXT("Why can't they get there?") : TEXT("Where they go"), FString(), Gv.Why, FString(), 1 }); }
+				Mark(FString::Printf(TEXT("group:%s:%d"), *C.Cargo, g), Gr);
+				Y += 18.0f;
+			}
+			if (C.TransferredLast > 0) { RowText(D, L + 28.0f, Y - 2.0f, 18.0f, FString::Printf(TEXT("%s changed trains here last month"), *WbFmt::Int(C.TransferredLast)), FWbFont::W(400, 11.0f), P->Text3); Y += 18.0f; }
+			if (C.Groups.Num() > 0 || C.TransferredLast > 0) { Y += 3.0f; }
 		}
 		Y += 6.0f;
 		HLine(X, Y, Wd, P->Line);
@@ -1426,6 +1476,37 @@ float FWbUi::BuildTown(FWbWindow& Win, float X, float Y0, float Wd)
 			Y += 2.0f;
 			RowText(D, L, Y, 20.0f, TEXT("No train has called here yet."), FWbFont::W(400, 12.0f), P->Text3);
 			Y += 20.0f;
+		}
+		{
+			// Where its people want to go (night 3, docs/core/api.md 19.3 TownStatus::destinations): the top places by how
+			// many would travel, and how many your lines carried; the dot is the demand overlay's colour for it.
+			if (Now - FlowsAt > 2.0) { RefreshDemandStandIn(); FlowsAt = Now; }
+			TArray<const FWbVmFlow*> Mine;
+			for (const FWbVmFlow& F : Flows) { if (F.From == T->Id) { Mine.Add(&F); } }
+			Mine.Sort([](const FWbVmFlow& A, const FWbVmFlow& B) { return A.Potential > B.Potential; });
+			if (Mine.Num() > 0)
+			{
+				Y += 8.0f;
+				HLine(X, Y, Wd, P->Line);
+				Y += 1.0f + 8.0f;
+				D.Text(L, Y + 14.0f, TEXT("Where people want to go"), Head, P->Text2);
+				RowTextRight(D, Rr, Y, 20.0f, TEXT("a month · carried"), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
+				Y += 22.0f;
+				for (int32 i = 0; i < Mine.Num() && i < 6; ++i)
+				{
+					const FWbVmFlow& F = *Mine[i];
+					const FWbRect R(X, Y, Wd, 26.0f);
+					bool bHover = false, bHeld = false;
+					if (Click(MakeId(Win.Id, 800 + i), R, &bHover, &bHeld)) { Open(TEXT("town"), F.To); }
+					if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); Tip(R, FWbTip{ F.FromName + TEXT(" to ") + F.ToName, FString(), F.Why + TEXT(" Click to open ") + F.ToName + TEXT("."), FString(), 1 }); }
+					const FWbCol Dot = F.State == 2 ? P->Warn : F.State == 1 ? P->Accent : P->Text3;
+					D.Fill(FWbRect(L + 4.0f, Y + 10.0f, 7.0f, 7.0f), Dot, 3.5f);
+					RowText(D, L + 20.0f, Y, 26.0f, F.ToName, FWbFont::W(500, 13.0f), P->Text);
+					const FString Fig = FString::Printf(TEXT("%s · %s"), *WbFmt::Int(F.Potential), F.State == 1 ? *WbFmt::Int(F.CarriedLast) : TEXT("none"));
+					RowTextRight(D, Rr, Y, 26.0f, Fig, FWbFont::W(400, 12.0f), F.State == 1 ? P->Text : P->Text2);
+					Y += 26.0f;
+				}
+			}
 		}
 		if (T->Stations.Num() > 0)
 		{

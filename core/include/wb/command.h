@@ -85,6 +85,14 @@ enum class CmdType : u8 {
     PlanReserve = 49,    // a0 town, a1 x0, a2 y0, a3 x1, a4 y1, a5 ReserveKind. (Map making.)
     SetRail = 50,        // ext: 3 numbers per tile: x, y, layer | kind << 4. Upgrades (or takes back) the track of a
                          // tile in place: wires, relaying for high speed, a guideway. See RailItem.
+    // Aircraft and airports (docs/core/api.md 21): 140..159.
+    BuildAirport = 140,  // a0 x, a1 y (south-west tile of the footprint), a2 rotation 0..3, a3 layout (index into
+                         // Content::airports), a4 station: -1 join one within reach, -2 a new one, or its id
+    RemoveAirport = 141, // a0 station
+    BuyAircraft = 142,   // a0 line, a1 station (whose hangar it is bought into). Result id = aircraft.
+    SellAircraft = 143,  // a0 aircraft: in a hangar or at a stand. Result cost = minus what it fetches.
+    AircraftToHangar = 144, // a0 aircraft: it stops at its next stand and stays there
+    AircraftSetLine = 145,  // a0 aircraft, a1 line: it serves that line (from where it is)
     // Night 3, roads and stations (core 1, numbers 60-79; docs/core/api.md 20.2). Factories in wb/road.h.
     BuildRoad = 60,      // a0 class, a1 surface (-1 the era's); ext: x, y, arms (S 1 E 2 N 4 W 8) per tile
     RemoveRoad = 61,     // ext: x, y, arms per tile: the company's own arms taken away
@@ -228,6 +236,13 @@ enum class Err : u16 {
     ShipInTheWay,      // a ship is on this tile
     NotAShipyard,      // ships are bought at a shipyard
     NotImplemented,
+    // Aircraft and airports (docs/core/api.md 21)
+    AirportTooSteep,   // n1 = metres the land would have to move (12 at most)
+    TownRefusesNoise,  // n1 = the town (id), n2 = how many of its houses lie under the noise footprint
+    RunwayTooShort,    // n1 = the station (id) whose runway is too short, n2 = the tiles the aircraft needs
+    AirportsTooClose,  // an air line's stops must be 2 km apart
+    AircraftUsingIt,   // an aircraft is on the airport or bound for it
+    NotAnAirport,      // the station has no airport
     Count
 };
 
@@ -359,6 +374,13 @@ inline Command place_signal(i32 x, i32 y, int layer, int piece, int directions) 
     return set_signals({it});
 }
 inline Command remove_signal(i32 x, i32 y, int layer, int piece) { return place_signal(x, y, layer, piece, 0); }
+// Aircraft and airports (docs/core/api.md 21). station: -1 joins one within reach, -2 a new one, or its id.
+inline Command build_airport(i32 x, i32 y, i32 rot, i32 layout, i32 station = -1) { return make(CmdType::BuildAirport, x, y, rot, layout, station); }
+inline Command remove_airport(u32 station) { return make(CmdType::RemoveAirport, static_cast<i32>(station)); }
+inline Command buy_aircraft(u32 line, u32 station) { return make(CmdType::BuyAircraft, static_cast<i32>(line), static_cast<i32>(station)); }
+inline Command sell_aircraft(u32 aircraft) { return make(CmdType::SellAircraft, static_cast<i32>(aircraft)); }
+inline Command aircraft_to_hangar(u32 aircraft) { return make(CmdType::AircraftToHangar, static_cast<i32>(aircraft)); }
+inline Command aircraft_set_line(u32 aircraft, u32 line) { return make(CmdType::AircraftSetLine, static_cast<i32>(aircraft), static_cast<i32>(line)); }
 
 } // namespace cmd
 

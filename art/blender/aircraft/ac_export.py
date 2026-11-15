@@ -281,6 +281,16 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
     for o, _, e in parts.values():
         if o and e.get("kind") == "rotor_disc":
             o.hide_render = True
+    if not a.get("nowx"):          # the shared weathering layer as the game draws it, with the exported mask
+        from weather import preview
+        from ttd import wb as _wb
+        mask = os.path.join(_wb.export_dir(), CATEGORY, B.id + "_wmask.png")
+        try:
+            preview.apply(body, age=B.story.get("age", 0.5), damp=0.3, soot=0.4, seed=7, category="aircraft",
+                          mask=mask if os.path.exists(mask) and "wmask" in body.data.uv_layers else None, anchors=B.anchors)
+        except Exception as e:  # noqa: BLE001
+            print("preview failed:", e)
+        glass_opaque()
     ground = meadow_ground(600.0) if B.info.get("runway") == "grass" else review_ground(False)
     out = []
     samples = int(a.get("samples", 64))

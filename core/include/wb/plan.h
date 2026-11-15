@@ -82,6 +82,10 @@ struct Plan {
     // LayTrack: the big curves it adds (docs/core/api.md 8.1), for the ghost: draw each with
     // present::curve_line.
     std::vector<TrackCurve> curves;
+    // BuildAirport (docs/core/api.md 21.1): the noise footprint (tiles x0, y0, x1, y1 inclusive)
+    // and the houses inside it (map object ids), for the ghost.
+    i32 noise[4] = {0, 0, -1, -1};
+    std::vector<u32> noise_houses;
 
     bool ok() const { return problems.empty(); }
     Err first_error() const { return problems.empty() ? Err::Ok : problems[0].code; }

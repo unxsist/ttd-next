@@ -92,7 +92,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	else
 	{
-		if (bHud) { DrawWorld(); DrawToolProblems(); }
+		if (bHud) { DrawDemand(); DrawWorld(); DrawToolProblems(); DrawCursorChip(); }
 		DrawWindows();
 		if (bHud)
 		{
@@ -249,8 +249,41 @@ void FWbUi::DrawTopBar()
 
 // ------------------------------------------------------------------------------------------------ build bar, tool options
 
+void FWbUi::SetBuildMode(const FString& Mode)
+{
+	if (Mode == BuildMode) { return; }
+	BuildMode = Mode;
+	// A tool of another mode is put away; land and remove stay in hand.
+	for (const FWbVmTool& T : Model.Tools) { if (T.Id == Tool && T.Mode != TEXT("shared") && T.Mode != Mode) { SetTool(FString()); } }
+}
+
+TArray<int32> FWbUi::ModeTools(const FString& Mode) const
+{
+	TArray<int32> Out;
+	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (Model.Tools[i].Mode == Mode) { Out.Add(i); } }
+	return Out;
+}
+
+FString FWbUi::ToolKey(int32 ToolIndex) const
+{
+	if (!Model.Tools.IsValidIndex(ToolIndex)) { return FString(); }
+	const FWbVmTool& T = Model.Tools[ToolIndex];
+	if (bDemo) { return T.Key; }
+	if (T.Id == TEXT("land")) { return KeyText(TEXT("tool.land")); }
+	if (T.Id == TEXT("remove")) { return KeyText(TEXT("tool.remove")); }
+	const int32 N = ModeTools(T.Mode).IndexOfByKey(ToolIndex);
+	return N >= 0 && N < 8 ? KeyText(*FString::Printf(TEXT("tool.%d"), N + 1)) : FString();
+}
+
 void FWbUi::SetTool(const FString& Id, int32 Option)
 {
+	// A tool the world cannot use yet is not taken in hand: it says when it comes.
+	for (const FWbVmTool& T : Model.Tools)
+	{
+		if (T.Id != Id) { continue; }
+		if (!T.bReady) { ShowSnack(T.Icon, 0, T.Name + TEXT(": not in this build yet"), T.Later, FString(), FString(), 3.0f); return; }
+		if (T.Mode != TEXT("shared")) { BuildMode = T.Mode; }
+	}
 	const bool bChanged = Tool != Id || ToolOption != Option;
 	Tool = Id;
 	ToolOption = Option;
@@ -262,12 +295,19 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 void FWbUi::OpenPanel(const FString& Id)
 {
 	if (bDemo) { Toggle(Id == TEXT("vehicles") ? TEXT("catalogue") : Id); return; }
-	if (Id == TEXT("finances")) { Toggle(TEXT("books")); return; }      // the running game's books; "finances" is the prototype's sample window
+	if (Id == TEXT("finances")) { Toggle(TEXT("books")); return; }
+	if (Id == TEXT("demand")) { bDemand = !bDemand; FlowsAt = -100.0; return; }      // the running game's books; "finances" is the prototype's sample window
 	if (Id != TEXT("vehicles")) { Toggle(Id); return; }
-	// Buying happens in a depot: the one whose window is open, else the first there is.
+	// Buying happens in a depot of the mode in hand (night 3): the one whose window is open, else the first there is.
 	for (FWbWindow& Win : Windows) { if (Win.Kind == TEXT("depot") && !Win.bClosing) { Close(Win); return; } }
-	if (Model.Depots.Num() == 0) { ShowSnack(TEXT("depot"), 0, TEXT("Trains are bought in a depot: build one beside the track first"), FString(), FString(), TEXT("3"), 5.0f); return; }
-	Open(TEXT("depot"), Model.Depots[0].Id);
+	const uint8 Mode = BuildMode == TEXT("road") ? 1 : BuildMode == TEXT("water") ? 2 : BuildMode == TEXT("air") ? 3 : 0;
+	for (const FWbVmDepot& Dp : Model.Depots) { if (Dp.Mode == Mode) { Open(TEXT("depot"), Dp.Id); return; } }
+	static const TCHAR* const Where[4] = { TEXT("Trains are bought in a depot: build one beside the track first"), TEXT("Buses and lorries are bought in a road depot: build one beside a road first"),
+		TEXT("Ships are bought at a shipyard: build one on a shore first"), TEXT("Aircraft are bought at an airport: build one first") };
+	static const TCHAR* const DepotTool[4] = { TEXT("depot"), TEXT("road.depot"), TEXT("water.shipyard"), TEXT("air.airport") };
+	int32 ToolIdx = INDEX_NONE;
+	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (Model.Tools[i].Id == DepotTool[Mode]) { ToolIdx = i; } }
+	ShowSnack(TEXT("depot"), 0, Where[Mode], FString(), FString(), ToolKey(ToolIdx), 5.0f);
 }
 
 void FWbUi::SetSpeed(int32 Speed)
@@ -278,15 +318,29 @@ void FWbUi::SetSpeed(int32 Speed)
 
 void FWbUi::DrawBuildBar()
 {
+	// The build bar (night 3): [select] | the four modes | the mode's tools on 1, 2, 3 ... | land, remove, undo (every mode)
+	// | the windows. One mode's tools at a time keeps it short; the mode is one key (Y U I O) or one click away.
 	const bool bUndo = !bDemo;      // the showcase's bar is the prototype's
-	const int32 N = 1 + Model.Tools.Num() + Model.Panels.Num() + (bUndo ? 1 : 0);
-	const float Wd = 2.0f + 6.0f + 40.0f * N + 2.0f * (N - 1) + 2.0f * 9.0f;
-	const FWbRect R((W - Wd) * 0.5f, H - 8.0f - 48.0f, Wd, 48.0f);
+	static const TCHAR* const Modes[4] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
+	static const TCHAR* const ModeNames[4] = { TEXT("Rail"), TEXT("Road"), TEXT("Water"), TEXT("Air") };
+	static const TCHAR* const ModeIcons[4] = { TEXT("track"), TEXT("road"), TEXT("ship"), TEXT("aircraft") };
+	static const TCHAR* const ModeDesc[4] = { TEXT("Track, stations, depots and signals: trains for many people and heavy loads."),
+		TEXT("Roads, bus stops, lorry bays and road depots: buses and lorries go where track does not, and feed your stations."),
+		TEXT("Canals, locks, docks: ships carry bulk cheaply on rivers, canals and the sea."),
+		TEXT("Airports: planes for long distances on big maps.") };
+	const TArray<int32> Mine = bDemo ? TArray<int32>() : ModeTools(BuildMode);
+	TArray<int32> Shared;
+	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (bDemo || Model.Tools[i].Mode == TEXT("shared")) { Shared.Add(i); } }
+	const float ModeW = 50.0f;
+	const int32 NBtn = 1 + Mine.Num() + Shared.Num() + Model.Panels.Num() + (bUndo ? 1 : 0);
+	const int32 NSep = bDemo ? 2 : 4;
+	const float Wd = 8.0f + 42.0f * NBtn + (bDemo ? 0.0f : 4.0f * (ModeW + 2.0f)) + 9.0f * NSep;
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 8.0f - 48.0f, Wd, 48.0f);
 	BeginSurface(MakeId(TEXT("toolbar")), R);
 	Pane(R);
 	float X = R.X + 4.0f;
 	const float Y = R.Y + 4.0f;
-	auto ToolBtn = [&](uint32 Id, const FString& Icon, const FString& Key, bool bOn, const FWbTip& T)
+	auto ToolBtn = [&](uint32 Id, const FString& Icon, const FString& Key, bool bOn, const FWbTip& T, bool bDim = false)
 	{
 		const FWbRect B(X, Y, 40.0f, 40.0f);
 		bool bHover = false, bHeld = false;
@@ -296,25 +350,65 @@ void FWbUi::DrawBuildBar()
 		FWbRect Bd = B;
 		if (bHeld) { Bd.Y += 1.0f; }
 		D.Fill(Bd, bOn ? P->Select : bHeld ? P->Press : P->Hover.MulA(Hv), 4.0f);
-		Ico(Icon, Bd.X + 8.0f, Bd.Y + 8.0f, 24.0f, bOn ? P->AccentText : FWbCol::Mix(P->Text2, P->Text, Hv));
+		const float A = bDim ? 0.38f : 1.0f;
+		Ico(Icon, Bd.X + 8.0f, Bd.Y + 8.0f, 24.0f, (bOn ? P->AccentText : FWbCol::Mix(P->Text2, P->Text, Hv)).MulA(A));
 		const FWbFont F = FWbFont::Tight(9.0f);
-		D.Text(Bd.X + 37.0f, Bd.Y + 37.0f, Key, F, bOn ? P->AccentText : FWbCol::Mix(P->Text3, P->Text2, Hv), 1.0f);
+		D.Text(Bd.X + 37.0f, Bd.Y + 37.0f, Key, F, (bOn ? P->AccentText : FWbCol::Mix(P->Text3, P->Text2, Hv)).MulA(A), 1.0f);
 		if (bOn) { D.FillR(FWbRect(B.X + 8.0f, B.Y - 3.0f, 24.0f, 2.0f), P->Accent, FVector4f(0, 0, 1, 1)); }
 		X += 42.0f;
 		return bClicked;
 	};
 	auto Sep = [&]() { VLine(X + 3.0f, R.Y + 10.0f, 28.0f, P->Line); X += 7.0f + 2.0f; };
+	auto TipOf = [&](const FWbVmTool& T, const FString& Key)
+	{
+		FString Desc = T.Desc;
+		if (!T.bReady && !T.Later.IsEmpty()) { Desc += TEXT(" ") + T.Later; }
+		return FWbTip{ T.Name, Key, Desc, T.bReady && T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 };
+	};
+	auto ToolsOf = [&](const TArray<int32>& List)
+	{
+		for (int32 i : List)
+		{
+			const FWbVmTool& T = Model.Tools[i];
+			const FString Key = ToolKey(i);
+			Mark(TEXT("tool:") + T.Id, FWbRect(X, Y, 40.0f, 40.0f));
+			if (ToolBtn(MakeId(*(TEXT("tool.") + T.Id)), T.Icon, Key, Tool == T.Id, TipOf(T, Key), !T.bReady)) { SetTool(Tool == T.Id ? FString() : T.Id); }
+		}
+	};
 	if (ToolBtn(MakeId(TEXT("tool.select")), TEXT("select"), TEXT("Esc"), Tool.IsEmpty(), FWbTip{ TEXT("Select"), TEXT("Esc"), TEXT("Click things in the world to open them. Right-click puts any tool away."), FString(), 1 })) { SetTool(FString()); }
 	Sep();
-	for (int32 i = 0; i < Model.Tools.Num(); ++i)
+	if (!bDemo)
 	{
-		const FWbVmTool& T = Model.Tools[i];
-		// The key the player gave it (Settings, Controls), in the showcase the prototype's.
-		const FString Key = bDemo ? T.Key : KeyText(*FString::Printf(TEXT("tool.%d"), i + 1));
-		const FWbTip Tp{ T.Name, Key, T.Desc, T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 };
-		Mark(TEXT("tool:") + T.Id, FWbRect(X, Y, 40.0f, 40.0f));
-		if (ToolBtn(MakeId(*(TEXT("tool.") + T.Id)), T.Icon, Key, Tool == T.Id, Tp)) { SetTool(Tool == T.Id ? FString() : T.Id); }
+		// The modes: a tab each, its icon over its name; the one in use is lit and its tools follow.
+		for (int32 m = 0; m < 4; ++m)
+		{
+			const FWbRect B(X, Y, ModeW, 40.0f);
+			const uint32 Id = MakeId(MakeId(TEXT("mode")), uint32(m));
+			bool bHover = false, bHeld = false;
+			Mark(FString(TEXT("mode:")) + Modes[m], B);
+			bool bAny = false;
+			for (const FWbVmTool& T : Model.Tools) { bAny |= T.Mode == Modes[m] && T.bReady; }
+			const FString Key = KeyText(*(FString(TEXT("mode.")) + Modes[m]));
+			const bool bClicked = Click(Id, B, &bHover, &bHeld);
+			if (bHover) { Tip(B, FWbTip{ ModeNames[m], Key, FString(ModeDesc[m]) + (bAny ? FString() : FString(TEXT(" Arrives tonight."))), FString(), 1 }); }
+			const bool bOn = BuildMode == Modes[m];
+			const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
+			FWbRect Bd = B;
+			if (bHeld) { Bd.Y += 1.0f; }
+			D.Fill(Bd, bOn ? P->Hover : bHeld ? P->Press : P->Hover.MulA(Hv * 0.7f), 4.0f);
+			const FWbCol C = (bOn ? P->Text : FWbCol::Mix(P->Text3, P->Text2, Hv)).MulA(bAny || bOn ? 1.0f : 0.55f);
+			Ico(ModeIcons[m], Bd.X + (ModeW - 20.0f) * 0.5f, Bd.Y + 3.0f, 20.0f, C);
+			D.TextBox(Bd.X, Bd.Y + 23.0f, 14.0f, ModeNames[m], FWbFont::W(bOn ? 600 : 500, 10.5f), C, ModeW, 0.5f);
+			D.Text(Bd.R() - 3.0f, Bd.Y + 11.0f, Key, FWbFont::Tight(9.0f), P->Text3.MulA(Hv), 1.0f);
+			if (bOn) { D.FillR(FWbRect(B.X + 10.0f, B.B() + 1.0f, ModeW - 20.0f, 2.0f), P->Accent, FVector4f(1, 1, 0, 0)); }
+			X += ModeW + 2.0f;
+			if (bClicked) { SetBuildMode(Modes[m]); }
+		}
+		Sep();
+		ToolsOf(Mine);
+		Sep();
 	}
+	ToolsOf(Shared);
 	if (bUndo)
 	{
 		// Undo: the newest thing built, taken back with its money. Greyed when it cannot, and the tooltip says why.
@@ -333,18 +427,107 @@ void FWbUi::DrawBuildBar()
 		if (bClicked) { FWbUiAction A; A.Type = EWbAct::Undo; Act(A); }
 	}
 	Sep();
-	static const TCHAR* PanelKeys[] = { TEXT("win.trains"), TEXT("win.lines"), TEXT("win.books") };
+	static const TCHAR* PanelKeys[] = { TEXT("win.trains"), TEXT("win.lines"), TEXT("win.books"), TEXT("view.demand") };
 	for (int32 i = 0; i < Model.Panels.Num(); ++i)
 	{
 		const FWbVmTool& Pn = Model.Panels[i];
-		const FString Key = bDemo || i >= 3 ? Pn.Key : KeyText(PanelKeys[i]);
-		const FWbTip Tp{ Pn.Name, Key, Pn.Desc, FString(), 1 };
-		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Key, false, Tp))
+		const FString Key = bDemo || i >= 4 ? Pn.Key : KeyText(PanelKeys[i]);
+		FWbTip Tp{ Pn.Name, Key, Pn.Desc, FString(), 1 };
+		if (Pn.Id == TEXT("vehicles") && !bDemo)
+		{
+			// Buying follows the mode in hand: its depot, its vehicles.
+			if (BuildMode == TEXT("road")) { Tp.Title = TEXT("Buy buses and lorries"); Tp.Desc = TEXT("Choose a bus or a lorry in a road depot and buy it for a line."); }
+			else if (BuildMode == TEXT("water")) { Tp.Title = TEXT("Buy ships"); Tp.Desc = TEXT("Choose a ship at a shipyard and buy it for a line."); }
+			else if (BuildMode == TEXT("air")) { Tp.Title = TEXT("Buy aircraft"); Tp.Desc = TEXT("Choose an aircraft at an airport and buy it for a line."); }
+		}
+		Mark(TEXT("panel:") + Pn.Id, FWbRect(X, Y, 40.0f, 40.0f));
+		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Key, Pn.Id == TEXT("demand") && bDemand, Tp))
 		{
 			OpenPanel(Pn.Id);
 		}
 	}
 	EndSurface();
+	if (!bDemo) { DrawNextStep(R.Y); }
+}
+
+void FWbUi::NextStep(FString& OutText, FString& OutKey, FString& OutDo) const
+{
+	// The steps of a first railway, in the order a new player meets them; quiet once a train runs a line of two stops.
+	OutText.Reset(); OutKey.Reset(); OutDo.Reset();
+	if (!Model.bFromSimulation) { return; }
+	int32 Track = INDEX_NONE, Station = INDEX_NONE, Depot = INDEX_NONE;
+	for (int32 i = 0; i < Model.Tools.Num(); ++i)
+	{
+		if (Model.Tools[i].Id == TEXT("track")) { Track = i; }
+		if (Model.Tools[i].Id == TEXT("station")) { Station = i; }
+		if (Model.Tools[i].Id == TEXT("depot")) { Depot = i; }
+	}
+	bool bRuns = false;
+	for (const FWbVmLine& L : Model.Lines) { bRuns |= L.StopIds.Num() >= 2 && L.Vehicles > 0; }
+	if (bRuns) { return; }
+	if (Model.Stations.Num() == 0)
+	{
+		OutText = TEXT("Lay track from one town to the next, then a station at each end."); OutKey = ToolKey(Track); OutDo = TEXT("tool:track");
+	}
+	else if (Model.Stations.Num() == 1)
+	{
+		OutText = TEXT("A station at the other end of the track, beside the houses."); OutKey = ToolKey(Station); OutDo = TEXT("tool:station");
+	}
+	else if (Model.Depots.Num() == 0)
+	{
+		OutText = TEXT("A depot beside the track: trains are bought there."); OutKey = ToolKey(Depot); OutDo = TEXT("tool:depot");
+	}
+	else if (Model.Vehicles.Num() == 0)
+	{
+		OutText = TEXT("Buy a train in the depot."); OutKey = KeyText(TEXT("win.trains")); OutDo = TEXT("panel:vehicles");
+	}
+	else
+	{
+		OutText = TEXT("Give the train its stops: open its line and pick the two stations."); OutKey = KeyText(TEXT("win.lines")); OutDo = TEXT("panel:lines");
+	}
+}
+
+void FWbUi::DrawNextStep(float BarTop)
+{
+	// One calm line above the bar (and above the strip of the tool in hand): the next thing to do and its key. A click
+	// does it; the cross puts it away for this game.
+	FString Text, Key, Do;
+	NextStep(Text, Key, Do);
+	const uint32 AnimId = MakeId(TEXT("next.anim"));
+	const float Show = Anim(AnimId, !Text.IsEmpty() && !bHintDismissed && LineEdit.IsEmpty() ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
+	if (Show <= 0.01f || Text.IsEmpty()) { return; }
+	const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 12.0f);
+	const FString Lead = TEXT("Next");
+	const float KeyW = Key.IsEmpty() ? 0.0f : KeyChipWidth(Key) + 8.0f;
+	const float Wd = FMath::CeilToFloat(10.0f + 16.0f + 6.0f + D.TextW(Lead, F6) + 8.0f + D.TextW(Text, F4) + 8.0f + KeyW + 22.0f);
+	const float Top = BarTop - 8.0f - (Tool.IsEmpty() ? 0.0f : 38.0f + 6.0f) - 30.0f;
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Top, Wd, 30.0f);
+	if (Show < 1.0f) { D.PushXf(FVector2f(0.0f, 4.0f * (1.0f - Show)), 1.0f, FVector2f::ZeroVector, Show); }
+	const uint32 Id = MakeId(TEXT("next"));
+	BeginSurface(Id, R);
+	bool bHover = false, bHeld = false;
+	const FWbRect Close(R.R() - 22.0f, R.Y + 7.0f, 16.0f, 16.0f);
+	const bool bOnClose = Close.Contains(In.Mouse);
+	const bool bClicked = Click(Id, R, &bHover, &bHeld);
+	Pane(R);
+	if (bHover && !bOnClose) { D.Fill(R.Inset(1.0f), P->Hover, 6.0f); }
+	Mark(TEXT("next"), R);
+	float X = R.X + 10.0f;
+	Ico(IconOr(TEXT("hint"), TEXT("why")), X, R.Y + 7.0f, 16.0f, P->AccentText);
+	X += 22.0f;
+	X += D.TextBox(X, R.Y + 5.0f, 20.0f, Lead, F6, P->AccentText) + 8.0f;
+	X += D.TextBox(X, R.Y + 5.0f, 20.0f, Text, F4, P->Text) + 8.0f;
+	if (!Key.IsEmpty()) { KeyChip(X, R.Y + 7.0f, Key); }
+	Ico(TEXT("close"), Close.X + 2.0f, Close.Y + 2.0f, 12.0f, bOnClose ? P->Text : P->Text3);
+	if (bHover) { Tip(R, FWbTip{ TEXT("The next thing to do"), Key, TEXT("Click to start it. The cross hides these hints for this game."), FString(), 1 }); }
+	EndSurface();
+	if (Show < 1.0f) { D.PopXf(); }
+	if (bClicked)
+	{
+		if (bOnClose) { bHintDismissed = true; }
+		else if (Do.StartsWith(TEXT("tool:"))) { SetTool(Do.Mid(5)); }
+		else if (Do.StartsWith(TEXT("panel:"))) { OpenPanel(Do.Mid(6)); }
+	}
 }
 
 void FWbUi::DrawToolOptions()
@@ -395,6 +578,9 @@ void FWbUi::DrawToolOptions()
 		Runs.Add({ TEXT(" per ") + T->Unit, F4, P->Text2 });
 		if (!ToolHint.IsEmpty()) { Runs.Add({ TEXT("   ") + ToolHint, F4, P->Text2 }); }
 	}
+	// A station or a depot can be turned before it is placed (the world takes the key while such a tool is in hand).
+	static const TCHAR* const Turnable[] = { TEXT("station"), TEXT("depot"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"), TEXT("water.quay"), TEXT("water.shipyard"), TEXT("air.airport") };
+	for (const TCHAR* Tn : Turnable) { if (T->Id == Tn && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("opt.rotate")), F6, P->Text2 }); Runs.Add({ TEXT(" turns it"), F4, P->Text3 }); } }
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }
 	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);
@@ -926,10 +1112,17 @@ if (Key == EKeys::Escape) { return Back(); }
 		Act(A);
 		return true;
 	}
-	// Build tools: in bar order.
-	for (int32 i = 0; i < 8 && i < Model.Tools.Num(); ++i)
+	// The build bar's modes, then the tools of the mode in bar order, and land and remove in every mode.
+	static const TCHAR* const Modes[] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
+	for (const TCHAR* Mo : Modes) { if (KeyIs(Key, *(FString(TEXT("mode.")) + Mo))) { SetBuildMode(Mo); return true; } }
 	{
-		if (KeyIs(Key, *FString::Printf(TEXT("tool.%d"), i + 1))) { SetTool(Tool == Model.Tools[i].Id ? FString() : Model.Tools[i].Id); return true; }
+		const TArray<int32> Mine = ModeTools(BuildMode);
+		for (int32 n = 0; n < Mine.Num() && n < 8; ++n)
+		{
+			if (KeyIs(Key, *FString::Printf(TEXT("tool.%d"), n + 1))) { const FString& Id = Model.Tools[Mine[n]].Id; SetTool(Tool == Id ? FString() : Id); return true; }
+		}
+		if (KeyIs(Key, TEXT("tool.land"))) { SetTool(Tool == TEXT("land") ? FString() : FString(TEXT("land"))); return true; }
+		if (KeyIs(Key, TEXT("tool.remove"))) { SetTool(Tool == TEXT("remove") ? FString() : FString(TEXT("remove"))); return true; }
 	}
 	// The options of the active tool (Q W E R T by default) in strip order. With no tool these keys stay the camera's.
 	if (!Tool.IsEmpty())
@@ -945,6 +1138,7 @@ if (Key == EKeys::Escape) { return Back(); }
 		}
 	}
 	if (KeyIs(Key, TEXT("win.trains"))) { OpenPanel(TEXT("vehicles")); return true; }
+	if (KeyIs(Key, TEXT("view.demand")) && !bDemo) { OpenPanel(TEXT("demand")); return true; }
 	if (KeyIs(Key, TEXT("win.lines"))) { Toggle(TEXT("lines")); return true; }
 	// F and R tilt the camera (game/README.md): finances is B, "the books".
 	if (KeyIs(Key, TEXT("win.books"))) { OpenPanel(TEXT("finances")); return true; }

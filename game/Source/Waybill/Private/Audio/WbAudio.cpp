@@ -416,20 +416,20 @@ void AWbAudio::Tick(float DeltaTime)
 	if (!bReady || !Mixer) { return; }
 	const double Dt = bOffline ? 1.0 / double(OfflineFps) : double(DeltaTime);
 	Clock += Dt;
-	if (!bMapBuilt) { BuildMap(); }
-	BuildDecks();
+	if (!bMapBuilt) { WB_SCOPE(AudioMap); BuildMap(); }
+	{ WB_SCOPE(AudioDecks); BuildDecks(); }
 	if (Clock - TuneClock > 0.5) { TuneClock = Clock; ReadTune(); }
 
 	Mixer->Begin();
 	FVector Ear, Look;
 	double Height = 0.0;
-	Listen(Dt, Ear, Look, Height);
-	Trains(Ear, Dt);
-	Beds(Ear, Look, Height);
-	Life(Ear, Look, Height, Dt);
+	{ WB_SCOPE(AudioListen); Listen(Dt, Ear, Look, Height); }
+	{ WB_SCOPE(AudioTrains); Trains(Ear, Dt); }
+	{ WB_SCOPE(AudioBeds); Beds(Ear, Look, Height); }
+	{ WB_SCOPE(AudioLife); Life(Ear, Look, Height, Dt); }
 	Interface(Dt);
 	Building();
-	Mixer->Commit();
+	{ WB_SCOPE(AudioCommit); Mixer->Commit(); }
 
 	if (bOffline)
 	{

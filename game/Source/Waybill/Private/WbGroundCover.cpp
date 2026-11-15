@@ -137,6 +137,7 @@ void AWbGroundCover::Build(AWbTerrain* InTerrain)
 	const FWbMapData& M = Terrain->GetLand().GetMap();
 	const int32 NX = FMath::CeilToInt32(M.SizeX() / ChunkSize), NY = FMath::CeilToInt32(M.SizeY() / ChunkSize);
 	Chunks.SetNum(NX * NY);
+	ChunksX = NX;
 	for (int32 J = 0; J < NY; ++J)
 	{
 		for (int32 I = 0; I < NX; ++I) { Chunks[J * NX + I].Origin = FVector2D(I * ChunkSize, J * ChunkSize); }
@@ -400,6 +401,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 
 void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
 {
+	GrownSet.Add(int32(&Chunk - Chunks.GetData()));   // perf-cpu
 	Chunk.MinZ = Grown.MinZ;
 	Chunk.MaxZ = Grown.MaxZ;
 	Chunk.Instances = 0;
@@ -452,6 +454,7 @@ void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
 
 void AWbGroundCover::Release(FChunk& Chunk)
 {
+	GrownSet.Remove(int32(&Chunk - Chunks.GetData()));   // perf-cpu
 	// rail (the decades): a chunk far out of view lets its plants go (they grow again when the view comes back).
 	for (int32 P = 0; P < PlantCount; ++P)
 	{
@@ -564,7 +567,16 @@ void AWbGroundCover::Tick(float DeltaTime)
 		const double Range = FMath::Clamp(StreamPx / FMath::Max(PxPerM, 1e-7), double(FWbTune::Get().F(TEXT("cover.stream_min_m"), 150.0f)), double(FWbTune::Get().F(TEXT("cover.stream_max_m"), 1000.0f)));
 		const FVector2D Look(Cam.X, Cam.Y);
 		TArray<int32> Want;
-		for (int32 C = 0; C < Chunks.Num(); ++C)
+		// perf-cpu: only the chunks in the square the range reaches (and, below, the grown ones to let go), not the map's all
+		const double Reach = Range * 1.3 + ChunkSize;
+		const int32 NY = ChunksX > 0 ? Chunks.Num() / ChunksX : 0;
+		const int32 I0 = FMath::Clamp(FMath::FloorToInt32((Cam.X - Reach) / ChunkSize), 0, FMath::Max(ChunksX - 1, 0)), I1 = FMath::Clamp(FMath::FloorToInt32((Cam.X + Reach) / ChunkSize), 0, FMath::Max(ChunksX - 1, 0));
+		const int32 J0 = FMath::Clamp(FMath::FloorToInt32((Cam.Y - Reach) / ChunkSize), 0, FMath::Max(NY - 1, 0)), J1 = FMath::Clamp(FMath::FloorToInt32((Cam.Y + Reach) / ChunkSize), 0, FMath::Max(NY - 1, 0));
+		TArray<int32> Look;
+		for (int32 J = J0; J <= J1 && ChunksX > 0; ++J) { for (int32 I = I0; I <= I1; ++I) { Look.Add(J * ChunksX + I); } }
+		for (const int32 G : GrownSet) { if ((G % FMath::Max(ChunksX, 1)) < I0 || (G % FMath::Max(ChunksX, 1)) > I1 || G / FMath::Max(ChunksX, 1) < J0 || G / FMath::Max(ChunksX, 1) > J1) { Look.Add(G); } }
+		const TSet<int32> QueuedSet(Queued);
+		for (const int32 C : Look)
 		{
 			FChunk& Chunk = Chunks[C];
 			const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);
@@ -576,7 +588,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 			const double In = FWbGround::FadeM;
 			const bool bKnown = !G.bWindowed || (Chunk.Origin.X > G.Min + In && Chunk.Origin.Y > G.MinYM + In
 				&& Chunk.Origin.X + ChunkSize < G.Min + G.Size() - In && Chunk.Origin.Y + ChunkSize < G.MinYM + G.Size() - In);
-			if (!Chunk.bGrown && D < Range && bKnown && !Queued.Contains(C)) { Want.Add(C); }
+			if (!Chunk.bGrown && D < Range && bKnown && !QueuedSet.Contains(C)) { Want.Add(C); }
 			else if (Chunk.bGrown && D > Range * 1.3) { Release(Chunk); }
 		}
 		if (!bStreamStarted && Want.Num() > 0)
@@ -597,8 +609,9 @@ void AWbGroundCover::Tick(float DeltaTime)
 		}
 	}
 	// <<< rail
-	for (FChunk& Chunk : Chunks)
+	for (const int32 G : GrownSet)   // perf-cpu: the grown chunks only (an ungrown one has nothing to show or hide)
 	{
+		FChunk& Chunk = Chunks[G];
 		const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);
 		const double DY = FMath::Max3(Chunk.Origin.Y - Cam.Y, Cam.Y - (Chunk.Origin.Y + ChunkSize), 0.0);
 		const double DZ = FMath::Max3(Chunk.MinZ - Cam.Z, Cam.Z - Chunk.MaxZ, 0.0);

@@ -1,4 +1,5 @@
 #include "WbTerrain.h"
+#include "WbProfile.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
@@ -6,6 +7,7 @@
 #include "WbMeshBuild.h"
 #include "WbObjects.h"
 #include "WbTune.h"
+#include "WbWoods.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
@@ -408,6 +410,7 @@ void AWbTerrain::EndPlay(const EEndPlayReason::Type Reason)
 
 void AWbTerrain::WaitGround()
 {
+	while (GroundReaders.load() > 0) { FPlatformProcess::Sleep(0.0f); }   // the life's grid being built off the thread
 	if (Jobs.Num() > 0) { WaitChunkJobs(); }
 	if (!NextGround.IsValid()) { return; }
 	GroundTask.Wait();
@@ -434,7 +437,7 @@ void AWbTerrain::FollowGround()
 {
 	if (NextGround.IsValid())
 	{
-		if (GroundTask.IsReady()) { FinishGround(); }
+		if (GroundTask.IsReady() && GroundReaders.load() == 0) { FinishGround(); }
 		return;
 	}
 	if (!Ground.IsValid() || !Map.IsValid()) { return; }
@@ -486,7 +489,7 @@ void AWbTerrain::ApplyTune()
 		T.F(TEXT("ground.warp"), 1.0f), T.F(TEXT("ground.flowers"), 1.0f)));
 	// big maps and memory: the aerial look from far up (wb_ground.py, farF): strength, from (metres a pixel), over (metres a pixel).
 	TerrainMaterial->SetVectorParameterValue(TEXT("Tune6"), FLinearColor(T.F(TEXT("ground.far_soft"), 1.0f), T.F(TEXT("ground.far_from_mpp"), 0.5f),
-		T.F(TEXT("ground.far_over_mpp"), 2.0f), 0.0f));
+		T.F(TEXT("ground.far_over_mpp"), 2.0f), T.F(TEXT("ground.canopy_from_mpp"), 0.25f)));
 }
 
 void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight, FWbSimBridge* Bridge)
@@ -539,6 +542,12 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	{
 		Cover = GetWorld()->SpawnActor<AWbGroundCover>(AWbGroundCover::StaticClass(), FTransform::Identity);
 		Cover->Build(this);
+		// big maps and memory: the core's tile forest, grown as trees round the camera (WbWoods.h)
+		if (Map->ForestType.Num() == Map->W * Map->H && FWbTune::Get().F(TEXT("woods.on"), 1.0f) > 0.5f)
+		{
+			Woods = GetWorld()->SpawnActor<AWbWoods>(AWbWoods::StaticClass(), FTransform::Identity);
+			if (!Woods->Build(this)) { Woods->Destroy(); Woods = nullptr; }
+		}
 	}
 }
 
@@ -1157,7 +1166,8 @@ void AWbTerrain::RedoPlace(const FIntRect& R, const TArray<FWbTrackLine>& Lines)
 void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	FollowGround();
+	WB_SCOPE(Terrain);
+	{ WB_SCOPE(TerrainGround); FollowGround(); }
 	// big maps and memory: the chunks follow the camera, a few a frame (a bigger budget for the first seconds of a map).
 	if (RootLevel > 0 || Live.Num() > 0)
 	{
@@ -1169,6 +1179,7 @@ void AWbTerrain::Tick(float DeltaTime)
 		if (Moved > FMath::Max(4.0, 0.02 * FMath::Max(0.0, Eye.Z)) || FVector::DotProduct(Fwd, EyeFwd) < 0.9986 || FWbTune::Get().Revision != LodRevision)
 		{
 			LodRevision = FWbTune::Get().Revision;
+			WB_SCOPE(TerrainLod);
 			SelectLod(Eye);
 		}
 		FirstViewClock += DeltaTime;
@@ -1179,7 +1190,9 @@ void AWbTerrain::Tick(float DeltaTime)
 		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
 			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 12.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
 		const double S0 = FPlatformTime::Seconds();
-		const int32 Built = StreamChunks(Budget, 1);
+		int32 Built = 0;
+		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }
+		WB_COUNT(TerrainBuilt, Built);
 		if (Built > 0) { StreamBuilt += Built; StreamMs += (FPlatformTime::Seconds() - S0) * 1000.0; }
 		StreamLogClock += DeltaTime;
 		if (StreamLogClock >= 10.0)

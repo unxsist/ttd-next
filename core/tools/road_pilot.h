@@ -40,6 +40,8 @@ struct RoadPilot {
     std::vector<std::string> notes;
     int step = 0;           // the next project
     u32 next_month = 6;     // economy month it is tried
+    int max_steps = 6;      // projects in all (the performance gate's busy game opens more)
+    u32 step_gap = 9;       // months between them
     i64 reserve = 20000;    // money kept back
 
     // ---- helpers ----
@@ -440,7 +442,7 @@ struct RoadPilot {
             l.year_income += inc;
             l.year_running += run;
         }
-        if (month >= next_month && step < 6 && w.companies[0].money > reserve + 60000) {
+        if (month >= next_month && step < max_steps && w.companies[0].money > reserve + 60000) {
             const std::vector<u32> t = towns_by_size(w);
             bool okp = false;
             const char* what = "";
@@ -450,11 +452,14 @@ struct RoadPilot {
             case 2: okp = intertown_buses(w); what = "buses between towns"; break;
             case 3: okp = town_lorries(w) || lorries(w, 0); what = "lorries"; break;
             case 4: okp = t.size() > 1 && town_buses(w, t[1]); what = "town buses"; break;
-            default: okp = town_lorries(w) || lorries(w, 0); what = "lorries"; break;
+            default:
+                if (step >= 6 && step % 2 == 0 && t.size() > static_cast<std::size_t>(step / 2)) { okp = town_buses(w, t[static_cast<std::size_t>(step / 2)]); what = "town buses"; }
+                else { okp = town_lorries(w) || lorries(w, 0); what = "lorries"; }
+                break;
             }
             if (!quiet) std::printf("  road: %s %s%s\n", what, okp ? "opened: " : "not built", okp ? lines.back().name.c_str() : "");
             ++step;
-            next_month = month + 9;
+            next_month = month + step_gap;
         }
         // More vehicles where the first stop fills up; the era's model for new ones.
         for (RLine& l : lines) {

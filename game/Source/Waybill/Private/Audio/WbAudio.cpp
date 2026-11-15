@@ -1,5 +1,6 @@
 // The sound of the game (WbAudio.h): what the ear is told every frame.
 #include "WbAudio.h"
+#include "WbProfile.h"
 #include "WbAudioDsp.h"
 
 #include "WbBuild.h"
@@ -411,6 +412,7 @@ uint8 AWbAudio::DeckAt(const FVector& P) const
 void AWbAudio::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Audio);
 	if (!bReady || !Mixer) { return; }
 	const double Dt = bOffline ? 1.0 / double(OfflineFps) : double(DeltaTime);
 	Clock += Dt;

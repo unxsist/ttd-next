@@ -1,9 +1,12 @@
 #include "WbSimBridge.h"
+#include "WbProfile.h"
 #include "WbRailSim.h"
 #include "WbSimThread.h"
 #include "WbUiSimHost.h"
 
 #include "Misc/FileHelper.h"
+#include "Async/Async.h"
+#include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 
 THIRD_PARTY_INCLUDES_START
@@ -100,6 +103,7 @@ struct FWbSimBridge::FImpl
 	bool bSeenAny = false;
 	FWbSimThread Thread;
 	uint32 TickAtStart = 0;
+	TFuture<void> SaveTask;   // big maps and memory: an autosave being encoded and written off the game thread
 
 	/** Keeps the terrain in step with the map. Game thread. */
 	std::shared_ptr<const wb::Snapshot> Refresh()
@@ -133,6 +137,7 @@ FWbSimBridge::FWbSimBridge() : Impl(MakeUnique<FImpl>()) {}
 
 FWbSimBridge::~FWbSimBridge()
 {
+	if (Impl->SaveTask.IsValid()) { Impl->SaveTask.Wait(); }   // big maps and memory: a save still being written finishes
 	Stop();
 }
 
@@ -224,6 +229,35 @@ bool FWbSimBridge::Save(const FString& SaveFile, FString& OutError) const
 	return true;
 }
 
+bool FWbSimBridge::SaveInBackground(const FString& SaveFile, FString& OutError)
+{
+	// big maps and memory: the game is captured here (core: a fraction of a millisecond, the map's chunks shared), then encoded
+	// and written on a worker thread: a 32 km game's save is seconds of encoding the game thread no longer waits for
+	// (docs/core/api.md 21.5, "Saving without a stall"). Written to a temporary file and moved into place when whole.
+	if (!Impl->Sim) { OutError = TEXT("no simulation"); return false; }
+	if (Impl->SaveTask.IsValid() && !Impl->SaveTask.IsReady()) { OutError = TEXT("the last save is still being written"); return false; }
+	FString Path = SaveFile;
+	if (FPaths::GetPath(Path).IsEmpty()) { Path = SaveDir() / Path; }
+	if (FPaths::GetExtension(Path).IsEmpty()) { Path += TEXT(".wbsave"); }
+	std::shared_ptr<const wb::World> Captured = Impl->Sim->capture();
+	if (!Captured) { OutError = TEXT("the game could not be captured"); return false; }
+	const uint32 Tick = Impl->Sim->tick();
+	Impl->SaveTask = Async(EAsyncExecution::ThreadPool, [Captured, Path, Tick]()
+	{
+		const double T0 = FPlatformTime::Seconds();
+		std::vector<wb::u8> Bytes;
+		wb::encode_state(*Captured, Bytes);
+		const FString Temp = Path + TEXT(".writing");
+		if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), int32(Bytes.size())), *Temp) || !IFileManager::Get().Move(*Path, *Temp, true))
+		{
+			UE_LOG(LogWbSim, Warning, TEXT("LogWb: simulation: could not write %s"), *Path);
+			return;
+		}
+		UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation saved to %s off the game thread: %d bytes, tick %u, %.0f ms"), *Path, int32(Bytes.size()), Tick, (FPlatformTime::Seconds() - T0) * 1000.0);
+	});
+	return true;
+}
+
 TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 {
 	TSharedRef<FWbMapData> Out = MakeShared<FWbMapData>();
@@ -247,6 +281,14 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.Building.SetNumZeroed(M.W * M.H);   // rail (the decades)
 	M.Yard.SetNumZeroed(M.W * M.H);
 	M.Station.SetNumZeroed(M.W * M.H);
+	M.ForestType.SetNumZeroed(M.W * M.H);
+	M.ForestDensity.SetNumZeroed(M.W * M.H);
+	M.ForestAsset.Reset();
+	for (size_t K = 0; K < Content.objects.size() && K < 255; ++K)
+	{
+		const wb::ObjectType& Type = Content.objects[K];
+		M.ForestAsset.Add(FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str())));
+	}
 	for (int32 Y = 0; Y < M.H; ++Y)
 	{
 		for (int32 X = 0; X < M.W; ++X)
@@ -265,6 +307,8 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 			M.Building[I] = ((T.flags & wb::kTileBlocked) != 0 && T.track == 0 && T.station == 0 && T.depot == 0 && wb::road_class(T.road) == 0) ? 1 : 0;   // rail (the decades)
 			M.Yard[I] = YardOf(T);
 			M.Station[I] = T.station != 0 ? 1 : 0;
+			M.ForestType[I] = T.forest_type;
+			M.ForestDensity[I] = T.forest_density;
 		}
 	}
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
@@ -425,6 +469,7 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 			}
 			if (M.Yard.Num() == M.W * M.H) { M.Yard[I] = YardOf(T); }
 			if (M.Station.Num() == M.W * M.H) { M.Station[I] = T.station != 0 ? 1 : 0; }
+			if (M.ForestType.Num() == M.W * M.H) { M.ForestType[I] = T.forest_type; M.ForestDensity[I] = T.forest_density; }
 			if (bForm)
 			{
 				M.Formation[I] = T.formation;
@@ -445,8 +490,12 @@ void FWbSimBridge::DiffObjects(TArray<FWbMapObject>& OutAdded, TArray<FWbMapObje
 	const wb::Map& B = Impl->SeenMap->map;
 	const wb::Content& Content = *Impl->Content;
 	const wb::u32 N = FMath::Max(A.objects.slot_count(), B.objects.slot_count());
+	// big maps and memory: the pool is copy-on-write in chunks of slots; a chunk both maps share is skipped whole (a 32 km
+	// map has 560,000 objects, and this ran over all of them at every change of the map).
+	constexpr wb::u32 Shift = wb::CowPool<wb::MapObject>::kChunkShift;
 	for (wb::u32 I = 0; I < N; ++I)
 	{
+		if ((I & ((1u << Shift) - 1u)) == 0 && B.objects.chunk_unchanged(A.objects, I >> Shift)) { I += (1u << Shift) - 1u; continue; }
 		const bool bA = A.objects.alive_at(I), bB = B.objects.alive_at(I);
 		if (!bA && !bB) { continue; }
 		bool bSame = bA && bB && A.objects.id_at(I) == B.objects.id_at(I);
@@ -494,7 +543,7 @@ void FWbSimBridge::Start()
 	Impl->TickAtStart = Impl->Sim->tick();
 	SimSeconds = 0.0;
 	wb::Sim* Sim = Impl->Sim.Get();
-	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim](uint64) { Sim->step(1); });
+	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim](uint64) { WB_SCOPE(SimTick); Sim->step(1); });   // (the simulation thread: its own column in the profile)
 }
 
 void FWbSimBridge::Stop()

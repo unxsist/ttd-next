@@ -46,6 +46,7 @@ std::string g_save_path; // --save <file>: the game as it stands at the end (the
 bool g_demand_report = false; // --demand: print what the overlay, the town and station windows would show at the end
 int g_destinations = -1; // --destinations 1, --anywhere 0, else the map's rule (docs/core/api.md 19)
 bool g_roads = false; // --roads (on in the decades game): the road company too (road_pilot.h)
+int g_busy = 0; // --busy N (the performance gate's saves, tools/perf/saves): N more passenger lines, deep pockets, more trains, ships, aircraft and road lines
 int g_until = 0; // --until: the decades game, played on the Saga pace to 1 January of this year (0: the economy-year game)
 
 #define SAY(...)                                    \
@@ -932,6 +933,7 @@ struct Pilot {
     std::vector<LineRec> air_lines;
     i64 dec_air_income = 0;
     i32 air_retry_year = 0;
+    std::vector<u32> air_towns; // towns with an air line (the busy game opens several)
     std::vector<u32> ships_to_sell; // old ships sent to their yard, sold once they are in
     struct RoadFreight {
         u32 from = kNoId, to = kNoId; // industry ids
@@ -1818,6 +1820,8 @@ struct Pilot {
         for (u32 i = 0; i < w.towns.slot_count(); ++i)
             if (w.towns.alive_at(i)) towns.push_back(i);
         std::sort(towns.begin(), towns.end(), [&](u32 a, u32 b) { return w.towns.at(a).population > w.towns.at(b).population; });
+        if (g_busy > 0) // the busy game: each air line between towns no other serves
+            towns.erase(std::remove_if(towns.begin(), towns.end(), [&](u32 t) { return std::find(air_towns.begin(), air_towns.end(), t) != air_towns.end(); }), towns.end());
         if (towns.size() > 5) towns.resize(5);
         u32 ta = kNoId, tb = kNoId;
         i32 far = 0;
@@ -1878,6 +1882,8 @@ struct Pilot {
                        content->vehicles[static_cast<std::size_t>(plane)].id + ")";
             w.execute(cmd::set_name(2, line, rec.name.c_str()));
             air_lines.push_back(rec);
+            air_towns.push_back(ta);
+            air_towns.push_back(tb);
             SAY("  %s: air line %s opened, %d tiles, cost %lld\n", date().c_str(), rec.name.c_str(), far, static_cast<long long>(cost + bought));
             return true;
         }
@@ -1899,8 +1905,8 @@ struct Pilot {
                     l.paid_back_month = static_cast<i32>(w.economy_month() - l.opened_month);
             }
         // An air line between the biggest towns far apart, once aircraft are on sale (tried every 5 years).
-        if (g_until > 0 && air_lines.empty() && w.cal.year >= 1925 && w.cal.year >= air_retry_year && co.money >= 80000 + reserve && w.economy_month() % 12 == 8) {
-            if (!open_air_line()) air_retry_year = w.cal.year + 5;
+        if (g_until > 0 && air_lines.size() < (g_busy > 0 ? 3u : 1u) && w.cal.year >= 1925 && w.cal.year >= air_retry_year && co.money >= 80000 + reserve && (g_busy > 0 || w.economy_month() % 12 == 8)) {
+            if (!open_air_line()) air_retry_year = w.cal.year + (g_busy > 0 ? 1 : 5);
             else return;
         }
         // Ships renewed: one past its life replaced by the era's best for its water and sent to the yard,
@@ -1931,7 +1937,7 @@ struct Pilot {
             }
         }
         // A ship line once a year until there is one, where a maker and a taker share water.
-        if (g_until > 0 && ship_lines.empty() && w.cal.year >= 1910 && co.money >= 20000 + reserve && w.economy_month() % 12 == 5) {
+        if (g_until > 0 && ship_lines.size() < (g_busy > 0 ? 3u : 1u) && w.cal.year >= (g_busy > 0 ? 1895 : 1910) && co.money >= 20000 + reserve && w.economy_month() % 12 == (g_busy > 0 ? (5 + 4 * static_cast<u32>(ship_lines.size())) % 12 : 5u)) {
             water_pilot::ShipLine sl;
             if (water_pilot::open_ship_line(w, sl, 2, true)) {
                 LineRec rec;
@@ -2267,7 +2273,8 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
     w.companies[0].money = p.content->tiers[static_cast<std::size_t>(tier_index)].start_money;
     const i64 start = w.companies[0].money;
     p.reserve = start / 10;
-    p.max_trains = max_trains;
+    p.max_trains = g_busy > 0 ? 4 : max_trains;
+    if (g_busy > 0) w.companies[0].money = 200000000; // the busy game: money is no object, the network is the point
     p.min_balance = start;
     if (!place_industries(p)) SAY("  could not place all four industries\n");
 
@@ -2318,6 +2325,22 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         p.projects.push_back(flour);
     }
     if (pairs.size() > 2) p.projects.push_back(pax(pairs[2]));
+    if (g_busy > 0) { // the busy game: passenger lines between the bigger towns, 0.5 to 2.4 km apart, each town once
+        std::vector<u32> big = towns;
+        std::sort(big.begin(), big.end(), [&](u32 a, u32 b) { return w.towns.at(a).population != w.towns.at(b).population ? w.towns.at(a).population > w.towns.at(b).population : a < b; });
+        if (big.size() > 48) big.resize(48);
+        std::vector<u32> used;
+        const auto in = [](const std::vector<u32>& v, u32 t) { return std::find(v.begin(), v.end(), t) != v.end(); };
+        int added = 0;
+        for (const Pair& pr : pairs) {
+            if (added >= g_busy) break;
+            if (pr.d < 60 || pr.d > 300 || !in(big, pr.a) || !in(big, pr.b) || in(used, pr.a) || in(used, pr.b)) continue;
+            p.projects.push_back(pax(pr));
+            used.push_back(pr.a);
+            used.push_back(pr.b);
+            ++added;
+        }
+    }
     if (g_until > 0) { // the decades: the cargo web's chains too, where the map has their ends
         const auto town_for = [&](const Place& from, const char* cargo, Kind k) {
             std::vector<u32> near = towns; // the towns nearest the works first; the first that takes the cargo
@@ -2408,6 +2431,10 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         OUT("%5s %10s %10s %9s %9s %9s %9s %9s %9s %9s %9s %6s %6s %6s  %-44s %s\n", "year", "balance", "pax", "coal", "grain", "flour", "wood", "iron", "oil", "road", "ship+air", "r.pax", "r.frt", "trains", "towns (people, tallest class)", "bought; built");
     }
     road_pilot::RoadPilot roads; // buses and lorries (docs/core/api.md 20), with --roads or in the decades game
+    if (g_busy > 0) {
+        roads.max_steps = 18;
+        roads.step_gap = 2;
+    }
     for (u32 month = 0; g_until > 0 ? w.cal.year < g_until : month < months; ++month) {
         for (u32 k = 0; k < balance::kMonthTicks; ++k) {
             w.step();
@@ -2811,8 +2838,9 @@ int main(int argc, char** argv) {
         else if (a == "--demand") g_demand_report = true;
         else if (a == "--save" && i + 1 < argc) g_save_path = argv[++i];
         else if (a == "--anywhere") g_destinations = 0;
+        else if (a == "--busy" && i + 1 < argc) g_busy = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--save file] [--quiet] [--check]\n");
+            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--save file] [--busy n] [--quiet] [--check]\n");
             return 2;
         }
     }

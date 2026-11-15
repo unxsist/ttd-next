@@ -131,18 +131,60 @@ while zooming out). Since then the geometry and the mesh description are made on
 11 ms on a worker), levels have a quarter of hysteresis, and coarse chunks take the land's normals at 4 m. After a cut the
 budget goes up (`terrain.build_ms_burst`, 12 ms) until the view is whole.
 
+**The 32 km region** (core 5's `region --seed 3 --size 4096 --year 1935`: 4,096 tiles, 558,781 objects of which 548,391
+hedge lengths, 150 towns, 2.8 M forest tiles, the sea east), loaded as a save, Ultra, 1080p (15 November):
+working set 6,041 MB, commit 13,385 MB, the game's video memory 7,445 MB; the terrain's part of the load 13.9 s;
+55 to 69 fps with the game thread at 14 to 18 ms (the GPU 9 to 11 ms) and hitches up to about 1 s. The flat 4,096-tile
+world of the core's `Sim::new_world` (no objects): 4.3 GB / 5.7 GB, the size-bound parts alone.
+
+| | RAM (working set) | Video memory |
+|---|---|---|
+| v0.3, 4 km | 8.2 GB | 11.5 GB |
+| 4 km | 3.5 GB | 6.5 GB |
+| 8 km | 3.3 GB | 5.75 GB |
+| 16 km | 4.7 GB | 7.2 GB |
+| 32 km region | 6.0 GB | 7.4 GB |
+
+**Woods.** The region's woods are tile forest (`Tile::forest_type`, `forest_density`), not tree objects, and were not
+drawn at all: from above the region read as a green quilt. `AWbWoods` grows the type's own tree art for them in 128 m
+chunks within `woods.range_m` (2,500 m) of the camera, `woods.trees_per_tile` (1.4) at full density, and the ground
+material draws the forest floor as canopy from `ground.canopy_from_mpp` (0.25 m a pixel, about 1.8 km from the camera)
+outward. Seen on the region (`docs/review/big-maps/32km_woods_near.jpg`, `_mid`, `_far`, `32km_region.jpg`):
+a full wood near, the canopy reading as woods from 9 and 20 km up. Not good enough yet: at 3.2 km the grown trees
+still end in a chunk-shaped edge against the canopy (since fixed in code, not yet seen: chunks are grown again thinner
+as the camera moves away). Frame rate with the woods: 77 fps at 3.2 km, 78 from 20 km up.
+
+**Air from far up.** v0.4's region from altitude was grey haze (the sky's aerial perspective over 15 to 20 km of air).
+Past `atmo.aerial_ref_m` (3 km) from the subject the air now counts as if 3 km (never less than `atmo.aerial_min`, 0.12),
+and the game view's own haze thins with it; the classic view is unchanged. `docs/review/big-maps/32km_region_20km_up_before_after.jpg`.
+
+**Autosave.** On a 32 km map `save_state` was 7.9 s on the game thread every three game months. The bridge now takes
+core 5's `Sim::capture()` on the game thread and encodes and writes on a worker (`FWbSimBridge::SaveInBackground`, for
+autosaves; a player's save stays immediate). Compiled, not yet run.
+
 ## 4. Not done, and what is next
 
-- **32 km with real content.** Core 5's 4,096-tile generator was not ready tonight (the county generator stops at 1,024;
-  allowed 4,096 by hand it did not finish in 15 minutes on the small machine). Measured instead: the core's own 4,096-tile world
-  (flat, no objects) for the size-bound parts, and 8 and 16 km counties for what scales with the content.
-- **Objects by region.** Every map object is one instance, all loaded, all in ray tracing. From the 8 and 16 km counties:
-  about 2.7 KB of RAM and 2 KB of video memory per placed object (8 to 16 km: +474,000 objects, +1.3 GB RAM, +0.95 GB
-  video). A 32 km county at the 16 km county's density (~2.8 M placed) would come to roughly 11 GB of RAM and 11 GB of
-  video memory at Ultra: inside 16 GB of RAM, not inside a 12 GB card at High with room to spare, and not 8 GB at Medium.
-  So 32 km meets the target only with fewer objects (the generator's density) or with this next step. The answer is the terrain's: objects in region chunks round the camera, far
-  regions as merged impostors (one mesh a town block), small things (hedges, props) out of ray tracing.
+- **The 1 s hitches on the 32 km region** (Insights trace, `tools/mem/m_region_hitch.txt`, exported with
+  `tools/mem/hitches.sh`): ten frames of 981 to 1,048 ms in 130 s, every one inside `UWbUiSubsystem`'s tick (only ~37 ms
+  of each the minimap texture): the interface's `BuildPlaces`, which walks all 558,781 map objects and rebuilds places,
+  pick boxes, occluders and the minimap every 5 s while the land changes. For the interface (core 5's
+  `present::ObjectChunks` lets it redo only changed chunks). The subsystem's tick is also 4.4 ms a frame there. Other
+  engine-side costs found and fixed tonight: `FWbSimBridge::DiffObjects` walked all object slots at every map change
+  (now skips the pool's unchanged chunks), house smoke from every chimney on the map, far-off people stepped every
+  frame, the walking grid rebuilt on the game thread; Engine C's traffic fix (road busy-ness only when roads change)
+  is in. From wb_scale on the region: save_state 7.9 s and state_hash 1.4 s (core 5 is told: an autosave the game
+  thread waits on would stall).
+- **Objects by region.** Every map object is one instance, all loaded, all in ray tracing: about 2.7 KB of RAM and
+  2 KB of video memory each (8 to 16 km: +474,000 objects, +1.3 GB RAM, +0.95 GB video). Core 5's region has 559,000
+  (mostly hedges) and fits (above); a 32 km map at the 16 km county's density (~2.8 M) would come to roughly 11 GB of
+  RAM and video memory at Ultra. The answer is the terrain's: objects in region chunks round the camera (core 5 offers a
+  spatial `objects_in_chunk`), far regions as merged impostors, small things (hedges, props) out of ray tracing.
 - The walking grid's rebuild when the ground window moves is 50 to 65 ms on the game thread (once per ~800 m of panning).
+- **A levelled industry site** shows a neat two-step kerb at its footprint's edge (v0.4's refinery), like a model's
+  base board: the site is held on the tile plane and the land's flat shoulder (`land.flat_shoulder_m`, 6 m) cannot
+  bridge a step of a level or two. It should blend into the land with a soft bank (Earthworks' 1 in 1.5 for track is
+  the model): next for the terrain.
+- **Objects by region** (core 5's `present::ObjectChunks`) and far-town impostors (`present::town_footprints`).
 - Kind map past 8 km at 4 m: 660 MB of video memory at 32 km (two textures); a near window at 2 m and a far map at 8 m
   would halve it.
 

@@ -88,6 +88,9 @@ public:
 	int32 NumLiveChunks() const { return Live.Num(); }
 	/** Goes up each time the ground's fine fields move or are rebuilt (the life's walking grid follows them). */
 	uint32 GetGroundRevision() const { return GroundRevision; }
+	/** A worker thread is reading the ground and the land (the life's walking grid): neither is changed or swapped meanwhile. */
+	void PinGround() const { ++GroundReaders; }
+	void UnpinGround() const { --GroundReaders; }
 	int32 NumMissingChunks() const;
 
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
@@ -181,6 +184,7 @@ private:
 	TFuture<void> GroundTask;
 	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)
 	uint32 GroundRevision = 1;
+	mutable std::atomic<int32> GroundReaders { 0 };
 	FBox2D GroundWindowAt(const FVector2D& Focus) const;
 	FVector2D FocusNow() const;
 	void SetGroundParams();
@@ -204,6 +208,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkComponents;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
+	UPROPERTY() TObjectPtr<class AWbWoods> Woods;
 	TArray<FColor> KindPixels, ParcelPixels, GroundPixelsA, GroundPixelsB;
 	TArray<uint64> DirtyChunks;   // rail (building): chunks to rebuild, oldest first (quadtree keys; gone ones are skipped)
 	TArray<FIntRect> DirtyPlaces;   // rail (building): tile rectangles whose ground maps wait to be redone

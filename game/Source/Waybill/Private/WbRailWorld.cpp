@@ -1,4 +1,5 @@
 #include "WbRailWorld.h"
+#include "WbProfile.h"
 #include "WbAudioEvents.h"   // sound
 #include "Ui/WbUiEvents.h"   // ui (night 3)
 
@@ -832,6 +833,7 @@ void AWbRailWorld::RunScript()
 void AWbRailWorld::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(RailWorld);
 	if (!bBuilt || !Sim) { return; }
 	// >>> rail (the decades): where the memory goes. With the tune debug.memreport_at = <seconds>, the engine's full
 	// memory report (Saved/Profiling/MemReports) and the GPU's resources are written once, that long into the run.
@@ -880,13 +882,13 @@ void AWbRailWorld::Tick(float DeltaTime)
 	RunScript();
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	if (!Snap || !Snap->map) { return; }
-	if (Snap->map->track_revision != BuiltTrackRevision || FWbRailTrack::IsSwiftYear(Snap->year) != TrackKitSwift) { RebuildFromMap(*Snap); }   // rail (the decades): and when the guideway's kit changes with the year
+	if (Snap->map->track_revision != BuiltTrackRevision || FWbRailTrack::IsSwiftYear(Snap->year) != TrackKitSwift) { { WB_SCOPE(RebuildTrack); RebuildFromMap(*Snap); } }   // rail (the decades): and when the guideway's kit changes with the year
 	// One tick behind the simulation, so there are always two real states to blend between: the snapshot
 	// is the world after its tick, and alpha places a train between the tick before (0) and it (1).
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
-	Trains.Update(*Snap, Alpha, Dt);
-	if (bModes) { Modes.ReadSnapshot(*Snap, Alpha, bTraffic ? &Traffic : nullptr); }   // modes (engine C): before the traffic draws the fleet
+	{ WB_SCOPE(RailTrains); Trains.Update(*Snap, Alpha, Dt); }
+	{ WB_SCOPE(Modes); if (bModes) { Modes.ReadSnapshot(*Snap, Alpha, bTraffic ? &Traffic : nullptr); } }   // modes (engine C): before the traffic draws the fleet
 	// rail (chunks): the simulation's building sites (docs/core/api.md 17.5), drawn by the renewal.
 	if (Snap->map->content)
 	{
@@ -938,11 +940,11 @@ void AWbRailWorld::Tick(float DeltaTime)
 		}
 		Renewal.SetCoreSites(MoveTemp(Sites));
 	}
-	Renewal.Update(Bridge ? Bridge->GetSimSeconds() : SimSeconds, AWbTerrain::Get(this));   // rail (the decades)
+	{ WB_SCOPE(Renewal); Renewal.Update(Bridge ? Bridge->GetSimSeconds() : SimSeconds, AWbTerrain::Get(this)); }   // rail (the decades)
 	if (bTraffic)   // rail (the decades): the traffic, and the road kit of the decade (laid again when its surfaces or lamps change)
 	{
 		const AWbTerrain* Land = AWbTerrain::Get(this);
-		Traffic.Update(*Snap, Trains, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Land);
+		{ WB_SCOPE(Traffic); Traffic.Update(*Snap, Trains, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Land); }
 		const int32 Year = Traffic.GetStats().Year;
 		ApplyEraLook(Year);
 		const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1955 ? 2 : Year < 1990 ? 3 : Year < 2000 ? 4 : Year < 2030 ? 5 : 6;   // rail (the decades): cycle streets from 1990, shared streets and the 2040 lamp from 2030
@@ -957,7 +959,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 			if (bRoads)
 			{
 				const wb::Map& Rails = Snap->map->map;
-				Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
+				{ WB_SCOPE(RoadsChanged); Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }
 			}
 		}
 		if ((Band != RoadKitBand || bRoads) && Land)
@@ -965,8 +967,8 @@ void AWbRailWorld::Tick(float DeltaTime)
 			// rail (chunks): a street built or paved is laid where it changed; a new era's surfaces and lamps everywhere.
 			const bool bLocal = Band == RoadKitBand && bRoads && RoadsChanged.Num() > 0;
 			RoadKitBand = Band;
-			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")),
-				bLocal ? &RoadsChanged : nullptr);
+			{ WB_SCOPE(RoadKit); RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")),
+				bLocal ? &RoadsChanged : nullptr); }
 		}
 	}
 
@@ -979,7 +981,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 		WbUiEvents::Push(uint8(E.type), E.a, E.b, E.c, E.d, E.value);   // ui (night 3): money rising at the station
 	}
 	Lineside.SetClearSignals(Snap->clear_signals);
-	Lineside.Update(Trains, Dt);
+	{ WB_SCOPE(Lineside); Lineside.Update(Trains, Dt); }
 	Weir.Update(this, SimSeconds + WarpTicks / 30.0);   // the game's clock: the water stops when the game is paused
 	if (!MapObjects.IsValid()) { MapObjects = AWbObjects::Get(this); }
 	if (AWbObjects* Objects = MapObjects.Get())
@@ -1018,11 +1020,11 @@ void AWbRailWorld::Tick(float DeltaTime)
 	const AWbSky* Sky = AWbSky::Get(this);
 	// While a capture waits for its first frame the train stands still, but its steam keeps drifting:
 	// the recording must not open on an engine with no breath.
-	Steam.Update(Trains, bHoldForCapture ? double(DeltaTime) : Dt, CamPos, Rm.GetScaledAxis(EAxis::Y), Rm.GetScaledAxis(EAxis::Z), Sky ? Sky->GetSunDirection() : FVector(0.5, 0.5, 0.7).GetSafeNormal(), Sky ? Sky->GetState().SunLux : 10.0f);
+	{ WB_SCOPE(Steam); Steam.Update(Trains, bHoldForCapture ? double(DeltaTime) : Dt, CamPos, Rm.GetScaledAxis(EAxis::Y), Rm.GetScaledAxis(EAxis::Z), Sky ? Sky->GetSunDirection() : FVector(0.5, 0.5, 0.7).GetSafeNormal(), Sky ? Sky->GetState().SunLux : 10.0f); }
 	if (bModes)   // >>> modes (engine C, night 3)
 	{
 		const AWbTerrain* Land = AWbTerrain::Get(this);
-		Modes.Update(Land ? &Land->GetLand().GetMap() : nullptr, Land, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Wb::ToMap(CamPos) - WbRail::Origin(), bTraffic ? &Traffic : nullptr);
+		{ WB_SCOPE(ModesUpdate); Modes.Update(Land ? &Land->GetLand().GetMap() : nullptr, Land, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Wb::ToMap(CamPos) - WbRail::Origin(), bTraffic ? &Traffic : nullptr); }
 	}   // <<< modes
 
 	if (Cam && !ShotName.IsEmpty())

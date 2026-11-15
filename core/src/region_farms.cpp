@@ -22,7 +22,6 @@ struct Leaf {
     i32 x0 = 1 << 30, y0 = 1 << 30, x1 = -1, y1 = -1; // bounds
     i64 sx = 0, sy = 0;                                // sums of tile positions (the centroid)
     u32 area = 0;
-    u8 frame = 0;   // 0 along the axes, 1 along the diagonals
     u8 lie = 0;     // the rows' direction (kVarRowsMask's meaning)
     u32 farm = 0xFFFFFFFFu;
     u32 root = 0;   // after merging: the field it is part of
@@ -255,15 +254,18 @@ void Gen::farms_and_fields() {
     std::vector<u8> open(NT, 0);
     for (i32 y = 0; y < N; ++y)
         for (i32 x = 0; x < N; ++x) open[ti(x, y)] = open_tile(x, y) ? 1 : 0;
-    // Bisected tiles: a diagonal boundary runs across them (tile, the leaf on its far side).
+    // Bisected tiles (a boundary runs across them corner to corner): the tile and the field on its far side.
     std::vector<std::pair<u32, u32>> diag;
-    std::vector<u8> diag_dir(NT, 0); // 0 none, 1 NW-SE (x + y line), 2 SW-NE (x - y line)
+    std::vector<u8> diag_dir(NT, 0); // the far half: 1 N and E, 3 S and W (a north-west to south-east diagonal); 2 S and E, 4 N and W
     std::vector<Leaf> leaves;
     std::vector<u32> idx;
     idx.reserve(NT / 2);
+    // Sixteen directions, 11.25 degrees apart, as cos and sin x 1024 (whole numbers: the same on every machine).
+    static const i32 kDirC[16] = {1024, 1004, 946, 851, 724, 569, 392, 200, 0, -200, -392, -569, -724, -851, -946, -1004};
+    static const i32 kDirS[16] = {0, 200, 392, 569, 724, 851, 946, 1004, 1024, 1004, 946, 851, 724, 569, 392, 200};
     struct Range {
         std::size_t lo, hi;
-        u8 frame;
+        u8 lie; // the block's lie, 0..15
         u32 key;
         int depth;
     };
@@ -278,10 +280,12 @@ void Gen::farms_and_fields() {
             q.clear();
             q.emplace_back(sx, sy);
             open[ti(sx, sy)] = 2;
-            i64 straight = 0, slant = 0;
+            i64 ns = 0, ew = 0, ne = 0, nw = 0, sxx = 0, syy = 0;
             for (std::size_t qi = 0; qi < q.size(); ++qi) {
                 const i32 x = q[qi].first, y = q[qi].second;
                 idx.push_back(static_cast<u32>(ti(x, y)));
+                sxx += x;
+                syy += y;
                 static const i32 ddx[4] = {1, 0, -1, 0}, ddy[4] = {0, 1, 0, -1};
                 for (int e = 0; e < 4; ++e) {
                     const i32 nx = x + ddx[e], ny = y + ddy[e];
@@ -292,33 +296,56 @@ void Gen::farms_and_fields() {
                         q.emplace_back(nx, ny);
                     } else if ((mark[nt] & kMarkRoad) != 0) { // the roads round it give it its lie
                         const u8 arms = road_edges(cm.tile(nx, ny).road);
-                        if (arms == 5 || arms == 10) ++straight;
-                        else if (arms == 3 || arms == 6 || arms == 12 || arms == 9) ++slant;
+                        if (arms == 5) ++ns;
+                        else if (arms == 10) ++ew;
+                        else if (arms == 3 || arms == 12) ++ne;
+                        else if (arms == 6 || arms == 9) ++nw;
                     }
                 }
             }
             ++blocks;
             const u32 key = h3(sx, sy, 331);
-            const u8 frame = slant > straight * 2 && slant > 6 ? 1 : (straight + slant < 12 ? static_cast<u8>(key % 3 == 0 ? 1 : 0) : 0);
-            stack.push_back(Range{lo, idx.size(), frame, key, 0});
+            const i32 bcx = static_cast<i32>(sxx / static_cast<i64>(q.size())), bcy = static_cast<i32>(syy / static_cast<i64>(q.size()));
+            int lie = 0;
+            if (ns + ew + ne + nw >= 12) {
+                const i64 best = max_of(max_of(ns, ew), max_of(ne, nw));
+                lie = best == ew ? 0 : best == ne ? 4 : best == ns ? 8 : 12;
+            } else { // along the contour
+                const i32 gx = hd[ci(min_of(bcx + 6, N), bcy)] - hd[ci(max_of(bcx - 6, 0), bcy)], gy = hd[ci(bcx, min_of(bcy + 6, N))] - hd[ci(bcx, max_of(bcy - 6, 0))];
+                i64 bd = -1;
+                for (int k = 0; k < 16; ++k) {
+                    const i64 d = abs_of(static_cast<i64>(-gy) * kDirC[k] + static_cast<i64>(gx) * kDirS[k]);
+                    if (d > bd) {
+                        bd = d;
+                        lie = k;
+                    }
+                }
+                if (gx == 0 && gy == 0) lie = static_cast<int>(key % 16);
+            }
+            // The old enclosures of the clay and the moor wander off their road's line; the chalk keeps to it.
+            const u8 bz = zone_at(bcx, bcy);
+            const int jitter = bz == kZoneVale || bz == kZoneMoor || bz == kZoneHeath ? 2 : 1;
+            lie = (lie + static_cast<int>((key >> 8) % static_cast<u32>(2 * jitter + 1)) - jitter + 16) & 15;
+            stack.push_back(Range{lo, idx.size(), static_cast<u8>(lie), key, 0});
             while (!stack.empty()) {
                 const Range r = stack.back();
                 stack.pop_back();
                 const std::size_t n = r.hi - r.lo;
-                // Its extents along the four line families.
-                i32 a0 = 1 << 30, a1 = -(1 << 30), b0 = 1 << 30, b1 = -(1 << 30);
+                const i64 uc = kDirC[r.lie], us = kDirS[r.lie];
+                // Extents along the lie (a) and across it (b), in doubled tile centres x 1024.
+                i64 a0 = 1LL << 60, a1 = -(1LL << 60), b0 = 1LL << 60, b1 = -(1LL << 60);
                 i64 x0 = 1 << 30, x1 = -(1 << 30), y0 = 1 << 30, y1 = -(1 << 30);
                 for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const i32 x = static_cast<i32>(idx[k] % static_cast<u32>(N)), y = static_cast<i32>(idx[k] / static_cast<u32>(N));
-                    const i32 a = r.frame == 0 ? x : x + y, b = r.frame == 0 ? y : x - y;
+                    const i64 x = idx[k] % static_cast<u32>(N), y = idx[k] / static_cast<u32>(N);
+                    const i64 a = (2 * x + 1) * uc + (2 * y + 1) * us, b = -(2 * x + 1) * us + (2 * y + 1) * uc;
                     a0 = min_of(a0, a);
                     a1 = max_of(a1, a);
                     b0 = min_of(b0, b);
                     b1 = max_of(b1, b);
-                    x0 = min_of<i64>(x0, x);
-                    x1 = max_of<i64>(x1, x);
-                    y0 = min_of<i64>(y0, y);
-                    y1 = max_of<i64>(y1, y);
+                    x0 = min_of(x0, x);
+                    x1 = max_of(x1, x);
+                    y0 = min_of(y0, y);
+                    y1 = max_of(y1, y);
                 }
                 const i32 mx = static_cast<i32>((x0 + x1) / 2), my = static_cast<i32>((y0 + y1) / 2);
                 const u8 z = zone_at(mx, my);
@@ -336,13 +363,14 @@ void Gen::farms_and_fields() {
                 if (vd < 40) want = want * 45 / 100; // closes and paddocks by the villages
                 else if (vd < 110) want = want * 75 / 100;
                 want = want * (70 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 333) % 70)) / 100;
-                const i32 ea = a1 - a0 + 1, eb = b1 - b0 + 1;
+                const i32 ea = static_cast<i32>((a1 - a0) / 2048 + 1), eb = static_cast<i32>((b1 - b0) / 2048 + 1); // tiles
                 const bool long_thin = max_of(ea, eb) > 5 * min_of(ea, eb) && max_of(ea, eb) > 40;
                 if ((static_cast<i64>(n) <= want && !long_thin) || max_of(ea, eb) < 10 || n < 40 || r.depth > 40) {
                     Leaf lf;
-                    lf.frame = r.frame;
-                    // Rows along the field's long side.
-                    lf.lie = r.frame == 0 ? (ea >= eb ? 0 : 1) : (ea >= eb ? 3 : 2);
+                    // Rows along the field's long side, to the nearest of the four row directions.
+                    const int long_dir = ea >= eb ? r.lie : (r.lie + 8) & 15;
+                    const int q4 = ((long_dir + 2) / 4) & 3; // 0 E-W, 1 NE, 2 N-S, 3 NW
+                    lf.lie = static_cast<u8>(q4 == 0 ? 0 : q4 == 2 ? 1 : q4 == 1 ? 2 : 3);
                     const u32 id = static_cast<u32>(leaves.size());
                     for (std::size_t k = r.lo; k < r.hi; ++k) {
                         const i32 x = static_cast<i32>(idx[k] % static_cast<u32>(N)), y = static_cast<i32>(idx[k] / static_cast<u32>(N));
@@ -358,56 +386,61 @@ void Gen::farms_and_fields() {
                     leaves.push_back(lf);
                     continue;
                 }
-                // Split across the longer extent, a third to two thirds of the way along.
+                // The line: across the longer extent, its normal turned a little off the lie (more on the clay),
+                // a third to two thirds of the way along; an old boundary often turns part way.
                 const bool along_a = ea >= eb;
-                const i32 lo_v = along_a ? a0 : b0, ext = along_a ? ea : eb;
-                const i32 cut = lo_v + ext * (34 + static_cast<i32>(h3(static_cast<i64>(r.key), r.depth, 335) % 33)) / 100;
-                // An old boundary often turns: from a point along it the line goes on at 45 degrees (axis frame only).
                 const u32 kk = h3(static_cast<i64>(r.key), r.depth, 341);
-                const u32 kink_pct = z == kZoneVale || z == kZoneHeath ? 55u : z == kZoneMoor || z == kZoneScarp ? 45u : z == kZoneDowns ? 20u : 12u;
-                const bool kink = r.frame == 0 && kk % 100 < kink_pct && n > 300;
-                const i32 olo = along_a ? b0 : a0, oext = along_a ? eb : ea;
-                const i32 kat = olo + oext * (35 + static_cast<i32>((kk >> 8) % 30)) / 100; // where it turns, along the other axis
-                const i32 ks = (kk >> 16) % 2 == 0 ? 1 : -1;
-                const bool kink_high = (kk >> 17) % 2 == 0; // it turns beyond kat (or before it)
-                // A tile's side of the line, from doubled coordinates so a diagonal line through tile corners lands on
-                // the centres of the tiles it bisects (0: bisected).
-                const auto side = [&](u32 t) {
-                    const i32 x = static_cast<i32>(t % static_cast<u32>(N)), y = static_cast<i32>(t / static_cast<u32>(N));
-                    if (r.frame == 0) {
-                        const i32 a = along_a ? x : y, b = along_a ? y : x;
-                        if (!kink || (kink_high ? b < kat : b >= kat)) return a < cut ? -1 : 1;
-                        // The turned part: a - ks * (b - kat) = cut, through tile corners.
-                        const i32 c2 = (2 * a + 1) - ks * (2 * b + 1 - 2 * kat);
-                        return c2 < 2 * cut ? -1 : (c2 == 2 * cut ? 0 : 1);
+                const int crook = (z == kZoneVale || z == kZoneMoor || z == kZoneHeath) ? ((kk >> 4) % 3 != 0 ? 1 : 0) : ((kk >> 4) % 4 == 0 ? 1 : 0);
+                const int nd = ((along_a ? r.lie : r.lie + 8) + static_cast<int>((kk >> 8) % static_cast<u32>(2 * crook + 1)) - crook + 32) & 15;
+                const i64 n1c = kDirC[nd], n1s = kDirS[nd];
+                // The tiles' spread along the line's normal.
+                i64 p0 = 1LL << 60, p1 = -(1LL << 60);
+                for (std::size_t k = r.lo; k < r.hi; ++k) {
+                    const i64 x = idx[k] % static_cast<u32>(N), y = idx[k] / static_cast<u32>(N);
+                    const i64 p = (2 * x + 1) * n1c + (2 * y + 1) * n1s;
+                    p0 = min_of(p0, p);
+                    p1 = max_of(p1, p);
+                }
+                const i64 cut = p0 + (p1 - p0) * (34 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 335) % 33)) / 100;
+                const u32 kink_pct = z == kZoneVale || z == kZoneHeath ? 32u : z == kZoneMoor || z == kZoneScarp ? 25u : z == kZoneDowns ? 10u : 6u;
+                const bool kink = (kk >> 12) % 100 < kink_pct && n > 300;
+                // Along the line: t = (-n1s, n1c); where it turns (q_k), and its second normal.
+                i64 qmin = 1LL << 60, qmax = -(1LL << 60);
+                if (kink)
+                    for (std::size_t k = r.lo; k < r.hi; ++k) {
+                        const i64 x = idx[k] % static_cast<u32>(N), y = idx[k] / static_cast<u32>(N);
+                        const i64 qq = -(2 * x + 1) * n1s + (2 * y + 1) * n1c;
+                        qmin = min_of(qmin, qq);
+                        qmax = max_of(qmax, qq);
                     }
-                    const i32 v = along_a ? x + y : x - y; // the tile's centre is at v + 1 (x + y) or v (x - y), doubled
-                    const i32 c2 = along_a ? 2 * v + 2 : 2 * v;
-                    return c2 < 2 * cut ? -1 : (c2 == 2 * cut ? 0 : 1);
-                };
-                // Which diagonal a bisected tile holds: 1 north-west to south-east (an x + y line), 2 south-west to north-east.
-                const auto diag_of = [&]() -> u8 {
-                    if (r.frame == 1) return along_a ? 1 : 2;
-                    // a - ks * b: along_a (a = x): x - ks y; else (a = y): y - ks x.
-                    if (along_a) return ks > 0 ? 2 : 1;
-                    return ks > 0 ? 2 : 1;
+                const i64 qk = kink ? qmin + (qmax - qmin) * (35 + static_cast<i64>((kk >> 20) % 30)) / 100 : 0;
+                const int turn = 2 + static_cast<int>((kk >> 24) % 3); // 22.5 to 45 degrees
+                const int nd2 = (nd + (((kk >> 27) & 1) != 0 ? turn : -turn) + 16) & 15;
+                const i64 n2c = kDirC[nd2], n2s = kDirS[nd2];
+                // The second line meets the first at the turn: cut2 = n2 . P_k, P_k = (cut n1 + qk t1) / 1024^2.
+                const i64 cut2 = kink ? (cut * ((n2c * n1c + n2s * n1s) / 1024) + qk * ((-n2c * n1s + n2s * n1c) / 1024)) / 1024 : 0;
+                const bool kink_high = ((kk >> 28) & 1) != 0;
+                const auto side = [&](u32 t) {
+                    const i64 x = t % static_cast<u32>(N), y = t / static_cast<u32>(N);
+                    if (kink) {
+                        const i64 qq = -(2 * x + 1) * n1s + (2 * y + 1) * n1c;
+                        if (kink_high ? qq >= qk : qq < qk) return (2 * x + 1) * n2c + (2 * y + 1) * n2s < cut2;
+                    }
+                    return (2 * x + 1) * n1c + (2 * y + 1) * n1s < cut;
                 };
                 std::size_t mid = r.lo;
-                for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const int s = side(idx[k]);
-                    if (s <= 0) {
-                        if (s == 0) diag_dir[idx[k]] = diag_of();
+                for (std::size_t k = r.lo; k < r.hi; ++k)
+                    if (side(idx[k])) {
                         std::swap(idx[k], idx[mid]);
                         ++mid;
                     }
-                }
-                if (mid == r.lo || mid == r.hi) { // no split possible here: a leaf
-                    stack.push_back(Range{r.lo, r.hi, r.frame, r.key, 99});
+                if (mid - r.lo < 20 || r.hi - mid < 20) { // no useful split here: a leaf
+                    stack.push_back(Range{r.lo, r.hi, r.lie, r.key, 99});
                     continue;
                 }
                 const u32 ka = h3(static_cast<i64>(r.key), r.depth, 337), kb = h3(static_cast<i64>(r.key), r.depth, 339);
-                stack.push_back(Range{mid, r.hi, r.frame, kb, r.depth + 1});
-                stack.push_back(Range{r.lo, mid, r.frame, ka, r.depth + 1});
+                stack.push_back(Range{mid, r.hi, r.lie, kb, r.depth + 1});
+                stack.push_back(Range{r.lo, mid, r.lie, ka, r.depth + 1});
             }
             idx.resize(lo); // (the block's tiles are no longer needed)
         }
@@ -418,32 +451,26 @@ void Gen::farms_and_fields() {
     }
     std::vector<u32>().swap(idx);
     std::vector<u8>().swap(open);
-    // The far side of every bisected tile. A north-west to south-east diagonal (1) has a south-west half
-    // (its S and W edges) and a north-east half (N, E); a south-west to north-east one (2) a north-west
-    // half (N, W) and a south-east half (S, E). The tile is the leaf of the half it shares with its
-    // neighbours; diag_dir becomes the far half: 1 NE, 3 SW, 2 SE, 4 NW.
+    // Corners cut: where a field's boundary steps round a tile (two neighbouring edges of the tile border
+    // the same other field, the other two its own), the boundary runs across the tile's diagonal instead,
+    // so a boundary at any angle is a chain of straight and diagonal pieces, not a staircase.
     for (i32 y = 0; y < N; ++y)
         for (i32 x = 0; x < N; ++x) {
             const std::size_t t = ti(x, y);
-            if (diag_dir[t] == 0) continue;
             const u32 me = leaf_of[t];
+            if (me == 0xFFFFFFFFu) continue;
             const auto leaf_at = [&](i32 i, i32 j) { return in_map(i, j) ? leaf_of[ti(i, j)] : 0xFFFFFFFFu; };
             const u32 ln = leaf_at(x, y + 1), le = leaf_at(x + 1, y), ls = leaf_at(x, y - 1), lw = leaf_at(x - 1, y);
+            const auto other = [&](u32 l) { return l != me && l != 0xFFFFFFFFu; };
             u8 farside = 0;
-            u32 other = 0xFFFFFFFFu;
-            if (diag_dir[t] == 1) {
-                if (ls == me || lw == me) { farside = 1; other = le != me ? le : ln; }      // holds the south-west half
-                else { farside = 3; other = lw != me ? lw : ls; }
-            } else {
-                if (ln == me || lw == me) { farside = 2; other = le != me ? le : ls; }      // holds the north-west half
-                else { farside = 4; other = lw != me ? lw : ln; }
-            }
-            if (me == 0xFFFFFFFFu || other == 0xFFFFFFFFu || other == me) {
-                diag_dir[t] = 0;
-                continue;
-            }
+            u32 o = 0xFFFFFFFFu;
+            if (other(ln) && ln == le && !other(ls) && !other(lw) && ls == me && lw == me) { farside = 1; o = ln; }
+            else if (other(ls) && ls == lw && !other(ln) && !other(le) && ln == me && le == me) { farside = 3; o = ls; }
+            else if (other(ls) && ls == le && !other(ln) && !other(lw) && ln == me && lw == me) { farside = 2; o = ls; }
+            else if (other(ln) && ln == lw && !other(ls) && !other(le) && ls == me && le == me) { farside = 4; o = ln; }
+            if (farside == 0) continue;
             diag_dir[t] = farside;
-            diag.emplace_back(static_cast<u32>(t), other);
+            diag.emplace_back(static_cast<u32>(t), o);
         }
     tick(580);
 

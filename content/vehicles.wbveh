@@ -371,8 +371,8 @@ vehicle emu_1970_a_cab
   tractive 60000
   max_speed 41700
   brake 1000
-  price 9000
-  running_cost 900
+  price 8000
+  running_cost 700
   years 1970 2010
   life 35
   reliability 930
@@ -397,8 +397,8 @@ vehicle emu_1970_a_mid
   tractive 60000
   max_speed 41700
   brake 1000
-  price 9000
-  running_cost 900
+  price 7000
+  running_cost 700
   years 1970 2010
   life 35
   reliability 930
@@ -423,8 +423,8 @@ vehicle emu_1970_a_cab_rear
   tractive 60000
   max_speed 41700
   brake 1000
-  price 9000
-  running_cost 900
+  price 8000
+  running_cost 700
   years 1970 2010
   life 35
   reliability 930
@@ -499,8 +499,8 @@ vehicle emu_2005_a_cab
   tractive 70000
   max_speed 44400
   brake 1100
-  price 16000
-  running_cost 1100
+  price 12000
+  running_cost 900
   cab both
   capacity passengers 62
   years 2005 2045
@@ -525,8 +525,8 @@ vehicle emu_2005_a_mid
   tractive 70000
   max_speed 44400
   brake 1100
-  price 14000
-  running_cost 1100
+  price 11000
+  running_cost 900
   cab none
   capacity passengers 70
   years 2005 2045
@@ -551,8 +551,8 @@ vehicle emu_2005_a_cab_rear
   tractive 70000
   max_speed 44400
   brake 1100
-  price 16000
-  running_cost 1100
+  price 12000
+  running_cost 900
   cab both
   capacity passengers 62
   years 2005 2045
@@ -603,8 +603,8 @@ vehicle emu_2040_a_cab
   tractive 70000
   max_speed 44400
   brake 1100
-  price 18000
-  running_cost 1000
+  price 12500
+  running_cost 750
   cab both
   capacity passengers 64
   years 2040 0
@@ -628,8 +628,8 @@ vehicle emu_2040_a_mid
   tractive 70000
   max_speed 44400
   brake 1100
-  price 16000
-  running_cost 1000
+  price 11500
+  running_cost 750
   cab none
   capacity passengers 72
   years 2040 0
@@ -653,8 +653,8 @@ vehicle emu_2040_a_cab_rear
   tractive 70000
   max_speed 44400
   brake 1100
-  price 18000
-  running_cost 1000
+  price 12500
+  running_cost 750
   cab both
   capacity passengers 64
   years 2040 0
@@ -1674,8 +1674,8 @@ vehicle container_goods
   length 125000
   beam 20000
   max_speed 9167
-  price 90000
-  running_cost 14000
+  price 80000
+  running_cost 11000
   capacity goods 4000
   years 1975 0
   life 35
@@ -2240,9 +2240,9 @@ vehicle lorry_1850_horse_coal
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity coal 3
+  price 300
+  running_cost 60
+  capacity coal 4
   cab front
   years 1850 1920
   life 15
@@ -2264,9 +2264,9 @@ vehicle lorry_1850_horse_grain
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity grain 3
+  price 300
+  running_cost 60
+  capacity grain 4
   cab front
   years 1850 1920
   life 15
@@ -2288,9 +2288,9 @@ vehicle lorry_1850_horse_pulp
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity pulp 3
+  price 300
+  running_cost 60
+  capacity pulp 4
   cab front
   years 1850 1920
   life 15
@@ -2312,9 +2312,9 @@ vehicle lorry_1850_horse_iron_ore
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity iron_ore 3
+  price 300
+  running_cost 60
+  capacity iron_ore 4
   cab front
   years 1850 1920
   life 15
@@ -2336,9 +2336,9 @@ vehicle lorry_1850_horse_flour
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity flour 3
+  price 300
+  running_cost 60
+  capacity flour 4
   cab front
   years 1850 1920
   life 15
@@ -2360,9 +2360,9 @@ vehicle lorry_1850_horse_planks
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity planks 3
+  price 300
+  running_cost 60
+  capacity planks 4
   cab front
   years 1850 1920
   life 15
@@ -2384,9 +2384,9 @@ vehicle lorry_1850_horse_paper
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity paper 3
+  price 300
+  running_cost 60
+  capacity paper 4
   cab front
   years 1850 1920
   life 15
@@ -2408,9 +2408,9 @@ vehicle lorry_1850_horse_steel
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity steel 3
+  price 300
+  running_cost 60
+  capacity steel 4
   cab front
   years 1850 1920
   life 15
@@ -2432,9 +2432,9 @@ vehicle lorry_1850_horse_goods
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity goods 3
+  price 300
+  running_cost 60
+  capacity goods 4
   cab front
   years 1850 1920
   life 15
@@ -2456,9 +2456,9 @@ vehicle lorry_1850_horse_oil
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity oil 3
+  price 300
+  running_cost 60
+  capacity oil 4
   cab front
   years 1850 1920
   life 15
@@ -2480,9 +2480,9 @@ vehicle lorry_1850_horse_fuel
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity fuel 3
+  price 300
+  running_cost 60
+  capacity fuel 4
   cab front
   years 1850 1920
   life 15
@@ -2504,9 +2504,9 @@ vehicle lorry_1850_horse_wood
   max_speed 2222
   brake 800
   guide 4180 7430
-  price 500
-  running_cost 180
-  capacity wood 3
+  price 300
+  running_cost 60
+  capacity wood 4
   cab front
   years 1850 1920
   life 15
@@ -2828,9 +2828,9 @@ vehicle lorry_1912_coal
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity coal 3
+  price 1600
+  running_cost 300
+  capacity coal 4
   cab front
   years 1912 1935
   life 18
@@ -2853,9 +2853,9 @@ vehicle lorry_1912_grain
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity grain 3
+  price 1600
+  running_cost 300
+  capacity grain 4
   cab front
   years 1912 1935
   life 18
@@ -2878,9 +2878,9 @@ vehicle lorry_1912_pulp
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity pulp 3
+  price 1600
+  running_cost 300
+  capacity pulp 4
   cab front
   years 1912 1935
   life 18
@@ -2903,9 +2903,9 @@ vehicle lorry_1912_iron_ore
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity iron_ore 3
+  price 1600
+  running_cost 300
+  capacity iron_ore 4
   cab front
   years 1912 1935
   life 18
@@ -2928,9 +2928,9 @@ vehicle lorry_1912_flour
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity flour 3
+  price 1600
+  running_cost 300
+  capacity flour 4
   cab front
   years 1912 1935
   life 18
@@ -2953,9 +2953,9 @@ vehicle lorry_1912_planks
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity planks 3
+  price 1600
+  running_cost 300
+  capacity planks 4
   cab front
   years 1912 1935
   life 18
@@ -2978,9 +2978,9 @@ vehicle lorry_1912_paper
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity paper 3
+  price 1600
+  running_cost 300
+  capacity paper 4
   cab front
   years 1912 1935
   life 18
@@ -3003,9 +3003,9 @@ vehicle lorry_1912_steel
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity steel 3
+  price 1600
+  running_cost 300
+  capacity steel 4
   cab front
   years 1912 1935
   life 18
@@ -3028,9 +3028,9 @@ vehicle lorry_1912_goods
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity goods 3
+  price 1600
+  running_cost 300
+  capacity goods 4
   cab front
   years 1912 1935
   life 18
@@ -3053,9 +3053,9 @@ vehicle lorry_1912_oil
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity oil 3
+  price 1600
+  running_cost 300
+  capacity oil 4
   cab front
   years 1912 1935
   life 18
@@ -3078,9 +3078,9 @@ vehicle lorry_1912_fuel
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity fuel 3
+  price 1600
+  running_cost 300
+  capacity fuel 4
   cab front
   years 1912 1935
   life 18
@@ -3103,9 +3103,9 @@ vehicle lorry_1912_wood
   max_speed 9722
   brake 1200
   guide 863 4083
-  price 2000
-  running_cost 380
-  capacity wood 3
+  price 1600
+  running_cost 300
+  capacity wood 4
   cab front
   years 1912 1935
   life 18
@@ -3423,14 +3423,14 @@ vehicle lorry_1948_coal
   asset lorry_1948_8w_tipper_a
   length 9230
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1365 8415
   price 6000
-  running_cost 800
-  capacity coal 15
+  running_cost 650
+  capacity coal 16
   cab front
   years 1946 1975
   life 20
@@ -3448,14 +3448,14 @@ vehicle lorry_1948_grain
   asset lorry_1948_8w_a
   length 9226
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1363 8413
   price 6000
-  running_cost 800
-  capacity grain 15
+  running_cost 650
+  capacity grain 16
   cab front
   years 1946 1975
   life 20
@@ -3473,14 +3473,14 @@ vehicle lorry_1948_pulp
   asset lorry_1948_8w_a
   length 9226
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1363 8413
   price 6000
-  running_cost 800
-  capacity pulp 15
+  running_cost 650
+  capacity pulp 16
   cab front
   years 1946 1975
   life 20
@@ -3498,14 +3498,14 @@ vehicle lorry_1948_iron_ore
   asset lorry_1948_8w_tipper_a
   length 9230
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1365 8415
   price 6000
-  running_cost 800
-  capacity iron_ore 15
+  running_cost 650
+  capacity iron_ore 16
   cab front
   years 1946 1975
   life 20
@@ -3523,14 +3523,14 @@ vehicle lorry_1948_flour
   asset lorry_1948_8w_a
   length 9226
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1363 8413
   price 6000
-  running_cost 800
-  capacity flour 15
+  running_cost 650
+  capacity flour 16
   cab front
   years 1946 1975
   life 20
@@ -3548,14 +3548,14 @@ vehicle lorry_1948_planks
   asset lorry_1948_8w_a
   length 9226
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1363 8413
   price 6000
-  running_cost 800
-  capacity planks 15
+  running_cost 650
+  capacity planks 16
   cab front
   years 1946 1975
   life 20
@@ -3573,14 +3573,14 @@ vehicle lorry_1948_paper
   asset lorry_1948_8w_a
   length 9226
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1363 8413
   price 6000
-  running_cost 800
-  capacity paper 15
+  running_cost 650
+  capacity paper 16
   cab front
   years 1946 1975
   life 20
@@ -3598,14 +3598,14 @@ vehicle lorry_1948_steel
   asset lorry_1948_8w_a
   length 9226
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1363 8413
   price 6000
-  running_cost 800
-  capacity steel 15
+  running_cost 650
+  capacity steel 16
   cab front
   years 1946 1975
   life 20
@@ -3623,14 +3623,14 @@ vehicle lorry_1948_goods
   asset lorry_1948_8w_a
   length 9226
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1363 8413
   price 6000
-  running_cost 800
-  capacity goods 15
+  running_cost 650
+  capacity goods 16
   cab front
   years 1946 1975
   life 20
@@ -3648,14 +3648,14 @@ vehicle lorry_1948_oil
   asset lorry_1948_8w_tanker_a
   length 9280
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1390 8440
   price 6000
-  running_cost 800
-  capacity oil 15
+  running_cost 650
+  capacity oil 16
   cab front
   years 1946 1975
   life 20
@@ -3673,14 +3673,14 @@ vehicle lorry_1948_fuel
   asset lorry_1948_8w_tanker_a
   length 9280
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1390 8440
   price 6000
-  running_cost 800
-  capacity fuel 15
+  running_cost 650
+  capacity fuel 16
   cab front
   years 1946 1975
   life 20
@@ -3698,14 +3698,14 @@ vehicle lorry_1948_wood
   asset lorry_1948_8w_a
   length 9226
   mass 14000
-  power 110000
-  tractive 50000
-  max_speed 13889
+  power 120000
+  tractive 55000
+  max_speed 15278
   brake 1400
   guide 1363 8413
   price 6000
-  running_cost 800
-  capacity wood 15
+  running_cost 650
+  capacity wood 16
   cab front
   years 1946 1975
   life 20
@@ -6191,8 +6191,8 @@ vehicle launch_passengers
   length 16000
   beam 3600
   max_speed 3333
-  price 2600
-  running_cost 400
+  price 1800
+  running_cost 250
   capacity passengers 60
   years 1880 1960
   life 35
@@ -6206,8 +6206,8 @@ vehicle launch_mail
   length 16000
   beam 3600
   max_speed 3333
-  price 2600
-  running_cost 400
+  price 1800
+  running_cost 250
   capacity mail 20
   years 1880 1960
   life 35
@@ -6226,9 +6226,9 @@ vehicle aircraft_1922_biplane_a
   length 10500
   mass 2400
   max_speed 44444
-  price 3000
-  running_cost 600
-  capacity passengers 4
+  price 2200
+  running_cost 300
+  capacity passengers 6
   capacity2 mail 10
   air approach 25000 cruise_level 150 runway grass 40 fee 150
   years 1919 1940
@@ -6291,8 +6291,8 @@ vehicle aircraft_1994_widebody_a
   length 64000
   mass 200000
   max_speed 250000
-  price 140000
-  running_cost 18000
+  price 120000
+  running_cost 15000
   capacity passengers 300
   capacity2 mail 300
   air approach 75000 cruise_level 500 runway paved 250 fee 8000
@@ -7302,10 +7302,10 @@ vehicle containerbarge_goods
   waters canal
   length 45000
   beam 5900
-  max_speed 3889
-  price 14000
+  max_speed 4167
+  price 15000
   running_cost 1500
-  capacity goods 600
+  capacity goods 800
   years 1990 0
   life 40
   asset ship_containerbarge_1990_a
@@ -7492,11 +7492,11 @@ vehicle aircraft_1928_trimotor_a
   mode air
   role coach
   length 17000
-  mass 7000
+  mass 7500
   max_speed 50000
-  price 6000
-  running_cost 1100
-  capacity passengers 12
+  price 5000
+  running_cost 650
+  capacity passengers 14
   capacity2 mail 20
   air approach 27778 cruise_level 180 runway grass 44 fee 300
   years 1926 1945
@@ -7545,8 +7545,8 @@ vehicle aircraft_1971_jumbo_a
   length 70000
   mass 99000
   max_speed 250000
-  price 160000
-  running_cost 22000
+  price 140000
+  running_cost 17000
   capacity passengers 380
   capacity2 mail 400
   air approach 75000 cruise_level 500 runway paved 200 fee 9000
@@ -7612,9 +7612,9 @@ vehicle aircraft_1933_feeder_a
   role coach
   length 10600
   mass 6000
-  max_speed 58333
-  price 4500
-  running_cost 700
+  max_speed 63889
+  price 3000
+  running_cost 350
   capacity passengers 8
   capacity2 mail 10
   air approach 27778 cruise_level 150 runway grass 36 fee 150
@@ -7630,8 +7630,8 @@ vehicle aircraft_1932_large_a
   length 23000
   mass 13500
   max_speed 52778
-  price 14000
-  running_cost 2600
+  price 12000
+  running_cost 1900
   capacity passengers 38
   capacity2 mail 40
   air approach 30556 cruise_level 200 runway grass 48 fee 700

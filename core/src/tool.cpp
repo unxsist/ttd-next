@@ -438,7 +438,9 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
             // level, or bridge it). The player may still ask for one (force).
             const i32 highest = max_of(max_of(si.h[0], si.h[1]), max_of(si.h[2], si.h[3]));
             const bool natural = (highest - metres) > balance::kCutMax;
-            if (fit.err == Err::Ok && clear && (natural || force == Force::Tunnel) && piece + fit.price < best.cost) {
+            // Never under houses unless the player asks (a line into a village ends at its edge; the
+            // player who wants the tunnel forces it).
+            if (fit.err == Err::Ok && clear && ((natural && !si.blocked) || force == Force::Tunnel) && piece + fit.price < best.cost) {
                 best.cost = piece + fit.price;
                 best.layer = kLayerTunnel;
             } else if (force == Force::Tunnel && best.layer != kLayerTunnel) {
@@ -832,11 +834,12 @@ i64 isqrt64(i64 v) {
 
 } // namespace
 
-Command route_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
-    Command none = cmd::lay_track({});
-    none.company = options.company;
-    if (reached != nullptr) *reached = from;
-    if (!node_ok(from) || options.elevated) return options.elevated ? drag_track(map, content, from, to, options, reached) : none;
+namespace {
+// One search for a way (route_track): its steps, straightened where that still builds. `forbidden`
+// (sorted tile indices) are tiles the way may not use (where the last way's profile was refused).
+bool route_once(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, const std::vector<u32>& forbidden,
+                std::vector<RouteStep>& out) {
+    const auto barred = [&](const RouteStep& st) { return !forbidden.empty() && std::binary_search(forbidden.begin(), forbidden.end(), map.tile_index(st.x, st.y)); };
     // The corridor: within 40 % of the line's length of the segment from `from` to `to` (half tiles).
     const i64 ax = from.hx, ay = from.hy, bx = to.hx, by = to.hy;
     const i64 len = max_of<i64>(1, isqrt64((bx - ax) * (bx - ax) + (by - ay) * (by - ay)));
@@ -883,28 +886,12 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
     seen.reset(4096);
     const u8 start_ok = headings_from(map, from);
     const u8 goal_ok = headings_into(map, to);
-    // The line as drawn, when nothing is in its way.
-    {
-        std::vector<RouteStep> line;
-        if (dogleg(from, to, options.bend_late, line) && line.size() <= 1024) {
-            bool clear = true;
-            for (std::size_t k = 0; k < line.size() && clear; ++k) clear = way_cost(map, line[k], options.company, k == 0 || k + 1 == line.size()) >= 0;
-            const int h0 = step_heading(from, line.front());
-            const Node before_last = line.size() > 1 ? line[line.size() - 2].to : from;
-            clear = clear && (start_ok & (1u << h0)) != 0 && (goal_ok & (1u << step_heading(before_last, line.back()))) != 0;
-            if (clear) clear = profile_route(map, content, line, from, to, options).bad == 0; // and a buildable profile
-            if (clear) {
-                if (reached != nullptr) *reached = to;
-                return lay_steps(map, content, std::move(line), from, to, options);
-            }
-        }
-    }
     for (int h = 0; h < 8; ++h) {
         if ((start_ok & (1u << h)) == 0) continue;
         RouteStep st;
         if (!step_from(from, kWayMoveX[h], kWayMoveY[h], st)) continue;
         const i64 c = way_cost(map, st, options.company, true);
-        if (c < 0) continue;
+        if (c < 0 || barred(st)) continue;
         const u64 k = key_of(st.to.hx, st.to.hy, h);
         const Seen* had = seen.find(k);
         if (had != nullptr && had->g <= c) continue;
@@ -940,7 +927,7 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
             if (off_line(st.to.hx, st.to.hy) > reach) continue;
             const bool last = st.to.hx == to.hx && st.to.hy == to.hy;
             const i64 c = way_cost(map, st, options.company, last);
-            if (c < 0) continue;
+            if (c < 0 || barred(st)) continue;
             // Near the drawn line where it costs no more: a little for every half tile off it.
             const i64 g = e.g + c + (turn != 0 ? kWayBend : 0) + off_line(st.to.hx, st.to.hy) / 4;
             const u64 k = key_of(st.to.hx, st.to.hy, nh);
@@ -951,7 +938,7 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
         }
     }
     const u64 last = goal != ~0ull ? goal : nearest;
-    if (last == ~0ull) return none;
+    if (last == ~0ull) return false;
     std::vector<RouteStep> steps;
     for (u64 k = last; k != ~0ull;) {
         const Seen* s = seen.find(k);
@@ -960,7 +947,7 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
         k = s->parent;
     }
     std::reverse(steps.begin(), steps.end());
-    if (steps.empty() || steps.size() > 4096) return none;
+    if (steps.empty() || steps.size() > 4096) return false;
     // Straightened where that still builds (heights are the profile's business, not the search's).
     {
         std::vector<RouteStep> straight = steps;
@@ -973,9 +960,57 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
             if (bad_straight == 0 || bad_straight <= profile_route(map, content, steps, from, e, options).bad) steps = std::move(straight);
         }
     }
-    const Node end = steps.back().to;
+    out = std::move(steps);
+    return true;
+}
+} // namespace
+
+Command route_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
+    Command none = cmd::lay_track({});
+    none.company = options.company;
+    if (reached != nullptr) *reached = from;
+    if (!node_ok(from) || options.elevated) return options.elevated ? drag_track(map, content, from, to, options, reached) : none;
+    const u8 start_ok = headings_from(map, from);
+    const u8 goal_ok = headings_into(map, to);
+    // The line as drawn, when nothing is in its way and its profile builds.
+    std::vector<RouteStep> line;
+    i32 line_bad = -1; // the drawn line's refused tiles (-1: no such line)
+    if (dogleg(from, to, options.bend_late, line) && line.size() <= 1024) {
+        line_bad = profile_route(map, content, line, from, to, options).bad;
+        bool clear = line_bad == 0;
+        for (std::size_t k = 0; k < line.size() && clear; ++k) clear = way_cost(map, line[k], options.company, k == 0 || k + 1 == line.size()) >= 0;
+        const int h0 = step_heading(from, line.front());
+        const Node before_last = line.size() > 1 ? line[line.size() - 2].to : from;
+        clear = clear && (start_ok & (1u << h0)) != 0 && (goal_ok & (1u << step_heading(before_last, line.back()))) != 0;
+        if (clear) {
+            if (reached != nullptr) *reached = to;
+            return lay_steps(map, content, std::move(line), from, to, options);
+        }
+    }
+    // Ways round: a way whose profile is refused somewhere is searched again round those tiles (three
+    // times at most); the best way found, or the drawn line when it is no worse (a refused route is
+    // never handed back when a buildable one was found).
+    std::vector<u32> forbidden;
+    std::vector<RouteStep> best;
+    i32 best_bad = -1;
+    for (int round = 0; round < 3; ++round) {
+        std::vector<RouteStep> way;
+        if (!route_once(map, content, from, to, options, forbidden, way)) break;
+        const Profiled pf = profile_route(map, content, way, from, way.back().to, options);
+        if (best_bad < 0 || pf.bad < best_bad) {
+            best = way;
+            best_bad = pf.bad;
+        }
+        if (pf.bad == 0) break;
+        for (std::size_t i = 0; i < way.size(); ++i)
+            if (pf.bad_at[i] != 0 && i > 0 && i + 1 < way.size()) forbidden.push_back(map.tile_index(way[i].x, way[i].y));
+        std::sort(forbidden.begin(), forbidden.end());
+        forbidden.erase(std::unique(forbidden.begin(), forbidden.end()), forbidden.end());
+    }
+    if (best_bad < 0 || (best_bad > 0 && line_bad >= 0 && line_bad <= best_bad)) return drag_track(map, content, from, to, options, reached);
+    const Node end = best.back().to;
     if (reached != nullptr) *reached = end;
-    return lay_steps(map, content, std::move(steps), from, end, options);
+    return lay_steps(map, content, std::move(best), from, end, options);
 }
 
 Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route_in, const DragOptions& options, const std::vector<TrackCurve>* given) {

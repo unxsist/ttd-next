@@ -177,25 +177,33 @@ WB_TEST(relief_a_road_that_cannot_be_crossed_on_the_level_is_bridged) {
     WB_EXPECT(!q.problems.empty() && q.problems[0].n2 == balance::kUnderRoad);
 }
 
-WB_TEST(relief_houses_on_a_hill_are_tunnelled_under_and_on_a_plain_said_plainly) {
+WB_TEST(relief_houses_on_a_hill_are_not_tunnelled_under_unless_asked) {
     const ContentPtr content = wbt::game_content();
     World w;
     plain(w, content);
     ridge(w, 64, kBase + 20, 6);
     for (i32 x = 62; x <= 66; ++x) w.map.tile(x, 30).flags |= kTileBlocked;
+    // Houses on the hill: the drag says they are in the way (a tunnel under a village is the player's call).
     const Plan p = w.plan(tool::drag_track(w.map, *content, west_node(30, 30), west_node(100, 30), tool::DragOptions{}));
-    show(p);
-    WB_EXPECT(p.ok());
+    WB_EXPECT(p.first_error() == Err::ObjectInTheWay);
     for (const PlanItem& it : p.items)
+        if ((w.map.tile(it.x, it.y).flags & kTileBlocked) != 0) WB_EXPECT(it.layer != kLayerTunnel);
+    // Asked for, it is built: under them with 7 m of cover.
+    tool::DragOptions t;
+    t.force.push_back({58, 30, 70, 30, tool::Force::Tunnel});
+    const Plan q = w.plan(tool::drag_track(w.map, *content, west_node(30, 30), west_node(100, 30), t));
+    show(q);
+    WB_EXPECT(q.ok());
+    for (const PlanItem& it : q.items)
         if ((w.map.tile(it.x, it.y).flags & kTileBlocked) != 0) {
             WB_EXPECT(it.layer == kLayerTunnel);
             WB_EXPECT(w.map.tile_low(it.x, it.y) - it.level >= balance::kBoreHeadroom);
         }
     // On the plain there is no room for a tunnel under them: the plan says a building is in the way.
     for (i32 x = 20; x <= 22; ++x) w.map.tile(x, 10).flags |= kTileBlocked;
-    const Plan q = w.plan(tool::drag_track(w.map, *content, west_node(10, 10), west_node(30, 10), tool::DragOptions{}));
-    WB_EXPECT(!q.items.empty());
-    WB_EXPECT(q.first_error() == Err::ObjectInTheWay);
+    const Plan r = w.plan(tool::drag_track(w.map, *content, west_node(10, 10), west_node(30, 10), tool::DragOptions{}));
+    WB_EXPECT(!r.items.empty());
+    WB_EXPECT(r.first_error() == Err::ObjectInTheWay);
 }
 
 WB_TEST(relief_a_diagonal_bends_to_cross_a_river_on_a_straight) {

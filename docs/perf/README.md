@@ -65,8 +65,32 @@ over the 16.7 ms budget before any hitch.
 the railway's first build 3 s (geometry 0.8 s, lineside 0.35, site fit 0.57, scenery 1.0), the ground 3.7 s, the land
 the rest.
 
-## 2. Fixed
+## 2. After the first fixes (15 November): the same save and views
+
+Executable at `cbe7c9e6` (relinked into the same package, `tools/perf/cpu/relink.sh`), busy region 1965 (v1 save), the build PC quiet.
+
+| View | fps before / after | frame mean, p99 (ms) after | game thread mean, p99 after | render thread mean after | frames > 25 ms before / after |
+|---|---|---|---|---|---|
+| Opening view | 25.8 / **33.6** | 29.8, 244 | 26.1, 187 | 25.1 | 79 of 508 / 73 of 660 |
+| Biggest town, 300 m | 24.1 / **34.4** | 29.1, 189 | 26.7, 189 | 23.3 | 72 of 480 / 112 of 684 |
+| Whole region, 20 km | 14.6 / **28.4** | 35.2, 306 | 27.2, 184 | 28.9 | 100 of 289 / 96 of 565 |
+| Fastest speed | 2.1 / 3.4 | 293, 557 | 199, 375 | 219 | all |
+| Following a train | 15.2 / **32.5** | 30.8, 192 | 28.0, 189 | 18.9 | 202 of 301 / 121 of 646 |
+
+The terrain's 200-370 ms frames are gone (Terrain now 0.5 ms a frame, worst 15-40 ms), the building sites (Renewal 1-2
+ms, 20 on the 1935 region) and the ground cover (1.8 ms) are off the list. **Still over budget:** every town road is
+a 170-250 ms frame (the traffic's network rebuilt, 74 ms, then a full step, 90 ms: `roads-engine` is rewriting the
+traffic); the steady cost is the traffic (7-8 ms), the interface (4 ms: `UiApplyReal` 2.8, `UiThings` 1.1), steam
+(3.4-4.8), audio (2.3, all in the ambient beds); the render thread is now as big as the game thread (19-29 ms mean,
+spikes of 300-600 ms) and is next; at the fastest speed the simulation's thread itself (`build-core` has it).
+
+## 3. Fixed
 
 | When | What | Before | After |
 |---|---|---|---|
 | | Loading a save with track on the region hung: `ClearTheWay` tested ~700,000 objects against every track segment of every line (one bounding box over the whole map) | the busy 1965 save did not finish loading in 10 minutes | 120 ms (each object against the segments of its own 16 m cell) |
+| | A town's new building: the land waited for its workers (`WaitGround`: the ground's 1.5 s fields build, the terrain's chunk jobs), a town's road rebuilt the whole 2 km fields every second, and every frame with a place to redo rebuilt the whole region's track geometry (`GetTrack`) | Terrain 200-370 ms frames every few seconds | none: jobs over a changed place are dropped and asked for again, dirty chunks rebuilt on workers, the fields rebuilt only for a change inside them and at most every 4 s, the track cached per revision |
+| | Building sites re-laid, named and re-sent to the renderer every frame, all over the map | Renewal 1-2 ms (20 ms on the 1935 region) | four times a second, within 3 km |
+| | Ground cover walked all 262,144 chunks of the map twice a frame | 1.8 ms | the chunks round the camera |
+| | Hedges are tile bits in world's new region (32,000 map objects instead of 712,000): drawn by `AWbHedges` in 128 m chunks round the camera, and the ground's field boundaries read the bits | the region's fields met in hard 8 m steps | (first run on the new save next) |
+

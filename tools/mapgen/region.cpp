@@ -409,8 +409,9 @@ int main(int argc, char** argv) {
         // It loads as the game loads it (Sim::load_state), to the same state.
         Sim back(content);
         std::string lerr;
+        const auto tl = std::chrono::steady_clock::now();
         const bool lok = back.load_state(bytes.data(), bytes.size(), &lerr);
-        std::printf("  loads: %s\n", lok ? "yes" : lerr.c_str());
+        std::printf("  loads: %s (%.1f s)\n", lok ? "yes" : lerr.c_str(), since(tl));
         if (!lok) return 1;
     }
     if (!wbmap.empty()) {

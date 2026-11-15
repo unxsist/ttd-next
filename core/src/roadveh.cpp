@@ -1331,7 +1331,9 @@ void road_vehicles_on_road_change(World& w, bool only_added) {
     // A curve applies only while its staircase is all road: walk them again (a town's growth: at most once a tick,
     // the rest at the next tick's start).
     if (!w.map.road_curves.empty()) {
-        if (!only_added || w.road_cache.curves_tick != w.tick) {
+        if (w.defer_yards) { // a map being made: walked once at its end (region_impl::Gen::finish)
+            w.road_cache.curves_dirty = true;
+        } else if (!only_added || w.road_cache.curves_tick != w.tick) {
             w.map.rebuild_road_curves();
             w.road_cache.curves_tick = w.tick;
             w.road_cache.curves_dirty = false;

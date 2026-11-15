@@ -258,8 +258,8 @@ money) and `CargoDelivered` (the final payment).
 
 Monthly, each town at its own tick (as town growth, spec 08), and each industry likewise:
 
-- **Potential**: its top `TOP_DESTINATIONS = 8` destinations by attraction among all towns (and,
-  for an industry, the places that take its cargo), with a monthly potential
+- **Potential**: its top `TOP_DESTINATIONS = 8` destinations by attraction among all towns (an
+  industry: its top 4 among the places that take its cargo; a 32 km region has 1,200 industries), with a monthly potential
   what the houses offer in a month times the shares of the eight together (capped at `MAX_SHARE`,
   as if all were served), split by attraction (industries: base or last month's output split by
   attraction). A town's first destination is often itself
@@ -302,6 +302,7 @@ One plain sentence per waiting group and per flow, in `present_why.cpp`:
 | `BOARD` | 600 ticks | `balance::kRouteBoardTicks` |
 | `LEG_SHARE` | 750 per mille | `balance::kLegSharePermille` |
 | `TOP_DESTINATIONS` | 8 | `balance::kTopDestinations` |
+| industry destinations | 4 | `balance::kTopIndustryDestinations` |
 | packet window | 900 ticks | `balance::kPacketWindowTicks`: cargo arriving this close together, going the same way, waits as one packet (vehicles take the oldest first) |
 
 ## 5. Test cases

@@ -997,6 +997,9 @@ void AWbBuild::Init(AWbRailWorld* InRail)
 		OnUiTool(Ui->GetTool(), Ui->GetToolOption());
 	}
 	State.PlatformTiles = FMath::Clamp(FMath::RoundToInt32(FWbTune::Get().F(TEXT("build.platform_tiles"), 5.0f)), 1, 24);
+	// build-lead: a recording's or a test's starting track options (the interface's chips set them in play).
+	State.Tracks = FMath::Clamp(FMath::RoundToInt32(FWbTune::Get().F(TEXT("build.tracks"), 1.0f)), 1, 2);
+	State.SignalEvery = FMath::Clamp(FMath::RoundToInt32(FWbTune::Get().F(TEXT("build.signal_every"), 0.0f)), 0, 64);
 	FString ScriptPath;
 	if (FParse::Value(FCommandLine::Get(), TEXT("buildscript="), ScriptPath)) { LoadScript(ScriptPath); }
 }

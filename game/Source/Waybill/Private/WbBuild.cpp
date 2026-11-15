@@ -3409,6 +3409,13 @@ void AWbBuild::BuildGhost()
 			};
 			for (int32 S = -1; S <= 1; S += 2)
 			{
+				// build-lead (night 4): the platform itself, solid (paving grey, a little lit), so the station reads as platforms.
+				if (!bRemove && Laid <= 0.0)
+				{
+					const FVector PA = bNS ? FVector(X0 + 4.0 + S * 2.9, Y0 + 0.1, Z - 0.45) : FVector(X0 + 0.1, Y0 + 4.0 + S * 2.9, Z - 0.45);
+					const FVector PB = bNS ? FVector(X0 + 4.0 + S * 2.9, Y0 + 7.9, Z - 0.45) : FVector(X0 + 7.9, Y0 + 4.0 + S * 2.9, Z - 0.45);
+					Box(PA, PB, 2.2, 0.9, Item.bad ? Faded(ColBad, 0.5f) : FLinearColor(0.36f, 0.34f, 0.31f, 0.85f));
+				}
 				Along(S * 1.8, Edge);                    // the coping, by the track
 				Along(S * 4.0, Faded(Edge, 0.4f));       // the back of the platform
 				// The run's ends: where the next tile along is not a platform tile of this plan, close the outline.

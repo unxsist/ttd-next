@@ -16,11 +16,11 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 label="${1:?label}"; shift
-game="C:/Games/WaybillPerf"; scenes=""; paths=""; res=3440x1440; vsync=0; csv=0; trace=0; settings=""; extra=""; tune=""; ab=""; secs_each=""; mode=perf
+game="C:/Games/WaybillPerf"; scenes=""; paths=""; res=3440x1440; vsync=0; csv=0; trace=0; settings=""; extra=""; tune=""; ab=""; secs_each=""; mode=perf; profgpu=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --game) game="$2"; shift ;; --scenes) scenes="$2"; shift ;; --paths) paths="$2"; shift ;; --res) res="$2"; shift ;;
-    --vsync) vsync=1 ;; --csv) csv=1 ;; --trace) trace=1 ;; --settings) settings="$2"; shift ;; --tune) tune="$2"; shift ;; --ab) ab="$2"; shift ;; --stills) mode=shots ;; --seconds) secs_each="$2"; shift ;; --extra) extra="$2"; shift ;;
+    --vsync) vsync=1 ;; --csv) csv=1 ;; --trace) trace=1 ;; --settings) settings="$2"; shift ;; --tune) tune="$2"; shift ;; --ab) ab="$2"; shift ;; --stills) mode=shots ;; --profilegpu) profgpu=1 ;; --seconds) secs_each="$2"; shift ;; --extra) extra="$2"; shift ;;
     *) echo "unknown option $1"; exit 2 ;;
   esac; shift
 done
@@ -62,7 +62,7 @@ for row in "${rows[@]}"; do
   scp -q "$here/session.ps1" "$root/tools/mem/mem_watch.ps1" "buildpc:$rf/"
   case "$kind" in
     paths)
-      python3 "$here/paths.py" "$here/$targets" "$tmp/$name.shots.txt" "$paths" ${ab:+--ab "$ab"} ${secs_each:+--seconds "$secs_each"} $([[ $mode == shots ]] && echo --stills) | sed 's/^/  /'
+      python3 "$here/paths.py" "$here/$targets" "$tmp/$name.shots.txt" "$paths" ${ab:+--ab "$ab"} ${secs_each:+--seconds "$secs_each"} $([[ $mode == shots ]] && echo --stills) $([[ $profgpu == 1 ]] && echo --profilegpu) | sed 's/^/  /'
       secs=$(python3 -c "import sys; print(int(round(sum(float(l.split('dur=')[1].split()[0]) for l in open(sys.argv[1]) if l.startswith('shot ')))))" "$tmp/$name.shots.txt")
       scp -q "$tmp/$name.shots.txt" "buildpc:$rf/shots.txt"
       # the whole run must fit the 15-minute hold: quiet wait (3 min at most), load (about 2), the paths, the exit
@@ -97,6 +97,7 @@ for row in "${rows[@]}"; do
   lockoff
   "$root/tools/buildpc/ue-slot.sh" release "$UE_SLOT_LABEL" >/dev/null 2>&1
   ssh_ "schtasks /delete /tn WbPerf_$label /f" >/dev/null 2>&1
+  [[ $profgpu == 1 ]] && scp -q "buildpc:$rf/Waybill.log" "$o/Waybill.log"
   for f in report.json frames.csv present.csv mem.csv timeline.txt profile.csv presentmon.out.txt presentmon.err.txt; do scp -q "buildpc:$rf/$f" "$o/" 2>/dev/null; done
   scp -q -r "buildpc:$rf/ui" "$o/" 2>/dev/null
   if [[ $mode == shots ]]; then   # stills as JPG (made on the build PC: a 3440x1440 PNG is 10 MB)

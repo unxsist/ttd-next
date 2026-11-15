@@ -8,12 +8,13 @@ targets.json (written beside each save by perf-cpu's makers, tools/perf/saves/):
 city in metres (tile * 8 + 4). "train" is the railway's train number (1-based) or 0/absent for none; "plane" the aircraft to
 follow (1 = the first in the views) or 0/absent.
 
-paths: comma list from close,default,out,pan,zoom,train,plane (default: all that the targets allow).
+paths: comma list from close,default,out,pan,zoom,platform,street,train,plane (default: all that the targets allow).
 Every path starts with a 3 s settle shot (named settle_*) that the reports leave out, so a cut to a new place
 (streaming, the surface cache, the upscaler's history) is not counted in the path that follows; it is counted in
 the run's whole-run numbers, as a player's jump would be.
 Each measured shot is named <path>_<n>; the reports group by the part before the first underscore.
 
+--profilegpu: a ProfileGPU dump with mesh draw events in the game's log, 4.5 s into each path's first shot.
 --stills: no settle shots (the director's shots mode settles each still itself).
 --ab variants.txt: an A/B run in one load. Each line "name: cvar=value cvar=value ..." is a variant; the first line is the
 base and must name every cvar the others change. Each variant sets its cvars (console commands at its first settle shot)
@@ -30,6 +31,8 @@ def main():
     ab, seconds = None, None
     stills = '--stills' in args
     if stills: args.remove('--stills')
+    profgpu = '--profilegpu' in args          # a ProfileGPU dump (with mesh draw events) in the log, 5 s into each path
+    if profgpu: args.remove('--profilegpu')
     if '--ab' in args:
         i = args.index('--ab'); ab = args[i + 1]; del args[i:i + 2]
     if '--seconds' in args:
@@ -62,6 +65,8 @@ def main():
         _shot(*a, **k)
         while pending:
             lines.append(f'at 0.0 cmd {pending.pop(0)}')
+        if profgpu and not a[0].startswith('settle_') and a[0].endswith('_1') and a[1] >= 6:
+            lines.extend(['at 4.0 cmd r.EmitMeshDrawEvents 1', 'at 4.5 cmd ProfileGPU', 'at 5.5 cmd r.EmitMeshDrawEvents 0'])
 
     def path(p, pre='', S=SECONDS, cmds=()):
         n = lambda k: f'{pre}{p}_{k}'
@@ -93,6 +98,11 @@ def main():
             for i in range(int(S / 5)):
                 shot(n(2 * i + 1), 2.5, ((cx, cy), (cx, cy)), (120, far), (45, 50), (35, 55), 'ease=inout cut=0')
                 shot(n(2 * i + 2), 2.5, ((cx, cy), (cx, cy)), (far, 120), (50, 45), (55, 35), 'ease=inout cut=0')
+        elif p in ('platform', 'street'):
+            # the crowds: the busiest station's platforms, the biggest town's main street, close (people, vehicles)
+            px, py = t[p]
+            settle(sp, (px, py), 110, 40, 30, cmds=cmds)
+            shot(n(1), S, ((px, py), (px + 30, py + 20)), (110, 100), (40, 80), (30, 28), 'ease=linear')
         elif p == 'plane':
             # following an aircraft (the first in the air, or the one named): FWbModes::FollowPoint
             what = 'air' + (str(int(t['plane'])) if int(t['plane']) > 1 else '')
@@ -102,7 +112,8 @@ def main():
             settle(sp, (cx, cy), 250, 60, 30, f'follow={int(t["train"])}', cmds=cmds)
             shot(n(1), S, ((cx, cy), (cx, cy)), (250, 250), (60, 100), (30, 30), f'follow={int(t["train"])} ease=linear')
 
-    allowed = ['close', 'default', 'out', 'pan', 'zoom'] + (['train'] if t.get('train') else []) + (['plane'] if t.get('plane') else [])
+    allowed = (['close', 'default', 'out', 'pan', 'zoom'] + [k for k in ('platform', 'street') if t.get(k)]
+               + (['train'] if t.get('train') else []) + (['plane'] if t.get('plane') else []))
     if ab:
         variants = []
         for l in open(ab):

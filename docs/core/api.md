@@ -2708,9 +2708,8 @@ carry hedges yet (the county and Hollowbrook keep their hedge objects).
 
 ## 24. Roads in eight directions, motorways, road vehicles that drive (quality pass, roads-core)
 
-> **Status (2026-11-15).** On main: 24.1, 24.2, 24.3, 24.4 (the node drag, polylines,
-> curves; not yet the upgrade tool, parts and profile) and 24.7 (vehicles on the lanes). Coming:
-> 24.5 bridges as records, 24.6 motorways. Rules: `docs/mechanics/14-road-vehicles.md` section 8.
+> **Status (2026-11-15).** On main: 24.1 to 24.5 (not yet the upgrade tool, parts and
+> profile), 24.6 the motorway class and corridor (not yet lanes, interchanges, plans), 24.7. Rules: `docs/mechanics/14-road-vehicles.md` section 8.
 > Built against it: `roads-engine` (drawing), `world` (generator), `build-lead` (the tool's feel),
 > `build-core` (earthworks). Tests: `core/tests/test_road.cpp` from
 > `a_lorry_takes_a_diagonal_road_and_a_curve_without_a_zigzag` on.
@@ -2823,15 +2822,31 @@ void road_lane_at(const Map&, const Terrain*, const RoadStep&, double along_mm, 
 Plans fill `Plan::parts` and `Plan::profile` (section 23) when those are on main: Ground runs,
 Bridge per deck, Crossing per level crossing.
 
-### 24.5 Bridges in eight headings
+### 24.5 Bridges in eight headings (on main)
 
-`Map::road_bridges`, a list of `RoadBridge { i32 hx, hy; u8 heading; u16 pieces; i32 level_mm; u8 kind; u16 road; }`:
-- from node (hx, hy), `pieces` pieces in `heading`, the deck at `level_mm`;
-- `road` is the deck's class and surface.
-
-A tile under a deck keeps its own road, track or water. The old `kTileRoadDeck` tiles load as
-records, and their flag is cleared. `road_bridge_at(map, tile)` lists the decks over a tile. Map
-line: `roadbridge hx hy heading pieces level_mm kind class surface`.
+`Map::road_bridges`: `RoadBridge { hx, hy (node A), heading (A to B), pieces, a_mm, b_mm (the banks), top_mm,
+road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 'RGEO' save block.
+- A straight run of road pieces from A in any of the eight headings, over whatever its tiles hold: they keep
+  it (a road, a railway, a motorway's corridor, water).
+- Its road climbs a metre per 8 m (`kRoadRampMmPerTile`) from each bank to its top:
+  `road_bridge_z_mm(bridge, s_mm)`. The screen eases the grade changes.
+- Clearance under it: 6 m over a road or a motorway, 7 m over track, 2 m over water (`kRoadClear*`).
+- **The drags bridge by themselves** (`tool::drag_road` node form, `road_polyline`, with `opt.bridges`).
+  Where a run meets water, a railway it cannot cross square on the level, or a motorway's corridor (a
+  motorway: every road and railway), the run leaves the ground. The bridge is that span plus its ramps,
+  on a straight of the route. Without room for the ramps on a straight, the plan says what is in the way.
+- `cmd::build_road(items, cls, surface, curves, bridges)` carries them (a3 the count). The plan items for
+  their pieces have `layer` kLayerBridge, `level` the deck's height and `cost` in `cost_bridge`.
+- `cmd::remove_road_bridge(hx, hy)` (70) takes one away whole from either end, a fifth back. It is refused
+  while a vehicle's way runs over it.
+- `road_bridge_from(map, hx, hy, heading)` gives the bridge leaving a node.
+- Vehicles cross them as one move: their steps have `RoadStep::bridge` set, and `road_lane_at` gives the
+  deck's height.
+- **For the engine:** `RoadGeometry::bridges` (`RoadBridgeView`: ends, heading, pieces, top, kind, its
+  deck's `RoadLine` with heights). Draw the high part as a deck on piers of its kind, and the low ends as
+  banks.
+- The old straight water bridges of the tile drag (`kTileRoadDeck`) stay as they were; the node drag makes
+  records.
 
 ### 24.6 Motorways and interchanges
 

@@ -1228,6 +1228,7 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::AircraftSetLine, "aircraft_set_line"},
     {CmdType::BuildRoad, "build_road"},
     {CmdType::SetRoadCurve, "set_road_curve"},
+    {CmdType::RemoveRoadBridge, "remove_road_bridge"},
     {CmdType::RemoveRoad, "remove_road"},
     {CmdType::BuildRoadStop, "build_road_stop"},
     {CmdType::RemoveRoadStop, "remove_road_stop"},

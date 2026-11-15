@@ -392,6 +392,17 @@ void road_lane_at(const Map& map, const Terrain* terrain, const RoadStep& s, dou
         }
         out.kind = kArcDepot;
     }
+    if (s.bridge != 0 && s.bridge <= map.road_bridges.size()) { // on a bridge: its road's own profile, eased over its changes of grade
+        const RoadBridge& b = map.road_bridges[s.bridge - 1u];
+        double ux, uy;
+        heading_vec(b.heading, ux, uy);
+        const double along = ((out.x - b.hx * 4.0) * ux + (out.y - b.hy * 4.0) * uy) * 1000.0;
+        const double len = road_bridge_len_mm(b);
+        double z = 0;
+        for (int k = -2; k <= 2; ++k) z += road_bridge_z_mm(b, static_cast<i32>(std::clamp(along + k * 3000.0, 0.0, len)));
+        out.z = z / 5000.0;
+        return;
+    }
     out.z = s.deck_mm >= 0 ? s.deck_mm / 1000.0 : ground_z(map, terrain, out.x, out.y);
 }
 

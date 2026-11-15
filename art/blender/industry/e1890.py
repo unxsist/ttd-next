@@ -65,7 +65,7 @@ def build_shop(seed=1890, variant=0):
     g.pop()
     g.anchor("door", (x0 + 0.95 if variant % 2 == 0 else x1 - 0.95, y0 - 0.9, 0.0))
     # the awning, let down over the window
-    more.awning(g, x0 + 0.45, x1 - 0.45, y0 - 0.12, zg - 0.85, rng, AWNINGS[(seed + variant) % len(AWNINGS)], out=1.55, drop=0.45)
+    more.awning(g, x0 + 0.45, x1 - 0.45, y0 - 0.12, zg - 0.85, rng, AWNINGS[(seed + variant) % len(AWNINGS)], out=1.55, drop=0.45, plain=variant % 2 == 1)
     # a projecting enamel sign on a wrought bracket at the first floor, double-sided, seen side-on from the street
     import town_signs
     px = x1 - 0.5 if variant % 2 == 0 else x0 + 0.5
@@ -488,6 +488,16 @@ def build_corner(seed=1893):
     P = []
     pr = random.Random(seed + 7)
     ik.weeds_along(P, (wx1 + 0.2, 7.1), (7.7, 7.1), pr, lambda x, y: 0.05, every=1.4, off=(0.0, 0.2), side=1, big=0.0, skip=0.5)
+    # hanging baskets of flowers on wrought brackets over the fascia, along both fronts: the pub's summer colour
+    for (bx_, by_, ox, oy) in ((-2.2, y0, 0.0, -1.0), (2.6, y0, 0.0, -1.0), (6.9, y0, 0.0, -1.0), (x0, -3.2, -1.0, 0.0), (x0, 0.6, -1.0, 0.0)):
+        zb = zg + 0.55
+        tip = (bx_ + ox * 0.55, by_ + oy * 0.55)
+        g.beam((bx_, by_, zb + 0.5), (tip[0], tip[1], zb + 0.5), 0.025, 0.025, "m_iron", ik.IRON, up=Z)
+        g.beam((bx_, by_, zb + 0.15), (bx_ + ox * 0.35, by_ + oy * 0.35, zb + 0.48), 0.018, 0.018, "m_iron", ik.IRON, up=Z)
+        g.tube([(tip[0], tip[1], zb + 0.5), (tip[0], tip[1], zb + 0.08)], 0.004, "m_iron", ik.IRON, segs=3)
+        g.lathe([(0.0, -0.18), (0.18, -0.12), (0.3, 0.02), (0.31, 0.06), (0.0, 0.05)], 10, "m_iron", (0.06, 0.06, 0.05), center=(tip[0], tip[1], zb))
+        ik.plant(P, "flowers_patch_b", (tip[0], tip[1], zb + 0.04), pr, 0.38)
+        ik.plant(P, "flowers_patch_a", (tip[0] + 0.05, tip[1] - 0.04, zb - 0.06), pr, 0.3)
     return {"main": g, "parts": [], "plants": P, "age": 0.7}
 
 

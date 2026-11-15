@@ -806,7 +806,20 @@ void plan_build_stop(World& w, const Command& c, bool exec, Plan& plan) {
     u32 join = kNoId;
     if (!choose_station(w, c.company, x, y, c.a[4], join)) problem(plan, Err::NoSuchEntity, x, y, 0);
     plan.id = join;
-    // What it would reach: houses and people, like a platform's plan.
+    // What it would reach: houses and people within its reach, like a platform's plan.
+    for (u32 ti = 0; ti < w.towns.slot_count(); ++ti) {
+        if (!w.towns.alive_at(ti)) continue;
+        for (const House& h : w.towns.at(ti).houses) {
+            if (max_of(abs_of(m.tile_x(h.tile) - x), abs_of(m.tile_y(h.tile) - y)) > part_reach_tiles(static_cast<u8>(kind))) continue;
+            const MapObject* o = m.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& type = w.content->objects[o->type];
+            ++plan.info[0];
+            plan.info[1] += h.population;
+            plan.info[2] += type.accept_passengers;
+            plan.info[3] += type.accept_mail;
+        }
+    }
     finish(w, c, plan);
     if (!exec || !plan.ok()) return;
     const u32 ti = m.tile_index(x, y);

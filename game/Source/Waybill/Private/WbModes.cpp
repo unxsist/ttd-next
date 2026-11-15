@@ -1550,7 +1550,15 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		// The camera follows the first ship or aircraft (its middle, a little above the water or at its height).
 		bFollowHave = false;
 		// ship, ship1, ship2 ...; air, air1 ...: which one (in the order of the views)
-		const int32 Which = FollowWhat.Len() > 3 && FChar::IsDigit(FollowWhat[FollowWhat.Len() - 1]) ? FCString::Atoi(*FollowWhat.Right(1)) : 0;
+		int32 Which = FollowWhat.Len() > 3 && FChar::IsDigit(FollowWhat[FollowWhat.Len() - 1]) ? FCString::Atoi(*FollowWhat.Right(1)) : 0;
+		// vehicles-engine (night 4): shipcycle / aircycle: each one in turn for modes.follow_cycle_s (6) seconds (a review of
+		// every vessel or aircraft from the game camera in one run)
+		if (FollowWhat.Contains(TEXT("cycle")))
+		{
+			const int32 Count = FollowWhat.StartsWith(TEXT("ship")) ? AllShips.Num() : FollowWhat.StartsWith(TEXT("air")) ? AllAir.Num() : 0;
+			const double Period = FMath::Max(1.0, double(FWbTune::Get().F(TEXT("modes.follow_cycle_s"), 6.0f)));
+			Which = Count > 0 ? int32(FMath::FloorToDouble(GameSeconds / Period)) % Count : 0;
+		}
 		if (FollowWhat.StartsWith(TEXT("ship")) && AllShips.IsValidIndex(Which)) { FollowAt = FVector(AllShips[Which].Pos.X, AllShips[Which].Pos.Y, AllShips[Which].WaterZ + 2.0); bFollowHave = true; }
 		if (FollowWhat.StartsWith(TEXT("air")) && AllAir.IsValidIndex(Which)) { FollowAt = AllAir[Which].Pos; bFollowHave = true; }
 		// roads-engine: road, road1 ...: the company's road vehicles (in the snapshot's order), at their roof

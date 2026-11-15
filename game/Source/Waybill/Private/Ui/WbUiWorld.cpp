@@ -394,6 +394,7 @@ void FWbUi::DrawCursorChip()
 	bool bTight = false;
 	if (ToolCurveNeedM > ToolCurveM) { Curve = FString::Printf(TEXT("curve too tight, %s m needed"), *WbFmt::Int(ToolCurveNeedM)); bTight = true; }
 	else if (ToolCurveM > 0) { Curve = FString::Printf(TEXT("%s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit); }
+	if (bToolJoins && !bRefused) { Curve = Curve.IsEmpty() ? FString(TEXT("joins")) : TEXT("joins \u00B7 ") + Curve; }
 	const float PriceW = D.TextW(Price, F6), CurveW = Curve.IsEmpty() ? 0.0f : 8.0f + D.TextW(Curve, F4);
 	const float Wd = FMath::CeilToFloat(8.0f + (bRefused ? 12.0f : 0.0f) + PriceW + CurveW + 8.0f);
 	FWbRect R(FMath::RoundToFloat(Pointer.X + 18.0f), FMath::RoundToFloat(Pointer.Y + 18.0f), Wd, 20.0f);

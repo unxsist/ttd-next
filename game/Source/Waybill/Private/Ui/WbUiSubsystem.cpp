@@ -234,6 +234,11 @@ namespace
 {
 	// ui (night 3): whether the world's build tools know a tool id (AWbBuild::SupportsTool, the building engineer's),
 	// asked where it exists so either branch can land first; until then the new modes' tools wait.
+	template <typename TS> bool WbUiSnapped(const TS* St)
+	{
+		if constexpr (requires { St->bSnapped; }) { return St && St->bSnapped; }
+		else { return false; }
+	}
 	template <typename TB> bool WbUiWorldHasTool(const TB* Build, const FString& Id)
 	{
 		if constexpr (requires { Build->SupportsTool(Id); }) { return Build && Build->SupportsTool(Id); }
@@ -523,6 +528,7 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 		const AWbBuild* Build = AWbBuild::Get(this);
 		const FWbBuildState* St = Build ? &Build->GetState() : nullptr;
 		Ui->ToolWhyNot = St && St->bHasPlan && !St->bOk && St->Problems.Num() > 0 ? St->Problems[0].Text : FString();
+		Ui->bToolJoins = St && St->bHasPlan && WbUiSnapped(St);
 		if (St)
 		{
 			// Each problem where it is (a little above the ground of its tile), the hint, and the notes the world's own

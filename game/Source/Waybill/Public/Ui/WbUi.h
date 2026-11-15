@@ -536,7 +536,8 @@ public:
 	int32 HoverFlow = INDEX_NONE;
 	void RefreshDemandStandIn();
 	void DrawDemand();
-	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);   // the pointer even while a drag on the world hides it from hovering
+	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);
+	bool bToolJoins = false;            // the drag's end is drawn to existing track (the world's FWbBuildState::bSnapped)   // the pointer even while a drag on the world hides it from hovering
 	/** Closes every window, toast, snack, menu and popover (scripts). */
 	void ResetTransient();
 	void SetSpeed(int32 Speed);

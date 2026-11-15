@@ -32,6 +32,15 @@ i32 rg_town_history(i32 year) {
         if (year <= yr[k]) return pm[k - 1] + (pm[k] - pm[k - 1]) * (year - yr[k - 1]) / (yr[k] - yr[k - 1]);
     return pm[7];
 }
+// The industrial town boomed with its mills and pits (1850-1914: terraces) and grew little after.
+i32 rg_mill_town_history(i32 year) {
+    static const i32 yr[] = {1650, 1800, 1850, 1905, 1935, 1965, 2000, 2050};
+    static const i32 pm[] = {30, 60, 230, 640, 740, 860, 1000, 1150};
+    if (year <= yr[0]) return pm[0];
+    for (int k = 1; k < 8; ++k)
+        if (year <= yr[k]) return pm[k - 1] + (pm[k] - pm[k - 1]) * (year - yr[k - 1]) / (yr[k] - yr[k - 1]);
+    return pm[7];
+}
 
 enum Style : u8 { kStyleCore = 0, kStyleTerrace = 1, kStyleCrescent = 2, kStyleEstate = 3, kStyleClose = 4 };
 Style rg_style_of(i32 built) { return built < 1840 ? kStyleCore : built < 1915 ? kStyleTerrace : built < 1946 ? kStyleCrescent : built < 1980 ? kStyleEstate : kStyleClose; }
@@ -106,7 +115,8 @@ void Gen::build_places() {
         g.plan.assign(GN, 0);
         g.opens.assign(GN, 0);
         g.built.assign(GN, 0);
-        const i32 hist_now = rg_town_history(year);
+        const auto hist = [&](i32 y) { return p.kind == kPlaceIndustrial ? rg_mill_town_history(y) : rg_town_history(y); };
+        const i32 hist_now = hist(year);
         // How far each tile is from a road through the place (towns stretch out along their roads).
         std::vector<i32> road_d(GN, 1 << 20);
         {
@@ -146,7 +156,7 @@ void Gen::build_places() {
                 d = d * (rd <= 3 ? 70 : rd <= 10 ? 70 + (rd - 3) * 4 : 100) / 100;
                 i32 yr = 1650;
                 const i64 want_pm = d * d * hist_now / max_of<i64>(1, static_cast<i64>(R) * R);
-                while (yr < 2100 && rg_town_history(yr) < want_pm) yr += 5;
+                while (yr < 2100 && hist(yr) < want_pm) yr += 5;
                 g.built[a] = static_cast<i16>(yr);
             }
         const auto free_at = [&](i32 x, i32 y) { return g.in(x, y) && g.st[g.at(x, y)] == 0 && g.plan[g.at(x, y)] == 0; };
@@ -164,7 +174,7 @@ void Gen::build_places() {
             if (today(x, y)) g.st[a] = 1;
             else {
                 g.plan[a] = 1;
-                g.opens[a] = static_cast<i32>(static_cast<i64>(p.people) * rg_town_history(g.built[a]) / max_of(1, hist_now));
+                g.opens[a] = static_cast<i32>(static_cast<i64>(p.people) * hist(g.built[a]) / max_of(1, hist_now));
             }
         };
         const auto is_street = [&](i32 x, i32 y) { return g.in(x, y) && (g.st[g.at(x, y)] == 1 || g.plan[g.at(x, y)] != 0); };

@@ -312,9 +312,9 @@ object civic_1885_chapel_a building footprint 2 3 height 16 population 0 accept 
 object school_1895_board_a building footprint 4 3 height 18 population 12 accept 30 10 class 2 plot housing years 1870 1917 per 3000 keep
 object bank_1890_a building footprint 2 2 height 21 population 12 accept 40 40 accepts goods 20 class 3 plot centre site corner years 1860 1917 per 4000 keep
 object market_1880_hall_a building footprint 4 3 height 17 population 20 accept 80 30 accepts flour 60 accepts goods 60 class 2 plot centre site square years 1860 1917 per 3000 keep
-object warehouse_1880_quay_a building footprint 3 2 height 23 population 20 accept 8 6 accepts grain 40 accepts goods 30 class 3 plot industry site water years 1850 1917
+object warehouse_1880_quay_a building footprint 3 2 height 23 population 20 accept 8 6 accepts grain 40 accepts goods 30 class 3 plot industry site water years 1850 1917 keep
 object cemetery_1870_a building footprint 6 6 height 23 population 2 accept 4 2 class 1 site edge years 1850 1917 per 6000 keep
-object brewery_1880_a building footprint 4 3 height 32 population 40 accept 10 8 accepts grain 60 class 3 plot industry site edge years 1850 1917 per 6000
+object brewery_1880_a building footprint 4 3 height 32 population 40 accept 10 8 accepts grain 60 class 3 plot industry site edge years 1850 1917 per 6000 keep
 object pub_1935_roadhouse_a building footprint 3 3 height 13 population 6 accept 30 8 accepts goods 20 class 2 plot centre years 1925 1949 per 4000 main_road keep
 object fire_1935_a building footprint 2 2 height 18 population 8 accept 10 6 class 2 plot centre years 1925 1949 per 6000 main_road keep
 object store_1930_dept_a building footprint 4 2 height 23 population 30 accept 80 30 accepts goods 100 accepts flour 20 class 3 plot centre years 1920 1949 per 8000 keep

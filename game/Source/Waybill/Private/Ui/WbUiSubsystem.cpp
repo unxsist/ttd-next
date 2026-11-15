@@ -229,6 +229,17 @@ private:
 	TSet<FKey> Consumed;
 };
 
+namespace
+{
+	// ui (night 3): whether the world's build tools know a tool id (AWbBuild::SupportsTool, the building engineer's),
+	// asked where it exists so either branch can land first; until then the new modes' tools wait.
+	template <typename TB> bool WbUiWorldHasTool(const TB* Build, const FString& Id)
+	{
+		if constexpr (requires { Build->SupportsTool(Id); }) { return Build && Build->SupportsTool(Id); }
+		else { return false; }
+	}
+}
+
 // ------------------------------------------------------------------------------------------------ subsystem
 
 UWbUiSubsystem::UWbUiSubsystem() = default;
@@ -501,6 +512,8 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	TickMenus(DeltaTime);
 	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
 	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
+	// ui (night 3): which of the bar's tools the world can use in this build (the new modes arrive through the night).
+	if (Frame % 30 == 0) { if (const AWbBuild* Build = AWbBuild::Get(this)) { for (FWbVmTool& T : Ui->Model.Tools) { if (T.Mode != TEXT("rail") && T.Mode != TEXT("shared")) { T.bReady = WbUiWorldHasTool(Build, T.Id); } } } }
 	Ui->ToolProblems.Reset();
 	Ui->ToolHint.Reset();
 	Ui->ToolNote.Reset();

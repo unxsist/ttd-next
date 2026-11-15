@@ -260,7 +260,9 @@ struct FWbWorldThing
 	FVector2f MapPos = FVector2f::ZeroVector;   // map metres, for the mini-map and "go there"
 };
 struct FWbVmToolOption { FString Icon, Name, Desc; };
-struct FWbVmTool { FString Id, Icon, Name, Key, Desc, Unit; int64 Price = 0; TArray<FWbVmToolOption> Options; };
+/** A build tool. Mode: the build bar's group (rail, road, water, air; "shared" for land and remove, in every mode).
+ *  bReady: the world's tools can use it in this build; one that is not yet says when it comes (Later). */
+struct FWbVmTool { FString Id, Icon, Name, Key, Desc, Unit, Mode = TEXT("rail"), Later; int64 Price = 0; bool bReady = true; TArray<FWbVmToolOption> Options; };
 struct FWbVmNews { FString Kicker, Headline, Picture; };
 struct FWbVmCatalogueItem { FString Id, Name, Role; int64 Price = 0, Running = 0; int32 Speed = 0, Power = 0, Pull = 0, Reliability = 0, Life = 0, Since = 0, Owned = 0, Thumb = 0; bool bNew = false; };
 struct FWbVmFinanceRow { FString Label; TArray<int64> Amounts; bool bIncome = true; };
@@ -458,6 +460,8 @@ public:
 	/** A simplified drawing exists for small sizes (steam_s ...): the prototype's icon() rule. */
 	FName IconName(const FString& Name, float Size);
 	void Ico(const FString& Name, float X, float Y, float Size, const FWbCol& C) { D.Icon(IconName(Name, Size), X, Y, Size, C); }
+	/** An icon of the art kit, or another while it has not been drawn yet (tonight's sheet). */
+	FString IconOr(const FString& Name, const TCHAR* Else) const { return Icons.Has(FName(*Name)) ? Name : FString(Else); }
 	/** .live: the second camera with its chips and buttons. */
 	void LiveView(FWbWindow& Win, const FWbVmVehicle& V, const FWbRect& R, bool bPinnable, bool bRoundBottom);
 
@@ -498,6 +502,18 @@ public:
 	FString ToolHint, ToolNote;
 	int32 ToolProblemsDrawn = 0;       // pinned this frame (scripts: expect problems)
 	void SetTool(const FString& Id, int32 Option = 0);
+	// The build bar's modes: the tools of one mode at a time on the digits, land and remove in every mode.
+	FString BuildMode = TEXT("rail");
+	void SetBuildMode(const FString& Mode);
+	/** The tools of a mode in bar order (indices into Model.Tools); shared ones not included. */
+	TArray<int32> ModeTools(const FString& Mode) const;
+	/** The key a tool answers to: the n-th of its mode (tool.n), land and remove their own. */
+	FString ToolKey(int32 ToolIndex) const;
+	/** The next thing a new player could do: a sentence, the key that starts it and what a click on it does ("tool:<id>",
+	 *  "panel:<id>"); empty when there is nothing to say (the first line runs). */
+	void NextStep(FString& OutText, FString& OutKey, FString& OutDo) const;
+	void DrawNextStep(float BarTop);
+	bool bHintDismissed = false;
 	/** Closes every window, toast, snack, menu and popover (scripts). */
 	void ResetTransient();
 	void SetSpeed(int32 Speed);
@@ -660,6 +676,7 @@ private:
 	void DrawMiniMap();
 	void DrawWorld();
 	void DrawToolProblems();
+	void DrawCursorChip();
 	void DrawProtoLabels();
 	void DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward);
 	void DrawToasts();

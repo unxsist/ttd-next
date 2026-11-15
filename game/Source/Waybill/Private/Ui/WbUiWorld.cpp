@@ -362,3 +362,35 @@ void FWbUi::DrawToolProblems()
 	}
 	ToolProblemsDrawn = Tags.Num();
 }
+
+void FWbUi::DrawCursorChip()
+{
+	// The price at the pointer while a plan is in hand (night 3): what it costs (red when it cannot be built or paid), and
+	// the big curve it makes. The strip above the bar says the same and why not; this is the glance at the work itself.
+	if (Tool.IsEmpty() || ToolCount <= 0 || bDemo || HotSurface != 0) { return; }
+	const FWbVmTool* T = nullptr;
+	for (const FWbVmTool& Tl : Model.Tools) { if (Tl.Id == Tool) { T = &Tl; } }
+	if (!T) { return; }
+	const int64 Cost = ToolCost != 0 ? ToolCost : T->Price * ToolCount;
+	const bool bRefused = !ToolWhyNot.IsEmpty(), bShort = Cost > Model.Company.Balance && Model.Company.bMoneyKnown;
+	const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 11.0f);
+	const FString Price = Cost < 0 ? WbFmt::Money(-Cost) + TEXT(" back") : WbFmt::Money(Cost);
+	FString Curve;
+	bool bTight = false;
+	if (ToolCurveNeedM > ToolCurveM) { Curve = FString::Printf(TEXT("curve too tight, %s m needed"), *WbFmt::Int(ToolCurveNeedM)); bTight = true; }
+	else if (ToolCurveM > 0) { Curve = FString::Printf(TEXT("%s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit); }
+	const float PriceW = D.TextW(Price, F6), CurveW = Curve.IsEmpty() ? 0.0f : 8.0f + D.TextW(Curve, F4);
+	const float Wd = FMath::CeilToFloat(8.0f + (bRefused ? 12.0f : 0.0f) + PriceW + CurveW + 8.0f);
+	FWbRect R(FMath::RoundToFloat(In.Mouse.X + 18.0f), FMath::RoundToFloat(In.Mouse.Y + 18.0f), Wd, 20.0f);
+	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(In.Mouse.X - 12.0f - Wd); }
+	if (R.B() > H - 104.0f) { R.Y = FMath::RoundToFloat(In.Mouse.Y - 12.0f - R.H); }
+	D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
+	if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
+	D.Fill(R, P->WorldLabel, 3.0f);
+	if (bRefused || bShort) { D.Stroke(R, P->Neg.MulA(0.6f), 3.0f, 1.0f, false); }
+	float X = R.X + 8.0f;
+	if (bRefused) { D.Fill(FWbRect(X, R.Y + 7.0f, 6.0f, 6.0f), P->Neg, 3.0f); X += 12.0f; }
+	X += RowText(D, X, R.Y, 20.0f, Price, F6, bRefused || bShort ? P->Neg : Cost < 0 ? P->Pos : P->Text);
+	if (!Curve.IsEmpty()) { RowText(D, X + 8.0f, R.Y, 20.0f, Curve, F4, bTight ? P->Warn : P->Text2); }
+}

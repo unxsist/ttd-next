@@ -1982,7 +1982,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	const FVector Origin = WbRail::Origin();
 	// Engine A (night 3): on a road bridge's deck the traffic drives at the deck, not on the river under it.
 	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
-	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 900.0f);
+	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 600.0f);
 	const double LampsWithin = FWbTune::Get().F(TEXT("traffic.lamps_m"), 450.0f);
 	const FVector2D Cam(CamMap.X, CamMap.Y);
 	FleetLamps.Reset();

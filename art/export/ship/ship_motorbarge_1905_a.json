@@ -15,7 +15,71 @@
    8.3953
   ]
  },
- "parts": [],
+ "parts": [
+  {
+   "mesh": "ship_motorbarge_1905_a_coal",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    -1.9
+   ],
+   "cargo": [
+    "coal"
+   ],
+   "fill": "scale_z"
+  },
+  {
+   "mesh": "ship_motorbarge_1905_a_ore",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    -1.9
+   ],
+   "cargo": [
+    "iron_ore"
+   ],
+   "fill": "scale_z"
+  },
+  {
+   "mesh": "ship_motorbarge_1905_a_logs",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cargo": [
+    "wood",
+    "pulp"
+   ]
+  },
+  {
+   "mesh": "ship_motorbarge_1905_a_planks",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cargo": [
+    "planks"
+   ]
+  },
+  {
+   "mesh": "ship_motorbarge_1905_a_covers",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cargo": [
+    "*"
+   ]
+  }
+ ],
  "anchors": {
   "bow": [
    0.0,
@@ -55,7 +119,7 @@
   "helm": [
    0.0,
    12.2,
-   3.3057
+   2.0157
   ],
   "door": [
    -2.1,
@@ -63,34 +127,37 @@
    0.7057
   ]
  },
- "tris": 62782,
+ "tris": 59702,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
   "m_hull_boot",
-  "m_ship_deck",
+  "m_ship_green",
   "m_hull_black",
+  "m_ship_cream",
+  "m_timber_tar",
+  "m_timber_tar_tarp",
+  "m_ship_black",
   "m_ship_grey",
   "m_iron",
-  "m_ship_black",
   "m_ship_white",
   "m_rope_dark",
   "emit_nav_white",
+  "m_paint_boat_varnish",
   "m_brass",
   "glass_ship",
-  "m_ship_green",
-  "m_timber_oak",
   "m_ship_red",
   "m_timber_dark",
   "m_canvas",
   "m_paint_boat_cream",
   "m_ship_blue",
   "m_rope",
+  "m_timber_oak",
   "nosnow_rubber"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3725280,
+ "bytes": 3531216,
  "problems": [],
  "notes": "Riveted motor barge of about 1910, a family aboard. Diesel (hot-bulb) exhaust at exhaust_main: a thin grey-blue puff. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 5.05,
@@ -103,12 +170,17 @@
  "capacity_t": 350,
  "cargo": [
   "coal",
+  "iron_ore",
   "grain",
+  "flour",
   "goods",
-  "stone",
   "steel",
   "wood",
-  "paper"
+  "pulp",
+  "planks",
+  "paper",
+  "oil",
+  "fuel"
  ],
  "waters": [
   "canal",
@@ -154,15 +226,15 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_ship_deck": {
-   "texture": "hull_steel_rusty",
+  "m_ship_green": {
+   "texture": "hull_steel_painted",
    "library": "ships",
    "covers_m": [
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.45,
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -175,6 +247,42 @@
    ],
    "albedo_gain": 0.6,
    "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_cream": {
+   "texture": "paint_white_superstructure",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_tar": {
+   "texture": "timber_tarred",
+   "library": "ships",
+   "covers_m": [
+    1.5,
+    1.5
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_black": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -202,18 +310,6 @@
    "roughness_spread": 1.2,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_ship_black": {
-   "texture": "hull_steel_painted",
-   "library": "ships",
-   "covers_m": [
-    2.0,
-    2.0
-   ],
-   "albedo_gain": 0.5,
-   "normal_strength": 0.3,
-   "roughness_spread": 1.0,
-   "uv": "TEXCOORD_0 in metres"
-  },
   "m_ship_white": {
    "texture": "paint_white_superstructure",
    "library": "ships",
@@ -224,30 +320,6 @@
    "albedo_gain": 0.5,
    "normal_strength": 0.25,
    "roughness_spread": 1.0,
-   "uv": "TEXCOORD_0 in metres"
-  },
-  "m_ship_green": {
-   "texture": "hull_steel_painted",
-   "library": "ships",
-   "covers_m": [
-    2.0,
-    2.0
-   ],
-   "albedo_gain": 0.45,
-   "normal_strength": 0.3,
-   "roughness_spread": 1.0,
-   "uv": "TEXCOORD_0 in metres"
-  },
-  "m_timber_oak": {
-   "texture": "lock_gate_timber",
-   "library": "ships",
-   "covers_m": [
-    2.0,
-    2.0
-   ],
-   "albedo_gain": 0.8,
-   "normal_strength": 1.0,
-   "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_ship_red": {
@@ -309,6 +381,18 @@
    "normal_strength": 0.3,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_oak": {
+   "texture": "lock_gate_timber",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
   }
  },
  "material_params": {
@@ -339,13 +423,13 @@
    "roughness": 0.55,
    "metallic": 0.0
   },
-  "m_ship_deck": {
+  "m_ship_green": {
    "base_color_linear": [
-    0.107,
-    0.0319,
-    0.0194
+    0.0194,
+    0.0612,
+    0.0296
    ],
-   "roughness": 0.78,
+   "roughness": 0.55,
    "metallic": 0.0
   },
   "m_hull_black": {
@@ -355,6 +439,42 @@
     0.011
    ],
    "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_ship_cream": {
+   "base_color_linear": [
+    0.552,
+    0.4564,
+    0.2623
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_timber_tar": {
+   "base_color_linear": [
+    0.013,
+    0.0103,
+    0.008
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_timber_tar_tarp": {
+   "base_color_linear": [
+    0.0176,
+    0.0423,
+    0.0232
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_ship_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0097
+   ],
+   "roughness": 0.55,
    "metallic": 0.0
   },
   "m_ship_grey": {
@@ -373,15 +493,6 @@
     0.0144
    ],
    "roughness": 0.62,
-   "metallic": 0.0
-  },
-  "m_ship_black": {
-   "base_color_linear": [
-    0.0091,
-    0.0091,
-    0.0097
-   ],
-   "roughness": 0.55,
    "metallic": 0.0
   },
   "m_ship_white": {
@@ -411,6 +522,15 @@
    "roughness": 0.3,
    "metallic": 0.0
   },
+  "m_paint_boat_varnish": {
+   "base_color_linear": [
+    0.1812,
+    0.0482,
+    0.0116
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
   "m_brass": {
    "base_color_linear": [
     0.7454,
@@ -427,24 +547,6 @@
     0.007
    ],
    "roughness": 0.05,
-   "metallic": 0.0
-  },
-  "m_ship_green": {
-   "base_color_linear": [
-    0.0194,
-    0.0612,
-    0.0296
-   ],
-   "roughness": 0.55,
-   "metallic": 0.0
-  },
-  "m_timber_oak": {
-   "base_color_linear": [
-    0.1384,
-    0.0887,
-    0.0482
-   ],
-   "roughness": 0.8,
    "metallic": 0.0
   },
   "m_ship_red": {
@@ -476,11 +578,11 @@
   },
   "m_paint_boat_cream": {
    "base_color_linear": [
-    0.5647,
-    0.4452,
-    0.2232
+    0.6584,
+    0.5149,
+    0.2623
    ],
-   "roughness": 0.42,
+   "roughness": 0.4,
    "metallic": 0.0
   },
   "m_ship_blue": {
@@ -501,6 +603,15 @@
    "roughness": 0.9,
    "metallic": 0.0
   },
+  "m_timber_oak": {
+   "base_color_linear": [
+    0.1384,
+    0.0887,
+    0.0482
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
   "nosnow_rubber": {
    "base_color_linear": [
     0.008,
@@ -516,11 +627,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 40.7,
-  "coverage": 0.528,
-  "area_m2": 1333.5,
+  "px_per_m": 42.6,
+  "coverage": 0.538,
+  "area_m2": 1241.22,
   "borrowed_faces": 96,
-  "seconds": 28.3,
+  "seconds": 24.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -533,10 +644,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.16,
-   0.029,
-   0.203,
-   0.343
+   0.231,
+   0.025,
+   0.237,
+   0.479
   ]
  }
 }

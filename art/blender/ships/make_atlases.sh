@@ -27,3 +27,20 @@ magick -size 2048x2048 xc:'#2e3a2c' \
   -depth 8 "$out/nb_atlas.png"
 rm -rf $t
 echo "$out/nb_atlas.png"
+
+# The container lines' 40 ft sides (2d's box_<line> sheets, the upper panel), one per row of 1600 x 340, in this order:
+# orvane (rust red), castellan (blue), hartland (green), merrow (teal), brightsea (orange), caskie (grey, cropped by hand).
+t=$(mktemp -d)
+for b in orvane castellan hartland merrow brightsea; do
+  magick box_$b/box_$b.png -crop 100%x50%+0+0 +repage -fuzz 7% -trim +repage -shave 4x4 $t/$b.png
+done
+magick box_caskie/box_caskie.png -crop 1455x344+41+150 +repage -shave 4x4 $t/caskie.png
+args=()
+y=4
+for b in orvane castellan hartland merrow brightsea caskie; do
+  args+=( \( $t/$b.png -resize 1600x332! \) -geometry +4+$y -composite )
+  y=$((y + 340))
+done
+magick -size 2048x2048 xc:'#505050' "${args[@]}" -depth 8 "$out/box_atlas.png"
+rm -rf $t
+echo "$out/box_atlas.png"

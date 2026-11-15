@@ -103,6 +103,8 @@ enum class CmdType : u8 {
     SellRoadVehicle = 66,// a0 road vehicle, in a depot
     RoadVehicleSetLine = 67, // a0 road vehicle, a1 line (-1: none)
     RoadVehicleToDepot = 68, // a0 road vehicle, a1 depot or -1 the nearest
+    SetRoadCurve = 69,   // a0 hx, a1 hy (the corner node), a2 heading in (0..7), a3 turn (+1 right, -1 left), a4 radius mm (0 removes the
+                         // curve at that corner). A big road curve (docs/core/api.md 24.2); map making, free
     // Core 2, destinations and transfers (docs/core/api.md 19): numbers 80 to 99.
     SetDemand = 80,      // a0 the demand rule: 0 anywhere (slice 1), 1 destinations. (Game setup.)
     // Water (night 3, core 4: docs/core/api.md 22). Numbers 120-139.
@@ -243,6 +245,8 @@ enum class Err : u16 {
     AirportsTooClose,  // an air line's stops must be 2 km apart
     AircraftUsingIt,   // an aircraft is on the airport or bound for it
     NotAnAirport,      // the station has no airport
+    // Building over relief (docs/mechanics/19)
+    ClimbTooSteep,     // n1 = metres between the ends asked for, n2 = the most this route can climb at its gradient
     Count
 };
 

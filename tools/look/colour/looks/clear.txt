@@ -1,0 +1,13 @@
+# A, clear afternoon: a third of the haze, neutral camera, cloud shadows that read, leaves their own green
+air.high.top = 0.14
+air.high.add = 0.02
+exposure = -0.35
+grade.saturation = 1.0
+grade.contrast = 1.06
+grade.temp = 6500
+local.shadows = 0.85
+sun.color.spring = 1.0, 0.88, 0.72
+cloud.shadow.strength = 0.6
+cloud.cover.spring = -0.12
+foliage.spring = 0.92, 0.96, 0.80
+foliage2.spring = 0.88, 0.98, 0.76

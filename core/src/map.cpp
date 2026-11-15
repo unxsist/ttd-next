@@ -23,6 +23,9 @@ void Map::reset(i32 width, i32 height, i32 base_level) {
     curves.clear();
     curve_info.clear();
     curve_index.clear();
+    road_curves.clear();
+    road_curve_info.clear();
+    road_curve_index.clear();
 }
 
 bool Map::chunk_unchanged(const Map& older, i32 cx, i32 cy) const {
@@ -146,7 +149,7 @@ bool tile_equal(const Tile& a, const Tile& b) {
            a.bridge == b.bridge && a.bridge_level == b.bridge_level && a.tunnel == b.tunnel && a.tunnel_level == b.tunnel_level && a.owner == b.owner &&
            a.station == b.station && a.forest_type == b.forest_type && a.forest_density == b.forest_density && a.formation == b.formation &&
            a.formation_level == b.formation_level && a.bridge_kind == b.bridge_kind && a.depot == b.depot && a.signals == b.signals && a.road == b.road && a.rail == b.rail &&
-           a.guide == b.guide && a.guide_form == b.guide_form && a.guide_level == b.guide_level && a.guide_signals == b.guide_signals;
+           a.guide == b.guide && a.guide_form == b.guide_form && a.guide_level == b.guide_level && a.guide_signals == b.guide_signals && a.hedge == b.hedge;
 }
 
 void Map::save(Writer& w) const {
@@ -258,6 +261,9 @@ constexpr GroundInfo kGround[static_cast<int>(Ground::Count)] = {
     {"field_rapeseed", 'y'}, {"field_roots", 'r'}, {"field_ploughed", 'u'}, {"forest_floor", 'f'},
     {"rock", 'k'},        {"sand", 's'},        {"water", 'w'},         {"road_cobble", 'C'},
     {"lane_dirt", 'l'},   {"paving", 'P'},      {"gravel", 'v'},        {"garden", 'd'},
+    {"heath", 'h'},       {"marsh", 'M'},       {"salt_marsh", 'S'},    {"shingle", 'i'},
+    {"scrub", 'b'},       {"orchard", 'o'},     {"allotment", 'a'},     {"park", 'K'},
+    {"field_maize", 'z'}, {"field_flax", 'x'},  {"field_bulbs", 'B'},   {"field_potato", 't'},
 };
 } // namespace map_impl
 

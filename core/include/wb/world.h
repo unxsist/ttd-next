@@ -496,8 +496,17 @@ struct RoadStep {
     u8 entry = 0;  // Edge it comes in by (out of a depot: the door)
     u8 exit = 0;   // Edge it leaves by (== entry: it turns round, or a bay, or in at a depot door)
     u8 move = 0;   // RoadMove
-    u16 len = 0;   // mm along its lane
+    u16 len = 0;   // mm along its lane (the lane's own length: straights, the lane's share of the arcs at its ends)
     i32 deck_mm = -1; // on a bridge: the road's height there (mm); -1 on the ground
+    // Geometry (docs/core/api.md 24.7), filled by road_fill_geometry from the map and the steps either side.
+    i8 turn_in = 0, turn_out = 0; // the kink behind it and ahead of it whose fillet reaches into it: 45 degree steps, + right, 0 none
+    u16 k_in = 0, k_out = 0;      // the fillet's tangent there, mm (0: a sharp corner or none)
+    u16 d_in = 0, d_out = 0;      // how far that kink's node lies behind its entry / beyond its exit (mm): a wide
+                                  // fillet reaches over several pieces of a plain run
+    u16 curve = 0;                // on a big road curve: its index in Map::road_curves + 1, else 0
+    u16 cpos = 0;                 // the piece's place along that curve
+    i32 rmin_mm = 0;              // the tightest lane radius in the step (its speed), 0 straight
+    u8 lane = 0;                  // a motorway lane, 0 the left one
 };
 
 struct RoadVehicle : Carrier {
@@ -521,6 +530,7 @@ struct RoadVehicle : Carrier {
     bool hold = false;          // InDepot: it was sent here and stays
     u32 breakdown_stop = 0;     // ticks it still stands after a fault
     u32 breakdown_slow = 0;     // ticks it still runs at half speed
+    i64 kerb_odo = -1;          // its odometer when it last pulled away from a kerbside stop (the screen eases it back into its lane), -1 none
     i32 length_mm = 0;          // derived from its type
 };
 

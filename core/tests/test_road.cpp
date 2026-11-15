@@ -9,6 +9,7 @@
 #include "wb/api.h"
 #include "wb/road.h"
 #include "wb/tool.h"
+#include "wb/present/road_geom.h"
 #include "wb/present/why.h"
 
 using namespace wb;
@@ -651,4 +652,315 @@ WB_TEST(a_depot_clears_the_trees_round_it_and_undo_plants_them_again) {
     WB_MUST(w, cmd::undo());
     WB_EXPECT_EQ(w.map.objects.live_count(), before);
     WB_EXPECT_EQ(w.hash(), h0);
+}
+
+// ---- The quality pass: roads in eight directions (docs/mechanics/14 section 8) ------------------------
+namespace {
+
+// Lays road along nodes: from (hx, hy), `n` pieces in each heading of `legs` in turn. Arms are added to
+// what the tiles have. Returns the build command.
+Command road_along_nodes(const Map& m, i32 hx, i32 hy, std::initializer_list<std::pair<int, int>> legs, std::vector<std::pair<i32, i32>>* nodes = nullptr) {
+    std::vector<RoadItem> items;
+    const auto add = [&](i32 x, i32 y, u8 arms) {
+        for (RoadItem& it : items)
+            if (it.x == x && it.y == y) {
+                it.arms = static_cast<u8>(it.arms | arms);
+                return;
+            }
+        items.push_back(RoadItem{x, y, arms, false});
+    };
+    if (nodes != nullptr) nodes->push_back({hx, hy});
+    for (const auto& leg : legs)
+        for (int k = 0; k < leg.second; ++k) {
+            const i32 nx = hx + kHeadingHx[leg.first], ny = hy + kHeadingHy[leg.first];
+            const i32 tx = (hx + nx) / 4, ty = (hy + ny) / 4;
+            u8 arms = 0;
+            for (int e = 0; e < 4; ++e)
+                if ((kEdgeHx[e] == hx - 2 * tx && kEdgeHy[e] == hy - 2 * ty) || (kEdgeHx[e] == nx - 2 * tx && kEdgeHy[e] == ny - 2 * ty)) arms = static_cast<u8>(arms | (1u << e));
+            add(tx, ty, arms);
+            hx = nx;
+            hy = ny;
+            if (nodes != nullptr) nodes->push_back({hx, hy});
+        }
+    (void)m;
+    return cmd::build_road(items, kRoadMain);
+}
+
+} // namespace
+
+WB_TEST(a_lorry_takes_a_diagonal_road_and_a_curve_without_a_zigzag) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 96, 96, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 500000;
+    w.companies[0].unlimited = false;
+    // East along a row for 12 tiles, a 45 degree kink north-east, a long diagonal, a big curve back to east, east again.
+    // Start at the west edge's middle of tile (4, 10): node (8, 21).
+    const i32 hx0 = 8, hy0 = 21;
+    TrackCurve curve;
+    curve.layer = kRoadCurveLayer;
+    curve.heading = 1;
+    curve.turn = 1;
+    curve.hx = hx0 + 12 * 2 + 30; // the corner: 12 east, then 30 north-east
+    curve.hy = hy0 + 30;
+    curve.radius_mm = 60000;
+    CurveInfo info;
+    { // where its staircase runs (on a map with road everywhere)
+        Map full = w.map;
+        for (i32 y = 0; y < full.height(); ++y)
+            for (i32 x = 0; x < full.width(); ++x) full.tile(x, y).road = make_road(kRoadMain, 15, kSurfaceMarked);
+        WB_EXPECT(road_curve_walk(full, curve, info));
+    }
+    WB_MUST(w, road_along_nodes(w.map, hx0, hy0, {{2, 12}, {1, info.ahx - (hx0 + 24)}}));
+    {
+        std::vector<RoadItem> items;
+        for (const PieceRef r : info.pieces) {
+            const u32 t = ref_tile(r);
+            items.push_back(RoadItem{w.map.tile_x(t), w.map.tile_y(t), static_cast<u8>((1u << kPieceEndA[ref_piece(r)]) | (1u << kPieceEndB[ref_piece(r)])), false});
+        }
+        WB_MUST(w, cmd::build_road(items, kRoadMain));
+    }
+    WB_MUST(w, road_along_nodes(w.map, info.bhx, info.bhy, {{2, 12}}));
+    std::printf("  curve: %zu pieces, %d mm, A (%d,%d) B (%d,%d)\n", info.pieces.size(), info.len_mm, info.ahx, info.ahy, info.bhx, info.bhy);
+    WB_MUST(w, cmd::set_road_curve(curve.hx, curve.hy, curve.heading, curve.turn, curve.radius_mm));
+    WB_EXPECT(w.map.road_curve_info.size() == 1 && w.map.road_curve_info[0].ok);
+    // Stops at both ends, a depot, a lorry line (the coal lorry carries nothing here: it just runs).
+    const u32 a = WB_MUST(w, cmd::build_road_stop(6, 10, kPartBusStop, 0, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_road_stop(info.bhx / 2 + 8, info.bhy / 2, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(8, 11, kEdgeS)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_bus")}));
+    const u32 bus = WB_MUST(w, cmd::buy_road_vehicle(line, depot)).id;
+    // Drive it; measure the heading change between ticks of the lane at its front, and how far it strays.
+    double worst_turn_deg = 0, worst_jump = 0;
+    u32 driven = 0, arrivals = 0;
+    double prev_h = 1e9, px = 0, py = 0;
+    bool had = false;
+    i32 diag_steps = 0, diag_kinks = 0, seams = 0;
+    for (int t = 0; t < 30 * 300; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        const RoadVehicle* v = w.road_vehicles.get(bus);
+        if (v == nullptr || v->state == RoadState::InDepot || v->path.empty() || v->at_stop) {
+            had = false;
+            continue;
+        }
+        const RoadStep& s = v->path[v->head_idx];
+        if (t % 30 == 0) // every step boundary ahead joins up
+            for (u32 k = v->head_idx; k + 1 < v->path.size(); ++k) {
+                present::RoadLanePoint e0, e1;
+                present::road_lane_at(w.map, nullptr, v->path[k], v->path[k].len, 1.5, e0);
+                present::road_lane_at(w.map, nullptr, v->path[k + 1], 0, 1.5, e1);
+                const double gap = std::hypot(e0.x - e1.x, e0.y - e1.y);
+                const double dh = std::abs(std::atan2(e0.hy, e0.hx) - std::atan2(e1.hy, e1.hx));
+                if ((gap > 0.02 || (dh > 0.01 && dh < 6.27)) && v->path[k + 1].move <= kMoveRight && v->path[k].move <= kMoveRight) {
+                    ++seams;
+                    if (seams < 8)
+                        std::printf("    seam %.3f m %.2f deg: %d,%d %d->%d (tin %d k %d d %d / tout %d k %d d %d len %d) then %d,%d %d->%d (tin %d k %d d %d / tout %d k %d d %d len %d)\n", gap, dh * 57.3,
+                                    w.map.tile_x(v->path[k].tile), w.map.tile_y(v->path[k].tile), v->path[k].entry, v->path[k].exit, v->path[k].turn_in, v->path[k].k_in, v->path[k].d_in,
+                                    v->path[k].turn_out, v->path[k].k_out, v->path[k].d_out, v->path[k].len, w.map.tile_x(v->path[k + 1].tile), w.map.tile_y(v->path[k + 1].tile),
+                                    v->path[k + 1].entry, v->path[k + 1].exit, v->path[k + 1].turn_in, v->path[k + 1].k_in, v->path[k + 1].d_in, v->path[k + 1].turn_out,
+                                    v->path[k + 1].k_out, v->path[k + 1].d_out, v->path[k + 1].len);
+                }
+            }
+        if (s.move > kMoveRight) {
+            had = false;
+            continue;
+        }
+        if (s.move != kMoveStraight && s.curve == 0) {
+            ++diag_steps;
+            if (s.turn_in != 0) ++diag_kinks;
+        }
+        present::RoadLanePoint p;
+        present::road_lane_at(w.map, nullptr, s, v->head_off, 1.5, p);
+        const double h = std::atan2(p.hy, p.hx);
+        if (had) {
+            double d = std::abs(h - prev_h);
+            if (d > 3.14159265) d = 2 * 3.14159265 - d;
+            worst_turn_deg = std::max(worst_turn_deg, d * 180 / 3.14159265);
+            worst_jump = std::max(worst_jump, std::hypot(p.x - px, p.y - py));
+            ++driven;
+        }
+        prev_h = h;
+        px = p.x;
+        py = p.y;
+        had = true;
+    }
+    std::printf("  driven %u ticks, %u arrivals; worst heading change between ticks %.2f deg, worst move %.3f m; diagonal steps %d, kinked %d\n", driven,
+                arrivals, worst_turn_deg, worst_jump, diag_steps, diag_kinks);
+    WB_EXPECT(arrivals >= 2);
+    WB_EXPECT(driven > 1000);
+    WB_EXPECT(worst_turn_deg < 2.0);
+    WB_EXPECT(worst_jump < 0.8);
+    WB_EXPECT_EQ(seams, 0);
+    // It saves and loads with its curve and its vehicle's steps, and runs on identically.
+    std::vector<u8> snap;
+    w.save_snapshot(snap);
+    World back;
+    std::string err;
+    WB_EXPECT(back.load_snapshot(snap.data(), snap.size(), content, &err));
+    WB_EXPECT_EQ(back.hash(), w.hash());
+    for (int t = 0; t < 600; ++t) {
+        w.step();
+        back.step();
+    }
+    WB_EXPECT_EQ(back.hash(), w.hash());
+    WB_EXPECT_EQ(back.map.road_curves.size(), 1u);
+}
+
+WB_TEST(road_geometry_draws_diagonals_and_junctions_and_joins_across_chunks) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 64, 64, kLand, 3);
+    // A street east-west along row 20, a diagonal one from it to the north-east, a street crossing it north to south.
+    WB_MUST(w, road_along_nodes(w.map, 4, 41, {{2, 40}}));  // row 20: from x 2 to x 21 (40 half tiles)
+    WB_MUST(w, road_along_nodes(w.map, 20, 41, {{1, 30}})); // a diagonal from node (20, 41) north-east
+    WB_MUST(w, road_along_nodes(w.map, 31, 42, {{4, 10}})); // south across the street at x 15 (a crossroads), on for 9 tiles
+    present::RoadGeometry all;
+    present::build_road_geometry(w.map, nullptr, 0, 0, 64, 64, all);
+    std::printf("  whole map: %zu lines, %zu junctions, %zu dead ends\n", all.lines.size(), all.junctions.size(), all.dead_ends.size());
+    WB_EXPECT(all.junctions.size() >= 2); // the T and where the diagonal leaves the street
+    // Every line is continuous (no gap over 2.1 m between samples, no turn over 25 degrees between them).
+    double worst_gap = 0, worst_turn = 0;
+    for (const present::RoadLine& l : all.lines)
+        for (std::size_t i = 1; i < l.samples.size(); ++i) {
+            const present::RoadSample& a = l.samples[i - 1];
+            const present::RoadSample& b = l.samples[i];
+            worst_gap = std::max(worst_gap, std::hypot(b.pos.x - a.pos.x, b.pos.y - a.pos.y));
+            worst_turn = std::max(worst_turn, std::acos(std::clamp(a.dir.x * b.dir.x + a.dir.y * b.dir.y, -1.0, 1.0)) * 57.2958);
+        }
+    std::printf("  worst gap %.3f m, worst turn between samples %.2f deg\n", worst_gap, worst_turn);
+    WB_EXPECT(worst_gap < 2.1);
+    WB_EXPECT(worst_turn < 25.0);
+    // The diagonal is one straight line at 45 degrees, nowhere a staircase: its middle samples all head north-east.
+    bool diag = false;
+    for (const present::RoadLine& l : all.lines) {
+        if (l.kind != present::RoadLineKind::Run || l.samples.size() < 20) continue;
+        const present::RoadSample& mid = l.samples[l.samples.size() / 2];
+        if (std::abs(mid.dir.x - 0.7071) < 0.01 && std::abs(mid.dir.y - 0.7071) < 0.01) diag = true;
+    }
+    WB_EXPECT(diag);
+    // In 32-tile chunks: every run's ends meet another run's end at the same point (or the map's road ends there).
+    std::vector<present::RoadLine> parts;
+    for (i32 cy = 0; cy < 64; cy += 32)
+        for (i32 cx = 0; cx < 64; cx += 32) {
+            present::RoadGeometry g;
+            present::build_road_geometry(w.map, nullptr, cx, cy, cx + 32, cy + 32, g);
+            for (present::RoadLine& l : g.lines)
+                if (l.kind == present::RoadLineKind::Run) parts.push_back(std::move(l));
+        }
+    u32 unmatched = 0;
+    for (const present::RoadLine& l : parts) {
+        const present::RoadSample& e = l.samples.back();
+        const double ex = e.pos.x, ey = e.pos.y;
+        if (std::fmod(ex, 256.0) > 0.01 && std::fmod(ey, 256.0) > 0.01) continue; // not on a chunk edge
+        bool found = false;
+        for (const present::RoadLine& o : parts) {
+            if (&o == &l) continue;
+            for (const present::RoadSample* s : {&o.samples.front(), &o.samples.back()})
+                if (std::hypot(s->pos.x - ex, s->pos.y - ey) < 0.001 && std::abs(std::abs(s->dir.x * e.dir.x + s->dir.y * e.dir.y) - 1) < 1e-6) found = true;
+        }
+        if (!found && ex > 0.01 && ey > 0.01) ++unmatched;
+    }
+    std::printf("  %zu runs in 4 chunks, %u ends on a chunk edge without a partner\n", parts.size(), unmatched);
+    WB_EXPECT_EQ(unmatched, 0u);
+}
+
+WB_TEST(the_node_drag_lays_a_run_a_bend_on_a_big_curve_and_a_diagonal) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 96, 96, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 500000;
+    w.companies[0].unlimited = false;
+    tool::RoadDragOptions opt;
+    opt.cls = kRoadMain;
+    tool::Node reached;
+    const Command c = tool::drag_road(w.map, tool::Node{8, 21}, tool::Node{78, 51}, opt, &reached);
+    std::vector<TrackCurve> curves;
+    road_curves_of(c, curves);
+    const Plan p = expect_plan_ok(w, c, "drag");
+    std::printf("  drag: %zu tiles, %zu curve(s), radius %d m, reached (%d, %d), price %lld\n", p.items.size(), curves.size(), curves.empty() ? 0 : curves[0].radius_mm / 1000,
+                reached.hx, reached.hy, static_cast<long long>(p.cost));
+    WB_EXPECT(reached.hx == 78 && reached.hy == 51);
+    WB_EXPECT_EQ(curves.size(), 1u);
+    WB_EXPECT_EQ(p.curves.size(), 1u);
+    WB_MUST(w, c);
+    WB_EXPECT_EQ(w.map.road_curves.size(), 1u);
+    WB_EXPECT(!w.map.road_curve_info.empty() && w.map.road_curve_info[0].ok);
+    // Every tile of it is a plain road (two arms): no staircase corners left over, no junctions.
+    u32 plain = 0, other = 0;
+    for (i32 y = 0; y < 96; ++y)
+        for (i32 x = 0; x < 96; ++x) {
+            const u16 r = w.map.tile(x, y).road;
+            if (r == 0) continue;
+            (road_arm_count(r) == 2 ? plain : other) += 1;
+        }
+    WB_EXPECT_EQ(other, 0u);
+    WB_EXPECT(plain > 40);
+    // A drag that ends on a house stops short of it.
+    WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 60 * kTileMm + kHalfTileMm, 10 * kTileMm + kHalfTileMm, 0, 1));
+    const Command short_c = tool::drag_road(w.map, tool::Node{80, 21}, tool::Node{122, 21}, opt, &reached);
+    std::printf("  a drag onto a house at tile 60: reached node (%d, %d)\n", reached.hx, reached.hy);
+    WB_EXPECT(reached.hx == 120 && reached.hy == 21);
+    WB_EXPECT(w.plan(short_c).ok());
+    // A polyline: snapped into eight headings with curves at its bends.
+    const Command pl = tool::road_polyline(w.map, {{8000 * 5, 8000 * 60 + 4000}, {8000 * 30, 8000 * 60 + 4000}, {8000 * 50, 8000 * 80 + 4000}, {8000 * 80, 8000 * 80 + 4000}}, opt, &reached);
+    road_curves_of(pl, curves);
+    std::printf("  polyline: %zu curves, reached (%d, %d)\n", curves.size(), reached.hx, reached.hy);
+    WB_EXPECT_EQ(curves.size(), 2u);
+    WB_MUST(w, pl);
+}
+
+WB_TEST(queues_and_junctions_move_without_jitter) {
+    // The crossroads of crossing_streams_take_turns_at_a_junction, busier: eight buses each way.
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_MUST(w, tool::drag_road(w.map, 30, 2, 30, 30));
+    const u32 south = WB_MUST(w, cmd::build_road_stop(30, 4, kPartBusStop, 0, -2)).id;
+    const u32 north = WB_MUST(w, cmd::build_road_stop(30, 28, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(31, 6, kEdgeW)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, south, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, north, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {w.content->find_vehicle("test_bus")}));
+    for (int k = 0; k < 7; ++k) {
+        WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+        WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    }
+    // Per vehicle: when it last started moving; a start followed by a stop within a second is jitter.
+    std::vector<i32> started(64, -1000), last_speed(64, 0);
+    u32 jitter = 0, stops = 0, arrivals = 0, backwards = 0;
+    std::vector<i64> odo(64, 0);
+    for (int t = 0; t < 30 * 900; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        for (u32 i = 0; i < w.road_vehicles.slot_count() && i < 64; ++i) {
+            if (!w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& v = w.road_vehicles.at(i);
+            if (v.odometer_mm < odo[i]) ++backwards;
+            odo[i] = v.odometer_mm;
+            if (v.state == RoadState::InDepot || v.at_stop) {
+                last_speed[i] = 0;
+                continue;
+            }
+            if (last_speed[i] == 0 && v.speed_q > 0) started[i] = t;
+            if (last_speed[i] > 0 && v.speed_q == 0) {
+                ++stops;
+                if (t - started[i] < 30) ++jitter;
+            }
+            last_speed[i] = v.speed_q;
+        }
+    }
+    std::printf("  14 buses, 15 minutes: %u arrivals, %u stops in the street, %u of them within a second of starting, %u ticks going backwards\n", arrivals, stops,
+                jitter, backwards);
+    WB_EXPECT(arrivals > 40);
+    WB_EXPECT_EQ(backwards, 0u);
+    WB_EXPECT(jitter * 20 <= stops); // at most one stop in twenty comes right after a start
 }

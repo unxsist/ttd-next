@@ -1,0 +1,74 @@
+{
+ "id": "ship_motorbarge_1965_a_ore",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.95,
+   -14.55,
+   0.7966
+  ],
+  "max": [
+   1.95,
+   9.75,
+   3.3007
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 15196,
+ "materials": [
+  "m_load_ore"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 775460,
+ "problems": [],
+ "notes": "moving part of ship_motorbarge_1965_a; its origin is its pivot",
+ "part_kind": "cargo",
+ "wmask": {
+  "file": "ship_motorbarge_1965_a_ore_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 40.9,
+  "coverage": 0.44,
+  "area_m2": 275.07,
+  "borrowed_faces": 0,
+  "seconds": 137.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.004,
+   0.009,
+   0.031,
+   0.519
+  ]
+ },
+ "part_of": "ship_motorbarge_1965_a",
+ "age": 0.5,
+ "surfaces": {
+  "m_load_ore": {
+   "texture": "ore_heap",
+   "library": "rolling",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.95,
+   "normal_strength": 1.4,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ }
+}

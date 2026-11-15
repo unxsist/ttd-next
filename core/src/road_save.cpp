@@ -2,6 +2,7 @@
 // tagged block at the end of the save stream, written only when there is something in it, so a
 // game without road parts, road lines or road vehicles saves exactly as before.
 #include "sim_internal.h"
+#include "wb/road.h"
 
 namespace wb {
 
@@ -220,6 +221,91 @@ bool road_load_block(World& w, const u8* data, std::size_t size, const std::vect
         }
     }
     return true;
+}
+
+// ---- 'RGEO' (docs/core/api.md 24.8): road curves and the geometry of the road vehicles' steps ----------
+void road_geo_save_block(const World& w, std::vector<u8>& out) {
+    bool any = !w.map.road_curves.empty();
+    for (u32 i = 0; i < w.road_vehicles.slot_count() && !any; ++i) any = w.road_vehicles.alive_at(i);
+    if (!any) return;
+    Writer o(&out);
+    o.put_u32(static_cast<u32>(w.map.road_curves.size()));
+    for (const TrackCurve& c : w.map.road_curves) {
+        o.put_u8(c.heading);
+        o.put_i8(c.turn);
+        o.put_i32(c.hx);
+        o.put_i32(c.hy);
+        o.put_i32(c.radius_mm);
+    }
+    u32 n = 0;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) n += w.road_vehicles.alive_at(i) ? 1u : 0u;
+    o.put_u32(n);
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        const RoadVehicle& v = w.road_vehicles.at(i);
+        o.put_u32(w.road_vehicles.id_at(i));
+        o.put_u32(static_cast<u32>(v.path.size()));
+        for (const RoadStep& st : v.path) {
+            o.put_i8(st.turn_in);
+            o.put_i8(st.turn_out);
+            o.put_u16(st.k_in);
+            o.put_u16(st.k_out);
+            o.put_u16(st.d_in);
+            o.put_u16(st.d_out);
+            o.put_u16(st.curve);
+            o.put_u16(st.cpos);
+            o.put_i32(st.rmin_mm);
+            o.put_u8(st.lane);
+        }
+        o.put_i64(v.kerb_odo);
+    }
+}
+
+bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
+    Reader r(data, size);
+    w.map.road_curves.resize(r.get_count(14));
+    for (TrackCurve& c : w.map.road_curves) {
+        c.layer = static_cast<u8>(kRoadCurveLayer);
+        c.heading = r.get_u8();
+        c.turn = r.get_i8();
+        c.hx = r.get_i32();
+        c.hy = r.get_i32();
+        c.radius_mm = r.get_i32();
+    }
+    if (!r.ok()) return false;
+    w.map.rebuild_road_curves();
+    const u32 n = r.get_count(16);
+    for (u32 k = 0; k < n && r.ok(); ++k) {
+        RoadVehicle* v = w.road_vehicles.get(r.get_u32());
+        const u32 steps = r.get_count(19);
+        if (v == nullptr || steps != v->path.size()) return false;
+        for (RoadStep& st : v->path) {
+            st.turn_in = r.get_i8();
+            st.turn_out = r.get_i8();
+            st.k_in = r.get_u16();
+            st.k_out = r.get_u16();
+            st.d_in = r.get_u16();
+            st.d_out = r.get_u16();
+            st.curve = r.get_u16();
+            st.cpos = r.get_u16();
+            st.rmin_mm = r.get_i32();
+            st.lane = r.get_u8();
+        }
+        v->kerb_odo = r.get_i64();
+    }
+    return r.ok() && r.at_end();
+}
+
+// A save from before 'RGEO': its vehicles' steps get their geometry from the map as it is now.
+void road_geo_after_old_load(World& w) {
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        RoadVehicle& v = w.road_vehicles.at(i);
+        if (v.path.empty()) continue;
+        road_fill_geometry(w.map, v.path, 0, v.path.size());
+        if (v.head_idx < v.path.size() && v.head_off > v.path[v.head_idx].len) v.head_off = v.path[v.head_idx].len;
+        if (v.goal_idx != kNoId && v.goal_idx < v.path.size() && v.goal_off > v.path[v.goal_idx].len) v.goal_off = v.path[v.goal_idx].len;
+    }
 }
 
 } // namespace wb

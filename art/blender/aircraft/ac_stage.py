@@ -317,6 +317,7 @@ def main():
     dist = targets.get("dist", {})
     shots = {"far": (dist.get("far", 600.0), 135.0, 4.0, 40.0), "mid": (dist.get("mid", 250.0), 135.0, 2.8, 38.0), "near": (60.0, 85.0, 2.8, 28.0),
              "air": (260.0, 135.0, 2.8, 32.0)}
+    bpy.context.scene.cycles.texture_limit_render = "1024"     # keeps the run under 4 GB with every library texture loaded
     print(f"stage {sc}: {len(st.placed)} objects placed, {sum(shapes.tri_count(o) for o in st.placed)} triangles")
     for name in [n for n in a.get("shots", "far,mid,near,air").split(",") if n and n != "none"]:
         wb.gamecam(st.placed, wb.out(f"stage_{sc}_{name}.jpg"), shot=shots[name], target=targets[name], samples=int(a.get("samples", 64)), ground=False,

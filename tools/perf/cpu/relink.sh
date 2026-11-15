@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 source tools/mem/ue-env.sh
-export UE_SLOT_LABEL="${UE_SLOT_LABEL:-perf-cpu}" UE_GAME_DIR="${UE_GAME_DIR:-C:/Games/WaybillPerfCpu}"
+export UE_SLOT_LABEL=perf-cpu UE_GAME_DIR=C:/Games/WaybillPerfCpu   # (tools/mem/ue-env.sh sets its own WaybillMem)
 tools/buildpc/ue-build.sh --game
 gwin="${UE_GAME_DIR//\//\\}"; cwin="${UE_BEAST_DIR//\//\\}"
 tools/buildpc/brun.sh "if (Get-Process Waybill* -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '$gwin*' }) { 'a game from the package is running: not replaced'; exit 1 }

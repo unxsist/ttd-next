@@ -1,0 +1,32 @@
+{
+ "id": "coach_1988_a_sign_blind_market_square",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.5,
+   -5.7165,
+   3.0672
+  ],
+  "max": [
+   0.5,
+   -5.7165,
+   3.2128
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2,
+ "materials": [
+  "m_sign_blind_market_square"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 169648,
+ "problems": [],
+ "notes": "signwriting of coach_1988_a (kind livery, group blind): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "coach_1988_a",
+ "group": "blind"
+}

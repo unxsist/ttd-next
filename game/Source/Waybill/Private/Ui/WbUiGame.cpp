@@ -2,6 +2,7 @@
 // the map's places (the town, the stations), the trains, the mini-map picture, and the model the windows
 // read. Everything shown here is the simulation's; what it cannot answer is left out or shown as a dash
 // (the prototype's sample state is only the showcase, UWbUiSubsystem::Mode 1).
+#include "WbProfile.h"
 #include "Ui/WbUiSubsystem.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
@@ -1911,7 +1912,7 @@ void UWbUiSubsystem::UpdateWorld()
 		// longer there: 5 s on a county, 20 s on a region; track and names (a station, a depot) still at once.
 		const double LandEvery = S->map->map.width() > 1024 ? 20.0 : S->map->map.width() > 300 ? 10.0 : 5.0;
 		const bool bNow = WS->BuiltFor == nullptr || S->map->track_revision != WS->BuiltTrackRev || S->map->meta_revision != WS->BuiltMetaRev || FPlatformTime::Seconds() - WS->BuiltAt > LandEvery;
-		if (bNow) { BuildPlaces(*S); }
+		if (bNow) { WB_SCOPE(UiBuildPlaces); BuildPlaces(*S); }
 	}
 	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace && Frame > 8)      // after the camera's own start-up, which sets its default view
 	{
@@ -1931,7 +1932,7 @@ void UWbUiSubsystem::UpdateWorld()
 			Cam->SetTarget(Pose);
 		}
 	}
-	ApplyClock(*S);
+	{ WB_SCOPE(UiClock); ApplyClock(*S); }
 	// Quality pass (perf-cpu measured 3.6 to 4.1 ms a frame on the busy region): the model is read from the snapshot
 	// at most eight times a second, or at once after the player did something; between, only what moves (the trains'
 	// places, for their tags and pick boxes) is brought up to date. Money, loads and states do not need 60 Hz.
@@ -1939,13 +1940,13 @@ void UWbUiSubsystem::UpdateWorld()
 	const bool bModelDue = Mode != 2 || bModelDirty || NowS - ModelReadAt >= 0.125 || WS->BuiltFor != LastModelPlaces;
 	if (bModelDue)
 	{
-		{ TRACE_CPUPROFILER_EVENT_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); } }
+		{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); } }
 		ModelReadAt = NowS; bModelDirty = false; LastModelPlaces = WS->BuiltFor;
-		{ TRACE_CPUPROFILER_EVENT_SCOPE(UiThings); UpdateThings(); }
+		{ WB_SCOPE(UiThings); UpdateThings(); }
 	}
 	else
 	{
-		TRACE_CPUPROFILER_EVENT_SCOPE(UiMoving);
+		WB_SCOPE(UiMoving);
 		RefreshMoving(*S);
 	}
 }

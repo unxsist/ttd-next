@@ -31,8 +31,10 @@ def vehicle(vid, name, asset, years, life, kmh, mass, power, tractive, brake, pr
     if trailer:
         t = side(trailer)
         tl = int(round(t["length"] * 1000))
-        hitch = r  # the fifth wheel over the tractor's rear axle
-        kp = int(round((t["length"] / 2 + t["kingpin"][1]) * 1000)) if "kingpin" in t else 1500  # the kingpin, from the trailer's front
+        # The fifth wheel (or a bendy bus's turntable): the sidecar's hitch, else over the tractor's rear axle.
+        hitch = int(round((d["length"] / 2 + d["hitch"][1]) * 1000)) if "hitch" in d else r
+        pin = t.get("kingpin") or t.get("hitch")  # the trailer's kingpin (the rear section's turntable pin), from its front
+        kp = int(round((t["length"] / 2 + pin[1]) * 1000)) if pin else 1500
         L = hitch + tl - kp
         lines.append(f"  trailer {trailer} {tl} {hitch}")
     lines += [f"  length {L}", f"  mass {mass}", f"  power {power}", f"  tractive {tractive}", f"  max_speed {mms(kmh)}",
@@ -68,12 +70,14 @@ later("van_1912_mail", "Pelham mail van", "van_1912_a", (1912, 1935), 15, 40, 15
       maker="Pelham", successor="van_1935_mail")
 later("bus_1914_chara_a", "Ashcombe charabanc", "bus_1914_chara_a", (1913, 1930), 15, 40, 4000, 30000, 14000, 1200, 2200, 500, "passengers", 28, "diesel",
       maker="Ashcombe", duty="coach_road", fare=1100, successor="bus_1925_sd_a")
-later("bus_1925_sd_a", "Selwood saloon bus", "bus_1925_sd_a", (1922, 1950), 18, 55, 6000, 45000, 18000, 1500, 2600, 600, "passengers", 32, "diesel",
+later("bus_1925_sd_a", "Selwood saloon bus", "bus_1925_sd_a", (1922, 1950), 18, 55, 6000, 45000, 18000, 1500, 2600, 600, "passengers", 30, "diesel",
       maker="Selwood", successor="bus_1932_dd_a")
 later("coach_1952_a", "Penrose motor coach", "coach_1952_a", (1950, 1985), 20, 90, 9000, 100000, 30000, 2000, 5500, 1100, "passengers", 41, "diesel",
       maker="Penrose", duty="coach_road", fare=1150, successor="coach_1988_a")
 later("coach_1988_a", "Orwell express coach", "coach_1988_a", (1985, 2035), 20, 110, 13000, 260000, 50000, 2400, 12000, 1700, "passengers", 49, "diesel",
       maker="Orwell", duty="coach_road", fare=1150)
+later("bus_1998_artic_a", "Fenwold articulated bus", "bus_1998_artic_a", (1998, 2040), 18, 80, 16000, 220000, 50000, 2200, 14000, 2200, "passengers", 100,
+      "diesel", trailer="bus_1998_artic_a_rear", maker="Fenwold")
 later("bus_2024_ev_a", "Fenwold electric bus", "bus_2024_ev_a", (2024, 0), 15, 90, 13000, 250000, 50000, 2400, 13000, 700, "passengers", 70, "electric",
       maker="Fenwold")
 # Lorries: one row per cargo, sharing the art of their generation.

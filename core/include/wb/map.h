@@ -287,6 +287,19 @@ constexpr bool operator==(const RoadBridge& a, const RoadBridge& b) {
            a.road == b.road && a.kind == b.kind && a.owner == b.owner;
 }
 
+// A slip road's link to or from a motorway (docs/core/api.md 24.6): a one-way lane from node A to node B, both
+// on lines in `heading`, that eases sideways from the lane at A to the lane at B (an interchange's taper).
+struct RoadLink {
+    i32 ax = 0, ay = 0;    // node A (half tiles): where it leaves
+    i32 bx = 0, by = 0;    // node B: where it joins
+    u8 heading = 0;        // 0 N .. 7 NW, the way it is travelled
+    u8 interchange = 0;    // 0 none, else which interchange made it (its index + 1, for taking it away together)
+    i32 lane_a_mm = 0;     // its lane's offset to the left of the line through A (a motorway's outer lane, or a road's)
+    i32 lane_b_mm = 0;
+    i32 len_mm = 0;        // along its lane
+    u16 road = 0;          // class and surface (its speed)
+};
+
 // What a curve is on the map (derived from TrackCurve by curve_walk; Map::rebuild_curves).
 struct CurveInfo {
     bool ok = false;
@@ -368,6 +381,10 @@ public:
     std::vector<RoadBridge> road_bridges;
     std::vector<std::pair<u32, u32>> road_bridge_ends;
     void rebuild_road_bridges(); // (road_geom.cpp)
+    // Slip-road links (docs/core/api.md 24.6), indexed by node A: ((ay << 16 | ax), link), sorted.
+    std::vector<RoadLink> road_links;
+    std::vector<std::pair<u32, u32>> road_link_starts;
+    void rebuild_road_links(); // (road_geom.cpp)
 
 private:
     struct TileChunk {

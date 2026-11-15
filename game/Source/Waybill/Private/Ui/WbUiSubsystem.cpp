@@ -1,4 +1,5 @@
 #include "Ui/WbUiSubsystem.h"
+#include "WbProfile.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
 #include "WbBuild.h"
@@ -538,6 +539,7 @@ void UWbUiSubsystem::GoTo(const FVector2f& MapM)
 
 void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry)
 {
+	WB_SCOPE(UiPaint);
 	if (!Ui) { return; }
 	// Quality pass: while the movie player's loading screen is up (a level loading) the interface does not paint: the
 	// world it would point at is not there, and the screen is the loading screen's alone.
@@ -690,11 +692,12 @@ void UWbUiSubsystem::CopyToolLine(const FWbBuildState& St)
 void UWbUiSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Ui);
 	if (!Ui) { return; }
 	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Tick);
 	uint64 C0 = FPlatformTime::Cycles64();
 	++Frame;
-	TickMenus(DeltaTime);
+	{ WB_SCOPE(UiMenus); TickMenus(DeltaTime); }
 	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
 	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
 	// ui (night 3): which of the bar's tools the world can use in this build (the new modes arrive through the night).
@@ -763,11 +766,12 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	}
 	auto TLap = [&C0](double& Acc) { const uint64 C1 = FPlatformTime::Cycles64(); Acc += FPlatformTime::ToMilliseconds64(C1 - C0); C0 = C1; };
 	TLap(UiCost.Rest);
-	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Simulation); StepSimulation(DeltaTime); }
+	{ WB_SCOPE(UiStepSim); StepSimulation(DeltaTime); }
 	TLap(UiCost.Sim);
-	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_World); UpdateDemandLook(DeltaTime); UpdateWorld(); }
+	{ WB_SCOPE(UiDemand); UpdateDemandLook(DeltaTime); }
+	{ WB_SCOPE(UiWorld); UpdateWorld(); }
 	TLap(UiCost.World);
-	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_LiveViews); UpdateLiveViews(); }
+	{ WB_SCOPE(UiLiveViews); UpdateLiveViews(); }
 	TLap(UiCost.Live);
 	++UiCost.Ticks;
 	if (FilmLeft > 0 && !bShotPending)

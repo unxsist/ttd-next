@@ -1,9 +1,11 @@
 #include "WbCapture.h"
+#include "WbProfile.h"
 #include "EngineUtils.h"
 #include "WbBuild.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbFuture.h"
+#include "WbModes.h"
 #include "WbGameMode.h"
 #include "WbRailWorld.h"
 #include "WbSky.h"
@@ -16,6 +18,7 @@
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/Runnable.h"
 #include "HAL/RunnableThread.h"
@@ -315,6 +318,7 @@ void AWbCapture::RequestStill(const FString& Name)
 void AWbCapture::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Capture);
 	if (bFinished)
 	{
 		return;
@@ -405,10 +409,16 @@ void AWbCapture::Tick(float DeltaTime)
 			if (F.bUser) { Cam->ReleaseDirected(); Cam->SetTarget(Pose); }
 			else { Cam->SetDirected(Pose, bCut); }
 			const int32 Follow = Shot ? Shot->Follow : 0;
-			if (Follow != FollowTrain)
+			const FString What = Shot ? Shot->FollowWhat : FString();
+			if (Follow != FollowTrain || What != FollowWhat)
 			{
 				FollowTrain = Follow;
-				if (Follow > 0)
+				FollowWhat = What;
+				if (!What.IsEmpty())
+				{
+					Cam->SetFollow([What](FVector& Out) { return FWbModes::FollowPoint(What, Out); });
+				}
+				else if (Follow > 0)
 				{
 					TWeakObjectPtr<AWbTrains> Trains = AWbTrains::Get(this);
 					Cam->SetFollow([Trains, Follow](FVector& Out) { return Trains.IsValid() && Trains->GetTrainPosition(Follow - 1, Out); });
@@ -518,6 +528,8 @@ void AWbCapture::Tick(float DeltaTime)
 		Sample.Render = FPlatformTime::ToMilliseconds(GRenderThreadTime);
 		Sample.Gpu = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
 		Sample.Shot = Shot;
+		static IConsoleVariable* Pct = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+		Sample.ScreenPct = Pct ? Pct->GetFloat() : 100.0f;
 		Samples.Add(Sample);
 		Time += DeltaTime;
 		if (FPlatformTime::Seconds() - WallStart >= Seconds)
@@ -631,22 +643,47 @@ void AWbCapture::Finish()
 		Report->SetNumberField(TEXT("frames_over_25ms"), Hitches);
 		if (bHaveDirector)
 		{
+			// Per shot (perf gate, tools/perf/report.py): the mean, the 99th percentile, the worst and the frames over 25 ms,
+			// for the whole frame and each thread.
 			TArray<TSharedPtr<FJsonValue>> PerShot;
 			for (int32 i = 0; i < Director.GetShots().Num(); ++i)
 			{
-				double F = 0.0, G = 0.0; int32 N = 0;
-				for (const FSample& X : Samples) { if (X.Shot == i) { F += X.Frame; G += X.Gpu; ++N; } }
+				TArray<float> F, G, R, U;
+				for (const FSample& X : Samples) { if (X.Shot == i) { F.Add(X.Frame); G.Add(X.Game); R.Add(X.Render); U.Add(X.Gpu); } }
+				const int32 N = F.Num();
 				if (N > 0)
 				{
 					TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
 					O->SetStringField(TEXT("shot"), Director.GetShots()[i].Name);
+					O->SetNumberField(TEXT("index"), i);
 					O->SetNumberField(TEXT("frames"), N);
-					O->SetNumberField(TEXT("avg_fps"), 1000.0 * N / F);
-					O->SetNumberField(TEXT("gpu_ms_avg"), G / N);
+					auto Put = [&](TArray<float>& V, const TCHAR* Prefix)
+					{
+						double Sum = 0.0;
+						for (float X : V) { Sum += X; }
+						V.Sort();
+						O->SetNumberField(FString(Prefix) + TEXT("_ms_avg"), Sum / N);
+						O->SetNumberField(FString(Prefix) + TEXT("_ms_p99"), V[FMath::Min(N - 1, int32(N * 0.99))]);
+						O->SetNumberField(FString(Prefix) + TEXT("_ms_max"), V.Last());
+						return Sum / N;
+					};
+					int32 Over25 = 0;
+					for (float X : F) { Over25 += X > 25.0f ? 1 : 0; }
+					const double Fa = Put(F, TEXT("frame"));
+					Put(G, TEXT("game")); Put(R, TEXT("render")); Put(U, TEXT("gpu"));
+					O->SetNumberField(TEXT("avg_fps"), 1000.0 / FMath::Max(Fa, 0.001));
+					O->SetNumberField(TEXT("frames_over_25ms"), Over25);
 					PerShot.Add(MakeShared<FJsonValueObject>(O));
 				}
 			}
 			Report->SetArrayField(TEXT("shots"), PerShot);
+		}
+		// Every frame, for the gate's own statistics and plots (tools/perf/report.py).
+		{
+			FString Csv = TEXT("frame_ms,game_ms,render_ms,gpu_ms,shot,screen_pct\n");
+			Csv.Reserve(Samples.Num() * 40);
+			for (const FSample& X : Samples) { Csv += FString::Printf(TEXT("%.3f,%.3f,%.3f,%.3f,%d,%.1f\n"), X.Frame, X.Game, X.Render, X.Gpu, X.Shot, X.ScreenPct); }
+			FFileHelper::SaveStringToFile(Csv, *(Wb::OutDir() / TEXT("frames.csv")));
 		}
 	}
 	FString Json;

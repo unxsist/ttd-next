@@ -533,7 +533,10 @@ bool UWbUiSubsystem::SaveGame(const FString& Name, const FString& Kind, const FS
 	}
 	else { Base = Over.IsEmpty() ? Slug(Name) : FPaths::GetBaseFilename(Over); }
 	FString Error;
-	if (!Bridge->Save(Base, Error)) { OutProblem = TEXT("The game could not be saved: ") + Error; return false; }
+	// big maps and memory: an autosave is written off the game thread (seconds on a 32 km map); a player's save at once, so it
+	// can be loaded straight away.
+	const bool bSaved = Kind == TEXT("auto") ? Bridge->SaveInBackground(Base, Error) : Bridge->Save(Base, Error);
+	if (!bSaved) { OutProblem = TEXT("The game could not be saved: ") + Error; return false; }
 	// Beside it, what the menus say about it.
 	const FWbUiModel& M = Ui->Model;
 	TSharedRef<FJsonObject> J = MakeShared<FJsonObject>();

@@ -1,0 +1,367 @@
+{
+ "id": "tender_large_c",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 7.6,
+ "bounds": {
+  "min": [
+   -1.42,
+   -3.7,
+   0.125
+  ],
+  "max": [
+   1.42,
+   3.77,
+   3.4251
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tender_large_c_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -2.55,
+    0.625
+   ],
+   "radius": 0.625
+  },
+  {
+   "mesh": "tender_large_c_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -0.25,
+    0.625
+   ],
+   "radius": 0.625
+  },
+  {
+   "mesh": "tender_large_c_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    2.05,
+    0.625
+   ],
+   "radius": 0.625
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -3.8,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   3.8,
+   1.05
+  ],
+  "coal": [
+   0.0,
+   -1.1435,
+   3.3
+  ],
+  "water_filler": [
+   0.0,
+   1.9315,
+   3.05
+  ],
+  "light_rear": [
+   0.0,
+   3.24,
+   1.58
+  ],
+  "soot_front": [
+   0.0,
+   -2.75,
+   3.55
+  ]
+ },
+ "tris": 65422,
+ "materials": [
+  "m_paint_black",
+  "m_paint_claret",
+  "m_lining",
+  "m_paint_red",
+  "nosnow_black",
+  "m_paint_black_matt",
+  "m_coal",
+  "m_coal_bright",
+  "nosnow_steel",
+  "m_wood_dark"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 9034820,
+ "problems": [],
+ "notes": "Six-wheel tender, 1922: the Goshawk's tender. Steam kit tender. The front coupling plane is the drawbar: couple it to the engine's coupler_rear. One wheelset mesh, used for every axle. Flat PBR factors per slot (material_params). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 7.6,
+ "tris_all_parts_drawn": 88162,
+ "material_params": {
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_claret": {
+   "base_color_linear": [
+    0.107,
+    0.0052,
+    0.0176
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_lining": {
+   "base_color_linear": [
+    0.6038,
+    0.4125,
+    0.107
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_black_matt": {
+   "base_color_linear": [
+    0.011,
+    0.0103,
+    0.0097
+   ],
+   "roughness": 0.74,
+   "metallic": 0.0
+  },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal_bright": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.016
+   ],
+   "roughness": 0.21,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_wood_dark": {
+   "base_color_linear": [
+    0.0423,
+    0.0232,
+    0.013
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "nosnow_wheel_crimson": {
+   "base_color_linear": [
+    0.117,
+    0.0103,
+    0.013
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -2.55,
+   "radius": 0.625,
+   "on": "body",
+   "mesh": "tender_large_c_wheelset",
+   "driven": false
+  },
+  {
+   "y": -0.25,
+   "radius": 0.625,
+   "on": "body",
+   "mesh": "tender_large_c_wheelset",
+   "driven": false
+  },
+  {
+   "y": 2.05,
+   "radius": 0.625,
+   "on": "body",
+   "mesh": "tender_large_c_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [],
+ "rigid_span": 4.6,
+ "era": 1922,
+ "years_on_sale": [
+  1922,
+  1958
+ ],
+ "class_name": "Six-wheel tender, 1922",
+ "age": 0.42,
+ "surfaces": {
+  "m_paint_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_claret": {
+   "texture": "sleeper_timber",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.36,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black_matt": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal_bright": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood_dark": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "tender_large_c_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 100.9,
+  "coverage": 0.595,
+  "area_m2": 244.85,
+  "borrowed_faces": 10998,
+  "seconds": 21.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.41,
+   0.09,
+   0.178,
+   0.327
+  ]
+ }
+}

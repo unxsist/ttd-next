@@ -1,0 +1,5 @@
+# perf-gpu variant: the sun's virtual shadow map at Unreal's own Epic density and ray counts
+cvar.r.Shadow.Virtual.ResolutionLodBiasDirectional = -0.5
+cvar.r.Shadow.Virtual.SMRT.RayCountDirectional = 8
+cvar.r.Shadow.Virtual.SMRT.SamplesPerRayDirectional = 4
+perf.governor = 0

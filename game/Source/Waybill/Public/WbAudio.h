@@ -101,6 +101,7 @@ private:
 	int32 GridW = 0, GridH = 0;
 	TArray<uint8> Water, Trees, Village, Open, Hard;
 	TArray<FVector> WaterPoints, Weirs, Smithies;
+	TMap<FIntPoint, TArray<int32>> WaterCells;   // perf-cpu: the water points by 256 m cell (a region has millions; the nearest was searched among all, every frame)
 	TArray<double> WeirPieces;
 	TArray<FVector> Churches;
 	double BellClock = 0.0, GameClock = 0.0, LastBedClock = 0.0;

@@ -1,4 +1,5 @@
 #include "WbBuild.h"
+#include "WbProfile.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbMeshBuild.h"
@@ -1311,6 +1312,7 @@ void AWbBuild::RunScript(double Seconds)
 void AWbBuild::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Build);
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
 	if (!PC || !Sim) { return; }

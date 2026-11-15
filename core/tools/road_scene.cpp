@@ -218,6 +218,15 @@ int stress(int argc, char** argv) {
         const u32 l = line_of({served[i].a, served[best].a}, "passengers", "between towns");
         if (l != kNoId) lines.push_back({l, served[i].depot});
     }
+    // More doors: a depot of its own for each line, near its town (vehicles come out one at a time a door).
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const Served& s = served[i % served.size()];
+        i32 dx = 0, dy = 0;
+        int drot = 0;
+        u32 d = kNoId;
+        if (find_off_road(w, s.x + static_cast<i32>(i % 7) - 3, s.y + static_cast<i32>(i % 5) - 2, 16, dx, dy, drot) && ok(cmd::build_road_depot(dx, dy, drot), "depot", &d))
+            lines[i].second = d;
+    }
     if (lines.empty()) {
         std::printf("no lines\n");
         return 1;
@@ -231,11 +240,31 @@ int stress(int argc, char** argv) {
     // Run: the cost of each tick.
     std::vector<double> ms;
     const int ticks = seconds * static_cast<int>(kTicksPerSecond);
+    u64 s0 = 0, st0 = 0, f0 = 0, n0 = 0, c0 = 0;
     for (int t = 0; t < ticks; ++t) {
         const auto a = std::chrono::steady_clock::now();
         w.step();
         w.events.clear();
         ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count());
+        if (ms.back() > 50 || (t + 1) % (30 * 30) == 0) {
+            u32 on = 0, queued = 0, noroute = 0;
+            for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+                if (w.road_vehicles.alive_at(i)) {
+                    const RoadVehicle& v = w.road_vehicles.at(i);
+                    on += v.state != RoadState::InDepot ? 1u : 0u;
+                    queued += v.state == RoadState::Queued ? 1u : 0u;
+                    noroute += v.reason == WaitReason::NoRoute ? 1u : 0u;
+                }
+            std::printf("  t %d: %.1f ms; %u on the road, %u queued, %u no route; searches %llu (states %llu, failed %llu), networks made %llu, road changes %llu since\n", t,
+                        ms.back(), on, queued, noroute, static_cast<unsigned long long>(w.road_cache.searches - s0), static_cast<unsigned long long>(w.road_cache.states - st0),
+                        static_cast<unsigned long long>(w.road_cache.failed - f0), static_cast<unsigned long long>(w.road_cache.nets_built - n0),
+                        static_cast<unsigned long long>(w.road_cache.road_changes - c0));
+            n0 = w.road_cache.nets_built;
+            c0 = w.road_cache.road_changes;
+            s0 = w.road_cache.searches;
+            st0 = w.road_cache.states;
+            f0 = w.road_cache.failed;
+        }
     }
     u32 on_road = 0;
     std::size_t steps = 0;

@@ -88,6 +88,9 @@ public:
 	int32 NumLiveChunks() const { return Live.Num(); }
 	/** Goes up each time the ground's fine fields move or are rebuilt (the life's walking grid follows them). */
 	uint32 GetGroundRevision() const { return GroundRevision; }
+	/** A worker thread is reading the ground and the land (the life's walking grid): neither is changed or swapped meanwhile. */
+	void PinGround() const { ++GroundReaders; }
+	void UnpinGround() const { --GroundReaders; }
 	int32 NumMissingChunks() const;
 
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
@@ -166,7 +169,13 @@ private:
 		double Ms = 0.0;
 		uint32 Rev = 0;
 		std::atomic<bool> bDone { false };
+		bool bRebuild = false;   // perf-cpu: a live chunk made again (the land under it changed), not a new one
+		bool bStale = false;     // perf-cpu: the land it read changed while it ran: its mesh is not used
 	};
+	/** perf-cpu: jobs whose chunk meets this box (map metres) read land that is changing: their meshes are dropped. */
+	void StaleJobsIn(double X0, double Y0, double X1, double Y1);
+	/** perf-cpu: a live chunk made again on a worker thread (its old mesh shows until the new one is ready). */
+	void QueueRebuildJob(uint64 Key);
 	TArray<TSharedPtr<FChunkJob, ESPMode::ThreadSafe>> Jobs;
 	uint32 LandRev = 0;
 	void WaitChunkJobs();
@@ -180,7 +189,10 @@ private:
 	TSharedPtr<FNextGround> NextGround;
 	TFuture<void> GroundTask;
 	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)
+	double GroundStartedAt = -1.0e9;   // perf-cpu: when the last build of the fields began (kind changes wait a few seconds)
+	TArray<FIntRect> PlacesDuringGround;   // perf-cpu: places redone on the old fields while new ones were built: again on the new
 	uint32 GroundRevision = 1;
+	mutable std::atomic<int32> GroundReaders { 0 };
 	FBox2D GroundWindowAt(const FVector2D& Focus) const;
 	FVector2D FocusNow() const;
 	void SetGroundParams();
@@ -204,6 +216,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkComponents;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
+	UPROPERTY() TObjectPtr<class AWbWoods> Woods;
+	UPROPERTY() TObjectPtr<class AWbHedges> Hedges;   // perf-cpu: the core's hedge bits drawn round the camera
 	TArray<FColor> KindPixels, ParcelPixels, GroundPixelsA, GroundPixelsB;
 	TArray<uint64> DirtyChunks;   // rail (building): chunks to rebuild, oldest first (quadtree keys; gone ones are skipped)
 	TArray<FIntRect> DirtyPlaces;   // rail (building): tile rectangles whose ground maps wait to be redone

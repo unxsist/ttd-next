@@ -38,6 +38,7 @@ import fit  # noqa: E402
 import story  # noqa: E402
 import livery as LV  # noqa: E402
 import loco_express_a as ex  # noqa: E402  (the lamp, the saddle bend)
+import eras_kit  # noqa: E402,F401  (the later eras' slots: warning yellow, coach grey)
 
 NB, ST, BR, CU, RD = "nosnow_black", "nosnow_steel", "m_brass", "m_copper", "m_paint_red"
 K, KM = "m_paint_black", "m_paint_black_matt"
@@ -181,7 +182,7 @@ def platework(c, Y):
             o += rs.both(rs.revolve([(0, zr + 0.33), (0.065, zr + 0.33), (0.065, zr + 0.352), (0.05, zr + 0.366), (0.02, zr + 0.37), (0.02, zr + 0.39), (0, zr + 0.392)], "Z", (c.X_SIDE - 0.17, y1 - 0.2, 0), 14,
                                     BR, "sandbox_lid"))
         else:
-            sb = rs.box(0.66, 0.92, y1 - 0.40, y1, zr - 0.62, zr - 0.052, NB, 0.012, "sandbox", "sandboxes")
+            sb = rs.box(0.66, 0.92, y1 - 0.40, y1, zr - 0.62, zr - 0.035, NB, 0.012, "sandbox", "sandboxes")
             o += rs.both(sb)
         o += rs.both(rs.tube([(0.90, y1 - 0.10, zr - 0.02), (0.90, y1 - 0.10, 1.05), (0.78, y1 + 0.04, 0.5), (S.TREAD_X, y1 + 0.04, 0.14)], 0.016, NB, 8, fillet=0.12, name="sand_pipe"))
     anchors.update({"coupler_front": (0, -c.L / 2, S.COUPLER_Z), "coupler_rear": (0, c.L / 2, S.COUPLER_Z)})
@@ -819,7 +820,7 @@ def _hood_cab(c, Y, s_c0, s_c1, door_at_front=True):
     o += rs.both(rs.box(xs + 0.012, xs + 0.020, yd0 + 0.05, yd1 - 0.05, zr + 0.10, zc - 0.15, c.body, 0.004, "door", "cab_doors", frame="+X"))
     o += rs.both(rs.box(xs + 0.020, xs + 0.024, yd0 + 0.10, yd1 - 0.10, win[0] + 0.05, win[1] - 0.04, "glass_window", 0.0, "door_window", "cab_doors", frame="+X"))
     sw = (cb - 0.65, cb - 0.15) if door_at_front else (ca + 0.15, ca + 0.65)
-    o += rs.both(rs.box(xs + 0.020, xs + 0.024, sw[0], sw[1], win[0] + 0.05, win[1] - 0.04, "glass_window", 0.0, "side_window", "cab_windows", frame="+X"))
+    o += rs.both(rs.box(xs + 0.001, xs + 0.005, sw[0], sw[1], win[0] + 0.05, win[1] - 0.04, "glass_window", 0.0, "side_window", "cab_windows", frame="+X"))
     rise = 0.20
     Rr = (xs ** 2 + rise ** 2) / (2 * rise)
     zcc = zc + rise - Rr
@@ -885,7 +886,7 @@ def shunter_body(c, Y):
         o += co
     # handrails along the bonnet's walkways
     for sx in (-1, 1):
-        o.append(rs.tube([(sx * (hw + 0.08), y0 + 0.12, zr + 0.02), (sx * (hw + 0.08), y0 + 0.12, zr + 0.90), (sx * (hw + 0.08), y1 - 0.10, zr + 0.90), (sx * (hw + 0.08), y1 - 0.10, zr + 0.02)],
+        o.append(rs.tube([(sx * (hw + 0.08), y0 + 0.12, zr - 0.012), (sx * (hw + 0.08), y0 + 0.12, zr + 0.90), (sx * (hw + 0.08), y1 - 0.10, zr + 0.90), (sx * (hw + 0.08), y1 - 0.10, zr - 0.012)],
                          S.HANDRAIL_R, ST, 8, fillet=0.06, name="walkway_rail", part="handrails"))
     # warning stripes: yellow and black chevrons on both buffer beams (the beams are painted black for them)
     for yb, fr, sg in [] if not c.wasp else ((Y(S.BUFFER_CLEAR + S.BUFFER_LENGTH), "-Y", -1), (Y(c.L - S.BUFFER_CLEAR - S.BUFFER_LENGTH), "+Y", 1)):

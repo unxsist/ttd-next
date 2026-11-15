@@ -89,7 +89,7 @@
    26.2474
   ]
  },
- "tris": 96622,
+ "tris": 108506,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
@@ -103,13 +103,13 @@
   "m_ship_black",
   "m_iron",
   "nosnow_black",
-  "m_ship_red",
+  "m_hull_paint2",
   "m_box_orange",
   "m_ship_green"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 6729316,
+ "bytes": 8181680,
  "problems": [],
  "notes": "Container feeder of about 1977. Part _boxes is the deck load (kind cargo): hide it when empty. Radar part turns. Diesel smoke from funnel_main. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 20.0,
@@ -132,6 +132,8 @@
  ],
  "paint_default": "#2a3a4c",
  "paint_slot": "m_hull_paint",
+ "paint_slot2": "m_hull_paint2",
+ "paint2_default": "#e6dcc4",
  "age": 0.55,
  "surfaces": {
   "m_hull_paint": {
@@ -254,7 +256,7 @@
    "roughness_spread": 1.2,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_ship_red": {
+  "m_hull_paint2": {
    "texture": "hull_steel_painted",
    "library": "ships",
    "covers_m": [
@@ -262,7 +264,7 @@
     2.0
    ],
    "albedo_gain": 0.45,
-   "normal_strength": 0.3,
+   "normal_strength": 0.35,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -303,11 +305,11 @@
   },
   "nosnow_hull_under": {
    "base_color_linear": [
-    0.107,
-    0.0176,
-    0.011
+    0.2159,
+    0.0232,
+    0.0144
    ],
-   "roughness": 0.72,
+   "roughness": 0.7,
    "metallic": 0.0
   },
   "m_hull_boot": {
@@ -321,9 +323,9 @@
   },
   "m_ship_deck": {
    "base_color_linear": [
-    0.107,
-    0.0319,
-    0.0194
+    0.1746,
+    0.0452,
+    0.0232
    ],
    "roughness": 0.78,
    "metallic": 0.0
@@ -400,13 +402,13 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
-  "m_ship_red": {
+  "m_hull_paint2": {
    "base_color_linear": [
-    0.2623,
-    0.016,
-    0.0103
+    0.7605,
+    0.7305,
+    0.6584
    ],
-   "roughness": 0.5,
+   "roughness": 0.45,
    "metallic": 0.0
   },
   "m_box_orange": {
@@ -420,9 +422,9 @@
   },
   "m_ship_green": {
    "base_color_linear": [
-    0.0194,
-    0.0612,
-    0.0296
+    0.0319,
+    0.1022,
+    0.0452
    ],
    "roughness": 0.55,
    "metallic": 0.0
@@ -434,10 +436,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 11.8,
-  "coverage": 0.65,
-  "area_m2": 19482.94,
-  "borrowed_faces": 13808,
-  "seconds": 37.3,
+  "coverage": 0.647,
+  "area_m2": 19592.48,
+  "borrowed_faces": 23136,
+  "seconds": 15.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -450,10 +452,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.282,
+   0.287,
    0.008,
    0.076,
-   0.318
+   0.321
   ]
  }
 }

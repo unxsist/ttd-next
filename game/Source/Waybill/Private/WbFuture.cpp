@@ -1,4 +1,5 @@
 #include "WbFuture.h"
+#include "WbProfile.h"
 #include "WbCapture.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
@@ -103,6 +104,7 @@ bool AWbFuture::GetMaglevCar(int32 Index, FVector& OutPos, FVector& OutForward, 
 void AWbFuture::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Future);
 	if (!bTickOrderSet)
 	{
 		// The train is placed before the film's director looks for it, and the director may then move the clock.

@@ -17,7 +17,7 @@ using namespace WbLife;
 
 namespace
 {
-	struct FEraSet { int32 Year = 0; TArray<FName> Ids; };   // Year 1905 with no ids: the map's own figures
+	struct FEraSet { int32 Year = 0; TArray<FName> Ids, Rare; };   // Year 1905 with no ids: the map's own figures. Rare: letter p (a pram)
 	struct FWardrobe
 	{
 		TMap<FName, TArray<FEraSet>> Pools;   // sets in order of year
@@ -75,7 +75,7 @@ namespace
 			TArray<FEraSet>& Sets = W.Pools.FindOrAdd(FName(*PoolName));
 			FEraSet* Set = Sets.FindByPredicate([Year](const FEraSet& S) { return S.Year == Year; });
 			if (!Set) { Set = &Sets.AddDefaulted_GetRef(); Set->Year = Year; }
-			Set->Ids.Add(Pair.Key);
+			(Id.EndsWith(TEXT("_p")) ? Set->Rare : Set->Ids).Add(Pair.Key);
 			W.bAny = true;
 		}
 		for (TPair<FName, TArray<FEraSet>>& P : W.Pools)
@@ -83,9 +83,13 @@ namespace
 			// the map's own figures are the 1905 set of every pool
 			if (!P.Value.ContainsByPredicate([](const FEraSet& S) { return S.Year == 1905; })) { P.Value.AddDefaulted_GetRef().Year = 1905; }
 			P.Value.Sort([](const FEraSet& A, const FEraSet& B) { return A.Year < B.Year; });
-			for (FEraSet& S : P.Value) { S.Ids.Sort([](const FName& A, const FName& B) { return A.LexicalLess(B); }); }
+			for (FEraSet& S : P.Value)
+			{
+				S.Ids.Sort([](const FName& A, const FName& B) { return A.LexicalLess(B); });
+				S.Rare.Sort([](const FName& A, const FName& B) { return A.LexicalLess(B); });
+			}
 			FString Years;
-			for (const FEraSet& S : P.Value) { Years += FString::Printf(TEXT(" %d(%d)"), S.Year, S.Ids.Num()); }
+			for (const FEraSet& S : P.Value) { Years += FString::Printf(TEXT(" %d(%d%s)"), S.Year, S.Ids.Num(), S.Rare.Num() ? TEXT("+pram") : TEXT("")); }
 			UE_LOG(LogWb, Display, TEXT("LogWb: life: wardrobe %s:%s"), *P.Key.ToString(), *Years);
 		}
 		return W;
@@ -130,6 +134,11 @@ FName AWbLife::Dress(FName Cast, uint32 Seed, bool bChild) const
 	if (Cur > 0 && Hash01(Seed, 0x51u) < Behind) { --Pick; }
 	const FEraSet& Set = (*Sets)[Pick];
 	if (OldWork(Pool) && Year - Set.Year > 35) { return NAME_None; }
+	// a few adults push a pram (letter p): about one in sixteen of the era's own, never somebody in last era's clothes
+	if (!bChild && Pick == Cur && Set.Rare.Num() > 0 && Hash01(Seed, 0x99u) < FWbTune::Get().F(TEXT("life.pram_share"), 0.06f))
+	{
+		return Set.Rare[FMath::Min(int32(Hash01(Seed, 0x5Au) * Set.Rare.Num()), Set.Rare.Num() - 1)];
+	}
 	if (Set.Ids.Num() == 0) { return Cast; }             // the map's own figure
 	return Set.Ids[FMath::Min(int32(Hash01(Seed, 0x77u) * Set.Ids.Num()), Set.Ids.Num() - 1)];
 }

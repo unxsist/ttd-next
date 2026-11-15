@@ -1,0 +1,32 @@
+{
+ "id": "coach_1952_a_sign_blind_westley_green",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4987,
+   -4.4054,
+   2.575
+  ],
+  "max": [
+   0.4987,
+   -4.4054,
+   2.725
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2,
+ "materials": [
+  "m_sign_blind_westley_green"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 174972,
+ "problems": [],
+ "notes": "signwriting of coach_1952_a (kind livery, group blind): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "coach_1952_a",
+ "group": "blind"
+}

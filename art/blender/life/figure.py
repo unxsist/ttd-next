@@ -996,8 +996,25 @@ def build_person(spec, voxel=0.0045):
             ry_, fy = -0.56, (-1.14 if style == "coach" else -1.00)
             F.skin = "truck"
             if style == "coach":     # the high coach-built pram: a deep boat of a body on C-springs, a folding hood at the back
-                F.box((0, -0.85, 0.62), (0.23, 0.38, 0.15), 0.07, col)
-                F.local(lambda P: np.maximum(sdf.ellipsoid(P, (0, -0.58, 0.74), (0.235, 0.19, 0.20)), 0.735 - P[:, 2]), (-0.3, -0.85, 0.7), (0.3, -0.35, 0.98), "black_tech")
+                def boat(P):         # a deep body, narrower at the foot, its top edge rolled
+                    t = np.clip((-P[:, 1] - 0.47) / 0.76, 0.0, 1.0)
+                    hw = 0.235 - 0.035 * t * t
+                    d = sdf.box(P * np.array([1.0, 1.0, 1.0], np.float32), (0, -0.85, 0.60), (0.20, 0.38, 0.15), 0.07)
+                    return np.maximum(d, np.abs(P[:, 0]) - hw)
+                F.local(boat, (-0.3, -1.3, 0.4), (0.3, -0.4, 0.8), col)
+                F.cap(np.array([-0.21, -0.48, 0.76]), np.array([-0.19, -1.22, 0.76]), 0.016, 0.016, "black_tech")
+                F.cap(np.array([0.21, -0.48, 0.76]), np.array([0.19, -1.22, 0.76]), 0.016, 0.016, "black_tech")
+
+                def hood(P):         # a folding hood: a shell over the head end, open toward the foot, its ribs showing
+                    c = np.array([0, -0.60, 0.74], np.float32)
+                    outer = sdf.ellipsoid(P, c, (0.235, 0.20, 0.24))
+                    inner = sdf.ellipsoid(P, c, (0.215, 0.18, 0.22))
+                    d = np.maximum(outer, -inner)
+                    d = np.maximum(d, 0.745 - P[:, 2])
+                    d = np.maximum(d, -(P[:, 1] + 0.62) - 0.0)          # nothing ahead of the hood's front edge
+                    th = np.arctan2(P[:, 2] - 0.74, -(P[:, 1] + 0.60))
+                    return d - 0.004 * np.cos(th * 9.0)
+                F.local(hood, (-0.3, -0.85, 0.7), (0.3, -0.35, 1.0), "black_tech")
                 for sx in (-0.2, 0.2):
                     for ay in (ry_, fy):
                         F.cap(np.array([sx, ay, r_w]), np.array([sx, ay * 0.55 + -0.85 * 0.45, 0.48]), 0.010, 0.010, "steel")

@@ -2,7 +2,8 @@
 # The performance gate, one command (perf-gpu and perf-cpu, quality pass). From the small machine, any checkout:
 #
 #   tools/perf/gate.sh <label> [--game C:/Games/WaybillPerf] [--scenes region1935,plane1935] [--paths close,out]
-#                      [--res 3440x1440] [--vsync] [--csv] [--trace] [--settings file.json] [--extra "args"]
+#                      [--res 3440x1440] [--vsync] [--csv] [--trace] [--settings file.json] [--tune file.txt] [--extra "args"]
+#   --tune: a tune overlay (-tune=, e.g. "cvar.r.ScreenPercentage = 67"): try a variant without building
 #
 # Runs each scene of tools/perf/scenes.txt in the packaged game on the build PC's desktop as the player plays it (borderless at
 # 3440 x 1440, the interface on, Ultra unless --settings), under one hold of both Unreal slots and the player lock,
@@ -15,11 +16,11 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 label="${1:?label}"; shift
-game="C:/Games/WaybillPerf"; scenes=""; paths=""; res=3440x1440; vsync=0; csv=0; trace=0; settings=""; extra=""
+game="C:/Games/WaybillPerf"; scenes=""; paths=""; res=3440x1440; vsync=0; csv=0; trace=0; settings=""; extra=""; tune=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --game) game="$2"; shift ;; --scenes) scenes="$2"; shift ;; --paths) paths="$2"; shift ;; --res) res="$2"; shift ;;
-    --vsync) vsync=1 ;; --csv) csv=1 ;; --trace) trace=1 ;; --settings) settings="$2"; shift ;; --extra) extra="$2"; shift ;;
+    --vsync) vsync=1 ;; --csv) csv=1 ;; --trace) trace=1 ;; --settings) settings="$2"; shift ;; --tune) tune="$2"; shift ;; --extra) extra="$2"; shift ;;
     *) echo "unknown option $1"; exit 2 ;;
   esac; shift
 done
@@ -71,8 +72,10 @@ for row in "${rows[@]}"; do
     *) echo "$name: kind $kind is not run by this script yet"; continue ;;
   esac
   [[ $csv == 1 ]] && args="$args -Csv"
-  [[ $trace == 1 ]] && extra="$extra -trace=cpu,frame,bookmark -statnamedevents -tracefile=$r\\trace.utrace"
-  [[ -n "$extra" ]] && args="$args -Extra '$extra'"
+  ex="$extra"
+  [[ $trace == 1 ]] && ex="$ex -trace=cpu,frame,bookmark -statnamedevents -tracefile=$r\\trace.utrace"
+  if [[ -n "$tune" ]]; then scp -q "$tune" "buildpc:$rf/tune.txt"; ex="$ex -tune=$r\\tune.txt"; fi
+  [[ -n "$ex" ]] && args="$args -Extra '$ex'"
   if [[ -n "$settings" ]]; then scp -q "$settings" "buildpc:$rf/settings.json"; args="$args -Settings '$r\\settings.json'"; fi
   printf '& %s\\session.ps1 %s\r\n' "$r" "$args" > "$tmp/$name.run.ps1"; scp -q "$tmp/$name.run.ps1" "buildpc:$rf/run.ps1"
   # both slots, then the player lock (Blender's GPU lock waits on it), then the run on the session

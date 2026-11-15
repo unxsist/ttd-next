@@ -1,0 +1,3 @@
+# perf-gpu variant: render at 67 % of the screen (2304 x 965 at 3440 x 1440), TSR makes it whole; history at the screen's size
+cvar.r.ScreenPercentage = 67
+cvar.r.TSR.History.ScreenPercentage = 100

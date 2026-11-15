@@ -1,4 +1,5 @@
 #include "WbGameMode.h"
+#include "WbGraphics.h"
 #include "WbProfile.h"
 #include "WbAudio.h"   // sound
 #include "WbFuture.h"   // future (look)
@@ -144,6 +145,12 @@ void AWbGameMode::ApplyRendererSettings()
 			UE_LOG(LogWb, Warning, TEXT("LogWb: tune file names an unknown console variable: %s"), *Name);
 		}
 	});
+	// The frame-time governor (perf-gpu): on by default, holding the display's refresh, unless the player's settings
+	// already said otherwise. Tune perf.governor 0 turns it off (the gate's uncapped measurements).
+	if (!WbGraphics::GovernorWasSet())
+	{
+		WbGraphics::SetGovernor(T.F(TEXT("perf.governor"), 1.0f) > 0.5f, T.F(TEXT("perf.governor_hz"), 0.0f), int32(T.F(TEXT("perf.governor_min_pct"), 60.0f)));
+	}
 }
 
 void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)

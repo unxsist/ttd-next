@@ -1,0 +1,2 @@
+# perf-gpu variant: native, TSR history at 100 % of the screen instead of 200 %
+cvar.r.TSR.History.ScreenPercentage = 100

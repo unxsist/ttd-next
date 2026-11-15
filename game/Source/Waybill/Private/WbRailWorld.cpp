@@ -885,6 +885,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
 	Trains.Update(*Snap, Alpha, Dt);
+	if (bModes) { Modes.ReadSnapshot(*Snap, Alpha, bTraffic ? &Traffic : nullptr); }   // modes (engine C): before the traffic draws the fleet
 	// rail (chunks): the simulation's building sites (docs/core/api.md 17.5), drawn by the renewal.
 	if (Snap->map->content)
 	{

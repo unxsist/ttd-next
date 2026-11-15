@@ -13,6 +13,30 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
+#include "WbTraffic.h"
+
+#include "wb/api.h"
+#include "wb/map.h"
+// The modes' presentation in the core switches each part on by itself as it lands (docs/core/api.md 20, 21, 22).
+#if __has_include("wb/present/road_pose.h")
+#include "wb/present/road_pose.h"
+#define WB_MODES_ROAD 1
+#else
+#define WB_MODES_ROAD 0
+#endif
+#if __has_include("wb/present/ship.h")
+#include "wb/present/ship.h"
+#include "wb/water.h"
+#define WB_MODES_SHIPS 1
+#else
+#define WB_MODES_SHIPS 0
+#endif
+#if __has_include("wb/present/air.h")
+#include "wb/present/air.h"
+#define WB_MODES_AIR 1
+#else
+#define WB_MODES_AIR 0
+#endif
 
 namespace
 {
@@ -766,4 +790,95 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	Ships.Update(AllShips, GameSeconds, CameraMap);
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
 	Air.Update(AllAir, GameSeconds, CameraMap);
+}
+
+namespace
+{
+	[[maybe_unused]] FVector V3(const wb::present::Vec3& V) { return FVector(V.x, V.y, V.z); }
+	/** The company's colour (one company tonight): a deep teal no town vehicle wears. Tune modes.livery = r g b (linear). */
+	[[maybe_unused]] FLinearColor Livery(int32 Company)
+	{
+		static const FLinearColor C = FWbTune::Get().C(TEXT("modes.livery"), FLinearColor::FromSRGBColor(FColor(18, 84, 88)));
+		return C;
+	}
+	[[maybe_unused]] FName AssetOf(const wb::Content& C, uint32 Type)
+	{
+		if (Type >= C.vehicles.size()) { return NAME_None; }
+		return FName(UTF8_TO_TCHAR(C.vehicles[Type].asset.c_str()));
+	}
+}
+
+void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* Traffic)
+{
+	ShipViews.Reset();
+	AircraftViews.Reset();
+	if (!Snap.map || !Snap.map->content) { return; }
+	const wb::Map& M = Snap.map->map;
+	const wb::Content& C = *Snap.map->content;
+	(void)M; (void)C; (void)Alpha; (void)Traffic;
+#if WB_MODES_ROAD
+	if (Traffic)
+	{
+		TArray<FWbTraffic::FFleetCar> Fleet;
+		Fleet.Reserve(int32(Snap.road_vehicles.size()));
+		for (const wb::present::RoadVehicleView& V : Snap.road_vehicles)
+		{
+			wb::present::RoadVehiclePose P;
+			wb::present::pose_road_vehicle(M, C, V, Alpha, P);
+			if (!P.visible) { continue; }
+			FWbTraffic::FFleetCar F;
+			F.Id = V.id;
+			F.Asset = AssetOf(C, V.type);
+			F.Pos = V3(P.body.pos); F.Forward = V3(P.body.forward); F.Up = V3(P.body.up);
+			F.bTrailer = P.has_trailer;
+			if (P.has_trailer) { F.TrailerPos = V3(P.trailer.pos); F.TrailerForward = V3(P.trailer.forward); }
+			F.Rolled = P.rolled_m;
+			F.Steer = float(P.steer_rad);
+			F.Company = int32(V.owner);
+			F.Livery = Livery(F.Company);
+			wb::present::RoadPlace At;
+			wb::present::road_place(V, Alpha, double(V.length_mm) * 0.0005, At);
+			F.Middle.X = At.x; F.Middle.Y = At.y; F.Middle.Entry = int32(At.entry); F.Middle.Exit = int32(At.exit); F.Middle.Along = At.along; F.Middle.bValid = true;
+			Fleet.Add(F);
+		}
+		Traffic->SetFleet(MoveTemp(Fleet));
+	}
+#endif
+#if WB_MODES_SHIPS
+	for (const wb::present::ShipView& V : Snap.ships)
+	{
+		wb::present::ShipPose P;
+		wb::present::pose_ship(M, C, V, Alpha, P);
+		FWbShipView S;
+		S.Id = V.id;
+		S.Asset = AssetOf(C, V.type);
+		S.Pos = FVector2D(P.pos.x, P.pos.y);
+		S.Dir = FVector2D(P.forward.x, P.forward.y).GetSafeNormal();
+		S.WaterZ = P.pos.z;
+		S.Speed = P.speed_m_s;
+		S.bVisible = P.visible;
+		const int32 TX = FMath::FloorToInt32(P.pos.x / 8.0), TY = FMath::FloorToInt32(P.pos.y / 8.0);
+		S.Water = (TX >= 0 && TY >= 0 && TX < int32(M.width()) && TY < int32(M.height()) && wb::water_is_sea(M, TX, TY)) ? 1 : 0;
+		S.Livery = Livery(int32(V.owner));
+		ShipViews.Add(S);
+	}
+#endif
+#if WB_MODES_AIR
+	for (const wb::present::AircraftView& V : Snap.aircraft)
+	{
+		wb::present::AircraftPose P;
+		wb::present::pose_aircraft(V, Alpha, P);
+		FWbAircraftView A;
+		A.Id = V.id;
+		A.Asset = AssetOf(C, V.type);
+		A.Pos = V3(P.body.pos); A.Forward = V3(P.body.forward); A.Up = V3(P.body.up);
+		A.Speed = P.speed_m_s;
+		A.bGearDown = P.gear > 0.5;
+		bool bJet = false;
+		if (const FWbAssetInfo* Info = FWbAssets::Get().Find(A.Asset); Info && Info->Sidecar.IsValid()) { Info->Sidecar->TryGetBoolField(TEXT("jet"), bJet); }
+		A.bJet = bJet;
+		A.Livery = Livery(int32(V.owner));
+		AircraftViews.Add(A);
+	}
+#endif
 }

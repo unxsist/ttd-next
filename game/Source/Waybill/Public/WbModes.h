@@ -23,6 +23,7 @@ class UMaterialInterface;
 class UProceduralMeshComponent;
 class UInstancedStaticMeshComponent;
 struct FWbMapData;
+namespace wb { struct Snapshot; }
 
 /** A ship as the screen needs it. */
 struct FWbShipView
@@ -139,6 +140,11 @@ class WAYBILL_API FWbModes
 public:
 	void Init(AActor* InOwner, bool bDemo);
 	void Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap);
+	/**
+	 * The simulation's ships, aircraft and road vehicles (docs/core/api.md 20.3, 21.2, 22.5), posed for the frame. Each mode
+	 * switches on by itself when the core's header for it is there. Road vehicles go to the traffic (FWbTraffic::SetFleet).
+	 */
+	void ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* Traffic);
 
 	FWbShips& GetShips() { return Ships; }
 	FWbAir& GetAir() { return Air; }

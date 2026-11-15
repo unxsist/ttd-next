@@ -32,6 +32,24 @@ wait 40
 xclick
 wait 60
 jshot n03_signals_set
+xkey One
+wait 20
+xmouse map:420,1460
+wait 30
+xpress
+wait 4
+xmouse map:500,1540
+wait 20
+xmouse map:580,1620
+wait 60
+jshot n03b_branch_ghost
+xrelease
+wait 200
+cam set 430 1470 45 40 300
+wait 60
+jshot n03c_junction_close
+cam set 560 1460 45 40 900
+wait 60
 xkey Three
 wait 20
 xmouse map:600,1470

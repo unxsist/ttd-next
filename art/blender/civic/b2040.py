@@ -123,7 +123,7 @@ def build_school_2025(seed=2024):
     for k in range(10):                        # the rain garden: low planting in a gravel swale (tree anchors too)
         x = 1.0 + k * 1.6
         c = rng.choice([srgb("#5A7A3A"), srgb("#6A8A3A"), srgb("#8A6AA0"), srgb("#D9B22E")])
-        g.box((x - 0.6, -9.8, 0.04), (x + 0.6, -8.4, 0.04 + rng.uniform(0.3, 0.6)), "foliage_hedge", jit(c, rng, 0.08), skip=("z0",))
+        g.box((x - 0.6, -9.8, 0.04), (x + 0.6, -8.4, 0.04 + rng.uniform(0.3, 0.6)), "m_planting", jit(c, rng, 0.08), skip=("z0",))
     for i, (x, y) in enumerate(((3.0, -12.5), (9.0, -12.5), (15.0, -12.5), (-16.0, 15.0))):
         g.anchor(f"tree_{i}", (x, y, 0.0))
     tk.lane(g, -19.4, y1 + 0.6, 19.4, 15.4, rng, slot="m_paving_slab", col=(0.82, 0.82, 0.8), z=0.04, seed=seed + 2, puddles=0)

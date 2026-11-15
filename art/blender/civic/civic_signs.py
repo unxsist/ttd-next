@@ -6,6 +6,7 @@ on #808080) cut and packed into one atlas per era by art-town's packer (town/tow
 Index order (reading order of the sheets, as 2d's cells.txt lists them):
   civic_1890: 0 TOWN HALL, 1 MARKET HALL 1878, 2 BOARD SCHOOL 1895, 3 PROVIDENCE CHAPEL 1884, 4 COUNTY BANK,
               5 PUBLIC LIBRARY, 6 FIRE STATION, 7 PUBLIC BATHS, 8 BRIDGEFORD ALES, 9 T. HARKER & SONS CORN WAREHOUSE
+  civic_1905: 0 STATION HOTEL, 1 POST OFFICE, 2 POLICE, 3 COTTAGE HOSPITAL 1902, 4 MECHANICS INSTITUTE
   civic_1930: 0 FIRE STATION, 1 COUNTY SCHOOL, 2 LIDO, 3 GARRETT & LOWE, 4 THE MOTOR INN
   civic_1965: 0 SWIMMING POOL, 1 WESTFIELD SCHOOL, 2 THE PLOUGH, 3 FIRE STATION, 4 HEALTH CENTRE
   civic_1995: 0 LEISURE CENTRE, 1 RETAIL PARK (pylon), 2 TRADEWELL, 3 GREENSTACK FARMS, 4 NORTHFOLD DATA
@@ -28,6 +29,7 @@ WORK = os.path.join(ROOT, "art", "work", "civic")
 STRIP = (1010, 126)
 ATLASES = {
     "civic_1890": [("name", "civic_lettering_1890", 5, STRIP), ("name", "civic_lettering_1890b", 5, STRIP)],
+    "civic_1905": [("name", "civic_lettering_1905", 5, STRIP)],
     "civic_1930": [("name", "civic_lettering_1930", 5, STRIP)],
     "civic_1965": [("name", "civic_lettering_1965", 5, STRIP)],
     "civic_1995": [("name", "civic_lettering_1995", 5, STRIP)],

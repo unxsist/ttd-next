@@ -1377,6 +1377,8 @@ const char* err_text(Err e) {
     case Err::AircraftUsingIt: return "an aircraft is using it";
     case Err::NotAnAirport: return "that station has no airport";
     case Err::ClimbTooSteep: return "the ends are further apart in height than the track can climb between them";
+    case Err::MotorwayInTheWay: return "a motorway is in the way: cross it on a bridge";
+    case Err::MotorwayJunction: return "a motorway has no junctions or sharp bends: join it at an interchange, bend it on a wide curve";
     default: break;
     }
     return "?";

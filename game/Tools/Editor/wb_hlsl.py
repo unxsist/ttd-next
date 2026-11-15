@@ -33,6 +33,15 @@ struct WbFn
         float b = lerp(lerp(hash3(i + float3(0, 0, 1)), hash3(i + float3(1, 0, 1)), f.x), lerp(hash3(i + float3(0, 1, 1)), hash3(i + float3(1, 1, 1)), f.x), f.y);
         return lerp(a, b, f.z);
     }
+    // FWbSeasonState's Window (WbSeason.cpp): 0 outside [A, D], 1 inside [B, C], smooth between; on the season circle
+    float window(float s, float a, float b, float c, float d)
+    {
+        float x = frac(s - a + 1.0), xb = frac(b - a + 1.0), xc = frac(c - a + 1.0), xd = frac(d - a + 1.0);
+        if (x > xd) { return 0.0; }
+        if (x < xb) { return smoothstep(0.0, 1.0, xb > 0.0 ? x / xb : 1.0); }
+        if (x <= xc) { return 1.0; }
+        return 1.0 - smoothstep(0.0, 1.0, (x - xc) / max(xd - xc, 1e-4));
+    }
 };
 WbFn fn;
 """

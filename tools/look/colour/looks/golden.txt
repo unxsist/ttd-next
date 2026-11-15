@@ -1,0 +1,13 @@
+# B, golden afternoon: today's warm sun kept, half the haze and paler, neutral camera, a touch more colour
+air.high.top = 0.2
+air.high.add = 0.03
+haze.color.spring = 1.0, 0.92, 0.80
+exposure = -0.45
+grade.saturation = 1.05
+grade.contrast = 1.08
+grade.temp = 6500
+local.shadows = 0.8
+cloud.shadow.strength = 0.5
+cloud.cover.spring = -0.18
+foliage.spring = 0.92, 0.96, 0.80
+foliage2.spring = 0.88, 0.98, 0.76

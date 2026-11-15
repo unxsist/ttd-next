@@ -35,9 +35,11 @@ def hull():
     H = sk.Hull(
         L,
         sheer=[(-19.25, 1.65), (-17.5, 1.25), (-15.0, 0.85), (-8.0, 0.62), (8.0, 0.62), (15.0, 0.82), (19.25, 1.05)],
-        keel=[(-19.25, 0.6), (-19.0, -0.9), (-18.3, -2.1), (-17.0, -2.4), (16.0, -2.4), (18.2, -1.9), (19.0, -1.0), (19.25, -0.2)],
+        keel=[(-19.25, 0.6), (-19.0, -0.9), (-18.3, -2.1), (-17.0, -2.4), (16.0, -2.4), (18.2, -1.9), (19.0, -1.0), (19.25, -0.2)] if M["modern"] else
+             [(-19.25, 0.6), (-19.0, -0.9), (-18.3, -2.1), (-17.0, -2.4), (14.5, -2.4), (16.8, -1.5), (18.3, 0.1), (19.25, 0.42)],   # 1905: the counter
         bw=[(-19.25, 0.6), (-18.8, 1.6), (-17.8, 2.25), (-16.0, 2.5), (15.0, 2.5), (17.4, 2.0), (18.7, 1.0), (19.25, 0.3)],
-        bd=[(-19.25, 0.9), (-18.8, 1.8), (-17.8, 2.38), (-16.0, 2.52), (15.5, 2.52), (17.6, 2.3), (18.8, 1.55), (19.25, 0.7)],
+        bd=[(-19.25, 0.9), (-18.8, 1.8), (-17.8, 2.38), (-16.0, 2.52), (15.5, 2.52), (17.6, 2.3), (18.8, 1.55), (19.25, 0.7)] if M["modern"] else
+           [(-19.25, 0.9), (-18.8, 1.8), (-17.8, 2.38), (-16.0, 2.52), (15.0, 2.52), (17.2, 2.25), (18.6, 1.75), (19.25, 1.05)],
         full=[(-19.25, 3.0), (-17.5, 7.0), (-15.0, 10.0), (15.0, 10.0), (19.25, 3.0)],
         flare=1.2, camber=0.06, boot=0.25, strakes=1.6 if M["modern"] else 0.75, lap=0.004 if M["modern"] else 0.010, frame=0.6 if M["modern"] else 0.5,
         dish=0.004 if M["modern"] else 0.008, step=0.22, bot_n=10, deck_n=6, top_dz=0.25,
@@ -49,6 +51,8 @@ def hull():
             if hf > 0.5 and r > H.R_DECK:
                 return "m_hull_black"                       # the hold's inside: black, scraped by grabs
             return M["deck"]
+        if not M["modern"] and r < H.R_DECK and zm < float(H.sheer(ym)) - 0.16 and zm > 0.0:
+            return "m_hull_black"                           # 1905: tarred plating; the company's colour only on the top strake
         return None
     ob = H.build(top="m_hull_paint", deck=M["deck"], under="nosnow_hull_under", boot="m_hull_boot", slot_fn=slots, name=VID)
     return H, ob
@@ -62,10 +66,10 @@ def gear(H):
     else:
         # coamings round the hold and the arched hatch covers, one per 1.6 m, alternately a shade lighter or rusted
         cx = 2.52 - 0.55
-        o.append(sk.box(cx - 0.05, cx + 0.03, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_r", "hatch"))
-        o.append(sk.box(-cx - 0.03, -cx + 0.05, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_l", "hatch"))
+        o.append(sk.box(cx - 0.05, cx + 0.03, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint2", 0.01, "coaming_r", "hatch"))
+        o.append(sk.box(-cx - 0.03, -cx + 0.05, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint2", 0.01, "coaming_l", "hatch"))
         for y in (HOLD[0], HOLD[1]):
-            o.append(sk.box(-cx, cx, y - 0.04, y + 0.04, zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_end", "hatch"))
+            o.append(sk.box(-cx, cx, y - 0.04, y + 0.04, zm - 0.02, zm + 0.62, "m_hull_paint2", 0.01, "coaming_end", "hatch"))
         # a cream cap along the coamings' tops: the line that draws the hold from the air
         for side in (1, -1):
             o.append(sk.box(side * cx - 0.06, side * cx + 0.04, HOLD[0] - 0.04, HOLD[1] + 0.04, zm + 0.62, zm + 0.65, CREAM, 0.008, "coaming_cap", "hatch", grid=0))
@@ -110,37 +114,47 @@ def gear(H):
     o.append(sk.box(-xw - 0.03, -xw + 0.0, y0 + 0.6, y0 + 1.4, zh + 0.05, zh + 1.15, "m_ship_green", 0.01, "side_door", "deckhouse"))
     o.append(sk.box(0.5, 1.5, y0 + 3.6, y0 + 4.6, zh + 1.31, zh + 1.6, VARN, 0.02, "skylight", "deckhouse"))
     if not M["modern"]:
-            # the wheelhouse: varnished timber below the windows, windows all round, a curved roof with an overhang
+        # 1905: the steering position on the cabin roof, open to the weather: a varnished breastwork forward, a canvas awning
+        # on four turned posts, the wheel on its pedestal, the family's stovepipe with its cowl and chain
         zw = zh + 1.31
-        wx = 1.15
-        o.append(sk.box(-wx, wx, WH[0], WH[1], zw, zw + 1.05, VARN, 0.02, "wh_lower", "wheelhouse"))
+        o.append(sk.box(-1.1, 1.1, WH[0] - 0.05, WH[0] + 0.05, zw, zw + 0.95, VARN, 0.015, "breastwork", "steering", grid=0))
         for side in (1, -1):
-            o += sk.window_row(wx, WH[0] + 0.1, WH[1] - 0.1, zw + 1.1, zw + 1.85, 3, side=side, frame=WHITE, gap=0.1, r=0.03, name="wh_win")
-            o.append(sk.box(side * wx - 0.04, side * wx + 0.04, WH[0], WH[1], zw + 1.85, zw + 1.95, VARN, 0.01, "wh_head", "wheelhouse"))
-            for yy in (WH[0] + 0.02, WH[1] - 0.06):
-                o.append(sk.box(side * wx - 0.06, side * wx + 0.0, yy, yy + 0.06, zw + 1.0, zw + 1.95, VARN, 0.008, "wh_post", "wheelhouse"))
-        o += sk.window_row_y(WH[0], -wx + 0.1, wx - 0.1, zw + 1.1, zw + 1.85, 3, toward=-1, frame=WHITE, gap=0.1, r=0.03)
-        o.append(sk.box(-wx, wx, WH[1] - 0.05, WH[1], zw + 1.05, zw + 1.95, VARN, 0.01, "wh_back", "wheelhouse"))
-        o.append(sk.slab(lambda x, y: zw + 2.02 + 0.12 * (1 - (x / 1.35) ** 2), -1.35, 1.35, WH[0] - 0.25, WH[1] + 0.2, 8, 6, 0.05, "m_ship_white", "wh_roof", "wheelhouse"))
-        o.append(rs.revolve([(0, 0), (0.12, 0), (0.12, 0.25), (0.09, 0.32), (0, 0.33)], "Z", (0.6, WH[0] + 0.5, zw + 2.1), 12, "m_brass", "horn", "wheelhouse"))
-
+            o.append(sk.box(side * 1.1 - 0.05, side * 1.1 + 0.05, WH[0], WH[0] + 1.0, zw, zw + 0.95, VARN, 0.015, "breastwork_side", "steering", grid=0))
+            for yy in (WH[0] + 0.05, WH[1] - 0.1):
+                o.append(rs.revolve([(0, 0), (0.05, 0), (0.035, 0.1), (0.03, 1.8), (0.045, 1.9), (0, 1.92)], "Z", (side * 1.05, yy, zw), 10, VARN, "awning_post", "steering"))
+        o.append(sk.slab(lambda x, y: zw + 1.95 + 0.1 * (1 - (x / 1.3) ** 2), -1.3, 1.3, WH[0] - 0.2, WH[1] + 0.15, 8, 6, 0.02, "m_canvas_white", "awning", "steering"))
+        for side in (1, -1):         # the awning's valance, scalloped, in the company's secondary
+            for y in np.arange(WH[0] - 0.2, WH[1] + 0.1, 0.45):
+                o.append(rs.plate([(y, zw + 1.95), (y + 0.45, zw + 1.95), (y + 0.38, zw + 1.78), (y + 0.22, zw + 1.74), (y + 0.07, zw + 1.78)], 0.006, "m_hull_paint2", "+X",
+                                  side * 1.31, name="valance", part="steering", chamfer=0.001, grid=0.0))
+        o.append(rs.revolve([(0, 0), (0.09, 0), (0.07, 0.75), (0.1, 0.8), (0, 0.82)], "Z", (0.0, WH[0] + 0.55, zw), 12, VARN, "wheel_pedestal", "steering"))
+        o.append(rs.revolve([(0.36, -0.03), (0.42, -0.03), (0.42, 0.03), (0.36, 0.03)], "Y", (0.0, WH[0] + 0.45, zw + 1.05), 22, VARN, "wheel_rim", "steering"))
+        for k in range(8):
+            a_ = math.pi * k / 4
+            o.append(rs.tube([(0.0, WH[0] + 0.45, zw + 1.05), (0.5 * math.cos(a_), WH[0] + 0.45, zw + 1.05 + 0.5 * math.sin(a_))], 0.016, VARN, 5, name="spoke", part="steering"))
+        o.append(rs.revolve([(0, 0), (0.12, 0), (0.12, 0.25), (0.09, 0.32), (0, 0.33)], "Z", (0.75, WH[0] + 0.3, zw + 0.95), 12, "m_brass", "horn", "steering"))
+        sx, sy_ = -1.2, y0 + 1.6           # the cabin stove's chimney, a cowl on top, polished bands
+        o.append(rs.revolve([(0, 0), (0.07, 0), (0.07, 1.15), (0.13, 1.2), (0.13, 1.32), (0.04, 1.36), (0, 1.36)], "Z", (sx, sy_, zh + 1.3), 12, "m_ship_black", "stovepipe",
+                            "deckhouse"))
+        for zz in (0.35, 0.75):
+            o.append(rs.revolve([(0.071, zh + 1.3 + zz), (0.078, zh + 1.3 + zz), (0.078, zh + 1.34 + zz), (0.071, zh + 1.34 + zz)], "Z", (sx, sy_, 0), 12, "m_brass", "pipe_band",
+                                "deckhouse"))
+        # flowers in a window box along the cabin's side: red geraniums
+        for side in (1, -1):
+            o.append(sk.box(side * (xw + 0.02) - 0.1, side * (xw + 0.02) + 0.1, y0 + 2.6, y0 + 5.2, zh + 0.45, zh + 0.6, "m_ship_green", 0.01, "window_box", "deckhouse",
+                            grid=0))
+            for k_, yy in enumerate(np.linspace(y0 + 2.7, y0 + 5.1, 9)):
+                o.append(rs.revolve([(0, 0), (0.07, 0.02), (0.08, 0.08), (0.05, 0.13), (0, 0.14)], "Z", (side * (xw + 0.02), yy, zh + 0.58), 8,
+                                    "m_paint_boat_red" if k_ % 3 else "foliage_weeds", "geranium", "deckhouse"))
     else:
-        # a steel wheelhouse on its hydraulic column (it lowers for low bridges), wide windows, a radar scanner on the roof
+        # 1965: a glazed steel wheelhouse on its hydraulic column (it lowers for low bridges), radar, lights, horn, searchlight
         zc = zh + 1.31
         o.append(sk.box(-0.35, 0.35, WH[0] + 0.7, WH[0] + 1.4, zc - 0.02, zc + 0.9, "m_ship_grey", 0.02, "wh_column", "wheelhouse", grid=0))
+        o.append(sk.box(-0.06, 0.06, WH[0] + 1.0, WH[0] + 1.12, zc, zc + 0.9, "m_iron", 0.003, "ram", "wheelhouse", grid=0))
         zw = zc + 0.9
-        wx = 1.3
-        o.append(sk.box(-wx, wx, WH[0] - 0.3, WH[1], zw, zw + 1.0, "m_ship_white", 0.03, "wh_lower", "wheelhouse", grid=0.6))
-        for side in (1, -1):
-            o += sk.window_row(wx, WH[0] - 0.2, WH[1] - 0.1, zw + 1.05, zw + 1.85, 2, side=side, frame="m_ship_grey", gap=0.08, r=0.03, name="wh_win")
-        o += sk.window_row_y(WH[0] - 0.3, -wx + 0.06, wx - 0.06, zw + 1.05, zw + 1.9, 3, toward=-1, frame="m_ship_grey", gap=0.06, r=0.03)
-        o.append(sk.box(-wx, wx, WH[1] - 0.05, WH[1], zw + 1.0, zw + 1.95, "m_ship_white", 0.01, "wh_back", "wheelhouse", grid=0))
-        for (xx, yy) in ((wx - 0.04, WH[0] - 0.28), (-wx + 0.04, WH[0] - 0.28), (wx - 0.04, WH[1] - 0.04), (-wx + 0.04, WH[1] - 0.04)):
-            o.append(sk.box(xx - 0.04, xx + 0.04, yy - 0.02, yy + 0.04, zw + 1.0, zw + 1.95, "m_ship_white", 0.006, "wh_post", "wheelhouse", grid=0))
-        o.append(sk.box(-wx - 0.15, wx + 0.15, WH[0] - 0.5, WH[1] + 0.1, zw + 1.95, zw + 2.05, "m_ship_white", 0.02, "wh_roof", "wheelhouse", grid=0))
-        o.append(sk.box(-0.08, 0.08, WH[0] + 0.6, WH[0] + 0.76, zw + 2.05, zw + 2.55, "m_ship_grey", 0.01, "radar_post", "wheelhouse", grid=0))
-        o.append(sk.box(-0.75, 0.75, WH[0] + 0.62, WH[0] + 0.74, zw + 2.55, zw + 2.68, "m_ship_dark", 0.01, "radar", "wheelhouse", grid=0))
-        o.append(rs.revolve([(0, 0), (0.06, 0), (0.06, 0.2), (0.09, 0.24), (0, 0.3)], "Z", (-0.9, WH[1] - 0.3, zw + 2.05), 10, "emit_nav_white", "mast_light", "wheelhouse"))
+        o += sk.wheelhouse(-1.3, 1.3, WH[0] - 0.3, WH[1], zw, wall=0.95, glass=1.0, wall_slot="m_hull_paint2", frame=WHITE, roof=WHITE, rake=0.18, panes=(4, 3),
+                           door_side=1, radar=True, name="wh")
+        o += sk.ladder(1.45, WH[1] - 0.6, zc, zw, w=0.4, slot="m_iron")
     # the stack: black, with its cap, aft of the wheelhouse; the dinghy on its davits; the washing; the bicycle
     sy = WH[1] + 1.0
     if M["modern"]:
@@ -181,6 +195,7 @@ def gear(H):
     o.append(sk.coil(-1.2, 18.2, float(H.sheer(18.2)) + 0.02, r=0.28, turns=4, rr=0.018, slot="m_rope"))
     o += H.strake_bar(-18.4, 18.8, 0.45, r=0.05, slot=BLK, name="rubbing_low")
     o += H.strake_bar(-17.0, 18.6, float(H.sheer(0.0)) - 0.12, r=0.045, slot="m_hull_paint2", name="rubbing_high")
+    o += H.bulwark(-15.95, 17.2, 0.08, t=0.05, slot="m_hull_paint2", cap="m_hull_paint2")      # a light toe rail along the side decks
     # the name on the bow and the home port on the stern, in the company's secondary (2d's names_barge1905 / 1965)
     job, (nm, port) = NAMES[VID]
     o += sk.hull_name(H, job, nm, -16.2, 0.64, 1.7, 0.28)

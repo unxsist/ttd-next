@@ -23,7 +23,8 @@ L = 95.0
 CAR_Z = 6.6             # the hull's deck (the car deck's roof, the first superstructure deck) above the loaded waterline
 D1, D2, D3 = 3.1, 2.9, 2.9   # deck heights of the promenade deck, the boat deck house, the bridge deck
 SUP = (-31.0, 38.5)     # the superstructure's extent along y
-WHITE, BLK, RED, DECK, GREY, BLUE, OAK = "m_ship_white", "m_ship_black", "m_ship_red", "m_ship_deck", "m_ship_grey", "m_ship_blue", "m_timber_oak"
+WHITE, BLK, RED, DECK, GREY, BLUE, OAK = "m_ship_white", "m_ship_black", "m_ship_red", "m_ship_green", "m_ship_grey", "m_ship_blue", "m_timber_oak"
+P1, P2 = "m_hull_paint", "m_hull_paint2"      # the company's pair: hull and funnel, bands and lettering
 ORANGE = "m_box_orange"
 
 
@@ -122,10 +123,10 @@ def superstructure(H):
     shapes_remove(boat)
     # the funnel: big, streamlined, raked; company red with a black top; its exhausts showing at the top
     fy = 14.0
-    o += sk.funnel(0.0, fy, z3 - 0.2, z3 + 7.8, 2.1, 4.4, rake=14.0, slot=RED, top_slot=BLK, band=1.1, name="funnel", lip=False)
+    o += sk.funnel(0.0, fy, z3 - 0.2, z3 + 7.8, 2.1, 4.4, rake=14.0, slot=P1, top_slot=BLK, band=1.1, name="funnel", lip=False)
     tr = math.tan(math.radians(14.0))
-    for (za, zb_, sl) in ((z3 + 4.6, z3 + 5.0, WHITE), (z3 + 5.3, z3 + 5.7, WHITE)):
-        o.append(sk.funnel_band(0.0, fy, z3 - 0.2, za, zb_, 2.1, 4.4, 14.0, sl))
+    o.append(sk.funnel_band(0.0, fy, z3 - 0.2, z3 + 3.6, z3 + 5.9, 2.1, 4.4, 14.0, P2))
+    o += sk.funnel_mark("funnel_1965", (0.0, 0.0, 0.5, 0.5), 0.0, fy, z3 + 4.75, 2.1 + 0.006, 4.4 + 0.006, 14.0, 1.9, z0=z3 - 0.2)
     o.append(sk.box(-1.6, 1.6, fy - 3.0 + 7.9 * tr, fy + 3.0 + 7.9 * tr, z3 + 7.75, z3 + 7.8, "m_iron", 0.0, "funnel_grille", "funnel", grid=0))
     for k in range(9):
         yy = fy - 2.8 + k * 0.7 + 7.9 * tr
@@ -162,7 +163,9 @@ def superstructure(H):
     for side in (1, -1):
         for (y0, y1, n) in ((-25.0, -6.0, 11), (4.0, 33.0, 16)):
             o += sk.window_row(8.49, y0, y1, CAR_Z - 2.0, CAR_Z - 1.2, n, side=side, frame=WHITE, gap=0.9, r=0.1, name="hull_win")
-    o += H.strake_bar(-44.0, 47.0, CAR_Z - 0.35, r=0.06, slot=WHITE, name="sheer_band", flat=True, w=0.06, h=0.5)
+    o += H.strake_bar(-44.0, 47.0, CAR_Z - 0.35, r=0.06, slot=P2, name="sheer_band", flat=True, w=0.06, h=0.5)
+    # the company's name along the hull (2d's ferry_1965_word), in its secondary colour
+    o += sk.hull_name(H, "ferry_1965_word", (0.0, 0.0, 1.0, 1.0), -4.0, 3.38, 28.0, 1.75, cols=300)     # between the belting and the windows
     return o
 
 

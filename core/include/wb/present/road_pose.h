@@ -42,6 +42,10 @@ struct RoadVehicleView {
     i32 age_years = 0;
     i32 life_years = 30;
     i32 reliability = 1000;
+    // At a kerbside stop it pulls to the kerb (docs/core/api.md 24.7): how far its front still has to go to where it
+    // stops (-1: none ahead within 50 m), and how far it has come since it pulled away from one (-1: none within 50 m).
+    i32 kerb_ahead_mm = -1;
+    i32 kerb_behind_mm = -1;
 };
 
 // The raw placement of a point of the vehicle: which tile, coming in and going out by which edge,

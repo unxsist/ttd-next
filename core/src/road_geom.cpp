@@ -260,6 +260,7 @@ void road_fill_step(const Map& map, const RoadStep* prev, RoadStep& s, const Roa
     }
     u32 dir = 0;
     const int p = road_piece_of(s.entry, s.exit, &dir);
+    if (road_is_motorway(map.tile_at(s.tile).road)) lane = 0; // a motorway's lanes are measured on its centre line (its curves are wide)
     i32 pos = 0;
     const i32 c = road_curve_at(map, s.tile, p, &pos);
     if (c >= 0 && map.road_curve_info[static_cast<std::size_t>(c)].ok) {

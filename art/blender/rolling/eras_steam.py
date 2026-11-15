@@ -27,15 +27,16 @@ import kit  # noqa: E402
 import fit  # noqa: E402
 import story  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery  # noqa: E402,F401  (the quality pass's slots)
 
 ID, TID = "loco_stream_1937_a", "tender_stream_1937_a"
 ERA = 1937
 YEARS = (1937, 1955)
 L = 13.40
 LT = 8.60
-G, CRM, LN = "m_paint_green", "m_paint_deco_cream", "nosnow_steel"
+G, CRM, LN = "m_paint_deco_blue", "m_paint_deco_cream", "nosnow_steel"      # quality pass: deep blue (was the company green)
 K, KM, NB, ST, RB = "m_paint_black", "m_paint_black_matt", "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
-WG = "nosnow_wheel_green"
+WG = "nosnow_wheel_red"
 
 
 def Y(s):

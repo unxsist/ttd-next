@@ -206,6 +206,27 @@ void Gen::build_places() {
                     y = ny;
                 }
             }
+            if (p.rank == 2) { // the village green: grass beside the street, a few trees round it, sometimes a pond
+                const int side = (h3(p.x, p.y, 111) & 1) != 0 ? 1 : -1;
+                const i32 gw = 3 + static_cast<i32>(h3(p.x, p.y, 119) % 3), gl = 3 + static_cast<i32>(h3(p.x, p.y, 121) % 4);
+                const int oak_t = ct.find_object("tree_oak_a"), lime_t = ct.find_object("tree_lime_a");
+                for (i32 a = 1; a <= gw; ++a)
+                    for (i32 b = -gl; b <= gl; ++b) {
+                        const i32 x = ns ? mx + side * a : mx + b, y = ns ? my + b : my + side * a;
+                        if (!free_at(x, y)) continue;
+                        g.st[g.at(x, y)] = 3;
+                        Tile& t = m.tile(x, y);
+                        t.ground = static_cast<u8>(Ground::Park);
+                        const u32 r = h3(x, y, 123);
+                        const bool rim = a == gw || b == -gl || b == gl;
+                        t.forest_type = 0;
+                        t.forest_density = 0;
+                        if (rim && r % 4 == 0) {
+                            t.forest_type = static_cast<u8>((r % 8 == 0 ? lime_t : oak_t) + 1);
+                            t.forest_density = 170;
+                        }
+                    }
+            }
             if (p.rank <= 1) {
                 const i32 sw = 3, sl = 4 + R / 12;
                 const int side = (h3(p.x, p.y, 111) & 1) != 0 ? 1 : -1;
@@ -697,6 +718,61 @@ void Gen::build_places() {
                     mark[ti(i, j)] |= kMarkTown;
                     if (g.in(i, j)) g.st[g.at(i, j)] = 2;
                 }
+        }
+        // ---- Street pieces (art-town's: free objects, placed when the content has them): bunting across the
+        // high street, kiosks at corners, bicycles on the high street and the square, planters on the square ----
+        {
+            const int bunting = ct.find_object("prop_town_bunting_a"), kiosk = ct.find_object("prop_town_kiosk_1935_a"), bikes = ct.find_object("prop_town_bikes_a"),
+                      planter = ct.find_object("prop_town_planter_1965_a");
+            const auto put_free = [&](int type, i32 x_mm, i32 y_mm, int rot, u32 key) {
+                if (type < 0) return;
+                MapObject o;
+                o.type = static_cast<u16>(type);
+                o.rot = static_cast<u8>(rot & 3);
+                o.x_mm = x_mm;
+                o.y_mm = y_mm;
+                o.variant = key;
+                m.objects.create(o);
+            };
+            int n_bunting = 0, n_kiosk = 0, n_bikes = 0, n_planter = 0;
+            const int max_kiosk = min_of(6, max_of(1, p.people / 1000)), max_bikes = max_of(1, p.people * 2 / 1000), max_planter = 6;
+            const i32 core_r = max_of<i32>(6, R / 3);
+            for (i32 y = p.y - core_r; y <= p.y + core_r; ++y)
+                for (i32 x = p.x - core_r; x <= p.x + core_r; ++x) {
+                    if (!in_map(x, y)) continue;
+                    const Tile& t = cm.tile(x, y);
+                    const u32 key = h3(x, y, 211);
+                    const u8 arms = road_edges(t.road);
+                    if (t.road != 0 && (t.flags & kTileRoadDeck) == 0) {
+                        const bool high = road_class(t.road) >= kRoadMain && (arms == 5 || arms == 10);
+                        // Bunting over the high street in market towns of 2,000 and more, a line every 3 to 5 tiles.
+                        if (high && bunting >= 0 && p.rank <= 1 && p.people > 2000 && year >= 1890 && year <= 2049 && key % 4 == 0)
+                            put_free(bunting, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, arms == 10 ? 0 : 1, key);
+                        if (high && bunting >= 0 && key % 4 == 0) ++n_bunting;
+                        // A kiosk at a corner of a junction (1930-1989).
+                        const int narms = (arms & 1) + ((arms >> 1) & 1) + ((arms >> 2) & 1) + ((arms >> 3) & 1);
+                        if (narms >= 3 && kiosk >= 0 && year >= 1930 && year <= 1989 && n_kiosk < max_kiosk && key % 3 == 0) {
+                            const i32 sx = (key >> 4) % 2 == 0 ? 1 : -1, sy = (key >> 5) % 2 == 0 ? 1 : -1;
+                            put_free(kiosk, x * kTileMm + kHalfTileMm + sx * 3400, y * kTileMm + kHalfTileMm + sy * 3400, sy > 0 ? 0 : 2, key);
+                            ++n_kiosk;
+                        }
+                        // Bicycles against the kerb of the high street.
+                        if (high && bikes >= 0 && year >= 1890 && n_bikes < max_bikes && key % 9 == 1) {
+                            const i32 side = (key >> 6) % 2 == 0 ? 1 : -1;
+                            put_free(bikes, x * kTileMm + kHalfTileMm + (arms == 5 ? side * 3800 : 0), y * kTileMm + kHalfTileMm + (arms == 10 ? side * 3800 : 0), arms == 10 ? (side > 0 ? 0 : 2) : (side > 0 ? 3 : 1), key);
+                            ++n_bikes;
+                        }
+                    } else if (t.ground == static_cast<u8>(Ground::Paving) && g.in(x, y) && g.st[g.at(x, y)] == 3) { // the square
+                        if (planter >= 0 && year >= 1955 && year <= 1999 && n_planter < max_planter && key % 7 == 0) {
+                            put_free(planter, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, key);
+                            ++n_planter;
+                        } else if (bikes >= 0 && year >= 1890 && n_bikes < max_bikes && key % 11 == 0) {
+                            put_free(bikes, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, static_cast<int>(key >> 8) & 3, key);
+                            ++n_bikes;
+                        }
+                    }
+                }
+            (void)n_bunting;
         }
         // ---- The edge frays: allotments, a playing field, a big house in its grounds, a works by the main road ----
         {

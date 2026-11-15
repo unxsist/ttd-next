@@ -114,7 +114,7 @@
      "render": ["#CFC5AE", "#C2B08A", "#D3CCBD", "#C9A35E", "#C8B79A", "#D0C2A4", "#BFB6A4", "#D4B09E"],
      "fascia": ["#2B4A3C", "#5A2B2B", "#2A2C30", "#2F3E56", "#6A4A2A", "#7A3326", "#3A5A38", "#C9BC9A"],
      "shopfront": ["#D0C6AE", "#C9BC9A", "#2A2C30", "#D0C6AE", "#C9BC9A", "#D0C6AE", "#C9BC9A", "#2B4A3C"],
-     "canvas": ["#5E6E4E", "#8A4A3A", "#C8B890", "#56647A", "#8A6A3A", "#5E6E4E", "#7A4A4A", "#BFAF88"],
+     "canvas": ["#3F6A4A", "#9A3A2E", "#D2C39A", "#3E5682", "#A87A30", "#2F5A3E", "#7A2E3A", "#B8962E"],
      "iron": ["#26282A", "#2B4A3C", "#26282A", "#4A2626", "#3A4048", "#26282A", "#2F3E56", "#26282A"],
      "panel_a": ["#7A3326", "#2B4A3C", "#5A2B2B", "#C9BC9A", "#2F3E56", "#6A4A2A", "#7A3326", "#3A5A38"],
      "panel_b": ["#C9BC9A", "#D0C6AE", "#C9BC9A", "#2B4A3C", "#D0C6AE", "#C9BC9A", "#D0C6AE", "#C9BC9A"],

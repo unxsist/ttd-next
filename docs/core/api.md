@@ -2708,10 +2708,12 @@ carry hedges yet (the county and Hollowbrook keep their hedge objects).
 
 ## 24. Roads in eight directions, motorways, road vehicles that drive (quality pass, roads-core)
 
-> **Status (2026-11-15): the contract.** Code lands piece by piece. Each subsection says
-> what is on main. Rules: `docs/mechanics/14-road-vehicles.md` section 8. Built against it:
-> `roads-engine` (drawing), `world` (generator), `build-lead` (the tool's feel), `build-core`
-> (earthworks).
+> **Status (2026-11-15).** On main: 24.1, 24.2, 24.3, 24.4 (the node drag, polylines,
+> curves; not yet the upgrade tool, parts and profile) and 24.7 (vehicles on the lanes). Coming:
+> 24.5 bridges as records, 24.6 motorways. Rules: `docs/mechanics/14-road-vehicles.md` section 8.
+> Built against it: `roads-engine` (drawing), `world` (generator), `build-lead` (the tool's feel),
+> `build-core` (earthworks). Tests: `core/tests/test_road.cpp` from
+> `a_lorry_takes_a_diagonal_road_and_a_curve_without_a_zigzag` on.
 
 ### 24.1 The road on the map (unchanged data, new meaning)
 
@@ -2811,7 +2813,8 @@ void road_lane_at(const Map&, const Terrain*, const RoadStep&, double along_mm, 
 | Call | Does |
 |---|---|
 | `tool::drag_road(map, content, Node from, Node to, opt, Node* reached)` | Node to node in the track drag's grammar: a run in one of 8 headings, at most one 45-degree bend, a run in the neighbouring one. `opt.bend_late` swaps them. `opt.curve_radius_m` -1 kinks, 0 (default) the widest curve that fits, else that radius. `opt.route` gives a routed road in 8 headings with curves (prefers existing road, bridges water). `opt.cls` 1 to 5. An end on something unbuildable stops at the nearest node short of it or joins the street it stands on. `reached` and the plan's `info` say so. |
-| `tool::drag_road(map, ax, ay, bx, by, opt)` | The old tile-to-tile form, kept: now also in 8 headings (it calls the node form between the tiles' centres' nearest nodes). |
+| `tool::drag_road(map, ax, ay, bx, by, opt)` | The old tile-to-tile form, kept as it was (axes, one right-angled corner) for the old tool and the autopilot; the road tool should move to the node form. |
+| `tool::road_dogleg`, `tool::fit_road_curves`, `tool::road_route_items` (`RoadRoute`: a start node and a heading per piece) | The parts of the node drag, for tools and the generator that find their own way: a route in headings, the curves fitted to its bends (the staircases put into the route), its tiles and arms. |
 | `tool::road_polyline(map, pts_mm, opt)` | For the generator. Any polyline is snapped to 8-heading legs with curves at the bends (`opt.curve_radius_m`), one command. Free while a map is made. |
 | `tool::road_upgrade_along(map, from, to, cls, gen)` | `SetRoadClass` (69). Every road tile of the drag's route becomes `cls` (and a motorway's generation). It pays the difference per arm and gives a fifth back on going down. A town's road may be raised but not lowered. Plan items `PlanWhat::Road` with `Keep` where nothing changes. |
 | `cmd::build_road(items, cls, surface, curves)` | `BuildRoad` (60). Curves follow the items in the ext (a0 count), as `lay_track` does. |
@@ -2846,11 +2849,19 @@ line: `roadbridge hx hy heading pieces level_mm kind class surface`.
   shoulder widths and the barrier kind by generation. `InterchangeView` gives the slip roads'
   lane lines (as RoadLines) and its bridge.
 
+**Walking the road** (ambient traffic, `wb/present/road_pose.h`): `road_step_start(map, x, y, piece, dir, step)`
+places a car on any piece; `road_next_steps(map, step, list)` lists what may follow (allocation-free,
+`RoadStepList` of 4: tile, entry, exit, move); finish each step with `road_fill_step(map, &prev, step, &next)`
+(`wb/road.h`) once its successor is chosen, exactly as the simulation does, then `road_lane_at`.
+`road_movements_conflict(road, entry_a, exit_a, entry_b, exit_b)` is the box rule's table.
+
 ### 24.7 Road vehicles
 
 `RoadStep` gains its geometry:
-- `k_in`, `k_out`: the fillet tangent at its entry and exit node, mm;
-- `turn_in`, `turn_out`: -2 to 2, in 45-degree steps, + right;
+- `turn_in`, `turn_out`: the kink behind it and ahead of it whose fillet reaches into it, -2 to 2 in
+  45-degree steps, + right (a wide fillet spans several pieces of a plain run);
+- `k_in`, `k_out`: that fillet's tangent, mm; `d_in`, `d_out`: how far its node lies behind the
+  step's entry or beyond its exit;
 - `curve`: road curve index + 1, or 0, with `cpos` its place;
 - `lane`: a motorway lane index;
 - `len`, now the lane's length.

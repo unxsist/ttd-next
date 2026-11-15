@@ -77,8 +77,8 @@ void Gen::industries() {
             const u8 z = g.zone[g.ti(x, y)];
             switch (c.rule) {
             case 1: return z == kZoneMoor || (z == kZoneVale && x < g.moor_x(y) + g.sc(420));
-            case 2: return z == kZonePlain || (g.coast[static_cast<std::size_t>(y)] - x < g.sc(260) && z != kZoneDowns);
-            case 3: return g.coast[static_cast<std::size_t>(y)] - x < g.sc(200) || (g.mouth_x >= 0 && max_of(abs_of(x - g.mouth_x), abs_of(y - g.mouth_y)) < g.sc(500));
+            case 2: return z == kZonePlain || (g.shore_d[g.ti(x, y)] < g.sc(260) && z != kZoneDowns);
+            case 3: return g.shore_d[g.ti(x, y)] < g.sc(200) || (g.mouth_x >= 0 && max_of(abs_of(x - g.mouth_x), abs_of(y - g.mouth_y)) < g.sc(500));
             case 4: return z == kZoneVale || z == kZoneDowns || z == kZonePlain;
             case 5: return z != kZoneMoor && z != kZoneHeath;
             default: return z != kZoneScarp;

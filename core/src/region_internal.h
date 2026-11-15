@@ -67,6 +67,11 @@ struct Gen {
     std::vector<u8> zone;   // per tile
     std::vector<i32> coast; // per row: the first sea tile's x (N: no sea)
     std::vector<u8> cliff;  // per row: 1 where the coast is a cliff
+    std::vector<u8> seam;   // per tile: 1 sea
+    std::vector<u16> shore_d; // per tile: tiles to the nearest tile of the other kind (land to sea, sea to land), at most 4000
+    i64 coast_off(i32 x, i32 y) const; // how far the shore stands out to sea (+) or cuts in (-) from the row's line
+    bool sea_at(i32 x, i32 y) const { return in_map(x, y) && seam[ti(x, y)] != 0; }
+    bool cliff_at(i32 x, i32 y) const { return cliff[static_cast<std::size_t>(clamp_of(y, 0, N - 1))] != 0 || coast_off(x, y) > sc(45); }
     i32 moor_x(i32 y) const;
     i32 scarp_x(i32 y) const;
     i32 downs_end_x(i32 y) const;

@@ -19,6 +19,7 @@
 class AActor;
 class AWbTerrain;
 class FWbTraffic;
+class FWbSteam;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class UInstancedStaticMeshComponent;
@@ -59,7 +60,7 @@ struct FWbAircraftView
 class WAYBILL_API FWbShips
 {
 public:
-	void Init(AActor* InOwner);
+	void Init(AActor* InOwner, FWbSteam* InSteam = nullptr);
 	/** Every frame with the ships placed for it. GameSeconds: the game's clock (the foam ages with it and stops when paused). */
 	void Update(const TArray<FWbShipView>& Ships, double GameSeconds, const FVector& CameraMap);
 	int32 NumFoamVerts() const { return FoamVerts; }
@@ -72,6 +73,10 @@ private:
 	void BuildFoam(const TArray<FWbShipView>& Ships, double Now);
 
 	AActor* Owner = nullptr;
+	FWbSteam* Steam = nullptr;
+	struct FFunnel { int32 Handle = INDEX_NONE; bool bUsed = false; };
+	TMap<uint64, FFunnel> Funnels;            // per ship and funnel anchor: a chimney of the steam (WbSteam.h) that moves with it
+	TArray<int32> SpareFunnels;               // chimneys of ships gone, kept at no strength for the next one
 	TMap<uint32, FHistory> Histories;
 	TMap<FString, FBatch> Batches;
 	FBatch Stand;                        // stand-in hulls (boxes)
@@ -114,6 +119,27 @@ private:
 };
 
 /**
+ * Things that stand still and come from the simulation's lists, not the map's objects: the parts of stations (bus stops,
+ * lorry bays, quays, airport pieces), road depots. One instanced component per asset, written again only when the set
+ * changes (a part built or removed, a new era's art).
+ */
+class WAYBILL_API FWbPlaced
+{
+public:
+	struct FItem { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };   // map metres; compass bearing the art's front (-Y) faces
+	void Init(AActor* InOwner) { Owner = InOwner; }
+	void Set(const TArray<FItem>& Items);
+	int32 Num() const { return Shown; }
+
+private:
+	AActor* Owner = nullptr;
+	uint32 Signature = 0;
+	int32 Shown = 0;
+	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;
+	TSet<FName> Missing;
+};
+
+/**
  * Made-up traffic for the new modes, to judge the look before the simulation has them (-modesdemo). Deterministic
  * from the map and the game clock.
  */
@@ -138,7 +164,7 @@ private:
 class WAYBILL_API FWbModes
 {
 public:
-	void Init(AActor* InOwner, bool bDemo);
+	void Init(AActor* InOwner, bool bDemo, FWbSteam* Steam = nullptr);
 	void Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap);
 	/**
 	 * The simulation's ships, aircraft and road vehicles (docs/core/api.md 20.3, 21.2, 22.5), posed for the frame. Each mode
@@ -147,6 +173,7 @@ public:
 	void ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* Traffic);
 
 	FWbShips& GetShips() { return Ships; }
+	FWbPlaced& GetParts() { return Parts; }
 	FWbAir& GetAir() { return Air; }
 	/** The views the simulation's snapshot gives (filled by whoever reads the snapshot before Update; the demo adds its own). */
 	TArray<FWbShipView> ShipViews;
@@ -156,6 +183,7 @@ private:
 	AActor* Owner = nullptr;
 	FWbShips Ships;
 	FWbAir Air;
+	FWbPlaced Parts;
 	FWbModesDemo Demo;
 	bool bDemo = false;
 	// -modesfollow=ship|air[:dist]: the player camera follows the first such vehicle (to judge it from the game camera)

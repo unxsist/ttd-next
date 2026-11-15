@@ -650,7 +650,7 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	// <<< rail
 	// >>> modes (engine C, night 3): ships, aircraft (WbModes.h); -modesdemo adds made-up ones to judge the look
 	bModes = Bridge != nullptr && FWbTune::Get().F(TEXT("modes.on"), 1.0f) > 0.5f;
-	if (bModes) { Modes.Init(this, FParse::Param(Cmd, TEXT("modesdemo"))); }
+	if (bModes) { Modes.Init(this, FParse::Param(Cmd, TEXT("modesdemo")), &Steam); }
 	// <<< modes
 
 	// Where the clock starts: a shot knows which moment it wants (on the test layout, on Hollowbrook); -railwarp overrides.

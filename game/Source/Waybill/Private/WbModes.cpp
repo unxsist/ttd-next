@@ -14,6 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "WbTraffic.h"
+#include "WbSteam.h"
 #include "WbCamera.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -33,6 +34,12 @@
 #define WB_MODES_SHIPS 1
 #else
 #define WB_MODES_SHIPS 0
+#endif
+#if __has_include("wb/station.h")
+#include "wb/station.h"
+#define WB_MODES_PARTS 1
+#else
+#define WB_MODES_PARTS 0
 #endif
 #if __has_include("wb/present/air.h")
 #include "wb/present/air.h"
@@ -186,9 +193,10 @@ namespace
 
 // ---- Ships -------------------------------------------------------------------------------------------------
 
-void FWbShips::Init(AActor* InOwner)
+void FWbShips::Init(AActor* InOwner, FWbSteam* InSteam)
 {
 	Owner = InOwner;
+	Steam = InSteam;
 	FoamMaterial = LoadMaterial(TEXT("/Game/Generated/Materials/Modes/M_WbWake.M_WbWake"));
 }
 
@@ -215,6 +223,7 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 	for (TPair<FString, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
 	Stand.Xf.Reset();
 	const FVector Origin = WbRail::Origin();
+	for (TPair<uint64, FFunnel>& F : Funnels) { F.Value.bUsed = false; }
 	for (const FWbShipView& S : Ships)
 	{
 		if (!S.bVisible) { continue; }
@@ -263,6 +272,22 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 			FBatch& B = Hulls(S.Asset, Slot, Paint);
 			B.Xf.Add(Body.ToUE());
 			B.Custom.Append(Weather, WbWeather::NumFloats);
+			// Smoke from the funnels (coal smoke, climbing) or a motor ship's exhausts (a thin grey breath), harder under way.
+			if (Steam)
+			{
+				int32 K = 0;
+				for (const TPair<FName, FVector>& Anchor : Info->Anchors)
+				{
+					const FString A = Anchor.Key.ToString();
+					const bool bFunnel = A.StartsWith(TEXT("funnel")), bExhaust = A.StartsWith(TEXT("exhaust"));
+					if (!bFunnel && !bExhaust) { continue; }
+					FFunnel& F = Funnels.FindOrAdd((uint64(S.Id) << 8) | uint64(K++));
+					if (F.Handle == INDEX_NONE) { F.Handle = SpareFunnels.Num() ? SpareFunnels.Pop() : Steam->AddChimney(Body.Point(Anchor.Value), 0.0f, bFunnel ? 1 : 0); }
+					F.bUsed = true;
+					Steam->MoveChimney(F.Handle, Body.Point(Anchor.Value));   // rail space, as the steam draws it
+					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.25 + 0.2 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
+				}
+			}
 			// Paddle wheels, rotor sails and radar turn (sidecar parts of kind rotor).
 			H.Rolled += Speed * Dt;
 			for (const FWbAssetPart& Part : Info->Parts)
@@ -286,6 +311,13 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 			const double Height = S.Draught + 1.6;
 			Stand.Xf.Add(FTransform(Rot, WbRail::ToUE(At + Up * (Height * 0.5 - S.Draught)), FVector(Length, Beam, Height)));
 		}
+	}
+	for (auto It = Funnels.CreateIterator(); It; ++It)
+	{
+		if (It.Value().bUsed) { continue; }
+		if (Steam) { Steam->SetChimneyStrength(It.Value().Handle, 0.0f); }
+		SpareFunnels.Add(It.Value().Handle);
+		It.RemoveCurrent();
 	}
 	// Forget ships gone for longer than their wake lasts.
 	for (auto It = Histories.CreateIterator(); It; ++It) { if (GameSeconds - It.Value().Seen > 120.0 || GameSeconds < It.Value().Seen - 1.0) { It.RemoveCurrent(); } }
@@ -335,10 +367,11 @@ void FWbShips::BuildFoam(const TArray<FWbShipView>& Ships, double Now)
 		{
 			const FVector2D N(-S.Dir.Y, S.Dir.X);
 			const FVector2D Stern = S.Pos - S.Dir * (L * 0.5);
-			const double W = B * (0.30 + 0.22 * FMath::Sqrt(S.Age)) + 0.3;
+			const double W = B * (0.28 + 0.12 * FMath::Sqrt(S.Age)) + 0.2;
 			const double Fade = 1.0 - Smooth01(S.Age / Life);
-			const float Strength = float(FMath::Clamp(S.Speed / 3.0, 0.0, 1.0));
-			const float A = float(Fade * FMath::Clamp(S.Speed / 1.2, 0.0, 1.0) * Smooth01(S.Age / 0.6 + 0.2));
+			// How hard the screw works for the hull: a narrowboat at walking pace only stirs flecks, a steamer at speed churns.
+			const float Strength = float(FMath::Clamp((S.Speed - 0.6) / 4.5 * FMath::Sqrt(FMath::Max(B, 1.0) / 4.0), 0.0, 1.0));
+			const float A = float(Fade * FMath::Clamp(S.Speed / 1.5, 0.0, 1.0) * Smooth01(S.Age / 0.6 + 0.2));
 			const FVector Lp(Stern.X + N.X * W, Stern.Y + N.Y * W, S.Z + Lift), Rp(Stern.X - N.X * W, Stern.Y - N.Y * W, S.Z + Lift);
 			Strip.Add(Lp, Rp, S.Along, S.Age, Strength, A, 0.0f, bFirst);
 			bFirst = false;
@@ -569,6 +602,51 @@ void FWbAir::BuildLights(const FVector& CameraMap)
 	C->MarkRenderStateDirty();
 }
 
+// ---- Placed parts -------------------------------------------------------------------------------------------
+
+void FWbPlaced::Set(const TArray<FItem>& Items)
+{
+	uint32 Sig = 2166136261u ^ uint32(Items.Num());
+	for (const FItem& I : Items)
+	{
+		Sig = HashCombine(Sig, GetTypeHash(I.Asset));
+		Sig = HashCombine(Sig, GetTypeHash(FIntVector(FMath::RoundToInt32(I.Pos.X * 10.0), FMath::RoundToInt32(I.Pos.Y * 10.0), FMath::RoundToInt32(I.Pos.Z * 10.0))));
+		Sig = HashCombine(Sig, uint32(FMath::RoundToInt32(I.Bearing)));
+	}
+	if (Sig == Signature || !Owner) { return; }
+	Signature = Sig;
+	TMap<FName, TArray<FTransform>> Xf;
+	TMap<FName, TArray<float>> Custom;
+	for (const FItem& I : Items)
+	{
+		const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset);
+		if (!Info || !WbRail::FindMesh(I.Asset))
+		{
+			if (!Missing.Contains(I.Asset)) { Missing.Add(I.Asset); UE_LOG(LogWb, Warning, TEXT("LogWb: modes: %s is not imported; that part is not drawn"), *I.Asset.ToString()); }
+			continue;
+		}
+		Xf.FindOrAdd(I.Asset).Add(FTransform(FRotator(0.0, FWbAssets::YawForBearing(I.Bearing), 0.0), WbRail::ToUE(I.Pos)));
+		float W[WbWeather::NumFloats];
+		WbWeather::Fill(W, FMath::Frac(float(I.Pos.X * 0.137 + I.Pos.Y * 0.071)), 1.0f, WbWeather::ForPlaced(*Info, I.Pos));
+		Custom.FindOrAdd(I.Asset).Append(W, WbWeather::NumFloats);
+	}
+	for (TPair<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>>& C : Components) { if (UInstancedStaticMeshComponent* Comp = C.Value.Get()) { Comp->ClearInstances(); } }
+	Shown = 0;
+	for (TPair<FName, TArray<FTransform>>& P : Xf)
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent>& Weak = Components.FindOrAdd(P.Key);
+		if (!Weak.IsValid()) { Weak = WbRail::MakeInstances(Owner, P.Key, WbWeather::NumFloats, false); }
+		UInstancedStaticMeshComponent* C = Weak.Get();
+		if (!C) { continue; }
+		C->AddInstances(P.Value, false, true);
+		const TArray<float>& F = Custom[P.Key];
+		for (int32 i = 0; i < P.Value.Num(); ++i) { C->SetCustomData(i, MakeArrayView(&F[i * WbWeather::NumFloats], WbWeather::NumFloats), false); }
+		C->MarkRenderStateDirty();
+		Shown += P.Value.Num();
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: modes: %d station parts and depots drawn"), Shown);
+}
+
 // ---- The demo: made-up ships and aircraft, to judge the look before the simulation has them ---------------
 
 void FWbModesDemo::Build(const FWbMapData& Map, const AWbTerrain* Terrain)
@@ -705,12 +783,20 @@ void FWbModesDemo::Ships(double T, TArray<FWbShipView>& Out) const
 			const double Leg = Run / Kind.Speed;
 			const auto Ease = [](double X) { return X * X * (3.0 - 2.0 * X); };
 			if (Ph < Leg) { const double U = Ph / Leg; S = Margin + Run * U; Speed = Kind.Speed * FMath::Min(1.0, FMath::Min(U, 1.0 - U) * 12.0); }
-			else if (Ph < Leg + 20.0) { S = Margin + Run; Speed = 0.0; }
+			else if (Ph < Leg + 20.0) { S = Margin + Run; Speed = 0.35; }
 			else if (Ph < 2.0 * Leg + 20.0) { const double U = (Ph - Leg - 20.0) / Leg; S = Margin + Run * (1.0 - U); bBack = true; Speed = Kind.Speed * FMath::Min(1.0, FMath::Min(U, 1.0 - U) * 12.0); }
-			else { S = Margin; Speed = 0.0; bBack = true; }
+			else { S = Margin; Speed = 0.35; bBack = true; }
 			(void)Ease;
 			Sample(R, S, V.Pos, V.Dir);
 			if (bBack) { V.Dir = -V.Dir; }
+			// Turning round at the ends: the bow swings through half a turn over the twenty seconds.
+			const double TurnU = Ph >= Leg && Ph < Leg + 20.0 ? (Ph - Leg) / 20.0 : Ph >= 2.0 * Leg + 20.0 ? (Ph - 2.0 * Leg - 20.0) / 20.0 : -1.0;
+			if (TurnU >= 0.0)
+			{
+				const double Ang = UE_DOUBLE_PI * (TurnU * TurnU * (3.0 - 2.0 * TurnU));
+				const FVector2D D0 = V.Dir;
+				V.Dir = FVector2D(D0.X * FMath::Cos(Ang) - D0.Y * FMath::Sin(Ang), D0.X * FMath::Sin(Ang) + D0.Y * FMath::Cos(Ang));
+			}
 			// Keep to the right-hand side of the way (the river's rule), out of the oncoming boat's water.
 			V.Pos += FVector2D(V.Dir.Y, -V.Dir.X) * (Kind.Beam * 0.8);
 			V.Speed = Speed;
@@ -804,12 +890,13 @@ void FWbModesDemo::Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAi
 
 // ---- The modes ---------------------------------------------------------------------------------------------
 
-void FWbModes::Init(AActor* InOwner, bool bInDemo)
+void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 {
 	Owner = InOwner;
 	bDemo = bInDemo;
-	Ships.Init(Owner);
+	Ships.Init(Owner, Steam);
 	Air.Init(Owner);
+	Parts.Init(Owner);
 	bInit = true;
 	FString Follow;
 	if (FParse::Value(FCommandLine::Get(), TEXT("modesfollow="), Follow))
@@ -909,6 +996,61 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 		Traffic->SetFleet(MoveTemp(Fleet));
 	}
 #endif
+	TArray<FWbPlaced::FItem> Placed;
+	const AWbTerrain* Land = Owner ? AWbTerrain::Get(Owner) : nullptr;
+	const auto GroundAt = [Land](double X, double Y) { return Land ? Land->HeightAt(X, Y) : 0.0; };
+	// The era's art of a part: the newest of its family not newer than the year (stop_bus_1910_a, ..._1930_a, ...).
+	const auto EraAsset = [&Snap](const TCHAR* Family, std::initializer_list<int32> Eras) -> FName
+	{
+		int32 Pick = *Eras.begin();
+		for (const int32 E : Eras) { if (E <= Snap.year + 2) { Pick = E; } }
+		return FName(*FString::Printf(TEXT("%s_%d_a"), Family, Pick));
+	};
+	(void)GroundAt; (void)EraAsset;
+#if WB_MODES_PARTS
+	for (const wb::StationView& St : Snap.map->stations)
+	{
+		for (const wb::StationPart& Part : St.parts)
+		{
+			const bool bBus = Part.kind == wb::kPartBusStop || Part.kind == wb::kPartBusBay;
+			const bool bLorry = Part.kind == wb::kPartLorryStop || Part.kind == wb::kPartLorryBay;
+			if (!bBus && !bLorry) { continue; }   // quays and airports are drawn from their own views
+			const bool bThrough = Part.kind == wb::kPartBusStop || Part.kind == wb::kPartLorryStop;
+			for (int32 dy = 0; dy < Part.h; ++dy)
+			for (int32 dx = 0; dx < Part.w; ++dx)
+			{
+				FWbPlaced::FItem I;
+				const double X = (Part.x0 + dx) * 8.0 + 4.0, Y = (Part.y0 + dy) * 8.0 + 4.0;
+				I.Pos = FVector(X, Y, GroundAt(X, Y));
+				// Drive-through: rot 0 the road runs north-south (the art's road runs along Y); a bay: its opening faces rot.
+				I.Bearing = bThrough ? (Part.rot & 1 ? 90.0 : 180.0) : 180.0 - 90.0 * double(Part.rot & 3);
+				I.Asset = bBus ? EraAsset(TEXT("stop_bus"), { 1910, 1930, 1965, 1995, 2045 }) : EraAsset(TEXT("stop_lorry"), { 1910, 1930, 1965, 1995, 2045 });
+				Placed.Add(I);
+			}
+		}
+	}
+	for (const wb::DepotView& D : Snap.map->depots)
+	{
+		if (D.mode != wb::kModeRoad) { continue; }
+		FWbPlaced::FItem I;
+		const double X = D.x * 8.0 + 4.0, Y = D.y * 8.0 + 4.0;
+		I.Pos = FVector(X, Y, GroundAt(X, Y));
+		I.Bearing = 180.0 - 90.0 * double(D.entry & 3);
+		I.Asset = EraAsset(TEXT("depot_road"), { 1905, 1930, 1965, 1995, 2045 });
+		Placed.Add(I);
+	}
+#endif
+#if WB_MODES_AIR
+	TArray<FWbAir::FRunway> NoRunways;
+	for (const wb::present::AirportView& Ap : Snap.map->airports)
+	{
+		wb::present::AirportDraw D;
+		wb::present::airport_draw(C, Ap, D);
+		for (const auto& Piece : D.pieces) { FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(Piece.asset.c_str())); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg; Placed.Add(I); }
+		for (const auto& O : D.objects) { FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Placed.Add(I); }
+	}
+#endif
+	Parts.Set(Placed);
 #if WB_MODES_SHIPS
 	for (const wb::present::ShipView& V : Snap.ships)
 	{

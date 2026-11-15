@@ -26,26 +26,27 @@ float2 p = WP.xy * 0.01;                 // metres, in the world: the foam stays
 float kind = UV1.y;
 float age = UV1.x;
 float x = abs(UV0.x);
-float drift = Time * 0.04;
-float n1 = fn.noise(p * 0.55 + float2(drift, -drift * 0.6));
-float n2 = fn.noise(p * 1.9 + float2(7.1, 3.3) - drift);
-float n3 = fn.noise(p * 6.3 + float2(1.7, 9.2) + drift * 2.0);
-float n4 = fn.noise(p * 17.0 + float2(4.4, 2.2));
-float body = n1 * 0.45 + n2 * 0.33 + n3 * 0.15 + n4 * 0.07;
-// lace: the old foam breaks into a net of thin ribbons round calm holes
-float lace = pow(saturate(1.0 - abs(n2 - 0.5) * 3.2), 3.0) * 0.7 + pow(saturate(1.0 - abs(n3 - 0.5) * 3.0), 3.0) * 0.4;
+float drift = Time * 0.03;
 float fresh = saturate(S * A);
-float pattern = lerp(lace * 0.9 + body * 0.35, body * 1.15, saturate(fresh * 1.3));
-// across: a soft edge; the arms are a crest line (dense in the middle, frayed out to both sides)
-float across = (kind > 0.5 && kind < 1.5) ? saturate(1.0 - x * x) : (1.0 - smoothstep(0.45, 1.0, x + (n3 - 0.5) * 0.5));
-// the arms: short feathered crests, not a painted line
-float feathers = (kind > 0.5 && kind < 1.5) ? saturate(0.55 + 0.6 * sin(UV0.y * 0.9 + n2 * 6.0)) : 1.0;
-// the bow wave is solid white close to the stem and torn at its tail
-float threshold = lerp(0.70, 0.28, fresh) + (kind > 1.5 ? -0.12 : 0.0);
-float cover = smoothstep(threshold, threshold + 0.10, pattern * across * feathers + (kind > 1.5 ? 0.15 * (1.0 - x) : 0.0));
-OAlpha = saturate(cover * saturate(A * 1.6) * Max);
-// thin foam lets the water's colour through; thick foam is near white, never pure white
-OColour = lerp(Thin, Thick, saturate(cover * (0.4 + 0.6 * fresh)));
+// Churned water near the screw: clotted foam, torn into patches by two scales of noise.
+float n1 = fn.noise(p * 0.7 + float2(drift, -drift * 0.6));
+float n2 = fn.noise(p * 2.3 + float2(7.1, 3.3) - drift);
+float clot = n1 * 0.55 + n2 * 0.45;
+// Flecks: what is left of it a few seconds on (and all a slow boat makes): small bubbles in strings.
+float f1 = fn.noise(p * 9.0 + float2(4.4, 2.2) + n2 * 1.5);
+float f2 = fn.noise(p * 23.0 + float2(1.3, 8.8));
+float flecks = smoothstep(0.80 - 0.10 * fresh, 0.86 - 0.10 * fresh, f1 * 0.7 + f2 * 0.3);
+float strings = smoothstep(0.62, 0.70, n2) * smoothstep(0.70, 0.78, f2);   // flecks gather along the eddies' edges
+float across = 1.0 - smoothstep(0.35, 1.0, x + (n2 - 0.5) * 0.6);
+float cover;
+if (kind > 1.5)        // the bow wave: a white roll at the stem, breaking into flecks aft
+    cover = smoothstep(0.55 - 0.45 * fresh, 0.75 - 0.45 * fresh, clot * (1.15 - x * 0.6)) * (1.0 - smoothstep(0.6, 1.0, x));
+else if (kind > 0.5)   // the wedge's arms: feathered crests of flecks along the line
+    cover = max(flecks, strings) * saturate(1.0 - x * x) * saturate(0.4 + 0.8 * sin(UV0.y * 0.9 + n2 * 6.0));
+else                   // the wash: clots where it is fresh, flecks and strings as it ages
+    cover = max(smoothstep(0.78 - 0.30 * fresh * fresh, 0.86 - 0.30 * fresh * fresh, clot) * fresh, max(flecks, strings)) * across;
+OAlpha = saturate(cover * saturate(A * 1.5) * Max);
+OColour = lerp(Thin, Thick, saturate(cover * (0.5 + 0.5 * fresh)));
 return OAlpha;
 """
 
@@ -68,7 +69,7 @@ def build_wake():
                         ("UV0", g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0)),
                         ("UV1", g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)),
                         ("S", vc, "R"), ("A", vc, "A"), ("Max", g.scalar("MaxOpacity", 0.88)),
-                        ("Thin", g.vector("ThinColour", (0.42, 0.46, 0.44))), ("Thick", g.vector("FoamColour", (0.80, 0.81, 0.78)))],
+                        ("Thin", g.vector("ThinColour", (0.50, 0.53, 0.50))), ("Thick", g.vector("FoamColour", (0.86, 0.87, 0.84)))],
                  F1, "Wake", outputs=[("OAlpha", F1), ("OColour", F3)])
     # Soft where the foam meets the hull and the bank: no hard line.
     fade = g.custom("return Op * saturate((SceneZ - PixelZ) / Dist);",

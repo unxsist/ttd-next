@@ -273,7 +273,7 @@ def scene_2005(st, a):
         st.put("prop_air_fence_a", 130.0, 34.0 + 4.0 * k, 90.0)
         st.put("prop_air_fence_a", 130.0, -34.0 - 4.0 * k, 90.0)
     service(st, 96.0, -52.0, 90.0, (-2.05, -12.15), 40.0, 1.75, fuel_at=(9.0, 1.0))
-    st.put("aircraft_1966_jet_a", 56.0, 40.0, 180.0)
+    st.put("aircraft_1966_jet_a", 56.0, -26.0, 180.0)
     st.put("aircraft_2042_clean_a", 0.0, -150.0, 180.0)
     st.put("aircraft_1994_widebody_a_flight", 10.0, 200.0, 180.0, z=55.0, pitch=7.0, bank=0.0)
     return {"far": (80.0, -10.0, 0.0), "mid": (96.0, 6.0, 0.0), "near": (108.0, 10.0, 4.0), "air": (10.0, 200.0, 45.0), "dist": {"far": 800.0, "mid": 320.0}}

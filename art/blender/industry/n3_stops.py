@@ -23,6 +23,26 @@ LANE = 1.75              # a vehicle's centre line off the road's centre (the en
 
 ik.slot("m_paving_tactile", tex=None, flat=srgb("#C9A642"), rough=0.85)
 ik.slot("m_paint_road", tex=None, flat=srgb("#D8C04A"), rough=0.7)       # road paint: yellow by default, tinted white where white
+# the 2D sign faces (art/2d/night3/signs/sign_faces, a 3 x 2 grid of weathered pictogram plates, GPT image): the
+# whole sheet is the texture at a 1 m tile, so a face's UVs are sheet coordinates and pick out one cell
+ik.slot("m_paint_iron_sign", tex="signs/sign_faces", tile=1.0, rough=0.5, raw=True, flat=srgb("#5A6A7A"))   # raw: the sheet as drawn (no square crop, no de-lighting)
+
+
+def sign_face(g, x, y, z0, z1, hw, cell, faces=(1, -1), out=0.0015):
+    """A sign cell (1-6: row by row, 3 across) on both faces of a thin plate standing in the plane x = const, its face
+    hw either side of y and from z0 to z1, just proud of the plate (out). Reads the right way round from either side."""
+    col, row = (cell - 1) % 3, (cell - 1) // 3
+    du, dv = (1.0 / 3.0) * 0.02, 0.5 * 0.02
+    u0, u1 = col / 3.0 + du, (col + 1) / 3.0 - du
+    v1, v0 = 1.0 - row / 2.0 - dv, 1.0 - (row + 1) / 2.0 + dv
+    uv = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    for f in faces:
+        xf = x + f * out
+        if f > 0:
+            q = [(xf, y - hw, z0), (xf, y + hw, z0), (xf, y + hw, z1), (xf, y - hw, z1)]
+        else:
+            q = [(xf, y + hw, z0), (xf, y - hw, z0), (xf, y - hw, z1), (xf, y + hw, z1)]
+        g.add(q, [(0, 1, 2, 3)], "m_paint_iron_sign", (1.0, 1.0, 1.0), uv=uv)
 
 
 def _feet(g, x, y, z_top, slot, col, r=0.05, sq=False):
@@ -56,15 +76,19 @@ def bus_flag(g, x, y, era, rng, side):
     elif era <= 1980:
         post = jit(srgb("#8A8E8C"), rng, 0.04)
         _feet(g, x, y, FOOT_Z + 2.8, "m_zinc", post, r=0.04)
-        g.box((x - 0.02, y - 0.22, FOOT_Z + 2.25), (x + 0.02, y + 0.22, FOOT_Z + 2.75), "m_paint", jit(srgb("#E8E6DE"), rng, 0.03), bevel=True)
-        g.box((x - 0.025, y - 0.2, FOOT_Z + 2.55), (x + 0.025, y + 0.2, FOOT_Z + 2.7), "m_paint", jit(srgb("#B8302A"), rng, 0.04))
+        g.box((x - 0.02, y - 0.23, FOOT_Z + 2.27), (x + 0.02, y + 0.23, FOOT_Z + 2.75), "m_paint", jit(srgb("#B8BCBE"), rng, 0.03), bevel=True)
+        jit(srgb("#B8302A"), rng, 0.04)              # (the old red band's tint: keeps the stop's other choices as they were)
+        sign_face(g, x + 0.02, y, FOOT_Z + 2.29, FOOT_Z + 2.73, 0.22, 2, faces=(1,))
+        sign_face(g, x - 0.02, y, FOOT_Z + 2.29, FOOT_Z + 2.73, 0.22, 2, faces=(-1,))
         g.box((x - 0.05, y - 0.18, FOOT_Z + 1.35), (x + 0.03, y + 0.18, FOOT_Z + 1.8), "m_zinc", post, bevel=True)
         g.box((x - 0.055, y - 0.15, FOOT_Z + 1.38), (x - 0.05, y + 0.15, FOOT_Z + 1.77), "m_matte", jit(srgb("#E4E0D4"), rng, 0.04))
     else:
         post = jit(srgb("#4A4E52"), rng, 0.04)
         _feet(g, x, y, FOOT_Z + 3.0, "m_zinc", post, r=0.05)
-        g.box((x - 0.03, y - 0.25, FOOT_Z + 2.4), (x + 0.03, y + 0.25, FOOT_Z + 2.95), "m_paint", jit(srgb("#E8E8E4"), rng, 0.02), bevel=True)
-        g.box((x - 0.035, y - 0.23, FOOT_Z + 2.75), (x + 0.035, y + 0.23, FOOT_Z + 2.9), "m_paint", jit(srgb("#2A6A4A") if era < 2030 else srgb("#2A4A6A"), rng, 0.04))
+        g.box((x - 0.03, y - 0.255, FOOT_Z + 2.42), (x + 0.03, y + 0.255, FOOT_Z + 2.95), "m_paint", jit(srgb("#5A6064"), rng, 0.02), bevel=True)
+        jit(srgb("#2A6A4A") if era < 2030 else srgb("#2A4A6A"), rng, 0.04)
+        sign_face(g, x + 0.03, y, FOOT_Z + 2.44, FOOT_Z + 2.93, 0.245, 2, faces=(1,))
+        sign_face(g, x - 0.03, y, FOOT_Z + 2.44, FOOT_Z + 2.93, 0.245, 2, faces=(-1,))
         g.box((x - 0.06, y - 0.2, FOOT_Z + 1.3), (x + 0.04, y + 0.2, FOOT_Z + 1.9), "m_zinc", post, bevel=True)
         g.box((x - 0.065, y - 0.17, FOOT_Z + 1.34), (x - 0.06, y + 0.17, FOOT_Z + 1.86), "emit_shop", (0.03, 0.033, 0.036))
 
@@ -621,7 +645,12 @@ def build_lorry_kerb(era, seed=None):
         fx, fy = sx * 3.3, -sx * 3.4
         _feet(g, fx, fy, FOOT_Z + 2.4, "m_iron" if era < 1950 else "m_zinc", post, r=0.04)
         g.box((fx - 0.02, fy - 0.2, FOOT_Z + 1.95), (fx + 0.02, fy + 0.2, FOOT_Z + 2.35), "m_paint", jit(srgb("#7A5A2E") if era < 2030 else srgb("#5A6A4A"), rng, 0.05), bevel=True)
-        g.box((fx - 0.025, fy - 0.16, FOOT_Z + 2.05), (fx + 0.025, fy + 0.16, FOOT_Z + 2.25), "m_paint", jit(srgb("#E4DCC4"), rng, 0.04))
+        if era < 1950:
+            g.box((fx - 0.025, fy - 0.16, FOOT_Z + 2.05), (fx + 0.025, fy + 0.16, FOOT_Z + 2.25), "m_paint", jit(srgb("#E4DCC4"), rng, 0.04))
+        else:                                        # the loading pictogram (sign cell 3) on both faces
+            jit(srgb("#E4DCC4"), rng, 0.04)
+            sign_face(g, fx + 0.02, fy, FOOT_Z + 1.96, FOOT_Z + 2.34, 0.19, 3, faces=(1,))
+            sign_face(g, fx - 0.02, fy, FOOT_Z + 1.96, FOOT_Z + 2.34, 0.19, 3, faces=(-1,))
     if era >= 1950:                           # loading boxes along both kerbs, dashed
         col = (1.0, 1.0, 1.0) if era < 2030 else (0.3, 0.3, 0.3)
         for sx in (-1, 1):

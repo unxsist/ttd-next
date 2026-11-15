@@ -30,7 +30,7 @@
 
 #include "WbUiSimHost.h"
 
-bool FWbUiSimHost::MakeCounty(unsigned long long Seed, const std::string& ContentDir, const std::string& OutFile, std::string& Err, int Size, int Year)
+bool FWbUiSimHost::MakeCounty(unsigned long long Seed, const std::string& ContentDir, const std::string& OutFile, std::string& Err, int Size, int Year, bool bCoast)
 {
 	// The generator keeps its seed in a global of its own: one county at a time.
 	static std::mutex Lock;
@@ -40,6 +40,9 @@ bool FWbUiSimHost::MakeCounty(unsigned long long Seed, const std::string& Conten
 	// The decades: the 4 km county (--size 512), and a county as it stands in a later year (--year: its towns grown).
 	if (Size > 0) { Args.push_back("--size"); Args.push_back(std::to_string(Size)); }
 	if (Year > 0) { Args.push_back("--year"); Args.push_back(std::to_string(Year)); }
+	// Night 3: a coastal county (Sallowwold: the sea to the east). Always said, either way: the generator keeps it in a
+	// global, and an inland county after a coastal one must not inherit the sea.
+	Args.push_back("--coast"); Args.push_back(bCoast ? "east" : "none");
 	std::vector<char*> Argv;
 	for (std::string& A : Args) { Argv.push_back(A.data()); }
 	Argv.push_back(nullptr);

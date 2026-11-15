@@ -58,27 +58,60 @@ bool industry_accepts(const IndustryType& it, u32 cargo) {
     return false;
 }
 
-// `units` of a cargo made at a place (houses, an industry) go to the best-rated station in
-// reach that collects it: the rating is the share that comes. Returns what came.
+// Spec 06 4.4: what comes from a producer is shared among the stations in reach that collect it, in
+// proportion to their ratings; whole shares first, then the units left over one each in order of rating
+// (highest first, then the lower slot). One station takes it all.
+struct RatedShare {
+    u32 slot;
+    i32 rating;
+    u32 n;
+};
+
+void share_by_rating(std::vector<RatedShare>& c, u32 moved) {
+    for (RatedShare& r : c) r.n = 0;
+    if (c.empty() || moved == 0) return;
+    if (c.size() == 1) {
+        c[0].n = moved;
+        return;
+    }
+    u64 sum = 0;
+    for (const RatedShare& r : c) sum += static_cast<u64>(max_of(r.rating, 0));
+    if (sum == 0) return;
+    u32 given = 0;
+    for (RatedShare& r : c) {
+        r.n = static_cast<u32>(static_cast<u64>(moved) * static_cast<u64>(max_of(r.rating, 0)) / sum);
+        given += r.n;
+    }
+    if (given == moved) return;
+    std::vector<std::size_t> order(c.size());
+    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return c[a].rating != c[b].rating ? c[a].rating > c[b].rating : c[a].slot < c[b].slot; });
+    for (std::size_t k = 0; given < moved; k = (k + 1) % order.size(), ++given) ++c[order[k]].n;
+}
+
+// `units` of a cargo made at an industry: the best rating among the stations in reach that collect it is the
+// share that comes, shared among them by rating (above). Returns what came.
 template <class Reaches>
 u32 offer_cargo(World& w, u32 cargo, u32 units, Reaches reaches, PlaceRef from) {
     StationCargo* best = nullptr;
-    u32 best_slot = 0;
+    std::vector<RatedShare> shares;
     for (u32 s = 0; s < w.stations.slot_count(); ++s) {
         if (!w.stations.alive_at(s)) continue;
         Station& st = w.stations.at(s);
         StationCargo& sc = st.cargo[cargo];
         if (!sc.active || !reaches(st)) continue;
-        if (best == nullptr || sc.rating > best->rating) {
-            best = &sc;
-            best_slot = s;
-        }
+        shares.push_back(RatedShare{s, sc.rating, 0});
+        if (best == nullptr || sc.rating > best->rating) best = &sc;
     }
     if (best == nullptr) return 0;
     const u32 milli = best->carry + units * static_cast<u32>(max_of(best->rating, 0));
     best->carry = static_cast<u16>(milli % 1000u);
-    if (w.demand_rule == kDemandDestinations) demand_receive(w, best_slot, cargo, from, milli / 1000u);
-    else best->waiting += milli / 1000u;
+    share_by_rating(shares, milli / 1000u);
+    for (const RatedShare& r : shares) {
+        if (r.n == 0) continue;
+        if (w.demand_rule == kDemandDestinations) demand_receive(w, r.slot, cargo, from, r.n);
+        else w.stations.at(r.slot).cargo[cargo].waiting += r.n;
+    }
     return milli / 1000u;
 }
 
@@ -244,7 +277,7 @@ void update_rating(World& w, u32 slot) {
     }
 }
 
-// The houses of a town offer their passengers and mail to the best station in reach.
+// The houses of a town offer their passengers and mail to the stations in reach (shared by rating).
 void town_produce(World& w, u32 slot) {
     Town& town = w.towns.at(slot);
     const Map& m = w.map;
@@ -267,6 +300,7 @@ void town_produce(World& w, u32 slot) {
         u32 slot, cargo, n;
     };
     std::vector<Gathered> gathered;
+    std::vector<RatedShare> shares;
     for (House& h : town.houses) {
         if (h.population == 0) continue;
         for (int k = 0; k < 2; ++k) {
@@ -279,31 +313,33 @@ void town_produce(World& w, u32 slot) {
             if (units == 0) continue;
             (k == 0 ? town.month.passengers_offered : town.month.mail_offered) += units;
             StationCargo* best = nullptr;
-            u32 best_slot = 0;
+            shares.clear();
             for (const u32 s : candidates) {
                 Station& st = w.stations.at(s);
                 StationCargo& sc = st.cargo[c];
                 if (!sc.active || !station_reaches(m, st, h.tile)) continue;
-                if (best == nullptr || sc.rating > best->rating) {
-                    best = &sc;
-                    best_slot = s;
-                }
+                shares.push_back(RatedShare{s, sc.rating, 0});
+                if (best == nullptr || sc.rating > best->rating) best = &sc;
             }
             if (best == nullptr) continue; // nobody collects it here
-            // The rating is the share that comes to the station; the rest stays at home.
+            // The best rating is the share that comes, shared among the stations by rating; the rest stays at home.
             const u32 milli = best->carry + units * static_cast<u32>(max_of(best->rating, 0));
             const u32 whole = milli / 1000u;
             best->carry = static_cast<u16>(milli % 1000u);
-            if (dest) {
-                bool found = false;
-                for (Gathered& g : gathered)
-                    if (g.slot == best_slot && g.cargo == static_cast<u32>(c)) {
-                        g.n += whole;
-                        found = true;
-                    }
-                if (!found) gathered.push_back(Gathered{best_slot, static_cast<u32>(c), whole});
-            } else {
-                best->waiting += whole;
+            share_by_rating(shares, whole);
+            for (const RatedShare& r : shares) {
+                if (r.n == 0) continue;
+                if (dest) {
+                    bool found = false;
+                    for (Gathered& g : gathered)
+                        if (g.slot == r.slot && g.cargo == static_cast<u32>(c)) {
+                            g.n += r.n;
+                            found = true;
+                        }
+                    if (!found) gathered.push_back(Gathered{r.slot, static_cast<u32>(c), r.n});
+                } else {
+                    w.stations.at(r.slot).cargo[c].waiting += r.n;
+                }
             }
             (k == 0 ? town.month.passengers_carried : town.month.mail_carried) += whole;
         }

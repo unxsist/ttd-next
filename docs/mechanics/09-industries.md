@@ -347,7 +347,8 @@ one cargo, and every mode needs a vehicle for each class in each era (7.7).
 - **The chains.** Wood: forest to sawmill; planks to towns; pulp to the paper mill, paper to the
   printing works, goods to towns. Iron and steel: iron mine and colliery to the steel mill (both
   needed: a run takes 10 t of ore and 5 t of coal), steel to the factory, goods to towns. Oil:
-  oil wells to the refinery, fuel to towns and to fuel depots.
+  oil wells to the refinery, fuel to towns and to fuel depots. Oil wells and refineries both prefer
+  water (within 10 and 4 tiles), so oil can go by tanker barge where a river joins them.
 - **Era curve** (`era <year> <‰>...` in the data): the type's production (primary) or capacity
   (processing) through the years, straight between the points. Collieries peak in the 1920s and
   run down after the 1960s; iron mines peak mid-century; oil arrives in 1900 and peaks in the
@@ -426,7 +427,7 @@ of 150 ‰, then up to 40 keyed tries for a site that keeps the type's placement
 | `near_water <tiles>` (a preference: where no site has water, one without) | river or sea water (`wb::water_class(map, x, y) >= kWaterRiver`, core 4) within this many tiles of the yard (4: a quay there reaches the yard) |
 | `hills` | the site at least 3 m above the lowest land within 16 tiles (iron mine, colliery) |
 | `woods <n>` | at least n tiles of woodland within 6 tiles (forest) |
-| `supply <min> <max>` | a works: for each input, an industry making it this many tiles off (so chains are short enough to pay; none opens without its suppliers) |
+| `supply <min> <max>` | a works: for each input, an industry making it this many tiles off (so chains are short enough to pay; none opens without its suppliers). Most works take 30 to 90 or 100; the factory 50 to 110, because steel travels in short runs and a steel line under about 40 pieces never paid back (measured 2026-11-15) |
 
 The county generator places the starting industries by the same rules (`tools/mapgen/county.cpp`),
 those of types open in the start year.

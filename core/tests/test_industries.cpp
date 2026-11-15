@@ -229,3 +229,54 @@ WB_TEST(works_with_two_inputs_and_two_outputs) {
     const u32 pulp = s.cargo[content->find_cargo("pulp")].produced_month + s.cargo[content->find_cargo("pulp")].produced_last;
     WB_EXPECT(planks == 30 && pulp == 15);
 }
+
+// Spec 06 4.4: two stations at one colliery share its coal by rating (the better-rated one no longer takes all),
+// and between them carry the best rating's share.
+WB_TEST(two_stations_share_an_industrys_output_by_rating) {
+    World w;
+    const ContentPtr content = wbt::game_content();
+    plain_map(w, content, "cozy");
+    w.companies[0].unlimited = false;
+    const u32 col = place(w, "colliery", 60, 60);
+    const u32 a = WB_MUST(w, cmd::build_platform(56, 57, kAxisEW, 6, 4)).id;
+    const u32 b = WB_MUST(w, cmd::build_platform(56, 65, kAxisEW, 6, 4)).id;
+    const int coal = content->find_cargo("coal");
+    Station* sa = w.stations.get(a);
+    Station* sb = w.stations.get(b);
+    WB_EXPECT(sa != nullptr && sb != nullptr && sa != sb);
+    if (sa == nullptr || sb == nullptr) return;
+    sa->cargo[coal].active = true;
+    sa->cargo[coal].rating = 700;
+    sb->cargo[coal].active = true;
+    sb->cargo[coal].rating = 350;
+    for (u32 t = 0; t < balance::kGenPeriod * 4; ++t) w.step();
+    const u32 wa = w.stations.get(a)->cargo[coal].waiting, wb = w.stations.get(b)->cargo[coal].waiting;
+    const Industry& ind = *w.industries.get(col);
+    std::printf("  colliery made %u, carried %u: %u to the better station, %u to the other\n", ind.cargo[coal].produced_month, ind.cargo[coal].transported_month, wa, wb);
+    WB_EXPECT(wb > 0 && wa > wb);
+    WB_EXPECT(wa < 4 * wb);
+    WB_EXPECT_EQ(wa + wb, ind.cargo[coal].transported_month);
+}
+
+// No tree in an industry's yard (the integrator's v0.4 frames): placing an industry clears the trees and bushes
+// on its footprint and a tile round it, and the forest's own trees there; a tree further off stays.
+WB_TEST(an_industry_clears_the_trees_in_and_beside_its_yard) {
+    World w;
+    const ContentPtr content = wbt::game_content();
+    plain_map(w, content, "cozy");
+    const i32 oak = content->find_object("tree_oak_a");
+    const i32 bush = content->find_object("bush_a");
+    WB_EXPECT(oak >= 0 && bush >= 0);
+    WB_MUST(w, cmd::set_forest(36, 36, 48, 48, oak, 200));
+    const auto at = [&](i32 type, i32 tx, i32 ty) { return WB_MUST(w, cmd::place_object(type, tx * kTileMm + kHalfTileMm, ty * kTileMm + kHalfTileMm, 0, 0)).id; };
+    const u32 inside = at(oak, 41, 41);   // in the yard (40..42)
+    const u32 beside = at(oak, 39, 41);   // a tile west of it
+    const u32 corner = at(bush, 43, 43);  // the margin's corner
+    const u32 off = at(oak, 46, 41);      // four tiles off
+    place(w, "colliery", 40, 40);         // 3 x 3
+    WB_EXPECT(!w.map.objects.valid(inside) && !w.map.objects.valid(beside) && !w.map.objects.valid(corner));
+    WB_EXPECT(w.map.objects.valid(off));
+    for (i32 y = 39; y <= 43; ++y)
+        for (i32 x = 39; x <= 43; ++x) WB_EXPECT_EQ(static_cast<int>(w.map.tile(x, y).forest_density), 0);
+    WB_EXPECT(w.map.tile(45, 41).forest_density > 0);
+}

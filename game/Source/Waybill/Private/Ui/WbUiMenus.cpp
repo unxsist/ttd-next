@@ -53,12 +53,12 @@ namespace
 	FLoadedView GWbLoadedView;
 	FString GWbMapName = TEXT("Marlvale");      // the county of the game being played, as the saves name it
 
-	FKey* CamKeys() { static FKey Keys[13]; return Keys; }      // NumWorldKeys
+	FKey* CamKeys() { static FKey Keys[14]; return Keys; }      // NumWorldKeys
 	// The world's keys, by the index the world reads them with (AWbCameraPawn::KeyFor(i, default)): 11 and 12 are the
 	// building engineer's (night 3): go to the selection, and turn a station or depot before placing it.
-	constexpr int32 NumWorldKeys = 13;
+	constexpr int32 NumWorldKeys = 14;      // 13: hold for a road with one corner (Engine A, night 3)
 	const TCHAR* const CamKeyIds[NumWorldKeys] = { TEXT("cam.fwd"), TEXT("cam.back"), TEXT("cam.left"), TEXT("cam.right"), TEXT("cam.turn_left"), TEXT("cam.turn_right"),
-		TEXT("cam.tilt_up"), TEXT("cam.tilt_down"), TEXT("cam.zoom_in"), TEXT("cam.zoom_out"), TEXT("cam.home"), TEXT("cam.focus"), TEXT("opt.rotate") };
+		TEXT("cam.tilt_up"), TEXT("cam.tilt_down"), TEXT("cam.zoom_in"), TEXT("cam.zoom_out"), TEXT("cam.home"), TEXT("cam.focus"), TEXT("opt.rotate"), TEXT("opt.straight") };
 
 	bool IsScriptRun() { FString V; return FParse::Value(FCommandLine::Get(), TEXT("wbuiscript="), V); }
 	/** A scripted run starts from the default settings unless it is the test of keeping them (-wbkeepsettings). */
@@ -602,7 +602,23 @@ void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
 
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
-	const bool bCounty = A.A == TEXT("county"), bDecades = A.A == TEXT("marlvale_512"), bHollow = A.A == TEXT("hollowbrook");
+	if (A.A == TEXT("region"))
+	{
+		// Night 3: the 32 km region is a game made at package time (core 5's `region --seed 3 --size 4096 --year 1935`),
+		// shipped beside the maps as Region.wbsave: it is copied among the saves as "Region" and loaded.
+		const FString From = Wb::DataDir() / TEXT("content") / TEXT("maps") / TEXT("Region.wbsave");
+		if (!FPaths::FileExists(From)) { OutProblem = TEXT("The region is not in this build."); return false; }
+		const FString Base = TEXT("Region");
+		if (IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".wbsave"))), *From) != COPY_OK) { OutProblem = TEXT("The region could not be prepared."); return false; }
+		FFileHelper::SaveStringToFile(TEXT("{\"name\":\"Region, 1935\",\"map\":\"Region\"}"), *(FWbSimBridge::SaveDir() / (Base + TEXT(".json"))));
+		GWbLoadedView.bOn = false;
+		GWbMapName = TEXT("Region");
+		GWbUiInGame = true;
+		Travel(TEXT("load=") + Base, A.Text);
+		return true;
+	}
+	const bool bCoast = A.A.StartsWith(TEXT("sallowwold"));      // night 3: the coastal county
+	const bool bCounty = A.A == TEXT("county"), bDecades = A.A == TEXT("marlvale_512") || A.A == TEXT("sallowwold_512"), bHollow = A.A == TEXT("hollowbrook");
 	// The tier the game is played at (A.B its id): its money goes on the company's line, and the map names it.
 	const FWbVmTier* Tier = Ui->Tiers.FindByPredicate([&](const FWbVmTier& T) { return T.Id == A.B; });
 	const bool bSandbox = A.B == TEXT("sandbox");
@@ -610,8 +626,9 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 	const int32 Year = A.List.IsValidIndex(2) ? FMath::Clamp(A.List[2], 1850, 2050) : 1905;
 	const int32 PaceTicks = A.List.IsValidIndex(3) ? A.List[3] : 0;
 	const FString MapsDir = Wb::DataDir() / TEXT("content") / TEXT("maps");
-	FString Source = MapsDir / (bDecades ? TEXT("marlvale_512.wbmap") : bHollow ? TEXT("hollowbrook.wbmap") : TEXT("marlvale.wbmap")), Name = bHollow ? TEXT("Hollowbrook") : TEXT("Marlvale");
-	int32 Seed = 5;
+	FString Source = MapsDir / (A.A + TEXT(".wbmap")), Name = bHollow ? TEXT("Hollowbrook") : bCoast ? TEXT("Sallowwold") : TEXT("Marlvale");
+	if (!bCoast && !bHollow) { Source = MapsDir / (bDecades ? TEXT("marlvale_512.wbmap") : TEXT("marlvale.wbmap")); }
+	int32 Seed = bCoast ? 9 : 5;
 	if (bCounty)
 	{
 		const TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = WS ? WS->Job[1] : nullptr;
@@ -630,12 +647,12 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 	if (Year != MapYear && !bHollow)      // Hollowbrook is kept as it was made: spring 1905
 	{
 		const FString Counties = FPaths::ConvertRelativePathToFull(UiDir() / TEXT("counties"));
-		const FString Made = Counties / FString::Printf(TEXT("county_%d_%d_%d_%s.wbmap"), Seed, bDecades ? 512 : 256, Year, *CountyCacheTag());
+		const FString Made = Counties / FString::Printf(TEXT("county_%d%s_%d_%d_%s.wbmap"), Seed, bCoast ? TEXT("c") : TEXT(""), bDecades ? 512 : 256, Year, *CountyCacheTag());
 		if (!FPaths::FileExists(Made))
 		{
 			if (WS && WS->MakeJob.IsValid() && !WS->MakeJob->bDone) { OutProblem = TEXT("The county is still being made."); return false; }
 			TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = MakeShared<FWbUiPreviewJob, ESPMode::ThreadSafe>();
-			Job->Seed = Seed; Job->Size = bDecades ? 512 : 0; Job->Year = Year; Job->MapFile = Made; Job->Name = Name;
+			Job->Seed = Seed; Job->Size = bDecades ? 512 : 0; Job->Year = Year; Job->MapFile = Made; Job->Name = Name; Job->bCoast = bCoast;
 			if (WS) { WS->MakeJob = Job; }
 			PendingNewGame = A;
 			const FString Content = FPaths::ConvertRelativePathToFull(Wb::DataDir() / TEXT("content"));
@@ -643,7 +660,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 			{
 				IFileManager::Get().MakeDirectory(*Counties, true);
 				std::string Err;
-				Job->bOk = FWbUiSimHost::MakeCounty(uint64(Job->Seed), std::string(TCHAR_TO_UTF8(*Content)), std::string(TCHAR_TO_UTF8(*Job->MapFile)), Err, Job->Size, Job->Year);
+				Job->bOk = FWbUiSimHost::MakeCounty(uint64(Job->Seed), std::string(TCHAR_TO_UTF8(*Content)), std::string(TCHAR_TO_UTF8(*Job->MapFile)), Err, Job->Size, Job->Year, Job->bCoast);
 				if (!Job->bOk) { Job->Error = UTF8_TO_TCHAR(Err.c_str()); }
 				Job->bDone = true;
 			});
@@ -707,7 +724,8 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 
 void UWbUiSubsystem::AskPreview(int32 Seed)
 {
-	const int32 Slot = Seed == 0 ? 0 : Seed == -1 ? 2 : Seed == -2 ? 3 : 1;      // -1: the 4 km Marlvale, the decades county; -2: Hollowbrook
+	// -1: the 4 km Marlvale, the decades county; -2: Hollowbrook; -3, -4: Sallowwold on the coast, 2 and 4 km
+	const int32 Slot = Seed == 0 ? 0 : Seed == -1 ? 2 : Seed == -2 ? 3 : Seed == -3 ? 4 : Seed == -4 ? 5 : 1;
 	if (!WS || (Slot != 1 && WS->Preview[Slot].IsValid())) { return; }
 	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = MakeShared<FWbUiPreviewJob, ESPMode::ThreadSafe>();
 	Job->Slot = Slot; Job->Seed = Seed;
@@ -722,6 +740,8 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 		if (Job->Slot == 0) { Job->MapFile = Content / TEXT("maps") / TEXT("marlvale.wbmap"); Job->UsedSeed = 0; }
 		else if (Job->Slot == 2) { Job->MapFile = Content / TEXT("maps") / TEXT("marlvale_512.wbmap"); Job->UsedSeed = 5; }
 		else if (Job->Slot == 3) { Job->MapFile = Content / TEXT("maps") / TEXT("hollowbrook.wbmap"); Job->UsedSeed = 0; }
+		else if (Job->Slot == 4) { Job->MapFile = Content / TEXT("maps") / TEXT("sallowwold.wbmap"); Job->UsedSeed = 9; }
+		else if (Job->Slot == 5) { Job->MapFile = Content / TEXT("maps") / TEXT("sallowwold_512.wbmap"); Job->UsedSeed = 9; }
 		else
 		{
 			IFileManager::Get().MakeDirectory(*Counties, true);
@@ -832,7 +852,7 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 void UWbUiSubsystem::PollPreview()
 {
 	if (!WS) { return; }
-	for (int32 Slot = 0; Slot < 4; ++Slot)
+	for (int32 Slot = 0; Slot < 6; ++Slot)
 	{
 		TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe>& Job = WS->Job[Slot];
 		if (!Job.IsValid() || !Job->bDone || Job->W == -1) { continue; }

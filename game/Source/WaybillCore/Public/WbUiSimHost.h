@@ -62,6 +62,8 @@ public:
 	static std::string WhyFlow(const wb::Snapshot& S, const wb::FlowView& F);
 	static std::string WhyWaiting(const wb::Snapshot& S, wb::u32 StationId, wb::u8 Cargo, const wb::WaitingGroup& G);
 	static bool PlaceCentre(const wb::Snapshot& S, wb::PlaceRef P, double& OutX, double& OutY);
+	/** The news line of a first arrival (event FirstArrival, 81). */
+	static std::string NewsFirstArrival(const wb::Snapshot& S, const wb::Event& E);
 	/**
 	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
 	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.
@@ -75,7 +77,7 @@ public:
 	 * a seed makes, for the new game screen. False when the generator finds problems with that seed (it then writes
 	 * nothing). One county at a time; any thread.
 	 */
-	static bool MakeCounty(unsigned long long Seed, const std::string& ContentDir, const std::string& OutFile, std::string& Err, int Size = 0, int Year = 0);
+	static bool MakeCounty(unsigned long long Seed, const std::string& ContentDir, const std::string& OutFile, std::string& Err, int Size = 0, int Year = 0, bool bCoast = false);
 
 	/** A point on the track under a train, BehindM metres behind its head: position and travel direction in map metres. */
 	static bool TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double BehindM, double OutPos[3], double OutDir[3]);

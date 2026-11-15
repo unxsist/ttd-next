@@ -89,7 +89,7 @@
    20.97
   ]
  },
- "tris": 140698,
+ "tris": 147710,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
@@ -106,7 +106,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 9496040,
+ "bytes": 10666152,
  "problems": [],
  "notes": "Ro-pax ferry of about 1966. Diesel exhaust from funnel_main. Radar scanner part turns about Z (rpm 24). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 17.0,
@@ -379,11 +379,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 12.0,
-  "coverage": 0.527,
-  "area_m2": 15271.91,
-  "borrowed_faces": 6600,
-  "seconds": 29.2,
+  "px_per_m": 10.9,
+  "coverage": 0.437,
+  "area_m2": 15491.52,
+  "borrowed_faces": 8688,
+  "seconds": 13.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -396,10 +396,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.382,
-   0.014,
-   0.104,
-   0.246
+   0.372,
+   0.015,
+   0.113,
+   0.251
   ]
  }
 }

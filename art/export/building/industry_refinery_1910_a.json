@@ -85,7 +85,7 @@
  ],
  "vertex_color": true,
  "textures": 38,
- "bytes": 72444768,
+ "bytes": 72444640,
  "problems": [],
  "notes": "An oil refinery of about 1910 on 5 x 5 tiles: a battery of six horizontal fire stills in brick settings along the middle (fire doors to the front, one open and glowing: emit_hearth, anchor light_firing), their swan necks into a long iron condenser box of water, a brick run-down house behind, three slender guyed iron chimneys of 17 to 20 m, four riveted storage tanks in low earth bunds at the back, pipe runs on trestles, a barrel-filling shed and a cooperage of weatherboard and corrugated iron with barrels stacked outside, a brick office at the gate, black-stained cinder ground, a brick boundary wall with an iron gate. Anchors: chimney_a..c (the still stacks: dark smoke), chimney_d (the cooperage stove), chimney_e (the office), light_firing, door. Front (-Y) is the road side with the gate (anchor door). Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; oil puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -97,7 +97,7 @@
   "coverage": 0.449,
   "area_m2": 5652.58,
   "borrowed_faces": 13864,
-  "seconds": 11.0,
+  "seconds": 5.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

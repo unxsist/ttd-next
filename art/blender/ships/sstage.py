@@ -105,6 +105,8 @@ def daylight():
 def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, loaded=True, damp=0.35, soot=0.4, weathered=True, spin=0.0, gate_deg=None):
     """One exported asset with its parts at (x, y, z), heading yaw degrees (0 = nose to -Y). Returns its objects."""
     from weather import preview
+    import time as _t
+    _t0 = _t.time()
     src, side = load(cat, vid)
     M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
     objs = []
@@ -152,6 +154,7 @@ def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, l
             preview.apply(o, age=a, damp=damp, soot=soot, seed=seed * 7 + k, category=cat, mask=mp, anchors=sd.get("anchors"),
                           ground=0.0 if cat == "ship" else sd.get("ground_z", 0.0))
     PLACED.extend(o for o, _ in objs)
+    print(f"PLACE {vid} {_t.time() - _t0:.1f}s", flush=True)
     return [o for o, _ in objs]
 
 
@@ -347,13 +350,24 @@ def quay_scene(era=1850):
             except Exception as e:  # noqa: BLE001
                 print("quay_scene: no", pid, e)
     else:
-        for k, x in enumerate(np.arange(-64.0, 81.0, 8.0)):
-            objs += place("building", "quay_concrete_1950_a", x=float(x), seed=60 + k)
-        objs += place("building", "crane_dock_1955_a", x=-56.0, seed=65, spin=15.0)
+        wz = -2.5
+        rng = np.random.default_rng(1975)
+        xs = np.arange(-40.0, 57.0, 8.0)
+        for k, x in enumerate(xs):
+            objs += place("building", "quay_container_1975_a", x=float(x), seed=60 + k)
+            objs += place("building", "container_apron_1975_a", x=float(x), y=8.0, seed=80 + k, weathered=False)
+            for j, y in enumerate((16.0, 24.0)):
+                objs += place("building", "container_stack_1975_a" if rng.random() < 0.5 else "container_stack_1975_b", x=float(x), y=y, yaw=float(rng.choice([0.0, 180.0])),
+                              seed=100 + 3 * k + j, weathered=False)
+            objs += place("prop", "prop_fence_palisade_a", x=float(x), y=30.6, seed=200 + k, weathered=False)
+        for x in (-36.0, 4.0, 36.0):
+            objs += place("building", "prop_light_mast_1975_a", x=x, y=12.3, seed=300 + int(x), weathered=False)
+        for (x, y, yaw) in ((-30.0, 6.0, 90.0), (44.0, 9.3, -90.0)):
+            objs += place("building", "prop_straddle_carrier_1975_a", x=x, y=y, yaw=yaw, seed=310 + int(x), weathered=False)
         objs += place("building", "crane_container_1975_a", x=-12.0, seed=66)
         objs += place("building", "crane_container_1975_a", x=20.0, seed=67)
         ships = [("ship_container_1975_a", 4.0, -3.92 - 10.0 - 0.3, True)]
-    harbour_ground(wz, x0=-90.0, x1=90.0)
+    harbour_ground(wz, x0=-90.0, x1=90.0, land_z=-0.03)
     for (vid, x, y, loaded) in ships:
         try:
             objs += place("ship", vid, x=x, y=y, z=wz, yaw=90.0, loaded=loaded, seed=70)
@@ -361,7 +375,7 @@ def quay_scene(era=1850):
             print("quay_scene:", vid, e)
     tgt = (0.0, -6.0, 0.0)
     shoot(f"quay_{era}", objs, [("wide", dict(shot=(320.0, 70.0, 2.0, 40.0), az=225.0)), ("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(75.0, 85.0, 2.6, 36.0), az=215.0)),
-                               ("near", dict(shot=(32.0, 70.0, 2.8, 30.0), az=210.0, target=(-6.0, -3.0, 0.5)))], target=tgt)
+                               ("near", dict(shot=(32.0, 70.0, 2.8, 30.0), az=210.0, target=(-6.0, -3.0, 0.5) if era == 1850 else (-19.0, 9.0, 4.0)))], target=tgt)
 
 
 def boatyard_scene(aid="boatyard_a"):

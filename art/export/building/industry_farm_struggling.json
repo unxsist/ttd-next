@@ -8,42 +8,43 @@
  "length": null,
  "bounds": {
   "min": [
-   -7.1227,
-   -6.763,
+   -7.255,
+   -7.3255,
    0.02
   ],
   "max": [
-   4.2137,
-   7.2514,
-   6.413
+   3.4953,
+   7.1804,
+   6.983
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 7684,
+ "tris": 8354,
  "materials": [
   "m_matte",
+  "m_overgrowth",
   "foliage_grass",
   "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 2,
- "bytes": 2059764,
+ "textures": 5,
+ "bytes": 7855732,
  "problems": [
-  "origin: bounding box centre is at (-1.45, 0.24), expected the footprint centre at (0, 0)",
+  "origin: bounding box centre is at (-1.88, -0.07), expected the footprint centre at (0, 0)",
   "origin: lowest point is 0.020 m above the ground; sink it 5 to 15 cm below z = 0"
  ],
  "notes": "Overlay for industry_farm when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
   "file": "industry_farm_struggling_wmask.png",
-  "size": 512,
+  "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 85.1,
-  "coverage": 0.553,
-  "area_m2": 20.03,
-  "borrowed_faces": 7588,
-  "seconds": 6.8,
+  "px_per_m": 95.3,
+  "coverage": 0.692,
+  "area_m2": 79.92,
+  "borrowed_faces": 7044,
+  "seconds": 4.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -56,10 +57,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.11,
-   0.003,
-   0.0,
-   0.998
+   0.195,
+   0.026,
+   0.048,
+   0.824
   ]
  },
  "footprint_m": [
@@ -69,7 +70,7 @@
  "made_by": "art/blender/industry",
  "age": 0.7,
  "suggested_age": 0.7,
- "height_m": 6.41,
+ "height_m": 6.98,
  "overlay_of": "industry_farm",
  "industry_state": "struggling",
  "era": null,

@@ -42,7 +42,7 @@
   "coverage": 0.815,
   "area_m2": 207.5,
   "borrowed_faces": 0,
-  "seconds": 41.5,
+  "seconds": 34.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -62,6 +62,31 @@
   ]
  },
  "part_of": "terminal_2000_a",
- "surfaces": {},
+ "surfaces": {
+  "m_paint_steel_light": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.75,
+   "normal_strength": 0.15,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
  "age": 0.5
 }

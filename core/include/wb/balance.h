@@ -156,7 +156,7 @@ constexpr i64 kMinPaidM = 160;         // deliveries pay from 20 tiles
 // ---- Destinations and transfers (docs/mechanics/15, docs/core/api.md 19) ----------------
 constexpr i64 kDemandD0Tiles = 128;        // attraction halves at this distance (1 km)
 constexpr i64 kDemandRefAttraction = 400;  // a destination this attractive brings a full share
-constexpr i64 kDemandMaxShare = 2000;      // per mille: all destinations together at most double the volume
+constexpr i64 kDemandMaxShare = 3000;      // per mille: all destinations together at most triple the volume
 constexpr i64 kDemandSelfTiles = 8;        // the distance of a trip within a town
 constexpr i64 kDemandFreightSize = 1000;   // the size of a place that takes freight
 constexpr i64 kRouteDetourPermille = 1250; // the way is this much longer than the straight line
@@ -164,6 +164,7 @@ constexpr i64 kRouteDwellTicks = 450;      // a stop on the way
 constexpr i64 kRouteBoardTicks = 600;      // getting on: fewer changes win a tie
 constexpr i64 kLegSharePermille = 750;     // a leg that ends in a change earns this share of its progress
 constexpr int kTopDestinations = 8;        // destinations a place keeps for the screen
+constexpr int kTopIndustryDestinations = 4; // ... an industry (a region has a thousand of them)
 constexpr u32 kPacketWindowTicks = 900;    // cargo arriving this close together, going the same way, waits as one packet
 constexpr i32 kGiveUpPatiences = 4;       // cargo that has waited this many times its patience at a station gives up
 

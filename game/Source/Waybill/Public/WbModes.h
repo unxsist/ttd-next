@@ -223,13 +223,18 @@ private:
 	TMap<uint32, FCrew> Crews;
 	int32 HelmKind = -1, HorseKind = -1, BoyKind = -1;
 	TWeakObjectPtr<UInstancedStaticMeshComponent> Ropes;
-	void DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, double GameSeconds, double Dt);
+	void DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, const FWbMapData* Map, double GameSeconds, double Dt);
 	// People waiting at the bus stops: as many as the station has passengers waiting (a few), on the pavement by the stop
 	struct FSpot { FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };
 	TArray<FSpot> CrowdSpots;
 	struct FCrowdFig { int32 Kind = -1, Slot = -1; FWbLifeAnim Anim; };
 	TArray<FCrowdFig> Crowd;
 	void DrawCrowd(double Dt);
+	// Jet bridges: a terminal's telescoping bridges swing, tilt and reach out to the front door of an aircraft at its stand
+	TArray<FCrane> Terminals;                 // (asset, place, bearing) of every terminal that has bridges
+	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> BridgeComponents;
+	TMap<uint64, FVector> BridgeNow;          // per bridge: yaw (rad), pitch (rad), slide (m), eased
+	void DrawBridges(const TArray<FWbAircraftView>& InAir, double Dt);
 	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
 	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
 	void DrawLamps();

@@ -8,29 +8,30 @@
  "length": null,
  "bounds": {
   "min": [
-   -15.2485,
-   -14.0114,
+   -15.4099,
+   -14.4887,
    0.02
   ],
   "max": [
-   14.7161,
-   14.5175,
-   15.0398
+   13.9945,
+   13.9323,
+   12.1912
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 7704,
+ "tris": 9129,
  "materials": [
   "nosnow_interior",
   "m_timber_bare",
   "m_matte",
+  "m_overgrowth",
   "foliage_grass",
   "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 5,
- "bytes": 7469860,
+ "textures": 8,
+ "bytes": 13341524,
  "problems": [
   "origin: lowest point is 0.020 m above the ground; sink it 5 to 15 cm below z = 0"
  ],
@@ -40,11 +41,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 49.0,
-  "coverage": 0.418,
-  "area_m2": 45.59,
-  "borrowed_faces": 6818,
-  "seconds": 11.4,
+  "px_per_m": 44.0,
+  "coverage": 0.475,
+  "area_m2": 64.39,
+  "borrowed_faces": 7610,
+  "seconds": 1.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -57,10 +58,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.132,
-   0.069,
-   0.135,
-   0.955
+   0.361,
+   0.065,
+   0.102,
+   0.927
   ]
  },
  "footprint_m": [
@@ -70,7 +71,7 @@
  "made_by": "art/blender/industry",
  "age": 0.7,
  "suggested_age": 0.7,
- "height_m": 15.04,
+ "height_m": 12.19,
  "overlay_of": "industry_papermill_1975_a",
  "industry_state": "struggling",
  "era": "concrete_and_sodium",

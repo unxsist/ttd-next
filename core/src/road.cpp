@@ -518,7 +518,7 @@ struct TileChange {
 
 // Hedges, walls, gates and props lying within `margin` mm of a tile built on go too (an edge object sits
 // on a tile's boundary, often counted to the neighbour), so nothing runs across a road or a yard.
-void clear_margin(World& w, const std::vector<u32>& tiles, i32 margin, UndoRecord& rec) {
+void clear_margin(World& w, const std::vector<u32>& tiles, i32 margin, UndoRecord& rec, i32 crown_mm = -1) {
     if (tiles.empty()) return;
     Map& m = w.map;
     std::vector<u32> sorted = tiles;
@@ -534,6 +534,18 @@ void clear_margin(World& w, const std::vector<u32>& tiles, i32 margin, UndoRecor
                 const i32 tx = (o.x_mm + dx * margin) / kTileMm, ty = (o.y_mm + dy * margin) / kTileMm;
                 close_by = m.has_tile(tx, ty) && std::binary_search(sorted.begin(), sorted.end(), m.tile_index(tx, ty));
             }
+        if (!close_by && crown_mm >= 0 && type.radius_dm > 0) { // a tree or bush whose crown would reach over the building
+            for (const u32 ti : sorted) {
+                const i64 x0 = static_cast<i64>(m.tile_x(ti)) * kTileMm, y0 = static_cast<i64>(m.tile_y(ti)) * kTileMm;
+                const i64 ddx = o.x_mm < x0 ? x0 - o.x_mm : (o.x_mm > x0 + kTileMm ? o.x_mm - x0 - kTileMm : 0);
+                const i64 ddy = o.y_mm < y0 ? y0 - o.y_mm : (o.y_mm > y0 + kTileMm ? o.y_mm - y0 - kTileMm : 0);
+                const i64 reach = static_cast<i64>(type.radius_dm) * 100 + crown_mm;
+                if (ddx * ddx + ddy * ddy <= reach * reach) {
+                    close_by = true;
+                    break;
+                }
+            }
+        }
         if (!close_by) continue;
         UndoObject gone;
         gone.id = m.objects.id_at(i);
@@ -567,7 +579,7 @@ void apply_changes(World& w, const std::vector<TileChange>& ch, const Command& c
     if (clear) {
         build_clear_loose(w, cleared, &rec);
         clear_margin(w, cleared, 1000, rec);          // a road: what lies on its tiles' edges
-        clear_margin(w, yards, kTileMm, rec);         // a bay or a depot: a tile round its yard
+        clear_margin(w, yards, kTileMm, rec, 3000);   // a bay or a depot: a tile round its yard, and any crown within 3 m of it
     }
     for (UndoTile& ut : rec.tiles) ut.after = w.map.tile_at(ut.index);
     rec.station = made_station;

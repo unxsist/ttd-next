@@ -20,6 +20,7 @@
 #include "map.cpp"
 #include "mapfile.cpp"
 #include "present_air.cpp"
+#include "present_farfield.cpp"
 #include "present_pose.cpp"
 #include "present_road.cpp"
 #include "present_ship.cpp"

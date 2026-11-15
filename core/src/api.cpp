@@ -86,15 +86,21 @@ void Sim::drain_events(std::vector<Event>& out) {
     events_.clear();
 }
 
-u64 Sim::state_hash() const {
+// Both work on a capture: the world lock is held only while it is copied (its map chunks shared),
+// so the simulation thread is not held up for the seconds a 32 km map takes to encode.
+u64 Sim::state_hash() const { return capture()->hash(); }
+
+void Sim::save_state(std::vector<u8>& out) const { encode_state(*capture(), out); }
+
+std::shared_ptr<const World> Sim::capture() const {
     std::lock_guard<std::mutex> lock(world_mutex_);
-    return world_.hash();
+    auto copy = std::make_shared<World>(world_);
+    copy->log = nullptr;
+    copy->events.clear();
+    return copy;
 }
 
-void Sim::save_state(std::vector<u8>& out) const {
-    std::lock_guard<std::mutex> lock(world_mutex_);
-    world_.save_snapshot(out);
-}
+void encode_state(const World& captured, std::vector<u8>& out) { captured.save_snapshot(out); }
 
 u32 Sim::tick() const {
     std::lock_guard<std::mutex> lock(out_mutex_);
@@ -304,6 +310,13 @@ void Sim::publish_locked() {
     snap->economy_month = world_.economy_month();
     snap->month_tick = world_.tick % 3000u;
     const std::size_t cargo_kinds = min_of<std::size_t>(world_.content != nullptr ? world_.content->cargo.size() : 0, kMaxCargo);
+    // Demand for the screen (docs/core/api.md 19.3) is gathered once a second of game time.
+    const bool demand_due = flows_tick_ == 0xFFFFFFFFu || world_.tick < flows_tick_ || world_.tick - flows_tick_ >= static_cast<u32>(kTicksPerSecond) ||
+                            (world_.demand_rule == kDemandAnywhere) != flows_cache_.empty();
+    if (demand_due) {
+        groups_cache_.assign(static_cast<std::size_t>(world_.stations.slot_count()) * kMaxCargo, {});
+        groups_ids_.assign(world_.stations.slot_count(), kNoId);
+    }
     for (u32 i = 0; i < world_.stations.slot_count(); ++i) {
         if (!world_.stations.alive_at(i)) continue;
         const Station& st = world_.stations.at(i);
@@ -322,7 +335,12 @@ void Sim::publish_locked() {
             out.delivered_last_month = sc.delivered_last;
             out.lost_last_month = sc.lost_last;
             out.transferred_last_month = sc.transferred_last;
-            if (!sc.packets.empty()) demand_station_groups(world_, sc, out.groups);
+            const std::size_t gi = static_cast<std::size_t>(i) * kMaxCargo + c;
+            if (demand_due) {
+                groups_ids_[i] = v.id;
+                if (!sc.packets.empty()) demand_station_groups(world_, sc, groups_cache_[gi]);
+            }
+            if (i < groups_ids_.size() && groups_ids_[i] == v.id && gi < groups_cache_.size()) out.groups = groups_cache_[gi];
         }
         v.slots.assign(st.parts.size(), 0);
         snap->stations.push_back(std::move(v));
@@ -361,8 +379,7 @@ void Sim::publish_locked() {
         snap->industries.push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;
-    if (flows_tick_ == 0xFFFFFFFFu || world_.tick < flows_tick_ || world_.tick - flows_tick_ >= static_cast<u32>(kTicksPerSecond) ||
-        (world_.demand_rule == kDemandAnywhere) != flows_cache_.empty()) {
+    if (demand_due) {
         flows_cache_.clear();
         town_dest_cache_.clear();
         industry_dest_cache_.clear();

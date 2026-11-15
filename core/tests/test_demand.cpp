@@ -627,3 +627,81 @@ WB_TEST(destinations_a_lorry_brings_coal_to_the_train) {
     std::printf("  the power station gone: %u t were for it, %u t still are, %u t now go anywhere\n", before, still, anywhere);
     WB_EXPECT(before > 0 && still == 0 && anywhere > 0);
 }
+
+WB_TEST(destinations_hold_together_while_the_network_changes) {
+    // The bus and train game, changed every month: a train off its line and back, the bus line's
+    // stops cleared and set again, the Upton stop taken away. What waits always adds up, nothing
+    // points at a station that is gone, and a save mid-way plays on identically.
+    const ContentPtr content = bus_content();
+    Row r;
+    make_row(r, content, true, true, true);
+    World& w = r.w;
+    const auto check = [&]() {
+        for (u32 s = 0; s < w.stations.slot_count(); ++s) {
+            if (!w.stations.alive_at(s)) continue;
+            for (const StationCargo& sc : w.stations.at(s).cargo) {
+                WB_EXPECT_EQ(waiting_sum(sc), sc.waiting);
+                for (const CargoPacket& p : sc.packets)
+                    if (!p.to.none() && p.next != kNoId) WB_EXPECT(w.stations.valid(p.next));
+            }
+        }
+    };
+    const u32 train_b = w.trains.id_at(1);
+    std::vector<u8> mid_save;
+    for (u32 month = 0; month < 10; ++month) {
+        switch (month) {
+        case 1: WB_MUST(w, cmd::train_set_line(train_b, -1)); break;               // line B loses its train
+        case 2: WB_MUST(w, cmd::train_set_line(train_b, static_cast<i32>(r.line_b))); break; // and gets it back
+        case 3: WB_MUST(w, cmd::line_clear_stops(r.bus_line)); break;              // the buses have nowhere to go
+        case 4:
+            WB_MUST(w, cmd::line_add_stop(r.bus_line, r.up_stop, 0, 0));
+            WB_MUST(w, cmd::line_add_stop(r.bus_line, r.west, 0, 0));
+            break;
+        case 6: w.save_snapshot(mid_save); break;
+        case 7: w.execute(cmd::remove_road_stop(28, 61)); break;                  // Upton's stop goes (refused if a bus stands there)
+        default: break;
+        }
+        for (u32 i = 0; i < balance::kMonthTicks; ++i) {
+            w.step();
+            if (i % 500 == 0) check();
+        }
+    }
+    check();
+    World again;
+    std::string err;
+    WB_EXPECT(again.load_snapshot(mid_save.data(), mid_save.size(), content, &err));
+    // Replay months 7 to 9 on the loaded copy the same way and compare.
+    w.events.clear();
+    for (u32 month = 6; month < 10; ++month) {
+        if (month == 7) again.execute(cmd::remove_road_stop(28, 61));
+        for (u32 i = 0; i < balance::kMonthTicks; ++i) again.step();
+    }
+    WB_EXPECT(again.hash() == w.hash());
+}
+
+WB_TEST(destinations_the_rule_is_kept_in_map_files) {
+    // A county map says `rules destinations`; writing the map out keeps it, and `rules anywhere`
+    // reads as the slice 1 rule.
+    const ContentPtr content = wbt::game_content();
+    std::string text, err, out;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    World w;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    WB_EXPECT_EQ(w.demand_rule, kDemandDestinations);
+    map_save_text(w, out);
+    WB_EXPECT(out.find("\nrules destinations\n") != std::string::npos);
+    World again;
+    WB_EXPECT(map_load_text(again, content, out, &err));
+    WB_EXPECT_EQ(again.demand_rule, kDemandDestinations);
+    std::string anywhere = out;
+    anywhere.replace(anywhere.find("\nrules destinations\n"), 20, "\nrules anywhere\n");
+    World old;
+    WB_EXPECT(map_load_text(old, content, anywhere, &err));
+    WB_EXPECT_EQ(old.demand_rule, kDemandAnywhere);
+    WB_EXPECT(old.towns.at(0).flows.empty());
+    // Hollowbrook (M1) has no such line: it stays on the anywhere rule.
+    WB_EXPECT(read_file(wbt::content_path("maps/hollowbrook.wbmap").c_str(), text));
+    World hb;
+    WB_EXPECT(map_load_text(hb, content, text, &err));
+    WB_EXPECT_EQ(hb.demand_rule, kDemandAnywhere);
+}

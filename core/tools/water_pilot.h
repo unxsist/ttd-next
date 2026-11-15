@@ -3,6 +3,7 @@
 // Header-only so that wb_autopilot (core 3) and wb_water_scene share it.
 #pragma once
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -99,14 +100,18 @@ inline i32 ship_for(const Content& c, i32 cargo, i32 year, u8 cls) {
 // what it takes). Plans and builds on `w`; false when no road there takes one.
 inline bool gather_by_road(World& w, const Industry& ind, u32 station) {
     const IndustryType& t = w.content->industries[ind.type];
-    for (i32 r = 0; r <= 8; ++r)
-        for (i32 y = ind.y - r; y < ind.y + t.fp_h + r; ++y)
-            for (i32 x = ind.x - r; x < ind.x + t.fp_w + r; ++x) {
-                if (!w.map.has_tile(x, y) || w.map.tile(x, y).road == 0) continue;
-                const Command c = cmd::build_road_stop(x, y, kPartLorryStop, 0, static_cast<i32>(station));
-                if (!w.plan(c).ok()) continue;
-                return w.execute(c).ok();
-            }
+    // First a stop that joins the quay's station by the ordinary rule (within 4 tiles of it: what a player's
+    // click does), then one named to it (within 16).
+    for (int pass = 0; pass < 2; ++pass)
+        for (i32 r = 0; r <= 8; ++r)
+            for (i32 y = ind.y - r; y < ind.y + t.fp_h + r; ++y)
+                for (i32 x = ind.x - r; x < ind.x + t.fp_w + r; ++x) {
+                    if (!w.map.has_tile(x, y) || w.map.tile(x, y).road == 0) continue;
+                    const Command c = cmd::build_road_stop(x, y, kPartLorryStop, 0, pass == 0 ? -1 : static_cast<i32>(station));
+                    const Plan p = w.plan(c);
+                    if (!p.ok() || (pass == 0 && p.id != station)) continue;
+                    return w.execute(c).ok();
+                }
     return false;
 }
 
@@ -142,7 +147,8 @@ inline int lock_the_weirs(World& w) {
     return built;
 }
 
-inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false) {
+// `cargo`: only pairs of that cargo (index into Content::cargo), -1 any.
+inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false, i32 cargo = -1) {
     struct Pair {
         u32 a, b;
         i32 cargo;
@@ -152,7 +158,8 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
     for (u32 i = 0; i < w.industries.slot_count(); ++i) {
         if (!w.industries.alive_at(i)) continue;
         const Industry& a = w.industries.at(i);
-        for (const i32 cg : industry_makes(*w.content, a))
+        for (const i32 cg : industry_makes(*w.content, a)) {
+            if (cargo >= 0 && cg != cargo) continue;
             for (u32 j = 0; j < w.industries.slot_count(); ++j) {
                 if (j == i || !w.industries.alive_at(j)) continue;
                 const Industry& b = w.industries.at(j);
@@ -161,7 +168,15 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
                 if (d < 30) continue;
                 pairs.push_back({w.industries.id_at(i), w.industries.id_at(j), cg, d});
             }
+        }
     }
+    // Primary producers first (a mine or a farm makes its cargo from the start; a mill only from what it is
+    // brought), then the shorter leg.
+    const auto primary = [&](u32 id) { return w.content->industries[w.industries.get(id)->type].kind == IndustryKind::Primary; };
+    std::stable_sort(pairs.begin(), pairs.end(), [&](const Pair& x, const Pair& y) {
+        const bool px = primary(x.a), py = primary(y.a);
+        return px != py ? px : x.d < y.d;
+    });
     for (const Pair& p : pairs) {
         const Industry& a = *w.industries.get(p.a);
         const Industry& b = *w.industries.get(p.b);
@@ -218,6 +233,15 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
         out.cargo = p.cargo;
         out.ship = w.content->vehicles[static_cast<std::size_t>(chosen)].id;
         out.cost = before - w.companies[0].money;
+        if (!quiet) {
+            std::printf("  quay at %d,%d facing %d, %d tiles; quay at %d,%d facing %d, %d tiles; shipyard at %d,%d facing %d\n", qa.a[0], qa.a[1], qa.a[2], qa.a[3], qb.a[0], qb.a[1], qb.a[2],
+                        qb.a[3], yc.a[0], yc.a[1], yc.a[2]);
+            for (const Lock& l : w.locks) std::printf("  lock at %d,%d up %d, %d tiles, rise %d\n", l.x, l.y, l.up, l.length, l.rise);
+            for (const u32 st : {out.from, out.to})
+                if (const Station* stn = w.stations.get(st))
+                    for (const StationPart& part : stn->parts)
+                        if (part.kind == kPartLorryStop) std::printf("  lorry stop at %d,%d (part of %s)\n", part.x0, part.y0, stn->name.c_str());
+        }
         if (!quiet)
             std::printf("ship line: %s from %s to %s (%lld tiles apart), %d x %s, cost %lld\n", w.content->cargo[static_cast<std::size_t>(p.cargo)].id.c_str(), a.name.c_str(), b.name.c_str(),
                         static_cast<long long>(p.d), ships, out.ship.c_str(), static_cast<long long>(out.cost));

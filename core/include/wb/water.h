@@ -101,7 +101,8 @@ Command drag_canal(const Map& map, const Content& content, i32 x0, i32 y0, i32 x
 // tiles (rise 1 to 4 m) goes in, straight on (one command: one ghost, one price).
 Command drag_waterway(const Map& map, const Content& content, i32 x0, i32 y0, i32 x1, i32 y1, bool bend_late = false);
 Command lock(i32 x, i32 y, i32 up, i32 length);
-// The best lock through or beside tile (x, y) (within 2 tiles): longest first, nearest; an empty command (Nop) when none fits.
+// The best lock through or beside tile (x, y) (within 2 tiles): longest first, nearest. When none fits, a lock
+// of three tiles at (x, y) all the same, whose plan says why (no water at an end, the land, ...).
 Command suggest_lock(const Map& map, i32 x, i32 y);
 } // namespace tool
 

@@ -75,9 +75,9 @@ void Terrain::build(const Map& map) {
     w_ = map.width();
     h_ = map.height();
     const std::size_t corners = static_cast<std::size_t>(w_ + 1) * static_cast<std::size_t>(h_ + 1);
-    z_.assign(corners, 0.0);
-    gx_.assign(corners, 0.0);
-    gy_.assign(corners, 0.0);
+    z_.assign(corners, 0.0f);
+    gx_.assign(corners, 0.0f);
+    gy_.assign(corners, 0.0f);
     tunnel_axis_.assign(map.tile_count(), 0);
     tunnel_level_.assign(map.tile_count(), 0);
     compute(map, 0, 0, w_, h_);
@@ -209,9 +209,9 @@ void Terrain::compute(const Map& map, int wx0, int wy0, int wx1, int wy1) {
     }
     for (int y = std::max(wy0, Y0); y <= std::min(wy1, Y1); ++y)
         for (int x = std::max(wx0, X0); x <= std::min(wx1, X1); ++x) {
-            z_[ci(x, y)] = z[li(x, y)];
-            gx_[ci(x, y)] = gx[li(x, y)];
-            gy_[ci(x, y)] = gy[li(x, y)];
+            z_[ci(x, y)] = static_cast<float>(z[li(x, y)]);
+            gx_[ci(x, y)] = static_cast<float>(gx[li(x, y)]);
+            gy_[ci(x, y)] = static_cast<float>(gy[li(x, y)]);
         }
 }
 

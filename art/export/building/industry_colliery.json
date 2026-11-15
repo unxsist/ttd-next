@@ -99,17 +99,17 @@
    24.1
   ]
  },
- "tris": 88944,
+ "tris": 58946,
  "materials": [
-  "m_brick_red",
-  "m_ashlar_trim",
-  "m_iron",
-  "m_paint",
   "m_paving_cinder",
   "glass_water_puddle",
   "m_coal",
   "m_timber",
+  "m_iron",
   "nosnow_steel_track",
+  "m_paint",
+  "m_brick_red",
+  "m_ashlar_trim",
   "m_roof_slate",
   "m_roof_slate_plain",
   "m_plaster",
@@ -126,21 +126,19 @@
  ],
  "vertex_color": true,
  "textures": 35,
- "bytes": 71292180,
- "problems": [
-  "88944 triangles, over the 60000 guideline for 'building'"
- ],
+ "bytes": 68398952,
+ "problems": [],
  "notes": "Small colliery of about 1905 on 3 x 3 tiles: timber headframe over the shaft with two sheave wheels, the pit bank deck at 4.4 m with tubs, winding engine house (brick, round-headed windows, the ropes entering its gable), boiler house with a corrugated roof and the firing doors open (one firing door glows: emit_hearth, anchor light_firing), a 24 m round brick chimney, screens of corrugated iron on timber trestles over the colliery's own siding (along X at y = -6.2, rail top about 0.3 m, a buffer stop at the -X end, running out at the +X edge) with two loaded wagons under the chutes and an empty one, a spoil tip at the back right fed by a tub way on trestles, a lamp room and office by the siding, pit props, land-sale coal with a coal cart. Moving parts: two rotor parts sharing the mesh industry_colliery_sheave, each turning about +X (axis) at 'at'; their 'spin' (+1 / -1) says which way, because one cage rises while the other falls. Anchors: chimney_a (the main stack), chimney_b (the office fire), steam_a (the winding engine's exhaust, puffs while winding), steam_b (the boilers' safety valve), light_firing, door, loading_a / loading_b (chute mouths over the wagons), dust_screens. Front (-Y) is the yard's railway side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground (cinders, mud, setts) is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
   "file": "industry_colliery_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 10.6,
-  "coverage": 0.364,
-  "area_m2": 3381.85,
-  "borrowed_faces": 39556,
-  "seconds": 6.8,
+  "px_per_m": 10.9,
+  "coverage": 0.385,
+  "area_m2": 3372.69,
+  "borrowed_faces": 15677,
+  "seconds": 22.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -153,10 +151,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.322,
-   0.055,
-   0.182,
-   0.386
+   0.32,
+   0.052,
+   0.183,
+   0.388
   ]
  },
  "footprint_m": [

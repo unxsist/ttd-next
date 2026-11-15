@@ -118,6 +118,20 @@ def loads():
                          ("near2", dict(shot=(30.0, 85.0, 2.0, 30.0), az=210.0, target=(10.0, 2.0, 0.8)))])
 
 
+def steel_loads():
+    """Steel before and after coil: the bar load (any year) beside the coils (from about 1950), wagon and lorry sizes, a
+    second copy of each as a yard pile."""
+    R.reset()
+    for i, aid in enumerate(["load_bar_a", "load_coils_a"]):
+        for k in range(2):
+            E.opt(aid, -4.0 + i * 8.0 + k * 2.6, 3.0, 0.0, category="prop", z=0.1)
+    for i, aid in enumerate(["load_bar_short_a", "load_coils_short_a"]):
+        for k in range(2):
+            E.opt(aid, -4.0 + i * 8.0 + k * 2.4, -3.5, 0.0, category="prop", z=0.1)
+    R.ground("n3steel", [("paving_flagstone", ("rect", 0.0, 30.0, 2.0, 14.0, 0.3, 0.3))], flat_r=50.0)
+    R.shoot("n3_steel_loads", [("near", dict(shot=(26.0, 85.0, 2.0, 30.0), az=210.0, target=(1.0, 0.0, 0.5)))])
+
+
 CHAINS = {"wood": [("industry_forest_1900_a", "industry_forest_1980_a"), ("industry_sawmill_1890_a", "industry_sawmill_1975_a"),
                    ("industry_papermill_1890_a", "industry_papermill_1975_a"), ("industry_printworks_1910_a", "industry_printworks_1985_a")],
           "steel": [("industry_ironmine_1890_a", "industry_ironmine_1970_a"), ("industry_steelworks_1900_a", "industry_steelworks_1970_a"),
@@ -196,6 +210,12 @@ def main():
     for c in [v for v in R.ARGS.get("chains", "").split(",") if v]:
         try:
             chain(c)
+        except Exception:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+    if R.ARGS.get("steel"):
+        try:
+            steel_loads()
         except Exception:  # noqa: BLE001
             import traceback
             traceback.print_exc()

@@ -550,7 +550,9 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 					Part(TEXT("bridge"), St->CostBridge);
 					Part(TEXT("tunnel"), St->CostTunnel);
 				}
-				if (St->Tool == EWbBuildTool::Platform && St->bOk) { Notes.Add(FString::Printf(TEXT("%s houses, %s people in reach"), *WbFmt::Int(St->Info[0]), *WbFmt::Int(St->Info[1]))); }
+				// A platform's, a stop's or a bay's reach (core 1: a stop's plan has the same info, its 8-tile reach)
+				const bool bReach = St->Tool == EWbBuildTool::Platform || Ui->Tool == TEXT("road.stop") || Ui->Tool == TEXT("road.bay");
+				if (bReach && St->bOk && St->Info[0] + St->Info[1] > 0) { Notes.Add(FString::Printf(TEXT("%s houses, %s people in reach"), *WbFmt::Int(St->Info[0]), *WbFmt::Int(St->Info[1]))); }
 				if (St->Tool == EWbBuildTool::Track && St->bRouteCutShort) { Notes.Add(TEXT("the route ends where it can")); }
 				if (St->Tool == EWbBuildTool::Signal && St->bOk && St->StandingRoomM > 0.5)
 				{

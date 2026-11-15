@@ -926,8 +926,10 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	{
 		// The camera follows the first ship or aircraft (its middle, a little above the water or at its height).
 		bFollowHave = false;
-		if (FollowWhat == TEXT("ship") && AllShips.Num()) { FollowAt = FVector(AllShips[0].Pos.X, AllShips[0].Pos.Y, AllShips[0].WaterZ + 2.0); bFollowHave = true; }
-		if (FollowWhat == TEXT("air") && AllAir.Num()) { FollowAt = AllAir[0].Pos; bFollowHave = true; }
+		// ship, ship1, ship2 ...; air, air1 ...: which one (in the order of the views)
+		const int32 Which = FollowWhat.Len() > 3 && FChar::IsDigit(FollowWhat[FollowWhat.Len() - 1]) ? FCString::Atoi(*FollowWhat.Right(1)) : 0;
+		if (FollowWhat.StartsWith(TEXT("ship")) && AllShips.IsValidIndex(Which)) { FollowAt = FVector(AllShips[Which].Pos.X, AllShips[Which].Pos.Y, AllShips[Which].WaterZ + 2.0); bFollowHave = true; }
+		if (FollowWhat.StartsWith(TEXT("air")) && AllAir.IsValidIndex(Which)) { FollowAt = AllAir[Which].Pos; bFollowHave = true; }
 		if (bFollowHave && !bFollowing && Owner)
 		{
 			if (AWbCameraPawn* Cam = AWbCameraPawn::Get(Owner))

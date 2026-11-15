@@ -6,6 +6,7 @@
 #include "WbCommon.h"
 #include "WbGameMode.h"
 #include "WbLoading.h"
+#include "MoviePlayer.h"
 #include "WbRailWorld.h"
 #include "WbSimBridge.h"
 #include "WbTerrain.h"
@@ -537,6 +538,9 @@ void UWbUiSubsystem::GoTo(const FVector2f& MapM)
 void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry)
 {
 	if (!Ui) { return; }
+	// Quality pass: while the movie player's loading screen is up (a level loading) the interface does not paint: the
+	// world it would point at is not there, and the screen is the loading screen's alone.
+	if (IsMoviePlayerEnabled() && GetMoviePlayer()->IsMovieCurrentlyPlaying()) { return; }
 	const FVector2f Size = FVector2f(Geometry.GetLocalSize()) * Geometry.Scale;
 	if (Size.X < 320.0f || Size.Y < 200.0f) { return; }     // the first frames, before the viewport has its size
 	// Slate paints after the world has ticked, the camera has moved and the viewport has set up this frame's
@@ -641,6 +645,7 @@ void UWbUiSubsystem::CopyToolLine(const FWbBuildState& St)
 	L.GradeTiles = St.GradeTiles;
 	L.EndNudge = St.EndNudge;
 	L.bRoadDirect = St.bRoadDirect;
+	L.bBendLate = St.bBendLate;
 	L.bOn = St.bHasPlan && (St.Parts.Num() > 0 || St.Profile.Num() > 1);
 	if (!L.bOn) { L.Parts.Reset(); L.Profile.Reset(); L.Fixes.Reset(); return; }
 	L.bPlanning = St.bPlanning;
@@ -652,7 +657,22 @@ void UWbUiSubsystem::CopyToolLine(const FWbBuildState& St)
 	{
 		const FWbBuildPart& S = St.Parts[i];
 		FWbUi::FWbToolPart& D = L.Parts[i];
-		D.Kind = uint8(S.Kind); D.Label = S.Label; D.Why = S.Why; D.LengthM = S.LengthM; D.ExtentM = S.ExtentM; D.FromM = S.FromM; D.ToM = S.ToM;
+		// The interface's own numbering (FWbUi::PartColour), by name: the world's enum grows (build-lead).
+		switch (S.Kind)
+		{
+		case EWbPartKind::Ground: D.Kind = 0; break;
+		case EWbPartKind::Embankment: D.Kind = 1; break;
+		case EWbPartKind::Cutting: D.Kind = 2; break;
+		case EWbPartKind::Bridge: D.Kind = 3; break;
+		case EWbPartKind::Tunnel: D.Kind = 4; break;
+		case EWbPartKind::Crossing: D.Kind = 5; break;
+		case EWbPartKind::Site: D.Kind = 6; break;
+		case EWbPartKind::Road: D.Kind = 7; break;
+		case EWbPartKind::Relaid: D.Kind = 8; break;
+		case EWbPartKind::Cleared: D.Kind = 9; break;
+		default: D.Kind = 0; break;
+		}
+		D.Label = S.Label; D.Why = S.Why; D.LengthM = S.LengthM; D.ExtentM = S.ExtentM; D.FromM = S.FromM; D.ToM = S.ToM;
 		D.Cost = S.Cost; D.TopKmh = S.TopSpeedKmh; D.bBad = S.bBad; D.bTag = S.bTag;
 		D.World = Wb::ToUE(S.MapPos.X, S.MapPos.Y, S.MapPos.Z + 2.0);
 	}

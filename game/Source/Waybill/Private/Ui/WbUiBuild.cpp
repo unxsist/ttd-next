@@ -35,13 +35,15 @@ FWbCol FWbUi::PartColour(uint8 Kind)
 	case 3: return FWbCol::Hex(0x7FA7CF);    // bridge: steel blue
 	case 4: return FWbCol::Hex(0x9B87D6);    // tunnel: violet
 	case 6: return FWbCol::Hex(0x8F9AA6);    // a levelled site
+	case 8: return FWbCol::Hex(0x3AA79F);    // the player's own line relaid to meet it: teal
+	case 9: return FWbCol::Hex(0xB07A6A);    // houses bought and cleared: brick
 	default: return FWbCol::Hex(0xA9B1BC);   // on the ground, a crossing, a road
 	}
 }
 
 const TCHAR* FWbUi::PartName(uint8 Kind)
 {
-	static const TCHAR* const Names[] = { TEXT("on the ground"), TEXT("embankment"), TEXT("cutting"), TEXT("bridge"), TEXT("tunnel"), TEXT("level crossing"), TEXT("levelled site"), TEXT("road") };
+	static const TCHAR* const Names[] = { TEXT("on the ground"), TEXT("embankment"), TEXT("cutting"), TEXT("bridge"), TEXT("tunnel"), TEXT("level crossing"), TEXT("levelled site"), TEXT("road"), TEXT("relaid"), TEXT("houses cleared") };
 	return Kind < UE_ARRAY_COUNT(Names) ? Names[Kind] : TEXT("");
 }
 
@@ -54,7 +56,7 @@ bool FWbUi::BuildKey(const FKey& Key)
 	if (bRoad && KeyIs(Key, TEXT("opt.1"))) { SetTool(Tool, ToolOption == 1 ? 0 : 1); return true; }      // street or main road
 	if (KeyIs(Key, TEXT("build.shape")))
 	{
-		if (bTrack) { SetTool(Tool, ToolOption == 1 ? 0 : 1); }
+		if (bTrack) { SetTool(Tool, (FMath::Clamp(ToolOption, 0, 2) + 1) % 3); }
 		else { OnBuildKey(TEXT("shape")); }
 		return true;
 	}
@@ -76,9 +78,10 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 	TArray<FChip, TInlineAllocator<3>> Chips;
 	if (bTrack)
 	{
-		const bool bLate = ToolOption == 1;
-		Chips.Add({ IconOr(bLate ? TEXT("bend_late") : TEXT("bend_first"), TEXT("track")), bLate ? TEXT("Slant first") : TEXT("Straight first"), KeyText(TEXT("build.shape")),
-			TEXT("Shape of the route"), TEXT("Straight first runs straight on, then slants across to the pointer; slant first slants at once. The key swaps them, also while dragging."), TEXT("shape") });
+		const int32 Sh = FMath::Clamp(ToolOption, 0, 2);
+		static const TCHAR* const ShapeNames[3] = { TEXT("Straight first"), TEXT("Slant first"), TEXT("Find a way") };
+		Chips.Add({ IconOr(Sh == 2 ? TEXT("smooth_curve") : Sh == 1 ? TEXT("bend_late") : TEXT("bend_first"), TEXT("track")), ShapeNames[Sh], KeyText(TEXT("build.shape")),
+			TEXT("Shape of the route"), TEXT("Straight first runs straight on, then slants across to the pointer; slant first slants at once; find a way goes round houses, works and stations. The key steps through them, also while dragging."), TEXT("shape") });
 	}
 	else
 	{
@@ -86,8 +89,8 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		const bool bMain = ToolOption == 1;
 		Chips.Add({ IconOr(TEXT("road_piece"), TEXT("road")), bMain ? TEXT("Main road") : TEXT("Street"), KeyText(TEXT("opt.1")),
 			TEXT("Kind of road"), TEXT("A street is what towns build; a main road is wider, for traffic between towns."), TEXT("class") });
-		Chips.Add({ IconOr(L.bRoadDirect ? TEXT("bend_first") : TEXT("road"), TEXT("road")), L.bRoadDirect ? TEXT("One corner") : TEXT("Finds its way"), KeyText(TEXT("build.shape")),
-			TEXT("Shape of the road"), TEXT("Finds its way goes round houses and water and joins the streets; one corner runs straight, turns once, and runs straight to the pointer."), TEXT("shape") });
+		Chips.Add({ IconOr(L.bBendLate ? TEXT("bend_late") : TEXT("bend_first"), TEXT("road")), L.bBendLate ? TEXT("Slant first") : TEXT("Straight first"), KeyText(TEXT("build.shape")),
+			TEXT("Shape of the road"), TEXT("Straight first runs straight on, then turns toward the pointer; slant first turns at once. The road goes round houses and water and joins the streets either way."), TEXT("shape") });
 	}
 	if (bTrack)
 	{
@@ -118,9 +121,9 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		if (!L.Joins.IsEmpty()) { Sep(); Runs.Add({ L.Joins, F4, P->Text2 }); }
 		// What carries it, by kind (the profile shows them in order): "● cutting 120 m, 6 m deep"
 		struct FKindSum { double M = 0.0, Ext = 0.0; int32 N = 0; bool bBad = false; };
-		FKindSum Sum[8];
-		for (const FWbToolPart& Pt : L.Parts) { if (Pt.Kind < 8) { FKindSum& K = Sum[Pt.Kind]; K.M += Pt.LengthM; K.Ext = FMath::Max(K.Ext, Pt.ExtentM); ++K.N; K.bBad |= Pt.bBad; } }
-		static const uint8 Order[] = { 1, 2, 3, 4, 5, 6 };
+		FKindSum Sum[10];
+		for (const FWbToolPart& Pt : L.Parts) { if (Pt.Kind < 10) { FKindSum& K = Sum[Pt.Kind]; K.M += Pt.LengthM; K.Ext = FMath::Max(K.Ext, Pt.ExtentM); ++K.N; K.bBad |= Pt.bBad; } }
+		static const uint8 Order[] = { 1, 2, 3, 4, 5, 6, 8, 9 };
 		for (uint8 K : Order)
 		{
 			if (Sum[K].N == 0) { continue; }
@@ -182,7 +185,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 	for (const FChip& C : Chips) { const float Wc = 6.0f + 16.0f + 6.0f + D.TextW(C.Value, F5) + 6.0f + KeyChipWidth(C.Key) + 6.0f; ChipW.Add(Wc); ChipsW += Wc + 2.0f; }
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F) + (Ru.Dot > 0.0f ? Ru.Dot + 5.0f : 0.0f); }
-	const float FixW = bFix ? 12.0f + KeyChipWidth(FixKey) + 6.0f + D.TextW(L.Fixes[0].Text, F5) + 4.0f : 0.0f;
+	const float FixW = bFix ? 12.0f + KeyChipWidth(FixKey) + 6.0f + D.TextW(L.Fixes[0].Text, F5) + 4.0f + (L.Fixes.Num() > 1 ? 12.0f + D.TextW(TEXT("or: ") + L.Fixes[1].Text, F4) : 0.0f) : 0.0f;
 	ReadW = FMath::Clamp(ReadW + FixW, 240.0f, W - 160.0f - ChipsW);
 	const float Wd = 4.0f + ChipsW + 6.0f + 1.0f + 8.0f + ReadW + 12.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 58.0f - 38.0f, FMath::RoundToFloat(Wd), 38.0f);
@@ -199,7 +202,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		bool bHover = false, bHeld = false;
 		if (Click(MakeId(MakeId(TEXT("linechip")), uint32(i)), B, &bHover, &bHeld))
 		{
-			if (FCString::Strcmp(C.Do, TEXT("shape")) == 0 && bTrack) { SetTool(Tool, ToolOption == 1 ? 0 : 1); }
+			if (FCString::Strcmp(C.Do, TEXT("shape")) == 0 && bTrack) { SetTool(Tool, (FMath::Clamp(ToolOption, 0, 2) + 1) % 3); }
 			else if (FCString::Strcmp(C.Do, TEXT("class")) == 0) { SetTool(Tool, ToolOption == 1 ? 0 : 1); }
 			else if (OnBuildKey) { OnBuildKey(C.Do); }
 		}
@@ -223,7 +226,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 			const FWbRect Dot(Tx, R.Y + (R.H - Ru.Dot) * 0.5f, Ru.Dot, Ru.Dot);
 			D.Fill(Dot, Ru.DotC, Ru.Dot * 0.5f);
 			// The first-time pulse: a ring that grows and fades once (900 ms) when this kind first shows in a drag.
-			if (Ru.Kind > 0 && Ru.Kind < 8 && TeachSeen[Ru.Kind] >= 0.0 && !bCapture)
+			if (Ru.Kind > 0 && Ru.Kind < 10 && TeachSeen[Ru.Kind] >= 0.0 && !bCapture)
 			{
 				const float U = float((Now - TeachSeen[Ru.Kind]) / 0.9);
 				if (U < 1.0f) { const float G = 2.0f + 7.0f * U; D.Stroke(Dot.Inset(-G), Ru.DotC.MulA(1.0f - U), Ru.Dot * 0.5f + G, 1.5f, true); }
@@ -237,7 +240,8 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		Tx += 12.0f;
 		KeyChip(Tx, R.Y + 11.5f, FixKey);
 		Tx += KeyChipWidth(FixKey) + 6.0f;
-		LineRowText(D, Tx, R.Y, R.H, L.Fixes[0].Text, F5, P->Text);
+		Tx += LineRowText(D, Tx, R.Y, R.H, L.Fixes[0].Text, F5, P->Text);
+		if (L.Fixes.Num() > 1) { LineRowText(D, Tx + 12.0f, R.Y, R.H, TEXT("or: ") + L.Fixes[1].Text, F4, P->Text2); }
 	}
 	D.PopClip();
 	EndSurface();

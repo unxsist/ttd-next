@@ -874,6 +874,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// is "the slant first"); the guideway is its fifth option in the world, a tool of its own on the bar
 		Opt(TEXT("track"), TEXT("Straight first"), TEXT("The route runs straight on, then slants across to the pointer."));
 		Opt(TEXT("track"), TEXT("Slant first"), TEXT("The route slants across at once, then runs straight to the pointer."));
+		Opt(TEXT("track"), TEXT("Find a way"), TEXT("The route goes round houses, works and stations, and crosses roads square."));
 		// quality pass: keeping level is the height setting now (E, docs/ui/building.md 3.3), not two more shapes
 		Add(TEXT("rail"), TEXT("station"), TEXT("Station"), TEXT("Drag beside a town to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile);
 		Add(TEXT("rail"), TEXT("depot"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot);

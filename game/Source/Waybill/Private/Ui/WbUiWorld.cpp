@@ -412,12 +412,14 @@ void FWbUi::DrawCursorChip()
 {
 	// The price at the pointer while a plan is in hand (night 3): what it costs (red when it cannot be built or paid), and
 	// the big curve it makes. The strip above the bar says the same and why not; this is the glance at the work itself.
-	if (Tool.IsEmpty() || ToolCount <= 0 || bDemo || Pointer.X < 0.0f) { return; }
+	if (Tool.IsEmpty() || (ToolCount <= 0 && !ToolLine.bOn) || bDemo || Pointer.X < 0.0f) { return; }
 	for (const FSurface& Sf : PrevSurfaces) { if (Sf.R.Contains(Pointer)) { return; } }      // over a pane: the strip says it
 	const FWbVmTool* T = nullptr;
 	for (const FWbVmTool& Tl : Model.Tools) { if (Tl.Id == Tool) { T = &Tl; } }
 	if (!T) { return; }
-	const int64 Cost = ToolCost != 0 ? ToolCost : T->Price * ToolCount;
+	int64 PartsCost = 0;
+	for (const FWbToolPart& Pt : ToolLine.Parts) { PartsCost += Pt.Cost; }
+	const int64 Cost = ToolCost != 0 ? ToolCost : ToolCount > 0 ? T->Price * ToolCount : PartsCost;
 	const bool bRefused = !ToolWhyNot.IsEmpty(), bShort = Cost > Model.Company.Balance && Model.Company.bMoneyKnown;
 	const bool bLine = ToolLine.bOn;      // quality pass: a line's chip is its price, large; the strip and the profile say the rest
 	const FWbFont F6 = FWbFont::W(600, bLine ? 14.0f : 12.0f), F4 = FWbFont::W(400, 11.0f);
@@ -429,8 +431,19 @@ void FWbUi::DrawCursorChip()
 	if (bToolJoins && !bRefused && !bLine) { Curve = Curve.IsEmpty() ? FString(TEXT("joins")) : TEXT("joins \u00B7 ") + Curve; }
 	FString FixKey;
 	if (bRefused && bLine && ToolLine.Fixes.Num() > 0) { FixKey = ToolLine.Fixes[0].Key.IsEmpty() ? KeyText(TEXT("build.fix")) : ToolLine.Fixes[0].Key; Curve = TEXT("fixes it"); }
+	// Quality pass (the plan's ask): one summary at the pointer for a line: length, climb, steepest, total, the fix key.
+	FString Summary;
+	if (bLine)
+	{
+		Summary = FString::Printf(TEXT("%s m"), *WbFmt::Int(FMath::RoundToInt64(ToolLine.LengthM)));
+		const int32 Climb = FMath::RoundToInt32(FMath::Max(ToolLine.RiseM, ToolLine.FallM));
+		if (Climb > 0) { Summary += FString::Printf(TEXT(" \u00B7 %s %d m"), ToolLine.RiseM >= ToolLine.FallM ? TEXT("climbs") : TEXT("falls"), Climb); }
+		if (ToolLine.SteepOneIn > 0) { Summary += FString::Printf(TEXT(" \u00B7 1 in %d"), ToolLine.SteepOneIn); }
+	}
+	const FWbFont FS = FWbFont::W(500, 12.0f);
+	const float SummaryW = Summary.IsEmpty() ? 0.0f : D.TextW(Summary, FS) + 10.0f;
 	const float PriceW = D.TextW(Price, F6), CurveW = (Curve.IsEmpty() ? 0.0f : 8.0f + D.TextW(Curve, F4)) + (FixKey.IsEmpty() ? 0.0f : KeyChipWidth(FixKey) + 4.0f);
-	const float Wd = FMath::CeilToFloat(8.0f + (bRefused ? 12.0f : 0.0f) + PriceW + CurveW + 8.0f);
+	const float Wd = FMath::CeilToFloat(8.0f + (bRefused ? 12.0f : 0.0f) + SummaryW + PriceW + CurveW + 8.0f);
 	FWbRect R(FMath::RoundToFloat(Pointer.X + 18.0f), FMath::RoundToFloat(Pointer.Y + 18.0f), Wd, bLine ? 24.0f : 20.0f);
 	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(Pointer.X - 12.0f - Wd); }
 	if (R.B() > H - 104.0f) { R.Y = FMath::RoundToFloat(Pointer.Y - 12.0f - R.H); }
@@ -441,6 +454,7 @@ void FWbUi::DrawCursorChip()
 	if (bRefused || bShort) { D.Stroke(R, P->Neg.MulA(0.6f), 3.0f, 1.0f, false); }
 	float X = R.X + 8.0f;
 	if (bRefused) { D.Fill(FWbRect(X, R.Y + (R.H - 6.0f) * 0.5f, 6.0f, 6.0f), P->Neg, 3.0f); X += 12.0f; }
+	if (!Summary.IsEmpty()) { X += RowText(D, X, R.Y, R.H, Summary, FS, P->Text2) + 10.0f; }
 	X += RowText(D, X, R.Y, R.H, Price, F6, bRefused || bShort ? P->Neg : Cost < 0 ? P->Pos : P->Text);
 	if (!FixKey.IsEmpty()) { KeyChip(X + 8.0f, R.Y + (R.H - 15.0f) * 0.5f, FixKey); X += 8.0f + KeyChipWidth(FixKey) - 4.0f; }
 	if (!Curve.IsEmpty()) { RowText(D, X + 8.0f, R.Y, R.H, Curve, F4, !FixKey.IsEmpty() ? P->AccentText : bTight ? P->Warn : P->Text2); }

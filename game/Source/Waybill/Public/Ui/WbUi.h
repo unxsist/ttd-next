@@ -529,7 +529,7 @@ public:
 	// profile above it and the tags on its bridges and tunnels. Filled by the subsystem from AWbBuild's FWbBuildState.
 	struct FWbToolPart
 	{
-		uint8 Kind = 0;                  // EWbPartKind: 0 ground, 1 embankment, 2 cutting, 3 bridge, 4 tunnel, 5 crossing, 6 site, 7 road
+		uint8 Kind = 0;                  // the interface's: 0 ground, 1 embankment, 2 cutting, 3 bridge, 4 tunnel, 5 crossing, 6 site, 7 road, 8 relaid, 9 cleared
 		FString Label, Why;
 		double LengthM = 0.0, ExtentM = 0.0, FromM = 0.0, ToM = 0.0;
 		int64 Cost = 0;
@@ -549,6 +549,7 @@ public:
 		uint8 HeightMode = 0;            // EWbHeightMode: 0 follow the land, 1 keep level, 2 no bridges or tunnels
 		int32 GradeTiles = 1, EndNudge = 0;
 		bool bRoadDirect = false;        // road: one corner (true) or the way round what is there
+		bool bBendLate = false;          // the slant first
 		FString Joins;
 		TArray<FWbToolPart> Parts;
 		TArray<FWbToolProfilePt> Profile;
@@ -557,7 +558,7 @@ public:
 	/** The world's tool takes a building key (W shape, E height, G gradient, PgUp/PgDn the end, F the fix): "shape", "height",
 	 *  "grade", "raise", "lower", "fix". Set by the subsystem. */
 	TFunction<void(const FString& What)> OnBuildKey;
-	double TeachSeen[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // when a kind of part first showed in this drag (the first-time pulse)
+	double TeachSeen[10] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };   // when a kind of part first showed in this drag (the first-time pulse)
 	bool bTeachDrag = false;
 	bool BuildKey(const FKey& Key);
 	void DrawToolProfile(const FWbRect& Strip);

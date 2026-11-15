@@ -21,6 +21,29 @@ wait 90
 xmouse map:1040,600
 wait 20
 jshot s00_track_at_rest
+# the real line from the world's tool: down the escarpment, then kept level, then a diagonal across a road
+xdrag map:1088,384 map:1088,704 120 hold
+wait 40
+jshot s01a_escarpment_real
+xkey E
+wait 40
+jshot s01b_escarpment_keep_level
+xkey E
+xkey E
+xkey Escape
+xrelease
+wait 20
+cam set 960 560 300 45 700
+wait 60
+xdrag map:840,720 map:1120,400 120 hold
+wait 40
+jshot s01c_diagonal_real
+xkey Escape
+xrelease
+wait 20
+cam set 1088 544 270 40 650
+wait 60
+# the stand-in line, for the profile's every part
 toolline sample
 xmouse map:1088,704
 wait 30

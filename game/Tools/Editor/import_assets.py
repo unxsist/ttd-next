@@ -292,6 +292,10 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
             scalars["SnowScale"] = 0.0         # the one bend master serves both prefixes (the running band is nosnow_)
         tint = src.get("tint", [1.0, 1.0, 1.0, 1.0])
         vectors["Tint"] = (tint[0], tint[1], tint[2], 1.0)
+        # Paint schemes per instance (colour): the asset's paint era turns on the repaint of its paint-coded surfaces.
+        paint_era = (sidecar.get("paint") or {}).get("era")
+        if paint_era is not None and master_name in ("M_Asset", "M_AssetNoSnow", "M_AssetBend", "M_AssetFade"):
+            scalars["PaintEra"] = float(paint_era)
         # glTF: the factors multiply the texture, or stand alone when there is none (the default ORM is white).
         scalars["RoughnessScale"] = float(src.get("rough", 1.0 if "ORM" in textures else 0.8))
         scalars["MetallicScale"] = float(src.get("metal", 1.0 if "ORM" in textures else 0.0))

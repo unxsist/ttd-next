@@ -147,6 +147,15 @@ float4 gp = 0.0;
 for (int q = 0; q < 4; q++)
 {
     int k = int(kk[q].r * 255.0 + 0.5);
+    // colour (quality pass): the kinds core added after Garden (16 heath .. 27 potato, docs/core/api.md 23.2) draw as
+    // their nearest old kind until each has a look of its own: heath, marsh and scrub as meadow, salt marsh as sand,
+    // shingle as gravel, orchard as pasture, allotment as garden, park as grass, maize and potato as roots, flax as
+    // cereal, bulbs as rape
+    if (k >= 16)
+    {
+        const int fb[12] = { 1, 1, 9, 14, 1, 2, 15, 0, 5, 3, 4, 5 };
+        k = fb[clamp(k - 16, 0, 11)];
+    }
     kinds[q] = k;
     ids[q] = float(k) * 256.0 + floor(kk[q].g * 255.0 + 0.5);
     lw[q] = 0.0;
@@ -430,10 +439,18 @@ for (int L = 0; L < 4; L++)
         float2 qx = float2(dot(mdx, ax), dot(mdx, ay)), qy = float2(dot(mdy, ax), dot(mdy, ay));
 
         // where this field is in its year: the season, or the tile's stage; a "ripe" field in spring is the forward one, not gold
+        // colour (quality pass): the stage bits are the farm's timing, a shift of the whole year: 0 on time, 1 a week
+        // early, 2 a week late, 3 two weeks late (the same for every field of a farm, so harvest runs farm by farm).
+        // The windows are AWbSky's (WbSeason.cpp) at the shifted date.
         float grow = CropGrowth, ripe = CropRipe, stub = Stubble, bloom = RapeBloom;
-        if (stage == 1) { ripe = saturate(ripe - 0.35); }
-        if (stage == 2) { ripe = saturate(ripe + 0.42 + 0.2 * date); }
-        if (stage == 3) { grow = 0.0; stub = 1.0; }
+        if (stage != 0)
+        {
+            float sh = frac(Season + (stage == 1 ? 0.0192 : (stage == 2 ? -0.0192 : -0.0385)) + 1.0);
+            grow = 1.0 - fn.window(sh, 0.40, 0.47, 0.82, 0.93);
+            ripe = fn.window(sh, 0.12, 0.24, 0.48, 0.56);
+            stub = fn.window(sh, 0.38, 0.45, 0.58, 0.68);
+            bloom = fn.window(sh, 0.90, 0.96, 0.06, 0.14);
+        }
         float th = 0.18 + 0.64 * frac(harvest + date * 0.37);
         float standing = smoothstep(th - 0.10, th + 0.10, grow);
         float cutStub = smoothstep(th - 0.12, th + 0.12, stub);

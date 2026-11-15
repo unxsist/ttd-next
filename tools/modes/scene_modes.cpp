@@ -264,6 +264,15 @@ int main(int argc, char** argv) {
 #endif
             for (const auto& ap : snap->airports) std::printf("    airport %u: tiles (%d, %d) %d x %d rot %u level %d, landing toward end %u\n", ap.station, ap.x0, ap.y0, ap.w, ap.h, ap.rot, ap.level, ap.wind_end);
             for (const auto& a : snap->aircraft) std::printf("    aircraft %u phase %u at (%.0f, %.0f, %.0f)\n", a.id, a.phase, a.px / 256000.0, a.py / 256000.0, a.pz / 256000.0);
+        } else if (cmd == "industries") {
+            const auto snap = sim.snapshot();
+            for (size_t k = 0; k < snap->map->industries.size(); ++k) {
+                const IndustryView& iv = snap->map->industries[k];
+                const IndustryStatus* st = k < snap->industries.size() ? &snap->industries[k] : nullptr;
+                u32 made = 0;
+                if (st) for (const auto& pc : st->cargo) made += pc.produced_last_month;
+                std::printf("    %-28s %-16s tile (%d, %d) made %u state %u\n", iv.name.c_str(), content->industries[iv.type].id.c_str(), iv.x, iv.y, made, st ? st->state : 0);
+            }
         } else if (cmd == "save") {
             std::string path;
             in >> path;

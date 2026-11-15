@@ -90,7 +90,7 @@ def jet_1966(aid="aircraft_1966_jet_a"):
     ys = [(-10.4 + 0.51 * i) for i in range(36) if i not in (14, 15)]
     B.add(K.side_windows(fus, ys, 2.98, 3.30, 0.23, 0.085, name="cabin_win"))
     B.add(cockpit(fus, z0=3.22, z1=3.62, xw=0.52, side_ys=[(-14.95, -14.4), (-14.3, -13.75)], rise=0.06))
-    B.add(K.fus_titles(fus, -10.6, -1.0, 3.62, 0.5, seed=11, text=K.COMPANY["1955"]))
+    B.add(K.company_title(fus, "1955", -11.0, -1.0, 3.42, 0.72, seed=11))
     panel_seams(B, fus, -14.6, 13.4, 1.6)
     B.add(K.fus_titles(fus, 5.5, 8.2, 2.35, 0.28, slot="m_air_paint_dark", seed=12, name="registration"))
     for side in (1, -1):
@@ -148,6 +148,7 @@ def jet_1966(aid="aircraft_1966_jet_a"):
         return "m_air_livery" if s > 4.5 else "m_air_paint"
     B.add(fin.build(name="fin", slot_fn=fslot))
     B.add(fin.control_surface(4.8, 8.6, 0.72, name="rudder"))
+    B.add(K.company_emblem(fin, "1955", 5.0, 8.4, 0.08, 0.68))
     ssw = math.tan(math.radians(30.0))
 
     def hs(s, c, t=0.10):
@@ -421,7 +422,7 @@ def twin_1934(aid="aircraft_1934_twin_a"):
     B.add(fus.build("fuselage"))
     B.add(K.side_windows(fus, [-4.6 + 1.08 * i for i in range(7)], 2.76, 3.24, 0.44, 0.06, frame=0.02, name="cabin_win"))
     B.add(cockpit(fus, z0=3.2, z1=3.62, xw=0.62, side_ys=[(-8.0, -7.45), (-7.35, -6.8)], rise=0.04))
-    B.add(K.fus_titles(fus, -4.6, 3.4, 3.42, 0.38, seed=51, text=K.COMPANY["1930"]))
+    B.add(K.company_title(fus, "1930", -4.6, 3.4, 3.33, 0.42, seed=51))
     panel_seams(B, fus, -8.9, 8.6, 1.25, longs=(0.62, 0.3, -0.5))
     B.add(K.fus_titles(fus, 4.6, 7.4, 2.3, 0.45, slot="m_air_paint_dark", seed=52, name="registration"))
     for y in (-8.95, -6.4, -1.8, 2.9, 6.2):
@@ -501,6 +502,7 @@ def twin_1934(aid="aircraft_1934_twin_a"):
                   {"s": 6.0, "le": 8.05, "c": 1.35, "z": 0.0, "t": 0.10}], span="z", n=16)
     B.add(fin.build(name="fin", slot_fn=lambda s, xc, up: "m_air_fabric" if xc > 0.6 else "m_air_livery"))
     B.add(fin.control_surface(3.5, 5.95, 0.6, name="rudder"))
+    B.add(K.company_emblem(fin, "1930", 3.7, 5.7, 0.06, 0.56))
     tp = K.Wing([{"s": 0.0, "le": 6.9, "c": 2.4, "z": 3.15, "t": 0.11}, {"s": 4.4, "le": 7.55, "c": 1.25, "z": 3.15, "t": 0.10}], span="x", n=14)
     B.add(tp.build(name="tailplane", slot_fn=lambda s, xc, up: "m_air_fabric" if xc > 0.62 else "m_air_alu"))
     B.add(tp.control_surface(0.6, 4.3, 0.62, name="elevator"))
@@ -581,7 +583,7 @@ def turboprop_1953(aid="aircraft_1953_turboprop_a"):
     B.add(fus.build("fuselage"))
     B.add(K.side_windows(fus, [-10.4 + 1.02 * i for i in range(18)], 2.72, 3.3, 0.44, 0.2, name="cabin_win"))
     B.add(cockpit(fus, z0=3.72, z1=4.1, xw=0.6, side_ys=[(-14.4, -13.85), (-13.75, -13.2)], rise=0.05))
-    B.add(K.fus_titles(fus, -10.4, -1.0, 3.55, 0.45, seed=21, text=K.COMPANY["1955"]))
+    B.add(K.company_title(fus, "1955", -10.6, -1.0, 3.42, 0.72, seed=21))
     panel_seams(B, fus, -15.4, 13.8, 1.62)
     B.add(K.fus_titles(fus, 7.5, 10.0, 2.25, 0.28, slot="m_air_paint_dark", seed=22, name="registration"))
     for y in (-15.9, -12.6, -7.0, 1.0, 7.4, 12.0):
@@ -652,6 +654,7 @@ def turboprop_1953(aid="aircraft_1953_turboprop_a"):
                   {"s": 9.4, "le": 14.0, "c": 2.4, "z": 0.0, "t": 0.11}], span="z", n=16)
     B.add(fin.build(name="fin", slot_fn=lambda s, xc, up: "m_air_livery" if s > 4.6 else "m_air_paint"))
     B.add(fin.control_surface(4.6, 9.2, 0.66, name="rudder"))
+    B.add(K.company_emblem(fin, "1955", 5.0, 8.8, 0.1, 0.62))
     tp = K.Wing([{"s": 0.0, "le": 12.6, "c": 3.6, "z": 3.9, "t": 0.11}, {"s": 6.6, "le": 14.0, "c": 1.6, "z": 3.9 + 6.6 * math.tan(math.radians(7)), "t": 0.10}],
                 span="x", n=14)
     B.add(tp.build(name="tailplane", slot_fn=lambda s, xc, up: "m_air_deice" if xc < 0.06 and s > 0.8 else "m_air_paint"))
@@ -700,7 +703,7 @@ def widebody_1994(aid="aircraft_1994_widebody_a"):
     ys = [y for y in np.arange(-26.2, 24.5, 0.53) if not (-24.6 < y < -23.6 or -9.3 < y < -8.3 or 6.0 < y < 7.0 or 21.0 < y < 22.0)]
     B.add(K.side_windows(fus, ys, zwin, zwin + 0.42, 0.26, 0.11, name="cabin_win"))
     B.add(cockpit(fus, z0=6.3, z1=6.75, xw=0.95, side_ys=[(-29.1, -28.45), (-28.35, -27.7)], rise=0.06))
-    B.add(K.fus_titles(fus, -22.0, -10.0, 6.05, 1.0, seed=31, text=K.COMPANY["1995"]))
+    B.add(K.company_title(fus, "1995", -23.0, -9.0, 5.9, 1.25, seed=31))
     panel_seams(B, fus, -30.0, 28.0, 2.2, longs=(0.66, 0.36, -0.42))
     B.add(K.fus_titles(fus, 18.0, 22.5, 4.2, 0.45, slot="m_air_paint_dark", seed=32, name="registration"))
     for y in (-31.0, -26.5, -14.0, -2.0, 10.0, 20.0, 27.0):
@@ -766,6 +769,7 @@ def widebody_1994(aid="aircraft_1994_widebody_a"):
                   {"s": 17.6, "le": 28.0, "c": 4.0, "z": 0.0, "t": 0.10}], span="z", n=18)
     B.add(fin.build(name="fin", slot_fn=lambda s, xc, up: "m_air_livery" if s > 7.2 else "m_air_paint"))
     B.add(fin.control_surface(8.0, 17.2, 0.7, name="rudder"))
+    B.add(K.company_emblem(fin, "1995", 8.5, 16.0, 0.1, 0.66))
     tp = K.Wing([{"s": 0.6, "le": 23.4, "c": 6.2, "z": 6.4, "t": 0.11}, {"s": 10.6, "le": 23.4 + 10.0 * math.tan(math.radians(34)), "c": 2.2,
                                                                           "z": 6.4 + 10.0 * math.tan(math.radians(6)), "t": 0.10}], span="x", n=16)
     B.add(tp.build(name="tailplane", slot_fn=lambda s, xc, up: "m_air_alu" if xc < 0.03 else "m_air_paint"))
@@ -821,7 +825,7 @@ def clean_2042(aid="aircraft_2042_clean_a"):
     ys = [y for y in np.arange(-13.2, 11.5, 0.72) if not (-12.6 < y < -11.6 or 9.6 < y < 10.6)]
     B.add(K.side_windows(fus, ys, zwin, zwin + 0.55, 0.36, 0.14, name="cabin_win"))
     B.add(cockpit(fus, z0=4.32, z1=4.8, xw=0.9, side_ys=[(-17.1, -16.5), (-16.4, -15.8)], rise=0.08))
-    B.add(K.fus_titles(fus, -11.5, -3.5, 4.05, 0.62, seed=41, text=K.COMPANY["1995"]))
+    B.add(K.company_title(fus, "1995", -12.0, -3.0, 3.85, 0.85, seed=41))
     panel_seams(B, fus, -18.8, 16.0, 1.9, longs=(0.62, 0.3, -0.35))
     B.add(K.fus_titles(fus, 11.0, 14.0, 2.6, 0.32, slot="m_air_paint_dark", seed=42, name="registration"))
     for y in (-19.3, -14.5, -4.0, 6.0, 13.0):
@@ -875,6 +879,7 @@ def clean_2042(aid="aircraft_2042_clean_a"):
                   {"s": 11.0, "le": 16.4, "c": 3.4, "z": 0.0, "t": 0.11}], span="z", n=16, tip=False)
     B.add(fin.build(name="fin", slot_fn=lambda s, xc, up: "m_air_livery" if s > 6.2 else "m_air_composite"))
     B.add(fin.control_surface(6.4, 10.8, 0.7, name="rudder"))
+    B.add(K.company_emblem(fin, "1995", 6.6, 10.4, 0.1, 0.66))
     tp = K.Wing([{"s": 0.0, "le": 16.2, "c": 3.5, "z": 11.0, "t": 0.10}, {"s": 7.6, "le": 16.2 + 7.6 * math.tan(math.radians(26)), "c": 1.4, "z": 11.0, "t": 0.09}],
                 span="x", n=14)
     B.add(tp.build(name="tailplane", slot_fn=lambda s, xc, up: "m_air_composite"))

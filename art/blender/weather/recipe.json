@@ -117,7 +117,7 @@
   ["^m_(car|bus|lorry)_paint|^m_bus_relief", null, "road_paint"],
   ["^m_wheel_paint", null, "road_wheel"],
   ["^m_car_trim", null, "underframe"],
-  ["^m_air_(paint|livery|composite)", null, "air_paint"], ["^m_air_(alu|spinner)", null, "air_skin"], ["^(m_air_(engine|metal_hot)|nosnow_air_(gear|wheel|chrome))", null, "underframe"], ["^nosnow_tyre", null, "road_wheel"], ["^m_(runway|apron|taxi)", null, "airfield_paving"], ["^m_chrome", null, "steel_run"],
+  ["^m_air_(paint|livery|composite)", null, "air_paint"], ["^m_air_(alu|spinner)", null, "air_skin"], ["^(m_air_(engine|metal_hot)|nosnow_air_(gear|wheel|chrome))", null, "underframe"], ["^nosnow_tyre", null, "road_wheel"], ["^m_airfield_grass", null, null], ["^m_(runway|apron|taxi)", null, "airfield_paving"], ["^m_chrome", null, "steel_run"],
   ["^m_paint_black", "rolling", "loco_black"],
   ["^m_paint_steel", null, "air_paint"], ["^m_(paint|lining)", "rolling", "loco_paint"],
   ["^m_roof$", "rolling", "coach_roof"],

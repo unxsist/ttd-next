@@ -34,7 +34,7 @@ MATS = {
     "m_runway_paint": (srgb(196, 196, 190), 0.72, 0.0),
     "m_runway_paint_yellow": (srgb(214, 168, 42), 0.70, 0.0),
     "m_runway_paint_red": (srgb(150, 36, 30), 0.72, 0.0),
-    "m_airfield_grass": (srgb(92, 112, 52), 0.95, 0.0),
+    "m_airfield_grass": (srgb(88, 106, 46), 0.95, 0.0),
     "m_airfield_marker": (srgb(222, 220, 212), 0.7, 0.0),
     "nosnow_light_body": (srgb(200, 170, 40), 0.55, 0.2),
     "emit_runway_edge": (srgb(255, 244, 220), 0.3, 0.0),
@@ -53,7 +53,7 @@ SURFACES = {
     "m_runway_paint": ("paint_marking_worn", 0.55, 0.30, 0.8, False),
     "m_runway_paint_yellow": ("paint_marking_worn", 0.55, 0.30, 0.8, False),
     "m_runway_paint_red": ("paint_marking_worn", 0.80, 0.30, 0.8, False),
-    "m_airfield_grass": ("grass_airfield", 0.95, 0.50, 0.6, False),
+    "m_airfield_grass": ("grass_flock_a", 0.95, 0.50, 0.6, False),     # the meadow's own photograph: the strip is mown meadow
 }
 
 

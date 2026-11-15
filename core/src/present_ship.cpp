@@ -4,6 +4,7 @@
 #include "wb/present/ship.h"
 
 #include "wb/api.h"
+#include "sim_internal.h"
 #include "water_internal.h"
 
 namespace wb::present {
@@ -188,6 +189,11 @@ void water_publish(const World& w, Snapshot& snap) {
         v.income_month = s.month.income;
         v.income_last_month = s.last_month.income;
         v.cost_month = s.month.cost;
+        v.cost_last_month = s.last_month.cost;
+        v.income_total = s.income_total;
+        v.age_years = static_cast<i32>(train_age_q16(w, s) >> 16);
+        if (!s.vehicles.empty() && s.vehicles[0] < w.content->vehicles.size()) v.life_years = w.content->vehicles[s.vehicles[0]].life_years;
+        v.value = ship_value_of(w, s);
         if (!s.route.empty()) { // a point before where it is, and a few beyond, for the corners
             const u32 first = s.seg > 0 ? s.seg - 1 : 0;
             const u32 last = min_of<u32>(static_cast<u32>(s.route.size()), s.seg + 5);

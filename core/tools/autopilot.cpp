@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "wb/api.h"
 #include "wb/balance.h"
 #include "wb/command.h"
 #include "wb/content.h"
@@ -30,12 +31,14 @@
 #include "wb/text.h"
 #include "wb/tool.h"
 #include "wb/world.h"
+#include "wb/present/why.h"
 
 using namespace wb;
 
 namespace {
 
 bool g_quiet = false;
+bool g_demand_report = false; // --demand: print what the overlay, the town and station windows would show at the end
 int g_destinations = -1; // --destinations 1, --anywhere 0, else the map's rule (docs/core/api.md 19)
 int g_until = 0; // --until: the decades game, played on the Saga pace to 1 January of this year (0: the economy-year game)
 
@@ -1742,6 +1745,55 @@ struct Outcome {
     std::vector<std::pair<std::string, i32>> late_ratings; // passenger lines: name, average rating after the second year
 };
 
+// What the demand overlay, the town window and the station window would show now (docs/core/api.md 19.3).
+void demand_report(const World& w) {
+    std::vector<u8> bytes;
+    w.save_snapshot(bytes);
+    Sim sim(w.content);
+    std::string err;
+    if (!sim.load_state(bytes.data(), bytes.size(), &err)) {
+        OUT("demand: cannot load the snapshot: %s\n", err.c_str());
+        return;
+    }
+    const auto snap = sim.snapshot();
+    OUT("demand (rule %d): %zu flows\n", snap->demand_rule, snap->flows.size());
+    std::vector<FlowView> flows = snap->flows;
+    std::sort(flows.begin(), flows.end(), [](const FlowView& a, const FlowView& b) {
+        if (a.potential != b.potential) return a.potential > b.potential;
+        return a.from != b.from ? a.from < b.from : a.to < b.to;
+    });
+    int shown = 0;
+    for (const FlowView& f : flows) {
+        if (f.from == f.to) continue;
+        const char* st = f.state == FlowState::Served ? "served" : f.state == FlowState::Stuck ? "STUCK" : "unserved";
+        OUT("  %-8s %-22s -> %-26s pot %5u carried %5u waiting %4u  %s\n", st, place_name(*snap, f.from).c_str(), place_name(*snap, f.to).c_str(), f.potential,
+            f.carried_last_month, f.waiting, why_flow(*snap, f).c_str());
+        if (++shown >= 16) break;
+    }
+    const TownStatus* big = nullptr;
+    for (const TownStatus& t : snap->towns)
+        if (big == nullptr || t.population > big->population) big = &t;
+    if (big != nullptr) {
+        OUT("town window, %s (%u people):\n", big->name.c_str(), big->population);
+        for (const DestinationView& d : big->destinations)
+            OUT("  %-26s %-10s pot %5u carried %5u (this month %5u) waiting %4u\n", place_name(*snap, d.to).c_str(), w.content->cargo[d.cargo].id.c_str(), d.potential,
+                d.carried_last_month, d.carried_month, d.waiting);
+    }
+    for (std::size_t i = 0; i < snap->stations.size() && snap->map != nullptr; ++i) {
+        const StationStatus& st = snap->stations[i];
+        for (std::size_t c = 0; c < st.cargo.size(); ++c) {
+            if (st.cargo[c].groups.empty()) continue;
+            OUT("station window, %s, %s: %u waiting, %u changed here last month\n", snap->map->stations[i].name.c_str(), w.content->cargo[c].id.c_str(), st.cargo[c].waiting,
+                st.cargo[c].transferred_last_month);
+            int g = 0;
+            for (const WaitingGroup& wg : st.cargo[c].groups) {
+                OUT("    %s\n", why_waiting(*snap, st.id, static_cast<u8>(c), wg).c_str());
+                if (++g >= 4) break;
+            }
+        }
+    }
+}
+
 // One game. max_trains 1 plays the twin that never buys a second train.
 Outcome run_game(const std::string& content_dir, const std::string& map_path, const std::string& tier, int years, bool check, u32 max_trains,
                  const std::vector<std::pair<std::string, i32>>* twin) {
@@ -2102,6 +2154,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             }
         }
     }
+    if (g_demand_report && g_print) demand_report(w);
     if (!check) return out;
     // The targets (docs/core/api.md 16.1).
     int failures = 0;
@@ -2153,9 +2206,10 @@ int main(int argc, char** argv) {
         else if (a == "--check") check = true;
         else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]);
         else if (a == "--destinations") g_destinations = 1;
+        else if (a == "--demand") g_demand_report = true;
         else if (a == "--anywhere") g_destinations = 0;
         else {
-            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--quiet] [--check]\n");
+            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--quiet] [--check]\n");
             return 2;
         }
     }

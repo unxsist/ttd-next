@@ -1363,6 +1363,7 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 		CanalMapSeen = Snap.map.get();
 		CanalMapHeld = std::static_pointer_cast<const void>(Snap.map);
 	}
+	if (FWbTune::Get().Has(TEXT("modes.sea_level"))) { SeaLevel = FWbTune::Get().F(TEXT("modes.sea_level"), -1000.0f); }   // to judge the sea on any water
 	if (SeaLevel != SeaLevelSet)
 	{
 		if (const AWbTerrain* Terrain = AWbTerrain::Get(Owner)) { if (UMaterialInstanceDynamic* W = Terrain->GetWaterMaterial()) { W->SetScalarParameterValue(TEXT("SeaLevel"), float(SeaLevel)); SeaLevelSet = SeaLevel; } }

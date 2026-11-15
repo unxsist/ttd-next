@@ -101,6 +101,21 @@ void AWbWoods::Grow(const FChunk& Chunk, FGrown& Out) const
 			if (Type == 0) { continue; }
 			const FKind* K = Kinds.Find(Type);
 			if (!K || K->Pieces.Num() == 0) { continue; }
+			// Never on or beside anything built: a building, an industry, a station's part, a road, the railway (a tile that is
+			// any of those, or touches one, grows no tree).
+			bool bClear = true;
+			for (int32 DY = -1; DY <= 1 && bClear; ++DY)
+			{
+				for (int32 DX = -1; DX <= 1 && bClear; ++DX)
+				{
+					if (!M.HasTile(TX + DX, TY + DY)) { continue; }
+					const int32 N = M.TileIndex(TX + DX, TY + DY);
+					const uint8 G = M.Ground[N];
+					const bool bRoad = G == uint8(EWbGround::RoadCobble) || G == uint8(EWbGround::LaneDirt) || G == uint8(EWbGround::Paving) || G == uint8(EWbGround::Gravel);
+					if (M.Flat[N] != 0 || bRoad || (M.Building.Num() == M.W * M.H && M.Building[N] != 0) || (M.Station.Num() == M.W * M.H && M.Station[N] != 0)) { bClear = false; }
+				}
+			}
+			if (!bClear) { continue; }
 			const uint32 Seed = uint32(TX) * 73856093u ^ uint32(TY) * 19349663u ^ 0x2F1u;
 			const float Want = PerTile * float(M.ForestDensity[I]) / 255.0f;
 			const int32 Count = FMath::FloorToInt32(Want) + (WoodRand(Seed, 1) < FMath::Frac(Want) ? 1 : 0);

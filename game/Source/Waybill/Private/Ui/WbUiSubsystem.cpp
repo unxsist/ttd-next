@@ -759,7 +759,9 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 			{
 				for (const FWbBuildProblem& Pr : St->Problems) { Ui->ToolProblems.Add({ Pr.Text, Wb::ToUE(Pr.MapPos.X, Pr.MapPos.Y, Pr.MapPos.Z + 3.0) }); }
 			}
-			Ui->ToolHint = St->bHasPlan ? FString() : St->Hint;
+			// The hint also when a plan places nothing and says no problem (a signal drag shorter than its spacing: "Drag
+			// further: a signal every 8 tiles"), not only before a plan.
+			Ui->ToolHint = !St->bHasPlan || (!St->bOk && St->Problems.Num() == 0) ? St->Hint : FString();
 			if (St->bHasPlan && St->Items > 0)
 			{
 				TArray<FString> Notes;

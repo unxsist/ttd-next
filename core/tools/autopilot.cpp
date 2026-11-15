@@ -32,6 +32,7 @@
 #include "wb/tool.h"
 #include "wb/world.h"
 #include "wb/present/why.h"
+#include "road_pilot.h"
 
 using namespace wb;
 
@@ -40,6 +41,7 @@ namespace {
 bool g_quiet = false;
 bool g_demand_report = false; // --demand: print what the overlay, the town and station windows would show at the end
 int g_destinations = -1; // --destinations 1, --anywhere 0, else the map's rule (docs/core/api.md 19)
+bool g_roads = false; // --roads (on in the decades game): the road company too (road_pilot.h)
 int g_until = 0; // --until: the decades game, played on the Saga pace to 1 January of this year (0: the economy-year game)
 
 #define SAY(...)                                    \
@@ -1928,6 +1930,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         OUT("\nthe decades: Saga pace, %d to %d\n", w.cal.year, g_until);
         OUT("%5s %10s %10s %9s %9s %9s %9s %9s %9s %6s %6s %6s  %-44s %s\n", "year", "balance", "pax", "coal", "grain", "flour", "wood", "iron", "oil", "r.pax", "r.frt", "trains", "towns (people, tallest class)", "bought; built");
     }
+    road_pilot::RoadPilot roads; // buses and lorries (docs/core/api.md 20), with --roads or in the decades game
     for (u32 month = 0; g_until > 0 ? w.cal.year < g_until : month < months; ++month) {
         for (u32 k = 0; k < balance::kMonthTicks; ++k) {
             w.step();
@@ -1947,6 +1950,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             }
         }
         for (const Event& e : w.events) {
+            if (g_roads) roads.event(w, e);
             for (LineRec& l : p.lines) {
                 if (e.type == EventType::TrainArrived && (e.b == l.st_a || e.b == l.st_b)) {
                     const Train* t = w.trains.get(e.a);
@@ -1964,6 +1968,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
         w.events.clear();
         p.monthly();
+        if (g_roads) roads.monthly(w, g_quiet);
         const Company& co = w.companies[0];
         if (month >= 24) {
             for (LineRec& l : p.lines) {
@@ -2023,6 +2028,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             std::string bought_s;
             for (const auto& b : p.dec_bought) bought_s += (bought_s.empty() ? "" : ", ") + std::to_string(b.second) + " " + b.first;
             for (const std::string& d : p.dec_done) bought_s += "; " + d;
+            if (g_roads) bought_s += "; " + roads.summary(w);
             // The new chains' income by chain: wood and paper (wood, planks, pulp, paper and the printing
             // works' goods are counted with it), iron and steel (ore, steel, goods), oil (oil, fuel).
             const i64 wood_web = p.dec_income[4] + p.dec_income[5] + p.dec_income[6] + p.dec_income[7];
@@ -2145,6 +2151,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             OUT("\n");
         }
     }
+    if (g_roads && g_print) roads.report(w);
     OUT("lines:\n");
     for (const LineRec& l : p.lines) {
         const u32 open_months = w.economy_month() - l.opened_month;
@@ -2249,8 +2256,9 @@ int main(int argc, char** argv) {
         else if (a == "--tier" && i + 1 < argc) tier = argv[++i];
         else if (a == "--years" && i + 1 < argc) years = std::atoi(argv[++i]);
         else if (a == "--quiet") g_quiet = true;
+        else if (a == "--roads") g_roads = true;
         else if (a == "--check") check = true;
-        else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]);
+        else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]), g_roads = true;
         else if (a == "--destinations") g_destinations = 1;
         else if (a == "--demand") g_demand_report = true;
         else if (a == "--anywhere") g_destinations = 0;

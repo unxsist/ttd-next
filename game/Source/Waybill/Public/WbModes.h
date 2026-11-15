@@ -78,6 +78,7 @@ struct FWbAircraftView
 	double CorePitch = 0.0, CoreBank = 0.0;   // FWbAir: degrees, the attitude given (instant); the screen eases its own from it
 	double Rolled = 0.0;                 // metres rolled on the ground (wheels)
 	bool bOnGround = true;
+	double Flap = 0.0;                   // set by FWbAir: 0 up, 1 take-off setting, 2 landing setting (eased)
 	double TurnRate = 0.0;               // set by FWbAir: rad/s, clockwise +, eased (nose-wheel steering)
 	double Power = 0.0, PropTurns = 0.0; // set by FWbAir: engine power 0..1 (eased), propeller turns so far
 	double TailUp = 0.0;                 // set by FWbAir: a taildragger's tail lifted (0 sitting on its tail wheel .. 1 level)
@@ -98,7 +99,7 @@ private:
 	struct FTrailPoint { FVector2D Pos, Dir; double Z = 0.0, Born = 0.0, Speed = 0.0, Dist = 0.0; };
 	struct FHistory { TArray<FTrailPoint> Points; double Beam = 4.0, Length = 20.0; double Seen = 0.0; uint8 Water = 0; double Rolled = 0.0; FVector2D Last = FVector2D::ZeroVector; bool bHave = false;
 		double Laden = -1.0;               // 0 empty .. 1 loaded, eased (below 0: not seen yet)
-		FVector2D PrevDir = FVector2D(0, 1); bool bHaveDir = false; double Heel = 0.0;   // the heel in a turn, degrees, eased
+		FVector2D PrevDir = FVector2D(0, 1); bool bHaveDir = false; double Heel = 0.0; double Foil = 0.0;   // a hydrofoil: 0 in the water .. 1 on its foils   // the heel in a turn, degrees, eased
 		FWbRailFrame Body; bool bBody = false; };
 	/** Per asset, per sidecar part: which cargoes a "cargo" part shows for (none listed or "*": any), and its fill rule. */
 	struct FCargoSel { TArray<FName> Cargo; bool bAny = true; bool bFillZ = false; };
@@ -158,7 +159,7 @@ private:
 	bool bRunwaysDirty = false;
 	TArray<FVector> EdgeLamps, ApproachLamps;
 	uint32 LampSig = 0;
-	struct FAttitude { double Pitch = 0.0, Bank = 0.0, Tail = 0.0, Squat = 0.0, PrevAbove = 0.0, Power = 0.0, PropTurns = 0.0, PrevHeading = 0.0, TurnRate = 0.0; bool bHeading = false; bool bHave = false, bSeen = false; };
+	struct FAttitude { double Pitch = 0.0, Bank = 0.0, Tail = 0.0, Squat = 0.0, PrevAbove = 0.0, Power = 0.0, PropTurns = 0.0, PrevHeading = 0.0, TurnRate = 0.0, Flap = 0.0; bool bHeading = false; bool bHave = false, bSeen = false; };
 	TMap<uint32, FAttitude> Attitudes;        // the eased attitude per aircraft (motion with weight)
 	TMap<uint32, double> GearNow;             // the gear eased over eight seconds (the core says up or down)
 	TMap<uint32, double> WasAbove;            // last frame's height over the ground (a touchdown is the step to zero)

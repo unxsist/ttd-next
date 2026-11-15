@@ -24,6 +24,8 @@ override company 0 (linear r g b). Batches are per (mesh, primary, secondary), s
 | part `kind: rotor` | paddle wheels (axis X) roll with the way made; radar and rotor sails (axis Z) turn |
 | anchors `funnel*`, `exhaust*`, `vent*` | coal smoke, or a motor's thin exhaust, harder under way |
 | anchors `light_port`, `light_starboard`, `light_mast` | navigation lights |
+| `foil_lift`, `foil_speed_kmh` | a hydrofoil: above that speed the hull rises by `foil_lift` (eased over about 4 s, bow up a degree while rising), and settles as it slows |
+| part `kind: sail`, `"show": "moving"` or `"still"` | a sail set under way (over 0.5 m/s), furled alongside |
 | anchors `helm`, `towline`, `car`, `bow`, `stern` | helmsman; towing horse and boy on the towpath; the skipper's car; mooring lines when berthed |
 
 Motion: rolls and pitches with the water (the sea far more), squats by the stern with speed, heels outward in a turn
@@ -49,8 +51,12 @@ climb, 0.8 cruise, lower on the way down. Motion: the nose comes up about the ma
 before touchdown (3.5 / 4.5 degrees from 14 / 8 m), nose down as the roll slows; bank eased (0.8 s, 15 degrees a second
 at most); a little pitch and roll in the air; the oleos squat at touchdown.
 
-Agreed, not built yet: `wheelset` nested in a gear entry (spin on the ground by `radius`), `steer` (nose wheel yaw),
-`flap` (`axis`, `deploy_deg: {takeoff, landing}`), logo lights.
+| gear `parts`: `kind: wheelset` (`at` from the gear's pivot, `axis`, `radius`) | the wheels roll on the ground by the distance rolled |
+| gear `parts`: `kind: steer` (`at`) | the nose leg's lower half turns about its Z with the taxi turn (up to 60 degrees); wheelsets after it in the list ride on it (their `steer_at` = the steer part's `at`) |
+| part `kind: flap` (`at` the hinge, `axis`, `deploy_deg: {"takeoff": x, "landing": y}`) | the take-off setting from the taxi out to 150 m up the climb, the landing setting from the end of the descent through the roll-out; about 6 s a step |
+| part `kind: rotor_disc` pairing | a disc replaces the rotor with the same `at` |
+
+Not built yet: logo lights (no dusk in the game yet), heat shimmer, radial engines' start puffs, prop wash dust.
 
 ## Trains
 
@@ -61,6 +67,7 @@ Agreed, not built yet: `wheelset` nested in a gear entry (spin on the ground by 
 | `emit_lamp`, `emit_firebox`, other `emit_*` | always lit (as before) |
 | part `kind: pantograph` | two or more: the trailing one up to the wire (`rail.contact_wire_m`), the others folded; a lone one up |
 | `body_variants` | ["<the type>", "<variant>", ...]: one body per vehicle (a hash of its train and place, kept when the train turns); variants are full exports with the same parts; only imported ones are used |
+| `variants` | `[{"slot": "m_paint_po", "colors": ["#8a3a24", ...]}]`: look k paints every listed slot in its k-th colour (modulo its list), one look per vehicle like `body_variants` (the two multiply) |
+| anchors `exhaust_*` (no `smoke` anchor) | a diesel's exhaust: a thin dark breath at idle, a grey-black gout pulling away |
 
-Planned: per-instance colour `variants` (private-owner wagons, containers), doors at platforms, diesel exhaust, lit
-saloon glass once the game has a dusk.
+Planned: doors at platforms, lit saloon glass once the game has a dusk.

@@ -60,4 +60,20 @@ xdrag map:900,360 map:1160,680 170 hold
 wait 130
 xrelease
 wait 180
+# 6. Double track with signals in one drag (Q double, R signals every 8), across the fields.
+xkey Escape
+wait 10
+xkey Y
+wait 10
+xkey One
+xkey Q
+xkey R
+cam set 560 1460 45 40 900
+wait 50
+xmouse map:330,1460
+wait 30
+xdrag map:330,1460 map:790,1460 170 hold
+wait 140
+xrelease
+wait 200
 quit

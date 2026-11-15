@@ -258,6 +258,20 @@ namespace
 		Build->ApplyFix(0);
 #endif
 	}
+	// build-lead: double track and signals laid with the track (next on its branch): asked where they exist.
+	template <typename TS> void WbUiReadTracks(const TS& St, int32& OutTracks, int32& OutSignals)
+	{
+		if constexpr (requires { St.Tracks; St.SignalEvery; }) { OutTracks = St.Tracks; OutSignals = St.SignalEvery; }
+		else { OutTracks = 0; OutSignals = -1; }
+	}
+	template <typename TB> void WbUiSetTracks(TB* Build, int32 Tracks)
+	{
+		if constexpr (requires { Build->SetTracks(1); }) { Build->SetTracks(Tracks); }
+	}
+	template <typename TB> void WbUiSetSignalEvery(TB* Build, int32 Every)
+	{
+		if constexpr (requires { Build->SetSignalEvery(8); }) { Build->SetSignalEvery(Every); }
+	}
 	template <typename TB> void WbUiToggleRoadShape(TB* Build)
 	{
 		if constexpr (requires { Build->ToggleRoadShape(); }) { Build->ToggleRoadShape(); }
@@ -343,7 +357,14 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		else if (What == TEXT("lower")) { Build->NudgeEndLevel(-1); }
 		else if (What == TEXT("fix")) { WbUiApplyFix(Build); }
 		else if (What == TEXT("shape")) { WbUiToggleRoadShape(Build); }
-		else if (What == TEXT("cancel")) { Build->Cancel(); }      // the road's shape (the track's is its option)
+		else if (What == TEXT("cancel")) { Build->Cancel(); }
+		else if (What == TEXT("tracks")) { WbUiSetTracks(Build, Ui->ToolLine.Tracks == 2 ? 1 : 2); }
+		else if (What == TEXT("signals"))
+		{
+			// none, every 8, every 4, every 16, none
+			const int32 Now8 = Ui->ToolLine.SignalEvery;
+			WbUiSetSignalEvery(Build, Now8 == 0 ? 8 : Now8 == 8 ? 4 : Now8 == 4 ? 16 : 0);
+		}      // the road's shape (the track's is its option)
 	};
 	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool == TEXT("guideway") ? FString(TEXT("track")) : Tool, Tool == TEXT("guideway") ? 4 : Option); };
 	// The player's settings (WbUiMenus.cpp): read for every world, applied at once when changed, and kept.
@@ -591,6 +612,13 @@ void UWbUiSubsystem::ReportCost()
 		Paint + Tick, Paint, UiCost.View / N, UiCost.Mini / N, UiCost.Pick / N, UiCost.Frame / N, UiCost.Flush / N, Tick,
 		UiCost.Sim / FMath::Max(double(UiCost.Ticks), 1.0), UiCost.World / FMath::Max(double(UiCost.Ticks), 1.0), UiCost.Live / FMath::Max(double(UiCost.Ticks), 1.0), UiCost.Rest / FMath::Max(double(UiCost.Ticks), 1.0),
 		double(UiCost.Commands) / N, Open, Ui->Things.Num(), Ui->bDemand ? 1 : 0, UiCost.WorstPaint);
+	if (ApplyCalls > 0)
+	{
+		TArray<FString> Parts;
+		for (const auto& KV : ApplyLaps) { Parts.Add(FString::Printf(TEXT("%s %.2f"), *KV.Key, KV.Value / ApplyCalls)); }
+		UE_LOG(LogWb, Display, TEXT("LogWb: interface: the model read %d times in 10 s, ms each by part: %s"), ApplyCalls, *FString::Join(Parts, TEXT(", ")));
+		ApplyLaps.Reset(); ApplyCalls = 0;
+	}
 	LastCost = UiCost;
 	UiCost = FCostAcc();
 	UiCost.Since = Now;
@@ -649,6 +677,7 @@ void UWbUiSubsystem::CopyToolLine(const FWbBuildState& St)
 	L.EndNudge = St.EndNudge;
 	L.bRoadDirect = St.bRoadDirect;
 	L.bBendLate = St.bBendLate;
+	WbUiReadTracks(St, L.Tracks, L.SignalEvery);
 	L.bOn = St.bHasPlan && (St.Parts.Num() > 0 || St.Profile.Num() > 1);
 	if (!L.bOn) { L.Parts.Reset(); L.Profile.Reset(); L.Fixes.Reset(); return; }
 	L.bPlanning = St.bPlanning;

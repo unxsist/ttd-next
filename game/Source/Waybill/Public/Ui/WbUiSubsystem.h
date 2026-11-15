@@ -194,7 +194,18 @@ private:
 	double ModelReadAt = -100.0;
 	bool bModelDirty = true;
 	const void* LastModelPlaces = nullptr;
-	TMap<uint32, int32> VehicleThingAt;   // a train's thing in Ui->Things (UpdateThings), for RefreshMoving
+	TMap<uint32, int32> VehicleThingAt;
+	// What ApplyReal spends, by part (books, lines, stations, flows, industries, trains, towns, the rest), logged every 10 s.
+	uint64 ApplyLapAt = 0;
+	const TCHAR* ApplyLapName = TEXT("Start");
+	TMap<FString, double> ApplyLaps;
+	int32 ApplyCalls = 0;
+	void ApplyLap(const TCHAR* Next)
+	{
+		const uint64 Nw = FPlatformTime::Cycles64();
+		ApplyLaps.FindOrAdd(ApplyLapName) += FPlatformTime::ToMilliseconds64(Nw - ApplyLapAt);
+		ApplyLapAt = Nw; ApplyLapName = Next;
+	}   // a train's thing in Ui->Things (UpdateThings), for RefreshMoving
 	void FillSampleToolLine(bool bRefused);
 	/** Quality pass: what the interface costs the game thread, summed over 10 s and logged (ReportCost). */
 	struct FCostAcc { double View = 0, Mini = 0, Pick = 0, Frame = 0, Flush = 0, Sim = 0, World = 0, Live = 0, Rest = 0, WorstPaint = 0, Since = 0; int64 Commands = 0; int32 Paints = 0, Ticks = 0; };

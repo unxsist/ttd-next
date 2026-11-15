@@ -1,0 +1,1352 @@
+{
+ "id": "car_1955_a",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": 4.39,
+ "bounds": {
+  "min": [
+   -1.0096,
+   -2.195,
+   0.166
+  ],
+  "max": [
+   1.0096,
+   2.195,
+   1.5182
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wheel_car_1955_a",
+   "kind": "wheel",
+   "at": [
+    0.698,
+    -1.345,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "right",
+   "steer": true
+  },
+  {
+   "mesh": "wheel_car_1955_a",
+   "kind": "wheel",
+   "at": [
+    -0.698,
+    -1.345,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "left",
+   "steer": true
+  },
+  {
+   "mesh": "wheel_car_1955_a",
+   "kind": "wheel",
+   "at": [
+    0.698,
+    1.255,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_car_1955_a",
+   "kind": "wheel",
+   "at": [
+    -0.698,
+    1.255,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "left"
+  }
+ ],
+ "anchors": {
+  "light_head_l": [
+   -0.59,
+   -2.145,
+   0.57
+  ],
+  "light_head_r": [
+   0.59,
+   -2.145,
+   0.57
+  ],
+  "indicator_fl": [
+   -0.7,
+   -2.075,
+   0.52
+  ],
+  "indicator_fr": [
+   0.7,
+   -2.075,
+   0.52
+  ],
+  "light_tail_l": [
+   -0.67,
+   2.145,
+   0.87
+  ],
+  "light_tail_r": [
+   0.67,
+   2.145,
+   0.87
+  ],
+  "light_brake_l": [
+   -0.67,
+   2.145,
+   0.83
+  ],
+  "light_brake_r": [
+   0.67,
+   2.145,
+   0.83
+  ],
+  "indicator_rl": [
+   -0.7,
+   2.145,
+   0.8
+  ],
+  "indicator_rr": [
+   0.7,
+   2.145,
+   0.8
+  ],
+  "exhaust": [
+   0.4,
+   2.185,
+   0.2
+  ],
+  "driver": [
+   -0.36,
+   -0.06,
+   1.19
+  ],
+  "door_l_1": [
+   -0.82,
+   -0.275,
+   0.22
+  ],
+  "door_r_1": [
+   0.82,
+   -0.275,
+   0.22
+  ],
+  "door_l_2": [
+   -0.82,
+   0.585,
+   0.22
+  ],
+  "door_r_2": [
+   0.82,
+   0.585,
+   0.22
+  ]
+ },
+ "tris": 14864,
+ "materials": [
+  "nosnow_black",
+  "m_car_paint",
+  "m_car_paint2",
+  "glass_car",
+  "nosnow_black_rubber",
+  "m_chrome",
+  "emit_head",
+  "emit_tail",
+  "m_plate",
+  "m_plate_rear",
+  "nosnow_steel"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 939512,
+ "problems": [],
+ "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
+ "wmask": {
+  "file": "car_1955_a_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 77.4,
+  "coverage": 0.584,
+  "area_m2": 25.56,
+  "borrowed_faces": 560,
+  "seconds": 1.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.172,
+   0.053,
+   0.096,
+   0.54
+  ]
+ },
+ "width": 2.019,
+ "height": 1.52,
+ "wheelbase": 2.6,
+ "front_axle_y": -1.345,
+ "track": 1.396,
+ "era": 1953,
+ "max_speed_kmh": 120,
+ "paint_slot": "m_car_paint",
+ "tris_all_parts_drawn": 18000,
+ "age": 0.6,
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "shared_part_meshes": [
+  "wheel_car_1955_a"
+ ],
+ "material_params": {
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_car_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.32,
+   "metallic": 0.0
+  },
+  "m_car_paint2": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "glass_car": {
+   "base_color_linear": [
+    0.008,
+    0.011,
+    0.0137
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "m_chrome": {
+   "base_color_linear": [
+    0.6172,
+    0.6308,
+    0.6584
+   ],
+   "roughness": 0.16,
+   "metallic": 1.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_plate": {
+   "base_color_linear": [
+    0.7605,
+    0.7605,
+    0.7157
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_plate_rear": {
+   "base_color_linear": [
+    0.7305,
+    0.552,
+    0.0612
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  }
+ },
+ "axles": [
+  {
+   "y": -1.345,
+   "radius": 0.33,
+   "track": 1.396,
+   "steer": true,
+   "dual": false
+  },
+  {
+   "y": 1.255,
+   "radius": 0.33,
+   "track": 1.396,
+   "steer": false,
+   "dual": false
+  }
+ ],
+ "rear_axle_y": 1.255,
+ "overhang_front": 0.85,
+ "overhang_rear": 0.94,
+ "max_steer_deg": 34.0,
+ "turn_radius_m": 5.33,
+ "roll_z": 0.532,
+ "paint_slots": [
+  "m_car_paint",
+  "m_car_paint2"
+ ],
+ "palette": [
+  {
+   "from": 1890,
+   "to": 1932,
+   "weight": 3.0,
+   "pair": [
+    [
+     28,
+     29,
+     31
+    ],
+    [
+     22,
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "from": 1890,
+   "to": 1932,
+   "weight": 1.6,
+   "pair": [
+    [
+     59,
+     30,
+     34
+    ],
+    [
+     22,
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "from": 1890,
+   "to": 1932,
+   "weight": 1.4,
+   "pair": [
+    [
+     34,
+     54,
+     42
+    ],
+    [
+     22,
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "from": 1890,
+   "to": 1932,
+   "weight": 1.0,
+   "pair": [
+    [
+     34,
+     41,
+     63
+    ],
+    [
+     22,
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "from": 1890,
+   "to": 1932,
+   "weight": 0.6,
+   "pair": [
+    [
+     90,
+     70,
+     48
+    ],
+    [
+     22,
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "from": 1900,
+   "to": 1932,
+   "weight": 0.5,
+   "pair": [
+    [
+     122,
+     42,
+     34
+    ],
+    [
+     22,
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "from": 1900,
+   "to": 1932,
+   "weight": 0.4,
+   "pair": [
+    [
+     201,
+     185,
+     142
+    ],
+    [
+     42,
+     38,
+     32
+    ]
+   ]
+  },
+  {
+   "from": 1910,
+   "to": 1932,
+   "weight": 0.4,
+   "pair": [
+    [
+     47,
+     79,
+     111
+    ],
+    [
+     22,
+     22,
+     22
+    ]
+   ]
+  },
+  {
+   "from": 1930,
+   "to": 1952,
+   "weight": 3.0,
+   "pair": [
+    [
+     24,
+     25,
+     27
+    ],
+    [
+     24,
+     25,
+     27
+    ]
+   ]
+  },
+  {
+   "from": 1930,
+   "to": 1952,
+   "weight": 1.4,
+   "pair": [
+    [
+     74,
+     31,
+     38
+    ],
+    [
+     24,
+     25,
+     27
+    ]
+   ]
+  },
+  {
+   "from": 1930,
+   "to": 1952,
+   "weight": 1.2,
+   "pair": [
+    [
+     37,
+     64,
+     47
+    ],
+    [
+     24,
+     25,
+     27
+    ]
+   ]
+  },
+  {
+   "from": 1930,
+   "to": 1952,
+   "weight": 1.0,
+   "pair": [
+    [
+     31,
+     42,
+     68
+    ],
+    [
+     24,
+     25,
+     27
+    ]
+   ]
+  },
+  {
+   "from": 1930,
+   "to": 1952,
+   "weight": 0.8,
+   "pair": [
+    [
+     107,
+     90,
+     68
+    ],
+    [
+     58,
+     42,
+     34
+    ]
+   ]
+  },
+  {
+   "from": 1930,
+   "to": 1952,
+   "weight": 0.6,
+   "pair": [
+    [
+     216,
+     204,
+     170
+    ],
+    [
+     90,
+     42,
+     36
+    ]
+   ]
+  },
+  {
+   "from": 1932,
+   "to": 1952,
+   "weight": 0.5,
+   "pair": [
+    [
+     95,
+     111,
+     120
+    ],
+    [
+     42,
+     44,
+     48
+    ]
+   ]
+  },
+  {
+   "from": 1934,
+   "to": 1952,
+   "weight": 0.4,
+   "pair": [
+    [
+     138,
+     43,
+     38
+    ],
+    [
+     26,
+     26,
+     26
+    ]
+   ]
+  },
+  {
+   "from": 1948,
+   "to": 1966,
+   "weight": 1.4,
+   "pair": [
+    [
+     231,
+     223,
+     200
+    ],
+    [
+     122,
+     34,
+     48
+    ]
+   ]
+  },
+  {
+   "from": 1948,
+   "to": 1966,
+   "weight": 1.2,
+   "pair": [
+    [
+     156,
+     188,
+     196
+    ],
+    [
+     235,
+     231,
+     218
+    ]
+   ]
+  },
+  {
+   "from": 1948,
+   "to": 1966,
+   "weight": 1.0,
+   "pair": [
+    [
+     159,
+     174,
+     138
+    ],
+    [
+     230,
+     223,
+     200
+    ]
+   ]
+  },
+  {
+   "from": 1948,
+   "to": 1966,
+   "weight": 1.0,
+   "pair": [
+    [
+     138,
+     143,
+     148
+    ],
+    [
+     168,
+     48,
+     42
+    ]
+   ]
+  },
+  {
+   "from": 1948,
+   "to": 1966,
+   "weight": 1.2,
+   "pair": [
+    [
+     27,
+     28,
+     30
+    ],
+    [
+     27,
+     28,
+     30
+    ]
+   ]
+  },
+  {
+   "from": 1948,
+   "to": 1966,
+   "weight": 0.8,
+   "pair": [
+    [
+     47,
+     79,
+     63
+    ],
+    [
+     226,
+     220,
+     198
+    ]
+   ]
+  },
+  {
+   "from": 1950,
+   "to": 1966,
+   "weight": 0.8,
+   "pair": [
+    [
+     184,
+     69,
+     47
+    ],
+    [
+     235,
+     232,
+     214
+    ]
+   ]
+  },
+  {
+   "from": 1950,
+   "to": 1966,
+   "weight": 0.7,
+   "pair": [
+    [
+     36,
+     52,
+     90
+    ],
+    [
+     217,
+     212,
+     196
+    ]
+   ]
+  },
+  {
+   "from": 1952,
+   "to": 1966,
+   "weight": 0.6,
+   "pair": [
+    [
+     217,
+     184,
+     74
+    ],
+    [
+     235,
+     232,
+     214
+    ]
+   ]
+  },
+  {
+   "from": 1962,
+   "to": 1984,
+   "weight": 1.4,
+   "pair": [
+    [
+     232,
+     230,
+     222
+    ]
+   ]
+  },
+  {
+   "from": 1962,
+   "to": 1984,
+   "weight": 1.0,
+   "pair": [
+    [
+     205,
+     187,
+     143
+    ]
+   ]
+  },
+  {
+   "from": 1964,
+   "to": 1984,
+   "weight": 1.1,
+   "pair": [
+    [
+     201,
+     154,
+     46
+    ]
+   ]
+  },
+  {
+   "from": 1966,
+   "to": 1984,
+   "weight": 1.1,
+   "pair": [
+    [
+     210,
+     102,
+     42
+    ]
+   ]
+  },
+  {
+   "from": 1966,
+   "to": 1984,
+   "weight": 0.9,
+   "pair": [
+    [
+     107,
+     74,
+     46
+    ]
+   ]
+  },
+  {
+   "from": 1966,
+   "to": 1984,
+   "weight": 0.8,
+   "pair": [
+    [
+     126,
+     138,
+     58
+    ]
+   ]
+  },
+  {
+   "from": 1962,
+   "to": 1984,
+   "weight": 1.0,
+   "pair": [
+    [
+     143,
+     179,
+     207
+    ]
+   ]
+  },
+  {
+   "from": 1962,
+   "to": 1984,
+   "weight": 1.2,
+   "pair": [
+    [
+     184,
+     49,
+     42
+    ]
+   ]
+  },
+  {
+   "from": 1962,
+   "to": 1980,
+   "weight": 0.8,
+   "pair": [
+    [
+     47,
+     76,
+     58
+    ]
+   ]
+  },
+  {
+   "from": 1962,
+   "to": 1980,
+   "weight": 0.6,
+   "pair": [
+    [
+     47,
+     79,
+     127
+    ]
+   ]
+  },
+  {
+   "from": 1968,
+   "to": 1984,
+   "weight": 0.6,
+   "pair": [
+    [
+     138,
+     90,
+     42
+    ]
+   ]
+  },
+  {
+   "from": 1962,
+   "to": 1976,
+   "weight": 0.5,
+   "pair": [
+    [
+     226,
+     194,
+     58
+    ]
+   ]
+  },
+  {
+   "from": 1970,
+   "to": 1984,
+   "weight": 0.5,
+   "pair": [
+    [
+     47,
+     127,
+     134
+    ]
+   ]
+  },
+  {
+   "from": 1980,
+   "to": 1996,
+   "weight": 1.4,
+   "pair": [
+    [
+     176,
+     42,
+     38
+    ]
+   ]
+  },
+  {
+   "from": 1980,
+   "to": 1996,
+   "weight": 1.3,
+   "pair": [
+    [
+     235,
+     234,
+     228
+    ]
+   ]
+  },
+  {
+   "from": 1980,
+   "to": 1996,
+   "weight": 1.2,
+   "pair": [
+    [
+     169,
+     173,
+     177
+    ]
+   ]
+  },
+  {
+   "from": 1980,
+   "to": 1996,
+   "weight": 1.0,
+   "pair": [
+    [
+     34,
+     50,
+     90
+    ]
+   ]
+  },
+  {
+   "from": 1980,
+   "to": 1996,
+   "weight": 0.8,
+   "pair": [
+    [
+     90,
+     31,
+     42
+    ]
+   ]
+  },
+  {
+   "from": 1980,
+   "to": 1996,
+   "weight": 0.6,
+   "pair": [
+    [
+     207,
+     195,
+     164
+    ]
+   ]
+  },
+  {
+   "from": 1980,
+   "to": 1996,
+   "weight": 0.7,
+   "pair": [
+    [
+     28,
+     29,
+     31
+    ]
+   ]
+  },
+  {
+   "from": 1982,
+   "to": 1996,
+   "weight": 0.5,
+   "pair": [
+    [
+     63,
+     111,
+     159
+    ]
+   ]
+  },
+  {
+   "from": 1992,
+   "to": 2008,
+   "weight": 1.1,
+   "pair": [
+    [
+     31,
+     74,
+     58
+    ]
+   ]
+  },
+  {
+   "from": 1992,
+   "to": 2008,
+   "weight": 0.8,
+   "pair": [
+    [
+     31,
+     95,
+     106
+    ]
+   ]
+  },
+  {
+   "from": 1992,
+   "to": 2008,
+   "weight": 0.6,
+   "pair": [
+    [
+     58,
+     58,
+     106
+    ]
+   ]
+  },
+  {
+   "from": 1992,
+   "to": 2008,
+   "weight": 1.2,
+   "pair": [
+    [
+     168,
+     38,
+     42
+    ]
+   ]
+  },
+  {
+   "from": 1992,
+   "to": 2010,
+   "weight": 1.4,
+   "pair": [
+    [
+     180,
+     184,
+     187
+    ]
+   ]
+  },
+  {
+   "from": 1992,
+   "to": 2010,
+   "weight": 1.0,
+   "pair": [
+    [
+     232,
+     232,
+     228
+    ]
+   ]
+  },
+  {
+   "from": 1992,
+   "to": 2010,
+   "weight": 0.9,
+   "pair": [
+    [
+     31,
+     52,
+     96
+    ]
+   ]
+  },
+  {
+   "from": 1992,
+   "to": 2008,
+   "weight": 0.6,
+   "pair": [
+    [
+     28,
+     29,
+     31
+    ]
+   ]
+  },
+  {
+   "from": 1994,
+   "to": 2008,
+   "weight": 0.4,
+   "pair": [
+    [
+     216,
+     178,
+     58
+    ]
+   ]
+  },
+  {
+   "from": 2005,
+   "to": 2035,
+   "weight": 1.6,
+   "pair": [
+    [
+     168,
+     172,
+     175
+    ]
+   ]
+  },
+  {
+   "from": 2005,
+   "to": 2035,
+   "weight": 1.4,
+   "pair": [
+    [
+     91,
+     95,
+     99
+    ]
+   ]
+  },
+  {
+   "from": 2005,
+   "to": 2035,
+   "weight": 1.4,
+   "pair": [
+    [
+     26,
+     27,
+     29
+    ]
+   ]
+  },
+  {
+   "from": 2005,
+   "to": 2035,
+   "weight": 1.5,
+   "pair": [
+    [
+     235,
+     234,
+     230
+    ]
+   ]
+  },
+  {
+   "from": 2005,
+   "to": 2035,
+   "weight": 0.8,
+   "pair": [
+    [
+     36,
+     52,
+     94
+    ]
+   ]
+  },
+  {
+   "from": 2005,
+   "to": 2035,
+   "weight": 0.9,
+   "pair": [
+    [
+     165,
+     31,
+     34
+    ]
+   ]
+  },
+  {
+   "from": 2008,
+   "to": 2035,
+   "weight": 0.4,
+   "pair": [
+    [
+     47,
+     127,
+     176
+    ]
+   ]
+  },
+  {
+   "from": 2008,
+   "to": 2035,
+   "weight": 0.35,
+   "pair": [
+    [
+     224,
+     122,
+     31
+    ]
+   ]
+  },
+  {
+   "from": 2010,
+   "to": 2035,
+   "weight": 0.4,
+   "pair": [
+    [
+     107,
+     127,
+     138
+    ]
+   ]
+  },
+  {
+   "from": 2012,
+   "to": 2035,
+   "weight": 0.3,
+   "pair": [
+    [
+     63,
+     111,
+     74
+    ]
+   ]
+  },
+  {
+   "from": 2030,
+   "to": 2100,
+   "weight": 1.4,
+   "pair": [
+    [
+     235,
+     235,
+     230
+    ]
+   ]
+  },
+  {
+   "from": 2030,
+   "to": 2100,
+   "weight": 1.0,
+   "pair": [
+    [
+     201,
+     203,
+     198
+    ]
+   ]
+  },
+  {
+   "from": 2030,
+   "to": 2100,
+   "weight": 0.8,
+   "pair": [
+    [
+     169,
+     184,
+     164
+    ]
+   ]
+  },
+  {
+   "from": 2030,
+   "to": 2100,
+   "weight": 0.8,
+   "pair": [
+    [
+     220,
+     211,
+     194
+    ]
+   ]
+  },
+  {
+   "from": 2030,
+   "to": 2100,
+   "weight": 0.6,
+   "pair": [
+    [
+     143,
+     176,
+     196
+    ]
+   ]
+  },
+  {
+   "from": 2030,
+   "to": 2100,
+   "weight": 0.5,
+   "pair": [
+    [
+     200,
+     115,
+     90
+    ]
+   ]
+  },
+  {
+   "from": 2030,
+   "to": 2100,
+   "weight": 0.4,
+   "pair": [
+    [
+     42,
+     58,
+     52
+    ]
+   ]
+  },
+  {
+   "from": 2030,
+   "to": 2100,
+   "weight": 0.3,
+   "pair": [
+    [
+     224,
+     184,
+     74
+    ]
+   ]
+  }
+ ]
+}

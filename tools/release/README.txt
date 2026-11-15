@@ -10,6 +10,9 @@ elevated maglev line into the city.
 
 HOW TO RUN
   1. Unzip the whole folder somewhere (for example C:\Games\Waybill).
+     If the download is several zips (...-part1of2.zip, ...-part2of2.zip), unzip every one of them
+     into the same place: right-click each zip, Extract All, and give each the same folder.
+     Windows puts their files together in one Waybill folder; you need all of them to play.
   2. Double-click Waybill.exe. It opens on the main menu; choose New game, a map, a start
      year and a pace (Long, Normal or Saga: how long a decade takes to play).
 

@@ -569,12 +569,62 @@ bool road_step_start(const Map& map, i32 x, i32 y, int piece, u32 dir, RoadStep&
     return true;
 }
 
+namespace road_pose_impl {
+// The step over piece `k` (from A) of a road bridge, travelled from A to B or back.
+RoadStep bridge_step(const Map& map, std::size_t bi, i32 k, bool back) {
+    const RoadBridge& b = map.road_bridges[bi];
+    i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    road_bridge_node(b, k, x0, y0);
+    road_bridge_node(b, k + 1, x1, y1);
+    if (back) {
+        std::swap(x0, x1);
+        std::swap(y0, y1);
+    }
+    const i32 tx = (x0 + x1) / 4, ty = (y0 + y1) / 4;
+    RoadStep s;
+    s.tile = map.tile_index(tx, ty);
+    for (u8 e = 0; e < 4; ++e) {
+        if (kEdgeHx[e] == x0 - 2 * tx && kEdgeHy[e] == y0 - 2 * ty) s.entry = e;
+        if (kEdgeHx[e] == x1 - 2 * tx && kEdgeHy[e] == y1 - 2 * ty) s.exit = e;
+    }
+    s.move = road_move_of(s.entry, s.exit);
+    s.bridge = static_cast<u16>(bi + 1);
+    const i32 step = (b.heading & 1) != 0 ? kDiagonalMm : kStraightMm;
+    s.len = static_cast<u16>(step);
+    s.deck_mm = road_bridge_z_mm(b, k * step + step / 2);
+    return s;
+}
+} // namespace road_pose_impl
+
 void road_next_steps(const Map& map, const RoadStep& from, RoadStepList& out) {
+    using namespace road_pose_impl;
     out.n = 0;
     if (from.tile >= map.tile_count()) return;
     u8 edge = from.exit;
-    u32 tile = from.tile;
+    const u32 tile = from.tile;
     if (from.move == kMoveTurn || from.move == kMoveBay) edge = from.entry; // out again the way it came
+    const i32 nhx = 2 * map.tile_x(tile) + kEdgeHx[edge], nhy = 2 * map.tile_y(tile) + kEdgeHy[edge]; // the node it leaves by
+    if (from.bridge != 0 && from.bridge <= map.road_bridges.size()) { // on a bridge: the next piece, or off it at the far bank
+        const RoadBridge& b = map.road_bridges[from.bridge - 1u];
+        const bool back = road_step_heading(from) != b.heading;
+        i32 k = 0; // the node's place from A
+        for (; k <= b.pieces; ++k) {
+            i32 x = 0, y = 0;
+            road_bridge_node(b, k, x, y);
+            if (x == nhx && y == nhy) break;
+        }
+        if (back ? k > 0 : k < b.pieces) {
+            out.v[out.n++] = bridge_step(map, from.bridge - 1u, back ? k - 1 : k, back);
+            return;
+        }
+    } else if (road_step_on_piece(from) && !map.road_bridges.empty()) { // a bridge leaving the node it goes out by, in line
+        bool from_b = false;
+        const i32 bi = road_bridge_from(map, nhx, nhy, road_step_heading(from), &from_b);
+        if (bi >= 0) {
+            out.v[out.n++] = bridge_step(map, static_cast<std::size_t>(bi), from_b ? map.road_bridges[static_cast<std::size_t>(bi)].pieces - 1 : 0, from_b);
+            return;
+        }
+    }
     const i32 x = map.tile_x(tile) + kEdgeDx[edge], y = map.tile_y(tile) + kEdgeDy[edge];
     if (!map.has_tile(x, y)) return;
     const u16 road = map.tile(x, y).road;

@@ -1149,6 +1149,26 @@ WB_TEST(a_road_bridges_a_motorway_and_buses_climb_over_it) {
     WB_EXPECT(back.load_snapshot(snap.data(), snap.size(), content, &err));
     WB_EXPECT_EQ(back.hash(), w.hash());
     WB_EXPECT_EQ(back.map.road_bridges.size(), 1u);
+    // Ambient traffic's walker goes over it too: from the street south of it northwards, straight on.
+    {
+        RoadStep ws;
+        WB_EXPECT(present::road_step_start(w.map, 40, 8, kPieceNS, 0, ws));
+        u32 on = 0, after = 0;
+        for (int k = 0; k < 40; ++k) {
+            present::RoadStepList next;
+            present::road_next_steps(w.map, ws, next);
+            if (next.n == 0) break;
+            int pick = 0;
+            for (int q = 0; q < next.n; ++q)
+                if (next.v[q].exit == kEdgeN) pick = q;
+            ws = next.v[pick];
+            if (ws.bridge != 0) ++on;
+            else if (on > 0) ++after;
+        }
+        std::printf("  the walker: %u steps on the bridge, %u after it\n", on, after);
+        WB_EXPECT_EQ(on, 17u);
+        WB_EXPECT(after > 3);
+    }
     // The geometry draws it.
     present::RoadGeometry g;
     present::build_road_geometry(w.map, nullptr, 0, 0, 96, 48, g);

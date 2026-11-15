@@ -29,8 +29,33 @@ def _arr(p):
 
 class _Buf:
     def __init__(self):
-        self.V, self.F, self.UV, self.M, self.C = [], [], [], [], []
+        self.V, self.F, self.UV, self.M, self.C, self.A = [], [], [], [], [], []
         self.n = 0
+
+
+# Paint codes (docs/art/town-colour.md, section 3): vertex alpha says which surfaces are paint of which group, and the
+# master material picks the colour per instance. Alpha 1.0 (byte 255) is "not paint", the default everywhere.
+PAINT_GROUPS = ("door", "joinery", "render", "fascia", "shopfront", "canvas", "iron", "panel_a", "panel_b", "garage", "accent",
+                "trim", "tile", "wallpaint", "ironwork_ind")
+
+
+def paint_alpha(group, unit=0):
+    """The alpha of a paint surface: byte 255 - 2 (8 g + u), g 1..15, u 0..7."""
+    g = PAINT_GROUPS.index(group) + 1 if isinstance(group, str) else int(group)
+    u = int(unit) % 8
+    return (255 - 2 * (8 * g + u)) / 255.0
+
+
+class _Paint:
+    def __init__(self, geo, alpha):
+        self.geo, self.alpha = geo, alpha
+
+    def __enter__(self):
+        self.geo._paint.append(self.alpha)
+        return self
+
+    def __exit__(self, *a):
+        self.geo._paint.pop()
 
 
 class Geo:
@@ -41,6 +66,11 @@ class Geo:
         self.stack = [np.eye(4)]
         self.rng = random.Random(seed)
         self.anchors = {}
+        self._paint = [1.0]
+
+    def paint(self, group, unit=0):
+        """with g.paint("door", unit): every piece added inside is paint of that group (None: not paint)."""
+        return _Paint(self, 1.0 if group is None else paint_alpha(group, unit))
 
     # ---------------------------------------------------------------- transforms
     def push(self, m):
@@ -88,6 +118,7 @@ class Geo:
         if mat == "m_timber":      # timber tints were tuned against a paler swatch; the photographed tarred boards are dark already
             c = np.minimum(c * 1.5, 1.0)
         b.C.append(c)
+        b.A.append(np.full(len(v), self._paint[-1]))
         b.n += len(v)
 
     # ---------------------------------------------------------------- primitives
@@ -427,7 +458,8 @@ def _mesh_object(name, b):
     layer.data.foreach_set("uv", uv.ravel())
     col = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
     C = np.concatenate(b.C, 0).astype(np.float32)
-    rgba = np.concatenate([C, np.ones((len(C), 1), np.float32)], 1)
+    A = np.concatenate(b.A, 0).astype(np.float32) if b.A else np.ones(len(C), np.float32)
+    rgba = np.concatenate([C, A.reshape(-1, 1)], 1)
     col.data.foreach_set("color", rgba.ravel())
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)

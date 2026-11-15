@@ -165,6 +165,37 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	Y += 22.0f;
 	// The decades: what is on sale this year, one row each; then what is coming, and what is no longer sold.
 	const int32 Year = Model.Clock.Year;
+	if (Depot->Mode != 0)
+	{
+		// Night 3: what the road (water, air) vehicles here may carry, a chip each; the roster shows that kind's.
+		TArray<TPair<FString, FString>> Kinds2;
+		for (const FWbVmStock& St : Model.Stock)
+		{
+			if (St.Mode != Depot->Mode || St.Cargo.IsEmpty() || St.Cargo == TEXT("passengers") || St.Cargo == TEXT("mail") || !St.OnSale(Year)) { continue; }
+			if (!Kinds2.ContainsByPredicate([&](const TPair<FString, FString>& K2) { return K2.Key == St.Cargo; })) { Kinds2.Add(TPair<FString, FString>(St.Cargo, St.CargoName)); }
+		}
+		if (Kinds2.Num() > 0)
+		{
+			if (RosterCargo.IsEmpty() || !Kinds2.ContainsByPredicate([&](const TPair<FString, FString>& K2) { return K2.Key == RosterCargo; })) { RosterCargo = Kinds2[0].Key; }
+			float Cx = L;
+			for (int32 k = 0; k < Kinds2.Num(); ++k)
+			{
+				const FWbFont Fc = FWbFont::W(500, 11.0f);
+				const float Cw = 6.0f + 14.0f + 4.0f + D.TextW(Kinds2[k].Value, Fc) + 8.0f;
+				if (Cx + Cw > Rr) { Cx = L; Y += 24.0f; }
+				const FWbRect C(Cx, Y, Cw, 20.0f);
+				const uint32 Cid = MakeId(Win.Id, 600 + k);
+				bool bCHover = false;
+				const bool bCOn = Kinds2[k].Key == RosterCargo;
+				if (Click(Cid, C, &bCHover)) { RosterCargo = Kinds2[k].Key; }
+				D.Fill(C, bCOn ? P->Select : bCHover ? P->Hover : P->Raise, 10.0f);
+				Ico(IconOr(Kinds2[k].Key, TEXT("goods")), C.X + 6.0f, C.Y + 3.0f, 14.0f, bCOn ? P->AccentText : P->Text2);
+				RowText(D, C.X + 24.0f, C.Y, 20.0f, Kinds2[k].Value, Fc, bCOn ? P->AccentText : P->Text2);
+				Cx += Cw + 4.0f;
+			}
+			Y += 26.0f;
+		}
+	}
 	static const TCHAR* NeedsText[] = { TEXT(""), TEXT("needs wires"), TEXT("needs high-speed track"), TEXT("needs a guideway") };
 	auto Years = [](const FWbVmStock& St)
 	{
@@ -177,6 +208,9 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbVmStock& St = Model.Stock[i];
 		if (St.bTender || !St.OnSale(Year)) { continue; }      // a tender comes with the engine that needs one
 		if (St.Mode != Depot->Mode) { continue; }              // night 3: a depot sells its own mode's vehicles
+		// Night 3: of the vehicles that are one and the same but for what they carry (a steam wagon for coal, grain,
+		// steel ...), only the one for the kind chosen above; passengers and mail always show.
+		if (Depot->Mode != 0 && !St.Cargo.IsEmpty() && St.Cargo != TEXT("passengers") && St.Cargo != TEXT("mail") && !RosterCargo.IsEmpty() && St.Cargo != RosterCargo) { continue; }
 		const FWbRect R(X, Y, Wd, 40.0f);
 		bool bHover = false, bHeld = false;
 		Mark(TEXT("stock:") + St.Id, R);

@@ -7,6 +7,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 #include <atomic>
+#include <memory>
 
 class UTexture2D;
 struct FWbCamPose;
@@ -105,6 +106,8 @@ public:
 };
 
 /** An oriented box in Unreal space (centimetres) that stands for a thing under the pointer. */
+/** A building of the map as the interface's places use it (night 3: kept per tile chunk, with its ground height). */
+struct FWbUiBuilding { FVector2D Pos = FVector2D::ZeroVector; double HalfX = 0.0, HalfY = 0.0, Height = 0.0; int32 Kind = INDEX_NONE; FString Id; int32 People = 0; double Z = 0.0; };
 struct FWbUiPickBox { uint32 Thing = 0; FVector C = FVector::ZeroVector, Ax = FVector::ForwardVector, Ay = FVector::RightVector, Az = FVector::UpVector, Half = FVector::OneVector; };
 
 /** Something tall enough to hide a train from a live view's camera: an upright box, Unreal space. */
@@ -133,6 +136,8 @@ struct FWbUiWorldState
 	TArray<FWbUiPlace> Places;
 	TArray<FWbUiPickBox> StaticBoxes, TrainBoxes;
 	TArray<FWbUiOccluder> Occluders;
+	std::shared_ptr<void> PlaceChunks;
+	uint32 MiniTrackRev = 0xFFFFFFFFu; double MiniAt = -1000.0;   // night 3: when the mini-map picture was last drawn   // night 3: the places' per-chunk cache (WbUiGame.cpp, FWbUiPlaceChunks), made and freed there
 	TStrongObjectPtr<UTexture2D> MiniTexture;
 	FVector2f MapSizeM = FVector2f(512.0f, 512.0f);
 

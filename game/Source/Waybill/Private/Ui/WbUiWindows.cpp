@@ -143,7 +143,13 @@ void FWbUi::RegisterWindows()
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
 			Icon = TEXT("depot"); Sub = TEXT("buy a train");
-			if (const FWbVmDepot* Depot = U.Model.Depot(Win.Key)) { Title = Depot->Name; }
+			if (const FWbVmDepot* Depot = U.Model.Depot(Win.Key))
+			{
+				Title = Depot->Name;
+				static const TCHAR* const Subs[4] = { TEXT("buy a train"), TEXT("buy a bus or a lorry"), TEXT("buy a ship"), TEXT("buy an aircraft") };
+				static const TCHAR* const DepotIcons[4] = { TEXT("depot"), TEXT("road_depot"), TEXT("ship_depot"), TEXT("hangar") };
+				Sub = Subs[FMath::Min<int32>(Depot->Mode, 3)]; Icon = DepotIcons[FMath::Min<int32>(Depot->Mode, 3)];
+			}
 		};
 		Kinds.Add(TEXT("depot"), K);
 	}

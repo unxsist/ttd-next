@@ -7,6 +7,8 @@
                 2 the bow wave).
   M_WbContrail  a jet's condensation trail (FWbAir::BuildTrails). Lit translucent, soft across, puffed along.
   M_WbLamp      a small lamp (runway edge lights): unlit, per-instance colour (custom data 0..2) and strength (3).
+  M_WbPropDisc  a propeller's blur at power (FWbAir, parts of kind rotor_disc): lit translucent, a faint dark disc,
+                even, no shadow.
 
 No texture: the foam and the vapour are noise in the shader, as the weir's foam is (wb_ground.py). Nothing here
 touches a shared master.
@@ -109,8 +111,24 @@ def build_lamp():
     return g.finish()
 
 
+def build_prop_disc():
+    T = unreal.TranslucencyLightingMode
+    g = Graph(MAT, "M_WbPropDisc", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, two_sided=True,
+              translucency_lighting_mode=T.TLM_SURFACE_PER_PIXEL_LIGHTING, tangent_space_normal=False)
+    try:
+        g.mat.set_editor_property("used_with_instanced_static_meshes", True)
+    except Exception as e:
+        log(f"prop disc: {e}")
+    # a faint, even blur (the disc's size differs by aircraft, so no ring at a fixed radius); MaxOpacity per taste
+    a = g.scalar("MaxOpacity", 0.16)
+    g.out(g.vector("Colour", (0.035, 0.035, 0.034)), "", MP.MP_BASE_COLOR)
+    g.out(g.scalar("Roughness", 0.5), "", MP.MP_ROUGHNESS)
+    g.out(a, "", MP.MP_OPACITY)
+    return g.finish()
+
+
 if __name__ == "__main__":
-    for build in (build_wake, build_contrail, build_lamp):
+    for build in (build_wake, build_contrail, build_lamp, build_prop_disc):
         try:
             build()
         except Exception as e:

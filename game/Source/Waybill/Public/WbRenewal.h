@@ -75,5 +75,7 @@ private:
 	double StageSeconds = 8.0;
 	TArray<FCoreSite> CoreSites;     // rail (chunks)
 	double Clock = 0.0;              // game seconds now: what moves on a site (the crane) moves by it
+	double LaidAt = -1.0e9;          // perf-cpu: when the sites were last laid (a few times a second, not every frame)
+	int32 LaidSites = -1;            // perf-cpu: how many there were then (a new or finished site lays them again at once)
 	uint64 CoreSeen = 0;             // a digest of the sites and their stages, to log when they change
 };

@@ -160,6 +160,17 @@ road", "in the River ..." where it has a name) and the fix. New codes:
 | `NoClearance` over a road | "The road below needs 6 m of headroom; the bridge here gives {n1} m." |
 | `NoCover` under something built | "A tunnel under a road, track, a building or water needs 7 m of cover; here there are {n1} m." |
 
+### 4.6b Finding a way round
+
+`tool::route_track` (api.md 25.3b): the drawn line when it builds; else a way round buildings and
+across roads, water and lines where they can be crossed (square on the level, or on a straight bridge),
+within 40 % of the drag's length of the line, few bends, then straightened, then profiled as a drag. A
+pointer on something that cannot be built on gives a line to the nearest node beside it.
+
+**Sense before arithmetic.** A tunnel is for land that stands too high: never a cutting on level land
+to pass under a house, a road or a line. The order of answers to something in the way: cross on the
+level, go round, bridge over, and a tunnel only where the hill is there anyway (or the player asks).
+
 ### 4.7 Speed
 
 The ghost is recomputed while the mouse moves. On the 32 km region (small machine, one core): a

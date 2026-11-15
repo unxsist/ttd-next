@@ -2,6 +2,7 @@
 // the map's places (the town, the stations), the trains, the mini-map picture, and the model the windows
 // read. Everything shown here is the simulation's; what it cannot answer is left out or shown as a dash
 // (the prototype's sample state is only the showcase, UWbUiSubsystem::Mode 1).
+#include "WbProfile.h"
 #include "Ui/WbUiSubsystem.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
@@ -1883,7 +1884,7 @@ void UWbUiSubsystem::UpdateWorld()
 		// longer there: 5 s on a county, 20 s on a region; track and names (a station, a depot) still at once.
 		const double LandEvery = S->map->map.width() > 1024 ? 20.0 : S->map->map.width() > 300 ? 10.0 : 5.0;
 		const bool bNow = WS->BuiltFor == nullptr || S->map->track_revision != WS->BuiltTrackRev || S->map->meta_revision != WS->BuiltMetaRev || FPlatformTime::Seconds() - WS->BuiltAt > LandEvery;
-		if (bNow) { BuildPlaces(*S); }
+		if (bNow) { WB_SCOPE(UiBuildPlaces); BuildPlaces(*S); }
 	}
 	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace && Frame > 8)      // after the camera's own start-up, which sets its default view
 	{
@@ -1903,9 +1904,9 @@ void UWbUiSubsystem::UpdateWorld()
 			Cam->SetTarget(Pose);
 		}
 	}
-	ApplyClock(*S);
-	if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); }
-	UpdateThings();
+	{ WB_SCOPE(UiClock); ApplyClock(*S); }
+	{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); } }
+	{ WB_SCOPE(UiThings); UpdateThings(); }
 }
 
 void UWbUiSubsystem::SetMode(int32 NewMode)

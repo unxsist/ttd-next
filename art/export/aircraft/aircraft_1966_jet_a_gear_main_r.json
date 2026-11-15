@@ -40,7 +40,7 @@
   "coverage": 0.54,
   "area_m2": 8.83,
   "borrowed_faces": 0,
-  "seconds": 1.2,
+  "seconds": 52.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -68,9 +68,9 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.55,
-   "normal_strength": 0.1,
-   "roughness_spread": 0.8,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   }
  },

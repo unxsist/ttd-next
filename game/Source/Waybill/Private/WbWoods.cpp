@@ -1,0 +1,269 @@
+#include "WbWoods.h"
+#include "WbProfile.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
+#include "WbSky.h"
+#include "WbTerrain.h"
+#include "WbTune.h"
+#include "WbWeather.h"
+
+#include "Async/ParallelFor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/PlayerController.h"
+
+namespace
+{
+	float WoodRand(uint32 Seed, uint32 Salt)
+	{
+		uint32 H = Seed * 0x9E3779B9u + Salt * 0x85EBCA6Bu + 0x5A17E2B3u;
+		H ^= H >> 15; H *= 0x2C1B3C6Du; H ^= H >> 12; H *= 0x297A2D39u; H ^= H >> 15;
+		return float(H & 0xFFFFFF) / float(0x1000000);
+	}
+	enum : uint8 { FlagLeaf = 1, FlagEvergreen = 2 };
+}
+
+AWbWoods::AWbWoods()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Static);
+	SetRootComponent(Root);
+}
+
+bool AWbWoods::Build(AWbTerrain* InTerrain)
+{
+	Terrain = InTerrain;
+	const FWbMapData& M = Terrain->GetLand().GetMap();
+	if (M.ForestType.Num() != M.W * M.H) { return false; }
+	const int32 TilesPer = FMath::RoundToInt32(ChunkM / 8.0);
+	ChunksX = (M.W + TilesPer - 1) / TilesPer;
+	ChunksY = (M.H + TilesPer - 1) / TilesPer;
+	Chunks.SetNum(ChunksX * ChunksY);
+	int32 Forest = 0, Used = 0;
+	for (int32 CY = 0; CY < ChunksY; ++CY)
+	{
+		for (int32 CX = 0; CX < ChunksX; ++CX)
+		{
+			FChunk& C = Chunks[CY * ChunksX + CX];
+			C.Cell = FIntPoint(CX, CY);
+			C.MinZ = 1e9; C.MaxZ = -1e9;
+			for (int32 TY = CY * TilesPer; TY < FMath::Min(M.H, (CY + 1) * TilesPer); ++TY)
+			{
+				for (int32 TX = CX * TilesPer; TX < FMath::Min(M.W, (CX + 1) * TilesPer); ++TX) { C.Trees += M.ForestType[M.TileIndex(TX, TY)] != 0 ? 1 : 0; }
+			}
+			// perf-cpu: the height range from the corners and the middle (the land's height at every forest tile was 10 s of a
+			// 32 km region's load); enough to measure the camera's distance, with a margin.
+			if (C.Trees > 0)
+			{
+				for (int32 K = 0; K < 5; ++K)
+				{
+					const double X = FMath::Min((CX + (K == 4 ? 0.5 : (K & 1))) * ChunkM, M.W * 8.0 - 1.0), Y = FMath::Min((CY + (K == 4 ? 0.5 : (K >> 1))) * ChunkM, M.H * 8.0 - 1.0);
+					const double Z = Terrain->HeightAt(X, Y);
+					C.MinZ = FMath::Min(C.MinZ, Z - 15.0); C.MaxZ = FMath::Max(C.MaxZ, Z + 45.0);
+				}
+			}
+			Forest += C.Trees;
+			Used += C.Trees > 0 ? 1 : 0;
+		}
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: woods: %d forest tiles in %d of %d chunks of %.0f m; grown round the camera"), Forest, Used, Chunks.Num(), ChunkM);
+	return Forest > 0;
+}
+
+const AWbWoods::FKind* AWbWoods::KindFor(uint8 Type)
+{
+	if (const FKind* Found = Kinds.Find(Type)) { return Found; }
+	FKind& K = Kinds.Add(Type);
+	const FWbMapData& M = Terrain->GetLand().GetMap();
+	if (Type == 0 || int32(Type) - 1 >= M.ForestAsset.Num()) { return &K; }
+	FWbAssets& Assets = FWbAssets::Get();
+	const FWbAssetInfo* Info = Assets.Resolve(M.ForestAsset[Type - 1]);
+	if (!Info) { UE_LOG(LogWb, Warning, TEXT("LogWb: woods: no art for %s"), *M.ForestAsset[Type - 1].ToString()); return &K; }
+	if (UStaticMesh* Wood = Assets.LoadMesh(Info->Id)) { K.Pieces.Add({ Wood, FVector::ZeroVector, false, Info->bEvergreen }); }
+	for (const FWbAssetPart& Part : Info->Parts)
+	{
+		const bool bLeaf = Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom");
+		if (!bLeaf) { continue; }
+		if (UStaticMesh* Mesh = Assets.LoadMesh(Part.Mesh)) { K.Pieces.Add({ Mesh, FWbAssets::AssetToUE(Part.At), true, Info->bEvergreen }); }
+	}
+	return &K;
+}
+
+void AWbWoods::Grow(const FChunk& Chunk, float Share, FGrown& Out) const
+{
+	// Pure: reads the map, the land and the kinds already made (the game thread makes the kinds first).
+	const FWbMapData& M = Terrain->GetLand().GetMap();
+	const FWbTune& T = FWbTune::Get();
+	const float PerTile = T.F(TEXT("woods.trees_per_tile"), 1.4f);
+	const int32 TilesPer = FMath::RoundToInt32(ChunkM / 8.0);
+	for (int32 TY = Chunk.Cell.Y * TilesPer; TY < FMath::Min(M.H, (Chunk.Cell.Y + 1) * TilesPer); ++TY)
+	{
+		for (int32 TX = Chunk.Cell.X * TilesPer; TX < FMath::Min(M.W, (Chunk.Cell.X + 1) * TilesPer); ++TX)
+		{
+			const int32 I = M.TileIndex(TX, TY);
+			const uint8 Type = M.ForestType[I];
+			if (Type == 0) { continue; }
+			const FKind* K = Kinds.Find(Type);
+			if (!K || K->Pieces.Num() == 0) { continue; }
+			// Never on or beside anything built: a building, an industry, a station's part, a road, the railway (a tile that is
+			// any of those, or touches one, grows no tree).
+			bool bClear = true;
+			for (int32 DY = -1; DY <= 1 && bClear; ++DY)
+			{
+				for (int32 DX = -1; DX <= 1 && bClear; ++DX)
+				{
+					if (!M.HasTile(TX + DX, TY + DY)) { continue; }
+					const int32 N = M.TileIndex(TX + DX, TY + DY);
+					const uint8 G = M.Ground[N];
+					const bool bRoad = G == uint8(EWbGround::RoadCobble) || G == uint8(EWbGround::LaneDirt) || G == uint8(EWbGround::Paving) || G == uint8(EWbGround::Gravel);
+					if (M.Flat[N] != 0 || bRoad || (M.Building.Num() == M.W * M.H && M.Building[N] != 0) || (M.Station.Num() == M.W * M.H && M.Station[N] != 0)) { bClear = false; }
+				}
+			}
+			if (!bClear) { continue; }
+			const uint32 Seed = uint32(TX) * 73856093u ^ uint32(TY) * 19349663u ^ 0x2F1u;
+			const float Want = PerTile * float(M.ForestDensity[I]) / 255.0f;
+			const int32 Count = FMath::FloorToInt32(Want) + (WoodRand(Seed, 1) < FMath::Frac(Want) ? 1 : 0);
+			for (int32 N = 0; N < Count; ++N)
+			{
+				if (WoodRand(Seed, 70 + N) > Share) { continue; }   // towards the edge of the range the wood thins into the canopy
+				const double X = TX * 8.0 + 0.6 + 6.8 * WoodRand(Seed, 10 + N), Y = TY * 8.0 + 0.6 + 6.8 * WoodRand(Seed, 20 + N);
+				const double Z = Terrain->HeightAt(X, Y) - 0.05;
+				const float Scale = 0.82f + 0.42f * WoodRand(Seed, 30 + N);
+				const FTransform Tree(FRotator(0.0, WoodRand(Seed, 40 + N) * 360.0, 0.0), Wb::ToUE(X, Y, Z), FVector(Scale));
+				float Data[WbWeather::NumFloats];
+				WbWeather::Fill(Data, WoodRand(Seed, 50 + N), 0.93f + 0.14f * WoodRand(Seed, 60 + N), FWbWeatherInstance());
+				for (const FPiece& P : K->Pieces)
+				{
+					Out.Xf.FindOrAdd(P.Mesh).Add(FTransform(P.Offset) * Tree);
+					const int32 Floats = P.bLeaf ? 3 : WbWeather::NumFloats;
+					TArray<float>& D = Out.Data.FindOrAdd(P.Mesh);
+					D.Append(Data, Floats);
+					if (P.bLeaf) { D[D.Num() - 1] = 0.0f; }   // the third float of a crown, as the objects set it
+					Out.Flags.FindOrAdd(P.Mesh) = uint8((P.bLeaf ? FlagLeaf : 0) | (P.bEvergreen ? FlagEvergreen : 0));
+				}
+			}
+		}
+	}
+}
+
+void AWbWoods::Plant(FChunk& Chunk, FGrown& Grown)
+{
+	for (TPair<UStaticMesh*, TArray<FTransform>>& Pair : Grown.Xf)
+	{
+		const uint8 Flags = Grown.Flags.FindRef(Pair.Key);
+		const int32 Floats = (Flags & FlagLeaf) ? 3 : WbWeather::NumFloats;
+		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
+		C->SetMobility(EComponentMobility::Static);
+		C->SetStaticMesh(Pair.Key);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCastShadow(true);
+		C->SetNumCustomDataFloats(Floats);
+		C->SetupAttachment(GetRootComponent());
+		C->RegisterComponent();
+		C->AddInstances(Pair.Value, false, true);
+		const TArray<float>& D = Grown.Data.FindRef(Pair.Key);
+		for (int32 I = 0; I < Pair.Value.Num() && (I + 1) * Floats <= D.Num(); ++I)
+		{
+			C->SetCustomData(I, MakeArrayView(&D[I * Floats], Floats), I + 1 == Pair.Value.Num());
+		}
+		if ((Flags & FlagLeaf) && !(Flags & FlagEvergreen))
+		{
+			C->ComponentTags.Add(TEXT("leaf"));
+			C->SetVisibility(bLeavesShown);
+		}
+		Chunk.Components.Add(C);
+		AllComponents.Add(C);
+		Instances += Pair.Value.Num();
+	}
+	Chunk.bGrown = true;
+	++Live;
+}
+
+void AWbWoods::Release(FChunk& Chunk)
+{
+	for (UInstancedStaticMeshComponent* C : Chunk.Components)
+	{
+		if (!C) { continue; }
+		Instances -= C->GetInstanceCount();
+		AllComponents.Remove(C);
+		C->DestroyComponent();
+	}
+	Chunk.Components.Reset();
+	Chunk.bGrown = false;
+	--Live;
+}
+
+void AWbWoods::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	WB_SCOPE(Woods);
+	if (!Terrain || Chunks.Num() == 0) { return; }
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->PlayerCameraManager) { return; }
+	const FVector Cam = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
+	const FWbTune& T = FWbTune::Get();
+	const double Range = T.F(TEXT("woods.range_m"), 2500.0f);
+	// Bare crowns in winter, as the objects' trees.
+	if (const AWbSky* Sky = AWbSky::Get(this))
+	{
+		const bool bLeaves = Sky->GetState().Leaf > 0.004f;
+		if (bLeaves != bLeavesShown)
+		{
+			bLeavesShown = bLeaves;
+			for (UInstancedStaticMeshComponent* C : AllComponents) { if (C && C->ComponentHasTag(TEXT("leaf"))) { C->SetVisibility(bLeaves); } }
+		}
+	}
+	// The chunks are looked at again when the camera has moved 16 m (65,536 of them on a 32 km map), or while some wait.
+	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending) { return; }
+	LastCam = Cam;
+	TArray<TPair<double, int32>> Want;
+	for (int32 I = 0; I < Chunks.Num(); ++I)
+	{
+		FChunk& C = Chunks[I];
+		if (C.Trees == 0) { continue; }
+		const double X0 = C.Cell.X * ChunkM, Y0 = C.Cell.Y * ChunkM;
+		const double DX = FMath::Max3(X0 - Cam.X, Cam.X - (X0 + ChunkM), 0.0), DY = FMath::Max3(Y0 - Cam.Y, Cam.Y - (Y0 + ChunkM), 0.0);
+		const double DZ = FMath::Max3(C.MinZ - Cam.Z, Cam.Z - C.MaxZ, 0.0);
+		const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);
+		// The outer quarter of the range thins out (a share of the trees), so the wood fades into the canopy the ground
+		// draws beyond it instead of stopping at a line; a chunk that comes nearer is grown again fuller.
+		const float Share = 1.0f - 0.85f * float(FMath::SmoothStep(Range * 0.7, Range * 1.05, D));
+		if (C.bGrown && (D > Range * 1.3 || FMath::Abs(Share - C.Share) > 0.25f)) { Release(C); }   // fuller as it nears, thinner as it goes
+		if (!C.bGrown && D < Range * 1.05) { C.Share = Share; Want.Emplace(D, I); }
+	}
+	int32 Planted = 0;
+	if (Want.Num() > 0)
+	{
+		Want.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; });
+		// The first view all at once (no recording opens on bare woods), then a few chunks a frame, the nearest first.
+		const int32 PerFrame = Live == 0 ? Want.Num() : FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("woods.chunks_per_frame"), 4.0f)));
+		const int32 Count = FMath::Min(PerFrame, Want.Num());
+		for (int32 K = 0; K < Count; ++K)
+		{
+			// The kinds (meshes) are loaded here, on the game thread, before the growing on the workers.
+			const FChunk& C = Chunks[Want[K].Value];
+			const FWbMapData& M = Terrain->GetLand().GetMap();
+			const int32 TilesPer = FMath::RoundToInt32(ChunkM / 8.0);
+			for (int32 TY = C.Cell.Y * TilesPer; TY < FMath::Min(M.H, (C.Cell.Y + 1) * TilesPer); ++TY)
+			{
+				for (int32 TX = C.Cell.X * TilesPer; TX < FMath::Min(M.W, (C.Cell.X + 1) * TilesPer); ++TX) { if (const uint8 Ty = M.ForestType[M.TileIndex(TX, TY)]) { KindFor(Ty); } }
+			}
+		}
+		TArray<FGrown> Grown;
+		Grown.SetNum(Count);
+		ParallelFor(Count, [&](int32 K) { Grow(Chunks[Want[K].Value], Chunks[Want[K].Value].Share, Grown[K]); });
+		for (int32 K = 0; K < Count; ++K) { Plant(Chunks[Want[K].Value], Grown[K]); }
+		Planted = Count;
+	}
+	bPending = Want.Num() > Planted;
+	LogClock += DeltaTime;
+	if (LogClock > 10.0)
+	{
+		LogClock = 0.0;
+		UE_LOG(LogWb, Display, TEXT("LogWb: woods: %d chunks grown, %d trees' pieces, %d chunks wanted"), Live, Instances, Want.Num());
+	}
+}

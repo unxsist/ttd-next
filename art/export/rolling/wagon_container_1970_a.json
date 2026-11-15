@@ -103,10 +103,11 @@
    1.05
   ]
  },
- "tris": 33280,
+ "tris": 34380,
  "materials": [
   "nosnow_black",
   "m_paint_warn_yellow",
+  "m_paint_po_letter",
   "m_paint_container_blue",
   "nosnow_steel",
   "nosnow_black_rubber",
@@ -114,11 +115,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2556168,
+ "bytes": 2704972,
  "problems": [],
- "notes": "1970s bogie freight wagon of the corporate railway. Both bogies are one mesh (wagon_1970_bogie, with wagon_1970_wheelset), shared by the three 1970 wagons: each entry lists its wheelsets. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "notes": "1970s bogie freight wagon of the corporate railway. Both bogies are one mesh (wagon_1970_bogie, with wagon_1970_wheelset), shared by the three 1970 wagons: each entry lists its wheelsets. left = -X, right = +X. Body variants: wagon_container_1970_a_v2, wagon_container_1970_a_v3, wagon_container_1970_a_v4 (other owners' containers; same dimensions and parts): pick one per wagon. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
- "tris_all_parts_drawn": 101264,
+ "tris_all_parts_drawn": 102364,
  "material_params": {
   "nosnow_black": {
    "base_color_linear": [
@@ -136,6 +137,15 @@
     0.013
    ],
    "roughness": 0.44,
+   "metallic": 0.0
+  },
+  "m_paint_po_letter": {
+   "base_color_linear": [
+    0.807,
+    0.7605,
+    0.6308
+   ],
+   "roughness": 0.45,
    "metallic": 0.0
   },
   "m_paint_container_blue": {
@@ -242,6 +252,12 @@
   "wagon_1970_bogie",
   "wagon_1970_wheelset"
  ],
+ "body_variants": [
+  "wagon_container_1970_a",
+  "wagon_container_1970_a_v2",
+  "wagon_container_1970_a_v3",
+  "wagon_container_1970_a_v4"
+ ],
  "age": 0.7,
  "surfaces": {
   "nosnow_black": {
@@ -257,6 +273,18 @@
    "uv": "TEXCOORD_0 in metres"
   },
   "m_paint_warn_yellow": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_po_letter": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
@@ -298,11 +326,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 39.1,
-  "coverage": 0.65,
-  "area_m2": 445.8,
-  "borrowed_faces": 1688,
-  "seconds": 10.6,
+  "px_per_m": 38.7,
+  "coverage": 0.649,
+  "area_m2": 454.93,
+  "borrowed_faces": 2604,
+  "seconds": 5.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -315,10 +343,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.485,
-   0.096,
-   0.122,
-   0.438
+   0.499,
+   0.089,
+   0.125,
+   0.444
   ]
  }
 }

@@ -70,7 +70,7 @@ struct Gen {
     std::vector<i32> coast; // per row: the first sea tile's x (N: no sea)
     std::vector<u8> cliff;  // per row: 1 where the coast is a cliff
     std::vector<u8> seam;   // per tile: 1 sea
-    std::vector<u16> shore_d; // per tile: tiles to the nearest tile of the other kind (land to sea, sea to land), at most 4000
+    std::vector<u8> shore_d; // per tile: tiles to the nearest tile of the other kind (land to sea, sea to land), at most 255
     i64 coast_off(i32 x, i32 y) const; // how far the shore stands out to sea (+) or cuts in (-) from the row's line
     bool sea_at(i32 x, i32 y) const { return in_map(x, y) && seam[ti(x, y)] != 0; }
     bool cliff_at(i32 x, i32 y) const { return cliff[static_cast<std::size_t>(clamp_of(y, 0, N - 1))] != 0 || coast_off(x, y) > sc(45); }
@@ -123,6 +123,7 @@ struct Gen {
     void plan_motorways();
     std::vector<std::vector<std::pair<i32, i32>>> motorway_lines; // tiles: the motorways' routes, simplified
     std::vector<i32> motorway_years; // the year each link opens
+    std::vector<std::pair<int, int>> motorway_ends; // the places each link joins
     std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const;
     std::vector<std::pair<i32, i32>> way_search(i32 ax, i32 ay, i32 bx, i32 by, int cls) const;
     void prepare_ways();

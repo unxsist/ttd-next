@@ -102,7 +102,7 @@ void Gen::prepare_ways() {
                     water += (mk & kMarkWater) != 0 ? 1 : 0;
                     sea += (mk & kMarkSea) != 0 ? 1 : 0;
                     road += w->map.tile(x, y).road != 0 ? 1 : 0;
-                    hsum += hd[ci(x, y)];
+                    hsum += w->map.corner(x, y);
                 }
             cell_h[c] = static_cast<i16>(hsum / (C * C));
             if (sea > 0) {
@@ -344,6 +344,7 @@ int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int
 void Gen::plan_motorways() {
     motorway_lines.clear();
     motorway_years.clear();
+    motorway_ends.clear();
     std::vector<int> cities, towns;
     for (std::size_t k = 0; k < places.size(); ++k) {
         if (places[k].rank == 0) cities.push_back(static_cast<int>(k));
@@ -466,9 +467,11 @@ void Gen::plan_motorways() {
         cells.back() = {bx, by};
         motorway_lines.push_back(simplify(cells, 16));
         motorway_years.push_back(link_year[li]);
+        motorway_ends.push_back(links[li]);
     }
-    // Laid now as marked arterials (the road model's class 5 to come), before any other road.
+    // Laid now, before any other road.
     i64 tiles = 0;
+    int diamonds_made = 0;
     for (std::size_t k = 0; k < motorway_lines.size(); ++k) {
         if (motorway_years[k] > year) continue; // a plan for later (roads-core lays it in its year)
         const auto& line = motorway_lines[k];
@@ -479,9 +482,76 @@ void Gen::plan_motorways() {
             const std::size_t c = static_cast<std::size_t>(t.second / 4) * static_cast<std::size_t>(N / 4) + static_cast<std::size_t>(t.first / 4);
             if (c < cell_cost.size() && cell_cost[c] > 0) cell_cost[c] = static_cast<i16>(min_of<i32>(cell_cost[c] * 8, 30000));
         }
+        // Each end joins its town by an arterial, end-on and in line with the motorway's last leg, then into the middle.
+        if (laid.empty() || line.size() < 2) continue;
+        for (int end = 0; end < 2; ++end) {
+            const auto e0 = end == 0 ? line.front() : line.back();
+            const auto e1 = end == 0 ? line[1] : line[line.size() - 2];
+            const Place& pl = places[static_cast<std::size_t>(end == 0 ? motorway_ends[k].first : motorway_ends[k].second)];
+            const i32 sx = e0.first > e1.first ? 1 : (e0.first < e1.first ? -1 : 0), sy = e0.second > e1.second ? 1 : (e0.second < e1.second ? -1 : 0);
+            std::vector<std::pair<i32, i32>> art{e0, {e0.first + sx * 6, e0.second + sy * 6}, {pl.x, pl.y}};
+            std::vector<std::pair<i32, i32>> laid2;
+            lay_polyline(art, kRoadArterial, kSurfaceMarked, &laid2);
+        }
+        // Junctions on the way: on each straight axis stretch of 45 tiles or more within reach of a town, a link
+        // road straight across the middle of it (a bridge over the motorway), joined to the town, and a diamond.
+        std::size_t run0 = 0;
+        for (std::size_t q = 1; q <= laid.size(); ++q) {
+            const bool same = q < laid.size() && ((laid[q].first == laid[q - 1].first && laid[q].first == laid[run0].first) ||
+                                                  (laid[q].second == laid[q - 1].second && laid[q].second == laid[run0].second));
+            if (same) continue;
+            const std::size_t len = q - run0;
+            if (len >= 45) {
+                const auto mid = laid[run0 + len / 2];
+                const bool ns = laid[run0].first == laid[q - 1].first; // the stretch runs north-south
+                // The town nearest the stretch's middle, within about 2.5 km.
+                int best = -1;
+                i64 bd = 0;
+                for (std::size_t pi = 0; pi < places.size(); ++pi) {
+                    if (places[pi].rank > 1) continue;
+                    const i64 d = isqrt64(static_cast<i64>(places[pi].x - mid.first) * (places[pi].x - mid.first) + static_cast<i64>(places[pi].y - mid.second) * (places[pi].y - mid.second));
+                    if (d < 320 && (best < 0 || d < bd)) {
+                        best = static_cast<int>(pi);
+                        bd = d;
+                    }
+                }
+                if (best >= 0) {
+                    const Place& pl = places[static_cast<std::size_t>(best)];
+                    const i32 side = ns ? (pl.x < mid.first ? -1 : 1) : (pl.y < mid.second ? -1 : 1);
+                    // Straight across: 18 tiles each side of the centre line.
+                    std::vector<std::pair<i32, i32>> link = ns ? std::vector<std::pair<i32, i32>>{{mid.first - 18, mid.second}, {mid.first + 18, mid.second}}
+                                                                 : std::vector<std::pair<i32, i32>>{{mid.first, mid.second - 18}, {mid.first, mid.second + 18}};
+                    std::vector<std::pair<i32, i32>> laid3;
+                    if (lay_polyline(link, kRoadMain, year >= 1950 ? kSurfaceMarked : kSurfaceTarmac, &laid3) > 0) {
+                        const std::pair<i32, i32> near_end = ns ? std::pair<i32, i32>{mid.first + side * 18, mid.second} : std::pair<i32, i32>{mid.first, mid.second + side * 18};
+                        std::vector<std::pair<i32, i32>> to_town{near_end, {pl.x, pl.y}};
+                        lay_polyline(to_town, kRoadMain, kSurfaceTarmac, &laid3);
+                        const i32 hx = ns ? 2 * mid.first + 1 : 2 * mid.first, hy = ns ? 2 * mid.second : 2 * mid.second + 1;
+                        for (const int heading : {ns ? 0 : 2, ns ? 4 : 6}) {
+                            Command c = cmd::build_interchange(hx, hy, heading);
+                            if (w->plan(c).ok() && w->execute(c).ok()) {
+                                ++diamonds_made;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            run0 = q;
+        }
+    }
+    // The links of later years: roads-core's plans (api.md 24.6). The road authority keeps their land now (no
+    // houses there) and lays each in its year in a running game.
+    int planned = 0;
+    for (std::size_t k = 0; k < motorway_lines.size(); ++k) {
+        if (motorway_years[k] <= year || motorway_lines[k].size() < 2) continue;
+        std::vector<std::pair<i32, i32>> mm;
+        for (const auto& t : motorway_lines[k]) mm.emplace_back(t.first * kTileMm, t.second * kTileMm + kHalfTileMm);
+        if (w->execute(cmd::plan_motorway(motorway_years[k], -1, mm)).ok()) ++planned;
     }
     int open_now = 0;
     for (const i32 y : motorway_years) open_now += y <= year ? 1 : 0;
+    note("motorway plans for later years: " + std::to_string(planned) + ", interchanges " + std::to_string(diamonds_made));
     note("motorways: " + std::to_string(motorway_lines.size()) + " links planned, " + std::to_string(open_now) + " open by the start year, " + std::to_string(tiles) + " tiles");
 }
 
@@ -556,6 +626,46 @@ void Gen::road_network() {
             if (stop()) return;
         }
     }
+    // Interchanges: where a main road (or bigger) crosses a motorway's straight axis stretch, a diamond
+    // (roads-core's build_interchange checks the 20 tiles of straight either side and the road on the ground).
+    int diamonds = 0;
+    {
+        const Map& cm = w->map;
+        std::vector<std::pair<i32, i32>> done;
+        for (i32 y = 4; y < N - 4; ++y)
+            for (i32 x = 4; x < N - 4; ++x) {
+                const Tile& t = cm.tile(x, y);
+                if (road_class(t.road) != kRoadMotorway) continue;
+                const u8 arms = road_edges(t.road);
+                if (arms != 5 && arms != 10) continue;
+                const bool ns = arms == 5;
+                // The crossing road in this row (a north-south motorway) or column: ordinary road tiles in line on both sides.
+                const auto crossing_at = [&](i32 off) {
+                    const i32 ax = ns ? x - off : x, ay = ns ? y : y - off, bx = ns ? x + off : x, by = ns ? y : y + off;
+                    if (!in_map(ax, ay) || !in_map(bx, by)) return false;
+                    const Tile& a = cm.tile(ax, ay);
+                    const Tile& b = cm.tile(bx, by);
+                    const u8 want = ns ? 10 : 5;
+                    return joinable_road(a) && joinable_road(b) && road_class(a.road) >= kRoadMain && road_class(b.road) >= kRoadMain &&
+                           (road_edges(a.road) & want) == want && (road_edges(b.road) & want) == want;
+                };
+                if (!crossing_at(4) && !crossing_at(6)) continue;
+                bool near_done = false;
+                for (const auto& d : done) near_done = near_done || max_of(abs_of(d.first - x), abs_of(d.second - y)) < 60;
+                if (near_done) continue;
+                // The node where the crossing road's row (column) begins on the centre line; try both headings.
+                const i32 hx = ns ? 2 * x + 1 : 2 * x, hy = ns ? 2 * y : 2 * y + 1;
+                for (const int heading : {ns ? 0 : 2, ns ? 4 : 6}) {
+                    Command c = cmd::build_interchange(hx, hy, heading);
+                    if (w->plan(c).ok() && w->execute(c).ok()) {
+                        ++diamonds;
+                        done.emplace_back(x, y);
+                        break;
+                    }
+                }
+            }
+    }
+    if (diamonds > 0) note("motorway interchanges " + std::to_string(diamonds));
     // Roads in a new region belong to nobody (they are the county's, as a town's are).
     for (u32 t = 0; t < w->map.tile_count(); ++t) {
         const Tile& tc = static_cast<const Map&>(w->map).tile_at(t);

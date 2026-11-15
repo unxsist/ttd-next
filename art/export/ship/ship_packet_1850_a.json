@@ -106,7 +106,7 @@
    11.9566
   ]
  },
- "tris": 107748,
+ "tris": 118300,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
@@ -129,7 +129,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 6526816,
+ "bytes": 7431880,
  "problems": [],
  "notes": "Iron paddle-steamer packet of about 1865, 48 m hull (52 m with the bowsprit), 11.6 m over the paddle boxes. The two paddle wheels share the part ship_packet_1850_a_paddle (rotor, axis X, radius 2.55; turn both the same way by distance / radius; their bottoms dip 0.7 m into the water: spray at paddle_spray_*). Smoke from funnel_main (coal smoke, heavy). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "hull_length": 48.0,
@@ -337,11 +337,11 @@
   },
   "nosnow_hull_under": {
    "base_color_linear": [
-    0.107,
-    0.0176,
-    0.011
+    0.2159,
+    0.0232,
+    0.0144
    ],
-   "roughness": 0.72,
+   "roughness": 0.7,
    "metallic": 0.0
   },
   "m_hull_boot": {
@@ -495,10 +495,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 25.3,
-  "coverage": 0.33,
-  "area_m2": 2169.53,
-  "borrowed_faces": 360,
-  "seconds": 56.0,
+  "coverage": 0.331,
+  "area_m2": 2171.21,
+  "borrowed_faces": 11256,
+  "seconds": 391.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -511,10 +511,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.2,
-   0.065,
-   0.206,
-   0.38
+   0.199,
+   0.064,
+   0.202,
+   0.384
   ]
  }
 }

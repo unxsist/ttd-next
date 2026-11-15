@@ -40,7 +40,7 @@ Z0 = S.FLOOR_Z - 0.03                                 # bottom edge of the body 
 WHEEL_ID = "wagon_wheelset_a"
 GR, NB, ST, WD, K = "m_wood_grey", "nosnow_black", "nosnow_steel", "m_wood", "m_paint_black"
 IR = "m_iron"                                         # body ironwork: it rusts (the underframe stays nosnow_black: dusty and oily)
-AGE = {"wagon_coal_a": 0.65, "wagon_van_a": 0.65, "wagon_brake_a": 0.7}      # coal: 0.8 streaked the owners' lettering away (quality pass)      # suggested weathering ages: nobody cleans a wagon
+AGE = {"wagon_mineral_1930_a": 0.75, "wagon_coal_a": 0.65, "wagon_van_a": 0.65, "wagon_brake_a": 0.7}      # coal: 0.8 streaked the owners' lettering away (quality pass)      # suggested weathering ages: nobody cleans a wagon
 MARKED = {}
 
 
@@ -239,6 +239,54 @@ def body_coal(seed=2, owner="wagon_coal_a"):
     return o, {"load": (0, 0, z1 + 0.2)}, [load]
 
 
+def body_mineral(seed=8):
+    """The steel mineral wagon of 1925-1985: a riveted (later welded) steel box, a side door each side with its strap
+    hinges and a top flap above it, an end door hinged at the top, grey, rust where the paint has gone. The most common
+    wagon of the middle decades; its coal is a cargo part like the five-plank wagon's."""
+    o = []
+    h = 1.02
+    z1 = Z0 + h
+    t = 0.008
+    GRY = "m_paint_goods_grey"
+    door = (-0.72, 0.72)
+    # the sides: plates either side of the door, the door itself standing 6 mm proud, the top flap over it
+    for (a0, a1, nm) in ((YA, door[0] - 0.01, "side_plate"), (door[1] + 0.01, YB, "side_plate")):
+        sp = rs.plate(rs.rect(a0, Z0, a1, z1), t, GRY, "+X", X_BODY, name=nm, part="sides", chamfer=0.002, grid=0.26)
+        fit.wave_plate(sp, 0, 0.004, seed=seed + int(a0 * 10))      # the plates bulge where the loads have hit them
+        o += rs.both(sp)
+    dr = rs.plate(rs.rect(door[0], Z0 + 0.02, door[1], z1 - 0.30), 0.012, GRY, "+X", X_BODY + 0.010, name="side_door", part="doors", chamfer=0.003, grid=0.26)
+    fit.dent(dr, (X_BODY + 0.01, 0.25, Z0 + 0.45), 0.22, -0.018, (1, 0, 0))
+    o += rs.both(dr)
+    o += rs.both(rs.plate(rs.rect(door[0], z1 - 0.28, door[1], z1), 0.012, GRY, "+X", X_BODY + 0.010, name="top_flap", part="doors", chamfer=0.003, grid=0.26))
+    iron = []
+    for zz in (Z0 + 0.20, z1 - 0.48):      # the door's strap hinges, from the hinge side (the bottom) up
+        iron += strap("+X", X_BODY + 0.022, door[0] + 0.04, zz - 0.035, door[1] - 0.04, zz + 0.035, slot=IR, proud=0.010, name="door_strap", bolts=6)
+    iron.append(rs.box(X_BODY + 0.02, X_BODY + 0.07, -0.08, 0.08, z1 - 0.40, z1 - 0.32, IR, 0.006, "door_catch", "ironwork", frame="+X"))
+    for yy in (YA + 0.05, door[0] - 0.06, door[1] + 0.06, YB - 0.05):      # vertical stanchions (angle iron) and rivet rows
+        iron += strap("+X", X_BODY, yy - 0.04, Z0 - 0.02, yy + 0.04, z1 + 0.01, slot=GRY, proud=0.045, name="stanchion", bolts=0)
+        iron.append(fit.rivets(fit.row((X_BODY + 0.046, yy, Z0 + 0.06), (X_BODY + 0.046, yy, z1 - 0.04), 0.085), (1, 0, 0), 0.008, GRY, "stanchion_rivets", "ironwork"))
+    iron += strap("+X", X_BODY, YA, z1 - 0.03, YB, z1 + 0.012, slot=GRY, proud=0.03, name="top_rail", bolts=0)
+    iron.append(fit.rivets(fit.row((X_BODY + 0.009, YA + 0.15, Z0 + 0.04), (X_BODY + 0.009, YB - 0.15, Z0 + 0.04), 0.09), (1, 0, 0), 0.0075, GRY, "bottom_rivets", "ironwork"))
+    for q in iron:
+        o += rs.both(q)
+    # the ends: plates, one with a top-hinged end door
+    for sy, fr in ((-1, "-Y"), (1, "+Y")):
+        o.append(rs.plate(rs.rect(-X_BODY, Z0, X_BODY, z1), t, GRY, fr, sy * BODY / 2, name="end_plate", part="ends", chamfer=0.002, grid=0.26))
+        for x in (-0.55, 0.55):
+            o += strap(fr, sy * BODY / 2, x - 0.04, Z0 - 0.25, x + 0.04, z1 + 0.01, slot=GRY, proud=0.045, name="end_stanchion", bolts=0)
+        if sy > 0:
+            o.append(rs.plate(rs.rect(-0.80, Z0 + 0.10, 0.80, z1 - 0.06), 0.012, GRY, fr, sy * (BODY / 2 + 0.010), name="end_door", part="ends", chamfer=0.003, grid=0.0))
+            o.append(rs.tube([(-0.85, sy * (BODY / 2 + 0.03), z1 - 0.03), (0.85, sy * (BODY / 2 + 0.03), z1 - 0.03)], 0.022, IR, 8, name="end_door_hinge", part="ends"))
+    load = fit.coal_load(-X_BODY + 0.02, X_BODY - 0.02, YA + 0.02, YB - 0.02, z1 - 0.20, 0.38, seed, "coal", edge_drop=0.10)
+    # the story: rust where the paint has flaked, worst round the door and along the bottom; coal dust over the top
+    for q in o:
+        if q.get("part") in ("sides", "doors"):
+            story.mark(q, lambda P, N: np.clip(0.2 + 0.9 * story.sample("grunge_blotch", P[:, 1] / 1.4, P[:, 2] / 1.4) * (1.2 - (P[:, 2] - Z0) / h), 0, 1), (0.55, 0.36, 0.24))
+            story.mark(q, story.wash(z1, Z0 + 0.3, "soot", 1.3, seed=seed + 1, strength=0.6), (0.30, 0.30, 0.31))
+    o += rs.both(chalk(X_BODY + 0.028, -2.0, Z0 + 0.40, seed + 7, size=0.2))
+    return o, {"load": (0, 0, z1 + 0.2)}, [load]
+
+
 def _roof(o, z_cant, rise=0.36, a=1.25, ribs=(-1.6, 0.0, 1.6), over=0.07):
     def outline(proud=0.0, band=None):
         top = [((a + proud) * math.cos(math.radians(t)), z_cant + (rise + proud) * math.sin(math.radians(t))) for t in np.linspace(0, 180, 31)]
@@ -397,7 +445,8 @@ def body_brake(seed=6):
     return o, {"chimney_a": (xs, ys, zr + 0.47), "light_rear_left": (-(X_BODY + 0.085), YB - 0.05, Z0 + 1.40), "light_rear_right": (X_BODY + 0.085, YB - 0.05, Z0 + 1.40), "verandah": (0, yv + 0.7, S.FLOOR_Z)}
 
 
-BODIES = {"wagon_coal_a": body_coal, "wagon_coal_a_v2": body_coal, "wagon_coal_a_v3": body_coal, "wagon_coal_a_v4": body_coal, "wagon_van_a": body_van, "wagon_brake_a": body_brake}
+BODIES = {"wagon_coal_a": body_coal, "wagon_coal_a_v2": body_coal, "wagon_coal_a_v3": body_coal, "wagon_coal_a_v4": body_coal, "wagon_van_a": body_van, "wagon_brake_a": body_brake,
+          "wagon_mineral_1930_a": body_mineral}
 COAL_VARIANTS = ["wagon_coal_a", "wagon_coal_a_v2", "wagon_coal_a_v3", "wagon_coal_a_v4"]
 for _v in COAL_VARIANTS[1:]:
     AGE[_v] = AGE["wagon_coal_a"] + {"wagon_coal_a_v2": -0.1, "wagon_coal_a_v3": 0.05, "wagon_coal_a_v4": -0.05}[_v]
@@ -408,6 +457,8 @@ NOTES = {
     "wagon_coal_a_v2": "Body variant of wagon_coal_a (T. Pellow & Sons, coal and coke merchants: black, white letters shaded red). ",
     "wagon_coal_a_v3": "Body variant of wagon_coal_a (Brennock Lime & Stone: ochre, black letters shaded red). ",
     "wagon_coal_a_v4": "Body variant of wagon_coal_a (the railway's own: lead grey, H & M R in white shaded black). ",
+    "wagon_mineral_1930_a": ("Steel mineral wagon, 1925-1985: grey steel body, side and end doors. Its coal is the cargo part wagon_mineral_1930_a_load (origin at the floor, "
+                             "shown when loaded). "),
     "wagon_van_a": "Covered van; the sliding doors are modelled closed and do not move. ",
     "wagon_brake_a": "Goods brake van: cabin at -Y, open verandah at +Y; red side lamps (emit_tail) by the verandah, a stove chimney (anchor chimney_a) for smoke. ",
 }
@@ -434,15 +485,17 @@ def main():
         all_meshes = dict(meshes)
         extra = {"shared_part_meshes": [WHEEL_ID]}
         if load:
-            lid = "wagon_coal_a_load"                 # one heap for every owner's wagon
+            lid = "wagon_mineral_1930_a_load" if variant == "wagon_mineral_1930_a" else "wagon_coal_a_load"      # one heap for every owner's wagon
             lo = rs.finish(load, lid)
             lo.data.transform(Matrix.Translation((0.0, 0.0, -S.FLOOR_Z)))
             lo.data.update()
             all_meshes[lid] = lo
-            if variant == "wagon_coal_a":
+            if variant in ("wagon_coal_a", "wagon_mineral_1930_a"):
                 exp[lid] = lo
             entries.append({"mesh": lid, "kind": "cargo", "at": [0.0, 0.0, S.FLOOR_Z]})
             extra["shared_part_meshes"] = [WHEEL_ID, lid]
+        if variant == "wagon_mineral_1930_a":
+            extra.update({"era": 1930, "years_on_sale": [1925, 1985]})
         if variant == "wagon_coal_a":
             extra["body_variants"] = COAL_VARIANTS
         if variant in COAL_VARIANTS[1:]:

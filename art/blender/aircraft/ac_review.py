@@ -1,7 +1,8 @@
 """Quality-pass review: every aircraft (or the ones named) built fresh, on an apron in low sun and in the air, from the game camera.
 
     tools/buildpc/bl.sh aircraft art/blender/aircraft/ac_review.py [--only=id,id] [--shots=line,near,top,air] [--samples=48] [--tag=before]
-        [--tint=r,g,b]  (the company colour, sRGB 0..255; default the game's teal 18,84,88)
+        [--fast]  (no occlusion bake: no GPU turn per mesh; for livery and shape reviews)
+        [--pairs=1,2,4]  (company colour pairs of docs/art/colour.md section 5, one per aircraft in turn; default 1,2,4,6,10,12)
 
 Writes art/out/aircraft/rv_<tag>_<shot>[_<id>].jpg. Nothing is exported.
 """
@@ -49,10 +50,43 @@ def build(aid):
     return B, objs, gear
 
 
-def place(objs, M):
+PAIRS = {1: ("9E2A2B", "E6DCC4"), 2: ("1F2F55", "C9A03A"), 3: ("2E5A3F", "E3D7B5"), 4: ("1F6E72", "E8E6E0"), 5: ("2A4FA0", "B8302C"),
+         6: ("D2662A", "4A3022"), 7: ("6B1F28", "B8BCBE"), 8: ("6F9FC7", "22304E"), 9: ("C99A2E", "1E1E1E"), 10: ("4E8A3A", "E8E6E0"),
+         11: ("5C2D7E", "E8C230"), 12: ("E8E6E0", "C4282C")}      # docs/art/colour.md section 5
+REVIEW_PAIRS = [1, 2, 4, 6, 10, 12]
+TINTED = {"m_air_livery": 0, "m_air_livery_fabric": 0, "m_air_livery2": 1}
+
+
+def pair_slots(k):
+    """Per-company copies of the tinted slots (m_air_livery__k ...), registered so surf.dress dresses them."""
+    import standards as S
+    import surf
+    out = {}
+    for slot, which in TINTED.items():
+        if slot not in S.MATERIALS:
+            continue
+        hx = PAIRS[k][which]
+        col = S._srgb(int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16))
+        name = f"{slot}__{k}"
+        _, r, mt = S.MATERIALS[slot]
+        S.MATERIALS[name] = (col, r, mt)
+        if slot in surf.SURFACES:
+            surf.SURFACES[name] = surf.SURFACES[slot]
+        import rs
+        rs.material(name)
+        out[slot] = name
+    return out
+
+
+def place(objs, M, remap=None):
     out = []
     for src in objs:
         d = src.copy()
+        if remap and src.type == "MESH" and any(m and m.name in remap for m in src.data.materials):
+            d.data = src.data.copy()
+            for i, m in enumerate(d.data.materials):
+                if m and m.name in remap:
+                    d.data.materials[i] = bpy.data.materials[remap[m.name]]
         bpy.context.scene.collection.objects.link(d)
         d.matrix_world = M @ src.matrix_world
         d.hide_render = False
@@ -70,17 +104,31 @@ def main():
     tag = a.get("tag", "rv")
     shots = a.get("shots", "line,near,top,air").split(",")
     samples = int(a.get("samples", 48))
-    tint = [float(v) / 255.0 for v in a.get("tint", "18,84,88").split(",")]
     K.init()
     ac_export.install_surfaces()
+    if a.get("fast"):                # no occlusion bake (Cycles shades occlusion itself in these renders): no GPU turn per mesh
+        import numpy as _np
+        from lib import bake as _bake
+
+        def _no_ao(ob, samples=64, name="Color", tint=(1.0, 1.0, 1.0), sway=0.0, **kw):
+            me = ob.data
+            if name in me.color_attributes:
+                me.color_attributes.remove(me.color_attributes[name])
+            col = me.color_attributes.new(name, "FLOAT_COLOR", "POINT")
+            n = len(me.vertices)
+            col.data.foreach_set("color", _np.tile(_np.array([*tint, sway], _np.float32), n))
+            me.color_attributes.active_color = col
+            me.color_attributes.render_color_index = list(me.color_attributes).index(col)
+            return _np.ones(n, _np.float32)
+        _bake.vertex_ao = _no_ao
     built = {}
     for aid in ids:
         B, objs, gear = build(aid)
         for o in objs:
             o.hide_render = True
         built[aid] = (B, objs, gear)
-    S.MATERIALS["m_air_livery"] = (tuple(S._srgb(*(v * 255 for v in tint))), 0.36, 0.0)
-    S.MATERIALS["m_air_livery_fabric"] = (tuple(S._srgb(*(v * 255 for v in tint))), 0.58, 0.0)
+    pairs = [int(v) for v in a["pairs"].split(",")] if a.get("pairs") else REVIEW_PAIRS
+    remaps = {aid: pair_slots(pairs[i % len(pairs)]) for i, aid in enumerate(ids)}
     surf.dress(True, True)
     ac_export.glass_opaque()
     bpy.context.scene.cycles.texture_limit_render = "1024"
@@ -94,7 +142,7 @@ def main():
         B = built[aid][0]
         span = B.info.get("span", 30.0)
         x += span / 2
-        line[aid] = (place(built[aid][1], Matrix.Translation((x, 0.0, 0.0))), Vector((x, 0.0, 0.0)), B)
+        line[aid] = (place(built[aid][1], Matrix.Translation((x, 0.0, 0.0)), remaps[aid]), Vector((x, 0.0, 0.0)), B)
         x += span / 2 + 6.0
     mid = Vector((x / 2, 0.0, 0.0))
     for o, _ in ((apron, 0), (meadow, 0)):
@@ -128,7 +176,7 @@ def main():
             if B.pitch:
                 pv = Vector(B.pitch_pivot)
                 M = M @ Matrix.Translation(pv) @ Matrix.Rotation(math.radians(-B.pitch), 4, "X") @ Matrix.Translation(-pv)
-            fo = place(fl, M)
+            fo = place(fl, M, remaps[aid])
             wb.gamecam(fo, wb.out(f"rv_{tag}_air_{aid}.jpg"), shot=(max(L, B.info.get("span", 30)) * 2.6 / 0.267, 135.0, 6.0, 40.0),
                        target=(0.0, 4000.0, 140.0), samples=samples, ground=False, figure=False, sun_el=sun_el, res=(1600, 900))
             for o in fo:

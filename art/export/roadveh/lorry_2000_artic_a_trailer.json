@@ -17,7 +17,7 @@
  },
  "parts": [
   {
-   "mesh": "wheel_heavy_2000_a",
+   "mesh": "wheel_trailer_2000_a",
    "kind": "wheel",
    "at": [
     1.02,
@@ -28,7 +28,7 @@
    "side": "right"
   },
   {
-   "mesh": "wheel_heavy_2000_a",
+   "mesh": "wheel_trailer_2000_a",
    "kind": "wheel",
    "at": [
     -1.02,
@@ -39,7 +39,7 @@
    "side": "left"
   },
   {
-   "mesh": "wheel_heavy_2000_a",
+   "mesh": "wheel_trailer_2000_a",
    "kind": "wheel",
    "at": [
     1.02,
@@ -50,7 +50,7 @@
    "side": "right"
   },
   {
-   "mesh": "wheel_heavy_2000_a",
+   "mesh": "wheel_trailer_2000_a",
    "kind": "wheel",
    "at": [
     -1.02,
@@ -61,7 +61,7 @@
    "side": "left"
   },
   {
-   "mesh": "wheel_heavy_2000_a",
+   "mesh": "wheel_trailer_2000_a",
    "kind": "wheel",
    "at": [
     1.02,
@@ -72,7 +72,7 @@
    "side": "right"
   },
   {
-   "mesh": "wheel_heavy_2000_a",
+   "mesh": "wheel_trailer_2000_a",
    "kind": "wheel",
    "at": [
     -1.02,
@@ -81,6 +81,78 @@
    ],
    "radius": 0.48,
    "side": "left"
+  },
+  {
+   "mesh": "lorry_2000_artic_a_trailer_sign_trailer_1995_fenwold_food_stores",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "lorry_2000_artic_a_trailer_sign_trailer_1995_hargreaves_logistics",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "lorry_2000_artic_a_trailer_sign_trailer_1995_hollins_brewery",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "lorry_2000_artic_a_trailer_sign_trailer_1995_brennock_aggregates",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "lorry_2000_artic_a_trailer_sign_trailer_1995_nimbus_parcels",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
+  },
+  {
+   "mesh": "lorry_2000_artic_a_trailer_sign_trailer_1995_saltway_chilled_distribu",
+   "kind": "livery",
+   "group": "side",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "weight": 1.0,
+   "optional": true
   }
  ],
  "anchors": {
@@ -148,7 +220,7 @@
   "coverage": 0.642,
   "area_m2": 368.3,
   "borrowed_faces": 0,
-  "seconds": 9.9,
+  "seconds": 5.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -222,7 +294,7 @@
   }
  },
  "shared_part_meshes": [
-  "wheel_heavy_2000_a"
+  "wheel_trailer_2000_a"
  ],
  "material_params": {
   "m_lorry_paint": {

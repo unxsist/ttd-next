@@ -159,8 +159,8 @@ private:
 	bool bModes = false;
 	bool bTraffic = false;
 	FWbRoadKit RoadKit;       // the decades: the era's road modules on the road net (WbRoads.h)
-	FWbRoadSurface RoadSurface;
-	bool bSurfaceSeen = false;   // roads-engine: the road surfaces as geometry along the centre lines (tune roads.surface)
+	FWbRoadSurface RoadSurface;   // roads-engine: the road surfaces as geometry along the centre lines (tune roads.surface)
+	bool bSurfaceSeen = false;
 	FWbWires Wires;           // the decades: overhead wires along wired and high-speed track (WbWires.h)
 	FWbRenewal Renewal;       // the decades: buildings replaced in stages you can watch (WbRenewal.h)
 	/** The decades: the air and the grade follow the year (docs/art/eras.md 7.8), through the look's own tunes. */
@@ -199,6 +199,8 @@ private:
 	FString Mode;
 	FString ShotName;
 	double SimSeconds = 0.0;
+	double SitesReadAt = -1.0e9;   // perf-cpu: the simulation's building sites are read a few times a second, not every frame
+	int32 SitesReadCount = -1;
 	double ShotSeconds = 0.0;
 	double Speed = 1.0;
 	int64 WarpTicks = 0;

@@ -145,7 +145,7 @@
    0.55
   ]
  },
- "tris": 67718,
+ "tris": 67366,
  "materials": [
   "m_paint_black",
   "m_paint_red",
@@ -165,11 +165,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 5934416,
+ "bytes": 5894544,
  "problems": [],
  "notes": "Dotterel class 0-6-0 (1880): goods tender engine. Steam kit (steam_kit.py). Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). Carrying wheels are plain wheelsets; trucks are kind bogie (a pony truck has one wheelset). Inside cylinders: only the coupling rods move outside. Runs with its tender tender_early_a: couple the tender's coupler_front to this coupler_rear. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 8.4,
- "tris_all_parts_drawn": 103598,
+ "tris_all_parts_drawn": 103246,
  "material_params": {
   "m_paint_black": {
    "base_color_linear": [
@@ -450,9 +450,9 @@
   "uv_index": 1,
   "px_per_m": 115.1,
   "coverage": 0.673,
-  "area_m2": 213.01,
-  "borrowed_faces": 9546,
-  "seconds": 26.6,
+  "area_m2": 213.0,
+  "borrowed_faces": 9194,
+  "seconds": 31.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

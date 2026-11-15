@@ -21,14 +21,14 @@
  "parts": [],
  "anchors": {
   "chimney_a": [
-   7.5232,
-   -1.9046,
-   17.5866
+   7.5131,
+   -1.9047,
+   17.7757
   ],
   "chimney_b": [
-   1.1174,
-   2.0531,
-   17.2087
+   1.1344,
+   2.0557,
+   17.2444
   ],
   "door": [
    -6.986,
@@ -36,9 +36,9 @@
    0.0
   ],
   "chimney_c": [
-   -3.9086,
-   6.7933,
-   10.5711
+   -3.9014,
+   6.7868,
+   10.744
   ],
   "door_b": [
    3.0,
@@ -46,7 +46,7 @@
    0.0
   ]
  },
- "tris": 34027,
+ "tris": 47827,
  "materials": [
   "m_glazed_faience",
   "m_brick_red",
@@ -59,20 +59,22 @@
   "nosnow_interior",
   "m_timber_bare",
   "m_iron",
-  "m_roof_slate",
-  "m_roof_slate_plain",
+  "m_roof_slate_b",
   "m_roof_clay_plain",
   "m_zinc",
   "m_display_1890",
   "m_paving",
   "m_timber",
+  "m_roof_slate",
+  "m_roof_slate_plain",
   "m_cobble",
   "glass_water_puddle",
-  "foliage_grass"
+  "foliage_grass",
+  "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 37,
- "bytes": 67594552,
+ "textures": 41,
+ "bytes": 75240900,
  "problems": [
   "footprint: 15.62 x 14.96 m does not fit 2 x 2 tiles with 0.5 m margin (15.0 x 15.0 m)"
  ],
@@ -82,11 +84,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 14.7,
-  "coverage": 0.477,
-  "area_m2": 2304.35,
-  "borrowed_faces": 3456,
-  "seconds": 6.6,
+  "px_per_m": 13.7,
+  "coverage": 0.417,
+  "area_m2": 2313.32,
+  "borrowed_faces": 16531,
+  "seconds": 11.4,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -99,10 +101,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.381,
-   0.019,
-   0.194,
-   0.464
+   0.385,
+   0.018,
+   0.203,
+   0.448
   ]
  },
  "footprint_m": [

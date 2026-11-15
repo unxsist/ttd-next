@@ -106,6 +106,11 @@ enum class CmdType : u8 {
     SetRoadCurve = 69,   // a0 hx, a1 hy (the corner node), a2 heading in (0..7), a3 turn (+1 right, -1 left), a4 radius mm (0 removes the
                          // curve at that corner). A big road curve (docs/core/api.md 24.2); map making, free
     RemoveRoadBridge = 70, // a0 hx, a1 hy: the road bridge with an end at that node goes whole (a fifth of its price back)
+    PlanMotorway = 71,   // a0 the year it opens, a1 its generation (-1 the year's), a2 interchanges; ext: x, y (mm) per point, then
+                         // hx, hy per interchange. The road authority lays it that year (docs/core/api.md 24.6); map making
+    BuildInterchange = 72, // a0 hx, a1 hy: the motorway's centre-line node where a road crosses it (the crossing road's tile column
+                           // or row begins there), a2 the motorway's heading (0 N, 2 E, 4 S, 6 W), a3 the slip roads' class (-1: main road).
+                           // A diamond: four slip roads to the crossing road beside the corridor and their links (docs/core/api.md 24.6)
     // Core 2, destinations and transfers (docs/core/api.md 19): numbers 80 to 99.
     SetDemand = 80,      // a0 the demand rule: 0 anywhere (slice 1), 1 destinations. (Game setup.)
     // Water (night 3, core 4: docs/core/api.md 22). Numbers 120-139.
@@ -322,6 +327,9 @@ inline Command set_name(i32 kind, u32 id, std::string_view name) {
 
 
 // ---- Slice 1 ----------------------------------------------------------------
+// a[1], a[2]: the far end's wanted level + 1 and the climb the route has (ClimbTooSteep); a[3]: the line's own
+// item count when relay items follow; a[4] bit 0: buy and clear the town's buildings on its tiles
+// (docs/core/api.md 25). The tools set them.
 Command lay_track(const std::vector<TrackItem>& items, const std::vector<TrackCurve>& curves = {});
 Command lift_track(const std::vector<TrackItem>& items);
 // layer kLayerGuide (3): a platform up on an elevated guideway at `level` (docs/core/api.md 17.8);

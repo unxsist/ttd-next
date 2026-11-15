@@ -1,0 +1,76 @@
+{
+ "id": "loco_diesel_1959_bobo_a_bogie",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.25,
+   -1.81,
+   0.0638
+  ],
+  "max": [
+   1.25,
+   1.81,
+   1.219
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 23424,
+ "materials": [
+  "nosnow_black",
+  "nosnow_black_rubber",
+  "nosnow_carbon"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2058404,
+ "problems": [],
+ "notes": "moving part of loco_diesel_1959_bobo_a; its origin is its pivot",
+ "part_kind": "bogie",
+ "wmask": {
+  "file": "loco_diesel_1959_bobo_a_bogie_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 53.8,
+  "coverage": 0.488,
+  "area_m2": 44.2,
+  "borrowed_faces": 816,
+  "seconds": 1.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.486,
+   0.125,
+   0.269,
+   0.436
+  ]
+ },
+ "part_of": "loco_diesel_1959_bobo_a",
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.6
+}

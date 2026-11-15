@@ -96,6 +96,9 @@ if (b >= 15.0 && b <= 239.0) {
 - `Rnd` is per-instance custom data 0 (already there). `PaintEra` is a scalar per material instance that the importer
   sets from the sidecar's `"paint": {"era": 0..4}` (0 is 1890, 1 is 1930, 2 is 1965, 3 is 1995, 4 is 2045).
   `Pal` is an 8 x 80 linear palette texture built from the recipe, or an immediate constant array.
+- **Gate**: the decode runs only on material instances with `PaintEra >= 0`, which the importer sets only when the sidecar has
+  `"paint"`. Without the gate, tree and hedge wood (`m_bark_*`, wind sway in vertex alpha) would be repainted:
+  `art/blender/town/scan_alpha.py` lists every export with alpha in the paint range (15 November: 24 nature assets).
 - Cost: one branch, two loads and a few ALU instructions, against the weathering's hundreds. Assets without codes take
   the branch's false side.
 - **Blender previews** apply the same rule in Python (`art/blender/town/paint.py`), so review renders show the
@@ -120,7 +123,18 @@ yellow stock brick) next to `_a` (slate, red brick). `world` agrees each new lin
   towns build like houses (footprint, class 1, plot housing, years): `park_*`, `allotment_*`, `playground_*`,
   `pitch_*`.
 
-## 6. Order of work
+## 6. Signs are legible (the plan's decision, 15 November 2026)
+
+Shop fascias, pub names, enamel signs, ghost signs, posters and lightboxes carry **legible lettering**. This replaces the
+older "never legible" lines in `docs/art/eras.md`. Real sign-writing is a large part of what makes a street read as real
+and of its period, and the player can zoom right in. The conditions:
+
+- Every name is invented and checked against real brands and firms. 2d retook four that were real.
+- Nothing imitates a real logo or a trademark typeface.
+- Names fit the county's invented places and families (Marlvale, Aldermere, Sallowwold, Hollowbrook, Harker, Pell, ...).
+- A street never repeats a name: shop variants now, a per-instance sign pick in the material later (`colour`).
+
+## 7. Order of work
 
 Era by era, where the most screen is: **1890** terraces and high street, then **1965**, **2045**, **1930** and **1995**,
 then industries and stations (painted ironwork, company colours, tanks, containers, stacked goods, canopies and benches

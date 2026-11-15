@@ -204,7 +204,7 @@ def loft(loops, slot_fn, name="skin", part="body", tip_front=None, tip_rear=None
     return ob
 
 
-def line_skin(ob, inset=0.05, floor_z=None, lining="nosnow_lining_pale", reveal="nosnow_black_rubber", keep=None):
+def line_skin(ob, inset=0.05, floor_z=None, lining="nosnow_lining_pale", reveal="nosnow_black_rubber", keep=None, recess=0.0):
     """The inside of a glazed skin: the same skin `inset` inside it, facing in, open where the outside is glass (so the
     room is seen through the panes), joined to the outside round every pane by a reveal. keep(centre) -> bool limits the
     lining to where it can be seen (near the glass)."""
@@ -256,6 +256,18 @@ def line_skin(ob, inset=0.05, floor_z=None, lining="nosnow_lining_pale", reveal=
             nf.normal_update()
             if nf.normal.dot(gc - nf.calc_center_median()) < 0:
                 nf.normal_flip()
+    if recess > 0.0:      # the panes set back inside their reveals (quality pass: flush glass read as painted-on black)
+        panes = [f for f in bm.faces if f.is_valid and f in orig_set and f.material_index in glass]
+        if panes:
+            res = bmesh.ops.split(bm, geom=panes, use_only_faces=False)
+            moved = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+            bm.normal_update()
+            for v in moved:
+                nrm = Vector((0.0, 0.0, 0.0))
+                for f in v.link_faces:
+                    nrm += f.normal
+                if nrm.length > 1e-9:
+                    v.co -= nrm.normalized() * min(recess, inset * 0.8)
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context="VERTS")
     bm.to_mesh(me)

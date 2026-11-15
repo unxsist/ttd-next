@@ -91,7 +91,7 @@
   "coverage": 0.562,
   "area_m2": 102.33,
   "borrowed_faces": 4668,
-  "seconds": 9.5,
+  "seconds": 23.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -242,7 +242,7 @@
   "wagon_coal_a_load"
  ],
  "variant_of": "wagon_coal_a",
- "age": 0.75,
+ "age": 0.6,
  "surfaces": {
   "m_paint_goods_grey": {
    "texture": "paint_enamel_worn",

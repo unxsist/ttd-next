@@ -1090,16 +1090,19 @@ def lorry_1932(vid="lorry_1932_a", era=1930, body="flat"):
         if body in ("box", "timber"):           # bearers between the chassis and the floor
             for yy in np.arange(yb0 + 0.2, L / 2 - 0.1, 0.6):
                 o.append(rs.box(-0.55, 0.55, yy - 0.04, yy + 0.04, 0.84, zf - 0.07 if body == "box" else zf - 0.02, NB, 0.004, "bearer", "chassis"))
+    zl = 1.0 if body == "flat" else 0.80             # a cargo body has no tailboard: the lamps go on the rear cross member
+    o.append(rs.box(-1.0, 1.0, L / 2 - 0.08, L / 2, 0.72, 0.86, NB, 0.008, "rear_cross_member", "chassis"))
     for sx in (-1, 1):
-        o += R.lamp_round(sx * 0.98, L / 2 + 0.02, 1.0, 0.04, 1, "emit_tail", CH, "tail_lamp")
+        o += R.lamp_round(sx * 0.92, L / 2 + 0.02, zl, 0.04, 1, "emit_tail", CH, "tail_lamp")
     mark_dirt([q for q in o if q.get("part") in ("chassis", "wings", "bed")], [(lambda P, N: 0.3 + 0.5 * (1 - story.ss(0.5, 1.5, P[:, 2])), (0.58, 0.52, 0.45))])
     v.objs = o
     wid = "wheel_lorry_1930_a"
     v.wheels = {wid: wheel(wid, r, tw, "truck", 0.26)}
     v.entries = R.wheel_entries(wid, [(yfa, True), (yra, False)], track, r)
     v.anchors = dict(fa)
-    v.anchors.update({"light_tail_l": (-0.98, L / 2 + 0.05, 1.0), "light_tail_r": (0.98, L / 2 + 0.05, 1.0), "light_brake_l": (-0.98, L / 2 + 0.05, 0.94),
-                      "light_brake_r": (0.98, L / 2 + 0.05, 0.94), "indicator_rl": (-0.98, L / 2 + 0.05, 1.08), "indicator_rr": (0.98, L / 2 + 0.05, 1.08), "exhaust": (0.6, L / 2 - 1.5, 0.55)})
+    v.anchors.update({"light_tail_l": (-0.92, L / 2 + 0.05, zl), "light_tail_r": (0.92, L / 2 + 0.05, zl), "light_brake_l": (-0.92, L / 2 + 0.05, zl - 0.06),
+                      "light_brake_r": (0.92, L / 2 + 0.05, zl - 0.06), "indicator_rl": (-0.92, L / 2 + 0.05, zl + 0.08), "indicator_rr": (0.92, L / 2 + 0.05, zl + 0.08),
+                      "exhaust": (0.6, L / 2 - 1.5, 0.55)})
     v.info = {"length": L, "width": None, "height": 2.55, "wheelbase": yra - yfa, "front_axle_y": yfa, "track": track, "era": era, "max_speed_kmh": 50}
     v.age = 0.65
     v.bed = (-1.02, 1.02, yb0 + 0.03, L / 2 - 0.06, 1.14)       # inside the drop sides: the floor the load stands on

@@ -5,7 +5,9 @@
 #include "WbTerrain.h"
 #include "WbTune.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Misc/FileHelper.h"
@@ -280,6 +282,23 @@ void FWbRenewal::Update(double GameSeconds, const AWbTerrain* Terrain)
 		UE_LOG(LogWb, Display, TEXT("LogWb: renewal: a site at (%.0f, %.0f): %s becomes %s"), S.Centre.X, S.Centre.Y, S.Old.IsNone() ? TEXT("whatever stands there") : *S.Old.ToString(), *S.New.ToString());
 		++ScriptNext;
 	}
+	// perf-cpu: the sites are laid again a few times a second (renewal.every_s, 0.25 s: the scaffold's rise and the crane
+	// move slowly), and only those within renewal.range_m of the camera (3,000 m: a 32 km region has hundreds at once,
+	// all re-laid and re-sent to the renderer every frame before: 20 ms a frame on the 1935 region).
+	const int32 SiteCount = Sites.Num() + CoreSites.Num();
+	if (GameSeconds - LaidAt < FWbTune::Get().F(TEXT("renewal.every_s"), 0.25f) && GameSeconds >= LaidAt && SiteCount == LaidSites) { return; }
+	LaidAt = GameSeconds;
+	LaidSites = SiteCount;
+	FVector2D Cam(0.0, 0.0);
+	bool bCam = false;
+	if (const APlayerController* PC = Owner->GetWorld() ? Owner->GetWorld()->GetFirstPlayerController() : nullptr; PC && PC->PlayerCameraManager)
+	{
+		const FVector M = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());   // (the sites are laid at Wb::ToUE of their map metres)
+		Cam = FVector2D(M.X, M.Y);
+		bCam = true;
+	}
+	const double Range = FWbTune::Get().F(TEXT("renewal.range_m"), 3000.0f);
+	const auto Near = [&](const FVector2D& P) { return !bCam || FVector2D::DistSquared(P, Cam) < Range * Range; };
 	for (TPair<FName, FDrawn>& D : Drawn) { D.Value.Xf.Reset(); }
 	TArray<FPiece> Pieces;
 	for (FSite& Site : Sites)
@@ -304,6 +323,7 @@ void FWbRenewal::Update(double GameSeconds, const AWbTerrain* Terrain)
 				UE_LOG(LogWb, Display, TEXT("LogWb: renewal: %d pieces of the old building taken down"), Gone);
 			}
 		}
+		if (!Near(Site.Centre)) { continue; }
 		const double Ground = Terrain ? Terrain->HeightAt(Site.Centre.X, Site.Centre.Y) : 0.0;
 		Lay(Site, FMath::Max(T, 0.0), Ground, Pieces);
 	}
@@ -311,6 +331,7 @@ void FWbRenewal::Update(double GameSeconds, const AWbTerrain* Terrain)
 	// away by the objects, as the new building is put up there when the simulation has finished it.
 	for (const FCoreSite& C : CoreSites)
 	{
+		if (!Near(C.Centre)) { continue; }
 		FSite Site;
 		Site.Centre = C.Centre;
 		Site.TilesX = C.TilesX;

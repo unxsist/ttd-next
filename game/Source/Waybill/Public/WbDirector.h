@@ -77,6 +77,7 @@ public:
 		bool bUser = false;
 		double StillAt = 0.5;
 		int32 Follow = 0;           // train number, 0 = none
+		FString FollowWhat;         // follow=air|air2|ship...: a ship or aircraft (FWbModes::FollowPoint)
 		// film keys
 		bool bHasLap = false;
 		double Lap = 0.0;           // t=

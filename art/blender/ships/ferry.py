@@ -77,7 +77,7 @@ def superstructure(H):
     zt = z3 + D3
     # the bridge windows: a wide band across the front, raked; the wings out to the ship's side
     yb = SUP[0] + 6.5
-    o += sk.window_row_y(yb, -4.1, 4.1, z3 + 1.15, z3 + 2.2, 10, toward=-1, frame=WHITE, gap=0.09, r=0.03)       # the full-width bridge front
+    o += sk.window_row_y(yb, -4.1, 4.1, z3 + 1.15, z3 + 2.2, 7, toward=-1, frame=WHITE, gap=0.09, r=0.03)       # the full-width bridge front
     for xs_ in (-3.0, 3.0):            # searchlights on the visor, the horns
         o.append(rs.revolve([(0, 0), (0.16, 0), (0.18, 0.24), (0, 0.26)], "Y", (xs_, yb - 0.4, z3 + 2.6), 12, "m_ship_dark", "searchlight", "bridge"))
     o.append(rs.revolve([(0.0, 0.0), (0.07, 0.0), (0.08, 0.35), (0.16, 0.5), (0.0, 0.5)], "Y", (1.2, yb + 1.5, zt + 0.15), 10, "m_brass", "horn", "bridge"))
@@ -92,10 +92,10 @@ def superstructure(H):
         o += sk.window_row(4.95, yb + 2.0, yb + 8.0, z3 + 1.25, z3 + 2.1, 4, side=side, frame=WHITE, gap=0.4, r=0.04, name="br_side")
     # window bands: tier 1 lounges (big), tier 2 cabins (smaller), each side and across the front
     for side in (1, -1):
-        for (y0, y1, n) in ((SUP[0] + 9.0, -2.0, 24), (2.0, SUP[1] - 2.0, 30)):
+        for (y0, y1, n) in ((SUP[0] + 9.0, -2.0, 22), (2.0, SUP[1] - 2.0, 26)):
             xx = hw((y0 + y1) / 2) - 0.9
             o += sk.window_row(xx, y0, y1, z1 + 0.85, z1 + 2.25, n, side=side, frame=WHITE, gap=0.1, r=0.04, name="lounge_win")
-        for (y0, y1, n) in ((SUP[0] + 9.0, SUP[1] - 8.0, 30),):
+        for (y0, y1, n) in ((SUP[0] + 9.0, SUP[1] - 8.0, 24),):
             xx = hw((y0 + y1) / 2) - 2.6
             o += sk.window_row(xx, y0, y1, z2 + 1.0, z2 + 1.85, n, side=side, frame=WHITE, gap=0.55, r=0.08, name="cabin_win")
     o += sk.window_row_y(SUP[0] + 0.02, -3.3, 3.3, z1 + 0.95, z1 + 2.15, 6, toward=-1, frame=WHITE, gap=0.3, r=0.12)
@@ -129,7 +129,7 @@ def superstructure(H):
     o += sk.funnel(0.0, fy, z3 - 0.2, z3 + 7.8, 2.1, 4.4, rake=14.0, slot=P1, top_slot=BLK, band=1.1, name="funnel", lip=False)
     tr = math.tan(math.radians(14.0))
     o.append(sk.funnel_band(0.0, fy, z3 - 0.2, z3 + 3.6, z3 + 5.9, 2.1, 4.4, 14.0, P2))
-    o += sk.funnel_mark("funnel_1965", (0.0, 0.0, 0.5, 0.5), 0.0, fy, z3 + 4.75, 2.1 + 0.006, 4.4 + 0.006, 14.0, 1.9, z0=z3 - 0.2)
+    o += sk.funnel_mark("funnel_1965", (0.0, 0.0, 0.5, 0.5), 0.0, fy, z3 + 4.75, 2.1 + 0.006, 4.4 + 0.006, 14.0, 1.9, z0=z3 - 0.2, cols=80)
     o.append(sk.box(-1.6, 1.6, fy - 3.0 + 7.9 * tr, fy + 3.0 + 7.9 * tr, z3 + 7.75, z3 + 7.8, "m_iron", 0.0, "funnel_grille", "funnel", grid=0))
     for k in range(9):
         yy = fy - 2.8 + k * 0.7 + 7.9 * tr
@@ -168,7 +168,7 @@ def superstructure(H):
             o += sk.window_row(8.49, y0, y1, CAR_Z - 2.0, CAR_Z - 1.2, n, side=side, frame=WHITE, gap=0.9, r=0.1, name="hull_win")
     o += H.strake_bar(-44.0, 47.0, CAR_Z - 0.35, r=0.06, slot=P2, name="sheer_band", flat=True, w=0.06, h=0.5)
     # the company's name along the hull (2d's ferry_1965_word), in its secondary colour
-    o += sk.hull_name(H, "ferry_1965_word", (0.0, 0.0, 1.0, 1.0), -4.0, 3.38, 28.0, 1.75, cols=300)     # between the belting and the windows
+    o += sk.hull_name(H, "ferry_1965_word", (0.0, 0.0, 1.0, 1.0), -4.0, 3.38, 28.0, 1.75, cols=120, step=0.8)     # between the belting and the windows
     return o
 
 

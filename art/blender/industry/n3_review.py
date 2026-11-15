@@ -159,9 +159,9 @@ def chain(name):
         E.opt("road_tarmac_straight", xx + 4.0, 0.0, 90.0, category="road")
         xx += 8.0
     R.ground("n3chain" + name, [], size=max(220.0, total * 1.2), flat_r=max(80.0, total * 0.65))
-    R.shoot("n3_chain_" + name, [("game", dict(shot=(total * 2.6 + 80.0, 135.0, 1.4, 40.0), az=225.0, target=(0.0, 0.0, 6.0))),
-                                 ("early", dict(shot=(total * 1.5 + 40.0, 135.0, 1.4, 40.0), az=200.0, target=(0.0, 16.0, 6.0))),
-                                 ("modern", dict(shot=(total * 1.5 + 40.0, 135.0, 1.4, 40.0), az=20.0, target=(0.0, -16.0, 6.0)))])
+    R.shoot("n3_chain_" + name, [("game", dict(shot=(total * 3.3 + 90.0, 135.0, 1.4, 40.0), az=200.0, target=(0.0, 0.0, 6.0))),
+                                 ("early", dict(shot=(total * 3.4 + 60.0, 135.0, 1.4, 40.0), az=200.0, target=(0.0, 16.0, 6.0))),
+                                 ("modern", dict(shot=(total * 3.4 + 60.0, 135.0, 1.4, 40.0), az=20.0, target=(0.0, -16.0, 6.0)))])
 
 
 def main():

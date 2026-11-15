@@ -60,7 +60,7 @@ def hull():
             return DARK                                          # the small decks fore and aft: oiled, dark
         zs = float(H.sheer(ym))
         if zm > zs - 0.17 and r < H.R_DECK:
-            return GRN                                          # the top bends: painted, as the carriers kept them
+            return "m_paint_boat_livery2"                       # the top bends: painted in the company's secondary, a light line the length of the boat
         return TAR
     ob = H.build(top=TAR, deck="m_timber_deck", under=TAR, boot=TAR, slot_fn=slots, name=VID)
     return H, ob
@@ -161,19 +161,19 @@ def hold_gear(H):
     # stands: posts from the floor to the plank
     stands = [-3.1, 1.6]
     for ys in stands:
-        o.append(sk.box(-0.05, 0.05, ys - 0.05, ys + 0.05, Z_FLOOR, PLANK_Z - 0.04, OAK, 0.008, "stand", "hold"))
-        o.append(sk.box(-0.16, 0.16, ys - 0.06, ys + 0.06, PLANK_Z - 0.09, PLANK_Z - 0.04, OAK, 0.008, "stand_head", "hold"))
+        o.append(sk.box(-0.05, 0.05, ys - 0.05, ys + 0.05, Z_FLOOR, PLANK_Z + 0.05, "m_paint_boat_cream", 0.008, "stand", "hold"))
+        o.append(sk.box(-0.16, 0.16, ys - 0.06, ys + 0.06, PLANK_Z, PLANK_Z + 0.05, RED, 0.008, "stand_head", "hold"))
     # the top plank from the cratch to the cabin roof, a little sag between its supports
     pts = []
     ys_ = [yc + 0.05, stands[0], stands[1], HOLD[1] - 0.02]
-    zs_ = [PLANK_Z - 0.02, PLANK_Z - 0.04, PLANK_Z - 0.04, CAB_TOP + 0.02]
+    zs_ = [PLANK_Z + 0.07, PLANK_Z + 0.06, PLANK_Z + 0.06, CAB_TOP + 0.09]       # on top of the cloths: the walkway over the load
     for k in range(len(ys_) - 1):
         for t in np.linspace(0, 1, 6, endpoint=False):
             y = ys_[k] + (ys_[k + 1] - ys_[k]) * t
             z = zs_[k] + (zs_[k + 1] - zs_[k]) * t - 0.035 * math.sin(math.pi * t)
             pts.append((0.0, y, z))
     pts.append((0.0, ys_[-1], zs_[-1]))
-    o.append(rs.bar(pts, 0.24, 0.035, OAK, 0.006, "top_plank", "hold", up=(0, 0, 1)))
+    o.append(rs.bar(pts, 0.28, 0.04, OAK, 0.006, "top_plank", "hold", up=(0, 0, 1)))
     # the towing mast: a stout post in the fore third with an iron cap and the line's hook
     ym = -5.0
     o.append(sk.box(-0.07, 0.07, ym - 0.07, ym + 0.07, Z_FLOOR, 1.95, OAK, 0.012, "towing_mast", "hold"))
@@ -261,7 +261,7 @@ def cloths(H):
             x = math.copysign(xg * t + 0.06 * math.sin(math.pi * t), i) if i else 0.0
             z = zg + (zt - zg) * (1 - t) - sag * (1 - t) * 0.6 + 0.10 * math.sin(math.pi * t) * 0.6
             pts.append((x * 1.01, y, z + 0.016))
-        o.append(rs.tube(pts, 0.011, WHT, 5, name="lacing", part="cloths"))
+        o.append(rs.tube(pts, 0.018, WHT, 5, name="lacing", part="cloths"))
     return o
 
 

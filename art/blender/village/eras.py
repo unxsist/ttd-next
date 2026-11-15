@@ -258,7 +258,9 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
     dws = 1 if side < 0 else 3
     f = psh.opening(0, psh.wall_len(0) / 2, 0.7, 0.05, 1.75, reveal=0.1)
     g.push(f)
-    g.box((-0.35, 0.05, 0.0), (0.35, 0.09, 1.75), "m_timber_bare", vg.tint((0.95, 0.9, 0.85), rng, 0.06, 0.02), uvrot=False)
+    dc = vg.tint(rng.choice((mats.srgb("#2B4A3C"), mats.srgb("#7A3326"), mats.srgb("#3E5682"), mats.srgb("#57402E"))), rng, 0.06, 0.02)
+    with g.paint("garage", base=dc, slots=("m_paint",)):      # the privy door, painted (green, red oxide, blue, brown), repainting with the years
+        g.box((-0.35, 0.05, 0.0), (0.35, 0.09, 1.75), "m_paint", dc, uvrot=False)
     g.box((-0.25, 0.04, 1.45), (0.25, 0.05, 1.55), "nosnow_interior", (0.02, 0.02, 0.02))      # the vent slot over the privy door
     g.pop()
     psh.build(g, (sl, (0.92, 0.88, 0.86)), clip=pp.wall_clip(), walls=(0, dws), uvoff=(rng.uniform(0, 2), 0.0))
@@ -273,7 +275,9 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
     for (a, b) in (((px1 if side < 0 else yard_x0), gx - 0.5), (gx + 0.5, (yard_x1 if side < 0 else px0))):
         if b - a > 0.2:
             pt.low_wall(g, (a, yb - 0.12, 0.0), (b, yb - 0.12, 0.0), rng, h=1.8, th=0.23, slot=sl, col=(0.88, 0.84, 0.82))
-    g.box((gx - 0.5, yb - 0.2, 0.05), (gx + 0.5, yb - 0.16, 1.7), "m_timber_bare", vg.tint((0.8, 0.75, 0.7), rng, 0.08, 0.02))
+    gc_ = vg.tint(rng.choice((mats.srgb("#2B4A3C"), mats.srgb("#7A3326"), mats.srgb("#57402E"), mats.srgb("#3A3A36"))), rng, 0.06, 0.02)
+    with g.paint("garage", base=gc_, slots=("m_paint",)):     # the yard gate to the alley, painted
+        g.box((gx - 0.5, yb - 0.2, 0.05), (gx + 0.5, yb - 0.16, 1.7), "m_paint", gc_)
     # the yard floor: blue bricks and flags, a drain
     g.box((min(yard_x0, yard_x1), y_back, -0.1), (max(yard_x0, yard_x1), yb - 0.12, 0.03), "m_paving", (0.78, 0.76, 0.74), skip=("z0",), uvoff=(rng.uniform(0, 2), 0))
     # life in the yard

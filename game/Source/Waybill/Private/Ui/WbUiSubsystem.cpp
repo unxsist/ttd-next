@@ -1,5 +1,5 @@
 #include "Ui/WbUiSubsystem.h"
-#include "WbUiGuide.h"
+#include "WbUiGuideRead.h"
 #include "WbProfile.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
@@ -732,7 +732,7 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
 	// ui (night 3): which of the bar's tools the world can use in this build (the new modes arrive through the night).
 	if (Frame % 30 == 0) { if (const AWbBuild* Build = AWbBuild::Get(this)) { for (FWbVmTool& T : Ui->Model.Tools) { if (T.Mode != TEXT("rail") && T.Mode != TEXT("shared")) { T.bReady = WbUiWorldHasTool(Build, T.Id); } } } }
-	// guide (night 4): what the player built, for the first-game guide (WbUiGuide.h)
+	// guide (night 4): what the player built, for the first-game guide (WbUiGuideRead.h)
 	if (const AWbBuild* Built = AWbBuild::Get(this)) { WbGuideReadBuild(*Ui, Built->GetState(), uint8(EWbBuildTool::Track)); }
 	Ui->ToolProblems.Reset();
 	Ui->ToolHint.Reset();

@@ -17,7 +17,7 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 3464,
+ "tris": 2624,
  "materials": [
   "m_iron",
   "m_ship_red",
@@ -25,7 +25,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 303616,
+ "bytes": 246344,
  "problems": [],
  "notes": "moving part of ship_packet_1850_a; its origin is its pivot",
  "part_kind": "rotor",
@@ -34,11 +34,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 61.9,
-  "coverage": 0.269,
+  "px_per_m": 60.4,
+  "coverage": 0.256,
   "area_m2": 73.73,
   "borrowed_faces": 0,
-  "seconds": 2.7,
+  "seconds": 2.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -52,7 +52,7 @@
   },
   "mean": [
    0.106,
-   0.126,
+   0.13,
    0.0,
    1.0
   ]

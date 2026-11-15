@@ -25,7 +25,7 @@ struct RoadVehicleView {
     u32 next_station = kNoId;
     u32 depot = kNoId;      // the depot it is in or leaving
     u32 depot_target = kNoId;
-    u8 slot = 0;            // at a stop: its place (a bay's two places side by side, 0 and 1)
+    u8 slot = 0;            // at a stop: its place (a drive-through: 0 the kerb going north or east, 1 south or west; a bay's two places side by side)
     bool at_stop = false;
     std::vector<RoadStep> path; // opaque: give the view to pose_road_vehicle / road_place
     u32 head_idx = 0;
@@ -56,7 +56,7 @@ struct RoadPlace {
 };
 
 // `behind_m` metres behind the front, at `alpha` between the previous tick (0) and this one (1).
-void road_place(const RoadVehicleView& view, double alpha, double behind_m, RoadPlace& out);
+void road_place(const Map& map, const RoadVehicleView& view, double alpha, double behind_m, RoadPlace& out);
 
 struct RoadVehiclePose {
     u32 id = 0;

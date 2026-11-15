@@ -1,0 +1,266 @@
+{
+ "id": "canal_end_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -4.0,
+   -2.3
+  ],
+  "max": [
+   5.1,
+   4.0,
+   1.105
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "water_centre": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "tris": 3112,
+ "materials": [
+  "m_brick_blue",
+  "m_brick_blue_wet",
+  "m_ashlar_trim",
+  "m_gravel_towpath",
+  "m_earth_side",
+  "m_earth_bank",
+  "m_silt_wet",
+  "m_iron"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 229992,
+ "problems": [],
+ "notes": "Canal piece (-Y), towpath +X. Origin at the tile centre on the water surface; mirror X for the towpath on the other side. The towpath reaches 0.95 m beyond the tile edge onto the bank.",
+ "wmask": {
+  "file": "canal_end_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 41.3,
+  "coverage": 0.513,
+  "area_m2": 315.54,
+  "borrowed_faces": 0,
+  "seconds": 4.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.159,
+   0.018,
+   0.105,
+   0.482
+  ]
+ },
+ "water": {
+  "water_z": 0.0,
+  "bed_z": -2.0,
+  "coping_z": 1.0,
+  "channel_halfwidth": 3.0,
+  "wet_slots": [
+   "m_brick_blue_wet",
+   "m_silt_wet"
+  ],
+  "note": "z = 0 is the canal's water surface; the engine draws its water over the _wet slots"
+ },
+ "ways": [
+  "-Y"
+ ],
+ "towpath": "+X",
+ "towpath_width": 1.6,
+ "overhang_m": 0.95,
+ "tile": 8.0,
+ "module": "canal",
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.75,
+ "surfaces": {
+  "m_brick_blue": {
+   "texture": "brick_engineering_blue",
+   "library": "ships",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 0.9,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_brick_blue_wet": {
+   "texture": "brick_engineering_blue",
+   "library": "ships",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.9,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ashlar_trim": {
+   "texture": "limestone_ashlar",
+   "library": "world",
+   "covers_m": [
+    2.3678,
+    2.5938
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_gravel_towpath": {
+   "texture": "towpath_gravel",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_earth_side": {
+   "texture": "earth_path",
+   "library": "world",
+   "covers_m": [
+    6.3022,
+    6.3022
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_earth_bank": {
+   "texture": "grass_rough",
+   "library": "world",
+   "covers_m": [
+    4.0514,
+    4.0514
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_silt_wet": {
+   "texture": "river_bank_detail",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_brick_blue": {
+   "base_color_linear": [
+    0.0887,
+    0.0612,
+    0.0723
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "m_brick_blue_wet": {
+   "base_color_linear": [
+    0.0296,
+    0.0252,
+    0.0252
+   ],
+   "roughness": 0.35,
+   "metallic": 0.0
+  },
+  "m_ashlar_trim": {
+   "base_color_linear": [
+    0.3515,
+    0.314,
+    0.2462
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "m_gravel_towpath": {
+   "base_color_linear": [
+    0.2159,
+    0.1746,
+    0.117
+   ],
+   "roughness": 0.92,
+   "metallic": 0.0
+  },
+  "m_earth_side": {
+   "base_color_linear": [
+    0.0976,
+    0.0723,
+    0.0423
+   ],
+   "roughness": 0.95,
+   "metallic": 0.0
+  },
+  "m_earth_bank": {
+   "base_color_linear": [
+    0.117,
+    0.0976,
+    0.0513
+   ],
+   "roughness": 0.95,
+   "metallic": 0.0
+  },
+  "m_silt_wet": {
+   "base_color_linear": [
+    0.0343,
+    0.0296,
+    0.0194
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  }
+ }
+}

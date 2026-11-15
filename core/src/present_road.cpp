@@ -144,7 +144,7 @@ void road_move_point(const RoadStep& s, i32 map_w, double along, double lane, do
     }
 }
 
-void road_place(const RoadVehicleView& v, double alpha, double behind_m, RoadPlace& out) {
+void road_place(const Map& map, const RoadVehicleView& v, double alpha, double behind_m, RoadPlace& out) {
     using namespace road_pose_impl;
     out = RoadPlace();
     u32 idx = 0;
@@ -156,11 +156,8 @@ void road_place(const RoadVehicleView& v, double alpha, double behind_m, RoadPla
     out.move = s.move;
     out.along = s.len > 0 ? off / s.len : 0;
     out.valid = true;
-    out.x = -1;
-    out.y = -1;
-    (void)idx;
-    // The tile's x and y need the map width; the caller has the map. Encode the index here:
-    out.x = static_cast<i32>(s.tile);
+    out.x = map.tile_x(s.tile);
+    out.y = map.tile_y(s.tile);
 }
 
 void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicleView& v, double alpha, RoadVehiclePose& out, const Terrain* terrain, double lane) {

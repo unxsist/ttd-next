@@ -12,7 +12,7 @@
   "max": [
    8.6526,
    47.75,
-   23.74
+   23.72
   ]
  },
  "parts": [
@@ -27,7 +27,7 @@
    "at": [
     0.0,
     -18.55,
-    20.44
+    20.42
    ],
    "rpm": 24
   }
@@ -46,7 +46,7 @@
   "funnel_main": [
    0.0,
    16.5946,
-   21.19
+   21.17
   ],
   "prop_l": [
    -3.0,
@@ -61,22 +61,22 @@
   "light_mast": [
    0.0,
    -18.5,
-   23.79
+   23.77
   ],
   "light_port": [
    8.42,
    -23.0,
-   14.39
+   14.37
   ],
   "light_starboard": [
    -8.42,
    -23.0,
-   14.39
+   14.37
   ],
   "helm": [
    0.0,
    -22.5,
-   14.59
+   14.57
   ],
   "door": [
    0.0,
@@ -86,10 +86,10 @@
   "soot_funnel": [
    0.0,
    15.9946,
-   20.99
+   20.97
   ]
  },
- "tris": 137914,
+ "tris": 140698,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
@@ -106,7 +106,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 9308008,
+ "bytes": 9497324,
  "problems": [],
  "notes": "Ro-pax ferry of about 1966. Diesel exhaust from funnel_main. Radar scanner part turns about Z (rpm 24). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 17.0,
@@ -198,9 +198,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_ship_grey": {
@@ -379,11 +379,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 12.1,
-  "coverage": 0.531,
-  "area_m2": 15251.56,
+  "px_per_m": 12.0,
+  "coverage": 0.527,
+  "area_m2": 15272.04,
   "borrowed_faces": 6600,
-  "seconds": 39.0,
+  "seconds": 15.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -396,10 +396,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.375,
+   0.381,
    0.015,
-   0.105,
-   0.246
+   0.103,
+   0.247
   ]
  }
 }

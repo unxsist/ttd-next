@@ -304,7 +304,9 @@ def main():
     if not a.get("nowx"):          # the shared weathering layer as the game draws it (no masks here: the engine-computable part)
         from weather import preview
         for k, objs in st.lib.items():
-            cat = "aircraft" if k.startswith("aircraft_") else "airport"
+            if k.startswith("aircraft_"):      # without their masks the preview blotches bare metal; they carry their own story
+                continue
+            cat = "airport"
             for i, o in enumerate(objs):
                 if o.type != "MESH":
                     continue

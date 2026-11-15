@@ -55,9 +55,11 @@ void WbGraphics::Apply(int32 Gi, int32 Textures, int32 ViewDist)
 	Textures = FMath::Clamp(Textures, 0, 3);
 	ViewDist = FMath::Clamp(ViewDist, 0, 3);
 	// Light: ray tracing only at High and Ultra. Off, its acceleration structures are freed (r.RayTracing.EnableOnDemand).
-	const bool bRt = Gi >= 2;
-	Set(TEXT("r.Lumen.HardwareRayTracing"), bRt ? 1.0f : 0.0f, bRt);
-	Set(TEXT("r.RayTracing.Enable"), bRt ? 1.0f : 0.0f, bRt);
+	// Since 15 November no level traces the card's ray tracing by default (perf-gpu: the same light from the game camera
+	// for 6 to 8 ms less at 3440 x 1440); tune graphics.hwrt 1 gives it back to High and Ultra.
+	const bool bRt = Gi >= 2 && FWbTune::Get().F(TEXT("graphics.hwrt"), 0.0f) > 0.5f;
+	Set(TEXT("r.Lumen.HardwareRayTracing"), bRt ? 1.0f : 0.0f, false);
+	Set(TEXT("r.RayTracing.Enable"), bRt ? 1.0f : 0.0f, false);
 	// Textures: the streaming pools, MB. Ultra is the game as it was made (r.Streaming.PoolSize 4000).
 	static const float Pool[3] = { 700.0f, 1200.0f, 2200.0f }, Nanite[3] = { 192.0f, 256.0f, 384.0f };
 	Set(TEXT("r.Streaming.PoolSize"), Textures < 3 ? Pool[Textures] : 0.0f, Textures == 3);

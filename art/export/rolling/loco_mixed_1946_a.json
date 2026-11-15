@@ -12,7 +12,7 @@
   "max": [
    1.49,
    5.8,
-   4.184
+   4.042
   ]
  },
  "parts": [
@@ -229,7 +229,7 @@
    0.42
   ]
  },
- "tris": 78498,
+ "tris": 78834,
  "materials": [
   "m_paint_black",
   "m_paint_red",
@@ -249,11 +249,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 6602788,
+ "bytes": 6695504,
  "problems": [],
  "notes": "Redstart class 2-6-0 (1946): mixed traffic. Steam kit (steam_kit.py). Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). Carrying wheels are plain wheelsets; trucks are kind bogie (a pony truck has one wheelset). Outside cylinders: crosshead and connecting rod as loco_express_a. Runs with its tender tender_late_a: couple the tender's coupler_front to this coupler_rear. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 11.2,
- "tris_all_parts_drawn": 129610,
+ "tris_all_parts_drawn": 129946,
  "material_params": {
   "m_paint_black": {
    "base_color_linear": [
@@ -545,11 +545,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 88.8,
-  "coverage": 0.543,
-  "area_m2": 288.71,
+  "px_per_m": 88.9,
+  "coverage": 0.545,
+  "area_m2": 289.4,
   "borrowed_faces": 10558,
-  "seconds": 24.9,
+  "seconds": 26.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -562,10 +562,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.285,
-   0.093,
-   0.118,
-   0.236
+   0.292,
+   0.095,
+   0.128,
+   0.226
   ]
  }
 }

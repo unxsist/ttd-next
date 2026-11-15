@@ -36,6 +36,10 @@
 #include "wb/present/road_pose.h"
 #define WB_HAVE_ROAD_POSE 1
 #endif
+#if __has_include("wb/present/road_geom.h")
+#include "wb/present/road_geom.h"
+#define WB_HAVE_ROAD_GEOM 1   // roads-engine: roads in eight directions (docs/core/api.md 24)
+#endif
 #if __has_include("wb/present/air.h")
 #include "wb/present/air.h"
 #define WB_HAVE_AIR_POSE 1
@@ -114,6 +118,8 @@ public:
 	// ---- Building (any thread): the core's tools, plans and commands, forwarded (docs/core/api.md, section 14) ----
 	wb::tool::Node NearestNode(int XMm, int YMm) const;
 	wb::Command DragTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
+	/** build-lead: the track drag that finds a way round what is in the dogleg's way (build-core, docs/core/api.md 25). */
+	wb::Command RouteTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
 	wb::Command DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const;
 	/** Engine A (night 3): the core's road drag from tile to tile, one corner at most (wb::tool::drag_road, docs/core/api.md 20.2). */
 	wb::Command DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls, bool bRoute = true) const;
@@ -124,6 +130,8 @@ public:
 	wb::Command RoadDepot(const wb::Map& Map, int X, int Y, int XMm, int YMm) const;
 	/** Engine A (night 3): the same route taken up (the company's own arms; wb::tool::drag_road_remove). */
 	wb::Command DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const;
+	/** build-lead: the road drag node to node in eight headings with curves (roads-core, docs/core/api.md 24.4). */
+	wb::Command DragRoadNodes(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, bool bBendLate, int Cls, wb::tool::Node* Reached = nullptr) const;
 	/** Engine A (night 3): the core's waterway drag, a straight run or an L that climbs through its own locks (wb::tool::drag_waterway, docs/core/api.md 22.2). */
 	wb::Command DragCanal(const wb::Map& Map, int X0, int Y0, int X1, int Y1, bool bBendLate) const;
 	/** Engine A (night 3): the best lock through or next to a tile, or an empty command (wb::tool::suggest_lock, 22.3). */
@@ -145,6 +153,15 @@ public:
 #ifdef WB_HAVE_AIR_POSE
 	static void PoseAircraft(const wb::present::AircraftView& View, double Alpha, wb::present::AircraftPose& Out);
 	static void AirportDraw(const wb::Content& Content, const wb::present::AirportView& View, wb::present::AirportDraw& Out);
+#endif
+#ifdef WB_HAVE_ROAD_GEOM
+	// roads-engine: the road's geometry and its lanes, for drawing roads and driving the town's traffic (api.md 24.3)
+	static void BuildRoadGeometry(const wb::Map& Map, wb::i32 X0, wb::i32 Y0, wb::i32 X1, wb::i32 Y1, wb::present::RoadGeometry& Out, double StepM);
+	static void RoadLaneAt(const wb::Map& Map, const wb::RoadStep& Step, double AlongMm, double LaneM, wb::present::RoadLanePoint& Out);
+	static void RoadNextSteps(const wb::Map& Map, const wb::RoadStep& From, wb::present::RoadStepList& Out);
+	static void RoadFillStep(const wb::Map& Map, const wb::RoadStep* Prev, wb::RoadStep& Step, const wb::RoadStep* Next, wb::i32 LaneMm);
+	static bool RoadMovementsConflict(wb::u16 Road, wb::u8 EntryA, wb::u8 ExitA, wb::u8 EntryB, wb::u8 ExitB);
+	static double RoadLaneOffsetM(wb::u8 Surface, wb::u8 Cls, wb::i32 Year);
 #endif
 #ifdef WB_HAVE_ROAD_POSE
 	static void PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out);

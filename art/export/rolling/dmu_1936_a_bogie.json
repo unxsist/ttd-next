@@ -1,0 +1,76 @@
+{
+ "id": "dmu_1936_a_bogie",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.195,
+   -1.8,
+   0.14
+  ],
+  "max": [
+   1.195,
+   1.8,
+   1.0548
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 21592,
+ "materials": [
+  "nosnow_black",
+  "nosnow_black_rubber",
+  "nosnow_carbon"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1882152,
+ "problems": [],
+ "notes": "moving part of dmu_1936_a; its origin is its pivot",
+ "part_kind": "bogie",
+ "wmask": {
+  "file": "dmu_1936_a_bogie_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 59.3,
+  "coverage": 0.505,
+  "area_m2": 37.67,
+  "borrowed_faces": 816,
+  "seconds": 1.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.439,
+   0.118,
+   0.234,
+   0.471
+  ]
+ },
+ "part_of": "dmu_1936_a",
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.5
+}

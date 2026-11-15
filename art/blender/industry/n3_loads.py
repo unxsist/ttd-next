@@ -540,6 +540,50 @@ def build_ore(seed=61, short=False):
     return {"main": g, "parts": [], "age": 0.5}
 
 
+# ---------------------------------------------------------------- coal: a heap like the ore, on the 1905 kit's coal photograph
+def build_coal(seed=101, short=True):
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    L, W, h = (5.9, 2.36, 1.1) if not short else (3.15, 2.16, 0.82)
+    hf = _heap(g, -W / 2, W / 2, -L / 2, L / 2, SINK, h, "m_coal", seed=seed, n=14 if not short else 11, rough=0.16, p=1.5)
+    for k in range(70 if not short else 40):           # lumps lying on it, a few catching the light
+        u, v = rng.uniform(-0.82, 0.82), rng.uniform(-0.86, 0.86)
+        zz = hf(u * W / 2, v * L / 2) - 0.03
+        sz = rng.uniform(0.05, 0.14)
+        g.blob((u * W / 2, v * L / 2, zz), (sz, sz * rng.uniform(0.7, 1.0), sz * rng.uniform(0.5, 0.8)), "m_coal",
+               jit((0.9, 0.9, 0.9), rng, 0.15, 0.03), seed=rng.randrange(99999), detail=0, lump=0.4)
+    return {"main": g, "parts": [], "age": 0.5}
+
+
+# ---------------------------------------------------------------- sacks: filled sacks stacked on pallets (grain, flour)
+def build_sacks(seed=111, short=True):
+    """Filled sacks laid in courses on two pallets, alternate courses turned across (as a stack is built so it holds),
+    a few slumped, the top course part-taken; dusty hessian and paper sacks."""
+    from parts import sack
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = 1.05
+    cols = [srgb("#8A7658"), srgb("#9A8664"), srgb("#B8AC94"), srgb("#C8C0AC")]
+    for iy in range(2 if short else 4):
+        y0 = -(2 if short else 4) * (P + 0.04) / 2 + iy * (P + 0.04)
+        for ix in range(2):
+            x0 = -P - 0.02 + ix * (P + 0.04)
+            zt = pallet(g, x0, x0 + P, y0, y0 + P, SINK, rng)
+            courses = rng.randint(3, 4)
+            for c in range(courses):
+                along = c % 2 == 0
+                z = zt + c * 0.2
+                for k in range(3):
+                    if c == courses - 1 and rng.random() < 0.3:
+                        continue
+                    t = (k + 0.5) / 3
+                    if along:
+                        sack(g, x0 + P * t, y0 + P / 2, 90.0 + rng.uniform(-4, 4), rng, L=0.92, r=0.2, col=rng.choice(cols), z=z)
+                    else:
+                        sack(g, x0 + P / 2, y0 + P * t, rng.uniform(-4, 4), rng, L=0.92, r=0.2, col=rng.choice(cols), z=z)
+    return {"main": g, "parts": [], "age": 0.45}
+
+
 # ---------------------------------------------------------------- goods: cartons and crates on pallets, a sheet over some
 def build_goods(seed=81, short=False):
     """Manufactured goods as they travel: stacks of cardboard cartons and wooden crates on pallets, banded or wrapped,
@@ -719,6 +763,13 @@ ASSETS = {
                            "the lower part.", age=0.3),
     "load_chips_short_a": _entry(lambda: build_chips(seed=92, short=True), "pulp", "lorry", (3.2, 2.2),
                                  "A heaped load of pulp wood chips for a tipper or walking-floor body, about 1 m high.", age=0.3),
+    "load_coal_short_a": _entry(lambda: build_coal(seed=101, short=True), "coal", "lorry", (3.2, 2.2),
+                                "A heaped load of coal for a tipper body, about 0.8 m high, lumps lying on it (the 1905 kit's coal photograph)."),
+    "load_coal_a": _entry(lambda: build_coal(seed=102, short=False), "coal", "wagon", (6.0, 2.4),
+                          "A heaped load of coal filling the bed's rectangle, about 1.1 m high; in an open wagon its sides hide the lower part."),
+    "load_sacks_short_a": _entry(lambda: build_sacks(seed=111, short=True), "grain", "lorry", (3.2, 2.2),
+                                 "Filled sacks (grain or flour) laid in three or four courses on four pallets, alternate courses turned across, "
+                                 "the top course part-taken; dusty hessian and paper sacks.", age=0.45),
     "load_tank_a": _entry(lambda: build_tank(seed=71), "oil", "wagon", (6.0, 2.4),
                           "A 6 m skid tank: a welded horizontal cylinder (2.04 m across) in faded dark green with rust streaks, dished heads, two "
                           "I-section skids and three saddles, a manhole and lid on top, a vent, a valve and pipe at one end, a ladder at the other.",

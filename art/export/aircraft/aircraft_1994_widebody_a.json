@@ -137,7 +137,7 @@
    4.8
   ]
  },
- "tris": 65020,
+ "tris": 81536,
  "materials": [
   "m_air_paint_grey",
   "m_air_paint",
@@ -152,6 +152,7 @@
   "nosnow_air_fan",
   "m_air_alu_dull",
   "m_air_metal_hot",
+  "m_air_emblem",
   "emit_nav_green",
   "emit_nav_red",
   "emit_strobe",
@@ -159,7 +160,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3378768,
+ "bytes": 6279060,
  "problems": [],
  "notes": "Widebody twin of the 1990s: a 5.7 m fuselage, 31-degree wing with raked tips, two big high-bypass fans, six-wheel main bogies. White with a grey belly; the fin and the fan cowls carry the company colour. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -167,11 +168,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 13.7,
-  "coverage": 0.512,
-  "area_m2": 2882.0,
-  "borrowed_faces": 2460,
-  "seconds": 4.2,
+  "px_per_m": 13.6,
+  "coverage": 0.51,
+  "area_m2": 2911.08,
+  "borrowed_faces": 19128,
+  "seconds": 4.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -184,7 +185,7 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.078,
+   0.087,
    0.01,
    0.034,
    0.455
@@ -406,6 +407,15 @@
    "roughness": 0.55,
    "metallic": 0.8
   },
+  "m_air_emblem": {
+   "base_color_linear": [
+    0.7605,
+    0.7454,
+    0.7011
+   ],
+   "roughness": 0.4,
+   "metallic": 0.0
+  },
   "emit_nav_green": {
    "base_color_linear": [
     0.0212,
@@ -445,5 +455,5 @@
  },
  "shared_part_meshes": [],
  "age": 0.45,
- "tris_all_parts_drawn": 74708
+ "tris_all_parts_drawn": 91224
 }

@@ -38,7 +38,7 @@
   "coverage": 0.63,
   "area_m2": 273.0,
   "borrowed_faces": 0,
-  "seconds": 5.1,
+  "seconds": 6.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -59,6 +59,18 @@
  },
  "part_of": "terminal_2000_a",
  "surfaces": {
+  "m_paint_steel_light": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.75,
+   "normal_strength": 0.15,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
   "m_stone_concrete_white": {
    "texture": "concrete_white_2045",
    "library": "aircraft",

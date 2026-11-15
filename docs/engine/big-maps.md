@@ -109,13 +109,44 @@ moments look the same, and ffmpeg's frame-to-frame change is the same curve (med
 the only spikes are the shot cuts, in both). The ground's window moved five times in the run (1 to 2 s off the thread)
 and the walking grid followed it (60 ms each, on the game thread).
 
+**The 16 km county** (the county generator allowed 2,048 tiles by hand on the small machine, `set_size`; 571,038 map objects,
+701,889 placed, 12 towns), Ultra: working set 4,574 MB, commit 11,612 MB, video 6,702 MB; 74 to 85 fps, game thread 10 ms.
+What grows from 8 to 16 km is the objects (one instance each, all loaded: instanced components 0.7 GB, ray-tracing
+structures 0.72 GB) and two game-thread costs that scaled with the map: house smoke (5,194 puffs, 3.6 ms: every chimney
+on the map smoked and filled the pool) and the people (13,395, 3.8 ms a frame). Both are now limited to the camera's
+reach (chimneys within 2.5 km or 1.5 times the camera's height; people beyond 1.5 km stepped one step in eight).
+
+**Under a 16 GB commit cap** (a Windows job object, as a 16 GB PC with no page file to spare): the 4 km county started in
+1965 runs through, peak commit 9.0 GB, working set 3.1 GB, video 5.6 GB. v0.3 died loading it under the same cap.
+
+**From far up** (the plan: "reads like a quilt"): past 0.5 m a pixel (no gameplay view gets there: the classic
+view is about 0.09, the whole 4 km county 0.44) the ground blends field borders wider and wanders them off the 8 m
+tile steps, and the patchwork is quieter (28 % less colour, tones a third toward the middle), fully at 2.5 m a pixel
+(`wb_ground.py`, `farF`; tune `ground.far_soft`, `ground.far_from_mpp`, `ground.far_over_mpp`). Frames:
+`docs/review/big-maps/8km_region_*`.
+
 A new chunk cost 8.6 to 9.9 ms on the game thread in that build (one a frame while the camera moved fast: 351 in 10 s
 while zooming out). Since then the geometry and the mesh description are made on the worker threads in batches
 (`StreamChunks`, as jobs the game does not wait for: 1.6 to 2.0 ms of game thread per chunk since, the job itself about
 11 ms on a worker), levels have a quarter of hysteresis, and coarse chunks take the land's normals at 4 m. After a cut the
 budget goes up (`terrain.build_ms_burst`, 12 ms) until the view is whole.
 
-## 4. Tools
+## 4. Not done, and what is next
+
+- **32 km with real content.** Core 5's 4,096-tile generator was not ready tonight (the county generator stops at 1,024;
+  allowed 4,096 by hand it did not finish in 15 minutes on the small machine). Measured instead: the core's own 4,096-tile world
+  (flat, no objects) for the size-bound parts, and 8 and 16 km counties for what scales with the content.
+- **Objects by region.** Every map object is one instance, all loaded, all in ray tracing. From the 8 and 16 km counties:
+  about 2.7 KB of RAM and 2 KB of video memory per placed object (8 to 16 km: +474,000 objects, +1.3 GB RAM, +0.95 GB
+  video). A 32 km county at the 16 km county's density (~2.8 M placed) would come to roughly 11 GB of RAM and 11 GB of
+  video memory at Ultra: inside 16 GB of RAM, not inside a 12 GB card at High with room to spare, and not 8 GB at Medium.
+  So 32 km meets the target only with fewer objects (the generator's density) or with this next step. The answer is the terrain's: objects in region chunks round the camera, far
+  regions as merged impostors (one mesh a town block), small things (hedges, props) out of ray tracing.
+- The walking grid's rebuild when the ground window moves is 50 to 65 ms on the game thread (once per ~800 m of panning).
+- Kind map past 8 km at 4 m: 660 MB of video memory at 32 km (two textures); a near window at 2 m and a far map at 8 m
+  would halve it.
+
+## 5. Tools
 
 - `tools/mem/run.sh <label> <script> [--game C:/Games/...] [--commit-cap GB] [--ws-cap GB] [game args]`: one
   measured game through the build PC's Unreal slot: memory every 2 s (`mem.csv`: working set, commit, the game's dedicated

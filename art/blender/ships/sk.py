@@ -997,3 +997,17 @@ def tufts(points, h=0.22, seed=1, slot="foliage_weeds", blades=(5, 10), spread=0
     a.data.foreach_set("value", np.array(tone, np.float32))
     ob.data.update()
     return ob
+
+
+def funnel_band(x, y, z_base, za, zb, a, b, rake, slot, grow=0.006, n=32, name="funnel_band"):
+    """A painted band round an elliptical raked funnel (sk.funnel's shape), standing a hair proud of it."""
+    tr = math.tan(math.radians(rake))
+    V, F = [], []
+    for zz in (za, zb):
+        for k in range(n):
+            t = 2 * math.pi * k / n
+            V.append((x + (a + grow) * math.cos(t), y + (b + grow) * math.sin(t) + (zz - z_base) * tr, zz))
+    for k in range(n):
+        k1 = (k + 1) % n
+        F.append((k, k1, n + k1, n + k))
+    return rs.mesh(name, V, F, slot, "funnel", True)

@@ -568,3 +568,62 @@ ctest --test-dir build/core        # county_matches_its_seed, county_2050_matche
 
 What is keyed (which crop, which house, where a tree stands) comes from a hash of the place and
 a salt, never from a stream, so changing one rule does not re-roll the rest of the county.
+
+## The region (2,048 and 4,096 tiles: 16 and 32 km)
+
+![A 32 km region, seed 3, 1935: one pixel for 4 x 4 tiles (debug colours: fields, pasture, woods dark green, roads white, built-up red)](region_4096.jpg)
+
+`tools/mapgen/region.cpp` (Core 5) makes the big maps aircraft need. It is its own generator,
+not `county.cpp` at a bigger size: the county's rules are made for 2 to 8 km. Whole numbers,
+keyed noise, the same region from a seed on every machine.
+
+- **Land**: a vale rolling a few metres, two or three uplands in the west (humps with ridges and
+  dales, up to about 45 m), a coastal plain falling to the sea along the east edge, with cliffs on
+  some stretches.
+- **Rivers**: found on the land itself. A priority flood on 64 m cells drains every cell to the
+  sea or the map's edge; a basin of about 3 km2 makes a stream; the longest stream is traced first
+  (the trunk), the others end where they meet it (tributaries). Smoothed, then wandered sideways
+  by noise whose wavelength and swing change along the river: irregular meanders. The water
+  falls a metre at a time at weirs at least 8 tiles apart (weir pieces across the channel); a
+  tributary meets its river at the river's level. Width by catchment, from an 8 m brook to a
+  64 m trunk; a river that reaches the sea widens over its last 80 tiles to an estuary three times
+  its width. Valleys fall to the banks, beds 1-2 m deep. Seed 3 at 32 km: 49 rivers.
+- **The sea**: core 4's convention (`Ground::Water`, level 3, `kWorkSea`), 1-2 m deep at the shore,
+  3 m a few tiles out; sand on the shore.
+- **Places**, a hierarchy spaced as real ones are: 3 cities (20,000-24,000 people in 1935, at least
+  N/3 apart, at most one of them a port; blocks of flats in their middles), 11 market towns (1,200-3,200, N/8 apart), 46 villages,
+  90 hamlets; on flat dry land, near water. A town is a street grid of irregular blocks in a
+  noisy disc, houses on every plot facing the road, filled outwards from the middle by distance,
+  built in the period their distance from the middle gives (a Victorian core, newer edges), and a plan that carries its grid outwards as it
+  grows. The core's towns grow them from there.
+- **Roads by class**: each place to its nearest bigger place, cities to two cities, towns to the
+  nearest town; main roads (tarmac) between cities and towns, streets to villages, lanes to
+  hamlets; routed by the game's own road tool (`tool::drag_road` with `route`: round water and
+  steep ground) through waypoints about 80 tiles apart from a coarse search that prices climbs,
+  woods and water, so main roads follow the valleys and bend round the uplands. Between waypoints a
+  road is laid as an **even staircase** (a step east, a step north, ...), which the engine draws as
+  a straight slant road (core 1's rule in WbGround); where the staircase meets water or a building,
+  the routed drag (with bridges) takes over. True diagonal pieces and curves would need the road
+  model to have them (core 1, after tonight); road vehicles drive a staircase a little slower.
+- **Woods** in regions: forests where the land is high or poor, copses scattered through the
+  farmland. Tile forest (`forest_type`, `forest_density`), **not tree objects**: at 32 km tree
+  objects would be millions. (Engine B: draw them from the tile forest.)
+- **Fields** are parcels of about 2 to 10 ha grown from seeds on a jittered grid, spreading at a
+  lower cost along their lie (along the nearest road, else along the contour) and stopped by roads,
+  streams, woods and the places, so their edges are those features. One use per parcel: paddocks by
+  the villages, grazing on slopes, by water and up high, crops on the flat vale, farm by farm in
+  regions; rape only from 1970. Hedges on three parcel boundaries in five and along most roads
+  (690,000 hedge lengths at 32 km); one boundary in twenty-five is a shelterbelt of trees.
+
+```sh
+build/core/mapgen/region --seed 3 --size 4096 --year 1935 --out region.wbsave --preview region.ppm   # 6-8 s
+build/core/mapgen/region --seed 3 --size 4096 --year 1935 --play    # and play it: two airports, a line, a game year
+```
+
+The map is written as a compressed state (27 MB at 32 km), loaded with `Sim::load_state`: as text
+it would be 400 MB.
+
+Not good enough yet: towns are street grids in a disc (the county's towns are far better); the
+uplands read as shading, not as
+landforms with valleys of their own; no backdrop beyond the edge; one sea edge only. Industries
+are core 3's placement (`industries_place_start`), 1,255 at 32 km.

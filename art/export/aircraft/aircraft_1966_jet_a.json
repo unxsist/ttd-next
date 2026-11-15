@@ -142,7 +142,7 @@
    2.75
   ]
  },
- "tris": 40534,
+ "tris": 50582,
  "materials": [
   "m_air_paint_grey",
   "m_air_alu",
@@ -153,6 +153,7 @@
   "glass_cockpit",
   "m_air_paint_dark",
   "nosnow_air_chrome",
+  "m_air_emblem",
   "nosnow_air_intake",
   "nosnow_air_fan",
   "m_air_alu_dull",
@@ -164,7 +165,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2255712,
+ "bytes": 3702380,
  "problems": [],
  "notes": " COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -172,11 +173,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 28.4,
-  "coverage": 0.568,
-  "area_m2": 737.0,
-  "borrowed_faces": 1566,
-  "seconds": 3.9,
+  "px_per_m": 28.2,
+  "coverage": 0.564,
+  "area_m2": 745.3,
+  "borrowed_faces": 12170,
+  "seconds": 6.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -189,10 +190,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.076,
+   0.086,
    0.019,
    0.028,
-   0.456
+   0.454
   ]
  },
  "span": 28.73,
@@ -375,6 +376,15 @@
    "roughness": 0.12,
    "metallic": 1.0
   },
+  "m_air_emblem": {
+   "base_color_linear": [
+    0.7605,
+    0.7454,
+    0.7011
+   ],
+   "roughness": 0.4,
+   "metallic": 0.0
+  },
   "nosnow_air_intake": {
    "base_color_linear": [
     0.0103,
@@ -450,5 +460,5 @@
  },
  "shared_part_meshes": [],
  "age": 0.55,
- "tris_all_parts_drawn": 44998
+ "tris_all_parts_drawn": 55046
 }

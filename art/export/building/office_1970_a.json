@@ -57,10 +57,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 5.4,
-  "coverage": 0.58,
-  "area_m2": 20858.41,
+  "coverage": 0.581,
+  "area_m2": 20851.82,
   "borrowed_faces": 25783,
-  "seconds": 8.5,
+  "seconds": 16.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -74,7 +74,7 @@
   },
   "mean": [
    0.221,
-   0.018,
+   0.017,
    0.1,
    0.217
   ]

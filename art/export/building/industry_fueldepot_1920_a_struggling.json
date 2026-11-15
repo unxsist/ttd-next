@@ -8,28 +8,29 @@
  "length": null,
  "bounds": {
   "min": [
-   -10.816,
-   -10.658,
-   -0.1155
+   -11.2973,
+   -10.7822,
+   -0.1164
   ],
   "max": [
-   11.0159,
-   8.8218,
-   3.7889
+   11.3464,
+   9.411,
+   3.5273
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 10035,
+ "tris": 10324,
  "materials": [
   "nosnow_interior",
   "m_matte",
+  "m_overgrowth",
   "foliage_grass",
   "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 2,
- "bytes": 2267884,
+ "textures": 5,
+ "bytes": 8036120,
  "problems": [],
  "notes": "Overlay for industry_fueldepot_1920_a when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -37,11 +38,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 59.4,
-  "coverage": 0.469,
-  "area_m2": 34.82,
-  "borrowed_faces": 9638,
-  "seconds": 55.3,
+  "px_per_m": 54.3,
+  "coverage": 0.574,
+  "area_m2": 51.06,
+  "borrowed_faces": 9374,
+  "seconds": 19.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -54,10 +55,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.004,
+   0.173,
+   0.017,
    0.001,
-   0.0,
-   0.997
+   0.954
   ]
  },
  "footprint_m": [
@@ -67,7 +68,7 @@
  "made_by": "art/blender/industry",
  "age": 0.7,
  "suggested_age": 0.7,
- "height_m": 3.79,
+ "height_m": 3.53,
  "overlay_of": "industry_fueldepot_1920_a",
  "industry_state": "struggling",
  "era": "deco_and_wire",

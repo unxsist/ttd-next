@@ -35,7 +35,7 @@
    "at": [
     -12.0,
     -17.8476,
-    4.0
+    4.3
    ],
    "axis": [
     0,
@@ -43,11 +43,50 @@
     1
    ],
    "rest_deg": 0.0,
-   "reach_m": [
-    16.6,
-    23.0
+   "yaw_deg": [
+    -70.0,
+    70.0
    ],
-   "note": "swings about the rotunda (Z) and telescopes along its own -Y; parked pointing -Y"
+   "pitch_axis": [
+    1,
+    0,
+    0
+   ],
+   "pitch_deg": [
+    -12.0,
+    4.0
+   ],
+   "reach_m": [
+    14.17,
+    22.17
+   ],
+   "floor_z": 4.3,
+   "note": "swings about Z and tilts about its own X at the rotunda; its cab (nested part) telescopes out to reach a door. To dock: yaw so the bridge points at the door, pitch = atan2(sill - 4.3, horizontal distance), slide = distance - reach_m[0] (0..8)",
+   "parts": [
+    {
+     "mesh": "terminal_2000_a_bridge_cab",
+     "kind": "jet_bridge_cab",
+     "at": [
+      0.0,
+      -14.17,
+      0.0
+     ],
+     "slide_axis": [
+      0,
+      -1,
+      0
+     ],
+     "slide_m": [
+      0.0,
+      8.0
+     ],
+     "yaw_deg": [
+      0.0,
+      0.0
+     ],
+     "note": "nested in the bridge: slides along the bridge's own -Y by 0..8 m (the inner tunnel stays inside the outer one); the bumper at its pivot meets the door sill"
+    }
+   ]
   },
   {
    "mesh": "terminal_2000_a_pier",
@@ -64,7 +103,7 @@
    "at": [
     12.0,
     -17.8476,
-    4.0
+    4.3
    ],
    "axis": [
     0,
@@ -72,9 +111,49 @@
     1
    ],
    "rest_deg": 0.0,
+   "yaw_deg": [
+    -70.0,
+    70.0
+   ],
+   "pitch_axis": [
+    1,
+    0,
+    0
+   ],
+   "pitch_deg": [
+    -12.0,
+    4.0
+   ],
    "reach_m": [
-    16.6,
-    23.0
+    14.17,
+    22.17
+   ],
+   "floor_z": 4.3,
+   "note": "swings about Z and tilts about its own X at the rotunda; its cab (nested part) telescopes out to reach a door. To dock: yaw so the bridge points at the door, pitch = atan2(sill - 4.3, horizontal distance), slide = distance - reach_m[0] (0..8)",
+   "parts": [
+    {
+     "mesh": "terminal_2000_a_bridge_cab",
+     "kind": "jet_bridge_cab",
+     "at": [
+      0.0,
+      -14.17,
+      0.0
+     ],
+     "slide_axis": [
+      0,
+      -1,
+      0
+     ],
+     "slide_m": [
+      0.0,
+      8.0
+     ],
+     "yaw_deg": [
+      0.0,
+      0.0
+     ],
+     "note": "nested in the bridge: slides along the bridge's own -Y by 0..8 m (the inner tunnel stays inside the outer one); the bumper at its pivot meets the door sill"
+    }
    ]
   }
  ],
@@ -86,13 +165,13 @@
   ],
   "gate_a": [
    -12.0,
-   -36.4476,
-   4.4
+   -32.0176,
+   4.3
   ],
   "gate_b": [
    12.0,
-   -36.4476,
-   4.4
+   -32.0176,
+   4.3
   ]
  },
  "tris": 13184,
@@ -117,7 +196,7 @@
   "coverage": 0.712,
   "area_m2": 10584.1,
   "borrowed_faces": 5776,
-  "seconds": 7.0,
+  "seconds": 19.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -148,6 +227,30 @@
    "albedo_gain": 0.9,
    "normal_strength": 0.5,
    "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_light": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.75,
+   "normal_strength": 0.15,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   }
  },

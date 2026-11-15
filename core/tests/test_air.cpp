@@ -5,6 +5,9 @@
 #include "test_util.h"
 #include "wb/api.h"
 #include "wb/present/air.h"
+#include "wb/present/farfield.h"
+#include "wb/mapfile.h"
+#include <algorithm>
 #include "wb/present/why.h"
 
 using namespace wb;
@@ -274,4 +277,104 @@ WB_TEST(aircraft_carry_passengers_with_destinations) {
     }
     std::printf("  destinations: aircraft earned %lld in 30,000 ticks\n", static_cast<long long>(income));
     WB_EXPECT(income > 0);
+}
+
+WB_TEST(an_airport_clears_hedges_and_fields_under_it) {
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    World w;
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    w.companies[0].money = 10000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(1925, 0));
+    const i32 li = w.content->find_airport("airfield");
+    // The first place on the map where the plan is clean, scanning the farmland.
+    i32 bx = -1, by = -1, brot = 0;
+    for (i32 y = 10; y < 200 && bx < 0; y += 6)
+        for (i32 x = 10; x < 240 && bx < 0; x += 6)
+            for (i32 rot = 0; rot < 2 && bx < 0; ++rot)
+                if (w.plan(cmd::build_airport(x, y, rot, li, -2)).ok()) {
+                    bx = x;
+                    by = y;
+                    brot = rot;
+                }
+    WB_EXPECT(bx >= 0);
+    if (bx < 0) return;
+    const u32 before_objects = w.map.objects.live_count();
+    const u64 before = w.hash();
+    WB_MUST(w, cmd::build_airport(bx, by, brot, li, -2));
+    i32 fw, fh;
+    airport_extent(w.content->airports[static_cast<std::size_t>(li)], brot, fw, fh);
+    int loose = 0, crops = 0;
+    for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+        if (!w.map.objects.alive_at(i)) continue;
+        const MapObject& o = w.map.objects.at(i);
+        if ((w.content->objects[o.type].flags & kObjBlocks) != 0) continue;
+        // Anything loose whose 8 m reaches over the footprint (an edge's half length is 4 m).
+        if (o.x_mm >= bx * kTileMm - 4000 && o.x_mm <= (bx + fw) * kTileMm + 4000 && o.y_mm >= by * kTileMm - 4000 && o.y_mm <= (by + fh) * kTileMm + 4000) ++loose;
+    }
+    for (i32 y = by; y < by + fh; ++y)
+        for (i32 x = bx; x < bx + fw; ++x) {
+            const u8 g = w.map.tile(x, y).ground;
+            if (g != static_cast<u8>(Ground::Grass)) ++crops;
+        }
+    std::printf("  an airfield on Marlvale at (%d, %d): %u objects cleared, %d loose things left over it, %d tiles not airfield grass\n", bx, by, before_objects - w.map.objects.live_count(), loose, crops);
+    WB_EXPECT(loose == 0 && crops == 0);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.map.objects.live_count() == before_objects);
+    (void)before;
+}
+
+WB_TEST(object_chunks_follow_changes_and_summaries_add_up) {
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    World w;
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    const Map before = w.map; // a snapshot's copy
+    present::ObjectChunks oc;
+    oc.update(before);
+    std::vector<u32> rev0;
+    for (i32 cy = 0; cy < oc.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < oc.chunks_x(); ++cx) rev0.push_back(oc.revision(cx, cy));
+    // Change a few objects: one goes, one comes in another chunk, one moves.
+    u32 gone = kNoId, moved = kNoId;
+    for (u32 i = 0; i < w.map.objects.slot_count() && (gone == kNoId || moved == kNoId); ++i) {
+        if (!w.map.objects.alive_at(i)) continue;
+        if (gone == kNoId) gone = w.map.objects.id_at(i);
+        else if (w.map.objects.at(i).x_mm > 100 * kTileMm) moved = w.map.objects.id_at(i);
+    }
+    const MapObject g = *w.map.objects.get(gone);
+    w.map.objects.destroy(gone);
+    MapObject fresh = g;
+    fresh.x_mm = 200 * kTileMm + 100;
+    fresh.y_mm = 200 * kTileMm + 100;
+    w.map.objects.create(fresh);
+    MapObject* mv = w.map.objects.get(moved);
+    mv->x_mm -= 64 * kTileMm;
+    const Map after = w.map;
+    oc.update(after);
+    present::ObjectChunks full;
+    full.update(after);
+    int differ = 0, touched = 0;
+    for (i32 cy = 0; cy < oc.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < oc.chunks_x(); ++cx) {
+            std::vector<u32> a = oc.in_chunk(cx, cy), b = full.in_chunk(cx, cy);
+            std::sort(a.begin(), a.end());
+            std::sort(b.begin(), b.end());
+            differ += a != b ? 1 : 0;
+            touched += oc.revision(cx, cy) != rev0[static_cast<std::size_t>(cy * oc.chunks_x() + cx)] ? 1 : 0;
+        }
+    std::printf("  %u objects in %d x %d chunks; after 3 changes: %d chunks' revisions moved, %d lists differ from a fresh index\n", after.objects.live_count(), oc.chunks_x(), oc.chunks_y(), touched, differ);
+    WB_EXPECT(differ == 0);
+    WB_EXPECT(touched >= 2 && touched <= 4);
+    present::ChunkSummary sum;
+    present::summarize_chunk(after, 3, 3, sum, &oc);
+    WB_EXPECT(sum.highest >= sum.lowest && sum.objects == oc.in_chunk(3, 3).size());
+    Sim sim(wbt::game_content());
+    WB_EXPECT(sim.load_map(text, &err));
+    std::vector<present::TownFootprint> towns;
+    present::town_footprints(*sim.snapshot()->map, towns);
+    WB_EXPECT(!towns.empty());
+    for (const present::TownFootprint& t : towns)
+        std::printf("  town %u: tiles (%d, %d) to (%d, %d), %u buildings, %u people, tallest %u m\n", t.town, t.x0, t.y0, t.x1, t.y1, t.buildings, t.population, t.tallest_m);
 }

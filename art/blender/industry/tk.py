@@ -62,6 +62,9 @@ def flat_roof(g, x0, y0, x1, y1, z, rng, parapet=0.45, wall=0.25, parapet_slot="
     pad.build(g, surface, col, var=0.18, wet=0.35)
     g.pop()
     if parapet > 0:
+        # corners: the edges along X (0, 2) own them; an edge along Y stops at the inner face of an X edge that meets it,
+        # so no two pieces overlap at a corner (coplanar overlaps z-fight in Unreal and bake black into the mask)
+        meets = {1: (0 in edges, 2 in edges), 3: (2 in edges, 0 in edges)}
         for k, (a, b) in enumerate((((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0)))):
             if k not in edges:
                 continue
@@ -73,6 +76,14 @@ def flat_roof(g, x0, y0, x1, y1, z, rng, parapet=0.45, wall=0.25, parapet_slot="
                 g.beam(m(a, wall + 0.01, z + 0.12), m(b, wall + 0.01, z + 0.12), 0.02, 0.3, "m_matte", srgb("#2E2D2C"), up=Z, ext=(-wall, -wall))
             e1 = (wall * 0.5, wall * 0.5) if ext else (0.0, 0.0)
             e2 = (wall * 0.5 + 0.04, wall * 0.5 + 0.04) if ext else (0.0, 0.0)
+            if k in meets:
+                m0, m1 = meets[k]
+                e1 = (-wall if m0 else e1[0], -wall if m1 else e1[1])
+                e2 = (-(wall + 0.04) if m0 else e2[0], -(wall + 0.04) if m1 else e2[1])
+            elif not ext:                         # an X edge without ext still covers its corners where a Y edge meets it
+                e1 = (wall * 0.5 if (k == 0 and 3 in edges) or (k == 2 and 1 in edges) else 0.0,
+                      wall * 0.5 if (k == 0 and 1 in edges) or (k == 2 and 3 in edges) else 0.0)
+                e2 = (e1[0] + (0.04 if e1[0] else 0.0), e1[1] + (0.04 if e1[1] else 0.0))
             # 12 mm inside the wall face: where the wall below is carried up to the coping, a parapet flush with it would be
             # coplanar with it (z-fighting, and a mask bake reads coplanar faces as occluded: a soot-black band)
             g.beam(m(a, wall * 0.5 + 0.012, z + parapet / 2 - 0.2), m(b, wall * 0.5 + 0.012, z + parapet / 2 - 0.2), wall, parapet + 0.4, parapet_slot,

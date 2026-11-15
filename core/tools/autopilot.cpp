@@ -42,6 +42,7 @@ using namespace wb;
 namespace {
 
 bool g_quiet = false;
+std::string g_save_path; // --save <file>: the game as it stands at the end (the v0.4 smoke's saves)
 bool g_demand_report = false; // --demand: print what the overlay, the town and station windows would show at the end
 int g_destinations = -1; // --destinations 1, --anywhere 0, else the map's rule (docs/core/api.md 19)
 bool g_roads = false; // --roads (on in the decades game): the road company too (road_pilot.h)
@@ -931,6 +932,7 @@ struct Pilot {
     std::vector<LineRec> air_lines;
     i64 dec_air_income = 0;
     i32 air_retry_year = 0;
+    std::vector<u32> ships_to_sell; // old ships sent to their yard, sold once they are in
     i32 site_min_d = 0;         // a guideway's stations: how far from the town's centre at least (it grows with failed attempts)
     bool site_central = false;  // ... and whether a station may buy the houses under its plaza (and the far one go without a depot)
     std::vector<Project> projects;
@@ -1525,19 +1527,29 @@ struct Pilot {
                 if (w.towns.alive_at(i)) towns.push_back(i);
             std::sort(towns.begin(), towns.end(), [&](u32 a, u32 b) { return w.towns.at(a).population > w.towns.at(b).population; });
             if (towns.size() < 2) return;
-            // Its far end: the biggest town at least kMaglevApartTiles (1.2 km) from the biggest (a
-            // maglev is for distance; a near town has its railway), else the second biggest.
+            // The pair with the best expected return among the five biggest towns at least kMaglevApartTiles
+            // (1.2 km) apart (a maglev is for distance; a near town has its railway): a year's fares grow with
+            // the people at both ends, the guideway's price with the distance, so people x people / distance
+            // (core 2's measurement, 2026-11-15: the biggest town's far pair did not pay back by 2050).
+            // None so far apart: the two biggest.
             constexpr i32 kMaglevApartTiles = 150;
-            std::size_t far = 1;
-            for (std::size_t k = 1; k < towns.size(); ++k) {
-                const Town& t0 = w.towns.at(towns[0]);
-                const Town& tk = w.towns.at(towns[k]);
-                if (max_of(abs_of(tk.cx - t0.cx), abs_of(tk.cy - t0.cy)) >= kMaglevApartTiles) {
-                    far = k;
-                    break;
+            std::size_t near_i = 0, far = 1;
+            i64 best_score = -1;
+            const std::size_t top = min_of<std::size_t>(towns.size(), 5);
+            for (std::size_t i = 0; i < top; ++i)
+                for (std::size_t j = i + 1; j < top; ++j) {
+                    const Town& ti = w.towns.at(towns[i]);
+                    const Town& tj = w.towns.at(towns[j]);
+                    const i32 d = max_of(abs_of(ti.cx - tj.cx), abs_of(ti.cy - tj.cy));
+                    if (d < kMaglevApartTiles) continue;
+                    const i64 score = static_cast<i64>(ti.population) * static_cast<i64>(tj.population) / d;
+                    if (score > best_score) {
+                        best_score = score;
+                        near_i = i;
+                        far = j;
+                    }
                 }
-            }
-            Project pr{Kind::Passengers, town_place(w, towns[0]), town_place(w, towns[far]), {}, kRailMaglev};
+            Project pr{Kind::Passengers, town_place(w, towns[near_i]), town_place(w, towns[far]), {}, kRailMaglev};
             if (co.money < estimate(pr) + reserve) return;
             const std::size_t before = lines.size();
             if (build_line(pr)) {
@@ -1885,8 +1897,35 @@ struct Pilot {
             if (!open_air_line()) air_retry_year = w.cal.year + 5;
             else return;
         }
+        // Ships renewed: one past its life replaced by the era's best for its water and sent to the yard,
+        // sold when it is in.
+        for (std::size_t k = 0; k < ships_to_sell.size();) {
+            const Ship* s = w.ships.get(ships_to_sell[k]);
+            if (s == nullptr) { ships_to_sell.erase(ships_to_sell.begin() + static_cast<std::ptrdiff_t>(k)); continue; }
+            if (s->state == ShipState::InDepot && w.execute(cmd::sell_ship(ships_to_sell[k])).ok()) { ships_to_sell.erase(ships_to_sell.begin() + static_cast<std::ptrdiff_t>(k)); continue; }
+            ++k;
+        }
+        for (LineRec& l : ship_lines) {
+            for (u32 si = 0; si < w.ships.slot_count(); ++si) {
+                if (!w.ships.alive_at(si) || w.ships.at(si).line != l.line || w.ships.at(si).vehicles.empty()) continue;
+                const u32 old = w.ships.id_at(si);
+                if (std::find(ships_to_sell.begin(), ships_to_sell.end(), old) != ships_to_sell.end()) continue;
+                const Ship& s = w.ships.at(si);
+                const VehicleType& vt = content->vehicles[s.vehicles[0]];
+                const i32 age = w.cal.year - s.built_year;
+                if (age < vt.life_years) continue;
+                const i32 nv = water_pilot::ship_for(*content, l.cargo, w.cal.year, vt.waters);
+                if (nv < 0 || co.money < content->vehicles[static_cast<std::size_t>(nv)].price + reserve) continue;
+                w.execute(cmd::line_set_consist(l.line, {nv}));
+                if (!w.execute(cmd::buy_ship(l.line, l.depot)).ok()) continue;
+                w.execute(cmd::ship_to_depot(old, static_cast<i32>(l.depot)));
+                ships_to_sell.push_back(old);
+                SAY("  %d: %s renewed (a %s of %d years, now a %s)\n", w.cal.year, l.name.c_str(), vt.id.c_str(), age, content->vehicles[static_cast<std::size_t>(nv)].id.c_str());
+                return;
+            }
+        }
         // A ship line once a year until there is one, where a maker and a taker share water.
-        if (g_until > 0 && ship_lines.empty() && w.cal.year >= 1910 && co.money >= 50000 + reserve && w.economy_month() % 12 == 5) {
+        if (g_until > 0 && ship_lines.empty() && w.cal.year >= 1910 && co.money >= 20000 + reserve && w.economy_month() % 12 == 5) {
             water_pilot::ShipLine sl;
             if (water_pilot::open_ship_line(w, sl, 2, true)) {
                 LineRec rec;
@@ -2129,9 +2168,9 @@ void demand_report(const World& w) {
     for (std::size_t i = 0; i < snap->stations.size() && snap->map != nullptr; ++i) {
         const StationStatus& st = snap->stations[i];
         for (std::size_t c = 0; c < st.cargo.size(); ++c) {
-            if (st.cargo[c].groups.empty()) continue;
-            OUT("station window, %s, %s: %u waiting, %u changed here last month\n", snap->map->stations[i].name.c_str(), w.content->cargo[c].id.c_str(), st.cargo[c].waiting,
-                st.cargo[c].transferred_last_month);
+            if (st.cargo[c].groups.empty() && (st.cargo[c].waiting == 0 || !st.cargo[c].active)) continue;
+            OUT("station window, %s, %s: %u waiting, rating %u%%, %u loaded and %u lost last month, %u changed here\n", snap->map->stations[i].name.c_str(), w.content->cargo[c].id.c_str(),
+                st.cargo[c].waiting, st.cargo[c].rating / 10u, st.cargo[c].loaded_last_month, st.cargo[c].lost_last_month, st.cargo[c].transferred_last_month);
             int g = 0;
             for (const WaitingGroup& wg : st.cargo[c].groups) {
                 OUT("    %s\n", why_waiting(*snap, st.id, static_cast<u8>(c), wg).c_str());
@@ -2347,7 +2386,11 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
         w.events.clear();
         p.monthly();
-        if (g_roads) roads.monthly(w, g_quiet);
+        if (g_roads) {
+            roads.monthly(w, g_quiet);
+            for (const road_pilot::RLine& rl : roads.lines) // core 1's road company: its month in the road column
+                if (const Line* line = w.lines.get(rl.line); line != nullptr) p.dec_road_income += line->last_month.income;
+        }
         const Company& co = w.companies[0];
         if (month >= 24) {
             for (LineRec& l : p.lines) {
@@ -2641,6 +2684,12 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
     }
     if (g_demand_report && g_print) demand_report(w);
+    if (!g_save_path.empty() && g_print) {
+        std::vector<u8> bytes;
+        w.save_snapshot(bytes);
+        if (!write_file(g_save_path.c_str(), bytes.data(), bytes.size())) OUT("cannot write %s\n", g_save_path.c_str());
+        else OUT("saved %zu bytes to %s\n", bytes.size(), g_save_path.c_str());
+    }
     if (!check) return out;
     // The targets (docs/core/api.md 16.1).
     int failures = 0;
@@ -2694,9 +2743,10 @@ int main(int argc, char** argv) {
         else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]), g_roads = true;
         else if (a == "--destinations") g_destinations = 1;
         else if (a == "--demand") g_demand_report = true;
+        else if (a == "--save" && i + 1 < argc) g_save_path = argv[++i];
         else if (a == "--anywhere") g_destinations = 0;
         else {
-            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--quiet] [--check]\n");
+            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--save file] [--quiet] [--check]\n");
             return 2;
         }
     }

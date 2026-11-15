@@ -1,7 +1,6 @@
 // Ships: quays, shipyards, buying, routing over water, movement, locks at work, berthing
 // (docs/mechanics/15-water.md 4.3 to 4.6, docs/core/api.md 22).
 #include <algorithm>
-#include <map>
 
 #include "sim_internal.h"
 #include "water_internal.h"
@@ -155,6 +154,51 @@ struct SearchNode {
     bool closed = false;
 };
 
+// The search's nodes by tile: a flat table with open addressing (lookups only, never iterated, so its
+// order cannot leak into the result). Grows by doubling; a reference holds until the next new key.
+class NodeTable {
+public:
+    NodeTable() { reset(1u << 12); }
+    SearchNode& operator[](u32 key) {
+        if ((used_ + 1) * 4 > keys_.size() * 3) grow();
+        u32 i = slot(key);
+        if (keys_[i] == kNoId) {
+            keys_[i] = key;
+            vals_[i] = SearchNode();
+            ++used_;
+        }
+        return vals_[i];
+    }
+
+private:
+    std::vector<u32> keys_;
+    std::vector<SearchNode> vals_;
+    u32 used_ = 0;
+    void reset(std::size_t n) {
+        keys_.assign(n, kNoId);
+        vals_.assign(n, SearchNode());
+        used_ = 0;
+    }
+    u32 slot(u32 key) const {
+        const u32 mask = static_cast<u32>(keys_.size() - 1);
+        u32 i = (key * 2654435761u) & mask;
+        while (keys_[i] != kNoId && keys_[i] != key) i = (i + 1) & mask;
+        return i;
+    }
+    void grow() {
+        std::vector<u32> keys = std::move(keys_);
+        std::vector<SearchNode> vals = std::move(vals_);
+        reset(keys.size() * 2);
+        for (std::size_t k = 0; k < keys.size(); ++k) {
+            if (keys[k] == kNoId) continue;
+            const u32 i = slot(keys[k]);
+            keys_[i] = keys[k];
+            vals_[i] = vals[k];
+            ++used_;
+        }
+    }
+};
+
 // The cheapest way over the water from tile `start` to any tile of `goals` (sorted tile indices).
 // Returns false when there is none; `tiles` from start to the goal reached.
 bool search(const World& w, const Hull& h, u32 start, const std::vector<u32>& goals, std::vector<u32>& tiles, i32* why_x = nullptr, i32* why_y = nullptr) {
@@ -174,7 +218,7 @@ bool search(const World& w, const Hull& h, u32 start, const std::vector<u32>& go
         const i64 lo = min_of(dx, dy), hi = max_of(dx, dy);
         return (hi - lo) * kStraightMm + lo * 11313;
     };
-    std::map<u32, SearchNode> nodes;
+    NodeTable nodes;
     std::vector<std::pair<i64, u32>> open; // (f, tile), a min-heap by f then tile
     const auto cmp = [](const std::pair<i64, u32>& a, const std::pair<i64, u32>& b) { return a.first != b.first ? a.first > b.first : a.second > b.second; };
     nodes[start].g = 0;
@@ -246,12 +290,16 @@ void quay_front(const StationPart& p, std::vector<std::pair<i32, i32>>& out) {
         for (i32 x = p.x0; x < p.x0 + p.w; ++x) out.emplace_back(x + kEdgeDx[p.rot & 3], y + kEdgeDy[p.rot & 3]);
 }
 
-// Where a ship of this beam lies alongside a quay part: its middle, and its heading along the quay.
-void berth_point(const StationPart& p, i32 beam_mm, i32& x, i32& y, u16& heading) {
+i32 quay_length_mm(const StationPart& p) { return (p.w + p.h - 1) * kTileMm; }
+
+// Where a ship of this beam lies alongside a quay part, `off` mm along it from its first tile's end
+// (its middle there), and its heading along the quay.
+void berth_point(const StationPart& p, i32 beam_mm, i32 off, i32& x, i32& y, u16& heading) {
     const u8 r = p.rot & 3;
-    // The middle of the quay's front edge.
     i32 ex = (p.x0 * kTileMm + (p.x0 + p.w) * kTileMm) / 2;
     i32 ey = (p.y0 * kTileMm + (p.y0 + p.h) * kTileMm) / 2;
+    if (r == kEdgeS || r == kEdgeN) ex = p.x0 * kTileMm + off;
+    else ey = p.y0 * kTileMm + off;
     const i32 out = kHalfTileMm + kBerthGapMm + beam_mm / 2 - kHalfTileMm; // from the edge into the water
     if (r == kEdgeS) ey = p.y0 * kTileMm - out;
     if (r == kEdgeN) ey = (p.y0 + p.h) * kTileMm + out;
@@ -260,6 +308,40 @@ void berth_point(const StationPart& p, i32 beam_mm, i32& x, i32& y, u16& heading
     x = ex;
     y = ey;
     heading = (r == kEdgeS || r == kEdgeN) ? 0 : 16384;
+}
+
+// A place alongside the quay for a ship this long: the offset of its middle (mm along the quay), the
+// first from the quay's start that no other boat lying there or coming in holds (2 m apart), `prefer`
+// when that is free; -1 when the quay is full. A ship longer than the quay lies across its middle.
+i32 free_berth(const World& w, u32 station, u8 part, i32 len, u32 me, i32 prefer, bool planned = false) {
+    const Station* st = w.stations.get(station);
+    if (st == nullptr || part >= st->parts.size()) return -1;
+    const i32 lq = quay_length_mm(st->parts[part]);
+    const auto free_at = [&](i32 off) {
+        for (u32 i = 0; i < w.ships.slot_count(); ++i) {
+            if (!w.ships.alive_at(i) || w.ships.id_at(i) == me) continue;
+            const Ship& o = w.ships.at(i);
+            if (o.quay_station != station || o.quay_part != part || (!o.berth_claimed && !planned)) continue; // (planning: the boats heading there too)
+            const VehicleType* vt = ship_type(w, o);
+            const i32 olen = vt != nullptr ? vt->length_mm : kTileMm;
+            if (abs_of(off - o.berth_off) < (len + olen) / 2 + 2000) return false;
+        }
+        return true;
+    };
+    if (len >= lq) return free_at(lq / 2) ? lq / 2 : -1;
+    if (prefer >= len / 2 && prefer <= lq - len / 2 && free_at(prefer)) return prefer;
+    for (i32 off = len / 2; off <= lq - len / 2; off += 500)
+        if (free_at(off)) return off;
+    return -1;
+}
+
+// A ship gives up what it holds ahead (a lock it called, a place at a quay) when its plans change.
+void release_claims(World& w, Ship& s, u32 me) {
+    if (s.state == ShipState::InLock) return; // a ship in the chamber goes out first
+    for (Lock& l : w.locks)
+        if (l.ship == me) l.ship = kNoId;
+    s.lock_wait = kNoId;
+    if (s.state != ShipState::Berthed) s.berth_claimed = false;
 }
 
 bool quay_held_by_other(const World& w, u32 station, u8 part, u32 me) {
@@ -450,10 +532,14 @@ bool plan_leg(World& w, u32 index) {
         // The quay part reached: free ones first among those whose front holds the tile.
         i32 part = -1;
         for (const Goal& g : goal_list)
-            if (g.tile == end && (part < 0 || (quay_held_by_other(w, station, static_cast<u8>(part), me) && !quay_held_by_other(w, station, static_cast<u8>(g.part), me)))) part = g.part;
+            if (g.tile == end && (part < 0 || (free_berth(w, station, static_cast<u8>(part), h.length_mm, me, -1) < 0 && free_berth(w, station, static_cast<u8>(g.part), h.length_mm, me, -1) >= 0))) part = g.part;
         const Station* st = w.stations.get(station);
         u16 hd = 0;
-        berth_point(st->parts[static_cast<std::size_t>(part)], h.beam_mm, last.x, last.y, hd);
+        i32 off = free_berth(w, station, static_cast<u8>(part), h.length_mm, me, -1, true);
+        if (off < 0) off = free_berth(w, station, static_cast<u8>(part), h.length_mm, me, -1);
+        if (off < 0) off = min_of(h.length_mm, quay_length_mm(st->parts[static_cast<std::size_t>(part)])) / 2; // full: it will hold off for this place
+        s.berth_off = off;
+        berth_point(st->parts[static_cast<std::size_t>(part)], h.beam_mm, off, last.x, last.y, hd);
         last.kind = kPointBerth;
         s.quay_station = station;
         s.quay_part = static_cast<u8>(part);
@@ -600,7 +686,7 @@ void arrive(World& w, u32 index) {
     u16 along = s.heading;
     if (st != nullptr && s.quay_part < st->parts.size()) {
         i32 bx = 0, by = 0;
-        berth_point(st->parts[s.quay_part], h.beam_mm, bx, by, along);
+        berth_point(st->parts[s.quay_part], h.beam_mm, s.berth_off, bx, by, along);
         if (abs_of(angle_diff(along, s.heading)) > 16384) along = static_cast<u16>(along + 32768);
     }
     start_turn(s, along, ShipState::Berthed, h);
@@ -641,8 +727,21 @@ i64 stop_distance(World& w, u32 index, u32& point, i64& hold_short) {
             // The quay is its own once no other ship lies there or comes in to it (the first to ask, in
             // ship order, has it); until then it holds off.
             if (!s.berth_claimed) {
-                if (quay_held_by_other(w, s.quay_station, s.quay_part, me)) hold_short = h.length_mm + kTileMm;
-                else s.berth_claimed = true;
+                const i32 off = free_berth(w, s.quay_station, s.quay_part, h.length_mm, me, s.berth_off);
+                const Station* st = w.stations.get(s.quay_station);
+                if (off == s.berth_off) {
+                    s.berth_claimed = true;
+                } else if (off >= 0 && st != nullptr && s.quay_part < st->parts.size() && s.seg + 3 < s.route.size()) {
+                    // Its place was taken: another along the same quay (changed while still two stretches off).
+                    u16 hd = 0;
+                    berth_point(st->parts[s.quay_part], h.beam_mm, off, s.route.back().x, s.route.back().y, hd);
+                    s.berth_off = off;
+                    s.berth_claimed = true;
+                    d = -static_cast<i64>(s.seg_off);
+                    for (u32 q = s.seg; q + 1 < s.route.size(); ++q) d += seg_len(s.route[q], s.route[q + 1]);
+                } else {
+                    hold_short = h.length_mm + kTileMm;
+                }
             }
             return d;
         }
@@ -886,7 +985,7 @@ bool route_still_good(const World& w, const Ship& s) {
         const ShipPoint& b = s.route[k + 1];
         const i32 ax = k == s.seg ? px : s.route[k].x, ay = k == s.seg ? py : s.route[k].y;
         const i32 len = static_cast<i32>(isqrt64(static_cast<i64>(b.x - ax) * (b.x - ax) + static_cast<i64>(b.y - ay) * (b.y - ay)));
-        for (i32 d = 0; d <= len; d += 2000) {
+        for (i32 d = 0; d <= len; d += kHalfTileMm) {
             const i32 x = ax + static_cast<i32>(static_cast<i64>(b.x - ax) * d / max_of(len, 1));
             const i32 y = ay + static_cast<i32>(static_cast<i64>(b.y - ay) * d / max_of(len, 1));
             const i32 tx = tile_of_mm(x), ty = tile_of_mm(y);
@@ -1204,6 +1303,7 @@ void apply_edge_tiles(World& w, const std::vector<std::pair<u32, Tile>>& tiles, 
         built.push_back(ch.first);
     }
     build_impl::clear_loose_objects(w, built, &rec);
+    clear_edges_across(w, built, 1, rec); // and the boundaries on and round it
     for (UndoTile& ut : rec.tiles) ut.after = w.map.tile_at(ut.index);
     w.graph_dirty = true;
     ++w.track_revision;
@@ -1223,6 +1323,8 @@ i64 ship_value(const World& w, const Ship& s) {
 }
 
 } // namespace ships_impl
+
+i64 ship_value_of(const World& w, const Ship& s) { return ships_impl::ship_value(w, s); }
 
 Plan ship_command(World& w, const Command& c, bool exec) {
     using namespace ships_impl;
@@ -1441,6 +1543,7 @@ Plan ship_command(World& w, const Command& c, bool exec) {
         s->hold = false;
         s->retry_in = 0;
         if (s->state != ShipState::InDepot && s->state != ShipState::Berthed && s->state != ShipState::InLock) {
+            release_claims(w, *s, static_cast<u32>(c.a[0]));
             s->quay_station = kNoId;
             s->state = ShipState::NoRoute; // it looks for its way at once
         }
@@ -1479,6 +1582,7 @@ Plan ship_command(World& w, const Command& c, bool exec) {
                 s->hold = true;
             }
         } else if (s->state != ShipState::Berthed && s->state != ShipState::InLock) {
+            release_claims(w, *s, static_cast<u32>(c.a[0]));
             s->quay_station = kNoId;
             s->state = ShipState::NoRoute;
             s->retry_in = 0;
@@ -1500,7 +1604,9 @@ void ships_close_month(World& w) {
         const VehicleType* vt = ships_impl::ship_type(w, s);
         if (vt != nullptr && s.state != ShipState::InDepot && s.owner < kMaxCompanies && !w.companies[s.owner].unlimited) {
             const TierRules* tr = w.tier_rules();
-            const i64 year = vt->running_cost;
+            i64 year = vt->running_cost;
+            const i32 past = train_life_permille(w, s) - 1000; // an old boat costs more to keep going, as an old train does
+            if (past > 0) year = year * (1000 + min_of<i64>(1000, 30 * (static_cast<i64>(past) * vt->life_years / 1000))) / 1000;
             const i64 cost = (tr != nullptr ? scale_permille(year, tr->running_permille) : year) / 12;
             Company& co = w.companies[s.owner];
             co.money -= cost;

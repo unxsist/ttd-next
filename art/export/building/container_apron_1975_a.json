@@ -1,0 +1,207 @@
+{
+ "id": "container_apron_1975_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -4.0,
+   -0.32
+  ],
+  "max": [
+   4.0,
+   4.9,
+   1.0
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "crane_rail": [
+   0.0,
+   3.4,
+   0.0
+  ],
+  "lane_0": [
+   0.0,
+   -2.0,
+   0.0
+  ],
+  "lane_1": [
+   0.0,
+   1.3,
+   0.0
+  ]
+ },
+ "tris": 1216,
+ "materials": [
+  "m_paving_quay",
+  "m_ship_dark",
+  "m_rail_trim",
+  "m_iron",
+  "m_road_marking",
+  "m_road_marking_yellow"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 119040,
+ "problems": [],
+ "notes": "Container terminal apron of about 1975 (under the cranes). One tile, origin at its centre on the yard surface, water toward -Y.",
+ "wmask": {
+  "file": "container_apron_1975_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 48.2,
+  "coverage": 0.707,
+  "area_m2": 318.73,
+  "borrowed_faces": 0,
+  "seconds": 2.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.666,
+   0.015,
+   0.049,
+   0.51
+  ]
+ },
+ "module": "terminal",
+ "era": 1970,
+ "crane_rails_y": [
+  3.4
+ ],
+ "note": "the tile behind a container quay tile: the cranes' landside legs run on its rail",
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.55,
+ "surfaces": {
+  "m_paving_quay": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.4,
+   "normal_strength": 0.5,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_dark": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_road_marking": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.4,
+   "normal_strength": 0.5,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_road_marking_yellow": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.4,
+   "normal_strength": 0.5,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_paving_quay": {
+   "base_color_linear": [
+    0.2623,
+    0.2542,
+    0.2232
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  "m_ship_dark": {
+   "base_color_linear": [
+    0.0343,
+    0.0395,
+    0.0423
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  "m_rail_trim": {
+   "base_color_linear": [
+    0.0802,
+    0.0723,
+    0.0648
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_road_marking": {
+   "base_color_linear": [
+    0.552,
+    0.5271,
+    0.4564
+   ],
+   "roughness": 0.75,
+   "metallic": 0.0
+  },
+  "m_road_marking_yellow": {
+   "base_color_linear": [
+    0.552,
+    0.3515,
+    0.0319
+   ],
+   "roughness": 0.75,
+   "metallic": 0.0
+  }
+ }
+}

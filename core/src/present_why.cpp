@@ -572,7 +572,7 @@ std::string why_ship(const Snapshot& s, const present::ShipView& v) {
         if (lock != nullptr && lock->phase == LockPhase::Filling) return "In the lock, rising " + num(lock->rise) + " m.";
         if (lock != nullptr && lock->phase == LockPhase::Emptying) return "In the lock, going down " + num(lock->rise) + " m.";
         return "In the lock while the gates are worked.";
-    case ShipState::WaitingBerth: return "Holding off the quay at " + next + " while another boat lies alongside. A second quay there would take it.";
+    case ShipState::WaitingBerth: return "Holding off the quay at " + next + ": the boats alongside fill it. A longer quay, or a second one there, would take it.";
     case ShipState::Berthed: return "Alongside at " + here + ": " + num(v.load) + " " + unit + " aboard of " + num(v.capacity) + ".";
     case ShipState::NoRoute:
         return "No water this boat can use leads from here to " + next + ". A canal, or a lock where the water steps, would join them; a canal or lock may be too small for it, or a bridge too low (a boat needs 2 m under a deck, a ship 7 m).";

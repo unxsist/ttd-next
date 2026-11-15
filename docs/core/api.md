@@ -705,8 +705,9 @@ sim.submit(cmd::buy_train(line, depot));
 
 - Houses (`ObjectType::population > 0`) belong to the nearest **town** (`cmd::create_town`, or
   the map's `town` lines, which come before the objects). Ten times a month each offers
-  passengers and mail to the best-rated station that reaches it; the station's rating is the
-  share that comes, the rest stays at home.
+  passengers and mail to the stations that reach it: the best rating among them is the share
+  that comes (the rest stays at home), and the stations share it in proportion to their ratings
+  (spec 06 4.4; since 2026-11-15, before that the best-rated took all).
 - A station **collects** a cargo from the moment a train that carries it is bought for a line
   that calls there (so people are waiting when the first train arrives), and **accepts** a
   cargo when the buildings in reach add up to 100 acceptance points
@@ -776,8 +777,7 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | Where a train stops | centred on the platform (as in M1) | far end by default (06 4.3) |
 | Vehicles beyond the platform | load all the same | do not load (06, 11) |
 | Lines | stations in order, round and round | orders with load and unload flags (11) |
-| What houses offer | all to the best-rated station in reach | split between stations by rating (06 4.4) |
-| Waiting cargo | a count per station and cargo | batches with origin and age, transfers (06 4.5, 07 4.4) |
+| Waiting cargo | a count per station and cargo under the anywhere rule; under `rules destinations` (new county games) packets with origin, destination, next stop and age, changes and leg payment (section 19) | batches with origin and age, transfers (06 4.5, 07 4.4; 15) |
 | Frequency in the rating | since a train that carries the cargo last stood there | since one last loaded some (06 4.6) |
 | Vehicle age in the rating | always new | by age (06, 10) |
 | Tunnel price | a portal per open end of each new stretch | by length and portals (02 4.8) |
@@ -986,8 +986,9 @@ flour (three shops in a station's reach are enough).
   the type's ("Westbank Colliery"). Map files: `industry <type id> x y`, after the towns.
 - **Production** (spec 09 4.2, 4.4): every 300 ticks an industry makes a tenth of its month.
   A primary industry makes its base output; a processing one makes as many runs as its stock and
-  capacity allow. It offers that to the best-rated station whose reach (12 tiles) touches its
-  footprint and that collects the cargo, which gets the rating's share. A station collects a
+  capacity allow. It offers that to the stations whose reach (12 tiles) touches its footprint and
+  that collect the cargo: the best rating is the share that comes, and they share it by rating
+  (spec 06 4.4), so a lorry bay or a quay beside a railway station gets its part. A station collects a
   freight cargo once a train that carries it is bought for a line calling there.
 - **Acceptance**: an industry gives 100 points for each cargo it takes in; buildings with
   `accepts` add theirs. Delivered cargo is paid as in spec 07 (coal, grain and flour have their
@@ -1082,6 +1083,38 @@ planks while it is going up.
 `wagon_steel_a`, `wagon_tank_a` and the 1970 timber, ore, steel and tank wagons; loads are their
 `cargo` parts); the others name a look in `asset` (pulp, paper and goods an existing wagon's, the
 fuel tanks and the 1970 plank wagon their kin's).
+
+**Balance, all modes** (the decades autopilot, `wb_autopilot --map <4 km county> --until 2050`,
+Cozy, destinations; 2026-11-15). The autopilot builds the railway's projects in order (the
+first chains, passengers, then the cargo web's bulk chains by rail: wood, iron ore, coal to the
+steel mill, oil, steel), core 1's road company (`road_pilot.h`: town buses, feeders, lorries
+from makers no station serves), one ship line (core 4's `water_pilot.h`) and one air line between
+the biggest towns far apart. Payback is from opening, construction and vehicles together.
+
+| Line (Marlvale 4 km) | Length | Payback | Profit a vehicle-year |
+|---|---|---|---|
+| coal, colliery to power station (rail) | 69 pieces | 3 y 1 m | 13,700 |
+| wood, forest to sawmill (rail) | 55 pieces | 3 y 6 m | 10,200 |
+| iron ore, mine to steel mill (rail, 2 trains) | 178 pieces | 2 y 9 m | 12,000 |
+| oil, wells to refinery (rail) | 114 pieces | 4 y 10 m | 17,000 |
+| passengers, town to town (rail) | 88 to 213 pieces | 2 y 8 m to 6 y 2 m | 10,800 to 14,400 |
+| maglev, Madderbridge to Long Lingholt (2008) | 256 pieces | 3 y 5 m | 57,300 |
+| town buses and feeders (road) | 26 to 102 tiles | under 1 to 3 years | -100 to 3,300 |
+| oil lorries, wells to refinery (road, Sallowwold) | 66 tiles | | 600 |
+| air, Elmby to Pippinworth (airfield, 1934 twins) | 303 tiles (2.4 km) | never | -2,600 a year |
+
+- Sallowwold 4 km (the coastal county) runs the whole steel chain: ore by rail 2 y 11 m, coal to
+  the steel mill 4 y 10 m, steel to the factory (33 pieces) too short to pay back.
+- What each mode is for, as measured: the railway carries the bulk chains and pays back in about
+  three years; road pays on short hops and as feeder (a bus or lorry costs a fiftieth of a train)
+  and is the way to a works the railway cannot reach; air does not pay on a 4 km map (a 2.4 km
+  hop at 30 seats; it needs the 16 and 32 km maps); a ship line opens where a maker and a taker
+  share water (core 4 measures about 16,300 a year on 19,000 for a coal run on Marlvale).
+- **Capacity, not chains, limits freight income**: a well-served industry climbs to four times
+  its base (forests 600 t a month), while the autopilot runs at most two trains on a single
+  track with one passing loop (about 640 t a year each); the rest waits at the station. A player
+  who doubles the track carries it. The era curves bring collieries and iron mines down to a
+  quarter or less of their peak by 2050.
 
 ### 15.6 Towns grow
 
@@ -1834,10 +1867,10 @@ back to open ground at the edge.
 Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinations-and-transfers.md).
 Passengers, mail and freight go to **places** (towns and industries), choose their way over the
 company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
-Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`)
-for trains and road vehicles (a bus from a village out of the railway's reach feeds the train at a
-bus stop of the same station: 362 changes in eight months, the bus paid its legs). Ships and
-aircraft join through 19.4.
+Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`,
+15 tests; GCC at the project's warnings, MSVC /W4, ASan and UBSan) for every mode: trains, buses and
+lorries, ships and aircraft (19.4). A bus from a village out of the railway's reach feeds the train
+at a bus stop of the same station; a lorry brings coal to a train; each leg is paid.
 
 ### 19.1 The rule
 
@@ -1863,8 +1896,10 @@ bool wb::present::place_centre(const Snapshot&, PlaceRef, double& x_m, double& y
 
 ### 19.3 What the screen reads
 
-**The demand overlay**: `Snapshot::flows` (`std::vector<FlowView>`), rebuilt each snapshot from
-the places' monthly tables; only flows with a potential or anything carried or waiting:
+**The demand overlay**: `Snapshot::flows` (`std::vector<FlowView>`), gathered once a second of game
+time from the places' monthly tables (present from the first tick of a game); only flows with a
+potential or anything carried or waiting. Potentials are for passengers and freight; mail flows
+appear once mail is carried, with a potential of 0:
 
 | `FlowView` field | |
 |---|---|
@@ -1898,10 +1933,13 @@ waiting cargo grouped by destination and next stop, largest first:
 | `amount` | units |
 | `oldest_ticks` | how long the longest of them has waited here |
 
-`why_waiting(snapshot, station_id, cargo, group)`: "42 passengers for Elmby wait for a train to
-Madderbridge, where they change." / "8 passengers for Upper Lark cannot get there: none of your
-lines from here reaches a station in Upper Lark that takes passengers." `waiting` stays the
-total; `CargoStatus::transferred_last_month` counts units that changed here.
+`why_waiting(snapshot, station_id, cargo, group)`: "74 passengers for Eastholm wait for the Westbank
+- Midford line to Midford, where they change." / "1,518 passengers for Elmby wait for the
+Madderbridge - Elmby line to Elmby. The first of them have waited 3 months: the line carries too
+few." / "8 passengers for Upper Lark cannot get there: none of your lines from Westbank reaches a
+station of Upper Lark that takes passengers." `waiting` stays the total;
+`CargoStatus::transferred_last_month` counts units that changed here. Groups, like the flows, are
+gathered once a second.
 
 **Money**: leg payments are income like any other (`Books::income`, the line's and the vehicle's
 income). `LineStatus::leg_income_month`, `leg_income_last_month` say how much of a line's income
@@ -1922,62 +1960,77 @@ the player built it for.
 
 A road vehicle, ship or aircraft at a stop calls `carrier_exchange(w, carrier, vehicle_id, mode,
 stop_index)` every `kLoadStep` exactly as a train does, and its line is an ordinary `Line`.
-Routing counts vehicles per line through `for_each_line_vehicle` in `core/src/demand.cpp`:
-add your pool's loop there (one line). Nothing else is mode-specific.
+Routing counts vehicles per line through `for_each_line_vehicle` in `core/src/demand.cpp`, and the
+'DEST' block saves each vehicle's cargo journey fields: trains, road vehicles (core 1), ships
+(core 4) and aircraft (core 5, with a second hold for mail) are all in. Nothing else is
+mode-specific.
 
 ### 19.5 Saving
 
 The destinations state (the rule, packets with destinations, link counts, the places' monthly
 tables) is written in a tagged block at the end of the state stream (`'DEST'`), only when the
 rule is on or anything of it exists, so games on the anywhere rule keep their exact stream and
-hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascending tags.
+hash. Tagged blocks: `u32 tag, u32 byte_count, payload`, ascending tags ('ROAD', 'WATR', 'AIRS',
+then 'DEST', so the vehicles exist when their cargo's journeys load).
 
-### 19.6 Balance under destinations (re-measured 2026-11-15, on main)
+### 19.6 Balance under destinations (final measurement 2026-11-15, main)
 
-New county games use destinations (`tools/mapgen/county.cpp` and the three Marlvale maps say
-`rules destinations`). `wb_autopilot --destinations` / `--anywhere` force a rule; without either it
-plays the map's; `--demand` prints what the overlay and the windows would show at the end. The
-same games, both rules (the build PC, MSVC build, Cozy, main with every mode merged):
+New county and region games use destinations (`tools/mapgen/county.cpp`, `region.cpp` and every
+county map say `rules destinations`). `wb_autopilot --destinations` / `--anywhere` force a rule;
+without either it plays the map's; `--demand` prints what the overlay and the windows would show at
+the end (with each station's rating and losses); `--save <file>` keeps the end state. The same
+games, both rules (the build PC, MSVC build, Cozy):
 
 | Game | Anywhere | Destinations |
 |---|---|---|
 | Marlvale 256, 20 years: balance at the end | ¤1,822,024 | ¤1,805,030 (-0.9 %) |
 | First line pays back | 1 y 9 m | 1 y 10 m |
 | Passenger rating in year 20 | 49 % | 58 % (crowds give up after four patiences instead of growing old) |
-| Second train's rating, with / twin without | (as 16.1) | 63 % / 54 %; `--check` passes |
-| Decades game (4 km, 1905 to 2050): balance in 2050 | ¤1,994,774 | ¤1,912,856 (-4 %) |
-| Passengers a year in 2050 | 227,162 | 228,297 |
-| Maglev Madderbridge - Elmby pays back | 4 y 4 m (¤157,073 built) | 4 y 3 m (¤148,394 built) |
+| `--check` (payback, coal against passengers, money, a second train's rating) | passes | passes |
+| Decades game (4 km, 1905 to 2050, all modes, the road company's buses joined to railway stations): balance in 2050 | ¤1,515,527 | ¤1,710,451 (+13 %) |
+| Passengers a year in 2050 | 218,595 | 221,336 |
+| The maglev the autopilot builds in 2008 | Madderbridge - Long Lingholt: 448 pieces, ¤200,882; ¤44,236 a train-year; **not paid back by 2050** | Madderbridge - Elmby: 354 pieces, ¤159,527; ¤38,055 a train-year; **not paid back by 2050** |
 
-The passenger trains run full under either rule (117 to 119 a trip of 120 on Marlvale, 176 of the
-maglev's), so where people go changes little of the money. (Earlier measurements tonight showed
-the maglev paying back a year slower under destinations; that was the route finder laying a
-different guideway each time, and it now comes out the same either way.)
+**The maglev, plainly.** In this last measurement neither rule's maglev pays back by 2050 (payback
+is counted in economy months, and on the Saga pace 2008 to 2050 is about 6.4 economy years). Both
+earn the same a trip (172 to 174 passengers); what changed earlier that day is the
+autopilot's choice of route (core 3's pick by expected return, merged), which laid much
+longer guideways under both rules: the same games built 254 and 302 pieces and paid back
+in 3 y 3 m (anywhere) and 3 y 10 m (destinations). Destinations do not make the maglev worse; the
+autopilot's guideway routes do. For core 3.
 
-The decades game under destinations, Cozy (units a year by cargo; ratings):
+The decades game under destinations, Cozy (units a year by cargo; ship and air together):
 
-| Year | Balance | Passengers | Coal | Grain | Flour | Wood | Iron | Passenger rating | Freight rating |
-|---|---|---|---|---|---|---|---|---|---|
-| 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 0 | 0 | 79 % | 81 % |
-| 1930 | 310,155 | 111,523 | 19,656 | 20,952 | 23,406 | 14,280 | 26,418 | 71 % | 72 % |
-| 1950 | 599,350 | 142,670 | 21,840 | 25,608 | 27,072 | 15,708 | 30,192 | 65 % | 74 % |
-| 1970 | 804,411 | 132,052 | 24,024 | 24,444 | 27,072 | 18,564 | 33,966 | 61 % | 73 % |
-| 1990 | 1,212,354 | 161,415 | 18,928 | 16,214 | 17,670 | 14,980 | 28,360 | 61 % | 74 % |
-| 2010 | 1,127,678 | 160,871 | 29,848 | 26,532 | 22,560 | 14,980 | 38,286 | 60 % | 74 % |
-| 2030 | 1,609,406 | 243,546 | 28,392 | 28,278 | 27,072 | 14,980 | 42,540 | 56 % | 73 % |
-| 2050 | 1,912,856 | 228,297 | 18,928 | 17,688 | 24,356 | 16,050 | 28,360 | 57 % | 75 % |
+| Year | Balance | Passengers | Coal | Grain | Flour | Wood | Iron | Oil | Road | Ship and air | Passenger rating | Freight rating |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 0 | 0 | 0 | 0 | 0 | 79 % | 81 % |
+| 1930 | 236,604 | 111,523 | 19,656 | 20,952 | 23,406 | 16,560 | 33,054 | 17,206 | 1,586 | 0 | 70 % | 72 % |
+| 1950 | 438,294 | 146,712 | 21,840 | 25,608 | 27,072 | 18,216 | 37,776 | 22,080 | 9,026 | 12,902 | 65 % | 73 % |
+| 1970 | 609,981 | 136,316 | 24,024 | 24,444 | 27,072 | 21,528 | 42,498 | 24,840 | 23,967 | 12,426 | 62 % | 72 % |
+| 1990 | 1,042,320 | 165,940 | 18,928 | 16,214 | 17,670 | 17,388 | 35,400 | 24,620 | 24,555 | 9,097 | 61 % | 73 % |
+| 2010 | 947,571 | 162,214 | 29,848 | 26,532 | 22,560 | 17,388 | 47,790 | 39,392 | 28,663 | 11,610 | 61 % | 73 % |
+| 2030 | 1,418,593 | 224,715 | 28,392 | 28,743 | 27,072 | 17,388 | 53,100 | 40,623 | 27,803 | 9,612 | 57 % | 73 % |
+| 2050 | 1,710,451 | 221,336 | 18,928 | 17,688 | 24,249 | 18,630 | 35,400 | 28,313 | 31,066 | 9,798 | 57 % | 74 % |
 
-The autopilot builds only direct lines, so it never changes trains: transfers are measured by
-`core/tests/test_demand.cpp` (a two-line chain with changes at the middle station, each leg paid;
-a bus feeding a train: 362 changes in eight months, legs of ¤1,774 to the bus; a bus across one
-town; an overloaded express spilling onto the way through a change).
+The autopilot builds direct railway lines; its road company joins town buses to railway stations
+(the v0.4 smoke's `bus_feeds_train`: about 100 people a month change at Madderbridge's station after
+three years). Transfers are measured by `core/tests/test_demand.cpp`: a two-line chain with changes
+at the middle station, each leg paid; a bus feeding a train (legs paid to the bus); a lorry bringing
+coal to the train; a bus across one town; an express overloaded last month spilling onto the way
+through a change.
 
 **Cost** (measured on the small machine under load, a 1,024-tile world with 300 towns, 147 stations, 73
 lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations rule adds about
 0.1 ms a tick to the simulation (offers, re-planning, routes cached until the lines change or the
 month turns). Gathering the overlay and the places' destinations costs 0.8 ms and is done once a
 second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load or
-`publish`); the station windows' groups cost 0.1 ms a snapshot.
+`publish`), and so are the station windows' groups (0.1 to 0.2 ms).
+
+On core 5's 32 km region (seed 3, 1935: 150 places, 1,218 industries; the build PC, MSVC): every
+place's destinations are built in 24 ms when the map loads; the overlay holds 4,564 flows (1,196
+from towns, 3,368 from industries: an industry keeps its top four destinations) and gathers them in
+0.6 ms once a second. **The interface should not draw them all**: show people or freight, cull to
+the view, and hide flows under a few units a month at region zoom.
 
 ## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
 
@@ -2152,7 +2205,7 @@ h` its footprint in tiles (already rotated: w is the x extent), `rot` 0..3, `bui
 side; `rot` turns it counter-clockwise like a map object. Every footprint tile has
 `Tile::station` = the station's slot + 1 and `kTileBlocked`; the land under it is level at the
 airport's `level` (the build levels it and eases the ground round it). Its catchment is the
-footprint grown by 16 tiles.
+footprint grown by 40 tiles (320 m: an airport draws people from a wide area; `part_reach_tiles`).
 
 | Layout | From | Footprint (rot 0) | Runway | Stands | Price (base) |
 |---|---|---|---|---|---|
@@ -2279,20 +2332,64 @@ destinations).
 
 ### 21.5 Big maps (4,096 tiles)
 
-Maps up to 4,096 x 4,096 tiles (32.8 km): `kMaxMapSize` 4,096. Measured numbers (memory per
-tile, chunk storage, generator time, tick cost with many towns and vehicles, save size) follow
-here when measured. The big county: `county --seed 5 --size 4096` (several cities, countryside
-regions, a coast when Core 4's coast is in).
+Maps up to **4,096 x 4,096 tiles (32.8 km)**: `kMaxMapSize` 4,096. The big region generator is
+`tools/mapgen/region.cpp` (`docs/core/county.md`, "The region"); it writes a compressed state that
+the game loads with `Sim::load_state` (a 32 km map as text would be 400 MB).
 
-**For the engine's streaming (Engine B)**, `wb/present/farfield.h` (coming):
+What changed in the core for it (all on main, the goldens unchanged):
+
+- **Train reservations** are kept in pages of 1,024 tiles made on first use. They were dense, 24
+  bytes for every tile: 400 MB at 4,096.
+- **The month's upkeep** is summed by tile chunk and cached while a chunk is unwritten
+  (`Map::chunk_version`, a number that changes at every writing access to a chunk); the cache is
+  filled at load. A month's end read all 16.7 million tiles (a 55 ms stall at 4,096); now it reads
+  the chunks written that month. The towns' yearly paving of country roads likewise (it was a
+  45 ms stall). The upkeep of one tile is one function, `tile_upkeep`.
+- **The map's objects** are a copy-on-write pool in chunks of 1,024 slots (`CowPool`,
+  `wb/pool.h`): a snapshot shares them as it shares the tile chunks. Publishing a snapshot of the
+  32 km region (557,000 objects) copied them whole on every land change (5-7 ms each); now it
+  copies a pointer a chunk. `objects.chunk_unchanged(older, c)` tells which slot chunks changed.
+
+**Measured** on the small machine (one core of an i5-12400, GCC -O2; the machine was busy with other
+builds, so times are on the slow side), region seed 3 at 4,096 tiles, 1935:
+
+| | |
+|---|---|
+| The region | 150 places (3 cities of 20,000-24,000, 11 market towns, 46 villages, 90 hamlets), 14,800 buildings, 712,000 objects (690,000 hedge lengths on parcel boundaries and roadsides), 1,255 industries (core 3's placement), 49 rivers, woods 16 %, fields 68 % in parcels of 2-10 ha |
+| Generating it | 6 to 10 s on a quiet small machine, 17-26 s with the machine busy; 645 MB at the peak |
+| Memory per tile | 33 bytes (the 32-byte `Tile` and a corner): 531 MB for the tiles of a bare 4,096 map, before objects |
+| The game holding it | about 580 MB resident (world and its first snapshot) |
+| Save | 27.6 MB compressed; 5.5 to 17 s to write, 3.7 to 9 s to load (500 MB of raw stream: too slow, see below) |
+| A tick, a game year with 150 towns growing, 1,218 industries and four aircraft | 0.07 ms on average without industries, 0.6-0.7 ms with them; the worst ticks 10-35 ms (a town's monthly planning, one town a tick), once 64 ms on the loaded machine; month ends no longer show |
+| Publishing a snapshot | under 5 ms (was 5-7 ms on every land change) |
+| `state_hash` | 0.8 s at 4,096 (it streams the whole state): fine for a save check, too slow for a lockstep check every few seconds |
+| Aircraft on it | two 1930s airports 32-35 km apart by a city and a market town, four twins: 8 take-offs and 4 landings a game year (35 km at 300 km/h is seven minutes a leg), fares 9,500 against 1,800 in landing fees; the company gains. `tools/smoke/v04/two_airports.sh` saves this at the first fare |
+
+Not good enough yet, said plainly:
+
+- **33 bytes a tile is still 531 MB** at 4,096: within a 16 GB machine's budget, but the `Tile` is
+  32 bytes of which a field tile uses five. The next step is splitting it: ground, heights and
+  forest dense; track, bridges, signals, guideways, depots, roads, stations in sparse per-chunk
+  tables (a change of every `Tile&` user, so not tonight).
+- **Save and load take seconds** at 4,096 (the raw stream is every tile's record); a save should
+  write a chunk's tiles as a run and the compressor should see runs of equal tiles.
+- **A town's monthly planning** costs 5-15 ms on the big map, one town a tick (towns.cpp).
+- `height_grid` is not built (the game keeps its own heights; ask if it should stop doing so).
+
+**For the engine's streaming** (`wb/present/farfield.h`, on main):
 
 | Call | Gives |
 |---|---|
-| `summarize_chunk(map, cx, cy, ChunkSummary&)` | for one 32 x 32 chunk: lowest, highest and mean level, the dominant ground cover, how much is water, forest, fields, built-up, track and road (per mille), and how many objects stand in it |
-| `height_grid(map, x0, y0, step, nx, ny, out_dm)` | a coarse grid of natural heights (decimetres) for far terrain, any step in tiles |
-| `town_footprints(snap, out)` | per town: bounding rectangle of its buildings, centre, population, buildings by height class, tallest, its level: for town impostors |
-| `objects_in_chunk(map, cx, cy, out)` | the object ids standing in a chunk (an index the core keeps), so the near field streams objects by chunk instead of walking the whole pool |
-| `Map::chunk_unchanged` (12.1) | as before: rebuild a chunk only when it changed |
+| `present::ObjectChunks oc; oc.update(snap->map->map)` | the map's objects by tile chunk (32 x 32 tiles): `oc.in_chunk(cx, cy)` the object ids standing in it, `oc.revision(cx, cy)` a number that changes whenever an object in it appears, goes or moves. Keep one `ObjectChunks` and call `update` with each new map snapshot: it re-reads only the object pool's slot chunks that changed (they are shared between snapshots), so it costs what changed, not the map |
+| `present::summarize_chunk(map, cx, cy, summary, &oc)` | a chunk from afar: lowest, highest and mean level; the commonest ground; water, forest, field, built-up, road and track per mille; mean forest density; objects in it |
+| `present::town_footprints(*snap->map, out)` | per town: the rectangle of its buildings, centre, people, buildings by height class, the tallest, the level: for impostors |
+| `Map::chunk_version(cx, cy)`, `Map::chunk_unchanged(older, cx, cy)` | tile chunks, as before: which changed |
+
+Woods on the region are tile forest (`forest_type`, `forest_density` on `ForestFloor`), not tree
+objects. A 4,096 map to load: `build/core/mapgen/region --seed 3 --size 4096 --year 1935 --out
+Region.wbsave` (`Sim::load_state`). The simulation's tiles are 33 bytes each at 4,096 (531 MB); a
+copy the game keeps per tile adds its own.
+
 ## 22. Water: canals, locks, quays, ships (night 3, core 4)
 
 The rules are `docs/mechanics/15-water.md`. Headers: `wb/water.h` (tiles, classes, locks, the
@@ -2354,7 +2451,7 @@ Price `kCanalTile` 450 + 40 a corner-metre of earthworks; salvage 20 %; upkeep 6
 ### 22.3 Locks
 
 ```cpp
-wb::Command s = wb::tool::suggest_lock(map, x, y);         // the best lock through or beside (x, y), or Nop
+wb::Command s = wb::tool::suggest_lock(map, x, y);         // the best lock through or beside (x, y); none fits: one there whose plan says why
 wb::Command l = wb::cmd::build_lock(x, y, up_edge, length); // (x, y) the low end tile, length 3..6
 ```
 
@@ -2393,7 +2490,7 @@ for (const wb::present::LockView& l : snap->locks) {
 
 `ShipView`: `id`, `type`, `owner`, `line`, `state` (`ShipState`), `reason`, `station` / `quay` (the
 quay it holds or heads for), `berthed`, `lock`, `depot`, `next_station`, `speed_q`, `load`,
-`capacity`, income and cost; the rest is for the pose. `ShipState`: `InDepot` (hidden), `Leaving`
+`capacity`, income and cost this month and last and in all, `age_years`, `life_years`, `value` (what it fetches if sold now); the rest is for the pose. An old boat costs more to run, as an old train does (3 % more a year past its design life, at most double). `ShipState`: `InDepot` (hidden), `Leaving`
 (down the slipway at 1 m/s), `UnderWay`, `Slowing`, `Turning` (on the spot: alongside a quay, or
 before setting off the other way; 12 s for half a turn, 30 s over 60 m), `WaitingLock`, `InLock`
 (z follows the chamber), `WaitingBerth` (holding off a quay another boat lies at), `Berthed`,
@@ -2420,16 +2517,16 @@ The buy's plan checks that the ship reaches the line's quays from the yard (`Err
 `Err::ShipTooBig`); `info[0]` capacity, `info[2]` length. `SellShip` (129, in its yard),
 `ShipSetLine` (130), `ShipToDepot` (131, -1 the nearest). Routing: the shortest way over water the
 ship may use (class, beam and lock length, room under bridges: 2 m for a canal boat, 7 m for bigger
-ships), recomputed for every leg. One boat lies at a quay at a time; others hold off.
+ships), recomputed for every leg. A quay takes as many boats alongside as fit along it (2 m apart); the others hold off.
 Events (`Event::mode` 2): `ShipBought`, `ShipLeftDepot`, `ShipArrived`, `ShipDeparted`,
 `ShipEnteredDepot`, `ShipSold`, `ShipLost`, `LockCycle` (a lock, b phase, c ship), `ShipHorn`, and
 `CargoDelivered` from the shared exchange.
 
 ### 22.7 The roster
 
-36 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
+72 rows in `content/vehicles.wbveh` (`mode water`, `waters`, `beam`), one per hull and cargo, asset =
 the art id: narrowboat (1850-1935, canal, 6 km/h, 30 t), sailing barge (1850-1914, canal, 80 t),
-paddle packet (1850-1925, river, 250 passengers or mail), motor barge (1905-1965, canal, 350 t),
+paddle packet (1850-1925, river, 250 passengers or mail), steam launch (1880-1960, canal, 12 km/h, 60 passengers or mail: a river bus), motor barge (1905-1965, canal, 350 t),
 steel motor barge (1965-, canal, 16 km/h, 400 t), motor coaster (1935-1975, river, 750 t), ferry (1965-2040, sea, 600 passengers), container feeder
 (1975-, sea, 4,000 crates of goods), hydrogen coaster (2040-, river, 3,000 t). Ids `<hull>_<cargo>`.
 
@@ -2448,7 +2545,14 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
   `--scene coast --map content/maps/sallowwold.wbmap`: quays at both ports, two coasters and a motor
   barge (year 1950). The saves load like any `.wbsave`.
 - `core/tools/water_pilot.h` (header-only): `open_ship_line(world, out, ships)` finds an industry pair
-  by water and serves it; `place_waterside_pair(...)` places one to measure with.
+  and serves it by water: a quay in reach of each, or, for an industry away from the water, a quay
+  within 14 tiles and a lorry stop on a road by the industry as part of the same station (one station
+  of many parts); and a lock in the weir line when the weir stands between them (`lock_the_weirs`).
+  `place_waterside_pair(...)` places a pair to measure with.
+- **On the shipped Marlvale** it serves the colliery (up the spur) and the power station (above the
+  weir): a river quay with a lorry stop on the colliery's lane, the weir lock, two motor barges:
+  ¤18,975 in all, about 690 t of coal a year, nets ¤16,300 a year (test
+  `water_marlvale_coal_goes_by_barge_through_the_weir`).
   `wb_water_scene --scene pilot --map <map> --place colliery,power_station --years 4 --ships 1`.
 - **Measured** (Marlvale, Cozy, a colliery and a power station placed 54 tiles apart by the river,
   one motor barge): ¤10,275 for two quays, a shipyard and the boat; about 780 t of coal a year; it
@@ -2458,7 +2562,13 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 
 ### 22.10 Not there yet
 
-Aqueducts; `drag_waterway` puts locks only on straight stretches of three tiles;
-no lanes lead to the coast's ports; ships do not age or break down; the shipped counties' primary
-industries mostly stand away from water, so the autopilot finds few ship lines without placing
-industries; one boat per quay (a long quay does not take two).
+- No real port town: the villages keep 17 tiles or more off the coast, so a port's quay reaches no
+  houses; passengers by sea or by the river launch come by bus: a bus stop on the port's lane joined
+  to the quay's station, a bus line from the village. Tested: on Sallowwold two bus lines and a paddle
+  packet between the ports move over 100 changing passengers in two years
+  (`water_buses_feed_a_packet_between_sallowwolds_ports`).
+- Ships age (running cost) but do not break down.
+- `drag_waterway` puts locks only on straight stretches of three tiles; no aqueducts.
+- The 4 km maps' industries stand away from the water: the pilot finds no ship line there.
+- A road bridge built at +1 m over a river closes it to boats (canal boats need 2 m): core 1's
+  decks have no ramps yet.

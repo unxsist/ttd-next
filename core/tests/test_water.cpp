@@ -112,6 +112,8 @@ WB_TEST(water_lock_joins_two_levels_and_cycles_back_on_undo) {
     // A lock of three tiles, 18..20, rising to the west.
     const Plan bad = w.plan(cmd::build_lock(20, 20, kEdgeE, 3));
     WB_EXPECT(!bad.ok());
+    const Plan nowhere = w.plan(tool::suggest_lock(w.map, 60, 40)); // dry land far from any water: a plan that says why
+    WB_EXPECT(!nowhere.ok() && (nowhere.problems[0].code == Err::LockNoWaterBelow || nowhere.problems[0].code == Err::LockNoWaterAbove));
     const Command s = tool::suggest_lock(w.map, 19, 20);
     WB_EXPECT(s.type == CmdType::BuildLock);
     WB_EXPECT_EQ(s.a[2], static_cast<i32>(kEdgeW));
@@ -425,4 +427,170 @@ WB_TEST(water_a_boat_never_sails_over_land_when_its_canal_goes) {
     WB_EXPECT(cut && stood);
     WB_EXPECT(!over_land);
     WB_EXPECT(after >= 1); // dug again, it got there
+}
+
+#include "../tools/water_pilot.h"
+
+WB_TEST(water_marlvale_coal_goes_by_barge_through_the_weir) {
+    // The shipped county: the colliery stands up the spur, the power station by the river above the
+    // weir. A quay on the river with a lorry stop on the colliery's lane (one station), a lock in the
+    // weir line, and a motor barge carry its coal.
+    World w;
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    w.companies[0].money = 10000000;
+    water_pilot::ShipLine sl;
+    WB_EXPECT(water_pilot::open_ship_line(w, sl, 1, true, w.content->find_cargo("coal")));
+    WB_EXPECT_EQ(w.locks.size(), static_cast<std::size_t>(1));
+    u32 carried = 0;
+    for (int m = 0; m < 12; ++m) {
+        for (int t = 0; t < 3000; ++t) w.step();
+        w.events.clear();
+        if (const Line* l = w.lines.get(sl.line)) carried += l->carried_last[static_cast<std::size_t>(sl.cargo)];
+    }
+    WB_EXPECT(carried >= 200); // tonnes in its first year
+}
+
+WB_TEST(water_building_clears_the_boundaries_across_it) {
+    // A fence lying on the line between two tiles (its middle just outside the quay's tile, its
+    // length across it) goes when the quay is built, and comes back with the undo; likewise across a canal.
+    World w;
+    make_water_world(w);
+    const i32 fence = w.content->find_object("prop_rail_fence_8m");
+    WB_EXPECT(fence >= 0);
+    // North-south (rot 1), centred on the west edge of tile 39 at row 5's middle: its centre falls in tile 38.
+    const u32 f1 = WB_MUST(w, cmd::place_object(fence, 39 * kTileMm - 1, 5 * kTileMm + kHalfTileMm, 1, 0)).id;
+    // East-west across canal row 20, centred just south of it.
+    const u32 f2 = WB_MUST(w, cmd::place_object(fence, 30 * kTileMm + kHalfTileMm, 20 * kTileMm - 1, 1, 0, 16)).id; // turned a little
+    WB_EXPECT(w.map.objects.valid(f1) && w.map.objects.valid(f2));
+    WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 3, -2));
+    WB_EXPECT(!w.map.objects.valid(f1));
+    WB_EXPECT(w.execute(cmd::undo()).ok());
+    WB_EXPECT(w.map.objects.valid(f1));
+    WB_EXPECT(w.execute(tool::drag_canal(w.map, *w.content, 39, 20, 25, 20)).ok());
+    WB_EXPECT(!w.map.objects.valid(f2));
+}
+
+WB_TEST(water_a_launch_runs_between_marlvale_quays) {
+    // A river bus on the lower river (canal class): Madderbridge's quay to Long Lingholt's.
+    World w;
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    w.companies[0].money = 10000000;
+    w.cal.year = 1905;
+    u32 st[2] = {kNoId, kNoId};
+    const i32 tx[2] = {119, 216}, ty[2] = {103, 150};
+    for (int k = 0; k < 2; ++k) // the quay nearest the town's middle on the lower river (level 3)
+        for (i32 r = 0; r <= 30 && st[k] == kNoId; ++r)
+            for (i32 y = ty[k] - r; y <= ty[k] + r && st[k] == kNoId; ++y)
+                for (i32 x = tx[k] - r; x <= tx[k] + r && st[k] == kNoId; ++x)
+                    for (i32 rot = 0; rot < 4 && st[k] == kNoId; ++rot) {
+                        if (max_of(abs_of(x - tx[k]), abs_of(y - ty[k])) != r) continue;
+                        const i32 fx = x + kEdgeDx[rot], fy = y + kEdgeDy[rot];
+                        if (!w.map.has_tile(fx, fy) || water_class(w.map, fx, fy) == kWaterNone || w.map.tile(fx, fy).water_level != 3) continue;
+                        const Command c = cmd::build_quay(x, y, rot, 2, -2);
+                        if (w.plan(c).ok()) st[k] = w.execute(c).id;
+                    }
+    WB_EXPECT(st[0] != kNoId && st[1] != kNoId);
+    if (st[0] == kNoId || st[1] == kNoId) return;
+    const Command yc = water_pilot::yard_near(w, 130, 110);
+    const u32 yard = w.execute(yc).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, st[0], 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, st[1], 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {w.content->find_vehicle("launch_passengers")}));
+    WB_MUST(w, cmd::buy_ship(line, yard));
+    u32 carried = 0;
+    for (int m = 0; m < 12; ++m) {
+        for (int t = 0; t < 3000; ++t) w.step();
+        w.events.clear();
+        carried += w.lines.get(line)->carried_last[static_cast<std::size_t>(w.content->passengers)];
+    }
+    // Long Lingholt stands 20 tiles off the river, beyond the quay's reach: alone the launch carries few
+    // (a bus feeding it at a shared station is the way); it must run and carry some.
+    WB_EXPECT(carried >= 1);
+}
+
+WB_TEST(water_a_long_quay_takes_two_boats_alongside) {
+    // A 48 m quay takes two 21 m narrowboats at once, one behind the other: while one lies alongside the
+    // other comes in to its own place (with nothing to load each stays only 5 s).
+    World w;
+    make_water_world(w);
+    const u32 a = WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 6, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(39, 40, kEdgeE, 6, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(44, 20, kEdgeW)).id;
+    ShipRun r = ship_line(w, a, b, yard, "narrowboat_coal");
+    const u32 second = WB_MUST(w, cmd::buy_ship(r.line, yard)).id;
+    bool both = false;
+    for (u32 t = 0; t < 40000 && !both; ++t) {
+        w.step();
+        w.events.clear();
+        const Ship* s1 = w.ships.get(r.ship);
+        const Ship* s2 = w.ships.get(second);
+        both = s1->berth_claimed && s2->berth_claimed && s1->quay_station == s2->quay_station && abs_of(s1->berth_off - s2->berth_off) >= 21000 &&
+               (s1->state == ShipState::Berthed || s2->state == ShipState::Berthed);
+    }
+    WB_EXPECT(both);
+}
+
+#include "wb/road.h"
+#include "wb/station.h"
+
+WB_TEST(water_buses_feed_a_packet_between_sallowwolds_ports) {
+    // People from Garthden ride a bus to its port, change to the paddle packet, cross to the other port
+    // and change to the bus into Old Quillhurst (destinations and transfers, docs/core/api.md 19).
+    World w;
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/sallowwold.wbmap").c_str(), text));
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    w.companies[0].unlimited = true;
+    const std::vector<std::pair<i32, i32>> ports = find_ports(w.map);
+    WB_EXPECT(ports.size() >= 2);
+    if (ports.size() < 2) return;
+    const u32 qa = WB_MUST(w, cmd::build_quay(ports[0].first, ports[0].second, kEdgeE, 6, -2)).id;
+    const u32 qb = WB_MUST(w, cmd::build_quay(ports[1].first, ports[1].second, kEdgeE, 6, -2)).id;
+    const u32 yard = w.execute(water_pilot::yard_near(w, ports[0].first, ports[0].second + 3)).id;
+    const auto stop_near = [&](i32 cx, i32 cy, i32 r, i32 join) {
+        for (i32 d = 0; d <= r; ++d)
+            for (i32 y = cy - d; y <= cy + d; ++y)
+                for (i32 x = cx - d; x <= cx + d; ++x) {
+                    if (max_of(abs_of(x - cx), abs_of(y - cy)) != d || !w.map.has_tile(x, y) || w.map.tile(x, y).road == 0) continue;
+                    const Command c = cmd::build_road_stop(x, y, kPartBusStop, 0, join);
+                    if (w.plan(c).ok()) return w.execute(c).id;
+                }
+        return kNoId;
+    };
+    const auto depot_near = [&](i32 cx, i32 cy) {
+        for (i32 d = 1; d <= 10; ++d)
+            for (i32 y = cy - d; y <= cy + d; ++y)
+                for (i32 x = cx - d; x <= cx + d; ++x)
+                    for (i32 r = 0; r < 4; ++r)
+                        if (w.plan(cmd::build_road_depot(x, y, r)).ok()) return w.execute(cmd::build_road_depot(x, y, r)).id;
+        return kNoId;
+    };
+    WB_EXPECT_EQ(stop_near(ports[0].first - 1, ports[0].second + 2, 4, static_cast<i32>(qa)), qa); // the bus stop is part of the port
+    WB_EXPECT_EQ(stop_near(ports[1].first - 1, ports[1].second + 2, 4, static_cast<i32>(qb)), qb);
+    const u32 ga = stop_near(w.towns.at(1).cx, w.towns.at(1).cy, 6, -2), ob = stop_near(w.towns.at(2).cx, w.towns.at(2).cy, 6, -2);
+    const u32 da = depot_near(w.towns.at(1).cx + 4, w.towns.at(1).cy), db = depot_near(w.towns.at(2).cx + 4, w.towns.at(2).cy);
+    const auto line = [&](u32 s1, u32 s2, const char* v) {
+        const u32 l = WB_MUST(w, cmd::create_line()).id;
+        WB_MUST(w, cmd::line_add_stop(l, s1, 0, 0));
+        WB_MUST(w, cmd::line_add_stop(l, s2, 0, 0));
+        WB_MUST(w, cmd::line_set_consist(l, {w.content->find_vehicle(v)}));
+        return l;
+    };
+    const u32 bus_a = line(ga, qa, "bus_1910_a"), packet = line(qa, qb, "packet_passengers"), bus_b = line(qb, ob, "bus_1910_a");
+    WB_MUST(w, cmd::buy_road_vehicle(bus_a, da));
+    WB_MUST(w, cmd::buy_road_vehicle(bus_b, db));
+    WB_MUST(w, cmd::buy_ship(packet, yard));
+    u32 changed = 0;
+    for (int m = 0; m < 24; ++m) {
+        for (int t = 0; t < 3000; ++t) w.step();
+        for (const Event& e : w.events)
+            if (e.type == EventType::CargoTransferred) changed += e.d;
+        w.events.clear();
+    }
+    WB_EXPECT(changed > 100);
 }

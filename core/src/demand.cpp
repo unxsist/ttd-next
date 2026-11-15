@@ -604,9 +604,9 @@ struct Ranked {
     i64 a = 0;
 };
 
-void keep_top(std::vector<Ranked>& v) {
+void keep_top(std::vector<Ranked>& v, std::size_t keep = static_cast<std::size_t>(kTopDestinations)) {
     std::sort(v.begin(), v.end(), [](const Ranked& x, const Ranked& y) { return x.a != y.a ? x.a > y.a : x.to < y.to; });
-    if (v.size() > static_cast<std::size_t>(kTopDestinations)) v.resize(kTopDestinations);
+    if (v.size() > keep) v.resize(keep);
 }
 
 // Each destination's potential: for people, its share of what the houses offer, the shares
@@ -619,11 +619,9 @@ void refresh_flows(std::vector<PlaceFlow>& flows, const std::vector<Ranked>& top
     if (shares)
         for (const Ranked& r : top) share_sum += share_of(r.a);
     const i64 capped = min_of<i64>(share_sum, kDemandMaxShare);
-    i64 a_sum = 0;
-    for (const Ranked& r : top) a_sum += r.a;
     for (const Ranked& r : top) {
         PlaceFlow* f = flow_entry(flows, r.to, cargo);
-        const i64 pot = shares ? (a_sum > 0 ? base * capped / 1000 * r.a / a_sum : 0) : (total > 0 ? base * r.a / total : 0);
+        const i64 pot = shares ? (share_sum > 0 ? base * share_of(r.a) / 1000 * capped / share_sum : 0) : (total > 0 ? base * r.a / total : 0);
         f->potential = static_cast<u32>(clamp_of<i64>(pot, 0, 0x7FFFFFFF));
     }
 }
@@ -687,7 +685,7 @@ void industry_month(World& w, u32 slot) {
             const PlaceRef to = place_town(w.towns.id_at(i));
             top.push_back(Ranked{to, attraction(w, from, to, true)});
         }
-        keep_top(top);
+        keep_top(top, static_cast<std::size_t>(kTopIndustryDestinations));
         i64 total = 0;
         for (const Ranked& r : top) total += r.a;
         i64 made = ind.cargo[c].produced_last;
@@ -794,13 +792,15 @@ u32 demand_receive(World& w, u32 station_slot, u32 cargo, PlaceRef from, u32 n) 
     const bool freight = !is_town_cargo(w, cargo);
     std::vector<Candidate> places;
     if (n > 0) reachable_places(w, st, here_id, c, places);
-    // Each unit's destination is drawn by attraction (bigger and nearer more); for people the
-    // shares, each capped at a full one, say how many come at all.
+    // People: each destination brings its own share (bigger and nearer more, at most a full
+    // one), so a destination added never takes people from another unless all of them together
+    // pass MAX_SHARE. Freight is drawn by attraction.
     i64 total = 0, shares = 0;
     for (Candidate& cand : places) {
-        cand.weight = attraction(w, from, cand.place, freight);
+        const i64 a = attraction(w, from, cand.place, freight);
+        cand.weight = freight ? a : share_of(a);
         total += cand.weight;
-        shares += share_of(cand.weight);
+        shares += share_of(a);
     }
     CargoPacket p;
     p.from = from;

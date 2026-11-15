@@ -44,7 +44,7 @@
  ],
  "vertex_color": true,
  "textures": 9,
- "bytes": 17106736,
+ "bytes": 17106748,
  "problems": [],
  "notes": "Filling station of the 1960s on 4 x 3 tiles: a broad flat canopy on slim columns over two islands of tall square pumps, its fascia banded red, white and blue (an oil company's colours, no words), fluorescent fittings in the soffit (emit_window), a glass sales kiosk, a buff-brick service building with two roller-shuttered bays (one half open), a concrete forecourt with oil stains, a sign pylon with a blank lightbox, an air line and a stack of tyres. Anchor: door (the kiosk). Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
@@ -52,11 +52,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 15.5,
-  "coverage": 0.651,
-  "area_m2": 2832.01,
+  "px_per_m": 15.6,
+  "coverage": 0.656,
+  "area_m2": 2828.37,
   "borrowed_faces": 0,
-  "seconds": 4.9,
+  "seconds": 5.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -69,10 +69,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.379,
+   0.377,
    0.018,
    0.108,
-   0.38
+   0.382
   ]
  },
  "footprint_m": [

@@ -248,14 +248,21 @@ is on a tile it would take away.
 
 ## 6. Balance
 
-Ships: cheap to buy (a barge ~ a goods wagon pair), very cheap to run per tonne, slow. The
-autopilot runs a ship line on the river (coal or grain by barge) and on the coast, and reports
-income, running cost and tonnes per month beside a train line of the same length. Target: a
-barge line earns about a third of a goods train on the same leg for a fifth of the capital, and
-a coaster between two ports earns well over long distances.
+Ships: cheap to buy, very cheap to run per tonne, slow. Measured with the autopilot's ship line
+(`core/tools/water_pilot.h`, api.md 22.9), Cozy, Marlvale 1905:
+
+| Line | Built for | Carried | Net a year |
+|---|---|---|---|
+| Colliery to power station placed 54 tiles apart by the river, one motor barge | ¤10,275 | 780 t a year | ¤10,900 |
+| The shipped colliery (up the spur, a lorry stop on its lane joined to a river quay) through the weir lock to the power station, two motor barges | ¤18,975 | 440 to 690 t a year | ¤11,000 to ¤16,000 |
+| (A coal train on a line of the same length, 16.1) | about ¤50,000 | | about ¤21,000 a train-year |
+
+A boat earns about half what a train does for a fifth of the capital, and the mine's output, not the
+boat, limits it. Old boats cost more to run past their design life, as old trains do.
 
 ## 7. Not tonight
 
-Aqueducts; buoys; tides; ferries carrying road vehicles; refitting (rows per cargo instead);
+A real port town (the villages keep off the coast's plain: a port's quay reaches no houses, so
+passengers by sea need a feeder); breakdowns; aqueducts; buoys; tides; ferries carrying road vehicles; refitting (rows per cargo instead);
 ships overtaking each other visibly; wake damaging banks; horses on the towpath as entities
 (the engine draws them from the ship's pose).

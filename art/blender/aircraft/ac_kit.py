@@ -42,6 +42,7 @@ MATS = {
     "m_air_alu": (srgb(178, 180, 182), 0.30, 1.0),            # bare aluminium skin, dulled
     "m_air_alu_dull": (srgb(150, 150, 148), 0.46, 1.0),       # cowlings, unpolished panels
     "m_air_livery_fabric": (srgb(232, 230, 222), 0.58, 0.0),  # the company colour on doped fabric: near white, the engine tints it
+    "m_air_emblem": (srgb(226, 224, 218), 0.40, 0.0),         # fin emblems: plain paint (the aged-film photograph streaks across them)
     "m_air_composite": (srgb(214, 216, 214), 0.42, 0.0),      # 2040s painted composite
     "m_air_fabric": (srgb(196, 186, 160), 0.62, 0.0),         # doped linen, silver-cream aged
     "m_air_fabric_tape": (srgb(182, 172, 146), 0.60, 0.0),    # rib tapes, a shade darker
@@ -1133,3 +1134,212 @@ def wing_letters(wing, s0, s1, xc0, xc1, slot="m_paint_black", seed=3, off=0.005
         orient_out(ob, lambda c: Vector((0, 0, 1)))
         obs.append(ob)
     return obs
+
+
+# ================================================================ decals traced into geometry (GPT-image wordmarks and emblems)
+
+def load_mask(path, cols=240, thr=0.5, crop=None, invert=False):
+    """A decal image as a boolean mask, `cols` wide (rows by aspect), row 0 at the TOP. Ink is alpha where the image has it,
+    else dark-on-light or light-on-dark by its mean (or `invert`). crop: (x0, y0, x1, y1) fractions of the image."""
+    im = bpy.data.images.load(path, check_existing=True)
+    w, h = im.size
+    px = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(px)
+    a = px.reshape(h, w, 4)[::-1]                 # top row first
+    if crop:
+        x0, y0, x1, y1 = crop
+        a = a[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
+        h, w = a.shape[:2]
+    alpha = a[..., 3]
+    if alpha.min() < 0.9:
+        ink = alpha
+    else:
+        lum = a[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+        ink = (1.0 - lum) if (lum.mean() > 0.5) != invert else lum
+    rows = max(1, int(round(cols * h / w)))
+    ys = (np.arange(rows) + 0.5) / rows * h
+    xs = (np.arange(cols) + 0.5) / cols * w
+    m = ink[ys.astype(int)[:, None], xs.astype(int)[None, :]] > thr
+    # trim empty margins
+    rr = np.where(m.any(1))[0]
+    cc = np.where(m.any(0))[0]
+    if len(rr) == 0:
+        return m
+    return m[rr[0]:rr[-1] + 1, cc[0]:cc[-1] + 1]
+
+
+def mask_rects(m, grow=0.12):
+    """Rectangles (c0, c1, r0, r1) covering a mask: runs per row, merged down while identical; each grown by `grow` cells so
+    neighbours overlap a hair (same slot, same colour: no seams between rows)."""
+    return [(c0 - grow, c1 + grow, r0 - grow, r1 + grow) for (c0, c1, r0, r1) in _mask_rects(m)]
+
+
+def _mask_rects(m):
+    out = []
+    open_ = {}
+    for r in range(m.shape[0] + 1):
+        runs = set()
+        if r < m.shape[0]:
+            row = m[r]
+            c = 0
+            n = len(row)
+            while c < n:
+                if row[c]:
+                    c0 = c
+                    while c < n and row[c]:
+                        c += 1
+                    runs.add((c0, c))
+                else:
+                    c += 1
+        nxt = {}
+        for run, r0 in open_.items():
+            if run in runs:
+                nxt[run] = r0
+            else:
+                out.append((run[0], run[1], r0, r))
+        for run in runs:
+            if run not in nxt:
+                nxt[run] = r
+        open_ = nxt
+    return out
+
+
+def fus_decal(fus, mask, y0, y1, z0, h, slot="m_air_livery", sides=(1, -1), off=0.005, name="decal"):
+    """A traced decal along a fuselage side: the mask fits in y0..y1 (scaled to height h at most), bottom at z0, read the right
+    way round from both sides."""
+    rows, cols = mask.shape
+    sc = min(h / rows, (y1 - y0) / cols)
+    rects = mask_rects(mask)
+    obs = []
+    for side in sides:
+        outl = []
+        for (c0, c1, r0, r1) in rects:
+            u0, u1 = c0 * sc, c1 * sc
+            a0, a1 = (y0 + u0, y0 + u1) if side > 0 else (y1 - u1, y1 - u0)
+            b0, b1 = z0 + (rows - r1) * sc, z0 + (rows - r0) * sc
+            outl.append([(a0, b0), (a1, b0), (a1, b1), (a0, b1)])
+        ob = patch(lambda a, b, s=side: fus.on_side(a, b, s, off), outl, slot, name=name, rings=(0.0, 1.0), step=max(0.08, h * 0.25))
+        orient_out(ob, lambda c: fus.normal(c))
+        _skin_normals(ob, lambda c: fus.normal(c))
+        tag_decal(ob)
+        obs.append(ob)
+    return obs
+
+
+def fin_decal(fin, mask, s0, s1, xc0, xc1, slot="m_air_paint", off=0.02, name="emblem"):
+    """A traced emblem on both faces of a fin (span along Z): fits chord fractions xc0..xc1 and span s0..s1, centred."""
+    rows, cols = mask.shape
+    d = fin.at(0.5 * (s0 + s1))
+    cw = (xc1 - xc0) * d["c"]
+    sh = s1 - s0
+    sc = min(cw / cols, sh / rows)
+    w_m, h_m = cols * sc, rows * sc
+    yc0 = xc0 + (cw - w_m) / 2 / d["c"]
+    sb = s0 + (sh - h_m) / 2
+    rects = mask_rects(mask)
+    obs = []
+    for up in (True, False):
+        outl = []
+        for (c0, c1, r0, r1) in rects:
+            if up:
+                u0, u1 = c0 * sc, c1 * sc
+            else:
+                u0, u1 = w_m - c1 * sc, w_m - c0 * sc
+            outl.append([(u0, sb + (rows - r1) * sc), (u1, sb + (rows - r1) * sc), (u1, sb + (rows - r0) * sc), (u0, sb + (rows - r0) * sc)])
+
+        def where(a, b, up=up):
+            p, n = fin.surface(b, yc0 + a / d["c"], up)
+            return p + n * off
+        ob = patch(where, outl, slot, name=name, rings=(0.0, 1.0), step=0.07)
+        orient_out(ob, lambda c, up=up: Vector((1 if up else -1, 0, 0)))
+        ob.data.shade_flat()
+        tag_decal(ob)
+        obs.append(ob)
+    return obs
+
+
+LOGO_DIR = os.path.join(HERE, "..", "..", "2d", "night3", "airlines")
+LOGO_SPEC = {}       # era: {"word": (file, crop or None), "emblem": (file, crop or None)}; filled from airlines/logos.json when it exists
+
+
+def _logo(era, kind):
+    import json
+    if not LOGO_SPEC:
+        p = os.path.join(LOGO_DIR, "logos.json")
+        if os.path.exists(p):
+            LOGO_SPEC.update(json.load(open(p)))
+    spec = LOGO_SPEC.get(era, {}).get(kind)
+    if not spec:
+        return None
+    path = os.path.join(LOGO_DIR, spec["file"])
+    if not os.path.exists(path):
+        return None
+    return load_mask(path, cols=spec.get("cols", 260), crop=spec.get("crop"), thr=spec.get("thr", 0.5), invert=spec.get("invert", False))
+
+
+def company_title(fus, era, y0, y1, z0, h, seed=1, slot="m_air_livery"):
+    """The airline's wordmark (traced from its GPT-image decal sheet when there is one), else block capitals."""
+    m = _logo(era, "word")
+    if m is not None:
+        return fus_decal(fus, m, y0, y1, z0, h, slot=slot, name="title")
+    return fus_titles(fus, y0, y1, z0, h, slot=slot, seed=seed, text=COMPANY[era])
+
+
+def company_emblem(fin, era, s0, s1, xc0, xc1, slot="m_air_emblem"):
+    m = _logo(era, "emblem")
+    if m is None:
+        return []
+    return fin_decal(fin, m, s0, s1, xc0, xc1, slot=slot)
+
+
+def _skin_normals(ob, normal_fn):
+    """Custom split normals from the skin under a decal, so its traced cells shade exactly as the paint around them."""
+    me = ob.data
+    me.shade_smooth()
+    ns = []
+    for loop in me.loops:
+        ns.append(tuple(normal_fn(me.vertices[loop.vertex_index].co)))
+    try:
+        me.normals_split_custom_set(ns)
+    except Exception:  # noqa: BLE001
+        me.shade_flat()
+
+
+def tag_decal(ob):
+    """Marks a decal's vertices (float point attribute "decal" = 1): after the occlusion bake they take the skin's colour."""
+    me = ob.data
+    a = me.attributes.get("decal") or me.attributes.new("decal", "FLOAT", "POINT")
+    a.data.foreach_set("value", np.ones(len(me.vertices), np.float32))
+    return ob
+
+
+def decal_colours_from_skin(body):
+    """Gives every decal vertex the vertex colour of the nearest skin vertex (a raised decal's own occlusion reads as stripes)."""
+    from mathutils import kdtree
+    me = body.data
+    if "decal" not in me.attributes or "Color" not in me.color_attributes:
+        return 0
+    n = len(me.vertices)
+    tag = np.zeros(n, np.float32)
+    me.attributes["decal"].data.foreach_get("value", tag)
+    dec = np.where(tag > 0.5)[0]
+    skin = np.where(tag <= 0.5)[0]
+    if not len(dec) or not len(skin):
+        return 0
+    co = np.empty(n * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    kd = kdtree.KDTree(len(skin))
+    for i, k in enumerate(skin):
+        kd.insert(co[k], i)
+    kd.balance()
+    ca = me.color_attributes["Color"]
+    col = np.empty(n * 4, np.float32)
+    ca.data.foreach_get("color", col)
+    col = col.reshape(-1, 4)
+    for k in dec:
+        _, i, _ = kd.find(co[k])
+        col[k] = col[skin[i]]
+    ca.data.foreach_set("color", col.ravel())
+    me.update()
+    return len(dec)

@@ -106,6 +106,7 @@ void demand_flows(const World& w, std::vector<FlowView>& flows, std::vector<std:
                   std::vector<std::vector<DestinationView>>* industry_dest);
 // towns.cpp: towns through the decades (docs/core/api.md 17.5), once a tick
 void towns_step(World& w);
+void towns_warm_caches(World& w); // fill the by-chunk caches at load, so no year's end reads the whole map
 
 
 // ---- Through time (docs/core/api.md 17.2) ----

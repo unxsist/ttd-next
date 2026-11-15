@@ -681,26 +681,36 @@ void AWbLife::Step(double Dt)
 		StepHerds(Dt);
 	}
 	int32 Walking = 0, Hidden = 0;
+	// big maps and memory: somebody far from the camera (life.step_far_m) is stepped one step in eight, eight steps' worth at
+	// once: nobody can see them move from there, and a big map has tens of thousands of them.
+	const double StepFar = FWbTune::Get().F(TEXT("life.step_far_m"), 1500.0f);
+	const bool bThrottle = bHaveEye && !bReview && StepFar > 0.0;
 	for (int32 I = 0; I < Agents.Num(); ++I)
 	{
 		FAgent& A = Agents[I];
 		A.Was = A.Now;
 		A.bJumped = false;
 		if (bReview) { StepReview(A, Dt); continue; }
+		double D = Dt;
+		if (bThrottle && FVector2D::DistSquared(A.Now.Pos, EyeXY) > StepFar * StepFar && A.Role != ERole::Draught && A.Role != ERole::Rider)
+		{
+			if (((int64(I) + StepsDone) & 7) != 0) { continue; }
+			D = Dt * 8.0;
+		}
 		switch (A.Role)
 		{
-		case ERole::Villager: StepVillager(A, I, Dt); break;
-		case ERole::Walker: StepWalker(A, I, Dt); break;
-		case ERole::Worker: StepWorker(A, Dt); break;
-		case ERole::Passenger: StepPassenger(A, I, Dt); break;
-		case ERole::Porter: StepPorter(A, I, Dt); break;
-		case ERole::Guard: StepGuard(A, I, Dt); break;
-		case ERole::Herd: if (Herds.IsValidIndex(A.Group)) { StepHerdAnimal(A, I, Herds[A.Group], Dt); } break;
-		case ERole::Duck: StepDuck(A, I, Dt); break;
-		case ERole::Bird: StepBird(A, I, Dt); break;
-		case ERole::Hen: StepHen(A, Dt); break;
+		case ERole::Villager: StepVillager(A, I, D); break;
+		case ERole::Walker: StepWalker(A, I, D); break;
+		case ERole::Worker: StepWorker(A, D); break;
+		case ERole::Passenger: StepPassenger(A, I, D); break;
+		case ERole::Porter: StepPorter(A, I, D); break;
+		case ERole::Guard: StepGuard(A, I, D); break;
+		case ERole::Herd: if (Herds.IsValidIndex(A.Group)) { StepHerdAnimal(A, I, Herds[A.Group], D); } break;
+		case ERole::Duck: StepDuck(A, I, D); break;
+		case ERole::Bird: StepBird(A, I, D); break;
+		case ERole::Hen: StepHen(A, D); break;
 		case ERole::Draught: case ERole::Thing: case ERole::Rider: break;      // moved by their cart, their porter
-		default: StepIdler(A, I, Dt); break;
+		default: StepIdler(A, I, D); break;
 		}
 		if (A.bJumped) { A.Was = A.Now; }
 		Walking += A.Speed > 0.1 ? 1 : 0;

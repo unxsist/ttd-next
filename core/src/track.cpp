@@ -1,4 +1,5 @@
 #include "wb/track.h"
+#include "wb/road.h"
 #include "wb/balance.h"
 
 #include <algorithm>
@@ -388,7 +389,7 @@ bool curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out) {
     using namespace curve_impl;
     out = CurveInfo();
     if ((c.turn != 1 && c.turn != -1) || c.heading > 7 || c.radius_mm < 1000 || c.radius_mm > kCurveMaxRadiusMm) return false;
-    if (c.layer != kLayerSurface && c.layer != kLayerGuide) return false;
+    if (c.layer != kLayerSurface && c.layer != kLayerGuide && c.layer != kRoadCurveLayer) return false; // a road curve: wb/road.h
     const int hin = c.heading;
     const int hout = (hin + c.turn) & 7;
     const i64 r = c.radius_mm;
@@ -450,7 +451,7 @@ bool curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out) {
         PieceRef pr = 0;
         const i32 nx = x + kHeadingHx[best];
         const i32 ny = y + kHeadingHy[best];
-        if (!piece_between_nodes(map, static_cast<Layer>(c.layer), x, y, nx, ny, pr)) return false;
+        if (c.layer == kRoadCurveLayer ? !road_piece_between(map, x, y, nx, ny, pr) : !piece_between_nodes(map, static_cast<Layer>(c.layer), x, y, nx, ny, pr)) return false;
         out.pieces.push_back(pr);
         x = nx;
         y = ny;

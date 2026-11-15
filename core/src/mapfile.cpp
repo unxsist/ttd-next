@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "sim_internal.h"
+#include "wb/road.h"
 #include "wb/text.h"
 
 namespace wb {
@@ -507,6 +508,13 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             for (int i = 0; i < 5; ++i)
                 if (!parse_i32(ln[static_cast<std::size_t>(i) + 1], a[i])) return ld.fail("road needs: x y class edges surface");
             if (!ld.run(cmd::set_road(a[0], a[1], a[2], a[3], a[4]))) return false;
+        } else if (k == "roadcurve") {
+            // roadcurve hx hy heading left|right radius_mm: a big road curve (docs/core/api.md 24.2)
+            i32 hx = 0, hy = 0, heading = -1, radius = 0;
+            if (!parse_i32(ln[1], hx) || !parse_i32(ln[2], hy) || !parse_i32(ln[3], heading) || heading < 0 || heading > 7 || (ln[4] != "left" && ln[4] != "right") ||
+                !parse_i32(ln[5], radius))
+                return ld.fail("roadcurve needs: hx hy heading left|right radius_mm");
+            if (!ld.run(cmd::set_road_curve(hx, hy, heading, ln[4] == "right" ? 1 : -1, radius))) return false;
         } else if (k == "plan") {
             i32 n = 0;
             if (!parse_i32(ln[2], n) || n < 1 || n > static_cast<i32>(town_ids.size())) return ld.fail("plan refers to an unknown town number");
@@ -837,6 +845,19 @@ void map_save_text(const World& world, std::string& out) {
             append_int(out, road_surface(t.road));
             out += "\n";
         }
+    }
+    for (std::size_t i = 0; i < m.road_curves.size(); ++i) {
+        const TrackCurve& cv = m.road_curves[i];
+        if (i == 0) out += "\n# roadcurve hx hy heading left|right radius_mm   (a big road curve: its corner node, the heading in)\n";
+        out += "roadcurve ";
+        append_int(out, cv.hx);
+        out += " ";
+        append_int(out, cv.hy);
+        out += " ";
+        append_int(out, cv.heading);
+        out += cv.turn > 0 ? " right " : " left ";
+        append_int(out, cv.radius_mm);
+        out += "\n";
     }
 
     out += "\n# track x y pieces\n";

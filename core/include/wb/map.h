@@ -112,7 +112,7 @@ constexpr u8 road_surface(u16 road) { return static_cast<u8>((road >> 8) & 7u); 
 constexpr u16 make_road(int cls, int edges, int surface) {
     return static_cast<u16>((edges & 0xF) | ((cls & 7) << 4) | ((surface & 7) << 8));
 }
-enum RoadClass : u8 { kRoadNone = 0, kRoadLane = 1, kRoadStreet = 2, kRoadMain = 3, kRoadArterial = 4 };
+enum RoadClass : u8 { kRoadNone = 0, kRoadLane = 1, kRoadStreet = 2, kRoadMain = 3, kRoadArterial = 4, kRoadMotorway = 5 }; // motorway: docs/core/api.md 24.6
 // May a guideway pylon stand on this road's verge (docs/core/api.md 17.8)? A straight road or the
 // end of one (no junction, no bend) of a lane, a street or a main road; never an arterial's
 // carriageway. (A level crossing is refused by its track.)
@@ -304,6 +304,12 @@ public:
     std::vector<CurveInfo> curve_info;
     std::vector<std::pair<u32, u32>> curve_index; // (piece key, curve << 16 | position along it), sorted
     void rebuild_curves(); // (track.cpp)
+    // Big road curves (docs/core/api.md 24.2): TrackCurve records on the road (layer 0), what each is on
+    // the map, and an index (road piece key, curve << 16 | position), sorted. rebuild_road_curves() after a change.
+    std::vector<TrackCurve> road_curves;
+    std::vector<CurveInfo> road_curve_info;
+    std::vector<std::pair<u32, u32>> road_curve_index;
+    void rebuild_road_curves(); // (road_geom.cpp)
 
 private:
     struct TileChunk {

@@ -6,7 +6,9 @@
 
 #include "wb/command.h"
 #include "wb/map.h"
+#include "wb/track.h"
 #include "wb/types.h"
+#include "wb/world.h"
 
 namespace wb {
 
@@ -28,7 +30,11 @@ constexpr i32 kMaxClimbM = 3;          // a road tile's corners differ by at mos
 // ---- Movements through a tile (keeping left) ----------------------------------------
 constexpr i32 kRoadLaneMm = 1500;   // the lane centre off the road's centre line, for lengths
 constexpr i32 kRoadMinGapMm = 1500; // between bumpers
-constexpr u16 kMoveLenMm[7] = {8000, 3927, 8639, 12712, 12712, 4000, 4000}; // by RoadMove
+// Fixed lengths by RoadMove: on a piece the step's own (road_fill_geometry); turning round and a bay's
+// manoeuvre are a three-point turn (in, forward right, back, forward right, out: 4 m + pi * kTurnRadiusMm).
+constexpr i32 kTurnRadiusMm = 5121;
+constexpr u16 kMoveLenMm[7] = {8000, 5657, 5657, 20088, 20088, 4000, 4000};
+constexpr i32 kBayStandMm = 8544; // where a vehicle stands in a bay: the end of the forward turn
 // RoadMove for coming in by edge `entry` and leaving by `exit` (equal: turning round).
 constexpr u8 road_move_of(u8 entry, u8 exit) {
     const u8 d = static_cast<u8>((exit - entry) & 3u);
@@ -48,6 +54,80 @@ constexpr u8 road_era_surface(i32 cls, i32 year) {
     return year < 1900 ? kSurfaceEarth : (year < 1950 ? kSurfaceGravel : kSurfaceTarmac);
 }
 
+// ---- The road in eight directions (docs/core/api.md 24.1) -----------------------------
+// Every pair of a tile's arms is a piece between their edge midpoints, the track's six pieces: two
+// opposite arms a straight, two adjacent ones a chord at 45 degrees. A run of chords is a diagonal road.
+constexpr int road_arm_count(u16 road) { return ((road >> 0) & 1) + ((road >> 1) & 1) + ((road >> 2) & 1) + ((road >> 3) & 1); }
+constexpr bool road_is_junction(u16 road) { return road_class(road) != kRoadNone && road_arm_count(road) >= 3; }
+constexpr bool road_is_dead_end(u16 road) { return road_class(road) != kRoadNone && road_arm_count(road) == 1; }
+// The piece between two edges of a tile (and the direction that runs from `from` to `to`), or -1.
+constexpr int road_piece_of(u8 from, u8 to, u32* dir = nullptr) {
+    for (int p = 0; p < kPieceCount; ++p) {
+        if (kPieceEndA[p] == from && kPieceEndB[p] == to) {
+            if (dir != nullptr) *dir = 0;
+            return p;
+        }
+        if (kPieceEndB[p] == from && kPieceEndA[p] == to) {
+            if (dir != nullptr) *dir = 1;
+            return p;
+        }
+    }
+    return -1;
+}
+constexpr u8 road_pieces(u16 road) {
+    u8 out = 0;
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((road & (1u << kPieceEndA[p])) != 0 && (road & (1u << kPieceEndB[p])) != 0) out = static_cast<u8>(out | (1u << p));
+    return out;
+}
+// The year a class is first built: lane, street, main road 1850, arterial 1920, motorway 1960.
+constexpr i32 road_class_year(i32 cls) { return cls >= kRoadMotorway ? 1960 : (cls == kRoadArterial ? 1920 : 1850); }
+// The fillet's tangent at a kink is at most this, by class (none, lane, street, main road, arterial, motorway).
+constexpr i32 kRoadKinkCapMm[6] = {8000, 8000, 12400, 16000, 20000, 24000};
+constexpr i32 kRoadRunCapMm = 64000;   // a run longer than this makes no wider fillet
+constexpr i32 kRoadCurveLayer = 7;     // TrackCurve::layer of a road curve (Map::road_curves)
+constexpr i32 kRoadCurveMaxRadiusMm = 2000000;
+constexpr i32 road_curve_least_radius_mm(i32 cls) { return cls >= kRoadMotorway ? 400000 : (cls == kRoadArterial ? 120000 : (cls == kRoadMain ? 60000 : 30000)); }
+// The directed road piece from node (hx0, hy0) to the next node (hx1, hy1) (a PieceRef on the surface layer), or false.
+bool road_piece_between(const Map& map, i32 hx0, i32 hy0, i32 hx1, i32 hy1, PieceRef& out);
+// The staircase of a road curve (TrackCurve with layer kRoadCurveLayer): as curve_walk for track.
+bool road_curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out);
+// The road curve the piece of tile `tile` belongs to (index into Map::road_curves) and its place, or -1.
+i32 road_curve_at(const Map& map, u32 tile, int piece, i32* pos = nullptr);
+// How long the plain run is from a directed road piece onwards (forward) or back from it (backward):
+// its own length and the pieces in the same heading on plain (two-arm) road tiles beyond, at most kRoadRunCapMm.
+i32 road_run_mm(const Map& map, u32 tile, int piece, u32 dir, bool forward);
+// The box rule (docs/mechanics/14 8.3): do two movements through a junction tile (entry and exit edges) conflict?
+// Their lanes cross, or they end in one lane; one behind the other in one lane never does.
+bool road_movements_conflict(u16 road, u8 entry_a, u8 exit_a, u8 entry_b, u8 exit_b);
+
+// ---- A vehicle's steps: their lane geometry (docs/core/api.md 24.7) ----------------------------
+// Lateral acceleration a road vehicle takes an arc at (mm/s^2): v = sqrt(a * lane radius).
+constexpr i32 kLatAccCar = 2500, kLatAccBus = 1800, kLatAccArtic = 1300;
+// Is the step a movement along a road piece (straight on, or a chord: RoadMove straight, left, right)?
+constexpr bool road_step_on_piece(const RoadStep& s) { return s.move <= kMoveRight && s.entry != s.exit; }
+// Its compass heading (0 N .. 7 NW), for a step on a piece.
+constexpr u32 road_step_heading(const RoadStep& s) {
+    u32 dir = 0;
+    const int p = road_piece_of(s.entry, s.exit, &dir);
+    return p < 0 ? 0u : kPieceHeading[p][dir];
+}
+// Fills the geometry (turns, fillets, curve, lane length, tightest radius) of path[from, to) from the map
+// and the steps either side. Steps that are not on a piece keep their fixed lengths. lane_mm: the lane's
+// offset to the left of the centre line the lengths are measured on.
+void road_fill_geometry(const Map& map, std::vector<RoadStep>& path, std::size_t from, std::size_t to, i32 lane_mm = 1500);
+// The same for one step between its neighbours (either may be null: the path ends there).
+void road_fill_step(const Map& map, const RoadStep* prev, RoadStep& s, const RoadStep* next, i32 lane_mm = 1500);
+// A big curve's lane length from A to B (or back) for a vehicle whose travel turns `turn` (+1 right) along it.
+i64 road_curve_lane_len_mm(const CurveInfo& info, i32 turn, i32 lane_mm);
+// The kink between two consecutive steps: its turn (45 degree steps, + right) and its fillet's tangent (mm).
+void road_kink(const Map& map, const RoadStep& a, const RoadStep& b, i32& turn, i32& tangent_mm);
+// The lane length of a straight or chord of base length `base` with the parts of fillets that reach into it:
+// tangent t, its node d behind the entry (or beyond the exit), turn (0 none).
+i32 road_lane_len_mm(i32 base, i32 t_in, i32 d_in, i32 turn_in, i32 t_out, i32 d_out, i32 turn_out, i32 lane_mm);
+// A fillet's radius on the centre line, from its tangent and turn.
+constexpr i32 road_fillet_radius_mm(i32 tangent, i32 turn) { return turn == 1 || turn == -1 ? static_cast<i32>(static_cast<i64>(tangent) * 1000000 / 414214) : tangent; }
+
 // One tile of a BuildRoad or RemoveRoad command: the arms laid or taken away (S 1, E 2, N 4, W 8).
 struct RoadItem {
     i32 x = 0;
@@ -64,6 +144,8 @@ Command build_road(const std::vector<RoadItem>& items, i32 cls = kRoadStreet, i3
 Command remove_road(const std::vector<RoadItem>& items);
 // kind: kPartBusStop, kPartLorryStop (on a straight road; rot ignored), kPartBusBay, kPartLorryBay (on free
 // land, opening to edge rot). station: -1 join the company's station within 4 tiles, -2 a new one, else that one.
+// A big road curve at corner node (hx, hy) (map making: docs/core/api.md 24.2); radius 0 removes the one there.
+inline Command set_road_curve(i32 hx, i32 hy, i32 heading, i32 turn, i32 radius_mm) { return make(CmdType::SetRoadCurve, hx, hy, heading, turn, radius_mm); }
 inline Command build_road_stop(i32 x, i32 y, i32 kind, i32 rot, i32 station = -1) { return make(CmdType::BuildRoadStop, x, y, kind, rot, station); }
 inline Command remove_road_stop(i32 x, i32 y) { return make(CmdType::RemoveRoadStop, x, y); }
 inline Command build_road_depot(i32 x, i32 y, i32 door) { return make(CmdType::BuildRoadDepot, x, y, door); }

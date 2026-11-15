@@ -1254,7 +1254,32 @@ void road_vehicle_refresh(const World& w, RoadVehicle& v) {
 
 i64 road_vehicle_value(const World& w, const RoadVehicle& v) { return road_impl::value_of(w, v); }
 
-bool road_handles(CmdType t) { return static_cast<int>(t) >= static_cast<int>(CmdType::BuildRoad) && static_cast<int>(t) <= static_cast<int>(CmdType::RoadVehicleToDepot); }
+bool road_handles(CmdType t) { return static_cast<int>(t) >= static_cast<int>(CmdType::BuildRoad) && static_cast<int>(t) <= static_cast<int>(CmdType::SetRoadCurve); }
+
+namespace road_impl {
+// A big road curve record (map making). It applies once its staircase is road (Map::rebuild_road_curves).
+void plan_set_curve(World& w, const Command& c, bool exec, Plan& plan) {
+    TrackCurve cv;
+    cv.layer = static_cast<u8>(kRoadCurveLayer);
+    cv.hx = c.a[0];
+    cv.hy = c.a[1];
+    if (c.a[2] < 0 || c.a[2] > 7 || (c.a[3] != 1 && c.a[3] != -1) || c.a[4] < 0 || c.a[4] > kRoadCurveMaxRadiusMm || (c.a[4] > 0 && c.a[4] < road_curve_least_radius_mm(kRoadLane)) ||
+        !w.map.has_tile(cv.hx / 2, cv.hy / 2)) {
+        problem(plan, Err::BadArgument, cv.hx / 2, cv.hy / 2);
+        return;
+    }
+    cv.heading = static_cast<u8>(c.a[2]);
+    cv.turn = static_cast<i8>(c.a[3]);
+    cv.radius_mm = c.a[4];
+    if (!exec) return;
+    std::vector<TrackCurve>& v = w.map.road_curves;
+    v.erase(std::remove_if(v.begin(), v.end(), [&](const TrackCurve& o) { return o.hx == cv.hx && o.hy == cv.hy; }), v.end());
+    if (cv.radius_mm > 0) v.push_back(cv);
+    w.map.rebuild_road_curves();
+    ++w.land_revision;
+    road_vehicles_on_road_change(w);
+}
+} // namespace road_impl
 
 void road_command(World& w, const Command& c, bool exec, Plan& plan) {
     using namespace road_impl;
@@ -1268,6 +1293,7 @@ void road_command(World& w, const Command& c, bool exec, Plan& plan) {
     case CmdType::SellRoadVehicle:
     case CmdType::RoadVehicleSetLine:
     case CmdType::RoadVehicleToDepot: plan_vehicle(w, c, exec, plan); break;
+    case CmdType::SetRoadCurve: plan_set_curve(w, c, exec, plan); break;
     default: problem(plan, Err::UnknownCommand, -1, -1); break;
     }
 }

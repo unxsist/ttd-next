@@ -1816,6 +1816,7 @@ bool build_handles(CmdType t) {
     case CmdType::SetTier:
     case CmdType::ShapeLand:
     case CmdType::SetRoad:
+    case CmdType::SetRoadCurve:
     case CmdType::PlanRoad:
     case CmdType::PlanBlock:
     case CmdType::PlanReserve:

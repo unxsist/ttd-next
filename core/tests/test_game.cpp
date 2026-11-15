@@ -999,7 +999,7 @@ WB_TEST(why_sentences_say_what_and_how_much) {
         WB_EXPECT(why_problem(code) != "This cannot be done.");
     }
     WB_EXPECT(why_problem(Err::GroundTooLow, 5) ==
-              "The ground here is 5 m below the track, and an embankment can be at most 3 m high. A bridge would carry it, or lead the track lower.");
+              "The ground here is 5 m below the track, and an embankment can be at most 6 m high. A bridge would carry it, or lead the track lower.");
     WB_EXPECT(why_problem(Err::NotEnoughMoney, 12500, 3000) == "This costs \xC2\xA4" "12,500 and you have \xC2\xA4" "3,000.");
     WB_EXPECT(money_text(-1234567) == "-\xC2\xA4" "1,234,567");
     // A plan's problem, as the ghost would show it.
@@ -1357,11 +1357,11 @@ WB_TEST(land_is_shaped_by_the_corner_within_what_the_track_bears) {
     // A square brush: the four corners of a tile.
     plan = w.plan(cmd::shape_land(20, 40, -1, 1));
     WB_EXPECT_EQ(plan.cost, 4 * balance::kTerraformUnit);
-    // Under track the land may rise as far as a cutting goes (6 m) and fall as far as a bank (3 m);
-    // the growing earthworks are paid for.
+    // Under track the land may rise as far as a cutting goes (6 m) and fall as far as a bank (6 m);
+    // the growing earthworks are paid for, beyond the first half metre at a corner (topsoil, free).
     plan = w.plan(cmd::shape_land(33, 10, 1));
     WB_EXPECT(plan.ok());
-    WB_EXPECT_EQ(plan.cost, balance::kTerraformUnit + 2 * balance::kEarthUnit); // two track tiles share the corner
+    WB_EXPECT_EQ(plan.cost, balance::kTerraformUnit + 2 * balance::kEarthUnit / 2); // two track tiles share the corner, half a metre each beyond the free half
     for (int i = 0; i < 4; ++i) WB_MUST(w, cmd::shape_land(33, 10, 1, 1)); // the whole of tile 33,10, four metres up
     WB_EXPECT_EQ(w.map.tile(33, 10).formation_level, kLand); // the track has not moved: it is in a cutting now
     WB_EXPECT_EQ(w.map.corner(33, 10), kLand + 4);
@@ -1371,8 +1371,8 @@ WB_TEST(land_is_shaped_by_the_corner_within_what_the_track_bears) {
     WB_EXPECT(plan.first_error() == Err::GroundTooHigh);
     for (int i = 0; i < 6; ++i) WB_MUST(w, cmd::undo());
     WB_EXPECT(w.hash() == before);
-    for (int i = 0; i < 3; ++i) WB_MUST(w, cmd::shape_land(36, 10, -1, 1));
-    WB_EXPECT(w.plan(cmd::shape_land(36, 10, -1, 1)).first_error() == Err::GroundTooLow); // higher than a bank can be
+    for (int i = 0; i < 4; ++i) WB_MUST(w, cmd::shape_land(36, 10, -1, 1)); // (the plain is 4 m up: the land goes no lower)
+    WB_EXPECT(w.map.tile(36, 10).formation_level == kLand); // on a 4 m bank now, within the 6 m a bank may stand
     // What does not move: the bed of the river, the ground under a house, the edge of the map.
     WB_EXPECT(w.plan(cmd::shape_land(48, 20, 1)).first_error() == Err::WaterInTheWay);
     WB_EXPECT(w.plan(cmd::shape_land(14, 16, 1)).first_error() == Err::ObjectInTheWay);

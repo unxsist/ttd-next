@@ -155,9 +155,20 @@ int32 FWbLifeRender::KindOf(FName Asset)
 int32 FWbLifeRender::Add(int32 KindIndexIn, uint32 Seed, const FWbWeatherInstance* Weather)
 {
 	FWbLifeKind& K = Kinds[KindIndexIn];
-	const int32 Slot = K.Count++;
-	K.Transforms.Add(FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector(1e-4)));
-	const int32 At = K.Custom.AddZeroed(K.Floats);
+	int32 Slot, At;
+	if (K.Free.Num() > 0)
+	{
+		// a slot somebody gave back (Release): it is already hidden; its floats are written afresh below
+		Slot = K.Free.Pop(EAllowShrinking::No);
+		At = Slot * K.Floats;
+		FMemory::Memzero(&K.Custom[At], sizeof(float) * K.Floats);
+	}
+	else
+	{
+		Slot = K.Count++;
+		K.Transforms.Add(FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector(1e-4)));
+		At = K.Custom.AddZeroed(K.Floats);
+	}
 	const float Random = Hash01(Seed, 1), Shade = 0.90f + 0.20f * Hash01(Seed, 2);
 	if (K.bVat)
 	{
@@ -223,6 +234,14 @@ void FWbLifeRender::Hide(int32 KindIndexIn, int32 Slot)
 {
 	FWbLifeKind& K = Kinds[KindIndexIn];
 	K.Transforms[Slot].SetScale3D(FVector(1e-4));
+}
+
+void FWbLifeRender::Release(int32 KindIndexIn, int32 Slot)
+{
+	FWbLifeKind& K = Kinds[KindIndexIn];
+	K.Transforms[Slot] = FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector(1e-4));
+	if (K.bVat) { float* C = &K.Custom[Slot * K.Floats]; C[2] = C[3] = C[4] = C[5] = -1.0f; C[6] = 0.0f; }
+	K.Free.AddUnique(Slot);
 }
 
 void FWbLifeRender::Ensure(FWbLifeKind& K)

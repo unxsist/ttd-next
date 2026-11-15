@@ -31,6 +31,8 @@ inline bool level_crossing_ok(const Map& m, i32 x, i32 y, u16 road, u8 track_aft
 
 namespace wb::rules {
 
+constexpr i32 kFreeEarthMm = 500;
+
 struct Fit {
     Err err = Err::Ok;
     i32 n1 = 0;
@@ -113,8 +115,10 @@ inline Fit fit_ground_on(const Tile& t, const i32 h[4], u8 formation, i32 level)
     for (int k = 0; k < 4; ++k) {
         const i32 fh = formation_corner_mm(formation, level, k);
         const i32 d = fh - h[k] * kLevelMm;
-        f.d[k] = static_cast<i8>(clamp_of((d + (d >= 0 ? 500 : -500)) / kLevelMm, -127, 127));
-        moved += abs_of(d);
+        // The first half metre at a corner is free (topsoil and ballast take it): a line over nearly
+        // level land costs its pieces and shows no banks (docs/mechanics/19 4.1).
+        f.d[k] = abs_of(d) <= kFreeEarthMm ? static_cast<i8>(0) : static_cast<i8>(clamp_of((d + (d >= 0 ? 500 : -500)) / kLevelMm, -127, 127));
+        moved += max_of(0, abs_of(d) - kFreeEarthMm);
         worst_fill = max_of(worst_fill, d);
         worst_cut = max_of(worst_cut, -d);
         if (water && h[k] < t.water_level) ++wet;
@@ -143,11 +147,8 @@ inline Fit fit_ground(const Map& m, i32 x, i32 y, u8 formation, i32 level) {
 
 // A bridge deck at `level`: the ground at least a metre below it everywhere, clear of the
 // water, and a kind that can stand that tall (kind_pref, or the cheapest that can).
-inline Fit fit_deck(const Map& m, const Content& content, i32 x, i32 y, i32 level, i32 kind_pref) {
+inline Fit fit_deck_on(const Tile& t, const i32 h[4], const Content& content, i32 level, i32 kind_pref) {
     Fit f;
-    i32 h[4];
-    corners_of(m, x, y, h);
-    const Tile& t = m.tile(x, y);
     const bool water = t.ground == static_cast<u8>(Ground::Water);
     i32 lowest = h[0];
     i32 highest = h[0];
@@ -159,6 +160,12 @@ inline Fit fit_deck(const Map& m, const Content& content, i32 x, i32 y, i32 leve
     if (level - highest < 1) {
         f.err = Err::GroundTooHigh;
         f.n1 = highest - level;
+        return f;
+    }
+    if (t.road != 0 && level - highest < balance::kUnderRoad) { // headroom over a road (docs/mechanics/19 4.1)
+        f.err = Err::NoClearance;
+        f.n1 = level - highest;
+        f.n2 = balance::kUnderRoad;
         return f;
     }
     if (water && level < t.water_level + balance::kUnderWater) {
@@ -198,25 +205,34 @@ inline Fit fit_deck(const Map& m, const Content& content, i32 x, i32 y, i32 leve
     return f;
 }
 
-// A tunnel at `level`: at least 3 m of ground over the floor at every corner.
-inline Fit fit_bore(const Map& m, i32 x, i32 y, i32 level) {
-    Fit f;
+inline Fit fit_deck(const Map& m, const Content& content, i32 x, i32 y, i32 level, i32 kind_pref) {
     i32 h[4];
     corners_of(m, x, y, h);
-    const Tile& t = m.tile(x, y);
+    return fit_deck_on(m.tile(x, y), h, content, level, kind_pref);
+}
+
+// A tunnel at `level`: at least 3 m of ground over the floor at every corner, and 7 m under a
+// road, a building or water (docs/mechanics/19 4.1; under track the planner checks its formation).
+inline Fit fit_bore_on(const Tile& t, const i32 h[4], i32 level) {
+    Fit f;
     i32 lowest = h[0];
     for (int k = 1; k < 4; ++k) lowest = min_of(lowest, h[k]);
-    if (lowest - level < balance::kBoreCoverMin) {
+    const bool built = t.ground == static_cast<u8>(Ground::Water) || t.road != 0 || (t.flags & kTileBlocked) != 0;
+    const i32 need = built ? balance::kBoreHeadroom : balance::kBoreCoverMin;
+    if (lowest - level < need) {
         f.err = Err::NoCover;
         f.n1 = lowest - level;
-        return f;
-    }
-    if (t.ground == static_cast<u8>(Ground::Water) && lowest - level < balance::kBoreHeadroom) {
-        f.err = Err::WaterInTheWay;
+        f.n2 = need; // 3 m under open land, 7 m under a road, a building or water
         return f;
     }
     f.price = balance::kTunnelTile;
     return f;
+}
+
+inline Fit fit_bore(const Map& m, i32 x, i32 y, i32 level) {
+    i32 h[4];
+    corners_of(m, x, y, h);
+    return fit_bore_on(m.tile(x, y), h, level);
 }
 
 // How many tiles beyond a bridge end must be straight track, for a bridge kind.

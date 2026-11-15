@@ -1344,7 +1344,7 @@ def build_water(mpc, index, world_dir):
                          ("ShipP2", g.vector("ShipP2", (0, 0, 1, 0)), "RGBA"), ("ShipP3", g.vector("ShipP3", (0, 0, 1, 0)), "RGBA"),
                          ("ShipS", g.vector("ShipS", (0, 0, 0, 0)), "RGBA"), ("ShipL", g.vector("ShipL", (0, 0, 0, 0)), "RGBA"),
                          # the sea (engine C): the county's sea level, and the shore distance in the kind map
-                         ("SeaLevel", g.scalar("SeaLevel", -1000.0)), ("KindMap", kindmap), ("KindRect", g.node_kindrect),
+                         ("SeaLevel", g.scalar("SeaLevel", -1000.0)), ("KindMap", kindmap), ("KindRect", g.node_kindrect, "RGBA"),
                          ("UV", g.node(unreal.MaterialExpressionTextureCoordinate)), ("VC", g.node(unreal.MaterialExpressionVertexColor)),
                          ("VN", g.node(unreal.MaterialExpressionVertexNormalWS))],
                  F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1), ("OBright", F1), ("OLift", F1), ("OSea", F1)])

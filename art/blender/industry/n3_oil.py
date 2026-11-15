@@ -800,6 +800,12 @@ ik.slot("m_paving_oilfield", tex=_OILFIELD, tile=9.0, rough=(0.86, -0.06, 0.04),
 # faded profiled steel cladding of sheds and canopies, and the aluminium sheet round insulated pipes and columns
 ik.slot("m_clad_profiled", tex=_CLAD, tile=3.0, rough=(0.55, -0.05, 0.04), flat=srgb("#7E8677"), normal=0.8)
 ik.slot("m_clad_alu", tex=_PIPECLAD, tile=3.0, rough=(0.45, -0.05, 0.04), flat=srgb("#9A9C9A"), normal=0.6)
+# the same painted plate levelled light: white gloss paint (fuel depots, spheres) and aluminium paint (refinery tanks)
+ik.slot("m_iron_tank_white", tex=_TANK, tile=4.0, rough=(0.45, -0.05, 0.04), flat=srgb("#D9D9D3"), normal=0.45, mean="#D9D9D3", sat=0.08)
+ik.slot("m_iron_tank_silver", tex=_TANK, tile=4.0, rough=(0.4, -0.05, 0.04), flat=srgb("#B4B7B5"), normal=0.45, mean="#B4B7B5", sat=0.1)
+PAINT_WHITE = (0.92, 0.92, 0.9)
+PAINT_SILVER = (0.95, 0.96, 0.96)
+RUST = srgb("#7A4A2E")
 OILFIELD = (0.95, 0.93, 0.9) if _OILFIELD else (1.0, 1.0, 1.0)
 CLAD = (0.95, 0.95, 0.94) if _CLAD else (1.0, 1.0, 1.0)
 CLADA = (0.95, 0.95, 0.95) if _PIPECLAD else (1.0, 1.0, 1.0)
@@ -890,7 +896,7 @@ def flowline(g, pts, r, rng, z=0.35, every=4.0, col=None):
             g.box((q[0] - 0.2, q[1] - 0.2, -0.1), (q[0] + 0.2, q[1] + 0.2, z - r), "m_stone_concrete", (0.72, 0.71, 0.68))
 
 
-def tank_modern(g, x, y, r, h, rng, col, z0=0.0, roof="cone", ladder=True, name=None):
+def tank_modern(g, x, y, r, h, rng, col, z0=0.0, roof="cone", ladder=True, name=None, slot="m_iron_tank"):
     """A welded steel storage tank: courses of the painted tank plate, a wind girder, a fixed cone roof with a handrail
     round its edge and a caged ladder, or a floating roof (open top, the deck down inside, a rolling ladder, the inside
     of the shell showing)."""
@@ -898,8 +904,21 @@ def tank_modern(g, x, y, r, h, rng, col, z0=0.0, roof="cone", ladder=True, name=
     nc = max(3, int(round(h / 2.4)))
     for i in range(nc):
         za, zb = z0 + h * i / nc, z0 + h * (i + 1) / nc
-        k = rng.uniform(0.95, 1.03) * (0.9 if i == 0 else 1.0)
-        g.lathe([(r, za), (r, zb)], n, "m_iron_tank", tuple(c * k for c in col), center=(x, y, 0), cap_ends=False, uvoff=(rng.uniform(0, 3), 0))
+        k = rng.uniform(0.985, 1.01)                 # welded courses of one paint: no banding
+        g.lathe([(r, za), (r, zb)], n, slot, tuple(c * k for c in col), center=(x, y, 0), cap_ends=False, uvoff=(rng.uniform(0, 3), 0))
+        if i:                                        # rust bleeding from the weld seam, a few short runs
+            for _ in range(rng.randint(2, 5)):
+                b = rng.uniform(0, 2 * math.pi)
+                w = rng.uniform(0.04, 0.14)
+                L = rng.uniform(0.25, 1.1)
+                rr = r + 0.008
+                topc = tuple(c * f for c, f in zip(RUST, (1.0, 1.0, 1.0)))
+                pts = [(x + rr * math.cos(b - w / rr / 2), y + rr * math.sin(b - w / rr / 2), za - L), (x + rr * math.cos(b + w / rr / 2), y + rr * math.sin(b + w / rr / 2), za - L),
+                       (x + rr * math.cos(b + w / rr / 2), y + rr * math.sin(b + w / rr / 2), za + 0.02), (x + rr * math.cos(b - w / rr / 2), y + rr * math.sin(b - w / rr / 2), za + 0.02)]
+                g.add(pts, [(0, 1, 2, 3)], slot, np.array([col, col, topc, topc]))
+    # the darker band at the foot: splash, dust and damp where the tank meets its ring
+    g.lathe([(r + 0.006, z0 + 0.05), (r + 0.006, z0 + 0.75)], n, slot, _darken(col, 0.62), center=(x, y, 0), cap_ends=False)
+    g.lathe([(r + 0.006, z0 + 0.75), (r + 0.006, z0 + 1.2)], n, slot, _darken(col, 0.85), center=(x, y, 0), cap_ends=False)
     g.lathe([(r, z0 - 0.15), (r + 0.25, z0 - 0.15), (r + 0.25, z0 + 0.05), (r, z0 + 0.05)], n, "m_stone_concrete", (0.72, 0.71, 0.68), center=(x, y, 0), cap_ends=False)
     zg = z0 + h - (0.9 if roof == "floating" else 0.35)
     gw = min(0.7, 0.12 * r)                       # the wind girder: a walkway on a big tank, a stiffening angle on a small one
@@ -907,7 +926,7 @@ def tank_modern(g, x, y, r, h, rng, col, z0=0.0, roof="cone", ladder=True, name=
     if roof == "cone":
         rise = r * 0.1
         g.lathe([(r + 0.05, z0 + h - 0.02), (r + 0.05, z0 + h + 0.05), (0.6, z0 + h + rise), (0.6, z0 + h + rise + 0.15), (0.0, z0 + h + rise + 0.15)], n,
-                "m_iron_tank", _darken(col, 0.92), center=(x, y, 0), cap_ends=False)
+                slot, _darken(col, 0.9), center=(x, y, 0), cap_ends=False)
         ring_rail(g, x, y, r - 0.1, z0 + h + rise * 0.1, rng)
         for k in range(3):                      # vents and a gauge hatch
             a = rng.uniform(0, 2 * math.pi)
@@ -918,9 +937,9 @@ def tank_modern(g, x, y, r, h, rng, col, z0=0.0, roof="cone", ladder=True, name=
         top = z0 + h + rise * 0.1
     else:
         # open top: the inside of the shell, the deck floating 2 m down, its seal, a drain, a rolling ladder
-        g.lathe([(r - 0.012, z0 + h), (r - 0.012, z0 + h - 3.0)], n, "m_iron_tank", _darken(col, 0.55), center=(x, y, 0), cap_ends=False)
+        g.lathe([(r - 0.012, z0 + h), (r - 0.012, z0 + h - 3.0)], n, slot, _darken(col, 0.55), center=(x, y, 0), cap_ends=False)
         zd = z0 + h - 2.2
-        g.lathe([(0.0, zd), (r - 0.05, zd)][::-1], n, "m_iron_tank", _darken(col, 0.45), center=(x, y, 0), cap_ends=False)
+        g.lathe([(0.0, zd), (r - 0.05, zd)][::-1], n, slot, _darken(col, 0.45), center=(x, y, 0), cap_ends=False)
         g.lathe([(r - 0.6, zd), (r - 0.6, zd + 0.3), (r - 0.05, zd + 0.3), (r - 0.05, zd)][::-1], n, "m_iron", (0.08, 0.08, 0.08), center=(x, y, 0), cap_ends=False)
         g.lathe([(r - 0.012, z0 + h - 0.02), (r + 0.06, z0 + h - 0.02), (r + 0.06, z0 + h + 0.1), (r - 0.012, z0 + h + 0.1)], n, "m_iron", _darken(col, 0.8),
                 center=(x, y, 0), cap_ends=False)
@@ -935,11 +954,15 @@ def tank_modern(g, x, y, r, h, rng, col, z0=0.0, roof="cone", ladder=True, name=
             q = p0 + (p1 - p0) * f
             g.beam(q - side * 0.35, q + side * 0.35, 0.04, 0.04, "m_iron", STEEL, up=Z)
         top = zg + 0.04
-        for k in range(3):                      # rainwater on the deck
+        for k in range(2):                      # damp on the deck where rain stood: a shade darker, ragged
             b = rng.uniform(0, 2 * math.pi)
-            rr = rng.uniform(0.2, 0.6) * r
-            g.lathe([(0.0, zd + 0.01), (rng.uniform(0.4, 1.0), zd + 0.01)][::-1], 10, "glass_water_puddle", (0.6, 0.6, 0.6),
-                    center=(x + rr * math.cos(b), y + rr * math.sin(b), 0), cap_ends=False)
+            rr = rng.uniform(0.2, 0.55) * r
+            cx_, cy_ = x + rr * math.cos(b), y + rr * math.sin(b)
+            rad = rng.uniform(0.6, 1.4)
+            m = 11
+            pts = [(cx_ + rad * (1 + 0.3 * math.sin(3 * u + k) + 0.15 * math.cos(5 * u)) * math.cos(u), cy_ + rad * 0.7 * (1 + 0.25 * math.cos(2 * u + k)) * math.sin(u), zd + 0.006)
+                   for u in np.linspace(0, 2 * math.pi, m, endpoint=False)]
+            g.add(pts, [tuple(range(m))], slot, _darken(col, 0.36))
     if ladder:
         a = rng.uniform(0, 2 * math.pi)
         cage_ladder(g, x + (r + 0.35) * math.cos(a), y + (r + 0.35) * math.sin(a), a, z0, top + 1.0, rng)
@@ -952,7 +975,7 @@ def tank_modern(g, x, y, r, h, rng, col, z0=0.0, roof="cone", ladder=True, name=
         bot = _darken(col, 0.97)
         pts = [(x + rr * math.cos(b - w / rr / 2), y + rr * math.sin(b - w / rr / 2), z0 + h - L), (x + rr * math.cos(b + w / rr / 2), y + rr * math.sin(b + w / rr / 2), z0 + h - L),
                (x + rr * math.cos(b + w / rr / 2), y + rr * math.sin(b + w / rr / 2), zg - 0.08), (x + rr * math.cos(b - w / rr / 2), y + rr * math.sin(b - w / rr / 2), zg - 0.08)]
-        g.add(pts, [(0, 1, 2, 3)], "m_iron_tank", np.array([bot, bot, topc, topc]))
+        g.add(pts, [(0, 1, 2, 3)], slot, np.array([bot, bot, topc, topc]))
     if name:
         g.anchor(name, (x, y, top))
 
@@ -974,6 +997,15 @@ def bund_wall(g, x0, y0, x1, y1, rng, h=1.2, t=0.25, gaps=()):
             lo = np.minimum(pa, pb) + np.minimum(n, 0) * t - np.abs(tt) * 0.0
             hi = np.maximum(pa, pb) + np.maximum(n, 0) * t
             g.box((lo[0], lo[1], -0.15), (hi[0], hi[1], h), "m_stone_concrete", jit(c, rng, 0.04), uvoff=(rng.uniform(0, 2), 0))
+            for _ in range(int((s1 - s0) / 2.5)):   # runs down the outer face: rust from the pipe brackets, dirt from the top
+                q = pa + (pb - pa) * rng.uniform(0.05, 0.95)
+                base = q + n * (t + 0.006)                # the outer face (the wall stands outward of the line by t)
+                w = rng.uniform(0.06, 0.25)
+                L = rng.uniform(0.3, h * 0.9)
+                tc = RUST if rng.random() < 0.5 else (0.3, 0.3, 0.29)
+                cc = jit(c, rng, 0.02)
+                quad = [(*(base - tt * w / 2), h - L), (*(base + tt * w / 2), h - L), (*(base + tt * w / 2), h - 0.02), (*(base - tt * w / 2), h - 0.02)]
+                g.add(quad, [(0, 1, 2, 3)], "m_stone_concrete", np.array([cc, cc, tc, tc]))     # faces n: along tt, then up
 
 
 # ---------------------------------------------------------------------------------------------------- pumpjacks
@@ -1137,17 +1169,17 @@ def build_oilwells_1970(seed=1971):
         flowline(g, [(wx + 0.6, wy), (wx + 1.6, wy), (wx + 1.6, sy + 1.6 if wy > sy else sy), (sx + 2.0, sy + 1.6)], 0.07, rng)
     # the separator: a horizontal vessel on saddles, a heater-treater beside it, a small instrument hut
     g.push(vg.frame((sx - 3.0, sy, 1.6), (0, 1, 0), (0, 0, 1), (1, 0, 0)))
-    g.lathe([(0.0, -0.45), (0.6, -0.35), (0.9, 0.0), (0.9, 6.0), (0.6, 6.35), (0.0, 6.45)], 18, "m_iron_tank", jit(TANK_GREY, rng, 0.04), cap_ends=False)
+    g.lathe([(0.0, -0.45), (0.6, -0.35), (0.9, 0.0), (0.9, 6.0), (0.6, 6.35), (0.0, 6.45)], 18, "m_iron_tank_silver", jit(PAINT_SILVER, rng, 0.02), cap_ends=False)
     g.pop()
     for xx in (sx - 2.0, sx + 2.0):
         g.box((xx - 0.2, sy - 0.7, -0.1), (xx + 0.2, sy + 0.7, 1.0), "m_stone_concrete", (0.72, 0.71, 0.68))
-    tank_modern(g, sx + 5.5, sy - 0.2, 1.1, 5.5, rng, jit(TANK_GREY, rng, 0.04), z0=0.1, roof="cone", ladder=True)
+    tank_modern(g, sx + 5.5, sy - 0.2, 1.1, 5.5, rng, jit(PAINT_SILVER, rng, 0.02), z0=0.1, roof="cone", ladder=True, slot="m_iron_tank_silver")
     stovepipe(g, sx + 5.5, sy - 0.2, 5.8, 2.5, 0.18, rng, name="chimney_a", guys=False)
     ik.pipe(g, [(sx + 3.0, sy, 1.6), (sx + 4.4, sy - 0.2, 1.6)], 0.08, jit(STEEL, rng, 0.08))
     # the tank battery in its bund
     bund_wall(g, -14.8, -14.6, -5.2, -7.4, rng, h=1.0, gaps=[(1, 2.6, 3.4)])
     for (tx, ty) in ((-12.3, -11.0), (-7.7, -11.0)):
-        tank_modern(g, tx, ty, 2.0, 5.0, rng, jit(TANK_GREY, rng, 0.04), z0=pad.height(tx, ty), roof="cone", ladder=True)
+        tank_modern(g, tx, ty, 2.0, 5.0, rng, jit(PAINT_SILVER, rng, 0.02), z0=pad.height(tx, ty), roof="cone", ladder=True, slot="m_iron_tank_silver")
     ik.pipe(g, [(sx - 3.0, sy, 1.6), (-4.6, sy, 1.6), (-4.6, -11.0, 1.6), (-5.0, -11.0, 1.6), (-5.2, -11.0, 0.8), (-7.7 + 2.0, -11.0, 0.8)], 0.08, jit(STEEL, rng, 0.08))
     g.box((-10.9, -11.2, 0.3), (-9.1, -10.8, 0.5), "m_iron", STEEL)
     # the road tanker loading point by the gate: a stand with a hose arm over a concrete apron
@@ -1242,13 +1274,14 @@ def column(g, x, y, sections, rng, col=None, skirt=3.0, platforms=(), name=None)
     return z
 
 
-def sphere_tank(g, x, y, r, rng, col):
+def sphere_tank(g, x, y, r, rng, col, slot="m_iron_tank_white"):
     """A pressure sphere for liquefied gas on its ring of legs, cross-braced, with a stair to the top platform."""
     zc = r + 1.6
     prof = [(0.0, zc - r)] + [(r * math.sin(a), zc - r * math.cos(a)) for a in np.linspace(0.18, math.pi - 0.18, 12)] + [(0.0, zc + r)]
-    g.lathe(prof, 26, "m_iron_tank", col, center=(x, y, 0), cap_ends=False)
-    g.lathe([(r + 0.01, zc - 0.05), (r + 0.03, zc - 0.03), (r + 0.03, zc + 0.03), (r + 0.01, zc + 0.05)], 26, "m_iron_tank", _darken(col, 0.8), center=(x, y, 0),
+    g.lathe(prof, 26, slot, col, center=(x, y, 0), cap_ends=False)
+    g.lathe([(r + 0.01, zc - 0.05), (r + 0.03, zc - 0.03), (r + 0.03, zc + 0.03), (r + 0.01, zc + 0.05)], 26, slot, _darken(col, 0.8), center=(x, y, 0),
             cap_ends=False)
+    g.lathe([(r * math.sin(0.5) + 0.006, zc - r * math.cos(0.5)), (r + 0.006, zc - 0.35)], 26, slot, _darken(col, 0.82), center=(x, y, 0), cap_ends=False)
     n = 8
     legs = []
     for k in range(n):
@@ -1327,7 +1360,7 @@ def build_refinery_1970(seed=1972):
     # the tank farm at the front: two floating-roof tanks in their bund
     bund_wall(g, -19.2, -19.2, 4.6, -5.2, rng, h=1.3, gaps=[(1, 5.5, 6.5)])
     for (tx, ty) in ((-12.6, -12.2), (-1.6, -12.2)):
-        tank_modern(g, tx, ty, 5.4, 9.0, rng, jit(TANK_WHITE, rng, 0.03), z0=pad.height(tx, ty), roof="floating", ladder=True)
+        tank_modern(g, tx, ty, 5.4, 9.0, rng, jit(PAINT_SILVER, rng, 0.02), z0=pad.height(tx, ty), roof="floating", ladder=True, slot="m_iron_tank_silver")
     # the main pipe rack between the tanks and the process units, and a branch north
     pipe_rack(g, (-18.6, -2.4), (17.8, -2.4), rng, w=4.6)
     pipe_rack(g, (6.8, 0.2), (6.8, 17.8), rng, w=3.6, tiers=(4.6,), npipes=(6,))
@@ -1406,8 +1439,8 @@ def build_refinery_1970(seed=1972):
     ik.pipe(g, [(6.8, 16.0, 4.9), (flx - 1.0, 16.0, 4.9), (flx - 1.0, 16.0, 1.0), (flx - 0.5, fly, 1.0)], 0.3, jit(STEEL, rng, 0.05))
     g.anchor("flare", (flx, fly, 42.4))
     # the gas spheres behind the columns
-    sphere_tank(g, -14.5, 15.2, 3.4, rng, jit(TANK_WHITE, rng, 0.03))
-    sphere_tank(g, -5.5, 15.6, 3.0, rng, jit(TANK_WHITE, rng, 0.03))
+    sphere_tank(g, -14.5, 15.2, 3.4, rng, jit(PAINT_WHITE, rng, 0.02))
+    sphere_tank(g, -5.5, 15.6, 3.0, rng, jit(PAINT_WHITE, rng, 0.02))
     # the control building by the gate: flat roof, ribbon windows, blast-proof plain end walls
     bx0, bx1, by0, by1 = 8.4, 18.8, -18.4, -11.6
     bsh = pt.Shell(bx0, by0, bx1, by1, -0.2, 4.0)
@@ -1487,7 +1520,8 @@ def build_fueldepot_1980(seed=1981):
     bund_wall(g, bx0, by0, bx1, by1, rng, h=1.2, gaps=[(0, 9.4, 12.6)])
     tanks = [(-6.4, 5.2, 3.8, 9.5), (2.6, 5.4, 3.8, 9.5), (8.6, 1.9, 1.7, 6.0)]
     for i, (tx, ty, r, h) in enumerate(tanks):
-        tank_modern(g, tx, ty, r, h, rng, jit(TANK_WHITE, rng, 0.03), z0=pad.height(tx, ty), roof="cone", ladder=True, name=f"tank_{'abc'[i]}")
+        tank_modern(g, tx, ty, r, h, rng, jit(PAINT_WHITE, rng, 0.015), z0=pad.height(tx, ty), roof="cone", ladder=True, name=f"tank_{'abc'[i]}",
+                    slot="m_iron_tank_white")
     # the walkway between the two big roofs
     za = pad.height(0, 5) + 9.5 + 3.8 * 0.1 * 0.1 + 0.05
     ax, bx = -6.4 + 3.4, 2.6 - 3.4

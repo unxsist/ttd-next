@@ -1899,6 +1899,8 @@ water 330 263 338 263 3
 
 # With no signals the track from one station to the next is one block.
 rules station_blocks
+# People and goods go to particular places and change between lines.
+rules destinations
 
 # road x y class edges surface   (class 1 lane 2 street 3 main 4 arterial; edges S1 E2 N4 W8; surface 0 earth 1 gravel 2 setts 3 tarmac 4 marked)
 road 169 0 3 4 1

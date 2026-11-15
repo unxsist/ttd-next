@@ -771,7 +771,7 @@ def main():
         if not a.get("norender"):
             from ttd import wb
             import ac_export
-            g = ac_export.review_ground(bid in ("airport_shed_1920_a", "airport_windsock_a", "hangar_1920_a"))
+            g = ac_export.meadow_ground() if bid in ("airport_shed_1920_a", "airport_windsock_a", "hangar_1920_a") else ac_export.review_ground(False)
             objs = [body] + [o for o, _, _ in pobs.values() if o]
             lo, hi = shapes.bounds(objs)
             size = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)

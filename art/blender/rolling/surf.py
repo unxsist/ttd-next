@@ -61,8 +61,8 @@ SURFACES = {
     "m_load_sticker": ("timber_weathered", 0.80, 0.8, 0.6, False),
     "m_load_ore": ("ore_heap", 0.95, 1.4, 0.6, False),
     "m_load_ore_bright": ("ore_heap", 0.80, 1.2, 0.6, False),
-    "m_load_plate": ("steel_plate_stack", 0.95, 0.8, 0.8, True),
-    "m_load_coil": ("steel_plate_stack", 0.75, 0.5, 0.8, False),     # mill scale and flash rust (the coil-ends scan would print eyes on every coil)
+    "m_load_plate": ("tank_paint", 0.90, 0.30, 0.8, False),       # mottled mill scale (the stack scan printed edge stripes on the plate tops)
+    "m_load_coil": ("tank_paint", 0.90, 0.30, 0.8, False),        # mottled mill scale (the coil-ends scan would print eyes on every coil)
 }
 
 _index = {}

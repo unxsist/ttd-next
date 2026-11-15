@@ -72,7 +72,7 @@ def paddle_wheel():
         a = 2 * math.pi * k / n
         # a float: a timber board across the wheel at the rim, its face radial
         c = (WR - 0.32)
-        fb = rs.box(-hw - 0.02, hw + 0.02, -0.06, 0.06, -0.33, 0.33, "m_timber_dark", 0.01, "float", "wheel")
+        fb = sk.box(-hw - 0.02, hw + 0.02, -0.06, 0.06, -0.33, 0.33, "m_timber_dark", 0.01, "float", "wheel")
         fb.data.transform(__import__("mathutils").Matrix.Translation((0, 0, c)))
         fb.data.transform(__import__("mathutils").Matrix.Rotation(a, 4, "X"))
         o.append(fb)
@@ -170,7 +170,7 @@ def superstructure(H):
     # the bridge across the boxes, its rails, the wheel and binnacle
     zb = SHAFT_Z + (WR + 0.35) * 0.82 + 0.15
     yb = SHAFT_Y
-    o.append(rs.box(-BOX_X1, BOX_X1, yb - 0.75, yb + 0.75, zb, zb + 0.1, DECK, 0.01, "bridge_deck", "bridge"))
+    o.append(sk.box(-BOX_X1, BOX_X1, yb - 0.75, yb + 0.75, zb, zb + 0.1, DECK, 0.01, "bridge_deck", "bridge"))
     for side in (1, -1):
         o += sk.rail([(side * BOX_X1, yb - 0.72, zb + 0.1), (side * BOX_X1, yb + 0.72, zb + 0.1)], h=1.05, posts=0.7, slot=WHITE, rows=3, name="br_end")
     for yy in (yb - 0.72, yb + 0.72):
@@ -179,7 +179,7 @@ def superstructure(H):
     for k in range(8):
         a = math.pi * k / 4
         o.append(rs.tube([(0.62 * math.cos(a), yb + 0.35, zb + 1.1 + 0.62 * math.sin(a)), (0.0, yb + 0.35, zb + 1.1)], 0.02, OAK, 5, name="handle", part="bridge"))
-    o.append(rs.box(-0.12, 0.12, yb + 0.3, yb + 0.55, zb + 0.1, zb + 1.1, OAK, 0.01, "wheel_stand", "bridge"))
+    o.append(sk.box(-0.12, 0.12, yb + 0.3, yb + 0.55, zb + 0.1, zb + 1.1, OAK, 0.01, "wheel_stand", "bridge"))
     o.append(rs.revolve([(0, 0), (0.16, 0), (0.16, 0.9), (0.2, 0.95), (0.12, 1.15), (0, 1.2)], "Z", (0.7, yb - 0.35, zb + 0.1), 14, "m_brass", "binnacle", "bridge"))
     # ladders from the deck to the bridge
     for side in (1, -1):
@@ -194,12 +194,12 @@ def superstructure(H):
     for (dx, dy) in ((2.8, -1.5), (-2.8, -1.5), (2.8, 2.4), (-2.8, 2.4)):
         o.append(sk.stay((dx * 0.25, fy + 7.0 * tr + dy * 0.2, zm + 7.5), (dx, fy + dy, zm + 0.9), r=0.009, slot=sk.IRON, sag=0.02, name="guy"))
     # engine room skylight between the funnel and the boxes, and the boiler-room vents
-    o.append(rs.box(-1.0, 1.0, SHAFT_Y + 0.8, SHAFT_Y + 2.8, zm, zm + 0.75, WHITE, 0.02, "skylight_base", "deck"))
+    o.append(sk.box(-1.0, 1.0, SHAFT_Y + 0.8, SHAFT_Y + 2.8, zm, zm + 0.75, WHITE, 0.02, "skylight_base", "deck"))
     for side in (1, -1):
         sl = rs.plate([(SHAFT_Y + 0.85, zm + 0.75), (SHAFT_Y + 2.75, zm + 0.75), (SHAFT_Y + 2.75, zm + 1.05), (SHAFT_Y + 0.85, zm + 1.05)], 0.03, "glass_ship", "+X", 0.95,
                       name="skylight_glass", part="deck", chamfer=0.004, grid=0.0)
         o.append(sl if side > 0 else rs.mirror_x(sl, "sk_l", "deck"))
-    o.append(rs.box(-1.05, 1.05, SHAFT_Y + 0.75, SHAFT_Y + 2.85, zm + 1.05, zm + 1.12, OAK, 0.01, "skylight_top", "deck"))
+    o.append(sk.box(-1.05, 1.05, SHAFT_Y + 0.75, SHAFT_Y + 2.85, zm + 1.05, zm + 1.12, OAK, 0.01, "skylight_top", "deck"))
     for (vx, vy, f) in ((1.6, fy + 2.2, -1), (-1.6, fy + 2.2, -1), (1.4, SHAFT_Y - 3.5, 1), (-1.4, SHAFT_Y - 3.5, 1)):
         o += sk.vent(vx, vy, zm, 1.8, r=0.2, face=f, slot=BUFF, inside=RED)
     # the deck saloon aft: varnished panels between white pilasters, a row of windows, skylights on its roof
@@ -211,7 +211,7 @@ def superstructure(H):
         o += sk.window_row(xw, y0 + 0.6, y1 - 0.8, zs + 1.0, zs + 1.75, 10, side=side, frame=OAK, gap=0.38, r=0.12, name="saloon_win")
     o += sk.window_row_y(y0, -1.8, 1.8, zs + 1.0, zs + 1.75, 3, toward=-1, frame=OAK, gap=0.4, r=0.1)
     for yy in (y0 + 3.0, y0 + 8.0):
-        o.append(rs.box(-0.9, 0.9, yy - 0.8, yy + 0.8, zs + 2.31, zs + 2.75, OAK, 0.02, "saloon_skylight", "saloon"))
+        o.append(sk.box(-0.9, 0.9, yy - 0.8, yy + 0.8, zs + 2.31, zs + 2.75, OAK, 0.02, "saloon_skylight", "saloon"))
         for side in (1, -1):
             g = rs.plate([(yy - 0.75, zs + 2.4), (yy + 0.75, zs + 2.4), (yy + 0.75, zs + 2.68), (yy - 0.75, zs + 2.68)], 0.02, "glass_ship", "+X", 0.92, name="ssk", part="saloon",
                          chamfer=0.003, grid=0.0)
@@ -239,7 +239,7 @@ def superstructure(H):
     zw = float(H.sheer(-20.5))
     o.append(rs.revolve([(0, -0.9), (0.24, -0.9), (0.27, -0.4), (0.27, 0.4), (0.24, 0.9), (0, 0.9)], "X", (0.0, -20.5, zw + 0.5), 14, sk.IRON, "windlass", "bow"))
     for side in (1, -1):
-        o.append(rs.box(side * 1.1 - 0.12, side * 1.1 + 0.12, -20.75, -20.25, zw, zw + 0.85, BLK, 0.02, "windlass_cheek", "bow"))
+        o.append(sk.box(side * 1.1 - 0.12, side * 1.1 + 0.12, -20.75, -20.25, zw, zw + 0.85, BLK, 0.02, "windlass_cheek", "bow"))
         o += sk.anchor_pocket(H, -21.6, 1.75, side=side)
         o += sk.bollard(side * 2.0, -18.0, float(H.sheer(-18.0)), r=0.1, h=0.4, slot=BLK)
         o += sk.bollard(side * 2.0, 21.0, float(H.sheer(21.0)), r=0.1, h=0.4, slot=BLK)
@@ -255,7 +255,7 @@ def superstructure(H):
         rs.move(bt, bx, by, bz)
         o.append(bt)
         for dy in (-1.2, 1.2):
-            o.append(rs.box(bx - 0.6, bx + 0.6, by + dy - 0.08, by + dy + 0.08, bz - 0.15, bz + 0.05, OAK, 0.01, "chock", "boats"))
+            o.append(sk.box(bx - 0.6, bx + 0.6, by + dy - 0.08, by + dy + 0.08, bz - 0.15, bz + 0.05, OAK, 0.01, "chock", "boats"))
     # rails right round the deck edge between the bulwarks, life buoys, fenders
     for side in (1, -1):
         o += sk.lifebuoy(side * 3.3, 14.0, float(H.sheer(14.0)) + 0.7, side=side)

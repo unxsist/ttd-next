@@ -3,6 +3,9 @@
 
 #include "wb/present/ship.h"
 
+#include "wb/api.h"
+#include "water_internal.h"
+
 namespace wb::present {
 
 namespace ship_pose_impl {
@@ -140,3 +143,67 @@ void pose_lock(const LockView& v, double alpha, LockPose& out) {
 }
 
 } // namespace wb::present
+
+namespace wb {
+
+void water_publish(const World& w, Snapshot& snap) {
+    snap.locks.reserve(w.locks.size());
+    for (const Lock& l : w.locks) {
+        present::LockView v;
+        v.id = l.id;
+        v.x = l.x;
+        v.y = l.y;
+        v.up = l.up;
+        v.length = l.length;
+        v.low = l.low;
+        v.rise = l.rise;
+        v.phase = l.phase;
+        v.heading = l.heading;
+        v.phase_from = l.phase_from;
+        v.phase_to = l.phase_to;
+        v.tick = w.tick;
+        v.ship = l.ship;
+        snap.locks.push_back(v);
+    }
+    snap.ships.reserve(w.ships.live_count());
+    for (u32 i = 0; i < w.ships.slot_count(); ++i) {
+        if (!w.ships.alive_at(i)) continue;
+        const Ship& s = w.ships.at(i);
+        present::ShipView v;
+        v.id = w.ships.id_at(i);
+        v.type = s.vehicles.empty() ? 0 : s.vehicles[0];
+        v.owner = s.owner;
+        v.line = s.line;
+        v.state = s.state;
+        v.reason = s.reason;
+        v.station = s.quay_station;
+        v.quay = s.quay_part;
+        v.berthed = s.state == ShipState::Berthed || (s.state == ShipState::Turning && s.after_turn == ShipState::Berthed);
+        v.lock = s.lock_wait;
+        v.depot = s.depot;
+        v.speed_q = s.speed_q;
+        for (const CargoLoad& c : s.cargo) v.load += c.amount;
+        if (!s.vehicles.empty() && s.vehicles[0] < w.content->vehicles.size()) v.capacity = static_cast<u32>(w.content->vehicles[s.vehicles[0]].capacity);
+        v.income_month = s.month.income;
+        v.income_last_month = s.last_month.income;
+        v.cost_month = s.month.cost;
+        if (!s.route.empty()) { // a point before where it is, and a few beyond, for the corners
+            const u32 first = s.seg > 0 ? s.seg - 1 : 0;
+            const u32 last = min_of<u32>(static_cast<u32>(s.route.size()), s.seg + 5);
+            v.points.assign(s.route.begin() + first, s.route.begin() + last);
+            v.seg = s.seg - first;
+        }
+        v.seg_off = s.seg_off;
+        v.last_move_q = s.last_move_q;
+        v.heading = s.heading;
+        v.turn_from = s.turn_from;
+        v.turn_by = s.turn_by;
+        v.turn_left = s.turn_left;
+        v.turn_total = s.turn_total;
+        v.z_mm = s.z_mm;
+        v.z_prev_mm = s.z_prev_mm;
+        snap.ships.push_back(std::move(v));
+    }
+}
+
+} // namespace wb

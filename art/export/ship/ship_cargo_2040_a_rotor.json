@@ -1,0 +1,100 @@
+{
+ "id": "ship_cargo_2040_a_rotor",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.1,
+   -3.1,
+   0.0
+  ],
+  "max": [
+   3.1,
+   3.1,
+   26.24
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2448,
+ "materials": [
+  "m_ship_white",
+  "m_ship_grey",
+  "m_ship_blue"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 183180,
+ "problems": [],
+ "notes": "moving part of ship_cargo_2040_a; its origin is its pivot",
+ "part_kind": "rotor",
+ "wmask": {
+  "file": "ship_cargo_2040_a_rotor_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 33.8,
+  "coverage": 0.512,
+  "area_m2": 470.05,
+  "borrowed_faces": 0,
+  "seconds": 9.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.22,
+   0.036,
+   0.0,
+   1.0
+  ]
+ },
+ "part_of": "ship_cargo_2040_a",
+ "age": 0.3,
+ "surfaces": {
+  "m_ship_white": {
+   "texture": "paint_white_superstructure",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_grey": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_blue": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ }
+}

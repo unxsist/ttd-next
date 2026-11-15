@@ -53,10 +53,10 @@ def gear(H):
     zm = float(H.sheer(0.0))
     # coamings round the hold and the arched hatch covers, one per 1.6 m, alternately a shade lighter or rusted
     cx = 2.52 - 0.55
-    o.append(rs.box(cx - 0.05, cx + 0.03, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_r", "hatch"))
-    o.append(rs.box(-cx - 0.03, -cx + 0.05, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_l", "hatch"))
+    o.append(sk.box(cx - 0.05, cx + 0.03, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_r", "hatch"))
+    o.append(sk.box(-cx - 0.03, -cx + 0.05, HOLD[0], HOLD[1], zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_l", "hatch"))
     for y in (HOLD[0], HOLD[1]):
-        o.append(rs.box(-cx, cx, y - 0.04, y + 0.04, zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_end", "hatch"))
+        o.append(sk.box(-cx, cx, y - 0.04, y + 0.04, zm - 0.02, zm + 0.62, "m_hull_paint", 0.01, "coaming_end", "hatch"))
     n = int((HOLD[1] - HOLD[0]) / 1.6)
     w = (HOLD[1] - HOLD[0]) / n
     for k in range(n):
@@ -74,13 +74,13 @@ def gear(H):
     zb = float(H.sheer(-17.0))
     o.append(rs.revolve([(0, -0.7), (0.2, -0.7), (0.22, -0.3), (0.22, 0.3), (0.2, 0.7), (0, 0.7)], "X", (0.0, -17.4, zb + 0.45), 14, BLK, "windlass", "bow"))
     for side in (1, -1):
-        o.append(rs.box(side * 0.8 - 0.1, side * 0.8 + 0.1, -17.65, -17.15, zb - 0.02, zb + 0.8, GREY, 0.02, "windlass_cheek", "bow"))
+        o.append(sk.box(side * 0.8 - 0.1, side * 0.8 + 0.1, -17.65, -17.15, zb - 0.02, zb + 0.8, GREY, 0.02, "windlass_cheek", "bow"))
         o += sk.bollard(side * 1.7, -16.2, float(H.sheer(-16.2)), r=0.11, h=0.4, slot=BLK)
         o += sk.bollard(side * 2.0, 10.5, float(H.sheer(10.5)), r=0.1, h=0.36, slot=BLK)
         o += sk.anchor_pocket(H, -18.3, 1.0, side=side)
     o += H.bulwark(-19.2, -16.0, 0.45, t=0.04, slot="m_hull_paint", cap=BLK, rail=(0.08, 0.05, BLK))
     zt = float(H.sheer(-15.4))
-    o.append(rs.box(-0.18, 0.18, -15.6, -15.2, zt - 0.02, zt + 1.1, GREY, 0.02, "tabernacle", "bow"))
+    o.append(sk.box(-0.18, 0.18, -15.6, -15.2, zt - 0.02, zt + 1.1, GREY, 0.02, "tabernacle", "bow"))
     o.append(sk.mast(0.0, -15.4, zt + 0.4, zt + 7.2, 0.11, 0.06, slot=WHITE, name="mast"))
     o.append(rs.tube([(0.0, -15.25, zt + 1.4), (0.0, -10.5, zt + 3.4)], 0.07, WHITE, 8, name="derrick", part="bow"))
     o.append(sk.stay((0.0, -15.4, zt + 6.8), (0.0, -10.6, zt + 3.45), r=0.01, slot="m_rope_dark", name="topping_lift"))
@@ -93,19 +93,19 @@ def gear(H):
     for side in (1, -1):
         for yy in (y0 + 3.0, y0 + 3.9, y0 + 4.8, y1 - 0.6):
             o += sk.porthole(xw + 0.01, yy, zh + 0.75, r=0.15, side=side, slot_rim="m_brass")
-    o.append(rs.box(-xw - 0.03, -xw + 0.0, y0 + 0.6, y0 + 1.4, zh + 0.05, zh + 1.15, "m_ship_green", 0.01, "side_door", "deckhouse"))
-    o.append(rs.box(0.5, 1.5, y0 + 3.6, y0 + 4.6, zh + 1.31, zh + 1.6, OAK, 0.02, "skylight", "deckhouse"))
+    o.append(sk.box(-xw - 0.03, -xw + 0.0, y0 + 0.6, y0 + 1.4, zh + 0.05, zh + 1.15, "m_ship_green", 0.01, "side_door", "deckhouse"))
+    o.append(sk.box(0.5, 1.5, y0 + 3.6, y0 + 4.6, zh + 1.31, zh + 1.6, OAK, 0.02, "skylight", "deckhouse"))
     # the wheelhouse: varnished timber below the windows, windows all round, a curved roof with an overhang
     zw = zh + 1.31
     wx = 1.15
-    o.append(rs.box(-wx, wx, WH[0], WH[1], zw, zw + 1.05, OAK, 0.02, "wh_lower", "wheelhouse"))
+    o.append(sk.box(-wx, wx, WH[0], WH[1], zw, zw + 1.05, OAK, 0.02, "wh_lower", "wheelhouse"))
     for side in (1, -1):
         o += sk.window_row(wx, WH[0] + 0.1, WH[1] - 0.1, zw + 1.1, zw + 1.85, 3, side=side, frame=OAK, gap=0.1, r=0.03, name="wh_win")
-        o.append(rs.box(side * wx - 0.04, side * wx + 0.04, WH[0], WH[1], zw + 1.85, zw + 1.95, OAK, 0.01, "wh_head", "wheelhouse"))
+        o.append(sk.box(side * wx - 0.04, side * wx + 0.04, WH[0], WH[1], zw + 1.85, zw + 1.95, OAK, 0.01, "wh_head", "wheelhouse"))
         for yy in (WH[0] + 0.02, WH[1] - 0.06):
-            o.append(rs.box(side * wx - 0.06, side * wx + 0.0, yy, yy + 0.06, zw + 1.0, zw + 1.95, OAK, 0.008, "wh_post", "wheelhouse"))
+            o.append(sk.box(side * wx - 0.06, side * wx + 0.0, yy, yy + 0.06, zw + 1.0, zw + 1.95, OAK, 0.008, "wh_post", "wheelhouse"))
     o += sk.window_row_y(WH[0], -wx + 0.1, wx - 0.1, zw + 1.1, zw + 1.85, 3, toward=-1, frame=OAK, gap=0.1, r=0.03)
-    o.append(rs.box(-wx, wx, WH[1] - 0.05, WH[1], zw + 1.05, zw + 1.95, OAK, 0.01, "wh_back", "wheelhouse"))
+    o.append(sk.box(-wx, wx, WH[1] - 0.05, WH[1], zw + 1.05, zw + 1.95, OAK, 0.01, "wh_back", "wheelhouse"))
     o.append(sk.slab(lambda x, y: zw + 2.02 + 0.12 * (1 - (x / 1.35) ** 2), -1.35, 1.35, WH[0] - 0.25, WH[1] + 0.2, 8, 6, 0.05, "m_ship_white", "wh_roof", "wheelhouse"))
     o.append(rs.revolve([(0, 0), (0.12, 0), (0.12, 0.25), (0.09, 0.32), (0, 0.33)], "Z", (0.6, WH[0] + 0.5, zw + 2.1), 12, "m_brass", "horn", "wheelhouse"))
     # the stack: black, with its cap, aft of the wheelhouse; the dinghy on its davits; the washing; the bicycle

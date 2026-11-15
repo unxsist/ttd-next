@@ -208,7 +208,7 @@ void plan_canal(const World& w, const Command& c, Plan& plan, std::vector<std::p
             problem(plan, taken, x, y, item, 0, 0);
             continue;
         }
-        if (t.bridge != kAxisNone && t.bridge_level < level + 3) {
+        if (deck_level(t) != kNoWater && deck_level(t) < level + 3) {
             problem(plan, Err::NoClearance, x, y, item, 0, 0);
             continue;
         }
@@ -341,7 +341,7 @@ void plan_lock(const World& w, const Command& c, Plan& plan, std::vector<std::pa
             problem(plan, taken, tx, ty, item, 0, 0);
             continue;
         }
-        if (t.bridge != kAxisNone && t.bridge_level < hi + 3) {
+        if (deck_level(t) != kNoWater && deck_level(t) < hi + 3) {
             problem(plan, Err::NoClearance, tx, ty, item, 0, 0);
             continue;
         }

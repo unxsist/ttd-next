@@ -9,7 +9,7 @@
  "bounds": {
   "min": [
    -15.45,
-   -15.45,
+   -15.517,
    -0.15
   ],
   "max": [
@@ -31,29 +31,34 @@
    0.0
   ],
   "door": [
-   -7.4,
-   -11.8,
+   -7.84,
+   -10.9,
    0.0
   ],
   "park_a": [
-   -13.4,
-   -13.9,
-   0.1273
+   -13.85,
+   -11.95,
+   0.1332
   ],
   "park_b": [
-   -11.0,
-   -13.9,
-   0.1273
+   -11.55,
+   -11.95,
+   0.1332
   ],
-  "park_c": [
-   -8.6,
-   -13.9,
-   0.1273
+  "light_flood_a": [
+   -3.6,
+   -14.2,
+   7.75
   ],
-  "park_d": [
-   -6.2,
-   -13.9,
-   0.1273
+  "light_flood_b": [
+   8.0,
+   -4.4,
+   7.75
+  ],
+  "chimney_a": [
+   10.2,
+   12.0,
+   12.7
   ],
   "pile_goods_0": [
    9.4,
@@ -84,14 +89,9 @@
    14.2,
    -8.0,
    0.095
-  ],
-  "chimney_a": [
-   10.2,
-   12.0,
-   12.7
   ]
  },
- "tris": 15662,
+ "tris": 23804,
  "materials": [
   "m_alu",
   "m_stone_concrete",
@@ -103,27 +103,32 @@
   "m_paint",
   "nosnow_interior",
   "m_brick_red",
+  "m_plaster_white",
   "glass_office",
   "m_paving_gravel",
+  "nosnow_under",
+  "emit_window",
+  "m_paving_slab",
+  "m_paving_mud",
   "m_timber_bare",
-  "foliage_herbs",
-  "foliage_grass"
+  "foliage_grass",
+  "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 20,
- "bytes": 35210532,
+ "textures": 29,
+ "bytes": 52714716,
  "problems": [],
- "notes": "Factory on an industrial estate of about 1990 on 4 x 4 tiles, making goods from steel: a portal-frame shed in grey-blue profiled cladding over a blockwork dado with roof lights, two dock doors with black dock shelters (one open: loading_a, loading_b), a lower green annex with a roller shutter, a dust extractor and cyclone and a slim flue (chimney_a), a two-storey office pod with ribbon windows and a glazed entrance (door), flagpoles, a car park with bays (park_a..d), a concrete yard with yellow bay lines, a box trailer at the first dock, a stock ground on the right where the engine stacks the goods (pile_goods_0..5), pallets, a skip, an LPG tank, a palisade fence and a barrier at the gate. Front (-Y) is the gate and the road or siding side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
+ "notes": "Factory on an industrial estate of about 1990 on 4 x 4 tiles, making goods from steel: a portal-frame shed in grey profiled cladding with a faded blue band under the eaves over a blockwork dado, roof lights and extract fans, two dock doors with black dock shelters and yellow wheel guides (one open: loading_a, loading_b), a lower green annex with the same band and a roller shutter, a dust extractor and a slim flue (chimney_a), a two-storey brick office with ribbon windows and a rendered top, a glazed entrance bay with a canopy and its lights (door), a forecourt with bike stands and flagpoles, a kerbed car park with two staff bays (park_a, park_b), planting along the front, a smoking shelter, a concrete yard with yellow bay lines, oil stains and lorries' tyre marks, a box trailer at the first dock, a forklift, skips, stacked stillages, pallets, a caged LPG tank, floodlights (light_flood_a/b), a stock ground on the right where the engine stacks the goods (pile_goods_0..5), a palisade fence and a striped barrier at the gate. Front (-Y) is the gate and the road or siding side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
   "file": "industry_factory_1990_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 12.9,
-  "coverage": 0.539,
-  "area_m2": 3383.45,
-  "borrowed_faces": 9645,
-  "seconds": 25.3,
+  "px_per_m": 11.8,
+  "coverage": 0.498,
+  "area_m2": 3736.9,
+  "borrowed_faces": 11383,
+  "seconds": 27.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -136,10 +141,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.234,
-   0.022,
-   0.14,
-   0.545
+   0.275,
+   0.026,
+   0.168,
+   0.504
   ]
  },
  "footprint_m": [

@@ -1,0 +1,4 @@
+# The Marlvale 1960 air scene (tools/modes/scenes/air_marlvale.txt): the city airport across the north of the map.
+shot airport  dur=12 look=1296,1808 dist=1300 bearing=20 pitch=38 fov=15 blur=1
+shot west     dur=12 look=950,1800 dist=700 bearing=60 pitch=30 fov=15 blur=1
+shot apron    dur=8  look=1296,1790 dist=450 bearing=10 pitch=34 fov=15 blur=0.8

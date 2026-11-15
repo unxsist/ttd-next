@@ -356,3 +356,52 @@ WB_TEST(lorries_carry_coal_from_bay_to_bay_by_road) {
     WB_EXPECT(coal > 30);
     WB_EXPECT(income > 0);
 }
+
+WB_TEST(a_road_bridges_a_river_and_buses_cross_it) {
+    // A plain at level 4 with a river four tiles wide (water at 3 over a bed at 2) from north to south.
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 72, 32, kLand, 21);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 300000;
+    for (i32 y = 0; y <= 32; ++y)
+        for (i32 x = 35; x <= 38; ++x) w.map.set_corner(x, y, 2);
+    WB_MUST(w, cmd::set_water(34, 0, 38, 31, 3));
+    add_town(w, "Ashby", 12, kRow);
+    add_town(w, "Brandon", 58, kRow);
+    WB_MUST(w, cmd::set_rules(1));
+    w.companies[0].unlimited = false;
+    // The one-corner drag bridges the river on its straight; the plan prices the decks as a bridge.
+    const Command road = tool::drag_road(w.map, 4, kRow, 66, kRow);
+    const Plan p = expect_plan_ok(w, road, "road across the river");
+    WB_EXPECT(p.cost_bridge > 0);
+    WB_MUST(w, road);
+    for (i32 x = 34; x <= 38; ++x) {
+        WB_EXPECT((w.map.tile(x, kRow).flags & kTileRoadDeck) != 0);
+        WB_EXPECT_EQ(w.map.tile(x, kRow).bridge_level, kLand);
+    }
+    WB_EXPECT((w.map.tile(33, kRow).flags & kTileRoadDeck) == 0);
+    // Nothing joins a bridge in the middle.
+    WB_EXPECT(w.plan(tool::drag_road(w.map, 36, kRow, 36, kRow + 3)).first_error() == Err::RoadJunction);
+    // A bus line across it runs.
+    const u32 west = WB_MUST(w, cmd::build_road_stop(12, kRow, kPartBusStop, 0)).id;
+    const u32 east = WB_MUST(w, cmd::build_road_stop(58, kRow, kPartBusStop, 0)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(20, kRow + 1, kEdgeS)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, west, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, east, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_bus")}));
+    WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+    u32 at_east = 0;
+    for (int t = 0; t < 30 * 300; ++t) {
+        w.step();
+        for (const Event& e : w.events) at_east += e.type == EventType::RoadVehicleArrived && e.b == east ? 1u : 0u;
+        w.events.clear();
+    }
+    WB_EXPECT(at_east >= 1);
+    // Taking a piece of it takes the whole bridge; undo puts it back.
+    const Command rm = tool::drag_road_remove(w.map, 36, kRow, 37, kRow);
+    std::vector<RoadItem> taken;
+    road_items_of(rm, taken);
+    WB_EXPECT_EQ(taken.size(), 5u);
+}

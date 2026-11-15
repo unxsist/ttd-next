@@ -1143,6 +1143,403 @@ vehicle wagon_fuel_1970_a
   asset wagon_tank_1970_a
 end
 
+# ---- Ships (docs/mechanics/15-water.md 4.6, docs/core/api.md 22.7) ----
+# One row per hull and cargo, all with the hull's asset (the buy window groups them by asset).
+#   mode water, waters canal|river|sea (the shallowest water it may use), beam in mm. max_speed in mm/s
+#   (narrowboat 6 km/h behind its horse ... container feeder 33 km/h). Lengths are the hulls' (art/export/ship).
+vehicle narrowboat_coal
+  name "Narrowboat (coal)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity coal 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_grain
+  name "Narrowboat (grain)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity grain 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_flour
+  name "Narrowboat (flour)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity flour 25
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_goods
+  name "Narrowboat (goods)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity goods 25
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle barge_coal
+  name "Sailing barge (coal)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity coal 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_grain
+  name "Sailing barge (grain)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity grain 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_wood
+  name "Sailing barge (wood)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity wood 60
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_iron_ore
+  name "Sailing barge (ore)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity iron_ore 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle packet_passengers
+  name "Paddle packet (passengers)"
+  mode water
+  waters river
+  length 48000
+  beam 11500
+  max_speed 6111
+  price 9000
+  running_cost 1400
+  capacity passengers 250
+  years 1850 1925
+  life 35
+  asset ship_packet_1850_a
+end
+vehicle packet_mail
+  name "Paddle packet (mail)"
+  mode water
+  waters river
+  length 48000
+  beam 11500
+  max_speed 6111
+  price 9000
+  running_cost 1400
+  capacity mail 40
+  years 1850 1925
+  life 35
+  asset ship_packet_1850_a
+end
+vehicle motorbarge_coal
+  name "Motor barge (coal)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity coal 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_grain
+  name "Motor barge (grain)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity grain 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_iron_ore
+  name "Motor barge (ore)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity iron_ore 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_goods
+  name "Motor barge (goods)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity goods 250
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_oil
+  name "Motor barge (oil)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity oil 300
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_fuel
+  name "Motor barge (fuel)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity fuel 300
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle coaster_coal
+  name "Motor coaster (coal)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity coal 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_iron_ore
+  name "Motor coaster (ore)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity iron_ore 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_goods
+  name "Motor coaster (goods)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity goods 500
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_steel
+  name "Motor coaster (steel)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity steel 600
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_wood
+  name "Motor coaster (wood)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity wood 500
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_oil
+  name "Motor coaster (oil)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity oil 650
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle ferry_passengers
+  name "Ferry (passengers)"
+  mode water
+  waters sea
+  length 95000
+  beam 17000
+  max_speed 10278
+  price 30000
+  running_cost 4000
+  capacity passengers 600
+  years 1965 2040
+  life 35
+  asset ship_ferry_1965_a
+end
+vehicle container_goods
+  name "Container feeder (goods)"
+  mode water
+  waters sea
+  length 125000
+  beam 20000
+  max_speed 9167
+  price 90000
+  running_cost 14000
+  capacity goods 4000
+  years 1975 0
+  life 35
+  asset ship_container_1975_a
+end
+vehicle cargo2040_goods
+  name "Hydrogen coaster (goods)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity goods 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_coal
+  name "Hydrogen coaster (coal)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity coal 3500
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_iron_ore
+  name "Hydrogen coaster (ore)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity iron_ore 3500
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_oil
+  name "Hydrogen coaster (oil)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity oil 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+
 # ---- road ---- (tools/content/road_roster.py writes this part; docs/core/api.md 20)
 
 vehicle bus_1910_a

@@ -1186,6 +1186,96 @@ if (WeirC.w > 0.01 && Sheet < 0.5)
     OBright = 0.84 + 0.50 * weBoil + 0.16 * weStreak;
     OLift = max(weBoil * 0.70, weStreak * 0.40);
 }
+// >>> the sea (engine C, night 3). Where the water lies at the county's sea level (SeaLevel, metres; set by the game when the
+// map has a sea, far below everything otherwise): a long swell rolling in on the wind, and the surf. The kind map's blue is
+// the distance to the shore (metres, negative in the water, out to 16 m): crests run in toward the beach, steepen and break
+// white over the last ten metres, and the swash laps at the waterline.
+OSea = 0.0;
+if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
+{
+    OSea = 1.0;
+    // the swell: two long-crested trains, a little apart in heading, and a short chop on top
+    float2 sw1 = normalize(float2(wd.x, wd.y) + float2(0.25, 0.1));
+    float2 sw2 = normalize(float2(wd.x, wd.y) - float2(0.2, 0.3));
+    float k1 = 6.2832 / 34.0, k2 = 6.2832 / 21.0;
+    float w1 = sqrt(9.81 * k1), w2 = sqrt(9.81 * k2);
+    g -= sw1 * (0.055 * cos(dot(m, sw1) * k1 - w1 * WindTime));
+    g -= sw2 * (0.035 * cos(dot(m, sw2) * k2 - w2 * WindTime + 1.7));
+    // the shore: the distance, smoothed between the kind map's 2 m texels, and the way to the beach
+    int smax = int(KindRect.w) - 1;
+    float2 st = (WP.xy - KindRect.xy) * KindRect.z * KindRect.w - 0.5;
+    int2 s0 = clamp(int2(floor(st)), 0, smax), s1 = clamp(s0 + 1, 0, smax);
+    float2 sf = frac(st);
+    float b00 = KindMap.Load(int3(s0.x, s0.y, 0)).b, b10 = KindMap.Load(int3(s1.x, s0.y, 0)).b;
+    float b01 = KindMap.Load(int3(s0.x, s1.y, 0)).b, b11 = KindMap.Load(int3(s1.x, s1.y, 0)).b;
+    float sb = lerp(lerp(b00, b10, sf.x), lerp(b01, b11, sf.x), sf.y);
+    float sd = max(-(sb * 255.0 - 128.0) / 7.9, 0.0);             // metres out from the waterline
+    float2 sgr = float2(b10 - b00 + b11 - b01, -(b01 - b00 + b11 - b10));   // toward the land, map axes (the texture's rows run south)
+    float2 toShore = normalize(sgr + float2(1e-5, 0.0));
+    if (sd < 15.5)
+    {
+        // breakers: crests parallel to the beach, coming in every eight seconds, broken by noise along their length
+        float along = dot(m, float2(-toShore.y, toShore.x));
+        float wob = (fn.noise(float2(along * 0.07, Time * 0.05)) - 0.5) * 6.0 + (fn.noise(float2(along * 0.31, 3.0)) - 0.5) * 1.5;
+        float ph = (sd + wob) * 0.42 + Time * 0.78;
+        float crest = smoothstep(0.80, 0.97, sin(ph));
+        float breaking = smoothstep(11.0, 4.0, sd) * smoothstep(0.0, 1.2, sd);
+        float spill = smoothstep(0.55, 0.62, fn.noise(m * 1.7 + float2(Time * 0.3, -Time * 0.2)) * 0.6 + fn.noise(m * 5.3) * 0.4);
+        float surf = crest * breaking * (0.55 + 0.45 * spill);
+        // behind each breaker a sheet of spent foam, thinning; the swash: a lace edge sliding up and back at the waterline
+        float spent = smoothstep(0.2, 0.95, sin(ph - 0.9)) * breaking * 0.45 * smoothstep(0.52, 0.66, fn.noise(m * 2.4 + Time * 0.1));
+        float swash = (1.0 - smoothstep(0.2, 1.6 + 0.8 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.45, 0.62, fn.noise(m * 3.1 + float2(0.0, Time * 0.4)));
+        OFoam = saturate(max(OFoam, max(surf, max(spent, swash))));
+        g += toShore * crest * breaking * 0.25;                  // the steep face of the wave as it stands up
+        OBright = max(OBright, 1.0 + 0.25 * surf);
+        OLift = max(OLift, surf * 0.5);
+    }
+}
+// <<< the sea
+// >>> ships (engine C, night 3: Source/Waybill/Public/WbModes.h). The waves a moving hull makes, in the surface itself, so the
+// sky's reflection breaks behind and beside it: transverse waves across its track (their length is set by its speed:
+// 2 pi v^2 / g) curving back to the two arms of the 19.5 degree wedge, and short divergent crests along the arms. ShipP0..3:
+// xy the bow's middle at the waterline (map metres), zw the unit heading; ShipS the four speeds (m/s), ShipL the lengths
+// (0 or a speed under 0.2: no ship). The nearest four to the camera are given.
+{
+    float4 shP[4] = { ShipP0, ShipP1, ShipP2, ShipP3 };
+    float shS[4] = { ShipS.x, ShipS.y, ShipS.z, ShipS.w };
+    float shL[4] = { ShipL.x, ShipL.y, ShipL.z, ShipL.w };
+    [unroll] for (int si = 0; si < 4; ++si)
+    {
+        float v = shS[si];
+        if (v < 0.2 || shL[si] < 0.5) continue;
+        float2 d = shP[si].zw;
+        float2 nrm = float2(-d.y, d.x);
+        float2 rel = m - shP[si].xy;
+        float x = -dot(rel, d);                     // metres behind the bow
+        float y = dot(rel, nrm);
+        float ay = abs(y);
+        float L = shL[si];
+        float reach = L * 5.0 + 40.0;
+        if (x < -L * 0.3 || x > reach || ay > x * 0.5 + 12.0) continue;
+        float k = 9.81 / max(v * v, 0.4);           // the transverse waves' wave number
+        float edge = x * 0.354 + 1.0;               // the wedge's arm
+        float inside = 1.0 - smoothstep(edge - 1.5, edge + 2.0, ay);
+        float far = exp(-max(x, 0.0) / (L * 1.6 + 12.0)) * smoothstep(-L * 0.3, L * 0.2, x);
+        float amp = saturate(v * v / (9.81 * L) * 6.0);    // a hull fast for its length makes real waves; a crawl, a ripple
+        float xs = max(x, 1.0);
+        float pt = k * (x + 0.5 * ay * ay / xs);
+        float pd = k * 2.4 * (x * 0.55 + ay * 1.25);
+        float armBand = smoothstep(edge - 2.5 - x * 0.10, edge - 0.3, ay) * inside;
+        float sy = sign(y);
+        // slopes in (behind, across); the masks' own slopes are left out (they are soft)
+        float2 gt = cos(pt) * float2(k * (1.0 - 0.5 * ay * ay / (xs * xs)), k * ay / xs * sy) * inside * 0.10;
+        float2 gd = cos(pd) * float2(k * 2.4 * 0.55, k * 2.4 * 1.25 * sy) * armBand * 0.07;
+        // the hull pushes a mound at the bow and draws a trough alongside it
+        float hull = exp(-ay * ay / max(L * 0.04 + 1.0, 1.0)) * smoothstep(-L * 0.25, 0.0, x) * (1.0 - smoothstep(0.0, L * 0.6, x));
+        float2 gh = float2(0.0, -sy * 0.12) * hull;
+        float2 gl = (gt + gd) / max(k, 0.3) * amp * far * 1.6 + gh * amp;
+        // back into the map's axes: behind is -d, across is nrm; g carries minus the surface's slope
+        g -= -d * gl.x + nrm * gl.y;
+    }
+}
+// <<< ships
 ONormal = normalize(float3(g.x, -g.y, 1.0));
 float rough = lerp(Rough, 0.55, OFoam);
 if (Sheet > 0.5)
@@ -1240,8 +1330,8 @@ def build_water(mpc, index, world_dir):
     ripples = import_texture(os.path.join(world_dir, "water_ripples", "normal.png"), f"{TEX}/World/water_ripples", "T_water_ripples_N", "normal", flip_green=False)
     cover = float(index["water_ripples"]["covers_m"][0]) if "water_ripples" in index else 3.12
     black = unreal.load_asset("/Engine/EngineResources/Black")
-    g.tex_object("KindMap", black, S.SAMPLERTYPE_LINEAR_COLOR)       # set by the game; kept for the shore distance
-    g.vector("KindRect", (0, 0, 1e-6, 2048))
+    kindmap = g.tex_object("KindMap", black, S.SAMPLERTYPE_LINEAR_COLOR)       # set by the game: the shore distance (the sea's surf)
+    g.node_kindrect = g.vector("KindRect", (0, 0, 1e-6, 2048))
     c = g.custom(WATER, [("WP", g.node(unreal.MaterialExpressionWorldPosition)), ("Time", g.node(unreal.MaterialExpressionTime)),
                          ("Ripples", g.tex_object("Ripples", ripples, S.SAMPLERTYPE_NORMAL)), ("Cover", g.scalar("RippleCover", cover)),
                          ("Flow", g.vector("Flow", (1.0, 0.05, 0.22, 0)), "RGBA"), ("Ripple", g.scalar("Ripple", 1.0)), ("Rough", g.scalar("Roughness", 0.045)),
@@ -1249,9 +1339,15 @@ def build_water(mpc, index, world_dir):
                          # the weir (rail, WbRailWeir.h): set by the game every frame; the sheet's own instance sets Sheet = 1
                          ("WeirA", g.vector("WeirA", (0, 0, 0, 0)), "RGBA"), ("WeirB", g.vector("WeirB", (0, 0, 0, 0)), "RGBA"),
                          ("WeirC", g.vector("WeirC", (1, 0, 0, 0)), "RGBA"), ("WeirTime", g.scalar("WeirTime", 0.0)), ("Sheet", g.scalar("Sheet", 0.0)),
+                         # ships (engine C): the four nearest moving hulls, set by the game every frame
+                         ("ShipP0", g.vector("ShipP0", (0, 0, 1, 0)), "RGBA"), ("ShipP1", g.vector("ShipP1", (0, 0, 1, 0)), "RGBA"),
+                         ("ShipP2", g.vector("ShipP2", (0, 0, 1, 0)), "RGBA"), ("ShipP3", g.vector("ShipP3", (0, 0, 1, 0)), "RGBA"),
+                         ("ShipS", g.vector("ShipS", (0, 0, 0, 0)), "RGBA"), ("ShipL", g.vector("ShipL", (0, 0, 0, 0)), "RGBA"),
+                         # the sea (engine C): the county's sea level, and the shore distance in the kind map
+                         ("SeaLevel", g.scalar("SeaLevel", -1000.0)), ("KindMap", kindmap), ("KindRect", g.node_kindrect),
                          ("UV", g.node(unreal.MaterialExpressionTextureCoordinate)), ("VC", g.node(unreal.MaterialExpressionVertexColor)),
                          ("VN", g.node(unreal.MaterialExpressionVertexNormalWS))],
-                 F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1), ("OBright", F1), ("OLift", F1)])
+                 F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1), ("OBright", F1), ("OLift", F1), ("OSea", F1)])
     g.out(c, "ONormal", MP.MP_NORMAL)
     g.out(c, "return", MP.MP_ROUGHNESS)
     # the foam's colour; whiter where the weir churns air into it (OBright)
@@ -1281,8 +1377,13 @@ return float3(0.0, 0.0, h * k);
     g.out(c, "OFoam", MP.MP_OPACITY)          # the coverage of a lit layer on top of the water: foam at the weir
     slw = g.node(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, x=200)
     # Per centimetre. Peat and silt: blue is swallowed first, then red; what comes back out is a green-brown.
-    g.link(g.vector("Absorption", (0.0240, 0.0170, 0.0420)), "", slw, "AbsorptionCoefficients")
-    g.link(g.vector("Scattering", (0.0034, 0.0036, 0.0016)), "", slw, "ScatteringCoefficients")
+    # The sea (engine C): clearer water, grey-green over depth, turquoise over sand in the shallows.
+    absn = g.custom("return lerp(R.rgb, S.rgb, saturate(K));", [("R", g.vector("Absorption", (0.0240, 0.0170, 0.0420))),
+                    ("S", g.vector("SeaAbsorption", (0.0062, 0.0021, 0.0034))), ("K", c, "OSea")], F3, "AbsorptionMix")
+    scat = g.custom("return lerp(R.rgb, S.rgb, saturate(K));", [("R", g.vector("Scattering", (0.0034, 0.0036, 0.0016))),
+                    ("S", g.vector("SeaScattering", (0.0016, 0.0030, 0.0026))), ("K", c, "OSea")], F3, "ScatteringMix")
+    g.link(absn, "", slw, "AbsorptionCoefficients")
+    g.link(scat, "", slw, "ScatteringCoefficients")
     g.link(g.scalar("PhaseG", 0.5), "", slw, "PhaseG")
     g.link(g.scalar("ColorScaleBehindWater", 1.0), "", slw, "ColorScaleBehindWater")
     return g.finish()
@@ -1291,9 +1392,9 @@ return float3(0.0, 0.0, h * k);
 def check_others():
     """The water and the ground cover as stand-alone functions, for the same syntax check."""
     return "\n".join([
-        "Texture2D Ripples; SamplerState RipplesSampler;",
+        "Texture2D Ripples; SamplerState RipplesSampler; Texture2D KindMapT;",
         "float WaterFn(float3 WP, float Time, float Cover, float4 Flow, float Ripple, float Rough, float4 WindDir, float WindTime,"
-        " float4 WeirA, float4 WeirB, float4 WeirC, float WeirTime, float Sheet, float2 UV, float3 VC, float3 VN, out float3 ONormal, out float OFoam, out float OBright, out float OLift)\n{\n" + WATER + "\n}",
+        " float4 WeirA, float4 WeirB, float4 WeirC, float WeirTime, float Sheet, float4 ShipP0, float4 ShipP1, float4 ShipP2, float4 ShipP3, float4 ShipS, float4 ShipL, float SeaLevel, Texture2D KindMap, float4 KindRect, float2 UV, float3 VC, float3 VN, out float3 ONormal, out float OFoam, out float OBright, out float OLift, out float OSea)\n{\n" + WATER + "\n}",
         "Texture2D BaseTex; SamplerState BaseTexSampler; Texture2DArray TexD; SamplerState TexDSampler;",
         "\n".join(f"#define S_{d} {i}" for i, (d, _) in enumerate(TERRAIN_SLICES)),
         "float3 CoverColourFn(float2 UV, float3 WP, float3 VC, float A, float TR, float TG, float TB, float Look, float Herb, float OwnColour, float Brightness, float Occlusion, float FlowerTint,"
@@ -1302,7 +1403,7 @@ def check_others():
         "float3 CoverWpoFn(float3 WP, float3 Cam, float3 Local, float A, float Rnd, float Limit, float ScaleZ, float Kind, float Date, float Herb, float GroundPx, float WindTime,"
         " float4 WindDir, float WindStrength, float Flowers, float Snow, float Season, float CropGrowth)\n{\n" + COVER_WPO + "\n}",
         "float4 main2(float4 p : SV_Position, float3 wp : TEXCOORD0) : SV_Target\n{\n    float3 n; float f;\n"
-        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, 0, 1, 1, 1, 0, wp.xy, 1, 1, n, f, f, f);\n"
+        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, KindMapT, 1, wp.xy, 1, 1, n, f, f, f, f);\n"
         "    float3 c = CoverColourFn(wp.xy, wp, 1, 1, 1, 1, 1, 0, 0, 0.7, 1, 0.6, 0, 1, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
         "    return float4(c + n + r + f, 1);\n}",
     ])

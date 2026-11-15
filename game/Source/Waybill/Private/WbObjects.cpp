@@ -760,6 +760,29 @@ void AWbObjects::Tick(float DeltaTime)
 	Clock += DeltaTime;
 	for (FMovingPart& M : MovingParts)
 	{
+		// >>> modes (engine C, night 3): a pumpjack's beam rocks (kind rocker: amplitude_deg, period_s); a crane slews to and
+		// fro between loads (a rotor about Z whose part is a crane), never round and round. Both stand when the works is idle.
+		const bool bRocker = M.Kind == TEXT("rocker");
+		const bool bCrane = M.Kind == TEXT("rotor") && !M.bPosed && M.Component && FMath::Abs(M.AxisUE.Z) > 0.9
+			&& M.Component->GetStaticMesh() && M.Component->GetStaticMesh()->GetName().Contains(TEXT("crane"));
+		if ((bRocker || bCrane) && M.Component)
+		{
+			bool bIdle = false;
+			for (const FVector2D& I : IdleAt) { bIdle = bIdle || FVector2D::Distance(I, FVector2D(M.PosM.X, M.PosM.Y)) < 60.0; }
+			double Amp = bRocker ? 18.0 : 70.0, Period = bRocker ? 6.0 : 48.0;
+			if (M.Json.IsValid()) { M.Json->TryGetNumberField(TEXT("amplitude_deg"), Amp); M.Json->TryGetNumberField(TEXT("period_s"), Period); }
+			const double T = Clock / FMath::Max(Period, 0.5) + M.Phase / 360.0;
+			// the crane: a quarter of each cycle swinging out, a pause to load, back, a pause; the beam: a steady stroke
+			const double Wave = bRocker ? FMath::Sin(T * UE_DOUBLE_TWO_PI) : FMath::Clamp(FMath::Sin(T * UE_DOUBLE_TWO_PI) * 1.6, -1.0, 1.0);
+			const double Want = bIdle ? M.Angle * 0.98 : Amp * Wave;
+			if (FMath::Abs(Want - M.Angle) < 1e-3 && M.bApplied) { continue; }
+			M.Angle = Want;
+			M.bApplied = true;
+			const FQuat Local(M.AxisUE, -FMath::DegreesToRadians(M.Angle));
+			M.Component->SetWorldTransform(FTransform(Local, M.PivotUE) * M.Parent);
+			continue;
+		}
+		// <<< modes
 		if (M.Kind != TEXT("rotor") || !M.Component) { continue; }
 		if (!M.bPosed)
 		{

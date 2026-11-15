@@ -13,7 +13,8 @@ struct FWbCamPose;
 namespace wb { class Map; }
 
 /** The land as a printed map, K pixels to a tile, BGRA, north up (the mini-map and the new game screen's previews). */
-void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& OutBgra, bool bQuiet = false);
+/** Stride (night 3, big maps): one pixel for every Stride tiles each way (K is then 1): a region's 4,096 tiles make 1,024 px. */
+void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& OutBgra, bool bQuiet = false, int32 Stride = 1);
 /** Once after a saved game was loaded: where the player was looking when it was saved. False: no view was kept. */
 bool WbUiTakeLoadedView(FWbCamPose& InOutPose);
 /** Process-wide: past the main menu (a game was started or loaded), across the change of world that brings it. */

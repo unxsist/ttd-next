@@ -363,6 +363,67 @@ struct RoadPilot {
         return false;
     }
 
+    // Lorries from works to a town that takes what they make (goods, fuel, flour, planks, paper): the
+    // short hops road freight is good at. A works that made some last month, a town within 60 tiles.
+    bool town_lorries(World& w) {
+        struct Cand {
+            i32 d;
+            u32 ind, town;
+            i32 cargo;
+        };
+        std::vector<Cand> cands;
+        for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+            if (!w.industries.alive_at(i)) continue;
+            const Industry& ind = w.industries.at(i);
+            const IndustryType& it = w.content->industries[ind.type];
+            for (const CargoAmount& o : it.outputs) {
+                const std::string& id = w.content->cargo[static_cast<std::size_t>(o.cargo)].id;
+                if (id != "goods" && id != "fuel" && id != "flour" && id != "planks" && id != "paper") continue;
+                if (o.cargo < 0 || o.cargo >= kMaxCargo || ind.cargo[o.cargo].produced_last == 0 || best_vehicle(w, o.cargo) < 0) continue;
+                bool done = false;
+                for (const RLine& l : lines) done = done || (l.freight && l.cargo == o.cargo && l.name.find(ind.name) != std::string::npos);
+                for (u32 st = 0; st < w.stations.slot_count() && !done; ++st) // the railway carries it already: it would get all of it
+                    done = w.stations.alive_at(st) && w.stations.at(st).cargo[o.cargo].active &&
+                           max_of(abs_of(w.map.tile_x(w.stations.at(st).ref_tile) - ind.x), abs_of(w.map.tile_y(w.stations.at(st).ref_tile) - ind.y)) <= 18;
+                if (done) continue;
+                for (u32 t = 0; t < w.towns.slot_count(); ++t) {
+                    if (!w.towns.alive_at(t)) continue;
+                    const i32 d = max_of(abs_of(w.towns.at(t).cx - ind.x), abs_of(w.towns.at(t).cy - ind.y));
+                    if (d >= 20 && d <= 60) cands.push_back(Cand{d, i, t, o.cargo});
+                }
+            }
+        }
+        std::sort(cands.begin(), cands.end(), [](const Cand& x, const Cand& y) { return x.d != y.d ? x.d < y.d : (x.ind != y.ind ? x.ind < y.ind : x.town < y.town); });
+        for (const Cand& c : cands) {
+            const Industry& ind = w.industries.at(c.ind);
+            const Town& town = w.towns.at(c.town);
+            const IndustryType& it = w.content->industries[ind.type];
+            RLine l;
+            l.freight = true;
+            l.name = ind.name + " to " + town.name + " lorries";
+            i32 ax = 0, ay = 0, bx = 0, by = 0;
+            int ra = 0, rb = 0;
+            if (!off_road(w, ind.x + it.fp_w / 2, ind.y + it.fp_h / 2, it.fp_w + 4, kPartLorryBay, ax, ay, ra)) continue;
+            if (!off_road(w, town.cx, town.cy, 8, kPartLorryBay, bx, by, rb)) continue;
+            const u32 fa = w.map.tile_index(ax + kEdgeDx[ra], ay + kEdgeDy[ra]);
+            const u32 fb = w.map.tile_index(bx + kEdgeDx[rb], by + kEdgeDy[rb]);
+            if (!connect(w, fa, fb, 40000, l.built)) continue;
+            if (!build(w, cmd::build_road_stop(ax, ay, kPartLorryBay, ra, -2), &l.built, &l.st_a, "lorry bay")) continue;
+            if (!build(w, cmd::build_road_stop(bx, by, kPartLorryBay, rb, -2), &l.built, &l.st_b, "lorry bay")) continue;
+            const Station* sb = w.stations.get(l.st_b);
+            if (sb == nullptr || !sb->cargo[c.cargo].accepted) { // the town's shops do not take enough of it there
+                notes.push_back(l.name + ": the town does not take it there");
+                w.execute(cmd::remove_road_stop(bx, by));
+                continue;
+            }
+            i32 dx = 0, dy = 0;
+            int rot = 0;
+            if (!off_road(w, ax, ay, 8, 0, dx, dy, rot) || !build(w, cmd::build_road_depot(dx, dy, rot), &l.built, &l.depot, "road depot")) continue;
+            if (open_line(w, l, c.cargo, 2)) return true;
+        }
+        return false;
+    }
+
     // ---- each month ----
     void monthly(World& w, bool quiet) {
         const u32 month = w.economy_month();
@@ -385,11 +446,11 @@ struct RoadPilot {
             const char* what = "";
             switch (step) {
             case 0: okp = !t.empty() && town_buses(w, t[0]); what = "town buses"; break;
-            case 1: okp = lorries(w, 0); what = "lorries"; break;
+            case 1: okp = lorries(w, 0) || town_lorries(w); what = "lorries"; break;
             case 2: okp = intertown_buses(w); what = "buses between towns"; break;
-            case 3: okp = lorries(w, 0); what = "lorries"; break;
+            case 3: okp = town_lorries(w) || lorries(w, 0); what = "lorries"; break;
             case 4: okp = t.size() > 1 && town_buses(w, t[1]); what = "town buses"; break;
-            default: okp = lorries(w, 0); what = "lorries"; break;
+            default: okp = town_lorries(w) || lorries(w, 0); what = "lorries"; break;
             }
             if (!quiet) std::printf("  road: %s %s%s\n", what, okp ? "opened: " : "not built", okp ? lines.back().name.c_str() : "");
             ++step;

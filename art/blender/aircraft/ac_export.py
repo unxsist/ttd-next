@@ -226,6 +226,7 @@ def finish(B, body, parts, a):
     for c in copies:
         c.hide_render = True
     kit.weather(body, meshes, [], None, strength=0.5, floor=0.5, samples=int(a.get("ao", 24)))
+    K.decal_colours_from_skin(body)
     entries = []
     shared = {}
     for mid, (ob, pv, e) in parts.items():

@@ -13,6 +13,7 @@
 #include "map.cpp"
 #include "mapfile.cpp"
 #include "present_pose.cpp"
+#include "present_ship.cpp"
 #include "present_terrain.cpp"
 #include "present_traffic.cpp"
 #include "present_track.cpp"
@@ -25,3 +26,4 @@
 #include "train.cpp"
 #include "present_why.cpp"
 #include "world.cpp"
+#include "water.cpp"

@@ -115,7 +115,7 @@ private:
 	TMap<uint64, FFunnel> Funnels;            // per ship and funnel anchor: a chimney of the steam (WbSteam.h) that moves with it
 	TArray<int32> SpareFunnels;               // chimneys of ships gone, kept at no strength for the next one
 	TMap<uint32, FHistory> Histories;
-	TMap<FString, FBatch> Batches;
+	TMap<uint64, FBatch> Batches;
 	FBatch Stand;                        // stand-in hulls (boxes)
 	TWeakObjectPtr<UProceduralMeshComponent> Foam;
 	UMaterialInterface* FoamMaterial = nullptr;
@@ -150,7 +150,7 @@ private:
 
 	AActor* Owner = nullptr;
 	TMap<uint32, FTrail> Trails;
-	TMap<FString, FBatch> Batches;
+	TMap<uint64, FBatch> Batches;
 	FBatch Stand;
 	TWeakObjectPtr<UProceduralMeshComponent> Contrails;
 	TWeakObjectPtr<UInstancedStaticMeshComponent> Lights;

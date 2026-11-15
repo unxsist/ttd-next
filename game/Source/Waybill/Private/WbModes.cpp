@@ -199,10 +199,12 @@ namespace
 		if (Info->Sidecar->TryGetStringField(TEXT("paint2_default"), Hex)) { OutSlot = FName(*Slot); return FLinearColor::FromSRGBColor(FColor::FromHex(Hex)); }
 		return FLinearColor::White;
 	}
-	FString BatchKey(FName Mesh, FName Slot, const FLinearColor& C, FName Slot2 = NAME_None, const FLinearColor& C2 = FLinearColor::White)
+	/** A batch's key: the mesh and, when a slot is painted, the colours (a hash, not a string: it is looked up per vehicle per frame). */
+	uint64 BatchKey(FName Mesh, FName Slot, const FLinearColor& C, FName Slot2 = NAME_None, const FLinearColor& C2 = FLinearColor::White)
 	{
-		FString K = Slot.IsNone() ? Mesh.ToString() : FString::Printf(TEXT("%s#%s"), *Mesh.ToString(), *C.ToFColor(true).ToHex());
-		if (!Slot2.IsNone()) { K += FString::Printf(TEXT("#%s"), *C2.ToFColor(true).ToHex()); }
+		uint64 K = (uint64(Mesh.GetComparisonIndex().ToUnstableInt()) << 32) | uint64(uint32(Mesh.GetNumber()));
+		if (!Slot.IsNone()) { K = K * 1099511628211ull ^ uint64(C.ToFColor(true).DWColor()); }
+		if (!Slot2.IsNone()) { K = K * 1099511628211ull ^ (uint64(C2.ToFColor(true).DWColor()) << 1); }
 		return K;
 	}
 	float Smooth01(double X) { const double T = FMath::Clamp(X, 0.0, 1.0); return float(T * T * (3.0 - 2.0 * T)); }
@@ -262,7 +264,7 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 	if (!Owner) { return; }
 	const double Dt = FMath::Clamp(GameSeconds - Clock, 0.0, 0.5);
 	Clock = GameSeconds;
-	for (TPair<FString, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
+	for (TPair<uint64, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
 	Stand.Xf.Reset();
 	const FVector Origin = WbRail::Origin();
 	for (TPair<uint64, FFunnel>& F : Funnels) { F.Value.bUsed = false; }
@@ -477,7 +479,7 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 	}
 	// Forget ships gone for longer than their wake lasts.
 	for (auto It = Histories.CreateIterator(); It; ++It) { if (GameSeconds - It.Value().Seen > 120.0 || GameSeconds < It.Value().Seen - 1.0) { It.RemoveCurrent(); } }
-	for (TPair<FString, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
+	for (TPair<uint64, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
 	if (Stand.Xf.Num() > 0 && !Stand.Component.IsValid()) { Stand.Component = MakeStandIns(Owner, FLinearColor(0.10f, 0.11f, 0.13f)); }
 	Flush(Stand, 0);
 	BuildFoam(Ships, GameSeconds);
@@ -662,7 +664,7 @@ FWbAir::FBatch& FWbAir::Bodies(FName Mesh, FName PaintSlot, const FLinearColor& 
 FWbAir::FBatch& FWbAir::Discs(FName Mesh)
 {
 	// a propeller's blur: its own translucent material on every slot (M_WbPropDisc, modes_materials.py), no shadow
-	FBatch& B = Batches.FindOrAdd(Mesh.ToString() + TEXT("#disc"));
+	FBatch& B = Batches.FindOrAdd(BatchKey(Mesh, NAME_None, FLinearColor::White) ^ 0x9E3779B97F4A7C15ull);
 	if (!B.Component.IsValid() && Owner)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true, false))
@@ -792,7 +794,7 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 		}
 	}
 	for (auto It = Attitudes.CreateIterator(); It; ++It) { if (!It.Value().bSeen) { It.RemoveCurrent(); } }
-	for (TPair<FString, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
+	for (TPair<uint64, FBatch>& B : Batches) { B.Value.Xf.Reset(); B.Value.Custom.Reset(); }
 	Stand.Xf.Reset();
 	const FVector Origin = WbRail::Origin();
 	FWbTune& Tune = FWbTune::Get();
@@ -1006,7 +1008,7 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 		}
 	}
 	for (auto It = Trails.CreateIterator(); It; ++It) { if (GameSeconds - It.Value().Seen > 90.0 || GameSeconds < It.Value().Seen - 1.0) { It.RemoveCurrent(); } }
-	for (TPair<FString, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
+	for (TPair<uint64, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
 	if (Stand.Xf.Num() > 0 && !Stand.Component.IsValid()) { Stand.Component = MakeStandIns(Owner, FLinearColor(0.80f, 0.80f, 0.78f)); }
 	Flush(Stand, 0);
 	BuildTrails(GameSeconds, CameraMap);

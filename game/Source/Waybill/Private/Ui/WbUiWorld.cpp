@@ -574,6 +574,7 @@ void FWbUi::DrawDemand()
 			bOk = Project(Pw, Px);
 			Arc.Pts.Add(Px);
 		}
+		for (const FVector2f& Q : Arc.Pts) { if (!FMath::IsFinite(Q.X) || !FMath::IsFinite(Q.Y) || FMath::Abs(Q.X) > 20000.0f || FMath::Abs(Q.Y) > 20000.0f) { bOk = false; break; } }
 		if (!bOk) { continue; }
 		Arc.Mid = Arc.Pts[Pieces / 2];
 		++Drawn;
@@ -597,6 +598,9 @@ void FWbUi::DrawDemand()
 		{
 			const FVector2f P0 = Pts[k - 1], P1 = Pts[k];
 			const float L = FVector2f::Distance(P0, P1);
+			// A piece far off the screen (or a projection gone wild) is not dashed: it once grew a dash list past 2^31
+			// points on the region (the busy save) and crashed the game.
+			if (!FMath::IsFinite(L) || L > 4000.0f) { if (Seg.Num() > 1) { D.Lines(Seg, P->EdgeLo.MulA(0.5f), Wd + 2.0f); D.Lines(Seg, C, Wd); } Seg.Reset(); Run = 0.0f; continue; }
 			float S0 = 0.0f;
 			while (S0 < L)
 			{
@@ -607,9 +611,9 @@ void FWbUi::DrawDemand()
 				if (bOnNow) { if (Seg.Num() == 0) { Seg.Add(Q0); } Seg.Add(Q1); }
 				else if (Seg.Num() > 1) { D.Lines(Seg, P->EdgeLo.MulA(0.5f), Wd + 2.0f); D.Lines(Seg, C, Wd); Seg.Reset(); }
 				else { Seg.Reset(); }
-				S0 += FMath::Max(Step, 0.01f);
+				S0 += FMath::Max(Step, 0.5f);
 			}
-			Run += L;
+			Run = FMath::Fmod(Run + L, Period);
 		}
 		if (Seg.Num() > 1) { D.Lines(Seg, P->EdgeLo.MulA(0.5f), Wd + 2.0f); D.Lines(Seg, C, Wd); }
 	};

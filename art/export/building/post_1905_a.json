@@ -46,8 +46,8 @@
   "glass_water_puddle"
  ],
  "vertex_color": true,
- "textures": 24,
- "bytes": 45653932,
+ "textures": 27,
+ "bytes": 46894024,
  "problems": [
   "footprint: 15.55 x 14.90 m does not fit 2 x 2 tiles with 0.5 m margin (15.0 x 15.0 m)"
  ],
@@ -61,7 +61,7 @@
   "coverage": 0.461,
   "area_m2": 1686.59,
   "borrowed_faces": 877,
-  "seconds": 23.5,
+  "seconds": 12.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

@@ -46,7 +46,7 @@
    0.0
   ]
  },
- "tris": 13226,
+ "tris": 13228,
  "materials": [
   "m_brick_lime",
   "m_timber_clad",
@@ -60,6 +60,7 @@
   "m_solar",
   "glass_office",
   "m_sedum",
+  "m_civic_1965",
   "m_matte",
   "m_iron",
   "m_paving_slab",
@@ -67,8 +68,8 @@
   "m_planting"
  ],
  "vertex_color": true,
- "textures": 22,
- "bytes": 37781900,
+ "textures": 25,
+ "bytes": 38918228,
  "problems": [],
  "notes": "Primary school of 2024 on 5 x 4 tiles (front -Y): pale brick and timber boarding with coloured window surrounds (paint groups 'panel_a', 'panel_b', units 1..7), a solar monopitch roof, a glazed hall under a planted timber canopy with the name, a green games court with coloured lines in a fence ('iron'), a rain garden. Anchors: door, tree_0..3. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -76,11 +77,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 10.8,
-  "coverage": 0.65,
-  "area_m2": 5840.07,
+  "px_per_m": 10.9,
+  "coverage": 0.659,
+  "area_m2": 5842.49,
   "borrowed_faces": 540,
-  "seconds": 83.7,
+  "seconds": 51.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -93,9 +94,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.208,
-   0.013,
-   0.07,
+   0.21,
+   0.012,
+   0.071,
    0.413
   ]
  },

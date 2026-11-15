@@ -7,6 +7,7 @@
 // is ever modified.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -339,6 +340,17 @@ private:
     std::shared_ptr<const MapSnapshot> map_snapshot_;
     u32 map_snap_tick_ = 0;   // the tick the map's picture was taken
     std::shared_ptr<const Snapshot> last_published_; // (simulation thread) what the slow lists are shared from
+    std::array<std::shared_ptr<Snapshot>, 4> recent_{}; // the last few published, for their buffers once nobody else holds them
+    std::size_t recent_next_ = 0;
+    std::vector<std::vector<PathStep>> path_pool_;  // trains' path windows' buffers
+    std::vector<std::vector<RoadStep>> road_pool_;  // road vehicles' path windows' buffers
+    std::vector<std::vector<CargoStatus>> cargo_pool_; // stations' cargo lists' buffers
+    struct SignalsAhead { // per train slot: the signals its reserved stretch runs past, and what that stretch was
+        u32 train = kNoId, head = 0, end = 0, size = 0, track_rev = 0;
+        PieceRef first = 0, last = 0;
+        std::vector<PieceRef> refs;
+    };
+    std::vector<SignalsAhead> sig_cache_;
     u32 lists_commands_ = 0;  // World::commands_done when they were last made
     u32 commands_done_ = 0;   // World::commands_done then
     std::vector<Event> events_;

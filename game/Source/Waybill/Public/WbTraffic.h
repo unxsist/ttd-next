@@ -337,6 +337,7 @@ private:
 	{
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
 		TArray<FTransform> Xf; TArray<float> Custom; TArray<uint32> Ids, WasIds; int32 Shown = 0; bool bStatic = false;
+		TArray<FTransform> LastXf;   // perf-gpu: last frame's place of each slot, the previous transform of the motion vectors
 		// roads-engine: the parked batches are written per instance: free places, and what changes this frame.
 		TArray<int32> Free;
 		struct FPending { int32 Slot; FTransform Xf; float Custom[16]; bool bHide; };

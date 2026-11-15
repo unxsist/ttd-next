@@ -1,0 +1,269 @@
+{
+ "id": "tower_2035_slim_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.45,
+   -7.72,
+   -0.12
+  ],
+  "max": [
+   7.45,
+   7.3,
+   65.25
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "shrub_01": [
+   -3.539,
+   -6.67,
+   12.07
+  ],
+  "shrub_02": [
+   4.405,
+   -6.67,
+   12.07
+  ],
+  "shrub_03": [
+   -3.069,
+   -6.67,
+   21.52
+  ],
+  "shrub_04": [
+   4.456,
+   -6.67,
+   21.52
+  ],
+  "shrub_05": [
+   -3.519,
+   -6.67,
+   30.97
+  ],
+  "shrub_06": [
+   4.802,
+   -6.67,
+   30.97
+  ],
+  "shrub_07": [
+   -3.183,
+   -6.67,
+   40.42
+  ],
+  "shrub_08": [
+   3.857,
+   -6.67,
+   40.42
+  ],
+  "shrub_09": [
+   6.67,
+   -3.332,
+   12.07
+  ],
+  "shrub_10": [
+   6.67,
+   4.753,
+   12.07
+  ],
+  "shrub_11": [
+   6.67,
+   -4.0,
+   21.52
+  ],
+  "shrub_12": [
+   6.67,
+   4.486,
+   21.52
+  ],
+  "shrub_13": [
+   6.67,
+   -4.051,
+   30.97
+  ],
+  "shrub_14": [
+   6.67,
+   4.91,
+   30.97
+  ],
+  "shrub_15": [
+   6.67,
+   -3.326,
+   40.42
+  ],
+  "shrub_16": [
+   6.67,
+   4.525,
+   40.42
+  ],
+  "shrub_17": [
+   4.014,
+   6.67,
+   12.07
+  ],
+  "shrub_18": [
+   -3.991,
+   6.67,
+   12.07
+  ],
+  "shrub_19": [
+   3.44,
+   6.67,
+   21.52
+  ],
+  "shrub_20": [
+   -4.239,
+   6.67,
+   21.52
+  ],
+  "shrub_21": [
+   3.5,
+   6.67,
+   30.97
+  ],
+  "shrub_22": [
+   -4.403,
+   6.67,
+   30.97
+  ],
+  "shrub_23": [
+   3.436,
+   6.67,
+   40.42
+  ],
+  "shrub_24": [
+   -3.832,
+   6.67,
+   40.42
+  ],
+  "shrub_25": [
+   -6.67,
+   3.388,
+   12.07
+  ],
+  "shrub_26": [
+   -6.67,
+   -4.688,
+   12.07
+  ],
+  "shrub_27": [
+   -6.67,
+   3.925,
+   21.52
+  ],
+  "shrub_28": [
+   -6.67,
+   -4.181,
+   21.52
+  ],
+  "shrub_29": [
+   -6.67,
+   3.277,
+   30.97
+  ],
+  "shrub_30": [
+   -6.67,
+   -4.236,
+   30.97
+  ],
+  "shrub_31": [
+   -6.67,
+   3.371,
+   40.42
+  ],
+  "shrub_32": [
+   -6.67,
+   -4.577,
+   40.42
+  ],
+  "tree_01": [
+   5.7,
+   0.0,
+   49.3
+  ],
+  "tree_02": [
+   1.85,
+   -3.46,
+   61.93
+  ],
+  "tree_03": [
+   -3.46,
+   1.85,
+   61.93
+  ],
+  "tree_04": [
+   1.85,
+   1.496,
+   61.93
+  ],
+  "door": [
+   0.0,
+   -7.5,
+   0.15
+  ]
+ },
+ "tris": 35650,
+ "materials": [
+  "m_stone_concrete_white",
+  "m_timber_new",
+  "glass_window",
+  "m_alu",
+  "nosnow_interior",
+  "emit_room",
+  "m_timber_clad",
+  "m_planting",
+  "m_zinc",
+  "m_matte",
+  "m_stone_concrete",
+  "nosnow_under",
+  "m_paving_gravel",
+  "m_sedum",
+  "m_solar",
+  "m_paving",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 26,
+ "bytes": 46798928,
+ "problems": [
+  "footprint: 14.90 x 15.02 m does not fit 2 x 2 tiles with 0.5 m margin (15.0 x 15.0 m)"
+ ],
+ "notes": "",
+ "wmask": {
+  "file": "tower_2035_slim_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 5.6,
+  "coverage": 0.58,
+  "area_m2": 19606.15,
+  "borrowed_faces": 18251,
+  "seconds": 11.5,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.284,
+   0.004,
+   0.044,
+   0.086
+  ]
+ },
+ "made_by": "art/blender/town",
+ "suggested_age": 0.2,
+ "paint": {
+  "era": 4
+ }
+}

@@ -127,10 +127,11 @@ def build_retail_shed(seed=1996):
         for k in range(8):
             g.box((x - 2.2 + k * 0.55, -9.2, 0.25), (x - 1.85 + k * 0.55, -7.6, 1.0), "m_zinc", (0.75, 0.75, 0.75))
     # the pylon sign by the road (RETAIL PARK with three stores)
-    g.box((30.8, -30.6, -0.1), (33.6, -29.8, 9.0), "m_alu", srgb("#2A2C2E"), bevel=True)
+    g.box((31.7, -30.5, -0.1), (32.7, -29.9, 7.0), "m_alu", srgb("#2A2C2E"), bevel=True)
+    g.box((29.6, -30.6, 7.0), (34.8, -29.8, 8.0), "m_alu", srgb("#2A2C2E"), bevel=True)
     try:
         import civic_signs
-        civic_signs.board(g, "civic_1995", 1, 32.2, -30.62, 1.4, 7.4, w=2.6)
+        civic_signs.board(g, "civic_1995", 1, 32.2, -30.62, 7.2, 0.62, w=4.9)
     except Exception:  # noqa: BLE001
         with g.paint("panel_a", base=brand, slots=("m_paint",)):
             g.box((30.9, -30.65, 6.0), (33.5, -30.6, 8.8), "m_paint", brand)
@@ -211,4 +212,82 @@ def build_office_park(seed=1998):
         g.box((x - 0.85, y - 0.85, 0.16), (x + 0.85, y + 0.85, 0.2), "m_lawn", (0.9, 0.95, 0.85))
         g.anchor(f"tree_{i}", (x, y, 0.2))
     g.box((-2.0, -11.0, -0.1), (2.0, -10.6, 1.4), "m_glazed_granite", (1.0, 1.0, 1.0), bevel=True)
+    return {"main": g, "plants": P, "age": 0.3}
+
+
+def build_leisure_centre(seed=1994):
+    """leisure_1995_a, 5 x 4 tiles (40 x 32 m), on the ring road or in a park (front -Y): a leisure centre of 1994. A
+    big pool hall under a shallow curved roof of standing-seam metal, its long side a wall of blue-green glass with
+    yellow mullions, a sports hall of profiled cladding in two blues beside it, a glazed entrance drum with a red canopy
+    and the name on a blue-and-yellow panel, red brick paving, a car park with a few trees' places. From above: a big
+    silver barrel roof, a blue box, a red canopy."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1995"
+    P = []
+    # the pool hall
+    px0, px1, py0, py1, pz = -18.5, 3.0, -4.0, 14.0, 6.5
+    psh = pt.Shell(px0, py0, px1, py1, -0.25, pz)
+    glaz = psh.opening(0, (px1 - px0) / 2, px1 - px0 - 1.0, 0.6, pz - 1.2, reveal=0.15)
+    psh.build(g, ("m_brick_red_stock", (1.0, 0.95, 0.92)), uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=pz, top_dark=0.02), cell=3.0)
+    yel = srgb("#F0C21E")
+    with g.paint("accent", base=yel, slots=("m_alu",)):
+        g.push(glaz)
+        tk.curtain(g, px1 - px0 - 1.0, pz - 1.2, rng, bay=2.0, floor=pz - 1.2, spandrel=0.3, mull=yel, glass="glass_office", depth=8.0, blinds=0.0)
+        g.pop()
+    R = 26.0
+    ym = (py0 + py1) / 2
+    prof = []
+    for i in range(15):
+        y = py0 - 1.0 + (py1 - py0 + 2.0) * i / 14
+        prof.append((y, pz + (math.sqrt(R * R - (y - ym) ** 2) - math.sqrt(R * R - ((py1 - py0 + 2.0) / 2) ** 2))))
+    for (ya, za), (yb, zb) in zip(prof[:-1], prof[1:]):
+        quad = [(px0 - 0.8, ya, za), (px1 + 0.8, ya, za), (px1 + 0.8, yb, zb), (px0 - 0.8, yb, zb)]
+        g.add(quad, [(3, 2, 1, 0)], "m_zinc", (0.82, 0.84, 0.86))
+        g.add(quad, [(0, 1, 2, 3)], "nosnow_under", (0.7, 0.7, 0.68))
+    for x in np.arange(px0 - 0.7, px1 + 0.71, 0.9):
+        g.tube([(x, y, z + 0.02) for y, z in prof], 0.018, "m_zinc", (0.72, 0.74, 0.78), segs=3)
+    for xe in (px0 - 0.8, px1 + 0.8):
+        pts = [(xe, y, z) for y, z in prof] + [(xe, py1 + 1.0, pz - 0.3), (xe, py0 - 1.0, pz - 0.3)]
+        g.add(pts, [tuple(range(len(pts))) if xe > 0 else tuple(reversed(range(len(pts))))], "m_clad_profiled", (0.9, 0.95, 1.05))
+    # the sports hall at +X: profiled cladding, a darker blue band
+    sx0, sx1, sy0, sy1, sz = px1, 18.9, 1.0, 14.0, 9.0
+    blue = srgb("#2A4FA6")
+    ssh = pt.Shell(sx0, sy0, sx1, sy1, -0.25, sz)
+    ssh.build(g, lambda k, s, z: ("m_clad_profiled", (1.0, 1.0, 1.0), vg.paint_alpha("panel_a" if z > 4.5 else "panel_b", 0)), walls=(0, 1, 2), zsplit=[4.5],
+              uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=sz, top_dark=0.02), cell=3.0)
+    with g.paint("panel_a", base=blue, slots=("m_paint",)):
+        for (a, b) in (((sx0, sy0), (sx1, sy0)), ((sx1, sy0), (sx1, sy1)), ((sx1, sy1), (sx0, sy1))):
+            a3, b3 = np.array([a[0], a[1], 6.6]), np.array([b[0], b[1], 6.6])
+            t = (b3 - a3) / np.linalg.norm(b3 - a3)
+            g.beam(a3 + np.array([t[1], -t[0], 0.0]) * 0.05, b3 + np.array([t[1], -t[0], 0.0]) * 0.05, 0.03, 4.6, "m_paint", blue, up=Z)
+    cv.hipped_roof(g, sx0, sx1, sy0, sy1, sz, 6.0, rng, slot="m_clad_profiled", col=(0.8, 0.84, 0.88), oh=0.3, hips=(False, False), gauge=3.0)
+    # the entrance drum with a red canopy and the name
+    dc = (6.0, -2.5)
+    g.lathe([(3.4, 0.0), (3.4, 5.0)], 20, "glass_office", (1, 1, 1), center=(dc[0], dc[1], 0.0), arc=(180.0, 360.0), cap_ends=False)
+    g.lathe([(3.0, 0.0), (3.0, 5.0)], 20, "nosnow_interior", (0.06, 0.06, 0.06), center=(dc[0], dc[1], 0.0), arc=(180.0, 360.0), cap_ends=False)
+    for k in range(11):
+        a = math.radians(180 + 18 * k)
+        p0 = np.array([dc[0] + 3.42 * math.cos(a), dc[1] + 3.42 * math.sin(a), 0.0])
+        g.beam(p0, p0 + Z * 5.0, 0.07, 0.09, "m_alu", yel, up=(math.cos(a), math.sin(a), 0))
+    red = srgb("#C4252A")
+    with g.paint("accent", unit=1, base=red, slots=("m_paint",)):
+        g.lathe([(4.6, 0.0), (4.6, 0.5), (0.0, 0.5)], 20, "m_paint", red, center=(dc[0], dc[1], 5.0), arc=(180.0, 360.0))
+    g.add([(dc[0] - 4.6, dc[1], 5.5), (dc[0] + 4.6, dc[1], 5.5), (dc[0] + 4.6, dc[1], 5.0), (dc[0] - 4.6, dc[1], 5.0)], [(0, 1, 2, 3)], "m_paint", red)
+    try:
+        import civic_signs
+        civic_signs.board(g, "civic_1995", 0, -8.0, py0 - 0.06, pz - 0.95, 0.7, w=5.6)
+    except Exception:  # noqa: BLE001
+        pass
+    g.anchor("door", (dc[0], dc[1] - 4.4, 0.0))
+    # red brick paving, bollards, the car park, tree places
+    tk.lane(g, -19.4, -9.0, 19.4, py0 - 0.02, rng, slot="m_paving", col=(1.05, 0.72, 0.6), z=0.05, seed=seed + 1, puddles=1)
+    tk.lane(g, -19.4, -15.4, 19.4, -9.0, rng, slot="m_paving_gravel", col=(0.38, 0.38, 0.39), z=0.04, seed=seed + 2, puddles=2, water=(0.32, 0.32, 0.34))
+    for x in np.arange(-18.0, 18.1, 2.5):
+        _line(g, (x, -15.0), (x, -10.2))
+    for x in np.arange(-18.0, 18.1, 3.0):
+        g.lathe([(0.1, 0.0), (0.1, 0.9), (0.0, 0.95)], 8, "m_paint", (0.12, 0.12, 0.12), center=(x, -9.2, 0.05))
+    for i, (x, y) in enumerate(((-17.0, -6.5), (-6.0, -6.5), (17.0, -6.5), (17.0, -1.5))):
+        g.anchor(f"tree_{i}", (x, y, 0.05))
+    tk.lane(g, -19.4, py1 + 1.0, 19.4, 15.4, rng, slot="m_paving_slab", col=(0.8, 0.8, 0.78), z=0.04, seed=seed + 3, puddles=0)
     return {"main": g, "plants": P, "age": 0.3}

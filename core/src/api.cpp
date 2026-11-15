@@ -12,6 +12,10 @@
 namespace wb {
 
 namespace api_impl {
+// A measuring tool's hook (tools/perf/tick): called at the start of each part of publish_locked
+// (0 start, 1 stations and statuses, 2 stations, 3 slow lists, 4 trains, 5 road vehicles, 6 air and water,
+// 7 end). Null in the game.
+void (*publish_probe)(int) = nullptr;
 constexpr u32 kHistorySteps = 5; // path steps copied behind the tail and ahead of the head
 constexpr std::size_t kMaxPendingEvents = 100000;
 } // namespace api_impl
@@ -209,6 +213,7 @@ void Sim::publish() {
 
 void Sim::publish_locked() {
     using namespace api_impl;
+    if (api_impl::publish_probe != nullptr) api_impl::publish_probe(0);
     std::shared_ptr<const MapSnapshot> map_snap = map_snapshot_;
     // The map's picture: at once when track, names or a command changed it; when only the towns' own
     // building moved the land (every few ticks in a busy region), at most every kLandRefreshTicks (a
@@ -318,6 +323,7 @@ void Sim::publish_locked() {
         commands_done_ = world_.commands_done;
     }
 
+    if (api_impl::publish_probe != nullptr) api_impl::publish_probe(1);
     auto snap = std::make_shared<Snapshot>();
     // Buffers from a snapshot nobody holds any more (the screen has let go of it): the vehicles' path
     // windows and the lists of trains and road vehicles are filled into them, so a busy region does not
@@ -369,6 +375,7 @@ void Sim::publish_locked() {
         groups_cache_.assign(static_cast<std::size_t>(world_.stations.slot_count()) * kMaxCargo, {});
         groups_ids_.assign(world_.stations.slot_count(), kNoId);
     }
+    if (api_impl::publish_probe != nullptr) api_impl::publish_probe(2);
     for (u32 i = 0; i < world_.stations.slot_count(); ++i) {
         if (!world_.stations.alive_at(i)) continue;
         const Station& st = world_.stations.at(i);
@@ -402,6 +409,7 @@ void Sim::publish_locked() {
         v.slots.assign(st.parts.size(), 0);
         snap->stations.push_back(std::move(v));
     }
+    if (api_impl::publish_probe != nullptr) api_impl::publish_probe(3);
     // The lists that change slowly (industries, towns, lines, the demand overlay) are made again once a
     // second of game time, when the map's picture is new, or after a command; between, each snapshot
     // shares the last one's (docs/core/api.md 25.7: SharedList).
@@ -499,6 +507,7 @@ void Sim::publish_locked() {
         lines_out->push_back(std::move(v));
     }
     water_publish(world_, *snap);
+    if (api_impl::publish_probe != nullptr) api_impl::publish_probe(4);
     snap->trains.reserve(world_.trains.live_count());
     for (u32 i = 0; i < world_.trains.slot_count(); ++i) {
         if (!world_.trains.alive_at(i)) continue;
@@ -588,6 +597,7 @@ void Sim::publish_locked() {
     }
 
     // Road vehicles (docs/core/api.md 20.3), and the places they hold at stops.
+    if (api_impl::publish_probe != nullptr) api_impl::publish_probe(5);
     snap->road_vehicles.reserve(world_.road_vehicles.live_count());
     for (u32 i = 0; i < world_.road_vehicles.slot_count(); ++i) {
         if (!world_.road_vehicles.alive_at(i)) continue;
@@ -666,8 +676,10 @@ void Sim::publish_locked() {
         }
         snap->road_vehicles.push_back(std::move(v));
     }
+    if (api_impl::publish_probe != nullptr) api_impl::publish_probe(6);
     publish_air(world_, *snap);
 
+    if (api_impl::publish_probe != nullptr) api_impl::publish_probe(7);
     last_published_ = snap;
     // Kept for their buffers once the screen lets go of them (a few: the screen holds the newest).
     bool kept = false;

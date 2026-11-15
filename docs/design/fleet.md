@@ -15,12 +15,12 @@ numbers are off limits: hard rule 1). Real history only tells us what existed wh
 
 ## 0. Status (2026-11-15)
 
-On main (5a27bea0, the v0.5c build): **359 rows, 132 models, 159 bodies** (morning: 193 rows, 70 models, 78 bodies).
-Held until their next import (pre-tested): Grebe and Sanderling diesel units, the Harrier, the saloon car, the steel
-mineral wagon, the electric ferry (367 rows, 137 models, 167 bodies with them).
+On main (6b9e6d8c, the v0.5d build; v0.5c carries the 269-row roster without import batch 5): **359 rows, 132 models,
+159 bodies** (morning: 193 rows, 70 models, 78 bodies). Held for the overnight import (pre-tested): Grebe and Sanderling
+diesel units, the Harrier, the saloon car, the steel mineral wagon, the electric ferry (367 rows, 137 models, 167
+bodies with them).
 
-Models / bodies on sale per decade on main, from `tools/content/fleet_check.py --table` (rail mixed traffic, express
-and freight engines are separate duties; units count once per model, their cars as bodies):
+Models / bodies on sale per decade on main, from `tools/content/fleet_check.py --table`:
 
 | Mode | Duty | 1850s | 1860s | 1870s | 1880s | 1890s | 1900s | 1910s | 1920s | 1930s | 1940s | 1950s | 1960s | 1970s | 1980s | 1990s | 2000s | 2010s | 2020s | 2030s | 2040s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -44,11 +44,10 @@ and freight engines are separate duties; units count once per model, their cars 
 | water | mail | 1/1 | 1/1 | 1/1 | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 | 1/1 | - | - | - | - | - | - | - | - |
 | water | passenger | 1/1 | 1/1 | 1/1 | 2/2 | 3/3 | 3/3 | 3/3 | 3/3 | 2/2 | 2/2 | 2/2 | 4/4 | 2/2 | 2/2 | 3/3 | 3/3 | 3/3 | 2/2 | 2/2 | 2/2 |
 
-What is still not good enough: rail **local** has nothing from 1970 until the Grebe and Sanderling are released, and
+Still not good enough: rail **local** has nothing between the Dipper (to 1965) and the held Grebe and Sanderling, and
 nothing after 2035 (the Wagtail is not built); **freight engines** after 1970 are the Buzzard alone (the mixed-traffic
 Raven, Heron, Shrike and Curlew do the rest); one coach model in the 2030s-40s; wagons still two generations (the
-mineral wagon is held, the 2005 wagons not built); the Skimmer (2046) is art-air's overnight work. Mail by water ends
-in 1960 on purpose.
+mineral wagon is held, the 2005 wagons not built); the Skimmer (2046) is art-air's overnight work.
 
 ## 1. What exists today (main of 2026-11-15)
 

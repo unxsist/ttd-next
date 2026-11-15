@@ -100,8 +100,19 @@ void FWbTraffic::BuildKinds()
 			FKind Kd;
 			Kd.Asset = A.Key;
 			Kd.Length = L;
-			Kd.From = 0; Kd.To = -1; Kd.Weight = 0.0f;   // never among the town's
+			Kd.From = 0; Kd.To = -1; Kd.Weight = 0.0f;   // never among the town's ...
 			Kd.bBox = !Id.StartsWith(TEXT("car_")) && !Id.StartsWith(TEXT("pod_"));
+			// ... unless it is a working lorry, van or coach of an era (art-road: they carry the hauliers', merchants' and coach
+			// operators' names): then the streets see a few of them about in their years.
+			double Era = 0.0;
+			const bool bWorking = Id.StartsWith(TEXT("lorry_")) || Id.StartsWith(TEXT("van_")) || Id.StartsWith(TEXT("coach_"));
+			if (bWorking && !Id.Contains(TEXT("horse")) && A.Value.Sidecar->TryGetNumberField(TEXT("era"), Era) && Era > 1800.0)
+			{
+				Kd.From = int32(Era) - 2;
+				Kd.To = int32(Era) + 28;
+				Kd.Weight = Id.StartsWith(TEXT("coach_")) ? 0.15f : 0.25f;
+				Kd.MaxSpeed = 80.0 / 3.6;
+			}
 			Kinds.Add(Kd);
 		}
 	}

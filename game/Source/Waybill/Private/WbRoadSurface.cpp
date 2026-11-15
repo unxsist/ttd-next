@@ -912,8 +912,10 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 			const FVector T = (FVector(1, 0, 0) - FVector(X.Normal) * double(X.Normal.X)).GetSafeNormal(1e-6, FVector(0, 1, 0));
 			Tan.Add(FProcMeshTangent(T, false));
 		}
+		// The triangles were wound for the static mesh builder (its mesh description); a procedural mesh takes its index
+		// buffer as it is and faces the other way: each triangle reversed (else every surface faces down and is culled).
 		Tris.Reserve(B.I.Num());
-		for (const uint32 Ix : B.I) { Tris.Add(int32(Ix)); }
+		for (int32 T = 0; T + 2 < B.I.Num(); T += 3) { Tris.Add(int32(B.I[T])); Tris.Add(int32(B.I[T + 2])); Tris.Add(int32(B.I[T + 1])); }
 		PM->CreateMeshSection_LinearColor(Section, V, Tris, N, UV, Col, Tan, false);
 		PM->SetMaterial(Section, B.Material);
 		++Section;

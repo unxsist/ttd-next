@@ -1960,6 +1960,31 @@ vehicle van_2000_mail
   traction diesel
 end
 
+vehicle van_1912_mail
+  name "Pelham mail van"
+  duty mail
+  maker "Pelham"
+  successor van_1935_mail
+  mode road
+  role coach
+  asset van_1912_a
+  length 5466
+  mass 1500
+  power 20000
+  tractive 7000
+  max_speed 11111
+  brake 1500
+  guide 863 4083
+  price 1500
+  running_cost 300
+  capacity mail 12
+  cab front
+  years 1912 1935
+  life 15
+  reliability 880
+  traction diesel
+end
+
 vehicle bus_1914_chara_a
   name "Ashcombe charabanc"
   duty coach_road
@@ -2380,6 +2405,306 @@ vehicle lorry_1905_wood
   life 20
   reliability 880
   traction steam
+end
+
+vehicle lorry_1912_coal
+  name "Pelham light lorry (coal)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_coal
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity coal 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_grain
+  name "Pelham light lorry (grain)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_grain
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity grain 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_pulp
+  name "Pelham light lorry (pulp)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_pulp
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity pulp 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_iron_ore
+  name "Pelham light lorry (ore)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_iron_ore
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity iron_ore 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_flour
+  name "Pelham light lorry (flour)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_flour
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity flour 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_planks
+  name "Pelham light lorry (timber)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_planks
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity planks 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_paper
+  name "Pelham light lorry (paper)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_paper
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity paper 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_steel
+  name "Pelham light lorry (steel)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_steel
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity steel 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_goods
+  name "Pelham light lorry (goods)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_goods
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity goods 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_oil
+  name "Pelham light lorry (oil tanker)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_oil
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity oil 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_fuel
+  name "Pelham light lorry (fuel tanker)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_fuel
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity fuel 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1912_wood
+  name "Pelham light lorry (log)"
+  duty lorry
+  maker "Pelham"
+  successor lorry_1932_wood
+  mode road
+  role wagon
+  asset lorry_1912_a
+  length 5466
+  mass 3500
+  power 30000
+  tractive 12000
+  max_speed 9722
+  brake 1200
+  guide 863 4083
+  price 2000
+  running_cost 380
+  capacity wood 3
+  cab front
+  years 1912 1935
+  life 18
+  reliability 880
+  traction diesel
 end
 
 vehicle lorry_1932_coal
@@ -5367,7 +5692,7 @@ vehicle aircraft_2038_ecommuter_a
   role coach
   length 17200
   mass 8750
-  max_speed 97222
+  max_speed 111111
   price 15000
   running_cost 900
   capacity passengers 19

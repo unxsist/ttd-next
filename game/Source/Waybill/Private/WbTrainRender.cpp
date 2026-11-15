@@ -524,6 +524,35 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 		State.Accel = Smooth;
 		Last = State.Speed;
 	}
+	// vehicles-engine (night 4): debug.motion_log 1: how evenly the first moving train is drawn. Each frame's step of its
+	// front vehicle against speed x frame time: a stall (under half) or a jump (over 1.5x) is the jitter the player saw.
+	if (FWbTune::Get().F(TEXT("debug.motion_log"), 0.0f) > 0.5f && Trains.Num() > 0 && Bodies.Num() > 0)
+	{
+		int32 Pick = -1;
+		for (int32 t = 0; t < Trains.Num() && Pick < 0; ++t) { if (Trains[t].Speed > 2.0 && Bodies.IsValidIndex(Trains[t].FirstVehicle)) { Pick = t; } }
+		if (Pick >= 0)
+		{
+			const FVector At = Bodies[Trains[Pick].FirstVehicle].O;
+			if (MotionId == Trains[Pick].Id && DeltaSeconds > 1e-4)
+			{
+				const double Want = Trains[Pick].Speed * DeltaSeconds, Got = FVector::Dist(At, MotionLast);
+				if (Want > 0.02 && Got < 50.0)
+				{
+					const double R = Got / Want;
+					++MotionFrames; MotionStalls += R < 0.5 ? 1 : 0; MotionJumps += R > 1.5 ? 1 : 0; MotionDev += FMath::Abs(R - 1.0);
+				}
+			}
+			MotionId = Trains[Pick].Id;
+			MotionLast = At;
+		}
+		MotionClock += FMath::Max(DeltaSeconds, 0.0);
+		if (MotionClock > 10.0 && MotionFrames > 0)
+		{
+			UE_LOG(LogWb, Display, TEXT("LogWb: motion: train %u: %d frames, %d stalls, %d jumps, mean |step/expected - 1| %.3f (alpha %.2f)"),
+				MotionId, MotionFrames, MotionStalls, MotionJumps, MotionDev / MotionFrames, Alpha);
+			MotionClock = 0.0; MotionFrames = MotionStalls = MotionJumps = 0; MotionDev = 0.0;
+		}
+	}
 	UpdateDoors(Snapshot, Alpha, DeltaSeconds);   // rail (depot doors)
 	const double T1 = FPlatformTime::Seconds();
 	for (FBatch& Batch : Batches)

@@ -27,6 +27,8 @@ HOUSE = (35.5, 47.0)
 WHITE, BLK, RED, DECK, GREY, GREEN, YEL = "m_ship_white", "m_ship_black", "m_ship_red", "m_ship_deck", "m_ship_grey", "m_ship_green", "m_ship_yellow"
 BOXES = ["m_box_red", "m_box_blue", "m_box_green", "m_box_grey", "m_box_orange", "m_box_white", "m_box_brown"]
 CW, CH, CL = 2.44, 2.59, 12.19
+BOX_ART, BOX_ATLAS = "m_box_art", "box_atlas.png"       # 2d's container lines (make_atlases.sh): one row of the atlas per line
+LINES = ["m_box_red", "m_box_blue", "m_box_green", "m_box_teal", "m_box_orange", "m_box_grey"]  # orvane, castellan, hartland, merrow, brightsea, caskie
 COAM = 1.6
 
 
@@ -116,10 +118,12 @@ def house(H):
     o.append(sk.box(-1.6, 1.6, y0 + 3.2, y0 + 3.8, zt + 3.9, zt + 4.05, WHITE, 0.01, "radar_platform", "mast"))
     o.append(sk.mast(0.0, y0 + 3.9, zt + 4.05, zt + 7.5, 0.09, 0.05, slot=WHITE, name="topmast"))
     fy = y1 + 3.2
-    o += sk.funnel(0.0, fy, zp + 4.0, zp + 19.5, 2.2, 3.2, rake=4.0, slot=WHITE, top_slot=BLK, band=1.4, name="funnel", lip=False)
+    o += sk.funnel(0.0, fy, zp + 4.0, zp + 19.5, 2.2, 3.2, rake=4.0, slot="m_hull_paint", top_slot=BLK, band=1.4, name="funnel", lip=False)
+    o.append(sk.funnel_band(0.0, fy, zp + 4.0, zp + 13.6, zp + 16.6, 2.2, 3.2, 4.0, "m_hull_paint2"))
+    o += sk.funnel_mark("funnel_1965", (0.0, 0.5, 0.5, 1.0), 0.0, fy, zp + 15.1, 2.206, 3.206, 4.0, 2.6, z0=zp + 4.0)     # the split O
     tr = math.tan(math.radians(4.0))
     n = 32
-    for (za, zb, sl) in ((zp + 13.5, zp + 16.5, RED), (zp + 16.5, zp + 17.0, WHITE)):
+    for (za, zb, sl) in ():         # (the old fixed red and white bands: now the company's band and mark above)
         V, F = [], []
         for zz in (za, zb):
             for k in range(n):
@@ -154,7 +158,8 @@ def house(H):
         o.append(rs.revolve([(0, -0.6), (0.6, -0.6), (0.6, 0.6), (0, 0.6)], "X", (side * 2.6, -56.2, zf + 1.1), 18, GREEN, "gypsy", "foc"))
     o.append(sk.mast(0.0, -54.0, zf, zf + 10.0, 0.25, 0.12, slot=YEL, name="foremast"))
     o += H.bulwark(-62.4, -52.1, 1.2, t=0.05, slot="m_hull_paint", cap="m_hull_paint")
-    o += H.strake_bar(-55.0, 60.0, DZ - 0.4, r=0.05, slot=WHITE, name="sheer_line", flat=True, w=0.05, h=0.18)
+    o += H.strake_bar(-55.0, 60.0, DZ - 0.4, r=0.05, slot="m_hull_paint2", name="sheer_line", flat=True, w=0.05, h=0.18)
+    o += sk.hull_name(H, "feeder_1975_word", (0.0, 0.0, 1.0, 1.0), -6.0, 2.35, 32.0, 2.6, cols=300)     # ORVANE LINES, the line's name
     return o
 
 
@@ -173,6 +178,11 @@ def boxes(H):
                 zb = z0 + t * (CH + 0.03)
                 yb = (y0 + y1) / 2 - CL / 2
                 sl = BOXES[int(rng.integers(0, len(BOXES)))]
+                outer_side = 1 if i == nx - 1 else (-1 if i == 0 else 0)
+                line = None
+                if outer_side and rng.random() < 0.8:       # a box of one of the lines, its livery on the side that shows
+                    line = int(rng.integers(0, len(LINES)))
+                    sl = LINES[line]
                 b = sk.box(x0, x0 + CW, yb, yb + CL, zb, zb + CH, sl, 0.02, "box", "boxes")
                 if rng.random() < 0.3:
                     rs.set_tone(b, float(rng.uniform(0.05, 0.18)))
@@ -184,9 +194,19 @@ def boxes(H):
                 sides = ([1] if i == nx - 1 else []) + ([-1] if i == 0 else [])
                 for sd in sides:
                     xf = x0 + CW if sd > 0 else x0
+                    rib_slot = sl
+                    if line is not None:
+                        rect = sk.atlas_rect((4, 4 + 340 * line, 1600, 332))
+                        org = (xf + 0.002, yb, zb) if sd > 0 else (xf - 0.002, yb + CL, zb)
+                        o.append(sk.decal(org, (0, sd, 0), (0, 0, 1), CL, CH, rect, BOX_ART, BOX_ATLAS, name="box_livery", depth=0.05))
+                        rib_slot = BOX_ART                  # the ribs carry the painted livery over them
                     for yy in np.linspace(yb + 0.35, yb + CL - 0.35, 24):
-                        o.append(sk.box(xf - 0.02 if sd > 0 else xf - 0.035, xf + 0.035 if sd > 0 else xf + 0.02, yy - 0.06, yy + 0.06, zb + 0.12, zb + CH - 0.12, sl, 0.006,
-                                        "rib", "boxes"))
+                        rb = sk.box(xf - 0.02 if sd > 0 else xf - 0.035, xf + 0.035 if sd > 0 else xf + 0.02, yy - 0.06, yy + 0.06, zb + 0.12, zb + CH - 0.12, sl,
+                                    0.006, "rib", "boxes")
+                        if rib_slot == BOX_ART:
+                            for k_ in range(len(rb.data.materials)):
+                                rb.data.materials[k_] = sk.art_material(BOX_ART, BOX_ATLAS)
+                        o.append(rb)
                 # the top's roof dents and the corner castings
                 for (cx, cy) in ((x0, yb), (x0 + CW, yb), (x0, yb + CL), (x0 + CW, yb + CL)):
                     o.append(sk.box(cx - 0.09, cx + 0.09, cy - 0.09, cy + 0.09, zb + CH - 0.16, zb + CH + 0.01, sl, 0.004, "casting", "boxes"))
@@ -215,6 +235,7 @@ def build(args):
     pieces = [p for p in cranes_and_hatches(H) + house(H) if p is not None]
     body = sk.finish([body] + pieces, VID)
     bx = sk.part_mesh(boxes(H), VID + "_boxes")
+    sk.decal_uvs(bx)
     rd = radar()
     zp = float(H.sheer(40.0))
     zt = zp + sum(h + 0.12 for (_, h) in [(8.6, 2.85), (8.0, 2.8), (7.6, 2.8), (7.2, 2.8), (7.0, 3.1)])

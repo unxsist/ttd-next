@@ -84,6 +84,7 @@ MATS = {
     "m_box_orange": (_s(186, 98, 40), 0.60, 0.0),
     "m_box_white": (_s(200, 198, 190), 0.60, 0.0),
     "m_box_brown": (_s(96, 64, 46), 0.60, 0.0),
+    "m_box_teal": (_s(34, 108, 112), 0.60, 0.0),
     "m_timber_deck": (_s(146, 136, 116), 0.82, 0.0),  # scrubbed pine deck, silver-grey
     "m_timber_tar": (_s(30, 26, 22), 0.62, 0.0),      # tarred planking
     "m_timber_oak": (_s(104, 84, 62), 0.80, 0.0),     # bare oak: rubbing strakes, tillers, gates
@@ -1103,13 +1104,13 @@ def art_material(slot, image_file):
     return m
 
 
-def decal(origin, u, v, w, h, rect, slot, image_file, name="art"):
+def decal(origin, u, v, w, h, rect, slot, image_file, name="art", depth=0.01):
     """A w x h quad from `origin` (its lower-left as the viewer reads it) along unit vectors u (right) and v (up); faces u x v."""
     o, u, v = Vector(origin), Vector(u).normalized(), Vector(v).normalized()
     V = [o, o + u * w, o + u * w + v * h, o + v * h]
     ob = rs.mesh(name, [tuple(p) for p in V], [(0, 1, 2, 3)], "m_paint_boat_cream", "art", False)
     ob.data.materials[0] = art_material(slot, image_file)
-    DECALS.append(dict(o=o, u=u, v=v, n=u.cross(v).normalized(), w=w, h=h, rect=rect, slot=slot))
+    DECALS.append(dict(o=o, u=u, v=v, n=u.cross(v).normalized(), w=w, h=h, rect=rect, slot=slot, depth=depth))
     return ob
 
 
@@ -1130,7 +1131,7 @@ def decal_uvs(ob):
         c = Vector(poly.center)
         for d in DECALS:
             q = c - d["o"]
-            if abs(q.dot(d["n"])) > 0.01:
+            if abs(q.dot(d["n"])) > d.get("depth", 0.01):
                 continue
             a, b = q.dot(d["u"]) / d["w"], q.dot(d["v"]) / d["h"]
             if not (-0.01 <= a <= 1.01 and -0.01 <= b <= 1.01):

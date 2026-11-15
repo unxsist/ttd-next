@@ -29,9 +29,10 @@ from actors import clip, idle_c, walk_c, talk_c, step_c, SIT_A, SIT_B, SEAT_NOTE
 import motion2 as m2  # noqa: E402
 import figure  # noqa: E402
 
-C.CREASE = 1.0              # creases in the cloth and combed, broken hair: the close camera (plan, 12:50: "smooth clay dolls with helmet hair")
+C.CREASE = 0.38             # creases in the cloth and combed, broken hair: the close camera (plan, 12:50: "smooth clay dolls with helmet hair")
 figure.HAIR_DETAIL = 1.0
 figure.BAG_BOX = True
+C.EMIT_NUMPY = True         # five of the eight bakes off the GPU (each GPU bake is a child Blender)
 
 # ---------------------------------------------------------------- cuts (standard 1.72 m coordinates; the knee is at z 0.50, the ankle 0.085)
 
@@ -49,7 +50,7 @@ BLAZER = dict(hem=0.84, flare=0.016, vee=(1.43, 1.16, 0.072))
 
 def skirt(hem, r_hem=(0.235, 0.225), **kw):
     """A skirt or the skirt of a dress, worn with legs below it: hem height in standard coordinates."""
-    return dict(lower="dress_short", skirt_cfg=dict(hem=hem, r_hip=(0.197, 0.163), r_hem=r_hem, fold_amp=kw.pop("fold", 0.016), folds=kw.pop("folds", 9),
+    return dict(lower="dress_short", skirt_cfg=dict(hem=hem, r_hip=(0.186, 0.155), r_hem=r_hem, fold_amp=kw.pop("fold", 0.016), folds=kw.pop("folds", 9),
                                                     back=0.02, **kw), leg_r=LEGS)
 
 

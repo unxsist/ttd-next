@@ -1840,9 +1840,9 @@ vehicle bus_1970_dd_a
 end
 
 vehicle bus_2000_a
-  name "Fenwick low-floor bus"
+  name "Fenwold low-floor bus"
   duty town_bus
-  maker "Fenwick"
+  maker "Fenwold"
   mode road
   role coach
   length 12133

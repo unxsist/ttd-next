@@ -92,7 +92,7 @@ def build_station_hotel(seed=1888):
 
     def mat(k, s, z):
         return ("m_stone_ashlar", st) if z < floors[1] else (brick, bt)
-    sh.build(g, mat, zsplit=floors[1:], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=ze + 5.0, top_dark=0.12), cell=2.0)
+    sh.build(g, mat, zsplit=floors[1:], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=ze + 5.0, top_dark=0.12), cell=2.0, bevel=False)
     for zf in floors[1:]:
         pt.band(g, sh, zf - 0.3, 0.3, 0.12, "m_ashlar_trim", PORTLAND)
     pt.band(g, sh, ze - 0.5, 0.5, 0.35, "m_ashlar_trim", PORTLAND)

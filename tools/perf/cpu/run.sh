@@ -25,6 +25,8 @@ ps_() { local enc; enc=$(printf '%s' "\$ProgressPreference='SilentlyContinue'; $
 remote="C:/ttd/captures-perf/$label"; rwin="${remote//\//\\}"; gwin="${game//\//\\}"
 out="art/out/perf/$label"; rm -rf "$out"; mkdir -p "$out/csv"
 saves='C:\ttd\perf\saves'
+# <year> may name a folder of older saves: v1/1965 is C:\ttd\perf\saves\v1\busy_1965 (the "before" of a comparison)
+if [[ "$year" == */* ]]; then saves="$saves\\${year%/*}"; year="${year#*/}"; fi
 targets=$(ssh_ "type $saves\\busy_$year.json") || { echo "no targets for $year: make the saves (tools/perf/saves/make.sh)"; exit 1; }
 echo "$targets" > "$out/targets.json"
 read -r cx cy tid <<< "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); print(t["city"][0], t["city"][1], t.get("train_id",0))' "$out/targets.json")"

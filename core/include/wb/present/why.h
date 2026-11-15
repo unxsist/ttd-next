@@ -47,6 +47,10 @@ std::string why_waiting(const Snapshot& s, u32 station_id, u8 cargo, const Waiti
 // Elmby. You carry none of them: no line of yours connects the two."
 std::string why_flow(const Snapshot& s, const FlowView& f);
 
+// The news when people (or goods) from one place first reach another (EventType::FirstArrival):
+// "The first passengers from Upton have arrived in Midford, changing trains on the way."
+std::string news_first_arrival(const Snapshot& s, const Event& e);
+
 namespace present {
 // Where a place is, in presentation metres (x east, y north): a town's centre tile's middle, an
 // industry's footprint's middle. False when there is no such place.

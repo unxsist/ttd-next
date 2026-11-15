@@ -42,7 +42,7 @@ def _player_playing():
         import subprocess
         out = subprocess.run(
             ["powershell", "-NoProfile", "-Command",
-             "Get-CimInstance Win32_Process -Filter \"Name='Waybill.exe'\" | ForEach-Object { $_.CommandLine }"],
+             "Get-CimInstance Win32_Process -Filter \"Name LIKE 'Waybill%.exe'\" | ForEach-Object { $_.CommandLine }"],
             capture_output=True, text=True, timeout=20).stdout
     except Exception:  # noqa: BLE001  (never let the check itself break a render)
         return False

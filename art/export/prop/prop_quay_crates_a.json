@@ -1,0 +1,61 @@
+{
+ "id": "prop_quay_crates_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.5117,
+   -0.5,
+   -0.012
+  ],
+  "max": [
+   1.25,
+   0.5,
+   1.15
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 400,
+ "materials": [
+  "m_timber_oak",
+  "m_timber_dark",
+  "m_canvas",
+  "m_rope_dark"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 41236,
+ "problems": [],
+ "notes": "Quay clutter: crates and sacks under a cloth. Origin on the ground at its middle; scatter on quays and wharves, turned and mixed, never in a regular row.",
+ "wmask": {
+  "file": "prop_quay_crates_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 60.0,
+  "coverage": 0.547,
+  "area_m2": 9.96,
+  "borrowed_faces": 0,
+  "seconds": 5.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.37,
+   0.064,
+   0.289,
+   0.72
+  ]
+ },
+ "age": 0.7
+}

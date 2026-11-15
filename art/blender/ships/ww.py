@@ -32,6 +32,7 @@ WMATS = {
     "m_earth_bank": (_s(96, 88, 64), 0.95, 0.0),
     "m_silt_wet": (_s(52, 48, 38), 0.6, 0.0),
     "m_earth_side": (_s(88, 76, 58), 0.95, 0.0),
+    "m_paving_quay": (_s(140, 138, 130), 0.85, 0.0),
     "m_timber_gate": (_s(78, 64, 50), 0.78, 0.0),
     "m_paint_beam_white": (_s(196, 192, 182), 0.5, 0.0),
     "m_cobble": (_s(118, 112, 104), 0.85, 0.0),
@@ -47,6 +48,7 @@ WSURF = {
     "m_ashlar_wet": ("stone_wet_algae", 0.85, 0.9, 0.8, False), "m_brick_blue": ("brick_engineering_blue", 0.9, 0.9, 0.8, False),
     "m_brick_blue_wet": ("brick_engineering_blue", 0.7, 0.9, 0.8, False), "m_gravel_towpath": ("towpath_gravel", 0.9, 1.0, 0.8, False),
     "m_earth_bank": ("grass_rough", 0.9, 1.0, 0.8, False), "m_silt_wet": ("river_bank_detail", 0.8, 1.0, 0.8, False), "m_earth_side": ("earth_path", 0.8, 1.0, 0.8, False),
+    "m_paving_quay": ("concrete_quay", 0.8, 0.7, 0.8, False),
     "m_timber_gate": ("lock_gate_timber", 0.85, 1.0, 0.8, False), "m_cobble": ("cobblestone", 0.9, 1.0, 0.8, False),
     "m_stone_concrete_quay": ("concrete_quay", 0.85, 0.8, 0.8, False), "m_timber_pile": ("quay_timber", 0.85, 1.0, 0.8, False),
 }

@@ -90,6 +90,8 @@ public:
 	uint32 GetHeroTrain() const;
 	TArray<FWbRailPoiInfo> GetPointsOfInterest() const;
 	int32 AddChimneySmoke(const FVector& MapPos, float Strength = 1.0f) { return Steam.AddChimney(MapPos, Strength); }
+	/** Engine A: construction dust where the build tool lays or lifts a piece. */
+	void BuildDust(const FVector& MapPos, float Strength = 1.0f) { Steam.Dust(MapPos - WbRail::Origin(), Strength); }   // puffs live in rail space
 	/** Seconds of game time the railway has run. */
 	double GetSimSeconds() const { return SimSeconds; }
 	/** The railway's door into the simulation (the core's tools, plans and commands): for the build tools. Null without a railway. */

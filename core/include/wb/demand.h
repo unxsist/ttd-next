@@ -60,6 +60,7 @@ struct PlaceFlow {
     u32 carried_month = 0;  // delivered at `to`, this month and last
     u32 carried_last = 0;
     u8 idle = 0;            // months with no potential and nothing carried
+    bool reached = false;   // some has arrived: kept, so that the first arrival is news once
 };
 
 // ---- What the screen reads (docs/core/api.md 19.3) -----------------------------------------

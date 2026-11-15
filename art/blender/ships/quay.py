@@ -78,7 +78,9 @@ def stone():
     # setts behind the copings, in a slight fall to the drains; a worn granite strip where the carts run
     o.append(rs.plate([(-4.0, FACE_Y + 0.75), (4.0, FACE_Y + 0.75), (4.0, 4.0), (-4.0, 4.0)], 0.3, "m_cobble", "+Z", 0.0, name="setts", part="ground", chamfer=0.0, grid=1.0))
     for x in (-1.5, 1.5):
-        o.append(sk.box(x - 0.3, x + 0.3, FACE_Y + 0.78, 4.0, -0.05, 0.012, "m_ashlar_trim", 0.008, "cart_track", "ground", grid=1.0))
+        ct = sk.box(x - 0.3, x + 0.3, FACE_Y + 0.78, 4.0, -0.05, 0.006, "m_cobble", 0.008, "cart_track", "ground", grid=1.0)
+        rs.set_tone(ct, 0.22)
+        o.append(ct)
     for x in (-2.6, 2.6):
         o.append(rs.revolve([(0, -0.02), (0.2, -0.02), (0.17, 0.08), (0.14, 0.45), (0.2, 0.55), (0.2, 0.62), (0.12, 0.66), (0, 0.67)], "Z", (x, FACE_Y + 0.75 + 0.4, 0.0), 16,
                             "m_iron_paint", "bollard", "fittings"))
@@ -86,12 +88,6 @@ def stone():
         o.append(rs.revolve([(0.075, -0.02), (0.1, -0.02), (0.1, 0.02), (0.075, 0.02), (0.075, -0.02)], "Y", (x, FACE_Y - 0.05, -0.75), 12, sk.IRON, "ring", "fittings"))
     o += ladder_recess(0.9, 0.0, -3.4)
     o += piles([-3.4, -1.0, 2.0], -3.6, 0.15)
-    # what waits on the quay: barrels, crates, sacks under a cloth, a coil of rope
-    o += barrel(2.8, 2.6, 0.0) + barrel(3.35, 2.9, 0.0) + barrel(3.0, 3.35, 0.0, lying=True)
-    o.append(sk.box(-3.6, -2.7, 2.6, 3.4, 0.0, 0.7, "m_timber_oak", 0.02, "crate", "clutter", grid=0))
-    o.append(sk.box(-3.5, -2.85, 2.7, 3.3, 0.7, 1.15, "m_timber_dark", 0.02, "crate", "clutter", grid=0))
-    o += sk.tarp_load(-2.4, -1.2, 2.6, 3.6, 0.0, 0.55, slot="m_canvas", name="sacks", ropes=2, sag=0.04, seed=5)
-    o.append(sk.coil(1.2, FACE_Y + 1.5, 0.0, r=0.32, turns=4, rr=0.02, slot="m_rope"))
     anchors = {"berth_centre": [0.0, FACE_Y, -2.0], "pile_0": [-1.5, 0.8, 0.0], "pile_1": [1.8, 0.8, 0.0], "crane_0": [-2.0, -1.4, 0.0], "lamp": [3.6, FACE_Y + 1.2, 0.0]}
     return o, anchors, "granite quay of about 1860"
 
@@ -125,6 +121,21 @@ def concrete():
     return o, anchors, "concrete quay of about 1955"
 
 
+def clutter_barrels():
+    o = barrel(0.0, 0.0, 0.0) + barrel(0.62, 0.25, 0.0, r=0.28, h=0.8) + barrel(0.25, 0.68, 0.0, lying=True) + barrel(-0.55, 0.45, 0.0, r=0.27, h=0.82)
+    o.append(sk.coil(-0.4, -0.55, 0.0, r=0.32, turns=4, rr=0.02, slot="m_rope"))
+    return o, "barrels, a lying cask and a coil of rope"
+
+
+def clutter_crates():
+    o = [sk.box(-0.45, 0.45, -0.4, 0.4, 0.0, 0.7, "m_timber_oak", 0.02, "crate", "clutter", grid=0),
+         sk.box(-0.35, 0.3, -0.3, 0.3, 0.7, 1.15, "m_timber_dark", 0.02, "crate", "clutter", grid=0),
+         sk.box(0.55, 1.25, -0.35, 0.3, 0.0, 0.55, "m_timber_dark", 0.02, "crate", "clutter", grid=0)]
+    o += sk.tarp_load(-1.5, -0.6, -0.5, 0.5, 0.0, 0.55, slot="m_canvas", name="sacks", ropes=2, sag=0.04, seed=5)
+    return o, "crates and sacks under a cloth"
+
+
+PROPS = {"prop_quay_barrels_a": clutter_barrels, "prop_quay_crates_a": clutter_crates}
 PIECES = {"quay_stone_1850_a": stone, "quay_concrete_1950_a": concrete}
 
 
@@ -134,8 +145,21 @@ def build(args):
     import surf
     if surf.find("concrete_quay")[0]:
         surf.SURFACES["m_paving_quay"] = ("concrete_quay", 0.8, 0.7, 0.8, False)
-    only = str(args.get("only", "")).split(",") if args.get("only") else list(PIECES)
-    for aid in only:
+    only = str(args.get("only", "")).split(",") if args.get("only") else list(PIECES) + list(PROPS)
+    for aid in [a for a in only if a in PROPS]:
+        ww.init()
+        objs, what = PROPS[aid]()
+        ob = sk.finish([p for p in objs if p is not None], aid)
+        if args.get("local") or sk.LOCAL:
+            sk.local_shot(aid, [ob], views=["q"])
+            continue
+        import kit
+        from ttd import wb
+        kit.weather(ob, {}, [], None, strength=0.55, floor=0.5, samples=16)
+        if not args.get("noexport"):
+            wb.export_asset(ob, aid, "prop", footprint_tiles=None, ground=True, notes=f"Quay clutter: {what}. Origin on the ground at its middle; scatter on quays and wharves, "
+                            "turned and mixed, never in a regular row.", extra={"age": 0.7}, vertex_color="ACTIVE")
+    for aid in [a for a in only if a in PIECES]:
         ww.init()
         rs.material("m_paving_quay")
         objs, anchors, what = PIECES[aid]()

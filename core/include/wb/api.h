@@ -205,6 +205,44 @@ struct CompanyView {
 // The save bytes of a captured game (Sim::capture), compressed: what Sim::save_state gives.
 void encode_state(const World& captured, std::vector<u8>& out);
 
+// A list in the snapshot that successive snapshots share while it has not changed (docs/core/api.md
+// 25.7): read it as a const std::vector (size, [], range-for, front, back, data, empty). The simulation
+// side writes it through edit(), which copies it first if another snapshot still holds it.
+template <class T>
+class SharedList {
+public:
+    using value_type = T;
+    using const_iterator = typename std::vector<T>::const_iterator;
+    std::size_t size() const { return p_ ? p_->size() : 0; }
+    bool empty() const { return size() == 0; }
+    const T& operator[](std::size_t i) const { return (*p_)[i]; }
+    const T& front() const { return p_->front(); }
+    const T& back() const { return p_->back(); }
+    const T* data() const { return p_ ? p_->data() : nullptr; }
+    const_iterator begin() const { return p_ ? p_->cbegin() : empty_list().cbegin(); }
+    const_iterator end() const { return p_ ? p_->cend() : empty_list().cend(); }
+    const std::vector<T>& list() const { return p_ ? *p_ : empty_list(); }
+    operator const std::vector<T>&() const { return list(); } // (code that copies it into a vector keeps working)
+    // The simulation's side.
+    std::vector<T>& edit() {
+        if (!p_) p_ = std::make_shared<std::vector<T>>();
+        else if (p_.use_count() > 1) p_ = std::make_shared<std::vector<T>>(*p_);
+        return *p_;
+    }
+    void share(const SharedList& other) { p_ = other.p_; }
+    SharedList& operator=(const std::vector<T>& v) {
+        p_ = std::make_shared<std::vector<T>>(v);
+        return *this;
+    }
+
+private:
+    static const std::vector<T>& empty_list() {
+        static const std::vector<T> none;
+        return none;
+    }
+    std::shared_ptr<std::vector<T>> p_;
+};
+
 struct Snapshot {
     u32 tick = 0;
     // Calendar.
@@ -226,12 +264,12 @@ struct Snapshot {
     u32 economy_month = 0;  // months completed since the game began
     u32 month_tick = 0;     // ticks into the current month (0..2999)
     std::vector<StationStatus> stations; // same order as map->stations
-    std::vector<TownStatus> towns;
-    std::vector<LineStatus> lines;       // same order as map->lines
-    std::vector<IndustryStatus> industries; // same order as map->industries
+    SharedList<TownStatus> towns;          // (shared lists: refreshed every second of game time, and with the map's picture)
+    SharedList<LineStatus> lines;        // same order as map->lines
+    SharedList<IndustryStatus> industries; // same order as map->industries
     // Destinations and transfers (docs/core/api.md 19).
     u8 demand_rule = 0;                  // kDemandAnywhere or kDemandDestinations
-    std::vector<FlowView> flows;         // the demand overlay
+    SharedList<FlowView> flows;          // the demand overlay
     // Signals showing clear at this tick: the directed pieces (PieceRef) whose signal a train's
     // reserved path runs past and whose head has not yet passed. Every other signal on the map
     // (Tile::signals) shows stop.
@@ -300,6 +338,8 @@ private:
     std::shared_ptr<const Snapshot> snapshot_;
     std::shared_ptr<const MapSnapshot> map_snapshot_;
     u32 map_snap_tick_ = 0;   // the tick the map's picture was taken
+    std::shared_ptr<const Snapshot> last_published_; // (simulation thread) what the slow lists are shared from
+    u32 lists_commands_ = 0;  // World::commands_done when they were last made
     u32 commands_done_ = 0;   // World::commands_done then
     std::vector<Event> events_;
     std::vector<Command> inbox_;

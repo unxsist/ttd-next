@@ -89,6 +89,13 @@ struct RoadDragOptions {
 // A road from tile (ax, ay) to tile (bx, by): along the axes with at most one right-angle corner.
 // Every tile of the route gets the arms that join it to its neighbours on the route.
 Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt = {});
+// A stop where the pointer is (tile x, y), the way a player means it: on a road tile, a drive-through
+// stop (a bus stop for passenger kinds, else a lorry stop); on free land, a bay facing the road beside it
+// (a straight road first, then the edge nearest the pointer's position within the tile, x_mm/y_mm; -1 none).
+// `lorry`: a lorry stop or bay rather than a bus one. The station is joined as cmd::build_road_stop says.
+Command road_stop(const Map& map, i32 x, i32 y, bool lorry, i32 x_mm = -1, i32 y_mm = -1, i32 station = -1);
+// A road depot at (x, y), its door facing the road beside it (as road_stop's bays).
+Command road_depot(const Map& map, i32 x, i32 y, i32 x_mm = -1, i32 y_mm = -1);
 // The same route as a RemoveRoad command, for the arms that are there.
 Command drag_road_remove(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt = {});
 } // namespace tool

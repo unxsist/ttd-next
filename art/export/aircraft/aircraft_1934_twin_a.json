@@ -167,7 +167,7 @@
    2.3958
   ]
  },
- "tris": 42490,
+ "tris": 47482,
  "materials": [
   "m_air_alu",
   "m_air_livery",
@@ -191,7 +191,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2728520,
+ "bytes": 3028176,
  "problems": [],
  "notes": "All-metal low-wing twin of the mid 1930s: bare polished aluminium with a company cheatline, two nine-cylinder radials in long-chord cowls, three-bladed metal propellers, fabric-covered control surfaces, main wheels that fold forward into the nacelles and a fixed tail wheel. Built in its ground attitude, tail down. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -199,11 +199,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 36.6,
-  "coverage": 0.563,
-  "area_m2": 441.15,
-  "borrowed_faces": 957,
-  "seconds": 4.2,
+  "px_per_m": 36.5,
+  "coverage": 0.565,
+  "area_m2": 444.13,
+  "borrowed_faces": 2109,
+  "seconds": 7.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -216,10 +216,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.121,
-   0.017,
-   0.029,
-   0.486
+   0.126,
+   0.018,
+   0.03,
+   0.487
   ]
  },
  "span": 28.23,
@@ -493,5 +493,5 @@
   "aircraft_1934_twin_a_prop_disc"
  ],
  "age": 0.55,
- "tris_all_parts_drawn": 48298
+ "tris_all_parts_drawn": 53290
 }

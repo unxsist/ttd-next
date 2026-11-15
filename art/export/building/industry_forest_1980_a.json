@@ -10,7 +10,7 @@
   "min": [
    -15.45,
    -15.45,
-   -0.1473
+   -0.1784
   ],
   "max": [
    15.45,
@@ -66,114 +66,124 @@
    4.0276
   ],
   "tree_0": [
-   -14.0397,
-   14.2058,
-   0.0517
+   -14.4509,
+   14.0517,
+   0.0429
   ],
   "tree_1": [
-   -10.5725,
-   13.9807,
-   0.0604
+   -10.7455,
+   14.3267,
+   0.034
   ],
   "tree_2": [
-   -6.9348,
-   14.249,
-   0.0255
+   -7.5127,
+   14.4927,
+   0.0299
   ],
   "tree_3": [
-   -3.8939,
-   14.3879,
-   0.0447
+   -4.0305,
+   14.0701,
+   0.0394
   ],
   "tree_4": [
-   -0.1933,
-   13.9572,
-   0.0206
+   -0.0669,
+   14.1452,
+   0.0201
   ],
   "tree_5": [
-   3.912,
-   14.0457,
-   0.0121
+   3.654,
+   14.2484,
+   0.0164
   ],
   "tree_6": [
-   7.3225,
-   14.148,
-   0.0244
+   7.0406,
+   14.3898,
+   0.0313
   ],
   "tree_7": [
-   11.0357,
-   14.37,
-   0.0217
+   11.0457,
+   14.4964,
+   0.0198
   ],
   "tree_8": [
-   13.9016,
-   14.3845,
-   0.0077
+   14.63,
+   14.4489,
+   0.0165
   ],
   "tree_9": [
-   -14.2449,
-   10.4942,
-   0.0554
+   14.2431,
+   10.1681,
+   0.0302
   ],
   "tree_10": [
-   -14.3382,
-   7.6516,
-   0.0556
+   14.2025,
+   6.8876,
+   0.0716
   ],
   "tree_11": [
-   -14.3838,
-   4.3753,
-   0.0168
+   -14.5271,
+   11.1113,
+   0.0615
   ],
   "tree_12": [
-   -14.0006,
-   0.3534,
-   0.0705
+   -13.9238,
+   7.0717,
+   0.0308
   ],
   "tree_13": [
-   -14.4478,
-   -3.265,
-   0.0517
+   -13.9392,
+   3.5865,
+   0.0189
   ],
   "tree_14": [
-   -14.4992,
-   -5.9429,
-   0.0493
+   -14.1694,
+   1.082,
+   0.0615
   ],
   "tree_15": [
-   -13.9925,
-   -9.1187,
-   0.0226
+   -14.4249,
+   -2.3263,
+   0.0741
   ],
   "tree_16": [
-   -11.902,
-   5.7896,
-   0.0582
+   -13.9564,
+   -6.3784,
+   0.0498
   ],
   "tree_17": [
-   -12.1458,
-   8.9232,
-   0.0273
+   -14.2338,
+   -9.665,
+   0.0491
   ],
   "tree_18": [
-   -11.6278,
-   11.5904,
-   0.0425
+   -11.7082,
+   5.073,
+   0.0529
   ],
   "tree_19": [
-   -9.337,
-   5.2491,
-   0.0358
+   -12.0878,
+   8.6631,
+   0.0574
   ],
   "tree_20": [
-   -8.9307,
-   8.2041,
-   0.0358
+   -12.0496,
+   11.9608,
+   0.0356
   ],
   "tree_21": [
-   -8.9352,
-   11.3069,
-   0.0223
+   -9.1539,
+   5.314,
+   0.0394
+  ],
+  "tree_22": [
+   -8.9612,
+   8.7391,
+   0.0449
+  ],
+  "tree_23": [
+   -8.7814,
+   11.4867,
+   0.0276
   ],
   "door": [
    -7.2,
@@ -186,7 +196,7 @@
    0.0
   ]
  },
- "tris": 36135,
+ "tris": 48317,
  "materials": [
   "m_paint",
   "m_paving_forest",
@@ -196,18 +206,19 @@
   "m_timber_logstack",
   "m_timber_logend",
   "nosnow_under",
-  "m_alu",
-  "glass_window",
   "m_iron",
-  "m_zinc",
   "m_matte",
+  "m_alu",
+  "glass_cab",
+  "m_zinc",
   "m_stone_concrete",
   "m_cladding",
+  "glass_window",
   "foliage_grass"
  ],
  "vertex_color": true,
  "textures": 19,
- "bytes": 37976648,
+ "bytes": 39361608,
  "problems": [],
  "notes": "A clear-felling in a spruce plantation of about 1980 on 4 x 4 tiles: a gravel forest road with ruts and puddles from the gate (-Y) to the felling, a levelled gravel landing beside it kept clear for the engine's stock (pile_wood_0..5), big roadside piles of saw logs across the road (the photographed log-pile faces, industry_log_ends); an eight-wheel forwarder bringing a load out along the road; a wheeled harvester at work in the felling, its head holding a stem with cut lengths dropped along the rack; two extraction racks rutted and laid with brash mats; low fresh stumps in the old planting rows; forest floor with litter and puddles; a steel site cabin on blocks, a diesel bowser and drums. No standing trees in the mesh: tree_0..tree_N mark where the engine plants the flora area's spruce (round the felling and the plantation still standing). Other anchors: smoke_harvester, smoke_forwarder, smoke_cabin, door (the gate), loading_a. Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -215,11 +226,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 16.3,
-  "coverage": 0.544,
-  "area_m2": 2146.72,
-  "borrowed_faces": 9780,
-  "seconds": 5.2,
+  "px_per_m": 15.4,
+  "coverage": 0.509,
+  "area_m2": 2253.6,
+  "borrowed_faces": 12142,
+  "seconds": 11.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -232,10 +243,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.347,
-   0.043,
-   0.084,
-   0.623
+   0.373,
+   0.044,
+   0.088,
+   0.594
   ]
  },
  "footprint_m": [

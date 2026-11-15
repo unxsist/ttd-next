@@ -1,0 +1,86 @@
+{
+ "id": "industry_ironmine_1970_a_closed",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -10.8413,
+   -11.61,
+   -0.2549
+  ],
+  "max": [
+   10.581,
+   4.6725,
+   11.1443
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 39218,
+ "materials": [
+  "m_stone_concrete",
+  "m_timber_bare",
+  "m_matte",
+  "nosnow_interior",
+  "m_zinc",
+  "m_iron",
+  "m_brass",
+  "m_paint",
+  "foliage_grass",
+  "foliage_herbs"
+ ],
+ "vertex_color": true,
+ "textures": 8,
+ "bytes": 15758088,
+ "problems": [
+  "origin: bounding box centre is at (-0.13, -3.47), expected the footprint centre at (0, 0)"
+ ],
+ "notes": "Overlay for industry_ironmine_1970_a when the industry is closed: drawn on top of it at the same origin and rotation. Most panes boarded or broken, weeds, willowherb and saplings on the yard, rust bloom on the steel, the gate shut with a hoarding or temporary mesh fencing, a blank agent's board. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (closed) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "industry_ironmine_1970_a_closed_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 40.5,
+  "coverage": 0.518,
+  "area_m2": 330.7,
+  "borrowed_faces": 37085,
+  "seconds": 41.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.442,
+   0.013,
+   0.027,
+   0.907
+  ]
+ },
+ "footprint_m": [
+  24.0,
+  24.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.85,
+ "suggested_age": 0.85,
+ "height_m": 11.14,
+ "overlay_of": "industry_ironmine_1970_a",
+ "industry_state": "closed",
+ "era": "concrete_and_sodium",
+ "years": [
+  1955,
+  2100
+ ]
+}

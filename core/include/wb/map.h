@@ -392,6 +392,24 @@ inline u8 hedge_on_edge(const Map& m, i32 x, i32 y, Edge e) {
     if (e == kEdgeN) return m.has_tile(x, y + 1) ? hedge_south(m.tile(x, y + 1)) : 0;
     return m.has_tile(x + 1, y) ? hedge_west(m.tile(x + 1, y)) : 0;
 }
+// Is the hedge on this edge drawn (and does it count)? Only where both tiles beside it are open land:
+// no road, track, station, depot, guideway or building on either (building over a field boundary
+// leaves its bits, which come back when the land is cleared). `edge` kEdgeS..kEdgeW.
+inline bool hedge_side_open(const Tile& t) {
+    return t.road == 0 && t.track == 0 && t.station == 0 && t.depot == 0 && t.guide == 0 && (t.flags & kTileBlocked) == 0 && t.ground != static_cast<u8>(Ground::Water);
+}
+inline u8 hedge_drawn(const Map& m, i32 x, i32 y, Edge e) {
+    const u8 k = hedge_on_edge(m, x, y, e);
+    if (k == 0 || !m.has_tile(x, y) || !hedge_side_open(m.tile(x, y))) return 0;
+    const i32 nx = x + (e == kEdgeE ? 1 : e == kEdgeW ? -1 : 0), ny = y + (e == kEdgeN ? 1 : e == kEdgeS ? -1 : 0);
+    if (m.has_tile(nx, ny) && !hedge_side_open(m.tile(nx, ny))) return 0;
+    return k;
+}
+// The diagonal's kind as drawn (the tile must be open land).
+inline u8 hedge_diagonal_drawn(const Map& m, i32 x, i32 y, bool* nw_se = nullptr) {
+    if (!m.has_tile(x, y) || !hedge_side_open(m.tile(x, y))) return 0;
+    return hedge_diagonal(m.tile(x, y), nw_se);
+}
 // Does a hedgerow (kHedgeRow) carry a standard tree on this tile's edge (kEdgeS, kEdgeW, or 4 the
 // diagonal)? Keyed by place, so the engine and the core agree without storing it: about one in five.
 inline bool hedge_tree_at(i32 x, i32 y, int edge) {

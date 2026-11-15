@@ -309,12 +309,22 @@ int main(int argc, char** argv) {
     const auto t0 = std::chrono::steady_clock::now();
     World w;
     RegionReport rep;
+    struct Timer {
+        std::chrono::steady_clock::time_point t0;
+        std::vector<std::pair<std::string, double>> times;
+    } timer{std::chrono::steady_clock::now(), {}};
+    rep.ctx = &timer;
+    rep.stage_done = [](void* ctx, u32, const char* name) {
+        Timer& t = *static_cast<Timer*>(ctx);
+        t.times.emplace_back(name, since(t.t0));
+        t.t0 = std::chrono::steady_clock::now();
+    };
     const bool ok = generate_region(prm, content, w, nullptr, &err, &rep);
     const double gen_s = since(t0);
     std::printf("region seed=%llu size=%d name=\"%s\" year=%d towns=%u objects=%u industries=%u: %s in %.1f s, %.0f MB resident, peak %.0f MB\n", static_cast<unsigned long long>(prm.seed), prm.size,
                 w.map.name.c_str(), prm.year, w.towns.live_count(), w.map.objects.live_count(), w.industries.live_count(), ok ? "made" : "FAILED", gen_s, rss_mb() - rss0, peak_mb());
     if (!ok) std::fprintf(stderr, "%s\n", err.c_str());
-    for (const auto& t : rep.times) std::printf("  %-22s %6.2f s\n", t.first.c_str(), t.second);
+    for (const auto& t : timer.times) std::printf("  %-22s %6.2f s\n", t.first.c_str(), t.second);
     for (const std::string& l : rep.log) std::printf("  %s\n", l.c_str());
     for (const RegionPlace& p : rep.places)
         if (p.rank <= 1) {

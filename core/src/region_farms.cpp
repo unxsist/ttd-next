@@ -135,13 +135,14 @@ void Gen::farms_and_fields() {
                             }
                             if (!passable(i, j)) break;
                         }
-                    if (best_e >= 0 && best_len <= R * 2 / 3)
+                    if (best_e >= 0 && best_len <= 110)
                         for (i32 d = best_len; d >= 0; --d) path.emplace_back(x + kEdgeDx[best_e] * d, y + kEdgeDy[best_e] * d);
                 }
                 if (path.empty()) {
-                const i32 W = 2 * R + 1;
+                const i32 W = 2 * 40 + 1; // round obstacles only nearby: a farm far from any road has a track of its own, not a public lane
+                const i32 R2 = 40;
                 std::vector<i32> from(static_cast<std::size_t>(W) * static_cast<std::size_t>(W), -2);
-                const auto li = [&](i32 i, i32 j) { return static_cast<std::size_t>((j - y + R) * W + (i - x + R)); };
+                const auto li = [&](i32 i, i32 j) { return static_cast<std::size_t>((j - y + R2) * W + (i - x + R2)); };
                 std::vector<std::pair<i32, i32>> q;
                 q.emplace_back(x, y);
                 from[li(x, y)] = -1;
@@ -153,7 +154,7 @@ void Gen::farms_and_fields() {
                     for (int e0 = 0; e0 < 4 && hit_x < 0; ++e0) {
                         const int e = (e0 + first) & 3;
                         const i32 nx = cx + ddx[e], ny = cy + ddy[e];
-                        if (abs_of(nx - x) > R || abs_of(ny - y) > R || !in_map(nx, ny) || from[li(nx, ny)] != -2) continue;
+                        if (abs_of(nx - x) > R2 || abs_of(ny - y) > R2 || !in_map(nx, ny) || from[li(nx, ny)] != -2) continue;
                         const Tile& nt = cm.tile(nx, ny);
                         if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) {
                             from[li(nx, ny)] = static_cast<i32>(li(cx, cy));
@@ -166,9 +167,8 @@ void Gen::farms_and_fields() {
                         q.emplace_back(nx, ny);
                     }
                 }
-                if (hit_x < 0) continue;
-                for (std::size_t k = li(hit_x, hit_y);;) {
-                    const i32 px = static_cast<i32>(k % static_cast<std::size_t>(W)) + x - R, py = static_cast<i32>(k / static_cast<std::size_t>(W)) + y - R;
+                for (std::size_t k = li(hit_x, hit_y); hit_x >= 0;) { // (none found: the farm is reached by its own field track)
+                    const i32 px = static_cast<i32>(k % static_cast<std::size_t>(W)) + x - R2, py = static_cast<i32>(k / static_cast<std::size_t>(W)) + y - R2;
                     path.emplace_back(px, py);
                     if (from[k] < 0) break;
                     k = static_cast<std::size_t>(from[k]);
@@ -429,20 +429,20 @@ void Gen::farms_and_fields() {
             const u32 me = leaf_of[t];
             const auto leaf_at = [&](i32 i, i32 j) { return in_map(i, j) ? leaf_of[ti(i, j)] : 0xFFFFFFFFu; };
             const u32 ln = leaf_at(x, y + 1), le = leaf_at(x + 1, y), ls = leaf_at(x, y - 1), lw = leaf_at(x - 1, y);
-            u8 far = 0;
+            u8 farside = 0;
             u32 other = 0xFFFFFFFFu;
             if (diag_dir[t] == 1) {
-                if (ls == me || lw == me) { far = 1; other = le != me ? le : ln; }      // holds the south-west half
-                else { far = 3; other = lw != me ? lw : ls; }
+                if (ls == me || lw == me) { farside = 1; other = le != me ? le : ln; }      // holds the south-west half
+                else { farside = 3; other = lw != me ? lw : ls; }
             } else {
-                if (ln == me || lw == me) { far = 2; other = le != me ? le : ls; }      // holds the north-west half
-                else { far = 4; other = lw != me ? lw : ln; }
+                if (ln == me || lw == me) { farside = 2; other = le != me ? le : ls; }      // holds the north-west half
+                else { farside = 4; other = lw != me ? lw : ln; }
             }
             if (me == 0xFFFFFFFFu || other == 0xFFFFFFFFu || other == me) {
                 diag_dir[t] = 0;
                 continue;
             }
-            diag_dir[t] = far;
+            diag_dir[t] = farside;
             diag.emplace_back(static_cast<u32>(t), other);
         }
     tick(580);
@@ -691,14 +691,14 @@ void Gen::farms_and_fields() {
     // Is the boundary between (x, y) and its neighbour across edge e drawn by a diagonal instead?
     const auto by_diagonal = [&](i32 x, i32 y, int e) {
         // A bisected tile's far half: 1 N and E, 3 S and W, 2 S and E, 4 N and W.
-        const auto far = [&](i32 tx, i32 ty, int edge) {
+        const auto far_half = [&](i32 tx, i32 ty, int edge) {
             if (!in_map(tx, ty)) return false;
             const u8 d = diag_dir[ti(tx, ty)];
             return (d == 1 && (edge == kEdgeN || edge == kEdgeE)) || (d == 3 && (edge == kEdgeS || edge == kEdgeW)) || (d == 2 && (edge == kEdgeS || edge == kEdgeE)) ||
                    (d == 4 && (edge == kEdgeN || edge == kEdgeW));
         };
         static const i32 ddx[4] = {0, 1, 0, -1}, ddy[4] = {-1, 0, 1, 0};
-        return far(x, y, e) || far(x + ddx[e], y + ddy[e], (e + 2) & 3);
+        return far_half(x, y, e) || far_half(x + ddx[e], y + ddy[e], (e + 2) & 3);
     };
     for (i32 y = 0; y < N; ++y)
         for (i32 x = 0; x < N; ++x) {

@@ -1,7 +1,6 @@
 // The region generator's driver (docs/core/api.md 23.1, docs/core/region.md).
 #include "wb/region.h"
 
-#include <chrono>
 #include <cstdio>
 
 #include "wb/balance.h"
@@ -18,7 +17,6 @@ namespace {
 constexpr u32 kRgStageShare[kRegionStages] = {80, 40, 60, 60, 120, 110, 330, 170, 30};
 const char* const kRgStageName[kRegionStages] = {"The land", "Rivers", "The coast and the valleys", "Towns and villages", "Roads", "Streets and houses",
                                                  "Farms, fields and woods", "Industries", "Finishing"};
-double rg_since(std::chrono::steady_clock::time_point t0) { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); }
 } // namespace
 
 void Gen::industries() {
@@ -82,10 +80,8 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     u32 st = 0;
     g.pbase = 0;
     g.pshare = kRgStageShare[0];
-    auto t0 = std::chrono::steady_clock::now();
     const auto next = [&](const char* name) {
-        if (report != nullptr) report->times.emplace_back(name, rg_since(t0));
-        t0 = std::chrono::steady_clock::now();
+        if (report != nullptr && report->stage_done != nullptr) report->stage_done(report->ctx, st, name);
         base += kRgStageShare[st];
         ++st;
         g.pbase = base;

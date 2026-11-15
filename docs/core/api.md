@@ -2682,12 +2682,18 @@ u8 hedge_diagonal(const Tile& t, bool* nw_se);           // the diagonal's kind 
 
 Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place), so the engine and
 the core agree without storing them. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
-field). Building over a hedge (track, road, a station, a house) clears that tile's bits; the land tool and
-demolition leave them. Saved in the snapshot (version 9) and in text maps.
+field).
+
+**Draw with `hedge_drawn(map, x, y, edge)` and `hedge_diagonal_drawn(map, x, y)`**, not the raw bits: a hedge
+shows only where both tiles beside its edge are open land (no road, track, station, depot, guideway, building or
+water). So building across a field boundary cuts the hedge there without any command touching the bits, and
+clearing the land brings it back. Saved in the snapshot as the tagged block `'HEDG'` (one byte a tile, row by
+row, written only when there are hedges: older saves load unchanged, snapshot version stays 8). Text maps do not
+carry hedges yet (the county and Hollowbrook keep their hedge objects).
 
 ### 23.4 What the region is (for the screen and for the other generators) [spec]
 
-- Roads are laid with `roads-core`'s model (section 21, roads in eight directions): lanes between villages and
+- Roads are laid with `roads-core`'s model (section 24, roads in eight directions): lanes between villages and
   farms, streets in the towns, main roads between towns, arterials into cities from 1920, motorways between the
   cities from 1960 (start years before 1960 have none; a running game grows them as `roads-core` provides).
 - Towns are drawn from plans of their own (an old core with a market place and a high street, radial roads,

@@ -41,7 +41,9 @@ struct RegionPlace {
 enum RegionPlaceKind : i32 { kPlaceInland = 0, kPlacePort = 1, kPlaceIndustrial = 2, kPlaceRiver = 3, kPlaceSpringLine = 4 };
 
 struct RegionReport {
-    std::vector<std::pair<std::string, double>> times; // seconds per stage
+    // Called as each stage ends (stage index, its name): a tool may time them (the core keeps no clock).
+    void (*stage_done)(void* ctx, u32 stage, const char* name) = nullptr;
+    void* ctx = nullptr;
     std::vector<std::string> log;
     std::vector<RegionPlace> places;
 };

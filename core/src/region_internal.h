@@ -109,7 +109,13 @@ struct Gen {
     // (region_roads.cpp)
     void road_network();
     std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const;
-    Command staircase(i32 ax, i32 ay, i32 bx, i32 by, i32 cls, i32 surface) const;
+    std::vector<std::pair<i32, i32>> way_search(i32 ax, i32 ay, i32 bx, i32 by, int cls) const;
+    void prepare_ways();
+    void cells_take_road(const std::vector<std::pair<i32, i32>>& tiles);
+    std::vector<std::pair<i32, i32>> octi_path(const std::vector<std::pair<i32, i32>>& pts) const;
+    std::vector<std::pair<i32, i32>> simplify(const std::vector<std::pair<i32, i32>>& pts, i32 tol) const;
+    int lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
+    std::vector<i16> cell_cost, cell_h; // the way search's cells (4 tiles)
     // (region_towns.cpp)
     void build_places();
     // (region_farms.cpp)

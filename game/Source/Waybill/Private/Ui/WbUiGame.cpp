@@ -934,7 +934,8 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// Until the player names it, a line is "Line N" (the simulation's own default is a bare "Line").
 		L.Name = Lv.name.empty() || Lv.name == "Line" ? FString::Printf(TEXT("Line %d"), WS->LineNumber[Lv.id]) : Str(Lv.name);
 		L.Code = FString::FromInt(WS->LineNumber[Lv.id]);
-		L.Mode = TEXT("rail");
+		static const TCHAR* const LineModes[4] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
+		L.Mode = LineModes[FMath::Min<int32>(WbUiModeOf(Lv), 3)];      // night 3: a line is of one mode
 		L.Colour = WS->LineColour[Lv.id];
 		for (const wb::LineStop& Stop : Lv.stops)
 		{

@@ -1910,25 +1910,43 @@ void AWbBuild::BuildGhost()
 			{
 				// rail (the decades): the elevated guideway: its beam under the running surface, and a pylon down to the
 				// ground where the plan stands one (bridge_kind 1).
-				if (!bOnArc || Item.bad) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
+				// Engine A: as outlines like the track: the beam's two top edges and its belly line, a pylon as a thin post.
+				const FLinearColor BeamCol = Item.bad ? ColBad : Faded(Line, 0.75f);
+				const double EWb = FMath::Max(0.08, RailW * 0.7);
+				if (!bOnArc || Item.bad)
+				{
+					Box(A + Side * 1.45 - Up * 0.05, B + Side * 1.45 - Up * 0.05, EWb, 0.05, BeamCol);
+					Box(A - Side * 1.45 - Up * 0.05, B - Side * 1.45 - Up * 0.05, EWb, 0.05, BeamCol);
+					Box(A - Up * 1.94, B - Up * 1.94, EWb, 0.05, Faded(BeamCol, 0.45f));
+				}
 				if (Item.bridge_kind == 1)
 				{
 					const FVector Mid = (A + B) * 0.5;
 					const double Foot = GroundAt(Mid.X, Mid.Y);
-					if (Mid.Z - 1.94 - Foot > 0.5) { Box(FVector(Mid.X, Mid.Y, Foot), FVector(Mid.X, Mid.Y, Mid.Z - 1.94), 1.6, 1.2, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
+					if (Mid.Z - 1.94 - Foot > 0.5) { Box(FVector(Mid.X, Mid.Y, Foot), FVector(Mid.X, Mid.Y, Mid.Z - 1.94), EWb * 2.2, EWb * 2.2, Faded(BeamCol, 0.7f)); }
 				}
 			}
 			else if (Item.layer == wb::kLayerBridge && !bRemove && !bKeep)
 			{
-				// A deck, and under every other tile a pier down to the land or the water.
-				Box(A - Up * 0.2, B - Up * 0.2, 4.6, 0.4, Item.bad ? Faded(ColBad, 0.5f) : ColBridge);
+				// A deck (Engine A: its two edges, as outlines), and under every other tile a pier down to the land or the water.
+				const FLinearColor DeckCol = Item.bad ? ColBad : Faded(Line, 0.75f);
+				const double EWd = FMath::Max(0.08, RailW * 0.7);
+				Box(A + Side * 2.3 - Up * 0.1, B + Side * 2.3 - Up * 0.1, EWd, 0.06, DeckCol);
+				Box(A - Side * 2.3 - Up * 0.1, B - Side * 2.3 - Up * 0.1, EWd, 0.06, DeckCol);
 				if (((Item.x + Item.y) & 1) == 0)
 				{
 					const FVector Mid = (A + B) * 0.5;
 					double Foot = GroundAt(Mid.X, Mid.Y);
 					if (Map.has_tile(Item.x, Item.y) && Map.tile(Item.x, Item.y).water_level != wb::kNoWater) { Foot = FMath::Max(Foot, double(Map.tile(Item.x, Item.y).water_level)); }
-					const bool bEW = Item.piece == wb::kPieceEW;   // the pier stands across the track
-					if (Mid.Z - 0.4 - Foot > 1.0) { Box(FVector(Mid.X, Mid.Y, Foot), FVector(Mid.X, Mid.Y, Mid.Z - 0.4), bEW ? 3.6 : 1.4, bEW ? 1.4 : 3.6, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
+					if (Mid.Z - 0.4 - Foot > 1.0)
+					{
+						// The pier as two thin posts under the deck's edges.
+						for (int32 S3 = -1; S3 <= 1; S3 += 2)
+						{
+							const FVector Pp = Mid + Side * (1.6 * S3);
+							Box(FVector(Pp.X, Pp.Y, Foot), FVector(Pp.X, Pp.Y, Mid.Z - 0.4), EWd * 2.0, EWd * 2.0, Faded(DeckCol, 0.6f));
+						}
+					}
 				}
 			}
 			else if (!bKeep && !bOnArc)

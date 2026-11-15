@@ -73,6 +73,7 @@ def curlew():
     c.L, c.hb = 21.0, 9.98
     c.z_bot, c.x_max, c.z_lean, c.x_cant, c.z_cant, c.z_crown = 1.26, 1.40, 2.55, 1.32, 3.28, 3.90
     c.body, c.end, c.line, c.surround, c.roof = CH, RED, RED, NB, RG
+    c.rake_low, c.rake_win, c.rake_top = 0.02, 0.12, 0.20      # quality pass: the diesel's face stands almost upright (the electrics are raked)
     c.cab = 2.40
     c.door = (1.58, 2.24)
     c.bogie_y, c.axles, c.R = 6.15, (-1.95, 0.0, 1.95), 0.53
@@ -127,11 +128,12 @@ def rake(c, z):
     if c.sensor:
         t = max(0.0, (z - 1.30) / (c.z_crown - 1.30))
         return 0.95 * t ** 1.7
+    rl, rw, rt = getattr(c, "rake_low", 0.06), getattr(c, "rake_win", 0.55), getattr(c, "rake_top", 0.30)
     if z < 2.20:
-        return 0.06 * max(0.0, (z - 1.30) / 0.90)
+        return rl * max(0.0, (z - 1.30) / 0.90)
     if z < c.z_cant:
-        return 0.06 + 0.55 * (z - 2.20) / (c.z_cant - 2.20)
-    return 0.61 + 0.30 * ((z - c.z_cant) / (c.z_crown - c.z_cant)) ** 1.3
+        return rl + rw * (z - 2.20) / (c.z_cant - 2.20)
+    return rl + rw + rt * ((z - c.z_cant) / (c.z_crown - c.z_cant)) ** 1.3
 
 
 def body(c):

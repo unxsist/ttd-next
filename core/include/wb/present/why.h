@@ -33,4 +33,20 @@ std::string money_text(i64 amount);
 std::string date_text(i32 year, i32 month, i32 day);
 inline std::string date_text(const Snapshot& s) { return date_text(s.year, s.month, s.day); }
 
+// ---- Destinations and transfers (docs/core/api.md 19.3) ----------------------------------------
+// A place's name: "Elmby", "Northfield Power Station"; "anywhere" for kPlaceNone.
+std::string place_name(const Snapshot& s, PlaceRef p);
+// Why a group of waiting cargo waits: "42 passengers for Elmby wait for the Westbank - Midford
+// line to Midford, where they change." / "8 passengers for Upper Lark cannot get there: ..."
+std::string why_waiting(const Snapshot& s, u32 station_id, u8 cargo, const WaitingGroup& g);
+// A flow of the demand overlay: "About 120 people a month would travel from Madderbridge to
+// Elmby. You carry none of them: no line of yours connects the two."
+std::string why_flow(const Snapshot& s, const FlowView& f);
+
+namespace present {
+// Where a place is, in presentation metres (x east, y north): a town's centre tile's middle, an
+// industry's footprint's middle. False when there is no such place.
+bool place_centre(const Snapshot& s, PlaceRef p, double& x_m, double& y_m);
+} // namespace present
+
 } // namespace wb

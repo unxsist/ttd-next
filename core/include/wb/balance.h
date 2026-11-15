@@ -92,6 +92,17 @@ constexpr i64 kPricePlatformTile = 400;
 constexpr i64 kPriceDepot = 1500;
 constexpr i64 kSalvagePercent = 20;  // of the piece price, on removal
 constexpr i64 kWaterFactorPercent = 150; // a deck tile standing in water
+// Water (docs/mechanics/15-water.md)
+constexpr i64 kCanalTile = 450;
+constexpr i64 kLockBase = 2500;
+constexpr i64 kLockPerMetre = 900;
+constexpr i64 kLockTile = 300;
+constexpr i64 kQuayTile = 700;
+constexpr i64 kShipyard = 2000;
+constexpr i64 kUpkeepCanalTile = 6;   // per economy year
+constexpr i64 kUpkeepLock = 40;
+constexpr i64 kUpkeepQuayTile = 20;
+constexpr i64 kUpkeepShipyard = 150;
 
 // ---- Upkeep per economy year (spec 12 4.6) and start -----------------------------
 constexpr i64 kUpkeepPiece = 4;
@@ -140,6 +151,19 @@ constexpr u32 kDwellMax = 600;
 
 // ---- Payment (spec 07) ----------------------------------------------------------
 constexpr i64 kMinPaidM = 160;         // deliveries pay from 20 tiles
+
+// ---- Destinations and transfers (docs/mechanics/15, docs/core/api.md 19) ----------------
+constexpr i64 kDemandD0Tiles = 128;        // attraction halves at this distance (1 km)
+constexpr i64 kDemandRefAttraction = 400;  // a destination this attractive brings a full share
+constexpr i64 kDemandMaxShare = 2000;      // per mille: all destinations together at most double the volume
+constexpr i64 kDemandSelfTiles = 8;        // the distance of a trip within a town
+constexpr i64 kDemandFreightSize = 1000;   // the size of a place that takes freight
+constexpr i64 kRouteDetourPermille = 1250; // the way is this much longer than the straight line
+constexpr i64 kRouteDwellTicks = 450;      // a stop on the way
+constexpr i64 kRouteBoardTicks = 600;      // getting on: fewer changes win a tie
+constexpr i64 kLegSharePermille = 750;     // a leg that ends in a change earns this share of its progress
+constexpr int kTopDestinations = 8;        // destinations a place keeps for the screen
+constexpr u32 kPacketWindowTicks = 900;    // cargo arriving this close together, going the same way, waits as one packet
 
 // ---- Trains (spec 03 4.7, spec 05 4.2) -------------------------------------------
 constexpr u32 kReverseTicks = 150;     // the driver changes ends

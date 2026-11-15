@@ -10,12 +10,14 @@
 
 #include "wb/command.h"
 #include "wb/content.h"
+#include "wb/demand.h"
 #include "wb/map.h"
 #include "wb/plan.h"
 #include "wb/pool.h"
 #include "wb/rng.h"
 #include "wb/track.h"
 #include "wb/types.h"
+#include "wb/water.h"
 
 namespace wb {
 
@@ -138,6 +140,8 @@ struct Town {
     u16 grow_from = 0;        // growth looks for plots this far from the centre on (where it last built); 0 each January
     u16 spread = 0;           // tiles it reaches beyond its size's radius: three months out of room add one (to 30)
     u16 streets_left = 0;     // new street tiles it may still lay this month
+    // Destinations (docs/core/api.md 19): where its people go, kept monthly.
+    std::vector<PlaceFlow> flows;
 };
 
 // ---- Industries ------------------------------------------------------------------
@@ -162,6 +166,7 @@ struct Industry {
     u32 town = kNoId;
     u16 cap_rem = 0; // processing: tenths of a month's capacity carried over
     IndustryCargo cargo[kMaxCargo];
+    std::vector<PlaceFlow> flows; // destinations of its freight (docs/core/api.md 19)
 };
 
 // ---- Depots --------------------------------------------------------------------
@@ -192,6 +197,11 @@ struct StationCargo {
     u32 delivered_last = 0;
     u32 lost_month = 0;    // gave up waiting
     u32 lost_last = 0;
+    // Destinations (docs/core/api.md 19); empty and zero under the anywhere rule.
+    std::vector<CargoPacket> packets; // what waits, by destination and next stop; `waiting` is their sum
+    u16 dest_carry = 0;               // thousandths of a unit from the volume factor not yet whole
+    u32 transferred_month = 0;        // units that changed here
+    u32 transferred_last = 0;
 };
 
 struct Station {
@@ -238,6 +248,8 @@ struct Line {
     MoneyPair last_month;
     u32 carried_month[kMaxCargo] = {}; // units delivered, per cargo
     u32 carried_last[kMaxCargo] = {};
+    i64 leg_income_month = 0;          // of its income: legs that ended in a change (docs/core/api.md 19)
+    i64 leg_income_last = 0;
 };
 
 enum class TrainState : u8 {
@@ -279,6 +291,13 @@ struct CargoLoad {
     u32 origin_station = kNoId;
     u32 origin_tile = 0;
     u32 loaded_tick = 0;
+    // Destinations (docs/core/api.md 19); defaults under the anywhere rule.
+    PlaceRef from;
+    PlaceRef to;               // none = anywhere
+    u32 target = kNoId;        // the station of `to` it makes for
+    u32 next = kNoId;          // the station where it gets off next
+    u32 transit = 0;           // ticks aboard on earlier legs
+    i64 paid = 0;              // money paid on earlier legs
 };
 
 // One planned leg: the path leads to a stop at a platform.
@@ -364,6 +383,85 @@ struct Train {
     TrainSpec spec;        // derived
 };
 
+// ---- Ships (docs/core/api.md 22, docs/mechanics/15-water.md 4.6) ----------------------------
+enum class ShipState : u8 {
+    InDepot = 0,      // in its shipyard (bought and waiting, or sent there and stopped)
+    Leaving = 1,      // sliding out of the shipyard
+    UnderWay = 2,     // moving along its route
+    Slowing = 3,      // braking for a berth, a lock or a berth another ship holds
+    Turning = 4,      // turning on the spot
+    WaitingLock = 5,  // holding at a lock's gate
+    InLock = 6,       // in the chamber while it fills or empties
+    WaitingBerth = 7, // holding off a quay another ship holds
+    Berthed = 8,      // alongside a quay, loading and unloading
+    NoRoute = 9,      // no water leads to its next stop
+    Idle = 10,        // no line
+    Entering = 11,    // going into its shipyard
+};
+
+// A point of a ship's route, in millimetres.
+enum ShipPointKind : u8 {
+    kPointStart = 0,    // where the leg began
+    kPointCorner = 1,   // the middle of a tile where the heading changes (rounded on screen)
+    kPointLockWait = 2, // before a lock's gate: it stops here unless the lock is ready for it
+    kPointChamber = 3,  // the middle of a lock's chamber: it stops while the lock works
+    kPointBerth = 4,    // alongside the quay
+    kPointDepot = 5,    // the shipyard's slipway
+    kPointWay = 6,      // the middle of a tile on the way (where a lock's row ends)
+};
+struct ShipPoint {
+    i32 x = 0;
+    i32 y = 0;
+    u8 kind = kPointCorner;
+    u32 lock = kNoId; // kPointLockWait, kPointChamber: the lock
+};
+
+struct Ship {
+    // (What every carrier has; becomes the shared Carrier base when it lands: docs/core/api.md 20.1.)
+    WorldId world = kHomeWorld;
+    u8 owner = 0;
+    u32 line = kNoId;
+    std::vector<u16> vehicles; // one: the ship's type
+    std::vector<CargoLoad> cargo;
+    u32 last_station = kNoId;
+    u32 depot = kNoId;         // the shipyard it was bought at or stands in
+    WaitReason reason = WaitReason::None;
+    bool loaded_last_step = false;
+    i32 built_year = 0;
+    u32 built_q16 = 0;
+    bool ever_left = false;
+    i64 price_paid = 0;
+    u32 built_tick = 0;
+    MoneyPair month;
+    MoneyPair last_month;
+    i64 income_total = 0;
+
+    ShipState state = ShipState::InDepot;
+    std::vector<ShipPoint> route; // the leg: route[0] where it set out; it moves from route[seg] to route[seg + 1]
+    u32 seg = 0;
+    i32 seg_off = 0;              // mm along that stretch
+    u32 frac_q = 0;               // sub-millimetre remainder, Q16
+    i32 speed_q = 0;              // Q16 mm per tick
+    i32 last_move_q = 0;          // moved in the last tick, Q16 mm (interpolation)
+    i64 odometer_mm = 0;
+    u16 next_stop = 0;            // the line stop it heads for
+    u32 quay_station = kNoId;     // the quay it holds (berthed, or heading for): its station ...
+    u8 quay_part = 0;             // ... and part index
+    u16 heading = 0;              // 65536ths of a turn, counter-clockwise from east
+    u16 turn_from = 0;            // Turning: from this heading ...
+    i32 turn_by = 0;              // ... by this much (signed) ...
+    u32 turn_left = 0;            // ... ticks to go of turn_total
+    u32 turn_total = 0;
+    ShipState after_turn = ShipState::UnderWay;
+    u32 stood = 0;                // ticks at the berth
+    u32 retry_in = 0;             // ticks until it looks for a route again
+    u32 depot_target = kNoId;     // the shipyard it is sent to, or kNoId
+    bool hold = false;            // InDepot: it was sent there and stays
+    u32 lock_wait = kNoId;        // the lock it waits for or is in
+    i32 z_mm = 0;                 // the water surface it floats on now
+    i32 z_prev_mm = 0;            // ... and one tick before
+};
+
 // One economy month of a company's books. Every movement of money is in exactly one column.
 struct Books {
     i64 income = 0;       // fares and freight
@@ -444,6 +542,17 @@ enum class EventType : u8 {
     TrainBrokeDown = 20,  // a train id, c 1 = it stopped, 0 = it limps on
     TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
     TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
+    CargoTransferred = 80, // a vehicle id, b station id, c cargo, d units, value = the leg's payment (docs/core/api.md 19)
+    // Ships (docs/core/api.md 22.6; Event::mode is kModeWater). a is the ship id.
+    ShipBought = 120,       // b shipyard (depot) id, value = the price
+    ShipLeftDepot = 121,    // b shipyard id
+    ShipArrived = 122,      // b station id
+    ShipDeparted = 123,     // b station id
+    ShipEnteredDepot = 124, // b shipyard id
+    ShipSold = 125,         // value = what it fetched
+    ShipLost = 126,         // b the station it cannot reach
+    LockCycle = 127,        // a the lock id, b LockPhase now beginning, c the ship it works for (kNoId)
+    ShipHorn = 128,         // a ship: leaving a berth, calling at a lock
 };
 
 struct Event {
@@ -471,8 +580,12 @@ struct World {
     Pool<Town> towns;
     Pool<Depot> depots;
     Pool<Industry> industries;
+    std::vector<Lock> locks; // by id (the low end tile's index); docs/core/api.md 22.3
+    Pool<Ship> ships;        // docs/core/api.md 22.5
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
     u8 tier = 0xFF;    // index into Content::tiers (SetTier), 0xFF: none (base prices, Medium's numbers)
+    u8 demand_rule = 0; // SetDemand: kDemandAnywhere or kDemandDestinations (docs/core/api.md 19)
+    std::vector<LinkCount> link_counts; // units boarded per link, sorted by (from, to, cargo)
     std::vector<UndoRecord> undo; // oldest first; balance::kUndoKeep per company
     u32 undo_seq = 0;             // the newest record's number
     Company companies[kMaxCompanies];
@@ -510,6 +623,18 @@ struct World {
         TownsCache(TownsCache&&) = default;
         TownsCache& operator=(TownsCache&&) = default;
     } towns_cache;
+    // demand.cpp's line graph and route searches (derived; rebuilt when its inputs change).
+    struct DemandCache {
+        std::shared_ptr<void> p;
+        DemandCache() = default;
+        DemandCache(const DemandCache&) {}
+        DemandCache& operator=(const DemandCache&) {
+            p.reset();
+            return *this;
+        }
+        DemandCache(DemandCache&&) = default;
+        DemandCache& operator=(DemandCache&&) = default;
+    } demand_cache;
 
     // ---- lifecycle ----
     void init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u64 seed_in);

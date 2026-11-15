@@ -136,6 +136,21 @@ MATERIALS = {
     "m_bus_relief":       (_srgb(218, 206, 170), 0.40, 0.0),  # the cream relief band of a bus livery (fixed)
     "m_chrome":           (_srgb(206, 208, 212), 0.16, 1.0),  # bumpers, grilles, hubcaps, trim: the shared layer dulls it
     "m_car_trim":         (_srgb(28, 29, 30), 0.62, 0.0),     # black plastic and rubber trim on the body
+    # night 3 freight wagons: paints and the loads (m_load_*: the recipe leaves a fresh load unweathered)
+    "m_paint_black_tank": (_srgb(26, 26, 27), 0.46, 0.0),    # oil tank barrels of the early railway (pitch black, oily)
+    "m_paint_tank_grey":  (_srgb(96, 99, 100), 0.50, 0.0),   # 1970 bogie tank: mid grey
+    "m_paint_bauxite":    (_srgb(112, 62, 44), 0.55, 0.0),   # 1970 corporate freight brown
+    "m_paint_wagon_steel": (_srgb(78, 80, 80), 0.58, 0.0),   # early steel ore hopper and plate wagon ironwork: grey gone rusty
+    "m_load_bark":        (_srgb(82, 70, 58), 0.88, 0.0),    # conifer bark on logs
+    "m_load_logend":      (_srgb(196, 168, 124), 0.80, 0.0), # cut log ends (sapwood, heartwood, rings from the texture)
+    "m_load_plank":       (_srgb(194, 170, 128), 0.78, 0.0), # sawn softwood, a few months in the yard
+    "m_load_plank_end":   (_srgb(178, 150, 108), 0.82, 0.0),
+    "m_load_sticker":     (_srgb(120, 100, 76), 0.85, 0.0),  # spacer sticks and dunnage
+    "m_load_ore":         (_srgb(104, 52, 38), 0.90, 0.0),   # haematite: red-brown
+    "m_load_ore_bright":  (_srgb(70, 58, 60), 0.55, 0.35),   # broken faces with a dull metallic sheen
+    "m_load_plate":       (_srgb(70, 72, 76), 0.62, 0.55),   # hot-rolled plate: blue-grey mill scale, flash rust
+    "m_load_coil":        (_srgb(66, 68, 72), 0.58, 0.6),    # hot-rolled coil
+    "m_load_strap":       (_srgb(120, 122, 124), 0.45, 0.8), # steel banding and chains
     "m_wheel_paint":      (_srgb(96, 97, 95), 0.55, 0.0),    # painted steel wheels, bumpers and tanks: worn silver-grey paint (a dielectric: metallic mirrored the warm sun as beige)
     "m_canvas":           (_srgb(112, 108, 92), 0.88, 0.0),   # lorry tilts, tourer hoods: proofed canvas
     "nosnow_rubber":      (_srgb(22, 22, 23), 0.86, 0.0),     # tyres

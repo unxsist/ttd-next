@@ -12,7 +12,9 @@ namespace wb {
 
 void road_items_of(const Command& c, std::vector<RoadItem>& out) {
     out.clear();
-    for (std::size_t i = 0; i + 2 < c.ext.size(); i += 3) {
+    const std::size_t curves = c.type == CmdType::BuildRoad && c.a[2] > 0 ? static_cast<std::size_t>(c.a[2]) * 5 : 0;
+    const std::size_t end = c.ext.size() >= curves ? c.ext.size() - curves : 0;
+    for (std::size_t i = 0; i + 2 < end; i += 3) {
         RoadItem it;
         it.x = c.ext[i];
         it.y = c.ext[i + 1];
@@ -32,12 +34,41 @@ Command build_road(const std::vector<RoadItem>& items, i32 cls, i32 surface) {
     }
     return c;
 }
+Command build_road(const std::vector<RoadItem>& items, i32 cls, i32 surface, const std::vector<TrackCurve>& curves) {
+    Command c = build_road(items, cls, surface);
+    c.a[2] = static_cast<i32>(curves.size());
+    for (const TrackCurve& cv : curves) {
+        c.ext.push_back(cv.hx);
+        c.ext.push_back(cv.hy);
+        c.ext.push_back(cv.heading);
+        c.ext.push_back(cv.turn);
+        c.ext.push_back(cv.radius_mm);
+    }
+    return c;
+}
 Command remove_road(const std::vector<RoadItem>& items) {
     Command c = build_road(items, 0, 0);
     c.type = CmdType::RemoveRoad;
     return c;
 }
 } // namespace cmd
+
+void road_curves_of(const Command& c, std::vector<TrackCurve>& out) {
+    out.clear();
+    if (c.type != CmdType::BuildRoad || c.a[2] <= 0) return;
+    const std::size_t n = static_cast<std::size_t>(c.a[2]);
+    if (c.ext.size() < n * 5) return;
+    for (std::size_t i = c.ext.size() - n * 5; i + 4 < c.ext.size(); i += 5) {
+        TrackCurve cv;
+        cv.layer = static_cast<u8>(kRoadCurveLayer);
+        cv.hx = c.ext[i];
+        cv.hy = c.ext[i + 1];
+        cv.heading = static_cast<u8>(c.ext[i + 2] & 7);
+        cv.turn = static_cast<i8>(c.ext[i + 3] > 0 ? 1 : -1);
+        cv.radius_mm = c.ext[i + 4];
+        out.push_back(cv);
+    }
+}
 
 // May a road be laid across the track on this tile (a level crossing, docs/core/api.md 17.4 and 20)?
 // One straight piece of plain or wired track at right angles to a straight road, on a level formation
@@ -247,6 +278,239 @@ Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDrag
         if (opt.bridges) mark_bridges(map, items);
     }
     return cmd::build_road(items, opt.cls, opt.surface);
+}
+
+// ---- The road in eight directions: node drags, polylines, curves (docs/core/api.md 24.4) ------------
+namespace {
+constexpr bool node_leaves(i32 hx, int h) { return (h & 1) != 0 || ((h == 0 || h == 4) ? (hx & 1) != 0 : (hx & 1) == 0); }
+bool route_legal(i32 hx, i32 hy, const std::vector<u8>& heads) {
+    if (((hx ^ hy) & 1) == 0) return false; // not a node
+    for (const u8 h : heads) {
+        if (!node_leaves(hx, h)) return false;
+        hx += kHeadingHx[h];
+        hy += kHeadingHy[h];
+    }
+    return true;
+}
+// Can a road be laid on this tile, as far as a tool can tell from the map (the plan says the rest)?
+bool tile_takes_road(const Map& m, i32 x, i32 y) {
+    if (!m.has_tile(x, y)) return false;
+    const Tile& t = m.tile(x, y);
+    if (t.road != 0) return t.station == 0 || true;
+    if (t.depot != 0 || t.station != 0) return false;
+    if ((t.flags & kTileBlocked) != 0 && (t.flags & kTilePylon) == 0) return false;
+    return true;
+}
+} // namespace
+
+bool road_dogleg(Node from, Node to, bool diagonal_first, RoadRoute& out) {
+    out = RoadRoute();
+    out.hx = from.hx;
+    out.hy = from.hy;
+    if (((from.hx ^ from.hy) & 1) == 0 || ((to.hx ^ to.hy) & 1) == 0) return false;
+    const i32 dx = to.hx - from.hx, dy = to.hy - from.hy;
+    if (dx == 0 && dy == 0) return true;
+    bool found = false;
+    i64 best = 0;
+    for (int axis = 0; axis < 8; axis += 2)
+        for (int s = -1; s <= 1; s += 2) {
+            const int diag = (axis + s + 8) & 7;
+            const i32 ax = kHeadingHx[axis], ay = kHeadingHy[axis], gx = kHeadingHx[diag], gy = kHeadingHy[diag];
+            const i32 det = ax * gy - ay * gx;
+            if (det == 0) continue;
+            const i32 na_num = dx * gy - dy * gx, nd_num = ax * dy - ay * dx;
+            if (na_num % det != 0 || nd_num % det != 0) continue;
+            const i32 na = na_num / det, nd = nd_num / det;
+            if (na < 0 || nd < 0) continue;
+            for (int order = 0; order < 2; ++order) {
+                std::vector<u8> heads;
+                const bool diag_first = order == 1;
+                for (int k = 0; k < (diag_first ? nd : na); ++k) heads.push_back(static_cast<u8>(diag_first ? diag : axis));
+                for (int k = 0; k < (diag_first ? na : nd); ++k) heads.push_back(static_cast<u8>(diag_first ? axis : diag));
+                if (!route_legal(from.hx, from.hy, heads)) continue;
+                const i64 score = static_cast<i64>(na) * 8000 + static_cast<i64>(nd) * 5657 + (diag_first != diagonal_first ? 1 : 0);
+                if (!found || score < best) {
+                    found = true;
+                    best = score;
+                    out.heads = heads;
+                }
+            }
+        }
+    return found;
+}
+
+void road_route_items(const RoadRoute& route, std::vector<RoadItem>& out) {
+    out.clear();
+    i32 hx = route.hx, hy = route.hy;
+    for (const u8 h : route.heads) {
+        const i32 nx = hx + kHeadingHx[h], ny = hy + kHeadingHy[h];
+        const i32 tx = (hx + nx) / 4, ty = (hy + ny) / 4;
+        u8 arms = 0;
+        for (int e = 0; e < 4; ++e)
+            if ((kEdgeHx[e] == hx - 2 * tx && kEdgeHy[e] == hy - 2 * ty) || (kEdgeHx[e] == nx - 2 * tx && kEdgeHy[e] == ny - 2 * ty)) arms = static_cast<u8>(arms | (1u << e));
+        bool merged = false;
+        for (RoadItem& it : out)
+            if (it.x == tx && it.y == ty) {
+                it.arms = static_cast<u8>(it.arms | arms);
+                merged = true;
+            }
+        if (!merged) out.push_back(RoadItem{tx, ty, arms, false});
+        hx = nx;
+        hy = ny;
+    }
+}
+
+std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m) {
+    std::vector<TrackCurve> curves;
+    if (radius_m < 0 || route.heads.size() < 2) return curves;
+    // The bends: piece index i where heads[i] is 45 degrees round from heads[i - 1].
+    std::vector<std::size_t> bends;
+    for (std::size_t i = 1; i < route.heads.size(); ++i) {
+        const u32 d = (route.heads[i] - route.heads[i - 1]) & 7u;
+        if (d == 1 || d == 7) bends.push_back(i);
+        else if (d != 0) bends.push_back(i | (static_cast<std::size_t>(1) << 62)); // a sharper corner: a limit for its neighbours, no curve
+    }
+    const auto at = [](std::size_t b) { return b & ~(static_cast<std::size_t>(1) << 62); };
+    // From the last bend back, so the indices before each one stay valid as staircases replace pieces.
+    for (std::size_t bi = bends.size(); bi-- > 0;) {
+        if ((bends[bi] >> 62) != 0) continue;
+        const std::size_t i = at(bends[bi]);
+        const u8 hin = route.heads[i - 1], hout = route.heads[i];
+        const std::size_t prev = bi > 0 ? at(bends[bi - 1]) : 0;
+        const std::size_t next = bi + 1 < bends.size() ? at(bends[bi + 1]) : route.heads.size();
+        // Steps this bend may use each side: all of a leg at the route's end, half of one shared with another bend.
+        const i64 before = bi > 0 ? static_cast<i64>(i - prev) / 2 : static_cast<i64>(i - prev);
+        const i64 after = bi + 1 < bends.size() ? static_cast<i64>(next - i) / 2 : static_cast<i64>(next - i);
+        const i64 step_in = (hin & 1) != 0 ? kDiagonalMm : kStraightMm, step_out = (hout & 1) != 0 ? kDiagonalMm : kStraightMm;
+        const i64 room = min_of(before * step_in, after * step_out); // the tangent may be this long
+        i64 r = radius_m > 0 ? static_cast<i64>(radius_m) * 1000 : room * 1000000 / kTan22Ppm;
+        r = min_of<i64>(r, kRoadCurveMaxRadiusMm) / 1000 * 1000;
+        if (r < road_curve_least_radius_mm(cls) || r * kTan22Ppm / 1000000 > room) continue;
+        TrackCurve c;
+        c.layer = static_cast<u8>(kRoadCurveLayer);
+        c.heading = hin;
+        c.turn = static_cast<i8>(((hout - hin) & 7u) == 1 ? 1 : -1);
+        i32 hx = route.hx, hy = route.hy;
+        for (std::size_t k = 0; k < i; ++k) {
+            hx += kHeadingHx[route.heads[k]];
+            hy += kHeadingHy[route.heads[k]];
+        }
+        c.hx = hx;
+        c.hy = hy;
+        c.radius_mm = static_cast<i32>(r);
+        std::vector<std::pair<i32, i32>> nodes;
+        if (!road_curve_nodes(c, nodes)) continue;
+        // Its ends must be nodes of the route: A on the line in, B on the line out, within the room.
+        const i64 ka = abs_of(static_cast<i64>(nodes.front().first - c.hx)) + abs_of(static_cast<i64>(nodes.front().second - c.hy));
+        const i64 kb = abs_of(static_cast<i64>(nodes.back().first - c.hx)) + abs_of(static_cast<i64>(nodes.back().second - c.hy));
+        const i64 sa = ka / (abs_of(kHeadingHx[hin]) + abs_of(kHeadingHy[hin])), sb = kb / (abs_of(kHeadingHx[hout]) + abs_of(kHeadingHy[hout]));
+        if (sa > before || sb > after || static_cast<i64>(i) < sa) continue;
+        std::vector<u8> stair;
+        for (std::size_t k = 0; k + 1 < nodes.size(); ++k) {
+            const i32 ddx = nodes[k + 1].first - nodes[k].first, ddy = nodes[k + 1].second - nodes[k].second;
+            for (u8 h = 0; h < 8; ++h)
+                if (kHeadingHx[h] == ddx && kHeadingHy[h] == ddy) stair.push_back(h);
+        }
+        const std::size_t a0 = i - static_cast<std::size_t>(sa), b0 = i + static_cast<std::size_t>(sb);
+        route.heads.erase(route.heads.begin() + static_cast<std::ptrdiff_t>(a0), route.heads.begin() + static_cast<std::ptrdiff_t>(b0));
+        route.heads.insert(route.heads.begin() + static_cast<std::ptrdiff_t>(a0), stair.begin(), stair.end());
+        curves.push_back(c);
+    }
+    std::reverse(curves.begin(), curves.end());
+    return curves;
+}
+
+namespace {
+// The best route the drag can make: exact when it can, else to the nearest node that can be reached.
+bool drag_route(Node from, Node to, bool diagonal_first, RoadRoute& out, Node& reached) {
+    if (road_dogleg(from, to, diagonal_first, out)) {
+        reached = to;
+        return true;
+    }
+    bool found = false;
+    i64 best = 0;
+    for (i32 r = 1; r <= 3 && !found; ++r)
+        for (i32 dy = -r; dy <= r; ++dy)
+            for (i32 dx = -r; dx <= r; ++dx) {
+                const Node n{to.hx + dx, to.hy + dy};
+                RoadRoute rr;
+                if (!road_dogleg(from, n, diagonal_first, rr)) continue;
+                const i64 d = static_cast<i64>(dx) * dx + static_cast<i64>(dy) * dy;
+                if (!found || d < best) {
+                    found = true;
+                    best = d;
+                    out = rr;
+                    reached = n;
+                }
+            }
+    return found;
+}
+// Ends the route short of tiles at its end that cannot take a road (at most the last three).
+bool trim_end(const Map& m, RoadRoute& route) {
+    bool trimmed = false;
+    for (int k = 0; k < 3 && !route.heads.empty(); ++k) {
+        i32 hx = route.hx, hy = route.hy;
+        for (std::size_t j = 0; j + 1 < route.heads.size(); ++j) {
+            hx += kHeadingHx[route.heads[j]];
+            hy += kHeadingHy[route.heads[j]];
+        }
+        const u8 h = route.heads.back();
+        const i32 tx = (2 * hx + kHeadingHx[h]) / 4, ty = (2 * hy + kHeadingHy[h]) / 4;
+        if (tile_takes_road(m, tx, ty)) break;
+        route.heads.pop_back();
+        trimmed = true;
+    }
+    return trimmed;
+}
+} // namespace
+
+Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt, Node* reached) {
+    RoadRoute route;
+    Node end = from;
+    std::vector<RoadItem> items;
+    std::vector<TrackCurve> curves;
+    if (drag_route(from, to, opt.bend_late, route, end)) {
+        if (trim_end(map, route)) {
+            end = Node{route.hx, route.hy};
+            for (const u8 h : route.heads) {
+                end.hx += kHeadingHx[h];
+                end.hy += kHeadingHy[h];
+            }
+        }
+        curves = fit_road_curves(route, opt.cls, opt.curve_radius_m);
+        road_route_items(route, items);
+        if (opt.bridges) mark_bridges(map, items);
+    }
+    if (reached != nullptr) *reached = end;
+    Command c = cmd::build_road(items, opt.cls, opt.surface, curves);
+    return c;
+}
+
+Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& pts, const RoadDragOptions& opt, Node* reached) {
+    RoadRoute route;
+    Node at{0, 0};
+    std::vector<RoadItem> items;
+    std::vector<TrackCurve> curves;
+    if (pts.size() >= 2) {
+        at = nearest_node(pts[0].first, pts[0].second);
+        route.hx = at.hx;
+        route.hy = at.hy;
+        for (std::size_t i = 1; i < pts.size(); ++i) {
+            const Node want = nearest_node(pts[i].first, pts[i].second);
+            RoadRoute leg;
+            Node got = at;
+            // The leg's first run continues the heading the route arrives with, where it can.
+            const bool diag_first = !route.heads.empty() && (route.heads.back() & 1) != 0;
+            if (!drag_route(at, want, diag_first, leg, got)) continue;
+            route.heads.insert(route.heads.end(), leg.heads.begin(), leg.heads.end());
+            at = got;
+        }
+        curves = fit_road_curves(route, opt.cls, opt.curve_radius_m);
+        road_route_items(route, items);
+        if (opt.bridges) mark_bridges(map, items);
+    }
+    if (reached != nullptr) *reached = at;
+    return cmd::build_road(items, opt.cls, opt.surface, curves);
 }
 
 namespace {
@@ -725,9 +989,24 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         tc.after.forest_density = 0;
         ch.push_back(tc);
     }
+    // Big curves laid with it (docs/core/api.md 24.2): each at least the class's least radius.
+    std::vector<TrackCurve> curves;
+    road_curves_of(c, curves);
+    for (const TrackCurve& cv : curves) {
+        std::vector<std::pair<i32, i32>> nodes;
+        if (cv.radius_mm < road_curve_least_radius_mm(cls) || !road_curve_nodes(cv, nodes)) problem(plan, Err::CurveTooTight, cv.hx / 2, cv.hy / 2, -1, road_curve_least_radius_mm(cls) / 1000);
+    }
+    plan.curves = curves;
     plan.cost = plan.cost_track + plan.cost_bridge;
     finish(w, c, plan);
-    if (exec && plan.ok() && !ch.empty()) apply_changes(w, ch, c, plan.cost, true, kNoId, kNoId);
+    if (exec && plan.ok() && !ch.empty()) {
+        for (const TrackCurve& cv : curves) { // (they apply as the tiles change: apply_changes rebuilds them)
+            std::vector<TrackCurve>& v = w.map.road_curves;
+            v.erase(std::remove_if(v.begin(), v.end(), [&](const TrackCurve& o) { return o.hx == cv.hx && o.hy == cv.hy; }), v.end());
+            v.push_back(cv);
+        }
+        apply_changes(w, ch, c, plan.cost, true, kNoId, kNoId);
+    }
 }
 
 bool vehicle_on_tile(const World& w, u32 ti) {
@@ -1254,7 +1533,32 @@ void road_vehicle_refresh(const World& w, RoadVehicle& v) {
 
 i64 road_vehicle_value(const World& w, const RoadVehicle& v) { return road_impl::value_of(w, v); }
 
-bool road_handles(CmdType t) { return static_cast<int>(t) >= static_cast<int>(CmdType::BuildRoad) && static_cast<int>(t) <= static_cast<int>(CmdType::RoadVehicleToDepot); }
+bool road_handles(CmdType t) { return static_cast<int>(t) >= static_cast<int>(CmdType::BuildRoad) && static_cast<int>(t) <= static_cast<int>(CmdType::SetRoadCurve); }
+
+namespace road_impl {
+// A big road curve record (map making). It applies once its staircase is road (Map::rebuild_road_curves).
+void plan_set_curve(World& w, const Command& c, bool exec, Plan& plan) {
+    TrackCurve cv;
+    cv.layer = static_cast<u8>(kRoadCurveLayer);
+    cv.hx = c.a[0];
+    cv.hy = c.a[1];
+    if (c.a[2] < 0 || c.a[2] > 7 || (c.a[3] != 1 && c.a[3] != -1) || c.a[4] < 0 || c.a[4] > kRoadCurveMaxRadiusMm || (c.a[4] > 0 && c.a[4] < road_curve_least_radius_mm(kRoadLane)) ||
+        !w.map.has_tile(cv.hx / 2, cv.hy / 2)) {
+        problem(plan, Err::BadArgument, cv.hx / 2, cv.hy / 2);
+        return;
+    }
+    cv.heading = static_cast<u8>(c.a[2]);
+    cv.turn = static_cast<i8>(c.a[3]);
+    cv.radius_mm = c.a[4];
+    if (!exec) return;
+    std::vector<TrackCurve>& v = w.map.road_curves;
+    v.erase(std::remove_if(v.begin(), v.end(), [&](const TrackCurve& o) { return o.hx == cv.hx && o.hy == cv.hy; }), v.end());
+    if (cv.radius_mm > 0) v.push_back(cv);
+    w.map.rebuild_road_curves();
+    ++w.land_revision;
+    road_vehicles_on_road_change(w);
+}
+} // namespace road_impl
 
 void road_command(World& w, const Command& c, bool exec, Plan& plan) {
     using namespace road_impl;
@@ -1268,6 +1572,7 @@ void road_command(World& w, const Command& c, bool exec, Plan& plan) {
     case CmdType::SellRoadVehicle:
     case CmdType::RoadVehicleSetLine:
     case CmdType::RoadVehicleToDepot: plan_vehicle(w, c, exec, plan); break;
+    case CmdType::SetRoadCurve: plan_set_curve(w, c, exec, plan); break;
     default: problem(plan, Err::UnknownCommand, -1, -1); break;
     }
 }

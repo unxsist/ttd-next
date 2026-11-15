@@ -106,6 +106,26 @@ streams 88-176 ms frames while following a train fast; the simulation's own thre
 `build-core`). Hedges drawn from the bits along the field edges: the working notes
 (December: bare wood). **Loading** the save: 37 s, the terrain's kind map alone 14.7 s.
 
+### The other scenes (15 November): 2030, and following a plane
+
+Same combination at `13c7ac6e` (adds: steam's far plumes, the kind map off the game thread, ground cover on a budget, the
+water's weir grid), quiet the build PC:
+
+| Scene | fps | frame mean / p99 (ms) | game thread mean / p99 | render thread mean | GPU |
+|---|---|---|---|---|---|
+| 2030, opening view | 49.3 | 20.3 / 41.8 | 19.1 / 40.5 | 18.2 | 13.0 |
+| 2030, biggest town | 44.4 | 22.5 / 46.0 | 19.0 / 42.7 | 21.1 | 12.4 |
+| 2030, whole region | 56.7 | 17.6 / 38.5 | 14.7 / 37.9 | 16.2 | 15.4 |
+| 2030, fastest speed | 33.9 | 29.5 / 82.0 | 27.8 / 64.8 | 21.6 | 13.2 |
+| 2030, following a train | 38.3 | 26.1 / 82.7 | 23.7 / 82.5 | 18.6 | 13.4 |
+| 1965, following a plane | 33.6 (v0.4: 16) | 29.8 / 95.3 | 27.1 / 96.0 | 16.1 | 14.3 |
+| 1965, following a plane, second 20 s | 47.0 | 21.3 / 85.0 | 17.9 / 82.2 | 16.0 | 14.9 |
+
+Following anything fast, the ground cover grew a chunk on the game thread (40-90 ms each): now on workers (`a111bec6`).
+The load got **worse** with the kind map off the game thread (56 s: the workers and the game thread fought over the same
+cores, the kind map 44 s instead of 15). The real cause of the load's slowness, and of the terrain chunks' 40 ms and the
+cover's 40-90 ms: every land height and ground lookup walked all the map's made-ground pads (`0f97e43e`).
+
 ## 3. Fixed
 
 | When | What | Before | After |

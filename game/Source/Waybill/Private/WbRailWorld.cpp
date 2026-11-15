@@ -649,6 +649,10 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		else { bTraffic = false; }
 	}
 	// <<< rail
+	// >>> modes (engine C, night 3): ships, aircraft (WbModes.h); -modesdemo adds made-up ones to judge the look
+	bModes = Bridge != nullptr && FWbTune::Get().F(TEXT("modes.on"), 1.0f) > 0.5f;
+	if (bModes) { Modes.Init(this, FParse::Param(Cmd, TEXT("modesdemo")), &Steam); }
+	// <<< modes
 
 	// Where the clock starts: a shot knows which moment it wants (on the test layout, on Hollowbrook); -railwarp overrides.
 	const bool bOwnLayout = Mode == TEXT("test");
@@ -882,6 +886,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
 	Trains.Update(*Snap, Alpha, Dt);
+	if (bModes) { Modes.ReadSnapshot(*Snap, Alpha, bTraffic ? &Traffic : nullptr); }   // modes (engine C): before the traffic draws the fleet
 	// rail (chunks): the simulation's building sites (docs/core/api.md 17.5), drawn by the renewal.
 	if (Snap->map->content)
 	{
@@ -1014,6 +1019,11 @@ void AWbRailWorld::Tick(float DeltaTime)
 	// While a capture waits for its first frame the train stands still, but its steam keeps drifting:
 	// the recording must not open on an engine with no breath.
 	Steam.Update(Trains, bHoldForCapture ? double(DeltaTime) : Dt, CamPos, Rm.GetScaledAxis(EAxis::Y), Rm.GetScaledAxis(EAxis::Z), Sky ? Sky->GetSunDirection() : FVector(0.5, 0.5, 0.7).GetSafeNormal(), Sky ? Sky->GetState().SunLux : 10.0f);
+	if (bModes)   // >>> modes (engine C, night 3)
+	{
+		const AWbTerrain* Land = AWbTerrain::Get(this);
+		Modes.Update(Land ? &Land->GetLand().GetMap() : nullptr, Land, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Wb::ToMap(CamPos) - WbRail::Origin());
+	}   // <<< modes
 
 	if (Cam && !ShotName.IsEmpty())
 	{

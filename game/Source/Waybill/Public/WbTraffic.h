@@ -41,6 +41,30 @@ public:
 	void Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trains, double GameSeconds, const AWbTerrain* Terrain);
 
 	const FWbRoadNet& GetNet() const { return Net; }
+
+	// >>> modes (engine C, night 3): the player's road vehicles (docs/core/api.md 20.3), drawn as the traffic is, in the
+	// company's colour. The core's pose places them; the raw placement (road_place) puts the middle on exactly the lane the
+	// ambient cars use here (the kit's lane, narrowed streets and all), and the whole vehicle is moved by that difference.
+	struct FFleetPlace { int32 X = 0, Y = 0, Entry = 0, Exit = 0; double Along = 0.0; bool bValid = false; };   // Along 0..1
+	struct FFleetCar
+	{
+		uint32 Id = 0;
+		FName Asset;                                  // the body's art id (VehicleType::asset)
+		FVector Pos = FVector::ZeroVector;            // the core's pose: mid-length on the ground at the lane centre, map metres
+		FVector Forward = FVector(0, 1, 0), Up = FVector(0, 0, 1);
+		bool bTrailer = false;
+		FVector TrailerPos = FVector::ZeroVector, TrailerForward = FVector(0, 1, 0);   // the trailer's own origin and heading
+		FFleetPlace Middle;                           // where its middle is, on the tile grid
+		double Rolled = 0.0;
+		float Steer = 0.0f;
+		FLinearColor Livery = FLinearColor(0.5f, 0.05f, 0.04f);
+		int32 Company = 0;
+		bool bVisible = true;
+	};
+	/** Every frame, before Update: the player's vehicles placed for the frame. */
+	void SetFleet(TArray<FFleetCar>&& InFleet) { Fleet = MoveTemp(InFleet); }
+	int32 NumFleet() const { return Fleet.Num(); }
+	// <<< modes
 	const FStats& GetStats() const { return Stats; }
 
 private:
@@ -138,5 +162,7 @@ private:
 	// The art: a component per mesh and paint (a body's paint slot tinted), wheels per mesh.
 	TMap<FString, FDrawn> ArtDrawn;
 	FDrawn& ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour, bool bStatic = false);
+	TArray<FFleetCar> Fleet;                  // modes (engine C)
+	void DrawFleet(const AWbTerrain* Terrain);   // modes (engine C)
 	FStats Stats;
 };

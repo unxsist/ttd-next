@@ -27,6 +27,20 @@
 #include "wb/present/pose.h"
 #include "wb/present/terrain.h"
 #include "wb/present/track_geom.h"
+// >>> modes (engine C, night 3): the new modes' presentation, when the core has it
+#if __has_include("wb/present/ship.h")
+#include "wb/present/ship.h"
+#define WB_HAVE_SHIP_POSE 1
+#endif
+#if __has_include("wb/present/road_pose.h")
+#include "wb/present/road_pose.h"
+#define WB_HAVE_ROAD_POSE 1
+#endif
+#if __has_include("wb/present/air.h")
+#include "wb/present/air.h"
+#define WB_HAVE_AIR_POSE 1
+#endif
+// <<< modes
 
 // Unreal's build tool defines WAYBILLCORE_API as DLLEXPORT or DLLIMPORT, but those two are engine
 // macros and WbRailSim.cpp includes no engine header (the same shim as WbStandInMap.h).
@@ -101,6 +115,14 @@ public:
 	wb::tool::Node NearestNode(int XMm, int YMm) const;
 	wb::Command DragTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
 	wb::Command DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const;
+	/** Engine A (night 3): the core's road drag from tile to tile, one corner at most (wb::tool::drag_road, docs/core/api.md 20.2). */
+	wb::Command DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls) const;
+	/** Engine A (night 3): the same route taken up (the company's own arms; wb::tool::drag_road_remove). */
+	wb::Command DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const;
+	/** Engine A (night 3): the core's canal drag, a straight run or an L (wb::tool::drag_canal, docs/core/api.md 22.2). */
+	wb::Command DragCanal(const wb::Map& Map, int X0, int Y0, int X1, int Y1, bool bBendLate) const;
+	/** Engine A (night 3): the best lock through or next to a tile, or an empty command (wb::tool::suggest_lock, 22.3). */
+	wb::Command SuggestLock(const wb::Map& Map, int X, int Y) const;
 	/** rail (the decades): the track along a drag's route converted to a kind (wb::tool::rail_along, api.md 17.3). */
 	wb::Command RailAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, wb::u8 Kind) const;
 	// rail (chunks, the decades): the core's functions the game module calls (the core is compiled into this module and
@@ -110,6 +132,20 @@ public:
 	static wb::i32 MotorSharePermille(wb::i32 Year);
 	/** rail (the decades): a big curve's arc for the ghost (docs/core/api.md 8.1, present::curve_line). */
 	static bool CurveLine(const wb::Map& Map, const wb::TrackCurve& Curve, double StepM, std::vector<wb::present::Vec2>& Out);
+	// >>> modes (engine C, night 3): the new modes' poses, through this module (docs/core/api.md 20.3, 22.5)
+#ifdef WB_HAVE_SHIP_POSE
+	static void PoseShip(const wb::Map& Map, const wb::Content& Content, const wb::present::ShipView& View, double Alpha, wb::present::ShipPose& Out);
+	static void PoseLock(const wb::present::LockView& View, double Alpha, wb::present::LockPose& Out);
+#endif
+#ifdef WB_HAVE_AIR_POSE
+	static void PoseAircraft(const wb::present::AircraftView& View, double Alpha, wb::present::AircraftPose& Out);
+	static void AirportDraw(const wb::Content& Content, const wb::present::AirportView& View, wb::present::AirportDraw& Out);
+#endif
+#ifdef WB_HAVE_ROAD_POSE
+	static void PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out);
+	static void RoadPlace(const wb::Map& Map, const wb::present::RoadVehicleView& View, double Alpha, double BehindM, wb::present::RoadPlace& Out);
+#endif
+	// <<< modes
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
 	wb::Command Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const;
 	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;

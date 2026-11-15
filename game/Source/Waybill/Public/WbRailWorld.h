@@ -166,7 +166,7 @@ private:
 	int32 EraLookYear = -1;   // colour: the year last published to the materials (wx.year: repainted surfaces follow it)
 	double MemReportClock = 0.0;     // rail (the decades): seconds of play, for debug.memreport_at
 	bool bMemReported = false;
-	TSet<FName> EraLookOwnTunes;   // the look tunes the tune file sets itself: those are never touched
+	TArray<float> EraLookBase;   // colour: the tuned look (Brick and Steam) the eras are told relative to
 	int32 RoadKitBand = -1;   // the stretch of years the kit was laid for (the surfaces and lamps change at its ends)
 	std::shared_ptr<const wb::MapSnapshot> RoadsSeen;   // rail (chunks): the map whose roads the traffic and the kit show
 	bool TrackKitSwift = false;   // rail (the decades): the track was last laid with the 2045 guideway kit

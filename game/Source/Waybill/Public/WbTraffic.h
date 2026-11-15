@@ -60,6 +60,7 @@ public:
 		FLinearColor Livery = FLinearColor(0.5f, 0.05f, 0.04f);
 		int32 Company = 0;
 		bool bVisible = true;
+		FName Load, LoadLong;                         // what it carries (art 13's short and full loads), none when empty
 	};
 	/** Every frame, before Update: the player's vehicles placed for the frame. */
 	void SetFleet(TArray<FFleetCar>&& InFleet) { Fleet = MoveTemp(InFleet); }

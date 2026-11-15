@@ -897,6 +897,21 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 		};
 		Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Car.Livery), Body.ToUE());
 		PutWheels(Body, Kind.Wheels);
+		// Its load on the bed (the art's bed anchor: the floor's middle), when it carries something.
+		const auto PutLoad = [&](const FWbRailFrame& Frame, FName Asset, FName Mesh, int32 Count)
+		{
+			const FWbAssetInfo* A = FWbAssets::Get().Find(Asset);
+			const FVector* Bed = A ? A->Anchors.Find(FName(TEXT("bed"))) : nullptr;
+			if (!Bed || Mesh.IsNone() || !WbRail::FindMesh(Mesh)) { return; }
+			double BedLen = 6.0;
+			if (A->Sidecar.IsValid()) { A->Sidecar->TryGetNumberField(TEXT("bed_length"), BedLen); }
+			for (int32 k = 0; k < Count; ++k)
+			{
+				const double Y = Count > 1 ? (k - (Count - 1) * 0.5) * (BedLen / Count) : 0.0;
+				Put(ArtBatch(Mesh, NAME_None, 0, FLinearColor::White), Frame.Child(*Bed + FVector(0.0, Y, 0.0)).ToUE());
+			}
+		};
+		if (!Car.Load.IsNone() && Kind.Trailer.IsNone()) { PutLoad(Body, Kind.Asset, Car.Load, 1); }
 		if (Car.bTrailer && !Kind.Trailer.IsNone())
 		{
 			const FVector TP = Car.TrailerPos + Shift;
@@ -909,6 +924,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Paint, Car.Livery), Trailer.ToUE());
 			PutWheels(Trailer, Kind.TrailerWheels);
+			if (!Car.LoadLong.IsNone()) { PutLoad(Trailer, Kind.Trailer, Car.LoadLong, 2); }
 		}
 	}
 }

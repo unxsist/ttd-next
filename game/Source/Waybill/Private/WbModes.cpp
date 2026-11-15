@@ -1245,6 +1245,13 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			wb::present::RoadPlace At;
 			FWbRailSim::RoadPlace(M, V, Alpha, double(V.length_mm) * 0.0005, At);
 			F.Middle.X = At.x; F.Middle.Y = At.y; F.Middle.Entry = int32(At.entry); F.Middle.Exit = int32(At.exit); F.Middle.Along = At.along; F.Middle.bValid = At.valid;
+			// what it carries, on its bed
+			if (V.load > 0 && V.type < C.vehicles.size() && C.vehicles[V.type].cargo >= 0 && size_t(C.vehicles[V.type].cargo) < C.cargo.size())
+			{
+				F.Load = ShortLoadFor(C.cargo[size_t(C.vehicles[V.type].cargo)].id);
+				const FString Short = F.Load.ToString();
+				F.LoadLong = Short.EndsWith(TEXT("_short_a")) ? FName(*Short.Replace(TEXT("_short_a"), TEXT("_a"))) : NAME_None;
+			}
 			Fleet.Add(F);
 		}
 		Traffic->SetFleet(MoveTemp(Fleet));

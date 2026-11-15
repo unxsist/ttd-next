@@ -184,6 +184,23 @@ railway 3.4 (scenery 1.75: next). Memory peaks: working set 8.8 GB, commit 17.8 
 Memory peaks: working set 6.6 GB, commit 15.1 GB, video 8.4 GB. Zooming, fast panning and the fastest speed are the
 gate's worst; v0.5c gets the pads fix (section above) and the work below.
 
+### Zooming and panning fast (15 November)
+
+Executable `692f7f3d` (the pads fix, ground cover, woods and hedges grown on workers with a planting budget, releases
+capped per frame, the terrain's catch-up budget 5 ms), busy 1965, the game's rows per 3 s leg:
+
+| | v0.5b fps | now fps | now game thread mean (ms) |
+|---|---|---|---|
+| Zooming out 120 m to 18 km | 10.6-59.6 | **50-55** | 14.5-15.9 |
+| Zooming in 18 km to 120 m | 6.8-15.0 | **42-48** | 16.8-20.4 |
+| Panning fast at 900 m (2.4 km/s) | 10.7-54 | **46-57** | 17.0-20.7 |
+
+While zooming the game thread is the terrain's chunk meshes (4.6 ms), steam (2.8), ground cover (1.2) and the rest of the
+rail world; the render thread has 150-280 ms frames every few seconds (the ground's fields uploaded whole).
+Since: the fields' rebuilds in place upload only what changed (`fefb7c9f`), the terrain makes chunks at 1.5 ms a frame
+while the camera zooms (`db93966c`), and the signals' arms no longer explode at the fastest speed (`dcd67825`: the 0.7-11 s
+frames there).
+
 ## 3. Fixed
 
 | When | What | Before | After |

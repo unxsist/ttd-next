@@ -97,6 +97,48 @@ std::string train_name(const Snapshot& s, u32 train_id) {
     return line_name + " train " + num(mine);
 }
 
+std::string why_industry(const Snapshot& s, u32 industry_id) {
+    using namespace why_impl;
+    const IndustryStatus* st = nullptr;
+    for (const IndustryStatus& v : s.industries)
+        if (v.id == industry_id) st = &v;
+    const IndustryView* iv = nullptr;
+    if (s.map != nullptr)
+        for (const IndustryView& v : s.map->industries)
+            if (v.id == industry_id) iv = &v;
+    if (st == nullptr || iv == nullptr || s.map->content == nullptr) return "This industry has gone.";
+    const Content& c = *s.map->content;
+    const IndustryType& it = c.industries[iv->type];
+    const std::string name = iv->name;
+    const bool has_cargo = st->why_cargo >= 0 && static_cast<std::size_t>(st->why_cargo) < c.cargo.size();
+    std::string cargo = has_cargo ? c.cargo[static_cast<std::size_t>(st->why_cargo)].name : std::string("output");
+    for (char& ch : cargo) ch = static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch - 'A' + 'a' : ch);
+    const std::string unit = has_cargo ? c.cargo[static_cast<std::size_t>(st->why_cargo)].unit : std::string();
+    const std::string per = unit == "tonne" ? " t" : (unit == "kilolitre" ? " kl" : (unit.empty() ? "" : " " + unit + "s"));
+    const IndustryStatus::PerCargo* pc = has_cargo && static_cast<std::size_t>(st->why_cargo) < st->cargo.size() ? &st->cargo[static_cast<std::size_t>(st->why_cargo)] : nullptr;
+    const i32 share = pc != nullptr && pc->share3 >= 0 ? pc->share3 / 10 : 0;
+    const i32 made = pc != nullptr ? pc->made_month : 0;
+    switch (static_cast<IndustryWhy>(st->why)) {
+    case kWhyIndUnserved: return "Nobody carries " + name + "'s " + cargo + ". It makes " + num(made) + per + " a month.";
+    case kWhyIndRising: return name + " is expanding: " + num(share) + " % of its " + cargo + " was carried over the last three months.";
+    case kWhyIndFallingDropped:
+        return name + " is cutting back: only " + num(share) + " % of its " + cargo + " has been carried lately. Above 60 % it grows again.";
+    case kWhyIndFallingUnserved: return name + " is running down for want of customers: only " + num(share) + " % of its " + cargo + " is carried.";
+    case kWhyIndClosing: {
+        const i32 left = static_cast<i32>(st->closes_month) - static_cast<i32>(s.economy_month);
+        return name + " will close in " + num(max_of(0, left)) + (left == 1 ? " month" : " months") + " unless its " + cargo +
+               " is carried again for three months running.";
+    }
+    case kWhyIndIdleWorks: return name + " stands idle: nobody brings it " + cargo + ".";
+    case kWhyIndWaitingForInput: return name + " has some of what it needs, but no " + cargo + ": bring " + cargo + " as well and it starts work.";
+    case kWhyIndAtCapacity: return name + " is working flat out; " + cargo + " is piling up in its yard. Another " + it.name + " would take more.";
+    case kWhyIndConsumer: return name + " takes all the " + cargo + " it is brought.";
+    default: break;
+    }
+    if (it.kind == IndustryKind::Primary) return num(share) + " % of " + name + "'s " + cargo + " is carried. Above 60 % it will grow.";
+    return name + " is working.";
+}
+
 std::string why_train(const Snapshot& s, const present::TrainView& t) {
     using namespace why_impl;
     const std::string other = t.blocked_by != kNoId ? train_name(s, t.blocked_by) : std::string("another train");

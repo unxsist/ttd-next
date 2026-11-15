@@ -11,6 +11,7 @@
 #include "content.cpp"
 #include "demand.cpp"
 #include "economy.cpp"
+#include "industries.cpp"
 #include "map.cpp"
 #include "mapfile.cpp"
 #include "present_pose.cpp"

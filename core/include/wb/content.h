@@ -149,6 +149,13 @@ struct TierRules {
     i32 recall_fee_permille = 0; // lifting a stranded train back into a depot costs this share of its value (spec 10)
     bool auto_resolve = false;   // trains stuck waiting for each other are freed by the game itself (spec 04 4.9)
     u8 breakdowns = 2;           // 0 off, 1 mild (an old train limps at half speed for a while), 2 on (it stops, then limps)
+    // Industries through service (docs/mechanics/09-industries.md 4.9, 7.4, 7.5): per mille of base a
+    // month lost when unserved or dropped; economy years failing before a closing notice (0 never);
+    // the last industry of a type is kept below Hard.
+    i32 ind_decline_unserved = 10;
+    i32 ind_decline_dropped = 30;
+    i32 ind_warn_years = 5;
+    bool ind_keep_last = true;
 };
 
 // ---- Vehicles ----------------------------------------------------------------

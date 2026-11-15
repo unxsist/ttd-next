@@ -6,6 +6,7 @@
 
 #include "air_internal.h"
 #include "sim_internal.h"
+#include "water_internal.h"
 #include "wb/balance.h"
 #include "wb/road.h"
 
@@ -325,6 +326,26 @@ void charge(Company& co, i64 amount, i64 Books::*column) {
 // The first tick of an economy month: last month's running costs and upkeep, then the books roll over.
 } // namespace economy_impl
 
+// A year's upkeep of what a company owns on one tile: track, structures, stations, depots, its own
+// roads and bridges, canals and locks, a guideway.
+i64 tile_upkeep(const Tile& t) {
+    using namespace economy_impl;
+    i64 year = 0;
+    const int pieces = piece_count_of(t.track);
+    year += pieces * kUpkeepPiece + (pieces > 1 ? (pieces - 1) * kUpkeepTurnout : 0);
+    if (t.bridge != kAxisNone) year += kUpkeepDeck;
+    if (t.tunnel != kAxisNone) year += kUpkeepBore;
+    if (t.station != 0) year += kUpkeepPlatformTile;
+    if (t.depot != 0) year += kUpkeepDepot;
+    if (t.road != 0 && t.track == 0) year += piece_count_of(road_edges(t.road)) * road_balance::kUpkeepArm; // the company's own road
+    if ((t.flags & kTileRoadDeck) != 0) year += kUpkeepDeck;                                            // ... and its bridges
+    if (water_work(t) == kWorkCanal) year += kUpkeepCanalTile; // canals and locks (docs/mechanics/15-water.md)
+    else if (water_work(t) == kWorkLock) year += kUpkeepLock / 3;
+    year = year * kUpkeepRailPermille[rail_of(t, kLayerSurface)] / 1000; // wires and fast track cost more to keep
+    year += piece_count_of(t.guide) * kUpkeepGuidePiece; // an elevated guideway: its beams and pylons
+    return year;
+}
+
 // The year's upkeep of every company's track and buildings, summed by tile chunk: a chunk not
 // written since the last call gives the sums it gave then (docs/core/api.md 21.5).
 void upkeep_by_chunk(World& w, i64* upkeep) {
@@ -348,16 +369,7 @@ void upkeep_by_chunk(World& w, i64* upkeep) {
                     for (i32 x = cx * kMapChunk; x < x1; ++x) {
                         const Tile& t = m.tile(x, y);
                         if (t.owner >= kMaxCompanies) continue;
-                        i64 year = 0;
-                        const int pieces = piece_count_of(t.track);
-                        year += pieces * kUpkeepPiece + (pieces > 1 ? (pieces - 1) * kUpkeepTurnout : 0);
-                        if (t.bridge != kAxisNone) year += kUpkeepDeck;
-                        if (t.tunnel != kAxisNone) year += kUpkeepBore;
-                        if (t.station != 0) year += kUpkeepPlatformTile;
-                        if (t.depot != 0) year += kUpkeepDepot;
-                        if (t.road != 0 && t.track == 0) year += piece_count_of(road_edges(t.road)) * road_balance::kUpkeepArm; // the company's own road
-                        year = year * kUpkeepRailPermille[rail_of(t, kLayerSurface)] / 1000; // wires and fast track cost more to keep
-                        year += piece_count_of(t.guide) * kUpkeepGuidePiece; // an elevated guideway: its beams and pylons
+                        const i64 year = tile_upkeep(t);
                         sums[t.owner] += year;
                     }
                 }
@@ -398,6 +410,7 @@ void close_month(World& w) {
     }
     air_close_month(w); // aircraft running costs, airport upkeep (docs/mechanics/18)
     road_vehicles_close_month(w);
+    ships_close_month(w);
     i64 upkeep[kMaxCompanies] = {};
     upkeep_by_chunk(w, upkeep);
     for (int k = 0; k < kMaxCompanies; ++k) {

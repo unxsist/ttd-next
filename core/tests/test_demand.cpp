@@ -1,12 +1,14 @@
 // Destinations and transfers (docs/mechanics/15, docs/core/api.md 19): three towns in a row, a
 // line from the west town to the middle one and another from the middle one to the east town,
 // meeting at one station of two parts. People from the west for the east change in the middle.
+#include <algorithm>
 #include <cstdlib>
 
 #include "test_util.h"
 #include "wb/api.h"
 #include "wb/balance.h"
 #include "wb/present/why.h"
+#include "wb/road.h"
 #include "wb/tool.h"
 
 using namespace wb;
@@ -59,19 +61,48 @@ u32 make_line(World& w, const ContentPtr& content, const char* name, u32 a, u32 
     return line;
 }
 
+// The game content with a test bus (core 1's tests do the same until content has buses).
+ContentPtr bus_content() {
+    static ContentPtr content;
+    if (content != nullptr) return content;
+    auto c = std::make_shared<Content>(*wbt::game_content());
+    VehicleType bus;
+    bus.id = "test_bus";
+    bus.name = "Test bus";
+    bus.asset = "bus_1932_dd_a";
+    bus.mode = kModeRoad;
+    bus.role = VehicleRole::Coach;
+    bus.length_mm = 8565;
+    bus.mass_kg = 7000;
+    bus.power_w = 60000;
+    bus.tractive_n = 25000;
+    bus.max_speed_mm_s = 13889;
+    bus.brake_mm_s2 = 1500;
+    bus.guide_front_mm = 1200;
+    bus.guide_rear_mm = 6200;
+    bus.price = 3500;
+    bus.running_cost = 900;
+    bus.cargo = static_cast<i16>(c->passengers);
+    bus.capacity = 48;
+    c->vehicles.push_back(bus);
+    content = c;
+    return content;
+}
+
 struct Row {
     World w;
     u32 west = kNoId, mid = kNoId, east = kNoId; // stations
     u32 line_a = kNoId, line_b = kNoId;
     u32 town_west = kNoId, town_mid = kNoId, town_east = kNoId;
+    u32 town_up = kNoId, up_stop = kNoId, bus_line = kNoId; // the feeder (make_row's `feeder`)
 };
 
 // 176 x 48 tiles of plain; Westbank at x 20, Midford at x 88, Eastholm at x 156.
 // Line A: Westbank (18..25) to Midford's west part (72..79), a terminus at each end.
 // Line B: Midford's east part (98..105, the same station) to Eastholm (150..157).
-void make_row(Row& r, const ContentPtr& content, bool destinations, bool line_b = true) {
+void make_row(Row& r, const ContentPtr& content, bool destinations, bool line_b = true, bool feeder = false) {
     World& w = r.w;
-    w.init(content, 176, 48, kLand, 11);
+    w.init(content, 176, feeder ? 80 : 48, kLand, 11);
     w.tier = static_cast<u8>(content->find_tier("medium"));
     w.companies[0].active = true;
     w.companies[0].name = "Test Railway";
@@ -96,6 +127,22 @@ void make_row(Row& r, const ContentPtr& content, bool destinations, bool line_b 
     lay(w, content, tool::Node{241, 2 * kRow + 2}, tool::Node{242, 2 * kRow + 1});
     r.line_a = make_line(w, content, "Westbank - Midford", r.west, r.mid, depot_a);
     if (line_b) r.line_b = make_line(w, content, "Midford - Eastholm", r.mid, r.east, depot_b);
+    if (!feeder) return;
+    // Upton, a village 38 tiles south of Westbank, out of the railway's reach; a road from it to a bus
+    // stop beside Westbank's platforms (a part of the same station), and a bus.
+    add_town(w, "Upton", 20, 62);
+    r.town_up = w.towns.id_at(3);
+    WB_MUST(w, tool::drag_road(w.map, 28, 26, 28, 64));
+    WB_EXPECT_EQ(WB_MUST(w, cmd::build_road_stop(28, 27, kPartBusStop, 0, static_cast<i32>(r.west))).id, r.west);
+    r.up_stop = WB_MUST(w, cmd::build_road_stop(28, 61, kPartBusStop, 0, -2)).id;
+    const u32 bus_depot = WB_MUST(w, cmd::build_road_depot(29, 44, kEdgeW)).id;
+    r.bus_line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::set_name(2, r.bus_line, "Upton bus"));
+    WB_MUST(w, cmd::line_add_stop(r.bus_line, r.up_stop, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(r.bus_line, r.west, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(r.bus_line, {content->find_vehicle("test_bus")}));
+    WB_MUST(w, cmd::buy_road_vehicle(r.bus_line, bus_depot));
+    WB_MUST(w, cmd::buy_road_vehicle(r.bus_line, bus_depot));
 }
 
 struct Sums {
@@ -216,6 +263,11 @@ WB_TEST(destinations_a_feeder_adds_traffic_and_a_lost_line_strands_them) {
         }
     }
     WB_EXPECT(said);
+    // Past their patience they give up and go home: the platform empties.
+    for (u32 i = 0; i < static_cast<u32>(content->cargo[static_cast<std::size_t>(pax)].patience_ticks) + 2 * balance::kRatingPeriod; ++i) w.step();
+    u32 still = 0;
+    for (const CargoPacket& p : w.stations.get(both.mid)->cargo[pax].packets) still += p.to == place_town(both.town_east) && p.next == kNoId ? p.amount : 0;
+    WB_EXPECT(still < stuck / 4);
 }
 
 WB_TEST(destinations_save_load_and_continue_is_identical) {
@@ -292,4 +344,152 @@ WB_TEST(destinations_snapshot_shows_flows_destinations_and_groups) {
         }
     }
     WB_EXPECT(grouped);
+}
+
+WB_TEST(destinations_a_bus_feeds_the_train_and_each_leg_is_paid) {
+    const ContentPtr content = bus_content();
+    Row r;
+    make_row(r, content, true, true, true);
+    World& w = r.w;
+    const int pax = content->passengers;
+    u32 bus_changes = 0, rail_changes = 0, firsts = 0;
+    i64 bus_legs = 0;
+    std::vector<Event> news;
+    for (u32 i = 0; i < 8 * balance::kMonthTicks; ++i) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type == EventType::FirstArrival) {
+                ++firsts;
+                if (e.a == r.town_up && (e.d & 4) != 0) news.push_back(e);
+            }
+            if (e.type != EventType::CargoTransferred) continue;
+            if (e.mode == kModeRoad) {
+                bus_changes += e.d;
+                bus_legs += e.value;
+            } else {
+                rail_changes += e.d;
+            }
+        }
+        w.events.clear();
+    }
+    const Line& bus = *w.lines.get(r.bus_line);
+    std::printf("  people off the bus to change: %u (legs paid %lld); off a train to change: %u; bus line income last month %lld (legs %lld)\n", bus_changes,
+                static_cast<long long>(bus_legs), rail_changes, static_cast<long long>(bus.last_month.income), static_cast<long long>(bus.leg_income_last));
+    WB_EXPECT(bus_changes > 50);
+    // The news says when Upton's people first got somewhere by changing.
+    WB_EXPECT(!news.empty());
+    if (!news.empty()) {
+        std::vector<u8> bytes;
+        w.save_snapshot(bytes);
+        Sim sim(content);
+        std::string err;
+        WB_EXPECT(sim.load_state(bytes.data(), bytes.size(), &err));
+        const std::string text = news_first_arrival(*sim.snapshot(), news[0]);
+        std::printf("  %s (%u first arrivals in all)\n", text.c_str(), firsts);
+        WB_EXPECT(text.find("The first passengers from Upton have arrived in") == 0 && text.find("changing on the way") != std::string::npos);
+    }     // Upton's people for Midford and Eastholm change from the bus to the train at Westbank
+    WB_EXPECT(bus_legs > 0);         // and the bus is paid its leg when they get off
+    WB_EXPECT(bus.leg_income_last > 0 || bus.leg_income_month > 0);
+    // Upton's people arrive in Midford, two modes and one change later.
+    const PlaceFlow* up_mid = flow_of(*w.towns.get(r.town_up), r.town_mid, pax);
+    WB_EXPECT(up_mid != nullptr && up_mid->carried_month + up_mid->carried_last > 0);
+    // At Westbank's bus stop people from the trains wait for the bus to Upton.
+    bool for_upton = false;
+    for (const CargoPacket& p : w.stations.get(r.west)->cargo[pax].packets) for_upton = for_upton || (p.to == place_town(r.town_up) && p.next == r.up_stop);
+    WB_EXPECT(for_upton);
+}
+
+WB_TEST(destinations_an_overloaded_link_spills_onto_another_way) {
+    // A direct express from Westbank to Eastholm beside the two-line way through Midford. People
+    // for Eastholm take the express; when it was overloaded last month, new ones go by Midford.
+    const ContentPtr content = wbt::game_content();
+    Row r;
+    make_row(r, content, true);
+    World& w = r.w;
+    const int pax = content->passengers;
+    const u32 express = make_line(w, content, "Westbank - Eastholm express", r.west, r.east, w.depots.id_at(0));
+    (void)express;
+    while (w.tick % balance::kMonthTicks != balance::kMonthTicks - 400) w.step();
+    const auto next_for_east = [&]() {
+        u32 direct = 0, via_mid = 0;
+        for (const CargoPacket& p : w.stations.get(r.west)->cargo[pax].packets) {
+            if (p.to != place_town(r.town_east)) continue;
+            (p.next == r.east ? direct : p.next == r.mid ? via_mid : direct) += p.amount;
+        }
+        return std::pair<u32, u32>(direct, via_mid);
+    };
+    for (u32 i = 0; i < 300; ++i) w.step();
+    const auto before = next_for_east();
+    WB_EXPECT(before.first > 0 && before.second == 0);
+    // The express carried far more than it can last month (as if a crowd took it).
+    LinkCount lc;
+    lc.from = r.west;
+    lc.to = r.east;
+    lc.cargo = static_cast<u8>(pax);
+    lc.month = 100000;
+    w.link_counts.push_back(lc);
+    std::sort(w.link_counts.begin(), w.link_counts.end(), [](const LinkCount& a, const LinkCount& b) {
+        if (a.from != b.from) return a.from < b.from;
+        if (a.to != b.to) return a.to < b.to;
+        return a.cargo < b.cargo;
+    });
+    for (u32 i = 0; i < 400 + 2 * balance::kRatingPeriod; ++i) w.step(); // the month closes (that is last month now), and they re-plan
+    const auto after = next_for_east();
+    std::printf("  waiting at Westbank for Eastholm: %u direct, %u via Midford before; %u direct, %u via Midford after\n", before.first, before.second, after.first,
+                after.second);
+    WB_EXPECT(after.second > 0 && after.first == 0);
+}
+
+WB_TEST(destinations_a_bus_across_one_town_carries_trips_within_it) {
+    // Bigton: two quarters 40 tiles apart along one road, a bus stop in each, a bus between.
+    const ContentPtr content = bus_content();
+    World w;
+    w.init(content, 80, 40, kLand, 5);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 1000000;
+    WB_MUST(w, cmd::create_town(38, 20, "Bigton"));
+    const char* kinds[3] = {"house_cottage_a", "house_terrace_a", "house_cottage_b"};
+    int n = 0;
+    for (const i32 qx : {16, 58})
+        for (i32 y = 12; y <= 28; y += 2) {
+            if (y == 20 || y == 21) continue;
+            for (i32 x = qx - 6; x <= qx + 6; x += 2) {
+                WB_MUST(w, cmd::place_object(content->find_object(kinds[n % 3]), x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, n));
+                ++n;
+            }
+        }
+    WB_MUST(w, cmd::set_rules(1));
+    WB_MUST(w, cmd::set_demand(1));
+    WB_MUST(w, tool::drag_road(w.map, 4, 20, 74, 20));
+    const u32 a = WB_MUST(w, cmd::build_road_stop(17, 20, kPartBusStop, 0, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_road_stop(57, 20, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(37, 21, kEdgeS)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_bus")}));
+    WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+    WB_EXPECT(w.towns.at(0).houses.size() > 100);
+    u32 delivered = 0;
+    i64 income = 0;
+    int firsts = 0;
+    for (u32 i = 0; i < 4 * balance::kMonthTicks; ++i) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type == EventType::CargoDelivered) {
+                delivered += e.d;
+                income += e.value;
+            }
+            firsts += e.type == EventType::FirstArrival ? 1 : 0;
+        }
+        w.events.clear();
+    }
+    const u32 town = w.towns.id_at(0);
+    const PlaceFlow* self = flow_of(w.towns.at(0), town, content->passengers);
+    std::printf("  within Bigton: %u delivered for %lld; the town's own flow carried %u + %u\n", delivered, static_cast<long long>(income),
+                self != nullptr ? self->carried_last : 0, self != nullptr ? self->carried_month : 0);
+    WB_EXPECT(delivered > 50 && income > 0);
+    WB_EXPECT(self != nullptr && self->carried_last + self->carried_month > 0);
+    WB_EXPECT_EQ(firsts, 0); // trips within a town are not news
 }

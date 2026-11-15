@@ -1,0 +1,218 @@
+{
+ "id": "quay_concrete_1950_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -4.87,
+   -6.5
+  ],
+  "max": [
+   4.0,
+   4.0,
+   6.3396
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "berth_centre": [
+   0.0,
+   -3.92,
+   -2.0
+  ],
+  "pile_0": [
+   -1.8,
+   1.5,
+   0.0
+  ],
+  "pile_1": [
+   1.8,
+   1.5,
+   0.0
+  ],
+  "crane_0": [
+   0.0,
+   0.4,
+   0.0
+  ],
+  "lamp": [
+   3.5,
+   1.6,
+   6.1
+  ]
+ },
+ "tris": 2232,
+ "materials": [
+  "m_stone_concrete_quay",
+  "m_paving_quay",
+  "m_rail_trim",
+  "m_iron",
+  "m_ship_yellow",
+  "m_iron_paint",
+  "nosnow_rubber"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 202304,
+ "problems": [],
+ "notes": "concrete quay of about 1955: a station part (quay), one tile. Front (the water) at -Y. Origin on the quay surface at the tile centre.",
+ "wmask": {
+  "file": "quay_concrete_1950_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 48.8,
+  "coverage": 0.787,
+  "area_m2": 346.28,
+  "borrowed_faces": 0,
+  "seconds": 5.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.221,
+   0.026,
+   0.08,
+   0.436
+  ]
+ },
+ "water": {
+  "water_z": -2.0,
+  "water_z_range": [
+   -3.0,
+   -1.0
+  ],
+  "water_edge_y": -3.92,
+  "wall_bottom_z": -6.5,
+  "wet_slots": [
+   "m_ashlar_wet"
+  ],
+  "note": "z = 0 is the quay's surface; the water stands 1 to 3 m below it (water_z per placement)"
+ },
+ "water_edge_y": -3.92,
+ "water_z": -2.0,
+ "module": "quay",
+ "era": 1950,
+ "crane_rails_y": [
+  -2.6,
+  3.4
+ ],
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.6,
+ "surfaces": {
+  "m_stone_concrete_quay": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paving_quay": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 0.7,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_stone_concrete_quay": {
+   "base_color_linear": [
+    0.305,
+    0.2961,
+    0.2623
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  "m_paving_quay": {
+   "base_color_linear": [
+    0.2623,
+    0.2542,
+    0.2232
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  "m_rail_trim": {
+   "base_color_linear": [
+    0.0802,
+    0.0723,
+    0.0648
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_ship_yellow": {
+   "base_color_linear": [
+    0.552,
+    0.305,
+    0.013
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_iron_paint": {
+   "base_color_linear": [
+    0.016,
+    0.016,
+    0.016
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_rubber": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0086
+   ],
+   "roughness": 0.86,
+   "metallic": 0.0
+  }
+ }
+}

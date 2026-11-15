@@ -217,6 +217,10 @@ void plan_deck_or_bore(const World& w, Overlay& ov, Plan& plan, u8 company, cons
         problem(plan, Err::ObjectInTheWay, x, y, index); // nothing is bridged over a building
         return;
     }
+    if ((t.flags & kTileRoadDeck) != 0) {
+        problem(plan, Err::RoadInTheWay, x, y, index); // a road bridge is here
+        return;
+    }
     i64 price = rules::piece_price(static_cast<Piece>(in.piece));
     plan.cost_track += price;
     if (deck) {
@@ -1638,6 +1642,7 @@ void apply_undo(World& w, i32 which) {
         std::vector<u32> back; // the locks the tiles made or took away
         for (const UndoTile& ut : rec.tiles) back.push_back(ut.index);
         water_sync_locks(w, back);
+        water_sync_parts(w);
     }
     for (std::size_t k = rec.objects.size(); k-- > 0;) { // back under the ids they had, when those are still free
         u32 id = rec.objects[k].id;

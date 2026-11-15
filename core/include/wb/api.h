@@ -18,6 +18,7 @@
 #include "wb/map.h"
 #include "wb/present/air.h"
 #include "wb/present/pose.h"
+#include "wb/present/road_pose.h"
 #include "wb/present/ship.h"
 #include "wb/world.h"
 
@@ -129,6 +130,7 @@ struct CargoStatus {
 struct StationStatus {
     u32 id = 0;
     std::vector<CargoStatus> cargo; // one per Content::cargo
+    std::vector<u8> slots;          // per part (StationView::parts): bit k set when a vehicle stands at place k (docs/core/api.md 20.3)
 };
 
 struct TownStatus {
@@ -213,6 +215,7 @@ struct Snapshot {
 
     std::shared_ptr<const MapSnapshot> map;
     std::vector<present::TrainView> trains; // every train that is on the map, and those waiting in depots
+    std::vector<present::RoadVehicleView> road_vehicles; // every road vehicle, on the road or in a depot (docs/core/api.md 20.3)
     CompanyView companies[kMaxCompanies];
     // Economy time: months of 3,000 ticks, twelve to the year.
     u32 economy_month = 0;  // months completed since the game began
@@ -280,6 +283,11 @@ private:
     std::shared_ptr<const MapSnapshot> map_snapshot_;
     std::vector<Event> events_;
     std::vector<Command> inbox_;
+    // The demand overlay and the places' destinations (docs/core/api.md 19.3), gathered once a
+    // second of game time and shared by the snapshots between (simulation thread only).
+    std::vector<FlowView> flows_cache_;
+    std::vector<std::vector<DestinationView>> town_dest_cache_, industry_dest_cache_;
+    u32 flows_tick_ = 0xFFFFFFFFu;
 };
 
 } // namespace wb

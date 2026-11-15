@@ -159,8 +159,11 @@ Per station and cargo the station holds **packets**:
 | `paid` | money already paid for it on earlier legs |
 | `since` | the tick it began waiting here |
 
-New packets join an existing one with the same `to`, `target`, `next`, origin and `paid` = 0.
-The station's `waiting` is the sum of its packets. Losses (06 4.5) take the newest packets first.
+Cargo that arrives within `PACKET_WINDOW` (900 ticks) of a packet going the same way (same
+`from`, `to`, `target`, `next` and origin) joins it: amounts and `paid` add, `transit` is averaged
+by amount. So packets stay in the order they came, vehicles take the oldest first, and a busy
+station holds a few dozen packets, not thousands. The station's `waiting` is the sum of its
+packets. Losses (06 4.5) take the newest packets first.
 
 ### 4.5 The line graph and routing
 
@@ -207,7 +210,9 @@ At a stop, for each vehicle (spec 11 4.4), in this order:
 
 1. **Unloading.** For each packet aboard:
    - *Anywhere* cargo: as in slice 1 (unloaded where accepted, unless it boarded here).
-   - Here is its `target`, or a station of `to` that accepts it: **final delivery** (4.7).
+   - Here is its `target`, or a station of `to` that accepts it (other than the one where its
+     journey began): **final delivery** (4.7). The first delivery between two places is news
+     (`FirstArrival`).
    - Here is its `next`, or its `next` is not a stop of this vehicle's line any more: it gets
      off and **changes**: paid its leg (4.7), a new `next` found from here (4.5), and it waits.
      If its `target` cannot be reached from here any more, the cheapest reachable station of
@@ -220,7 +225,8 @@ At a stop, for each vehicle (spec 11 4.4), in this order:
 **Re-planning.** At each rating update (every `kRatingPeriod` ticks per station) packets whose
 `next` can no longer be reached by a direct ride from this station, or whose `next` is *none*,
 are planned again. A line removed or a bus taken off therefore re-routes the waiting crowd within
-seconds; those who still cannot get there stay *none* and the station says why.
+seconds; those who still cannot get there stay *none* and the station says why. They give up
+and go home once they have waited so for longer than the cargo's patience (counted as lost).
 
 ### 4.7 Payment by leg (replaces 07 4.4)
 
@@ -248,7 +254,9 @@ Monthly, each town at its own tick (as town growth, spec 08), and each industry 
 
 - **Potential**: its top `TOP_DESTINATIONS = 8` destinations by attraction among all towns (and,
   for an industry, the places that take its cargo), with a monthly potential
-  `offered last month x s / 1000` (industries: production x a / sum of a). Searching all towns
+  `offered last month x s / 1000`, the eight shares together capped at `MAX_SHARE` as if all were
+  served (industries: production x a / sum of a). A town's first destination is often itself
+  (trips within the town: `from == to`; the overlay draws it as a ring at the town or leaves it out). Searching all towns
   for one town is O(towns); the month spreads the towns over its 3,000 ticks. On a 4,096-tile
   county with 500 towns this is 250,000 attraction sums a month, about 80 a tick.
 - **Carried**: every final delivery adds to the origin place's entry for the destination (this
@@ -287,6 +295,7 @@ One plain sentence per waiting group and per flow, in `present_why.cpp`:
 | `BOARD` | 600 ticks | `balance::kRouteBoardTicks` |
 | `LEG_SHARE` | 750 per mille | `balance::kLegSharePermille` |
 | `TOP_DESTINATIONS` | 8 | `balance::kTopDestinations` |
+| packet window | 900 ticks | `balance::kPacketWindowTicks`: cargo arriving this close together, going the same way, waits as one packet (vehicles take the oldest first) |
 
 ## 5. Test cases
 

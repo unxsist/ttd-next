@@ -35,17 +35,46 @@
    -4.9133,
    13.7573
   ],
+  "pile_goods_0": [
+   7.3,
+   -1.0,
+   0.109
+  ],
+  "pile_goods_1": [
+   9.7,
+   -1.0,
+   0.095
+  ],
+  "pile_goods_2": [
+   7.3,
+   2.4,
+   0.108
+  ],
+  "pile_goods_3": [
+   9.7,
+   2.4,
+   0.097
+  ],
+  "pile_goods_4": [
+   7.3,
+   5.8,
+   0.104
+  ],
+  "pile_goods_5": [
+   9.7,
+   5.8,
+   0.111
+  ],
   "chimney_a": [
-   9.9,
-   6.0,
+   -9.7,
+   5.9,
    16.83
   ]
  },
- "tris": 37765,
+ "tris": 33686,
  "materials": [
   "m_ashlar_trim",
   "m_brick_red",
-  "m_paint",
   "m_paving_setts",
   "glass_water_puddle",
   "m_stone_terracotta",
@@ -53,30 +82,30 @@
   "nosnow_interior",
   "m_iron",
   "m_timber_bare",
+  "m_paint",
   "m_brass",
   "m_roof_slate",
   "m_roof_slate_plain",
   "m_roof_clay_plain",
   "m_matte",
   "m_timber",
-  "m_zinc",
-  "foliage_grass"
+  "m_zinc"
  ],
  "vertex_color": true,
- "textures": 25,
- "bytes": 46186860,
+ "textures": 24,
+ "bytes": 45302600,
  "problems": [],
- "notes": "An Edwardian printing works of about 1910 on 3 x 2 tiles, on a street: a three-storey front block of red brick over a terracotta ground floor, wide iron-framed windows in six bays with terracotta piers and bands, a round-arched entrance, a parapet with a raised blank panel (no lettering), a slate roof and end stacks; a carriage arch at the +X end into a setted loading yard with a raised dock under a canopy on iron brackets, reels of newsprint in torn kraft wrappers on the dock, on the setts and on a cart, a sack truck, a square boiler stack of 16 m; behind the front, the press hall with a four-bay north-light roof (slated slopes, glazed faces to the north, +Y). Anchors: chimney_a (boiler), chimney_b/c (the office fires), door (the entrance). Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
+ "notes": "An Edwardian printing works of about 1910 on 3 x 2 tiles, on a street: a three-storey front block of red brick over a terracotta ground floor, wide iron-framed windows in six bays with terracotta piers and bands, a round-arched entrance, a parapet with a raised blank panel (no lettering), a slate roof and end stacks; a carriage arch at the +X end into a setted loading yard with a raised dock under a canopy on iron brackets, reels of newsprint in torn kraft wrappers on the dock, the yard's deck kept clear for the goods (pile_goods_0..5, the engine's stock); behind the front, the press hall with a four-bay north-light roof (slated slopes, glazed faces to the north, +Y) and the 16 m square boiler stack rising through it. Anchors: chimney_a (boiler), chimney_b/c (the office fires), door (the entrance), pile_goods_*. Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
  "wmask": {
   "file": "industry_printworks_1910_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 13.1,
-  "coverage": 0.464,
-  "area_m2": 2819.28,
-  "borrowed_faces": 9874,
-  "seconds": 15.7,
+  "px_per_m": 13.6,
+  "coverage": 0.472,
+  "area_m2": 2657.74,
+  "borrowed_faces": 8752,
+  "seconds": 62.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -89,10 +118,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.302,
-   0.043,
-   0.236,
-   0.426
+   0.295,
+   0.044,
+   0.232,
+   0.432
   ]
  },
  "footprint_m": [

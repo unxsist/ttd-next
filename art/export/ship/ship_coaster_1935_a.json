@@ -68,7 +68,7 @@
    9.6172
   ]
  },
- "tris": 129358,
+ "tris": 105970,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
@@ -93,7 +93,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 7445632,
+ "bytes": 6360456,
  "problems": [],
  "notes": "Riveted motor coaster of about 1937. Diesel smoke from funnel_main (grey, thin; black when starting). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 9.5,
@@ -505,7 +505,7 @@
   "coverage": 0.546,
   "area_m2": 3611.16,
   "borrowed_faces": 1424,
-  "seconds": 17.4,
+  "seconds": 16.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -519,7 +519,7 @@
   },
   "mean": [
    0.218,
-   0.018,
+   0.019,
    0.155,
    0.398
   ]

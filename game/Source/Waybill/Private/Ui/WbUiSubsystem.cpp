@@ -10,6 +10,7 @@
 #include "WbTerrain.h"
 #include "WbTrains.h"
 #include "WbUiSimHost.h"
+#include "wb/command.h"
 
 #include "Components/SceneCaptureComponent2D.h"
 #include "DynamicRHI.h"
@@ -129,6 +130,7 @@ public:
 		const bool bWorldHeld = bWorld[0] || bWorld[1] || bWorld[2];
 		if (bWorldHeld) { PressMoved = FMath::Max(PressMoved, FVector2f::Distance(P, PressPos)); }
 		Ui->In.Mouse = (bWorldHeld && PressMoved > ClickSlop) ? FVector2f(-1000.0f, -1000.0f) : P / FMath::Max(Ui->Scale, 0.01f);
+		Ui->Pointer = P / FMath::Max(Ui->Scale, 0.01f);      // where it really is, for the price at the pointer while dragging
 		Ui->In.bAlt = E.IsAltDown(); Ui->In.bCtrl = E.IsControlDown(); Ui->In.bShift = E.IsShiftDown();
 		return false;
 	}
@@ -228,6 +230,22 @@ private:
 	bool bPressLabel[3] = { false, false, false };
 	TSet<FKey> Consumed;
 };
+
+namespace
+{
+	// ui (night 3): whether the world's build tools know a tool id (AWbBuild::SupportsTool, the building engineer's),
+	// asked where it exists so either branch can land first; until then the new modes' tools wait.
+	template <typename TS> bool WbUiSnapped(const TS* St)
+	{
+		if constexpr (requires { St->bSnapped; }) { return St && St->bSnapped; }
+		else { return false; }
+	}
+	template <typename TB> bool WbUiWorldHasTool(const TB* Build, const FString& Id)
+	{
+		if constexpr (requires { Build->SupportsTool(Id); }) { return Build && Build->SupportsTool(Id); }
+		else { return false; }
+	}
+}
 
 // ------------------------------------------------------------------------------------------------ subsystem
 
@@ -501,6 +519,8 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	TickMenus(DeltaTime);
 	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
 	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
+	// ui (night 3): which of the bar's tools the world can use in this build (the new modes arrive through the night).
+	if (Frame % 30 == 0) { if (const AWbBuild* Build = AWbBuild::Get(this)) { for (FWbVmTool& T : Ui->Model.Tools) { if (T.Mode != TEXT("rail") && T.Mode != TEXT("shared")) { T.bReady = WbUiWorldHasTool(Build, T.Id); } } } }
 	Ui->ToolProblems.Reset();
 	Ui->ToolHint.Reset();
 	Ui->ToolNote.Reset();
@@ -509,6 +529,7 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 		const AWbBuild* Build = AWbBuild::Get(this);
 		const FWbBuildState* St = Build ? &Build->GetState() : nullptr;
 		Ui->ToolWhyNot = St && St->bHasPlan && !St->bOk && St->Problems.Num() > 0 ? St->Problems[0].Text : FString();
+		Ui->bToolJoins = St && St->bHasPlan && WbUiSnapped(St);
 		if (St)
 		{
 			// Each problem where it is (a little above the ground of its tile), the hint, and the notes the world's own
@@ -584,8 +605,13 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 			Stat(PerfFrame, Fa, Fp); Stat(PerfGame, Ga, Gp); Stat(PerfRender, Ra, Rp); Stat(PerfGpu, Ua, Up);
 			// The arrays are sorted now: the middle frame is the one a hitch or a neighbour's burst does not move.
 			const float Fm = PerfFrame.Num() > 0 ? PerfFrame[PerfFrame.Num() / 2] : 0.0f, Um = PerfGpu.Num() > 0 ? PerfGpu[PerfGpu.Num() / 2] : 0.0f, Gm = PerfGame.Num() > 0 ? PerfGame[PerfGame.Num() / 2] : 0.0f;
-			PerfRows.Add(FString::Printf(TEXT("{\"name\":\"%s\",\"frames\":%d,\"frame_ms\":%.3f,\"frame_med_ms\":%.3f,\"frame_p99_ms\":%.3f,\"fps\":%.1f,\"game_ms\":%.3f,\"game_med_ms\":%.3f,\"render_ms\":%.3f,\"gpu_ms\":%.3f,\"gpu_med_ms\":%.3f,\"gpu_p99_ms\":%.3f,\"live_views\":%d,\"live_every\":%d,\"live_mode\":%d,\"live_res\":%.2f}"),
-				*PerfName, PerfFrame.Num(), Fa, Fm, Fp, Fa > 0.0f ? 1000.0f / Fa : 0.0f, Ga, Gm, Ra, Ua, Um, Up, Lives.Num(), LiveEvery, LiveMode, LiveResolution));
+			// The worst of it (integration, night 3): the slowest frame, the 1-in-1000, and how many frames passed 33 and 50 ms.
+			const float Fx = PerfFrame.Num() > 0 ? PerfFrame.Last() : 0.0f, F999 = PerfFrame.Num() > 0 ? PerfFrame[FMath::Min(PerfFrame.Num() - 1, int32(PerfFrame.Num() * 0.999f))] : 0.0f;
+			const float Gx = PerfGame.Num() > 0 ? PerfGame.Last() : 0.0f, Ux = PerfGpu.Num() > 0 ? PerfGpu.Last() : 0.0f;
+			int32 Over33 = 0, Over50 = 0;
+			for (float Ms : PerfFrame) { Over33 += Ms > 33.0f ? 1 : 0; Over50 += Ms > 50.0f ? 1 : 0; }
+			PerfRows.Add(FString::Printf(TEXT("{\"name\":\"%s\",\"frames\":%d,\"frame_ms\":%.3f,\"frame_med_ms\":%.3f,\"frame_p99_ms\":%.3f,\"frame_p999_ms\":%.3f,\"frame_max_ms\":%.3f,\"hitches_33\":%d,\"hitches_50\":%d,\"fps\":%.1f,\"game_ms\":%.3f,\"game_med_ms\":%.3f,\"game_max_ms\":%.3f,\"render_ms\":%.3f,\"gpu_ms\":%.3f,\"gpu_med_ms\":%.3f,\"gpu_p99_ms\":%.3f,\"gpu_max_ms\":%.3f,\"live_views\":%d,\"live_every\":%d,\"live_mode\":%d,\"live_res\":%.2f}"),
+				*PerfName, PerfFrame.Num(), Fa, Fm, Fp, F999, Fx, Over33, Over50, Fa > 0.0f ? 1000.0f / Fa : 0.0f, Ga, Gm, Gx, Ra, Ua, Um, Up, Ux, Lives.Num(), LiveEvery, LiveMode, LiveResolution));
 			UE_LOG(LogWb, Display, TEXT("LogWb: ui perf %s"), *PerfRows.Last());
 			PerfName.Reset();
 			PerfFrame.Reset(); PerfGame.Reset(); PerfRender.Reset(); PerfGpu.Reset();
@@ -1090,6 +1116,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	}
 	else if (C == TEXT("mark")) { for (const FWbWindow& Win : Ui->Windows) { if (Win.Kind == Arg && !Win.bClosing) { Marked = FVector2f(Win.X, Win.Y); } } }
 	else if (C == TEXT("expect")) { Expect(A); }
+	else if (C == TEXT("demand") && Sim) { Sim->Submit(wb::cmd::set_demand(Arg == TEXT("on") ? 1 : 0)); }      // night 3: destinations on (core 2's rule)
 	else if (C == TEXT("film") && A.Num() > 2)
 	{
 		// film <name> <frames> [every N]: a run of JPG captures, interface included, one every N frames.

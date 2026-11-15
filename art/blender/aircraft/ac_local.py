@@ -18,7 +18,7 @@ def local_shot(aid, objs, out, views=("q", "side", "top", "front"), samples=10, 
     sc.view_settings.view_transform = "AgX"
     lo, hi = shapes.bounds(objs)
     c = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 3))
-    size = max(hi.y - lo.y, hi.x - lo.x)
+    size = max(hi.y - lo.y, hi.x - lo.x, hi.z - lo.z)
     bpy.ops.mesh.primitive_plane_add(size=600, location=(0, 0, 0))
     g = bpy.context.active_object
     m = bpy.data.materials.new("_lg")
@@ -41,7 +41,7 @@ def local_shot(aid, objs, out, views=("q", "side", "top", "front"), samples=10, 
     sc.collection.objects.link(cam)
     sc.camera = cam
     V = {"q": (228.0, 22.0, 1.0), "side": (270.0, 3.0, 1.0), "front": (195.0, 10.0, 0.5), "top": (228.0, 50.0, 1.25), "rear": (40.0, 18.0, 0.7),
-         "nose": (215.0, 14.0, 0.28), "under": (300.0, -8.0, 0.8)}
+         "nose": (215.0, 14.0, 0.28), "under": (300.0, -8.0, 0.8), "plan": (180.0, 85.0, 0.7)}
     for v in views:
         az, el, k = V[v]
         tgt = Vector(c)

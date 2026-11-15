@@ -426,7 +426,7 @@ void arrive(World& w, u32 slot) {
         }
         v.slot = used[0] ? 1 : 0;
     } else {
-        v.slot = static_cast<u8>(h.exit == p->rot * 1 + 0 ? 0 : 1);
+        v.slot = static_cast<u8>(h.exit == kEdgeN || h.exit == kEdgeE ? 0 : 1); // the kerb going north or east, then south or west
     }
     const Station* st = w.stations.get(sid);
     if (st != nullptr) {
@@ -561,7 +561,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
         hard = ob - kRoadMinGapMm;
         held_by_vehicle = true;
     }
-    hard = max_of<i64>(hard, 0);
+    hard = clamp_of<i64>(hard, 0, 1 << 20); // (a kilometre: the square root below stays in range)
     allow = min_of(allow, allow_q(brake_q, hard, 0));
     // Power: the tractive effort, then the power at speed.
     const i64 v_mm_s = v_now * kTicksPerSecond / 65536;

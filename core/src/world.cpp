@@ -51,6 +51,7 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     airports.clear();
     aircraft.clear();
     road_vehicles.clear();
+    ships.clear();
     locks.clear();
     undo.clear();
     undo_seq = 0;
@@ -267,6 +268,7 @@ void World::step_world() {
         if (tick % balance::kDeadlockCheck == 0) trains_check_deadlocks(*this);
     }
     road_vehicles_step(*this);
+    ships_step(*this);
 }
 
 // ---- Snapshots and hashing ---------------------------------------------------
@@ -947,17 +949,18 @@ void World::save(Writer& w) const {
         w.put_u32(static_cast<u32>(road.size()));
         w.put_bytes(road.data(), road.size());
     }
+    // 'WATR' (0x52544157), 'AIRS' (0x53524941), then 'DEST', whose cargo records follow the ships and aircraft.
+    {
+        std::vector<u8> block;
+        water_save_block(*this, block);
+        if (!block.empty()) world_impl::save_block(w, kSaveBlockWater, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
+    }
     { // 'AIRS': before 'DEST', whose cargo records follow the aircraft
         std::vector<u8> block;
         air_save_block(*this, block);
         if (!block.empty()) world_impl::save_block(w, kSaveBlockAir, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
     }
     if (demand_rule != 0) world_impl::save_block(w, world_impl::kTagDest, [&](Writer& o) { demand_save(*this, o); });
-    {
-        std::vector<u8> block;
-        water_save_block(*this, block);
-        if (!block.empty()) world_impl::save_block(w, kSaveBlockWater, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
-    }
 }
 
 u64 World::hash() const {
@@ -1090,7 +1093,7 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         } else if (tag == world_impl::kTagDest) {
             if (!demand_load(tmp, br) || !br.at_end()) return text_error(err, 0, "snapshot is damaged (destinations)");
         } else if (tag == kSaveBlockWater) {
-            if (!water_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (water)");
+            if (!water_load_block(tmp, block.data(), block.size(), vehicle_map)) return text_error(err, 0, "snapshot is damaged (water)");
         } else if (tag == kSaveBlockAir) {
             if (!air_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (aircraft)");
         } else {

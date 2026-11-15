@@ -166,7 +166,7 @@ def apron_piece(kind):
     return rs.join([o for o in objs if o is not None], f"airport_apron{'' if kind == 'plain' else '_' + kind}", "piece")
 
 
-def story_piece(ob, kind, role=None, W=8.0):
+def story_piece(ob, kind, role=None, W=8.0, seed=0.0):
     import story
     rs.white_vertex_colour(ob)
     if kind == "runway" and role in ("tdz", "aim"):
@@ -187,7 +187,7 @@ def story_piece(ob, kind, role=None, W=8.0):
             return np.clip(0.35 * np.exp(-(Pp[:, 0] / 0.9) ** 2) * (0.5 + story.sample("streaks_rain", Pp[:, 0] / 6.0, Pp[:, 1] / 5.0)), 0, 0.6)
         story.mark(ob, line, (0.35, 0.34, 0.33))
     if kind == "apron":
-        story.mark(ob, P.scuffs(0.6, 5.0, 0.17), (0.36, 0.33, 0.29))
+        story.mark(ob, P.scuffs(0.4, 5.0, 0.17 + seed), (0.40, 0.37, 0.33))
         if "stand" in ob.name:                    # where the nose wheel stops and the engines idle: oil, tyre scrub, hydraulic drips
             def stand(Pp, N):
                 stop = np.exp(-((Pp[:, 0] / 0.9) ** 2 + ((Pp[:, 1] + 2.4) / 1.6) ** 2))

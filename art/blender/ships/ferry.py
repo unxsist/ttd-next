@@ -99,9 +99,9 @@ def superstructure(H):
     o += sk.rail([(-hw(SUP[1]) + 0.05, SUP[1] - 0.05, z2), (hw(SUP[1]) - 0.05, SUP[1] - 0.05, z2)], h=1.05, posts=2.0, slot=WHITE, rows=3, name="prom_rail_aft")
     # the lifeboats: six a side under gravity davits along tier 2, orange covered boats
     Hb = sk.Hull(7.5, sheer=[(-3.75, 1.05), (0, 0.95), (3.75, 1.05)], keel=[(-3.75, 0.7), (-3.4, 0.0), (3.4, 0.0), (3.75, 0.7)], bw=[(-3.75, 0.02), (-2.4, 1.15), (2.4, 1.15), (3.75, 0.02)],
-                 bd=[(-3.75, 0.04), (-2.4, 1.3), (2.4, 1.3), (3.75, 0.04)], full=[(-3.75, 1.5), (0, 2.4), (3.75, 1.5)], flare=1.2, camber=0.55, boot=0.0, strakes=0.0, dish=0.0,
+                 bd=[(-3.75, 0.04), (-2.4, 1.3), (2.4, 1.3), (3.75, 0.04)], full=[(-3.75, 1.5), (0, 2.4), (3.75, 1.5)], flare=1.2, camber=0.25, boot=0.0, strakes=0.0, dish=0.0,
                  step=0.4, bot_n=6, deck_n=3, top_dz=0.25)
-    boat = Hb.build(top=ORANGE, deck=ORANGE, under=WHITE, boot=WHITE, name="lifeboat_src")
+    boat = Hb.build(top=WHITE, deck="m_canvas", under=WHITE, boot=WHITE, name="lifeboat_src")
     for side in (1, -1):
         for k, by in enumerate(np.linspace(SUP[0] + 12.0, SUP[1] - 14.0, 6)):
             bx = side * (hw(by) - 1.25)

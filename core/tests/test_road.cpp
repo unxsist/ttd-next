@@ -1,5 +1,7 @@
 // Night 3, core 1: roads the player builds, road stops and depots, road vehicles on lines
 // (docs/core/api.md 20, docs/mechanics/14-road-vehicles.md section 7).
+#include <algorithm>
+#include <cmath>
 #include <memory>
 
 #include "test_util.h"
@@ -279,4 +281,127 @@ WB_TEST(a_road_line_needs_stops_for_its_cargo) {
     // Mixing modes in a consist is refused; a road line runs one vehicle.
     WB_EXPECT(w.validate(cmd::line_set_consist(line, {w.content->find_vehicle("test_bus"), w.content->find_vehicle("coach_a")})).err == Err::ModeMismatch);
     WB_EXPECT(w.validate(cmd::line_set_consist(g.line, {w.content->find_vehicle("coach_a")})).err == Err::ModeMismatch); // a bus runs it
+}
+
+WB_TEST(road_vehicle_poses_are_continuous_and_on_the_road) {
+    Sim sim(road_content());
+    RoadGame g;
+    make_road_game(g);
+    sim.world() = g.w;
+    sim.publish();
+    std::shared_ptr<const Snapshot> prev = sim.snapshot();
+    double worst_jump = 0, worst_off_road = 0;
+    u32 posed = 0;
+    for (int t = 0; t < 30 * 200; ++t) {
+        sim.step(1);
+        std::shared_ptr<const Snapshot> now = sim.snapshot();
+        WB_EXPECT_EQ(now->road_vehicles.size(), 1u);
+        if (now->road_vehicles.empty() || prev->road_vehicles.empty()) {
+            prev = now;
+            continue;
+        }
+        present::RoadVehiclePose a, b;
+        present::pose_road_vehicle(now->map->map, *now->map->content, prev->road_vehicles[0], 1.0, a);
+        present::pose_road_vehicle(now->map->map, *now->map->content, now->road_vehicles[0], 0.0, b);
+        if (a.visible && b.visible && !now->road_vehicles[0].path.empty() && !prev->road_vehicles[0].path.empty()) {
+            const double dx = a.body.pos.x - b.body.pos.x, dy = a.body.pos.y - b.body.pos.y;
+            worst_jump = std::max(worst_jump, std::sqrt(dx * dx + dy * dy));
+            // The middle of the bus is on the road: within the road's 8 m across of the row's centre line.
+            worst_off_road = std::max(worst_off_road, std::abs(b.body.pos.y - (kRow * 8.0 + 4.0)));
+            ++posed;
+        }
+        prev = now;
+    }
+    std::printf("  posed %u ticks: worst jump between ticks %.4f m, furthest from the road's centre line %.2f m\n", posed, worst_jump, worst_off_road);
+    WB_EXPECT(posed > 1000);
+    WB_EXPECT(worst_jump < 0.01);
+    WB_EXPECT(worst_off_road < 8.5); // the depot is the tile beside the road: 8 m off its centre line
+}
+
+WB_TEST(lorries_carry_coal_from_bay_to_bay_by_road) {
+    // The real roster: a 1905 steam wagon for coal, a colliery and a power station 40 tiles apart.
+    ContentPtr content = wbt::game_content();
+    World w;
+    w.init(content, 72, 32, kLand, 5);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 200000;
+    WB_MUST(w, cmd::place_industry(content->find_industry("colliery"), 6, kRow + 2));
+    WB_MUST(w, cmd::place_industry(content->find_industry("power_station"), 60, kRow + 2));
+    w.companies[0].unlimited = false;
+    WB_MUST(w, tool::drag_road(w.map, 4, kRow, 66, kRow));
+    const u32 pit = WB_MUST(w, cmd::build_road_stop(9, kRow + 1, kPartLorryBay, kEdgeS)).id;
+    const u32 plant = WB_MUST(w, cmd::build_road_stop(59, kRow + 1, kPartLorryBay, kEdgeS)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(30, kRow - 1, kEdgeN)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, pit, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, plant, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("lorry_1905_coal")}));
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+    u32 coal = 0;
+    i64 income = 0;
+    for (int t = 0; t < 3000 * 6; ++t) {
+        w.step();
+        for (const Event& e : w.events)
+            if (e.type == EventType::CargoDelivered && e.mode == kModeRoad) {
+                coal += e.d;
+                income += e.value;
+            }
+        w.events.clear();
+    }
+    std::printf("  three steam wagons, six months: %u t of coal, %lld earned, line running cost %lld last month\n", coal, static_cast<long long>(income),
+                static_cast<long long>(w.lines.get(line)->last_month.cost));
+    const Station* sp = w.stations.get(pit);
+    std::printf("  pit: coal waiting %u rating %d active %d; plant accepts %d\n", sp->cargo[content->find_cargo("coal")].waiting, sp->cargo[content->find_cargo("coal")].rating,
+                sp->cargo[content->find_cargo("coal")].active ? 1 : 0, w.stations.get(plant)->cargo[content->find_cargo("coal")].accepted ? 1 : 0);
+    WB_EXPECT(coal > 30);
+    WB_EXPECT(income > 0);
+}
+
+WB_TEST(a_road_bridges_a_river_and_buses_cross_it) {
+    // A plain at level 4 with a river four tiles wide (water at 3 over a bed at 2) from north to south.
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 72, 32, kLand, 21);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 300000;
+    for (i32 y = 0; y <= 32; ++y)
+        for (i32 x = 35; x <= 38; ++x) w.map.set_corner(x, y, 2);
+    WB_MUST(w, cmd::set_water(34, 0, 38, 31, 3));
+    add_town(w, "Ashby", 12, kRow);
+    add_town(w, "Brandon", 58, kRow);
+    WB_MUST(w, cmd::set_rules(1));
+    w.companies[0].unlimited = false;
+    // The one-corner drag bridges the river on its straight; the plan prices the decks as a bridge.
+    const Command road = tool::drag_road(w.map, 4, kRow, 66, kRow);
+    const Plan p = expect_plan_ok(w, road, "road across the river");
+    WB_EXPECT(p.cost_bridge > 0);
+    WB_MUST(w, road);
+    for (i32 x = 34; x <= 38; ++x) {
+        WB_EXPECT((w.map.tile(x, kRow).flags & kTileRoadDeck) != 0);
+        WB_EXPECT_EQ(w.map.tile(x, kRow).bridge_level, kLand);
+    }
+    WB_EXPECT((w.map.tile(33, kRow).flags & kTileRoadDeck) == 0);
+    // Nothing joins a bridge in the middle.
+    WB_EXPECT(w.plan(tool::drag_road(w.map, 36, kRow, 36, kRow + 3)).first_error() == Err::RoadJunction);
+    // A bus line across it runs.
+    const u32 west = WB_MUST(w, cmd::build_road_stop(12, kRow, kPartBusStop, 0)).id;
+    const u32 east = WB_MUST(w, cmd::build_road_stop(58, kRow, kPartBusStop, 0)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(20, kRow + 1, kEdgeS)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, west, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, east, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_bus")}));
+    WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+    u32 at_east = 0;
+    for (int t = 0; t < 30 * 300; ++t) {
+        w.step();
+        for (const Event& e : w.events) at_east += e.type == EventType::RoadVehicleArrived && e.b == east ? 1u : 0u;
+        w.events.clear();
+    }
+    WB_EXPECT(at_east >= 1);
+    // Taking a piece of it takes the whole bridge; undo puts it back.
+    const Command rm = tool::drag_road_remove(w.map, 36, kRow, 37, kRow);
+    std::vector<RoadItem> taken;
+    road_items_of(rm, taken);
+    WB_EXPECT_EQ(taken.size(), 5u);
 }

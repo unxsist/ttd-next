@@ -323,15 +323,31 @@ namespace wb {
 
 namespace why_impl {
 
+// 1234567 as "1,234,567"
+std::string count(i64 n) {
+    const std::string digits = num(n < 0 ? -n : n);
+    std::string out = n < 0 ? "-" : "";
+    for (std::size_t i = 0; i < digits.size(); ++i) {
+        if (i > 0 && (digits.size() - i) % 3 == 0) out += ',';
+        out += digits[i];
+    }
+    return out;
+}
+
+std::string capital(std::string t) {
+    if (!t.empty() && t[0] >= 'a' && t[0] <= 'z') t[0] = static_cast<char>(t[0] - 'a' + 'A');
+    return t;
+}
+
 // "42 passengers", "1 bag of mail", "30 t of coal"
 std::string amount_of(const Snapshot& s, u8 cargo, i64 n) {
-    if (s.map == nullptr || s.map->content == nullptr || cargo >= s.map->content->cargo.size()) return num(n) + " units";
+    if (s.map == nullptr || s.map->content == nullptr || cargo >= s.map->content->cargo.size()) return count(n) + " units";
     const CargoType& ct = s.map->content->cargo[cargo];
-    if (ct.id == "passengers") return num(n) + (n == 1 ? " passenger" : " passengers");
-    if (ct.id == "mail") return num(n) + (n == 1 ? " bag of mail" : " bags of mail");
+    if (ct.id == "passengers") return count(n) + (n == 1 ? " passenger" : " passengers");
+    if (ct.id == "mail") return count(n) + (n == 1 ? " bag of mail" : " bags of mail");
     std::string name = ct.name;
     for (char& ch : name) ch = (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
-    return num(n) + " t of " + name;
+    return count(n) + " t of " + name;
 }
 
 std::string cargo_name(const Snapshot& s, u8 cargo) {
@@ -399,22 +415,44 @@ std::string why_flow(const Snapshot& s, const FlowView& f) {
     const std::string from = place_name(s, f.from);
     const std::string to = place_name(s, f.to);
     std::string out;
-    if (f.potential > 0)
-        out = people ? "About " + num(f.potential) + " people a month would travel from " + from + " to " + to + "."
+    if (f.from == f.to)
+        out = people ? "About " + count(f.potential) + " people a month would travel within " + from + "."
+                     : "About " + amount_of(s, f.cargo, f.potential) + " a month could go about " + from + ".";
+    else if (f.potential > 0)
+        out = people ? "About " + count(f.potential) + " people a month would travel from " + from + " to " + to + "."
                      : "About " + amount_of(s, f.cargo, f.potential) + " a month could go from " + from + " to " + to + ".";
     else
-        out = (people ? "People travel from " : amount_of(s, f.cargo, f.carried_last_month) + " went from ") + from + " to " + to + ".";
-    if (f.state == FlowState::Unserved) return out + " You carry none of " + (people ? "them" : "it") + ": no line of yours connects the two.";
+        out = (people ? std::string("People travel") : capital(cargo_name(s, f.cargo)) + " goes") + " from " + from + " to " + to + ".";
+    if (f.state == FlowState::Unserved)
+        return out + " You carry none of " + (people ? "them" : "it") + (f.from == f.to ? ": no line of yours runs within it." : ": no line of yours connects the two.");
     if (f.carried_last_month > 0) {
         out += " You carried " + amount_of(s, f.cargo, f.carried_last_month) + " last month";
-        if (f.waiting > 0) out += ", and " + num(f.waiting) + " more " + (f.waiting == 1 ? "is" : "are") + " on the way";
+        if (f.waiting > 0) out += ", and " + count(f.waiting) + " more " + (f.waiting == 1 ? "is" : "are") + " waiting at your stations";
         out += ".";
     } else if (f.waiting > 0) {
-        out += " " + amount_of(s, f.cargo, f.waiting) + (f.waiting == 1 ? " is" : " are") + " on the way; none arrived last month.";
-    } else {
-        out += " You carried " + amount_of(s, f.cargo, f.carried_month) + " so far this month.";
+        out += " " + capital(amount_of(s, f.cargo, f.waiting)) + (f.waiting == 1 ? " is" : " are") + " waiting at your stations; none arrived last month.";
+    } else if (f.carried_month > 0) {
+        out += " You have carried " + amount_of(s, f.cargo, f.carried_month) + " so far this month.";
     }
     if (f.state == FlowState::Stuck) out += " Some of them cannot get there from where they wait: a line they need is gone.";
+    return out;
+}
+
+std::string news_first_arrival(const Snapshot& s, const Event& e) {
+    using namespace why_impl;
+    const PlaceRef from{(e.d & 1) != 0 ? PlaceKind::Industry : PlaceKind::Town, e.a};
+    const PlaceRef to{(e.d & 2) != 0 ? PlaceKind::Industry : PlaceKind::Town, e.b};
+    const u8 cargo = static_cast<u8>(e.c);
+    std::string what;
+    if (s.map != nullptr && s.map->content != nullptr && cargo < s.map->content->cargo.size()) {
+        const std::string& id = s.map->content->cargo[cargo].id;
+        what = id == "passengers" ? "passengers" : id == "mail" ? "mail" : cargo_name(s, cargo);
+    } else {
+        what = "goods";
+    }
+    std::string out = "The first " + what + " from " + place_name(s, from) + (what == "passengers" ? " have" : " has") + " arrived " +
+                      (to.kind == PlaceKind::Town ? "in " : "at ") + place_name(s, to);
+    out += (e.d & 4) != 0 ? ", changing on the way." : ".";
     return out;
 }
 

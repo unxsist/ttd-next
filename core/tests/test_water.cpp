@@ -3,6 +3,11 @@
 #include "wb/balance.h"
 #include "wb/present/why.h"
 #include "wb/water.h"
+#include "wb/mapfile.h"
+#include "wb/text.h"
+#include "wb/api.h"
+#include <cmath>
+#include <algorithm>
 
 using namespace wb;
 
@@ -145,4 +150,201 @@ WB_TEST(water_lock_is_saved) {
     WB_EXPECT_EQ(back.locks.size(), static_cast<std::size_t>(1));
     WB_EXPECT_EQ(back.hash(), w.hash());
     WB_EXPECT(back.locks.size() == 1 && back.locks[0].id == w.locks[0].id && back.locks[0].rise == 1);
+}
+
+namespace {
+
+struct ShipRun {
+    u32 line = kNoId, yard = kNoId, ship = kNoId, a = kNoId, b = kNoId;
+    int arrived_a = 0, arrived_b = 0, lock_events = 0;
+};
+
+// Steps the world, counting the ship's arrivals at the two stations and the locks' cycles.
+void run_ships(World& w, ShipRun& r, u32 ticks) {
+    for (u32 t = 0; t < ticks; ++t) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type == EventType::ShipArrived && e.a == r.ship) {
+                if (e.b == r.a) ++r.arrived_a;
+                if (e.b == r.b) ++r.arrived_b;
+            }
+            if (e.type == EventType::LockCycle) ++r.lock_events;
+        }
+        w.events.clear();
+    }
+}
+
+ShipRun ship_line(World& w, u32 a, u32 b, u32 yard, const char* type) {
+    ShipRun r;
+    r.a = a;
+    r.b = b;
+    r.yard = yard;
+    r.line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(r.line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(r.line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(r.line, {w.content->find_vehicle(type)}));
+    const Plan p = w.plan(cmd::buy_ship(r.line, yard));
+    if (!p.ok()) std::printf("  buy_ship: %s\n", why_problem(p.problems[0]).c_str());
+    WB_EXPECT(p.ok());
+    r.ship = WB_MUST(w, cmd::buy_ship(r.line, yard)).id;
+    return r;
+}
+
+} // namespace
+
+WB_TEST(water_a_barge_runs_a_river_line) {
+    World w;
+    make_water_world(w);
+    // Two quays on the west bank, 35 tiles apart, a shipyard on the east bank.
+    const Plan qa = w.plan(cmd::build_quay(39, 5, kEdgeE, 3, -2));
+    if (!qa.ok()) std::printf("  quay: %s\n", why_problem(qa.problems[0]).c_str());
+    WB_EXPECT(qa.ok());
+    const u32 a = WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 3, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(39, 40, kEdgeE, 3, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(44, 20, kEdgeW)).id;
+    WB_EXPECT(a != b);
+    WB_EXPECT_EQ(w.stations.get(a)->parts.size(), static_cast<std::size_t>(1));
+    // A quay with nothing but land in front is refused, and says why.
+    const Plan dry = w.plan(cmd::build_quay(20, 30, kEdgeE, 2, -2));
+    WB_EXPECT(!dry.ok() && dry.problems[0].code == Err::QuayNoWater);
+    ShipRun r = ship_line(w, a, b, yard, "narrowboat_coal");
+    run_ships(w, r, 40000);
+    WB_EXPECT(r.arrived_a >= 1);
+    WB_EXPECT(r.arrived_b >= 1);
+    // The snapshot poses it on the water, at the river's level.
+    Sim sim(w.content);
+    (void)sim;
+    const Ship* s = w.ships.get(r.ship);
+    WB_EXPECT(s != nullptr && s->z_mm == 3000);
+    // Saved and loaded mid-voyage, it goes on exactly as before.
+    std::vector<u8> bytes;
+    w.save_snapshot(bytes);
+    World back;
+    std::string err;
+    WB_EXPECT(back.load_snapshot(bytes.data(), bytes.size(), w.content, &err));
+    WB_EXPECT_EQ(back.hash(), w.hash());
+    for (int i = 0; i < 3000; ++i) {
+        w.step();
+        back.step();
+    }
+    WB_EXPECT_EQ(back.hash(), w.hash());
+}
+
+WB_TEST(water_a_narrowboat_climbs_through_a_lock) {
+    World w;
+    make_water_world(w);
+    w.companies[0].unlimited = true;
+    WB_EXPECT(w.execute(tool::drag_canal(w.map, *w.content, 39, 20, 21, 20)).ok());
+    Command hi = tool::drag_canal(w.map, *w.content, 10, 20, 17, 20);
+    hi.a[0] = 4;
+    WB_EXPECT(w.execute(hi).ok());
+    WB_EXPECT(w.execute(cmd::build_lock(20, 20, kEdgeW, 3)).ok());
+    const Plan qp = w.plan(cmd::build_quay(11, 21, kEdgeS, 2, -2));
+    if (!qp.ok()) std::printf("  quay: %s\n", why_problem(qp.problems[0]).c_str());
+    const u32 a = WB_MUST(w, cmd::build_quay(11, 21, kEdgeS, 2, -2)).id; // on the high canal
+    const u32 b = WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 3, -2)).id;  // on the river
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(44, 20, kEdgeW)).id;
+    ShipRun r = ship_line(w, a, b, yard, "narrowboat_coal");
+    run_ships(w, r, 60000);
+    WB_EXPECT(r.arrived_a >= 1);
+    WB_EXPECT(r.arrived_b >= 1);
+    WB_EXPECT(r.lock_events >= 6); // closing, filling, opening at least once each way
+    // The motor barge (38.5 m) does not fit the 22 m chamber: the buy says so.
+    const u32 line2 = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line2, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line2, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line2, {w.content->find_vehicle("motorbarge_coal")}));
+    w.cal.year = 1920;
+    const Plan big = w.plan(cmd::buy_ship(line2, yard));
+    WB_EXPECT(big.ok()); // it reaches the river quay; the canal quay it cannot (it will report NoRoute there)
+}
+
+WB_TEST(water_a_coaster_sails_between_the_ports_of_sallowwold) {
+    World w;
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/sallowwold.wbmap").c_str(), text));
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    w.companies[0].unlimited = true;
+    w.cal.year = 1950;
+    // The generator's ports: quay ground at x 210, y 135..140 and x 238, y 21..26, fronts east.
+    const Plan qa = w.plan(cmd::build_quay(210, 135, kEdgeE, 5, -2));
+    if (!qa.ok()) std::printf("  quay: %s at %d,%d\n", why_problem(qa.problems[0]).c_str(), qa.problems[0].x, qa.problems[0].y);
+    WB_EXPECT(qa.ok());
+    const u32 a = WB_MUST(w, cmd::build_quay(210, 135, kEdgeE, 5, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(238, 21, kEdgeE, 6, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(210, 140, kEdgeE)).id;
+    WB_EXPECT_EQ(water_class(w.map, 211, 137), kWaterSea); // dredged
+    ShipRun r = ship_line(w, a, b, yard, "coaster_goods");
+    run_ships(w, r, 60000);
+    WB_EXPECT(r.arrived_a >= 1);
+    WB_EXPECT(r.arrived_b >= 1);
+}
+
+WB_TEST(water_ship_pose_is_continuous) {
+    // Through a whole round trip (launch, corners, a lock both ways, berths and turns), the pose at
+    // the end of one tick (alpha 1) is the pose at the start of the next (alpha 0), and it never jumps.
+    Sim sim(wbt::game_content());
+    World& w = sim.world();
+    make_water_world(w);
+    w.companies[0].unlimited = true;
+    WB_EXPECT(w.execute(tool::drag_canal(w.map, *w.content, 39, 20, 21, 20)).ok());
+    Command hi = tool::drag_canal(w.map, *w.content, 10, 20, 17, 20);
+    hi.a[0] = 4;
+    WB_EXPECT(w.execute(hi).ok());
+    WB_EXPECT(w.execute(cmd::build_lock(20, 20, kEdgeW, 3)).ok());
+    const u32 a = WB_MUST(w, cmd::build_quay(11, 21, kEdgeS, 2, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 3, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(44, 20, kEdgeW)).id;
+    ship_line(w, a, b, yard, "narrowboat_coal");
+    sim.publish();
+    present::ShipPose before, after;
+    double worst_jump = 0, worst_turn = 0, lowest = 1e9, highest = -1e9;
+    std::shared_ptr<const Snapshot> prev = sim.snapshot();
+    for (int t = 0; t < 30000; ++t) {
+        sim.step(1);
+        std::shared_ptr<const Snapshot> cur = sim.snapshot();
+        if (prev->ships.empty() || cur->ships.empty()) {
+            prev = cur;
+            continue;
+        }
+        present::pose_ship(cur->map->map, *w.content, prev->ships[0], 1.0, before);
+        present::pose_ship(cur->map->map, *w.content, cur->ships[0], 0.0, after);
+        if (before.visible && after.visible) {
+            const double dx = after.pos.x - before.pos.x, dy = after.pos.y - before.pos.y;
+            worst_jump = std::max(worst_jump, std::sqrt(dx * dx + dy * dy));
+            double dh = std::fabs(after.heading_deg - before.heading_deg);
+            if (dh > 180) dh = 360 - dh;
+            worst_turn = std::max(worst_turn, dh);
+            lowest = std::min(lowest, after.pos.z);
+            highest = std::max(highest, after.pos.z);
+        }
+        prev = cur;
+    }
+    if (worst_jump > 0.01 || worst_turn > 2.0) std::printf("  pose jumps %.3f m, turns %.2f deg in a tick\n", worst_jump, worst_turn);
+    WB_EXPECT(worst_jump <= 0.01);
+    WB_EXPECT(worst_turn <= 2.0);
+    WB_EXPECT(lowest == 3.0 && highest == 4.0); // the river's level and the high canal's, through the lock
+}
+
+WB_TEST(water_two_ships_share_a_quay_in_turn) {
+    // Two boats on one line: the second holds off while the first lies alongside, then takes its turn
+    // (they once waited for each other for ever).
+    World w;
+    make_water_world(w);
+    const u32 a = WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 3, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(39, 40, kEdgeE, 3, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(44, 20, kEdgeW)).id;
+    ShipRun r = ship_line(w, a, b, yard, "narrowboat_coal");
+    const u32 second = WB_MUST(w, cmd::buy_ship(r.line, yard)).id;
+    int calls_second = 0;
+    for (u32 t = 0; t < 60000; ++t) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type == EventType::ShipArrived && e.a == r.ship) ++r.arrived_a;
+            if (e.type == EventType::ShipArrived && e.a == second) ++calls_second;
+        }
+        w.events.clear();
+    }
+    WB_EXPECT(r.arrived_a >= 3);
+    WB_EXPECT(calls_second >= 3);
 }

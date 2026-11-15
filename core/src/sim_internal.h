@@ -51,6 +51,7 @@ u32 town_nearest(const World& w, i32 x, i32 y);  // the town a tile belongs to, 
 
 // economy.cpp
 void economy_step(World& w);
+i64 tile_upkeep(const Tile& t);                         // a year's upkeep of what its owner has on a tile
 void upkeep_by_chunk(World& w, i64* upkeep);           // a year's upkeep per company (kMaxCompanies), by chunk, cached                          // once a tick, before the trains
 void industries_month(World& w);                      // once an economy month: service, closing, opening (industries.cpp)
 void station_update_acceptance(World& w, u32 slot);   // which cargo the buildings in reach want

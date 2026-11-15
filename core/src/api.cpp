@@ -27,6 +27,7 @@ bool Sim::load_map(std::string_view map_text, std::string* err) {
     loaded.log = world_.log;
     world_ = std::move(loaded);
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
     return true;
 }
@@ -35,6 +36,7 @@ bool Sim::load_state(const u8* data, std::size_t size, std::string* err) {
     std::lock_guard<std::mutex> lock(world_mutex_);
     if (!world_.load_snapshot(data, size, content_, err)) return false;
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
     return true;
 }
@@ -43,6 +45,7 @@ void Sim::new_world(i32 width, i32 height, i32 base_level, u64 seed) {
     std::lock_guard<std::mutex> lock(world_mutex_);
     world_.init(content_, width, height, base_level, seed);
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
 }
 
@@ -168,6 +171,7 @@ void publish_air(const World& w, Snapshot& snap) {
 
 void Sim::publish() {
     std::lock_guard<std::mutex> lock(world_mutex_);
+    flows_tick_ = 0xFFFFFFFFu; // the world was changed directly: gather the demand afresh
     publish_locked();
 }
 
@@ -320,6 +324,7 @@ void Sim::publish_locked() {
             out.transferred_last_month = sc.transferred_last;
             if (!sc.packets.empty()) demand_station_groups(world_, sc, out.groups);
         }
+        v.slots.assign(st.parts.size(), 0);
         snap->stations.push_back(std::move(v));
     }
     for (u32 i = 0; i < world_.industries.slot_count(); ++i) {
@@ -352,9 +357,17 @@ void Sim::publish_locked() {
         snap->industries.push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;
-    std::vector<std::vector<DestinationView>> town_dest, industry_dest;
-    demand_flows(world_, snap->flows, &town_dest, &industry_dest);
-    for (std::size_t k = 0; k < industry_dest.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = std::move(industry_dest[k]);
+    if (flows_tick_ == 0xFFFFFFFFu || world_.tick < flows_tick_ || world_.tick - flows_tick_ >= static_cast<u32>(kTicksPerSecond) ||
+        (world_.demand_rule == kDemandAnywhere) != flows_cache_.empty()) {
+        flows_cache_.clear();
+        town_dest_cache_.clear();
+        industry_dest_cache_.clear();
+        demand_flows(world_, flows_cache_, &town_dest_cache_, &industry_dest_cache_);
+        flows_tick_ = world_.tick;
+    }
+    snap->flows = flows_cache_;
+    const std::vector<std::vector<DestinationView>>& town_dest = town_dest_cache_;
+    for (std::size_t k = 0; k < industry_dest_cache_.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = industry_dest_cache_[k];
     for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
         if (!world_.towns.alive_at(i)) continue;
         const Town& town = world_.towns.at(i);
@@ -373,7 +386,7 @@ void Sim::publish_locked() {
         v.no_room = town.no_room;
         v.want_cargo = static_cast<i16>(town_want_of(world_, town, v.want_amount));
         if (v.want_cargo >= 0) v.want_received_last_month = town.received_last[v.want_cargo];
-        if (snap->towns.size() < town_dest.size()) v.destinations = std::move(town_dest[snap->towns.size()]);
+        if (snap->towns.size() < town_dest.size()) v.destinations = town_dest[snap->towns.size()];
         snap->towns.push_back(std::move(v));
     }
     for (u32 i = 0; i < world_.lines.slot_count(); ++i) {
@@ -460,6 +473,60 @@ void Sim::publish_locked() {
         snap->trains.push_back(std::move(v));
     }
 
+    // Road vehicles (docs/core/api.md 20.3), and the places they hold at stops.
+    snap->road_vehicles.reserve(world_.road_vehicles.live_count());
+    for (u32 i = 0; i < world_.road_vehicles.slot_count(); ++i) {
+        if (!world_.road_vehicles.alive_at(i)) continue;
+        const RoadVehicle& r = world_.road_vehicles.at(i);
+        present::RoadVehicleView v;
+        v.id = world_.road_vehicles.id_at(i);
+        v.state = static_cast<u8>(r.state);
+        v.reason = static_cast<u8>(r.reason);
+        v.owner = r.owner;
+        v.type = r.vehicles.empty() ? static_cast<u16>(0) : r.vehicles[0];
+        v.line = r.line;
+        v.station = r.last_station;
+        v.depot = r.state == RoadState::InDepot || r.state == RoadState::LeavingDepot ? r.depot : kNoId;
+        v.depot_target = r.depot_target;
+        v.slot = r.slot;
+        v.at_stop = r.at_stop;
+        if (const Line* line = world_.lines.get(r.line); line != nullptr && !line->stops.empty() && r.depot_target == kNoId)
+            v.next_station = line->stops[(r.at_stop ? r.next_stop + 1u : r.next_stop) % line->stops.size()].station;
+        v.path = r.path;
+        v.head_idx = r.head_idx;
+        v.head_off = r.head_off;
+        v.last_move_q = r.last_move_q;
+        v.speed_q = r.speed_q;
+        v.odometer_mm = r.odometer_mm;
+        v.length_mm = r.length_mm;
+        for (const CargoLoad& l : r.cargo) v.load += l.amount;
+        for (const u16 t : r.vehicles)
+            if (t < world_.content->vehicles.size()) v.capacity += static_cast<u32>(max_of(world_.content->vehicles[t].capacity, 0));
+        v.income_month = r.month.income;
+        v.income_last_month = r.last_month.income;
+        v.income_total = r.income_total;
+        v.cost_month = r.month.cost;
+        v.cost_last_month = r.last_month.cost;
+        v.value = road_vehicle_value(world_, r);
+        v.age_years = static_cast<i32>(train_age_q16(world_, r) >> 16);
+        if (const VehicleType* e = train_engine(world_, r)) v.life_years = e->life_years;
+        v.reliability = train_reliability(world_, r);
+        if (r.at_stop && !r.path.empty()) { // the place it holds
+            const u32 ti = r.path[r.head_idx].tile;
+            const Tile& t = world_.map.tile_at(ti);
+            if (t.station != 0 && world_.stations.alive_at(t.station - 1u)) {
+                const Station& st = world_.stations.at(t.station - 1u);
+                const u32 sid = world_.stations.id_at(t.station - 1u);
+                for (StationStatus& ss : snap->stations) {
+                    if (ss.id != sid) continue;
+                    for (std::size_t k = 0; k < st.parts.size() && k < ss.slots.size(); ++k)
+                        if (st.parts[k].contains(world_.map.tile_x(ti), world_.map.tile_y(ti))) ss.slots[k] = static_cast<u8>(ss.slots[k] | (1u << (r.slot & 7u)));
+                    break;
+                }
+            }
+        }
+        snap->road_vehicles.push_back(std::move(v));
+    }
     publish_air(world_, *snap);
 
     std::lock_guard<std::mutex> lock(out_mutex_);

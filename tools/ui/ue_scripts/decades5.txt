@@ -17,7 +17,7 @@ wait 30
 waitfor ingame
 wait 200
 expect year 2030
-xkey Eight
+xkey Six
 expect tool guideway
 cam set 1190 840 20 48 900
 wait 60
@@ -30,7 +30,7 @@ xkey Escape
 xrelease
 wait 20
 tool none
-xkey Eight
+xkey Six
 # a bend with room for its curve, over open fields: the strip reads "curve 482 m, 180 km/h"; nothing in the way
 xdrag map:980,700 map:1330,850 160 hold
 jshot d30b_guideway_curve_fits
@@ -40,7 +40,7 @@ xrelease
 wait 20
 tool none
 # a guideway that builds (the integration smoke's route, found with the core's drag tool: 200,204 -> 760,204)
-xkey Eight
+xkey Six
 cam set 480 230 20 50 700
 wait 60
 xdrag map:200,204 map:760,204 160 hold

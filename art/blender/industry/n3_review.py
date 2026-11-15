@@ -43,6 +43,8 @@ def stops(era):
         E.opt(f"stop_lorry_{era}_a", -8.0, y, 90.0)
     for y in (8.0, 16.0):
         E.opt(f"depot_road_{DEPOT[era]}_a", -8.0, y, 90.0)
+    E.opt(f"stop_bus_bay_{era}_a", -8.0, 0.0, 90.0)          # beside the drive-through stop, opening onto the road
+    E.opt(f"stop_lorry_kerb_{era}_a", 0.0, -24.0, 0.0)       # a goods stop on the road further down
     h = HOUSES[era]
     off = 8.0 if "1890" in h[0] else 12.0
     for i, y in enumerate((-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0)):
@@ -64,7 +66,9 @@ def stops(era):
     R.shoot(f"n3_stops_{era}", [("game", dict(shot=(120.0, 135.0, 1.4, 40.0), az=225.0, target=(-3.0, 0.0, 2.0))),
                                 ("near", dict(shot=(26.0, 85.0, 2.0, 26.0), az=235.0, target=(0.5, 0.5, 1.4))),
                                 ("depot", dict(shot=(34.0, 85.0, 2.0, 26.0), az=60.0, target=(-7.5, 12.0, 2.5))),
-                                ("bays", dict(shot=(34.0, 85.0, 2.0, 30.0), az=110.0, target=(-8.0, -12.0, 1.8)))])
+                                ("bays", dict(shot=(34.0, 85.0, 2.0, 30.0), az=110.0, target=(-8.0, -12.0, 1.8))),
+                                ("kerb", dict(shot=(26.0, 85.0, 2.0, 28.0), az=235.0, target=(0.0, -24.0, 1.2))),
+                                ("busbay", dict(shot=(24.0, 85.0, 2.0, 30.0), az=120.0, target=(-7.0, 0.0, 1.2)))])
 
 
 def industry(aid, surface="tarred"):
@@ -114,7 +118,59 @@ def loads():
                          ("near2", dict(shot=(30.0, 85.0, 2.0, 30.0), az=210.0, target=(10.0, 2.0, 0.8)))])
 
 
+CHAINS = {"wood": [("industry_forest_1900_a", "industry_forest_1980_a"), ("industry_sawmill_1890_a", "industry_sawmill_1975_a"),
+                   ("industry_papermill_1890_a", "industry_papermill_1975_a"), ("industry_printworks_1910_a", "industry_printworks_1985_a")],
+          "steel": [("industry_ironmine_1890_a", "industry_ironmine_1970_a"), ("industry_steelworks_1900_a", "industry_steelworks_1970_a"),
+                    ("industry_factory_1890_a", "industry_factory_1990_a")],
+          "oil": [("industry_oilwells_1900_a", "industry_oilwells_1970_a"), ("industry_refinery_1910_a", "industry_refinery_1970_a"),
+                  ("industry_fueldepot_1920_a", "industry_fueldepot_1980_a")]}
+
+
+def chain(name):
+    """A chain's industries along a straight road (X): the early ones north of it, their modern successors south of it,
+    turned to face the road, the flora area's trees on the forests' anchors. One game-camera view and two halves."""
+    import random
+    R.reset()
+    pr = random.Random(5)
+    pairs = CHAINS[name]
+    x = 0.0
+    gap = 8.0
+    xs = []
+    for early, modern in pairs:
+        w = max(R.source(early)["side"]["footprint_tiles"][0], R.source(modern)["side"]["footprint_tiles"][0]) * 8.0
+        xs.append(x + w / 2)
+        x += w + gap
+    total = x - gap
+    for (early, modern), cx in zip(pairs, xs):
+        cx -= total / 2
+        for aid, side in ((early, 1), (modern, -1)):
+            d = R.source(aid)["side"]["footprint_tiles"][1] * 8.0
+            cy = side * (4.0 + d / 2)
+            rot = 0.0 if side > 0 else 180.0
+            R.place(aid, cx, cy, rot)
+            for an, p in (R.source(aid)["side"].get("anchors") or {}).items():
+                if an.startswith("tree_"):
+                    px, py = (p[0], p[1]) if side > 0 else (-p[0], -p[1])
+                    kind = pr.choice(("tree_spruce_a", "tree_spruce_b", "tree_spruce_c", "tree_pine_a"))
+                    for part in ("_wood", "_foliage"):
+                        E.opt(kind + part, cx + px, cy + py, pr.uniform(0, 360), category="nature")
+    xx = -total / 2 - 8.0
+    while xx <= total / 2 + 8.0:
+        E.opt("road_tarmac_straight", xx + 4.0, 0.0, 90.0, category="road")
+        xx += 8.0
+    R.ground("n3chain" + name, [], size=max(220.0, total * 1.2), flat_r=max(80.0, total * 0.65))
+    R.shoot("n3_chain_" + name, [("game", dict(shot=(total * 2.6 + 80.0, 135.0, 1.4, 40.0), az=225.0, target=(0.0, 0.0, 6.0))),
+                                 ("early", dict(shot=(total * 1.5 + 40.0, 135.0, 1.4, 40.0), az=200.0, target=(0.0, 16.0, 6.0))),
+                                 ("modern", dict(shot=(total * 1.5 + 40.0, 135.0, 1.4, 40.0), az=20.0, target=(0.0, -16.0, 6.0)))])
+
+
 def main():
+    for c in [v for v in R.ARGS.get("chains", "").split(",") if v]:
+        try:
+            chain(c)
+        except Exception:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
     if R.ARGS.get("loads"):
         try:
             loads()

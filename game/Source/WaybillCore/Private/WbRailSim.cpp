@@ -12,6 +12,8 @@
 #include "wb/turtle.h"
 #include "wb/present/traffic.h"
 #include "wb/present/why.h"
+#include "wb/road.h"
+#include "wb/water.h"
 
 using namespace wb;
 
@@ -407,6 +409,20 @@ bool FWbRailSim::ChunkUnchanged(const wb::Map& Now, const wb::Map& Older, wb::i3
 void FWbRailSim::RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile) { wb::present::road_traffic(Snapshot, PerTile); }   // rail (the decades)
 wb::i32 FWbRailSim::MotorSharePermille(wb::i32 Year) { return wb::present::motor_share_permille(Year); }   // rail (the decades)
 bool FWbRailSim::CurveLine(const wb::Map& Map, const wb::TrackCurve& Curve, double StepM, std::vector<wb::present::Vec2>& Out) { return wb::present::curve_line(Map, Curve, StepM, Out); }   // rail (the decades)
+// >>> modes (engine C, night 3)
+#ifdef WB_HAVE_SHIP_POSE
+void FWbRailSim::PoseShip(const wb::Map& Map, const wb::Content& Content, const wb::present::ShipView& View, double Alpha, wb::present::ShipPose& Out) { wb::present::pose_ship(Map, Content, View, Alpha, Out); }
+void FWbRailSim::PoseLock(const wb::present::LockView& View, double Alpha, wb::present::LockPose& Out) { wb::present::pose_lock(View, Alpha, Out); }
+#endif
+#ifdef WB_HAVE_AIR_POSE
+void FWbRailSim::PoseAircraft(const wb::present::AircraftView& View, double Alpha, wb::present::AircraftPose& Out) { wb::present::pose_aircraft(View, Alpha, Out); }
+void FWbRailSim::AirportDraw(const wb::Content& Content, const wb::present::AirportView& View, wb::present::AirportDraw& Out) { wb::present::airport_draw(Content, View, Out); }
+#endif
+#ifdef WB_HAVE_ROAD_POSE
+void FWbRailSim::PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out) { wb::present::pose_road_vehicle(Map, Content, View, Alpha, Out); }
+void FWbRailSim::RoadPlace(const wb::Map& Map, const wb::present::RoadVehicleView& View, double Alpha, double BehindM, wb::present::RoadPlace& Out) { wb::present::road_place(Map, View, Alpha, BehindM, Out); }
+#endif
+// <<< modes
 
 wb::Command FWbRailSim::Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station) const
 {
@@ -434,6 +450,29 @@ wb::Command FWbRailSim::Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis
 }
 
 wb::Command FWbRailSim::Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const { return wb::tool::depot(Map, X, Y, Entry); }
+
+wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls) const
+{
+	wb::tool::RoadDragOptions O;
+	O.bend_late = bBendLate;
+	O.cls = Cls;
+	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
+}
+
+wb::Command FWbRailSim::DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const
+{
+	return wb::tool::drag_road_remove(Map, AX, AY, BX, BY);
+}
+
+wb::Command FWbRailSim::DragCanal(const wb::Map& Map, int X0, int Y0, int X1, int Y1, bool bBendLate) const
+{
+	return wb::tool::drag_canal(Map, *Content_, X0, Y0, X1, Y1, bBendLate);
+}
+
+wb::Command FWbRailSim::SuggestLock(const wb::Map& Map, int X, int Y) const
+{
+	return wb::tool::suggest_lock(Map, X, Y);
+}
 
 wb::Plan FWbRailSim::Plan(const wb::Command& C) const { return Sim_ ? Sim_->plan(C) : wb::Plan(); }
 

@@ -131,7 +131,7 @@ struct Plan {
     // and the houses inside it (map object ids), for the ghost.
     i32 noise[4] = {0, 0, -1, -1};
     std::vector<u32> noise_houses;
-    // LayTrack whose items run end to end, BuildPlatform, BuildDepot (docs/core/api.md 23.2): the
+    // LayTrack whose items run end to end, BuildPlatform, BuildDepot (docs/core/api.md 25.2): the
     // line's named parts in order, and its side profile (one point per node; LayTrack only).
     std::vector<PlanPart> parts;
     std::vector<ProfilePoint> profile;

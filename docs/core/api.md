@@ -3125,3 +3125,13 @@ Long enough for the company's longest train plus 2 m at each end (whole tiles, 3
 the first train), along the track under tile (x, y) (else `axis`), centred on it as far as it can be while
 both ends stay clear of turnouts, crossings, roads, buildings and other stations. Otherwise as
 `tool::platform` (the level that moves least earth, relaying track that climbs).
+
+### 25.9 A drag onto a station lays its throat
+
+A single-track drag (`drag_track` or `route_track`) that ends on the end of a platform track, its last
+pieces running straight on into it, also joins the station's other platform tracks beside that one (up to
+eight each side): a ladder per side, a diagonal spine leaving the line one tile per track before the
+station and a straight from each of its nodes to the next track's end, flat at the platform's level. Every
+track can then be reached from the line and the line from every track. The pieces come after the line's
+own items (counted in `Command::a[5]` with a double track's second line). Not yet: a drag that starts from
+a platform end, and double track into a station.

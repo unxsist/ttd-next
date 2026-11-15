@@ -718,3 +718,39 @@ WB_TEST(relief_a_platform_sizes_itself_for_the_longest_train) {
     WB_EXPECT_EQ(d.a[3], 5);
     WB_EXPECT_EQ(d.a[0], 18);
 }
+
+WB_TEST(relief_a_drag_onto_a_platform_end_lays_the_throat) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // A station of three platform tracks (rows 29, 30, 31), x 60 to 67.
+    for (const i32 row : {29, 30, 31}) WB_MUST(w, tool::platform(w.map, 60, row, kAxisEW, 8));
+    // The line arrives on the middle track's west end: the throat joins all three.
+    const Command c = tool::drag_track(w.map, *content, west_node(30, 30), west_node(60, 30), tool::DragOptions{});
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(w.execute(c).ok());
+    // Every platform track's west end has track leading on; and from each, the line can be reached.
+    for (const i32 row : {29, 31}) WB_EXPECT(w.map.tile(59, row).track == piece_bit(kPieceEW) || (w.map.tile(59, row).track & piece_bit(kPieceEW)) != 0);
+    i32 turnouts = 0;
+    for (i32 x = 50; x < 60; ++x)
+        for (i32 y = 28; y <= 32; ++y) {
+            const u8 t = w.map.tile(x, y).track;
+            if ((t & (t - 1)) != 0) ++turnouts;
+        }
+    WB_EXPECT(turnouts >= 1);
+    // Following the track west from each outer platform reaches the line (row 30, x 40).
+    for (const i32 row : {29, 31}) {
+        PieceRef r = make_ref(w.map.tile_index(60, row), kLayerSurface, kPieceEW, 1); // running west
+        bool reached = false;
+        for (int k = 0; k < 64 && !reached; ++k) {
+            RefList next;
+            successors(w.map, r, next);
+            if (next.n == 0) break;
+            r = next.v[0];
+            reached = w.map.tile_y(ref_tile(r)) == 30 && w.map.tile_x(ref_tile(r)) <= 50;
+        }
+        WB_EXPECT(reached);
+    }
+}

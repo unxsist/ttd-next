@@ -54,7 +54,7 @@
  "textures": 0,
  "bytes": 1303028,
  "problems": [],
- "notes": "Shipyard (ship depot), one tile, the water at -Y: the slip runs 2.5 m beyond the front edge under the water in front. Origin on the yard's ground.",
+ "notes": "Shipyard (ship depot): a timber boatyard of about 1870: a wooden barge in frame on the slip. One tile, the water at -Y: the slip runs 2.5 m beyond the front edge under the water in front. Origin on the yard's ground.",
  "wmask": {
   "file": "boatyard_a_wmask.png",
   "size": 1024,
@@ -64,7 +64,7 @@
   "coverage": 0.417,
   "area_m2": 572.66,
   "borrowed_faces": 0,
-  "seconds": 5.0,
+  "seconds": 12.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

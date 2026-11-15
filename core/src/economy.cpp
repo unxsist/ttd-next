@@ -307,15 +307,28 @@ void town_produce(World& w, u32 slot) {
     const Map& m = w.map;
     const i32 kinds[2] = {w.content->passengers, w.content->mail};
     const i32 rates[2] = {kPaxRate, kMailRate};
-    // Only stations near the town can matter: gather them once.
+    // Only stations near the town can matter: gather them once (those whose reach box meets the box of
+    // the town's houses), with their boxes, so each house asks only the stations whose box holds it.
+    ReachBox town_box;
+    for (const House& h : town.houses) {
+        town_box.x0 = min_of(town_box.x0, m.tile_x(h.tile));
+        town_box.y0 = min_of(town_box.y0, m.tile_y(h.tile));
+        town_box.x1 = max_of(town_box.x1, m.tile_x(h.tile));
+        town_box.y1 = max_of(town_box.y1, m.tile_y(h.tile));
+    }
     std::vector<u32> candidates;
+    std::vector<ReachBox> boxes;
     for (u32 s = 0; s < w.stations.slot_count(); ++s) {
         if (!w.stations.alive_at(s)) continue;
         const Station& st = w.stations.at(s);
         bool collects = false;
         for (int k = 0; k < 2; ++k)
             collects = collects || (kinds[k] >= 0 && kinds[k] < kMaxCargo && st.cargo[kinds[k]].active);
-        if (collects) candidates.push_back(s);
+        if (!collects) continue;
+        const ReachBox b = station_reach_box(m, st);
+        if (b.x1 < town_box.x0 || b.x0 > town_box.x1 || b.y1 < town_box.y0 || b.y0 > town_box.y1) continue;
+        candidates.push_back(s);
+        boxes.push_back(b);
     }
     // Under the destinations rule the units are gathered per station and given their
     // destinations together (docs/core/api.md 19).
@@ -338,10 +351,11 @@ void town_produce(World& w, u32 slot) {
             (k == 0 ? town.month.passengers_offered : town.month.mail_offered) += units;
             StationCargo* best = nullptr;
             shares.clear();
-            for (const u32 s : candidates) {
+            for (std::size_t ci = 0; ci < candidates.size(); ++ci) {
+                const u32 s = candidates[ci];
                 Station& st = w.stations.at(s);
                 StationCargo& sc = st.cargo[c];
-                if (!sc.active || !station_reaches(m, st, h.tile)) continue;
+                if (!sc.active || !boxes[ci].has(m.tile_x(h.tile), m.tile_y(h.tile)) || !station_reaches(m, st, h.tile)) continue;
                 shares.push_back(RatedShare{s, sc.rating, 0});
                 if (best == nullptr || sc.rating > best->rating) best = &sc;
             }

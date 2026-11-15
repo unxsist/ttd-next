@@ -1536,7 +1536,7 @@ vehicle motorbarge_oil
   capacity oil 300
   years 1905 1965
   life 40
-  asset ship_motorbarge_1905_a
+  asset ship_motorbarge_1905_tank_a
 end
 vehicle motorbarge_fuel
   name "Motor barge (fuel)"
@@ -1552,7 +1552,7 @@ vehicle motorbarge_fuel
   capacity fuel 300
   years 1905 1965
   life 40
-  asset ship_motorbarge_1905_a
+  asset ship_motorbarge_1905_tank_a
 end
 vehicle coaster_coal
   name "Motor coaster (coal)"
@@ -2266,14 +2266,14 @@ vehicle lorry_1932_coal
   successor lorry_1972_coal
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_tipper_a
+  length 6630
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 865 4865
   price 3400
   running_cost 420
   capacity coal 8
@@ -2291,14 +2291,14 @@ vehicle lorry_1932_grain
   successor lorry_1972_grain
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_bulk_a
+  length 6630
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 865 4865
   price 3400
   running_cost 420
   capacity grain 8
@@ -2316,14 +2316,14 @@ vehicle lorry_1932_pulp
   successor lorry_1972_pulp
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_bulk_a
+  length 6630
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 865 4865
   price 3400
   running_cost 420
   capacity pulp 8
@@ -2341,14 +2341,14 @@ vehicle lorry_1932_iron_ore
   successor lorry_1972_iron_ore
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_tipper_a
+  length 6630
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 865 4865
   price 3400
   running_cost 420
   capacity iron_ore 8
@@ -2366,14 +2366,14 @@ vehicle lorry_1932_flour
   successor lorry_1972_flour
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_box_a
+  length 6616
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 858 4858
   price 3400
   running_cost 420
   capacity flour 8
@@ -2392,13 +2392,13 @@ vehicle lorry_1932_planks
   mode road
   role wagon
   asset lorry_1932_a
-  length 6696
+  length 6616
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 858 4858
   price 3400
   running_cost 420
   capacity planks 8
@@ -2416,14 +2416,14 @@ vehicle lorry_1932_paper
   successor lorry_1972_paper
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_box_a
+  length 6616
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 858 4858
   price 3400
   running_cost 420
   capacity paper 8
@@ -2442,13 +2442,13 @@ vehicle lorry_1932_steel
   mode road
   role wagon
   asset lorry_1932_a
-  length 6696
+  length 6616
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 858 4858
   price 3400
   running_cost 420
   capacity steel 8
@@ -2466,14 +2466,14 @@ vehicle lorry_1932_goods
   successor lorry_1972_goods
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_box_a
+  length 6616
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 858 4858
   price 3400
   running_cost 420
   capacity goods 8
@@ -2491,14 +2491,14 @@ vehicle lorry_1932_oil
   successor lorry_1972_oil
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_tanker_a
+  length 6680
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 890 4890
   price 3400
   running_cost 420
   capacity oil 8
@@ -2516,14 +2516,14 @@ vehicle lorry_1932_fuel
   successor lorry_1972_fuel
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_tanker_a
+  length 6680
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 890 4890
   price 3400
   running_cost 420
   capacity fuel 8
@@ -2541,14 +2541,14 @@ vehicle lorry_1932_wood
   successor lorry_1972_wood
   mode road
   role wagon
-  asset lorry_1932_a
-  length 6696
+  asset lorry_1932_timber_a
+  length 6616
   mass 9000
   power 60000
   tractive 28000
   max_speed 13889
   brake 1500
-  guide 898 4898
+  guide 858 4858
   price 3400
   running_cost 420
   capacity wood 8
@@ -3246,7 +3246,7 @@ vehicle motorbarge1965_oil
   capacity oil 400
   years 1965 0
   life 45
-  asset ship_motorbarge_1965_a
+  asset ship_motorbarge_1965_tank_a
 end
 vehicle motorbarge1965_fuel
   name "Steel motor barge (fuel)"
@@ -3261,7 +3261,7 @@ vehicle motorbarge1965_fuel
   capacity fuel 400
   years 1965 0
   life 45
-  asset ship_motorbarge_1965_a
+  asset ship_motorbarge_1965_tank_a
 end
 vehicle motorbarge1965_wood
   name "Steel motor barge (wood)"
@@ -3961,3 +3961,118 @@ vehicle aircraft_2042_clean_a
   years 2040 0
   life 30
 end
+
+# ---- fleet ---- (tools/content/fleet_rows.py writes this part from art/export sidecars; docs/design/fleet.md)
+
+vehicle collier_coal
+  name "Steam collier (coal)"
+  duty freight_water
+  mode water
+  waters river
+  length 42000
+  beam 7200
+  max_speed 4167
+  price 5000
+  running_cost 900
+  capacity coal 300
+  years 1860 1935
+  life 35
+  asset ship_collier_1860_a
+end
+
+vehicle collier_iron_ore
+  name "Steam collier (ore)"
+  duty freight_water
+  mode water
+  waters river
+  length 42000
+  beam 7200
+  max_speed 4167
+  price 5000
+  running_cost 900
+  capacity iron_ore 300
+  years 1860 1935
+  life 35
+  asset ship_collier_1860_a
+end
+
+vehicle collier_grain
+  name "Steam collier (grain)"
+  duty freight_water
+  mode water
+  waters river
+  length 42000
+  beam 7200
+  max_speed 4167
+  price 5000
+  running_cost 900
+  capacity grain 300
+  years 1860 1935
+  life 35
+  asset ship_collier_1860_a
+end
+
+vehicle collier_goods
+  name "Steam collier (goods)"
+  duty freight_water
+  mode water
+  waters river
+  length 42000
+  beam 7200
+  max_speed 4167
+  price 5000
+  running_cost 900
+  capacity goods 300
+  years 1860 1935
+  life 35
+  asset ship_collier_1860_a
+end
+
+vehicle collier_steel
+  name "Steam collier (steel)"
+  duty freight_water
+  mode water
+  waters river
+  length 42000
+  beam 7200
+  max_speed 4167
+  price 5000
+  running_cost 900
+  capacity steel 300
+  years 1860 1935
+  life 35
+  asset ship_collier_1860_a
+end
+
+vehicle collier_wood
+  name "Steam collier (wood)"
+  duty freight_water
+  mode water
+  waters river
+  length 42000
+  beam 7200
+  max_speed 4167
+  price 5000
+  running_cost 900
+  capacity wood 300
+  years 1860 1935
+  life 35
+  asset ship_collier_1860_a
+end
+
+vehicle collier_planks
+  name "Steam collier (planks)"
+  duty freight_water
+  mode water
+  waters river
+  length 42000
+  beam 7200
+  max_speed 4167
+  price 5000
+  running_cost 900
+  capacity planks 300
+  years 1860 1935
+  life 35
+  asset ship_collier_1860_a
+end
+# ---- end fleet ----

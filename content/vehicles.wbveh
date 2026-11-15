@@ -1959,6 +1959,128 @@ vehicle van_2000_mail
   traction diesel
 end
 
+vehicle bus_1914_chara_a
+  name "Ashcombe charabanc"
+  duty coach_road
+  maker "Ashcombe"
+  successor bus_1925_sd_a
+  mode road
+  role coach
+  length 7486
+  mass 4000
+  power 30000
+  tractive 14000
+  max_speed 11111
+  brake 1200
+  guide 943 5693
+  price 2200
+  running_cost 500
+  capacity passengers 28
+  cab front
+  fare 1100
+  years 1913 1930
+  life 15
+  reliability 880
+  traction diesel
+end
+
+vehicle bus_1925_sd_a
+  name "Selwood saloon bus"
+  duty town_bus
+  maker "Selwood"
+  successor bus_1932_dd_a
+  mode road
+  role coach
+  length 7706
+  mass 6000
+  power 45000
+  tractive 18000
+  max_speed 15278
+  brake 1500
+  guide 1003 5603
+  price 2600
+  running_cost 600
+  capacity passengers 30
+  cab front
+  years 1922 1950
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle coach_1952_a
+  name "Penrose motor coach"
+  duty coach_road
+  maker "Penrose"
+  successor coach_1988_a
+  mode road
+  role coach
+  length 9290
+  mass 9000
+  power 100000
+  tractive 30000
+  max_speed 25000
+  brake 2000
+  guide 2120 6870
+  price 5500
+  running_cost 1100
+  capacity passengers 41
+  cab front
+  fare 1150
+  years 1950 1985
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle coach_1988_a
+  name "Orwell express coach"
+  duty coach_road
+  maker "Orwell"
+  mode road
+  role coach
+  length 12370
+  mass 13000
+  power 260000
+  tractive 50000
+  max_speed 30556
+  brake 2400
+  guide 2735 10205
+  price 12000
+  running_cost 1700
+  capacity passengers 49
+  cab front
+  fare 1150
+  years 1985 2035
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle bus_1998_artic_a
+  name "Fenwold articulated bus"
+  duty town_bus
+  maker "Fenwold"
+  mode road
+  role coach
+  trailer bus_1998_artic_a_rear 8020 12080
+  length 20090
+  mass 16000
+  power 220000
+  tractive 50000
+  max_speed 22222
+  brake 2200
+  guide 2830 9430
+  price 14000
+  running_cost 2200
+  capacity passengers 100
+  cab front
+  years 1998 2040
+  life 18
+  reliability 880
+  traction diesel
+end
+
 vehicle lorry_1905_coal
   name "Thornbury steam wagon (coal)"
   duty lorry
@@ -2867,8 +2989,8 @@ vehicle lorry_1972_coal
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_tipper_trailer 8693 4133
-  length 11580
+  trailer lorry_1972_artic_tipper_trailer 8693 3933
+  length 11380
   mass 32000
   power 220000
   tractive 90000
@@ -2893,8 +3015,8 @@ vehicle lorry_1972_grain
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_bulk_trailer 9293 4133
-  length 12180
+  trailer lorry_1972_artic_bulk_trailer 9293 3933
+  length 11980
   mass 32000
   power 220000
   tractive 90000
@@ -2919,8 +3041,8 @@ vehicle lorry_1972_pulp
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_bulk_trailer 9293 4133
-  length 12180
+  trailer lorry_1972_artic_bulk_trailer 9293 3933
+  length 11980
   mass 32000
   power 220000
   tractive 90000
@@ -2945,8 +3067,8 @@ vehicle lorry_1972_iron_ore
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_tipper_trailer 8693 4133
-  length 11580
+  trailer lorry_1972_artic_tipper_trailer 8693 3933
+  length 11380
   mass 32000
   power 220000
   tractive 90000
@@ -2971,8 +3093,8 @@ vehicle lorry_1972_flour
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4133
-  length 13140
+  trailer lorry_1972_artic_a_trailer 10015 3933
+  length 12940
   mass 32000
   power 220000
   tractive 90000
@@ -2997,8 +3119,8 @@ vehicle lorry_1972_planks
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_flat_trailer 10055 4133
-  length 12960
+  trailer lorry_1972_artic_flat_trailer 10055 3933
+  length 12760
   mass 32000
   power 220000
   tractive 90000
@@ -3023,8 +3145,8 @@ vehicle lorry_1972_paper
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4133
-  length 13140
+  trailer lorry_1972_artic_a_trailer 10015 3933
+  length 12940
   mass 32000
   power 220000
   tractive 90000
@@ -3049,8 +3171,8 @@ vehicle lorry_1972_steel
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_flat_trailer 10055 4133
-  length 12960
+  trailer lorry_1972_artic_flat_trailer 10055 3933
+  length 12760
   mass 32000
   power 220000
   tractive 90000
@@ -3075,8 +3197,8 @@ vehicle lorry_1972_goods
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_a_trailer 10015 4133
-  length 13140
+  trailer lorry_1972_artic_a_trailer 10015 3933
+  length 12940
   mass 32000
   power 220000
   tractive 90000
@@ -3101,8 +3223,8 @@ vehicle lorry_1972_oil
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_tanker_trailer 10000 4133
-  length 12933
+  trailer lorry_1972_artic_tanker_trailer 10000 3933
+  length 12733
   mass 32000
   power 220000
   tractive 90000
@@ -3127,8 +3249,8 @@ vehicle lorry_1972_fuel
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_tanker_trailer 10000 4133
-  length 12933
+  trailer lorry_1972_artic_tanker_trailer 10000 3933
+  length 12733
   mass 32000
   power 220000
   tractive 90000
@@ -3153,8 +3275,8 @@ vehicle lorry_1972_wood
   mode road
   role wagon
   asset lorry_1972_artic_a
-  trailer lorry_1972_artic_timber_trailer 9855 4133
-  length 12860
+  trailer lorry_1972_artic_timber_trailer 9855 3933
+  length 12660
   mass 32000
   power 220000
   tractive 90000
@@ -3178,8 +3300,8 @@ vehicle lorry_2000_coal
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_tipper_trailer 10293 4873
-  length 13620
+  trailer lorry_2000_artic_tipper_trailer 10293 4623
+  length 13370
   mass 40000
   power 330000
   tractive 120000
@@ -3203,8 +3325,8 @@ vehicle lorry_2000_grain
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_bulk_trailer 10893 4873
-  length 14219
+  trailer lorry_2000_artic_bulk_trailer 10893 4623
+  length 13969
   mass 40000
   power 330000
   tractive 120000
@@ -3228,8 +3350,8 @@ vehicle lorry_2000_pulp
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_bulk_trailer 10893 4873
-  length 14219
+  trailer lorry_2000_artic_bulk_trailer 10893 4623
+  length 13969
   mass 40000
   power 330000
   tractive 120000
@@ -3253,8 +3375,8 @@ vehicle lorry_2000_iron_ore
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_tipper_trailer 10293 4873
-  length 13620
+  trailer lorry_2000_artic_tipper_trailer 10293 4623
+  length 13370
   mass 40000
   power 330000
   tractive 120000
@@ -3278,8 +3400,8 @@ vehicle lorry_2000_flour
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_a_trailer 13980 4873
-  length 17063
+  trailer lorry_2000_artic_a_trailer 13980 4623
+  length 16813
   mass 40000
   power 330000
   tractive 120000
@@ -3303,8 +3425,8 @@ vehicle lorry_2000_planks
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_flat_trailer 13655 4873
-  length 17001
+  trailer lorry_2000_artic_flat_trailer 13655 4623
+  length 16751
   mass 40000
   power 330000
   tractive 120000
@@ -3328,8 +3450,8 @@ vehicle lorry_2000_paper
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_a_trailer 13980 4873
-  length 17063
+  trailer lorry_2000_artic_a_trailer 13980 4623
+  length 16813
   mass 40000
   power 330000
   tractive 120000
@@ -3353,8 +3475,8 @@ vehicle lorry_2000_steel
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_flat_trailer 13655 4873
-  length 17001
+  trailer lorry_2000_artic_flat_trailer 13655 4623
+  length 16751
   mass 40000
   power 330000
   tractive 120000
@@ -3378,8 +3500,8 @@ vehicle lorry_2000_goods
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_a_trailer 13980 4873
-  length 17063
+  trailer lorry_2000_artic_a_trailer 13980 4623
+  length 16813
   mass 40000
   power 330000
   tractive 120000
@@ -3403,8 +3525,8 @@ vehicle lorry_2000_oil
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_tanker_trailer 12200 4873
-  length 15573
+  trailer lorry_2000_artic_tanker_trailer 12200 4623
+  length 15323
   mass 40000
   power 330000
   tractive 120000
@@ -3428,8 +3550,8 @@ vehicle lorry_2000_fuel
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_tanker_trailer 12200 4873
-  length 15573
+  trailer lorry_2000_artic_tanker_trailer 12200 4623
+  length 15323
   mass 40000
   power 330000
   tractive 120000
@@ -3453,8 +3575,8 @@ vehicle lorry_2000_wood
   mode road
   role wagon
   asset lorry_2000_artic_a
-  trailer lorry_2000_artic_timber_trailer 12855 4873
-  length 16300
+  trailer lorry_2000_artic_timber_trailer 12855 4623
+  length 16050
   mass 40000
   power 330000
   tractive 120000
@@ -4466,6 +4588,7 @@ vehicle loco_mixed_1906_a
   name "Osprey class 4-6-0"
   duty mixed
   maker "Northgate Works"
+  successor loco_mixed_1946_a
   tender tender_large_a
   role loco
   length 11800
@@ -4511,6 +4634,7 @@ vehicle loco_heavy_1911_a
   name "Bittern class 2-8-0"
   duty freight
   maker "Calderbank Foundry"
+  successor loco_heavy_1954_a
   tender tender_large_b
   role loco
   length 12100
@@ -4532,6 +4656,150 @@ vehicle loco_heavy_1911_a
   life 40
   reliability 920
   traction steam
+end
+
+vehicle tender_large_c
+  name "Goshawk large tender"
+  duty tender
+  maker "Ashby & Kell"
+  role tender
+  length 7600
+  axle 1250 625
+  axle 3550 625
+  axle 5850 625
+  guide 1250 5850
+  mass 50000
+  brake 800
+  price 2200
+  running_cost 120
+  stays_with_engine
+  years 1922 1958
+  life 35
+end
+
+vehicle loco_express_1922_a
+  name "Goshawk class 4-6-0 express"
+  duty express
+  maker "Ashby & Kell"
+  successor loco_stream_1937_a
+  tender tender_large_c
+  role loco
+  length 12600
+  bogie 2100 480 -1100 1100
+  axle 4350 1000 driver
+  axle 6550 1000 driver
+  axle 8750 1000 driver
+  guide 2100 6550
+  mass 80000
+  power 1300000
+  tractive 120000
+  max_speed 37500
+  brake 800
+  price 14000
+  running_cost 2200
+  cab front
+  years 1922 1958
+  life 35
+  reliability 890
+  traction steam
+end
+
+vehicle tender_late_a
+  name "High-sided tender"
+  duty tender
+  maker "Northgate Works"
+  role tender
+  length 8100
+  axle 1300 600
+  axle 3800 600
+  axle 6300 600
+  guide 1300 6300
+  mass 50000
+  brake 800
+  price 2200
+  running_cost 120
+  stays_with_engine
+  years 1946 1968
+  life 30
+end
+
+vehicle loco_mixed_1946_a
+  name "Redstart class 2-6-0"
+  duty mixed
+  maker "Northgate Works"
+  successor loco_diesel_1959_bobo_a
+  tender tender_late_a
+  role loco
+  length 11200
+  bogie 1700 480 0
+  axle 3750 800 driver
+  axle 5650 800 driver
+  axle 7550 800 driver
+  guide 1700 5650
+  mass 60000
+  power 950000
+  tractive 125000
+  max_speed 27778
+  brake 800
+  price 12000
+  running_cost 1500
+  cab front
+  years 1946 1966
+  life 30
+  reliability 950
+  traction steam
+end
+
+vehicle loco_heavy_1954_a
+  name "Fieldfare class 2-10-0"
+  duty freight
+  maker "Calderbank Foundry"
+  tender tender_late_a
+  role loco
+  length 13400
+  bogie 1550 460 0
+  axle 3350 750 driver
+  axle 4950 750 driver
+  axle 6550 750 driver
+  axle 8150 750 driver
+  axle 9750 750 driver
+  guide 1550 6550
+  mass 88000
+  power 1500000
+  tractive 200000
+  max_speed 22222
+  brake 800
+  price 17000
+  running_cost 2300
+  cab front
+  years 1952 1968
+  life 30
+  reliability 920
+  traction steam
+end
+
+vehicle loco_diesel_1959_bobo_a
+  name "Jackdaw class diesel"
+  duty mixed
+  maker "Brennock Engineering"
+  successor loco_diesel_2005_a
+  role loco
+  length 14300
+  bogie 2750 545 -1100 1100
+  bogie 11550 545 -1100 1100
+  guide 2750 11550
+  mass 72000
+  power 750000
+  tractive 180000
+  max_speed 33333
+  brake 800
+  price 13000
+  running_cost 1500
+  cab both
+  years 1959 1995
+  life 35
+  reliability 900
+  traction diesel
 end
 
 vehicle coach_4w_1850_a

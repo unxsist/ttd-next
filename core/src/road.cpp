@@ -2302,6 +2302,27 @@ bool lay_motorway_plan(World& w, MotorwayPlan& p) {
     return true;
 }
 
+void plan_interchange(World& w, const Command& c, bool exec, Plan& plan);
+
+// The interchanges of a laid plan whose crossing roads are there (the others are tried again each year).
+void build_plan_interchanges(World& w, MotorwayPlan& p) {
+    for (std::size_t i = 0; i < p.interchanges.size() && i < 32; ++i) {
+        if ((p.built & (1u << i)) != 0) continue;
+        const i32 hx = p.interchanges[i].first, hy = p.interchanges[i].second;
+        for (const i32 h : {2, 0}) { // the motorway's axis there (whichever plans)
+            Command c = cmd::build_interchange(hx, hy, h);
+            c.company = 0xFF;
+            Plan plan;
+            plan_interchange(w, c, false, plan);
+            if (!plan.ok()) continue;
+            Plan done;
+            plan_interchange(w, c, true, done);
+            p.built |= 1u << i;
+            break;
+        }
+    }
+}
+
 void plan_motorway_cmd(World& w, const Command& c, bool exec, Plan& plan) {
     const std::size_t ni = static_cast<std::size_t>(max_of(c.a[2], 0));
     if (c.a[0] < road_class_year(kRoadMotorway) || c.a[1] > 3 || c.ext.size() < 4 + ni * 2 || (c.ext.size() - ni * 2) % 2 != 0) {
@@ -2330,7 +2351,7 @@ void plan_motorway_cmd(World& w, const Command& c, bool exec, Plan& plan) {
         }
     }
     w.motorway_plans.push_back(p);
-    if (p.opens <= w.cal.year) lay_motorway_plan(w, w.motorway_plans.back());
+    if (p.opens <= w.cal.year && lay_motorway_plan(w, w.motorway_plans.back())) build_plan_interchanges(w, w.motorway_plans.back());
 }
 // ---- Interchanges (docs/core/api.md 24.6) ----------------------------------------------------------
 // A diamond: the crossing road meets four slip roads at grade beside the corridor (T junctions where it is first on
@@ -2491,8 +2512,10 @@ void road_command(World& w, const Command& c, bool exec, Plan& plan) {
 }
 
 void motorway_plans_year(World& w) {
-    for (MotorwayPlan& p : w.motorway_plans)
+    for (MotorwayPlan& p : w.motorway_plans) {
         if (p.state == 0 && p.opens <= w.cal.year) road_impl::lay_motorway_plan(w, p);
+        if (p.state == 1) road_impl::build_plan_interchanges(w, p);
+    }
 }
 
 } // namespace wb

@@ -464,6 +464,114 @@ bool trim_end(const Map& m, RoadRoute& route) {
 }
 } // namespace
 
+namespace {
+// The first piece of a route that crosses track other than square on the level (its index), or -1.
+i32 bad_crossing(const Map& m, const RoadRoute& route) {
+    i32 hx = route.hx, hy = route.hy;
+    for (std::size_t i = 0; i < route.heads.size(); ++i) {
+        const u8 h = route.heads[i];
+        const i32 nx = hx + kHeadingHx[h], ny = hy + kHeadingHy[h];
+        const i32 tx = (hx + nx) / 4, ty = (hy + ny) / 4;
+        if (m.has_tile(tx, ty) && m.tile(tx, ty).track != 0) {
+            u8 arms = 0;
+            for (int e = 0; e < 4; ++e)
+                if ((kEdgeHx[e] == hx - 2 * tx && kEdgeHy[e] == hy - 2 * ty) || (kEdgeHx[e] == nx - 2 * tx && kEdgeHy[e] == ny - 2 * ty)) arms = static_cast<u8>(arms | (1u << e));
+            if (!road_crossing_ok(m, tx, ty, static_cast<u16>(m.tile(tx, ty).road | make_road(kRoadStreet, arms, 0)))) return static_cast<i32>(i);
+        }
+        hx = nx;
+        hy = ny;
+    }
+    return -1;
+}
+Node route_node(const RoadRoute& route, std::size_t i) {
+    Node n{route.hx, route.hy};
+    for (std::size_t k = 0; k < i && k < route.heads.size(); ++k) {
+        n.hx += kHeadingHx[route.heads[k]];
+        n.hy += kHeadingHy[route.heads[k]];
+    }
+    return n;
+}
+// A dogleg, or when there is none exactly, one step in any heading first and then a dogleg (three legs at most).
+bool flexible_dogleg(Node from, Node to, bool diagonal_first, RoadRoute& out) {
+    if (road_dogleg(from, to, diagonal_first, out)) return true;
+    bool found = false;
+    i64 best = 0;
+    for (u8 h = 0; h < 8; ++h)
+        for (int first = 0; first < 2; ++first) {
+            // the extra step at the start, or at the end
+            RoadRoute r;
+            const Node mid = first == 0 ? Node{from.hx + kHeadingHx[h], from.hy + kHeadingHy[h]} : Node{to.hx - kHeadingHx[h], to.hy - kHeadingHy[h]};
+            if (!road_dogleg(first == 0 ? mid : from, first == 0 ? to : mid, diagonal_first, r)) continue;
+            RoadRoute full;
+            full.hx = from.hx;
+            full.hy = from.hy;
+            if (first == 0) full.heads.push_back(h);
+            full.heads.insert(full.heads.end(), r.heads.begin(), r.heads.end());
+            if (first == 1) full.heads.push_back(h);
+            if (!route_legal(full.hx, full.hy, full.heads)) continue;
+            i64 len = 0;
+            for (const u8 k : full.heads) len += (k & 1) != 0 ? kDiagonalMm : kStraightMm;
+            if (!found || len < best) {
+                found = true;
+                best = len;
+                out = full;
+            }
+        }
+    return found;
+}
+
+// Where a run crosses straight track at an angle, the route bends to cross it square on the level (a short S
+// through a crossing tile next to where the line meets the track), as near the drawn line as it can
+// (docs/mechanics/14 8.2). Returns false when some crossing has no square fix (the plan then says so there).
+bool square_crossings(const Map& m, RoadRoute& route, bool diagonal_first) {
+    for (int round = 0; round < 8; ++round) {
+        const i32 bad = bad_crossing(m, route);
+        if (bad < 0) return true;
+        const Node a = route_node(route, static_cast<std::size_t>(bad));
+        const u8 h = route.heads[static_cast<std::size_t>(bad)];
+        const i32 tx = (2 * a.hx + kHeadingHx[h]) / 4, ty = (2 * a.hy + kHeadingHy[h]) / 4;
+        const u8 track = m.tile(tx, ty).track;
+        if (track != piece_bit(kPieceNS) && track != piece_bit(kPieceEW)) return false; // diagonal track, points: a bridge (later)
+        const bool ns_track = track == piece_bit(kPieceNS);
+        const Node end = route_node(route, route.heads.size());
+        // Candidate crossing tiles: along the track, near this one.
+        bool found = false;
+        RoadRoute best;
+        i64 best_len = 0;
+        for (i32 d = -3; d <= 3; ++d) {
+            const i32 cx = ns_track ? tx : tx + d, cy = ns_track ? ty + d : ty;
+            if (!m.has_tile(cx, cy) || m.tile(cx, cy).track != track) continue;
+            // Cross it square: in by the edge facing the start, out by the opposite one.
+            const bool forward = ns_track ? (end.hx >= route.hx) : (end.hy >= route.hy);
+            const int in_e = ns_track ? (forward ? kEdgeW : kEdgeE) : (forward ? kEdgeS : kEdgeN);
+            const int out_e = (in_e + 2) & 3;
+            if (!road_crossing_ok(m, cx, cy, static_cast<u16>(m.tile(cx, cy).road | make_road(kRoadStreet, (1 << in_e) | (1 << out_e), 0)))) continue;
+            const Node ni{2 * cx + kEdgeHx[in_e], 2 * cy + kEdgeHy[in_e]};
+            const Node no{2 * cx + kEdgeHx[out_e], 2 * cy + kEdgeHy[out_e]};
+            RoadRoute r1, r2;
+            if (!flexible_dogleg(Node{route.hx, route.hy}, ni, diagonal_first, r1) || !flexible_dogleg(no, end, !diagonal_first, r2)) continue;
+            RoadRoute r = r1;
+            u8 hc = 0;
+            for (u8 k = 0; k < 8; ++k)
+                if (kHeadingHx[k] == no.hx - ni.hx && kHeadingHy[k] == no.hy - ni.hy) hc = k;
+            r.heads.push_back(hc);
+            r.heads.insert(r.heads.end(), r2.heads.begin(), r2.heads.end());
+            i64 len = 0;
+            for (const u8 k : r.heads) len += (k & 1) != 0 ? kDiagonalMm : kStraightMm;
+            len += static_cast<i64>(abs_of(d)) * 100; // nearest the line
+            if (!found || len < best_len) {
+                found = true;
+                best = r;
+                best_len = len;
+            }
+        }
+        if (!found) return false;
+        route = best;
+    }
+    return bad_crossing(m, route) < 0;
+}
+} // namespace
+
 Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt, Node* reached) {
     RoadRoute route;
     Node end = from;
@@ -477,7 +585,11 @@ Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt
                 end.hy += kHeadingHy[h];
             }
         }
-        curves = fit_road_curves(route, opt.cls, opt.curve_radius_m);
+        square_crossings(map, route, opt.bend_late);
+        RoadRoute fitted = route;
+        curves = fit_road_curves(fitted, opt.cls, opt.curve_radius_m);
+        if (bad_crossing(map, fitted) >= 0 && bad_crossing(map, route) < 0) curves.clear(); // a curve would cross the track askew: keep the kinks
+        else route = fitted;
         road_route_items(route, items);
         if (opt.bridges) mark_bridges(map, items);
     }

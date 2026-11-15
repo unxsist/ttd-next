@@ -330,6 +330,7 @@ private:
 	bool bStartOnTrack = false;                   // the drag started on track or road it snapped to (its node stays)
 	bool bBuyHouses = false;
 	double GhostT0 = 0.0;
+	int32 PreviewShown = 0;
 	TMap<FIntPoint, TArray<FVector4>> ContourCache;   // a tile's contour lines: (x0, y0, x1, y1), then (height, 0, 0, 0)
 	uint32 ContourRevision = 0xFFFFFFFFu;
 	double ContourEvery = 0.0;                         // when the ghost's build began (its cost is logged)                      // the player took the "buy the houses" fix for this drag

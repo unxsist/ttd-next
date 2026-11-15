@@ -1,0 +1,77 @@
+# What building costs on the 32 km region at 3440 x 1440 (build-lead): long track and road drags at the default camera
+# and zoomed out; with build.log_cost 1 every plan logs its worker and ghost times.
+#   tools/building/run.sh blcost tools/building/regioncost.txt --res 3440x1440 -wbplainstart -tune=C:/ttd/captures-build/tune_cost.txt
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+xmouse ui:card region
+xclick
+wait 10
+xkey Enter
+waitfor ingame
+wait 400
+xkey Y
+wait 10
+xkey One
+xmouse 700 500
+wait 20
+xpress
+wait 4
+xmove 300 60
+wait 20
+xmove 300 60
+wait 20
+xmove 300 60
+wait 20
+xmove 300 60
+wait 20
+xmove 300 60
+wait 20
+xmove 300 60
+wait 40
+jshot k01_track_default
+xrelease
+wait 200
+xwheel -6
+wait 90
+xmouse 500 400
+wait 20
+xpress
+wait 4
+xmove 400 100
+wait 20
+xmove 400 100
+wait 20
+xmove 400 100
+wait 20
+xmove 400 100
+wait 20
+xmove 400 100
+wait 20
+xmove 400 100
+wait 40
+jshot k02_track_far
+xrelease
+wait 300
+xkey U
+wait 10
+xkey One
+xmouse 600 900
+wait 20
+xpress
+wait 4
+xmove 400 -100
+wait 20
+xmove 400 -100
+wait 20
+xmove 400 -100
+wait 20
+xmove 400 -100
+wait 40
+jshot k03_road_far
+xrelease
+wait 200
+quit

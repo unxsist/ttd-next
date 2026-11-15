@@ -2435,6 +2435,7 @@ void AWbBuild::Box(const FVector& A, const FVector& B, double Width, double Thic
 
 void AWbBuild::FlushGhost()
 {
+	PreviewShown = PreviewPieces.Num();
 	FlushPreview();   // build-lead
 	if (!Ghost) { return; }
 	Ghost->ClearInstances();
@@ -2450,7 +2451,12 @@ void AWbBuild::FlushGhost()
 		Ghost->SetCustomData(i, MakeArrayView(Data, 4), i + 1 == Boxes.Num());
 	}
 	const double Ms = GhostT0 > 0.0 ? (FPlatformTime::Seconds() - GhostT0) * 1000.0 : 0.0;
-	if (Ms > 2.0) { UE_LOG(LogWb, Display, TEXT("LogWb: build: the ghost (%d boxes) took %.2f ms on the game thread"), Boxes.Num(), Ms); }
+	static const bool bLogCost = FWbTune::Get().F(TEXT("build.log_cost"), 0.0f) > 0.5f;
+	if (Ms > 2.0 || (bLogCost && Ms > 0.0))
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: build: the ghost (%d boxes, %d preview pieces) took %.2f ms on the game thread; its plan %.2f ms on the worker (%d items)"),
+			Boxes.Num(), PreviewShown, Ms, Plan.IsValid() ? Plan->Ms : 0.0, Plan.IsValid() ? int32(Plan->Plan.items.size()) : 0);
+	}
 	GhostT0 = 0.0;
 }
 

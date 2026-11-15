@@ -1867,10 +1867,10 @@ back to open ground at the edge.
 Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinations-and-transfers.md).
 Passengers, mail and freight go to **places** (towns and industries), choose their way over the
 company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
-Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`)
-for trains and road vehicles (a bus from a village out of the railway's reach feeds the train at a
-bus stop of the same station: 362 changes in eight months, the bus paid its legs). Ships and
-aircraft join through 19.4.
+Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`,
+15 tests; GCC, Clang-clean flags, MSVC /W4, ASan and UBSan) for every mode: trains, buses and
+lorries, ships and aircraft (19.4). A bus from a village out of the railway's reach feeds the train
+at a bus stop of the same station; a lorry brings coal to a train; each leg is paid.
 
 ### 19.1 The rule
 
@@ -1896,8 +1896,10 @@ bool wb::present::place_centre(const Snapshot&, PlaceRef, double& x_m, double& y
 
 ### 19.3 What the screen reads
 
-**The demand overlay**: `Snapshot::flows` (`std::vector<FlowView>`), rebuilt each snapshot from
-the places' monthly tables; only flows with a potential or anything carried or waiting:
+**The demand overlay**: `Snapshot::flows` (`std::vector<FlowView>`), gathered once a second of game
+time from the places' monthly tables (present from the first tick of a game); only flows with a
+potential or anything carried or waiting. Potentials are for passengers and freight; mail flows
+appear once mail is carried, with a potential of 0:
 
 | `FlowView` field | |
 |---|---|
@@ -1931,10 +1933,13 @@ waiting cargo grouped by destination and next stop, largest first:
 | `amount` | units |
 | `oldest_ticks` | how long the longest of them has waited here |
 
-`why_waiting(snapshot, station_id, cargo, group)`: "42 passengers for Elmby wait for a train to
-Madderbridge, where they change." / "8 passengers for Upper Lark cannot get there: none of your
-lines from here reaches a station in Upper Lark that takes passengers." `waiting` stays the
-total; `CargoStatus::transferred_last_month` counts units that changed here.
+`why_waiting(snapshot, station_id, cargo, group)`: "74 passengers for Eastholm wait for the Westbank
+- Midford line to Midford, where they change." / "1,518 passengers for Elmby wait for the
+Madderbridge - Elmby line to Elmby. The first of them have waited 3 months: the line carries too
+few." / "8 passengers for Upper Lark cannot get there: none of your lines from Westbank reaches a
+station of Upper Lark that takes passengers." `waiting` stays the total;
+`CargoStatus::transferred_last_month` counts units that changed here. Groups, like the flows, are
+gathered once a second.
 
 **Money**: leg payments are income like any other (`Books::income`, the line's and the vehicle's
 income). `LineStatus::leg_income_month`, `leg_income_last_month` say how much of a line's income
@@ -1955,15 +1960,18 @@ the player built it for.
 
 A road vehicle, ship or aircraft at a stop calls `carrier_exchange(w, carrier, vehicle_id, mode,
 stop_index)` every `kLoadStep` exactly as a train does, and its line is an ordinary `Line`.
-Routing counts vehicles per line through `for_each_line_vehicle` in `core/src/demand.cpp`:
-add your pool's loop there (one line). Nothing else is mode-specific.
+Routing counts vehicles per line through `for_each_line_vehicle` in `core/src/demand.cpp`, and the
+'DEST' block saves each vehicle's cargo journey fields: trains, road vehicles (core 1), ships
+(core 4) and aircraft (core 5, with a second hold for mail) are all in. Nothing else is
+mode-specific.
 
 ### 19.5 Saving
 
 The destinations state (the rule, packets with destinations, link counts, the places' monthly
 tables) is written in a tagged block at the end of the state stream (`'DEST'`), only when the
 rule is on or anything of it exists, so games on the anywhere rule keep their exact stream and
-hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascending tags.
+hash. Tagged blocks: `u32 tag, u32 byte_count, payload`, ascending tags ('ROAD', 'WATR', 'AIRS',
+then 'DEST', so the vehicles exist when their cargo's journeys load).
 
 ### 19.6 Balance under destinations (final measurement 2026-11-15, main)
 

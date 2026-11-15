@@ -1649,6 +1649,7 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 			for (int32 dy = 0; dy < T.fp_h; ++dy) for (int32 dx = 0; dx < T.fp_w; ++dx) { ByTile.Add(FIntPoint(I.x + dx, I.y + dy), k); }
 			FWorks W;
 			W.Id = I.id;
+			W.HalfX = T.fp_w * 4.0 + 6.0; W.HalfY = T.fp_h * 4.0 + 6.0;
 			Works.Add(W);
 		}
 		if (ByTile.Num() > 0)
@@ -1694,7 +1695,7 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 			const auto Place = [&](const FVector& A) { return W.Pos + FVector(A.X * FMath::Cos(Yw) - A.Y * FMath::Sin(Yw), A.X * FMath::Sin(Yw) + A.Y * FMath::Cos(Yw), A.Z); };
 			bool bWorking = false;
 			for (const wb::IndustryStatus::PerCargo& PC : Snap.industries[size_t(k)].cargo) { bWorking = bWorking || PC.produced_last_month > 0 || PC.stock > 0; }
-			bWorking = bWorking || Snap.economy_month == 0;
+			bWorking = (bWorking || Snap.economy_month == 0) && Snap.industries[size_t(k)].state != 1;   // closing: cold
 			const uint64 Key = (uint64(W.Id) << 32) ^ uint64(GetTypeHash(W.Asset));
 			const bool bLight = !WorksSmoking.Contains(Key);
 			if (bLight) { WorksSmoking.Add(Key); }
@@ -1723,6 +1724,24 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 		}
 		const wb::IndustryStatus& St = Snap.industries[size_t(k)];
 		const double Yaw = FMath::DegreesToRadians(W.Yaw);
+		// Failing: notice given (closing) is the closed look; a level falling (dropped or unserved) the struggling one. The art's
+		// overlay on top, the smoke damped, and nothing in the yard once it has closed.
+		const uint8 Fail = St.state == 1 ? 2 : (St.why == 3 || St.why == 4) ? 1 : 0;
+		if (Fail != W.Fail && SteamRef)
+		{
+			const FVector2D C(W.Pos.X - WbRail::Origin().X, W.Pos.Y - WbRail::Origin().Y);
+			SteamRef->DampChimneysIn(FBox2D(C - FVector2D(W.HalfX, W.HalfY), C + FVector2D(W.HalfX, W.HalfY)), Fail == 2 ? 0.0f : Fail == 1 ? 0.45f : 1.0f);
+		}
+		Works[k].Fail = Fail;
+		if (Fail > 0)
+		{
+			FWbPlaced::FItem O;
+			O.Asset = FName(*(W.Asset.ToString() + (Fail == 2 ? TEXT("_closed") : TEXT("_struggling"))));
+			O.Pos = W.Pos;
+			O.Bearing = 180.0 - W.Yaw;
+			Out.Add(O);
+		}
+		if (Fail == 2) { continue; }
 		for (int32 c = 0; c < int32(St.cargo.size()) && c < int32(C.cargo.size()); ++c)
 		{
 			const wb::IndustryStatus::PerCargo& PC = St.cargo[size_t(c)];

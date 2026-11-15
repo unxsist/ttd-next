@@ -209,7 +209,7 @@ private:
 	// changed; the locks' heads and chambers; the gate leaves and the chamber's water, which move.
 	FWbPlaced Canals;
 	// Cargo piles (night 3): each industry's art and where it stands, found again when the industries change
-	struct FWorks { uint32 Id = 0; FName Asset; FVector Pos = FVector::ZeroVector; double Yaw = 0.0; };   // yaw: counter-clockwise degrees (object_yaw_deg)
+	struct FWorks { uint32 Id = 0; FName Asset; FVector Pos = FVector::ZeroVector; double Yaw = 0.0; uint8 Fail = 0; double HalfX = 12.0, HalfY = 12.0; };   // Fail: 0 working, 1 struggling, 2 closed (smoke damped to match)   // yaw: counter-clockwise degrees (object_yaw_deg)
 	TArray<FWorks> Works;
 	TSet<uint64> WorksSmoking;                // industries whose smoke_* stacks are lit (by id and asset)
 	FWbSteam* SteamRef = nullptr;

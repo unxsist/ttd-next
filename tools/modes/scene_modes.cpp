@@ -190,8 +190,9 @@ int main(int argc, char** argv) {
             const bool lorry = kindw == "lorry";
             auto snap = sim.snapshot();
             const Map& m = snap->map->map;
+            const auto keep = snap;   // the towns are read from this snapshot while new ones are made
             std::vector<const TownStatus*> towns;
-            for (const TownStatus& t : snap->towns) towns.push_back(&t);
+            for (const TownStatus& t : keep->towns) towns.push_back(&t);
             std::sort(towns.begin(), towns.end(), [](const TownStatus* a, const TownStatus* b) { return a->population > b->population; });
             if (towns.size() < 2) { std::printf("  needs two towns\n"); return 1; }
             std::vector<u32> stations;

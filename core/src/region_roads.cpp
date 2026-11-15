@@ -308,9 +308,141 @@ int Gen::lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int sur
     return built;
 }
 
+// ---- Motorways (from 1960): routed first, so every other road meets them at a bridge or an interchange ----
+// The cities joined (the nearest pair from 1960, all of them from 1975, each to its biggest town from 2000),
+// over 64 m cells that keep well clear of every other place, climb little and cross rivers where narrow;
+// long legs (simplified at ~130 m). Laid as arterials until the road model's motorway class lands
+// (roads-core), the routes kept in `motorway_lines` to lay again as class 5.
+void Gen::plan_motorways() {
+    motorway_lines.clear();
+    if (year < 1960) return;
+    std::vector<int> cities, towns;
+    for (std::size_t k = 0; k < places.size(); ++k) {
+        if (places[k].rank == 0) cities.push_back(static_cast<int>(k));
+        if (places[k].rank == 1) towns.push_back(static_cast<int>(k));
+    }
+    if (cities.size() < 2) return;
+    const auto dist = [&](int a, int b) {
+        const Place& p = places[static_cast<std::size_t>(a)];
+        const Place& q = places[static_cast<std::size_t>(b)];
+        return isqrt64(static_cast<i64>(p.x - q.x) * (p.x - q.x) + static_cast<i64>(p.y - q.y) * (p.y - q.y));
+    };
+    std::vector<std::pair<int, int>> links;
+    if (year < 1975) {
+        i64 best = -1;
+        std::pair<int, int> bp{-1, -1};
+        for (std::size_t i = 0; i < cities.size(); ++i)
+            for (std::size_t j = i + 1; j < cities.size(); ++j)
+                if (best < 0 || dist(cities[i], cities[j]) < best) {
+                    best = dist(cities[i], cities[j]);
+                    bp = {cities[i], cities[j]};
+                }
+        links.push_back(bp);
+    } else {
+        for (std::size_t i = 0; i < cities.size(); ++i)
+            for (std::size_t j = i + 1; j < cities.size(); ++j) {
+                const i64 d = dist(cities[i], cities[j]);
+                bool ok = true;
+                for (std::size_t k = 0; k < cities.size() && ok; ++k)
+                    if (k != i && k != j) ok = max_of(dist(cities[i], cities[k]), dist(cities[j], cities[k])) >= d;
+                if (ok) links.emplace_back(cities[i], cities[j]);
+            }
+        if (year >= 2000)
+            for (const int c : cities) {
+                int best = -1;
+                for (const int t : towns)
+                    if (dist(c, t) < N / 3 && (best < 0 || places[static_cast<std::size_t>(t)].people > places[static_cast<std::size_t>(best)].people)) best = t;
+                if (best >= 0) links.emplace_back(c, best);
+            }
+    }
+    const i32 C = 8, G = N / C;
+    const auto cid = [&](i32 i, i32 j) { return static_cast<std::size_t>(j) * static_cast<std::size_t>(G) + static_cast<std::size_t>(i); };
+    // The cells: from the 32 m cells (2 x 2 of them), and the places to keep clear of.
+    std::vector<i32> cost(static_cast<std::size_t>(G) * static_cast<std::size_t>(G), 0), hgt(cost.size(), 0);
+    const i32 C4 = N / 4;
+    for (i32 j = 0; j < G; ++j)
+        for (i32 i = 0; i < G; ++i) {
+            i32 c = 0, h = 0;
+            bool sea = false;
+            for (int k = 0; k < 4; ++k) {
+                const std::size_t cc = static_cast<std::size_t>(j * 2 + (k >> 1)) * static_cast<std::size_t>(C4) + static_cast<std::size_t>(i * 2 + (k & 1));
+                sea = sea || cell_cost[cc] < 0;
+                c = max_of<i32>(c, cell_cost[cc]);
+                h += cell_h[cc];
+            }
+            cost[cid(i, j)] = sea ? -1 : c;
+            hgt[cid(i, j)] = h / 4;
+        }
+    for (std::size_t li = 0; li < links.size(); ++li) {
+        const Place& a = places[static_cast<std::size_t>(links[li].first)];
+        const Place& b = places[static_cast<std::size_t>(links[li].second)];
+        const i64 d = max_of<i64>(1, dist(links[li].first, links[li].second));
+        // From each place's edge, towards the other.
+        const i32 ax = static_cast<i32>(a.x + (b.x - a.x) * (a.radius + 12) / d), ay = static_cast<i32>(a.y + (b.y - a.y) * (a.radius + 12) / d);
+        const i32 bx = static_cast<i32>(b.x + (a.x - b.x) * (b.radius + 12) / d), by = static_cast<i32>(b.y + (a.y - b.y) * (b.radius + 12) / d);
+        const auto avoid = [&](i32 cx, i32 cy) {
+            i32 pen = 0;
+            for (const Place& p : places) {
+                const i32 r = p.radius + (p.rank <= 1 ? 24 : 12);
+                if (abs_of(p.x - cx) < r && abs_of(p.y - cy) < r) pen = max_of(pen, p.rank <= 1 ? 3000 : 600);
+            }
+            return pen;
+        };
+        const i32 si = clamp_of(ax / C, 0, G - 1), sj = clamp_of(ay / C, 0, G - 1), ei = clamp_of(bx / C, 0, G - 1), ej = clamp_of(by / C, 0, G - 1);
+        std::vector<i32> dd(cost.size(), 1 << 30), from(cost.size(), -1);
+        std::vector<u64> heap;
+        const auto push = [&](i32 f, i32 c) {
+            heap.push_back((static_cast<u64>(static_cast<u32>(f)) << 32) | static_cast<u32>(c));
+            std::push_heap(heap.begin(), heap.end(), std::greater<u64>());
+        };
+        const auto heur = [&](i32 i, i32 j) { const i32 dx = abs_of(i - ei), dy = abs_of(j - ej); return min_of(dx, dy) * 14 + abs_of(dx - dy) * 10; };
+        dd[cid(si, sj)] = 0;
+        push(heur(si, sj), static_cast<i32>(cid(si, sj)));
+        static const i32 dx8[8] = {1, -1, 0, 0, 1, 1, -1, -1}, dy8[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+        const i32 goal = static_cast<i32>(cid(ei, ej));
+        while (!heap.empty()) {
+            std::pop_heap(heap.begin(), heap.end(), std::greater<u64>());
+            const i32 c = static_cast<i32>(heap.back() & 0xFFFFFFFFu);
+            heap.pop_back();
+            if (c == goal) break;
+            const i32 i = c % G, j = c / G;
+            for (int k = 0; k < 8; ++k) {
+                const i32 ni = i + dx8[k], nj = j + dy8[k];
+                if (ni < 0 || nj < 0 || ni >= G || nj >= G) continue;
+                const i32 cc = cost[cid(ni, nj)];
+                if (cc < 0) continue;
+                const i32 climb = abs_of(hgt[cid(ni, nj)] - hgt[cid(i, j)]);
+                const bool here_or_there = (abs_of(ni - si) <= 3 && abs_of(nj - sj) <= 3) || (abs_of(ni - ei) <= 3 && abs_of(nj - ej) <= 3);
+                const i32 step = (k < 4 ? 10 : 14) * min_of(cc, 400) / 16 + climb * climb * 40 + (here_or_there ? 0 : avoid(ni * C + C / 2, nj * C + C / 2));
+                const i32 nd = dd[static_cast<std::size_t>(c)] + step;
+                if (nd < dd[cid(ni, nj)]) {
+                    dd[cid(ni, nj)] = nd;
+                    from[cid(ni, nj)] = c;
+                    push(nd + heur(ni, nj), static_cast<i32>(cid(ni, nj)));
+                }
+            }
+        }
+        if (from[static_cast<std::size_t>(goal)] < 0) continue;
+        std::vector<std::pair<i32, i32>> cells;
+        for (i32 c = goal; c >= 0; c = from[static_cast<std::size_t>(c)]) cells.emplace_back((c % G) * C + C / 2, (c / G) * C + C / 2);
+        std::reverse(cells.begin(), cells.end());
+        cells.front() = {ax, ay};
+        cells.back() = {bx, by};
+        motorway_lines.push_back(simplify(cells, 16));
+    }
+    // Laid now as marked arterials (the road model's class 5 to come), before any other road.
+    i64 tiles = 0;
+    for (const auto& line : motorway_lines) {
+        std::vector<std::pair<i32, i32>> laid;
+        tiles += lay_path(octi_path(line), kRoadArterial, kSurfaceMarked, &laid); // (its cells are not made cheap: no road runs along a motorway)
+    }
+    note("motorways: " + std::to_string(motorway_lines.size()) + " routes, " + std::to_string(tiles) + " tiles (as arterials until the motorway class lands)");
+}
+
 // ---- The network ----
 void Gen::road_network() {
     prepare_ways();
+    plan_motorways();
     const int n = static_cast<int>(places.size());
     std::vector<RgEdge> edges;
     const auto dist = [&](int a, int b) {

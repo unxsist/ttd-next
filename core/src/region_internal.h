@@ -75,6 +75,7 @@ struct Gen {
     std::vector<Place> places;
     std::vector<Farm> farms;
     i32 mouth_x = -1, mouth_y = -1; // the main river's mouth (the port)
+    const std::vector<u8>* road_dist = nullptr; // (while industries are placed)
 
     std::size_t ci(i32 x, i32 y) const { return static_cast<std::size_t>(y) * static_cast<std::size_t>(N + 1) + static_cast<std::size_t>(x); }
     std::size_t ti(i32 x, i32 y) const { return static_cast<std::size_t>(y) * static_cast<std::size_t>(N) + static_cast<std::size_t>(x); }
@@ -108,6 +109,8 @@ struct Gen {
     void name_places();
     // (region_roads.cpp)
     void road_network();
+    void plan_motorways();
+    std::vector<std::vector<std::pair<i32, i32>>> motorway_lines; // tiles: the motorways' routes, simplified
     std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const;
     std::vector<std::pair<i32, i32>> way_search(i32 ax, i32 ay, i32 bx, i32 by, int cls) const;
     void prepare_ways();

@@ -21,11 +21,83 @@ const char* const kRgStageName[kRegionStages] = {"The land", "Rivers", "The coas
 
 void Gen::industries() {
     // Core 3's rules (forests by woods, mines in the hills, a refinery by water, works near their
-    // suppliers): not in the places, on roads, water, farmyards or the coast's covers.
-    const i32 inds = industries_place_start(*w, year, seed, [](const void* ctx, i32 x, i32 y) {
-        const Gen& g = *static_cast<const Gen*>(ctx);
-        return g.in_map(x, y) && (g.mark[g.ti(x, y)] & (kMarkWater | kMarkTown | kMarkRoad | kMarkFarm | kMarkKeep)) == 0;
-    }, this, {});
+    // suppliers), one type at a time in the content's order (makers before the works they feed), each
+    // also kept to the land that suits it: coal and iron on the moor and its edge (the coalfield), oil on
+    // the coastal plain, a refinery by the estuary, farms on farmland, power stations and mills by rivers;
+    // never on the places, roads, water, farmyards or the coast's covers; within reach of a road.
+    const Content& ct = *w->content;
+    struct Ctx {
+        const Gen* g;
+        int rule;
+    };
+    std::vector<std::string> ids;
+    for (const IndustryType& it : ct.industries) ids.push_back(it.id);
+    // Distance to the nearest road (tiles, up to 40), for "a player can serve it".
+    std::vector<u8> road_d(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), 255);
+    {
+        std::vector<u32> q;
+        for (i32 y = 0; y < N; ++y)
+            for (i32 x = 0; x < N; ++x)
+                if (w->map.tile(x, y).road != 0) {
+                    road_d[ti(x, y)] = 0;
+                    q.push_back(static_cast<u32>(ti(x, y)));
+                }
+        for (std::size_t k = 0; k < q.size(); ++k) {
+            const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
+            const u8 d = road_d[q[k]];
+            if (d >= 40) continue;
+            for (int e = 0; e < 4; ++e) {
+                const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                if (!in_map(nx, ny) || road_d[ti(nx, ny)] <= d + 1) continue;
+                road_d[ti(nx, ny)] = static_cast<u8>(d + 1);
+                q.push_back(static_cast<u32>(ti(nx, ny)));
+            }
+        }
+    }
+    road_dist = &road_d;
+    i32 inds = 0;
+    std::string counts;
+    for (std::size_t t = 0; t < ct.industries.size(); ++t) {
+        const std::string& id = ct.industries[t].id;
+        int rule = 0; // 0 anywhere fit, 1 coalfield, 2 coastal plain, 3 estuary/coast, 4 farmland, 5 river
+        if (id == "colliery" || id == "iron_mine" || id == "steel_mill") rule = 1;
+        else if (id == "oil_wells") rule = 2;
+        else if (id == "refinery") rule = 3;
+        else if (id == "farm") rule = 4;
+        else if (id == "power_station" || id == "flour_mill" || id == "paper_mill") rule = 5;
+        std::vector<std::string> skip;
+        for (std::size_t k = 0; k < ids.size(); ++k)
+            if (k != t) skip.push_back(ids[k]);
+        Ctx cx{this, rule};
+        const i32 n = industries_place_start(*w, year, seed, [](const void* ctx, i32 x, i32 y) {
+            const Ctx& c = *static_cast<const Ctx*>(ctx);
+            const Gen& g = *c.g;
+            if (!g.in_map(x, y) || (g.mark[g.ti(x, y)] & (kMarkWater | kMarkTown | kMarkRoad | kMarkFarm | kMarkKeep)) != 0) return false;
+            if ((*g.road_dist)[g.ti(x, y)] > 30) return false;
+            const u8 z = g.zone[g.ti(x, y)];
+            switch (c.rule) {
+            case 1: return z == kZoneMoor || (z == kZoneVale && x < g.moor_x(y) + g.sc(420));
+            case 2: return z == kZonePlain || (g.coast[static_cast<std::size_t>(y)] - x < g.sc(260) && z != kZoneDowns);
+            case 3: return g.coast[static_cast<std::size_t>(y)] - x < g.sc(200) || (g.mouth_x >= 0 && max_of(abs_of(x - g.mouth_x), abs_of(y - g.mouth_y)) < g.sc(500));
+            case 4: return z == kZoneVale || z == kZoneDowns || z == kZonePlain;
+            case 5: return z != kZoneMoor && z != kZoneHeath;
+            default: return z != kZoneScarp;
+            }
+        }, &cx, skip);
+        i32 n2 = 0;
+        if (rule == 1) { // the coalfield is not enough: the rest west of the scarp, in the hills
+            Ctx cx2{this, 6};
+            n2 = industries_place_start(*w, year, seed + 7, [](const void* ctx, i32 x, i32 y) {
+                const Ctx& c = *static_cast<const Ctx*>(ctx);
+                const Gen& g = *c.g;
+                if (!g.in_map(x, y) || (g.mark[g.ti(x, y)] & (kMarkWater | kMarkTown | kMarkRoad | kMarkFarm | kMarkKeep)) != 0) return false;
+                return (*g.road_dist)[g.ti(x, y)] <= 30 && x < g.scarp_x(y) - g.sc(40);
+            }, &cx2, skip);
+        }
+        inds += n + n2;
+        counts += " " + id + " " + std::to_string(n + n2);
+    }
+    road_dist = nullptr;
     // Where an industry stands, no field boundary runs through it.
     Map& m = w->map;
     for (i32 y = 0; y < N; ++y)
@@ -33,9 +105,7 @@ void Gen::industries() {
             const Tile& t = static_cast<const Map&>(m).tile(x, y);
             if (t.hedge != 0 && ((t.flags & kTileBlocked) != 0 || t.road != 0 || t.track != 0 || t.station != 0)) m.tile(x, y).hedge = 0;
         }
-    char b[80];
-    std::snprintf(b, sizeof b, "industries %d", inds);
-    note(b);
+    note("industries " + std::to_string(inds) + ":" + counts);
 }
 
 void Gen::finish() {

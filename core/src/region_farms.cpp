@@ -61,7 +61,7 @@ void Gen::farms_and_fields() {
         const bool cl = cliff[static_cast<std::size_t>(y)] != 0;
         const i32 dist_mouth = mouth_x >= 0 ? max_of(abs_of(c - mouth_x), abs_of(y - mouth_y)) : 1 << 20;
         const bool estuary = dist_mouth < sc(240);
-        for (i32 d = 1; d <= (estuary ? static_cast<i32>(sc(30)) : 4); ++d) {
+        for (i32 d = 1; d <= (estuary ? static_cast<i32>(sc(30)) : (cl ? 8 : 4)); ++d) {
             const i32 x = c - d;
             if (x < 0) break;
             const std::size_t t = ti(x, y);
@@ -69,7 +69,7 @@ void Gen::farms_and_fields() {
             Tile& tl = m.tile(x, y);
             Ground g = Ground::Grass;
             if (estuary) g = d <= 2 + static_cast<i32>(h3(y / 6, 0, 301) % 3) ? Ground::SaltMarsh : (d < static_cast<i32>(sc(30)) * 2 / 3 ? Ground::SaltMarsh : Ground::Marsh);
-            else if (cl) g = d <= 1 ? Ground::Shingle : Ground::Grass;
+            else if (cl) g = d <= 1 ? Ground::Shingle : (cm.tile_high(x, y) - cm.tile_low(x, y) >= 3 ? Ground::Rock : Ground::Grass); // the cliff's face
             else if (d <= 2) g = Ground::Sand;
             else g = (h3(x, y / 3, 302) % 3 == 0) ? Ground::Scrub : Ground::Sand; // the dunes: marram and sea buckthorn
             if (g == Ground::Grass) continue;
@@ -503,7 +503,7 @@ void Gen::farms_and_fields() {
             lf.density = 245;
         } else if (z == kZoneHeath) {
             lf.use = static_cast<u8>(pct < (year >= 1960 ? 45u : 65u) ? Ground::Heath : (pct < 80 ? Ground::Scrub : Ground::Pasture));
-        } else if (z == kZoneMoor && hgt >= 44) {
+        } else if (z == kZoneMoor && hgt >= 36) {
             lf.use = static_cast<u8>(pct < 55 ? Ground::Heath : (pct < 65 ? Ground::Scrub : Ground::Pasture));
         } else if (wet) {
             lf.use = static_cast<u8>(pct < 40 ? Ground::Meadow : (pct < 60 ? Ground::Marsh : Ground::Pasture)); // water meadows

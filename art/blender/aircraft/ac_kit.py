@@ -1167,8 +1167,13 @@ def load_mask(path, cols=240, thr=0.5, crop=None, invert=False):
     return m[rr[0]:rr[-1] + 1, cc[0]:cc[-1] + 1]
 
 
-def mask_rects(m):
-    """Rectangles (c0, c1, r0, r1) covering a mask: runs per row, merged down while identical."""
+def mask_rects(m, grow=0.12):
+    """Rectangles (c0, c1, r0, r1) covering a mask: runs per row, merged down while identical; each grown by `grow` cells so
+    neighbours overlap a hair (same slot, same colour: no seams between rows)."""
+    return [(c0 - grow, c1 + grow, r0 - grow, r1 + grow) for (c0, c1, r0, r1) in _mask_rects(m)]
+
+
+def _mask_rects(m):
     out = []
     open_ = {}
     for r in range(m.shape[0] + 1):

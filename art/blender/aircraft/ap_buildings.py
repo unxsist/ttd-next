@@ -50,6 +50,8 @@ SURFACES = {
     "m_iron_corrugated": ("corrugated_steel_weathered", 0.95, 0.9, 1.0, False),
     "m_roof_felt": ("cinder_ash", 0.4, 0.3, 0.5, False),
     "m_timber_board": ("timber_weathered", 0.9, 1.0, 0.8, False),
+    "m_paint_steel_light": ("film_aged", 0.75, 0.15, 1.0, False),
+    "m_paint_steel": ("paint_enamel_worn", 0.6, 0.25, 1.0, False),
     "m_windsock_orange": ("doped_fabric", 0.6, 0.2, 0.5, False),
     "m_windsock_white": ("doped_fabric", 0.6, 0.2, 0.5, False),
 }
@@ -1095,6 +1097,14 @@ def main():
         if not a.get("norender"):
             from ttd import wb
             import ac_export
+            from weather import preview
+            objs = [body] + [o for o, _, _ in pobs.values() if o]
+            for o in objs:
+                try:
+                    preview.apply(o, age=0.55, damp=0.3, soot=0.3, seed=len(bid), category="airport")
+                except Exception as e:  # noqa: BLE001
+                    print("preview failed:", e)
+            ac_export.glass_opaque()
             g = ac_export.meadow_ground() if bid in ("airport_shed_1920_a", "airport_windsock_a", "hangar_1920_a") else ac_export.review_ground(False)
             objs = [body] + [o for o, _, _ in pobs.values() if o]
             lo, hi = shapes.bounds(objs)

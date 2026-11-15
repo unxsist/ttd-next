@@ -309,14 +309,14 @@ opening and closing them. Everything here is content data plus the rules of 4.5 
 | `coal` | Coal | tonne | bulk | 28,000 | 9,000 | 36,000 | 500 | 10 | 6,000 |
 | `grain` | Grain | tonne | bulk | 26,000 | 6,000 | 24,000 | 400 | 10 | 6,000 |
 | `flour` | Flour | tonne | piece | 32,000 | 4,500 | 18,000 | 350 | 8 | 4,500 |
-| `wood` | Wood | tonne | timber | 26,000 | 12,000 | 48,000 | 500 | 8 | 7,000 |
+| `wood` | Wood | tonne | timber | 30,000 | 12,000 | 48,000 | 500 | 8 | 7,000 |
 | `planks` | Sawn timber | tonne | piece | 30,000 | 7,500 | 30,000 | 450 | 8 | 6,000 |
 | `pulp` | Wood pulp | tonne | bulk | 24,000 | 9,000 | 36,000 | 500 | 12 | 6,000 |
 | `paper` | Paper | tonne | piece | 36,000 | 4,500 | 18,000 | 400 | 8 | 4,500 |
-| `iron_ore` | Iron ore | tonne | bulk | 24,000 | 10,000 | 40,000 | 550 | 12 | 7,000 |
+| `iron_ore` | Iron ore | tonne | bulk | 30,000 | 10,000 | 40,000 | 550 | 12 | 7,000 |
 | `steel` | Steel | tonne | piece | 34,000 | 6,000 | 24,000 | 450 | 8 | 6,000 |
 | `goods` | Goods | crate | piece | 44,000 | 3,000 | 12,000 | 300 | 6 | 3,000 |
-| `oil` | Crude oil | kilolitre | liquid | 27,000 | 9,000 | 36,000 | 500 | 14 | 6,000 |
+| `oil` | Crude oil | kilolitre | liquid | 30,000 | 9,000 | 36,000 | 500 | 14 | 6,000 |
 | `fuel` | Fuel | kilolitre | liquid | 38,000 | 4,500 | 18,000 | 350 | 12 | 4,500 |
 
 Rate: thousandths of a unit of money per unit and kilometre; fast and slow in ticks; floor and
@@ -423,7 +423,7 @@ of 150 ‰, then up to 40 keyed tries for a site that keeps the type's placement
 |---|---|
 | `town_dist <min> <max>` | tiles from the nearest town centre |
 | `apart <tiles>` | from the nearest industry of the same type |
-| `near_water <tiles>` | river or sea water (`wb::water_class(map, x, y) >= kWaterRiver`, core 4) within this many tiles of the yard (4: a quay there reaches the yard) |
+| `near_water <tiles>` (a preference: where no site has water, one without) | river or sea water (`wb::water_class(map, x, y) >= kWaterRiver`, core 4) within this many tiles of the yard (4: a quay there reaches the yard) |
 | `hills` | the site at least 3 m above the lowest land within 16 tiles (iron mine, colliery) |
 | `woods <n>` | at least n tiles of woodland within 6 tiles (forest) |
 | `supply <min> <max>` | a works: for each input, an industry making it this many tiles off (so chains are short enough to pay; none opens without its suppliers) |

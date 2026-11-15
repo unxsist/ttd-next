@@ -71,6 +71,7 @@ struct WAYBILLCORE_API FWbMapData
 	TArray<int8> WaterLevel;    // W*H: surface level of a water tile, or NoWater
 	TArray<uint8> Flat;         // W*H: 1 = show exactly the tile plane (buildings, track, paving)
 	TArray<uint8> Building;     // rail (the decades): W*H, or empty: 1 = a building stands on the tile (blocked, no track, station or depot)
+	TArray<uint8> Station;      // big maps and memory (night 3): W*H, or empty: 1 where a station part stands (platforms, stops, bays, quays, airport parts)
 	TArray<uint8> Yard;         // rail (the decades): W*H, or empty: the core's yard (wb::Yard: 1 lawn, 2 paving, 3 parking, 4 garden) on open town ground, else 0
 	// rail (building): the formation of a tile that is built on (wb::Tile::formation, formation_level): 0 none,
 	// 1 level, 2..5 rising one level to the north, east, south, west; and its (low) level in metres. The land

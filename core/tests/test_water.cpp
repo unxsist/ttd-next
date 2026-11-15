@@ -112,6 +112,8 @@ WB_TEST(water_lock_joins_two_levels_and_cycles_back_on_undo) {
     // A lock of three tiles, 18..20, rising to the west.
     const Plan bad = w.plan(cmd::build_lock(20, 20, kEdgeE, 3));
     WB_EXPECT(!bad.ok());
+    const Plan nowhere = w.plan(tool::suggest_lock(w.map, 60, 40)); // dry land far from any water: a plan that says why
+    WB_EXPECT(!nowhere.ok() && (nowhere.problems[0].code == Err::LockNoWaterBelow || nowhere.problems[0].code == Err::LockNoWaterAbove));
     const Command s = tool::suggest_lock(w.map, 19, 20);
     WB_EXPECT(s.type == CmdType::BuildLock);
     WB_EXPECT_EQ(s.a[2], static_cast<i32>(kEdgeW));
@@ -448,4 +450,24 @@ WB_TEST(water_marlvale_coal_goes_by_barge_through_the_weir) {
         if (const Line* l = w.lines.get(sl.line)) carried += l->carried_last[static_cast<std::size_t>(sl.cargo)];
     }
     WB_EXPECT(carried >= 200); // tonnes in its first year
+}
+
+WB_TEST(water_building_clears_the_boundaries_across_it) {
+    // A fence lying on the line between two tiles (its middle just outside the quay's tile, its
+    // length across it) goes when the quay is built, and comes back with the undo; likewise across a canal.
+    World w;
+    make_water_world(w);
+    const i32 fence = w.content->find_object("prop_rail_fence_8m");
+    WB_EXPECT(fence >= 0);
+    // North-south (rot 1), centred on the west edge of tile 39 at row 5's middle: its centre falls in tile 38.
+    const u32 f1 = WB_MUST(w, cmd::place_object(fence, 39 * kTileMm - 1, 5 * kTileMm + kHalfTileMm, 1, 0)).id;
+    // East-west across canal row 20, centred just south of it.
+    const u32 f2 = WB_MUST(w, cmd::place_object(fence, 30 * kTileMm + kHalfTileMm, 20 * kTileMm - 1, 1, 0, 16)).id; // turned a little
+    WB_EXPECT(w.map.objects.valid(f1) && w.map.objects.valid(f2));
+    WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 3, -2));
+    WB_EXPECT(!w.map.objects.valid(f1));
+    WB_EXPECT(w.execute(cmd::undo()).ok());
+    WB_EXPECT(w.map.objects.valid(f1));
+    WB_EXPECT(w.execute(tool::drag_canal(w.map, *w.content, 39, 20, 25, 20)).ok());
+    WB_EXPECT(!w.map.objects.valid(f2));
 }

@@ -155,6 +155,12 @@ private:
 	TSharedPtr<IInputProcessor> Input;
 	FDelegateHandle ShotHandle;
 
+	// Night 3: the demand map mode: the world dims and loses half its colour while the overlay is up.
+	UPROPERTY(Transient)
+	TObjectPtr<class APostProcessVolume> DemandLook;
+	float DemandLookW = 0.0f;
+	void UpdateDemandLook(float DeltaTime);
+
 	// live views
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> LiveHost;

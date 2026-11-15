@@ -474,6 +474,50 @@ void plan_remove_lock(const World& w, const Command& c, Plan& plan, std::vector<
     plan.cost_track += back;
 }
 
+} // namespace water_impl
+
+void clear_edges_across(World& w, const std::vector<u32>& tiles, i32 margin, UndoRecord& rec) {
+    if (tiles.empty()) return;
+    Map& m = w.map;
+    std::vector<u32> grown; // the tiles and the margin round them
+    for (const u32 ti : tiles)
+        for (i32 dy = -margin; dy <= margin; ++dy)
+            for (i32 dx = -margin; dx <= margin; ++dx)
+                if (m.has_tile(m.tile_x(ti) + dx, m.tile_y(ti) + dy)) grown.push_back(m.tile_index(m.tile_x(ti) + dx, m.tile_y(ti) + dy));
+    std::sort(grown.begin(), grown.end());
+    grown.erase(std::unique(grown.begin(), grown.end()), grown.end());
+    // sin of a whole number of degrees, 0..90, times 1024 (Bhaskara's approximation).
+    const auto sin_deg = [](i32 d) { return static_cast<i32>(static_cast<i64>(4096) * d * (180 - d) / (40500 - d * (180 - d))); };
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject o = m.objects.at(i);
+        if ((w.content->objects[o.type].flags & kObjEdge) == 0) continue;
+        // Its direction: east-west at rotation 0, turned counter-clockwise by rot and fine.
+        const i32 deg = (o.rot & 3) * 90 + o.fine * 90 / 64;
+        const i32 q = (deg / 90) & 3, r = deg % 90;
+        i32 c = sin_deg(90 - r), s = sin_deg(r); // cos, sin of the part within the quarter (x 1024)
+        for (i32 k = 0; k < q; ++k) {
+            const i32 t = c;
+            c = -s;
+            s = t;
+        }
+        bool hit = false;
+        for (i32 step = -4; step <= 4 && !hit; ++step) { // nine points along its 8 m
+            const i32 x = o.x_mm + c * step * 1000 / 1024, y = o.y_mm + s * step * 1000 / 1024;
+            const i32 tx = x / kTileMm, ty = y / kTileMm;
+            hit = x >= 0 && y >= 0 && m.has_tile(tx, ty) && std::binary_search(grown.begin(), grown.end(), m.tile_index(tx, ty));
+        }
+        if (!hit) continue;
+        UndoObject gone;
+        gone.id = m.objects.id_at(i);
+        gone.object = o;
+        rec.objects.push_back(gone);
+        m.objects.destroy(m.objects.id_at(i));
+    }
+}
+
+namespace water_impl {
+
 void apply_tiles(World& w, const std::vector<std::pair<u32, Tile>>& tiles, UndoRecord& rec, bool clear) {
     std::vector<u32> built;
     for (const auto& ch : tiles) {
@@ -486,6 +530,7 @@ void apply_tiles(World& w, const std::vector<std::pair<u32, Tile>>& tiles, UndoR
     }
     if (clear) {
         build_impl::clear_loose_objects(w, built, &rec);
+        clear_edges_across(w, built, 0, rec);
         // What stands in the water there goes too: reeds, lilies, a weir's bay where a lock takes it.
         std::vector<u32> sorted = built;
         std::sort(sorted.begin(), sorted.end());
@@ -735,7 +780,17 @@ Command suggest_lock(const Map& m, i32 px, i32 py) {
                             }
                         }
             }
-    return best;
+    if (best.type == CmdType::BuildLock) return best;
+    // None fits: a lock at the pointer along the way to the nearest water, so that its plan says why.
+    i32 up = kEdgeN;
+    for (i32 r = 1; r <= 8; ++r)
+        for (i32 e = 0; e < 4; ++e)
+            if (joinable_level(m, px + r * kEdgeDx[e], py + r * kEdgeDy[e]) != kNoWater) {
+                up = (e + 2) & 3; // the water found lies below: the lock climbs away from it
+                r = 9;
+                break;
+            }
+    return lock(px, py, up, kLockMinTiles);
 }
 
 } // namespace tool

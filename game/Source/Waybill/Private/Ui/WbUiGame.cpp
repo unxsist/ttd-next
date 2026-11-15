@@ -7,10 +7,12 @@
 #include "Ui/WbUiWorldState.h"
 #include "WbCamera.h"
 #include "WbBuild.h"
+#include "Ui/WbUiEvents.h"
 #include "WbCommon.h"
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
 #include "wb/balance.h"
+#include "wb/road.h"
 #include "wb/track.h"
 #include "wb/world.h"
 
@@ -51,6 +53,17 @@ namespace
 				for (TPair<uint8, int32>& Have : Out) { if (Have.Key == K) { ++Have.Value; bSeen = true; } }
 				if (!bSeen) { Out.Add(TPair<uint8, int32>(K, 1)); }
 			}
+		}
+	}
+	// ui (night 3): the buy command of a depot's mode (an airport's "depot" is its station).
+	wb::Command WbUiBuyCommand(uint8 Mode, wb::u32 Line, wb::u32 Depot)
+	{
+		switch (Mode)
+		{
+		case 1: return wb::cmd::buy_road_vehicle(Line, Depot);
+		case 2: return wb::cmd::buy_ship(Line, Depot);
+		case 3: return wb::cmd::buy_aircraft(Line, Depot);
+		default: return wb::cmd::buy_train(Line, Depot);
 		}
 	}
 	template <typename TB> bool WbUiWorldUndo(TB* Build)
@@ -456,6 +469,21 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		Place.Thing = Thing; Place.Type = 4; Place.Key = Vm.Id; Place.Name = Vm.Name; Place.Anchor = Vm.Anchor; Place.MapPos = Vm.MapPos;
 		WS->Places.Add(Place);
 	}
+	// Night 3: an airport sells aircraft into its hangar (cmd::buy_aircraft(line, station)): the air mode's "depot" is the
+	// airport's station.
+	for (const wb::present::AirportView& Av : S.airports)
+	{
+		FWbVmDepot Vm;
+		Vm.Id = FString::Printf(TEXT("a%u"), Av.station);
+		Vm.SimId = Av.station;
+		Vm.Mode = 3;
+		Vm.Name = TEXT("Airport");
+		for (const wb::StationView& Sv : Ms.stations) { if (Sv.id == Av.station) { Vm.Name = Str(Sv.name) + TEXT(" airport"); } }
+		const FVector2D Pos((Av.x0 + Av.w * 0.5) * 8.0, (Av.y0 + Av.h * 0.5) * 8.0);
+		Vm.Anchor = Wb::ToUE(Pos.X, Pos.Y, Ground(Pos.X, Pos.Y) + 4.0);
+		Vm.MapPos = FVector2f(float(Pos.X), float(Pos.Y));
+		M.Depots.Add(Vm);
+	}
 
 	// ---- industries (slice 2): where they stand, their names; what they make comes with every snapshot ----
 	M.Industries.Reset();
@@ -752,8 +780,8 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			return T;
 		};
 		// >>> ui (night 3): the build bar by mode. Each mode's tools take the digits 1, 2, 3 ... in this order; land (9) and
-		// remove (0) are in every mode. The ids are the world's (AWbBuild::OnUiTool); a tool the world does not know yet is
-		// on the bar, dimmed, saying when it comes (bReady, refreshed by UWbUiSubsystem from AWbBuild::SupportsTool).
+		// remove (0) are in every mode. The ids are the world's (AWbBuild::OnUiTool); a tool the world cannot build yet is
+		// not on the bar (bReady, refreshed by UWbUiSubsystem from AWbBuild::SupportsTool).
 		auto Add = [&M, &Tool](const TCHAR* Mode, const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, const TCHAR* Unit, int64 Price, const TCHAR* Icon = nullptr)
 		{
 			M.Tools.Add(Tool(Id, TEXT(""), Name, Desc, Unit, Price));
@@ -781,7 +809,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		Opt(TEXT("undo"), TEXT("Take back"), TEXT("Back to plain track: a fifth of the difference is paid back."));
 		Add(TEXT("rail"), TEXT("guideway"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320, TEXT("maglev"));
 		// ---- road (docs/core/api.md 20.2) ----
-		Add(TEXT("road"), TEXT("road"), TEXT("Road"), TEXT("Drag from tile to tile, with one corner at most. Its ends join the towns' streets: your buses and lorries use both."), TEXT("tile"), 0, TEXT("road_piece"));
+		Add(TEXT("road"), TEXT("road"), TEXT("Road"), TEXT("Drag from where it starts to where it goes: it finds its way round houses and water, with bridges where it must, and joins the towns' streets. Your buses and lorries use both."), TEXT("tile"), 0, TEXT("road_piece"));
 		Opt(TEXT("road_piece"), TEXT("Street"), TEXT("A street: what towns build, fine for buses and lorries."));
 		Opt(TEXT("road"), TEXT("Main road"), TEXT("A wider main road between towns."));
 		Add(TEXT("road"), TEXT("road.stop"), TEXT("Bus stop"), TEXT("Click near a road: a stop goes onto the nearest straight road, a bay opens onto the road beside it. It joins a station within reach, or starts one."), TEXT("stop"), 0, TEXT("bus_stop_b"));
@@ -808,7 +836,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		static const TCHAR* const Coming[] = { TEXT("road"), TEXT("water"), TEXT("air") };
 		for (FWbVmTool& T : M.Tools)
 		{
-			for (const TCHAR* C : Coming) { if (T.Mode == C) { T.bReady = false; T.Later = FString::Printf(TEXT("Arrives with the %s update tonight."), C); } }
+			for (const TCHAR* C : Coming) { if (T.Mode == C) { T.bReady = false; } }
 		}
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
@@ -840,12 +868,36 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
 			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
 			St.Mode = WbUiModeOf(Vt);
+			// Night 3: what it needs where it goes (docs/core/api.md 21.3, 22.7).
+			if (Vt.waters > 0)
+			{
+				static const TCHAR* const Waters[4] = { TEXT(""), TEXT("canals, rivers and the sea"), TEXT("rivers and the sea, too wide for canals"), TEXT("the sea only") };
+				St.NeedsText = FString::Printf(TEXT("%s · beam %.1f m"), Waters[FMath::Min<int32>(Vt.waters, 3)], Vt.beam_mm / 1000.0);
+			}
+			else if (Vt.is_aircraft())
+			{
+				St.NeedsText = FString::Printf(TEXT("needs a %srunway of %d tiles"), Vt.air.runway_surface == 1 ? TEXT("paved ") : TEXT(""), int32(Vt.air.runway_tiles));
+			}
 			if (bCarries)
 			{
 				const wb::CargoType& Ct = Content->cargo[Vt.cargo];
 				St.Cargo = Str(Ct.id); St.CargoName = Str(Ct.name); St.Unit = Str(Ct.unit); St.Capacity = Vt.capacity;
 			}
 			M.Stock.Add(St);
+		}
+		// Night 3: the airport tool's options are the airports the content offers (docs/core/api.md 21.1), in content
+		// order: the world reads the option as the layout's index.
+		for (FWbVmTool& T : M.Tools)
+		{
+			if (T.Id != TEXT("air.airport")) { continue; }
+			T.Options.Reset();
+			for (int32 a = 0; a < int32(Content->airports.size()) && a < 5; ++a)
+			{
+				const wb::AirportLayout& Al = Content->airports[a];
+				static const TCHAR* const Surfaces[3] = { TEXT("grass"), TEXT("paved"), TEXT("jet") };
+				T.Options.Add({ a == 0 ? TEXT("airfield") : TEXT("airport"), Str(Al.name),
+					FString::Printf(TEXT("%d by %d tiles, a %s runway of %d tiles, from %d. %s."), int32(Al.w), int32(Al.h), Surfaces[FMath::Min<int32>(Al.surface, 2)], int32(Al.rw_len), Al.year_from, *WbFmt::Money(Al.price)) });
+			}
 		}
 	}
 	auto StationName = [&](wb::u32 Id) { for (const wb::StationView& St : Ms.stations) { if (St.id == Id) { return Str(St.name); } } return FString(); };
@@ -882,7 +934,8 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// Until the player names it, a line is "Line N" (the simulation's own default is a bare "Line").
 		L.Name = Lv.name.empty() || Lv.name == "Line" ? FString::Printf(TEXT("Line %d"), WS->LineNumber[Lv.id]) : Str(Lv.name);
 		L.Code = FString::FromInt(WS->LineNumber[Lv.id]);
-		L.Mode = TEXT("rail");
+		static const TCHAR* const LineModes[4] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
+		L.Mode = LineModes[FMath::Min<int32>(WbUiModeOf(Lv), 3)];      // night 3: a line is of one mode
 		L.Colour = WS->LineColour[Lv.id];
 		for (const wb::LineStop& Stop : Lv.stops)
 		{
@@ -952,6 +1005,18 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 	}
 
+	// ---- night 3: the first passengers or goods from one place to another arrive: a line of news ----
+	{
+		TArray<WbUiEvents::FEvent> News;
+		WbUiEvents::DrainNews(News);
+		for (const WbUiEvents::FEvent& Ne : News)
+		{
+			wb::Event Ev;
+			Ev.type = wb::EventType::FirstArrival; Ev.a = Ne.A; Ev.b = Ne.B; Ev.c = Ne.C; Ev.d = Ne.D; Ev.value = Ne.Value;
+			const FString Line = Str(FWbUiSimHost::NewsFirstArrival(S, Ev));
+			if (!Line.IsEmpty()) { Ui->ShowSnack(TEXT("transfer"), 2, Line, FString(), FString(), FString(), 6.0f); }
+		}
+	}
 	// ---- night 3: demand between places (docs/core/api.md 19.3), for the overlay and the town window, every 2 s ----
 	if (!S.flows.empty() && Content && FPlatformTime::Seconds() - FlowsReadAt > 2.0)
 	{
@@ -967,6 +1032,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		Ui->Flows.Reset();
 		for (const wb::FlowView& F : S.flows)
 		{
+			if (F.from == F.to || F.potential == 0) { continue; }      // trips within a town, and mail (it has no potential)
 			FWbVmFlow V;
 			if (!At(F.from, V.A) || !At(F.to, V.B)) { continue; }
 			V.From = Key(F.from); V.To = Key(F.to);
@@ -1113,7 +1179,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			for (int32 Vi = 0; Vi < int32(Content->vehicles.size()); ++Vi)
 			{
 				const wb::VehicleType& Vt = Content->vehicles[Vi];
-				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
+				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || Vt.mode != LeadType.mode || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
 				BestFrom = Vt.year_from; V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name);
 			}
 		}
@@ -1316,7 +1382,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		for (int32 i = 0; i < int32(Content->vehicles.size()); ++i)
 		{
 			const wb::VehicleType& Vt = Content->vehicles[i];
-			if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year)) { continue; }
+			if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || Vt.mode != wb::kModeRail || !Vt.on_sale(S.year)) { continue; }      // the trains' notice; the other modes' depots say theirs
 			Now.Add(i);
 			if (WS->OnSaleYear >= 0 && !WS->OnSaleEngines.Contains(i))
 			{
@@ -1377,13 +1443,14 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 		else if (Ui->LineEdit != Line->Id)
 		{
 			WS->BuyWhenReady.bOn = false;
-			wb::Command Buy = wb::cmd::buy_train(Line->SimId, WS->BuyWhenReady.Depot);
+			const FWbVmDepot* WhereDp = M.Depots.FindByPredicate([&](const FWbVmDepot& Dx) { return Dx.SimId == WS->BuyWhenReady.Depot; });
+			wb::Command Buy = WbUiBuyCommand(WhereDp ? WhereDp->Mode : 0, Line->SimId, WS->BuyWhenReady.Depot);
 			Buy.company = WS->Company;
 			const wb::Plan Plan = Sim->Plan(Buy);
 			if (Plan.ok())
 			{
 				Sim->Submit(Buy);
-				Ui->ShowSnack(TEXT("check"), 2, TEXT("Train bought for ") + Line->Name, TEXT("\u2212") + WbFmt::Money(Plan.cost), FString(), FString(), 5.0f);
+				Ui->ShowSnack(TEXT("check"), 2, FString(!WhereDp || WhereDp->Mode == 0 ? TEXT("Train bought for ") : WhereDp->Mode == 1 ? TEXT("Bought for ") : WhereDp->Mode == 2 ? TEXT("Ship bought for ") : TEXT("Aircraft bought for ")) + Line->Name, TEXT("\u2212") + WbFmt::Money(Plan.cost), FString(), FString(), 5.0f);
 			}
 			else
 			{
@@ -1445,15 +1512,15 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 	{
 		const FWbVmDepot* Depot = M.Depot(Action.A);
 		if (!Depot) { OutProblem = TEXT("A train is bought in a depot. Build one beside the track first (3)."); return false; }
-		bool bEngine = false;
+		bool bEngine = Depot->Mode != 0;      // night 3: a bus, a lorry, a ship or an aircraft moves itself
 		int64 Price = 0;
 		for (int32 Type : Action.List) { if (const FWbVmStock* St = M.StockOf(Type)) { bEngine |= St->bCanLead; Price += St->Price; } }
-		if (Action.List.Num() == 0) { OutProblem = TEXT("Put a train together first: an engine and something for it to pull."); return false; }
+		if (Action.List.Num() == 0) { OutProblem = Depot->Mode != 0 ? FString(TEXT("Choose one above first.")) : FString(TEXT("Put a train together first: an engine and something for it to pull.")); return false; }
 		if (!bEngine) { OutProblem = TEXT("The train has no engine."); return false; }
 		if (M.Company.bMoneyKnown && Price > M.Company.Balance) { OutProblem = FString::Printf(TEXT("This train costs %s and the company has %s."), *WbFmt::Money(Price), *WbFmt::Money(M.Company.Balance)); return false; }
 		// The game must be able to buy at all before a line is made for the train.
 		{
-			wb::Command Probe = wb::cmd::buy_train(wb::kNoId, Depot->SimId);
+			wb::Command Probe = WbUiBuyCommand(Depot->Mode, wb::kNoId, Depot->SimId);
 			Probe.company = WS->Company;
 			if (Sim->Plan(Probe).first_error() == wb::Err::NotImplemented) { OutProblem = TEXT("The game cannot buy trains yet."); return false; }
 		}
@@ -1466,12 +1533,12 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 			for (int32 Type : Action.List) { Types.push_back(Type); }
 			if (!Do(wb::cmd::line_set_consist(Line->SimId, Types))) { return false; }
 			// The design changes on the simulation's next tick; the train is bought right behind it.
-			wb::Command Buy = wb::cmd::buy_train(Line->SimId, Depot->SimId);
+			wb::Command Buy = WbUiBuyCommand(Depot->Mode, Line->SimId, Depot->SimId);
 			Buy.company = WS->Company;
 			Sim->Submit(Buy);
 			return true;
 		}
-		return Do(wb::cmd::buy_train(Line->SimId, Depot->SimId));
+		return Do(WbUiBuyCommand(Depot->Mode, Line->SimId, Depot->SimId));
 	}
 	case EWbAct::CreateLine: return NewLine(TArray<int32>(), wb::kNoId, Action.Text);
 	case EWbAct::LineAddStop:

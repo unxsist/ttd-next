@@ -202,7 +202,7 @@ def crane_1975():
     return body, tro, None, {"kind": "slide", "axis": [0, 1, 0], "at": [0.0, -20.0, zb - 2.0], "travel": [-34.0, 4.0]}, {"spreader": [0.0, -20.0, zb - 16.6]}
 
 
-PIECES = {"crane_dock_1880_a": (crane_1880, 1880, (1, 1)), "crane_dock_1955_a": (crane_1955, 1955, (1, 1)), "crane_container_1975_a": (crane_1975, 1975, (2, 1))}
+PIECES = {"crane_dock_1880_a": (crane_1880, 1880, (1, 1)), "crane_dock_1955_a": (crane_1955, 1955, (1, 1))}   # the container crane: sts.py
 
 
 def build(args):

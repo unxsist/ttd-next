@@ -172,6 +172,7 @@ struct FWbVmStock
 	uint8 Needs = 0;                   // wb::RailKind it must run on: 0 any, 1 wires, 2 high speed, 3 guideway
 	FString Traction;                  // steam, diesel, electric, maglev
 	uint8 Mode = 0;                    // night 3 (docs/core/api.md 20.1): 0 rail, 1 road, 2 water, 3 air
+	FString NeedsText;                 // night 3: what a ship or an aircraft needs, in words (which waters, its beam; the runway)
 	bool OnSale(int32 Year) const { return (YearFrom == 0 || Year >= YearFrom) && (YearTo == 0 || Year <= YearTo); }
 };
 
@@ -535,10 +536,13 @@ public:
 	bool bHintDismissed = false;
 	// The demand overlay (night 3): flows between places, served and unserved, anchored to the world; N toggles it.
 	bool bDemand = false;
+	bool bDemandFreight = false;        // the overlay shows people (passengers), or freight
 	TArray<FWbVmFlow> Flows;
 	bool bFlowsReal = false;            // from the simulation (Snapshot::flows); else the interface's stand-in reading
 	double FlowsAt = -100.0;
 	int32 HoverFlow = INDEX_NONE;
+	struct FDemandCard { FString Key; double At = 0.0; };   // the flow whose card is open ("from>to") and when it opened
+	TOptional<FDemandCard> DemandCard;
 	void RefreshDemandStandIn();
 	void DrawDemand();
 	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);
@@ -633,13 +637,14 @@ public:
 double SavedAt = -1.0;              // when the game was last saved (Now), -1: not in this sitting
 	FString Version = TEXT("Version 0.3 \u00B7 The Decades");
 	struct FNgTown { FString Name; FVector2f At = FVector2f::ZeroVector; };   // a town on a preview: where it is, 0..1 from the north-west corner
-	TArray<FNgTown> NgTowns[4];
-	FString NgNote[4];
+	TArray<FNgTown> NgTowns[7];      // by card slot; 6 the region (no picture)
+	FString NgNote[7];
 	void SettingsChanged(int32 Tab) { Set.Chosen |= 1 << Tab; if (Tab == 2) { ApplyInterfaceSettings(); } if (OnSettings) { OnSettings(Tab); } }
 	bool KeyIs(const FKey& Key, const TCHAR* Action) const { return Key.IsValid() && Key == KeyOf(FName(Action)); }
 	FString KeyText(const TCHAR* Action) const { return WbKeyLabel(KeyOf(FName(Action))); }
 	// the new game form
 	FString NgCompany = TEXT("Marlvale Railway");
+	int32 NgCardSlot[2] = { 2, 4 };   // night 3: the size last chosen on the Marlvale and Sallowwold cards (their NgMap slots)
 	int32 NgMap = 2, NgSeed = 7, NgMode = 0;   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
 	// The decades: when a game begins, and how fast its years go (content/eras.wbdata).
 	struct FNgEra { FString Id, Name; int32 From = 1850; };
@@ -651,7 +656,7 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	FString LoadingCaption;             // the curtain's small line ("Loading", "Making the county")
 	TArray<FWbVmTier> Tiers;
 	FString NgSeedText = TEXT("7"), NgCountyName, NgCountyNote, NgCompanyAuto = TEXT("Marlvale Railway");
-	TWeakObjectPtr<UTexture> NgPreview[4];
+	TWeakObjectPtr<UTexture> NgPreview[7];
 	bool bNgBusy = false;               // a county is being made
 	double MainAt = -100.0, ScreenAt = -100.0;
 	bool bStartScreen = false;
@@ -706,6 +711,10 @@ private:
 	void DrawWorld();
 	void DrawToolProblems();
 	void DrawCursorChip();
+	// Money rising at a station (night 3): what a delivery paid, or a change to another line's leg.
+	struct FWbPop { FVector At = FVector::ZeroVector; int64 Value = 0; double Born = 0.0; bool bChange = false; FString Station; };
+	TArray<FWbPop> Pops;
+	void DrawPops();
 	void DrawProtoLabels();
 	void DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward);
 	void DrawToasts();

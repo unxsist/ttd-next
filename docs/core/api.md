@@ -1083,6 +1083,38 @@ planks while it is going up.
 `cargo` parts); the others name a look in `asset` (pulp, paper and goods an existing wagon's, the
 fuel tanks and the 1970 plank wagon their kin's).
 
+**Balance, all modes** (the decades autopilot, `wb_autopilot --map <4 km county> --until 2050`,
+Cozy, destinations; 2026-11-15). The autopilot builds the railway's projects in order (the
+first chains, passengers, then the cargo web's bulk chains by rail: wood, iron ore, coal to the
+steel mill, oil, steel), core 1's road company (`road_pilot.h`: town buses, feeders, lorries
+from makers no station serves), one ship line (core 4's `water_pilot.h`) and one air line between
+the biggest towns far apart. Payback is from opening, construction and vehicles together.
+
+| Line (Marlvale 4 km) | Length | Payback | Profit a vehicle-year |
+|---|---|---|---|
+| coal, colliery to power station (rail) | 69 pieces | 3 y 1 m | 13,700 |
+| wood, forest to sawmill (rail) | 55 pieces | 3 y 6 m | 10,200 |
+| iron ore, mine to steel mill (rail, 2 trains) | 178 pieces | 2 y 9 m | 12,000 |
+| oil, wells to refinery (rail) | 114 pieces | 4 y 10 m | 17,000 |
+| passengers, town to town (rail) | 88 to 213 pieces | 2 y 8 m to 6 y 2 m | 10,800 to 14,400 |
+| maglev, Madderbridge to Long Lingholt (2008) | 256 pieces | 3 y 5 m | 57,300 |
+| town buses and feeders (road) | 26 to 102 tiles | under 1 to 3 years | -100 to 3,300 |
+| oil lorries, wells to refinery (road, Sallowwold) | 66 tiles | | 600 |
+| air, Elmby to Pippinworth (airfield, 1934 twins) | 303 tiles (2.4 km) | never | -2,600 a year |
+
+- Sallowwold 4 km (the coastal county) runs the whole steel chain: ore by rail 2 y 11 m, coal to
+  the steel mill 4 y 10 m, steel to the factory (33 pieces) too short to pay back.
+- What each mode is for, as measured: the railway carries the bulk chains and pays back in about
+  three years; road pays on short hops and as feeder (a bus or lorry costs a fiftieth of a train)
+  and is the way to a works the railway cannot reach; air does not pay on a 4 km map (a 2.4 km
+  hop at 30 seats; it needs the 16 and 32 km maps); a ship line opens where a maker and a taker
+  share water (core 4 measures about 16,300 a year on 19,000 for a coal run on Marlvale).
+- **Capacity, not chains, limits freight income**: a well-served industry climbs to four times
+  its base (forests 600 t a month), while the autopilot runs at most two trains on a single
+  track with one passing loop (about 640 t a year each); the rest waits at the station. A player
+  who doubles the track carries it. The era curves bring collieries and iron mines down to a
+  quarter or less of their peak by 2050.
+
 ### 15.6 Towns grow
 
 Spec 08 4.4 in its simplest form, at the Cozy tier's numbers.
@@ -1977,7 +2009,7 @@ lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations
 0.1 ms a tick to the simulation (offers, re-planning, routes cached until the lines change or the
 month turns). Gathering the overlay and the places' destinations costs 0.8 ms and is done once a
 second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load or
-`publish`); the station windows' groups cost 0.1 ms a snapshot.
+`publish`), and so are the station windows' groups (0.1 to 0.2 ms).
 
 ## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
 
@@ -2386,7 +2418,7 @@ Price `kCanalTile` 450 + 40 a corner-metre of earthworks; salvage 20 %; upkeep 6
 ### 22.3 Locks
 
 ```cpp
-wb::Command s = wb::tool::suggest_lock(map, x, y);         // the best lock through or beside (x, y), or Nop
+wb::Command s = wb::tool::suggest_lock(map, x, y);         // the best lock through or beside (x, y); none fits: one there whose plan says why
 wb::Command l = wb::cmd::build_lock(x, y, up_edge, length); // (x, y) the low end tile, length 3..6
 ```
 
@@ -2425,7 +2457,7 @@ for (const wb::present::LockView& l : snap->locks) {
 
 `ShipView`: `id`, `type`, `owner`, `line`, `state` (`ShipState`), `reason`, `station` / `quay` (the
 quay it holds or heads for), `berthed`, `lock`, `depot`, `next_station`, `speed_q`, `load`,
-`capacity`, income and cost; the rest is for the pose. `ShipState`: `InDepot` (hidden), `Leaving`
+`capacity`, income and cost this month and last and in all, `age_years`, `life_years`, `value` (what it fetches if sold now); the rest is for the pose. An old boat costs more to run, as an old train does (3 % more a year past its design life, at most double). `ShipState`: `InDepot` (hidden), `Leaving`
 (down the slipway at 1 m/s), `UnderWay`, `Slowing`, `Turning` (on the spot: alongside a quay, or
 before setting off the other way; 12 s for half a turn, 30 s over 60 m), `WaitingLock`, `InLock`
 (z follows the chamber), `WaitingBerth` (holding off a quay another boat lies at), `Berthed`,
@@ -2498,6 +2530,6 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 ### 22.10 Not there yet
 
 Aqueducts; `drag_waterway` puts locks only on straight stretches of three tiles;
-no lanes lead to the coast's ports; ships do not age or break down; the shipped counties' primary
+no lanes lead to the coast's ports; ships age (running costs) but do not break down; the shipped counties' primary
 industries mostly stand away from water, so the autopilot finds few ship lines without placing
 industries; one boat per quay (a long quay does not take two).

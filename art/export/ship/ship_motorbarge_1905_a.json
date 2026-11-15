@@ -90,7 +90,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3732320,
+ "bytes": 3725280,
  "problems": [],
  "notes": "Riveted motor barge of about 1910, a family aboard. Diesel (hot-bulb) exhaust at exhaust_main: a thin grey-blue puff. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 5.05,
@@ -518,9 +518,9 @@
   "uv_index": 1,
   "px_per_m": 40.7,
   "coverage": 0.528,
-  "area_m2": 1333.26,
+  "area_m2": 1333.5,
   "borrowed_faces": 96,
-  "seconds": 25.3,
+  "seconds": 28.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -535,7 +535,7 @@
   "mean": [
    0.16,
    0.029,
-   0.202,
+   0.203,
    0.343
   ]
  }

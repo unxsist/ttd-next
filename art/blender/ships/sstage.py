@@ -123,7 +123,9 @@ def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, l
             ax = e.get("axis", [0, 0, 1])
             R = Matrix.Rotation(math.radians(spin), 4, "X" if ax[0] else ("Y" if ax[1] else "Z"))
         if e["kind"] == "gate":
-            R = Matrix.Rotation(math.radians(e.get("open_deg" if gate_deg == "open" else "closed_deg", 0.0)), 4, "Z")
+            c_, o_ = e.get("closed_deg", 0.0), e.get("open_deg", 0.0)
+            f_ = 1.0 if gate_deg == "open" else 0.0 if gate_deg in (None, "closed") else float(gate_deg)
+            R = Matrix.Rotation(math.radians(c_ + (o_ - c_) * f_), 4, "Z")
         if e.get("mirror"):
             R = R @ Matrix.Scale(-1, 4, (1, 0, 0))
         if e["kind"] == "wheel" and e.get("side") == "left":
@@ -395,6 +397,29 @@ def fleet_scene():
                           ("modern", dict(shot=(230.0, 80.0, 2.2, 38.0), az=225.0, target=(10.0, 40.0, 4.0)))], target=(-10.0, -20.0, 2.0))
 
 
+def motion_scene():
+    """Moving parts at several poses, side by side: lower and upper lock heads with their leaves shut, half open and open;
+    the packet with its wheels turned 0 and 18 degrees (a float's spacing is 36)."""
+    from railstruct import family as F
+    lib_reset()
+    init()
+    objs = []
+    for k, f in enumerate((0.0, 0.5, 1.0)):
+        objs += place("building", "lock_head_lower_a_r2", x=-16.0 + 16.0 * k, y=0.0, gate_deg=f, seed=200 + k, weathered=False)
+        objs += place("building", "lock_head_upper_a_r2", x=-16.0 + 16.0 * k, y=-14.0, yaw=180.0, gate_deg=f, seed=210 + k, weathered=False)
+    wm = F.water_mat()
+    F._grid("water_low", lambda X, Y: np.zeros_like(X), -60.0, 60.0, -2.0, 30.0, 2.0, wm)
+    F._grid("water_high", lambda X, Y: np.full_like(X, 2.0), -60.0, 60.0, -40.0, -9.0, 2.0, wm)
+    shoot("motion_gates", objs, [("top", dict(shot=(70.0, 60.0, 4.0, 62.0), az=200.0))], target=(0.0, -7.0, 1.0))
+    lib_reset()
+    init()
+    water()
+    objs = place("ship", "ship_packet_1850_a", x=0.0, y=0.0, spin=0.0, seed=220, weathered=False)
+    objs += place("ship", "ship_packet_1850_a", x=30.0, y=0.0, spin=18.0, seed=221, weathered=False)
+    shoot("motion_paddles", objs, [("side", dict(shot=(26.0, 60.0, 4.0, 8.0), az=95.0, target=(4.6, -1.5, 1.6))),
+                                    ("side2", dict(shot=(26.0, 60.0, 4.0, 8.0), az=95.0, target=(34.6, -1.5, 1.6)))], target=(4.6, -1.5, 1.6))
+
+
 def lib_reset():
     import lib
     lib.reset()
@@ -412,6 +437,8 @@ def main():
             ship_scene(vid)
         elif vid.startswith("lock_r"):
             lock_scene(int(vid[6:]))
+        elif vid == "motion":
+            motion_scene()
         elif vid == "fleet":
             fleet_scene()
         elif vid == "canals":

@@ -2205,7 +2205,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		if (!State.bDragging) { State.Hint = State.Joins.StartsWith(TEXT("continues")) ? TEXT("Press to continue the line and drag") : State.Joins.StartsWith(TEXT("branches")) ? TEXT("Press to branch off and drag") : TEXT("Press where the line starts and drag to where it goes"); }
 		else if (!State.bHasPlan) { State.Hint = TEXT("Drag to where the line goes"); }
 		else if (State.bOk) { State.Hint = TEXT("Release to build"); }
-		else { State.Hint = State.Fixes.Num() > 0 ? FString::Printf(TEXT("F: %s"), *State.Fixes[0].Text) : FString(TEXT("Cannot be built like this")); }
+		else { State.Hint = State.Fixes.Num() > 0 ? FString::Printf(TEXT("Enter: %s"), *State.Fixes[0].Text) : FString(TEXT("Cannot be built like this")); }
 		break;
 	case EWbBuildTool::Remove:
 	{
@@ -2256,7 +2256,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else { State.Hint = TEXT("Click to set the signal, or drag along the track for a row"); }
 		break;
 	// Engine A (night 3)
-	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : State.Fixes.Num() > 0 ? FString::Printf(TEXT("F: %s"), *State.Fixes[0].Text) : FString(TEXT("The road cannot be built like this"))) : TEXT("Drag to where the road should go"))
+	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : State.Fixes.Num() > 0 ? FString::Printf(TEXT("Enter: %s"), *State.Fixes[0].Text) : FString(TEXT("The road cannot be built like this"))) : TEXT("Drag to where the road should go"))
 		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;
 	case EWbBuildTool::RoadStop: State.Hint = State.bOk ? TEXT("Click to build the stop") : wb::part_is_drive_through(State.RoadStopKind) ? TEXT("A stop stands on a straight road") : TEXT("A bay opens onto a road beside it"); break;
 	case EWbBuildTool::RoadDepot: State.Hint = State.bOk ? TEXT("Click to build the road depot") : TEXT("A road depot opens onto a road beside it"); break;
@@ -4175,7 +4175,7 @@ void AWbBuildHud::DrawHUD()
 			if (S.EndNudge != 0) { Fig += FString::Printf(TEXT(" · end %+d m"), S.EndNudge); }
 			if (S.HeightMode == EWbHeightMode::Level) { Fig += TEXT(" · keeping level"); }
 			LY += Label(Fig, LX, LY, Dim);
-			if (!S.bOk && S.Fixes.Num() > 0) { Label(FString::Printf(TEXT("F  %s"), *S.Fixes[0].Text), LX, LY, Green); }
+			if (!S.bOk && S.Fixes.Num() > 0) { Label(FString::Printf(TEXT("Enter  %s"), *S.Fixes[0].Text), LX, LY, Green); }
 		}
 		return;
 	}

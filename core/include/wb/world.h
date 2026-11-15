@@ -164,7 +164,12 @@ struct IndustryCargo {
     u32 prod3[3] = {0, 0, 0};
     u32 trans3[3] = {0, 0, 0};
 };
-enum IndustryState : u8 { kIndustryOpen = 0, kIndustryClosing = 1 };
+// Closed: it stands derelict for kIndustryDerelictMonths (makes and takes nothing), then its yard is cleared.
+enum IndustryState : u8 { kIndustryOpen = 0, kIndustryClosing = 1, kIndustryClosed = 2 };
+constexpr i32 kIndustryDerelictMonths = 60;
+// How an industry looks (the art's overlays, docs/core/api.md 15.7): running, struggling (its
+// service falling, idle, or under notice), closed (derelict).
+enum IndustryLook : u8 { kLookRunning = 0, kLookStruggling = 1, kLookClosed = 2 };
 // The one thing an industry's window says about it (docs/mechanics/09-industries.md 4.10).
 enum IndustryWhy : u8 {
     kWhyIndSteady = 0, kWhyIndUnserved = 1, kWhyIndRising = 2, kWhyIndFallingDropped = 3, kWhyIndFallingUnserved = 4,
@@ -492,6 +497,7 @@ struct RoadStep {
     u8 exit = 0;   // Edge it leaves by (== entry: it turns round, or a bay, or in at a depot door)
     u8 move = 0;   // RoadMove
     u16 len = 0;   // mm along its lane
+    i32 deck_mm = -1; // on a bridge: the road's height there (mm); -1 on the ground
 };
 
 struct RoadVehicle : Carrier {
@@ -770,6 +776,12 @@ struct World {
         TownsCache(TownsCache&&) = default;
         TownsCache& operator=(TownsCache&&) = default;
     } towns_cache;
+    // The towns' own road bridges (bridge_road_* objects) as road for road vehicles: (tile << 16) | (arms << 8) | level,
+    // sorted; rebuilt when land_revision moves (roadveh.cpp).
+    struct RoadCache {
+        std::vector<u64> bridges;
+        u32 revision = 0xFFFFFFFFu;
+    } road_cache;
     // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
     // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).
     struct UpkeepCache {

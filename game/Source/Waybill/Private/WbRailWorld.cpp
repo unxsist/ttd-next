@@ -1022,7 +1022,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	if (bModes)   // >>> modes (engine C, night 3)
 	{
 		const AWbTerrain* Land = AWbTerrain::Get(this);
-		Modes.Update(Land ? &Land->GetLand().GetMap() : nullptr, Land, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Wb::ToMap(CamPos) - WbRail::Origin());
+		Modes.Update(Land ? &Land->GetLand().GetMap() : nullptr, Land, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Wb::ToMap(CamPos) - WbRail::Origin(), bTraffic ? &Traffic : nullptr);
 	}   // <<< modes
 
 	if (Cam && !ShotName.IsEmpty())

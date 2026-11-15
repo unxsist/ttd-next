@@ -1,4 +1,5 @@
-# The Marlvale 1960 air scene (tools/modes/scenes/air_marlvale.txt): the city airport across the north of the map.
-shot airport  dur=12 look=1296,1808 dist=1300 bearing=20 pitch=38 fov=15 blur=1
-shot west     dur=12 look=950,1800 dist=700 bearing=60 pitch=30 fov=15 blur=1
+# The Marlvale 1960 air scene (tools/modes/scenes/air_marlvale.txt): the airport across the north of the map (runway
+# east-west, tiles x 110..213, y 218..233); in the save one aircraft is on approach from the west.
+shot final    dur=24 look=930,1800 dist=900 bearing=10 pitch=30 fov=15 blur=1
+shot runway   dur=10 look=1150,1800 dist=650 bearing=20 pitch=34 fov=15 blur=0.9
 shot apron    dur=8  look=1296,1790 dist=450 bearing=10 pitch=34 fov=15 blur=0.8

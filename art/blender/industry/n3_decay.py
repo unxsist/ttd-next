@@ -133,17 +133,28 @@ def _rust(g, rng, c, u, v, n, ext, big):
 
 
 ROOF = ("m_roof", "m_slate", "m_corrugated", "m_clad", "m_alu", "m_zinc", "m_paving_gravel", "m_felt", "m_matte")
-GREEN = [srgb("#4E5E30"), srgb("#5A6634"), srgb("#66703A"), srgb("#4A5430"), srgb("#706A3C")]
+GREEN = [srgb("#6A7A38"), srgb("#7A8640"), srgb("#5E7034"), srgb("#8A8A4A"), srgb("#9A9050"), srgb("#6E8238")]
+IVY = [srgb("#3E5428"), srgb("#4A602E"), srgb("#36482A")]
+MOSS = [srgb("#6A7034"), srgb("#7A7A3E"), srgb("#5E6A30")]
+
+
+LIM = [99.0, 99.0]                  # the footprint's half sizes less the margin, set per overlay
+
+
+def _inside(pts):
+    P = np.asarray(pts, float)
+    return np.abs(P[:, 0]).max() <= LIM[0] and np.abs(P[:, 1]).max() <= LIM[1]
 
 
 def _blot(g, rng, c, u, v, n, r, slot, col, off, k=11, sq=1.0):
-    """An irregular blotch r across on a face (u, v its axes, off out along n)."""
+    """An irregular blotch r across on a face (u, v its axes, off out along n); left out if it would leave the plot."""
     pts = []
     for i in range(k):
         a = 2 * math.pi * i / k
         rr = r * rng.uniform(0.6, 1.1)
         pts.append(c + u * (rr * math.cos(a)) + v * (rr * math.sin(a) * sq) + n * off)
-    g.add(pts, [tuple(range(k))], slot, col)
+    if _inside(pts):
+        g.add(pts, [tuple(range(k))], slot, col)
 
 
 def _roof_hole(g, rng, c, u, v, n, r, closed):
@@ -196,8 +207,8 @@ def _hoarding(g, rng, x0, x1, y, early):
         xm = (x0 + x1) / 2
         ik.rope(g, [(xm - 0.08, y - 0.03, 1.1), (xm, y - 0.05, 1.0), (xm + 0.08, y - 0.03, 1.1)], r=0.008, col=srgb("#3A3A38"))
         g.box((xm - 0.03, y - 0.07, 0.92), (xm + 0.03, y - 0.04, 0.99), "m_brass", srgb("#8A7040"))
-    # a job's board: a white panel with a coloured band and blocks, no words, on two posts
-    bx = x1 + 0.6
+    # a job's board: a white panel with a coloured band and blocks, no words, on two posts (beside the gate, in the plot)
+    bx = x1 + 0.6 if x1 + 2.2 <= LIM[0] else x0 - 2.1
     for xx in (bx, bx + 1.4):
         g.box((xx - 0.04, y - 0.04, 0.0), (xx + 0.04, y + 0.04, 2.9), "m_timber_bare", jit(srgb("#7A6A54"), rng, 0.08))
     g.box((bx - 0.1, y - 0.07, 1.7), (bx + 1.5, y - 0.04, 2.8), "m_paint", jit(srgb("#E8E6DE"), rng, 0.03))
@@ -214,6 +225,7 @@ def overlay(base_build, stage, seed, early, footprint):
     closed = stage == "closed"
     g = vg.Geo(seed + 5)
     W, D = footprint[0] * 4.0 - 0.6, footprint[1] * 4.0 - 0.6
+    LIM[0], LIM[1] = footprint[0] * 4.0 - 0.5, footprint[1] * 4.0 - 0.5
     # an occupancy grid of everything above head height (roofs, decks, canopies, machines): no weeds under them
     cell = 0.5
     nx, ny = int(2 * W / cell) + 2, int(2 * D / cell) + 2
@@ -228,9 +240,11 @@ def overlay(base_build, stage, seed, early, footprint):
             i0, j0 = np.clip(((P[:, :2].min(0) + (W, D)) / cell).astype(int), 0, (nx - 1, ny - 1))
             i1, j1 = np.clip(((P[:, :2].max(0) + (W, D)) / cell).astype(int), 0, (nx - 1, ny - 1))
             occ[i0:i1 + 1, j0:j1 + 1] = True
-        if m.startswith(GLASS) and not m.startswith("glass_water") and abs(n[2]) < 0.35 and 0.12 < area < 30.0:
+        if m.startswith(("glass_water", "glass_cab")):
+            continue
+        if m.startswith(GLASS) and abs(n[2]) < 0.35 and 0.12 < area < 30.0:
             panes.append((c, n, P))
-        elif m.startswith(GLASS) and not m.startswith("glass_water") and 0.35 <= n[2] < 0.97 and area > 0.3:
+        elif m.startswith(GLASS) and 0.35 <= n[2] < 0.97 and area > 0.3:
             rooflights.append((c, n, P))
         if m.startswith(ROOF) and 0.25 < n[2] < 0.97 and c[2] > 2.5 and area > 0.4:
             roofs.append((area, c, n, P))
@@ -263,15 +277,16 @@ def overlay(base_build, stage, seed, early, footprint):
         u, v = _frame(n)
         _broken(g, rng, c, u, v, n, ext(c, u, v, P))
     if roofs:
-        areas = np.array([a for a, *_ in roofs])
-        nh = (7 if closed else 3) if areas.sum() > 120 else (4 if closed else 2)
+        rareas = np.array([a for a, *_ in roofs])
+        areas = rareas
+        nh = (10 if closed else 3) if areas.sum() > 120 else (5 if closed else 2)
         for _ in range(nh):
             a, c, n, P = roofs[int(rng.choices(range(len(roofs)), weights=areas)[0])]
             u, v = _frame(n)
             w = np.array([rng.random() for _ in range(len(P))])
             w /= w.sum()
             q = (P * w[:, None]).sum(0)
-            _roof_hole(g, rng, q, u, v, n, rng.uniform(0.6, 1.4) * (1.3 if closed else 1.0), closed)
+            _roof_hole(g, rng, q, u, v, n, rng.uniform(0.8, 1.8) * (1.3 if closed else 1.0), closed)
     # rust bloom on steel faces
     rng.shuffle(steel)
     for c, n, P in steel[: (40 if closed else 16)]:
@@ -326,7 +341,7 @@ def overlay(base_build, stage, seed, early, footprint):
                 cnt -= 1
     # overgrowth: broad patches of weeds and moss across the yard (what reads from the game camera), cracks greening
     if yards:
-        npatch = 12 if closed else 4
+        npatch = 18 if closed else 5
         tries = 0
         while npatch > 0 and tries < 300:
             tries += 1
@@ -337,10 +352,44 @@ def overlay(base_build, stage, seed, early, footprint):
             i, j = int((p[0] + W) / cell), int((p[1] + D) / cell)
             if not (0 <= i < nx and 0 <= j < ny) or occ[i, j] or abs(p[0]) > W - 1.5 or abs(p[1]) > D - 1.5:
                 continue
-            r = rng.uniform(1.0, 2.6) * (1.0 if closed else 0.6)
+            r = rng.uniform(1.6, 3.6) * (1.0 if closed else 0.55)
             _blot(g, rng, p, np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), r, "m_matte", jit(rng.choice(GREEN), rng, 0.08), 0.012,
                   k=13, sq=rng.uniform(0.5, 1.0))
             npatch -= 1
+    # ivy climbing the walls from the ground: broad dark-green fans on the brick and cladding
+    rng.shuffle(walls)
+    for n, P in walls[: (14 if closed else 3)]:
+        u, v = _frame(n)
+        lo = P[:, 2].min()
+        top = P[:, 2].max()
+        e = ((P - P.mean(0)) @ u)
+        if e.max() - e.min() < 1.5 or top - lo < 2.0:
+            continue
+        cu = rng.uniform(e.min() + 0.6, e.max() - 0.6)
+        h = min(top - lo - 0.2, rng.uniform(2.0, 5.5) * (1.0 if closed else 0.5))
+        wdt = rng.uniform(1.2, 3.0) * (1.0 if closed else 0.6)
+        base = P.mean(0) + u * cu
+        base = np.array([base[0], base[1], lo])
+        pts = []
+        m_ = 12
+        for i in range(m_ + 1):                       # a fan: narrow at the root, spreading as it climbs, ragged at the top
+            t = i / m_
+            pts.append((-wdt * 0.15 - wdt * 0.5 * math.sin(t * math.pi / 2) * rng.uniform(0.8, 1.1), h * t * rng.uniform(0.9, 1.0)))
+        for i in range(m_, -1, -1):
+            t = i / m_
+            pts.append((wdt * 0.15 + wdt * 0.5 * math.sin(t * math.pi / 2) * rng.uniform(0.8, 1.1), h * t * rng.uniform(0.85, 1.0)))
+        Q = [base + u * a + v * b2 + n * 0.02 for a, b2 in pts]
+        if _inside(Q):
+            g.add(Q, [tuple(range(len(Q)))], "m_matte", jit(rng.choice(IVY), rng, 0.08))
+    # moss and weeds greening the roofs of a closed works
+    if closed and roofs:
+        for _ in range(8):
+            a, c, n, P = roofs[int(rng.choices(range(len(roofs)), weights=rareas)[0])]
+            u, v = _frame(n)
+            w = np.array([rng.random() for _ in range(len(P))])
+            w /= w.sum()
+            q = (P * w[:, None]).sum(0)
+            _blot(g, rng, q, u, v, n, rng.uniform(0.8, 2.0), "m_matte", jit(rng.choice(MOSS), rng, 0.08), 0.045, k=12, sq=rng.uniform(0.4, 0.8))
     # the gate shut (closed only): across the -Y edge where the yard is open, nearest the door
     if closed:
         door = anchors.get("door") or anchors.get("loading_a") or (0.0, -D, 0.0)

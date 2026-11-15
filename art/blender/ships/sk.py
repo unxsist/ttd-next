@@ -102,6 +102,7 @@ MATS = {
     "m_iron_paint": (_s(34, 34, 34), 0.5, 0.0),
     "m_solar": (_s(22, 28, 40), 0.12, 0.2),
     "glass_ship": (_s(14, 18, 20), 0.05, 0.0),
+    "foliage_weeds": (_s(128, 146, 66), 0.9, 0.0),            # grass, plantain and willowherb in the joints and along the edges
     "emit_nav_red": (_s(255, 30, 20), 0.3, 0.0),
     "emit_nav_green": (_s(20, 255, 80), 0.3, 0.0),
     "emit_nav_white": (_s(255, 240, 210), 0.3, 0.0),
@@ -964,3 +965,35 @@ def box(x0, x1, y0, y1, z0, z1, slot, chamfer=None, name="box", part=None, lines
     outline = rs.rect(lo[o[0]], lo[o[1]], hi[o[0]], hi[o[1]])
     at = hi[ax] if frame[0] == "+" else lo[ax]
     return rs.plate(outline, hi[ax] - lo[ax], slot, frame, at, lines, chamfer, name, part, grid=grid)
+
+
+def tufts(points, h=0.22, seed=1, slot="foliage_weeds", blades=(5, 10), spread=0.05, name="weeds"):
+    """Weeds: a tuft of thin blades at each (x, y, z), leaning out at random, both faces (opaque blade geometry, never
+    cards). Tufts vary in height and tone; a few are taller stalks. One object; slot foliage_* (not weathered; the engine
+    tints it with the season)."""
+    rng = np.random.default_rng(seed)
+    V, F = [], []
+    tone = []
+    for (x, y, z) in points:
+        hh = h * float(rng.uniform(0.45, 1.5)) * (1.8 if rng.random() < 0.12 else 1.0)
+        tn = float(rng.uniform(0.0, 0.3))
+        for _ in range(int(rng.integers(blades[0], blades[1] + 1))):
+            a = float(rng.uniform(0, 2 * math.pi))
+            lean = float(rng.uniform(0.08, 0.45)) * hh
+            w = float(rng.uniform(0.008, 0.02))
+            bx, by = x + float(rng.uniform(-spread, spread)), y + float(rng.uniform(-spread, spread))
+            ht = hh * float(rng.uniform(0.55, 1.0))
+            tip = (bx + lean * math.cos(a), by + lean * math.sin(a), z + ht)
+            mid = (bx + 0.4 * lean * math.cos(a), by + 0.4 * lean * math.sin(a), z + 0.6 * ht)
+            px, py = -math.sin(a) * w, math.cos(a) * w
+            i0 = len(V)
+            V += [(bx - px, by - py, z - 0.02), (bx + px, by + py, z - 0.02), (mid[0] + px * 0.7, mid[1] + py * 0.7, mid[2]), (mid[0] - px * 0.7, mid[1] - py * 0.7, mid[2]), tip]
+            F += [(i0, i0 + 1, i0 + 2, i0 + 3), (i0 + 3, i0 + 2, i0 + 4), (i0 + 3, i0 + 2, i0 + 1, i0), (i0 + 4, i0 + 2, i0 + 3)]
+            tone += [tn] * 5
+    if not V:
+        return None
+    ob = rs.mesh(name, V, F, slot, "weeds", False)
+    a = ob.data.attributes.get("tone") or ob.data.attributes.new("tone", "FLOAT", "POINT")
+    a.data.foreach_set("value", np.array(tone, np.float32))
+    ob.data.update()
+    return ob

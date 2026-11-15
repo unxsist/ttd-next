@@ -806,8 +806,10 @@ def clean_2042(aid="aircraft_2042_clean_a"):
     B.add(K.blade_antenna((0.0, 2.0, zt0), up=True))
     B.add(K.blade_antenna((0.0, -6.0, zb0), up=False))
     # high wing on a dorsal fairing: long, slender, braced by a strut from the gear sponson
-    fair = K.Fuselage({"y0": -6.5, "y1": 6.0, "k": 11, "step": 0.5, "nt": 2.6, "nb": 2.0, "w": [(-6.5, 0.2), (-4.5, 1.6), (2.0, 1.7), (6.0, 0.3)],
-                       "zt": [(-6.5, 5.55), (-4.0, 6.2), (2.0, 6.25), (6.0, 5.6)], "zb": [(-6.5, 5.0), (6.0, 5.0)],
+    fair = K.Fuselage({"y0": -9.0, "y1": 9.5, "k": 13, "step": 0.45, "nt": 2.2, "nb": 2.0,
+                       "w": [(-9.0, 0.08), (-6.0, 0.9), (-3.0, 1.35), (2.5, 1.4), (6.0, 0.95), (9.5, 0.06)],
+                       "zt": [(-9.0, 5.58), (-6.0, 5.92), (-3.0, 6.18), (2.5, 6.2), (6.0, 6.0), (9.5, 5.6)],
+                       "zb": [(-9.0, 5.3), (9.5, 5.3)], "zc": [(-9.0, 5.45), (9.5, 5.45)],
                        "slot": lambda y, f, s: "m_air_composite"})
     B.add(fair.build("wing_fairing"))
     sw = math.tan(math.radians(14.0))

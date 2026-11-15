@@ -1283,7 +1283,7 @@ void AWbTerrain::Tick(float DeltaTime)
 		// so the land is whole within a few frames rather than refining for seconds on screen.
 		const int32 Behind = NumMissingChunks();
 		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
-			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 12.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 5.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
 		const double S0 = FPlatformTime::Seconds();
 		int32 Built = 0;
 		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }

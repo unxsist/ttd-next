@@ -145,6 +145,7 @@ void build_road_geometry(const Map& m, const Terrain* terrain, i32 x0, i32 y0, i
             const u16 road = m.tile_at(t).road;
             if (road_class(road) == kRoadNone) continue;
             const int arms = road_arm_count(road);
+            if (arms == 0) continue; // a motorway's corridor: drawn with the motorway (RoadGeometry::motorways)
             if (arms == 1) { // a dead end
                 RoadDeadEnd d;
                 d.x = x;

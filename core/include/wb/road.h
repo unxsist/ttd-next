@@ -15,7 +15,7 @@ namespace wb {
 
 // ---- Prices (Medium base; the tier scales them) ----------------------------------
 namespace road_balance {
-constexpr i64 kPriceArm[5] = {0, 30, 40, 70, 110}; // per arm laid, by class: lane, street, main road, arterial
+constexpr i64 kPriceArm[6] = {0, 30, 40, 70, 110, 300}; // per arm laid, by class: lane, street, main road, arterial, motorway (a tile of it: 2 arms, by generation)
 constexpr i64 kPriceCrossing = 150;    // a level crossing (the road across a track)
 constexpr i64 kPriceDriveThrough = 300;
 constexpr i64 kPriceBay = 900;
@@ -44,12 +44,14 @@ constexpr u8 road_move_of(u8 entry, u8 exit) {
 // Speed caps, mm/s: the road's by its surface and class, and the movements'.
 constexpr i32 road_speed_mm_s(u16 road) {
     const u8 s = road_surface(road);
+    if (road_class(road) == kRoadMotorway) return s == 0 ? 30556 : (s == 1 ? 33333 : (s == 2 ? 36111 : 44444)); // 110, 120, 130, 160 km/h by generation
     if (road_class(road) >= kRoadArterial && s >= kSurfaceTarmac) return 30556; // 110 km/h
     return s == kSurfaceEarth ? 8333 : (s <= kSurfaceSetts ? 13889 : (s == kSurfaceTarmac ? 22222 : 27778)); // 30, 50, 80, 100
 }
 constexpr i32 kMoveSpeedMmS[7] = {0, 4167, 5556, 2222, 2222, 4167, 4167}; // 0: the road's
 // The surface a new road of this class gets in a calendar year (docs/mechanics/14 7.1).
 constexpr u8 road_era_surface(i32 cls, i32 year) {
+    if (cls >= kRoadMotorway) return year < 1985 ? 0 : (year < 2015 ? 1 : (year < 2040 ? 2 : 3)); // a motorway's generation
     if (cls >= kRoadMain) return year < 1920 ? kSurfaceGravel : (year < 1950 ? kSurfaceTarmac : kSurfaceMarked);
     if (cls == kRoadStreet) return year < 1920 ? kSurfaceGravel : kSurfaceTarmac;
     return year < 1900 ? kSurfaceEarth : (year < 1950 ? kSurfaceGravel : kSurfaceTarmac);
@@ -106,6 +108,30 @@ i32 road_run_mm(const Map& map, u32 tile, int piece, u32 dir, bool forward);
 // The box rule (docs/mechanics/14 8.3): do two movements through a junction tile (entry and exit edges) conflict?
 // Their lanes cross, or they end in one lane; one behind the other in one lane never does.
 bool road_movements_conflict(u16 road, u8 entry_a, u8 exit_a, u8 entry_b, u8 exit_b);
+
+// ---- Motorways (docs/core/api.md 24.6, docs/mechanics/14 8.5) -------------------------------------
+// A motorway is class kRoadMotorway along one path (two arms a tile, straights and chords), the centre of its
+// central reserve; its surface bits are its generation. The tiles round it within kCorridorMm of its centre line
+// are its corridor: Tile::road of class kRoadMotorway with no arms (verges, banks, room to widen). Nothing else
+// is built there; roads and railways cross it on bridges.
+constexpr i32 kCorridorMm = 16000;
+constexpr bool road_is_motorway(u16 road) { return road_class(road) == kRoadMotorway; }
+constexpr bool road_is_corridor(u16 road) { return road_class(road) == kRoadMotorway && road_edges(road) == 0; }
+// Its cross-section by generation: lanes each way, the central reserve's half width, lane width, hard shoulder (mm).
+constexpr i32 kMotorwayLanes[4] = {2, 3, 3, 4};
+constexpr i32 kMotorwayReserveHalfMm[4] = {2000, 1500, 1500, 1500};
+constexpr i32 kMotorwayLaneMm[4] = {3650, 3650, 3650, 3500};
+constexpr i32 kMotorwayShoulderMm[4] = {3300, 3300, 3300, 3300};
+constexpr i32 kMotorwayStripMm = 600; // the marked strip between the reserve and the first lane
+// A lane's centre off the centre line (to the left of travel), lane 0 the outer (slow) one.
+constexpr i32 motorway_lane_offset_mm(i32 gen, i32 lane) {
+    const i32 g = gen < 0 ? 0 : (gen > 3 ? 3 : gen);
+    const i32 n = kMotorwayLanes[g];
+    const i32 l = lane < 0 ? 0 : (lane >= n ? n - 1 : lane);
+    return kMotorwayReserveHalfMm[g] + kMotorwayStripMm + kMotorwayLaneMm[g] * (n - l) - kMotorwayLaneMm[g] / 2;
+}
+constexpr i64 kPriceMotorwayTile = 600;   // per tile of centre line and generation (the corridor included)
+constexpr i64 kUpkeepMotorwayTile = 20;
 
 // ---- A vehicle's steps: their lane geometry (docs/core/api.md 24.7) ----------------------------
 // Lateral acceleration a road vehicle takes an arc at (mm/s^2): v = sqrt(a * lane radius).

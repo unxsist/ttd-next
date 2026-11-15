@@ -1,4 +1,5 @@
 #include "WbBuild.h"
+#include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbMeshBuild.h"
 #include "WbRailSim.h"
@@ -49,12 +50,53 @@ namespace
 	const FLinearColor ColTunnel(0.72f, 0.56f, 1.0f, 0.90f);
 	const FLinearColor ColPlatform(0.93f, 0.91f, 0.84f, 0.36f);
 	const FLinearColor ColMarker(1.0f, 1.0f, 1.0f, 0.85f);
+	// Engine A: the construction animation (ballast and rails going down behind a warm laying front) and a snapped node.
+	const FLinearColor ColBallast(0.50f, 0.46f, 0.40f, 0.92f);
+	const FLinearColor ColSteel(0.86f, 0.87f, 0.90f, 1.0f);
+	const FLinearColor ColHead(1.0f, 0.80f, 0.45f, 0.95f);
+	const FLinearColor ColSnap(1.0f, 0.86f, 0.42f, 0.95f);
 	const FLinearColor ColRibbon(0.45f, 1.0f, 0.62f, 0.62f);
 
 	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
 
 	/** A node (half-tile units) as a place on the map, metres. */
 	FVector2D NodeXY(int32 Hx, int32 Hy) { return FVector2D(Hx * 4.0, Hy * 4.0); }
+
+	/**
+	 * Engine A: the pointer's node drawn to existing track within Radius metres (the track's ends first, a station's
+	 * throat being one: a node only one piece touches counts as nearer than it is), so a drag starts and ends where
+	 * track already is without hunting for the node. Guide: the elevated guideway's pieces instead of the ground's.
+	 */
+	wb::tool::Node SnapToTrack(const wb::Map& Map, const FVector2D& Pointer, const wb::tool::Node& Raw, double Radius, bool bGuide, bool& bOutSnapped)
+	{
+		bOutSnapped = false;
+		TMap<FIntPoint, int32> Degree;
+		const int32 TX0 = FMath::FloorToInt32((Pointer.X - Radius) / 8.0) - 1, TX1 = FMath::FloorToInt32((Pointer.X + Radius) / 8.0) + 1;
+		const int32 TY0 = FMath::FloorToInt32((Pointer.Y - Radius) / 8.0) - 1, TY1 = FMath::FloorToInt32((Pointer.Y + Radius) / 8.0) + 1;
+		for (int32 TY = TY0; TY <= TY1; ++TY)
+		{
+			for (int32 TX = TX0; TX <= TX1; ++TX)
+			{
+				if (!Map.has_tile(TX, TY)) { continue; }
+				const wb::Tile& T = Map.tile(TX, TY);
+				const uint32 Bits = bGuide ? T.guide : T.track;
+				if (Bits == 0) { continue; }
+				for (int32 Pc = 0; Pc < wb::kPieceCount; ++Pc)
+				{
+					if ((Bits & (1u << Pc)) == 0) { continue; }
+					for (const wb::Edge E : { wb::kPieceEndA[Pc], wb::kPieceEndB[Pc] }) { ++Degree.FindOrAdd(FIntPoint(2 * TX + wb::kEdgeHx[E], 2 * TY + wb::kEdgeHy[E])); }
+				}
+			}
+		}
+		double Best = Radius;
+		wb::tool::Node Out = Raw;
+		for (const TPair<FIntPoint, int32>& N : Degree)
+		{
+			const double D = FVector2D::Distance(Pointer, NodeXY(N.Key.X, N.Key.Y)) * (N.Value == 1 ? 0.55 : 1.0);
+			if (D < Best) { Best = D; Out.hx = N.Key.X; Out.hy = N.Key.Y; bOutSnapped = true; }
+		}
+		return Out;
+	}
 
 	FString Money(int64 V)
 	{
@@ -371,6 +413,12 @@ void AWbBuild::ReadKeys()
 	FVector2D UiPx;
 	bool bUiLeft = false;
 	const bool bUiOn = Ui && Ui->GetWorldPointer(UiPx, bUiLeft);
+	// Engine A: R (the player's "tool.rotate", key 12) turns a station or a depot before it is placed.
+	if (UsesRotateKey() && PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::R) : FKey(EKeys::R)))
+	{
+		if (State.Tool == EWbBuildTool::Platform) { SetBendLate(!State.bBendLate); }
+		else { State.DepotTurn = (State.DepotTurn + 1) & 3; bDirty = true; }
+	}
 	if (FWbTune::Get().F(TEXT("build.keys"), 1.0f) > 0.5f)
 	{
 		const auto Toggle = [this](EWbBuildTool Tool) { SetTool(State.Tool == Tool ? EWbBuildTool::None : Tool); };
@@ -558,6 +606,29 @@ void AWbBuild::Tick(float DeltaTime)
 
 	const bool bPressed = bDown && !bWasDown, bReleased = !bDown && bWasDown;
 	UpdateRibbon();
+	// Engine A: a plan being laid: the front runs along its route; a press (the next drag) finishes it at once.
+	if (LayT >= 0.0)
+	{
+		LayT += DeltaTime;
+		LayFront = LayDur > 0.0 ? LayT / LayDur * double(LayCount) : double(LayCount);
+		if (LayT >= LayDur || bPressed) { FinishLaying(); }
+		else { BuildGhost(); return; }
+	}
+	if (LayHold > 0.0)
+	{
+		// Handed in: the laid pieces stay until the track itself shows (or is gone), then the ghost goes.
+		LayHold -= DeltaTime;
+		const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+		const bool bShown = Snap && Snap->map && Snap->map->track_revision != LaySubmittedRevision;
+		if (LayHold > 0.0 && !bShown && !bPressed) { return; }
+		LayHold = 0.0;
+		LayFront = -1.0;
+		LayRank.Reset();
+		State.bLaying = false;
+		ClearPlan();
+		Boxes.Reset();
+		FlushGhost();
+	}
 	if (State.Tool == EWbBuildTool::None)
 	{
 		State.Hint.Reset();
@@ -589,8 +660,16 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		State.Hint = TEXT("Point at the land");
 		return;
 	}
-	const wb::tool::Node Node = Sim->NearestNode(FMath::RoundToInt32(State.PointerMap.X * 1000.0), FMath::RoundToInt32(State.PointerMap.Y * 1000.0));
+	wb::tool::Node Node = Sim->NearestNode(FMath::RoundToInt32(State.PointerMap.X * 1000.0), FMath::RoundToInt32(State.PointerMap.Y * 1000.0));
 	const FIntPoint Tile(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
+	// Engine A: the track tools' node snaps to track within about 16 pixels (build.snap_px), the ends first.
+	State.bSnapped = false;
+	if (bTrackTool && FWbTune::Get().F(TEXT("build.snap_px"), 16.0f) > 0.0f)
+	{
+		const double Radius = FMath::Clamp(MetresPerPixel() * FWbTune::Get().F(TEXT("build.snap_px"), 16.0f), 2.5, 32.0);
+		Node = SnapToTrack(Map, FVector2D(State.PointerMap.X, State.PointerMap.Y), Node, Radius, State.bGuideway && State.Tool == EWbBuildTool::Track, State.bSnapped);
+	}
+	EndNode = FIntPoint(Node.hx, Node.hy);
 
 	if (bPressed && State.bPointerOnLand)
 	{
@@ -609,6 +688,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		const double D[4] = { V, 1.0 - U, 1.0 - V, U };   // south, east, north, west
 		int32 Edge = 0;
 		for (int32 e = 1; e < 4; ++e) { if (D[e] < D[Edge]) { Edge = e; } }
+		Edge = (Edge + State.DepotTurn) & 3;   // Engine A: R turns it on from there
 		Key = FIntPoint(Tile.X * 4 + Edge, Tile.Y);
 	}
 	// A signal: the piece of track under the pointer, and which of its ends the pointer is nearer to (the signal stands
@@ -853,14 +933,20 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	{
 		if (Plan.IsValid() && State.bOk)
 		{
-			Sim->Submit(Plan->Command);
+			// Engine A: track laid, taken up or converted goes down (or comes up) along its route first, piece by piece
+			// with a thump each, then the plan is handed in (build.lay 0: at once).
+			const bool bLay = (State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade)
+				&& FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
+			if (bLay) { StartLaying(Plan); }
+			else { Sim->Submit(Plan->Command); }
 			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
 			UE_LOG(LogWb, Display, TEXT("LogWb: build: %s: %d pieces for %lld (track %lld, earth %lld, bridge %lld, tunnel %lld)"),
 				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("track taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built")
 					: State.Tool == EWbBuildTool::Signal ? TEXT("signals set") : State.Tool == EWbBuildTool::Land ? TEXT("land shaped") : State.Tool == EWbBuildTool::Upgrade ? TEXT("track converted") : TEXT("depot built"),
 				State.Items, State.Cost, State.CostTrack, State.CostEarth, State.CostBridge, State.CostTunnel);
-			HoldGhost = State.Tool == EWbBuildTool::Land ? 0.0 : 0.35;   // the land tool goes on painting
+			HoldGhost = State.Tool == EWbBuildTool::Land || bLay ? 0.0 : 0.35;   // the land tool goes on painting
 			PlannedRevision = Revision;
+			if (bLay) { return; }
 		}
 		else if (State.Tool != EWbBuildTool::Land)
 		{
@@ -870,6 +956,113 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			FlushGhost();
 		}
 	}
+}
+
+// ---- Engine A: laying, undo, focus ---------------------------------------------------------------
+
+double AWbBuild::MetresPerPixel() const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC || !PC->PlayerCameraManager) { return 0.5; }
+	int32 VX = 1920, VY = 1080;
+	PC->GetViewportSize(VX, VY);
+	const double Dist = FVector::Dist(Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation()), State.PointerMap);
+	return 2.0 * Dist * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5)) / double(FMath::Max(VX, 1));
+}
+
+void AWbBuild::StartLaying(const TSharedPtr<FPlanData>& Laying)
+{
+	// The plan's pieces in route order (the core lists a drag's pieces as the route runs), a rank each; the front runs over
+	// them in about 30 ms a piece (build.lay_s_per_piece), between 0.3 s and 1.1 s in all (build.lay_max_s); the sound
+	// gets a thump per piece (at most 18, spread along), in time with the picture.
+	LayPlan = Laying;
+	Plan = Laying;
+	LayRank.Reset();
+	LayEvents.Reset();
+	const wb::Plan& P = Laying->Plan;
+	const AWbTerrain* Terrain = AWbTerrain::Get(this);
+	TArray<FVector> Places;
+	TArray<bool> Removes;
+	FVector Sum = FVector::ZeroVector;
+	for (int32 I = 0; I < int32(P.items.size()); ++I)
+	{
+		const wb::PlanItem& It = P.items[size_t(I)];
+		if (It.action == wb::PlanAction::Keep) { continue; }
+		if (It.what != wb::PlanWhat::Track && It.what != wb::PlanWhat::Rail && It.what != wb::PlanWhat::Platform) { continue; }
+		LayRank.Add(I, Places.Num());
+		const double CX = It.x * 8.0 + 4.0, CY = It.y * 8.0 + 4.0;
+		const double Z = It.layer == wb::kLayerSurface && Terrain ? Terrain->HeightAt(CX, CY) : double(It.level);
+		Places.Add(FVector(CX, CY, Z));
+		Removes.Add(It.action == wb::PlanAction::Remove);
+		Sum += Places.Last();
+	}
+	LayCount = Places.Num();
+	State.bDragging = false;
+	State.bLaying = true;
+	if (LayCount == 0) { LayT = 0.0; LayDur = 0.0; FinishLaying(); return; }
+	const FWbTune& T = FWbTune::Get();
+	LayDur = FMath::Clamp(double(T.F(TEXT("build.lay_s_per_piece"), 0.03f)) * LayCount, 0.3, double(T.F(TEXT("build.lay_max_s"), 1.1f)));
+	LayT = 0.0;
+	LayFront = 0.0;
+	const int32 Step = FMath::Max(1, FMath::CeilToInt32(LayCount / 18.0));
+	for (int32 R = 0; R < LayCount; R += Step)
+	{
+		FWbLayEvent E;
+		E.MapPos = Places[R];
+		E.Delay = float(LayDur * (double(R) + 0.6) / double(LayCount));
+		E.bRemove = Removes[R];
+		LayEvents.Add(E);
+	}
+	LastBuiltAt = Sum / double(LayCount);
+	bHaveLastBuilt = true;
+	BuildGhost();
+}
+
+void AWbBuild::FinishLaying()
+{
+	LayT = -1.0;
+	LayFront = double(LayCount) + 1.0;   // all of it down
+	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
+	if (!Sim || !LayPlan.IsValid()) { State.bLaying = false; LayFront = -1.0; return; }
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+	LaySubmittedRevision = Snap && Snap->map ? Snap->map->track_revision : 0xFFFFFFFFu;
+	Sim->Submit(LayPlan->Command);
+	LayPlan.Reset();
+	LayHold = 0.8;
+	BuildGhost();
+}
+
+void AWbBuild::Undo()
+{
+	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
+	if (!Sim) { return; }
+	if (LayT >= 0.0) { FinishLaying(); }
+	// The core's undo, planned like any build: its pieces are lifted (or laid again) along their route, then it is handed in.
+	TSharedPtr<FPlanData> Data = MakeShared<FPlanData>();
+	Data->Snapshot = Sim->Snapshot();
+	Data->Command = wb::cmd::undo();
+	Data->Plan = Sim->Plan(Data->Command);
+	Data->bRemove = true;
+	if (!Data->Plan.ok() || Data->Plan.items.empty() || FWbTune::Get().F(TEXT("build.lay"), 1.0f) < 0.5f)
+	{
+		Sim->Submit(Data->Command);   // refused (nothing to undo, or changed since): the core says why, the interface shows it
+		return;
+	}
+	ClearPlan();
+	StartLaying(Data);
+}
+
+bool AWbBuild::GetFocus(FVector& OutMap) const
+{
+	if (Plan.IsValid() && !Plan->Plan.items.empty())
+	{
+		FVector Sum = FVector::ZeroVector;
+		for (const wb::PlanItem& It : Plan->Plan.items) { Sum += FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, 0.0); }
+		OutMap = Sum / double(Plan->Plan.items.size());
+		return true;
+	}
+	if (bHaveLastBuilt) { OutMap = LastBuiltAt; return true; }
+	return false;
 }
 
 // ---- The ghost -------------------------------------------------------------------------------
@@ -922,20 +1115,42 @@ void AWbBuild::BuildGhost()
 	{
 		const double Dist = FVector::Dist(Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation()), State.PointerMap);
 		const double PerPx = 2.0 * Dist * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5)) / 2560.0;   // metres a pixel of a 2560 wide view
-		RailW = FMath::Clamp(PerPx * 2.2, 0.11, 0.55);
+		RailW = FMath::Clamp(PerPx * 2.2, 0.11, 1.6);   // Engine A: two pixels or more from any height (was at most 0.55 m)
 		BedW = FMath::Max(2.8, RailW * 7.0);
 	}
-	// Where a drag starts (or would start): a mark on the node.
-	if (bTrackTool && State.bPointerOnLand)
+	// Engine A: the drag's handles. A ring on the node a press would start from (or the drag started from), and while
+	// dragging one on the node it would end at; drawn to existing track (snapped), the ring is larger and warm.
+	if (bTrackTool && (State.bPointerOnLand || State.bDragging) && !State.bLaying)
 	{
-		const FIntPoint N = State.bDragging ? StartNode : PlannedTo;
-		if (N.X != MIN_int32)
+		const double W = FMath::Max(0.22, RailW * 1.8), S = FMath::Max(1.6, RailW * 9.0);
+		const auto Ring = [&](const FIntPoint& N, double Size, const FLinearColor& C)
 		{
 			const FVector2D P = NodeXY(N.X, N.Y);
-			const double Z = GroundAt(P.X, P.Y) + 0.25;
-			Box(FVector(P.X - 0.9, P.Y, Z), FVector(P.X + 0.9, P.Y, Z), 1.8, 0.12, ColMarker);
+			const double Z = GroundAt(P.X, P.Y) + 0.3;
+			const FVector2D K[4] = { FVector2D(Size, 0.0), FVector2D(0.0, Size), FVector2D(-Size, 0.0), FVector2D(0.0, -Size) };
+			for (int32 i = 0; i < 4; ++i) { Box(FVector(P.X + K[i].X, P.Y + K[i].Y, Z), FVector(P.X + K[(i + 1) & 3].X, P.Y + K[(i + 1) & 3].Y, Z), W, 0.14, C); }
+		};
+		if (State.bDragging)
+		{
+			Ring(StartNode, S, ColMarker);
+			if (EndNode != StartNode) { Ring(EndNode, S * (State.bSnapped ? 1.25 : 0.85), State.bSnapped ? ColSnap : Faded(ColMarker, 0.6f)); }
+		}
+		else if (PlannedTo.X != MIN_int32)
+		{
+			Ring(PlannedTo, S * (State.bSnapped ? 1.25 : 1.0), State.bSnapped ? ColSnap : ColMarker);
 		}
 	}
+	// Engine A: while a plan is laid, each piece's rank on the route (TileRank for the arcs), and how far the front is.
+	const bool bLayingNow = LayFront >= 0.0 && LayRank.Num() > 0;
+	TMap<FIntPoint, int32> TileRank;
+	if (bLayingNow && Plan.IsValid())
+	{
+		for (const TPair<int32, int32>& R : LayRank)
+		{
+			if (Plan->Plan.items.size() > size_t(R.Key)) { TileRank.Add(FIntPoint(Plan->Plan.items[R.Key].x, Plan->Plan.items[R.Key].y), R.Value); }
+		}
+	}
+	const auto LaidOf = [&](int32 Rank) { return FMath::Clamp(LayFront - double(Rank), 0.0, 1.0); };
 	if (!Plan.IsValid())
 	{
 		FlushGhost();
@@ -998,24 +1213,48 @@ void AWbBuild::BuildGhost()
 				const FVector A = Arc[i], B = Arc[i + 1];
 				const FVector Dir = (B - A).GetSafeNormal();
 				const FVector Side(Dir.Y, -Dir.X, 0.0);
+				// Engine A: being laid: the arc's rails come down (steel) as the front passes the piece under them.
+				double ArcLaid = -1.0;
+				if (bLayingNow)
+				{
+					const FIntPoint T(FMath::FloorToInt32((A.X + B.X) * 0.5 / 8.0), FMath::FloorToInt32((A.Y + B.Y) * 0.5 / 8.0));
+					const int32* R = TileRank.Find(T);
+					for (int32 OY = -1; !R && OY <= 1; ++OY) { for (int32 OX = -1; !R && OX <= 1; ++OX) { R = TileRank.Find(T + FIntPoint(OX, OY)); } }
+					ArcLaid = R ? LaidOf(*R) : 0.0;
+				}
+				if (ArcLaid > 0.0)
+				{
+					if (C.layer == wb::kLayerGuide) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, Faded(ColBallast, 0.5f + 0.45f * float(ArcLaid))); }
+					else { Box(A + Up * 0.12, B + Up * 0.12, BedW * (0.55 + 0.45 * ArcLaid), 0.22 * ArcLaid + 0.02, Faded(ColBallast, 0.35f + 0.6f * float(ArcLaid))); }
+					const double Drop = (1.0 - FMath::Clamp(ArcLaid * 1.6 - 0.6, 0.0, 1.0)) * 1.2;
+					Box(A + Side * Half + Up * (0.45 + Drop), B + Side * Half + Up * (0.45 + Drop), RailW, 0.11, ColSteel);
+					Box(A - Side * Half + Up * (0.45 + Drop), B - Side * Half + Up * (0.45 + Drop), RailW, 0.11, ColSteel);
+					if (ArcLaid < 1.0) { Box(A + Up * 0.6, B + Up * 0.6, BedW * 1.15, 0.06, Faded(ColHead, 0.9f * float(1.0 - ArcLaid))); }
+					continue;
+				}
 				if (C.layer == wb::kLayerGuide) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, ColBridge); }
 				Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, ColBuild);
 				Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, ColBuild);
 			}
 		}
 	}
-	for (const wb::PlanItem& Item : P.items)
+	for (int32 ItemIndex = 0; ItemIndex < int32(P.items.size()); ++ItemIndex)
 	{
+		const wb::PlanItem& Item = P.items[size_t(ItemIndex)];
 		const double X0 = Item.x * 8.0, Y0 = Item.y * 8.0;
 		const bool bRemove = Item.action == wb::PlanAction::Remove;
 		const bool bKeep = Item.action == wb::PlanAction::Keep;
+		// Engine A: how far this piece is laid (or lifted) while the plan goes down: -1 not being laid, 0 not yet, 1 done.
+		const int32* LayRankOf = bLayingNow ? LayRank.Find(ItemIndex) : nullptr;
+		const double Laid = LayRankOf ? LaidOf(*LayRankOf) : -1.0;
 		FLinearColor Line = Item.bad ? ColBad : bRemove ? ColRemove : bKeep ? ColKeep : Item.layer == wb::kLayerTunnel ? ColTunnel : ColBuild;
 		if (Item.what == wb::PlanWhat::Rail && Map.has_tile(Item.x, Item.y))
 		{
 			// rail (the decades): a converted tile: its pieces in the kind's colour (wires blue-white with the contact
 			// wire's line above, high speed amber, back to plain orange); red where the plan says no.
 			const wb::Tile& Under = Map.tile(Item.x, Item.y);
-			const FLinearColor Kind = Item.bad ? ColBad : Item.rail == wb::kRailPlain ? ColRemove : Item.rail == wb::kRailHighSpeed ? FLinearColor(0.98f, 0.78f, 0.30f, 0.95f) : ColBuild;
+			FLinearColor Kind = Item.bad ? ColBad : Item.rail == wb::kRailPlain ? ColRemove : Item.rail == wb::kRailHighSpeed ? FLinearColor(0.98f, 0.78f, 0.30f, 0.95f) : ColBuild;
+			if (Laid >= 0.0) { Kind.A = float(0.25 + 0.75 * Laid); }   // Engine A: converted as the front passes
 			for (int32 Pc = 0; Pc < wb::kPieceCount; ++Pc)
 			{
 				if (Item.layer == wb::kLayerSurface && (Under.track & wb::piece_bit(wb::Piece(Pc))) == 0) { continue; }
@@ -1039,6 +1278,34 @@ void AWbBuild::BuildGhost()
 			const FVector Side(Dir.Y, -Dir.X, 0.0);
 			const FVector Up(0, 0, 1);
 			const bool bOnArc = ArcTiles.Contains(FIntPoint(Item.x, Item.y));   // rail (the decades): the arc draws it
+			if (Laid > 0.0)
+			{
+				// Engine A: the construction. Laid: the ballast bed spreads and settles, then the rails come down on it,
+				// a warm front glowing where the work is. Taken up: the rails rise and fade, and the piece is gone.
+				const double Half2 = FMath::Max(0.7175, RailW * 1.6);
+				if (bRemove)
+				{
+					if (Laid < 1.0)
+					{
+						const double Lift = Laid * 1.6;
+						const FLinearColor Col = Faded(ColRemove, 0.9f * float(1.0 - Laid));
+						Box(A + Side * Half2 + Up * (0.45 + Lift), B + Side * Half2 + Up * (0.45 + Lift), RailW, 0.11, Col);
+						Box(A - Side * Half2 + Up * (0.45 + Lift), B - Side * Half2 + Up * (0.45 + Lift), RailW, 0.11, Col);
+					}
+					continue;
+				}
+				const double Bed = FMath::Clamp(Laid * 1.6, 0.0, 1.0), Rails = FMath::Clamp(Laid * 1.6 - 0.6, 0.0, 1.0);
+				if (Item.layer == wb::kLayerGuide) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, Faded(ColBallast, 0.5f + 0.45f * float(Bed))); }
+				else { Box(A + Up * 0.12, B + Up * 0.12, BedW * (0.55 + 0.45 * Bed), 0.22 * Bed + 0.02, Faded(ColBallast, 0.35f + 0.6f * float(Bed))); }
+				if (Rails > 0.0 && !bOnArc)
+				{
+					const double Drop = (1.0 - Rails) * 1.2;
+					Box(A + Side * Half2 + Up * (0.45 + Drop), B + Side * Half2 + Up * (0.45 + Drop), RailW, 0.11, ColSteel);
+					Box(A - Side * Half2 + Up * (0.45 + Drop), B - Side * Half2 + Up * (0.45 + Drop), RailW, 0.11, ColSteel);
+				}
+				if (Laid < 1.0) { Box(A + Up * 0.6, B + Up * 0.6, BedW * 1.15, 0.06, Faded(ColHead, 0.9f * float(1.0 - Laid))); }
+				continue;
+			}
 			if (Item.layer == wb::kLayerGuide && !bRemove && !bKeep)
 			{
 				// rail (the decades): the elevated guideway: its beam under the running surface, and a pylon down to the

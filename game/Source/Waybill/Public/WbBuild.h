@@ -104,6 +104,18 @@ struct FWbBuildState
 	int32 CurveM = 0, CurveKmh = 0;   // rail (the decades): the tightest big curve of the plan (8.1): its radius and the speed it allows (0: none)
 	int32 CurveNeededM = 0;           // rail (the decades): a bend too tight for its curve: the radius it needs (0: none); CurveM is then the one it would get, if known
 	int64 ReadoutCost = 0;       // rail (the decades): the price the interface shows: the plan's, or for a refused kind change what it would cost (0: the tool's own price)
+	// Engine A (the building feel, night 3)
+	bool bSnapped = false;       // the pointer's node was drawn to existing track (an end, a station's throat, a junction)
+	bool bLaying = false;        // a plan handed in is being laid along its route (the construction animation), then submitted
+	int32 DepotTurn = 0;         // depot: quarter turns the player gave it (R) on top of the edge nearest the pointer
+};
+
+/** Engine A: one piece of a plan being laid or lifted, for the sound (a thump per piece, in time with the picture). */
+struct FWbLayEvent
+{
+	FVector MapPos = FVector::ZeroVector;
+	float Delay = 0.0f;          // seconds from now
+	bool bRemove = false;
 };
 
 enum class EWbPickKind : uint8 { None, Track, Platform, Depot, Train };
@@ -142,6 +154,18 @@ public:
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
 	bool WantsMouse() const { return State.Tool != EWbBuildTool::None; }
+	/** Engine A: true while R turns the thing in hand (a station or a depot) rather than tilting the camera. */
+	bool UsesRotateKey() const { return State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot; }
+	/**
+	 * Engine A: undo the company's last build (the core's undo): its pieces are lifted (or laid again) along their route
+	 * with the same animation and sound as building, then the undo is handed in. The interface's Ctrl+Z and its bar's Undo
+	 * call this. A refused undo is handed in as it is, so the core's reason reaches the interface.
+	 */
+	void Undo();
+	/** Engine A: the pieces laid or lifted since the last call (the sound plays one per piece, with its delay). */
+	bool TakeLayEvents(TArray<FWbLayEvent>& Out) { Out = MoveTemp(LayEvents); LayEvents.Reset(); return Out.Num() > 0; }
+	/** Engine A: where the camera's focus key (G) goes: the plan in hand, else the last thing built. */
+	bool GetFocus(FVector& OutMap) const;
 
 	/** What is under a point of the screen (pixels), or under the pointer. False when nothing of the railway is. */
 	bool Pick(const FVector2D& ScreenPos, FWbPick& Out) const;
@@ -182,6 +206,9 @@ private:
 	void Box(const FVector& A, const FVector& B, double Width, double Thick, const FLinearColor& Color);
 	void FlushGhost();
 	void UpdateRibbon();
+	// Engine A: the view's scale (snapping and the ghost's widths follow it), and laying.
+	double MetresPerPixel() const;
+	void FinishLaying();
 
 	TWeakObjectPtr<AWbRailWorld> Rail;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ghost;
@@ -196,6 +223,8 @@ private:
 	FWbBuildState State;
 	struct FPlanData;                 // the core's command and plan in hand (WbBuild.cpp)
 	TSharedPtr<FPlanData> Plan;
+	void StartLaying(const TSharedPtr<FPlanData>& Laying);   // Engine A: lay (or lift) the plan along its route, then submit it
+	TSharedPtr<FPlanData> LayPlan;    // Engine A: the plan being laid (handed in when the front reaches its end)
 	bool bDirty = false;              // an option changed: plan again
 	bool bUiBound = false;            // the interface's build bar drives the tool in hand
 	bool bPointerBlocked = false;
@@ -214,6 +243,16 @@ private:
 	uint32 PlannedRevision = 0xFFFFFFFFu;
 	FIntPoint LastPainted = FIntPoint(MIN_int32, 0);   // land: the corner last raised or lowered in this drag
 	double HoldGhost = 0.0;           // seconds the ghost of a submitted plan is still shown (until the track appears)
+	// Engine A: the construction animation. The plan's pieces in route order (index into its items -> rank), the front's
+	// position in ranks, how long it runs, and the sound's events.
+	double LayT = -1.0, LayDur = 0.0, LayFront = -1.0;
+	int32 LayCount = 0;
+	TMap<int32, int32> LayRank;
+	TArray<FWbLayEvent> LayEvents;
+	uint32 LaySubmittedRevision = 0xFFFFFFFFu;
+	double LayHold = 0.0;             // after the submit: the laid overlay stays until the track appears (or this runs out)
+	FVector LastBuiltAt = FVector::ZeroVector;
+	bool bHaveLastBuilt = false;
 
 	// A scripted pointer.
 	bool bScripted = false;

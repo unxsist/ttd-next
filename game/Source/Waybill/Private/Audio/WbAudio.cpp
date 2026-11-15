@@ -1012,6 +1012,27 @@ void AWbAudio::Building()
 	AWbBuild* Build = AWbBuild::Get(this);
 	if (!Build) { return; }
 	const FWbBuildState& St = Build->GetState();
+	// Engine A: a plan laid (or lifted) piece by piece: a thump for each piece where it goes down, in time with the
+	// picture (the build tool hands the pieces and their delays); the release below then stays silent.
+	TArray<FWbLayEvent> Laid;
+	if (Build->TakeLayEvents(Laid))
+	{
+		for (int32 k = 0; k < Laid.Num(); ++k)
+		{
+			wba::ShotIn S;
+			S.group = Laid[k].bRemove ? "build/remove_" : "build/thump_";
+			S.bus = wba::Bus::Effects;
+			S.pos = V(Laid[k].MapPos + FVector(0, 0, 0.3));
+			S.gain = FWbTune::Get().F(TEXT("audio.build"), 1.0f) * (k == 0 ? 0.9f : 0.72f);
+			S.ref = 60.0f;      // the player's own act: heard from the game camera
+			S.rolloff = 0.7f;
+			S.delay = Laid[k].Delay;
+			S.send = 0.12f;
+			Mixer->Shot(S);
+		}
+		Mixer->Ui(wba::UiSound::Confirm, 0.6f);
+		bDragOk = false;    // the release that started it makes no second sound
+	}
 	const bool bDragging = St.bDragging && St.Tool != EWbBuildTool::None;
 	if (bDragging)
 	{
@@ -1023,7 +1044,7 @@ void AWbAudio::Building()
 		bDragOk = St.bHasPlan && St.bOk;
 		DragTool = uint8(St.Tool);
 	}
-	else if (bWasDragging && bDragOk && DragItems > 0)
+	else if (bWasDragging && bDragOk && DragItems > 0 && !St.bLaying)
 	{
 		// Released on a good plan: it is built. Rails go down on the ballast along the way, one after another.
 		const bool bRemove = DragTool == uint8(EWbBuildTool::Remove);

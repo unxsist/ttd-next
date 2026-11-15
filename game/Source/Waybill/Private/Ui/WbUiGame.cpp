@@ -18,6 +18,7 @@
 #include "wb/track.h"
 #include "wb/world.h"
 
+#include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -353,6 +354,58 @@ uint32 UWbUiSubsystem::PickAt(const FVector2f& RefPx, bool* bOutLabel, FVector* 
 }
 
 // ------------------------------------------------------------------------------------------------ the map's places
+
+// Quality pass: the mini-map's picture, drawn on a worker from a snapshot the worker keeps alive (BuildPlaces starts it).
+static void WbUiDrawMini(const wb::MapSnapshot& Ms, const TArray<FVector2D>& VillageAt, const TArray<FVector2D>& OthersAt, FWbUiWorldState::FMiniJob& Job)
+{
+	const wb::Map& Map = Ms.map;
+	const wb::Content& Content = *Ms.content;
+	// Night 3: a region (4,096 tiles) is drawn a pixel for every few tiles: never more than 1,024 px across.
+	const int32 St = FMath::Max(1, FMath::Max(Map.width(), Map.height()) / 1024);
+	const int32 Tw = Map.width(), Th = Map.height(), K = St > 1 ? 1 : FMath::Clamp(256 / FMath::Max(1, FMath::Max(Tw, Th)), 1, 8);
+	const int32 Pw = (Tw / St) * K, Ph = (Th / St) * K;
+	TArray<uint8> Px;
+	WbUiMapPixels(Map, K, Px, false, St);
+	auto Put = [&](int32 X, int32 Y, uint8 R, uint8 G, uint8 B, float A)
+	{
+		X /= St; Y /= St;      // overlays are placed in a full-size picture's pixels, then fall onto the strided one
+		if (X < 0 || Y < 0 || X >= Pw || Y >= Ph) { return; }
+		uint8* P = &Px[((Ph - 1 - Y) * Pw + X) * 4];     // row 0 is the north edge
+		P[0] = uint8(FMath::Lerp(float(P[0]), float(B), A)); P[1] = uint8(FMath::Lerp(float(P[1]), float(G), A)); P[2] = uint8(FMath::Lerp(float(P[2]), float(R), A)); P[3] = 255;
+	};
+	for (const FVector2D& Bp : VillageAt) { const FVector2D& BPos = Bp; const int32 X = int32(BPos.X / 8.0 * K), Y = int32(BPos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 206, 194, 178, 0.9f); } } }
+	for (const FVector2D& Bp : OthersAt) { const FVector2D& BPos = Bp; const int32 X = int32(BPos.X / 8.0 * K), Y = int32(BPos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 196, 186, 172, 0.8f); } } }
+	// Industries: their yards, a dark slate block as a printed map draws works.
+	for (const wb::IndustryView& Iv : Ms.industries)
+	{
+		if (Iv.type >= Content.industries.size()) { continue; }
+		const wb::IndustryType& It = Content.industries[Iv.type];
+		for (int32 y = Iv.y * K; y < (Iv.y + It.fp_h) * K; ++y) { for (int32 x = Iv.x * K; x < (Iv.x + It.fp_w) * K; ++x) { Put(x, y, 92, 84, 80, 0.85f); } }
+	}
+	// The railway: every tile with track, joined to its neighbours that have track too.
+	auto HasTrack = [&](int32 X, int32 Y) { if (!Map.has_tile(X, Y)) { return false; } const wb::Tile& T = Map.tile(X, Y); return T.track != 0 || T.bridge != 0 || T.tunnel != 0; };
+	for (int32 Ty = 0; Ty < Th; ++Ty)
+	{
+		for (int32 Tx = 0; Tx < Tw; ++Tx)
+		{
+			if (!HasTrack(Tx, Ty)) { continue; }
+			const wb::Tile& T = Map.tile(Tx, Ty);
+			const bool bTunnel = T.track == 0 && T.bridge == 0;
+			const int32 Cx = Tx * K + K / 2, Cy = Ty * K + K / 2;
+			for (int32 Dy = -1; Dy <= 1; ++Dy)
+			{
+				for (int32 Dx = -1; Dx <= 1; ++Dx)
+				{
+					if ((Dx != 0 || Dy != 0) && !HasTrack(Tx + Dx, Ty + Dy)) { continue; }
+					for (int32 s = 0; s <= K / 2; ++s) { Put(Cx + Dx * s, Cy + Dy * s, 236, 238, 242, bTunnel ? 0.3f : 0.95f); Put(Cx + Dx * s - 1, Cy + Dy * s, 20, 22, 26, bTunnel ? 0.15f : 0.5f); }
+				}
+			}
+			if (T.station != 0) { for (int32 y = 0; y < K; ++y) { for (int32 x = 0; x < K; ++x) { Put(Tx * K + x, Ty * K + y, 255, 190, 70, 0.5f); } } }
+		}
+	}
+	Job.Px = MoveTemp(Px); Job.W = Pw; Job.H = Ph;
+	Job.bDone = true;
+}
 
 void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 {
@@ -709,62 +762,18 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 	// ---- the mini-map picture: the simulation's map, north up, four pixels to a tile ----
 	// Night 3: drawn again when the track changes, else at most every 60 s on a big map (every 5 s on a county).
 	const bool bBigMap = Map.width() > 1024;
-	if (!WS->MiniTexture.IsValid() || Ms.track_revision != WS->MiniTrackRev || FPlatformTime::Seconds() - WS->MiniAt > (bBigMap ? 60.0 : 5.0))
+	if ((!WS->MiniTexture.IsValid() || Ms.track_revision != WS->MiniTrackRev || FPlatformTime::Seconds() - WS->MiniAt > (bBigMap ? 60.0 : 5.0)) && !WS->MiniJob.IsValid())
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces_MiniMap);
 		WS->MiniTrackRev = Ms.track_revision; WS->MiniAt = FPlatformTime::Seconds();
-		// Night 3: a region (4,096 tiles) is drawn a pixel for every few tiles: never more than 1,024 px across.
-		const int32 St = FMath::Max(1, FMath::Max(Map.width(), Map.height()) / 1024);
-		const int32 Tw = Map.width(), Th = Map.height(), K = St > 1 ? 1 : FMath::Clamp(256 / FMath::Max(1, FMath::Max(Tw, Th)), 1, 8);
-		const int32 Pw = (Tw / St) * K, Ph = (Th / St) * K;
-		TArray<uint8> Px;
-		WbUiMapPixels(Map, K, Px, false, St);
-		auto Put = [&](int32 X, int32 Y, uint8 R, uint8 G, uint8 B, float A)
-		{
-			X /= St; Y /= St;      // overlays are placed in a full-size picture's pixels, then fall onto the strided one
-			if (X < 0 || Y < 0 || X >= Pw || Y >= Ph) { return; }
-			uint8* P = &Px[((Ph - 1 - Y) * Pw + X) * 4];     // row 0 is the north edge
-			P[0] = uint8(FMath::Lerp(float(P[0]), float(B), A)); P[1] = uint8(FMath::Lerp(float(P[1]), float(G), A)); P[2] = uint8(FMath::Lerp(float(P[2]), float(R), A)); P[3] = 255;
-		};
-		for (const FBuilding& B : Village) { const int32 X = int32(B.Pos.X / 8.0 * K), Y = int32(B.Pos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 206, 194, 178, 0.9f); } } }
-		for (const FBuilding& B : Others) { const int32 X = int32(B.Pos.X / 8.0 * K), Y = int32(B.Pos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 196, 186, 172, 0.8f); } } }
-		// Industries: their yards, a dark slate block as a printed map draws works.
-		for (const wb::IndustryView& Iv : Ms.industries)
-		{
-			if (Iv.type >= Content.industries.size()) { continue; }
-			const wb::IndustryType& It = Content.industries[Iv.type];
-			for (int32 y = Iv.y * K; y < (Iv.y + It.fp_h) * K; ++y) { for (int32 x = Iv.x * K; x < (Iv.x + It.fp_w) * K; ++x) { Put(x, y, 92, 84, 80, 0.85f); } }
-		}
-		// The railway: every tile with track, joined to its neighbours that have track too.
-		auto HasTrack = [&](int32 X, int32 Y) { if (!Map.has_tile(X, Y)) { return false; } const wb::Tile& T = Map.tile(X, Y); return T.track != 0 || T.bridge != 0 || T.tunnel != 0; };
-		for (int32 Ty = 0; Ty < Th; ++Ty)
-		{
-			for (int32 Tx = 0; Tx < Tw; ++Tx)
-			{
-				if (!HasTrack(Tx, Ty)) { continue; }
-				const wb::Tile& T = Map.tile(Tx, Ty);
-				const bool bTunnel = T.track == 0 && T.bridge == 0;
-				const int32 Cx = Tx * K + K / 2, Cy = Ty * K + K / 2;
-				for (int32 Dy = -1; Dy <= 1; ++Dy)
-				{
-					for (int32 Dx = -1; Dx <= 1; ++Dx)
-					{
-						if ((Dx != 0 || Dy != 0) && !HasTrack(Tx + Dx, Ty + Dy)) { continue; }
-						for (int32 s = 0; s <= K / 2; ++s) { Put(Cx + Dx * s, Cy + Dy * s, 236, 238, 242, bTunnel ? 0.3f : 0.95f); Put(Cx + Dx * s - 1, Cy + Dy * s, 20, 22, 26, bTunnel ? 0.15f : 0.5f); }
-					}
-				}
-				if (T.station != 0) { for (int32 y = 0; y < K; ++y) { for (int32 x = 0; x < K; ++x) { Put(Tx * K + x, Ty * K + y, 255, 190, 70, 0.5f); } } }
-			}
-		}
-		UTexture2D* Tex = UTexture2D::CreateTransient(Pw, Ph, PF_B8G8R8A8, NAME_None, TConstArrayView64<uint8>(Px.GetData(), Px.Num()));
-		if (Tex)
-		{
-			Tex->SRGB = true;
-			Tex->Filter = TF_Bilinear;
-			Tex->AddressX = TA_Clamp; Tex->AddressY = TA_Clamp;
-			Tex->UpdateResource();
-		}
-		WS->MiniTexture.Reset(Tex);
+		TSharedPtr<FWbUiWorldState::FMiniJob, ESPMode::ThreadSafe> Job = MakeShared<FWbUiWorldState::FMiniJob, ESPMode::ThreadSafe>();
+		WS->MiniJob = Job;
+		const std::shared_ptr<const wb::MapSnapshot> MapKeep = S.map;      // the snapshot lives as long as the worker reads it
+		TArray<FVector2D> VillageAt, OthersAt;
+		VillageAt.Reserve(Village.Num()); OthersAt.Reserve(Others.Num());
+		for (const FBuilding& B : Village) { VillageAt.Add(B.Pos); }
+		for (const FBuilding& B : Others) { OthersAt.Add(B.Pos); }
+		Async(EAsyncExecution::ThreadPool, [Job, MapKeep, VillageAt = MoveTemp(VillageAt), OthersAt = MoveTemp(OthersAt)]() { WbUiDrawMini(*MapKeep, VillageAt, OthersAt, *Job); });
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: interface: %d places on the map (%d stations, %d village buildings), %d pick boxes, %d occluders, built in %.1f ms"), WS->Places.Num(), M.Stations.Num(), Village.Num(), WS->StaticBoxes.Num(), WS->Occluders.Num(), (FPlatformTime::Seconds() - BuildStart) * 1000.0);
 }
@@ -1938,6 +1947,21 @@ void UWbUiSubsystem::UpdateWorld()
 		const double LandEvery = S->map->map.width() > 1024 ? 20.0 : S->map->map.width() > 300 ? 10.0 : 5.0;
 		const bool bNow = WS->BuiltFor == nullptr || S->map->track_revision != WS->BuiltTrackRev || S->map->meta_revision != WS->BuiltMetaRev || FPlatformTime::Seconds() - WS->BuiltAt > LandEvery;
 		if (bNow) { WB_SCOPE(UiBuildPlaces); BuildPlaces(*S); }
+	}
+	// The mini-map's picture, drawn on a worker (BuildPlaces): made into a texture here once it is done.
+	if (WS->MiniJob.IsValid() && WS->MiniJob->bDone)
+	{
+		const TSharedPtr<FWbUiWorldState::FMiniJob, ESPMode::ThreadSafe> Job = WS->MiniJob;
+		WS->MiniJob.Reset();
+		UTexture2D* Tex = Job->W > 0 && Job->H > 0 ? UTexture2D::CreateTransient(Job->W, Job->H, PF_B8G8R8A8, NAME_None, TConstArrayView64<uint8>(Job->Px.GetData(), Job->Px.Num())) : nullptr;
+		if (Tex)
+		{
+			Tex->SRGB = true;
+			Tex->Filter = TF_Bilinear;
+			Tex->AddressX = TA_Clamp; Tex->AddressY = TA_Clamp;
+			Tex->UpdateResource();
+			WS->MiniTexture.Reset(Tex);
+		}
 	}
 	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace && Frame > 8)      // after the camera's own start-up, which sets its default view
 	{

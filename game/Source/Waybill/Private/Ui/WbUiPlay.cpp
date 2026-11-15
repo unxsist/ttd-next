@@ -346,6 +346,58 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	for (const FRow& Rw : RosterRows) { if (Rw.bOnSale) { Speeds.Add(Model.Stock[Rw.i].TopSpeed); Prices.Add(int32(Model.Stock[Rw.i].Price)); Runs.Add(int32(Model.Stock[Rw.i].Running)); } }
 	Speeds.Sort(); Prices.Sort(); Runs.Sort();
 	auto ThirdOf = [](const TArray<int32>& Sorted, int32 V) -> int32 { if (Sorted.Num() < 3) { return 0; } const int32 Lo = Sorted[Sorted.Num() / 3], Hi = Sorted[Sorted.Num() * 2 / 3]; return V < Lo ? -1 : V > Hi ? 1 : 0; };
+	// ---- compare: two or three models pinned side by side, a bar each for what matters
+	RosterCompare.RemoveAll([this](const FString& Id) { return !Model.Stock.ContainsByPredicate([&](const FWbVmStock& X2) { return X2.Id == Id; }); });
+	if (RosterCompare.Num() >= 2)
+	{
+		TArray<const FWbVmStock*> Cmp;
+		for (const FString& Id : RosterCompare) { if (const FWbVmStock* X2 = StockById(Id)) { Cmp.Add(X2); } }
+		const float ColW = FMath::FloorToFloat((Inner - 110.0f) / Cmp.Num());
+		const FWbFont Fl = FWbFont::W(400, 11.0f), Fv = FWbFont::W(500, 11.0f), Fn = FWbFont::W(600, 12.0f);
+		D.Fill(FWbRect(L - 4.0f, Y - 2.0f, Inner + 8.0f, 8.0f + 20.0f + 5 * 20.0f + 8.0f), P->Well, 4.0f);
+		Y += 4.0f;
+		for (int32 c = 0; c < Cmp.Num(); ++c)
+		{
+			const float Cx = L + 110.0f + c * ColW;
+			D.PushClip(FWbRect(Cx, Y, ColW - 26.0f, 20.0f));
+			RowText(D, Cx, Y, 20.0f, ModelName(Cmp[c]->Name), Fn, P->Text);
+			D.PopClip();
+			const FWbRect Xb(Cx + ColW - 24.0f, Y + 2.0f, 16.0f, 16.0f);
+			bool bXh = false;
+			if (Click(MakeId(Win.Id, 960 + c), Xb, &bXh)) { RosterCompare.Remove(Cmp[c]->Id); }
+			Ico(TEXT("close"), Xb.X + 2.0f, Xb.Y + 2.0f, 12.0f, bXh ? P->Text : P->Text3);
+		}
+		Y += 20.0f;
+		struct FMetric { const TCHAR* Name; TFunction<double(const FWbVmStock&)> Get; TFunction<FString(const FWbVmStock&)> Say; bool bLowWins; };
+		const FMetric Metrics[] = {
+			{ TEXT("Top speed"), [](const FWbVmStock& X2) { return double(X2.TopSpeed); }, [this](const FWbVmStock& X2) { return FString::Printf(TEXT("%d %s"), X2.TopSpeed, *Model.SpeedUnit); }, false },
+			{ TEXT("Power / carries"), [](const FWbVmStock& X2) { return double(X2.Role == TEXT("engine") ? X2.PowerKw : X2.Capacity); }, [](const FWbVmStock& X2) { return X2.Role == TEXT("engine") ? FString::Printf(TEXT("%d kW"), X2.PowerKw) : FString::Printf(TEXT("%d %ss"), X2.Capacity, *X2.Unit); }, false },
+			{ TEXT("Price"), [](const FWbVmStock& X2) { return double(X2.Price); }, [](const FWbVmStock& X2) { return WbFmt::Money(X2.Price); }, true },
+			{ TEXT("To run a year"), [](const FWbVmStock& X2) { return double(X2.Running); }, [](const FWbVmStock& X2) { return WbFmt::Money(X2.Running); }, true },
+			{ TEXT("Reliability"), [](const FWbVmStock& X2) { return double(X2.Reliability); }, [](const FWbVmStock& X2) { return FString::Printf(TEXT("%d%%"), X2.Reliability / 10); }, false } };
+		for (const FMetric& Mt : Metrics)
+		{
+			double Most = 0.0, Best = Mt.bLowWins ? 1e18 : -1e18;
+			for (const FWbVmStock* X2 : Cmp) { const double V2 = Mt.Get(*X2); Most = FMath::Max(Most, V2); Best = Mt.bLowWins ? FMath::Min(Best, V2) : FMath::Max(Best, V2); }
+			RowText(D, L, Y, 20.0f, Mt.Name, Fl, P->Text2);
+			for (int32 c = 0; c < Cmp.Num(); ++c)
+			{
+				const float Cx = L + 110.0f + c * ColW;
+				const double V2 = Mt.Get(*Cmp[c]);
+				const float Bw = ColW - 90.0f;
+				D.Fill(FWbRect(Cx, Y + 8.0f, Bw, 4.0f), P->Line, 2.0f);
+				D.Fill(FWbRect(Cx, Y + 8.0f, Bw * float(Most > 0.0 ? V2 / Most : 0.0), 4.0f), V2 == Best ? P->Accent : P->Text3, 2.0f);
+				RowText(D, Cx + Bw + 8.0f, Y, 20.0f, Mt.Say(*Cmp[c]), Fv, V2 == Best ? P->Text : P->Text2);
+			}
+			Y += 20.0f;
+		}
+		Y += 12.0f;
+	}
+	else if (RosterCompare.Num() == 1)
+	{
+		RowText(D, L, Y, 18.0f, TEXT("Pin another to compare them side by side."), FWbFont::W(400, 11.0f), P->Text3);
+		Y += 20.0f;
+	}
 	if (RosterRows.Num() == 0)
 	{
 		RowText(D, L, Y, 22.0f, TEXT("Nothing of this kind is on sale this year."), Small, P->Text3);
@@ -356,9 +408,19 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const int32 i = RosterRows[r].i;
 		const FWbVmStock& St = Model.Stock[i];
 		const bool bOnSale = RosterRows[r].bOnSale;
-		const FWbRect R(X, Y, Wd, 40.0f);
+		const FWbRect R(X, Y, Wd - 30.0f, 40.0f);
 		bool bHover = false, bHeld = false;
 		Mark(TEXT("stock:") + St.Id, R);
+		{
+			// pin to compare
+			const FWbRect Pin(X + Wd - 28.0f, Y + 10.0f, 20.0f, 20.0f);
+			bool bPh = false;
+			const bool bPinned = RosterCompare.Contains(St.Id);
+			if (Click(MakeId(Win.Id, 1700 + i), Pin, &bPh)) { if (bPinned) { RosterCompare.Remove(St.Id); } else { if (RosterCompare.Num() >= 3) { RosterCompare.RemoveAt(0); } RosterCompare.Add(St.Id); } }
+			if (bPh) { Tip(Pin, FWbTip{ bPinned ? TEXT("Take out of the comparison") : TEXT("Compare"), FString(), TEXT("Pin two or three to see them side by side."), FString() }); }
+			D.Fill(Pin, bPinned ? P->Select : bPh ? P->Hover : FWbCol(), 4.0f);
+			Ico(TEXT("layers"), Pin.X + 3.0f, Pin.Y + 3.0f, 14.0f, bPinned ? P->AccentText : bPh ? P->Text : P->Text3);
+		}
 		const bool bAdd = Click(MakeId(Win.Id, 700 + i), R, &bHover, &bHeld) && bOnSale;
 		if (bHover && bOnSale) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
 		if (r > 0) { HLine(L, Y, Inner, P->Line); }
@@ -409,8 +471,8 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		Bits.Add(WbFmt::Money(St.Running + (Tender ? Tender->Running : 0)) + TEXT(" a year to run"));
 		if (!St.Maker.IsEmpty()) { Bits.Add(St.Maker); }
 		D.TextBox(L + 24.0f, Y + 21.0f, 15.0f, FString::Join(Bits, TEXT(" · ")), FWbFont::W(400, 11.0f), P->Text3);
-		RowTextRight(D, Rr - 30.0f, Y, 40.0f, WbFmt::Money(Price), Name, Ink);
-		if (bOnSale) { Ico(TEXT("plus"), Rr - 18.0f, Y + 13.0f, 14.0f, bHover ? P->AccentText : P->Text3); }
+		RowTextRight(D, Rr - 54.0f, Y, 40.0f, WbFmt::Money(Price), Name, Ink);
+		if (bOnSale) { Ico(TEXT("plus"), Rr - 46.0f, Y + 13.0f, 14.0f, bHover ? P->AccentText : P->Text3); }
 		if (bHover) { Tip(R, FWbTip{ St.Name, FString(), bOnSale ? TEXT("Click to add it to the train.") : TEXT("Not on sale this year."), FString::Printf(TEXT("Lasts|%d years"), St.LifeYears) }); }
 		if (bAdd)
 		{

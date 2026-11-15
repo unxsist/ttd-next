@@ -586,6 +586,7 @@ public:
 	FString RosterDuty, RosterDutyFor;
 	bool RosterDutyEngine = false, bRosterComing = false, bRosterGone = false;
 	int32 RosterSort = 0;
+	TArray<FString> RosterCompare;      // the models pinned to compare (stock ids), at most three
 	// The demand overlay (night 3): flows between places, served and unserved, anchored to the world; N toggles it.
 	bool bDemand = false;
 	bool bDemandFreight = false;        // the overlay shows people (passengers), or freight

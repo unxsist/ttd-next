@@ -1,0 +1,30 @@
+# The 32 km region's hitches (tools/mem): sit still at the opening view and at a region view, 25 s each, with an Unreal
+# Insights trace running (-trace=cpu,frame,bookmark -statnamedevents) and stat dumphitches over 100 ms in the log.
+capture off
+mode real
+wait 600
+console t.HitchFrameTimeThreshold 100
+console stat dumphitches
+console trace.bookmark open_start
+perf h_open 25
+console trace.bookmark open_end
+console wb.Set cam.dist.max 20000
+cam set 16384 16384 45 60 20000
+wait 900
+console trace.bookmark region_start
+perf h_region 25
+console trace.bookmark region_end
+cam set 18176 7936 45 38 900
+wait 900
+console trace.bookmark woods_start
+jshot h03_woods
+perf h_woods 12
+console trace.bookmark woods_end
+cam set 18176 7936 45 45 3200
+wait 600
+jshot h04_woods_far
+cam set 18176 7936 45 55 9000
+wait 600
+jshot h05_woods_region
+wait 200
+quit

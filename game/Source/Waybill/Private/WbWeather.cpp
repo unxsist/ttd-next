@@ -1,4 +1,5 @@
 #include "WbWeather.h"
+#include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbObjects.h"
@@ -167,6 +168,7 @@ void AWbWeather::BeginPlay()
 void AWbWeather::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Weather);
 	Publish();
 }
 

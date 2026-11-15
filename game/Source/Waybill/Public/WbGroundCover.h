@@ -109,4 +109,6 @@ private:
 	float Density = 1.0f;
 	uint32 TuneRevision = 0;
 	static constexpr double ChunkSize = 64.0;
+	int32 ChunksX = 0;          // perf-cpu: chunks a row (the grid), so a frame looks only at those round the camera
+	TSet<int32> GrownSet;       // perf-cpu: the chunks with plants (262,144 chunks on a 32 km map were walked twice a frame)
 };

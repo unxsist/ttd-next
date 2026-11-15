@@ -1696,7 +1696,8 @@ says how busy each road is. `present::road_traffic_per_hour(snapshot, x, y)` and
 `present::road_traffic(snapshot, per_tile)` (every tile, row by row) give vehicles an hour on a road
 tile, both ways together, 0 off the road. It follows the calendar year (carts and a few motors in
 1850, rising to its height about 1990, a little less from 2030), the road's class (in a town of
-10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900), the town it
+10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900; a motorway 2,400 both ways,
+and at least 60 % of that out in the country: through traffic; its corridor none), the town it
 belongs to (the nearest within 64 tiles: by the square root of its people), and where it lies in it
 (full at the centre, a third at its edge, falling to a tenth of that in the country).
 `present::motor_share_permille(year)` is how much of it is motor traffic (none before 1895, all

@@ -313,6 +313,59 @@ int stress(int argc, char** argv) {
                 }
             }
         std::printf("motorway ends: %u joined to a road, %u open (or on a bridge)\n", ends_joined, ends_open);
+        { // which towns a motorway reaches by road (arms, bridges, links; either way)
+            const Map& m = w.map;
+            std::vector<u8> seen(m.tile_count(), 0);
+            std::vector<u32> todo;
+            for (u32 ti = 0; ti < m.tile_count() && todo.empty(); ++ti)
+                if (road_is_motorway(m.tile_at(ti).road) && road_edges(m.tile_at(ti).road) != 0) todo.push_back(ti), seen[ti] = 1;
+            const auto push = [&](i32 x, i32 y) {
+                if (!m.has_tile(x, y)) return;
+                const u32 n = m.tile_index(x, y);
+                if (seen[n] == 0 && m.tile_at(n).road != 0 && !road_is_corridor(m.tile_at(n).road)) seen[n] = 1, todo.push_back(n);
+            };
+            for (int round = 0; round < 8; ++round) {
+            for (const RoadLink& l : m.road_links) { // a link joins the roads at its two ends
+                const i32 ax = (2 * l.ax - kHeadingHx[l.heading]) / 4, ay = (2 * l.ay - kHeadingHy[l.heading]) / 4;
+                const i32 bx = (2 * l.bx + kHeadingHx[l.heading]) / 4, by = (2 * l.by + kHeadingHy[l.heading]) / 4;
+                if (!m.has_tile(ax, ay) || !m.has_tile(bx, by)) continue;
+                if (seen[m.tile_index(ax, ay)] != 0) push(bx, by);
+                if (seen[m.tile_index(bx, by)] != 0) push(ax, ay);
+            }
+            while (!todo.empty()) {
+                const u32 t = todo.back();
+                todo.pop_back();
+                const i32 x = m.tile_x(t), y = m.tile_y(t);
+                const u16 r = m.tile_at(t).road;
+                for (int e = 0; e < 4; ++e)
+                    if ((r & (1u << e)) != 0) {
+                        push(x + kEdgeDx[e], y + kEdgeDy[e]);
+                        const i32 hx = 2 * x + kEdgeHx[e], hy = 2 * y + kEdgeHy[e];
+                        for (u32 h = 0; h < 8; ++h) {
+                            bool fb = false;
+                            const i32 bi = road_bridge_from(m, hx, hy, h, &fb);
+                            if (bi >= 0) {
+                                const RoadBridge& b = m.road_bridges[static_cast<std::size_t>(bi)];
+                                i32 ex = 0, ey = 0;
+                                road_bridge_node(b, fb ? 0 : b.pieces, ex, ey);
+                                push((2 * ex + kHeadingHx[h]) / 4, (2 * ey + kHeadingHy[h]) / 4);
+                            }
+                        }
+                    }
+            }
+            }
+            u32 reached = 0, total = 0;
+            for (const Town* t : towns) {
+                ++total;
+                bool r = false;
+                for (i32 dy = -6; dy <= 6 && !r; ++dy)
+                    for (i32 dx = -6; dx <= 6 && !r; ++dx)
+                        r = m.has_tile(t->cx + dx, t->cy + dy) && seen[m.tile_index(t->cx + dx, t->cy + dy)] != 0;
+                reached += r ? 1u : 0u;
+                if (r) std::printf("  the motorway reaches %s (%u people)\n", t->name.c_str(), t->population);
+            }
+            std::printf("motorway network: %u of %u towns\n", reached, total);
+        }
         std::printf("motorways: %u tiles of centre line, %zu links, %zu plans; %u vehicles on one now, %u with one on their way\n", mw_tiles, w.map.road_links.size(),
                     w.motorway_plans.size(), on_mw, mw_ever);
     }

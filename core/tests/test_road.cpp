@@ -630,3 +630,25 @@ WB_TEST(a_road_clears_the_hedge_across_it_and_undo_plants_it_again) {
     WB_EXPECT_EQ(w.map.objects.live_count(), before);
     WB_EXPECT_EQ(w.hash(), h0);
 }
+
+WB_TEST(a_depot_clears_the_trees_round_it_and_undo_plants_them_again) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    const ContentPtr& content = w.content;
+    // A pine on the tile, one 5 m off its south edge (crown over the yard), one 20 m off (it stays).
+    const int pine = content->find_object("tree_pine_a");
+    WB_EXPECT(pine >= 0);
+    const i32 cx = 44 * kTileMm + kHalfTileMm, cy = (kRow + 3) * kTileMm + kHalfTileMm;
+    WB_MUST(w, cmd::place_object(pine, cx + 1000, cy, 0, 1));
+    WB_MUST(w, cmd::place_object(pine, cx, (kRow + 3) * kTileMm + kTileMm + 5000, 0, 2));
+    WB_MUST(w, cmd::place_object(pine, cx, (kRow + 3) * kTileMm + kTileMm + 20000, 0, 3));
+    WB_MUST(w, tool::drag_road(w.map, 44, kRow, 44, kRow + 2));
+    const u32 before = w.map.objects.live_count();
+    const u64 h0 = w.hash();
+    WB_MUST(w, tool::road_depot(w.map, 44, kRow + 3));
+    WB_EXPECT_EQ(w.map.objects.live_count(), before - 2);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.map.objects.live_count(), before);
+    WB_EXPECT_EQ(w.hash(), h0);
+}

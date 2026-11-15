@@ -763,8 +763,9 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
   anchors, and raises the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed).
   Machines' cab glass is on its own slot `glass_cab` (glass for the engine; the overlays leave it alone).
 - **Cargo loads** (category `prop`): `load_<what>_a` for a wagon's bed (about 6 x 2.4 m) and `load_<what>_short_a` for a
-  lorry's (about 3.2 x 2.2 m): `logs` (wood), `timber` (planks), `chips` (pulp), `paper`, `ore` (iron_ore), `coils`
-  (steel), `goods`, `drums` and the skid `tank_a` (oil, fuel). Origin at the middle of the bed, z = 0 the bed's top,
+  lorry's (about 3.2 x 2.2 m): `logs` (wood), `timber` (planks), `chips` (pulp), `paper`, `ore` (iron_ore), steel as
+  `bar` (round bar, plate and joists: any year, the only steel load before about 1950) or `coils` (from about 1950),
+  `goods`, `drums` and the skid `tank_a` (oil, fuel), `coal` and `sacks` (grain, flour). Origin at the middle of the bed, z = 0 the bed's top,
   length along Y, nothing overhanging, so copies stand side by side; `extra.cargo` names the cargo, `extra.bed_m` the bed.
 
 ## Road vehicles (traffic engineer, 2026-11-14: what the ambient traffic needs)

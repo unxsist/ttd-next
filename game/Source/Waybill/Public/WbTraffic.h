@@ -124,6 +124,8 @@ private:
 	TArray<uint16> BusyMap;
 	int32 BusyW = 0;
 	const void* BusySeen = nullptr;
+	bool bBusyDirty = true;      // the roads changed: how busy they are is worked out again (not on every new map snapshot: it walks every tile)
+	int32 BusyMonth = -1;
 	int32 BusyYear = 0;
 	int32 MotorShare = 1000;
 	int32 BusyOf(int32 NetTile) const

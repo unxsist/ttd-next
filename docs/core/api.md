@@ -1377,6 +1377,12 @@ Each roster entry may say (`content/vehicles.wbveh`):
 - `life` (design years, 30 by default) and `reliability` (per mille when new, 900);
 - `traction` (steam, diesel, electric, maglev: for sound, smoke and looks);
 - `needs` (electric, highspeed, maglev: the track it must run on, enforced from 17.3).
+- `duty`, `maker`, `successor`, `tender` (docs/design/fleet.md 6.3): what it is for (`VehicleType::duty`: express,
+  local, suburban, mixed, freight, trip, high_speed, maglev, coach, wagon, tender, town_bus, coach_road, lorry, mail,
+  passenger, freight_water, airliner), its maker, the vehicle id "Replace with" offers, and a steam engine's own tender
+  (bought with it). Loading refuses an unknown duty, a successor that is not another vehicle, and a tender that is not
+  a tender. None of them changes the simulation or the content hash. The front end: "Replace with" offers the
+  `successor` when it is on sale, else the newest on sale with the same `duty`; a steam engine comes with its `tender`.
 
 The steam stock now leaves the shops between 1935 and 1945.
 
@@ -1610,6 +1616,9 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
     but only on thinly built land (at most 4 people a tile).
   - `main_road` types (the car park, the garages) stand where a main road or an arterial passes, or
     in the station quarter.
+  - `weight <n>` in the registry (default 100): how often a type is picked among the types that fit the
+    same plot, class and years (variants of a terrace: slate 60, tile 40). The region generator honours it
+    (section 23); town growth does not yet.
   - The plan's industry blocks take industry-plot buildings only (the 1935 factory). Nothing else
     stands there, and no street runs into them. Their land is tried last.
   - Measured on the 4 km county: by 1975 a cinema, a civic centre, a factory and a 1960s garage.
@@ -2607,3 +2616,255 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 - The 4 km maps' industries stand away from the water: the pilot finds no ship line there.
 - A road bridge built at +1 m over a river closes it to boats (canal boats need 2 m): core 1's
   decks have no ramps yet.
+
+## 23. The region generator, land covers and hedges (quality pass, `world`)
+
+Spec first; code follows on `pass5/world` and is merged into main in small steps. Status per item in brackets.
+
+### 23.1 Generating a region in the game [spec]
+
+```cpp
+#include "wb/region.h"
+struct RegionParams {
+    u64 seed = 3;
+    i32 size = 4096;     // tiles per side: 1024, 2048 or 4096 (8, 16, 32 km)
+    i32 year = 1935;     // start year, 1850..2050: towns, roads, motorways, crops and fields are of that year
+};
+struct RegionProgress {             // read from any thread while generate_region runs
+    std::atomic<u32> permille{0};   // 0..1000
+    std::atomic<u32> stage{0};      // index into region_stage_name()
+    std::atomic<bool> cancel{false};// set by the caller; checked between stages and inside the long ones
+};
+const char* region_stage_name(u32 stage); // "The land", "Rivers", "Towns", "Roads", "Farms and fields", "Woods", "Industries", "Finishing"
+// A new game on a generated region: the same World for the same params on every machine.
+// Pure: no globals, safe on a worker thread (one call per thread). Returns false when cancelled
+// (out is then unusable) or when the land could not be made valid (err says why).
+bool generate_region(const RegionParams& p, ContentPtr content, World& out, RegionProgress* progress, std::string* err);
+```
+
+Budget (agreed with `perf-cpu`): under 8 s on the build PC at 32 km, peak memory under 1 GB, its save under 40 MB,
+map objects (other than trees in tile forest) under 150,000. `tools/mapgen/region` stays as the command line
+wrapper (previews, --play).
+
+### 23.2 New land covers (`Ground`, appended; nothing renumbers) [spec]
+
+| Value | Kind | Where the generator puts it | Drawn until it has its own look (colour) |
+|---|---|---|---|
+| 16 | `Heath` | high, poor, sandy or acid ground: heather and bracken | Meadow |
+| 17 | `Marsh` | wet ground by rivers, in hollows and behind the coast: reeds, rushes, wet grass | wet Meadow |
+| 18 | `SaltMarsh` | estuaries and sheltered coast between the tides' reach and the fields | Sand with grass |
+| 19 | `Shingle` | beaches under cliffs, spits | Gravel |
+| 20 | `Scrub` | rough grazing, gorse and bramble on steep and abandoned ground | Meadow |
+| 21 | `Orchard` | round villages and farms in the vale (fruit trees in rows: tile cover, not objects) | Pasture |
+| 22 | `Allotment` | town edges, by the railway land and the river | Garden |
+| 23 | `Park` | town parks, greens, the grounds of big houses | Grass |
+| 24 | `FieldMaize` | arable from 1975 | FieldCereal |
+| 25 | `FieldFlax` | arable, rare, every era | FieldCereal |
+| 26 | `FieldBulbs` | sandy ground near the coast, rare, from 1900 | FieldRoots |
+| 27 | `FieldPotato` | arable (split out of FieldRoots, which stays beet and turnips) | FieldRoots |
+
+Fields (`FieldCereal` .. `FieldPloughed` and 24..27) keep `ground_var`'s field layout (rows, stage, tone). The
+generator sets the **stage** per farm, not per field: a farm's fields share their harvest week and the next farm
+is a little earlier or later. Helper: `bool ground_is_field(u8 g)`.
+
+### 23.3 Hedges, hedgerows and walls as tile bits (`Tile::hedge`) [spec]
+
+Field boundaries are no longer map objects (690,000 hedge objects on the 32 km region). Each tile holds its
+**south** and **west** edges and one **diagonal**; the north and east edges belong to the neighbours.
+
+```
+Tile::hedge (u8): bits 0-1 the south edge's kind, bits 2-3 the west edge's kind,
+                  bits 4-5 the diagonal's kind, bit 6 the diagonal's direction
+                  (0: south-west corner to north-east corner, 1: north-west corner to south-east corner), bit 7 spare.
+kinds (HedgeKind): 0 none, 1 hedge (trimmed, about 1.5 m), 2 hedgerow (overgrown, 2.5-4 m, a standard tree
+                   in it every few tiles), 3 dry-stone wall (uplands).
+```
+
+```cpp
+enum HedgeKind : u8 { kHedgeNone = 0, kHedgeTrimmed = 1, kHedgeRow = 2, kHedgeWall = 3 };
+u8 hedge_on_edge(const Map& m, i32 x, i32 y, Edge e);   // the kind on any edge of tile (x, y) (N and E read the neighbour)
+u8 hedge_diagonal(const Tile& t, bool* nw_se);           // the diagonal's kind and direction
+```
+
+Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place), so the engine and
+the core agree without storing them. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
+field).
+
+**Draw with `hedge_drawn(map, x, y, edge)` and `hedge_diagonal_drawn(map, x, y)`**, not the raw bits: a hedge
+shows only where both tiles beside its edge are open land (no road, track, station, depot, guideway, building or
+water). So building across a field boundary cuts the hedge there without any command touching the bits, and
+clearing the land brings it back. Saved in the snapshot as the tagged block `'HEDG'` (one byte a tile, row by
+row, written only when there are hedges: older saves load unchanged, snapshot version stays 8). Text maps do not
+carry hedges yet (the county and Hollowbrook keep their hedge objects).
+
+### 23.4 What the region is (for the screen and for the other generators) [spec]
+
+- Roads are laid with `roads-core`'s model (section 24, roads in eight directions): lanes between villages and
+  farms, streets in the towns, main roads between towns, arterials into cities from 1920, motorways between the
+  cities from 1960 (start years before 1960 have none; a running game grows them as `roads-core` provides).
+- Towns are drawn from plans of their own (an old core with a market place and a high street, radial roads,
+  districts by era, parks, a river front or harbour), with `plan_road` tiles to grow along.
+
+## 24. Roads in eight directions, motorways, road vehicles that drive (quality pass, roads-core)
+
+> **Status (2026-11-15): the contract.** Code lands piece by piece. Each subsection says
+> what is on main. Rules: `docs/mechanics/14-road-vehicles.md` section 8. Built against it:
+> `roads-engine` (drawing), `world` (generator), `build-lead` (the tool's feel), `build-core`
+> (earthworks).
+
+### 24.1 The road on the map (unchanged data, new meaning)
+
+`Tile::road` stays: arms (S 1, E 2, N 4, W 8), class (bits 4-6), surface (bits 8-10). New:
+
+```cpp
+// wb/road.h
+enum RoadClass : u8 { ..., kRoadMotorway = 5 };          // from 1960 (road_class_year)
+i32 road_class_year(i32 cls);                             // 1850, 1850, 1850, 1920, 1960
+u8  road_pieces(u16 road);       // bit (1 << Piece) for every pair of arms: the track's six pieces
+bool road_is_junction(u16 road); // three or four arms
+bool road_is_dead_end(u16 road); // one arm
+// The directed road piece from node to node (PieceRef packing, layer kLayerSurface), or false.
+bool road_piece_between(const Map&, i32 hx0, i32 hy0, i32 hx1, i32 hy1, PieceRef& out);
+```
+
+- **Two adjacent arms are a chord** between the two edge midpoints, at 45 degrees, 5,657 mm. They
+  are not an L through the centre. Opposite arms are a straight. A junction tile holds all pairs.
+- **Headings** are the track's: 0 N, 1 NE ... 7 NW (`kPieceHeading`, `kHeadingHx/Hy`).
+- **For the motorway** (`kRoadMotorway`), the surface bits are its generation, 0 to 3 (mechanics
+  14 8.5). `road_speed_mm_s` gives 110, 120, 130 and 160 km/h.
+
+### 24.2 Big road curves
+
+`Map::road_curves` (`std::vector<TrackCurve>`, `layer` 0) and `Map::road_curve_info`
+(`CurveInfo`), rebuilt by `Map::rebuild_road_curves()`.
+- `road_curve_at(map, tile, piece, &pos)` gives the curve a road piece is on, or -1.
+- `road_curve_least_radius_mm(cls)`: lane and street 30 m, main road 60 m, arterial 120 m,
+  motorway 400 m. The most is 2 km.
+- A curve whose staircase is not all road is ignored (`CurveInfo::ok` false) until it is.
+- Map line: `roadcurve hx hy heading left|right radius_mm`, after the `road` lines.
+
+### 24.3 Geometry: where the road and its lanes are (`wb/present/road_geom.h`)
+
+This is the one source of truth for drawing roads and placing vehicles. The simulation measures
+its lengths from the same rules, in integer millimetres.
+
+**Kinks.** Where pieces meet at a node at 45 or 90 degrees, the centre line is an arc tangent to
+both.
+- Tangent t = min(half the plain run on the shorter side, the class cap: lane 8 m, street 12.4,
+  main road 16, arterial 20, motorway 24).
+- Radius = t / tan(22.5 degrees) for 45, or t for 90.
+- A run ends at a kink, a junction tile or a dead end.
+- `road_kink_tangent_mm(map, arriving, departing)` gives t for a pair of directed pieces.
+
+**The whole network, for drawing:**
+
+```cpp
+struct RoadSample { Vec3 pos; Vec2 dir; double dist; float curvature; }; // centre line; curvature 1/m, + to the left
+enum class RoadLineKind : u8 { Run = 0, Movement = 1 };
+struct RoadLine {
+    u64 id, shape_hash;      // as CentreLine: rebuild what changed
+    RoadLineKind kind;       // Run: from junction (or dead end) to junction. Movement: one way through a junction tile
+    u8 cls, surface;         // of its first tile
+    bool deck;               // on a bridge (pos.z is the deck)
+    i32 x0, y0;              // the tile it starts in
+    std::vector<RoadSample> samples;
+};
+struct RoadJunctionView {
+    i32 x, y; u8 arms; Vec3 centre;
+    std::vector<u32> movements;   // RoadLines through it
+    float corner_radius_m[4];     // kerb radius at each corner between arms (0 S-E, 1 E-N, 2 N-W, 3 W-S), 0 where no turn
+};
+struct RoadDeadEnd { i32 x, y; u8 arm; Vec3 centre; float head_radius_m; };
+struct RoadGeometry {
+    std::vector<RoadLine> lines;
+    std::vector<RoadJunctionView> junctions;
+    std::vector<RoadDeadEnd> dead_ends;
+    std::vector<RoadBridgeView> bridges;     // 24.5
+    std::vector<MotorwayView> motorways;     // 24.6: carriageways, reserve, corridor
+    std::vector<InterchangeView> interchanges;
+};
+// Everything in the tile rectangle [x0, x1) x [y0, y1) (a chunk, or the map). A run is clipped at the
+// rectangle's edge and goes on in the next one with the same point and direction there.
+void build_road_geometry(const Map&, const Terrain*, i32 x0, i32 y0, i32 x1, i32 y1, RoadGeometry& out, double step_m = 1.0);
+```
+
+Samples come every `step_m` on straights (at least at every tile edge) and every 0.5 m or closer
+on arcs. A run's width is the class's (the engine owns kerbs, verges and markings).
+
+**A lane, for vehicles (and ambient traffic):**
+
+```cpp
+struct RoadLanePoint {
+    double x, y, z;      // metres; z from the terrain (or the deck)
+    double hx, hy;       // heading, unit
+    double curvature;    // 1/m along the lane, + turning left
+    u8 kind;             // RoadArc: 0 straight, 1 kink fillet, 2 big curve, 3 turn round, 4 bay, 5 depot, 6 slip road
+    double radius_m;     // of the arc it is on (0 straight)
+    bool reverse;        // backing in a three-point turn
+};
+void road_lane_at(const Map&, const Terrain*, const RoadStep&, double along_mm, double lane_m, RoadLanePoint& out);
+```
+
+### 24.4 Building
+
+| Call | Does |
+|---|---|
+| `tool::drag_road(map, content, Node from, Node to, opt, Node* reached)` | Node to node in the track drag's grammar: a run in one of 8 headings, at most one 45-degree bend, a run in the neighbouring one. `opt.bend_late` swaps them. `opt.curve_radius_m` -1 kinks, 0 (default) the widest curve that fits, else that radius. `opt.route` gives a routed road in 8 headings with curves (prefers existing road, bridges water). `opt.cls` 1 to 5. An end on something unbuildable stops at the nearest node short of it or joins the street it stands on. `reached` and the plan's `info` say so. |
+| `tool::drag_road(map, ax, ay, bx, by, opt)` | The old tile-to-tile form, kept: now also in 8 headings (it calls the node form between the tiles' centres' nearest nodes). |
+| `tool::road_polyline(map, pts_mm, opt)` | For the generator. Any polyline is snapped to 8-heading legs with curves at the bends (`opt.curve_radius_m`), one command. Free while a map is made. |
+| `tool::road_upgrade_along(map, from, to, cls, gen)` | `SetRoadClass` (69). Every road tile of the drag's route becomes `cls` (and a motorway's generation). It pays the difference per arm and gives a fifth back on going down. A town's road may be raised but not lowered. Plan items `PlanWhat::Road` with `Keep` where nothing changes. |
+| `cmd::build_road(items, cls, surface, curves)` | `BuildRoad` (60). Curves follow the items in the ext (a0 count), as `lay_track` does. |
+| `cmd::build_road_bridge(...)`, `cmd::build_interchange(...)` | 24.5, 24.6 (numbers 70, 71) |
+
+Plans fill `Plan::parts` and `Plan::profile` (section 23) when those are on main: Ground runs,
+Bridge per deck, Crossing per level crossing.
+
+### 24.5 Bridges in eight headings
+
+`Map::road_bridges`, a list of `RoadBridge { i32 hx, hy; u8 heading; u16 pieces; i32 level_mm; u8 kind; u16 road; }`:
+- from node (hx, hy), `pieces` pieces in `heading`, the deck at `level_mm`;
+- `road` is the deck's class and surface.
+
+A tile under a deck keeps its own road, track or water. The old `kTileRoadDeck` tiles load as
+records, and their flag is cleared. `road_bridge_at(map, tile)` lists the decks over a tile. Map
+line: `roadbridge hx hy heading pieces level_mm kind class surface`.
+
+### 24.6 Motorways and interchanges
+
+- A motorway is road of class 5 along one path, straights and chords only, curves of at least
+  400 m.
+- `Map::corridor` (derived, rebuilt on load) marks every tile within 16 m of a motorway's centre
+  line. Nothing else may be built there but bridges over it.
+  - `motorway_corridor_at(map, x, y)` answers.
+  - `Err::MotorwayCorridor` refuses the rest.
+- `Map::interchanges`: `Interchange { u8 kind; i32 hx, hy; u8 heading; u8 gen; u32 road_tile; }`, a
+  diamond where a road crosses at the node, or an end.
+  - Its slip roads' lanes are parametric (`present::interchange_lanes`).
+  - Map line: `interchange diamond|end hx hy heading`.
+- For the engine, `MotorwayView` gives per run the carriageways' lane count, the reserve and
+  shoulder widths and the barrier kind by generation. `InterchangeView` gives the slip roads'
+  lane lines (as RoadLines) and its bridge.
+
+### 24.7 Road vehicles
+
+`RoadStep` gains its geometry:
+- `k_in`, `k_out`: the fillet tangent at its entry and exit node, mm;
+- `turn_in`, `turn_out`: -2 to 2, in 45-degree steps, + right;
+- `curve`: road curve index + 1, or 0, with `cpos` its place;
+- `lane`: a motorway lane index;
+- `len`, now the lane's length.
+
+Vehicles still hand `RoadVehicleView` to:
+- `pose_road_vehicle`, whose `RoadVehiclePose` gains `curvature`, `reversing`, `lane_m` (as it
+  moves: kerbside at a stop, between lanes while changing), `swing_m` (a long vehicle's outward
+  swing in a tight turn) and `trailer_steer_rad`;
+- `road_place`, unchanged.
+
+Speeds on arcs are v = sqrt(a R_lane): car 2.5, bus and rigid lorry 1.8, articulated lorry
+1.3 m/s^2. Following, the box rule, turning round, stops: mechanics 14 8.3.
+
+### 24.8 Saving
+
+A tagged block `'RGEO'` (0x4F454752) holds the road curves, road bridges and interchanges. It
+is written only when there are any. Old saves load unchanged: their `kTileRoadDeck` tiles become
+`RoadBridge` records on load, and their vehicles re-plan their paths at once.

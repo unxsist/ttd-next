@@ -56,12 +56,12 @@ def gear(H):
     o.append(sk.box(-0.13, 0.13, -10.12, -9.8, 0.9, 1.95, OAK, 0.02, "stem_head", "deck"))
     # rubbing strakes: two oak wales
     o += H.strake_bar(-9.6, 9.6, 0.25, r=0.06, slot=OAK, name="wale")
-    o += H.strake_bar(-9.3, 9.3, 0.62, r=0.05, slot=OAK, name="wale_upper")
+    o += H.strake_bar(-9.3, 9.3, 0.62, r=0.05, slot="m_hull_paint2", name="wale_upper")   # the company's secondary colour
     # the hatch: coamings, hatch boards (each a slightly different tone), a tarpaulin and its battens
     zc = float(H.sheer(0.0))
     hx = 1.55
     o.append(sk.box(-hx - 0.08, hx + 0.08, HATCH[0] - 0.08, HATCH[1] + 0.08, zc, zc + 0.55, OAK, 0.02, "coaming", "hatch"))
-    o += sk.tarp_load(-hx - 0.04, hx + 0.04, HATCH[0] - 0.04, HATCH[1] + 0.04, zc + 0.55, 0.22, slot="m_canvas", name="hatch_tarp", ropes=7, sag=0.03, seed=4)
+    o += sk.tarp_load(-hx - 0.04, hx + 0.04, HATCH[0] - 0.04, HATCH[1] + 0.04, zc + 0.55, 0.22, slot="m_timber_tar_tarp", name="hatch_tarp", ropes=7, sag=0.03, seed=4)
     for side in (1, -1):
         o.append(sk.box(side * (hx + 0.08) - 0.03, side * (hx + 0.08) + 0.03, HATCH[0], HATCH[1], zc + 0.42, zc + 0.52, sk.IRON, 0.006, "batten", "hatch"))
     # the mast in its tabernacle, the yard with the furled sail, the stays
@@ -88,10 +88,11 @@ def gear(H):
     F.append(tuple(nx * nr + k for k in reversed(range(nr))))
     sail = rs.mesh("sail_furled", V, F, "m_canvas_tan", "rig", True)
     rs.recalc(sail)
-    o.append(sail)
+    FURLED.append(sail)
     for x in np.linspace(-3.0, 3.0, 7):
         pts = [(x, MAST_Y + 0.42 + 0.36 * math.cos(a), zy - 0.5 + 0.38 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 11)]
-        o.append(rs.tube(pts, 0.012, "m_rope", 4, name="gasket", part="rig"))
+        FURLED.append(rs.tube(pts, 0.012, "m_rope", 4, name="gasket", part="rig"))
+    SET.extend(set_sail(H, zy))
     zm = zt + 15.0
     o.append(sk.stay((0.0, MAST_Y, zm), (0.0, -10.0, 1.8), r=0.014, slot="m_rope_dark", sag=0.15, name="forestay"))
     for side in (1, -1):
@@ -140,21 +141,69 @@ def gear(H):
     return o
 
 
+FURLED, SET = [], []     # the sail parts (kind "sail"): furled at a berth, set under way
+
+
+def set_sail(H, zy):
+    """The square sail set and drawing: tanned cloths hanging from the yard, bellied forward by the wind from astern, the
+    foot a little narrower; seams between the cloths (each its own shade), the sheets from the clews to the quarters."""
+    import random
+    rnd = random.Random(6)
+    o = []
+    top, foot = zy - 0.12, zy - 7.6
+    ncl = 9
+    for c in range(ncl):
+        V, Vb, F = [], [], []
+        nv, nu = 14, 3
+        for j in range(nv + 1):
+            v = j / nv
+            half = 3.35 - 0.35 * v
+            for i in range(nu + 1):
+                u = (c + i / nu) / ncl
+                x = -half + 2 * half * u
+                belly = 1.05 * math.sin(math.pi * u) ** 0.8 * math.sin(math.pi * min(1.0, v * 1.15)) ** 0.9
+                y = MAST_Y + 0.4 - belly
+                z = top + (foot - top) * v
+                V.append((x, y, z))
+                Vb.append((x, y + 0.012, z))
+        w_ = nu + 1
+        for j in range(nv):
+            for i in range(nu):
+                a = j * w_ + i
+                F.append((a, a + 1, a + w_ + 1, a + w_))
+        front = rs.mesh("sail_cloth", V, F, "m_canvas_tan", "sail", True)
+        back = rs.mesh("sail_cloth_b", Vb, [tuple(reversed(f)) for f in F], "m_canvas_tan", "sail", True)
+        t = rnd.uniform(0.0, 0.1)
+        rs.set_tone(front, t)
+        rs.set_tone(back, t)
+        o += [front, back]
+    for side in (1, -1):
+        clew = (side * 3.0, MAST_Y + 0.4, foot)
+        o.append(sk.stay(clew, (side * 2.0, MAST_Y + 6.5, float(H.sheer(MAST_Y + 6.5)) + 0.35), r=0.012, slot="m_rope", sag=0.15, name="sheet"))
+    o.append(rs.tube([(-3.35, MAST_Y + 0.39, top), (3.35, MAST_Y + 0.39, top)], 0.02, "m_rope", 5, name="head_rope", part="sail"))
+    return o
+
+
 def build(args):
     sk.init()
     H, body = hull()
+    FURLED.clear()
+    SET.clear()
     pieces = [p for p in gear(H) if p is not None]
     body = sk.finish([body] + pieces, VID)
+    parts = {VID + "_sail_furled": sk.part_mesh(FURLED, VID + "_sail_furled"), VID + "_sail_set": sk.part_mesh(SET, VID + "_sail_set")}
+    entries = [{"mesh": VID + "_sail_furled", "kind": "sail", "show": "still", "at": [0.0, 0.0, 0.0]},
+               {"mesh": VID + "_sail_set", "kind": "sail", "show": "moving", "at": [0.0, 0.0, 0.0]}]
     anchors = {"bow": [0.0, -9.9, 0.0], "stern": [0.0, 10.3, 0.0], "towline": [0.0, -8.5, 1.4], "funnel_stove": [1.2, 7.1, float(H.sheer(7.1)) + 1.1],
                "light_mast": [0.0, MAST_Y, float(H.sheer(MAST_Y)) + 15.6], "light_port": [2.35, -6.0, 1.3], "light_starboard": [-2.35, -6.0, 1.3], "helm": [0.0, 7.9, 1.8]}
     info = dict(length=20.9, beam=4.6, draught=1.48, draught_empty=0.55, freeboard=0.78, max_speed_kmh=8, era=1850, era_to=1914, capacity_t=80,
                 cargo=["coal", "grain", "bricks", "goods", "stone"], waters=["canal", "river"], paint_default="#2f4f3a", mast_height=16.9, mast_lowers=True)
-    notes = ("Wooden sailing river barge (keel) of about 1860, sail furled (towed by horse or tug, or sailing: the engine may swap nothing). Painted top strake m_hull_paint is "
+    notes = ("Wooden sailing river barge (keel) of about 1860: the sail is a pair of parts of kind sail (_sail_set shown under way, _sail_furled at rest). Painted top strake m_hull_paint is "
              "the livery; the rest is tarred timber. The mast is 16.9 m above the waterline (it lowers in its tabernacle for low bridges: not modelled).")
     if args.get("local") or sk.LOCAL:
         sk.local_shot(VID, [body], views=str(args.get("views", "q,side,front,top")).split(","))
         return
-    return sk.export(VID, body, {}, [], anchors, info, notes, age=0.65,
+    return sk.export(VID, body, parts, entries, anchors, info, notes, age=0.65,
                      marks=sk.hull_story(H, scuffs=[(-9.5, -6.5, 0.0, 0.9), (6.5, 10.0, 0.0, 0.9)], strength=0.8), dry=bool(args.get("noexport")))
 
 

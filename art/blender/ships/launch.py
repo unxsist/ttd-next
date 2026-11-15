@@ -20,7 +20,7 @@ import rs  # noqa: E402
 
 VID = "ship_launch_1880_a"
 L = 16.0
-OAK, DECK, BUFF, BLK, BR = "m_timber_oak", "m_timber_deck", "m_ship_buff", "m_ship_black", "m_brass"
+OAK, DECK, BUFF, BLK, BR = "m_paint_boat_varnish", "m_timber_deck", "m_hull_paint2", "m_ship_black", "m_brass"   # varnished teak; the funnel in the company secondary, black top
 WELLS = [(-5.6, -1.4), (1.8, 6.4)]      # the passenger wells along y
 AWN_Z = 2.35
 
@@ -79,8 +79,10 @@ def fittings(H):
                 xs_ = side * (float(H.bd(y)) - 0.18)
                 a.append(rs.revolve([(0, 0), (0.03, 0), (0.025, 0.1), (0.02, AWN_Z - float(H.sheer(y)) - 0.1), (0.03, AWN_Z - float(H.sheer(y))), (0, AWN_Z - float(H.sheer(y)))],
                                     "Z", (xs_, y, float(H.sheer(y))), 8, BR, "stanchion", "awning"))
-        a.append(sk.slab(lambda x, y: AWN_Z + 0.18 * (1 - (x / (w + 0.15)) ** 2) - 0.03 * math.sin(math.pi * ((y - y0) / 1.2 % 1.0)), -w - 0.15, w + 0.15, y0, y1, 8, 12, 0.02,
-                         "m_canvas", "awning", "awning"))
+        xs_s = np.linspace(-w - 0.15, w + 0.15, 9)      # striped awning canvas, blue and white
+        for k_ in range(8):
+            a.append(sk.slab(lambda x, y: AWN_Z + 0.18 * (1 - (x / (w + 0.15)) ** 2) - 0.03 * math.sin(math.pi * ((y - y0) / 1.2 % 1.0)), xs_s[k_], xs_s[k_ + 1], y0, y1, 2, 12,
+                             0.02, "m_paint_boat_blue" if k_ % 2 else "m_canvas_white", "awning", "awning"))
         for side in (1, -1):
             V, F = [], []
             ys = np.linspace(y0, y1, 25)
@@ -89,9 +91,9 @@ def fittings(H):
                 V += [(side * (w + 0.16), y, AWN_Z + 0.0), (side * (w + 0.16), y, AWN_Z - drop)]
             for j in range(len(ys) - 1):
                 F.append((2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1) if side > 0 else (2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2))
-            v = rs.mesh("valance", V, F, "m_canvas", "awning", False)
+            v = rs.mesh("valance", V, F, "m_canvas_white", "awning", False)
             a.append(v)
-            v2 = rs.mesh("valance_back", [(x_ - side * 0.004, y_, z_) for (x_, y_, z_) in V], [tuple(reversed(f)) for f in F], "m_canvas", "awning", False)
+            v2 = rs.mesh("valance_back", [(x_ - side * 0.004, y_, z_) for (x_, y_, z_) in V], [tuple(reversed(f)) for f in F], "m_canvas_white", "awning", False)
             a.append(v2)
         return a
     o += awning(WELLS[0][0] - 0.2, WELLS[0][1] + 0.1)

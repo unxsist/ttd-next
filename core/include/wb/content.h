@@ -48,6 +48,7 @@ struct ObjectType {
     i16 year_to = 0;
     bool keep = false;    // a survivor: never renewed (the church, the inn, the town hall)
     bool main_road = false; // it stands on a main road or an arterial, or in the station quarter (a garage, a car park)
+    u16 weight = 100;     // how often towns and the generator pick it among types that fit the same plot (docs/core/api.md 17.5)
     u16 per_people = 0;   // a town has at most one for every this many people (a cinema, a civic centre); 0 no limit
     bool built_in(i32 year) const { return height_class > 0 && (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };
@@ -210,6 +211,11 @@ struct VehicleType {
     u8 traction = 0;           // Traction: what drives it (sound, smoke, looks)
     u8 needs = 0;              // RailKind it must run on: 0 any rail, 1 electrified, 2 high-speed, 3 maglev guideway
     i32 fare_permille = 1000;  // what its passengers pay against an ordinary coach's fare (a premium service: more)
+    // What it is for (docs/design/fleet.md 6.3; none of these changes the simulation, nor the content hash):
+    std::string duty;          // the role the buy window filters on: express, local, freight, town_bus, lorry, ... ("" not said)
+    std::string maker;         // its maker, for the buy window and the Gazette ("" not said)
+    std::string successor;     // the vehicle id "Replace with" offers ("" none)
+    std::string tender;        // a steam engine's own tender, a vehicle id ("" none)
     // Aircraft (docs/mechanics/18): a second hold (mail), and the flight figures.
     i16 cargo2 = -1;           // index into Content::cargo of the second hold's cargo, or -1
     i32 capacity2 = 0;

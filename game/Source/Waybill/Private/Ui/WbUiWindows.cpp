@@ -1108,7 +1108,7 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 		const float By = Y + 7.0f;
 		float SegW = 0.0f;
 		const float NewW = BtnWidth(TEXT("New line"), TEXT("plus"));
-		static const TArray<FString> Modes = { TEXT("All"), TEXT("Rail"), TEXT("Road") };
+		static const TArray<FString> Modes = { TEXT("All"), TEXT("Rail"), TEXT("Road"), TEXT("Water"), TEXT("Air") };
 		const float SegX = X + Wd - 8.0f - NewW - 6.0f;
 		// The segmented control is measured first (it sits right of the field).
 		float Probe = 6.0f + 2.0f;
@@ -1132,7 +1132,8 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 	TArray<const FWbVmLine*> Rows;
 	for (const FWbVmLine& L : Model.Lines)
 	{
-		if (LinesMode == 0 || (LinesMode == 1 && L.Mode == TEXT("rail")) || (LinesMode == 2 && L.Mode == TEXT("road"))) { Rows.Add(&L); }
+		static const TCHAR* const ModeIds[5] = { TEXT(""), TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
+		if (LinesMode <= 0 || LinesMode > 4 || L.Mode == ModeIds[LinesMode]) { Rows.Add(&L); }
 	}
 	const int32 SortCol = LinesSortCol;
 	const bool bAsc = bLinesSortAsc;
@@ -1482,7 +1483,7 @@ float FWbUi::BuildTown(FWbWindow& Win, float X, float Y0, float Wd)
 			// many would travel, and how many your lines carried; the dot is the demand overlay's colour for it.
 			if (Now - FlowsAt > 2.0) { RefreshDemandStandIn(); FlowsAt = Now; }
 			TArray<const FWbVmFlow*> Mine;
-			for (const FWbVmFlow& F : Flows) { if (F.From == T->Id) { Mine.Add(&F); } }
+			for (const FWbVmFlow& F : Flows) { if (F.From == T->Id && F.Cargo == TEXT("passengers")) { Mine.Add(&F); } }
 			Mine.Sort([](const FWbVmFlow& A, const FWbVmFlow& B) { return A.Potential > B.Potential; });
 			if (Mine.Num() > 0)
 			{

@@ -34,7 +34,17 @@ xclick
 wait 40
 jshot e02_town_destinations
 closeall
+xmouse ui:demand:Freight
+xclick
+wait 30
+jshot e03_demand_freight
+xmouse ui:demand:People
+xclick
 xkey N
 wait 30
-jshot e03_demand_hidden
+jshot e04_demand_hidden
+# the bar shows only what the world can build in this build; a mode without tools says "Not available yet"
+xkey U
+wait 20
+jshot e05_bar_after_road_key
 quit

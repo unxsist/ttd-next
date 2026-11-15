@@ -104,9 +104,23 @@ def structures(H):
         pts = [(-w, y1), (-w, y0 + 2.8 + k * 0.3)] + [(-w * math.cos(t), y0 + 2.8 + k * 0.3 - 3.0 * math.sin(t)) for t in np.linspace(0.0, math.pi, 17)][1:-1] + \
             [(w, y0 + 2.8 + k * 0.3), (w, y1)]
         o.append(rs.plate(pts, h, sl, "+Z", z + h, name=f"fhouse_{k}", part="house", chamfer=0.03, grid=1.2))
+        # a lip round each tier's top (a shadow line), and on the two lower tiers a continuous glass band round the front
+        lp = [(-w - 0.25, y1), (-w - 0.25, y0 + 2.8 + k * 0.3)] + [(-(w + 0.25) * math.cos(t), y0 + 2.8 + k * 0.3 - (3.0 + 0.25) * math.sin(t))
+                                                              for t in np.linspace(0.0, math.pi, 17)][1:-1] + [(w + 0.25, y0 + 2.8 + k * 0.3), (w + 0.25, y1)]
+        o.append(rs.plate(lp, 0.1, sl, "+Z", z + h + 0.1, name=f"lip_{k}", part="house", chamfer=0.02, grid=1.2))
         if k < 2:
-            for side in (1, -1):
-                o += sk.window_row(w, y0 + 3.5, y1 - 0.8, z + 1.0, z + 2.1, 5, side=side, frame=GREY, gap=0.5, r=0.08, name="win")
+            gp = [(-w - 0.015, y1 - 0.8), (-w - 0.015, y0 + 2.8 + k * 0.3)] + [(-(w + 0.015) * math.cos(t), y0 + 2.8 + k * 0.3 - 3.015 * math.sin(t))
+                                                                            for t in np.linspace(0.0, math.pi, 21)][1:-1] + [(w + 0.015, y0 + 2.8 + k * 0.3), (w + 0.015, y1 - 0.8)]
+            V, F = [], []
+            for (x_, y_) in gp:
+                V += [(x_, y_, z + 0.95), (x_, y_, z + 2.15)]
+            for j in range(len(gp) - 1):
+                F.append((2 * j, 2 * j + 2, 2 * j + 3, 2 * j + 1))
+            g = rs.mesh("glass_band", V, F, "glass_ship", "house", True)
+            rs.recalc(g)
+            o.append(g)
+            for (x_, y_) in gp[::2]:
+                o.append(sk.box(x_ - 0.04, x_ + 0.04, y_ - 0.04, y_ + 0.04, z + 0.95, z + 2.15, GREY, 0.005, "mullion", "house", grid=0))
         else:
             # the bridge: a continuous glass band round the front and the sides
             gp = [(-w - 0.02, y1 - 1.0), (-w - 0.02, y0 + 3.4)] + [(-(w + 0.02) * math.cos(t), y0 + 3.4 - 3.05 * math.sin(t)) for t in np.linspace(0.0, math.pi, 21)][1:-1] + \

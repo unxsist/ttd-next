@@ -2009,7 +2009,7 @@ lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations
 0.1 ms a tick to the simulation (offers, re-planning, routes cached until the lines change or the
 month turns). Gathering the overlay and the places' destinations costs 0.8 ms and is done once a
 second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load or
-`publish`); the station windows' groups cost 0.1 ms a snapshot.
+`publish`), and so are the station windows' groups (0.1 to 0.2 ms).
 
 ## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
 

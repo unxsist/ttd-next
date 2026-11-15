@@ -430,8 +430,13 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		SpawnShift = FVector::ZeroVector;   // rail (steam at speed): what stands still
 		// House smoke: it climbs slowly, meets the still evening air a few metres over the roof, and lies there in a drifting layer.
 		const float ChimneyGap = T.F(TEXT("steam.chimney_gap"), 0.5f);
+		// big maps and memory: only chimneys within reach of the camera smoke (farther than this their smoke is a few pixels).
+		// On a big map the rest filled the pool of puffs (steam.max_puffs), and the engine and the chimneys in view went short.
+		const double ChimneyFar = FMath::Max(double(T.F(TEXT("steam.chimney_far_m"), 2500.0f)), 1.5 * FMath::Abs(CameraMap.Z));
+		const double ChimneyFarSq = ChimneyFar * ChimneyFar;
 		for (FChimney& Ch : Chimneys)
 		{
+			if (FVector::DistSquared(Ch.Pos, CameraMap) > ChimneyFarSq) { Ch.Clock = 0.0f; continue; }
 			Ch.Clock += Dt * Ch.Strength * Ch.Damp;   // modes (engine C): Damp, a failing works
 			// >>> rail (industries): a works' stack and a steam vent
 			if (Ch.Kind == 1)

@@ -5,12 +5,12 @@
  "length": 6.696,
  "bounds": {
   "min": [
-   -1.0874,
+   -1.08,
    -3.41,
    0.523
   ],
   "max": [
-   1.0874,
+   1.08,
    3.286,
    2.55
   ]
@@ -61,6 +61,15 @@
    ],
    "radius": 0.45,
    "side": "left"
+  },
+  {
+   "mesh": "lorry_1932_a_load",
+   "kind": "cargo",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ]
   }
  ],
  "anchors": {
@@ -103,9 +112,14 @@
    -0.45,
    -1.25,
    2.05
+  ],
+  "bed": [
+   0.0,
+   1.295,
+   1.14
   ]
  },
- "tris": 11330,
+ "tris": 9758,
  "materials": [
   "m_car_paint",
   "nosnow_black",
@@ -115,12 +129,11 @@
   "emit_head",
   "m_lorry_paint",
   "m_wood",
-  "m_canvas",
   "emit_tail"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 768824,
+ "bytes": 683508,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
  "wmask": {
@@ -128,11 +141,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 84.7,
-  "coverage": 0.617,
-  "area_m2": 90.31,
-  "borrowed_faces": 634,
-  "seconds": 5.5,
+  "px_per_m": 103.6,
+  "coverage": 0.698,
+  "area_m2": 68.24,
+  "borrowed_faces": 410,
+  "seconds": 40.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -145,13 +158,13 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.457,
-   0.053,
-   0.154,
-   0.377
+   0.264,
+   0.067,
+   0.213,
+   0.491
   ]
  },
- "width": 2.175,
+ "width": 2.16,
  "height": 2.55,
  "wheelbase": 4.0,
  "front_axle_y": -2.45,
@@ -159,7 +172,9 @@
  "era": 1930,
  "max_speed_kmh": 50,
  "paint_slot": "m_car_paint",
- "tris_all_parts_drawn": 14850,
+ "tris_all_parts_drawn": 13278,
+ "bed_length": 3.79,
+ "bed_width": 2.04,
  "age": 0.65,
  "surfaces": {
   "nosnow_black": {
@@ -261,15 +276,6 @@
     0.0648
    ],
    "roughness": 0.78,
-   "metallic": 0.0
-  },
-  "m_canvas": {
-   "base_color_linear": [
-    0.162,
-    0.15,
-    0.107
-   ],
-   "roughness": 0.88,
    "metallic": 0.0
   },
   "emit_tail": {

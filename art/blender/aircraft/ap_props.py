@@ -79,7 +79,7 @@ def cart():
     return out, {"hitch_front": (0.0, -2.2, 0.38), "hitch_rear": (0.0, 1.35, 0.42)}, "Baggage cart with a white roof and curtains, bags aboard; tow bar at -Y"
 
 
-def stairs():
+def stairs(top=3.35):
     out = []
     # a small truck: cab at +Y (it backs the stair up to the door), the stair rising toward -Y
     out.append(blk(-1.0, 1.0, -2.6, 2.4, 0.45, 0.85, "m_paint_black", name="chassis"))
@@ -87,8 +87,7 @@ def stairs():
     out += AB.window_band(-0.9, 0.9, 2.6, 1.7, 2.3, mull=0.9, face=1, frame="m_paint_black", name="windscreen")
     for x in (-1.05, 1.05):
         out += AB.window_band_x(x, 1.2, 2.2, 1.6, 2.3, mull=1.0, face=1 if x > 0 else -1, frame="m_paint_black", name="side_win")
-    top = 3.35
-    n = 14
+    n = max(8, int(round(14 * top / 3.35)))
     for k in range(n):
         t = k / (n - 1)
         y = 0.6 - t * 3.0
@@ -139,7 +138,8 @@ def chocks():
     return out, {}, "A pair of yellow wheel chocks joined by a rope"
 
 
-PROPS = {"prop_air_tug_a": tug, "prop_air_cart_a": cart, "prop_air_stairs_a": stairs, "prop_air_fuel_a": fuel, "prop_air_chocks_a": chocks}
+PROPS = {"prop_air_tug_a": tug, "prop_air_cart_a": cart, "prop_air_stairs_a": stairs, "prop_air_stairs_b": lambda: stairs(2.0), "prop_air_fuel_a": fuel,
+         "prop_air_chocks_a": chocks}
 
 
 def main():

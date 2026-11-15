@@ -1,4 +1,5 @@
 #include "Ui/WbUiSubsystem.h"
+#include "WbProfile.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
 #include "WbBuild.h"
@@ -493,6 +494,7 @@ void UWbUiSubsystem::GoTo(const FVector2f& MapM)
 
 void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry)
 {
+	WB_SCOPE(UiPaint);
 	if (!Ui) { return; }
 	const FVector2f Size = FVector2f(Geometry.GetLocalSize()) * Geometry.Scale;
 	if (Size.X < 320.0f || Size.Y < 200.0f) { return; }     // the first frames, before the viewport has its size
@@ -515,9 +517,10 @@ void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGe
 void UWbUiSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Ui);
 	if (!Ui) { return; }
 	++Frame;
-	TickMenus(DeltaTime);
+	{ WB_SCOPE(UiMenus); TickMenus(DeltaTime); }
 	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
 	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
 	// ui (night 3): which of the bar's tools the world can use in this build (the new modes arrive through the night).
@@ -573,10 +576,10 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
-	StepSimulation(DeltaTime);
-	UpdateDemandLook(DeltaTime);
-	UpdateWorld();
-	UpdateLiveViews();
+	{ WB_SCOPE(UiStepSim); StepSimulation(DeltaTime); }
+	{ WB_SCOPE(UiDemand); UpdateDemandLook(DeltaTime); }
+	{ WB_SCOPE(UiWorld); UpdateWorld(); }
+	{ WB_SCOPE(UiLiveViews); UpdateLiveViews(); }
 	if (FilmLeft > 0 && !bShotPending)
 	{
 		if (FilmWait > 0) { --FilmWait; }

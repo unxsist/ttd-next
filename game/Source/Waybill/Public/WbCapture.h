@@ -53,6 +53,7 @@ private:
 	int32 SettleFrames = 0;        // unrecorded frames after a hard cut
 	int32 LastShot = INDEX_NONE;
 	int32 FollowTrain = 0;
+	FString FollowWhat;       // the director's follow=air|ship (perf gate)
 	int32 FramesRecorded = 0;
 	int32 StillCount = 0;
 	bool bRecordThisFrame = false;
@@ -72,7 +73,7 @@ private:
 	int32 ShotWait = 0;
 
 	// perf mode
-	struct FSample { float Frame, Game, Render, Gpu; int32 Shot; };
+	struct FSample { float Frame, Game, Render, Gpu; int32 Shot; float ScreenPct = 100.0f; };
 	TArray<FSample> Samples;
 	double WallStart = 0.0;
 };

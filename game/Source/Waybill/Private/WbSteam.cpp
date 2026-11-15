@@ -1,4 +1,5 @@
 #include "WbSteam.h"
+#include "WbProfile.h"
 
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -486,6 +487,8 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 	}
 
 	// ---- Move.
+	TRACE_CPUPROFILER_EVENT_SCOPE(Wb_SteamMove);
+	const double MoveT0 = FPlatformTime::Seconds();
 	for (int32 i = Puffs.Num() - 1; i >= 0; --i)
 	{
 		FPuff& P = Puffs[i];
@@ -523,6 +526,9 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		if (bGone) { Puffs.RemoveAtSwap(i, EAllowShrinking::No); }
 	}
 
+	WB_COUNT(SteamMoveMs, (FPlatformTime::Seconds() - MoveT0) * 1000.0);
+	WB_COUNT(SteamPuffs, Puffs.Num());
+	const double ShadowT0 = FPlatformTime::Seconds();
 	// ---- Self-shadow: each puff is darkened by the puffs of its plume that stand between it and the sun.
 	// A third of the puffs each frame: the result is eased in anyway.
 	const FVector Sun(SunDirUE.X, -SunDirUE.Y, SunDirUE.Z);
@@ -557,7 +563,8 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		}
 	}
 
-	if (bBuildMesh) { BuildMeshes(CameraUE, CameraRightUE, CameraUpUE, SunDirUE); }
+	WB_COUNT(SteamShadowMs, (FPlatformTime::Seconds() - ShadowT0) * 1000.0);
+	if (bBuildMesh) { WB_SCOPE(SteamMesh); BuildMeshes(CameraUE, CameraRightUE, CameraUpUE, SunDirUE); }
 	UpdateMs = (FPlatformTime::Seconds() - T0) * 1000.0;
 }
 

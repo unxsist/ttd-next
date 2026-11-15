@@ -1,5 +1,6 @@
 // The sound of the game (WbAudio.h): what the ear is told every frame.
 #include "WbAudio.h"
+#include "WbProfile.h"
 #include "WbAudioDsp.h"
 
 #include "WbBuild.h"
@@ -295,7 +296,7 @@ void AWbAudio::BuildMap()
 	GridW = Map.W; GridH = Map.H;
 	const int32 N = GridW * GridH;
 	Water.Init(0, N); Trees.Init(0, N); Village.Init(0, N); Open.Init(0, N); Hard.Init(0, N);
-	WaterPoints.Reset(); Weirs.Reset(); WeirPieces.Reset(); Smithies.Reset(); Churches.Reset();
+	WaterPoints.Reset(); WaterCells.Reset(); Weirs.Reset(); WeirPieces.Reset(); Smithies.Reset(); Churches.Reset();
 	auto Add = [&](TArray<uint8>& Grid, int32 X, int32 Y, int32 Amount)
 	{
 		if (!Map.HasTile(X, Y)) { return; }
@@ -311,6 +312,7 @@ void AWbAudio::BuildMap()
 			if (Map.WaterLevel[I] != FWbMapData::NoWater)
 			{
 				Water[I] = 255;
+				WaterCells.FindOrAdd(FIntPoint(X / 32, Y / 32)).Add(WaterPoints.Num());
 				WaterPoints.Add(FVector((X + 0.5) * 8.0, (Y + 0.5) * 8.0, double(Map.WaterLevel[I]) - Map.WaterDrop));
 			}
 			if (G == EWbGround::ForestFloor) { Trees[I] = 200; }
@@ -411,23 +413,24 @@ uint8 AWbAudio::DeckAt(const FVector& P) const
 void AWbAudio::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Audio);
 	if (!bReady || !Mixer) { return; }
 	const double Dt = bOffline ? 1.0 / double(OfflineFps) : double(DeltaTime);
 	Clock += Dt;
-	if (!bMapBuilt) { BuildMap(); }
-	BuildDecks();
+	if (!bMapBuilt) { WB_SCOPE(AudioMap); BuildMap(); }
+	{ WB_SCOPE(AudioDecks); BuildDecks(); }
 	if (Clock - TuneClock > 0.5) { TuneClock = Clock; ReadTune(); }
 
 	Mixer->Begin();
 	FVector Ear, Look;
 	double Height = 0.0;
-	Listen(Dt, Ear, Look, Height);
-	Trains(Ear, Dt);
-	Beds(Ear, Look, Height);
-	Life(Ear, Look, Height, Dt);
+	{ WB_SCOPE(AudioListen); Listen(Dt, Ear, Look, Height); }
+	{ WB_SCOPE(AudioTrains); Trains(Ear, Dt); }
+	{ WB_SCOPE(AudioBeds); Beds(Ear, Look, Height); }
+	{ WB_SCOPE(AudioLife); Life(Ear, Look, Height, Dt); }
 	Interface(Dt);
 	Building();
-	Mixer->Commit();
+	{ WB_SCOPE(AudioCommit); Mixer->Commit(); }
 
 	if (bOffline)
 	{
@@ -708,10 +711,23 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 	// Running water from its nearest point, the weirs from where they are.
 	const FVector* Nearest = nullptr;
 	double Best = 450.0 * 450.0;
-	for (const FVector& P : WaterPoints)
 	{
-		const double D2 = FVector::DistSquared(P, Ear);
-		if (D2 < Best) { Best = D2; Nearest = &P; }
+		// perf-cpu: only the cells (256 m) within the 450 m it is heard from
+		const int32 CX0 = FMath::FloorToInt32((Ear.X - 450.0) / 256.0), CX1 = FMath::FloorToInt32((Ear.X + 450.0) / 256.0);
+		const int32 CY0 = FMath::FloorToInt32((Ear.Y - 450.0) / 256.0), CY1 = FMath::FloorToInt32((Ear.Y + 450.0) / 256.0);
+		for (int32 CY = CY0; CY <= CY1; ++CY)
+		{
+			for (int32 CX = CX0; CX <= CX1; ++CX)
+			{
+				const TArray<int32>* Cell = WaterCells.Find(FIntPoint(CX, CY));
+				if (!Cell) { continue; }
+				for (const int32 K : *Cell)
+				{
+					const double D2 = FVector::DistSquared(WaterPoints[K], Ear);
+					if (D2 < Best) { Best = D2; Nearest = &WaterPoints[K]; }
+				}
+			}
+		}
 	}
 	if (Nearest)
 	{

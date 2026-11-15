@@ -260,6 +260,42 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			Gates.Add(G);
 		}
 	}
+	// perf-cpu: the hedges and walls the core keeps as tile bits (FWbMapData::Hedge, docs/core/api.md 23.3), over the
+	// fields' square only: a south edge closes the tile below's north edge, a west edge the tile to the left's east edge,
+	// and a diagonal is a boundary across the tiles.
+	if (M.Hedge.Num() == M.W * M.H)
+	{
+		const int32 TX0 = FMath::Max(0, FMath::FloorToInt32(Min / 8.0) - 1), TY0 = FMath::Max(0, FMath::FloorToInt32(MinYM / 8.0) - 1);
+		const int32 TX1 = FMath::Min(M.W - 1, FMath::CeilToInt32((Min + N * Cell) / 8.0) + 1), TY1 = FMath::Min(M.H - 1, FMath::CeilToInt32((MinYM + N * Cell) / 8.0) + 1);
+		for (int32 TY = TY0; TY <= TY1; ++TY)
+		{
+			for (int32 TX = TX0; TX <= TX1; ++TX)
+			{
+				const uint8 H = M.Hedge[M.TileIndex(TX, TY)];
+				if (H == 0) { continue; }
+				if (H & 3)
+				{
+					SplatSegment(Barrier, FVector2D(TX * 8.0, TY * 8.0), FVector2D(TX * 8.0 + 8.0, TY * 8.0), MaxBarrier);
+					if (M.HasTile(TX, TY - 1)) { BlockN[M.TileIndex(TX, TY - 1)] = 1; }
+					++OnEdge;
+				}
+				if ((H >> 2) & 3)
+				{
+					SplatSegment(Barrier, FVector2D(TX * 8.0, TY * 8.0), FVector2D(TX * 8.0, TY * 8.0 + 8.0), MaxBarrier);
+					if (M.HasTile(TX - 1, TY)) { BlockE[M.TileIndex(TX - 1, TY)] = 1; }
+					++OnEdge;
+				}
+				if ((H >> 4) & 3)
+				{
+					const bool bNwSe = (H & 0x40) != 0;
+					const FVector2D A(TX * 8.0, TY * 8.0 + (bNwSe ? 8.0 : 0.0)), B(TX * 8.0 + 8.0, TY * 8.0 + (bNwSe ? 0.0 : 8.0));
+					SplatSegment(Barrier, A, B, MaxBarrier);
+					SplatSegment(FreeBarrier, A, B, MaxBarrier);
+					FreeLines.Add({ A, B });
+				}
+			}
+		}
+	}
 
 	// ---- Parcels: worked ground of one kind and one variant that touches without a barrier between.
 	// Natural cover ignores the tile's variant (the map gives every tile of grass its own tone,

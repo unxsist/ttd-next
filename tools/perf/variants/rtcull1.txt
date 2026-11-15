@@ -1,0 +1,3 @@
+# perf-gpu variant: ray tracing culls what is behind the camera (Lumen HWRT keeps everything in view)
+cvar.r.RayTracing.Culling = 1
+perf.governor = 0

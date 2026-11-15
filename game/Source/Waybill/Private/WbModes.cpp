@@ -1089,6 +1089,20 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	UE_LOG(LogWb, Display, TEXT("LogWb: modes: ships, aircraft%s"), bDemo ? TEXT(" (the demo's made-up traffic)") : TEXT(""));
 }
 
+namespace
+{
+	TArray<FVector> GFollowShips, GFollowAir;
+}
+
+bool FWbModes::FollowPoint(const FString& What, FVector& Out)
+{
+	const int32 Which = What.Len() > 0 && FChar::IsDigit(What[What.Len() - 1]) ? FMath::Max(0, FCString::Atoi(*What.Right(1)) - 1) : 0;
+	const TArray<FVector>& From = What.StartsWith(TEXT("air")) ? GFollowAir : GFollowShips;
+	if (!From.IsValidIndex(Which)) { return false; }
+	Out = From[Which] + WbRail::Origin();
+	return true;
+}
+
 void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap, const FWbTraffic* Traffic)
 {
 	if (!bInit) { return; }
@@ -1104,6 +1118,10 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		if (!bLit) { Air.SetRunways(Runways); bLit = true; }
 	}
 	Ships.Update(AllShips, GameSeconds, CameraMap);
+	// The director's follow=ship|air (perf gate camera paths): where each one is this frame.
+	GFollowShips.Reset(); GFollowAir.Reset();
+	for (const FWbShipView& S : AllShips) { GFollowShips.Add(FVector(S.Pos.X, S.Pos.Y, S.WaterZ + 2.0)); }
+	for (const FWbAircraftView& A : AllAir) { GFollowAir.Add(A.Pos); }
 	DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	DrawCrew(AllShips, Terrain, Map, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	DrawCrowd(FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));

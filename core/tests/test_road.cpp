@@ -1218,3 +1218,36 @@ WB_TEST(a_diagonal_road_bridges_a_river) {
         WB_EXPECT(w.map.road_bridges[0].pieces == 0 && road_bridge_from(w.map, bridges[0].hx, bridges[0].hy, bridges[0].heading) < 0);
     }
 }
+
+WB_TEST(the_road_authority_lays_a_planned_motorway_when_its_year_comes) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 192, 48, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    add_town(w, "Ashby", 12, kRow);
+    add_town(w, "Brandon", 178, kRow);
+    WB_MUST(w, cmd::set_calendar_date(1955, 100));
+    // From the edge of one town to the other's, along row 30 with a bend north-east and back.
+    const std::vector<std::pair<i32, i32>> line = {{20 * 8000, 30 * 8000 + 4000}, {60 * 8000, 30 * 8000 + 4000}, {75 * 8000, 45 * 8000 + 4000}, {170 * 8000, 45 * 8000 + 4000}};
+    WB_MUST(w, cmd::plan_motorway(1962, -1, line));
+    WB_EXPECT_EQ(w.motorway_plans.size(), 1u);
+    WB_EXPECT((w.map.tile(40, 30).flags & kTileRoadReserve) != 0 && w.map.tile(40, 30).road == 0);
+    // It saves and loads as a plan.
+    std::vector<u8> snap;
+    w.save_snapshot(snap);
+    World back;
+    std::string err;
+    WB_EXPECT(back.load_snapshot(snap.data(), snap.size(), content, &err));
+    WB_EXPECT_EQ(back.motorway_plans.size(), 1u);
+    // 1962 comes: it is laid, a town's road, with its corridor; its land is no longer kept.
+    WB_MUST(w, cmd::set_calendar_date(1962, 364));
+    for (int t = 0; t < 30 * 60 * 3; ++t) w.step();
+    std::printf("  in %d: plan state %u, tries %u\n", w.cal.year, w.motorway_plans[0].state, w.motorway_plans[0].tries);
+    WB_EXPECT_EQ(w.motorway_plans[0].state, 1u);
+    WB_EXPECT(road_is_motorway(w.map.tile(40, 30).road) && w.map.tile(40, 30).owner == 0xFF);
+    WB_EXPECT((w.map.tile(40, 30).flags & kTileRoadReserve) == 0);
+    WB_EXPECT(road_is_corridor(w.map.tile(40, 32).road));
+    // A plan whose year has passed is laid at once (a map that starts late).
+    WB_MUST(w, cmd::plan_motorway(1960, -1, {{20 * 8000, 10 * 8000 + 4000}, {60 * 8000, 10 * 8000 + 4000}}));
+    WB_EXPECT(w.motorway_plans.back().state == 1 && road_is_motorway(w.map.tile(40, 10).road));
+}

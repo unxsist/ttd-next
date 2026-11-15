@@ -224,6 +224,19 @@ Command remove_road(const std::vector<RoadItem>& items);
 inline Command set_road_curve(i32 hx, i32 hy, i32 heading, i32 turn, i32 radius_mm) { return make(CmdType::SetRoadCurve, hx, hy, heading, turn, radius_mm); }
 // The road bridge with an end at node (hx, hy) goes whole (docs/core/api.md 24.5).
 inline Command remove_road_bridge(i32 hx, i32 hy) { return make(CmdType::RemoveRoadBridge, hx, hy); }
+// A motorway the road authority lays in year `opens` along `points_mm` (docs/core/api.md 24.6). Map making.
+inline Command plan_motorway(i32 opens, i32 gen, const std::vector<std::pair<i32, i32>>& points_mm, const std::vector<std::pair<i32, i32>>& interchanges = {}) {
+    Command c = make(CmdType::PlanMotorway, opens, gen, static_cast<i32>(interchanges.size()));
+    for (const auto& p : points_mm) {
+        c.ext.push_back(p.first);
+        c.ext.push_back(p.second);
+    }
+    for (const auto& p : interchanges) {
+        c.ext.push_back(p.first);
+        c.ext.push_back(p.second);
+    }
+    return c;
+}
 inline Command build_road_stop(i32 x, i32 y, i32 kind, i32 rot, i32 station = -1) { return make(CmdType::BuildRoadStop, x, y, kind, rot, station); }
 inline Command remove_road_stop(i32 x, i32 y) { return make(CmdType::RemoveRoadStop, x, y); }
 inline Command build_road_depot(i32 x, i32 y, i32 door) { return make(CmdType::BuildRoadDepot, x, y, door); }

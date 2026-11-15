@@ -2708,8 +2708,8 @@ carry hedges yet (the county and Hollowbrook keep their hedge objects).
 
 ## 24. Roads in eight directions, motorways, road vehicles that drive (quality pass, roads-core)
 
-> **Status (2026-11-15).** On main: 24.1 to 24.5 (not yet the upgrade tool, parts and
-> profile), 24.6 the motorway class and corridor (not yet lanes, interchanges, plans), 24.7. Rules: `docs/mechanics/14-road-vehicles.md` section 8.
+> **Status (2026-11-15).** On main: 24.1 to 24.5 (the upgrade tool not yet), 24.6 (not yet
+> interchanges), 24.7. Rules: `docs/mechanics/14-road-vehicles.md` section 8.
 > Built against it: `roads-engine` (drawing), `world` (generator), `build-lead` (the tool's feel),
 > `build-core` (earthworks). Tests: `core/tests/test_road.cpp` from
 > `a_lorry_takes_a_diagonal_road_and_a_curve_without_a_zigzag` on.
@@ -2848,27 +2848,43 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
 - The old straight water bridges of the tile drag (`kTileRoadDeck`) stay as they were; the node drag makes
   records.
 
-### 24.6 Motorways and interchanges
+### 24.6 Motorways (on main; interchanges not yet)
 
-- A motorway is road of class 5 along one path, straights and chords only, curves of at least
-  400 m.
-- `Map::corridor` (derived, rebuilt on load) marks every tile within 16 m of a motorway's centre
-  line. Nothing else may be built there but bridges over it.
-  - `motorway_corridor_at(map, x, y)` answers.
-  - `Err::MotorwayCorridor` refuses the rest.
-- `Map::interchanges`: `Interchange { u8 kind; i32 hx, hy; u8 heading; u8 gen; u32 road_tile; }`, a
-  diamond where a road crosses at the node, or an end.
-  - Its slip roads' lanes are parametric (`present::interchange_lanes`).
-  - Map line: `interchange diamond|end hx hy heading`.
-- For the engine, `MotorwayView` gives per run the carriageways' lane count, the reserve and
-  shoulder widths and the barrier kind by generation. `InterchangeView` gives the slip roads'
-  lane lines (as RoadLines) and its bridge.
-
-**Walking the road** (ambient traffic, `wb/present/road_pose.h`): `road_step_start(map, x, y, piece, dir, step)`
-places a car on any piece; `road_next_steps(map, step, list)` lists what may follow (allocation-free,
-`RoadStepList` of 4: tile, entry, exit, move); finish each step with `road_fill_step(map, &prev, step, &next)`
-(`wb/road.h`) once its successor is chosen, exactly as the simulation does, then `road_lane_at`.
-`road_movements_conflict(road, entry_a, exit_a, entry_b, exit_b)` is the box rule's table.
+- **The class.** `kRoadMotorway` (5), from 1960 (`NotOnSale` before).
+  - One path of tiles with two arms each: straights and chords, and big curves of 400 m or more. No
+    junctions on it (`Err::MotorwayJunction`).
+  - Its surface bits are its **generation** (`road_era_surface(5, year)`: 0 until 1985, 1 until 2015,
+    2 until 2040, then 3). The yearly paving raises it in place.
+  - Speed by generation 110, 120, 130, 160 km/h (`road_speed_mm_s`).
+  - Cross-section in `wb/road.h`: `kMotorwayLanes` (2, 3, 3, 4), `kMotorwayReserveHalfMm`,
+    `kMotorwayLaneMm`, `kMotorwayShoulderMm`, and `motorway_lane_offset_mm(gen, lane)` (lane 0 the
+    outer one).
+- **The corridor.** Tiles whose centres lie beside its centre line within 16 m (`kCorridorMm`) are
+  `Tile::road` of class 5 with no arms (`road_is_corridor`).
+  - Nothing else may be built there (`Err::MotorwayInTheWay`); towns keep off it.
+  - Roads and railways cross it on bridges (24.5); the drags do that by themselves.
+  - Taking a motorway away takes its corridor.
+- **Joining it.** An ordinary road joins a motorway only end-on: lay an arterial or main road up to the
+  motorway's end node, in line. Interchanges (diamonds) come later.
+- **Building.** `RoadDragOptions::cls = 5` on the node drag or `road_polyline`. It costs ¤600 per tile
+  per generation, corridor included. It upgrades an ordinary road in line in place.
+- **Lanes.** Vehicles keep to the outer lane.
+  - They pull out when held below 85 % of their speed and the next lane is free alongside and ahead.
+  - They come back in when the inner lane is clear 150 m ahead.
+  - Within 500 m of leaving the motorway they move to the outer lane.
+  - A change takes 3 s (`kLaneChangeTicks`). `RoadVehicle::mlane`, `mlane_from` and `mlane_t` hold it
+    (the view has them).
+  - `RoadVehiclePose::lane_m` is the offset used, eased through a change and over 30 m where a motorway
+    meets another road.
+  - `road_step_motorway(map, step)` gives a step's generation, or -1 off a motorway.
+- **The road authority** (a running game): `cmd::plan_motorway(year, gen_or_-1, points_mm,
+  interchanges)` (71), map line `plan motorway <year> <gen> <x y ...> [interchange <hx hy> ...]`.
+  - It keeps the land (`kTileRoadReserve` on the path and corridor: towns build no houses there).
+  - In the year it opens, the authority lays it as a town's motorway (owner 0xFF; nobody pays) with
+    `road_polyline`, its curves and bridges. A plan whose year has passed is laid at once.
+  - If something stands in its way (a station, a building, steep ground), it tries again each year
+    (`MotorwayPlan::tries`).
+  - `World::motorway_plans`, saved in 'RGEO'.
 
 ### 24.7 Road vehicles
 

@@ -263,6 +263,6 @@ boat, limits it. Old boats cost more to run past their design life, as old train
 ## 7. Not tonight
 
 A real port town (the villages keep off the coast's plain: a port's quay reaches no houses, so
-passengers by sea need a feeder); more than one boat at a long quay; breakdowns; aqueducts; buoys; tides; ferries carrying road vehicles; refitting (rows per cargo instead);
+passengers by sea need a feeder); breakdowns; aqueducts; buoys; tides; ferries carrying road vehicles; refitting (rows per cargo instead);
 ships overtaking each other visibly; wake damaging banks; horses on the towpath as entities
 (the engine draws them from the ship's pose).

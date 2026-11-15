@@ -2491,7 +2491,7 @@ The buy's plan checks that the ship reaches the line's quays from the yard (`Err
 `Err::ShipTooBig`); `info[0]` capacity, `info[2]` length. `SellShip` (129, in its yard),
 `ShipSetLine` (130), `ShipToDepot` (131, -1 the nearest). Routing: the shortest way over water the
 ship may use (class, beam and lock length, room under bridges: 2 m for a canal boat, 7 m for bigger
-ships), recomputed for every leg. One boat lies at a quay at a time; others hold off.
+ships), recomputed for every leg. A quay takes as many boats alongside as fit along it (2 m apart); the others hold off.
 Events (`Event::mode` 2): `ShipBought`, `ShipLeftDepot`, `ShipArrived`, `ShipDeparted`,
 `ShipEnteredDepot`, `ShipSold`, `ShipLost`, `LockCycle` (a lock, b phase, c ship), `ShipHorn`, and
 `CargoDelivered` from the shared exchange.
@@ -2538,7 +2538,6 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 
 - No real port town: the villages keep 17 tiles or more off the coast, so a port's quay reaches no
   houses; passengers by sea or by the river launch need buses feeding them at shared stations.
-- One boat at a quay at a time, however long the quay.
 - Ships age (running cost) but do not break down.
 - `drag_waterway` puts locks only on straight stretches of three tiles; no aqueducts.
 - The 4 km maps' industries stand away from the water: the pilot finds no ship line there.

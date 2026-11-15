@@ -512,3 +512,25 @@ WB_TEST(water_a_launch_runs_between_marlvale_quays) {
     // (a bus feeding it at a shared station is the way); it must run and carry some.
     WB_EXPECT(carried >= 1);
 }
+
+WB_TEST(water_a_long_quay_takes_two_boats_alongside) {
+    // A 48 m quay takes two 21 m narrowboats at once, one behind the other: while one lies alongside the
+    // other comes in to its own place (with nothing to load each stays only 5 s).
+    World w;
+    make_water_world(w);
+    const u32 a = WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 6, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(39, 40, kEdgeE, 6, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(44, 20, kEdgeW)).id;
+    ShipRun r = ship_line(w, a, b, yard, "narrowboat_coal");
+    const u32 second = WB_MUST(w, cmd::buy_ship(r.line, yard)).id;
+    bool both = false;
+    for (u32 t = 0; t < 40000 && !both; ++t) {
+        w.step();
+        w.events.clear();
+        const Ship* s1 = w.ships.get(r.ship);
+        const Ship* s2 = w.ships.get(second);
+        both = s1->berth_claimed && s2->berth_claimed && s1->quay_station == s2->quay_station && abs_of(s1->berth_off - s2->berth_off) >= 21000 &&
+               (s1->state == ShipState::Berthed || s2->state == ShipState::Berthed);
+    }
+    WB_EXPECT(both);
+}

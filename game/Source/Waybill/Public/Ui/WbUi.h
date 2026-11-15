@@ -534,6 +534,7 @@ public:
 	void NextStep(FString& OutText, FString& OutKey, FString& OutDo) const;
 	void DrawNextStep(float BarTop);
 	bool bHintDismissed = false;
+	FString RosterCargo;                // night 3: the cargo whose lorries (ships ...) a non-rail depot lists
 	// The demand overlay (night 3): flows between places, served and unserved, anchored to the world; N toggles it.
 	bool bDemand = false;
 	bool bDemandFreight = false;        // the overlay shows people (passengers), or freight

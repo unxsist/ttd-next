@@ -467,6 +467,22 @@ void FWbUi::NextStep(FString& OutText, FString& OutKey, FString& OutDo) const
 		if (Model.Tools[i].Id == TEXT("station")) { Station = i; }
 		if (Model.Tools[i].Id == TEXT("depot")) { Depot = i; }
 	}
+	if (BuildMode == TEXT("road"))
+	{
+		// In road mode, a first bus line: stops in two towns, a road depot, a bus.
+		int32 Stops = 0;
+		for (const FWbVmStation& St : Model.Stations) { for (const TPair<uint8, int32>& Pt : St.Parts) { Stops += (Pt.Key == 1 || Pt.Key == 3) ? 1 : 0; } }
+		bool bRoadDepot = false, bBusLine = false;
+		for (const FWbVmDepot& Dp : Model.Depots) { bRoadDepot |= Dp.Mode == 1; }
+		for (const FWbVmLine& L : Model.Lines) { bBusLine |= L.Mode == TEXT("road") && L.StopIds.Num() >= 2; }
+		int32 StopTool = INDEX_NONE, DepotTool = INDEX_NONE;
+		for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (Model.Tools[i].Id == TEXT("road.stop")) { StopTool = i; } if (Model.Tools[i].Id == TEXT("road.depot")) { DepotTool = i; } }
+		if (bBusLine) { return; }
+		if (Stops < 2) { OutText = Stops == 0 ? TEXT("A bus stop in a town, on one of its streets.") : TEXT("A bus stop in the next town."); OutKey = ToolKey(StopTool); OutDo = TEXT("tool:road.stop"); return; }
+		if (!bRoadDepot) { OutText = TEXT("A road depot beside a road: buses are bought there."); OutKey = ToolKey(DepotTool); OutDo = TEXT("tool:road.depot"); return; }
+		OutText = TEXT("Buy a bus in the road depot."); OutKey = KeyText(TEXT("win.trains")); OutDo = TEXT("panel:vehicles");
+		return;
+	}
 	bool bRuns = false;
 	for (const FWbVmLine& L : Model.Lines) { bRuns |= L.StopIds.Num() >= 2 && L.Vehicles > 0; }
 	if (bRuns) { return; }
@@ -500,7 +516,7 @@ void FWbUi::DrawNextStep(float BarTop)
 	NextStep(Text, Key, Do);
 	const uint32 AnimId = MakeId(TEXT("next.anim"));
 	// Out of the way while a tooltip is up or a plan is in hand (the strip and the tooltip say what matters then).
-	const bool bBusy = bTipVisible || ToolCount > 0;
+	const bool bBusy = bTipVisible || ToolCount > 0 || bDemand;      // the demand map is a view of its own
 	const float Show = Anim(AnimId, !Text.IsEmpty() && !bHintDismissed && LineEdit.IsEmpty() && !bBusy ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	if (Show <= 0.01f || Text.IsEmpty()) { return; }
 	const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 12.0f);

@@ -74,6 +74,14 @@ bool category_from(std::string_view s, ObjCategory& out) {
     return true;
 }
 
+// The duties a vehicle may have (docs/design/fleet.md 6.3).
+bool duty_ok(std::string_view s) {
+    for (const char* d : {"express", "local", "suburban", "mixed", "freight", "trip", "high_speed", "maglev", "coach", "wagon", "tender",
+                          "town_bus", "coach_road", "lorry", "mail", "passenger", "freight_water", "airliner"})
+        if (s == d) return true;
+    return false;
+}
+
 bool role_from(std::string_view s, VehicleRole& out) {
     if (s == "loco") out = VehicleRole::Loco;
     else if (s == "tender") out = VehicleRole::Tender;
@@ -237,6 +245,15 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
             open = false;
         } else if (k == "name") {
             v.name = std::string(ln[1]);
+        } else if (k == "duty") {
+            if (!content_impl::duty_ok(ln[1])) return text_error(err, ln.line_no, "unknown duty");
+            v.duty = std::string(ln[1]);
+        } else if (k == "maker") {
+            v.maker = std::string(ln[1]);
+        } else if (k == "successor") {
+            v.successor = std::string(ln[1]);
+        } else if (k == "tender") {
+            v.tender = std::string(ln[1]);
         } else if (k == "asset") {
             v.asset = std::string(ln[1]);
         } else if (k == "role") {
@@ -356,6 +373,16 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
         }
     }
     if (open) return text_error(err, sc.line_no(), "vehicle block not closed with 'end'");
+    // A successor or a tender must be a vehicle of the roster (a tender one that stays with its engine).
+    for (const VehicleType& vt : content.vehicles) {
+        if (!vt.successor.empty() && (content.find_vehicle(vt.successor) < 0 || vt.successor == vt.id))
+            return text_error(err, sc.line_no(), "vehicle " + vt.id + ": successor " + vt.successor + " is not another vehicle of the roster");
+        if (!vt.tender.empty()) {
+            const int t = content.find_vehicle(vt.tender);
+            if (t < 0 || content.vehicles[static_cast<std::size_t>(t)].role != VehicleRole::Tender)
+                return text_error(err, sc.line_no(), "vehicle " + vt.id + ": tender " + vt.tender + " is not a tender of the roster");
+        }
+    }
     return true;
 }
 

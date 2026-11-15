@@ -53,11 +53,11 @@ namespace
 	const FLinearColor ColKeep(0.85f, 0.90f, 1.0f, 0.16f);
 	const FLinearColor ColRemove(1.0f, 0.55f, 0.15f, 0.95f);
 	const FLinearColor ColBad(1.0f, 0.12f, 0.08f, 0.95f);
-	const FLinearColor ColFill(0.86f, 0.70f, 0.40f, 0.26f);   // Engine A: calmer (the banks' slabs shouted over the line)
+	const FLinearColor ColFill(0.46f, 0.34f, 0.19f, 0.30f);   // Engine A: earth, like the cut (a cream fill glowed as a pale slab at a drag's start)
 	const FLinearColor ColCut(0.42f, 0.27f, 0.13f, 0.50f);
 	const FLinearColor ColBridge(0.78f, 0.82f, 0.90f, 0.55f);
 	const FLinearColor ColTunnel(0.72f, 0.56f, 1.0f, 0.90f);
-	const FLinearColor ColPlatform(0.93f, 0.91f, 0.84f, 0.36f);
+	const FLinearColor ColPlatform(0.30f, 0.26f, 0.21f, 0.36f);   // Engine A: what rises while it is built (platforms, sheds, stops, quays, lock walls): fresh stone and timber, dark like the ballast (pale glowed as a white block)
 	const FLinearColor ColMarker(1.0f, 1.0f, 1.0f, 0.85f);
 	// Engine A: the construction animation (ballast and rails going down behind a warm laying front) and a snapped node.
 	// (the ghost's material is unlit: these are the colours as seen, so darker than the real stone and steel)
@@ -959,6 +959,12 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			for (const wb::Command& Try : Removals) { if (Sim->Plan(Try).ok()) { Data->Command = Try; break; } }
 			Data->bRemove = true;
 			bHave = true;
+			// A removal by id (a depot, a shipyard, a lock, a stop) plans no tiles: what goes is shown by its area, and the
+			// plan counts as buildable by it. A rectangle's is the drag's.
+			{
+				const FIntPoint From = State.bDragging ? StartTile : Tile;
+				Data->Area = FIntRect(FMath::Min(From.X, Tile.X), FMath::Min(From.Y, Tile.Y), FMath::Max(From.X, Tile.X), FMath::Max(From.Y, Tile.Y));
+			}
 			if (Data->Command.type == wb::CmdType::RemoveAirport)
 			{
 				// Its plan lists no tiles: the footprint is the station's tiles round the pointer (a runway is at most 284 long).
@@ -1231,8 +1237,18 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	case EWbBuildTool::Upgrade: State.Hint = State.bDragging ? (State.bOk ? (State.UpgradeKind == wb::kRailPlain ? TEXT("Release to take the track back to plain") : TEXT("Release to convert the track")) : TEXT("Cannot be converted like this"))
 		: State.UpgradeKind == wb::kRailElectric ? TEXT("Press on the track and drag along it to wire it") : State.UpgradeKind == wb::kRailHighSpeed ? TEXT("Press on the track and drag along it to relay it for high speed") : TEXT("Press on the track and drag along it to take it back to plain"); break;
 	case EWbBuildTool::Land: State.Hint = !State.bOk ? TEXT("The land cannot be moved here") : State.LandDelta > 0 ? TEXT("Click to raise the land, or draw over it") : TEXT("Click to lower the land, or draw over it"); break;
-	case EWbBuildTool::Signal: State.Hint = !State.bHasPlan ? TEXT("Point at track: a signal stands at the nearer end of the piece")
-		: !State.bOk ? TEXT("No signal can stand here") : (Plan.IsValid() && Plan->bRemove) ? TEXT("Click to take the signal away") : State.bDragging && Key.X >= 1000000 ? TEXT("Release to set the signals") : TEXT("Click to set the signal, or drag along the track for a row"); break;
+	case EWbBuildTool::Signal:
+		if (!State.bHasPlan) { State.Hint = TEXT("Point at track: a signal stands at the nearer end of the piece"); }
+		else if (!State.bOk && State.bDragging && Key.X >= 1000000 && Plan.IsValid() && Plan->Plan.ok() && Plan->Plan.items.empty())
+		{
+			// Engine A (night 3): a row shorter than its spacing places nothing: say so, not "no signal can stand here".
+			State.Hint = FString::Printf(TEXT("Drag further: a signal every %d tiles"), FMath::Max(State.SignalSpacing, 1));
+		}
+		else if (!State.bOk) { State.Hint = TEXT("No signal can stand here"); }
+		else if (Plan.IsValid() && Plan->bRemove) { State.Hint = TEXT("Click to take the signal away"); }
+		else if (State.bDragging && Key.X >= 1000000) { State.Hint = TEXT("Release to set the signals"); }
+		else { State.Hint = TEXT("Click to set the signal, or drag along the track for a row"); }
+		break;
 	// Engine A (night 3)
 	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : TEXT("The road cannot be built like this")) : TEXT("Drag to where the road should go"))
 		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;
@@ -1399,9 +1415,10 @@ bool AWbBuild::SupportsTool(const FString& Id) const
 	// (each needs its core's commands on main first).
 	static const TCHAR* Known[] = { TEXT("track"), TEXT("station"), TEXT("depot"), TEXT("signals"), TEXT("upgrade"), TEXT("guideway"), TEXT("land"), TEXT("remove"),
 		TEXT("road"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot") };
-	// Water's tools are in (Canal, Lock, Quay, Shipyard) and say yes here once they are seen working in game.
-	if (FWbTune::Get().F(TEXT("build.water_tools"), 0.0f) > 0.5f && Id.StartsWith(TEXT("water."))) { return true; }
-	if (FWbTune::Get().F(TEXT("build.air_tools"), 0.0f) > 0.5f && Id == TEXT("air.airport")) { return true; }
+	// Water's tools (canal, lock, quay, shipyard) and the airport: seen working in game on 15 November (the showcase take,
+	// Marlvale 1965). Tune build.water_tools / build.air_tools 0 turn them off again.
+	if (FWbTune::Get().F(TEXT("build.water_tools"), 1.0f) > 0.5f && Id.StartsWith(TEXT("water."))) { return true; }
+	if (FWbTune::Get().F(TEXT("build.air_tools"), 1.0f) > 0.5f && Id == TEXT("air.airport")) { return true; }
 	for (const TCHAR* K : Known) { if (Id == K) { return true; } }
 	return false;
 }
@@ -1991,12 +2008,20 @@ void AWbBuild::BuildGhost()
 				// The road runs north-south or east-west through it; a place at each kerb.
 				const uint8 Ed = Map.has_tile(Item.x, Item.y) ? wb::road_edges(Map.tile(Item.x, Item.y).road) : 0;
 				const bool bNS = (Ed & 5) != 0;
+				// Each place outlined where a vehicle stands (a filled slab read as an editor's block), and the stop's post
+				// with its sign at the kerb beside it.
 				for (int32 S2 = -1; S2 <= 1; S2 += 2)
 				{
-					const double Off = 2.0 * S2;
-					const FVector A2 = bNS ? FVector(X0 + 4.0 + Off, Y0 + 1.2, Z + 0.05) : FVector(X0 + 1.2, Y0 + 4.0 + Off, Z + 0.05);
-					const FVector B2 = bNS ? FVector(X0 + 4.0 + Off, Y0 + 6.8, Z + 0.05) : FVector(X0 + 6.8, Y0 + 4.0 + Off, Z + 0.05);
-					Box(A2, B2, 2.2, 0.04, Faded(Col, 0.18f));
+					const double In = 2.0 * S2 - 1.1, Outer = 2.0 * S2 + 1.1;
+					const FVector2D Place[4] = {
+						bNS ? FVector2D(X0 + 4.0 + In, Y0 + 1.2) : FVector2D(X0 + 1.2, Y0 + 4.0 + In),
+						bNS ? FVector2D(X0 + 4.0 + In, Y0 + 6.8) : FVector2D(X0 + 6.8, Y0 + 4.0 + In),
+						bNS ? FVector2D(X0 + 4.0 + Outer, Y0 + 6.8) : FVector2D(X0 + 6.8, Y0 + 4.0 + Outer),
+						bNS ? FVector2D(X0 + 4.0 + Outer, Y0 + 1.2) : FVector2D(X0 + 1.2, Y0 + 4.0 + Outer) };
+					for (int32 i = 0; i < 4; ++i) { Box(FVector(Place[i].X, Place[i].Y, Z + 0.05), FVector(Place[(i + 1) & 3].X, Place[(i + 1) & 3].Y, Z + 0.05), EW * 0.8, 0.04, Faded(Col, 0.55f)); }
+					const FVector2D Post = bNS ? FVector2D(X0 + 4.0 + 3.6 * S2, Y0 + 1.6) : FVector2D(X0 + 1.6, Y0 + 4.0 + 3.6 * S2);
+					Box(FVector(Post.X, Post.Y, Z), FVector(Post.X, Post.Y, Z + 2.6), EW * 1.2, EW * 1.2, Faded(Col, 0.8f));
+					Box(FVector(Post.X, Post.Y, Z + 2.3), FVector(Post.X, Post.Y, Z + 2.9), 0.6, 0.6, Faded(Col, 0.8f));
 				}
 			}
 			else

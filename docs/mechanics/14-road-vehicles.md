@@ -460,3 +460,186 @@ clear boats by more than a metre), the council's permission for town roads, road
 stops holding up ambient traffic, rows of stop tiles used furthest-first (each tile is its own
 place), undo of a removed stop, and the "Why?" sentences of 4.10 beyond waiting, crossing, no route
 and breakdowns.
+
+## 8. The quality pass: roads in eight directions, motorways, vehicles that drive (decided 2026-11-15)
+
+This section replaces 4.1, 4.2 and 7.1's geometry, 7.3's movement and question 3 of section 6 ("no
+diagonals"). What it does not mention stays as in section 7.
+
+### 8.1 The model: the road is drawn and driven like track
+
+The tile keeps what it had (`Tile::road`: the arms S, E, N, W, the class, the surface). Towns, the
+generator, saves, stops, bays, depots and level crossings keep working on it. What changes is
+what the arms **mean**:
+
+- A road runs between **nodes**, the midpoints of tile edges, exactly as track does
+  (`tool::Node`, half tiles). Every pair of arms of a tile is a **piece** between their two nodes:
+  two opposite arms a straight (8 m), two adjacent arms a **chord** (5.657 m, at 45 degrees). This
+  is the track's six pieces.
+- So a road runs in **eight headings**. A run of alternating chords (S-E, W-N, S-E, ...) is a
+  straight diagonal road. It is not a staircase, because nothing is drawn or driven through the
+  tile centres.
+- A tile with **three or four arms** is a **junction**. All of its pairs are pieces, so every
+  movement through it exists. A crossroads has six pieces, a T three. A diagonal meeting a straight
+  is a junction over the one or two tiles where they touch. A Y (two roads parting at 45 degrees)
+  is the same thing.
+- A tile with **one arm** is a **dead end**: the road ends at the tile centre in a turning head.
+- **Kinks.** Where two pieces meet at a node at 45 or 90 degrees, the road is an arc tangent to
+  both. The fillet's tangent is half the plain run on the shorter side, at most the class's cap
+  (lane 8 m, street 12.4 m, main road 16 m, arterial 20 m). The radius is the tangent divided by
+  tan(22.5) for 45 degrees, or by tan(45) for 90.
+  - A run ends at a kink, a junction tile or a dead end.
+  - A town grid's corner (straight, chord, straight) is one 90-degree arc of 6.8 m radius.
+  - Its inner lane has a 5.3 m radius and its outer lane 8.3 m.
+- **Big curves** (`RoadCurve`: the track's `TrackCurve` record on the road): a 45-degree turn of
+  any radius, from the class's least (lane and street 30 m, main road 60 m, arterial 120 m,
+  motorway 400 m) up to 2 km.
+  - The tiles hold the staircase of pieces closest to the arc, chosen by the track's own walk.
+  - Vehicles and the screen follow the arc itself.
+  - A curve applies only while all of its staircase is road. Until then the kinks are used, so a
+    town opening a planned curved street tile by tile looks right at every step.
+- **Lanes.** Keep left. A lane's centre is the road's centre line offset to the left by the lane
+  offset (`present::road_lane_offset_m`; the simulation measures lengths at 1.5 m, and a motorway
+  lane by its own offset). Through an arc the lane is the concentric arc, so a left turn is tighter
+  and shorter than a right turn.
+- **Roads wider than the tile.** A diagonal road of 6 m overlaps its staircase tiles' neighbours
+  by 0.2 m at their corners. A corner's inner kerb touches the corner of the block. Both are within
+  what the screen hides with a pavement.
+
+Old saves and maps need no conversion: their straights and junctions are what they were. Their
+L-shaped bends become 90-degree arcs, and their staircases become diagonals or wiggles. The
+generator now lays diagonals and curves on purpose (`world`, through 8.2's polyline tool).
+
+### 8.2 Building roads
+
+- **The drag** is the track drag's grammar: from node to node, a run in one of the eight headings,
+  at most one 45-degree bend, then a run in the neighbouring heading (the player's dogleg). A big
+  curve fits the bend (the widest that fits, or a radius asked for).
+  - The routed drag (`route`) finds the cheapest way in eight headings with curves.
+  - It prefers roads already there, goes round what it cannot cross, and bridges water.
+- **An end that cannot be built on** (a house, a station, water) is not refused. The road ends at
+  the nearest node short of it, or joins the street the house stands on, and the plan says which.
+- **Level crossings** stay square: a straight road over one straight track piece at right angles.
+  A diagonal drag that meets a straight railway jogs square for the crossing tile (a short S
+  through the crossing, as real country roads do). Diagonal railways are crossed by a bridge.
+- **Bridges** may run in any of the eight headings, over water, roads and railways (8.4).
+- **Prices** as 7.1 per arm laid. A chord counts as one arm per end, like a straight. Curves cost
+  nothing extra: their staircase is the road.
+- **Polylines** for the generator: `tool::road_polyline` takes any polyline in millimetres. It
+  snaps it to eight-heading legs joined by curves and returns one command.
+
+### 8.3 Vehicles that drive
+
+- **Path.** A vehicle's path is a chain of pieces (and a turn round, a bay, a depot door). Each
+  step knows its length along its own lane: the straight parts, plus the lane's share of the
+  fillets or the big curve at its ends. Every length is integer millimetres, from the same rule
+  for every vehicle. **The engine draws exactly the line the simulation measures**
+  (`present::road_lane_at`).
+- **Corners at a believable speed for the size.** The cap on an arc of lane radius R is
+  v = sqrt(a x R): a car or van 2.5 m/s^2, a bus or rigid lorry 1.8, an articulated lorry 1.3.
+  - A town corner's inner lane gives a car 13 km/h and an articulated lorry 9.
+  - A 60 m main-road curve gives a car 44 km/h; a 400 m motorway curve 114 km/h.
+  - A vehicle brakes for the arc ahead with its own braking.
+  - On screen a long vehicle swings out before a tight turn and its trailer cuts in (the pose).
+- **Following without jitter.** The gap rule of 4.3, but measured along the lanes themselves.
+  Each vehicle's speed is limited by the stopping distance to the tail ahead at the previous
+  tick's positions, with a smooth approach instead of a hard stop: it never moves into the
+  1.5 m gap and never snaps. A vehicle that has stopped pulls away only when the gap has grown
+  to 3 m (no creep and stop).
+- **Junctions (the box).** The rule of 4.4, built properly this time:
+  - **Clear to leave:** the lane beyond has room for the whole vehicle and the gap.
+  - **No conflict:** the lane paths of two movements in the box cross, or end in one lane.
+    This is computed from the geometry once per tile shape.
+  - **First come:** among waiting vehicles, the one waiting longest goes (ties: lower id).
+    A vehicle on the straight through a T is not held for the side road.
+  - The jam breaker that drove through other vehicles is gone. A vehicle held 30 s plans again
+    with the held movement costing more.
+  - A vehicle may pass the stop line only when it can also stop before the next box (no
+    blocking of the junction).
+- **Turning round.** At a dead end, a vehicle does a three-point turn in the turning head:
+  forward across, reverse, forward out. Short vans and cars make a U-loop when the turning head is
+  a paved square. In a bay it turns in the yard. In the street it never turns, as 7.3 says.
+- **Stops and bays.** At a drive-through stop the vehicle pulls to the kerb (its lane widened to
+  the kerb over 12 m) and pulls out again. A bay's places are reached on an S-curve from the lane
+  and left by turning in the yard.
+- **What the screen gets** (`present::RoadVehiclePose`): position and heading of the body (and a
+  trailer), the front wheels' steering angle and the curvature the vehicle is on, whether it is
+  reversing, the lane offset it is at (pulling to a kerb, changing lanes on a motorway), and
+  which arc it is on (`road_lane_at`: piece, curve, kink fillet, radius).
+
+### 8.4 Bridges and flyovers
+
+A road bridge is a straight run of deck tiles in any of the eight headings: over water as before,
+and over roads, railways and motorways (a flyover).
+- The deck stands on its banks or on ramps. A ramp climbs at most 1 m per tile on an embankment
+  (build-core's earthworks, `Plan::parts`).
+- Under a deck there must be 6 m over a road or a railway and 1 m over water.
+- Decks are records (`RoadBridge`), not a tile flag, so a tile can hold a road on the ground and
+  another on a deck. The old `kTileRoadDeck` tiles load as records.
+
+### 8.5 Motorways
+
+From **1960** a fifth class, the **motorway**: two carriageways with a central reserve, no level
+junctions, faster and with more lanes.
+
+- **On the map** it is one road path: its tiles hold its centre line (the middle of the central
+  reserve), straights and chords only (no junction tiles). Its bends are big curves of at least
+  400 m (no kinks). It takes a **corridor**: the tiles whose centres lie within 16 m of the
+  centre line hold nothing but the motorway, its verges and banks, and bridges over it.
+- **Generations** (the surface bits), each with its year, cross-section and speed:
+
+  | Gen | From | Lanes each way | Reserve | Shoulder | Speed |
+  |---|---|---|---|---|---|
+  | 0 | 1960 | 2 | 4 m grass and a steel barrier | 3.3 m | 110 km/h |
+  | 1 | 1985 | 3 | 3 m concrete barrier | 3.3 m | 120 km/h |
+  | 2 | 2015 | 3 + a shoulder used at peak, gantries | 3 m | 3.3 m | 130 km/h (variable) |
+  | 3 | 2040 | 4, guided platoons | 3 m | 3.3 m | 160 km/h |
+
+- **Lanes and overtaking.** On a motorway each carriageway has its lanes. A vehicle keeps to the
+  left lane and changes to the next lane out when it is held below 85 % of its speed and the
+  target lane is clear by its length plus 2 gaps behind and ahead. The change takes 3 s on screen.
+  It changes back when clear. This is the only overtaking.
+- **Interchanges** are the only way on and off. Each one is a prefab record, with its slip roads,
+  their lane paths and their heights in its geometry:
+  - **Diamond:** an ordinary road crosses over the motorway on a bridge. Four one-way slip roads
+    leave and join the motorway's outer lane on long tapers and meet the crossing road at grade
+    beyond the bridge, at two T junctions (the box rule).
+  - **End:** a motorway that ends tapers into an arterial or a main road on its line, carriageways
+    merging over 200 m.
+  - Motorway-to-motorway junctions come later.
+- **Crossing it.** Roads and railways cross a motorway only on a bridge over its corridor (or it
+  over them). The generator and the motorway tool place those bridges themselves.
+- **Building and upgrading** (`build-lead` owns the feel): the motorway tool lays a path with
+  curves and its corridor. An existing main road or arterial along its line is upgraded in place
+  where its shape allows. Upgrading a generation is priced per tile. Before 1960 the class is
+  refused (`NotOnSale`, n1 1960).
+- **In a running game**, from 1960, the trunk roads between the biggest towns are upgraded in
+  stages: arterials between towns of 20,000 from the 1950s, and a motorway between the largest
+  pairs from the 1960s, generation by generation later. That is spec 08's town growth with a road
+  authority behind it, deterministic from the seed. `world` places them directly in maps that start
+  late.
+- **Prices** (Medium): motorway ¤600 per tile of centre line and generation (the corridor
+  included), an interchange ¤12,000, a bridge as track's deck by length. Upkeep ¤20 a tile a year.
+
+### 8.6 Road upgrade in place
+
+A drag over existing road changes its class: lane to street, street to main road, main road to
+arterial, and on to motorway where the shape allows. It is priced per tile as the difference, and
+a fifth comes back on taking it back. Town roads may be upgraded (not downgraded) by any company.
+The town keeps ownership.
+
+### 8.7 Tests (added to section 5)
+
+17. **No zigzag.** A lorry from a works to a station along a diagonal road and round a big curve:
+    its heading changes smoothly (no step over 2 degrees between ticks), and its lane path never
+    leaves the road's centre line by more than the lane offset plus 0.1 m.
+18. **Corner speeds.** At a town corner a car is slower than on the straight, and an articulated
+    lorry is slower than a car.
+19. **No jitter.** In an hour of a busy grid, no vehicle's speed changes sign, no vehicle moves
+    backwards except in a three-point turn, and a stopped vehicle never starts and stops again
+    within 1 s.
+20. **The box.** As tests 5 to 8, now with the geometric conflict table and the clear-to-leave rule.
+21. **Motorway.** A 1990 game's motorway between two cities carries company lorries. They overtake
+    slower ones and are faster door to door than on the old road.
+22. **Old saves.** Every save and map in `core/tests/data` loads, and its vehicles still reach
+    their stops.

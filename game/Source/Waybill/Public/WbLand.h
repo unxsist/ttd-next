@@ -28,7 +28,7 @@ public:
 	 * round it: 1536 m for Hollowbrook, 3072 m for a county of 256 tiles (Build sets the size).
 	 */
 	static constexpr double DetailMin = -512.0;
-	static constexpr double DetailCell = 2.0;
+	static inline double DetailCell = 2.0;   // big maps and memory: 4 m past 8 km, 8 m past 16 km (Build)
 	static inline double DetailSize = 1536.0;
 	static inline int32 DetailN = 768;
 	/**

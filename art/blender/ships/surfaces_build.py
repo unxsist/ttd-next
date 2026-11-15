@@ -24,14 +24,14 @@ import asset_textures as at  # noqa: E402
 SRC = "art/2d/night3/ships/{}/albedo.png"
 # name: (metres one tile covers, normal strength, (roughness base, change with brightness, fine noise), rotate 90, use)
 SPECS = {
-    "hull_steel_painted": (2.0, 0.30, (0.42, 0.10, 0.05), True, "painted steel hull plating: m_hull_*, as a gain on the livery"),
-    "hull_steel_rusty": (2.0, 0.40, (0.55, 0.10, 0.06), True, "neglected hull plating (old working boats)"),
-    "hull_steel_red": (2.0, 0.30, (0.55, 0.08, 0.05), True, "red-oxide antifouling and boot-topping: nosnow_hull_under"),
+    "hull_steel_painted": (2.0, 0.30, (0.42, 0.10, 0.05), False, "painted steel hull plating: m_hull_*, as a gain on the livery"),
+    "hull_steel_rusty": (2.0, 0.40, (0.55, 0.10, 0.06), False, "neglected hull plating (old working boats)"),
+    "hull_steel_red": (2.0, 0.30, (0.55, 0.08, 0.05), False, "red-oxide antifouling and boot-topping: nosnow_hull_under"),
     "paint_white_superstructure": (2.0, 0.22, (0.40, 0.08, 0.05), False, "painted steel superstructure: m_ship_*"),
-    "timber_tarred": (1.5, 0.9, (0.55, 0.12, 0.06), True, "tarred hull planking: m_timber_tar"),
+    "timber_tarred": (1.5, 0.9, (0.55, 0.12, 0.06), False, "tarred hull planking: m_timber_tar"),
     "deck_planks": (2.0, 0.8, (0.78, 0.10, 0.06), False, "scrubbed pine deck: m_timber_deck (planks run along V = along the ship)"),
     "lock_gate_timber": (2.0, 0.9, (0.70, 0.10, 0.06), False, "lock gates and oak timber: m_timber_oak"),
-    "container_side": (2.0, 0.6, (0.55, 0.08, 0.05), True, "corrugated container steel: m_box_*"),
+    "container_side": (2.0, 0.6, (0.55, 0.08, 0.05), False, "corrugated container steel: m_box_*"),
     "stone_wet_algae": (2.0, 0.9, (0.55, 0.20, 0.06), False, "lock and quay masonry at the water line: m_ashlar_wet"),
     "canal_stone_waterline": (2.0, 0.9, (0.60, 0.18, 0.06), False, "canal wall sandstone with its waterline band"),
     "brick_engineering_blue": (1.0, 0.9, (0.62, 0.10, 0.06), False, "canal and lock blue brick: m_brick_blue"),

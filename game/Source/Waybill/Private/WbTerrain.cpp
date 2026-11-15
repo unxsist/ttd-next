@@ -207,7 +207,7 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 			Live.Add(Job->Key, Job->Chunk);
 			++Built;
 		}
-		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f)));
+		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f))) * (Missing.Num() > 48 ? 2 : 1);
 		for (const TPair<double, uint64>& M : Missing)
 		{
 			if (Jobs.Num() >= MaxJobs) { break; }
@@ -1173,7 +1173,11 @@ void AWbTerrain::Tick(float DeltaTime)
 		}
 		FirstViewClock += DeltaTime;
 		const FWbTune& T = FWbTune::Get();
-		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+		// After a cut (a shot list, a jump on the minimap) much of the view is coarse at once: spend more of the frame then,
+		// so the land is whole within a few frames rather than refining for seconds on screen.
+		const int32 Behind = NumMissingChunks();
+		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
+			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 12.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
 		const double S0 = FPlatformTime::Seconds();
 		const int32 Built = StreamChunks(Budget, 1);
 		if (Built > 0) { StreamBuilt += Built; StreamMs += (FPlatformTime::Seconds() - S0) * 1000.0; }

@@ -610,7 +610,7 @@ void FWbUi::DrawDemand()
 		Cursor = EWbCursor::Hand;
 		if (!DemandCard.IsSet() || DemandCard->Key != Fl.From + TEXT(">") + Fl.To)
 		{
-			const FString Head = Fl.FromName + TEXT("  →  ") + Fl.ToName;
+			const FString Head = Fl.FromName + TEXT(" to ") + Fl.ToName;
 			const FString Fig = Fl.CarriedLast > 0 ? FString::Printf(TEXT("%s a month · %s carried"), *WbFmt::Int(Fl.Potential), *WbFmt::Int(Fl.CarriedLast)) : FString::Printf(TEXT("%s a month"), *WbFmt::Int(Fl.Potential));
 			const FWbFont F6 = FWbFont::W(600, 12.0f);
 			const float Wd = FMath::CeilToFloat(D.TextW(Head, F6) + 14.0f + D.TextW(Fig, F4) + 20.0f);
@@ -645,7 +645,7 @@ void FWbUi::DrawDemand()
 			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 8.0f);
 			D.Stroke(R, Fl->State == 2 ? Stuck : Fl->CarriedLast > 0 ? Warm : P->LineStrong, 8.0f, 1.0f, false);
 			float Y = R.Y + 10.0f;
-			D.TextBox(R.X + 12.0f, Y, 20.0f, Fl->FromName + TEXT("  →  ") + Fl->ToName, F6, P->Text);
+			D.TextBox(R.X + 12.0f, Y, 20.0f, Fl->FromName + TEXT(" to ") + Fl->ToName, F6, P->Text);
 			const FWbRect Close(R.R() - 26.0f, R.Y + 8.0f, 18.0f, 18.0f);
 			bool bCloseHover = false;
 			if (Click(MakeId(TEXT("demand.card.close")), Close, &bCloseHover)) { DemandCard.Reset(); }

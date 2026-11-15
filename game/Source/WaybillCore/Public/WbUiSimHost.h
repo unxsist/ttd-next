@@ -20,6 +20,7 @@
 
 #include "wb/api.h"
 #include "wb/demand.h"
+#include "wb/present/farfield.h"
 #include "wb/tool.h"
 
 #if !defined(WAYBILLCORE_API)
@@ -62,6 +63,8 @@ public:
 	static std::string WhyFlow(const wb::Snapshot& S, const wb::FlowView& F);
 	static std::string WhyWaiting(const wb::Snapshot& S, wb::u32 StationId, wb::u8 Cargo, const wb::WaitingGroup& G);
 	static bool PlaceCentre(const wb::Snapshot& S, wb::PlaceRef P, double& OutX, double& OutY);
+	/** Night 3 (big maps): the map's objects by tile chunk, brought up to date with a newer map (only changed chunks are read). */
+	static void UpdateObjectChunks(wb::present::ObjectChunks& Chunks, const wb::Map& Map);
 	/** The news line of a first arrival (event FirstArrival, 81). */
 	static std::string NewsFirstArrival(const wb::Snapshot& S, const wb::Event& E);
 	/**

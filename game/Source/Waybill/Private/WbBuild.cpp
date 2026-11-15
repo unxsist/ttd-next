@@ -892,7 +892,7 @@ namespace
 			{
 				TSharedPtr<AWbBuild::FPlanData> Alt = PlanTrack(Sim, Snap, Try.Key, false);
 				if (!Alt->Plan.ok() || Alt->Plan.items.empty()) { continue; }
-				D->Fixes.Add({ Found == 0 ? TEXT("F") : TEXT(""), FString::Printf(TEXT("%s builds it · %s"), *Try.Value, *Money(Alt->Plan.cost)), Alt->Plan.cost });
+				D->Fixes.Add({ Found == 0 ? TEXT("Enter") : TEXT(""), FString::Printf(TEXT("%s builds it · %s"), *Try.Value, *Money(Alt->Plan.cost)), Alt->Plan.cost });
 				D->FixAsks.Add(Try.Key);
 				if (++Found >= 2) { break; }
 			}
@@ -913,7 +913,7 @@ namespace
 				TSharedPtr<AWbBuild::FPlanData> Alt = PlanTrack(Sim, Snap, A, false);
 				if (Alt->Plan.ok() && !Alt->Plan.items.empty())
 				{
-					D->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("Stop before it · %s · %s"), *Metres(Alt->LengthM), *Money(Alt->Plan.cost)), Alt->Plan.cost });
+					D->Fixes.Add({ TEXT("Enter"), FString::Printf(TEXT("Stop before it · %s · %s"), *Metres(Alt->LengthM), *Money(Alt->Plan.cost)), Alt->Plan.cost });
 					D->FixAsks.Add(A);
 				}
 			}
@@ -2037,7 +2037,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 					{
 						FWbTrackAsk A = Data->Ask;
 						A.bBendLate = !A.bBendLate;
-						Data->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("%s builds it · %s"), A.bBendLate ? TEXT("Slant first") : TEXT("Straight first"), *Money(Other.cost)), Other.cost });
+						Data->Fixes.Add({ TEXT("Enter"), FString::Printf(TEXT("%s builds it · %s"), A.bBendLate ? TEXT("Slant first") : TEXT("Straight first"), *Money(Other.cost)), Other.cost });
 						Data->FixAsks.Add(A);
 					}
 					int32 FirstBad = INDEX_NONE;
@@ -2055,7 +2055,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 							{
 								FWbTrackAsk A = Data->Ask;
 								A.To = FIntPoint(To.hx, To.hy);
-								Data->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("Stop before it · %s"), *Money(Short.cost)), Short.cost });
+								Data->Fixes.Add({ TEXT("Enter"), FString::Printf(TEXT("Stop before it · %s"), *Money(Short.cost)), Short.cost });
 								Data->FixAsks.Add(A);
 							}
 						}

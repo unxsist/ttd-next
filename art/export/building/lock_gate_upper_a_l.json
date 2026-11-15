@@ -1,0 +1,62 @@
+{
+ "id": "lock_gate_upper_a_l",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.4,
+   -0.5,
+   -1.43
+  ],
+  "max": [
+   3.0544,
+   0.22,
+   1.9217
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 796,
+ "materials": [
+  "m_timber_gate",
+  "m_iron_paint",
+  "m_paint_beam_white"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 100928,
+ "problems": [],
+ "notes": "lock gate leaf: origin on the heel post's axis (the hinge); swings about Z. Rotation 0 is square across the lock; see the head's sidecar for closed_deg and open_deg.",
+ "part_kind": "gate",
+ "wmask": {
+  "file": "lock_gate_upper_a_l_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 47.6,
+  "coverage": 0.49,
+  "area_m2": 56.64,
+  "borrowed_faces": 0,
+  "seconds": 9.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.486,
+   0.079,
+   0.248,
+   0.356
+  ]
+ },
+ "part_of": "lock_head_*",
+ "age": 0.7
+}

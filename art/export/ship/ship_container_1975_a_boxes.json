@@ -43,7 +43,7 @@
   "coverage": 0.642,
   "area_m2": 15423.13,
   "borrowed_faces": 7184,
-  "seconds": 11.8,
+  "seconds": 9.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -72,9 +72,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_brown": {
@@ -84,9 +84,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_orange": {
@@ -96,9 +96,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_red": {
@@ -108,9 +108,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_iron": {
@@ -132,9 +132,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_grey": {
@@ -144,9 +144,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_white": {
@@ -156,9 +156,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   }
  }

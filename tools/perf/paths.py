@@ -14,6 +14,7 @@ Every path starts with a 3 s settle shot (named settle_*) that the reports leave
 the run's whole-run numbers, as a player's jump would be.
 Each measured shot is named <path>_<n>; the reports group by the part before the first underscore.
 
+--stills: no settle shots (the director's shots mode settles each still itself).
 --ab variants.txt: an A/B run in one load. Each line "name: cvar=value cvar=value ..." is a variant; the first line is the
 base and must name every cvar the others change. Each variant sets its cvars (console commands at its first settle shot)
 and flies the paths (default close,default,out at --seconds, default 12); its shots are named <variant>-<path>_<n>.
@@ -27,6 +28,8 @@ SECONDS = 20.0
 def main():
     args = sys.argv[1:]
     ab, seconds = None, None
+    stills = '--stills' in args
+    if stills: args.remove('--stills')
     if '--ab' in args:
         i = args.index('--ab'); ab = args[i + 1]; del args[i:i + 2]
     if '--seconds' in args:
@@ -48,9 +51,17 @@ def main():
                      f'bearing={bearing[0]:.1f}>{bearing[1]:.1f} pitch={pitch[0]:.1f}>{pitch[1]:.1f} fov=15 {extra}'.rstrip())
 
     def settle(name, look, dist, bearing, pitch, extra='', cmds=()):
-        shot(f'settle_{name}', 3.0, (look, look), (dist, dist), (bearing, bearing), (pitch, pitch), extra)
-        for c in cmds:
-            lines.append(f'at 0.05 cmd {c}')
+        # stills (--stills): no settle shot; the commands go before the path's first shot, at its start
+        if not stills:
+            shot(f'settle_{name}', 3.0, (look, look), (dist, dist), (bearing, bearing), (pitch, pitch), extra)
+        pending.extend(cmds)
+
+    pending = []
+    _shot = shot
+    def shot(*a, **k):
+        _shot(*a, **k)
+        while pending:
+            lines.append(f'at 0.0 cmd {pending.pop(0)}')
 
     def path(p, pre='', S=SECONDS, cmds=()):
         n = lambda k: f'{pre}{p}_{k}'

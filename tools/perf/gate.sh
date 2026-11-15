@@ -62,12 +62,12 @@ for row in "${rows[@]}"; do
   scp -q "$here/session.ps1" "$root/tools/mem/mem_watch.ps1" "buildpc:$rf/"
   case "$kind" in
     paths)
-      python3 "$here/paths.py" "$here/$targets" "$tmp/$name.shots.txt" "$paths" ${ab:+--ab "$ab"} ${secs_each:+--seconds "$secs_each"} | sed 's/^/  /'
+      python3 "$here/paths.py" "$here/$targets" "$tmp/$name.shots.txt" "$paths" ${ab:+--ab "$ab"} ${secs_each:+--seconds "$secs_each"} $([[ $mode == shots ]] && echo --stills) | sed 's/^/  /'
       secs=$(python3 -c "import sys; print(int(round(sum(float(l.split('dur=')[1].split()[0]) for l in open(sys.argv[1]) if l.startswith('shot ')))))" "$tmp/$name.shots.txt")
       scp -q "$tmp/$name.shots.txt" "buildpc:$rf/shots.txt"
       # the whole run must fit the 15-minute hold: quiet wait (3 min at most), load (about 2), the paths, the exit
       if (( secs > 540 )); then echo "$name: $secs s of paths does not fit a 15-minute hold (540 s at most); fewer paths or --seconds"; continue; fi
-      args="$args -Mode $mode -Shots '$r\\shots.txt' -Seconds $secs -TimeoutSec $((secs + 210 + ${#mode} * 60 - 240))" ;;   # shots: 60 s more than perf
+      args="$args -Mode $mode -Shots '$r\\shots.txt' -Seconds $secs -TimeoutSec $(( mode == shots ? 240 + 15 * $(grep -c '^shot ' "$tmp/$name.shots.txt") : secs + 210 ))" ;;
     plane)
       printf '%s\n' "# perf gate: the camera follows the first aircraft" "capture off" "mode real" "waitfor ingame" "wait 600" "perf plane_1 30" "quit" > "$tmp/$name.script.txt"
       scp -q "$tmp/$name.script.txt" "buildpc:$rf/script.txt"
@@ -77,7 +77,10 @@ for row in "${rows[@]}"; do
   [[ $csv == 1 ]] && args="$args -Csv"
   ex="$extra"
   [[ $trace == 1 ]] && ex="$ex -trace=cpu,frame,bookmark -statnamedevents -tracefile=$r\\trace.utrace"
-  if [[ -n "$tune" ]]; then scp -q "$tune" "buildpc:$rf/tune.txt"; ex="$ex -tune=$r\\tune.txt"; fi
+  # one tune overlay (the game reads one -tune=): the --tune file, plus a shorter settle for stills
+  : > "$tmp/$name.tune.txt"; [[ -n "$tune" ]] && cat "$tune" >> "$tmp/$name.tune.txt"
+  [[ $mode == shots ]] && printf '\ncapture.still_settle_frames = 60\n' >> "$tmp/$name.tune.txt"
+  if [[ -s "$tmp/$name.tune.txt" ]]; then scp -q "$tmp/$name.tune.txt" "buildpc:$rf/tune.txt"; ex="$ex -tune=$r\\tune.txt"; fi
   [[ -n "$ex" ]] && args="$args -Extra '$ex'"
   if [[ -n "$settings" ]]; then scp -q "$settings" "buildpc:$rf/settings.json"; args="$args -Settings '$r\\settings.json'"; fi
   printf '& %s\\session.ps1 %s\r\n' "$r" "$args" > "$tmp/$name.run.ps1"; scp -q "$tmp/$name.run.ps1" "buildpc:$rf/run.ps1"

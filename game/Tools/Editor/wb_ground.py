@@ -589,7 +589,7 @@ for (int L = 0; L < 4; L++)
             // big maps and memory: from about where the woods' trees stop being drawn (AWbWoods, past Tune6.w metres a pixel)
             // the floor is seen as the canopy over it: dark, mottled crowns, their shade in the hollows between them.
             float canopyF = saturate((px - Tune6.w) / max(Tune6.w * 0.8, 0.01));
-            float3 canopy = float3(0.050, 0.068, 0.028) * (0.72 + 0.56 * n17) * lerp(1.10, 0.80, smoothstep(0.35, 0.75, n5));          // the crowns' sunlit green, not their shade
+            float3 canopy = float3(0.046, 0.074, 0.026) * (0.72 + 0.56 * n17) * lerp(1.10, 0.80, smoothstep(0.35, 0.75, n5));          // the crowns' sunlit green, not their shade
             lc = lerp(lc, canopy, canopyF);
             ln *= 1.0 - canopyF * 0.6;
         }

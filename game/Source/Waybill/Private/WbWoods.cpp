@@ -225,7 +225,7 @@ void AWbWoods::Tick(float DeltaTime)
 		// The outer quarter of the range thins out (a share of the trees), so the wood fades into the canopy the ground
 		// draws beyond it instead of stopping at a line; a chunk that comes nearer is grown again fuller.
 		const float Share = 1.0f - 0.85f * float(FMath::SmoothStep(Range * 0.7, Range * 1.05, D));
-		if (C.bGrown && (D > Range * 1.3 || Share > C.Share + 0.2f)) { Release(C); }
+		if (C.bGrown && (D > Range * 1.3 || FMath::Abs(Share - C.Share) > 0.25f)) { Release(C); }   // fuller as it nears, thinner as it goes
 		if (!C.bGrown && D < Range * 1.05) { C.Share = Share; Want.Emplace(D, I); }
 	}
 	int32 Planted = 0;

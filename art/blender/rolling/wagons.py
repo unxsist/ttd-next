@@ -186,6 +186,8 @@ OWNERS = {
     "wagon_coal_a_v2": ("m_paint_po_black", "po_pellow", (("red", "m_paint_po_shade_red"), ("white", "m_paint_po_letter")), (0.16, 0.16, 0.08, 0.06), (0.08, 0.04)),
     "wagon_coal_a_v3": ("m_paint_po_ochre", "po_brennock", (("red", "m_paint_po_shade_red"), ("white", "m_paint_po_letter_dark")), (0.16, 0.16, 0.10, 0.07), (0.10, 0.05)),
     "wagon_coal_a_v4": ("m_paint_goods_grey", "hmr_initials", (("red", "m_paint_po_shade_black"), ("white", "m_paint_po_letter")), (0.40, 0.40, 0.20, 0.14), (0.14, 0.06)),
+    "wagon_coal_a_v5": ("m_paint_po_green", "po_hollowbrook_coop", (("red", "m_paint_po_shade_black"), ("white", "m_paint_po_letter")), (0.16, 0.16, 0.08, 0.06), (0.08, 0.04)),
+    "wagon_coal_a_v6": ("m_paint_goods_grey", "po_kemble", (("red", "m_paint_po_shade_red"), ("white", "m_paint_po_letter_dark")), (0.16, 0.16, 0.10, 0.07), (0.10, 0.05)),
 }
 
 
@@ -445,11 +447,11 @@ def body_brake(seed=6):
     return o, {"chimney_a": (xs, ys, zr + 0.47), "light_rear_left": (-(X_BODY + 0.085), YB - 0.05, Z0 + 1.40), "light_rear_right": (X_BODY + 0.085, YB - 0.05, Z0 + 1.40), "verandah": (0, yv + 0.7, S.FLOOR_Z)}
 
 
-BODIES = {"wagon_coal_a": body_coal, "wagon_coal_a_v2": body_coal, "wagon_coal_a_v3": body_coal, "wagon_coal_a_v4": body_coal, "wagon_van_a": body_van, "wagon_brake_a": body_brake,
+BODIES = {"wagon_coal_a": body_coal, "wagon_coal_a_v2": body_coal, "wagon_coal_a_v3": body_coal, "wagon_coal_a_v4": body_coal, "wagon_coal_a_v5": body_coal, "wagon_coal_a_v6": body_coal, "wagon_van_a": body_van, "wagon_brake_a": body_brake,
           "wagon_mineral_1930_a": body_mineral}
-COAL_VARIANTS = ["wagon_coal_a", "wagon_coal_a_v2", "wagon_coal_a_v3", "wagon_coal_a_v4"]
+COAL_VARIANTS = ["wagon_coal_a", "wagon_coal_a_v2", "wagon_coal_a_v3", "wagon_coal_a_v4", "wagon_coal_a_v5", "wagon_coal_a_v6"]
 for _v in COAL_VARIANTS[1:]:
-    AGE[_v] = AGE["wagon_coal_a"] + {"wagon_coal_a_v2": -0.1, "wagon_coal_a_v3": 0.05, "wagon_coal_a_v4": -0.05}[_v]
+    AGE[_v] = AGE["wagon_coal_a"] + {"wagon_coal_a_v2": -0.1, "wagon_coal_a_v3": 0.05, "wagon_coal_a_v4": -0.05, "wagon_coal_a_v5": -0.15, "wagon_coal_a_v6": 0.08}[_v]
 NOTES = {
     "wagon_coal_a": ("Five-plank open wagon, a private owner's (Ashcombe Colliery, red oxide, white letters shaded black). Its coal is the cargo "
                      "part wagon_coal_a_load (origin at the floor, shown when loaded). Body variants: wagon_coal_a_v2 (T. Pellow & Sons, black), "
@@ -457,6 +459,8 @@ NOTES = {
     "wagon_coal_a_v2": "Body variant of wagon_coal_a (T. Pellow & Sons, coal and coke merchants: black, white letters shaded red). ",
     "wagon_coal_a_v3": "Body variant of wagon_coal_a (Brennock Lime & Stone: ochre, black letters shaded red). ",
     "wagon_coal_a_v4": "Body variant of wagon_coal_a (the railway's own: lead grey, H & M R in white shaded black). ",
+    "wagon_coal_a_v5": "Body variant of wagon_coal_a (Hollowbrook Co-operative Society, coal department: dark green, white letters). ",
+    "wagon_coal_a_v6": "Body variant of wagon_coal_a (R. Kemble, coal, coke, bricks, lime: grey, black letters shaded red). ",
     "wagon_mineral_1930_a": ("Steel mineral wagon, 1925-1985: grey steel body, side and end doors. Its coal is the cargo part wagon_mineral_1930_a_load (origin at the floor, "
                              "shown when loaded). "),
     "wagon_van_a": "Covered van; the sliding doors are modelled closed and do not move. ",

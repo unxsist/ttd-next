@@ -1356,3 +1356,20 @@ def wheelhouse(x0, x1, y0, y1, z0, wall=1.0, glass=0.95, wall_slot="m_ship_white
         o.append(box(xc - 0.07, xc + 0.07, yc - 0.07, yc + 0.07, zh, zh + 0.7, frame, 0.005, name + "_radar_post", name, grid=0))
         o.append(box(xc - 0.8, xc + 0.8, yc - 0.06, yc + 0.06, zh + 0.7, zh + 0.82, "m_ship_dark", 0.01, name + "_radar", name, grid=0))
     return o
+
+
+def flat_mark(job, crop, x_face, y_mid, z_mid, w, h, slot="m_hull_paint2", off=0.008, cols=260, layer="white", sides=(1, -1), name="mark"):
+    """A traced mark on the flat side faces x = +-x_face (a coaming, a casing, a wall), centred at (y_mid, z_mid), reading
+    left to right from each side."""
+    L = mark_layers(job, crop, cols=cols, layers=(layer,))
+    if layer not in L:
+        return []
+    out = []
+    for side in sides:
+        def where(s, t, side=side):
+            yy = (y_mid - w / 2 + s) if side > 0 else (y_mid + w / 2 - s)
+            return (side * (x_face + off), yy, z_mid - h / 2 + t)
+        ob = traced(L[layer], where, w, h, slot, name=name, step=0.5)
+        if ob is not None:
+            out.append(ob)
+    return out

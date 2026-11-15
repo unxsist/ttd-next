@@ -532,6 +532,9 @@ def main():
     parts = collect_parts(sidecars)
     # a figure's lower levels of detail are files of their own (<id>_lod1.glb) but parts of its mesh, never assets
     lod_files = {l.get("mesh", "")[:-4] for side in sidecars.values() for l in ((side.get("vat") or {}).get("lods") or [])}
+    # and a figure's one-file LOD set (<id>_lodset.glb, art-people's 15 November test): Interchange keeps its three meshes
+    # apart, so it is never an asset either
+    lod_files |= {t[1] for t in todo if t[1].endswith("_lodset")} | {a for a in manifest if a.endswith("_lodset")}
     todo = [t for t in todo if t[1] not in lod_files]
     for lod_id in sorted(lod_files & set(manifest)):      # imported as assets of their own before 15 November
         cat = manifest[lod_id].get("category", "life")

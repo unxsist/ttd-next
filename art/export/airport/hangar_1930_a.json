@@ -37,16 +37,17 @@
   "m_brick_red",
   "glass_window",
   "m_paint_steel",
-  "m_iron_corrugated",
-  "m_paint_steel_light",
+  "m_paint_steel_oxide",
+  "m_paint_steel_green",
   "nosnow_door_dark",
+  "m_paint_steel_light",
   "emit_lamp",
   "m_paint_red",
   "m_paint_cream"
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 896640,
+ "bytes": 897872,
  "problems": [],
  "notes": "Barrel-vault hangar of the 1930s: a corrugated steel vault on brick side walls with buttresses and steel windows, a glazed fanlight over steel sliding doors, the middle bay open. Airside (apron) at -Y.",
  "wmask": {
@@ -58,7 +59,7 @@
   "coverage": 0.622,
   "area_m2": 4982.53,
   "borrowed_faces": 296,
-  "seconds": 5.4,
+  "seconds": 8.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -115,15 +116,27 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_iron_corrugated": {
-   "texture": "corrugated_steel_weathered",
-   "library": "aircraft",
+  "m_paint_steel_oxide": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
    "covers_m": [
-    2.0,
-    2.0
+    1.0,
+    1.0
    ],
-   "albedo_gain": 0.95,
-   "normal_strength": 0.9,
+   "albedo_gain": 0.6,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_green": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.2,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -203,23 +216,23 @@
    "roughness": 0.55,
    "metallic": 0.2
   },
-  "m_iron_corrugated": {
+  "m_paint_steel_oxide": {
    "base_color_linear": [
-    0.305,
-    0.314,
-    0.305
+    0.2016,
+    0.0423,
+    0.0252
    ],
    "roughness": 0.55,
-   "metallic": 0.6
-  },
-  "m_paint_steel_light": {
-   "base_color_linear": [
-    0.4342,
-    0.4564,
-    0.4678
-   ],
-   "roughness": 0.5,
    "metallic": 0.2
+  },
+  "m_paint_steel_green": {
+   "base_color_linear": [
+    0.0273,
+    0.107,
+    0.0545
+   ],
+   "roughness": 0.45,
+   "metallic": 0.1
   },
   "nosnow_door_dark": {
    "base_color_linear": [
@@ -229,6 +242,15 @@
    ],
    "roughness": 0.9,
    "metallic": 0.0
+  },
+  "m_paint_steel_light": {
+   "base_color_linear": [
+    0.4342,
+    0.4564,
+    0.4678
+   ],
+   "roughness": 0.5,
+   "metallic": 0.2
   },
   "emit_lamp": {
    "base_color_linear": [

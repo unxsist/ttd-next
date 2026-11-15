@@ -256,6 +256,26 @@ def car(kind, rear=False):
     else:
         for yy in (-2.0, 2.0, 6.0):
             o.append(rs.revolve([(0, Z_CROWN - 0.03), (0.13, Z_CROWN - 0.03), (0.14, Z_CROWN + 0.04), (0.10, Z_CROWN + 0.07), (0, Z_CROWN + 0.075)], "Z", (0, yy, 0), 18, RG, "vent", "roof"))
+    # quality pass: the roof seen from above, welded seams and a row of shell vents each side (it read as one blank slab)
+    Rp = SEC.P[SEC.P[:, 1] >= Z_CANT - 1e-6]
+    Rp = Rp[np.argsort(Rp[:, 0])]
+
+    def zroof(xx):
+        return float(np.interp(abs(xx), Rp[:, 0], Rp[:, 1]))
+    y_lo = -HB + (2.6 if cab else 0.35)
+    for y in np.arange(y_lo, HB - 0.3, 1.05):
+        if not cab and WELL[0] - 0.1 < y < WELL[1] + 0.1:
+            continue
+        o.append(rs.tube([(xx, y, zroof(xx) + 0.001) for xx in np.linspace(-X_CANT + 0.04, X_CANT - 0.04, 25)], 0.007, RG, 6, name="roof_seam", part="roof"))
+    for y in np.arange(y_lo + 0.5, HB - 0.6, 2.1):
+        if not cab and WELL[0] - 0.4 < y < WELL[1] + 0.4:
+            continue
+        for sx in (-1, 1):
+            xv = sx * 0.60
+            zv = zroof(xv) - 0.035
+            v = rs.revolve([(0, -0.19), (0.05, -0.17), (0.09, -0.10), (0.11, 0.02), (0.10, 0.12), (0.06, 0.17), (0, 0.18)], "Y", (xv, y, zv), 14, RG, "shell_vent", "roof")
+            rs.rot(v, "Y", sx * 24.0, (xv, y, zv))
+            o.append(v)
     for k, yd in enumerate(sorted(DOORS)):
         anchors[f"door_l_{k + 1}"] = (-X_MAX, yd, Z_BOT)
         anchors[f"door_r_{k + 1}"] = (X_MAX, yd, Z_BOT)

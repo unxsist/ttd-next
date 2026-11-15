@@ -32,12 +32,12 @@ def args():
     return a
 
 
-def build(aid):
+def build(aid, nostory=False):
     import ac_build
     import ac_export
     B = T.TYPES[aid](aid)
     body, parts = ac_build.assemble(B)
-    ac_export.finish(B, body, parts, {"noexport": True, "ao": 16})
+    ac_export.finish(B, body, parts, {"noexport": True, "ao": 16, "nostory": nostory})
     objs = [body] + [o for o, _, e in parts.values() if o and e["kind"] != "rotor_disc"]
     for o, _, e in parts.values():
         if "_review_copy" in e and e["kind"] != "rotor_disc":
@@ -123,7 +123,7 @@ def main():
         _bake.vertex_ao = _no_ao
     built = {}
     for aid in ids:
-        B, objs, gear = build(aid)
+        B, objs, gear = build(aid, bool(a.get("nostory")))
         for o in objs:
             o.hide_render = True
         built[aid] = (B, objs, gear)

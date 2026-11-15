@@ -37,7 +37,10 @@
   "m_iron_corrugated",
   "m_paint_steel",
   "glass_window",
+  "m_paint_steel_red",
+  "m_paint_steel_oxide",
   "m_paint_steel_light",
+  "m_paint_steel_blue",
   "nosnow_door_dark",
   "emit_lamp",
   "m_paint_red",
@@ -45,7 +48,7 @@
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 1019936,
+ "bytes": 1023592,
  "problems": [],
  "notes": "Steel jet hangar of the 1960s: corrugated cladding on a steel frame with clerestory glazing, a lattice girder over a 30 m door of six leaves (the middle two open), a concrete workshop wing. Airside (apron) at -Y.",
  "wmask": {
@@ -57,7 +60,7 @@
   "coverage": 0.701,
   "area_m2": 10810.06,
   "borrowed_faces": 4938,
-  "seconds": 5.1,
+  "seconds": 7.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -114,6 +117,30 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
+  "m_paint_steel_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_oxide": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
   "m_paint_steel_light": {
    "texture": "film_aged",
    "library": "rolling",
@@ -123,6 +150,18 @@
    ],
    "albedo_gain": 0.75,
    "normal_strength": 0.15,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_blue": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.2,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -190,6 +229,24 @@
    "roughness": 0.06,
    "metallic": 0.0
   },
+  "m_paint_steel_red": {
+   "base_color_linear": [
+    0.4342,
+    0.0194,
+    0.013
+   ],
+   "roughness": 0.45,
+   "metallic": 0.1
+  },
+  "m_paint_steel_oxide": {
+   "base_color_linear": [
+    0.2016,
+    0.0423,
+    0.0252
+   ],
+   "roughness": 0.55,
+   "metallic": 0.2
+  },
   "m_paint_steel_light": {
    "base_color_linear": [
     0.4342,
@@ -198,6 +255,15 @@
    ],
    "roughness": 0.5,
    "metallic": 0.2
+  },
+  "m_paint_steel_blue": {
+   "base_color_linear": [
+    0.0212,
+    0.107,
+    0.2542
+   ],
+   "roughness": 0.45,
+   "metallic": 0.1
   },
   "nosnow_door_dark": {
    "base_color_linear": [

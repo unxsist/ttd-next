@@ -63,5 +63,31 @@ for) / **not yet**.
 | Linnet, Avocet, Peregrine, Tern | **good** from far | Colour and marks; surfaces plain close up |
 | Starling, Grebe, Sanderling, Dipper, Harrier, Moorhen, Jackdaw, Buzzard | to judge in the game | New today |
 
-Not done today: rebuilding the box locomotives' bodies and cab fronts, the 1970 coach's body, Wagtail, modern wagons
-(2005 on), a Kestrel-level cab interior in the steam kit.
+## Evening round, exported for the second build
+
+Structure: the Raven with noses, the Heron with a raked front, the Curlew's upright face, windows set back into every
+modern body; the 1970 coach's roof dipping into rounded ends with welded seams, shell vents and filler hatches (the most
+seen roof in the game was one blank slab), the same roof life on the Kittiwake. Signatures: the operator's slash behind
+the Shrike's and Curlew's cabs; the Rook in white with a broad teal band and a dark visor (The Quiet); the Buzzard in rail
+blue with yellow ends. The three big engines told apart: Bittern brass and copper, lined; Redstart in the Union's lined
+dark green; Fieldfare plain black with smoke deflectors and a high-sided tender. Brass numberplates and painted numbers on
+the steam kit's engines. Breadth: two more coal-wagon owners (Hollowbrook Co-op, Kemble) and the early tank wagon in three
+liveries (Petrolea, Gas Light tar, Vale Dairies milk), all as body variants.
+
+## Not good enough yet (for the overnight run)
+
+Worst first. Nothing here was judged in the game yet; the evening exports were shipped without review renders.
+
+1. **Shrike, Curlew, Rook**: still boxes with marks. Cab side windows are flat black; the bogies under the skirts read as an
+   empty dark gap; the Rook's shape is a refrigerator however it is painted. Needs real cab-end sculpting (a nose, a visor,
+   a chin), visible bogie frames, roof equipment that reads from above.
+2. **Raven, Heron**: the new noses and raked front are unreviewed; check from the game camera before anything else.
+3. **1970 coach and Kittiwake**: the new roof is unreviewed. Sides still a plain tube between the window band and skirt
+   (no door droplights, no bodyside handles that read).
+4. **Steam wheels** read pale grey-green or silver at the game camera on the Dotterel and Plover (brake-dust weathering
+   too strong for black or green wheels?); for `colour` to check against the recipe.
+5. **Steam kit engines** are plainer than the Kestrel along the boiler and in the cab (no cab interior, fewer pipes).
+6. **Buzzard**: flat cab ends, square windows without gaskets; the bonnet top is one plain slab.
+7. **Mail van**: one plain red box; needs the van doors' hardware and roof vents.
+8. Not started: Wagtail, modern wagons (2005 on), a Kestrel-level cab in the steam kit.
+9. Modern roofs read near white from above: waiting for `colour`'s verdict.

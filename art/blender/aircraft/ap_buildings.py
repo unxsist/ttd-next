@@ -47,6 +47,8 @@ MATS = {
     "m_paint_steel_red": (srgb(176, 38, 30), 0.45, 0.1),        # obstruction red: tower crowns, hangar eaves
     "m_paint_steel_zinc": (srgb(150, 168, 178), 0.38, 0.3),     # blue-grey standing-seam roofs of the 1990s on
     "m_flag_cloth": (srgb(186, 40, 34), 0.8, 0.0),
+    "m_paint_steel_oxide": (srgb(124, 58, 44), 0.55, 0.2),      # red-oxide painted steel vaults and roofs (1930s, 1960s)
+    "m_roof_gravel": (srgb(150, 140, 122), 0.95, 0.0),          # 1960s flat roofs: pale gravel ballast
 }
 S.MATERIALS.update(MATS)
 SURFACES = {
@@ -64,6 +66,8 @@ SURFACES = {
     "m_paint_steel_orange": ("paint_enamel_worn", 0.5, 0.2, 1.0, False),
     "m_paint_steel_red": ("paint_enamel_worn", 0.5, 0.2, 1.0, False),
     "m_paint_steel_zinc": ("film_aged", 0.5, 0.15, 1.0, False),
+    "m_paint_steel_oxide": ("paint_enamel_worn", 0.6, 0.25, 1.0, False),
+    "m_roof_gravel": ("cinder_ash", 0.5, 0.4, 0.5, False),
     "m_windsock_orange": ("doped_fabric", 0.6, 0.2, 0.5, False),
     "m_windsock_white": ("doped_fabric", 0.6, 0.2, 0.5, False),
 }
@@ -450,7 +454,7 @@ def hangar_1930():
     arch = arch_profile(W + 0.6, He, Hc, n=20)
     outer = [(x, z + 0.08) for (x, z) in arch]
     inner = [(x * 0.985, z) for (x, z) in arch[::-1]]
-    out.append(prism(outer + inner, -D / 2 - 0.4, D / 2 + 0.4, "m_iron_corrugated", name="vault"))
+    out.append(prism(outer + inner, -D / 2 - 0.4, D / 2 + 0.4, "m_paint_steel_oxide", name="vault"))
     out.append(prism([(-W / 2, 0.0), (W / 2, 0.0)] + [(x, z) for (x, z) in arch_profile(W, He, Hc - 0.1, n=20)], D / 2 - 0.3, D / 2, "m_brick_red", name="back"))
     # front: the door head is a deep steel beam; above it the arch is glazed; doors are steel leaves on a track, one bay open
     out.append(blk(-W / 2, W / 2, -D / 2 - 0.1, -D / 2 + 0.4, He - 0.8, He, "m_paint_steel", name="door_beam"))
@@ -492,7 +496,7 @@ def terminal_1960():
         for x in np.arange(-W / 2 + 0.6, W / 2 - 0.5, 3.0):
             out.append(blk(x - 0.12, x + 0.12, y, y + f * 0.6, 3.9, H, "m_stone_concrete", name="fin"))
     out.append(blk(-W / 2 - 0.3, W / 2 + 0.3, -D / 2 - 0.3, D / 2 + 0.3, 7.2, H, "m_stone_concrete", name="fascia"))
-    out.append(blk(-W / 2 + 0.3, W / 2 - 0.3, -D / 2 + 0.3, D / 2 - 0.3, H, H + 0.05, "m_roof_felt", name="roof"))
+    out.append(blk(-W / 2 + 0.3, W / 2 - 0.3, -D / 2 + 0.3, D / 2 - 0.3, H, H + 0.05, "m_roof_gravel", name="roof"))
     # roof: plant room, spectators' deck railing on the airside half
     out.append(blk(-4.0, 4.0, 1.0, 5.0, H, H + 2.4, "m_stone_concrete", name="plant"))
     for x in (-2.5, 0.0, 2.5):
@@ -554,7 +558,7 @@ def hangar_1960():
     out.append(blk(-W / 2, W / 2, D / 2 - 0.05, D / 2, 0.0, H - 2.0, "m_iron_corrugated", name="back"))
     out.append(blk(-W / 2 - 0.5, W / 2 + 0.5, -D / 2 - 0.6, D / 2 + 0.5, H - 2.0, H - 1.6, "m_paint_steel_red", name="eaves"))
     out.append(prism([(-W / 2 - 0.5, H - 1.6), (W / 2 + 0.5, H - 1.6), (W / 2 + 0.5, H - 1.35), (0.0, H), (-W / 2 - 0.5, H - 1.35)], -D / 2 - 0.6, D / 2 + 0.5,
-                     "m_iron_corrugated", name="roof"))
+                     "m_paint_steel_oxide", name="roof"))
     # door: a deep lattice girder over the opening, six leaves, two pushed aside
     out.append(blk(-W / 2, W / 2, -D / 2 - 0.4, -D / 2 + 0.4, H - 4.6, H - 2.0, "m_paint_steel", name="girder_web"))
     for k in range(16):

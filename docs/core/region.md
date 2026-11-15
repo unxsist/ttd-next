@@ -93,13 +93,15 @@ water), in halves where the tool refuses a whole line, and a single leg it refus
 (round what is in the way) or not at all: never tile by tile, which left holes. **Motorways**: every link is planned for every start
 year with the year it opens (the nearest two cities in the 1960s, the rest of the cities' graph in the
 1970s-80s, each city to its biggest town 1995-2010), routed clear of the towns and their plans over 64 m
-cells with long legs. Links open by the start year are laid now as class 5, **whole or not at all**: the route
-(which pays for cells with river in them, so it crosses rivers rather than following them) is tried as one
-`road_polyline` at twenty simplifications (its own legs at four tolerances, then long runs in the eight
-headings at least 48 or 64 tiles apart, since a motorway bends only on 400 m curves and bridges stand on
-straights), each leg crossing water at most twice; where the tool still meets water along a river, the
-route's cell nearest it becomes a corner and the line is tried again. A link none of these fits is dropped
-(the log says why); the rest go to `roads-core`'s `plan_motorway` (api.md 24.6), whose yearly
+cells with long legs. The route is searched as a motorway's line from the start: over 128 m cells in states of
+(cell, heading, cells since the last bend), so it runs in the eight headings, bends only 45 degrees at a
+time with at least 384 m of straight between bends (a 400 m curve), never bends within two cells of water
+(bridges stand on straights), pays for every step whose centre line runs by water (so it crosses rivers
+square rather than following them: the corridor is three tiles wide), starts and ends on dry cells, keeps
+off the cells of the motorways routed before it (they meet only at interchanges), and is not built when it
+would wander (half as long again as the way). Links open by the start year are laid as class 5, **whole or
+not at all**, all of them before their arterials and junctions: the route's own corners as one
+`road_polyline`, else at other simplifications; a link nothing fits is dropped (the log says why). The rest go to `roads-core`'s `plan_motorway` (api.md 24.6), whose yearly
 step lays them in a running game.
 
 ## Farms and fields

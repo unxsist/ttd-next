@@ -51,6 +51,7 @@ LIVERY_MATERIALS = {
     "m_paint_mail_red":      (_s(168, 30, 30), 0.36, 0.0),        # the mail vans' letter-box red
     "m_paint_malachite":     (_s(36, 104, 68), 0.34, 0.0),        # the 1930s electric units' bright green
     "m_paint_teak":          (_s(132, 76, 38), 0.30, 0.0),        # varnished teak (the saloon car)
+    "m_paint_tank_white":    (_s(218, 214, 202), 0.36, 0.0),      # a dairy's milk tank: white enamel paint
 }
 S.MATERIALS.update(LIVERY_MATERIALS)
 try:
@@ -134,10 +135,11 @@ def fit_box(m, y0, y1, z0, z1, align="center", valign="center"):
 
 
 def side_decal(m, keys, x_face, y0, y1, z0, z1, slots, sides=(1, -1), off=0.0015, step=0.0015, name="lettering", part="lettering",
-               align="center", valign="center", grow=0.15, x_of=None):
+               align="center", valign="center", grow=0.15, x_of=None, max_h=None):
     """The mask's key layers as thin painted quads on a vehicle side facing +X (and -X), fitted into y0..y1 x z0..z1 and read
     the right way round from each side. Later keys lie further out (by `step`), so letters cover their own shading.
-    x_of(y, z) -> the face's x when the side is not flat (tumblehome); default the plane x = x_face."""
+    x_of(y, z) -> the face's x when the side is not flat (tumblehome); default the plane x = x_face.
+    max_h: on a curved side, cut every rectangle into strips no taller than this (metres) so it follows the curve."""
     sc, ya, za = fit_box(m, y0, y1, z0, z1, align, valign)
     rows, cols = m["ink"].shape
     objs = []
@@ -152,11 +154,14 @@ def side_decal(m, keys, x_face, y0, y1, z0, z1, slots, sides=(1, -1), off=0.0015
                 u0, u1 = c0 * sc, c1 * sc
                 a0, a1 = (ya + u0, ya + u1) if side > 0 else (ya + cols * sc - u1, ya + cols * sc - u0)
                 b0, b1 = za + (rows - r1) * sc, za + (rows - r0) * sc
-                n = len(V)
-                for (yy, zz) in ((a0, b0), (a1, b0), (a1, b1), (a0, b1)):
-                    xb = x_of(yy, zz) if x_of else x_face
-                    V.append((side * (xb + off + k * step), yy, zz))
-                F.append((n, n + 1, n + 2, n + 3) if side > 0 else (n + 3, n + 2, n + 1, n))
+                cuts = max(1, int(np.ceil((b1 - b0) / max_h))) if max_h else 1
+                for j in range(cuts):
+                    s0, s1 = b0 + (b1 - b0) * j / cuts, b0 + (b1 - b0) * (j + 1) / cuts
+                    n = len(V)
+                    for (yy, zz) in ((a0, s0), (a1, s0), (a1, s1), (a0, s1)):
+                        xb = x_of(yy, zz) if x_of else x_face
+                        V.append((side * (xb + off + k * step), yy, zz))
+                    F.append((n, n + 1, n + 2, n + 3) if side > 0 else (n + 3, n + 2, n + 1, n))
             ob = rs.mesh(f"{name}_{key}_{'r' if side > 0 else 'l'}", V, F, slots[key], part=part, smooth=False)
             objs.append(ob)
     return objs

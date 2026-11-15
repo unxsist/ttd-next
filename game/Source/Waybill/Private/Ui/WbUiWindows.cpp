@@ -790,7 +790,14 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				TArray<int32> NewDraft;
 				const FWbVmStock* NewEngine = Model.StockOf(V->ReplaceType);
 				NewDraft.Add(V->ReplaceType);
-				if (NewEngine && NewEngine->bNeedsTender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender && T.OnSale(Model.Clock.Year)) { NewDraft.Add(T.Type); break; } } }
+				if (NewEngine && NewEngine->bNeedsTender)
+				{
+					// fleet: the engine's own tender, else the first on sale
+					const FWbVmStock* Own = nullptr;
+					for (const FWbVmStock& T : Model.Stock) { if (T.bTender && !NewEngine->TenderId.IsEmpty() && T.Id == NewEngine->TenderId) { Own = &T; break; } }
+					if (!Own) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender && T.OnSale(Model.Clock.Year)) { Own = &T; break; } } }
+					if (Own) { NewDraft.Add(Own->Type); }
+				}
 				if (ItsLine)
 				{
 					for (int32 Type : ItsLine->Consist)

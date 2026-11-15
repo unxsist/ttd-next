@@ -139,15 +139,21 @@ class BusBody:
             ring.append(len(full))
             V += [(x, y, z) for (x, z) in full]
         m = ring[0]
-        F = []
+        nh = (m + 2) // 2                       # points of the half section (bottom centre .. roof centre)
+
+        def hrow(k):
+            return k if k < nh else m - k
+        F, FR = [], []
         for j in range(len(st) - 1):
             a, b = j * m, (j + 1) * m
             for k in range(m):
                 k1 = (k + 1) % m
                 F.append((a + k, a + k1, b + k1, b + k))
+                FR.append(min(hrow(k), hrow(k1)))          # the face's row: between half-section points row and row + 1
         F.append(tuple(range(m)))
         last = (len(st) - 1) * m
         F.append(tuple(last + k for k in reversed(range(m))))
+        FR += [-1, -1]                                     # the end caps
         P = np.asarray(V, np.float64)
         # the front's rake above the waist, fading out over rake_len
         s = self.s
@@ -155,8 +161,11 @@ class BusBody:
             t = np.clip(1 - (P[:, 1] - s["y0"]) / s.get("rake_len", 1.5), 0, 1)
             P[:, 1] += np.maximum(P[:, 2] - self.val("waist", s["y0"]), 0) * math.tan(math.radians(s["rake"])) * t
         ob = rs.mesh(name, [tuple(p) for p in P], F, B1, "body", True, [B1] * len(F))
+        ra = ob.data.attributes.new("row", "INT", "FACE")
+        ra.data.foreach_set("value", FR)
         bm = bmesh.new()
         bm.from_mesh(ob.data)
+        rl = bm.faces.layers.int.get("row")
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
         bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -169,10 +178,12 @@ class BusBody:
                     mats.append(rs.material(slot))
                 idx[slot] = [mm.name for mm in mats].index(slot)
             return idx[slot]
+        import inspect
+        n_args = len(inspect.signature(rule).parameters)
         glass = []
         for f in bm.faces:
             c = f.calc_center_median()
-            sl = rule(c, f.normal)
+            sl = rule(c, f.normal, f[rl]) if n_args >= 3 else rule(c, f.normal)
             f.material_index = mi(sl)
             if sl == GLC:
                 glass.append(f)
@@ -182,10 +193,20 @@ class BusBody:
                 f.material_index = mi(RUB)
         bm.to_mesh(ob.data)
         bm.free()
+        if "row" in ob.data.attributes:
+            ob.data.attributes.remove(ob.data.attributes["row"])
         ob.data.update()
         rs.sharp(ob, s.get("crease", 40.0))
         self.ob = ob
         return ob
+
+    def row_index(self, z):
+        """The half-section index of the side row at height z (rows are sorted; 4 points come before them)."""
+        return 4 + sorted(self.s["rows"]).index(z)
+
+    def top_index(self):
+        """The half-section index where the roof edge's arc starts (the A pillar's row is this one)."""
+        return 4 + len(self.s["rows"])
 
     def front_y(self, x, z):
         """y of the front face at (x, z) (raked above the waist)."""
@@ -398,6 +419,7 @@ def coach_1952(vid="coach_1952_a", era=1951):
                  "light_brake_r": (W / 2 - 0.25, y1 + 0.02, 0.85), "indicator_rl": (-(W / 2 - 0.25), y1 + 0.02, 1.05), "indicator_rr": (W / 2 - 0.25, y1 + 0.02, 1.05),
                  "door_front": (W / 2, (door[0] + door[1]) / 2, 0.36), "exhaust": (-0.8, y1 + 0.05, 0.30), "driver": (-0.62, y0 + 0.75, 2.05)}
     v.info = {"length": L, "width": None, "height": round(zt + 0.16, 3), "wheelbase": yra - yfa, "front_axle_y": yfa, "track": track, "era": era, "seats": 41, "max_speed_kmh": 80}
+    v.sign_specs = [{"jobs": ("coach_1952",), "x": W / 2 + 0.006, "y": -0.1, "z": 1.40, "w": 2.4, "h": 0.30}]     # the operator's script name over the flash
     v.age = 0.5
     return v
 
@@ -502,6 +524,7 @@ def coach_1988(vid="coach_1988_a", era=1986):
     v.info = {"length": L, "width": None, "height": round(zt + 0.48, 3), "wheelbase": (yr1 + yr2) / 2 - yfa, "front_axle_y": yfa, "track": track, "era": era, "seats": 49,
               "max_speed_kmh": 110}
     v.notes_extra = "Tri-axle coach: the tag axle (the last) has single wheels and does not steer here."
+    v.sign_specs = [{"jobs": ("coach_1988",), "x": W / 2 + 0.006, "y": -0.3, "z": 1.30, "w": 4.6, "h": 0.85}]       # the operator's express graphic
     v.age = 0.45
     return v
 

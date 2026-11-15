@@ -1,0 +1,24 @@
+# Quality pass: the interface's cost on perf-cpu's busy region (the log's "interface: per frame" lines every 10 s), run
+# with -load=C:\ttd\perf\saves\busy_1965.wbsave: calm, windows open, the demand map, the settings over it.
+#   tools/ui/ue_run.sh uicost2 tools/ui/ue_scripts/uicost2.txt --res 3440x1440 -load=C:\ttd\perf\saves\busy_1965.wbsave
+capture off
+mode real
+waitfor ingame
+wait 300
+jshot u00_busy_calm
+wait 660
+xkey L
+xkey B
+wait 30
+xkey V
+wait 660
+jshot u01_busy_windows
+closeall
+demand on
+xkey N
+wait 120
+jshot u02_busy_demand
+wait 600
+xkey N
+wait 60
+quit

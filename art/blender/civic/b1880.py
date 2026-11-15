@@ -1982,7 +1982,8 @@ def build_mansion_flats(seed=1899):
     floors = [0.0, 3.4, 6.5, 9.6, 12.7]
     ze = 15.6
     pitch = 45.0
-    sh = pt.Shell(x0, y0, x1, y1, -0.25, ze)
+    mp = rf.ridge_piece(x0, x1, y0, y1, ze, pitch, "x", (0.0, 0.0), oh=0.0, verge=(-0.1, -0.1), verge_kind=(None, None), sag=0.0, seed=seed)
+    sh = pt.Shell(x0, y0, x1, y1, -0.25, mp.z_ridge)
     L0 = x1 - x0
     bays = [5.0, 16.0, 27.0]
     mids = [10.5, 21.5]
@@ -1996,7 +1997,7 @@ def build_mansion_flats(seed=1899):
         for zf in floors:
             ops.append(("sash_b", sh.opening(2, s, 1.1, zf + 1.0, 1.8, reveal=0.24)))
     soot = cv.soot(z_top=ze + 4.0, top_dark=0.12)
-    sh.build(g, (brick, bt), uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0, zsplit=floors[1:])
+    sh.build(g, (brick, bt), clip=mp.wall_clip(), uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0, zsplit=floors[1:] + [ze])
     for zf in floors[1:]:
         pt.band(g, sh, zf - 0.35, 0.35, 0.06, "m_ashlar_trim", terra, walls=(0,))
     pt.band(g, sh, ze - 0.4, 0.4, 0.22, "m_ashlar_trim", terra, walls=(0, 2))

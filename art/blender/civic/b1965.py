@@ -452,3 +452,54 @@ def build_light_unit(seed=1971):
             g.box((x - 0.6, y - 0.5, 0.05 + j * 0.15), (x + 0.6, y + 0.5, 0.17 + j * 0.15), "m_timber_bare", jit(ik.TIMBER, rng, 0.06))
     g.anchor("forklift", (6.0, -8.0, 0.0))
     return {"main": g, "plants": P, "age": 0.55}
+
+
+def build_health_centre(seed=1972):
+    """health_1970_a, 2 x 2 tiles (16 x 16 m), on an estate (front -Y): a health centre of 1972. A single storey of
+    brown brick with a deep fascia of teal panels and the name in aluminium letters, a ribbon of windows, a flat roof
+    with a plant room and rooflights, an entrance under a cantilevered concrete canopy with a ramp and a handrail,
+    planters of shrubs, a car park with an ambulance bay. From above: a flat roof with a teal band, a canopy."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1965"
+    P = []
+    x0, x1, y0, y1, zh = -7.0, 7.0, -2.4, 6.8, 3.6
+    sh = pt.Shell(x0, y0, x1, y1, -0.25, zh)
+    rib = [sh.opening(0, s, 4.0, 0.9, 1.4, reveal=0.15) for s in (2.6, 11.4)] + [sh.opening(k, 4.6, 6.0, 0.9, 1.4, reveal=0.15) for k in (1, 3)]
+    door = sh.opening(0, 7.0, 2.4, 0.0, 2.4, reveal=0.2)
+    sh.build(g, ("m_brick_wirecut", (0.92, 0.86, 0.82)), uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=zh, top_dark=0.02), cell=2.0)
+    teal = srgb("#2F7F86")
+    _panel_band(g, (x0, y0), (x1, y0), zh - 0.9, zh + 0.5, rng, [teal], group="panel_a")
+    _panel_band(g, (x1, y0), (x1, y1), zh - 0.9, zh + 0.5, rng, [teal], group="panel_a")
+    _panel_band(g, (x0, y1), (x0, y0), zh - 0.9, zh + 0.5, rng, [teal], group="panel_a")
+    tk.flat_roof(g, x0, y0, x1, y1, zh, rng, parapet=0.5, wall=0.2, parapet_slot="m_brick_wirecut", parapet_col=(0.92, 0.86, 0.82), seed=seed + 1, surface="m_matte",
+                 col=(0.22, 0.22, 0.22))
+    tk.plant_room(g, -2.0, 2.6, 2.4, 5.4, zh, 1.8, rng, slot="m_brick_wirecut", col=(0.92, 0.86, 0.82))
+    try:
+        import civic_signs
+        civic_signs.board(g, "civic_1965", 4, 0.0, y0 - 0.08, zh - 0.75, 0.5, w=4.0)
+    except Exception:  # noqa: BLE001
+        pass
+    for f in rib:
+        g.push(f)
+        tk.ribbon(g, 4.0 if f is rib[0] or f is rib[1] else 6.0, 1.4, rng, bay=1.0, frame=ALU, slot="m_alu", depth=2.0, blinds=0.4)
+        g.pop()
+    g.push(door)
+    tk.ribbon(g, 2.4, 2.4, rng, bay=1.2, frame=ALU, slot="m_alu", depth=2.0, sill=False, blinds=0.0)
+    g.pop()
+    g.box((-2.6, y0 - 3.0, 2.7), (2.6, y0 + 0.02, 2.95), PC, (0.95, 0.95, 0.93), bevel=True)
+    g.box((-2.4, y0 - 4.8, 0.0), (2.4, y0 - 0.1, 0.25), PC, (0.88, 0.88, 0.86))
+    g.beam((-2.3, y0 - 4.8, 1.1), (-2.3, y0 - 0.2, 1.1), 0.04, 0.04, "m_zinc", (0.7, 0.7, 0.7), up=Z)
+    g.anchor("door", (0.0, y0 - 5.2, 0.0))
+    for x in (-5.4, 5.4):
+        g.box((x - 1.2, y0 - 2.0, 0.0), (x + 1.2, y0 - 0.6, 0.5), PC, (0.85, 0.85, 0.83), bevel=True)
+        for k in range(5):
+            g.box((x - 1.0 + k * 0.45, y0 - 1.8, 0.5), (x - 0.65 + k * 0.45, y0 - 0.8, 0.5 + rng.uniform(0.3, 0.7)), "m_planting", jit((0.4, 0.5, 0.3), rng, 0.1),
+                  skip=("z0",))
+    tk.lane(g, -7.45, -7.45, 7.45, y0 - 0.02, rng, slot="m_paving_gravel", col=(0.44, 0.44, 0.45), z=0.04, seed=seed + 2, puddles=1, water=(0.36, 0.36, 0.38))
+    yel = (1.4, 1.15, 0.35)
+    for x in (-6.8, -4.0):
+        g.box((x - 0.05, -7.3, 0.05), (x + 0.05, -5.0, 0.065), "m_matte", yel)
+    g.box((-6.8, -7.35, 0.05), (-4.0, -7.25, 0.065), "m_matte", yel)
+    tk.lane(g, -7.45, y1 + 0.02, 7.45, 7.45, rng, slot="m_paving_slab", col=(0.8, 0.8, 0.78), z=0.04, seed=seed + 3, puddles=0)
+    return {"main": g, "plants": P, "age": 0.45}

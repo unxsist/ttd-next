@@ -1964,45 +1964,55 @@ tables) is written in a tagged block at the end of the state stream (`'DEST'`), 
 rule is on or anything of it exists, so games on the anywhere rule keep their exact stream and
 hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascending tags.
 
-### 19.6 Balance under destinations (re-measured 2026-11-15, on main)
+### 19.6 Balance under destinations (final measurement 2026-11-15, main 5fee1e93)
 
-New county games use destinations (`tools/mapgen/county.cpp` and the three Marlvale maps say
-`rules destinations`). `wb_autopilot --destinations` / `--anywhere` force a rule; without either it
-plays the map's; `--demand` prints what the overlay and the windows would show at the end. The
-same games, both rules (the build PC, MSVC build, Cozy, main with every mode merged):
+New county and region games use destinations (`tools/mapgen/county.cpp`, `region.cpp` and every
+county map say `rules destinations`). `wb_autopilot --destinations` / `--anywhere` force a rule;
+without either it plays the map's; `--demand` prints what the overlay and the windows would show at
+the end (with each station's rating and losses); `--save <file>` keeps the end state. The same
+games, both rules (the build PC, MSVC build, Cozy):
 
 | Game | Anywhere | Destinations |
 |---|---|---|
 | Marlvale 256, 20 years: balance at the end | ¤1,822,024 | ¤1,805,030 (-0.9 %) |
 | First line pays back | 1 y 9 m | 1 y 10 m |
 | Passenger rating in year 20 | 49 % | 58 % (crowds give up after four patiences instead of growing old) |
-| Second train's rating, with / twin without | (as 16.1) | 63 % / 54 %; `--check` passes |
-| Decades game (4 km, 1905 to 2050): balance in 2050 | ¤1,994,774 | ¤1,912,856 (-4 %) |
-| Passengers a year in 2050 | 227,162 | 228,297 |
-| Maglev Madderbridge - Elmby pays back | 4 y 4 m (¤157,073 built) | 4 y 3 m (¤148,394 built) |
+| `--check` (payback, coal against passengers, money, a second train's rating) | passes | passes |
+| Decades game (4 km, 1905 to 2050, all modes): balance in 2050 | ¤1,618,634 | ¤1,645,537 (+1.7 %) |
+| Passengers a year in 2050 | 239,434 | 215,155 |
+| The maglev the autopilot builds in 2008 | Madderbridge - Long Lingholt: 268 pieces, ¤136,367; ¤60,351 a train-year; pays back in 3 y 5 m | Madderbridge - Elmby: 380 pieces, ¤186,499; ¤36,994 a train-year; **not paid back by 2050** |
 
-The passenger trains run full under either rule (117 to 119 a trip of 120 on Marlvale, 176 of the
-maglev's), so where people go changes little of the money. (Earlier measurements tonight showed
-the maglev paying back a year slower under destinations; that was the route finder laying a
-different guideway each time, and it now comes out the same either way.)
+**The maglev, plainly.** Per trip it earns the same under either rule (173 to 176 passengers a
+trip). What differs is which maglev the autopilot builds: it joins Madderbridge to the bigger of
+the next towns, and the two games have diverged by 2008 (the anywhere game put its 1930s airfield at
+Long Lingholt, which then grew to 14,200 by 2010; under destinations the airfield went to Wrenfield
+and Long Lingholt reached 10,700, so Elmby is bigger). The Elmby guideway is 40 % longer and dearer,
+makes fewer trips and pays for a shorter straight distance. Payback is counted in economy months, and
+on the Saga pace 2008 to 2050 is only 6.4 economy years: the Elmby maglev needs about 8.6. In the
+measurement (main before the region and the new chains' last merges) both games built the
+same pair and the maglev paid back in 4 y 3 m against 4 y 4 m. So destinations do not make the maglev
+worse; the autopilot's choice of pair is fragile. For core 3 (balance): pick the maglev pair by
+the line's expected return, not by town size alone.
 
-The decades game under destinations, Cozy (units a year by cargo; ratings):
+The decades game under destinations, Cozy (units a year by cargo; ship and air together):
 
-| Year | Balance | Passengers | Coal | Grain | Flour | Wood | Iron | Passenger rating | Freight rating |
-|---|---|---|---|---|---|---|---|---|---|
-| 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 0 | 0 | 79 % | 81 % |
-| 1930 | 310,155 | 111,523 | 19,656 | 20,952 | 23,406 | 14,280 | 26,418 | 71 % | 72 % |
-| 1950 | 599,350 | 142,670 | 21,840 | 25,608 | 27,072 | 15,708 | 30,192 | 65 % | 74 % |
-| 1970 | 804,411 | 132,052 | 24,024 | 24,444 | 27,072 | 18,564 | 33,966 | 61 % | 73 % |
-| 1990 | 1,212,354 | 161,415 | 18,928 | 16,214 | 17,670 | 14,980 | 28,360 | 61 % | 74 % |
-| 2010 | 1,127,678 | 160,871 | 29,848 | 26,532 | 22,560 | 14,980 | 38,286 | 60 % | 74 % |
-| 2030 | 1,609,406 | 243,546 | 28,392 | 28,278 | 27,072 | 14,980 | 42,540 | 56 % | 73 % |
-| 2050 | 1,912,856 | 228,297 | 18,928 | 17,688 | 24,356 | 16,050 | 28,360 | 57 % | 75 % |
+| Year | Balance | Passengers | Coal | Grain | Flour | Wood | Iron | Oil | Road | Ship and air | Passenger rating | Freight rating |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 0 | 0 | 0 | 0 | 0 | 79 % | 81 % |
+| 1930 | 236,633 | 111,523 | 19,656 | 20,952 | 23,406 | 16,560 | 33,054 | 17,206 | 1,586 | 0 | 70 % | 72 % |
+| 1950 | 432,751 | 146,330 | 21,840 | 25,608 | 27,072 | 18,216 | 37,776 | 22,080 | 9,038 | 5,547 | 65 % | 73 % |
+| 1970 | 597,157 | 136,196 | 24,024 | 24,444 | 27,072 | 21,528 | 42,498 | 24,840 | 24,871 | 5,879 | 62 % | 72 % |
+| 1990 | 1,023,830 | 171,071 | 18,928 | 16,214 | 17,670 | 17,388 | 35,400 | 24,620 | 22,328 | 6,184 | 60 % | 73 % |
+| 2010 | 896,367 | 161,362 | 29,848 | 26,532 | 22,560 | 17,388 | 47,790 | 39,392 | 26,813 | 6,108 | 61 % | 73 % |
+| 2030 | 1,364,393 | 227,539 | 28,392 | 28,743 | 27,072 | 17,388 | 53,100 | 40,623 | 25,263 | 4,839 | 57 % | 73 % |
+| 2050 | 1,645,537 | 215,155 | 18,928 | 17,688 | 24,249 | 18,630 | 35,400 | 28,313 | 26,469 | 5,703 | 56 % | 74 % |
 
-The autopilot builds only direct lines, so it never changes trains: transfers are measured by
-`core/tests/test_demand.cpp` (a two-line chain with changes at the middle station, each leg paid;
-a bus feeding a train: 362 changes in eight months, legs of ¤1,774 to the bus; a bus across one
-town; an overloaded express spilling onto the way through a change).
+The autopilot builds direct railway lines; its road company joins town buses to railway stations
+(the v0.4 smoke's `bus_feeds_train`: 24 people a month change at Madderbridge's station after three
+years). Transfers are measured by `core/tests/test_demand.cpp`: a two-line chain with changes at the
+middle station, each leg paid; a bus feeding a train (362 changes in eight months, legs of ¤1,774 to
+the bus); a lorry bringing coal to the train; a bus across one town; an express overloaded last
+month spilling onto the way through a change.
 
 **Cost** (measured on the small machine under load, a 1,024-tile world with 300 towns, 147 stations, 73
 lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations rule adds about

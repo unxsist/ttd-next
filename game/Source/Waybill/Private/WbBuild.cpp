@@ -3834,8 +3834,13 @@ void AWbBuild::DrawRoadBand(const FPlanData& D)
 {
 	// The road to be as the smooth band it will be: its tiles' middles in route order, rounded off (Chaikin, three times)
 	// so a gentle slant or a curve's staircase reads as one road, not tile jogs; asphalt, kerbs, a dashed middle.
-	TArray<FVector> Pts = D.RouteNodes;
-	if (Pts.Num() < 2) { return; }
+	// Through the middles of the edges between its tiles (where the road really runs: a 45 degree run's tile middles zigzag,
+	// its edge middles lie on one line), from the first tile's middle to the last's.
+	if (D.RouteNodes.Num() < 2) { return; }
+	TArray<FVector> Pts;
+	Pts.Add(D.RouteNodes[0]);
+	for (int32 i = 0; i + 1 < D.RouteNodes.Num(); ++i) { Pts.Add((D.RouteNodes[i] + D.RouteNodes[i + 1]) * 0.5); }
+	Pts.Add(D.RouteNodes.Last());
 	for (int32 Pass = 0; Pass < 3; ++Pass)
 	{
 		TArray<FVector> Next;

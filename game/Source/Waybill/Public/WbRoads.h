@@ -54,6 +54,12 @@ public:
 	 */
 	void Build(const wb::Map& Rails, const FWbMapData& Ground, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 	bool IsFromCore() const { return bFromCore; }
+	/**
+	 * roads-engine: only these tiles' roads changed (a town's new street): they are read again in place. A tile whose road
+	 * is gone stays in the list as a dead entry (no edges, class 0) so every index stays what it was. False when the net
+	 * is not the simulation's (then Build again).
+	 */
+	bool Patch(const wb::Map& Rails, const TSet<FIntPoint>& Changed, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 	/** Track was laid or lifted: which road tiles are level crossings now. */
 	void MarkCrossings(TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 

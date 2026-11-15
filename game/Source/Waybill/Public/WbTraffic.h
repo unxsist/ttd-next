@@ -42,6 +42,12 @@ public:
 	 * vehicles where they are; one on a road that is gone, or that no longer leads the way it was going, is taken off.
 	 */
 	void OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
+	/**
+	 * roads-engine: only these tiles' roads changed (the towns lay a street about once a second on the region): the net is
+	 * patched in place, and only the vehicles on those tiles are looked at. Costs the tiles, not the map. Falls back to
+	 * OnRoadsChanged when the net cannot be patched.
+	 */
+	void OnRoadsPatched(const wb::Map& Rails, const FWbMapData& Map, const TSet<FIntPoint>& Changed, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 	/** Track was laid or lifted: the crossings again, the vehicles where they are. */
 	void OnTrackChanged(TFunctionRef<bool(int32 X, int32 Y)> HasTrack) { Net.MarkCrossings(HasTrack); }
 	/** Every frame. GameSeconds is the game's clock; Bodies are the trains' vehicles (rail space, as FWbTrainRender's). */
@@ -173,6 +179,8 @@ private:
 	void BuildKinds();
 	/** roads-engine: every road tile to the nearest town within its reach (one pass); the rest to country squares (new towns appended). */
 	void AssignTownTiles(int32 RealTowns);
+	void AssignTile(int32 TileIndex);   // one new road tile to its town or country square
+	TMap<FIntPoint, int32> CountrySquares;
 	int32 RealTowns = 0;
 	TArray<FVector2D> TownCentres;            // every town's middle: a road tile is the nearest town's (within its reach)
 	// The core's busy-ness of every map tile (vehicles an hour both ways), the map and year it is for, and the motor share.
@@ -191,7 +199,9 @@ private:
 	}
 	void Populate(const wb::Snapshot& Snapshot);
 	// rail (the decades): cars parked nose-in on the towns' parking courts (the core's yards), apart from the street traffic.
-	void BuildCourts(const wb::Map& Map);
+	void BuildCourts(const wb::Map& Map, const wb::Map* Older = nullptr);   // roads-engine: Older given: only its changed chunks
+	std::shared_ptr<const wb::MapSnapshot> CourtsKeep;
+	int32 CourtsYearDone = 0;
 	TArray<FCar> CourtCars;
 	const void* CourtsSeen = nullptr;
 	int32 CourtsYear = 0, CourtsLogged = 0;

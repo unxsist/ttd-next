@@ -957,7 +957,9 @@ void AWbRailWorld::Tick(float DeltaTime)
 			if (bRoads)
 			{
 				const wb::Map& Rails = Snap->map->map;
-				Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
+				// roads-engine: a town's new street costs its own tiles (the net patched in place), a new map everything.
+				if (RoadsChanged.Num() > 0) { Traffic.OnRoadsPatched(Rails, Land->GetLand().GetMap(), RoadsChanged, [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }
+				else { Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }
 			}
 		}
 		if ((Band != RoadKitBand || bRoads) && Land)

@@ -78,6 +78,41 @@ void FWbRoadNet::Build(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef
 	}
 }
 
+bool FWbRoadNet::Patch(const wb::Map& Rails, const TSet<FIntPoint>& Changed, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
+{
+	if (!bFromCore) { return false; }
+	for (const FIntPoint& P : Changed)
+	{
+		if (!Rails.has_tile(P.X, P.Y)) { continue; }
+		const wb::u16 Road = Rails.tile(P.X, P.Y).road;
+		const int32* Have = Index.Find(P);
+		if (wb::road_class(Road) == wb::kRoadNone)
+		{
+			if (Have) { FWbRoadTile& Dead = Roads[*Have]; Dead.Edges = 0; Dead.Class = 0; Dead.bCrossing = false; Index.Remove(P); }
+			Decks.Remove(P);
+			continue;
+		}
+		FWbRoadTile T;
+		T.X = P.X;
+		T.Y = P.Y;
+		T.Edges = wb::road_edges(Road);
+		T.Class = wb::road_class(Road);
+		T.Surface = wb::road_surface(Road);
+		const bool bStraight = T.Edges == (1 | 4) || T.Edges == (2 | 8);
+		T.bCrossing = bStraight && HasTrack(P.X, P.Y);
+		Decks.Remove(P);
+		if ((Rails.tile(P.X, P.Y).flags & wb::kTileRoadDeck) != 0)
+		{
+			T.bDeck = true;
+			T.DeckZ = float(Rails.tile(P.X, P.Y).bridge_level);
+			T.bCrossing = false;
+			Decks.Add(P, T.DeckZ);
+		}
+		if (Have) { Roads[*Have] = T; } else { Index.Add(P, Roads.Add(T)); }
+	}
+	return true;
+}
+
 void FWbRoadNet::MarkCrossings(TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
 	for (FWbRoadTile& T : Roads)

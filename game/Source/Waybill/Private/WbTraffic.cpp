@@ -299,10 +299,12 @@ void FWbTraffic::AssignTownTiles(int32 NumReal)
 		Towns[T].Kerbs.Reset();
 		Cells.FindOrAdd(FIntPoint(FMath::FloorToInt32(Towns[T].Centre.X / 512.0), FMath::FloorToInt32(Towns[T].Centre.Y / 512.0))).Add(T);
 	}
-	TMap<FIntPoint, int32> Country;
+	TMap<FIntPoint, int32>& Country = CountrySquares;
+	Country.Reset();
 	for (int32 I = 0; I < Tiles.Num(); ++I)
 	{
 		const FWbRoadTile& R = Tiles[I];
+		if (R.Class == 0) { continue; }   // a dead entry (its road was taken up)
 		const FVector2D C = R.Centre();
 		const FIntPoint Cell(FMath::FloorToInt32(C.X / 512.0), FMath::FloorToInt32(C.Y / 512.0));
 		int32 Best = INDEX_NONE;
@@ -338,6 +340,90 @@ void FWbTraffic::AssignTownTiles(int32 NumReal)
 			Found = &Country.Add(Square, Towns.Add(MoveTemp(Made)));
 		}
 		Towns[*Found].Tiles.Add(I);
+	}
+}
+
+void FWbTraffic::AssignTile(int32 I)
+{
+	const FWbRoadTile& R = Net.Tiles()[I];
+	const FVector2D C = R.Centre();
+	int32 Best = INDEX_NONE;
+	double BestD = 0.0;
+	for (int32 T = 0; T < RealTowns && T < Towns.Num(); ++T)
+	{
+		const double D = FVector2D::DistSquared(C, Towns[T].Centre);
+		if (D <= FMath::Square(Towns[T].Radius) && (Best == INDEX_NONE || D < BestD)) { Best = T; BestD = D; }
+	}
+	const bool bStraight = R.Edges == (1 | 4) || R.Edges == (2 | 8);
+	if (Best != INDEX_NONE)
+	{
+		Towns[Best].Tiles.Add(I);
+		if (bStraight && R.Class >= 2 && !R.bCrossing && !R.bDeck) { Towns[Best].Kerbs.Add(I); }
+		return;
+	}
+	const FIntPoint Square(FMath::FloorToInt32(C.X / 1024.0), FMath::FloorToInt32(C.Y / 1024.0));
+	int32* Found = CountrySquares.Find(Square);
+	if (!Found)
+	{
+		FTown Made;
+		Made.bCountry = true;
+		Made.Centre = FVector2D((Square.X + 0.5) * 1024.0, (Square.Y + 0.5) * 1024.0);
+		Made.Radius = 1.0e7;
+		Found = &CountrySquares.Add(Square, Towns.Add(MoveTemp(Made)));
+	}
+	Towns[*Found].Tiles.Add(I);
+}
+
+void FWbTraffic::OnRoadsPatched(const wb::Map& Rails, const FWbMapData& Map, const TSet<FIntPoint>& Changed, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
+{
+	if (!bBuilt) { return; }
+	const double T0 = FPlatformTime::Seconds();
+	const int32 Before = Net.Tiles().Num();
+	TSet<int32> Known;
+	for (const FIntPoint& P : Changed) { const int32 I = Net.IndexAt(P.X, P.Y); if (I != INDEX_NONE) { Known.Add(I); } }
+	if (!Net.Patch(Rails, Changed, HasTrack)) { OnRoadsChanged(Rails, Map, HasTrack); return; }
+	const TArray<FWbRoadTile>& Tiles = Net.Tiles();
+	OnTile.SetNum(Tiles.Num());
+	// New tiles join their town (or a country square); tiles of the changed set that were already roads keep theirs.
+	for (int32 I = Before; I < Tiles.Num(); ++I) { if (Towns.Num() > 0) { AssignTile(I); } }
+	for (const FIntPoint& P : Changed) { const int32 I = Net.IndexAt(P.X, P.Y); if (I != INDEX_NONE) { Known.Add(I); } }
+	// Only the vehicles with a step on a changed tile: a step that no longer leads the way it did ends the plan there (it
+	// plans again); one standing on such a step leaves (its road was taken up under it).
+	const auto Valid = [&Tiles](const FStep& St) { if (!Tiles.IsValidIndex(St.Tile)) { return false; } const FWbRoadTile& T = Tiles[St.Tile]; return T.Class != 0 && (T.Edges & (1 << St.In)) != 0 && (St.Out == St.In || (T.Edges & (1 << St.Out)) != 0); };
+	int32 Dropped = 0, Replanned = 0;
+	for (int32 I = Cars.Num() - 1; I >= 0; --I)
+	{
+		FCar& Car = Cars[I];
+		bool bTouch = false;
+		for (const FStep& St : Car.Path) { if (Known.Contains(St.Tile)) { bTouch = true; break; } }
+		if (!bTouch) { continue; }
+		if (Car.Path.Num() == 0 || !Valid(Car.Path[0]) || (Car.State == ECar::Parked && Car.Kerb != INDEX_NONE && Tiles[Car.Path[0].Tile].Degree() != 2))
+		{
+			if (Car.BoxTile != INDEX_NONE) { if (FJunctionBox* B = Boxes.Find(Car.BoxTile)) { B->Waiting.Remove(I); B->Inside.Remove(I); } }
+			if (Car.Kerb != INDEX_NONE) { KerbsTaken.Remove(Car.Kerb); }
+			HideParked(Car);
+			Cars.RemoveAt(I, EAllowShrinking::No);
+			++Dropped;
+			// indices of the cars after it moved down by one: the boxes hold indices
+			for (TPair<int32, FJunctionBox>& Pair : Boxes)
+			{
+				for (int32& J : Pair.Value.Waiting) { if (J > I) { --J; } }
+				for (int32& J : Pair.Value.Inside) { if (J > I) { --J; } }
+			}
+			continue;
+		}
+		Car.Path[0] = MakeStep(Car.Path[0].Tile, Car.Path[0].In, Car.Path[0].Out);
+		for (int32 K = 1; K < Car.Path.Num(); ++K)
+		{
+			if (!Valid(Car.Path[K])) { Car.Path.SetNum(K); ++Replanned; break; }
+			Car.Path[K] = MakeStep(Car.Path[K].Tile, Car.Path[K].In, Car.Path[K].Out);   // its length (a lane narrowed or widened)
+		}
+	}
+	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	static int32 Logged = 0;
+	if (Ms > 2.0 || ++Logged % 50 == 1)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d road tiles changed (net patched): %d vehicles took another way, %d taken off, %.2f ms"), Changed.Num(), Replanned, Dropped, Ms);
 	}
 }
 
@@ -538,7 +624,7 @@ bool FWbTraffic::Place(FCar& Car, bool bAnywhere)
 			}
 		}
 		const FWbRoadTile& T = Net.Tiles()[Pick];
-		if (IsBox(Pick) || T.Degree() < 2) { continue; }   // never start inside a junction or at a dead end
+		if (T.Class == 0 || IsBox(Pick) || T.Degree() < 2) { continue; }   // never start inside a junction, at a dead end or on a road taken up
 		if (!bAnywhere && bHaveCam && InView(T.Centre(), 40.0)) { continue; }
 		// Not on top of another car.
 		bool bTaken = FreshTiles.Contains(Pick);
@@ -1063,12 +1149,13 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 		MotorShare = FWbRailSim::MotorSharePermille(Year);
 	}
 	if (Sig != PopulatedFor) { PopulatedFor = Sig; Populate(Snapshot); }
-	if (Snapshot.map && (Year != CourtsYear || (Snapshot.map.get() != CourtsSeen && FPlatformTime::Seconds() - CourtsAt > 2.0)))
+	if (Snapshot.map && (Year != CourtsYear || (Snapshot.map.get() != CourtsSeen && FPlatformTime::Seconds() - CourtsAt > 1.0)))
 	{
 		CourtsYear = Year;
 		CourtsSeen = Snapshot.map.get();
 		CourtsAt = FPlatformTime::Seconds();
-		BuildCourts(Snapshot.map->map);
+		BuildCourts(Snapshot.map->map, CourtsKeep ? &CourtsKeep->map : nullptr);
+		CourtsKeep = Snapshot.map;
 	}
 	// Which towns are near the camera (every half second): only their vehicles are stepped and drawn. Far from the
 	// camera (beyond 1.5 km) they are stepped every fourth step; high above the land none are (they would be specks).
@@ -1290,6 +1377,7 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 				{
 					const int32 I = Made.Kerbs[FMath::Min(int32(Rand01(Car.Rng) * Made.Kerbs.Num()), Made.Kerbs.Num() - 1)];
 					const FWbRoadTile& T = Tiles[I];
+					if (T.Degree() != 2 || T.Class < 2) { continue; }
 					const int32 In = Rand01(Car.Rng) < 0.5f ? ((T.Edges & 1) ? 0 : 1) : ((T.Edges & 1) ? 2 : 3);
 					if (KerbsTaken.Contains(I * 4 + In)) { continue; }
 					KerbsTaken.Add(I * 4 + In);
@@ -1316,7 +1404,7 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d: %d vehicles in %d towns (%d moving, %d parked) of %d kinds of the years, %d of them kept from before"), Year, Cars.Num(), Towns.Num(), Cars.Num() - Parked2, Parked2, Choice.Num(), KeptCount);
 }
 
-void FWbTraffic::BuildCourts(const wb::Map& Map)
+void FWbTraffic::BuildCourts(const wb::Map& Map, const wb::Map* Older)
 {
 	// rail (the decades): the towns' parking courts (the core's yards, kYardParking: docs/core/api.md 17.5) with cars parked
 	// nose-in, three bays of 2.5 m to a tile along the edge it is driven into from. Each bay picks its car from its own place,
@@ -1344,13 +1432,26 @@ void FWbTraffic::BuildCourts(const wb::Map& Map)
 	};
 	const auto IsRoad = [&Map](int32 X, int32 Y) { return Map.has_tile(X, Y) && wb::road_class(Map.tile(X, Y).road) != 0; };
 	int32 Tiles = 0;
-	if (CarKinds.Num() > 0 && Taken > 0.0)
+	// Only the map's chunks that changed since the last scan (the towns change a few a second), unless the year or the
+	// map's size changed: then all of it. The cars of the chunks not looked at stay as they are.
+	const bool bPart = Older && Older->width() == Map.width() && Older->height() == Map.height() && CourtsYearDone == Year;
+	TSet<FIntPoint> Look;
+	if (bPart)
 	{
-		for (int32 Y = 0; Y < Map.height() && Made.Num() < 8000; ++Y)
+		for (int32 CY = 0; CY < Map.chunks_y(); ++CY) { for (int32 CX = 0; CX < Map.chunks_x(); ++CX) { if (!FWbRailSim::ChunkUnchanged(Map, *Older, CX, CY)) { Look.Add(FIntPoint(CX, CY)); } } }
+		if (Look.Num() == 0) { return; }
+		// Those chunks' cars are looked at again (kept when their bay picks the same car), the others carried over.
+		for (int32 I = 0; I < CourtCars.Num(); ++I)
 		{
-			for (int32 X = 0; X < Map.width(); ++X)
-			{
-				if (!IsCourt(X, Y)) { continue; }
+			const int32 T = CourtCars[I].Kerb / 4;
+			const FIntPoint C((T % 4096) / wb::kMapChunk, (T / 4096) / wb::kMapChunk);
+			if (!Look.Contains(C)) { Made.Add(MoveTemp(CourtCars[I])); CourtCars[I].Kerb = INDEX_NONE; CourtCars[I].Slots.Reset(); }
+		}
+	}
+	CourtsYearDone = Year;
+	const auto ScanTile = [&](int32 X, int32 Y)
+	{
+		if (!IsCourt(X, Y)) { return; }
 				++Tiles;
 				int32 Edge = -1;
 				for (int32 E = 0; E < 4 && Edge < 0; ++E) { if (IsRoad(X + DX[E], Y + DY[E])) { Edge = E; } }
@@ -1394,7 +1495,22 @@ void FWbTraffic::BuildCourts(const wb::Map& Map)
 					Car.WasPos = Car.Pos; Car.WasDir = Car.Dir; Car.TPos = Car.WasTPos = Car.Pos; Car.TDir = Car.WasTDir = Car.Dir;
 					Made.Add(MoveTemp(Car));
 				}
+	};
+	if (CarKinds.Num() > 0 && Taken > 0.0)
+	{
+		if (bPart)
+		{
+			for (const FIntPoint& C : Look)
+			{
+				for (int32 Y = C.Y * wb::kMapChunk; Y < FMath::Min((C.Y + 1) * wb::kMapChunk, Map.height()); ++Y)
+				{
+					for (int32 X = C.X * wb::kMapChunk; X < FMath::Min((C.X + 1) * wb::kMapChunk, Map.width()); ++X) { ScanTile(X, Y); }
+				}
 			}
+		}
+		else
+		{
+			for (int32 Y = 0; Y < Map.height() && Made.Num() < 8000; ++Y) { for (int32 X = 0; X < Map.width(); ++X) { ScanTile(X, Y); } }
 		}
 	}
 	int32 Gone = 0, New = 0;

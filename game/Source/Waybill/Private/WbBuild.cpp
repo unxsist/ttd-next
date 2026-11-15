@@ -940,6 +940,8 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		{
 			const bool bDragged = State.bDragging && StartTile != Tile;
 			RemovalsAt(Map, State.bDragging ? StartTile : Tile, Tile, bDragged, Removals);
+			// A drag keeps only what the core would take (else it is the road's or the track's drag that starts there).
+			if (bDragged) { Removals.RemoveAll([&](const wb::Command& C) { return !Sim->Plan(C).ok(); }); }
 		}
 		if (Removals.Num() > 0)
 		{

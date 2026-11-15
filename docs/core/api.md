@@ -2011,6 +2011,12 @@ month turns). Gathering the overlay and the places' destinations costs 0.8 ms an
 second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load or
 `publish`), and so are the station windows' groups (0.1 to 0.2 ms).
 
+On core 5's 32 km region (seed 3, 1935: 150 places, 1,218 industries; the build PC, MSVC): every
+place's destinations are built in 24 ms when the map loads; the overlay holds 4,564 flows (1,196
+from towns, 3,368 from industries: an industry keeps its top four destinations) and gathers them in
+0.6 ms once a second. **The interface should not draw them all**: show people or freight, cull to
+the view, and hide flows under a few units a month at region zoom.
+
 ## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
 
 > **Status (2026-11-15): on main and tested** (`core/tests/test_road.cpp`): the shared

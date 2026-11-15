@@ -68,6 +68,7 @@ struct AWbBuild::FPlanData
 	FWbTrackAsk Ask;
 	wb::tool::Node Reached;
 	bool bLine = false;
+	bool bRoadLine = false;       // a road drag's line: parts and profile for the strip, contours along it (its ghost is the road's own)
 	TArray<FVector> RouteNodes;   // map metres at the rail base, one per node in route order
 	TArray<FIntPoint> RouteHalf;  // the same nodes in half tiles
 	TArray<float> RouteGround;    // the land at each node (the mean of the edge's two corners), metres
@@ -120,11 +121,12 @@ namespace
 	// a cool grey (docs/ui/building.md 3.2, 3.4). The interface's chips use the same colours as seen.
 	// The interface's part colours (embankment #C8964A, cutting #9C7653, bridge #7FA7CF, tunnel #9B87D6), in linear light
 	// and divided by the material's 1.6.
-	const FLinearColor ColBankLine(0.36f, 0.19f, 0.043f, 0.92f);
-	const FLinearColor ColCutLine(0.21f, 0.113f, 0.054f, 0.95f);
-	const FLinearColor ColBridgeLine(0.13f, 0.24f, 0.39f, 0.92f);
-	const FLinearColor ColTunnelLine(0.21f, 0.15f, 0.42f, 0.95f);
-	const FLinearColor ColContour(0.50f, 0.60f, 0.66f, 0.24f);
+	// (Brighter than the chips: thin lines over sunlit fields need it. Linear values of #C8964A and kin read as mud.)
+	const FLinearColor ColBankLine(0.66f, 0.46f, 0.16f, 0.95f);
+	const FLinearColor ColCutLine(0.58f, 0.34f, 0.20f, 0.95f);
+	const FLinearColor ColBridgeLine(0.34f, 0.52f, 0.76f, 0.95f);
+	const FLinearColor ColTunnelLine(0.50f, 0.38f, 0.80f, 0.95f);
+	const FLinearColor ColContour(0.56f, 0.66f, 0.72f, 0.42f);
 
 	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
 
@@ -487,6 +489,86 @@ namespace
 			}
 			Part.bTag = R.Kind == EWbPartKind::Bridge || R.Kind == EWbPartKind::Tunnel || ((R.Kind == EWbPartKind::Embankment || R.Kind == EWbPartKind::Cutting) && Part.ExtentM >= 4.0 && Part.LengthM >= 24.0);
 			D.Parts.Add(MoveTemp(Part));
+		}
+	}
+
+	/**
+	 * A road drag's line (docs/ui/building.md 4): tile by tile along its route, on the land, over a bridge or across a
+	 * line, with its side profile, so the strip says the same of a road as of track. Until roads-core's plan parts.
+	 */
+	void ComputeRoadLine(AWbBuild::FPlanData& D)
+	{
+		const wb::Plan& P = D.Plan;
+		const wb::Map& Map = D.Snapshot->map->map;
+		TArray<EWbPartKind> Kinds;
+		TArray<int32> Items;
+		for (int32 i = 0; i < int32(P.items.size()); ++i)
+		{
+			const wb::PlanItem& It = P.items[size_t(i)];
+			if (It.what != wb::PlanWhat::Road || It.action == wb::PlanAction::Remove || !Map.has_tile(It.x, It.y)) { continue; }
+			const double G = 0.25 * (Map.corner(It.x, It.y) + Map.corner(It.x + 1, It.y) + Map.corner(It.x + 1, It.y + 1) + Map.corner(It.x, It.y + 1));
+			const bool bDeck = It.layer == wb::kLayerBridge;
+			D.RouteNodes.Add(FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, bDeck ? double(It.level) : G));
+			D.RouteGround.Add(float(G));
+			D.RouteHalf.Add(FIntPoint(It.x * 2 + 1, It.y * 2 + 1));
+			D.RouteItems.Add(i);
+			Kinds.Add(bDeck ? EWbPartKind::Bridge : Map.tile(It.x, It.y).track != 0 ? EWbPartKind::Crossing : EWbPartKind::Road);
+			Items.Add(i);
+		}
+		const int32 N = D.RouteNodes.Num();
+		if (N < 2) { return; }
+		D.bRoadLine = true;
+		TArray<double> Dist;
+		Dist.Add(0.0);
+		double Steepest = 0.0;
+		for (int32 k = 1; k < N; ++k)
+		{
+			const double Len = FVector::Dist2D(D.RouteNodes[k], D.RouteNodes[k - 1]);
+			Dist.Add(Dist.Last() + Len);
+			const double Dz = D.RouteNodes[k].Z - D.RouteNodes[k - 1].Z;
+			(Dz > 0.0 ? D.RiseM : D.FallM) += FMath::Abs(Dz);
+			if (Len > 0.1 && FMath::Abs(Dz) > 0.01) { Steepest = FMath::Max(Steepest, FMath::Abs(Dz) / Len); }
+		}
+		D.LengthM = Dist.Last();
+		D.StartM = D.RouteNodes[0].Z;
+		D.EndM = D.RouteNodes.Last().Z;
+		D.SteepestOneIn = Steepest > 0.0 ? FMath::RoundToInt32(1.0 / Steepest) : 0;
+		for (int32 k = 0; k < N; ++k)
+		{
+			const wb::PlanItem& It = P.items[size_t(Items[k])];
+			FWbProfilePoint Pt;
+			Pt.DistM = float(Dist[k]);
+			Pt.GroundM = D.RouteGround[k];
+			Pt.TrackM = float(D.RouteNodes[k].Z);
+			Pt.Layer = Kinds[k] == EWbPartKind::Bridge ? 1 : 0;
+			Pt.bBad = It.bad;
+			if (Map.tile(It.x, It.y).water_level != wb::kNoWater) { Pt.WaterM = float(Map.tile(It.x, It.y).water_level); }
+			D.Profile.Add(Pt);
+		}
+		for (int32 k = 0; k < N; )
+		{
+			int32 e = k;
+			while (e + 1 < N && Kinds[e + 1] == Kinds[k]) { ++e; }
+			FWbBuildPart Part;
+			Part.Kind = Kinds[k];
+			Part.FromM = Dist[k];
+			Part.ToM = Dist[e];
+			Part.LengthM = FMath::Max(8.0, Part.ToM - Part.FromM + 8.0);
+			Part.Tiles = e - k + 1;
+			for (int32 j = k; j <= e; ++j)
+			{
+				const wb::PlanItem& It = P.items[size_t(Items[j])];
+				Part.Cost += It.cost;
+				Part.bBad |= It.bad;
+				if (Part.Kind == EWbPartKind::Bridge) { Part.ExtentM = FMath::Max(Part.ExtentM, D.RouteNodes[j].Z - D.RouteGround[j]); }
+			}
+			const FVector M = D.RouteNodes[(k + e) / 2];
+			Part.MapPos = FVector(M.X, M.Y, M.Z + 2.0);
+			Part.Label = Part.Kind == EWbPartKind::Bridge ? FString::Printf(TEXT("Road bridge · %s · %s tall"), *Metres(Part.LengthM), *Metres(Part.ExtentM))
+				: Part.Kind == EWbPartKind::Crossing ? FString(TEXT("Level crossing")) : FString::Printf(TEXT("Road · %s"), *Metres(Part.LengthM));
+			Part.bTag = Part.Kind == EWbPartKind::Bridge;
+			D.Parts.Add(MoveTemp(Part));
+			k = e + 1;
 		}
 	}
 
@@ -1519,6 +1601,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		{
 			const double Room = State.StandingRoomM;
 			if (!TrackReady.IsValid()) { Data->Plan = Sim->Plan(Data->Command); }
+			if (State.Tool == EWbBuildTool::Road && !Data->bRemove) { ComputeRoadLine(*Data); }   // build-lead
 			Plan = Data;
 			State.StandingRoomM = Room;
 			const wb::Plan& P = Data->Plan;
@@ -1565,7 +1648,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			State.Available = P.available;
 			for (int32 i = 0; i < 4; ++i) { State.Info[i] = P.info[i]; }
 			// build-lead: the line in words and numbers for the strip, the side profile and the tags.
-			if (Data->bLine)
+			if (Data->bLine || Data->bRoadLine)
 			{
 				State.Parts = Data->Parts;
 				State.Profile = Data->Profile;
@@ -2031,9 +2114,10 @@ void AWbBuild::BuildGhost()
 	}
 	const auto LaidOf = [&](int32 Rank) { return FMath::Clamp(LayFront - double(Rank), 0.0, 1.0); };
 	// build-lead: before the press, the land's height round the pointer and the ends of track it could continue.
-	if (State.Tool == EWbBuildTool::Track && !State.bDragging && !State.bLaying && State.bPointerOnLand)
+	if ((State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Road || State.Tool == EWbBuildTool::Canal || State.Tool == EWbBuildTool::Platform)
+		&& !State.bDragging && !State.bLaying && State.bPointerOnLand)
 	{
-		DrawSnapMarks();
+		if (State.Tool == EWbBuildTool::Track) { DrawSnapMarks(); }
 		if (FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f)
 		{
 			TSet<FIntPoint> Around;
@@ -2140,7 +2224,7 @@ void AWbBuild::BuildGhost()
 	}
 	// build-lead (quality pass): a track drag's line as what it will be, and the land's height round it.
 	if (Plan->bLine && !bLayingNow) { DrawLine(*Plan, RailW, BedW, ArcTiles); }
-	if (Plan->bLine && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f)
+	if ((Plan->bLine || Plan->bRoadLine) && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f)
 	{
 		TSet<FIntPoint> Corridor;
 		const int32 R = FMath::RoundToInt32(FWbTune::Get().F(TEXT("build.contour_tiles"), 6.0f));
@@ -2984,7 +3068,7 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 			// On the land: the bed's two edges faint and the rails; a bank's or a cutting's sides as hachures.
 			if (!bArc)
 			{
-				for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Shoulder * S) + Up * 0.12, B + Side * (Shoulder * S) + Up * 0.12, EW * 0.8, 0.04, Faded(Line, 0.35f)); }
+				for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Shoulder * S) + Up * 0.12, B + Side * (Shoulder * S) + Up * 0.12, EW * 0.6, 0.04, Faded(Line, 0.16f)); }
 				Rails(Line, 0.0, 1.0);
 			}
 			const double Len = FVector::Dist2D(A, B);
@@ -3005,8 +3089,8 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 					const FVector Outer(OutXY.X, OutXY.Y, GroundAt(OutXY.X, OutXY.Y) + 0.1);
 					// Long and short hachures by turns, from the bed's edge (the top of a bank, the foot of a cutting's side).
 					const FVector From = Height > 0.0 ? Inner : Outer, To = Height > 0.0 ? Outer : Inner;
-					Box(From, (h & 1) == 0 ? To : FMath::Lerp(From, To, 0.55), EW * 0.85, 0.04, Faded(Col, 0.8f));
-					if (bPrevToe[S] && PrevToeCol[S] == Col) { Box(PrevToe[S], Outer, EW, 0.05, Col); }
+					Box(From, (h & 1) == 0 ? To : FMath::Lerp(From, To, 0.55), EW * 1.1, 0.04, Faded(Col, 0.9f));
+					if (bPrevToe[S] && PrevToeCol[S] == Col) { Box(PrevToe[S], Outer, EW * 1.3, 0.05, Col); }
 					PrevToe[S] = Outer;
 					PrevToeCol[S] = Col;
 					bPrevToe[S] = true;
@@ -3024,7 +3108,7 @@ void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim ? Sim->Snapshot() : nullptr;
 	if (!Snap || !Snap->map) { return; }
 	const wb::Map& Map = Snap->map->map;
-	const double EW = FMath::Clamp(MetresPerPixel() * 1.4, 0.07, 2.5);
+	const double EW = FMath::Clamp(MetresPerPixel() * 1.6, 0.07, 2.5);
 	const int32 Every = 2;
 	for (const FIntPoint& T : Tiles)
 	{
@@ -3033,7 +3117,8 @@ void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
 		const FVector2D Q[4] = { FVector2D(T.X * 8.0, T.Y * 8.0), FVector2D(T.X * 8.0 + 8.0, T.Y * 8.0), FVector2D(T.X * 8.0 + 8.0, T.Y * 8.0 + 8.0), FVector2D(T.X * 8.0, T.Y * 8.0 + 8.0) };
 		const double Lo = FMath::Min(FMath::Min(C[0], C[1]), FMath::Min(C[2], C[3])), Hi = FMath::Max(FMath::Max(C[0], C[1]), FMath::Max(C[2], C[3]));
 		if (Hi - Lo < 0.5) { continue; }
-		for (int32 L = FMath::CeilToInt32((Lo + 0.25) / Every) * Every; L < Hi; L += Every)
+		if (Map.tile(T.X, T.Y).water_level != wb::kNoWater) { continue; }   // no lines on a river's bed
+		for (int32 L = FMath::CeilToInt32((Lo + 0.25) / Every) * Every; L - 0.25 < Hi; L += Every)
 		{
 			const double Z = L - 0.25;   // between the whole metres the corners stand at, so no line runs along a level edge
 			FVector2D Cross[4];
@@ -3045,7 +3130,7 @@ void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
 				Cross[N++] = FMath::Lerp(Q[e], Q[(e + 1) & 3], (Z - A) / (B - A));
 			}
 			const bool bMajor = L % 10 == 0;
-			const FLinearColor Col = bMajor ? Faded(ColContour, 0.48f) : ColContour;
+			const FLinearColor Col = bMajor ? Faded(ColContour, 0.75f) : ColContour;
 			for (int32 i = 0; i + 1 < N; i += 2)
 			{
 				Box(FVector(Cross[i].X, Cross[i].Y, Z + 0.15), FVector(Cross[i + 1].X, Cross[i + 1].Y, Z + 0.15), bMajor ? EW * 1.7 : EW, 0.04, Col);

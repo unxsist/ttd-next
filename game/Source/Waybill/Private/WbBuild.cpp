@@ -674,6 +674,63 @@ namespace
 			D.Parts.Add(MoveTemp(Part));
 			k = e + 1;
 		}
+		// roads-core's own parts and profile (docs/core/api.md 24, on main since 234ebe64) win where it gives them.
+		if (!P.parts.empty())
+		{
+			TArray<FWbBuildPart> Core;
+			double At = 0.0;
+			for (const wb::PlanPart& CP : P.parts)
+			{
+				FWbBuildPart Part;
+				Part.Kind = CP.kind == wb::PartKind::Bridge ? EWbPartKind::Bridge : CP.kind == wb::PartKind::Crossing ? EWbPartKind::Crossing : EWbPartKind::Road;
+				Part.Tiles = CP.tiles;
+				Part.LengthM = CP.length_m;
+				Part.ExtentM = CP.extent_m;
+				Part.Cost = CP.cost;
+				Part.bBad = CP.bad;
+				Part.FromM = At;
+				Part.ToM = At + CP.length_m;
+				At = Part.ToM;
+				const int32 S0 = Items.Find(CP.first_item), S1 = Items.Find(CP.last_item);
+				const FVector M = S0 != INDEX_NONE && S1 != INDEX_NONE ? D.RouteNodes[(S0 + S1) / 2] : D.RouteNodes[0];
+				Part.MapPos = FVector(M.X, M.Y, M.Z + 2.0);
+				const FString Len = Metres(Part.LengthM), Ext = Metres(Part.ExtentM);
+				Part.Label = Part.Kind == EWbPartKind::Bridge ? FString::Printf(TEXT("Road bridge · %s · %s tall"), *Len, *Ext)
+					: Part.Kind == EWbPartKind::Crossing ? FString(TEXT("Level crossing")) : FString::Printf(TEXT("Road · %s"), *Len);
+				Part.Why = CP.why == wb::Err::WaterInTheWay ? TEXT("over the water") : CP.why == wb::Err::TrackInTheWay ? TEXT("over the line") : CP.why == wb::Err::RoadInTheWay ? TEXT("over the road") : TEXT("");
+				Part.bTag = Part.Kind == EWbPartKind::Bridge;
+				Core.Add(MoveTemp(Part));
+			}
+			D.Parts = MoveTemp(Core);
+		}
+		if (P.profile.size() >= 2)
+		{
+			D.Profile.Reset();
+			double Steepest = 0.0;
+			D.RiseM = D.FallM = 0.0;
+			for (size_t k = 0; k < P.profile.size(); ++k)
+			{
+				const wb::ProfilePoint& Q = P.profile[k];
+				FWbProfilePoint Pt;
+				Pt.DistM = Q.dist_mm / 1000.0f;
+				Pt.GroundM = Q.ground_mm / 1000.0f;
+				Pt.WaterM = Q.water_mm == wb::kNoWaterMm ? -1.0e9f : Q.water_mm / 1000.0f;
+				Pt.TrackM = Q.track_mm / 1000.0f;
+				Pt.Layer = Q.layer == wb::kLayerBridge ? 1 : 0;
+				Pt.bBad = Q.bad;
+				if (k > 0)
+				{
+					const double Dz = (Q.track_mm - P.profile[k - 1].track_mm) / 1000.0, Dd = (Q.dist_mm - P.profile[k - 1].dist_mm) / 1000.0;
+					(Dz > 0.0 ? D.RiseM : D.FallM) += FMath::Abs(Dz);
+					if (Dd > 0.1 && FMath::Abs(Dz) > 0.01) { Steepest = FMath::Max(Steepest, FMath::Abs(Dz) / Dd); }
+				}
+				D.Profile.Add(Pt);
+			}
+			D.LengthM = D.Profile.Last().DistM;
+			D.StartM = D.Profile[0].TrackM;
+			D.EndM = D.Profile.Last().TrackM;
+			D.SteepestOneIn = Steepest > 0.0 ? FMath::RoundToInt32(1.0 / Steepest) : 0;
+		}
 	}
 
 	wb::tool::DragOptions TrackOptions(const FWbTrackAsk& Ask)

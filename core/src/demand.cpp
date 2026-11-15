@@ -854,11 +854,14 @@ void demand_station_update(World& w, u32 station_slot) {
         StationCargo& sc = st.cargo[c];
         if (sc.packets.empty()) continue;
         bool changed = false;
-        // Those who could not get there for longer than the cargo's patience give up.
+        // Those who could not get there for longer than the cargo's patience give up, and so does
+        // anyone who has waited several times that long for a vehicle with room.
         const u32 patience = c < w.content->cargo.size() ? static_cast<u32>(max_of(w.content->cargo[c].patience_ticks, 1)) : 3000u;
         for (std::size_t k = 0; k < sc.packets.size();) {
             const CargoPacket& p = sc.packets[k];
-            if (!p.to.none() && p.next == kNoId && w.tick - p.since > patience) {
+            const bool stranded = !p.to.none() && p.next == kNoId && w.tick - p.since > patience;
+            const bool too_long = w.tick - p.since > static_cast<u32>(kGiveUpPatiences) * patience; // nobody waits for ever
+            if (stranded || too_long) {
                 sc.waiting -= min_of(sc.waiting, p.amount);
                 sc.lost_month += p.amount;
                 sc.packets.erase(sc.packets.begin() + static_cast<std::ptrdiff_t>(k));

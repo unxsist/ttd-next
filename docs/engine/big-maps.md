@@ -41,6 +41,16 @@ Imported art is small (463 meshes, 85 MB): loading only the current era's assets
 At 32 km all of the terrain and ground data grow 64 times (the ground textures alone would be ~40 GB): v0.3's
 terrain cannot load a 32 km map.
 
+**What each renderer setting frees, live** (`m_settings_1965.txt` on the same package, same view, the game's own
+dedicated video memory; other jobs used the card at the same time, so fps is a floor):
+
+| Step (cumulative) | Video memory | fps (GPU ms) | Seen |
+|---|---|---|---|
+| As made (Ultra) | 9,279 MB | 105.8 (7.3) | |
+| `r.Lumen.HardwareRayTracing 0`, `r.RayTracing.Enable 0` | 6,355 MB (-2.9 GB; the 2.2 GB of acceleration structures freed at run time) | 120.7 (6.3) | the same picture to the eye (`s01_ultra` against `s02_no_rt`) |
+| + 2,048 virtual shadow pages, directional bias 1 | 6,112 MB | 120.8 (6.3) | |
+| + texture pool 1,200 MB, Nanite pool 256 MB | 5,884 MB | 90.2 (7.3, streaming) | |
+
 ## 2. What changed
 
 - **Terrain: a quadtree round the camera** (`AWbTerrain`, `SelectLod`/`StreamChunks`). Chunks of 64 x 64 cells:

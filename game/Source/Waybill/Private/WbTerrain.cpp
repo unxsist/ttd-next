@@ -370,6 +370,29 @@ void AWbTerrain::FollowGround()
 	});
 }
 
+void AWbTerrain::ApplyTune()
+{
+	// The ground's look constants, live: wb.Set ground.<key> <value> or a --tune file (docs/spikes/08-ground.md).
+	const FWbTune& T = FWbTune::Get();
+	TuneRevision = T.Revision;
+	if (!TerrainMaterial)
+	{
+		return;
+	}
+	FLinearColor C = T.C(TEXT("ground.grass_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune0"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.mottle"), 1.0f)));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune1"), FLinearColor(T.F(TEXT("ground.verge_width"), 1.0f), T.F(TEXT("ground.verge_dark"), 1.0f),
+		T.F(TEXT("ground.headland"), 1.0f), T.F(TEXT("ground.lines"), 1.0f)));
+	C = T.C(TEXT("ground.soil_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune2"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.wet_dark"), 1.0f)));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune3"), FLinearColor(T.F(TEXT("ground.detail"), 1.0f), T.F(TEXT("ground.relief"), 1.0f),
+		T.F(TEXT("ground.puddles"), 1.0f), T.F(TEXT("ground.wear"), 1.0f)));
+	C = T.C(TEXT("ground.crop_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune4"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.saturation"), 1.0f)));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune5"), FLinearColor(T.F(TEXT("ground.debug"), 0.0f), T.F(TEXT("ground.lane_width"), 1.0f),
+		T.F(TEXT("ground.warp"), 1.0f), T.F(TEXT("ground.flowers"), 1.0f)));
+}
+
 void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight, FWbSimBridge* Bridge)
 {
 	const double T0 = FPlatformTime::Seconds();

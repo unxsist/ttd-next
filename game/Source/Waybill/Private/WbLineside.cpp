@@ -1,4 +1,5 @@
 #include "WbLineside.h"
+#include "WbRailSim.h"
 #include "WbAssets.h"
 #include "WbWeather.h"
 
@@ -105,7 +106,7 @@ void FWbLineside::RefreshTiles(const wb::Map& Map, const wb::Map* Older)
 	{
 		for (int32 Cx = 0; Cx < CX; ++Cx)
 		{
-			if (!bAll && Map.chunk_unchanged(*Older, Cx, Cy)) { continue; }
+			if (!bAll && FWbRailSim::ChunkUnchanged(Map, *Older, Cx, Cy)) { continue; }
 			bAny = true;
 			TArray<FIntPoint>& List = ChunkTiles[Cy * CX + Cx];
 			List.Reset();

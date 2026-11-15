@@ -67,6 +67,15 @@ struct DragOptions {
 // `reached`, when given, receives the node the route really ends at.
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
 
+// Track from one node to another along a route that finds its way (docs/mechanics/19 4.7): round
+// buildings, industries, stations and depots and other companies' track; across roads square on the
+// level or on a bridge; across water and over other track on straights; 45 degree turns only, as few
+// bends as it can, near the line from `from` to `to` (within 40 % of its length either side, at least
+// 8 tiles). The profile, structures, parts and price as drag_track. When `to` cannot be reached, the
+// route ends at the reachable node nearest to it (`reached` says where). An empty command when no
+// piece can be laid from `from` at all.
+Command route_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
+
 // The big curves (docs/core/api.md 8.1) that fit a route's 45 degree bends: at each bend, the radius
 // asked for (radius_m > 0) or the widest that fits between its neighbours (0), at least `least_mm`
 // (0: the map's own rule at each corner, curve_least_radius_mm: a guideway 200 m near its stations);

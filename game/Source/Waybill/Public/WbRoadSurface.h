@@ -59,10 +59,16 @@ public:
 	static constexpr int32 ChunkTiles = 32;
 
 private:
-	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Num };
+	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Sign, Steel, Num };
 	struct FChunk { TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; bool bInFlight = false; int32 Gen = 0; };
 	/** One material's triangles in a chunk, its vertices in Unreal centimetres about the chunk's origin. */
-	struct FBucket { UMaterialInterface* Material = nullptr; uint8 Cls = 0, Surface = 0; int32 Year = 0; EPart Part = EPart::Carriage; TArray<struct FWbMeshVertex> V; TArray<uint32> I; };
+	struct FBucket
+	{
+		UMaterialInterface* Material = nullptr; uint8 Cls = 0, Surface = 0; int32 Year = 0; EPart Part = EPart::Carriage;
+		TArray<struct FWbMeshVertex> V; TArray<uint32> I;
+		// What the procedural mesh takes, made on the worker too.
+		TArray<FVector> Pos, Normals; TArray<FVector2D> UV; TArray<struct FProcMeshTangent> Tangents; TArray<int32> Tris;
+	};
 	/** A chunk's geometry, made off the game thread. */
 	struct FGeom
 	{

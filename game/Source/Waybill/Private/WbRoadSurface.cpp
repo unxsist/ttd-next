@@ -120,6 +120,18 @@ UMaterialInterface* FWbRoadSurface::KitMaterial(uint8 Cls, uint8 Surface, int32 
 {
 	// The kit's straight of the era's surface family holds the materials; a part it lacks comes from a kit piece that has it.
 	static TMap<uint32, TWeakObjectPtr<UMaterialInterface>> Cache;
+	if (Part == EPart::Sign || Part == EPart::Steel)
+	{
+		// roads_materials.py: the era's sign sheet (Surface is the sheet's index), the gantries' steel.
+		static const int32 Sheets[5] = { 1905, 1935, 1965, 1995, 2035 };
+		const uint32 SKey = 0x51600000u | (uint32(Part) << 8) | uint32(Surface);
+		if (const TWeakObjectPtr<UMaterialInterface>* Found = Cache.Find(SKey); Found && Found->IsValid()) { return Found->Get(); }
+		const FString Path = Part == EPart::Steel ? FString(TEXT("/Game/Generated/Materials/Roads/M_WbRoadSteel.M_WbRoadSteel"))
+			: FString::Printf(TEXT("/Game/Generated/Materials/Roads/MI_RoadSigns_%d.MI_RoadSigns_%d"), Sheets[FMath::Clamp(int32(Surface), 0, 4)], Sheets[FMath::Clamp(int32(Surface), 0, 4)]);
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		Cache.Add(SKey, M);
+		return M;
+	}
 	const FName Family = FWbRoadKit::SurfaceName(TileOf(Cls, Surface), Year, true);
 	const uint32 Key = HashCombineFast(GetTypeHash(Family), uint32(Part));
 	if (const TWeakObjectPtr<UMaterialInterface>* Found = Cache.Find(Key); Found && Found->IsValid()) { return Found->Get(); }
@@ -374,7 +386,7 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	{
 		FJob& Job = *Jobs[J];
 		if (!Job.bDone.load()) { continue; }
-		if (Uploads >= 2) { break; }
+		if (Uploads >= 1) { break; }   // one chunk a frame
 		FChunk* Chunk = Chunks.Find(Job.Key);
 		if (Chunk)
 		{
@@ -475,8 +487,9 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	// A bucket per material: the kit's surface family of the road's class and surface in that year, and the part.
 	const auto Bucket = [&Buckets](uint8 BCls, uint8 BSurface, int32 BYear, EPart Part) -> FBucket*
 	{
-		const FName Family = FWbRoadKit::SurfaceName(TileOf(BCls, BSurface), BYear, true);
-		const uint32 BKey = HashCombineFast(GetTypeHash(Family), uint32(Part) + 1u);
+		const bool bOwn = Part == EPart::Sign || Part == EPart::Steel;   // the roads' own materials, not the kit's
+		const FName Family = bOwn ? NAME_None : FWbRoadKit::SurfaceName(TileOf(BCls, BSurface), BYear, true);
+		const uint32 BKey = bOwn ? (0x51600000u | (uint32(Part) << 8) | uint32(BSurface)) : HashCombineFast(GetTypeHash(Family), uint32(Part) + 1u);
 		FBucket& B = Buckets.FindOrAdd(BKey);
 		B.Cls = BCls; B.Surface = BSurface; B.Year = BYear; B.Part = Part;
 		return &B;
@@ -539,6 +552,12 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			}
 		}
 	};
+	// The era's street lamp (the kit's), for the town's streets and the motorways' reserve.
+	const TCHAR* LampName = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960")
+		: (Year >= 2030 && FWbAssets::Get().Find(FName(TEXT("prop_road_lamp_2040")))) ? TEXT("prop_road_lamp_2040") : TEXT("prop_road_lamp_led");
+	const FName LampId(LampName);
+	TArray<FTransform>& Lamps = Out.Lamps;
+	Out.LampId = LampId;
 	// A motorway (class 5, its surface the generation): two carriageways about a central reserve (docs/core/api.md 24.6).
 	const auto Motorway = [&](const TArray<FSample>& S, uint8 Gen, bool bDeck)
 	{
@@ -589,6 +608,109 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 						if (A1 - A0 < 0.05) { continue; }
 						TArray<FSample> DashS = { SampleAt(S, A0), SampleAt(S, A1) };
 						Strip(Paint, DashS, bDeck, At - 0.075, At + 0.075, 0.008, 0.008, 1, 1.0);
+					}
+				}
+			}
+		}
+		// Its furniture by era (2d's sign sheets: roads_materials.py): from 1985 a gantry over each carriageway every 1.6 km
+		// with the era's lane sign; before that a sign board on two posts at the verge. Signs face the traffic that reads
+		// them (keep left: the left carriageway runs the way the line does). Lighting columns down the reserve from 1985.
+		if (S.Num() >= 2)
+		{
+			const int32 Sheet = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1985 ? 2 : Year < 2025 ? 3 : 4;
+			// The gantry face (the sheet's widest sign) and a board (its tallest), as rectangles on the 1536 x 1024 sheet.
+			static const float Faces[5][4] = { { 24, 208, 468, 162 }, { 543, 174, 451, 181 }, { 34, 98, 810, 355 }, { 36, 131, 719, 292 }, { 40, 273, 693, 188 } };
+			static const float Boards[5][4] = { { 579, 566, 375, 383 }, { 1067, 65, 427, 382 }, { 909, 97, 584, 355 }, { 817, 134, 681, 290 }, { 802, 655, 698, 131 } };
+			FBucket* Steel = Bucket(0, 0, Year, EPart::Steel);
+			FBucket* Face = Bucket(0, uint8(Sheet), Year, EPart::Sign);
+			const auto Box = [&](const FVector2D& C, const FVector2D& Al, double HL, double HW, double Z0, double Z1)
+			{
+				const FVector2D Ac = LeftOf(Al);
+				const FVector2D Corner[4] = { C - Al * HL - Ac * HW, C + Al * HL - Ac * HW, C + Al * HL + Ac * HW, C - Al * HL + Ac * HW };
+				for (int32 F = 0; F < 4; ++F)
+				{
+					const FVector2D A = Corner[F], B2 = Corner[(F + 1) % 4];
+					TArray<FSample> Fc;
+					for (const FVector2D& Q : { A, B2 }) { FSample Fs; Fs.P = FVector(Q, Z1); Fs.D = (B2 - A).GetSafeNormal(); Fs.Dist = FVector2D::DotProduct(Q, Fs.D); Fc.Add(Fs); }
+					Strip(Steel, Fc, true, 0.0, 0.0, 0.0, Z0 - Z1, 1, -1.0);
+				}
+				TArray<FSample> Top;
+				for (const double T : { -HL, HL }) { FSample Ts; Ts.P = FVector(C + Al * T, Z1); Ts.D = Al; Ts.Dist = T; Top.Add(Ts); }
+				Strip(Steel, Top, true, -HW, HW, 0.0, 0.0, 1, 1.0);
+			};
+			const auto Panel = [&](const FVector2D& C, const FVector2D& FaceDir, double W, double Z0, const float* Rect)
+			{
+				// A flat board facing FaceDir, the sheet's rectangle on it (u to the reader's right, v down), steel behind.
+				const double H = W * Rect[3] / Rect[2];
+				const FVector2D Right(-FaceDir.Y, FaceDir.X);   // the reader looks along -FaceDir: their right
+				const FVector3f N = FVector3f(FVector(Wb::ToUE(FaceDir.X, FaceDir.Y, 0.0)).GetSafeNormal());
+				const double Z = ZAt(C, false, 0.0) + Z0;
+				if (Face)
+				{
+					const uint32 First = uint32(Face->V.Num());
+					const float U0 = Rect[0] / 1536.0f, U1 = (Rect[0] + Rect[2]) / 1536.0f, V0 = Rect[1] / 1024.0f, V1 = (Rect[1] + Rect[3]) / 1024.0f;
+					Vert(*Face, C - Right * (W * 0.5), Z + H, N, FVector2f(U0, V0));
+					Vert(*Face, C + Right * (W * 0.5), Z + H, N, FVector2f(U1, V0));
+					Vert(*Face, C + Right * (W * 0.5), Z, N, FVector2f(U1, V1));
+					Vert(*Face, C - Right * (W * 0.5), Z, N, FVector2f(U0, V1));
+					Tri(Face->I, Face->V, First, First + 1, First + 2);
+					Tri(Face->I, Face->V, First, First + 2, First + 3);
+				}
+				Box(C - FaceDir * 0.06, Right, W * 0.5, 0.04, Z, Z + H);   // (absolute heights)
+				return H;
+			};
+			const double D0 = S[0].Dist, D1 = S.Last().Dist;
+			for (const double Side : { 1.0, -1.0 })
+			{
+				for (double D = FMath::CeilToDouble((D0 - (Side > 0.0 ? 0.0 : 800.0)) / 1600.0) * 1600.0 + (Side > 0.0 ? 0.0 : 800.0); D < D1; D += 1600.0)
+				{
+					if (D < D0) { continue; }
+					const FSample Sm = SampleAt(S, D);
+					const FVector2D C(Sm.P.X, Sm.P.Y), L = LeftOf(Sm.D);
+					const FVector2D Toward = Side > 0.0 ? -Sm.D : Sm.D;   // the face looks back at the traffic coming to it
+					if (G >= 1)
+					{
+						const double In = R + 0.4, OutE = Out + 0.8;
+						const FVector2D PostA = C + L * (Side * In), PostB = C + L * (Side * OutE);
+						const double GA = ZAt(PostA, false, 0.0), GB = ZAt(PostB, false, 0.0), Top = FMath::Max(GA, GB) + 7.0;
+						Box(PostA, Sm.D, 0.2, 0.2, GA - 0.3, Top);
+						Box(PostB, Sm.D, 0.2, 0.2, GB - 0.3, Top);
+						const FVector2D Mid = (PostA + PostB) * 0.5;
+						Box(Mid, L, (OutE - In) * 0.5, 0.25, Top - 0.6, Top);
+						const double W = FMath::Min((OutE - In) * 0.82, 12.0);
+						const float* Rect = Faces[Sheet];
+						const double H = W * Rect[3] / Rect[2];
+						Panel(Mid + Toward * 0.3, Toward, W, Top - 0.6 - H - ZAt(Mid, false, 0.0) + 0.05, Rect);
+					}
+					else
+					{
+						const FVector2D At = C + L * (Side * (Out + 3.0));
+						const double W = 4.2;
+						const float* Rect = Boards[Sheet];
+						const double H = W * Rect[3] / Rect[2];
+						for (const double Px : { -1.4, 1.4 })
+						{
+							const FVector2D Post = At + LeftOf(Toward) * Px;
+							const double Gp = ZAt(Post, false, 0.0);
+							Box(Post - Toward * 0.1, Toward, 0.06, 0.06, Gp - 0.2, Gp + 1.2 + H);
+						}
+						Panel(At, Toward, W, 1.2, Rect);
+					}
+				}
+			}
+			// Lighting columns down the reserve, the era's lamp back to back.
+			if (G >= 1 && FWbAssets::Get().Find(LampId))
+			{
+				const FVector Origin = WbRail::Origin();
+				for (double D = FMath::CeilToDouble(D0 / 45.0) * 45.0; D < D1; D += 45.0)
+				{
+					const FSample Sm = SampleAt(S, D);
+					const double Z = ZAt(FVector2D(Sm.P.X, Sm.P.Y), bDeck, Sm.P.Z) + Lift + (G >= 1 ? 0.85 : 0.0);
+					for (const double Side : { 1.0, -1.0 })
+					{
+						const FVector2D Lft = LeftOf(Sm.D) * Side;
+						const FWbRailFrame F = FWbRailFrame::Facing(FVector(Sm.P.X, Sm.P.Y, Z) - Origin, FVector(Lft.X, Lft.Y, 0.0), FVector::UpVector);
+						Lamps.Add(F.ToUE());
 					}
 				}
 			}
@@ -698,11 +820,6 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	for (const FLine& L : In.Lines) { Sides(L.S, L.Cls, L.Surface, L.bTown, L.bDeck, true); }
 	// Street lamps along the town's runs (the kit's lamp of the era), every 26 m by the distance along the road, the
 	// sides taking turns, on the footway half a metre in from the kerb; none within a few metres of a run's ends.
-	const TCHAR* LampName = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960")
-		: (Year >= 2030 && FWbAssets::Get().Find(FName(TEXT("prop_road_lamp_2040")))) ? TEXT("prop_road_lamp_2040") : TEXT("prop_road_lamp_led");
-	const FName LampId(LampName);
-	TArray<FTransform>& Lamps = Out.Lamps;
-	Out.LampId = LampId;
 	if (FWbAssets::Get().Find(LampId))
 	{
 		const FVector Origin = WbRail::Origin();
@@ -908,7 +1025,25 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			if (P.Foot > 0.0) { Strip(Bucket(E.Cls, E.Surface, Year, EPart::Foot), S, false, -P.Kerb, -(P.Kerb + P.Foot), P.KerbH, P.KerbH, 1, -1.0); }
 		}
 	}
-	for (const TPair<uint32, FBucket>& Pair : Buckets) { Out.Tris += Pair.Value.I.Num() / 3; }
+	// The buffers as the procedural mesh takes them. The triangles were wound for the static mesh builder (its mesh
+	// description); a procedural mesh takes its index buffer as it is and faces the other way: each one reversed.
+	for (TPair<uint32, FBucket>& Pair : Buckets)
+	{
+		FBucket& B = Pair.Value;
+		Out.Tris += B.I.Num() / 3;
+		B.Pos.Reserve(B.V.Num()); B.Normals.Reserve(B.V.Num()); B.UV.Reserve(B.V.Num()); B.Tangents.Reserve(B.V.Num());
+		for (const FWbMeshVertex& X : B.V)
+		{
+			B.Pos.Add(FVector(X.Position));
+			B.Normals.Add(FVector(X.Normal));
+			B.UV.Add(FVector2D(X.UV));
+			const FVector T = (FVector(1, 0, 0) - FVector(X.Normal) * double(X.Normal.X)).GetSafeNormal(1e-6, FVector(0, 1, 0));
+			B.Tangents.Add(FProcMeshTangent(T, false));
+		}
+		B.Tris.Reserve(B.I.Num());
+		for (int32 T = 0; T + 2 < B.I.Num(); T += 3) { B.Tris.Add(int32(B.I[T])); B.Tris.Add(int32(B.I[T + 2])); B.Tris.Add(int32(B.I[T + 1])); }
+		B.V.Empty(); B.I.Empty();
+	}
 	Out.Lines = In.Lines.Num(); Out.Junctions = In.Junctions.Num(); Out.Ends = In.Ends.Num();
 }
 
@@ -946,7 +1081,7 @@ void FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 	for (TPair<uint32, FBucket>& Pair : G.Buckets)
 	{
 		FBucket& B = Pair.Value;
-		if (B.I.Num() == 0) { continue; }
+		if (B.Tris.Num() == 0) { continue; }
 		B.Material = KitMaterial(B.Cls, B.Surface, B.Year, B.Part);
 		if (!B.Material) { continue; }
 		if (!PM)
@@ -963,21 +1098,8 @@ void FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 			PM->SetWorldLocation(OriginUE);
 			Chunk.Parts.Add(PM);
 		}
-		TArray<FVector> V; TArray<FVector> N; TArray<FVector2D> UV; TArray<FLinearColor> Col; TArray<FProcMeshTangent> Tan; TArray<int32> Tris;
-		V.Reserve(B.V.Num()); N.Reserve(B.V.Num()); UV.Reserve(B.V.Num()); Tan.Reserve(B.V.Num());
-		for (const FWbMeshVertex& X : B.V)
-		{
-			V.Add(FVector(X.Position));
-			N.Add(FVector(X.Normal));
-			UV.Add(FVector2D(X.UV));
-			const FVector T = (FVector(1, 0, 0) - FVector(X.Normal) * double(X.Normal.X)).GetSafeNormal(1e-6, FVector(0, 1, 0));
-			Tan.Add(FProcMeshTangent(T, false));
-		}
-		// The triangles were wound for the static mesh builder (its mesh description); a procedural mesh takes its index
-		// buffer as it is and faces the other way: each triangle reversed (else every surface faces down and is culled).
-		Tris.Reserve(B.I.Num());
-		for (int32 T = 0; T + 2 < B.I.Num(); T += 3) { Tris.Add(int32(B.I[T])); Tris.Add(int32(B.I[T + 2])); Tris.Add(int32(B.I[T + 1])); }
-		PM->CreateMeshSection_LinearColor(Section, V, Tris, N, UV, Col, Tan, false);
+		const TArray<FLinearColor> NoColours;
+		PM->CreateMeshSection_LinearColor(Section, B.Pos, B.Tris, B.Normals, B.UV, NoColours, B.Tangents, false);
 		PM->SetMaterial(Section, B.Material);
 		++Section;
 	}

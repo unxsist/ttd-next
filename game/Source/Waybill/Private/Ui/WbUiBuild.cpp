@@ -77,7 +77,11 @@ bool FWbUi::BuildKey(const FKey& Key, bool bShift)
 		{
 			if (T.Id != Tool) { continue; }
 			if (bTrack || T.Options.Num() < 2) { return false; }
-			SetTool(Tool, (ToolOption + 1) % T.Options.Num());
+			for (int32 Step = 1; Step <= T.Options.Num(); ++Step)
+			{
+				const int32 Next = (ToolOption + Step) % T.Options.Num();
+				if (OptionShown(T, Next)) { if (Next != ToolOption) { SetTool(Tool, Next); } return true; }
+			}
 			return true;
 		}
 		return false;

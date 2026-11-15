@@ -986,7 +986,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 				const wb::AirportLayout& Al = Content->airports[a];
 				static const TCHAR* const Surfaces[3] = { TEXT("grass"), TEXT("paved"), TEXT("jet") };
 				T.Options.Add({ a == 0 ? TEXT("airfield") : TEXT("airport"), Str(Al.name),
-					FString::Printf(TEXT("%d by %d tiles, a %s runway of %d tiles, from %d. %s."), int32(Al.w), int32(Al.h), Surfaces[FMath::Min<int32>(Al.surface, 2)], int32(Al.rw_len), Al.year_from, *WbFmt::Money(Al.price)) });
+					FString::Printf(TEXT("%d by %d tiles, a %s runway of %d tiles, from %d. %s."), int32(Al.w), int32(Al.h), Surfaces[FMath::Min<int32>(Al.surface, 2)], int32(Al.rw_len), Al.year_from, *WbFmt::Money(Al.price)), int32(Al.year_from) });
 			}
 		}
 	}

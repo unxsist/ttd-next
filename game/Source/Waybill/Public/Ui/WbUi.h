@@ -274,7 +274,7 @@ struct FWbWorldThing
 	FString Alert, AlertWhy;            // the simulation says something is wrong here: a callout, and an arrow at the screen edge when off screen
 	FVector2f MapPos = FVector2f::ZeroVector;   // map metres, for the mini-map and "go there"
 };
-struct FWbVmToolOption { FString Icon, Name, Desc; };
+struct FWbVmToolOption { FString Icon, Name, Desc; int32 YearFrom = 0; };   // YearFrom: not shown before (night 4)
 /** Demand between two places (night 3, docs/core/api.md 19.3 FlowView): who would travel from one to the other, how many
  *  are carried, and whether it is served (0 unserved, 1 served, 2 stuck: some wait and cannot get there). */
 struct FWbVmFlow
@@ -576,6 +576,11 @@ public:
 	void SetBuildMode(const FString& Mode);
 	/** The tools of a mode in bar order (indices into Model.Tools); shared ones not included. */
 	TArray<int32> ModeTools(const FString& Mode) const;
+	/** Night 4 : the first year a tool, or one of its options, can be
+	 *  used (0: always). A tool, a mode without tools and an option are not shown before it. */
+	int32 ToolFrom(const FWbVmTool& T) const;
+	int32 OptionFrom(const FWbVmTool& T, int32 Option) const;
+	bool OptionShown(const FWbVmTool& T, int32 Option) const { return OptionFrom(T, Option) <= Model.Clock.Year; }
 	/** The key a tool answers to: the n-th of its mode (tool.n), land and remove their own. */
 	FString ToolKey(int32 ToolIndex) const;
 	/** The next thing a new player could do: a sentence, the key that starts it and what a click on it does ("tool:<id>",

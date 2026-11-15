@@ -260,10 +260,41 @@ void FWbUi::SetBuildMode(const FString& Mode)
 
 TArray<int32> FWbUi::ModeTools(const FString& Mode) const
 {
-	// Only what the world can build in this game: a tool that is not ready is not on the bar and takes no key.
+	// Only what the world can build in this game, this year: a tool that is not ready, or whose year has not come, is not
+	// on the bar and takes no key (a mode with none is not offered either).
 	TArray<int32> Out;
-	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (Model.Tools[i].Mode == Mode && (Model.Tools[i].bReady || bDemo)) { Out.Add(i); } }
+	for (int32 i = 0; i < Model.Tools.Num(); ++i)
+	{
+		const FWbVmTool& T = Model.Tools[i];
+		if (T.Mode == Mode && (bDemo || (T.bReady && ToolFrom(T) <= Model.Clock.Year))) { Out.Add(i); }
+	}
 	return Out;
+}
+
+int32 FWbUi::ToolFrom(const FWbVmTool& T) const
+{
+	auto Av = [this](const TCHAR* What) { const int32* Y = AvailableFrom.Find(What); return Y ? *Y : 0; };
+	if (T.Id == TEXT("guideway")) { return Av(TEXT("track_maglev")); }
+	if (T.Id == TEXT("upgrade")) { return Av(TEXT("track_electric")); }
+	// A tool whose every option has a year (the airport's sizes) comes with its first.
+	if (T.Options.Num() > 0)
+	{
+		int32 First = MAX_int32;
+		for (int32 i = 0; i < T.Options.Num(); ++i) { First = FMath::Min(First, OptionFrom(T, i)); }
+		return First == MAX_int32 ? 0 : First;
+	}
+	return 0;
+}
+
+int32 FWbUi::OptionFrom(const FWbVmTool& T, int32 Option) const
+{
+	if (!T.Options.IsValidIndex(Option)) { return 0; }
+	if (T.Id == TEXT("upgrade"))
+	{
+		const int32* Y = AvailableFrom.Find(Option == 1 ? TEXT("track_highspeed") : TEXT("track_electric"));
+		return Option == 2 || !Y ? 0 : *Y;      // taking track back to plain is always possible
+	}
+	return T.Options[Option].YearFrom;
 }
 
 FString FWbUi::ToolKey(int32 ToolIndex) const
@@ -285,6 +316,12 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 		if (T.Id != Id) { continue; }
 		if (!T.bReady) { ShowSnack(T.Icon, 0, T.Name + TEXT(": not available yet"), FString(), FString(), FString(), 2.5f); return; }
 		if (T.Mode != TEXT("shared")) { BuildMode = T.Mode; }
+	}
+	// Night 4: an option whose year has not come is never taken (the first that has is).
+	for (const FWbVmTool& T : Model.Tools)
+	{
+		if (T.Id != Id || T.Options.Num() == 0 || OptionShown(T, Option)) { continue; }
+		for (int32 i = 0; i < T.Options.Num(); ++i) { if (OptionShown(T, i)) { Option = i; break; } }
 	}
 	const bool bChanged = Tool != Id || ToolOption != Option;
 	Tool = Id;
@@ -561,7 +598,9 @@ void FWbUi::DrawToolOptions()
 	if (!T) { return; }
 	// Quality pass: the tools that lay a line have their own strip and the side profile over it (WbUiBuild.cpp).
 	if (!bDemo && (T->Id == TEXT("track") || T->Id == TEXT("road"))) { DrawToolProfile(DrawLineStrip(*T, Show)); return; }
-	const float OptsW = 32.0f * T->Options.Num() + 2.0f * FMath::Max(0, T->Options.Num() - 1);
+	int32 NShown = 0;
+	for (int32 i = 0; i < T->Options.Num(); ++i) { NShown += OptionShown(*T, i) ? 1 : 0; }
+	const float OptsW = 32.0f * NShown + 2.0f * FMath::Max(0, NShown - 1);
 	// The readout, as runs of text: what is in hand; while dragging what it builds and costs, the big curve it makes
 	// (radius, the speed it allows), and why it cannot be built when it cannot.
 	struct FRun { FString S; FWbFont F; FWbCol C; };
@@ -618,6 +657,7 @@ void FWbUi::DrawToolOptions()
 	float X = R.X + 4.0f;
 	for (int32 i = 0; i < T->Options.Num(); ++i)
 	{
+		if (!OptionShown(*T, i)) { continue; }      // night 4: an option whose year has not come is not shown
 		const FWbRect B(X, R.Y + 3.0f, 32.0f, 32.0f);
 		const bool bOn = i == ToolOption;
 		bool bHover = false, bHeld = false;
@@ -631,7 +671,7 @@ void FWbUi::DrawToolOptions()
 		D.Text(B.X + 29.0f, B.Y + 29.0f, Key, F, bOn ? P->AccentText : P->Text3, 1.0f);
 		X += 34.0f;
 	}
-	if (T->Options.Num() > 0)
+	if (NShown > 0)
 	{
 		X += 2.0f + 2.0f;
 		VLine(X, R.Y + 7.0f, 24.0f, P->Line);

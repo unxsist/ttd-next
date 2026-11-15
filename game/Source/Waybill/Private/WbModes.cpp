@@ -1978,6 +1978,33 @@ void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Te
 			if (Len > 1.0) { RopeXf.Add(FTransform(FRotationMatrix::MakeFromZ(Dir / Len).ToQuat(), Mid, FVector(0.0004, 0.0004, Len / 100.0))); }
 		}
 	}
+	// Mooring lines: a berthed ship made fast from its bow and stern to bollards on the quay (whichever side has land)
+	for (const FWbShipView& S : InShips)
+	{
+		if (!S.bVisible || !S.bBerthed) { continue; }
+		const FWbAssetInfo* Info = S.Asset.IsNone() ? nullptr : FWbAssets::Get().Find(S.Asset);
+		if (!Info) { continue; }
+		const FWbRailFrame Hull = FWbRailFrame::Facing(FVector(S.Pos.X, S.Pos.Y, S.WaterZ) - Origin, FVector(S.Dir.X, S.Dir.Y, 0.0), FVector::UpVector);
+		double Beam = S.Beam, Free = 1.2;
+		if (Info->Sidecar.IsValid()) { Info->Sidecar->TryGetNumberField(TEXT("beam"), Beam); Info->Sidecar->TryGetNumberField(TEXT("freeboard"), Free); }
+		const FVector2D Left(-S.Dir.Y, S.Dir.X);
+		const auto Dry = [Map](const FVector2D& P) { return !Map || !Map->IsWater(FMath::FloorToInt32(P.X / 8.0), FMath::FloorToInt32(P.Y / 8.0)); };
+		const double Side = Dry(S.Pos + Left * (Beam * 0.5 + 3.0)) ? 1.0 : Dry(S.Pos - Left * (Beam * 0.5 + 3.0)) ? -1.0 : 0.0;
+		if (Side == 0.0) { continue; }
+		for (const TCHAR* End : { TEXT("bow"), TEXT("stern") })
+		{
+			const FVector* At = Info->Anchors.Find(FName(End));
+			if (!At) { continue; }
+			const FVector Deck = Hull.Point(FVector(At->X, At->Y * 0.85, FMath::Max(At->Z, Free))) + Origin;
+			const double Out = FCString::Strcmp(End, TEXT("bow")) == 0 ? 4.0 : -4.0;   // the lines lead fore and aft along the quay
+			const FVector2D B2 = FVector2D(Deck.X, Deck.Y) + Left * Side * (Beam * 0.5 + 2.2) + S.Dir * Out;
+			const FVector Bollard(B2.X, B2.Y, (Terrain ? Terrain->HeightAt(B2.X, B2.Y) : S.WaterZ + 2.0) + 0.5);
+			const FVector A = WbRail::ToUE(Deck - Origin), B = WbRail::ToUE(Bollard - Origin);
+			const FVector Dir = B - A;
+			const double Len = Dir.Size();
+			if (Len > 50.0 && Len < 2500.0) { RopeXf.Add(FTransform(FRotationMatrix::MakeFromZ(Dir / Len).ToQuat(), (A + B) * 0.5, FVector(0.0005, 0.0005, Len / 100.0))); }
+		}
+	}
 	for (auto It = Crews.CreateIterator(); It; ++It)
 	{
 		if (It.Value().Seen >= 0.0) { continue; }

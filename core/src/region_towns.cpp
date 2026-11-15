@@ -552,6 +552,11 @@ void Gen::build_places() {
                         Tile& t = m.tile(i, j);
                         t.ground = static_cast<u8>(Ground::Park);
                         const u32 trh = h3(i, j, 133);
+                        // Paths: a cross through the middle (gravel), and the trees keep off them.
+                        if (i == x0 + pw / 2 || j == y0 + ph / 2) {
+                            t.ground = static_cast<u8>(Ground::Gravel);
+                            continue;
+                        }
                         if ((i == x0 || j == y0 || i == x0 + pw - 1 || j == y0 + ph - 1) && trh % 2 == 0) { // trees round its edge
                             t.forest_type = static_cast<u8>(ct.find_object(trh % 4 == 0 ? "tree_lime_a" : "tree_beech_a") + 1);
                             t.forest_density = 150;

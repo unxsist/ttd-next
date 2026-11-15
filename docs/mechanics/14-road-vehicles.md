@@ -665,7 +665,7 @@ Where the code differs from 8.1 to 8.7, this is what it does (api.md 24 has the 
 - **Long trips**: a coarse guide leads the route search. Each tile chunk (32 tiles) is two nodes, its
   roads and its motorway. They are joined where a road crosses into the next chunk (at the best speed
   of those that do), where a motorway meets a road, and by bridges and slip links. The guide's
-  distance from the goal, less one chunk and weighted 3/2, is the estimate where it beats the
+  distance from the goal, less one chunk and weighted 5/2, is the estimate where it beats the
   straight-line one (weighted 5/2). The search then follows the way round a river and onto a motorway
   instead of flooding the towns between. The guide is a pure function of the map, refreshed at a
   tick's first search from the chunks written since. A goal's distances are kept per goal and top

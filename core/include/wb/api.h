@@ -299,6 +299,8 @@ private:
     mutable std::mutex out_mutex_;   // guards the fields below
     std::shared_ptr<const Snapshot> snapshot_;
     std::shared_ptr<const MapSnapshot> map_snapshot_;
+    u32 map_snap_tick_ = 0;   // the tick the map's picture was taken
+    u32 commands_done_ = 0;   // World::commands_done then
     std::vector<Event> events_;
     std::vector<Command> inbox_;
     // The demand overlay and the places' destinations (docs/core/api.md 19.3), gathered once a

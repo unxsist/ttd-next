@@ -210,8 +210,13 @@ void Sim::publish() {
 void Sim::publish_locked() {
     using namespace api_impl;
     std::shared_ptr<const MapSnapshot> map_snap = map_snapshot_;
-    const bool stale = map_snap == nullptr || map_snap->land_revision != world_.land_revision || map_snap->track_revision != world_.track_revision ||
-                       map_snap->meta_revision != world_.meta_revision;
+    // The map's picture: at once when track, names or a command changed it; when only the towns' own
+    // building moved the land (every few ticks in a busy region), at most every kLandRefreshTicks (a
+    // full map picture costs milliseconds on a 32 km map: the buildings' list, the map's chunk table).
+    constexpr u32 kLandRefreshTicks = 10;
+    const bool land_due = map_snap != nullptr && map_snap->land_revision != world_.land_revision &&
+                          (commands_done_ != world_.commands_done || world_.tick < map_snap_tick_ || world_.tick - map_snap_tick_ >= kLandRefreshTicks);
+    const bool stale = map_snap == nullptr || land_due || map_snap->track_revision != world_.track_revision || map_snap->meta_revision != world_.meta_revision;
     if (stale) {
         auto fresh = std::make_shared<MapSnapshot>();
         fresh->land_revision = world_.land_revision;
@@ -309,6 +314,8 @@ void Sim::publish_locked() {
             fresh->lines.push_back(std::move(v));
         }
         map_snap = std::move(fresh);
+        map_snap_tick_ = world_.tick;
+        commands_done_ = world_.commands_done;
     }
 
     auto snap = std::make_shared<Snapshot>();

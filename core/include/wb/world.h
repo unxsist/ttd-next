@@ -781,6 +781,7 @@ struct World {
     // ---- derived ----
     TrackGraph graph;
     bool graph_dirty = true;
+    u32 commands_done = 0;   // commands executed (not state: neither saved nor hashed); the snapshot shows their effect at once
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
     // While a map is made (the region generator): a placed building leaves the yards round it to one

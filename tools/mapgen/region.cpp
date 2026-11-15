@@ -703,6 +703,42 @@ struct Region {
         return out;
     }
 
+    // A road from tile a to tile b as an evenly interleaved staircase (Bresenham over tiles, each
+    // tile one arm in and one out), joined to what is there at both ends.
+    Command staircase(i32 ax, i32 ay, i32 bx, i32 by, i32 cls, i32 surface) const {
+        std::vector<std::pair<i32, i32>> pts;
+        const i32 dx = std::abs(bx - ax), dy = std::abs(by - ay), sx = bx > ax ? 1 : -1, sy = by > ay ? 1 : -1;
+        i32 x = ax, y = ay;
+        i64 err = 0;
+        pts.emplace_back(x, y);
+        // 4-connected: each step moves along x or along y, whichever keeps closest to the line.
+        while (x != bx || y != by) {
+            const i64 ex = err + dy; // error after a step along x
+            const i64 ey = err - dx; // ... along y
+            if (y == by || (x != bx && std::abs(ex) <= std::abs(ey))) {
+                x += sx;
+                err = ex;
+            } else {
+                y += sy;
+                err = ey;
+            }
+            pts.emplace_back(x, y);
+        }
+        std::vector<RoadItem> items;
+        for (std::size_t k = 0; k < pts.size(); ++k) {
+            RoadItem it;
+            it.x = pts[k].first;
+            it.y = pts[k].second;
+            for (const std::size_t n : {k - 1, k + 1}) {
+                if (n >= pts.size()) continue;
+                const i32 ddx = pts[n].first - it.x, ddy = pts[n].second - it.y;
+                it.arms = static_cast<u8>(it.arms | (ddy < 0 ? 1 : ddx > 0 ? 2 : ddy > 0 ? 4 : 8));
+            }
+            items.push_back(it);
+        }
+        return cmd::build_road(items, cls, surface);
+    }
+
     // ---- Roads between the places, by class, with the game's own routed road tool ----
     void road_network() {
         struct Edge {
@@ -758,8 +794,14 @@ struct Region {
             for (std::size_t k = 1; k < way.size() && ok; ++k) {
                 const i32 qx = way[k].first, qy = way[k].second;
                 if (k + 1 < way.size() && (mark[ti(qx, qy)] & kMarkWater) != 0) continue; // no waypoint in the water
-                const Command c = tool::drag_road(w.map, px, py, qx, qy, opt);
-                const CmdResult r = w.execute(c);
+                // First as an even staircase (a step east, a step north, ...): the engine draws that
+                // as a straight slant road. Where it meets water or a building, the routed drag.
+                Command c = staircase(px, py, qx, qy, opt.cls, opt.surface);
+                CmdResult r = w.plan(c).ok() ? w.execute(c) : CmdResult{};
+                if (!r.ok() || c.ext.empty()) {
+                    c = tool::drag_road(w.map, px, py, qx, qy, opt);
+                    r = w.execute(c);
+                }
                 if (r.ok()) {
                     tiles += static_cast<i64>(c.ext.size() / 3);
                     px = qx;
@@ -1319,7 +1361,7 @@ bool airport_site(Sim& sim, i32 layout, i32 cx, i32 cy, i32& ox, i32& oy, i32& o
     return best >= 0;
 }
 
-int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& g) {
+int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& g, const std::string& save_at_first_fare) {
     const double rss0 = rss_mb();
     auto t0 = std::chrono::steady_clock::now();
     Sim sim(content);
@@ -1361,6 +1403,11 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
         const Plan plan = sim.plan(cmd::build_airport(x, y, rot, layout, -2));
         const CmdResult r = w.execute(cmd::build_airport(x, y, rot, layout, -2));
         st[k] = r.id;
+        {
+            i32 fw, fh;
+            airport_extent(w.content->airports[static_cast<std::size_t>(layout)], rot, fw, fh);
+            std::printf("  camera: %d %d 700 (the middle of %s's airport)\n", x + fw / 2, y + fh / 2, p.name.c_str());
+        }
         std::printf("  airport for %s at (%d, %d) rot %d: %s, cost %lld (earthworks %lld), %lld houses and %lld people in reach; sited in %.2f s\n", p.name.c_str(), x, y, rot,
                     r.ok() ? "built" : err_text(r.err), static_cast<long long>(plan.cost), static_cast<long long>(plan.cost_earth), static_cast<long long>(plan.info[0]),
                     static_cast<long long>(plan.info[1]), since(t0));
@@ -1400,6 +1447,19 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
             if (e.type == EventType::CargoDelivered && e.mode == kModeAir) income += e.value;
         }
         ev.clear();
+        // The smoke's save (tools/smoke/v04/two_airports.sh): once a fare has been paid, with the
+        // others still flying, write it and stop.
+        if (!save_at_first_fare.empty() && income > 0) {
+            std::vector<u8> out;
+            sim.save_state(out);
+            const bool wrote = write_file(save_at_first_fare.c_str(), out.data(), out.size());
+            int flying = 0;
+            for (u32 i = 0; i < w.aircraft.slot_count(); ++i)
+                if (w.aircraft.alive_at(i) && w.aircraft.at(i).airport == kNoId) ++flying;
+            std::printf("  saved %s at tick %d (%.1f MB): fares %lld so far, %d aircraft in the air\n", save_at_first_fare.c_str(), t, static_cast<double>(out.size()) / 1048576.0,
+                        static_cast<long long>(income), flying);
+            return wrote ? 0 : 1;
+        }
     }
     const double run = since(t0);
     std::printf("  a game year: %d take-offs, %d landings, %d holds; fares %lld, landing fees %lld; money %lld -> %lld\n", takeoffs, landings, holds, static_cast<long long>(income),
@@ -1422,6 +1482,7 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
 int main(int argc, char** argv) {
     std::string content_dir = "content", out, preview;
     bool do_play = false;
+    std::string play_save;
     Region g;
     int scale = 4;
     for (int i = 1; i + 1 < argc; ++i) {
@@ -1432,9 +1493,10 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--out") == 0) out = argv[i + 1];
         if (std::strcmp(argv[i], "--preview") == 0) preview = argv[i + 1];
         if (std::strcmp(argv[i], "--scale") == 0) scale = std::max(1, std::atoi(argv[i + 1]));
+        if (std::strcmp(argv[i], "--play-save") == 0) play_save = argv[i + 1];
     }
     for (int i = 1; i < argc; ++i)
-        if (std::strcmp(argv[i], "--play") == 0) do_play = true;
+        if (std::strcmp(argv[i], "--play") == 0 || std::strcmp(argv[i], "--play-save") == 0) do_play = true;
     if (g.N != 1024 && g.N != 2048 && g.N != 4096) {
         std::fprintf(stderr, "--size must be 1024, 2048 or 4096\n");
         return 2;
@@ -1479,7 +1541,7 @@ int main(int argc, char** argv) {
         gr.hd.shrink_to_fit();
         gr.mark.clear();
         gr.mark.shrink_to_fit();
-        return play(content, bytes, gr);
+        return play(content, bytes, gr, play_save);
     }
     return ok ? 0 : 1;
 }

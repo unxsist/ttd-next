@@ -293,7 +293,8 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
                    " m. A station needs the guideway level along the whole platform: build it where the guideway is level, or lay that stretch level first.";
         return "Turnouts, platforms, depots and bridges need level track; this track climbs here.";
     case Err::FormationDiffers:
-        return "The track already here is at " + num(n1) + " m and this would be at " + num(n2) + " m. Rails must meet at the same height.";
+        return "The track already here is at " + num(n1) + " m and this would be at " + num(n2) +
+               " m. Rails must meet at the same height: join it where the line can reach its level, or cross it on a bridge or in a tunnel.";
     case Err::BridgeTooHigh: return "A bridge here would stand " + num(n1) + " m tall, and the tallest kind stands " + num(n2) + " m. Lead the track lower.";
     case Err::BridgeNeedsStraight:
         return "Track must run straight on for " + num(n1) + (n1 == 1 ? " tile" : " tiles") + " beyond the end of a bridge, where the bridge rests on the bank.";

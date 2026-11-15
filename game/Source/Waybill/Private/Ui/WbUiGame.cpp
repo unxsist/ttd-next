@@ -145,15 +145,19 @@ namespace
 		{ 98, 98, 96 }, { 134, 126, 104 }, { 54, 86, 108 }, { 112, 108, 102 }, { 114, 102, 86 }, { 120, 116, 110 }, { 112, 110, 104 }, { 84, 104, 76 } };
 }
 
-void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px, bool bQuiet)
+void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px, bool bQuiet, int32 Stride)
 {
 	// The land as a printed map: ground kinds, woods, light from the north-west; K pixels to a tile, BGRA, north up.
-	const int32 Tw = Map.width(), Th = Map.height(), Pw = Tw * K, Ph = Th * K;
+	// On a big map one tile in Stride each way (a pixel each): the picture is never larger than it is shown.
+	Stride = FMath::Max(1, Stride);
+	if (Stride > 1) { K = 1; }
+	const int32 Tw = Map.width() / Stride, Th = Map.height() / Stride, Pw = Tw * K, Ph = Th * K;
 	Px.SetNumZeroed(Pw * Ph * 4);
-	for (int32 Ty = 0; Ty < Th; ++Ty)
+	for (int32 Sy = 0; Sy < Th; ++Sy)
 	{
-		for (int32 Tx = 0; Tx < Tw; ++Tx)
+		for (int32 Sx = 0; Sx < Tw; ++Sx)
 		{
+			const int32 Tx = Sx * Stride, Ty = Sy * Stride;
 			const wb::Tile& T = Map.tile(Tx, Ty);
 			const uint8* C = GroundRgb[FMath::Min<int32>(T.ground, 15)];
 			const float Slope = float(Map.corner(Tx, Ty + 1) - Map.corner(Tx + 1, Ty));
@@ -185,7 +189,7 @@ void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px, bool bQuiet)
 			{
 				for (int32 x = 0; x < K; ++x)
 				{
-					uint8* P = &Px[((Ph - 1 - (Ty * K + y)) * Pw + Tx * K + x) * 4];
+					uint8* P = &Px[((Ph - 1 - (Sy * K + y)) * Pw + Sx * K + x) * 4];
 					P[0] = Out[0]; P[1] = Out[1]; P[2] = Out[2]; P[3] = 255;
 				}
 			}
@@ -644,12 +648,15 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 
 	// ---- the mini-map picture: the simulation's map, north up, four pixels to a tile ----
 	{
-		const int32 Tw = Map.width(), Th = Map.height(), K = FMath::Clamp(256 / FMath::Max(1, FMath::Max(Tw, Th)), 1, 8);
-		const int32 Pw = Tw * K, Ph = Th * K;
+		// Night 3: a region (4,096 tiles) is drawn a pixel for every few tiles: never more than 1,024 px across.
+		const int32 St = FMath::Max(1, FMath::Max(Map.width(), Map.height()) / 1024);
+		const int32 Tw = Map.width(), Th = Map.height(), K = St > 1 ? 1 : FMath::Clamp(256 / FMath::Max(1, FMath::Max(Tw, Th)), 1, 8);
+		const int32 Pw = (Tw / St) * K, Ph = (Th / St) * K;
 		TArray<uint8> Px;
-		WbUiMapPixels(Map, K, Px);
+		WbUiMapPixels(Map, K, Px, false, St);
 		auto Put = [&](int32 X, int32 Y, uint8 R, uint8 G, uint8 B, float A)
 		{
+			X /= St; Y /= St;      // overlays are placed in a full-size picture's pixels, then fall onto the strided one
 			if (X < 0 || Y < 0 || X >= Pw || Y >= Ph) { return; }
 			uint8* P = &Px[((Ph - 1 - Y) * Pw + X) * 4];     // row 0 is the north edge
 			P[0] = uint8(FMath::Lerp(float(P[0]), float(B), A)); P[1] = uint8(FMath::Lerp(float(P[1]), float(G), A)); P[2] = uint8(FMath::Lerp(float(P[2]), float(R), A)); P[3] = 255;

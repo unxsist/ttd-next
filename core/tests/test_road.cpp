@@ -563,3 +563,19 @@ WB_TEST(forty_buses_cost_little) {
     std::printf("  40 buses on one road: %.1f microseconds a tick; %u out of the depot, %u queued\n", us, out, queued);
     WB_EXPECT(us < 2000.0);
 }
+
+WB_TEST(stops_and_depots_face_the_road_by_themselves) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    // On the road: a drive-through stop. Beside it, north of the road: a bay opening south.
+    Command c = tool::road_stop(w.map, 40, kRow, false);
+    WB_EXPECT_EQ(c.a[2], kPartBusStop);
+    c = tool::road_stop(w.map, 40, kRow + 1, true);
+    WB_EXPECT_EQ(c.a[2], kPartLorryBay);
+    WB_EXPECT_EQ(c.a[3], kEdgeS);
+    WB_EXPECT(w.plan(c).ok());
+    c = tool::road_depot(w.map, 41, kRow - 1);
+    WB_EXPECT_EQ(c.a[2], kEdgeN);
+    WB_EXPECT(w.plan(c).ok());
+}

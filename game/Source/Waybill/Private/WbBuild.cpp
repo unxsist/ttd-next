@@ -2076,6 +2076,33 @@ void AWbBuild::BuildGhost()
 					Box(PA, PB, EW, 0.06, Faded(Edge, 0.7f));
 				}
 			}
+			// The shelter's footprint on the run's middle tile, at the back of each platform, and its eaves faint above.
+			if (!bRemove && Laid <= 0.0)
+			{
+				int32 Lo = MAX_int32, Hi = MIN_int32;
+				for (const wb::PlanItem& O : P.items)
+				{
+					if (O.what != wb::PlanWhat::Platform || (bNS ? O.x != Item.x : O.y != Item.y)) { continue; }
+					Lo = FMath::Min(Lo, bNS ? int32(O.y) : int32(O.x));
+					Hi = FMath::Max(Hi, bNS ? int32(O.y) : int32(O.x));
+				}
+				if ((bNS ? Item.y : Item.x) == (Lo + Hi) / 2)
+				{
+					for (int32 S = -1; S <= 1; S += 2)
+					{
+						for (const double Zs : { Z + 0.05, Z + 2.8 })
+						{
+							const double In = 2.5, Out = 3.7;
+							const FVector2D Q[4] = {
+								bNS ? FVector2D(X0 + 4.0 + S * In, Y0 + 1.0) : FVector2D(X0 + 1.0, Y0 + 4.0 + S * In),
+								bNS ? FVector2D(X0 + 4.0 + S * In, Y0 + 7.0) : FVector2D(X0 + 7.0, Y0 + 4.0 + S * In),
+								bNS ? FVector2D(X0 + 4.0 + S * Out, Y0 + 7.0) : FVector2D(X0 + 7.0, Y0 + 4.0 + S * Out),
+								bNS ? FVector2D(X0 + 4.0 + S * Out, Y0 + 1.0) : FVector2D(X0 + 1.0, Y0 + 4.0 + S * Out) };
+							for (int32 i = 0; i < 4; ++i) { Box(FVector(Q[i].X, Q[i].Y, Zs), FVector(Q[(i + 1) & 3].X, Q[(i + 1) & 3].Y, Zs), EW, 0.05, Faded(Edge, Zs > Z + 1.0 ? 0.35f : 0.6f)); }
+						}
+					}
+				}
+			}
 		}
 		if (Item.what == wb::PlanWhat::Land)
 		{

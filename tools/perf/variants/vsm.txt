@@ -2,3 +2,4 @@
 cvar.r.Shadow.Virtual.ResolutionLodBiasDirectional = -0.5
 cvar.r.Shadow.Virtual.SMRT.RayCountDirectional = 8
 cvar.r.Shadow.Virtual.SMRT.SamplesPerRayDirectional = 4
+perf.governor = 0

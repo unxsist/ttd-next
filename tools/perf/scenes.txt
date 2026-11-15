@@ -3,6 +3,7 @@
 #   tools/perf/paths.py), plane (the camera follows the first aircraft, 30 s), load (start from the main menu: perf-cpu).
 # The region saves of 1905, 1965 and 2030 with a busy company come from perf-cpu's makers (tools/perf/saves/).
 region1935 | C:\ttd\perf\saves\region1935.wbsave | targets/region1935.json | paths
+airports1935 | C:\ttd\smoke\v04\two_airports.wbsave | targets/airports1935.json | paths
 plane1935  | C:\ttd\smoke\v04\two_airports.wbsave | - | plane
 busy1905 | C:\ttd\perf\saves\busy_1905.wbsave | targets/busy1905.json | paths
 busy1965 | C:\ttd\perf\saves\busy_1965.wbsave | targets/busy1965.json | paths

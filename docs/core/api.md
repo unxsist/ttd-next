@@ -1906,6 +1906,12 @@ who changed to other lines").
 **Events**: `CargoTransferred` (80): `a` vehicle id, `b` station, `c` cargo, `d` units, `value`
 the leg's money: show it as a floating number at the station like `CargoDelivered`. Event
 `mode` (core 1) says which pool the vehicle id is in.
+`FirstArrival` (81): the first cargo from one place reached another (once per pair and cargo):
+`a` origin id, `b` destination id, `c` cargo, `d` bits (1 origin is an industry, 2 destination is
+an industry, 4 it changed on the way), `value` the vehicle id. `news_first_arrival(snapshot,
+event)` gives the news line: "The first passengers from Upton have arrived in Midford, changing on
+the way." A good moment for the news ticker and a little sound: the network just did something
+the player built it for.
 
 ### 19.4 For vehicle pools of other modes (cores 1, 4, 5)
 

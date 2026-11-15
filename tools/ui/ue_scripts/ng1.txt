@@ -30,4 +30,20 @@ jshot n03_sallowwold_in_game
 xkey I
 wait 20
 jshot n04_water_mode
+# the demand map mode on the coast county: the world dims, arcs between places, rings and names, the biggest numbered
+demand on
+wait 30
+cam set 1024 1024 20 62 3000
+wait 90
+xkey N
+wait 90
+jshot n05_demand_map
+demandcard
+wait 20
+jshot n06_demand_card
+xkey Escape
+xmouse ui:demand:Freight
+xclick
+wait 30
+jshot n07_demand_freight
 quit

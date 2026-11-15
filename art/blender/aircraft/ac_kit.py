@@ -381,16 +381,21 @@ def orient_out(ob, out_fn):
     return ob
 
 
-def side_windows(fus, ys, z0, z1, wdt, r, slot="glass_cabin", frame_slot="m_air_seam", off=0.004, frame=0.012, name="windows"):
+def side_windows(fus, ys, z0, z1, wdt, r, slot="glass_cabin", frame_slot="m_air_seam", off=0.006, frame=0.012, name="windows"):
     """Rows of windows on both sides of a fuselage at stations ys, from z0 to z1, each wdt wide: glass on a dark frame."""
     out = []
+    # as few triangles as the skin's curvature allows: a fan where its chord stays above the skin, rings where it would dip
+    R = max(min(float(fus.w(y)) for y in ys), 0.3)
+    sag = (0.5 * max(wdt, z1 - z0) + frame) ** 2 / (2.0 * R)
+    rings = (0.0, 1.0) if sag < off * 0.8 else ((0.0, 0.5, 1.0) if sag / 4.0 < off * 0.8 else (0.0, 0.33, 0.67, 1.0))
+    step = max(0.04, min(0.12, (wdt + z1 - z0) / 10.0))
     for side in (1, -1):
         def where(a, b, o):
             return fus.on_side(a, b, side, o)
         gl = [rrect(y - wdt / 2, y + wdt / 2, z0, z1, r) for y in ys]
         fr = [rrect(y - wdt / 2 - frame, y + wdt / 2 + frame, z0 - frame, z1 + frame, r + frame) for y in ys]
-        g = patch(lambda a, b: where(a, b, off), gl, slot, name=f"{name}_g")
-        f = patch(lambda a, b: where(a, b, off * 0.5), fr, frame_slot, name=f"{name}_f")
+        g = patch(lambda a, b: where(a, b, off), gl, slot, name=f"{name}_g", rings=rings, step=step)
+        f = patch(lambda a, b: where(a, b, off * 0.5), fr, frame_slot, name=f"{name}_f", rings=rings, step=step)
         for o in (g, f):
             orient_out(o, lambda c, s=side: fus.normal(c))
             out.append(o)
@@ -1068,7 +1073,7 @@ def fus_titles(fus, y0, y1, z0, h, slot="m_air_livery", seed=1, sides=(1, -1), o
         for (r0, r1, b0, b1) in rects:
             a0, a1 = sorted((ymap(r0), ymap(r1)))
             outl.append([(a0, z0 + b0), (a1, z0 + b0), (a1, z0 + b1), (a0, z0 + b1)])
-        ob = patch(lambda a, b, s=side: fus.on_side(a, b, s, off), outl, slot, name=name, rings=(0.0, 0.34, 0.67, 1.0), step=0.06)
+        ob = patch(lambda a, b, s=side: fus.on_side(a, b, s, off), outl, slot, name=name, rings=(0.0, 0.5, 1.0), step=max(0.06, h * 0.12))
         orient_out(ob, lambda c: fus.normal(c))
         obs.append(ob)
     return obs
@@ -1098,7 +1103,7 @@ def wing_letters(wing, s0, s1, xc0, xc1, slot="m_paint_black", seed=3, off=0.005
             p, n = wing.surface(a, xc0 + b * hc, True)
             p = p + n * off
             return Vector((p.x * side, p.y, p.z))
-        ob = patch(where, outl, slot, name=name, rings=(0.0, 0.5, 1.0), step=0.06)
+        ob = patch(where, outl, slot, name=name, rings=(0.0, 0.5, 1.0), step=0.1)
         orient_out(ob, lambda c: Vector((0, 0, 1)))
         obs.append(ob)
     return obs

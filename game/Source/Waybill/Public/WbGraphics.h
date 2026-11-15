@@ -7,7 +7,7 @@
  * The memory side of Settings, Graphics. Levels run 0 Low to 3 Ultra (3 is the game as it was made).
  *  - Light (global illumination): Ultra and High trace the scene's real geometry on the card (hardware ray tracing
  *    for Lumen); Medium and Low trace Lumen's own distance fields and switch ray tracing off, which frees its
- *    structures (2.2 GB on the 4 km county).
+ *    structures (2.2 GB on the 4 km county). Low also renders at 75 % of the screen, upscaled.
  *  - Textures: the texture and Nanite streaming pools (how much of the art stays sharp on the card).
  *  - View distance: how fine the land is round the camera (terrain.cell_px), how far the ground's fine detail reaches
  *    (ground.window_m).

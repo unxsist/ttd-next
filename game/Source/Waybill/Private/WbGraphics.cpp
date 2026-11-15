@@ -49,6 +49,9 @@ void WbGraphics::Apply(int32 Gi, int32 Textures, int32 ViewDist)
 	static const float Pool[3] = { 700.0f, 1200.0f, 2200.0f }, Nanite[3] = { 192.0f, 256.0f, 384.0f };
 	Set(TEXT("r.Streaming.PoolSize"), Textures < 3 ? Pool[Textures] : 0.0f, Textures == 3);
 	Set(TEXT("r.Nanite.Streaming.StreamingPoolSize"), Textures < 3 ? Nanite[Textures] : 0.0f, Textures == 3);
+	// Low renders at three quarters of the screen and lets the upscaler make it whole: the renderer's own buffers
+	// (Lumen, shadows, the upscaler's history) shrink with it, and the frame costs about two thirds.
+	Set(TEXT("r.ScreenPercentage"), 75.0f, Gi > 0);
 	// View distance: the land's cells (pixels a cell may cover through the lens) and the ground's fine detail (metres round the camera).
 	static const float CellPx[4] = { 28.0f, 20.0f, 14.0f, 12.0f }, Window[4] = { 1024.0f, 1536.0f, 2048.0f, 2048.0f };
 	Tune(TEXT("terrain.cell_px"), CellPx[ViewDist]);

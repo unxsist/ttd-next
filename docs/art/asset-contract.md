@@ -1025,8 +1025,8 @@ row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 
   run to the tile's edges and the towpath over them).
 - Quays (station parts): `quay_stone_1850_a`, `quay_concrete_1950_a`, one tile, the water edge at -Y (`water_edge_y`), top
   1.0 to 3.0 m above the water (`water_z` per placement; the wall reaches 4 m below the top), anchors `berth_*`, `pile_*`,
-  `crane_*`. Cranes are their own assets with a slewing part (kind `rotor`, axis Z) and, for the container crane, a
-  trolley. `boatyard_a`: one tile, the slipway into the water at -Y, the shed behind; may overhang 1 to 2 m onto the land
+  `crane_*`. Clutter is separate (`prop_quay_barrels_a`, `prop_quay_crates_a`, category `prop`): scatter it, turned and mixed, so a row of quay tiles never repeats. Cranes are their own assets with a slewing part (kind `rotor`, axis Z) and, for the container crane, a
+  trolley. `boatyard_a` (about 1870, timber) and `boatyard_1960_a` (steel, from 1950): one tile, the slipway into the water at -Y, the shed behind; may overhang 1 to 2 m onto the land
   behind, never onto the neighbours.
 
 ## Aircraft and airports (aircraft artist, 2026-11-15; `art/blender/aircraft/`, game numbers in `docs/mechanics/18-aircraft-and-airports.md`)

@@ -346,19 +346,21 @@ def quay_scene(era=1850):
                                ("near", dict(shot=(32.0, 70.0, 2.8, 30.0), az=210.0, target=(-6.0, -3.0, 0.5)))], target=tgt)
 
 
-def boatyard_scene():
+def boatyard_scene(aid="boatyard_a"):
     lib_reset()
     init()
     objs = []
-    objs += place("building", "boatyard_a", seed=80)
+    objs += place("building", aid, seed=80)
+    q = "quay_concrete_1950_a" if "1960" in aid else "quay_stone_1850_a"
     for k, x in enumerate((-8.0, 8.0)):
-        objs += place("building", "quay_stone_1850_a", x=x, seed=81 + k)
+        objs += place("building", q, x=x, seed=81 + k)
     harbour_ground(-1.5, x0=-60.0, x1=60.0, y_edge=-4.0)
     try:
-        objs += place("ship", "ship_narrowboat_1850_a", x=4.0, y=-7.5, z=-1.5, yaw=90.0, loaded=False, seed=84)
+        objs += place("ship", "ship_motorbarge_1905_a" if "1960" in aid else "ship_narrowboat_1850_a", x=10.0 if "1960" in aid else 4.0, y=-4.0 - 2.6 - 0.3 if "1960" in aid else -7.5,
+                      z=-1.5, yaw=90.0, loaded=False, seed=84)
     except Exception as e:  # noqa: BLE001
         print("boatyard_scene:", e)
-    shoot("boatyard_a", objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("near", dict(shot=(26.0, 65.0, 2.8, 32.0), az=215.0, target=(-1.0, -0.5, 0.6)))],
+    shoot(aid, objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("near", dict(shot=(26.0, 65.0, 2.8, 32.0), az=215.0, target=(-1.0, -0.5, 0.6)))],
           target=(0.0, -1.0, 0.0))
 
 
@@ -383,8 +385,8 @@ def main():
             canal_scene()
         elif vid.startswith("quay_"):
             quay_scene(int(vid[5:]))
-        elif vid == "boatyard":
-            boatyard_scene()
+        elif vid.startswith("boatyard"):
+            boatyard_scene("boatyard_a" if vid == "boatyard" else vid)
 
 
 if __name__ == "__main__":

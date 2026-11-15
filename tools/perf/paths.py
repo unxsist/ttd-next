@@ -14,6 +14,7 @@ Every path starts with a 3 s settle shot (named settle_*) that the reports leave
 the run's whole-run numbers, as a player's jump would be.
 Each measured shot is named <path>_<n>; the reports group by the part before the first underscore.
 
+--profilegpu: a ProfileGPU dump with mesh draw events in the game's log, 4.5 s into each path's first shot.
 --stills: no settle shots (the director's shots mode settles each still itself).
 --ab variants.txt: an A/B run in one load. Each line "name: cvar=value cvar=value ..." is a variant; the first line is the
 base and must name every cvar the others change. Each variant sets its cvars (console commands at its first settle shot)
@@ -30,6 +31,8 @@ def main():
     ab, seconds = None, None
     stills = '--stills' in args
     if stills: args.remove('--stills')
+    profgpu = '--profilegpu' in args          # a ProfileGPU dump (with mesh draw events) in the log, 5 s into each path
+    if profgpu: args.remove('--profilegpu')
     if '--ab' in args:
         i = args.index('--ab'); ab = args[i + 1]; del args[i:i + 2]
     if '--seconds' in args:
@@ -62,6 +65,8 @@ def main():
         _shot(*a, **k)
         while pending:
             lines.append(f'at 0.0 cmd {pending.pop(0)}')
+        if profgpu and not a[0].startswith('settle_') and a[0].endswith('_1') and a[1] >= 6:
+            lines.extend(['at 4.0 cmd r.EmitMeshDrawEvents 1', 'at 4.5 cmd ProfileGPU', 'at 5.5 cmd r.EmitMeshDrawEvents 0'])
 
     def path(p, pre='', S=SECONDS, cmds=()):
         n = lambda k: f'{pre}{p}_{k}'

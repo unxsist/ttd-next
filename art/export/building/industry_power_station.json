@@ -61,17 +61,16 @@
    31.1
   ]
  },
- "tris": 86299,
+ "tris": 66950,
  "materials": [
-  "m_brick_red",
-  "m_brick_buff",
-  "m_ashlar_trim",
-  "m_stone_concrete",
-  "m_iron",
   "m_paving_cinder",
   "glass_water_puddle",
   "m_paving_setts",
+  "m_brick_red",
+  "m_brick_buff",
+  "m_ashlar_trim",
   "m_paint",
+  "m_iron",
   "m_timber_bare",
   "m_brass",
   "nosnow_interior",
@@ -86,14 +85,15 @@
   "m_corrugated",
   "glass_water_pond",
   "m_stone_rubble",
+  "m_stone_concrete",
   "m_matte",
   "foliage_grass"
  ],
  "vertex_color": true,
  "textures": 41,
- "bytes": 83109412,
+ "bytes": 81251300,
  "problems": [
-  "86299 triangles, over the 60000 guideline for 'building'"
+  "66950 triangles, over the 60000 guideline for 'building'"
  ],
  "notes": "Municipal electricity works of about 1905 on 3 x 3 tiles: a generating hall of red brick with buff bands (gable to the street, great doors, a big round-headed window, round-headed windows between pilasters, a glazed lantern on the ridge), a boiler house with a louvred ridge ventilator, two round brick chimneys of 28 and 31 m, a coal siding along the front (y = -9.4, rail top about 0.3 m, a buffer stop at the -X end, running out at the +X edge) with two loaded wagons over the hopper, a bucket elevator in a corrugated-iron tower and a covered gantry into the boiler house, brick coal staithes heaped with coal, a timber natural-draught cooling tower over its pond at the back left, a fenced transformer compound with an H-pole of insulators and a switch house at the back right, a setted forecourt with a gas lamp and a cable drum on a handcart. No moving parts. Anchors: chimney_a, chimney_b (smoke, heavy and continuous), steam_a (the engines' exhaust on the hall roof), steam_b / steam_c (the cooling tower: a big plume all the time), soot_boilers, light_firing (a firing door glowing, emit_hearth), door (the hall's great doors). Front (-Y) is the yard's railway side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground (cinders, mud, setts) is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -101,11 +101,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 9.5,
-  "coverage": 0.377,
-  "area_m2": 4417.2,
-  "borrowed_faces": 32445,
-  "seconds": 6.5,
+  "px_per_m": 9.6,
+  "coverage": 0.39,
+  "area_m2": 4411.03,
+  "borrowed_faces": 17906,
+  "seconds": 7.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -118,10 +118,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.364,
-   0.063,
-   0.189,
-   0.404
+   0.365,
+   0.061,
+   0.188,
+   0.407
   ]
  },
  "footprint_m": [

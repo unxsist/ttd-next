@@ -152,6 +152,10 @@ struct TrackItem {
     i8 level = 0;       // surface: the formation's low level. Bridge: deck level. Tunnel: track level.
     u8 bridge_kind = 0; // bridge: index into Content::bridges
     u8 rail = 0;        // LayTrack: kRailPlain for ordinary track, kRailMaglev for a guideway
+    // LayTrack, BuildPlatform (docs/mechanics/19 4.5): the company's own surface track on this tile is
+    // relaid on this formation (all its pieces; `piece` is added if it is not there). For a station on
+    // track that climbs, a branch from a climbing tile, and the ramps either side.
+    bool relay = false;
 };
 
 // One tile layer of a SetRail command: the rail kind its track shall have.
@@ -324,6 +328,9 @@ Command lift_track(const std::vector<TrackItem>& items);
 inline Command build_platform(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station = kNoId, i32 layer = 0) {
     return make(CmdType::BuildPlatform, x, y, axis | (layer << 4), length, level, static_cast<i32>(station));
 }
+// The same with track relaid first (TrackItem::relay; docs/mechanics/19 4.4): the platform tiles' track
+// levelled and the ramps either side re-profiled, in one command (tool::platform makes it).
+Command build_platform_relaying(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station, const std::vector<TrackItem>& relay);
 inline Command build_depot(i32 x, i32 y, i32 entry_edge, i32 level, i32 rail = 0) { return make(CmdType::BuildDepot, x, y, entry_edge, level, rail); }
 inline Command remove_depot(u32 depot) { return make(CmdType::RemoveDepot, static_cast<i32>(depot)); }
 inline Command create_town(i32 cx, i32 cy, std::string_view name) {

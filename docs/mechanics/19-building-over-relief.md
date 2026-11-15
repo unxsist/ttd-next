@@ -140,8 +140,10 @@ The drag's rules for existing track, all already in force, now tested one by one
 - **Continuing from an end** starts at that track's level and heading; a drag from the end of a
   climbing piece continues the climb's level at the node.
 - **Branching** from a node in the middle of track: the first new piece shares that tile when it
-  starts in it (a turnout); the tile must be flat (a turnout on a climbing tile is refused with
-  `NeedsLevelTrack` at that tile).
+  starts in it (a turnout). A turnout needs a level tile: on a tile where the company's line climbs,
+  the tool relays that tile level at the height the line meets it with and re-profiles the line
+  either side within the gradient (`TrackItem::relay`, half the pieces' price plus the earthworks),
+  in the same command. A station on climbing track is levelled the same way (4.4).
 - **Joining** by ending on track: the end level is that track's level at the node; the last
   piece makes the turnout.
 - **A second track beside the first**: an independent line one tile over; where it starts or
@@ -188,4 +190,5 @@ including the plan. `wb_drag_probe` measures it.
    axis to a piece.
 2. **Inclined decks and bores** (spec 01 allows one level a tile). Would let a long viaduct
    climb across a valley instead of holding its level. Needs the deck art to slope.
-3. **Re-profiling existing track** so that a branch can start on a climbing tile.
+3. **Re-profiling across junctions.** Relaying follows a plain line only; a ramp that would have to
+   pass a junction, a bridge or a tunnel at another level is not attempted.

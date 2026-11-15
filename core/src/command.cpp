@@ -1393,7 +1393,8 @@ Command pack_items(CmdType type, const std::vector<TrackItem>& items) {
     for (const TrackItem& it : items) {
         c.ext.push_back(it.x);
         c.ext.push_back(it.y);
-        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.formation) << 8) | (static_cast<i32>(it.rail & 3) << 16));
+        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.formation) << 8) | (static_cast<i32>(it.rail & 3) << 16) |
+                        (it.relay ? (1 << 20) : 0));
         c.ext.push_back((static_cast<i32>(it.level) & 0xFF) | (static_cast<i32>(it.bridge_kind) << 8));
     }
     return c;
@@ -1412,6 +1413,17 @@ Command lay_track(const std::vector<TrackItem>& items, const std::vector<TrackCu
     return c;
 }
 Command lift_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LiftTrack, items); }
+
+Command build_platform_relaying(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station, const std::vector<TrackItem>& relay) {
+    Command c = pack_items(CmdType::BuildPlatform, relay);
+    c.a[0] = x;
+    c.a[1] = y;
+    c.a[2] = axis;
+    c.a[3] = length;
+    c.a[4] = level;
+    c.a[5] = static_cast<i32>(station);
+    return c;
+}
 
 Command set_rail(const std::vector<RailItem>& items) {
     Command c = make(CmdType::SetRail);
@@ -1471,6 +1483,7 @@ void track_items_of(const Command& c, std::vector<TrackItem>& out) {
         it.level = static_cast<i8>(static_cast<u8>(c.ext[i + 3] & 0xFF));
         it.bridge_kind = static_cast<u8>((c.ext[i + 3] >> 8) & 0xFF);
         it.rail = static_cast<u8>((c.ext[i + 2] >> 16) & 3);
+        it.relay = ((c.ext[i + 2] >> 20) & 1) != 0;
         out.push_back(it);
     }
 }

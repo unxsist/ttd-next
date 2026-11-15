@@ -13,8 +13,11 @@
 //                                      an airport where the core allows one: the nearest place to (x, y) tiles (default the
 //                                      map's middle) that plans clean, at least <metres> from the airport before
 //   airline <vehicle id> <n>           a line between the last two airports, n aircraft of that type bought for it
+//   busline <vehicle id> <n> [lorry]   (core 1's roads) a stop on a straight street near the middle of each of the two
+//                                      largest towns, a depot by the first, a line between them and n vehicles bought
 //   run <seconds>                      the game runs on (30 ticks a second)
 //   save <file.wbsave>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -27,6 +30,10 @@
 #include "wb/command.h"
 #include "wb/content.h"
 #include "wb/plan.h"
+#if __has_include("wb/station.h")
+#include "wb/station.h"
+#define SCENE_ROADS 1
+#endif
 
 using namespace wb;
 
@@ -174,12 +181,85 @@ int main(int argc, char** argv) {
                 if (!submit(sim, cmd::buy_aircraft(line_id, k % 2 == 0 ? a : b), "aircraft")) return 1;
                 sim.step(30 * 40);   // forty seconds apart
             }
+#ifdef SCENE_ROADS
+        } else if (cmd == "busline") {
+            std::string veh, kindw;
+            i32 count = 1;
+            in >> veh >> count >> kindw;
+            const bool lorry = kindw == "lorry";
+            auto snap = sim.snapshot();
+            const Map& m = snap->map->map;
+            std::vector<const TownStatus*> towns;
+            for (const TownStatus& t : snap->towns) towns.push_back(&t);
+            std::sort(towns.begin(), towns.end(), [](const TownStatus* a, const TownStatus* b) { return a->population > b->population; });
+            if (towns.size() < 2) { std::printf("  needs two towns\n"); return 1; }
+            std::vector<u32> stations;
+            for (int k = 0; k < 2; ++k) {
+                const TownStatus& t = *towns[size_t(k)];
+                bool ok = false;
+                for (i32 r = 1; r < 30 && !ok; ++r)
+                    for (i32 dy = -r; dy <= r && !ok; ++dy)
+                        for (i32 dx = -r; dx <= r && !ok; ++dx) {
+                            if (std::max(std::abs(dx), std::abs(dy)) != r) continue;
+                            const i32 x = t.cx + dx, y = t.cy + dy;
+                            if (!m.has_tile(x, y)) continue;
+                            const u16 rd = m.tile(x, y).road;
+                            const u16 arms = rd & 15u, cls = (rd >> 4) & 7u;
+                            if (cls < 2 || (arms != 5u && arms != 10u)) continue;
+                            const Command c = cmd::build_road_stop(x, y, lorry ? kPartLorryStop : kPartBusStop, arms == 5u ? 0 : 1, -2);
+                            if (!sim.plan(c).ok()) continue;
+                            sim.submit(c);
+                            sim.step(2);
+                            snap = sim.snapshot();
+                            stations.push_back(snap->map->stations.back().id);
+                            std::printf("  stop at (%d, %d) in %s, station %u\n", x, y, t.name.c_str(), stations.back());
+                            ok = true;
+                        }
+                if (!ok) { std::printf("  no stop in %s\n", t.name.c_str()); return 1; }
+            }
+            // a depot on free land beside a road, near the first town
+            u32 depot = kNoId;
+            {
+                const TownStatus& t = *towns[0];
+                bool ok = false;
+                for (i32 r = 2; r < 40 && !ok; ++r)
+                    for (i32 dy = -r; dy <= r && !ok; ++dy)
+                        for (i32 dx = -r; dx <= r && !ok; ++dx) {
+                            if (std::max(std::abs(dx), std::abs(dy)) != r) continue;
+                            for (i32 e = 0; e < 4 && !ok; ++e) {
+                                const Command c = cmd::build_road_depot(t.cx + dx, t.cy + dy, e);
+                                if (!sim.plan(c).ok()) continue;
+                                sim.submit(c);
+                                sim.step(2);
+                                snap = sim.snapshot();
+                                depot = snap->map->depots.back().id;
+                                std::printf("  depot at (%d, %d) door %d\n", t.cx + dx, t.cy + dy, e);
+                                ok = true;
+                            }
+                        }
+                if (!ok) { std::printf("  no depot\n"); return 1; }
+            }
+            if (!submit(sim, cmd::create_line(), "line")) return 1;
+            snap = sim.snapshot();
+            const u32 line_id = snap->map->lines.back().id;
+            for (const u32 st : stations) if (!submit(sim, cmd::line_add_stop(line_id, st, 0, 0), "stop")) return 1;
+            const i32 vt = content->find_vehicle(veh);
+            if (vt < 0) { std::printf("  no vehicle %s\n", veh.c_str()); return 1; }
+            if (!submit(sim, cmd::line_set_consist(line_id, {vt}), "consist")) return 1;
+            for (i32 k = 0; k < count; ++k) {
+                if (!submit(sim, cmd::buy_road_vehicle(line_id, depot), "vehicle")) return 1;
+                sim.step(30 * 25);
+            }
+#endif
         } else if (cmd == "run") {
             double s = 10;
             in >> s;
             sim.step(int(s * 30));
             const auto snap = sim.snapshot();
             std::printf("  ran %.0f s: year %d, %zu aircraft\n", s, snap->year, snap->aircraft.size());
+#ifdef SCENE_ROADS
+            for (const auto& v : snap->road_vehicles) std::printf("    road vehicle %u state %u station %u\n", v.id, v.state, v.station);
+#endif
             for (const auto& ap : snap->airports) std::printf("    airport %u: tiles (%d, %d) %d x %d rot %u level %d, landing toward end %u\n", ap.station, ap.x0, ap.y0, ap.w, ap.h, ap.rot, ap.level, ap.wind_end);
             for (const auto& a : snap->aircraft) std::printf("    aircraft %u phase %u at (%.0f, %.0f, %.0f)\n", a.id, a.phase, a.px / 256000.0, a.py / 256000.0, a.pz / 256000.0);
         } else if (cmd == "save") {

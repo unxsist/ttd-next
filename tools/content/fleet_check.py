@@ -82,7 +82,7 @@ def main():
             runway = a[a.index('runway') + 1:a.index('runway') + 3]
             reach = (-(runway[0] == 'paved'), -int(runway[1]))
         if cap:  # small and cheap against big and cheap per unit are both choices
-            return (num(v, 'max_speed'), cap, -price, -price / cap, -run, -run / cap, num(v, 'reliability', 900)) + reach
+            return (num(v, 'max_speed'), cap, -price, -price / cap, -run, -run / cap, num(v, 'reliability', 900), num(v, 'fare', 1000)) + reach
         return (num(v, 'max_speed'), num(v, 'power'), num(v, 'tractive'), -price, -run, num(v, 'reliability', 900))
     seen = set()
     for y in range(1850, 2051):

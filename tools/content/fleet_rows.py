@@ -162,6 +162,10 @@ AIR = [
     ('aircraft_1971_jumbo_a', 'Pelican jumbo', (1970, 2010), 380, 400, 900, 270, 500, 'paved', 200, 9000, 160000, 22000, 30),
     ('aircraft_1989_narrowbody_a', 'Kite narrowbody', (1988, 2040), 160, 150, 820, 250, 450, 'paved', 140, 4000, 70000, 8500, 30),
     ('aircraft_1996_regional_a', 'Shearwater regional', (1995, 2040), 80, 60, 650, 210, 400, 'paved', 100, 2200, 40000, 4800, 30),
+    ('aircraft_1958_quadjet_a', 'Gannet jet', (1958, 1985), 150, 150, 900, 260, 450, 'paved', 200, 3500, 75000, 12000, 25),
+    ('aircraft_1933_feeder_a', 'Chough feeder', (1933, 1952), 8, 10, 210, 100, 150, 'grass', 36, 150, 4500, 700, 20),
+    ('aircraft_1932_large_a', 'Bustard airliner', (1931, 1950), 38, 40, 190, 110, 200, 'grass', 48, 700, 14000, 2600, 20),
+    ('aircraft_2046_bwb_a', 'Skimmer blended wing', (2046, 0), 450, 400, 900, 260, 500, 'paved', 250, 9000, 200000, 20000, 30),
     ('aircraft_2038_ecommuter_a', 'Swallow electric commuter', (2035, 0), 19, 10, 400, 150, 200, 'grass', 40, 500, 15000, 900, 20),
 ]
 

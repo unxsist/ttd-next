@@ -1846,13 +1846,13 @@ vehicle bus_2000_a
   maker "Fenwold"
   mode road
   role coach
-  length 12133
+  length 12330
   mass 12500
   power 200000
   tractive 45000
   max_speed 25000
   brake 2400
-  guide 2716 8666
+  guide 2815 8615
   price 9200
   running_cost 1900
   capacity passengers 70
@@ -2105,6 +2105,29 @@ vehicle bus_1998_artic_a
   life 18
   reliability 880
   traction diesel
+end
+
+vehicle bus_2024_ev_a
+  name "Fenwold electric bus"
+  duty town_bus
+  maker "Fenwold"
+  mode road
+  role coach
+  length 12330
+  mass 13000
+  power 250000
+  tractive 50000
+  max_speed 25000
+  brake 2400
+  guide 2815 8615
+  price 13000
+  running_cost 700
+  capacity passengers 70
+  cab front
+  years 2024 0
+  life 15
+  reliability 880
+  traction electric
 end
 
 vehicle lorry_1905_coal
@@ -3307,6 +3330,306 @@ vehicle lorry_1948_wood
   traction diesel
 end
 
+vehicle lorry_1962_coal
+  name "Dunmore cab-over lorry (coal)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_coal
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity coal 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_grain
+  name "Dunmore cab-over lorry (grain)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_grain
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity grain 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_pulp
+  name "Dunmore cab-over lorry (pulp)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_pulp
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity pulp 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_iron_ore
+  name "Dunmore cab-over lorry (ore)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_iron_ore
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity iron_ore 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_flour
+  name "Dunmore cab-over lorry (flour)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_flour
+  mode road
+  role wagon
+  asset lorry_1962_box_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity flour 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_planks
+  name "Dunmore cab-over lorry (timber)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_planks
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity planks 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_paper
+  name "Dunmore cab-over lorry (paper)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_paper
+  mode road
+  role wagon
+  asset lorry_1962_box_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity paper 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_steel
+  name "Dunmore cab-over lorry (steel)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_steel
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity steel 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_goods
+  name "Dunmore cab-over lorry (goods)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_goods
+  mode road
+  role wagon
+  asset lorry_1962_box_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity goods 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_oil
+  name "Dunmore cab-over lorry (oil tanker)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_oil
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity oil 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_fuel
+  name "Dunmore cab-over lorry (fuel tanker)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_fuel
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity fuel 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1962_wood
+  name "Dunmore cab-over lorry (log)"
+  duty lorry
+  maker "Dunmore"
+  successor lorry_1985_wood
+  mode road
+  role wagon
+  asset lorry_1962_a
+  length 7506
+  mass 9000
+  power 120000
+  tractive 40000
+  max_speed 22222
+  brake 1800
+  guide 1103 5653
+  price 5000
+  running_cost 700
+  capacity wood 10
+  cab front
+  years 1960 1990
+  life 18
+  reliability 880
+  traction diesel
+end
+
 vehicle lorry_1972_coal
   name "Carrow articulated lorry (coal)"
   duty lorry
@@ -3614,6 +3937,294 @@ vehicle lorry_1972_wood
   capacity wood 22
   cab front
   years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_coal
+  name "Brackley rigid lorry (coal)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_tipper_a
+  length 8730
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1365 6265
+  price 7500
+  running_cost 850
+  capacity coal 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_grain
+  name "Brackley rigid lorry (grain)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity grain 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_pulp
+  name "Brackley rigid lorry (pulp)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity pulp 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_iron_ore
+  name "Brackley rigid lorry (ore)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_tipper_a
+  length 8730
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1365 6265
+  price 7500
+  running_cost 850
+  capacity iron_ore 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_flour
+  name "Brackley rigid lorry (flour)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity flour 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_planks
+  name "Brackley rigid lorry (timber)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity planks 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_paper
+  name "Brackley rigid lorry (paper)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity paper 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_steel
+  name "Brackley rigid lorry (steel)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity steel 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_goods
+  name "Brackley rigid lorry (goods)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity goods 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_oil
+  name "Brackley rigid lorry (oil tanker)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity oil 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_fuel
+  name "Brackley rigid lorry (fuel tanker)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity fuel 14
+  cab front
+  years 1984 2015
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1985_wood
+  name "Brackley rigid lorry (log)"
+  duty lorry
+  maker "Brackley"
+  mode road
+  role wagon
+  asset lorry_1985_a
+  length 8726
+  mass 12000
+  power 180000
+  tractive 50000
+  max_speed 25000
+  brake 2000
+  guide 1363 6263
+  price 7500
+  running_cost 850
+  capacity wood 14
+  cab front
+  years 1984 2015
   life 18
   reliability 880
   traction diesel
@@ -5672,6 +6283,22 @@ vehicle tanker1960_fuel
   life 35
   asset ship_bulk_1960_tank_a
 end
+
+vehicle waterbus_passengers
+  name "Water bus (passengers)"
+  duty passenger
+  mode water
+  waters canal
+  length 26000
+  beam 5200
+  max_speed 5556
+  price 6000
+  running_cost 700
+  capacity passengers 100
+  years 1998 0
+  life 30
+  asset ship_waterbus_1998_a
+end
 vehicle aircraft_1928_trimotor_a
   name "Ibis trimotor"
   duty airliner
@@ -5772,6 +6399,23 @@ vehicle aircraft_1996_regional_a
   air approach 58333 cruise_level 400 runway paved 100 fee 2200
   years 1995 2040
   life 30
+end
+
+vehicle aircraft_1958_quadjet_a
+  name "Gannet jet"
+  duty airliner
+  mode air
+  role coach
+  length 45000
+  mass 41500
+  max_speed 250000
+  price 75000
+  running_cost 12000
+  capacity passengers 150
+  capacity2 mail 150
+  air approach 72222 cruise_level 450 runway paved 200 fee 3500
+  years 1958 1985
+  life 25
 end
 
 vehicle aircraft_2038_ecommuter_a

@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "WbMapData.h"
+#include "Math/Float16.h"
 
 class FWbLand;
 struct FWbTrackLine;
@@ -37,6 +38,9 @@ struct FWbTrackLine;
  * chunk, 128 KB for both textures) around the camera only; every field here is local (nothing
  * reaches further than 24 m), so a chunk can be built from its own tiles and a three-tile rim.
  */
+/** big maps and memory: the fields are stored as half floats (2 cm at 16 m; half the memory of float). */
+using FWbField = TArray<FFloat16>;
+
 class WAYBILL_API FWbGround
 {
 public:
@@ -75,10 +79,10 @@ public:
 	double Size() const { return N * Cell; }
 
 	// Row 0 is the south edge. Distances are clamped at the Max values above (Road at 24 m here, 8 m in the texture).
-	TArray<float> Edge, Barrier, Road, Track, Building, Tree, Wear, Wet;
+	FWbField Edge, Barrier, Road, Track, Building, Tree, Wear, Wet;
 
 	/** Bilinear sample of a field at a map position; Outside beyond the region. */
-	float Sample(const TArray<float>& Field, double X, double Y, float Outside) const;
+	float Sample(const FWbField& Field, double X, double Y, float Outside) const;
 
 	/** The field a position lies in. Beyond the map: one made up per patch of backdrop. */
 	FParcel ParcelAt(double X, double Y) const;
@@ -103,9 +107,9 @@ public:
 	TArray<FGate> Gates;
 
 private:
-	void SplatSegment(TArray<float>& Field, const FVector2D& A, const FVector2D& B, float MaxD) const;
-	void SplatBox(TArray<float>& Field, const FVector2D& Centre, const FVector2D& LocalMin, const FVector2D& LocalMax, double YawCw, float MaxD) const;
-	void SplatCapsule(TArray<float>& Field, const FVector2D& A, const FVector2D& B, double R0, double R1, float Value) const;
+	void SplatSegment(FWbField& Field, const FVector2D& A, const FVector2D& B, float MaxD) const;
+	void SplatBox(FWbField& Field, const FVector2D& Centre, const FVector2D& LocalMin, const FVector2D& LocalMax, double YawCw, float MaxD) const;
+	void SplatCapsule(FWbField& Field, const FVector2D& A, const FVector2D& B, double R0, double R1, float Value) const;
 
 	const FWbMapData* Map = nullptr;
 	TArray<int32> TileParcel;

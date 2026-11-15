@@ -63,7 +63,7 @@ namespace
 	}
 }
 
-void FWbGround::SplatSegment(TArray<float>& Field, const FVector2D& A, const FVector2D& B, float MaxD) const
+void FWbGround::SplatSegment(FWbField& Field, const FVector2D& A, const FVector2D& B, float MaxD) const
 {
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.X, B.X) - MaxD - Min) / Cell), 0, N - 1);
 	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.X, B.X) + MaxD - Min) / Cell), 0, N - 1);
@@ -78,13 +78,13 @@ void FWbGround::SplatSegment(TArray<float>& Field, const FVector2D& A, const FVe
 			const FVector2D P(Min + (I + 0.5) * Cell, MinYM + (J + 0.5) * Cell);
 			const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
 			const float D = float((A + AB * T - P).Size());
-			float& F = Field[J * N + I];
-			F = FMath::Min(F, D);
+			FFloat16& F = Field[J * N + I];
+			F = FMath::Min(float(F), D);
 		}
 	}
 }
 
-void FWbGround::SplatBox(TArray<float>& Field, const FVector2D& Centre, const FVector2D& LocalMin, const FVector2D& LocalMax, double YawCw, float MaxD) const
+void FWbGround::SplatBox(FWbField& Field, const FVector2D& Centre, const FVector2D& LocalMin, const FVector2D& LocalMax, double YawCw, float MaxD) const
 {
 	const double Reach = FMath::Max(LocalMin.Size(), LocalMax.Size()) + MaxD;
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((Centre.X - Reach - Min) / Cell), 0, N - 1);
@@ -99,13 +99,13 @@ void FWbGround::SplatBox(TArray<float>& Field, const FVector2D& Centre, const FV
 			const double DX = Min + (I + 0.5) * Cell - Centre.X, DY = MinYM + (J + 0.5) * Cell - Centre.Y;
 			const double LX = DX * C - DY * S, LY = DX * S + DY * C;
 			const double OX = FMath::Max3(LocalMin.X - LX, LX - LocalMax.X, 0.0), OY = FMath::Max3(LocalMin.Y - LY, LY - LocalMax.Y, 0.0);
-			float& F = Field[J * N + I];
-			F = FMath::Min(F, float(FMath::Sqrt(OX * OX + OY * OY)));
+			FFloat16& F = Field[J * N + I];
+			F = FMath::Min(float(F), float(FMath::Sqrt(OX * OX + OY * OY)));
 		}
 	}
 }
 
-void FWbGround::SplatCapsule(TArray<float>& Field, const FVector2D& A, const FVector2D& B, double R0, double R1, float Value) const
+void FWbGround::SplatCapsule(FWbField& Field, const FVector2D& A, const FVector2D& B, double R0, double R1, float Value) const
 {
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.X, B.X) - R1 - Min) / Cell), 0, N - 1);
 	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.X, B.X) + R1 - Min) / Cell), 0, N - 1);
@@ -121,13 +121,13 @@ void FWbGround::SplatCapsule(TArray<float>& Field, const FVector2D& A, const FVe
 			const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
 			const double D = (A + AB * T - P).Size();
 			const float V = Value * float(1.0 - FMath::SmoothStep(R0, R1, D));
-			float& F = Field[J * N + I];
-			F = FMath::Max(F, V);
+			FFloat16& F = Field[J * N + I];
+			F = FMath::Max(float(F), V);
 		}
 	}
 }
 
-float FWbGround::Sample(const TArray<float>& Field, double X, double Y, float Outside) const
+float FWbGround::Sample(const FWbField& Field, double X, double Y, float Outside) const
 {
 	if (N <= 1 || Field.Num() != N * N)
 	{
@@ -140,9 +140,9 @@ float FWbGround::Sample(const TArray<float>& Field, double X, double Y, float Ou
 	}
 	const int32 I = FMath::Min(FMath::FloorToInt32(U), N - 2), J = FMath::Min(FMath::FloorToInt32(V), N - 2);
 	const float FX = float(U - I), FY = float(V - J);
-	const float* R0 = &Field[J * N + I];
-	const float* R1 = R0 + N;
-	return FMath::Lerp(FMath::Lerp(R0[0], R0[1], FX), FMath::Lerp(R1[0], R1[1], FX), FY);
+	const FFloat16* R0 = &Field[J * N + I];
+	const FFloat16* R1 = R0 + N;
+	return FMath::Lerp(FMath::Lerp(float(R0[0]), float(R0[1]), FX), FMath::Lerp(float(R1[0]), float(R1[1]), FX), FY);
 }
 
 FWbGround::FParcel FWbGround::ParcelAt(double X, double Y) const
@@ -185,14 +185,14 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		Min = -Margin;
 		MinYM = -Margin;
 	}
-	Edge.Init(MaxEdge, N * N);
-	Barrier.Init(MaxBarrier, N * N);
-	Road.Init(24.0f, N * N);
-	Track.Init(MaxTrack, N * N);
-	Building.Init(MaxBuilding, N * N);
-	Tree.Init(0.0f, N * N);
-	Wear.Init(0.0f, N * N);
-	Wet.Init(0.0f, N * N);
+	Edge.Init(FFloat16(MaxEdge), N * N);
+	Barrier.Init(FFloat16(MaxBarrier), N * N);
+	Road.Init(FFloat16(24.0f), N * N);
+	Track.Init(FFloat16(MaxTrack), N * N);
+	Building.Init(FFloat16(MaxBuilding), N * N);
+	Tree.Init(FFloat16(0.0f), N * N);
+	Wear.Init(FFloat16(0.0f), N * N);
+	Wet.Init(FFloat16(0.0f), N * N);
 	Gates.Reset();
 	FWbAssets& Assets = FWbAssets::Get();
 
@@ -201,8 +201,8 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 	TArray<uint8> BlockE, BlockN;     // the east edge / the north edge of a tile is closed
 	BlockE.SetNumZeroed(M.W * M.H);
 	BlockN.SetNumZeroed(M.W * M.H);
-	TArray<float> FreeBarrier;        // distance to barriers that do not stand on a tile edge
-	FreeBarrier.Init(MaxBarrier, N * N);
+	FWbField FreeBarrier;        // distance to barriers that do not stand on a tile edge
+	FreeBarrier.Init(FFloat16(MaxBarrier), N * N);
 	struct FLine { FVector2D A, B; };
 	TArray<FLine> FreeLines;
 	int32 OnEdge = 0;
@@ -473,8 +473,8 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			{
 				const FVector2D P(Min + (I + 0.5) * Cell, MinYM + (J + 0.5) * Cell);
 				const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - Pad.From, AB) / L2, 0.0, 1.0) : 0.0;
-				float& F = Road[J * N + I];
-				F = FMath::Min(F, float((Pad.From + AB * T - P).Size()) + Pad.RoadNarrow);
+				FFloat16& F = Road[J * N + I];
+				F = FMath::Min(float(F), float((Pad.From + AB * T - P).Size()) + Pad.RoadNarrow);
 			}
 		}
 	}
@@ -705,8 +705,8 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 				const float* R0 = &Low[J0 * HN + I0];
 				const float* R1 = R0 + HN;
 				const float L = FMath::Lerp(FMath::Lerp(R0[0], R0[1], FX), FMath::Lerp(R1[0], R1[1], FX), FY);
-				float& W = Wet[J * N + I];
-				W = FMath::Max(W, L);
+				FFloat16& W = Wet[J * N + I];
+				W = FMath::Max(float(W), L);
 			}
 		});
 	}
@@ -726,7 +726,7 @@ void FWbGround::UpdateTrack(const TArray<FWbTrackLine>& TrackLines, double MinX,
 	if (I1 < I0 || J1 < J0) { return; }
 	for (int32 J = J0; J <= J1; ++J)
 	{
-		for (int32 I = I0; I <= I1; ++I) { Track[J * N + I] = MaxTrack; }
+		for (int32 I = I0; I <= I1; ++I) { Track[J * N + I] = FFloat16(MaxTrack); }
 	}
 	// Every piece of line near the rectangle, splatted into the rectangle only.
 	const double RX0 = Min + I0 * Cell - MaxTrack, RX1 = Min + (I1 + 1) * Cell + MaxTrack, RY0 = MinYM + J0 * Cell - MaxTrack, RY1 = MinYM + (J1 + 1) * Cell + MaxTrack;
@@ -749,8 +749,8 @@ void FWbGround::UpdateTrack(const TArray<FWbTrackLine>& TrackLines, double MinX,
 				{
 					const FVector2D P(Min + (I + 0.5) * Cell, MinYM + (J + 0.5) * Cell);
 					const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
-					float& F = Track[J * N + I];
-					F = FMath::Min(F, float((A + AB * T - P).Size()));
+					FFloat16& F = Track[J * N + I];
+					F = FMath::Min(float(F), float((A + AB * T - P).Size()));
 				}
 			}
 		}
@@ -760,7 +760,7 @@ void FWbGround::UpdateTrack(const TArray<FWbTrackLine>& TrackLines, double MinX,
 	for (int32 J = J0; J <= J1; ++J)
 	{
 		const int32 Row = N - 1 - J;      // texture row 0 is the north edge
-		for (int32 I = I0; I <= I1; ++I) { PixelsB[Row * N + I].G = Byte(Track[J * N + I] / MaxTrack); }
+		for (int32 I = I0; I <= I1; ++I) { PixelsB[Row * N + I].G = Byte(float(Track[J * N + I]) / MaxTrack); }
 	}
 	OutTexels = FIntRect(I0, N - 1 - J1, I1 + 1, N - J0);
 }
@@ -786,8 +786,8 @@ void FWbGround::Encode(TArray<FColor>& OutA, TArray<FColor>& OutB) const
 			// values the material reads beyond it, so its edge never shows as a line.
 			const float W = bWindowed ? FMath::Clamp(float(FMath::Min(FMath::Min(I, J), FMath::Min(N - 1 - I, N - 1 - J)) * Cell / FadeM), 0.0f, 1.0f) : 1.0f;
 			auto Far = [W](float V, float FarV) { return FMath::Lerp(FarV, V, W); };
-			OutA[Row * N + I] = FColor(Byte(Far(Edge[K] / MaxEdge, 1.0f)), Byte(Far(Barrier[K] / MaxBarrier, 1.0f)), Byte(Far(Wear[K], 0.0f)), Byte(Far(Wet[K], 0.0f)));
-			OutB[Row * N + I] = FColor(Byte(Far(Road[K] / MaxRoad, 1.0f)), Byte(Far(Track[K] / MaxTrack, 1.0f)), Byte(Far(Building[K] / MaxBuilding, 1.0f)), Byte(Far(Tree[K], 0.0f)));
+			OutA[Row * N + I] = FColor(Byte(Far(float(Edge[K]) / MaxEdge, 1.0f)), Byte(Far(float(Barrier[K]) / MaxBarrier, 1.0f)), Byte(Far(float(Wear[K]), 0.0f)), Byte(Far(float(Wet[K]), 0.0f)));
+			OutB[Row * N + I] = FColor(Byte(Far(float(Road[K]) / MaxRoad, 1.0f)), Byte(Far(float(Track[K]) / MaxTrack, 1.0f)), Byte(Far(float(Building[K]) / MaxBuilding, 1.0f)), Byte(Far(float(Tree[K]), 0.0f)));
 		}
 	});
 }

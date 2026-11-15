@@ -590,6 +590,9 @@ void AWbTerrain::BuildKindMap()
 	});
 	KindMap = TerrainDataTexture(KindN, KindPixels, TF_Nearest, TEXT("WbKindMap"));
 	ParcelMap = TerrainDataTexture(KindN, ParcelPixels, TF_Nearest, TEXT("WbParcelMap"));
+	// big maps and memory: the card has them now; a change works out only its own texels again (UpdateKindMapRegion).
+	KindPixels.Empty();
+	ParcelPixels.Empty();
 }
 
 void AWbTerrain::UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY)
@@ -602,19 +605,24 @@ void AWbTerrain::UpdateKindMapRegion(double MinX, double MinY, double MaxX, doub
 	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((MaxX - KindMin) / KindCell), 0, KindN - 1);
 	const int32 J0 = FMath::Clamp(FMath::FloorToInt32(((KindMin + KindSize) - MaxY) / KindCell), 0, KindN - 1);
 	const int32 J1 = FMath::Clamp(FMath::CeilToInt32(((KindMin + KindSize) - MinY) / KindCell), 0, KindN - 1);
+	// big maps and memory: only the region's texels are worked out, into buffers the upload frees when it is done.
+	const int32 W = I1 - I0 + 1, H = J1 - J0 + 1;
+	FColor* Kinds = new FColor[W * H];
+	FColor* Parcels = new FColor[W * H];
 	for (int32 J = J0; J <= J1; ++J)
 	{
 		const double Y = (KindMin + KindSize) - (J + 0.5) * KindCell;
 		for (int32 I = I0; I <= I1; ++I)
 		{
-			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
+			const int32 K = (J - J0) * W + (I - I0);
+			Kinds[K] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, Parcels[K]);
 		}
 	}
 	for (int32 Pass = 0; Pass < 2; ++Pass)
 	{
-		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(I0, J0, I0, J0, I1 - I0 + 1, J1 - J0 + 1);
-		(Pass == 0 ? KindMap : ParcelMap)->UpdateTextureRegions(0, 1, Region, KindN * sizeof(FColor), sizeof(FColor),
-			reinterpret_cast<uint8*>((Pass == 0 ? KindPixels : ParcelPixels).GetData()), [](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(I0, J0, 0, 0, W, H);
+		(Pass == 0 ? KindMap : ParcelMap)->UpdateTextureRegions(0, 1, Region, W * sizeof(FColor), sizeof(FColor),
+			reinterpret_cast<uint8*>(Pass == 0 ? Kinds : Parcels), [](uint8* Data, const FUpdateTextureRegion2D* Regions) { delete[] reinterpret_cast<FColor*>(Data); delete Regions; });
 	}
 }
 

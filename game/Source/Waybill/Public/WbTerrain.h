@@ -138,7 +138,7 @@ private:
 	int32 RootLevel = 0;
 	double MapSizeM = 0.0;
 	TMap<uint64, FChunk> Live;
-	TSet<uint64> Wanted, Split;
+	TSet<uint64> Wanted, Split, PrevSplit;
 	FVector LastEye = FVector(1e30);
 	int32 Dropped = 0;
 	FVector EyeFwd = FVector(0, 0, -1);

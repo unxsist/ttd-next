@@ -75,6 +75,7 @@ bool AWbTerrain::EyeNow(FVector& OutEyeM) const
 void AWbTerrain::SelectLod(const FVector& EyeM)
 {
 	Wanted.Reset();
+	PrevSplit = MoveTemp(Split);
 	Split.Reset();
 	LastEye = EyeM;
 	// How big a cell may look: the camera's own lens and the screen's width (the game's long lens makes far land big).
@@ -126,7 +127,10 @@ void AWbTerrain::SelectNode(int32 Level, int32 I, int32 J, const FVector& EyeM)
 			bInView = FMath::Acos(FMath::Clamp(C, -1.0, 1.0)) - Spread <= FMath::Acos(ViewCos);
 		}
 		const double CellPixels = (S / 64.0) / (D * PixelAngle);
-		if (CellPixels > (bInView ? CellPx : CellPxOff))
+		// A node split last time stays split until its cells are a quarter under the limit: a camera that hovers at a
+		// level's edge does not rebuild the same chunks back and forth.
+		const double Limit = (bInView ? CellPx : CellPxOff) * (PrevSplit.Contains(Key) ? 0.75 : 1.0);
+		if (CellPixels > Limit)
 		{
 			Split.Add(Key);
 			for (int32 K = 0; K < 4; ++K) { SelectNode(Level - 1, I * 2 + (K & 1), J * 2 + (K >> 1), EyeM); }

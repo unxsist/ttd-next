@@ -1024,8 +1024,23 @@ void FWbUi::DrawNewGame()
 			}
 			if (i == 6)
 			{
-				Ico(TEXT("aircraft"), Shot.X + Shot.W * 0.5f - 16.0f, Shot.Y + 44.0f, 32.0f, P->Text2);
-				D.TextBox(Shot.X, Shot.Y + 84.0f, 26.0f, TEXT("32 km"), FWbFont::W(700, 20.0f), P->Text, Shot.W, 0.5f);
+				// Quality pass: the region is made when the game starts, so it has no map to show yet: its card shows the
+				// era's picture for the year chosen (the loading curtain's, GPT image) under the size.
+				const FString Pic = FWbLoading::EraPicture(NgYear);
+				if (Pic != RegionCardPicturePath) { RegionCardPicturePath = Pic; RegionCardPicture.Reset(!Pic.IsEmpty() ? FImageUtils::ImportFileAsTexture2D(Pic) : nullptr); }
+				if (RegionCardPicture.IsValid())
+				{
+					const float Ar = float(RegionCardPicture->GetSizeX()) / FMath::Max(1.0f, float(RegionCardPicture->GetSizeY()));
+					D.Image(RegionCardPicture.Get(), Shot, FWbCol(1, 1, 1, 1), CoverUV(Ar, Shot.W / Shot.H), FVector4f(3, 3, 3, 3), true);
+					const FWbRect Tag(Shot.X + 6.0f, Shot.B() - 26.0f, 56.0f, 20.0f);
+					D.Fill(Tag, P->OnImage, 3.0f);
+					D.TextBox(Tag.X, Tag.Y, 20.0f, TEXT("32 km"), FWbFont::W(700, 12.0f), P->OnImageText, Tag.W, 0.5f);
+				}
+				else
+				{
+					Ico(TEXT("aircraft"), Shot.X + Shot.W * 0.5f - 16.0f, Shot.Y + 44.0f, 32.0f, P->Text2);
+					D.TextBox(Shot.X, Shot.Y + 84.0f, 26.0f, TEXT("32 km"), FWbFont::W(700, 20.0f), P->Text, Shot.W, 0.5f);
+				}
 			}
 			if (bBusy)
 			{

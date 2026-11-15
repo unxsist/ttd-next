@@ -713,6 +713,8 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	/** The picture behind the curtain (a saved game's; an era's): a JPG or PNG on disk, empty for none. */
 	void SetLoadingPicture(const FString& Path);
 	TStrongObjectPtr<UTexture2D> LoadingPicture;
+	TStrongObjectPtr<UTexture2D> RegionCardPicture;     // New game: the region card's picture (the era's, until the region is made)
+	FString RegionCardPicturePath;
 	FString LoadingPicturePath;
 	double LoadingShownAt = -1.0;
 	float LoadingFill = 0.0f;

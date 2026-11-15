@@ -2279,6 +2279,41 @@ Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 statio
     return c;
 }
 
+Command platform_for(const Map& map, i32 x, i32 y, Axis axis, i32 longest_train_mm, u32 station, u8 company) {
+    if (!map.has_tile(x, y)) return platform(map, x, y, axis, 5, station, company);
+    const Tile& here = map.tile(x, y);
+    if (here.track == piece_bit(kPieceNS)) axis = kAxisNS;
+    else if (here.track == piece_bit(kPieceEW)) axis = kAxisEW;
+    // Long enough for the train and 2 m to spare at each end: whole tiles, at least 3, at most 24.
+    const i32 n = longest_train_mm > 0 ? clamp_of((longest_train_mm + 4000 + kTileMm - 1) / kTileMm, 3, 24) : 5;
+    const i32 dx = axis == kAxisEW ? 1 : 0;
+    const i32 dy = axis == kAxisNS ? 1 : 0;
+    const Piece piece = axis_piece(static_cast<u8>(axis));
+    const auto fits = [&](i32 first) { // tiles first .. first + n - 1 along the axis: plain, free
+        for (i32 k = 0; k < n; ++k) {
+            const i32 tx = x + dx * (first + k), ty = y + dy * (first + k);
+            if (!map.has_tile(tx, ty) || tx < 1 || ty < 1 || tx >= map.width() - 1 || ty >= map.height() - 1) return false;
+            const Tile& t = map.tile(tx, ty);
+            if (t.station != 0 || t.depot != 0 || (t.flags & kTileBlocked) != 0 || t.road != 0) return false;
+            if (t.track != 0 && t.track != piece_bit(piece)) return false; // a turnout or a crossing
+        }
+        return true;
+    };
+    const i32 centred = -(n - 1) / 2;
+    i32 first = centred;
+    for (i32 shift = 0; shift <= n; ++shift) { // centred, then sliding either way, the nearest first
+        if (fits(centred - shift)) {
+            first = centred - shift;
+            break;
+        }
+        if (shift > 0 && fits(centred + shift)) {
+            first = centred + shift;
+            break;
+        }
+    }
+    return platform(map, x + dx * first, y + dy * first, axis, n, station, company);
+}
+
 Command depot(const Map& map, i32 x, i32 y, Edge entry, u8 company) {
     const Node a{2 * x + kEdgeHx[entry], 2 * y + kEdgeHy[entry]};
     // The kind of the track at its door: a maglev depot on a guideway.

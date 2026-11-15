@@ -118,6 +118,12 @@ Command drag_remove(const Map& map, Node from, Node to, const DragOptions& optio
 // new one, or the station the run touches).
 Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 station = kNoId, u8 company = 0);
 
+// A platform that sizes itself (docs/core/api.md 25.8): long enough for the company's longest train
+// (`longest_train_mm`, from the snapshot's TrainView::length_mm; 0: none yet, five tiles), plus a little
+// room, along the track under tile (x, y) (else along `axis`), centred on it as far as it can be while
+// both ends stay clear of turnouts, crossings and other stations. As platform() otherwise.
+Command platform_for(const Map& map, i32 x, i32 y, Axis axis, i32 longest_train_mm, u32 station = kNoId, u8 company = 0);
+
 // A depot on tile (x, y) whose track leaves through `entry`. The level is that of track
 // already at that node, else the ground.
 Command depot(const Map& map, i32 x, i32 y, Edge entry, u8 company = 0);

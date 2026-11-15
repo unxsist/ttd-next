@@ -695,3 +695,26 @@ WB_TEST(relief_double_track_in_one_drag_with_signals) {
     for (const TrackItem& t : si) pairs += t.signals == 3;
     WB_EXPECT(pairs >= 6);
 }
+
+WB_TEST(relief_a_platform_sizes_itself_for_the_longest_train) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(10, 20), west_node(60, 20), tool::DragOptions{}));
+    // A branch near x 40 (a turnout there): the platform keeps clear of it.
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(40, 20), south_node(46, 26), tool::DragOptions{}));
+    // A 90 m train: 12 tiles; pointed at x 38, it slides west off the turnout.
+    const Command c = tool::platform_for(w.map, 38, 20, kAxisNS, 90000);
+    WB_EXPECT_EQ(c.a[3], 12);
+    WB_EXPECT_EQ(c.a[2] & 15, kAxisEW);
+    const i32 x0 = c.a[0];
+    for (i32 x = x0; x < x0 + 12; ++x) WB_EXPECT(w.map.tile(x, 20).track == piece_bit(kPieceEW)); // no turnout under it
+    WB_EXPECT(x0 + 11 >= 36); // as near the pointer as that allows
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    // No train yet: five tiles, centred.
+    const Command d = tool::platform_for(w.map, 20, 20, kAxisEW, 0);
+    WB_EXPECT_EQ(d.a[3], 5);
+    WB_EXPECT_EQ(d.a[0], 18);
+}

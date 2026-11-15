@@ -1,0 +1,72 @@
+// roads-engine (quality pass): the roads drawn as geometry along their centre lines, so a road runs in any heading and
+// round any curve (docs/core/api.md 24.3): the carriageway draped on the land, and in towns a kerb and a raised footway
+// either side; on main roads in the country a hard strip; junctions as one pad whose kerbs round the corners; dead ends
+// as a turning head. Everything uses the road kit's own materials (setts, tarred and modern tarmac, earth, kerbs,
+// footways, paint), so a generated piece and a kit piece look the same where both are seen.
+//
+// The input is plain: centre lines with samples, junctions with the ends of the roads that meet there, dead ends. It is
+// filled from the simulation's road geometry (present::build_road_geometry) when the core has it, else from the road
+// net of the four headings (FromNet: straight runs, the L bends as quarter arcs). Geometry is made per chunk of 32 x 32
+// tiles near the camera, a few chunks a frame, and again only where the roads changed.
+#pragma once
+
+#include "CoreMinimal.h"
+
+class AActor;
+class FWbRoadNet;
+class UInstancedStaticMeshComponent;
+class UPrimitiveComponent;
+class UMaterialInterface;
+class UStaticMesh;
+struct FWbRoadTile;
+namespace wb { class Map; }
+
+class WAYBILL_API FWbRoadSurface
+{
+public:
+	struct FSample { FVector P = FVector::ZeroVector; FVector2D D = FVector2D(1, 0); double Dist = 0.0; };   // map metres; P.Z the road's height when on a deck
+	struct FLine { TArray<FSample> S; uint8 Cls = 2, Surface = 3; bool bDeck = false; bool bTown = false; };
+	/** Where a road meets a junction: the end of its centre line (at the junction's edge), pointing out of the junction. */
+	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; };
+	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; };
+	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; };
+	struct FInput { TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; };
+
+	/**
+	 * roads-core's geometry (docs/core/api.md 24.3) as input, when the core has it: runs as lines, junctions with the
+	 * directions their roads come in at (a chord meets an edge at 45 degrees), dead ends. False when the core has none.
+	 */
+	static bool FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, int32 Y1, TFunctionRef<bool(int32 X, int32 Y)> InTown, FInput& Out);
+	/** The road net of four headings as input, for the tiles in [X0, X1) x [Y0, Y1). */
+	static void FromNet(const FWbRoadNet& Net, int32 X0, int32 Y0, int32 X1, int32 Y1, TFunctionRef<bool(int32 X, int32 Y)> InTown, FInput& Out);
+
+	/**
+	 * Every frame: the chunks near the camera (CamMap, map metres) that are not made yet, or whose roads changed (Dirty
+	 * tiles), are made, a few a frame; far ones are dropped. MakeInput fills a chunk's input.
+	 */
+	void Update(AActor* Owner, const FVector& CamMap, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt,
+		TFunctionRef<void(int32 X0, int32 Y0, int32 X1, int32 Y1, FInput& Out)> MakeInput);
+	/** The roads changed on these tiles (their chunks are made again), or everywhere (Tiles null: a new era, a new map). */
+	void MarkDirty(const TSet<FIntPoint>* Tiles);
+	void Reset();
+	bool IsOn() const { return bOn; }
+	void SetOn(bool bInOn) { bOn = bInOn; }
+	int32 NumChunks() const { return Chunks.Num(); }
+
+	static constexpr int32 ChunkTiles = 32;
+
+private:
+	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Num };
+	struct FChunk { TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; };
+	/** One material's triangles in a chunk, its vertices in Unreal centimetres about the chunk's origin. */
+	struct FBucket { UMaterialInterface* Material = nullptr; TArray<struct FWbMeshVertex> V; TArray<uint32> I; };
+	void MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chunk, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In);
+	void DropChunk(FChunk& Chunk);
+	static UMaterialInterface* KitMaterial(uint8 Cls, uint8 Surface, int32 Year, EPart Part);
+
+	TMap<FIntPoint, FChunk> Chunks;
+	bool bOn = false;
+	int32 LastYear = 0;
+	int32 StatMade = 0;
+	double StatInputMs = 0.0, StatMeshMs = 0.0, StatWorstMs = 0.0, StatAt = 0.0;
+};

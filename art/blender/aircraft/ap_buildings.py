@@ -779,8 +779,31 @@ def detail_terminal_1960(out, anchors):
     return out
 
 
+def roof_seams(profile, y0, y1, pitch=1.2, lift=0.03, slot="m_paint_steel_light", glass=(), name="seam"):
+    """Standing seams across a curved roof: a thin rib following the roof's top profile [(x, z)] at every `pitch` along Y, and
+    glazed strips (y_a, y_b) laid on the curve."""
+    obs = []
+    for y in np.arange(y0 + pitch / 2, y1, pitch):
+        obs.append(rs.tube([(x, float(y), z + lift) for (x, z) in profile], 0.022, slot=slot, n=5, name=name))
+    for (ya, yb) in glass:
+        verts, faces = [], []
+        for i, (x, z) in enumerate(profile[2:-2]):
+            verts += [(x, ya, z + 0.035), (x, yb, z + 0.035)]
+        for i in range(len(verts) // 2 - 1):
+            faces.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
+        obs.append(rs.mesh("roof_glass", verts, faces, "glass_window", part="rooflights", smooth=False))
+    return obs
+
+
 def detail_terminal_2000(out, anchors):
     W, D, H = 41.0, 15.6, 12.0
+    nx = 24
+    top = []
+    for k in range(nx + 1):
+        x = -W / 2 - 1.8 + (W + 3.6) * k / nx
+        z = H + 1.2 * math.sin(math.pi * k / nx * 2.0 - math.pi / 2) * 0.5 + 0.6 + 0.55
+        top.append((x, z))
+    out += roof_seams(top, -D / 2 - 2.4, D / 2 + 2.2, pitch=1.3, glass=((-2.6, -1.2), (2.4, 3.8)))
     for x in np.arange(-W / 2 + 1.3, W / 2 - 1.0, 1.6):                    # brise-soleil fins on the airside curtain
         out.append(blk(x - 0.03, x + 0.03, -D / 2 + 0.5, -D / 2 - 0.25, 4.7, H - 0.8, "m_paint_steel_light", ch=0.004, name="fin"))
     out += letters(-10.0, 10.0, D / 2 - 0.45, H - 2.1, 1.1, face=1, seed=21, slot="m_paint_steel")
@@ -824,6 +847,15 @@ def detail_hangar_1960(out, anchors):
 
 def detail_hangar_2000(out, anchors):
     W, D, He = 36.0, 36.0, 14.0
+    arch = [(x, z + 0.1) for (x, z) in arch_profile(W + 1.0, He, 20.0, n=24)]
+    for x0 in np.linspace(-W / 2, W / 2, 13)[1:-1]:          # seams run down the arch, so lay them along Y at each x
+        z = He + (20.0 - He) * math.sqrt(max(0.0, 1.0 - (x0 / ((W + 1.0) / 2)) ** 2)) + 0.13
+        out.append(rs.tube([(float(x0), -D / 2 - 1.0, z), (float(x0), D / 2 + 0.5, z)], 0.025, slot="m_paint_steel_light", n=5, name="seam"))
+    for (xa, xb) in ((-9.0, -6.5), (6.5, 9.0)):
+        za = He + (20.0 - He) * math.sqrt(1.0 - (xa / ((W + 1.0) / 2)) ** 2) + 0.15
+        zb = He + (20.0 - He) * math.sqrt(1.0 - (xb / ((W + 1.0) / 2)) ** 2) + 0.15
+        v = [(xa, -D / 2 + 2.0, za), (xb, -D / 2 + 2.0, zb), (xb, D / 2 - 2.0, zb), (xa, D / 2 - 2.0, za)]
+        out.append(rs.mesh("rooflight", v, [(0, 1, 2, 3)] if xa < 0 else [(0, 1, 2, 3)], "glass_window", part="rooflights", smooth=False))
     out += letters(-9.0, 9.0, -D / 2 - 0.08, He - 3.2, 1.4, face=-1, seed=51, slot="m_paint_steel")
     for y in np.linspace(-D / 2 + 3.0, D / 2 - 3.0, 6):                    # ridge vents along the crown
         out.append(blk(-0.8, 0.8, y - 0.6, y + 0.6, 20.0, 20.7, "m_paint_steel", ch=0.03, name="ridge_vent"))

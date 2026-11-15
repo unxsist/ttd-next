@@ -1,0 +1,8 @@
+# Two city airports on Marlvale in 1960 with turboprops on a line between them (engine C: aircraft on screen).
+map content/maps/marlvale.wbmap unlimited
+date 1960
+airport airport_1930 0 near 60 128
+airport airport_1930 1 near 200 128 far 1100
+airline aircraft_1953_turboprop_a 3
+run 150
+save build/air_marlvale.wbsave

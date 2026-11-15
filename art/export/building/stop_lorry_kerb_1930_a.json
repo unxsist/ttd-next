@@ -1,0 +1,95 @@
+{
+ "id": "stop_lorry_kerb_1930_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.95,
+   -3.6,
+   0.082
+  ],
+  "max": [
+   3.95,
+   3.6,
+   2.792
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "stop_l": [
+   -1.75,
+   1.5,
+   0.0
+  ],
+  "stop_r": [
+   1.75,
+   -1.5,
+   0.0
+  ]
+ },
+ "tris": 812,
+ "materials": [
+  "m_timber_bare",
+  "m_paint",
+  "m_iron",
+  "m_corrugated",
+  "nosnow_under",
+  "m_matte"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 11223716,
+ "problems": [
+  "origin: lowest point is 0.082 m above the ground; sink it 5 to 15 cm below z = 0",
+  "footprint: 7.90 x 7.20 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
+ ],
+ "notes": "Drive-through goods (lorry) stop of about 1930 (core 1's kPartLorryStop): a green-painted goods shelter with a corrugated lean-to over a timber loading bench on each footway, a goods flag (blank), crates, a sack truck. Drawn ON TOP of the straight road module of its tile (road along Y, origin at the tile centre on the formation, z = 0): the furniture stands on both footways (|x| 3.15 to 3.95), so the footway and kerb under it are the road module's. Traffic keeps left: the -X kerb serves vehicles going +Y. Anchors stop_l (a lorry going +Y stops with its front here) and stop_r (going -Y). One tile (8 x 8 m). Vertex colour RGB is the tint and must multiply base colour. No lettering anywhere.",
+ "wmask": {
+  "file": "stop_lorry_kerb_1930_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 100.7,
+  "coverage": 0.777,
+  "area_m2": 80.35,
+  "borrowed_faces": 0,
+  "seconds": 10.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.384,
+   0.109,
+   0.247,
+   0.457
+  ]
+ },
+ "footprint_m": [
+  8.0,
+  8.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 2.79,
+ "station_part": "lorry_stop",
+ "drive_through": true,
+ "era": "deco_and_wire",
+ "years": [
+  1925,
+  1959
+ ],
+ "overlay_on": "road_straight"
+}

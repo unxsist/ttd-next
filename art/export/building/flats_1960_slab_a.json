@@ -50,7 +50,7 @@
  ],
  "vertex_color": true,
  "textures": 15,
- "bytes": 32200776,
+ "bytes": 32567984,
  "problems": [],
  "notes": "People living here: 200. Concrete and Sodium: a deck-access slab of ten storeys, 62 m long, in precast panels: an access deck on every floor along the street side with front doors, kitchen windows and what people leave outside, two stair and lift towers glazed at the landings (sodium-lit, emit_sodium), a passage through the ground floor, stores behind painted doors, drying balconies on the back, tank room and aerials on the roof. Anchors: door, door_b (the two stair towers). Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -62,7 +62,7 @@
   "coverage": 0.448,
   "area_m2": 24187.74,
   "borrowed_faces": 11849,
-  "seconds": 263.7,
+  "seconds": 19.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -87,6 +87,9 @@
  ],
  "made_by": "art/blender/village",
  "suggested_age": 0.6,
+ "paint": {
+  "era": 2
+ },
  "height_m": 32.45,
  "era": 1960,
  "population": 200,

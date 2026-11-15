@@ -384,6 +384,12 @@ void AWbTerrain::UploadGround()
 	{
 		GroundMapA = TerrainDataTexture(Ground.N, GroundPixelsA, TF_Bilinear, TEXT("WbGroundMapA"));
 		GroundMapB = TerrainDataTexture(Ground.N, GroundPixelsB, TF_Bilinear, TEXT("WbGroundMapB"));
+		// perf-cpu: a square that follows the camera gets its back pair now, at load (the moves go to it a slice a frame)
+		if (Ground.bWindowed && FWbTune::Get().F(TEXT("ground.sliced_upload"), 1.0f) > 0.5f)
+		{
+			GroundBackA = TerrainDataTexture(Ground.N, GroundPixelsA, TF_Bilinear, TEXT("WbGroundBackA"));
+			GroundBackB = TerrainDataTexture(Ground.N, GroundPixelsB, TF_Bilinear, TEXT("WbGroundBackB"));
+		}
 	}
 	SetGroundParams();
 }
@@ -469,10 +475,13 @@ void AWbTerrain::FinishGround()
 	NextGround.Reset();
 	GroundTask = TFuture<void>();
 	if (!Next.IsValid()) { return; }
-	Ground = MoveTemp(Next->Ground);
-	GroundPixelsA = MoveTemp(Next->PixelsA);
-	GroundPixelsB = MoveTemp(Next->PixelsB);
-	if (Next->bSameSquare && GroundMapA && GroundMapB && GroundMapA->GetSizeX() == Ground.N)
+	if (RetiredGround.IsValid()) { RetiredFence.Wait(); RetiredGround.Reset(); }   // (rare: two moves inside a frame or two)
+	Swap(Ground, Next->Ground);
+	Swap(GroundPixelsA, Next->PixelsA);
+	Swap(GroundPixelsB, Next->PixelsB);
+	RetiredGround = Next;   // now the old square: freed by FollowGround off the game thread
+	RetiredFence.BeginFence();
+	if (Next->bSameSquare && GroundSlice < 0 && GroundMapA && GroundMapB && GroundMapA->GetSizeX() == Ground.N)
 	{
 		// perf-cpu: the square stayed where it was: only the rectangle that changed goes to the card (the whole square was
 		// 2 x 64 MB on the render thread every few seconds while the towns built in view: 150-280 ms render frames)
@@ -488,6 +497,11 @@ void AWbTerrain::FinishGround()
 		}
 		SetGroundParams();
 	}
+	else if (GroundMapA && GroundMapA->GetSizeX() == Ground.N && GroundBackA && GroundBackA->GetSizeX() == Ground.N)
+	{
+		GroundSlice = 0;   // perf-cpu: the moved square into the back pair, a slice a frame (StepGroundSlices)
+		StepGroundSlices();
+	}
 	else
 	{
 		UploadGround();
@@ -500,8 +514,33 @@ void AWbTerrain::FinishGround()
 		Ground.Min, Ground.MinYM, Ground.Min + Ground.Size(), Ground.MinYM + Ground.Size(), Next->Ms);
 }
 
+void AWbTerrain::StepGroundSlices()
+{
+	if (GroundSlice < 0 || !GroundBackA || !GroundBackB) { GroundSlice = -1; return; }
+	const int32 N = Ground.N;
+	const int32 J0 = GroundSlice * N / GroundSlices, J1 = (GroundSlice + 1) * N / GroundSlices;
+	for (int32 Pass = 0; Pass < 2 && J1 > J0; ++Pass)
+	{
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, J0, 0, J0, N, J1 - J0);
+		(Pass == 0 ? GroundBackA : GroundBackB)->UpdateTextureRegions(0, 1, Region, N * sizeof(FColor), sizeof(FColor),
+			reinterpret_cast<uint8*>((Pass == 0 ? GroundPixelsA : GroundPixelsB).GetData()), [](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+	}
+	if (++GroundSlice < GroundSlices) { return; }
+	// complete: the material takes the new pair and the new square together; the old pair is the next back one
+	Swap(GroundMapA, GroundBackA);
+	Swap(GroundMapB, GroundBackB);
+	SetGroundParams();
+	GroundSlice = -1;
+}
+
 void AWbTerrain::FollowGround()
 {
+	if (RetiredGround.IsValid() && RetiredFence.IsFenceComplete())
+	{
+		Async(EAsyncExecution::ThreadPool, [Old = MoveTemp(RetiredGround)]() mutable { Old.Reset(); });
+		RetiredGround.Reset();
+	}
+	if (GroundSlice >= 0) { StepGroundSlices(); return; }   // perf-cpu: a moved square still going to the card
 	if (NextGround.IsValid())
 	{
 		if (GroundTask.IsReady() && GroundReaders.load() == 0) { FinishGround(); }
@@ -1347,7 +1386,7 @@ void AWbTerrain::Tick(float DeltaTime)
 			StreamBuilt = 0; StreamMs = 0.0; StreamGeoMs = 0.0; StreamMeshMs = 0.0; Dropped = 0;
 		}
 	}
-	if (DirtyPlaces.Num() > 0)
+	if (DirtyPlaces.Num() > 0 && GroundSlice < 0)   // perf-cpu: (while the moved square goes to the card, its places wait)
 	{
 		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
 		WB_SCOPE(TerrainPlaces);

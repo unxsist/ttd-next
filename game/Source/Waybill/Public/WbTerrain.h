@@ -7,6 +7,7 @@
 #include "WbLand.h"
 #include "WbSimBridge.h"
 #include "Async/Future.h"
+#include "RenderCommandFence.h"
 #include "MeshDescription.h"
 #include <atomic>
 #include "WbTerrain.generated.h"
@@ -197,6 +198,10 @@ private:
 		FIntRect Diff = FIntRect(1, 1, 0, 0);
 	};
 	TSharedPtr<FNextGround> NextGround;
+	// perf-cpu: the fields and pixels a move replaced, freed on a worker once the render thread is past them (freeing a
+	// square's hundreds of MB here was 30-45 ms of the game thread at every move)
+	TSharedPtr<FNextGround> RetiredGround;
+	FRenderCommandFence RetiredFence;
 	TFuture<void> GroundTask;
 	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)
 	double GroundStartedAt = -1.0e9;   // perf-cpu: when the last build of the fields began (kind changes wait a few seconds)
@@ -223,6 +228,13 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> ParcelMap;
 	UPROPERTY() TObjectPtr<UTexture2D> GroundMapA;
 	UPROPERTY() TObjectPtr<UTexture2D> GroundMapB;
+	// perf-cpu: a second pair the moved square is sent into a slice a frame (the whole pair at once was 2 x 64 MB on the render
+	// thread: 150-280 ms render frames while panning); the material switches to it when it is complete.
+	UPROPERTY() TObjectPtr<UTexture2D> GroundBackA;
+	UPROPERTY() TObjectPtr<UTexture2D> GroundBackB;
+	int32 GroundSlice = -1;
+	static constexpr int32 GroundSlices = 8;
+	void StepGroundSlices();
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkComponents;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;

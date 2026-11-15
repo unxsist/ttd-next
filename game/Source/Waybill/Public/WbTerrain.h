@@ -144,7 +144,7 @@ private:
 	FVector EyeFwd = FVector(0, 0, -1);
 	double PixelAngle = 1e-4, CellPx = 12.0, CellPxOff = 48.0, ViewCos = 0.5;
 	uint32 LodRevision = 0;
-	double FirstViewClock = 0.0, StreamMs = 0.0, StreamLogClock = 0.0;
+	double FirstViewClock = 0.0, StreamMs = 0.0, StreamLogClock = 0.0, StreamGeoMs = 0.0, StreamMeshMs = 0.0;
 	int32 StreamBuilt = 0;
 
 	void BuildChunk(FChunk& Chunk);

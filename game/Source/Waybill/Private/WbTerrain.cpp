@@ -196,7 +196,9 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 		TArray<TArray<uint32>> Inds;
 		Batch.SetNum(Count); Verts.SetNum(Count); Inds.SetNum(Count);
 		for (int32 K = 0; K < Count; ++K) { Batch[K] = MakeChunk(Missing[Next + K].Value); }
+		const double G0 = FPlatformTime::Seconds();
 		ParallelFor(Count, [&](int32 K) { ChunkGeometry(Batch[K], Verts[K], Inds[K]); });
+		StreamGeoMs += (FPlatformTime::Seconds() - G0) * 1000.0;
 		for (int32 K = 0; K < Count; ++K)
 		{
 			const double F0 = FPlatformTime::Seconds();
@@ -549,7 +551,9 @@ void AWbTerrain::ChunkGeometry(const FChunk& Chunk, TArray<FWbMeshVertex>& Verti
 
 void AWbTerrain::FinishChunk(FChunk& Chunk, const TArray<FWbMeshVertex>& Vertices, const TArray<uint32>& Indices)
 {
+	const double M0 = FPlatformTime::Seconds();
 	UStaticMesh* Mesh = WbMesh::Build(this, Vertices, Indices, TerrainMaterial, true);
+	StreamMeshMs += (FPlatformTime::Seconds() - M0) * 1000.0;
 
 	// A fresh static component per build: the old one is dropped. Static mobility keeps the
 	// chunk in every cache (shadows, Lumen) between edits.
@@ -1087,9 +1091,9 @@ void AWbTerrain::Tick(float DeltaTime)
 		if (StreamLogClock >= 10.0)
 		{
 			StreamLogClock = 0.0;
-			UE_LOG(LogWb, Display, TEXT("LogWb: terrain: %d chunks drawn, %d wanted not built, eye (%.0f, %.0f, %.0f m); %d built in the last 10 s (%.2f ms each), %d dropped"),
-				Live.Num(), NumMissingChunks(), Eye.X, Eye.Y, Eye.Z, StreamBuilt, StreamBuilt ? StreamMs / StreamBuilt : 0.0, Dropped);
-			StreamBuilt = 0; StreamMs = 0.0; Dropped = 0;
+			UE_LOG(LogWb, Display, TEXT("LogWb: terrain: %d chunks drawn, %d wanted not built, eye (%.0f, %.0f, %.0f m); %d built in the last 10 s (%.2f ms each: geometry %.2f on the workers, mesh %.2f, the rest in the component), %d dropped"),
+				Live.Num(), NumMissingChunks(), Eye.X, Eye.Y, Eye.Z, StreamBuilt, StreamBuilt ? StreamMs / StreamBuilt : 0.0, StreamBuilt ? StreamGeoMs / StreamBuilt : 0.0, StreamBuilt ? StreamMeshMs / StreamBuilt : 0.0, Dropped);
+			StreamBuilt = 0; StreamMs = 0.0; StreamGeoMs = 0.0; StreamMeshMs = 0.0; Dropped = 0;
 		}
 	}
 	if (DirtyPlaces.Num() > 0)

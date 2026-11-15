@@ -137,6 +137,8 @@ struct FWbBuildState
 	// Options of the tool in hand.
 	bool bBendLate = false;      // track: the slant first, then the straight (the core's bend_late); else the straight first
 	bool bFindWay = false;       // build-lead: track: the shape is the core's way round what is in the way (route_track), not the dogleg
+	int32 Tracks = 1;            // build-lead: track: 1 single, 2 double (the second line a track over on the left, level with the first)
+	int32 SignalEvery = 0;       // build-lead: track: signals laid with it every so many pieces (0: none); double track runs left-handed
 	bool bRoadDirect = false;    // Engine A (night 3): road: Shift held (key 13), the one-corner shape instead of the way round (core 1's route)
 	bool bStayLevel = false;     // track: keep the starting level
 	bool bGuideway = false;      // track (the decades): a maglev guideway, a network of its own (from 2008)
@@ -229,7 +231,10 @@ public:
 	void ToggleRoadShape() { SetBendLate(!State.bBendLate); }
 	/** build-lead: the track's shape: 0 straight first, 1 slant first, 2 find a way (round houses and works). W cycles. */
 	void SetTrackShape(int32 Shape) { State.bFindWay = Shape == 2; State.bBendLate = Shape == 1; bDirty = true; }
-	void CycleTrackShape() { SetTrackShape(State.bFindWay ? 0 : State.bBendLate ? 2 : 1); }   // the road's shape is the track's: straight first or slant first (W)
+	void CycleTrackShape() { SetTrackShape(State.bFindWay ? 0 : State.bBendLate ? 2 : 1); }
+	/** build-lead: single (1) or double (2) track in one drag; signals with it every n pieces (0 none). D and S toggle. */
+	void SetTracks(int32 N) { N = FMath::Clamp(N, 1, 2); if (State.Tracks != N) { State.Tracks = N; bDirty = true; } }
+	void SetSignalEvery(int32 N) { N = FMath::Clamp(N, 0, 64); if (State.SignalEvery != N) { State.SignalEvery = N; bDirty = true; } }   // the road's shape is the track's: straight first or slant first (W)
 	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
@@ -334,6 +339,8 @@ private:
 	void DrawContours(const TSet<FIntPoint>& Tiles);
 	void Slab(const FVector& Center, const FVector& AxisX, const FVector& AxisY, double LX, double LY, double LZ, const FLinearColor& Color);
 	void DrawRelaid(const FPlanData& D, double RailW);
+	void DrawTwin(const FPlanData& D, double RailW);
+	void DrawSignals(const FPlanData& D);
 	void DrawSnapMarks();
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void StartLaying(const TSharedPtr<FPlanData>& Laying);   // Engine A: lay (or lift) the plan along its route, then submit it

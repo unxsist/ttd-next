@@ -533,6 +533,9 @@ void Sim::publish_locked() {
         }
         if (r.at_stop && !r.path.empty() && road_step_on_piece(r.path[r.head_idx])) v.kerb_ahead_mm = 0;
         if (r.kerb_odo >= 0 && r.odometer_mm - r.kerb_odo < 50000) v.kerb_behind_mm = static_cast<i32>(r.odometer_mm - r.kerb_odo);
+        v.mlane = r.mlane;
+        v.mlane_from = r.mlane_from;
+        v.mlane_t = r.mlane_t;
         v.head_off = r.head_off;
         v.last_move_q = r.last_move_q;
         v.speed_q = r.speed_q;

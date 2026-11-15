@@ -452,11 +452,41 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
         out.lane_m = lane;
     }
     // A point of the lane `back_mm` behind the front.
+    // The lane's offset at a point of the path: on a motorway its lane (eased through a change of lane), elsewhere
+    // the road's lane; eased over 30 m either side of where a motorway meets another road.
+    const auto step_offset = [&](const RoadStep& s) {
+        const i32 gen = road_step_motorway(map, s);
+        if (gen < 0) return lane;
+        const double to = motorway_lane_offset_mm(gen, v.mlane) / 1000.0, from = motorway_lane_offset_mm(gen, v.mlane_from) / 1000.0;
+        if (v.mlane_t == 0) return to;
+        double f = 1.0 - std::max(0.0, v.mlane_t - alpha) / kLaneChangeTicks;
+        f = f * f * (3 - 2 * f);
+        return from + (to - from) * f;
+    };
+    const auto lane_of = [&](u32 idx, double off) {
+        const double base = step_offset(v.path[idx]);
+        const bool mw = road_step_motorway(map, v.path[idx]) >= 0;
+        double result = base;
+        // the nearest change ahead and behind within 30 m
+        double d = v.path[idx].len - off;
+        for (u32 k = idx + 1; k < v.path.size() && d < 30000; d += v.path[k++].len)
+            if ((road_step_motorway(map, v.path[k]) >= 0) != mw) {
+                result += (step_offset(v.path[k]) - base) * 0.5 * (1.0 - d / 30000.0);
+                break;
+            }
+        d = off;
+        for (u32 k = idx; k-- > 0 && d < 30000; d += v.path[k].len)
+            if ((road_step_motorway(map, v.path[k]) >= 0) != mw) {
+                result += (step_offset(v.path[k]) - base) * 0.5 * (1.0 - d / 30000.0);
+                break;
+            }
+        return result;
+    };
     const auto at = [&](double back_mm, RoadLanePoint& p) {
         u32 idx = 0;
         double off = 0;
         locate(v, alpha, back_mm, idx, off);
-        road_lane_at(map, terrain, v.path[idx], off, lane, p);
+        road_lane_at(map, terrain, v.path[idx], off, lane_of(idx, off), p);
     };
     const double front = vt != nullptr ? vt->guide_front_mm : 1000;
     const double rear = vt != nullptr && vt->guide_rear_mm > 0 ? vt->guide_rear_mm : len - 1000;
@@ -519,6 +549,12 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
     out.body.forward = fwd;
     out.body.up = up;
     out.curvature = pf.curvature;
+    {
+        u32 fi = 0;
+        double fo = 0;
+        locate(v, alpha, front, fi, fo);
+        out.lane_m = lane_of(fi, fo);
+    }
     out.reversing = pf.reverse;
     // Front wheels: the angle that puts the front axle on the lane's curvature (bicycle model).
     out.steer_rad = std::atan(wheelbase * pf.curvature);
@@ -569,12 +605,62 @@ bool road_step_start(const Map& map, i32 x, i32 y, int piece, u32 dir, RoadStep&
     return true;
 }
 
+namespace road_pose_impl {
+// The step over piece `k` (from A) of a road bridge, travelled from A to B or back.
+RoadStep bridge_step(const Map& map, std::size_t bi, i32 k, bool back) {
+    const RoadBridge& b = map.road_bridges[bi];
+    i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    road_bridge_node(b, k, x0, y0);
+    road_bridge_node(b, k + 1, x1, y1);
+    if (back) {
+        std::swap(x0, x1);
+        std::swap(y0, y1);
+    }
+    const i32 tx = (x0 + x1) / 4, ty = (y0 + y1) / 4;
+    RoadStep s;
+    s.tile = map.tile_index(tx, ty);
+    for (u8 e = 0; e < 4; ++e) {
+        if (kEdgeHx[e] == x0 - 2 * tx && kEdgeHy[e] == y0 - 2 * ty) s.entry = e;
+        if (kEdgeHx[e] == x1 - 2 * tx && kEdgeHy[e] == y1 - 2 * ty) s.exit = e;
+    }
+    s.move = road_move_of(s.entry, s.exit);
+    s.bridge = static_cast<u16>(bi + 1);
+    const i32 step = (b.heading & 1) != 0 ? kDiagonalMm : kStraightMm;
+    s.len = static_cast<u16>(step);
+    s.deck_mm = road_bridge_z_mm(b, k * step + step / 2);
+    return s;
+}
+} // namespace road_pose_impl
+
 void road_next_steps(const Map& map, const RoadStep& from, RoadStepList& out) {
+    using namespace road_pose_impl;
     out.n = 0;
     if (from.tile >= map.tile_count()) return;
     u8 edge = from.exit;
-    u32 tile = from.tile;
+    const u32 tile = from.tile;
     if (from.move == kMoveTurn || from.move == kMoveBay) edge = from.entry; // out again the way it came
+    const i32 nhx = 2 * map.tile_x(tile) + kEdgeHx[edge], nhy = 2 * map.tile_y(tile) + kEdgeHy[edge]; // the node it leaves by
+    if (from.bridge != 0 && from.bridge <= map.road_bridges.size()) { // on a bridge: the next piece, or off it at the far bank
+        const RoadBridge& b = map.road_bridges[from.bridge - 1u];
+        const bool back = road_step_heading(from) != b.heading;
+        i32 k = 0; // the node's place from A
+        for (; k <= b.pieces; ++k) {
+            i32 x = 0, y = 0;
+            road_bridge_node(b, k, x, y);
+            if (x == nhx && y == nhy) break;
+        }
+        if (back ? k > 0 : k < b.pieces) {
+            out.v[out.n++] = bridge_step(map, from.bridge - 1u, back ? k - 1 : k, back);
+            return;
+        }
+    } else if (road_step_on_piece(from) && !map.road_bridges.empty()) { // a bridge leaving the node it goes out by, in line
+        bool from_b = false;
+        const i32 bi = road_bridge_from(map, nhx, nhy, road_step_heading(from), &from_b);
+        if (bi >= 0) {
+            out.v[out.n++] = bridge_step(map, static_cast<std::size_t>(bi), from_b ? map.road_bridges[static_cast<std::size_t>(bi)].pieces - 1 : 0, from_b);
+            return;
+        }
+    }
     const i32 x = map.tile_x(tile) + kEdgeDx[edge], y = map.tile_y(tile) + kEdgeDy[edge];
     if (!map.has_tile(x, y)) return;
     const u16 road = map.tile(x, y).road;

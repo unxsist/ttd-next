@@ -398,6 +398,7 @@ def coach_1952(vid="coach_1952_a", era=1951):
                  "light_brake_r": (W / 2 - 0.25, y1 + 0.02, 0.85), "indicator_rl": (-(W / 2 - 0.25), y1 + 0.02, 1.05), "indicator_rr": (W / 2 - 0.25, y1 + 0.02, 1.05),
                  "door_front": (W / 2, (door[0] + door[1]) / 2, 0.36), "exhaust": (-0.8, y1 + 0.05, 0.30), "driver": (-0.62, y0 + 0.75, 2.05)}
     v.info = {"length": L, "width": None, "height": round(zt + 0.16, 3), "wheelbase": yra - yfa, "front_axle_y": yfa, "track": track, "era": era, "seats": 41, "max_speed_kmh": 80}
+    v.sign_specs = [{"jobs": ("coach_1952",), "x": W / 2 + 0.006, "y": -0.1, "z": 1.40, "w": 2.4, "h": 0.30}]     # the operator's script name over the flash
     v.age = 0.5
     return v
 
@@ -502,6 +503,7 @@ def coach_1988(vid="coach_1988_a", era=1986):
     v.info = {"length": L, "width": None, "height": round(zt + 0.48, 3), "wheelbase": (yr1 + yr2) / 2 - yfa, "front_axle_y": yfa, "track": track, "era": era, "seats": 49,
               "max_speed_kmh": 110}
     v.notes_extra = "Tri-axle coach: the tag axle (the last) has single wheels and does not steer here."
+    v.sign_specs = [{"jobs": ("coach_1988",), "x": W / 2 + 0.006, "y": -0.3, "z": 1.30, "w": 4.6, "h": 0.85}]       # the operator's express graphic
     v.age = 0.45
     return v
 

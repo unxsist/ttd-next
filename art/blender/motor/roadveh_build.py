@@ -144,7 +144,7 @@ def main():
             for lv in getattr(v, "liveries", []):          # signwriting and fleet names (2d's art) as parts of kind livery
                 from ttd import wb
                 sid = f"{v.id}_sign_{lv['name']}"
-                ob = livery.plate(sid, lv["png"], lv["places"], lv["size"], slot="m_sign_" + lv["name"])
+                ob = livery.plate(sid, lv["png"], lv["places"], lv["size"], slot="m_sign_" + lv["name"], ellipse=lv.get("ellipse"))
                 if "noexport" not in args:
                     wb.export_asset(ob, sid, "roadveh", ground=False, notes=f"signwriting of {v.id} (kind livery, group {lv['group']}): same origin as the body",
                                     extra={"part_of": v.id, "group": lv["group"]}, vertex_color="NONE", part_kind="livery", wmask=False)

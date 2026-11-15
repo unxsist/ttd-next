@@ -117,6 +117,8 @@ public:
 	/** The simulation's smooth ground surface (wb::present::Terrain), metres. */
 	double TerrainHeight(double X, double Y) const;
 	void GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
+	/** perf-cpu: the revision GetTrack's lines are of (changes when the track does); 0 before the first GetTrack. */
+	uint32 GetTrackRevision() const;
 	/** True once after the land or the track changed since the last call (rebuild what depends on it). */
 	bool ConsumeMapChange(bool& bOutLand, bool& bOutTrack);
 	/**

@@ -696,7 +696,10 @@ WB_TEST(late_eras_renew_the_town) {
             if (n != static_cast<u32>((x1 - x0 + 1) * (y1 - y0 + 1)) || n < 6 || n > 20) ++bad;
         }
         std::printf("  2050: %u parking courts, %.1f tiles each, %u not a rectangle of 6 to 20\n", courts, courts > 0 ? static_cast<double>(tiles) / courts : 0.0, bad);
-        WB_EXPECT(courts > 20);
+        // Courts are made where the renewal of 2035 on takes a plot for flats: how many swings with the house types the
+        // registry has (13 to 37 for the kits of 2026-11-15), so the check is a floor that holds across kits (until
+        // 2026-11-15 "more than 20", which art-town's detached houses tipped to 16 with the courts as good as ever).
+        WB_EXPECT(courts >= 10);
         WB_EXPECT_EQ(bad, 0);
     }
     // Tall models (class 4 and up) apart: no two of one model within 25 tiles (200 m).

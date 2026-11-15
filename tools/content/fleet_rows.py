@@ -152,7 +152,7 @@ WATER = [
     ('bulk1960', 'ship_bulk_1960_a', 'Bulk coaster', (1960, 2040), 'river', 22, {c: 1500 for c in BULK}, 26000, 4200, 35),
     ('tanker1960', 'ship_bulk_1960_tank_a', 'Product tanker', (1960, 2040), 'river', 22, {'oil': 1400, 'fuel': 1400}, 26000, 4000, 35),
     ('hydrofoil', 'ship_hydrofoil_1965_a', 'Hydrofoil', (1965, 2010), 'river', 60, {'passengers': 150}, 24000, 4500, 25),
-    ('containerbarge', 'ship_containerbarge_1990_a', 'Container barge', (1990, 0), 'canal', 14, {'goods': 600}, 14000, 1500, 40),
+    ('containerbarge', 'ship_containerbarge_1990_a', 'Container barge', (1990, 0), 'canal', 15, {'goods': 800}, 15000, 1500, 40),
     ('waterbus', 'ship_waterbus_1998_a', 'Water bus', (1998, 0), 'canal', 20, {'passengers': 100}, 6000, 700, 30),
     ('pushconvoy', 'ship_pushconvoy_2025_a', 'Electric push convoy', (2025, 0), 'canal', 12, {c: 800 for c in BULK}, 20000, 1100, 40),
     ('eferry', 'ship_eferry_2035_a', 'Electric ferry', (2035, 0), 'sea', 35, {'passengers': 800}, 45000, 3500, 35),
@@ -161,15 +161,15 @@ WATER = [
 # ---- Air (3.6). Runways fit the layouts of content/airports.wbdata: the airfield's grass 48 tiles, the airport's paved
 # 100, the city airport's 200, the international 280. id, name, years, seats, bags, km/h cruise, approach km/h, cruise level m, runway, tiles, fee, price, running, life
 AIR = [
-    ('aircraft_1928_trimotor_a', 'Ibis trimotor', (1926, 1945), 12, 20, 180, 100, 180, 'grass', 44, 300, 6000, 1100, 20),
+    ('aircraft_1928_trimotor_a', 'Ibis trimotor', (1926, 1945), 14, 20, 180, 100, 180, 'grass', 44, 300, 5000, 650, 20),
     ('aircraft_1947_propliner_a', 'Fulmar propliner', (1946, 1968), 60, 60, 480, 180, 300, 'paved', 100, 1600, 26000, 4200, 25),
     ('aircraft_1962_commuter_a', 'Puffin commuter', (1960, 2000), 44, 40, 450, 160, 250, 'grass', 48, 900, 18000, 2600, 25),
-    ('aircraft_1971_jumbo_a', 'Pelican jumbo', (1970, 2010), 380, 400, 900, 270, 500, 'paved', 200, 9000, 160000, 22000, 30),
+    ('aircraft_1971_jumbo_a', 'Pelican jumbo', (1970, 2010), 380, 400, 900, 270, 500, 'paved', 200, 9000, 140000, 17000, 30),
     ('aircraft_1989_narrowbody_a', 'Kite narrowbody', (1988, 2040), 160, 150, 820, 250, 450, 'paved', 140, 4000, 70000, 8500, 30),
     ('aircraft_1996_regional_a', 'Shearwater regional', (1995, 2040), 80, 60, 650, 210, 400, 'paved', 100, 2200, 40000, 4800, 30),
     ('aircraft_1958_quadjet_a', 'Gannet jet', (1958, 1985), 150, 150, 900, 260, 450, 'paved', 200, 3500, 75000, 12000, 25),
-    ('aircraft_1933_feeder_a', 'Chough feeder', (1933, 1952), 8, 10, 210, 100, 150, 'grass', 36, 150, 4500, 700, 20),
-    ('aircraft_1932_large_a', 'Bustard airliner', (1931, 1950), 38, 40, 190, 110, 200, 'grass', 48, 700, 14000, 2600, 20),
+    ('aircraft_1933_feeder_a', 'Chough feeder', (1933, 1952), 8, 10, 230, 100, 150, 'grass', 36, 150, 3000, 350, 20),
+    ('aircraft_1932_large_a', 'Bustard airliner', (1931, 1950), 38, 40, 190, 110, 200, 'grass', 48, 700, 12000, 1900, 20),
     ('aircraft_2046_bwb_a', 'Skimmer blended wing', (2046, 0), 450, 400, 900, 260, 500, 'paved', 250, 9000, 200000, 20000, 30),
     ('aircraft_2038_ecommuter_a', 'Swallow electric commuter', (2035, 0), 19, 10, 400, 150, 200, 'grass', 40, 500, 15000, 900, 20),
 ]

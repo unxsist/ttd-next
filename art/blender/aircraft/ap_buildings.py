@@ -19,6 +19,7 @@ import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import ac_kit as K  # noqa: E402
+import ap_kit  # noqa: E402,F401  (its slots: lamps, paint)
 import rs  # noqa: E402
 import standards as S  # noqa: E402
 from lib import shapes  # noqa: E402
@@ -339,7 +340,24 @@ def terminal_1930():
     # long horizontal window bands on the airside and the landside, steel frames
     for (y, f) in ((-D / 2, -1), (D / 2, 1)):
         out += window_band(-W / 2 + 3.2, W / 2 - 3.2, y, 1.2, 2.9, mull=0.9, face=f, frame="m_paint_steel", name="win_lo", transoms=(2.2,))
-        out += window_band(-W / 2 + 3.2, W / 2 - 3.2, y, 4.5, 6.2, mull=0.9, face=f, frame="m_paint_steel", name="win_hi", transoms=(5.6,))
+        out += window_band(-W / 2 + 3.2, W / 2 - 3.2, y, 4.5, 5.2, mull=0.9, face=f, frame="m_paint_steel", name="win_hi")
+        out += window_band(-W / 2 + 3.2, W / 2 - 3.2, y, 5.95, 6.5, mull=0.9, face=f, frame="m_paint_steel", name="win_hi2")
+    # the rounded front corners: wrap-around glazing in facets, and three speed lines round the top storey
+    R = 3.0
+    for fx in (-1, 1):
+        cx, cy = fx * (W / 2 - R), -D / 2 + R
+        for k in range(4):
+            a = math.radians(-90 + (k + 0.5) * 22.5) if fx > 0 else math.radians(-90 - (k + 0.5) * 22.5)
+            for (z0, z1) in ((1.2, 2.9), (4.5, 6.2)):
+                g = blk(-0.52, 0.52, -0.035, 0.0, z0, z1, "glass_window", ch=0.004, name="wrap_glass")
+                m = blk(-0.03, 0.03, -0.06, 0.0, z0 - 0.03, z1 + 0.03, "m_paint_steel", ch=0.004, name="wrap_mull")
+                rs.xf(m, Matrix.Translation((0.55, 0, 0)))
+                for o in (g, m):
+                    rs.xf(o, Matrix.Translation((cx + (R + 0.035) * math.cos(a), cy + (R + 0.035) * math.sin(a), 0.0)) @ Matrix.Rotation(a + math.pi / 2, 4, "Z"))
+                    out.append(o)
+    for z in (5.3, 5.55, 5.8):
+        out.append(rs.plate([(-W / 2 - 0.05, -D / 2 - 0.05, 3.05), (W / 2 + 0.05, -D / 2 - 0.05, 3.05), (W / 2 + 0.05, D / 2 + 0.05, 0.35),
+                             (-W / 2 - 0.05, D / 2 + 0.05, 0.35)], 0.07, "m_plaster_white", frame="+Z", at=z + 0.07, name="speed_line", grid=1.5))
     # entrance on the landside (+Y): a canopy with the name panel above, a stepped porch
     out.append(blk(-3.2, 3.2, D / 2, D / 2 + 2.6, 3.1, 3.3, "m_plaster_white", name="canopy"))
     out.append(blk(-2.0, 2.0, D / 2 + 0.01, D / 2 + 0.05, 0.25, 2.8, "nosnow_door_dark", name="entrance"))
@@ -649,14 +667,36 @@ def hangar_2000():
     return out, {}, anchors, [5, 5], "Maintenance hangar of the 1990s on: a shallow steel arch over clad walls with strip glazing, a glazed door head over eight sliding leaves (the middle two open)"
 
 
+def approach_light():
+    """One bar of the approach lighting beyond a runway's end: a frangible mast, a crossbar of five lamps facing -Y (the approach).
+    The engine lays one every 30 m out from the threshold and lights them in sequence; anchors light_0..4."""
+    out = []
+    H = 2.4
+    out.append(blk(-0.35, 0.35, -0.35, 0.35, -SINK, 0.12, "m_stone_concrete", name="base"))
+    out.append(rs.tube([(0.0, 0.0, 0.12), (0.0, 0.0, H)], 0.05, slot="m_paint_red", n=8, name="mast"))
+    for z in (0.7, 1.4):
+        out.append(rs.tube([(0.0, -0.02, z), (0.0, 0.02, z + 0.04)], 0.06, slot="m_paint_cream", n=8, name="band"))
+    out.append(rs.bar([(-2.1, 0.0, H), (2.1, 0.0, H)], 0.06, 0.12, slot="m_paint_steel", name="crossbar", up=(0, 0, 1)))
+    anchors = {}
+    for k, x in enumerate((-2.0, -1.0, 0.0, 1.0, 2.0)):
+        out.append(rs.revolve([(0.0, -0.12), (0.09, -0.12), (0.11, 0.0), (0.11, 0.08), (0.0, 0.08)], axis="Y", at=(x, -0.06, H + 0.12), seg=12, slot="nosnow_light_body",
+                              name="lamp"))
+        out.append(rs.revolve([(0.0, -0.135), (0.09, -0.125), (0.09, -0.115), (0.0, -0.115)], axis="Y", at=(x, -0.06, H + 0.12), seg=12, slot="emit_runway_edge",
+                              name="lens"))
+        anchors[f"light_{k}"] = (x, -0.2, H + 0.12)
+    return out, {}, anchors, [1, 1], "Approach light bar: a red-and-white frangible mast with a crossbar of five lamps facing the approach (-Y)"
+
+
 BUILDINGS = {
     "airport_shed_1920_a": shed_1920, "airport_windsock_a": windsock, "hangar_1920_a": hangar_1920,
     "terminal_1930_a": terminal_1930, "hangar_1930_a": hangar_1930,
     "terminal_1960_a": terminal_1960, "tower_1960_a": tower_1960, "hangar_1960_a": hangar_1960,
     "terminal_2000_a": terminal_2000, "tower_2000_a": tower_2000, "hangar_2000_a": hangar_2000,
+    "airport_approach_light_a": approach_light,
 }
 ERA = {"airport_shed_1920_a": 1919, "airport_windsock_a": 1919, "hangar_1920_a": 1919, "terminal_1930_a": 1932, "hangar_1930_a": 1932, "terminal_1960_a": 1958,
-       "tower_1960_a": 1958, "hangar_1960_a": 1958, "terminal_2000_a": 1990, "tower_2000_a": 1990, "hangar_2000_a": 1990}
+       "tower_1960_a": 1958, "hangar_1960_a": 1958, "terminal_2000_a": 1990, "tower_2000_a": 1990, "hangar_2000_a": 1990,
+       "airport_approach_light_a": 1950}
 
 
 def make(bid):

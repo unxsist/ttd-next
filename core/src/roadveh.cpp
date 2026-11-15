@@ -3,7 +3,6 @@
 // Keep left. Ambient town traffic is scenery and never holds a vehicle up.
 #include <algorithm>
 #include <map>
-#include <unordered_map>
 #include <queue>
 #include <vector>
 
@@ -357,6 +356,49 @@ struct Node {
 
 constexpr u32 kGoalBit = 0x80000000u;
 
+// A route search's states by key: open addressing, linear probing (looked up, never walked over, so no order
+// can leak into what the search finds).
+class StateMap {
+public:
+    StateMap() { grow(4096); }
+    Node* find(u32 key) {
+        for (u32 i = slot(key);; i = (i + 1) & mask_) {
+            if (keys_[i] == kEmpty) return nullptr;
+            if (keys_[i] == key) return &vals_[i];
+        }
+    }
+    Node& operator[](u32 key) {
+        if ((used_ + 1) * 2 > keys_.size()) grow(static_cast<u32>(keys_.size()) * 2);
+        for (u32 i = slot(key);; i = (i + 1) & mask_) {
+            if (keys_[i] == key) return vals_[i];
+            if (keys_[i] == kEmpty) {
+                keys_[i] = key;
+                vals_[i] = Node();
+                ++used_;
+                return vals_[i];
+            }
+        }
+    }
+
+private:
+    static constexpr u32 kEmpty = 0xFFFFFFFFu;
+    u32 slot(u32 key) const { return (key * 0x9E3779B1u) & mask_; }
+    void grow(u32 n) {
+        std::vector<u32> ok = std::move(keys_);
+        std::vector<Node> ov = std::move(vals_);
+        keys_.assign(n, kEmpty);
+        vals_.assign(n, Node());
+        mask_ = n - 1;
+        used_ = 0;
+        for (std::size_t i = 0; i < ok.size(); ++i)
+            if (ok[i] != kEmpty) (*this)[ok[i]] = ov[i];
+    }
+    std::vector<u32> keys_;
+    std::vector<Node> vals_;
+    u32 mask_ = 0;
+    u32 used_ = 0;
+};
+
 // The cheapest way from state (tile, entry) to the goal; appends the steps to `steps` (the first
 // is the movement through `tile`), and says where in them the vehicle stops. False when there is none.
 // States are (tile, the edge it comes in by, the heading it arrives with: 8 none), packed (tile << 6) | (entry << 4) | heading.
@@ -386,16 +428,15 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         }
         return best;
     };
-    std::unordered_map<u32, Node> nodes; // (looked up, never walked: its order does not matter)
-    nodes.reserve(4096);
+    StateMap nodes;
     using Item = std::pair<i64, u32>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
     const u32 start = (start_tile << 6) | (static_cast<u32>(start_entry) << 4) | min_of<u32>(start_heading, 8u);
     nodes[start] = Node();
     open.push(Item{estimate(start_tile), start});
     const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile, u16 bridge = 0, bool rev = false, bool link = false) {
-        auto it = nodes.find(key);
-        if (it != nodes.end() && (it->second.closed || it->second.cost <= cost)) return;
+        const Node* it = nodes.find(key);
+        if (it != nullptr && (it->closed || it->cost <= cost)) return;
         Node n;
         n.cost = cost;
         n.parent = parent;
@@ -666,7 +707,7 @@ bool goal_reachable(const World& w, u32 from, const Goal& g) {
     const u32 net = net_of(w, from);
     if (net == ~0u) return true;
     const Map& m = w.map;
-    const auto near = [&](u32 ti) { // the tile itself, or a road beside it (a bay's, a depot's)
+    const auto close_to = [&](u32 ti) { // the tile itself, or a road beside it (a bay's, a depot's)
         if (net_of(w, ti) == net) return true;
         for (u8 e = 0; e < 4; ++e) {
             u32 nb = 0;
@@ -676,12 +717,12 @@ bool goal_reachable(const World& w, u32 from, const Goal& g) {
     };
     if (g.depot != kNoId) {
         const Depot* d = w.depots.get(g.depot);
-        return d == nullptr || near(d->tile);
+        return d == nullptr || close_to(d->tile);
     }
     const Station* st = w.stations.get(g.station);
     if (st == nullptr) return true;
     for (const StationPart& p : st->parts)
-        if (part_is_road(p.kind) && part_takes(*w.content, p.kind, g.cargo) && near(m.tile_index(p.x0, p.y0))) return true;
+        if (part_is_road(p.kind) && part_takes(*w.content, p.kind, g.cargo) && close_to(m.tile_index(p.x0, p.y0))) return true;
     return false;
 }
 

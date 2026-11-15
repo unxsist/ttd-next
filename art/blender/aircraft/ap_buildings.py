@@ -789,6 +789,44 @@ def roof_lights(W, D, H, rise, n=5, skip=0.6):
     return obs
 
 
+def personnel_door(x, y, face, w=1.0, h=2.2, slot="m_paint_steel", name="pdoor", axis="y"):
+    """A steel personnel door with a small canopy and a lamp above it, on a wall at y facing face (axis "y"), or at x (axis "x")."""
+    obs = []
+    if axis == "y":
+        obs.append(blk(x - w / 2, x + w / 2, y, y + face * 0.05, 0.0, h, slot, ch=0.01, name=name))
+        obs.append(blk(x - w / 2 - 0.3, x + w / 2 + 0.3, y, y + face * 0.9, h + 0.25, h + 0.33, "m_paint_steel_light", ch=0.01, name=name + "_canopy"))
+        obs.append(blk(x - 0.12, x + 0.12, y + face * 0.05, y + face * 0.2, h + 0.5, h + 0.7, "emit_lamp", ch=0.01, name=name + "_lamp"))
+    else:
+        obs.append(blk(x, x + face * 0.05, y - w / 2, y + w / 2, 0.0, h, slot, ch=0.01, name=name))
+        obs.append(blk(x, x + face * 0.9, y - w / 2 - 0.3, y + w / 2 + 0.3, h + 0.25, h + 0.33, "m_paint_steel_light", ch=0.01, name=name + "_canopy"))
+        obs.append(blk(x + face * 0.05, x + face * 0.2, y - 0.12, y + 0.12, h + 0.5, h + 0.7, "emit_lamp", ch=0.01, name=name + "_lamp"))
+    return obs
+
+
+def flood_lamps(x0, x1, y, z, n, face=-1):
+    """Floodlights over a hangar door: short arms with a lamp box tilted down."""
+    obs = []
+    for x in np.linspace(x0, x1, n):
+        obs.append(rs.tube([(float(x), y, z), (float(x), y + face * 0.6, z + 0.1)], 0.03, slot="m_paint_steel", n=6, name="lamp_arm"))
+        obs.append(blk(float(x) - 0.25, float(x) + 0.25, y + face * 0.5, y + face * 0.8, z - 0.15, z + 0.1, "m_paint_steel", ch=0.02, name="lamp_box"))
+        obs.append(blk(float(x) - 0.22, float(x) + 0.22, y + face * 0.5, y + face * 0.78, z - 0.17, z - 0.15, "emit_lamp", ch=0.005, name="lamp_lens"))
+    return obs
+
+
+def fire_point(x, y, face=-1, axis="y"):
+    """A red fire-hose cabinet and an extinguisher on a stand by a wall."""
+    obs = []
+    if axis == "y":
+        obs.append(blk(x - 0.4, x + 0.4, y, y + face * 0.3, 0.9, 1.7, "m_paint_red", ch=0.02, name="hose_cab"))
+        obs.append(rs.revolve([(0.0, 0.0), (0.09, 0.0), (0.09, 0.55), (0.04, 0.65), (0.0, 0.65)], axis="Z", at=(x + 0.8, y + face * 0.3, 0.0), seg=10,
+                              slot="m_paint_red", name="extinguisher"))
+    else:
+        obs.append(blk(x, x + face * 0.3, y - 0.4, y + 0.4, 0.9, 1.7, "m_paint_red", ch=0.02, name="hose_cab"))
+        obs.append(rs.revolve([(0.0, 0.0), (0.09, 0.0), (0.09, 0.55), (0.04, 0.65), (0.0, 0.65)], axis="Z", at=(x + face * 0.3, y + 0.8, 0.0), seg=10,
+                              slot="m_paint_red", name="extinguisher"))
+    return obs
+
+
 def detail_terminal_1960(out, anchors):
     W, D, H = 29.6, 10.6, 8.4
     for (y, f) in ((-D / 2 + 0.8, -1), (D / 2 - 0.8, 1)):     # doors and a lit interior strip behind the ground-floor glass
@@ -900,6 +938,10 @@ def detail_tower_2000(out, anchors):
 
 def detail_hangar_1960(out, anchors):
     W, D, H = 26.0, 28.6, 14.0
+    out += personnel_door(W / 2 + 0.02, 6.0, 1, axis="x")
+    out += personnel_door(-6.0, D / 2, 1)
+    out += flood_lamps(-W / 2 + 2.0, W / 2 - 2.0, -D / 2 - 0.45, H - 4.8, 5)
+    out += fire_point(W / 2 + 0.3, -D / 2 + 2.0, 1, axis="x")
     out += roof_lights(W + 1.0, D, H, 1.35, n=4, skip=0.4)
     out += letters(-7.0, 7.0, -D / 2 - 0.46, H - 3.7, 1.0, face=-1, seed=41, slot="m_paint_cream")
     for f in (-1, 1):
@@ -911,6 +953,10 @@ def detail_hangar_1960(out, anchors):
 
 def detail_hangar_2000(out, anchors):
     W, D, He = 36.0, 36.0, 14.0
+    out += personnel_door(-W / 2 - 0.02, 4.0, -1, axis="x")
+    out += personnel_door(-W / 2 - 0.02, -6.0, -1, w=3.0, h=3.2, axis="x")
+    out += flood_lamps(-W / 2 + 2.0, W / 2 - 2.0, -D / 2 - 0.12, He - 1.7, 6)
+    out += fire_point(-W / 2 - 0.02, -D / 2 + 2.0, -1, axis="x")
     arch = [(x, z + 0.1) for (x, z) in arch_profile(W + 1.0, He, 20.0, n=24)]
     for x0 in np.linspace(-W / 2, W / 2, 13)[1:-1]:          # seams run down the arch, so lay them along Y at each x
         z = He + (20.0 - He) * math.sqrt(max(0.0, 1.0 - (x0 / ((W + 1.0) / 2)) ** 2)) + 0.13
@@ -931,6 +977,9 @@ def detail_hangar_2000(out, anchors):
 
 def detail_hangar_1930(out, anchors):
     W, D, He = 21.0, 20.0, 6.0
+    out += personnel_door(-1.5, D / 2, 1)
+    out += flood_lamps(-W / 2 + 2.0, W / 2 - 2.0, -D / 2 - 0.1, He - 0.9, 4, face=-1)
+    out += fire_point(3.0, D / 2, 1)
     out += letters(-5.0, 5.0, -D / 2 - 0.12, He - 0.65, 0.5, face=-1, seed=61, slot="m_paint_cream")
     for f in (-1, 1):
         for y in (-D / 2 + 0.2, D / 2 - 0.2):

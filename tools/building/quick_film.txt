@@ -1,0 +1,37 @@
+# Quick proof: the river bridge and a double track with signals (build-lead): the same hand on v0.4 and on the quality pass, recorded in-engine at the
+# default camera (bearing 45, 40 degrees down, 900 m), drags at a person's speed.
+#   source tools/building/env.sh
+#   tools/rail/run.sh blfilm capture 75 --res 3440x1440 --tune tools/building/tune.txt -map=marlvale -shots=C:/ttd/captures-build/none.txt -wbuiscript=C:/ttd/captures-build/film.txt
+capture off
+mode real
+waitfor ingame
+wait 90
+xkey Y
+wait 10
+xkey One
+# 1. Down the valley side and across the river in one drag.
+cam set 1444 900 45 40 900
+wait 50
+xmouse map:1444,690
+wait 50
+xdrag map:1444,690 map:1444,1120 170 hold
+wait 150
+xrelease
+wait 200
+# 6. Double track with signals in one drag (Q double, R signals every 8), across the fields.
+xkey Escape
+wait 10
+xkey Y
+wait 10
+xkey One
+xkey Q
+xkey R
+cam set 560 1460 45 40 900
+wait 50
+xmouse map:330,1460
+wait 30
+xdrag map:330,1460 map:790,1460 170 hold
+wait 140
+xrelease
+wait 200
+quit

@@ -668,6 +668,7 @@ void Gen::plan_motorways() {
                 const std::size_t nc = cid(ni, nj);
                 const i32 cc = cost[nc];
                 if (cc < 0 || taken[nc] != 0) continue;
+                if ((nh & 1) != 0 && taken[cid(i + hdx[nh], j)] != 0 && taken[cid(i, j + hdy[nh])] != 0) continue; // (nor across one between cells)
                 const bool ends = (abs_of(ni - si) <= 2 && abs_of(nj - sj) <= 2) || (abs_of(ni - ei) <= 2 && abs_of(nj - ej) <= 2);
                 const i32 climb = abs_of(hgt[nc] - hgt[c]);
                 const i32 step = (nh % 2 == 0 ? 20 : 28) * min_of(cc, 400) / 16 + climb * climb * 20 + wet_step[c * 8 + static_cast<std::size_t>(nh)] * 150 + (ends ? 0 : avoid[nc]) + (turn != 0 ? 40 : 0) + (ends ? 0 : beside[nc] * 400);

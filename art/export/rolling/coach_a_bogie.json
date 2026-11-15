@@ -26,7 +26,7 @@
  "textures": 0,
  "bytes": 981892,
  "problems": [],
- "notes": "moving part of coach_a; its origin is its pivot",
+ "notes": "moving part of coach_saloon_1905_a; its origin is its pivot",
  "part_kind": "bogie",
  "wmask": {
   "file": "coach_a_bogie_wmask.png",
@@ -37,7 +37,7 @@
   "coverage": 0.511,
   "area_m2": 21.05,
   "borrowed_faces": 2208,
-  "seconds": 2.8,
+  "seconds": 1.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -56,7 +56,7 @@
    0.543
   ]
  },
- "part_of": "coach_a",
+ "part_of": "coach_saloon_1905_a",
  "surfaces": {
   "nosnow_black": {
    "texture": "paint_enamel_worn",
@@ -83,5 +83,5 @@
    "uv": "TEXCOORD_0 in metres"
   }
  },
- "age": 0.42
+ "age": 0.35
 }

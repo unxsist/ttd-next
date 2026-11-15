@@ -210,8 +210,13 @@ void Sim::publish() {
 void Sim::publish_locked() {
     using namespace api_impl;
     std::shared_ptr<const MapSnapshot> map_snap = map_snapshot_;
-    const bool stale = map_snap == nullptr || map_snap->land_revision != world_.land_revision || map_snap->track_revision != world_.track_revision ||
-                       map_snap->meta_revision != world_.meta_revision;
+    // The map's picture: at once when track, names or a command changed it; when only the towns' own
+    // building moved the land (every few ticks in a busy region), at most every kLandRefreshTicks (a
+    // full map picture costs milliseconds on a 32 km map: the buildings' list, the map's chunk table).
+    constexpr u32 kLandRefreshTicks = 10;
+    const bool land_due = map_snap != nullptr && map_snap->land_revision != world_.land_revision &&
+                          (commands_done_ != world_.commands_done || world_.tick < map_snap_tick_ || world_.tick - map_snap_tick_ >= kLandRefreshTicks);
+    const bool stale = map_snap == nullptr || land_due || map_snap->track_revision != world_.track_revision || map_snap->meta_revision != world_.meta_revision;
     if (stale) {
         auto fresh = std::make_shared<MapSnapshot>();
         fresh->land_revision = world_.land_revision;
@@ -309,6 +314,8 @@ void Sim::publish_locked() {
             fresh->lines.push_back(std::move(v));
         }
         map_snap = std::move(fresh);
+        map_snap_tick_ = world_.tick;
+        commands_done_ = world_.commands_done;
     }
 
     auto snap = std::make_shared<Snapshot>();
@@ -371,7 +378,19 @@ void Sim::publish_locked() {
         v.slots.assign(st.parts.size(), 0);
         snap->stations.push_back(std::move(v));
     }
-    for (u32 i = 0; i < world_.industries.slot_count(); ++i) {
+    // The lists that change slowly (industries, towns, lines, the demand overlay) are made again once a
+    // second of game time, when the map's picture is new, or after a command; between, each snapshot
+    // shares the last one's (docs/core/api.md 25.7: SharedList).
+    const bool lists_due = last_published_ == nullptr || stale || demand_due || lists_commands_ != world_.commands_done;
+    if (lists_due) lists_commands_ = world_.commands_done;
+    if (!lists_due) {
+        snap->industries.share(last_published_->industries);
+        snap->towns.share(last_published_->towns);
+        snap->lines.share(last_published_->lines);
+        snap->flows.share(last_published_->flows);
+    }
+    std::vector<IndustryStatus>* industries_out = lists_due ? &snap->industries.edit() : nullptr;
+    for (u32 i = 0; lists_due && i < world_.industries.slot_count(); ++i) {
         if (!world_.industries.alive_at(i)) continue;
         const Industry& d = world_.industries.at(i);
         IndustryStatus v;
@@ -402,7 +421,7 @@ void Sim::publish_locked() {
         if (d.state == kIndustryClosed) v.look = kLookClosed;
         else if (d.state == kIndustryClosing || d.failing_months >= 6 || v.why == kWhyIndFallingDropped || v.why == kWhyIndFallingUnserved || v.why == kWhyIndIdleWorks) v.look = kLookStruggling;
         else v.look = kLookRunning;
-        snap->industries.push_back(std::move(v));
+        industries_out->push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;
     if (demand_due) {
@@ -412,10 +431,11 @@ void Sim::publish_locked() {
         demand_flows(world_, flows_cache_, &town_dest_cache_, &industry_dest_cache_);
         flows_tick_ = world_.tick;
     }
-    snap->flows = flows_cache_;
+    if (lists_due) snap->flows = flows_cache_;
     const std::vector<std::vector<DestinationView>>& town_dest = town_dest_cache_;
-    for (std::size_t k = 0; k < industry_dest_cache_.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = industry_dest_cache_[k];
-    for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
+    for (std::size_t k = 0; industries_out != nullptr && k < industry_dest_cache_.size() && k < industries_out->size(); ++k) (*industries_out)[k].destinations = industry_dest_cache_[k];
+    std::vector<TownStatus>* towns_out = lists_due ? &snap->towns.edit() : nullptr;
+    for (u32 i = 0; lists_due && i < world_.towns.slot_count(); ++i) {
         if (!world_.towns.alive_at(i)) continue;
         const Town& town = world_.towns.at(i);
         TownStatus v;
@@ -433,10 +453,11 @@ void Sim::publish_locked() {
         v.no_room = town.no_room;
         v.want_cargo = static_cast<i16>(town_want_of(world_, town, v.want_amount));
         if (v.want_cargo >= 0) v.want_received_last_month = town.received_last[v.want_cargo];
-        if (snap->towns.size() < town_dest.size()) v.destinations = town_dest[snap->towns.size()];
-        snap->towns.push_back(std::move(v));
+        if (towns_out->size() < town_dest.size()) v.destinations = town_dest[towns_out->size()];
+        towns_out->push_back(std::move(v));
     }
-    for (u32 i = 0; i < world_.lines.slot_count(); ++i) {
+    std::vector<LineStatus>* lines_out = lists_due ? &snap->lines.edit() : nullptr;
+    for (u32 i = 0; lists_due && i < world_.lines.slot_count(); ++i) {
         if (!world_.lines.alive_at(i)) continue;
         const Line& l = world_.lines.at(i);
         LineStatus v;
@@ -451,7 +472,7 @@ void Sim::publish_locked() {
         v.leg_income_last_month = l.leg_income_last;
         for (u32 k = 0; k < world_.trains.slot_count(); ++k)
             if (world_.trains.alive_at(k) && world_.trains.at(k).line == v.id && world_.trains.at(k).state != TrainState::Limbo) ++v.trains;
-        snap->lines.push_back(std::move(v));
+        lines_out->push_back(std::move(v));
     }
     water_publish(world_, *snap);
     snap->trains.reserve(world_.trains.live_count());
@@ -596,6 +617,7 @@ void Sim::publish_locked() {
     }
     publish_air(world_, *snap);
 
+    last_published_ = snap;
     std::lock_guard<std::mutex> lock(out_mutex_);
     snapshot_ = std::move(snap);
     map_snapshot_ = std::move(map_snap);

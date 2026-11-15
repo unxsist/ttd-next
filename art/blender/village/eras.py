@@ -1847,8 +1847,13 @@ def build_flats_2000_infill(seed=2001):
     sh.build(g, lambda k, s, z: ("m_brick_red", (0.95, 0.86, 0.8)) if z > zf + hg - 0.05 else ("m_stone_concrete", (0.75, 0.75, 0.74)),
              walls=(0, 1, 2, 3), zsplit=[zf + hg] + floors + [zt], uvoff=(rng.uniform(0, 2), 0.0), cell=3.0, bevel=False)
     # the shop fascia and sign band
-    g.push(sh.frame(0, LX / 2, zf + hg - 0.55))
-    g.box((-LX / 2 + 0.2, -0.12, 0.0), (LX / 2 - 0.2, 0.0, 0.5), "m_paint", vg.tint(mats.srgb("#2E4A5A"), rng, 0.05, 0.02))
+    g.push(sh.frame(0, LX / 2, zf + hg - 0.62))
+    g.era = "1995"
+    fc = vg.tint(mats.srgb("#2E4A5A"), rng, 0.05, 0.02)
+    with g.paint("fascia", base=fc, slots=("m_paint",)):      # the shop's fascia repaints per instance; its name from 2d's 1990s fascias
+        g.box((-LX / 2 + 0.2, -0.12, 0.0), (LX / 2 - 0.2, 0.0, 0.6), "m_paint", fc)
+    import town_signs
+    town_signs.board(g, "signs_1995", "fascia", rng.randrange(1000), 0.0, -0.122, 0.04, 0.52, w=min(0.52 * 8.0, LX - 0.8))
     g.pop()
     T.sign(g, sh, 0, 0.4, zf + hg - 0.4, "m_sign_shop", rng, size=0.5)
     for z in floors[1:]:

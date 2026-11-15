@@ -368,10 +368,12 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 					const bool bFunnel = A.StartsWith(TEXT("funnel")), bExhaust = A.StartsWith(TEXT("exhaust")) || A.StartsWith(TEXT("vent"));
 					if (!bFunnel && !bExhaust) { continue; }
 					FFunnel& F = Funnels.FindOrAdd((uint64(S.Id) << 8) | uint64(K++));
-					if (F.Handle == INDEX_NONE) { F.Handle = SpareFunnels.Num() ? SpareFunnels.Pop() : Steam->AddChimney(Body.Point(Anchor.Value), 0.0f, bFunnel ? 1 : 0); }
+					// (a motor's exhaust is the vent kind, a breath gone in seconds: the hearth kind settled into a layer just over
+					// the water and trailed behind the boat as a dotted row of grey blobs)
+					if (F.Handle == INDEX_NONE) { const uint8 Kind = bFunnel ? 1 : 2; F.Kind = Kind; F.Handle = SpareFunnels[Kind].Num() ? SpareFunnels[Kind].Pop() : Steam->AddChimney(Body.Point(Anchor.Value), 0.0f, Kind); }
 					F.bUsed = true;
 					Steam->MoveChimney(F.Handle, Body.Point(Anchor.Value));   // rail space, as the steam draws it
-					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.25 + 0.2 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
+					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.12 + 0.12 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
 				}
 			}
 			// A hydrofoil on its foils throws a white plume of spray from its stern (the steam's vent kind: white, gone in seconds).
@@ -381,7 +383,7 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 				{
 					FFunnel& F = Funnels.FindOrAdd((uint64(S.Id) << 8) | 0xFFull);
 					const FVector SprayAt = Body.Point(FVector(Stern->X, Stern->Y, 0.0)) - FVector(0, 0, Lift - 0.2);
-					if (F.Handle == INDEX_NONE) { F.Handle = SpareFunnels.Num() ? SpareFunnels.Pop() : Steam->AddChimney(SprayAt, 0.0f, 2); }
+					if (F.Handle == INDEX_NONE) { F.Kind = 2; F.Handle = SpareFunnels[2].Num() ? SpareFunnels[2].Pop() : Steam->AddChimney(SprayAt, 0.0f, 2); }
 					F.bUsed = true;
 					Steam->MoveChimney(F.Handle, SprayAt);
 					Steam->SetChimneyStrength(F.Handle, float(1.2 * H.Foil * FMath::Clamp(Speed / 12.0, 0.0, 1.5)));
@@ -474,7 +476,7 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 	{
 		if (It.Value().bUsed) { continue; }
 		if (Steam) { Steam->SetChimneyStrength(It.Value().Handle, 0.0f); }
-		SpareFunnels.Add(It.Value().Handle);
+		SpareFunnels[It.Value().Kind & 3].Add(It.Value().Handle);
 		It.RemoveCurrent();
 	}
 	// Forget ships gone for longer than their wake lasts.
@@ -669,6 +671,7 @@ FWbAir::FBatch& FWbAir::Discs(FName Mesh)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true, false))
 		{
+			C->bDisallowNanite = true;   // translucent: drawn by the ordinary mesh path, not Nanite
 			for (int32 i = 0; i < C->GetNumMaterials(); ++i) { C->SetMaterial(i, DiscMaterial); }
 			B.Component = C;
 		}
@@ -1426,7 +1429,15 @@ void FWbModesDemo::Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAi
 	{
 		const FKind& Kind = Kinds[K];
 		const double Lap_T = Lap / Kind.Speed;
-		const double S = FMath::Fmod(T * Kind.Speed + Lap * (0.15 + double(K) / double(Kinds.Num())), Lap);
+		// -modesairat=<metres>: the first aircraft starts that far round the circuit (0: 2.85 km out on the final, 140 m up;
+		// it touches down about 30 s later and goes round again), counted from the demo's first frame: a review capture
+		// then sees the flare, the touchdown, the roll and the rotation. The others follow at even gaps.
+		static double T0 = -1.0;
+		if (T0 < 0.0) { T0 = T; }
+		double At = 0.0;
+		const bool bAt = FParse::Value(FCommandLine::Get(), TEXT("modesairat="), At);
+		const double S = bAt ? FMath::Fmod((T - T0) * Kind.Speed + At + Lap * double(K) / double(Kinds.Num()) + Lap, Lap)
+			: FMath::Fmod(T * Kind.Speed + Lap * (0.15 + double(K) / double(Kinds.Num())), Lap);
 		FVector2D P, Dir, P2, Dir2;
 		Place(S, P, Dir);
 		Place(S + 30.0, P2, Dir2);

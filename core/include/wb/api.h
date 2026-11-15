@@ -16,6 +16,7 @@
 #include "wb/command.h"
 #include "wb/content.h"
 #include "wb/map.h"
+#include "wb/present/air.h"
 #include "wb/present/pose.h"
 #include "wb/present/ship.h"
 #include "wb/world.h"
@@ -227,6 +228,9 @@ struct Snapshot {
     // reserved path runs past and whose head has not yet passed. Every other signal on the map
     // (Tile::signals) shows stop.
     std::vector<PieceRef> clear_signals;
+    // Aircraft and airports (docs/core/api.md 21).
+    std::vector<present::AircraftView> aircraft;
+    std::vector<present::AirportView> airports;
     // Water (docs/core/api.md 22.5): every ship (those in shipyards too, not visible), every lock.
     std::vector<present::ShipView> ships;
     std::vector<present::LockView> locks;

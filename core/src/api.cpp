@@ -1,5 +1,7 @@
 #include "wb/api.h"
 
+#include "air_internal.h"
+
 #include <utility>
 
 #include "sim_internal.h"
@@ -97,6 +99,74 @@ void Sim::save_state(std::vector<u8>& out) const {
 u32 Sim::tick() const {
     std::lock_guard<std::mutex> lock(out_mutex_);
     return snapshot_ != nullptr ? snapshot_->tick : 0;
+}
+
+// Aircraft and airports for the screen (docs/core/api.md 21).
+void publish_air(const World& w, Snapshot& snap) {
+    snap.airports.reserve(w.airports.live_count());
+    for (u32 k = 0; k < w.airports.slot_count(); ++k) {
+        if (!w.airports.alive_at(k)) continue;
+        const AirportState& ap = w.airports.at(k);
+        present::AirportView v;
+        v.station = ap.station;
+        v.layout = ap.layout;
+        v.x0 = ap.x0;
+        v.y0 = ap.y0;
+        if (ap.layout < w.content->airports.size()) airport_extent(w.content->airports[ap.layout], ap.rot, v.w, v.h);
+        v.rot = ap.rot;
+        v.level = ap.level;
+        v.built_year = ap.built_year;
+        v.lights = w.cal.year >= 1950;
+        v.wind_end = ap.wind_end;
+        v.wind_heading_deg = static_cast<double>(static_cast<u16>(wind_heading(w, w.economy_month()))) * 360.0 / 65536.0;
+        v.runway_busy = ap.runway != kNoId;
+        v.stands = static_cast<u16>(ap.stands.size());
+        for (const u32 s : ap.stands) v.stands_taken = static_cast<u16>(v.stands_taken + (s != kNoId ? 1 : 0));
+        snap.airports.push_back(v);
+    }
+    snap.aircraft.reserve(w.aircraft.live_count());
+    for (u32 i = 0; i < w.aircraft.slot_count(); ++i) {
+        if (!w.aircraft.alive_at(i)) continue;
+        const Aircraft& a = w.aircraft.at(i);
+        present::AircraftView v;
+        v.id = w.aircraft.id_at(i);
+        v.type = a.type;
+        v.owner = a.owner;
+        v.line = a.line;
+        v.phase = static_cast<u8>(a.phase);
+        v.station = a.airport;
+        v.next_station = a.dest;
+        v.stand = a.stand;
+        v.runway_end = a.runway_end;
+        v.gear_down = a.gear_down;
+        v.on_ground = a.airport != kNoId;
+        v.px = a.px;
+        v.py = a.py;
+        v.pz = a.pz;
+        v.prev_px = a.prev_px;
+        v.prev_py = a.prev_py;
+        v.prev_pz = a.prev_pz;
+        v.heading = a.heading;
+        v.prev_heading = a.prev_heading;
+        v.speed_q = a.speed_q;
+        v.climb_q = a.climb_q;
+        v.turn = a.turn;
+        v.rolled_mm = a.rolled_mm;
+        const VehicleType* vt = aircraft_type(w, a);
+        for (const CargoLoad& l : a.cargo) {
+            if (vt != nullptr && l.cargo == vt->cargo) v.load_passengers += l.amount;
+            else v.load_mail += l.amount;
+        }
+        v.income_month = a.month.income;
+        v.income_last_month = a.last_month.income;
+        v.income_total = a.income_total;
+        v.cost_month = a.month.cost;
+        v.cost_last_month = a.last_month.cost;
+        v.value = aircraft_value(w, a);
+        v.age_years = w.cal.year - a.built_year;
+        v.to_hangar = a.to_hangar;
+        snap.aircraft.push_back(v);
+    }
 }
 
 void Sim::publish() {
@@ -401,6 +471,8 @@ void Sim::publish_locked() {
         v.length_mm = t.spec.length_mm;
         snap->trains.push_back(std::move(v));
     }
+
+    publish_air(world_, *snap);
 
     std::lock_guard<std::mutex> lock(out_mutex_);
     snapshot_ = std::move(snap);

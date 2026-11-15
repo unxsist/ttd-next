@@ -51,8 +51,9 @@ All 122 figures built and exported (`C:\ttd\export\life`): 1870, 1930, 1955, 197
 pram parent each from 1930 (cast for about 6% of adults), railway staff and workers for 1955, 1992 and 2045. Reviewed
 on the review stage at 150 m and close (the working notes, `1804_*`); colour's verdicts applied.
 LOD0 only in game for now: Unreal 5.8's import commandlet refused the `_lod1`/`_lod2` files as LODs; the integrator will
-try `set_lods_from_static_mesh` in a full editor session. Next: look at them in the game, then the 1905 cast with the
-same creases and hair.
+try `set_lods_from_static_mesh` in a full editor session. All 122 are in main and in v0.5b. The 1905 cast was
+rebuilt to the same standard (`cast1905.py`, same ids) for v0.5c. Not yet done: looking at them in the game
+itself at 3440 x 1440 (the slots were full and the player was playing); per-person colour (paint-code groups 18 to 21).
 
 ## Still to come (in this order)
 

@@ -167,7 +167,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4336068,
+ "bytes": 4336064,
  "problems": [],
  "notes": "Bogie mail van (1935). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
@@ -523,11 +523,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 61.5,
-  "coverage": 0.695,
+  "px_per_m": 61.4,
+  "coverage": 0.693,
   "area_m2": 771.16,
   "borrowed_faces": 6248,
-  "seconds": 27.6,
+  "seconds": 25.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -542,8 +542,8 @@
   "mean": [
    0.341,
    0.073,
-   0.128,
-   0.206
+   0.127,
+   0.207
   ]
  }
 }

@@ -1373,3 +1373,26 @@ WB_TEST(a_save_from_before_the_road_geometry_loads_and_its_buses_run_on) {
     std::printf("  an old save's buses: %u arrivals in 5 minutes\n", arrivals);
     WB_EXPECT(arrivals >= 4);
 }
+
+WB_TEST(a_motorway_polyline_curves_every_bend_both_ways) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 320, 320, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].unlimited = true;
+    WB_MUST(w, cmd::set_calendar_date(1990, 100));
+    // North, north-east, north, north-east, north: four bends, every run 40 tiles or more (as world's seed 19 line).
+    const auto p = [](i32 x, i32 y) { return std::pair<i32, i32>{x * 8000, y * 8000 + 4000}; };
+    tool::RoadDragOptions mo;
+    mo.cls = kRoadMotorway;
+    const Command c = tool::road_polyline(w.map, {p(40, 10), p(40, 60), p(90, 110), p(90, 200), p(140, 250), p(140, 300)}, mo);
+    std::vector<TrackCurve> curves;
+    road_curves_of(c, curves);
+    const Plan pl = w.plan(c);
+    for (const auto& pr : pl.problems) std::printf("    problem %s at %d,%d\n", err_text(pr.code), pr.x, pr.y);
+    std::printf("  %zu curves:", curves.size());
+    for (const TrackCurve& cv : curves) std::printf(" (%d,%d h%d %+d r%d)", cv.hx, cv.hy, cv.heading, cv.turn, cv.radius_mm / 1000);
+    std::printf("\n");
+    WB_EXPECT_EQ(curves.size(), 4u);
+    WB_EXPECT(pl.ok());
+}

@@ -753,7 +753,7 @@ def build_point(seed=1965, clad=False, variant="a"):
         g.box((cx - 1.0, cy - 0.45, -0.05), (cx + 1.0, cy + 0.45, 0.55), "m_stone_concrete", (0.85, 0.85, 0.83), bevel=True)
         g.quad((cx - 0.92, cy - 0.37, 0.5), (cx + 0.92, cy - 0.37, 0.5), (cx + 0.92, cy + 0.37, 0.5), (cx - 0.92, cy + 0.37, 0.5), "m_matte", T.EARTH)
         for k in range(3):     # the estate's bedding plants in the concrete planters
-            T.plant(g, P, ("flowers_patch_a", "grass_tuft_a", "flowers_patch_b")[k], (cx - 0.6 + 0.6 * k, cy, 0.5), rng, 0.6 if k != 1 else 0.7)
+            T.plant(g, P, ("grass_tuft_a", "flowers_patch_a" if cx < 0 else "flowers_patch_b", "grass_tuft_a")[k], (cx - 0.6 + 0.6 * k, cy, 0.5), rng, 0.55 if k == 1 else 0.7)
     rotary_dryer(g, 10.4, -6.0, rng, r=0.95)
     rotary_dryer(g, 10.4, 2.5, rng, r=0.95)
     if clad:

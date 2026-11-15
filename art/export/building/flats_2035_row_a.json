@@ -26,7 +26,7 @@
    0.15
   ]
  },
- "tris": 11786,
+ "tris": 15714,
  "materials": [
   "m_stone_concrete_white",
   "m_alu",
@@ -48,7 +48,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 43751656,
+ "bytes": 44292924,
  "problems": [],
  "notes": "People living here: 36. The Quiet, renewal of a terrace plot: five-storey timber flats in the same language as the infill, a roof terrace and a solar glass pergola, bikes and a planter at the door. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -57,11 +57,11 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 9.5,
-  "coverage": 0.649,
-  "area_m2": 7499.35,
-  "borrowed_faces": 4825,
-  "seconds": 14.6,
-  "device": "GPU",
+  "coverage": 0.65,
+  "area_m2": 7544.58,
+  "borrowed_faces": 8739,
+  "seconds": 13.8,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -73,10 +73,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.304,
-   0.03,
-   0.082,
-   0.16
+   0.305,
+   0.007,
+   0.08,
+   0.154
   ]
  },
  "footprint_m": [

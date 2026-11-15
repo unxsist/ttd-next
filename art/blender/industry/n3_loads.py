@@ -7,7 +7,8 @@ about 3.2 x 2.2 m. Nothing overhangs the bed and nothing is a baseplate, so copi
     logs     spruce logs, some peeled, chained, their ends sawn with rings (pith, heartwood, sapwood, bark)
     drums    200-litre steel drums on pallets (lorry: loose), faded paint, a few dented
     timber   strapped packs of sawn boards on bearers, the board ends showing
-    coils    hot-rolled steel coils in timber cradles, mill scale and rust, banded
+    coils    hot-rolled steel coils in timber cradles, mill scale and rust, banded (steel from about 1950)
+    bar      bundles of round bar, plates and steel joists on bearers (steel in any year; before coil, about 1950)
     paper    paper reels on end, wrapped in kraft paper, the headers on top, strapped by rows
     ore      a heap of red-brown iron ore, lumps on it
     tank     a 6 m skid tank, welded, on skids, with a manhole, a ladder and a valve
@@ -453,6 +454,96 @@ def build_coils(seed=41, short=False):
     return {"main": g, "parts": [], "age": 0.5}
 
 
+# ---------------------------------------------------------------- steel bar and plate
+def rod(g, x, zc, r, y0, y1, col, rng, segs=6):
+    """One round bar along Y (a six-sided prism: at a load's size the facets do not show), its cut ends a shade
+    brighter, the mill scale streaked with rust along it."""
+    g.push(vg.frame((x, y0, zc), (1, 0, 0), (0, 0, -1), (0, 1, 0)))
+    a0 = rng.uniform(0, math.pi)
+    L = y1 - y0
+    rust = srgb("#6A4A36")
+    rings, cols = [], []
+    for zz in (0.0, L * 0.5, L):
+        pts, th, _ = _ring(r, segs, zz, a0)
+        rings.append(pts)
+        m = rng.uniform(0.0, 0.45)
+        cols.append([tuple(c * (1 - m) + q * m for c, q in zip(col, rust))] * segs)
+    _side(g, rings, "m_iron_coil", cols)
+    end = tuple(min(c * 1.35, 1.0) for c in col)
+    _rings_cap(g, 0.0, r, segs, [(0.0, 1.0, end)], "m_iron_coil", up=False, a0=a0)
+    _rings_cap(g, L, r, segs, [(0.0, 1.0, end)], "m_iron_coil", up=True, a0=a0)
+    g.pop()
+
+
+def bar_bundle(g, xc, z, y0, y1, n_across, n_high, r, rng):
+    """Round bars packed in a bundle (alternate rows set into the gaps), tied with wire at three places."""
+    col = jit(srgb("#4C5058"), rng, 0.05)
+    top = z
+    for j in range(n_high):
+        k = n_across - (j % 2)
+        off = r if j % 2 else 0.0
+        for i in range(k):
+            x = xc - (n_across - 1) * r + off + i * 2 * r
+            zc = z + r + j * r * 1.73
+            dy = rng.uniform(-0.04, 0.04)
+            rod(g, x, zc, r * 0.97, y0 + dy, y1 + dy, jit(col, rng, 0.06), rng)
+            top = max(top, zc + r)
+    hw = n_across * r + 0.006
+    wc = jit(srgb("#3A3C3E"), rng, 0.06)
+    for f in (0.12, 0.5, 0.88):
+        y = y0 + (y1 - y0) * f
+        g.box((xc - hw, y - 0.008, top), (xc + hw, y + 0.008, top + 0.006), "m_iron", wc, skip=("z0",))
+        for sx in (-1, 1):
+            g.box((xc + sx * hw - 0.003, y - 0.008, z + r * 0.6), (xc + sx * hw + 0.003, y + 0.008, top), "m_iron", wc, skip=("z0", "z1"))
+    return top
+
+
+def plate_stack(g, x0, x1, y0, y1, z, n, t, rng):
+    """Steel plates stacked flat, each a little off the one below, mill scale with rust blooms on the top one."""
+    for k in range(n):
+        dx, dy = rng.uniform(-0.03, 0.03), rng.uniform(-0.05, 0.05)
+        col = jit(srgb("#4E5258"), rng, 0.07)
+        if k == n - 1:
+            col = tuple(c * 0.75 + q * 0.25 for c, q in zip(col, srgb("#6A4A36")))
+        g.box((x0 + dx, y0 + dy, z), (x1 + dx, y1 + dy, z + t), "m_iron_coil", col, skip=("z0",) if k == 0 else ())
+        z += t
+    return z
+
+
+def joist(g, xc, z, y0, y1, rng, d=0.3, b=0.15, tf=0.018, tw=0.011):
+    """A rolled steel joist (I-section) lying along Y: two flanges and the web, mill scale with a little rust."""
+    col = jit(srgb("#4A4E54"), rng, 0.06)
+    col = tuple(c * 0.85 + q * 0.15 for c, q in zip(col, srgb("#6A4A36")))
+    g.box((xc - b / 2, y0, z), (xc + b / 2, y1, z + tf), "m_iron_coil", col, skip=("z0",))
+    g.box((xc - tw / 2, y0, z + tf), (xc + tw / 2, y1, z + d - tf), "m_iron_coil", col, skip=("z0", "z1"))
+    g.box((xc - b / 2, y0, z + d - tf), (xc + b / 2, y1, z + d), "m_iron_coil", col)
+
+
+def build_bars(seed=121, short=False):
+    """Steel as the works sent it before coil: bundles of round bar, a stack of plates and rolled steel joists, all
+    along Y on timber bearers."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    if not short:
+        L = 5.7
+        z = bearers(g, -1.16, 1.16, (-2.2, -0.75, 0.75, 2.2), SINK, rng, h=0.1)
+        t1 = bar_bundle(g, -0.78, z, -L / 2, L / 2, 7, 4, 0.04, rng)
+        plate_stack(g, -0.3, 0.42, -L / 2 + 0.1, L / 2 - 0.1, z, 9, 0.025, rng)
+        for xc in (0.7, 0.87, 1.04):            # rolled steel joists side by side
+            dy = rng.uniform(-0.05, 0.05)
+            joist(g, xc, z, -L / 2 + 0.05 + dy, L / 2 - 0.05 + dy, rng, b=0.15)
+        t2 = bearers(g, -1.08, -0.48, (-2.0, 0.0, 2.0), t1 - 0.01, rng, h=0.05)   # spacers on the first bundle
+        bar_bundle(g, -0.78, t2, -L / 2 + 0.3, L / 2 - 0.3, 5, 2, 0.05, rng)
+    else:
+        L = 3.05
+        z = bearers(g, -1.06, 1.06, (-1.15, 0.0, 1.15), SINK, rng, h=0.1)
+        bar_bundle(g, -0.62, z, -L / 2, L / 2, 6, 4, 0.04, rng)
+        plate_stack(g, -0.08, 0.5, -L / 2 + 0.05, L / 2 - 0.05, z, 8, 0.025, rng)
+        for xc in (0.7, 0.92):
+            joist(g, xc, z, -L / 2 + 0.05, L / 2 - 0.05, rng, d=0.25, b=0.13)
+    return {"main": g, "parts": [], "age": 0.5}
+
+
 # ---------------------------------------------------------------- paper reels
 def reel(g, x, y, z, R, H, rng):
     """A paper reel on end: kraft wrap with creases, folded over the top edge, a round header, the core's plug."""
@@ -743,6 +834,11 @@ ASSETS = {
                            "wraps, steel bands round and through the eye."),
     "load_coils_short_a": _entry(lambda: build_coils(seed=42, short=True), "steel", "lorry", (3.2, 2.2),
                                  "Two hot-rolled steel coils in timber cradles, eye along Y, mill scale and rust, banded."),
+    "load_bar_a": _entry(lambda: build_bars(seed=121), "steel", "wagon", (6.0, 2.4),
+                         "Steel as the works sent it before coil (any year): two tied bundles of round bar, a stack of plates and three rolled "
+                         "steel joists, 5.7 m long, along Y on four timber bearers; blue-grey mill scale with rust.", age=0.5),
+    "load_bar_short_a": _entry(lambda: build_bars(seed=122, short=True), "steel", "lorry", (3.2, 2.2),
+                               "A lorry's steel: a tied bundle of round bar, a stack of plates and two steel joists, 3 m long, on bearers.", age=0.5),
     "load_paper_a": _entry(lambda: build_paper(seed=51), "paper", "wagon", (6.0, 2.4),
                            "Ten paper reels on end, two across and five along, wrapped in kraft paper with the headers on top, a webbing strap over "
                            "each row.", age=0.3),

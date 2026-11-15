@@ -24,9 +24,8 @@
 #include "Components/SynthComponent.h"
 #include "GameFramework/Actor.h"
 #include "WbAudioEvents.h"
-#include "WbAudio.generated.h"
-
 #include <memory>
+#include "WbAudio.generated.h"
 
 namespace wba { class Engine; struct Track; }
 struct FWbMapData;

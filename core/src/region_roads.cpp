@@ -674,7 +674,7 @@ void Gen::plan_motorways() {
                 if ((nh & 1) != 0 && taken[cid(i + hdx[nh], j)] != 0 && taken[cid(i, j + hdy[nh])] != 0) continue; // (nor across one between cells)
                 const bool ends = (abs_of(ni - si) <= 2 && abs_of(nj - sj) <= 2) || (abs_of(ni - ei) <= 2 && abs_of(nj - ej) <= 2);
                 const i32 climb = abs_of(hgt[nc] - hgt[c]);
-                const i32 step = (nh % 2 == 0 ? 20 : 28) * min_of(cc, 400) / 16 + climb * climb * 20 + wet_step[c * 8 + static_cast<std::size_t>(nh)] * 150 + (ends ? 0 : avoid[nc]) + (turn != 0 ? 40 : 0) + (ends ? 0 : beside[nc] * 400);
+                const i32 step = (nh % 2 == 0 ? 20 : 33) * min_of(cc, 400) / 16 + climb * climb * 20 + wet_step[c * 8 + static_cast<std::size_t>(nh)] * 150 + (ends ? 0 : avoid[nc]) + (turn != 0 ? 40 : 0) + (ends ? 0 : beside[nc] * 400);
                 const int nr = turn == 0 ? min_of(r + 1, R) : 1;
                 const std::size_t ns = sid(nc, nh, nr);
                 const i32 nd = dd[st] + step;
@@ -755,26 +755,34 @@ void Gen::plan_motorways() {
             std::vector<std::pair<i32, i32>> laid2;
             lay_polyline(art, kRoadArterial, kSurfaceMarked, &laid2);
         }
-        // Junctions on the way: on each straight axis stretch of 45 tiles or more within reach of a town, a link
-        // road straight across the middle of it (a bridge over the motorway), joined to the town, and a diamond.
+        // Junctions on the way: on each straight axis stretch of 45 tiles or more, a link road straight across it (a
+        // bridge over the motorway), joined to the nearest town or village, and a diamond.
         std::size_t run0 = 0;
         for (std::size_t q = 1; q <= laid.size(); ++q) {
             const bool same = q < laid.size() && ((laid[q].first == laid[q - 1].first && laid[q].first == laid[run0].first) ||
                                                   (laid[q].second == laid[q - 1].second && laid[q].second == laid[run0].second));
             if (same) continue;
             const std::size_t len = q - run0;
+            // Every ~3 km along the stretch (its middle when it is shorter), joined to the nearest town or village
+            // within ~3 km (a junction serves the country round it, not only a town).
+            std::vector<std::size_t> at;
             if (len >= 45) {
-                const auto mid = laid[run0 + len / 2];
+                if (len < 420) at.push_back(run0 + len / 2);
+                else
+                    for (std::size_t off = 60; off + 60 <= len; off += 380) at.push_back(run0 + off);
+            }
+            for (const std::size_t ai : at) {
+                const auto mid = laid[ai];
                 const bool ns = laid[run0].first == laid[q - 1].first; // the stretch runs north-south
-                // The town nearest the stretch's middle, within about 2.5 km.
                 int best = -1;
                 i64 bd = 0;
                 for (std::size_t pi = 0; pi < places.size(); ++pi) {
-                    if (places[pi].rank > 1) continue;
+                    if (places[pi].rank > 2) continue;
                     const i64 d = isqrt64(static_cast<i64>(places[pi].x - mid.first) * (places[pi].x - mid.first) + static_cast<i64>(places[pi].y - mid.second) * (places[pi].y - mid.second));
-                    if (d < 320 && (best < 0 || d < bd)) {
+                    const i64 dw = places[pi].rank <= 1 ? d * 2 / 3 : d; // (a town a little further off before a village)
+                    if (d < 400 && (best < 0 || dw < bd)) {
                         best = static_cast<int>(pi);
-                        bd = d;
+                        bd = dw;
                     }
                 }
                 if (best >= 0) {

@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include <atomic>
 #include "WbWoods.generated.h"
 
 class AWbTerrain;
@@ -27,6 +28,7 @@ public:
 	/** Sets up the chunks; nothing is grown until the camera is near. False when the map has no tile forest. */
 	bool Build(AWbTerrain* InTerrain);
 	virtual void Tick(float DeltaTime) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	struct FPiece { UStaticMesh* Mesh = nullptr; FVector Offset = FVector::ZeroVector; bool bLeaf = false; bool bEvergreen = false; };
@@ -41,6 +43,10 @@ private:
 		TArray<TObjectPtr<UInstancedStaticMeshComponent>> Components;
 	};
 	struct FGrown { TMap<UStaticMesh*, TArray<FTransform>> Xf; TMap<UStaticMesh*, TArray<float>> Data; TMap<UStaticMesh*, uint8> Flags; };
+	/** perf-cpu: a chunk grown on a worker thread, planted on the game thread within the frame's budget. */
+	struct FJob { int32 Chunk = 0; float Share = 1.0f; FGrown Grown; std::atomic<bool> bDone { false }; };
+	TArray<TSharedPtr<FJob, ESPMode::ThreadSafe>> Jobs;
+	double PlantMsAvg = 2.0;
 
 	const FKind* KindFor(uint8 Type);
 	void Grow(const FChunk& Chunk, float Share, FGrown& Out) const;

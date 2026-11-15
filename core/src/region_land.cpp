@@ -428,6 +428,41 @@ void Gen::find_rivers() {
             qx.push_back((join % G) * S * 4 + S * 2);
             qy.push_back((join / G) * S * 4 + S * 2);
         }
+        // The cells' staircase straightened first (Douglas-Peucker at about a cell), so the smoothing below makes long
+        // easy bends and the meanders come from the river's own wander, not a zig-zag of the cells.
+        if (qx.size() > 2) {
+            std::vector<u8> keep(qx.size(), 0);
+            keep.front() = keep.back() = 1;
+            std::vector<std::pair<std::size_t, std::size_t>> todo{{0, qx.size() - 1}};
+            while (!todo.empty()) {
+                const auto [a, b] = todo.back();
+                todo.pop_back();
+                if (b <= a + 1) continue;
+                const i64 ldx = qx[b] - qx[a], ldy = qy[b] - qy[a];
+                const i64 len = max_of<i64>(1, isqrt64(ldx * ldx + ldy * ldy));
+                std::size_t worst = a + 1;
+                i64 wd = -1;
+                for (std::size_t q = a + 1; q < b; ++q) {
+                    const i64 d = abs_of(ldx * (qy[q] - qy[a]) - ldy * (qx[q] - qx[a])) / len;
+                    if (d > wd) {
+                        wd = d;
+                        worst = q;
+                    }
+                }
+                if (wd <= S * 5) continue; // (a cell and a quarter, in quarter tiles)
+                keep[worst] = 1;
+                todo.emplace_back(a, worst);
+                todo.emplace_back(worst, b);
+            }
+            std::vector<i64> kx, ky;
+            for (std::size_t q = 0; q < qx.size(); ++q)
+                if (keep[q] != 0) {
+                    kx.push_back(qx[q]);
+                    ky.push_back(qy[q]);
+                }
+            qx.swap(kx);
+            qy.swap(ky);
+        }
         for (int pass = 0; pass < 3; ++pass) {
             std::vector<i64> nx, ny;
             nx.push_back(qx.front());
@@ -452,8 +487,11 @@ void Gen::find_rivers() {
                 const i64 x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len;
                 const std::size_t cell = static_cast<std::size_t>(clamp_of<i64>(y / (S * 4), 0, G - 1) * G + clamp_of<i64>(x / (S * 4), 0, G - 1));
                 const i32 wdt = static_cast<i32>(clamp_of<i64>(1 + isqrt64(acc[cell]) / 40, 1, 8));
-                const i64 amp = (wdt * 4 + 6) * 4;
-                const i64 off = (vnoise(s, rid, 90 + wdt * 30, 71) + vnoise(s, rid, 23, 72) / 3) * amp / 1024;
+                const i64 amp = (2 + wdt * 3) * 4; // (quarter tiles: a brook swings 5 tiles, a river of 3 eleven, the trunk two dozen)
+                // Meanders at three lengths: a long swing, the bends (their size wandering too), a little irregularity.
+                // (A bend's half wavelength about six widths, as rivers meander; its size wandering along the river.)
+                const i64 swing = vnoise(s, rid, 400 + wdt * 120, 73) * (512 + vnoise(s, rid + 7, 260, 74) / 2) / 1024;
+                const i64 off = (swing * 3 / 2 + vnoise(s, rid, 40 + wdt * 24, 71) * (640 + vnoise(s, rid + 3, 340, 75) * 3 / 8) / 1024 + vnoise(s, rid, 60, 72) / 8) * amp / 1024;
                 const i64 nxv = -(by - ay) * 1024 / len, nyv = (bx - ax) * 1024 / len;
                 const bool at_end = k + 2 >= qx.size() || k < 2;
                 const i64 o = at_end ? 0 : off;
@@ -462,6 +500,26 @@ void Gen::find_rivers() {
                 r.width.push_back(wdt);
                 s += 4;
             }
+        }
+        // The swung line smoothed (a moving mean over about three tiles each way, the ends kept): the offsets follow
+        // each short segment's normal, which turns at the smoothed corners, and would fan out into a comb.
+        if (r.px.size() > 16) {
+            const std::size_t np = r.px.size();
+            const i64 Wn = 6;
+            std::vector<i32> sx(np), sy(np);
+            for (std::size_t k = 0; k < np; ++k) {
+                const i64 lo = max_of<i64>(0, static_cast<i64>(k) - Wn), hi = min_of<i64>(static_cast<i64>(np) - 1, static_cast<i64>(k) + Wn);
+                const i64 hw = min_of(static_cast<i64>(k) - lo, hi - static_cast<i64>(k)); // symmetric, so the ends stay put
+                i64 ax = 0, ay = 0;
+                for (i64 q = static_cast<i64>(k) - hw; q <= static_cast<i64>(k) + hw; ++q) {
+                    ax += r.px[static_cast<std::size_t>(q)];
+                    ay += r.py[static_cast<std::size_t>(q)];
+                }
+                sx[k] = static_cast<i32>(ax / (2 * hw + 1));
+                sy[k] = static_cast<i32>(ay / (2 * hw + 1));
+            }
+            r.px.swap(sx);
+            r.py.swap(sy);
         }
         if (sea && !r.width.empty()) { // an estuary: the last stretch widens
             const i32 n_pts = static_cast<i32>(r.width.size());
@@ -530,8 +588,20 @@ void Gen::carve_rivers() {
     std::vector<i8> tile_level(mark.size(), -1);
     std::vector<u16> tile_d(mark.size(), kFar);
     for (const River& r : rivers) {
+        // Points at most half a tile apart along the line as it swings (the meanders stretch it), so no stretch of
+        // water breaks into separate pools.
+        std::vector<i32> dpx, dpy, dw, dl;
         for (std::size_t k = 0; k < r.px.size(); ++k) {
-            const i32 px = r.px[k], py = r.py[k], wdt = r.width[k], lv = r.level[k];
+            const i32 n_sub = k + 1 < r.px.size() ? max_of<i32>(1, max_of(abs_of(r.px[k + 1] - r.px[k]), abs_of(r.py[k + 1] - r.py[k])) / 2) : 1;
+            for (i32 q = 0; q < n_sub; ++q) {
+                dpx.push_back(k + 1 < r.px.size() ? r.px[k] + (r.px[k + 1] - r.px[k]) * q / n_sub : r.px[k]);
+                dpy.push_back(k + 1 < r.px.size() ? r.py[k] + (r.py[k + 1] - r.py[k]) * q / n_sub : r.py[k]);
+                dw.push_back(r.width[k]);
+                dl.push_back(r.level[k]);
+            }
+        }
+        for (std::size_t k = 0; k < dpx.size(); ++k) {
+            const i32 px = dpx[k], py = dpy[k], wdt = dw[k], lv = dl[k];
             const i32 reach = wdt * 3 + 12;
             const i32 cx0 = max_of(0, px / 4 - reach), cx1 = min_of(N, px / 4 + reach + 1);
             const i32 cy0 = max_of(0, py / 4 - reach), cy1 = min_of(N, py / 4 + reach + 1);
@@ -549,7 +619,7 @@ void Gen::carve_rivers() {
                         const i32 tdx = x * 4 + 2 - px, tdy = y * 4 + 2 - py;
                         const i32 t2 = tdx * tdx + tdy * tdy;
                         const std::size_t t = ti(x, y);
-                        if (t2 * 4 <= wdt * wdt * 16 && t2 < tile_d[t]) {
+                        if (t2 * 4 <= max_of(wdt * wdt * 16, 40) && t2 < tile_d[t]) { // (a brook a tile wide still joins up on the diagonal)
                             tile_d[t] = static_cast<u16>(t2);
                             tile_level[t] = static_cast<i8>(lv);
                         }

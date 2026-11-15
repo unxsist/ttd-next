@@ -14,6 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "WbTraffic.h"
+#include "WbRailSim.h"
 #include "WbSteam.h"
 #include "WbCamera.h"
 #include "Misc/CommandLine.h"
@@ -1028,6 +1029,41 @@ namespace
 	}
 }
 
+
+#if WB_MODES_SHIPS
+namespace
+{
+	/** The core's ships, once its snapshot has them (the header can land before the views do). */
+	template <typename TSnap>
+	void ReadShipViews(const TSnap& Snap, const wb::Map& M, const wb::Content& C, double Alpha, TArray<FWbShipView>& Out)
+	{
+		if constexpr (requires { Snap.ships; })
+		{
+	for (const auto& V : Snap.ships)
+	{
+		wb::present::ShipPose P;
+		wb::present::pose_ship(M, C, V, Alpha, P);
+		FWbShipView S;
+		S.Id = V.id;
+		S.Asset = AssetOf(C, V.type);
+		S.Pos = FVector2D(P.pos.x, P.pos.y);
+		S.Dir = FVector2D(P.forward.x, P.forward.y).GetSafeNormal();
+		S.WaterZ = P.pos.z;
+		S.Speed = P.speed_m_s;
+		S.bVisible = P.visible;
+		const int32 TX = FMath::FloorToInt32(P.pos.x / 8.0), TY = FMath::FloorToInt32(P.pos.y / 8.0);
+		S.Water = (TX >= 0 && TY >= 0 && TX < int32(M.width()) && TY < int32(M.height()) && wb::water_is_sea(M, TX, TY)) ? 1 : 0;
+		S.Livery = Livery(int32(V.owner));
+		Out.Add(S);
+	}
+
+		}
+	}
+	template <typename TSnap>
+	bool HasLocks(const TSnap& Snap) { if constexpr (requires { Snap.locks; }) { return true; } else { return false; } }
+}
+#endif
+
 void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* Traffic)
 {
 	ShipViews.Reset();
@@ -1124,23 +1160,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	ReadWaterworks(Snap, Alpha);
 #endif
 #if WB_MODES_SHIPS
-	for (const wb::present::ShipView& V : Snap.ships)
-	{
-		wb::present::ShipPose P;
-		wb::present::pose_ship(M, C, V, Alpha, P);
-		FWbShipView S;
-		S.Id = V.id;
-		S.Asset = AssetOf(C, V.type);
-		S.Pos = FVector2D(P.pos.x, P.pos.y);
-		S.Dir = FVector2D(P.forward.x, P.forward.y).GetSafeNormal();
-		S.WaterZ = P.pos.z;
-		S.Speed = P.speed_m_s;
-		S.bVisible = P.visible;
-		const int32 TX = FMath::FloorToInt32(P.pos.x / 8.0), TY = FMath::FloorToInt32(P.pos.y / 8.0);
-		S.Water = (TX >= 0 && TY >= 0 && TX < int32(M.width()) && TY < int32(M.height()) && wb::water_is_sea(M, TX, TY)) ? 1 : 0;
-		S.Livery = Livery(int32(V.owner));
-		ShipViews.Add(S);
-	}
+	ReadShipViews(Snap, M, C, Alpha, ShipViews);
 #endif
 #if WB_MODES_AIR
 	for (const wb::present::AircraftView& V : Snap.aircraft)
@@ -1185,7 +1205,7 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 		for (int32 CY = 0; CY < M.chunks_y(); ++CY)
 		for (int32 CX = 0; CX < M.chunks_x(); ++CX)
 		{
-			if (!bAll && M.chunk_unchanged(Old->map, CX, CY)) { continue; }
+			if (!bAll && FWbRailSim::ChunkUnchanged(M, Old->map, CX, CY)) { continue; }   // through the core module (its functions are not exported)
 			TArray<FWbPlaced::FItem>& Items = CanalChunks.FindOrAdd(CY * 4096 + CX);
 			Items.Reset();
 			const int32 X0 = CX * 32, Y0 = CY * 32, X1 = FMath::Min(X0 + 32, int32(M.width())), Y1 = FMath::Min(Y0 + 32, int32(M.height()));
@@ -1244,51 +1264,59 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 	for (TPair<FName, FGateSet>& G : Gates) { G.Value.Xf.Reset(); }
 	TArray<FTransform> WaterXf;
 	const FVector Origin = WbRail::Origin();
-	for (const wb::present::LockView& L : Snap.locks)
+	// (a generic lambda: the core's lock views are read only once its snapshot has them)
+	const auto ReadLocks = [&](const auto& S)
 	{
-		wb::present::LockPose LP;
-		wb::present::pose_lock(L, Alpha, LP);
-		const int32 Rise = FMath::Clamp(int32(L.rise + 0.5), 1, 4);
-		const int32 Up = int32(L.up) & 3, Down = (Up + 2) & 3;
-		const int32 Len = FMath::Max(int32(L.length), 2);
-		for (int32 i = 0; i < Len; ++i)
+		if constexpr (requires { S.locks; })
 		{
-			FWbPlaced::FItem I;
-			const int32 TX = L.x + EDX[Up] * i, TY = L.y + EDY[Up] * i;
-			I.Pos = FVector(TX * 8.0 + 4.0, TY * 8.0 + 4.0, double(L.low));
-			const bool bLow = i == 0, bHigh = i == Len - 1;
-			I.Asset = FName(*FString::Printf(TEXT("%s_r%d"), bLow ? TEXT("lock_head_lower_a") : bHigh ? TEXT("lock_head_upper_a") : TEXT("lock_chamber_a"), Rise));
-			I.Bearing = bHigh ? EdgeBearing(Up) : EdgeBearing(Down);
-			All.Add(I);
-			// The head's gate leaves, swung by how far that pair is open.
-			if (bLow || bHigh)
+		for (const auto& L : S.locks)
+		{
+			wb::present::LockPose LP;
+			wb::present::pose_lock(L, Alpha, LP);
+			const int32 Rise = FMath::Clamp(int32(L.rise + 0.5), 1, 4);
+			const int32 Up = int32(L.up) & 3, Down = (Up + 2) & 3;
+			const int32 Len = FMath::Max(int32(L.length), 2);
+			for (int32 i = 0; i < Len; ++i)
 			{
-				const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset);
-				if (!Info) { continue; }
-				const double Open = FMath::Clamp(double(bLow ? LP.gate_low_open : LP.gate_high_open), 0.0, 1.0);
-				const FRotator Turn(0.0, FWbAssets::YawForBearing(I.Bearing), 0.0);
-				for (const FWbAssetPart& Part : Info->Parts)
+				FWbPlaced::FItem I;
+				const int32 TX = L.x + EDX[Up] * i, TY = L.y + EDY[Up] * i;
+				I.Pos = FVector(TX * 8.0 + 4.0, TY * 8.0 + 4.0, double(L.low));
+				const bool bLow = i == 0, bHigh = i == Len - 1;
+				I.Asset = FName(*FString::Printf(TEXT("%s_r%d"), bLow ? TEXT("lock_head_lower_a") : bHigh ? TEXT("lock_head_upper_a") : TEXT("lock_chamber_a"), Rise));
+				I.Bearing = bHigh ? EdgeBearing(Up) : EdgeBearing(Down);
+				All.Add(I);
+				// The head's gate leaves, swung by how far that pair is open.
+				if (bLow || bHigh)
 				{
-					if (Part.Kind != TEXT("gate")) { continue; }
-					double Closed = 0.0, OpenDeg = 90.0;
-					if (Part.Json.IsValid()) { Part.Json->TryGetNumberField(TEXT("closed_deg"), Closed); Part.Json->TryGetNumberField(TEXT("open_deg"), OpenDeg); }
-					const double Ease = Open * Open * (3.0 - 2.0 * Open);
-					const double Deg = FMath::Lerp(Closed, OpenDeg, Ease);
-					// asset space: (x, y, z) Blender metres -> Unreal local (x, -y, z) cm; the leaf turns about Z at its hinge
-					const FVector Hinge(Part.At.X * 100.0, -Part.At.Y * 100.0, Part.At.Z * 100.0);
-					const FTransform Local(FRotator(0.0, -Deg, 0.0), Hinge);
-					const FTransform World = Local * FTransform(Turn, WbRail::ToUE(I.Pos));
-					Gates.FindOrAdd(Part.Mesh).Xf.Add(World);
+					const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset);
+					if (!Info) { continue; }
+					const double Open = FMath::Clamp(double(bLow ? LP.gate_low_open : LP.gate_high_open), 0.0, 1.0);
+					const FRotator Turn(0.0, FWbAssets::YawForBearing(I.Bearing), 0.0);
+					for (const FWbAssetPart& Part : Info->Parts)
+					{
+						if (Part.Kind != TEXT("gate")) { continue; }
+						double Closed = 0.0, OpenDeg = 90.0;
+						if (Part.Json.IsValid()) { Part.Json->TryGetNumberField(TEXT("closed_deg"), Closed); Part.Json->TryGetNumberField(TEXT("open_deg"), OpenDeg); }
+						const double Ease = Open * Open * (3.0 - 2.0 * Open);
+						const double Deg = FMath::Lerp(Closed, OpenDeg, Ease);
+						// asset space: (x, y, z) Blender metres -> Unreal local (x, -y, z) cm; the leaf turns about Z at its hinge
+						const FVector Hinge(Part.At.X * 100.0, -Part.At.Y * 100.0, Part.At.Z * 100.0);
+						const FTransform Local(FRotator(0.0, -Deg, 0.0), Hinge);
+						const FTransform World = Local * FTransform(Turn, WbRail::ToUE(I.Pos));
+						Gates.FindOrAdd(Part.Mesh).Xf.Add(World);
+					}
 				}
 			}
+			// The chamber's water: between the heads, at the level the lock is at now.
+			const double ChamberLen = Len * 8.0 - 2.0;   // from the lower gates to the upper: the row less a metre at each end
+			const FVector2D Mid = FVector2D(L.x * 8.0 + 4.0, L.y * 8.0 + 4.0) + FVector2D(EDX[Up], EDY[Up]) * ((Len - 1) * 4.0);
+			const bool bAlongY = Up == 0 || Up == 2;
+			const FVector Scale = bAlongY ? FVector(6.0 / 1.0, ChamberLen / 1.0, 1.0) : FVector(ChamberLen, 6.0, 1.0);
+			WaterXf.Add(FTransform(FQuat::Identity, WbRail::ToUE(FVector(Mid.X, Mid.Y, LP.chamber_z + 0.01)), Scale));
 		}
-		// The chamber's water: between the heads, at the level the lock is at now.
-		const double ChamberLen = Len * 8.0 - 2.0;   // from the lower gates to the upper: the row less a metre at each end
-		const FVector2D Mid = FVector2D(L.x * 8.0 + 4.0, L.y * 8.0 + 4.0) + FVector2D(EDX[Up], EDY[Up]) * ((Len - 1) * 4.0);
-		const bool bAlongY = Up == 0 || Up == 2;
-		const FVector Scale = bAlongY ? FVector(6.0 / 1.0, ChamberLen / 1.0, 1.0) : FVector(ChamberLen, 6.0, 1.0);
-		WaterXf.Add(FTransform(FQuat::Identity, WbRail::ToUE(FVector(Mid.X, Mid.Y, LP.chamber_z + 0.01)), Scale));
-	}
+		}
+	};
+	ReadLocks(Snap);
 	Canals.Set(All);
 	for (TPair<FName, FGateSet>& G : Gates)
 	{
@@ -1352,8 +1380,10 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 		}
 		if (ByTile.Num() > 0)
 		{
-			for (const wb::MapObject& O : M.objects)
+			for (wb::u32 Oi = 0; Oi < M.objects.slot_count(); ++Oi)
 			{
+				if (!M.objects.alive_at(Oi)) { continue; }
+				const wb::MapObject& O = M.objects.at(Oi);
 				if (O.type >= C.objects.size()) { continue; }
 				const wb::ObjectType& Type = C.objects[O.type];
 				if (Type.id.rfind("industry_", 0) != 0 && Type.asset.rfind("industry_", 0) != 0) { continue; }

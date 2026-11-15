@@ -90,6 +90,35 @@ void for_each_line_vehicle(const World& w, Fn fn) {
         }
         fn(v);
     }
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) { // road vehicles (docs/core/api.md 20)
+        if (!w.road_vehicles.alive_at(i)) continue;
+        const RoadVehicle& r = w.road_vehicles.at(i);
+        if (r.line == kNoId || r.hold || r.depot_target != kNoId) continue;
+        LineVehicle v;
+        v.line = r.line;
+        v.speed_mm_s = carrier_top_speed_mm_s(w, r, kModeRoad);
+        for (const u16 vt : r.vehicles) {
+            if (vt >= w.content->vehicles.size()) continue;
+            const VehicleType& type = w.content->vehicles[vt];
+            if (type.cargo >= 0 && type.cargo < kMaxCargo && type.capacity > 0) v.cap[type.cargo] += static_cast<u32>(type.capacity);
+        }
+        fn(v);
+    }
+    for (u32 i = 0; i < w.aircraft.slot_count(); ++i) { // aircraft (docs/core/api.md 21): passengers and a mail hold
+        if (!w.aircraft.alive_at(i)) continue;
+        const Aircraft& a = w.aircraft.at(i);
+        if (a.line == kNoId || a.to_hangar) continue;
+        LineVehicle v;
+        v.line = a.line;
+        v.speed_mm_s = carrier_top_speed_mm_s(w, a, kModeAir);
+        for (const u16 vt : a.vehicles) {
+            if (vt >= w.content->vehicles.size()) continue;
+            const VehicleType& type = w.content->vehicles[vt];
+            if (type.cargo >= 0 && type.cargo < kMaxCargo && type.capacity > 0) v.cap[type.cargo] += static_cast<u32>(type.capacity);
+            if (type.cargo2 >= 0 && type.cargo2 < kMaxCargo && type.capacity2 > 0) v.cap[type.cargo2] += static_cast<u32>(type.capacity2);
+        }
+        fn(v);
+    }
 }
 
 i64 tile_distance_mm(const Map& m, u32 a, u32 b) {
@@ -511,7 +540,7 @@ bool serves_place(const World& w, const Station& st, PlaceRef p) {
     return false;
 }
 
-void pay(World& w, Train& t, u32 train_id, Line* line, i64 money, bool leg) {
+void pay(World& w, Carrier& t, u32 train_id, Line* line, i64 money, bool leg) {
     if (money == 0 || t.owner >= kMaxCompanies) return;
     Company& co = w.companies[t.owner];
     co.money += money;
@@ -648,6 +677,24 @@ void demand_set_rule(World& w, u8 rule) {
             l.paid = 0;
         }
     }
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        for (CargoLoad& l : w.road_vehicles.at(i).cargo) {
+            l.from = l.to = kPlaceNone;
+            l.target = l.next = kNoId;
+            l.transit = 0;
+            l.paid = 0;
+        }
+    }
+    for (u32 i = 0; i < w.aircraft.slot_count(); ++i) {
+        if (!w.aircraft.alive_at(i)) continue;
+        for (CargoLoad& l : w.aircraft.at(i).cargo) {
+            l.from = l.to = kPlaceNone;
+            l.target = l.next = kNoId;
+            l.transit = 0;
+            l.paid = 0;
+        }
+    }
     for (u32 i = 0; i < w.lines.slot_count(); ++i)
         if (w.lines.alive_at(i)) w.lines.at(i).leg_income_month = w.lines.at(i).leg_income_last = 0;
     for (u32 i = 0; i < w.towns.slot_count(); ++i)
@@ -747,23 +794,25 @@ void demand_station_update(World& w, u32 station_slot) {
 
 // ---- A vehicle at a stop (spec 15 4.6, 4.7) ----------------------------------------------
 
-void demand_exchange(World& w, u32 index) {
+void demand_exchange(World& w, Carrier& t, u32 train_id, u8 mode, u16 stop_index) {
     using namespace demand_impl;
-    Train& t = w.trains.at(index);
+    (void)stop_index;
     t.loaded_last_step = false;
     Station* st = w.stations.get(t.last_station);
     if (st == nullptr || t.owner >= kMaxCompanies) return;
     const u32 sid = t.last_station;
-    const u32 train_id = w.trains.id_at(index);
     Line* line = w.lines.get(t.line);
     i64 paid_final[kMaxCargo] = {};
     i64 paid_leg[kMaxCargo] = {};
     u32 delivered[kMaxCargo] = {};
     u32 changed[kMaxCargo] = {};
-    for (std::size_t vi = 0; vi < t.vehicles.size(); ++vi) {
+    for (std::size_t hv = 0; hv < 2 * t.vehicles.size(); ++hv) { // each vehicle's hold, and an aircraft's second hold (mail)
+        const std::size_t vi = hv / 2;
         const VehicleType& vt = w.content->vehicles[t.vehicles[vi]];
-        if (vt.cargo < 0 || vt.cargo >= kMaxCargo || vt.capacity <= 0) continue;
-        const u8 c = static_cast<u8>(vt.cargo);
+        const i16 hold_cargo = hv % 2 == 0 ? vt.cargo : vt.cargo2;
+        const i32 hold_cap = hv % 2 == 0 ? vt.capacity : vt.capacity2;
+        if (hold_cargo < 0 || hold_cargo >= kMaxCargo || hold_cap <= 0) continue;
+        const u8 c = static_cast<u8>(hold_cargo);
         const CargoType& ct = w.content->cargo[c];
         StationCargo& sc = st->cargo[c];
         sc.active = true;
@@ -828,8 +877,8 @@ void demand_exchange(World& w, u32 index) {
         // Loading: packets whose next change is a stop of this line, oldest first.
         i64 aboard = 0;
         for (const CargoLoad& load : t.cargo)
-            if (load.vehicle == vi) aboard += load.amount;
-        i64 room = min_of<i64>(budget, vt.capacity - aboard);
+            if (load.vehicle == vi && load.cargo == c) aboard += load.amount;
+        i64 room = min_of<i64>(budget, hold_cap - aboard);
         for (std::size_t k = 0; k < sc.packets.size() && room > 0;) {
             CargoPacket& p = sc.packets[k];
             const bool boards = p.to.none() ? true : (p.next != kNoId && p.next != sid && line_calls_at(line, p.next));
@@ -867,7 +916,7 @@ void demand_exchange(World& w, u32 index) {
             room -= take;
             sc.waiting -= take;
             sc.loaded_month += take;
-            sc.last_speed_mm_s = t.spec.max_speed_mm_s;
+            sc.last_speed_mm_s = carrier_top_speed_mm_s(w, t, mode);
             sc.last_age_permille = train_life_permille(w, t);
             t.loaded_last_step = true;
             if (p.amount == 0) sc.packets.erase(sc.packets.begin() + static_cast<std::ptrdiff_t>(k));
@@ -879,14 +928,13 @@ void demand_exchange(World& w, u32 index) {
             st->cargo[c].delivered_month += delivered[c];
             pay(w, t, train_id, line, paid_final[c], false);
             if (line != nullptr) line->carried_month[c] += delivered[c];
-            world_event(w, EventType::CargoDelivered, train_id, sid, c, delivered[c], paid_final[c]);
+            world_event(w, EventType::CargoDelivered, train_id, sid, c, delivered[c], paid_final[c], mode);
         }
         if (changed[c] > 0) {
             pay(w, t, train_id, line, paid_leg[c], true);
-            world_event(w, EventType::CargoTransferred, train_id, sid, c, changed[c], paid_leg[c]);
+            world_event(w, EventType::CargoTransferred, train_id, sid, c, changed[c], paid_leg[c], mode);
         }
     }
-    train_refresh_spec(w, t);
 }
 
 // ---- Months -------------------------------------------------------------------------------
@@ -1024,6 +1072,28 @@ void demand_save(const World& w, Writer& o) {
             o.put_i64(l.paid);
         }
     }
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        for (const CargoLoad& l : w.road_vehicles.at(i).cargo) {
+            put_place(o, l.from);
+            put_place(o, l.to);
+            o.put_u32(l.target);
+            o.put_u32(l.next);
+            o.put_u32(l.transit);
+            o.put_i64(l.paid);
+        }
+    }
+    for (u32 i = 0; i < w.aircraft.slot_count(); ++i) {
+        if (!w.aircraft.alive_at(i)) continue;
+        for (const CargoLoad& l : w.aircraft.at(i).cargo) {
+            put_place(o, l.from);
+            put_place(o, l.to);
+            o.put_u32(l.target);
+            o.put_u32(l.next);
+            o.put_u32(l.transit);
+            o.put_i64(l.paid);
+        }
+    }
     for (u32 i = 0; i < w.towns.slot_count(); ++i)
         if (w.towns.alive_at(i)) put_flows(o, w.towns.at(i).flows);
     for (u32 i = 0; i < w.industries.slot_count(); ++i)
@@ -1072,6 +1142,28 @@ bool demand_load(World& w, Reader& r) {
     for (u32 i = 0; i < w.trains.slot_count(); ++i) {
         if (!w.trains.alive_at(i)) continue;
         for (CargoLoad& l : w.trains.at(i).cargo) {
+            l.from = get_place(r);
+            l.to = get_place(r);
+            l.target = r.get_u32();
+            l.next = r.get_u32();
+            l.transit = r.get_u32();
+            l.paid = r.get_i64();
+        }
+    }
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        for (CargoLoad& l : w.road_vehicles.at(i).cargo) {
+            l.from = get_place(r);
+            l.to = get_place(r);
+            l.target = r.get_u32();
+            l.next = r.get_u32();
+            l.transit = r.get_u32();
+            l.paid = r.get_i64();
+        }
+    }
+    for (u32 i = 0; i < w.aircraft.slot_count(); ++i) {
+        if (!w.aircraft.alive_at(i)) continue;
+        for (CargoLoad& l : w.aircraft.at(i).cargo) {
             l.from = get_place(r);
             l.to = get_place(r);
             l.target = r.get_u32();
@@ -1129,22 +1221,29 @@ void demand_flows(const World& w, std::vector<FlowView>& flows, std::vector<std:
     if (w.demand_rule != kDemandDestinations) return;
     // What waits, by origin, destination and cargo.
     std::vector<WaitKey> waits;
-    const auto add_wait = [&](PlaceRef from, PlaceRef to, u8 cargo, u32 n, bool stuck) {
-        if (from.none() || to.none() || n == 0) return;
-        for (WaitKey& k : waits)
-            if (k.from == from && k.to == to && k.cargo == cargo) {
-                k.amount += n;
-                k.stuck = k.stuck || stuck;
-                return;
-            }
-        waits.push_back(WaitKey{from, to, cargo, n, stuck});
-    };
     for (u32 i = 0; i < w.stations.slot_count(); ++i) {
         if (!w.stations.alive_at(i)) continue;
         const Station& st = w.stations.at(i);
         for (u32 c = 0; c < kMaxCargo; ++c)
-            for (const CargoPacket& p : st.cargo[c].packets) add_wait(p.from, p.to, static_cast<u8>(c), p.amount, p.next == kNoId);
+            for (const CargoPacket& p : st.cargo[c].packets)
+                if (!p.from.none() && !p.to.none() && p.amount > 0) waits.push_back(WaitKey{p.from, p.to, static_cast<u8>(c), p.amount, p.next == kNoId});
     }
+    const auto key_less = [](const WaitKey& a, const WaitKey& b) {
+        if (a.from != b.from) return a.from < b.from;
+        if (a.to != b.to) return a.to < b.to;
+        return a.cargo < b.cargo;
+    };
+    std::sort(waits.begin(), waits.end(), key_less);
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < waits.size(); ++i) {
+        if (kept > 0 && !key_less(waits[kept - 1], waits[i])) {
+            waits[kept - 1].amount += waits[i].amount;
+            waits[kept - 1].stuck = waits[kept - 1].stuck || waits[i].stuck;
+        } else {
+            waits[kept++] = waits[i];
+        }
+    }
+    waits.resize(kept);
     const auto make = [&](PlaceRef from, const PlaceFlow& f, FlowView& v) {
         v.from = from;
         v.to = f.to;
@@ -1153,11 +1252,12 @@ void demand_flows(const World& w, std::vector<FlowView>& flows, std::vector<std:
         v.carried_month = f.carried_month;
         v.carried_last_month = f.carried_last;
         bool stuck = false;
-        for (const WaitKey& k : waits)
-            if (k.from == from && k.to == f.to && k.cargo == f.cargo) {
-                v.waiting = k.amount;
-                stuck = k.stuck;
-            }
+        const WaitKey key{from, f.to, f.cargo, 0, false};
+        const auto it = std::lower_bound(waits.begin(), waits.end(), key, key_less);
+        if (it != waits.end() && !key_less(key, *it)) {
+            v.waiting = it->amount;
+            stuck = it->stuck;
+        }
         v.state = stuck ? FlowState::Stuck : (v.waiting > 0 || f.carried_month > 0 || f.carried_last > 0 ? FlowState::Served : FlowState::Unserved);
     };
     const auto to_dest = [](const FlowView& v) {

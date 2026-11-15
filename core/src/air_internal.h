@@ -58,7 +58,7 @@ bool air_undo_blocked(const World& w, const UndoRecord& rec);  // an aircraft is
 void air_undo(World& w, const UndoRecord& rec);                // takes back the airport the record built
 
 // air_state.cpp: the air state in the save stream, a tagged block (only when there is any)
-constexpr u32 kSaveBlockAir = 0x59524941u; // 'AIRY': after 'DEST' and 'WATR' in tag order
+constexpr u32 kSaveBlockAir = 0x53524941u; // 'AIRS': after 'ROAD', before 'DEST' (which saves the aircraft's cargo records) and 'WATR'
 void air_save_block(const World& w, std::vector<u8>& out);
 bool air_load_block(World& w, const u8* data, std::size_t n);
 

@@ -86,6 +86,8 @@ void save_aircraft(Writer& w, const Aircraft& a) {
         w.put_u32(l.loaded_tick);
     }
     w.put_u32(a.stood);
+    w.put_u8(static_cast<u8>(a.reason));
+    w.put_u32(a.built_tick);
     for (const i64 v : {a.month.income, a.month.cost, a.last_month.income, a.last_month.cost, a.income_total}) w.put_i64(v);
 }
 
@@ -137,6 +139,9 @@ void load_aircraft(Reader& r, Aircraft& a) {
         l.loaded_tick = r.get_u32();
     }
     a.stood = r.get_u32();
+    a.reason = static_cast<WaitReason>(r.get_u8());
+    a.built_tick = r.get_u32();
+    a.vehicles.assign(1, a.type);
     for (i64* v : {&a.month.income, &a.month.cost, &a.last_month.income, &a.last_month.cost, &a.income_total}) *v = r.get_i64();
 }
 

@@ -325,11 +325,22 @@ def rrect(a0, a1, b0, b1, r, n=4):
     return pts
 
 
-def patch(where, outlines, slot, name="patch", part=None, rings=(0.0, 0.5, 1.0)):
-    """Flat-shaded caps on a surface: each outline (a, b) list maps to 3D by where(a, b) -> Vector. Concentric rings from
-    the outline's centre follow the curvature."""
+def _densify(ol, step):
+    out = []
+    for i, p in enumerate(ol):
+        q = ol[(i + 1) % len(ol)]
+        n = max(1, int(math.ceil(math.hypot(q[0] - p[0], q[1] - p[1]) / step)))
+        for k in range(n):
+            out.append((p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n))
+    return out
+
+
+def patch(where, outlines, slot, name="patch", part=None, rings=(0.0, 0.2, 0.4, 0.6, 0.8, 1.0), step=0.05):
+    """Caps on a surface: each outline (a, b) list maps to 3D by where(a, b) -> Vector. Concentric rings from the outline's
+    centre and an outline densified to `step` follow the curvature (big flat triangles would dip under a curved skin)."""
     verts, faces, uvs, sl = [], [], [], []
     for ol in outlines:
+        ol = _densify(ol, step)
         ca = sum(p[0] for p in ol) / len(ol)
         cb = sum(p[1] for p in ol) / len(ol)
         base = len(verts)

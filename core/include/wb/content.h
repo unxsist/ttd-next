@@ -153,6 +153,9 @@ struct TierRules {
 };
 
 // ---- Vehicles ----------------------------------------------------------------
+// How a vehicle travels (docs/core/api.md 20.1): its line, its depot and the pool it lives in follow it.
+enum Mode : u8 { kModeRail = 0, kModeRoad = 1, kModeWater = 2, kModeAir = 3, kModeCount = 4 };
+
 enum class VehicleRole : u8 { Loco = 0, Tender = 1, Coach = 2, Wagon = 3, Brake = 4 };
 
 // A swivelling truck. The pivot rides on the track centre line.
@@ -204,6 +207,11 @@ struct VehicleType {
     i32 capacity2 = 0;
     AirSpec air;               // air.runway_tiles > 0 marks an aircraft
     bool is_aircraft() const { return air.runway_tiles > 0; }
+    // Other modes (docs/core/api.md 20): a road vehicle, a ship, an aircraft is one row, bought on its own.
+    u8 mode = kModeRail;       // Mode
+    std::string trailer_asset; // an articulated lorry: its trailer's art, drawn behind the tractor (asset is the tractor)
+    i32 trailer_length_mm = 0; // the trailer's length; length_mm is the whole vehicle's, tractor and trailer
+    i32 trailer_hitch_mm = 0;  // from the vehicle front to the fifth wheel (the trailer's kingpin)
     // A ship (docs/core/api.md 22.7): its beam, and the shallowest water it may use (WaterClass:
     // 1 canal, 2 river, 3 sea; 0 not a ship). Roster keys `beam <mm>`, `waters canal|river|sea`.
     i32 beam_mm = 0;

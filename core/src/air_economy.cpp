@@ -1,8 +1,6 @@
 // Aircraft money and cargo (docs/mechanics/18-aircraft-and-airports.md 4.5): loading at a stand,
 // payment on arrival, landing fees, running costs, airport upkeep.
 //
-// Until the shared Carrier exchange of every mode lands (Core 2), aircraft load and pay with
-// the same rules as trains: the station's waiting cargo, the same payment and ratings.
 #include "air_internal.h"
 #include "sim_internal.h"
 
@@ -21,96 +19,13 @@ i32 life_permille(const World& w, const Aircraft& a, const VehicleType& vt) {
     return static_cast<i32>(min_of<i64>(4000, age_q16(w, a) * 1000 / (static_cast<i64>(max_of(vt.life_years, 1)) << 16)));
 }
 
-void book_income(World& w, Aircraft& a, u32 id, Station& st, u32 cargo, u32 units, i64 paid) {
-    Company& co = w.companies[a.owner];
-    st.cargo[cargo].delivered_month += units;
-    co.money += paid;
-    co.month.income += paid;
-    co.total.income += paid;
-    a.month.income += paid;
-    a.income_total += paid;
-    if (Line* line = w.lines.get(a.line)) {
-        line->month.income += paid;
-        line->carried_month[cargo] += units;
-    }
-    Event e;
-    e.tick = w.tick;
-    e.world = w.map.world;
-    e.type = EventType::CargoDelivered;
-    e.a = id;
-    e.b = a.last_station;
-    e.c = cargo;
-    e.d = units;
-    e.value = paid;
-    e.mode = 3;
-    w.events.push_back(e);
-    cargo_deliver(w, st, cargo, units, PlaceRef());
-}
-
 } // namespace air_impl
 
-// One loading step (a second) at a stand: set down what has arrived (paid at once), then take
-// on what waits, up to the holds' capacity and the cargo's handling rate.
+// One loading step (a second) at a stand: the shared rules of every mode (docs/core/api.md 20.1),
+// with the aircraft's second hold (mail).
 void aircraft_exchange(World& w, Aircraft& a, u32 id) {
-    a.loaded_last_step = false;
-    Station* st = w.stations.get(a.last_station);
-    const VehicleType* vt = aircraft_type(w, a);
-    if (st == nullptr || vt == nullptr || a.owner >= kMaxCompanies) return;
-    const i16 holds[2] = {vt->cargo, vt->cargo2};
-    const i32 caps[2] = {vt->capacity, vt->capacity2};
-    for (int h = 0; h < 2; ++h) {
-        if (holds[h] < 0 || holds[h] >= kMaxCargo || caps[h] <= 0) continue;
-        const u8 c = static_cast<u8>(holds[h]);
-        const CargoType& ct = w.content->cargo[c];
-        StationCargo& sc = st->cargo[c];
-        sc.active = true;
-        sc.served_tick = w.tick;
-        i64 budget = max_of(ct.handling, 1) * 2; // two doors
-        u32 set_down = 0;
-        i64 paid = 0;
-        for (std::size_t k = 0; k < a.cargo.size() && budget > 0;) {
-            CargoLoad& load = a.cargo[k];
-            if (load.cargo != c || load.origin_station == a.last_station || !sc.accepted) {
-                ++k;
-                continue;
-            }
-            const i64 n = min_of<i64>(load.amount, budget);
-            paid += cargo_payment(w, ct, n, load.origin_tile, st->ref_tile, w.tick - load.loaded_tick) * vt->fare_permille / 1000;
-            set_down += static_cast<u32>(n);
-            budget -= n;
-            load.amount = static_cast<u16>(load.amount - n);
-            a.loaded_last_step = true;
-            if (load.amount == 0) a.cargo.erase(a.cargo.begin() + static_cast<std::ptrdiff_t>(k));
-            else ++k;
-        }
-        if (set_down > 0) book_income(w, a, id, *st, c, set_down, paid);
-        i64 aboard = 0;
-        for (const CargoLoad& load : a.cargo)
-            if (load.cargo == c) aboard += load.amount;
-        const i64 take = min_of(min_of<i64>(budget, caps[h] - aboard), static_cast<i64>(sc.waiting));
-        if (take > 0) {
-            CargoLoad* into = nullptr;
-            for (CargoLoad& load : a.cargo)
-                if (load.cargo == c && load.origin_station == a.last_station) into = &load;
-            if (into == nullptr) {
-                CargoLoad fresh;
-                fresh.vehicle = 0;
-                fresh.cargo = c;
-                fresh.origin_station = a.last_station;
-                fresh.origin_tile = st->ref_tile;
-                fresh.loaded_tick = w.tick;
-                a.cargo.push_back(fresh);
-                into = &a.cargo.back();
-            }
-            into->amount = static_cast<u16>(into->amount + take);
-            if (w.demand_rule == kDemandDestinations) demand_remove_waiting(sc, static_cast<u32>(take)); // (until the shared carrier exchange: they board whatever their destination)
-            sc.waiting -= static_cast<u32>(take);
-            sc.loaded_month += static_cast<u32>(take);
-            sc.last_speed_mm_s = vt->max_speed_mm_s;
-            sc.last_age_permille = life_permille(w, a, *vt);
-            a.loaded_last_step = true;
-        }
-    }
+    a.vehicles.assign(1, a.type);
+    carrier_exchange(w, a, id, kModeAir, a.next_stop);
 }
 
 void aircraft_called_at(World& w, Aircraft& a, u32 id) {
@@ -132,8 +47,7 @@ void aircraft_landing_fee(World& w, Aircraft& a, u32 id) {
     co.total.running += fee;
     a.month.cost += fee;
     if (Line* line = w.lines.get(a.line)) line->month.cost += fee;
-    world_event(w, EventType::AircraftLandingFee, id, a.dest, 0, 0, fee);
-    w.events.back().mode = 3;
+    world_event(w, EventType::AircraftLandingFee, id, a.dest, 0, 0, fee, kModeAir);
 }
 
 void air_close_month(World& w) {

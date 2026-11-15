@@ -771,11 +771,14 @@ def main():
         if not a.get("norender"):
             from ttd import wb
             import ac_export
-            g = ac_export.review_ground(bid in ("airport_shed_1920_a", "airport_windsock_a", "hangar_1920_a"))
+            g = ac_export.meadow_ground() if bid in ("airport_shed_1920_a", "airport_windsock_a", "hangar_1920_a") else ac_export.review_ground(False)
             objs = [body] + [o for o, _, _ in pobs.values() if o]
+            lo, hi = shapes.bounds(objs)
+            size = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
             for shot in a.get("shots", "far,near").split(","):
-                sh = shot if shot != "near" else (45.0, 85.0, 2.8, 30.0)
-                wb.gamecam(objs, wb.out(f"{bid}_{shot}.jpg"), shot=sh, samples=int(a.get("samples", 48)), ground=False)
+                sh = (max(150.0, size * 3.5), 135.0, 2.0, 40.0) if shot == "far" else (max(45.0, size * 1.5), 85.0, 2.8, 30.0)
+                tgt = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z * 0.4))
+                wb.gamecam(objs, wb.out(f"{bid}_{shot}.jpg"), shot=sh, target=tgt, samples=int(a.get("samples", 48)), ground=False)
             shapes.remove(g)
 
 

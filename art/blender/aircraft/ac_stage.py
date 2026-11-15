@@ -21,6 +21,7 @@ import ac_types as T  # noqa: E402
 import ap_buildings as AB  # noqa: E402
 import ap_kit as AK  # noqa: E402
 import ap_pieces as AP  # noqa: E402
+import ap_props as APR  # noqa: E402
 import rs  # noqa: E402
 from lib import shapes  # noqa: E402
 
@@ -55,6 +56,8 @@ class Stage:
     def add(self, key, objs):
         for o in objs:
             o.hide_render = True
+            if o.type == "MESH" and "Color" not in o.data.color_attributes:
+                rs.white_vertex_colour(o)        # the review materials multiply by it: without one a mesh renders black
         self.lib[key] = objs
 
 
@@ -108,6 +111,34 @@ def piece(st, pid):
     st.add(pid, [ob])
 
 
+def props(st):
+    for pid, fn in APR.PROPS.items():
+        out, anchors, notes = fn()
+        st.add(pid, [rs.join([o for o in out if o is not None], pid, "prop")])
+
+
+def service(st, x, y, rot, door, length, sill=1.6, fuel_at=None):
+    """Ground vehicles round an aircraft parked at (x, y) turned rot: a stair truck at the front left door, a tug with three
+    carts by the rear hold, chocks at the nose wheel, a fuel bowser under the right wing."""
+    R = Matrix.Rotation(math.radians(rot), 3, "Z")
+
+    def at(lx, ly):
+        v = R @ Vector((lx, ly, 0.0))
+        return x + v.x, y + v.y
+    key = "prop_air_stairs_b" if sill < 2.6 else "prop_air_stairs_a"
+    dx, dy = door
+    px, py = at(dx - 3.3, dy)                     # the truck stands off the left side, square to it, platform to the door
+    st.put(key, px, py, rot + 90.0)
+    tx, ty = at(-4.5, length * 0.28)
+    st.put("prop_air_tug_a", tx, ty, rot + 180.0 - 15.0)
+    for k in range(3):
+        cx, cy = at(-4.7 - 0.6 * k, length * 0.28 + 3.0 + k * 3.2)
+        st.put("prop_air_cart_a", cx, cy, rot + 180.0 - 15.0 + 6 * k)
+    if fuel_at:
+        fx, fy = at(*fuel_at)
+        st.put("prop_air_fuel_a", fx, fy, rot + 8.0)
+
+
 def runway(st, surface, x, y0, n, plain=False):
     """n tiles of runway from y0 northward, ends at both ends, markings in the spec's order."""
     if surface == "grass":
@@ -124,14 +155,15 @@ def runway(st, surface, x, y0, n, plain=False):
 
 def grass(size=1400.0):
     import ac_export
-    return ac_export.review_ground(True, size)
+    return ac_export.meadow_ground(size)
 
 
 def scene_1965(st, a):
     for aid in ("aircraft_1966_jet_a", "aircraft_1953_turboprop_a"):
         aircraft(st, aid)
-    for bid in ("terminal_1960_a", "tower_1960_a", "hangar_1960_a", "airport_windsock_a"):
+    for bid in ("terminal_1960_a", "tower_1960_a", "hangar_1960_a", "airport_windsock_a", "airport_approach_light_a"):
         building(st, bid)
+    props(st)
     for pid in ("airport_rwy_jet_end", "airport_rwy_jet_threshold", "airport_rwy_jet_tdz", "airport_rwy_jet_aim", "airport_rwy_jet_mid", "airport_rwy_jet_gap",
                 "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_taxi_tee", "airport_apron", "airport_apron_stand"):
         piece(st, pid)
@@ -157,6 +189,11 @@ def scene_1965(st, a):
     # aircraft: two at the stands (nose to the terminal), one taxiing, one lined up on the runway
     st.put("aircraft_1966_jet_a", 92.0 - 16.0, -5 * TILE + 4.0, 90.0)
     st.put("aircraft_1953_turboprop_a", 92.0 - 14.0, 1 * TILE + 4.0, 90.0)
+    service(st, 92.0 - 16.0, -5 * TILE + 4.0, 90.0, (-1.7, -12.1), 33.0, 1.55, fuel_at=(7.5, 1.0))
+    service(st, 92.0 - 14.0, 1 * TILE + 4.0, 90.0, (-1.6, -12.2), 33.0, 1.7, fuel_at=(9.0, 2.5))
+    for k in range(6):
+        st.put("airport_approach_light_a", 0.0, -220.0 - 12.0 - 30.0 * k, 0.0)
+        st.put("airport_approach_light_a", 0.0, 228.0 + 12.0 + 30.0 * k, 180.0)
     st.put("aircraft_1966_jet_a", 48.0, 30.0, 180.0)
     st.put("aircraft_1953_turboprop_a", 0.0, -100.0, 180.0)
     st.put("aircraft_1966_jet_a_flight", -6.0, 150.0, 186.0, z=38.0, pitch=8.0, bank=-6.0)
@@ -184,8 +221,9 @@ def scene_1925(st, a):
 def scene_2005(st, a):
     for aid in ("aircraft_1994_widebody_a", "aircraft_1966_jet_a", "aircraft_2042_clean_a"):
         aircraft(st, aid)
-    for bid in ("terminal_2000_a", "tower_2000_a", "hangar_2000_a"):
+    for bid in ("terminal_2000_a", "tower_2000_a", "hangar_2000_a", "airport_approach_light_a"):
         building(st, bid)
+    props(st)
     for pid in ("airport_rwy_jet_end", "airport_rwy_jet_threshold", "airport_rwy_jet_tdz", "airport_rwy_jet_aim", "airport_rwy_jet_mid", "airport_rwy_jet_gap",
                 "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_apron", "airport_apron_stand"):
         piece(st, pid)
@@ -207,6 +245,8 @@ def scene_2005(st, a):
     st.put("hangar_2000_a", 92.0, -100.0, 0.0)
     st.put("aircraft_1994_widebody_a", 86.0, 15.0, 90.0)
     st.put("aircraft_2042_clean_a", 96.0, -52.0, 90.0)
+    service(st, 86.0, 15.0, 90.0, (-2.84, -8.8), 64.0, 3.4, fuel_at=(14.0, 4.0))
+    service(st, 96.0, -52.0, 90.0, (-2.05, -12.15), 40.0, 1.75, fuel_at=(9.0, 1.0))
     st.put("aircraft_1966_jet_a", 56.0, 40.0, 180.0)
     st.put("aircraft_2042_clean_a", 0.0, -150.0, 180.0)
     st.put("aircraft_1994_widebody_a_flight", 10.0, 200.0, 180.0, z=55.0, pitch=7.0, bank=0.0)

@@ -50,6 +50,7 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     industries.clear();
     airports.clear();
     aircraft.clear();
+    road_vehicles.clear();
     locks.clear();
     undo.clear();
     undo_seq = 0;
@@ -90,6 +91,8 @@ TrainSpec World::make_spec(const std::vector<u16>& vehicles) const {
 void World::rebuild_derived() {
     graph_dirty = true;
     res.reset(map.tile_count());
+    for (u32 i = 0; i < road_vehicles.slot_count(); ++i)
+        if (road_vehicles.alive_at(i)) road_vehicle_refresh(*this, road_vehicles.at(i));
     for (u32 i = 0; i < trains.slot_count(); ++i) {
         if (!trains.alive_at(i)) continue;
         Train& t = trains.at(i);
@@ -258,6 +261,7 @@ void World::step_world() {
         }
         if (tick % balance::kDeadlockCheck == 0) trains_check_deadlocks(*this);
     }
+    road_vehicles_step(*this);
 }
 
 // ---- Snapshots and hashing ---------------------------------------------------
@@ -907,16 +911,23 @@ void World::save(Writer& w) const {
     for (const Command& c : queue) world_impl::save_command(w, c);
     // Tagged blocks (u32 tag, u32 byte count, payload) in ascending tag order, each only when it
     // has something to say: a game without them keeps its exact stream and hash.
+    std::vector<u8> road;
+    road_save_block(*this, road); // 'ROAD' (docs/core/api.md 20.1): empty without road parts, road lines and road vehicles
+    if (!road.empty()) {
+        w.put_u32(kSaveBlockRoad);
+        w.put_u32(static_cast<u32>(road.size()));
+        w.put_bytes(road.data(), road.size());
+    }
+    { // 'AIRS': before 'DEST', whose cargo records follow the aircraft
+        std::vector<u8> block;
+        air_save_block(*this, block);
+        if (!block.empty()) world_impl::save_block(w, kSaveBlockAir, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
+    }
     if (demand_rule != 0) world_impl::save_block(w, world_impl::kTagDest, [&](Writer& o) { demand_save(*this, o); });
     {
         std::vector<u8> block;
         water_save_block(*this, block);
         if (!block.empty()) world_impl::save_block(w, kSaveBlockWater, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
-    }
-    {
-        std::vector<u8> block;
-        air_save_block(*this, block);
-        if (!block.empty()) world_impl::save_block(w, kSaveBlockAir, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
     }
 }
 
@@ -1036,13 +1047,18 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     }
     tmp.queue.resize(r.get_count(66));
     for (Command& c : tmp.queue) world_impl::load_command(r, c);
+    u32 last_tag = 0;
     while (r.ok() && !r.at_end()) { // tagged blocks
         const u32 tag = r.get_u32();
         std::vector<u8> block(r.get_count(1));
         r.get_bytes(block.data(), block.size());
         if (!r.ok()) break;
+        if (tag <= last_tag) return text_error(err, 0, "snapshot is damaged (blocks out of order)");
+        last_tag = tag;
         Reader br(block.data(), block.size());
-        if (tag == world_impl::kTagDest) {
+        if (tag == kSaveBlockRoad) {
+            if (!road_load_block(tmp, block.data(), block.size(), vehicle_map)) return text_error(err, 0, "snapshot is damaged (roads)");
+        } else if (tag == world_impl::kTagDest) {
             if (!demand_load(tmp, br) || !br.at_end()) return text_error(err, 0, "snapshot is damaged (destinations)");
         } else if (tag == kSaveBlockWater) {
             if (!water_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (water)");

@@ -428,7 +428,7 @@ bool begin_departure(World& w, Aircraft& a, u32 self_id) {
     a.stand = -1;
     a.phase = AirPhase::TaxiOut;
     a.ever_left = true;
-    world_event(w, EventType::AircraftPushback, self_id, a.airport, 0, 0, 0);
+    world_event(w, EventType::AircraftPushback, self_id, a.airport, 0, 0, 0, kModeAir);
     return true;
 }
 
@@ -461,7 +461,7 @@ void arrive_at_stand(World& w, Aircraft& a, u32 id) {
     a.stood = 0;
     a.wait = kTicksPerSecond;
     a.last_station = a.airport;
-    world_event(w, EventType::AircraftAtStand, id, a.airport, static_cast<u32>(a.stand), 0, 0);
+    world_event(w, EventType::AircraftAtStand, id, a.airport, static_cast<u32>(a.stand), 0, 0, kModeAir);
     aircraft_called_at(w, a, id);
 }
 
@@ -551,7 +551,7 @@ void aircraft_step(World& w, u32 slot) {
         if (mm_s_from_speed_q(a.speed_q) >= vrot) {
             a.phase = AirPhase::Climb;
             a.airport = kNoId;
-            world_event(w, EventType::AircraftTookOff, id, a.last_station, a.runway_end, 0, 0);
+            world_event(w, EventType::AircraftTookOff, id, a.last_station, a.runway_end, 0, 0, kModeAir);
             a.path.clear();
             a.path_at = 0;
         }
@@ -641,7 +641,7 @@ void aircraft_step(World& w, u32 slot) {
                 }
                 a.hold_slot = 0;
                 while (a.hold_slot < 31 && (used & (1u << a.hold_slot)) != 0) ++a.hold_slot;
-                world_event(w, EventType::AircraftHolding, id, a.dest, 0, 0, 0);
+                world_event(w, EventType::AircraftHolding, id, a.dest, 0, 0, 0, kModeAir);
             }
         }
         fly(a);
@@ -695,7 +695,7 @@ void aircraft_step(World& w, u32 slot) {
             a.phase = AirPhase::Holding;
             a.asked_tick = w.tick;
             a.gear_down = false;
-            world_event(w, EventType::AircraftHolding, id, a.dest, 1, 0, 0);
+            world_event(w, EventType::AircraftHolding, id, a.dest, 1, 0, 0, kModeAir);
             break;
         }
         if (mm_of(a.pz) <= rg.level_mm || along > aim + 400000) {
@@ -744,7 +744,7 @@ void aircraft_step(World& w, u32 slot) {
             if (s >= 0 && taxi_route(*tl, best, tl->stands[static_cast<std::size_t>(s)], tiles)) append_route(*tl, *to, tiles, a.path);
             a.path_at = 1;
             a.wait = static_cast<u32>(dec); // the roll-out's braking, mm/s2
-            world_event(w, EventType::AircraftLanded, id, a.dest, a.runway_end, 0, 0);
+            world_event(w, EventType::AircraftLanded, id, a.dest, a.runway_end, 0, 0, kModeAir);
             aircraft_landing_fee(w, a, id);
         }
         break;

@@ -178,7 +178,8 @@ struct Depot {
     std::string name;
     u8 owner = 0;
     u32 tile = 0;
-    u8 entry = kEdgeS; // the edge its track leaves by
+    u8 entry = kEdgeS; // the edge its track leaves by (a road depot: its door)
+    u8 mode = kModeRail; // Mode: a railway depot, a road depot, a shipyard (docs/core/api.md 20.1)
 };
 
 // ---- Stations, lines, trains -------------------------------------------------
@@ -214,7 +215,7 @@ struct Station {
     u32 ref_tile = 0;       // its oldest tile: distances for payment are measured from here
     u32 town = kNoId;       // the town it was built nearest to
     StationCargo cargo[kMaxCargo];
-    std::vector<StationPart> parts; // everything but platforms, in the order built (wb/station.h)
+    std::vector<StationPart> parts; // its other parts: road stops and bays, quays, an airport (docs/core/api.md 20.1)
 };
 
 // A maximal row of station tiles along their track.
@@ -247,6 +248,7 @@ struct Line {
     i32 speed_limit_mm_s = 0; // 0 = none
     std::vector<LineStop> stops;
     std::vector<u16> consist; // vehicle type indices, front first: what BuyTrain builds
+    u8 mode = kModeRail;      // Mode, set by LineSetConsist from its vehicles; a road, water or air line's consist is one vehicle
     MoneyPair month;          // this economy month: what its trains earned and cost to run
     MoneyPair last_month;
     u32 carried_month[kMaxCargo] = {}; // units delivered, per cargo
@@ -323,12 +325,31 @@ struct TrainSpec {
     i32 brake_mm_s2 = 0;
 };
 
-struct Train {
+// What every vehicle that carries cargo has, whatever its mode (docs/core/api.md 20.1): trains,
+// road vehicles, ships and aircraft derive from it, so loading, unloading, transfers and payment
+// are one function for all of them (carrier_exchange).
+struct Carrier {
     WorldId world = kHomeWorld; // the world it is on
     u8 owner = 0;
-    TrainState state = TrainState::Limbo;
     u32 line = kNoId;
     std::vector<u16> vehicles; // vehicle type indices, front first
+    std::vector<CargoLoad> cargo;
+    u32 last_station = kNoId;  // the station it stands at or last left
+    u32 depot = kNoId;         // the depot it stands in (or leaves)
+    WaitReason reason = WaitReason::None;
+    bool loaded_last_step = false;
+    i32 built_year = 0;        // the calendar date it was built: year ...
+    u32 built_q16 = 0;         // ... and fraction of the year
+    bool ever_left = false;    // it has left the depot it was bought in (until then it sells for what it cost)
+    i64 price_paid = 0;
+    u32 built_tick = 0;
+    MoneyPair month;           // this economy month: earned, and cost to run
+    MoneyPair last_month;
+    i64 income_total = 0;
+};
+
+struct Train : Carrier {
+    TrainState state = TrainState::Limbo;
 
     // Position: the head is `head_off` mm into path[head_idx]. The path holds the
     // pieces behind the head (the train's body follows them) and the planned
@@ -345,19 +366,14 @@ struct Train {
     u8 leg_count = 0;      // legs planned: legs[0] is being run, legs[1] is the one after
     Leg legs[2];
     u16 next_stop = 0;     // line stop the next leg to be planned leads to
-    u32 last_station = kNoId; // station of the platform the train stands at or last left
     u32 dwell_left = 0;
     u32 retry_in = 0;      // ticks until the next attempt to find a route
 
     // Slice 1.
     std::vector<u8> vflags;     // per vehicle: bit 0 = it faces backwards (it kept its place when the train turned)
-    std::vector<CargoLoad> cargo;
-    u32 depot = kNoId;          // InDepot: the depot it stands in
-    WaitReason reason = WaitReason::None;
     u32 blocked_by = kNoId;     // TrackOccupied: the train that holds the track
     u32 turn_left = 0;          // Turning: ticks to go
     u32 stood = 0;              // ticks at the current platform
-    bool loaded_last_step = false;
     bool emerging = false;      // leaving a depot: path[0] is the depot's track and the tail is still inside
     bool at_stop = false;       // it stands at a platform of last_station
     bool auto_dwell = false;    // ... and leaves when loading is done (the stop has no booked time)
@@ -366,8 +382,6 @@ struct Train {
     bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
     u32 deadlock_tick = 0;      // ... since when
     // Through time (docs/core/api.md 17.2).
-    i32 built_year = 0;         // the calendar date it was built: year ...
-    u32 built_q16 = 0;          // ... and fraction of the year
     u32 breakdown_stop = 0;     // ticks it still stands after a fault
     u32 breakdown_slow = 0;     // ticks it still runs at half speed
     u8 fix = 0;                 // the ring's way out, on the train it concerns: 1 send it back, 2 recall it to a depot
@@ -376,12 +390,6 @@ struct Train {
     // Slice 2: depots and selling.
     u32 depot_target = kNoId;   // the depot it is sent to (SendToDepot), or kNoId
     bool hold = false;          // InDepot: it was sent here and stays
-    bool ever_left = false;     // it has left the depot it was bought in (until then it sells for what it cost)
-    i64 price_paid = 0;
-    u32 built_tick = 0;
-    MoneyPair month;            // this economy month: earned, and cost to run
-    MoneyPair last_month;
-    i64 income_total = 0;
 
     TrainSpec spec;        // derived
 };
@@ -403,14 +411,10 @@ struct AirportState {
     u32 built_seq = 0;       // the undo record that built it (UndoRecord::seq), 0 none
 };
 
-struct Aircraft {
-    WorldId world = kHomeWorld;
-    u8 owner = 0;
+struct Aircraft : Carrier { // vehicles = {type}; cargo: passengers and mail (CargoLoad::vehicle 0)
     u16 type = 0;             // vehicle type index
-    u32 line = kNoId;
     AirPhase phase = AirPhase::InHangar;
     u32 airport = kNoId;      // the station whose airport it is on (ground phases), or kNoId in the air
-    u32 last_station = kNoId; // the station it stands at or last left
     u32 dest = kNoId;         // the station it is bound for
     u16 next_stop = 0;        // index of the line stop it stands at or is bound for
     i16 stand = -1;           // the stand it holds (at `airport`, or at `dest` once cleared)
@@ -435,18 +439,61 @@ struct Aircraft {
     u32 asked_tick = 0;       // when it asked for the runway (first come, first served)
     u8 hold_slot = 0;         // its level in the stack while holding
     i64 rolled_mm = 0;        // wheel travel on the ground
-    i32 built_year = 0;
-    u32 built_q16 = 0;
-    i64 price_paid = 0;
-    bool ever_left = false;
     bool to_hangar = false;   // sent to the hangar: it stays there on arrival
-    // Cargo aboard, as trains carry it (CargoLoad::vehicle is 0).
-    std::vector<CargoLoad> cargo;
-    bool loaded_last_step = false;
     u32 stood = 0;            // ticks at the stand
-    MoneyPair month;          // this economy month: earned, and cost to run (fees, running)
-    MoneyPair last_month;
-    i64 income_total = 0;
+};
+
+// ---- Road vehicles (docs/core/api.md 20) -----------------------------------------
+enum class RoadState : u8 {
+    Idle = 0,          // on the road without a line to run
+    InDepot = 1,       // in its depot (bought and waiting for the door to be clear, or sent there and stopped)
+    LeavingDepot = 2,  // coming out of the door: drawn only once out of it
+    EnteringDepot = 3, // going in at the door
+    Driving = 4,
+    Braking = 5,
+    Starting = 6,
+    Queued = 7,        // waiting behind another vehicle at a stop or bay (or in the queue for one)
+    Loading = 8,       // at its place at a stop: doors open
+    Crossing = 9,      // waiting at a level crossing for a train
+    BrokenDown = 10,
+    NoRoute = 11,      // no road leads to its next stop
+};
+
+// How a road vehicle crosses one tile (keeping left): straight on, the tight turn to the left,
+// the wide turn to the right, turning round, into a bay (in, stand, turn, out the same way),
+// out of a depot's door or in at it.
+enum RoadMove : u8 { kMoveStraight = 0, kMoveLeft = 1, kMoveRight = 2, kMoveTurn = 3, kMoveBay = 4, kMoveDepotOut = 5, kMoveDepotIn = 6 };
+
+struct RoadStep {
+    u32 tile = 0;
+    u8 entry = 0;  // Edge it comes in by (out of a depot: the door)
+    u8 exit = 0;   // Edge it leaves by (== entry: it turns round, or a bay, or in at a depot door)
+    u8 move = 0;   // RoadMove
+    u16 len = 0;   // mm along its lane
+};
+
+struct RoadVehicle : Carrier {
+    RoadState state = RoadState::InDepot;
+    std::vector<RoadStep> path; // the steps behind the front (the body and a trailer follow them) and ahead
+    u32 head_idx = 0;           // the front is head_off mm into path[head_idx]
+    i32 head_off = 0;
+    u32 frac_q = 0;             // sub-millimetre remainder, Q16
+    i32 speed_q = 0;            // Q16 mm per tick
+    i32 last_move_q = 0;        // moved during the last tick, Q16 mm (interpolation)
+    i64 odometer_mm = 0;
+    u16 next_stop = 0;          // the line stop it heads for
+    u32 goal_idx = kNoId;       // path index of the step where it stands at its next stop ...
+    i32 goal_off = 0;           // ... and where its front stops in it
+    u8 slot = 0;                // the place it uses at the stop (0, 1)
+    bool at_stop = false;       // it stands at its place at last_station
+    u32 stood = 0;              // ticks at that place
+    u32 retry_in = 0;           // ticks until it looks for a route again
+    u32 still = 0;              // ticks it has not moved (outside a stop)
+    u32 depot_target = kNoId;   // the depot it was sent to (it stays there), or kNoId
+    bool hold = false;          // InDepot: it was sent here and stays
+    u32 breakdown_stop = 0;     // ticks it still stands after a fault
+    u32 breakdown_slow = 0;     // ticks it still runs at half speed
+    i32 length_mm = 0;          // derived from its type
 };
 
 // ---- Ships (docs/core/api.md 22, docs/mechanics/15-water.md 4.6) ----------------------------
@@ -617,6 +664,15 @@ enum class EventType : u8 {
     AircraftHolding = 145,    // b station: it began to circle
     AircraftLandingFee = 146, // b station, value the fee
     AircraftSold = 147,       // value what it fetched
+    // Road vehicles (docs/core/api.md 20.3; Event::mode is kModeRoad). a is the road vehicle id.
+    RoadVehicleBought = 60,      // b depot id, value = the price
+    RoadVehicleLeftDepot = 61,   // b depot id
+    RoadVehicleArrived = 62,     // b station id
+    RoadVehicleDeparted = 63,    // b station id
+    RoadVehicleEnteredDepot = 64,// b depot id
+    RoadVehicleSold = 65,        // value = what it fetched
+    RoadVehicleBrokeDown = 66,   // c 1 = it stopped
+    RoadVehicleLost = 67,        // b the station it cannot reach
     CargoTransferred = 80, // a vehicle id, b station id, c cargo, d units, value = the leg's payment (docs/core/api.md 19)
     // Ships (docs/core/api.md 22.6; Event::mode is kModeWater). a is the ship id.
     ShipBought = 120,       // b shipyard (depot) id, value = the price
@@ -632,6 +688,7 @@ enum class EventType : u8 {
 
 struct Event {
     WorldId world = kHomeWorld; // the world it is on
+    u8 mode = kModeRail;        // which pool a vehicle id in it is from (trains, road vehicles, ships, aircraft)
     u32 tick = 0;
     EventType type = EventType::TrackChanged;
     u32 a = 0;
@@ -639,7 +696,6 @@ struct Event {
     u32 c = 0;
     u32 d = 0;
     i64 value = 0;
-    u8 mode = 0; // which pool `a` is from: 0 trains, 1 road vehicles, 2 ships, 3 aircraft
 };
 
 // ---- World -----------------------------------------------------------------
@@ -658,6 +714,7 @@ struct World {
     Pool<Industry> industries;
     Pool<AirportState> airports; // docs/core/api.md 21: one per airport part
     Pool<Aircraft> aircraft;
+    Pool<RoadVehicle> road_vehicles; // docs/core/api.md 20
     std::vector<Lock> locks; // by id (the low end tile's index); docs/core/api.md 22.3
     Pool<Ship> ships;        // docs/core/api.md 22.5
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block

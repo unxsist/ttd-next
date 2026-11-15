@@ -281,7 +281,7 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
     for o, _, e in parts.values():
         if o and e.get("kind") == "rotor_disc":
             o.hide_render = True
-    ground = review_ground(B.info.get("runway") == "grass")
+    ground = meadow_ground(600.0) if B.info.get("runway") == "grass" else review_ground(False)
     out = []
     samples = int(a.get("samples", 64))
     for shot in shots:
@@ -301,6 +301,47 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
         out.append(p)
     shapes.remove(ground)
     return out
+
+
+def meadow_ground(size=1400.0):
+    """Grass round the airport: the world library's two meadow photographs blended by a large soft noise."""
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, -0.005))
+    g = bpy.context.active_object
+    g.name = "_ac_meadow"
+    m = bpy.data.materials.new("_ac_meadow")
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    cols = []
+    for name, cov in (("grass_flock_a", 7.2), ("grass_flock_b", 5.4)):
+        d = os.path.join(TEX, "world", name)
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (1.0 / cov, 1.0 / cov, 1.0)
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        tx = nt.nodes.new("ShaderNodeTexImage")
+        p = os.path.join(d, "albedo.png")
+        if os.path.exists(p):
+            tx.image = bpy.data.images.load(p, check_existing=True)
+        nt.links.new(mp.outputs["Vector"], tx.inputs["Vector"])
+        cols.append(tx.outputs["Color"])
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 0.012
+    nz.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.42
+    ramp.color_ramp.elements[1].position = 0.58
+    nt.links.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    nt.links.new(ramp.outputs["Color"], mix.inputs[0])
+    nt.links.new(cols[0], mix.inputs[6])
+    nt.links.new(cols[1], mix.inputs[7])
+    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.95
+    g.data.materials.append(m)
+    return g
 
 
 def review_ground(grass=False, size=600.0):

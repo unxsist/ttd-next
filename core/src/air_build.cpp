@@ -488,6 +488,7 @@ Plan air_command(World& w, const Command& c, bool exec) {
         Aircraft a;
         a.owner = c.company;
         a.type = line->consist[0];
+        a.vehicles.assign(1, a.type);
         a.line = lid;
         a.phase = AirPhase::InHangar;
         a.airport = sid;
@@ -514,8 +515,7 @@ Plan air_command(World& w, const Command& c, bool exec) {
             if (Station* st = w.stations.get(s.station))
                 for (const i16 cg : {vt.cargo, vt.cargo2})
                     if (cg >= 0 && cg < kMaxCargo) st->cargo[cg].active = true;
-        world_event(w, EventType::AircraftBought, id, sid, 0, 0, plan.cost);
-        w.events.back().mode = 3;
+        world_event(w, EventType::AircraftBought, id, sid, 0, 0, plan.cost, kModeAir);
         plan.id = id;
         break;
     }
@@ -541,8 +541,7 @@ Plan air_command(World& w, const Command& c, bool exec) {
             co.month.vehicles += plan.cost;
             co.total.vehicles += plan.cost;
         }
-        world_event(w, EventType::AircraftSold, id, 0, 0, 0, -plan.cost);
-        w.events.back().mode = 3;
+        world_event(w, EventType::AircraftSold, id, 0, 0, 0, -plan.cost, kModeAir);
         w.aircraft.destroy(id);
         break;
     }

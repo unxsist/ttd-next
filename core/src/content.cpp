@@ -255,7 +255,6 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
                 return text_error(err, ln.line_no, "years needs: <first year on sale> <last year, 0 = still on sale>");
         } else if (k == "life") {
             if (!parse_i32(ln[1], v.life_years) || v.life_years < 1 || v.life_years > 200) return text_error(err, ln.line_no, "life needs years, 1 to 200");
-        } else if (k == "mode" && ln.size() == 2 && ln[1] == "air") { // (provisional: Core 1's VehicleType::mode replaces this)
         } else if (k == "capacity2") { // a second hold: capacity2 <cargo> <units> (an aircraft's mail)
             const int ci = ln.size() == 3 ? content.find_cargo(ln[1]) : -1;
             if (ci < 0 || !parse_i32(ln[2], v.capacity2) || v.capacity2 < 0) return text_error(err, ln.line_no, "capacity2 needs a known cargo id and units");
@@ -306,6 +305,18 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
             else if (t == "highspeed") v.needs = 2;
             else if (t == "maglev") v.needs = 3;
             else return text_error(err, ln.line_no, "needs must be electric, highspeed or maglev");
+        } else if (k == "mode") {
+            const std::string_view t = ln[1];
+            if (t == "rail") v.mode = kModeRail;
+            else if (t == "road") v.mode = kModeRoad;
+            else if (t == "water") v.mode = kModeWater;
+            else if (t == "air") v.mode = kModeAir;
+            else return text_error(err, ln.line_no, "mode must be rail, road, water or air");
+        } else if (k == "trailer") {
+            // trailer <asset id> <length mm> <kingpin from the vehicle front, mm>
+            v.trailer_asset = std::string(ln[1]);
+            if (!parse_i32(ln[2], v.trailer_length_mm) || !parse_i32(ln[3], v.trailer_hitch_mm) || v.trailer_length_mm <= 0 || v.trailer_hitch_mm <= 0)
+                return text_error(err, ln.line_no, "trailer needs: <asset> <length mm> <kingpin from front mm>");
         } else if (k == "guide") {
             if (!parse_i32(ln[1], v.guide_front_mm) || !parse_i32(ln[2], v.guide_rear_mm))
                 return text_error(err, ln.line_no, "guide needs two positions");
@@ -685,6 +696,12 @@ void finish_content(Content& content) {
             w.put_u8(v.needs);
         }
         if (v.fare_permille != 1000) w.put_i32(v.fare_permille);
+        if (v.mode != kModeRail || !v.trailer_asset.empty()) { // (older rosters keep their hash)
+            w.put_u8(v.mode);
+            w.put_str(v.trailer_asset);
+            w.put_i32(v.trailer_length_mm);
+            w.put_i32(v.trailer_hitch_mm);
+        }
         if (v.is_aircraft() || v.cargo2 >= 0) { // (rosters without aircraft keep their hash)
             w.put_i16(v.cargo2);
             w.put_i32(v.capacity2);

@@ -252,3 +252,26 @@ WB_TEST(buying_checks_the_runways_of_the_line) {
     WB_EXPECT(p.first_error() == Err::RunwayTooShort);
     std::printf("  \"%s\"\n", p.problems.empty() ? "" : why_problem(p.problems[0]).c_str());
 }
+
+WB_TEST(aircraft_carry_passengers_with_destinations) {
+    World w;
+    make_air_world(w, 2);
+    WB_MUST(w, cmd::set_demand(1));
+    i64 income = 0;
+    for (u32 t = 0; t < 30000; ++t) {
+        w.step();
+        if (t == 17000) {
+            std::vector<u8> save;
+            w.save_snapshot(save);
+            World back;
+            std::string err;
+            WB_EXPECT(back.load_snapshot(save.data(), save.size(), wbt::game_content(), &err));
+            WB_EXPECT(back.hash() == w.hash());
+        }
+        for (const Event& e : w.events)
+            if (e.type == EventType::CargoDelivered && e.mode == kModeAir) income += e.value;
+        w.events.clear();
+    }
+    std::printf("  destinations: aircraft earned %lld in 30,000 ticks\n", static_cast<long long>(income));
+    WB_EXPECT(income > 0);
+}

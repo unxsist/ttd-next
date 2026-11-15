@@ -1034,8 +1034,8 @@ struct Pilot {
         if (loco < 0) return v;
         v.push_back(loco);
         i32 used = content->vehicles[static_cast<std::size_t>(loco)].length_mm;
-        const std::string& lid = content->vehicles[static_cast<std::size_t>(loco)].id;
-        const int tender = lid == "loco_express_a" ? id("tender_a") : (lid == "loco_stream_1937_a" ? id("tender_stream_1937_a") : -1);
+        const std::string& ltender = content->vehicles[static_cast<std::size_t>(loco)].tender; // its own tender (docs/design/fleet.md 6.3)
+        const int tender = ltender.empty() ? -1 : id(ltender.c_str());
         if (tender >= 0) {
             v.push_back(tender);
             used += content->vehicles[static_cast<std::size_t>(tender)].length_mm;

@@ -13,7 +13,7 @@
    -0.5
   ],
   "max": [
-   11.2999,
+   11.29,
    10.75,
    59.13
   ]
@@ -26,7 +26,7 @@
    0.2
   ]
  },
- "tris": 56224,
+ "tris": 58074,
  "materials": [
   "m_brick_red",
   "m_stone_concrete",
@@ -42,11 +42,12 @@
   "emit_sodium",
   "m_paving_gravel",
   "m_paving",
-  "foliage_grass"
+  "foliage_grass",
+  "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 16,
- "bytes": 33643752,
+ "textures": 17,
+ "bytes": 34963076,
  "problems": [],
  "notes": "People living here: 160. Concrete and Sodium, the signature: a point block of twenty storeys in precast concrete panels in banded shades, balcony stacks on three faces with washing and prams, the stair and lift tower on the north with sodium lamps on its landings (emit_sodium: on at dusk), lift motor room, tank room and TV aerials on the flat roof, an entrance canopy, a bin store and rotary dryers on the lawn. Stands in grass: the map gives it lawn round it. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -55,11 +56,11 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 4.3,
-  "coverage": 0.443,
-  "area_m2": 24609.85,
-  "borrowed_faces": 15876,
-  "seconds": 970.9,
-  "device": "GPU",
+  "coverage": 0.435,
+  "area_m2": 24632.48,
+  "borrowed_faces": 18674,
+  "seconds": 12.5,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -71,10 +72,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.277,
-   0.011,
-   0.158,
-   0.2
+   0.279,
+   0.005,
+   0.15,
+   0.194
   ]
  },
  "footprint_m": [

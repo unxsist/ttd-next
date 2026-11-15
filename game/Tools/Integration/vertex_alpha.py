@@ -10,7 +10,7 @@ category = sys.argv[2] if len(sys.argv) > 2 else "prop"
 path = f"/Game/Generated/Assets/{category}/{asset_id}/SM_{asset_id}"
 sm = unreal.EditorAssetLibrary.load_asset(path)
 if not sm:
-    print(f"VALPHA no mesh at {path}")
+    unreal.log(f"=== VALPHA no mesh at {path}")
     sys.exit(0)
 desc = sm.get_static_mesh_description(0)
 n = desc.get_vertex_instance_count()
@@ -22,8 +22,8 @@ for i in range(n):
     raw.add(round((c.w if hasattr(c, "w") else c.a) * 255.0, 3))
     if i < 6:
         rgb.append(tuple(round(v, 4) for v in ((c.x, c.y, c.z) if hasattr(c, "x") else (c.r, c.g, c.b))))
-print(f"VALPHA {asset_id}: {n} vertex instances; nanite {sm.get_editor_property('nanite_settings').enabled}")
-print(f"VALPHA distinct alpha bytes ({len(alphas)}): {sorted(alphas)}")
+unreal.log(f"=== VALPHA {asset_id}: {n} vertex instances; nanite {sm.get_editor_property('nanite_settings').enabled}")
+unreal.log(f"=== VALPHA distinct alpha bytes ({len(alphas)}): {sorted(alphas)}")
 off = sorted(r for r in raw if abs(r - round(r)) > 0.01)
-print(f"VALPHA alpha*255 not whole (first 10): {off[:10]}")
-print(f"VALPHA rgb samples: {rgb}")
+unreal.log(f"=== VALPHA alpha*255 not whole (first 10): {off[:10]}")
+unreal.log(f"=== VALPHA rgb samples: {rgb}")

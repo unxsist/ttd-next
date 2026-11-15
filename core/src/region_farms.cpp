@@ -135,7 +135,7 @@ void Gen::farms_and_fields() {
                             }
                             if (!passable(i, j)) break;
                         }
-                    if (best_e >= 0 && best_len <= 110)
+                    if (best_e >= 0 && best_len <= 50) // (a farm track runs straight, but not for a kilometre)
                         for (i32 d = best_len; d >= 0; --d) path.emplace_back(x + kEdgeDx[best_e] * d, y + kEdgeDy[best_e] * d);
                 }
                 if (path.empty()) {
@@ -362,7 +362,7 @@ void Gen::farms_and_fields() {
                 want = want * (70 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 333) % 70)) / 100;
                 const i32 ea = static_cast<i32>((a1 - a0) / 2048 + 1), eb = static_cast<i32>((b1 - b0) / 2048 + 1); // tiles
                 const bool long_thin = max_of(ea, eb) > 5 * min_of(ea, eb) && max_of(ea, eb) > 40;
-                if ((static_cast<i64>(n) <= want && !long_thin) || max_of(ea, eb) < 10 || n < 40 || r.depth > 40) {
+                if ((static_cast<i64>(n) <= want && !long_thin) || max_of(ea, eb) < 10 || n < 40 || r.depth % 1000 > 40) {
                     Leaf lf;
                     // Rows along the field's long side, to the nearest of the four row directions.
                     const int long_dir = ea >= eb ? r.lie : (r.lie + 8) & 15;
@@ -424,13 +424,13 @@ void Gen::farms_and_fields() {
                         std::swap(idx[k], idx[mid]);
                         ++mid;
                     }
-                if (mid - r.lo < 20 || r.hi - mid < 20) { // no useful split here: a leaf
-                    stack.push_back(Range{r.lo, r.hi, r.lie, r.key, 99});
+                if (mid - r.lo < 20 || r.hi - mid < 20) { // no useful split here: once more square to it, then a leaf
+                    stack.push_back(Range{r.lo, r.hi, static_cast<u8>((r.lie + 4) & 15), r.key + 1, r.depth >= 1000 ? 99 : r.depth + 1000}); // (1000: tried square)
                     continue;
                 }
                 const u32 ka = h3(static_cast<i64>(r.key), r.depth, 337), kb = h3(static_cast<i64>(r.key), r.depth, 339);
-                stack.push_back(Range{mid, r.hi, r.lie, kb, r.depth + 1});
-                stack.push_back(Range{r.lo, mid, r.lie, ka, r.depth + 1});
+                stack.push_back(Range{mid, r.hi, r.lie, kb, r.depth % 1000 + 1});
+                stack.push_back(Range{r.lo, mid, r.lie, ka, r.depth % 1000 + 1});
             }
             idx.resize(lo); // (the block's tiles are no longer needed)
         }
@@ -796,18 +796,30 @@ void Gen::farms_and_fields() {
     tick(860);
 
     // ---- Hedgerow standards: an oak (an ash, a field maple) every few tiles along a hedgerow, standing in the
-    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do ----
+    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do. A trimmed
+    // hedge (the downs, the plain) keeps one now and then; a pasture an old oak or two in the open ----
     i64 standards = 0;
     for (i32 y = 1; y < N - 1; ++y)
         for (i32 x = 1; x < N - 1; ++x) {
             Tile& t = m.tile(x, y);
             if (t.forest_density != 0 || t.ground == static_cast<u8>(Ground::ForestFloor) || t.ground == static_cast<u8>(Ground::Water)) continue;
             int edge = -1;
+            bool trimmed = false;
             if (hedge_south(t) == kHedgeRow) edge = kEdgeS;
             else if (hedge_west(t) == kHedgeRow) edge = kEdgeW;
             else if (hedge_diagonal(t) == kHedgeRow) edge = 4;
-            if (edge < 0 || !hedge_tree_at(x, y, edge)) continue;
+            else if (hedge_south(t) == kHedgeTrimmed) { edge = kEdgeS; trimmed = true; }
+            else if (hedge_west(t) == kHedgeTrimmed) { edge = kEdgeW; trimmed = true; }
             const u32 r = h3(x, y, 381);
+            if (edge < 0 || !hedge_tree_at(x, y, edge) || (trimmed && (r >> 12) % 4 != 0)) {
+                // Lone trees in the grass: an old oak left standing in a pasture or meadow, now and then.
+                if (edge < 0 && (t.ground == static_cast<u8>(Ground::Pasture) || t.ground == static_cast<u8>(Ground::Meadow)) && (r >> 8) % 700 == 0) {
+                    t.forest_type = tree(oak, oak);
+                    t.forest_density = static_cast<u8>(40 + r % 20);
+                    ++standards;
+                }
+                continue;
+            }
             t.forest_type = tree(r % 10 < 7 ? oak : (r % 10 < 9 ? lime : beech), oak);
             t.forest_density = static_cast<u8>(55 + r % 30);
             ++standards;

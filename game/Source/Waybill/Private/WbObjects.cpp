@@ -85,8 +85,12 @@ FName AWbObjects::StandInBuilding(FName Id, uint8 W, uint8 H)
 		for (const TCHAR* K : Kinds) { bKind |= Other.StartsWith(K); }
 		if (!bKind || I.FootprintTiles.X <= 0 || Pair.Key == Id) { continue; }
 		const bool bSame = (I.FootprintTiles.X == W && I.FootprintTiles.Y == H) || (I.FootprintTiles.X == H && I.FootprintTiles.Y == W);
-		const int64 Score = (bSame ? 0 : 100000 + int64(FMath::Abs(I.FootprintTiles.X * I.FootprintTiles.Y - int32(W) * int32(H))) * 1000)
-			+ FMath::Abs(YearOf(Other) - Year) * 4 + (Other.StartsWith(Name.Left(Name.Find(TEXT("_")) + 1)) ? 0 : 50);
+		// world (quality pass): never a building of a later era: a town hall of 1880 without its art stood in as an office
+		// tower of the 1960s in a town of 1905. A newer one stands in only when no building of its time or before is imported.
+		const int32 OtherYear = YearOf(Other);
+		const int64 Later = OtherYear > Year + 15 ? 100000000 + int64(OtherYear - Year) * 1000 : 0;
+		const int64 Score = Later + (bSame ? 0 : 100000 + int64(FMath::Abs(I.FootprintTiles.X * I.FootprintTiles.Y - int32(W) * int32(H))) * 1000)
+			+ FMath::Abs(OtherYear - Year) * 4 + (Other.StartsWith(Name.Left(Name.Find(TEXT("_")) + 1)) ? 0 : 50);
 		if (Score < BestScore || (Score == BestScore && Other < Best.ToString())) { BestScore = Score; Best = Pair.Key; }
 	}
 	Cache.Add(Id, Best);

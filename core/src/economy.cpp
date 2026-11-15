@@ -37,6 +37,13 @@ bool station_reaches(const Map& m, const Station& st, u32 tile) {
 struct ReachBox {
     i32 x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30);
     bool has(i32 x, i32 y) const { return x >= x0 && x <= x1 && y >= y0 && y <= y1; }
+    bool meets(const ReachBox& o) const { return o.x0 <= x1 && o.x1 >= x0 && o.y0 <= y1 && o.y1 >= y0; }
+    void add(i32 x, i32 y) {
+        x0 = min_of(x0, x);
+        y0 = min_of(y0, y);
+        x1 = max_of(x1, x);
+        y1 = max_of(y1, y);
+    }
 };
 ReachBox station_reach_box(const Map& m, const Station& st) {
     ReachBox b;
@@ -574,8 +581,21 @@ void cargo_deliver(World& w, const Station& st, u32 cargo, u32 units, PlaceRef t
 bool station_reaches_industry_of(const World& w, const Station& st, const Industry& ind) { return economy_impl::station_reaches_industry(w, st, ind); }
 bool industry_takes(const IndustryType& it, u32 cargo) { return economy_impl::industry_accepts(it, cargo); }
 
-void station_update_acceptance(World& w, u32 slot) {
-    using namespace economy_impl;
+namespace economy_impl {
+// Each town's houses and building sites in one rectangle (empty for a dead town): what a station's reach is
+// tested against first when every station's acceptance is brought up to date at once.
+std::vector<ReachBox> town_boxes(const World& w) {
+    std::vector<ReachBox> boxes(w.towns.slot_count());
+    for (u32 ti = 0; ti < w.towns.slot_count(); ++ti) {
+        if (!w.towns.alive_at(ti)) continue;
+        const Town& t = w.towns.at(ti);
+        for (const House& h : t.houses) boxes[ti].add(w.map.tile_x(h.tile), w.map.tile_y(h.tile));
+        for (const Site& site : t.sites) boxes[ti].add(site.x0, site.y0);
+    }
+    return boxes;
+}
+
+void update_acceptance(World& w, u32 slot, const std::vector<ReachBox>* towns) {
     Station& st = w.stations.at(slot);
     i64 points[kMaxCargo] = {};
     const i32 pax = w.content->passengers;
@@ -583,6 +603,7 @@ void station_update_acceptance(World& w, u32 slot) {
     const ReachBox box = station_reach_box(w.map, st);
     for (u32 ti = 0; ti < w.towns.slot_count(); ++ti) {
         if (!w.towns.alive_at(ti)) continue;
+        if (towns != nullptr && !box.meets((*towns)[ti])) continue;
         for (const House& h : w.towns.at(ti).houses) {
             if (!box.has(w.map.tile_x(h.tile), w.map.tile_y(h.tile)) || !station_reaches(w.map, st, h.tile)) continue;
             const MapObject* o = w.map.objects.get(h.object);
@@ -602,8 +623,9 @@ void station_update_acceptance(World& w, u32 slot) {
     for (u32 i = 0; i < w.industries.slot_count(); ++i) {
         if (!w.industries.alive_at(i)) continue;
         const Industry& ind = w.industries.at(i);
-        if (!station_reaches_industry(w, st, ind)) continue;
-        for (const i16 c : w.content->industries[ind.type].accepts)
+        const IndustryType& it = w.content->industries[ind.type];
+        if (!box.meets(ReachBox{ind.x, ind.y, ind.x + it.fp_w - 1, ind.y + it.fp_h - 1}) || !station_reaches_industry(w, st, ind)) continue;
+        for (const i16 c : it.accepts)
             if (c >= 0 && c < kMaxCargo) points[c] += 100;
     }
     const std::size_t kinds = min_of<std::size_t>(w.content->cargo.size(), kMaxCargo);
@@ -612,6 +634,17 @@ void station_update_acceptance(World& w, u32 slot) {
         sc.accept_points = static_cast<u16>(min_of<i64>(points[c], 65535));
         sc.accepted = points[c] >= kAcceptMin;
     }
+}
+} // namespace economy_impl
+
+void station_update_acceptance(World& w, u32 slot) { economy_impl::update_acceptance(w, slot, nullptr); }
+
+// Every station's at once (an industry opened, shut or cleared): the towns' boxes are found once, and a
+// station passes over the towns out of its reach (400 stations by every house took 10 ms on the 32 km region).
+void stations_update_acceptance(World& w) {
+    const std::vector<economy_impl::ReachBox> towns = economy_impl::town_boxes(w);
+    for (u32 s = 0; s < w.stations.slot_count(); ++s)
+        if (w.stations.alive_at(s)) economy_impl::update_acceptance(w, s, &towns);
 }
 
 void economy_step(World& w) {

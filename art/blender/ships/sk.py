@@ -1277,7 +1277,7 @@ def funnel_mark(job, crop, x, y, zc, a, b, rake, h, side_layers=None, off=0.006,
     return out
 
 
-def hull_name(H, job, crop, y_mid, z_mid, w, h, slot="m_hull_paint2", off=0.008, cols=260, layer="white", sides=(1, -1)):
+def hull_name(H, job, crop, y_mid, z_mid, w, h, slot="m_hull_paint2", off=0.008, cols=260, layer="white", sides=(1, -1), step=0.15):
     """A hull name (or port) traced onto both sides of the hull, centred at (y_mid, z_mid), reading from bow to stern on
     the right (+X) side as a viewer sees it and mirrored correctly on the left."""
     L = mark_layers(job, crop, cols=cols, layers=(layer,))
@@ -1289,7 +1289,7 @@ def hull_name(H, job, crop, y_mid, z_mid, w, h, slot="m_hull_paint2", off=0.008,
             yy = (y_mid - w / 2 + s) if side > 0 else (y_mid + w / 2 - s)     # left to right as the viewer on that side sees it
             z = z_mid - h / 2 + t
             return (side * (H.side_x(yy, z) + off), yy, z)
-        ob = traced(L[layer], where, w, h, slot, name="hull_name", step=0.15)
+        ob = traced(L[layer], where, w, h, slot, name="hull_name", step=step)
         if ob is not None:
             out.append(ob)
     return out

@@ -93,7 +93,10 @@ void Gen::choose_places() {
         const i32 base = t.people_lo + static_cast<i32>(h3(x, y, 95) % static_cast<u32>(t.people_hi - t.people_lo));
         const i32 era_pm = rank >= 2 ? 700 + (era - 700) / 3 : era; // villages change least
         p.people = base * era_pm / 1000 * (kind == kPlaceIndustrial ? 15 : 10) / 10;
-        p.radius = radius_of(p.people);
+        // A city's old core is dense (terraces to the edge of the old town): the wider ring only for the port, whose
+        // land the water takes half of (at the towns' measure a city of 1905 built twice its people).
+        // The later rings are thinner (semis, estates, closes): the ring widens with the start year after 1945.
+        p.radius = kind == kPlacePort || p.people <= 15000 ? radius_of(p.people) : static_cast<i32>(5 + isqrt64(p.people) * (36 + clamp_of((year - 1945) / 10, 0, 8)) / 100);
         places.push_back(p);
     };
     // The port: a city on the main river's estuary, on its dry bank.

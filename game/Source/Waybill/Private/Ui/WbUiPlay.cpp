@@ -234,7 +234,19 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	if (RosterDuty.IsEmpty() || !Duties.Contains(RosterDuty) || RosterDutyFor != Win.Key || RosterDutyEngine != bHasEngine)
 	{
 		const bool bGoodsEngine = EngineDuty == TEXT("freight") || EngineDuty == TEXT("trip");
-		FString Want = !bRail || !bHasEngine ? (Duties.Num() > 0 ? Duties[0] : FString()) : bGoodsEngine ? FString(TEXT("wagon")) : FString(TEXT("coach"));
+		// fleet: open on the line's job (a goods line on Freight, a passenger line, or no line, on Mixed traffic), never on an
+		// empty chip: then the first with models in the order Mixed, Express, Local, Suburban, Freight, Shunting.
+		FString Want;
+		if (!bRail) { Want = Duties.Num() > 0 ? Duties[0] : FString(); }
+		else if (bHasEngine) { Want = bGoodsEngine ? TEXT("wagon") : TEXT("coach"); }
+		else
+		{
+			const FWbVmLine* For = DraftLine.IsEmpty() ? nullptr : Model.Lines.FindByPredicate([this](const FWbVmLine& Ln) { return Ln.Id == DraftLine; });
+			const bool bGoodsLine = For && !For->Cargo.IsEmpty() && For->Cargo != TEXT("passengers") && For->Cargo != TEXT("mail");
+			Want = bGoodsLine ? TEXT("freight") : TEXT("mixed");
+			static const TCHAR* const Fallback[] = { TEXT("mixed"), TEXT("express"), TEXT("local"), TEXT("suburban"), TEXT("freight"), TEXT("trip") };
+			for (const TCHAR* Fb : Fallback) { if (Duties.Contains(Want)) { break; } Want = Fb; }
+		}
 		if (!Duties.Contains(Want) && Duties.Num() > 0) { Want = Duties[0]; }
 		if (RosterDutyFor != Win.Key || RosterDutyEngine != bHasEngine || RosterDuty.IsEmpty() || !Duties.Contains(RosterDuty)) { RosterDuty = Want; }
 		RosterDutyFor = Win.Key; RosterDutyEngine = bHasEngine;
@@ -291,11 +303,13 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbRect T1(L, Y + 2.0f, 16.0f + D.TextW(TEXT("Coming"), Ft) + 8.0f, 20.0f);
 		if (Click(MakeId(Win.Id, 951), T1, &bH1)) { bRosterComing = !bRosterComing; }
 		D.Fill(FWbRect(T1.X, T1.Y + 3.0f, 14.0f, 14.0f), bRosterComing ? P->Accent : P->Well, 3.0f);
+		if (!bRosterComing) { D.Stroke(FWbRect(T1.X, T1.Y + 3.0f, 14.0f, 14.0f), P->LineStrong, 3.0f); }
 		if (bRosterComing) { Ico(TEXT("check"), T1.X + 1.0f, T1.Y + 4.0f, 12.0f, P->TextOnAccent); }
 		RowText(D, T1.X + 20.0f, T1.Y, 20.0f, TEXT("Coming"), Ft, bH1 ? P->Text : P->Text2);
 		const FWbRect T2(T1.R() + 12.0f, Y + 2.0f, 16.0f + D.TextW(TEXT("No longer sold"), Ft) + 8.0f, 20.0f);
 		if (Click(MakeId(Win.Id, 952), T2, &bH2)) { bRosterGone = !bRosterGone; }
 		D.Fill(FWbRect(T2.X, T2.Y + 3.0f, 14.0f, 14.0f), bRosterGone ? P->Accent : P->Well, 3.0f);
+		if (!bRosterGone) { D.Stroke(FWbRect(T2.X, T2.Y + 3.0f, 14.0f, 14.0f), P->LineStrong, 3.0f); }
 		if (bRosterGone) { Ico(TEXT("check"), T2.X + 1.0f, T2.Y + 4.0f, 12.0f, P->TextOnAccent); }
 		RowText(D, T2.X + 20.0f, T2.Y, 20.0f, TEXT("No longer sold"), Ft, bH2 ? P->Text : P->Text2);
 		Y += 30.0f;

@@ -1,0 +1,77 @@
+{
+ "id": "wheel_heavy_1962_a",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.096,
+   -0.47,
+   -0.4674
+  ],
+  "max": [
+   0.096,
+   0.47,
+   0.4674
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1624,
+ "materials": [
+  "nosnow_rubber",
+  "m_wheel_paint",
+  "nosnow_steel",
+  "nosnow_black"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 160588,
+ "problems": [],
+ "notes": "wheel of lorry_1962_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "part_kind": "wheel",
+ "wmask": {
+  "file": "wheel_heavy_1962_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 117.7,
+  "coverage": 0.527,
+  "area_m2": 2.49,
+  "borrowed_faces": 0,
+  "seconds": 1.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.363,
+   0.078,
+   0.326,
+   0.523
+  ]
+ },
+ "part_of": "lorry_1962_a",
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.6
+}

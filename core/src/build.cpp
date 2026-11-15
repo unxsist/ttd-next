@@ -2537,8 +2537,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             const i32 tx = o.x_mm / kTileMm, ty = o.y_mm / kTileMm;
             if (tx >= mx0 && tx <= mx1 && ty >= my0 && ty <= my1) w.map.objects.destroy(w.map.objects.id_at(i));
         }
-        for (u32 s = 0; s < w.stations.slot_count(); ++s)
-            if (w.stations.alive_at(s)) station_update_acceptance(w, s);
+        stations_update_acceptance(w);
         ++w.land_revision;
         ++w.meta_revision;
         world_event(w, EventType::LandChanged, 0, 0);

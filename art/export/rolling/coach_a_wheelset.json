@@ -26,7 +26,7 @@
  "textures": 0,
  "bytes": 444364,
  "problems": [],
- "notes": "moving part of coach_a; its origin is its pivot",
+ "notes": "moving part of coach_saloon_1905_a; its origin is its pivot",
  "part_kind": "wheelset",
  "wmask": {
   "file": "coach_a_wheelset_wmask.png",
@@ -37,7 +37,7 @@
   "coverage": 0.238,
   "area_m2": 6.57,
   "borrowed_faces": 0,
-  "seconds": 1.2,
+  "seconds": 0.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -56,7 +56,7 @@
    1.0
   ]
  },
- "part_of": "coach_a",
+ "part_of": "coach_saloon_1905_a",
  "surfaces": {
   "nosnow_black": {
    "texture": "paint_enamel_worn",
@@ -71,5 +71,5 @@
    "uv": "TEXCOORD_0 in metres"
   }
  },
- "age": 0.42
+ "age": 0.35
 }

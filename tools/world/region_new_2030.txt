@@ -1,0 +1,52 @@
+# A new game on the 32 km region card in 2030 (seed 7, the card's own), made by the region maker as the player starts it,
+# then the views of region_views.txt over seed 7's places: Eweham (city) 1289,3654; Little Thornton (city) 2019,1318;
+# Fenfield (port) 3424,1580; Little Kelstow (town) 2739,296 (tiles; metres = tiles x 8). 
+#   tools/world/cap.sh <label> tools/world/region_new_2030.txt --game C:/Games/WaybillTestB --exe <shipping exe> --res 3440x1440 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+xmouse ui:card_region
+xclick
+wait 30
+xmouse ui:year:2030
+xclick
+wait 30
+jshot r01_card_2030
+xkey Enter
+waitfor ingame
+wait 900
+jshot r02_opens
+ui off
+console wb.Set cam.dist.max 24000
+cam set 16384 16384 30 62 21000
+wait 1500
+jshot v01_region
+cam set 16152 10544 30 50 7000
+wait 1200
+jshot v02_high
+cam set 16152 10544 30 45 2600
+wait 1200
+jshot v03_city_2600
+cam set 16152 10544 30 38 900
+wait 1200
+jshot v04_city_900
+cam set 16152 10544 120 30 350
+wait 1000
+jshot v05_city_street
+cam set 21912 2368 30 40 1100
+wait 1200
+jshot v06_town_1100
+cam set 27392 12640 250 42 2400
+wait 1200
+jshot v07_port_2400
+cam set 20000 20000 30 38 1200
+wait 1200
+jshot v08_country_1200
+cam set 10312 29232 30 42 1500
+wait 1200
+jshot v09_city2_1500
+wait 100
+quit

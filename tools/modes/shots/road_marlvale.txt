@@ -1,0 +1,4 @@
+# The Marlvale 1935 bus scene (tools/modes/scenes/road_marlvale.txt): the stop in Madderbridge and the depot beside it.
+shot stop    dur=18 look=948,820 dist=240 bearing=35 pitch=34 fov=15 blur=0.8
+shot depot   dur=10 look=972,828 dist=200 bearing=200 pitch=32 fov=15 blur=0.8
+shot street  dur=8  look=948,820 dist=520 bearing=60 pitch=40 fov=15 blur=1

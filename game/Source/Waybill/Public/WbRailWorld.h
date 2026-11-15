@@ -11,6 +11,7 @@
 #include "WbSimThread.h"
 #include "WbSteam.h"
 #include "WbTraffic.h"
+#include "WbModes.h"   // modes (engine C, night 3)
 #include "WbWires.h"
 #include "WbRenewal.h"
 #include "WbTrainRender.h"
@@ -153,6 +154,8 @@ private:
 	FWbTrainRender Trains;
 	FWbSteam Steam;
 	FWbTraffic Traffic;       // the decades: ambient road traffic (WbTraffic.h)
+	FWbModes Modes;           // modes (engine C, night 3): ships, aircraft, the player's road vehicles (WbModes.h)
+	bool bModes = false;
 	bool bTraffic = false;
 	FWbRoadKit RoadKit;       // the decades: the era's road modules on the road net (WbRoads.h)
 	FWbWires Wires;           // the decades: overhead wires along wired and high-speed track (WbWires.h)

@@ -181,14 +181,14 @@ def scene_1965(st, a):
     runway(st, "jet", 0.0, -220.0, 56)
     # parallel taxiway at x = 48, linked to the runway at both ends of the apron
     for y in range(-11, 9):
-        st.put("airport_taxi_straight", 48.0, y * TILE + 4.0)
+        st.put("airport_taxi_straight", 44.0, y * TILE + 4.0)
     for yl in (-12, 9):
         y = yl * TILE + 4.0
-        st.put("airport_taxi_hold", 32.0, y, -90.0)
-        st.put("airport_taxi_straight", 40.0, y, 90.0)
-        st.put("airport_taxi_corner", 48.0, y, 180.0 if yl < 0 else -90.0)
+        st.put("airport_taxi_hold", 28.0, y, -90.0)
+        st.put("airport_taxi_straight", 36.0, y, 90.0)
+        st.put("airport_taxi_corner", 44.0, y, 180.0 if yl < 0 else -90.0)
     # apron and stands between the taxiway and the terminal
-    for ix in range(7, 14):
+    for ix in range(6, 14):
         for iy in range(-6, 6):
             x, y = ix * TILE + 4.0, iy * TILE + 4.0
             if ix == 11 and iy in (-5, -2, 1, 4):
@@ -205,7 +205,7 @@ def scene_1965(st, a):
     service(st, 92.0 - 16.0, -5 * TILE + 4.0, 90.0, (-1.7, -12.1), 33.0, 1.55, fuel_at=(7.5, 1.0))
     service(st, 92.0 - 14.0, 1 * TILE + 4.0, 90.0, (-1.6, -12.2), 33.0, 1.7, fuel_at=(9.0, 2.5))
     for y in (-44.0, -4.0, 36.0):                     # floodlights along the apron's taxiway edge, aimed at the stands
-        st.put("prop_air_floodlight_a", 58.0, y, -90.0)
+        st.put("prop_air_floodlight_a", 50.0, y, -90.0)
     for k in range(9):                                # the airside fence behind the terminal's flanks and lamps on the landside road
         st.put("prop_air_fence_a", 112.0 + 2.0, 50.0 + 4.0 * k, 90.0)
         st.put("prop_air_fence_a", 112.0 + 2.0, -50.0 - 4.0 * k, 90.0)
@@ -214,7 +214,7 @@ def scene_1965(st, a):
     for k in range(6):
         st.put("airport_approach_light_a", 0.0, -220.0 - 12.0 - 30.0 * k, 0.0)
         st.put("airport_approach_light_a", 0.0, 228.0 + 12.0 + 30.0 * k, 180.0)
-    st.put("aircraft_1966_jet_a", 48.0, 30.0, 180.0)
+    st.put("aircraft_1966_jet_a", 44.0, 30.0, 180.0)
     st.put("aircraft_1953_turboprop_a", 0.0, -100.0, 180.0)
     st.put("aircraft_1966_jet_a_flight", -6.0, 150.0, 186.0, z=38.0, pitch=8.0, bank=-6.0)
     return {"far": (60.0, -10.0, 0.0), "mid": (76.0, -30.0, 0.0), "near": (88.0, -38.0, 2.5), "air": (-6.0, 150.0, 30.0), "dist": {"far": 700.0, "mid": 260.0}}
@@ -225,12 +225,18 @@ def scene_1925(st, a):
         aircraft(st, aid)
     for bid in ("airport_shed_1920_a", "hangar_1920_a", "airport_windsock_a"):
         building(st, bid)
+    props(st)
     for pid in ("airport_rwy_grass_threshold", "airport_rwy_grass_plain"):
         piece(st, pid)
     runway(st, "grass", 0.0, -192.0, 48)
     st.put("airport_shed_1920_a", 34.0, -4.0, -90.0)
     st.put("hangar_1920_a", 38.0, 18.0, -90.0)
     st.put("airport_windsock_a", 24.0, -40.0, 25.0)
+    st.put("prop_air_pump_1920_a", 30.0, 12.0, -90.0)
+    st.put("prop_air_chocks_a", 21.0, 4.6, -70.0)
+    for k in range(10):                               # boundary cones along both edges of the strip
+        for x in (-14.5, 14.5):
+            st.put("prop_air_marker_a", x, -180.0 + 40.0 * k, 0.0)
     st.put("aircraft_1922_biplane_a", 22.0, 6.0, -70.0)
     st.put("aircraft_1934_twin_a", 18.0, -18.0, -100.0)
     st.put("aircraft_1922_biplane_a", 0.0, -150.0, 180.0)
@@ -249,14 +255,14 @@ def scene_2005(st, a):
         piece(st, pid)
     runway(st, "jet", 0.0, -260.0, 66)
     for y in range(-14, 12):
-        st.put("airport_taxi_straight", 56.0, y * TILE + 4.0)
+        st.put("airport_taxi_straight", 52.0, y * TILE + 4.0)
     for yl in (-15, 12):
         y = yl * TILE + 4.0
-        st.put("airport_taxi_hold", 32.0, y, -90.0)
-        st.put("airport_taxi_straight", 40.0, y, 90.0)
-        st.put("airport_taxi_straight", 48.0, y, 90.0)
-        st.put("airport_taxi_corner", 56.0, y, 180.0 if yl < 0 else -90.0)
-    for ix in range(8, 17):
+        st.put("airport_taxi_hold", 28.0, y, -90.0)
+        st.put("airport_taxi_straight", 36.0, y, 90.0)
+        st.put("airport_taxi_straight", 44.0, y, 90.0)
+        st.put("airport_taxi_corner", 52.0, y, 180.0 if yl < 0 else -90.0)
+    for ix in range(7, 17):
         for iy in range(-8, 8):
             apron(st, ix * TILE + 4.0, iy * TILE + 4.0)
     st.put("terminal_2000_a", 148.0, 0.0, -90.0)
@@ -268,18 +274,57 @@ def scene_2005(st, a):
     for k in range(4):                                # a train of baggage containers waiting by the widebody's hold
         st.put("prop_air_uld_a", 74.0 - 2.2 * k, 6.0, 90.0)
     for y in (-60.0, -20.0, 20.0, 60.0):
-        st.put("prop_air_floodlight_a", 64.0, y, -90.0)
+        st.put("prop_air_floodlight_a", 58.0, y, -90.0)
     for k in range(12):
         st.put("prop_air_fence_a", 130.0, 34.0 + 4.0 * k, 90.0)
         st.put("prop_air_fence_a", 130.0, -34.0 - 4.0 * k, 90.0)
     service(st, 96.0, -52.0, 90.0, (-2.05, -12.15), 40.0, 1.75, fuel_at=(9.0, 1.0))
-    st.put("aircraft_1966_jet_a", 56.0, 40.0, 180.0)
+    st.put("aircraft_1966_jet_a", 52.0, -26.0, 180.0)
     st.put("aircraft_2042_clean_a", 0.0, -150.0, 180.0)
     st.put("aircraft_1994_widebody_a_flight", 10.0, 200.0, 180.0, z=55.0, pitch=7.0, bank=0.0)
     return {"far": (80.0, -10.0, 0.0), "mid": (96.0, 6.0, 0.0), "near": (108.0, 10.0, 4.0), "air": (10.0, 200.0, 45.0), "dist": {"far": 800.0, "mid": 320.0}}
 
 
-SCENES = {"1925": scene_1925, "1965": scene_1965, "2005": scene_2005}
+def scene_1935(st, a):
+    for aid in ("aircraft_1934_twin_a", "aircraft_1922_biplane_a"):
+        aircraft(st, aid)
+    for bid in ("terminal_1930_a", "hangar_1930_a", "airport_windsock_a"):
+        building(st, bid)
+    props(st)
+    for pid in ("airport_rwy_paved_end", "airport_rwy_paved_threshold", "airport_rwy_paved_tdz", "airport_rwy_paved_aim", "airport_rwy_paved_mid",
+                "airport_rwy_paved_gap", "airport_taxi_straight", "airport_taxi_corner", "airport_taxi_hold", "airport_apron", "airport_apron_stand"):
+        piece(st, pid)
+    runway(st, "paved", 0.0, -200.0, 50)
+    for y in range(-6, 5):
+        st.put("airport_taxi_straight", 36.0, y * TILE + 4.0)
+    for yl in (-7, 5):
+        y = yl * TILE + 4.0
+        st.put("airport_taxi_hold", 20.0, y, -90.0)
+        st.put("airport_taxi_straight", 28.0, y, 90.0)
+        st.put("airport_taxi_corner", 36.0, y, 180.0 if yl < 0 else -90.0)
+    for ix in range(5, 9):
+        for iy in range(-4, 4):
+            x, y = ix * TILE + 4.0, iy * TILE + 4.0
+            if ix == 7 and iy in (-3, 1):
+                st.put("airport_apron_stand", x, y, 90.0)
+            else:
+                apron(st, x, y)
+    st.put("terminal_1930_a", 72.0 + 7.4, -2.0, -90.0)
+    st.put("hangar_1930_a", 56.0, -58.0, 0.0)
+    st.put("airport_windsock_a", 20.0, 70.0, 30.0)
+    st.put("aircraft_1934_twin_a", 60.0 - 4.0, -3 * TILE + 4.0, 90.0)
+    st.put("aircraft_1934_twin_a", 60.0 - 4.0, 1 * TILE + 4.0, 90.0)
+    for k in range(3):
+        st.put("prop_air_cart_a", 52.0 - 3.0 * k, -10.0, 10.0)
+    st.put("prop_air_tug_a", 55.0, -12.5, 10.0)
+    st.put("aircraft_1922_biplane_a", 36.0, -30.0, 180.0)
+    st.put("aircraft_1934_twin_a_flight", 0.0, 150.0, 182.0, z=24.0, pitch=0.0, bank=6.0)
+    for y in (-30.0, 30.0):
+        st.put("prop_air_lamp_a", 86.0, y, 90.0)
+    return {"far": (40.0, -8.0, 0.0), "mid": (58.0, -6.0, 0.0), "near": (66.0, -18.0, 2.5), "air": (0.0, 150.0, 18.0), "dist": {"far": 520.0, "mid": 200.0}}
+
+
+SCENES = {"1925": scene_1925, "1935": scene_1935, "1965": scene_1965, "2005": scene_2005}
 
 
 def main():

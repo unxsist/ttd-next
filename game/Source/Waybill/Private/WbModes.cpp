@@ -1729,8 +1729,8 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 		const uint8 Fail = St.state == 1 ? 2 : (St.why == 3 || St.why == 4) ? 1 : 0;
 		if (Fail != W.Fail && SteamRef)
 		{
-			const FVector2D C(W.Pos.X - WbRail::Origin().X, W.Pos.Y - WbRail::Origin().Y);
-			SteamRef->DampChimneysIn(FBox2D(C - FVector2D(W.HalfX, W.HalfY), C + FVector2D(W.HalfX, W.HalfY)), Fail == 2 ? 0.0f : Fail == 1 ? 0.45f : 1.0f);
+			const FVector2D Mid(W.Pos.X - WbRail::Origin().X, W.Pos.Y - WbRail::Origin().Y);
+			SteamRef->DampChimneysIn(FBox2D(Mid - FVector2D(W.HalfX, W.HalfY), Mid + FVector2D(W.HalfX, W.HalfY)), Fail == 2 ? 0.0f : Fail == 1 ? 0.45f : 1.0f);
 		}
 		Works[k].Fail = Fail;
 		if (Fail > 0)

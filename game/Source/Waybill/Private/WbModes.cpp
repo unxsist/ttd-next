@@ -296,7 +296,9 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 				static const FName CarAsset(TEXT("car_1965_a"));
 				if (WbRail::FindMesh(CarAsset))
 				{
-					FBatch& CB = Hulls(CarAsset, NAME_None, FLinearColor::White);
+					FName CarSlot;
+					const FLinearColor CarPaint = PaintOf(FWbAssets::Get().Find(CarAsset), FLinearColor::FromSRGBColor(FColor(124, 30, 28)), CarSlot);   // a maroon saloon
+					FBatch& CB = Hulls(CarAsset, CarSlot, CarPaint);
 					CB.Xf.Add(Body.Child(*CarAt).AboutZ(UE_DOUBLE_HALF_PI).ToUE());
 					CB.Custom.Append(Weather, WbWeather::NumFloats);
 				}

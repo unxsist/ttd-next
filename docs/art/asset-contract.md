@@ -1101,8 +1101,12 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
     and `light_edge_r`. They also carry `light_threshold_*`, `light_approach_0` on `_end`, and `light_centre`.
   - **Taxiway pieces** (1 x 1): `airport_taxi_{straight,corner,tee,cross,hold}`. The corner joins -Y to +X and the tee
     branches to +X. On the hold piece the runway is toward -Y: the dashed lines are on its side.
-  - **Apron pieces:** `airport_apron` and `airport_apron_stand`. On the stand, the yellow lead-in runs from +Y, the nose
-    stops at the bar near -Y, and the anchor is `stand_stop`.
+  - **Apron pieces:**
+    - `airport_apron`, with the variants `_b`, `_c` and `_d`. Each variant is the same concrete turned and shifted half a
+      tile, with its own stains. Pick one per tile from a tile hash.
+    - `airport_apron_stand`, plus the numbered `airport_apron_stand_01` to `_12`. The yellow lead-in runs from +Y and the
+      nose stops at the bar near -Y; the anchor is `stand_stop`. The stand number is painted beside the lead-in,
+      readable from the cockpit.
 - **Buildings** follow the building rules (whole tiles, 0.5 m margin, sunk 10 cm). **Their -Y side faces the apron**
   (sidecar `airside: "-Y"`): hangar doors, gates, the tower's view.
   - **Grass field:** `airport_shed_1920_a` (1x1), `airport_windsock_a` (1x1), and `hangar_1920_a` (2x2).
@@ -1112,8 +1116,15 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
   - **Moving parts:**
     - `airport_windsock_a_sock`: kind `rotor`, axis Z; it yaws to stream downwind, along -Y at 0 degrees.
     - `tower_1960_a_radar`: kind `rotor`, axis Z.
-    - `terminal_2000_a_bridge`: kind `jet_bridge`, used twice. Its pivot is the rotunda, it swings about Z, and it
-      telescopes along its own -Y over `reach_m`.
+    - `terminal_2000_a_bridge`: kind `jet_bridge`, used twice. It is the outer tunnel. Its pivot is the rotunda at
+      floor height 4.3 m. It yaws about Z within `yaw_deg` and tilts about its own X within `pitch_deg`.
+    - `terminal_2000_a_bridge_cab`: kind `jet_bridge_cab`, nested in the bridge's `parts`. It holds the inner tunnel,
+      cab, bellows and drive wheels, and slides along the bridge's own -Y by `slide_m` (0 to 8 m). Its pivot, the
+      bumper's foot, meets the door sill.
+    - **To dock at a door D:**
+      - yaw is the angle in plan from the rest direction to D;
+      - pitch = atan2(D.z - 4.3, horizontal distance);
+      - slide = distance - `reach_m[0]`.
     - `terminal_2000_a_pier`: kind `fixed`, used twice. It is the glazed link and gate rotunda on their columns, which
       reach 12 m beyond the terminal's footprint over the apron, so they are a part rather than the body. It never moves.
   - `airport_approach_light_a` (1x1): one approach light bar, five lamps facing -Y on a 2.4 m mast, with anchors

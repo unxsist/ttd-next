@@ -34,7 +34,7 @@ xkey One
 expect tool track
 cam set 1000 1000 20 50 700
 wait 60
-xdrag map:900,980 map:1160,1060 120 hold
+xdrag map:980,990 map:1060,1020 120 hold
 jshot b05_track_drag_price_at_pointer
 xkey Escape
 xrelease

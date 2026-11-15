@@ -598,8 +598,13 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 			Stat(PerfFrame, Fa, Fp); Stat(PerfGame, Ga, Gp); Stat(PerfRender, Ra, Rp); Stat(PerfGpu, Ua, Up);
 			// The arrays are sorted now: the middle frame is the one a hitch or a neighbour's burst does not move.
 			const float Fm = PerfFrame.Num() > 0 ? PerfFrame[PerfFrame.Num() / 2] : 0.0f, Um = PerfGpu.Num() > 0 ? PerfGpu[PerfGpu.Num() / 2] : 0.0f, Gm = PerfGame.Num() > 0 ? PerfGame[PerfGame.Num() / 2] : 0.0f;
-			PerfRows.Add(FString::Printf(TEXT("{\"name\":\"%s\",\"frames\":%d,\"frame_ms\":%.3f,\"frame_med_ms\":%.3f,\"frame_p99_ms\":%.3f,\"fps\":%.1f,\"game_ms\":%.3f,\"game_med_ms\":%.3f,\"render_ms\":%.3f,\"gpu_ms\":%.3f,\"gpu_med_ms\":%.3f,\"gpu_p99_ms\":%.3f,\"live_views\":%d,\"live_every\":%d,\"live_mode\":%d,\"live_res\":%.2f}"),
-				*PerfName, PerfFrame.Num(), Fa, Fm, Fp, Fa > 0.0f ? 1000.0f / Fa : 0.0f, Ga, Gm, Ra, Ua, Um, Up, Lives.Num(), LiveEvery, LiveMode, LiveResolution));
+			// The worst of it (integration, night 3): the slowest frame, the 1-in-1000, and how many frames passed 33 and 50 ms.
+			const float Fx = PerfFrame.Num() > 0 ? PerfFrame.Last() : 0.0f, F999 = PerfFrame.Num() > 0 ? PerfFrame[FMath::Min(PerfFrame.Num() - 1, int32(PerfFrame.Num() * 0.999f))] : 0.0f;
+			const float Gx = PerfGame.Num() > 0 ? PerfGame.Last() : 0.0f, Ux = PerfGpu.Num() > 0 ? PerfGpu.Last() : 0.0f;
+			int32 Over33 = 0, Over50 = 0;
+			for (float Ms : PerfFrame) { Over33 += Ms > 33.0f ? 1 : 0; Over50 += Ms > 50.0f ? 1 : 0; }
+			PerfRows.Add(FString::Printf(TEXT("{\"name\":\"%s\",\"frames\":%d,\"frame_ms\":%.3f,\"frame_med_ms\":%.3f,\"frame_p99_ms\":%.3f,\"frame_p999_ms\":%.3f,\"frame_max_ms\":%.3f,\"hitches_33\":%d,\"hitches_50\":%d,\"fps\":%.1f,\"game_ms\":%.3f,\"game_med_ms\":%.3f,\"game_max_ms\":%.3f,\"render_ms\":%.3f,\"gpu_ms\":%.3f,\"gpu_med_ms\":%.3f,\"gpu_p99_ms\":%.3f,\"gpu_max_ms\":%.3f,\"live_views\":%d,\"live_every\":%d,\"live_mode\":%d,\"live_res\":%.2f}"),
+				*PerfName, PerfFrame.Num(), Fa, Fm, Fp, F999, Fx, Over33, Over50, Fa > 0.0f ? 1000.0f / Fa : 0.0f, Ga, Gm, Gx, Ra, Ua, Um, Up, Ux, Lives.Num(), LiveEvery, LiveMode, LiveResolution));
 			UE_LOG(LogWb, Display, TEXT("LogWb: ui perf %s"), *PerfRows.Last());
 			PerfName.Reset();
 			PerfFrame.Reset(); PerfGame.Reset(); PerfRender.Reset(); PerfGpu.Reset();

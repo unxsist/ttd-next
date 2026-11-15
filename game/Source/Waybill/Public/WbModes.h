@@ -223,7 +223,7 @@ private:
 	TMap<uint32, FCrew> Crews;
 	int32 HelmKind = -1, HorseKind = -1, BoyKind = -1;
 	TWeakObjectPtr<UInstancedStaticMeshComponent> Ropes;
-	void DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, double GameSeconds, double Dt);
+	void DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, const FWbMapData* Map, double GameSeconds, double Dt);
 	// People waiting at the bus stops: as many as the station has passengers waiting (a few), on the pavement by the stop
 	struct FSpot { FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };
 	TArray<FSpot> CrowdSpots;

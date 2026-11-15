@@ -1167,7 +1167,7 @@ void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	WB_SCOPE(Terrain);
-	FollowGround();
+	{ WB_SCOPE(TerrainGround); FollowGround(); }
 	// big maps and memory: the chunks follow the camera, a few a frame (a bigger budget for the first seconds of a map).
 	if (RootLevel > 0 || Live.Num() > 0)
 	{
@@ -1179,6 +1179,7 @@ void AWbTerrain::Tick(float DeltaTime)
 		if (Moved > FMath::Max(4.0, 0.02 * FMath::Max(0.0, Eye.Z)) || FVector::DotProduct(Fwd, EyeFwd) < 0.9986 || FWbTune::Get().Revision != LodRevision)
 		{
 			LodRevision = FWbTune::Get().Revision;
+			WB_SCOPE(TerrainLod);
 			SelectLod(Eye);
 		}
 		FirstViewClock += DeltaTime;
@@ -1189,7 +1190,9 @@ void AWbTerrain::Tick(float DeltaTime)
 		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
 			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 12.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
 		const double S0 = FPlatformTime::Seconds();
-		const int32 Built = StreamChunks(Budget, 1);
+		int32 Built = 0;
+		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }
+		WB_COUNT(TerrainBuilt, Built);
 		if (Built > 0) { StreamBuilt += Built; StreamMs += (FPlatformTime::Seconds() - S0) * 1000.0; }
 		StreamLogClock += DeltaTime;
 		if (StreamLogClock >= 10.0)

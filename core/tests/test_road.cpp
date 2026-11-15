@@ -579,3 +579,32 @@ WB_TEST(stops_and_depots_face_the_road_by_themselves) {
     WB_EXPECT_EQ(c.a[2], kEdgeN);
     WB_EXPECT(w.plan(c).ok());
 }
+
+WB_TEST(a_main_road_dragged_over_a_street_upgrades_it) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_EXPECT_EQ(road_class(w.map.tile(40, kRow).road), kRoadStreet);
+    tool::RoadDragOptions main;
+    main.cls = kRoadMain;
+    const Command up = tool::drag_road(w.map, 36, kRow, 44, kRow, main);
+    const Plan p = expect_plan_ok(w, up, "upgrade");
+    WB_EXPECT_EQ(p.cost, 9 * 2 * (road_balance::kPriceArm[kRoadMain] - road_balance::kPriceArm[kRoadStreet]) - 0);
+    WB_MUST(w, up);
+    WB_EXPECT_EQ(road_class(w.map.tile(40, kRow).road), kRoadMain);
+    WB_EXPECT_EQ(road_edges(w.map.tile(40, kRow).road), 2 | 8);
+}
+
+WB_TEST(a_platform_beside_a_bus_stop_joins_its_station) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    const u32 stop = WB_MUST(w, cmd::build_road_stop(26, kRow, kPartBusStop, 0, -2)).id;
+    const Plan p = w.plan(tool::platform(w.map, 24, kRow + 3, kAxisEW, 6));
+    if (!p.ok()) std::printf("  platform: %s at %d,%d\n", err_text(p.problems[0].code), p.problems[0].x, p.problems[0].y);
+    WB_EXPECT_EQ(p.id, stop);
+    const u32 st = WB_MUST(w, tool::platform(w.map, 24, kRow + 3, kAxisEW, 6)).id;
+    WB_EXPECT_EQ(st, stop);
+    WB_EXPECT_EQ(w.stations.get(stop)->tiles.size(), 6u);
+    WB_EXPECT_EQ(w.stations.get(stop)->parts.size(), 1u);
+}

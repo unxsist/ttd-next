@@ -626,6 +626,20 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         pi.piece = adds != 0 ? adds : it.arms;
         pi.level = static_cast<i8>(m.tile_low(it.x, it.y));
         if (adds == 0) {
+            // A better road over one that is there: its class raised (lanes and streets to a main road), for the difference.
+            if (cls > road_class(t.road) && (t.flags & kTileRoadDeck) == 0) {
+                const i64 diff = arm_count(has) * (kPriceArm[cls] - kPriceArm[road_class(t.road)]);
+                pi.cost = static_cast<i32>(scaled(w, diff));
+                pi.piece = has;
+                plan.items.push_back(pi);
+                plan.cost_track += pi.cost;
+                TileChange tc;
+                tc.index = m.tile_index(it.x, it.y);
+                tc.after = t;
+                tc.after.road = make_road(cls, has, max_of<u8>(road_surface(t.road), surface));
+                ch.push_back(tc);
+                continue;
+            }
             pi.action = PlanAction::Keep;
             plan.items.push_back(pi);
             continue;

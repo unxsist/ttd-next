@@ -1357,6 +1357,19 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
             }
         }
     }
+    // No station of the company beside it: a station of road stops, quays or an airport (no platforms yet)
+    // within kStationJoinTiles of its tiles takes it as one more part (docs/core/api.md 20.1).
+    if (pp.station == kNoId && c.a[5] == -1)
+        for (u32 s = 0; s < w.stations.slot_count() && pp.station == kNoId; ++s) {
+            if (!w.stations.alive_at(s) || w.stations.at(s).owner != c.company || !w.stations.at(s).tiles.empty()) continue;
+            for (const StationPart& part : w.stations.at(s).parts)
+                for (const u32 ti : pp.tiles) {
+                    const i32 tx = m.tile_x(ti), ty = m.tile_y(ti);
+                    const i32 gx = tx < part.x0 ? part.x0 - tx : (tx >= part.x0 + part.w ? tx - (part.x0 + part.w - 1) : 0);
+                    const i32 gy = ty < part.y0 ? part.y0 - ty : (ty >= part.y0 + part.h ? ty - (part.y0 + part.h - 1) : 0);
+                    if (max_of(gx, gy) <= kStationJoinTiles) pp.station = w.stations.id_at(s);
+                }
+        }
     std::vector<u32> all = pp.tiles;
     if (pp.station != kNoId) {
         const Station* st = w.stations.get(pp.station);

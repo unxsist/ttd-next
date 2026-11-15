@@ -1245,7 +1245,7 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 			}
 		}
 		// The chamber's water: between the heads, at the level the lock is at now.
-		const double ChamberLen = Len * 8.0 - 2.0 - 8.0;   // from the lower gates to the upper (one metre in from each end, heads included)
+		const double ChamberLen = Len * 8.0 - 2.0;   // from the lower gates to the upper: the row less a metre at each end
 		const FVector2D Mid = FVector2D(L.x * 8.0 + 4.0, L.y * 8.0 + 4.0) + FVector2D(EDX[Up], EDY[Up]) * ((Len - 1) * 4.0);
 		const bool bAlongY = Up == 0 || Up == 2;
 		const FVector Scale = bAlongY ? FVector(6.0 / 1.0, ChamberLen / 1.0, 1.0) : FVector(ChamberLen, 6.0, 1.0);

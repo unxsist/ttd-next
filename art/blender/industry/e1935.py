@@ -60,6 +60,7 @@ def rounded_rect(x0, y0, x1, y1, r0, r1, n=6):
 def build_cinema(seed=1935):
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1930"
     yf = -13.4                        # the front wall
     yb = -6.0                         # the back of the front block
     zf = 13.0
@@ -225,6 +226,7 @@ def build_parade(seed=1931):
     a white rendered band, a raised centre panel with fins, a flat roof with stacks for the flats' fires."""
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1930"      # paint schemes per instance: each shop's front its own (docs/art/town-colour.md)
     x0, x1, y0, y1 = -16.0, 16.0, -2.1, 3.0
     zg, zu = 3.7, 6.7
     sh = pt.Shell(x0, y0, x1, y1, -0.2, zu + 0.7)
@@ -244,7 +246,9 @@ def build_parade(seed=1931):
     cols = [srgb("#24342C"), srgb("#3A2A22"), srgb("#1E2A3A"), srgb("#2A2A2A")]
     for i, f in enumerate(fronts):
         g.push(f)
+        g.unit = 1 + i % 7
         tk.shopfront(g, sw - 0.6, zg - 0.15, rng, era="1930", col=jit(cols[i % len(cols)], rng, 0.04), fascia=0.55)
+        g.unit = 0
         g.pop()
     for f in ups:
         g.push(f)
@@ -299,6 +303,7 @@ def build_garage(seed=1932):
     forecourt, an air and water stand, an oil cabinet, a car on the ramp inside the open door."""
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1930"
     x0, x1, y0, y1, zt = -7.0, 7.2, -1.0, 7.1, 5.6
     sh = pt.Shell(x0, y0, x1, y1, -0.2, zt + 0.6)
     bays = [sh.opening(0, s, 3.4, 0.0, 3.8, reveal=0.3) for s in (3.0, 6.9)]

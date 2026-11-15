@@ -190,6 +190,7 @@ void AWbWeather::Publish()
 	P->SetScalarParameterValue(TEXT("WxAgeOverride"), T.F(TEXT("wx.age"), -1.0f));
 	P->SetScalarParameterValue(TEXT("WxSootOverride"), T.F(TEXT("wx.soot"), -1.0f));
 	P->SetScalarParameterValue(TEXT("WxOff"), T.F(TEXT("wx.off"), 0.0f));
+	P->SetScalarParameterValue(TEXT("WxYear"), T.F(TEXT("wx.year"), 1905.0f));   // colour: the game's year, for the paint schemes
 	P->SetScalarParameterValue(TEXT("WxDetail"), T.F(TEXT("wx.detail"), 1.0f));
 	P->SetScalarParameterValue(TEXT("WxLodBias"), T.F(TEXT("wx.lod_bias"), 0.5f));
 	P->SetScalarParameterValue(TEXT("WxMossPatch"), T.F(TEXT("wx.moss_patch"), 0.6f));

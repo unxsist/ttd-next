@@ -27,6 +27,7 @@ import standards as S  # noqa: E402
 import kit  # noqa: E402
 import story  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery as LV  # noqa: E402
 
 NB, ST, RB = "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
 WH, RD, CH = "m_paint_white", "m_paint_band_red", "m_paint_charcoal"
@@ -194,8 +195,8 @@ def power_car(rear=False):
             if F_L0 < fm < F_L1 and R_LAMP[0] <= r < R_LAMP[2]:          # the lamp clusters, flush in the nose's skin
                 if F_L0 + 0.012 < fm < F_L1 - 0.012:
                     if r >= R_LAMP[1]:
-                        return "nosnow_lens_dark" if rear else "emit_head"
-                    return "emit_tail" if rear else "nosnow_lens_dark"
+                        return "emit_head"
+                    return "emit_tail"
                 return "nosnow_lens_dark"
             if zn == "band" and F_SW0 < fm < F_SW1 and ROWS_Z[r] is not None and Z_W0 - 1e-6 <= ROWS_Z[r] < Z_W1 - 1e-6:
                 return GW
@@ -263,6 +264,7 @@ def power_car(rear=False):
     o.append(rs.box(-1.25, 1.25, Y(NOSE + 0.6), Y(L - 0.6), 0.55, 1.28, NB, 0.02, "underfloor", "underframe"))
     o.append(rs.box(-0.25, 0.25, Y(L - 0.62), Y(L - 0.04), 0.82, 1.10, NB, 0.02, "coupler_bar", "underframe"))
     o += cab_interior(Y)
+    o += marks(Y, L)
     anchors.update({"coupler_front": (0, -L / 2, 0.86), "coupler_rear": (0, L / 2, 1.0), "cab": (0.0, Y(NOSE * 0.62), 2.3),
                     "door_l_1": (-W, Y(sum(door) / 2), 1.05), "door_r_1": (W, Y(sum(door) / 2), 1.05)})
     return o, sk, anchors, Y
@@ -373,13 +375,29 @@ def stories(sk, bog, nose_y=None):
         story.mark(sk, E.front_bugs(nose_y, NOSE, 0.85), (0.52, 0.47, 0.40))
 
 
+MARK = ("larkspur", (0.0, 1.0, 0.0, 0.50), RD)        # the operator's wordmark on the power cars: Larkspur in the band's red
+
+
+def marks(Y, L):
+    """The operator's wordmark low on each side of the power car, behind the cab door (2d's larkspur or halcyon), traced into
+    thin painted pieces on the skin, built for each side (the rear power car is this car turned round, so it reads too)."""
+    job, crop, slot = MARK
+    m = LV.mask(job, cols=240)
+    if crop:
+        m = LV.crop_mask(m, *crop)
+    s0, s1 = L * 0.47, L * 0.72
+    return LV.side_decal(m, ["white"], 0.0, Y(s0), Y(s1), 1.46, 1.84, {"white": slot}, off=0.003, name="mark", part="markings", x_of=lambda y, z: SEC.x_of_z(z))
+
+
 def use_tern():
     """The Tern class (2040), the Peregrine's successor: a 9 m nose that falls in one smoother, lower curve, longer cars, white
     with one dark glass band the length of the train and a sage line under it, charcoal skirts."""
     global ERA, YEARS, CLS, PREFIX, BAND, LINE, SKIRT, NOSE_SHAPE, NOSE, LP, LT, BOGIE_P, BOGIE_T, PANTO_S, WELL, F_WS0, F_WS1, F_SW0, F_SW1, F_L0, F_L1, NOTES
     ERA, YEARS, CLS, PREFIX = 2040, (2038, 0), "Tern", "hst_2040_a"
     S.MATERIALS.setdefault("m_paint_sage", (S._srgb(122, 146, 118), 0.32, 0.0))
-    BAND, LINE, SKIRT = "m_paint_film_black", "m_paint_sage", CH
+    global MARK
+    BAND, LINE, SKIRT = "m_paint_film_black", "m_paint_vc_teal", CH     # quality pass: one clear accent (colour.md), was sage
+    MARK = ("halcyon", None, CH)
     NOSE_SHAPE = (0.95, 1.45, 1.35, 2.0, 0.85)
     NOSE, LP, LT = 9.0, 24.0, 20.0
     BOGIE_P, BOGIE_T = 6.25, 6.25

@@ -26,6 +26,15 @@ enum class Profile : u8 {
     StayLevel = 1,    // keep the starting level, bridging and tunnelling freely
 };
 
+// A stretch of a drag the player wants carried one way (docs/mechanics/19 4.1): every route tile
+// inside the rectangle (tiles, inclusive) is a bridge, a tunnel, or on the ground (banks and
+// cuttings, no structure). Where that is not possible the plan says why, tile by tile.
+enum class Force : u8 { Ground = 1, Bridge = 2, Tunnel = 3 };
+struct ForceStretch {
+    i32 x0 = 0, y0 = 0, x1 = -1, y1 = -1;
+    Force kind = Force::Ground;
+};
+
 struct DragOptions {
     u8 company = 0;
     bool bend_late = false;  // the dogleg has two shapes: along the axis first, then at 45 degrees
@@ -42,6 +51,11 @@ struct DragOptions {
     i32 curve_radius_m = -1; // big curves at the route's bends (docs/core/api.md 8.1): -1 none (45 degree kinks;
                              // an elevated guideway always takes curves), 0 the widest that fits, else
                              // this radius. The command carries them (Plan::curves for the ghost).
+    i32 grade_tiles = 1;     // the steepest gradient: at least this many tiles of route per metre of climb, 1..8
+                             // (1 = 1 in 8, 12.5 %, the steepest track allows; 2 = 1 in 16; 4 = 1 in 32)
+    std::vector<ForceStretch> force; // stretches the player wants bridged, tunnelled or kept on the ground
+    bool match_parallel = true; // keep level with parallel track on the next tile over (a double track
+                                // reads as one line), where that costs little more
 };
 
 // Track from one node to another: a run in one of the eight headings, at most one 45 degree

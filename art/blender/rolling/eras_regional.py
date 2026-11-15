@@ -27,10 +27,13 @@ import kit  # noqa: E402
 import story  # noqa: E402
 import surf  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery as LV  # noqa: E402
 
 NB, ST, RB = "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
 GW, GS, FRIT = "glass_window", "glass_saloon", "m_paint_film_black"
-for _k, _v in (("m_paint_company_green", S._srgb(34, 104, 64)), ("m_paint_sage", S._srgb(122, 146, 118))):
+for _k, _v in (("m_paint_company_green", S._srgb(34, 104, 64)), ("m_paint_sage", S._srgb(122, 146, 118)),
+               # quality pass (colour.md 4, Glass and Current: regional units in bold liveries): Vale Connect's teal and purple
+               ("m_paint_vc_teal", S._srgb(26, 108, 114)), ("m_paint_vc_purple", S._srgb(94, 46, 128)), ("m_paint_vc_yellow", S._srgb(226, 190, 52))):
     S.MATERIALS.setdefault(_k, (_v, 0.32, 0.0))
     surf.SURFACES.setdefault(_k, (surf.PAINT, 0.70, 0.14, 1.0, False))
 
@@ -44,7 +47,7 @@ def linnet():
     c.base, c.cls, c.era, c.years, c.age = "emu_2005_a", "Linnet", 2005, (2003, 2045), 0.45
     c.L, c.hb = 24.0, 11.62
     c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.08, 1.41, 3.12, 1.33, 3.86
-    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_white", "m_paint_charcoal", "m_paint_company_green", "m_paint_company_green", "m_paint_roof_grey", FRIT
+    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_vc_teal", "m_paint_charcoal", "m_paint_vc_yellow", "m_paint_vc_purple", "m_paint_vc_teal", FRIT   # Vale Connect
     c.win = (1.98, 2.78)
     c.line_z = (1.72, 1.86)
     c.doors, c.door_w = (-6.0, 6.0), 1.30
@@ -52,6 +55,7 @@ def linnet():
     c.bogie_y, c.wb, c.R = 6.25, 2.5, 0.43
     c.rc, c.rake_top, c.rake_mid = 0.42, 0.95, 0.28
     c.well = (-3.2, 3.2, 3.62)
+    c.mark = ("vale_connect", 1.30, 1.62, "m_paint_po_letter")
     return c
 
 
@@ -60,7 +64,7 @@ def avocet():
     c.base, c.cls, c.era, c.years, c.age = "emu_2040_a", "Avocet", 2040, (2038, 0), 0.30
     c.L, c.hb = 25.0, 12.12
     c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.00, 1.42, 3.05, 1.30, 3.84
-    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_film_white", "m_paint_film_white", "m_paint_sage", "m_paint_film_white", "m_paint_film_white", FRIT
+    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_film_white", "m_paint_film_white", "m_paint_vc_teal", "m_paint_vc_teal", "m_paint_film_white", FRIT   # one clear accent
     c.win = (1.86, 2.86)
     c.line_z = (1.56, 1.64)
     c.doors, c.door_w = (-6.3, 6.3), 1.40
@@ -68,6 +72,7 @@ def avocet():
     c.bogie_y, c.wb, c.R = 6.25, 2.5, 0.43
     c.rc, c.rake_top, c.rake_mid = 0.62, 1.05, 0.45
     c.well = (-3.2, 3.2, 3.60)
+    c.mark = ("vale_connect", 1.16, 1.46, "m_paint_vc_teal")
     return c
 
 
@@ -210,7 +215,7 @@ def car(c, kind, rear=False):
                 return c.line
             return c.body
         o.append(E.front_face(fx, fz, j_cant, yf_front, fslot, 1, cols=(1.12, 0.5), rows=(c.win[0] + 0.02, c.win[1] + 0.12, c.win[1] + 0.25, 1.40), dome=5, name="cab_front"))
-        head, tail = ("nosnow_lens_dark", "emit_tail") if rear else ("emit_head", "nosnow_lens_dark")
+        head, tail = "emit_head", "emit_tail"      # both at every cab end (the engine lights them by direction)
         for sx in (-1, 1):            # lamp clusters in the lower front corners: a head lamp and a tail lamp behind one dark cover
             for (xx, slot_, r) in ((0.86, head, 0.07), (1.06, tail, 0.045)):
                 zz = 1.58
@@ -256,6 +261,12 @@ def car(c, kind, rear=False):
     for k, yd in enumerate(sorted(c.doors)):
         anchors[f"door_l_{k + 1}"] = (-c.x_max, yd, 1.20)
         anchors[f"door_r_{k + 1}"] = (c.x_max, yd, 1.20)
+    mk = getattr(c, "mark", None)
+    if mk:          # the operator's wordmark low on each side between the doors (2d's vale_connect), built for each side
+        job, z0, z1, slot = mk
+        m = LV.mask(job, cols=240)
+        d0 = min(abs(d) for d in c.doors) - c.door_w / 2 - 0.35
+        o += LV.side_decal(m, ["white"], 0.0, -d0, -d0 + 3.0, z0, z1, {"white": slot}, off=0.003, name="mark", part="markings", x_of=lambda y, z: sec.x_of_z(z), align="left")
     pb, pm, pe = [], {}, None
     if not cab:
         hz = c.well[2] + 0.24

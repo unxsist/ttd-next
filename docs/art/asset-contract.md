@@ -819,6 +819,18 @@ road transport as a business is M3). Many are on screen at once, seen from the g
   included; textures at most 1024 px for a car, 2048 for a bus or tram, one texture set. Nanite is
   on, so bevels and panel lines in geometry, no interior. Weathering masks as rolling stock
   (`part_kind="body"`), a suggested `age` in the sidecar.
+- **Movement numbers, colour, loads and signs (art-road, quality pass, 2026-11-15; `art/blender/motor/rv_numbers.py`).**
+  Every road vehicle's sidecar also has: `axles` [{`y`, `radius`, `track`, `steer`, `dual`}] front to back, `rear_axle_y`
+  (the middle of the rear group: the bicycle model's rear pivot; trailers too), `overhang_front`, `overhang_rear`,
+  `max_steer_deg`, `turn_radius_m` (the outer front wheel at full lock), `roll_z`; a trailer `kingpin` (= its `hitch`) and
+  `trailer_max_angle_deg`; a tram's or bendy bus's leading car `joint` and `joint_max_deg`. `paint_slots` (one or two:
+  `m_<kind>_paint`, then `m_<kind>_paint2` for the second tone: wings, relief bands, window surrounds, chassis) and
+  `palette` [{`from`, `to`, `weight`, `pair`: [[r, g, b], [r, g, b]]}] in sRGB 0-255 inside `#161616`..`#EBEBEB`:
+  `pair[k]` tints `paint_slots[k]`. Loads: a vehicle may have several parts of kind `cargo`, each with `cargo`: [cargo ids]
+  (a tipper's `_load_coal` and `_load_ore`); show the one that holds what it carries, a part without the list for any load.
+  Signs: parts of kind `livery` (`<id>_sign_<name>`, same origin as the body, untextured slots none: a GPT-image panel on
+  a plate 4 mm off the body) with `group` (`side`, `door`, `band`), `weight`, `optional`: at most one per group per
+  vehicle, untinted; company vehicles skip `side` and `door`.
 - **What each era needs first** (the smallest set that makes a street read as its decade):
   1905: an open tourer, a steam waggon, an open-top motor bus, an open-top electric tram.
   1935: two saloons, a delivery van, a flatbed lorry, a single-deck and a double-deck bus, an enclosed tram.
@@ -1097,7 +1109,9 @@ row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 
 
 **Aircraft**, category `aircraft` (`C:\ttd\export\aircraft\`), 150k triangles at most (they are seen mostly from far; the
 biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_1922_biplane_a`, `aircraft_1934_twin_a`,
-`aircraft_1953_turboprop_a`, `aircraft_1966_jet_a`, `aircraft_1994_widebody_a`, `aircraft_2042_clean_a`.
+`aircraft_1953_turboprop_a`, `aircraft_1966_jet_a`, `aircraft_1994_widebody_a`, `aircraft_2042_clean_a`; added in the quality
+pass (15 November): `aircraft_1928_trimotor_a`, `aircraft_1947_propliner_a`, `aircraft_1962_commuter_a`, `aircraft_1971_jumbo_a`,
+`aircraft_1989_narrowbody_a`, `aircraft_1996_regional_a`, `aircraft_2038_ecommuter_a` (the roster and names: `docs/design/fleet.md`).
 
 - **Origin and axes.** The nose is at -Y. The origin is at the middle of the length on the centre line, with z = 0 the
   ground under the wheels, gear down. **Taildraggers** (the biplane and the 1934 twin) are exported in their ground
@@ -1106,13 +1120,20 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
   and `axis` are in the exported (ground) frame.
 - **Sidecar numbers:** `length`, `span`, `height`, `era`, `era_end`, `max_speed_kmh`, `jet`, `seats`, `engines`, `runway`
   (`grass` / `paved`), `runway_tiles`, and `paint_slot`. `paint_slot` is the company colour: a near-white slot the engine
-  tints per company. It is `m_air_livery` on metal aircraft (cheatline, fin, fan cowls or belly) and `m_air_livery_fabric`
-  on the biplane's fabric.
+  tints per company. It is `m_air_livery` on metal aircraft and `m_air_livery_fabric` on fabric (the biplane, the trimotor).
+  **Two company colours (quality pass):** `paint_slot` takes the company's primary and the new `paint_slot2` (always
+  `m_air_livery2`) its secondary (`docs/art/colour.md` section 5). The primary owns what the game camera sees: the crown,
+  the fin, the engine pods (and on 1920s fabric types the wing tops); the secondary is the cheatline or sweep, the titles on
+  the crown, the fin emblem and the spinners. Fixed paints: `m_air_paint_white`, `m_air_paint_light` (wing tops),
+  `m_air_paint_black` (anti-glare, walkways), `m_air_alu_polished` (bare metal), `m_air_paint_red`, `m_air_paint_cream`.
+  Livery bands are separate skins 4 mm proud of the surface; seams, door gaps and hinge lines sit 5.5 mm proud, cabin
+  windows 12 mm.
 - **Parts:**
   - `rotor`: propellers and open rotors, with `axis` [0, -1, 0], `blades`, `radius`, `rpm_hint`, and `spin` (-1 on the
     2042 aircraft's rear row). One mesh is used at every engine; the extra uses are entries whose `mesh` names the shared
     mesh (`shared_part_meshes`).
-  - `rotor_disc`: a flat disc to show instead of the blades at speed.
+  - `rotor_disc`: a flat disc to show instead of the blades at speed. A disc belongs to the `rotor` entry with the same `at`.
+    The 2042 aircraft's open rotors are exported feathered (blades edge-on), as they stand at rest.
   - `gear`: each leg with its wheels, from the 1934 twin onward. It carries `retract_axis` and `retract_deg`; hide it
     once retracted. The biplane's gear is fixed and part of the body.
 - **Anchors:** `engine_1..n` (prop centre or exhaust), `wingtip_l` (-X), `wingtip_r`, `tail`, `light_nav_*`,

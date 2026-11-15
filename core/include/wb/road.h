@@ -6,13 +6,16 @@
 
 #include "wb/command.h"
 #include "wb/map.h"
+#include "wb/tool.h"
+#include "wb/track.h"
 #include "wb/types.h"
+#include "wb/world.h"
 
 namespace wb {
 
 // ---- Prices (Medium base; the tier scales them) ----------------------------------
 namespace road_balance {
-constexpr i64 kPriceArm[5] = {0, 30, 40, 70, 110}; // per arm laid, by class: lane, street, main road, arterial
+constexpr i64 kPriceArm[6] = {0, 30, 40, 70, 110, 300}; // per arm laid, by class: lane, street, main road, arterial, motorway (a tile of it: 2 arms, by generation)
 constexpr i64 kPriceCrossing = 150;    // a level crossing (the road across a track)
 constexpr i64 kPriceDriveThrough = 300;
 constexpr i64 kPriceBay = 900;
@@ -28,7 +31,11 @@ constexpr i32 kMaxClimbM = 3;          // a road tile's corners differ by at mos
 // ---- Movements through a tile (keeping left) ----------------------------------------
 constexpr i32 kRoadLaneMm = 1500;   // the lane centre off the road's centre line, for lengths
 constexpr i32 kRoadMinGapMm = 1500; // between bumpers
-constexpr u16 kMoveLenMm[7] = {8000, 3927, 8639, 12712, 12712, 4000, 4000}; // by RoadMove
+// Fixed lengths by RoadMove: on a piece the step's own (road_fill_geometry); turning round and a bay's
+// manoeuvre are a three-point turn (in, forward right, back, forward right, out: 4 m + pi * kTurnRadiusMm).
+constexpr i32 kTurnRadiusMm = 5121;
+constexpr u16 kMoveLenMm[7] = {8000, 5657, 5657, 20088, 20088, 4000, 4000};
+constexpr i32 kBayStandMm = 8544; // where a vehicle stands in a bay: the end of the forward turn
 // RoadMove for coming in by edge `entry` and leaving by `exit` (equal: turning round).
 constexpr u8 road_move_of(u8 entry, u8 exit) {
     const u8 d = static_cast<u8>((exit - entry) & 3u);
@@ -37,16 +44,158 @@ constexpr u8 road_move_of(u8 entry, u8 exit) {
 // Speed caps, mm/s: the road's by its surface and class, and the movements'.
 constexpr i32 road_speed_mm_s(u16 road) {
     const u8 s = road_surface(road);
+    if (road_class(road) == kRoadMotorway) return s == 0 ? 30556 : (s == 1 ? 33333 : (s == 2 ? 36111 : 44444)); // 110, 120, 130, 160 km/h by generation
     if (road_class(road) >= kRoadArterial && s >= kSurfaceTarmac) return 30556; // 110 km/h
     return s == kSurfaceEarth ? 8333 : (s <= kSurfaceSetts ? 13889 : (s == kSurfaceTarmac ? 22222 : 27778)); // 30, 50, 80, 100
 }
 constexpr i32 kMoveSpeedMmS[7] = {0, 4167, 5556, 2222, 2222, 4167, 4167}; // 0: the road's
 // The surface a new road of this class gets in a calendar year (docs/mechanics/14 7.1).
 constexpr u8 road_era_surface(i32 cls, i32 year) {
+    if (cls >= kRoadMotorway) return year < 1985 ? 0 : (year < 2015 ? 1 : (year < 2040 ? 2 : 3)); // a motorway's generation
     if (cls >= kRoadMain) return year < 1920 ? kSurfaceGravel : (year < 1950 ? kSurfaceTarmac : kSurfaceMarked);
     if (cls == kRoadStreet) return year < 1920 ? kSurfaceGravel : kSurfaceTarmac;
     return year < 1900 ? kSurfaceEarth : (year < 1950 ? kSurfaceGravel : kSurfaceTarmac);
 }
+
+// ---- The road in eight directions (docs/core/api.md 24.1) -----------------------------
+// Every pair of a tile's arms is a piece between their edge midpoints, the track's six pieces: two
+// opposite arms a straight, two adjacent ones a chord at 45 degrees. A run of chords is a diagonal road.
+constexpr int road_arm_count(u16 road) { return ((road >> 0) & 1) + ((road >> 1) & 1) + ((road >> 2) & 1) + ((road >> 3) & 1); }
+// The lowest edge among a set of arms (S 1, E 2, N 4, W 8), 4 when none.
+constexpr u8 road_first_arm(u32 arms) { return (arms & 1u) != 0 ? 0 : ((arms & 2u) != 0 ? 1 : ((arms & 4u) != 0 ? 2 : ((arms & 8u) != 0 ? 3 : 4))); }
+constexpr bool road_is_junction(u16 road) { return road_class(road) != kRoadNone && road_arm_count(road) >= 3; }
+constexpr bool road_is_dead_end(u16 road) { return road_class(road) != kRoadNone && road_arm_count(road) == 1; }
+// The piece between two edges of a tile (and the direction that runs from `from` to `to`), or -1.
+constexpr int road_piece_of(u8 from, u8 to, u32* dir = nullptr) {
+    for (int p = 0; p < kPieceCount; ++p) {
+        if (kPieceEndA[p] == from && kPieceEndB[p] == to) {
+            if (dir != nullptr) *dir = 0;
+            return p;
+        }
+        if (kPieceEndB[p] == from && kPieceEndA[p] == to) {
+            if (dir != nullptr) *dir = 1;
+            return p;
+        }
+    }
+    return -1;
+}
+constexpr u8 road_pieces(u16 road) {
+    u8 out = 0;
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((road & (1u << kPieceEndA[p])) != 0 && (road & (1u << kPieceEndB[p])) != 0) out = static_cast<u8>(out | (1u << p));
+    return out;
+}
+// The year a class is first built: lane, street, main road 1850, arterial 1920, motorway 1960.
+constexpr i32 road_class_year(i32 cls) { return cls >= kRoadMotorway ? 1960 : (cls == kRoadArterial ? 1920 : 1850); }
+// The fillet's tangent at a kink is at most this, by class (none, lane, street, main road, arterial, motorway).
+constexpr i32 kRoadKinkCapMm[6] = {8000, 8000, 12400, 16000, 20000, 24000};
+constexpr i32 kRoadRunCapMm = 64000;   // a run longer than this makes no wider fillet
+constexpr i32 kRoadCurveLayer = 7;     // TrackCurve::layer of a road curve (Map::road_curves)
+constexpr i32 kRoadCurveMaxRadiusMm = 2000000;
+constexpr i32 road_curve_least_radius_mm(i32 cls) { return cls >= kRoadMotorway ? 400000 : (cls == kRoadArterial ? 120000 : (cls == kRoadMain ? 60000 : 30000)); }
+// The directed road piece from node (hx0, hy0) to the next node (hx1, hy1) (a PieceRef on the surface layer), or false.
+bool road_piece_between(const Map& map, i32 hx0, i32 hy0, i32 hx1, i32 hy1, PieceRef& out);
+// The staircase of a road curve (TrackCurve with layer kRoadCurveLayer): as curve_walk for track. False
+// (and ok false) when any of its pieces is not road.
+bool road_curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out);
+// The same staircase's nodes on any map (A first, B last), its length along the smooth line, its tangent.
+bool road_curve_nodes(const TrackCurve& c, std::vector<std::pair<i32, i32>>& nodes, i32* len_mm = nullptr, i32* tangent_mm = nullptr);
+// The road curve the piece of tile `tile` belongs to (index into Map::road_curves) and its place, or -1.
+i32 road_curve_at(const Map& map, u32 tile, int piece, i32* pos = nullptr);
+// How long the plain run is from a directed road piece onwards (forward) or back from it (backward):
+// its own length and the pieces in the same heading on plain (two-arm) road tiles beyond, at most kRoadRunCapMm.
+i32 road_run_mm(const Map& map, u32 tile, int piece, u32 dir, bool forward);
+// The box rule (docs/mechanics/14 8.3): do two movements through a junction tile (entry and exit edges) conflict?
+// Their lanes cross, or they end in one lane; one behind the other in one lane never does.
+bool road_movements_conflict(u16 road, u8 entry_a, u8 exit_a, u8 entry_b, u8 exit_b);
+
+// ---- Road bridges (docs/core/api.md 24.5) ----------------------------------------------------------
+constexpr i32 kRoadRampMmPerTile = 1000;  // a bridge's road climbs at most a metre per 8 m to its top
+constexpr i32 kRoadClearRoadMm = 6000;    // under a deck: over a road or a motorway
+constexpr i32 kRoadClearTrackMm = 7000;   // over track
+constexpr i32 kRoadClearWaterMm = 2000;   // over water
+constexpr i32 kRoadBridgeMaxPieces = 160; // the longest (ramps included)
+// The node `k` pieces from a bridge's A.
+inline void road_bridge_node(const RoadBridge& b, i32 k, i32& hx, i32& hy) {
+    hx = b.hx + k * kHeadingHx[b.heading];
+    hy = b.hy + k * kHeadingHy[b.heading];
+}
+// Its length from A to B, and the height of its road `s` mm from A (mm): up from A, the top, down to B.
+inline i32 road_bridge_len_mm(const RoadBridge& b) { return b.pieces * ((b.heading & 1) != 0 ? kDiagonalMm : kStraightMm); }
+inline i32 road_bridge_z_mm(const RoadBridge& b, i32 s_mm) {
+    const i32 len = road_bridge_len_mm(b);
+    const i64 up = b.a_mm + static_cast<i64>(s_mm) * kRoadRampMmPerTile / kTileMm;
+    const i64 down = b.b_mm + static_cast<i64>(len - s_mm) * kRoadRampMmPerTile / kTileMm;
+    return static_cast<i32>(min_of<i64>(b.top_mm, min_of(up, down)));
+}
+// The bridge that leaves node (hx, hy) in heading `heading` (from its A, or from its B going back), its index and
+// whether that is its B end; -1 none.
+i32 road_bridge_from(const Map& map, i32 hx, i32 hy, u32 heading, bool* from_b = nullptr);
+// Whether node (hx, hy) is the end of any road bridge.
+bool road_bridge_end_at(const Map& map, i32 hx, i32 hy);
+
+// ---- Motorways (docs/core/api.md 24.6, docs/mechanics/14 8.5) -------------------------------------
+// A motorway is class kRoadMotorway along one path (two arms a tile, straights and chords), the centre of its
+// central reserve; its surface bits are its generation. The tiles round it within kCorridorMm of its centre line
+// are its corridor: Tile::road of class kRoadMotorway with no arms (verges, banks, room to widen). Nothing else
+// is built there; roads and railways cross it on bridges.
+constexpr i32 kCorridorMm = 16000;
+constexpr bool road_is_motorway(u16 road) { return road_class(road) == kRoadMotorway; }
+constexpr bool road_is_corridor(u16 road) { return road_class(road) == kRoadMotorway && road_edges(road) == 0; }
+// Its cross-section by generation: lanes each way, the central reserve's half width, lane width, hard shoulder (mm).
+constexpr i32 kMotorwayLanes[4] = {2, 3, 3, 4};
+constexpr i32 kMotorwayReserveHalfMm[4] = {2000, 1500, 1500, 1500};
+constexpr i32 kMotorwayLaneMm[4] = {3650, 3650, 3650, 3500};
+constexpr i32 kMotorwayShoulderMm[4] = {3300, 3300, 3300, 3300};
+constexpr i32 kMotorwayStripMm = 600; // the marked strip between the reserve and the first lane
+// A lane's centre off the centre line (to the left of travel), lane 0 the outer (slow) one.
+constexpr i32 motorway_lane_offset_mm(i32 gen, i32 lane) {
+    const i32 g = gen < 0 ? 0 : (gen > 3 ? 3 : gen);
+    const i32 n = kMotorwayLanes[g];
+    const i32 l = lane < 0 ? 0 : (lane >= n ? n - 1 : lane);
+    return kMotorwayReserveHalfMm[g] + kMotorwayStripMm + kMotorwayLaneMm[g] * (n - l) - kMotorwayLaneMm[g] / 2;
+}
+constexpr u16 kLaneChangeTicks = 90;      // a change of lane takes 3 s
+// A step's motorway generation, or -1 when it is not on a motorway (a bridge of one counts).
+inline i32 road_step_motorway(const Map& map, const RoadStep& s) {
+    if (s.bridge != 0) {
+        if (s.bridge > map.road_bridges.size()) return -1;
+        const u16 r = map.road_bridges[s.bridge - 1u].road;
+        return road_is_motorway(r) ? road_surface(r) : -1;
+    }
+    if (s.tile >= map.tile_count()) return -1;
+    const u16 r = map.tile_at(s.tile).road;
+    return road_is_motorway(r) && road_edges(r) != 0 ? road_surface(r) : -1;
+}
+constexpr i64 kPriceMotorwayTile = 600;   // per tile of centre line and generation (the corridor included)
+constexpr i64 kUpkeepMotorwayTile = 20;
+
+// ---- A vehicle's steps: their lane geometry (docs/core/api.md 24.7) ----------------------------
+// Lateral acceleration a road vehicle takes an arc at (mm/s^2): v = sqrt(a * lane radius).
+constexpr i32 kLatAccCar = 2500, kLatAccBus = 1800, kLatAccArtic = 1300;
+// Is the step a movement along a road piece (straight on, or a chord: RoadMove straight, left, right)?
+constexpr bool road_step_on_piece(const RoadStep& s) { return s.move <= kMoveRight && s.entry != s.exit; }
+// Its compass heading (0 N .. 7 NW), for a step on a piece.
+constexpr u32 road_step_heading(const RoadStep& s) {
+    u32 dir = 0;
+    const int p = road_piece_of(s.entry, s.exit, &dir);
+    return p < 0 ? 0u : kPieceHeading[p][dir];
+}
+// Fills the geometry (turns, fillets, curve, lane length, tightest radius) of path[from, to) from the map
+// and the steps either side. Steps that are not on a piece keep their fixed lengths. lane_mm: the lane's
+// offset to the left of the centre line the lengths are measured on.
+void road_fill_geometry(const Map& map, std::vector<RoadStep>& path, std::size_t from, std::size_t to, i32 lane_mm = 1500);
+// The same for one step between its neighbours (either may be null: the path ends there).
+void road_fill_step(const Map& map, const RoadStep* prev, RoadStep& s, const RoadStep* next, i32 lane_mm = 1500);
+// A big curve's lane length from A to B (or back) for a vehicle whose travel turns `turn` (+1 right) along it.
+i64 road_curve_lane_len_mm(const CurveInfo& info, i32 turn, i32 lane_mm);
+// The kink between two consecutive steps: its turn (45 degree steps, + right) and its fillet's tangent (mm).
+void road_kink(const Map& map, const RoadStep& a, const RoadStep& b, i32& turn, i32& tangent_mm);
+// The lane length of a straight or chord of base length `base` with the parts of fillets that reach into it:
+// tangent t, its node d behind the entry (or beyond the exit), turn (0 none).
+i32 road_lane_len_mm(i32 base, i32 t_in, i32 d_in, i32 turn_in, i32 t_out, i32 d_out, i32 turn_out, i32 lane_mm);
+// A fillet's radius on the centre line, from its tangent and turn.
+constexpr i32 road_fillet_radius_mm(i32 tangent, i32 turn) { return turn == 1 || turn == -1 ? static_cast<i32>(static_cast<i64>(tangent) * 1000000 / 414214) : tangent; }
 
 // One tile of a BuildRoad or RemoveRoad command: the arms laid or taken away (S 1, E 2, N 4, W 8).
 struct RoadItem {
@@ -57,13 +206,24 @@ struct RoadItem {
 };
 constexpr i32 kRoadBridgeMaxTiles = 16; // the longest road bridge
 void road_items_of(const Command& c, std::vector<RoadItem>& out);
+void road_curves_of(const Command& c, std::vector<TrackCurve>& out); // a BuildRoad's big curves
+void road_bridges_of(const Command& c, std::vector<RoadBridge>& out); // a BuildRoad's bridges
 
 namespace cmd {
 // a0 class (1 lane .. 4 arterial), a1 surface (-1: the era's); ext: x, y, arms per tile.
 Command build_road(const std::vector<RoadItem>& items, i32 cls = kRoadStreet, i32 surface = -1);
+// The same with big road curves (TrackCurve, layer kRoadCurveLayer) laid with it: a2 their count, after the items in the ext.
+Command build_road(const std::vector<RoadItem>& items, i32 cls, i32 surface, const std::vector<TrackCurve>& curves);
+// ... and road bridges (docs/core/api.md 24.5): a3 their count, after the curves in the ext (hx, hy, heading, pieces,
+// a_mm, b_mm, top_mm, kind or -1 the cheapest that stands).
+Command build_road(const std::vector<RoadItem>& items, i32 cls, i32 surface, const std::vector<TrackCurve>& curves, const std::vector<RoadBridge>& bridges);
 Command remove_road(const std::vector<RoadItem>& items);
 // kind: kPartBusStop, kPartLorryStop (on a straight road; rot ignored), kPartBusBay, kPartLorryBay (on free
 // land, opening to edge rot). station: -1 join the company's station within 4 tiles, -2 a new one, else that one.
+// A big road curve at corner node (hx, hy) (map making: docs/core/api.md 24.2); radius 0 removes the one there.
+inline Command set_road_curve(i32 hx, i32 hy, i32 heading, i32 turn, i32 radius_mm) { return make(CmdType::SetRoadCurve, hx, hy, heading, turn, radius_mm); }
+// The road bridge with an end at node (hx, hy) goes whole (docs/core/api.md 24.5).
+inline Command remove_road_bridge(i32 hx, i32 hy) { return make(CmdType::RemoveRoadBridge, hx, hy); }
 inline Command build_road_stop(i32 x, i32 y, i32 kind, i32 rot, i32 station = -1) { return make(CmdType::BuildRoadStop, x, y, kind, rot, station); }
 inline Command remove_road_stop(i32 x, i32 y) { return make(CmdType::RemoveRoadStop, x, y); }
 inline Command build_road_depot(i32 x, i32 y, i32 door) { return make(CmdType::BuildRoadDepot, x, y, door); }
@@ -85,10 +245,36 @@ struct RoadDragOptions {
     // Bridge water (and ground too low for the road) on a straight stretch from bank to bank, up to
     // kRoadBridgeMaxTiles, where both banks are at one level.
     bool bridges = true;
+    // The node drag and polylines (docs/core/api.md 24.4): big curves at the route's 45 degree bends. -1 keeps
+    // the kinks (arcs of up to the class's fillet), 0 the widest curve that fits each bend, else this radius (m).
+    i32 curve_radius_m = 0;
 };
 // A road from tile (ax, ay) to tile (bx, by): along the axes with at most one right-angle corner.
 // Every tile of the route gets the arms that join it to its neighbours on the route.
 Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt = {});
+// A road from node to node (edge midpoints, tool::nearest_node), in the track drag's grammar (docs/core/api.md
+// 24.4): a run in one of the eight headings, at most one 45 degree bend, a run in the neighbouring heading
+// (opt.bend_late: the diagonal first), a big curve fitted to the bend (opt.curve_radius_m). When `to` cannot
+// be reached exactly the route ends at the nearest node that can; when its last tiles cannot take a road (a
+// house, a station, water) it ends short of them. `reached` gets where it really ends, and the plan's info
+// carries a sentence when it ends short (RoadPlanNote).
+Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt = {}, Node* reached = nullptr);
+// A road along any polyline (millimetres): each leg between two points is snapped to a run in one of the
+// eight headings and a run in a neighbouring one, and big curves are fitted at its 45 degree bends. One
+// BuildRoad command (free while a map is being made). `reached`: where it really ends.
+Command road_polyline(const Map& map, const std::vector<std::pair<i32, i32>>& points_mm, const RoadDragOptions& opt = {}, Node* reached = nullptr);
+// The nodes of a road route: the start node and a heading (0 N .. 7 NW) per piece. For tools and the generator.
+struct RoadRoute {
+    i32 hx = 0, hy = 0;
+    std::vector<u8> heads;
+};
+// The dogleg between two nodes (a run, a 45 degree bend, a run); false when there is none exactly.
+bool road_dogleg(Node from, Node to, bool diagonal_first, RoadRoute& out);
+// Big curves fitted to a route's 45 degree bends (radius_m as RoadDragOptions::curve_radius_m), each at least
+// the class's least radius; the route's pieces between each curve's ends become its staircase.
+std::vector<TrackCurve> fit_road_curves(RoadRoute& route, i32 cls, i32 radius_m);
+// The tiles and arms of a route (one RoadItem per tile, in route order).
+void road_route_items(const RoadRoute& route, std::vector<RoadItem>& out);
 // A stop where the pointer is (tile x, y), the way a player means it: on a road tile, a drive-through
 // stop (a bus stop for passenger kinds, else a lorry stop); on free land, a bay facing the road beside it
 // (a straight road first, then the edge nearest the pointer's position within the tile, x_mm/y_mm; -1 none).
@@ -99,5 +285,8 @@ Command road_depot(const Map& map, i32 x, i32 y, i32 x_mm = -1, i32 y_mm = -1);
 // The same route as a RemoveRoad command, for the arms that are there.
 Command drag_road_remove(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt = {});
 } // namespace tool
+
+// The route a road drag or polyline carries in its command (for the plan's parts and side profile); false: none.
+bool road_route_of(const Command& c, tool::RoadRoute& out);
 
 } // namespace wb

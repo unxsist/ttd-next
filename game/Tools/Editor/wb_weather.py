@@ -87,6 +87,59 @@ def recipe():
     return _recipe
 
 
+# ------------------------------------------------------------------------------------------
+# Paint schemes per instance (docs/art/town-colour.md section 3; the reference is art/blender/town/paint.py)
+
+PAINT_ERAS = ("1890", "1930", "1965", "1995", "2045")
+
+
+def _srgb_to_linear(h):
+    c = [int(h[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+    return [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+
+
+def paint_hlsl():
+    """The body of the PaintVC custom node: the vertex colour, repainted by the instance's scheme when its alpha carries a
+    paint code. Inputs: VC (float3), VA (alpha), Rnd (custom data 0), PaintEra (the asset's era, -1: no paint codes),
+    Year (MPC_Weather.WxYear). The table is the recipe's "paint", linear, as a constant array (5 eras x 16 rows x 8)."""
+    p = recipe().get("paint")
+    if not p:
+        return "return VC;"
+    groups = p["groups"]
+    rows = []
+    for e in PAINT_ERAS:
+        for gi in range(16):
+            for s in range(8):
+                if 1 <= gi <= len(groups):
+                    v = _srgb_to_linear(p["eras"][e][groups[gi - 1]][s])
+                else:
+                    v = [1.0, 1.0, 1.0]
+                rows.append("float3(%.5f,%.5f,%.5f)" % tuple(v))
+    mask = 0
+    for g in p["repaint"]:
+        mask |= 1 << (groups.index(g) + 1)
+    years = [float(p["era_years"][e]) for e in PAINT_ERAS]
+    return (
+        "float3 C = VC;\n"
+        "if (PaintEra < 0.0) { return C; }\n"
+        "float b = round(VA * 255.0);\n"
+        "if (b < 15.0 || b > 239.0) { return C; }\n"
+        "static const float3 Pal[640] = { " + ", ".join(rows) + " };\n"
+        "float k = round((255.0 - b) * 0.5);\n"
+        "float g = floor(k / 8.0); float u = k - 8.0 * g;\n"
+        "float s = floor(8.0 * frac(sin(Rnd * 91.7 + u * 12.9898 + 0.31) * 43758.5453));\n"
+        "int ae = clamp(int(PaintEra + 0.5), 0, 4); int e = ae; int gi = clamp(int(g), 0, 15);\n"
+        "if (((uint(%d) >> uint(gi)) & 1u) != 0u) {\n" % mask +
+        "  float y = Year - %.1f * frac(Rnd * 7.13 + 0.17);\n" % float(p["lag_years"]) +
+        "  int ye = y >= %.1f ? 4 : y >= %.1f ? 3 : y >= %.1f ? 2 : y >= %.1f ? 1 : 0;\n" % (years[4], years[3], years[2], years[1]) +
+        "  e = max(ae, ye);\n"
+        "}\n"
+        "float3 R = Pal[(ae * 16 + gi) * 8];\n"
+        "float3 P = Pal[(e * 16 + gi) * 8 + clamp(int(s), 0, 7)];\n"
+        "return C * clamp(P / max(R, 0.002), 0.0, 40.0);"
+    )
+
+
 def recipe_stamp():
     return str(int(os.path.getmtime(RECIPE_PATH)))
 
@@ -294,7 +347,7 @@ def import_mask(png, asset_id, category, size):
 def build_mpc():
     mpc, _ = get_or_create("MPC_Weather", MAT, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     scalars = {"WxDampGlobal": 0.0, "WxAgeBias": 0.0, "WxAgeOverride": -1.0, "WxSootOverride": -1.0, "WxOff": 0.0, "WxDetail": 1.0, "WxLodBias": 0.5,
-               "WxMossPatch": 0.6, "WxStreakVary": 1.0, "WxNearBreak": 1.0}
+               "WxMossPatch": 0.6, "WxStreakVary": 1.0, "WxNearBreak": 1.0, "WxYear": 1905.0}
     # WxNorth: the horizontal direction away from the sun, in map axes (x east, y north).
     vectors = {"WxNorth": (0.0, 1.0, 0.0, 0.0), "WxGainA": (1.0, 1.0, 1.0, 1.0), "WxGainB": (1.0, 1.0, 1.0, 1.0)}
     mpc.set_editor_property("scalar_parameters", [struct(unreal.CollectionScalarParameter, parameter_name=k, default_value=v) for k, v in scalars.items()])

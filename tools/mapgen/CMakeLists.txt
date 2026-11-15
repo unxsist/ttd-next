@@ -46,3 +46,7 @@ target_compile_options(region PRIVATE ${WB_WARNINGS})
 # A small region is made and played: two airports, a line, a game year; it must earn and save/load exactly.
 add_test(NAME region_1024_is_made_and_flown
   COMMAND region --seed 3 --size 1024 --year 1935 --play --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+# The same seed and start year make the same region (generate twice, compare the state hashes), in three eras.
+add_test(NAME region_1024_is_the_same_twice_1905 COMMAND region --seed 5 --size 1024 --year 1905 --twice --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+add_test(NAME region_1024_is_the_same_twice_1965 COMMAND region --seed 5 --size 1024 --year 1965 --twice --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+add_test(NAME region_1024_is_the_same_twice_2030 COMMAND region --seed 5 --size 1024 --year 2030 --twice --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)

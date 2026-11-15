@@ -1,0 +1,12 @@
+# The 32 km region (seed 3) from the game camera at several heights. Map metres (tiles x 8).
+# Great Thornbury (city) 1858,1239; Highmarsh (port) 3428,3117; Ashhurst (town) 793,898.
+shot region     dur=1 look=16384,16384 dist=24000 bearing=20 pitch=60
+shot high       dur=1 look=15000,12000 dist=7000 bearing=20 pitch=48
+shot city2600   dur=1 look=14864,9912 dist=2600 bearing=30 pitch=42
+shot city900    dur=1 look=14864,9912 dist=900 bearing=30 pitch=36
+shot street     dur=1 look=14864,9912 dist=350 bearing=120 pitch=28
+shot port2400   dur=1 look=27424,24936 dist=2400 bearing=250 pitch=40
+shot town1100   dur=1 look=6344,7184 dist=1100 bearing=30 pitch=38
+shot country    dur=1 look=12000,14000 dist=1200 bearing=30 pitch=36
+shot scarp      dur=1 look=15400,20000 dist=1600 bearing=0 pitch=34
+shot coast      dur=1 look=30500,18000 dist=1800 bearing=270 pitch=35

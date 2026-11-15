@@ -205,6 +205,13 @@ def panel_grid(rng, n=400):
 
 
 # ================================================================ 1890: the town terrace
+def _yard_roof(rng):
+    """The roofs of the back: re-roofed piecemeal over the years, slate and three clays mixed (colour, 15 Nov: from the game
+    camera a terrace is mostly roof, and every roof one grey slate read as a grey town)."""
+    kind, slot = rng.choice((("slate", "m_roof_slate_b"), ("clay", "m_roof_clay_b"), ("clay", "m_roof_clay_c"), ("clay", "m_roof_clay_pantile"), ("slate", "m_roof_slate")))
+    return rf.style(kind, (1.0, 1.0, 1.0), mat=slot)
+
+
 def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
     """One house's back: the outrigger (kitchen and scullery under a lean-to), the yard with its privy and coal store, the
     wall to the alley with a gate, the dustbin, a tin bath on a nail, the wash on a line. side = -1 for the left house."""
@@ -240,7 +247,7 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
         add_w(yard_wall, Ly / 2, 3.95, 0.85, 1.25)
     sh.build(g, (sl, tone), clip=piece.wall_clip(), walls=(1, 2, 3), uvoff=(rng.uniform(0, 2), 0.0))
     pt.ROOM_DEPTH = 2.6
-    rf.build(g, [piece], rf.style("slate", (0.9, 0.9, 0.92)), seed=rng.randrange(999))
+    rf.build(g, [piece], _yard_roof(rng), seed=rng.randrange(999))
     pt.chimney(g, (ox0 + ox1) / 2 + side * 0.6, oy0 + 0.6, zt, zt + ow * math.tan(math.radians(pitch)) + 1.0, 0.5, 0.5, sl, (0.85, 0.8, 0.78), 1, [piece], rng, None)
     # the yard: walls 1.8 m, the privy and coal store against the back wall, a gate to the alley
     yb = 7.3 if kind == "a" else 6.95
@@ -255,7 +262,7 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
     g.box((-0.25, 0.04, 1.45), (0.25, 0.05, 1.55), "nosnow_interior", (0.02, 0.02, 0.02))      # the vent slot over the privy door
     g.pop()
     psh.build(g, (sl, (0.92, 0.88, 0.86)), clip=pp.wall_clip(), walls=(0, dws), uvoff=(rng.uniform(0, 2), 0.0))
-    rf.build(g, [pp], rf.style("slate", (0.85, 0.85, 0.88)), seed=rng.randrange(999))
+    rf.build(g, [pp], _yard_roof(rng), seed=rng.randrange(999))
     # walls round the yard: to the neighbour (on the party line beyond the outrigger) and to the alley, with a gate
     xm = 0.0
     yard_x0, yard_x1 = (xa, xm) if side < 0 else (xm, xb)
@@ -285,7 +292,7 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
         pt.barrel(g, bx + side * -0.0, oy0 + 0.5, rng, h=0.8, r=0.26)
 
 
-def build_terrace_1890(kind="a", seed=1890):
+def build_terrace_1890(kind="a", seed=1890, wall=None, roof=None):
     """1x2 tiles, two houses: long-row town terrace with bay fronts and front yards behind railings ("a"), or the plain
     two-up two-down of the works streets with its doorsteps on the pavement ("b"). Outriggers, yards, privies behind."""
     _plants_on()
@@ -303,7 +310,16 @@ def build_terrace_1890(kind="a", seed=1890):
              chimneys=(dict(pos="left", pots=3, w=0.9, d=0.6), dict(pos="center", pots=4, w=1.1, d=0.6), dict(pos="right", pots=3, w=0.9, d=0.6)),
              garden=dict(kind=None), verge="plain", verge_oh=0.0, eave_oh=0.26, sag=0.05, string=mats.srgb("#C8BFAE") if a else None,
              bay=[dict(x=-2.775, w=2.15, d=0.62, cant=0.5, storeys=1, post=0.045, cornice=0.03, roof="tile", roof_slot="m_roof_slate_plain", roof_tint=(0.9, 0.9, 0.95), mat=("m_brick_red", (0.93, 0.88, 0.86))), dict(x=2.775, w=2.15, d=0.62, cant=0.5, storeys=1, post=0.045, cornice=0.03, roof="tile", roof_slot="m_roof_slate_plain", roof_tint=(0.9, 0.9, 0.95), mat=("m_brick_red", (0.93, 0.88, 0.86)))] if a else None,
-             ties=((0, 0.6, 3.6),) if not a else ())
+             ties=((0, 0.6, 3.6),) if not a else (), era="1890")
+    if wall:          # a variant in another clay (the street mixes them row by row): the front walls, the bays and the yard walls
+        p["wall"] = wall
+        if p["bay"]:
+            for bb in p["bay"]:
+                bb["mat"] = (wall, bb["mat"][1])
+    roof = roof or (("slate", "m_roof_slate_b") if a else ("clay", "m_roof_clay_pantile"))     # the darker slate; pantile on the works houses
+    if roof:          # and another roof: (style, slot), e.g. ("clay", "m_roof_clay_b")
+        p["roof"] = roof[0]
+        p["roof_style"] = {"mat": roof[1]}
     P = []
 
     def extra(g, rng_, info):
@@ -314,6 +330,9 @@ def build_terrace_1890(kind="a", seed=1890):
             # the front yards: a dwarf wall with iron railings and a gate to each door, a tiled path, a scraper
             for sgn in (-1, 1):
                 xd = sgn * 0.925
+                g.unit = 1 if sgn < 0 else 2
+                railing = g.paint("iron", base=mats.IRON, slots=("m_iron",))
+                railing.__enter__()
                 for (x0, x1) in ((sgn * 4.0, xd + sgn * 0.55), (xd - sgn * 0.55, 0.0)):
                     lo, hi = min(x0, x1), max(x0, x1)
                     if hi - lo < 0.2:
@@ -328,12 +347,16 @@ def build_terrace_1890(kind="a", seed=1890):
                     g.box((lo, -7.335, 1.36), (hi, -7.305, 1.39), "m_iron", mats.IRON)
                     g.box((lo, -7.335, 0.68), (hi, -7.305, 0.7), "m_iron", mats.IRON)
                 pt.iron_gate(g, (xd - 0.55, -7.32, 0.0), (xd + 0.45, -7.32, 0.0), h=1.05)
+                railing.__exit__()
+                g.unit = 0
                 g.box((xd - 0.55, -7.2, -0.05), (xd + 0.55, yf, 0.04), "m_paving", (0.72, 0.62, 0.58), skip=("z0",))      # quarry-tile path
                 for x0, x1 in ((sgn * 3.95, xd + sgn * 0.6),):
                     lo, hi = min(x0, x1), max(x0, x1)
                     g.box((lo, -7.15, -0.05), (hi, yf - 0.7, 0.02), "m_paving_gravel", (0.7, 0.68, 0.64), skip=("z0",))
                 if rng.random() < 0.7:
                     T.plant(g, P, "grass_tuft_a", (sgn * 3.2, -6.95, 0.0), rng, 0.8)
+                if rng.random() < 0.75:      # a bed of flowers in the front yard: the colour a street of red brick has in summer
+                    T.plant(g, P, rng.choice(("flowers_patch_a", "flowers_patch_b")), (sgn * 2.4, -6.85, 0.0), rng, 0.55)
         else:
             # doorsteps straight onto the pavement: a whitened step at each door (the housewife's pride)
             for sgn in (-1, 1):
@@ -476,7 +499,7 @@ def build_semi_1930(kind="a", seed=1930):
                 g.box((q[0] - 0.05, q[1] - 0.05, 0.0), (q[0] + 0.05, q[1] + 0.05, 1.75), "m_timber", (0.8, 0.75, 0.7))
 
     p["extra"] = extra
-    g, info = house.build_house(seed, **{k: v for k, v in p.items() if k != "seed"})
+    g, info = house.build_house(seed, **{"era": "1930", **{k: v for k, v in p.items() if k != "seed"}})
     return {"main": g, "plants": P, "age": p["age"]}
 
 
@@ -489,9 +512,10 @@ def _balcony_60(g, sh, wall, s, z, w, d, rng, P, clad=False):
     g.box((-w / 2, -d, -0.2), (w / 2, 0.0, 0.0), "m_stone_concrete", c, skip=("y1",))
     if clad:
         pc = vg.tint(mats.srgb("#A35A40") if rng.random() < 0.5 else mats.srgb("#D9D1BE"), rng, 0.04, 0.01)
-        g.box((-w / 2, -d, 0.0), (w / 2, -d + 0.06, 0.95), "m_alu", pc, skip=("y1",))
-        for (x0_, x1_) in ((-w / 2, -w / 2 + 0.06), (w / 2 - 0.06, w / 2)):
-            g.box((x0_, -d, 0.0), (x1_, 0.0, 0.95), "m_alu", pc, skip=("y1",))
+        with g.paint("panel_b", base=pc, slots=("m_alu",)):
+            g.box((-w / 2, -d, 0.0), (w / 2, -d + 0.06, 0.95), "m_alu", pc, skip=("y1",))
+            for (x0_, x1_) in ((-w / 2, -w / 2 + 0.06), (w / 2 - 0.06, w / 2)):
+                g.box((x0_, -d, 0.0), (x1_, 0.0, 0.95), "m_alu", pc, skip=("y1",))
         # glazed in: white frames, three lights across, from the parapet to the slab above
         zt = 2.5
         g.quad((-w / 2 + 0.06, -d + 0.03, 0.95), (w / 2 - 0.06, -d + 0.03, 0.95), (w / 2 - 0.06, -d + 0.03, zt), (-w / 2 + 0.06, -d + 0.03, zt), "glass_window")
@@ -505,11 +529,13 @@ def _balcony_60(g, sh, wall, s, z, w, d, rng, P, clad=False):
             c2 = np.array(rng.choice(CURT_95)) * 0.85
             g.add([(-w / 2 + 0.1, -d + 0.1, 1.0), (-w / 2 + 0.9, -d + 0.1, 1.0), (-w / 2 + 0.9, -d + 0.1, 2.45), (-w / 2 + 0.1, -d + 0.1, 2.45)], [(0, 1, 2, 3)], "nosnow_interior", c2)
     else:
-        g.box((-w / 2, -d, 0.0), (w / 2, -d + 0.1, 0.98), "m_stone_concrete", c, skip=("y1",))
-        for (x0_, x1_) in ((-w / 2, -w / 2 + 0.1), (w / 2 - 0.1, w / 2)):
-            g.box((x0_, -d, 0.0), (x1_, 0.0, 0.98), "m_stone_concrete", c, skip=("y1",))
+        with g.paint("panel_b", base=c, slots=("m_stone_concrete",)):       # the balcony fronts: painted concrete, the facade's second colour
+            g.box((-w / 2, -d, 0.0), (w / 2, -d + 0.1, 0.98), "m_stone_concrete", c, skip=("y1",))
+            for (x0_, x1_) in ((-w / 2, -w / 2 + 0.1), (w / 2 - 0.1, w / 2)):
+                g.box((x0_, -d, 0.0), (x1_, 0.0, 0.98), "m_stone_concrete", c, skip=("y1",))
         rc = vg.tint(rng.choice((mats.srgb("#3E5A4A"), mats.srgb("#2E3A44"), mats.srgb("#6A3A2E"))), rng, 0.08, 0.02)
-        g.box((-w / 2, -d - 0.01, 0.98), (w / 2, -d + 0.07, 1.03), "m_iron", rc)
+        with g.paint("iron", base=rc, slots=("m_iron",)):
+            g.box((-w / 2, -d - 0.01, 0.98), (w / 2, -d + 0.07, 1.03), "m_iron", rc)
         items = rng.sample(["wash", "wash", "chair", "pram", "pots", "bike", "none", "box"], 2)
         for it in items:
             if it == "wash":
@@ -542,6 +568,8 @@ def build_point(seed=1965, clad=False, variant="a"):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1995" if clad else "1965"      # paint schemes per instance (docs/art/town-colour.md): the facade's colours are panel_a/panel_b/accent
+    PA, REF = vg.paint_alpha, (lambda grp: vg.paint_ref(g.era, grp))
     P = []
     x0, x1, y0, y1 = -9.6, 9.6, -9.0, 9.0
     zf, hg, hu, n = 0.2, 3.1, 2.72, 19
@@ -618,8 +646,8 @@ def build_point(seed=1965, clad=False, variant="a"):
             if z < z1:
                 return ("m_alu", DARK)
             fl = int((z - z1) / hu)
-            base = BLUE if fl >= n - 3 else (TERRA if corner(k, s) or fl < 3 else CREAM)
-            return ("m_alu", tint(k, int(s / 1.2), fl, base, 0.035))
+            grp = "accent" if fl >= n - 3 else ("panel_a" if corner(k, s) or fl < 3 else "panel_b")
+            return ("m_alu", tint(k, int(s / 1.2), fl, REF(grp), 0.035), PA(grp))
     else:
         def mat(k, s, z):
             if z < 0.62:
@@ -628,12 +656,14 @@ def build_point(seed=1965, clad=False, variant="a"):
                 return ("m_stone_concrete", tint(k, int(s / 2.4), -1, (0.82, 0.82, 0.8)))
             fl = int((z - z1) / hu)
             rel = z - (z1 + fl * hu)
-            if variant == "b":       # vertical panel stripes: exposed-aggregate panels between smooth ones, 1.2 m apart
+            if variant == "b":       # vertical panel stripes: exposed-aggregate panels between smooth coloured ones, 1.2 m apart
                 col_ = int(s / 2.4)
-                base = (0.8, 0.79, 0.74) if col_ % 2 == 0 else (0.96, 0.95, 0.91)
-                return ("m_stone_concrete", tint(k, col_, fl, base, 0.04))
-            base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)      # the spandrel panels a shade darker: the horizontal bands
-            return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + (rel < 0.85), base, 0.05))
+                if col_ % 2 == 1:
+                    return ("m_stone_concrete", tint(k, col_, fl, REF("panel_a"), 0.04), PA("panel_a"))
+                return ("m_stone_concrete", tint(k, col_, fl, (0.8, 0.79, 0.74), 0.04))
+            if rel < 0.85:           # the spandrel panels: the horizontal bands of colour (painted or enamelled panels)
+                return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + 1, REF("panel_a"), 0.04), PA("panel_a"))
+            return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2, (0.97, 0.96, 0.93), 0.05))
     sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=(3.6 if variant == "a" else 2.4), bevel=False)
     for z in ([z1] + floors[1:] + [zr]) if variant == "a" else ([z1] + floors[1::2] + [zr]):
         if clad:
@@ -714,8 +744,8 @@ def build_point(seed=1965, clad=False, variant="a"):
     for (cx, cy) in ((-5.0, -10.2), (5.0, -10.2)):                                                             # concrete planters at the path
         g.box((cx - 1.0, cy - 0.45, -0.05), (cx + 1.0, cy + 0.45, 0.55), "m_stone_concrete", (0.85, 0.85, 0.83), bevel=True)
         g.quad((cx - 0.92, cy - 0.37, 0.5), (cx + 0.92, cy - 0.37, 0.5), (cx + 0.92, cy + 0.37, 0.5), (cx - 0.92, cy + 0.37, 0.5), "m_matte", T.EARTH)
-        for k in range(3):
-            T.plant(g, P, "grass_tuft_a", (cx - 0.6 + 0.6 * k, cy, 0.5), rng, 0.7)
+        for k in range(3):     # the estate's bedding plants in the concrete planters
+            T.plant(g, P, ("flowers_patch_a", "grass_tuft_a", "flowers_patch_b")[k], (cx - 0.6 + 0.6 * k, cy, 0.5), rng, 0.6 if k != 1 else 0.7)
     rotary_dryer(g, 10.4, -6.0, rng, r=0.95)
     rotary_dryer(g, 10.4, 2.5, rng, r=0.95)
     if clad:
@@ -740,6 +770,8 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1965"      # paint schemes per instance: deck parapets panel_a, back spandrels panel_b, rails iron
+    PA, REF = vg.paint_alpha, (lambda grp: vg.paint_ref(g.era, grp))
     P = []
     x0, x1, y0, y1 = -half, half, -4.3, 6.2
     yd = -5.9                     # the outer edge of the decks
@@ -783,8 +815,9 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
                         W(0, xs_, z + 0.85, 1.6, 1.25)
             W(2, c - 1.2, z + 0.85, 2.6, 1.25)
             W(2, c + 1.5, z + 0.85, 1.4, 1.25)
+    mural = variant == "a"          # the west end carries a 1970s mural (2d's murals), so no windows there
     for z in floors[::2]:
-        for k_ in (1, 3):
+        for k_ in ((1,) if mural else (1, 3)):
             W(k_, LY / 2, z + 1.0, 0.7, 1.1)
 
     def mat(k, s, z):
@@ -798,8 +831,15 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
             base = (0.62, 0.58, 0.52) if rel < 0.85 else (1.0, 0.95, 0.85)
         else:
             base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)
+        if rel < 0.85 and k == 2 and variant != "b":      # the back's spandrel bands: the facade's second colour
+            return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + 1, REF("panel_b"), 0.04), PA("panel_b"))
         return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + (rel < 0.85), base, 0.05))
     sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=3.6, bevel=False)
+    if mural:
+        import town_signs
+        g.push(sh.frame(3, LY / 2, 0.0))
+        town_signs.board(g, "signs_1965", "mural", rng.randrange(1000), 0.0, -0.012, floors[1], min(10.5, zr - floors[1] - 1.0), w=7.0)
+        g.pop()
     for z in floors[1:] + [zr]:
         T.band(g, sh, z - 0.14, h=0.24, proud=0.035, slot="m_stone_concrete", col=(0.93, 0.92, 0.9), walls=(1, 2, 3))
     # ---- the decks: slab, precast parapet panels, a painted rail, and what people leave outside their doors
@@ -818,9 +858,12 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
             npan = max(1, int(round((sb - sa) / 2.6)))
             for k in range(npan):
                 pa, pb = sa + (sb - sa) * k / npan, sa + (sb - sa) * (k + 1) / npan
-                g.box((pa + 0.01, yd, z), (pb - 0.01, yd + 0.12, z + 1.0), "m_stone_concrete", tint(9, k + int(sa), i, (0.95, 0.94, 0.9), 0.05), skip=("y1",))
+                # the deck parapets: the long bands of colour down the street side (painted precast panels)
+                with g.paint("panel_a", base=(0.95, 0.94, 0.9), slots=("m_stone_concrete",)):
+                    g.box((pa + 0.01, yd, z), (pb - 0.01, yd + 0.12, z + 1.0), "m_stone_concrete", tint(9, k + int(sa), i, (0.95, 0.94, 0.9), 0.05), skip=("y1",))
                 g.box((pa + 0.01, yd + 0.04, z + 0.42), (pb - 0.01, yd + 0.045, z + 0.46), "nosnow_interior", (0.2, 0.2, 0.2))   # the groove in the panel
-            g.box((sa, yd - 0.01, z + 1.0), (sb, yd + 0.07, z + 1.05), "m_iron", rc)
+            with g.paint("iron", base=rc, slots=("m_iron",)):
+                g.box((sa, yd - 0.01, z + 1.0), (sb, yd + 0.07, z + 1.05), "m_iron", rc)
         for _ in range(rng.randint(2, 4)):
             x = rng.uniform(x0 + 1.5, x1 - 1.5)
             if in_tower(x, 0.6):
@@ -1082,6 +1125,7 @@ def build_tower_timber(seed=2045):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P = []
     R = 9.6
     zf, hl, hu, n = 0.15, 5.0, 3.1, 27
@@ -1155,6 +1199,7 @@ def build_court(seed=2040):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P = []
     E, I = 22.5, 11.0
     zf, hg, hu = 0.15, 3.8, 3.05
@@ -1396,7 +1441,7 @@ def build_estate_1960(seed=1960):
              plot=(24.0, 16.0), party=False, wall="m_brick_buff", wall_tint=(0.95, 0.92, 0.88), plinth=None, ground=cols, upper_cols=("w",) * 8,
              win=dict(kind="fixed", panes=(2, 1), w=1.75, h=1.25, head=None), win_up=dict(w=1.6, h=1.15), sill_h=0.85, door=dict(col="blue", panels=0, fanlight=0.0, hood="flat"),
              trim=mats.srgb("#D8D6CE"), flowerboxes=0.0, side_windows=1, gable_win=False, back=True, verge="plain", verge_oh=0.25, eave_oh=0.35, sag=0.0,
-             chimneys=(dict(pos=(-5.4, 1.0), pots=1, w=0.5, d=0.5, rise=0.7), dict(pos=(5.4, 1.0), pots=1, w=0.5, d=0.5, rise=0.7)), garden=dict(kind=None))
+             chimneys=(dict(pos=(-5.4, 1.0), pots=1, w=0.5, d=0.5, rise=0.7), dict(pos=(5.4, 1.0), pots=1, w=0.5, d=0.5, rise=0.7)), garden=dict(kind=None), units=4)
     P = []
     xs = house._cols(21.6, 8)
 
@@ -1405,7 +1450,8 @@ def build_estate_1960(seed=1960):
         for i, s in enumerate(xs):
             x = -10.8 + s
             c = vg.tint(rng.choice((mats.srgb("#3E5A7A"), mats.srgb("#A8432E"), mats.srgb("#C99A2E"), mats.srgb("#4E6A4A"), mats.srgb("#D8D0BE"))), rng, 0.05, 0.02)
-            g.box((x - 0.8, y0 - 0.03, z1 + 0.05), (x + 0.8, y0, z1 + 0.82), "m_paint", c, skip=("y1",))     # the coloured panel under the upper window
+            with g.paint("panel_a", unit=1 + i // 2, base=c):     # the coloured panel under the upper window: each house its own, per instance
+                g.box((x - 0.8, y0 - 0.03, z1 + 0.05), (x + 0.8, y0, z1 + 0.82), "m_paint", c, skip=("y1",))
             if cols[i] == "d":
                 g.box((x - 0.45, -7.45, -0.05), (x + 0.45, y0, 0.03), "m_paving", (0.82, 0.82, 0.8), skip=("z0",))
         for k in range(4):
@@ -1420,7 +1466,7 @@ def build_estate_1960(seed=1960):
         g.box((-11.4, 7.35, 0.0), (11.4, 7.42, 1.5), "m_timber_bare", (0.7, 0.66, 0.6))
 
     p["extra"] = extra
-    g, info = house.build_house(seed, **p)
+    g, info = house.build_house(seed, era="1965", **p)
     return {"main": g, "plants": P, "age": p["age"]}
 
 
@@ -1467,7 +1513,7 @@ def build_house_1995(seed=1995):
             T.plant(g, P, "grass_tuft_a", (-6.8 + k * 0.6, -3.4, 0.0), rng, 0.7)
 
     p["extra"] = extra
-    g, info = house.build_house(seed, **p)
+    g, info = house.build_house(seed, era="1995", **p)
     return {"main": g, "plants": P, "age": p["age"]}
 
 
@@ -1578,6 +1624,7 @@ def build_row_2040(seed=2041):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P = []
     y0, y1 = -4.4, 5.6
     zf, hg, hu = 0.25, 3.2, 3.0
@@ -1628,6 +1675,7 @@ def build_tower_white(seed=2046):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P = []
     R = 13.2
     zf, hl, hu, n = 0.15, 6.0, 3.35, 41
@@ -2023,9 +2071,10 @@ def sleek_face(g, P, A, rng, a, b, levels, st, start=("pier", 0.0), end=("pier",
                 g.pop()
             if lk == "lobby":
                 continue
-            if kind == "panel":                     # a tall larch panel over the glass, storey after storey
+            if kind == "panel":                     # a tall larch panel over the glass, storey after storey; stained or ceramic in colour per instance
                 tm = st["timber"](li, rng)
-                _q(g, (xa, GLASS_R - 0.06, z), (xb, GLASS_R - 0.06, z), (xb, GLASS_R - 0.06, zc), (xa, GLASS_R - 0.06, zc), tm[0], tm[1])
+                with g.paint("panel_a", base=st.get("panel_ref", tm[1])):
+                    _q(g, (xa, GLASS_R - 0.06, z), (xb, GLASS_R - 0.06, z), (xb, GLASS_R - 0.06, zc), (xa, GLASS_R - 0.06, zc), tm[0], tm[1])
             if r > 1.0:                             # a loggia: planter edge with dense planting, glass balustrade, life
                 pz = z
                 pc = vg.tint(W, rng, 0.02, 0.0)
@@ -2145,6 +2194,11 @@ def _street_floor(g, P, rng, x0, y0, x1, y1, z_canopy, W=(0.95, 0.95, 0.93), sid
         if sd == "s":
             g.box((x0 - 0.3, y0 - dp, z_canopy), (x1 + 0.3, y0, z_canopy + 0.35), "m_stone_concrete_white", W, skip=("z0",))
             _q(g, (x0 - 0.3, y0, z_canopy), (x1 + 0.3, y0, z_canopy), (x1 + 0.3, y0 - dp, z_canopy), (x0 - 0.3, y0 - dp, z_canopy), "m_timber_new", (0.98, 0.9, 0.8))
+            # the canopy's edge in the building's accent colour (per instance)
+            ac = vg.paint_ref(g.era, "accent") if g.era else (0.6, 0.5, 0.3)
+            with g.paint("accent"):
+                g.box((x0 - 0.32, y0 - dp - 0.02, z_canopy + 0.04), (x1 + 0.32, y0 - dp, z_canopy + 0.3), "m_alu", ac, skip=("y1", "z0"))
+
         else:
             g.box((x0 - dp, y0 - 0.3, z_canopy), (x0, y1 + 0.3, z_canopy + 0.35), "m_stone_concrete_white", W, skip=("z0",))
             _q(g, (x0, y0 - 0.3, z_canopy), (x0, y1 + 0.3, z_canopy), (x0 - dp, y1 + 0.3, z_canopy), (x0 - dp, y0 - 0.3, z_canopy), "m_timber_new", (0.98, 0.9, 0.8))
@@ -2187,6 +2241,7 @@ def build_tower_timber2(seed=2045):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P, A = [], []
     R = 10.6
     zf, hl, hu = 0.15, 5.2, 3.15
@@ -2224,6 +2279,7 @@ def build_tower_white2(seed=2046):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P, A = [], []
     R = 14.4
     zf, hl, hu = 0.15, 6.0, 3.35
@@ -2264,6 +2320,7 @@ def build_court2(seed=2040):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P = []
     E, I = 22.5, 11.0
     zf, hg, hu = 0.15, 3.8, 3.05
@@ -2430,8 +2487,22 @@ def _front_garden(g, P, rng, segs, ys, path_xs, hedge=True, wall=True, lawn=None
             g.box((x0 - 0.02, -7.44, 0.45), (x1 + 0.02, -7.2, 0.52), "m_brick_red", (0.8, 0.72, 0.7), bevel=True)
         if hedge:
             privet(g, rng, x0 + 0.05, -7.2 if wall else -7.4, x1 - 0.05, -6.6 if wall else -6.8, 1.2)
-    for xd in path_xs:
+    for ui, xd in enumerate(path_xs):
         g.box((xd - 0.55, -7.4, -0.05), (xd + 0.55, yf, 0.03), "m_paving", (0.8, 0.78, 0.75), skip=("z0",), uvoff=(rng.uniform(0, 2), 0))
+        # a painted timber gate with a sunray top (the 1930s suburban gate), each house's its own colour, and a bed of flowers by the path
+        gc = vg.tint(mats.srgb("#3E6A48"), rng, 0.05, 0.01)
+        with g.paint("garage", unit=1 + ui % 7, base=gc, slots=("m_paint",)):
+            g.push(vg.translate(xd, -7.3, 0.0) @ vg.rot_z(rng.uniform(-14, 8)))
+            for sx in (-0.48, 0.42):
+                g.box((sx, -0.025, 0.0), (sx + 0.06, 0.025, 0.95), "m_paint", gc)
+            g.box((-0.48, -0.025, 0.12), (0.48, 0.025, 0.2), "m_paint", gc)
+            g.box((-0.48, -0.025, 0.55), (0.48, 0.025, 0.62), "m_paint", gc)
+            for k in range(7):
+                a_ = math.radians(15 + 150 * k / 6)
+                g.beam((0.0, 0.0, 0.2), (0.44 * math.cos(a_), 0.0, 0.2 + 0.72 * math.sin(a_)), 0.035, 0.02, "m_paint", gc, up=(0, 1, 0))
+            g.pop()
+        if rng.random() < 0.8:
+            T.plant(g, P, rng.choice(("flowers_patch_a", "flowers_patch_b")), (xd + rng.choice((-1.0, 1.0)), -6.3, 0.0), rng, 0.6)
     for (x0, x1, y0, y1) in (lawn or ()):
         T.grid(g, x0, y0, x1, y1, 0.03, "m_lawn", rng, cell=1.0, var=0.08, base=(0.95, 0.97, 0.9))
     for k in range(roses):
@@ -2475,7 +2546,7 @@ def build_council_1925(seed=1925):
         g.box((-7.4, 7.35, 0.0), (7.4, 7.42, 1.4), "m_timber_bare", (0.7, 0.66, 0.6))
 
     p["extra"] = extra
-    g, info = house.build_house(seed, **p)
+    g, info = house.build_house(seed, era="1930", **p)
     return {"main": g, "plants": P, "age": p["age"]}
 
 
@@ -2523,7 +2594,7 @@ def build_semi_1975(seed=1975):
             rotary_dryer(g, sgn * 3.5, 5.2, rng, r=0.8)
 
     p["extra"] = extra
-    g, info = house.build_house(seed, **p)
+    g, info = house.build_house(seed, era="1965", **p)
     return {"main": g, "plants": P, "age": p["age"]}
 
 
@@ -2645,6 +2716,7 @@ def build_tower_2035_mid(seed=2035):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P, A = [], []
     R = 10.8
     zf, hl, hu = 0.15, 4.6, 3.35
@@ -2841,6 +2913,7 @@ def build_office_2040(seed=2040):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P, A = [], []
     X, Y = 15.2, 9.6
     zf, hl, hu = 0.15, 6.2, 3.6
@@ -2889,6 +2962,7 @@ def build_tower_terrace_2040(seed=2041):
     _plants_on()
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "2045"      # paint schemes per instance (docs/art/town-colour.md)
     P, A = [], []
     R = 10.8
     zf, hl, hu = 0.15, 5.0, 3.15

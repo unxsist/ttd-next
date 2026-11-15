@@ -113,6 +113,22 @@ def tint_paint():
         for ln in list(s.links):
             nt.links.remove(ln)
         nt.links.new(out, s)
+    for slot in ("m_car_paint2", "m_bus_paint2", "m_lorry_paint2"):      # the second tone: the object's "tint2"
+        m = bpy.data.materials.get(slot)
+        if m is None:
+            continue
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        s = bsdf.inputs["Base Color"]
+        src = s.links[0].from_socket if s.is_linked else None
+        b = B(nt)
+        at = nt.nodes.new("ShaderNodeAttribute")
+        at.attribute_type = "OBJECT"
+        at.attribute_name = "tint2"
+        out = b.mixc(src if src is not None else tuple(s.default_value), at.outputs["Color"], 1.0, "MULTIPLY")
+        for ln in list(s.links):
+            nt.links.remove(ln)
+        nt.links.new(out, s)
 
 
 def lamps_off():
@@ -142,9 +158,24 @@ def place(vid, x, y, yaw=0.0, tint="#888888", seed=1, age=None, roll=0.0):
     bpy.context.scene.collection.objects.link(body)
     body.hide_render = False
     body.matrix_world = M
-    body.color = (*_lin(tint), 1.0)
-    meshes = {e["mesh"]: load(e["mesh"])[0] for e in side["parts"]}
-    wheels = R.pose_wheels(meshes, side["parts"], origin=(x, y, GZ), yaw=yaw, angle=roll)
+    t1, _, t2 = tint.partition("/")
+    body.color = (*_lin(t1), 1.0)
+    body["tint2"] = (*_lin(t2 or ("#262626" if vid.startswith(("lorry_", "van_")) else "#e2d6b4")), 1.0)
+    # the wheels, one load (the first cargo part, by the seed) and one sign of each livery group, as the engine shows them
+    parts, groups = [], set()
+    cargos = [e for e in side["parts"] if e.get("kind") == "cargo"]
+    for e in side["parts"]:
+        if e.get("kind") == "wheel":
+            parts.append(e)
+        elif e.get("kind") == "livery":
+            liv = [q for q in side["parts"] if q.get("kind") == "livery" and q.get("group") == e.get("group")]
+            if e.get("group") not in groups:
+                groups.add(e.get("group"))
+                parts.append(liv[seed % len(liv)])
+    if cargos:
+        parts.append(cargos[seed % len(cargos)])
+    meshes = {e["mesh"]: load(e["mesh"])[0] for e in parts}
+    wheels = R.pose_wheels(meshes, [dict(e, radius=e.get("radius", 1e9)) for e in parts], origin=(x, y, GZ), yaw=yaw, angle=roll)
     a = age if age is not None else side.get("age", 0.55)
     for k, o in enumerate([body] + wheels):
         for sl in o.material_slots:      # weather per object: a mesh-linked slot would hand the weathered copy to every
@@ -165,17 +196,17 @@ def place(vid, x, y, yaw=0.0, tint="#888888", seed=1, age=None, roll=0.0):
     return [body] + wheels, side
 
 
-def couple(tractor, x, y, yaw, tint, seed):
-    """A tractor and its trailer, the trailer's kingpin on the tractor's fifth wheel."""
+def couple(tractor, x, y, yaw, tint, seed, trailer=None):
+    """A tractor and its trailer (its own, or `trailer`), the trailer's kingpin on the tractor's fifth wheel."""
     out, side = place(tractor, x, y, yaw, tint, seed)
-    tid = side.get("trailer")
+    tid = trailer or side.get("trailer")
     if tid:
         th = side["hitch"]
         ts = sidecar(tid)
         k = ts["hitch"]
         d = Vector((0, th[1] - k[1], 0))
         d.rotate(Matrix.Rotation(math.radians(yaw), 3, "Z"))
-        o2, _ = place(tid, x + d.x, y + d.y, yaw, tint if tractor.startswith("tram_") else "#9a9a92", seed + 1)
+        o2, _ = place(tid, x + d.x, y + d.y, yaw, tint, seed + 1)          # the company colour on the trailer too
         out += o2
     return out
 
@@ -389,6 +420,58 @@ def cast_1905():
             ("car_1908_a", -1.75, -22.0, 180.0, P[1])]
 
 
+def cast_lorries_1935():
+    """The 1932 lorry with its cargo bodies, parked down both kerbs and one coming along the street."""
+    T = ["#2a4f36", "#7a1f1f", "#24345a", "#c8a24a", "#6b5a44", "#2f6b3a"]
+    ids = ["lorry_1932_a", "lorry_1932_tipper_a", "lorry_1932_bulk_a", "lorry_1932_tanker_a", "lorry_1932_timber_a", "lorry_1932_box_a"]
+    out = []
+    for k, vid in enumerate(ids):
+        side = 1 if k % 2 == 0 else -1
+        out.append((vid, side * 2.95, -30.0 + 11.0 * k, 0.0 if side > 0 else 180.0, T[k]))
+    return out
+
+
+def cast_trailers_1995():
+    """The 2000 tractor with each cargo trailer, down both kerbs."""
+    T = ["#eceae6", "#a8262a", "#1f3f7a", "#2f6b3f", "#e07a1f", "#eceae6"]
+    tr = ["lorry_2000_artic_a_trailer", "lorry_2000_artic_tipper_trailer", "lorry_2000_artic_bulk_trailer", "lorry_2000_artic_tanker_trailer",
+          "lorry_2000_artic_timber_trailer", "lorry_2000_artic_flat_trailer"]
+    out = []
+    for k, t in enumerate(tr):
+        side = 1 if k % 2 == 0 else -1
+        out.append(("lorry_2000_artic_a", side * 2.95, -36.0 + 13.0 * k, 0.0 if side > 0 else 180.0, T[k], t))
+    return out
+
+
+CARPARK = {"1935": (1936, ["car_1932_a", "car_1936_a"]), "1965": (1968, ["car_1965_a", "car_1972_a", "car_1972_b"]),
+           "1975": (1976, ["car_1965_a", "car_1972_a", "car_1972_b"]), "1995": (1997, ["car_1995_a", "car_1972_a"]),
+           "2015": (2016, ["car_1995_a", "car_2012_a"]), "2045": (2046, ["pod_2045_a", "car_2012_a", "pod_2045_a"])}
+
+
+def palette_tint(vid, year, rr):
+    """A colour from the vehicle's own sidecar palette for the year (weighted), as the engine picks it: '#rrggbb'."""
+    pal = [e for e in sidecar(vid).get("palette", []) if e["from"] <= year <= e["to"]]
+    if not pal:
+        return "#888888"
+    w = np.array([e["weight"] for e in pal], np.float64)
+    e = pal[int(rr.choice(len(pal), p=w / w.sum()))]
+    return "/".join("#%02x%02x%02x" % tuple(c) for c in e["pair"])
+
+
+def cast_carpark(key):
+    """Cars of a year parked nose to tail down both kerbs and queued in both lanes, each in a colour from its palette."""
+    year, ids = CARPARK[key]
+    rr = np.random.RandomState(year)
+    out = []
+    for lane, x, yaw in ((0, 2.95, 0.0), (1, -2.95, 180.0), (2, 1.80, 0.0), (3, -1.75, 180.0)):
+        y = -44.0 + rr.uniform(0, 3)
+        while y < 44.0:
+            vid = ids[rr.randint(len(ids))]
+            out.append((vid, x, y, yaw, palette_tint(vid, year, rr)))
+            y += float(sidecar(vid)["length"]) + (rr.uniform(0.6, 1.4) if lane < 2 else rr.uniform(4.0, 9.0))
+    return out
+
+
 def main():
     args = kit.args()
     era = args.get("era", "1965")
@@ -398,18 +481,24 @@ def main():
     tint_paint()
     glass_dark()
     lamps_off()
-    cast = {"1965": cast_1965, "1995": cast_1995, "1935": cast_1935, "1905": cast_1905}[era]()
+    if era.startswith("carpark_"):
+        cast = cast_carpark(era.split("_")[1])
+        era_street = {"1935": "1935", "1965": "1965", "1975": "1965", "1995": "1995", "2015": "1995", "2045": "1995"}[era.split("_")[1]]
+    else:
+        cast = {"1965": cast_1965, "1995": cast_1995, "1935": cast_1935, "1905": cast_1905, "lorries_1935": cast_lorries_1935, "trailers_1995": cast_trailers_1995}[era]()
+        era_street = {"lorries_1935": "1935", "trailers_1995": "1995"}.get(era, era)
     present = {c[0] for c in cast if os.path.exists(os.path.join(wb.export_dir(), CAT, c[0] + ".glb"))}
     focus = []
-    for k, (vid, x, y, yaw, tint) in enumerate(cast):
+    for k, c in enumerate(cast):
+        vid, x, y, yaw, tint = c[:5]
         if vid not in present:
             print("roadveh_stage: missing", vid)
             continue
         if abs(x) > 2.5:            # parked at the kerb (3.65 m out): 15 cm off it, by the vehicle's own width
             x = math.copysign(3.65 - 0.15 - 0.5 * float(sidecar(vid).get("width") or 1.8), x)
-        objs = couple(vid, x, y, yaw, tint, 11 + k) if vid.startswith(("lorry_", "tram_")) else place(vid, x, y, yaw, tint, 11 + k)[0]
+        objs = couple(vid, x, y, yaw, tint, 11 + k, c[5] if len(c) > 5 else None) if vid.startswith(("lorry_", "tram_")) else place(vid, x, y, yaw, tint, 11 + k)[0]
         focus.append((vid, objs, x, y))
-    street(-48.0, 48.0, era)
+    street(-48.0, 48.0, era_street)
     samples = int(args.get("samples", 48))
     res = tuple(int(v) for v in args.get("res", "1920x1080").split("x"))
     sun = dict(sun_az=292.0, sun_el=33.0)
@@ -452,15 +541,17 @@ def main():
                 o.hide_render = True
         seen = []
         only = [v for v in args.get("only", "").split(",") if v]
-        for k, (vid, x, y, yaw, tint) in enumerate(cast):
-            if vid in seen or vid not in present or (only and vid not in only):
+        for k, c in enumerate(cast):
+            vid, x, y, yaw, tint = c[:5]
+            key = c[5] if len(c) > 5 else vid
+            if key in seen or vid not in present or (only and key not in only and vid not in only):
                 continue
-            seen.append(vid)
+            seen.append(key)
             yy = -38.0
-            objs = couple(vid, 1.8, yy, 0.0, tint, 51 + k) if vid.startswith(("lorry_", "tram_")) else place(vid, 1.8, yy, 0.0, tint, 51 + k)[0]
-            L = sidecar(vid)["length"]
+            objs = couple(vid, 1.8, yy, 0.0, tint, 51 + k, c[5] if len(c) > 5 else None) if vid.startswith(("lorry_", "tram_")) else place(vid, 1.8, yy, 0.0, tint, 51 + k)[0]
+            L = sidecar(vid)["length"] + (sidecar(c[5])["length"] - 2.0 if len(c) > 5 else 0.0)
             for nm, az, dist, el in (("close", 214.0, 6.5 + 1.0 * L, 16.0), ("side", 262.0, 5.5 + 0.9 * L, 9.0)):
-                wb.gamecam(objs, wb.out("roadveh", f"{vid}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
+                wb.gamecam(objs, wb.out("roadveh", f"{key}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
                            ground=False, figure=False, samples=samples, res=res, look=stage.LOOK, ground_z=0.0, **sun)
             drop(objs)
     print("ROADVEH_STAGE done")

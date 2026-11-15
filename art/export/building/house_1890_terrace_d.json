@@ -1,0 +1,120 @@
+{
+ "id": "house_1890_terrace_d",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0944,
+   -7.3698,
+   -0.25
+  ],
+  "max": [
+   4.1045,
+   7.075,
+   8.9709
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -2.85,
+   -7.3,
+   0.2
+  ],
+  "door_b": [
+   2.85,
+   -7.3,
+   0.2
+  ],
+  "chimney_a": [
+   -3.8544,
+   -3.8668,
+   8.8941
+  ],
+  "chimney_b": [
+   -0.3821,
+   -3.841,
+   8.8539
+  ],
+  "chimney_c": [
+   3.3045,
+   -3.8616,
+   8.9709
+  ]
+ },
+ "tris": 31354,
+ "materials": [
+  "m_brick_red_deep",
+  "m_ashlar_trim",
+  "m_brick_red",
+  "m_paint",
+  "glass_window",
+  "nosnow_interior",
+  "m_timber_bare",
+  "m_brass",
+  "emit_room",
+  "m_iron",
+  "m_roof_clay_c",
+  "m_roof_clay_plain",
+  "m_matte",
+  "m_roof_clay_pantile",
+  "m_plaster",
+  "m_roof_slate",
+  "m_paving",
+  "m_zinc",
+  "m_timber",
+  "m_roof_clay_b"
+ ],
+ "vertex_color": true,
+ "textures": 34,
+ "bytes": 62171380,
+ "problems": [
+  "footprint: 8.20 x 14.44 m does not fit 1 x 2 tiles with 0.5 m margin (7.0 x 15.0 m)"
+ ],
+ "notes": "People living here: 10. Brick and Steam: house_1890_terrace_b in deep red pressed brick under old red-brown tile. Party walls at x = +/-4 (strict=False). Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
+ "wmask": {
+  "file": "house_1890_terrace_d_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 20.5,
+  "coverage": 0.546,
+  "area_m2": 1363.69,
+  "borrowed_faces": 6532,
+  "seconds": 6.9,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.41,
+   0.019,
+   0.171,
+   0.307
+  ]
+ },
+ "footprint_m": [
+  8.0,
+  14.0
+ ],
+ "made_by": "art/blender/village",
+ "suggested_age": 0.74,
+ "paint": {
+  "era": 0
+ },
+ "height_m": 8.97,
+ "era": 1890,
+ "population": 10,
+ "floors": 2
+}

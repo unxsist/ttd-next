@@ -48,6 +48,27 @@ class Vehicle:
         self.notes = ""
         self.age = 0.55
         self.trailer = None
+        self.loads = {}          # {key: [objects]}: one cargo part each (rv_lorry.LOADS gives the cargo ids)
+        self.liveries = []       # [{name, png, places, size, group}]: signwriting parts (livery.py)
+
+
+def _cargo_body(kind, hw, y0, y1, zf, gen, seed=1, **kw):
+    """One of rv_lorry's cargo bodies on a bed from y0 to y1 (floor top zf)."""
+    import rv_lorry as RL
+    return RL.BUILD[kind](hw, y0, y1, zf, gen, seed=seed, **kw)
+
+
+def _apply_body(v, cb):
+    """A cargo body's loads (one part per cargo key), its bed and height onto the vehicle."""
+    if cb is None:
+        return
+    v.loads = dict(cb.loads)
+    v.bed = cb.bed
+    if getattr(cb, "sign", None):
+        v.sign = cb.sign
+    v.info["height"] = round(max(v.info.get("height") or 0.0, cb.top), 3)
+    for q in cb.objs:
+        q["part"] = q.get("part") or "body"
 
 
 def both(objs):
@@ -736,7 +757,7 @@ def box_trailer(vid, era, L=13.6, kp=None, curtain=True, axles=(3.95, 5.25, 6.55
     story.mark(body, dirt, (0.66, 0.64, 0.60))
     mark_dirt([q for q in o if q.get("part") in ("chassis", "wings", "guards", "legs")], [(lambda P, N: 0.3 + 0.5 * (1 - story.ss(0.3, 1.2, P[:, 2])), (0.58, 0.52, 0.45))])
     v.objs = o
-    wr = wheel("wheel_heavy_2000_a", r, tw, "truck", 0.33)
+    wr = wheel("wheel_trailer_2000_a", r, tw, "truck", 0.33)          # its own id: the tractor's wheel_heavy_2000_a is larger
     v.wheels = {wr.name: wr}
     v.entries = R.wheel_entries(wr.name, [(a, False) for a in axles], 2.04, r)
     v.anchors = {"light_tail_l": (-1.05, L / 2 + 0.1, 0.75), "light_tail_r": (1.05, L / 2 + 0.1, 0.75), "light_brake_l": (-1.05, L / 2 + 0.1, 0.70), "light_brake_r": (1.05, L / 2 + 0.1, 0.70),
@@ -1024,7 +1045,7 @@ def set_1995():
 C35 = dict(style="1930", wheel_style="disc", tw=0.13, rust=0.3, dirt=1.0, age=0.6, flank_strip=False, roof_ex=2.6, crease=40.0)
 
 
-def lorry_1932(vid="lorry_1932_a", era=1930):
+def lorry_1932(vid="lorry_1932_a", era=1930, body="flat"):
     """A bonneted flatbed lorry of the 1930s: a long bonnet with a tall radiator between separate wings, a square cab, a
     timber flatbed with drop sides and a sheeted load, single rear wheels."""
     v = Vehicle(vid, era, "lorry")
@@ -1034,41 +1055,41 @@ def lorry_1932(vid="lorry_1932_a", era=1930):
     track = 1.70
     y0 = -L / 2
     o = []
-    # bonnet and cab: a car() body cut short: the cab ends 1.9 m from the nose
-    cab = car(vid + "_cab", era, dict(C35, L=2.55, W=1.95, H=2.55, fo=0.80, r=r, tw=tw, zb=0.70, zb_f=0.80, zb_r=0.70, hood0=1.55, hood1=1.62, belt0=1.62, belt1=1.62,
-                                       sc0=1.30, sc1=1.42, rf1=2.50, rw1=2.55, tail=2.30, roof_w=0.88, rail=2.30, crown=0.06, kind="estate", doors=[(1.42, 2.30)], windows=[(1.48, 2.30)],
-                                       wheel_id="wheel_lorry_1930_a", plan_r=0.10, roof_ex=3.0, lamp_z=1.45, spare=False, wb=4.0))
-    shift = y0 + 2.55 / 2
-    for q in cab.objs:
-        rs.move(q, 0, shift, 0)
-    o += cab.objs
-    rw, rz0, rz1 = 0.30, 0.82, 1.62
-    o.append(rs.plate([(-rw, rz0, 0.03), (rw, rz0, 0.03), (rw, rz1, 0.06), (-rw, rz1, 0.06)], 0.08, CH, "-Y", y0 - 0.03, name="radiator_shell", part="grille", chamfer=0.01, grid=0.0))
-    o += R.grille(-rw + 0.04, rw - 0.04, rz0 + 0.04, rz1 - 0.04, y0 - 0.032, -1, 9, CH, NB, "radiator_core", vertical=True)
-    for sx in (-1, 1):
-        o += R.lamp_round(sx * 0.55, y0 + 0.10, 1.45, 0.11, -1, "emit_head", CH, "head_lamp", depth=0.16)
-    o.append(rs.tube([(-0.65, y0 + 0.18, 1.30), (0.65, y0 + 0.18, 1.30)], 0.02, CH, 8, name="lamp_bar", part="lamps"))
-    o.append(rs.box(-1.0, 1.0, y0 - 0.16, y0 - 0.08, 0.62, 0.74, NB, 0.01, "bumper", "bumpers"))
+    # radiator, bonnet, cab, mudguards and lamps: built as a coachbuilder built them (rv_cab.py)
+    import rv_cab
+    front, fa, ycab1 = rv_cab.bonneted(dict(y0=y0 + 0.17, bon_len=1.15, bon_w0=0.33, bon_w1=0.37, bon_z0=0.92, bon_z1=1.58, rad_w=0.30, rad_z0=0.80, rad_z1=1.62,
+                                            cab_len=0.90, cab_hw=0.98, cab_z0=0.95, waist=1.62, roof=2.42, rake=6.0, ya=yfa, r=r, track=track, wing_w=0.32,
+                                            board_y1=y0 + 2.50, board_z=0.86, chassis_z0=0.62, chassis_z1=0.84, style=1932))
+    o += front
     # the chassis and the flatbed with drop sides, a sheeted load
     for sx in (-1, 1):
         o.append(rs.box(sx * 0.42 - 0.04, sx * 0.42 + 0.04, y0 + 0.4, L / 2 - 0.1, 0.62, 0.84, NB, 0.006, "chassis_rail", "chassis"))
-        o.append(wing(yfa, r, sx * track / 2, tw + 0.18, y0 + 0.30, yfa + r + 0.35, 0.95, 0.80, "m_lorry_paint", "front_wing"))
         o.append(rs.box(sx * (track / 2 - 0.16) if sx > 0 else -(track / 2 + 0.16), sx * (track / 2 + 0.16) if sx > 0 else -(track / 2 - 0.16), yra - r - 0.1, yra + r + 0.1, 1.00, 1.03, NB, 0.006,
                         "rear_wing", "wings"))
     yb0 = y0 + 2.62
-    o.append(rs.box(-1.05, 1.05, yb0, L / 2, 1.04, 1.14, "m_wood", 0.01, "bed", "bed"))
-    for sx in (-1, 1):
-        o.append(rs.box(sx * 1.05 - 0.03, sx * 1.05 + 0.03, yb0, L / 2, 1.14, 1.50, "m_lorry_paint", 0.008, "drop_side", "bed"))
-    o.append(rs.box(-1.05, 1.05, L / 2 - 0.06, L / 2, 1.14, 1.50, "m_lorry_paint", 0.008, "tailboard", "bed"))
-    o.append(rs.box(-1.02, 1.02, yb0 - 0.03, yb0 + 0.03, 1.14, 2.10, "m_lorry_paint", 0.008, "headboard", "bed"))
-    load = rs.plate([(-0.98, 1.14, 0.0), (0.98, 1.14, 0.0), (0.92, 1.90, 0.25), (-0.92, 1.90, 0.25)], L / 2 - yb0 - 0.25, "m_canvas", "-Y", yb0 + 0.10, name="sheeted_load", part="load",
-                    chamfer=0.04, cuts=list(np.arange(0.2, 3.5, 0.2)), grid=0.25)
-    vt = shapes.verts_of(load).astype(np.float64)
-    vt[:, 2] += 0.04 * fit.field(vt, 13, (0.3, 1.0)) * (vt[:, 2] > 1.3)
-    shapes.set_verts(load, vt.astype(np.float32))
-    o.append(load)
-    for yy in np.linspace(yb0 + 0.4, L / 2 - 0.4, 4):
-        o.append(rs.tube([(-1.08, yy, 1.30), (-0.93, yy, 1.92), (0.93, yy, 1.92), (1.08, yy, 1.30)], 0.008, "m_canvas", 5, name="rope", part="load"))
+    cb = None
+    if body == "flat":
+        o.append(rs.box(-1.05, 1.05, yb0, L / 2, 1.04, 1.14, "m_wood", 0.01, "bed", "bed"))
+        for sx in (-1, 1):
+            o.append(rs.box(sx * 1.05 - 0.03, sx * 1.05 + 0.03, yb0, L / 2, 1.14, 1.50, "m_lorry_paint", 0.008, "drop_side", "bed"))
+        o.append(rs.box(-1.05, 1.05, L / 2 - 0.06, L / 2, 1.14, 1.50, "m_lorry_paint", 0.008, "tailboard", "bed"))
+        o.append(rs.box(-1.02, 1.02, yb0 - 0.03, yb0 + 0.03, 1.14, 2.10, "m_lorry_paint", 0.008, "headboard", "bed"))
+        load = rs.plate([(-0.98, 1.14, 0.0), (0.98, 1.14, 0.0), (0.92, 1.90, 0.25), (-0.92, 1.90, 0.25)], L / 2 - yb0 - 0.25, "m_canvas", "-Y", yb0 + 0.10, name="sheeted_load", part="load",
+                        chamfer=0.04, cuts=list(np.arange(0.2, 3.5, 0.2)), grid=0.25)
+        vt = shapes.verts_of(load).astype(np.float64)
+        vt[:, 2] += 0.04 * fit.field(vt, 13, (0.3, 1.0)) * (vt[:, 2] > 1.3)
+        shapes.set_verts(load, vt.astype(np.float32))
+        o.append(load)
+        for yy in np.linspace(yb0 + 0.4, L / 2 - 0.4, 4):
+            o.append(rs.tube([(-1.08, yy, 1.30), (-0.93, yy, 1.92), (0.93, yy, 1.92), (1.08, yy, 1.30)], 0.008, "m_canvas", 5, name="rope", part="load"))
+    else:
+        zf = {"tipper": 1.05, "bulk": 1.05, "tanker": 0.84, "timber": 0.86, "box": 1.0}[body]
+        kw = {"ram": (0.0, yb0 + 0.35)} if body in ("tipper", "bulk") else {}
+        cb = _cargo_body(body, 1.05, yb0, L / 2 - 0.04, zf, 1932, seed=7, **kw)
+        o += cb.objs
+        if body in ("box", "timber"):           # bearers between the chassis and the floor
+            for yy in np.arange(yb0 + 0.2, L / 2 - 0.1, 0.6):
+                o.append(rs.box(-0.55, 0.55, yy - 0.04, yy + 0.04, 0.84, zf - 0.07 if body == "box" else zf - 0.02, NB, 0.004, "bearer", "chassis"))
     for sx in (-1, 1):
         o += R.lamp_round(sx * 0.98, L / 2 + 0.02, 1.0, 0.04, 1, "emit_tail", CH, "tail_lamp")
     mark_dirt([q for q in o if q.get("part") in ("chassis", "wings", "bed")], [(lambda P, N: 0.3 + 0.5 * (1 - story.ss(0.5, 1.5, P[:, 2])), (0.58, 0.52, 0.45))])
@@ -1076,11 +1097,13 @@ def lorry_1932(vid="lorry_1932_a", era=1930):
     wid = "wheel_lorry_1930_a"
     v.wheels = {wid: wheel(wid, r, tw, "truck", 0.26)}
     v.entries = R.wheel_entries(wid, [(yfa, True), (yra, False)], track, r)
-    v.anchors = {"light_head_l": (-0.42, y0 + 0.08, 1.45), "light_head_r": (0.42, y0 + 0.08, 1.45), "light_tail_l": (-0.98, L / 2 + 0.05, 1.0), "light_tail_r": (0.98, L / 2 + 0.05, 1.0),
-                 "exhaust": (0.6, L / 2 - 1.5, 0.55), "door_l_1": (-0.98, y0 + 2.0, 0.8), "door_r_1": (0.98, y0 + 2.0, 0.8), "driver": (-0.45, y0 + 2.0, 2.05)}
+    v.anchors = dict(fa)
+    v.anchors.update({"light_tail_l": (-0.98, L / 2 + 0.05, 1.0), "light_tail_r": (0.98, L / 2 + 0.05, 1.0), "light_brake_l": (-0.98, L / 2 + 0.05, 0.94),
+                      "light_brake_r": (0.98, L / 2 + 0.05, 0.94), "indicator_rl": (-0.98, L / 2 + 0.05, 1.08), "indicator_rr": (0.98, L / 2 + 0.05, 1.08), "exhaust": (0.6, L / 2 - 1.5, 0.55)})
     v.info = {"length": L, "width": None, "height": 2.55, "wheelbase": yra - yfa, "front_axle_y": yfa, "track": track, "era": era, "max_speed_kmh": 50}
     v.age = 0.65
     v.bed = (-1.02, 1.02, yb0 + 0.03, L / 2 - 0.06, 1.14)       # inside the drop sides: the floor the load stands on
+    _apply_body(v, cb)
     return v
 
 
@@ -1190,7 +1213,7 @@ def car_1908(vid="car_1908_a", era=1906):
     return v
 
 
-def steam_waggon(vid="lorry_1905_steam_a", era=1905):
+def steam_waggon(vid="lorry_1905_steam_a", era=1905, body="flat"):
     """An undertype steam waggon: a vertical boiler in the cab with its chimney through the roof, the engine under the
     floor driving the rear axle by chain, a timber dropside body with sacks. Smoke anchor `smoke`."""
     v = Vehicle(vid, era, "lorry")
@@ -1220,19 +1243,25 @@ def steam_waggon(vid="lorry_1905_steam_a", era=1905):
     o.append(rs.revolve([(0.08, 3.25), (0.13, 3.25), (0.14, 3.30), (0.08, 3.32)], "Z", (0.20, yb, 0), 14, "m_brass", "chimney_top", "boiler"))
     o.append(rs.box(-0.85, -0.25, yc0 + 0.95, yc1 - 0.05, 0.92, 1.40, "m_lorry_paint", 0.01, "bunker", "cab"))
     o.append(fit.spill(-0.80, -0.30, yc0 + 1.0, yc1 - 0.1, 1.42, 30, seed=5, size=(0.02, 0.06), name="bunker_coal"))
-    # the body: timber dropsides, sacks
+    # the body: timber dropsides and sacks, or one of the cargo bodies (rv_lorry.py)
     yb0 = yc1 + 0.05
-    o.append(rs.box(-hw, hw, yb0, L / 2, 0.86, 0.96, "m_wood", 0.01, "bed", "bed"))
-    for sx in (-1, 1):
-        o.append(rs.box(sx * hw - 0.03, sx * hw + 0.03, yb0, L / 2, 0.96, 1.40, "m_wood", 0.008, "drop_side", "bed"))
-    o.append(rs.box(-hw, hw, L / 2 - 0.06, L / 2, 0.96, 1.40, "m_wood", 0.008, "tailboard", "bed"))
-    rr = np.random.RandomState(4)
-    for k in range(10):
-        yy = yb0 + 0.35 + (k % 5) * 0.62
-        xx = -0.45 if k < 5 else 0.45
-        sk = rs.revolve([(0, -0.38), (0.18, -0.36), (0.24, -0.2), (0.24, 0.2), (0.18, 0.36), (0, 0.38)], "X", (xx, yy, 1.18 + 0.02 * rr.rand()), 12, "m_canvas", "sack", "load")
-        rs.rot(sk, "Z", rr.uniform(-12, 12), (xx, yy, 1.18))
-        o.append(sk)
+    cb = None
+    if body == "flat":
+        yb0 = yc1 + 0.05
+        o.append(rs.box(-hw, hw, yb0, L / 2, 0.86, 0.96, "m_wood", 0.01, "bed", "bed"))
+        for sx in (-1, 1):
+            o.append(rs.box(sx * hw - 0.03, sx * hw + 0.03, yb0, L / 2, 0.96, 1.40, "m_wood", 0.008, "drop_side", "bed"))
+        o.append(rs.box(-hw, hw, L / 2 - 0.06, L / 2, 0.96, 1.40, "m_wood", 0.008, "tailboard", "bed"))
+        rr = np.random.RandomState(4)
+        for k in range(10):
+            yy = yb0 + 0.35 + (k % 5) * 0.62
+            xx = -0.45 if k < 5 else 0.45
+            sk = rs.revolve([(0, -0.38), (0.18, -0.36), (0.24, -0.2), (0.24, 0.2), (0.18, 0.36), (0, 0.38)], "X", (xx, yy, 1.18 + 0.02 * rr.rand()), 12, "m_canvas", "sack", "load")
+            rs.rot(sk, "Z", rr.uniform(-12, 12), (xx, yy, 1.18))
+            o.append(sk)
+    else:
+        cb = _cargo_body(body, 1.05, yb0, L / 2 - 0.02, {"tipper": 0.91, "bulk": 0.91, "tanker": 0.84, "timber": 0.86, "box": 0.91}[body], 1905, seed=5)
+        o += cb.objs
     # the chain drive, the wings over the front wheels
     for sx in (-1, 1):
         o.append(rs.tube([(sx * 0.55, -0.2, 0.62), (sx * 0.55, yra, 0.62)], 0.025, "nosnow_steel", 6, name="drive_chain", part="chassis"))
@@ -1251,6 +1280,7 @@ def steam_waggon(vid="lorry_1905_steam_a", era=1905):
     v.notes_extra = "Steam waggon: the anchor `smoke` is the chimney top (the life system's steam and smoke); no exhaust."
     v.age = 0.6
     v.bed = (-hw + 0.03, hw - 0.03, yb0, L / 2 - 0.06, 0.96)
+    _apply_body(v, cb)
     return v
 
 
@@ -1375,4 +1405,104 @@ def set_1905():
     return [car_1908(), steam_waggon(), bus_1910(), tram_1905()]
 
 
-SETS = {"1965": set_1965, "1995": set_1995, "1935": set_1935, "1905": set_1905}
+
+# ================================================================ cargo semi-trailers (rv_lorry bodies on a trailer's running gear)
+
+TRAILER_GEN = {   # half width, wheel radius, tyre width, wheel id, dual, track, axle spacing, axles, beams (bottom, top), kingpin z, kingpin from front
+    1972: dict(hw=1.24, r=0.50, tw=0.24, wid="wheel_heavy_1960_dual_a", dual=True, track=1.80, sp=1.30, n=2, beam=(1.00, 1.30), kz=1.21, kp=1.2, rim=0.30),
+    2000: dict(hw=1.27, r=0.48, tw=0.30, wid="wheel_trailer_2000_a", dual=False, track=2.04, sp=1.31, n=3, beam=(0.92, 1.30), kz=1.16, kp=1.5, rim=0.33),
+    2045: dict(hw=1.27, r=0.48, tw=0.30, wid="wheel_trailer_2000_a", dual=False, track=2.04, sp=1.31, n=3, beam=(0.92, 1.30), kz=1.16, kp=1.5, rim=0.33),
+}
+TRAILER_LEN = {"tipper": {1972: 8.6, 2000: 10.2}, "bulk": {1972: 9.2, 2000: 10.8}, "tanker": {1972: 10.0, 2000: 12.2}, "timber": {1972: 10.0, 2000: 13.0},
+               "flat": {1972: 10.0, 2000: 13.6}}
+
+
+def cargo_trailer(vid, era, gen, body):
+    """A semi-trailer carrying one of rv_lorry's bodies: main beams (none under a frameless tank), the kingpin plate, landing
+    legs, the axle group with wings and mud flaps, lamps and an under-run bar at the back."""
+    import rv_lorry as RL
+    t = TRAILER_GEN[gen]
+    L = TRAILER_LEN[body][min(gen, 2000)]
+    hw, r = t["hw"], t["r"]
+    y0, y1 = -L / 2, L / 2
+    kp = y0 + t["kp"]
+    mid = y1 - (2.3 if L < 11 else 2.75)                      # the middle of the axle group
+    axles = [mid + (k - (t["n"] - 1) / 2) * t["sp"] for k in range(t["n"])]
+    v = Vehicle(vid, era, "lorry")
+    o = []
+    zb0, zb1 = t["beam"]
+    frameless = body == "tanker"
+    for sx in (-1, 1):
+        if frameless:                                          # the front plate's stub beams and the running gear's subframe only
+            o.append(rs.box(sx * 0.50 - 0.06, sx * 0.50 + 0.06, y0 + 0.2, kp + 1.0, zb0, zb1, NB, 0.006, "front_beam", "chassis"))
+            o.append(rs.box(sx * 0.50 - 0.06, sx * 0.50 + 0.06, axles[0] - 1.0, y1 - 0.25, zb0 - 0.05, zb0 + 0.12, NB, 0.006, "rear_subframe", "chassis"))
+        else:
+            o.append(rs.box(sx * 0.50 - 0.06, sx * 0.50 + 0.06, y0 + 0.2, y1 - 0.2, zb0, zb1, NB, 0.006, "main_beam", "chassis"))
+        o.append(rs.box(sx * 0.62 - 0.06, sx * 0.62 + 0.06, y0 + 2.3, y0 + 2.5, 0.22, zb0, "m_wheel_paint", 0.01, "landing_leg", "legs"))
+        o.append(rs.box(sx * 0.62 - 0.14, sx * 0.62 + 0.14, y0 + 2.25, y0 + 2.55, 0.20, 0.25, "m_wheel_paint", 0.01, "landing_foot", "legs"))
+        for ya in axles:
+            o += rs.leaf_spring(ya, zb0 - 0.02, 1.0, 5, sx * 0.50, 0.09, "trailer_spring", NB, 0.06, 0.014) if gen < 2000 else \
+                [rs.box(sx * 0.50 - 0.05, sx * 0.50 + 0.05, ya - 0.45, ya + 0.15, r + 0.05, zb0 - 0.02, NB, 0.006, "air_suspension", "chassis")]
+        xa, xb = sorted((sx * (hw - 0.66), sx * (hw + 0.01)))
+        o.append(rs.box(xa, xb, axles[0] - r - 0.16, axles[-1] + r + 0.16, 2 * r + 0.08, 2 * r + 0.12, "m_lorry_paint2", 0.006, "wing", "wings"))
+        for k in range(len(axles) - 1):
+            ym = (axles[k] + axles[k + 1]) / 2
+            o.append(rs.box(xa, xb, ym - 0.02, ym + 0.02, r + 0.15, 2 * r + 0.1, NB, 0.003, "wing_stay", "wings"))
+        o.append(rs.box(sx * 0.9 - 0.3, sx * 0.9 + 0.3, axles[-1] + r + 0.12, axles[-1] + r + 0.14, 0.28, 2 * r + 0.08, "nosnow_rubber", 0.0, "mud_flap", "wings"))
+        o += R.lamp_rect(sx * 1.05 - 0.10, sx * 1.05 + 0.10, 0.62, 0.80, y1 + 0.04, 1, "emit_tail", 0.03, "tail_lamp", bezel=NB)
+        if gen >= 1972:                                        # side guards between the legs and the wheels, side marker lamps
+            o.append(rs.box(sx * (hw - 0.08) - 0.02, sx * (hw - 0.08) + 0.02, y0 + 2.8, axles[0] - r - 0.3, 0.42, 0.62, "m_wheel_paint", 0.006, "side_guard", "guards"))
+    o.append(rs.box(-0.5, 0.5, kp - 0.6, kp + 0.6, t["kz"], t["kz"] + 0.06, NB, 0.01, "kingpin_plate", "chassis"))
+    o.append(rs.revolve(rs.disc_profile(0.045, t["kz"] - 0.12, t["kz"]), "Z", (0, kp, 0), 12, "nosnow_steel", "kingpin", "chassis"))
+    o.append(rs.box(-hw + 0.1, hw - 0.1, y1 - 0.06, y1 + 0.02, 0.42, 0.60, "m_wheel_paint", 0.01, "underrun_bar", "guards"))
+    o.append(rs.box(-0.6, 0.6, y0 + 2.38, y0 + 2.42, 0.6, 0.66, "m_wheel_paint", 0.01, "leg_brace", "legs"))
+    for ya in axles:
+        o.append(rs.tube([(-t["track"] / 2 + 0.2, ya, r), (t["track"] / 2 - 0.2, ya, r)], 0.06, NB, 10, name="axle", part="chassis"))
+    # the body
+    if body == "tanker":
+        cb = RL.tanker(hw, y0 + 0.15, y1 - 0.1, zb0 - 0.02, gen, frameless=True, seed=11)
+    elif body in ("tipper", "bulk"):
+        cb = RL.BUILD[body](hw, y0 + 0.25, y1 - 0.05, zb1 + 0.20, gen, ram=(0.0, y0 + 0.05), seed=13)
+    elif body == "timber":
+        cb = RL.timber(hw, y0 + 0.4, y1 - 0.15, zb1 + 0.02, gen, overhang=0.4, seed=17)
+    else:
+        cb = RL.flat(hw, y0 + 0.12, y1 - 0.02, zb1 + 0.08, gen, seed=19)
+    o += cb.objs
+    if body in ("tipper", "bulk"):                               # the front-mounted ram stands in front of the body on a trailer
+        o.append(rs.revolve([(0, zb1 - 0.1), (0.10, zb1 - 0.1), (0.10, zb1 + 0.9), (0.08, zb1 + 0.95), (0.08, zb1 + 1.25), (0, zb1 + 1.27)], "Z", (0, y0 + 0.17, 0), 14,
+                            "nosnow_steel", "front_ram", "chassis"))
+    mark_dirt([q for q in o if q.get("part") in ("chassis", "wings", "guards", "legs")], [(lambda P, N: 0.3 + 0.5 * (1 - story.ss(0.3, 1.2, P[:, 2])), (0.58, 0.52, 0.45))])
+    RL.dirt([q for q in cb.objs])
+    v.objs = o
+    wr = wheel(t["wid"], r, t["tw"], "truck", t["rim"], dual=t["dual"])
+    v.wheels = {wr.name: wr}
+    v.entries = R.wheel_entries(wr.name, [(a, False) for a in axles], t["track"], r)
+    v.anchors = {"light_tail_l": (-1.05, y1 + 0.08, 0.72), "light_tail_r": (1.05, y1 + 0.08, 0.72), "light_brake_l": (-1.05, y1 + 0.08, 0.68), "light_brake_r": (1.05, y1 + 0.08, 0.68),
+                 "indicator_rl": (-1.05, y1 + 0.08, 0.77), "indicator_rr": (1.05, y1 + 0.08, 0.77), "hitch": (0.0, kp, t["kz"])}
+    v.info = {"length": L, "width": None, "height": round(cb.top, 3), "wheelbase": axles[-1] - axles[0], "front_axle_y": axles[0], "axles": axles, "track": t["track"], "era": era,
+              "max_speed_kmh": 80 if gen < 2000 else 90, "hitch": [0.0, kp, t["kz"]]}
+    v.notes_extra = f"Semi-trailer ({body}) of the {gen} tractor: its kingpin (hitch) sits on the tractor's fifth wheel. Fixed axles."
+    v.age = 0.65 if gen < 2000 else 0.5
+    _apply_body(v, cb)
+    return v
+
+
+def set_lorries(gens=(1932, 1972, 2000, 1905)):
+    """The company's cargo bodies: rigid lorries of 1905 and 1932, trailers of 1972 and 2000."""
+    out = []
+    for gen in gens:
+        if gen == 1905:
+            for b in ("tipper", "bulk", "tanker", "timber", "box"):
+                out.append(steam_waggon(f"lorry_1905_steam_{b}_a", 1905, body=b))
+        elif gen == 1932:
+            out.append(lorry_1932("lorry_1932_a", 1930, body="flat"))          # today's flatbed, on the rebuilt cab
+            for b in ("tipper", "bulk", "tanker", "timber", "box"):
+                out.append(lorry_1932(f"lorry_1932_{b}_a", 1930, body=b))
+        else:
+            for b in ("tipper", "bulk", "tanker", "timber", "flat"):
+                out.append(cargo_trailer(f"lorry_{gen}_artic_{b}_trailer", gen - 4 if gen == 1972 else gen - 2, gen, b))
+    return out
+
+SETS = {"1965": set_1965, "1995": set_1995, "1935": set_1935, "1905": set_1905, "lorries": set_lorries,
+        "lorries_1932": lambda: set_lorries((1932,)), "lorries_1972": lambda: set_lorries((1972,)), "lorries_2000": lambda: set_lorries((2000,)),
+        "lorries_1905": lambda: set_lorries((1905,))}

@@ -614,7 +614,8 @@ if (ghost.ok()) sim.submit(lay);
 - **The profile.** Every tile of the route gets a level. Track may climb or fall one level per
   straight tile; diagonals, junctions, platforms and depots are level. The land is never
   changed: each tile gets a **formation** (`Tile::formation`, `formation_level`), which may
-  stand up to 3 m above the ground (a bank) or 6 m below it (a cutting) at each corner. Only
+  stand up to 6 m above the ground (a bank) or 6 m below it (a cutting) at each corner (the first half metre
+  at a corner is free: topsoil; docs/mechanics/19). Only
   where the ground or water is further below does the tile become a **bridge** deck (`layer`
   1), and only where it is further above a **tunnel** (`layer` 2); both are level and straight,
   and both also carry the route over or under track that is already there. The tool chooses the
@@ -928,7 +929,7 @@ tool::nearest_corner(x_mm, y_mm, cx, cy);   // the corner under the pointer
   map's contents cannot be undone.
 - **Shaping the land.** `ShapeLand` raises or lowers corners by a metre; neighbours follow as far
   as the steepest slope (4 m per tile edge) needs, breadth first. ¤150 per corner-metre moved.
-  Land under track may move as long as the track's bank stays within 3 m and its cutting within
+  Land under track may move as long as the track's bank stays within 6 m and its cutting within
   6 m (the track never moves; the growing earthworks are paid for at ¤40 a corner-metre), and
   under bridges and tunnels as long as they still stand. It is refused under buildings, in
   water, at the map's edge and beyond height 0..60. Items are `PlanWhat::Land`: `x`, `y` the
@@ -1278,7 +1279,7 @@ tier keeps the money its `company` line says.
 ```cpp
 #include "wb/present/why.h"
 std::string a = wb::why_train(*snapshot, train_view);  // "Waiting at Elmby for Madderbridge - Elmby train 1 to clear the track ahead."
-std::string b = wb::why_problem(plan.problems[0]);       // "The ground here is 5 m below the track, and an embankment can be at most 3 m high. ..."
+std::string b = wb::why_problem(plan.problems[0]);       // "The ground here is 9 m below the track, and an embankment can be at most 6 m high. ..."
 std::string c = wb::train_name(*snapshot, train_id);     // "the Madderbridge - Elmby train", "Madderbridge - Elmby train 2"
 std::string d = wb::money_text(-1234567);                // "-¤1,234,567"
 ```
@@ -1616,6 +1617,9 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
     but only on thinly built land (at most 4 people a tile).
   - `main_road` types (the car park, the garages) stand where a main road or an arterial passes, or
     in the station quarter.
+  - `weight <n>` in the registry (default 100): how often a type is picked among the types that fit the
+    same plot, class and years (variants of a terrace: slate 60, tile 40). The region generator honours it
+    (section 23); town growth does not yet.
   - The plan's industry blocks take industry-plot buildings only (the 1935 factory). Nothing else
     stands there, and no street runs into them. Their land is tried last.
   - Measured on the 4 km county: by 1975 a cinema, a civic centre, a factory and a 1960s garage.
@@ -2614,12 +2618,101 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 - A road bridge built at +1 m over a river closes it to boats (canal boats need 2 m): core 1's
   decks have no ramps yet.
 
+## 23. The region generator, land covers and hedges (quality pass, `world`)
+
+Spec first; code follows on `pass5/world` and is merged into main in small steps. Status per item in brackets.
+
+### 23.1 Generating a region in the game [spec]
+
+```cpp
+#include "wb/region.h"
+struct RegionParams {
+    u64 seed = 3;
+    i32 size = 4096;     // tiles per side: 1024, 2048 or 4096 (8, 16, 32 km)
+    i32 year = 1935;     // start year, 1850..2050: towns, roads, motorways, crops and fields are of that year
+};
+struct RegionProgress {             // read from any thread while generate_region runs
+    std::atomic<u32> permille{0};   // 0..1000
+    std::atomic<u32> stage{0};      // index into region_stage_name()
+    std::atomic<bool> cancel{false};// set by the caller; checked between stages and inside the long ones
+};
+const char* region_stage_name(u32 stage); // "The land", "Rivers", "Towns", "Roads", "Farms and fields", "Woods", "Industries", "Finishing"
+// A new game on a generated region: the same World for the same params on every machine.
+// Pure: no globals, safe on a worker thread (one call per thread). Returns false when cancelled
+// (out is then unusable) or when the land could not be made valid (err says why).
+bool generate_region(const RegionParams& p, ContentPtr content, World& out, RegionProgress* progress, std::string* err);
+```
+
+Budget (agreed with `perf-cpu`): under 8 s on the build PC at 32 km, peak memory under 1 GB, its save under 40 MB,
+map objects (other than trees in tile forest) under 150,000. `tools/mapgen/region` stays as the command line
+wrapper (previews, --play).
+
+### 23.2 New land covers (`Ground`, appended; nothing renumbers) [spec]
+
+| Value | Kind | Where the generator puts it | Drawn until it has its own look (colour) |
+|---|---|---|---|
+| 16 | `Heath` | high, poor, sandy or acid ground: heather and bracken | Meadow |
+| 17 | `Marsh` | wet ground by rivers, in hollows and behind the coast: reeds, rushes, wet grass | wet Meadow |
+| 18 | `SaltMarsh` | estuaries and sheltered coast between the tides' reach and the fields | Sand with grass |
+| 19 | `Shingle` | beaches under cliffs, spits | Gravel |
+| 20 | `Scrub` | rough grazing, gorse and bramble on steep and abandoned ground | Meadow |
+| 21 | `Orchard` | round villages and farms in the vale (fruit trees in rows: tile cover, not objects) | Pasture |
+| 22 | `Allotment` | town edges, by the railway land and the river | Garden |
+| 23 | `Park` | town parks, greens, the grounds of big houses | Grass |
+| 24 | `FieldMaize` | arable from 1975 | FieldCereal |
+| 25 | `FieldFlax` | arable, rare, every era | FieldCereal |
+| 26 | `FieldBulbs` | sandy ground near the coast, rare, from 1900 | FieldRoots |
+| 27 | `FieldPotato` | arable (split out of FieldRoots, which stays beet and turnips) | FieldRoots |
+
+Fields (`FieldCereal` .. `FieldPloughed` and 24..27) keep `ground_var`'s field layout (rows, stage, tone). The
+generator sets the **stage** per farm, not per field: a farm's fields share their harvest week and the next farm
+is a little earlier or later. Helper: `bool ground_is_field(u8 g)`.
+
+### 23.3 Hedges, hedgerows and walls as tile bits (`Tile::hedge`) [spec]
+
+Field boundaries are no longer map objects (690,000 hedge objects on the 32 km region). Each tile holds its
+**south** and **west** edges and one **diagonal**; the north and east edges belong to the neighbours.
+
+```
+Tile::hedge (u8): bits 0-1 the south edge's kind, bits 2-3 the west edge's kind,
+                  bits 4-5 the diagonal's kind, bit 6 the diagonal's direction
+                  (0: south-west corner to north-east corner, 1: north-west corner to south-east corner), bit 7 spare.
+kinds (HedgeKind): 0 none, 1 hedge (trimmed, about 1.5 m), 2 hedgerow (overgrown, 2.5-4 m, a standard tree
+                   in it every few tiles), 3 dry-stone wall (uplands).
+```
+
+```cpp
+enum HedgeKind : u8 { kHedgeNone = 0, kHedgeTrimmed = 1, kHedgeRow = 2, kHedgeWall = 3 };
+u8 hedge_on_edge(const Map& m, i32 x, i32 y, Edge e);   // the kind on any edge of tile (x, y) (N and E read the neighbour)
+u8 hedge_diagonal(const Tile& t, bool* nw_se);           // the diagonal's kind and direction
+```
+
+Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place), so the engine and
+the core agree without storing them. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
+field).
+
+**Draw with `hedge_drawn(map, x, y, edge)` and `hedge_diagonal_drawn(map, x, y)`**, not the raw bits: a hedge
+shows only where both tiles beside its edge are open land (no road, track, station, depot, guideway, building or
+water). So building across a field boundary cuts the hedge there without any command touching the bits, and
+clearing the land brings it back. Saved in the snapshot as the tagged block `'HEDG'` (one byte a tile, row by
+row, written only when there are hedges: older saves load unchanged, snapshot version stays 8). Text maps do not
+carry hedges yet (the county and Hollowbrook keep their hedge objects).
+
+### 23.4 What the region is (for the screen and for the other generators) [spec]
+
+- Roads are laid with `roads-core`'s model (section 24, roads in eight directions): lanes between villages and
+  farms, streets in the towns, main roads between towns, arterials into cities from 1920, motorways between the
+  cities from 1960 (start years before 1960 have none; a running game grows them as `roads-core` provides).
+- Towns are drawn from plans of their own (an old core with a market place and a high street, radial roads,
+  districts by era, parks, a river front or harbour), with `plan_road` tiles to grow along.
+
 ## 24. Roads in eight directions, motorways, road vehicles that drive (quality pass, roads-core)
 
-> **Status (2026-11-15): the contract.** Code lands piece by piece. Each subsection says
-> what is on main. Rules: `docs/mechanics/14-road-vehicles.md` section 8. Built against it:
-> `roads-engine` (drawing), `world` (generator), `build-lead` (the tool's feel), `build-core`
-> (earthworks).
+> **Status (2026-11-15).** On main: 24.1 to 24.5 (not yet the upgrade tool, parts and
+> profile), 24.6 the motorway class and corridor (not yet lanes, interchanges, plans), 24.7. Rules: `docs/mechanics/14-road-vehicles.md` section 8.
+> Built against it: `roads-engine` (drawing), `world` (generator), `build-lead` (the tool's feel),
+> `build-core` (earthworks). Tests: `core/tests/test_road.cpp` from
+> `a_lorry_takes_a_diagonal_road_and_a_curve_without_a_zigzag` on.
 
 ### 24.1 The road on the map (unchanged data, new meaning)
 
@@ -2719,7 +2812,8 @@ void road_lane_at(const Map&, const Terrain*, const RoadStep&, double along_mm, 
 | Call | Does |
 |---|---|
 | `tool::drag_road(map, content, Node from, Node to, opt, Node* reached)` | Node to node in the track drag's grammar: a run in one of 8 headings, at most one 45-degree bend, a run in the neighbouring one. `opt.bend_late` swaps them. `opt.curve_radius_m` -1 kinks, 0 (default) the widest curve that fits, else that radius. `opt.route` gives a routed road in 8 headings with curves (prefers existing road, bridges water). `opt.cls` 1 to 5. An end on something unbuildable stops at the nearest node short of it or joins the street it stands on. `reached` and the plan's `info` say so. |
-| `tool::drag_road(map, ax, ay, bx, by, opt)` | The old tile-to-tile form, kept: now also in 8 headings (it calls the node form between the tiles' centres' nearest nodes). |
+| `tool::drag_road(map, ax, ay, bx, by, opt)` | The old tile-to-tile form, kept as it was (axes, one right-angled corner) for the old tool and the autopilot; the road tool should move to the node form. |
+| `tool::road_dogleg`, `tool::fit_road_curves`, `tool::road_route_items` (`RoadRoute`: a start node and a heading per piece) | The parts of the node drag, for tools and the generator that find their own way: a route in headings, the curves fitted to its bends (the staircases put into the route), its tiles and arms. |
 | `tool::road_polyline(map, pts_mm, opt)` | For the generator. Any polyline is snapped to 8-heading legs with curves at the bends (`opt.curve_radius_m`), one command. Free while a map is made. |
 | `tool::road_upgrade_along(map, from, to, cls, gen)` | `SetRoadClass` (69). Every road tile of the drag's route becomes `cls` (and a motorway's generation). It pays the difference per arm and gives a fifth back on going down. A town's road may be raised but not lowered. Plan items `PlanWhat::Road` with `Keep` where nothing changes. |
 | `cmd::build_road(items, cls, surface, curves)` | `BuildRoad` (60). Curves follow the items in the ext (a0 count), as `lay_track` does. |
@@ -2728,15 +2822,31 @@ void road_lane_at(const Map&, const Terrain*, const RoadStep&, double along_mm, 
 Plans fill `Plan::parts` and `Plan::profile` (section 23) when those are on main: Ground runs,
 Bridge per deck, Crossing per level crossing.
 
-### 24.5 Bridges in eight headings
+### 24.5 Bridges in eight headings (on main)
 
-`Map::road_bridges`, a list of `RoadBridge { i32 hx, hy; u8 heading; u16 pieces; i32 level_mm; u8 kind; u16 road; }`:
-- from node (hx, hy), `pieces` pieces in `heading`, the deck at `level_mm`;
-- `road` is the deck's class and surface.
-
-A tile under a deck keeps its own road, track or water. The old `kTileRoadDeck` tiles load as
-records, and their flag is cleared. `road_bridge_at(map, tile)` lists the decks over a tile. Map
-line: `roadbridge hx hy heading pieces level_mm kind class surface`.
+`Map::road_bridges`: `RoadBridge { hx, hy (node A), heading (A to B), pieces, a_mm, b_mm (the banks), top_mm,
+road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 'RGEO' save block.
+- A straight run of road pieces from A in any of the eight headings, over whatever its tiles hold: they keep
+  it (a road, a railway, a motorway's corridor, water).
+- Its road climbs a metre per 8 m (`kRoadRampMmPerTile`) from each bank to its top:
+  `road_bridge_z_mm(bridge, s_mm)`. The screen eases the grade changes.
+- Clearance under it: 6 m over a road or a motorway, 7 m over track, 2 m over water (`kRoadClear*`).
+- **The drags bridge by themselves** (`tool::drag_road` node form, `road_polyline`, with `opt.bridges`).
+  Where a run meets water, a railway it cannot cross square on the level, or a motorway's corridor (a
+  motorway: every road and railway), the run leaves the ground. The bridge is that span plus its ramps,
+  on a straight of the route. Without room for the ramps on a straight, the plan says what is in the way.
+- `cmd::build_road(items, cls, surface, curves, bridges)` carries them (a3 the count). The plan items for
+  their pieces have `layer` kLayerBridge, `level` the deck's height and `cost` in `cost_bridge`.
+- `cmd::remove_road_bridge(hx, hy)` (70) takes one away whole from either end, a fifth back. It is refused
+  while a vehicle's way runs over it.
+- `road_bridge_from(map, hx, hy, heading)` gives the bridge leaving a node.
+- Vehicles cross them as one move: their steps have `RoadStep::bridge` set, and `road_lane_at` gives the
+  deck's height.
+- **For the engine:** `RoadGeometry::bridges` (`RoadBridgeView`: ends, heading, pieces, top, kind, its
+  deck's `RoadLine` with heights). Draw the high part as a deck on piers of its kind, and the low ends as
+  banks.
+- The old straight water bridges of the tile drag (`kTileRoadDeck`) stay as they were; the node drag makes
+  records.
 
 ### 24.6 Motorways and interchanges
 
@@ -2754,11 +2864,19 @@ line: `roadbridge hx hy heading pieces level_mm kind class surface`.
   shoulder widths and the barrier kind by generation. `InterchangeView` gives the slip roads'
   lane lines (as RoadLines) and its bridge.
 
+**Walking the road** (ambient traffic, `wb/present/road_pose.h`): `road_step_start(map, x, y, piece, dir, step)`
+places a car on any piece; `road_next_steps(map, step, list)` lists what may follow (allocation-free,
+`RoadStepList` of 4: tile, entry, exit, move); finish each step with `road_fill_step(map, &prev, step, &next)`
+(`wb/road.h`) once its successor is chosen, exactly as the simulation does, then `road_lane_at`.
+`road_movements_conflict(road, entry_a, exit_a, entry_b, exit_b)` is the box rule's table.
+
 ### 24.7 Road vehicles
 
 `RoadStep` gains its geometry:
-- `k_in`, `k_out`: the fillet tangent at its entry and exit node, mm;
-- `turn_in`, `turn_out`: -2 to 2, in 45-degree steps, + right;
+- `turn_in`, `turn_out`: the kink behind it and ahead of it whose fillet reaches into it, -2 to 2 in
+  45-degree steps, + right (a wide fillet spans several pieces of a plain run);
+- `k_in`, `k_out`: that fillet's tangent, mm; `d_in`, `d_out`: how far its node lies behind the
+  step's entry or beyond its exit;
 - `curve`: road curve index + 1, or 0, with `cpos` its place;
 - `lane`: a motorway lane index;
 - `len`, now the lane's length.
@@ -2777,3 +2895,102 @@ Speeds on arcs are v = sqrt(a R_lane): car 2.5, bus and rigid lorry 1.8, articul
 A tagged block `'RGEO'` (0x4F454752) holds the road curves, road bridges and interchanges. It
 is written only when there are any. Old saves load unchanged: their `kTileRoadDeck` tiles become
 `RoadBridge` records on load, and their vehicles re-plan their paths at once.
+
+## 25. Building over relief (quality pass, `build-core`)
+
+Spec: `docs/mechanics/19-building-over-relief.md`. The promise: `tool::drag_track` from A to B over
+any land returns a line that can be built, its structures chosen by the tool and named in the plan.
+Height alone is never a refusal. Status is given per item below; everything not marked is on main.
+
+### 25.1 Drag options
+
+```cpp
+tool::DragOptions opt;
+opt.start_level = -1;        // metres; -1: the track at the start node, else the ground there
+opt.end_level = -1;          // metres; -1: the track at the end node, else wherever is cheapest
+opt.grade_tiles = 1;         // the steepest gradient: at least this many tiles of route per metre of climb
+                             // (1 = 1 in 8, 12.5 %, the steepest track allows; 2 = 1 in 16; 4 = 1 in 32)
+opt.force.push_back({x0, y0, x1, y1, tool::Force::Bridge});   // route tiles in this rectangle are a bridge
+                             // (Force::Tunnel, Force::Ground: banks and cuttings only, no structure)
+Command c = tool::drag_track(map, content, a, b, opt, &reached);
+```
+
+- **Never empty for height.** When the ends are further apart in height than the route can climb at
+  the gradient, the line climbs as far as it can and the plan carries `Err::ClimbTooSteep` on its last
+  item (n1: the metres between the ends; n2: the most this route can climb). Empty commands remain
+  only for no route at all (a start or end off the map, a route over 1,024 pieces).
+- **Bridges** now also cross a road or railway the line cannot cross on the level (6 m of headroom
+  over a road, 7 m over track); **tunnels** also pass under roads, track, buildings and water with
+  7 m of cover. The plan refuses a deck less than 6 m over a road (`Err::NoClearance`) and a bore
+  with less than 7 m under a road, a building or water (`Err::NoCover`), also for commands that do
+  not come from the tool.
+- **Diagonals over water, valleys and ridges.** Bridges and tunnels are straight; where a diagonal
+  run needs one, the tool bends the route to cross on a straight, as near the drawn line as it can
+  (spec 19, 4.2). `reached` is still where the pointer is. The ghost simply shows the route.
+
+### 25.2 The plan's parts and side profile
+
+For a `LayTrack` whose items run end to end (every drag), `Plan` also has:
+
+```cpp
+for (const PlanPart& part : plan.parts) { ... }      // the line from start to end, in order
+for (const ProfilePoint& pt : plan.profile) { ... }  // one point per node: items + 1
+```
+
+| `PlanPart` | |
+|---|---|
+| `kind` | `PartKind::Ground` (within 1 m of the land), `Embankment`, `Cutting`, `Bridge`, `Tunnel`, `Crossing` (a level crossing), `Site` (a levelled station or depot site) |
+| `first_item`, `last_item` | indices into `Plan::items` (inclusive) |
+| `tiles`, `length_m` | its size |
+| `extent_m` | tallest bank, deepest cutting, tallest pier (bridge) or deepest cover over the floor (tunnel), metres |
+| `cost` | its items' price (as scaled in the plan) |
+| `bridge_kind` | for a bridge: index into `Content::bridges` (its `name` and `top_speed_mm_s` for the label) |
+| `bad` | one of its items is refused: draw the label red |
+
+| `ProfilePoint` | |
+|---|---|
+| `dist_mm` | along the track from the start node |
+| `ground_mm` | the land at that node (mean of the two corners of that tile edge) |
+| `water_mm` | the water surface there, or `kNoWaterMm` |
+| `track_mm` | the rail base height at the node |
+| `layer` | the layer of the piece that leads to this node (the first point: of the first piece) |
+| `bad` | the piece leading here is refused |
+
+Suggested strip text from a part: "Embankment, 12 tiles, up to 5 m: ¤1,840", "Masonry arches, 9 tiles,
+14 m tall: ¤18,600", "Tunnel, 23 tiles: ¤25,800". `why_problem` for each problem as before.
+
+### 25.3 Stations and depots on a slope, and relaying track that climbs
+
+`tool::platform` and `tool::depot` pick the flat level that moves the least earth over the whole
+site (or the level of track already at its ends). The plan prices the earthworks (`cost_earth`,
+`d[4]` per item, a `Site` part). More than 9 m of relief along the site is refused at the worst
+tile with the numbers.
+
+**Relaying.** `TrackItem::relay`: the company's own surface track on that tile is lifted and laid
+again on the item's formation (all its pieces; the item's piece is added when it is not there).
+Half the pieces' price (`balance::kRelayPercent`) plus the new earthworks. Refused under a train
+(`TrainInTheWay`), on a station or depot, on another company's track. Undo puts the old levels back.
+
+- `tool::platform` over the company's track that climbs (or lies at more than one level) relays it
+  level under the platform and re-profiles the ramps either side within the gradient, at the level
+  that relays fewest tiles: `cmd::build_platform_relaying` (one command, one undo). Its plan has a
+  `Site` part and a `PartKind::Relaid` part (the ramps; items before the platform's).
+- `tool::drag_track` that branches from (or joins onto) a tile of a climbing line levels that tile at
+  the height the line meets it with, and re-profiles the line either side: its first (or last)
+  item has `relay`, and relay items for the ramps follow the line's own items (`Command::a[3]` = the
+  line's own item count; `Plan::parts` ends with a `Relaid` part).
+- Where the ramps cannot meet the old line within 48 tiles at the steepest gradient (a line that
+  climbs at the limit throughout, a junction, a bridge or tunnel at another level), nothing is relaid
+  and the plan says what is in the way, as before (`NeedsLevelTrack` / `FormationDiffers`).
+
+### 25.4 Sentences with the place
+
+`std::string why_problem(const Snapshot& s, const PlanProblem& p)` (`wb/present/why.h`): the same
+sentence as `why_problem(p)` with the place first ("Near Highmarsh: ..."), and for a building the
+town's name.
+
+### 25.5 Speed
+
+`build/core/wb_drag_probe --state region.wbsave --drags 600` drags between random points of a
+map and prints how many plans are buildable, why the others are not, and the time of
+`drag_track` and `plan`. Measured figures are below as each piece lands.

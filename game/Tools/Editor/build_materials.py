@@ -123,12 +123,18 @@ def asset_inputs(g):
     use_vc = g.scalar("UseVertexColor", 1.0)
     rnd = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=0, const_default_value=0.5)
     shade = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=1, const_default_value=1.0)
+    # Paint schemes per instance (colour; docs/art/town-colour.md section 3): a vertex alpha that carries a paint code
+    # repaints that surface in the instance's scheme of the recipe's "paint" table. PaintEra -1 (the default; the importer
+    # sets the sidecar's paint.era) skips it, so assets without codes are untouched.
+    wx_mpc = load(f"{MAT}/MPC_Weather") or wb_weather.build_mpc()
+    paint_vc = g.custom(wb_weather.paint_hlsl(), [("VC", vc), ("VA", vc, "A"), ("Rnd", rnd), ("PaintEra", g.scalar("PaintEra", -1.0)),
+                                                  ("Year", g.mpc(wx_mpc, "WxYear"))], F3, "PaintVC")
     # SurfaceMean > 0: the base colour texture is a shared surface (worn enamel, timber, coal) and only modulates the
     # slot's own colour: its brightness relative to its mean, at strength SurfaceGain.
     col = g.custom("float3 T = Tex;\n"
                    "if (Mean > 0.0) { float L = dot(Tex, float3(0.2126, 0.7152, 0.0722)) / max(Mean, 0.004); T = lerp(1.0, clamp(L, 0.35, 2.2), Gain); }\n"
                    "return T * Tint * lerp(float3(1, 1, 1), VC, UseVC) * Shade;",
-                   [("Tex", base, "RGB"), ("Tint", tint), ("VC", vc), ("UseVC", use_vc), ("Shade", shade),
+                   [("Tex", base, "RGB"), ("Tint", tint), ("VC", paint_vc), ("UseVC", use_vc), ("Shade", shade),
                     ("Mean", g.scalar("SurfaceMean", 0.0)), ("Gain", g.scalar("SurfaceGain", 1.0))], F3, "BaseColor")
     # Tangent normal to world: the season function works in world space.
     nscale = g.scalar("NormalStrength", 1.0)

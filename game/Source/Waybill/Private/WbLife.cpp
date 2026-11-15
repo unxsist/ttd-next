@@ -129,6 +129,7 @@ bool AWbLife::Claim(const FWbPlacement& P, double GroundZ)
 	FAgent A;
 	A.Kind = Kind;
 	A.Placed = P.Asset;
+	A.Cast = P.Asset;
 	A.Seed = P.Seed * 2654435761u + uint32(Agents.Num()) * 40503u + 977u;
 	A.Rng = A.Seed | 1u;
 	A.Scale = P.Scale;
@@ -183,6 +184,7 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 		{
 			if (A.Role != ERole::Thing && !A.bOnWater) { A.Now.Z = World.SurfaceZ(A.Home.X, A.Home.Y); A.Was = A.Now; }
 		}
+		Redress(true);       // the clothes of the year, before anybody is given a part (a recast dresses too)
 		AssignRoles();
 		BuildHerds();
 		BuildWaterfowl();
@@ -213,9 +215,14 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 
 bool AWbLife::Recast(FAgent& A, const TCHAR* Asset)
 {
-	const int32 Kind = Render.KindOf(Asset);
+	// the clothes of the year (WbLifeWardrobe.cpp): the figure that plays this part now; none when the part has gone with its era
+	const FName Want = Dress(FName(Asset), A.Seed, A.bChild);
+	if (Want.IsNone()) { return false; }
+	int32 Kind = Render.KindOf(Want);
+	if (Kind < 0 || !Render.Kind(Kind).bVat) { Kind = Render.KindOf(Asset); }
 	if (Kind < 0 || !Render.Kind(Kind).bVat || Kind == A.Kind) { return false; }
-	Render.Hide(A.Kind, A.Slot);       // its first figure is never drawn again
+	A.Cast = FName(Asset);
+	Render.Release(A.Kind, A.Slot);    // its first figure is never drawn again, and its slot goes to whoever comes next
 	A.Kind = Kind;
 	A.Slot = Render.Add(Kind, A.Seed);
 	const FWbLifeKind& K = Render.Kind(Kind);
@@ -839,6 +846,7 @@ void AWbLife::Tick(float DeltaTime)
 		EyeXY = FVector2D(Eye.X, Eye.Y);
 		bHaveEye = true;
 	}
+	if (!bReview) { StepWardrobe(double(DeltaTime)); }   // once a second: has the era turned? who can change out of sight?
 	const int64 Target = FMath::FloorToInt64(Clock / StepSeconds);
 	int64 Due = Target - StepsDone;
 	// A hard cut (the film runs the world forward): live through the last stretch of what nobody saw, with

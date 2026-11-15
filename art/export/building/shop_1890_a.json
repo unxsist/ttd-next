@@ -9,13 +9,13 @@
  "bounds": {
   "min": [
    -4.1,
-   -7.5,
+   -7.885,
    -0.37
   ],
   "max": [
    4.1,
    7.46,
-   14.5906
+   14.5537
   ]
  },
  "parts": [],
@@ -26,30 +26,32 @@
    0.0
   ],
   "chimney_a": [
-   -3.8234,
-   -1.903,
-   14.3892
+   -3.8242,
+   -1.9136,
+   14.3823
   ],
   "chimney_b": [
-   3.5731,
-   -1.9196,
-   14.5906
+   3.5628,
+   -1.8909,
+   14.5114
   ],
   "chimney_c": [
-   -1.9923,
-   6.0987,
-   9.0096
+   -1.9887,
+   6.0862,
+   9.116
   ]
  },
- "tris": 20744,
+ "tris": 20784,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
   "m_paint",
+  "m_signs_1890",
   "m_brass",
   "nosnow_interior",
   "emit_shop",
   "m_matte",
+  "m_display_1890",
   "m_cobble",
   "glass_window",
   "nosnow_under",
@@ -64,10 +66,10 @@
   "m_timber"
  ],
  "vertex_color": true,
- "textures": 28,
- "bytes": 51894452,
+ "textures": 34,
+ "bytes": 63406440,
  "problems": [
-  "footprint: 8.20 x 14.96 m does not fit 1 x 2 tiles with 0.5 m margin (7.0 x 15.0 m)"
+  "footprint: 8.20 x 15.35 m does not fit 1 x 2 tiles with 0.5 m margin (7.0 x 15.0 m)"
  ],
  "notes": "Three-storey High Victorian shop with flats over on 1 x 2 tiles: a painted timber shop front (pilasters, consoles, fascia with a blank sign board, stall riser, three lights, a recessed door), a striped canvas awning let down, brick upper floors with stone hoods, string courses and a cornice with blocking course, a slate roof with stacks on the party walls; behind, a two-storey back wing, a yard of setts with a privy and wash-house, washing on a line, a wall and gate to the back alley. The side walls at x = +/-4 are party walls on the tile edges (blank brick gables, a ghost advertisement on the west one) so shops chain into a street; exported strict=False for that. Anchors: door, chimney_a..c. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
@@ -75,12 +77,12 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 20.8,
-  "coverage": 0.506,
-  "area_m2": 1222.82,
-  "borrowed_faces": 2136,
-  "seconds": 7.2,
-  "device": "GPU",
+  "px_per_m": 20.6,
+  "coverage": 0.504,
+  "area_m2": 1249.82,
+  "borrowed_faces": 2168,
+  "seconds": 6.2,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -92,10 +94,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.394,
-   0.051,
-   0.188,
-   0.542
+   0.397,
+   0.019,
+   0.195,
+   0.532
   ]
  },
  "footprint_m": [
@@ -105,7 +107,7 @@
  "made_by": "art/blender/industry",
  "age": 0.7,
  "suggested_age": 0.7,
- "height_m": 14.59,
+ "height_m": 14.55,
  "era": "brick_and_steam",
  "years": [
   1870,
@@ -114,5 +116,8 @@
  "population": 6,
  "floors": 3,
  "height_class": 3,
- "plot": "centre"
+ "plot": "centre",
+ "paint": {
+  "era": 0
+ }
 }

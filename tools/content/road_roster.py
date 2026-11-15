@@ -32,7 +32,8 @@ def vehicle(vid, name, asset, years, life, kmh, mass, power, tractive, brake, pr
         t = side(trailer)
         tl = int(round(t["length"] * 1000))
         hitch = r  # the fifth wheel over the tractor's rear axle
-        L = hitch + tl - 1500
+        kp = int(round((t["length"] / 2 + t["kingpin"][1]) * 1000)) if "kingpin" in t else 1500  # the kingpin, from the trailer's front
+        L = hitch + tl - kp
         lines.append(f"  trailer {trailer} {tl} {hitch}")
     lines += [f"  length {L}", f"  mass {mass}", f"  power {power}", f"  tractive {tractive}", f"  max_speed {mms(kmh)}",
               f"  brake {brake}", f"  guide {f} {r}", f"  price {price}", f"  running_cost {run}", f"  capacity {cargo} {cap}",
@@ -44,7 +45,7 @@ vehicle("bus_1910_a", "Ashcombe motor omnibus", "bus_1910_a", (1905, 1934), 18, 
 vehicle("bus_1932_dd_a", "Tamar double-decker", "bus_1932_dd_a", (1928, 1962), 20, 50, 9000, 75000, 30000, 1600, 3600, 900, "passengers", 56, "diesel", maker="Tamar", successor="bus_1958_dd_a")
 vehicle("bus_1958_dd_a", "Corrie double-decker", "bus_1958_dd_a", (1956, 1984), 20, 65, 10500, 110000, 38000, 1900, 5200, 1250, "passengers", 64, "diesel", maker="Corrie", successor="bus_1970_dd_a")
 vehicle("bus_1970_dd_a", "Linton rear-engined double-decker", "bus_1970_dd_a", (1968, 2004), 20, 80, 11500, 150000, 42000, 2100, 7000, 1650, "passengers", 74, "diesel", maker="Linton", successor="bus_2000_a")
-vehicle("bus_2000_a", "Fenwick low-floor bus", "bus_2000_a", (1995, 0), 18, 90, 12500, 200000, 45000, 2400, 9200, 1900, "passengers", 70, "diesel", maker="Fenwick")
+vehicle("bus_2000_a", "Fenwold low-floor bus", "bus_2000_a", (1995, 0), 18, 90, 12500, 200000, 45000, 2400, 9200, 1900, "passengers", 70, "diesel", maker="Fenwold")
 vehicle("pod_2045_a", "Glide autonomous pod", "pod_2045_a", (2040, 0), 15, 60, 1600, 40000, 6000, 3000, 2600, 260, "passengers", 8, "electric", maker="Glide")
 # Mail vans.
 vehicle("van_1935_mail", "Barlow mail van", "van_1935_a", (1930, 1969), 15, 60, 2000, 25000, 7000, 1800, 1300, 350, "mail", 20, "diesel", maker="Barlow", successor="van_1968_mail")
@@ -73,8 +74,8 @@ later("coach_1952_a", "Penrose motor coach", "coach_1952_a", (1950, 1985), 20, 9
       maker="Penrose", duty="coach_road", fare=1150, successor="coach_1988_a")
 later("coach_1988_a", "Orwell express coach", "coach_1988_a", (1985, 2035), 20, 110, 13000, 260000, 50000, 2400, 12000, 1700, "passengers", 49, "diesel",
       maker="Orwell", duty="coach_road", fare=1150)
-later("bus_2024_ev_a", "Fenwick electric bus", "bus_2024_ev_a", (2024, 0), 15, 90, 13000, 250000, 50000, 2400, 13000, 700, "passengers", 70, "electric",
-      maker="Fenwick")
+later("bus_2024_ev_a", "Fenwold electric bus", "bus_2024_ev_a", (2024, 0), 15, 90, 13000, 250000, 50000, 2400, 13000, 700, "passengers", 70, "electric",
+      maker="Fenwold")
 # Lorries: one row per cargo, sharing the art of their generation.
 cargo = {"coal": "bulk", "grain": "bulk", "pulp": "bulk", "iron_ore": "bulk", "flour": "piece", "planks": "piece", "paper": "piece",
          "steel": "piece", "goods": "piece", "oil": "liquid", "fuel": "liquid", "wood": "timber"}

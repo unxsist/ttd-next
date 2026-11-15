@@ -1,0 +1,88 @@
+{
+ "id": "loco_single_1850_a_driver",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8734,
+   -1.0944,
+   -1.0948
+  ],
+  "max": [
+   0.8734,
+   1.095,
+   1.0948
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 12580,
+ "materials": [
+  "nosnow_steel",
+  "nosnow_wheel_crimson",
+  "nosnow_black"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 897244,
+ "problems": [],
+ "notes": "moving part of loco_single_1850_a; its origin is its pivot",
+ "part_kind": "wheelset",
+ "wmask": {
+  "file": "loco_single_1850_a_driver_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 50.4,
+  "coverage": 0.185,
+  "area_m2": 19.07,
+  "borrowed_faces": 0,
+  "seconds": 4.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.374,
+   0.128,
+   0.0,
+   1.0
+  ]
+ },
+ "part_of": "loco_single_1850_a",
+ "surfaces": {
+  "nosnow_wheel_crimson": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.45
+}

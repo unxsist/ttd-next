@@ -266,7 +266,7 @@ def van_2000(vid="van_2000_a", era=1998):
         o_ = rs.bar([(sx * 1.003, y, 1.66) for y in np.linspace(-L / 2 + 2.6, L / 2 - 0.4, 6)], 0.012, 0.03, TR, 0.003, "door_rail", "trim", up=(0, 0, 1))
         v.objs.append(o_)
     v.objs.append(rs.tube([(0.0, L / 2 + 0.004, 0.62), (0.0, L / 2 + 0.004, 2.30)], 0.006, NB, 5, name="rear_door_split", part="seams"))
-    v.sign = {"side_r": (1.0, 0.95, 1.62), "side_l": (-1.0, 0.95, 1.62), "size": (2.70, 1.05)}
+    v.sign = {"side_r": (0.966, 0.95, 1.62), "side_l": (-0.966, 0.95, 1.62), "size": (2.70, 1.05)}   # the side above the waist stands 3 cm in
     v.info["height"] = 2.52
     return v
 
@@ -314,6 +314,8 @@ def car_1930s_v2(vid, era, d):
     else:
         zt += [(y1 - 0.55, d["waist"] + 0.30), (y1 - 0.10, tail), (y1, tail - 0.10)]
     windows = [(yc0 + d["screen"] + 0.10, yc0 + d["screen"] + 0.80), (yc0 + d["screen"] + 0.88, yc0 + d["roof_len"] - 0.12)]
+    if d.get("van"):                          # a delivery van: the cab door's glass only, a tall box behind it
+        windows = windows[:1]
     arch_R = r + 0.06
     B = RB.BusBody(dict(y0=yc0, y1=y1, W=d["cab_w"], zt=zt, zb=d["zb"] + 0.02, waist=d["waist"], rt=0.14, tumble=d.get("tumble", 0.10), crown=0.06,
                         bulge=0.02, rb=0.05, rows=[d["zb"] + 0.10, d["waist"] - 0.20, d["waist"] - 0.03, d["waist"], d["waist"] + 0.04, d["H"] - 0.16, d["H"] - 0.10],
@@ -389,6 +391,23 @@ def set_1930s():
 
 
 C.SETS["cars30"] = set_1930s
+
+
+def van_1935(vid="van_1935_a", era=1933):
+    """A light delivery van of the 1930s on the saloon's front: a tall box with an upright back and two rear doors, a
+    signwriting panel on each side (2d's 1935 trades). Also the Post's van (company: no trade signs)."""
+    v = car_1930s_v2(vid, era, dict(L=4.35, W=1.66, H=2.05, wb=2.80, fo=0.70, r=0.345, tw=0.13, track=1.34, zb=0.44, bon_len=1.00, bon_w0=0.25, bon_w1=0.32,
+                                    bon_z0=0.58, bon_z1=1.00, rad_w=0.21, rad_z0=0.48, rad_z1=1.02, cab_w=1.56, waist=1.00, screen=0.20, roof_len=2.95, tail=1.0,
+                                    back="upright", plan_r=0.10, tumble=0.03, wing_w=0.24, lamp_x=0.44, lamp_z=0.88, wheel_id="wheel_van_1935_b", van=True, vmax=75))
+    L = 4.35
+    v.objs.append(rs.tube([(0.0, L / 2 + 0.004, 0.55), (0.0, L / 2 + 0.004, 1.90)], 0.005, NB, 5, name="rear_door_split", part="seams"))
+    v.sign = {"side_r": (0.756, 0.75, 1.42), "side_l": (-0.756, 0.75, 1.42), "size": (1.80, 0.72)}   # the side above the waist is 2.7 cm in
+    v.info["height"] = 2.05
+    v.kind = "van"
+    return v
+
+
+C.SETS["van35"] = lambda: [van_1935()]
 
 
 def set_decades():

@@ -123,6 +123,7 @@ struct Gen {
     void plan_motorways();
     std::vector<std::vector<std::pair<i32, i32>>> motorway_lines; // tiles: the motorways' routes, simplified
     std::vector<i32> motorway_years; // the year each link opens
+    std::vector<std::pair<int, int>> motorway_ends; // the places each link joins
     std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const;
     std::vector<std::pair<i32, i32>> way_search(i32 ax, i32 ay, i32 bx, i32 by, int cls) const;
     void prepare_ways();

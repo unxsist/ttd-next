@@ -106,7 +106,7 @@ MATS = {
     "m_load_planks": (_s(186, 148, 98), 0.80, 0.0),         # fresh sawn softwood
     "m_load_wood_end": (_s(196, 164, 112), 0.85, 0.0),
     "m_bark": (_s(72, 60, 46), 0.92, 0.0),         # scrubbed cotton: the boat's pride (strings, fenders, Turk's heads, the tail)
-    "m_timber_tar_cloth": (_s(22, 21, 20), 0.66, 0.0),      # tarred cloths (class tar: stays black, no pale film)
+    "m_timber_tar_cloth": (_s(20, 19, 18), 0.88, 0.0),      # tarred cloths (class tar: stays black, no pale film)
     "m_paint_boat_black": (_s(24, 24, 24), 0.45, 0.0),
     "m_canvas": (_s(92, 84, 64), 0.92, 0.0),          # tarpaulin, weathered
     "m_canvas_tar": (_s(38, 37, 34), 0.75, 0.0),      # tarred black sheeting (narrowboat cloths, hatch tarpaulins)

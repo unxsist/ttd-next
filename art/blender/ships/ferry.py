@@ -77,7 +77,10 @@ def superstructure(H):
     zt = z3 + D3
     # the bridge windows: a wide band across the front, raked; the wings out to the ship's side
     yb = SUP[0] + 6.5
-    o += sk.window_row_y(yb, -2.6, 2.6, z3 + 1.2, z3 + 2.2, 6, toward=-1, frame=WHITE, gap=0.1, r=0.03)
+    o += sk.window_row_y(yb, -4.1, 4.1, z3 + 1.15, z3 + 2.2, 10, toward=-1, frame=WHITE, gap=0.09, r=0.03)       # the full-width bridge front
+    for xs_ in (-3.0, 3.0):            # searchlights on the visor, the horns
+        o.append(rs.revolve([(0, 0), (0.16, 0), (0.18, 0.24), (0, 0.26)], "Y", (xs_, yb - 0.4, z3 + 2.6), 12, "m_ship_dark", "searchlight", "bridge"))
+    o.append(rs.revolve([(0.0, 0.0), (0.07, 0.0), (0.08, 0.35), (0.16, 0.5), (0.0, 0.5)], "Y", (1.2, yb + 1.5, zt + 0.15), 10, "m_brass", "horn", "bridge"))
     o.append(sk.box(-4.4, 4.4, yb - 0.75, yb + 0.6, z3 + 2.32, z3 + 2.42, WHITE, 0.02, "sun_visor", "bridge", grid=0))
     for k in range(5):
         xv = -3.6 + k * 1.8

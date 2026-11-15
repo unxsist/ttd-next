@@ -29,9 +29,10 @@ from actors import clip, idle_c, walk_c, talk_c, step_c, SIT_A, SIT_B, SEAT_NOTE
 import motion2 as m2  # noqa: E402
 import figure  # noqa: E402
 
-C.CREASE = 1.0              # creases in the cloth and combed, broken hair: the close camera (plan, 12:50: "smooth clay dolls with helmet hair")
+C.CREASE = 0.38             # creases in the cloth and combed, broken hair: the close camera (plan, 12:50: "smooth clay dolls with helmet hair")
 figure.HAIR_DETAIL = 1.0
 figure.BAG_BOX = True
+C.EMIT_NUMPY = True         # five of the eight bakes off the GPU (each GPU bake is a child Blender)
 
 # ---------------------------------------------------------------- cuts (standard 1.72 m coordinates; the knee is at z 0.50, the ankle 0.085)
 

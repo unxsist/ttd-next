@@ -27,6 +27,9 @@ class UInstancedStaticMeshComponent;
 struct FWbMapData;
 namespace wb { struct Snapshot; }
 
+/** A small lamp that moves with something (a ship's or an aircraft's navigation lights), for this frame. */
+struct FWbLamp { FVector Pos = FVector::ZeroVector; FLinearColor Colour = FLinearColor::White; float Strength = 5.0f; float Size = 1.0f; };
+
 /** A ship as the screen needs it. */
 struct FWbShipView
 {
@@ -65,6 +68,7 @@ class WAYBILL_API FWbShips
 {
 public:
 	void Init(AActor* InOwner, FWbSteam* InSteam = nullptr);
+	TArray<FWbLamp>* Lamps = nullptr;   // where its navigation lights go this frame (FWbModes draws them)
 	/** Every frame with the ships placed for it. GameSeconds: the game's clock (the foam ages with it and stops when paused). */
 	void Update(const TArray<FWbShipView>& Ships, double GameSeconds, const FVector& CameraMap);
 	int32 NumFoamVerts() const { return FoamVerts; }
@@ -95,6 +99,7 @@ class WAYBILL_API FWbAir
 public:
 	void Init(AActor* InOwner);
 	void Update(const TArray<FWbAircraftView>& Aircraft, double GameSeconds, const FVector& CameraMap);
+	TArray<FWbLamp>* Lamps = nullptr;
 
 	/** A runway to light (from the 1950s): threshold to threshold, map metres, and its width. */
 	struct FRunway { FVector A, B; double Width = 45.0; int32 Year = 1950; };
@@ -195,6 +200,9 @@ private:
 	FWbShips Ships;
 	FWbAir Air;
 	FWbPlaced Parts;
+	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
+	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
+	void DrawLamps();
 	// Canals and locks (docs/core/api.md 22): the canal's pieces by chunk (32 x 32 tiles), found again only where the map
 	// changed; the locks' heads and chambers; the gate leaves and the chamber's water, which move.
 	FWbPlaced Canals;

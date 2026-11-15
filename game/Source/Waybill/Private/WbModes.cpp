@@ -290,6 +290,14 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.25 + 0.2 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
 				}
 			}
+			// Navigation lights: red to port, green to starboard, white at the masthead.
+			if (Lamps)
+			{
+				static const FName Port(TEXT("light_port")), Star(TEXT("light_starboard")), Mast(TEXT("light_mast"));
+				if (const FVector* A = Info->Anchors.Find(Port)) { Lamps->Add({ Body.Point(*A) + Origin, FLinearColor(1.0f, 0.12f, 0.08f), 6.0f, 0.6f }); }
+				if (const FVector* A = Info->Anchors.Find(Star)) { Lamps->Add({ Body.Point(*A) + Origin, FLinearColor(0.15f, 1.0f, 0.35f), 6.0f, 0.6f }); }
+				if (const FVector* A = Info->Anchors.Find(Mast)) { Lamps->Add({ Body.Point(*A) + Origin, FLinearColor(1.0f, 0.95f, 0.85f), 6.0f, 0.6f }); }
+			}
 			// Paddle wheels, rotor sails and radar turn (sidecar parts of kind rotor).
 			H.Rolled += Speed * Dt;
 			for (const FWbAssetPart& Part : Info->Parts)
@@ -541,6 +549,24 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 			FBatch& B = Bodies(A.Asset, Slot, Paint);
 			B.Xf.Add(Body.ToUE());
 			B.Custom.Append(Weather, WbWeather::NumFloats);
+			// Navigation lights (red left, green right, white tail), the red beacons flashing, landing lights low with the gear down.
+			if (Lamps)
+			{
+				const auto Lamp = [&](const TCHAR* Name, const FLinearColor& C, float K, float Size)
+				{
+					if (const FVector* At = Info->Anchors.Find(FName(Name))) { Lamps->Add({ Body.Point(*At) + Origin, C, K, Size }); }
+				};
+				Lamp(TEXT("light_nav_l"), FLinearColor(1.0f, 0.10f, 0.06f), 7.0f, 0.7f);
+				Lamp(TEXT("light_nav_r"), FLinearColor(0.12f, 1.0f, 0.30f), 7.0f, 0.7f);
+				Lamp(TEXT("tail"), FLinearColor(1.0f, 1.0f, 1.0f), 6.0f, 0.6f);
+				const double Beat = FMath::Fmod(GameSeconds + double(A.Id % 7) * 0.13, 1.1);
+				if (Beat < 0.12) { Lamp(TEXT("beacon_top"), FLinearColor(1.0f, 0.08f, 0.04f), 14.0f, 0.9f); Lamp(TEXT("beacon_bottom"), FLinearColor(1.0f, 0.08f, 0.04f), 14.0f, 0.9f); }
+				if (A.Gear > 0.5 && A.AboveGround > 2.0 && A.AboveGround < 250.0)
+				{
+					Lamp(TEXT("landing_l"), FLinearColor(1.0f, 0.97f, 0.9f), 30.0f, 1.4f);
+					Lamp(TEXT("landing_r"), FLinearColor(1.0f, 0.97f, 0.9f), 30.0f, 1.4f);
+				}
+			}
 			for (const FWbAssetPart& Part : Info->Parts)
 			{
 				if (!WbRail::FindMesh(Part.Mesh)) { continue; }
@@ -1009,6 +1035,8 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	bDemo = bInDemo;
 	Ships.Init(Owner, Steam);
 	Air.Init(Owner);
+	Ships.Lamps = &Lamps;
+	Air.Lamps = &Lamps;
 	Parts.Init(Owner, TEXT("station parts, depots, airports and piles"));
 	Canals.Init(Owner, TEXT("canals and locks"));
 	bInit = true;
@@ -1035,6 +1063,7 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		static bool bLit = false;
 		if (!bLit) { Air.SetRunways(Runways); bLit = true; }
 	}
+	Lamps.Reset();
 	Ships.Update(AllShips, GameSeconds, CameraMap);
 	if (!FollowWhat.IsEmpty())
 	{
@@ -1058,6 +1087,34 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	}
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
 	Air.Update(AllAir, GameSeconds, CameraMap);
+	DrawLamps();
+}
+
+void FWbModes::DrawLamps()
+{
+	UInstancedStaticMeshComponent* C = LampComponent.Get();
+	if (!C && Lamps.Num() == 0) { return; }
+	if (!C)
+	{
+		static UMaterialInterface* Lamp = LoadMaterial(TEXT("/Game/Generated/Materials/Modes/M_WbLamp.M_WbLamp"));
+		C = NewObject<UInstancedStaticMeshComponent>(Owner);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->NumCustomDataFloats = 4;
+		if (Lamp) { C->SetMaterial(0, Lamp); }
+		C->SetupAttachment(Owner->GetRootComponent());
+		C->RegisterComponent();
+		LampComponent = C;
+	}
+	TArray<FTransform> Xf;
+	Xf.Reserve(Lamps.Num());
+	for (const FWbLamp& L : Lamps) { Xf.Add(FTransform(FQuat::Identity, WbRail::ToUE(L.Pos), FVector(0.01 * L.Size))); }
+	if (C->GetInstanceCount() != Xf.Num()) { C->ClearInstances(); if (Xf.Num()) { C->AddInstances(Xf, false, true); } }
+	else if (Xf.Num()) { C->BatchUpdateInstancesTransforms(0, Xf, true, false, false); }
+	for (int32 i = 0; i < Lamps.Num(); ++i) { C->SetCustomData(i, { Lamps[i].Colour.R, Lamps[i].Colour.G, Lamps[i].Colour.B, Lamps[i].Strength }, false); }
+	C->MarkRenderStateDirty();
 }
 
 namespace

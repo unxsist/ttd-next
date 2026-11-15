@@ -373,11 +373,31 @@ def import_lods(asset_id, mesh, glb, vat):
             break
         try:
             got = SMES.import_lod(mesh, i, path)
-        except Exception as e:  # noqa: BLE001
-            log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported ({e})")
-            break
+        except Exception:  # noqa: BLE001
+            got = -1
         if got != i:
-            log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported (import_lod returned {got})")
+            # Unreal 5.8's import_lod takes no .glb: import the file as a mesh of its own in a scratch folder and copy
+            # its LOD0 in as LOD i (by slot name, so LOD0's materials stay)
+            tmp = f"{GEN}/_lodtmp/{asset_id}_lod{i}"
+            try:
+                if EAL.does_directory_exist(tmp):
+                    EAL.delete_directory(tmp)
+                made = import_file(path, tmp) or []
+                src = [a for a in made if isinstance(a, unreal.StaticMesh)]
+                if not src:
+                    log(f"IMPORT_NOTE {asset_id}: LOD{i}: the scratch import made no mesh ({[type(a).__name__ for a in made]})")
+                got = SMES.set_lod_from_static_mesh(mesh, i, src[0], 0, True) if src else -1
+                if src and got != i:
+                    log(f"IMPORT_NOTE {asset_id}: LOD{i}: set_lod_from_static_mesh -> {got} (source {src[0].get_name()}: "
+                        f"{src[0].get_num_lods()} LODs, {src[0].get_num_triangles(0)} tris; target has {mesh.get_num_lods()} LODs)")
+            except Exception as e:  # noqa: BLE001
+                log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported ({e})")
+                got = -1
+            finally:
+                if EAL.does_directory_exist(tmp):
+                    EAL.delete_directory(tmp)
+        if got != i:
+            log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported (returned {got})")
             break
         build = SMES.get_lod_build_settings(mesh, i)
         build.set_editor_property("generate_lightmap_u_vs", False)
@@ -446,7 +466,9 @@ def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask, sidecar=No
     slots = [str(m.get_editor_property("material_slot_name")).lower() for m in mesh.get_editor_property("static_materials")]
     # (Unreal 5.8 names it shape_preservation; the older preserve_area property is gone from Python.)
     keep_area = unreal.NaniteShapePreservation.PRESERVE_AREA
-    if any(n.startswith("foliage_") for n in slots) and settings.get_editor_property("shape_preservation") != keep_area:
+    # Only for plants (category nature): on a building with a few merged flower patches it enlarged the big flat roofs
+    # as the mesh got small on screen, as white sheets over the streets (v0.5b, office_1970_a; art-town's diagnosis).
+    if category == "nature" and any(n.startswith("foliage_") for n in slots) and settings.get_editor_property("shape_preservation") != keep_area:
         settings.set_editor_property("shape_preservation", keep_area)
         mesh.set_editor_property("nanite_settings", settings)   # setting the property rebuilds the mesh
     # <<< integration
@@ -512,7 +534,18 @@ def main():
     parts = collect_parts(sidecars)
     # a figure's lower levels of detail are files of their own (<id>_lod1.glb) but parts of its mesh, never assets
     lod_files = {l.get("mesh", "")[:-4] for side in sidecars.values() for l in ((side.get("vat") or {}).get("lods") or [])}
+    # and a figure's one-file LOD set (<id>_lodset.glb, art-people's 15 November test): Interchange keeps its three meshes
+    # apart, so it is never an asset either
+    lod_files |= {t[1] for t in todo if t[1].endswith("_lodset")} | {a for a in manifest if a.endswith("_lodset")}
     todo = [t for t in todo if t[1] not in lod_files]
+    for lod_id in sorted(lod_files & set(manifest)):      # imported as assets of their own before 15 November
+        cat = manifest[lod_id].get("category", "life")
+        folder = f"{ASSETS}/{cat}/{lod_id}"
+        if EAL.does_directory_exist(folder):
+            EAL.delete_directory(folder)
+        del manifest[lod_id]
+        state.pop(lod_id, None)
+        log(f"IMPORT_NOTE {lod_id}: a level of detail, not an asset: removed")
 
     def save():
         with open(MANIFEST, "w", encoding="utf-8") as f:

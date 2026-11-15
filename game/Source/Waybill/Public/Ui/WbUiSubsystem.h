@@ -120,7 +120,7 @@ private:
 	bool SaveGame(const FString& Name, const FString& Kind, const FString& Over, FString& OutProblem);
 	bool DeleteSave(const FString& File, FString& OutProblem);
 	/** Leaves this world for another: the curtain is drawn first, the level opens two frames later. */
-	void Travel(const FString& Options, const FString& What);
+	void Travel(const FString& Options, const FString& What, const FString& Picture = FString(), const FString& Caption = FString());
 	bool StartNewGame(const struct FWbUiAction& Action, FString& OutProblem);
 	void AskPreview(int32 Seed);
 	void PollPreview();
@@ -185,6 +185,38 @@ private:
 	FString TravelOptions;
 	FWbUiAction PendingNewGame;   // a new game waiting for its county to be made in its year
 	int32 TravelIn = -1;          // frames until the level opens (the curtain is drawn first)
+	uint32 LoadingSerial = 0;     // the load (FWbLoading) whose curtain this world keeps up
+	int32 LoadingFrames = 0;
+	void TickLoading();
+	void CopyToolLine(const struct FWbBuildState& St);
+	/** Quality pass: the model is read at most 8 times a second (or at once when dirty); between, only what moves. */
+	void RefreshMoving(const wb::Snapshot& S);
+	double ModelReadAt = -100.0;
+	bool bModelDirty = true;
+	const void* LastModelPlaces = nullptr;
+	TMap<uint32, int32> VehicleThingAt;
+	// What ApplyReal spends, by part (books, lines, stations, flows, industries, trains, towns, the rest), logged every 10 s.
+	uint64 ApplyLapAt = 0;
+	const TCHAR* ApplyLapName = TEXT("Start");
+	TMap<FString, double> ApplyLaps;
+	int32 ApplyCalls = 0;
+	void ApplyLap(const TCHAR* Next)
+	{
+		const uint64 Nw = FPlatformTime::Cycles64();
+		ApplyLaps.FindOrAdd(ApplyLapName) += FPlatformTime::ToMilliseconds64(Nw - ApplyLapAt);
+		ApplyLapAt = Nw; ApplyLapName = Next;
+	}   // a train's thing in Ui->Things (UpdateThings), for RefreshMoving
+	void FillSampleToolLine(bool bRefused);
+	/** Quality pass: what the interface costs the game thread, summed over 10 s and logged (ReportCost). */
+	struct FCostAcc { double View = 0, Mini = 0, Pick = 0, Frame = 0, Flush = 0, Sim = 0, World = 0, Live = 0, Rest = 0, WorstPaint = 0, Since = 0; int64 Commands = 0; int32 Paints = 0, Ticks = 0; };
+	FCostAcc UiCost, LastCost;
+	void ReportCost();
+	bool bToolLineSample = false;
+	bool bWasLaying = false;
+	// Quality pass: a new game's region being made for its year (perf-cpu's FWbRegionMaker; WbUiMenus.cpp)
+	TSharedPtr<struct FWbRegionJob, ESPMode::ThreadSafe> RegionJob;
+	FString RegionBase, RegionCompany;
+	int32 RegionYear = 1935;     // scripts: "toolline sample", a stand-in line for review shots
 	int32 AutosaveMonth = -1;     // the economy month the last autosave (or the start) was at
 	double DriftT = 0.0;
 	FString ThumbFor;             // the saved game whose picture the next screenshot is (no interface on it)

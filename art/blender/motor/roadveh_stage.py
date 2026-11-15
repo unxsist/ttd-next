@@ -554,7 +554,8 @@ def main():
             objs = couple(vid, 1.8, yy, 0.0, tint, 51 + k, c[5] if len(c) > 5 else None) if vid.startswith(("lorry_", "tram_")) else place(vid, 1.8, yy, 0.0, tint, 51 + k)[0]
             L = sidecar(vid)["length"] + (sidecar(c[5])["length"] - 2.0 if len(c) > 5 else 0.0)
             for nm, az, dist, el in (("close", 214.0, 6.5 + 1.0 * L, 16.0), ("side", 262.0, 5.5 + 0.9 * L, 9.0)):
-                wb.gamecam(objs, wb.out("roadveh", f"{key}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
+                wb.gamecam(objs, wb.out("roadveh", f"{key}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + ((sidecar(c[5] if len(c) > 5 else sidecar(vid)["trailer"])["length"] / 2.0 - 1.0) if (len(c) > 5 or sidecar(vid).get("trailer")) else 0.0),
+                                   0.8 if "bus" not in vid else 1.9),
                            ground=False, figure=False, samples=samples, res=res, look=stage.LOOK, ground_z=0.0, **sun)
             drop(objs)
     print("ROADVEH_STAGE done")

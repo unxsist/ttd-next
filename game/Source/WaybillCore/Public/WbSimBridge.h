@@ -105,6 +105,8 @@ public:
 	 */
 	bool LoadSaved(const FString& ContentDir, const FString& SaveFile, FString& OutError);
 	bool Save(const FString& SaveFile, FString& OutError) const;
+	/** big maps and memory: the same, captured now and encoded and written on a worker thread (autosaves). False when the last one still writes. */
+	bool SaveInBackground(const FString& SaveFile, FString& OutError);
 	static FString SaveDir();
 	/** True when the world came from a saved game (LoadSaved), not from a map. */
 	bool IsFromSave() const { return bFromSave; }

@@ -62,8 +62,8 @@ MATS = {
     "nosnow_air_fan": (srgb(120, 124, 128), 0.32, 1.0),       # titanium fan
     "m_air_seam": (srgb(104, 106, 108), 0.50, 0.3),              # panel seams, door gaps, hinge lines
     "m_rotor_disc": (srgb(40, 40, 42), 0.6, 0.0),             # the blur disc's colour; the engine makes it see-through
-    "glass_cockpit": (srgb(28, 34, 40), 0.05, 0.0),
-    "glass_cabin": (srgb(22, 26, 30), 0.05, 0.0),
+    "glass_cockpit": (srgb(36, 46, 58), 0.05, 0.0),        # deep blue-grey: reads as glass with a sky in it, not a hole
+    "glass_cabin": (srgb(32, 40, 50), 0.06, 0.0),
     "emit_nav_red": (srgb(255, 40, 30), 0.3, 0.0),
     "emit_nav_green": (srgb(40, 255, 90), 0.3, 0.0),
     "emit_beacon": (srgb(255, 60, 40), 0.3, 0.0),
@@ -382,7 +382,7 @@ def orient_out(ob, out_fn):
     return ob
 
 
-def side_windows(fus, ys, z0, z1, wdt, r, slot="glass_cabin", frame_slot="m_air_seam", off=0.012, frame=0.012, name="windows"):
+def side_windows(fus, ys, z0, z1, wdt, r, slot="glass_cabin", frame_slot="m_air_seam", off=0.012, frame=0.022, name="windows"):
     """Rows of windows on both sides of a fuselage at stations ys, from z0 to z1, each wdt wide: glass on a dark frame."""
     out = []
     # as few triangles as the skin's curvature allows: a fan where its chord stays above the skin, rings where it would dip
@@ -1062,7 +1062,7 @@ def code(seed, n=4, prefix="W"):
 
 
 # the companies of the eras (invented, place-like, after the game's own counties): one title per era
-COMPANY = {"1925": "VALE AIR MAIL", "1930": "HOLLOWBROOK AIR", "1955": "MARLVALE AIRWAYS", "1995": "ALDERMERE", "2040": "FERNWAY"}
+COMPANY = {"1925": "VALE AIR MAIL", "1930": "HOLLOWBROOK AIR", "1955": "MARLVALE AIRWAYS", "1975": "SKYVALE", "1995": "ALDERMERE", "2040": "FERNWAY"}
 
 
 def word(seed, n=7):
@@ -1280,11 +1280,11 @@ def _logo(era, kind):
     return load_mask(path, cols=spec.get("cols", 260), crop=spec.get("crop"), thr=spec.get("thr", 0.5), invert=spec.get("invert", False))
 
 
-def company_title(fus, era, y0, y1, z0, h, seed=1, slot="m_air_livery"):
+def company_title(fus, era, y0, y1, z0, h, seed=1, slot="m_air_livery", off=0.006):
     """The airline's wordmark (traced from its GPT-image decal sheet when there is one), else block capitals."""
     m = _logo(era, "word")
     if m is not None:
-        return fus_decal(fus, m, y0, y1, z0, h, slot=slot, name="title")
+        return fus_decal(fus, m, y0, y1, z0, h, slot=slot, name="title", off=off)
     return fus_titles(fus, y0, y1, z0, h, slot=slot, seed=seed, text=COMPANY[era])
 
 

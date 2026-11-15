@@ -10,12 +10,12 @@
   "min": [
    -7.4829,
    -3.9828,
-   -0.133
+   -0.1317
   ],
   "max": [
    7.483,
    2.983,
-   10.9231
+   10.9436
   ]
  },
  "parts": [],
@@ -48,12 +48,12 @@
   "chimney_a": [
    -4.3,
    0.425,
-   9.9763
+   10.0118
   ],
   "chimney_b": [
    4.8,
    0.85,
-   10.9231
+   10.9436
   ],
   "soot_canopy_a": [
    -4.442,
@@ -71,7 +71,7 @@
    4.15
   ]
  },
- "tris": 49423,
+ "tris": 49132,
  "materials": [
   "m_brick",
   "m_ashlar_trim",
@@ -81,6 +81,7 @@
   "m_brass",
   "m_lead",
   "m_enamel",
+  "m_signs_1890",
   "m_iron_paint",
   "emit_lamp",
   "foliage_weeds",
@@ -90,8 +91,8 @@
   "m_iron"
  ],
  "vertex_color": true,
- "textures": 12,
- "bytes": 26785868,
+ "textures": 15,
+ "bytes": 32245840,
  "problems": [],
  "notes": "Split level: the platform-side floor and the paved apron under the canopy are at z = 1.40 (platform top above terrain); the road side (+Y) stands on the terrain at z = 0 with the public entrance at road level. The mesh is 15.0 x 7.0 m and is set 0.5 m toward -Y in its 2 x 1 footprint so the apron edge (y = -3.98) meets the back of the platform in the track tile; use platform_side_plain_8m (no fence) in front of it. Vertex colour RGB is the tint of every painted, slate, clay and stone part: it must multiply base colour. Anchors: chimney_a, chimney_b (pot tops), door (platform side), door_road, clock (centre of the blank drum clock), light_a / light_b / light_c (the flames of three gas lanterns whose panes are the emit_lamp slot). No text anywhere.",
  "wmask": {
@@ -99,12 +100,12 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 19.2,
-  "coverage": 0.399,
-  "area_m2": 1133.8,
-  "borrowed_faces": 2892,
-  "seconds": 7.4,
-  "device": "GPU",
+  "px_per_m": 19.7,
+  "coverage": 0.422,
+  "area_m2": 1139.47,
+  "borrowed_faces": 2727,
+  "seconds": 6.7,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -116,9 +117,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.384,
-   0.089,
-   0.288,
+   0.383,
+   0.042,
+   0.292,
    0.325
   ]
  },

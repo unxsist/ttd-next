@@ -1,0 +1,4 @@
+# build-lead review runs: the line tags drawn by the world, double track with signals every 8
+build.part_tags = 1
+build.tracks = 2
+build.signal_every = 8

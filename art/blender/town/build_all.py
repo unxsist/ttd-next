@@ -112,9 +112,9 @@ def build_planter_1965(seed=3):
         g.add([(a[0], a[1], h), (b[0], b[1], h), (c[0], c[1], h), (d[0], d[1], h)], [(0, 1, 2, 3)], "m_stone_concrete", (0.9, 0.89, 0.86))
         g.add([(d[0], d[1], h), (c[0], c[1], h), (c[0], c[1], h - 0.08), (d[0], d[1], h - 0.08)], [(0, 1, 2, 3)], "m_stone_concrete", (0.7, 0.7, 0.68))
     g.add([(p[0], p[1], h - 0.08) for p in inner], [tuple(range(6))], "m_matte", mats.srgb("#3E3226"))
-    for k in range(5):
+    for k in range(3):
         a = rng.uniform(0, 2 * math.pi)
-        rr = rng.uniform(0.0, 0.55)
+        rr = rng.uniform(0.0, 0.45)
         T.plant(g, P, rng.choice(("flowers_patch_a", "flowers_patch_b", "flowers_patch_a")), (rr * math.cos(a), rr * math.sin(a), h - 0.08), rng, 0.55)
     return {"main": g, "plants": P, "notes": "Precinct planter of the 1960s (free object), 2.2 m across, bedding plants in flower."}
 
@@ -228,9 +228,10 @@ def build_allotment(seed=13):
                 g.tube([(x, y - 0.12, 0.0), (x + 0.02, y, 1.9)], 0.012, "m_timber_bare", (0.75, 0.68, 0.55), segs=4)
                 g.tube([(x, y + 0.12, 0.0), (x + 0.02, y, 1.9)], 0.012, "m_timber_bare", (0.75, 0.68, 0.55), segs=4)
             g.box((-3.0, y - 0.15, 0.0), (0.5, y + 0.15, 1.6), "m_planting", (0.6, 0.72, 0.42))
-        else:
-            for k in range(8):
-                T.plant(g, P, "grass_tuft_b" if (i + k) % 3 else "flowers_patch_a", (-3.0 + k * 0.45, y, 0.0), rng, 0.35 if (i + k) % 3 else 0.3)
+        else:     # a row of greens (flat planting: the flora meshes cost thousands of triangles each), flowers at one end
+            g.box((-3.0, y - 0.18, 0.0), (0.6, y + 0.18, 0.22), "m_planting", vg.tint((0.55, 0.7, 0.4), rng, 0.12, 0.05))
+            if i in (0, 6):
+                T.plant(g, P, "flowers_patch_a", (0.9, y, 0.0), rng, 0.35)
     sc = vg.paint_ref("1890", "garage")
     with g.paint("garage", base=sc, slots=("m_paint",)):
         g.box((1.4, 0.8, -0.05), (3.2, 3.2, 2.0), "m_paint", sc, bevel=True)
@@ -242,9 +243,11 @@ def build_allotment(seed=13):
 
 
 import t2050 as T  # noqa: E402
+import houses  # noqa: E402
 
 ASSETS = {
     "prop_town_paint_test": dict(build=build_paint_test, category="prop", wmask=False),
+    **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008) for k, v in houses.HOUSES.items()},
     "prop_town_bunting_a": dict(build=build_bunting, category="prop"),
     "prop_town_planter_1965_a": dict(build=build_planter_1965, category="prop", strict=False),      # the plants can push the bounds off centre
     "prop_town_bikes_a": dict(build=build_bikes, category="prop"),
@@ -267,7 +270,7 @@ def make(asset_id, do_export=True, shots=()):
     if do_export:
         wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=built["main"].anchors, notes=built.get("notes", ""),
                         vertex_color="ACTIVE", strict=spec.get("strict", True), wmask=spec.get("wmask"),
-                        extra={"made_by": "art/blender/town", **spec.get("extra", {}),
+                        extra={"made_by": "art/blender/town", **spec.get("extra", {}), **({"suggested_age": built["age"]} if "age" in built else {}),
                                **({"paint": {"era": ("1890", "1930", "1965", "1995", "2045").index(built["main"].era)}} if built["main"].painted else {})})
     for shot in shots:
         wb.gamecam([ob], wb.out(f"{asset_id}_{shot}.jpg"), shot=shot)

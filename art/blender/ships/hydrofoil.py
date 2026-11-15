@@ -151,6 +151,7 @@ def decks(H):
     o += sk.rail([(-2.3, 13.45, float(H.sheer(13.45))), (2.3, 13.45, float(H.sheer(13.45)))], h=0.95, posts=1.1, slot=WHITE, rows=3, name="transom_rail")
     o += H.strake_bar(-12.8, 13.3, DZ - 0.1, r=0.06, slot="m_ship_black", name="rubbing")
     o += H.strake_bar(-11.0, 13.2, 0.35, r=0.03, slot=P2, name="stripe")
+    o += sk.hull_name(H, "hydrofoil_1965", (0.0, 0.25, 0.6, 0.42), -8.8, 0.62, 2.4, 0.32)                     # SKIMMER
     o += sk.lifebuoy(2.47, 11.0, float(H.sheer(11.0)) + 0.6, side=1)
     return o
 

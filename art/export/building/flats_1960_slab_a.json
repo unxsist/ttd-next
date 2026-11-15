@@ -8,7 +8,7 @@
  "length": null,
  "bounds": {
   "min": [
-   -31.25,
+   -31.235,
    -7.45,
    -0.5
   ],
@@ -31,7 +31,7 @@
    0.2
   ]
  },
- "tris": 49740,
+ "tris": 46848,
  "materials": [
   "m_paint",
   "m_zinc",
@@ -42,6 +42,7 @@
   "m_stone_concrete",
   "emit_room",
   "m_brick_red",
+  "m_signs_1965",
   "m_iron",
   "m_matte",
   "m_roof_clay_plain",
@@ -49,8 +50,8 @@
   "m_paving_gravel"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 32567984,
+ "textures": 18,
+ "bytes": 35205388,
  "problems": [],
  "notes": "People living here: 200. Concrete and Sodium: a deck-access slab of ten storeys, 62 m long, in precast panels: an access deck on every floor along the street side with front doors, kitchen windows and what people leave outside, two stair and lift towers glazed at the landings (sodium-lit, emit_sodium), a passage through the ground floor, stores behind painted doors, drying balconies on the back, tank room and aerials on the roof. Anchors: door, door_b (the two stair towers). Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -59,11 +60,11 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 4.4,
-  "coverage": 0.448,
-  "area_m2": 24187.74,
-  "borrowed_faces": 11849,
-  "seconds": 19.1,
-  "device": "GPU",
+  "coverage": 0.452,
+  "area_m2": 24075.13,
+  "borrowed_faces": 10564,
+  "seconds": 15.1,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -75,10 +76,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.263,
-   0.011,
-   0.135,
-   0.191
+   0.267,
+   0.004,
+   0.134,
+   0.195
   ]
  },
  "footprint_m": [

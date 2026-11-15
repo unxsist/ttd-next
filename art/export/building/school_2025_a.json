@@ -1,0 +1,114 @@
+{
+ "id": "school_2025_a",
+ "category": "building",
+ "footprint_tiles": [
+  5,
+  4
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -19.4,
+   -15.4,
+   -0.25
+  ],
+  "max": [
+   19.4,
+   15.4,
+   9.8071
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   12.9,
+   -5.4,
+   0.0
+  ],
+  "tree_0": [
+   3.0,
+   -12.5,
+   0.0
+  ],
+  "tree_1": [
+   9.0,
+   -12.5,
+   0.0
+  ],
+  "tree_2": [
+   15.0,
+   -12.5,
+   0.0
+  ],
+  "tree_3": [
+   -16.0,
+   15.0,
+   0.0
+  ]
+ },
+ "tris": 13228,
+ "materials": [
+  "m_brick_lime",
+  "m_timber_clad",
+  "m_ashlar_trim",
+  "m_timber_new",
+  "glass_window",
+  "m_alu",
+  "nosnow_interior",
+  "m_paint",
+  "m_zinc",
+  "m_solar",
+  "glass_office",
+  "m_sedum",
+  "m_civic_1965",
+  "m_matte",
+  "m_iron",
+  "m_paving_slab",
+  "glass_water_puddle",
+  "m_planting"
+ ],
+ "vertex_color": true,
+ "textures": 25,
+ "bytes": 38918228,
+ "problems": [],
+ "notes": "Primary school of 2024 on 5 x 4 tiles (front -Y): pale brick and timber boarding with coloured window surrounds (paint groups 'panel_a', 'panel_b', units 1..7), a solar monopitch roof, a glazed hall under a planted timber canopy with the name, a green games court with coloured lines in a fence ('iron'), a rain garden. Anchors: door, tree_0..3. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
+ "wmask": {
+  "file": "school_2025_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 10.9,
+  "coverage": 0.659,
+  "area_m2": 5842.49,
+  "borrowed_faces": 540,
+  "seconds": 51.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.21,
+   0.012,
+   0.071,
+   0.413
+  ]
+ },
+ "footprint_m": [
+  39.0,
+  31.0
+ ],
+ "made_by": "art/blender/civic",
+ "age": 0.25,
+ "suggested_age": 0.25,
+ "height_m": 9.81,
+ "paint": {
+  "era": 3
+ }
+}

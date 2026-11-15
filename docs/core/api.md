@@ -1620,6 +1620,12 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   - `weight <n>` in the registry (default 100): how often a type is picked among the types that fit the
     same plot, class and years (variants of a terrace: slate 60, tile 40). The region generator honours it
     (section 23); town growth does not yet.
+  - `site <square|corner|water|green|edge>` in the registry (ObjectType::site, default none): where the region
+    generator sets a town's landmark rather than by plot: fronting the market square, on a street corner, beside
+    the water (a quay, the river front), inside a park it laid out, or at the town's edge (a cleared site by a
+    road). How many: `per <people>` (up to 3), else one in each market town and city. Types with a site are never
+    picked as ordinary plot buildings. Its years apply whether or not it has a height class; a `keep` type
+    stands on after its last year.
   - The plan's industry blocks take industry-plot buildings only (the 1935 factory). Nothing else
     stands there, and no street runs into them. Their land is tried last.
   - Measured on the 4 km county: by 1975 a cinema, a civic centre, a factory and a 1960s garage.
@@ -1690,7 +1696,8 @@ says how busy each road is. `present::road_traffic_per_hour(snapshot, x, y)` and
 `present::road_traffic(snapshot, per_tile)` (every tile, row by row) give vehicles an hour on a road
 tile, both ways together, 0 off the road. It follows the calendar year (carts and a few motors in
 1850, rising to its height about 1990, a little less from 2030), the road's class (in a town of
-10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900), the town it
+10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900; a motorway 2,400 both ways,
+and at least 60 % of that out in the country: through traffic; its corridor none), the town it
 belongs to (the nearest within 64 tiles: by the square root of its people), and where it lies in it
 (full at the centre, a third at its edge, falling to a tenth of that in the country).
 `present::motor_share_permille(year)` is how much of it is motor traffic (none before 1895, all
@@ -2687,8 +2694,10 @@ u8 hedge_on_edge(const Map& m, i32 x, i32 y, Edge e);   // the kind on any edge 
 u8 hedge_diagonal(const Tile& t, bool* nw_se);           // the diagonal's kind and direction
 ```
 
-Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place), so the engine and
-the core agree without storing them. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
+Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place). The region generator
+already stands those trees as sparse tile forest on the hedge's own tile (an oak, now and then a lime or beech,
+density 55-85), so **the engine draws no extra trees for kHedgeRow**: the hedge itself, and the tile's forest as
+everywhere. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
 field).
 
 **Draw with `hedge_drawn(map, x, y, edge)` and `hedge_diagonal_drawn(map, x, y)`**, not the raw bits: a hedge
@@ -2840,6 +2849,9 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
 - `cmd::remove_road_bridge(hx, hy)` (70) takes one away whole from either end, a fifth back. It is refused
   while a vehicle's way runs over it.
 - `road_bridge_from(map, hx, hy, heading)` gives the bridge leaving a node.
+- `road_node_goes_on(map, hx, hy)` is true where a road bridge or a slip link starts or ends at a node.
+  An arm out to that node has no road tile behind it, so any tidy-up of arms "into nothing" must keep
+  it (the region's town streets once cut the slip roads off their links).
 - Vehicles cross them as one move: their steps have `RoadStep::bridge` set, and `road_lane_at` gives the
   deck's height.
 - **For the engine:** `RoadGeometry::bridges` (`RoadBridgeView`: ends, heading, pieces, top, kind, its
@@ -2848,7 +2860,7 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
 - The old straight water bridges of the tile drag (`kTileRoadDeck`) stay as they were; the node drag makes
   records.
 
-### 24.6 Motorways (on main; interchanges not yet)
+### 24.6 Motorways (on main)
 
 - **The class.** `kRoadMotorway` (5), from 1960 (`NotOnSale` before).
   - One path of tiles with two arms each: straights and chords, and big curves of 400 m or more. No
@@ -2864,8 +2876,25 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
   - Nothing else may be built there (`Err::MotorwayInTheWay`); towns keep off it.
   - Roads and railways cross it on bridges (24.5); the drags do that by themselves.
   - Taking a motorway away takes its corridor.
-- **Joining it.** An ordinary road joins a motorway only end-on: lay an arterial or main road up to the
-  motorway's end node, in line. Interchanges (diamonds) come later.
+- **Joining it.** An ordinary road joins a motorway end-on (an arterial or main road laid up to the
+  motorway's end node, in line), or at an **interchange**.
+- **A diamond interchange**: `cmd::build_interchange(hx, hy, heading, slip_cls)` (72), where a road crosses the
+  motorway (over it on a bridge, or under it).
+  - `(hx, hy)` is the motorway's centre-line node where the crossing road's tile column (or row) begins; `heading`
+    is the motorway's (0, 2, 4, 6: axis motorways for now).
+  - It needs the motorway straight for 20 tiles either side, and the crossing road on the ground within 16 tiles
+    on both sides.
+  - It lays four slip roads, 3 tiles out from the centre line, beside the corridor. Each runs along its line and
+    then diagonally out to a T junction where the crossing road is first on the ground.
+  - Four **links** join them to the motorway: `Map::road_links` (`RoadLink`: from node A to node B in a heading, the
+    lane easing sideways from the motorway's outer lane to the slip road's over 80 m, 70 km/h). They are saved in
+    'RGEO'.
+  - Vehicles route over the links. Their steps are `kMoveLink` (`RoadStep::bridge` is then the link's index + 1),
+    and `road_lane_at` places them on the taper. `road_next_steps` offers the links to ambient traffic too.
+  - For the engine: draw each link as a slip lane from A's lane to B's along `road_lane_at` (a step with
+    `move = kMoveLink`). The slip roads themselves are ordinary road runs.
+- **Joining the ends of a drag**: a node drag or polyline that ends (or starts) at the edge of a road tile joins
+  it: that tile gains the arm.
 - **Building.** `RoadDragOptions::cls = 5` on the node drag or `road_polyline`. It costs ¤600 per tile
   per generation, corridor included. It upgrades an ordinary road in line in place.
 - **Lanes.** Vehicles keep to the outer lane.
@@ -2884,6 +2913,10 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
     `road_polyline`, its curves and bridges. A plan whose year has passed is laid at once.
   - If something stands in its way (a station, a building, steep ground), it tries again each year
     (`MotorwayPlan::tries`).
+  - Its interchanges: the plan's nodes when it gives them (built once their crossing roads are there,
+    `MotorwayPlan::built`). Without nodes the authority places its own: on every straight axis stretch of 45
+    tiles or more whose middle lies within 2.5 km of a town, it lays a main road across (16 tiles each side,
+    bridging by itself), joins it to the town's nearest street, and builds a diamond, one per town per link.
   - `World::motorway_plans`, saved in 'RGEO'.
 
 ### 24.7 Road vehicles
@@ -2905,6 +2938,11 @@ Vehicles still hand `RoadVehicleView` to:
 
 Speeds on arcs are v = sqrt(a R_lane): car 2.5, bus and rigid lorry 1.8, articulated lorry
 1.3 m/s^2. Following, the box rule, turning round, stops: mechanics 14 8.3.
+
+Long routes are led by a coarse guide over tile chunks (mechanics 14 8.8). It lives in
+`World::road_cache` (`guide_*`), is derived and is never saved. `wb_road_scene --links` lists the
+slip links and whether each can be driven onto and off. `--stress` reports motorway traffic, where
+the queues are, and how often the map is written each tick.
 
 ### 24.8 Saving
 
@@ -3050,3 +3088,58 @@ real world when it runs. Planners on several threads take turns on the copy.
 `build/core/wb_drag_probe --state region.wbsave --drags 600` drags between random points of a
 map and prints how many plans are buildable, why the others are not, and the time of
 `drag_track` and `plan`. Measured figures are below as each piece lands.
+
+### 25.6 Double track and signals in one drag
+
+```cpp
+tool::DragOptions o;
+o.tracks = 2;          // a second line a track over, on the left of the drag's direction (o.twin_right: the right)
+o.signal_every = 8;    // signals every 8 pieces (0: none)
+o.signals_one_way = false;
+Command c = tool::drag_track(map, content, a, b, o);   // or route_track
+```
+
+- **The second line** follows the first a tile over on straights and on the parallel diagonal of the same
+  tiles on diagonals, joined node to node through the bends (shorter on the inside of a bend, longer on
+  the outside). It is profiled to the first line's level tile by tile, so it shares its structures: twin
+  decks over a valley, twin bores, banks and cuttings side by side. Its items follow the first line's in
+  the command: `Command::a[3]` the first line's item count, `a[5]` the second's. `Plan::parts` and
+  `Plan::profile` describe the first line. A double drag lays kinks, not big curves.
+- **Signals** come with the track in the same command (`TrackItem::signals`: bit 0 for a train running the
+  piece from its end A to B, bit 1 the other way; `PlanItem::signal` in the plan; ¤60 a signal). One every
+  `signal_every` pieces, never on a turnout, a crossing, a bridge's end tile or the line's last piece.
+  Single track: a pair at each place (the track stays two-way), or one-way in the drag's direction.
+  Double track: each line one-way, left-hand running (trains in the drag's direction on the left line;
+  with `twin_right`, on the right).
+- One command, one undo: the double line with its signals.
+
+### 25.7 The snapshot's slow lists are shared (`SharedList`)
+
+`Snapshot::towns`, `lines`, `industries` and `flows` are `wb::SharedList<T>`: read them as a const
+`std::vector` (`size()`, `empty()`, `[]`, range-for, `begin`/`end`, `front`/`back`, `data()`, or as a
+`const std::vector<T>&`). They are made again once a second of game time, when the map's picture is new,
+and after any command; the snapshots between share one copy (they were allocated and freed every tick:
+thousands of records on the 32 km region). Station statuses, trains, road vehicles, ships and aircraft are
+still made every tick. The map's picture (`Snapshot::map`) is taken again at once when track, names or a
+command changed it, and at most every 10 ticks when only the towns' own building moved the land.
+
+### 25.8 Platforms that size themselves
+
+```cpp
+Command c = tool::platform_for(map, x, y, axis, longest_train_mm);   // longest_train_mm: max TrainView::length_mm, 0 none
+```
+
+Long enough for the company's longest train plus 2 m at each end (whole tiles, 3 to 24; five tiles before
+the first train), along the track under tile (x, y) (else `axis`), centred on it as far as it can be while
+both ends stay clear of turnouts, crossings, roads, buildings and other stations. Otherwise as
+`tool::platform` (the level that moves least earth, relaying track that climbs).
+
+### 25.9 A drag onto a station lays its throat
+
+With `DragOptions::station_throat` (off by default: scripted layouts lay their own), a single-track drag (`drag_track` or `route_track`) that ends on the end of a platform track, its last
+pieces running straight on into it, also joins the station's other platform tracks beside that one (up to
+eight each side): a ladder per side, a diagonal spine leaving the line one tile per track before the
+station and a straight from each of its nodes to the next track's end, flat at the platform's level. Every
+track can then be reached from the line and the line from every track. The pieces come after the line's
+own items (counted in `Command::a[5]` with a double track's second line). Not yet: a drag that starts from
+a platform end, and double track into a station.

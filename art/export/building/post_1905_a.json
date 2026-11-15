@@ -1,0 +1,94 @@
+{
+ "id": "post_1905_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.45,
+   -7.45,
+   -0.37
+  ],
+  "max": [
+   8.1,
+   7.45,
+   17.45
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -7.4,
+   -6.9,
+   0.0
+  ]
+ },
+ "tris": 20149,
+ "materials": [
+  "m_stone_ashlar",
+  "m_brick_red_stock",
+  "m_brick_red",
+  "m_ashlar_trim",
+  "m_roof_slate_b",
+  "m_iron",
+  "nosnow_interior",
+  "m_paint",
+  "m_brass",
+  "m_matte",
+  "m_civic_1905",
+  "glass_window",
+  "m_timber_bare",
+  "m_paving",
+  "m_paving_setts",
+  "glass_water_puddle"
+ ],
+ "vertex_color": true,
+ "textures": 27,
+ "bytes": 46894024,
+ "problems": [
+  "footprint: 15.55 x 14.90 m does not fit 2 x 2 tiles with 0.5 m margin (15.0 x 15.0 m)"
+ ],
+ "notes": "Head post office of 1906 on 2 x 2 tiles at a street corner (corner -X/-Y; the +X wall a party wall, strict=False): banded red brick and white stone, a stone ground floor of round-arched windows, a canted corner door under an open cupola with a copper dome, a balustrade, a red pillar box by the door. Anchors: door. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
+ "wmask": {
+  "file": "post_1905_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 16.9,
+  "coverage": 0.461,
+  "area_m2": 1686.59,
+  "borrowed_faces": 877,
+  "seconds": 12.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.324,
+   0.041,
+   0.209,
+   0.507
+  ]
+ },
+ "footprint_m": [
+  15.0,
+  15.0
+ ],
+ "made_by": "art/blender/civic",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 17.45,
+ "paint": {
+  "era": 0
+ }
+}

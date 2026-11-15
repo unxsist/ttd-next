@@ -158,7 +158,7 @@
    2.6
   ]
  },
- "tris": 66278,
+ "tris": 66790,
  "materials": [
   "m_paint_charcoal",
   "m_paint_band_red",
@@ -173,15 +173,16 @@
   "m_paint_black_matt",
   "nosnow_lens_dark",
   "nosnow_seat",
-  "m_paint_po_letter"
+  "m_paint_po_letter",
+  "m_paint_coach_grey"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4520196,
+ "bytes": 4571976,
  "problems": [],
  "notes": "Curlew class (2005), diesel. Bogies: one mesh used twice, each entry lists its wheelsets. Lamps: the -Y end's head lamps lit (emit_head), the +Y end's tail lamps (emit_tail); swap per instance when the +Y end leads. left = -X, right = +X.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 21.0,
- "tris_all_parts_drawn": 200214,
+ "tris_all_parts_drawn": 200726,
  "material_params": {
   "m_paint_charcoal": {
    "base_color_linear": [
@@ -307,6 +308,15 @@
     0.6308
    ],
    "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_paint_coach_grey": {
+   "base_color_linear": [
+    0.4233,
+    0.4452,
+    0.4342
+   ],
+   "roughness": 0.42,
    "metallic": 0.0
   },
   "nosnow_carbon": {
@@ -462,6 +472,18 @@
    "normal_strength": 0.14,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_coach_grey": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
   }
  },
  "wmask": {
@@ -469,11 +491,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 72.5,
-  "coverage": 0.724,
-  "area_m2": 578.17,
-  "borrowed_faces": 2112,
-  "seconds": 28.5,
+  "px_per_m": 73.5,
+  "coverage": 0.734,
+  "area_m2": 569.99,
+  "borrowed_faces": 2416,
+  "seconds": 19.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -486,10 +508,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.277,
+   0.267,
    0.14,
-   0.115,
-   0.322
+   0.112,
+   0.332
   ]
  }
 }

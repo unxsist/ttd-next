@@ -1,0 +1,76 @@
+{
+ "id": "wheel_horse_van_f",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.093,
+   -0.45,
+   -0.4475
+  ],
+  "max": [
+   0.057,
+   0.45,
+   0.4475
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1104,
+ "materials": [
+  "nosnow_rubber",
+  "m_wood",
+  "m_chrome"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 99372,
+ "problems": [],
+ "notes": "wheel of van_1850_horse_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "part_kind": "wheel",
+ "wmask": {
+  "file": "wheel_horse_van_f_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 103.6,
+  "coverage": 0.216,
+  "area_m2": 1.32,
+  "borrowed_faces": 0,
+  "seconds": 9.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.374,
+   0.274,
+   0.198,
+   0.484
+  ]
+ },
+ "part_of": "van_1850_horse_a",
+ "surfaces": {
+  "m_wood": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.55
+}

@@ -246,6 +246,7 @@ struct KSeg {
 };
 int step_segments(const Map& map, const RoadStep& s, double lane, KSeg* out) {
     if (s.len == 0) return 0;
+    if (s.move == kMoveLink) return 0; // (its gentle taper: no swing)
     if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok) {
         const TrackCurve& c = map.road_curves[s.curve - 1u];
         const CurveInfo& info = map.road_curve_info[s.curve - 1u];
@@ -340,6 +341,42 @@ void road_lane_at(const Map& map, const Terrain* terrain, const RoadStep& s, dou
     if (s.tile >= map.tile_count()) return;
     if (along_mm < 0) along_mm = 0;
     if (along_mm > s.len) along_mm = s.len;
+    if (s.move == kMoveLink) { // a slip-road link: its lane eases sideways from its start's lane to its end's
+        if (s.bridge == 0 || s.bridge > map.road_links.size()) return;
+        const RoadLink& l = map.road_links[s.bridge - 1u];
+        double ux, uy;
+        heading_vec(l.heading, ux, uy);
+        const double nx = -uy, ny = ux;
+        const double dx = (l.bx - l.ax) * 4.0, dy = (l.by - l.ay) * 4.0;
+        const double L = dx * ux + dy * uy;
+        const double D = dx * nx + dy * ny + (l.lane_b_mm - l.lane_a_mm) / 1000.0;
+        const double la = l.lane_a_mm / 1000.0;
+        // t from the distance along, by the same 16 chords the simulation measured
+        double cum[17];
+        cum[0] = 0;
+        for (int k = 1; k <= 16; ++k) {
+            const double t0 = (k - 1) / 16.0, t1 = k / 16.0;
+            const double d0 = D * (3 * t0 * t0 - 2 * t0 * t0 * t0), d1 = D * (3 * t1 * t1 - 2 * t1 * t1 * t1);
+            cum[k] = cum[k - 1] + std::hypot(L / 16.0, d1 - d0);
+        }
+        const double want = s.len > 0 ? along_mm / s.len * cum[16] : 0.0;
+        int k = 1;
+        while (k < 16 && cum[k] < want) ++k;
+        const double t = ((k - 1) + (cum[k] > cum[k - 1] ? (want - cum[k - 1]) / (cum[k] - cum[k - 1]) : 0.0)) / 16.0;
+        const double sd = 3 * t * t - 2 * t * t * t, slope = D * 6 * t * (1 - t) / (L != 0 ? L : 1);
+        const double ax0 = l.ax * 4.0, ay0 = l.ay * 4.0;
+        out.x = ax0 + ux * L * t + nx * (la + D * sd);
+        out.y = ay0 + uy * L * t + ny * (la + D * sd);
+        const double hn = std::sqrt(1 + slope * slope);
+        out.hx = (ux + nx * slope) / hn;
+        out.hy = (uy + ny * slope) / hn;
+        const double k2 = D * (6 - 12 * t) / ((L != 0 ? L : 1) * (L != 0 ? L : 1));
+        out.curvature = k2 / (hn * hn * hn);
+        out.radius_m = out.curvature != 0 ? 1.0 / std::abs(out.curvature) : 0;
+        out.kind = kArcFillet;
+        out.z = ground_z(map, terrain, out.x, out.y);
+        return;
+    }
     if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok) {
         const TrackCurve& c = map.road_curves[s.curve - 1u];
         const CurveInfo& info = map.road_curve_info[s.curve - 1u];
@@ -470,13 +507,15 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
         // the nearest change ahead and behind within 30 m
         double d = v.path[idx].len - off;
         for (u32 k = idx + 1; k < v.path.size() && d < 30000; d += v.path[k++].len)
-            if ((road_step_motorway(map, v.path[k]) >= 0) != mw) {
+            if (v.path[k].move == kMoveLink || v.path[idx].move == kMoveLink) break; // a link eases by itself
+            else if ((road_step_motorway(map, v.path[k]) >= 0) != mw) {
                 result += (step_offset(v.path[k]) - base) * 0.5 * (1.0 - d / 30000.0);
                 break;
             }
         d = off;
         for (u32 k = idx; k-- > 0 && d < 30000; d += v.path[k].len)
-            if ((road_step_motorway(map, v.path[k]) >= 0) != mw) {
+            if (v.path[k].move == kMoveLink || v.path[idx].move == kMoveLink) break;
+            else if ((road_step_motorway(map, v.path[k]) >= 0) != mw) {
                 result += (step_offset(v.path[k]) - base) * 0.5 * (1.0 - d / 30000.0);
                 break;
             }
@@ -486,7 +525,17 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
         u32 idx = 0;
         double off = 0;
         locate(v, alpha, back_mm, idx, off);
-        road_lane_at(map, terrain, v.path[idx], off, lane_of(idx, off), p);
+        const RoadStep& st = v.path[idx];
+        road_lane_at(map, terrain, st, off, lane_of(idx, off), p);
+        if (st.move == kMoveBay && st.len > 0) { // a bay's two places side by side: its manoeuvre moved to its own side,
+            // eased in over the first 3 m and out over the last (where it meets the road's lane)
+            const double ix = kInX[st.entry], iy = kInY[st.entry]; // into the bay
+            const double rx = iy, ry = -ix;                         // to the right of the way in
+            const double e = std::clamp(std::min(off, st.len - off) / 3000.0, 0.0, 1.0);
+            const double shift = (v.slot == 0 ? -1.3 : 1.3) * e * e * (3 - 2 * e);
+            p.x += rx * shift;
+            p.y += ry * shift;
+        }
     };
     const double front = vt != nullptr ? vt->guide_front_mm : 1000;
     const double rear = vt != nullptr && vt->guide_rear_mm > 0 ? vt->guide_rear_mm : len - 1000;
@@ -640,7 +689,43 @@ void road_next_steps(const Map& map, const RoadStep& from, RoadStepList& out) {
     const u32 tile = from.tile;
     if (from.move == kMoveTurn || from.move == kMoveBay) edge = from.entry; // out again the way it came
     const i32 nhx = 2 * map.tile_x(tile) + kEdgeHx[edge], nhy = 2 * map.tile_y(tile) + kEdgeHy[edge]; // the node it leaves by
-    if (from.bridge != 0 && from.bridge <= map.road_bridges.size()) { // on a bridge: the next piece, or off it at the far bank
+    if (from.move == kMoveLink) { // off a link: on along the road beyond its end (handled below, from that tile's edge)
+        if (from.bridge == 0 || from.bridge > map.road_links.size()) return;
+        const RoadLink& l = map.road_links[from.bridge - 1u];
+        const i32 tx = map.tile_x(from.tile), ty = map.tile_y(from.tile);
+        const u16 road = map.tile(tx, ty).road;
+        const u8 in = from.entry;
+        for (u8 o = 0; o < 4 && out.n < 4; ++o) {
+            if ((road & (1u << o)) == 0 || o == in) continue;
+            RoadStep& s = out.v[out.n++];
+            s = RoadStep();
+            s.tile = from.tile;
+            s.entry = in;
+            s.exit = o;
+            s.move = road_move_of(in, o);
+            s.len = kMoveLenMm[s.move];
+        }
+        (void)l;
+        return;
+    }
+    if (road_step_on_piece(from) && !map.road_links.empty()) { // a slip-road link leaving the node in its heading
+        const i32 li = road_link_from(map, nhx, nhy, road_step_heading(from));
+        if (li >= 0) {
+            const RoadLink& l = map.road_links[static_cast<std::size_t>(li)];
+            const i32 fx = (2 * l.bx + kHeadingHx[l.heading]) / 4, fy = (2 * l.by + kHeadingHy[l.heading]) / 4;
+            if (map.has_tile(fx, fy)) {
+                RoadStep& s = out.v[out.n++];
+                s = RoadStep();
+                s.tile = map.tile_index(fx, fy);
+                for (u8 e = 0; e < 4; ++e)
+                    if (kEdgeHx[e] == l.bx - 2 * fx && kEdgeHy[e] == l.by - 2 * fy) s.entry = s.exit = e;
+                s.move = kMoveLink;
+                s.bridge = static_cast<u16>(li + 1);
+                s.len = static_cast<u16>(std::min(l.len_mm, 65535));
+            }
+        }
+    }
+    if (from.bridge != 0 && from.move != kMoveLink && from.bridge <= map.road_bridges.size()) { // on a bridge: the next piece, or off it at the far bank
         const RoadBridge& b = map.road_bridges[from.bridge - 1u];
         const bool back = road_step_heading(from) != b.heading;
         i32 k = 0; // the node's place from A

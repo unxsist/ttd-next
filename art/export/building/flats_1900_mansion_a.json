@@ -1,0 +1,116 @@
+{
+ "id": "flats_1900_mansion_a",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -16.22,
+   -7.45,
+   -0.3
+  ],
+  "max": [
+   16.22,
+   7.45,
+   23.2
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "chimney_a": [
+   -15.6,
+   1.0,
+   23.2
+  ],
+  "chimney_b": [
+   -5.5,
+   1.0,
+   23.2
+  ],
+  "chimney_c": [
+   5.5,
+   1.0,
+   23.2
+  ],
+  "chimney_d": [
+   15.6,
+   1.0,
+   23.2
+  ],
+  "door": [
+   -14.4,
+   -5.6,
+   0.0
+  ],
+  "door_b": [
+   14.4,
+   -5.6,
+   0.0
+  ]
+ },
+ "tris": 51303,
+ "materials": [
+  "m_brick_red_deep",
+  "m_ashlar_trim",
+  "m_roof_slate_b",
+  "m_iron",
+  "m_paint",
+  "glass_window",
+  "nosnow_interior",
+  "m_brass",
+  "m_matte",
+  "m_brick_red",
+  "m_paving",
+  "glass_water_puddle",
+  "m_paving_setts"
+ ],
+ "vertex_color": true,
+ "textures": 18,
+ "bytes": 37102248,
+ "problems": [
+  "footprint: 32.44 x 14.90 m does not fit 4 x 2 tiles with 0.5 m margin (31.0 x 15.0 m)"
+ ],
+ "notes": "Mansion flats of 1899 on 4 x 2 tiles (front -Y; side walls are party walls on the tile edges, strict=False): five storeys of red brick and terracotta, three full-height canted bay stacks rising to shaped Dutch gables, iron balconies between (paint group 'iron'), two stone-framed entrances, a slate roof with rows of stacks, area railings. Anchors: door, door_b, chimney_a..d. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
+ "wmask": {
+  "file": "flats_1900_mansion_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 8.4,
+  "coverage": 0.319,
+  "area_m2": 4766.49,
+  "borrowed_faces": 12296,
+  "seconds": 55.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.371,
+   0.042,
+   0.199,
+   0.462
+  ]
+ },
+ "footprint_m": [
+  32.0,
+  15.0
+ ],
+ "made_by": "art/blender/civic",
+ "age": 0.7,
+ "suggested_age": 0.7,
+ "height_m": 23.2,
+ "paint": {
+  "era": 0
+ }
+}

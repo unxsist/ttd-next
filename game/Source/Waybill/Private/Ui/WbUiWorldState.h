@@ -139,6 +139,10 @@ struct FWbUiWorldState
 	std::shared_ptr<void> PlaceChunks;
 	uint32 MiniTrackRev = 0xFFFFFFFFu; double MiniAt = -1000.0;   // night 3: when the mini-map picture was last drawn   // night 3: the places' per-chunk cache (WbUiGame.cpp, FWbUiPlaceChunks), made and freed there
 	TStrongObjectPtr<UTexture2D> MiniTexture;
+	// Quality pass: the mini-map's picture is drawn on a worker (a region is 16 million tiles: 70 to 90 ms on the game
+	// thread every minute); the game thread only makes the texture when it is done.
+	struct FMiniJob { TArray<uint8> Px; int32 W = 0, H = 0; std::atomic<bool> bDone{ false }; };
+	TSharedPtr<FMiniJob, ESPMode::ThreadSafe> MiniJob;
 	FVector2f MapSizeM = FVector2f(512.0f, 512.0f);
 
 	// How far a lap is, learnt per train from one departure to the next arrival (the simulation does not say).

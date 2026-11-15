@@ -220,9 +220,22 @@ def build_emit():
     sunlit wall beside it to read as lit: the intensity is in multiples of a sunlit white surface."""
     g = Graph(MAT, "M_Emit", used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
-    em = g.custom("return C * I;", [("C", i["col"]), ("I", g.scalar("Intensity", 14.0))], F3, "Emission")
+    # vehicles-engine (quality pass): a vehicle's head and tail lamps. LampRole (set by the game on the slot: 1 emit_head,
+    # 2 emit_tail; 0 the default, always lit) picks the instance's custom float 12 (head) or 13 (tail): the art's Y of the
+    # end whose lamps are lit (-1 its front, +1 its back), 0 none, unset (9) all. The local position says which end a
+    # lamp is at (the asset's Y is the mesh's -Y: LampFlip).
+    h = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=12, const_default_value=9.0)
+    t = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=13, const_default_value=9.0)
+    lit = g.custom("if (Role < 0.5) return 1.0;\n"
+                   "float e = Role < 1.5 ? H : T;\n"
+                   "if (e > 5.0) return 1.0;\n"
+                   "if (abs(e) < 0.5) return 0.0;\n"
+                   "return step(0.0, LP.y * Flip * e);",
+                   [("Role", g.scalar("LampRole", 0.0)), ("H", h), ("T", t), ("LP", g.node(unreal.MaterialExpressionLocalPosition)),
+                    ("Flip", g.scalar("LampFlip", -1.0))], F1, "LampLit")
+    em = g.custom("return C * I * L;", [("C", i["col"]), ("I", g.scalar("Intensity", 14.0)), ("L", lit)], F3, "Emission")
     g.out(em, "", MP.MP_EMISSIVE_COLOR)
-    g.out(g.custom("return C * 0.3;", [("C", i["col"])], F3, "Base"), "", MP.MP_BASE_COLOR)
+    g.out(g.custom("return C * lerp(0.08, 0.3, L);", [("C", i["col"]), ("L", lit)], F3, "Base"), "", MP.MP_BASE_COLOR)   # an unlit lamp is dark glass
     g.out(g.const(0.6), "", MP.MP_ROUGHNESS)
     return g.finish()
 

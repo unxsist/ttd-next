@@ -11,7 +11,7 @@
   ],
   "max": [
    1.432,
-   11.92,
+   11.932,
    3.96
   ]
  },
@@ -133,7 +133,7 @@
    1.2
   ]
  },
- "tris": 47606,
+ "tris": 48678,
  "materials": [
   "m_paint_film_white",
   "m_paint_vc_teal",
@@ -154,11 +154,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2693284,
+ "bytes": 2771524,
  "problems": [],
  "notes": "Avocet class four-car regional electric unit (2040): emu_2040_a_cab + emu_2040_a_mid + emu_2040_a_mid + emu_2040_a_cab_rear (the cab car modelled turned round, tail lamps lit: place it like any car). Plug doors, anchors door_l_n / door_r_n at the sill. glass_saloon: saloon windows (raise Glow at dusk); glass_window: windscreen, door and cab windows. left = -X, right = +X.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 25.0,
- "tris_all_parts_drawn": 110534,
+ "tris_all_parts_drawn": 111606,
  "material_params": {
   "m_paint_film_white": {
    "base_color_linear": [
@@ -379,13 +379,13 @@
  ],
  "class_name": "Avocet",
  "traction": "electric",
- "needs": "electric",
  "lit_glass": {
   "glass_saloon": {
    "how": "raise the Glow of this slot's glass material instance for dusk; its base colour is the light inside",
    "glow": 2.5
   }
  },
+ "needs": "electric",
  "age": 0.3,
  "surfaces": {
   "m_paint_film_white": {
@@ -442,11 +442,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 65.9,
-  "coverage": 0.788,
-  "area_m2": 761.85,
+  "px_per_m": 63.5,
+  "coverage": 0.737,
+  "area_m2": 767.08,
   "borrowed_faces": 904,
-  "seconds": 27.0,
+  "seconds": 24.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -459,10 +459,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.211,
-   0.032,
-   0.163,
-   0.261
+   0.222,
+   0.03,
+   0.175,
+   0.262
   ]
  }
 }

@@ -54,6 +54,12 @@ public:
 	 */
 	void Build(const wb::Map& Rails, const FWbMapData& Ground, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 	bool IsFromCore() const { return bFromCore; }
+	/**
+	 * roads-engine: only these tiles' roads changed (a town's new street): they are read again in place. A tile whose road
+	 * is gone stays in the list as a dead entry (no edges, class 0) so every index stays what it was. False when the net
+	 * is not the simulation's (then Build again).
+	 */
+	bool Patch(const wb::Map& Rails, const TSet<FIntPoint>& Changed, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 	/** Track was laid or lifted: which road tiles are level crossings now. */
 	void MarkCrossings(TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 
@@ -78,9 +84,19 @@ public:
 	double WayLength(const FWbRoadTile& T, int32 In, int32 Out) const;
 	/** A point S metres along that way (map metres) and the heading there (unit). */
 	void WayPoint(const FWbRoadTile& T, int32 In, int32 Out, double S, FVector2D& OutPos, FVector2D& OutDir) const;
+	/** roads-engine: the same, with the curvature there (1/m, + turning left), evaluated on the way's curve itself (no facets). */
+	void WayPointK(const FWbRoadTile& T, int32 In, int32 Out, double S, FVector2D& OutPos, FVector2D& OutDir, double& OutCurvature) const;
+	/** roads-engine: the tightest radius along that way (metres; a straight is very large). */
+	double WayMinRadius(const FWbRoadTile& T, int32 In, int32 Out) const;
+	/** roads-engine: two ways through a junction tile conflict when they end in the same lane or their lane lines cross. */
+	bool WaysConflict(const FWbRoadTile& T, int32 InA, int32 OutA, int32 InB, int32 OutB) const;
 
 private:
-	struct FWay { TArray<FVector2D> Points; TArray<double> Along; double Length = 0.0; };
+	// roads-engine: a cubic from lane end to lane end, sampled by arc length; points are evaluated on the cubic itself.
+	struct FWay { TArray<FVector2D> Points; TArray<double> Along, Params; FVector2D C[4]; double Length = 0.0, MinRadius = 1e6; };
+	static void Cubic(const FWay& W, double T, FVector2D& P, FVector2D& D1, FVector2D& D2);
+	double ParamAt(const FWay& W, double S) const;
+	mutable TMap<uint32, bool> Conflicts;
 	const FWay& WayOf(int32 In, int32 Out, double Offset) const;
 
 	TArray<FWbRoadTile> Roads;
@@ -120,6 +136,8 @@ public:
 	static int32 LaidYear;
 	static bool bLaidFromCore;
 	static bool bLaidNarrow;   // roads.narrow, as the kit was last laid (read once a build, not per tile and vehicle)
+	/** roads-engine: the road surfaces are drawn as geometry (FWbRoadSurface): the kit lays only its lamps and trees. */
+	static bool bModulesOff;
 	/** The module for a tile's edges and the quarter turns (anticlockwise) that fit it; NAME_None when none does. */
 	static FName KindFor(uint8 Edges, int32& OutTurns);
 	int32 Laid() const { return LaidCount; }

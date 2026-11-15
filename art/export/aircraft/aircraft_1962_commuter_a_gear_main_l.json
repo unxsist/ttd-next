@@ -1,0 +1,78 @@
+{
+ "id": "aircraft_1962_commuter_a_gear_main_l",
+ "category": "aircraft",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.36,
+   -0.41,
+   -3.2722
+  ],
+  "max": [
+   0.36,
+   1.5396,
+   0.077
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1524,
+ "materials": [
+  "nosnow_air_gear",
+  "nosnow_air_chrome",
+  "m_air_alu_polished",
+  "nosnow_tyre",
+  "nosnow_air_wheel"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 118908,
+ "problems": [],
+ "notes": "moving part of aircraft_1962_commuter_a: folds forward into the nacelle; origin at its pivot",
+ "part_kind": "gear",
+ "wmask": {
+  "file": "aircraft_1962_commuter_a_gear_main_l_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 58.2,
+  "coverage": 0.568,
+  "area_m2": 10.99,
+  "borrowed_faces": 0,
+  "seconds": 3.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.292,
+   0.122,
+   0.299,
+   0.586
+  ]
+ },
+ "part_of": "aircraft_1962_commuter_a",
+ "surfaces": {
+  "m_air_alu_polished": {
+   "texture": "alu_skin_weathered",
+   "library": "aircraft",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.05,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.55
+}

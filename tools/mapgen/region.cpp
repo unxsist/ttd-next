@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <map>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -358,10 +359,32 @@ int main(int argc, char** argv) {
     if (!ok) std::fprintf(stderr, "%s\n", err.c_str());
     for (const auto& t : timer.times) std::printf("  %-22s %6.2f s\n", t.first.c_str(), t.second);
     for (const std::string& l : rep.log) std::printf("  %s\n", l.c_str());
+    bool all_places = false;
+    for (int i = 1; i < argc; ++i) all_places = all_places || std::strcmp(argv[i], "--places") == 0;
     for (const RegionPlace& p : rep.places)
-        if (p.rank <= 1) {
+        if (p.rank <= 1 || all_places) {
             const Town* t = w.towns.get(p.town);
-            std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : "town", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
+            std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : p.rank == 1 ? "town" : p.rank == 2 ? "village" : "hamlet", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
+        }
+    // --eras: every building on the new map stands in its years (none before its first year); the types that do not.
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--eras") == 0) {
+            std::map<std::string, int> early;
+            int n = 0;
+            for (u32 k = 0; k < w.map.objects.slot_count(); ++k) {
+                if (!w.map.objects.alive_at(k)) continue;
+                const ObjectType& ot = content->objects[w.map.objects.at(k).type];
+                if (ot.height_class == 0 || ot.year_from == 0 || ot.year_from <= prm.year) continue;
+                ++early[ot.id];
+                ++n;
+            }
+            std::printf("  eras: %d buildings before their first year\n", n);
+            for (const auto& [id, c] : early) {
+                const ObjectType* ot = nullptr;
+                for (const ObjectType& o : content->objects) if (o.id == id) ot = &o;
+                std::printf("    %-28s %5d  (from %d)\n", id.c_str(), c, ot != nullptr ? ot->year_from : 0);
+            }
+            if (n > 0) return 1;
         }
     // --twice: the same seed and year make the same world (determinism); prints both hashes.
     for (int i = 1; i < argc; ++i)
@@ -373,6 +396,27 @@ int main(int argc, char** argv) {
             std::printf("  twice: %s (%016llx, %016llx)\n", ok2 && h1 == h2 ? "the same world" : "DIFFERENT", static_cast<unsigned long long>(h1), static_cast<unsigned long long>(h2));
             if (!ok2 || h1 != h2) return 1;
         }
+    // --stats: the land's covers, per cent of all land and of the farmland (fields, pasture, meadow).
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--stats") == 0) {
+            std::vector<i64> n(static_cast<std::size_t>(Ground::Count), 0);
+            i64 land = 0, farm = 0;
+            for (u32 t = 0; t < w.map.tile_count(); ++t) {
+                const u8 g = w.map.tile_at(t).ground;
+                if (g >= static_cast<u8>(Ground::Count) || g == static_cast<u8>(Ground::Water)) continue;
+                ++n[g];
+                ++land;
+                if (ground_is_field(g) || g == static_cast<u8>(Ground::Pasture) || g == static_cast<u8>(Ground::Meadow)) ++farm;
+            }
+            std::printf("  covers (%% of land / %% of farmland):");
+            for (int g = 0; g < static_cast<int>(Ground::Count); ++g) {
+                if (n[static_cast<std::size_t>(g)] == 0) continue;
+                const bool fa = ground_is_field(static_cast<u8>(g)) || g == static_cast<int>(Ground::Pasture) || g == static_cast<int>(Ground::Meadow);
+                std::printf(" %s %.1f", ground_name(static_cast<Ground>(g)), 100.0 * static_cast<double>(n[static_cast<std::size_t>(g)]) / static_cast<double>(std::max<i64>(land, 1)));
+                if (fa) std::printf("/%.1f", 100.0 * static_cast<double>(n[static_cast<std::size_t>(g)]) / static_cast<double>(std::max<i64>(farm, 1)));
+            }
+            std::printf("\n");
+        }
     if (!preview.empty() && !write_preview(w, preview.c_str(), win_size > 0 ? 1 : scale, win_x, win_y, win_size)) std::fprintf(stderr, "cannot write %s\n", preview.c_str());
     if (!out.empty()) {
         std::vector<u8> bytes;
@@ -383,6 +427,13 @@ int main(int argc, char** argv) {
             return 1;
         }
         std::printf("  saved %s: %.1f MB in %.1f s\n", out.c_str(), static_cast<double>(bytes.size()) / 1048576.0, since(ts));
+        // It loads as the game loads it (Sim::load_state), to the same state.
+        Sim back(content);
+        std::string lerr;
+        const auto tl = std::chrono::steady_clock::now();
+        const bool lok = back.load_state(bytes.data(), bytes.size(), &lerr);
+        std::printf("  loads: %s (%.1f s)\n", lok ? "yes" : lerr.c_str(), since(tl));
+        if (!lok) return 1;
     }
     if (!wbmap.empty()) {
         std::string text;

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <atomic>
 #include "GameFramework/Actor.h"
 #include "WbLifeRender.h"
 #include "WbLifeWorld.h"
@@ -75,6 +76,10 @@ public:
 	// >>> sound: who and what near a point makes a sound, for the ear (defined in Audio/WbAudioLife.cpp; reads only)
 	void GetSoundSources(const FVector2D& Around, double Radius, TArray<struct FWbLifeSound>& Out) const;
 	// <<< sound
+	// >>> roads-engine: people and animals on foot near a point (x, y, and their velocity), so the traffic stops for
+	// those on the carriageway (defined in WbTraffic.cpp; reads only)
+	void GetWalkers(const FVector2D& Around, double Radius, TArray<FVector4d>& Out) const;
+	// <<< roads-engine
 
 private:
 	enum class ERole : uint8 { Stand, Seated, Villager, Walker, Worker, Passenger, Porter, Guard, Herd, Tethered, Duck, Bird, Draught, Thing, Rider, Hen };
@@ -243,6 +248,10 @@ private:
 	FWbLifeRender Render;
 	FWbLifeWorld World;
 	uint32 GroundRevision = 0;   // big maps and memory: the terrain's ground window this grid was built for
+	TSharedPtr<FWbLifeWorld, ESPMode::ThreadSafe> NextWorld;   // the next grid, being built on a worker thread
+	std::atomic<bool> bNextWorldDone { false };
+	double NextWorldMs = 0.0;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	TArray<FAgent> Agents;
 	TArray<FHerd> Herds;
 	TArray<FStation> Stations;

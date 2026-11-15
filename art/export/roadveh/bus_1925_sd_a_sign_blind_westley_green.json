@@ -1,0 +1,32 @@
+{
+ "id": "bus_1925_sd_a_sign_blind_westley_green",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.53,
+   -2.382,
+   2.3403
+  ],
+  "max": [
+   0.53,
+   -2.382,
+   2.4997
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2,
+ "materials": [
+  "m_sign_blind_westley_green"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 174976,
+ "problems": [],
+ "notes": "signwriting of bus_1925_sd_a (kind livery, group blind): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "bus_1925_sd_a",
+ "group": "blind"
+}

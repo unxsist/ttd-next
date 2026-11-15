@@ -38,7 +38,7 @@
   "coverage": 0.474,
   "area_m2": 6.97,
   "borrowed_faces": 0,
-  "seconds": 2.6,
+  "seconds": 2.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -78,9 +78,9 @@
     1.0,
     1.0
    ],
-   "albedo_gain": 0.4,
-   "normal_strength": 0.08,
-   "roughness_spread": 0.6,
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_air_spinner": {

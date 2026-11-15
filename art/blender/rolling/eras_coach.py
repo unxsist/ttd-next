@@ -78,6 +78,8 @@ def spec_1970():
     c.roof_vents = False
     c.seat = "nosnow_seat"
     c.class_name = "Corridor coach, second class"
+    c.dome_end, c.dome_k = 0.55, 0.62    # quality pass: the roof dips into rounded ends (a plain tube before)
+    c.roof_shells = True
     c.mark = ("union_mark", None, -0.30, 0.30, 1.42, 1.86, {"white": "m_paint_po_letter"})
     c.number = ("5214", 1.40, 1.54, "m_paint_po_letter")
     return c
@@ -233,9 +235,23 @@ def body(c):
     seams = []
     for d0, d1 in doors:
         seams += [d0, d1]
-    edges = [ya, yb] + [v for w in wins for v in w] + [v + dd for v in seams for dd in (-0.004, 0.004)] + list(np.arange(ya, yb, 0.5))
+    de = getattr(c, "dome_end", 0.0)      # the roof curving down into the ends (the 1970 coach's domed ends, seen from above)
+    if de:
+        edges_d = [ya + de * (1 - math.cos(math.pi / 2 * k / 8)) for k in range(8)] + [yb - de * (1 - math.cos(math.pi / 2 * k / 8)) for k in range(8)]
+    else:
+        edges_d = []
+    edges = [ya, yb] + [v for w in wins for v in w] + [v + dd for v in seams for dd in (-0.004, 0.004)] + list(np.arange(ya, yb, 0.5)) + edges_d
     sts = E.fill(edges, 0.25)
-    loops = [(y, x, z) for y in sts]
+    z = np.array(z, np.float64)
+
+    def domed(y):
+        d = min(y - ya, yb - y)
+        if not de or d >= de:
+            return z
+        t = 1.0 - d / de
+        g = 1.0 - c.dome_k * (1.0 - math.sqrt(max(0.0, 1.0 - t * t)))
+        return np.where(z > c.z_cant, c.z_cant + (z - c.z_cant) * g, z)
+    loops = [(y, x, domed(y)) for y in sts]
     NRr = len(rows_s)
 
     def zr(r):
@@ -270,10 +286,10 @@ def body(c):
         return c.upper
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=38.0)
-    E.line_skin(sk, 0.045, floor_z=c.z_bot + 0.1)
+    E.line_skin(sk, 0.045, floor_z=c.z_bot + 0.1, recess=0.03)
     o.append(sk)
     for sg, y in ((-1, ya), (1, yb)):
-        o.append(E.end_wall(x, z, y, 0.05, c.upper if c.ribs else c.lower, sg, "end_wall", "ends"))
+        o.append(E.end_wall(x, domed(y), y, 0.05, c.upper if c.ribs else c.lower, sg, "end_wall", "ends"))
         if getattr(c, "cab", False) and sg < 0:
             o += cab_front(c, y)
         else:
@@ -394,7 +410,8 @@ def roof_fittings(c, sec):
     xr = c.x_cant - 0.08
     zr = sec.at([sec.s_of_z(c.z_cant) + 0.08])[1][0]
     for sx in (-1, 1):       # rain strips over the doors and along the cantrail
-        o.append(rs.bar([(sx * (c.x_cant - 0.01), ya + 0.1, c.z_cant + 0.04), (sx * (c.x_cant - 0.01), yb - 0.1, c.z_cant + 0.04)], 0.022, 0.018, c.roof, 0.003, "rain_strip", "roof"))
+        e = 0.1 + getattr(c, "dome_end", 0.0)          # stop where the domed ends begin
+        o.append(rs.bar([(sx * (c.x_cant - 0.01), ya + e, c.z_cant + 0.04), (sx * (c.x_cant - 0.01), yb - e, c.z_cant + 0.04)], 0.022, 0.018, c.roof, 0.003, "rain_strip", "roof"))
     if c.roof_vents:         # torpedo ventilators along the roof, offset either side
         for k, y in enumerate(np.arange(ya + 1.6, yb - 1.0, 1.95)):
             sx = -1 if k % 2 else 1
@@ -404,6 +421,27 @@ def roof_fittings(c, sec):
             o.append(rs.revolve([(0, -0.30), (0.04, -0.27), (0.085, -0.18), (0.10, -0.05), (0.10, 0.10), (0.08, 0.22), (0.035, 0.30), (0, 0.31)], "Y", (xv, y, zv + 0.10), 14, c.roof, "torpedo_vent",
                                 "roof"))
             o.append(rs.box(xv - 0.03, xv + 0.03, y - 0.12, y + 0.12, zv - 0.04, zv + 0.03, c.roof, 0.004, "vent_foot", "roof"))
+    elif getattr(c, "roof_shells", False):   # quality pass: the 1970 roof seen from above: welded seams and a shell vent over every bay
+        R = sec.P[sec.P[:, 1] >= c.z_cant - 1e-6]
+        R = R[np.argsort(R[:, 0])]
+
+        def zroof(xx):
+            return float(np.interp(abs(xx), R[:, 0], R[:, 1]))
+        de = getattr(c, "dome_end", 0.0)
+        for y in np.arange(ya + de + 0.25, yb - de - 0.2, 1.05):
+            pts = [(xx, y, zroof(xx) + 0.001) for xx in np.linspace(-c.x_cant + 0.04, c.x_cant - 0.04, 25)]
+            o.append(rs.tube(pts, 0.007, c.roof, 6, name="roof_seam", part="roof"))
+        wins, _ = layout(c)
+        for k, (a, b) in enumerate(wins):
+            yc = (a + b) / 2
+            for sx in (-1, 1):
+                xv = sx * 0.60
+                zv = zroof(xv) - 0.035
+                v = rs.revolve([(0, -0.19), (0.05, -0.17), (0.09, -0.10), (0.11, 0.02), (0.10, 0.12), (0.06, 0.17), (0, 0.18)], "Y", (xv, yc, zv), 14, c.roof, "shell_vent", "roof")
+                rs.rot(v, "Y", sx * 24.0, (xv, yc, zv))
+                o.append(v)
+        for y in (ya + de + 1.2, yb - de - 1.2):     # the water filler hatches over the toilets
+            o.append(rs.box(-0.28, 0.28, y - 0.22, y + 0.22, c.z_crown - 0.03, c.z_crown + 0.012, c.roof, 0.006, "roof_hatch", "roof"))
     else:                    # a cold-war roof: a few low mushroom vents, a hatch, the roof's seam welds
         for y in np.arange(ya + 2.2, yb - 1.5, 3.4):
             o.append(rs.revolve([(0, c.z_crown - 0.03), (0.13, c.z_crown - 0.03), (0.14, c.z_crown + 0.04), (0.10, c.z_crown + 0.07), (0, c.z_crown + 0.075)], "Z", (0, y, 0), 18, c.roof,

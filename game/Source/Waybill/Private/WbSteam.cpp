@@ -1,4 +1,5 @@
 #include "WbSteam.h"
+#include "WbProfile.h"
 
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -198,7 +199,33 @@ FWbSteam::FPuff& FWbSteam::Spawn(uint16 Group, const FVector& Pos, const FVector
 void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, FEmitter& E, float Dt)
 {
 	const FWbRailAssetDef& Def = WbRail::Asset(Train.LocoAsset);
-	if (!Def.bValid || !Def.Anchors.Contains(TEXT("smoke"))) { return; }
+	if (!Def.bValid) { return; }
+	if (!Def.Anchors.Contains(TEXT("smoke")))
+	{
+		// vehicles-engine (quality pass): a diesel's exhausts (anchors exhaust_*): a thin dark breath at idle, a grey-black
+		// gout as it opens up to pull away, a faint haze at speed. Electrics have none.
+		const FVector Up = Loco.Z, Fwd = -Loco.Y;
+		const bool bMoving = Train.Speed > 0.03;
+		const float Work = bMoving ? (wb::TrainState(Train.State) == wb::TrainState::Braking ? 0.05f : FMath::Clamp(0.15f + float(Train.Accel) / 0.25f, 0.1f, 1.0f)) : 0.08f;
+		for (const TPair<FName, FVector>& A : Def.Anchors)
+		{
+			if (!A.Key.ToString().StartsWith(TEXT("exhaust"))) { continue; }
+			E.IdleClock += Dt * FMath::Lerp(4.0f, 22.0f, Work);
+			while (E.IdleClock > 1.0f)
+			{
+				E.IdleClock -= 1.0f;
+				FPuff& P = Spawn(E.Group, Loco.Point(A.Value) + FVector(RandRange(-0.05f, 0.05f), RandRange(-0.05f, 0.05f), 0.05),
+					Fwd * Train.Speed * 0.85f + Up * FMath::Lerp(1.5f, 4.5f, Work) * RandRange(0.7f, 1.3f) + FVector(RandRange(-0.3f, 0.3f), RandRange(-0.3f, 0.3f), 0),
+					FMath::Lerp(2.0f, 4.5f, Work) * RandRange(0.7f, 1.3f), RandRange(0.25f, 0.4f), FMath::Lerp(0.5f, 1.0f, Work) * RandRange(0.8f, 1.2f),
+					FMath::Lerp(0.10f, 0.45f, Work * Work) * RandRange(0.7f, 1.2f), 0.25f, 0.7f);
+				const float V = FMath::Lerp(0.42f, 0.16f, Work) * RandRange(0.9f, 1.1f);
+				P.Tint = FLinearColor(V, V * 0.98f, V * 0.96f);
+				P.Evaporate = 0.0f;
+				P.Turb = FMath::Lerp(0.6f, 1.3f, Work);
+			}
+		}
+		return;
+	}
 	const FWbTune& T = FWbTune::Get();
 	const FVector Forward = -Loco.Y, Up = Loco.Z, Left = Loco.X;
 	const FVector TrainVel = Forward * Train.Speed;
@@ -486,6 +513,8 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 	}
 
 	// ---- Move.
+	TRACE_CPUPROFILER_EVENT_SCOPE(Wb_SteamMove);
+	const double MoveT0 = FPlatformTime::Seconds();
 	for (int32 i = Puffs.Num() - 1; i >= 0; --i)
 	{
 		FPuff& P = Puffs[i];
@@ -523,6 +552,9 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		if (bGone) { Puffs.RemoveAtSwap(i, EAllowShrinking::No); }
 	}
 
+	WB_COUNT(SteamMoveMs, (FPlatformTime::Seconds() - MoveT0) * 1000.0);
+	WB_COUNT(SteamPuffs, Puffs.Num());
+	const double ShadowT0 = FPlatformTime::Seconds();
 	// ---- Self-shadow: each puff is darkened by the puffs of its plume that stand between it and the sun.
 	// A third of the puffs each frame: the result is eased in anyway.
 	const FVector Sun(SunDirUE.X, -SunDirUE.Y, SunDirUE.Z);
@@ -534,11 +566,15 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 	for (auto& Pair : Groups)
 	{
 		const auto& Ids = Pair.Value;
+		// perf-cpu: a plume over 500 m from the camera updates a quarter of its puffs a frame (the shading is eased in, and
+		// at that distance a puff is a few pixels): the chimneys of a whole town kept 5,200 puffs at 2-2.5 ms a frame.
+		const bool bFar = Ids.Num() > 0 && FVector::DistSquared(WbRail::ToUE(Puffs[Ids[0]].Pos), CameraUE) > FMath::Square(50000.0);
+		const uint32 Stride = bFar ? 4u : (Ids.Num() > 90 ? 3u : 1u);
 		for (const int32 i : Ids)
 		{
 			FPuff& P = Puffs[i];
 			const bool bNew = P.Age < Dt * 1.5f;
-			if (!bNew && Ids.Num() > 90 && uint32(i) % 3u != Phase % 3u) { continue; }
+			if (!bNew && Stride > 1u && uint32(i) % Stride != Phase % Stride) { continue; }
 			float Sum = 0.0f;
 			for (const int32 j : Ids)
 			{
@@ -553,11 +589,12 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 				Sum += OpacityOf(Q) * float(FMath::Exp(-Perp2 / (R * R * 1.1))) * FMath::Min(1.0f, float(Along) / FMath::Max(R, 0.05f));
 			}
 			const float Target = FMath::Exp(-ShadowStrength * Sum);
-			P.Shadow = bNew ? Target : FMath::Lerp(P.Shadow, Target, 1.0f - FMath::Exp(-Dt * (Ids.Num() > 90 ? 21.0f : 7.0f)));
+			P.Shadow = bNew ? Target : FMath::Lerp(P.Shadow, Target, 1.0f - FMath::Exp(-Dt * (Stride > 1u ? 7.0f * float(Stride) : 7.0f)));
 		}
 	}
 
-	if (bBuildMesh) { BuildMeshes(CameraUE, CameraRightUE, CameraUpUE, SunDirUE); }
+	WB_COUNT(SteamShadowMs, (FPlatformTime::Seconds() - ShadowT0) * 1000.0);
+	if (bBuildMesh) { WB_SCOPE(SteamMesh); BuildMeshes(CameraUE, CameraRightUE, CameraUpUE, SunDirUE); }
 	UpdateMs = (FPlatformTime::Seconds() - T0) * 1000.0;
 }
 

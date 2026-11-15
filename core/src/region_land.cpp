@@ -29,9 +29,20 @@ i64 Gen::vnoise(i64 x, i64 y, i64 cell, i64 salt) const {
     cell = max_of<i64>(cell, 1);
     const i64 gx = (x >= 0 ? x : x - cell + 1) / cell, gy = (y >= 0 ? y : y - cell + 1) / cell;
     const i64 fx = rg_ease((x - gx * cell) * 1024 / cell), fy = rg_ease((y - gy * cell) * 1024 / cell);
-    const auto v = [&](i64 ix, i64 iy) { return static_cast<i64>(h3(ix, iy, salt) & 2047) - 1024; };
-    const i64 a = v(gx, gy) + (v(gx + 1, gy) - v(gx, gy)) * fx / 1024;
-    const i64 b = v(gx, gy + 1) + (v(gx + 1, gy + 1) - v(gx, gy + 1)) * fx / 1024;
+    VCell& vc = vcache[static_cast<std::size_t>((static_cast<u64>(salt) * 131u + static_cast<u64>(cell) * 7u) & 63u)];
+    if (vc.gx != gx || vc.gy != gy || vc.cell != cell || vc.salt != salt) {
+        const auto v = [&](i64 ix, i64 iy) { return static_cast<i64>(h3(ix, iy, salt) & 2047) - 1024; };
+        vc.gx = gx;
+        vc.gy = gy;
+        vc.cell = cell;
+        vc.salt = salt;
+        vc.v00 = v(gx, gy);
+        vc.v10 = v(gx + 1, gy);
+        vc.v01 = v(gx, gy + 1);
+        vc.v11 = v(gx + 1, gy + 1);
+    }
+    const i64 a = vc.v00 + (vc.v10 - vc.v00) * fx / 1024;
+    const i64 b = vc.v01 + (vc.v11 - vc.v01) * fx / 1024;
     return a + (b - a) * fy / 1024;
 }
 i64 Gen::fbm(i64 x, i64 y, i64 cell, int oct, i64 salt) const {
@@ -84,7 +95,7 @@ void Gen::lay_out_land() {
                 q.push_back(static_cast<u32>(ti(N - 1, y)));
             }
         for (std::size_t k = 0; k < q.size(); ++k) {
-            const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
+            const i32 x = static_cast<i32>(q[k] & nmask), y = static_cast<i32>(q[k] >> nshift);
             for (int e = 0; e < 4; ++e) {
                 const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                 if (!in_map(nx, ny) || reach[ti(nx, ny)] != 0 || seam[ti(nx, ny)] == 0) continue;
@@ -122,7 +133,7 @@ void Gen::measure_shore() {
                 }
             }
         for (std::size_t k = 0; k < q.size(); ++k) {
-            const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
+            const i32 x = static_cast<i32>(q[k] & nmask), y = static_cast<i32>(q[k] >> nshift);
             const u8 d = shore_d[q[k]];
             if (d >= 254) continue;
             for (int e = 0; e < 4; ++e) {
@@ -243,37 +254,63 @@ i64 Gen::land_dm(i32 x, i32 y) const {
 }
 
 void Gen::shape_land() {
-    hd.assign(static_cast<std::size_t>(N + 1) * static_cast<std::size_t>(N + 1), 0);
+hd.assign(static_cast<std::size_t>(N + 1) * static_cast<std::size_t>(N + 1), 0);
     const i32 G = N / 4 + 1;
     std::vector<i32> coarse(static_cast<std::size_t>(G) * static_cast<std::size_t>(G));
     for (i32 j = 0; j < G; ++j) {
         for (i32 i = 0; i < G; ++i) coarse[static_cast<std::size_t>(j) * static_cast<std::size_t>(G) + static_cast<std::size_t>(i)] = static_cast<i32>(land_dm(min_of(i * 4, N), min_of(j * 4, N)));
         if ((j & 63) == 0) tick(static_cast<u32>(j * 1000 / G));
     }
+// The fine roughness (vnoise over 6-tile cells) from a table of its lattice values: the same numbers.
+    const i32 L = N / 6 + 3;
+    std::vector<i16> lat(static_cast<std::size_t>(L) * static_cast<std::size_t>(L));
+    for (i32 j = 0; j < L; ++j)
+        for (i32 i = 0; i < L; ++i) lat[static_cast<std::size_t>(j) * static_cast<std::size_t>(L) + static_cast<std::size_t>(i)] = static_cast<i16>(static_cast<i64>(h3(i, j, 61) & 2047) - 1024);
+    i64 ease6[6];
+    for (int f = 0; f < 6; ++f) ease6[f] = rg_ease(static_cast<i64>(f) * 1024 / 6);
+    const auto fine = [&](i32 x, i32 y) {
+        const i32 gx = x / 6, gy = y / 6;
+        const i64 fx = ease6[x - gx * 6], fy = ease6[y - gy * 6];
+        const auto v = [&](i32 ix, i32 iy) { return static_cast<i64>(lat[static_cast<std::size_t>(iy) * static_cast<std::size_t>(L) + static_cast<std::size_t>(ix)]); };
+        const i64 a = v(gx, gy) + (v(gx + 1, gy) - v(gx, gy)) * fx / 1024;
+        const i64 b = v(gx, gy + 1) + (v(gx + 1, gy + 1) - v(gx, gy + 1)) * fx / 1024;
+        return a + (b - a) * fy / 1024;
+    };
     for (i32 y = 0; y <= N; ++y) {
         const i32 j = min_of(y / 4, G - 2), fy = y - j * 4;
         for (i32 x = 0; x <= N; ++x) {
             const i32 i = min_of(x / 4, G - 2), fx = x - i * 4;
             const auto c = [&](i32 a, i32 b) { return coarse[static_cast<std::size_t>(b) * static_cast<std::size_t>(G) + static_cast<std::size_t>(a)]; };
             const i64 a0 = c(i, j) * (4 - fx) + c(i + 1, j) * fx, a1 = c(i, j + 1) * (4 - fx) + c(i + 1, j + 1) * fx;
-            i64 h = (a0 * (4 - fy) + a1 * fy) / 16 + vnoise(x, y, 6, 61) * 5 / 1024;
+            i64 h = (a0 * (4 - fy) + a1 * fy) / 16 + fine(x, y) * 5 / 1024;
             if (seam[ti(min_of(x, N - 1), min_of(y, N - 1))] != 0) h = (kSea - 2) * 10;
             hd[ci(x, y)] = static_cast<i32>(clamp_of<i64>(h, 0, 590));
         }
     }
-    // Zones per tile, from the same lines.
+// Zones per tile, from the same lines.
     zone.assign(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), kZoneVale);
+    // The heath's slow field on a coarse grid (every 8 tiles), eased between (it varies over kilometres).
+    const i32 HG = N / 8 + 2;
+    std::vector<i32> heath_f(static_cast<std::size_t>(HG) * static_cast<std::size_t>(HG));
+    for (i32 j = 0; j < HG; ++j)
+        for (i32 i = 0; i < HG; ++i) heath_f[static_cast<std::size_t>(j * HG + i)] = static_cast<i32>(fbm(i * 8, j * 8, sc(700), 3, 223));
+    const auto heath_at = [&](i32 x, i32 y) {
+        const i32 i = x / 8, j = y / 8, fx = x - i * 8, fy = y - j * 8;
+        const auto f = [&](i32 a, i32 b) { return static_cast<i64>(heath_f[static_cast<std::size_t>(b * HG + a)]); };
+        return ((f(i, j) * (8 - fx) + f(i + 1, j) * fx) * (8 - fy) + (f(i, j + 1) * (8 - fx) + f(i + 1, j + 1) * fx) * fy) / 64;
+    };
+    const i64 moor_wobble = sc(40);
     for (i32 y = 0; y < N; ++y) {
         const i32 mx = moor_x(y), sx = scarp_x(y), dx = downs_end_x(y);
         for (i32 x = 0; x < N; ++x) {
             u8 z = kZoneVale;
             if (seam[ti(x, y)] != 0) z = kZoneSea;
-            else if (x < mx + static_cast<i32>(vnoise(x, y, sc(90), 221) * sc(40) / 1024)) z = kZoneMoor;
+            else if (x < mx - moor_wobble || (x <= mx + moor_wobble && x < mx + static_cast<i32>(vnoise(x, y, sc(90), 221) * moor_wobble / 1024))) z = kZoneMoor; // (the noise only where it can decide)
             else if (x >= sx - sc(4) && x < sx + sc(34)) z = kZoneScarp;
             else if (x >= sx + sc(34) && x < dx) z = kZoneDowns;
             else if (x >= dx) z = kZonePlain;
             // Sandy heath: patches on the vale's edge below the scarp and by the moor.
-            if ((z == kZoneVale || z == kZonePlain) && fbm(x, y, sc(700), 3, 223) > 430) z = kZoneHeath;
+            if ((z == kZoneVale || z == kZonePlain) && heath_at(x, y) > 430) z = kZoneHeath;
             zone[ti(x, y)] = z;
         }
     }
@@ -391,6 +428,41 @@ void Gen::find_rivers() {
             qx.push_back((join % G) * S * 4 + S * 2);
             qy.push_back((join / G) * S * 4 + S * 2);
         }
+        // The cells' staircase straightened first (Douglas-Peucker at about a cell), so the smoothing below makes long
+        // easy bends and the meanders come from the river's own wander, not a zig-zag of the cells.
+        if (qx.size() > 2) {
+            std::vector<u8> keep(qx.size(), 0);
+            keep.front() = keep.back() = 1;
+            std::vector<std::pair<std::size_t, std::size_t>> todo{{0, qx.size() - 1}};
+            while (!todo.empty()) {
+                const auto [a, b] = todo.back();
+                todo.pop_back();
+                if (b <= a + 1) continue;
+                const i64 ldx = qx[b] - qx[a], ldy = qy[b] - qy[a];
+                const i64 len = max_of<i64>(1, isqrt64(ldx * ldx + ldy * ldy));
+                std::size_t worst = a + 1;
+                i64 wd = -1;
+                for (std::size_t q = a + 1; q < b; ++q) {
+                    const i64 d = abs_of(ldx * (qy[q] - qy[a]) - ldy * (qx[q] - qx[a])) / len;
+                    if (d > wd) {
+                        wd = d;
+                        worst = q;
+                    }
+                }
+                if (wd <= S * 5) continue; // (a cell and a quarter, in quarter tiles)
+                keep[worst] = 1;
+                todo.emplace_back(a, worst);
+                todo.emplace_back(worst, b);
+            }
+            std::vector<i64> kx, ky;
+            for (std::size_t q = 0; q < qx.size(); ++q)
+                if (keep[q] != 0) {
+                    kx.push_back(qx[q]);
+                    ky.push_back(qy[q]);
+                }
+            qx.swap(kx);
+            qy.swap(ky);
+        }
         for (int pass = 0; pass < 3; ++pass) {
             std::vector<i64> nx, ny;
             nx.push_back(qx.front());
@@ -415,8 +487,11 @@ void Gen::find_rivers() {
                 const i64 x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len;
                 const std::size_t cell = static_cast<std::size_t>(clamp_of<i64>(y / (S * 4), 0, G - 1) * G + clamp_of<i64>(x / (S * 4), 0, G - 1));
                 const i32 wdt = static_cast<i32>(clamp_of<i64>(1 + isqrt64(acc[cell]) / 40, 1, 8));
-                const i64 amp = (wdt * 4 + 6) * 4;
-                const i64 off = (vnoise(s, rid, 90 + wdt * 30, 71) + vnoise(s, rid, 23, 72) / 3) * amp / 1024;
+                const i64 amp = (2 + wdt * 3) * 4; // (quarter tiles: a brook swings 5 tiles, a river of 3 eleven, the trunk two dozen)
+                // Meanders at three lengths: a long swing, the bends (their size wandering too), a little irregularity.
+                // (A bend's half wavelength about six widths, as rivers meander; its size wandering along the river.)
+                const i64 swing = vnoise(s, rid, 400 + wdt * 120, 73) * (512 + vnoise(s, rid + 7, 260, 74) / 2) / 1024;
+                const i64 off = (swing * 3 / 2 + vnoise(s, rid, 40 + wdt * 24, 71) * (640 + vnoise(s, rid + 3, 340, 75) * 3 / 8) / 1024 + vnoise(s, rid, 60, 72) / 8) * amp / 1024;
                 const i64 nxv = -(by - ay) * 1024 / len, nyv = (bx - ax) * 1024 / len;
                 const bool at_end = k + 2 >= qx.size() || k < 2;
                 const i64 o = at_end ? 0 : off;
@@ -425,6 +500,26 @@ void Gen::find_rivers() {
                 r.width.push_back(wdt);
                 s += 4;
             }
+        }
+        // The swung line smoothed (a moving mean over about three tiles each way, the ends kept): the offsets follow
+        // each short segment's normal, which turns at the smoothed corners, and would fan out into a comb.
+        if (r.px.size() > 16) {
+            const std::size_t np = r.px.size();
+            const i64 Wn = 6;
+            std::vector<i32> sx(np), sy(np);
+            for (std::size_t k = 0; k < np; ++k) {
+                const i64 lo = max_of<i64>(0, static_cast<i64>(k) - Wn), hi = min_of<i64>(static_cast<i64>(np) - 1, static_cast<i64>(k) + Wn);
+                const i64 hw = min_of(static_cast<i64>(k) - lo, hi - static_cast<i64>(k)); // symmetric, so the ends stay put
+                i64 ax = 0, ay = 0;
+                for (i64 q = static_cast<i64>(k) - hw; q <= static_cast<i64>(k) + hw; ++q) {
+                    ax += r.px[static_cast<std::size_t>(q)];
+                    ay += r.py[static_cast<std::size_t>(q)];
+                }
+                sx[k] = static_cast<i32>(ax / (2 * hw + 1));
+                sy[k] = static_cast<i32>(ay / (2 * hw + 1));
+            }
+            r.px.swap(sx);
+            r.py.swap(sy);
         }
         if (sea && !r.width.empty()) { // an estuary: the last stretch widens
             const i32 n_pts = static_cast<i32>(r.width.size());
@@ -493,8 +588,20 @@ void Gen::carve_rivers() {
     std::vector<i8> tile_level(mark.size(), -1);
     std::vector<u16> tile_d(mark.size(), kFar);
     for (const River& r : rivers) {
+        // Points at most half a tile apart along the line as it swings (the meanders stretch it), so no stretch of
+        // water breaks into separate pools.
+        std::vector<i32> dpx, dpy, dw, dl;
         for (std::size_t k = 0; k < r.px.size(); ++k) {
-            const i32 px = r.px[k], py = r.py[k], wdt = r.width[k], lv = r.level[k];
+            const i32 n_sub = k + 1 < r.px.size() ? max_of<i32>(1, max_of(abs_of(r.px[k + 1] - r.px[k]), abs_of(r.py[k + 1] - r.py[k])) / 2) : 1;
+            for (i32 q = 0; q < n_sub; ++q) {
+                dpx.push_back(k + 1 < r.px.size() ? r.px[k] + (r.px[k + 1] - r.px[k]) * q / n_sub : r.px[k]);
+                dpy.push_back(k + 1 < r.px.size() ? r.py[k] + (r.py[k + 1] - r.py[k]) * q / n_sub : r.py[k]);
+                dw.push_back(r.width[k]);
+                dl.push_back(r.level[k]);
+            }
+        }
+        for (std::size_t k = 0; k < dpx.size(); ++k) {
+            const i32 px = dpx[k], py = dpy[k], wdt = dw[k], lv = dl[k];
             const i32 reach = wdt * 3 + 12;
             const i32 cx0 = max_of(0, px / 4 - reach), cx1 = min_of(N, px / 4 + reach + 1);
             const i32 cy0 = max_of(0, py / 4 - reach), cy1 = min_of(N, py / 4 + reach + 1);
@@ -512,7 +619,7 @@ void Gen::carve_rivers() {
                         const i32 tdx = x * 4 + 2 - px, tdy = y * 4 + 2 - py;
                         const i32 t2 = tdx * tdx + tdy * tdy;
                         const std::size_t t = ti(x, y);
-                        if (t2 * 4 <= wdt * wdt * 16 && t2 < tile_d[t]) {
+                        if (t2 * 4 <= max_of(wdt * wdt * 16, 40) && t2 < tile_d[t]) { // (a brook a tile wide still joins up on the diagonal)
                             tile_d[t] = static_cast<u16>(t2);
                             tile_level[t] = static_cast<i8>(lv);
                         }

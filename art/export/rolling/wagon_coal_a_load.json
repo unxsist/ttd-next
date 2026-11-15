@@ -26,7 +26,7 @@
  "textures": 0,
  "bytes": 4734392,
  "problems": [],
- "notes": "moving part of wagon_coal_a_v2; its origin is its pivot",
+ "notes": "moving part of wagon_coal_a; its origin is its pivot",
  "part_kind": "cargo",
  "wmask": {
   "file": "wagon_coal_a_load_wmask.png",
@@ -37,7 +37,7 @@
   "coverage": 0.321,
   "area_m2": 35.33,
   "borrowed_faces": 3946,
-  "seconds": 212.0,
+  "seconds": 1.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -56,7 +56,7 @@
    0.491
   ]
  },
- "part_of": "wagon_coal_a_v2",
+ "part_of": "wagon_coal_a",
  "surfaces": {
   "m_coal": {
    "texture": "coal",
@@ -83,5 +83,5 @@
    "uv": "TEXCOORD_0 in metres"
   }
  },
- "age": 0.7000000000000001
+ "age": 0.65
 }

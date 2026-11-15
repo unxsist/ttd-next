@@ -32,6 +32,30 @@ bool station_reaches(const Map& m, const Station& st, u32 tile) {
     return false;
 }
 
+// The rectangle every tile the station reaches lies in (its platforms' and parts' reach together):
+// what station_reaches can be asked first, to pass over the far side of the map at once.
+struct ReachBox {
+    i32 x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30);
+    bool has(i32 x, i32 y) const { return x >= x0 && x <= x1 && y >= y0 && y <= y1; }
+};
+ReachBox station_reach_box(const Map& m, const Station& st) {
+    ReachBox b;
+    for (const u32 ti : st.tiles) {
+        b.x0 = min_of(b.x0, m.tile_x(ti) - kReachTiles);
+        b.y0 = min_of(b.y0, m.tile_y(ti) - kReachTiles);
+        b.x1 = max_of(b.x1, m.tile_x(ti) + kReachTiles);
+        b.y1 = max_of(b.y1, m.tile_y(ti) + kReachTiles);
+    }
+    for (const StationPart& p : st.parts) {
+        const i32 r = part_reach_tiles(p.kind);
+        b.x0 = min_of(b.x0, p.x0 - r);
+        b.y0 = min_of(b.y0, p.y0 - r);
+        b.x1 = max_of(b.x1, p.x0 + p.w - 1 + r);
+        b.y1 = max_of(b.y1, p.y0 + p.h - 1 + r);
+    }
+    return b;
+}
+
 // Does the station reach any tile of the rectangle x0..x1, y0..y1 (inclusive)?
 bool station_reaches_rect(const Map& m, const Station& st, i32 x0, i32 y0, i32 x1, i32 y1) {
     for (const u32 ti : st.tiles) {
@@ -283,15 +307,28 @@ void town_produce(World& w, u32 slot) {
     const Map& m = w.map;
     const i32 kinds[2] = {w.content->passengers, w.content->mail};
     const i32 rates[2] = {kPaxRate, kMailRate};
-    // Only stations near the town can matter: gather them once.
+    // Only stations near the town can matter: gather them once (those whose reach box meets the box of
+    // the town's houses), with their boxes, so each house asks only the stations whose box holds it.
+    ReachBox town_box;
+    for (const House& h : town.houses) {
+        town_box.x0 = min_of(town_box.x0, m.tile_x(h.tile));
+        town_box.y0 = min_of(town_box.y0, m.tile_y(h.tile));
+        town_box.x1 = max_of(town_box.x1, m.tile_x(h.tile));
+        town_box.y1 = max_of(town_box.y1, m.tile_y(h.tile));
+    }
     std::vector<u32> candidates;
+    std::vector<ReachBox> boxes;
     for (u32 s = 0; s < w.stations.slot_count(); ++s) {
         if (!w.stations.alive_at(s)) continue;
         const Station& st = w.stations.at(s);
         bool collects = false;
         for (int k = 0; k < 2; ++k)
             collects = collects || (kinds[k] >= 0 && kinds[k] < kMaxCargo && st.cargo[kinds[k]].active);
-        if (collects) candidates.push_back(s);
+        if (!collects) continue;
+        const ReachBox b = station_reach_box(m, st);
+        if (b.x1 < town_box.x0 || b.x0 > town_box.x1 || b.y1 < town_box.y0 || b.y0 > town_box.y1) continue;
+        candidates.push_back(s);
+        boxes.push_back(b);
     }
     // Under the destinations rule the units are gathered per station and given their
     // destinations together (docs/core/api.md 19).
@@ -314,10 +351,11 @@ void town_produce(World& w, u32 slot) {
             (k == 0 ? town.month.passengers_offered : town.month.mail_offered) += units;
             StationCargo* best = nullptr;
             shares.clear();
-            for (const u32 s : candidates) {
+            for (std::size_t ci = 0; ci < candidates.size(); ++ci) {
+                const u32 s = candidates[ci];
                 Station& st = w.stations.at(s);
                 StationCargo& sc = st.cargo[c];
-                if (!sc.active || !station_reaches(m, st, h.tile)) continue;
+                if (!sc.active || !boxes[ci].has(m.tile_x(h.tile), m.tile_y(h.tile)) || !station_reaches(m, st, h.tile)) continue;
                 shares.push_back(RatedShare{s, sc.rating, 0});
                 if (best == nullptr || sc.rating > best->rating) best = &sc;
             }
@@ -542,10 +580,11 @@ void station_update_acceptance(World& w, u32 slot) {
     i64 points[kMaxCargo] = {};
     const i32 pax = w.content->passengers;
     const i32 mail = w.content->mail;
+    const ReachBox box = station_reach_box(w.map, st);
     for (u32 ti = 0; ti < w.towns.slot_count(); ++ti) {
         if (!w.towns.alive_at(ti)) continue;
         for (const House& h : w.towns.at(ti).houses) {
-            if (!station_reaches(w.map, st, h.tile)) continue;
+            if (!box.has(w.map.tile_x(h.tile), w.map.tile_y(h.tile)) || !station_reaches(w.map, st, h.tile)) continue;
             const MapObject* o = w.map.objects.get(h.object);
             if (o == nullptr) continue;
             const ObjectType& type = w.content->objects[o->type];
@@ -557,7 +596,7 @@ void station_update_acceptance(World& w, u32 slot) {
         // A building going up takes planks (docs/mechanics/09-industries.md 7.3).
         if (const int planks = w.content->find_cargo("planks"); planks >= 0 && planks < kMaxCargo)
             for (const Site& site : w.towns.at(ti).sites)
-                if (station_reaches(w.map, st, w.map.tile_index(site.x0, site.y0))) points[planks] += kSitePlanksPoints;
+                if (box.has(site.x0, site.y0) && station_reaches(w.map, st, w.map.tile_index(site.x0, site.y0))) points[planks] += kSitePlanksPoints;
     }
     // An industry gives 100 points for each cargo it takes in (spec 09 4.1).
     for (u32 i = 0; i < w.industries.slot_count(); ++i) {

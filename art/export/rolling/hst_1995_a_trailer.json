@@ -6,12 +6,12 @@
  "bounds": {
   "min": [
    -1.462,
-   -9.33,
+   -9.342,
    0.42
   ],
   "max": [
    1.462,
-   9.33,
+   9.342,
    4.086
   ]
  },
@@ -103,7 +103,7 @@
    1.05
   ]
  },
- "tris": 38056,
+ "tris": 41858,
  "materials": [
   "m_paint_charcoal",
   "nosnow_black_rubber",
@@ -121,11 +121,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2149124,
+ "bytes": 2452400,
  "problems": [],
  "notes": "Peregrine class high-speed electric set (1995): two power cars (hst_1995_a_power leading, hst_1995_a_power_rear trailing: the same car modelled turned round, tail lamps lit; place it like any car, do not rotate it) and up to ten hst_1995_a_trailer. Not articulated: every car has two bogies (one mesh, used twice, its wheelsets listed under it). The noses carry their couplers under a cover (coupler_front at the tip, z 0.86); inner ends couple by bars under gangway bellows. glass_window: windscreen and cab and door windows; glass_saloon: saloon windows (base colour is the light inside: raise Glow at dusk). left = -X, right = +X.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 18.7,
- "tris_all_parts_drawn": 105528,
+ "tris_all_parts_drawn": 109330,
  "material_params": {
   "m_paint_charcoal": {
    "base_color_linear": [
@@ -367,11 +367,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 69.6,
-  "coverage": 0.807,
-  "area_m2": 698.38,
+  "px_per_m": 63.8,
+  "coverage": 0.704,
+  "area_m2": 724.69,
   "borrowed_faces": 0,
-  "seconds": 45.5,
+  "seconds": 40.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -384,10 +384,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.207,
-   0.036,
-   0.133,
-   0.262
+   0.229,
+   0.034,
+   0.152,
+   0.254
   ]
  }
 }

@@ -6,12 +6,12 @@
  "bounds": {
   "min": [
    -1.5014,
-   -9.98,
+   -9.992,
    0.163
   ],
   "max": [
    1.5014,
-   9.98,
+   9.992,
    4.01
   ]
  },
@@ -123,7 +123,7 @@
    4.18
   ]
  },
- "tris": 61162,
+ "tris": 64122,
  "materials": [
   "m_paint_green",
   "m_paint_deco_cream",
@@ -146,11 +146,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4120244,
+ "bytes": 4352344,
  "problems": [],
  "notes": "Deco steel open coach (1935). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
- "tris_all_parts_drawn": 106154,
+ "tris_all_parts_drawn": 109114,
  "material_params": {
   "m_paint_green": {
    "base_color_linear": [
@@ -481,11 +481,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 64.9,
-  "coverage": 0.775,
-  "area_m2": 772.09,
+  "px_per_m": 59.9,
+  "coverage": 0.672,
+  "area_m2": 785.68,
   "borrowed_faces": 4924,
-  "seconds": 33.1,
+  "seconds": 22.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -498,10 +498,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.339,
-   0.089,
-   0.156,
-   0.201
+   0.348,
+   0.076,
+   0.175,
+   0.219
   ]
  }
 }

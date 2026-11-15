@@ -21,12 +21,12 @@
  "parts": [],
  "anchors": {
   "shrub_01": [
-   -6.851,
+   -7.162,
    -10.27,
    12.27
   ],
   "shrub_02": [
-   7.464,
+   8.477,
    -10.27,
    12.27
   ],
@@ -51,133 +51,133 @@
    31.17
   ],
   "shrub_07": [
-   -6.508,
+   -7.301,
    -10.27,
    40.62
   ],
   "shrub_08": [
-   7.468,
+   8.092,
    -10.27,
    40.62
   ],
   "shrub_09": [
    10.27,
-   -6.56,
+   -7.162,
    12.27
   ],
   "shrub_10": [
    10.27,
-   8.327,
+   7.956,
    12.27
   ],
   "shrub_11": [
    10.27,
-   -7.057,
+   -7.584,
    21.72
   ],
   "shrub_12": [
    10.27,
-   8.32,
+   8.454,
    21.72
   ],
   "shrub_13": [
    10.27,
-   -7.289,
+   -7.492,
    31.17
   ],
   "shrub_14": [
    10.27,
-   8.552,
+   8.242,
    31.17
   ],
   "shrub_15": [
    10.27,
-   -6.992,
+   -6.957,
    40.62
   ],
   "shrub_16": [
    10.27,
-   7.605,
+   8.233,
    40.62
   ],
   "shrub_17": [
-   7.064,
+   7.004,
    10.27,
    12.27
   ],
   "shrub_18": [
-   -8.152,
+   -7.457,
    10.27,
    12.27
   ],
   "shrub_19": [
-   6.591,
+   6.814,
    10.27,
    21.72
   ],
   "shrub_20": [
-   -8.026,
+   -8.35,
    10.27,
    21.72
   ],
   "shrub_21": [
-   7.488,
+   6.896,
    10.27,
    31.17
   ],
   "shrub_22": [
-   -7.906,
+   -7.546,
    10.27,
    31.17
   ],
   "shrub_23": [
-   6.506,
+   6.64,
    10.27,
    40.62
   ],
   "shrub_24": [
-   -7.775,
+   -7.811,
    10.27,
    40.62
   ],
   "shrub_25": [
    -10.27,
-   7.064,
+   6.546,
    12.27
   ],
   "shrub_26": [
    -10.27,
-   -7.516,
+   -7.536,
    12.27
   ],
   "shrub_27": [
    -10.27,
-   7.565,
+   6.793,
    21.72
   ],
   "shrub_28": [
    -10.27,
-   -7.857,
+   -8.464,
    21.72
   ],
   "shrub_29": [
    -10.27,
-   7.111,
+   7.242,
    31.17
   ],
   "shrub_30": [
    -10.27,
-   -8.34,
+   -7.628,
    31.17
   ],
   "shrub_31": [
    -10.27,
-   6.701,
+   7.473,
    40.62
   ],
   "shrub_32": [
    -10.27,
-   -7.481,
+   -8.101,
    40.62
   ],
   "tree_01": [
@@ -221,7 +221,7 @@
    0.15
   ]
  },
- "tris": 56436,
+ "tris": 58184,
  "materials": [
   "m_stone_concrete_white",
   "m_timber_new",
@@ -243,7 +243,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 49110976,
+ "bytes": 49527344,
  "problems": [],
  "notes": "People living here: 250. The Quiet, the signature: a timber-hybrid tower of 28 storeys: a continuous white slab edge at every floor, floor-to-ceiling glass with slim mullions, tall larch panels between, open corner loggias with planted edges and warm timber soffits, two stepped terraces near the top on the street and east sides, a white crown frame over a roof garden with solar glass, a lit double-height ground floor with a cafe. Anchor: door. Anchors shrub_NN mark planters where the map should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and courts for a small tree (apple-sized, or a young birch). Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -253,10 +253,10 @@
   "uv_index": 1,
   "px_per_m": 3.3,
   "coverage": 0.476,
-  "area_m2": 45967.99,
-  "borrowed_faces": 27577,
-  "seconds": 13.0,
-  "device": "GPU",
+  "area_m2": 46009.12,
+  "borrowed_faces": 28472,
+  "seconds": 9.3,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -268,10 +268,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.28,
-   0.006,
-   0.027,
-   0.079
+   0.291,
+   0.002,
+   0.028,
+   0.08
   ]
  },
  "footprint_m": [
@@ -280,6 +280,9 @@
  ],
  "made_by": "art/blender/village",
  "suggested_age": 0.3,
+ "paint": {
+  "era": 4
+ },
  "height_m": 93.8,
  "era": 2045,
  "population": 250,

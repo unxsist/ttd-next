@@ -1,0 +1,32 @@
+{
+ "id": "van_1935_a_sign_van_1935_removals",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.76,
+   -0.0955,
+   1.06
+  ],
+  "max": [
+   0.76,
+   1.5955,
+   1.78
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 4,
+ "materials": [
+  "m_sign_van_1935_removals"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 587560,
+ "problems": [],
+ "notes": "signwriting of van_1935_a (kind livery, group side): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "van_1935_a",
+ "group": "side"
+}

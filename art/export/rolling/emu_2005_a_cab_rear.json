@@ -6,7 +6,7 @@
  "bounds": {
   "min": [
    -1.422,
-   -11.4,
+   -11.412,
    0.13
   ],
   "max": [
@@ -133,7 +133,7 @@
    1.2
   ]
  },
- "tris": 46732,
+ "tris": 47804,
  "materials": [
   "m_paint_charcoal",
   "m_paint_vc_teal",
@@ -156,11 +156,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2653888,
+ "bytes": 2734180,
  "problems": [],
  "notes": "Linnet class four-car regional electric unit (2005): emu_2005_a_cab + emu_2005_a_mid + emu_2005_a_mid + emu_2005_a_cab_rear (the cab car modelled turned round, tail lamps lit: place it like any car). Plug doors, anchors door_l_n / door_r_n at the sill. glass_saloon: saloon windows (raise Glow at dusk); glass_window: windscreen, door and cab windows. left = -X, right = +X.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 24.0,
- "tris_all_parts_drawn": 109660,
+ "tris_all_parts_drawn": 110732,
  "material_params": {
   "m_paint_charcoal": {
    "base_color_linear": [
@@ -399,13 +399,13 @@
  ],
  "class_name": "Linnet",
  "traction": "electric",
- "needs": "electric",
  "lit_glass": {
   "glass_saloon": {
    "how": "raise the Glow of this slot's glass material instance for dusk; its base colour is the light inside",
    "glow": 2.5
   }
  },
+ "needs": "electric",
  "age": 0.45,
  "surfaces": {
   "m_paint_charcoal": {
@@ -486,11 +486,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 67.2,
-  "coverage": 0.807,
-  "area_m2": 749.07,
+  "px_per_m": 64.3,
+  "coverage": 0.743,
+  "area_m2": 754.31,
   "borrowed_faces": 904,
-  "seconds": 19.4,
+  "seconds": 23.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -503,9 +503,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.212,
-   0.059,
-   0.166,
+   0.222,
+   0.058,
+   0.175,
    0.256
   ]
  }

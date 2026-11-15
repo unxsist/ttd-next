@@ -56,7 +56,21 @@ struct DragOptions {
     std::vector<ForceStretch> force; // stretches the player wants bridged, tunnelled or kept on the ground
     bool match_parallel = true; // keep level with parallel track on the next tile over (a double track
                                 // reads as one line), where that costs little more
-    bool buy_buildings = false; // buy and clear the town's houses, shops and the like that stand in the way
+    // Double track (docs/core/api.md 25.6): 2 lays a second line beside the first, a track over on the
+    // left of the drag's direction (twin_right: on the right), at the first line's level tile by tile,
+    // sharing its structures. Big curves are not laid on a double drag (kinks).
+    i32 tracks = 1;
+    bool twin_right = false;
+    // Signals laid with the track: one every `signal_every` tiles (0: none), on plain pieces, never on a
+    // turnout, a crossing or the tile at a bridge's end. Single track: a pair that keeps it two-way
+    // (signals_one_way: one-way in the drag's direction). Double track: each line one-way, left-hand
+    // running (trains keep to the line on their left; with twin_right, to their right).
+    i32 signal_every = 0;
+    bool signals_one_way = false;
+    bool buy_buildings = false;
+    // A drag that ends on a platform's end also lays the station's throat: a ladder to every platform track
+    // beside it (docs/core/api.md 25.9). Off by default (scripted layouts lay their own); the game's tool sets it.
+    bool station_throat = false; // buy and clear the town's houses, shops and the like that stand in the way
                                 // (not industries, works or buildings a town keeps): priced in the plan
                                 // (a Cleared part), put back by undo
 };
@@ -106,6 +120,12 @@ Command drag_remove(const Map& map, Node from, Node to, const DragOptions& optio
 // under or next to the run, else the ground. `station` joins an existing station (kNoId: a
 // new one, or the station the run touches).
 Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 station = kNoId, u8 company = 0);
+
+// A platform that sizes itself (docs/core/api.md 25.8): long enough for the company's longest train
+// (`longest_train_mm`, from the snapshot's TrainView::length_mm; 0: none yet, five tiles), plus a little
+// room, along the track under tile (x, y) (else along `axis`), centred on it as far as it can be while
+// both ends stay clear of turnouts, crossings and other stations. As platform() otherwise.
+Command platform_for(const Map& map, i32 x, i32 y, Axis axis, i32 longest_train_mm, u32 station = kNoId, u8 company = 0);
 
 // A depot on tile (x, y) whose track leaves through `entry`. The level is that of track
 // already at that node, else the ground.

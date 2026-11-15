@@ -1,0 +1,452 @@
+{
+ "id": "aircraft_1933_feeder_a",
+ "category": "aircraft",
+ "footprint_tiles": null,
+ "length": 10.6,
+ "bounds": {
+  "min": [
+   -7.2812,
+   -4.863,
+   -0.0041
+  ],
+  "max": [
+   7.2812,
+   6.0589,
+   3.2033
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "aircraft_1933_feeder_a_prop",
+   "kind": "rotor",
+   "at": [
+    2.35,
+    -4.1424,
+    1.6765
+   ],
+   "axis": [
+    0.0,
+    -0.9868,
+    0.1618
+   ],
+   "blades": 2,
+   "rpm_hint": 1900,
+   "radius": 1.05,
+   "note": "two-bladed wooden propeller"
+  },
+  {
+   "mesh": "aircraft_1933_feeder_a_prop_disc",
+   "kind": "rotor_disc",
+   "at": [
+    2.35,
+    -4.1424,
+    1.6765
+   ],
+   "axis": [
+    0.0,
+    -0.9868,
+    0.1618
+   ],
+   "radius": 1.05
+  },
+  {
+   "mesh": "aircraft_1933_feeder_a_prop",
+   "kind": "rotor",
+   "at": [
+    -2.35,
+    -4.1424,
+    1.6765
+   ],
+   "axis": [
+    0.0,
+    -0.9868,
+    0.1618
+   ],
+   "blades": 2,
+   "rpm_hint": 1900,
+   "radius": 1.05,
+   "spin": -1
+  },
+  {
+   "mesh": "aircraft_1933_feeder_a_prop_disc",
+   "kind": "rotor_disc",
+   "at": [
+    -2.35,
+    -4.1424,
+    1.6765
+   ],
+   "axis": [
+    0.0,
+    -0.9868,
+    0.1618
+   ],
+   "radius": 1.05
+  }
+ ],
+ "anchors": {
+  "door_l1": [
+   -0.7,
+   1.4506,
+   0.5495
+  ],
+  "engine_1": [
+   2.35,
+   -4.1424,
+   1.6765
+  ],
+  "engine_2": [
+   -2.35,
+   -4.1424,
+   1.6765
+  ],
+  "wingtip_r": [
+   7.1441,
+   -1.8328,
+   3.0717
+  ],
+  "wingtip_l": [
+   -7.1441,
+   -1.8328,
+   3.0717
+  ],
+  "tail": [
+   0.0,
+   5.9957,
+   0.7668
+  ],
+  "light_nav_r": [
+   7.1441,
+   -1.8328,
+   3.0717
+  ],
+  "light_nav_l": [
+   -7.1441,
+   -1.8328,
+   3.0717
+  ],
+  "cg": [
+   0.0,
+   -1.314,
+   1.6109
+  ]
+ },
+ "tris": 59482,
+ "materials": [
+  "m_air_livery_fabric",
+  "m_air_livery2",
+  "m_air_seam",
+  "glass_cabin",
+  "m_air_paint_dark",
+  "glass_cockpit",
+  "m_air_fabric",
+  "m_air_fabric_tape",
+  "m_air_alu_polished",
+  "m_air_metal_hot",
+  "nosnow_tyre",
+  "nosnow_air_wheel",
+  "nosnow_steel",
+  "nosnow_air_gear",
+  "emit_nav_green",
+  "emit_nav_red",
+  "emit_strobe"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 3032960,
+ "problems": [],
+ "notes": "Twin-engine biplane feeder of the 1930s (the Chough): plywood-and-fabric fuselage, single-bay tapered wings, two inline engines in slim nacelles on the lower wing, trousered main wheels, a tail wheel. The fuselage and wing tops in the company primary; the secondary on the cheatline, trousers, nacelle noses, spinners and fin. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
+ "wmask": {
+  "file": "aircraft_1933_feeder_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 63.8,
+  "coverage": 0.643,
+  "area_m2": 165.64,
+  "borrowed_faces": 4562,
+  "seconds": 54.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.197,
+   0.022,
+   0.04,
+   0.408
+  ]
+ },
+ "span": 14.39,
+ "era": 1933,
+ "era_end": 1952,
+ "max_speed_kmh": 210,
+ "jet": false,
+ "seats": 8,
+ "paint_slot": "m_air_livery_fabric",
+ "paint_slot2": "m_air_livery2",
+ "runway": "grass",
+ "runway_tiles": 36,
+ "engines": 2,
+ "ground_pitch_deg": 9.313613218592291,
+ "pitch_pivot": [
+  0.0,
+  -3.232,
+  0.0
+ ],
+ "height": 3.2,
+ "bounds_note": "z = 0 is the ground under the wheels, gear down",
+ "surfaces": {
+  "m_air_livery_fabric": {
+   "texture": "doped_fabric",
+   "library": "aircraft",
+   "covers_m": [
+    0.5,
+    0.5
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.2,
+   "roughness_spread": 0.7,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_livery2": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.15,
+   "normal_strength": 0.02,
+   "roughness_spread": 0.5,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_paint_dark": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.12,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_fabric": {
+   "texture": "doped_fabric",
+   "library": "aircraft",
+   "covers_m": [
+    0.5,
+    0.5
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 0.25,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_fabric_tape": {
+   "texture": "doped_fabric",
+   "library": "aircraft",
+   "covers_m": [
+    0.5,
+    0.5
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 0.25,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_alu_polished": {
+   "texture": "alu_skin_weathered",
+   "library": "aircraft",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.05,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_metal_hot": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_air_livery_fabric": {
+   "base_color_linear": [
+    0.807,
+    0.7913,
+    0.7305
+   ],
+   "roughness": 0.58,
+   "metallic": 0.0
+  },
+  "m_air_livery2": {
+   "base_color_linear": [
+    0.8388,
+    0.8388,
+    0.807
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "m_air_seam": {
+   "base_color_linear": [
+    0.1384,
+    0.1441,
+    0.15
+   ],
+   "roughness": 0.5,
+   "metallic": 0.3
+  },
+  "glass_cabin": {
+   "base_color_linear": [
+    0.0144,
+    0.0212,
+    0.0319
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_air_paint_dark": {
+   "base_color_linear": [
+    0.0252,
+    0.0284,
+    0.0343
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "glass_cockpit": {
+   "base_color_linear": [
+    0.0176,
+    0.0273,
+    0.0423
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_air_fabric": {
+   "base_color_linear": [
+    0.552,
+    0.491,
+    0.3515
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_air_fabric_tape": {
+   "base_color_linear": [
+    0.4678,
+    0.4125,
+    0.2874
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  "m_air_alu_polished": {
+   "base_color_linear": [
+    0.6724,
+    0.6939,
+    0.7157
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "m_air_metal_hot": {
+   "base_color_linear": [
+    0.0545,
+    0.0423,
+    0.0343
+   ],
+   "roughness": 0.55,
+   "metallic": 0.8
+  },
+  "nosnow_tyre": {
+   "base_color_linear": [
+    0.0103,
+    0.0103,
+    0.011
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "nosnow_air_wheel": {
+   "base_color_linear": [
+    0.1878,
+    0.1946,
+    0.2016
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "nosnow_air_gear": {
+   "base_color_linear": [
+    0.3515,
+    0.3613,
+    0.3712
+   ],
+   "roughness": 0.4,
+   "metallic": 0.4
+  },
+  "emit_nav_green": {
+   "base_color_linear": [
+    0.0212,
+    1.0,
+    0.1022
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_nav_red": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.013
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_strobe": {
+   "base_color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  }
+ },
+ "shared_part_meshes": [
+  "aircraft_1933_feeder_a_prop",
+  "aircraft_1933_feeder_a_prop_disc"
+ ],
+ "age": 0.6,
+ "tris_all_parts_drawn": 62618
+}

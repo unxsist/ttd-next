@@ -3,8 +3,11 @@
 
 #include "CoreMinimal.h"
 
+#include <memory>
+
 class AWbTerrain;
 class FWbRailSim;
+namespace wb { struct Snapshot; }
 
 /** A way that is not on the ground: over the footbridge (seen), or through a building (not seen). */
 struct FWbLifeLink
@@ -68,6 +71,8 @@ public:
 	enum : uint8 { Blocked = 1, Water = 2, Road = 4, Rails = 8, Deck = 16, Crossing = 32, Tight = 64, Soft = 128 };
 
 	void Build(const AWbTerrain& InTerrain, FWbRailSim* Rail, bool bKeepPlaces = false);
+	/** The same from a snapshot taken on the game thread: safe on a worker thread while nothing changes the land and the ground. */
+	void BuildFrom(const AWbTerrain& InTerrain, std::shared_ptr<const wb::Snapshot> Snap, bool bKeepPlaces);
 	bool IsValid() const { return NX > 0; }
 
 	uint8 Flags(double X, double Y) const { const int32 C = CellOf(X, Y); return C >= 0 ? Flag[C] : uint8(Blocked); }

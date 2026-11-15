@@ -210,8 +210,13 @@ void Sim::publish() {
 void Sim::publish_locked() {
     using namespace api_impl;
     std::shared_ptr<const MapSnapshot> map_snap = map_snapshot_;
-    const bool stale = map_snap == nullptr || map_snap->land_revision != world_.land_revision || map_snap->track_revision != world_.track_revision ||
-                       map_snap->meta_revision != world_.meta_revision;
+    // The map's picture: at once when track, names or a command changed it; when only the towns' own
+    // building moved the land (every few ticks in a busy region), at most every kLandRefreshTicks (a
+    // full map picture costs milliseconds on a 32 km map: the buildings' list, the map's chunk table).
+    constexpr u32 kLandRefreshTicks = 30; // a second of game time
+    const bool land_due = map_snap != nullptr && map_snap->land_revision != world_.land_revision &&
+                          (commands_done_ != world_.commands_done || world_.tick < map_snap_tick_ || world_.tick - map_snap_tick_ >= kLandRefreshTicks);
+    const bool stale = map_snap == nullptr || land_due || map_snap->track_revision != world_.track_revision || map_snap->meta_revision != world_.meta_revision;
     if (stale) {
         auto fresh = std::make_shared<MapSnapshot>();
         fresh->land_revision = world_.land_revision;
@@ -309,9 +314,30 @@ void Sim::publish_locked() {
             fresh->lines.push_back(std::move(v));
         }
         map_snap = std::move(fresh);
+        map_snap_tick_ = world_.tick;
+        commands_done_ = world_.commands_done;
     }
 
     auto snap = std::make_shared<Snapshot>();
+    // Buffers from a snapshot nobody holds any more (the screen has let go of it): the vehicles' path
+    // windows and the lists of trains and road vehicles are filled into them, so a busy region does not
+    // allocate and free thousands of small vectors every tick (docs/core/api.md 25.7).
+    std::vector<present::TrainView> trains_buf;
+    std::vector<present::RoadVehicleView> roads_buf;
+    for (std::shared_ptr<Snapshot>& old : recent_) {
+        if (old == nullptr || old.use_count() != 1) continue;
+        for (present::TrainView& tv : old->trains) path_pool_.push_back(std::move(tv.path));
+        for (present::RoadVehicleView& rv : old->road_vehicles) road_pool_.push_back(std::move(rv.path));
+        for (StationStatus& ss : old->stations) cargo_pool_.push_back(std::move(ss.cargo));
+        trains_buf = std::move(old->trains);
+        roads_buf = std::move(old->road_vehicles);
+        old.reset();
+        break;
+    }
+    trains_buf.clear();
+    roads_buf.clear();
+    snap->trains = std::move(trains_buf);
+    snap->road_vehicles = std::move(roads_buf);
     snap->tick = world_.tick;
     snap->year = world_.cal.year;
     snap->day_of_year = world_.cal.day_of_year();
@@ -348,6 +374,11 @@ void Sim::publish_locked() {
         const Station& st = world_.stations.at(i);
         StationStatus v;
         v.id = world_.stations.id_at(i);
+        if (!cargo_pool_.empty()) { // a buffer from a snapshot nobody holds any more
+            v.cargo = std::move(cargo_pool_.back());
+            cargo_pool_.pop_back();
+            v.cargo.clear();
+        }
         v.cargo.resize(cargo_kinds);
         for (std::size_t c = 0; c < cargo_kinds; ++c) {
             const StationCargo& sc = st.cargo[c];
@@ -371,7 +402,19 @@ void Sim::publish_locked() {
         v.slots.assign(st.parts.size(), 0);
         snap->stations.push_back(std::move(v));
     }
-    for (u32 i = 0; i < world_.industries.slot_count(); ++i) {
+    // The lists that change slowly (industries, towns, lines, the demand overlay) are made again once a
+    // second of game time, when the map's picture is new, or after a command; between, each snapshot
+    // shares the last one's (docs/core/api.md 25.7: SharedList).
+    const bool lists_due = last_published_ == nullptr || stale || demand_due || lists_commands_ != world_.commands_done;
+    if (lists_due) lists_commands_ = world_.commands_done;
+    if (!lists_due) {
+        snap->industries.share(last_published_->industries);
+        snap->towns.share(last_published_->towns);
+        snap->lines.share(last_published_->lines);
+        snap->flows.share(last_published_->flows);
+    }
+    std::vector<IndustryStatus>* industries_out = lists_due ? &snap->industries.edit() : nullptr;
+    for (u32 i = 0; lists_due && i < world_.industries.slot_count(); ++i) {
         if (!world_.industries.alive_at(i)) continue;
         const Industry& d = world_.industries.at(i);
         IndustryStatus v;
@@ -402,7 +445,7 @@ void Sim::publish_locked() {
         if (d.state == kIndustryClosed) v.look = kLookClosed;
         else if (d.state == kIndustryClosing || d.failing_months >= 6 || v.why == kWhyIndFallingDropped || v.why == kWhyIndFallingUnserved || v.why == kWhyIndIdleWorks) v.look = kLookStruggling;
         else v.look = kLookRunning;
-        snap->industries.push_back(std::move(v));
+        industries_out->push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;
     if (demand_due) {
@@ -412,10 +455,11 @@ void Sim::publish_locked() {
         demand_flows(world_, flows_cache_, &town_dest_cache_, &industry_dest_cache_);
         flows_tick_ = world_.tick;
     }
-    snap->flows = flows_cache_;
+    if (lists_due) snap->flows = flows_cache_;
     const std::vector<std::vector<DestinationView>>& town_dest = town_dest_cache_;
-    for (std::size_t k = 0; k < industry_dest_cache_.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = industry_dest_cache_[k];
-    for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
+    for (std::size_t k = 0; industries_out != nullptr && k < industry_dest_cache_.size() && k < industries_out->size(); ++k) (*industries_out)[k].destinations = industry_dest_cache_[k];
+    std::vector<TownStatus>* towns_out = lists_due ? &snap->towns.edit() : nullptr;
+    for (u32 i = 0; lists_due && i < world_.towns.slot_count(); ++i) {
         if (!world_.towns.alive_at(i)) continue;
         const Town& town = world_.towns.at(i);
         TownStatus v;
@@ -433,10 +477,11 @@ void Sim::publish_locked() {
         v.no_room = town.no_room;
         v.want_cargo = static_cast<i16>(town_want_of(world_, town, v.want_amount));
         if (v.want_cargo >= 0) v.want_received_last_month = town.received_last[v.want_cargo];
-        if (snap->towns.size() < town_dest.size()) v.destinations = town_dest[snap->towns.size()];
-        snap->towns.push_back(std::move(v));
+        if (towns_out->size() < town_dest.size()) v.destinations = town_dest[towns_out->size()];
+        towns_out->push_back(std::move(v));
     }
-    for (u32 i = 0; i < world_.lines.slot_count(); ++i) {
+    std::vector<LineStatus>* lines_out = lists_due ? &snap->lines.edit() : nullptr;
+    for (u32 i = 0; lists_due && i < world_.lines.slot_count(); ++i) {
         if (!world_.lines.alive_at(i)) continue;
         const Line& l = world_.lines.at(i);
         LineStatus v;
@@ -451,7 +496,7 @@ void Sim::publish_locked() {
         v.leg_income_last_month = l.leg_income_last;
         for (u32 k = 0; k < world_.trains.slot_count(); ++k)
             if (world_.trains.alive_at(k) && world_.trains.at(k).line == v.id && world_.trains.at(k).state != TrainState::Limbo) ++v.trains;
-        snap->lines.push_back(std::move(v));
+        lines_out->push_back(std::move(v));
     }
     water_publish(world_, *snap);
     snap->trains.reserve(world_.trains.live_count());
@@ -507,8 +552,30 @@ void Sim::publish_locked() {
         const u32 last = min_of<u32>(static_cast<u32>(t.path.size()), max_of(t.head_idx + kHistorySteps, held) + 1);
         v.held_idx = held - first;
         v.wait_ref = t.wait_ref;
-        for (u32 k = t.head_idx; k < t.res_idx && k < t.path.size(); ++k)
-            if (piece_has_signal(world_.map, t.path[k].ref)) snap->clear_signals.push_back(t.path[k].ref);
+        { // the signals its reserved path runs past: looked up again only when that stretch or the track changed
+            if (sig_cache_.size() <= i) sig_cache_.resize(i + 1);
+            SignalsAhead& sa = sig_cache_[i];
+            const u32 end = min_of<u32>(t.res_idx, static_cast<u32>(t.path.size()));
+            const bool same = sa.train == v.id && sa.head == t.head_idx && sa.end == end && sa.track_rev == world_.track_revision && sa.size == t.path.size() &&
+                              (end == 0 || (sa.first == t.path[t.head_idx < end ? t.head_idx : 0].ref && sa.last == t.path[end - 1].ref));
+            if (!same) {
+                sa.train = v.id;
+                sa.head = t.head_idx;
+                sa.end = end;
+                sa.track_rev = world_.track_revision;
+                sa.size = static_cast<u32>(t.path.size());
+                sa.first = end == 0 ? 0u : t.path[t.head_idx < end ? t.head_idx : 0].ref;
+                sa.last = end == 0 ? 0u : t.path[end - 1].ref;
+                sa.refs.clear();
+                for (u32 k = t.head_idx; k < end; ++k)
+                    if (piece_has_signal(world_.map, t.path[k].ref)) sa.refs.push_back(t.path[k].ref);
+            }
+            snap->clear_signals.insert(snap->clear_signals.end(), sa.refs.begin(), sa.refs.end());
+        }
+        if (!path_pool_.empty()) {
+            v.path = std::move(path_pool_.back());
+            path_pool_.pop_back();
+        }
         v.path.assign(t.path.begin() + first, t.path.begin() + last);
         v.head_idx = t.head_idx - first;
         v.head_off = t.head_off;
@@ -541,14 +608,19 @@ void Sim::publish_locked() {
             v.next_station = line->stops[(r.at_stop ? r.next_stop + 1u : r.next_stop) % line->stops.size()].station;
         // The steps the screen needs: from one behind its tail to some 100 m ahead (not the whole route).
         {
-            i64 left = r.length_mm - r.head_off;
+            i64 left = r.length_mm + kRoadHistoryMm - r.head_off;
             u32 k0 = r.head_idx;
             while (left > 0 && k0 > 0) left -= r.path[--k0].len;
             if (k0 > 0) --k0;
             u32 k1 = r.head_idx + 1;
             i64 ahead = r.head_idx < r.path.size() ? r.path[r.head_idx].len - r.head_off : 0;
             while (k1 < r.path.size() && ahead < 100000) ahead += r.path[k1++].len;
+            if (!road_pool_.empty()) {
+                v.path = std::move(road_pool_.back());
+                road_pool_.pop_back();
+            }
             if (!r.path.empty()) v.path.assign(r.path.begin() + k0, r.path.begin() + min_of<u32>(k1, static_cast<u32>(r.path.size())));
+            else v.path.clear();
             v.head_idx = r.head_idx - k0;
         }
         if (r.goal_idx != kNoId && r.goal_idx < r.path.size() && road_step_on_piece(r.path[r.goal_idx]) && !r.at_stop) {
@@ -596,6 +668,22 @@ void Sim::publish_locked() {
     }
     publish_air(world_, *snap);
 
+    last_published_ = snap;
+    // Kept for their buffers once the screen lets go of them (a few: the screen holds the newest).
+    bool kept = false;
+    for (std::shared_ptr<Snapshot>& r : recent_)
+        if (r == nullptr) {
+            r = snap;
+            kept = true;
+            break;
+        }
+    if (!kept) {
+        recent_[recent_next_] = snap;
+        recent_next_ = (recent_next_ + 1) % recent_.size();
+    }
+    if (path_pool_.size() > 4096) path_pool_.resize(4096); // (bounded: a fleet that shrank)
+    if (road_pool_.size() > 8192) road_pool_.resize(8192);
+    if (cargo_pool_.size() > 4096) cargo_pool_.resize(4096);
     std::lock_guard<std::mutex> lock(out_mutex_);
     snapshot_ = std::move(snap);
     map_snapshot_ = std::move(map_snap);

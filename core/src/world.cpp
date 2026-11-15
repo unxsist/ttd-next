@@ -91,6 +91,7 @@ TrainSpec World::make_spec(const std::vector<u16>& vehicles) const {
 
 void World::rebuild_derived() {
     graph_dirty = true;
+    graph.forget();
     res.reset(map.tile_count());
     upkeep_cache = UpkeepCache();
     road_surface_cache = RoadSurfaceCache();
@@ -221,6 +222,7 @@ CmdResult World::execute(const Command& c) {
     Command applied = c;
     applied.tick = tick;
     if (log != nullptr) log->push_back(applied);
+    ++commands_done;
     return command_apply(*this, applied, true);
 }
 

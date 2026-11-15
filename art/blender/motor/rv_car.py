@@ -71,70 +71,61 @@ def modern_car(vid, era, d):
     spec = dict(y0=y0, y1=y1, W=W, zt=zt, zb=zb, waist=waist, rt=rt, tumble=tum, crown=cr, bulge=d.get("bulge", 0.03), rb=d.get("rb", 0.07),
                 rows=[d["zb"] + 0.12, d["zb"] + 0.24, d.get("lamp_z", d["hood0"] - 0.08) - 0.10, d.get("lamp_z", d["hood0"] - 0.08) + 0.06, d["belt0"] - 0.10, d["belt0"] - 0.03,
                       d["belt0"], d["belt0"] + 0.02, d["belt1"] + 0.02, (d["belt0"] + H) / 2, H - crown - 0.12, H - crown - 0.06],
-                plan_f=d.get("plan_f", 0.30), plan_r=d.get("plan_r", 0.30), dome_f=d.get("dome_f", 0.10), dome_r=d.get("dome_r", 0.10), rake=0.0,
+                plan_f=d.get("plan_f", 0.30), plan_r=d.get("plan_r", 0.30), dome_f=d.get("dome_f", 0.06), dome_r=d.get("dome_r", 0.08), rake=0.0,
                 arches=[(ya_f, r, arch_R), (ya_r, r, arch_R)], breaks=breaks, step=d.get("step", 0.07), crease=d.get("crease", 42.0))
     B = RB.BusBody(spec)
-    lz = d.get("lamp_z", d["hood0"] - 0.08)
     clad = d.get("clad", 0.0)
     pill = d.get("pillar_slot", NB)
+    T = B.top_index()                                   # the roof edge's arc starts here: its first face is the A pillar's
+    r_glass = B.row_index(d["belt0"] + 0.02)            # side glass from this row ...
+    r_lip = B.row_index(d["zb"] + 0.12)                 # below this row: the black lip of the bumpers
+    r_clad = B.row_index(d["zb"] + 0.24)                # (SUV) below this row: the cladding
+    yf, yr_ = y0, y1
+    # the nose's flat face (the loft's end cap): its size, so lamps and grille stand on it
+    pf, dfm = spec["plan_f"], spec["dome_f"]
+    cap_w = W / 2 - pf
+    cap_z0 = d.get("zb_f", d["zb"] + 0.10) + 0.4 * (pf + spec["plan_r"] * 0.0) + 0.02
+    cap_z1 = d["hood0"] - 0.05 - dfm - 0.02
+    lz = min(d.get("lamp_z", d["hood0"] - 0.08), cap_z1 - 0.06)
 
-    def rule(c, n):
+    def rule(c, n, row):
         x, y, z = c
-        wst = B.val("waist", y)
-        top = B.val("zt", y)
-        if n.z < -0.55 or z < B.val("zb", y) + 0.015:
+        if row < 0:                                      # the end caps: the nose and the tail
+            return P1
+        if row <= 3 or n.z < -0.55:
             return NB
-        for (ya, za, R_) in spec["arches"]:                          # arch liners and (SUV) black arch trims
+        for (ya, za, R_) in spec["arches"]:              # arch liners and (SUV) black arch trims
             dd = math.hypot(y - ya, z - za)
             if dd < R_ + 0.015 and abs(x) < W / 2 - 0.04:
                 return NB
-            if clad and dd < R_ + 0.07 and abs(n.x) > 0.4:
+            if clad and dd < R_ + 0.07 and abs(n.x) > 0.4 and row < r_glass:
                 return TR
-        if clad and z < B.val("zb", y) + clad and abs(n.y) < 0.6:
+        if row < r_lip and abs(n.x) < 0.7:
+            return NB                                    # the bumpers' black lip at both ends
+        if clad and row < r_clad:
             return TR
-        front = n.y < -0.45 and y < y0 + 0.75
-        rear = n.y > 0.45 and y > y1 - 0.75
-        chrome = d.get("chrome")
-        if front and chrome:
-            return P1 if z < wst + 0.02 else GLC if (kind == "pod") else P1
-        if rear and chrome:
-            if z > wst + 0.04 and z < top - 0.05 and abs(x) < W / 2 - 0.30:
+        two = P2 if (d.get("two_tone") == "roof" and Y(sc0) - 0.02 < y < Y(rf1) + 0.05) else P1     # the roof only, not bonnet and boot
+        in_win = any(a_ < y < b_ for a_, b_ in windows)
+        if r_glass <= row <= T - 2:                      # the glasshouse's side rows
+            if in_win:
                 return GLC
+            if Y(sc0) < y < Y(rf1) + (0.3 if kind != "saloon" else 0.0):
+                return pill if (kind != "pod" or row < T - 2) else GLC
             return P1
-        if front:
-            if z < B.val("zb", y) + 0.20 and abs(x) < W / 2 - 0.30:
-                return NB                                             # the lower intake in the bumper
-            if lz - 0.07 < z < lz + 0.07 and abs(x) > W / 2 - d.get("lamp_w", 0.42):
-                return "m_lamp"
-            if lz - 0.05 < z < lz + 0.05 and abs(x) < d.get("grille_w", 0.30):
-                return NB
-            if z > wst + 0.02 and kind == "pod":
+        if row >= T:                                     # the roof edge's arc and the crown
+            if Y(sc0) < y < Y(sc1) + 0.04:
+                return pill if row == T else GLC         # the screen, between the A pillars
+            if kind == "pod" and d.get("glass_roof", True):
                 return GLC
-            return P1
-        if rear:
-            if z > wst + 0.04 and z < top - 0.05 and abs(x) < W / 2 - 0.22 and kind != "saloon":
-                return GLC                                            # the tailgate's window
-            if kind == "saloon" and z > d["tail"] + 0.04 and abs(x) < W / 2 - 0.25:
-                return GLC
-            if wst - 0.18 < z < wst - 0.02 and abs(x) > W / 2 - d.get("tail_w", 0.34):
-                return "m_lens_red"
-            if z < B.val("zb", y) + 0.18:
-                return NB if kind in ("suv", "pod") else P1
-            return P1
-        if abs(n.x) > 0.42 and z > wst + 0.02 and z < top - 0.04:     # side glass and pillars
-            if any(a < y < b for a, b in windows):
-                return GLC
-            if Y(sc0) < y < Y(rf1):
-                return pill if any(abs(y - b) < 0.12 for a, b in windows[:-1]) else P1
-        if n.y < -0.25 and z > wst + 0.03 and Y(sc0) - 0.05 < y < Y(sc1) + 0.12 and abs(n.x) < 0.55:
-            return GLC                                                # the screen
-        if kind == "pod" and z > wst + 0.02 and n.z > 0.3:
-            return GLC                                                # a pod's glass roof
-        if kind == "saloon" and n.y > 0.2 and abs(n.x) < 0.55 and z > wst + 0.06 and Y(rf1) - 0.15 < y < Y(tail_y) + 0.05:
-            return GLC                                                # a saloon's back window, on the slope down to the boot
-        if d.get("two_tone") == "roof" and z > wst + 0.03 and Y(sc0) < y < Y(rf1) + 0.1:
-            return P2                                                 # the roof and pillars in the second tone
+            if kind == "saloon" and Y(rf1) + 0.02 < y < Y(tail_y) + 0.02:
+                return GLC if row > T else two           # the back window
+            if kind in ("hatch", "suv", "van", "pod") and y > Y(rf1) + 0.03 and y < y1 - 0.02:
+                return GLC if row > T else two           # the tailgate's window
+            return two
+        if row == T - 1 and Y(sc0) < y < Y(rf1):
+            return two                                   # the cant rail over the side glass
         return P1
+
     body = B.build(rule, name="car_body", glass_inset=(0.018, 0.012))
     o = [body]
 
@@ -163,22 +154,41 @@ def modern_car(vid, era, d):
             o.append(rs.box(min(sx * (xm - 0.01), sx * (xm + 0.05)), max(sx * (xm - 0.01), sx * (xm + 0.05)), ym - 0.02, ym + 0.06, zm - 0.03, zm + 0.02, NB, 0.006, "mirror_arm", "mirrors"))
             o.append(rs.plate([(ym - 0.03, zm - 0.06, 0.04), (ym + 0.10, zm - 0.06, 0.03), (ym + 0.10, zm + 0.07, 0.03), (ym - 0.03, zm + 0.07, 0.04)], 0.17, d.get("mirror_slot", P1),
                               "+X" if sx > 0 else "-X", sx * (xm + 0.22), name="mirror_head", part="mirrors", chamfer=0.02, grid=0.0))
-    # the face: a lamp's lit part (dark by day), the number plates, a thin grille bar; at the back the plate and a wiper
+    # the face: lamp clusters (a reflector behind clear glass, the lit part dark by day), the grille, the intake; at the back
+    # the tail clusters; all plates on the loft's flat end faces, so their edges are clean
     yf = y0 + 0.004
     if d.get("chrome"):                       # the 1950s: round lamps in chrome rims, a chrome grille, chrome bumper bars
         BS = RB._FrontShim(W)
         BS.wb = lambda y_: W / 2 - d.get("plan_f", 0.3) * 0.4
         o.append(R.bumper_bar(BS, y0, d["zb"] + 0.16, 0.10, 0.07, -1, CH, 0.30, "bumper_front", out=0.02))
         o.append(R.bumper_bar(BS, y1, d["zb"] + 0.18, 0.10, 0.07, 1, CH, 0.30, "bumper_rear", out=0.02))
-        gw = d.get("grille_w", 0.34)
+        gw = min(d.get("grille_w", 0.34), cap_w - 0.25)
         o += R.grille(-gw, gw, lz - 0.14, lz + 0.04, y0 - 0.004, -1, 6, CH, NB, "grille", r=0.05)
         for sx in (-1, 1):
-            o += R.lamp_round(sx * (W / 2 - 0.20), y0 + _inset_end(spec, W, W / 2 - 0.20) - 0.01, lz, 0.085, -1, "emit_head", CH, "head_lamp", depth=0.05)
-            o += R.lamp_rect(min(sx * (W / 2 - 0.18), sx * (W / 2 - 0.06)), max(sx * (W / 2 - 0.18), sx * (W / 2 - 0.06)), d["belt1"] - 0.24, d["belt1"] - 0.06,
+            o += R.lamp_round(sx * (cap_w - 0.10), y0 - 0.004, lz, 0.085, -1, "emit_head", CH, "head_lamp", depth=0.05)
+            o += R.lamp_rect(min(sx * (cap_w - 0.16), sx * (cap_w - 0.02)), max(sx * (cap_w - 0.16), sx * (cap_w - 0.02)), d["belt1"] - 0.30, d["belt1"] - 0.12,
                              y1 + 0.002, 1, "emit_tail", 0.02, "tail_lamp", bezel=CH, r=0.02)
-    for sx in ((-1, 1) if not d.get("chrome") else ()):
-        x0_, x1_ = sorted((sx * (W / 2 - 0.30), sx * (W / 2 - 0.16)))
-        o += R.lamp_rect(x0_, x1_, lz - 0.035, lz + 0.035, yf + _inset_end(spec, W, x0_ if sx > 0 else x1_) - 0.002, -1, "emit_head", 0.008, "head_lamp_lit", r=0.015)
+    else:
+        lw = min(d.get("lamp_w", 0.42), cap_w * 0.55)
+        for sx in (-1, 1):
+            x0_, x1_ = sorted((sx * (cap_w - lw), sx * (cap_w + 0.02)))
+            o += R.lamp_rect(x0_, x1_, lz - 0.065, lz + 0.065, yf - 0.002, -1, "m_lamp", 0.012, "head_cluster", bezel=TR, r=0.03)
+            x0_, x1_ = sorted((sx * (cap_w - 0.14), sx * (cap_w - 0.03)))
+            o += R.lamp_rect(x0_, x1_, lz - 0.035, lz + 0.035, yf - 0.012, -1, "emit_head", 0.006, "head_lamp_lit", r=0.015)
+            tz0 = min(d["belt1"] - 0.20, d["tail"] - 0.10 - spec["dome_r"] - 0.16)
+            x0_, x1_ = sorted((sx * (W / 2 - spec["plan_r"] - d.get("tail_w", 0.30)), sx * (W / 2 - spec["plan_r"] + 0.02)))
+            o += R.lamp_rect(x0_, x1_, tz0, tz0 + 0.14, y1 + 0.002, 1, "m_lens_red", 0.012, "tail_cluster", bezel=TR, r=0.02)
+        gw = d.get("grille_w", 0.30)
+        if gw > 0:
+            o += R.grille(-gw, gw, lz - 0.05, lz + 0.05, yf - 0.002, -1, 2, TR, NB, "grille", r=0.03)
+        iw = cap_w - 0.18
+        o.append(rs.plate(rs.rect(-iw, cap_z0, iw, cap_z0 + 0.10, 0.04), 0.02, NB, "-Y", yf - 0.004, name="intake", part="bumpers", chamfer=0.004, grid=0.0))
+    if d.get("rear_glass"):                  # an upright back (estate, van): the window(s) on the end face
+        z0_, z1_, n_ = d["rear_glass"]
+        gx = W / 2 - spec["plan_r"] - 0.10
+        spans = [(-gx, gx)] if n_ == 1 else [(-gx, -0.04), (0.04, gx)]
+        for (a_, b_) in spans:
+            o += R.lamp_rect(a_, b_, z0_, z1_, y1 + 0.002, 1, GLC, 0.012, "rear_window", bezel=TR, r=0.04)
     for (yy, tw_) in ((y0, -1), (y1, 1)):
         zp = d["zb"] + (0.20 if tw_ < 0 else d.get("plate_z_r", 0.40))
         o.append(rs.box(-0.26, 0.26, yy - 0.012 if tw_ < 0 else yy - 0.002, yy + 0.002 if tw_ < 0 else yy + 0.012, zp - 0.055, zp + 0.055, "m_plate" if tw_ < 0 else "m_plate_rear",
@@ -258,7 +268,8 @@ def van_2000(vid="van_2000_a", era=1998):
     v = modern_car(vid, era, dict(L=5.90, W=2.00, H=2.52, wb=3.62, fo=0.98, r=0.35, tw=0.22, rim=0.23, zb=0.24, zb_f=0.36, zb_r=0.42, hood0=0.98, hood1=1.22,
                                   sc0=0.82, sc1=1.62, rf1=5.80, tail=2.42, belt0=1.20, belt1=1.22, tumble=0.04, bulge=0.025, plan_f=0.36, plan_r=0.10, dome_f=0.20,
                                   dome_r=0.06, crown=0.05, rt=0.12, kind="van", windows=[(1.66, 2.32)], doors=[(0.98, 2.38), (2.50, 3.80)], lamp_z=1.00, lamp_w=0.42,
-                                  grille_w=0.36, wheel_id="wheel_van_2000_b", vmax=150, plate_z_r=0.62, age=0.5, dirt=1.0))
+                                  grille_w=0.36, wheel_id="wheel_van_2000_b", vmax=150, plate_z_r=0.62, age=0.5, dirt=1.0,
+                                  rear_glass=(1.55, 2.05, 2)))
     v.kind = "van"
     # the sliding door's rail, the rear doors' split
     L = 5.90
@@ -266,7 +277,7 @@ def van_2000(vid="van_2000_a", era=1998):
         o_ = rs.bar([(sx * 1.003, y, 1.66) for y in np.linspace(-L / 2 + 2.6, L / 2 - 0.4, 6)], 0.012, 0.03, TR, 0.003, "door_rail", "trim", up=(0, 0, 1))
         v.objs.append(o_)
     v.objs.append(rs.tube([(0.0, L / 2 + 0.004, 0.62), (0.0, L / 2 + 0.004, 2.30)], 0.006, NB, 5, name="rear_door_split", part="seams"))
-    v.sign = {"side_r": (1.0, 0.95, 1.62), "side_l": (-1.0, 0.95, 1.62), "size": (2.70, 1.05)}
+    v.sign = {"side_r": (0.966, 0.95, 1.62), "side_l": (-0.966, 0.95, 1.62), "size": (2.70, 1.05)}   # the side above the waist stands 3 cm in
     v.info["height"] = 2.52
     return v
 
@@ -314,6 +325,8 @@ def car_1930s_v2(vid, era, d):
     else:
         zt += [(y1 - 0.55, d["waist"] + 0.30), (y1 - 0.10, tail), (y1, tail - 0.10)]
     windows = [(yc0 + d["screen"] + 0.10, yc0 + d["screen"] + 0.80), (yc0 + d["screen"] + 0.88, yc0 + d["roof_len"] - 0.12)]
+    if d.get("van"):                          # a delivery van: the cab door's glass only, a tall box behind it
+        windows = windows[:1]
     arch_R = r + 0.06
     B = RB.BusBody(dict(y0=yc0, y1=y1, W=d["cab_w"], zt=zt, zb=d["zb"] + 0.02, waist=d["waist"], rt=0.14, tumble=d.get("tumble", 0.10), crown=0.06,
                         bulge=0.02, rb=0.05, rows=[d["zb"] + 0.10, d["waist"] - 0.20, d["waist"] - 0.03, d["waist"], d["waist"] + 0.04, d["H"] - 0.16, d["H"] - 0.10],
@@ -391,6 +404,23 @@ def set_1930s():
 C.SETS["cars30"] = set_1930s
 
 
+def van_1935(vid="van_1935_a", era=1933):
+    """A light delivery van of the 1930s on the saloon's front: a tall box with an upright back and two rear doors, a
+    signwriting panel on each side (2d's 1935 trades). Also the Post's van (company: no trade signs)."""
+    v = car_1930s_v2(vid, era, dict(L=4.35, W=1.66, H=2.05, wb=2.80, fo=0.70, r=0.345, tw=0.13, track=1.34, zb=0.44, bon_len=1.00, bon_w0=0.25, bon_w1=0.32,
+                                    bon_z0=0.58, bon_z1=1.00, rad_w=0.21, rad_z0=0.48, rad_z1=1.02, cab_w=1.56, waist=1.00, screen=0.20, roof_len=2.95, tail=1.0,
+                                    back="upright", plan_r=0.10, tumble=0.03, wing_w=0.24, lamp_x=0.44, lamp_z=0.88, wheel_id="wheel_van_1935_b", van=True, vmax=75))
+    L = 4.35
+    v.objs.append(rs.tube([(0.0, L / 2 + 0.004, 0.55), (0.0, L / 2 + 0.004, 1.90)], 0.005, NB, 5, name="rear_door_split", part="seams"))
+    v.sign = {"side_r": (0.756, 0.75, 1.42), "side_l": (-0.756, 0.75, 1.42), "size": (1.80, 0.72)}   # the side above the waist is 2.7 cm in
+    v.info["height"] = 2.05
+    v.kind = "van"
+    return v
+
+
+C.SETS["van35"] = lambda: [van_1935()]
+
+
 def set_decades():
     """The decades the scenery lacked: a rounded 1950s saloon (two-tone, chrome), a 1980s wedge hatchback, a 2020s electric
     saloon and a private car of 2040."""
@@ -419,3 +449,30 @@ def set_decades():
 
 
 C.SETS["decades"] = set_decades
+C.SETS["c55"] = lambda: [v for v in set_decades() if v.id == "car_1955_a"]
+
+
+def set_sixties():
+    """The 1960s and 1970s cars rebuilt on the body tool (same ids): a small two-door, a square family saloon and its estate;
+    chrome bumpers, round lamps, a chrome grille."""
+    out = []
+    out.append(modern_car("car_1965_a", 1959, dict(L=3.55, W=1.50, H=1.38, wb=2.20, fo=0.62, r=0.275, tw=0.15, rim=0.17, zb=0.18, zb_f=0.26, zb_r=0.28, hood0=0.74, hood1=0.86,
+                                                  sc0=0.98, sc1=1.46, rf1=2.52, tail=0.86, tail_y=2.95, belt0=0.85, belt1=0.86, tumble=0.12, bulge=0.02, plan_f=0.24, plan_r=0.26,
+                                                  dome_f=0.06, dome_r=0.08, crown=0.07, rt=0.12, kind="saloon", windows=[(1.52, 2.08), (2.13, 2.48)], doors=[(0.98, 2.10)],
+                                                  lamp_z=0.62, grille_w=0.24, chrome=True, wheel_id="wheel_car_1965_b", wheel_style="disc", vmax=115, handle_slot=CH,
+                                                  mirror_slot=CH, pillar_slot=P1, age=0.6, dirt=1.0)))
+    out.append(modern_car("car_1972_a", 1966, dict(L=4.30, W=1.66, H=1.40, wb=2.52, fo=0.78, r=0.30, tw=0.17, rim=0.19, zb=0.18, zb_f=0.26, zb_r=0.28, hood0=0.80, hood1=0.88,
+                                                  sc0=1.30, sc1=1.84, rf1=3.02, tail=0.90, tail_y=3.52, belt0=0.88, belt1=0.90, tumble=0.12, bulge=0.02, plan_f=0.12, plan_r=0.12,
+                                                  dome_f=0.04, dome_r=0.05, crown=0.04, rt=0.07, kind="saloon", windows=[(1.88, 2.30), (2.38, 2.98)], doors=[(1.30, 2.34), (2.34, 3.10)],
+                                                  lamp_z=0.66, grille_w=0.36, chrome=True, wheel_id="wheel_car_1972_b", wheel_style="disc", vmax=135, handle_slot=CH,
+                                                  mirror_slot=CH, pillar_slot=P1, crease=30.0, age=0.6, dirt=1.0)))
+    out.append(modern_car("car_1972_b", 1967, dict(L=4.38, W=1.66, H=1.42, wb=2.52, fo=0.78, r=0.30, tw=0.17, rim=0.19, zb=0.18, zb_f=0.26, zb_r=0.30, hood0=0.80, hood1=0.88,
+                                                  sc0=1.30, sc1=1.84, rf1=4.20, tail=1.30, belt0=0.88, belt1=0.92, tumble=0.10, bulge=0.02, plan_f=0.12, plan_r=0.10,
+                                                  dome_f=0.04, dome_r=0.05, crown=0.04, rt=0.07, kind="hatch", windows=[(1.88, 2.30), (2.38, 3.02), (3.10, 4.12)],
+                                                  doors=[(1.30, 2.34), (2.34, 3.10)], lamp_z=0.66, grille_w=0.36, chrome=True, wheel_id="wheel_car_1972_b", wheel_style="disc",
+                                                  vmax=130, handle_slot=CH, mirror_slot=CH, pillar_slot=P1, crease=30.0, age=0.6, dirt=1.0, roof_drop=0.01,
+                                                  rear_glass=(0.98, 1.12, 1))))
+    return out
+
+
+C.SETS["sixties"] = set_sixties

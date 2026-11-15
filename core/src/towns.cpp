@@ -778,6 +778,14 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
         i32 bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
     };
     std::vector<Owner> own(static_cast<std::size_t>(ww) * static_cast<std::size_t>(y1 - y0 + 1));
+    // The towns' buildings whose yard reach touches the area, in the towns' order: one pass over all of
+    // them (the passes below read only these; a map's thousands of others are far away).
+    struct Near {
+        u32 object;
+        const MapObject* o;
+        i32 bx0, by0, bx1, by1;
+    };
+    std::vector<Near> nearby;
     for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
         if (!w.towns.alive_at(ts)) continue;
         for (const House& h : w.towns.at(ts).houses) {
@@ -792,11 +800,18 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
             const i32 bx1 = bx0 + fw - 1;
             const i32 by1 = by0 + fh - 1;
             if (bx1 + kYardReach < x0 || bx0 - kYardReach > x1 || by1 + kYardReach < y0 || by0 - kYardReach > y1) continue;
+            nearby.push_back(Near{h.object, o, bx0, by0, bx1, by1});
+        }
+    }
+    for (const Near& nb : nearby) {
+        {
+            const u32 object = nb.object;
+            const i32 bx0 = nb.bx0, by0 = nb.by0, bx1 = nb.bx1, by1 = nb.by1;
             for (i32 y = max_of(y0, by0 - kYardReach); y <= min_of(y1, by1 + kYardReach); ++y)
                 for (i32 x = max_of(x0, bx0 - kYardReach); x <= min_of(x1, bx1 + kYardReach); ++x) {
                     const i32 d = max_of(x < bx0 ? bx0 - x : x - bx1, y < by0 ? by0 - y : y - by1);
                     Owner& ow = own[static_cast<std::size_t>((y - y0) * ww + (x - x0))];
-                    if (d < ow.d || (d == ow.d && (by0 < ow.by0 || (by0 == ow.by0 && bx0 < ow.bx0)))) ow = Owner{d, h.object, bx0, by0, bx1, by1};
+                    if (d < ow.d || (d == ow.d && (by0 < ow.by0 || (by0 == ow.by0 && bx0 < ow.bx0)))) ow = Owner{d, object, bx0, by0, bx1, by1};
                 }
         }
     }
@@ -805,11 +820,9 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
     // street within kYardReach (a rectangle bounded by the building and the street, never a square
     // of its own in the open). It is the building's whatever is nearer.
     std::vector<u8> fore(own.size(), 0);
-    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
-        if (!w.towns.alive_at(ts)) continue;
-        for (const House& h : w.towns.at(ts).houses) {
-            const MapObject* o = m.objects.get(h.object);
-            if (o == nullptr) continue;
+    for (const Near& nb : nearby) {
+        {
+            const MapObject* o = nb.o;
             const ObjectType& ot = c.objects[o->type];
             const i32 era = ot.year_from != 0 ? ot.year_from : 1850;
             if (ot.fp_w == 0 || !(ot.plot == kPlotCentre || ot.plot == kPlotStationQuarter || ot.plot == kPlotIndustry || (era >= 2030 && ot.height_class >= 2))) continue;
@@ -886,12 +899,9 @@ void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
     // street along one of its sides, and a tile clear of any other such building's ground (so two
     // courts never run together).
     const auto idx = [&](i32 x, i32 y) { return static_cast<std::size_t>((y - y0) * ww + (x - x0)); };
-    std::vector<u32> courted; // the objects that may have a court
-    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
-        if (!w.towns.alive_at(ts)) continue;
-        for (const House& h : w.towns.at(ts).houses)
-            if (const MapObject* o = m.objects.get(h.object); o != nullptr && has_court(c.objects[o->type])) courted.push_back(h.object);
-    }
+    std::vector<u32> courted; // the objects that may have a court (only those near can own ground here, or have one here)
+    for (const Near& nb : nearby)
+        if (has_court(c.objects[nb.o->type])) courted.push_back(nb.object);
     std::sort(courted.begin(), courted.end());
     std::vector<u8> court(own.size(), 0);
     for (const u32 id : courted) {
@@ -1092,7 +1102,30 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
                     const bool works = (l.spot[i] & 0x3Fu) == kPlotIndustry; // the plan's industry land: only works go there, so last
                     if (e >= 0) l.grow.push_back(Anchor{quarter ? d - 1000 : (works ? d + 100000 : d), x, y, e});
                 }
-            std::sort(l.grow.begin(), l.grow.end(), anchor_before);
+            // anchor_before's order: by key, then y, then x. The anchors were made row by row (y, then x), so
+            // a stable placing by key alone gives that order (a full sort of a city's anchors took milliseconds).
+            {
+                const i32 span = r + 4; // keys: d - 1000 (the station quarter), d, d + 100000 (works); d is at most r + 2
+                const auto bucket = [&](i32 key) { return key < 0 ? key + 1000 : (key < 100000 ? span + key : 2 * span + key - 100000); };
+                std::vector<u32> start(static_cast<std::size_t>(3 * span + 1), 0);
+                bool fits = true;
+                for (const Anchor& a : l.grow) {
+                    const i32 b = bucket(a.key);
+                    if (b < 0 || b >= 3 * span) {
+                        fits = false;
+                        break;
+                    }
+                    ++start[static_cast<std::size_t>(b) + 1];
+                }
+                if (fits) {
+                    for (std::size_t k = 1; k < start.size(); ++k) start[k] += start[k - 1];
+                    std::vector<Anchor> sorted(l.grow.size());
+                    for (const Anchor& a : l.grow) sorted[start[static_cast<std::size_t>(bucket(a.key))]++] = a;
+                    l.grow = std::move(sorted);
+                } else {
+                    std::sort(l.grow.begin(), l.grow.end(), anchor_before);
+                }
+            }
             l.grow_ready = true;
         }
         return l.grow;
@@ -1180,6 +1213,12 @@ bool town_step(World& w, u32 slot, Step step) {
         const MapObject* ob = w.map.objects.get(l.info[h].object);
         return ob != nullptr ? static_cast<i32>(ob->type) : -1;
     };
+    struct Tall3 {
+        i32 x0, y0;
+        u32 type;
+    };
+    std::vector<Tall3> tall3;
+    bool tall3_ready = false;
     const auto varied = [&](const ObjectType& ot, u16 ti, const Fit& f, const Anchor& at) {
         for (i32 y = f.y0 - 1; y <= f.y1 + 1; ++y)
             for (i32 x = f.x0 - 1; x <= f.x1 + 1; ++x) {
@@ -1200,12 +1239,18 @@ bool town_step(World& w, u32 slot, Step step) {
             }
         u32 same = 0;
         u32 all = 0;
-        for (const HouseInfo& hi : l.info) {
-            if (!hi.alive || hi.cls < 3 || abs_of(hi.x0 - at.x) > 12 || abs_of(hi.y0 - at.y) > 12) continue;
-            const MapObject* ob = w.map.objects.get(hi.object);
-            if (ob == nullptr) continue;
+        if (!tall3_ready) { // the town's buildings of class 3 and up, once a step (it read every building for every plot tried)
+            tall3_ready = true;
+            for (const HouseInfo& hi : l.info) {
+                if (!hi.alive || hi.cls < 3) continue;
+                const MapObject* ob = w.map.objects.get(hi.object);
+                if (ob != nullptr) tall3.push_back(Tall3{hi.x0, hi.y0, ob->type});
+            }
+        }
+        for (const Tall3& tb : tall3) {
+            if (abs_of(tb.x0 - at.x) > 12 || abs_of(tb.y0 - at.y) > 12) continue;
             ++all;
-            same += ob->type == ti ? 1u : 0u;
+            same += tb.type == ti ? 1u : 0u;
         }
         return same < 4 || same * 10 <= all * 4;
     };
@@ -1368,11 +1413,13 @@ bool extend_street(World& w, u32 slot) {
     };
     std::vector<Cand> cands;
     const i32 r = l.r + 2;
-    for (i32 y = max_of(l.y0 + 1, t.cy - r); y <= min_of(l.y1 - 1, t.cy + r); ++y)
-        for (i32 x = max_of(l.x0 + 1, t.cx - r); x <= min_of(l.x1 - 1, t.cx + r); ++x) {
+    const i32 xa = max_of(l.x0 + 1, t.cx - r), xb = min_of(l.x1 - 1, t.cx + r);
+    const i32 ya = max_of(l.y0 + 1, t.cy - r), yb = min_of(l.y1 - 1, t.cy + r);
+    const auto scan = [&](i32 x, i32 y) {
+        {
             const Tile& from = m.tile(x, y);
-            if (from.road == 0 || from.track != 0 || from.station != 0 || (from.flags & kTileRoadDeck) != 0) continue; // a stop's road and a bridge stay straight
-            if (road_class(from.road) == kRoadMotorway) continue; // a motorway has no side streets (docs/core/api.md 24.6)
+            if (from.road == 0 || from.track != 0 || from.station != 0 || (from.flags & kTileRoadDeck) != 0) return; // a stop's road and a bridge stay straight
+            if (road_class(from.road) == kRoadMotorway) return; // a motorway has no side streets (docs/core/api.md 24.6)
             for (int e = 0; e < 4; ++e) {
                 if ((from.flags & kTilePylon) != 0 && !road_takes_pylon(static_cast<u16>(from.road | (1u << e)))) continue; // a guideway pylon on its verge
                 const i32 nx = x + kEdgeDx[e];
@@ -1414,6 +1461,25 @@ bool extend_street(World& w, u32 slot) {
                 cands.push_back(Cand{d * 2 + (straight ? 0 : 1), nx, ny, e});
             }
         }
+    };
+    // Ring by ring from the centre (a street tile at ring D gives places at D - 1 .. D + 1): once six
+    // places nearer than ring D - 1 are found, nothing further out can be among the best six, so the
+    // rest of the town is not read (the choice is the same as reading all of it).
+    for (i32 ring = 0; ring <= r; ++ring) {
+        for (i32 y = t.cy - ring; y <= t.cy + ring; ++y) {
+            if (y < ya || y > yb) continue;
+            const bool edge_row = y == t.cy - ring || y == t.cy + ring;
+            for (i32 x = t.cx - ring; x <= t.cx + ring; x += edge_row || ring == 0 ? 1 : 2 * ring) {
+                if (x < xa || x > xb) continue;
+                scan(x, y);
+            }
+        }
+        if (ring >= 1) {
+            u32 done = 0;
+            for (const Cand& c : cands) done += c.key <= 2 * (ring - 1) + 1 ? 1u : 0u;
+            if (done >= 6) break;
+        }
+    }
     if (cands.empty()) return false;
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : (a.x != b.x ? a.x < b.x : a.e < b.e)); });
     const Cand& p = cands[hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) + 99u) % min_of<u32>(6, static_cast<u32>(cands.size()))];
@@ -1425,7 +1491,7 @@ bool extend_street(World& w, u32 slot) {
     Tile& ft = w.map.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
     ft.road = static_cast<u16>(ft.road | (1u << p.e));
     world_event(w, EventType::RoadOpened, tid, w.map.tile_index(p.x, p.y));
-    road_vehicles_on_road_change(w); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
+    road_vehicles_on_road_change(w, true); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
     yards_in(w, p.x - kYardReach - 1, p.y - kYardReach - 1, p.x + kYardReach + 1, p.y + kYardReach + 1, true);
     towns_changed(w, min_of(p.x, p.x + kEdgeDx[back]), min_of(p.y, p.y + kEdgeDy[back]), max_of(p.x, p.x + kEdgeDx[back]), max_of(p.y, p.y + kEdgeDy[back]), kNoId,
                   kNoId);
@@ -1481,7 +1547,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         --budget;
         changed = true;
         world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
-        road_vehicles_on_road_change(w); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
+        road_vehicles_on_road_change(w, true); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
         towns_changed(w, p.x - 1, p.y - 1, p.x + 1, p.y + 1, kNoId, kNoId); // the road and its neighbours' edges
         yards_in(w, p.x - kYardReach, p.y - kYardReach, p.x + kYardReach, p.y + kYardReach, true);
     }

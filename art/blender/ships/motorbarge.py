@@ -49,7 +49,7 @@ def hull():
         if r >= H.R_DECK:
             hf, _, _ = H.hold_at(ym)
             if hf > 0.5 and r > H.R_DECK:
-                return "m_hull_black"                       # the hold's inside: black, scraped by grabs
+                return "m_ship_oxide"                       # the hold's inside: red oxide, scraped by grabs
             return M["deck"]
         if not M["modern"] and r < H.R_DECK and zm < float(H.sheer(ym)) - 0.16 and zm > 0.0:
             return "m_hull_black"                           # 1905: tarred plating; the company's colour only on the top strake
@@ -253,6 +253,7 @@ def planks(H, seed=5):
     """Sawn timber in strapped bundles, two tiers, the top tier a little over the coamings."""
     import random
     rnd = random.Random(seed)
+    nrng = np.random.default_rng(seed)
     o = []
     zc = float(H.sheer(0.0)) + 0.62
     o.append(sk.slab(lambda x, y: zc - 0.6, -CX + 0.02, CX - 0.02, HOLD[0] + 0.05, HOLD[1] - 0.05, 4, 12, 0.3, "m_load_planks", "plank_fill", "load"))
@@ -264,11 +265,7 @@ def planks(H, seed=5):
                 if tier == 1 and rnd.random() < 0.18:
                     continue
                 h = rnd.uniform(0.62, 0.74)
-                b = sk.box(x0, x1, y, y + Lb, z, z + h, "m_load_planks", 0.01, "bundle", "load", grid=0.6)
-                rs.set_tone(b, rnd.uniform(0.0, 0.12))
-                o.append(b)
-                for yb in (y + 0.6, y + Lb - 0.6):
-                    o.append(sk.box(x0 - 0.005, x1 + 0.005, yb, yb + 0.04, z - 0.005, z + h + 0.006, "m_ship_black", 0.002, "strap", "load", grid=0))
+                o += sk.plank_bundle(x0, x1, y, y + Lb, z, h, nrng, tarp=(tier == 1 and rnd.random() < 0.3))
         y += Lb + rnd.uniform(0.08, 0.3)
     return o
 

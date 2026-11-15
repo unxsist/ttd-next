@@ -1,4 +1,5 @@
 #include "WbSky.h"
+#include "WbProfile.h"
 #include "WbCommon.h"
 #include "WbTune.h"
 
@@ -196,6 +197,7 @@ void AWbSky::SetSeason(float InSeason, float OverSeconds)
 void AWbSky::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(Sky);
 	if (GlideDuration > 0.0f)
 	{
 		GlideTime += DeltaTime;
@@ -334,14 +336,20 @@ void AWbSky::ApplyAir(const FWbTune& T)
 	Atmosphere->SetMieAnisotropy(T.F(TEXT("atmo.mie_g"), 0.8f));
 	Atmosphere->SetOtherAbsorptionScale(T.F(TEXT("atmo.ozone"), 0.001881f));
 	Atmosphere->SetMultiScatteringFactor(T.F(TEXT("atmo.multi"), 1.0f));
-	Atmosphere->SetAerialPespectiveViewDistanceScale(T.F(TEXT("atmo.aerial"), 1.0f));
+	// big maps and memory: from far up (a region of a 32 km map) the view crosses 10 to 20 km of air, and the sky's own aerial
+	// perspective turned the whole picture to grey haze. Past atmo.aerial_ref_m from the subject the air seen through is
+	// counted as if it were that far (an aerial photograph's clear look down), never less than atmo.aerial_min of it.
+	const double AerialRef = T.F(TEXT("atmo.aerial_ref_m"), 3000.0f);
+	const double AerialFar = FMath::Clamp(AerialRef / FMath::Max(Focus, 1.0), double(T.F(TEXT("atmo.aerial_min"), 0.12f)), 1.0);
+	Atmosphere->SetAerialPespectiveViewDistanceScale(float(T.F(TEXT("atmo.aerial"), 1.0f) * AerialFar));
 	Atmosphere->SetHeightFogContribution(T.F(TEXT("air.sky_in_haze"), 1.0f));
 	Atmosphere->SetSkyLuminanceFactor(T.C(TEXT("atmo.sky_tint"), FLinearColor::White));
 
 	// ---- the game's view: haze from just in front of the subject to a set strength at the top of the frame.
 	// Close in, the air between the lens and the subject is clear, so the strength comes in with the distance.
 	const double TopFrom = T.F(TEXT("air.high.from_m"), 70.0f), TopFull = T.F(TEXT("air.high.full_m"), 900.0f);
-	const double Top = T.F(TEXT("air.high.top"), 0.24f) * FMath::Clamp(FMath::Loge(Focus / TopFrom) / FMath::Loge(TopFull / TopFrom), 0.0, 1.0);
+	const double Top = T.F(TEXT("air.high.top"), 0.24f) * FMath::Clamp(FMath::Loge(Focus / TopFrom) / FMath::Loge(TopFull / TopFrom), 0.0, 1.0)
+		* FMath::Clamp(FMath::Sqrt(AerialFar), 0.5, 1.0);   // big maps: and thinner still from far up
 	const double StartHigh = Focus * T.F(TEXT("air.high.start"), 0.90f);
 	const double RangeHigh = FMath::Max(FMath::Min(TopDistanceM, Focus * 3.0) - StartHigh, Focus * 0.05);
 	const double SigmaHigh = -FMath::Loge(1.0 - FMath::Clamp(Top, 0.0, 0.9)) / RangeHigh * State.HazeDensity;

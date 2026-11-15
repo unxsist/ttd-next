@@ -112,34 +112,34 @@
    0.86
   ],
   "light_tail_l": [
-   -0.98,
+   -0.92,
    3.3,
-   1.0
+   0.8
   ],
   "light_tail_r": [
-   0.98,
+   0.92,
    3.3,
-   1.0
+   0.8
   ],
   "light_brake_l": [
-   -0.98,
+   -0.92,
    3.3,
-   0.94
+   0.74
   ],
   "light_brake_r": [
-   0.98,
+   0.92,
    3.3,
-   0.94
+   0.74
   ],
   "indicator_rl": [
-   -0.98,
+   -0.92,
    3.3,
-   1.08
+   0.88
   ],
   "indicator_rr": [
-   0.98,
+   0.92,
    3.3,
-   1.08
+   0.88
   ],
   "exhaust": [
    0.6,
@@ -152,7 +152,7 @@
    0.98
   ]
  },
- "tris": 11700,
+ "tris": 11804,
  "materials": [
   "m_chrome",
   "nosnow_black",
@@ -168,19 +168,19 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 989864,
+ "bytes": 999284,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
  "wmask": {
   "file": "lorry_1932_timber_a_wmask.png",
-  "size": 512,
+  "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 45.6,
-  "coverage": 0.518,
-  "area_m2": 65.44,
-  "borrowed_faces": 352,
-  "seconds": 3.4,
+  "px_per_m": 97.7,
+  "coverage": 0.604,
+  "area_m2": 66.33,
+  "borrowed_faces": 0,
+  "seconds": 7.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -194,9 +194,9 @@
   },
   "mean": [
    0.406,
-   0.116,
-   0.192,
-   0.357
+   0.119,
+   0.198,
+   0.358
   ]
  },
  "width": 2.44,
@@ -207,7 +207,7 @@
  "era": 1930,
  "max_speed_kmh": 50,
  "paint_slot": "m_lorry_paint",
- "tris_all_parts_drawn": 18196,
+ "tris_all_parts_drawn": 18300,
  "bed_length": 3.79,
  "bed_width": 1.9,
  "age": 0.65,

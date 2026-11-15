@@ -5,12 +5,12 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.276,
+   -0.266,
    -0.48,
    -0.4774
   ],
   "max": [
-   0.276,
+   0.266,
    0.48,
    0.4774
   ]
@@ -26,20 +26,20 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 186760,
+ "bytes": 182928,
  "problems": [],
- "notes": "wheel of bus_2000_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "notes": "wheel of bus_2045_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
  "part_kind": "wheel",
  "wmask": {
   "file": "wheel_heavy_2000_dual_b_wmask.png",
   "size": 256,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 81.2,
-  "coverage": 0.488,
-  "area_m2": 4.85,
+  "px_per_m": 82.8,
+  "coverage": 0.497,
+  "area_m2": 4.75,
   "borrowed_faces": 0,
-  "seconds": 2.4,
+  "seconds": 0.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -52,13 +52,13 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.376,
+   0.381,
    0.059,
-   0.204,
+   0.212,
    0.424
   ]
  },
- "part_of": "bus_2000_a",
+ "part_of": "bus_2045_a",
  "surfaces": {
   "nosnow_black": {
    "texture": "paint_enamel_worn",
@@ -73,5 +73,5 @@
    "uv": "TEXCOORD_0 in metres"
   }
  },
- "age": 0.45
+ "age": 0.35
 }

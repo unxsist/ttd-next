@@ -215,7 +215,7 @@ def power_car(rear=False):
         return {"skirt": SKIRT, "skirt_line": RB, "low": BODY, "line": LINE, "band": BAND, "high": BODY, "roof": ROOFC}[zn]
 
     sk = E.loft(loops, slot, name="body", part="body", tip_front=(0.0, Y(-0.03), 0.86), floor_slot=NB, sharp=40.0)
-    E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: q.y < Y(NOSE + 1.5), lining="nosnow_floor_dark")
+    E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: q.y < Y(NOSE + 1.5), lining="nosnow_floor_dark", recess=0.03)
     o = [sk]
     x, z = loops[-1][1], loops[-1][2]
     o.append(E.end_wall(x, z, loops[-1][0], 0.05, BODY, 1, "end_wall", "ends"))
@@ -334,7 +334,7 @@ def trailer():
         return {"skirt": SKIRT, "skirt_line": RB, "low": BODY, "line": LINE, "band": BAND, "high": BODY, "roof": ROOFC}[zn]
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=40.0)
-    E.line_skin(sk, 0.04, floor_z=1.3)
+    E.line_skin(sk, 0.04, floor_z=1.3, recess=0.03)
     o = [sk]
     for sg, l_ in ((-1, loops[0]), (1, loops[-1])):
         o.append(E.end_wall(l_[1], l_[2], l_[0], 0.05, BODY, sg, "end_wall", "ends"))

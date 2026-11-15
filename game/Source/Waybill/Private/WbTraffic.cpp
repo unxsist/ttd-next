@@ -2075,7 +2075,9 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 		const FKind& Kind = *Found;
 		// Onto the ambient cars' own lane: the difference between our way point and the core's middle moves the whole vehicle.
 		FVector Shift = FVector::ZeroVector;
-		if (Car.Middle.bValid)
+		// (roads-engine: on the core's lanes the town traffic drives the same lines as the core's vehicles: no shift, which
+		// would pull a bus off the kerb the core eases it to at a stop)
+		if (Car.Middle.bValid && !bCoreLanes)
 		{
 			const int32 I = Net.IndexAt(Car.Middle.X, Car.Middle.Y);
 			if (I != INDEX_NONE)

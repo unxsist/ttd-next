@@ -14,6 +14,9 @@
 #include "Materials/MaterialInterface.h"
 #include "wb/map.h"
 #include "WbRailSim.h"   // the core's road geometry, through its module (WB_HAVE_ROAD_GEOM)
+#if __has_include("wb/road.h")
+#include "wb/road.h"   // the motorway's cross-section (constants)
+#endif
 #ifdef WB_HAVE_ROAD_GEOM
 #define WB_ROAD_GEOM 1
 #else
@@ -427,7 +430,7 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 				const double Off = FMath::Lerp(A, LB, F);
 				const FVector2D XY = FVector2D(Sm.P.X, Sm.P.Y) + L * Off;
 				const double Z = ZAt(XY, bDeck, Sm.P.Z) + Lift + FMath::Lerp(ZA, ZB, F);
-				const FVector3f N = bFace ? FVector3f(FVector(Wb::ToUE(L.X * FaceSign, L.Y * FaceSign, 0.0)).GetSafeNormal()) : Up;
+				const FVector3f N = bFace ? FVector3f(FVector(Wb::ToUE(L.X * FaceSign, L.Y * FaceSign, 0.0)).GetSafeNormal()) : (FaceSign < -1.5 ? -Up : Up);
 				const FVector2f UV = bFace ? FVector2f(float(Sm.Dist), float(FMath::Lerp(ZA, ZB, F))) : FVector2f(float(Off), float(Sm.Dist));
 				Vert(*B, XY, Z, N, UV);
 			}
@@ -453,15 +456,109 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 					const uint32 Ra = First + uint32(FMath::Max(R - 1, 0)) * Row + uint32(C), Rb = First + uint32(FMath::Min(R + 1, S.Num() - 1)) * Row + uint32(C);
 					const uint32 Ca = First + uint32(R) * Row + uint32(FMath::Max(C - 1, 0)), Cb = First + uint32(R) * Row + uint32(FMath::Min(C + 1, Cols));
 					FVector3f N = FVector3f::CrossProduct(B->V[Rb].Position - B->V[Ra].Position, B->V[Cb].Position - B->V[Ca].Position).GetSafeNormal();
-					if (N.Z < 0.0f) { N = -N; }
-					B->V[Me].Normal = N.IsNearlyZero() ? Up : N;
+					if ((N.Z < 0.0f) != (FaceSign < -1.5)) { N = -N; }   // up, or (FaceSign -2) down: a deck's underside
+					B->V[Me].Normal = N.IsNearlyZero() ? (FaceSign < -1.5 ? -Up : Up) : N;
 				}
+			}
+		}
+	};
+	// A motorway (class 5, its surface the generation): two carriageways about a central reserve (docs/core/api.md 24.6).
+	const auto Motorway = [&](const TArray<FSample>& S, uint8 Gen, bool bDeck)
+	{
+#if __has_include("wb/road.h")
+		const int32 G = FMath::Clamp(int32(Gen), 0, 3);
+		const double R = wb::kMotorwayReserveHalfMm[G] / 1000.0, Strip0 = wb::kMotorwayStripMm / 1000.0, Lane = wb::kMotorwayLaneMm[G] / 1000.0, Shoulder = wb::kMotorwayShoulderMm[G] / 1000.0;
+		const int32 Lanes = wb::kMotorwayLanes[G];
+#else
+		const int32 G = 0; const double R = 2.0, Strip0 = 0.6, Lane = 3.65, Shoulder = 3.3; const int32 Lanes = 2; (void)Gen;
+#endif
+		const double Out = R + Strip0 + Lanes * Lane + Shoulder;
+		FBucket* Road = Bucket(KitMaterial(4, 4, Year, EPart::Carriage));
+		FBucket* Paint = Bucket(KitMaterial(4, 4, Year, EPart::Paint));
+		// The reserve: grass with a steel barrier down the middle (1960), then paved with a concrete one.
+		if (G == 0) { Strip(Bucket(KitMaterial(1, 0, Year, EPart::Verge)), S, bDeck, -R, R, 0.0, 0.0, 2, 1.0); }
+		else { Strip(Road, S, bDeck, -R, R, 0.0, 0.0, 2, 1.0); }
+		if (G == 0)
+		{
+			for (const double Bs : { -0.3, 0.3 })   // a steel rail each side of the posts: its face toward its carriageway
+			{
+				Strip(Paint, S, bDeck, Bs, Bs, 0.45, 0.78, 1, Bs > 0.0 ? 1.0 : -1.0);
+				Strip(Paint, S, bDeck, Bs, Bs, 0.45, 0.78, 1, Bs > 0.0 ? -1.0 : 1.0);
+			}
+		}
+		else
+		{
+			FBucket* Concrete = Bucket(KitMaterial(3, 3, 1970, EPart::Kerb));
+			Strip(Concrete, S, bDeck, -0.30, -0.10, 0.0, 0.85, 1, 1.0);
+			Strip(Concrete, S, bDeck, -0.10, 0.10, 0.85, 0.85, 1, 1.0);
+			Strip(Concrete, S, bDeck, 0.10, 0.30, 0.85, 0.0, 1, 1.0);
+		}
+		for (const double Side : { -1.0, 1.0 })
+		{
+			Strip(Road, S, bDeck, Side * R, Side * Out, 0.0, 0.0, FMath::Max(4, FMath::CeilToInt32((Out - R) / 1.8)), 1.0);
+			// Edge lines either side of the lanes, the lanes' dashes between them.
+			const auto Solid = [&](double At, double W) { Strip(Paint, S, bDeck, Side * (At - W * 0.5), Side * (At + W * 0.5), 0.008, 0.008, 1, 1.0); };
+			Solid(R + Strip0 - 0.1, 0.15);
+			Solid(R + Strip0 + Lanes * Lane + 0.1, 0.2);
+			if (S.Num() >= 2)
+			{
+				const double D0 = S[0].Dist, D1 = S.Last().Dist, Dash = 2.0, Period = 9.0;
+				for (int32 K = 1; K < Lanes; ++K)
+				{
+					const double At = Side * (R + Strip0 + K * Lane);
+					for (double Start = FMath::FloorToDouble(D0 / Period) * Period; Start < D1; Start += Period)
+					{
+						const double A0 = FMath::Max(Start, D0), A1 = FMath::Min(Start + Dash, D1);
+						if (A1 - A0 < 0.05) { continue; }
+						TArray<FSample> DashS = { SampleAt(S, A0), SampleAt(S, A1) };
+						Strip(Paint, DashS, bDeck, At - 0.075, At + 0.075, 0.008, 0.008, 1, 1.0);
+					}
+				}
+			}
+		}
+	};
+	// A bridge's deck under its road: a slab with a fascia and an underside, parapets (stone before 1930, concrete after),
+	// and piers where the deck stands more than 2 m over the land.
+	const auto Deck = [&](const TArray<FSample>& S, double Half)
+	{
+		const bool bStone = Year < 1930;
+		FBucket* Wall = Bucket(KitMaterial(2, bStone ? 2 : 3, bStone ? 1900 : 1970, EPart::Kerb));
+		const double Edge = Half + 0.45, Thick = 0.9;
+		for (const double Side : { -1.0, 1.0 })
+		{
+			// the parapet: road face, top, outer face down past the slab (its fascia)
+			Strip(Wall, S, true, Side * (Half + 0.1), Side * (Half + 0.1), 0.0, 1.05, 1, -Side);
+			Strip(Wall, S, true, Side * (Half + 0.1), Side * Edge, 1.05, 1.05, 1, Side);
+			Strip(Wall, S, true, Side * Edge, Side * Edge, 1.05, -Thick, 2, Side);
+		}
+		Strip(Wall, S, true, -Edge, Edge, -Thick, -Thick, 2, -2.0);
+		// Piers: about every 18 m of deck where the land is well below it.
+		if (S.Num() < 2) { return; }
+		const double D0 = S[0].Dist, D1 = S.Last().Dist;
+		for (double D = FMath::CeilToDouble((D0 + 6.0) / 18.0) * 18.0; D < D1 - 6.0; D += 18.0)
+		{
+			const FSample Sm = SampleAt(S, D);
+			const double Land = GroundAt(Sm.P.X, Sm.P.Y);
+			if (Sm.P.Z - Land < 2.0) { continue; }
+			const FVector2D C(Sm.P.X, Sm.P.Y), Al = Sm.D, Ac = LeftOf(Sm.D);
+			const double HL = 0.7, HW = Edge * 0.7, Top = Sm.P.Z - Thick, Bottom = Land - 0.5;
+			// four faces as short vertical strips (two samples each)
+			const FVector2D Corner[4] = { C - Al * HL - Ac * HW, C + Al * HL - Ac * HW, C + Al * HL + Ac * HW, C - Al * HL + Ac * HW };
+			for (int32 F = 0; F < 4; ++F)
+			{
+				const FVector2D A = Corner[F], B2 = Corner[(F + 1) % 4];
+				TArray<FSample> Face;
+				for (const FVector2D& Q : { A, B2 }) { FSample Fs; Fs.P = FVector(Q, Top); Fs.D = (B2 - A).GetSafeNormal(); Fs.Dist = FVector2D::DotProduct(Q, Fs.D); Face.Add(Fs); }
+				// outward is to the right of the walk (the corners go anticlockwise)
+				Strip(Wall, Face, true, 0.0, 0.0, 0.0, Bottom - Top, 3, -1.0);
 			}
 		}
 	};
 	// Both sides of a cross-section along a line (or a corner's polyline, Side +1 only).
 	const auto Sides = [&](const TArray<FSample>& S, uint8 Cls, uint8 Surface, bool bTown, bool bDeck, bool bCarriage)
 	{
+		if (Cls >= 5) { Motorway(S, Surface, bDeck); return; }
+		if (bDeck && bCarriage) { Deck(S, ProfileOf(Cls, Surface, Year, false).Half); }
 		const FProfile P = ProfileOf(Cls, Surface, Year, bTown && !bDeck);
 		if (bCarriage)
 		{

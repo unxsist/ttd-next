@@ -3,6 +3,8 @@
 #include "WbCommon.h"
 #include "WbMeshBuild.h"
 #include "WbRailSim.h"
+#include "WbRailAssets.h"
+#include "WbRailSite.h"
 #include "WbRailWorld.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
@@ -2417,6 +2419,7 @@ void AWbBuild::Box(const FVector& A, const FVector& B, double Width, double Thic
 
 void AWbBuild::FlushGhost()
 {
+	FlushPreview();   // build-lead
 	if (!Ghost) { return; }
 	Ghost->ClearInstances();
 	ShownBoxes = Boxes.Num();
@@ -2435,8 +2438,40 @@ void AWbBuild::FlushGhost()
 	GhostT0 = 0.0;
 }
 
+bool AWbBuild::PreviewPiece(FName Id, const FWbRailFrame& Frame, const FLinearColor& Color)
+{
+	if (!WbRail::FindMesh(Id)) { return false; }
+	PreviewPieces.Add({ Id, Frame.ToUE(), Color });
+	return true;
+}
+
+void AWbBuild::FlushPreview()
+{
+	// The pieces of this ghost onto one instanced component per mesh, every slot in the ghost's material.
+	for (TPair<FName, TObjectPtr<UInstancedStaticMeshComponent>>& K : PreviewKits) { if (K.Value) { K.Value->ClearInstances(); } }
+	for (const FPreviewPiece& P : PreviewPieces)
+	{
+		TObjectPtr<UInstancedStaticMeshComponent>* Found = PreviewKits.Find(P.Id);
+		UInstancedStaticMeshComponent* C = Found ? Found->Get() : nullptr;
+		if (!C)
+		{
+			C = WbRail::MakeInstances(this, P.Id, 4, true, false);
+			if (!C) { continue; }
+			for (int32 Slot = 0; Slot < FMath::Max(C->GetNumMaterials(), 1); ++Slot) { C->SetMaterial(Slot, GhostMaterial); }
+			C->bAffectDynamicIndirectLighting = false;
+			C->SetTranslucentSortPriority(95);
+			PreviewKits.Add(P.Id, C);
+		}
+		const int32 I = C->AddInstance(P.Xf, true);
+		const float Data[4] = { P.Color.R, P.Color.G, P.Color.B, P.Color.A };
+		C->SetCustomData(I, MakeArrayView(Data, 4), true);
+	}
+	PreviewPieces.Reset();
+}
+
 void AWbBuild::BuildGhost()
 {
+	PreviewPieces.Reset();
 	GhostT0 = FPlatformTime::Seconds();   // build-lead: the ghost's cost on the game thread (logged when over 2 ms)
 	Boxes.Reset();
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
@@ -3476,10 +3511,40 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 	const double SlopeStep = FMath::Max(2.0, Px * 12.0);
 	const FVector Up(0, 0, 1);
 	const int32 Steps = D.RouteItems.Num();
+	// The real art first: each run of bridge steps laid out with its kit as the built railway lays it (WbBridge::Plan),
+	// drawn in the ghost's steel blue; its tiles then need no stand-in girder and piers.
+	TSet<int32> KitSteps;
+	if (FWbTune::Get().F(TEXT("build.preview_kits"), 1.0f) > 0.5f)
+	{
+		const FWbSite Site = FWbSite::Of(Terrain);
+		for (int32 k = 0; k < Steps; )
+		{
+			const int32 Ik = D.RouteItems[k];
+			if (Ik < 0 || P.items[size_t(Ik)].layer != wb::kLayerBridge || P.items[size_t(Ik)].action == wb::PlanAction::Keep) { ++k; continue; }
+			int32 e = k;
+			while (e + 1 < Steps && D.RouteItems[e + 1] >= 0 && P.items[size_t(D.RouteItems[e + 1])].layer == wb::kLayerBridge && P.items[size_t(D.RouteItems[e + 1])].level == P.items[size_t(Ik)].level) { ++e; }
+			const wb::PlanItem& First = P.items[size_t(Ik)];
+			wb::present::StructureRun Run;
+			Run.layer = wb::kLayerBridge;
+			Run.axis = First.piece == wb::kPieceNS ? wb::kAxisNS : wb::kAxisEW;
+			Run.x = First.x; Run.y = First.y;
+			for (int32 j = k; j <= e; ++j) { const wb::PlanItem& It = P.items[size_t(D.RouteItems[j])]; Run.x = FMath::Min<int32>(Run.x, It.x); Run.y = FMath::Min<int32>(Run.y, It.y); }
+			Run.tiles = e - k + 1;
+			Run.level = First.level;
+			const FWbBridgePlan BP = WbBridge::Plan(Run, Site);
+			bool bAny = false;
+			const bool bBad = std::any_of(D.RouteItems.GetData() + k, D.RouteItems.GetData() + e + 1, [&P](int32 Ix) { return Ix >= 0 && P.items[size_t(Ix)].bad; });
+			for (const FWbBridgePlan::FPiece& Piece : BP.Pieces) { bAny |= PreviewPiece(Piece.Id, Piece.Frame, bBad ? Faded(ColBad, 0.45f) : Faded(ColDeck, 0.5f)); }
+			if (bAny) { for (int32 j = k; j <= e; ++j) { KitSteps.Add(j); } }
+			k = e + 1;
+		}
+	}
 	FVector PrevIn[2], PrevOut[2];
 	int32 PrevSign[2] = { 0, 0 };
 	const auto Portal = [&](const FVector& At, const FVector& Facing, bool bBad)
 	{
+		// The real portal (its open air is its -Y, the hill its +Y), else a stand-in wall.
+		if (PreviewPiece(TEXT("tunnel_portal_a"), FWbRailFrame::Along(At, Facing, Up), bBad ? Faded(ColBad, 0.5f) : Faded(ColPortal, 0.7f))) { return; }
 		// A portal face square to the line: a stone wall 9 m wide and 7 m high with the dark arch in it.
 		const FVector Side(Facing.Y, -Facing.X, 0.0);
 		const FLinearColor Stone = bBad ? Faded(ColBad, 0.6f) : Shaded(ColPortal, -Facing);
@@ -3513,6 +3578,14 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 			}
 		};
 		if (bKeep) { for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Gauge * S) + Up * 0.5, B + Side * (Gauge * S) + Up * 0.5, RailT, 0.12, ColKeep); } PrevSign[0] = PrevSign[1] = 0; continue; }
+		if (It.layer == wb::kLayerBridge && KitSteps.Contains(k))
+		{
+			// Its kit is drawn; here only its edges and the track on it.
+			for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (2.7 * S) + Up * 0.2, B + Side * (2.7 * S) + Up * 0.2, EW, 0.1, It.bad ? ColBad : ColBridgeLine); }
+			Track(0.0);
+			PrevSign[0] = PrevSign[1] = 0;
+			continue;
+		}
 		if (It.layer == wb::kLayerBridge)
 		{
 			// The deck as a girder under the track, a pier under each tile down to the ground or the water, and its shadow.

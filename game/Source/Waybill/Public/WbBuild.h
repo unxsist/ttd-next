@@ -297,6 +297,12 @@ private:
 
 	TWeakObjectPtr<AWbRailWorld> Rail;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ghost;
+	// build-lead: the real art of what the plan builds (a bridge's kit, a tunnel's portals), in the ghost material.
+	UPROPERTY() TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> PreviewKits;
+	struct FPreviewPiece { FName Id; FTransform Xf; FLinearColor Color; };
+	TArray<FPreviewPiece> PreviewPieces;
+	bool PreviewPiece(FName Id, const struct FWbRailFrame& Frame, const FLinearColor& Color);
+	void FlushPreview();
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GhostMaterial;
 	TArray<FGhostBox> Boxes;
 	int32 ShownBoxes = 0;

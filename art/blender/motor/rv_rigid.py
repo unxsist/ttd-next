@@ -350,6 +350,14 @@ def set_tractors():
 
 
 C.SETS["tractors"] = set_tractors
+
+
+def set_artics():
+    """Both tractors, the tilt and curtain trailers (now with hauliers' names), and the 1972 cargo trailers."""
+    return set_tractors() + [C.trailer_1972_tilt(), C.box_trailer("lorry_2000_artic_a_trailer", 1998)] + C.set_lorries((1972,))
+
+
+C.SETS["artics"] = set_artics
 # the era sets build these tractors too (a rebuild of the 1965 or 1995 street must not bring the box-cabbed ones back)
 C.lorry_1972_artic = lambda vid="lorry_1972_artic_a", era=1966: tractor(vid, era, 1972)
 C.lorry_2000_artic = lambda vid="lorry_2000_artic_a", era=1998: tractor(vid, era, 2000)

@@ -155,6 +155,18 @@ constexpr i32 motorway_lane_offset_mm(i32 gen, i32 lane) {
     const i32 l = lane < 0 ? 0 : (lane >= n ? n - 1 : lane);
     return kMotorwayReserveHalfMm[g] + kMotorwayStripMm + kMotorwayLaneMm[g] * (n - l) - kMotorwayLaneMm[g] / 2;
 }
+constexpr u16 kLaneChangeTicks = 90;      // a change of lane takes 3 s
+// A step's motorway generation, or -1 when it is not on a motorway (a bridge of one counts).
+inline i32 road_step_motorway(const Map& map, const RoadStep& s) {
+    if (s.bridge != 0) {
+        if (s.bridge > map.road_bridges.size()) return -1;
+        const u16 r = map.road_bridges[s.bridge - 1u].road;
+        return road_is_motorway(r) ? road_surface(r) : -1;
+    }
+    if (s.tile >= map.tile_count()) return -1;
+    const u16 r = map.tile_at(s.tile).road;
+    return road_is_motorway(r) && road_edges(r) != 0 ? road_surface(r) : -1;
+}
 constexpr i64 kPriceMotorwayTile = 600;   // per tile of centre line and generation (the corridor included)
 constexpr i64 kUpkeepMotorwayTile = 20;
 

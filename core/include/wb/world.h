@@ -532,6 +532,9 @@ struct RoadVehicle : Carrier {
     u32 breakdown_stop = 0;     // ticks it still stands after a fault
     u32 breakdown_slow = 0;     // ticks it still runs at half speed
     i64 kerb_odo = -1;          // its odometer when it last pulled away from a kerbside stop (the screen eases it back into its lane), -1 none
+    u8 mlane = 0;               // on a motorway: its lane (0 the outer, slow one; docs/core/api.md 24.6)
+    u8 mlane_from = 0;          // the lane it is changing from, while mlane_t runs
+    u16 mlane_t = 0;            // ticks left of a lane change (kLaneChangeTicks), 0 none
     i32 length_mm = 0;          // derived from its type
 };
 

@@ -23,6 +23,14 @@ import mats  # noqa: E402
 import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "cpumask" in ARGS:
+    # --cpumask: bake the weathering masks on the CPU at below-normal priority (the mask baker's switch for a long GPU queue)
+    os.environ["TTD_WMASK_DEVICE"] = "CPU"
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def build_paint_test():
@@ -158,6 +166,81 @@ def build_kiosk_1935(seed=7):
     return {"main": g, "notes": "Telephone kiosk 1935-1985 (free object), our own design: 1.1 m square plinth, 2.5 m high, the door side -Y. Place at corners and squares."}
 
 
+def build_playground_1965(seed=11):
+    """prop_town_playground_1965_a: a playground on one tile (7 x 7 m inside the margin): a tarmac pad, a swing frame of
+    painted steel tube with two seats on chains, a steel slide with its ladder, a roundabout, a rocking horse on springs,
+    a bench and a litter bin. The steel is the iron group: each playground its own colours per instance (1965 palette:
+    orange, mustard, teal, sky blue, red)."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1965"
+    g.box((-3.4, -3.4, -0.1), (3.4, 3.4, 0.02), "m_paving_gravel", (0.42, 0.42, 0.42), skip=("z0",))
+    c1 = vg.paint_ref("1965", "iron")
+    with g.paint("iron", unit=1, base=c1, slots=("m_paint",)):       # the swings
+        for sx in (-1.6, 1.6):
+            for sy in (-0.7, 0.7):
+                g.tube([(sx + 0.1 * (sx > 0) - 0.1 * (sx < 0), sy, 0.0), (sx, 0.0, 2.3)], 0.04, "m_paint", c1, segs=8)
+        g.tube([(-1.75, 0.0, 2.3), (1.75, 0.0, 2.3)], 0.045, "m_paint", c1, segs=8)
+    for x in (-0.7, 0.7):
+        for dx in (-0.22, 0.22):
+            g.tube([(x + dx, 0.0, 2.28), (x + dx, rng.uniform(-0.05, 0.05), 0.45)], 0.006, "m_zinc", T.GALV, segs=3)
+        g.box((x - 0.24, -0.1, 0.42), (x + 0.24, 0.1, 0.46), "m_matte", (0.08, 0.08, 0.08))
+    c2 = vg.paint_ref("1965", "garage")
+    with g.paint("garage", unit=2, base=c2, slots=("m_paint",)):      # the slide's frame and ladder
+        g.push(vg.translate(-1.6, 2.2, 0.0))
+        for sx in (-0.25, 0.25):
+            g.tube([(sx, 0.0, 0.0), (sx, 0.0, 1.9)], 0.03, "m_paint", c2, segs=6)
+        for k in range(6):
+            g.tube([(-0.25, 0.0, 0.3 * (k + 1)), (0.25, 0.0, 0.3 * (k + 1))], 0.018, "m_paint", c2, segs=6)
+        g.box((-0.3, 0.0, 1.85), (0.3, 0.45, 1.9), "m_paint", c2)
+        g.pop()
+    g.add([(-1.88, 2.65, 1.88), (-1.32, 2.65, 1.88), (-1.32, 5.1 - 1.9, 0.25), (-1.88, 5.1 - 1.9, 0.25)], [(0, 1, 2, 3)], "m_zinc", (0.75, 0.76, 0.77))
+    c3 = vg.paint_ref("1965", "accent")
+    with g.paint("accent", unit=3, base=c3, slots=("m_paint",)):      # the roundabout and the rocking horse
+        g.lathe([(0.0, 0.32), (1.2, 0.32), (1.2, 0.38), (0.0, 0.4)], 16, "m_paint", c3, center=(1.7, -1.9, 0.0))
+        for a in range(0, 360, 90):
+            ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+            g.tube([(1.7 + 0.2 * ca, -1.9 + 0.2 * sa, 0.4), (1.7 + 1.0 * ca, -1.9 + 1.0 * sa, 0.95), (1.7 + 1.0 * ca, -1.9 + 1.0 * sa, 0.4)], 0.02, "m_paint", c3, segs=6)
+        g.box((1.0, 1.4, 0.55), (2.4, 1.8, 0.9), "m_paint", c3, bevel=True)
+        g.box((2.3, 1.45, 0.9), (2.6, 1.75, 1.3), "m_paint", c3, bevel=True)
+    for x in (1.2, 2.2):
+        g.tube([(x, 1.6, 0.0), (x, 1.6, 0.55)], 0.05, "m_zinc", T.GALV, segs=6)
+    g.box((-3.0, -3.2, 0.0), (-1.2, -2.8, 0.45), "m_timber_bare", (0.8, 0.74, 0.66))
+    g.lathe([(0.0, 0.0), (0.22, 0.0), (0.24, 0.85), (0.0, 0.85)], 10, "m_zinc", mats.srgb("#4A4E50"), center=(-0.6, -3.1, 0.0))
+    return {"main": g, "notes": "Playground of 1955-1999 on one tile (footprint 1 x 1): swings, slide, roundabout, rocking horse, bench, bin; "
+                                 "the painted steel repaints per instance (iron, garage and accent groups)."}
+
+
+def build_allotment(seed=13):
+    """prop_town_allotment_a: an allotment plot on one tile: rows of vegetables and beans on canes, a painted timber shed
+    with a felt roof, a water butt, a compost bin, a barrow; the shed repaints per instance (garage group), and keeps up
+    with the decades (an 1890 green shed is blue or cream by 1965)."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = []
+    g.era = "1890"
+    g.box((-3.45, -3.45, -0.1), (3.45, 3.45, 0.0), "m_matte", mats.srgb("#4A3A2A"), skip=("z0",))
+    for i in range(7):
+        y = -3.0 + i * 0.75
+        if i in (2, 5):
+            for k in range(9):
+                x = -3.0 + k * 0.42
+                g.tube([(x, y - 0.12, 0.0), (x + 0.02, y, 1.9)], 0.012, "m_timber_bare", (0.75, 0.68, 0.55), segs=4)
+                g.tube([(x, y + 0.12, 0.0), (x + 0.02, y, 1.9)], 0.012, "m_timber_bare", (0.75, 0.68, 0.55), segs=4)
+            g.box((-3.0, y - 0.15, 0.0), (0.5, y + 0.15, 1.6), "m_planting", (0.6, 0.72, 0.42))
+        else:
+            for k in range(8):
+                T.plant(g, P, "grass_tuft_b" if (i + k) % 3 else "flowers_patch_a", (-3.0 + k * 0.45, y, 0.0), rng, 0.35 if (i + k) % 3 else 0.3)
+    sc = vg.paint_ref("1890", "garage")
+    with g.paint("garage", base=sc, slots=("m_paint",)):
+        g.box((1.4, 0.8, -0.05), (3.2, 3.2, 2.0), "m_paint", sc, bevel=True)
+    g.box((1.3, 0.7, 2.0), (3.3, 3.3, 2.08), "m_matte", (0.08, 0.08, 0.08))
+    g.box((1.9, 0.78, 0.0), (2.6, 0.8, 1.85), "m_timber_bare", (0.7, 0.65, 0.6))
+    g.lathe([(0.0, 0.0), (0.32, 0.0), (0.35, 0.95), (0.0, 0.95)], 12, "m_matte", mats.srgb("#2E3A30"), center=(1.0, 2.9, 0.0))
+    g.box((-3.3, 2.6, -0.05), (-2.3, 3.4, 0.9), "m_timber_bare", (0.6, 0.55, 0.48))
+    return {"main": g, "plants": P, "notes": "Allotment plot on one tile (footprint 1 x 1): crops in rows, beans on canes, a painted shed that repaints per instance."}
+
+
 import t2050 as T  # noqa: E402
 
 ASSETS = {
@@ -166,6 +249,8 @@ ASSETS = {
     "prop_town_planter_1965_a": dict(build=build_planter_1965, category="prop", strict=False),      # the plants can push the bounds off centre
     "prop_town_bikes_a": dict(build=build_bikes, category="prop"),
     "prop_town_kiosk_1935_a": dict(build=build_kiosk_1935, category="prop"),
+    "prop_town_playground_1965_a": dict(build=build_playground_1965, category="prop", footprint=[1, 1], strict=False),
+    "prop_town_allotment_a": dict(build=build_allotment, category="prop", footprint=[1, 1], strict=False),
 }
 
 

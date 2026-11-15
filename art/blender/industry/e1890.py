@@ -61,11 +61,11 @@ def build_shop(seed=1890, variant=0):
     for sx in (-1, 1):
         g.box((sx * 4.0 - 0.38 * (sx > 0), y0 - 0.08, -0.2), (sx * 4.0 + 0.38 * (sx < 0), y0 + 0.05, zg + 0.18), brick, btint, uvoff=(rng.uniform(0, 2), 0))
     g.push(shop)
-    tk.shopfront(g, 7.2, zg, rng, era="1890", col=paint, door="left" if variant % 2 == 0 else "right")
+    tk.shopfront(g, 7.2, zg, rng, era="1890", col=paint, door="left" if variant % 2 == 0 else "right", fascia=0.92)     # a deep board: it reads from the game camera
     g.pop()
     g.anchor("door", (x0 + 0.95 if variant % 2 == 0 else x1 - 0.95, y0 - 0.9, 0.0))
     # the awning, let down over the window
-    more.awning(g, x0 + 0.45, x1 - 0.45, y0 - 0.12, zg - 0.6, rng, AWNINGS[(seed + variant) % len(AWNINGS)], out=1.1, drop=0.5)
+    more.awning(g, x0 + 0.45, x1 - 0.45, y0 - 0.12, zg - 0.85, rng, AWNINGS[(seed + variant) % len(AWNINGS)], out=1.55, drop=0.45)
     # a projecting enamel sign on a wrought bracket at the first floor, double-sided, seen side-on from the street
     import town_signs
     px = x1 - 0.5 if variant % 2 == 0 else x0 + 0.5
@@ -110,7 +110,7 @@ def build_shop(seed=1890, variant=0):
         g.push(f)
         pt.window(g, 0.9, 1.3, rng, kind="sash", panes=(2, 2), col=jit(mats.WHITE, rng, 0.05), head="arch", worn=0.6, interior="none")
         g.pop()
-    info = rf.build(g, [roofp, wing], rf.style("slate", (0.84, 0.84, 0.88), var=0.18), seed=seed)
+    info = rf.build(g, [roofp, wing], (rf.style("slate", (1.0, 1.0, 1.0), var=0.18, mat="m_roof_slate_b") if variant != 1 else rf.style("clay", (1.0, 1.0, 1.0), var=0.18, mat="m_roof_clay_c")), seed=seed)
     tk.downpipes(g, info, pred=lambda out: out[1] > 0.5 or out[0] > 0.5)
     # stacks on the party walls at the ridge, pots for every flue
     ry = (y0 + y1) / 2
@@ -141,7 +141,7 @@ def build_shop(seed=1890, variant=0):
     g.push(pd2)
     g.quad((-0.3, 0.12, 0.0), (0.3, 0.12, 0.0), (0.3, 0.12, 0.6), (-0.3, 0.12, 0.6), "nosnow_interior", (0.02, 0.02, 0.02))
     g.pop()
-    rf.build(g, [lean], rf.style("slate", (0.8, 0.8, 0.84), var=0.2), seed=seed + 5)
+    rf.build(g, [lean], rf.style("clay", (1.0, 1.0, 1.0), var=0.2, mat="m_roof_clay_pantile"), seed=seed + 5)
     more.barrel(g, 1.0, 3.2, rng, h=0.85, r=0.3)
     pt.bucket(g, 0.75, 4.8, rng, r=0.24, h=0.6)
     # a washing line across the yard with the week's wash
@@ -231,7 +231,7 @@ def build_gasworks(seed=1881):
     g.add([(-1.6, 6.0, -0.05), (1.6, 6.0, -0.05), (1.6, 6.0, 4.2), (-1.6, 6.0, 4.2)], [(0, 1, 2, 3)], "nosnow_interior", (0.02, 0.018, 0.016))
     g.box((-0.6, 4.0, 0.6), (0.6, 4.05, 1.2), "emit_hearth", (1, 1, 1))
     g.pop()
-    rf.build(g, [rr], rf.style("slate", (0.76, 0.76, 0.8), var=0.2), seed=seed + 1)
+    rf.build(g, [rr], rf.style("slate", (1.0, 1.0, 1.0), var=0.2, mat="m_roof_slate_b"), seed=seed + 1)
     zr = rr.z_ridge
     g.box((rx0 + 1.0, (ry0 + ry1) / 2 - 0.8, zr - 0.2), (rx1 - 1.0, (ry0 + ry1) / 2 + 0.8, zr + 1.0), "m_timber", jit(ik.TAR, rng, 0.05))
     for k in range(int((rx1 - rx0 - 2) / 0.4)):
@@ -240,7 +240,7 @@ def build_gasworks(seed=1881):
             g.beam((x, (ry0 + ry1) / 2 + sy * 0.82, zr), (x, (ry0 + ry1) / 2 + sy * 0.82, zr + 0.9), 0.04, 0.2, "m_timber", jit(ik.TAR, rng, 0.05), up=(0, sy * 0.5, 0.85))
     rb = rf.ridge_piece(rx0 + 0.8, rx1 - 0.8, (ry0 + ry1) / 2 - 1.0, (ry0 + ry1) / 2 + 1.0, zr + 1.0, 25.0, "x", (0.0, 0.0), oh=0.2, verge=(0.12, 0.12),
                         verge_kind=("plain", "plain"), gutter=False, seed=seed + 2)
-    rf.build(g, [rb], rf.style("slate", (0.7, 0.7, 0.74), var=0.2), seed=seed + 2)
+    rf.build(g, [rb], rf.style("clay", (1.0, 1.0, 1.0), var=0.2, mat="m_roof_clay_c"), seed=seed + 2)
     ik.square_stack(g, 17.6, -15.6, 0.0, 26.0, 2.2, 1.4, rng, name="chimney_a")
     for zz in range(4):
         g.anchor(f"soot_retort_{zz}", (rx0 + 3 + zz * 4, ry0 - 0.5, rz))
@@ -380,7 +380,7 @@ def build_corner(seed=1893):
     pt.band(g, sh, z2 - 2.75, 0.1, 0.05, "m_ashlar_trim", st, walls=(0, 3))
     pt.band(g, sh, z3 - 0.36, 0.22, 0.12, "m_ashlar_trim", st, walls=(0, 3))
     # the roof: slate courses, gabled to the side street, stacks on the party wall and the back wall
-    tk.course_roof(g, x0, x1 - 0.15, y0, y1, z3, 32.0, rng, col=(0.84, 0.84, 0.88), oh=0.18, verge=0.15)
+    tk.course_roof(g, x0, x1 - 0.15, y0, y1, z3, 32.0, rng, slot="m_roof_slate_b", col=(1.0, 1.0, 1.0), oh=0.18, verge=0.15)
     ry = (y0 + y1) / 2
     tk.stack(g, x1 - 0.35, ry, roofp.height(x1 - 0.35, ry) - 0.6, roofp.z_ridge + 1.0, rng, [roofp], w=0.6, d=1.3, slot=brick, pots=4, name="chimney_a")
     tk.stack(g, 1.5, y1 - 0.35, roofp.height(1.5, y1 - 0.4) - 0.5, roofp.z_ridge + 0.6, rng, [roofp], w=1.1, d=0.55, slot=brick, pots=3, name="chimney_b")

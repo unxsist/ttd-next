@@ -45,7 +45,7 @@ def row(ids, x0, y, rot, step=8.0):
 
 SCENES = {
     "1890": dict(road=("m_cobble", (1.0, 1.0, 1.0)), pave=(0.92, 0.9, 0.88), assets=(
-        row(["house_1890_terrace_a", "house_1890_terrace_c", "house_1890_terrace_c", "house_1890_terrace_a"] + ["shop_1890_a"] * 3, -60.0, N, 0) +
+        row(["house_1890_terrace_a", "house_1890_terrace_e", "house_1890_terrace_c", "house_1890_terrace_e"] + ["shop_1890_a", "shop_1890_b", "shop_1890_c"], -60.0, N, 0) +
         [("shop_1890_corner_a", 0.0, N, 0)] + row(["house_1890_terrace_a"] * 3, 12.0, N, 0) +
         row(["house_1890_terrace_b"] * 3 + ["house_1890_terrace_d"] * 2 + ["shop_1890_a"] * 2 + ["house_1890_terrace_d"] * 3 + ["house_1890_terrace_b"] * 2, -60.0, S, 180)),
         views={"street": ((170.0, 85.0, 2.2, 46.0), (-22.0, -8.0, 4.0)), "near": ((75.0, 85.0, 2.0, 50.0), (-16.0, -7.0, 4.0)),
@@ -71,6 +71,18 @@ SCENES["1965"] = dict(road=("m_paving_gravel", (0.5, 0.5, 0.51)), pave=(0.86, 0.
     seq([("flats_1960_slab_a", 8, 2), ("block_1965_maison_a", 4, 2), ("tower_1965_point_a", 3, 3), ("house_1975_semi_a", 2, 2), ("house_1975_semi_a", 2, 2)], -88.0, -1, gap=6.0)),
     views={"street": ((260.0, 85.0, 2.4, 46.0), (-20.0, -6.0, 12.0)), "near": ((110.0, 85.0, 2.0, 48.0), (-30.0, -4.0, 16.0)),
            "far": ((480.0, 85.0, 2.6, 44.0), (0.0, -13.0, 10.0))})
+
+
+SCENES["1930"] = dict(road=("m_paving_gravel", (0.33, 0.33, 0.34)), pave=(0.95, 0.95, 0.93), assets=(
+    seq([("house_1930_semi_a", 2, 2), ("house_1930_semi_b", 2, 2), ("house_1930_semi_a", 2, 2), ("shop_1930_parade_a", 4, 1), ("cinema_1935_a", 3, 4),
+         ("garage_1930_a", 2, 2), ("house_1925_council_a", 2, 2)], -80.0, 1, gap=1.0) +
+    seq([("flats_1935_deco_a", 4, 2), ("house_1930_semi_b", 2, 2), ("house_1930_semi_a", 2, 2), ("shop_1930_parade_a", 4, 1), ("house_1925_council_a", 2, 2)], -80.0, -1, gap=2.0)),
+    views={"street": ((200.0, 85.0, 2.3, 46.0), (-36.0, -6.0, 5.0)), "near": ((85.0, 85.0, 2.0, 48.0), (-28.0, -6.0, 4.0))})
+SCENES["2045"] = dict(road=("m_paving", (1.04, 1.04, 1.02)), pave=(1.04, 1.04, 1.02), assets=(
+    seq([("house_2040_row_a", 3, 2), ("tower_2045_timber_a", 3, 3), ("flats_2035_infill_a", 2, 2), ("tower_2035_mid_a", 3, 3), ("flats_2035_row_a", 3, 2),
+         ("house_1890_terrace_e", 1, 2), ("house_1890_terrace_e", 1, 2), ("office_2040_a", 4, 3)], -100.0, 1, gap=4.0) +
+    seq([("house_2040_row_a", 3, 2), ("flats_2035_row_a", 3, 2), ("house_1890_terrace_c", 1, 2), ("house_1890_terrace_c", 1, 2), ("flats_2035_infill_a", 2, 2)], -100.0, -1, gap=4.0)),
+    views={"street": ((300.0, 85.0, 2.4, 46.0), (-40.0, -4.0, 14.0)), "near": ((120.0, 85.0, 2.0, 48.0), (-60.0, -4.0, 12.0))})
 
 
 def ground(scene):

@@ -1,0 +1,63 @@
+{
+ "id": "prop_light_mast_1975_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.822,
+   -0.97,
+   -0.05
+  ],
+  "max": [
+   1.8173,
+   0.922,
+   28.2691
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 3120,
+ "materials": [
+  "m_ship_grey",
+  "m_ship_dark",
+  "glass_ship",
+  "m_iron",
+  "m_ship_yellow"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 456116,
+ "problems": [],
+ "notes": "High-mast floodlight of a container terminal, 27 m. Origin on the ground at its middle.",
+ "wmask": {
+  "file": "prop_light_mast_1975_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 36.2,
+  "coverage": 0.092,
+  "area_m2": 73.97,
+  "borrowed_faces": 0,
+  "seconds": 15.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.139,
+   0.067,
+   0.11,
+   0.647
+  ]
+ },
+ "age": 0.55,
+ "module": "terminal"
+}

@@ -1225,6 +1225,8 @@ i64 ship_value(const World& w, const Ship& s) {
 
 } // namespace ships_impl
 
+i64 ship_value_of(const World& w, const Ship& s) { return ships_impl::ship_value(w, s); }
+
 Plan ship_command(World& w, const Command& c, bool exec) {
     using namespace ships_impl;
     Plan plan;
@@ -1501,7 +1503,9 @@ void ships_close_month(World& w) {
         const VehicleType* vt = ships_impl::ship_type(w, s);
         if (vt != nullptr && s.state != ShipState::InDepot && s.owner < kMaxCompanies && !w.companies[s.owner].unlimited) {
             const TierRules* tr = w.tier_rules();
-            const i64 year = vt->running_cost;
+            i64 year = vt->running_cost;
+            const i32 past = train_life_permille(w, s) - 1000; // an old boat costs more to keep going, as an old train does
+            if (past > 0) year = year * (1000 + min_of<i64>(1000, 30 * (static_cast<i64>(past) * vt->life_years / 1000))) / 1000;
             const i64 cost = (tr != nullptr ? scale_permille(year, tr->running_permille) : year) / 12;
             Company& co = w.companies[s.owner];
             co.money -= cost;

@@ -465,8 +465,9 @@ One long game from any year between 1850 and 2050 (the plan, "After M2"; docs/co
   a tool of another mode; Land and Remove stay in hand.
   - Rail: track, station, depot, signals, upgrade, guideway. Road: road (street, main road), bus stop and lorry stop
     (on the road, or a bay beside it), road depot. Water: canal, lock, quay, shipyard. Air: airport.
-  - A tool the world cannot use yet in this build is on the bar dimmed. Its tooltip says when it comes, and taking
-    it says so in a snack instead of taking it. The world says which it can use (`AWbBuild::SupportsTool`).
+  - A tool the world cannot build yet is not on the bar, nor a mode without one; the screen never promises
+    what is coming. Taking one by its key says "Not available yet". The world says what it can build
+    (`AWbBuild::SupportsTool`).
 - **Tooltips** of every bar button: the name, the key, one line on what it does, and the price per unit.
 - **The strip above the bar is the single source of truth while dragging**: the option in hand, pieces, price, the
   big curve ("curve 482 m, 180 km/h"; too tight in the warning tone with the radius needed), the price's split
@@ -477,16 +478,26 @@ One long game from any year between 1850 and 2050 (the plan, "After M2"; docs/co
   hides it from hovering, and is not drawn over a pane. The world draws no text at all.
 - **The next thing to do**: one calm line above the bar (and above the strip), a bulb, "Next", a sentence and its
   key: lay track, a station at each end, a depot, buy a train, give it its stops. A click does it; the cross hides
-  hints for the game. Quiet once a train runs a line of two stops.
+  hints for the game. It steps aside while a tooltip is up or a plan is in hand, and is quiet once a train runs a
+  line of two stops.
 - **Keys** (Settings, Controls): tool 1-8 of the mode, Land 9, Remove 0, modes Y U I O, Demand N, go to the selection
   G, turn a station or depot R (shares R with the camera and the fourth option; those tools have three at most).
-- **The demand overlay (N)**: an arc from each town to each town people would travel to, anchored to the world and
-  projected every frame. Carried: the accent colour, as wide as what was carried last month. Not served: faint and
-  dashed, as wide as what would travel. Stuck (waiting, cannot get there): the warning colour. Each direction is
-  its own arc a little to its right, with an arrow two thirds along. The arc under the pointer lights and its tag says
-  it in a sentence ("About 120 people a month would travel from Madderbridge to Elmby. You carry none of them: no line
-  of yours connects the two."). A quiet legend top left with the key. An estimate (bigger and nearer towns more)
-  until the simulation's flows land (`docs/core/api.md` 19.3), then the same drawing from `Snapshot::flows`.
+- **The demand map mode (N)**: the screen that tells a player what to build next, so the best map in the game.
+  - The world recedes: about half its colour and darker (an unbound post-process volume of the interface's, eased in
+    and out). The world's own labels give way; the map mode names its places.
+  - An arc from each place to each place people would travel to (or freight would go), bowing to its right, so each
+    direction has its own arc and a pair makes a lens. Thickness is the people (tonnes) a month on a log scale, so
+    the big ones are clearly thick.
+  - Not served: a white dashed band. Carried: a warm solid core in the band, as thick as what was carried last month.
+    Waiting and cannot get there: red. An arrow two thirds along.
+  - A ring and a name at each place, the ring sized by what leaves and arrives there, "1,219 a month" under the name.
+  - The five biggest flows carry their number at their middle. Under the pointer an arc lights and a tag says
+    from, to and how many; a click opens its card at the arc's middle: "392 a month want to go", "You carry none of
+    them yet." (or what was carried), how many are waiting, and the simulation's sentence. Esc or a click elsewhere
+    closes it.
+  - People or freight, one at a time (two chips in the legend). The legend, quiet, top left: the three kinds of arc,
+    "Thicker: more a month. Click a flow.", and the key. With nothing to show it says so.
+  - From `Snapshot::flows` (`docs/core/api.md` 19.3); without the destinations rule, the interface's labelled estimate.
 - **The town window** adds "Where people want to go": the top six places by how many would travel, how many your
   lines carried, a dot in the overlay's colour; a click opens that town.
 - **The station window** adds "Made of": a chip each kind of part (platforms, bus and lorry stops and bays, quays, the

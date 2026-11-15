@@ -112,6 +112,8 @@ WB_TEST(water_lock_joins_two_levels_and_cycles_back_on_undo) {
     // A lock of three tiles, 18..20, rising to the west.
     const Plan bad = w.plan(cmd::build_lock(20, 20, kEdgeE, 3));
     WB_EXPECT(!bad.ok());
+    const Plan nowhere = w.plan(tool::suggest_lock(w.map, 60, 40)); // dry land far from any water: a plan that says why
+    WB_EXPECT(!nowhere.ok() && (nowhere.problems[0].code == Err::LockNoWaterBelow || nowhere.problems[0].code == Err::LockNoWaterAbove));
     const Command s = tool::suggest_lock(w.map, 19, 20);
     WB_EXPECT(s.type == CmdType::BuildLock);
     WB_EXPECT_EQ(s.a[2], static_cast<i32>(kEdgeW));

@@ -347,13 +347,24 @@ def quay_scene(era=1850):
             except Exception as e:  # noqa: BLE001
                 print("quay_scene: no", pid, e)
     else:
-        for k, x in enumerate(np.arange(-64.0, 81.0, 8.0)):
-            objs += place("building", "quay_concrete_1950_a", x=float(x), seed=60 + k)
-        objs += place("building", "crane_dock_1955_a", x=-56.0, seed=65, spin=15.0)
+        wz = -2.5
+        rng = np.random.default_rng(1975)
+        xs = np.arange(-64.0, 81.0, 8.0)
+        for k, x in enumerate(xs):
+            objs += place("building", "quay_container_1975_a", x=float(x), seed=60 + k)
+            objs += place("building", "container_apron_1975_a", x=float(x), y=8.0, seed=80 + k)
+            for j, y in enumerate((16.0, 24.0, 32.0)):
+                objs += place("building", "container_stack_1975_a" if rng.random() < 0.5 else "container_stack_1975_b", x=float(x), y=y, yaw=float(rng.choice([0.0, 180.0])),
+                              seed=100 + 3 * k + j)
+            objs += place("prop", "prop_fence_palisade_a", x=float(x), y=38.6, seed=200 + k)
+        for x in (-60.0, -28.0, 4.0, 36.0, 68.0):
+            objs += place("building", "prop_light_mast_1975_a", x=x, y=12.3, seed=300 + int(x))
+        for (x, y, yaw) in ((-38.0, 6.0, 90.0), (50.0, 9.3, -90.0)):
+            objs += place("building", "prop_straddle_carrier_1975_a", x=x, y=y, yaw=yaw, seed=310 + int(x))
         objs += place("building", "crane_container_1975_a", x=-12.0, seed=66)
         objs += place("building", "crane_container_1975_a", x=20.0, seed=67)
         ships = [("ship_container_1975_a", 4.0, -3.92 - 10.0 - 0.3, True)]
-    harbour_ground(wz, x0=-90.0, x1=90.0)
+    harbour_ground(wz, x0=-90.0, x1=90.0, land_z=-0.03)
     for (vid, x, y, loaded) in ships:
         try:
             objs += place("ship", vid, x=x, y=y, z=wz, yaw=90.0, loaded=loaded, seed=70)

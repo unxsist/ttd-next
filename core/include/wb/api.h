@@ -288,6 +288,8 @@ private:
     // second of game time and shared by the snapshots between (simulation thread only).
     std::vector<FlowView> flows_cache_;
     std::vector<std::vector<DestinationView>> town_dest_cache_, industry_dest_cache_;
+    std::vector<std::vector<WaitingGroup>> groups_cache_; // per station slot and cargo
+    std::vector<u32> groups_ids_;                          // the station each slot held when gathered
     u32 flows_tick_ = 0xFFFFFFFFu;
 };
 

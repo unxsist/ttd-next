@@ -1167,8 +1167,13 @@ def load_mask(path, cols=240, thr=0.5, crop=None, invert=False):
     return m[rr[0]:rr[-1] + 1, cc[0]:cc[-1] + 1]
 
 
-def mask_rects(m):
-    """Rectangles (c0, c1, r0, r1) covering a mask: runs per row, merged down while identical."""
+def mask_rects(m, grow=0.12):
+    """Rectangles (c0, c1, r0, r1) covering a mask: runs per row, merged down while identical; each grown by `grow` cells so
+    neighbours overlap a hair (same slot, same colour: no seams between rows)."""
+    return [(c0 - grow, c1 + grow, r0 - grow, r1 + grow) for (c0, c1, r0, r1) in _mask_rects(m)]
+
+
+def _mask_rects(m):
     out = []
     open_ = {}
     for r in range(m.shape[0] + 1):
@@ -1214,6 +1219,7 @@ def fus_decal(fus, mask, y0, y1, z0, h, slot="m_air_livery", sides=(1, -1), off=
             outl.append([(a0, b0), (a1, b0), (a1, b1), (a0, b1)])
         ob = patch(lambda a, b, s=side: fus.on_side(a, b, s, off), outl, slot, name=name, rings=(0.0, 1.0), step=max(0.08, h * 0.25))
         orient_out(ob, lambda c: fus.normal(c))
+        _skin_normals(ob, lambda c: fus.normal(c))
         obs.append(ob)
     return obs
 
@@ -1244,6 +1250,7 @@ def fin_decal(fin, mask, s0, s1, xc0, xc1, slot="m_air_paint", off=0.006, name="
             return p + n * off
         ob = patch(where, outl, slot, name=name, rings=(0.0, 1.0), step=0.15)
         orient_out(ob, lambda c, up=up: Vector((1 if up else -1, 0, 0)))
+        ob.data.shade_flat()
         obs.append(ob)
     return obs
 
@@ -1280,3 +1287,16 @@ def company_emblem(fin, era, s0, s1, xc0, xc1, slot="m_air_paint"):
     if m is None:
         return []
     return fin_decal(fin, m, s0, s1, xc0, xc1, slot=slot)
+
+
+def _skin_normals(ob, normal_fn):
+    """Custom split normals from the skin under a decal, so its traced cells shade exactly as the paint around them."""
+    me = ob.data
+    me.shade_smooth()
+    ns = []
+    for loop in me.loops:
+        ns.append(tuple(normal_fn(me.vertices[loop.vertex_index].co)))
+    try:
+        me.normals_split_custom_set(ns)
+    except Exception:  # noqa: BLE001
+        me.shade_flat()

@@ -275,3 +275,49 @@ WB_TEST(aircraft_carry_passengers_with_destinations) {
     std::printf("  destinations: aircraft earned %lld in 30,000 ticks\n", static_cast<long long>(income));
     WB_EXPECT(income > 0);
 }
+
+WB_TEST(an_airport_clears_hedges_and_fields_under_it) {
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    World w;
+    WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
+    w.companies[0].money = 10000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(1925, 0));
+    const i32 li = w.content->find_airport("airfield");
+    // The first place on the map where the plan is clean, scanning the farmland.
+    i32 bx = -1, by = -1, brot = 0;
+    for (i32 y = 10; y < 200 && bx < 0; y += 6)
+        for (i32 x = 10; x < 240 && bx < 0; x += 6)
+            for (i32 rot = 0; rot < 2 && bx < 0; ++rot)
+                if (w.plan(cmd::build_airport(x, y, rot, li, -2)).ok()) {
+                    bx = x;
+                    by = y;
+                    brot = rot;
+                }
+    WB_EXPECT(bx >= 0);
+    if (bx < 0) return;
+    const u32 before_objects = w.map.objects.live_count();
+    const u64 before = w.hash();
+    WB_MUST(w, cmd::build_airport(bx, by, brot, li, -2));
+    i32 fw, fh;
+    airport_extent(w.content->airports[static_cast<std::size_t>(li)], brot, fw, fh);
+    int loose = 0, crops = 0;
+    for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+        if (!w.map.objects.alive_at(i)) continue;
+        const MapObject& o = w.map.objects.at(i);
+        if ((w.content->objects[o.type].flags & kObjBlocks) != 0) continue;
+        // Anything loose whose 8 m reaches over the footprint (an edge's half length is 4 m).
+        if (o.x_mm >= bx * kTileMm - 4000 && o.x_mm <= (bx + fw) * kTileMm + 4000 && o.y_mm >= by * kTileMm - 4000 && o.y_mm <= (by + fh) * kTileMm + 4000) ++loose;
+    }
+    for (i32 y = by; y < by + fh; ++y)
+        for (i32 x = bx; x < bx + fw; ++x) {
+            const u8 g = w.map.tile(x, y).ground;
+            if (g != static_cast<u8>(Ground::Grass)) ++crops;
+        }
+    std::printf("  an airfield on Marlvale at (%d, %d): %u objects cleared, %d loose things left over it, %d tiles not airfield grass\n", bx, by, before_objects - w.map.objects.live_count(), loose, crops);
+    WB_EXPECT(loose == 0 && crops == 0);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.map.objects.live_count() == before_objects);
+    (void)before;
+}

@@ -218,6 +218,15 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
         out.cargo = p.cargo;
         out.ship = w.content->vehicles[static_cast<std::size_t>(chosen)].id;
         out.cost = before - w.companies[0].money;
+        if (!quiet) {
+            std::printf("  quay at %d,%d facing %d, %d tiles; quay at %d,%d facing %d, %d tiles; shipyard at %d,%d facing %d\n", qa.a[0], qa.a[1], qa.a[2], qa.a[3], qb.a[0], qb.a[1], qb.a[2],
+                        qb.a[3], yc.a[0], yc.a[1], yc.a[2]);
+            for (const Lock& l : w.locks) std::printf("  lock at %d,%d up %d, %d tiles, rise %d\n", l.x, l.y, l.up, l.length, l.rise);
+            for (const u32 st : {out.from, out.to})
+                if (const Station* stn = w.stations.get(st))
+                    for (const StationPart& part : stn->parts)
+                        if (part.kind == kPartLorryStop) std::printf("  lorry stop at %d,%d (part of %s)\n", part.x0, part.y0, stn->name.c_str());
+        }
         if (!quiet)
             std::printf("ship line: %s from %s to %s (%lld tiles apart), %d x %s, cost %lld\n", w.content->cargo[static_cast<std::size_t>(p.cargo)].id.c_str(), a.name.c_str(), b.name.c_str(),
                         static_cast<long long>(p.d), ships, out.ship.c_str(), static_cast<long long>(out.cost));

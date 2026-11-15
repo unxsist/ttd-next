@@ -69,7 +69,7 @@
   "coverage": 0.275,
   "area_m2": 5.1,
   "borrowed_faces": 0,
-  "seconds": 1.0,
+  "seconds": 1.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -124,6 +124,18 @@
    "albedo_gain": 0.26,
    "normal_strength": 0.28,
    "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   }
  },

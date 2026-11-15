@@ -568,3 +568,52 @@ ctest --test-dir build/core        # county_matches_its_seed, county_2050_matche
 
 What is keyed (which crop, which house, where a tree stands) comes from a hash of the place and
 a salt, never from a stream, so changing one rule does not re-roll the rest of the county.
+
+## The region (2,048 and 4,096 tiles: 16 and 32 km)
+
+![A 32 km region, seed 3, 1935: one pixel for 4 x 4 tiles (debug colours: fields, pasture, woods dark green, roads white, built-up red)](region_4096.jpg)
+
+`tools/mapgen/region.cpp` (Core 5) makes the big maps aircraft need. It is its own generator,
+not `county.cpp` at a bigger size: the county's rules are made for 2 to 8 km. Whole numbers,
+keyed noise, the same region from a seed on every machine.
+
+- **Land**: a vale rolling a few metres, two or three uplands in the west (humps with ridges and
+  dales, up to about 45 m), a coastal plain falling to the sea along the east edge, with cliffs on
+  some stretches.
+- **Rivers**: found on the land itself. A priority flood on 64 m cells drains every cell to the
+  sea or the map's edge; a basin of about 3 km2 makes a stream; the longest stream is traced first
+  (the trunk), the others end where they meet it (tributaries). Smoothed, then wandered sideways
+  by noise whose wavelength and swing change along the river: irregular meanders. The water
+  falls a metre at a time at weirs at least 8 tiles apart (weir pieces across the channel); a
+  tributary meets its river at the river's level. Valleys fall to the banks, beds 1-2 m deep.
+  Seed 3 at 32 km: 49 rivers.
+- **The sea**: core 4's convention (`Ground::Water`, level 3, `kWorkSea`), 1-2 m deep at the shore,
+  3 m a few tiles out; sand on the shore.
+- **Places**, a hierarchy spaced as real ones are: 3 cities (8,000-16,000 people in 1935, at least
+  N/3 apart, at most one of them a port), 11 market towns (1,200-3,200, N/8 apart), 46 villages,
+  90 hamlets; on flat dry land, near water. A town is a street grid of irregular blocks in a
+  noisy disc, houses on every plot facing the road, built in the period their distance from the
+  middle gives (a Victorian core, newer edges), and a plan that carries its grid outwards as it
+  grows. The core's towns grow them from there.
+- **Roads by class**: each place to its nearest bigger place, cities to two cities, towns to the
+  nearest town; main roads (tarmac) between cities and towns, streets to villages, lanes to
+  hamlets; routed by the game's own road tool (`tool::drag_road` with `route`: round water and
+  steep ground, bridges where they help) through jittered waypoints, so they wander.
+- **Woods** in regions: forests where the land is high or poor, copses scattered through the
+  farmland. Tile forest (`forest_type`, `forest_density`), **not tree objects**: at 32 km tree
+  objects would be millions. (Engine B: draw them from the tile forest.)
+- **Fields** of the period (130-270 m), by land use: arable vales, grazing on the hills and by the
+  water; rape only from 1970. Hedges on two fields in five (550,000 hedge lengths at 32 km).
+
+```sh
+build/core/mapgen/region --seed 3 --size 4096 --year 1935 --out region.wbsave --preview region.ppm   # 6-8 s
+build/core/mapgen/region --seed 3 --size 4096 --year 1935 --play    # and play it: two airports, a line, a game year
+```
+
+The map is written as a compressed state (27 MB at 32 km), loaded with `Sim::load_state`: as text
+it would be 400 MB.
+
+Not good enough yet: towns are square grids in a disc (the county's towns are far better); the
+roads' bends are right angles (roads run on the axes); the uplands read as shading, not as
+landforms with valleys of their own; no industries until core 3's placement (a core function)
+is called; no backdrop beyond the edge; one sea edge only.

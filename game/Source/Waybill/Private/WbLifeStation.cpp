@@ -215,7 +215,12 @@ void AWbLife::OnRailwayChanged()
 			A.Rng = A.Seed | 1u;
 			const int32 Pick = int32(Rand01(A.Rng) * Kinds.Num()) % Kinds.Num();
 			A.Kind = Kinds[Pick];
-			A.Placed = KindNames[Pick];
+			A.Placed = A.Cast = KindNames[Pick];
+			if (const FName Want = Dress(A.Placed, A.Seed, false); !Want.IsNone())      // the clothes of the year
+			{
+				const int32 K = Render.KindOf(Want);
+				if (K >= 0 && Render.Kind(K).bVat && Render.Kind(K).Has(EWbClip::Walk)) { A.Kind = K; }
+			}
 			A.Scale = float(Range(A.Rng, 0.96, 1.04));
 			A.Role = ERole::Passenger;
 			A.Group = StationIndex;

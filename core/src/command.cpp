@@ -1227,6 +1227,7 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::AircraftToHangar, "aircraft_to_hangar"},
     {CmdType::AircraftSetLine, "aircraft_set_line"},
     {CmdType::BuildRoad, "build_road"},
+    {CmdType::SetRoadCurve, "set_road_curve"},
     {CmdType::RemoveRoad, "remove_road"},
     {CmdType::BuildRoadStop, "build_road_stop"},
     {CmdType::RemoveRoadStop, "remove_road_stop"},
@@ -1375,6 +1376,7 @@ const char* err_text(Err e) {
     case Err::AirportsTooClose: return "the airports are too close together";
     case Err::AircraftUsingIt: return "an aircraft is using it";
     case Err::NotAnAirport: return "that station has no airport";
+    case Err::ClimbTooSteep: return "the ends are further apart in height than the track can climb between them";
     default: break;
     }
     return "?";

@@ -1,9 +1,12 @@
-// Road vehicles for the screen (wb/present/road_pose.h). Presentation only: floating point.
+// Road vehicles for the screen (wb/present/road_pose.h) and the lanes they drive (docs/core/api.md 24.3).
+// Presentation only: floating point. The lane lengths match the simulation's integer ones
+// (wb/road.h road_fill_geometry) to well under a millimetre per step.
 #include "wb/present/road_pose.h"
 
 #include <cmath>
 
 #include "wb/present/terrain.h"
+#include "wb/road.h"
 
 namespace wb::present {
 
@@ -34,6 +37,268 @@ double ground_z(const Map& map, const Terrain* terrain, double x, double y) {
     const double tx = fx - cx;
     const double ty = fy - cy;
     return (c(cx, cy) * (1 - tx) + c(cx + 1, cy) * tx) * (1 - ty) + (c(cx, cy + 1) * (1 - tx) + c(cx + 1, cy + 1) * tx) * ty;
+}
+
+// Rotate (x, y) counter-clockwise by a.
+inline void rot(double x, double y, double a, double& ox, double& oy) {
+    const double c = std::cos(a), s = std::sin(a);
+    ox = x * c - y * s;
+    oy = x * s + y * c;
+}
+
+// Unit vector of a compass heading (0 N, 1 NE ... 7 NW).
+inline void heading_vec(u32 h, double& x, double& y) {
+    const double a = static_cast<double>(h & 7u) * kPi / 4; // clockwise from north
+    x = std::sin(a);
+    y = std::cos(a);
+}
+
+// A point of a fillet: the arc tangent to the line into node N (direction u_prev) and the line out, turning
+// `turn` (45 degree steps, + right) with tangent t, at f (0 where it leaves the line in, 1 where it joins the
+// line out), on the lane `lane` to the left.
+void fillet_at(double nx0, double ny0, double upx, double upy, int turn, double t, double f, double lane, RoadLanePoint& out) {
+    const double r = (turn == 1 || turn == -1) ? t / std::tan(kPi / 8) : t;
+    const double side = turn > 0 ? -1.0 : 1.0; // the centre: right of travel for a right turn
+    const double theta = std::abs(turn) * kPi / 4;
+    const double t1x = nx0 - upx * t, t1y = ny0 - upy * t;
+    const double cx = t1x - upy * side * r, cy = t1y + upx * side * r;
+    const double rl = r - side * lane;
+    const double ang = f * theta * side;
+    double px, py, hx, hy;
+    rot(t1x - cx, t1y - cy, ang, px, py);
+    rot(upx, upy, ang, hx, hy);
+    const double k = rl / r;
+    out.x = cx + px * k;
+    out.y = cy + py * k;
+    out.hx = hx;
+    out.hy = hy;
+    out.curvature = side / (rl > 1e-6 ? rl : 1e-6);
+    out.radius_m = rl;
+    out.kind = kArcFillet;
+}
+
+// The lane of a piece step (no big curve): the part of a fillet behind it that reaches into it, the
+// straight, the part of a fillet ahead of it.
+void piece_lane(const Map& map, const RoadStep& s, double along_mm, double lane, RoadLanePoint& out) {
+    const double ox = map.tile_x(s.tile) * kTile, oy = map.tile_y(s.tile) * kTile;
+    const double p0x = ox + kMidX[s.entry], p0y = oy + kMidY[s.entry];
+    const double p1x = ox + kMidX[s.exit], p1y = oy + kMidY[s.exit];
+    const double dx = p1x - p0x, dy = p1y - p0y;
+    const double L = std::sqrt(dx * dx + dy * dy);
+    const double ux = dx / L, uy = dy / L;
+    const double nx = -uy, ny = ux;
+    const double Ls = road_step_on_piece(s) ? kPieceLenMm[road_piece_of(s.entry, s.exit)] / 1000.0 : L;
+    struct Part {
+        bool on = false;
+        double t = 0, d = 0, c = 0, f0 = 0, f1 = 0, len = 0;
+        int turn = 0;
+    };
+    const auto part = [&](int turn, u16 k, u16 d, bool entry) {
+        Part q;
+        if (turn == 0 || k <= d) return q;
+        q.on = true;
+        q.turn = turn;
+        q.t = k / 1000.0;
+        q.d = d / 1000.0;
+        q.c = std::min(q.t - q.d, Ls);
+        if (entry) { // the node d behind the entry: the step spans u in [d, d + L] of the fillet's [-t, t]
+            q.f0 = (q.d + q.t) / (2 * q.t);
+            q.f1 = (std::min(q.t, q.d + Ls) + q.t) / (2 * q.t);
+        } else { // the node d beyond the exit: u in [-(d + L), -d]
+            q.f0 = (std::max(-q.t, -(q.d + Ls)) + q.t) / (2 * q.t);
+            q.f1 = (q.t - q.d) / (2 * q.t);
+        }
+        const double r = (turn == 1 || turn == -1) ? q.t / std::tan(kPi / 8) : q.t;
+        const double rl = r + (turn > 0 ? lane : -lane);
+        q.len = (rl > 0 ? rl : 0) * std::abs(turn) * kPi / 4 * (q.f1 - q.f0);
+        return q;
+    };
+    const Part pin = part(s.turn_in, s.k_in, s.d_in, true);
+    const Part pout = part(s.turn_out, s.k_out, s.d_out, false);
+    const double straight = std::max(0.0, Ls - pin.c - pout.c);
+    const double total = pin.len + straight + pout.len;
+    const double sg = s.len > 0 ? along_mm / s.len * total : 0.0; // the geometry's metres
+    out.kind = kArcStraight;
+    out.curvature = 0;
+    out.radius_m = 0;
+    if (pin.on && pin.len > 0 && sg <= pin.len) {
+        // The line in has the heading before the kink: u turned back by the turn.
+        double upx, upy;
+        rot(ux, uy, pin.turn * kPi / 4, upx, upy);
+        fillet_at(p0x - ux * pin.d, p0y - uy * pin.d, upx, upy, pin.turn, pin.t, pin.f0 + (pin.f1 - pin.f0) * (sg / pin.len), lane, out);
+        return;
+    }
+    if (pout.on && pout.len > 0 && sg >= pin.len + straight) {
+        const double g = pout.len > 0 ? (sg - pin.len - straight) / pout.len : 0.0;
+        fillet_at(p1x + ux * pout.d, p1y + uy * pout.d, ux, uy, pout.turn, pout.t, pout.f0 + (pout.f1 - pout.f0) * g, lane, out);
+        return;
+    }
+    const double d = pin.c + (sg - pin.len);
+    out.x = p0x + ux * d + nx * lane;
+    out.y = p0y + uy * d + ny * lane;
+    out.hx = ux;
+    out.hy = uy;
+}
+
+// A big curve's lane, by the lane distance from its node A towards B, `lane` to the left of A-to-B travel.
+void curve_lane(const TrackCurve& c, const CurveInfo& info, double s, double lane, RoadLanePoint& out) {
+    const u32 hin = c.heading, hout = (c.heading + static_cast<u32>(c.turn + 8)) & 7u;
+    double uix, uiy, uox, uoy;
+    heading_vec(hin, uix, uiy);
+    heading_vec(hout, uox, uoy);
+    const double r = c.radius_mm / 1000.0;
+    const double t = r * std::tan(kPi / 8);
+    const double px = c.hx * 4.0, py = c.hy * 4.0; // the corner node
+    const double t1x = px - uix * t, t1y = py - uiy * t;
+    const double t2x = px + uox * t, t2y = py + uoy * t;
+    const double ax = info.ahx * 4.0, ay = info.ahy * 4.0;
+    const double bx = info.bhx * 4.0, by = info.bhy * 4.0;
+    const double l1 = std::sqrt((t1x - ax) * (t1x - ax) + (t1y - ay) * (t1y - ay));
+    const double l2 = std::sqrt((bx - t2x) * (bx - t2x) + (by - t2y) * (by - t2y));
+    const int turn = c.turn > 0 ? 1 : -1;
+    const double rl = r + (turn > 0 ? lane : -lane);
+    const double larc = rl * kPi / 4;
+    out.kind = kArcCurve;
+    if (s < l1) {
+        out.x = ax + uix * s - uiy * lane;
+        out.y = ay + uiy * s + uix * lane;
+        out.hx = uix;
+        out.hy = uiy;
+        out.curvature = 0;
+        out.radius_m = 0;
+        return;
+    }
+    if (s < l1 + larc) {
+        fillet_at(px, py, uix, uiy, turn, t, (s - l1) / larc, lane, out); // the curve's arc is a 45 degree fillet of tangent t at the corner
+        out.kind = kArcCurve;
+        return;
+    }
+    const double d = s - l1 - larc;
+    out.x = t2x + uox * (d < l2 ? d : l2) - uoy * lane;
+    out.y = t2y + uoy * (d < l2 ? d : l2) + uox * lane;
+    out.hx = uox;
+    out.hy = uoy;
+    out.curvature = 0;
+    out.radius_m = 0;
+}
+
+// The three-point turn of a dead end or a bay (kMoveTurn, kMoveBay): in 0.5 m, forward right through 90
+// degrees, back through 45 turning on, forward right through 45, then straight out by the other lane.
+void turn_lane(const Map& map, const RoadStep& s, double along_mm, double lane, RoadLanePoint& out) {
+    const double ox = map.tile_x(s.tile) * kTile, oy = map.tile_y(s.tile) * kTile;
+    const double ix = kInX[s.entry], iy = kInY[s.entry]; // heading in
+    const double lx = -iy, ly = ix;                      // left of it
+    // Local frame: x to the right of the way in, y along it; the entry edge's middle is the origin.
+    const double r = kTurnRadiusMm / 1000.0;
+    const double a0 = 0.5;
+    const double geo = 4.0 + r * kPi;
+    double sg = s.len > 0 ? along_mm / s.len * geo : 0.0;
+    double x = 0, y = 0, th = 0; // th: heading, clockwise from the way in
+    bool reverse = false;
+    double curv = 0;
+    const double x0 = -lane;
+    const double q1 = r * kPi / 2, q2 = r * kPi / 4, q3 = r * kPi / 4;
+    if (sg < a0) {
+        x = x0;
+        y = sg;
+    } else if ((sg -= a0) < q1) { // forward, right
+        th = sg / r;
+        x = x0 + r * (1 - std::cos(th));
+        y = a0 + r * std::sin(th);
+        curv = -1 / r;
+    } else if ((sg -= q1) < q2) { // back, the nose swinging on to the right
+        const double sx = x0 + r, sy = a0 + r;
+        th = kPi / 2 + sg / r;
+        x = sx + r * (std::cos(th) - std::cos(kPi / 2));
+        y = sy - r * (std::sin(th) - std::sin(kPi / 2));
+        reverse = true;
+        curv = 1 / r;
+    } else if ((sg -= q2) < q3) { // forward, right again
+        const double sx = x0 + r + r * (std::cos(3 * kPi / 4)), sy = a0 + r - r * (std::sin(3 * kPi / 4) - 1);
+        th = 3 * kPi / 4 + sg / r;
+        x = sx + r * (std::cos(3 * kPi / 4) - std::cos(th));
+        y = sy + r * (std::sin(th) - std::sin(3 * kPi / 4));
+        curv = -1 / r;
+    } else { // straight out
+        sg -= q3;
+        const double ex = x0 + r * (1 - 0.70710678 + 0.29289322), ey = a0 + r * (1 + 0.29289322 - 0.70710678);
+        th = kPi;
+        x = ex;
+        y = ey - sg;
+    }
+    // Back to the map: right of the way in is -left.
+    const double wx = ox + kMidX[s.entry] + (-lx) * x + ix * y;
+    const double wy = oy + kMidY[s.entry] + (-ly) * x + iy * y;
+    out.x = wx;
+    out.y = wy;
+    rot(ix, iy, -th, out.hx, out.hy); // clockwise by th
+    out.curvature = curv;
+    out.radius_m = curv != 0 ? r : 0;
+    out.reverse = reverse;
+    out.kind = s.move == kMoveBay ? kArcBay : kArcTurn;
+}
+
+// The curvature along a step, as up to three runs of constant curvature (in the step's own millimetres):
+// what a long vehicle's swing is worked out from.
+struct KSeg {
+    double a = 0, b = 0, k = 0;
+};
+int step_segments(const Map& map, const RoadStep& s, double lane, KSeg* out) {
+    if (s.len == 0) return 0;
+    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok) {
+        const TrackCurve& c = map.road_curves[s.curve - 1u];
+        const CurveInfo& info = map.road_curve_info[s.curve - 1u];
+        u32 dir = 0;
+        const int p = road_piece_of(s.entry, s.exit, &dir);
+        const bool fwd = s.cpos < info.pieces.size() && info.pieces[s.cpos] == make_ref(s.tile, kLayerSurface, static_cast<Piece>(p < 0 ? 0 : p), dir);
+        const double ln = fwd ? lane : -lane;
+        const i64 total = road_curve_lane_len_mm(info, fwd ? c.turn : -c.turn, 1500);
+        const i64 sum = info.cum.back();
+        const double s0 = static_cast<double>(total * info.cum[s.cpos] / sum), s1 = static_cast<double>(total * info.cum[s.cpos + 1u] / sum);
+        const double r = c.radius_mm / 1000.0, t = r * std::tan(kPi / 8);
+        const double rl = r + (c.turn > 0 ? ln : -ln);
+        // the arc's range along A to B, lane metres, then the simulation's millimetres
+        const double ax = info.ahx * 4.0, ay = info.ahy * 4.0, px = c.hx * 4.0, py = c.hy * 4.0;
+        const double l1 = std::sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay)) - t;
+        const double geo = info.len_mm / 1000.0 - r * kPi / 4 + rl * kPi / 4;
+        const double scale = (static_cast<double>(total) / 1000.0) / geo; // geometry metres to simulation metres
+        const double a0 = l1 * scale * 1000.0, a1 = (l1 + rl * kPi / 4) * scale * 1000.0;
+        double lo = std::max(s0, a0), hi = std::min(s1, a1);
+        if (hi <= lo) return 0;
+        const double k = (c.turn > 0 ? -1.0 : 1.0) / rl * (fwd ? 1.0 : -1.0);
+        out[0] = fwd ? KSeg{lo - s0, hi - s0, k} : KSeg{s1 - hi, s1 - lo, k};
+        return 1;
+    }
+    if (!road_step_on_piece(s)) return 0;
+    const double Ls = kPieceLenMm[road_piece_of(s.entry, s.exit)] / 1000.0;
+    int n = 0;
+    double geo_in = 0, geo_out = 0, c_in = 0, c_out = 0, k_in = 0, k_out = 0;
+    const auto part = [&](int turn, u16 kk, u16 d, double& len, double& c, double& k) {
+        if (turn == 0 || kk <= d) return;
+        const double t = kk / 1000.0, dd = d / 1000.0;
+        c = std::min(t - dd, Ls);
+        const double r = (turn == 1 || turn == -1) ? t / std::tan(kPi / 8) : t;
+        const double rl = std::max(0.5, r + (turn > 0 ? lane : -lane));
+        len = rl * std::abs(turn) * kPi / 4 * c / (2 * t);
+        k = (turn > 0 ? -1.0 : 1.0) / rl;
+    };
+    part(s.turn_in, s.k_in, s.d_in, geo_in, c_in, k_in);
+    part(s.turn_out, s.k_out, s.d_out, geo_out, c_out, k_out);
+    const double straight = std::max(0.0, Ls - c_in - c_out);
+    const double total = geo_in + straight + geo_out;
+    if (total <= 0) return 0;
+    const double sc = s.len / total; // geometry metres to the step's millimetres
+    if (geo_in > 0) out[n++] = KSeg{0, geo_in * sc, k_in};
+    if (geo_out > 0) out[n++] = KSeg{(geo_in + straight) * sc, total * sc, k_out};
+    return n;
+}
+
+// The integral of a tent (0 at x0 and x2, 1 at x1) from x0 to x.
+double tent_cum(double x0, double x1, double x2, double x) {
+    if (x <= x0) return 0;
+    if (x <= x1) return (x - x0) * (x - x0) / (2 * (x1 - x0));
+    if (x <= x2) return (x1 - x0) / 2 + ((x2 - x1) * (x2 - x1) - (x2 - x) * (x2 - x)) / (2 * (x2 - x1));
+    return (x2 - x0) / 2;
 }
 
 // Where the front is (step index, mm into it) at alpha, and a point `back_mm` behind it.
@@ -68,82 +333,65 @@ double road_lane_offset_m(u8 surface, u8 cls, i32 year) {
     }
 }
 
-void road_move_point(const RoadStep& s, i32 map_w, double along, double lane, double& x, double& y, double& hx, double& hy) {
+void road_lane_at(const Map& map, const Terrain* terrain, const RoadStep& s, double along_mm, double lane, RoadLanePoint& out) {
     using namespace road_pose_impl;
-    const double ox = static_cast<double>(static_cast<i32>(s.tile % static_cast<u32>(map_w))) * kTile;
-    const double oy = static_cast<double>(static_cast<i32>(s.tile / static_cast<u32>(map_w))) * kTile;
-    const double len = s.len > 0 ? s.len : 1.0;
-    const double f = along / len;
-    // Heading in, and keep left: the lane is to the left of the heading.
-    const double ix = kInX[s.entry], iy = kInY[s.entry];
-    const double lx = -iy, ly = ix;
-    const double sx = ox + kMidX[s.entry] + lx * lane;
-    const double sy = oy + kMidY[s.entry] + ly * lane;
-    if (s.move == kMoveStraight) {
-        const double ex = -kInX[s.exit], ey = -kInY[s.exit]; // heading out
-        const double tx = ox + kMidX[s.exit] + (-ey) * lane;
-        const double ty = oy + kMidY[s.exit] + ex * lane;
-        x = sx + (tx - sx) * f;
-        y = sy + (ty - sy) * f;
-        hx = ix;
-        hy = iy;
-        return;
-    }
-    if (s.move == kMoveLeft || s.move == kMoveRight) {
-        // A quarter circle about the tile corner between the two edges.
-        const double cx = ox + kMidX[s.entry] + kMidX[s.exit] - 4.0;
-        const double cy = oy + kMidY[s.entry] + kMidY[s.exit] - 4.0;
-        const double ax = sx - cx, ay = sy - cy;
-        const double turn = s.move == kMoveLeft ? 1.0 : -1.0; // counter-clockwise for a left turn
-        const double t = turn * f * kPi / 2;
-        x = cx + ax * std::cos(t) - ay * std::sin(t);
-        y = cy + ax * std::sin(t) + ay * std::cos(t);
-        hx = ix * std::cos(t) - iy * std::sin(t);
-        hy = ix * std::sin(t) + iy * std::cos(t);
-        return;
-    }
-    if (s.move == kMoveDepotOut || s.move == kMoveDepotIn) {
-        // From the middle of the depot to its door, or back: on the lane of the way it goes.
+    out = RoadLanePoint();
+    if (s.tile >= map.tile_count()) return;
+    if (along_mm < 0) along_mm = 0;
+    if (along_mm > s.len) along_mm = s.len;
+    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok) {
+        const TrackCurve& c = map.road_curves[s.curve - 1u];
+        const CurveInfo& info = map.road_curve_info[s.curve - 1u];
+        u32 dir = 0;
+        const int p = road_piece_of(s.entry, s.exit, &dir);
+        const bool fwd = s.cpos < info.pieces.size() && info.pieces[s.cpos] == make_ref(s.tile, kLayerSurface, static_cast<Piece>(p < 0 ? 0 : p), dir);
+        const double ln = fwd ? lane : -lane; // keep left of the way it travels
+        const i64 total = road_curve_lane_len_mm(info, fwd ? c.turn : -c.turn, 1500);
+        const i64 sum = info.cum.back();
+        const i64 k = fwd ? s.cpos : s.cpos; // the piece's share, in A-to-B order
+        const double s0 = static_cast<double>(total * info.cum[static_cast<std::size_t>(k)] / sum);
+        const double s1 = static_cast<double>(total * info.cum[static_cast<std::size_t>(k) + 1] / sum);
+        // The geometric lane length of the whole curve for this lane, to scale the simulation's millimetres.
+        RoadLanePoint dummy;
+        const double r = c.radius_mm / 1000.0;
+        const double tt = r * std::tan(kPi / 8);
+        const double geo_c = info.len_mm / 1000.0; // centre line A to B
+        const double geo = geo_c - r * kPi / 4 + (r + (c.turn > 0 ? ln : -ln)) * kPi / 4;
+        (void)tt;
+        (void)dummy;
+        const double scale = geo / (static_cast<double>(total) / 1000.0);
+        const double sm = fwd ? (s0 + along_mm) : (s1 - along_mm); // mm from A
+        curve_lane(c, info, sm / 1000.0 * scale, ln, out);
+        if (!fwd) {
+            out.hx = -out.hx;
+            out.hy = -out.hy;
+            out.curvature = -out.curvature;
+        }
+    } else if (road_step_on_piece(s)) {
+        piece_lane(map, s, along_mm, lane, out);
+    } else if (s.move == kMoveTurn || s.move == kMoveBay) {
+        turn_lane(map, s, along_mm, lane, out);
+    } else { // out of a depot or in at its door: from the middle to the door, or back, on the lane of the way it goes
+        const double ox = map.tile_x(s.tile) * kTile, oy = map.tile_y(s.tile) * kTile;
         const double cx = ox + 4.0, cy = oy + 4.0;
         const double dx = kMidX[s.entry] + ox - cx, dy = kMidY[s.entry] + oy - cy; // towards the door
         const double n = std::sqrt(dx * dx + dy * dy);
         const double ux = dx / n, uy = dy / n;
+        const double f = s.len > 0 ? along_mm / s.len : 0.0;
         if (s.move == kMoveDepotOut) {
-            x = cx + ux * 4.0 * f + (-uy) * lane;
-            y = cy + uy * 4.0 * f + ux * lane;
-            hx = ux;
-            hy = uy;
+            out.x = cx + ux * 4.0 * f + (-uy) * lane;
+            out.y = cy + uy * 4.0 * f + ux * lane;
+            out.hx = ux;
+            out.hy = uy;
         } else {
-            x = cx + ux * 4.0 * (1 - f) + uy * lane;
-            y = cy + uy * 4.0 * (1 - f) - ux * lane;
-            hx = -ux;
-            hy = -uy;
+            out.x = cx + ux * 4.0 * (1 - f) + uy * lane;
+            out.y = cy + uy * 4.0 * (1 - f) - ux * lane;
+            out.hx = -ux;
+            out.hy = -uy;
         }
-        return;
+        out.kind = kArcDepot;
     }
-    // Turning round (a dead end, a bay): in to the middle, round a half circle, out again.
-    const double straight = 4000.0, round = len - 2 * straight;
-    if (along < straight) {
-        x = sx + ix * along / 1000.0;
-        y = sy + iy * along / 1000.0;
-        hx = ix;
-        hy = iy;
-    } else if (along < straight + round) {
-        const double cx = ox + kMidX[s.entry] + ix * 4.0, cy = oy + kMidY[s.entry] + iy * 4.0;
-        const double t = (along - straight) / round * kPi;
-        const double ax = lx * lane, ay = ly * lane;                          // start: the left of the centre
-        x = cx + ax * std::cos(t) + ix * lane * std::sin(t);
-        y = cy + ay * std::cos(t) + iy * lane * std::sin(t);
-        hx = ix * std::cos(t) - lx * std::sin(t);
-        hy = iy * std::cos(t) - ly * std::sin(t);
-    } else {
-        const double back = along - straight - round;
-        const double cx = ox + kMidX[s.entry] + ix * 4.0 - lx * lane, cy = oy + kMidY[s.entry] + iy * 4.0 - ly * lane;
-        x = cx - ix * back / 1000.0;
-        y = cy - iy * back / 1000.0;
-        hx = -ix;
-        hy = -iy;
-    }
+    out.z = s.deck_mm >= 0 ? s.deck_mm / 1000.0 : ground_z(map, terrain, out.x, out.y);
 }
 
 void road_place(const Map& map, const RoadVehicleView& v, double alpha, double behind_m, RoadPlace& out) {
@@ -176,36 +424,77 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
     }
     const VehicleType* vt = v.type < content.vehicles.size() ? &content.vehicles[v.type] : nullptr;
     const double len = vt != nullptr ? vt->length_mm : v.length_mm;
-    const auto at = [&](double back_mm, double& x, double& y, double& z, double& hx, double& hy, u8* move) {
+    // A point of the lane `back_mm` behind the front.
+    const auto at = [&](double back_mm, RoadLanePoint& p) {
         u32 idx = 0;
         double off = 0;
         locate(v, alpha, back_mm, idx, off);
-        road_move_point(v.path[idx], map.width(), off, lane, x, y, hx, hy);
-        z = v.path[idx].deck_mm >= 0 ? v.path[idx].deck_mm / 1000.0 : ground_z(map, terrain, x, y); // on a bridge: its road
-        if (move != nullptr) *move = v.path[idx].move;
+        road_lane_at(map, terrain, v.path[idx], off, lane, p);
     };
     const double front = vt != nullptr ? vt->guide_front_mm : 1000;
     const double rear = vt != nullptr && vt->guide_rear_mm > 0 ? vt->guide_rear_mm : len - 1000;
-    double fx, fy, fz, rx, ry, rz, hx, hy, mx, my, mz;
-    u8 fmove = 0;
-    at(front, fx, fy, fz, hx, hy, &fmove);
-    at(rear, rx, ry, rz, hx, hy, nullptr);
-    at(len / 2, mx, my, mz, hx, hy, nullptr);
-    Vec3 fwd{fx - rx, fy - ry, fz - rz};
+    RoadLanePoint pf, pr, pm;
+    at(front, pf);
+    at(rear, pr);
+    // A long vehicle swings out before a tight turn and while in it, so that its rear wheels clear the
+    // kerb: the front axle runs outside its lane by wheelbase^2 / (2 R), R taken as the lane's curvature
+    // averaged over a tent from 2 m behind the front axle to 8 m ahead of it (peak 2 m ahead). It is worked
+    // out exactly from the steps' arcs, so it eases in and out without a jump.
+    const double wheelbase = (rear - front) / 1000.0;
+    if (wheelbase > 4.0) {
+        u32 idx = 0;
+        double off = 0;
+        locate(v, alpha, front, idx, off);
+        const double x0 = -2000, x1 = 2000, x2 = 8000;
+        double acc = 0;
+        KSeg segs[3];
+        // Behind the front axle within the step it is in, and the steps before.
+        double start = -off; // where step idx begins, relative to the front axle (mm)
+        for (u32 k = idx + 1; k-- > 0;) {
+            if (k != idx) start -= v.path[k].len;
+            if (start + v.path[k].len < x0) break;
+            const int n = step_segments(map, v.path[k], lane, segs);
+            for (int i = 0; i < n; ++i) acc += segs[i].k * (tent_cum(x0, x1, x2, start + segs[i].b) - tent_cum(x0, x1, x2, start + segs[i].a));
+            if (v.path[k].move == kMoveTurn || v.path[k].move == kMoveBay) break;
+        }
+        start = -off + v.path[idx].len; // and ahead
+        for (u32 k = idx + 1; k < v.path.size() && start < x2; ++k) {
+            const int n = step_segments(map, v.path[k], lane, segs);
+            for (int i = 0; i < n; ++i) acc += segs[i].k * (tent_cum(x0, x1, x2, start + segs[i].b) - tent_cum(x0, x1, x2, start + segs[i].a));
+            start += v.path[k].len;
+        }
+        const double kavg = acc / ((x2 - x0) / 2); // 1/m, + left
+        double sw = wheelbase * wheelbase * std::abs(kavg) / 2.0;
+        sw = sw > 1.2 ? 1.2 : sw;
+        if (!pf.reverse && sw > 0) {
+            const double left = kavg > 0 ? -sw : sw; // outwards: out of a left turn is to the right
+            out.swing_m = sw;
+            pf.x += -pf.hy * left;
+            pf.y += pf.hx * left;
+        }
+    }
+    Vec3 fwd{pf.x - pr.x, pf.y - pr.y, pf.z - pr.z};
     double n = std::sqrt(fwd.x * fwd.x + fwd.y * fwd.y + fwd.z * fwd.z);
-    if (n < 1e-6) fwd = Vec3{hx, hy, 0};
+    if (n < 1e-6) fwd = Vec3{pf.hx, pf.hy, 0};
     else fwd = Vec3{fwd.x / n, fwd.y / n, fwd.z / n};
+    at(len / 2, pm);
+    const bool turning = pm.kind == kArcTurn || pm.kind == kArcBay;
+    if (turning) { // a three-point turn: placed by its middle, facing the way the manoeuvre says (backing too)
+        pf = pm;
+        pr = pm;
+        fwd = Vec3{pm.hx, pm.hy, 0};
+    }
     const Vec3 side = cross3(Vec3{0, 0, 1}, fwd);
     Vec3 up = cross3(fwd, side);
     const double un = std::sqrt(dot3(up, up));
     up = un > 1e-6 ? mul3(up, 1.0 / un) : Vec3{0, 0, 1};
-    out.body.pos = Vec3{(fx + rx) / 2, (fy + ry) / 2, (fz + rz) / 2};
+    out.body.pos = turning ? Vec3{pm.x, pm.y, pm.z} : Vec3{(pf.x + pr.x) / 2, (pf.y + pr.y) / 2, (pf.z + pr.z) / 2};
     out.body.forward = fwd;
     out.body.up = up;
-    // Front wheels: the turn the front axle is in.
-    const double wheelbase = (rear - front) / 1000.0;
-    const double r = fmove == kMoveLeft ? 4.0 - lane : (fmove == kMoveRight ? -(4.0 + lane) : ((fmove == kMoveTurn || fmove == kMoveBay) ? lane : 0.0));
-    out.steer_rad = r != 0.0 ? std::atan(wheelbase / r) : 0.0;
+    out.curvature = pf.curvature;
+    out.reversing = pf.reverse;
+    // Front wheels: the angle that puts the front axle on the lane's curvature (bicycle model).
+    out.steer_rad = std::atan(wheelbase * pf.curvature);
     // How much is still in a depot.
     u32 idx = 0;
     double off = 0;
@@ -214,17 +503,17 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
     for (u32 k = 0; k <= idx && k < v.path.size(); ++k) {
         const RoadStep& s = v.path[k];
         if (s.move == kMoveDepotOut && k == idx) inside = len / 1000.0 - (off / 1000.0);
-        if (s.move == kMoveDepotOut && k < idx) inside = len / 1000.0 - (s.len - 0.0) / 1000.0 - 0.0;
+        if (s.move == kMoveDepotOut && k < idx) inside = len / 1000.0 - s.len / 1000.0;
     }
     if (v.path[idx].move == kMoveDepotIn) inside = off / 1000.0;
     out.inside_m = inside < 0 ? 0 : (inside > len / 1000.0 ? len / 1000.0 : inside);
     out.visible = out.inside_m < len / 1000.0 - 0.01;
     // An articulated lorry's trailer: its kingpin on the tractor's path, its body trailing behind.
     if (vt != nullptr && !vt->trailer_asset.empty() && vt->trailer_length_mm > 0) {
-        double kx, ky, kz, tx, ty, tz;
-        at(vt->trailer_hitch_mm, kx, ky, kz, hx, hy, nullptr);
-        at(vt->trailer_hitch_mm + vt->trailer_length_mm - 3000.0, tx, ty, tz, hx, hy, nullptr);
-        Vec3 tf{kx - tx, ky - ty, kz - tz};
+        RoadLanePoint pk, pt;
+        at(vt->trailer_hitch_mm, pk);
+        at(vt->trailer_hitch_mm + vt->trailer_length_mm - 3000.0, pt);
+        Vec3 tf{pk.x - pt.x, pk.y - pt.y, pk.z - pt.z};
         double tn = std::sqrt(dot3(tf, tf));
         tf = tn > 1e-6 ? mul3(tf, 1.0 / tn) : fwd;
         const Vec3 ts = cross3(Vec3{0, 0, 1}, tf);
@@ -232,13 +521,56 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
         const double tun = std::sqrt(dot3(tu, tu));
         tu = tun > 1e-6 ? mul3(tu, 1.0 / tun) : Vec3{0, 0, 1};
         out.has_trailer = true;
-        out.trailer.pos = sub3(Vec3{kx, ky, kz}, mul3(tf, vt->trailer_length_mm / 2000.0 - 1.5));
+        out.trailer.pos = sub3(Vec3{pk.x, pk.y, pk.z}, mul3(tf, vt->trailer_length_mm / 2000.0 - 1.5));
         out.trailer.forward = tf;
         out.trailer.up = tu;
+        out.trailer_steer_rad = std::atan2(fwd.x * tf.y - fwd.y * tf.x, fwd.x * tf.x + fwd.y * tf.y) * -1.0;
     }
-    (void)mx;
-    (void)my;
-    (void)mz;
+}
+
+bool road_step_start(const Map& map, i32 x, i32 y, int piece, u32 dir, RoadStep& out) {
+    out = RoadStep();
+    if (!map.has_tile(x, y) || piece < 0 || piece >= kPieceCount) return false;
+    const u16 road = map.tile(x, y).road;
+    if ((road_pieces(road) & (1u << piece)) == 0) return false;
+    out.tile = map.tile_index(x, y);
+    out.entry = static_cast<u8>(dir == 0 ? kPieceEndA[piece] : kPieceEndB[piece]);
+    out.exit = static_cast<u8>(dir == 0 ? kPieceEndB[piece] : kPieceEndA[piece]);
+    out.move = road_move_of(out.entry, out.exit);
+    out.len = kMoveLenMm[out.move];
+    if ((map.tile(x, y).flags & kTileRoadDeck) != 0) out.deck_mm = map.tile(x, y).bridge_level * 1000;
+    return true;
+}
+
+void road_next_steps(const Map& map, const RoadStep& from, RoadStepList& out) {
+    out.n = 0;
+    if (from.tile >= map.tile_count()) return;
+    u8 edge = from.exit;
+    u32 tile = from.tile;
+    if (from.move == kMoveTurn || from.move == kMoveBay) edge = from.entry; // out again the way it came
+    const i32 x = map.tile_x(tile) + kEdgeDx[edge], y = map.tile_y(tile) + kEdgeDy[edge];
+    if (!map.has_tile(x, y)) return;
+    const u16 road = map.tile(x, y).road;
+    const u8 back = static_cast<u8>((edge + 2) & 3u);
+    if (road_class(road) == kRoadNone || (road & (1u << back)) == 0) return;
+    const u32 nt = map.tile_index(x, y);
+    const bool deck = (map.tile(x, y).flags & kTileRoadDeck) != 0;
+    for (u8 o = 0; o < 4 && out.n < 4; ++o) {
+        if ((road & (1u << o)) == 0) continue;
+        if (o == back && road_arm_count(road) != 1) continue; // turning round only at a dead end
+        RoadStep& s = out.v[out.n++];
+        s = RoadStep();
+        s.tile = nt;
+        s.entry = back;
+        s.exit = o;
+        s.move = road_move_of(back, o);
+        s.len = kMoveLenMm[s.move];
+        if (deck) s.deck_mm = map.tile(x, y).bridge_level * 1000;
+    }
+}
+
+bool road_movements_conflict(u16 road, u8 entry_a, u8 exit_a, u8 entry_b, u8 exit_b) {
+    return wb::road_movements_conflict(road, entry_a, exit_a, entry_b, exit_b);
 }
 
 } // namespace wb::present

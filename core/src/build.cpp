@@ -245,7 +245,7 @@ void plan_deck_or_bore(const World& w, Overlay& ov, Plan& plan, u8 company, cons
             return;
         }
         if (t.formation != kFormNone && t.formation_level - in.level < kBoreHeadroom) {
-            problem(plan, Err::NoCover, x, y, index, t.formation_level - in.level);
+            problem(plan, Err::NoCover, x, y, index, t.formation_level - in.level, kBoreHeadroom);
             return;
         }
         // A mouth where the bore does not continue: one portal per open end.
@@ -401,6 +401,217 @@ void finish_money(const World& w, const Command& c, Plan& plan) {
     plan.available = co.unlimited ? (static_cast<i64>(1) << 60) : co.money;
     if (co.unlimited) return;
     if (plan.cost > co.money) problem(plan, Err::NotEnoughMoney, -1, -1, -1, static_cast<i32>(min_of<i64>(plan.cost, 0x7FFFFFFF)), static_cast<i32>(clamp_of<i64>(co.money, 0, 0x7FFFFFFF)));
+}
+
+// ---- The line described: parts and side profile (docs/mechanics/19 4.3) ---------
+
+// The height (mm) of the land at the middle of a tile's edge: the mean of its two corners.
+i32 edge_ground_mm(const Map& m, i32 x, i32 y, Edge e) {
+    static constexpr int kCx[4][2] = {{0, 1}, {1, 1}, {0, 1}, {0, 0}}; // S, E, N, W: the corners' x offsets
+    static constexpr int kCy[4][2] = {{0, 0}, {0, 1}, {1, 1}, {0, 1}};
+    return (m.corner(x + kCx[e][0], y + kCy[e][0]) + m.corner(x + kCx[e][1], y + kCy[e][1])) * kLevelMm / 2;
+}
+
+// Height (mm) of an item's track at one of its ends.
+i32 item_edge_mm(const PlanItem& it, Edge e) {
+    if (it.layer == kLayerSurface) return formation_edge_mm(it.formation, it.level, e);
+    return it.level * kLevelMm;
+}
+
+// A plan's items that run end to end, start to finish: their parts and profile. `wanted_h2` (half
+// metres, -1 none) is the level the drag asked for at the far end; when the line does not get
+// there, the plan says why (the climb is too steep for the route: `climb_m` the most it can climb).
+void describe_line(const World& w, Plan& plan, i32 wanted_h2, i32 climb_m) {
+    const Map& m = w.map;
+    const std::size_t n = plan.items.size();
+    if (n == 0) return;
+    for (const PlanItem& it : plan.items)
+        if (it.what != PlanWhat::Track || it.layer > kLayerTunnel || it.piece >= kPieceCount || !m.has_tile(it.x, it.y)) return;
+    // The chain: each item's entry and exit edge.
+    std::vector<Edge> entry(n), exit_edge(n);
+    const auto node_of = [](const PlanItem& it, Edge e) { return std::pair<i32, i32>{it.x * 2 + kEdgeHx[e], it.y * 2 + kEdgeHy[e]}; };
+    for (std::size_t i = 0; i < n; ++i) {
+        const PlanItem& it = plan.items[i];
+        const Edge a = kPieceEndA[it.piece];
+        const Edge b = kPieceEndB[it.piece];
+        if (i == 0) {
+            if (n == 1) {
+                entry[0] = a;
+                exit_edge[0] = b;
+                continue;
+            }
+            const PlanItem& nx = plan.items[1];
+            const auto na = node_of(nx, kPieceEndA[nx.piece]);
+            const auto nb = node_of(nx, kPieceEndB[nx.piece]);
+            const bool b_joins = node_of(it, b) == na || node_of(it, b) == nb;
+            const bool a_joins = node_of(it, a) == na || node_of(it, a) == nb;
+            if (!a_joins && !b_joins) return;
+            entry[0] = b_joins ? a : b;
+            exit_edge[0] = b_joins ? b : a;
+            continue;
+        }
+        const auto at = node_of(plan.items[i - 1], exit_edge[i - 1]);
+        if (node_of(it, a) == at) {
+            entry[i] = a;
+            exit_edge[i] = b;
+        } else if (node_of(it, b) == at) {
+            entry[i] = b;
+            exit_edge[i] = a;
+        } else {
+            return; // not one line
+        }
+    }
+    // The profile.
+    plan.profile.resize(n + 1);
+    const auto water_at = [&](i32 x, i32 y, Edge e) {
+        i32 wmm = kNoWaterMm;
+        for (int side = 0; side < 2; ++side) {
+            const i32 tx = side == 0 ? x : x + kEdgeDx[e];
+            const i32 ty = side == 0 ? y : y + kEdgeDy[e];
+            if (!m.has_tile(tx, ty)) continue;
+            const Tile& t = m.tile(tx, ty);
+            if (t.ground == static_cast<u8>(Ground::Water)) wmm = max_of(wmm, t.water_level * kLevelMm);
+        }
+        return wmm;
+    };
+    i32 dist = 0;
+    for (std::size_t k = 0; k <= n; ++k) {
+        ProfilePoint& pt = plan.profile[k];
+        const PlanItem& it = plan.items[k == 0 ? 0 : k - 1];
+        const Edge e = k == 0 ? entry[0] : exit_edge[k - 1];
+        if (k > 0) dist += kPieceLenMm[it.piece];
+        pt.dist_mm = dist;
+        pt.ground_mm = edge_ground_mm(m, it.x, it.y, e);
+        pt.water_mm = water_at(it.x, it.y, e);
+        pt.track_mm = item_edge_mm(it, e);
+        pt.layer = it.layer;
+        pt.bad = k > 0 && it.bad;
+    }
+    // The parts: each item's kind, then runs of one kind.
+    struct One {
+        PartKind kind;
+        i32 extent;
+        u8 bridge_kind;
+    };
+    std::vector<One> one(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const PlanItem& it = plan.items[i];
+        i32 h[4];
+        rules::corners_of(m, it.x, it.y, h);
+        const i32 lowest = min_of(min_of(h[0], h[1]), min_of(h[2], h[3]));
+        const i32 highest = max_of(max_of(h[0], h[1]), max_of(h[2], h[3]));
+        One& o = one[i];
+        o.bridge_kind = 0;
+        if (it.layer == kLayerBridge) {
+            o.kind = PartKind::Bridge;
+            o.extent = it.level - lowest;
+            o.bridge_kind = it.bridge_kind;
+        } else if (it.layer == kLayerTunnel) {
+            o.kind = PartKind::Tunnel;
+            o.extent = max_of(0, highest - it.level);
+        } else if (m.tile(it.x, it.y).road != 0) {
+            o.kind = PartKind::Crossing;
+            o.extent = 0;
+        } else {
+            i32 fill = 0, cut = 0;
+            for (const i8 d : it.d) {
+                fill = max_of(fill, static_cast<i32>(d));
+                cut = max_of(cut, -static_cast<i32>(d));
+            }
+            o.kind = cut > 1 ? PartKind::Cutting : (fill > 1 ? PartKind::Embankment : PartKind::Ground);
+            o.extent = o.kind == PartKind::Cutting ? cut : (o.kind == PartKind::Embankment ? fill : max_of(fill, cut));
+        }
+    }
+    std::vector<PlanPart> parts;
+    const auto add = [&](PlanPart& p, std::size_t i) {
+        const PlanItem& it = plan.items[i];
+        p.last_item = static_cast<i32>(i);
+        p.tiles += 1;
+        p.length_m += kPieceLenMm[it.piece]; // millimetres until the end
+        p.extent_m = max_of(p.extent_m, one[i].extent);
+        p.cost += it.cost;
+        p.bad = p.bad || it.bad;
+    };
+    for (std::size_t i = 0; i < n; ++i) {
+        const bool same = !parts.empty() && parts.back().kind == one[i].kind && (one[i].kind != PartKind::Bridge || parts.back().bridge_kind == one[i].bridge_kind);
+        if (!same) {
+            PlanPart p;
+            p.kind = one[i].kind;
+            p.first_item = static_cast<i32>(i);
+            p.bridge_kind = one[i].bridge_kind;
+            parts.push_back(p);
+        }
+        add(parts.back(), i);
+    }
+    // A bank or a cutting that touches the ground for a tile stays one part.
+    std::vector<PlanPart> merged;
+    for (std::size_t k = 0; k < parts.size(); ++k) {
+        const PlanPart& p = parts[k];
+        if (p.kind == PartKind::Ground && p.tiles < 2 && !merged.empty() && k + 1 < parts.size() && merged.back().kind == parts[k + 1].kind &&
+            (merged.back().kind == PartKind::Embankment || merged.back().kind == PartKind::Cutting)) {
+            PlanPart& into = merged.back();
+            for (const PlanPart* q : {static_cast<const PlanPart*>(&p), static_cast<const PlanPart*>(&parts[k + 1])}) {
+                into.last_item = q->last_item;
+                into.tiles += q->tiles;
+                into.length_m += q->length_m;
+                into.extent_m = max_of(into.extent_m, q->kind == into.kind ? q->extent_m : 0);
+                into.cost += q->cost;
+                into.bad = into.bad || q->bad;
+            }
+            ++k;
+            continue;
+        }
+        merged.push_back(p);
+    }
+    for (PlanPart& p : merged) {
+        p.length_m = (p.length_m + 500) / 1000;
+        if (p.kind != PartKind::Bridge && p.kind != PartKind::Tunnel) continue;
+        // Why it is there: what it crosses, else the land.
+        Err why = p.kind == PartKind::Bridge ? Err::GroundTooLow : Err::GroundTooHigh;
+        for (i32 i = p.first_item; i <= p.last_item; ++i) {
+            const Tile& t = m.tile(plan.items[static_cast<std::size_t>(i)].x, plan.items[static_cast<std::size_t>(i)].y);
+            if (t.ground == static_cast<u8>(Ground::Water)) why = Err::WaterInTheWay;
+            else if (t.road != 0 && why != Err::WaterInTheWay) why = Err::RoadInTheWay;
+            else if (t.formation != kFormNone && why != Err::WaterInTheWay && why != Err::RoadInTheWay) why = Err::TrackInTheWay;
+            else if ((t.flags & kTileBlocked) != 0 && p.kind == PartKind::Tunnel && why == Err::GroundTooHigh) why = Err::ObjectInTheWay;
+        }
+        p.why = why;
+    }
+    plan.parts = std::move(merged);
+    // The far end where the drag asked for it?
+    if (wanted_h2 >= 0 && plan.profile.back().track_mm != wanted_h2 * 500) {
+        PlanProblem pr;
+        pr.code = Err::ClimbTooSteep;
+        pr.x = plan.items.back().x;
+        pr.y = plan.items.back().y;
+        pr.item = static_cast<i32>(n - 1);
+        pr.n1 = (abs_of(wanted_h2 * 500 - plan.profile.front().track_mm) + kLevelMm / 2) / kLevelMm;
+        pr.n2 = climb_m;
+        pr.node = static_cast<i32>(n); // the line is whole up to its end; only the end's level differs
+        plan.problems.insert(plan.problems.begin(), pr);
+        plan.items.back().bad = true;
+        plan.parts.back().bad = true;
+        plan.profile.back().bad = true;
+    }
+}
+
+// A station's or a depot's levelled site: one part.
+void describe_site(const Plan& in, Plan& plan) {
+    PlanPart p;
+    p.kind = PartKind::Site;
+    p.first_item = -1;
+    for (std::size_t i = 0; i < in.items.size(); ++i) {
+        const PlanItem& it = in.items[i];
+        if (it.what != PlanWhat::Platform && it.what != PlanWhat::Depot) continue;
+        if (p.first_item < 0) p.first_item = static_cast<i32>(i);
+        p.last_item = static_cast<i32>(i);
+        p.tiles += 1;
+        p.length_m += kTileMm / kLevelMm;
+        for (const i8 d : it.d) p.extent_m = max_of(p.extent_m, abs_of(static_cast<i32>(d)));
+        p.cost += it.cost;
+        p.bad = p.bad || it.bad;
+    }
+    if (p.first_item >= 0) plan.parts.push_back(p);
 }
 
 // ---- LayTrack ----------------------------------------------------------------
@@ -1883,6 +2094,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     case CmdType::LayTrack: {
         plan_lay_track(w, c, plan, ov);
         finish_money(w, c, plan);
+        describe_line(w, plan, c.a[1] > 0 ? c.a[1] - 1 : -1, c.a[2]);
         if (exec && plan.ok()) {
             UndoRecord rec;
             apply_overlay(w, ov, true, &rec);
@@ -1951,6 +2163,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
         PlatformPlan pp;
         plan_platform(w, c, plan, ov, pp);
         finish_money(w, c, plan);
+        describe_site(plan, plan);
         if (exec && plan.ok() && !pp.tiles.empty()) {
             u32 id = pp.station;
             if (id == kNoId) {
@@ -2002,6 +2215,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     case CmdType::BuildDepot: {
         plan_depot(w, c, plan, ov);
         finish_money(w, c, plan);
+        describe_site(plan, plan);
         if (exec && plan.ok()) {
             Depot d;
             d.owner = c.company;
@@ -2236,7 +2450,8 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     case CmdType::BuyRoadVehicle:
     case CmdType::SellRoadVehicle:
     case CmdType::RoadVehicleSetLine:
-    case CmdType::RoadVehicleToDepot: road_command(w, c, exec, plan); break;
+    case CmdType::RoadVehicleToDepot:
+    case CmdType::SetRoadCurve: road_command(w, c, exec, plan); break;
     case CmdType::SetRules: {
         if (c.a[0] < 0 || c.a[0] > 1) {
             problem(plan, Err::BadArgument, -1, -1, -1);

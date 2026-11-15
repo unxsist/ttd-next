@@ -67,7 +67,11 @@ struct RoadVehiclePose {
     double rolled_m = 0; // how far the wheels have rolled (angle = rolled / radius)
     double speed_m_s = 0;
     double steer_rad = 0; // front wheels, positive to the left
+    double trailer_steer_rad = 0; // the trailer's angle to the tractor, positive to the left
+    double curvature = 0; // of the lane at the front axle, 1/m, positive turning left
+    bool reversing = false; // backing in a three-point turn
     double lane_m = 0;    // the lane centre's offset from the road's centre line (keep left: to the left of travel)
+    double swing_m = 0;   // how far a long vehicle swings out of its lane before a tight turn (outwards)
     bool visible = true;  // false while it is wholly inside a depot
     double inside_m = 0;  // how much of it is still inside a depot it is leaving or entering (draw only the part outside)
 };
@@ -79,7 +83,32 @@ double road_lane_offset_m(u8 surface, u8 cls, i32 year);
 void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicleView& view, double alpha, RoadVehiclePose& out,
                        const Terrain* terrain = nullptr, double lane_m = 1.5);
 
-// A point and heading of a movement through a tile, in metres (x east, y north) on the ground plane.
-void road_move_point(const RoadStep& step, i32 map_w, double along_mm, double lane_m, double& x, double& y, double& hx, double& hy);
+// ---- A lane (docs/core/api.md 24.3): where a step's lane is, exactly as the simulation measures it ----
+enum RoadArc : u8 { kArcStraight = 0, kArcFillet = 1, kArcCurve = 2, kArcTurn = 3, kArcBay = 4, kArcDepot = 5 };
+struct RoadLanePoint {
+    double x = 0, y = 0, z = 0; // metres (z from the terrain, the map's corners, or the deck)
+    double hx = 0, hy = 1;      // heading, unit
+    double curvature = 0;       // 1/m along the lane, positive turning left
+    u8 kind = kArcStraight;     // RoadArc
+    double radius_m = 0;        // of the arc it is on (0 straight)
+    bool reverse = false;       // backing (the middle part of a three-point turn): the heading is the way it faces
+};
+// `along_mm` into the step (0 .. step.len, the simulation's millimetres), `lane_m` to the left of the centre line.
+void road_lane_at(const Map& map, const Terrain* terrain, const RoadStep& step, double along_mm, double lane_m, RoadLanePoint& out);
+
+// ---- Walking the road (ambient traffic, the engine's own vehicles) ----------------------------------
+struct RoadStepList {
+    RoadStep v[4];
+    int n = 0;
+};
+// A step along piece `piece` of tile (x, y) travelled in `dir` (0: from its end A to B), or false when the road has no such piece.
+bool road_step_start(const Map& map, i32 x, i32 y, int piece, u32 dir, RoadStep& out);
+// Every step that may follow `from` (on the road beyond its exit edge; at a dead end, turning round).
+// Only tile, entry, exit and move are set: finish each with road_fill_step(map, &prev, step, &next) once its
+// successor is chosen (wb/road.h), exactly as the simulation does.
+void road_next_steps(const Map& map, const RoadStep& from, RoadStepList& out);
+// Do two movements through one junction tile (entry and exit edges) conflict, so that they may not be in it at once
+// (their lanes cross, or they end in one lane: the box rule, docs/mechanics/14 8.3)? One behind the other in one lane never does.
+bool road_movements_conflict(u16 road, u8 entry_a, u8 exit_a, u8 entry_b, u8 exit_b);
 
 } // namespace wb::present

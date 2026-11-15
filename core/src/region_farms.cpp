@@ -52,32 +52,32 @@ void Gen::farms_and_fields() {
     const auto tree = [](int t, int fallback) { return static_cast<u8>((t >= 0 ? t : fallback) + 1); };
     const Map& cm = m;
 
-    // ---- The coast's covers: beaches, shingle under the cliffs, dunes, salt marsh by the estuary ----
+    // ---- The coast's covers: beaches of varying width, dunes behind the wide ones, shingle and rock under the
+    // cliffs and headlands, salt marsh and marsh round the estuary ----
     i64 coast_tiles = 0;
-    for (i32 y = 0; y < N; ++y) {
-        const i32 c = coast[static_cast<std::size_t>(y)];
-        if (c >= N) continue;
-        const bool cl = cliff[static_cast<std::size_t>(y)] != 0;
-        const i32 dist_mouth = mouth_x >= 0 ? max_of(abs_of(c - mouth_x), abs_of(y - mouth_y)) : 1 << 20;
-        const bool estuary = dist_mouth < sc(240);
-        for (i32 d = 1; d <= (estuary ? static_cast<i32>(sc(30)) : (cl ? 8 : 4)); ++d) {
-            const i32 x = c - d;
-            if (x < 0) break;
+    for (i32 y = 0; y < N; ++y)
+        for (i32 x = 0; x < N; ++x) {
             const std::size_t t = ti(x, y);
+            if (seam[t] != 0) continue;
+            const i32 d = shore_d[t];
+            if (d > 40) continue;
             if ((mark[t] & (kMarkWater | kMarkRoad | kMarkTown)) != 0 || cm.tile(x, y).station != 0 || (cm.tile(x, y).flags & kTileBlocked) != 0) continue;
-            Tile& tl = m.tile(x, y);
+            const i32 dist_mouth = mouth_x >= 0 ? max_of(abs_of(x - mouth_x), abs_of(y - mouth_y)) : 1 << 20;
+            const bool estuary = dist_mouth < sc(260);
+            const bool cl = cliff_at(x, y);
+            const i64 bw = 1 + max_of<i64>(0, vnoise(x, y, sc(90), 305) + 300) * 5 / 1324; // the beach's width: 1 to 6 tiles
             Ground g = Ground::Grass;
-            if (estuary) g = d <= 2 + static_cast<i32>(h3(y / 6, 0, 301) % 3) ? Ground::SaltMarsh : (d < static_cast<i32>(sc(30)) * 2 / 3 ? Ground::SaltMarsh : Ground::Marsh);
-            else if (cl) g = d <= 1 ? Ground::Shingle : (cm.tile_high(x, y) - cm.tile_low(x, y) >= 3 ? Ground::Rock : Ground::Grass); // the cliff's face
-            else if (d <= 2) g = Ground::Sand;
-            else g = (h3(x, y / 3, 302) % 3 == 0) ? Ground::Scrub : Ground::Sand; // the dunes: marram and sea buckthorn
+            if (estuary && d <= 6 + static_cast<i32>(vnoise(x, y, 40, 306) * 14 / 1024 + 14)) g = d <= 2 ? Ground::SaltMarsh : (d <= 14 ? Ground::SaltMarsh : Ground::Marsh);
+            else if (cl && d <= 8) g = d <= 1 ? Ground::Shingle : (cm.tile_high(x, y) - cm.tile_low(x, y) >= 3 ? Ground::Rock : Ground::Grass); // the cliff and its foot
+            else if (!cl && d <= bw) g = Ground::Sand;
+            else if (!cl && bw >= 4 && d <= bw + 3) g = (h3(x, y / 3, 302) % 3 == 0) ? Ground::Scrub : Ground::Sand; // dunes: marram and buckthorn
             if (g == Ground::Grass) continue;
+            Tile& tl = m.tile(x, y);
             tl.ground = static_cast<u8>(g);
             tl.ground_var = static_cast<u8>((h3(x / 4, y / 4, 303) & 15) << 4);
             mark[t] |= kMarkKeep;
             ++coast_tiles;
         }
-    }
     tick(60);
 
     // ---- Farmsteads: one for every few dozen hectares, on a lane of their own ----

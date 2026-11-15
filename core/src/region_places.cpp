@@ -57,7 +57,7 @@ void Gen::choose_places() {
             for (i32 j = max_of(0, jy - 18); j <= min_of(N - 1, jy + 18) && !river; j += 2)
                 for (i32 i = max_of(0, jx - 18); i <= min_of(N - 1, jx + 18) && !river; i += 2) river = (mark[ti(i, j)] & (kMarkWater | kMarkSea)) == kMarkWater;
             const bool spring = z == kZoneVale && jx < scarp_x(jy) && jx > scarp_x(jy) - sc(70);
-            const bool coastal = coast[static_cast<std::size_t>(jy)] - jx < sc(110);
+            const bool coastal = shore_d[ti(jx, jy)] < sc(110);
             i64 score = 1000 - flat * 12 - max_of<i64>(0, hd[ci(jx, jy)] - 160) * 3;
             if (river) score += 450;               // a crossing or a ford: where towns grew
             if (spring) score += 300;              // the spring line under the scarp: a string of villages

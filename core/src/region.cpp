@@ -43,7 +43,7 @@ void Gen::industries() {
                     q.push_back(static_cast<u32>(ti(x, y)));
                 }
         for (std::size_t k = 0; k < q.size(); ++k) {
-            const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
+            const i32 x = static_cast<i32>(q[k] & nmask), y = static_cast<i32>(q[k] >> nshift);
             const u8 d = road_d[q[k]];
             if (d >= 40) continue;
             for (int e = 0; e < 4; ++e) {
@@ -121,6 +121,8 @@ void Gen::finish() {
     w->execute(cmd::set_rules(1));
     w->execute(cmd::set_demand(kDemandDestinations));
     w->defer_yards = false;
+    w->map.rebuild_road_curves(); // (deferred while the map was made)
+    w->road_cache.curves_dirty = false;
     town_yards_settle(*w);
     Company& co = w->companies[0];
     co.active = true;
@@ -146,6 +148,8 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     }
     Gen g;
     g.N = p.size;
+    g.nmask = static_cast<u32>(p.size - 1);
+    g.nshift = p.size == 1024 ? 10 : (p.size == 2048 ? 11 : 12);
     g.year = clamp_of(p.year, 1850, 2050);
     g.seed = p.seed;
     g.hedge_share = clamp_of(p.hedge_share, 0, 100);

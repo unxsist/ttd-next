@@ -36,7 +36,7 @@
    10.3432
   ]
  },
- "tris": 46155,
+ "tris": 48747,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
@@ -54,11 +54,12 @@
   "m_lawn",
   "m_timber",
   "m_timber_bare",
+  "foliage_herbs",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 28,
- "bytes": 53683328,
+ "textures": 29,
+ "bytes": 55712056,
  "problems": [],
  "notes": "People living here: 8. Deco and Wire: a garden-suburb cottage pair of the 1920s: red brick under a steep clay roof hipped at the ends with two gabled dormers, small-paned casements, a tall central stack; privet behind a dwarf wall with a gate to each house, lawns and standard roses in front, vegetable plots, sheds and washing behind. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -66,12 +67,12 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 18.7,
-  "coverage": 0.502,
-  "area_m2": 1510.96,
-  "borrowed_faces": 16769,
-  "seconds": 7.3,
-  "device": "GPU",
+  "px_per_m": 18.5,
+  "coverage": 0.494,
+  "area_m2": 1513.64,
+  "borrowed_faces": 19145,
+  "seconds": 13.1,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -84,9 +85,9 @@
   },
   "mean": [
    0.425,
-   0.033,
-   0.204,
-   0.344
+   0.017,
+   0.207,
+   0.342
   ]
  },
  "footprint_m": [
@@ -95,6 +96,9 @@
  ],
  "made_by": "art/blender/village",
  "suggested_age": 0.4,
+ "paint": {
+  "era": 1
+ },
  "height_m": 10.34,
  "era": 1925,
  "population": 8,

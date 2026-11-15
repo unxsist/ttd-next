@@ -53,6 +53,8 @@ struct Farm {
 struct Gen {
     // Parameters
     i32 N = 4096;
+    u32 nmask = 4095; // N - 1 (N is a power of two: a tile index's x is idx & nmask, its y idx >> nshift)
+    int nshift = 12;
     i32 year = 1935;
     u64 seed = 3;
     i32 hedge_share = 100;
@@ -93,6 +95,11 @@ struct Gen {
     // Keyed randomness
     u32 h3(i64 a, i64 b, i64 c) const;
     i64 vnoise(i64 x, i64 y, i64 cell, i64 salt) const; // -1024..1024
+    struct VCell { // the last lattice cell each noise read (neighbouring tiles share its corners): hashes saved
+        i64 gx = -(1LL << 62), gy = 0, cell = 0, salt = 0;
+        i64 v00 = 0, v10 = 0, v01 = 0, v11 = 0;
+    };
+    mutable VCell vcache[64];
     i64 fbm(i64 x, i64 y, i64 cell, int oct, i64 salt) const;
     i64 sc(i64 v) const { return v * N / 4096; } // a length given for the 32 km map, at this size
 

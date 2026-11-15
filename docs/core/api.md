@@ -1610,6 +1610,9 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
     but only on thinly built land (at most 4 people a tile).
   - `main_road` types (the car park, the garages) stand where a main road or an arterial passes, or
     in the station quarter.
+  - `weight <n>` in the registry (default 100): how often a type is picked among the types that fit the
+    same plot, class and years (variants of a terrace: slate 60, tile 40). The region generator honours it
+    (section 23); town growth does not yet.
   - The plan's industry blocks take industry-plot buildings only (the 1935 factory). Nothing else
     stands there, and no street runs into them. Their land is tried last.
   - Measured on the 4 km county: by 1975 a cinema, a civic centre, a factory and a 1960s garage.

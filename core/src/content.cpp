@@ -178,6 +178,10 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
                 t.keep = true;
             } else if (k == "main_road") {
                 t.main_road = true;
+            } else if (k == "weight") {
+                if (!parse_i32(ln[i + 1], a) || a < 0 || a > 10000) return text_error(err, ln.line_no, "weight needs a number, 0 to 10000 (100 is usual)");
+                t.weight = static_cast<u16>(a);
+                i += 1;
             } else if (k == "per") {
                 if (!parse_i32(ln[i + 1], a) || a < 1 || a > 65535) return text_error(err, ln.line_no, "per needs people, 1 to 65535");
                 t.per_people = static_cast<u16>(a);
@@ -676,6 +680,7 @@ void finish_content(Content& content) {
             w.put_bool(t.main_road);
             w.put_u16(t.per_people);
         }
+        if (t.weight != 100) w.put_u16(t.weight); // (absent at the usual weight: older content keeps its hash)
     }
     w.put_u32(static_cast<u32>(content.vehicles.size()));
     for (const VehicleType& v : content.vehicles) {

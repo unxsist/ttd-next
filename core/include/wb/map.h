@@ -33,8 +33,25 @@ enum class Ground : u8 {
     Paving = 13,       // flagstones: squares, forecourts
     Gravel = 14,       // yards, sidings
     Garden = 15,
-    Count = 16
+    // Appended in the quality pass (docs/core/api.md 23.2); nothing above renumbers.
+    Heath = 16,        // heather and bracken on high, poor ground
+    Marsh = 17,        // reeds, rushes and wet grass by rivers and behind the coast
+    SaltMarsh = 18,    // estuaries and sheltered coast
+    Shingle = 19,      // pebble beaches
+    Scrub = 20,        // rough grazing: gorse, bramble
+    Orchard = 21,      // fruit trees in rows (tile cover)
+    Allotment = 22,
+    Park = 23,         // town parks and greens
+    FieldMaize = 24,   // from 1975
+    FieldFlax = 25,
+    FieldBulbs = 26,
+    FieldPotato = 27,
+    Count = 28
 };
+// A field: its ground_var has the field layout below (rows, stage, tone).
+constexpr bool ground_is_field(u8 g) {
+    return (g >= static_cast<u8>(Ground::FieldCereal) && g <= static_cast<u8>(Ground::FieldPloughed)) || (g >= static_cast<u8>(Ground::FieldMaize) && g <= static_cast<u8>(Ground::FieldPotato));
+}
 
 // Tile::ground_var layout for field kinds (other kinds: free tone variant).
 constexpr u8 kVarRowsMask = 0x03;  // 0 rows run east-west, 1 north-south, 2 NE-SW, 3 NW-SE
@@ -98,7 +115,22 @@ struct Tile {
     // neither saved nor hashed, and is set again after loading. It means nothing under a road,
     // track, a station, a building or a site.
     u8 yard = 0;
+    // Field boundaries (docs/core/api.md 23.3): bits 0-1 the south edge's HedgeKind, 2-3 the west
+    // edge's, 4-5 the diagonal's, bit 6 the diagonal's direction (0 south-west to north-east corner,
+    // 1 north-west to south-east). The north and east edges are the neighbours' south and west.
+    u8 hedge = 0;
 };
+
+enum HedgeKind : u8 { kHedgeNone = 0, kHedgeTrimmed = 1, kHedgeRow = 2, kHedgeWall = 3 };
+constexpr u8 hedge_south(const Tile& t) { return static_cast<u8>(t.hedge & 3u); }
+constexpr u8 hedge_west(const Tile& t) { return static_cast<u8>((t.hedge >> 2) & 3u); }
+constexpr u8 hedge_diagonal(const Tile& t, bool* nw_se = nullptr) {
+    if (nw_se != nullptr) *nw_se = (t.hedge & 0x40u) != 0;
+    return static_cast<u8>((t.hedge >> 4) & 3u);
+}
+constexpr u8 with_hedge_south(u8 h, u8 kind) { return static_cast<u8>((h & ~3u) | (kind & 3u)); }
+constexpr u8 with_hedge_west(u8 h, u8 kind) { return static_cast<u8>((h & ~0xCu) | ((kind & 3u) << 2)); }
+constexpr u8 with_hedge_diagonal(u8 h, u8 kind, bool nw_se) { return static_cast<u8>((h & ~0x70u) | ((kind & 3u) << 4) | (nw_se ? 0x40u : 0u)); }
 
 enum Yard : u8 { kYardNone = 0, kYardLawn = 1, kYardPaving = 2, kYardParking = 3, kYardGarden = 4 };
 
@@ -351,5 +383,23 @@ constexpr Edge opposite_edge(Edge e) { return static_cast<Edge>((e + 2) & 3); }
 const char* ground_name(Ground g);
 char ground_code(Ground g);              // one character, used in map files
 bool ground_from_code(char c, Ground& out);
+
+// The HedgeKind on any edge of tile (x, y) (docs/core/api.md 23.3): the south and west edges are the
+// tile's own, the north and east its neighbours'. Off the map: none.
+inline u8 hedge_on_edge(const Map& m, i32 x, i32 y, Edge e) {
+    if (e == kEdgeS) return m.has_tile(x, y) ? hedge_south(m.tile(x, y)) : 0;
+    if (e == kEdgeW) return m.has_tile(x, y) ? hedge_west(m.tile(x, y)) : 0;
+    if (e == kEdgeN) return m.has_tile(x, y + 1) ? hedge_south(m.tile(x, y + 1)) : 0;
+    return m.has_tile(x + 1, y) ? hedge_west(m.tile(x + 1, y)) : 0;
+}
+// Does a hedgerow (kHedgeRow) carry a standard tree on this tile's edge (kEdgeS, kEdgeW, or 4 the
+// diagonal)? Keyed by place, so the engine and the core agree without storing it: about one in five.
+inline bool hedge_tree_at(i32 x, i32 y, int edge) {
+    u32 h = static_cast<u32>(x) * 0x9E3779B1u ^ static_cast<u32>(y) * 0x85EBCA77u ^ static_cast<u32>(edge) * 0xC2B2AE3Du;
+    h ^= h >> 15;
+    h *= 0x2C1B3C6Du;
+    h ^= h >> 12;
+    return h % 5u == 0;
+}
 
 } // namespace wb

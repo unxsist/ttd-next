@@ -491,6 +491,7 @@ void AWbTerrain::ChunkGeometry(const FChunk& Chunk, TArray<FWbMeshVertex>& Verti
 	const int32 N = Chunk.Cells;
 	const double Cell = Chunk.Size / N;
 	const int32 S = N + 3;   // one extra sample all round, for the normals
+	const double NormalStep = 4.0;
 	TArray<float> H;
 	H.SetNumUninitialized(S * S);
 	// big maps and memory: a big chunk at the scenery's edge is cut to it (its cells past the edge fold onto it).
@@ -514,8 +515,16 @@ void AWbTerrain::ChunkGeometry(const FChunk& Chunk, TArray<FWbMeshVertex>& Verti
 		for (int32 I = 0; I <= N; ++I)
 		{
 			const int32 K = (J + 1) * S + (I + 1);
-			const float DzDx = (H[K + 1] - H[K - 1]) / float(2.0 * Cell);
-			const float DzDy = (H[K + S] - H[K - S]) / float(2.0 * Cell);
+			float DzDx = (H[K + 1] - H[K - 1]) / float(2.0 * Cell);
+			float DzDy = (H[K + S] - H[K - S]) / float(2.0 * Cell);
+			if (Cell > NormalStep)
+			{
+				// big maps and memory: a coarse chunk's normals are the land's own at a few metres, not its cells', so the
+				// light on a slope does not change when the level of detail does.
+				const double X = Chunk.Origin.X + I * Cell, Y = Chunk.Origin.Y + J * Cell;
+				DzDx = float((Land.Height(X + NormalStep, Y) - Land.Height(X - NormalStep, Y)) / (2.0 * NormalStep));
+				DzDy = float((Land.Height(X, Y + NormalStep) - Land.Height(X, Y - NormalStep)) / (2.0 * NormalStep));
+			}
 			FWbMeshVertex V;
 			// Local space: x east, Unreal y south, so map north is -Y.
 			const double X = Px(I), Y = Py(J);

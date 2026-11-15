@@ -8,6 +8,7 @@
 #include "WbObjects.h"
 #include "WbTune.h"
 #include "WbWoods.h"
+#include "WbHedges.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
@@ -594,6 +595,12 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 		{
 			Woods = GetWorld()->SpawnActor<AWbWoods>(AWbWoods::StaticClass(), FTransform::Identity);
 			if (!Woods->Build(this)) { Woods->Destroy(); Woods = nullptr; }
+		}
+		// perf-cpu: the core's field boundaries as tile bits (a region made by the core's generator), drawn round the camera
+		if (Map->Hedge.Num() == Map->W * Map->H && FWbTune::Get().F(TEXT("hedges.on"), 1.0f) > 0.5f)
+		{
+			Hedges = GetWorld()->SpawnActor<AWbHedges>(AWbHedges::StaticClass(), FTransform::Identity);
+			if (!Hedges->Build(this)) { Hedges->Destroy(); Hedges = nullptr; }
 		}
 	}
 }

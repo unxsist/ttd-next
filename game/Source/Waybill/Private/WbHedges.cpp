@@ -9,6 +9,7 @@
 
 #include "wb/map.h"
 
+#include "Async/Async.h"
 #include "Async/ParallelFor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -193,6 +194,13 @@ void AWbHedges::Release(FChunk& Chunk)
 	--Live;
 }
 
+void AWbHedges::EndPlay(const EEndPlayReason::Type Reason)
+{
+	for (const TSharedPtr<FJob, ESPMode::ThreadSafe>& J : Jobs) { while (!J->bDone.load()) { FPlatformProcess::Sleep(0.0f); } }   // perf-cpu
+	Jobs.Reset();
+	Super::EndPlay(Reason);
+}
+
 void AWbHedges::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -242,21 +250,54 @@ void AWbHedges::Tick(float DeltaTime)
 		if (C.bGrown && D > Range * 1.3) { Release(C); }
 		if (!C.bGrown && D < Range) { Want.Emplace(D, I); }
 	}
+	// perf-cpu: the grown ones planted first, as many as fit the frame's budget (hedges.plant_ms, 3 ms; at least one)
 	int32 Planted = 0;
+	{
+		const double Budget = T.F(TEXT("hedges.plant_ms"), 3.0f);
+		const double P0 = FPlatformTime::Seconds();
+		for (int32 J = 0; J < Jobs.Num();)
+		{
+			if (!Jobs[J]->bDone.load()) { ++J; continue; }
+			if (Planted > 0 && (FPlatformTime::Seconds() - P0) * 1000.0 >= Budget) { break; }
+			const TSharedPtr<FJob, ESPMode::ThreadSafe> Job = Jobs[J];
+			Jobs.RemoveAt(J);
+			FChunk& C = Chunks[Job->Chunk];
+			if (C.bGrown) { continue; }
+			Plant(C, Job->Grown);
+			++Planted;
+		}
+		if (Planted > 0) { PlantMsAvg = FMath::Lerp(PlantMsAvg, (FPlatformTime::Seconds() - P0) * 1000.0 / Planted, 0.25); }
+	}
 	if (Want.Num() > 0)
 	{
 		Want.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; });
-		// The first view all at once, then a few chunks a frame, the nearest first.
-		const int32 PerFrame = Live == 0 ? Want.Num() : FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("hedges.chunks_per_frame"), 6.0f)));
-		const int32 Count = FMath::Min(PerFrame, Want.Num());
 		for (const FName& A : KindAsset) { if (!A.IsNone()) { Kind(A); } }   // the meshes are loaded here, before the workers grow
-		TArray<FGrown> Grown;
-		Grown.SetNum(Count);
-		ParallelFor(Count, [&](int32 K) { Grow(Chunks[Want[K].Value], Grown[K]); });
-		for (int32 K = 0; K < Count; ++K) { Plant(Chunks[Want[K].Value], Grown[K]); }
-		Planted = Count;
+		if (Live == 0 && Jobs.Num() == 0)
+		{
+			// The first view all at once (no recording opens on bare fields).
+			TArray<FGrown> Grown;
+			Grown.SetNum(Want.Num());
+			ParallelFor(Want.Num(), [&](int32 K) { Grow(Chunks[Want[K].Value], Grown[K]); });
+			for (int32 K = 0; K < Want.Num(); ++K) { Plant(Chunks[Want[K].Value], Grown[K]); }
+			Planted += Want.Num();
+		}
+		else
+		{
+			// perf-cpu: then grown on worker threads, a few at a time, the nearest first (zooming asked for dozens a frame)
+			const int32 InFlight = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("hedges.chunks_per_frame"), 6.0f)));
+			for (const TPair<double, int32>& W : Want)
+			{
+				if (Jobs.Num() >= InFlight) { break; }
+				if (Jobs.ContainsByPredicate([&W](const TSharedPtr<FJob, ESPMode::ThreadSafe>& J) { return J->Chunk == W.Value; })) { continue; }
+				TSharedPtr<FJob, ESPMode::ThreadSafe> Job = MakeShared<FJob, ESPMode::ThreadSafe>();
+				Job->Chunk = W.Value;
+				Jobs.Add(Job);
+				const AWbHedges* Self = this;
+				Async(EAsyncExecution::ThreadPool, [Self, Job]() { Self->Grow(Self->Chunks[Job->Chunk], Job->Grown); Job->bDone.store(true); });
+			}
+		}
 	}
-	bPending = Want.Num() > Planted;
+	bPending = Want.Num() > 0 || Jobs.Num() > 0;
 	WB_COUNT(HedgeChunksPlanted, Planted);
 	LogClock += DeltaTime;
 	if (LogClock > 10.0)

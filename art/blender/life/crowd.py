@@ -68,8 +68,23 @@ def street(era, n, seed=5):
     return actors
 
 
+def lineup(ids, t, out_name):
+    """The named figures side by side, facing the camera three-quarters on, close: the nearest a player's camera comes. Judging
+    folds, hair and faces."""
+    actors = [PB.Actor(aid, "idle", (i * 0.9, 0.0), 200.0 + 25.0 * ((i % 3) - 1), t * (i + 1)) for i, aid in enumerate(ids)]
+    for a in actors:
+        a.pose(0)
+    bpy.context.view_layer.update()
+    span = 0.9 * (len(ids) - 1)
+    stage.shoot([a.ob for a in actors], wb.out("crowd", out_name), (span * 3.6 + 6.0, 85.0, 6.0, 14.0), (span / 2, 0.0, 1.05), az=180.0,
+                res=(2560, 1100), samples=48, sun=stage.CLOSE)
+
+
 def main():
     C.reset()
+    if "lineup" in C.ARGS:
+        lineup(C.ARGS["lineup"].split(","), int(C.ARGS.get("t", "12")), C.ARGS.get("name", "lineup.jpg"))
+        return
     eras = C.ARGS.get("eras", "1905,1930,1955,1972,1992,2015,2045").split(",")
     shots = C.ARGS.get("shots", "far,near").split(",")
     t = int(C.ARGS.get("t", "12"))

@@ -25,6 +25,14 @@
 #   needs      electric | highspeed | maglev: the track it must run on (otherwise any rail)
 #   mode       rail | road | water | air (default rail): road vehicles, ships and aircraft are bought one at a time
 #   trailer    <asset> <length> <kingpin from the front>: an articulated lorry's trailer (length is the whole vehicle's)
+#   duty       what it is for, which the buy window filters on: express | local | suburban | mixed | freight | trip |
+#              high_speed | maglev | coach | wagon | tender | town_bus | coach_road | lorry | mail | passenger |
+#              freight_water | airliner (docs/design/fleet.md 6.3)
+#   maker      "<name>": its (invented) maker
+#   successor  <vehicle id>: what "Replace with" offers when this one is old or withdrawn
+#   tender     <vehicle id>: a steam engine's own tender, bought with it
+#
+# The roster's design (which models exist in each era, and why) is docs/design/fleet.md.
 #
 # The ids are the asset ids of art/export/rolling/, and lengths, bogie pivots, axle positions
 # and wheel radii are taken from those sidecars (position from front = length / 2 + sidecar y).
@@ -32,6 +40,10 @@
 
 vehicle loco_express_a
   name "Kestrel class 4-4-0"
+  duty express
+  maker "Ashby & Kell"
+  tender tender_a
+  successor loco_stream_1937_a
   role loco
   length 9600
   mass 47000
@@ -53,6 +65,8 @@ end
 
 vehicle tender_a
   name "Kestrel six-wheel tender"
+  duty tender
+  maker "Ashby & Kell"
   role tender
   length 6900
   mass 34000
@@ -70,6 +84,8 @@ end
 
 vehicle loco_tank_a
   name "Wren class 0-6-0 tank"
+  duty local
+  maker "Northgate Works"
   role loco
   length 9000
   mass 42000
@@ -84,13 +100,16 @@ vehicle loco_tank_a
   price 5500
   running_cost 900
   cab both
-  years 1880 1935
+  years 1850 1935
   life 35
   traction steam
 end
 
 vehicle coach_a
   name "Valley compartment coach"
+  duty coach
+  maker "Saltmarsh Carriage & Wagon"
+  successor coach_1935_a
   role coach
   length 13520
   mass 22000
@@ -101,12 +120,14 @@ vehicle coach_a
   price 1800
   running_cost 180
   capacity passengers 40
-  years 1880 1945
+  years 1850 1945
   life 40
 end
 
 vehicle coach_brake_a
   name "Valley brake coach"
+  duty coach
+  maker "Saltmarsh Carriage & Wagon"
   role brake
   length 13520
   mass 23000
@@ -117,12 +138,15 @@ vehicle coach_brake_a
   price 2000
   running_cost 200
   capacity mail 40
-  years 1880 1945
+  years 1850 1945
   life 40
 end
 
 vehicle wagon_coal_a
   name "Five-plank coal wagon"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_hopper_1970_a
   role wagon
   length 6000
   mass 14000
@@ -133,12 +157,15 @@ vehicle wagon_coal_a
   price 600
   running_cost 60
   capacity coal 20
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 
 vehicle wagon_van_a
   name "Covered goods van"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_container_1970_a
   role wagon
   length 6000
   mass 11000
@@ -149,13 +176,16 @@ vehicle wagon_van_a
   price 700
   running_cost 70
   capacity flour 16
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 
 # Stand-in: drawn as the covered van until a grain wagon of its own is made (docs/core/api.md, 15.5).
 vehicle wagon_grain_a
   name "Grain van"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_grain_1970_a
   role wagon
   length 6000
   mass 11000
@@ -166,12 +196,14 @@ vehicle wagon_grain_a
   price 700
   running_cost 70
   capacity grain 20
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 
 vehicle wagon_brake_a
   name "Goods brake van"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   role brake
   length 6000
   mass 16000
@@ -181,7 +213,7 @@ vehicle wagon_brake_a
   guide 1550 4450
   price 800
   running_cost 90
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 
@@ -191,6 +223,10 @@ end
 
 vehicle loco_stream_1937_a
   name "Hobby class 4-6-2"
+  duty express
+  maker "Ashby & Kell"
+  tender tender_stream_1937_a
+  successor loco_diesel_1960_a
   role loco
   length 13400
   axle 5100 1015 driver
@@ -207,7 +243,7 @@ vehicle loco_stream_1937_a
   price 16000
   running_cost 2600
   cab front
-  years 1937 1955
+  years 1937 1960
   life 30
   reliability 880
   traction steam
@@ -215,6 +251,8 @@ end
 
 vehicle tender_stream_1937_a
   name "Hobby class tender"
+  duty tender
+  maker "Ashby & Kell"
   role tender
   length 8600
   bogie 2050 525 -1200 1200
@@ -225,12 +263,15 @@ vehicle tender_stream_1937_a
   price 2500
   running_cost 150
   stays_with_engine
-  years 1937 1955
+  years 1937 1960
   life 30
 end
 
 vehicle loco_diesel_1960_a
   name "Raven class diesel"
+  duty mixed
+  maker "Brennock Engineering"
+  successor loco_diesel_2005_a
   role loco
   length 20000
   bogie 3850 550 -1980 0 1980
@@ -252,6 +293,9 @@ end
 
 vehicle loco_electric_1966_a
   name "Heron class electric"
+  duty mixed
+  maker "Harrowfield Electric"
+  successor loco_electric_2000_a
   role loco
   length 17000
   bogie 3650 575 -1550 1550
@@ -274,6 +318,9 @@ end
 
 vehicle coach_1935_a
   name "Steel-panelled coach"
+  duty coach
+  maker "Saltmarsh Carriage & Wagon"
+  successor coach_1970_a
   role coach
   length 20000
   bogie 3750 525 -1200 1200
@@ -291,6 +338,8 @@ end
 
 vehicle coach_1970_a
   name "Blue-and-grey coach"
+  duty coach
+  maker "Saltmarsh Carriage & Wagon"
   role coach
   length 23000
   bogie 5250 457 -1300 1300
@@ -302,12 +351,15 @@ vehicle coach_1970_a
   price 5000
   running_cost 300
   capacity passengers 72
-  years 1966 2025
+  years 1966 2035
   life 40
 end
 
 vehicle emu_1970_a_cab
   name "Kittiwake cab car"
+  duty suburban
+  maker "Harrowfield Electric"
+  successor emu_2005_a_cab
   role loco
   length 20000
   bogie 3750 460 -1300 1300
@@ -331,6 +383,9 @@ end
 
 vehicle emu_1970_a_mid
   name "Kittiwake middle car"
+  duty suburban
+  maker "Harrowfield Electric"
+  successor emu_2005_a_mid
   role loco
   length 20000
   bogie 3750 460 -1300 1300
@@ -354,6 +409,9 @@ end
 
 vehicle emu_1970_a_cab_rear
   name "Kittiwake cab car (rear)"
+  duty suburban
+  maker "Harrowfield Electric"
+  successor emu_2005_a_cab_rear
   role loco
   length 20000
   bogie 16250 460 -1300 1300
@@ -378,6 +436,8 @@ end
 # Curlew: the modern diesel for lines without wires (2005 on), a stand-in on the older body.
 vehicle loco_diesel_2005_a
   name "Curlew class diesel"
+  duty mixed
+  maker "Vale Traction"
   role loco
   length 21000
   bogie 4350 530 -1950 0 1950
@@ -400,6 +460,8 @@ end
 # The later electrics (era bible 7.4 and 7.5), stand-ins on the older bodies until their art is made.
 vehicle loco_electric_2000_a
   name "Shrike class electric"
+  duty mixed
+  maker "Harrowfield Electric"
   role loco
   length 19000
   bogie 4550 625 -1300 1300
@@ -423,6 +485,9 @@ end
 # Linnet: the regional unit of the 2000s; a cab car at each end and middle cars between (stand-ins on the old body).
 vehicle emu_2005_a_cab
   name "Linnet cab car"
+  duty suburban
+  maker "Vale Traction"
+  successor emu_2040_a_cab
   role loco
   length 24000
   bogie 5750 430 -1250 1250
@@ -446,6 +511,9 @@ end
 
 vehicle emu_2005_a_mid
   name "Linnet middle car"
+  duty suburban
+  maker "Vale Traction"
+  successor emu_2040_a_mid
   role loco
   length 24000
   bogie 5750 430 -1250 1250
@@ -469,6 +537,9 @@ end
 
 vehicle emu_2005_a_cab_rear
   name "Linnet cab car (rear)"
+  duty suburban
+  maker "Vale Traction"
+  successor emu_2040_a_cab_rear
   role loco
   length 24000
   bogie 18250 430 -1250 1250
@@ -494,6 +565,8 @@ end
 # Rook: the driverless freight engine of the Quiet.
 vehicle loco_auto_2040_a
   name "Rook driverless electric"
+  duty freight
+  maker "Orrin Rail"
   role loco
   length 20000
   bogie 4400 625 -1300 1300
@@ -517,6 +590,8 @@ end
 # Avocet: the Quiet's regional unit, built the same way.
 vehicle emu_2040_a_cab
   name "Avocet cab car"
+  duty suburban
+  maker "Orrin Rail"
   role loco
   length 25000
   bogie 6250 430 -1250 1250
@@ -540,6 +615,8 @@ end
 
 vehicle emu_2040_a_mid
   name "Avocet middle car"
+  duty suburban
+  maker "Orrin Rail"
   role loco
   length 25000
   bogie 6250 430 -1250 1250
@@ -563,6 +640,8 @@ end
 
 vehicle emu_2040_a_cab_rear
   name "Avocet cab car (rear)"
+  duty suburban
+  maker "Orrin Rail"
   role loco
   length 25000
   bogie 18750 430 -1250 1250
@@ -587,6 +666,9 @@ end
 
 vehicle hst_1995_a_power
   name "Peregrine power car"
+  duty high_speed
+  maker "Orrin Rail"
+  successor hst_2040_a_power
   role loco
   length 22000
   bogie 4800 460 -1250 1250
@@ -609,6 +691,9 @@ end
 
 vehicle hst_1995_a_power_rear
   name "Peregrine power car (rear)"
+  duty high_speed
+  maker "Orrin Rail"
+  successor hst_2040_a_power_rear
   role loco
   length 22000
   bogie 17200 460 -1250 1250
@@ -631,6 +716,9 @@ end
 
 vehicle hst_1995_a_trailer
   name "Peregrine trailer"
+  duty high_speed
+  maker "Orrin Rail"
+  successor hst_2040_a_trailer
   role coach
   length 18700
   bogie 3350 460 -1250 1250
@@ -650,6 +738,8 @@ end
 # look until the art exists). wagon_grain_1970_a is NEW (proposed to the era bible).
 vehicle wagon_hopper_1970_a
   name "Bogie coal hopper"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 15000
   bogie 2600 460 -915 915
   bogie 12400 460 -915 915
@@ -667,6 +757,8 @@ end
 
 vehicle wagon_grain_1970_a
   name "Covered grain hopper"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 15000
   bogie 2600 460 -915 915
   bogie 12400 460 -915 915
@@ -684,6 +776,8 @@ end
 
 vehicle wagon_container_1970_a
   name "Container flat"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 20000
   bogie 3750 460 -915 915
   bogie 16250 460 -915 915
@@ -703,6 +797,8 @@ end
 # Tern: the high-speed set after the Peregrine (2040 on), a stand-in on the older bodies.
 vehicle hst_2040_a_power
   name "Tern power car"
+  duty high_speed
+  maker "Orrin Rail"
   role loco
   length 24000
   bogie 5750 460 -1250 1250
@@ -725,6 +821,8 @@ end
 
 vehicle hst_2040_a_power_rear
   name "Tern power car (rear)"
+  duty high_speed
+  maker "Orrin Rail"
   length 24000
   bogie 18250 460 -1250 1250
   bogie 5750 460 -1250 1250
@@ -747,6 +845,8 @@ end
 
 vehicle hst_2040_a_trailer
   name "Tern trailer"
+  duty high_speed
+  maker "Orrin Rail"
   length 20000
   bogie 3750 460 -1250 1250
   bogie 16250 460 -1250 1250
@@ -765,6 +865,8 @@ end
 # until the Swift.
 vehicle maglev_car_a
   name "Needle maglev car"
+  duty maglev
+  maker "Orrin Rail"
   role loco
   length 26000
   guide 5000 21000
@@ -787,6 +889,8 @@ end
 
 vehicle maglev_2045_lead_a
   name "Swift lead car"
+  duty maglev
+  maker "Orrin Rail"
   role loco
   length 38000
   guide 5000 33000
@@ -809,6 +913,8 @@ end
 
 vehicle maglev_2045_lead_a_rear
   name "Swift lead car (rear)"
+  duty maglev
+  maker "Orrin Rail"
   role loco
   length 38000
   guide 5000 33000
@@ -831,6 +937,8 @@ end
 
 vehicle maglev_2045_mid_a
   name "Swift middle car"
+  duty maglev
+  maker "Orrin Rail"
   role loco
   length 26000
   guide 5000 21000
@@ -856,6 +964,9 @@ end
 # others draw: an existing wagon's (pulp, paper, goods), or their kin's (fuel tanks, 1970 planks).
 vehicle wagon_timber_a
   name "Bolster wagon (logs)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_timber_1970_a
   role wagon
   length 6000
   mass 13000
@@ -866,11 +977,14 @@ vehicle wagon_timber_a
   price 650
   running_cost 60
   capacity wood 16
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 vehicle wagon_plank_a
   name "Stake wagon (sawn timber)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_plank_1970_a
   role wagon
   length 6000
   mass 13000
@@ -881,11 +995,14 @@ vehicle wagon_plank_a
   price 650
   running_cost 60
   capacity planks 16
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 vehicle wagon_pulp_a
   name "Open wagon (wood pulp)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_pulp_1970_a
   role wagon
   length 6000
   mass 13000
@@ -896,12 +1013,15 @@ vehicle wagon_pulp_a
   price 600
   running_cost 60
   capacity pulp 14
-  years 1860 1975
+  years 1850 1975
   life 40
   asset wagon_coal_a
 end
 vehicle wagon_paper_a
   name "Covered van (paper)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_paper_1970_a
   role wagon
   length 6000
   mass 11000
@@ -912,12 +1032,15 @@ vehicle wagon_paper_a
   price 700
   running_cost 70
   capacity paper 14
-  years 1860 1975
+  years 1850 1975
   life 40
   asset wagon_van_a
 end
 vehicle wagon_ore_a
   name "Ore hopper"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_ore_1970_a
   role wagon
   length 6000
   mass 15000
@@ -928,11 +1051,14 @@ vehicle wagon_ore_a
   price 650
   running_cost 60
   capacity iron_ore 20
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 vehicle wagon_steel_a
   name "Plate wagon (steel)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_steel_1970_a
   role wagon
   length 6000
   mass 14000
@@ -943,11 +1069,14 @@ vehicle wagon_steel_a
   price 700
   running_cost 65
   capacity steel 20
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 vehicle wagon_goods_a
   name "Covered van (goods)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_goods_1970_a
   role wagon
   length 6000
   mass 11000
@@ -958,12 +1087,15 @@ vehicle wagon_goods_a
   price 700
   running_cost 70
   capacity goods 16
-  years 1860 1975
+  years 1850 1975
   life 40
   asset wagon_van_a
 end
 vehicle wagon_tank_a
   name "Tank wagon (crude oil)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_tank_1970_a
   role wagon
   length 6000
   mass 14000
@@ -974,11 +1106,14 @@ vehicle wagon_tank_a
   price 800
   running_cost 75
   capacity oil 15
-  years 1860 1975
+  years 1850 1975
   life 40
 end
 vehicle wagon_fuel_a
   name "Tank wagon (fuel)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_fuel_1970_a
   role wagon
   length 6000
   mass 14000
@@ -989,12 +1124,14 @@ vehicle wagon_fuel_a
   price 800
   running_cost 75
   capacity fuel 15
-  years 1860 1975
+  years 1850 1975
   life 40
   asset wagon_tank_a
 end
 vehicle wagon_timber_1970_a
   name "Bogie log wagon"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 20000
   bogie 3750 460 -915 915
   bogie 16250 460 -915 915
@@ -1011,6 +1148,8 @@ vehicle wagon_timber_1970_a
 end
 vehicle wagon_plank_1970_a
   name "Bogie timber flat"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 20000
   bogie 3750 460 -915 915
   bogie 16250 460 -915 915
@@ -1028,6 +1167,8 @@ vehicle wagon_plank_1970_a
 end
 vehicle wagon_pulp_1970_a
   name "Bogie wood-chip hopper"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 15000
   bogie 2600 460 -915 915
   bogie 12400 460 -915 915
@@ -1045,6 +1186,8 @@ vehicle wagon_pulp_1970_a
 end
 vehicle wagon_paper_1970_a
   name "Container flat (paper)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 20000
   bogie 3750 460 -915 915
   bogie 16250 460 -915 915
@@ -1062,6 +1205,8 @@ vehicle wagon_paper_1970_a
 end
 vehicle wagon_ore_1970_a
   name "Bogie ore hopper"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 15000
   bogie 2600 460 -915 915
   bogie 12400 460 -915 915
@@ -1078,6 +1223,8 @@ vehicle wagon_ore_1970_a
 end
 vehicle wagon_steel_1970_a
   name "Bogie coil and plate carrier"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 20000
   bogie 3750 460 -915 915
   bogie 16250 460 -915 915
@@ -1094,6 +1241,8 @@ vehicle wagon_steel_1970_a
 end
 vehicle wagon_goods_1970_a
   name "Container flat (goods)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 20000
   bogie 3750 460 -915 915
   bogie 16250 460 -915 915
@@ -1111,6 +1260,8 @@ vehicle wagon_goods_1970_a
 end
 vehicle wagon_tank_1970_a
   name "Bogie tank wagon (crude oil)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 15000
   bogie 2600 460 -915 915
   bogie 12400 460 -915 915
@@ -1127,6 +1278,8 @@ vehicle wagon_tank_1970_a
 end
 vehicle wagon_fuel_1970_a
   name "Bogie tank wagon (fuel)"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
   length 15000
   bogie 2600 460 -915 915
   bogie 12400 460 -915 915
@@ -1149,6 +1302,8 @@ end
 #   (narrowboat 6 km/h behind its horse ... container feeder 33 km/h). Lengths are the hulls' (art/export/ship).
 vehicle narrowboat_coal
   name "Narrowboat (coal)"
+  duty freight_water
+  successor motorbarge_coal
   mode water
   waters canal
   length 21000
@@ -1163,6 +1318,8 @@ vehicle narrowboat_coal
 end
 vehicle narrowboat_grain
   name "Narrowboat (grain)"
+  duty freight_water
+  successor motorbarge_grain
   mode water
   waters canal
   length 21000
@@ -1177,6 +1334,8 @@ vehicle narrowboat_grain
 end
 vehicle narrowboat_flour
   name "Narrowboat (flour)"
+  duty freight_water
+  successor motorbarge_flour
   mode water
   waters canal
   length 21000
@@ -1191,6 +1350,8 @@ vehicle narrowboat_flour
 end
 vehicle narrowboat_goods
   name "Narrowboat (goods)"
+  duty freight_water
+  successor motorbarge_goods
   mode water
   waters canal
   length 21000
@@ -1205,6 +1366,8 @@ vehicle narrowboat_goods
 end
 vehicle barge_coal
   name "Sailing barge (coal)"
+  duty freight_water
+  successor motorbarge_coal
   mode water
   waters canal
   length 20000
@@ -1219,6 +1382,8 @@ vehicle barge_coal
 end
 vehicle barge_grain
   name "Sailing barge (grain)"
+  duty freight_water
+  successor motorbarge_grain
   mode water
   waters canal
   length 20000
@@ -1233,6 +1398,8 @@ vehicle barge_grain
 end
 vehicle barge_wood
   name "Sailing barge (wood)"
+  duty freight_water
+  successor motorbarge_wood
   mode water
   waters canal
   length 20000
@@ -1247,6 +1414,8 @@ vehicle barge_wood
 end
 vehicle barge_iron_ore
   name "Sailing barge (ore)"
+  duty freight_water
+  successor motorbarge_iron_ore
   mode water
   waters canal
   length 20000
@@ -1261,6 +1430,7 @@ vehicle barge_iron_ore
 end
 vehicle packet_passengers
   name "Paddle packet (passengers)"
+  duty passenger
   mode water
   waters river
   length 48000
@@ -1275,6 +1445,7 @@ vehicle packet_passengers
 end
 vehicle packet_mail
   name "Paddle packet (mail)"
+  duty mail
   mode water
   waters river
   length 48000
@@ -1289,6 +1460,8 @@ vehicle packet_mail
 end
 vehicle motorbarge_coal
   name "Motor barge (coal)"
+  duty freight_water
+  successor motorbarge1965_coal
   mode water
   waters canal
   length 38500
@@ -1303,6 +1476,8 @@ vehicle motorbarge_coal
 end
 vehicle motorbarge_grain
   name "Motor barge (grain)"
+  duty freight_water
+  successor motorbarge1965_grain
   mode water
   waters canal
   length 38500
@@ -1317,6 +1492,8 @@ vehicle motorbarge_grain
 end
 vehicle motorbarge_iron_ore
   name "Motor barge (ore)"
+  duty freight_water
+  successor motorbarge1965_iron_ore
   mode water
   waters canal
   length 38500
@@ -1331,6 +1508,8 @@ vehicle motorbarge_iron_ore
 end
 vehicle motorbarge_goods
   name "Motor barge (goods)"
+  duty freight_water
+  successor motorbarge1965_goods
   mode water
   waters canal
   length 38500
@@ -1345,6 +1524,8 @@ vehicle motorbarge_goods
 end
 vehicle motorbarge_oil
   name "Motor barge (oil)"
+  duty freight_water
+  successor motorbarge1965_oil
   mode water
   waters canal
   length 38500
@@ -1359,6 +1540,8 @@ vehicle motorbarge_oil
 end
 vehicle motorbarge_fuel
   name "Motor barge (fuel)"
+  duty freight_water
+  successor motorbarge1965_fuel
   mode water
   waters canal
   length 38500
@@ -1373,6 +1556,8 @@ vehicle motorbarge_fuel
 end
 vehicle coaster_coal
   name "Motor coaster (coal)"
+  duty freight_water
+  successor cargo2040_coal
   mode water
   waters river
   length 58000
@@ -1387,6 +1572,8 @@ vehicle coaster_coal
 end
 vehicle coaster_iron_ore
   name "Motor coaster (ore)"
+  duty freight_water
+  successor cargo2040_iron_ore
   mode water
   waters river
   length 58000
@@ -1401,6 +1588,8 @@ vehicle coaster_iron_ore
 end
 vehicle coaster_goods
   name "Motor coaster (goods)"
+  duty freight_water
+  successor cargo2040_goods
   mode water
   waters river
   length 58000
@@ -1415,6 +1604,8 @@ vehicle coaster_goods
 end
 vehicle coaster_steel
   name "Motor coaster (steel)"
+  duty freight_water
+  successor cargo2040_steel
   mode water
   waters river
   length 58000
@@ -1429,6 +1620,8 @@ vehicle coaster_steel
 end
 vehicle coaster_wood
   name "Motor coaster (wood)"
+  duty freight_water
+  successor cargo2040_wood
   mode water
   waters river
   length 58000
@@ -1443,6 +1636,8 @@ vehicle coaster_wood
 end
 vehicle coaster_oil
   name "Motor coaster (oil)"
+  duty freight_water
+  successor cargo2040_oil
   mode water
   waters river
   length 58000
@@ -1457,6 +1652,7 @@ vehicle coaster_oil
 end
 vehicle ferry_passengers
   name "Ferry (passengers)"
+  duty passenger
   mode water
   waters sea
   length 95000
@@ -1471,6 +1667,7 @@ vehicle ferry_passengers
 end
 vehicle container_goods
   name "Container feeder (goods)"
+  duty freight_water
   mode water
   waters sea
   length 125000
@@ -1485,6 +1682,7 @@ vehicle container_goods
 end
 vehicle cargo2040_goods
   name "Hydrogen coaster (goods)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -1499,6 +1697,7 @@ vehicle cargo2040_goods
 end
 vehicle cargo2040_coal
   name "Hydrogen coaster (coal)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -1513,6 +1712,7 @@ vehicle cargo2040_coal
 end
 vehicle cargo2040_iron_ore
   name "Hydrogen coaster (ore)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -1527,6 +1727,7 @@ vehicle cargo2040_iron_ore
 end
 vehicle cargo2040_oil
   name "Hydrogen coaster (oil)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -1544,6 +1745,9 @@ end
 
 vehicle bus_1910_a
   name "Ashcombe motor omnibus"
+  duty town_bus
+  maker "Ashcombe"
+  successor bus_1932_dd_a
   mode road
   role coach
   length 6552
@@ -1565,6 +1769,9 @@ end
 
 vehicle bus_1932_dd_a
   name "Tamar double-decker"
+  duty town_bus
+  maker "Tamar"
+  successor bus_1958_dd_a
   mode road
   role coach
   length 8565
@@ -1586,6 +1793,9 @@ end
 
 vehicle bus_1958_dd_a
   name "Corrie double-decker"
+  duty town_bus
+  maker "Corrie"
+  successor bus_1970_dd_a
   mode road
   role coach
   length 8565
@@ -1607,6 +1817,9 @@ end
 
 vehicle bus_1970_dd_a
   name "Linton rear-engined double-decker"
+  duty town_bus
+  maker "Linton"
+  successor bus_2000_a
   mode road
   role coach
   length 9724
@@ -1628,6 +1841,8 @@ end
 
 vehicle bus_2000_a
   name "Fenwick low-floor bus"
+  duty town_bus
+  maker "Fenwick"
   mode road
   role coach
   length 12133
@@ -1649,6 +1864,8 @@ end
 
 vehicle pod_2045_a
   name "Glide autonomous pod"
+  duty town_bus
+  maker "Glide"
   mode road
   role coach
   length 3481
@@ -1669,7 +1886,10 @@ vehicle pod_2045_a
 end
 
 vehicle van_1935_mail
-  name "Post van"
+  name "Barlow mail van"
+  duty mail
+  maker "Barlow"
+  successor van_1968_mail
   mode road
   role coach
   asset van_1935_a
@@ -1691,7 +1911,10 @@ vehicle van_1935_mail
 end
 
 vehicle van_1968_mail
-  name "Post van"
+  name "Dunmore mail van"
+  duty mail
+  maker "Dunmore"
+  successor van_2000_mail
   mode road
   role coach
   asset van_1968_a
@@ -1713,7 +1936,9 @@ vehicle van_1968_mail
 end
 
 vehicle van_2000_mail
-  name "Post van"
+  name "Meridian mail van"
+  duty mail
+  maker "Meridian"
   mode road
   role coach
   asset van_2000_a
@@ -1736,6 +1961,9 @@ end
 
 vehicle lorry_1905_coal
   name "Thornbury steam wagon (coal)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_coal
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1758,6 +1986,9 @@ end
 
 vehicle lorry_1905_grain
   name "Thornbury steam wagon (grain)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_grain
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1780,6 +2011,9 @@ end
 
 vehicle lorry_1905_pulp
   name "Thornbury steam wagon (pulp)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_pulp
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1802,6 +2036,9 @@ end
 
 vehicle lorry_1905_iron_ore
   name "Thornbury steam wagon (ore)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_iron_ore
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1824,6 +2061,9 @@ end
 
 vehicle lorry_1905_flour
   name "Thornbury steam wagon (flour)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_flour
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1846,6 +2086,9 @@ end
 
 vehicle lorry_1905_planks
   name "Thornbury steam wagon (timber)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_planks
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1868,6 +2111,9 @@ end
 
 vehicle lorry_1905_paper
   name "Thornbury steam wagon (paper)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_paper
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1890,6 +2136,9 @@ end
 
 vehicle lorry_1905_steel
   name "Thornbury steam wagon (steel)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_steel
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1912,6 +2161,9 @@ end
 
 vehicle lorry_1905_goods
   name "Thornbury steam wagon (goods)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_goods
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1934,6 +2186,9 @@ end
 
 vehicle lorry_1905_oil
   name "Thornbury steam wagon (oil tanker)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_oil
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1956,6 +2211,9 @@ end
 
 vehicle lorry_1905_fuel
   name "Thornbury steam wagon (fuel tanker)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_fuel
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -1978,6 +2236,9 @@ end
 
 vehicle lorry_1905_wood
   name "Thornbury steam wagon (log)"
+  duty lorry
+  maker "Thornbury"
+  successor lorry_1932_wood
   mode road
   role wagon
   asset lorry_1905_steam_a
@@ -2000,6 +2261,9 @@ end
 
 vehicle lorry_1932_coal
   name "Barlow lorry (coal)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_coal
   mode road
   role wagon
   asset lorry_1932_a
@@ -2022,6 +2286,9 @@ end
 
 vehicle lorry_1932_grain
   name "Barlow lorry (grain)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_grain
   mode road
   role wagon
   asset lorry_1932_a
@@ -2044,6 +2311,9 @@ end
 
 vehicle lorry_1932_pulp
   name "Barlow lorry (pulp)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_pulp
   mode road
   role wagon
   asset lorry_1932_a
@@ -2066,6 +2336,9 @@ end
 
 vehicle lorry_1932_iron_ore
   name "Barlow lorry (ore)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_iron_ore
   mode road
   role wagon
   asset lorry_1932_a
@@ -2088,6 +2361,9 @@ end
 
 vehicle lorry_1932_flour
   name "Barlow lorry (flour)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_flour
   mode road
   role wagon
   asset lorry_1932_a
@@ -2110,6 +2386,9 @@ end
 
 vehicle lorry_1932_planks
   name "Barlow lorry (timber)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_planks
   mode road
   role wagon
   asset lorry_1932_a
@@ -2132,6 +2411,9 @@ end
 
 vehicle lorry_1932_paper
   name "Barlow lorry (paper)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_paper
   mode road
   role wagon
   asset lorry_1932_a
@@ -2154,6 +2436,9 @@ end
 
 vehicle lorry_1932_steel
   name "Barlow lorry (steel)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_steel
   mode road
   role wagon
   asset lorry_1932_a
@@ -2176,6 +2461,9 @@ end
 
 vehicle lorry_1932_goods
   name "Barlow lorry (goods)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_goods
   mode road
   role wagon
   asset lorry_1932_a
@@ -2198,6 +2486,9 @@ end
 
 vehicle lorry_1932_oil
   name "Barlow lorry (oil tanker)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_oil
   mode road
   role wagon
   asset lorry_1932_a
@@ -2220,6 +2511,9 @@ end
 
 vehicle lorry_1932_fuel
   name "Barlow lorry (fuel tanker)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_fuel
   mode road
   role wagon
   asset lorry_1932_a
@@ -2242,6 +2536,9 @@ end
 
 vehicle lorry_1932_wood
   name "Barlow lorry (log)"
+  duty lorry
+  maker "Barlow"
+  successor lorry_1972_wood
   mode road
   role wagon
   asset lorry_1932_a
@@ -2263,7 +2560,10 @@ vehicle lorry_1932_wood
 end
 
 vehicle lorry_1972_coal
-  name "Kestrel articulated lorry (coal)"
+  name "Carrow articulated lorry (coal)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_coal
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2286,7 +2586,10 @@ vehicle lorry_1972_coal
 end
 
 vehicle lorry_1972_grain
-  name "Kestrel articulated lorry (grain)"
+  name "Carrow articulated lorry (grain)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_grain
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2309,7 +2612,10 @@ vehicle lorry_1972_grain
 end
 
 vehicle lorry_1972_pulp
-  name "Kestrel articulated lorry (pulp)"
+  name "Carrow articulated lorry (pulp)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_pulp
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2332,7 +2638,10 @@ vehicle lorry_1972_pulp
 end
 
 vehicle lorry_1972_iron_ore
-  name "Kestrel articulated lorry (ore)"
+  name "Carrow articulated lorry (ore)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_iron_ore
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2355,7 +2664,10 @@ vehicle lorry_1972_iron_ore
 end
 
 vehicle lorry_1972_flour
-  name "Kestrel articulated lorry (flour)"
+  name "Carrow articulated lorry (flour)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_flour
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2378,7 +2690,10 @@ vehicle lorry_1972_flour
 end
 
 vehicle lorry_1972_planks
-  name "Kestrel articulated lorry (timber)"
+  name "Carrow articulated lorry (timber)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_planks
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2401,7 +2716,10 @@ vehicle lorry_1972_planks
 end
 
 vehicle lorry_1972_paper
-  name "Kestrel articulated lorry (paper)"
+  name "Carrow articulated lorry (paper)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_paper
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2424,7 +2742,10 @@ vehicle lorry_1972_paper
 end
 
 vehicle lorry_1972_steel
-  name "Kestrel articulated lorry (steel)"
+  name "Carrow articulated lorry (steel)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_steel
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2447,7 +2768,10 @@ vehicle lorry_1972_steel
 end
 
 vehicle lorry_1972_goods
-  name "Kestrel articulated lorry (goods)"
+  name "Carrow articulated lorry (goods)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_goods
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2470,7 +2794,10 @@ vehicle lorry_1972_goods
 end
 
 vehicle lorry_1972_oil
-  name "Kestrel articulated lorry (oil tanker)"
+  name "Carrow articulated lorry (oil tanker)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_oil
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2493,7 +2820,10 @@ vehicle lorry_1972_oil
 end
 
 vehicle lorry_1972_fuel
-  name "Kestrel articulated lorry (fuel tanker)"
+  name "Carrow articulated lorry (fuel tanker)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_fuel
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2516,7 +2846,10 @@ vehicle lorry_1972_fuel
 end
 
 vehicle lorry_1972_wood
-  name "Kestrel articulated lorry (log)"
+  name "Carrow articulated lorry (log)"
+  duty lorry
+  maker "Carrow"
+  successor lorry_2000_wood
   mode road
   role wagon
   asset lorry_1972_artic_a
@@ -2540,6 +2873,8 @@ end
 
 vehicle lorry_2000_coal
   name "Meridian articulated lorry (coal)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2563,6 +2898,8 @@ end
 
 vehicle lorry_2000_grain
   name "Meridian articulated lorry (grain)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2586,6 +2923,8 @@ end
 
 vehicle lorry_2000_pulp
   name "Meridian articulated lorry (pulp)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2609,6 +2948,8 @@ end
 
 vehicle lorry_2000_iron_ore
   name "Meridian articulated lorry (ore)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2632,6 +2973,8 @@ end
 
 vehicle lorry_2000_flour
   name "Meridian articulated lorry (flour)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2655,6 +2998,8 @@ end
 
 vehicle lorry_2000_planks
   name "Meridian articulated lorry (timber)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2678,6 +3023,8 @@ end
 
 vehicle lorry_2000_paper
   name "Meridian articulated lorry (paper)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2701,6 +3048,8 @@ end
 
 vehicle lorry_2000_steel
   name "Meridian articulated lorry (steel)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2724,6 +3073,8 @@ end
 
 vehicle lorry_2000_goods
   name "Meridian articulated lorry (goods)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2747,6 +3098,8 @@ end
 
 vehicle lorry_2000_oil
   name "Meridian articulated lorry (oil tanker)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2770,6 +3123,8 @@ end
 
 vehicle lorry_2000_fuel
   name "Meridian articulated lorry (fuel tanker)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2793,6 +3148,8 @@ end
 
 vehicle lorry_2000_wood
   name "Meridian articulated lorry (log)"
+  duty lorry
+  maker "Meridian"
   mode road
   role wagon
   asset lorry_2000_artic_a
@@ -2818,6 +3175,7 @@ end
 # The steel motor barge (1965-): canals and locks through the late game.
 vehicle motorbarge1965_coal
   name "Steel motor barge (coal)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -2832,6 +3190,7 @@ vehicle motorbarge1965_coal
 end
 vehicle motorbarge1965_grain
   name "Steel motor barge (grain)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -2846,6 +3205,7 @@ vehicle motorbarge1965_grain
 end
 vehicle motorbarge1965_iron_ore
   name "Steel motor barge (ore)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -2860,6 +3220,7 @@ vehicle motorbarge1965_iron_ore
 end
 vehicle motorbarge1965_goods
   name "Steel motor barge (goods)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -2874,6 +3235,7 @@ vehicle motorbarge1965_goods
 end
 vehicle motorbarge1965_oil
   name "Steel motor barge (oil)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -2888,6 +3250,7 @@ vehicle motorbarge1965_oil
 end
 vehicle motorbarge1965_fuel
   name "Steel motor barge (fuel)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -2902,6 +3265,7 @@ vehicle motorbarge1965_fuel
 end
 vehicle motorbarge1965_wood
   name "Steel motor barge (wood)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -2916,6 +3280,7 @@ vehicle motorbarge1965_wood
 end
 vehicle motorbarge1965_pulp
   name "Steel motor barge (pulp)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -2932,6 +3297,8 @@ end
 # More cargo for every hull (the cargo web: paper, planks, pulp, steel, fuel ...).
 vehicle narrowboat_wood
   name "Narrowboat (wood)"
+  duty freight_water
+  successor motorbarge_wood
   mode water
   waters canal
   length 21000
@@ -2946,6 +3313,8 @@ vehicle narrowboat_wood
 end
 vehicle narrowboat_iron_ore
   name "Narrowboat (ore)"
+  duty freight_water
+  successor motorbarge_iron_ore
   mode water
   waters canal
   length 21000
@@ -2960,6 +3329,8 @@ vehicle narrowboat_iron_ore
 end
 vehicle narrowboat_pulp
   name "Narrowboat (pulp)"
+  duty freight_water
+  successor motorbarge_pulp
   mode water
   waters canal
   length 21000
@@ -2974,6 +3345,8 @@ vehicle narrowboat_pulp
 end
 vehicle narrowboat_planks
   name "Narrowboat (planks)"
+  duty freight_water
+  successor motorbarge_planks
   mode water
   waters canal
   length 21000
@@ -2988,6 +3361,8 @@ vehicle narrowboat_planks
 end
 vehicle narrowboat_paper
   name "Narrowboat (paper)"
+  duty freight_water
+  successor motorbarge_paper
   mode water
   waters canal
   length 21000
@@ -3002,6 +3377,8 @@ vehicle narrowboat_paper
 end
 vehicle narrowboat_steel
   name "Narrowboat (steel)"
+  duty freight_water
+  successor motorbarge_steel
   mode water
   waters canal
   length 21000
@@ -3016,6 +3393,8 @@ vehicle narrowboat_steel
 end
 vehicle barge_flour
   name "Sailing barge (flour)"
+  duty freight_water
+  successor motorbarge_flour
   mode water
   waters canal
   length 20000
@@ -3030,6 +3409,8 @@ vehicle barge_flour
 end
 vehicle barge_goods
   name "Sailing barge (goods)"
+  duty freight_water
+  successor motorbarge_goods
   mode water
   waters canal
   length 20000
@@ -3044,6 +3425,8 @@ vehicle barge_goods
 end
 vehicle barge_planks
   name "Sailing barge (planks)"
+  duty freight_water
+  successor motorbarge_planks
   mode water
   waters canal
   length 20000
@@ -3058,6 +3441,8 @@ vehicle barge_planks
 end
 vehicle barge_pulp
   name "Sailing barge (pulp)"
+  duty freight_water
+  successor motorbarge_pulp
   mode water
   waters canal
   length 20000
@@ -3072,6 +3457,8 @@ vehicle barge_pulp
 end
 vehicle motorbarge_flour
   name "Motor barge (flour)"
+  duty freight_water
+  successor motorbarge1965_flour
   mode water
   waters canal
   length 38500
@@ -3086,6 +3473,8 @@ vehicle motorbarge_flour
 end
 vehicle motorbarge_planks
   name "Motor barge (planks)"
+  duty freight_water
+  successor motorbarge1965_planks
   mode water
   waters canal
   length 38500
@@ -3100,6 +3489,8 @@ vehicle motorbarge_planks
 end
 vehicle motorbarge_paper
   name "Motor barge (paper)"
+  duty freight_water
+  successor motorbarge1965_paper
   mode water
   waters canal
   length 38500
@@ -3114,6 +3505,8 @@ vehicle motorbarge_paper
 end
 vehicle motorbarge_steel
   name "Motor barge (steel)"
+  duty freight_water
+  successor motorbarge1965_steel
   mode water
   waters canal
   length 38500
@@ -3128,6 +3521,8 @@ vehicle motorbarge_steel
 end
 vehicle motorbarge_pulp
   name "Motor barge (pulp)"
+  duty freight_water
+  successor motorbarge1965_pulp
   mode water
   waters canal
   length 38500
@@ -3142,6 +3537,8 @@ vehicle motorbarge_pulp
 end
 vehicle motorbarge_wood
   name "Motor barge (wood)"
+  duty freight_water
+  successor motorbarge1965_wood
   mode water
   waters canal
   length 38500
@@ -3156,6 +3553,7 @@ vehicle motorbarge_wood
 end
 vehicle motorbarge1965_flour
   name "Steel motor barge (flour)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -3170,6 +3568,7 @@ vehicle motorbarge1965_flour
 end
 vehicle motorbarge1965_planks
   name "Steel motor barge (planks)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -3184,6 +3583,7 @@ vehicle motorbarge1965_planks
 end
 vehicle motorbarge1965_paper
   name "Steel motor barge (paper)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -3198,6 +3598,7 @@ vehicle motorbarge1965_paper
 end
 vehicle motorbarge1965_steel
   name "Steel motor barge (steel)"
+  duty freight_water
   mode water
   waters canal
   length 38500
@@ -3212,6 +3613,8 @@ vehicle motorbarge1965_steel
 end
 vehicle coaster_grain
   name "Motor coaster (grain)"
+  duty freight_water
+  successor cargo2040_grain
   mode water
   waters river
   length 58000
@@ -3226,6 +3629,8 @@ vehicle coaster_grain
 end
 vehicle coaster_flour
   name "Motor coaster (flour)"
+  duty freight_water
+  successor cargo2040_flour
   mode water
   waters river
   length 58000
@@ -3240,6 +3645,8 @@ vehicle coaster_flour
 end
 vehicle coaster_planks
   name "Motor coaster (planks)"
+  duty freight_water
+  successor cargo2040_planks
   mode water
   waters river
   length 58000
@@ -3254,6 +3661,8 @@ vehicle coaster_planks
 end
 vehicle coaster_paper
   name "Motor coaster (paper)"
+  duty freight_water
+  successor cargo2040_paper
   mode water
   waters river
   length 58000
@@ -3268,6 +3677,8 @@ vehicle coaster_paper
 end
 vehicle coaster_pulp
   name "Motor coaster (pulp)"
+  duty freight_water
+  successor cargo2040_pulp
   mode water
   waters river
   length 58000
@@ -3282,6 +3693,8 @@ vehicle coaster_pulp
 end
 vehicle coaster_fuel
   name "Motor coaster (fuel)"
+  duty freight_water
+  successor cargo2040_fuel
   mode water
   waters river
   length 58000
@@ -3296,6 +3709,7 @@ vehicle coaster_fuel
 end
 vehicle cargo2040_grain
   name "Hydrogen coaster (grain)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -3310,6 +3724,7 @@ vehicle cargo2040_grain
 end
 vehicle cargo2040_pulp
   name "Hydrogen coaster (pulp)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -3324,6 +3739,7 @@ vehicle cargo2040_pulp
 end
 vehicle cargo2040_paper
   name "Hydrogen coaster (paper)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -3338,6 +3754,7 @@ vehicle cargo2040_paper
 end
 vehicle cargo2040_steel
   name "Hydrogen coaster (steel)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -3352,6 +3769,7 @@ vehicle cargo2040_steel
 end
 vehicle cargo2040_wood
   name "Hydrogen coaster (wood)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -3366,6 +3784,7 @@ vehicle cargo2040_wood
 end
 vehicle cargo2040_fuel
   name "Hydrogen coaster (fuel)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -3380,6 +3799,7 @@ vehicle cargo2040_fuel
 end
 vehicle cargo2040_planks
   name "Hydrogen coaster (planks)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -3394,6 +3814,7 @@ vehicle cargo2040_planks
 end
 vehicle cargo2040_flour
   name "Hydrogen coaster (flour)"
+  duty freight_water
   mode water
   waters river
   length 100000
@@ -3410,6 +3831,7 @@ end
 # The steam launch (1880-1960): a river bus on canal-class water, passengers or mail.
 vehicle launch_passengers
   name "Steam launch (passengers)"
+  duty passenger
   mode water
   waters canal
   length 16000
@@ -3424,6 +3846,7 @@ vehicle launch_passengers
 end
 vehicle launch_mail
   name "Steam launch (mail)"
+  duty mail
   mode water
   waters canal
   length 16000
@@ -3441,7 +3864,9 @@ end
 # air: approach speed mm/s, cruise level m (game altitude), runway surface and tiles needed, landing fee.
 # The ids are the art ids (art/export/aircraft). max_speed is the cruise speed.
 vehicle aircraft_1922_biplane_a
-  name "Wren biplane"
+  name "Pipit biplane"
+  duty airliner
+  successor aircraft_1934_twin_a
   mode air
   role coach
   length 10500
@@ -3457,6 +3882,8 @@ vehicle aircraft_1922_biplane_a
 end
 vehicle aircraft_1934_twin_a
   name "Merlin twin"
+  duty airliner
+  successor aircraft_1953_turboprop_a
   mode air
   role coach
   length 19500
@@ -3472,6 +3899,7 @@ vehicle aircraft_1934_twin_a
 end
 vehicle aircraft_1953_turboprop_a
   name "Corvid turboprop"
+  duty airliner
   mode air
   role coach
   length 33000
@@ -3482,11 +3910,12 @@ vehicle aircraft_1953_turboprop_a
   capacity passengers 76
   capacity2 mail 80
   air approach 58333 cruise_level 350 runway paved 100 fee 2000
-  years 1952 1980
+  years 1952 1982
   life 25
 end
 vehicle aircraft_1966_jet_a
-  name "Swift jet"
+  name "Skua jet"
+  duty airliner
   mode air
   role coach
   length 33000
@@ -3502,6 +3931,7 @@ vehicle aircraft_1966_jet_a
 end
 vehicle aircraft_1994_widebody_a
   name "Albatross widebody"
+  duty airliner
   mode air
   role coach
   length 64000
@@ -3517,6 +3947,7 @@ vehicle aircraft_1994_widebody_a
 end
 vehicle aircraft_2042_clean_a
   name "Petrel clean airliner"
+  duty airliner
   mode air
   role coach
   length 40000

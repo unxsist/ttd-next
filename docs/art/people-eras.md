@@ -27,13 +27,17 @@ wears a clear colour even in the dark eras.
 
 | Set | Years | Silhouette | Colour |
 |---|---|---|---|
-| 1905 (the existing cast) | to 1917 | bowlers, toppers, boaters, wide flowered hats; floor-length skirts, frock coats | black, brown, navy, white, claret; madder and mustard shawls |
+| 1870 | 1850–1887 | top hats, frock coats, beards, crinolines then bustles, bonnets and shawls, the labourer's smock | black, brown, navy; madder, mustard and blue shawls, plum and green dresses |
+| 1905 (the existing cast) | 1888–1917 | bowlers, toppers, boaters, wide flowered hats; floor-length skirts, frock coats | black, brown, navy, white, claret; madder and mustard shawls |
 | 1930 | 1918–1942 | trilbies, cloche hats, long overcoats, calf-length coats and dresses (legs show), wide trousers, gymslips and shorts | camel, bottle green, burgundy, cornflower, charcoal |
 | 1955 | 1943–1963 | hats going (some trilbies), headscarves, raincoats, full calf skirts, pencil skirts, leather jacket and jeans | grey, brown, beige macs; cherry, pastel pink, powder blue, mint, teal |
 | 1972 | 1964–1981 | long hair, beards and moustaches, flares, minis and maxis, parkas with hoods, polo necks, denim | mustard, orange, rust, brown, denim, cherry, teal |
 | 1992 | 1982–2003 | perms, baseball caps, shell suits, cagoules, shoulder pads, leggings, white trainers, backpacks | purple, teal, fuchsia, royal blue, red, denim, yellow |
 | 2015 | 2004–2029 | puffer jackets, hoodies, skinny jeans, beanies, headphones, phones in hand, takeaway coffee, a headscarf | black, grey, camel, olive; pink and red on children; a mixed town |
 | 2045 (The Quiet) | 2030 on | long light coats, loose wide trousers, work jackets, sling and cloth bags, no hats | white, sand, sage, grey, navy; accents rust, mustard, cobalt |
+
+**Most of each era is dressed plainly for its year**; the signature pieces (flares, shell suits, a quiff, shoulder pads)
+are on two or three figures of a set, never the whole street (plan, 15 November).
 
 Per era: 3 men, 3 women, an old man and an old woman, a girl, a boy, two travellers with luggage, a man and a woman
 seated: 14 figures, each with the clips of its pool (idle, walk, talk; run for children; step_up for travellers; sit).
@@ -43,8 +47,9 @@ References: `art/2d/pass5/people/era_<year>/lineup.png` (GPT image, for silhouet
 
 ## Still to come (in this order)
 
-1. Railway staff by era: guard, porter, stationmaster (hi-vis from the 1980s), labourer and farm hand.
-2. Per-instance colour (a dye mask in the figure's texture and a hue from the instance's seed) so no two in a crowd
-   match: needs `M_Life` to read one more float; asked of the integrator.
-3. 1870 Victorian set (crinolines, bustles, top hats, smocks) for the earliest starts.
+1. Built, first pass: railway staff and workers in 1955, 1992 and 2045 clothes (guard, porter, stationmaster, labourer,
+   farm hand, angler; hi-vis orange from 1992, yellow in 2045, hard hats on site). The 1905 cast covers them before 1930.
+2. Per-instance colour through the town's paint codes (`docs/art/town-colour.md` section 3): groups 18 coat, 19 hat,
+   20 lower, 21 bag in step-1 encoding, not repainted with the year; waits on the integrator's alpha-byte test.
+3. Built, first pass: the 1870 set.
 4. Prams and pushchairs (1930 on, `push`), wheeled suitcases (1990 on), bicycles with riders (with the road traffic).

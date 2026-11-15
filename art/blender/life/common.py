@@ -34,6 +34,7 @@ from ttd import wb  # noqa: E402
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if a.startswith("--"))
 WORK = os.path.join(os.getcwd(), "work", "life")          # bake maps: stay on the build PC
 SUMMARY = {}
+CREASE = 0.0      # cloth creases on top of the cloth noise (wardrobe.py sets it; the 1905 cast was built without)
 T0 = time.time()
 
 # ---------------------------------------------------------------- the paints
@@ -382,6 +383,8 @@ class Field:
             if near.any():
                 q = Q[near] * p["cloth_f"]
                 d[near] += p["cloth"] * self.noise.fbm(q, 2).astype(np.float32)
+                if CREASE > 0.0:      # creases: narrow ridges across the long axis of a sleeve or leg, drapes down a coat (the bake carries them)
+                    d[near] -= p["cloth"] * CREASE * (self.noise.ridged(q * np.float32(2.6), 2).astype(np.float32) - 0.35)
         return d
 
     def __call__(self, P):

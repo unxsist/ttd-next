@@ -1832,6 +1832,7 @@ void towns_step(World& w, bool spread_months) {
                 pave_country(w);
                 motorway_plans_year(w); // the road authority's motorways whose year has come (docs/core/api.md 24.6)
             }
+            if (!paved) trunk_roads_month(w); // and a trunk road between two big towns made arterial
             paved = true;
             town_month(w, s);
         }

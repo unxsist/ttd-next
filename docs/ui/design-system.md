@@ -456,6 +456,44 @@ One long game from any year between 1850 and 2050 (the plan, "After M2"; docs/co
   place, in the warning tone: "curve 260 m, too tight (400 m needed)") and, when the plan cannot be built,
   "Why not?" with the world's own sentence.
 
+### 4.8 Night 3: building in four modes, and demand
+
+- **The build bar by mode.** [Select Esc] | **Rail Y · Road U · Water I · Air O** (a tab each: its icon over its
+  name, the one in use lit, with an accent rule under it) | the mode's tools on **1, 2, 3 ...** | **Land 9, Remove 0
+  and Undo** in every mode | the windows (Buy V, Lines L, Finances B, Demand N). One mode's tools at a time keeps
+  the bar short. Taking a tool of another mode (its key, a hint, a script) switches the mode. A mode switch puts away
+  a tool of another mode; Land and Remove stay in hand.
+  - Rail: track, station, depot, signals, upgrade, guideway. Road: road (street, main road), bus stop and lorry stop
+    (on the road, or a bay beside it), road depot. Water: canal, lock, quay, shipyard. Air: airport.
+  - A tool the world cannot use yet in this build is on the bar dimmed. Its tooltip says when it comes, and taking
+    it says so in a snack instead of taking it. The world says which it can use (`AWbBuild::SupportsTool`).
+- **Tooltips** of every bar button: the name, the key, one line on what it does, and the price per unit.
+- **The strip above the bar is the single source of truth while dragging**: the option in hand, pieces, price, the
+  big curve ("curve 482 m, 180 km/h"; too tight in the warning tone with the radius needed), the price's split
+  (earthworks, bridge, tunnel), a platform's houses in reach, the hint at rest ("Press where the track starts and
+  drag"), "R turns it" for a station or depot, and "Why not?" with the world's sentence.
+- **The price at the pointer**: a small tag 18 px right of and below the pointer while a plan is in hand: the price
+  (red when refused or unaffordable), and the curve when there is one. It follows the pointer even while the drag
+  hides it from hovering, and is not drawn over a pane. The world draws no text at all.
+- **The next thing to do**: one calm line above the bar (and above the strip), a bulb, "Next", a sentence and its
+  key: lay track, a station at each end, a depot, buy a train, give it its stops. A click does it; the cross hides
+  hints for the game. Quiet once a train runs a line of two stops.
+- **Keys** (Settings, Controls): tool 1-8 of the mode, Land 9, Remove 0, modes Y U I O, Demand N, go to the selection
+  G, turn a station or depot R (shares R with the camera and the fourth option; those tools have three at most).
+- **The demand overlay (N)**: an arc from each town to each town people would travel to, anchored to the world and
+  projected every frame. Carried: the accent colour, as wide as what was carried last month. Not served: faint and
+  dashed, as wide as what would travel. Stuck (waiting, cannot get there): the warning colour. Each direction is
+  its own arc a little to its right, with an arrow two thirds along. The arc under the pointer lights and its tag says
+  it in a sentence ("About 120 people a month would travel from Madderbridge to Elmby. You carry none of them: no line
+  of yours connects the two."). A quiet legend top left with the key. An estimate (bigger and nearer towns more)
+  until the simulation's flows land (`docs/core/api.md` 19.3), then the same drawing from `Snapshot::flows`.
+- **The town window** adds "Where people want to go": the top six places by how many would travel, how many your
+  lines carried, a dot in the overlay's colour; a click opens that town.
+- **The station window** adds "Made of": a chip each kind of part (platforms, bus and lorry stops and bays, quays, the
+  airport) with its count and, in the tooltip, what it is for and its reach.
+- **Buying follows the mode**: V opens a depot of the mode in hand (road depot, shipyard, airport), whose roster
+  shows only its mode's vehicles. Without one, a snack says where they are bought and the key of the tool.
+
 ## 5. Input
 
 - **A hotkey for every tool and window**, shown in its tooltip and in the corner of build-bar buttons. Build

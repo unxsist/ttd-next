@@ -1,0 +1,32 @@
+{
+ "id": "lorry_2022_ev_a_sign_van_1995_builder",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.258,
+   -0.7558,
+   1.865
+  ],
+  "max": [
+   1.258,
+   2.8458,
+   3.395
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 4,
+ "materials": [
+  "m_sign_van_1995_builder"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 359580,
+ "problems": [],
+ "notes": "signwriting of lorry_2022_ev_a (kind livery, group side): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "lorry_2022_ev_a",
+ "group": "side"
+}

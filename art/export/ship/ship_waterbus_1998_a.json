@@ -1,0 +1,308 @@
+{
+ "id": "ship_waterbus_1998_a",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": 26.0,
+ "bounds": {
+  "min": [
+   -2.82,
+   -13.0,
+   -1.2
+  ],
+  "max": [
+   2.82,
+   13.3593,
+   5.01
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "bow": [
+   0.0,
+   -12.9,
+   0.0
+  ],
+  "stern": [
+   0.0,
+   12.9,
+   0.0
+  ],
+  "exhaust_main": [
+   0.0,
+   12.35,
+   1.7889
+  ],
+  "prop_main": [
+   0.0,
+   12.0,
+   -0.9
+  ],
+  "light_mast": [
+   0.0,
+   -8.6,
+   5.0
+  ],
+  "light_port": [
+   2.25,
+   -9.2,
+   2.75
+  ],
+  "light_starboard": [
+   -2.25,
+   -9.2,
+   2.75
+  ],
+  "helm": [
+   0.0,
+   -8.7,
+   0.8
+  ],
+  "door": [
+   0.0,
+   7.8,
+   0.75
+  ]
+ },
+ "tris": 38068,
+ "materials": [
+  "m_hull_paint",
+  "nosnow_hull_under",
+  "m_ship_black",
+  "m_ship_grey",
+  "m_hull_paint2",
+  "glass_ship",
+  "m_ship_white",
+  "emit_nav_white",
+  "m_paint_boat_varnish",
+  "nosnow_rubber",
+  "m_rope_dark"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2383996,
+ "problems": [],
+ "notes": "Glass-roofed canal and river water bus of about 2000, 100 passengers. Diesel to about 2020 (a light exhaust at exhaust_main), electric after (no exhaust). The helmsman stands in the glazed nose (anchor helm). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
+ "beam": 5.2,
+ "draught": 1.2,
+ "draught_empty": 1.05,
+ "freeboard": 0.75,
+ "max_speed_kmh": 18,
+ "era": 1998,
+ "era_to": 2050,
+ "passengers": 100,
+ "cargo": [
+  "passengers"
+ ],
+ "waters": [
+  "canal",
+  "river"
+ ],
+ "paint_default": "#1f6e72",
+ "paint_slot": "m_hull_paint",
+ "paint_slot2": "m_hull_paint2",
+ "paint2_default": "#e6dcc4",
+ "age": 0.35,
+ "surfaces": {
+  "m_hull_paint": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_hull_under": {
+   "texture": "hull_steel_red",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_black": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_grey": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_hull_paint2": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_white": {
+   "texture": "paint_white_superstructure",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_hull_paint": {
+   "base_color_linear": [
+    0.6308,
+    0.6172,
+    0.5776
+   ],
+   "roughness": 0.48,
+   "metallic": 0.0
+  },
+  "nosnow_hull_under": {
+   "base_color_linear": [
+    0.2159,
+    0.0232,
+    0.0144
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_ship_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0097
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_ship_grey": {
+   "base_color_linear": [
+    0.15,
+    0.162,
+    0.162
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_hull_paint2": {
+   "base_color_linear": [
+    0.7605,
+    0.7305,
+    0.6584
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "glass_ship": {
+   "base_color_linear": [
+    0.0044,
+    0.006,
+    0.007
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_ship_white": {
+   "base_color_linear": [
+    0.6724,
+    0.6445,
+    0.5647
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "emit_nav_white": {
+   "base_color_linear": [
+    1.0,
+    0.8714,
+    0.6445
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_paint_boat_varnish": {
+   "base_color_linear": [
+    0.1812,
+    0.0482,
+    0.0116
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "nosnow_rubber": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0086
+   ],
+   "roughness": 0.86,
+   "metallic": 0.0
+  },
+  "m_rope_dark": {
+   "base_color_linear": [
+    0.0452,
+    0.0343,
+    0.0212
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  }
+ },
+ "wmask": {
+  "file": "ship_waterbus_1998_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 52.0,
+  "coverage": 0.424,
+  "area_m2": 658.64,
+  "borrowed_faces": 900,
+  "seconds": 15.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.152,
+   0.047,
+   0.233,
+   0.314
+  ]
+ }
+}

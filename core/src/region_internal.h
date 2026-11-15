@@ -134,6 +134,8 @@ struct Gen {
     void cells_take_road(const std::vector<std::pair<i32, i32>>& tiles);
     std::vector<std::pair<i32, i32>> simplify(const std::vector<std::pair<i32, i32>>& pts, i32 tol) const;
     int lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
+    std::vector<std::pair<i32, i32>> octi_path(const std::vector<std::pair<i32, i32>>& pts) const;
+    int lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
     bool lay_motorway(const std::vector<std::pair<i32, i32>>& cells, std::vector<std::pair<i32, i32>>& line, std::vector<std::pair<i32, i32>>* laid);
     std::vector<i16> cell_cost, cell_h; // the way search's cells (4 tiles)
     // (region_towns.cpp)

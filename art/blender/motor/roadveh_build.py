@@ -44,6 +44,11 @@ try:
 except Exception:  # noqa: BLE001  a broken new builder must not stop the others
     import traceback
     traceback.print_exc()
+try:
+    import rv_sets  # noqa: E402,F401  (combined sets: after every builder module)
+except Exception:  # noqa: BLE001
+    import traceback
+    traceback.print_exc()
 import rv_numbers  # noqa: E402
 import rv_lorry as RL  # noqa: E402
 

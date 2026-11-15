@@ -353,3 +353,32 @@ WB_TEST(water_two_ships_share_a_quay_in_turn) {
     WB_EXPECT(r.arrived_a >= 3);
     WB_EXPECT(calls_second >= 3);
 }
+
+WB_TEST(water_a_waterway_puts_its_own_locks_in) {
+    // A slope west of the river climbing a metre a tile to a plateau at 10 m: dragged from the river
+    // bank up onto it, the waterway keeps to the land and climbs through a lock where it must.
+    World w;
+    make_water_world(w);
+    w.companies[0].unlimited = true;
+    for (i32 y = 0; y <= 48; ++y)
+        for (i32 x = 0; x <= 18; ++x) w.map.set_corner(x, y, x <= 14 ? 10 : 24 - x);
+    WB_EXPECT(w.map.heights_valid());
+    const Command c = tool::drag_waterway(w.map, *w.content, 39, 20, 4, 20);
+    const Plan p = w.plan(c);
+    if (!p.ok()) std::printf("  waterway: %s at %d,%d\n", why_problem(p.problems[0]).c_str(), p.problems[0].x, p.problems[0].y);
+    WB_EXPECT(p.ok());
+    int lock_items = 0;
+    for (const PlanItem& it : p.items) lock_items += it.what == PlanWhat::Lock ? 1 : 0;
+    WB_EXPECT_EQ(lock_items, 3);
+    WB_EXPECT(w.execute(c).ok());
+    WB_EXPECT_EQ(w.locks.size(), static_cast<std::size_t>(1));
+    if (!w.locks.empty()) {
+        WB_EXPECT_EQ(static_cast<i32>(w.locks[0].rise), 3);
+        WB_EXPECT_EQ(static_cast<i32>(w.locks[0].up), static_cast<i32>(kEdgeW));
+    }
+    WB_EXPECT_EQ(w.map.tile(8, 20).water_level, 6); // the upper reach
+    WB_EXPECT_EQ(w.map.tile(30, 20).water_level, 3);
+    // And it all comes back with one undo.
+    WB_EXPECT(w.execute(cmd::undo()).ok());
+    WB_EXPECT(w.locks.empty());
+}

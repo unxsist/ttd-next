@@ -1,0 +1,64 @@
+{
+ "id": "aircraft_1971_jumbo_a_gear_body_r",
+ "category": "aircraft",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.62,
+   -1.37,
+   -2.9
+  ],
+  "max": [
+   0.62,
+   1.37,
+   0.1024
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2744,
+ "materials": [
+  "nosnow_air_gear",
+  "nosnow_air_chrome",
+  "nosnow_tyre",
+  "nosnow_air_wheel"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 198484,
+ "problems": [],
+ "notes": "moving part of aircraft_1971_jumbo_a: wing gear swings inward; body gear folds forward; origin at its pivot",
+ "part_kind": "gear",
+ "wmask": {
+  "file": "aircraft_1971_jumbo_a_gear_body_r_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 73.5,
+  "coverage": 0.536,
+  "area_m2": 26.01,
+  "borrowed_faces": 0,
+  "seconds": 5.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.242,
+   0.152,
+   0.229,
+   0.509
+  ]
+ },
+ "part_of": "aircraft_1971_jumbo_a",
+ "surfaces": {},
+ "age": 0.5
+}

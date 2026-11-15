@@ -1,0 +1,64 @@
+{
+ "id": "aircraft_1989_narrowbody_a_gear_nose",
+ "category": "aircraft",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.31,
+   -0.25,
+   -1.95
+  ],
+  "max": [
+   0.31,
+   0.8697,
+   0.075
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1456,
+ "materials": [
+  "nosnow_air_gear",
+  "nosnow_air_chrome",
+  "nosnow_tyre",
+  "nosnow_air_wheel"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 109728,
+ "problems": [],
+ "notes": "moving part of aircraft_1989_narrowbody_a: folds forward into the nose bay; origin at its pivot",
+ "part_kind": "gear",
+ "wmask": {
+  "file": "aircraft_1989_narrowbody_a_gear_nose_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 83.5,
+  "coverage": 0.518,
+  "area_m2": 4.87,
+  "borrowed_faces": 0,
+  "seconds": 5.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.385,
+   0.145,
+   0.222,
+   0.486
+  ]
+ },
+ "part_of": "aircraft_1989_narrowbody_a",
+ "surfaces": {},
+ "age": 0.45
+}

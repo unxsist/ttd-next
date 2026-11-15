@@ -742,7 +742,7 @@ void Gen::build_places() {
             amen.push_back(static_cast<int>(k));
             amen_left.push_back(n_am);
         }
-        const int villa = ct.find_object("house_villa_a");
+        const int villa = ct.find_object("house_villa_a"), villa_big = ct.find_object("house_1880_villa_a"); // (a 2 x 1, art-civic's 2 x 2)
         for (const Plot& pl : plots) {
             const i32 x = pl.x, y = pl.y;
             if ((cm.tile(x, y).flags & kTileBlocked) != 0) continue;
@@ -838,7 +838,7 @@ void Gen::build_places() {
             const i32 ang = static_cast<i32>(h3(p.x, p.y, 155) % 4);
             const bool better = p.rank <= 1 && ((ang == 0 && x > p.x + R / 4) || (ang == 1 && x < p.x - R / 4) || (ang == 2 && y > p.y + R / 4) || (ang == 3 && y < p.y - R / 4));
             if (type < 0 && better && villa >= 0 && (sty == kStyleTerrace || sty == kStyleCore) && year >= 1850 && h3(x, y, 157) % 100 < 65 && ct.objects[static_cast<std::size_t>(villa)].built_in(built))
-                type = villa;
+                type = villa_big >= 0 && h3(x, y, 159) % 100 < 50 ? villa_big : villa;
             if (type < 0 && d < R / 2)
                 for (std::size_t k = 0; k < amen.size() && type < 0; ++k) {
                     const ObjectType& o = ct.objects[static_cast<std::size_t>(amen[k])];
@@ -1021,11 +1021,12 @@ void Gen::build_places() {
             if (p.rank <= 1 && year >= 1880 && find_area(12, 9, R - 2, R + 12, 193, ax, ay)) lay_area(ax, ay, 12, 9, Ground::Park, poplar, -1, 0); // the playing field
             if (p.rank <= 1 && find_area(10, 10, R + 2, R + 18, 195, ax, ay)) { // the big house in its park
                 lay_area(ax, ay, 10, 10, Ground::Park, lime, oak, 12);
-                if (villa >= 0) {
-                    const i32 hx = ax + 4, hy = ay + 4;
-                    m.tile(hx, hy).forest_density = 0;
-                    m.tile(hx + 1, hy).forest_density = 0;
-                    w->execute(cmd::place_object(villa, (hx * 2 + 2) * kTileMm / 2, (hy * 2 + 1) * kTileMm / 2, static_cast<i32>(h3(hx, hy, 197) % 4), static_cast<i32>(h3(hx, hy, 199) & 0xFFFF)));
+                const int house = villa_big >= 0 ? villa_big : villa;
+                if (house >= 0) {
+                    const i32 hx = ax + 4, hy = ay + 4, deep = house == villa_big ? 2 : 1;
+                    for (i32 oy = 0; oy < deep; ++oy)
+                        for (i32 ox = 0; ox < 2; ++ox) m.tile(hx + ox, hy + oy).forest_density = 0;
+                    w->execute(cmd::place_object(house, (hx * 2 + 2) * kTileMm / 2, (hy * 2 + deep) * kTileMm / 2, static_cast<i32>(h3(hx, hy, 197) % 4), static_cast<i32>(h3(hx, hy, 199) & 0xFFFF)));
                 }
             }
             if (p.rank <= 1 && works >= 0 && year >= 1928 && year <= 1990 && find_area(6, 4, R - 2, R + 8, 201, ax, ay)) {

@@ -6,6 +6,7 @@
 
 #include "sim_internal.h"
 #include "wb/balance.h"
+#include "wb/road.h"
 
 namespace wb {
 
@@ -13,11 +14,19 @@ namespace economy_impl {
 
 using namespace balance;
 
+// A part's rectangle grown by its reach: does it touch the rectangle x0..x1, y0..y1 (inclusive)?
+bool part_reaches_rect(const StationPart& p, i32 x0, i32 y0, i32 x1, i32 y1) {
+    const i32 r = part_reach_tiles(p.kind);
+    return x1 >= p.x0 - r && x0 <= p.x0 + p.w - 1 + r && y1 >= p.y0 - r && y0 <= p.y0 + p.h - 1 + r;
+}
+
 bool station_reaches(const Map& m, const Station& st, u32 tile) {
     const i32 x = m.tile_x(tile);
     const i32 y = m.tile_y(tile);
     for (const u32 ti : st.tiles)
         if (max_of(abs_of(m.tile_x(ti) - x), abs_of(m.tile_y(ti) - y)) <= kReachTiles) return true;
+    for (const StationPart& p : st.parts)
+        if (part_reaches_rect(p, x, y, x, y)) return true;
     return false;
 }
 
@@ -30,6 +39,8 @@ bool station_reaches_rect(const Map& m, const Station& st, i32 x0, i32 y0, i32 x
         const i32 dy = sy < y0 ? y0 - sy : (sy > y1 ? sy - y1 : 0);
         if (max_of(dx, dy) <= kReachTiles) return true;
     }
+    for (const StationPart& p : st.parts)
+        if (part_reaches_rect(p, x0, y0, x1, y1)) return true;
     return false;
 }
 
@@ -184,7 +195,11 @@ i32 falling(i64 x, i64 x0, i64 x1, i32 top) {
     return static_cast<i32>(top * (x1 - x) / (x1 - x0));
 }
 
-i32 comfort_of(const Station& st) { return kComfortBase + kComfortPlatformTile * static_cast<i32>(st.tiles.size()); }
+i32 comfort_of(const Station& st) {
+    i32 c = kComfortBase + kComfortPlatformTile * static_cast<i32>(st.tiles.size());
+    for (const StationPart& p : st.parts) c += part_comfort(p.kind);
+    return c;
+}
 
 void update_rating(World& w, u32 slot) {
     Station& st = w.stations.at(slot);
@@ -333,6 +348,7 @@ void close_month(World& w) {
         t.last_month = t.month;
         t.month = MoneyPair();
     }
+    road_vehicles_close_month(w);
     i64 upkeep[kMaxCompanies] = {};
     const Map& m = w.map; // read only: a writing access would copy every chunk a snapshot shares
     for (u32 ti = 0; ti < m.tile_count(); ++ti) {
@@ -345,6 +361,7 @@ void close_month(World& w) {
         if (t.tunnel != kAxisNone) year += kUpkeepBore;
         if (t.station != 0) year += kUpkeepPlatformTile;
         if (t.depot != 0) year += kUpkeepDepot;
+        if (t.road != 0 && t.track == 0) year += piece_count_of(road_edges(t.road)) * road_balance::kUpkeepArm; // the company's own road
         year = year * kUpkeepRailPermille[rail_of(t, kLayerSurface)] / 1000; // wires and fast track cost more to keep
         year += piece_count_of(t.guide) * kUpkeepGuidePiece; // an elevated guideway: its beams and pylons
         upkeep[t.owner] += year;
@@ -505,16 +522,32 @@ void train_refresh_spec(const World& w, Train& t) {
 // One loading step (a second) of a train standing at a platform: every vehicle sets down
 // what has arrived, then takes on what waits, up to its cargo's handling rate.
 void train_exchange(World& w, u32 index) {
+    Train& t = w.trains.at(index);
+    const u16 stop = t.leg_count > 0 ? t.legs[0].stop : t.next_stop;
+    carrier_exchange(w, t, w.trains.id_at(index), kModeRail, stop);
+    train_refresh_spec(w, t);
+}
+
+i32 carrier_top_speed_mm_s(const World& w, const Carrier& c, u8 mode) {
+    if (mode == kModeRail) return static_cast<const Train&>(c).spec.max_speed_mm_s;
+    i32 v = 0;
+    for (const u16 k : c.vehicles)
+        if (k < w.content->vehicles.size()) {
+            const i32 s = w.content->vehicles[k].max_speed_mm_s;
+            if (s > 0 && (v == 0 || s < v)) v = s;
+        }
+    return v;
+}
+
+void carrier_exchange(World& w, Carrier& t, u32 train_id, u8 mode, u16 stop_index) {
     using namespace economy_impl;
-    if (w.demand_rule == kDemandDestinations) {
-        demand_exchange(w, index);
+    if (w.demand_rule == kDemandDestinations) { // destinations and transfers (docs/core/api.md 19)
+        demand_exchange(w, t, train_id, mode, stop_index);
         return;
     }
-    Train& t = w.trains.at(index);
     t.loaded_last_step = false;
     Station* st = w.stations.get(t.last_station);
     if (st == nullptr || t.owner >= kMaxCompanies) return;
-    const u32 train_id = w.trains.id_at(index);
     Company& co = w.companies[t.owner];
     Line* line = w.lines.get(t.line);
     i64 paid[kMaxCargo] = {};
@@ -575,7 +608,7 @@ void train_exchange(World& w, u32 index) {
             into->amount = static_cast<u16>(into->amount + take);
             sc.waiting -= static_cast<u32>(take);
             sc.loaded_month += static_cast<u32>(take);
-            sc.last_speed_mm_s = t.spec.max_speed_mm_s;
+            sc.last_speed_mm_s = carrier_top_speed_mm_s(w, t, mode);
             sc.last_age_permille = train_life_permille(w, t);
             t.loaded_last_step = true;
         }
@@ -592,10 +625,9 @@ void train_exchange(World& w, u32 index) {
             line->month.income += paid[c];
             line->carried_month[c] += set_down[c];
         }
-        world_event(w, EventType::CargoDelivered, train_id, t.last_station, c, set_down[c], paid[c]);
+        world_event(w, EventType::CargoDelivered, train_id, t.last_station, c, set_down[c], paid[c], mode);
         deliver_to_industry(w, *st, c, set_down[c]);
     }
-    train_refresh_spec(w, t);
 }
 
 // A train has come to a stand at a platform of this station.

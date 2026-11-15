@@ -123,6 +123,7 @@ void Sim::publish_locked() {
             v.tiles = s.tiles;
             v.ref_tile = s.ref_tile;
             v.town = s.town;
+            v.parts = s.parts;
             fresh->stations.push_back(std::move(v));
         }
         for (u32 i = 0; i < world_.industries.slot_count(); ++i) {
@@ -184,6 +185,7 @@ void Sim::publish_locked() {
             v.x = world_.map.tile_x(d.tile);
             v.y = world_.map.tile_y(d.tile);
             v.entry = d.entry;
+            v.mode = d.mode;
             v.level = world_.map.tile_at(d.tile).formation_level;
             fresh->depots.push_back(std::move(v));
         }
@@ -197,6 +199,7 @@ void Sim::publish_locked() {
             v.speed_limit_mm_s = l.speed_limit_mm_s;
             v.stops = l.stops;
             v.consist = l.consist;
+            v.mode = l.mode;
             fresh->lines.push_back(std::move(v));
         }
         map_snap = std::move(fresh);

@@ -19,6 +19,8 @@ const double kInX[4] = {0, -1, 0, 1}; // entering by the south edge you head nor
 const double kInY[4] = {1, 0, -1, 0};
 
 double ground_z(const Map& map, const Terrain* terrain, double x, double y) {
+    const i32 dtx = static_cast<i32>(std::floor(x / kTile)), dty = static_cast<i32>(std::floor(y / kTile));
+    if (map.has_tile(dtx, dty) && (map.tile(dtx, dty).flags & kTileRoadDeck) != 0) return map.tile(dtx, dty).bridge_level; // on a road bridge
     if (terrain != nullptr) return terrain->height(x, y);
     const double fx = x / kTile;
     const double fy = y / kTile;

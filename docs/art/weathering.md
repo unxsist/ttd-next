@@ -590,6 +590,7 @@ the slot name, optionally limited to a category):
 | `m_roof` | rolling | `coach_roof` |
 | `m_wood` | rolling | `wagon_timber` |
 | `m_hull_*` / `m_ship_*`, `m_box_*` | any | `hull_paint` / `ship_paint` (ships: painted steel; `nosnow_hull_under` is not weathered) |
+| `m_timber_tar` / `m_timber_deck` | any | `tar` (tarred hull planking: stays dark) / `deck_timber` (scrubbed decks: no moss or algae) |
 | `m_brass`, `m_copper` | any | `bright_metal` |
 | `nosnow_steel` | any | `steel_run` (rods, tyres, buffers) |
 | `nosnow_black`, `nosnow_wheel*`, `nosnow_*wheels` | rolling, carts | `underframe` |

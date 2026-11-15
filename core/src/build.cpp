@@ -217,6 +217,10 @@ void plan_deck_or_bore(const World& w, Overlay& ov, Plan& plan, u8 company, cons
         problem(plan, Err::ObjectInTheWay, x, y, index); // nothing is bridged over a building
         return;
     }
+    if ((t.flags & kTileRoadDeck) != 0) {
+        problem(plan, Err::RoadInTheWay, x, y, index); // a road bridge is here
+        return;
+    }
     i64 price = rules::piece_price(static_cast<Piece>(in.piece));
     plan.cost_track += price;
     if (deck) {

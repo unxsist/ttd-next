@@ -22,7 +22,7 @@ constexpr i64 kUpkeepArm = 2;          // a year, for the company's own arms
 constexpr i64 kUpkeepDriveThrough = 20;
 constexpr i64 kUpkeepBay = 40;
 constexpr i64 kUpkeepRoadDepot = 150;
-constexpr i32 kMaxClimbM = 2;          // a road tile's corners differ by at most this
+constexpr i32 kMaxClimbM = 3;          // a road tile's corners differ by at most this
 } // namespace road_balance
 
 // ---- Movements through a tile (keeping left) ----------------------------------------
@@ -53,7 +53,9 @@ struct RoadItem {
     i32 x = 0;
     i32 y = 0;
     u8 arms = 0;
+    bool deck = false; // BuildRoad: this tile is a bridge deck (a straight; the run of decks spans from bank to bank)
 };
+constexpr i32 kRoadBridgeMaxTiles = 16; // the longest road bridge
 void road_items_of(const Command& c, std::vector<RoadItem>& out);
 
 namespace cmd {
@@ -76,6 +78,13 @@ struct RoadDragOptions {
     bool bend_late = false; // false: along x first, then y; true: along y first
     i32 cls = kRoadStreet;  // kRoadStreet or kRoadMain (lanes and arterials too)
     i32 surface = -1;       // -1: the era's
+    // Find a way round water, buildings, stations, steep ground and track it cannot cross (the
+    // cheapest, preferring roads that are there and few bends) instead of the one-corner route. When
+    // there is none, the one-corner route is returned and its plan says what is in the way.
+    bool route = false;
+    // Bridge water (and ground too low for the road) on a straight stretch from bank to bank, up to
+    // kRoadBridgeMaxTiles, where both banks are at one level.
+    bool bridges = true;
 };
 // A road from tile (ax, ay) to tile (bx, by): along the axes with at most one right-angle corner.
 // Every tile of the route gets the arms that join it to its neighbours on the route.

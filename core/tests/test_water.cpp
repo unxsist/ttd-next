@@ -325,3 +325,26 @@ WB_TEST(water_ship_pose_is_continuous) {
     WB_EXPECT(worst_turn <= 2.0);
     WB_EXPECT(lowest == 3.0 && highest == 4.0); // the river's level and the high canal's, through the lock
 }
+
+WB_TEST(water_two_ships_share_a_quay_in_turn) {
+    // Two boats on one line: the second holds off while the first lies alongside, then takes its turn
+    // (they once waited for each other for ever).
+    World w;
+    make_water_world(w);
+    const u32 a = WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 3, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(39, 40, kEdgeE, 3, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(44, 20, kEdgeW)).id;
+    ShipRun r = ship_line(w, a, b, yard, "narrowboat_coal");
+    const u32 second = WB_MUST(w, cmd::buy_ship(r.line, yard)).id;
+    int calls_second = 0;
+    for (u32 t = 0; t < 60000; ++t) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type == EventType::ShipArrived && e.a == r.ship) ++r.arrived_a;
+            if (e.type == EventType::ShipArrived && e.a == second) ++calls_second;
+        }
+        w.events.clear();
+    }
+    WB_EXPECT(r.arrived_a >= 3);
+    WB_EXPECT(calls_second >= 3);
+}

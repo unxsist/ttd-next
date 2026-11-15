@@ -159,8 +159,11 @@ Per station and cargo the station holds **packets**:
 | `paid` | money already paid for it on earlier legs |
 | `since` | the tick it began waiting here |
 
-New packets join an existing one with the same `to`, `target`, `next`, origin and `paid` = 0.
-The station's `waiting` is the sum of its packets. Losses (06 4.5) take the newest packets first.
+Cargo that arrives within `PACKET_WINDOW` (900 ticks) of a packet going the same way (same
+`from`, `to`, `target`, `next` and origin) joins it: amounts and `paid` add, `transit` is averaged
+by amount. So packets stay in the order they came, vehicles take the oldest first, and a busy
+station holds a few dozen packets, not thousands. The station's `waiting` is the sum of its
+packets. Losses (06 4.5) take the newest packets first.
 
 ### 4.5 The line graph and routing
 
@@ -207,7 +210,9 @@ At a stop, for each vehicle (spec 11 4.4), in this order:
 
 1. **Unloading.** For each packet aboard:
    - *Anywhere* cargo: as in slice 1 (unloaded where accepted, unless it boarded here).
-   - Here is its `target`, or a station of `to` that accepts it: **final delivery** (4.7).
+   - Here is its `target`, or a station of `to` that accepts it (other than the one where its
+     journey began): **final delivery** (4.7). The first delivery between two places is news
+     (`FirstArrival`).
    - Here is its `next`, or its `next` is not a stop of this vehicle's line any more: it gets
      off and **changes**: paid its leg (4.7), a new `next` found from here (4.5), and it waits.
      If its `target` cannot be reached from here any more, the cheapest reachable station of

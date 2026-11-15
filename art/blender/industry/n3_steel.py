@@ -1110,7 +1110,7 @@ CLAD_CREAM = srgb("#C8C2AE")
 
 
 def clad_shed(g, rng, x0, y0, x1, y1, ze, pitch, col, ops=(), dado=1.8, dado_slot="m_brick_buff", rooflights=4, walls=(0, 1, 2, 3), seed=0,
-              roof_col=None, monitor=False):
+              roof_col=None, monitor=False, band=None):
     """A portal-frame shed of the 1960s on: profiled steel cladding over a dado of brick or blockwork, a shallow roof of
     profiled sheet with its ribs running down the slope and strips of translucent roof lights, gutters, downpipes. Ridge
     along X. ops: [(wall, s, w, h, kind)] kind = "shutter" (a roller shutter, closed), "shutter_up" (raised, the dark
@@ -1122,8 +1122,22 @@ def clad_shed(g, rng, x0, y0, x1, y1, ze, pitch, col, ops=(), dado=1.8, dado_slo
         z0 = 0.0 if kind in ("shutter", "shutter_up", "door") else (1.2 if kind.startswith("dock") else ze - h - 0.8)
         made.append((kind, w, h, sh.opening(k, s_, w, z0, h, reveal=0.12)))
     ccol = jit(col, rng, 0.03)
-    sh.build(g, lambda k, s_, z: (dado_slot, (0.9, 0.88, 0.86)) if z < dado else ("m_clad_profiled", ccol), clip=roofp.wall_clip(), walls=walls,
-             zsplit=[dado], uvoff=(rng.uniform(0, 3), 0), shade=lambda v: 0.86 + 0.14 * min(max((v[2] - dado) / 3.0, 0), 1), cell=3.0, bevel=False)
+    bcol = jit(band[2], rng, 0.03) if band else None
+
+    def wall_mat(k, s_, z):
+        if z < dado:
+            return (dado_slot, (0.9, 0.88, 0.86))
+        if band and band[0] - 1e-3 <= z <= band[1] + 1e-3 and z < ze + 1e-3:
+            return ("m_clad_profiled", bcol)
+        return ("m_clad_profiled", ccol)
+    sh.build(g, wall_mat, clip=roofp.wall_clip(), walls=walls, zsplit=[dado] + ([band[0], band[1]] if band else []), uvoff=(rng.uniform(0, 3), 0),
+             shade=lambda v: 0.86 + 0.14 * min(max((v[2] - dado) / 3.0, 0), 1), cell=3.0, bevel=False)
+    if band:
+        for k in walls:
+            w_ = sh.walls[k]
+            n = np.array([w_["n"][0], w_["n"][1], 0.0])
+            for zz in band[:2]:
+                g.beam(sh.point(k, 0.0, zz, 0.0) + n * 0.035, sh.point(k, w_["L"], zz, 0.0) + n * 0.035, 0.06, 0.05, "m_alu", tk.ALU, up=Z)
     # a flashing over the dado, corner trims
     for k in walls:
         w_ = sh.walls[k]
@@ -2053,99 +2067,295 @@ def trailer(g, rng, x, y, rz, L=12.0, col=None):
     g.pop()
 
 
+def stillage(g, rng, x, y, z, rz=0.0, col=None, load=True):
+    """A steel mesh stillage (1.2 x 1.0 x 0.9 m): corner posts with feet, top and bottom frames, a few bars a side, parts
+    in it under a grey shadow."""
+    col = col or jit(srgb("#5A6268"), rng, 0.08)
+    g.push(vg.translate(x, y, z) @ vg.rot_z(rz))
+    w, d, h = 1.2, 1.0, 0.9
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            g.box((sx * w / 2 - 0.04, sy * d / 2 - 0.04, 0.0), (sx * w / 2 + 0.04, sy * d / 2 + 0.04, h + 0.06), "m_iron", col)
+    for zz in (0.12, h):
+        for (a_, b_) in (((-w / 2, -d / 2), (w / 2, -d / 2)), ((w / 2, -d / 2), (w / 2, d / 2)), ((w / 2, d / 2), (-w / 2, d / 2)), ((-w / 2, d / 2), (-w / 2, -d / 2))):
+            g.beam((a_[0], a_[1], zz), (b_[0], b_[1], zz), 0.03, 0.04, "m_iron", col, up=Z)
+    for k in range(1, 5):
+        xx = -w / 2 + w * k / 5
+        for sy in (-1, 1):
+            g.beam((xx, sy * d / 2, 0.12), (xx, sy * d / 2, h), 0.012, 0.012, "m_iron", col, up=(0, 1, 0))
+    for k in range(1, 4):
+        yy = -d / 2 + d * k / 4
+        for sx in (-1, 1):
+            g.beam((sx * w / 2, yy, 0.12), (sx * w / 2, yy, h), 0.012, 0.012, "m_iron", col, up=(1, 0, 0))
+    g.box((-w / 2 + 0.03, -d / 2 + 0.03, 0.12), (w / 2 - 0.03, d / 2 - 0.03, 0.15), "m_iron", tuple(c * 0.8 for c in col))
+    if load:
+        for k in range(rng.randint(3, 7)):
+            px, py = rng.uniform(-0.4, 0.4), rng.uniform(-0.3, 0.3)
+            g.box((px - 0.15, py - 0.1, 0.15 + k * 0.08), (px + 0.15, py + 0.1, 0.22 + k * 0.08), "m_iron", jit(srgb("#7A7E80"), rng, 0.1))
+    g.pop()
+
+
+def skip_bin(g, rng, x, y, z, rz=0.0, col=None, fill="rubbish"):
+    """A builder's skip: a tapered steel bin with lifting lugs and side ribs, half full."""
+    col = col or jit(srgb("#3E6A4A"), rng, 0.06)
+    g.push(vg.translate(x, y, z) @ vg.rot_z(rz))
+    L0, L1, W0, W1, H = 2.6, 3.6, 1.6, 1.8, 1.2
+    g.hexa([(-L0 / 2, -W0 / 2, 0.05), (L0 / 2, -W0 / 2, 0.05), (L0 / 2, W0 / 2, 0.05), (-L0 / 2, W0 / 2, 0.05),
+            (-L1 / 2, -W1 / 2, H), (L1 / 2, -W1 / 2, H), (L1 / 2, W1 / 2, H), (-L1 / 2, W1 / 2, H)], "m_paint", col, skip=("z1",))
+    g.box((-L0 / 2 + 0.05, -W0 / 2 + 0.05, 0.08), (L0 / 2 - 0.05, W0 / 2 - 0.05, 0.1), "m_paint", tuple(c * 0.6 for c in col))
+    for sy in (-1, 1):
+        for xr in (-0.9, 0.0, 0.9):
+            yy = sy * (W0 / 2 + (W1 - W0) / 2 * 0.5) + sy * 0.03
+            g.box((xr - 0.05, yy - 0.03, 0.15), (xr + 0.05, yy + 0.03, H - 0.05), "m_paint", tuple(c * 0.85 for c in col))
+        g.box((-1.25, sy * (W1 / 2 + 0.02) - 0.05, H - 0.4), (-1.05, sy * (W1 / 2 + 0.02) + 0.05, H - 0.2), "m_iron", ik.SOOT)
+        g.box((1.05, sy * (W1 / 2 + 0.02) - 0.05, H - 0.4), (1.25, sy * (W1 / 2 + 0.02) + 0.05, H - 0.2), "m_iron", ik.SOOT)
+    for k in range(9):
+        px, py = rng.uniform(-1.2, 1.2), rng.uniform(-0.6, 0.6)
+        sz = rng.uniform(0.15, 0.35)
+        c = jit(rng.choice([srgb("#8A7A62"), srgb("#5A5E62"), srgb("#B0A894"), srgb("#3A3A3A")]), rng, 0.1)
+        g.box((px - sz, py - sz * 0.7, 0.3 + rng.uniform(0, 0.4)), (px + sz, py + sz * 0.7, 0.3 + rng.uniform(0.45, 0.8)), "m_matte", c)
+    g.pop()
+
+
+def bike_stand(g, rng, x, y, z, rz=0.0):
+    """A Sheffield stand: one bent steel tube, an inverted U."""
+    g.push(vg.translate(x, y, z) @ vg.rot_z(rz))
+    pts = [(-0.35, 0.0, -0.05), (-0.35, 0.0, 0.62)] + \
+          [(-0.35 + 0.35 * (1 - math.cos(a)), 0.0, 0.62 + 0.18 * math.sin(a)) for a in np.linspace(0.3, math.pi - 0.3, 6)] + [(0.35, 0.0, 0.62), (0.35, 0.0, -0.05)]
+    g.tube(pts, 0.025, "m_alu", jit(tk.ALU, rng, 0.05), segs=6)
+    g.pop()
+
+
+def tyre_marks(g, rng, pts, z_fn, w=0.28, col=(0.2, 0.2, 0.2), dz=0.008):
+    """Rubber marks of lorries' tyres along a polyline on the yard: a pair of thin dark strips, a hair proud."""
+    P = np.asarray(pts, float)
+    for off in (-0.95, 0.95):
+        for a_, b_ in zip(P[:-1], P[1:]):
+            t = (b_ - a_) / np.linalg.norm(b_ - a_)
+            n = np.array([-t[1], t[0]])
+            p0, p1 = a_ + n * (off - w / 2), b_ + n * (off - w / 2)
+            p2, p3 = b_ + n * (off + w / 2), a_ + n * (off + w / 2)
+            c = jit(col, rng, 0.15)
+            n_ = max(1, int(np.linalg.norm(b_ - a_) / 0.8))
+            for i in range(n_):
+                f0, f1 = i / n_, (i + 1) / n_
+                q = [p0 + (p1 - p0) * f0, p0 + (p1 - p0) * f1, p3 + (p2 - p3) * f1, p3 + (p2 - p3) * f0]
+                g.add([(v[0], v[1], z_fn(*v) + dz) for v in q], [(0, 1, 2, 3)], "m_matte", c)
+
+
+def forklift(g, rng, x, y, z, rz=0.0):
+    """A counterbalance forklift: body and counterweight, the seat under an overhead guard, the mast with its forks
+    lowered, small solid tyres; works orange gone dull."""
+    col = jit(srgb("#B8703A"), rng, 0.05)
+    g.push(vg.translate(x, y, z) @ vg.rot_z(rz))
+    for (wx, r) in ((0.55, 0.32), (-0.75, 0.28)):
+        for sy in (-0.5, 0.5):
+            g.push(vg.frame((wx, sy, r), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
+            g.lathe([(0.0, -0.12), (r * 0.55, -0.12), (r, -0.1), (r, 0.1), (r * 0.55, 0.12), (0.0, 0.12)], 12, "m_matte", (0.05, 0.05, 0.05))
+            g.pop()
+    cbox(g, (-1.1, -0.55, 0.25), (0.75, 0.55, 0.95), "m_paint", col, ch=0.12)
+    cbox(g, (-1.25, -0.55, 0.25), (-0.7, 0.55, 1.15), "m_paint", dirty(col, 0.3), ch=0.2)
+    g.box((-0.6, -0.25, 0.95), (-0.15, 0.25, 1.3), "m_matte", (0.08, 0.08, 0.08))
+    for sx in (0.6, -0.85):
+        for sy in (-0.5, 0.5):
+            g.beam((sx, sy, 0.95), (sx * 0.9, sy, 2.1), 0.05, 0.05, "m_paint", (0.12, 0.12, 0.12), up=(1, 0, 0))
+    g.box((-0.9, -0.55, 2.1), (0.65, 0.55, 2.16), "m_paint", (0.12, 0.12, 0.12))
+    for sy in (-0.35, 0.35):
+        g.box((0.85, sy - 0.05, 0.1), (0.95, sy + 0.05, 2.3), "m_iron", ik.SOOT)
+        g.box((0.95, sy - 0.06, 0.08), (2.0, sy + 0.06, 0.13), "m_iron", ik.SOOT)
+        g.box((0.95, sy - 0.06, 0.08), (1.0, sy + 0.06, 0.9), "m_iron", ik.SOOT)
+    g.box((0.85, -0.42, 2.25), (0.95, 0.42, 2.32), "m_iron", ik.SOOT)
+    g.pop()
+
+
 def build_factory_modern(seed=1990):
     """industry_factory_1990_a: a works on an industrial estate of about 1990, 4 x 4 tiles."""
     rng = random.Random(seed)
     g = vg.Geo(seed)
     pad = ik.Pad(-15.45, 15.45, -15.45, 15.45, z=0.1, step=0.8, seed=91, relief=0.02, water=(0.42, 0.42, 0.44))
     pad.hole(-15.0, -3.0, 15.0, 15.0)
-    pad.hole(-15.0, -11.0, -6.0, -3.0)
-    for (cx, cy, rx, ry, d) in ((5.0, -6.0, 1.0, 0.6, 0.06), (13.5, -14.0, 0.9, 0.4, 0.06), (-9.0, -14.0, 0.8, 0.5, 0.05)):
+    pad.hole(-15.0, -9.0, -6.0, -3.0)
+    for (cx, cy, rx, ry, d) in ((5.0, -6.0, 1.0, 0.6, 0.06), (13.5, -14.0, 0.9, 0.4, 0.06), (1.6, -13.8, 0.7, 0.4, 0.05)):
         pad.dip(cx, cy, rx, ry, d)
+
+    def oil(X, Y):
+        k = np.ones_like(X)
+        for (cx, cy) in ((-0.8, -6.0), (3.8, -6.0)):
+            k = k * (1.0 - 0.28 * ik.smooth(1.0 - np.hypot((X - cx) / 1.6, (Y - cy) / 3.0)))
+        return np.stack([k, k, k * 0.98], 1)
+    pad.tints.append(oil)
     pad.build(g, "m_stone_concrete", (0.86, 0.86, 0.84), var=0.15, wet=0.4)
-    # the main shed with its dock doors, the lower annex beside it
-    main_col = srgb("#8C98A2")
-    clad_shed(g, rng, -15.0, -3.0, 8.0, 15.0, 8.0, 6.0, main_col, ops=[(0, 14.2, 3.0, 3.6, "dock"), (0, 18.8, 3.0, 3.6, "dock_up"), (0, 11.3, 1.0, 2.2, "door"),
-                                                                    (3, 9.0, 3.0, 1.2, "louvre"), (2, 6.0, 4.0, 4.6, "shutter")],
-              dado=2.2, dado_slot="m_stone_precast", rooflights=5, seed=seed + 1)
-    clad_shed(g, rng, 8.0, 3.0, 15.0, 15.0, 6.2, 6.0, srgb("#6E7E70"), ops=[(0, 3.5, 4.0, 4.4, "shutter_up"), (1, 6.0, 3.0, 1.0, "louvre")],
-              dado=2.2, dado_slot="m_stone_precast", rooflights=2, seed=seed + 2, walls=(0, 1, 2))
+    zf_ = pad.height
+    # the main shed and the annex: grey profiled cladding with a faded blue band under the eaves, blockwork dado, docks
+    clad_shed(g, rng, -15.0, -3.0, 8.0, 15.0, 8.0, 6.0, (0.9, 0.92, 0.94), ops=[(0, 14.2, 3.0, 3.6, "dock"), (0, 18.8, 3.0, 3.6, "dock_up"), (0, 11.3, 1.0, 2.2, "door"),
+                                                                            (3, 9.0, 3.0, 1.2, "louvre"), (2, 6.0, 4.0, 4.6, "shutter")],
+              dado=2.2, dado_slot="m_stone_precast", rooflights=5, seed=seed + 1, band=(6.2, 8.0, (0.58, 0.74, 0.92)))
+    clad_shed(g, rng, 8.0, 3.0, 15.0, 15.0, 6.2, 6.0, (0.78, 0.86, 0.78), ops=[(0, 3.5, 4.0, 4.4, "shutter_up"), (1, 6.0, 3.0, 1.0, "louvre")],
+              dado=2.2, dado_slot="m_stone_precast", rooflights=2, seed=seed + 2, walls=(0, 1, 2), band=(5.0, 6.2, (0.58, 0.74, 0.92)))
     g.box((-0.35, -3.6, -0.1), (8.0, -3.0, 1.2), "m_stone_concrete", (0.74, 0.74, 0.72))
+    for x0_ in (-0.33, 7.58):
+        g.box((x0_, -3.625, 0.0), (x0_ + 0.4, -3.6, 1.18), "m_paint", jit(srgb("#C8A23A"), rng, 0.05), skip=("y1",))
+    # roof extract fans and a plant platform on the main shed
+    for (fx, fy) in ((-10.0, 3.2), (-4.0, 3.2), (2.0, 3.2), (-7.0, 10.6)):
+        zr = 8.0 + (6.0 - abs(fy - 6.0)) * math.tan(math.radians(6.0))
+        g.lathe([(0.0, zr - 0.1), (0.55, zr - 0.1), (0.55, zr + 0.5), (0.65, zr + 0.6), (0.65, zr + 0.75), (0.0, zr + 0.85)], 12, "m_alu", jit(tk.ALU, rng, 0.04),
+                center=(fx, fy, 0.0))
     g.anchor("loading_a", (-0.8, -9.5, 0.0))
     g.anchor("loading_b", (3.8, -9.5, 0.0))
-    # dock bay markings on the apron (yellow lines, no words)
+    # dock bay markings, the wheel guides at each dock, the lorries' tyre marks swinging in from the gate
     for xm in (-3.1, 1.5, 6.1):
-        z = pad.height(xm, -9.0)
-        g.add([(xm - 0.06, -14.6, z + 0.012), (xm + 0.06, -14.6, z + 0.012), (xm + 0.06, -3.7, z + 0.012), (xm - 0.06, -3.7, z + 0.012)], [(0, 1, 2, 3)], "m_paint",
-              jit(srgb("#C8A23A"), rng, 0.06))
-    # the office pod: two storeys at the front left, brick below, ribbon windows, a glazed entrance, a flat roof
-    ox0, ox1, oy0, oy1, oz = -15.0, -6.0, -11.0, -3.0, 6.8
+        c_ = jit(srgb("#C8A23A"), rng, 0.06)
+        ys_ = np.linspace(-14.6, -3.7, 12)
+        for ya_, yb_ in zip(ys_[:-1], ys_[1:]):
+            g.add([(xm - 0.06, ya_, zf_(xm, ya_) + 0.016), (xm + 0.06, ya_, zf_(xm, ya_) + 0.016), (xm + 0.06, yb_, zf_(xm, yb_) + 0.016),
+                   (xm - 0.06, yb_, zf_(xm, yb_) + 0.016)], [(0, 1, 2, 3)], "m_paint", c_)
+    for xm in (-0.8, 3.8):
+        for sx in (-1.45, 1.45):
+            ik.pipe(g, [(xm + sx, -7.4, 0.15), (xm + sx, -7.4, 0.55), (xm + sx, -3.9, 0.55), (xm + sx, -3.9, 0.15)], 0.06, col=jit(srgb("#C8A23A"), rng, 0.05),
+                    slot="m_paint", segs=6)
+    tyre_marks(g, rng, [(1.6, -15.2), (1.8, -12.6), (2.9, -10.2), (3.8, -7.0), (3.8, -4.4)], zf_)
+    tyre_marks(g, rng, [(1.0, -15.2), (0.6, -12.6), (-0.4, -10.0), (-0.8, -7.0)], zf_, dz=0.012)
+    # the office: brick, two storeys of ribbon windows, a glazed entrance bay on its front with a canopy on slim columns
+    ox0, ox1, oy0, oy1, oz = -15.0, -6.0, -9.0, -3.0, 6.8
     osh = pt.Shell(ox0, oy0, ox1, oy1, -0.15, oz)
-    rib = [(w_, h_, osh.opening(k, s_, w_, z0, h_, reveal=0.15)) for (k, s_, w_, z0, h_) in ((0, 3.2, 5.6, 0.9, 1.6), (0, 4.5, 8.2, 4.1, 1.5), (3, 4.0, 6.4, 0.9, 1.6),
-                                                                                         (3, 4.0, 6.4, 4.1, 1.5), (1, 3.0, 4.0, 4.1, 1.5))]
-    ent = osh.opening(0, 7.6, 2.4, 0.0, 3.1, reveal=0.1)
-    osh.build(g, lambda k, s_, z: ("m_brick_red", (0.86, 0.66, 0.56)) if z < 3.6 else ("m_clad_profiled", jit(srgb("#B8BCC0"), rng, 0.02)), zsplit=[3.6],
+    rib = [(w_, h_, osh.opening(k, s_, w_, z0, h_, reveal=0.15)) for (k, s_, w_, z0, h_) in ((0, 2.9, 4.6, 0.9, 1.6), (0, 2.9, 4.6, 4.1, 1.5), (3, 3.0, 4.4, 0.9, 1.6),
+                                                                                         (3, 3.0, 4.4, 4.1, 1.5), (1, 3.4, 3.2, 4.1, 1.5))]
+    osh.build(g, lambda k, s_, z: ("m_brick_red", (0.92, 0.78, 0.7)) if z < oz - 0.6 else ("m_plaster_white", (0.92, 0.92, 0.9)), zsplit=[3.4, oz - 0.6],
               uvoff=(rng.uniform(0, 2), 0), shade=lambda v: 0.86 + 0.14 * min(max(v[2] / 2.0, 0), 1), cell=2.0, bevel=False, walls=(0, 1, 3))
+    pt.band(g, osh, 3.4, 0.24, 0.05, "m_stone_precast", (0.86, 0.85, 0.82), walls=(0, 1, 3), bevel=False)
     for (w_, h_, f) in rib:
         g.push(f)
-        tk.ribbon(g, w_, h_, rng, bay=1.2, frame=tk.ALU_DARK, glass="glass_office", depth=3.0, sill=False, blinds=0.4, open_some=0.0)
+        tk.ribbon(g, w_, h_, rng, bay=1.15, frame=tk.ALU_DARK, glass="glass_office", depth=3.0, sill=False, blinds=0.4, open_some=0.0)
         g.box((-w_ / 2 - 0.05, -0.1, -0.06), (w_ / 2 + 0.05, 0.02, 0.012), "m_alu", tk.ALU_DARK)
         g.pop()
-    g.push(ent)
-    tk.curtain(g, 2.4, 3.1, rng, bay=1.2, floor=3.1, spandrel=0.0, mull=tk.ALU_DARK, glass="glass_office", depth=3.0, blinds=0.0)
-    g.box((-1.8, -1.6, 3.1), (1.8, 0.0, 3.3), "m_alu", tk.ALU_DARK)
-    g.pop()
-    tk.flat_roof(g, ox0, oy0, ox1, oy1, oz, rng, parapet=0.5, wall=0.2, parapet_slot="m_clad_profiled", parapet_col=(0.7, 0.72, 0.74), coping="m_alu",
+    tk.flat_roof(g, ox0, oy0, ox1, oy1, oz, rng, parapet=0.5, wall=0.2, parapet_slot="m_plaster_white", parapet_col=(0.9, 0.9, 0.88), coping="m_alu",
                  coping_col=tk.ALU_DARK, surface="m_paving_gravel", col=(0.5, 0.5, 0.49), puddles=1, seed=seed + 3, edges=(0, 1, 3))
-    g.box((-12.0, -8.0, oz), (-9.6, -6.0, oz + 1.2), "m_alu", jit(tk.ALU, rng, 0.04))
+    g.box((-12.6, -6.8, oz), (-10.4, -5.0, oz + 1.2), "m_alu", jit(tk.ALU, rng, 0.04))
+    ex0, ex1, ey0 = -9.6, -6.08, -10.3
+    esh = pt.Shell(ex0, ey0, ex1, oy0 + 0.25, -0.15, oz + 0.7)
+    ent = esh.opening(0, (ex1 - ex0) / 2, ex1 - ex0 - 0.6, 0.0, oz + 0.2, reveal=0.12)
+    esh.build(g, ("m_brick_red", (0.86, 0.72, 0.64)), walls=(0, 1, 3), cell=2.0, bevel=False, uvoff=(rng.uniform(0, 2), 0))
+    g.push(ent)
+    tk.curtain(g, ex1 - ex0 - 0.6, oz + 0.2, rng, bay=1.0, floor=3.4, spandrel=0.35, mull=tk.ALU_DARK, glass="glass_office", depth=1.0, blinds=0.0)
+    g.pop()
+    g.box((ex0 - 0.1, ey0 - 0.1, oz + 0.7), (ex1 + 0.1, oy0 + 0.25, oz + 0.85), "m_alu", tk.ALU_DARK)
+    g.box((ex0 - 0.6, ey0 - 1.5, 3.05), (ex1 + 0.5, ey0, 3.3), "m_alu", tk.ALU_DARK)
+    g.box((ex0 - 0.55, ey0 - 1.45, 3.04), (ex1 + 0.45, ey0 - 0.05, 3.05), "nosnow_under", (0.6, 0.6, 0.6))
+    for x_ in (ex0 - 0.3, ex1 + 0.2):
+        g.beam((x_, ey0 - 1.3, -0.05), (x_, ey0 - 1.3, 3.05), 0.12, 0.12, "m_alu", tk.ALU_DARK, up=(1, 0, 0))
     for k in range(3):
-        g.beam((-6.6 + k * 0.6, -12.2, 0.1), (-6.6 + k * 0.6, -12.2, 7.6), 0.06, 0.06, "m_alu", tk.ALU, up=(1, 0, 0), taper=0.6)
-    g.anchor("door", (-7.4, -11.8, 0.0))
-    # the car park in front of the office: asphalt, white bay lines, a kerbed planting strip
-    cz = pad.height(-10.0, -13.4)
-    g.box((-15.2, -15.3, cz - 0.1), (-4.2, -11.6, cz + 0.03), "m_road_tarmac" if "m_road_tarmac" in mats.SLOTS else "m_stone_concrete", (0.32, 0.32, 0.33))
-    for k in range(5):
-        x = -14.6 + k * 2.4
-        g.add([(x - 0.05, -15.2, cz + 0.035), (x + 0.05, -15.2, cz + 0.035), (x + 0.05, -12.6, cz + 0.035), (x - 0.05, -12.6, cz + 0.035)], [(0, 1, 2, 3)], "m_paint",
-              (0.85, 0.85, 0.82))
-        if k < 4:
-            g.anchor(f"park_{'abcd'[k]}", (x + 1.2, -13.9, cz + 0.03))
-    g.box((-15.2, -11.6, cz - 0.1), (-6.4, -11.0, cz + 0.18), "m_stone_concrete", (0.8, 0.8, 0.78))
+        g.box((ex0 + 0.4 + k * 1.2, ey0 - 0.9, 3.02), (ex0 + 0.9 + k * 1.2, ey0 - 0.7, 3.035), "emit_window", (0.9, 0.95, 1.0))
+    g.anchor("door", ((ex0 + ex1) / 2, ey0 - 0.6, 0.0))
+    # the forecourt of slabs with bike stands; flagpoles
+    fz = zf_(-7.8, -11.0)
+    g.box((-10.3, -12.0, fz - 0.1), (-4.4, oy0 - 0.02, fz + 0.06), "m_paving_slab", (0.86, 0.85, 0.82))
+    for k in range(4):
+        bike_stand(g, rng, -5.2, -11.4 + k * 0.75, fz + 0.06, 90.0)
+    for k in range(3):
+        g.beam((-4.8 + k * 0.0, -9.6 - k * 0.6, fz), (-4.8, -9.6 - k * 0.6, fz + 7.4), 0.06, 0.06, "m_alu", tk.ALU, up=(1, 0, 0), taper=0.6)
+    # the car park: asphalt within precast kerbs, two staff bays marked, a planting strip along the front
+    cx0, cx1, cy0, cy1 = -15.2, -10.5, -14.6, -9.3
+    cz = zf_(-12.8, -12.0)
+    g.box((cx0, cy0, cz - 0.1), (cx1, cy1, cz + 0.03), "m_stone_concrete", (0.34, 0.34, 0.35))
+    for (a_, b_) in (((cx0, cy0), (cx1, cy0)), ((cx1, cy0), (cx1, cy1)), ((cx0, cy1), (cx1, cy1))):
+        g.beam((a_[0], a_[1], cz + 0.06), (b_[0], b_[1], cz + 0.06), 0.15, 0.2, "m_stone_precast", (0.86, 0.86, 0.84), up=Z)
+    for k in range(3):
+        x = cx0 + 0.2 + k * 2.3
+        g.add([(x - 0.05, cy0 + 0.2, cz + 0.035), (x + 0.05, cy0 + 0.2, cz + 0.035), (x + 0.05, cy0 + 4.9, cz + 0.035), (x - 0.05, cy0 + 4.9, cz + 0.035)], [(0, 1, 2, 3)],
+              "m_paint", (0.86, 0.86, 0.82))
+    for k in range(2):
+        g.anchor(f"park_{'ab'[k]}", (cx0 + 1.35 + k * 2.3, (cy0 + cy1) / 2, cz + 0.03))
+    bz = zf_(-10.0, -15.0)
+    g.box((-15.2, -15.4, bz - 0.1), (-4.4, -14.75, bz + 0.25), "m_stone_precast", (0.84, 0.84, 0.82))
+    g.box((-15.1, -15.3, bz + 0.25), (-4.5, -14.85, bz + 0.3), "m_paving_mud", (0.42, 0.36, 0.3))
     P = []
     pr = random.Random(seed + 9)
-    for k in range(12):
-        ik.plant(P, "flowers_patch_a" if k % 4 == 0 else "grass_tuft_a", (-14.8 + k * 0.72, -11.3, cz + 0.17), pr, 0.45 if k % 4 == 0 else 1.0)
-    # the yard: a parked trailer, pallets, a skip, an LPG tank, a dust extractor and its cyclone on the annex side
-    trailer(g, rng, -0.8, -9.5, 0.0, L=11.2)
-    # the stock ground on the right of the yard: the engine stacks the goods here (pile_goods_0..5)
-    piles(g, "goods", (9.4, 11.8, 14.2), (-11.4, -8.0), pad.height)
-    for k in range(4):
-        x, y = -2.8 + (k % 2) * 1.3, -14.4 + (k // 2) * 1.1
-        for j in range(rng.randint(3, 6)):
-            g.box((x - 0.6, y - 0.5, pad.height(x, y) + j * 0.15), (x + 0.6, y + 0.5, pad.height(x, y) + j * 0.15 + 0.14), "m_timber_bare", jit(srgb("#B09878"), rng, 0.08))
-    g.hexa([(3.6, -14.6, 0.05), (5.4, -14.6, 0.05), (5.4, -13.2, 0.05), (3.6, -13.2, 0.05), (3.2, -14.8, 1.2), (5.8, -14.8, 1.2), (5.8, -13.0, 1.2), (3.2, -13.0, 1.2)],
-           "m_paint", jit(srgb("#2E5A3A"), rng, 0.06), skip=("z1",))
-    g.push(vg.frame((13.0, 0.2, 1.1), (0, 1, 0), (0, 0, 1), (1, 0, 0)))
-    g.lathe([(0.0, -1.6), (0.6, -1.5), (0.8, -1.2), (0.8, 1.2), (0.6, 1.5), (0.0, 1.6)], 14, "m_paint", (0.86, 0.86, 0.84))
+    for k in range(13):
+        x = -14.8 + k * 0.8
+        ik.plant(P, "flowers_patch_b" if k % 4 == 1 else "grass_tuft_a", (x, -15.05, bz + 0.28), pr, 0.42 if k % 4 == 1 else 0.9)
+    for k in range(6):
+        x = -14.5 + k * 1.8
+        g.blob((x, -15.05, bz + 0.55), (0.45, 0.3, 0.38), "m_matte", jit(srgb("#4A5A32"), rng, 0.12), seed=rng.randrange(9999), detail=1, lump=0.25, col_var=0.2)
+    g.box((-10.3, -14.75, fz - 0.1), (-4.4, -12.0, fz + 0.05), "m_paving_slab", (0.84, 0.83, 0.8))
+    g.box((-10.2, -14.6, fz + 0.05), (-8.2, -12.2, fz + 0.3), "m_stone_precast", (0.84, 0.84, 0.82))
+    g.box((-10.1, -14.5, fz + 0.3), (-8.3, -12.3, fz + 0.32), "m_paving_mud", (0.42, 0.36, 0.3))
+    for k in range(3):
+        g.blob((-9.2, -14.0 + k * 0.75, fz + 0.65), (0.5, 0.35, 0.42), "m_matte", jit(srgb("#4E5E36"), rng, 0.12), seed=rng.randrange(9999), detail=1, lump=0.25,
+               col_var=0.2)
+    # a smoking shelter by the shed wall: a steel frame, a curved clear roof, a bin
+    shx, shy = -4.6, -4.0
+    for (px_, py_) in ((shx - 1.1, shy - 0.6), (shx + 1.1, shy - 0.6)):
+        g.beam((px_, py_, zf_(px_, py_)), (px_, py_, 2.3), 0.07, 0.07, "m_paint", jit(srgb("#3E4A56"), rng, 0.05), up=(1, 0, 0))
+    for k in range(6):
+        a0, a1 = math.pi * k / 6, math.pi * (k + 1) / 6
+        y0_, z0_ = shy - 0.6 + 0.6 * (1 - math.cos(a0)), 2.3 + 0.35 * math.sin(a0)
+        y1_, z1_ = shy - 0.6 + 0.6 * (1 - math.cos(a1)), 2.3 + 0.35 * math.sin(a1)
+        g.add([(shx - 1.2, y0_, z0_), (shx + 1.2, y0_, z0_), (shx + 1.2, y1_, z1_), (shx - 1.2, y1_, z1_)][::-1], [(0, 1, 2, 3)], "m_matte", (0.72, 0.76, 0.74))
+    g.box((shx - 1.0, shy + 0.3, 0.45), (shx + 1.0, shy + 0.55, 0.5), "m_timber_bare", jit(srgb("#8A7A62"), rng, 0.08))
+    g.lathe([(0.0, 0.0), (0.2, 0.0), (0.2, 0.9), (0.0, 0.9)], 10, "m_paint", jit(srgb("#2E4A3A"), rng, 0.06), center=(shx + 1.5, shy - 0.4, zf_(shx + 1.5, shy - 0.4)))
+    # the yard: skips, stacks of stillages, pallets, a caged LPG tank, floodlights
+    skip_bin(g, rng, 6.9, -13.6, zf_(6.9, -13.6), 90.0)
+    skip_bin(g, rng, 6.9, -9.6, zf_(6.9, -9.6), 90.0, col=jit(srgb("#3A5A7A"), rng, 0.06))
+    for k in range(6):
+        x_, y_ = 6.3 + (k % 2) * 1.3, -6.9 + (k // 2) * 1.1
+        for j in range(1 + (k % 3 != 2)):
+            stillage(g, rng, x_, y_, zf_(x_, y_) + j * 0.96, rz=rng.uniform(-3, 3), load=(j == 0 or rng.random() < 0.5))
+    forklift(g, rng, 4.0, -8.8, zf_(4.0, -8.8), 35.0)
+    for k in range(3):
+        x_, y_ = -3.8 + 0.0, -6.0 - k * 1.1
+        for j in range(rng.randint(4, 8)):
+            g.box((x_ - 0.6, y_ - 0.5, zf_(x_, y_) + j * 0.15), (x_ + 0.6, y_ + 0.5, zf_(x_, y_) + j * 0.15 + 0.14), "m_timber_bare", jit(srgb("#B09878"), rng, 0.08))
+    tx, ty = 13.0, 0.2
+    g.push(vg.frame((tx, ty, 1.1), (0, 1, 0), (0, 0, 1), (1, 0, 0)))
+    g.lathe([(0.0, -1.6), (0.6, -1.5), (0.8, -1.2), (0.8, 1.2), (0.6, 1.5), (0.0, 1.6)], 14, "m_paint", (0.9, 0.9, 0.88))
     g.pop()
     for sx in (-0.8, 0.8):
-        g.box((13.0 + sx - 0.12, -0.4, 0.0), (13.0 + sx + 0.12, 0.8, 0.45), "m_stone_concrete", (0.76, 0.75, 0.72))
+        g.box((tx + sx - 0.12, ty - 0.6, 0.0), (tx + sx + 0.12, ty + 0.6, 0.45), "m_stone_concrete", (0.76, 0.75, 0.72))
+    cx0_, cx1_, cy0_, cy1_ = 10.8, 15.2, -1.4, 1.8
+    cc = jit(srgb("#5A6A5E"), rng, 0.05)
+    corners = [(cx0_, cy0_), (cx1_, cy0_), (cx1_, cy1_), (cx0_, cy1_), (cx0_, cy0_)]
+    for (a_, b_) in zip(corners[:-1], corners[1:]):
+        L = math.dist(a_, b_)
+        n = max(1, int(L / 1.6))
+        for i in range(n + 1):
+            if i == 0:
+                continue
+            px_, py_ = a_[0] + (b_[0] - a_[0]) * i / n, a_[1] + (b_[1] - a_[1]) * i / n
+            g.beam((px_, py_, 0.0), (px_, py_, 2.2), 0.06, 0.06, "m_iron", cc, up=(1, 0, 0))
+        for zz in (0.1, 1.1, 2.2):
+            g.beam((a_[0], a_[1], zz), (b_[0], b_[1], zz), 0.04, 0.04, "m_iron", cc, up=Z)
+        for i in range(int(L / 0.15)):
+            f = (i + 0.5) / int(L / 0.15)
+            px_, py_ = a_[0] + (b_[0] - a_[0]) * f, a_[1] + (b_[1] - a_[1]) * f
+            g.beam((px_, py_, 0.1), (px_, py_, 2.2), 0.01, 0.01, "m_iron", cc, up=(1, 0, 0))
+    for (lx, ly) in ((-3.6, -14.2), (8.0, -4.4)):
+        g.lathe([(0.0, 0.0), (0.14, 0.0), (0.09, 8.0), (0.0, 8.0)], 8, "m_paint", jit(srgb("#5A6268"), rng, 0.05), center=(lx, ly, zf_(lx, ly) - 0.05))
+        g.box((lx - 0.35, ly - 0.25, 7.8), (lx + 0.35, ly + 0.25, 8.1), "m_alu", tk.ALU_DARK)
+        g.anchor(f"light_flood_{'ab'[0 if lx < 0 else 1]}", (lx, ly, 7.75))
+    # the dust extractor, its cyclone and the slim flue at the back of the annex
     g.lathe([(0.0, 6.2), (0.9, 6.2), (0.9, 8.6), (0.25, 10.0), (0.25, 10.4), (0.0, 10.4)], 14, "m_alu", jit(tk.ALU, rng, 0.04), center=(13.6, 9.0, 0.0))
     ik.pipe(g, [(13.6, 9.0, 10.4), (13.6, 9.0, 11.2), (11.6, 9.0, 11.2), (11.6, 9.0, 7.4)], 0.22, col=tk.ALU, slot="m_alu", segs=8)
     g.lathe([(0.12, 6.0), (0.12, 12.5), (0.16, 12.6)], 8, "m_alu", tk.ALU_DARK, center=(10.2, 12.0, 0.0), cap_ends=False)
     g.anchor("chimney_a", (10.2, 12.0, 12.7))
-    # the palisade fence along the front with its sliding gate (open), the gatehouse barrier
-    zf_ = pad.height
-    for (xa, xb) in ((-4.0, -1.0), (7.0, 15.3)):
+    # the stock ground on the right of the yard: the engine stacks the goods here (pile_goods_0..5)
+    piles(g, "goods", (9.4, 11.8, 14.2), (-11.4, -8.0), pad.height)
+    # the box trailer at the first dock
+    trailer(g, rng, -0.8, -9.5, 0.0, L=11.2)
+    # the palisade fence along the front with its gate open, the barrier
+    for (xa, xb) in ((-4.3, -1.6), (5.4, 15.3)):
         for x in np.arange(xa, xb, 0.24):
             z = zf_(x, -15.2)
             g.beam((x, -15.25, z - 0.1), (x, -15.25, z + 2.2), 0.05, 0.03, "m_paint", jit(srgb("#2E4A3A"), rng, 0.04), up=(0, -1, 0))
         for zz in (0.4, 1.8):
             g.beam((xa, -15.2, zz), (xb, -15.2, zz), 0.06, 0.04, "m_paint", srgb("#2E4A3A"), up=Z)
-    g.box((3.4, -15.3, 0.0), (3.7, -14.9, 1.2), "m_paint", jit(srgb("#C8A23A"), rng, 0.05))
-    g.beam((3.55, -15.1, 1.05), (-0.5, -15.1, 1.05), 0.07, 0.07, "m_paint", (0.85, 0.82, 0.78), up=Z)
-    ik.weeds_along(P, (15.2, -2.6), (15.2, -6.0), pr, zf_, every=1.6, side=1, big=0.1, skip=0.5)
-    ik.weeds_along(P, (15.2, -13.4), (15.2, -15.0), pr, zf_, every=1.6, side=1, big=0.1, skip=0.5)
+    g.box((5.0, -15.3, 0.0), (5.3, -14.9, 1.2), "m_paint", jit(srgb("#C8A23A"), rng, 0.05))
+    g.beam((5.15, -15.1, 1.05), (-1.2, -15.1, 1.05), 0.07, 0.07, "m_paint", (0.85, 0.82, 0.78), up=Z)
+    for k in range(int(6.2 / 0.25)):
+        if k % 2:
+            x = 4.9 - k * 0.25
+            g.box((x - 0.125, -15.14, 1.0), (x + 0.125, -15.06, 1.1), "m_paint", (0.75, 0.15, 0.12))
+    ik.weeds_along(P, (15.2, -2.6), (15.2, -5.6), pr, zf_, every=1.6, side=1, big=0.1, skip=0.5)
+    ik.weeds_along(P, (15.2, -13.6), (15.2, -15.0), pr, zf_, every=1.6, side=1, big=0.1, skip=0.5)
     return {"main": g, "parts": [], "plants": P, "age": 0.45}
 
 
@@ -2153,8 +2363,11 @@ ASSETS["industry_factory_1990_a"] = dict(
     build=build_factory_modern, category="building", footprint=[4, 4], footprint_m=[32.0, 32.0], age=0.45, bevel=0.008, strict=True,
     extra=dict(industry="factory", era="contemporary", years=[1945, 2100], cargo={"accepts": ["steel"], "produces": ["goods"]}),
     cam={"far": dict(shot=(200.0, 135.0, 1.4, 40.0), target=(0, 0, 3.0)), "near": dict(shot=(56.0, 85.0, 2.0, 24.0), target=(0.0, -8.0, 3.0))},
-    notes="Factory on an industrial estate of about 1990 on 4 x 4 tiles, making goods from steel: a portal-frame shed in grey-blue profiled "
-          "cladding over a blockwork dado with roof lights, two dock doors with black dock shelters (one open: loading_a, loading_b), a lower "
-          "green annex with a roller shutter, a dust extractor and cyclone and a slim flue (chimney_a), a two-storey office pod with ribbon "
-          "windows and a glazed entrance (door), flagpoles, a car park with bays (park_a..d), a concrete yard with yellow bay lines, a box "
-          "trailer at the first dock, a stock ground on the right where the engine stacks the goods (pile_goods_0..5), pallets, a skip, an LPG tank, a palisade fence and a barrier at the gate." + _N)
+    notes="Factory on an industrial estate of about 1990 on 4 x 4 tiles, making goods from steel: a portal-frame shed in grey profiled "
+          "cladding with a faded blue band under the eaves over a blockwork dado, roof lights and extract fans, two dock doors with black dock "
+          "shelters and yellow wheel guides (one open: loading_a, loading_b), a lower green annex with the same band and a roller shutter, a dust "
+          "extractor and a slim flue (chimney_a), a two-storey brick office with ribbon windows and a rendered top, a glazed entrance bay with a "
+          "canopy and its lights (door), a forecourt with bike stands and flagpoles, a kerbed car park with two staff bays "
+          "(park_a, park_b), planting along the front, a smoking shelter, a concrete yard with yellow bay lines, oil stains and lorries' tyre "
+          "marks, a box trailer at the first dock, a forklift, skips, stacked stillages, pallets, a caged LPG tank, floodlights (light_flood_a/b), a stock "
+          "ground on the right where the engine stacks the goods (pile_goods_0..5), a palisade fence and a striped barrier at the gate." + _N)

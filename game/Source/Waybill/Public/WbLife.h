@@ -229,6 +229,7 @@ private:
 
 	FWbLifeRender Render;
 	FWbLifeWorld World;
+	uint32 GroundRevision = 0;   // big maps and memory: the terrain's ground window this grid was built for
 	TArray<FAgent> Agents;
 	TArray<FHerd> Herds;
 	TArray<FStation> Stations;

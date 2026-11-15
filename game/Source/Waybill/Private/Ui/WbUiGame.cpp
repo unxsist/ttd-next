@@ -781,21 +781,21 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		Opt(TEXT("undo"), TEXT("Take back"), TEXT("Back to plain track: a fifth of the difference is paid back."));
 		Add(TEXT("rail"), TEXT("guideway"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320, TEXT("maglev"));
 		// ---- road (docs/core/api.md 20.2) ----
-		Add(TEXT("road"), TEXT("road"), TEXT("Road"), TEXT("Drag to build a road. It joins the towns' roads: your buses and lorries use both."), TEXT("tile"), 0, TEXT("road_piece"));
+		Add(TEXT("road"), TEXT("road"), TEXT("Road"), TEXT("Drag from tile to tile, with one corner at most. Its ends join the towns' streets: your buses and lorries use both."), TEXT("tile"), 0, TEXT("road_piece"));
 		Opt(TEXT("road_piece"), TEXT("Street"), TEXT("A street: what towns build, fine for buses and lorries."));
 		Opt(TEXT("road"), TEXT("Main road"), TEXT("A wider main road between towns."));
-		Add(TEXT("road"), TEXT("road.stop"), TEXT("Bus stop"), TEXT("Click a straight road to put a bus stop on it, or beside a road for a bay. It joins a station within reach, or starts one."), TEXT("stop"), 0, TEXT("bus_stop_b"));
+		Add(TEXT("road"), TEXT("road.stop"), TEXT("Bus stop"), TEXT("Click near a road: a stop goes onto the nearest straight road, a bay opens onto the road beside it. It joins a station within reach, or starts one."), TEXT("stop"), 0, TEXT("bus_stop_b"));
 		Opt(TEXT("road_piece"), TEXT("On the road"), TEXT("Buses stop on the road itself: it must be straight there."));
 		Opt(TEXT("station_parts"), TEXT("Bay"), TEXT("A bay beside the road, opening onto it: buses pull in out of the way."));
-		Add(TEXT("road"), TEXT("road.bay"), TEXT("Lorry stop"), TEXT("Click a straight road for a lorry stop on it, or beside a road for a loading bay, where lorries load and unload cargo."), TEXT("stop"), 0, TEXT("lorry_bay_b"));
+		Add(TEXT("road"), TEXT("road.bay"), TEXT("Lorry stop"), TEXT("Click near a road: a lorry stop goes onto the nearest straight road, a loading bay opens onto the road beside it. Lorries load and unload cargo there."), TEXT("stop"), 0, TEXT("lorry_bay_b"));
 		Opt(TEXT("road_piece"), TEXT("On the road"), TEXT("Lorries stop on the road itself: it must be straight there."));
 		Opt(TEXT("station_parts"), TEXT("Bay"), TEXT("A loading bay beside the road, opening onto it."));
 		Add(TEXT("road"), TEXT("road.depot"), TEXT("Road depot"), TEXT("Click beside a road to build a depot opening onto it. Buses and lorries are bought there."), TEXT("depot"), 0, TEXT("road_depot"));
 		// ---- water (docs/core/api.md 22) ----
 		Add(TEXT("water"), TEXT("water.canal"), TEXT("Canal"), TEXT("Drag to dig a canal, straight or with one corner. Ships sail on rivers, canals and the sea."), TEXT("tile"), 450, TEXT("canal"));
-		Add(TEXT("water"), TEXT("water.lock"), TEXT("Lock"), TEXT("Click a canal or river where the land rises: a lock lifts ships from one level to the next."), TEXT("lock"), 2500, TEXT("canal_lock_b"));
-		Add(TEXT("water"), TEXT("water.quay"), TEXT("Quay"), TEXT("Drag along a shore to build a quay where ships load and unload: it joins a station within reach, or starts one."), TEXT("quay tile"), 0, TEXT("dock"));
-		Add(TEXT("water"), TEXT("water.shipyard"), TEXT("Shipyard"), TEXT("Click on the shore to build a shipyard. Ships are bought there."), TEXT("shipyard"), 0, TEXT("ship_depot"));
+		Add(TEXT("water"), TEXT("water.lock"), TEXT("Lock"), TEXT("Click a canal or river where the land rises: the lock goes through or next to that tile and lifts ships from one level to the next."), TEXT("lock"), 2500, TEXT("canal_lock_b"));
+		Add(TEXT("water"), TEXT("water.quay"), TEXT("Quay"), TEXT("Drag along a shore, 1 to 8 tiles, its front to the water: ships load and unload there. It joins a station within reach, or starts one."), TEXT("quay tile"), 0, TEXT("dock"));
+		Add(TEXT("water"), TEXT("water.shipyard"), TEXT("Shipyard"), TEXT("Click on the shore: the shipyard opens onto the water. Ships are bought there."), TEXT("shipyard"), 0, TEXT("ship_depot"));
 		// ---- air ----
 		Add(TEXT("air"), TEXT("air.airport"), TEXT("Airport"), TEXT("Click on open, level land to build an airport. Planes need room: big maps, long distances."), TEXT("airport"), 0, TEXT("airport"));
 		// ---- in every mode ----
@@ -804,7 +804,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		Opt(TEXT("lower_land"), TEXT("Lower"), TEXT("Lower a corner of the land a metre."));
 		Opt(TEXT("raise_land"), TEXT("Raise a tile"), TEXT("Raise the four corners of a tile a metre."));
 		Opt(TEXT("lower_land"), TEXT("Lower a tile"), TEXT("Lower the four corners of a tile a metre."));
-		Add(TEXT("shared"), TEXT("remove"), TEXT("Remove"), TEXT("Drag along what you built to take it up: track, roads, canals. A fifth of its price comes back."), TEXT(""), 0, TEXT("remove"));
+		Add(TEXT("shared"), TEXT("remove"), TEXT("Remove"), TEXT("Drag along what you built to take it up: a drag that starts on track takes track, one on a road takes the road. A fifth of its price comes back."), TEXT(""), 0, TEXT("remove"));
 		static const TCHAR* const Coming[] = { TEXT("road"), TEXT("water"), TEXT("air") };
 		for (FWbVmTool& T : M.Tools)
 		{

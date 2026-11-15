@@ -448,6 +448,7 @@ void AWbTerrain::QueueRebuildJob(uint64 Key)
 
 void AWbTerrain::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (KindTask.IsValid()) { KindTask.Wait(); }   // perf-cpu
 	WaitGround();
 	WaitChunkJobs();
 	Super::EndPlay(Reason);
@@ -455,6 +456,7 @@ void AWbTerrain::EndPlay(const EEndPlayReason::Type Reason)
 
 void AWbTerrain::WaitGround()
 {
+	if (KindTask.IsValid()) { KindTask.Wait(); FinishKindMap(); }   // perf-cpu: its workers read the land too
 	while (GroundReaders.load() > 0) { FPlatformProcess::Sleep(0.0f); }   // the life's grid being built off the thread
 	if (Jobs.Num() > 0) { WaitChunkJobs(); }
 	if (!NextGround.IsValid()) { return; }
@@ -571,12 +573,10 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	// big maps and memory: past 8 km the kind map's cells are 4 m (an 8 m tile is still two cells; 16 km would be 1.3 GB at 2 m).
 	KindCell = FMath::Max(Map->SizeX(), Map->SizeY()) > FWbTune::Get().F(TEXT("terrain.kind_2m_max_m"), 8192.0f) ? 4.0 : 2.0;
 	KindN = FMath::RoundToInt32(KindSize / KindCell);
-	BuildKindMap();
-	Stage(TEXT("kind map"));
-	TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
+	BuildKindMap();   // perf-cpu: started on worker threads; FinishKindMap (Tick) puts it on the card
+	Stage(TEXT("kind map started"));
 	TerrainMaterial->SetVectorParameterValue(TEXT("KindRect"),
 		FLinearColor(float(KindMin * Wb::CmPerM), float(-(KindMin + KindSize) * Wb::CmPerM), float(1.0 / (KindSize * Wb::CmPerM)), float(KindN)));
-	TerrainMaterial->SetTextureParameterValue(TEXT("ParcelMap"), ParcelMap);
 	SetGroundParams();
 	TerrainMaterial->SetScalarParameterValue(TEXT("MapSize"), float(FMath::Max(Map->SizeX(), Map->SizeY())));
 	ApplyTune();
@@ -775,26 +775,50 @@ FColor AWbTerrain::KindTexel(double X, double Y, FColor& OutParcel) const
 
 void AWbTerrain::BuildKindMap()
 {
+	// perf-cpu: 82 million texels on a 32 km region (15 s even across all cores): worked out on worker threads while the
+	// rest of the world is made (objects, railway, woods), put on the card by FinishKindMap. The land, the ground's fields
+	// and the map are not changed meanwhile: the fields' window waits (FollowGround), the land's changes are redone after.
 	KindPixels.SetNumUninitialized(KindN * KindN);
 	ParcelPixels.SetNumUninitialized(KindN * KindN);
-	ParallelFor(KindN, [this](int32 J)
+	const double T0 = FPlatformTime::Seconds();
+	KindTask = Async(EAsyncExecution::ThreadPool, [this, T0]()
 	{
-		// Row J runs along Unreal +Y, which is map south.
-		const double Y = (KindMin + KindSize) - (J + 0.5) * KindCell;
-		for (int32 I = 0; I < KindN; ++I)
+		ParallelFor(KindN, [this](int32 J)
 		{
-			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
-		}
+			// Row J runs along Unreal +Y, which is map south.
+			const double Y = (KindMin + KindSize) - (J + 0.5) * KindCell;
+			for (int32 I = 0; I < KindN; ++I)
+			{
+				KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
+			}
+		});
+		UE_LOG(LogWb, Display, TEXT("LogWb: terrain: the kind map (%d x %d) worked out off the game thread in %.0f ms"), KindN, KindN, (FPlatformTime::Seconds() - T0) * 1000.0);
 	});
+}
+
+void AWbTerrain::FinishKindMap()
+{
+	if (!KindTask.IsValid() || !KindTask.IsReady()) { return; }
+	KindTask.Wait();
+	KindTask = TFuture<void>();
 	KindMap = TerrainDataTexture(KindN, KindPixels, TF_Nearest, TEXT("WbKindMap"));
 	ParcelMap = TerrainDataTexture(KindN, ParcelPixels, TF_Nearest, TEXT("WbParcelMap"));
 	// big maps and memory: the card has them now; a change works out only its own texels again (UpdateKindMapRegion).
 	KindPixels.Empty();
 	ParcelPixels.Empty();
+	if (TerrainMaterial)
+	{
+		TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
+		TerrainMaterial->SetTextureParameterValue(TEXT("ParcelMap"), ParcelMap);
+	}
+	if (WaterMaterial) { WaterMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap); }
+	for (const FBox2D& B : KindPending) { UpdateKindMapRegion(B.Min.X, B.Min.Y, B.Max.X, B.Max.Y); }
+	KindPending.Reset();
 }
 
 void AWbTerrain::UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY)
 {
+	if (KindTask.IsValid()) { KindPending.Add(FBox2D(FVector2D(MinX, MinY), FVector2D(MaxX, MaxY))); return; }   // perf-cpu: after the workers' map
 	if (!KindMap)
 	{
 		return;
@@ -1244,7 +1268,8 @@ void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	WB_SCOPE(Terrain);
-	{ WB_SCOPE(TerrainGround); FollowGround(); }
+	if (KindTask.IsValid()) { FinishKindMap(); }   // perf-cpu
+	{ WB_SCOPE(TerrainGround); if (!KindTask.IsValid()) { FollowGround(); } }   // (the kind map's workers read the fields)
 	// big maps and memory: the chunks follow the camera, a few a frame (a bigger budget for the first seconds of a map).
 	if (RootLevel > 0 || Live.Num() > 0)
 	{

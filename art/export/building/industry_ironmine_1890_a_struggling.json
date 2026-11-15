@@ -13,37 +13,36 @@
    -0.1706
   ],
   "max": [
-   7.3642,
-   9.7426,
+   9.8417,
+   10.6037,
    13.4022
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 10925,
+ "tris": 11080,
  "materials": [
   "nosnow_interior",
   "m_matte",
+  "m_overgrowth",
   "foliage_grass",
   "foliage_herbs"
  ],
  "vertex_color": true,
- "textures": 2,
- "bytes": 2343056,
- "problems": [
-  "origin: bounding box centre is at (-1.97, -0.40), expected the footprint centre at (0, 0)"
- ],
+ "textures": 5,
+ "bytes": 8097176,
+ "problems": [],
  "notes": "Overlay for industry_ironmine_1890_a when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
   "file": "industry_ironmine_1890_a_struggling_wmask.png",
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 63.2,
-  "coverage": 0.554,
-  "area_m2": 36.4,
+  "px_per_m": 63.3,
+  "coverage": 0.491,
+  "area_m2": 32.05,
   "borrowed_faces": 10530,
-  "seconds": 1.5,
+  "seconds": 2.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -56,10 +55,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.096,
-   0.002,
+   0.169,
+   0.003,
    0.0,
-   0.988
+   0.99
   ]
  },
  "footprint_m": [

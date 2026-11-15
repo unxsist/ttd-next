@@ -317,7 +317,11 @@ private:
 	FIntPoint FixEnd = FIntPoint(MIN_int32, 0), FixEndFor = FIntPoint(MIN_int32, 0);
 	FVector2D PressMap = FVector2D::ZeroVector;   // where the drag's button went down (map metres)
 	bool bStartOnTrack = false;                   // the drag started on track or road it snapped to (its node stays)
-	bool bBuyHouses = false;                      // the player took the "buy the houses" fix for this drag
+	bool bBuyHouses = false;
+	double GhostT0 = 0.0;
+	TMap<FIntPoint, TArray<FVector4>> ContourCache;   // a tile's contour lines: (x0, y0, x1, y1), then (height, 0, 0, 0)
+	uint32 ContourRevision = 0xFFFFFFFFu;
+	double ContourEvery = 0.0;                         // when the ghost's build began (its cost is logged)                      // the player took the "buy the houses" fix for this drag
 	void LaunchTrackPlan(const struct FWbTrackAsk& Ask, uint64 Key);
 	struct FWbTrackAsk MakeTrackAsk(const FIntPoint& To) const;
 	void DrawLine(const FPlanData& D, double RailW, double BedW, const TSet<FIntPoint>& ArcTiles);

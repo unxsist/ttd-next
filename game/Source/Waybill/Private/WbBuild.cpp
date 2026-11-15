@@ -2343,10 +2343,14 @@ void AWbBuild::FlushGhost()
 		const float Data[4] = { Boxes[i].Color.R, Boxes[i].Color.G, Boxes[i].Color.B, Boxes[i].Color.A };
 		Ghost->SetCustomData(i, MakeArrayView(Data, 4), i + 1 == Boxes.Num());
 	}
+	const double Ms = GhostT0 > 0.0 ? (FPlatformTime::Seconds() - GhostT0) * 1000.0 : 0.0;
+	if (Ms > 2.0) { UE_LOG(LogWb, Display, TEXT("LogWb: build: the ghost (%d boxes) took %.2f ms on the game thread"), Boxes.Num(), Ms); }
+	GhostT0 = 0.0;
 }
 
 void AWbBuild::BuildGhost()
 {
+	GhostT0 = FPlatformTime::Seconds();   // build-lead: the ghost's cost on the game thread (logged when over 2 ms)
 	Boxes.Reset();
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	const auto GroundAt = [Terrain](double X, double Y) { return Terrain ? Terrain->HeightAt(X, Y) : 0.0; };
@@ -3530,35 +3534,49 @@ void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	if (!Terrain) { return; }
 	// The land as it is drawn (smooth, not the tiles' whole-metre corners, whose contours run as staircases), sampled
-	// every 4 m: a tile's 3 x 3 points, four cells.
+	// every 4 m: a tile's 3 x 3 points, four cells. Each tile's lines are kept until the land changes, so a drag that
+	// moves samples only the tiles it has not seen.
+	const uint32 LandRev = Snap->map->land_revision;
+	if (LandRev != ContourRevision || Every != ContourEvery || ContourCache.Num() > 20000) { ContourCache.Reset(); ContourRevision = LandRev; ContourEvery = Every; }
 	for (const FIntPoint& T : Tiles)
 	{
-		if (!Map.has_tile(T.X, T.Y) || Map.tile(T.X, T.Y).water_level != wb::kNoWater) { continue; }   // no lines on a river's bed
-		double H[3][3];
-		for (int32 J = 0; J < 3; ++J) { for (int32 I = 0; I < 3; ++I) { H[J][I] = Terrain->HeightAt(T.X * 8.0 + I * 4.0, T.Y * 8.0 + J * 4.0); } }
-		for (int32 CJ = 0; CJ < 2; ++CJ)
+		const TArray<FVector4>* Lines = ContourCache.Find(T);
+		if (!Lines)
 		{
-			for (int32 CI = 0; CI < 2; ++CI)
+			TArray<FVector4>& Made = ContourCache.Add(T);
+			Lines = &Made;
+			if (!Map.has_tile(T.X, T.Y) || Map.tile(T.X, T.Y).water_level != wb::kNoWater) { continue; }   // no lines on a river's bed
+			double H[3][3];
+			for (int32 J = 0; J < 3; ++J) { for (int32 I = 0; I < 3; ++I) { H[J][I] = Terrain->HeightAt(T.X * 8.0 + I * 4.0, T.Y * 8.0 + J * 4.0); } }
+			for (int32 CJ = 0; CJ < 2; ++CJ)
 			{
-				const double C[4] = { H[CJ][CI], H[CJ][CI + 1], H[CJ + 1][CI + 1], H[CJ + 1][CI] };
-				const double X0 = T.X * 8.0 + CI * 4.0, Y0 = T.Y * 8.0 + CJ * 4.0;
-				const FVector2D Q[4] = { FVector2D(X0, Y0), FVector2D(X0 + 4.0, Y0), FVector2D(X0 + 4.0, Y0 + 4.0), FVector2D(X0, Y0 + 4.0) };
-				const double Lo = FMath::Min(FMath::Min(C[0], C[1]), FMath::Min(C[2], C[3])), Hi = FMath::Max(FMath::Max(C[0], C[1]), FMath::Max(C[2], C[3]));
-				for (double Z = FMath::CeilToDouble(Lo / Every) * Every; Z < Hi; Z += Every)
+				for (int32 CI = 0; CI < 2; ++CI)
 				{
-					FVector2D Cross[4];
-					int32 N = 0;
-					for (int32 e = 0; e < 4 && N < 4; ++e)
+					const double C[4] = { H[CJ][CI], H[CJ][CI + 1], H[CJ + 1][CI + 1], H[CJ + 1][CI] };
+					const double X0 = T.X * 8.0 + CI * 4.0, Y0 = T.Y * 8.0 + CJ * 4.0;
+					const FVector2D Q[4] = { FVector2D(X0, Y0), FVector2D(X0 + 4.0, Y0), FVector2D(X0 + 4.0, Y0 + 4.0), FVector2D(X0, Y0 + 4.0) };
+					const double Lo = FMath::Min(FMath::Min(C[0], C[1]), FMath::Min(C[2], C[3])), Hi = FMath::Max(FMath::Max(C[0], C[1]), FMath::Max(C[2], C[3]));
+					for (double Z = FMath::CeilToDouble(Lo / Every) * Every; Z < Hi; Z += Every)
 					{
-						const double A = C[e], B = C[(e + 1) & 3];
-						if ((A < Z) == (B < Z)) { continue; }
-						Cross[N++] = FMath::Lerp(Q[e], Q[(e + 1) & 3], (Z - A) / (B - A));
+						FVector2D Cross[4];
+						int32 N = 0;
+						for (int32 e = 0; e < 4 && N < 4; ++e)
+						{
+							const double A = C[e], B = C[(e + 1) & 3];
+							if ((A < Z) == (B < Z)) { continue; }
+							Cross[N++] = FMath::Lerp(Q[e], Q[(e + 1) & 3], (Z - A) / (B - A));
+						}
+						for (int32 k = 0; k + 1 < N; k += 2) { Made.Add(FVector4(Cross[k].X, Cross[k].Y, Cross[k + 1].X, Cross[k + 1].Y)); Made.Last().W = Cross[k + 1].Y; Made.Add(FVector4(Z, 0.0, 0.0, 0.0)); }
 					}
-					const bool bMajor = FMath::IsNearlyZero(FMath::Fmod(Z, Major), 0.01);
-					const FLinearColor Col = bMajor ? Faded(ColContour, 0.72f) : ColContour;
-					for (int32 k = 0; k + 1 < N; k += 2) { Box(FVector(Cross[k].X, Cross[k].Y, Z + 0.15), FVector(Cross[k + 1].X, Cross[k + 1].Y, Z + 0.15), bMajor ? EW * 1.7 : EW, 0.04, Col); }
 				}
 			}
+		}
+		for (int32 k = 0; k + 1 < Lines->Num(); k += 2)
+		{
+			const FVector4& Seg = (*Lines)[k];
+			const double Z = (*Lines)[k + 1].X;
+			const bool bMajor = FMath::IsNearlyZero(FMath::Fmod(Z, Major), 0.01);
+			Box(FVector(Seg.X, Seg.Y, Z + 0.15), FVector(Seg.Z, Seg.W, Z + 0.15), bMajor ? EW * 1.7 : EW, 0.04, bMajor ? Faded(ColContour, 0.72f) : ColContour);
 		}
 	}
 }

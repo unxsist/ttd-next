@@ -204,6 +204,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FString Yrs = Years(St);
 		if (!Yrs.IsEmpty()) { Bits.Add(Yrs); }
 		if (St.Needs > 0 && St.Needs < 4) { Bits.Add(NeedsText[St.Needs]); }
+		if (!St.NeedsText.IsEmpty()) { Bits.Add(St.NeedsText); }
 		Bits.Add(WbFmt::Money(St.Running + (Tender ? Tender->Running : 0)) + TEXT(" a year to run"));
 		D.TextBox(L + 24.0f, Y + 21.0f, 15.0f, FString::Join(Bits, TEXT(" \u00B7 ")), FWbFont::W(400, 11.0f), P->Text3);
 		if (St.YearTo > 0 && St.YearTo - Year <= 2) { Badge(Rr - 30.0f - D.TextW(WbFmt::Money(Price), Name) - 10.0f - BadgeWidth(TEXT("last years")), Y + 13.0f, TEXT("last years"), 3); }
@@ -212,7 +213,9 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (bHover) { Tip(R, FWbTip{ St.Name, FString(), TEXT("Click to add it to the train."), FString::Printf(TEXT("Lasts|%d years"), St.LifeYears) }); }
 		if (bAdd)
 		{
-			if (St.Role == TEXT("engine"))
+			// Night 3: a bus, a lorry, a ship or an aircraft is the whole vehicle: choosing one replaces the choice.
+			if (Depot->Mode != 0) { Draft.Reset(); Draft.Add(St.Type); }
+			else if (St.Role == TEXT("engine"))
 			{
 				// Engines lead: in front of everything that is not an engine.
 				int32 At = 0;
@@ -246,6 +249,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 				const FWbVmStock& St = *Coming[c];
 				FString Line = FString::Printf(TEXT("%s, from %d"), *St.Name, St.YearFrom);
 				if (St.Needs > 0 && St.Needs < 4) { Line += TEXT(" \u00B7 ") + FString(NeedsText[St.Needs]); }
+				if (!St.NeedsText.IsEmpty()) { Line += TEXT(" \u00B7 ") + St.NeedsText; }
 				D.TextBox(L + 24.0f, Y, 18.0f, Line, FWbFont::W(400, 12.0f), P->Text3);
 				Y += 18.0f;
 			}
@@ -280,13 +284,16 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		else if (St->Capacity > 0) { Goods.FindOrAdd(St->CargoName.ToLower()) += St->Capacity; }
 		if (St->Role == TEXT("engine")) { bEngine = true; Top = Top == 0 ? St->TopSpeed : FMath::Min(Top, St->TopSpeed); }
 		if (!St->OnSale(Model.Clock.Year) && NotSold.IsEmpty()) { NotSold = St->Name; }
+		if (Depot->Mode != 0) { bEngine = true; Top = St->TopSpeed; }      // night 3: it drives, sails or flies itself
 	}
-	D.Text(L, Y + 14.0f, TEXT("The train"), Head, P->Text2);
+	static const TCHAR* const WhatIs[4] = { TEXT("The train"), TEXT("The bus or lorry"), TEXT("The ship"), TEXT("The aircraft") };
+	D.Text(L, Y + 14.0f, WhatIs[FMath::Min<int32>(Depot->Mode, 3)], Head, P->Text2);
 	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, (Set.Units == 1 ? FString::Printf(TEXT("%d yd long"), FMath::RoundToInt(LengthMm / 914.4f)) : FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f))), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
 	Y += 22.0f;
 	if (Draft.Num() == 0)
 	{
-		RowText(D, L, Y, 22.0f, TEXT("Click an engine above, then coaches, vans or wagons."), Small, P->Text3);
+		static const TCHAR* const Pick[4] = { TEXT("Click an engine above, then coaches, vans or wagons."), TEXT("Click a bus or a lorry above."), TEXT("Click a ship above."), TEXT("Click an aircraft above.") };
+		RowText(D, L, Y, 22.0f, Pick[FMath::Min<int32>(Depot->Mode, 3)], Small, P->Text3);
 		Y += 22.0f;
 	}
 	else

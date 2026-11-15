@@ -35,7 +35,7 @@ def hull():
         bw=[(-47.5, 0.05), (-44.0, 1.8), (-38.0, 5.2), (-28.0, 7.9), (-15.0, 8.45), (25.0, 8.45), (36.0, 8.1), (43.0, 7.0), (47.5, 5.8)],
         bd=[(-47.5, 0.15), (-44.0, 3.4), (-38.0, 6.6), (-28.0, 8.35), (-15.0, 8.5), (25.0, 8.5), (36.0, 8.45), (43.0, 8.1), (47.5, 7.4)],
         full=[(-47.5, 1.3), (-38.0, 2.4), (-20.0, 6.0), (25.0, 6.0), (40.0, 3.4), (47.5, 4.5)],
-        flare=2.0, camber=0.2, boot=0.6, strakes=1.8, lap=0.006, frame=0.7, dish=0.0, step=0.5, bot_n=11, deck_n=6, top_dz=0.4,
+        flare=2.0, camber=0.2, boot=0.6, strakes=1.8, lap=0.006, frame=0.7, dish=0.0, step=0.56, bot_n=11, deck_n=6, top_dz=0.4,
         sig={"bw": 2.0, "bd": 2.0, "keel": 0.8, "sheer": 2.0, "full": 2.0})
     ob = H.build(top="m_hull_paint", deck=DECK, under="nosnow_hull_under", boot="m_hull_boot", name=VID)
     return H, ob
@@ -77,6 +77,10 @@ def superstructure(H):
     # the bridge windows: a wide band across the front, raked; the wings out to the ship's side
     yb = SUP[0] + 6.5
     o += sk.window_row_y(yb, -2.6, 2.6, z3 + 1.2, z3 + 2.2, 6, toward=-1, frame=WHITE, gap=0.1, r=0.03)
+    o.append(sk.box(-4.4, 4.4, yb - 0.75, yb + 0.6, z3 + 2.32, z3 + 2.42, WHITE, 0.02, "sun_visor", "bridge", grid=0))
+    for k in range(5):
+        xv = -3.6 + k * 1.8
+        o.append(sk.box(xv - 0.04, xv + 0.04, yb - 0.7, yb, z3 + 2.2, z3 + 2.32, WHITE, 0.005, "visor_bracket", "bridge", grid=0))
     for side in (1, -1):
         o.append(sk.box(min(side * 4.5, side * 8.4), max(side * 4.5, side * 8.4), yb + 1.0, yb + 3.4, z3 - 0.02, z3 + 0.12, DECK, 0.01, "wing", "bridge"))
         o.append(sk.box(min(side * 8.3, side * 8.42), max(side * 8.3, side * 8.42), yb + 1.0, yb + 3.4, z3 + 0.12, z3 + 1.25, WHITE, 0.01, "wing_screen", "bridge"))
@@ -84,9 +88,9 @@ def superstructure(H):
         o += sk.window_row(4.95, yb + 2.0, yb + 8.0, z3 + 1.25, z3 + 2.1, 4, side=side, frame=WHITE, gap=0.4, r=0.04, name="br_side")
     # window bands: tier 1 lounges (big), tier 2 cabins (smaller), each side and across the front
     for side in (1, -1):
-        for (y0, y1, n) in ((SUP[0] + 9.0, -2.0, 18), (2.0, SUP[1] - 2.0, 18)):
+        for (y0, y1, n) in ((SUP[0] + 9.0, -2.0, 24), (2.0, SUP[1] - 2.0, 30)):
             xx = hw((y0 + y1) / 2) - 0.9
-            o += sk.window_row(xx, y0, y1, z1 + 0.95, z1 + 2.15, n, side=side, frame=WHITE, gap=0.35, r=0.12, name="lounge_win")
+            o += sk.window_row(xx, y0, y1, z1 + 0.85, z1 + 2.25, n, side=side, frame=WHITE, gap=0.1, r=0.04, name="lounge_win")
         for (y0, y1, n) in ((SUP[0] + 9.0, SUP[1] - 8.0, 30),):
             xx = hw((y0 + y1) / 2) - 2.6
             o += sk.window_row(xx, y0, y1, z2 + 1.0, z2 + 1.85, n, side=side, frame=WHITE, gap=0.55, r=0.08, name="cabin_win")
@@ -97,6 +101,9 @@ def superstructure(H):
         pts = [(side * (hw(y) - 0.05), y, z2) for y in np.linspace(SUP[0] + 3.2, SUP[1] - 0.2, 24)]
         o += sk.rail(pts, h=1.05, posts=2.0, slot=WHITE, rows=3, name="prom_rail")
     o += sk.rail([(-hw(SUP[1]) + 0.05, SUP[1] - 0.05, z2), (hw(SUP[1]) - 0.05, SUP[1] - 0.05, z2)], h=1.05, posts=2.0, slot=WHITE, rows=3, name="prom_rail_aft")
+    for side in (1, -1):
+        pts = [(side * (hw(y) - 2.6 + 0.5), y, z3) for y in np.linspace(SUP[0] + 10.0, SUP[1] - 6.5, 20)]
+        o += sk.rail(pts, h=1.0, posts=2.2, slot=WHITE, rows=2, name="boatdeck_rail")
     # the lifeboats: six a side under gravity davits along tier 2, orange covered boats
     Hb = sk.Hull(7.5, sheer=[(-3.75, 1.05), (0, 0.95), (3.75, 1.05)], keel=[(-3.75, 0.7), (-3.4, 0.0), (3.4, 0.0), (3.75, 0.7)], bw=[(-3.75, 0.02), (-2.4, 1.15), (2.4, 1.15), (3.75, 0.02)],
                  bd=[(-3.75, 0.04), (-2.4, 1.3), (2.4, 1.3), (3.75, 0.04)], full=[(-3.75, 1.5), (0, 2.4), (3.75, 1.5)], flare=1.2, camber=0.25, boot=0.0, strakes=0.0, dish=0.0,
@@ -117,6 +124,12 @@ def superstructure(H):
     fy = 14.0
     o += sk.funnel(0.0, fy, z3 - 0.2, z3 + 7.8, 2.1, 4.4, rake=14.0, slot=RED, top_slot=BLK, band=1.1, name="funnel", lip=False)
     tr = math.tan(math.radians(14.0))
+    for (za, zb_, sl) in ((z3 + 4.6, z3 + 5.0, WHITE), (z3 + 5.3, z3 + 5.7, WHITE)):
+        o.append(sk.funnel_band(0.0, fy, z3 - 0.2, za, zb_, 2.1, 4.4, 14.0, sl))
+    o.append(sk.box(-1.6, 1.6, fy - 3.0 + 7.9 * tr, fy + 3.0 + 7.9 * tr, z3 + 7.75, z3 + 7.8, "m_iron", 0.0, "funnel_grille", "funnel", grid=0))
+    for k in range(9):
+        yy = fy - 2.8 + k * 0.7 + 7.9 * tr
+        o.append(sk.box(-1.6, 1.6, yy - 0.04, yy + 0.04, z3 + 7.8, z3 + 7.95, BLK, 0.004, "grille_bar", "funnel", grid=0))
     for dx in (-0.6, 0.6):
         o.append(rs.revolve([(0, 0), (0.32, 0), (0.32, 1.3), (0.28, 1.3), (0.28, 0.2), (0, 0.2)], "Z", (dx, fy + 8.0 * tr + 0.6, z3 + 7.0), 14, BLK, "exhaust_pipe", "funnel"))
     # the radar mast on the bridge roof and the main mast forward

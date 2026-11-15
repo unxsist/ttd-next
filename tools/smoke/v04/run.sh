@@ -15,6 +15,12 @@ specs=()
 
 if [[ "$what" == saves || "$what" == all ]]; then
   ssh buildpc "if not exist $remote mkdir $remote" >/dev/null 2>&1
+  # The saves must load in the package: core and content from the commit the build PC's checkout packaged, makers from main
+  rev=$(ssh buildpc "git -C C:/dev/ttd-next rev-parse HEAD" 2>/dev/null | tr -d '\r' | tail -1)
+  snap="$work/snap-${rev:0:10}"
+  if [[ ! -d "$snap" ]]; then mkdir -p "$snap"; git archive "$rev" core content | tar -x -C "$snap"; fi
+  rm -rf "$snap/tools/smoke/v04"; mkdir -p "$snap/tools/smoke"; cp -r tools/smoke/v04 "$snap/tools/smoke/"
+  echo "makers build against ${rev:0:10} (the packaged core)"
   # rows of the README table: | `name` | owner | shows | camera | proof |
   while IFS='|' read -r _ name owner shows cam proof _; do
     name=$(echo "$name" | tr -d ' `'); cam=$(echo "$cam" | xargs); proof=$(echo "$proof" | xargs)
@@ -23,7 +29,7 @@ if [[ "$what" == saves || "$what" == all ]]; then
     maker="tools/smoke/v04/$name.sh"
     if [[ ! -x "$maker" && ! -f "$maker" ]]; then echo "$name: NO MAKER ($maker)"; continue; fi
     echo "[$(date +%H:%M:%S)] $name: making the save with main's core"
-    if ! timeout 600 bash "$maker" "$work/saves" > "$work/$name.make.log" 2>&1 || [[ ! -s "$work/saves/$name.wbsave" ]]; then
+    if ! ( cd "$snap" && timeout 600 bash "$maker" "$work/saves" ) > "$work/$name.make.log" 2>&1 || [[ ! -s "$work/saves/$name.wbsave" ]]; then
       echo "$name: MAKER FAILED"; tail -5 "$work/$name.make.log" | sed 's/^/    /'; continue
     fi
     scp -q "$work/saves/$name.wbsave" "buildpc:C:/ttd/smoke/v04/$name.wbsave" || { echo "$name: copy to the build PC failed"; continue; }

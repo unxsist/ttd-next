@@ -32,6 +32,7 @@ i32 corner_at(const Map& m, i32 x, i32 y, int k); // corner k (0 SW, 1 SE, 2 NE,
 // the tiles, or comes within `margin` tiles of it, go too (into the undo record). Built-on tiles keep no
 // boundary half across them.
 void clear_edges_across(World& w, const std::vector<u32>& tiles, i32 margin, UndoRecord& rec);
+i64 ship_value_of(const World& w, const Ship& s);          // what a ship would fetch if sold now
 bool ship_on_tile(const World& w, i32 x, i32 y);           // a ship stands on or moves over this tile
 
 } // namespace wb

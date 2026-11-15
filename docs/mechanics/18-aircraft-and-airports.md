@@ -61,7 +61,7 @@ of landing fees, not because of a hidden rule.
    houses: "Elmby will not have it: 14 of its houses lie under the approach. Move it 600 m
    south-west, or build an airfield."
 2. Built, the airport is a station part (it joins a station within 4 tiles, or starts one). It
-   collects passengers and mail from 16 tiles round its whole footprint.
+   collects passengers and mail from 40 tiles (320 m) round its whole footprint: people come to an airport from across the town.
 3. The player makes a **line** between two airports and buys aircraft for it in the airport's
    hangar. The buy window says which airports of the line the type can use; a type whose runway
    is too short for one of them is refused with that airport's name.

@@ -2,7 +2,7 @@
 // towns and a lorry line bay to bay, built with the player's own commands, run for a while and
 // saved. The engine loads the save to judge road vehicles in motion.
 //   wb_road_scene <map.wbmap> <content dir> <out.wbsave> [seconds]
-//   wb_road_scene --stress <content dir> [vehicles 3000] [seconds 120] [year 1990] [size 4096] [seed 3]
+//   wb_road_scene --stress <content dir> [vehicles 3000] [seconds 120] [year 1990] [size 4096] [seed 3] [save.wbsave]
 //     the region generator's map with bus lines in and between its towns and that many vehicles on them: the cost
 //     of a tick (docs/core/api.md 24; the performance gate)
 #include <algorithm>
@@ -373,6 +373,15 @@ int stress(int argc, char** argv) {
     std::sort(late.begin(), late.end());
     double sum = 0;
     for (const double x : late) sum += x;
+    if (argc > 8) { // the running game saved, for tools/perf/tick/tickprof.sh
+        std::vector<u8> bytes;
+        w.save_snapshot(bytes);
+        if (std::FILE* sf = std::fopen(argv[8], "wb")) {
+            std::fwrite(bytes.data(), 1, bytes.size(), sf);
+            std::fclose(sf);
+            std::printf("saved %s (%zu bytes)\n", argv[8], bytes.size());
+        }
+    }
     std::printf("ticks %d: %u on the road at the end, %zu path steps held (%.1f MB); second half: mean %.3f ms, p50 %.3f, p99 %.3f, max %.3f\n", ticks, on_road, steps,
                 static_cast<double>(steps * sizeof(RoadStep)) / 1e6, sum / static_cast<double>(late.size()), late[late.size() / 2], late[late.size() * 99 / 100], late.back());
     return 0;

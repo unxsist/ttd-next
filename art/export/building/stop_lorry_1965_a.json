@@ -46,7 +46,7 @@
    0.0
   ]
  },
- "tris": 2038,
+ "tris": 2022,
  "materials": [
   "m_corrugated",
   "m_stone_concrete",
@@ -65,7 +65,7 @@
  ],
  "vertex_color": true,
  "textures": 12,
- "bytes": 22273844,
+ "bytes": 22272596,
  "problems": [
   "footprint: 7.98 x 7.92 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],
@@ -76,10 +76,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 35.5,
-  "coverage": 0.63,
-  "area_m2": 525.55,
+  "coverage": 0.628,
+  "area_m2": 523.63,
   "borrowed_faces": 0,
-  "seconds": 13.4,
+  "seconds": 61.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -92,10 +92,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.411,
+   0.409,
    0.03,
    0.125,
-   0.299
+   0.296
   ]
  },
  "footprint_m": [

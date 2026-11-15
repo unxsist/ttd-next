@@ -825,9 +825,16 @@ void AWbObjects::Tick(float DeltaTime)
 		}
 		else
 		{
-			const double Accel = 150.0 * (M.Target - M.Angle) - 13.0 * M.Rate;
-			M.Rate += Accel * Dt;
-			M.Angle += M.Rate * Dt;
+			// perf-cpu: in steps of at most 10 ms (the spring is unstable at long steps: the fastest speed's)
+			const int32 Sub = FMath::Clamp(FMath::CeilToInt32(double(Dt) / 0.01), 1, 16);
+			const double H = double(Dt) / Sub;
+			for (int32 K = 0; K < Sub; ++K)
+			{
+				const double Accel = 150.0 * (M.Target - M.Angle) - 13.0 * M.Rate;
+				M.Rate += Accel * H;
+				M.Angle += M.Rate * H;
+			}
+			if (!FMath::IsFinite(M.Angle) || !FMath::IsFinite(M.Rate)) { M.Angle = M.Target; M.Rate = 0.0; }
 		}
 		if (M.bApplied && FMath::Abs(M.Angle - Before) < 1e-4) { continue; }
 		M.bApplied = true;

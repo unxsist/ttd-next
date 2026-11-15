@@ -184,6 +184,43 @@ railway 3.4 (scenery 1.75: next). Memory peaks: working set 8.8 GB, commit 17.8 
 Memory peaks: working set 6.6 GB, commit 15.1 GB, video 8.4 GB. Zooming, fast panning and the fastest speed are the
 gate's worst; v0.5c gets the pads fix (section above) and the work below.
 
+### Zooming and panning fast (15 November)
+
+Executable `692f7f3d` (the pads fix, ground cover, woods and hedges grown on workers with a planting budget, releases
+capped per frame, the terrain's catch-up budget 5 ms), busy 1965, the game's rows per 3 s leg:
+
+| | v0.5b fps | now fps | now game thread mean (ms) |
+|---|---|---|---|
+| Zooming out 120 m to 18 km | 10.6-59.6 | **50-55** | 14.5-15.9 |
+| Zooming in 18 km to 120 m | 6.8-15.0 | **42-48** | 16.8-20.4 |
+| Panning fast at 900 m (2.4 km/s) | 10.7-54 | **46-57** | 17.0-20.7 |
+
+While zooming the game thread is the terrain's chunk meshes (4.6 ms), steam (2.8), ground cover (1.2) and the rest of the
+rail world; the render thread has 150-280 ms frames every few seconds (the ground's fields uploaded whole).
+Since: the fields' rebuilds in place upload only what changed (`fefb7c9f`), the terrain makes chunks at 1.5 ms a frame
+while the camera zooms (`db93966c`), and the signals' arms no longer explode at the fastest speed (`dcd67825`: the 0.7-11 s
+frames there).
+
+### v0.5c (Shipping, main `earlier`, packaged in `C:\Games\WaybillTestB`)
+
+Busy 1965, 3440 x 1440 offscreen, quiet the build PC, the game's own rows:
+
+| View | v0.5b fps | **v0.5c fps** | frame p99 (ms) | game thread mean / max |
+|---|---|---|---|---|
+| Opening view | 69.1 | **74.8** | 21.3 | 6.2 / 28 |
+| Biggest town | 73.0 | **79.3** | 21.7 | 6.5 / 29 |
+| Busiest platform | 46.9 | **77.2** | 21.4 | 5.9 / 156 |
+| High street | 51.4 | **80.3** | 20.9 | 6.5 / 30 |
+| Whole region (card-bound) | 61.3 | **60.0** | 21.3 | 5.5 / 77 |
+| Zooming 120 m to 18 km and back | 6.8-17.4 | **60.1-63.2** | 25-37 | 10-16 / 43 |
+| Panning fast at 900 m | 10.7-54 | **48.7-57.9** | 46-80 | 14.5-19.6 / 98 |
+| Fastest speed | 8.2 (one 11.5 s frame) | **65.4** | 35.7 | 13.1 / 160 |
+| Following a train | 51.2 | **63.7** | 25.4 | 7.2 / 24 |
+
+Memory: working set settles at 6.4 GB as in v0.5b, but **peaks at 10.0 GB while zooming and panning** (commit 19.7 GB,
+video 9.7 GB; v0.5b 6.6 / 15.1 / 8.4): more is streamed in while the camera moves, and let go a few dozen chunks a frame.
+Next: the panning hitches (p99 46-80 ms) and that peak.
+
 ## 3. Fixed
 
 | When | What | Before | After |

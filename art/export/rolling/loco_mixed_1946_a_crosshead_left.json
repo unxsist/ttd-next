@@ -1,0 +1,62 @@
+{
+ "id": "loco_mixed_1946_a_crosshead_left",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.066,
+   -1.102,
+   -0.1275
+  ],
+  "max": [
+   0.052,
+   0.165,
+   0.1275
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 348,
+ "materials": [
+  "nosnow_steel",
+  "m_brass"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 34836,
+ "problems": [],
+ "notes": "moving part of loco_mixed_1946_a; its origin is its pivot",
+ "part_kind": "crosshead",
+ "wmask": {
+  "file": "loco_mixed_1946_a_crosshead_left_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 254.3,
+  "coverage": 0.641,
+  "area_m2": 0.65,
+  "borrowed_faces": 0,
+  "seconds": 0.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.311,
+   0.177,
+   0.0,
+   1.0
+  ]
+ },
+ "part_of": "loco_mixed_1946_a",
+ "surfaces": {},
+ "age": 0.7
+}

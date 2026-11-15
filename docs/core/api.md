@@ -1620,6 +1620,12 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   - `weight <n>` in the registry (default 100): how often a type is picked among the types that fit the
     same plot, class and years (variants of a terrace: slate 60, tile 40). The region generator honours it
     (section 23); town growth does not yet.
+  - `site <square|corner|water|green|edge>` in the registry (ObjectType::site, default none): where the region
+    generator sets a town's landmark rather than by plot: fronting the market square, on a street corner, beside
+    the water (a quay, the river front), inside a park it laid out, or at the town's edge (a cleared site by a
+    road). How many: `per <people>` (up to 3), else one in each market town and city. Types with a site are never
+    picked as ordinary plot buildings. Its years apply whether or not it has a height class; a `keep` type
+    stands on after its last year.
   - The plan's industry blocks take industry-plot buildings only (the 1935 factory). Nothing else
     stands there, and no street runs into them. Their land is tried last.
   - Measured on the 4 km county: by 1975 a cinema, a civic centre, a factory and a 1960s garage.

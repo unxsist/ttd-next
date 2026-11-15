@@ -1,4 +1,5 @@
 #include "WbTrains.h"
+#include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbWeather.h"
@@ -126,6 +127,7 @@ bool AWbTrains::GetTrainPosition(int32 Index, FVector& OutPos, FVector* OutForwa
 void AWbTrains::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	WB_SCOPE(TrainsActor);
 	if (!Sim || !Sim->IsLoaded())
 	{
 		return;

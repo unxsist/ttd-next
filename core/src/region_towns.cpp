@@ -75,7 +75,7 @@ void Gen::build_places() {
             for (std::size_t k = 0; k < ct.objects.size(); ++k) {
                 const ObjectType& o = ct.objects[k];
                 if (o.population == 0 || !o.built_in(built) || o.fp_w == 0 || o.fp_w > max_w || o.fp_h > max_h || o.per_people > 0 || o.main_road || o.keep) continue;
-                if (o.height_class != want || o.plot != plot || (square && o.fp_w != o.fp_h)) continue;
+                if (o.height_class != want || o.plot != plot || (square && o.fp_w != o.fp_h) || o.site != kSiteNone) continue;
                 total += o.weight;
             }
             if (total == 0) continue;
@@ -83,7 +83,7 @@ void Gen::build_places() {
             for (std::size_t k = 0; k < ct.objects.size(); ++k) {
                 const ObjectType& o = ct.objects[k];
                 if (o.population == 0 || !o.built_in(built) || o.fp_w == 0 || o.fp_w > max_w || o.fp_h > max_h || o.per_people > 0 || o.main_road || o.keep) continue;
-                if (o.height_class != want || o.plot != plot || (square && o.fp_w != o.fp_h)) continue;
+                if (o.height_class != want || o.plot != plot || (square && o.fp_w != o.fp_h) || o.site != kSiteNone) continue;
                 if (r < o.weight) return static_cast<int>(k);
                 r -= o.weight;
             }
@@ -552,6 +552,11 @@ void Gen::build_places() {
                         Tile& t = m.tile(i, j);
                         t.ground = static_cast<u8>(Ground::Park);
                         const u32 trh = h3(i, j, 133);
+                        // Paths: a cross through the middle (gravel), and the trees keep off them.
+                        if (i == x0 + pw / 2 || j == y0 + ph / 2) {
+                            t.ground = static_cast<u8>(Ground::Gravel);
+                            continue;
+                        }
                         if ((i == x0 || j == y0 || i == x0 + pw - 1 || j == y0 + ph - 1) && trh % 2 == 0) { // trees round its edge
                             t.forest_type = static_cast<u8>(ct.find_object(trh % 4 == 0 ? "tree_lime_a" : "tree_beech_a") + 1);
                             t.forest_density = 150;
@@ -622,6 +627,81 @@ void Gen::build_places() {
             }
         streets_all += st_tiles;
         plans_all += plan_tiles;
+        // ---- Buildings with a site (art-civic's landmarks: api.md 17.5 `site`): the market square, corners and
+        // the water first, before the houses take the plots; greens and the edge after ----
+        i32 people_site = 0;
+        // A building of `type` with its front to edge `face` of tile (x, y)'s neighbour side, slid to fit; true when it stands.
+        const auto place_facing = [&](int type, i32 x, i32 y, int face, bool on_park) -> bool {
+            const ObjectType& o = ct.objects[static_cast<std::size_t>(type)];
+            const int rot = face;
+            const i32 fw = (rot & 1) != 0 ? o.fp_h : o.fp_w, fh = (rot & 1) != 0 ? o.fp_w : o.fp_h;
+            const i32 base_x = face == 1 ? x - fw + 1 : x, base_y = face == 2 ? y - fh + 1 : y;
+            const i32 span = (face == 0 || face == 2) ? fw : fh;
+            for (i32 k = 0; k < span; ++k) {
+                const i32 tx = (face == 0 || face == 2) ? x - k : base_x, ty = (face == 0 || face == 2) ? base_y : y - k;
+                bool ok = true;
+                for (i32 j = ty; j < ty + fh && ok; ++j)
+                    for (i32 i = tx; i < tx + fw && ok; ++i)
+                        ok = g.in(i, j) && in_map(i, j) && (free_at(i, j) || (on_park && g.st[g.at(i, j)] == 3 && cm.tile(i, j).ground == static_cast<u8>(Ground::Park))) &&
+                             (cm.tile(i, j).flags & kTileBlocked) == 0;
+                if (!ok) continue;
+                const CmdResult r = w->execute(cmd::place_object(type, (tx * 2 + fw) * kTileMm / 2, (ty * 2 + fh) * kTileMm / 2, rot, static_cast<i32>(h3(tx, ty, 191) & 0xFFFF)));
+                if (!r.ok()) continue;
+                for (i32 j = ty; j < ty + fh; ++j)
+                    for (i32 i = tx; i < tx + fw; ++i) {
+                        mark[ti(i, j)] |= kMarkTown;
+                        g.st[g.at(i, j)] = 2;
+                        m.tile(i, j).forest_density = 0;
+                    }
+                people_site += o.population;
+                return true;
+            }
+            return false;
+        };
+        std::vector<std::pair<int, int>> sited; // (type, how many still to place)
+        for (std::size_t k = 0; k < ct.objects.size(); ++k) {
+            const ObjectType& o = ct.objects[k];
+            // (Its years, class or not; a survivor (keep) stands on after its last year.)
+            const bool in_years = (o.year_from == 0 || year >= o.year_from) && (o.year_to == 0 || year <= o.year_to || o.keep);
+            if (o.site == kSiteNone || o.fp_w == 0 || !in_years) continue;
+            const int n_s = o.per_people > 0 ? min_of(3, p.people / static_cast<int>(o.per_people)) : (p.rank <= 1 ? 1 : 0);
+            if (n_s > 0) sited.emplace_back(static_cast<int>(k), n_s);
+        }
+        const auto place_sited = [&](u8 site_kind) {
+            for (auto& sp : sited) {
+                const ObjectType& o = ct.objects[static_cast<std::size_t>(sp.first)];
+                if (o.site != site_kind) continue;
+                for (i32 dd = 1; dd <= g.E && sp.second > 0; ++dd) // rings out from the middle
+                    for (i32 y = p.y - dd; y <= p.y + dd && sp.second > 0; ++y)
+                        for (i32 x = p.x - dd; x <= p.x + dd && sp.second > 0; ++x) {
+                            if (max_of(abs_of(x - p.x), abs_of(y - p.y)) != dd || !g.in(x, y) || !free_at(x, y) || !today(x, y)) continue;
+                            if (h3(x, y, 193 + sp.first) % 3 != 0) continue; // not always the first spot
+                            int face = -1;
+                            for (int e = 0; e < 4 && face < 0; ++e) {
+                                const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                                if (!in_map(nx, ny)) continue;
+                                const Tile& nt = cm.tile(nx, ny);
+                                if (site_kind == kSiteSquare && nt.ground == static_cast<u8>(Ground::Paving) && g.in(nx, ny) && g.st[g.at(nx, ny)] == 3) face = e;
+                                if (site_kind == kSiteWater && (nt.ground == static_cast<u8>(Ground::Water) || (nt.ground == static_cast<u8>(Ground::Paving) && p.kind == kPlacePort))) face = e;
+                            }
+                            if (site_kind == kSiteCorner) {
+                                int rsides = 0, f0 = -1;
+                                for (int e = 0; e < 4; ++e)
+                                    if (joinable_road(cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]))) {
+                                        ++rsides;
+                                        if (f0 < 0) f0 = e;
+                                    }
+                                if (rsides >= 2) face = f0;
+                            }
+                            if (face < 0) continue;
+                            if (place_facing(sp.first, x, y, face, false)) --sp.second;
+                        }
+            }
+        };
+        place_sited(kSiteSquare);
+        place_sited(kSiteCorner);
+        place_sited(kSiteWater);
+
         // ---- Houses on the plots beside the streets, nearest the middle first, until the place has its people ----
         struct Plot {
             i64 d;
@@ -953,6 +1033,46 @@ void Gen::build_places() {
                         }
             }
         }
+        // Greens (a bandstand, a bowling green in a park) and the edge (a cemetery, a football ground, a brewery).
+        for (auto& sp : sited) {
+            const ObjectType& o = ct.objects[static_cast<std::size_t>(sp.first)];
+            if (sp.second <= 0 || (o.site != kSiteGreen && o.site != kSiteEdge)) continue;
+            for (int tries = 0; tries < 80 && sp.second > 0; ++tries) {
+                const u32 r = h3(p.x, p.y, 251 + sp.first * 97 + tries);
+                if (o.site == kSiteGreen) { // a park tile with the whole footprint in the park
+                    const i32 x = p.x - R + static_cast<i32>(r % static_cast<u32>(2 * R + 1)), y = p.y - R + static_cast<i32>((r >> 12) % static_cast<u32>(2 * R + 1));
+                    if (!g.in(x, y) || g.st[g.at(x, y)] != 3 || cm.tile(x, y).ground != static_cast<u8>(Ground::Park)) continue;
+                    if (place_facing(sp.first, x, y, static_cast<int>((r >> 24) & 3), true)) --sp.second;
+                } else { // the edge: a clear site within reach of a road
+                    const i32 aw = o.fp_w, ah = o.fp_h;
+                    for (int t2 = 0; t2 < 40 && sp.second > 0; ++t2) {
+                        const u32 r2 = h3(p.x, p.y, 301 + sp.first * 53 + tries * 40 + t2);
+                        const i32 dist = R + static_cast<i32>(r2 % 14);
+                        static const i32 c16[16] = {1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946};
+                        const int dir = static_cast<int>((r2 >> 8) % 16);
+                        const i32 x0 = p.x + dist * c16[dir] / 1024 - aw / 2, y0 = p.y + dist * c16[(dir + 12) & 15] / 1024 - ah / 2;
+                        bool ok = true, road = false;
+                        for (i32 j = y0 - 1; j <= y0 + ah && ok; ++j)
+                            for (i32 i = x0 - 1; i <= x0 + aw && ok; ++i) {
+                                const bool inner = i >= x0 && j >= y0 && i < x0 + aw && j < y0 + ah;
+                                if (!g.in(i, j) || !in_map(i, j)) { ok = false; break; }
+                                if (inner && (!free_at(i, j) || (cm.tile(i, j).flags & (kTileBlocked | kTileRoadReserve)) != 0 || (mark[ti(i, j)] & (kMarkWater | kMarkRoad)) != 0)) ok = false;
+                                if (!inner && joinable_road(cm.tile(i, j))) road = true;
+                            }
+                        if (!ok || !road) continue;
+                        const CmdResult rr = w->execute(cmd::place_object(sp.first, (x0 * 2 + aw) * kTileMm / 2, (y0 * 2 + ah) * kTileMm / 2, 0, static_cast<i32>(r2 & 0xFFFF)));
+                        if (!rr.ok()) continue;
+                        for (i32 j = y0; j < y0 + ah; ++j)
+                            for (i32 i = x0; i < x0 + aw; ++i) {
+                                g.st[g.at(i, j)] = 2;
+                                mark[ti(i, j)] |= kMarkTown;
+                            }
+                        --sp.second;
+                        break;
+                    }
+                }
+            }
+        }
         // The insides of the blocks: back gardens next to the houses; a big open inside is allotments (to 1945)
         // or a green with a playing field (the estates); the town's, never a farmer's.
         {
@@ -1029,7 +1149,7 @@ void Gen::build_places() {
                 }
             }
         houses += placed;
-        people_all += people;
+        people_all += people + people_site;
         if (p.rank <= 1) {
             char b2[200];
             std::snprintf(b2, sizeof b2, "  %s (%s): radius %d, %d street tiles, %d planned, %d buildings, %d of %d people", p.name.c_str(),

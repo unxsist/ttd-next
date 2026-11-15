@@ -373,11 +373,25 @@ def import_lods(asset_id, mesh, glb, vat):
             break
         try:
             got = SMES.import_lod(mesh, i, path)
-        except Exception as e:  # noqa: BLE001
-            log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported ({e})")
-            break
+        except Exception:  # noqa: BLE001
+            got = -1
         if got != i:
-            log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported (import_lod returned {got})")
+            # Unreal 5.8's import_lod takes no .glb: import the file as a mesh of its own in a scratch folder and copy
+            # its LOD0 in as LOD i (by slot name, so LOD0's materials stay)
+            tmp = f"{GEN}/_lodtmp/{asset_id}_lod{i}"
+            try:
+                if EAL.does_directory_exist(tmp):
+                    EAL.delete_directory(tmp)
+                src = [a for a in import_file(path, tmp) if isinstance(a, unreal.StaticMesh)]
+                got = SMES.set_lod_from_static_mesh(mesh, i, src[0], 0, True) if src else -1
+            except Exception as e:  # noqa: BLE001
+                log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported ({e})")
+                got = -1
+            finally:
+                if EAL.does_directory_exist(tmp):
+                    EAL.delete_directory(tmp)
+        if got != i:
+            log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported (returned {got})")
             break
         build = SMES.get_lod_build_settings(mesh, i)
         build.set_editor_property("generate_lightmap_u_vs", False)

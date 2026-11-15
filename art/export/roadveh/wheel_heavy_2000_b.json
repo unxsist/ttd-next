@@ -26,20 +26,20 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 158012,
+ "bytes": 158020,
  "problems": [],
- "notes": "wheel of bus_2000_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "notes": "wheel of bus_1998_artic_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
  "part_kind": "wheel",
  "wmask": {
   "file": "wheel_heavy_2000_b_wmask.png",
   "size": 256,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 109.9,
-  "coverage": 0.562,
-  "area_m2": 3.05,
+  "px_per_m": 109.1,
+  "coverage": 0.558,
+  "area_m2": 3.07,
   "borrowed_faces": 0,
-  "seconds": 2.4,
+  "seconds": 0.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -52,13 +52,13 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.337,
-   0.07,
-   0.298,
-   0.488
+   0.347,
+   0.072,
+   0.301,
+   0.478
   ]
  },
- "part_of": "bus_2000_a",
+ "part_of": "bus_1998_artic_a",
  "surfaces": {
   "nosnow_black": {
    "texture": "paint_enamel_worn",

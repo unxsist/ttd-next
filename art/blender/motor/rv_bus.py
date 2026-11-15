@@ -253,7 +253,8 @@ def bus_1925_sd(vid="bus_1925_sd_a", era=1924):
     body = B.build(rule)
     o.append(body)
     # fittings: the destination blind's light, a luggage rail on the roof, a ladder at the back, mouldings, steps, the mirror
-    o.append(rs.box(-0.53, 0.53, yb0 - 0.01, yb0 + 0.01, 2.35, 2.49, "emit_display", 0.004, "destination", "lamps"))
+    o.append(rs.box(-0.56, 0.56, yb0 - 0.006, yb0 + 0.01, 2.33, 2.51, NB, 0.004, "destination_box", "lamps"))
+    v.blind = (0.0, yb0 - 0.006, 2.42, 1.06, 0.17)
     for sx in (-1, 1):
         o.append(rs.tube([(sx * 0.80, yb0 + 1.2, zt + 0.10), (sx * 0.80, yb1 - 0.6, zt + 0.10)], 0.014, NB, 6, name="roof_rail", part="trim"))
         for yy in np.linspace(yb0 + 1.2, yb1 - 0.6, 6):
@@ -325,11 +326,11 @@ def coach_1952(vid="coach_1952_a", era=1951):
         x, y, z = c
         if n.z < -0.6 or z < 0.47:
             return NB
+        if y < y0 + 0.9 and z > 2.52 and (n.y < -0.2 or n.z > 0.3):
+            return B1                                     # the dome over the screen: the roof's colour, one clean line
         if n.y < -0.45 and y < y0 + 0.9:                  # the front
             if gz0 - 0.05 < z < 2.52:
                 return GLC
-            if 2.56 < z < 2.74 and abs(x) < 0.62:
-                return NB
             return B1 if z < waist else B2
         if n.y > 0.45 and y > y1 - 0.9:                   # the back
             if 1.80 < z < 2.50 and abs(x) < 0.85:
@@ -373,9 +374,11 @@ def coach_1952(vid="coach_1952_a", era=1951):
     o += R.grille(-0.55, 0.55, 0.62, 0.92, y0 + 0.01, -1, 6, CH, NB, "grille", r=0.05)
     o.append(R.bumper_bar(_FrontShim(W), y0, 0.50, 0.11, 0.07, -1, CH, 0.45, "bumper_front", out=0.03))
     o.append(R.bumper_bar(_FrontShim(W), y1, 0.52, 0.10, 0.07, 1, CH, 0.45, "bumper_rear", out=0.03))
-    o.append(rs.box(-0.60, 0.60, y0 - 0.005, y0 + 0.01, 2.58, 2.72, "emit_display", 0.004, "destination", "lamps"))
+    yd = B.front_y(0.0, 2.65)               # the front is raked: the box sits on it, not in front of it
+    o.append(rs.box(-0.62, 0.62, yd - 0.005, yd + 0.03, 2.57, 2.73, NB, 0.004, "destination_box", "lamps"))
+    v.blind = (0.0, B.front_y(0.0, 2.65) - 0.006, 2.65, 1.18, 0.15)
     for xx in (-0.5, 0.45):                                  # wipers hanging from the top of the screen
-        o.append(rs.tube([(xx, y0 + 0.30, 2.42), (xx + 0.05, y0 + 0.15, 1.92)], 0.007, NB, 5, name="wiper", part="wipers"))
+        o.append(rs.tube([(xx, B.front_y(xx, 2.42) - 0.012, 2.42), (xx + 0.05, B.front_y(xx, 1.92) - 0.012, 1.92)], 0.007, NB, 5, name="wiper", part="wipers"))
     for sx in (-1, 1):
         xm = sx * (W / 2 + 0.20)
         o.append(rs.tube([(sx * (W / 2 - 0.1), y0 + 0.35, 2.30), (xm, y0 + 0.15, 2.20), (xm, y0 + 0.15, 1.90)], 0.012, CH, 6, name="mirror_arm", part="mirrors"))
@@ -423,7 +426,7 @@ def coach_1988(vid="coach_1988_a", era=1986):
     gz0, gz1 = 1.92, 3.02
     door = (y0 + 0.30, y0 + 1.25)
     breaks = [y0 + 1.40, y1 - 0.45] + list(door) + [a for ya in (yfa, yr1, yr2) for a in (ya - 0.62, ya + 0.62)]
-    B = BusBody(dict(y0=y0, y1=y1, W=W, zb=0.42, zt=zt, crown=0.10, rb=0.05, rt=0.22, rows=[0.50, 0.62, 0.80, 1.00, 1.20, 1.45, waist - 0.06, waist, gz0, gz1, 3.12],
+    B = BusBody(dict(y0=y0, y1=y1, W=W, zb=0.42, zt=zt, crown=0.10, rb=0.05, rt=0.22, rows=[0.50, 0.62, 0.80, 1.00, 1.20, 1.45, 1.55, waist - 0.06, waist, gz0, gz1, 3.12],
                      waist=waist, tumble=0.06, plan_f=0.22, plan_r=0.32, dome_f=0.20, dome_r=0.25, rake=13.0, rake_len=2.4,
                      arches=[(yfa, r, r + 0.07), (yr1, r, r + 0.07), (yr2, r, r + 0.07)], breaks=breaks, step=0.14, crease=35.0))
 
@@ -452,8 +455,7 @@ def coach_1988(vid="coach_1988_a", era=1986):
                 return GLC
             if n.x < 0 and y0 + 0.25 < y < y0 + 1.40 and 1.30 < z < gz1:     # the driver's side window, deep
                 return GLC
-            d = z - stripe(y)
-            if 0.0 < d < 0.10 or 0.18 < d < 0.24 or 0.32 < d < 0.35:
+            if 1.00 < z < 1.20 or 1.45 < z < 1.55:          # two straight stripes along the side (the operator's art comes from 2d)
                 return B2
             return B1
         return B1
@@ -479,9 +481,11 @@ def coach_1988(vid="coach_1988_a", era=1986):
                       part="roof", chamfer=0.05, grid=0.4))
     for yy in (y0 + 3.0, y0 + 6.5):
         o.append(rs.box(-0.38, 0.38, yy - 0.38, yy + 0.38, zt + 0.08, zt + 0.13, "m_car_trim", 0.02, "roof_hatch", "roof"))
-    o.append(rs.box(-0.85, 0.85, y0 - 0.006, y0 + 0.01, 3.06, 3.22, "emit_display", 0.004, "destination", "lamps"))
+    yd = B.front_y(0.0, 3.14)
+    o.append(rs.box(-0.85, 0.85, yd - 0.006, yd + 0.03, 3.06, 3.22, NB, 0.004, "destination_box", "lamps"))
+    v.blind = (0.0, B.front_y(0.0, 3.14) - 0.006, 3.14, 1.0, 0.15)
     for xx in (-0.55, 0.45):
-        o.append(rs.tube([(xx, y0 - 0.02, 1.20), (xx + 0.10, y0 + 0.18, 2.10)], 0.008, NB, 5, name="wiper", part="wipers"))
+        o.append(rs.tube([(xx, B.front_y(xx, 1.20) - 0.012, 1.20), (xx + 0.10, B.front_y(xx, 2.10) - 0.012, 2.10)], 0.008, NB, 5, name="wiper", part="wipers"))
     for ya in (yfa, yr1, yr2):
         o.append(rs.tube([(-track / 2 + 0.25, ya, r), (track / 2 - 0.25, ya, r)], 0.07, NB, 10, name="axle", part="chassis"))
     C.mark_dirt([body] + [q for q in o if q.get("part") in ("chassis", "bumpers")], [R.road_dirt(_BodyShim(B), 0.8)])
@@ -627,7 +631,7 @@ def _lowfloor_fittings(y0, y1, W, zt, front=True):
         o.append(rs.box(-W / 2 + 0.05, W / 2 - 0.05, y0 - 0.07, y0 + 0.05, 0.28, 0.52, "m_car_trim", 0.03, "bumper_front", "bumpers"))
         o.append(rs.box(-0.95, 0.95, y0 - 0.006, y0 + 0.01, 2.68, 2.86, "emit_display", 0.004, "destination", "lamps"))
         for xx in (-0.55, 0.45):
-            o.append(rs.tube([(xx, y0 - 0.01, 0.98), (xx + 0.08, y0 + 0.08, 1.90)], 0.008, NB, 5, name="wiper", part="wipers"))
+            o.append(rs.tube([(xx, y0 - 0.012, 0.98), (xx + 0.08, y0 + 0.05, 1.90)], 0.008, NB, 5, name="wiper", part="wipers"))
     else:
         o.append(rs.box(-W / 2 + 0.05, W / 2 - 0.05, y1 - 0.05, y1 + 0.07, 0.28, 0.55, "m_car_trim", 0.03, "bumper_rear", "bumpers"))
     return o
@@ -769,3 +773,4 @@ def set_bus():
 
 
 C.SETS["bus"] = set_bus
+C.SETS["coaches"] = lambda: [coach_1952(), coach_1988()]

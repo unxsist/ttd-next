@@ -953,7 +953,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.PowerKw = FMath::RoundToInt(double(Vt.power_w) / 1000.0);
 			St.bCanLead = Vt.cab != 0; St.bTender = bTender;
 			St.bNeedsTender = bEngine && Vt.cab == 1;
-			St.TenderId = Str(Vt.tender); St.Duty = Str(Vt.duty); St.Maker = Str(Vt.maker);
+			St.TenderId = Str(Vt.tender); St.Duty = Str(Vt.duty); St.Maker = Str(Vt.maker); St.Successor = Str(Vt.successor);
 			St.YearFrom = Vt.year_from; St.YearTo = Vt.year_to; St.LifeYears = Vt.life_years; St.Reliability = Vt.reliability; St.Needs = Vt.needs;
 			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
 			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");

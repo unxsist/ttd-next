@@ -137,7 +137,7 @@ void FWbUi::RegisterWindows()
 	{
 		// The depot: what the roster offers, the train being put together, Buy (slice 1; the catalogue of the prototype is its design).
 		FWbWindowKind K;
-		K.Width = 440.0f;
+		K.Width = 640.0f;      // fleet's review: the duty chips on one line, the rows as columns
 		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(8.0f, 44.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildDepot(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)

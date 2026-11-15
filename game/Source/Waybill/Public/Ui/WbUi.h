@@ -168,6 +168,7 @@ struct FWbVmStock
 	bool bNeedsTender = false;  // an engine with a cab at one end only: it is bought with its tender
 	FString TenderId;           // fleet (quality pass, docs/core/api.md 17.2): the engine's own tender ("" none said)
 	FString Duty, Maker;        // fleet: what it is for (express, local, freight, ...) and who built it, for the filters and the row
+	FString Successor;          // fleet: the model that replaces it ("" none said): "Replaced by ..." on a leaving row
 	// The decades (docs/core/api.md 17.2): when it is sold, how long it lasts, what it runs on.
 	int32 YearFrom = 0, YearTo = 0;    // 0: always, never withdrawn
 	int32 LifeYears = 30, Reliability = 900;
@@ -591,6 +592,7 @@ public:
 	void DrawNextStep(float BarTop);
 	bool bHintDismissed = false;
 	FString RosterCargo;                // night 3: the cargo whose lorries (ships ...) a non-rail depot lists
+	FString RosterCargoFor;             // the line and duty RosterCargo was chosen for (a new line's cargo opens its list)
 	// quality pass (fleet): the buy window's duty chip, sort and toggles (WbUiPlay.cpp)
 	FString RosterDuty, RosterDutyFor;
 	bool RosterDutyEngine = false, bRosterComing = false, bRosterGone = false;

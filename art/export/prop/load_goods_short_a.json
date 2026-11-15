@@ -1,0 +1,72 @@
+{
+ "id": "load_goods_short_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.1096,
+   -1.12,
+   -0.01
+  ],
+  "max": [
+   1.1096,
+   1.1,
+   1.334
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1330,
+ "materials": [
+  "m_matte",
+  "m_timber_bare",
+  "m_iron"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5570396,
+ "problems": [],
+ "notes": "Four pallets of goods, two by two: cartons, a crate, a wrapped tower; no lettering. Origin at the middle of the bed, z = 0 the top of the bed (the underside sits 1 cm into it), length along Y. Nothing overhangs the bed and there is no baseplate, so copies stand side by side as a yard pile. Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "load_goods_short_a_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 53.1,
+  "coverage": 0.611,
+  "area_m2": 56.68,
+  "borrowed_faces": 60,
+  "seconds": 2.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.747,
+   0.037,
+   0.132,
+   0.265
+  ]
+ },
+ "footprint_m": null,
+ "made_by": "art/blender/industry",
+ "age": 0.4,
+ "suggested_age": 0.4,
+ "height_m": 1.33,
+ "load_for": [
+  "lorry"
+ ],
+ "bed_m": [
+  3.2,
+  2.2
+ ],
+ "cargo": "goods"
+}

@@ -2132,6 +2132,37 @@ struct Build {
             }
         }
     }
+    // The night 3 chains (docs/mechanics/09-industries.md 7.2, 7.6): each type open in the start
+    // year, up to its target count, at keyed sites on free land (off the towns' growth land and the
+    // guideway's corridor) that keep the core's own placement rule.
+    int new_works = 0;
+    void place_new_chains() {
+        const i64 area = static_cast<i64>(N) * N;
+        for (std::size_t t = 0; t < g.content->industries.size(); ++t) {
+            const IndustryType& it = g.content->industries[t];
+            if (it.id == "colliery" || it.id == "power_station" || it.id == "farm" || it.id == "flour_mill") continue; // (the chains above)
+            if (it.density <= 0 || (it.year_from != 0 && g.year < it.year_from) || (it.year_to != 0 && g.year > it.year_to)) continue;
+            const i64 target = std::max<i64>(1, it.density * area / 1000000);
+            i64 placed = 0;
+            for (u32 k = 0; k < 6000 && placed < target; ++k) {
+                const u32 h = wb::hash3(static_cast<u32>(g.seed), static_cast<u32>(t) * 7919u + 17u, k);
+                const int x = 4 + static_cast<int>(h % static_cast<u32>(N - 8 - it.fp_w));
+                const int y = 4 + static_cast<int>((h >> 16) % static_cast<u32>(N - 8 - it.fp_h));
+                bool free = true;
+                for (int yy = y - 1; yy <= y + it.fp_h && free; ++yy)
+                    for (int xx = x - 1; xx <= x + it.fp_w && free; ++xx)
+                        free = in(xx, yy) && !is_water(xx, yy) && (used(xx, yy) == uFree || used(xx, yy) == uWood) && (line_t.empty() || line_t[static_cast<std::size_t>(Gen::ti(xx, yy))] == 0) &&
+                               (planned.empty() || planned[static_cast<std::size_t>(Gen::ti(xx, yy))] == 0);
+                if (!free || !wb::industry_site_ok(g.w, static_cast<u16>(t), x, y)) continue;
+                const CmdResult res = g.w.execute(cmd::place_industry(static_cast<i32>(t), x, y));
+                if (!res.ok()) continue;
+                for (int yy = y; yy < y + it.fp_h; ++yy)
+                    for (int xx = x; xx < x + it.fp_w; ++xx) used(xx, yy) = uWorks;
+                ++placed;
+                ++new_works;
+            }
+        }
+    }
     // Flour taken at a station on a strip: the points of the shops and inns in its reach.
     int flour_points(const Strip& st) const {
         const int flour = g.content->find_cargo("flour");
@@ -4036,7 +4067,7 @@ struct Build {
         // Industries: all there (in 2050 not the colliery), none under the guideway, each chain's ends
         // 60 to 140 tiles apart, flour taken at the market town's station ground.
         if (works.size() != 4) g.fail("the industries are not all there");
-        if (static_cast<int>(g.w.industries.live_count()) != (g.year >= 1990 ? 3 : 4)) g.fail("the core has not the industries asked for");
+        if (static_cast<int>(g.w.industries.live_count()) != (g.year >= 1990 ? 3 : 4) + new_works) g.fail("the core has not the industries asked for");
         if (works.size() == 4) {
             const int lo = S <= 2 ? 60 : 30 * S; // (the 8 km county: 120 to 560)
             const int hi = S <= 2 ? 140 : 140 * S;
@@ -4121,6 +4152,7 @@ struct Build {
             }
         }
         place_works();
+        place_new_chains();
         // The stone bridge and the weir: four modules across the tail water and a bank end either side.
         put("bridge_road_stone_a", g.xb * kT + kT / 2, g.yrow * kT, 0, 4000);
         for (int k = -2; k <= 1; ++k) put("weir_a", g.xw * kT - 100, (g.yrow + k) * kT + kT / 2, 64, 0);

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "air_internal.h"
 #include "sim_internal.h"
 #include "water_internal.h"
 #include "wb/balance.h"
@@ -47,6 +48,8 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     towns.clear();
     depots.clear();
     industries.clear();
+    airports.clear();
+    aircraft.clear();
     road_vehicles.clear();
     locks.clear();
     undo.clear();
@@ -174,6 +177,7 @@ Plan World::plan(const Command& c) const {
     // one problem found.
     if (c.company < kMaxCompanies && companies[c.company].active && build_handles(c.type))
         return build_command(const_cast<World&>(*this), c, false);
+    if (air_handles(c.type)) return air_command(const_cast<World&>(*this), c, false);
     Plan p;
     const CmdResult r = validate(c);
     p.cost = r.cost;
@@ -239,6 +243,7 @@ void World::step() {
 // One world's tick: its towns, industries and stations, then its trains.
 void World::step_world() {
     economy_step(*this);
+    air_step(*this); // aircraft (docs/core/api.md 21)
     const u32 n = trains.slot_count();
     if (signalling == 0) {
         for (u32 i = 0; i < n; ++i)
@@ -588,7 +593,19 @@ void save_industry(Writer& ww, const Industry& d) {
     for (const IndustryCargo& c : d.cargo) {
         for (const u32 v : {c.produced_month, c.produced_last, c.transported_month, c.transported_last, c.received_month, c.received_last, c.stock}) ww.put_u32(v);
         ww.put_u16(c.rem);
+        ww.put_i32(c.level);
+        ww.put_i32(c.good_month);
+        for (int k = 0; k < 3; ++k) {
+            ww.put_u32(c.prod3[k]);
+            ww.put_u32(c.trans3[k]);
+        }
     }
+    ww.put_u8(d.state);
+    ww.put_i32(d.closes_month);
+    ww.put_u16(d.failing_months);
+    ww.put_u16(d.ok_months);
+    ww.put_i32(d.opened_month);
+    ww.put_u8(d.last_change);
 }
 void load_industry(Reader& rr, Industry& d) {
     d.world = rr.get_u8();
@@ -602,7 +619,19 @@ void load_industry(Reader& rr, Industry& d) {
     for (IndustryCargo& c : d.cargo) {
         for (u32* v : {&c.produced_month, &c.produced_last, &c.transported_month, &c.transported_last, &c.received_month, &c.received_last, &c.stock}) *v = rr.get_u32();
         c.rem = rr.get_u16();
+        c.level = rr.get_i32();
+        c.good_month = rr.get_i32();
+        for (int k = 0; k < 3; ++k) {
+            c.prod3[k] = rr.get_u32();
+            c.trans3[k] = rr.get_u32();
+        }
     }
+    d.state = rr.get_u8();
+    d.closes_month = rr.get_i32();
+    d.failing_months = rr.get_u16();
+    d.ok_months = rr.get_u16();
+    d.opened_month = rr.get_i32();
+    d.last_change = rr.get_u8();
 }
 
 void save_depot(Writer& ww, const Depot& d) {
@@ -913,6 +942,11 @@ void World::save(Writer& w) const {
         w.put_u32(static_cast<u32>(road.size()));
         w.put_bytes(road.data(), road.size());
     }
+    { // 'AIRS': before 'DEST', whose cargo records follow the aircraft
+        std::vector<u8> block;
+        air_save_block(*this, block);
+        if (!block.empty()) world_impl::save_block(w, kSaveBlockAir, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
+    }
     if (demand_rule != 0) world_impl::save_block(w, world_impl::kTagDest, [&](Writer& o) { demand_save(*this, o); });
     {
         std::vector<u8> block;
@@ -1052,6 +1086,8 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
             if (!demand_load(tmp, br) || !br.at_end()) return text_error(err, 0, "snapshot is damaged (destinations)");
         } else if (tag == kSaveBlockWater) {
             if (!water_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (water)");
+        } else if (tag == kSaveBlockAir) {
+            if (!air_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (aircraft)");
         } else {
             return text_error(err, 0, "snapshot has a part this version does not know");
         }

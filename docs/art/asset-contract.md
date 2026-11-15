@@ -1008,14 +1008,21 @@ pieces in the manner of the weir ("Structures that stand in water"). Generators:
 Canal and lock widths follow the sim: **6.0 m of water** between the copings in a one-tile (8 m) cut; a lock is a straight
 row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 m at each end.
 
-- `canal_straight_a`, `canal_corner_a`, `canal_end_a`, `canal_t_a`, `canal_cross_a`: one tile each, origin at the tile's centre
-  at the **water level** (z = 0), the cut running along Y, a 1.6 m towpath on the +X side. The water surface is the engine's;
-  the faces it covers are in `_wet` slots and the sidecar's `water` block gives `water_z`, the bed and the channel's x extent.
-- `lock_head_a` (one end tile with its gate pair, paddle gear, copings and bollards; walls tall enough for a 4 m rise) and
-  `lock_chamber_a` (one repeatable 8 m middle segment). Origin at the tile centre, z = 0 at the **lower** water; the
-  chamber's water rises from `lower_z` to `upper_z` (given per placement, 1 to 4 m). `lock_gate_a`: one mitre leaf with its
-  balance beam, kind `gate`, origin = the heel-post hinge, swings about Z; the head's sidecar lists the two leaves with `at`,
-  `closed_deg`, `open_deg` (open lies in the wall recess).
+- `canal_straight_a` (way along Y, towpath +X), `canal_corner_a` (ways -Y and +X, towpath on the outside of the bend),
+  `canal_tee_a` (ways -Y, +X, +Y, towpath -X), `canal_cross_a`, `canal_end_a` (way -Y): one tile each, origin at the
+  tile's centre at the **water level** (z = 0). 6.0 m of water centred on the way, copings 0.35 m wide with their tops at
+  +1.0, the bed at -2.0, the towpath 1.6 m wide behind its coping (it reaches 0.95 m over the tile's edge onto the bank:
+  `overhang_m`; mirror X for the other side). The water surface is the engine's; the faces it covers are in `_wet` slots
+  and the sidecar's `water` block gives `water_z`, `bed_z`, `coping_z`, `channel_halfwidth`.
+- Locks, per rise N = 1..4 m: `lock_chamber_a_rN` (one repeatable 8 m segment), `lock_head_lower_a_rN` (at the low end)
+  and `lock_head_upper_a_rN` (at the high end, turned 180 degrees). Every piece: origin at the tile centre, **z = 0 at the
+  LOW water**, copings at N + 1. In a head -Y is the outer end and +Y the chamber; the gates hang at y = -3 (a metre in
+  from the outer edge). The upper head has the breast wall and its sill at +N. Gate leaves are parts listed in each head's
+  sidecar: `lock_gate_lower_a_rN_r` / `_l` (lower heads, at.z = 0) and `lock_gate_upper_a_r` / `_l` (upper heads, at.z =
+  N): kind `gate`, axis Z, `at` = the heel post's axis (x = +-3.12, y = -3), `closed_deg` -18 / +18 (the mitre points into
+  the chamber), `open_deg` -88 / +88 (folded into the wall recesses on the chamber side), `swing_s` 6. The `water` block
+  gives `low_z`, `high_z`, `bed_z`, `coping_z`, `chamber_x`, `gate_y`. Exported without a footprint (like the weir: they
+  run to the tile's edges and the towpath over them).
 - Quays (station parts): `quay_stone_1850_a`, `quay_concrete_1950_a`, one tile, the water edge at -Y (`water_edge_y`), top
   1.0 to 3.0 m above the water (`water_z` per placement; the wall reaches 4 m below the top), anchors `berth_*`, `pile_*`,
   `crane_*`. Cranes are their own assets with a slewing part (kind `rotor`, axis Z) and, for the container crane, a

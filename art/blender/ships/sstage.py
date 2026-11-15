@@ -203,6 +203,7 @@ def init():
 # ------------------------------------------------------------------ the scenes
 
 CAMS_SHIP = lambda L: [  # noqa: E731
+    ("wide", dict(shot=(320.0, 70.0, 2.0, 40.0), az=225.0)),
     ("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)),
     ("mid", dict(shot=(max(60.0, L * 2.2), 85.0, 2.6, 35.0), az=232.0)),
     ("near", dict(shot=(max(28.0, L * 1.1), 70.0, 2.8, 26.0), az=238.0)),
@@ -243,8 +244,8 @@ def lock_scene(rise=2):
         objs += place("building", "canal_straight_a", y=y, z=float(rise), seed=20 + k)
 
     def terrain(X, Y):
-        g = np.where(Y < -12.2, 0.97, np.where(Y > 11.8, rise + 0.97, rise + 0.97))
-        g = np.where((Y < -12.2), 0.97, g)
+        g = 0.97 + rise * np.clip((Y + 12.2) / 4.0, 0.0, 1.0) * np.clip((np.abs(X) - 3.5) / 1.5, 0.0, 1.0) + rise * (Y > -12.2) * (np.abs(X) < 5.0) * 0.0
+        g = np.where((Y > -12.2) & (np.abs(X) < 5.0), np.maximum(g, rise + 0.97), g)
         lumps = 0.08 * np.sin(X * 0.4 + Y * 0.23) + 0.05 * np.sin(X * 1.1 - Y * 0.7)
         far = np.clip((np.abs(X) - 6.5) / 30.0, 0.0, 1.0)
         z = g + lumps * far + 0.6 * far * np.sin(Y * 0.05)
@@ -265,7 +266,7 @@ def lock_scene(rise=2):
     except Exception as e:  # noqa: BLE001
         print("lock_scene: no motor barge", e)
     tgt = (0.0, -4.0, rise * 0.6)
-    shoot(f"lock_r{rise}", objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(70.0, 85.0, 2.6, 36.0), az=232.0)),
+    shoot(f"lock_r{rise}", objs, [("wide", dict(shot=(320.0, 70.0, 2.0, 40.0), az=225.0)), ("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(70.0, 85.0, 2.6, 36.0), az=232.0)),
                                  ("near", dict(shot=(30.0, 70.0, 2.8, 30.0), az=240.0, target=(0.0, -9.5, rise * 0.7)))], target=tgt)
 
 
@@ -275,15 +276,22 @@ def canal_scene():
     lib_reset()
     init()
     objs = []
-    lay = [("canal_straight_a", 0, -16, 0), ("canal_straight_a", 0, -8, 0), ("canal_tee_a", 0, 0, 0), ("canal_straight_a", 8, 0, 90), ("canal_end_a", 16, 0, 90),
-           ("canal_straight_a", 0, 8, 0), ("canal_corner_a", 0, 16, 180), ("canal_straight_a", -8, 16, 90), ("canal_cross_a", -16, 16, 0)]
+    lay = [("canal_straight_a", 0, -16, 0), ("canal_straight_a", 0, -8, 0), ("canal_tee_a", 0, 0, 0), ("canal_straight_a", 8, 0, 90), ("canal_end_a", 16, 0, -90),
+           ("canal_straight_a", 0, 8, 0), ("canal_corner_a", 0, 16, -90), ("canal_straight_a", -8, 16, 90), ("canal_cross_a", -16, 16, 0)]
     for k, (aid, x, y, rot) in enumerate(lay):
         objs += place("building", aid, x=float(x), y=float(y), yaw=float(rot), seed=40 + k)
 
+    def seg_d(X, Y, x0, y0, x1, y1):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((X - x0) * dx + (Y - y0) * dy) / (dx * dx + dy * dy), 0.0, 1.0)
+        return np.hypot(X - (x0 + t * dx), Y - (y0 + t * dy))
+
     def terrain(X, Y):
-        return 0.97 + 0.05 * np.sin(X * 0.4 + Y * 0.23)
+        d = np.minimum.reduce([seg_d(X, Y, 0, -20, 0, 12), seg_d(X, Y, 0, 0, 19, 0), seg_d(X, Y, -20, 16, -4, 16), seg_d(X, Y, -16, 12, -16, 20),
+                               np.where((X <= -4) & (Y >= 12), np.abs(np.hypot(X + 4, Y - 12) - 4.0), 99.0)])
+        return np.where(d < 3.05, -2.6, 0.97 + 0.05 * np.sin(X * 0.4 + Y * 0.23))
     gm = F.ground_mat("review_canalside", ("grass_rough", "pasture"), vary=0.28)
-    t = F._grid("terrain", terrain, -80, 80, -80, 80, 1.0, gm)
+    t = F._grid("terrain", terrain, -80, 80, -80, 80, 0.25, gm)
     t.location.z = -0.0
     wm = F.water_mat()
     F._grid("water", lambda X, Y: np.zeros_like(X), -40.0, 40.0, -40.0, 40.0, 1.0, wm)
@@ -326,7 +334,7 @@ def quay_scene(era=1850):
         except Exception as e:  # noqa: BLE001
             print("quay_scene:", vid, e)
     tgt = (0.0, -6.0, 0.0)
-    shoot(f"quay_{era}", objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(75.0, 85.0, 2.6, 36.0), az=215.0)),
+    shoot(f"quay_{era}", objs, [("wide", dict(shot=(320.0, 70.0, 2.0, 40.0), az=225.0)), ("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(75.0, 85.0, 2.6, 36.0), az=215.0)),
                                ("near", dict(shot=(32.0, 70.0, 2.8, 30.0), az=210.0, target=(-6.0, -3.0, 0.5)))], target=tgt)
 
 

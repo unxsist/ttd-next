@@ -1123,6 +1123,28 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
                 hard = min_of(hard, dist - 500);
                 held_by_crossing = true;
             }
+            // Joining a motorway from a slip road's link: it gives way to whoever comes along the outer lane within
+            // 50 m behind where it joins (docs/mechanics/14 8.8).
+            if (k == v.head_idx + 1 && v.path[v.head_idx].move == kMoveLink && road_step_motorway(w.map, s) >= 0 && v.still < kJamTicks) {
+                const Map& m = w.map;
+                const u32 h = road_step_heading(s);
+                bool busy = false;
+                i32 tx = m.tile_x(s.tile), ty = m.tile_y(s.tile);
+                for (int q = 0; q < 7 && !busy; ++q) { // its tile and six behind it, along the motorway
+                    if (!m.has_tile(tx, ty)) break;
+                    const u32 ti = m.tile_index(tx, ty);
+                    for (const u64 key : {lane_key(ti, s.entry, 0, 0), lane_key(ti, s.exit, 1, 0)}) {
+                        const auto it = std::lower_bound(occ.begin(), occ.end(), Occ{key, -1, 0, 0});
+                        busy = busy || (it != occ.end() && it->key == key && it->slot != slot);
+                    }
+                    tx -= kHeadingHx[h] / ((h & 1) != 0 ? 1 : 2);
+                    ty -= kHeadingHy[h] / ((h & 1) != 0 ? 1 : 2);
+                }
+                if (busy) {
+                    hard = min_of(hard, dist);
+                    held_by_vehicle = true;
+                }
+            }
             // A junction (the box rule, docs/mechanics/14 8.3): it waits at the line while another is in it on a
             // movement that crosses its own, while another waiting at a line for a crossing movement came first,
             // and while there is no room beyond the box for all of it.

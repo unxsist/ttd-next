@@ -657,8 +657,7 @@ Where the code differs from 8.1 to 8.7, this is what it does (api.md 24 has the 
 - **Interchanges**: diamonds only, on axis motorways.
   - Slip roads run three tiles out, then diagonally to a T where the crossing road is first on the ground.
   - Links ease 17 m sideways over 80 m between the motorway's outer lane and the slip road's lane, at 70 km/h.
-  - Merging traffic does not yet give way to vehicles behind it in the outer lane: the following rule keeps
-    them apart.
+  - A vehicle joining from a link gives way at its end to anyone in the outer lane within 50 m behind.
 - **The road authority** lays the generator's motorway plans in their year. Each long straight stretch
   near a town gets a road across it and a diamond.
 - **Turning round** at a dead end is a three-point turn in the turning head. A bay's two places are side by

@@ -1365,7 +1365,7 @@ bool extend_street(World& w, u32 slot) {
     for (i32 y = max_of(l.y0 + 1, t.cy - r); y <= min_of(l.y1 - 1, t.cy + r); ++y)
         for (i32 x = max_of(l.x0 + 1, t.cx - r); x <= min_of(l.x1 - 1, t.cx + r); ++x) {
             const Tile& from = m.tile(x, y);
-            if (from.road == 0 || from.track != 0) continue;
+            if (from.road == 0 || from.track != 0 || from.station != 0 || (from.flags & kTileRoadDeck) != 0) continue; // a stop's road and a bridge stay straight
             for (int e = 0; e < 4; ++e) {
                 if ((from.flags & kTilePylon) != 0 && !road_takes_pylon(static_cast<u16>(from.road | (1u << e)))) continue; // a guideway pylon on its verge
                 const i32 nx = x + kEdgeDx[e];
@@ -1454,6 +1454,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
             if (!m.has_tile(nx, ny) || m.tile(nx, ny).road == 0) continue;
             const Tile& nb = m.tile(nx, ny);
             const u16 joined = static_cast<u16>(nb.road | (1u << opposite_edge(static_cast<Edge>(e))));
+            if ((nb.station != 0 || (nb.flags & kTileRoadDeck) != 0) && joined != nb.road) continue; // a stop's road and a bridge stay straight (docs/core/api.md 20)
             if (road_track_compatible(joined, nb.track) && ((nb.flags & kTilePylon) == 0 || road_takes_pylon(joined))) edges = static_cast<u8>(edges | (1u << e));
         }
         const u8 cls = road_class(p.road);

@@ -6,6 +6,9 @@
 #include "WbGround.h"
 #include "WbLand.h"
 #include "WbSimBridge.h"
+#include "Async/Future.h"
+#include "MeshDescription.h"
+#include <atomic>
 #include "WbTerrain.generated.h"
 
 class UStaticMeshComponent;
@@ -14,10 +17,15 @@ class UTexture2D;
 class AWbGroundCover;
 
 /**
- * Draws the land as three rings of square chunks, each a runtime static mesh:
- *   ring 0  the map itself,           64 m chunks of 1 m cells   (the editable part)
- *   ring 1  512 m of scenery around,  256 m chunks of 4 m cells
- *   ring 2  out to 1.8 km,            256 m chunks of 16 m cells
+ * Draws the land as square chunks of 64 x 64 cells, each a runtime static mesh, chosen round the camera
+ * (big maps and memory, night 3): a quadtree over the map and its scenery, 64 m chunks of 1 m cells near
+ * the camera, each level out twice the size and the cells, so detail is spent only where it shows and the
+ * number of chunks stays about the same however big the map is (docs/engine/big-maps.md). A chunk splits
+ * while its cells would look bigger than terrain.cell_px pixels through the camera's lens (terrain.cell_px_off
+ * for land outside a widened view, terrain.view_margin: shadows and light still see it, coarser). Scenery beyond the map never gets finer
+ * than 4 m cells within 512 m of it, or 16 m beyond (the old rings). Chunks are built a few a frame
+ * (terrain.build_ms); one that is no longer wanted stays until what replaces it is built, so the land
+ * never shows a hole.
  * Every chunk carries a hand-built top-down Lumen card and ray tracing geometry, so the land
  * bounces and occludes light like any imported mesh (docs/spikes/01-terrain.md).
  *
@@ -76,6 +84,11 @@ public:
 	double OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void(FWbMapData&, const FIntRect&)> Fill);
 	/** Terrain chunks still waiting to be rebuilt. */
 	int32 NumQueuedChunks() const { return DirtyChunks.Num(); }
+	/** Chunks drawn now, and wanted but not built yet. */
+	int32 NumLiveChunks() const { return Live.Num(); }
+	/** Goes up each time the ground's fine fields move or are rebuilt (the life's walking grid follows them). */
+	uint32 GetGroundRevision() const { return GroundRevision; }
+	int32 NumMissingChunks() const;
 
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
 	UMaterialInstanceDynamic* GetWaterMaterial() const { return WaterMaterial; }   // rail (the weir's water, WbRailWeir.h)
@@ -87,7 +100,7 @@ public:
 	 * 256 tiles (BuildWorld sets the size).
 	 */
 	static constexpr double KindMin = -1792.0;
-	static constexpr double KindCell = 2.0;
+	static inline double KindCell = 2.0;   // 4 m on maps past 8 km (big maps and memory)
 	static inline double KindSize = 4096.0;
 	static inline int32 KindN = 2048;
 
@@ -95,6 +108,7 @@ public:
 	void StartTerraformTest(int32 Steps) { TestSteps = Steps; TestFrame = 0; TestMs.Reset(); TestPending = 0; }
 
 	virtual void Tick(float DeltaTime) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	struct FChunk
@@ -102,24 +116,84 @@ private:
 		FVector2D Origin = FVector2D::ZeroVector;   // south-west corner, map metres
 		double Size = 64.0;
 		int32 Cells = 64;
-		int32 Ring = 0;
+		int32 Level = 0;   // 0: the finest (64 m); each level up twice the size
 		TObjectPtr<UStaticMeshComponent> Component;
 	};
 
-	void AddRing(int32 Ring, double Min, double Max, double HoleMin, double HoleMax, double ChunkSize, int32 Cells);
+	// The quadtree (big maps and memory). A node is (level, i, j): origin RootMin + (i, j) * 64 m * 2^level.
+	static uint64 NodeKey(int32 Level, int32 I, int32 J) { return (uint64(Level) << 48) | (uint64(uint32(I) & 0xFFFFFF) << 24) | uint64(uint32(J) & 0xFFFFFF); }
+	static int32 KeyLevel(uint64 K) { return int32(K >> 48); }
+	static int32 KeyI(uint64 K) { return int32((K >> 24) & 0xFFFFFF); }
+	static int32 KeyJ(uint64 K) { return int32(K & 0xFFFFFF); }
+	double NodeSize(int32 Level) const { return 64.0 * double(1 << Level); }
+	FChunk MakeChunk(uint64 Key) const;
+	/** Which nodes the camera wants now (Wanted leaves, Split inner nodes). */
+	void SelectLod(const FVector& EyeM);
+	void SelectNode(int32 Level, int32 I, int32 J, const FVector& EyeM);
+	/** Every wanted leaf under Key (or Key itself) is built. */
+	bool Covered(uint64 Key) const;
+	/** Builds wanted chunks inside the time budget and drops the ones they replace. Returns chunks built. */
+	int32 StreamChunks(double BudgetMs, int32 MinBuilds);
+	bool EyeNow(FVector& OutEyeM) const;
+	void ForEachLiveIn(double X0, double Y0, double X1, double Y1, TFunctionRef<void(uint64)> Do) const;
+	void DropChunk(uint64 Key);
+	double RootMin = 0.0;
+	int32 RootLevel = 0;
+	double MapSizeM = 0.0;
+	TMap<uint64, FChunk> Live;
+	TSet<uint64> Wanted, Split, PrevSplit;
+	FVector LastEye = FVector(1e30);
+	int32 Dropped = 0;
+	FVector EyeFwd = FVector(0, 0, -1);
+	double PixelAngle = 1e-4, CellPx = 12.0, CellPxOff = 48.0, ViewCos = 0.5;
+	uint32 LodRevision = 0;
+	double FirstViewClock = 0.0, StreamMs = 0.0, StreamLogClock = 0.0, StreamGeoMs = 0.0, StreamMeshMs = 0.0;
+	int32 StreamBuilt = 0;
+
 	void BuildChunk(FChunk& Chunk);
+	/** The land's mesh for a chunk: pure, safe on worker threads (StreamChunks works out a batch at once). */
+	void ChunkGeometry(const FChunk& Chunk, TArray<struct FWbMeshVertex>& Vertices, TArray<uint32>& Indices) const;
+	void FinishChunk(FChunk& Chunk, const TArray<struct FWbMeshVertex>& Vertices, const TArray<uint32>& Indices);
+	void AttachChunkMesh(FChunk& Chunk, class UStaticMesh* Mesh);
+	double FinishMsAvg = 4.0;
+	/** A chunk being made off the game thread (StreamChunks). */
+	struct FChunkJob
+	{
+		uint64 Key = 0;
+		FChunk Chunk;
+		FMeshDescription Desc;
+		FBox3f Bounds = FBox3f(ForceInit);
+		double Ms = 0.0;
+		uint32 Rev = 0;
+		std::atomic<bool> bDone { false };
+	};
+	TArray<TSharedPtr<FChunkJob, ESPMode::ThreadSafe>> Jobs;
+	uint32 LandRev = 0;
+	void WaitChunkJobs();
 	void BuildKindMap();
 	void UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY);
 	FColor KindTexel(double X, double Y, FColor& OutParcel) const;
 	void BuildWater();
 	void BuildGround();
+	// big maps and memory: the ground's fine fields as a square round the camera, the next one built on a worker thread.
+	struct FNextGround { FWbGround Ground; TArray<FWbTrackLine> Lines; TArray<FColor> PixelsA, PixelsB; double Ms = 0.0; };
+	TSharedPtr<FNextGround> NextGround;
+	TFuture<void> GroundTask;
+	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)
+	uint32 GroundRevision = 1;
+	FBox2D GroundWindowAt(const FVector2D& Focus) const;
+	FVector2D FocusNow() const;
+	void SetGroundParams();
+	void UploadGround();
+	void WaitGround();
+	void FinishGround();
+	void FollowGround();
 	void ApplyTune();
 
 	FWbLand Land;
 	FWbGround Ground;
 	FWbSimBridge* SimBridge = nullptr;
 	TSharedPtr<FWbMapData> Map;
-	TArray<FChunk> Chunks;
 
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TerrainMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WaterMaterial;
@@ -131,7 +205,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
 	TArray<FColor> KindPixels, ParcelPixels, GroundPixelsA, GroundPixelsB;
-	TArray<int32> DirtyChunks;   // rail (building): chunks to rebuild, oldest first
+	TArray<uint64> DirtyChunks;   // rail (building): chunks to rebuild, oldest first (quadtree keys; gone ones are skipped)
 	TArray<FIntRect> DirtyPlaces;   // rail (building): tile rectangles whose ground maps wait to be redone
 	/** rail (chunks): the flat weights of these tiles now, their ground maps, chunks and cover queued (DirtyPlaces). */
 	void QueuePlaces(const TArray<FIntPoint>& Tiles);

@@ -15,82 +15,96 @@
   "max": [
    11.45,
    7.45,
-   10.2068
+   11.3068
   ]
  },
  "parts": [],
  "anchors": {
   "steam_a": [
    -7.0,
-   4.2,
-   10.4068
+   4.0,
+   10.5068
   ],
   "steam_b": [
-   -1.0,
-   4.2,
-   10.4068
-  ],
-  "pile_goods_0": [
-   7.4,
    -2.0,
-   0.071
+   4.0,
+   10.5068
   ],
-  "pile_goods_1": [
-   9.8,
-   -2.0,
-   0.073
+  "chimney_a": [
+   0.4,
+   5.4,
+   11.4068
   ],
-  "pile_goods_2": [
-   7.4,
-   1.4,
-   0.071
-  ],
-  "pile_goods_3": [
-   9.8,
-   1.4,
-   0.084
-  ],
-  "pile_goods_4": [
-   7.4,
-   4.8,
-   0.082
-  ],
-  "pile_goods_5": [
-   9.8,
-   4.8,
-   0.086
+  "light_carpark": [
+   8.1,
+   -5.55,
+   5.8
   ],
   "door": [
-   -16.7,
-   -13.5,
+   -5.0,
+   -13.7,
    0.0
+  ],
+  "pile_goods_0": [
+   4.8,
+   -1.8,
+   0.086
+  ],
+  "pile_goods_1": [
+   7.2,
+   -1.8,
+   0.077
+  ],
+  "pile_goods_2": [
+   4.8,
+   1.6,
+   0.086
+  ],
+  "pile_goods_3": [
+   7.2,
+   1.6,
+   0.074
+  ],
+  "pile_goods_4": [
+   4.8,
+   5.0,
+   0.081
+  ],
+  "pile_goods_5": [
+   7.2,
+   5.0,
+   0.081
   ]
  },
- "tris": 9465,
+ "tris": 13112,
  "materials": [
-  "m_timber_new",
   "m_paint",
   "m_stone_concrete",
   "m_alu",
+  "m_cladding",
+  "m_ashlar_trim",
   "m_brick_buff",
   "m_paving_oilyard",
   "glass_water_puddle",
-  "m_cladding",
   "m_cladding_roof",
   "m_matte",
   "m_zinc",
   "m_iron",
   "nosnow_interior",
   "m_brass",
+  "m_paper_reelstack",
+  "m_paving_mud",
+  "nosnow_under",
+  "m_plaster_white",
   "glass_window",
+  "glass_office",
   "m_paving_gravel",
   "m_paving_slab",
-  "m_paving_mud",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 28,
- "bytes": 50080656,
+ "textures": 32,
+ "bytes": 56949280,
  "problems": [],
  "notes": "A print works of the 1980s on 3 x 2 tiles: a big-box print hall in blue-grey profiled cladding on a concrete plinth, rooflights and two extract fans (anchors steam_a/b), two loading dock doors on the yard side (+X) with black rubber shelters, bumpers and levellers (one shutter up on the dark), a dock apron under a canopy, the yard's deck kept clear for the goods (pile_goods_0..5, the engine's stock); reels of paper standing in the corner by the office, a stack of pallets, a skip of waste paper and wheelie bins; a two-storey office front of brown brick with dark ribbon windows, a coloured fascia band without lettering, a flat roof, the glazed entrance under a canopy (door), planters. Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -98,11 +112,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 18.4,
-  "coverage": 0.573,
-  "area_m2": 1779.44,
-  "borrowed_faces": 4396,
-  "seconds": 15.4,
+  "px_per_m": 17.7,
+  "coverage": 0.563,
+  "area_m2": 1884.15,
+  "borrowed_faces": 2928,
+  "seconds": 20.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -115,10 +129,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.243,
+   0.286,
    0.029,
-   0.119,
-   0.428
+   0.123,
+   0.424
   ]
  },
  "footprint_m": [
@@ -128,7 +142,7 @@
  "made_by": "art/blender/industry",
  "age": 0.5,
  "suggested_age": 0.5,
- "height_m": 10.21,
+ "height_m": 11.31,
  "industry": "printing_works",
  "era": "concrete_and_sodium",
  "years": [

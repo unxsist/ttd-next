@@ -288,7 +288,7 @@ def windsock():
 def hangar_1920():
     """A gabled hangar of the 1920s: timber frame, corrugated iron, big folding timber doors on the field side (-Y), one open."""
     out = []
-    W, D, He, Hr = 11.6, 11.8, 4.4, 6.9
+    W, D, He, Hr = 14.2, 10.8, 4.4, 7.4             # wide enough for the biplane's 14 m span
     out.append(blk(-W / 2, W / 2, -D / 2, D / 2, -SINK, 0.08, "m_stone_concrete", name="floor"))
     for f in (-1, 1):
         out += corrugated_wall_x(f * W / 2, -D / 2, D / 2, 0.0, He, face=f, name="side")
@@ -312,13 +312,15 @@ def hangar_1920():
         out.append(blk(x0 + 0.02, x0 + lw - 0.02, -D / 2 - 0.2, -D / 2 - 0.14, 0.05, He - 0.75, "m_paint_green", name="leaf_open"))
     out.append(blk(-W / 2 + 0.2, W / 2 - 0.2, -D / 2 + 0.4, D / 2 - 0.2, 0.0, He - 0.1, "nosnow_door_dark", name="inside"))
     # a lean-to workshop on the left with a window and a chimney
-    out.append(blk(-W / 2 - 2.0, -W / 2, -1.0, 4.0, -SINK, 2.7, "m_timber_board", name="leanto"))
-    out.append(prism([(-W / 2 - 2.2, 2.65), (-W / 2, 3.4), (-W / 2, 3.47), (-W / 2 - 2.2, 2.72)], -1.15, 4.15, "m_iron_corrugated", name="leanto_roof"))
-    out += window_band_x(-W / 2 - 2.0, 0.0, 1.6, 1.0, 2.0, mull=0.4, face=-1, frame="m_paint_green", name="lt_win")
-    out.append(rs.tube([(-W / 2 - 1.3, 3.2, 2.9), (-W / 2 - 1.3, 3.2, 4.2)], 0.09, slot="m_iron", n=8, name="chimney"))
-    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 + 0.45, 1.0, -0.02), seg=14, slot="m_paint_red", name="drum"))
-    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 + 0.5, 1.65, -0.02), seg=14, slot="m_paint_green", name="drum"))
-    anchors = {"door": (0.0, -D / 2, 0.0), "chimney_a": (-W / 2 - 1.3, 3.2, 4.25), "aircraft_in": (0.0, 0.0, 0.08)}
+    out.append(blk(-W / 2 + 0.5, 1.5, D / 2, D / 2 + 2.6, -SINK, 2.7, "m_timber_board", name="leanto"))     # workshop lean-to at the back
+    out.append(prism([(D / 2 + 2.8, 2.65), (D / 2, 3.4), (D / 2, 3.47), (D / 2 + 2.8, 2.72)][::-1], -W / 2 + 0.35, 1.65, "m_iron_corrugated", name="leanto_roof",
+                     axis="X"))
+    out += window_band(-4.5, -2.5, D / 2 + 2.6, 1.0, 2.0, mull=0.4, face=1, frame="m_paint_green", name="lt_win")
+    out.append(rs.tube([(-5.0, D / 2 + 1.8, 2.9), (-5.0, D / 2 + 1.8, 4.2)], 0.09, slot="m_iron", n=8, name="chimney"))
+    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 - 0.5, D / 2 + 0.6, -0.02), seg=14, slot="m_paint_red", name="drum"))
+    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 - 1.2, D / 2 + 0.7, -0.02), seg=14, slot="m_paint_green",
+                          name="drum"))
+    anchors = {"door": (0.0, -D / 2, 0.0), "chimney_a": (-5.0, D / 2 + 1.8, 4.25), "aircraft_in": (0.0, 0.0, 0.08)}
     return out, {}, anchors, [2, 2], "Gabled hangar of the 1920s: corrugated iron on a timber frame, folding green doors on the field side (-Y) with two leaves folded back, a lean-to workshop"
 
 
@@ -894,7 +896,7 @@ def detail_terminal_1930(out, anchors):
 
 
 def detail_hangar_1920(out, anchors):
-    W, D, He = 11.6, 11.8, 4.4
+    W, D, He = 14.2, 10.8, 4.4
     out.append(blk(-2.6, 2.6, -D / 2 - 0.02, -D / 2 - 0.07, He + 0.5, He + 1.4, "m_paint_cream", name="sign_board"))
     out += letters(-2.3, 2.3, -D / 2 - 0.07, He + 0.7, 0.5, face=-1, seed=81, slot="m_paint_green", depth=0.02)
     return out
@@ -996,7 +998,7 @@ def main():
             lo, hi = shapes.bounds(objs)
             size = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
             for shot in a.get("shots", "far,near").split(","):
-                sh = (max(150.0, size * 3.5), 135.0, 2.0, 40.0) if shot == "far" else (max(45.0, size * 1.5), 85.0, 2.8, 30.0)
+                sh = (max(150.0, size * 4.5), 135.0, 2.0, 40.0) if shot == "far" else (max(50.0, size * 2.4), 85.0, 2.8, 30.0)
                 tgt = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z * 0.4))
                 wb.gamecam(objs, wb.out(f"{bid}_{shot}.jpg"), shot=sh, target=tgt, samples=int(a.get("samples", 48)), ground=False)
             shapes.remove(g)

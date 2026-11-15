@@ -1929,10 +1929,14 @@ hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascen
 
 ## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
 
-> **Status: draft interface, 2026-11-15.** Names below are what the code will use; the
-> code lands piece by piece (each piece's heading gets "(on main)" when it is). Rules in
-> `docs/mechanics/14-road-vehicles.md` section 7. Headers: `wb/station.h` (parts),
-> `wb/road.h` (roads, road vehicles), `wb/present/road_pose.h`.
+> **Status (2026-11-15): on main and tested** (`core/tests/test_road.cpp`): the shared
+> model, the road tool (one-corner and routed drags, bridges), stops, bays, depots, road vehicles
+> with lines, the snapshot views and poses. Rules in `docs/mechanics/14-road-vehicles.md` section
+> 7. Headers: `wb/station.h` (parts), `wb/road.h` (roads, road vehicles), `wb/present/road_pose.h`.
+> Not yet: the junction box rule (crossing streams pass through each other), road vehicle
+> breakdowns, the autopilot's road lines. A scene for the engine: `wb_road_scene <map> <content>
+> <out.wbsave> [seconds]` builds bus lines in and between Marlvale's towns and a lorry line and
+> saves the running game.
 
 ### 20.1 The shared model: modes, carriers, parts (agreed with cores 2, 4, 5)
 
@@ -1981,7 +1985,7 @@ hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascen
 
 | Factory | Type | Does |
 |---|---|---|
-| `tool::drag_road(map, content, year, ax, ay, bx, by, opt)` | `BuildRoad` 60 | from tile a to tile b along the axes, one right-angle corner (`opt.bend_late`: the leg along y first), `opt.cls` 2 street (default) or 3 main road. ext: `x, y, arms` per tile. Plan items `PlanWhat::Road`: one per tile with `piece` = the arms it gains (S 1 E 2 N 4 W 8), `Keep` where it has them |
+| `tool::drag_road(map, ax, ay, bx, by, opt)` | `BuildRoad` 60 | from tile a to tile b along the axes, one right-angle corner (`opt.bend_late`: the leg along y first), `opt.cls` 2 street (default) or 3 main road; `opt.route`: find a way round water, buildings, stations, steep ground and track (the cheapest, preferring roads already there, few bends; bridges where they help); `opt.bridges` (default on): bridge water on a straight run between two banks at one level (20.4b). ext: `x, y, arms` per tile (arms bit 0x10: a deck). Plan items `PlanWhat::Road`: one per tile with `piece` = the arms it gains (S 1, E 2, N 4, W 8), `Keep` where it has them; a deck has `layer` kLayerBridge, `level` and `bridge_kind`, its price in `cost_bridge` |
 | `tool::drag_road_remove(map, ax, ay, bx, by, opt)` | `RemoveRoad` 61 | the same route; takes the company's own arms away (a fifth back) |
 | `cmd::build_road_stop(x, y, kind, rot, station)` | `BuildRoadStop` 62 | a bus or lorry stop (kind 1, 2: on a straight road tile; rot ignored) or bay (kind 3, 4: on free land, opening to `rot`; the road tile in front gains the arm in). Result id = station |
 | `cmd::remove_road_stop(x, y)` | `RemoveRoadStop` 63 | the part goes (the road stays); the station goes with its last part. Refused while a vehicle stands there |
@@ -2039,6 +2043,20 @@ main road 1.85). Queued vehicles keep at least 1.5 m between bumpers.
 **Stations**: `StationView::parts` (the `StationPart`s) and `StationStatus::slots` (per part, a
 bit per standing place that a vehicle holds now). Depots: `DepotView::mode`; a road depot's
 `entry` is its door.
+
+### 20.4b Road bridges
+
+A straight road crosses water on a bridge of up to 16 tiles (`kRoadBridgeMaxTiles`) between two
+banks whose edges are at one level; the deck is at that level, a metre at least over the water.
+Each deck tile has the flag `kTileRoadDeck`, `Tile::road` (a straight along the deck), and the
+deck's `bridge_level` and `bridge_kind` (`Content::bridges`: the cheapest that stands that tall,
+priced like a railway's deck). **`Tile::bridge` stays `kAxisNone`**: that field means a rail deck,
+so nothing in the railway sees a road bridge as track. Nothing joins a bridge in its middle
+(`Err::RoadJunction`); removing any of it removes it whole (the remove drag lists every deck).
+Road vehicles drive over it at the deck's height (`pose_road_vehicle`). For the engine: draw a
+road deck on every `kTileRoadDeck` tile at `bridge_level` with the kind's kit and the road's
+surface on top; the banks either side are ordinary road tiles. Roads may climb 3 m across a tile
+(`road_balance::kMaxClimbM`).
 
 ### 20.4 Roads for the engine
 

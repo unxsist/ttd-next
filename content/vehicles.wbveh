@@ -1155,7 +1155,7 @@ vehicle narrowboat_coal
   beam 2100
   max_speed 1667
   price 900
-  running_cost 120
+  running_cost 160
   capacity coal 30
   years 1850 1935
   life 40
@@ -1169,7 +1169,7 @@ vehicle narrowboat_grain
   beam 2100
   max_speed 1667
   price 900
-  running_cost 120
+  running_cost 160
   capacity grain 30
   years 1850 1935
   life 40
@@ -1183,7 +1183,7 @@ vehicle narrowboat_flour
   beam 2100
   max_speed 1667
   price 900
-  running_cost 120
+  running_cost 160
   capacity flour 25
   years 1850 1935
   life 40
@@ -1197,7 +1197,7 @@ vehicle narrowboat_goods
   beam 2100
   max_speed 1667
   price 900
-  running_cost 120
+  running_cost 160
   capacity goods 25
   years 1850 1935
   life 40
@@ -1211,7 +1211,7 @@ vehicle barge_coal
   beam 4600
   max_speed 2222
   price 1800
-  running_cost 200
+  running_cost 300
   capacity coal 80
   years 1850 1914
   life 40
@@ -1225,7 +1225,7 @@ vehicle barge_grain
   beam 4600
   max_speed 2222
   price 1800
-  running_cost 200
+  running_cost 300
   capacity grain 80
   years 1850 1914
   life 40
@@ -1239,7 +1239,7 @@ vehicle barge_wood
   beam 4600
   max_speed 2222
   price 1800
-  running_cost 200
+  running_cost 300
   capacity wood 60
   years 1850 1914
   life 40
@@ -1253,7 +1253,7 @@ vehicle barge_iron_ore
   beam 4600
   max_speed 2222
   price 1800
-  running_cost 200
+  running_cost 300
   capacity iron_ore 80
   years 1850 1914
   life 40
@@ -1294,8 +1294,8 @@ vehicle motorbarge_coal
   length 38500
   beam 5050
   max_speed 3889
-  price 6500
-  running_cost 700
+  price 7500
+  running_cost 1000
   capacity coal 350
   years 1905 1965
   life 40
@@ -1308,8 +1308,8 @@ vehicle motorbarge_grain
   length 38500
   beam 5050
   max_speed 3889
-  price 6500
-  running_cost 700
+  price 7500
+  running_cost 1000
   capacity grain 350
   years 1905 1965
   life 40
@@ -1322,8 +1322,8 @@ vehicle motorbarge_iron_ore
   length 38500
   beam 5050
   max_speed 3889
-  price 6500
-  running_cost 700
+  price 7500
+  running_cost 1000
   capacity iron_ore 350
   years 1905 1965
   life 40
@@ -1336,8 +1336,8 @@ vehicle motorbarge_goods
   length 38500
   beam 5050
   max_speed 3889
-  price 6500
-  running_cost 700
+  price 7500
+  running_cost 1000
   capacity goods 250
   years 1905 1965
   life 40
@@ -1350,8 +1350,8 @@ vehicle motorbarge_oil
   length 38500
   beam 5050
   max_speed 3889
-  price 6500
-  running_cost 700
+  price 7500
+  running_cost 1000
   capacity oil 300
   years 1905 1965
   life 40
@@ -1364,8 +1364,8 @@ vehicle motorbarge_fuel
   length 38500
   beam 5050
   max_speed 3889
-  price 6500
-  running_cost 700
+  price 7500
+  running_cost 1000
   capacity fuel 300
   years 1905 1965
   life 40
@@ -1379,7 +1379,7 @@ vehicle coaster_coal
   beam 9500
   max_speed 6111
   price 14000
-  running_cost 1500
+  running_cost 2600
   capacity coal 750
   years 1935 1975
   life 35
@@ -1393,7 +1393,7 @@ vehicle coaster_iron_ore
   beam 9500
   max_speed 6111
   price 14000
-  running_cost 1500
+  running_cost 2600
   capacity iron_ore 750
   years 1935 1975
   life 35
@@ -1407,7 +1407,7 @@ vehicle coaster_goods
   beam 9500
   max_speed 6111
   price 14000
-  running_cost 1500
+  running_cost 2600
   capacity goods 500
   years 1935 1975
   life 35
@@ -1421,7 +1421,7 @@ vehicle coaster_steel
   beam 9500
   max_speed 6111
   price 14000
-  running_cost 1500
+  running_cost 2600
   capacity steel 600
   years 1935 1975
   life 35
@@ -1435,7 +1435,7 @@ vehicle coaster_wood
   beam 9500
   max_speed 6111
   price 14000
-  running_cost 1500
+  running_cost 2600
   capacity wood 500
   years 1935 1975
   life 35
@@ -1449,7 +1449,7 @@ vehicle coaster_oil
   beam 9500
   max_speed 6111
   price 14000
-  running_cost 1500
+  running_cost 2600
   capacity oil 650
   years 1935 1975
   life 35
@@ -1477,7 +1477,7 @@ vehicle container_goods
   beam 20000
   max_speed 9167
   price 90000
-  running_cost 9000
+  running_cost 14000
   capacity goods 4000
   years 1975 0
   life 35
@@ -1491,7 +1491,7 @@ vehicle cargo2040_goods
   beam 17000
   max_speed 8333
   price 70000
-  running_cost 5000
+  running_cost 7000
   capacity goods 3000
   years 2040 0
   life 40
@@ -1505,7 +1505,7 @@ vehicle cargo2040_coal
   beam 17000
   max_speed 8333
   price 70000
-  running_cost 5000
+  running_cost 7000
   capacity coal 3500
   years 2040 0
   life 40
@@ -1519,7 +1519,7 @@ vehicle cargo2040_iron_ore
   beam 17000
   max_speed 8333
   price 70000
-  running_cost 5000
+  running_cost 7000
   capacity iron_ore 3500
   years 2040 0
   life 40
@@ -1533,7 +1533,7 @@ vehicle cargo2040_oil
   beam 17000
   max_speed 8333
   price 70000
-  running_cost 5000
+  running_cost 7000
   capacity oil 3000
   years 2040 0
   life 40

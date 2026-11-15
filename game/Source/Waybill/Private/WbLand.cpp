@@ -99,7 +99,11 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	Map = InMap;
 	CoreHeight = MoveTemp(InCoreHeight);
 	// rail (building): the detail region is the map and 512 m round it, whatever the map's size.
-	DetailSize = FMath::Max(1536.0, FMath::Max(InMap->SizeX(), InMap->SizeY()) + 1024.0);
+	// big maps and memory: the masks' cells grow with the map so they stay about the size of the 8 km map's (a 32 km map at
+	// 2 m would be 3.4 GB of masks and twice that while they are worked out).
+	const double Size = FMath::Max(InMap->SizeX(), InMap->SizeY());
+	DetailCell = Size > 16384.0 ? 8.0 : Size > 8192.0 ? 4.0 : 2.0;
+	DetailSize = FMath::Max(1536.0, Size + 1024.0);
 	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
 	TownLawn.Reset();
 	MarkTownLawn(0, 0, InMap->W - 1, InMap->H - 1);   // rail (the decades)

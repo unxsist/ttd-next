@@ -168,7 +168,7 @@
  ],
  "vertex_color": true,
  "textures": 42,
- "bytes": 84748156,
+ "bytes": 84746492,
  "problems": [],
  "notes": "Ironworks of about 1900 on 5 x 5 tiles, the chain's landmark: two blast furnaces 23 m to the charging floor (riveted stacks rusting black toward the top, bustle mains with tuyere pipes, bell tops, gas uptakes, bleeders: anchors steam_bleeder_aa/ab/ba/bb and smoke_top_a/b; downcomers to dust catchers; the tapholes glow on emit_hearth: light_tap_a/b), four hot-blast stoves 24 m high behind them on a hot-blast main, two 44 m round chimneys (chimney_a/b), a lift tower beside each furnace with its bridge to the charging floor, the cast house in front of both (brick arcade, corrugated roof with a louvred ridge, sand floor and pig beds; a cast runs and glows in the left bed: light_cast_a/b, smoke_cast), a blowing engine house with tall arched windows at the front and a 34 m chimney (chimney_c, steam_engine), a siding along the front (y = -17.6, buffer stop at x = -3.4) with an ore wagon (loading_a), ore and coke heaps, limestone, a stock ground behind the right lift tower where the engine stacks the steel (pile_steel_0..5), a ladle line to a slag tip in the front right corner with a ladle tipping and its slag glowing (light_slag), red ore dust and soot over everything. Gate at the front middle (door). Front (-Y) is the gate and the road or siding side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -177,10 +177,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 5.8,
-  "coverage": 0.373,
-  "area_m2": 11653.56,
+  "coverage": 0.376,
+  "area_m2": 11618.26,
   "borrowed_faces": 8852,
-  "seconds": 9.2,
+  "seconds": 8.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -194,9 +194,9 @@
   },
   "mean": [
    0.161,
-   0.03,
-   0.146,
-   0.405
+   0.029,
+   0.145,
+   0.413
   ]
  },
  "footprint_m": [

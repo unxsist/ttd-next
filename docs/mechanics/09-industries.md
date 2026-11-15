@@ -347,7 +347,8 @@ one cargo, and every mode needs a vehicle for each class in each era (7.7).
 - **The chains.** Wood: forest to sawmill; planks to towns; pulp to the paper mill, paper to the
   printing works, goods to towns. Iron and steel: iron mine and colliery to the steel mill (both
   needed: a run takes 10 t of ore and 5 t of coal), steel to the factory, goods to towns. Oil:
-  oil wells to the refinery, fuel to towns and to fuel depots.
+  oil wells to the refinery, fuel to towns and to fuel depots. Oil wells and refineries both prefer
+  water (within 10 and 4 tiles), so oil can go by tanker barge where a river joins them.
 - **Era curve** (`era <year> <‰>...` in the data): the type's production (primary) or capacity
   (processing) through the years, straight between the points. Collieries peak in the 1920s and
   run down after the 1960s; iron mines peak mid-century; oil arrives in 1900 and peaks in the

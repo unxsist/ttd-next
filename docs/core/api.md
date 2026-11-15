@@ -1084,37 +1084,61 @@ planks while it is going up.
 `cargo` parts); the others name a look in `asset` (pulp, paper and goods an existing wagon's, the
 fuel tanks and the 1970 plank wagon their kin's).
 
-**Balance, all modes** (the decades autopilot, `wb_autopilot --map <4 km county> --until 2050`,
-Cozy, destinations; 2026-11-15). The autopilot builds the railway's projects in order (the
-first chains, passengers, then the cargo web's bulk chains by rail: wood, iron ore, coal to the
-steel mill, oil, steel), core 1's road company (`road_pilot.h`: town buses, feeders, lorries
-from makers no station serves), one ship line (core 4's `water_pilot.h`) and one air line between
-the biggest towns far apart. Payback is from opening, construction and vehicles together.
+**Balance, all modes** (the decades autopilot, `wb_autopilot --map <county> --until 2050 --destinations`,
+Cozy; final measurement of night 3, 2026-11-15, main at b9f13d42). The autopilot builds the
+railway's projects in order (the first chains, passengers, then the cargo web's bulk chains by rail:
+wood, iron ore, coal to the steel mill, oil, steel), core 1's road company (`road_pilot.h`: town
+buses, feeders, lorries from makers no station serves), one ship line (core 4's `water_pilot.h`,
+from ¤20k spare; ships renewed past their life), one air line between the biggest towns far apart,
+and in 2008 a maglev between the pair with the best people x people / distance. Payback is from
+opening, construction and vehicles together.
 
-| Line (Marlvale 4 km) | Length | Payback | Profit a vehicle-year |
+| Line (Marlvale 4 km, `marlvale_512`) | Length | Payback | Profit a vehicle-year |
 |---|---|---|---|
-| coal, colliery to power station (rail) | 69 pieces | 3 y 1 m | 13,700 |
-| wood, forest to sawmill (rail) | 55 pieces | 3 y 6 m | 10,200 |
-| iron ore, mine to steel mill (rail, 2 trains) | 178 pieces | 2 y 9 m | 12,000 |
-| oil, wells to refinery (rail) | 114 pieces | 4 y 10 m | 17,000 |
-| passengers, town to town (rail) | 88 to 213 pieces | 2 y 8 m to 6 y 2 m | 10,800 to 14,400 |
-| maglev, Madderbridge to Long Lingholt (2008) | 256 pieces | 3 y 5 m | 57,300 |
-| town buses and feeders (road) | 26 to 102 tiles | under 1 to 3 years | -100 to 3,300 |
-| oil lorries, wells to refinery (road, Sallowwold) | 66 tiles | | 600 |
-| air, Elmby to Pippinworth (airfield, 1934 twins) | 303 tiles (2.4 km) | never | -2,600 a year |
+| coal, colliery to power station (rail) | 69 pieces | 3 y 3 m | 13,300 |
+| wood, forest to sawmill (rail) | 55 pieces | 3 y 6 m | 10,000 |
+| iron ore, mine to steel mill (rail) | 178 pieces | 2 y 10 m | 11,400 |
+| oil, wells to refinery (rail, sharing the wells with the barges) | 79 pieces | 10 y 0 m | 10,200 |
+| oil, wells to refinery (motor barges, 2) | 88 tiles | 1 y 9 m | 16,900 a year (the line) |
+| steel, mill to factory (rail; the mill has no coal line here) | 159 pieces | never | -1,600 |
+| grain and flour (rail) | 80 and 123 pieces | 3 y 7 m, 3 y 0 m | 12,900, 7,000 |
+| passengers, town to town (rail) | 88 to 213 pieces | 2 y 9 m to 6 y 2 m | 11,200 to 14,000 |
+| maglev, Madderbridge to Long Lingholt (2008) | 254 pieces | 3 y 3 m | 58,600 |
+| buses between towns (road, feeding the railway) | 91 tiles | | 1,800 |
+| air, Elmby to Pippinworth (airfield, 1934 twins) | 303 tiles (2.4 km) | never | 2,700 a year (the line) |
 
-- Sallowwold 4 km (the coastal county) runs the whole steel chain: ore by rail 2 y 11 m, coal to
-  the steel mill 4 y 10 m, steel to the factory (33 pieces) too short to pay back.
-- What each mode is for, as measured: the railway carries the bulk chains and pays back in about
-  three years; road pays on short hops and as feeder (a bus or lorry costs a fiftieth of a train)
-  and is the way to a works the railway cannot reach; air does not pay on a 4 km map (a 2.4 km
-  hop at 30 seats; it needs the 16 and 32 km maps); a ship line opens where a maker and a taker
-  share water (core 4 measures about 16,300 a year on 19,000 for a coal run on Marlvale).
+| 2050 balance (from ¤300,000 in 1905) | |
+|---|---|
+| Marlvale 2 km | 1.72 M |
+| Marlvale 4 km | 2.27 M |
+| Sallowwold 4 km (coastal) | 2.42 M |
+
+- **Sallowwold 4 km** runs the whole steel chain: ore by rail 2 y 9 m, coal to the steel mill
+  4 y 9 m, steel to the factory (179 pieces since the factory takes steel from 50 to 110 tiles)
+  5 y 2 m at 11,900 a train-year; oil by rail 5 y 4 m. Town buses earn 3,300 a bus-year, buses
+  between towns 100 tiles apart lose 85. No ship pair is found there yet (core 4).
+- **Marlvale 2 km**: oil barges 2 y 2 m (15,700 a year); the town buses 4,100 a bus-year where
+  they feed the railway, -580 in the small town; lorries from the factory to the town (23 tiles)
+  lose 350 a lorry-year. The coal barge line through the weir (core 4's) pays back in 1 y 7 m at
+  19,500 a year since the stations at an industry share its output.
+- **Stations share** (spec 06 4.4, since 2026-11-15): every station in reach that collects a cargo
+  gets a part by rating, so a quay or lorry bay beside a railway station earns. Before, the
+  best-rated took all and a second mode at the same industry carried nothing.
+- **What each mode is for**, as measured: the railway carries the bulk chains and pays back in
+  about three years; road pays on short hops and as a feeder in a big town, not between towns or
+  in a small one; ships carry bulk slowly and cheaply and pay back in under two and a half years
+  where a maker and a taker share water; air does not pay on the 2 and 4 km counties. On core 5's
+  regions after its ground-handling work (1c3f4fe): four 1966 jets over 32 km make 72,600 in fares
+  against 18,000 in fees a year, the company 30,000 up after running costs; over 6.2 km they still
+  lose (about 2.5 legs a jet-year, true-scale airports against a 20-minute year).
 - **Capacity, not chains, limits freight income**: a well-served industry climbs to four times
   its base (forests 600 t a month), while the autopilot runs at most two trains on a single
   track with one passing loop (about 640 t a year each); the rest waits at the station. A player
   who doubles the track carries it. The era curves bring collieries and iron mines down to a
   quarter or less of their peak by 2050.
+- **The 2008 maglev** pays back in 3 to 4 years when the route finder lays it at about 1.5 times
+  the straight distance; on runs where it detours (core 2 measured 448 pieces) it does not pay
+  back by 2050. Which pair it picks depends on how the towns grew, so games diverge.
 
 ### 15.6 Towns grow
 

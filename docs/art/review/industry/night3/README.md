@@ -90,6 +90,29 @@ along Y; copies stand side by side as the yard piles. wood `load_logs`, planks `
 ![The loads, a second copy of each beside it](loads_near.jpg)
 ![Ore, the skid tank, drums](loads_near2.jpg)
 
+## In the game (v0.4 smoke, Marlvale 1905)
+
+The integrator's v0.4 smoke caught the six early industries of Marlvale and the first road depot and bus stop in the
+packaged game on the build PC (`C:\ttd\captures\v04-industries`, `v04-road1`), from the game camera at play distance.
+
+![Sawmill, paper mill / iron mine, steel mill / oil wells, refinery, in the game](game_v04_industries_1905.jpg)
+![The 1905 road depot and the 1910 bus stop the player just built, in the game (2x crop)](game_depot_stop_1905.jpg)
+
+Verdicts: the paper mill, the refinery, the iron mine and the sawmill read as real Edwardian works in their fields,
+weathered and smoking, and fit their sites; the depot reads as a brick and slate garage, not a toy. Faults:
+
+- **The steel mill's cast house** showed its pig beds as near-white diagonal stripes behind the arches: the engine
+  multiplies `emit_` tints by 14 on an orange base, so a floor of beds at tints of 0.6 to 0.85 blew out. Fixed the same
+  morning: the beds are now an uneven cast (a third bright orange at 0.12 to 0.2, a third dull red, a third crusted
+  dark), the runner 0.24, the tapholes 0.4; the 1970 works' cast house and the 1910 refinery's still door likewise.
+  Re-exported (no geometry change, so the overlays stand); not yet seen in the game.
+- **Map trees stand inside the yards** of the oil wells and the sawmill and crowd the steel mill, and in the 1955 lorry
+  scene (`v04b-road_lorries`) a pine grows through the 1930 road depot's roof: the forest scatter keeps off neither
+  industry footprints nor the player's road buildings (not mine; raised).
+- **The 1910 bus stop** is right for its year (a shelter, a bench, two posts) but barely reads at play distance.
+- The refinery's footprint shows a neat two-step kerb all round, a little like a model's base board: that is the
+  engine's levelled site, not the asset (the yard's own ground sinks its rim below z = 0).
+
 ## Counts and budgets
 
 | Set | Assets | Triangles |
@@ -110,8 +133,9 @@ along Y; copies stand side by side as the yard piles. wood `load_logs`, planks `
 - **The modern paper mill's colour bands** come out grey under the cladding texture; the 1975 and 1985 buildings lean on
   their textures and read plainer than the brick works of 1890.
 - **The yards' stock places stand empty** until the engine fills them; a bare levelled deck reads a little sterile on its own.
-- **Not yet seen in the game.** Everything here is Cycles on the build PC with the shared weathering preview; the Unreal look
-  (its glass, its weathering, the decay overlays switched by state) is unjudged until the engine shows them.
+- **Seen in the game only in part**: the six 1905 industries of Marlvale, the 1905 depot and the 1910 bus stop (above).
+  The modern variants, the lorry bays, the loads on piles and the decay overlays switched by state are still unjudged
+  in Unreal.
 - **The tall modern assets** (the 70 m stack, the 30 m silo mill) are cropped by the review's game camera framing.
 - **The 1905 power station and flour mill** are still a little over the 60k guideline (67k, 62k) after tonight's slimming;
   their slate roofs are laid slate by slate and could move to course roofs.

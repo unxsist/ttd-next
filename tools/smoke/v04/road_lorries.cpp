@@ -1,5 +1,5 @@
-// The v0.4 smoke's road_lorries save (core 3, with core 1's roads): Marlvale 4 km in 1955, lorries on one of night
-// 3's new chains (iron ore to the steel mill, else wood, oil or steel), lorry bays at both yards joined by main road,
+// The v0.4 smoke's road_lorries save (core 3, with core 1's roads): Marlvale 2 km in 1955, lorries on one of night
+// 3's new chains (the nearest pair: oil wells to the refinery), lorry bays at both yards joined by main road,
 // built with the player's own commands through core 1's road company (core/tools/road_pilot.h), run until the line
 // has been paid, saved. Built and run by road_lorries.sh.
 #include <cstdio>

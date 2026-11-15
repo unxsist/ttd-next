@@ -1298,6 +1298,41 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 	float Y = Y0 + 8.0f;
 	const float L = X + 10.0f, Inner = Wd - 20.0f, Rr = L + Inner;
 	const FWbFont Head = FWbFont::W(600, 11.0f, 0.01f), Small = FWbFont::W(400, 12.0f);
+	if (S.Parts.Num() > 0)
+	{
+		// ---- night 3: what the station is made of, a chip each kind (platforms, stops, bays, quays, the airport) ----
+		D.Text(L, Y + 14.0f, TEXT("Made of"), Head, P->Text2);
+		Y += 22.0f;
+		struct FPartName { uint8 Kind; const TCHAR* Icon; const TCHAR* One; const TCHAR* Many; const TCHAR* Desc; };
+		static const FPartName Names[] = {
+			{ 0, TEXT("station"), TEXT("platform"), TEXT("platforms"), TEXT("Trains stop here. The houses within 12 tiles use the station.") },
+			{ 1, TEXT("bus_stop_b"), TEXT("bus stop"), TEXT("bus stops"), TEXT("Buses stop on the road here, for passengers and mail. Its reach is 8 tiles.") },
+			{ 2, TEXT("lorry_bay_b"), TEXT("lorry stop"), TEXT("lorry stops"), TEXT("Lorries stop on the road here for freight and mail. Its reach is 8 tiles.") },
+			{ 3, TEXT("bus_stop_b"), TEXT("bus bay"), TEXT("bus bays"), TEXT("Buses pull in off the road here. Its reach is 8 tiles.") },
+			{ 4, TEXT("lorry_bay_b"), TEXT("lorry bay"), TEXT("lorry bays"), TEXT("Lorries load off the road here. Its reach is 8 tiles.") },
+			{ 5, TEXT("dock"), TEXT("quay"), TEXT("quays"), TEXT("Ships load and unload here. Its reach is 8 tiles.") },
+			{ 6, TEXT("airport"), TEXT("airport"), TEXT("airports"), TEXT("Aircraft land, load and take off here.") } };
+		float Cx = L;
+		auto Chip = [&](const FPartName& Pn, int32 Count, int32 Idx)
+		{
+			const FString Text = FString::Printf(TEXT("%d %s"), Count, Count == 1 ? Pn.One : Pn.Many);
+			const float Cw = 8.0f + 16.0f + 6.0f + D.TextW(Text, Small) + 10.0f;
+			if (Cx + Cw > Rr) { Cx = L; Y += 28.0f; }
+			const FWbRect C(Cx, Y, Cw, 24.0f);
+			D.Fill(C, P->Raise, 12.0f);
+			D.Stroke(C, P->Line, 12.0f);
+			Ico(IconOr(Pn.Icon, TEXT("station")), C.X + 8.0f, C.Y + 4.0f, 16.0f, P->Text2);
+			RowText(D, C.X + 30.0f, C.Y, 24.0f, Text, Small, P->Text);
+			if (Hover(C)) { Tip(C, FWbTip{ Text, FString(), Pn.Desc, FString(), 1 }); }
+			Mark(FString::Printf(TEXT("part:%d"), Idx), C);
+			Cx += Cw + 6.0f;
+		};
+		if (S.Platforms > 0) { Chip(Names[0], S.Platforms, 0); }
+		for (const TPair<uint8, int32>& Pt : S.Parts) { if (Pt.Key < UE_ARRAY_COUNT(Names)) { Chip(Names[Pt.Key], Pt.Value, Pt.Key); } }
+		Y += 24.0f + 10.0f;
+		HLine(X, Y, Wd, P->Line);
+		Y += 1.0f + 8.0f;
+	}
 	if (S.Cargo.Num() > 0)
 	{
 		// ---- what waits here, how the service is rated, what last month brought ----

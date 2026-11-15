@@ -37,6 +37,22 @@ namespace
 		if constexpr (requires { V.mode; }) { return uint8(V.mode); }
 		else { return 0; }
 	}
+	// ui (night 3): a station's parts by kind (StationView::parts), where the core has them yet.
+	template <typename TSv> void WbUiPartsOf(const TSv& Sv, TArray<TPair<uint8, int32>>& Out)
+	{
+		Out.Reset();
+		if constexpr (requires { Sv.parts; })
+		{
+			for (const auto& Pt : Sv.parts)
+			{
+				const uint8 K = uint8(Pt.kind);
+				if (K == 0) { continue; }
+				bool bSeen = false;
+				for (TPair<uint8, int32>& Have : Out) { if (Have.Key == K) { ++Have.Value; bSeen = true; } }
+				if (!bSeen) { Out.Add(TPair<uint8, int32>(K, 1)); }
+			}
+		}
+	}
 	template <typename TB> bool WbUiWorldUndo(TB* Build)
 	{
 		if constexpr (requires { Build->Undo(); }) { if (Build) { Build->Undo(); return true; } }
@@ -901,6 +917,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			if (Ms.stations[k].id != SimId) { continue; }
 			St.Name = Str(Ms.stations[k].name);
 			if (Ms.stations[k].town != wb::kNoId) { St.Town = FString::Printf(TEXT("w%u"), Ms.stations[k].town); }
+			WbUiPartsOf(Ms.stations[k], St.Parts);
 			if (k >= int32(S.stations.size()) || !Content) { break; }
 			const wb::StationStatus& Ss = S.stations[k];
 			for (int32 c = 0; c < int32(Ss.cargo.size()) && c < int32(Content->cargo.size()); ++c)

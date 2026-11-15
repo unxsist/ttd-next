@@ -122,6 +122,9 @@ struct FWbVmStation
 	FWbVmWhy Why;
 	bool bReal = false;                 // a station of the running simulation
 	TArray<FString> AtPlatform;         // vehicle ids standing here now
+	// Night 3 (docs/core/api.md 20.1): what the station is made of besides its platforms, by part kind (1 bus stop, 2 lorry
+	// stop, 3 bus bay, 4 lorry bay, 5 quay, 6 airport) and how many of each.
+	TArray<TPair<uint8, int32>> Parts;
 };
 /** A town as far as the simulation knows one: the map's name and the buildings that stand in the village. */
 struct FWbVmTown

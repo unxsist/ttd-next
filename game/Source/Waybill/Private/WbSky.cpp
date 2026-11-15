@@ -410,12 +410,7 @@ void AWbSky::ApplyAirLegacy(const FWbTune& T)
 	HighView = 1.0f;
 	Atmosphere->SetRayleighScatteringScale(T.F(TEXT("atmo.rayleigh"), 0.0331f));
 	Atmosphere->SetMieScatteringScale(T.F(TEXT("atmo.mie"), 0.003996f));
-	// big maps and memory: from far up (a region of a 32 km map) the view crosses 10 to 20 km of air, and the sky's own aerial
-	// perspective turned the whole picture to grey haze. Past atmo.aerial_ref_m from the subject the air seen through is
-	// counted as if it were that far (an aerial photograph's clear look down), never less than atmo.aerial_min of it.
-	const double AerialRef = T.F(TEXT("atmo.aerial_ref_m"), 3000.0f);
-	const double AerialFar = FMath::Clamp(AerialRef / FMath::Max(Focus, 1.0), double(T.F(TEXT("atmo.aerial_min"), 0.12f)), 1.0);
-	Atmosphere->SetAerialPespectiveViewDistanceScale(float(T.F(TEXT("atmo.aerial"), 1.0f) * AerialFar));
+	Atmosphere->SetAerialPespectiveViewDistanceScale(T.F(TEXT("atmo.aerial"), 1.0f));
 	const double Focus = FMath::Max(FocusDistanceM, 20.0);
 	const double StartM = Focus * T.F(TEXT("haze.start"), 1.02f);
 	const double SigmaPerM = T.F(TEXT("haze.amount"), 1.6f) * State.HazeDensity / Focus;

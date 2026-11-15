@@ -131,11 +131,29 @@ while zooming out). Since then the geometry and the mesh description are made on
 11 ms on a worker), levels have a quarter of hysteresis, and coarse chunks take the land's normals at 4 m. After a cut the
 budget goes up (`terrain.build_ms_burst`, 12 ms) until the view is whole.
 
+**The 32 km region** (core 5's `region --seed 3 --size 4096 --year 1935`: 4,096 tiles, 558,781 objects of which 548,391
+hedge lengths, 150 towns, 2.8 M forest tiles, the sea east), loaded as a save, Ultra, 1080p (15 November):
+working set 6,041 MB, commit 13,385 MB, the game's video memory 7,445 MB; the terrain's part of the load 13.9 s;
+55 to 69 fps with the game thread at 14 to 18 ms (the GPU 9 to 11 ms) and hitches up to about 1 s. The flat 4,096-tile
+world of the core's `Sim::new_world` (no objects): 4.3 GB / 5.7 GB, the size-bound parts alone.
+
+| | RAM (working set) | Video memory |
+|---|---|---|
+| v0.3, 4 km | 8.2 GB | 11.5 GB |
+| 4 km | 3.5 GB | 6.5 GB |
+| 8 km | 3.3 GB | 5.75 GB |
+| 16 km | 4.7 GB | 7.2 GB |
+| 32 km region | 6.0 GB | 7.4 GB |
+
+**Woods.** The region's woods are tile forest (`Tile::forest_type`, `forest_density`), not tree objects, and were not
+drawn at all: from above the region read as a green quilt. `AWbWoods` grows the type's own tree art for them in 128 m
+chunks within `woods.range_m` (2,500 m) of the camera, `woods.trees_per_tile` (1.4) at full density, and the ground
+material draws the forest floor as canopy from `ground.canopy_from_mpp` (0.25 m a pixel, about 1.8 km from the camera)
+outward. To be judged from frames later.
+
 ## 4. Not done, and what is next
 
-- **32 km with real content.** Core 5's 4,096-tile generator was not ready tonight (the county generator stops at 1,024;
-  allowed 4,096 by hand it did not finish in 15 minutes on the small machine). Measured instead: the core's own 4,096-tile world
-  (flat, no objects) for the size-bound parts, and 8 and 16 km counties for what scales with the content.
+- **The 1 s hitches on the 32 km region**: to be found with an Insights trace (`tools/mem/m_region_hitch.txt`).
 - **Objects by region.** Every map object is one instance, all loaded, all in ray tracing. From the 8 and 16 km counties:
   about 2.7 KB of RAM and 2 KB of video memory per placed object (8 to 16 km: +474,000 objects, +1.3 GB RAM, +0.95 GB
   video). A 32 km county at the 16 km county's density (~2.8 M placed) would come to roughly 11 GB of RAM and 11 GB of

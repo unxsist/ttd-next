@@ -1129,22 +1129,29 @@ void demand_flows(const World& w, std::vector<FlowView>& flows, std::vector<std:
     if (w.demand_rule != kDemandDestinations) return;
     // What waits, by origin, destination and cargo.
     std::vector<WaitKey> waits;
-    const auto add_wait = [&](PlaceRef from, PlaceRef to, u8 cargo, u32 n, bool stuck) {
-        if (from.none() || to.none() || n == 0) return;
-        for (WaitKey& k : waits)
-            if (k.from == from && k.to == to && k.cargo == cargo) {
-                k.amount += n;
-                k.stuck = k.stuck || stuck;
-                return;
-            }
-        waits.push_back(WaitKey{from, to, cargo, n, stuck});
-    };
     for (u32 i = 0; i < w.stations.slot_count(); ++i) {
         if (!w.stations.alive_at(i)) continue;
         const Station& st = w.stations.at(i);
         for (u32 c = 0; c < kMaxCargo; ++c)
-            for (const CargoPacket& p : st.cargo[c].packets) add_wait(p.from, p.to, static_cast<u8>(c), p.amount, p.next == kNoId);
+            for (const CargoPacket& p : st.cargo[c].packets)
+                if (!p.from.none() && !p.to.none() && p.amount > 0) waits.push_back(WaitKey{p.from, p.to, static_cast<u8>(c), p.amount, p.next == kNoId});
     }
+    const auto key_less = [](const WaitKey& a, const WaitKey& b) {
+        if (a.from != b.from) return a.from < b.from;
+        if (a.to != b.to) return a.to < b.to;
+        return a.cargo < b.cargo;
+    };
+    std::sort(waits.begin(), waits.end(), key_less);
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < waits.size(); ++i) {
+        if (kept > 0 && !key_less(waits[kept - 1], waits[i])) {
+            waits[kept - 1].amount += waits[i].amount;
+            waits[kept - 1].stuck = waits[kept - 1].stuck || waits[i].stuck;
+        } else {
+            waits[kept++] = waits[i];
+        }
+    }
+    waits.resize(kept);
     const auto make = [&](PlaceRef from, const PlaceFlow& f, FlowView& v) {
         v.from = from;
         v.to = f.to;
@@ -1153,11 +1160,12 @@ void demand_flows(const World& w, std::vector<FlowView>& flows, std::vector<std:
         v.carried_month = f.carried_month;
         v.carried_last_month = f.carried_last;
         bool stuck = false;
-        for (const WaitKey& k : waits)
-            if (k.from == from && k.to == f.to && k.cargo == f.cargo) {
-                v.waiting = k.amount;
-                stuck = k.stuck;
-            }
+        const WaitKey key{from, f.to, f.cargo, 0, false};
+        const auto it = std::lower_bound(waits.begin(), waits.end(), key, key_less);
+        if (it != waits.end() && !key_less(key, *it)) {
+            v.waiting = it->amount;
+            stuck = it->stuck;
+        }
         v.state = stuck ? FlowState::Stuck : (v.waiting > 0 || f.carried_month > 0 || f.carried_last > 0 ? FlowState::Served : FlowState::Unserved);
     };
     const auto to_dest = [](const FlowView& v) {

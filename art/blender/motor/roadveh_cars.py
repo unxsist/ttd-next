@@ -33,8 +33,15 @@ CH, RB, TR, GLC, NB = R.CH, R.RB, R.TR, R.GLC, R.NB
 _wheels = {}
 
 
+_WHEEL_PARAMS = {}
+
+
 def wheel(wid, r, tw, style, rim_r=None, dual=False):
-    """A wheel mesh, built once per run and shared by every vehicle that names it."""
+    """A wheel mesh, built once per run and shared by every vehicle that names it. Asking for an id with other numbers is an
+    error: two vehicles would share a wheel of the wrong size (it happened twice)."""
+    key = (round(r, 4), round(tw, 4), style, round(rim_r or 0, 4), dual)
+    if _WHEEL_PARAMS.setdefault(wid, key) != key:
+        raise ValueError(f"wheel {wid} asked for with {key}, built with {_WHEEL_PARAMS[wid]}: give it its own id")
     if wid not in _wheels or _wheels[wid].name not in __import__("bpy").data.objects:
         _wheels[wid] = R.wheel_mesh(wid, r, tw, style, rim_r, dual)
         _wheels[wid].hide_render = True

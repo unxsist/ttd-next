@@ -99,14 +99,18 @@ inline i32 ship_for(const Content& c, i32 cargo, i32 year, u8 cls) {
 // what it takes). Plans and builds on `w`; false when no road there takes one.
 inline bool gather_by_road(World& w, const Industry& ind, u32 station) {
     const IndustryType& t = w.content->industries[ind.type];
-    for (i32 r = 0; r <= 8; ++r)
-        for (i32 y = ind.y - r; y < ind.y + t.fp_h + r; ++y)
-            for (i32 x = ind.x - r; x < ind.x + t.fp_w + r; ++x) {
-                if (!w.map.has_tile(x, y) || w.map.tile(x, y).road == 0) continue;
-                const Command c = cmd::build_road_stop(x, y, kPartLorryStop, 0, static_cast<i32>(station));
-                if (!w.plan(c).ok()) continue;
-                return w.execute(c).ok();
-            }
+    // First a stop that joins the quay's station by the ordinary rule (within 4 tiles of it: what a player's
+    // click does), then one named to it (within 16).
+    for (int pass = 0; pass < 2; ++pass)
+        for (i32 r = 0; r <= 8; ++r)
+            for (i32 y = ind.y - r; y < ind.y + t.fp_h + r; ++y)
+                for (i32 x = ind.x - r; x < ind.x + t.fp_w + r; ++x) {
+                    if (!w.map.has_tile(x, y) || w.map.tile(x, y).road == 0) continue;
+                    const Command c = cmd::build_road_stop(x, y, kPartLorryStop, 0, pass == 0 ? -1 : static_cast<i32>(station));
+                    const Plan p = w.plan(c);
+                    if (!p.ok() || (pass == 0 && p.id != station)) continue;
+                    return w.execute(c).ok();
+                }
     return false;
 }
 

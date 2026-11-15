@@ -773,3 +773,4 @@ def set_bus():
 
 
 C.SETS["bus"] = set_bus
+C.SETS["coaches"] = lambda: [coach_1952(), coach_1988()]

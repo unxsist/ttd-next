@@ -148,6 +148,42 @@ The load got **worse** with the kind map off the game thread (56 s: the workers 
 cores, the kind map 44 s instead of 15). The real cause of the load's slowness, and of the terrain chunks' 40 ms and the
 cover's 40-90 ms: every land height and ground lookup walked all the map's made-ground pads (`0f97e43e`).
 
+### The pads: loading and every height lookup (15 November)
+
+Executable `1b86d971` (main with roads-engine's traffic and the interface's 8 Hz model, plus this branch), busy 1965:
+
+| View | fps | frame mean / p99 (ms) | game thread mean | GPU |
+|---|---|---|---|---|
+| Opening view | **72.4** | 13.8 / 28.4 | 8.8 | 12.5 |
+| Biggest town | **76.6** | 13.0 / 27.6 | 9.2 | 11.6 |
+| Busiest platform | **75.2** | 13.3 / 28.7 | 9.4 | 11.9 |
+| High street | **75.7** | 13.2 / 30.5 | 9.7 | 11.6 |
+| Whole region | 58.4 | 17.1 / 34.0 | 7.5 | 15.7 (the card) |
+| Following a train | 62.6 | 16.0 / 31.7 | 8.6 | 14.8 |
+| Fastest speed | 35.6 | 28.1 / 61.4 | 25.1 | 12.6 |
+
+**Loading the save: 14.1 s** (was 37-44 s): land 1.9 s, ground 1.1, kind map 1.7 (was 14.7), first chunks 0.07, water 1.4,
+railway 3.4 (scenery 1.75: next). Memory peaks: working set 8.8 GB, commit 17.8 GB, video 9.2 GB.
+
+### v0.5b itself (Shipping, main `e1c91b74`)
+
+`C:\Games\WaybillTestB`, busy 1965, 3440 x 1440 offscreen, the game's own rows (Shipping has no CSV profiler):
+
+| View | fps | frame mean / p99 / max (ms) | game thread mean / max | GPU |
+|---|---|---|---|---|
+| Opening view | 69.1 | 14.5 / 28.1 / 61 | 14.3 / 61 | 12.0 |
+| Biggest town | 73.0 | 13.7 / 30.7 / 88 | 13.1 / 78 | 11.5 |
+| Busiest platform | 46.9 | 21.3 / 113 / 190 | 15.7 / 151 | 11.9 |
+| High street | 51.4 | 19.5 / 108 / 149 | 17.9 / 147 | 11.2 |
+| Whole region | 61.3 | 16.3 / 28.0 / 93 | 11.4 / 77 | 14.7 |
+| Zooming 120 m to 18 km and back | **6.8-17.4** | 58-147 / 141-231 | 45-119 | 12-16 |
+| Panning fast at 900 m | **10.7-16.2** (first leg 54) | 62-93 / 135-147 | 51-81 | 12-15 |
+| Fastest speed | **8.2** | 122 / 246 / **11,558** | 114 / 11,547 | 12.6 |
+| Following a train | 51.2 | 19.5 / 133 / 277 | 15.7 / 142 | 12.6 |
+
+Memory peaks: working set 6.6 GB, commit 15.1 GB, video 8.4 GB. Zooming, fast panning and the fastest speed are the
+gate's worst; v0.5c gets the pads fix (section above) and the work below.
+
 ## 3. Fixed
 
 | When | What | Before | After |
@@ -157,4 +193,5 @@ cover's 40-90 ms: every land height and ground lookup walked all the map's made-
 | | Building sites re-laid, named and re-sent to the renderer every frame, all over the map | Renewal 1-2 ms (20 ms on the 1935 region) | four times a second, within 3 km |
 | | Ground cover walked all 262,144 chunks of the map twice a frame | 1.8 ms | the chunks round the camera |
 | | Hedges are tile bits in world's new region (32,000 map objects instead of 712,000): drawn by `AWbHedges` in 128 m chunks round the camera, and the ground's field boundaries read the bits | the region's fields met in hard 8 m steps | (first run on the new save next) |
+| | Every land height and ground lookup walked all the map's made-ground pads (hundreds on the region): the terrain's chunks, the ground cover, the kind map, the woods and the water all paid for it | load 37-44 s, game thread 16-18 ms | load 14 s, game thread 7.5-9.7 ms (a 32 m grid of the pads) |
 

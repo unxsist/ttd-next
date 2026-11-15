@@ -541,6 +541,8 @@ public:
 	bool bFlowsReal = false;            // from the simulation (Snapshot::flows); else the interface's stand-in reading
 	double FlowsAt = -100.0;
 	int32 HoverFlow = INDEX_NONE;
+	struct FDemandCard { FString Key; double At = 0.0; };   // the flow whose card is open ("from>to") and when it opened
+	TOptional<FDemandCard> DemandCard;
 	void RefreshDemandStandIn();
 	void DrawDemand();
 	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);

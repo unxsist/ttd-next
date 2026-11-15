@@ -18,6 +18,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "Engine/PostProcessVolume.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -571,6 +572,7 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 		}
 	}
 	StepSimulation(DeltaTime);
+	UpdateDemandLook(DeltaTime);
 	UpdateWorld();
 	UpdateLiveViews();
 	if (FilmLeft > 0 && !bShotPending)
@@ -1377,4 +1379,29 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	ExpectFailed += bOk ? 0 : 1;
 	if (!bOk) { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: %s"), *ExpectLog.Last()); }
 	return bOk;
+}
+
+void UWbUiSubsystem::UpdateDemandLook(float DeltaTime)
+{
+	// The demand overlay is a map mode: the world behind the arcs recedes, half its colour and darker, so the flows
+	// read over any landscape. An unbound post-process volume of the interface's own, eased in and out (0.25 s).
+	const float Want = Ui && Ui->bDemand && !Ui->MenuUp() ? 1.0f : 0.0f;
+	DemandLookW = FMath::FInterpConstantTo(DemandLookW, Want, DeltaTime, 4.0f);
+	if (DemandLookW <= 0.0f && !DemandLook) { return; }
+	UWorld* World = GetWorld();
+	if (!World) { return; }
+	if (!DemandLook)
+	{
+		FActorSpawnParameters Params;
+		Params.ObjectFlags |= RF_Transient;
+		DemandLook = World->SpawnActor<APostProcessVolume>(Params);
+		if (!DemandLook) { return; }
+		DemandLook->bUnbound = true;
+		DemandLook->Priority = 1000.0f;
+		FPostProcessSettings& Pp = DemandLook->Settings;
+		Pp.bOverride_ColorSaturation = true; Pp.ColorSaturation = FVector4(0.45, 0.45, 0.45, 1.0);
+		Pp.bOverride_ColorGain = true; Pp.ColorGain = FVector4(0.62, 0.64, 0.68, 1.0);
+	}
+	DemandLook->BlendWeight = DemandLookW;
+	DemandLook->bEnabled = DemandLookW > 0.0f;
 }

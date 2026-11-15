@@ -1076,6 +1076,7 @@ bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
 		return true;
 	}
 	if (MenuUp()) { return ScreenKey(Key, bCtrl, bShift); }
+if (Key == EKeys::Escape && DemandCard.IsSet()) { DemandCard.Reset(); return true; }      // the demand card first
 if (Key == EKeys::Escape) { return Back(); }
 	if (Key == EKeys::Enter && !LineEdit.IsEmpty()) { EndLineEdit(); return true; }
 	if (bCtrl)

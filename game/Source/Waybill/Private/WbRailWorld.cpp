@@ -962,6 +962,8 @@ void AWbRailWorld::Tick(float DeltaTime)
 				else { Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }
 			}
 		}
+		// roads-engine: whether the road surfaces are drawn as geometry is known before the kit lays (it then lays no modules).
+		FWbRoadKit::bModulesOff = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
 		if ((Band != RoadKitBand || bRoads) && Land)
 		{
 			// rail (chunks): a street built or paved is laid where it changed; a new era's surfaces and lamps everywhere.
@@ -975,10 +977,11 @@ void AWbRailWorld::Tick(float DeltaTime)
 		const bool bSurface = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
 		if (bSurface != RoadSurface.IsOn())
 		{
+			const bool bWasLaid = bSurfaceSeen && RoadKitBand != -1;
 			RoadSurface.SetOn(bSurface);
 			if (!bSurface) { RoadSurface.Reset(); }
-			FWbRoadKit::bModulesOff = bSurface;
-			RoadKitBand = -1;   // the kit laid again with or without its modules
+			if (bWasLaid) { RoadKitBand = -1; }   // switched while running: the kit laid again with or without its modules
+			bSurfaceSeen = true;
 		}
 		if (bSurface && Land)
 		{

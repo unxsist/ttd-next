@@ -319,6 +319,7 @@ private:
 	AActor* Owner = nullptr;
 	FWbRoadNet Net;
 	TArray<FKind> Kinds;
+	TMap<FName, int32> KindIndex;   // roads-engine: a kind by its art's id
 	TArray<FCar> Cars;
 	TArray<FTown> Towns;
 	TArray<TArray<int32, TInlineAllocator<4>>> OnTile;   // per road tile: the moving cars whose front axle is on it this step

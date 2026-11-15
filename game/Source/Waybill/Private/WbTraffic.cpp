@@ -85,6 +85,26 @@ void FWbTraffic::BuildKinds()
 	K(TEXT("lorry_2000_artic_a"), 16.0, 2.55, 3.95, 1996, 2100, 0.5f, 90.0, true, FLinearColor(0.80f, 0.80f, 0.78f));
 	K(TEXT("bus_2000_a"), 12.1, 2.55, 3.05, 1998, 2100, 0.5f, 85.0, true, FLinearColor(0.15f, 0.35f, 0.25f));
 	K(TEXT("pod_2045_a"), 3.48, 1.72, 1.7, 2038, 2100, 2.0f, 60.0, false, FLinearColor(0.92f, 0.92f, 0.90f));
+	// roads-engine: every other road vehicle body the art has (the company's: fleet's rows) as a kind of its own that the
+	// town traffic never picks (no years), so the company's vehicles are drawn whatever they are.
+	{
+		TSet<FName> Have;
+		for (const FKind& Kd : Kinds) { Have.Add(Kd.Asset); }
+		for (const TPair<FName, FWbAssetInfo>& A : FWbAssets::Get().All())
+		{
+			if (A.Value.Category != TEXT("roadveh") || Have.Contains(A.Key) || !A.Value.Sidecar.IsValid()) { continue; }
+			const FString Id = A.Key.ToString();
+			if (Id.StartsWith(TEXT("wheel_")) || Id.EndsWith(TEXT("_trailer")) || Id.EndsWith(TEXT("_rear")) || Id.Contains(TEXT("_load")) || Id.Contains(TEXT("_sign_"))) { continue; }
+			double L = 0.0;
+			if (!A.Value.Sidecar->TryGetNumberField(TEXT("length"), L) || L < 2.0) { continue; }
+			FKind Kd;
+			Kd.Asset = A.Key;
+			Kd.Length = L;
+			Kd.From = 0; Kd.To = -1; Kd.Weight = 0.0f;   // never among the town's
+			Kd.bBox = !Id.StartsWith(TEXT("car_")) && !Id.StartsWith(TEXT("pod_"));
+			Kinds.Add(Kd);
+		}
+	}
 	Drawn.SetNum(Kinds.Num());
 	// The art where it is imported: its own numbers, wheels, paint and trailer (docs/art/asset-contract.md, "Road vehicles").
 	const auto Srgb = [](uint8 R, uint8 G, uint8 B) { return FLinearColor::FromSRGBColor(FColor(R, G, B)); };
@@ -121,7 +141,7 @@ void FWbTraffic::BuildKinds()
 	{
 		const FString Name = Kind.Asset.ToString();
 		const bool bEarly = Kind.From < 1925, bArtic = Name.Contains(TEXT("artic")), bSteam = Name.Contains(TEXT("steam"));
-		if (Name.StartsWith(TEXT("bus_"))) { Kind.Accel = bEarly ? 0.55 : 0.85; Kind.Brake = 1.5; Kind.Grip = 1.8; }
+		if (Name.StartsWith(TEXT("bus_")) || Name.StartsWith(TEXT("coach_")) || Name.StartsWith(TEXT("tram_"))) { Kind.Accel = bEarly ? 0.55 : 0.85; Kind.Brake = 1.5; Kind.Grip = 1.8; }
 		else if (Name.StartsWith(TEXT("lorry_"))) { Kind.Accel = bSteam ? 0.35 : bArtic ? 0.5 : 0.7; Kind.Brake = bSteam ? 1.0 : 1.5; Kind.Grip = bArtic ? 1.3 : 1.8; }
 		else if (Name.StartsWith(TEXT("van_"))) { Kind.Accel = bEarly ? 0.8 : 1.3; Kind.Brake = 2.0; Kind.Grip = 2.2; }
 		else { Kind.Accel = bEarly ? 0.8 : Kind.From < 1950 ? 1.2 : Kind.From < 1985 ? 1.7 : 2.1; Kind.Brake = bEarly ? 1.6 : 2.4; Kind.Grip = 2.5; }
@@ -263,7 +283,9 @@ void FWbTraffic::BuildKinds()
 			}
 		}
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d kinds with art: %d with their axles in the sidecar, %d with their own palette"), WithArt, WithAxles, WithPalette);
+	KindIndex.Reset();
+	for (int32 K = 0; K < Kinds.Num(); ++K) { KindIndex.Add(Kinds[K].Asset, K); }
+	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d kinds (%d of them the company's only), %d with art: %d with their axles in the sidecar, %d with their own palette"), Kinds.Num(), Kinds.Num() - 21, WithArt, WithAxles, WithPalette);
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d kinds of road vehicle, %d drawn as their art (the others as boxes of their size)"), Kinds.Num(), WithArt);
 }
 
@@ -1444,7 +1466,7 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	{
 		if (!F.bVisible) { continue; }
 		double Len = 8.0, Width = 2.5;
-		for (const FKind& K : Kinds) { if (K.Asset == F.Asset) { Len = K.Length; Width = K.Width; break; } }
+		if (const int32* KindAt = KindIndex.Find(F.Asset)) { Len = Kinds[*KindAt].Length; Width = Kinds[*KindAt].Width; }
 		const auto Add = [this](const FVector& P, const FVector& Fw, double Half, double W)
 		{
 			FObstacle O;
@@ -2131,8 +2153,8 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 	for (const FFleetCar& Car : Fleet)
 	{
 		if (!Car.bVisible) { continue; }
-		const FKind* Found = nullptr;
-		for (const FKind& K : Kinds) { if (K.Asset == Car.Asset) { Found = &K; break; } }
+		const int32* KindAt = KindIndex.Find(Car.Asset);
+		const FKind* Found = KindAt ? &Kinds[*KindAt] : nullptr;
 		if (!Found || !Found->bArt)
 		{
 			if (!Logged.Contains(Car.Asset)) { Logged.Add(Car.Asset); UE_LOG(LogWb, Warning, TEXT("LogWb: traffic: the player's vehicle %s has no road-vehicle art imported; not drawn"), *Car.Asset.ToString()); }

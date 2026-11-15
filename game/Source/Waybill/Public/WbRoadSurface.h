@@ -15,6 +15,7 @@
 class AActor;
 class FWbRoadNet;
 class UInstancedStaticMeshComponent;
+class UPrimitiveComponent;
 class UMaterialInterface;
 class UStaticMesh;
 struct FWbRoadTile;
@@ -56,7 +57,7 @@ public:
 
 private:
 	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Num };
-	struct FChunk { TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Parts; int32 Year = 0; bool bDirty = false; };
+	struct FChunk { TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; };
 	/** One material's triangles in a chunk, its vertices in Unreal centimetres about the chunk's origin. */
 	struct FBucket { UMaterialInterface* Material = nullptr; TArray<struct FWbMeshVertex> V; TArray<uint32> I; };
 	void MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chunk, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In);

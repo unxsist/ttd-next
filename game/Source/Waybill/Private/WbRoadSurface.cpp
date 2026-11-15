@@ -9,6 +9,7 @@
 #include "WbWeather.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "ProceduralMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -334,7 +335,7 @@ void FWbRoadSurface::MarkDirty(const TSet<FIntPoint>* Tiles)
 
 void FWbRoadSurface::DropChunk(FChunk& Chunk)
 {
-	for (TWeakObjectPtr<UInstancedStaticMeshComponent>& P : Chunk.Parts) { if (UInstancedStaticMeshComponent* C = P.Get()) { C->DestroyComponent(); } }
+	for (TWeakObjectPtr<UPrimitiveComponent>& P : Chunk.Parts) { if (UPrimitiveComponent* C = P.Get()) { C->DestroyComponent(); } }
 	Chunk.Parts.Reset();
 }
 
@@ -374,6 +375,12 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 		}
 	}
 	Want.Sort([](const TPair<double, FIntPoint>& A, const TPair<double, FIntPoint>& B) { return A.Key < B.Key; });
+	static double SaidAt = -100.0;
+	if (FPlatformTime::Seconds() - SaidAt > 10.0)
+	{
+		SaidAt = FPlatformTime::Seconds();
+		UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: camera (%.0f, %.0f, %.0f) %.0f m over the land, reach %.0f m, %d chunks wanted, %d held"), CamMap.X, CamMap.Y, CamMap.Z, Height, Radius, Want.Num(), Chunks.Num());
+	}
 	const double Budget = FWbTune::Get().F(TEXT("roads.surface_ms"), 3.0f) / 1000.0;
 	const double T0 = FPlatformTime::Seconds();
 	int32 Made = 0;
@@ -848,12 +855,17 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 			if (P.Foot > 0.0) { Strip(Bucket(KitMaterial(E.Cls, E.Surface, Year, EPart::Foot)), S, false, -P.Kerb, -(P.Kerb + P.Foot), P.KerbH, P.KerbH, 1, -1.0); }
 		}
 	}
-	// One mesh per material, drawn as a single instance (the kit's masters read their weathering per instance).
-	const FTransform At(FQuat::Identity, OriginUE);
-	float Custom[WbWeather::NumFloats];
-	FWbWeatherInstance Weather;
-	if (const FWbAssetInfo* Info = FWbAssets::Get().Find(FName(TEXT("road_tarmac_straight")))) { Weather = WbWeather::ForPlaced(*Info, OriginMap); }
-	WbWeather::Fill(Custom, 0.5f, 1.0f, Weather);
+	{
+		int32 Tris = 0, NoMaterial = 0;
+		for (const TPair<UMaterialInterface*, FBucket>& Pair : Buckets) { Tris += Pair.Value.I.Num() / 3; }
+		NoMaterial += KitMaterial(2, 3, Year, EPart::Carriage) ? 0 : 1;
+		static int32 Told = 0;
+		if (Told++ < 12 || (Buckets.Num() == 0 && In.Lines.Num() > 0))
+		{
+			UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: chunk (%d, %d): %d lines, %d junctions, %d dead ends; %d materials, %d triangles%s"), Key.X, Key.Y, In.Lines.Num(), In.Junctions.Num(), In.Ends.Num(), Buckets.Num(), Tris,
+				NoMaterial ? TEXT("; the kit's tarmac material is not found") : TEXT(""));
+		}
+	}
 	if (Lamps.Num() > 0)
 	{
 		if (UInstancedStaticMeshComponent* LC = WbRail::MakeInstances(Owner, LampId, WbWeather::NumFloats, false))
@@ -868,25 +880,43 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 			Chunk.Parts.Add(LC);
 		}
 	}
+	// The surfaces as one procedural mesh per chunk, a section per material: its buffers go up as they are (building a
+	// static mesh at run time cost half a second a chunk).
+	UProceduralMeshComponent* PM = nullptr;
+	int32 Section = 0;
 	for (TPair<UMaterialInterface*, FBucket>& Pair : Buckets)
 	{
 		FBucket& B = Pair.Value;
 		if (B.I.Num() == 0) { continue; }
-		UStaticMesh* Mesh = WbMesh::Build(Owner, B.V, B.I, B.Material, true, true);
-		if (!Mesh) { continue; }
-		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(Owner);
-		C->SetMobility(EComponentMobility::Static);
-		C->SetStaticMesh(Mesh);
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetCanEverAffectNavigation(false);
-		C->SetGenerateOverlapEvents(false);
-		C->SetCastShadow(true);
-		C->bAffectDistanceFieldLighting = false;
-		C->NumCustomDataFloats = WbWeather::NumFloats;
-		C->SetupAttachment(Owner->GetRootComponent());
-		C->RegisterComponent();
-		C->AddInstance(At, true);
-		C->SetCustomData(0, MakeArrayView(Custom, WbWeather::NumFloats), true);
-		Chunk.Parts.Add(C);
+		if (!PM)
+		{
+			PM = NewObject<UProceduralMeshComponent>(Owner);
+			PM->SetMobility(EComponentMobility::Movable);
+			PM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			PM->SetCanEverAffectNavigation(false);
+			PM->SetGenerateOverlapEvents(false);
+			PM->SetCastShadow(true);
+			PM->bAffectDistanceFieldLighting = false;
+			PM->SetupAttachment(Owner->GetRootComponent());
+			PM->RegisterComponent();
+			PM->SetWorldLocation(OriginUE);
+			Chunk.Parts.Add(PM);
+		}
+		TArray<FVector> V; TArray<FVector> N; TArray<FVector2D> UV; TArray<FLinearColor> Col; TArray<FProcMeshTangent> Tan; TArray<int32> Tris;
+		V.Reserve(B.V.Num()); N.Reserve(B.V.Num()); UV.Reserve(B.V.Num()); Tan.Reserve(B.V.Num());
+		for (const FWbMeshVertex& X : B.V)
+		{
+			V.Add(FVector(X.Position));
+			N.Add(FVector(X.Normal));
+			UV.Add(FVector2D(X.UV));
+			const FVector T = (FVector(1, 0, 0) - FVector(X.Normal) * double(X.Normal.X)).GetSafeNormal(1e-6, FVector(0, 1, 0));
+			Tan.Add(FProcMeshTangent(T, false));
+		}
+		Tris.Reserve(B.I.Num());
+		for (const uint32 Ix : B.I) { Tris.Add(int32(Ix)); }
+		PM->CreateMeshSection_LinearColor(Section, V, Tris, N, UV, Col, Tan, false);
+		PM->SetMaterial(Section, B.Material);
+		++Section;
 	}
+
 }

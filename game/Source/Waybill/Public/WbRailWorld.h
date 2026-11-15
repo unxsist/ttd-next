@@ -159,7 +159,8 @@ private:
 	bool bModes = false;
 	bool bTraffic = false;
 	FWbRoadKit RoadKit;       // the decades: the era's road modules on the road net (WbRoads.h)
-	FWbRoadSurface RoadSurface;   // roads-engine: the road surfaces as geometry along the centre lines (tune roads.surface)
+	FWbRoadSurface RoadSurface;
+	bool bSurfaceSeen = false;   // roads-engine: the road surfaces as geometry along the centre lines (tune roads.surface)
 	FWbWires Wires;           // the decades: overhead wires along wired and high-speed track (WbWires.h)
 	FWbRenewal Renewal;       // the decades: buildings replaced in stages you can watch (WbRenewal.h)
 	/** The decades: the air and the grade follow the year (docs/art/eras.md 7.8), through the look's own tunes. */

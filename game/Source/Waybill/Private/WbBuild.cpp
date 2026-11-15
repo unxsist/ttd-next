@@ -1755,11 +1755,39 @@ void AWbBuild::BuildGhost()
 			// to its edge; the arms already there faint, so a junction shows its whole shape, with a ring where three or more
 			// meet. Laid: the asphalt goes down behind a short head. Taken up: the arms fade.
 			const FVector2D C(X0 + 4.0, Y0 + 4.0);
-			const double Z = GroundAt(C.X, C.Y) + 0.2;
+			// A deck (docs/core/api.md 20.4b): the road at the deck's level, its parapets as lines and a pier as two thin
+			// posts down to the water every other tile.
+			const bool bDeck = Item.layer == wb::kLayerBridge;
+			const double Z = bDeck ? double(Item.level) + 0.2 : GroundAt(C.X, C.Y) + 0.2;
 			const uint8 Had = Map.has_tile(Item.x, Item.y) ? wb::road_edges(Map.tile(Item.x, Item.y).road) : 0;
 			const uint8 Arms = bKeep ? 0 : uint8(Item.piece & 15);
-			const double HalfW = State.RoadClass >= wb::kRoadMain ? 3.4 : 2.7;
+			const double HalfW = bDeck ? 2.2 : State.RoadClass >= wb::kRoadMain ? 3.4 : 2.7;
 			const double EW = FMath::Max(0.09, RailW * 0.8);
+			if (bDeck && !(Laid > 0.0 && !bRemove))
+			{
+				const bool bAlongX = ((Arms | Had) & (2 | 8)) != 0;
+				const FVector2D Al = bAlongX ? FVector2D(1, 0) : FVector2D(0, 1), Sd(-Al.Y, Al.X);
+				const FLinearColor DeckCol = bRemove ? ColRemove : Item.bad ? ColBad : State.bOk ? ColBuild : ColWarn;
+				for (int32 S2 = -1; S2 <= 1; S2 += 2)
+				{
+					const FVector2D A2 = C - Al * 4.0 + Sd * (2.9 * S2), B2 = C + Al * 4.0 + Sd * (2.9 * S2);
+					Box(FVector(A2.X, A2.Y, Z + 0.9), FVector(B2.X, B2.Y, Z + 0.9), EW, 0.05, Faded(DeckCol, 0.8f));   // parapet top
+					Box(FVector(A2.X, A2.Y, Z - 0.5), FVector(B2.X, B2.Y, Z - 0.5), EW, 0.05, Faded(DeckCol, 0.4f));   // the deck's edge
+				}
+				if (((Item.x + Item.y) & 1) == 0)
+				{
+					double Foot = GroundAt(C.X, C.Y);
+					if (Map.has_tile(Item.x, Item.y) && Map.tile(Item.x, Item.y).water_level != wb::kNoWater) { Foot = FMath::Max(Foot, double(Map.tile(Item.x, Item.y).water_level)); }
+					if (Z - 0.7 - Foot > 0.5)
+					{
+						for (int32 S3 = -1; S3 <= 1; S3 += 2)
+						{
+							const FVector2D Pp = C + Sd * (1.8 * S3);
+							Box(FVector(Pp.X, Pp.Y, Foot), FVector(Pp.X, Pp.Y, Z - 0.7), EW * 2.0, EW * 2.0, Faded(DeckCol, 0.55f));
+						}
+					}
+				}
+			}
 			static const FVector2D Dir4[4] = { FVector2D(0, -1), FVector2D(1, 0), FVector2D(0, 1), FVector2D(-1, 0) };
 			const FLinearColor Asphalt(0.17f, 0.17f, 0.18f, 0.95f);
 			for (int32 E = 0; E < 4; ++E)

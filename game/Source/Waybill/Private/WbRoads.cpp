@@ -15,6 +15,7 @@ void FWbRoadNet::Build(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef
 {
 	Roads.Reset();
 	Index.Reset();
+	Decks.Reset();
 	// The simulation's roads, when the map has any.
 	bFromCore = false;
 	for (wb::u32 i = 0; i < Rails.tile_count() && !bFromCore; ++i) { bFromCore = wb::road_class(Rails.tile_at(i).road) != wb::kRoadNone; }
@@ -34,6 +35,13 @@ void FWbRoadNet::Build(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef
 				T.Surface = wb::road_surface(Road);
 				const bool bStraight = T.Edges == (1 | 4) || T.Edges == (2 | 8);
 				T.bCrossing = bStraight && HasTrack(X, Y);
+				if ((Rails.tile(X, Y).flags & wb::kTileRoadDeck) != 0)
+				{
+					T.bDeck = true;
+					T.DeckZ = float(Rails.tile(X, Y).bridge_level);
+					T.bCrossing = false;
+					Decks.Add(FIntPoint(X, Y), T.DeckZ);
+				}
 				Index.Add(FIntPoint(X, Y), Roads.Add(T));
 			}
 		}
@@ -297,9 +305,12 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		const FName Kind = T.bCrossing ? NAME_None : KindFor(T.Edges, Turns);   // a level crossing keeps the ground's lane under the track
 		const FName Surface = SurfaceName(T, Year, bLaidFromCore);
 		const FVector2D C = T.Centre();
-		const double Z = GroundAt(C.X, C.Y);
+		// Engine A (night 3): on a road bridge the module lies flat on the deck, narrowed to the carriageway between
+		// the bridge's parapets (girders stand 2.45 m out from the middle), with no lamps or trees.
+		const auto GroundOrDeck = [&](double X, double Y) { return T.bDeck ? double(T.DeckZ) : GroundAt(X, Y); };
+		const double Z = GroundOrDeck(C.X, C.Y);
 		const bool bStraight = Kind == Straight;
-		const double Width = bStraight ? Across(T, Surface) : 1.0;
+		const double Width = T.bDeck ? FMath::Min(bStraight ? Across(T, Surface) : 1.0, FWbTune::Get().F(TEXT("roads.deck_across"), 0.55f)) : bStraight ? Across(T, Surface) : 1.0;
 		uint32 Stamp = HashCombineFast(GetTypeHash(Kind), GetTypeHash(Surface));
 		Stamp = HashCombineFast(Stamp, (uint32(T.Edges) << 8) | (uint32(Turns) << 4) | uint32(T.Class));
 		Stamp = HashCombineFast(Stamp, HashCombineFast(GetTypeHash(LampId), uint32(FMath::RoundToInt32(Z * 100.0)) ^ (uint32(FMath::RoundToInt32(Width * 1000.0)) << 20)));
@@ -316,8 +327,8 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		if (Info)
 		{
 			// On the ground's plane at the tile: its height in the middle and its slope across three metres either way.
-			const double DzDx = (GroundAt(C.X + 3.0, C.Y) - GroundAt(C.X - 3.0, C.Y)) / 6.0;
-			const double DzDy = (GroundAt(C.X, C.Y + 3.0) - GroundAt(C.X, C.Y - 3.0)) / 6.0;
+			const double DzDx = (GroundOrDeck(C.X + 3.0, C.Y) - GroundOrDeck(C.X - 3.0, C.Y)) / 6.0;
+			const double DzDy = (GroundOrDeck(C.X, C.Y + 3.0) - GroundOrDeck(C.X, C.Y - 3.0)) / 6.0;
 			const FVector Up = FVector(-DzDx, -DzDy, 1.0).GetSafeNormal();
 			static const FVector2D North[4] = { FVector2D(0, 1), FVector2D(-1, 0), FVector2D(0, -1), FVector2D(1, 0) };   // the module's +Y after its turns
 			const FWbRailFrame Frame = FWbRailFrame::Along(FVector(C.X, C.Y, Z) - Origin, FVector(North[Turns].X, North[Turns].Y, North[Turns].X * DzDx + North[Turns].Y * DzDy), Up);
@@ -328,7 +339,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 			Add(Tile.Modules, Id, Xf, WbWeather::ForPlaced(*Info, FVector(C.X, C.Y, Z)));
 			// rail (the decades): street trees on the kit's tree spots (shared streets, boulevards): a young lime or birch.
 			const TArray<TSharedPtr<FJsonValue>>* TreeSpots = nullptr;
-			if (Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("trees"), TreeSpots))
+			if (!T.bDeck && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("trees"), TreeSpots))
 			{
 				for (const TSharedPtr<FJsonValue>& V : *TreeSpots)
 				{
@@ -354,7 +365,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 			}
 			// The era's lamps on every other street tile's furniture spots (not on a country lane).
 			const TArray<TSharedPtr<FJsonValue>>* Spots = nullptr;
-			if (LampInfo && Surface != LaneFamily && ((T.X + T.Y) & 1) == 0 && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("furniture"), Spots))
+			if (LampInfo && !T.bDeck && Surface != LaneFamily && ((T.X + T.Y) & 1) == 0 && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("furniture"), Spots))
 			{
 				for (const TSharedPtr<FJsonValue>& V : *Spots)
 				{

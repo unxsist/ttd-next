@@ -11,6 +11,7 @@ param(
   [string]$GameDir = "C:\Games\WaybillPerf",
   [string]$Load = "",            # a save to load (-load=)
   [string]$Shots = "",           # a director shot list (-wbmode=perf -shots=)
+  [string]$Mode = "perf",        # perf: frame times; shots: a still per shot
   [string]$Script = "",          # an interface script instead (-wbuiscript=)
   [int]$Seconds = 120,           # the director's measured seconds (the shot list's length)
   [string]$Res = "3440x1440",
@@ -76,7 +77,7 @@ sg.LandscapeQuality=3
 
   $a = @("-log", "-abslog=$out\Waybill.log", "-wbout=$out", "-nosplash", "-ResX=$rx", "-ResY=$ry", "-WinX=0", "-WinY=0")
   if ($Load) { $a += "-load=$Load" }
-  if ($Shots) { $a += @("-wbmode=perf", "-wbseconds=$Seconds", "-shots=$Shots") }
+  if ($Shots) { $a += @("-wbmode=$Mode", "-wbseconds=$Seconds", "-shots=$Shots") }
   if ($Script) { $a += "-wbuiscript=$Script" }
   if ($Csv) { $a += @("-csvGpuStats", "-csvCaptureFrames=600000", "-dpcvars=r.GPUStatsEnabled=1,r.GPUCsvStatsEnabled=1") }
   if ($Extra) { $a += $Extra.Split(" ", [StringSplitOptions]::RemoveEmptyEntries) }

@@ -40,6 +40,8 @@ void set_size(int n) {
     kSpan = N * kT;
     S = N / 256;
 }
+// --coast east: the county's east edge is the sea (docs/core/county.md, "The coast"); -1 inland.
+int g_coast = -1;
 bool g_checking = false; // --check: the file is compared, the railway proofs between the places are not run again
 
 // ---- Whole-number maths ------------------------------------------------------------------
@@ -183,6 +185,20 @@ struct Gen {
     i64 axis_y(i64 x) const { return lerp(axis_raw(x), yrow * kT, straight(x)); }
     int water_at(i64 x) const { return x <= xw * kT ? Wu : Wl; } // the level of the river here
 
+    // -- The coast (--coast east): where the land ends, from north to south a wandering line some
+    // 26 tiles in from the east edge, with headlands and bays, drawn back into a bay at the river's
+    // mouth. Beyond it the sea, at the lower river's level.
+    i64 coast_x(i64 y) const {
+        const i64 mouth = axis_raw(kSpan);
+        i64 in = 28 * S * kT + 15 * S * kT * vnoise(0, y, 560000, 81) / 1024 + 5 * S * kT * vnoise(0, y, 150000, 82) / 1024 + 2 * kT * vnoise(0, y, 56000, 84) / 1024;
+        in += 10 * S * kT * hump(y - mouth, 40 * S * kT) / 1024; // the bay round the estuary
+        return kSpan - in;
+    }
+    // How far beyond the coastline a point lies (mm; negative inland). Without a coast, far inland.
+    i64 sea_d(i64 x, i64 y) const { return g_coast < 0 ? -(static_cast<i64>(1) << 40) : x - coast_x(y); }
+    // Stretches of the coast where the land meets the sea in cliffs (the rest: beaches and a low plain).
+    bool cliff_at(i64 y) const { return g_coast >= 0 && vnoise(0, y, 380000, 83) > 260 && std::abs(y - axis_raw(kSpan)) > 50 * S * kT; }
+
     // -- The river itself: a line marched from far west of the map to far east of it, 4 m at a
     // step. Its heading swings from side to side like a sine of the distance travelled (the
     // shape real meanders have), with a swing and a wavelength that change along its length, and
@@ -233,6 +249,11 @@ struct Gen {
             for (int k = -6; k <= 6; ++k) turn += std::abs(riv[static_cast<std::size_t>(std::clamp(i + k, 0, n - 1))].bend);
             riv[static_cast<std::size_t>(i)].r = 6400 + 6800 * (turn / 13) / 1024;
         }
+        if (g_coast >= 0) // the estuary: it widens over its last 50 tiles to the sea
+            for (RP& p : riv) {
+                const i64 dc = p.x - (coast_x(p.y) - 50 * S * kT);
+                if (dc > 0) p.r += std::min<i64>(dc, 60 * S * kT) * 30000 / (50 * S * kT);
+            }
     }
     i64 pond(i64 x) const { // the mill pond, the weir, the narrows under the bridge: -1 elsewhere
         const i64 d = x - xw * kT;
@@ -313,6 +334,7 @@ struct Gen {
             beside = lerp(beside, 14000, hump(dw - 7 * kT, 11 * kT));
         }
         b.t = std::min(b.d - b.r - beside, std::abs(off) - belt);
+        if (g_coast >= 0 && !cliff_at(y)) b.t = std::min(b.t, -sea_d(x, y) - 24000); // a low coastal plain behind the beach
         return b;
     }
     i64 ridge_crest(i64 x) const { return base_y + amp1 * vnoise(x, 0, 760000, 11) / 2048 + ridge_off + 50000 * vnoise(x, 0, 430000, 31) / 1024; }
@@ -419,7 +441,7 @@ struct Gen {
                 const i64 x = cx * kT;
                 const i64 y = cy * kT;
                 const Bank bk = bank(x, y);
-                if (bk.d <= bk.r + 12) wet[ci(cx, cy)] = 1; // (12 mm: the line's own rounding)
+                if (bk.d <= bk.r + 12 || sea_d(x, y) > 0) wet[ci(cx, cy)] = 1; // (12 mm: the line's own rounding)
                 lev[ci(cx, cy)] = static_cast<int>((land_cm(x, y, bk) + 50) / 100);
             }
         for (const auto& a : arms) {
@@ -668,6 +690,10 @@ void Gen_finish_land(Gen& g) {
                 if (nx >= 0 && ny >= 0 && nx < C && ny < C && g.wet[Gen::ci(nx, ny)] == 0) edge = true;
             }
             g.lev[Gen::ci(cx, cy)] = g.Wl - (edge ? 1 : 2);
+            if (g_coast >= 0 && !edge) { // the sea: 3 m deep a few tiles out
+                const i64 sd = g.sea_d(cx * kT, cy * kT);
+                if (sd > 0) g.lev[Gen::ci(cx, cy)] = g.Wl - static_cast<int>(std::clamp<i64>(2 + sd / (3 * kT), 2, 3));
+            }
         }
     // No brook. One that falls to the river has to step down a level at a time, and the engine
     // cannot draw water at two levels meeting (docs/core/county.md, "Not good enough yet"); one at
@@ -816,6 +842,94 @@ struct Build {
                 const int bend = g.riv[static_cast<std::size_t>(bk.i)].bend;
                 if (std::abs(bend) > 430 && (bend > 0) == (bk.side > 0)) used(x, y) = uBar;
             }
+        if (g_coast >= 0) // beaches: low land beside the sea is sand
+            for (int y = 1; y < N - 1; ++y)
+                for (int x = 1; x < N - 1; ++x) {
+                    if (is_water(x, y) || used(x, y) != uFree || hi(x, y) > g.Wl + 2) continue;
+                    bool by = false;
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx) by = by || (is_water(x + dx, y + dy) && g.sea_d((x + dx) * kT + kT / 2, (y + dy) * kT + kT / 2) > 0);
+                    if (by) used(x, y) = uBar;
+                }
+        if (g_coast >= 0) ports();
+    }
+    // Two ports on the coast (docs/core/county.md, "The coast"): a row of six low tiles along the
+    // shore, their fronts on the sea, kept free for a quay (as a station ground is), and the sea
+    // dredged 3 m deep in front of it. One near the river's mouth, one 80 tiles or more along the coast.
+    struct Port {
+        int x = 0, y0 = 0, len = 0; // the quay's tiles (x, y0 .. y0 + len - 1), its front facing east
+    };
+    std::vector<Port> port_list;
+    void ports() {
+        const int len = 6;
+        const i64 mouth = g.axis_raw(kSpan);
+        // Per row: the last land tile before the sea (scanning east from the middle), or -1.
+        const auto shore = [&](int y) {
+            for (int x = N / 2; x < N - 1; ++x)
+                if (is_water(x + 1, y) && g.sea_d((x + 1) * kT + kT / 2, y * kT + kT / 2) > -kT) return is_water(x, y) ? -1 : x;
+            return -1;
+        };
+        const auto site = [&](int y0, int& qx) {
+            int lo_x = N, hi_x = -1;
+            for (int y = y0 - 1; y <= y0 + len; ++y) {
+                const int sx = shore(y);
+                if (sx < 0) return false;
+                lo_x = std::min(lo_x, sx);
+                hi_x = std::max(hi_x, sx);
+            }
+            if (hi_x - lo_x > 2) return false;
+            for (int y = y0 - 1; y <= y0 + len; ++y)
+                for (int x = lo_x - 1; x <= hi_x; ++x)
+                    if (!is_water(x, y) && (hi(x, y) > g.Wl + 3 || (used(x, y) != uFree && used(x, y) != uBar))) return false;
+            qx = lo_x;
+            return true;
+        };
+        for (int pass = 0; pass < 2; ++pass) {
+            int best_y = -1, best_x = -1;
+            i64 best = static_cast<i64>(1) << 60;
+            for (int y = 10; y + len < N - 10; ++y) {
+                int qx = -1;
+                if (!site(y, qx)) continue;
+                const i64 dm = std::abs((y + len / 2) * kT - mouth);
+                i64 score = dm;
+                if (pass == 0 && dm < 14 * S * kT) continue; // beside the estuary, not in its mouth
+                if (pass == 1) {
+                    const int d = std::abs(y - port_list[0].y0);
+                    if (d < 80 * S) continue;
+                    score = std::abs(d - 110 * S);
+                }
+                if (score < best) {
+                    best = score;
+                    best_x = qx;
+                    best_y = y;
+                }
+            }
+            if (best_y < 0) {
+                g.fail("no port site on the coast");
+                return;
+            }
+            Port pt;
+            pt.x = best_x;
+            pt.y0 = best_y;
+            pt.len = len;
+            port_list.push_back(pt);
+            // The shore made straight: the quay's tiles and the land behind a metre over the sea, and
+            // the sea from its front edge on, 3 m deep from a tile out (dredged).
+            for (int cy = best_y; cy <= best_y + len; ++cy) {
+                for (int cx = best_x - 1; cx <= best_x + 1; ++cx) {
+                    g.wet[Gen::ci(cx, cy)] = 0;
+                    g.lev[Gen::ci(cx, cy)] = g.Wl + 1;
+                }
+                for (int cx = best_x + 2; cx <= best_x + 5 && cx < C; ++cx) {
+                    const bool end = cy == best_y || cy == best_y + len;
+                    g.wet[Gen::ci(cx, cy)] = 1;
+                    g.lev[Gen::ci(cx, cy)] = std::min(g.lev[Gen::ci(cx, cy)], end ? g.Wl - 1 : g.Wl - 3);
+                }
+            }
+            for (int y = best_y; y < best_y + len; ++y) used(best_x, y) = uStation;
+            lay_water();
+            std::printf("port %d: quay ground x %d, y %d..%d, front east\n", pass + 1, best_x, best_y, best_y + len - 1);
+        }
     }
     // The first ground: meadow on the flood plain, grass elsewhere. Everything later paints over it.
     void first_ground() {
@@ -3046,6 +3160,7 @@ struct Build {
             for (int x = 0; x < N; ++x) {
                 if (!g.w.execute(cmd::set_ground(x, y, x, y, ground[Gen::ti(x, y)], var[Gen::ti(x, y)])).ok()) g.fail("set_ground refused");
                 if (is_water(x, y) && !g.w.execute(cmd::set_water(x, y, x, y, water[Gen::ti(x, y)])).ok()) g.fail("set_water refused");
+                if (is_water(x, y) && g.sea_d(x * kT + kT / 2, y * kT + kT / 2) > 0) g.w.map.tile(x, y).ground_var = 3; // kWorkSea (wb/water.h)
             }
         return g.failures == before;
     }
@@ -4363,7 +4478,7 @@ std::string generate(Gen& g, bool quiet) {
                 const Gen::Bank bk = g.bank(x, y);
                 const i64 h = g.land_cm(x, y, bk);
                 Ground cover = Ground::Pasture;
-                if (bk.d <= bk.r + 12000) cover = Ground::Water;
+                if (bk.d <= bk.r + 12000 || g.sea_d(x, y) > 0) cover = Ground::Water;
                 else if (h > (g.Wl + 9 + (top - g.Wl - 9) * 42 / 100) * 100) cover = Ground::ForestFloor;
                 else if (hash3(i / 2, j / 2, 190) % 3 == 0) cover = Ground::FieldCereal;
                 else if (hash3(i / 2, j / 2, 190) % 3 == 1) cover = Ground::Meadow;
@@ -4536,6 +4651,7 @@ std::string generate(Gen& g, bool quiet) {
         }
     if (!quiet)
         for (const auto& kv : g.counts) std::printf("  %-28s %5d\n", kv.first.c_str(), kv.second);
+    if (g_coast >= 0) text += "# coast east (county --coast east: the sea along the east edge)\n";
     return text;
 }
 
@@ -4553,6 +4669,7 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--quiet") == 0) quiet = true;
         if (std::strcmp(argv[i], "--roads") == 0) g_roads = true;
         if (std::strcmp(argv[i], "--no-roads") == 0) g_roads = false;
+        if (i + 1 < argc && std::strcmp(argv[i], "--coast") == 0) g_coast = std::strcmp(argv[i + 1], "east") == 0 ? 1 : -1;
         if (i + 1 < argc && std::strcmp(argv[i], "--size") == 0) {
             set_size(std::atoi(argv[i + 1]));
             if (S > 1 && !density_given) g.density = S >= 4 ? 260 : 500; // the decades county: about 85,000 objects (its hedges do not thin); the 8 km county about 150,000
@@ -4588,6 +4705,7 @@ int main(int argc, char** argv) {
         const std::size_t cal = committed.find("\ncalendar ");
         g.year = cal == std::string::npos ? 1905 : std::clamp(std::atoi(committed.c_str() + cal + 10), 1850, 2050); // the file's own start year
         g_roads = committed.find("\nroad ") != std::string::npos;                      // and whether it has its roads
+        g_coast = committed.find("\n# coast east") != std::string::npos ? 1 : -1;    // and its coast
         g_checking = true;
         const std::size_t sz = committed.find("\nsize ");
         set_size(sz == std::string::npos ? 256 : std::atoi(committed.c_str() + sz + 6)); // and its size

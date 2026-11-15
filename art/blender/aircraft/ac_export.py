@@ -237,7 +237,25 @@ def finish(B, body, parts, a):
         wb.export_asset(body, B.id, CATEGORY, length=B.info["length"], parts=entries, anchors=B.anchors, ground=False, notes=notes, extra=info,
                         vertex_color="ACTIVE")
     surf.dress(True, True)
+    glass_opaque()
     return entries
+
+
+def glass_opaque():
+    """Review renders: cabin and cockpit glass as the game draws it (opaque, dark, glossy), not see-through."""
+    for name in ("glass_cabin", "glass_cockpit", "glass_window", "glass_tower"):
+        m = bpy.data.materials.get(name)
+        if not m or not m.use_nodes:
+            continue
+        b = m.node_tree.nodes.get("Principled BSDF")
+        if b:
+            b.inputs["Alpha"].default_value = 1.0
+            b.inputs["Roughness"].default_value = 0.06
+            b.inputs["Metallic"].default_value = 0.0
+        try:
+            m.surface_render_method = "DITHERED"
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
@@ -253,6 +271,7 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
         S.MATERIALS["m_air_livery"] = (tint, 0.36, 0.0)
         import surf
         surf.dress(True, True)
+        glass_opaque()
     objs = [body] + [o for o, _, e in parts.values() if o and e.get("kind") != "rotor_disc"]
     for _, _, e in parts.values():
         if "_review_copy" in e and e.get("kind") != "rotor_disc":
@@ -262,7 +281,7 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
     for o, _, e in parts.values():
         if o and e.get("kind") == "rotor_disc":
             o.hide_render = True
-    ground = review_ground(B.info.get("runway") == "grass")
+    ground = meadow_ground(600.0) if B.info.get("runway") == "grass" else review_ground(False)
     out = []
     samples = int(a.get("samples", 64))
     for shot in shots:
@@ -284,13 +303,54 @@ def review(B, body, parts, a, tint=(0.02, 0.05, 0.16), shots=("far", "near")):
     return out
 
 
-def review_ground(grass=False):
+def meadow_ground(size=1400.0):
+    """Grass round the airport: the world library's two meadow photographs blended by a large soft noise."""
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, -0.005))
+    g = bpy.context.active_object
+    g.name = "_ac_meadow"
+    m = bpy.data.materials.new("_ac_meadow")
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    cols = []
+    for name, cov in (("grass_flock_a", 7.2), ("grass_flock_b", 5.4)):
+        d = os.path.join(TEX, "world", name)
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (1.0 / cov, 1.0 / cov, 1.0)
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        tx = nt.nodes.new("ShaderNodeTexImage")
+        p = os.path.join(d, "albedo.png")
+        if os.path.exists(p):
+            tx.image = bpy.data.images.load(p, check_existing=True)
+        nt.links.new(mp.outputs["Vector"], tx.inputs["Vector"])
+        cols.append(tx.outputs["Color"])
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 0.012
+    nz.inputs["Detail"].default_value = 4.0
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.42
+    ramp.color_ramp.elements[1].position = 0.58
+    nt.links.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    nt.links.new(ramp.outputs["Color"], mix.inputs[0])
+    nt.links.new(cols[0], mix.inputs[6])
+    nt.links.new(cols[1], mix.inputs[7])
+    nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.95
+    g.data.materials.append(m)
+    return g
+
+
+def review_ground(grass=False, size=600.0):
     """A 600 m plane of apron concrete (or airfield grass) from this area's texture library, 4 m slabs on the grid."""
     name = "grass_airfield" if grass else "apron_concrete_stained"
     d = os.path.join(TEX, "aircraft", name)
     if not os.path.exists(os.path.join(d, "albedo.png")):
         d = os.path.join(TEX, "world", "pasture")
-    bpy.ops.mesh.primitive_plane_add(size=600.0, location=(0, 0, -0.005))
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, -0.005))
     g = bpy.context.active_object
     g.name = "_ac_ground"
     m = bpy.data.materials.new("_ac_ground")

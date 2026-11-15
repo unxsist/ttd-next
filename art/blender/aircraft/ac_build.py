@@ -63,12 +63,14 @@ def main():
             out = os.environ.get("AC_LOCAL_OUT", "/tmp")
             os.makedirs(out, exist_ok=True)
             views = a.get("views", "q,side,top,front").split(",")
-            from ac_local import local_shot
-            local_shot(aid, [body] + [o for o, _, e in parts.values() if o and e["kind"] != "rotor_disc"] + [bpy.data.objects[e["_review_copy"]] for o, _, e in parts.values()
-                       if "_review_copy" in e and e["kind"] != "rotor_disc"], out, views, int(a.get("samples", 10)))
             for o, _, e in parts.values():
                 if o and e["kind"] == "rotor_disc":
                     o.hide_render = True
+            from ac_export import glass_opaque
+            glass_opaque()
+            from ac_local import local_shot
+            local_shot(aid, [body] + [o for o, _, e in parts.values() if o and e["kind"] != "rotor_disc"] + [bpy.data.objects[e["_review_copy"]] for o, _, e in parts.values()
+                       if "_review_copy" in e and e["kind"] != "rotor_disc"], out, views, int(a.get("samples", 10)))
             continue
         import ac_export
         ac_export.finish(B, body, parts, a)
@@ -77,4 +79,5 @@ def main():
         print(f"{aid}: done in {time.time() - t0:.0f} s")
 
 
-main()
+if __name__ == "__main__":
+    main()

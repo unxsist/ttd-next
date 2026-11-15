@@ -467,3 +467,61 @@ WB_TEST(relief_a_line_does_not_cross_a_bridges_abutment_on_the_level) {
         WB_EXPECT(p.first_error() != Err::BridgeNeedsStraight);
     }
 }
+
+namespace {
+// A line east-west along row `row` from x 20 to 100 over land that rises 1 m a tile from x 50 to 56,
+// so the line climbs 6 m there and is level either side.
+void climbing_line(World& w, const ContentPtr& content, i32 row) {
+    for (i32 x = 0; x <= 128; ++x) column(w, x, x, kBase + clamp_of(x - 50, 0, 6));
+    WB_EXPECT(w.map.heights_valid());
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(20, row), west_node(100, row), tool::DragOptions{}));
+    i32 climbing = 0;
+    for (i32 x = 20; x < 100; ++x) climbing += form_kind(w.map.tile(x, row).formation) != kFormFlat;
+    WB_EXPECT(climbing >= 4);
+}
+} // namespace
+
+WB_TEST(relief_a_station_on_climbing_track_relays_it_level) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    climbing_line(w, content, 30);
+    // A four-tile platform over the climb: the track under it is laid level, the ramps either side
+    // re-profiled, in one command.
+    const Command c = tool::platform(w.map, 51, 30, kAxisEW, 4);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(has_part(p, PartKind::Site));
+    WB_EXPECT(has_part(p, PartKind::Relaid));
+    const u64 before = w.hash();
+    WB_EXPECT(w.execute(c).ok());
+    for (i32 x = 51; x <= 54; ++x) WB_EXPECT(w.map.tile(x, 30).formation == kFormFlat && w.map.tile(x, 30).station != 0);
+    // The line still runs end to end: every joint meets.
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, west_node(20, 30), west_node(100, 30), tool::DragOptions{})).ok());
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.hash() == before);
+}
+
+WB_TEST(relief_a_branch_from_a_climbing_tile_levels_it) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    climbing_line(w, content, 30);
+    // A branch off the middle of the climb, diagonally away to the north-east.
+    const Command c = tool::drag_track(w.map, *content, west_node(53, 30), south_node(70, 46), tool::DragOptions{});
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(has_part(p, PartKind::Relaid));
+    WB_EXPECT(w.execute(c).ok());
+    i32 turnouts = 0; // the tile where the branch leaves the line: two pieces, on level track
+    for (i32 x = 50; x <= 60; ++x) {
+        const Tile& t = w.map.tile(x, 30);
+        if ((t.track & (t.track - 1)) == 0) continue;
+        ++turnouts;
+        WB_EXPECT(t.formation == kFormFlat);
+    }
+    WB_EXPECT_EQ(turnouts, 1);
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, west_node(20, 30), west_node(100, 30), tool::DragOptions{})).ok());
+}

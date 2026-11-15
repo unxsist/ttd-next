@@ -232,6 +232,81 @@ i32 track_h2_at(const Map& m, Node n) {
     return -1;
 }
 
+// ---- Relaying the company's own track (docs/mechanics/19 4.5) ------------------------------------
+
+// The height (half metres) at which track on tile t meets its edge e, on any layer, or -1.
+i32 meets_h2(const Tile& t, Edge e) {
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((t.track & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_mm(t.formation, t.formation_level, e) / 500;
+    const Piece along = (e == kEdgeN || e == kEdgeS) ? kPieceNS : kPieceEW;
+    if (t.bridge != kAxisNone && axis_piece(t.bridge) == along) return t.bridge_level * 2;
+    if (t.tunnel != kAxisNone && axis_piece(t.tunnel) == along) return t.tunnel_level * 2;
+    return -1;
+}
+
+// The tile's only surface piece, when it has exactly one, else -1.
+int lone_piece(const Tile& t) {
+    int found = -1;
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((t.track & (1u << p)) != 0) {
+            if (found >= 0) return -1;
+            found = p;
+        }
+    return found;
+}
+
+// From tile (x, y)'s edge `out`, where the track will now meet it at h2 (half metres), along the plain
+// line beyond: each tile relaid towards its old heights, as steeply as track climbs, until the new
+// heights meet the old. Appends relay items. False when the line forks, belongs to another company,
+// carries a station or depot, joins a bridge or a tunnel at another level, or has not met within
+// `most` tiles, or a tile's new formation would not fit its ground.
+bool ramp_out(const Map& m, i32 x, i32 y, Edge out, i32 h2, u8 company, std::vector<TrackItem>& items, i32 most = 48) {
+    for (i32 k = 0; k < most; ++k) {
+        const i32 nx = x + kEdgeDx[out];
+        const i32 ny = y + kEdgeDy[out];
+        if (!m.has_tile(nx, ny)) return true;
+        const Tile& t = m.tile(nx, ny);
+        const Edge in = opposite_edge(out);
+        const i32 old_in = meets_h2(t, in);
+        if (old_in < 0 || old_in == h2) return true; // nothing joins there, or it already meets
+        const int p = lone_piece(t);
+        if (p < 0 || t.owner != company || t.station != 0 || t.depot != 0 || t.formation == kFormNone || (kPieceEndA[p] != in && kPieceEndB[p] != in)) return false;
+        const u32 dir = kPieceEndA[p] == in ? 0u : 1u;
+        const Edge ex = dir == 0 ? kPieceEndB[p] : kPieceEndA[p];
+        const i32 old_ex = formation_edge_mm(t.formation, t.formation_level, ex) / 500;
+        const i32 climb = piece_is_straight(static_cast<Piece>(p)) ? 2 : 1;
+        const i32 new_ex = h2 + clamp_of(old_ex - h2, -climb, climb);
+        u8 formation = kFormFlat;
+        i32 level = 0;
+        if (!rules::formation_for_piece(static_cast<Piece>(p), dir, h2, new_ex, formation, level)) return false;
+        if (rules::fit_ground(m, nx, ny, formation, level).err != Err::Ok) return false;
+        TrackItem it;
+        it.x = nx;
+        it.y = ny;
+        it.piece = static_cast<u8>(p);
+        it.formation = formation;
+        it.level = static_cast<i8>(level);
+        it.rail = rail_of(t, kLayerSurface);
+        it.relay = true;
+        items.push_back(it);
+        x = nx;
+        y = ny;
+        out = ex;
+        h2 = new_ex;
+    }
+    return false;
+}
+
+// Tile (x, y), a plain line of the company's that climbs, laid level at h2 (half metres, even) with
+// the ramps either side re-profiled: the items for the ramps (not the tile itself). False when that
+// cannot be done within the gradient.
+bool level_tile(const Map& m, i32 x, i32 y, i32 h2, u8 company, std::vector<TrackItem>& ramps) {
+    const Tile& t = m.tile(x, y);
+    const int p = lone_piece(t);
+    if (p < 0 || t.owner != company || t.formation == kFormNone || (h2 & 1) != 0) return false;
+    return ramp_out(m, x, y, kPieceEndA[p], h2, company, ramps) && ramp_out(m, x, y, kPieceEndB[p], h2, company, ramps);
+}
+
 constexpr i64 kBadCost = 100000000; // a tile nothing fits on: the route still comes out, and the plan says why
 constexpr i64 kParallelCost = 250;  // a tile off the level of the parallel track beside it (match_parallel)
 
@@ -246,6 +321,8 @@ struct StepInfo {
     i32 h[4] = {0, 0, 0, 0}; // the land at its corners
     bool flat = false;       // all four corners at one height (a level crossing needs it)
     u8 abut = kAxisNone;     // an existing bridge's abutment stands here: only straight track along its axis
+    i32 relay_h2 = -1;       // the company's climbing track here is relaid level at this height (half metres) for
+                             // the route's first or last piece (a branch from it, a join onto it); -1 no
 };
 
 struct Choice {
@@ -287,6 +364,16 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
     bool too_low = false;  // a bridge may be considered
     bool too_high = false; // a tunnel may be considered
     i64 surface = kBadCost;
+    if (si.relay_h2 >= 0) { // the tile's track relaid level: only here, at that height
+        if (d == 0 && a == si.relay_h2) {
+            const rules::Fit fit = rules::fit_ground_on(t, si.h, kFormFlat, level);
+            i64 relaid = 0;
+            for (int p = 0; p < kPieceCount; ++p)
+                if ((t.track & (1u << p)) != 0) relaid += rules::piece_price(static_cast<Piece>(p)) * balance::kRelayPercent / 100;
+            if (fit.err == Err::Ok) best.cost = piece + relaid + fit.price;
+        }
+        return best;
+    }
     if (t.formation != kFormNone) {
         const bool have = (t.track & piece_bit(st.piece)) != 0;
         const bool fits = t.formation == formation && t.formation_level == level && rules::formation_carries(formation, static_cast<u8>(t.track | piece_bit(st.piece)));
@@ -505,6 +592,7 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
             c.company = options.company;
             c.a[1] = first.c.a[1];
             c.a[2] = first.c.a[2];
+            c.a[3] = first.c.a[3];
             first.c = c;
         }
         if (options.curve_radius_m < 0) return first.c;
@@ -580,6 +668,7 @@ Command lay_route_once(const Map& map, const Content& content, const std::vector
         d.company = c.company;
         d.a[1] = c.a[1]; // the far end asked for, and the climb the route has (ClimbTooSteep)
         d.a[2] = c.a[2];
+        d.a[3] = c.a[3]; // the line's own items (the rest relay track that is there)
         return d;
     };
     std::vector<RouteStep> steps;
@@ -1013,6 +1102,35 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
     i32 finish = finish_h2 >= 0 ? finish_h2 : track_h2_at(map, end);
     if (finish < 0) finish = formation_h2(steps[n - 1], true);
     if (finish < 0 && options.end_level >= 0) finish = options.end_level * 2;
+    // A branch from (or a join onto) a tile of the company's line that climbs: that tile is laid level
+    // at the height the line meets it with, its ramps re-profiled (docs/mechanics/19 4.5). At most two
+    // such tiles, whose ramps do not touch each other.
+    std::vector<TrackItem> ramps;
+    if (start_h2 < 0 && finish_h2 < 0) { // (not for a stretch of a line: its ends are given)
+        int relays = 0;
+        for (std::size_t i = 0; i < n && relays < 2; ++i) {
+            const RouteStep& st = steps[i];
+            const Tile& t = *info[i].t;
+            if (t.formation == kFormNone || form_kind(t.formation) == kFormFlat || (t.track & piece_bit(st.piece)) != 0 || lone_piece(t) < 0) continue;
+            const Edge in = st.dir == 0 ? kPieceEndA[st.piece] : kPieceEndB[st.piece];
+            const Edge ex = st.dir == 0 ? kPieceEndB[st.piece] : kPieceEndA[st.piece];
+            i32 h2 = i == 0 && start >= 0 ? start : meets_h2(t, in);
+            if (h2 < 0) h2 = i + 1 == n && finish >= 0 ? finish : meets_h2(t, ex);
+            if (h2 < 0) h2 = formation_edge_mm(t.formation, t.formation_level, in) / 500;
+            h2 &= ~1;
+            std::vector<TrackItem> r;
+            if (!level_tile(map, st.x, st.y, h2, options.company, r)) continue;
+            bool clash = false;
+            for (const TrackItem& a : r)
+                for (const TrackItem& b : ramps) clash = clash || (a.x == b.x && a.y == b.y);
+            if (clash) continue;
+            info[i].relay_h2 = h2;
+            ramps.insert(ramps.end(), r.begin(), r.end());
+            if (i == 0) start = h2;
+            if (i + 1 == n) finish = h2;
+            ++relays;
+        }
+    }
     lo = max_of(0, lo - balance::kCutMax - 2) * 2;
     hi = min_of(static_cast<i32>(kMaxHeight), hi + 12) * 2;
     lo = min_of(lo, start);
@@ -1144,6 +1262,7 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
         it.formation = formation;
         it.level = static_cast<i8>(level);
         it.bridge_kind = static_cast<u8>((mk >> 2) & 15u);
+        it.relay = info[i].relay_h2 >= 0;
         out.h2[i + 1] = leave;
         out.h2[i] = enter;
         if ((mk & 0x40u) != 0) {
@@ -1160,8 +1279,11 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
         if (!out.stretches.empty() && static_cast<i32>(i) - out.stretches.back().second <= 3) out.stretches.back().second = static_cast<i32>(i);
         else out.stretches.push_back({static_cast<i32>(i), static_cast<i32>(i)});
     }
+    const std::size_t route_items = items.size();
+    items.insert(items.end(), ramps.begin(), ramps.end());
     out.c = cmd::lay_track(items);
     out.c.company = options.company;
+    if (!ramps.empty()) out.c.a[3] = static_cast<i32>(route_items); // the line's own items; the rest relay what is there
     if (finish >= 0) { // the far end asked for: the plan checks the line gets there (ClimbTooSteep)
         i32 can = 0;   // half metres the route can climb at this gradient
         i32 cool = 0;
@@ -1439,9 +1561,74 @@ static i32 flat_level_for(const Map& map, i32 x, i32 y, i32 dx, i32 dy, i32 leng
 Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 station, u8 company) {
     // The nodes at the two ends of the run: track that ends there gives the level.
     const i32 n = max_of(length, 1);
+    const i32 dx = axis == kAxisEW ? 1 : 0;
+    const i32 dy = axis == kAxisNS ? 1 : 0;
     const Node a = axis == kAxisNS ? Node{2 * x + 1, 2 * y} : Node{2 * x, 2 * y + 1};
     const Node b = axis == kAxisNS ? Node{2 * x + 1, 2 * (y + n)} : Node{2 * (x + n), 2 * y + 1};
-    Command c = cmd::build_platform(x, y, axis, length, flat_level_for(map, x, y, axis == kAxisEW ? 1 : 0, axis == kAxisNS ? 1 : 0, n, a, b), station);
+    // Track under the run that climbs, or lies at more than one level: relay it level, with ramps
+    // either side within the gradient (docs/mechanics/19 4.4), at the level that relays least.
+    const Piece piece = axis_piece(static_cast<u8>(axis));
+    i32 lo = 1 << 20, hi = -1;
+    bool uneven = false;
+    i32 first_level = -1;
+    for (i32 i = 0; i < n; ++i) {
+        if (!map.has_tile(x + dx * i, y + dy * i)) continue;
+        const Tile& t = map.tile(x + dx * i, y + dy * i);
+        if (t.formation == kFormNone || t.track != piece_bit(piece) || t.owner != company) continue;
+        for (const Edge e : {kPieceEndA[piece], kPieceEndB[piece]}) {
+            const i32 h = formation_edge_mm(t.formation, t.formation_level, e) / 500;
+            lo = min_of(lo, h);
+            hi = max_of(hi, h);
+        }
+        if (t.formation != kFormFlat || (first_level >= 0 && t.formation_level != first_level)) uneven = true;
+        if (first_level < 0) first_level = t.formation_level;
+    }
+    if (uneven && hi >= 0) {
+        std::vector<TrackItem> best;
+        i32 best_level = -1;
+        for (i32 l2 = lo & ~1; l2 <= hi; l2 += 2) {
+            std::vector<TrackItem> items;
+            bool ok = true;
+            i32 first = -1, last = -1;
+            for (i32 i = 0; i < n && ok; ++i) {
+                const i32 tx = x + dx * i;
+                const i32 ty = y + dy * i;
+                if (!map.has_tile(tx, ty)) continue;
+                const Tile& t = map.tile(tx, ty);
+                if (t.track == 0) continue;
+                if (t.track != piece_bit(piece) || t.owner != company) {
+                    ok = false;
+                    break;
+                }
+                if (first < 0) first = i;
+                last = i;
+                if (t.formation == kFormFlat && t.formation_level * 2 == l2) continue;
+                if (rules::fit_ground(map, tx, ty, kFormFlat, l2 / 2).err != Err::Ok) ok = false;
+                TrackItem it;
+                it.x = tx;
+                it.y = ty;
+                it.piece = static_cast<u8>(piece);
+                it.formation = kFormFlat;
+                it.level = static_cast<i8>(l2 / 2);
+                it.rail = rail_of(t, kLayerSurface);
+                it.relay = true;
+                items.push_back(it);
+            }
+            if (!ok || first < 0) continue;
+            ok = ramp_out(map, x + dx * first, y + dy * first, axis == kAxisEW ? kEdgeW : kEdgeS, l2, company, items) &&
+                 ramp_out(map, x + dx * last, y + dy * last, axis == kAxisEW ? kEdgeE : kEdgeN, l2, company, items);
+            if (ok && (best_level < 0 || items.size() < best.size())) {
+                best = std::move(items);
+                best_level = l2 / 2;
+            }
+        }
+        if (best_level >= 0) {
+            Command c = cmd::build_platform_relaying(x, y, axis, length, best_level, station, best);
+            c.company = company;
+            return c;
+        }
+    }
+    Command c = cmd::build_platform(x, y, axis, length, flat_level_for(map, x, y, dx, dy, n, a, b), station);
     c.company = company;
     return c;
 }

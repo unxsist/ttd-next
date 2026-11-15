@@ -819,6 +819,16 @@ def detail_terminal_2000(out, anchors):
 
 def detail_tower_1960(out, anchors):
     cab = 21.0
+    for z in np.arange(5.9, cab - 0.5, 3.2):                     # cast floor bands round the shaft
+        out.append(blk(-2.08, 2.08, -2.08, 2.08, z, z + 0.22, "m_stone_concrete", ch=0.01, name="band"))
+    for (y, f) in ((-3.0, -1), (3.0, 1)):                       # the base block's windows
+        out += window_band(-2.6, -0.9, y, 0.9, 2.2, mull=0.6, face=f, frame="m_paint_steel", name="base_win")
+        out += window_band(0.9, 2.6, y, 0.9, 2.2, mull=0.6, face=f, frame="m_paint_steel", name="base_win")
+    for x, f in ((-3.0, -1), (3.0, 1)):
+        out += window_band_x(x, -2.4, 2.4, 0.9, 2.2, mull=0.8, face=f, frame="m_paint_steel", name="base_win")
+    out.append(blk(-3.15, 3.15, -3.15, 3.15, 2.8, 2.98, "m_stone_concrete", ch=0.01, name="base_coping"))
+    out.append(blk(-2.6, 2.6, -2.6, 2.6, cab - 1.6, cab, "m_stone_concrete", ch=0.02, name="equipment_floor"))
+    out += window_band(-1.8, 1.8, -2.6, cab - 1.3, cab - 0.4, mull=0.6, face=-1, frame="m_paint_steel", name="eq_win")
     out.append(blk(-0.9, 0.9, 2.0, 3.0, -SINK, 2.6, "m_stone_concrete", name="porch"))
     out.append(blk(-0.6, 0.6, 3.0, 3.02, 0.1, 2.2, "m_paint_green", name="door"))
     out.append(blk(-0.8, 0.2, -0.4, 0.6, cab + 3.3, cab + 4.1, "m_paint_steel_light", ch=0.03, name="ahu"))

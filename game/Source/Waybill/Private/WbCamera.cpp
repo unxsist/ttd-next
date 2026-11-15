@@ -126,18 +126,50 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	// Rotate: Q/E. Tilt: R/F. Zoom: wheel, or Z/X.
 	const double Turn = (Down(Key(5, EKeys::E)) ? 1.0 : 0.0) - (Down(Key(4, EKeys::Q)) ? 1.0 : 0.0);
 	Target.Bearing += Turn * T.F(TEXT("cam.rotate_speed"), 70.0f) * DeltaTime;
-	const double Tilt = (Down(Key(6, EKeys::R)) ? 1.0 : 0.0) - (Down(Key(7, EKeys::F)) ? 1.0 : 0.0);
+	// Engine A: while a station or a depot is in hand, R turns it (the build tool reads it), not the camera.
+	const bool bRTaken = BuildTools && BuildTools->UsesRotateKey();
+	const double Tilt = (!bRTaken && Down(Key(6, EKeys::R)) ? 1.0 : 0.0) - (Down(Key(7, EKeys::F)) ? 1.0 : 0.0);
 	Target.Pitch += Tilt * 30.0 * DeltaTime;
 
 	const double WheelStep = T.F(TEXT("cam.zoom_step"), 0.84f);
-	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { Target.Dist *= WheelStep; }
-	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) { Target.Dist /= WheelStep; }
+	const bool bWheelIn = PC->WasInputKeyJustPressed(EKeys::MouseScrollUp), bWheelOut = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown);
+	if (bWheelIn || bWheelOut)
+	{
+		// Engine A: the wheel zooms toward (and away from) the ground under the cursor, which stays under it
+		// (cam.zoom_to_cursor 0: toward the middle of the view, as before).
+		const double OldDist = Target.Dist;
+		// The limits are ClampTarget's (they grow with the map): zoom, clamp, then shift the look by what was allowed.
+		Target.Dist = OldDist * (bWheelIn ? WheelStep : 1.0 / WheelStep);
+		ClampTarget();
+		const double NewDist = Target.Dist;
+		FVector RayAt, RayDir;
+		if (T.F(TEXT("cam.zoom_to_cursor"), 1.0f) > 0.5f && bHaveLookZ && PC->DeprojectMousePositionToWorld(RayAt, RayDir) && RayDir.Z < -1e-3)
+		{
+			const double PlaneZ = SmoothLookZ * Wb::CmPerM;
+			const FVector Hit = RayAt + RayDir * ((PlaneZ - RayAt.Z) / RayDir.Z);
+			const FVector HitMap = Wb::ToMap(Hit);
+			const FVector2D Under(HitMap.X, HitMap.Y);
+			Target.Look = Under + (Target.Look - Under) * (NewDist / FMath::Max(OldDist, 1.0));
+		}
+		Target.Dist = NewDist;
+	}
 	const double KeyZoom = (Down(Key(9, EKeys::X)) ? 1.0 : 0.0) - (Down(Key(8, EKeys::Z)) ? 1.0 : 0.0);
 	Target.Dist *= FMath::Exp(KeyZoom * 1.2 * DeltaTime);
 
 	if (PC->WasInputKeyJustPressed(Key(10, EKeys::Home)))
 	{
 		Target = DefaultPose();
+	}
+	// Engine A: G (the player's "cam.focus", key 11) brings the plan in hand, or the last thing built, to the middle of the
+	// view, closer in when the camera is far out.
+	if (PC->WasInputKeyJustPressed(Key(11, EKeys::G)))
+	{
+		FVector Focus;
+		if (BuildTools && BuildTools->GetFocus(Focus))
+		{
+			Target.Look = FVector2D(Focus.X, Focus.Y);
+			Target.Dist = FMath::Min(Target.Dist, double(T.F(TEXT("cam.focus_dist"), 260.0f)));
+		}
 	}
 }
 

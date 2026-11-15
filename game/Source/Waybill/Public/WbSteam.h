@@ -38,8 +38,12 @@ public:
 	int32 AddChimney(const FVector& MapPos, float Strength = 1.0f, uint8 Kind = 0);
 	/** rail (industries): how hard a chimney works now (0: it stands; a winding engine's exhaust follows its winding). */
 	void SetChimneyStrength(int32 Handle, float Strength) { if (Chimneys.IsValidIndex(Handle)) { Chimneys[Handle].Strength = Strength; } }
+	/** modes (engine C): a chimney that moves (a ship's funnel). Map metres. */
+	void MoveChimney(int32 Handle, const FVector& MapPos) { if (Chimneys.IsValidIndex(Handle)) { Chimneys[Handle].Pos = MapPos; } }
 	/** A train's whistle sounded: a short plume from its whistle anchor. */
 	void Whistle(uint32 TrainId) { WhistleTrains.Add(TrainId, 1.3f); }
+	/** Engine A: the dust of track going down (or coming up) at a place: a few low, earth-brown puffs that spread and settle. */
+	void Dust(const FVector& MapPos, float Strength = 1.0f);
 	/** Forget every puff and every engine's rhythm (the film's director jumps in time: see AWbRailWorld::WarpToLap). */
 	void Reset();
 

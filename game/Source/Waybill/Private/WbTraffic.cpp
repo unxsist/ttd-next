@@ -777,6 +777,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		Out.Xf.Add(FTransform(Rot, Base + Up * (30.0 + BodyH * 50.0), FVector(Kind.Length, Kind.Width, BodyH)));
 		Out.Xf.Add(FTransform(Rot, Base + Up * (30.0 + BodyH * 100.0 + CabH * 50.0) - Fwd * (Kind.bBox ? 0.0 : Kind.Length * 8.0), FVector(CabL, Kind.Width * 0.94, CabH)));
 	}
+	DrawFleet(Terrain);   // modes (engine C): the player's buses and lorries
 	for (TPair<FString, FDrawn>& Pair : ArtDrawn)
 	{
 		FDrawn& D = Pair.Value;
@@ -836,3 +837,76 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		D.Shown = D.Xf.Num();
 	}
 }
+
+// >>> modes (engine C, night 3)
+void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
+{
+	if (Fleet.Num() == 0) { return; }
+	const FVector Origin = WbRail::Origin();
+	static TSet<FName> Logged;
+	for (const FFleetCar& Car : Fleet)
+	{
+		if (!Car.bVisible) { continue; }
+		const FKind* Found = nullptr;
+		for (const FKind& K : Kinds) { if (K.Asset == Car.Asset) { Found = &K; break; } }
+		if (!Found || !Found->bArt)
+		{
+			if (!Logged.Contains(Car.Asset)) { Logged.Add(Car.Asset); UE_LOG(LogWb, Warning, TEXT("LogWb: traffic: the player's vehicle %s has no road-vehicle art imported; not drawn"), *Car.Asset.ToString()); }
+			continue;
+		}
+		const FKind& Kind = *Found;
+		// Onto the ambient cars' own lane: the difference between our way point and the core's middle moves the whole vehicle.
+		FVector Shift = FVector::ZeroVector;
+		if (Car.Middle.bValid)
+		{
+			const int32 I = Net.IndexAt(Car.Middle.X, Car.Middle.Y);
+			if (I != INDEX_NONE)
+			{
+				const FWbRoadTile& T = Net.Tiles()[I];
+				FVector2D P, D;
+				Net.WayPoint(T, Car.Middle.Entry & 3, Car.Middle.Exit & 3, FMath::Clamp(Car.Middle.Along, 0.0, 1.0) * Net.WayLength(T, Car.Middle.Entry & 3, Car.Middle.Exit & 3), P, D);
+				const FVector2D Delta = P - FVector2D(Car.Pos.X, Car.Pos.Y);
+				if (Delta.SizeSquared() < 9.0) { Shift = FVector(Delta.X, Delta.Y, 0.0); }   // a lane's width at most: a stale place is ignored
+			}
+		}
+		const auto Ground = [Terrain](const FVector& Q) { return Terrain ? Terrain->HeightAt(Q.X, Q.Y) : Q.Z; };
+		const FVector P = Car.Pos + Shift;
+		FVector F = FVector(Car.Forward.X, Car.Forward.Y, 0.0).GetSafeNormal();
+		if (F.IsNearlyZero()) { F = FVector(0, 1, 0); }
+		const double Half = Kind.Length * 0.5;
+		const double ZF = Ground(P + F * Half), ZB = Ground(P - F * Half);
+		const FVector Forward = FVector(F.X, F.Y, (ZF - ZB) / FMath::Max(Kind.Length, 0.5)).GetSafeNormal();
+		const FWbRailFrame Body = FWbRailFrame::Facing(FVector(P.X, P.Y, 0.5 * (ZF + ZB)) - Origin, Forward, FVector::UpVector);
+		const int32 Paint = 1000 + (Car.Company & 255);   // the company's colour: one batch per company and mesh
+		float Weather[WbWeather::NumFloats];
+		const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset);
+		WbWeather::Fill(Weather, 0.5f, 1.0f, Info ? WbWeather::ForVehicle(*Info, Car.Id * 2654435761u) : FWbWeatherInstance());
+		const auto Put = [&](FDrawn& Batch, const FTransform& Xf) { Batch.Xf.Add(Xf); Batch.Custom.Append(Weather, WbWeather::NumFloats); };
+		const auto PutWheels = [&](const FWbRailFrame& Frame, const TArray<FKind::FWheel>& Wheels)
+		{
+			for (const FKind::FWheel& W : Wheels)
+			{
+				FWbRailFrame Fr = Frame.Child(W.At);
+				if (W.bSteer) { Fr = Fr.AboutZ(-double(Car.Steer)); }
+				Fr = W.bLeft ? Fr.AboutZ(UE_DOUBLE_PI).AboutX(-Car.Rolled / W.Radius) : Fr.AboutX(Car.Rolled / W.Radius);
+				Put(ArtBatch(W.Mesh, NAME_None, 0, FLinearColor::White), Fr.ToUE());
+			}
+		};
+		Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Car.Livery), Body.ToUE());
+		PutWheels(Body, Kind.Wheels);
+		if (Car.bTrailer && !Kind.Trailer.IsNone())
+		{
+			const FVector TP = Car.TrailerPos + Shift;
+			FVector TF = FVector(Car.TrailerForward.X, Car.TrailerForward.Y, 0.0).GetSafeNormal();
+			if (TF.IsNearlyZero()) { TF = F; }
+			const FVector Pin = Body.Point(Kind.Hitch) + Origin;   // the kingpin sits on the tractor's hitch
+			const double TZ = Ground(TP - TF * 4.0);
+			const FVector TForward = FVector(TF.X, TF.Y, (Pin.Z - Kind.Kingpin.Z - TZ) / 8.0).GetSafeNormal();
+			FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
+			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
+			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Paint, Car.Livery), Trailer.ToUE());
+			PutWheels(Trailer, Kind.TrailerWheels);
+		}
+	}
+}
+// <<< modes

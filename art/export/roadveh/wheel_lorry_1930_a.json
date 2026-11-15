@@ -17,15 +17,16 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 880,
+ "tris": 1624,
  "materials": [
   "nosnow_rubber",
   "m_wheel_paint",
-  "m_chrome"
+  "nosnow_steel",
+  "nosnow_black"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 58092,
+ "bytes": 160584,
  "problems": [],
  "notes": "wheel of lorry_1932_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
  "part_kind": "wheel",
@@ -34,11 +35,11 @@
   "size": 256,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 127.8,
-  "coverage": 0.532,
-  "area_m2": 2.13,
+  "px_per_m": 129.1,
+  "coverage": 0.541,
+  "area_m2": 2.12,
   "borrowed_faces": 0,
-  "seconds": 65.2,
+  "seconds": 2.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -51,13 +52,26 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.342,
-   0.061,
-   0.326,
-   0.619
+   0.348,
+   0.081,
+   0.317,
+   0.565
   ]
  },
  "part_of": "lorry_1932_a",
- "surfaces": {},
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
  "age": 0.65
 }

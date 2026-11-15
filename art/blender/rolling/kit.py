@@ -233,8 +233,22 @@ def part_kinds(entries, out=None):
     return out
 
 
-def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None, all_meshes=None, soot=None, weathered=True, age=None,
-                   story=None, mask_size=None, mask_ground_z=-0.17):
+def export_vehicle(*args, **kw):
+    """export_vehicle_() inside one GPU turn (lib.gpulock.turn, 15 November): every bake of the vehicle (occlusion, masks) in
+    one child Blender under the lock taken once, instead of a wait at the shared lock for each of them."""
+    try:
+        from lib import gpulock
+        turn = gpulock.turn
+    except Exception:  # noqa: BLE001
+        turn = None
+    if turn is None or kw.get("dry"):
+        return export_vehicle_(*args, **kw)
+    with turn(label=f"(export {args[0] if args else ''})"):
+        return export_vehicle_(*args, **kw)
+
+
+def export_vehicle_(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None, all_meshes=None, soot=None, weathered=True, age=None,
+                    story=None, mask_size=None, mask_ground_z=-0.17):
     """Exports the body and every moving part, each as its own .glb with a sidecar; the body's sidecar lists the parts.
     meshes: the part meshes to export now; all_meshes: every mesh the entries refer to (when some were exported with a sibling).
     age: the suggested weathering age for the sidecar. story: fn(body, meshes) called after the occlusion bake, to write

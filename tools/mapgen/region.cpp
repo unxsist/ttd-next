@@ -46,9 +46,10 @@ double peak_mb() {
 
 // A picture, north up: one pixel for every `scale` tiles; the ground in colours near the game's,
 // shaded by the slope (light from the north-west), roads, buildings, and at scale 1 the hedges.
-bool write_preview(const World& w, const char* path, int scale) {
+bool g_relief = false;
+bool write_preview(const World& w, const char* path, int scale, int wx = 0, int wy = 0, int wsize = 0) {
     const Map& m = w.map;
-    const int N = m.width();
+    const int N = wsize > 0 ? wsize : m.width();
     const int W = N / scale;
     std::vector<u8> img(static_cast<std::size_t>(W) * static_cast<std::size_t>(W) * 3);
     const auto colour = [&](const Tile& t, int& cr, int& cg, int& cb) {
@@ -90,15 +91,17 @@ bool write_preview(const World& w, const char* path, int scale) {
             bool road = false, house = false, hedge = false;
             for (int j = 0; j < scale; ++j)
                 for (int i = 0; i < scale; ++i) {
-                    const i32 x = px * scale + i, y = (W - 1 - py) * scale + j;
+                    const i32 x = wx + px * scale + i, y = wy + (W - 1 - py) * scale + j;
+                    if (!m.has_tile(x, y) || !m.has_tile(x + 1, y + 1)) continue;
                     const Tile& t = m.tile(x, y);
                     int cr, cg, cb;
                     colour(t, cr, cg, cb);
+                    if (g_relief) { cr = t.ground == static_cast<u8>(Ground::Water) ? 60 : 150; cg = t.ground == static_cast<u8>(Ground::Water) ? 90 : 150; cb = t.ground == static_cast<u8>(Ground::Water) ? 130 : 150; }
                     if (t.ground != static_cast<u8>(Ground::Water)) {
                         // Hill shading: the slope towards the light (north-west) brightens, away darkens.
                         const i32 dzx = m.corner(x + 1, y) + m.corner(x + 1, y + 1) - m.corner(x, y) - m.corner(x, y + 1);
                         const i32 dzy = m.corner(x, y + 1) + m.corner(x + 1, y + 1) - m.corner(x, y) - m.corner(x + 1, y);
-                        const int s = std::clamp((-dzx + dzy) * 9, -60, 60);
+                        const int s = std::clamp((-dzx + dzy) * (g_relief ? 14 : 9), -90, 90);
                         const int hh = m.corner(x, y);
                         cr = std::clamp(cr + s + hh / 2, 0, 255); cg = std::clamp(cg + s + hh / 2, 0, 255); cb = std::clamp(cb + s + hh / 3, 0, 255);
                     }
@@ -108,10 +111,10 @@ bool write_preview(const World& w, const char* path, int scale) {
                     hedge = hedge || t.hedge != 0;
                 }
             u8* p = &img[(static_cast<std::size_t>(py) * static_cast<std::size_t>(W) + static_cast<std::size_t>(px)) * 3];
-            if (house) { p[0] = 160; p[1] = 70; p[2] = 56; }
-            else if (road) { p[0] = 232; p[1] = 226; p[2] = 214; }
-            else if (hedge && scale <= 2) { p[0] = static_cast<u8>(r / n / 2); p[1] = static_cast<u8>(gg / n / 2 + 10); p[2] = static_cast<u8>(b / n / 2); }
-            else { p[0] = static_cast<u8>(r / n); p[1] = static_cast<u8>(gg / n); p[2] = static_cast<u8>(b / n); }
+            if (house && !g_relief) { p[0] = 160; p[1] = 70; p[2] = 56; }
+            else if (road && !g_relief) { p[0] = 232; p[1] = 226; p[2] = 214; }
+            else if (hedge && scale <= 2) { p[0] = static_cast<u8>(r / max_of(n, 1) / 2); p[1] = static_cast<u8>(gg / max_of(n, 1) / 2 + 10); p[2] = static_cast<u8>(b / max_of(n, 1) / 2); }
+            else { p[0] = static_cast<u8>(r / max_of(n, 1)); p[1] = static_cast<u8>(gg / max_of(n, 1)); p[2] = static_cast<u8>(b / max_of(n, 1)); }
         }
     FILE* f = std::fopen(path, "wb");
     if (f == nullptr) return false;
@@ -283,6 +286,7 @@ int main(int argc, char** argv) {
     std::string play_save, play_plane, play_layout, wbmap;
     RegionParams prm;
     int scale = 4;
+    int win_x = 0, win_y = 0, win_size = 0;
     for (int i = 1; i + 1 < argc; ++i) {
         if (std::strcmp(argv[i], "--content") == 0) content_dir = argv[i + 1];
         if (std::strcmp(argv[i], "--seed") == 0) prm.seed = static_cast<u64>(std::atoll(argv[i + 1]));
@@ -296,7 +300,16 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--play-layout") == 0) play_layout = argv[i + 1];
         if (std::strcmp(argv[i], "--hedges") == 0) prm.hedge_share = std::clamp(std::atoi(argv[i + 1]), 0, 100);
         if (std::strcmp(argv[i], "--wbmap") == 0) wbmap = argv[i + 1];
+        if (std::strcmp(argv[i], "--window") == 0 && i + 3 < argc) { // --window x y size: a scale-1 picture of that square of tiles
+            win_x = std::atoi(argv[i + 1]);
+            win_y = std::atoi(argv[i + 2]);
+            win_size = std::atoi(argv[i + 3]);
+        }
     }
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--kinks") == 0) prm.road_curves = false;
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--relief") == 0) g_relief = true;
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--play") == 0 || std::strcmp(argv[i], "--play-save") == 0) do_play = true;
     std::string err;
@@ -331,7 +344,7 @@ int main(int argc, char** argv) {
             const Town* t = w.towns.get(p.town);
             std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : "town", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
         }
-    if (!preview.empty() && !write_preview(w, preview.c_str(), scale)) std::fprintf(stderr, "cannot write %s\n", preview.c_str());
+    if (!preview.empty() && !write_preview(w, preview.c_str(), win_size > 0 ? 1 : scale, win_x, win_y, win_size)) std::fprintf(stderr, "cannot write %s\n", preview.c_str());
     if (!out.empty()) {
         std::vector<u8> bytes;
         const auto ts = std::chrono::steady_clock::now();

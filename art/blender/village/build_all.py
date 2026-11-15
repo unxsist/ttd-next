@@ -61,6 +61,7 @@ def make(asset_id, shots=("far", "near"), do_export=True):
         side = wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=main.anchors, parts=parts_meta, notes=spec.get("notes", ""),
                                vertex_color="ACTIVE", strict=spec.get("strict", True),
                                extra={"footprint_m": spec.get("footprint_m"), "made_by": "art/blender/village", "suggested_age": built.get("age", spec.get("age", 0.55)),
+                                      **({"paint": {"era": ("1890", "1930", "1965", "1995", "2045").index(main.era)}} if getattr(main, "painted", False) else {}),
                                       **({"height_m": round(float(hi[2]), 2), **spec["extra"]} if spec.get("extra") else {})})
         for po, part in part_obs:
             wb.export_asset(po, part["mesh"], spec["category"], notes=f"moving part of {asset_id}: {part.get('kind')}", vertex_color="ACTIVE", ground=False, strict=False, part_kind=part.get("kind"))

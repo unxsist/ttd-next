@@ -266,6 +266,25 @@ struct Backdrop {
 constexpr i32 kMapChunkShift = 5;
 constexpr i32 kMapChunk = 1 << kMapChunkShift; // 32 tiles, 256 m
 
+// A road bridge (docs/core/api.md 24.5): a straight run of road pieces in one of the eight headings from node A,
+// carried on a deck over whatever the tiles under it hold (they keep it: a road, a railway, a motorway's
+// corridor, water). Its road rises from the bank at A at most a metre a tile to its top and falls to the bank at B.
+struct RoadBridge {
+    i32 hx = 0, hy = 0;  // node A (tool::Node, half tiles)
+    u8 heading = 0;      // 0 N .. 7 NW, from A to B
+    u16 pieces = 0;      // road pieces from A to B
+    i32 a_mm = 0;        // the road's height at A and at B (the banks), mm
+    i32 b_mm = 0;
+    i32 top_mm = 0;      // its highest: the deck over what it crosses
+    u16 road = 0;        // class and surface of its road (its arms mean nothing)
+    u8 kind = 0;         // index into Content::bridges (its look)
+    u8 owner = 0xFF;
+};
+constexpr bool operator==(const RoadBridge& a, const RoadBridge& b) {
+    return a.hx == b.hx && a.hy == b.hy && a.heading == b.heading && a.pieces == b.pieces && a.a_mm == b.a_mm && a.b_mm == b.b_mm && a.top_mm == b.top_mm &&
+           a.road == b.road && a.kind == b.kind && a.owner == b.owner;
+}
+
 // What a curve is on the map (derived from TrackCurve by curve_walk; Map::rebuild_curves).
 struct CurveInfo {
     bool ok = false;
@@ -342,6 +361,11 @@ public:
     std::vector<CurveInfo> road_curve_info;
     std::vector<std::pair<u32, u32>> road_curve_index;
     void rebuild_road_curves(); // (road_geom.cpp)
+    // Road bridges (docs/core/api.md 24.5), and an index of their ends: (node key, bridge << 1 | end), sorted;
+    // node key (hy << 16 | hx). rebuild_road_bridges() after a change.
+    std::vector<RoadBridge> road_bridges;
+    std::vector<std::pair<u32, u32>> road_bridge_ends;
+    void rebuild_road_bridges(); // (road_geom.cpp)
 
 private:
     struct TileChunk {

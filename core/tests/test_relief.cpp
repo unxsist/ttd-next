@@ -379,3 +379,149 @@ WB_TEST(relief_crossing_and_branching_off_a_line_on_a_bank) {
     WB_EXPECT(b.ok());
     WB_EXPECT_EQ(b.profile.front().track_mm, (kBase) * kLevelMm);
 }
+
+WB_TEST(relief_a_line_passes_under_a_viaduct_on_the_land) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // An east-west viaduct 7 m over the floor of a north-south dip.
+    ridge(w, 64, kBase - 7, 8);
+    tool::DragOptions level;
+    level.profile = tool::Profile::StayLevel;
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(40, 30), west_node(90, 30), level));
+    i32 first = -1, last = -1;
+    for (i32 x = 40; x < 90; ++x)
+        if (w.map.tile(x, 30).bridge != kAxisNone) {
+            if (first < 0) first = x;
+            last = x;
+        }
+    WB_EXPECT(first > 0);
+    // A north-south line along the dip's floor, under it: on the land, no tunnel.
+    const Plan p = w.plan(tool::drag_track(w.map, *content, south_node(64, 10), south_node(64, 50), tool::DragOptions{}));
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(!has_part(p, PartKind::Tunnel));
+    WB_EXPECT_EQ(p.cost_tunnel, 0);
+    // Lines that end beside the viaduct's ends, and beside its abutments: never refused for the abutment.
+    for (const i32 x : {first - 3, first - 2, first - 1, first, last, last + 1, last + 2, last + 3})
+        for (const i32 y : {29, 31}) {
+            const i32 y0 = y < 30 ? 15 : 45;
+            const Plan q = w.plan(tool::drag_track(w.map, *content, south_node(x, y0), south_node(x, y < 30 ? 30 : 31), tool::DragOptions{}));
+            show(q);
+            WB_EXPECT(q.first_error() != Err::BridgeNeedsStraight);
+        }
+}
+
+WB_TEST(relief_a_line_passes_under_a_low_viaduct_in_a_shallow_cutting) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // A viaduct only 6 m over the meadow (built as a bridge on purpose): a line under it needs 7 m.
+    ridge(w, 64, kBase - 6, 8);
+    tool::DragOptions level;
+    level.profile = tool::Profile::StayLevel;
+    level.force.push_back({56, 30, 72, 30, tool::Force::Bridge});
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(40, 30), west_node(90, 30), level));
+    const Plan p = w.plan(tool::drag_track(w.map, *content, south_node(64, 10), south_node(64, 50), tool::DragOptions{}));
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(!has_part(p, PartKind::Tunnel));
+    for (const PlanItem& it : p.items)
+        if (it.y == 30) WB_EXPECT(it.layer == kLayerSurface && w.map.tile(64, 30).bridge_level - it.level >= balance::kUnderRail);
+}
+
+WB_TEST(relief_a_bridge_the_tool_chooses_never_ends_against_other_track) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // A deep dip west of a north-south line on the plain: an east-west drag across the dip that ends
+    // right beside the line. Its bridge may not end against the line's tile (no room for the abutment).
+    for (i32 x = 50; x <= 63; ++x) column(w, x, x, kBase - min_of(12, min_of(4 * (x - 49), 4 * (64 - x))));
+    WB_EXPECT(w.map.heights_valid());
+    WB_MUST(w, tool::drag_track(w.map, *content, south_node(64, 10), south_node(64, 50), tool::DragOptions{}));
+    for (const i32 end_x : {62, 63, 64}) {
+        const Plan p = w.plan(tool::drag_track(w.map, *content, west_node(40, 30), west_node(end_x, 30), tool::DragOptions{}));
+        show(p);
+        WB_EXPECT(p.first_error() != Err::BridgeNeedsStraight);
+    }
+}
+
+WB_TEST(relief_a_line_does_not_cross_a_bridges_abutment_on_the_level) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    ridge(w, 64, kBase - 9, 8);
+    tool::DragOptions level;
+    level.profile = tool::Profile::StayLevel;
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(30, 30), west_node(100, 30), level));
+    i32 first = -1, last = -1;
+    for (i32 x = 30; x < 100; ++x)
+        if (w.map.tile(x, 30).bridge != kAxisNone) {
+            if (first < 0) first = x;
+            last = x;
+        }
+    WB_EXPECT(first > 0);
+    for (const i32 x : {first - 1, last + 1}) {
+        const Plan p = w.plan(tool::drag_track(w.map, *content, south_node(x, 10), south_node(x, 50), tool::DragOptions{}));
+        show(p);
+        WB_EXPECT(p.first_error() != Err::BridgeNeedsStraight);
+    }
+}
+
+namespace {
+// A line east-west along row `row` from x 20 to 100 over land that rises 1 m a tile from x 50 to 56,
+// so the line climbs 6 m there and is level either side.
+void climbing_line(World& w, const ContentPtr& content, i32 row) {
+    for (i32 x = 0; x <= 128; ++x) column(w, x, x, kBase + clamp_of(x - 50, 0, 6));
+    WB_EXPECT(w.map.heights_valid());
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(20, row), west_node(100, row), tool::DragOptions{}));
+    i32 climbing = 0;
+    for (i32 x = 20; x < 100; ++x) climbing += form_kind(w.map.tile(x, row).formation) != kFormFlat;
+    WB_EXPECT(climbing >= 4);
+}
+} // namespace
+
+WB_TEST(relief_a_station_on_climbing_track_relays_it_level) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    climbing_line(w, content, 30);
+    // A four-tile platform over the climb: the track under it is laid level, the ramps either side
+    // re-profiled, in one command.
+    const Command c = tool::platform(w.map, 51, 30, kAxisEW, 4);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(has_part(p, PartKind::Site));
+    WB_EXPECT(has_part(p, PartKind::Relaid));
+    const u64 before = w.hash();
+    WB_EXPECT(w.execute(c).ok());
+    for (i32 x = 51; x <= 54; ++x) WB_EXPECT(w.map.tile(x, 30).formation == kFormFlat && w.map.tile(x, 30).station != 0);
+    // The line still runs end to end: every joint meets.
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, west_node(20, 30), west_node(100, 30), tool::DragOptions{})).ok());
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.hash() == before);
+}
+
+WB_TEST(relief_a_branch_from_a_climbing_tile_levels_it) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    climbing_line(w, content, 30);
+    // A branch off the middle of the climb, diagonally away to the north-east.
+    const Command c = tool::drag_track(w.map, *content, west_node(53, 30), south_node(70, 46), tool::DragOptions{});
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(has_part(p, PartKind::Relaid));
+    WB_EXPECT(w.execute(c).ok());
+    i32 turnouts = 0; // the tile where the branch leaves the line: two pieces, on level track
+    for (i32 x = 50; x <= 60; ++x) {
+        const Tile& t = w.map.tile(x, 30);
+        if ((t.track & (t.track - 1)) == 0) continue;
+        ++turnouts;
+        WB_EXPECT(t.formation == kFormFlat);
+    }
+    WB_EXPECT_EQ(turnouts, 1);
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, west_node(20, 30), west_node(100, 30), tool::DragOptions{})).ok());
+}

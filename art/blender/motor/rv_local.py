@@ -28,6 +28,7 @@ import roadveh as R  # noqa: E402
 VIEWS = {"game": (225.0, 40.0, 7.0, 135), "q": (222.0, 16.0, 1.0, 70), "side": (270.0, 3.0, 1.15, 70), "front": (195.0, 10.0, 0.75, 70),
          "rear": (35.0, 14.0, 0.8, 70), "top": (200.0, 62.0, 1.1, 70)}
 
+SECOND = [(0.75, 0.70, 0.58), (0.02, 0.02, 0.02), (0.30, 0.03, 0.03), (0.75, 0.70, 0.58), (0.03, 0.06, 0.15), (0.60, 0.45, 0.10)]
 TINTS = [(0.42, 0.05, 0.04), (0.05, 0.16, 0.34), (0.55, 0.40, 0.08), (0.07, 0.20, 0.10), (0.70, 0.70, 0.68), (0.30, 0.03, 0.06)]
 
 
@@ -87,9 +88,9 @@ def tint(objs, k):
     for o in objs:
         for i, sl in enumerate(o.material_slots):
             m = sl.material
-            if m and m.name in ("m_car_paint", "m_bus_paint", "m_lorry_paint", "m_car_paint2"):
+            if m and m.name.startswith(("m_car_paint", "m_bus_paint", "m_lorry_paint")):
                 c = m.copy()
-                col = TINTS[k % len(TINTS)] if m.name != "m_car_paint2" else (0.80, 0.76, 0.66)
+                col = TINTS[k % len(TINTS)] if not m.name.endswith("2") else SECOND[k % len(SECOND)]
                 c.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*col, 1)
                 sl.link = "OBJECT"
                 sl.material = c
@@ -109,9 +110,8 @@ def shoot(sc, cam, vid, objs, views, out):
         cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
         f = os.path.join(out, f"{vid}_{v}.png")
         sc.render.filepath = f
-        from lib.gpulock import gpu_lock
-        with gpu_lock():
-            bpy.ops.render.render(write_still=True)
+        from lib import gpulock
+        gpulock.render(label=f"rv_local {vid} {v}")      # a short-lived child Blender renders it and frees the card
         files.append(f)
         print("RVLOCAL", f)
     return files
@@ -120,8 +120,28 @@ def shoot(sc, cam, vid, objs, views, out):
 def main():
     a = kit.args()
     import roadveh_cars as C
+    try:
+        import rv_rigid  # noqa: F401  (registers its sets)
+    except Exception:  # noqa: BLE001  a broken new builder must not stop the others
+        import traceback
+        traceback.print_exc()
+    try:
+        import rv_bus  # noqa: F401  (registers its sets)
+    except Exception:  # noqa: BLE001  a broken new builder must not stop the others
+        import traceback
+        traceback.print_exc()
+    try:
+        import rv_future  # noqa: F401  (registers its sets)
+    except Exception:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+    try:
+        import rv_car  # noqa: F401  (registers its sets)
+    except Exception:  # noqa: BLE001  a broken new builder must not stop the others
+        import traceback
+        traceback.print_exc()
     sets = getattr(C, "SETS")
-    out = os.path.join(os.environ.get("TTD_OUT", "/tmp"), "local")
+    out = os.path.abspath(os.path.join(os.environ.get("TTD_OUT", "/tmp"), "local"))
     os.makedirs(out, exist_ok=True)
     views = a.get("views", "game,q,side,front,rear").split(",")
     res = tuple(int(x) for x in a.get("res", "900x520").split("x"))
@@ -133,7 +153,12 @@ def main():
     game_glass()
     placed = []
     for k, v in enumerate(built):
-        objs = [o for o in v.objs]
+        objs = [o for o in v.objs] + [q for L in getattr(v, "loads", {}).values() for q in L]
+        if a.get("empty"):
+            for L in getattr(v, "loads", {}).values():
+                for q in L:
+                    q.hide_render = True
+            objs = [o for o in v.objs]
         if only and v.id not in only:
             for o in objs:
                 o.hide_render = True
@@ -150,7 +175,9 @@ def main():
         for o in objs:
             o.hide_render = False
         tint(objs, k)
-        shoot(sc, cam, v.id, objs, views, out)
+        from lib import gpulock
+        with gpulock.turn(label=f"rv_local {v.id}"):         # one wait at the GPU for all of a vehicle's views
+            shoot(sc, cam, v.id, objs, views, out)
         for o in objs:
             o.hide_render = True
     print("RVLOCAL DONE")

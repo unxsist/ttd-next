@@ -1,0 +1,90 @@
+{
+ "id": "lorry_1932_tipper_a_load_ore",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.99,
+   -0.55,
+   1.3386
+  ],
+  "max": [
+   0.99,
+   3.17,
+   1.8863
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1092,
+ "materials": [
+  "m_load_ore",
+  "m_load_ore_bright"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 154828,
+ "problems": [],
+ "notes": "a load of lorry_1932_tipper_a (kind cargo): same origin as the body; hide it when the vehicle is empty",
+ "part_kind": "cargo",
+ "wmask": {
+  "file": "lorry_1932_tipper_a_load_ore_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 59.2,
+  "coverage": 0.472,
+  "area_m2": 8.83,
+  "borrowed_faces": 48,
+  "seconds": 3.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.032,
+   0.033,
+   0.004,
+   0.972
+  ]
+ },
+ "part_of": "lorry_1932_tipper_a",
+ "surfaces": {
+  "m_load_ore": {
+   "texture": "ore_heap",
+   "library": "rolling",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.95,
+   "normal_strength": 1.4,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_load_ore_bright": {
+   "texture": "ore_heap",
+   "library": "rolling",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.65,
+ "cargo": [
+  "iron_ore"
+ ]
+}

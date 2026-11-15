@@ -1491,30 +1491,46 @@ bool AWbRailWorld::RoadsDiffer(const wb::Map& Now, const wb::Map& Old, TSet<FInt
 void AWbRailWorld::ApplyEraLook(int32 Year)
 {
 	// The sun keeps its place in every era; the air and the grade change (docs/art/eras.md 7.8). 1905 is the look as
-	// it is tuned; the later eras are told relative to it. Only the look's tunes the tune file leaves alone are set,
-	// so a tune file still has the last word.
+	// it is tuned; the later eras are told relative to it.
+	FWbTune& T = FWbTune::Get();
+	// colour: the year reaches the materials (MPC_Weather.WxYear, by AWbWeather): paint-coded surfaces are repainted in
+	// the palette of their decade, each instance a few years behind or ahead of its neighbours (recipe.json "paint").
+	if (Year != EraLookYear && Year > 0)
+	{
+		EraLookYear = Year;
+		if (!T.Has(TEXT("wx.year.fixed"))) { T.Set(TEXT("wx.year"), FString::FromInt(Year)); }
+	}
 	const int32 Band = Year < 1918 ? 0 : Year < 1950 ? 1 : Year < 1990 ? 2 : Year < 2030 ? 3 : 4;
 	if (Band == EraLookBand) { return; }
-	FWbTune& T = FWbTune::Get();
-	static const TCHAR* Keys[] = { TEXT("air.low.per_km"), TEXT("air.high.add"), TEXT("grade.temp"), TEXT("grade.saturation"), TEXT("sun.angle"), TEXT("cloud.density") };
-	if (EraLookBand < 0) { for (const TCHAR* K : Keys) { if (T.Has(K)) { EraLookOwnTunes.Add(FName(K)); } } }
+	// colour (quality pass): the eras are told RELATIVE to the tuned look, which is Brick and Steam. (Until 15 November a
+	// key the tune file set was skipped, and tune.txt sets all of them, so every era wore the 1905 look.) The base is
+	// what the tune holds the first time this runs (the tune file, or the code's default), so a tune file still moves
+	// every era with it; a factor of 1 and an offset of 0 leave a key alone.
+	static const TCHAR* Keys[] = { TEXT("air.low.per_km"), TEXT("air.high.top"), TEXT("air.high.add"), TEXT("grade.temp"), TEXT("grade.saturation"),
+	                               TEXT("sun.angle"), TEXT("cloud.density") };
+	static const float Defaults[] = { 2.2f, 0.24f, 0.06f, 6500.0f, 1.10f, 1.4f, 0.008f };
+	if (EraLookBase.Num() == 0)
+	{
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Keys); ++i) { EraLookBase.Add(T.F(Keys[i], Defaults[i])); }
+	}
 	EraLookBand = Band;
-	// Per era: low haze per km, high haze, white balance (higher is warmer), saturation, the sun's angle (larger:
-	// softer shadows), cloud density (the 1960s' thin high veil). Brick and Steam: the tuned look's own values.
-	struct FLook { float Haze, High, Temp, Sat, SunAngle, Cloud; };
+	// Per era (docs/art/eras.md 7.8, docs/art/colour.md): factors on low haze, high haze top and its glow, an offset to
+	// the white balance in kelvin (higher is warmer here), factors on saturation, the sun's angle (larger: softer
+	// shadows) and cloud density (the 1960s' thin high veil). Never greyer: saturation stays near the tuned one.
+	struct FLook { float Haze, Top, Add, Temp, Sat, SunAngle, Cloud; };
 	static const FLook Looks[5] = {
-		{ 2.2f, 0.06f, 6500.0f, 1.10f, 1.4f, 0.008f },   // Brick and Steam: warm coal haze (as tuned)
-		{ 1.9f, 0.055f, 6550.0f, 1.10f, 1.4f, 0.008f },  // Deco and Wire: lighter haze, warm and clearer
-		{ 2.0f, 0.06f, 6150.0f, 0.99f, 3.0f, 0.013f },   // Concrete and Sodium: cooler, whiter, greens 10 % down, a thin high veil, softer shadows
-		{ 1.5f, 0.045f, 6450.0f, 1.08f, 1.6f, 0.008f },  // Contemporary: clear and neutral
-		{ 1.1f, 0.035f, 6450.0f, 1.12f, 1.4f, 0.007f },  // The Quiet: the clearest air
+		{ 1.00f, 1.00f, 1.00f,    0.0f, 1.00f, 1.0f, 1.0f },   // Brick and Steam: warm coal haze (as tuned)
+		{ 0.85f, 0.90f, 0.90f,  -50.0f, 1.00f, 1.0f, 1.0f },   // Deco and Wire: lighter haze, warm and clearer
+		{ 0.95f, 1.00f, 0.90f, -300.0f, 0.96f, 1.8f, 1.5f },   // Concrete and Sodium: cooler, whiter light, a thin high veil, softer shadows
+		{ 0.70f, 0.75f, 0.70f, -100.0f, 1.00f, 1.1f, 1.0f },   // Contemporary: clear and neutral
+		{ 0.50f, 0.55f, 0.50f, -100.0f, 1.03f, 1.0f, 0.9f },   // The Quiet: the clearest air
 	};
 	const FLook& L = Looks[Band];
-	const float Values[] = { L.Haze, L.High, L.Temp, L.Sat, L.SunAngle, L.Cloud };
+	const float Factors[] = { L.Haze, L.Top, L.Add, 0.0f, L.Sat, L.SunAngle, L.Cloud };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Keys); ++i)
 	{
-		if (EraLookOwnTunes.Contains(FName(Keys[i]))) { continue; }
-		T.Set(Keys[i], FString::SanitizeFloat(Values[i]));
+		const float V = i == 3 ? EraLookBase[i] + L.Temp : EraLookBase[i] * Factors[i];
+		T.Set(Keys[i], FString::SanitizeFloat(V));
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: look: the air and the grade of %d (era %d)"), Year, Band);
 }

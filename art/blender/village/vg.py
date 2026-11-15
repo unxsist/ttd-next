@@ -46,12 +46,23 @@ def paint_alpha(group, unit=0):
     return (255 - 2 * (8 * g + u)) / 255.0
 
 
+def paint_ref(era, group):
+    """Column 0 of the recipe's palette (linear): the colour a paint surface is authored with."""
+    import os
+    import sys
+    town = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "town")
+    if town not in sys.path:
+        sys.path.append(town)
+    import paint
+    return paint.ref(era, group)
+
+
 class _Paint:
-    def __init__(self, geo, alpha):
-        self.geo, self.alpha = geo, alpha
+    def __init__(self, geo, alpha, factor, slots=None):
+        self.geo, self.alpha, self.factor, self.slots = geo, alpha, factor, slots
 
     def __enter__(self):
-        self.geo._paint.append(self.alpha)
+        self.geo._paint.append((self.alpha, self.factor, self.slots))
         return self
 
     def __exit__(self, *a):
@@ -66,11 +77,25 @@ class Geo:
         self.stack = [np.eye(4)]
         self.rng = random.Random(seed)
         self.anchors = {}
-        self._paint = [1.0]
+        self._paint = [(1.0, None, None)]
+        self.era = None       # the paint era of what is built ("1890".."2045"); None: nothing is tagged as paint
+        self.unit = 0         # the house or shop being built (1..7), 0 the whole building
+        self.painted = False  # whether any piece carries a paint code (the sidecar then gets "paint")
 
-    def paint(self, group, unit=0):
-        """with g.paint("door", unit): every piece added inside is paint of that group (None: not paint)."""
-        return _Paint(self, 1.0 if group is None else paint_alpha(group, unit))
+    def paint(self, group, unit=None, base=None, slots=None):
+        """with g.paint("door", unit, base=col): every piece added inside is paint of that group (None: not paint). With
+        base (the builder's own colour for this paint), every colour inside is mapped by ref / base, so the piece is
+        authored in the palette's column 0 and keeps its relative shading (a darker cornice stays darker). Does nothing
+        while g.era is None, so builders that never set an era are unchanged. slots: only pieces in these material slots
+        are paint (stone sills and glass inside a window are not)."""
+        if group is None or self.era is None:
+            return _Paint(self, 1.0, None)
+        self.painted = True
+        f = None
+        if base is not None:
+            ref = np.asarray(paint_ref(self.era, group))
+            f = ref / np.maximum(np.asarray(base, np.float64)[:3], 1e-4)
+        return _Paint(self, paint_alpha(group, self.unit if unit is None else unit), f, tuple(slots) if slots else None)
 
     # ---------------------------------------------------------------- transforms
     def push(self, m):
@@ -117,8 +142,13 @@ class Geo:
         c = np.broadcast_to(np.asarray(col, np.float64).reshape(-1, 3), (len(v), 3))
         if mat == "m_timber":      # timber tints were tuned against a paler swatch; the photographed tarred boards are dark already
             c = np.minimum(c * 1.5, 1.0)
+        alpha, f, sl = self._paint[-1]
+        if sl is not None and mat not in sl:
+            alpha, f = 1.0, None
+        if f is not None:
+            c = np.clip(c * f, 0.0, 1.0)
         b.C.append(c)
-        b.A.append(np.full(len(v), self._paint[-1]))
+        b.A.append(np.full(len(v), alpha))
         b.n += len(v)
 
     # ---------------------------------------------------------------- primitives

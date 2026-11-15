@@ -915,3 +915,270 @@ WB_TEST(the_node_drag_lays_a_run_a_bend_on_a_big_curve_and_a_diagonal) {
     WB_EXPECT_EQ(curves.size(), 2u);
     WB_MUST(w, pl);
 }
+
+WB_TEST(queues_and_junctions_move_without_jitter) {
+    // The crossroads of crossing_streams_take_turns_at_a_junction, busier: eight buses each way.
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_MUST(w, tool::drag_road(w.map, 30, 2, 30, 30));
+    const u32 south = WB_MUST(w, cmd::build_road_stop(30, 4, kPartBusStop, 0, -2)).id;
+    const u32 north = WB_MUST(w, cmd::build_road_stop(30, 28, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(31, 6, kEdgeW)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, south, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, north, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {w.content->find_vehicle("test_bus")}));
+    for (int k = 0; k < 7; ++k) {
+        WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+        WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    }
+    // Per vehicle: when it last started moving; a start followed by a stop within a second is jitter.
+    std::vector<i32> started(64, -1000), last_speed(64, 0);
+    u32 jitter = 0, stops = 0, arrivals = 0, backwards = 0;
+    std::vector<i64> odo(64, 0);
+    for (int t = 0; t < 30 * 900; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        for (u32 i = 0; i < w.road_vehicles.slot_count() && i < 64; ++i) {
+            if (!w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& v = w.road_vehicles.at(i);
+            if (v.odometer_mm < odo[i]) ++backwards;
+            odo[i] = v.odometer_mm;
+            if (v.state == RoadState::InDepot || v.at_stop) {
+                last_speed[i] = 0;
+                continue;
+            }
+            if (last_speed[i] == 0 && v.speed_q > 0) started[i] = t;
+            if (last_speed[i] > 0 && v.speed_q == 0) {
+                ++stops;
+                if (t - started[i] < 30) ++jitter;
+            }
+            last_speed[i] = v.speed_q;
+        }
+    }
+    std::printf("  14 buses, 15 minutes: %u arrivals, %u stops in the street, %u of them within a second of starting, %u ticks going backwards\n", arrivals, stops,
+                jitter, backwards);
+    WB_EXPECT(arrivals > 40);
+    WB_EXPECT_EQ(backwards, 0u);
+    WB_EXPECT(jitter * 20 <= stops); // at most one stop in twenty comes right after a start
+}
+
+WB_TEST(a_motorway_with_its_corridor_carries_coaches_faster) {
+    auto c = std::make_shared<Content>(*road_content());
+    VehicleType coach = c->vehicles[static_cast<std::size_t>(c->find_vehicle("test_bus"))];
+    coach.id = "test_coach";
+    coach.max_speed_mm_s = 33333; // 120 km/h
+    coach.power_w = 250000;
+    coach.length_mm = 12000;
+    coach.guide_rear_mm = 9000;
+    c->vehicles.push_back(coach);
+    ContentPtr content = c;
+    World w;
+    w.init(content, 192, 48, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 5000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(1955, 100));
+    tool::RoadDragOptions opt;
+    opt.cls = kRoadMotorway;
+    // Not before 1960.
+    const Command early = tool::drag_road(w.map, tool::Node{40, 41}, tool::Node{340, 41}, opt);
+    WB_EXPECT(!w.plan(early).ok() && w.plan(early).problems[0].code == Err::NotOnSale);
+    WB_MUST(w, cmd::set_calendar_date(1990, 100));
+    // Arterials at both ends (tiles 4..19 and 170..187 of row 20), a motorway between them (tiles 20..169).
+    tool::RoadDragOptions art;
+    art.cls = kRoadArterial;
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{8, 41}, tool::Node{40, 41}, art));
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{340, 41}, tool::Node{376, 41}, art));
+    const Command mw = tool::drag_road(w.map, tool::Node{40, 41}, tool::Node{340, 41}, opt);
+    const Plan mp = expect_plan_ok(w, mw, "motorway");
+    std::printf("  motorway: %zu tiles of centre line, %lld\n", mp.items.size(), static_cast<long long>(mp.cost));
+    WB_MUST(w, mw);
+    // Its corridor: two tiles each side, nothing else may be built there; no junction on it.
+    WB_EXPECT(road_is_corridor(w.map.tile(80, 22).road) && road_is_corridor(w.map.tile(80, 18).road) && !road_is_corridor(w.map.tile(80, 23).road));
+    WB_EXPECT(road_is_motorway(w.map.tile(80, 20).road) && road_edges(w.map.tile(80, 20).road) == 10);
+    const Plan cross = w.plan(tool::drag_road(w.map, 80, 10, 80, 30));
+    WB_EXPECT(!cross.ok());
+    bool corridor_said = false;
+    for (const auto& p : cross.problems) corridor_said = corridor_said || p.code == Err::MotorwayInTheWay;
+    WB_EXPECT(corridor_said);
+    // Coaches between stops at both ends: they run the motorway at its speed.
+    const u32 a = WB_MUST(w, cmd::build_road_stop(6, 20, kPartBusStop, 0, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_road_stop(186, 20, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(10, 21, kEdgeS)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_coach")}));
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+    i32 top = 0;
+    u32 arrivals = 0;
+    for (int t = 0; t < 30 * 600; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+            if (w.road_vehicles.alive_at(i)) top = std::max(top, w.road_vehicles.at(i).speed_q);
+    }
+    const double kmh = top / 65536.0 * kTicksPerSecond * 3.6 / 1000.0;
+    std::printf("  coaches: %u arrivals in 10 minutes, top speed %.0f km/h\n", arrivals, kmh);
+    WB_EXPECT(arrivals >= 4);
+    WB_EXPECT(kmh > 112);
+}
+
+WB_TEST(a_motorway_taken_away_takes_its_corridor) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 96, 32, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 5000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(1970, 100));
+    tool::RoadDragOptions opt;
+    opt.cls = kRoadMotorway;
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{20, 33}, tool::Node{160, 33}, opt));
+    u32 corridor = 0;
+    for (i32 y = 0; y < 32; ++y)
+        for (i32 x = 0; x < 96; ++x) corridor += road_is_corridor(w.map.tile(x, y).road) ? 1u : 0u;
+    WB_EXPECT_EQ(corridor, 70u * 4u);
+    // Take away its east half: the corridor there goes, the rest stays.
+    WB_MUST(w, tool::drag_road_remove(w.map, 50, 16, 79, 16));
+    u32 left = 0;
+    for (i32 y = 0; y < 32; ++y)
+        for (i32 x = 0; x < 96; ++x) left += road_is_motorway(w.map.tile(x, y).road) ? 1u : 0u;
+    std::printf("  corridor %u tiles; after taking away the east half, %u motorway tiles left\n", corridor, left);
+    WB_EXPECT(left >= 40u * 5u && left <= 42u * 5u); // (the tile drag leaves a stub at each end of what it takes)
+    WB_EXPECT(w.map.tile(70, 18).road == 0 && w.map.tile(70, 16).road == 0);
+    WB_EXPECT(road_is_corridor(w.map.tile(30, 18).road));
+}
+
+WB_TEST(a_diagonal_drag_crosses_a_railway_square) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_MUST(w, tool::drag_track(w.map, *w.content, tool::Node{2 * 40 + 1, 2 * 2}, tool::Node{2 * 40 + 1, 2 * 30}, tool::DragOptions{}));
+    // A diagonal from the south-west to the north-east across the line at 45 degrees.
+    tool::Node reached;
+    tool::RoadDragOptions opt;
+    const Command c = tool::drag_road(w.map, tool::Node{2 * 32, 2 * 2 + 1}, tool::Node{2 * 48, 2 * 18 + 1}, opt, &reached);
+    const Plan p = expect_plan_ok(w, c, "a diagonal across the railway");
+    WB_MUST(w, c);
+    // It crosses on one tile, square, on the level; everywhere else it is a diagonal.
+    u32 crossings = 0;
+    for (i32 y = 0; y < kRow; ++y) // (the game's own road runs along row kRow)
+        if (w.map.tile(40, y).road != 0) {
+            ++crossings;
+            WB_EXPECT_EQ(road_edges(w.map.tile(40, y).road), 2 | 8);
+        }
+    std::printf("  %zu tiles, %u crossing; reached (%d, %d)\n", p.items.size(), crossings, reached.hx, reached.hy);
+    WB_EXPECT_EQ(crossings, 1u);
+    WB_EXPECT(reached.hx == 96 && reached.hy == 37);
+}
+
+WB_TEST(a_road_bridges_a_motorway_and_buses_climb_over_it) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 96, 48, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 5000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(1970, 100));
+    tool::RoadDragOptions mo;
+    mo.cls = kRoadMotorway;
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{20, 41}, tool::Node{170, 41}, mo)); // row 20, tiles 10..84
+    // A street north to south across it: it must bridge the corridor, with ramps.
+    tool::RoadDragOptions st;
+    const Command c = tool::drag_road(w.map, tool::Node{81, 4}, tool::Node{81, 78}, st); // column 40, rows 2..38
+    std::vector<RoadBridge> bridges;
+    road_bridges_of(c, bridges);
+    const Plan p = expect_plan_ok(w, c, "a street over the motorway");
+    WB_EXPECT_EQ(bridges.size(), 1u);
+    if (!bridges.empty())
+        std::printf("  bridge: %d pieces from node (%d, %d), top %.1f m, banks %.1f and %.1f m; plan %lld (bridge %lld)\n", bridges[0].pieces, bridges[0].hx, bridges[0].hy,
+                    bridges[0].top_mm / 1000.0, bridges[0].a_mm / 1000.0, bridges[0].b_mm / 1000.0, static_cast<long long>(p.cost), static_cast<long long>(p.cost_bridge));
+    // Its parts, in order (ground, the bridge, ground), and its side profile a point a node.
+    std::printf("  parts:");
+    for (const PlanPart& pp : p.parts) std::printf(" %d(%d tiles, %d m, extent %d, %lld)", static_cast<int>(pp.kind), pp.tiles, pp.length_m, pp.extent_m, static_cast<long long>(pp.cost));
+    std::printf("; profile %zu points\n", p.profile.size());
+    WB_EXPECT(p.parts.size() == 3 && p.parts[1].kind == PartKind::Bridge && p.parts[1].extent_m >= 6 && p.parts[1].why == Err::RoadInTheWay);
+    WB_EXPECT_EQ(p.profile.size(), 38u);
+    i32 top = 0;
+    for (const ProfilePoint& pt : p.profile) top = std::max(top, pt.track_mm);
+    WB_EXPECT(top >= (kLand + 6) * 1000);
+    WB_MUST(w, c);
+    WB_EXPECT_EQ(w.map.road_bridges.size(), 1u);
+    // The corridor under it is untouched.
+    WB_EXPECT(road_is_corridor(w.map.tile(40, 18).road) && road_is_motorway(w.map.tile(40, 20).road) && road_edges(w.map.tile(40, 20).road) == 10);
+    // Buses run over it.
+    const u32 a = WB_MUST(w, cmd::build_road_stop(40, 4, kPartBusStop, 0, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_road_stop(40, 36, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(41, 6, kEdgeW)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("test_bus")}));
+    const u32 bus = WB_MUST(w, cmd::buy_road_vehicle(line, depot)).id;
+    u32 arrivals = 0;
+    double highest = 0;
+    bool on_deck = false;
+    for (int t = 0; t < 30 * 300; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        const RoadVehicle* v = w.road_vehicles.get(bus);
+        if (v == nullptr || v->path.empty() || v->state == RoadState::InDepot) continue;
+        const RoadStep& s = v->path[v->head_idx];
+        if (s.bridge != 0) {
+            on_deck = true;
+            present::RoadLanePoint lp;
+            present::road_lane_at(w.map, nullptr, s, v->head_off, 1.5, lp);
+            highest = std::max(highest, lp.z);
+        }
+    }
+    std::printf("  a bus over it: %u arrivals, highest %.1f m (the land is at %d m)\n", arrivals, highest, kLand);
+    WB_EXPECT(on_deck);
+    WB_EXPECT(arrivals >= 3);
+    WB_EXPECT(highest >= kLand + 6.0);
+    // It saves and loads with its bridge.
+    std::vector<u8> snap;
+    w.save_snapshot(snap);
+    World back;
+    std::string err;
+    WB_EXPECT(back.load_snapshot(snap.data(), snap.size(), content, &err));
+    WB_EXPECT_EQ(back.hash(), w.hash());
+    WB_EXPECT_EQ(back.map.road_bridges.size(), 1u);
+    // The geometry draws it.
+    present::RoadGeometry g;
+    present::build_road_geometry(w.map, nullptr, 0, 0, 96, 48, g);
+    WB_EXPECT_EQ(g.bridges.size(), 1u);
+}
+
+WB_TEST(a_diagonal_road_bridges_a_river) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 64, 64, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 5000000;
+    w.companies[0].unlimited = false;
+    // A river four tiles wide, north to south (water at 3 over a bed at 2).
+    for (i32 y = 0; y <= 64; ++y)
+        for (i32 x = 31; x <= 34; ++x) w.map.set_corner(x, y, 2);
+    WB_MUST(w, cmd::set_water(30, 0, 34, 63, 3));
+    const Command c = tool::drag_road(w.map, tool::Node{2 * 14, 2 * 14 + 1}, tool::Node{2 * 50, 2 * 50 + 1}, tool::RoadDragOptions{});
+    std::vector<RoadBridge> bridges;
+    road_bridges_of(c, bridges);
+    const Plan p = expect_plan_ok(w, c, "a diagonal over the river");
+    WB_EXPECT_EQ(bridges.size(), 1u);
+    if (!bridges.empty()) std::printf("  a diagonal bridge of %d pieces, top %.1f m\n", bridges[0].pieces, bridges[0].top_mm / 1000.0);
+    WB_MUST(w, c);
+    WB_EXPECT(!bridges.empty() && (bridges[0].heading & 1) == 1);
+    // Taken away whole from either end.
+    if (!bridges.empty()) {
+        i32 bx = 0, by = 0;
+        road_bridge_node(bridges[0], bridges[0].pieces, bx, by);
+        WB_MUST(w, cmd::remove_road_bridge(bx, by));
+        WB_EXPECT(w.map.road_bridges[0].pieces == 0 && road_bridge_from(w.map, bridges[0].hx, bridges[0].hy, bridges[0].heading) < 0);
+    }
+}

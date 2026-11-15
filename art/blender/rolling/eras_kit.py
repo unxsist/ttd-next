@@ -47,7 +47,7 @@ ERA_MATERIALS = {
     "m_paint_rail_blue":   (_s(36, 62, 94), 0.42, 0.0),
     "m_paint_warn_yellow": (_s(222, 172, 30), 0.44, 0.0),
     "m_paint_coach_grey":  (_s(174, 178, 176), 0.42, 0.0),
-    "m_paint_roof_grey":   (_s(78, 80, 80), 0.62, 0.0),
+    "m_paint_roof_grey":   (_s(138, 140, 142), 0.62, 0.0),     # quality pass (colour.md): 1960s-on roofs #8A8C8E, was 78
     # Glass and Current: white, a deep red band, charcoal skirts and fairings
     "m_paint_white":       (_s(222, 221, 215), 0.30, 0.0),
     "m_paint_band_red":    (_s(146, 22, 34), 0.30, 0.0),

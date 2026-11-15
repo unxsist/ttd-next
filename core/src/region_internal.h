@@ -55,6 +55,7 @@ struct Gen {
     i32 year = 1935;
     u64 seed = 3;
     i32 hedge_share = 100;
+    bool road_curves = true;
     u64 gseed = 1;
     World* w = nullptr;
     RegionProgress* prog = nullptr;
@@ -67,6 +68,11 @@ struct Gen {
     std::vector<u8> zone;   // per tile
     std::vector<i32> coast; // per row: the first sea tile's x (N: no sea)
     std::vector<u8> cliff;  // per row: 1 where the coast is a cliff
+    std::vector<u8> seam;   // per tile: 1 sea
+    std::vector<u16> shore_d; // per tile: tiles to the nearest tile of the other kind (land to sea, sea to land), at most 4000
+    i64 coast_off(i32 x, i32 y) const; // how far the shore stands out to sea (+) or cuts in (-) from the row's line
+    bool sea_at(i32 x, i32 y) const { return in_map(x, y) && seam[ti(x, y)] != 0; }
+    bool cliff_at(i32 x, i32 y) const { return cliff[static_cast<std::size_t>(clamp_of(y, 0, N - 1))] != 0 || coast_off(x, y) > sc(45); }
     i32 moor_x(i32 y) const;
     i32 scarp_x(i32 y) const;
     i32 downs_end_x(i32 y) const;
@@ -97,6 +103,8 @@ struct Gen {
     i64 land_dm(i32 x, i32 y) const;
     void shape_land();
     void lay_sea();
+    void measure_shore();
+    void make_spit();
     void find_rivers();
     void carve_rivers();
     void settle_heights();
@@ -117,6 +125,7 @@ struct Gen {
     void cells_take_road(const std::vector<std::pair<i32, i32>>& tiles);
     std::vector<std::pair<i32, i32>> octi_path(const std::vector<std::pair<i32, i32>>& pts) const;
     std::vector<std::pair<i32, i32>> simplify(const std::vector<std::pair<i32, i32>>& pts, i32 tol) const;
+    int lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
     int lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
     std::vector<i16> cell_cost, cell_h; // the way search's cells (4 tiles)
     // (region_towns.cpp)

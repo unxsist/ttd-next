@@ -1,0 +1,75 @@
+{
+ "id": "ship_motorbarge_1965_a_covers",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.05,
+   -12.53,
+   1.25
+  ],
+  "max": [
+   2.05,
+   9.78,
+   1.494
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 3416,
+ "materials": [
+  "m_ship_hatch",
+  "m_ship_white"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 238056,
+ "problems": [],
+ "notes": "moving part of ship_motorbarge_1965_a; its origin is its pivot",
+ "part_kind": "cargo",
+ "wmask": {
+  "file": "ship_motorbarge_1965_a_covers_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 56.0,
+  "coverage": 0.565,
+  "area_m2": 188.54,
+  "borrowed_faces": 0,
+  "seconds": 19.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.036,
+   0.062,
+   0.0,
+   0.501
+  ]
+ },
+ "part_of": "ship_motorbarge_1965_a",
+ "age": 0.5,
+ "surfaces": {
+  "m_ship_white": {
+   "texture": "paint_white_superstructure",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ }
+}

@@ -484,6 +484,9 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	Out.OriginMap = OriginMap;
 	Out.OriginUE = OriginUE;
 	TMap<uint32, FBucket>& Buckets = Out.Buckets;
+	// Room for every bucket a chunk can have, made now: the code below keeps pointers to buckets while it asks for others,
+	// and a map that grows moves its elements (a motorway's crashed a worker that way).
+	Buckets.Reserve(256);
 	// A bucket per material: the kit's surface family of the road's class and surface in that year, and the part.
 	const auto Bucket = [&Buckets](uint8 BCls, uint8 BSurface, int32 BYear, EPart Part) -> FBucket*
 	{

@@ -42,6 +42,8 @@ $had = @{ ini = (Test-Path $ini); ui = (Test-Path $ui); uis = (Test-Path $uis) }
 Log "game $($exe.FullName) (shipping $shipping), saved $saved, had ini $($had.ini) ui $($had.ui)"
 try {
   $rx, $ry = $Res -split "x"
+  # borderless takes the desktop's size (3440 x 1440 on the build PC); any other size is a window of that size
+  $wm = if ($Res -eq "3440x1440") { 1 } else { 2 }
   New-Item -ItemType Directory -Force (Split-Path $ini) | Out-Null
   @"
 [/Script/Engine.GameUserSettings]
@@ -51,9 +53,9 @@ ResolutionSizeX=$rx
 ResolutionSizeY=$ry
 LastUserConfirmedResolutionSizeX=$rx
 LastUserConfirmedResolutionSizeY=$ry
-FullscreenMode=1
-LastConfirmedFullscreenMode=1
-PreferredFullscreenMode=1
+FullscreenMode=$wm
+LastConfirmedFullscreenMode=$wm
+PreferredFullscreenMode=$wm
 FrameRateLimit=0.000000
 Version=5
 

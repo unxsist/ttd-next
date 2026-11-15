@@ -374,7 +374,8 @@ namespace
 		struct FStep { int32 Item; EWbPartKind Kind; double Len; double Fill; double Cut; };
 		TArray<FStep> Steps;
 		D.LineItems = D.Command.type == wb::CmdType::LayTrack && D.Command.a[3] > 0 ? FMath::Min(int32(D.Command.a[3]), int32(P.items.size())) : int32(P.items.size());
-		D.TwinItems = D.Command.type == wb::CmdType::LayTrack && D.Ask.Tracks > 1 ? FMath::Clamp(int32(D.Command.a[5]), 0, int32(P.items.size()) - D.LineItems) : 0;
+		// A double drag's second line, or a station's throat (build-core 25.8), both counted in a[5] after the line's items.
+		D.TwinItems = D.Command.type == wb::CmdType::LayTrack ? FMath::Clamp(int32(D.Command.a[5]), 0, int32(P.items.size()) - D.LineItems) : 0;
 		for (int32 i = 0; i < D.LineItems; ++i)
 		{
 			const wb::PlanItem& It = P.items[size_t(i)];
@@ -832,6 +833,7 @@ namespace
 		O.end_level = Ask.EndLevel;
 		O.buy_buildings = Ask.bBuy;
 		O.tracks = Ask.bGuideway ? 1 : Ask.Tracks;
+		O.station_throat = !Ask.bGuideway && Ask.Tracks == 1;   // build-core 25.8: a drag onto a platform end lays the station's throat
 		O.signal_every = Ask.bGuideway ? 0 : Ask.SignalEvery;
 		O.grade_tiles = FMath::Clamp(Ask.Grade, 1, 8);   // build-core's spec 19 (docs/core/api.md 25)
 		if (Ask.Mode == EWbHeightMode::NoStructures)
@@ -1224,7 +1226,12 @@ void AWbBuild::ReadKeys()
 	bool bUiLeft = false;
 	const bool bUiOn = Ui && Ui->GetWorldPointer(UiPx, bUiLeft);
 	// Engine A: R (the player's "tool.rotate", key 12) turns a station or a depot before it is placed.
-	if (UsesRotateKey() && PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::R) : FKey(EKeys::R)))
+	// build-lead (night 4): turning a station, depot or airport is no longer R (the camera's tilt): the player's "tool.rotate"
+	// key, by default the full stop, or Ctrl + the wheel.
+	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
+	const bool bTurnKey = PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::Period) : FKey(EKeys::Period))
+		|| (bCtrl && (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) || PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)));
+	if (UsesRotateKey() && bTurnKey && !bUiOn)   // with the interface on, its T calls Turn() (docs/ui/keys.md)
 	{
 		State.DepotTurn = (State.DepotTurn + 1) & 3;   // build-lead: a station's own turn too (not the track's shape)
 		bDirty = true;
@@ -1248,22 +1255,23 @@ void AWbBuild::ReadKeys()
 			if (PC->WasInputKeyJustPressed(EKeys::L)) { SetHeightMode(State.HeightMode == EWbHeightMode::Level ? EWbHeightMode::Follow : EWbHeightMode::Level); }
 			if (PC->WasInputKeyJustPressed(EKeys::Two)) { SetTracks(State.Tracks == 2 ? 1 : 2); }          // build-lead: double track
 			if (PC->WasInputKeyJustPressed(EKeys::Eight)) { SetSignalEvery(State.SignalEvery > 0 ? 0 : 8); }  // and signals every 8
-			if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { SetPlatformTiles(State.PlatformTiles - 1); }
-			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); }
+			if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { SetPlatformTiles(State.PlatformTiles - 1); bPlatformLengthSet = true; }
+			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); bPlatformLengthSet = true; }
 		}
 	}
 	// build-lead (quality pass): during a track drag the end goes up or down a metre (PgUp, PgDn), and F takes the fix the
 	// tool offers for a refused plan (docs/ui/building.md 3.3, 3.5); without the interface E cycles the height mode.
 	if ((State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Road) && State.bDragging && !bUiOn)   // with the interface on, its keys call the setters
 	{
+		// Never a camera key (W A S D, Q E, R F, Z X, G): PgUp/PgDn the end, Enter the fix, H the height, B the shape.
 		if (PC->WasInputKeyJustPressed(EKeys::PageUp)) { NudgeEndLevel(+1); }
 		if (PC->WasInputKeyJustPressed(EKeys::PageDown)) { NudgeEndLevel(-1); }
-		if (PC->WasInputKeyJustPressed(EKeys::F) && !State.bOk && State.Fixes.Num() > 0) { ApplyFix(0); }
-		if (PC->WasInputKeyJustPressed(EKeys::E)) { CycleHeightMode(); }
+		if (PC->WasInputKeyJustPressed(EKeys::Enter) && !State.bOk && State.Fixes.Num() > 0) { ApplyFix(0); }
+		if (PC->WasInputKeyJustPressed(EKeys::H)) { CycleHeightMode(); }
 	}
 	// build-lead: the road's shape (one corner, or the way round) is a named choice the interface toggles (W:
 	// ToggleRoadShape), no longer a hidden Shift; without the interface W toggles it here.
-	if (!bUiOn && State.Tool == EWbBuildTool::Road && PC->WasInputKeyJustPressed(EKeys::W)) { ToggleRoadShape(); }
+	if (!bUiOn && State.Tool == EWbBuildTool::Road && PC->WasInputKeyJustPressed(EKeys::B)) { ToggleRoadShape(); }
 	if (bUiOn) { return; }
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) && State.Tool != EWbBuildTool::None) { Cancel(); }
 	// A right click (not a right drag, which turns the camera) puts the drag or the tool away.
@@ -1882,7 +1890,18 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				if ((There & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) == 0 && (State.DepotTurn & 1) != 0) { Axis = wb::kAxisNS; }
 				(Axis == wb::kAxisEW ? X : Y) -= (Length - 1) / 2;
 			}
-			Data->Command = Sim->Platform(Map, X, Y, Axis, FMath::Clamp(Length, 1, 24));
+			// build-lead: a click on a line sizes the platform to the company's longest train (build-core 25.9); a drag (or a
+			// length the player set with [ and ]) keeps its own.
+			const bool bOnLine = Map.has_tile(X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0))
+				&& (Map.tile(X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0)).track & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) != 0;
+			if (!(State.bDragging && Tile != StartTile) && bOnLine && !bPlatformLengthSet)
+			{
+				int32 Longest = 0;
+				for (const wb::present::TrainView& Tv : Snap->trains) { if (Tv.owner == 0) { Longest = FMath::Max(Longest, Tv.length_mm); } }
+				const int32 CX = X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), CY = Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0);
+				Data->Command = Sim->PlatformFor(Map, CX, CY, Axis, Longest);
+			}
+			else { Data->Command = Sim->Platform(Map, X, Y, Axis, FMath::Clamp(Length, 1, 24)); }
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::Depot)
@@ -2179,6 +2198,10 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	{
 		if (Plan.IsValid() && State.bOk)
 		{
+			// build-lead (night 4): counted for the guide.
+			++State.Built[FMath::Clamp<int32>(uint8(State.Tool), 0, 31)];
+			for (const wb::PlanItem& It : Plan->Plan.items) { if (It.action == wb::PlanAction::Build) { State.SignalsBuilt += (It.signal & 1) + ((It.signal >> 1) & 1); } }
+			if (State.Tool == EWbBuildTool::Track && !State.Joins.IsEmpty()) { ++State.JoinsBuilt; }
 			// Engine A: track laid, taken up or converted goes down (or comes up) along its route first, piece by piece
 			// with a thump each, then the plan is handed in (build.lay 0: at once).
 			const bool bLay = (State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade
@@ -3821,8 +3844,13 @@ void AWbBuild::DrawRoadBand(const FPlanData& D)
 {
 	// The road to be as the smooth band it will be: its tiles' middles in route order, rounded off (Chaikin, three times)
 	// so a gentle slant or a curve's staircase reads as one road, not tile jogs; asphalt, kerbs, a dashed middle.
-	TArray<FVector> Pts = D.RouteNodes;
-	if (Pts.Num() < 2) { return; }
+	// Through the middles of the edges between its tiles (where the road really runs: a 45 degree run's tile middles zigzag,
+	// its edge middles lie on one line), from the first tile's middle to the last's.
+	if (D.RouteNodes.Num() < 2) { return; }
+	TArray<FVector> Pts;
+	Pts.Add(D.RouteNodes[0]);
+	for (int32 i = 0; i + 1 < D.RouteNodes.Num(); ++i) { Pts.Add((D.RouteNodes[i] + D.RouteNodes[i + 1]) * 0.5); }
+	Pts.Add(D.RouteNodes.Last());
 	for (int32 Pass = 0; Pass < 3; ++Pass)
 	{
 		TArray<FVector> Next;

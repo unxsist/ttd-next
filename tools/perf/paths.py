@@ -8,7 +8,7 @@ targets.json (written beside each save by perf-cpu's makers, tools/perf/saves/):
 city in metres (tile * 8 + 4). "train" is the railway's train number (1-based) or 0/absent for none; "plane" the aircraft to
 follow (1 = the first in the views) or 0/absent.
 
-paths: comma list from close,default,out,pan,zoom,train,plane (default: all that the targets allow).
+paths: comma list from close,default,out,pan,zoom,platform,street,train,plane (default: all that the targets allow).
 Every path starts with a 3 s settle shot (named settle_*) that the reports leave out, so a cut to a new place
 (streaming, the surface cache, the upscaler's history) is not counted in the path that follows; it is counted in
 the run's whole-run numbers, as a player's jump would be.
@@ -98,6 +98,11 @@ def main():
             for i in range(int(S / 5)):
                 shot(n(2 * i + 1), 2.5, ((cx, cy), (cx, cy)), (120, far), (45, 50), (35, 55), 'ease=inout cut=0')
                 shot(n(2 * i + 2), 2.5, ((cx, cy), (cx, cy)), (far, 120), (50, 45), (55, 35), 'ease=inout cut=0')
+        elif p in ('platform', 'street'):
+            # the crowds: the busiest station's platforms, the biggest town's main street, close (people, vehicles)
+            px, py = t[p]
+            settle(sp, (px, py), 110, 40, 30, cmds=cmds)
+            shot(n(1), S, ((px, py), (px + 30, py + 20)), (110, 100), (40, 80), (30, 28), 'ease=linear')
         elif p == 'plane':
             # following an aircraft (the first in the air, or the one named): FWbModes::FollowPoint
             what = 'air' + (str(int(t['plane'])) if int(t['plane']) > 1 else '')
@@ -107,7 +112,8 @@ def main():
             settle(sp, (cx, cy), 250, 60, 30, f'follow={int(t["train"])}', cmds=cmds)
             shot(n(1), S, ((cx, cy), (cx, cy)), (250, 250), (60, 100), (30, 30), f'follow={int(t["train"])} ease=linear')
 
-    allowed = ['close', 'default', 'out', 'pan', 'zoom'] + (['train'] if t.get('train') else []) + (['plane'] if t.get('plane') else [])
+    allowed = (['close', 'default', 'out', 'pan', 'zoom'] + [k for k in ('platform', 'street') if t.get(k)]
+               + (['train'] if t.get('train') else []) + (['plane'] if t.get('plane') else []))
     if ab:
         variants = []
         for l in open(ab):

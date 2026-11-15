@@ -87,6 +87,7 @@ target_link_libraries(wb_autopilot PRIVATE wb_core Threads::Threads)
 target_compile_options(wb_autopilot PRIVATE ${WB_WARNINGS})
 # The balance targets (docs/core/api.md 16.1), measured by the autopilot on Marlvale.
 add_test(NAME autopilot_meets_the_balance_targets
-  COMMAND wb_autopilot --years 6 --quiet --check --map ${CMAKE_CURRENT_SOURCE_DIR}/../content/maps/marlvale.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../content)
+  COMMAND wb_autopilot --years 6 --quiet --check --map ${CMAKE_CURRENT_SOURCE_DIR}/../content/maps/marlvale.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../content
+          --twin-maps ${CMAKE_CURRENT_SOURCE_DIR}/../content/maps/sallowwold.wbmap,${CMAKE_CURRENT_SOURCE_DIR}/../content/maps/marlvale_512.wbmap,${CMAKE_CURRENT_SOURCE_DIR}/../content/maps/sallowwold_512.wbmap)
 add_subdirectory(../tools/simview ${CMAKE_BINARY_DIR}/simview)
 add_subdirectory(../tools/mapgen ${CMAKE_BINARY_DIR}/mapgen)

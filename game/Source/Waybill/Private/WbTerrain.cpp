@@ -472,7 +472,26 @@ void AWbTerrain::FinishGround()
 	Ground = MoveTemp(Next->Ground);
 	GroundPixelsA = MoveTemp(Next->PixelsA);
 	GroundPixelsB = MoveTemp(Next->PixelsB);
-	UploadGround();
+	if (Next->bSameSquare && GroundMapA && GroundMapB && GroundMapA->GetSizeX() == Ground.N)
+	{
+		// perf-cpu: the square stayed where it was: only the rectangle that changed goes to the card (the whole square was
+		// 2 x 64 MB on the render thread every few seconds while the towns built in view: 150-280 ms render frames)
+		const FIntRect& D = Next->Diff;
+		if (D.Min.X <= D.Max.X && D.Min.Y <= D.Max.Y)
+		{
+			for (int32 Pass = 0; Pass < 2; ++Pass)
+			{
+				FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(D.Min.X, D.Min.Y, D.Min.X, D.Min.Y, D.Max.X - D.Min.X + 1, D.Max.Y - D.Min.Y + 1);
+				(Pass == 0 ? GroundMapA : GroundMapB)->UpdateTextureRegions(0, 1, Region, Ground.N * sizeof(FColor), sizeof(FColor),
+					reinterpret_cast<uint8*>((Pass == 0 ? GroundPixelsA : GroundPixelsB).GetData()), [](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+			}
+		}
+		SetGroundParams();
+	}
+	else
+	{
+		UploadGround();
+	}
 	++GroundRevision;
 	// perf-cpu: the places redone on the old fields while these were built (the land does not wait for this worker)
 	DirtyPlaces.Append(PlacesDuringGround);
@@ -509,11 +528,34 @@ void AWbTerrain::FollowGround()
 	NextGround = Next;
 	const FWbLand* LandPtr = &Land;
 	// The worker reads the land and the map; everything that changes them waits for it first (WaitGround).
-	GroundTask = Async(EAsyncExecution::ThreadPool, [Next, LandPtr, Want]()
+	// perf-cpu: the same square as now (a rebuild for the towns' changes, not a move): the worker also finds what differs
+	const bool bSame = Ground.N > 0 && ((!Ground.bWindowed && !Want.bIsValid) || (Ground.bWindowed && Want.bIsValid
+		&& FMath::IsNearlyEqual(FMath::FloorToDouble(Want.Min.X / FWbGround::Cell) * FWbGround::Cell, Ground.Min, 0.01)
+		&& FMath::IsNearlyEqual(FMath::FloorToDouble(Want.Min.Y / FWbGround::Cell) * FWbGround::Cell, Ground.MinYM, 0.01)));
+	Next->bSameSquare = bSame;
+	const TArray<FColor>* OldA = bSame ? &GroundPixelsA : nullptr;
+	const TArray<FColor>* OldB = bSame ? &GroundPixelsB : nullptr;
+	GroundTask = Async(EAsyncExecution::ThreadPool, [Next, LandPtr, Want, OldA, OldB]()
 	{
 		const double T0 = FPlatformTime::Seconds();
 		Next->Ground.Build(*LandPtr, Next->Lines, Want);
 		Next->Ground.Encode(Next->PixelsA, Next->PixelsB);
+		if (OldA && OldB && OldA->Num() == Next->PixelsA.Num() && OldB->Num() == Next->PixelsB.Num() && Next->Ground.N > 0)
+		{
+			// (the old arrays are the drawn ones: the game thread only touches them in a place's redo, which is played again on these)
+			const int32 N = Next->Ground.N;
+			FIntRect D(N, N, -1, -1);
+			for (int32 J = 0; J < N; ++J)
+			{
+				const FColor* A0 = OldA->GetData() + J * N; const FColor* A1 = Next->PixelsA.GetData() + J * N;
+				const FColor* B0 = OldB->GetData() + J * N; const FColor* B1 = Next->PixelsB.GetData() + J * N;
+				if (FMemory::Memcmp(A0, A1, N * sizeof(FColor)) == 0 && FMemory::Memcmp(B0, B1, N * sizeof(FColor)) == 0) { continue; }
+				D.Min.Y = FMath::Min(D.Min.Y, J); D.Max.Y = FMath::Max(D.Max.Y, J);
+				for (int32 I = 0; I < N; ++I) { if (A0[I] != A1[I] || B0[I] != B1[I]) { D.Min.X = FMath::Min(D.Min.X, I); D.Max.X = FMath::Max(D.Max.X, I); } }
+			}
+			Next->Diff = D;
+		}
+		else { Next->bSameSquare = false; }
 		Next->Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
 	});
 }
@@ -1282,8 +1324,15 @@ void AWbTerrain::Tick(float DeltaTime)
 		// After a cut (a shot list, a jump on the minimap) much of the view is coarse at once: spend more of the frame then,
 		// so the land is whole within a few frames rather than refining for seconds on screen.
 		const int32 Behind = NumMissingChunks();
-		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
-			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 12.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+		double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
+			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 5.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+		// perf-cpu: while the camera's height changes fast (a zoom), the land refines a moment later instead of in the
+		// zooming frames (the chunks it has stay until their replacements are made, so nothing opens up)
+		const double Height = FMath::Max(10.0, Eye.Z - Land.Height(Eye.X, Eye.Y));
+		const double Rate = DeltaTime > 0.0 ? FMath::Abs(Height - LastEyeHeight) / (Height * DeltaTime) : 0.0;
+		LastEyeHeight = Height;
+		ZoomRate = FMath::Lerp(ZoomRate, Rate, 0.3);
+		if (FirstViewClock >= 8.0 && ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_zooming"), 1.5f))); }
 		const double S0 = FPlatformTime::Seconds();
 		int32 Built = 0;
 		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }
@@ -1302,9 +1351,14 @@ void AWbTerrain::Tick(float DeltaTime)
 	{
 		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
 		WB_SCOPE(TerrainPlaces);
-		TArray<FWbTrackLine> Lines;
-		TArray<FWbTrackStructure> Structures;
-		if (SimBridge) { SimBridge->GetTrack(Lines, Structures); }
+		// perf-cpu: the track's lines kept here per track revision (copying them every frame a place was redone: 0.7 ms)
+		if (SimBridge && (PlacesTrackRev == 0 || SimBridge->GetTrackRevision() != PlacesTrackRev))
+		{
+			TArray<FWbTrackStructure> Structures;
+			SimBridge->GetTrack(PlacesLines, Structures);
+			PlacesTrackRev = SimBridge->GetTrackRevision();
+		}
+		const TArray<FWbTrackLine>& Lines = PlacesLines;
 		const int32 Count = FMath::Min(DirtyPlaces.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.places_per_frame"), 2.0f))));
 		for (int32 I = 0; I < Count; ++I) { RedoPlace(DirtyPlaces[I], Lines); }
 		DirtyPlaces.RemoveAt(0, Count, EAllowShrinking::No);

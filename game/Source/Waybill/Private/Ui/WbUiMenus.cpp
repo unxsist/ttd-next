@@ -421,9 +421,7 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 		Q.AntiAliasingQuality = S.Aa >= 3 ? Made.AntiAliasingQuality : S.Aa;
 		Q.ViewDistanceQuality = S.ViewDist >= 3 ? Made.ViewDistanceQuality : S.ViewDist;
 		Scalability::SetQualityLevels(Q);
-		// The temporal upscaler's history is the anti-aliasing's cost here: twice the screen at Ultra.
-		static const float History[3] = { 100.0f, 100.0f, 150.0f };
-		Cvar(TEXT("r.TSR.History.ScreenPercentage"), S.Aa < 3 ? History[FMath::Max(S.Aa, 0)] : 0.0f, S.Aa >= 3);
+		// The temporal upscaler's history is perf-gpu's (WbGraphics): the settings leave r.TSR.History.ScreenPercentage alone.
 		// Ground cover: the share of plants grown; the fields regrow at once.
 		ApplyBuildTunes(S);
 		for (TActorIterator<AWbGroundCover> It(GetWorld()); It; ++It) { It->SetDensity(FWbTune::Get().F(TEXT("cover.density"), 1.0f)); }

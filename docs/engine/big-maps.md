@@ -79,7 +79,31 @@ dedicated video memory; other jobs used the card at the same time, so fps is a f
 - **Shipping**: `tools/buildpc/ue-package.sh --shipping` (the Shipping executable keeps the name `Waybill.exe`), and the
   content archive compressed with Oodle Leviathan (level 7 for Shipping, 4 while developing).
 
-## 3. Tools
+## 3. Results
+
+The 4 km county started in 1965, the same script and views as section 1 (`tools/mem/run.sh after1965...` on this
+branch's package, `C:\Games\WaybillMem`), 1080p; the build PC shared with Blender jobs, so fps is a floor.
+
+| | v0.3 | Ultra | High |
+|---|---|---|---|
+| Working set, peak | 8,219 MB | 3,548 MB | 3,373 MB |
+| Commit, peak | 20,446 MB | 9,727 MB | 8,933 MB |
+| The game's video memory, peak | 11,454 MB | 6,478 MB | 6,324 MB |
+| Engine allocator (memreport, opening view) | 6,908 MB | 2,494 MB | |
+| Ray-tracing structures | 2,206 MB | 452 MB | |
+| Vertex buffers | 1,120 MB | 232 MB | |
+| Terrain chunks drawn | 4,740 | 223 at load, 300-430 in play | |
+| Terrain's part of the load | 36,980 ms | 3,776 ms | |
+| fps opening / county / street (p99 ms) | 104 / 97 / 106 (40 / 23 / 20) | 97 / 107 / 85 (39 / 21 / 31) | 86 / 103 / 89 (38 / 26 / 35) |
+
+Frames: `docs/review/big-maps/4km_1965_*_before_after.jpg` (left v0.3, right after). The land, fields, hedges, water
+and towns read the same; people and cars differ because they move.
+
+A new chunk cost 8.6 to 9.9 ms on the game thread in that build (one a frame while the camera moved fast: 351 in 10 s
+while zooming out). Since then the geometry and the mesh description are made on the worker threads in batches
+(`StreamChunks`), levels have a quarter of hysteresis, and coarse chunks take the land's normals at 4 m.
+
+## 4. Tools
 
 - `tools/mem/run.sh <label> <script> [--game C:/Games/...] [--commit-cap GB] [--ws-cap GB] [game args]`: one
   measured game through the build PC's Unreal slot: memory every 2 s (`mem.csv`: working set, commit, the game's dedicated

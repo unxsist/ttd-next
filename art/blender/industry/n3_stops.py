@@ -241,6 +241,8 @@ def build_bus_stop(era, seed=None):
     """stop_bus_<era>_a: a drive-through stop drawn on the straight road module (road along Y)."""
     rng = random.Random(seed or era)
     g = vg.Geo(era)
+    if era >= 2030:
+        g.push(vg.translate(0.0, 0.0, -0.08))     # the shared street of 2030 on has no kerbs: its paving is about 8 cm lower
     # the -X kerb serves vehicles going +Y (they keep left), the +X kerb those going -Y
     for sx in (-1, 1):
         yflag = 2.6 * -sx                 # the flag stands where the bus's front stops, looking along its way
@@ -259,6 +261,8 @@ def build_bus_stop(era, seed=None):
         x, y = sx * rng.uniform(3.2, 3.9), rng.uniform(-3.5, 3.5)
         g.add([(x, y, FOOT_Z + 0.004), (x + 0.04, y, FOOT_Z + 0.004), (x + 0.04, y + 0.06, FOOT_Z + 0.004), (x, y + 0.06, FOOT_Z + 0.004)], [(0, 1, 2, 3)],
               "m_matte", jit(srgb("#D8CCB0"), rng, 0.1))
+    if era >= 2030:
+        g.pop()
     g.anchor("stop_l", (-LANE, 2.4, 0.0))       # a bus going +Y, its front here
     g.anchor("stop_r", (LANE, -2.4, 0.0))       # a bus going -Y
     return {"main": g, "parts": [], "age": 0.5}
@@ -278,7 +282,7 @@ def build_lorry_bay(era, seed=None):
         pad.rut((xr - 0.8, -3.9), (xr - 0.8, 1.5), hw=0.16, depth=0.02)
         pad.rut((xr + 0.8, -3.9), (xr + 0.8, 1.5), hw=0.16, depth=0.02)
     pad.build(g, surf[0], surf[1], var=0.16, wet=0.35)
-    yd = 2.3                       # the dock face
+    yd = 1.2                       # the dock face: a 2.4 m deep dock, room for two loads waiting across it (pile_0, pile_1)
     zd = 1.15                      # dock top
     if era <= 1915:
         # a timber stage on posts with a lean-to roof against a boarded back wall, a hand crane, sacks and a sack truck
@@ -296,15 +300,13 @@ def build_lorry_bay(era, seed=None):
             g.box((x - 0.08, yd - 1.32, zd), (x + 0.08, yd - 1.16, 3.62), "m_timber", tim)
         g.box((-3.95, yd - 1.36, 3.5), (3.95, yd - 1.12, 3.65), "m_timber", tim)
         # the hand crane on the stage: a post and a jib, its chain and hook
-        cx = 2.8
+        cx = 3.72
         g.box((cx - 0.12, yd + 0.4, zd), (cx + 0.12, yd + 0.64, zd + 3.0), "m_timber", tim)
         g.beam((cx, yd + 0.52, zd + 2.8), (cx, yd - 1.0, zd + 2.3), 0.1, 0.14, "m_timber", tim, up=Z)
         g.beam((cx, yd + 0.52, zd + 1.0), (cx, yd - 0.6, zd + 2.35), 0.08, 0.08, "m_timber", tim, up=(1, 0, 0))
         ik.rope(g, [(cx, yd - 0.95, zd + 2.28), (cx, yd - 0.95, zd + 0.9)], r=0.012, col=ik.IRON)
-        for k in range(9):
-            pt.sack(g, -3.2 + (k % 5) * 0.55, yd + 0.55 + (k // 5) * 0.55, rng.uniform(80, 100), rng, z=zd)
-        for k in range(3):
-            more.crate(g, -1.0 + k * 0.62, yd + 0.6, zd, rng, w=0.55, d=0.4, h=0.4, rz=rng.uniform(-6, 6))
+        for k in range(3):               # a few sacks at the far end, clear of the two pile places
+            pt.sack(g, -3.62, yd + 0.5 + k * 0.6, rng.uniform(80, 100), rng, z=zd, L=0.6)
         # the weighbridge plate and its hut by the entrance
         g.box((-3.6, -3.6, 0.07), (-1.4, -1.0, 0.1), "m_iron", jit(srgb("#3A3632"), rng, 0.05))
         hut = pt.Shell(1.6, -3.7, 3.7, -2.0, -0.1, 2.5)
@@ -326,8 +328,9 @@ def build_lorry_bay(era, seed=None):
         # the back: a wall with two goods doors
         bw = pt.Shell(-3.95, 3.6, 3.95, 3.95, zd, 5.0)
         doors = [bw.opening(0, s, 2.6, 0.0, 2.7, reveal=0.15) for s in (2.0, 5.9)]
-        bw.build(g, wall if era < 1950 else (("m_corrugated", (0.62, 0.64, 0.62)) if era < 1990 else ("m_alu", srgb("#6A7478"))), walls=(0,),
-                 uvoff=(rng.uniform(0, 2), 0), cell=1.5)
+        bwm = wall if era < 1950 else (("m_corrugated", (0.62, 0.64, 0.62)) if era < 1990 else ("m_alu", srgb("#6A7478")))
+        bw.build(g, bwm, uvoff=(rng.uniform(0, 2), 0), cell=1.5)          # all four faces: it is seen from behind too
+        g.box((-3.97, 3.58, 5.0), (3.97, 3.97, 5.08), "m_alu" if era >= 1950 else "m_ashlar_trim", tk.ALU if era >= 1950 else ik.STONE_GREY)
         for i, f in enumerate(doors):
             g.push(f)
             g.add([(-1.3, 0.25, 0.0), (1.3, 0.25, 0.0), (1.3, 0.25, 2.7), (-1.3, 0.25, 2.7)], [(0, 1, 2, 3)], "nosnow_interior", (0.03, 0.03, 0.03))
@@ -341,7 +344,13 @@ def build_lorry_bay(era, seed=None):
         for x in (-3.7, 0.0, 3.7):
             g.box((x - 0.1, cy0 - 0.1, 0.0), (x + 0.1, cy0 + 0.1, zc), "m_iron", jit(srgb("#3A4A44") if era < 1950 else srgb("#5A6064"), rng, 0.05))
         if era < 1990:
-            g.box((-3.95, cy0 - 0.2, zc), (3.95, 3.6, zc + 0.25), "m_stone_concrete" if era >= 1950 else "m_matte", (0.72, 0.72, 0.7) if era >= 1950 else (0.25, 0.25, 0.24))
+            # a concrete slab with a fascia and an upstand, felt or gravel on top laid to falls, ponding, a gutter at the front
+            g.box((-3.95, cy0 - 0.2, zc), (3.95, 3.58, zc + 0.22), "m_stone_concrete", (0.72, 0.72, 0.7), bevel=True)
+            tk.flat_roof(g, -3.95, cy0 - 0.2, 3.95, 3.58, zc + 0.22, rng, parapet=0.18, wall=0.12, parapet_slot="m_stone_concrete", parapet_col=(0.7, 0.7, 0.68),
+                         coping="m_stone_concrete", coping_col=(0.66, 0.66, 0.64), surface="m_paving_gravel" if era >= 1950 else "m_matte",
+                         col=(0.46, 0.46, 0.45) if era >= 1950 else (0.16, 0.16, 0.155), puddles=1, seed=era + 7, edges=(0, 1, 3), ext=False)
+            ik.pipe(g, [(-3.9, cy0 - 0.28, zc + 0.12), (3.9, cy0 - 0.28, zc + 0.12)], 0.06, srgb("#3A3E3C"))
+            ik.pipe(g, [(3.9, cy0 - 0.28, zc + 0.12), (3.75, cy0 - 0.12, zc - 0.2), (3.75, cy0 - 0.12, 0.1)], 0.04, srgb("#3A3E3C"))
         else:
             g.box((-3.95, cy0 - 0.2, zc), (3.95, 3.6, zc + 0.12), "m_alu", srgb("#8A9094"))
             if era >= 2030:
@@ -350,13 +359,9 @@ def build_lorry_bay(era, seed=None):
         g.box((-3.95, cy0 - 0.12, zc - 0.002), (3.95, 3.5, zc), "nosnow_under", (0.4, 0.4, 0.39))
         for k in range(3):
             g.box((-2.2 + k * 1.7, cy0 + 0.2, zc - 0.06), (-1.2 + k * 1.7, cy0 + 0.35, zc - 0.002), "emit_window", (0.7, 0.75, 0.8))
-        # pallets and crates on the dock, yellow lines and a bollard in the yard (1965 on)
-        for k in range(4):
-            px = -3.3 + k * 1.3
-            g.box((px, yd + 0.3, zd), (px + 1.0, yd + 1.1, zd + 0.14), "m_timber_bare", jit(srgb("#9A8A6A"), rng, 0.08))
-            if rng.random() < 0.7:
-                g.box((px + 0.05, yd + 0.35, zd + 0.14), (px + 0.95, yd + 1.05, zd + 0.14 + rng.uniform(0.4, 1.1)), "m_matte",
-                      jit(rng.choice([srgb("#B89A6A"), srgb("#8A7A5A"), srgb("#D8D0C0")]), rng, 0.06))
+        # an empty pallet or two leant at the ends of the dock (the waiting freight is the engine's, on pile_0 and pile_1)
+        for sx in (-1, 1):
+            g.box((sx * 3.84 - 0.07, yd + 0.7, zd), (sx * 3.84 + 0.07, yd + 1.9, zd + 0.95), "m_timber_bare", jit(srgb("#9A8A6A"), rng, 0.08))
         if era >= 1950:
             for x in (-3.85, 0.0, 3.85):
                 g.box((x - 0.05, -3.9, 0.085), (x + 0.05, yd - 0.1, 0.09), "m_paint_road", (1.0, 1.0, 1.0), skip=("z0",))
@@ -372,6 +377,8 @@ def build_lorry_bay(era, seed=None):
         r = rng.uniform(0.2, 0.5)
         g.add([(x + r * math.cos(a), y + r * 0.7 * math.sin(a), pad.height(x, y) + 0.006) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)], [tuple(range(8))],
               "m_matte", (0.1, 0.1, 0.1))
+    g.anchor("pile_0", (-1.75, yd + 1.2, zd))     # freight waiting on the dock: short loads laid across, along X (extra.pile_axis)
+    g.anchor("pile_1", (1.75, yd + 1.2, zd))
     g.anchor("bay_0", (-1.9, yd - 0.3, 0.0))      # a lorry's tail here, nose toward -Y (it backs up to the dock)
     g.anchor("bay_1", (1.9, yd - 0.3, 0.0))
     g.anchor("door", (0.0, -3.9, 0.0))
@@ -486,7 +493,8 @@ _STOP = (" Drawn ON TOP of the straight road module of its tile (road along Y, o
          "the furniture stands on both footways (|x| 3.15 to 3.95), so the footway and kerb under it are the road module's. Traffic keeps "
          "left: the -X kerb serves vehicles going +Y. Anchors stop_l (a bus going +Y stops with its front here) and stop_r (going -Y).")
 _BAY = (" A tile of its own beside the road, entered from -Y; its yard is in the mesh, 8 cm proud. Anchors bay_0, bay_1 (where a lorry's "
-        "tail stands, backed up to the dock, nose toward -Y), door (the entrance on the -Y edge).")
+        "tail stands, backed up to the dock, nose toward -Y; a lorry over about 5 m reaches onto the road's footway), door (the entrance on the -Y "
+        "edge), pile_0 and pile_1 (the centre of a short load waiting on the 2.4 m deep dock, laid ACROSS the bay, along X: extra.pile_axis).")
 _DEPOT = (" Door on -Y onto the road in front; anchors door (in the doorway on the ground) and inside (where a vehicle vanishes).")
 
 ERAS = {1910: "brick_and_steam", 1905: "brick_and_steam", 1930: "deco_and_wire", 1965: "concrete_and_sodium", 1995: "contemporary", 2045: "the_quiet"}
@@ -516,7 +524,7 @@ for _e in (1910, 1930, 1965, 1995, 2045):
         notes=f"Drive-through bus stop of about {_e}: {WHAT_STOP[_e]}." + _STOP + _T)
     ASSETS[f"stop_lorry_{_e}_a"] = dict(
         build=(lambda e=_e: build_lorry_bay(e)), category="building", footprint=[1, 1], footprint_m=[8.0, 8.0], age=0.6, bevel=0.006, strict=False,
-        extra=dict(station_part="lorry_bay", drive_through=False, era=ERAS[_e], years=YEARS[_e]),
+        extra=dict(station_part="lorry_bay", drive_through=False, era=ERAS[_e], years=YEARS[_e], pile_axis="x"),
         cam={"far": dict(shot=(60.0, 135.0, 1.4, 40.0), target=(0, 0, 1.5)), "near": dict(shot=(20.0, 85.0, 2.0, 22.0), target=(0.0, 1.0, 1.5))},
         notes=f"Lorry loading bay of about {_e}: {WHAT_BAY[_e]}." + _BAY + _T)
 for _e in (1905, 1930, 1965, 1995, 2045):

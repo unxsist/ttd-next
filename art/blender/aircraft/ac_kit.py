@@ -451,8 +451,12 @@ class Wing:
     span: "x" (wings, tailplanes; also mirrored to -x), "z" (fins, pylons), or "-z" (ventral). le: leading edge's y.
     z: height (span x) or x offset (span z) of the chord line at the leading edge. twist (deg, + nose up)."""
 
-    def __init__(self, stations, span="x", n=16, x0=0.0, tip=True, root_cap=True):
+    def __init__(self, stations, span="x", n=16, x0=0.0, tip=True, root_cap=True, span_step=None, sag=None):
+        """span_step: extra stations at most this far apart (for sag or vertex colour). sag: (depth in chords, rib pitch m,
+        first rib s) to let doped fabric sink between the ribs on both faces (the trailing edge scallops with it)."""
         self.st = sorted(stations, key=lambda d: d["s"])
+        self.span_step = span_step
+        self.sag = sag
         self.span = span
         self.n = n
         self.x0 = x0
@@ -486,6 +490,16 @@ class Wing:
 
     def stations_full(self):
         st = [dict(d) for d in self.st]
+        if self.span_step:
+            dense = []
+            for a, b in zip(st[:-1], st[1:]):
+                k = max(1, int(math.ceil((b["s"] - a["s"]) / self.span_step)))
+                for i in range(k):
+                    d = self.at(a["s"] + (b["s"] - a["s"]) * i / k)
+                    d["s"] = a["s"] + (b["s"] - a["s"]) * i / k
+                    dense.append(d)
+            dense.append(dict(st[-1]))
+            st = dense
         if self.tip:
             last = st[-1]
             c = last["c"]
@@ -504,6 +518,19 @@ class Wing:
         rings, prof = [], []
         for d in st:
             pts, _, _, _ = naca(self.n, d.get("t", 0.12), d.get("camber", 0.0))
+            if self.sag:
+                depth, pitch, s0 = self.sag
+                u = ((d["s"] - s0) / pitch) % 1.0
+                sg = depth * math.sin(math.pi * u) ** 1.5
+                yc_mid = []
+                pts2 = []
+                for (x, z) in pts:
+                    if 0.06 < x < 0.995:            # the spar and leading edge hold their shape; the fabric between ribs gives
+                        w = math.sin(math.pi * min(1.0, (x - 0.06) / 0.9)) ** 0.7
+                        mid = 0.5 * 0.045 * 4 * x * (1 - x) if d.get("camber", 0.0) else 0.0
+                        z = z - sg * w * (1 if z > mid else -1)
+                    pts2.append((x, z))
+                pts = pts2
             rings.append([self.map(d["s"], x, z, d) for x, z in pts])
             prof.append(pts)
         M = len(rings[0])
@@ -799,7 +826,8 @@ def wheel(c, r, w, name="wheel", hub_slot="nosnow_air_wheel", tyre_slot="nosnow_
     return [t, hub]
 
 
-def gear_leg(top, ground_z, wheels_x, r, w, name="gear", slot="nosnow_air_gear", oleo_r=0.07, axle_y=0.0, rake=0.0, links=True, bogie=None, drag_brace=True):
+def gear_leg(top, ground_z, wheels_x, r, w, name="gear", slot="nosnow_air_gear", oleo_r=0.07, axle_y=0.0, rake=0.0, links=True, bogie=None, drag_brace=True,
+             door=None, door_slot="m_air_paint"):
     """A main or nose leg from the trunnion `top` (x, y, z) down to wheels whose bottoms touch ground_z.
     wheels_x: x offsets of the wheels from the leg (two for a twin). bogie: (axle_ys) for a bogie beam."""
     tx, ty, tz = top
@@ -819,6 +847,14 @@ def gear_leg(top, ground_z, wheels_x, r, w, name="gear", slot="nosnow_air_gear",
                            up=(1, 0, 0)))
     if drag_brace:
         objs.append(rs.tube([(tx, ty + 0.9 * (tz - axle_z) * 0.6, tz + 0.05), (tx, ty + rake * 0.5, mid[2] + 0.25)], oleo_r * 0.45, slot=slot, n=10, name=f"{name}_brace", part="leg"))
+    if door:                     # the leg door, hung on the outboard side of the oleo: (side, width)
+        side, dw = door
+        x0 = tx + side * (oleo_r * 1.3 + 0.06)
+        z0 = axle_z + r * 1.05 + (0.12 if bogie else 0.0)
+        ob = rs.box(x0, x0 + side * 0.03, ty - dw / 2, ty + dw / 2, z0, tz - 0.05, door_slot, name=f"{name}_door", part="leg")
+        objs.append(ob)
+        for zz in (z0 + 0.15, tz - 0.25):
+            objs.append(rs.tube([(tx + side * oleo_r, ty, zz), (x0, ty, zz)], 0.02, slot=slot, n=6, name=f"{name}_door_arm", part="leg"))
     ys = bogie or [axle_y]
     if bogie:
         objs.append(rs.bar([(tx, ty + min(ys) - 0.12, beam_z), (tx, ty + max(ys) + 0.12, beam_z)], 0.14, 0.16, slot=slot, name=f"{name}_beam", part="leg", up=(0, 0, 1)))

@@ -123,7 +123,7 @@ def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, l
             ax = e.get("axis", [0, 0, 1])
             R = Matrix.Rotation(math.radians(spin), 4, "X" if ax[0] else ("Y" if ax[1] else "Z"))
         if e["kind"] == "gate":
-            R = Matrix.Rotation(math.radians(e.get("closed_deg", 0.0) if gate_deg is None else gate_deg), 4, "Z")
+            R = Matrix.Rotation(math.radians(e.get("open_deg" if gate_deg == "open" else "closed_deg", 0.0)), 4, "Z")
         if e.get("mirror"):
             R = R @ Matrix.Scale(-1, 4, (1, 0, 0))
         d.matrix_world = M @ Matrix.Translation(e["at"]) @ R
@@ -226,6 +226,126 @@ def ship_scene(vid, loaded=True, empty_too=True, river=True):
     shoot(vid + str(sk.ARGS.get("tag", "")), objs, CAMS_SHIP(L), target=tgt)
 
 
+def lock_scene(rise=2):
+    """A three-tile lock of the given rise between two canal pounds: the lower gates shut, the chamber full, the upper gates
+    open, a narrowboat leaving it for the upper pound and the motor barge waiting below."""
+    from railstruct import family as F
+    lib_reset()
+    init()
+    tint_paint(("m_hull_paint", "m_paint_boat_livery"))
+    objs = []
+    objs += place("building", f"lock_head_lower_a_r{rise}", y=-8.0, gate_deg="closed", seed=5, weathered=True)
+    objs += place("building", f"lock_chamber_a_r{rise}", y=0.0, seed=6)
+    objs += place("building", f"lock_head_upper_a_r{rise}", y=8.0, yaw=180.0, gate_deg="open", seed=7)
+    for k, y in enumerate((-16.0, -24.0, -32.0, -40.0)):
+        objs += place("building", "canal_straight_a", y=y, seed=10 + k)
+    for k, y in enumerate((16.0, 24.0, 32.0, 40.0)):
+        objs += place("building", "canal_straight_a", y=y, z=float(rise), seed=20 + k)
+
+    def terrain(X, Y):
+        g = np.where(Y < -12.2, 0.97, np.where(Y > 11.8, rise + 0.97, rise + 0.97))
+        g = np.where((Y < -12.2), 0.97, g)
+        lumps = 0.08 * np.sin(X * 0.4 + Y * 0.23) + 0.05 * np.sin(X * 1.1 - Y * 0.7)
+        far = np.clip((np.abs(X) - 6.5) / 30.0, 0.0, 1.0)
+        z = g + lumps * far + 0.6 * far * np.sin(Y * 0.05)
+        return np.where(np.abs(X) < 3.1, -2.6, z)
+    gm = F.ground_mat("review_lockside", ("grass_rough", "pasture"), layers=[("meadow_flowers", ("noise", 0.03, 0.55, 0.7))], vary=0.28)
+    F._grid("terrain", terrain, -90, 90, -90, 90, 0.5, gm)
+    wm = F.water_mat()
+    wm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.02, 0.028, 0.02, 1.0)
+    F._grid("water_low", lambda X, Y: np.zeros_like(X), -3.0, 3.0, -90.0, -11.0, 1.0, wm)
+    F._grid("water_chamber", lambda X, Y: np.full_like(X, float(rise)), -3.0, 3.0, -11.0, 11.0, 1.0, wm)
+    F._grid("water_high", lambda X, Y: np.full_like(X, float(rise)), -3.0, 3.0, 11.0, 90.0, 1.0, wm)
+    try:
+        objs += place("ship", "ship_narrowboat_1850_a", x=-0.4, y=1.0, z=float(rise), loaded=True, seed=31)
+    except Exception as e:  # noqa: BLE001
+        print("lock_scene: no narrowboat", e)
+    try:
+        objs += place("ship", "ship_motorbarge_1905_a", x=0.0, y=-34.0, loaded=False, seed=33)
+    except Exception as e:  # noqa: BLE001
+        print("lock_scene: no motor barge", e)
+    tgt = (0.0, -4.0, rise * 0.6)
+    shoot(f"lock_r{rise}", objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(70.0, 85.0, 2.6, 36.0), az=232.0)),
+                                 ("near", dict(shot=(30.0, 70.0, 2.8, 30.0), az=240.0, target=(0.0, -9.5, rise * 0.7)))], target=tgt)
+
+
+def canal_scene():
+    """The five canal pieces laid out as a short network: a straight run, a bend, a tee with its branch, a cross and an end."""
+    from railstruct import family as F
+    lib_reset()
+    init()
+    objs = []
+    lay = [("canal_straight_a", 0, -16, 0), ("canal_straight_a", 0, -8, 0), ("canal_tee_a", 0, 0, 0), ("canal_straight_a", 8, 0, 90), ("canal_end_a", 16, 0, 90),
+           ("canal_straight_a", 0, 8, 0), ("canal_corner_a", 0, 16, 180), ("canal_straight_a", -8, 16, 90), ("canal_cross_a", -16, 16, 0)]
+    for k, (aid, x, y, rot) in enumerate(lay):
+        objs += place("building", aid, x=float(x), y=float(y), yaw=float(rot), seed=40 + k)
+
+    def terrain(X, Y):
+        return 0.97 + 0.05 * np.sin(X * 0.4 + Y * 0.23)
+    gm = F.ground_mat("review_canalside", ("grass_rough", "pasture"), vary=0.28)
+    t = F._grid("terrain", terrain, -80, 80, -80, 80, 1.0, gm)
+    t.location.z = -0.0
+    wm = F.water_mat()
+    F._grid("water", lambda X, Y: np.zeros_like(X), -40.0, 40.0, -40.0, 40.0, 1.0, wm)
+    shoot("canal_pieces", objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(70.0, 85.0, 2.6, 36.0), az=232.0))], target=(0.0, 4.0, 0.5))
+
+
+def harbour_ground(water_z, x0=-60.0, x1=60.0, y_edge=-3.92, land_z=0.0):
+    """Land behind the quay line at land_z, a sea-bed in front falling away, the water at water_z."""
+    from railstruct import family as F
+
+    def terrain(X, Y):
+        land = land_z - 0.02 + 0.04 * np.sin(X * 0.3 + Y * 0.2) * np.clip((Y - 6.0) / 10.0, 0, 1)
+        return np.where(Y > y_edge + 0.05, land, water_z - 4.0)
+    gm = F.ground_mat("review_harbour", ("grass_rough", "pasture"), layers=[("river_bank", ("below", land_z + 0.2, 0.3, 0.3))], vary=0.28)
+    F._grid("terrain", terrain, x0, x1, -120.0, 80.0, 0.5, gm)
+    wm = F.water_mat()
+    F._grid("water", lambda X, Y: np.full_like(X, water_z), -400.0, 400.0, -400.0, y_edge + 0.3, 5.0, wm)
+
+
+def quay_scene(era=1850):
+    lib_reset()
+    init()
+    objs = []
+    wz = -2.0
+    if era == 1850:
+        for k, x in enumerate((-12.0, -4.0, 4.0, 12.0)):
+            objs += place("building", "quay_stone_1850_a", x=x, seed=50 + k)
+        objs += place("building", "crane_dock_1880_a", x=-6.0, y=-1.4, seed=55, spin=-20.0)
+        ships = [("ship_packet_1850_a", 0.0, -3.92 - 11.6 / 2 - 0.3, True), ("ship_barge_1850_a", -24.0, -3.92 - 2.3 - 0.3, True)]
+    else:
+        for k, x in enumerate((-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0)):
+            objs += place("building", "quay_concrete_1950_a", x=x, seed=60 + k)
+        objs += place("building", "crane_dock_1955_a", x=-14.0, seed=65, spin=15.0)
+        objs += place("building", "crane_container_1975_a", x=10.0, seed=66)
+        ships = [("ship_container_1975_a", 4.0, -3.92 - 10.0 - 0.3, True), ("ship_coaster_1935_a", -40.0, -3.92 - 4.75 - 0.3, False)]
+    harbour_ground(wz, x0=-90.0, x1=90.0)
+    for (vid, x, y, loaded) in ships:
+        try:
+            objs += place("ship", vid, x=x, y=y, z=wz, yaw=90.0, loaded=loaded, seed=70)
+        except Exception as e:  # noqa: BLE001
+            print("quay_scene:", vid, e)
+    tgt = (0.0, -6.0, 0.0)
+    shoot(f"quay_{era}", objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(75.0, 85.0, 2.6, 36.0), az=215.0)),
+                               ("near", dict(shot=(32.0, 70.0, 2.8, 30.0), az=210.0, target=(-6.0, -3.0, 0.5)))], target=tgt)
+
+
+def boatyard_scene():
+    lib_reset()
+    init()
+    objs = []
+    objs += place("building", "boatyard_a", seed=80)
+    for k, x in enumerate((-8.0, 8.0)):
+        objs += place("building", "quay_stone_1850_a", x=x, seed=81 + k)
+    harbour_ground(-1.5, x0=-60.0, x1=60.0, y_edge=-4.0)
+    try:
+        objs += place("ship", "ship_narrowboat_1850_a", x=4.0, y=-7.5, z=-1.5, yaw=90.0, loaded=False, seed=84)
+    except Exception as e:  # noqa: BLE001
+        print("boatyard_scene:", e)
+    shoot("boatyard_a", objs, [("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("near", dict(shot=(26.0, 65.0, 2.8, 32.0), az=215.0, target=(-1.0, -0.5, 0.6)))],
+          target=(0.0, -1.0, 0.0))
+
+
 def lib_reset():
     import lib
     lib.reset()
@@ -241,6 +361,14 @@ def main():
     for vid in only:
         if vid.startswith("ship_"):
             ship_scene(vid)
+        elif vid.startswith("lock_r"):
+            lock_scene(int(vid[6:]))
+        elif vid == "canals":
+            canal_scene()
+        elif vid.startswith("quay_"):
+            quay_scene(int(vid[5:]))
+        elif vid == "boatyard":
+            boatyard_scene()
 
 
 if __name__ == "__main__":

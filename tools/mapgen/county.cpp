@@ -4427,6 +4427,7 @@ std::string generate(Gen& g, bool quiet) {
     g.w.execute(cmd::set_calendar_pace(36000));
     g.w.execute(cmd::set_calendar_date(std::min(g.year, 1905), 131)); // 12 May; a later start runs on from 1905 below
     g.w.execute(cmd::set_rules(1));                 // a new game: station to station is one block
+    g.w.execute(cmd::set_demand(kDemandDestinations)); // people and goods go to particular places (docs/core/api.md 19)
     Company& co = g.w.companies[0];
     co.active = true;
     co.name = g.w.map.name + " Railway";

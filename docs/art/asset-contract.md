@@ -1079,4 +1079,12 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
     - `tower_1960_a_radar`: kind `rotor`, axis Z.
     - `terminal_2000_a_bridge`: kind `jet_bridge`, used twice. Its pivot is the rotunda, it swings about Z, and it
       telescopes along its own -Y over `reach_m`.
+    - `terminal_2000_a_pier`: kind `fixed`, used twice. It is the glazed link and gate rotunda on their columns, which
+      reach 12 m beyond the terminal's footprint over the apron, so they are a part rather than the body. It never moves.
+  - `airport_approach_light_a` (1x1): one approach light bar, five lamps facing -Y on a 2.4 m mast, with anchors
+    `light_0..4`. Lay one every 30 m out from each threshold.
+  - **Apron props**, category `prop`, front at -Y:
+    - `prop_air_stairs_a`: a stair truck to a 3.35 m sill (widebodies).
+    - `prop_air_stairs_b`: the same to a 2.0 m sill (narrow bodies and turboprops). On both, the platform is at -Y.
+    - `prop_air_tug_a`, `prop_air_cart_a` (tow bar at -Y), `prop_air_fuel_a`, and `prop_air_chocks_a`.
   - **Anchors:** `door` (landside), `gate_*` (airside), `aircraft_in` (the hangar floor), `cab`, and `beacon`.

@@ -92,11 +92,35 @@ def industry(aid, surface="tarred"):
                 E.opt(kind + part, p[0], p[1], pr.uniform(0, 360), category="nature")
     R.ground("n3_" + aid, [], size=max(170.0, W * 2.5), flat_r=max(60.0, W))
     big = max(W, D)
-    R.shoot("n3_" + aid, [("game", dict(shot=(max(140.0, big * 4.5), 135.0, 1.4, 40.0), az=225.0, target=(0.0, 0.0, 4.0))),
+    R.shoot("n3_" + aid, [("game", dict(shot=(max(170.0, big * 7.5), 135.0, 1.4, 40.0), az=225.0, target=(0.0, -2.0, 4.0))),
                           ("near", dict(shot=(max(50.0, big * 1.6), 85.0, 2.0, 24.0), az=210.0, target=(0.0, -D / 4, 5.0)))])
 
 
+def loads():
+    """Every cargo load on a concrete apron: the wagon loads in a row, the lorry loads in front, a second copy beside
+    each as the engine stacks them in yard piles."""
+    R.reset()
+    full = ["load_logs_a", "load_timber_a", "load_coils_a", "load_paper_a", "load_drums_a", "load_ore_a", "load_tank_a"]
+    short = ["load_logs_short_a", "load_timber_short_a", "load_coils_short_a", "load_paper_short_a", "load_drums_short_a", "load_ore_short_a"]
+    for i, aid in enumerate(full):
+        for k in range(2 if aid != "load_tank_a" else 1):
+            E.opt(aid, -21.0 + i * 6.0 + 0.0, 4.0 + k * 6.3, 0.0, category="prop", z=0.1)
+    for i, aid in enumerate(short):
+        for k in range(2):
+            E.opt(aid, -18.0 + i * 6.0 + k * 2.6 - 1.3, -4.0, 90.0, category="prop", z=0.1)
+    R.ground("n3loads", [("paving_flagstone", ("rect", 0.0, 30.0, 2.0, 14.0, 0.3, 0.3))], flat_r=50.0)
+    R.shoot("n3_loads", [("game", dict(shot=(110.0, 135.0, 1.4, 40.0), az=225.0, target=(0.0, 2.0, 0.8))),
+                         ("near", dict(shot=(30.0, 85.0, 2.0, 30.0), az=210.0, target=(-8.0, 2.0, 0.8))),
+                         ("near2", dict(shot=(30.0, 85.0, 2.0, 30.0), az=210.0, target=(10.0, 2.0, 0.8)))])
+
+
 def main():
+    if R.ARGS.get("loads"):
+        try:
+            loads()
+        except Exception:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
     for e in [int(v) for v in R.ARGS.get("stops", "").split(",") if v]:
         try:
             stops(e)

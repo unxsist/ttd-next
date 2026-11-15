@@ -48,13 +48,13 @@ def hatch(H, y0, y1, w=2.8, hc=0.85):
     """A hatch: steel coaming, the boards under a tarpaulin with battens and wedges; a little rust run from each cleat."""
     o = []
     z = WELL_Z - 0.02
-    o.append(rs.box(-w - 0.06, w + 0.06, y0 - 0.06, y1 + 0.06, z, z + hc, "m_hull_paint", 0.012, "coaming", "hatches"))
-    o.append(rs.box(-w - 0.12, w + 0.12, y0 - 0.12, y1 + 0.12, z + hc - 0.06, z + hc, "m_hull_paint", 0.008, "coaming_lip", "hatches"))
+    o.append(sk.box(-w - 0.06, w + 0.06, y0 - 0.06, y1 + 0.06, z, z + hc, "m_hull_paint", 0.012, "coaming", "hatches"))
+    o.append(sk.box(-w - 0.12, w + 0.12, y0 - 0.12, y1 + 0.12, z + hc - 0.06, z + hc, "m_hull_paint", 0.008, "coaming_lip", "hatches"))
     o += sk.tarp_load(-w - 0.02, w + 0.02, y0 - 0.02, y1 + 0.02, z + hc, 0.28, slot="m_canvas_tar", name="hatch_tarp", ropes=0, sag=0.02, seed=int(y0 * 3) % 97)
     for side in (1, -1):
-        o.append(rs.box(side * (w + 0.08) - 0.025, side * (w + 0.08) + 0.025, y0, y1, z + hc - 0.3, z + hc - 0.12, sk.IRON, 0.005, "batten", "hatches"))
+        o.append(sk.box(side * (w + 0.08) - 0.025, side * (w + 0.08) + 0.025, y0, y1, z + hc - 0.3, z + hc - 0.12, sk.IRON, 0.005, "batten", "hatches"))
         for yy in np.arange(y0 + 0.4, y1, 0.9):
-            o.append(rs.box(side * (w + 0.06) - 0.06 * (1 - side) / 2 - 0.0, side * (w + 0.06) + 0.06 * (1 + side) / 2, yy - 0.06, yy + 0.06, z + hc - 0.34, z + hc - 0.1,
+            o.append(sk.box(side * (w + 0.06) - 0.06 * (1 - side) / 2 - 0.0, side * (w + 0.06) + 0.06 * (1 + side) / 2, yy - 0.06, yy + 0.06, z + hc - 0.34, z + hc - 0.1,
                             "m_hull_paint", 0.005, "cleat", "hatches"))
     for xx in np.linspace(-w + 0.5, w - 0.5, 4):           # the end battens across
         pass
@@ -70,17 +70,17 @@ def mast_rig(H, y, h, derrick_to, name):
     yh, zh = derrick_to
     o.append(rs.tube([(0.0, y + 0.3, z0 + 1.4), (0.0, yh, zh)], 0.12, BUFF, 10, name=name + "_derrick", part="masts"))
     o.append(rs.tube([(0.0, yh, WELL_Z + 0.85), (0.0, yh, zh - 0.12)], 0.07, BUFF, 8, name=name + "_crutch_post", part="masts"))
-    o.append(rs.box(-0.25, 0.25, yh - 0.07, yh + 0.07, zh - 0.18, zh - 0.08, BUFF, 0.01, name + "_crutch", "masts"))
+    o.append(sk.box(-0.25, 0.25, yh - 0.07, yh + 0.07, zh - 0.18, zh - 0.08, BUFF, 0.01, name + "_crutch", "masts"))
     o.append(sk.stay((0.0, y, z0 + h - 0.5), (0.0, yh, zh + 0.1), r=0.012, slot="m_rope_dark", sag=0.1, name=name + "_topping"))
     # shrouds to the bulwarks, a crosstree
-    o.append(rs.box(-1.0, 1.0, y - 0.08, y + 0.08, z0 + h * 0.72 - 0.06, z0 + h * 0.72 + 0.06, BUFF, 0.01, name + "_crosstree", "masts"))
+    o.append(sk.box(-1.0, 1.0, y - 0.08, y + 0.08, z0 + h * 0.72 - 0.06, z0 + h * 0.72 + 0.06, BUFF, 0.01, name + "_crosstree", "masts"))
     for side in (1, -1):
         for dy in (-0.8, 0.8):
             yy = y + dy
             o.append(sk.stay((side * 0.9, y, z0 + h * 0.72), (side * (float(H.bd(yy)) - 0.08), yy, float(H.sheer(yy)) + 1.0), r=0.014, slot=sk.IRON, sag=0.03, name="shroud"))
     # the winch at the mast's foot (a steam winch: two cylinders, a drum, warping ends)
     wy = y + (0.9 if derrick_to[0] > y else -0.9)
-    o.append(rs.box(-0.9, 0.9, wy - 0.45, wy + 0.45, z0 - 0.02, z0 + 0.18, GREEN, 0.01, "winch_bed", "winches"))
+    o.append(sk.box(-0.9, 0.9, wy - 0.45, wy + 0.45, z0 - 0.02, z0 + 0.18, GREEN, 0.01, "winch_bed", "winches"))
     o.append(rs.revolve([(0, -0.55), (0.32, -0.55), (0.32, 0.55), (0, 0.55)], "X", (0.0, wy, z0 + 0.6), 16, GREEN, "winch_drum", "winches"))
     for sx in (-1, 1):
         o.append(rs.revolve([(0, 0.0), (0.2, 0.0), (0.12, 0.25), (0.12, 0.35), (0.22, 0.45), (0, 0.45)], "X", (sx * 0.62, wy, z0 + 0.6), 14, GREEN, "warping_end", "winches") if sx > 0 else
@@ -108,16 +108,16 @@ def structures(H):
         o += hatch(H, y0, y1)
     o += mast_rig(H, MASTS[0][0], MASTS[0][1], (-11.0, WELL_Z + 2.6), "foremast")
     # the main mast stands on its mast house between the hatches
-    o.append(rs.box(-1.6, 1.6, -7.2, -4.2, WELL_Z - 0.02, WELL_Z + 1.9, WHITE, 0.03, "mast_house", "masts"))
-    o.append(rs.box(-1.65, 1.65, -7.25, -4.15, WELL_Z + 1.9, WELL_Z + 1.98, DECK, 0.01, "mast_house_top", "masts"))
+    o.append(sk.box(-1.6, 1.6, -7.2, -4.2, WELL_Z - 0.02, WELL_Z + 1.9, WHITE, 0.03, "mast_house", "masts"))
+    o.append(sk.box(-1.65, 1.65, -7.25, -4.15, WELL_Z + 1.9, WELL_Z + 1.98, DECK, 0.01, "mast_house_top", "masts"))
     for side in (1, -1):
-        o.append(rs.box(side * 1.6 - 0.02, side * 1.6 + 0.02, -6.3, -5.1, WELL_Z + 0.05, WELL_Z + 1.75, GREY, 0.01, "mh_door", "masts"))
+        o.append(sk.box(side * 1.6 - 0.02, side * 1.6 + 0.02, -6.3, -5.1, WELL_Z + 0.05, WELL_Z + 1.75, GREY, 0.01, "mh_door", "masts"))
     o += mast_rig(H, MASTS[1][0], MASTS[1][1], (5.0, WELL_Z + 2.6), "mainmast")
     o.append(sk.stay((0.0, MASTS[0][0], float(H.deck_z(MASTS[0][0])) + 13.0), (0.0, -28.9, float(H.sheer(-28.9)) + 0.9), r=0.014, slot=sk.IRON, name="forestay"))
     o.append(sk.stay((0.0, MASTS[0][0], float(H.deck_z(MASTS[0][0])) + 12.6), (0.0, MASTS[1][0], float(H.deck_z(MASTS[1][0])) + 12.0), r=0.012, slot=sk.IRON, sag=0.3, name="triatic"))
     # the fo'c'sle: windlass, bitts, the anchor cables to the hawse pipes, a small store hatch, the bell
     zf = float(H.sheer(-25.0))
-    o.append(rs.box(-1.3, 1.3, -25.6, -24.4, zf - 0.02, zf + 0.25, GREEN, 0.01, "windlass_bed", "foc"))
+    o.append(sk.box(-1.3, 1.3, -25.6, -24.4, zf - 0.02, zf + 0.25, GREEN, 0.01, "windlass_bed", "foc"))
     o.append(rs.revolve([(0, -1.2), (0.28, -1.2), (0.32, -0.6), (0.32, 0.6), (0.28, 1.2), (0, 1.2)], "X", (0.0, -25.0, zf + 0.6), 16, GREEN, "windlass", "foc"))
     for side in (1, -1):
         o.append(rs.revolve([(0, 0), (0.38, 0), (0.38, 0.12), (0.34, 0.16), (0, 0.16)], "X", (side * 0.8, -25.0, zf + 0.6), 18, GREEN, "gypsy", "foc"))
@@ -127,14 +127,14 @@ def structures(H):
         o += sk.bollard(side * 3.6, 27.0, float(H.sheer(27.0)), r=0.13, h=0.45, slot=BLK)
         o += sk.bollard(side * 4.0, -12.5, WELL_Z, r=0.12, h=0.42, slot=BLK)
         o += sk.bollard(side * 4.0, 8.6, WELL_Z, r=0.12, h=0.42, slot=BLK)
-    o.append(rs.box(-0.7, 0.7, -23.4, -22.5, zf - 0.02, zf + 0.5, GREEN, 0.01, "store_hatch", "foc"))
+    o.append(sk.box(-0.7, 0.7, -23.4, -22.5, zf - 0.02, zf + 0.5, GREEN, 0.01, "store_hatch", "foc"))
     # the bridge house on the poop: accommodation, the wheelhouse over it, its wings; the funnel; the boats
     yb0, yb1 = POOP + 1.6, POOP + 8.8
     o += sk.house(-3.7, 3.7, yb0, yb1, zp, zp + 2.35, slot=WHITE, roof=DECK, r=0.2, name="accom", roof_lip=0.1)
     for side in (1, -1):
         for yy in np.arange(yb0 + 0.8, yb1 - 0.5, 1.25):
             o += sk.porthole(3.71, yy, zp + 1.5, r=0.19, side=side, slot_rim="m_brass")
-        o.append(rs.box(side * 3.7 - 0.02, side * 3.7 + 0.03, yb0 + 0.4, yb0 + 1.25, zp + 0.08, zp + 2.0, "m_timber_dark", 0.01, "door", "accom"))
+        o.append(sk.box(side * 3.7 - 0.02, side * 3.7 + 0.03, yb0 + 0.4, yb0 + 1.25, zp + 0.08, zp + 2.0, "m_timber_dark", 0.01, "door", "accom"))
     o += sk.window_row_y(yb0, -3.0, 3.0, zp + 1.25, zp + 1.85, 4, toward=-1, frame=WHITE, gap=0.6, r=0.06)
     zw = zp + 2.47
     o += sk.house(-3.0, 3.0, yb0 + 0.2, yb0 + 3.4, zw, zw + 2.25, slot=WHITE, roof=WHITE, r=0.12, name="wheelhouse", roof_lip=0.25)
@@ -142,12 +142,12 @@ def structures(H):
     for side in (1, -1):
         o += sk.window_row(3.0, yb0 + 0.5, yb0 + 3.1, zw + 1.15, zw + 2.0, 2, side=side, frame=WHITE, gap=0.2, r=0.04, name="wh_side")
         # the wing: a platform out to the ship's side with a dodger
-        o.append(rs.box(min(side * 3.0, side * 4.65), max(side * 3.0, side * 4.65), yb0 + 0.2, yb0 + 1.6, zw - 0.02, zw + 0.06, DECK, 0.01, "wing", "bridge"))
-        o.append(rs.box(min(side * 4.6, side * 4.68), max(side * 4.6, side * 4.68), yb0 + 0.2, yb0 + 1.6, zw + 0.06, zw + 1.1, WHITE, 0.008, "dodger", "bridge"))
-        o.append(rs.box(min(side * 3.0, side * 4.68), max(side * 3.0, side * 4.68), yb0 + 0.17, yb0 + 0.23, zw + 0.06, zw + 1.1, WHITE, 0.008, "dodger_front", "bridge"))
+        o.append(sk.box(min(side * 3.0, side * 4.65), max(side * 3.0, side * 4.65), yb0 + 0.2, yb0 + 1.6, zw - 0.02, zw + 0.06, DECK, 0.01, "wing", "bridge"))
+        o.append(sk.box(min(side * 4.6, side * 4.68), max(side * 4.6, side * 4.68), yb0 + 0.2, yb0 + 1.6, zw + 0.06, zw + 1.1, WHITE, 0.008, "dodger", "bridge"))
+        o.append(sk.box(min(side * 3.0, side * 4.68), max(side * 3.0, side * 4.68), yb0 + 0.17, yb0 + 0.23, zw + 0.06, zw + 1.1, WHITE, 0.008, "dodger_front", "bridge"))
         o.append(rs.tube([(side * 4.3, yb0 + 1.0, zw - 0.02), (side * 4.3, yb0 + 1.0, zp + 0.02)], 0.05, WHITE, 6, name="wing_post", part="bridge"))
         # the lantern boards for the side lights
-        o.append(rs.box(min(side * 4.5, side * 4.62), max(side * 4.5, side * 4.62), yb0 + 0.25, yb0 + 0.85, zw + 1.1, zw + 1.45, GREEN if side < 0 else RED, 0.005, "light_board", "bridge"))
+        o.append(sk.box(min(side * 4.5, side * 4.62), max(side * 4.5, side * 4.62), yb0 + 0.25, yb0 + 0.85, zw + 1.1, zw + 1.45, GREEN if side < 0 else RED, 0.005, "light_board", "bridge"))
     o.append(sk.mast(0.0, yb0 + 2.4, zw + 2.3, zw + 5.2, 0.06, 0.04, slot=WHITE, name="signal_mast"))
     o.append(rs.revolve([(0, 0), (0.14, 0), (0.14, 0.22), (0.18, 0.25), (0, 0.3)], "Z", (0.0, yb0 + 0.9, zw + 2.3), 12, "m_brass", "compass", "bridge"))
     fy = yb1 + 1.8

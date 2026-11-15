@@ -1,0 +1,71 @@
+{
+ "id": "load_drums_short_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.0575,
+   -1.5001,
+   -0.01
+  ],
+  "max": [
+   1.0575,
+   1.5045,
+   0.892
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2892,
+ "materials": [
+  "m_paint_iron_drum",
+  "m_iron"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 382968,
+ "problems": [],
+ "notes": "A lorry's load of fifteen 200-litre steel drums standing loose, three across and five along, roped by rows; faded paint in several colours, scuffed feet, a few dented. Origin at the middle of the bed, z = 0 the top of the bed (the underside sits 1 cm into it), length along Y. Nothing overhangs the bed and there is no baseplate, so copies stand side by side as a yard pile. Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "load_drums_short_a_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 58.9,
+  "coverage": 0.376,
+  "area_m2": 28.43,
+  "borrowed_faces": 0,
+  "seconds": 6.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.488,
+   0.092,
+   0.311,
+   0.65
+  ]
+ },
+ "footprint_m": null,
+ "made_by": "art/blender/industry",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 0.89,
+ "load_for": [
+  "lorry"
+ ],
+ "bed_m": [
+  3.2,
+  2.2
+ ],
+ "cargo": "fuel"
+}

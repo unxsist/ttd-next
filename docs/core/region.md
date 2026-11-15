@@ -20,7 +20,14 @@ West to east, each line wandering at several scales:
 | Coastal plain | 4-7 m | flat grazing marsh | big ditched fields, marsh, potatoes and bulbs on the sand |
 | Coast | | bays and headlands; cliffs where the downs reach the sea | beaches and dunes, shingle under the cliffs, salt marsh at the estuary |
 
-One or two gaps break the downs where rivers pass. Sandy heath (pine and birch) lies in patches.
+One or two gaps break the downs where rivers pass. Sandy heath (pine and birch) lies in patches. The moor
+has rounded tops cut by winding dales; the downs' dry valleys wander east down the dip slope; knolls rise
+out of the vale.
+
+**The coast** is a 2D shore: the rows' line pushed out into headlands and in into coves at three scales;
+the sea is what the open sea reaches (islets stay). Every tile knows its distance to the shore. Beaches
+of 1-6 tiles with dunes behind the wide ones, shingle and rock under cliffs and headlands, salt marsh round
+the estuary, and a spit of shingle and sand growing across part of the estuary's mouth.
 
 **Rivers** are the land's own drainage (a priority flood on 64 m cells): the longest stream first,
 tributaries meeting it at its level, meanders, weirs where the water steps down, an estuary where the
@@ -52,10 +59,13 @@ gives the tile's **style**:
 Streets are made as the fields are: the land between the roads in a block, split again and again,
 **each split line a street** (one tile wide, along the road the block lies on: straight, at 45 degrees,
 kinked, or bowed). Lines that reach no road are given back to the land. Houses fill every plot along
-today's streets, facing them; the insides of blocks are back gardens, or allotments (to 1945) and greens
+today's streets, facing them (slid along a staircase street to fit); the insides of blocks are back gardens, or allotments (to 1945) and greens
 (the estates) where they are big. A park with trees round its edge off the old core; the river's bank
 in town a green; the port's waterfront a paved quay. The rings beyond today's edge, up to half the
-radius again, are the town's **plan** (`plan_road` tiles opening at the population the town had when
+radius again, are the town's **plan**. The old core's blocks are always crooked (lanes that turn); a later
+district now and then lies across its road rather than along it. The edge frays: ribbon houses along the
+roads out with gaps, allotments, a playing field ringed with poplars, a big house in a park, a works by the
+road (1928-1990). Villages have a green with trees round it. The rings beyond today's edge are also the (`plan_road` tiles opening at the population the town had when
 that ring was built), so towns grow on in the same pattern.
 
 ## Roads
@@ -65,8 +75,13 @@ A relative neighbourhood graph by class: trunk roads between the towns and citie
 an A* search over 32 m cells that prices climbs, rivers (bridges where narrow), the old woods and the
 scarp, prefers roads already laid (the network shares its trunks), and wanders by a keyed amount (lanes
 most). The path is simplified and laid in the road model's eight headings (`roads-core`, api.md 24):
-runs along the axes and at 45 degrees, bends drawn as arcs. **Motorways** (from 1960) between the
-cities wait for `roads-core`'s motorway class and interchanges.
+laid with `tool::road_polyline` (runs in eight headings, big curves fitted at the bends, bridges over
+water), in halves where the tool refuses a whole line. **Motorways**: every link is planned for every start
+year with the year it opens (the nearest two cities in the 1960s, the rest of the cities' graph in the
+1970s-80s, each city to its biggest town 1995-2010), routed clear of the towns and their plans over 64 m
+cells with long legs. Links open by the start year are laid now (as marked arterials until `roads-core`'s
+motorway class has its bridges); the rest go to `roads-core`'s `plan_motorway` (api.md 24.6), whose yearly
+step lays them in a running game.
 
 ## Farms and fields
 
@@ -75,9 +90,12 @@ lane to the nearest road, or reached by their own field track. Each farm has a k
 mixed, dairy, hill, market garden) and a harvest timing (the stage bits: on time, a week early, a week
 late, two weeks late, shared by its fields).
 
-Fields: the open land between roads, rivers and places is split recursively (as the towns), along the
-lie of the roads round each block (axis or diagonal), the split lines often turning by 45 degrees part
-way (old enclosures). Field sizes by zone: 4 ha in the vale, 10 ha on the downs, smaller by the villages.
+Fields: the open land between roads, rivers and places is split recursively (as the towns). Each block
+lies along its roads, or along its contour where no road holds it, at any of sixteen angles, turned a
+little more on the clay and the moor than on the chalk; each line cuts across the block's longer side,
+turned a step off the block's lie, and old boundaries turn 22-45 degrees part way. A tile belongs to the
+side its centre is on; where a boundary steps round a tile's corner the step is cut into the tile's
+diagonal, so a boundary at any angle is a chain of straight and diagonal hedge pieces. Field sizes by zone: 4 ha in the vale, 10 ha on the downs, smaller by the villages.
 Each field's use comes from its farm, slope, wetness and nearness to a village. **The era:** after 1950 a
 farm's arable fields are thrown together (30 % of their boundaries by 1950, 55 % by 1975, 60 % after),
 never past ~40 ha; rape from 1970, maize from 1975; heath shrinks and plantations spread.
@@ -92,9 +110,11 @@ rivers' banks.
 
 ## Budget (agreed with `perf-cpu`)
 
-32 km, seed 3, 1965, on the build PC (MSVC, unity): 10.2 s, 27 MB save, 31,000 map objects (hedges as bits;
-the old generator made 712,000), 1,700 industries. Targets: under 8 s, peak under 1 GB, save under 40 MB,
-objects under 150,000.
+16 km on the small machine: 2.6-3.1 s, peak 307 MB. 32 km on the build PC: 27-29 MB save, ~33,000-47,000 map objects
+(hedges as bits; the old generator made 712,000), ~1,370 industries; its time on a quiet the build PC still to be
+measured (10.4 s before the towns' yards were deferred; the build PC at 100 % gave 120-760 s). Targets: under 8 s,
+peak under 1 GB, save under 40 MB, objects under 150,000. The generator leaves no undo records or events
+in the new game; while it runs, `World::defer_yards` leaves the towns' yards to one settle at the end.
 
 ## Commands
 

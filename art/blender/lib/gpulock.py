@@ -58,9 +58,20 @@ PLAYER_FLAG = os.path.join(os.path.dirname(LOCK_PATH), "player.lock")
 PLAYER_POLL = 20.0   # seconds between checks while the player plays
 
 
+FLAG_MAX_AGE = 960.0  # a job's player.lock older than this is stale (a measurement is at most 15 minutes)
+
+
+def _flag_fresh():
+    """player.lock exists and is younger than FLAG_MAX_AGE (one left behind by a run that ended must not stop the GPU)."""
+    try:
+        return time.time() - os.path.getmtime(PLAYER_FLAG) < FLAG_MAX_AGE
+    except OSError:
+        return False
+
+
 def _player_playing(flag_only=False):
-    """True while the player is playing: a Waybill.exe on screen (not a job's -RenderOffscreen run), or the flag file."""
-    if os.path.exists(PLAYER_FLAG):
+    """True while the player is playing: a Waybill.exe on screen (not a job's -RenderOffscreen run), or a fresh flag file."""
+    if _flag_fresh():
         return True
     if flag_only:
         return False
@@ -102,12 +113,100 @@ def _someone_waiting():
         return False
 
 
+SEATS_PATH = os.path.join(os.path.dirname(LOCK_PATH), "gpu.seats")   # how many render turns at once (a number, 1-4)
+LOG_PATH = os.path.join(os.path.dirname(LOCK_PATH), "gpu.log")       # who took the GPU, how long they waited and held
+TURN_SHARE = 60.0    # a turn that has held the GPU this long gives it up between calls while somebody waits
+_lock = None         # (file, seat, time taken, label) while this process holds a seat
+
+
+def _seats():
+    try:
+        with open(SEATS_PATH, encoding="utf-8") as f:
+            return max(1, min(4, int(f.read().strip())))
+    except (OSError, ValueError):
+        return 2
+
+
+def _log(event, label, **kw):
+    try:
+        extra = " ".join(f"{k}={v:.1f}" if isinstance(v, float) else f"{k}={v}" for k, v in kw.items())
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {os.getpid()} {os.environ.get('TTD_LABEL', '-')} {event} {extra} {label}\n")
+    except OSError:
+        pass
+
+
+def _acquire(label="", timeout=1200.0, poll=0.2):
+    """Waits for one of the GPU's seats (seat 0 is gpu.lock, the others gpu.lock.<n>; gpu.seats says how many) and
+    holds it. Never while a game runs on screen or player.lock exists. True when a seat was taken."""
+    global _lock
+    import msvcrt
+    os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
+    t0 = time.time()
+    t0 += _wait_for_player(label)
+    last_player = time.time()
+    # just released and somebody else is waiting: let them in first
+    if _last_release and time.time() - _last_release < STAND_BACK and _someone_waiting():
+        time.sleep(STAND_BACK + random.uniform(0.0, 1.0))
+    files = {}
+    try:
+        while True:
+            if _player_playing(flag_only=time.time() - last_player < PLAYER_POLL):
+                t0 += _wait_for_player(label)
+                last_player = time.time()
+            for seat in range(_seats()):
+                f = files.get(seat) or open(LOCK_PATH if seat == 0 else f"{LOCK_PATH}.{seat}", "a+b")
+                files[seat] = f
+                try:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                except OSError:
+                    continue
+                if _flag_fresh():       # a measurement began while we waited: give it back
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                    break
+                files.pop(seat)
+                _lock = (f, seat, time.time(), label)
+                waited = time.time() - t0
+                if waited > 2.0:
+                    print(f"gpu_lock: waited {waited:.1f} s for the GPU (seat {seat}) {label}", flush=True)
+                _log("take", label, seat=seat, waited=waited)
+                return True
+            if time.time() - t0 > timeout:
+                print(f"gpu_lock: waited {timeout:.0f} s, going ahead without it")
+                _log("timeout", label, waited=time.time() - t0)
+                return False
+            _mark_waiting()
+            time.sleep(poll + random.uniform(0.0, 0.1))
+    finally:
+        for f in files.values():
+            f.close()
+
+
+def _release():
+    global _lock, _last_release
+    if _lock is None:
+        return
+    f, seat, t, label = _lock
+    _lock = None
+    try:
+        import msvcrt
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    except OSError:
+        pass
+    f.close()
+    _last_release = time.time()
+    _log("give", label, seat=seat, held=time.time() - t)
+
+
 @contextlib.contextmanager
 def gpu_lock(timeout=1200.0, poll=0.2, label=""):
-    """Blocks until this process holds the GPU, for at most `timeout` seconds of waiting on other jobs (then goes ahead
-    anyway; time spent waiting for the game does not count). Yields True if the lock was taken. Released on exit, and by
-    Windows if the process dies."""
-    global _last_release, _held
+    """Blocks until this process holds a seat at the GPU, for at most `timeout` seconds of waiting on other jobs (then
+    goes ahead anyway; time spent waiting for the game does not count). Yields True if a seat was taken. Released on
+    exit, and by Windows if the process dies. Re-entrant."""
+    global _held
     if os.name != "nt":
         yield False
         return
@@ -115,56 +214,32 @@ def gpu_lock(timeout=1200.0, poll=0.2, label=""):
         yield True
         return
     try:
-        import msvcrt
-        os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
-        f = open(LOCK_PATH, "a+b")
+        got = _acquire(label, timeout, poll)
     except Exception as e:  # noqa: BLE001  (never let the lock itself break a render)
         print(f"gpu_lock: unavailable ({e}); rendering without it")
-        yield False
-        return
-    got = False
-    t0 = time.time()
-    t0 += _wait_for_player(label)
-    last_player = time.time()
+        got = False
+    _held = got
     try:
-        # just released and somebody else is waiting: let them in first
-        if _last_release and time.time() - _last_release < STAND_BACK and _someone_waiting():
-            time.sleep(STAND_BACK + random.uniform(0.0, 1.0))
-        while True:
-            # the game first: the flag file every poll, the process list every PLAYER_POLL seconds
-            if _player_playing(flag_only=time.time() - last_player < PLAYER_POLL):
-                t0 += _wait_for_player(label)
-                last_player = time.time()
-            try:
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-                if os.path.exists(PLAYER_FLAG):       # a measurement began while we waited: give it back
-                    f.seek(0)
-                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-                    continue
-                got = True
-                break
-            except OSError:
-                if time.time() - t0 > timeout:
-                    print(f"gpu_lock: waited {timeout:.0f} s, going ahead without it")
-                    break
-                _mark_waiting()
-                time.sleep(poll + random.uniform(0.0, 0.1))
-        waited = time.time() - t0
-        if waited > 2.0:
-            print(f"gpu_lock: waited {waited:.1f} s for the GPU {label}", flush=True)
-        _held = got
         yield got
     finally:
         _held = False
         if got:
-            try:
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-            except OSError:
-                pass
-            _last_release = time.time()
-        f.close()
+            _release()
+
+
+def _turn_yield(label):
+    """Inside a turn, between two calls: when the turn has held the GPU for TURN_SHARE seconds and somebody waits, or a
+    measurement or the player's game began, give it up (and the child's memory) and queue again."""
+    global _held
+    if not _held or _lock is None:
+        return
+    held = time.time() - _lock[2]
+    if _flag_fresh() or (held > TURN_SHARE and _someone_waiting()):
+        _stop_session()
+        _release()
+        _held = False
+        time.sleep(STAND_BACK + random.uniform(0.0, 1.0))
+        _held = _acquire(label)
 
 
 # ---------------------------------------------------------------- GPU work in a child process
@@ -204,6 +279,26 @@ def turn(label=""):
             _stop_session()
 
 
+SESSION_IDLE = 10.0  # a turn's child that has had no work this long exits (its video memory with it)
+_session_busy = False
+_session_last = 0.0
+_watch = None
+import threading as _threading  # noqa: E402
+_session_mutex = _threading.Lock()   # the watchdog and a starting job never touch the child at the same moment
+
+
+def _watchdog():
+    """Stops the turn's child when it has been idle SESSION_IDLE seconds or a measurement begins: a job may do minutes
+    of CPU work between two bakes, and the child would hold its ~2 GB all that time (perf-gpu saw 1.8 GB for 20 min)."""
+    while True:
+        time.sleep(1.0)
+        with _session_mutex:
+            if _session is None or _session_busy:
+                continue
+            if time.time() - _session_last > SESSION_IDLE or _flag_fresh():
+                _stop_session()
+
+
 def _stop_session():
     global _session
     if _session is None:
@@ -219,6 +314,21 @@ def _stop_session():
 def _session_job(job_path, label):
     """Runs one job in the turn's child (started on first use). Returns (ok, output lines)."""
     import bpy
+    import threading
+    global _session, _session_busy, _session_last, _watch
+    if _watch is None:
+        _watch = threading.Thread(target=_watchdog, daemon=True)
+        _watch.start()
+    with _session_mutex:
+        _session_busy = True
+    try:
+        return _session_job_run(job_path, label, bpy)
+    finally:
+        _session_busy = False
+        _session_last = time.time()
+
+
+def _session_job_run(job_path, label, bpy):
     global _session
     if _session is None or _session.poll() is not None:
         cmd = [bpy.app.binary_path, "-b", "--factory-startup", "--python", os.path.abspath(__file__), "--", "--serve"]
@@ -259,6 +369,9 @@ def _run_child(job, label=""):
     t_save = time.time() - t0
     try:
         if _in_turn:
+            _turn_yield(label)
+        t1 = time.time()
+        if _in_turn:
             ok, out = _session_job(job_path, label)
             how = "the turn's child"
         else:
@@ -277,6 +390,7 @@ def _run_child(job, label=""):
             if line.startswith(("gpuchild:", "Error", "Warning: ")):
                 print("  " + line)
         print(f"gpulock: {job['kind']} in {how} {time.time() - t0:.1f} s (copy {t_save:.1f} s) {label}", flush=True)
+        _log("work", label, kind=job["kind"], secs=time.time() - t1, copy=t_save, how=how.replace(" ", "_"))
         return res
     finally:
         for path in (blend, blend + "1", job_path, result_path):

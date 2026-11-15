@@ -694,8 +694,78 @@ def set_city():
 C.SETS["city"] = set_city
 
 
+# ================================================================ Ashcombe charabanc, 1913-1930
+
+def chara_1914(vid="bus_1914_chara_a", era=1913):
+    """A charabanc for outings: a bonneted chassis with a brass radiator, an open coachbuilt body of five rising rows of
+    buttoned benches, a door to each row on the kerb side, the hood folded at the back, a board along the side."""
+    v = C.Vehicle(vid, era, "bus")
+    L, W = 7.40, 2.20
+    y0 = -L / 2
+    r, tw = 0.45, 0.12
+    yfa, yra = y0 + 0.90, L / 2 - 1.75
+    track = 1.62
+    o = []
+    front, fa, ydash = rv_cab.bonneted(dict(y0=y0 + 0.15, bon_len=0.95, bon_w0=0.28, bon_w1=0.32, bon_z0=0.86, bon_z1=1.32, rad_w=0.26, rad_z0=0.74, rad_z1=1.38,
+                                            cab_len=0.0, cab_hw=W / 2, cab_z0=0.88, waist=1.45, roof=2.4, ya=yfa, r=r, track=track, wing_w=0.26, board_y1=L / 2 - 0.6,
+                                            board_z=0.70, chassis_z0=0.58, chassis_z1=0.78, style=1912, no_cab=True, boards=True, scuttle=0.14, louvres=0,
+                                            lamp_x=0.48, lamp_z=1.08, lamp_r=0.085))
+    o += front
+    yb0, yb1 = ydash, L / 2 - 0.05
+    zf, zs = 0.88, 1.42
+    # the open body: a floor, panelled sides with a moulding, the back; a door per row on the kerb side (+X)
+    o.append(rs.box(-W / 2, W / 2, yb0, yb1, zf - 0.08, zf, "m_wood", 0.006, "floor", "body"))
+    for sx in (-1, 1):
+        o.append(rs.box(sx * (W / 2 - 0.05), sx * W / 2, yb0, yb1, zf, zs, B1, 0.01, "side_panel", "body") if sx > 0 else
+                 rs.box(-W / 2, -(W / 2 - 0.05), yb0, yb1, zf, zs, B1, 0.01, "side_panel", "body"))
+        o.append(rs.tube([(sx * (W / 2 + 0.008), yb0 + 0.05, zs - 0.10), (sx * (W / 2 + 0.008), yb1 - 0.05, zs - 0.10)], 0.012, B2, 6, name="moulding", part="trim"))
+        o.append(rs.tube([(sx * (W / 2 + 0.006), yb0, zs + 0.01), (sx * (W / 2 + 0.006), yb1, zs + 0.01)], 0.022, "m_wood", 6, name="capping_rail", part="trim"))
+    o.append(rs.box(-W / 2, W / 2, yb1 - 0.05, yb1, zf, zs + 0.15, B1, 0.01, "back_panel", "body"))
+    rows = np.linspace(yb0 + 0.55, yb1 - 0.75, 5)
+    rise = 0.0
+    for k, yy in enumerate(rows):
+        zr = zf + rise
+        o += C.seat(-W / 2 + 0.10, W / 2 - 0.10, yy + 0.25, zr + 0.42, depth=0.42, back=0.50, slot="m_car_trim", facing=-1, name="bench")
+        o.append(rs.box(-W / 2 + 0.08, W / 2 - 0.08, yy - 0.05, yy + 0.50, zf, zr + 0.42, "m_wood", 0.006, "row_step", "body"))
+        o.append(rs.tube([(W / 2 + 0.003, yy - 0.18, zf + 0.04), (W / 2 + 0.003, yy - 0.18, zs - 0.02)], 0.004, NB, 5, name="door_seam", part="seams"))
+        o.append(rs.tube([(W / 2 + 0.003, yy + 0.42, zf + 0.04), (W / 2 + 0.003, yy + 0.42, zs - 0.02)], 0.004, NB, 5, name="door_seam", part="seams"))
+        o.append(rs.box(W / 2, W / 2 + 0.015, yy + 0.28, yy + 0.36, zs - 0.18, zs - 0.15, "m_brass", 0.002, "door_handle", "trim"))
+        rise += 0.06
+    # the hood folded at the back over its sticks, a windscreen for the driver
+    zh = zf + rise + 0.95
+    hood = rs.plate([(-W / 2 - 0.02, 0.0, 0.10), (W / 2 + 0.02, 0.0, 0.10), (W / 2 + 0.02, 0.30, 0.12), (-W / 2 - 0.02, 0.30, 0.12)], 0.42, "m_canvas", "-Y", yb1 - 0.55,
+                    name="folded_hood", part="hood", chamfer=0.08, grid=0.1)
+    rs.move(hood, 0, 0, zh - 0.15)
+    o.append(hood)
+    for sx in (-1, 1):
+        o.append(rs.tube([(sx * (W / 2 - 0.02), yb1 - 0.10, zs), (sx * (W / 2 - 0.02), yb1 - 0.35, zh)], 0.018, "m_wood", 6, name="hood_stick", part="hood"))
+    o.append(rs.plate([(-0.85, zs + 0.02, 0.02), (0.85, zs + 0.02, 0.02), (0.85, zs + 0.52, 0.02), (-0.85, zs + 0.52, 0.02)], 0.012, GLC, "-Y", yb0 + 0.02, name="windscreen",
+                      part="glass", chamfer=0.002, grid=0.0))
+    o.append(rs.tube([(-0.87, yb0 + 0.02, zs), (-0.87, yb0 + 0.02, zs + 0.55), (0.87, yb0 + 0.02, zs + 0.55), (0.87, yb0 + 0.02, zs)], 0.012, "m_brass", 6, name="screen_frame",
+                     part="trim"))
+    for sx in (-1, 1):
+        o.append(rs.box(sx * 0.42 - 0.04, sx * 0.42 + 0.04, y0 + 0.2, L / 2 - 0.1, 0.58, 0.78, NB, 0.006, "chassis_rail", "chassis"))
+        o += rs.leaf_spring(yra, 0.58, 1.1, 6, sx * 0.42, 0.07, "rear_spring", NB, 0.05, 0.012)
+        xa, xb = sorted((sx * (track / 2 - 0.14), sx * (track / 2 + 0.14)))
+        o.append(rs.box(xa, xb, yra - r - 0.10, yra + r + 0.10, zf - 0.08, zf - 0.05, B2, 0.006, "rear_wing", "wings"))
+        o += R.lamp_round(sx * (W / 2 - 0.12), yb1 + 0.02, 0.82, 0.04, 1, "emit_tail", "m_brass", "tail_lamp")
+    o.append(rs.tube([(-track / 2 + 0.2, yra, r), (track / 2 - 0.2, yra, r)], 0.05, NB, 10, name="axle", part="chassis"))
+    C.mark_dirt([q for q in o if q.get("part") in ("chassis", "wings", "body")], [(lambda P, N: 0.3 + 0.5 * (1 - story.ss(0.3, 1.2, P[:, 2])), (0.58, 0.52, 0.45))])
+    v.objs = o
+    wf = C.wheel("wheel_chara_1914_a", r, tw, "artillery", 0.36)
+    wr = C.wheel("wheel_chara_1914_r", r, tw + 0.05, "artillery", 0.36)
+    v.wheels = {wf.name: wf, wr.name: wr}
+    v.entries = R.wheel_entries(wf.name, [(yfa, True)], track, r) + R.wheel_entries(wr.name, [(yra, False)], track, r)
+    v.anchors = dict(fa)
+    v.anchors.update({"light_tail_l": (-(W / 2 - 0.12), yb1 + 0.05, 0.82), "light_tail_r": (W / 2 - 0.12, yb1 + 0.05, 0.82), "door_1": (W / 2, rows[0] + 0.12, 0.72),
+                      "door_2": (W / 2, rows[2] + 0.12, 0.72), "exhaust": (0.5, yb0 + 0.6, 0.40), "driver": (-0.5, yb0 + 0.55, 1.80)})
+    v.info = {"length": L, "width": None, "height": round(zh + 0.20, 3), "wheelbase": yra - yfa, "front_axle_y": yfa, "track": track, "era": era, "seats": 28, "max_speed_kmh": 30}
+    v.age = 0.55
+    return v
+
+
 def set_bus():
-    return [bus_1925_sd(), coach_1952(), coach_1988()] + bus_1998_artic()
+    return [bus_1925_sd(), coach_1952(), coach_1988(), chara_1914()] + bus_1998_artic()
 
 
 C.SETS["bus"] = set_bus

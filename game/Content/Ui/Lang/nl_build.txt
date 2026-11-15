@@ -350,3 +350,38 @@ nl: Ruimte voor een trein van {1} m om te wachten
 
 en: Click to build the airport (T turns it)
 nl: Klik om het vliegveld te bouwen (T draait het)
+
+# Night 4 (build-lead's pass5/build-lead)
+
+en: Point at the track where trains should stop: the arrow shows which way they run
+nl: Wijs naar het spoor waar treinen moeten stoppen: de pijl toont welke kant ze op rijden
+
+en: Click: trains running the arrow's way stop here (room for any train); drag along the track for a row
+nl: Klik: treinen die de kant van de pijl op rijden stoppen hier (ruimte voor elke trein); sleep langs het spoor voor een rij
+
+en: Click: trains running the arrow's way stop here (room for a train of {1} m); drag along the track for a row
+nl: Klik: treinen die de kant van de pijl op rijden stoppen hier (ruimte voor een trein van {1} m); sleep langs het spoor voor een rij
+
+en: Enter: {1}
+nl: Enter: {1}
+
+en: Embankment · {1} · up to {2} high
+nl: Dijk · {1} · tot {2} hoog
+
+en: Cutting · {1} · {2} deep
+nl: Ingraving · {1} · {2} diep
+
+en: {1} · {2} · {3} tall
+nl: {1} · {2} · {3} hoog
+
+en: Tunnel · {1} · {2} under
+nl: Tunnel · {1} · {2} diep
+
+en: Road · {1}
+nl: Weg · {1}
+
+en: Canal · {1}
+nl: Kanaal · {1}
+
+en: Lock · lifts {1}
+nl: Sluis · tilt {1}

@@ -12,6 +12,7 @@ namespace
 	{
 		TArray<FString> Parts;      // the literal pieces between the holes: Parts.Num() == Holes.Num() + 1
 		TArray<int32> Holes;        // the hole numbers (1..9), in English order
+		TArray<bool> Numeric;       // a hole written {n#} holds a number only ("{1#} of {2#}": "12 of 30", not "Click of ...")
 		FString Out;                // the translation, with {n}
 		int32 Literal = 0;          // letters of literal text (longer patterns are tried first)
 	};
@@ -34,7 +35,16 @@ namespace
 			{
 				P.Parts.Add(Lit); Lit.Reset();
 				P.Holes.Add(En[At + 1] - TEXT('0'));
+				P.Numeric.Add(false);
 				At += 3;
+				continue;
+			}
+			if (En[At] == TEXT('{') && At + 3 < En.Len() && FChar::IsDigit(En[At + 1]) && En[At + 2] == TEXT('#') && En[At + 3] == TEXT('}'))
+			{
+				P.Parts.Add(Lit); Lit.Reset();
+				P.Holes.Add(En[At + 1] - TEXT('0'));
+				P.Numeric.Add(true);
+				At += 4;
 				continue;
 			}
 			Lit.AppendChar(En[At]);
@@ -96,6 +106,12 @@ namespace
 			// a hole holds a name or a number, never a following sentence (the core appends sentences)
 			const FString& Got = Caught[FMath::Clamp(P.Holes[h], 0, 9)];
 			if (Got.Contains(TEXT(". "), ESearchCase::CaseSensitive)) { return false; }
+			if (P.Numeric[h])
+			{
+				bool bDigit = false, bOther = false;
+				for (TCHAR C : Got) { bDigit |= FChar::IsDigit(C); bOther |= !(FChar::IsDigit(C) || C == TEXT(',') || C == TEXT('.') || C == TEXT('-') || C == TEXT('+')); }
+				if (!bDigit || bOther) { return false; }
+			}
 			// a hole at an open end ("{1} of {2}") holds a few words at most, or "Click to build the airport" would read
 			// as "{1} to {2}"
 			if ((h == 0 && P.Parts[0].IsEmpty()) || (h + 1 == P.Holes.Num() && Next.IsEmpty()))
@@ -149,6 +165,29 @@ namespace
 				if (Hits == 0) { return false; }
 				Tr = FString::Join(Sentences, TEXT(" "));
 				bHit = true;
+			}
+			if (!bHit)
+			{
+				// A text made of a known piece and a name or a number ("The first train reaches " + a town, "The Gazette · "
+				// + a date): the longest known beginning that ends between words, the rest kept (or translated if known).
+				// A one-word beginning only when the rest holds no words ("Track 310 m"), so no sentence comes out half
+				// Dutch, half English.
+				for (int32 Cut = Core.Len() - 1; Cut > 0 && !bHit; --Cut)
+				{
+					if (Core[Cut] != TEXT(' ')) { continue; }
+					const FString Head = Core.Left(Cut).TrimEnd();
+					const FString* Known = GTable.Exact.Find(Head);
+					if (!Known) { continue; }
+					const FString Rest = Core.Mid(Cut + 1);
+					bool bRestWords = false;
+					int32 Run = 0;
+					for (TCHAR C : Rest) { Run = FChar::IsAlpha(C) ? Run + 1 : 0; bRestWords |= Run >= 3; }
+					int32 HeadWords = 1;
+					for (TCHAR C : Head) { HeadWords += C == TEXT(' ') ? 1 : 0; }
+					if (HeadWords < 2 && bRestWords) { break; }
+					Tr = *Known + TEXT(" ") + HoleText(Rest, Depth);
+					bHit = true;
+				}
 			}
 			if (!bHit) { return false; }
 		}

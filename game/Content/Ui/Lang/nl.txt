@@ -670,8 +670,6 @@ nl: trein staat
 en: trains stand
 nl: treinen staan
 
-en: {1} {2} on {3} {4}.
-nl: {1} {2} op {3} {4}.
 
 en: line calls
 nl: lijn stopt
@@ -1288,7 +1286,7 @@ nl: heeft een zweefbaan nodig
 en: since {1}
 nl: sinds {1}
 
-en: {1} to {2}
+en: {1#} to {2#}
 nl: {1} tot {2}
 
 en: Top speed
@@ -2416,7 +2414,7 @@ nl: {1} verdiend sinds het begin
 en: no line
 nl: geen lijn
 
-en: {1} of {2}
+en: {1#} of {2#}
 nl: {1} van {2}
 
 en: station · {1} {2}
@@ -2485,7 +2483,7 @@ nl: Geschiedenis
 en: {1} of {2} aboard
 nl: {1} van {2} aan boord
 
-en: {1} of {2} {3}
+en: {1#} of {2#} {3}
 nl: {1} van {2} {3}
 
 en: {1} / {2} mail bags
@@ -2578,8 +2576,6 @@ nl: Aan boord
 en: of
 nl: van
 
-en: of {1}{2} {3}
-nl: van {1}{2} {3}
 
 en: for
 nl: voor
@@ -2770,8 +2766,6 @@ nl: vorige maand: {1} weg, {2} binnen{3}
 en: , {1} gave up
 nl: , {1} gaven het op
 
-en: {1} for {2}
-nl: {1} voor {2}
 
 en: cannot get there
 nl: komen er niet
@@ -2806,7 +2800,7 @@ nl: {1} huizen
 en: Carried by the railway
 nl: Vervoerd door de spoorweg
 
-en: {1} of {2}{3}
+en: {1#} of {2#}{3}
 nl: {1} van {2}{3}
 
 en: No train has called here yet.

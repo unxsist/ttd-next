@@ -22,19 +22,19 @@ nl: zijn eerste station
 en: the next station
 nl: het volgende station
 
-en: train {1}
+en: train {1#}
 nl: trein {1}
 
 en: the {1} train
 nl: de trein van {1}
 
-en: {1} train {2}
+en: {1} train {2#}
 nl: trein {2} van {1}
 
-en: bus {1}
+en: bus {1#}
 nl: bus {1}
 
-en: lorry {1}
+en: lorry {1#}
 nl: vrachtwagen {1}
 
 en: the {1} bus
@@ -43,10 +43,10 @@ nl: de bus van {1}
 en: the {1} lorry
 nl: de vrachtwagen van {1}
 
-en: the {1} bus {2}
+en: the {1} bus {2#}
 nl: bus {2} van {1}
 
-en: the {1} lorry {2}
+en: the {1} lorry {2#}
 nl: vrachtwagen {2} van {1}
 
 en: t of {1}

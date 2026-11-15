@@ -548,6 +548,7 @@ public:
 		int32 SteepOneIn = 0;
 		uint8 HeightMode = 0;            // EWbHeightMode: 0 follow the land, 1 keep level, 2 no bridges or tunnels
 		int32 GradeTiles = 1, EndNudge = 0;
+		bool bRoadDirect = false;        // road: one corner (true) or the way round what is there
 		FString Joins;
 		TArray<FWbToolPart> Parts;
 		TArray<FWbToolProfilePt> Profile;
@@ -689,7 +690,8 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	// the new game form
 	FString NgCompany = TEXT("Marlvale Railway");
 	int32 NgCardSlot[2] = { 2, 4 };   // night 3: the size last chosen on the Marlvale and Sallowwold cards (their NgMap slots)
-	int32 NgMap = 2, NgSeed = 7, NgMode = 0;   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
+	int32 NgMap = 2, NgSeed = 7, NgMode = 0;
+	static bool bRegionMaker;           // perf-cpu's region maker is in this build: the region is made for any year (WbUiMenus.cpp)   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
 	// The decades: when a game begins, and how fast its years go (content/eras.wbdata).
 	struct FNgEra { FString Id, Name; int32 From = 1850; };
 	struct FNgPace { FString Id, Name; int32 Ticks = 14400; bool bDefault = false; };

@@ -946,7 +946,9 @@ void FWbUi::DrawNewGame()
 	FWbUiAction Ask;
 	NgYear = FMath::Clamp(NgYear, 1850, 2050);
 	const bool bHollow = NgMap == 3, bRegion = NgMap == 6;      // night 3: the 32 km region starts from a made save, in 1935
-	const int32 YearNow = bHollow ? 1905 : bRegion ? 1935 : NgYear;      // Hollowbrook is kept as it was made; the year chosen waits for the others
+	// Quality pass: with perf-cpu's region maker in the build the region is made for any year, on its own thread.
+	const bool bRegionAnyYear = bRegion && FWbUi::bRegionMaker;
+	const int32 YearNow = bHollow ? 1905 : bRegion && !bRegionAnyYear ? 1935 : NgYear;      // Hollowbrook is kept as it was made; the year chosen waits for the others
 	// ---- left: the company, the county, when it begins ----
 	{
 		const float X = Body.X + 10.0f, Wd = ColW - 20.0f;
@@ -1091,7 +1093,7 @@ void FWbUi::DrawNewGame()
 		HLine(Body.X, Body.Y + 351.0f, ColW, P->Line);
 		D.TextBox(X, Body.Y + 360.0f, 20.0f, TEXT("When it begins"), FHead, P->Text2);
 		static const TArray<FString> YearPresets = { TEXT("1850"), TEXT("1905"), TEXT("1920"), TEXT("1955"), TEXT("1995"), TEXT("2030") };
-		if (bHollow || bRegion) { D.TextBox(X, Body.Y + 386.0f, 20.0f, bHollow ? TEXT("Hollowbrook is kept as it was: spring 1905.") : TEXT("The region begins in 1935."), FBody, P->Text2); }
+		if (bHollow || (bRegion && !bRegionAnyYear)) { D.TextBox(X, Body.Y + 386.0f, 20.0f, bHollow ? TEXT("Hollowbrook is kept as it was: spring 1905.") : TEXT("The region begins in 1935."), FBody, P->Text2); }
 		else
 		{
 			int32 PresetAt = INDEX_NONE;
@@ -1234,7 +1236,8 @@ void FWbUi::DrawNewGame()
 	const bool bStart = (Btn(MakeId(TEXT("ng.start")), StartR, TEXT("Start"), nullptr, EWbBtn::Primary, nullptr, TEXT("Enter"), 2, false, bNoCounty) || ListDo == 1) && !bNoCounty;
 	ListDo = 0;
 	// A county is made as it stands in its year (the towns grown, the roads paved): that takes a moment, said here.
-	const FString FootNote = bRegion ? FString(TEXT("The region is loaded as it was made: towns far apart, room for airports."))
+	const FString FootNote = bRegionAnyYear ? FString(TEXT("The region is made for its year when you start: about a minute, while you watch."))
+		: bRegion ? FString(TEXT("The region is loaded as it was made: towns far apart, room for airports."))
 		: YearNow != 1905 ? FString::Printf(TEXT("The county is made as it stands in %d when you start: %s."), YearNow, NgMap == 2 || NgMap == 5 ? TEXT("about half a minute") : TEXT("a few seconds"))
 		: NgMap == 1 ? FString(TEXT("A new county takes a few seconds to make.")) : FString(TEXT("You can save at any time; the game also saves itself."));
 	D.TextBox(Foot.X, Foot.Y + 15.0f, 16.0f, FootNote, FCap, P->Text3, StartR.X - 6.0f - Foot.X, 1.0f);

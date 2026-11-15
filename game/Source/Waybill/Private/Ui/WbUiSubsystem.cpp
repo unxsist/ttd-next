@@ -640,6 +640,7 @@ void UWbUiSubsystem::CopyToolLine(const FWbBuildState& St)
 	L.HeightMode = uint8(St.HeightMode);
 	L.GradeTiles = St.GradeTiles;
 	L.EndNudge = St.EndNudge;
+	L.bRoadDirect = St.bRoadDirect;
 	L.bOn = St.bHasPlan && (St.Parts.Num() > 0 || St.Profile.Num() > 1);
 	if (!L.bOn) { L.Parts.Reset(); L.Profile.Reset(); L.Fixes.Reset(); return; }
 	L.bPlanning = St.bPlanning;

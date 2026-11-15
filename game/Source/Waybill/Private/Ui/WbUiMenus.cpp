@@ -3,6 +3,12 @@
 // Marlvale or from a county made from a seed; the world under the main menu and its drifting camera.
 #include "Ui/WbUiSubsystem.h"
 #include "WbLoading.h"
+#if __has_include("WbRegionMaker.h")
+#include "WbRegionMaker.h"      // perf-cpu: the region made for any year on its own thread
+#define WB_UI_REGION_MAKER 1
+#else
+#define WB_UI_REGION_MAKER 0
+#endif
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
 #include "WbAudioEvents.h"
@@ -609,8 +615,32 @@ void UWbUiSubsystem::Travel(const FString& Options, const FString& What, const F
 
 // ------------------------------------------------------------------------------------------------ a new game
 
+bool FWbUi::bRegionMaker = WB_UI_REGION_MAKER != 0;
+
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
+#if WB_UI_REGION_MAKER
+	if (A.A == TEXT("region") && A.List.IsValidIndex(2) && A.List[2] != 1935)
+	{
+		// Quality pass: the region in the year chosen, made by the core's generator on a thread of its own (perf-cpu's
+		// FWbRegionMaker); the curtain shows its stages and the game loads it when it is written. 1935 keeps the region
+		// made at package time until this has been smoked.
+		if (RegionJob.IsValid() && !RegionJob->bDone) { OutProblem = TEXT("The region is still being made."); return false; }
+		const int32 Year = FMath::Clamp(A.List[2], 1850, 2050);
+		const FString Base = FString::Printf(TEXT("Region_%d"), Year);
+		const FString Out = FPaths::ConvertRelativePathToFull(FWbSimBridge::SaveDir() / (Base + TEXT(".wbsave")));
+		RegionJob = FWbRegionMaker::Start(uint64(FMath::Max(A.List[0], 1)), 4096, Year, FPaths::ConvertRelativePathToFull(Wb::DataDir() / TEXT("content")), Out);
+		RegionBase = Base; RegionCompany = A.Text; RegionYear = Year;
+		Ui->bLoading = true;
+		Ui->LoadingCaption = TEXT("MAKING THE REGION");
+		Ui->LoadingWhat = FString::Printf(TEXT("The region as it stands in %d"), Year);
+		Ui->Screens.Reset();
+		FWbLoading::Begin(Ui->LoadingWhat, Ui->LoadingCaption, FWbLoading::EraPicture(Year));
+		Ui->SetLoadingPicture(FWbLoading::EraPicture(Year));
+		UE_LOG(LogWb, Display, TEXT("LogWb: interface: making the region as it stands in %d (seed %d)"), Year, A.List[0]);
+		return true;
+	}
+#endif
 	if (A.A == TEXT("region"))
 	{
 		// Night 3: the 32 km region is a game made at package time (core 5's `region --seed 3 --size 4096 --year 1935`),
@@ -956,7 +986,7 @@ void UWbUiSubsystem::TickLoading()
 	// The curtain of a level that has loaded stays until the world says it is ready (FWbLoading::End, perf-cpu's
 	// stages). A world that reports no stages of its own is taken as ready once its simulation is in and it has drawn
 	// a few frames; nothing keeps the curtain up for more than two minutes.
-	if (!Ui->bLoading || TravelIn > 0 || (WS && WS->MakeJob.IsValid())) { return; }
+	if (!Ui->bLoading || TravelIn > 0 || (WS && WS->MakeJob.IsValid()) || RegionJob.IsValid()) { return; }
 	const FWbLoading::FView L = FWbLoading::Read();
 	if (L.Serial != LoadingSerial) { return; }      // a load of the menus' own (a county being made) or none
 	++LoadingFrames;
@@ -985,6 +1015,36 @@ void UWbUiSubsystem::TickMenus(float DeltaTime)
 	}
 	PollPreview();
 	TickLoading();
+#if WB_UI_REGION_MAKER
+	if (RegionJob.IsValid())
+	{
+		FWbLoading::Step(*RegionJob->StageName(), float(RegionJob->Permille.load()) / 1000.0f);
+		if (RegionJob->bDone)
+		{
+			const TSharedPtr<FWbRegionJob, ESPMode::ThreadSafe> Job = RegionJob;
+			RegionJob.Reset();
+			if (Job->bOk)
+			{
+				FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"name\":\"Region, %d\",\"map\":\"Region\"}"), RegionYear), *(FWbSimBridge::SaveDir() / (RegionBase + TEXT(".json"))));
+				GWbLoadedView.bOn = false;
+				GWbMapName = TEXT("Region");
+				GWbUiInGame = true;
+				UE_LOG(LogWb, Display, TEXT("LogWb: interface: the region of %d was made in %.1f s"), RegionYear, Job->Seconds);
+				Travel(TEXT("load=") + RegionBase, FString::Printf(TEXT("The region, %d"), RegionYear), FWbLoading::EraPicture(RegionYear), TEXT("NEW GAME \u00B7 ") + RegionCompany.ToUpper());
+			}
+			else
+			{
+				FWbLoading::End();
+				Ui->bLoading = false;
+				Ui->bStartScreen = true;
+				Ui->PushScreen(EWbScreen::NewGame);
+				Ui->ScreenNote = FString::Printf(TEXT("The region could not be made as it stands in %d."), RegionYear);
+				Ui->ScreenNoteAt = Ui->Now;
+				UE_LOG(LogWb, Warning, TEXT("LogWb: interface: the region of %d could not be made: %s"), RegionYear, *Job->Error);
+			}
+		}
+	}
+#endif
 	// A new game's county, made in its year: start the game when it is there.
 	if (WS && WS->MakeJob.IsValid() && WS->MakeJob->bDone)
 	{

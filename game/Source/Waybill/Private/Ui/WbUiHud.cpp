@@ -366,7 +366,7 @@ void FWbUi::DrawBuildBar()
 	auto TipOf = [&](const FWbVmTool& T, const FString& Key)
 	{
 		FString Desc = T.Desc;
-		if (T.Id == TEXT("road")) { Desc += FString::Printf(TEXT(" Hold %s for a road with one corner."), *KeyText(TEXT("opt.straight"))); }
+		if (T.Id == TEXT("road")) { Desc += FString::Printf(TEXT(" %s changes how it finds its way."), *KeyText(TEXT("build.shape"))); }
 		return FWbTip{ T.Name, Key, Desc, T.bReady && T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 };
 	};
 	auto ToolsOf = [&](const TArray<int32>& List)

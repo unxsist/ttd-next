@@ -51,6 +51,7 @@ bool FWbUi::BuildKey(const FKey& Key)
 	// mid-drag; every other key stays the camera's.
 	const bool bTrack = Tool == TEXT("track"), bRoad = Tool == TEXT("road");
 	if ((!bTrack && !bRoad) || !OnBuildKey || bDemo) { return false; }
+	if (bRoad && KeyIs(Key, TEXT("opt.1"))) { SetTool(Tool, ToolOption == 1 ? 0 : 1); return true; }      // street or main road
 	if (KeyIs(Key, TEXT("build.shape")))
 	{
 		if (bTrack) { SetTool(Tool, ToolOption == 1 ? 0 : 1); }
@@ -73,10 +74,20 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 	// ---- the settings, each a chip with its value and its key; a click steps it, its tooltip names every choice
 	struct FChip { FString Icon, Value, Key, Title, Desc; const TCHAR* Do; };
 	TArray<FChip, TInlineAllocator<3>> Chips;
+	if (bTrack)
 	{
-		const bool bLate = bTrack ? ToolOption == 1 : false;
+		const bool bLate = ToolOption == 1;
 		Chips.Add({ IconOr(bLate ? TEXT("bend_late") : TEXT("bend_first"), TEXT("track")), bLate ? TEXT("Slant first") : TEXT("Straight first"), KeyText(TEXT("build.shape")),
 			TEXT("Shape of the route"), TEXT("Straight first runs straight on, then slants across to the pointer; slant first slants at once. The key swaps them, also while dragging."), TEXT("shape") });
+	}
+	else
+	{
+		// The road: what kind (the tool's option) and how it finds its way.
+		const bool bMain = ToolOption == 1;
+		Chips.Add({ IconOr(TEXT("road_piece"), TEXT("road")), bMain ? TEXT("Main road") : TEXT("Street"), KeyText(TEXT("opt.1")),
+			TEXT("Kind of road"), TEXT("A street is what towns build; a main road is wider, for traffic between towns."), TEXT("class") });
+		Chips.Add({ IconOr(L.bRoadDirect ? TEXT("bend_first") : TEXT("road"), TEXT("road")), L.bRoadDirect ? TEXT("One corner") : TEXT("Finds its way"), KeyText(TEXT("build.shape")),
+			TEXT("Shape of the road"), TEXT("Finds its way goes round houses and water and joins the streets; one corner runs straight, turns once, and runs straight to the pointer."), TEXT("shape") });
 	}
 	if (bTrack)
 	{
@@ -189,6 +200,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		if (Click(MakeId(MakeId(TEXT("linechip")), uint32(i)), B, &bHover, &bHeld))
 		{
 			if (FCString::Strcmp(C.Do, TEXT("shape")) == 0 && bTrack) { SetTool(Tool, ToolOption == 1 ? 0 : 1); }
+			else if (FCString::Strcmp(C.Do, TEXT("class")) == 0) { SetTool(Tool, ToolOption == 1 ? 0 : 1); }
 			else if (OnBuildKey) { OnBuildKey(C.Do); }
 		}
 		if (bHover) { Tip(B, FWbTip{ C.Title, C.Key, C.Desc, FString(), 1 }); }

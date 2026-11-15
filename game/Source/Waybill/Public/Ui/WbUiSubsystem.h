@@ -195,7 +195,11 @@ private:
 	FCostAcc UiCost, LastCost;
 	void ReportCost();
 	bool bToolLineSample = false;
-	bool bWasLaying = false;     // scripts: "toolline sample", a stand-in line for review shots
+	bool bWasLaying = false;
+	// Quality pass: a new game's region being made for its year (perf-cpu's FWbRegionMaker; WbUiMenus.cpp)
+	TSharedPtr<struct FWbRegionJob, ESPMode::ThreadSafe> RegionJob;
+	FString RegionBase, RegionCompany;
+	int32 RegionYear = 1935;     // scripts: "toolline sample", a stand-in line for review shots
 	int32 AutosaveMonth = -1;     // the economy month the last autosave (or the start) was at
 	double DriftT = 0.0;
 	FString ThumbFor;             // the saved game whose picture the next screenshot is (no interface on it)

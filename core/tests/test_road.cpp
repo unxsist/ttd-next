@@ -1341,3 +1341,35 @@ WB_TEST(the_road_authority_gives_a_town_near_its_new_motorway_a_way_on) {
     WB_EXPECT_EQ(w.map.road_links.size(), 4u);
     WB_EXPECT(w.map.road_bridges.size() >= 1u);
 }
+
+WB_TEST(a_save_from_before_the_road_geometry_loads_and_its_buses_run_on) {
+    // A running road game saved, then its 'RGEO' block taken out: what a save from before this pass looks like.
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    for (int t = 0; t < 30 * 90; ++t) w.step();
+    std::vector<u8> raw;
+    w.save_snapshot_raw(raw);
+    const u8 tag[4] = {'R', 'G', 'E', 'O'};
+    std::size_t at = 0;
+    for (std::size_t i = 0; i + 8 <= raw.size(); ++i)
+        if (std::equal(tag, tag + 4, raw.begin() + static_cast<std::ptrdiff_t>(i))) at = i;
+    WB_EXPECT(at != 0);
+    const u32 n = static_cast<u32>(raw[at + 4]) | (static_cast<u32>(raw[at + 5]) << 8) | (static_cast<u32>(raw[at + 6]) << 16) | (static_cast<u32>(raw[at + 7]) << 24);
+    raw.erase(raw.begin() + static_cast<std::ptrdiff_t>(at), raw.begin() + static_cast<std::ptrdiff_t>(at + 8 + n));
+    World old;
+    std::string err;
+    const bool loaded = old.load_snapshot(raw.data(), raw.size(), w.content, &err);
+    if (!loaded) std::printf("  load: %s\n", err.c_str());
+    WB_EXPECT(loaded);
+    if (!loaded) return;
+    u32 arrivals = 0;
+    for (int t = 0; t < 30 * 300; ++t) {
+        old.step();
+        for (const Event& e : old.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        old.events.clear();
+    }
+    std::printf("  an old save's buses: %u arrivals in 5 minutes\n", arrivals);
+    WB_EXPECT(arrivals >= 4);
+}

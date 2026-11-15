@@ -46,7 +46,7 @@ def barge_hull():
     def slots(ym, zm, r):
         if r >= H.R_DECK:
             hf, _, _ = H.hold_at(ym)
-            return "m_hull_black" if (hf > 0.5 and r > H.R_DECK) else DECK
+            return "m_ship_oxide" if (hf > 0.5 and r > H.R_DECK) else DECK
         return None
     ob = H.build(top=P1, deck=DECK, under="nosnow_hull_under", boot=BLK, slot_fn=slots, name="barge", cap_rear=P1)
     rs.move(ob, 0.0, cy, 0.0)

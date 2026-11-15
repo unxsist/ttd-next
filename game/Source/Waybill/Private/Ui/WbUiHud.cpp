@@ -366,6 +366,7 @@ void FWbUi::DrawBuildBar()
 	auto TipOf = [&](const FWbVmTool& T, const FString& Key)
 	{
 		FString Desc = T.Desc;
+		if (T.Id == TEXT("road")) { Desc += FString::Printf(TEXT(" Hold %s for a road with one corner."), *KeyText(TEXT("opt.straight"))); }
 		return FWbTip{ T.Name, Key, Desc, T.bReady && T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 };
 	};
 	auto ToolsOf = [&](const TArray<int32>& List)
@@ -586,6 +587,7 @@ void FWbUi::DrawToolOptions()
 	// A station or a depot can be turned before it is placed (the world takes the key while such a tool is in hand).
 	static const TCHAR* const Turnable[] = { TEXT("station"), TEXT("depot"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"), TEXT("water.quay"), TEXT("water.shipyard"), TEXT("air.airport") };
 	for (const TCHAR* Tn : Turnable) { if (T->Id == Tn && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("opt.rotate")), F6, P->Text2 }); Runs.Add({ TEXT(" turns it"), F4, P->Text3 }); } }
+	if (T->Id == TEXT("road") && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("opt.straight")), F6, P->Text2 }); Runs.Add({ TEXT(" one corner"), F4, P->Text3 }); }
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }
 	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);

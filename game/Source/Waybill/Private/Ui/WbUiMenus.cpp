@@ -53,12 +53,12 @@ namespace
 	FLoadedView GWbLoadedView;
 	FString GWbMapName = TEXT("Marlvale");      // the county of the game being played, as the saves name it
 
-	FKey* CamKeys() { static FKey Keys[13]; return Keys; }      // NumWorldKeys
+	FKey* CamKeys() { static FKey Keys[14]; return Keys; }      // NumWorldKeys
 	// The world's keys, by the index the world reads them with (AWbCameraPawn::KeyFor(i, default)): 11 and 12 are the
 	// building engineer's (night 3): go to the selection, and turn a station or depot before placing it.
-	constexpr int32 NumWorldKeys = 13;
+	constexpr int32 NumWorldKeys = 14;      // 13: hold for a road with one corner (Engine A, night 3)
 	const TCHAR* const CamKeyIds[NumWorldKeys] = { TEXT("cam.fwd"), TEXT("cam.back"), TEXT("cam.left"), TEXT("cam.right"), TEXT("cam.turn_left"), TEXT("cam.turn_right"),
-		TEXT("cam.tilt_up"), TEXT("cam.tilt_down"), TEXT("cam.zoom_in"), TEXT("cam.zoom_out"), TEXT("cam.home"), TEXT("cam.focus"), TEXT("opt.rotate") };
+		TEXT("cam.tilt_up"), TEXT("cam.tilt_down"), TEXT("cam.zoom_in"), TEXT("cam.zoom_out"), TEXT("cam.home"), TEXT("cam.focus"), TEXT("opt.rotate"), TEXT("opt.straight") };
 
 	bool IsScriptRun() { FString V; return FParse::Value(FCommandLine::Get(), TEXT("wbuiscript="), V); }
 	/** A scripted run starts from the default settings unless it is the test of keeping them (-wbkeepsettings). */

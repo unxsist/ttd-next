@@ -98,6 +98,7 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("opt.4")), TEXT("Option 4 of the tool in hand"), TEXT("Building"), EKeys::R },
 		{ FName(TEXT("opt.5")), TEXT("Option 5 of the tool in hand"), TEXT("Building"), EKeys::T },
 		{ FName(TEXT("opt.rotate")), TEXT("Turn a station or depot before placing it"), TEXT("Building"), EKeys::R },
+		{ FName(TEXT("opt.straight")), TEXT("Hold for a road with one corner"), TEXT("Building"), EKeys::LeftShift },
 		{ FName(TEXT("win.trains")), TEXT("Buy trains"), TEXT("Windows"), EKeys::V },
 		{ FName(TEXT("win.lines")), TEXT("Lines"), TEXT("Windows"), EKeys::L },
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },
@@ -122,7 +123,7 @@ FString WbKeyLabel(const FKey& Key)
 		{ EKeys::Escape, TEXT("Esc") }, { EKeys::Delete, TEXT("Del") }, { EKeys::Insert, TEXT("Ins") }, { EKeys::PageUp, TEXT("PgUp") }, { EKeys::PageDown, TEXT("PgDn") },
 		{ EKeys::BackSpace, TEXT("Backspace") }, { EKeys::Comma, TEXT(",") }, { EKeys::Period, TEXT(".") }, { EKeys::Slash, TEXT("/") }, { EKeys::Semicolon, TEXT(";") },
 		{ EKeys::LeftBracket, TEXT("[") }, { EKeys::RightBracket, TEXT("]") }, { EKeys::Backslash, TEXT("\\") }, { EKeys::Apostrophe, TEXT("'") }, { EKeys::Tilde, TEXT("`") },
-		{ EKeys::CapsLock, TEXT("Caps") }, { EKeys::Multiply, TEXT("Num *") }, { EKeys::Divide, TEXT("Num /") }, { EKeys::Decimal, TEXT("Num .") } };
+		{ EKeys::CapsLock, TEXT("Caps") }, { EKeys::LeftShift, TEXT("Shift") }, { EKeys::RightShift, TEXT("Shift") }, { EKeys::LeftControl, TEXT("Ctrl") }, { EKeys::LeftAlt, TEXT("Alt") }, { EKeys::Multiply, TEXT("Num *") }, { EKeys::Divide, TEXT("Num /") }, { EKeys::Decimal, TEXT("Num .") } };
 	for (const FName2& N : Named) { if (Key == N.Key) { return N.Text; } }
 	FString Name = Key.GetFName().ToString();
 	static const TCHAR* Digits[10] = { TEXT("Zero"), TEXT("One"), TEXT("Two"), TEXT("Three"), TEXT("Four"), TEXT("Five"), TEXT("Six"), TEXT("Seven"), TEXT("Eight"), TEXT("Nine") };

@@ -242,7 +242,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4656184,
+ "bytes": 4656192,
  "problems": [],
  "notes": "Starling electric unit, motor car (1932). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. Electric unit: emu_1932_a_cab + emu_1932_a_mid + emu_1932_a_cab_rear (the cab car turned round). Lamps: emit_head and emit_tail at the cab end. pantograph: a single-arm pantograph in three meshes. The entry's mesh is the LOWER ARM, origin at its hinge (at), modelled level along +Y (knee at y = +l1). parts: the UPPER ARM (origin at the knee, modelled level along -Y, head pivot at y = -l2) and the HEAD (origin at the head pivot, modelled level; the contact strips' top is head_top_dz above it). To raise the head to a height h above the hinge (contact wire height minus at.z minus head_top_dz), with the head pivot staying head_dy ahead of the hinge (d): D = sqrt(d^2 + h^2), alpha = atan2(h, d), gamma = acos((l1^2 + D^2 - l2^2) / (2 l1 D)); lower arm: rotate about +X by t1 = alpha - gamma; knee K = (0, l1 cos t1, l1 sin t1); upper arm: place at K, rotate about +X by -b with b = atan2(h - K.z, K.y - d); head: place at (0, d, h), never rotated. Folded: h = rest_h. Raised: the wire's height; the strips press up (no sag modelled). kit-style reference: eras_kit.pose_pantograph(). COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 19.2,
@@ -597,11 +597,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 63.6,
-  "coverage": 0.707,
+  "px_per_m": 63.2,
+  "coverage": 0.698,
   "area_m2": 733.78,
   "borrowed_faces": 5348,
-  "seconds": 38.0,
+  "seconds": 19.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -614,10 +614,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.36,
-   0.078,
-   0.123,
-   0.213
+   0.362,
+   0.077,
+   0.126,
+   0.212
   ]
  }
 }

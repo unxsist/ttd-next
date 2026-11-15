@@ -41,12 +41,13 @@
    5.7239
   ]
  },
- "tris": 31945,
+ "tris": 31947,
  "materials": [
   "m_stone_ashlar",
   "m_brick_red_stock",
   "m_ashlar_trim",
   "m_paint",
+  "m_civic_1890",
   "m_roof_slate_b",
   "m_iron",
   "m_brass",
@@ -60,8 +61,8 @@
   "m_matte"
  ],
  "vertex_color": true,
- "textures": 27,
- "bytes": 52335632,
+ "textures": 30,
+ "bytes": 54970984,
  "problems": [],
  "notes": "Nonconformist chapel of 1884 on 2 x 3 tiles: a pale sandstone classical front with four giant pilasters and a pediment to the street, brick sides with two tiers of arched windows, a shallow slate roof, a vestry behind, steps, railings and a lamp in front. Anchors: door, door_b (the two front doors at the foot of the steps), chimney_a (vestry). Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -71,9 +72,9 @@
   "uv_index": 1,
   "px_per_m": 13.8,
   "coverage": 0.435,
-  "area_m2": 2406.77,
+  "area_m2": 2408.47,
   "borrowed_faces": 3686,
-  "seconds": 17.8,
+  "seconds": 29.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -86,10 +87,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.409,
+   0.408,
    0.046,
-   0.216,
-   0.444
+   0.217,
+   0.443
   ]
  },
  "footprint_m": [

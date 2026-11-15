@@ -96,6 +96,19 @@ private:
 	// Built with the masks, redone round changes.
 	TArray<uint8> TownLawn;
 	void MarkTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1);
+	// perf-cpu: the made-ground pads (FWbMapData::Pads) by 32 m cell over the map, as offsets into one list: every height
+	// and ground lookup looked at all of them (hundreds on a 32 km region), and the land is looked up everywhere.
+	static constexpr double PadCellM = 32.0;
+	int32 PadGridW = 0, PadGridH = 0;
+	TArray<int32> PadCellStart, PadCellItems;
+	void IndexPads();
+	TArrayView<const int32> PadsNear(double X, double Y) const
+	{
+		const int32 CX = FMath::FloorToInt32(X / PadCellM), CY = FMath::FloorToInt32(Y / PadCellM);
+		if (CX < 0 || CY < 0 || CX >= PadGridW || CY >= PadGridH) { return TArrayView<const int32>(); }
+		const int32 C = CY * PadGridW + CX;
+		return TArrayView<const int32>(PadCellItems.GetData() + PadCellStart[C], PadCellStart[C + 1] - PadCellStart[C]);
+	}
 public:
 	/** rail (the decades): a building stands within two tiles of tile (X, Y) (a street there is a town street). */
 	bool NearBuilding(int32 X, int32 Y) const;

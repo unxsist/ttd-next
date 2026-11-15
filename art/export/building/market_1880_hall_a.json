@@ -41,7 +41,7 @@
    0.0
   ]
  },
- "tris": 50798,
+ "tris": 50800,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
@@ -55,6 +55,7 @@
   "glass_window",
   "m_paving",
   "nosnow_interior",
+  "m_civic_1890",
   "m_timber_bare",
   "m_roof_slate_b",
   "nosnow_under",
@@ -67,8 +68,8 @@
   "m_timber"
  ],
  "vertex_color": true,
- "textures": 37,
- "bytes": 72525208,
+ "textures": 40,
+ "bytes": 76239300,
  "problems": [],
  "notes": "Covered market hall of 1878 on 4 x 3 tiles: a two-storey front range of six shops either side of a tall gabled entrance with a great round arch (open; the passage leads to a dark hall), a clock and the hall's name over it; behind, aisles and a raised nave with patent glazing bands and a louvred lantern on the ridge. Anchors: door (the arch), door_b (back), chimney_a, chimney_b. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -77,10 +78,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 9.3,
-  "coverage": 0.44,
-  "area_m2": 5278.99,
+  "coverage": 0.436,
+  "area_m2": 5280.42,
   "borrowed_faces": 11859,
-  "seconds": 68.8,
+  "seconds": 78.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -93,10 +94,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.366,
-   0.042,
-   0.195,
-   0.315
+   0.363,
+   0.043,
+   0.196,
+   0.317
   ]
  },
  "footprint_m": [

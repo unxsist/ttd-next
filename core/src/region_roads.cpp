@@ -291,23 +291,7 @@ int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int
         const int first = lay_polyline(a, cls, surface, laid); // (in this order on every compiler)
         return first + lay_polyline(b, cls, surface, laid);
     }
-    // A single leg the tool refuses: the routed road tool between its ends (round what is in the way), else
-    // the leg as a path with low decks; never in part: a road with holes in it is no road.
-    tool::RoadDragOptions ro;
-    ro.route = true;
-    ro.bridges = true;
-    ro.cls = cls;
-    ro.surface = surface;
-    ro.curve_radius_m = road_curves ? 0 : -1;
-    Command d = tool::drag_road(w->map, line.front().first, line.front().second, line.back().first, line.back().second, ro);
-    if (!d.ext.empty() && w->plan(d).ok() && w->execute(d).ok()) {
-        std::vector<RoadItem> items;
-        road_items_of(d, items);
-        if (laid != nullptr)
-            for (const RoadItem& it : items) laid->emplace_back(it.x, it.y);
-        return static_cast<int>(items.size());
-    }
-    // Then as an L either way (square across a river where the straight leg crossed it aslant).
+    // A single leg the tool refuses: as an L either way (square across a river where the straight leg crossed it aslant).
     for (int way = 0; way < 2; ++way) {
         const std::pair<i32, i32> a = line.front(), b = line.back();
         if (a.first == b.first || a.second == b.second) break;
@@ -323,10 +307,27 @@ int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int
             return static_cast<int>(items.size());
         }
     }
-    // Last, the path tile by tile in eight headings with low decks across the water, laid only if all of it fits.
+    // Then the path tile by tile in eight headings with low decks across the water, laid only if all of it fits.
     const int n = lay_path(octi_path(line), cls, surface, laid);
-    if (n == 0) ++legs_dropped;
-    return n;
+    if (n > 0) return n;
+    // Last, the routed road tool between its ends (round what is in the way: dear, so only for the few legs
+    // nothing else lays). Never in part: a road with holes in it is no road.
+    tool::RoadDragOptions ro;
+    ro.route = true;
+    ro.bridges = true;
+    ro.cls = cls;
+    ro.surface = surface;
+    ro.curve_radius_m = road_curves ? 0 : -1;
+    Command d = tool::drag_road(w->map, line.front().first, line.front().second, line.back().first, line.back().second, ro);
+    if (!d.ext.empty() && w->plan(d).ok() && w->execute(d).ok()) {
+        std::vector<RoadItem> items;
+        road_items_of(d, items);
+        if (laid != nullptr)
+            for (const RoadItem& it : items) laid->emplace_back(it.x, it.y);
+        return static_cast<int>(items.size());
+    }
+    ++legs_dropped;
+    return 0;
 }
 
 // A motorway is laid whole or not at all (a hole in one strands every car on it): its route's own corners
@@ -571,9 +572,12 @@ void Gen::plan_motorways() {
             cost[cid(i, j)] = sea ? -1 : c;
             hgt[cid(i, j)] = h / 16;
         }
+    const Map& lm = w->map;
     for (i32 y = 0; y < N; ++y)
-        for (i32 x = 0; x < N; ++x)
+        for (i32 x = 0; x < N; ++x) {
             if ((mark[ti(x, y)] & kMarkWater) != 0) wet[cid(x / C, y / C)] = 1;
+            else if (lm.tile_high(x, y) - lm.tile_low(x, y) > road_balance::kMaxClimbM) cost[cid(x / C, y / C)] = -1; // too steep for a road anywhere in it
+        }
     for (i32 j = 0; j < G; ++j)
         for (i32 i = 0; i < G; ++i)
             for (i32 oj = -2; oj <= 2; ++oj)
@@ -667,9 +671,10 @@ void Gen::plan_motorways() {
                 const std::size_t nc = cid(ni, nj);
                 const i32 cc = cost[nc];
                 if (cc < 0 || taken[nc] != 0) continue;
+                if ((nh & 1) != 0 && taken[cid(i + hdx[nh], j)] != 0 && taken[cid(i, j + hdy[nh])] != 0) continue; // (nor across one between cells)
                 const bool ends = (abs_of(ni - si) <= 2 && abs_of(nj - sj) <= 2) || (abs_of(ni - ei) <= 2 && abs_of(nj - ej) <= 2);
                 const i32 climb = abs_of(hgt[nc] - hgt[c]);
-                const i32 step = (nh % 2 == 0 ? 20 : 28) * min_of(cc, 400) / 16 + climb * climb * 20 + wet_step[c * 8 + static_cast<std::size_t>(nh)] * 150 + (ends ? 0 : avoid[nc]) + (turn != 0 ? 40 : 0) + (ends ? 0 : beside[nc] * 400);
+                const i32 step = (nh % 2 == 0 ? 20 : 33) * min_of(cc, 400) / 16 + climb * climb * 20 + wet_step[c * 8 + static_cast<std::size_t>(nh)] * 150 + (ends ? 0 : avoid[nc]) + (turn != 0 ? 40 : 0) + (ends ? 0 : beside[nc] * 400);
                 const int nr = turn == 0 ? min_of(r + 1, R) : 1;
                 const std::size_t ns = sid(nc, nh, nr);
                 const i32 nd = dd[st] + step;
@@ -681,12 +686,12 @@ void Gen::plan_motorways() {
             }
         }
         if (goal < 0) continue;
-        // A motorway that has to wander (half as long again as the way, or crossing itself) is not built.
+        // A motorway that has to wander (nearly twice as long as the way, or crossing itself) is not built.
         {
             i32 n = 0;
             for (i64 st = goal; st >= 0; st = from[static_cast<std::size_t>(st)]) ++n;
             const i32 dx = abs_of(ei - si), dy = abs_of(ej - sj);
-            if (n > (max_of(dx, dy) * 3) / 2 + 4) continue;
+            if (n > (max_of(dx, dy) * 9) / 5 + 4) continue;
         }
         // The cells, and the corners: where the heading changes.
         std::vector<std::pair<i32, i32>> cells, corners;
@@ -750,26 +755,34 @@ void Gen::plan_motorways() {
             std::vector<std::pair<i32, i32>> laid2;
             lay_polyline(art, kRoadArterial, kSurfaceMarked, &laid2);
         }
-        // Junctions on the way: on each straight axis stretch of 45 tiles or more within reach of a town, a link
-        // road straight across the middle of it (a bridge over the motorway), joined to the town, and a diamond.
+        // Junctions on the way: on each straight axis stretch of 45 tiles or more, a link road straight across it (a
+        // bridge over the motorway), joined to the nearest town or village, and a diamond.
         std::size_t run0 = 0;
         for (std::size_t q = 1; q <= laid.size(); ++q) {
             const bool same = q < laid.size() && ((laid[q].first == laid[q - 1].first && laid[q].first == laid[run0].first) ||
                                                   (laid[q].second == laid[q - 1].second && laid[q].second == laid[run0].second));
             if (same) continue;
             const std::size_t len = q - run0;
+            // Every ~3 km along the stretch (its middle when it is shorter), joined to the nearest town or village
+            // within ~3 km (a junction serves the country round it, not only a town).
+            std::vector<std::size_t> at;
             if (len >= 45) {
-                const auto mid = laid[run0 + len / 2];
+                if (len < 420) at.push_back(run0 + len / 2);
+                else
+                    for (std::size_t off = 60; off + 60 <= len; off += 380) at.push_back(run0 + off);
+            }
+            for (const std::size_t ai : at) {
+                const auto mid = laid[ai];
                 const bool ns = laid[run0].first == laid[q - 1].first; // the stretch runs north-south
-                // The town nearest the stretch's middle, within about 2.5 km.
                 int best = -1;
                 i64 bd = 0;
                 for (std::size_t pi = 0; pi < places.size(); ++pi) {
-                    if (places[pi].rank > 1) continue;
+                    if (places[pi].rank > 2) continue;
                     const i64 d = isqrt64(static_cast<i64>(places[pi].x - mid.first) * (places[pi].x - mid.first) + static_cast<i64>(places[pi].y - mid.second) * (places[pi].y - mid.second));
-                    if (d < 320 && (best < 0 || d < bd)) {
+                    const i64 dw = places[pi].rank <= 1 ? d * 2 / 3 : d; // (a town a little further off before a village)
+                    if (d < 400 && (best < 0 || dw < bd)) {
                         best = static_cast<int>(pi);
-                        bd = d;
+                        bd = dw;
                     }
                 }
                 if (best >= 0) {

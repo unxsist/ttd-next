@@ -421,9 +421,7 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 		Q.AntiAliasingQuality = S.Aa >= 3 ? Made.AntiAliasingQuality : S.Aa;
 		Q.ViewDistanceQuality = S.ViewDist >= 3 ? Made.ViewDistanceQuality : S.ViewDist;
 		Scalability::SetQualityLevels(Q);
-		// The temporal upscaler's history is the anti-aliasing's cost here: twice the screen at Ultra.
-		static const float History[3] = { 100.0f, 100.0f, 150.0f };
-		Cvar(TEXT("r.TSR.History.ScreenPercentage"), S.Aa < 3 ? History[FMath::Max(S.Aa, 0)] : 0.0f, S.Aa >= 3);
+		// The temporal upscaler's history is perf-gpu's (WbGraphics): the settings leave r.TSR.History.ScreenPercentage alone.
 		// Ground cover: the share of plants grown; the fields regrow at once.
 		ApplyBuildTunes(S);
 		for (TActorIterator<AWbGroundCover> It(GetWorld()); It; ++It) { It->SetDensity(FWbTune::Get().F(TEXT("cover.density"), 1.0f)); }
@@ -623,11 +621,11 @@ bool FWbUi::bRegionMaker = WB_UI_REGION_MAKER != 0;
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
 #if WB_UI_REGION_MAKER
-	if (A.A == TEXT("region") && A.List.IsValidIndex(2) && A.List[2] != 1935)
+	if (A.A == TEXT("region") && A.List.IsValidIndex(2))
 	{
 		// Quality pass: the region in the year chosen, made by the core's generator on a thread of its own (perf-cpu's
-		// FWbRegionMaker); the curtain shows its stages and the game loads it when it is written. 1935 keeps the region
-		// made at package time until this has been smoked.
+		// FWbRegionMaker); the curtain shows its stages and the game loads it when it is written. Every year, 1935 too: the
+		// region made at package time (Region.wbsave) is only the fallback of a build without the maker.
 		if (RegionJob.IsValid() && !RegionJob->bDone) { OutProblem = TEXT("The region is still being made."); return false; }
 		const int32 Year = FMath::Clamp(A.List[2], 1850, 2050);
 		const FString Base = FString::Printf(TEXT("Region_%d"), Year);

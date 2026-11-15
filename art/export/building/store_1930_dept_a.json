@@ -26,13 +26,14 @@
    0.0
   ]
  },
- "tris": 18646,
+ "tris": 18648,
  "materials": [
   "m_glazed_faience",
   "m_brick_red_stock",
   "m_ashlar_trim",
   "m_paint",
   "m_brass",
+  "m_civic_1930",
   "m_matte",
   "glass_window",
   "nosnow_interior",
@@ -47,8 +48,8 @@
   "m_paving_slab"
  ],
  "vertex_color": true,
- "textures": 22,
- "bytes": 38299512,
+ "textures": 25,
+ "bytes": 39500640,
  "problems": [
   "footprint: 32.00 x 14.90 m does not fit 4 x 2 tiles with 0.5 m margin (31.0 x 15.0 m)"
  ],
@@ -59,10 +60,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 11.7,
-  "coverage": 0.541,
-  "area_m2": 4161.8,
+  "coverage": 0.54,
+  "area_m2": 4164.49,
   "borrowed_faces": 3232,
-  "seconds": 15.2,
+  "seconds": 48.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -77,8 +78,8 @@
   "mean": [
    0.272,
    0.06,
-   0.181,
-   0.456
+   0.183,
+   0.457
   ]
  },
  "footprint_m": [

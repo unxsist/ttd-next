@@ -695,3 +695,64 @@ WB_TEST(relief_double_track_in_one_drag_with_signals) {
     for (const TrackItem& t : si) pairs += t.signals == 3;
     WB_EXPECT(pairs >= 6);
 }
+
+WB_TEST(relief_a_platform_sizes_itself_for_the_longest_train) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(10, 20), west_node(60, 20), tool::DragOptions{}));
+    // A branch near x 40 (a turnout there): the platform keeps clear of it.
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(40, 20), south_node(46, 26), tool::DragOptions{}));
+    // A 90 m train: 12 tiles; pointed at x 38, it slides west off the turnout.
+    const Command c = tool::platform_for(w.map, 38, 20, kAxisNS, 90000);
+    WB_EXPECT_EQ(c.a[3], 12);
+    WB_EXPECT_EQ(c.a[2] & 15, kAxisEW);
+    const i32 x0 = c.a[0];
+    for (i32 x = x0; x < x0 + 12; ++x) WB_EXPECT(w.map.tile(x, 20).track == piece_bit(kPieceEW)); // no turnout under it
+    WB_EXPECT(x0 + 11 >= 36); // as near the pointer as that allows
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    // No train yet: five tiles, centred.
+    const Command d = tool::platform_for(w.map, 20, 20, kAxisEW, 0);
+    WB_EXPECT_EQ(d.a[3], 5);
+    WB_EXPECT_EQ(d.a[0], 18);
+}
+
+WB_TEST(relief_a_drag_onto_a_platform_end_lays_the_throat) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // A station of three platform tracks (rows 29, 30, 31), x 60 to 67.
+    for (const i32 row : {29, 30, 31}) WB_MUST(w, tool::platform(w.map, 60, row, kAxisEW, 8));
+    // The line arrives on the middle track's west end: the throat joins all three.
+    tool::DragOptions o;
+    o.station_throat = true;
+    const Command c = tool::drag_track(w.map, *content, west_node(30, 30), west_node(60, 30), o);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(w.execute(c).ok());
+    // Every platform track's west end has track leading on; and from each, the line can be reached.
+    for (const i32 row : {29, 31}) WB_EXPECT(w.map.tile(59, row).track == piece_bit(kPieceEW) || (w.map.tile(59, row).track & piece_bit(kPieceEW)) != 0);
+    i32 turnouts = 0;
+    for (i32 x = 50; x < 60; ++x)
+        for (i32 y = 28; y <= 32; ++y) {
+            const u8 t = w.map.tile(x, y).track;
+            if ((t & (t - 1)) != 0) ++turnouts;
+        }
+    WB_EXPECT(turnouts >= 1);
+    // Following the track west from each outer platform reaches the line (row 30, x 40).
+    for (const i32 row : {29, 31}) {
+        PieceRef r = make_ref(w.map.tile_index(60, row), kLayerSurface, kPieceEW, 1); // running west
+        bool reached = false;
+        for (int k = 0; k < 64 && !reached; ++k) {
+            RefList next;
+            successors(w.map, r, next);
+            if (next.n == 0) break;
+            r = next.v[0];
+            reached = w.map.tile_y(ref_tile(r)) == 30 && w.map.tile_x(ref_tile(r)) <= 50;
+        }
+        WB_EXPECT(reached);
+    }
+}

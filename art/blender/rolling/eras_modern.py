@@ -225,7 +225,7 @@ def body(c):
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=32.0, axis_z=2.4)
     if not c.sensor:
-        E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: abs(q.y) > c.hb - c.cab - 0.4, lining="nosnow_floor_dark")
+        E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: abs(q.y) > c.hb - c.cab - 0.4, lining="nosnow_floor_dark", recess=0.03)
     o.append(sk)
     fx, fz = front[0][1], front[0][2]
     for end, yf, back in (("front", yf_front, 1), ("rear", yf_rear, -1)):

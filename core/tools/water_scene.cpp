@@ -187,6 +187,37 @@ int main(int argc, char** argv) {
     if (year != w.cal.year) w.execute(cmd::set_calendar_date(year, w.cal.day_of_year()));
     if (std::strcmp(scene, "weir") == 0) scene_weir(w);
     else if (std::strcmp(scene, "coast") == 0) scene_coast(w);
+    else if (std::strcmp(scene, "smoke_canal") == 0 || std::strcmp(scene, "smoke_coast") == 0) {
+        // The v0.4 smoke (tools/smoke/v04): a paid network. Canal: the weir scene (a lock in the weir line, a
+        // canal with a lock off the river, boats on them) and the pilot's coal barges through the weir lock.
+        // Coast: a colliery and a power station placed by the sea, coasters between their quays.
+        const bool canal = std::strcmp(scene, "smoke_canal") == 0;
+        if (canal) scene_weir(w);
+        w.companies[0].unlimited = false;
+        w.companies[0].money = 10000000;
+        water_pilot::ShipLine sl;
+        if (!canal && !water_pilot::place_waterside_pair(w, "colliery", "power_station", 70, 200)) std::printf("could not place a waterside pair\n");
+        if (!water_pilot::open_ship_line(w, sl, 2)) {
+            std::printf("no ship line found\n");
+            return 1;
+        }
+        // Run until a boat has been paid (and at least --ticks).
+        i64 paid = 0;
+        u32 t = 0;
+        for (; t < 200000 && (paid == 0 || t < static_cast<u32>(ticks)); ++t) {
+            w.step();
+            for (const Event& e : w.events)
+                if (e.type == EventType::CargoDelivered && e.mode == kModeWater) paid += e.value;
+            w.events.clear();
+        }
+        std::printf("paid %lld after %u ticks\n", static_cast<long long>(paid), t);
+        if (paid == 0) return 1;
+        std::vector<u8> bytes;
+        w.save_snapshot(bytes);
+        if (!write_file(out, bytes.data(), bytes.size())) return 1;
+        std::printf("wrote %s (%zu bytes): %u ships, %zu locks, %u lines\n", out, bytes.size(), w.ships.live_count(), w.locks.size(), w.lines.live_count());
+        return 0;
+    }
     else if (std::strcmp(scene, "pilot") == 0) { // the autopilot's ship line, measured year by year
         water_pilot::ShipLine sl;
         w.companies[0].unlimited = false; // measured with real money: what it costs to build, buy and run

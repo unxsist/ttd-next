@@ -18,12 +18,12 @@ if [[ "$what" == saves || "$what" == all ]]; then
   # The saves must load in the package: core and content from the commit the build PC's checkout packaged, makers from main
   rev=$(ssh buildpc "git -C C:/dev/ttd-next rev-parse HEAD" 2>/dev/null | tr -d '\r' | tail -1)
   snap="$work/snap-${rev:0:10}"
-  if [[ ! -d "$snap" ]]; then mkdir -p "$snap"; git archive "$rev" core content | tar -x -C "$snap"; fi
+  if [[ ! -d "$snap" ]]; then mkdir -p "$snap"; git archive "$rev" core content tools/mapgen | tar -x -C "$snap"; fi
   rm -rf "$snap/tools/smoke/v04"; mkdir -p "$snap/tools/smoke"; cp -r tools/smoke/v04 "$snap/tools/smoke/"
   echo "makers build against ${rev:0:10} (the packaged core)"
   # rows of the README table: | `name` | owner | shows | camera | proof |
   while IFS='|' read -r _ name owner shows cam proof _; do
-    name=$(echo "$name" | tr -d ' `'); cam=$(echo "$cam" | xargs); proof=$(echo "$proof" | xargs)
+    name=$(echo "$name" | tr -d ' `'); cam=$(echo "$cam" | xargs)
     [[ -z "$name" || "$name" == Save || "$name" == ---* ]] && continue
     [[ -n "$only" && "$name" != "$only" ]] && continue
     maker="tools/smoke/v04/$name.sh"
@@ -51,6 +51,7 @@ if [[ "$what" == saves || "$what" == all ]]; then
       if [[ "$name" == *airport* ]]; then echo "film ${name}_take 48 30"; echo "wait 1500"     # a landing comes seldom: ~24 s
       else echo "film ${name}_take 16 20"; echo "wait 400"; fi
       echo "wait 300"
+      proof=$(grep -o '`[^`]*`' <<< "$proof" | tr -d '`' | tr '\n' ';')     # only the checks in backticks
       IFS=';' read -ra checks <<< "$proof"
       for c in "${checks[@]}"; do c=$(echo "$c" | tr -d '`' | xargs); [[ -n "$c" ]] && echo "$c"; done
       echo "jshot ${name}_c"

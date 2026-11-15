@@ -8,19 +8,19 @@
  "length": null,
  "bounds": {
   "min": [
-   -19.4196,
-   -19.4453,
-   -0.1676
+   -18.444,
+   -18.9209,
+   -0.1673
   ],
   "max": [
-   19.1404,
-   18.3968,
-   33.6534
+   19.3505,
+   16.7143,
+   33.8148
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 9865,
+ "tris": 10644,
  "materials": [
   "m_matte",
   "m_overgrowth",
@@ -29,19 +29,19 @@
  ],
  "vertex_color": true,
  "textures": 5,
- "bytes": 7992108,
+ "bytes": 8060164,
  "problems": [],
  "notes": "Overlay for industry_refinery_1970_a when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
   "file": "industry_refinery_1970_a_struggling_wmask.png",
-  "size": 512,
+  "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 60.5,
-  "coverage": 0.493,
-  "area_m2": 35.27,
-  "borrowed_faces": 9374,
-  "seconds": 11.1,
+  "px_per_m": 92.0,
+  "coverage": 0.662,
+  "area_m2": 82.04,
+  "borrowed_faces": 9110,
+  "seconds": 4.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -54,10 +54,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.211,
-   0.0,
-   0.0,
-   0.999
+   0.284,
+   0.023,
+   0.003,
+   0.937
   ]
  },
  "footprint_m": [
@@ -67,7 +67,7 @@
  "made_by": "art/blender/industry",
  "age": 0.7,
  "suggested_age": 0.7,
- "height_m": 33.65,
+ "height_m": 33.81,
  "overlay_of": "industry_refinery_1970_a",
  "industry_state": "struggling",
  "era": "concrete_and_sodium",

@@ -288,7 +288,7 @@ def windsock():
 def hangar_1920():
     """A gabled hangar of the 1920s: timber frame, corrugated iron, big folding timber doors on the field side (-Y), one open."""
     out = []
-    W, D, He, Hr = 11.6, 11.8, 4.4, 6.9
+    W, D, He, Hr = 14.2, 10.8, 4.4, 7.4             # wide enough for the biplane's 14 m span
     out.append(blk(-W / 2, W / 2, -D / 2, D / 2, -SINK, 0.08, "m_stone_concrete", name="floor"))
     for f in (-1, 1):
         out += corrugated_wall_x(f * W / 2, -D / 2, D / 2, 0.0, He, face=f, name="side")
@@ -312,13 +312,15 @@ def hangar_1920():
         out.append(blk(x0 + 0.02, x0 + lw - 0.02, -D / 2 - 0.2, -D / 2 - 0.14, 0.05, He - 0.75, "m_paint_green", name="leaf_open"))
     out.append(blk(-W / 2 + 0.2, W / 2 - 0.2, -D / 2 + 0.4, D / 2 - 0.2, 0.0, He - 0.1, "nosnow_door_dark", name="inside"))
     # a lean-to workshop on the left with a window and a chimney
-    out.append(blk(-W / 2 - 2.0, -W / 2, -1.0, 4.0, -SINK, 2.7, "m_timber_board", name="leanto"))
-    out.append(prism([(-W / 2 - 2.2, 2.65), (-W / 2, 3.4), (-W / 2, 3.47), (-W / 2 - 2.2, 2.72)], -1.15, 4.15, "m_iron_corrugated", name="leanto_roof"))
-    out += window_band_x(-W / 2 - 2.0, 0.0, 1.6, 1.0, 2.0, mull=0.4, face=-1, frame="m_paint_green", name="lt_win")
-    out.append(rs.tube([(-W / 2 - 1.3, 3.2, 2.9), (-W / 2 - 1.3, 3.2, 4.2)], 0.09, slot="m_iron", n=8, name="chimney"))
-    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 + 0.45, 1.0, -0.02), seg=14, slot="m_paint_red", name="drum"))
-    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 + 0.5, 1.65, -0.02), seg=14, slot="m_paint_green", name="drum"))
-    anchors = {"door": (0.0, -D / 2, 0.0), "chimney_a": (-W / 2 - 1.3, 3.2, 4.25), "aircraft_in": (0.0, 0.0, 0.08)}
+    out.append(blk(-W / 2 + 0.5, 1.5, D / 2, D / 2 + 2.6, -SINK, 2.7, "m_timber_board", name="leanto"))     # workshop lean-to at the back
+    out.append(prism([(D / 2 + 2.8, 2.65), (D / 2, 3.4), (D / 2, 3.47), (D / 2 + 2.8, 2.72)][::-1], -W / 2 + 0.35, 1.65, "m_iron_corrugated", name="leanto_roof",
+                     axis="X"))
+    out += window_band(-4.5, -2.5, D / 2 + 2.6, 1.0, 2.0, mull=0.4, face=1, frame="m_paint_green", name="lt_win")
+    out.append(rs.tube([(-5.0, D / 2 + 1.8, 2.9), (-5.0, D / 2 + 1.8, 4.2)], 0.09, slot="m_iron", n=8, name="chimney"))
+    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 - 0.5, D / 2 + 0.6, -0.02), seg=14, slot="m_paint_red", name="drum"))
+    out.append(rs.revolve([(0.0, 0.0), (0.29, 0.0), (0.29, 0.88), (0.0, 0.88)], axis="Z", at=(W / 2 - 1.2, D / 2 + 0.7, -0.02), seg=14, slot="m_paint_green",
+                          name="drum"))
+    anchors = {"door": (0.0, -D / 2, 0.0), "chimney_a": (-5.0, D / 2 + 1.8, 4.25), "aircraft_in": (0.0, 0.0, 0.08)}
     return out, {}, anchors, [2, 2], "Gabled hangar of the 1920s: corrugated iron on a timber frame, folding green doors on the field side (-Y) with two leaves folded back, a lean-to workshop"
 
 
@@ -779,8 +781,31 @@ def detail_terminal_1960(out, anchors):
     return out
 
 
+def roof_seams(profile, y0, y1, pitch=1.2, lift=0.03, slot="m_paint_steel_light", glass=(), name="seam"):
+    """Standing seams across a curved roof: a thin rib following the roof's top profile [(x, z)] at every `pitch` along Y, and
+    glazed strips (y_a, y_b) laid on the curve."""
+    obs = []
+    for y in np.arange(y0 + pitch / 2, y1, pitch):
+        obs.append(rs.tube([(x, float(y), z + lift) for (x, z) in profile], 0.022, slot=slot, n=5, name=name))
+    for (ya, yb) in glass:
+        verts, faces = [], []
+        for i, (x, z) in enumerate(profile[2:-2]):
+            verts += [(x, ya, z + 0.035), (x, yb, z + 0.035)]
+        for i in range(len(verts) // 2 - 1):
+            faces.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
+        obs.append(rs.mesh("roof_glass", verts, faces, "glass_window", part="rooflights", smooth=False))
+    return obs
+
+
 def detail_terminal_2000(out, anchors):
     W, D, H = 41.0, 15.6, 12.0
+    nx = 24
+    top = []
+    for k in range(nx + 1):
+        x = -W / 2 - 1.8 + (W + 3.6) * k / nx
+        z = H + 1.2 * math.sin(math.pi * k / nx * 2.0 - math.pi / 2) * 0.5 + 0.6 + 0.55
+        top.append((x, z))
+    out += roof_seams(top, -D / 2 - 2.4, D / 2 + 2.2, pitch=1.3, glass=((-2.6, -1.2), (2.4, 3.8)))
     for x in np.arange(-W / 2 + 1.3, W / 2 - 1.0, 1.6):                    # brise-soleil fins on the airside curtain
         out.append(blk(x - 0.03, x + 0.03, -D / 2 + 0.5, -D / 2 - 0.25, 4.7, H - 0.8, "m_paint_steel_light", ch=0.004, name="fin"))
     out += letters(-10.0, 10.0, D / 2 - 0.45, H - 2.1, 1.1, face=1, seed=21, slot="m_paint_steel")
@@ -796,6 +821,16 @@ def detail_terminal_2000(out, anchors):
 
 def detail_tower_1960(out, anchors):
     cab = 21.0
+    for z in np.arange(5.9, cab - 0.5, 3.2):                     # cast floor bands round the shaft
+        out.append(blk(-2.08, 2.08, -2.08, 2.08, z, z + 0.22, "m_stone_concrete", ch=0.01, name="band"))
+    for (y, f) in ((-3.0, -1), (3.0, 1)):                       # the base block's windows
+        out += window_band(-2.6, -0.9, y, 0.9, 2.2, mull=0.6, face=f, frame="m_paint_steel", name="base_win")
+        out += window_band(0.9, 2.6, y, 0.9, 2.2, mull=0.6, face=f, frame="m_paint_steel", name="base_win")
+    for x, f in ((-3.0, -1), (3.0, 1)):
+        out += window_band_x(x, -2.4, 2.4, 0.9, 2.2, mull=0.8, face=f, frame="m_paint_steel", name="base_win")
+    out.append(blk(-3.15, 3.15, -3.15, 3.15, 2.8, 2.98, "m_stone_concrete", ch=0.01, name="base_coping"))
+    out.append(blk(-2.6, 2.6, -2.6, 2.6, cab - 1.6, cab, "m_stone_concrete", ch=0.02, name="equipment_floor"))
+    out += window_band(-1.8, 1.8, -2.6, cab - 1.3, cab - 0.4, mull=0.6, face=-1, frame="m_paint_steel", name="eq_win")
     out.append(blk(-0.9, 0.9, 2.0, 3.0, -SINK, 2.6, "m_stone_concrete", name="porch"))
     out.append(blk(-0.6, 0.6, 3.0, 3.02, 0.1, 2.2, "m_paint_green", name="door"))
     out.append(blk(-0.8, 0.2, -0.4, 0.6, cab + 3.3, cab + 4.1, "m_paint_steel_light", ch=0.03, name="ahu"))
@@ -824,6 +859,15 @@ def detail_hangar_1960(out, anchors):
 
 def detail_hangar_2000(out, anchors):
     W, D, He = 36.0, 36.0, 14.0
+    arch = [(x, z + 0.1) for (x, z) in arch_profile(W + 1.0, He, 20.0, n=24)]
+    for x0 in np.linspace(-W / 2, W / 2, 13)[1:-1]:          # seams run down the arch, so lay them along Y at each x
+        z = He + (20.0 - He) * math.sqrt(max(0.0, 1.0 - (x0 / ((W + 1.0) / 2)) ** 2)) + 0.13
+        out.append(rs.tube([(float(x0), -D / 2 - 1.0, z), (float(x0), D / 2 + 0.5, z)], 0.025, slot="m_paint_steel_light", n=5, name="seam"))
+    for (xa, xb) in ((-9.0, -6.5), (6.5, 9.0)):
+        za = He + (20.0 - He) * math.sqrt(1.0 - (xa / ((W + 1.0) / 2)) ** 2) + 0.15
+        zb = He + (20.0 - He) * math.sqrt(1.0 - (xb / ((W + 1.0) / 2)) ** 2) + 0.15
+        v = [(xa, -D / 2 + 2.0, za), (xb, -D / 2 + 2.0, zb), (xb, D / 2 - 2.0, zb), (xa, D / 2 - 2.0, za)]
+        out.append(rs.mesh("rooflight", v, [(0, 1, 2, 3)] if xa < 0 else [(0, 1, 2, 3)], "glass_window", part="rooflights", smooth=False))
     out += letters(-9.0, 9.0, -D / 2 - 0.08, He - 3.2, 1.4, face=-1, seed=51, slot="m_paint_steel")
     for y in np.linspace(-D / 2 + 3.0, D / 2 - 3.0, 6):                    # ridge vents along the crown
         out.append(blk(-0.8, 0.8, y - 0.6, y + 0.6, 20.0, 20.7, "m_paint_steel", ch=0.03, name="ridge_vent"))
@@ -852,7 +896,7 @@ def detail_terminal_1930(out, anchors):
 
 
 def detail_hangar_1920(out, anchors):
-    W, D, He = 11.6, 11.8, 4.4
+    W, D, He = 14.2, 10.8, 4.4
     out.append(blk(-2.6, 2.6, -D / 2 - 0.02, -D / 2 - 0.07, He + 0.5, He + 1.4, "m_paint_cream", name="sign_board"))
     out += letters(-2.3, 2.3, -D / 2 - 0.07, He + 0.7, 0.5, face=-1, seed=81, slot="m_paint_green", depth=0.02)
     return out
@@ -954,7 +998,7 @@ def main():
             lo, hi = shapes.bounds(objs)
             size = max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
             for shot in a.get("shots", "far,near").split(","):
-                sh = (max(150.0, size * 3.5), 135.0, 2.0, 40.0) if shot == "far" else (max(45.0, size * 1.5), 85.0, 2.8, 30.0)
+                sh = (max(150.0, size * 4.5), 135.0, 2.0, 40.0) if shot == "far" else (max(50.0, size * 2.4), 85.0, 2.8, 30.0)
                 tgt = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z * 0.4))
                 wb.gamecam(objs, wb.out(f"{bid}_{shot}.jpg"), shot=sh, target=tgt, samples=int(a.get("samples", 48)), ground=False)
             shapes.remove(g)

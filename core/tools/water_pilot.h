@@ -1,0 +1,214 @@
+// The autopilot's ship line (docs/core/api.md 22, docs/mechanics/15-water.md 6): find a cargo an
+// industry makes and another industry takes, both near the same water, and serve them by ship.
+// Header-only so that wb_autopilot (core 3) and wb_water_scene share it.
+#pragma once
+
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "wb/command.h"
+#include "wb/content.h"
+#include "wb/water.h"
+#include "wb/world.h"
+
+namespace wb::water_pilot {
+
+struct ShipLine {
+    u32 line = kNoId;
+    u32 from = kNoId, to = kNoId; // stations
+    u32 yard = kNoId;
+    u32 producer = kNoId, consumer = kNoId; // industries
+    i32 cargo = -1;
+    std::string ship;             // roster id
+    i64 cost = 0;                 // what building and buying cost
+};
+
+inline bool industry_takes(const Content& c, const Industry& ind, i32 cargo) {
+    const IndustryType& t = c.industries[ind.type];
+    for (const i16 a : t.accepts)
+        if (a == cargo) return true;
+    for (const CargoAmount& in : t.inputs)
+        if (in.cargo == cargo) return true;
+    return false;
+}
+
+inline std::vector<i32> industry_makes(const Content& c, const Industry& ind) {
+    std::vector<i32> out;
+    const IndustryType& t = c.industries[ind.type];
+    for (const CargoAmount& p : t.produce) out.push_back(p.cargo);
+    for (const CargoAmount& p : t.outputs) out.push_back(p.cargo);
+    return out;
+}
+
+// A quay of 3 tiles (2, 1) whose catchment (8 tiles) covers the industry's yard and whose front lies on
+// water of at least `cls`. Returns the plan-clean command, or a Nop.
+inline Command quay_for(const World& w, const Industry& ind, u8 cls, i32* front_level = nullptr) {
+    const IndustryType& t = w.content->industries[ind.type];
+    const i32 reach = 8; // the quay's catchment
+    Command best;
+    i64 best_d = static_cast<i64>(1) << 60;
+    for (i32 len = 3; len >= 1; --len)
+        for (i32 y = ind.y - reach; y < ind.y + t.fp_h + reach; ++y)
+            for (i32 x = ind.x - reach; x < ind.x + t.fp_w + reach; ++x)
+                for (i32 rot = 0; rot < 4; ++rot) {
+                    const i32 fx = x + kEdgeDx[rot], fy = y + kEdgeDy[rot];
+                    if (!w.map.has_tile(fx, fy) || water_class(w.map, fx, fy) < cls) continue;
+                    const i64 dx = (2 * x + 1) - (2 * ind.x + t.fp_w), dy = (2 * y + 1) - (2 * ind.y + t.fp_h);
+                    const i64 d = dx * dx + dy * dy;
+                    if (d >= best_d) continue;
+                    const Command c = cmd::build_quay(x, y, rot, len, -2);
+                    if (!w.plan(c).ok()) continue;
+                    best = c;
+                    best_d = d;
+                    if (front_level != nullptr) *front_level = w.map.tile(fx, fy).water_level;
+                }
+    return best;
+}
+
+inline Command yard_near(const World& w, i32 cx, i32 cy) {
+    for (i32 r = 1; r <= 12; ++r)
+        for (i32 y = cy - r; y <= cy + r; ++y)
+            for (i32 x = cx - r; x <= cx + r; ++x) {
+                if (max_of(abs_of(x - cx), abs_of(y - cy)) != r) continue;
+                for (i32 rot = 0; rot < 4; ++rot) {
+                    const Command c = cmd::build_shipyard(x, y, rot);
+                    if (w.plan(c).ok()) return c;
+                }
+            }
+    return Command();
+}
+
+// The roster's best ship for the cargo in this year that may use water of class `cls` (canal boats
+// on canals; the biggest that fits), or -1.
+inline i32 ship_for(const Content& c, i32 cargo, i32 year, u8 cls) {
+    i32 best = -1;
+    for (std::size_t i = 0; i < c.vehicles.size(); ++i) {
+        const VehicleType& v = c.vehicles[i];
+        if (v.waters == 0 || v.cargo != cargo || !v.on_sale(year) || v.waters > cls) continue;
+        if (best < 0 || v.capacity > c.vehicles[static_cast<std::size_t>(best)].capacity) best = static_cast<i32>(i);
+    }
+    return best;
+}
+
+// Opens the best ship line it can: an industry pair 30 tiles or more apart, each with a quay on
+// water ships can sail between. Buys `ships` ships. Executes on `w` (company 0). False when none.
+inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false) {
+    struct Pair {
+        u32 a, b;
+        i32 cargo;
+        i64 d;
+    };
+    std::vector<Pair> pairs;
+    for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+        if (!w.industries.alive_at(i)) continue;
+        const Industry& a = w.industries.at(i);
+        for (const i32 cg : industry_makes(*w.content, a))
+            for (u32 j = 0; j < w.industries.slot_count(); ++j) {
+                if (j == i || !w.industries.alive_at(j)) continue;
+                const Industry& b = w.industries.at(j);
+                if (!industry_takes(*w.content, b, cg)) continue;
+                const i64 d = abs_of(a.x - b.x) + abs_of(a.y - b.y);
+                if (d < 30) continue;
+                pairs.push_back({w.industries.id_at(i), w.industries.id_at(j), cg, d});
+            }
+    }
+    for (const Pair& p : pairs) {
+        const Industry& a = *w.industries.get(p.a);
+        const Industry& b = *w.industries.get(p.b);
+        i32 la = 0, lb = 0;
+        const Command qa = quay_for(w, a, kWaterCanal, &la);
+        const Command qb = quay_for(w, b, kWaterCanal, &lb);
+        if (qa.type != CmdType::BuildQuay || qb.type != CmdType::BuildQuay) continue;
+        const i32 vt = ship_for(*w.content, p.cargo, w.cal.year, kWaterSea);
+        if (vt < 0) continue;
+        // Try it on a copy first: the shipyard, the line, and whether the ship can sail it.
+        World trial = w;
+        const u32 sa = trial.execute(qa).id, sb = trial.execute(qb).id;
+        const Command yc = yard_near(trial, qa.a[0], qa.a[1]);
+        if (yc.type != CmdType::BuildShipyard) continue;
+        const u32 yard = trial.execute(yc).id;
+        const u32 line = trial.execute(cmd::create_line()).id;
+        trial.execute(cmd::line_add_stop(line, sa, 0, 0));
+        trial.execute(cmd::line_add_stop(line, sb, 0, 0));
+        // The biggest ship that reaches both quays from the yard.
+        i32 chosen = -1;
+        for (u8 cls = kWaterSea; cls >= kWaterCanal && chosen < 0; --cls) {
+            const i32 v = ship_for(*w.content, p.cargo, w.cal.year, cls);
+            if (v < 0) continue;
+            trial.execute(cmd::line_set_consist(line, {v}));
+            const Plan buy = trial.plan(cmd::buy_ship(line, yard));
+            if (buy.ok()) chosen = v;
+        }
+        if (chosen < 0) continue;
+        // Build it for real.
+        const i64 before = w.companies[0].money;
+        out.from = w.execute(qa).id;
+        out.to = w.execute(qb).id;
+        out.yard = w.execute(yc).id;
+        out.line = w.execute(cmd::create_line()).id;
+        w.execute(cmd::line_add_stop(out.line, out.from, 0, 0));
+        w.execute(cmd::line_add_stop(out.line, out.to, 0, 0));
+        w.execute(cmd::line_set_consist(out.line, {chosen}));
+        for (int k = 0; k < ships; ++k) w.execute(cmd::buy_ship(out.line, out.yard));
+        out.producer = p.a;
+        out.consumer = p.b;
+        out.cargo = p.cargo;
+        out.ship = w.content->vehicles[static_cast<std::size_t>(chosen)].id;
+        out.cost = before - w.companies[0].money;
+        if (!quiet)
+            std::printf("ship line: %s from %s to %s (%lld tiles apart), %d x %s, cost %lld\n", w.content->cargo[static_cast<std::size_t>(p.cargo)].id.c_str(), a.name.c_str(), b.name.c_str(),
+                        static_cast<long long>(p.d), ships, out.ship.c_str(), static_cast<long long>(out.cost));
+        return true;
+    }
+    return false;
+}
+
+// For measuring (balance, docs/mechanics/15-water.md 6): places a producer and a consumer by the
+// same water, `min_d` to `max_d` tiles apart (east-west plus north-south), where the land allows.
+inline bool place_waterside_pair(World& w, const char* producer, const char* consumer, i32 min_d, i32 max_d, bool quiet = false) {
+    const i32 tp = w.content->find_industry(producer), tc = w.content->find_industry(consumer);
+    if (tp < 0 || tc < 0) return false;
+    struct Spot {
+        i32 x, y, level;
+    };
+    const auto spots = [&](i32 type) {
+        std::vector<Spot> out;
+        const IndustryType& t = w.content->industries[static_cast<std::size_t>(type)];
+        for (i32 y = 4; y + t.fp_h + 4 < w.map.height(); y += 3)
+            for (i32 x = 4; x + t.fp_w + 4 < w.map.width(); x += 3) {
+                i32 level = kNoWater;
+                for (i32 dy = -4; dy <= t.fp_h + 3 && level == kNoWater; ++dy)
+                    for (i32 dx = -4; dx <= t.fp_w + 3 && level == kNoWater; ++dx)
+                        if (water_class(w.map, x + dx, y + dy) >= kWaterCanal) level = w.map.tile(x + dx, y + dy).water_level;
+                if (level == kNoWater || !w.plan(cmd::place_industry(type, x, y)).ok()) continue;
+                out.push_back({x, y, level});
+            }
+        return out;
+    };
+    const std::vector<Spot> ps = spots(tp), cs = spots(tc);
+    for (const Spot& a : ps)
+        for (const Spot& b : cs) {
+            const i32 d = abs_of(a.x - b.x) + abs_of(a.y - b.y);
+            if (d < min_d || d > max_d || a.level != b.level) continue;
+            World trial = w;
+            if (!trial.execute(cmd::place_industry(tp, a.x, a.y)).ok() || !trial.execute(cmd::place_industry(tc, b.x, b.y)).ok()) continue;
+            // Both must get a quay.
+            const Industry* ia = nullptr;
+            const Industry* ib = nullptr;
+            for (u32 i = 0; i < trial.industries.slot_count(); ++i) {
+                if (!trial.industries.alive_at(i)) continue;
+                const Industry& ind = trial.industries.at(i);
+                if (ind.x == a.x && ind.y == a.y) ia = &ind;
+                if (ind.x == b.x && ind.y == b.y) ib = &ind;
+            }
+            if (ia == nullptr || ib == nullptr || quay_for(trial, *ia, kWaterCanal).type != CmdType::BuildQuay || quay_for(trial, *ib, kWaterCanal).type != CmdType::BuildQuay) continue;
+            w.execute(cmd::place_industry(tp, a.x, a.y));
+            w.execute(cmd::place_industry(tc, b.x, b.y));
+            if (!quiet) std::printf("placed %s at %d,%d and %s at %d,%d (%d tiles apart, water at %d m)\n", producer, a.x, a.y, consumer, b.x, b.y, d, a.level);
+            return true;
+        }
+    return false;
+}
+
+} // namespace wb::water_pilot

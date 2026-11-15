@@ -1,0 +1,299 @@
+// A road scene for the engine (docs/core/api.md 20): a county map with bus lines in and between
+// towns and a lorry line bay to bay, built with the player's own commands, run for a while and
+// saved. The engine loads the save to judge road vehicles in motion.
+//   wb_road_scene <map.wbmap> <content dir> <out.wbsave> [seconds]
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "wb/api.h"
+#include "wb/road.h"
+#include "wb/text.h"
+
+using namespace wb;
+
+namespace {
+
+World* g_w = nullptr;
+
+bool ok(const Command& c, const char* what, u32* id = nullptr) {
+    const Plan p = g_w->plan(c);
+    if (!p.ok()) {
+        std::printf("  %s: %s at %d,%d\n", what, err_text(p.problems[0].code), p.problems[0].x, p.problems[0].y);
+        return false;
+    }
+    const CmdResult r = g_w->execute(c);
+    if (!r.ok()) {
+        std::printf("  %s: %s\n", what, err_text(r.err));
+        return false;
+    }
+    if (id != nullptr) *id = r.id;
+    return true;
+}
+
+const Town* town_named(const World& w, const char* name) {
+    for (u32 i = 0; i < w.towns.slot_count(); ++i)
+        if (w.towns.alive_at(i) && w.towns.at(i).name == name) return &w.towns.at(i);
+    return nullptr;
+}
+
+// A straight road tile for a drive-through stop near (cx, cy), at least `min_d` from it, at most `max_d`.
+bool find_stop_tile(const World& w, i32 cx, i32 cy, i32 min_d, i32 max_d, i32& ox, i32& oy, const std::vector<u32>& avoid) {
+    i64 best = -1;
+    for (i32 y = cy - max_d; y <= cy + max_d; ++y)
+        for (i32 x = cx - max_d; x <= cx + max_d; ++x) {
+            if (!w.map.has_tile(x, y)) continue;
+            const Tile& t = w.map.tile(x, y);
+            const u8 e = road_edges(t.road);
+            if ((e != 5 && e != 10) || t.track != 0 || t.station != 0 || road_class(t.road) < kRoadStreet) continue;
+            const i32 d = std::max(std::abs(x - cx), std::abs(y - cy));
+            if (d < min_d || d > max_d) continue;
+            bool near = false;
+            for (const u32 a : avoid) near = near || std::max(std::abs(w.map.tile_x(a) - x), std::abs(w.map.tile_y(a) - y)) < 6;
+            if (near) continue;
+            const i64 score = static_cast<i64>(std::abs(d - (min_d + max_d) / 2)) * 1000 + y * 7 + x;
+            if (best < 0 || score < best) {
+                best = score;
+                ox = x;
+                oy = y;
+            }
+        }
+    return best >= 0;
+}
+
+// A free tile beside a road near (cx, cy) for a bay or a depot, opening onto the road.
+bool find_off_road(const World& w, i32 cx, i32 cy, i32 r, i32& ox, i32& oy, int& rot) {
+    for (i32 d = 0; d <= r; ++d)
+        for (i32 y = cy - d; y <= cy + d; ++y)
+            for (i32 x = cx - d; x <= cx + d; ++x) {
+                if (std::max(std::abs(x - cx), std::abs(y - cy)) != d || !w.map.has_tile(x, y)) continue;
+                for (int e = 0; e < 4; ++e) {
+                    const Command c = cmd::build_road_depot(x, y, e);
+                    if (w.plan(c).ok()) {
+                        const Tile& f = w.map.tile(x + kEdgeDx[e], y + kEdgeDy[e]);
+                        if (road_edges(f.road) == 5 || road_edges(f.road) == 10 || road_edges(f.road) == 15 || road_edges(f.road) == 7 || road_edges(f.road) == 11 ||
+                            road_edges(f.road) == 13 || road_edges(f.road) == 14 || true) {
+                            ox = x;
+                            oy = y;
+                            rot = e;
+                            return true;
+                        }
+                    }
+                }
+            }
+    return false;
+}
+
+u32 line_of(const std::vector<u32>& stations, const char* vehicle, const char* name) {
+    u32 line = kNoId;
+    if (!ok(cmd::create_line(), "line", &line)) return kNoId;
+    ok(cmd::set_name(2, line, name), "name");
+    for (const u32 s : stations) ok(cmd::line_add_stop(line, s, 0, 0), "stop");
+    const int v = g_w->content->find_vehicle(vehicle);
+    if (v < 0 || !ok(cmd::line_set_consist(line, {v}), "consist")) return kNoId;
+    return line;
+}
+
+// A road from an industry's yard edge to the nearest town road, then a bay there.
+std::vector<u8> g_net; // the road tiles joined to the first town's stop
+bool joined(const World& w, u32 a, u32 b, std::vector<u8>* out);
+
+
+// Do roads join the two tiles (over arms both ways)?
+bool joined(const World& w, u32 a, u32 b, std::vector<u8>* out = nullptr) {
+    std::vector<u8> seen(w.map.tile_count(), 0);
+    std::vector<u32> todo{a};
+    seen[a] = 1;
+    while (!todo.empty()) {
+        const u32 t = todo.back();
+        todo.pop_back();
+        if (t == b && out == nullptr) return true;
+        const u8 e = road_edges(w.map.tile_at(t).road);
+        for (int k = 0; k < 4; ++k) {
+            if ((e & (1u << k)) == 0) continue;
+            const i32 x = w.map.tile_x(t) + kEdgeDx[k], y = w.map.tile_y(t) + kEdgeDy[k];
+            if (!w.map.has_tile(x, y)) continue;
+            const u32 n = w.map.tile_index(x, y);
+            if (seen[n] != 0 || (road_edges(w.map.tile_at(n).road) & (1u << ((k + 2) & 3))) == 0) continue;
+            seen[n] = 1;
+            todo.push_back(n);
+        }
+    }
+    if (out != nullptr) *out = seen;
+    return false;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 4) {
+        std::printf("usage: wb_road_scene <map.wbmap> <content dir> <out.wbsave> [seconds]\n");
+        return 1;
+    }
+    std::string err, text;
+    ContentPtr content = load_content_dir(argv[2], &err);
+    if (content == nullptr) {
+        std::printf("content: %s\n", err.c_str());
+        return 1;
+    }
+    Sim sim(content);
+    if (!read_file(argv[1], text) || !sim.load_map(text, &err)) {
+        std::printf("map: %s\n", err.c_str());
+        return 1;
+    }
+    const int seconds = argc > 4 ? std::atoi(argv[4]) : 240;
+    World& w = sim.world();
+    g_w = &w;
+    w.companies[0].money = 2000000;
+    std::vector<u32> used;
+    // 1. A bus line across Madderbridge: two drive-through stops 10 to 22 tiles from the centre on either side.
+    const Town* big = town_named(w, "Madderbridge");
+    const Town* other = town_named(w, "Elmby");
+    if (big == nullptr) big = &w.towns.at(0);
+    i32 ax = 0, ay = 0, bx = 0, by = 0;
+    u32 sa = kNoId, sb = kNoId, sc = kNoId, depot = kNoId;
+    if (find_stop_tile(w, big->cx - 12, big->cy, 0, 8, ax, ay, used) && ok(cmd::build_road_stop(ax, ay, kPartBusStop, 0, -2), "west stop", &sa)) used.push_back(w.map.tile_index(ax, ay));
+    if (find_stop_tile(w, big->cx + 12, big->cy, 0, 8, bx, by, used) && ok(cmd::build_road_stop(bx, by, kPartBusStop, 0, -2), "east stop", &sb)) used.push_back(w.map.tile_index(bx, by));
+    i32 dx = 0, dy = 0;
+    int drot = 0;
+    if (find_off_road(w, big->cx, big->cy, 12, dx, dy, drot)) ok(cmd::build_road_depot(dx, dy, drot), "depot", &depot);
+    std::printf("Madderbridge stops at %d,%d and %d,%d, depot at %d,%d\n", ax, ay, bx, by, dx, dy);
+    const u32 town_line = sa != kNoId && sb != kNoId ? line_of({sa, sb}, "bus_1910_a", "Madderbridge cross-town") : kNoId;
+    for (int k = 0; k < 3 && town_line != kNoId; ++k) ok(cmd::buy_road_vehicle(town_line, depot), "bus");
+    // 2. A bus to Elmby, if a road leads there.
+    if (other != nullptr) {
+        i32 ex = 0, ey = 0;
+        if (find_stop_tile(w, other->cx, other->cy, 0, 10, ex, ey, used) && ok(cmd::build_road_stop(ex, ey, kPartBusStop, 0, -2), "Elmby stop", &sc)) {
+            used.push_back(w.map.tile_index(ex, ey));
+            const u32 l2 = line_of({sb, sc}, "bus_1910_a", "Madderbridge - Elmby");
+            for (int k = 0; k < 2 && l2 != kNoId; ++k) ok(cmd::buy_road_vehicle(l2, depot), "bus to Elmby");
+            std::printf("Elmby stop at %d,%d\n", ex, ey);
+        }
+    }
+    if (sa != kNoId) joined(w, w.map.tile_index(ax, ay), 0xFFFFFFFFu, &g_net);
+    // 3. Lorries: the nearest pair of a producer and its taker with roads near both.
+    struct Pair {
+        const char* from;
+        const char* to;
+        const char* lorry;
+    };
+    const Pair pairs[] = {{"iron_mine", "steel_mill", "lorry_1905_iron_ore"}, {"colliery", "power_station", "lorry_1905_coal"}, {"farm", "flour_mill", "lorry_1905_grain"},
+                          {"forest", "sawmill", "lorry_1905_wood"}};
+    for (const Pair& pr : pairs) {
+        const Industry* a = nullptr;
+        const Industry* b = nullptr;
+        for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+            if (!w.industries.alive_at(i)) continue;
+            const std::string& id = content->industries[w.industries.at(i).type].id;
+            if (id == pr.from && a == nullptr) a = &w.industries.at(i);
+            if (id == pr.to && b == nullptr) b = &w.industries.at(i);
+        }
+        if (a == nullptr || b == nullptr) continue;
+        // Bays beside each yard, joined to the road network with the road tool.
+        u32 st[2] = {kNoId, kNoId};
+        const Industry* ends[2] = {a, b};
+        bool good = true;
+        for (int k = 0; k < 2 && good; ++k) {
+            const IndustryType& it = content->industries[ends[k]->type];
+            const i32 cx = ends[k]->x + it.fp_w / 2;
+            const i32 cy = ends[k]->y - 2; // south of the yard
+            // A road from the bay's front to the network (the nearest network tile a road can reach), then the bay facing it.
+            const i32 fx = cx, fy = cy - 1;
+            std::vector<std::pair<i64, u32>> cands;
+            for (i32 yy = cy - 60; yy <= cy + 60; ++yy)
+                for (i32 xx = cx - 60; xx <= cx + 60; ++xx)
+                    if (w.map.has_tile(xx, yy) && w.map.tile(xx, yy).road != 0 && w.map.tile(xx, yy).track == 0 && (g_net.empty() || g_net[w.map.tile_index(xx, yy)] != 0))
+                        cands.emplace_back(std::abs(xx - fx) + std::abs(yy - fy), w.map.tile_index(xx, yy));
+            std::sort(cands.begin(), cands.end());
+            tool::RoadDragOptions routed;
+            routed.route = true;
+            good = false;
+            for (std::size_t c = 0; c < cands.size() && c < 40 && !good; c += 4) {
+                const Command road = tool::drag_road(w.map, fx, fy, w.map.tile_x(cands[c].second), w.map.tile_y(cands[c].second), routed);
+                good = w.plan(road).ok() && ok(road, "lorry road");
+            }
+            if (!good) {
+                const Plan p0 = cands.empty() ? Plan() : w.plan(tool::drag_road(w.map, fx, fy, w.map.tile_x(cands[0].second), w.map.tile_y(cands[0].second), routed));
+                std::printf("  %s: no road to the network from %d,%d (%zu candidates; nearest: %s at %d,%d)\n", k == 0 ? pr.from : pr.to, fx, fy, cands.size(),
+                            p0.problems.empty() ? "-" : err_text(p0.problems[0].code), p0.problems.empty() ? 0 : p0.problems[0].x, p0.problems.empty() ? 0 : p0.problems[0].y);
+            }
+            good = good && ok(cmd::build_road_stop(cx, cy, kPartLorryBay, kEdgeS, -2), "lorry bay", &st[k]);
+        }
+        if (!good) continue;
+        {
+            const Station* s0 = w.stations.get(st[0]);
+            const Station* s1 = w.stations.get(st[1]);
+            const u32 f0 = w.map.tile_index(s0->parts[0].x0, s0->parts[0].y0 - 1);
+            const u32 f1 = w.map.tile_index(s1->parts[0].x0, s1->parts[0].y0 - 1);
+            if (!joined(w, f0, f1)) {
+                std::printf("  %s and %s: no road joins them; laying one\n", pr.from, pr.to);
+                const i32 x0 = w.map.tile_x(f0), y0 = w.map.tile_y(f0), x1 = w.map.tile_x(f1), y1 = w.map.tile_y(f1);
+                tool::RoadDragOptions late;
+                late.bend_late = true;
+                late.cls = kRoadMain;
+                tool::RoadDragOptions early;
+                early.cls = kRoadMain;
+                early.route = true;
+                if (!ok(tool::drag_road(w.map, x0, y0, x1, y1, early), "country road") && !ok(tool::drag_road(w.map, x0, y0, x1, y1, late), "country road (late bend)")) continue;
+            }
+        }
+        const u32 l = line_of({st[0], st[1]}, pr.lorry, "Lorries");
+        // Their own depot by the first bay.
+        const Station* first = w.stations.get(st[0]);
+        u32 ldepot = kNoId;
+        i32 lx = 0, ly = 0;
+        int lrot = 0;
+        if (first != nullptr && find_off_road(w, first->parts[0].x0, first->parts[0].y0, 8, lx, ly, lrot)) ok(cmd::build_road_depot(lx, ly, lrot), "lorry depot", &ldepot);
+        u32 bought[3] = {kNoId, kNoId, kNoId};
+        for (int k = 0; k < 3 && l != kNoId; ++k) ok(cmd::buy_road_vehicle(l, ldepot), "lorry", &bought[k]);
+        sim.step(60);
+        const RoadVehicle* probe = w.road_vehicles.get(bought[0]);
+        const bool route = probe != nullptr && probe->reason != WaitReason::NoRoute;
+        std::printf("lorries %s to %s, depot at %d,%d: %s\n", pr.from, pr.to, lx, ly, route ? "they have a route" : "no road joins them");
+        if (route) break;
+        for (const u32 b2 : bought) ok(cmd::road_vehicle_to_depot(b2, ldepot), "back"), ok(cmd::sell_road_vehicle(b2), "sell");
+    }
+    // No industry pair a road reaches: lorries between the two towns' bays (goods for the shops).
+    bool lorries = false;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) lorries = lorries || (w.road_vehicles.alive_at(i) && w.road_vehicles.at(i).line != kNoId && w.lines.get(w.road_vehicles.at(i).line)->name == "Lorries");
+    if (!lorries && sb != kNoId && sc != kNoId) {
+        u32 bays[2] = {kNoId, kNoId};
+        const Station* ends[2] = {w.stations.get(sb), w.stations.get(sc)};
+        for (int k = 0; k < 2; ++k) {
+            i32 lx = 0, ly = 0;
+            int lrot = 0;
+            if (ends[k] != nullptr && find_off_road(w, ends[k]->parts[0].x0, ends[k]->parts[0].y0, 6, lx, ly, lrot))
+                ok(cmd::build_road_stop(lx, ly, kPartLorryBay, lrot, static_cast<i32>(k == 0 ? sb : sc)), "goods bay", &bays[k]);
+        }
+        if (bays[0] != kNoId && bays[1] != kNoId) {
+            const u32 l = line_of({bays[0], bays[1]}, "lorry_1905_goods", "Lorries");
+            for (int k = 0; k < 3 && l != kNoId; ++k) ok(cmd::buy_road_vehicle(l, depot), "goods lorry");
+            std::printf("goods lorries between Madderbridge and Elmby\n");
+        }
+    }
+    sim.publish();
+    for (int s = 0; s < seconds; ++s) sim.step(30);
+    u32 moving = 0, at_stop = 0, in_depot = 0, lost = 0;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        const RoadVehicle& v = w.road_vehicles.at(i);
+        std::printf("  vehicle %u: line %u state %d reason %d next stop %u odometer %lld m income %lld\n", i, pool_index(v.line), static_cast<int>(v.state), static_cast<int>(v.reason), v.next_stop,
+                    static_cast<long long>(v.odometer_mm / 1000), static_cast<long long>(v.income_total));
+        if (v.state == RoadState::InDepot) ++in_depot;
+        else if (v.at_stop) ++at_stop;
+        else if (v.state == RoadState::NoRoute) ++lost;
+        else ++moving;
+    }
+    std::printf("after %d s: %u road vehicles moving, %u at stops, %u in depots, %u without a route; money %lld\n", seconds, moving, at_stop, in_depot, lost,
+                static_cast<long long>(w.companies[0].money));
+    std::vector<u8> bytes;
+    sim.save_state(bytes);
+    if (!write_file(argv[3], bytes.data(), bytes.size())) {
+        std::printf("cannot write %s\n", argv[3]);
+        return 1;
+    }
+    std::printf("saved %s (%zu bytes)\n", argv[3], bytes.size());
+    return 0;
+}

@@ -11,6 +11,7 @@
 #include "WbSimThread.h"
 #include "WbSteam.h"
 #include "WbTraffic.h"
+#include "WbModes.h"   // modes (engine C, night 3)
 #include "WbWires.h"
 #include "WbRenewal.h"
 #include "WbTrainRender.h"
@@ -89,6 +90,8 @@ public:
 	uint32 GetHeroTrain() const;
 	TArray<FWbRailPoiInfo> GetPointsOfInterest() const;
 	int32 AddChimneySmoke(const FVector& MapPos, float Strength = 1.0f) { return Steam.AddChimney(MapPos, Strength); }
+	/** Engine A: construction dust where the build tool lays or lifts a piece. */
+	void BuildDust(const FVector& MapPos, float Strength = 1.0f) { Steam.Dust(MapPos - WbRail::Origin(), Strength); }   // puffs live in rail space
 	/** Seconds of game time the railway has run. */
 	double GetSimSeconds() const { return SimSeconds; }
 	/** The railway's door into the simulation (the core's tools, plans and commands): for the build tools. Null without a railway. */
@@ -151,6 +154,8 @@ private:
 	FWbTrainRender Trains;
 	FWbSteam Steam;
 	FWbTraffic Traffic;       // the decades: ambient road traffic (WbTraffic.h)
+	FWbModes Modes;           // modes (engine C, night 3): ships, aircraft, the player's road vehicles (WbModes.h)
+	bool bModes = false;
 	bool bTraffic = false;
 	FWbRoadKit RoadKit;       // the decades: the era's road modules on the road net (WbRoads.h)
 	FWbWires Wires;           // the decades: overhead wires along wired and high-speed track (WbWires.h)

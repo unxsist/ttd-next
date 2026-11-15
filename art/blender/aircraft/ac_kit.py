@@ -1005,3 +1005,62 @@ def canoe(p, length, r, slot="m_air_paint_grey", name="canoe"):
 def pitot(p, side=1, name="pitot"):
     x, y, z = p
     return rs.tube([(x, y, z), (x + side * 0.08, y - 0.02, z), (x + side * 0.10, y - 0.16, z)], 0.008, slot="nosnow_air_chrome", n=6, name=name, part="probes")
+
+
+# ================================================================ titles and registrations (abstract letter blocks, no real names)
+
+def letter_rects(a0, a1, h, seed=1, gap=0.14, word=0.13):
+    """Rectangles (a, b) of abstract block letters from a0 along a to at most a1, height h starting at b = 0."""
+    rng = np.random.default_rng(seed)
+    out, a = [], a0
+    while a < a1:
+        if rng.random() < word and a > a0:
+            a += h * 0.5
+            continue
+        w = h * rng.uniform(0.42, 0.75)
+        if a + w > a1:
+            break
+        top = h * rng.uniform(0.9, 1.0)
+        thin = rng.random() < 0.25
+        if thin:                             # a letter with a counter: two strokes
+            s = w * 0.32
+            out += [(a, a + s, 0.0, top), (a + w - s, a + w, 0.0, top), (a + s, a + w - s, top - h * 0.2, top)]
+        else:
+            out.append((a, a + w, 0.0, top))
+        a += w + h * gap
+    return out
+
+
+def fus_titles(fus, y0, y1, z0, h, slot="m_air_livery", seed=1, sides=(1, -1), off=0.003, name="titles"):
+    """Company titles along a fuselage side from y0 to y1, letters h high from z0 (reading nose to tail on the left, the
+    mirror on the right, as painted)."""
+    obs = []
+    for side in sides:
+        rects = letter_rects(y0, y1, h, seed)
+        outl = [[(a0, z0 + b0), (a1, z0 + b0), (a1, z0 + b1), (a0, z0 + b1)] for (a0, a1, b0, b1) in rects]
+        ob = patch(lambda a, b, s=side: fus.on_side(a, b, s, off), outl, slot, name=name, rings=(0.0, 1.0), step=0.1)
+        orient_out(ob, lambda c: fus.normal(c))
+        obs.append(ob)
+    return obs
+
+
+def wing_letters(wing, s0, s1, xc0, xc1, slot="m_paint_black", seed=3, off=0.0055, name="wing_letters", mirror=True):
+    """Big registration letters on a wing's upper surface between spans s0..s1 and chord fractions xc0..xc1 (read from the
+    leading edge, as on early aircraft)."""
+    h = xc1 - xc0
+    rects = letter_rects(s0, s1, 1.0, seed, gap=0.18, word=0.0)
+    span = s1 - s0
+
+    def where(a, b):
+        p, n = wing.surface(a, xc0 + b * h, True)
+        return p + n * off
+    outl = []
+    for (a0, a1, b0, b1) in rects:
+        w = (a1 - a0)
+        outl.append([(a0, b0), (a0 + w, b0), (a0 + w, b1), (a0, b1)])
+    ob = patch(where, outl, slot, name=name, rings=(0.0, 1.0), step=0.08)
+    orient_out(ob, lambda c: Vector((0, 0, 1)))
+    out = [ob]
+    if mirror:
+        out.append(rs.mirror_x(ob, name + "_l"))
+    return out

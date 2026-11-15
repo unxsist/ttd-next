@@ -23,6 +23,8 @@
 #   fare       per mille: what its passengers pay against an ordinary coach (a premium service: more; default 1000)
 #   traction   steam | diesel | electric | maglev
 #   needs      electric | highspeed | maglev: the track it must run on (otherwise any rail)
+#   mode       rail | road | water | air (default rail): road vehicles, ships and aircraft are bought one at a time
+#   trailer    <asset> <length> <kingpin from the front>: an articulated lorry's trailer (length is the whole vehicle's)
 #
 # The ids are the asset ids of art/export/rolling/, and lengths, bogie pivots, axle positions
 # and wheel radii are taken from those sidecars (position from front = length / 2 + sidecar y).
@@ -1140,6 +1142,1678 @@ vehicle wagon_fuel_1970_a
   life 40
   asset wagon_tank_1970_a
 end
+
+# ---- Ships (docs/mechanics/15-water.md 4.6, docs/core/api.md 22.7) ----
+# One row per hull and cargo, all with the hull's asset (the buy window groups them by asset).
+#   mode water, waters canal|river|sea (the shallowest water it may use), beam in mm. max_speed in mm/s
+#   (narrowboat 6 km/h behind its horse ... container feeder 33 km/h). Lengths are the hulls' (art/export/ship).
+vehicle narrowboat_coal
+  name "Narrowboat (coal)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity coal 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_grain
+  name "Narrowboat (grain)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity grain 30
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_flour
+  name "Narrowboat (flour)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity flour 25
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle narrowboat_goods
+  name "Narrowboat (goods)"
+  mode water
+  waters canal
+  length 21000
+  beam 2100
+  max_speed 1667
+  price 900
+  running_cost 160
+  capacity goods 25
+  years 1850 1935
+  life 40
+  asset ship_narrowboat_1850_a
+end
+vehicle barge_coal
+  name "Sailing barge (coal)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity coal 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_grain
+  name "Sailing barge (grain)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity grain 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_wood
+  name "Sailing barge (wood)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity wood 60
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle barge_iron_ore
+  name "Sailing barge (ore)"
+  mode water
+  waters canal
+  length 20000
+  beam 4600
+  max_speed 2222
+  price 1800
+  running_cost 300
+  capacity iron_ore 80
+  years 1850 1914
+  life 40
+  asset ship_barge_1850_a
+end
+vehicle packet_passengers
+  name "Paddle packet (passengers)"
+  mode water
+  waters river
+  length 48000
+  beam 11500
+  max_speed 6111
+  price 9000
+  running_cost 1400
+  capacity passengers 250
+  years 1850 1925
+  life 35
+  asset ship_packet_1850_a
+end
+vehicle packet_mail
+  name "Paddle packet (mail)"
+  mode water
+  waters river
+  length 48000
+  beam 11500
+  max_speed 6111
+  price 9000
+  running_cost 1400
+  capacity mail 40
+  years 1850 1925
+  life 35
+  asset ship_packet_1850_a
+end
+vehicle motorbarge_coal
+  name "Motor barge (coal)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity coal 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_grain
+  name "Motor barge (grain)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity grain 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_iron_ore
+  name "Motor barge (ore)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity iron_ore 350
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_goods
+  name "Motor barge (goods)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity goods 250
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_oil
+  name "Motor barge (oil)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity oil 300
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle motorbarge_fuel
+  name "Motor barge (fuel)"
+  mode water
+  waters canal
+  length 38500
+  beam 5050
+  max_speed 3889
+  price 7500
+  running_cost 1000
+  capacity fuel 300
+  years 1905 1965
+  life 40
+  asset ship_motorbarge_1905_a
+end
+vehicle coaster_coal
+  name "Motor coaster (coal)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity coal 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_iron_ore
+  name "Motor coaster (ore)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity iron_ore 750
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_goods
+  name "Motor coaster (goods)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity goods 500
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_steel
+  name "Motor coaster (steel)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity steel 600
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_wood
+  name "Motor coaster (wood)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity wood 500
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle coaster_oil
+  name "Motor coaster (oil)"
+  mode water
+  waters river
+  length 58000
+  beam 9500
+  max_speed 6111
+  price 14000
+  running_cost 2600
+  capacity oil 650
+  years 1935 1975
+  life 35
+  asset ship_coaster_1935_a
+end
+vehicle ferry_passengers
+  name "Ferry (passengers)"
+  mode water
+  waters sea
+  length 95000
+  beam 17000
+  max_speed 10278
+  price 30000
+  running_cost 4000
+  capacity passengers 600
+  years 1965 2040
+  life 35
+  asset ship_ferry_1965_a
+end
+vehicle container_goods
+  name "Container feeder (goods)"
+  mode water
+  waters sea
+  length 125000
+  beam 20000
+  max_speed 9167
+  price 90000
+  running_cost 14000
+  capacity goods 4000
+  years 1975 0
+  life 35
+  asset ship_container_1975_a
+end
+vehicle cargo2040_goods
+  name "Hydrogen coaster (goods)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity goods 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_coal
+  name "Hydrogen coaster (coal)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity coal 3500
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_iron_ore
+  name "Hydrogen coaster (ore)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity iron_ore 3500
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+vehicle cargo2040_oil
+  name "Hydrogen coaster (oil)"
+  mode water
+  waters river
+  length 100000
+  beam 17000
+  max_speed 8333
+  price 70000
+  running_cost 7000
+  capacity oil 3000
+  years 2040 0
+  life 40
+  asset ship_cargo_2040_a
+end
+
+# ---- road ---- (tools/content/road_roster.py writes this part; docs/core/api.md 20)
+
+vehicle bus_1910_a
+  name "Ashcombe motor omnibus"
+  mode road
+  role coach
+  length 6552
+  mass 5500
+  power 30000
+  tractive 16000
+  max_speed 8333
+  brake 1200
+  guide 976 4876
+  price 1900
+  running_cost 520
+  capacity passengers 34
+  cab front
+  years 1905 1934
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle bus_1932_dd_a
+  name "Tamar double-decker"
+  mode road
+  role coach
+  length 8565
+  mass 9000
+  power 75000
+  tractive 30000
+  max_speed 13889
+  brake 1600
+  guide 1232 6232
+  price 3600
+  running_cost 900
+  capacity passengers 56
+  cab front
+  years 1928 1962
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle bus_1958_dd_a
+  name "Corrie double-decker"
+  mode road
+  role coach
+  length 8565
+  mass 10500
+  power 110000
+  tractive 38000
+  max_speed 18056
+  brake 1900
+  guide 1232 6232
+  price 5200
+  running_cost 1250
+  capacity passengers 64
+  cab front
+  years 1956 1984
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle bus_1970_dd_a
+  name "Linton rear-engined double-decker"
+  mode road
+  role coach
+  length 9724
+  mass 11500
+  power 150000
+  tractive 42000
+  max_speed 22222
+  brake 2100
+  guide 2412 7462
+  price 7000
+  running_cost 1650
+  capacity passengers 74
+  cab front
+  years 1968 2004
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle bus_2000_a
+  name "Fenwick low-floor bus"
+  mode road
+  role coach
+  length 12133
+  mass 12500
+  power 200000
+  tractive 45000
+  max_speed 25000
+  brake 2400
+  guide 2716 8666
+  price 9200
+  running_cost 1900
+  capacity passengers 70
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle pod_2045_a
+  name "Glide autonomous pod"
+  mode road
+  role coach
+  length 3481
+  mass 1600
+  power 40000
+  tractive 6000
+  max_speed 16667
+  brake 3000
+  guide 590 2890
+  price 2600
+  running_cost 260
+  capacity passengers 8
+  cab front
+  years 2040 0
+  life 15
+  reliability 880
+  traction electric
+end
+
+vehicle van_1935_mail
+  name "Post van"
+  mode road
+  role coach
+  asset van_1935_a
+  length 4560
+  mass 2000
+  power 25000
+  tractive 7000
+  max_speed 16667
+  brake 1800
+  guide 730 3530
+  price 1300
+  running_cost 350
+  capacity mail 20
+  cab front
+  years 1930 1969
+  life 15
+  reliability 880
+  traction diesel
+end
+
+vehicle van_1968_mail
+  name "Post van"
+  mode road
+  role coach
+  asset van_1968_a
+  length 4401
+  mass 2400
+  power 45000
+  tractive 9000
+  max_speed 25000
+  brake 2200
+  guide 680 3080
+  price 2100
+  running_cost 450
+  capacity mail 30
+  cab front
+  years 1965 1999
+  life 15
+  reliability 880
+  traction diesel
+end
+
+vehicle van_2000_mail
+  name "Post van"
+  mode road
+  role coach
+  asset van_2000_a
+  length 5981
+  mass 3200
+  power 80000
+  tractive 12000
+  max_speed 30556
+  brake 2600
+  guide 1040 4690
+  price 2900
+  running_cost 520
+  capacity mail 40
+  cab front
+  years 1995 0
+  life 15
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1905_coal
+  name "Thornbury steam wagon (coal)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity coal 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_grain
+  name "Thornbury steam wagon (grain)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity grain 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_pulp
+  name "Thornbury steam wagon (pulp)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity pulp 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_iron_ore
+  name "Thornbury steam wagon (ore)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity iron_ore 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_flour
+  name "Thornbury steam wagon (flour)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity flour 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_planks
+  name "Thornbury steam wagon (timber)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity planks 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_paper
+  name "Thornbury steam wagon (paper)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity paper 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_steel
+  name "Thornbury steam wagon (steel)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity steel 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_goods
+  name "Thornbury steam wagon (goods)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity goods 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_oil
+  name "Thornbury steam wagon (oil tanker)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity oil 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_fuel
+  name "Thornbury steam wagon (fuel tanker)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity fuel 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1905_wood
+  name "Thornbury steam wagon (log)"
+  mode road
+  role wagon
+  asset lorry_1905_steam_a
+  length 6050
+  mass 9000
+  power 30000
+  tractive 25000
+  max_speed 5556
+  brake 900
+  guide 825 4625
+  price 2000
+  running_cost 600
+  capacity wood 5
+  cab front
+  years 1900 1934
+  life 20
+  reliability 880
+  traction steam
+end
+
+vehicle lorry_1932_coal
+  name "Barlow lorry (coal)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity coal 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_grain
+  name "Barlow lorry (grain)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity grain 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_pulp
+  name "Barlow lorry (pulp)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity pulp 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_iron_ore
+  name "Barlow lorry (ore)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity iron_ore 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_flour
+  name "Barlow lorry (flour)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity flour 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_planks
+  name "Barlow lorry (timber)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity planks 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_paper
+  name "Barlow lorry (paper)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity paper 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_steel
+  name "Barlow lorry (steel)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity steel 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_goods
+  name "Barlow lorry (goods)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity goods 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_oil
+  name "Barlow lorry (oil tanker)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity oil 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_fuel
+  name "Barlow lorry (fuel tanker)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity fuel 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1932_wood
+  name "Barlow lorry (log)"
+  mode road
+  role wagon
+  asset lorry_1932_a
+  length 6696
+  mass 9000
+  power 60000
+  tractive 28000
+  max_speed 13889
+  brake 1500
+  guide 898 4898
+  price 3800
+  running_cost 1000
+  capacity wood 7
+  cab front
+  years 1926 1970
+  life 20
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_coal
+  name "Kestrel articulated lorry (coal)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity coal 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_grain
+  name "Kestrel articulated lorry (grain)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity grain 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_pulp
+  name "Kestrel articulated lorry (pulp)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity pulp 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_iron_ore
+  name "Kestrel articulated lorry (ore)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity iron_ore 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_flour
+  name "Kestrel articulated lorry (flour)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity flour 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_planks
+  name "Kestrel articulated lorry (timber)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity planks 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_paper
+  name "Kestrel articulated lorry (paper)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity paper 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_steel
+  name "Kestrel articulated lorry (steel)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity steel 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_goods
+  name "Kestrel articulated lorry (goods)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity goods 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_oil
+  name "Kestrel articulated lorry (oil tanker)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity oil 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_fuel
+  name "Kestrel articulated lorry (fuel tanker)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity fuel 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_1972_wood
+  name "Kestrel articulated lorry (log)"
+  mode road
+  role wagon
+  asset lorry_1972_artic_a
+  trailer lorry_1972_artic_a_trailer 10015 4080
+  length 12595
+  mass 32000
+  power 220000
+  tractive 90000
+  max_speed 22222
+  brake 1800
+  guide 880 4080
+  price 9500
+  running_cost 2400
+  capacity wood 20
+  cab front
+  years 1966 2004
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_coal
+  name "Meridian articulated lorry (coal)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity coal 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_grain
+  name "Meridian articulated lorry (grain)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity grain 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_pulp
+  name "Meridian articulated lorry (pulp)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity pulp 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_iron_ore
+  name "Meridian articulated lorry (ore)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity iron_ore 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_flour
+  name "Meridian articulated lorry (flour)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity flour 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_planks
+  name "Meridian articulated lorry (timber)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity planks 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_paper
+  name "Meridian articulated lorry (paper)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity paper 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_steel
+  name "Meridian articulated lorry (steel)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity steel 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_goods
+  name "Meridian articulated lorry (goods)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity goods 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_oil
+  name "Meridian articulated lorry (oil tanker)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity oil 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_fuel
+  name "Meridian articulated lorry (fuel tanker)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity fuel 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+
+vehicle lorry_2000_wood
+  name "Meridian articulated lorry (log)"
+  mode road
+  role wagon
+  asset lorry_2000_artic_a
+  trailer lorry_2000_artic_a_trailer 13980 4812
+  length 17292
+  mass 40000
+  power 330000
+  tractive 120000
+  max_speed 25000
+  brake 2200
+  guide 1112 4812
+  price 12500
+  running_cost 3000
+  capacity wood 28
+  cab front
+  years 1995 0
+  life 18
+  reliability 880
+  traction diesel
+end
+# ---- end road ----
 
 # ---- Aircraft (docs/mechanics/18-aircraft-and-airports.md 4.3) ----
 # air: approach speed mm/s, cruise level m (game altitude), runway surface and tiles needed, landing fee.

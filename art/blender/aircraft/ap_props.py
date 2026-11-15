@@ -21,6 +21,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import ac_kit as K  # noqa: E402
 import ap_buildings as AB  # noqa: E402
+import ap_kit  # noqa: E402,F401  (its slots)
 import rs  # noqa: E402
 import standards as S  # noqa: E402
 from lib import shapes  # noqa: E402
@@ -205,8 +206,31 @@ def uld():
 
 
 
+
+def pump_1920():
+    """A hand-cranked petrol pump of the 1920s by the hangar: a red cast-iron column, a glass measure on top, a hose on a hook."""
+    out = [blk(-0.35, 0.35, -0.35, 0.35, -0.05, 0.12, "m_stone_concrete", name="plinth")]
+    out.append(rs.revolve([(0.0, 0.12), (0.24, 0.12), (0.24, 0.3), (0.17, 0.4), (0.17, 1.55), (0.21, 1.62), (0.21, 1.7), (0.0, 1.7)], axis="Z", seg=16,
+                          slot="m_paint_red", name="column"))
+    out.append(rs.revolve([(0.0, 1.7), (0.16, 1.72), (0.18, 2.0), (0.16, 2.3), (0.0, 2.34)], axis="Z", seg=16, slot="glass_window", name="measure"))
+    out.append(rs.revolve([(0.0, 2.34), (0.12, 2.34), (0.1, 2.46), (0.0, 2.5)], axis="Z", seg=12, slot="m_paint_red", name="cap"))
+    out.append(rs.tube([(0.17, 0.0, 1.2), (0.42, 0.0, 1.2), (0.42, 0.0, 1.05)], 0.02, slot="m_paint_black", n=6, name="crank"))
+    out.append(rs.tube([(-0.17, 0.0, 1.3), (-0.34, 0.0, 1.25), (-0.38, -0.05, 0.6), (-0.3, -0.12, 0.25), (-0.22, -0.1, 1.15)], 0.025, slot="nosnow_rubber", n=6,
+                       name="hose", fillet=0.1))
+    return out, {"nozzle": (-0.22, -0.1, 1.15)}, "Hand-cranked petrol pump of the 1920s: red column, glass measure on top, hose hung on its hook"
+
+
+def marker():
+    """A white boundary marker of a grass field: a low cone of painted timber with a red band, staked into the turf."""
+    out = [rs.revolve([(0.0, -0.05), (0.42, -0.05), (0.36, 0.12), (0.12, 0.5), (0.0, 0.52)], axis="Z", seg=12, slot="m_airfield_marker", name="cone")]
+    out.append(rs.revolve([(0.33, 0.14), (0.37, 0.14), (0.3, 0.24), (0.26, 0.24)], axis="Z", seg=12, slot="m_paint_red", name="band"))
+    return out, {}, "Grass-field boundary marker: a white cone with a red band"
+
+
+
 PROPS = {"prop_air_tug_a": tug, "prop_air_cart_a": cart, "prop_air_stairs_a": stairs, "prop_air_stairs_b": lambda: stairs(2.0), "prop_air_fuel_a": fuel,
-         "prop_air_chocks_a": chocks, "prop_air_floodlight_a": floodlight, "prop_air_lamp_a": lamp, "prop_air_fence_a": barrier, "prop_air_uld_a": uld}
+         "prop_air_chocks_a": chocks, "prop_air_floodlight_a": floodlight, "prop_air_lamp_a": lamp, "prop_air_fence_a": barrier, "prop_air_uld_a": uld,
+         "prop_air_pump_1920_a": pump_1920, "prop_air_marker_a": marker}
 
 
 def main():

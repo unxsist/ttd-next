@@ -551,26 +551,7 @@ struct ShipPoint {
     u32 lock = kNoId; // kPointLockWait, kPointChamber: the lock
 };
 
-struct Ship {
-    // (What every carrier has; becomes the shared Carrier base when it lands: docs/core/api.md 20.1.)
-    WorldId world = kHomeWorld;
-    u8 owner = 0;
-    u32 line = kNoId;
-    std::vector<u16> vehicles; // one: the ship's type
-    std::vector<CargoLoad> cargo;
-    u32 last_station = kNoId;
-    u32 depot = kNoId;         // the shipyard it was bought at or stands in
-    WaitReason reason = WaitReason::None;
-    bool loaded_last_step = false;
-    i32 built_year = 0;
-    u32 built_q16 = 0;
-    bool ever_left = false;
-    i64 price_paid = 0;
-    u32 built_tick = 0;
-    MoneyPair month;
-    MoneyPair last_month;
-    i64 income_total = 0;
-
+struct Ship : Carrier {
     ShipState state = ShipState::InDepot;
     std::vector<ShipPoint> route; // the leg: route[0] where it set out; it moves from route[seg] to route[seg + 1]
     u32 seg = 0;
@@ -582,6 +563,7 @@ struct Ship {
     u16 next_stop = 0;            // the line stop it heads for
     u32 quay_station = kNoId;     // the quay it holds (berthed, or heading for): its station ...
     u8 quay_part = 0;             // ... and part index
+    bool berth_claimed = false;   // it lies alongside that quay or is coming in to it: other ships hold off
     u16 heading = 0;              // 65536ths of a turn, counter-clockwise from east
     u16 turn_from = 0;            // Turning: from this heading ...
     i32 turn_by = 0;              // ... by this much (signed) ...
@@ -701,6 +683,9 @@ enum class EventType : u8 {
     RoadVehicleBrokeDown = 66,   // c 1 = it stopped
     RoadVehicleLost = 67,        // b the station it cannot reach
     CargoTransferred = 80, // a vehicle id, b station id, c cargo, d units, value = the leg's payment (docs/core/api.md 19)
+    FirstArrival = 81,     // the first cargo from one place reached another: a the origin place's id, b the destination's,
+                           // c cargo, d bits: 1 origin is an industry, 2 destination is an industry, 4 it changed on the way;
+                           // value = the vehicle id (Event::mode its pool). News: wb::news_first_arrival.
     // Ships (docs/core/api.md 22.6; Event::mode is kModeWater). a is the ship id.
     ShipBought = 120,       // b shipyard (depot) id, value = the price
     ShipLeftDepot = 121,    // b shipyard id

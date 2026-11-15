@@ -1,0 +1,70 @@
+{
+ "id": "load_ore_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.18,
+   -2.95,
+   -0.01
+  ],
+  "max": [
+   1.18,
+   2.95,
+   1.1665
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2780,
+ "materials": [
+  "m_ore_load"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 6065636,
+ "problems": [],
+ "notes": "A heaped load of red-brown iron ore filling the bed's rectangle, rising to about 1.15 m, lumps lying on it. In an open wagon the body's sides hide its lower part. Origin at the middle of the bed, z = 0 the top of the bed (the underside sits 1 cm into it), length along Y. Nothing overhangs the bed and there is no baseplate, so copies stand side by side as a yard pile. Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "load_ore_a_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 68.0,
+  "coverage": 0.438,
+  "area_m2": 24.85,
+  "borrowed_faces": 0,
+  "seconds": 31.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.241,
+   0.114,
+   0.013,
+   0.765
+  ]
+ },
+ "footprint_m": null,
+ "made_by": "art/blender/industry",
+ "age": 0.5,
+ "suggested_age": 0.5,
+ "height_m": 1.17,
+ "load_for": [
+  "wagon"
+ ],
+ "bed_m": [
+  6.0,
+  2.4
+ ],
+ "cargo": "iron_ore"
+}

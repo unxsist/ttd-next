@@ -1,0 +1,670 @@
+// Road vehicles on the move (docs/core/api.md 20, docs/mechanics/14-road-vehicles.md section 7):
+// routes over the road graph, following in lanes, stops and bays, depots, level crossings.
+// Keep left. Ambient town traffic is scenery and never holds a vehicle up.
+#include <algorithm>
+#include <map>
+#include <queue>
+#include <vector>
+
+#include "sim_internal.h"
+#include "wb/road.h"
+
+namespace wb {
+
+namespace roadveh_impl {
+
+using namespace road_balance;
+
+constexpr i32 kTurnPenaltyStreet = 30000; // turning round in the street (a three-point turn): avoided where a block goes round
+constexpr i32 kJunctionCost = 8000;
+constexpr i32 kStopPassedCost = 24000;
+constexpr i32 kPlaceTakenCost = 120000;
+constexpr u32 kSearchLimit = 300000;      // states looked at in one route search at most
+constexpr u32 kRetryTicks = 150;
+constexpr u32 kDwellMin = 150;            // at least 5 s at a stop ...
+constexpr u32 kDwellMax = 600;            // ... at most 20 s
+constexpr i32 kStopShortMm = 1000;        // the front stops this short of the stop tile's far edge
+constexpr u32 kJamTicks = 900;            // stood this long behind others outside a stop: it drives on through (a jam clears)
+constexpr i32 kLookMm = 90000;            // how far ahead a vehicle looks for others in its lane
+
+// ---- Lanes ----------------------------------------------------------------------
+// Each movement runs through two half-lanes: the inbound one at the edge it comes in by, then the
+// outbound one at the edge it leaves by; each is 4,000 lane units long, whatever the movement's length.
+u64 lane_key(u32 tile, u8 edge, u8 out) { return (static_cast<u64>(tile) << 3) | (static_cast<u64>(edge) << 1) | out; }
+
+struct Occ {
+    u64 key = 0;
+    i32 a = 0; // tail, lane units
+    i32 b = 0; // front
+    u32 slot = 0;
+    bool operator<(const Occ& o) const { return key != o.key ? key < o.key : (a != o.a ? a < o.a : slot < o.slot); }
+};
+
+bool in_lanes(u8 move) { return move <= kMoveTurn; }
+
+void register_vehicle(const RoadVehicle& v, u32 slot, std::vector<Occ>& out) {
+    if (v.state == RoadState::InDepot || v.path.empty()) return;
+    i64 left = v.length_mm;
+    for (u32 k = v.head_idx + 1; k-- > 0 && left > 0;) {
+        const RoadStep& s = v.path[k];
+        const i32 hi = k == v.head_idx ? v.head_off : s.len;
+        const i32 lo = static_cast<i32>(max_of<i64>(0, hi - left));
+        left -= hi - lo;
+        if (!in_lanes(s.move) || s.len == 0) continue;
+        const i32 mid = s.len / 2;
+        if (lo < mid) out.push_back(Occ{lane_key(s.tile, s.entry, 0), lo * 8000 / s.len, min_of(hi, mid) * 8000 / s.len, slot});
+        if (hi > mid) out.push_back(Occ{lane_key(s.tile, s.exit, 1), (max_of(lo, mid) - mid) * 8000 / s.len, (hi - mid) * 8000 / s.len, slot});
+    }
+}
+
+// The distance (mm) from the vehicle's front to the tail of the nearest other vehicle ahead in its
+// lanes, within kLookMm; -1 when there is none.
+i32 obstacle_ahead(const RoadVehicle& v, u32 self, const std::vector<Occ>& occ, u32* who) {
+    i64 dist = 0;
+    i64 best = -1;
+    for (u32 k = v.head_idx; k < v.path.size() && dist <= kLookMm; ++k) {
+        const RoadStep& s = v.path[k];
+        const i32 from = k == v.head_idx ? v.head_off : 0;
+        if (in_lanes(s.move) && s.len > 0) {
+            const i32 mid = s.len / 2;
+            for (int h = 0; h < 2; ++h) {
+                const i32 h0 = h == 0 ? 0 : mid;
+                const i32 h1 = h == 0 ? mid : s.len;
+                const i32 f = max_of(from, h0);
+                if (f >= h1 && !(h == 1 && f == h1 && k == v.head_idx)) continue;
+                const u64 key = lane_key(s.tile, h == 0 ? s.entry : s.exit, static_cast<u8>(h));
+                const i32 cf = (f - h0) * 8000 / s.len;
+                auto it = std::lower_bound(occ.begin(), occ.end(), Occ{key, -1, 0, 0});
+                for (; it != occ.end() && it->key == key; ++it) {
+                    if (it->slot == self || it->b <= cf) continue;
+                    const i64 gap = dist + (f - from) + static_cast<i64>(max_of(0, it->a - cf)) * s.len / 8000;
+                    if (best < 0 || gap < best) {
+                        best = gap;
+                        if (who != nullptr) *who = it->slot;
+                    }
+                }
+            }
+        }
+        dist += s.len - from;
+        if (best >= 0 && dist > best) break;
+    }
+    return static_cast<i32>(best);
+}
+
+// ---- The map ----------------------------------------------------------------------
+
+const StationPart* part_at(const World& w, u32 ti, u32* station_id = nullptr) {
+    const Tile& t = w.map.tile_at(ti);
+    if (t.station == 0 || !w.stations.alive_at(t.station - 1u)) return nullptr;
+    const Station& st = w.stations.at(t.station - 1u);
+    for (const StationPart& p : st.parts)
+        if (p.contains(w.map.tile_x(ti), w.map.tile_y(ti))) {
+            if (station_id != nullptr) *station_id = w.stations.id_at(t.station - 1u);
+            return &p;
+        }
+    return nullptr;
+}
+
+const Depot* road_depot_at(const World& w, u32 ti, u32* id = nullptr) {
+    const Tile& t = w.map.tile_at(ti);
+    if (t.depot == 0 || !w.depots.alive_at(t.depot - 1u)) return nullptr;
+    const Depot& d = w.depots.at(t.depot - 1u);
+    if (d.mode != kModeRoad) return nullptr;
+    if (id != nullptr) *id = w.depots.id_at(t.depot - 1u);
+    return &d;
+}
+
+bool neighbour(const Map& m, u32 ti, u8 e, u32& out) {
+    const i32 x = m.tile_x(ti) + kEdgeDx[e];
+    const i32 y = m.tile_y(ti) + kEdgeDy[e];
+    if (!m.has_tile(x, y)) return false;
+    out = m.tile_index(x, y);
+    return true;
+}
+
+bool crossing_closed(const World& w, u32 ti) {
+    const Tile& t = w.map.tile_at(ti);
+    if (t.track == 0) return false;
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((t.track & (1u << p)) != 0 && w.res.blocker(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0)) != kNoId) return true;
+    return false;
+}
+
+i32 step_cap_mm_s(const World& w, const RoadStep& s) {
+    const i32 m = kMoveSpeedMmS[s.move];
+    if (m != 0) return m;
+    const u16 road = w.map.tile_at(s.tile).road;
+    return road != 0 ? road_speed_mm_s(road) : 8333;
+}
+
+RoadStep make_step(u32 tile, u8 entry, u8 exit, u8 move) {
+    RoadStep s;
+    s.tile = tile;
+    s.entry = entry;
+    s.exit = exit;
+    s.move = move;
+    s.len = kMoveLenMm[move];
+    return s;
+}
+
+// Does the step still lead where it did (the road, the stop, the depot is there)?
+bool step_valid(const World& w, const RoadStep& s) {
+    const Tile& t = w.map.tile_at(s.tile);
+    switch (s.move) {
+    case kMoveBay: {
+        const StationPart* p = part_at(w, s.tile);
+        return p != nullptr && part_is_bay(p->kind) && p->rot == s.entry;
+    }
+    case kMoveDepotIn:
+    case kMoveDepotOut: {
+        const Depot* d = road_depot_at(w, s.tile);
+        return d != nullptr && d->entry == s.entry;
+    }
+    default: return (road_edges(t.road) & (1u << s.entry)) != 0 && (road_edges(t.road) & (1u << s.exit)) != 0;
+    }
+}
+
+// ---- Routes -------------------------------------------------------------------------
+
+struct Goal {
+    u32 station = kNoId; // a stop of this station that takes `cargo` ...
+    i32 cargo = -1;
+    u32 depot = kNoId;   // ... or this depot
+};
+
+// Is a drive-through place (the lane that leaves by `exit`) or a bay taken by someone else?
+bool place_taken(const World& w, u32 ti, u8 exit, bool bay, u32 self) {
+    u32 inside = 0;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (i == self || !w.road_vehicles.alive_at(i)) continue;
+        const RoadVehicle& o = w.road_vehicles.at(i);
+        if (o.state == RoadState::InDepot || o.path.empty()) continue;
+        const RoadStep& h = o.path[o.head_idx];
+        if (h.tile != ti) continue;
+        if (bay) inside += h.move == kMoveBay ? 1u : 0u;
+        else if (o.at_stop && h.exit == exit) return true;
+    }
+    return bay && inside >= static_cast<u32>(kRoadStopPlaces);
+}
+
+struct Node {
+    i64 cost = 0;
+    u32 parent = 0xFFFFFFFFu; // the state it came from
+    u8 out = 0;               // the edge it left the parent's tile by
+    bool closed = false;
+};
+
+constexpr u32 kGoalBit = 0x80000000u;
+
+// The cheapest way from state (tile, entry) to the goal; appends the steps to `steps` (the first
+// is the movement through `tile`), and says where in them the vehicle stops. False when there is none.
+bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, u8 start_entry, const Goal& goal, std::vector<RoadStep>& steps, u32& stop_step, i32& stop_off) {
+    const Map& m = w.map;
+    const VehicleType* vt = v.vehicles.empty() ? nullptr : &w.content->vehicles[v.vehicles[0]];
+    const i64 vmax = vt != nullptr && vt->max_speed_mm_s > 0 ? vt->max_speed_mm_s : 13889;
+    // Goal tiles, for the estimate.
+    std::vector<std::pair<i32, i32>> targets;
+    if (goal.depot != kNoId) {
+        const Depot* d = w.depots.get(goal.depot);
+        if (d == nullptr) return false;
+        targets.emplace_back(m.tile_x(d->tile), m.tile_y(d->tile));
+    } else {
+        const Station* st = w.stations.get(goal.station);
+        if (st == nullptr) return false;
+        for (const StationPart& p : st->parts)
+            if (part_is_road(p.kind) && part_takes(*w.content, p.kind, goal.cargo)) targets.emplace_back(p.x0, p.y0);
+    }
+    if (targets.empty()) return false;
+    const auto estimate = [&](u32 ti) {
+        i64 best = -1;
+        for (const auto& t : targets) {
+            const i64 d = abs_of(m.tile_x(ti) - t.first) + abs_of(m.tile_y(ti) - t.second);
+            if (best < 0 || d < best) best = d;
+        }
+        return best * 3900;
+    };
+    std::map<u32, Node> nodes;
+    using Item = std::pair<i64, u32>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    const u32 start = (start_tile << 2) | start_entry;
+    nodes[start] = Node();
+    open.push(Item{estimate(start_tile), start});
+    const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile) {
+        auto it = nodes.find(key);
+        if (it != nodes.end() && (it->second.closed || it->second.cost <= cost)) return;
+        Node n;
+        n.cost = cost;
+        n.parent = parent;
+        n.out = out;
+        nodes[key] = n;
+        open.push(Item{cost + estimate(est_tile), key});
+    };
+    const auto move_cost = [&](u8 move, i32 cap) { return static_cast<i64>(kMoveLenMm[move]) * max_of<i64>(1000, 1000 * vmax / max_of(cap, 1)) / 1000; };
+    u32 looked = 0;
+    u32 found = kNoId;
+    while (!open.empty() && looked < kSearchLimit) {
+        const u32 key = open.top().second;
+        open.pop();
+        if ((key & kGoalBit) != 0) {
+            found = key & ~kGoalBit;
+            break;
+        }
+        Node& here = nodes[key];
+        if (here.closed) continue;
+        here.closed = true;
+        ++looked;
+        const i64 cost = here.cost;
+        const u32 ti = key >> 2;
+        const u8 e = static_cast<u8>(key & 3u);
+        const Tile& t = m.tile_at(ti);
+        // A goal here?
+        u32 sid = kNoId;
+        const StationPart* p = part_at(w, ti, &sid);
+        if (goal.depot == kNoId && p != nullptr && sid == goal.station && part_is_road(p->kind) && part_takes(*w.content, p->kind, goal.cargo)) {
+            if (part_is_bay(p->kind) && e == p->rot) {
+                const i64 c = cost + kMoveLenMm[kMoveBay] / 2 + (place_taken(w, ti, e, true, self) ? kPlaceTakenCost : 0);
+                push(key | kGoalBit, c, key, e, ti);
+                continue;
+            }
+            const u8 ahead = static_cast<u8>((e + 2) & 3u);
+            if (part_is_drive_through(p->kind) && (road_edges(t.road) & (1u << ahead)) != 0) {
+                const i64 c = cost + kMoveLenMm[kMoveStraight] + (place_taken(w, ti, ahead, false, self) ? kPlaceTakenCost : 0);
+                push(key | kGoalBit, c, key, ahead, ti);
+            }
+        }
+        if (goal.depot != kNoId) {
+            u32 did = kNoId;
+            const Depot* d = road_depot_at(w, ti, &did);
+            if (d != nullptr && did == goal.depot && d->entry == e) {
+                push(key | kGoalBit, cost + kMoveLenMm[kMoveDepotIn], key, e, ti);
+                continue;
+            }
+        }
+        // Onwards: through a bay (in, turn, out the same way) only when it is the goal; on the road by any arm.
+        if (t.road == 0) continue;
+        const u8 arms = road_edges(t.road);
+        if ((arms & (1u << e)) == 0) continue;
+        const bool junction = (arms & 1) + ((arms >> 1) & 1) + ((arms >> 2) & 1) + ((arms >> 3) & 1) >= 3;
+        for (u8 o = 0; o < 4; ++o) {
+            if ((arms & (1u << o)) == 0) continue;
+            const u8 move = road_move_of(e, o);
+            i64 c = cost + move_cost(move, move == kMoveStraight ? road_speed_mm_s(t.road) : kMoveSpeedMmS[move]);
+            if (junction) c += kJunctionCost;
+            if (move == kMoveTurn && arms != (1u << e)) c += kTurnPenaltyStreet;
+            if (move == kMoveStraight && p != nullptr && part_is_drive_through(p->kind) && sid != goal.station) c += kStopPassedCost;
+            u32 nb = 0;
+            if (!neighbour(m, ti, o, nb)) continue;
+            const u8 back = static_cast<u8>((o + 2) & 3u);
+            const Tile& n = m.tile_at(nb);
+            bool enter = (road_edges(n.road) & (1u << back)) != 0;
+            if (!enter) { // a bay or a depot of the goal opening here
+                u32 nsid = kNoId;
+                const StationPart* np = part_at(w, nb, &nsid);
+                enter = np != nullptr && part_is_bay(np->kind) && np->rot == back && nsid == goal.station && goal.depot == kNoId;
+                u32 did = kNoId;
+                const Depot* d = road_depot_at(w, nb, &did);
+                enter = enter || (d != nullptr && d->entry == back && did == goal.depot);
+            }
+            if (!enter) continue;
+            push((nb << 2) | back, c, key, o, nb);
+        }
+    }
+    if (found == kNoId) return false;
+    // The goal's own movement, then back along the parents.
+    const u32 gti = found >> 2;
+    const u8 ge = static_cast<u8>(found & 3u);
+    std::vector<RoadStep> rev;
+    const StationPart* gp = part_at(w, gti);
+    if (goal.depot != kNoId) {
+        rev.push_back(make_step(gti, ge, ge, kMoveDepotIn));
+        stop_off = kMoveLenMm[kMoveDepotIn];
+    } else if (gp != nullptr && part_is_bay(gp->kind)) {
+        rev.push_back(make_step(gti, ge, ge, kMoveBay));
+        stop_off = kMoveLenMm[kMoveBay] / 2;
+    } else {
+        rev.push_back(make_step(gti, ge, static_cast<u8>((ge + 2) & 3u), kMoveStraight));
+        stop_off = kMoveLenMm[kMoveStraight] - kStopShortMm;
+    }
+    u32 k = found;
+    while (nodes[k].parent != 0xFFFFFFFFu) {
+        const Node& n = nodes[k];
+        const u32 pk = n.parent;
+        rev.push_back(make_step(pk >> 2, static_cast<u8>(pk & 3u), n.out, road_move_of(static_cast<u8>(pk & 3u), n.out)));
+        k = pk;
+    }
+    const std::size_t base = steps.size();
+    for (std::size_t i = rev.size(); i-- > 0;) steps.push_back(rev[i]);
+    stop_step = static_cast<u32>(steps.size() - 1);
+    (void)base;
+    return true;
+}
+
+// What the vehicle heads for now: its depot, or its line's next stop.
+bool current_goal(const World& w, const RoadVehicle& v, Goal& g) {
+    if (v.depot_target != kNoId) {
+        g.depot = v.depot_target;
+        return true;
+    }
+    const Line* line = w.lines.get(v.line);
+    if (line == nullptr || line->stops.size() < 2 || v.vehicles.empty()) return false;
+    g.station = line->stops[v.next_stop % line->stops.size()].station;
+    g.cargo = w.content->vehicles[v.vehicles[0]].cargo;
+    return true;
+}
+
+// Plans from the end of the step the front is in. True when a route was found.
+bool plan_ahead(World& w, u32 slot) {
+    RoadVehicle& v = w.road_vehicles.at(slot);
+    const u32 id = w.road_vehicles.id_at(slot);
+    if (v.path.empty()) return false;
+    v.path.resize(v.head_idx + 1);
+    v.goal_idx = kNoId;
+    Goal g;
+    if (!current_goal(w, v, g)) {
+        v.reason = WaitReason::NoLine;
+        return false;
+    }
+    const RoadStep& h = v.path[v.head_idx];
+    u32 nb = 0;
+    bool ok = neighbour(w.map, h.tile, h.exit, nb);
+    u32 stop_step = 0;
+    i32 stop_off = 0;
+    const u8 back = static_cast<u8>((h.exit + 2) & 3u);
+    if (ok) {
+        // A depot or bay straight ahead (the goal) or a road.
+        ok = find_route(w, slot, v, nb, back, g, v.path, stop_step, stop_off);
+    }
+    if (!ok) {
+        if (v.reason != WaitReason::NoRoute) world_event(w, EventType::RoadVehicleLost, id, g.station, 0, 0, 0, kModeRoad);
+        v.reason = WaitReason::NoRoute;
+        v.retry_in = kRetryTicks;
+        return false;
+    }
+    v.reason = WaitReason::None;
+    v.goal_idx = stop_step;
+    v.goal_off = stop_off;
+    return true;
+}
+
+// ---- Moving -----------------------------------------------------------------------
+
+i64 q_of_mm_s(i64 v) { return v * 65536 / kTicksPerSecond; }
+i64 allow_q(i64 brake_q, i64 dist_mm, i64 cap_q) { return isqrt64(cap_q * cap_q + 2 * brake_q * max_of<i64>(0, dist_mm) * 65536); }
+
+void arrive(World& w, u32 slot) {
+    RoadVehicle& v = w.road_vehicles.at(slot);
+    const u32 id = w.road_vehicles.id_at(slot);
+    const RoadStep& h = v.path[v.head_idx];
+    v.speed_q = 0;
+    v.goal_idx = kNoId;
+    if (h.move == kMoveDepotIn) {
+        v.state = RoadState::InDepot;
+        v.hold = true;
+        const Depot* d = road_depot_at(w, h.tile, &v.depot);
+        (void)d;
+        v.depot_target = kNoId;
+        v.path.clear();
+        v.head_idx = 0;
+        v.head_off = 0;
+        world_event(w, EventType::RoadVehicleEnteredDepot, id, v.depot, 0, 0, 0, kModeRoad);
+        return;
+    }
+    u32 sid = kNoId;
+    const StationPart* p = part_at(w, h.tile, &sid);
+    if (p == nullptr) return;
+    v.at_stop = true;
+    v.last_station = sid;
+    v.stood = 0;
+    v.state = RoadState::Loading;
+    v.reason = WaitReason::Loading;
+    if (h.move == kMoveBay) { // the place it takes in the bay
+        bool used[2] = {false, false};
+        for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+            if (i == slot || !w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& o = w.road_vehicles.at(i);
+            if (o.state != RoadState::InDepot && !o.path.empty() && o.path[o.head_idx].tile == h.tile && o.path[o.head_idx].move == kMoveBay && o.slot < 2) used[o.slot] = true;
+        }
+        v.slot = used[0] ? 1 : 0;
+    } else {
+        v.slot = static_cast<u8>(h.exit == p->rot * 1 + 0 ? 0 : 1);
+    }
+    const Station* st = w.stations.get(sid);
+    if (st != nullptr) {
+        Town* town = w.towns.get(st->town);
+        if (town != nullptr) town->visited = true;
+    }
+    world_event(w, EventType::RoadVehicleArrived, id, sid, 0, 0, 0, kModeRoad);
+}
+
+void depart(World& w, u32 slot) {
+    RoadVehicle& v = w.road_vehicles.at(slot);
+    const u32 id = w.road_vehicles.id_at(slot);
+    v.at_stop = false;
+    v.stood = 0;
+    world_event(w, EventType::RoadVehicleDeparted, id, v.last_station, 0, 0, 0, kModeRoad);
+    const Line* line = w.lines.get(v.line);
+    if (line != nullptr && !line->stops.empty()) v.next_stop = static_cast<u16>((v.next_stop + 1u) % line->stops.size());
+    v.state = RoadState::Starting;
+    plan_ahead(w, slot);
+}
+
+void trim_history(RoadVehicle& v) {
+    i64 left = v.length_mm;
+    u32 k = v.head_idx;
+    left -= v.head_off;
+    while (left > 0 && k > 0) {
+        --k;
+        left -= v.path[k].len;
+    }
+    if (k >= 2) { // keep one step behind the tail (the pose's curve)
+        const u32 drop = k - 1;
+        v.path.erase(v.path.begin(), v.path.begin() + drop);
+        v.head_idx -= drop;
+        if (v.goal_idx != kNoId) v.goal_idx -= drop;
+    }
+}
+
+void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
+    RoadVehicle& v = w.road_vehicles.at(slot);
+    const u32 id = w.road_vehicles.id_at(slot);
+    v.last_move_q = 0;
+    const VehicleType* vt = v.vehicles.empty() ? nullptr : &w.content->vehicles[v.vehicles[0]];
+    if (vt == nullptr) return;
+    if (v.state == RoadState::InDepot) {
+        if (v.hold) return;
+        Goal g;
+        if (!current_goal(w, v, g)) {
+            v.reason = WaitReason::NoLine;
+            return;
+        }
+        if (v.retry_in > 0) {
+            --v.retry_in;
+            return;
+        }
+        const Depot* d = w.depots.get(v.depot);
+        if (d == nullptr) return;
+        u32 front = 0;
+        if (!neighbour(w.map, d->tile, d->entry, front)) return;
+        // The door is clear when nobody is on the tile in front of it, and nobody else is coming out.
+        bool busy = false;
+        for (const Occ& o : occ) busy = busy || (o.key >> 3) == front;
+        for (u32 i = 0; i < w.road_vehicles.slot_count() && !busy; ++i) {
+            if (i == slot || !w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& o = w.road_vehicles.at(i);
+            busy = o.state != RoadState::InDepot && !o.path.empty() && o.head_idx <= 1 && o.path[0].tile == d->tile && o.path[0].move == kMoveDepotOut;
+        }
+        if (busy) {
+            v.reason = WaitReason::TrackOccupied;
+            return;
+        }
+        v.path.clear();
+        v.path.push_back(make_step(d->tile, d->entry, d->entry, kMoveDepotOut));
+        v.head_idx = 0;
+        v.head_off = 0;
+        v.frac_q = 0;
+        v.speed_q = 0;
+        if (!plan_ahead(w, slot)) {
+            v.path.clear();
+            return;
+        }
+        v.state = RoadState::LeavingDepot;
+        v.ever_left = true;
+        world_event(w, EventType::RoadVehicleLeftDepot, id, v.depot, 0, 0, 0, kModeRoad);
+        return;
+    }
+    if (v.at_stop) {
+        ++v.stood;
+        if (v.stood % kTicksPerSecond == 1) carrier_exchange(w, v, id, kModeRoad, v.next_stop);
+        if ((v.stood >= kDwellMin && !v.loaded_last_step) || v.stood >= kDwellMax) depart(w, slot);
+        return;
+    }
+    // Plans: none yet, or what it planned is gone.
+    if (v.retry_in > 0) --v.retry_in;
+    bool need_plan = v.goal_idx == kNoId && v.retry_in == 0;
+    for (u32 k = v.head_idx + 1; k < v.path.size() && !need_plan; ++k) need_plan = !step_valid(w, v.path[k]);
+    if (need_plan) plan_ahead(w, slot);
+
+    const i64 brake_q = q_of_mm_s(max_of(vt->brake_mm_s2, 500)) / kTicksPerSecond;
+    i64 vmax = vt->max_speed_mm_s > 0 ? vt->max_speed_mm_s : 13889;
+    if (v.breakdown_slow > 0) {
+        vmax /= 2;
+        --v.breakdown_slow;
+    }
+    const i64 v_now = v.speed_q;
+    i64 allow = q_of_mm_s(vmax);
+    i64 hard = 1LL << 40; // never move further than this (mm)
+    bool held_by_vehicle = false, held_by_crossing = false;
+    // Caps of the steps ahead, the goal, the end of the plan, a full bay, a closed crossing.
+    i64 dist = 0;
+    for (u32 k = v.head_idx; k < v.path.size(); ++k) {
+        const RoadStep& s = v.path[k];
+        const i64 from = k == v.head_idx ? v.head_off : 0;
+        if (k != v.head_idx) {
+            if (dist > (v_now * v_now) / max_of<i64>(1, 2 * brake_q * 65536) + 16000) break;
+            if (s.move == kMoveBay && v.goal_idx == k && place_taken(w, s.tile, s.entry, true, slot)) {
+                hard = min_of(hard, dist);
+                held_by_vehicle = true;
+            }
+            if (w.map.tile_at(s.tile).track != 0 && crossing_closed(w, s.tile)) {
+                hard = min_of(hard, dist - 500);
+                held_by_crossing = true;
+            }
+        }
+        allow = min_of(allow, allow_q(brake_q, dist, q_of_mm_s(step_cap_mm_s(w, s))));
+        if (v.goal_idx == k) hard = min_of<i64>(hard, dist + v.goal_off - from);
+        dist += s.len - from;
+    }
+    if (v.goal_idx == kNoId || v.goal_idx >= v.path.size()) hard = min_of(hard, dist); // the end of what it has planned
+    u32 who = kNoId;
+    const i32 ob = v.still >= kJamTicks ? -1 : obstacle_ahead(v, slot, occ, &who);
+    if (ob >= 0 && ob - kRoadMinGapMm < hard) {
+        hard = ob - kRoadMinGapMm;
+        held_by_vehicle = true;
+    }
+    hard = max_of<i64>(hard, 0);
+    allow = min_of(allow, allow_q(brake_q, hard, 0));
+    // Power: the tractive effort, then the power at speed.
+    const i64 v_mm_s = v_now * kTicksPerSecond / 65536;
+    const i64 mass = max_of(vt->mass_kg, 500);
+    const i64 a_mm_s2 = min_of<i64>(static_cast<i64>(max_of(vt->tractive_n, 1000)) * 1000 / mass, static_cast<i64>(vt->power_w) * 1000000 / (mass * max_of<i64>(v_mm_s, 2000)));
+    const i64 acc_q = q_of_mm_s(max_of<i64>(a_mm_s2, 100)) / kTicksPerSecond;
+    i64 v_new = min_of(v_now + acc_q, allow);
+    v_new = max_of<i64>(v_new, 0);
+    i64 total = v_new + v.frac_q;
+    i64 move = total >> 16;
+    if (move >= hard) {
+        move = hard;
+        total = move << 16;
+        v_new = min_of(v_new, allow_q(brake_q, 0, 0));
+        if (move == 0) v_new = 0;
+    }
+    v.frac_q = static_cast<u32>(total & 0xFFFF);
+    v.speed_q = static_cast<i32>(v_new);
+    v.last_move_q = static_cast<i32>(min_of<i64>(total, 0x7FFFFFFF) - static_cast<i64>(v.frac_q) + 0);
+    v.last_move_q = static_cast<i32>(move << 16);
+    v.odometer_mm += move;
+    v.head_off += static_cast<i32>(move);
+    while (v.head_idx + 1 < v.path.size() && v.head_off >= v.path[v.head_idx].len) {
+        v.head_off -= v.path[v.head_idx].len;
+        ++v.head_idx;
+    }
+    if (v.head_off > v.path[v.head_idx].len) v.head_off = v.path[v.head_idx].len;
+    if (move > 0) v.still = 0;
+    else if (!held_by_crossing) ++v.still;
+    if (v.state == RoadState::LeavingDepot && v.head_idx > 0) {
+        v.state = RoadState::Driving;
+        v.depot = kNoId;
+    }
+    if (v.state != RoadState::LeavingDepot) {
+        if (move == 0 && held_by_crossing) v.state = RoadState::Crossing;
+        else if (move == 0 && held_by_vehicle) v.state = RoadState::Queued;
+        else if (move == 0 && v.reason == WaitReason::NoRoute) v.state = RoadState::NoRoute;
+        else if (move == 0 && v.goal_idx == kNoId) v.state = RoadState::Idle;
+        else if (v_new < v_now) v.state = RoadState::Braking;
+        else if (v_new < q_of_mm_s(2500)) v.state = RoadState::Starting;
+        else v.state = RoadState::Driving;
+    }
+    v.reason = v.state == RoadState::Queued ? WaitReason::TrackOccupied : (v.state == RoadState::NoRoute ? WaitReason::NoRoute : WaitReason::None);
+    if (v.goal_idx == v.head_idx && v.head_off >= v.goal_off) arrive(w, slot);
+    if (v.state != RoadState::InDepot) trim_history(v);
+}
+
+} // namespace roadveh_impl
+
+void road_vehicles_step(World& w) {
+    using namespace roadveh_impl;
+    if (w.road_vehicles.slot_count() == 0) return;
+    // Where everyone is at the start of the tick: who follows whom does not depend on the order.
+    std::vector<Occ> occ;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+        if (w.road_vehicles.alive_at(i)) register_vehicle(w.road_vehicles.at(i), i, occ);
+    std::sort(occ.begin(), occ.end());
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+        if (w.road_vehicles.alive_at(i)) step_one(w, i, occ);
+}
+
+void road_vehicles_on_road_change(World& w) {
+    using namespace roadveh_impl;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        RoadVehicle& v = w.road_vehicles.at(i);
+        if (v.state == RoadState::InDepot || v.at_stop) continue;
+        for (u32 k = v.head_idx + 1; k < v.path.size(); ++k)
+            if (!step_valid(w, v.path[k])) {
+                v.path.resize(v.head_idx + 1);
+                v.goal_idx = kNoId;
+                v.retry_in = 0;
+                break;
+            }
+        if (v.reason == WaitReason::NoRoute) v.retry_in = 0;
+    }
+}
+
+void road_vehicles_close_month(World& w) {
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        RoadVehicle& v = w.road_vehicles.at(i);
+        if (v.state != RoadState::InDepot && v.owner < kMaxCompanies && !w.companies[v.owner].unlimited) {
+            i64 year = 0;
+            for (const u16 t : v.vehicles) year += w.content->vehicles[t].running_cost;
+            const i32 past = train_life_permille(w, v) - 1000;
+            if (past > 0) {
+                const VehicleType* e = train_engine(w, v);
+                const i64 years_past = static_cast<i64>(past) * (e != nullptr ? e->life_years : 30) / 1000;
+                year = year * (1000 + min_of<i64>(1000, 30 * years_past)) / 1000;
+            }
+            const TierRules* tr = w.tier_rules();
+            const i64 cost = (tr != nullptr ? scale_permille(year, tr->running_permille) : year) / 12;
+            Company& co = w.companies[v.owner];
+            co.money -= cost;
+            co.month.running += cost;
+            co.total.running += cost;
+            v.month.cost += cost;
+            if (Line* line = w.lines.get(v.line)) line->month.cost += cost;
+        }
+        v.last_month = v.month;
+        v.month = MoneyPair();
+    }
+}
+
+} // namespace wb

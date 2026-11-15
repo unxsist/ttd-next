@@ -93,8 +93,8 @@ def cabin(H):
     # the roof: a cambered plate, black, with a lip; the slide hatch over the doors
     roof = sk.slab(lambda x, y: CAB_TOP + 0.06 + 0.07 * (1 - (x / (xs + 0.04)) ** 2), -xs - 0.04, xs + 0.04, y0 - 0.03, y1 + 0.03, 8, 14, 0.04, BLK, "roof", "cabin")
     o.append(roof)
-    o.append(rs.box(-0.42, 0.42, y1 - 0.75, y1 + 0.05, CAB_TOP + 0.06, CAB_TOP + 0.17, GRN, 0.01, "slide", "cabin"))
-    o.append(rs.box(-0.36, 0.36, y1 - 0.7, y1 + 0.05, CAB_TOP + 0.17, CAB_TOP + 0.2, CRM, 0.008, "slide_top", "cabin"))
+    o.append(sk.box(-0.42, 0.42, y1 - 0.75, y1 + 0.05, CAB_TOP + 0.06, CAB_TOP + 0.17, GRN, 0.01, "slide", "cabin"))
+    o.append(sk.box(-0.36, 0.36, y1 - 0.7, y1 + 0.05, CAB_TOP + 0.17, CAB_TOP + 0.2, CRM, 0.008, "slide_top", "cabin"))
     # the stove chimney with its brass bands, the water can, a mop and a coil of line on the roof
     cy = y0 + 0.55
     o.append(rs.revolve([(0, CAB_TOP + 0.05), (0.075, CAB_TOP + 0.05), (0.07, CAB_TOP + 0.62), (0.085, CAB_TOP + 0.64), (0.085, CAB_TOP + 0.68), (0.06, CAB_TOP + 0.69),
@@ -122,8 +122,8 @@ def hold_gear(H):
     # stands: posts from the floor to the plank
     stands = [-3.1, 1.6]
     for ys in stands:
-        o.append(rs.box(-0.05, 0.05, ys - 0.05, ys + 0.05, Z_FLOOR, PLANK_Z - 0.04, OAK, 0.008, "stand", "hold"))
-        o.append(rs.box(-0.16, 0.16, ys - 0.06, ys + 0.06, PLANK_Z - 0.09, PLANK_Z - 0.04, OAK, 0.008, "stand_head", "hold"))
+        o.append(sk.box(-0.05, 0.05, ys - 0.05, ys + 0.05, Z_FLOOR, PLANK_Z - 0.04, OAK, 0.008, "stand", "hold"))
+        o.append(sk.box(-0.16, 0.16, ys - 0.06, ys + 0.06, PLANK_Z - 0.09, PLANK_Z - 0.04, OAK, 0.008, "stand_head", "hold"))
     # the top plank from the cratch to the cabin roof, a little sag between its supports
     pts = []
     ys_ = [yc + 0.05, stands[0], stands[1], HOLD[1] - 0.02]
@@ -137,8 +137,8 @@ def hold_gear(H):
     o.append(rs.bar(pts, 0.24, 0.035, OAK, 0.006, "top_plank", "hold", up=(0, 0, 1)))
     # the towing mast: a stout post in the fore third with an iron cap and the line's hook
     ym = -5.0
-    o.append(rs.box(-0.07, 0.07, ym - 0.07, ym + 0.07, Z_FLOOR, 1.95, OAK, 0.012, "towing_mast", "hold"))
-    o.append(rs.box(-0.085, 0.085, ym - 0.085, ym + 0.085, 1.80, 1.98, sk.IRON, 0.008, "mast_cap", "hold"))
+    o.append(sk.box(-0.07, 0.07, ym - 0.07, ym + 0.07, Z_FLOOR, 1.95, OAK, 0.012, "towing_mast", "hold"))
+    o.append(sk.box(-0.085, 0.085, ym - 0.085, ym + 0.085, 1.80, 1.98, sk.IRON, 0.008, "mast_cap", "hold"))
     o.append(rs.tube([(0.0, ym - 0.085, 1.92), (0.0, ym - 0.16, 1.92), (0.0, ym - 0.16, 1.86)], 0.012, sk.IRON, 6, name="mast_hook", part="hold"))
     # the fore deck: the stem post's iron band, a T-stud and the button fender on the stem
     o += sk.cleat(0.0, -9.2, float(H.sheer(-9.2)) + 0.01, L=0.22, slot=sk.IRON, along="X")
@@ -149,11 +149,11 @@ def hold_gear(H):
     # the stern: the rudder (elum) and its helm, a fender on the rudder's head
     o.append(rs.plate([(9.95, -0.74, 0.0), (11.0, -0.70, 0.12), (11.0, 0.42, 0.06), (10.55, 0.56, 0.0), (9.95, 0.56, 0.0)], 0.10, TAR, "+X", 0.05,
                       name="rudder", part="rudder", chamfer=0.012, grid=0.25))
-    o.append(rs.box(-0.07, 0.07, 10.12, 10.26, 0.4, 0.82, OAK, 0.01, "rudder_head", "rudder"))
+    o.append(sk.box(-0.07, 0.07, 10.12, 10.26, 0.4, 0.82, OAK, 0.01, "rudder_head", "rudder"))
     o.append(rs.tube([(0.0, 10.2, 0.78), (0.0, 9.9, 0.98), (0.0, 9.3, 1.2), (0.0, 8.95, 1.27)], 0.035, OAK, 8, name="helm", part="rudder", fillet=0.3))
     o += [rs.revolve([(r, t) for r, t in [(0, -0.12), (0.1, -0.1), (0.13, 0.0), (0.1, 0.1), (0, 0.12)]], "Y", (0.0, 11.08, 0.2), 10, "m_rope", "rudder_fender", "rudder")]
     for zz in (0.0, -0.4):                       # the rudder's iron straps and pintles
-        o.append(rs.box(-0.065, 0.065, 9.95, 10.4, zz - 0.03, zz + 0.03, sk.IRON, 0.006, "pintle", "rudder"))
+        o.append(sk.box(-0.065, 0.065, 9.95, 10.4, zz - 0.03, zz + 0.03, sk.IRON, 0.006, "pintle", "rudder"))
     # the counter's fittings: a dolly on each quarter, a coiled line
     for sx in (-0.55, 0.55):
         o.append(rs.revolve([(0, 0), (0.05, 0), (0.045, 0.16), (0.07, 0.18), (0.07, 0.21), (0, 0.22)], "Z", (sx, 9.6, float(H.sheer(9.6))), 10, sk.IRON, "dolly", "hull_fittings"))

@@ -1,0 +1,282 @@
+// Night 3, core 1: roads the player builds, road stops and depots, road vehicles on lines
+// (docs/core/api.md 20, docs/mechanics/14-road-vehicles.md section 7).
+#include <memory>
+
+#include "test_util.h"
+#include "wb/api.h"
+#include "wb/road.h"
+
+using namespace wb;
+
+namespace {
+
+constexpr i32 kLand = 4;
+constexpr i32 kRow = 16;
+
+// The game content with two road vehicles added: a bus and a coal lorry.
+ContentPtr road_content() {
+    static ContentPtr content;
+    if (content != nullptr) return content;
+    auto c = std::make_shared<Content>(*wbt::game_content());
+    VehicleType bus;
+    bus.id = "test_bus";
+    bus.name = "Test bus";
+    bus.asset = "bus_1932_dd_a";
+    bus.mode = kModeRoad;
+    bus.role = VehicleRole::Coach;
+    bus.length_mm = 8565;
+    bus.mass_kg = 7000;
+    bus.power_w = 60000;
+    bus.tractive_n = 25000;
+    bus.max_speed_mm_s = 13889;
+    bus.brake_mm_s2 = 1500;
+    bus.guide_front_mm = 1200;
+    bus.guide_rear_mm = 6200;
+    bus.price = 3500;
+    bus.running_cost = 900;
+    bus.cargo = static_cast<i16>(c->passengers);
+    bus.capacity = 48;
+    c->vehicles.push_back(bus);
+    VehicleType lorry = bus;
+    lorry.id = "test_lorry_coal";
+    lorry.asset = "lorry_1932_a";
+    lorry.length_mm = 6696;
+    lorry.cargo = static_cast<i16>(c->find_cargo("coal"));
+    lorry.capacity = 6;
+    c->vehicles.push_back(lorry);
+    content = c;
+    return content;
+}
+
+void add_town(World& w, const char* name, i32 cx, i32 cy) {
+    WB_MUST(w, cmd::create_town(cx, cy, name));
+    const char* kinds[3] = {"house_cottage_a", "house_terrace_a", "house_cottage_b"};
+    int n = 0;
+    for (i32 y = cy - 6; y <= cy + 6; y += 2) {
+        if (y == kRow || y == kRow + 1) continue;
+        for (i32 x = cx - 5; x <= cx + 5; x += 2) {
+            const int type = w.content->find_object(kinds[n % 3]);
+            WB_MUST(w, cmd::place_object(type, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, static_cast<i32>(n)));
+            ++n;
+        }
+    }
+}
+
+struct RoadGame {
+    World w;
+    u32 west = kNoId;
+    u32 east = kNoId;
+    u32 depot = kNoId;
+    u32 line = kNoId;
+    u32 bus = kNoId;
+};
+
+Plan expect_plan_ok(World& w, const Command& c, const char* what) {
+    const Plan p = w.plan(c);
+    if (!p.ok()) std::printf("  %s: %s at %d,%d\n", what, err_text(p.problems[0].code), p.problems[0].x, p.problems[0].y);
+    WB_EXPECT(p.ok());
+    return p;
+}
+
+// A plain 72 x 32 with two towns and a road between them, a bus stop in each, a road depot.
+void make_road_game(RoadGame& g) {
+    World& w = g.w;
+    ContentPtr content = road_content();
+    w.init(content, 72, 32, kLand, 11);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 200000;
+    add_town(w, "Ashby", 12, kRow);
+    add_town(w, "Brandon", 58, kRow);
+    WB_MUST(w, cmd::set_rules(1));
+    w.companies[0].unlimited = false;
+    const Command road = tool::drag_road(w.map, 4, kRow, 66, kRow);
+    const Plan rp = expect_plan_ok(w, road, "road");
+    WB_EXPECT_EQ(rp.items.size(), 63u);
+    WB_EXPECT_EQ(rp.cost, 61 * 2 * road_balance::kPriceArm[kRoadStreet] + 2 * road_balance::kPriceArm[kRoadStreet]);
+    const i64 before = w.companies[0].money;
+    WB_MUST(w, road);
+    WB_EXPECT_EQ(before - w.companies[0].money, rp.cost);
+    WB_EXPECT_EQ(road_edges(w.map.tile(30, kRow).road), 2 | 8);
+    WB_EXPECT_EQ(w.map.tile(30, kRow).owner, 0);
+    g.west = WB_MUST(w, cmd::build_road_stop(12, kRow, kPartBusStop, 0)).id;
+    g.east = WB_MUST(w, cmd::build_road_stop(58, kRow, kPartBusStop, 0)).id;
+    WB_EXPECT(g.west != g.east && w.stations.get(g.west) != nullptr);
+    g.depot = WB_MUST(w, cmd::build_road_depot(20, kRow + 1, kEdgeS)).id;
+    WB_EXPECT((road_edges(w.map.tile(20, kRow).road) & (1u << kEdgeN)) != 0);
+    g.line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(g.line, g.west, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(g.line, g.east, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(g.line, {content->find_vehicle("test_bus")}));
+    WB_EXPECT_EQ(w.lines.get(g.line)->mode, kModeRoad);
+    g.bus = WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot)).id;
+}
+
+} // namespace
+
+WB_TEST(road_drag_builds_a_road_that_joins_and_is_priced) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    // Dragging along what is there is free; a road across the first one makes a junction.
+    const Plan again = w.plan(tool::drag_road(w.map, 10, kRow, 20, kRow));
+    WB_EXPECT(again.ok());
+    WB_EXPECT_EQ(again.cost, 0);
+    WB_MUST(w, tool::drag_road(w.map, 30, kRow - 4, 30, kRow + 4));
+    WB_EXPECT_EQ(road_edges(w.map.tile(30, kRow).road), 15);
+    // A stop cannot stand on the junction; a town's house is in the way of a road.
+    WB_EXPECT(w.plan(cmd::build_road_stop(30, kRow, kPartBusStop, 0)).first_error() == Err::RoadJunction);
+    WB_EXPECT(w.plan(cmd::build_road_stop(31, kRow + 3, kPartBusStop, 0)).first_error() == Err::NotARoad);
+    WB_EXPECT(w.plan(tool::drag_road(w.map, 7, kRow - 6, 7, kRow - 2)).first_error() == Err::ObjectInTheWay);
+    // Removing: the company's own arms only, a fifth back; undo puts it back exactly.
+    const u64 h0 = w.hash();
+    const Plan rm = w.plan(tool::drag_road_remove(w.map, 30, kRow + 1, 30, kRow + 4));
+    WB_EXPECT(rm.ok());
+    WB_EXPECT(rm.cost < 0);
+    WB_MUST(w, tool::drag_road_remove(w.map, 30, kRow + 1, 30, kRow + 4));
+    WB_EXPECT_EQ(road_edges(w.map.tile(30, kRow + 2).road), 0);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.hash(), h0);
+}
+
+WB_TEST(road_stops_are_parts_of_a_station) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    const Station* st = w.stations.get(g.west);
+    WB_EXPECT_EQ(st->parts.size(), 1u);
+    WB_EXPECT_EQ(st->parts[0].kind, kPartBusStop);
+    WB_EXPECT_EQ(st->parts[0].rot, 1); // the road runs east-west
+    WB_EXPECT(st->tiles.empty());
+    // A lorry bay beside the road two tiles on joins the same station; the road in front gains its arm.
+    const u32 joined = WB_MUST(w, cmd::build_road_stop(14, kRow - 1, kPartLorryBay, kEdgeN)).id;
+    WB_EXPECT_EQ(joined, g.west);
+    WB_EXPECT_EQ(w.stations.get(g.west)->parts.size(), 2u);
+    WB_EXPECT((road_edges(w.map.tile(14, kRow).road) & (1u << kEdgeS)) != 0);
+    // -2 asks for a new station.
+    const u32 apart = WB_MUST(w, cmd::build_road_stop(16, kRow, kPartLorryStop, 0, -2)).id;
+    WB_EXPECT(apart != g.west);
+    // Undo takes the part back out of its station; the station stays with its first part.
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.stations.get(apart) == nullptr);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.stations.get(g.west)->parts.size(), 1u);
+    // The houses round the stop are in its reach: it accepts passengers.
+    for (int t = 0; t < 400; ++t) w.step();
+    WB_EXPECT(w.stations.get(g.west)->cargo[w.content->passengers].accepted);
+}
+
+WB_TEST(a_bus_runs_its_line_and_earns) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    w.events.clear();
+    u32 arrivals_west = 0, arrivals_east = 0, delivered = 0;
+    i64 income = 0;
+    for (int t = 0; t < 30 * 600; ++t) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type == EventType::RoadVehicleArrived && e.b == g.west) ++arrivals_west;
+            if (e.type == EventType::RoadVehicleArrived && e.b == g.east) ++arrivals_east;
+            if (e.type == EventType::CargoDelivered && e.mode == kModeRoad) {
+                delivered += e.d;
+                income += e.value;
+            }
+        }
+        w.events.clear();
+    }
+    const RoadVehicle* bus = w.road_vehicles.get(g.bus);
+    WB_EXPECT(bus != nullptr);
+    if (bus == nullptr) return;
+    std::printf("  bus: arrivals west %u east %u, delivered %u, income %lld, state %d\n", arrivals_west, arrivals_east, delivered, static_cast<long long>(income),
+                static_cast<int>(bus->state));
+    const Station* sw = w.stations.get(g.west);
+    std::printf("  west: waiting %u accepted %d points %u rating %d; bus cargo loads %zu\n", sw->cargo[w.content->passengers].waiting, sw->cargo[w.content->passengers].accepted ? 1 : 0,
+                sw->cargo[w.content->passengers].accept_points, sw->cargo[w.content->passengers].rating, bus->cargo.size());
+    WB_EXPECT(arrivals_west >= 3);
+    WB_EXPECT(arrivals_east >= 3);
+    WB_EXPECT(delivered > 0);
+    WB_EXPECT(income > 0);
+    WB_EXPECT(bus->ever_left);
+}
+
+WB_TEST(buses_queue_and_never_overlap) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    u32 queued = 0;
+    for (int t = 0; t < 30 * 400; ++t) {
+        w.step();
+        // No two vehicles' fronts within a car length on one step of the same lane.
+        for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+            if (!w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& a = w.road_vehicles.at(i);
+            if (a.state == RoadState::Queued) ++queued;
+            if (a.state == RoadState::InDepot || a.path.empty()) continue;
+            for (u32 j = i + 1; j < w.road_vehicles.slot_count(); ++j) {
+                if (!w.road_vehicles.alive_at(j)) continue;
+                const RoadVehicle& b = w.road_vehicles.at(j);
+                if (b.state == RoadState::InDepot || b.path.empty()) continue;
+                const RoadStep& sa = a.path[a.head_idx];
+                const RoadStep& sb = b.path[b.head_idx];
+                if (sa.tile == sb.tile && sa.entry == sb.entry && sa.exit == sb.exit && sa.move == kMoveStraight) WB_EXPECT(abs_of(a.head_off - b.head_off) >= 1500);
+            }
+        }
+    }
+    WB_EXPECT(queued > 0);
+}
+
+WB_TEST(a_road_game_saves_and_loads_identically) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    for (int t = 0; t < 30 * 90; ++t) w.step();
+    std::vector<u8> bytes;
+    w.save_snapshot(bytes);
+    World copy;
+    std::string err;
+    WB_EXPECT(copy.load_snapshot(bytes.data(), bytes.size(), w.content, &err));
+    WB_EXPECT_EQ(copy.hash(), w.hash());
+    for (int t = 0; t < 30 * 120; ++t) {
+        w.step();
+        copy.step();
+    }
+    WB_EXPECT_EQ(copy.hash(), w.hash());
+    WB_EXPECT_EQ(copy.road_vehicles.live_count(), 2u);
+}
+
+WB_TEST(a_bus_is_sent_to_its_depot_and_sold) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    for (int t = 0; t < 30 * 60; ++t) w.step();
+    WB_MUST(w, cmd::road_vehicle_to_depot(g.bus));
+    bool in = false;
+    for (int t = 0; t < 30 * 240 && !in; ++t) {
+        w.step();
+        in = w.road_vehicles.get(g.bus)->state == RoadState::InDepot;
+    }
+    WB_EXPECT(in);
+    const Plan sell = w.plan(cmd::sell_road_vehicle(g.bus));
+    WB_EXPECT(sell.ok());
+    WB_EXPECT(sell.cost < 0);
+    WB_MUST(w, cmd::sell_road_vehicle(g.bus));
+    WB_EXPECT(w.road_vehicles.get(g.bus) == nullptr);
+}
+
+WB_TEST(a_road_line_needs_stops_for_its_cargo) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, g.west, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, g.east, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {w.content->find_vehicle("test_lorry_coal")}));
+    const Err why = w.plan(cmd::buy_road_vehicle(line, g.depot)).first_error();
+    WB_EXPECT(why == Err::NoStopForCargo);
+    if (why != Err::NoStopForCargo) std::printf("  got %s\n", err_text(why));
+    // Mixing modes in a consist is refused; a road line runs one vehicle.
+    WB_EXPECT(w.validate(cmd::line_set_consist(line, {w.content->find_vehicle("test_bus"), w.content->find_vehicle("coach_a")})).err == Err::ModeMismatch);
+    WB_EXPECT(w.validate(cmd::line_set_consist(g.line, {w.content->find_vehicle("coach_a")})).err == Err::ModeMismatch); // a bus runs it
+}

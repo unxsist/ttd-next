@@ -2312,3 +2312,32 @@ WB_TEST(the_guideway_builds_where_a_player_expects) {
     const Plan joined = w.plan(tool::drag_track(w.map, *content, b, on, tool::DragOptions()));
     WB_EXPECT(joined.ok() || joined.first_error() != Err::CurveInTheWay);
 }
+
+// ---- Destinations: the freight chains under `rules destinations` (docs/core/api.md 19) ----------
+
+WB_TEST(destinations_freight_goes_to_the_industries_that_take_it) {
+    const ContentPtr content = wbt::game_content();
+    Freight f;
+    play_freight(f, content);
+    World& w = f.w;
+    WB_MUST(w, cmd::set_demand(kDemandDestinations));
+    const int coal = content->find_cargo("coal");
+    const int grain = content->find_cargo("grain");
+    const int flour = content->find_cargo("flour");
+    for (u32 i = 0; i < 12 * balance::kMonthTicks; ++i) w.step();
+    u32 delivered[kMaxCargo] = {};
+    for (const Event& e : w.events)
+        if (e.type == EventType::CargoDelivered) delivered[e.c] += e.d;
+    std::printf("  under destinations: coal %u t, grain %u t, flour %u t delivered\n", delivered[coal], delivered[grain], delivered[flour]);
+    WB_EXPECT(delivered[coal] > 100 && delivered[grain] > 100 && delivered[flour] > 20);
+    // The colliery's coal is for the power station, and its table says so.
+    const auto carried = [&](u32 industry, PlaceRef to, int cargo) {
+        for (const PlaceFlow& fl : w.industries.get(industry)->flows)
+            if (fl.to == to && fl.cargo == cargo) return fl.carried_month + fl.carried_last;
+        return 0u;
+    };
+    WB_EXPECT(carried(f.colliery, place_industry(f.power), coal) > 0);
+    WB_EXPECT(carried(f.farm, place_industry(f.mill), grain) > 0);
+    WB_EXPECT(carried(f.mill, place_town(w.stations.get(f.town_st)->town), flour) > 0);
+    WB_EXPECT(w.industries.get(f.power)->cargo[coal].received_month + w.industries.get(f.power)->cargo[coal].received_last > 0);
+}

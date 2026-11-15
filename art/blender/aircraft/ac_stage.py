@@ -191,6 +191,13 @@ def scene_1965(st, a):
     st.put("aircraft_1953_turboprop_a", 92.0 - 14.0, 1 * TILE + 4.0, 90.0)
     service(st, 92.0 - 16.0, -5 * TILE + 4.0, 90.0, (-1.7, -12.1), 33.0, 1.55, fuel_at=(7.5, 1.0))
     service(st, 92.0 - 14.0, 1 * TILE + 4.0, 90.0, (-1.6, -12.2), 33.0, 1.7, fuel_at=(9.0, 2.5))
+    for y in (-44.0, -4.0, 36.0):                     # floodlights along the apron's taxiway edge, aimed at the stands
+        st.put("prop_air_floodlight_a", 58.0, y, -90.0)
+    for k in range(9):                                # the airside fence behind the terminal's flanks and lamps on the landside road
+        st.put("prop_air_fence_a", 104.0 + 2.0, 60.0 + 4.0 * k, 90.0)
+        st.put("prop_air_fence_a", 104.0 + 2.0, -60.0 - 4.0 * k, 90.0)
+    for y in (-16.0, 0.0, 16.0):
+        st.put("prop_air_lamp_a", 130.0, y, 90.0)
     for k in range(6):
         st.put("airport_approach_light_a", 0.0, -220.0 - 12.0 - 30.0 * k, 0.0)
         st.put("airport_approach_light_a", 0.0, 228.0 + 12.0 + 30.0 * k, 180.0)
@@ -246,6 +253,13 @@ def scene_2005(st, a):
     st.put("aircraft_1994_widebody_a", 86.0, 15.0, 90.0)
     st.put("aircraft_2042_clean_a", 96.0, -52.0, 90.0)
     service(st, 86.0, 15.0, 90.0, (-2.84, -8.8), 64.0, 3.4, fuel_at=(14.0, 4.0))
+    for k in range(4):                                # a train of baggage containers waiting by the widebody's hold
+        st.put("prop_air_uld_a", 74.0 - 2.2 * k, 6.0, 90.0)
+    for y in (-60.0, -20.0, 20.0, 60.0):
+        st.put("prop_air_floodlight_a", 64.0, y, -90.0)
+    for k in range(12):
+        st.put("prop_air_fence_a", 130.0, 34.0 + 4.0 * k, 90.0)
+        st.put("prop_air_fence_a", 130.0, -34.0 - 4.0 * k, 90.0)
     service(st, 96.0, -52.0, 90.0, (-2.05, -12.15), 40.0, 1.75, fuel_at=(9.0, 1.0))
     st.put("aircraft_1966_jet_a", 56.0, 40.0, 180.0)
     st.put("aircraft_2042_clean_a", 0.0, -150.0, 180.0)

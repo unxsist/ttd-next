@@ -1,0 +1,130 @@
+{
+ "id": "industry_fueldepot_1980_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.45,
+   -11.45,
+   -0.2
+  ],
+  "max": [
+   11.45,
+   11.45,
+   10.7004
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "tank_a": [
+   -6.4,
+   5.2,
+   9.5918
+  ],
+  "tank_b": [
+   2.6,
+   5.4,
+   9.5967
+  ],
+  "tank_c": [
+   8.6,
+   1.9,
+   6.0743
+  ],
+  "loading_a": [
+   4.3,
+   -9.4,
+   3.0
+  ],
+  "loading_b": [
+   4.3,
+   -6.4,
+   3.0
+  ],
+  "door_office": [
+   -4.8,
+   -9.5,
+   0.0
+  ],
+  "door": [
+   3.0,
+   -12.0,
+   0.0
+  ]
+ },
+ "tris": 17644,
+ "materials": [
+  "m_brick_buff",
+  "m_stone_concrete",
+  "m_alu",
+  "m_paving_oily",
+  "glass_water_puddle",
+  "m_iron_tank_white",
+  "m_iron",
+  "m_clad_profiled",
+  "m_paving_gravel",
+  "nosnow_under",
+  "emit_window",
+  "m_matte",
+  "glass_window",
+  "nosnow_interior",
+  "m_paint",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 19,
+ "bytes": 34301628,
+ "problems": [],
+ "notes": "A road fuel depot of about 1980 on 3 x 3 tiles: three white welded tanks with cone roofs, handrails and caged ladders (tank_a..c at their roofs) in a concrete bund wall with a stile, a walkway between the two big roofs; a pump slab and pipe track to a covered road tanker gantry: a flat steel canopy with a profiled-cladding fascia and lights in its soffit (emit_window) over two drive-through bays along X either side of a raised loading island with its stair and eight top-loading arms (loading_a, loading_b over the bays); oil-stained bays with drain channels; a one-storey office of buff brick with a flat roof and ribbon windows (door_office); a red foam monitor; a chain-link fence with barbed-wire arms, the gate on the road (door). The gantry's bays run along X: tankers drive in from the gate side and stop under the arms. Front (-Y) is the road side with the gate (anchor door). Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; oil puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
+ "wmask": {
+  "file": "industry_fueldepot_1980_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 13.0,
+  "coverage": 0.45,
+  "area_m2": 2808.66,
+  "borrowed_faces": 2979,
+  "seconds": 29.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.317,
+   0.026,
+   0.086,
+   0.426
+  ]
+ },
+ "footprint_m": [
+  24.0,
+  24.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.5,
+ "suggested_age": 0.5,
+ "height_m": 10.7,
+ "industry": "fuel_depot",
+ "era": "concrete_and_sodium",
+ "years": [
+  1960,
+  2050
+ ],
+ "cargo": {
+  "accepts": [
+   "fuel"
+  ]
+ }
+}

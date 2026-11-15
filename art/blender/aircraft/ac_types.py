@@ -614,8 +614,8 @@ def turboprop_1953(aid="aircraft_1953_turboprop_a"):
             B.add(K.patch(lambda a, b: nac.on_side(a, b, 1, 0.004) if False else Vector((x + a, y0 + 0.35, ze - 0.45 + b)), [K.rrect(-0.16, 0.16, -0.06, 0.06, 0.05)],
                           "nosnow_air_intake", name="chin_intake"))
             # jet pipe over the wing, outboard
-            jp = (x + side * 0.26, d["le"] + 1.3, ze + 0.36)
-            B.add(rs.tube([(x + side * 0.2, d["le"] + 0.3, ze + 0.36), jp], 0.12, slot="m_air_metal_hot", n=12, name="jetpipe", part="engine"))
+            jp = (x + side * 0.47, d["le"] + 0.95, ze + 0.05)       # the jet pipe ends in a short stub on the outboard flank
+            B.add(rs.tube([(x + side * 0.36, d["le"] + 0.35, ze + 0.05), jp], 0.11, slot="m_air_metal_hot", n=12, name="jetpipe", part="engine"))
             ex.append((jp, 0.2, jp[1]))
             pivots.append((x, y0 - 0.3, ze))
             B.engines.append((Vector((x, y0, ze)), 0.55, "turboprop"))

@@ -53,20 +53,20 @@ def gear(H):
     o = []
     # bulwark (low, oak capped) and the stem head
     o += H.bulwark(-9.95, 9.95, 0.32, t=0.07, slot=TAR, cap=OAK, rail=(0.12, 0.05, OAK))
-    o.append(rs.box(-0.13, 0.13, -10.12, -9.8, 0.9, 1.95, OAK, 0.02, "stem_head", "deck"))
+    o.append(sk.box(-0.13, 0.13, -10.12, -9.8, 0.9, 1.95, OAK, 0.02, "stem_head", "deck"))
     # rubbing strakes: two oak wales
     o += H.strake_bar(-9.6, 9.6, 0.25, r=0.06, slot=OAK, name="wale")
     o += H.strake_bar(-9.3, 9.3, 0.62, r=0.05, slot=OAK, name="wale_upper")
     # the hatch: coamings, hatch boards (each a slightly different tone), a tarpaulin and its battens
     zc = float(H.sheer(0.0))
     hx = 1.55
-    o.append(rs.box(-hx - 0.08, hx + 0.08, HATCH[0] - 0.08, HATCH[1] + 0.08, zc, zc + 0.55, OAK, 0.02, "coaming", "hatch"))
+    o.append(sk.box(-hx - 0.08, hx + 0.08, HATCH[0] - 0.08, HATCH[1] + 0.08, zc, zc + 0.55, OAK, 0.02, "coaming", "hatch"))
     o += sk.tarp_load(-hx - 0.04, hx + 0.04, HATCH[0] - 0.04, HATCH[1] + 0.04, zc + 0.55, 0.22, slot="m_canvas", name="hatch_tarp", ropes=7, sag=0.03, seed=4)
     for side in (1, -1):
-        o.append(rs.box(side * (hx + 0.08) - 0.03, side * (hx + 0.08) + 0.03, HATCH[0], HATCH[1], zc + 0.42, zc + 0.52, sk.IRON, 0.006, "batten", "hatch"))
+        o.append(sk.box(side * (hx + 0.08) - 0.03, side * (hx + 0.08) + 0.03, HATCH[0], HATCH[1], zc + 0.42, zc + 0.52, sk.IRON, 0.006, "batten", "hatch"))
     # the mast in its tabernacle, the yard with the furled sail, the stays
     zt = float(H.sheer(MAST_Y)) + 0.05
-    o.append(rs.box(-0.22, 0.22, MAST_Y - 0.25, MAST_Y + 0.25, zt - 0.02, zt + 1.4, OAK, 0.02, "tabernacle", "rig"))
+    o.append(sk.box(-0.22, 0.22, MAST_Y - 0.25, MAST_Y + 0.25, zt - 0.02, zt + 1.4, OAK, 0.02, "tabernacle", "rig"))
     o.append(sk.mast(0.0, MAST_Y, zt + 0.2, zt + 15.5, 0.17, 0.09, slot="m_timber_oak", name="mast"))
     zy = zt + 9.6
     yard = rs.revolve([(0, -3.6), (0.05, -3.55), (0.09, 0.0), (0.05, 3.55), (0, 3.6)], "X", (0.0, MAST_Y + 0.22, zy), 10, OAK, "yard", "rig")
@@ -102,7 +102,7 @@ def gear(H):
     # the windlass forward: a barrel between two bitts, and the anchor on the bow
     zw = float(H.sheer(-8.5)) + 0.05
     for side in (1, -1):
-        o.append(rs.box(side * 0.75 - 0.09, side * 0.75 + 0.09, -8.6, -8.4, zw - 0.05, zw + 0.75, OAK, 0.015, "bitt", "deck"))
+        o.append(sk.box(side * 0.75 - 0.09, side * 0.75 + 0.09, -8.6, -8.4, zw - 0.05, zw + 0.75, OAK, 0.015, "bitt", "deck"))
     o.append(rs.revolve([(0, -0.66), (0.17, -0.66), (0.2, -0.3), (0.2, 0.3), (0.17, 0.66), (0, 0.66)], "X", (0.0, -8.5, zw + 0.45), 12, OAK, "windlass", "deck"))
     o += sk.coil(0.0, -8.0, zw - 0.02, r=0.3, turns=4, rr=0.016, slot="m_rope_dark") and [sk.coil(0.0, -8.0, zw - 0.02, r=0.3, turns=4, rr=0.016, slot="m_rope_dark")]
     o += sk.anchor_pocket(H, -9.4, 0.85, side=1)
@@ -117,16 +117,16 @@ def gear(H):
             lb = rs.mirror_x(lb, "leeboard_l", "leeboards")
         o.append(lb)
         for dz in (0.4, 1.2):
-            st = rs.box(-0.05, 0.05, y - 0.5 + dz * 0.25, y + 0.5 + dz * 0.4, zt_ - dz - 0.05, zt_ - dz + 0.05, sk.IRON, 0.006, "lb_strap", "leeboards")
+            st = sk.box(-0.05, 0.05, y - 0.5 + dz * 0.25, y + 0.5 + dz * 0.4, zt_ - dz - 0.05, zt_ - dz + 0.05, sk.IRON, 0.006, "lb_strap", "leeboards")
             rs.move(st, side * (x + 0.14), 0, 0)
             o.append(st)
         o.append(sk.stay((side * (x + 0.1), y + 0.2, zt_ - 1.8), (side * 1.9, y + 2.2, float(H.sheer(y + 2.2)) + 0.4), r=0.012, slot="m_rope_dark", sag=0.2, name="lb_pendant"))
     # aft: the cabin hatch (a small companion with sliding top), chimney, the big tiller over the rudder head, the rudder
     zr = float(H.sheer(7.6))
-    o.append(rs.box(-0.55, 0.55, 6.6, 7.6, zr, zr + 0.55, OAK, 0.02, "companion", "aft"))
-    o.append(rs.box(-0.6, 0.6, 6.55, 7.65, zr + 0.55, zr + 0.62, "m_paint_boat_green", 0.01, "companion_top", "aft"))
+    o.append(sk.box(-0.55, 0.55, 6.6, 7.6, zr, zr + 0.55, OAK, 0.02, "companion", "aft"))
+    o.append(sk.box(-0.6, 0.6, 6.55, 7.65, zr + 0.55, zr + 0.62, "m_paint_boat_green", 0.01, "companion_top", "aft"))
     o.append(rs.revolve([(0, 0), (0.08, 0), (0.075, 1.0), (0.1, 1.04), (0.1, 1.1), (0.0, 1.1)], "Z", (1.2, 7.1, zr), 12, "m_paint_boat_black", "chimney", "aft"))
-    o.append(rs.box(-0.12, 0.12, 9.7, 9.95, zr - 0.2, float(H.sheer(9.8)) + 0.55, OAK, 0.02, "rudder_head", "aft"))
+    o.append(sk.box(-0.12, 0.12, 9.7, 9.95, zr - 0.2, float(H.sheer(9.8)) + 0.55, OAK, 0.02, "rudder_head", "aft"))
     o.append(rs.plate([(9.85, -1.45, 0.0), (10.9, -1.35, 0.15), (10.9, 0.95, 0.1), (10.4, 1.25, 0.0), (9.85, 1.25, 0.0)], 0.13, TAR, "+X", 0.065,
                       name="rudder", part="aft", chamfer=0.015, grid=0.3))
     o.append(rs.tube([(0.0, 9.85, float(H.sheer(9.8)) + 0.45), (0.0, 9.0, float(H.sheer(9.0)) + 0.8), (0.0, 7.9, float(H.sheer(7.9)) + 0.95)], 0.06, OAK, 8, name="tiller", part="aft",

@@ -1226,7 +1226,7 @@ def fus_decal(fus, mask, y0, y1, z0, h, slot="m_air_livery", sides=(1, -1), off=
     return obs
 
 
-def fin_decal(fin, mask, s0, s1, xc0, xc1, slot="m_air_paint", off=0.006, name="emblem"):
+def fin_decal(fin, mask, s0, s1, xc0, xc1, slot="m_air_paint", off=0.02, name="emblem"):
     """A traced emblem on both faces of a fin (span along Z): fits chord fractions xc0..xc1 and span s0..s1, centred."""
     rows, cols = mask.shape
     d = fin.at(0.5 * (s0 + s1))
@@ -1250,7 +1250,7 @@ def fin_decal(fin, mask, s0, s1, xc0, xc1, slot="m_air_paint", off=0.006, name="
         def where(a, b, up=up):
             p, n = fin.surface(b, yc0 + a / d["c"], up)
             return p + n * off
-        ob = patch(where, outl, slot, name=name, rings=(0.0, 1.0), step=0.15)
+        ob = patch(where, outl, slot, name=name, rings=(0.0, 1.0), step=0.07)
         orient_out(ob, lambda c, up=up: Vector((1 if up else -1, 0, 0)))
         ob.data.shade_flat()
         tag_decal(ob)

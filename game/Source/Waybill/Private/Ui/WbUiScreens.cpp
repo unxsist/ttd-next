@@ -6,6 +6,9 @@
 // world behind it gets none. The game side (WbUiMenus.cpp) applies and keeps the settings, lists and
 // writes the saved games, makes the counties and their pictures, and drifts the camera.
 #include "Ui/WbUi.h"
+#include "WbLoading.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
 #include "WbCommon.h"
 #include "WbGraphics.h"
 
@@ -99,6 +102,12 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("opt.5")), TEXT("Option 5 of the tool in hand"), TEXT("Building"), EKeys::T },
 		{ FName(TEXT("opt.rotate")), TEXT("Turn a station or depot before placing it"), TEXT("Building"), EKeys::R },
 		{ FName(TEXT("opt.straight")), TEXT("Hold for a road with one corner"), TEXT("Building"), EKeys::LeftShift },
+		{ FName(TEXT("build.shape")), TEXT("Track and road: straight first or slant first"), TEXT("Building"), EKeys::W },
+		{ FName(TEXT("build.height")), TEXT("Track: follow the land, keep level, or no bridges or tunnels"), TEXT("Building"), EKeys::E },
+		{ FName(TEXT("build.grade")), TEXT("Track: the steepest gradient"), TEXT("Building"), EKeys::G },
+		{ FName(TEXT("build.raise")), TEXT("While dragging: raise the end"), TEXT("Building"), EKeys::PageUp },
+		{ FName(TEXT("build.lower")), TEXT("While dragging: lower the end"), TEXT("Building"), EKeys::PageDown },
+		{ FName(TEXT("build.fix")), TEXT("Take the fix the tool offers"), TEXT("Building"), EKeys::F },
 		{ FName(TEXT("win.trains")), TEXT("Buy trains"), TEXT("Windows"), EKeys::V },
 		{ FName(TEXT("win.lines")), TEXT("Lines"), TEXT("Windows"), EKeys::L },
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },
@@ -1256,24 +1265,47 @@ void FWbUi::DrawCredits()
 
 // ------------------------------------------------------------------------------------------------ the frame, the keys
 
+void FWbUi::SetLoadingPicture(const FString& Path)
+{
+	if (Path == LoadingPicturePath) { return; }
+	LoadingPicturePath = Path;
+	LoadingPicture.Reset();
+	if (!Path.IsEmpty() && FPaths::FileExists(Path)) { LoadingPicture.Reset(FImageUtils::ImportFileAsTexture2D(Path)); }
+}
+
 void FWbUi::DrawLoading()
 {
-	// The curtain while one world gives way to the next: the name of what is coming, and a line that moves.
+	// The curtain while one world gives way to the next, the twin of the movie player's screen (WbUiLoading.cpp): the
+	// picture (a saved game's) or the ground colour, the name of what is coming, the stage the world reports, and a bar
+	// that fills with the load while a light runs along it, so the screen is never still. Opaque: a world half built
+	// is not shown.
+	const FWbLoading::FView L = FWbLoading::Read();
 	const FWbRect Full(0.0f, 0.0f, W, H);
 	BeginSurface(MakeId(TEXT("loading")), Full);
-	if (bBlur) { D.Blur(Full, 0.0f, 14.0f); }
-	D.Fill(Full, P->PaneFlat.WithA(0.78f));
-	const float Cy = FMath::RoundToFloat(H * 0.5f);
-	Ico(TEXT("logo"), FMath::RoundToFloat(W * 0.5f) - 18.0f, Cy - 66.0f, 36.0f, P->AccentText);
-	if (!LoadingWhat.IsEmpty())
+	if (LoadingShownAt < 0.0) { LoadingShownAt = Now; }
+	D.Fill(Full, P->PaneFlat);
+	if (LoadingPicture.IsValid())
 	{
-		D.TextBox(0.0f, Cy - 14.0f, 16.0f, LoadingCaption.IsEmpty() ? FString(TEXT("LOADING")) : LoadingCaption, FWbFont::W(600, 11.0f, 0.14f), P->Text3, W, 0.5f);
-		D.TextBox(0.0f, Cy + 4.0f, 24.0f, LoadingWhat, FWbFont::W(600, 18.0f), P->Text, W, 0.5f);
+		const float Iw = float(LoadingPicture->GetSizeX()), Ih = float(LoadingPicture->GetSizeY());
+		const float K = FMath::Max(W / FMath::Max(Iw, 1.0f), H / FMath::Max(Ih, 1.0f)) * (1.0f + 0.02f * FMath::Min(float(L.bActive ? FPlatformTime::Seconds() - L.Since : 0.0) / 30.0f, 1.0f));
+		const FVector2f Sz(Iw * K, Ih * K);
+		D.Image(LoadingPicture.Get(), FWbRect((W - Sz.X) * 0.5f, (H - Sz.Y) * 0.5f, Sz.X, Sz.Y), FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(0, 0, 0, 0), true);
+		D.Fill(Full, FWbCol::Hex(0x05070A, 0.42f));
 	}
-	const FWbRect Rail(FMath::RoundToFloat(W * 0.5f) - 80.0f, Cy + 44.0f, 160.0f, 3.0f);
-	D.Fill(Rail, P->LineStrong, 1.5f);
-	const float U = bCapture ? 0.5f : float(FMath::Fmod(Now, 1.4) / 1.4);
-	D.Fill(FWbRect(Rail.X + (Rail.W - 36.0f) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI)), Rail.Y, 36.0f, 3.0f), P->Accent, 1.5f);
+	const FString What = !LoadingWhat.IsEmpty() ? LoadingWhat : L.What.IsEmpty() ? FString(TEXT("Waybill")) : L.What;
+	const FString Caption = !LoadingCaption.IsEmpty() ? LoadingCaption : !L.Caption.IsEmpty() ? L.Caption : FString(TEXT("LOADING"));
+	const float X = 64.0f, BarW = 360.0f, BarY = H - 72.0f;
+	D.TextBox(X, BarY - 92.0f, 16.0f, Caption, FWbFont::Tight(11.0f, 0.14f, 600), P->Text3);
+	D.TextBox(X, BarY - 74.0f, 30.0f, What, FWbFont::W(600, 22.0f), P->Text);
+	if (L.bActive && !L.Stage.IsEmpty()) { D.TextBox(X, BarY - 34.0f, 20.0f, L.Stage, FWbFont::W(400, 13.0f), P->Text2); }
+	D.Fill(FWbRect(X, BarY, BarW, 3.0f), FWbCol::Hex(0xFFFFFF, 0.16f));
+	const float Target = L.bStepped ? (L.bActive ? L.Fraction : 1.0f) : 0.0f;
+	LoadingFill += (Target - LoadingFill) * FMath::Clamp(Dt * 6.0f, 0.0f, 1.0f);
+	const float FillW = FMath::RoundToFloat(BarW * (bCapture ? Target : LoadingFill));
+	if (FillW > 0.5f) { D.Fill(FWbRect(X, BarY, FillW, 3.0f), P->Accent); }
+	const float Run = 48.0f, U = bCapture ? 0.5f : float(FMath::Fmod(FPlatformTime::Seconds() - L.Since, 1.6) / 1.6);
+	const float Span = FillW > Run * 2.0f ? FillW : BarW;
+	D.Fill(FWbRect(X + (Span - Run) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI)), BarY, Run, 3.0f), FillW > Run * 2.0f ? P->AccentHi : P->Accent);
 	EndSurface();
 }
 

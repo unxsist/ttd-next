@@ -559,6 +559,8 @@ void FWbUi::DrawToolOptions()
 	const uint32 AnimId = MakeId(TEXT("toolopts.anim"));
 	const float Show = Anim(AnimId, T ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	if (!T) { return; }
+	// Quality pass: the tools that lay a line have their own strip and the side profile over it (WbUiBuild.cpp).
+	if (!bDemo && (T->Id == TEXT("track") || T->Id == TEXT("road"))) { DrawToolProfile(DrawLineStrip(*T, Show)); return; }
 	const float OptsW = 32.0f * T->Options.Num() + 2.0f * FMath::Max(0, T->Options.Num() - 1);
 	// The readout, as runs of text: what is in hand; while dragging what it builds and costs, the big curve it makes
 	// (radius, the speed it allows), and why it cannot be built when it cannot.
@@ -1148,8 +1150,10 @@ if (Key == EKeys::Escape) { return Back(); }
 		if (KeyIs(Key, TEXT("tool.land"))) { SetTool(Tool == TEXT("land") ? FString() : FString(TEXT("land"))); return true; }
 		if (KeyIs(Key, TEXT("tool.remove"))) { SetTool(Tool == TEXT("remove") ? FString() : FString(TEXT("remove"))); return true; }
 	}
+	// The line tools' own keys (W shape, E height, G gradient, PgUp / PgDn the end, F the fix: WbUiBuild.cpp).
+	if (BuildKey(Key)) { return true; }
 	// The options of the active tool (Q W E R T by default) in strip order. With no tool these keys stay the camera's.
-	if (!Tool.IsEmpty())
+	if (!Tool.IsEmpty() && Tool != TEXT("track"))
 	{
 		for (const FWbVmTool& T : Model.Tools)
 		{

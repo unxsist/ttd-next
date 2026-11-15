@@ -120,7 +120,7 @@ private:
 	bool SaveGame(const FString& Name, const FString& Kind, const FString& Over, FString& OutProblem);
 	bool DeleteSave(const FString& File, FString& OutProblem);
 	/** Leaves this world for another: the curtain is drawn first, the level opens two frames later. */
-	void Travel(const FString& Options, const FString& What);
+	void Travel(const FString& Options, const FString& What, const FString& Picture = FString(), const FString& Caption = FString());
 	bool StartNewGame(const struct FWbUiAction& Action, FString& OutProblem);
 	void AskPreview(int32 Seed);
 	void PollPreview();
@@ -185,6 +185,12 @@ private:
 	FString TravelOptions;
 	FWbUiAction PendingNewGame;   // a new game waiting for its county to be made in its year
 	int32 TravelIn = -1;          // frames until the level opens (the curtain is drawn first)
+	uint32 LoadingSerial = 0;     // the load (FWbLoading) whose curtain this world keeps up
+	int32 LoadingFrames = 0;
+	void TickLoading();
+	void CopyToolLine(const struct FWbBuildState& St);
+	void FillSampleToolLine(bool bRefused);
+	bool bToolLineSample = false;     // scripts: "toolline sample", a stand-in line for review shots
 	int32 AutosaveMonth = -1;     // the economy month the last autosave (or the start) was at
 	double DriftT = 0.0;
 	FString ThumbFor;             // the saved game whose picture the next screenshot is (no interface on it)

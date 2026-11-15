@@ -520,6 +520,42 @@ public:
 	struct FWbToolProblem { FString Text; FVector World = FVector::ZeroVector; };
 	TArray<FWbToolProblem> ToolProblems;
 	FString ToolHint, ToolNote;
+	// Quality pass (docs/ui/building.md 3.2 to 3.5): the line in hand as the world's tool plans it, for the strip, the side
+	// profile above it and the tags on its bridges and tunnels. Filled by the subsystem from AWbBuild's FWbBuildState.
+	struct FWbToolPart
+	{
+		uint8 Kind = 0;                  // EWbPartKind: 0 ground, 1 embankment, 2 cutting, 3 bridge, 4 tunnel, 5 crossing, 6 site, 7 road
+		FString Label, Why;
+		double LengthM = 0.0, ExtentM = 0.0, FromM = 0.0, ToM = 0.0;
+		int64 Cost = 0;
+		int32 TopKmh = 0;
+		bool bBad = false, bTag = false;
+		FVector World = FVector::ZeroVector;   // the tag's anchor, Unreal world space
+	};
+	struct FWbToolProfilePt { float D = 0.0f, Ground = 0.0f, Water = -1.0e9f, Track = 0.0f; uint8 Layer = 0; bool bBad = false; };
+	struct FWbToolFix { FString Key, Text; int64 Cost = 0; };
+	struct FWbToolLine
+	{
+		bool bOn = false;                // a linear plan is in hand (track, road)
+		bool bDragging = false;
+		bool bPlanning = false;
+		double LengthM = 0.0, StartM = 0.0, EndM = 0.0, RiseM = 0.0, FallM = 0.0;
+		int32 SteepOneIn = 0;
+		uint8 HeightMode = 0;            // EWbHeightMode: 0 follow the land, 1 keep level, 2 no bridges or tunnels
+		int32 GradeTiles = 1, EndNudge = 0;
+		FString Joins;
+		TArray<FWbToolPart> Parts;
+		TArray<FWbToolProfilePt> Profile;
+		TArray<FWbToolFix> Fixes;
+	} ToolLine;
+	/** The world's tool takes a building key (W shape, E height, G gradient, PgUp/PgDn the end, F the fix): "shape", "height",
+	 *  "grade", "raise", "lower", "fix". Set by the subsystem. */
+	TFunction<void(const FString& What)> OnBuildKey;
+	bool BuildKey(const FKey& Key);
+	void DrawToolProfile(const FWbRect& Strip);
+	FWbRect DrawLineStrip(const FWbVmTool& T, float Show);
+	static FWbCol PartColour(uint8 Kind);
+	static const TCHAR* PartName(uint8 Kind);
 	int32 ToolProblemsDrawn = 0;       // pinned this frame (scripts: expect problems)
 	void SetTool(const FString& Id, int32 Option = 0);
 	// The build bar's modes: the tools of one mode at a time on the digits, land and remove in every mode.
@@ -655,6 +691,12 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	int32 NgYear = 1905, NgPace = -1;
 	FString NgYearText = TEXT("1905");
 	FString LoadingCaption;             // the curtain's small line ("Loading", "Making the county")
+	/** The picture behind the curtain (a saved game's; an era's): a JPG or PNG on disk, empty for none. */
+	void SetLoadingPicture(const FString& Path);
+	TStrongObjectPtr<UTexture2D> LoadingPicture;
+	FString LoadingPicturePath;
+	double LoadingShownAt = -1.0;
+	float LoadingFill = 0.0f;
 	TArray<FWbVmTier> Tiers;
 	FString NgSeedText = TEXT("7"), NgCountyName, NgCountyNote, NgCompanyAuto = TEXT("Marlvale Railway");
 	TWeakObjectPtr<UTexture> NgPreview[7];

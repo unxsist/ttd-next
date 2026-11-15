@@ -2,6 +2,7 @@
 // applied at once; saved games with their picture and what the menus say about them; a new game from
 // Marlvale or from a county made from a seed; the world under the main menu and its drifting camera.
 #include "Ui/WbUiSubsystem.h"
+#include "WbLoading.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
 #include "WbAudioEvents.h"
@@ -588,14 +589,19 @@ bool UWbUiSubsystem::DeleteSave(const FString& File, FString& OutProblem)
 	return true;
 }
 
-void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
+void UWbUiSubsystem::Travel(const FString& Options, const FString& What, const FString& Picture, const FString& Caption)
 {
 	Ui->bLoading = true;
 	Ui->LoadingWhat = What;
-	Ui->LoadingCaption.Reset();
+	Ui->LoadingCaption = Caption;
 	Ui->Screens.Reset();
 	TravelOptions = Options;
 	TravelIn = 3;      // the curtain and a save's picture are drawn first
+	// Quality pass: the load is announced to the world (FWbLoading) and the movie player's screen is put up for the
+	// level load that follows; the next world's interface keeps its own curtain until the world says it is ready.
+	FWbLoading::Begin(What, Caption, Picture);
+	FWbLoading::SetupScreen();
+	Ui->SetLoadingPicture(Picture);
 }
 
 // ------------------------------------------------------------------------------------------------ a new game
@@ -614,7 +620,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 		GWbLoadedView.bOn = false;
 		GWbMapName = TEXT("Region");
 		GWbUiInGame = true;
-		Travel(TEXT("load=") + Base, A.Text);
+		Travel(TEXT("load=") + Base, TEXT("The region, 1935"), FWbLoading::EraPicture(1935), TEXT("NEW GAME \u00B7 ") + A.Text.ToUpper());
 		return true;
 	}
 	const bool bCoast = A.A.StartsWith(TEXT("sallowwold"));      // night 3: the coastal county
@@ -667,6 +673,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 			Ui->bLoading = true;
 			Ui->LoadingCaption = TEXT("MAKING THE COUNTY");
 			Ui->LoadingWhat = FString::Printf(TEXT("%s as it stands in %d"), *Name, Year);
+			FWbLoading::Begin(Ui->LoadingWhat, Ui->LoadingCaption);
 			Ui->Screens.Reset();
 			UE_LOG(LogWb, Display, TEXT("LogWb: interface: making %s as it stands in %d (seed %d, %s)"), *Name, Year, Seed, bDecades ? TEXT("4 km") : TEXT("2 km"));
 			return true;
@@ -717,7 +724,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 	GWbUiInGame = true;
 	GWbMapName = Name;
 	GWbLoadedView.bOn = false;
-	Travel(TEXT("map=") + Rel, Company);
+	Travel(TEXT("map=") + Rel, FString::Printf(TEXT("%s, %d"), *Name, Year), FWbLoading::EraPicture(Year), TEXT("NEW GAME \u00B7 ") + Company.ToUpper());
 	UE_LOG(LogWb, Display, TEXT("LogWb: interface: new game in %s for \"%s\" (%s), map %s"), *Name, *Company, Tier ? *Tier->Name : TEXT("the map's tier"), *Rel);
 	return true;
 }
@@ -911,7 +918,7 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 		}
 		GWbMapName = S->Map.IsEmpty() ? FString(TEXT("Marlvale")) : S->Map;
 		GWbUiInGame = true;
-		Travel(TEXT("load=") + S->File, S->Name);
+		Travel(TEXT("load=") + S->File, S->Name, FWbSimBridge::SaveDir() / (S->File + TEXT(".jpg")));
 		return true;
 	};
 	switch (Action.Type)
@@ -924,7 +931,7 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 	case EWbAct::MainMenu:
 		GWbUiInGame = false;
 		GWbLoadedView.bOn = false;
-		Travel(MenuWorldOptions(), FString());
+		Travel(MenuWorldOptions(), TEXT("Main menu"), FWbLoading::EraPicture(1905));
 		return true;
 	case EWbAct::Continue:
 	case EWbAct::QuickLoad:
@@ -941,6 +948,26 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 
 // ------------------------------------------------------------------------------------------------ every frame
 
+void UWbUiSubsystem::TickLoading()
+{
+	// The curtain of a level that has loaded stays until the world says it is ready (FWbLoading::End, perf-cpu's
+	// stages). A world that reports no stages of its own is taken as ready once its simulation is in and it has drawn
+	// a few frames; nothing keeps the curtain up for more than two minutes.
+	if (!Ui->bLoading || TravelIn > 0 || (WS && WS->MakeJob.IsValid())) { return; }
+	const FWbLoading::FView L = FWbLoading::Read();
+	if (L.Serial != LoadingSerial) { return; }      // a load of the menus' own (a county being made) or none
+	++LoadingFrames;
+	const FWbSimBridge* Bridge = AWbGameMode::GetSim(this);
+	const bool bWorldIn = Bridge && Bridge->IsLoaded();
+	const double Age = FPlatformTime::Seconds() - L.Since;
+	if (L.bActive && ((!L.bStepped && bWorldIn && LoadingFrames > 20) || Age > 120.0)) { FWbLoading::End(); }
+	if (!FWbLoading::IsActive())
+	{
+		Ui->bLoading = false;
+		UE_LOG(LogWb, Display, TEXT("LogWb: interface: the curtain is lifted %.1f s after the load began (%d frames here; stages %s)"), Age, LoadingFrames, L.bStepped ? TEXT("reported") : TEXT("not reported"));
+	}
+}
+
 void UWbUiSubsystem::TickMenus(float DeltaTime)
 {
 	if (TravelIn > 0 && --TravelIn == 0)
@@ -954,6 +981,7 @@ void UWbUiSubsystem::TickMenus(float DeltaTime)
 		return;
 	}
 	PollPreview();
+	TickLoading();
 	// A new game's county, made in its year: start the game when it is there.
 	if (WS && WS->MakeJob.IsValid() && WS->MakeJob->bDone)
 	{

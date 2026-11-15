@@ -5,6 +5,7 @@
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
+#include "WbLoading.h"
 #include "WbRailWorld.h"
 #include "WbSimBridge.h"
 #include "WbTerrain.h"
@@ -196,6 +197,12 @@ public:
 	virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication& SlateApp, const FPointerEvent& E, const FPointerEvent* Gesture) override
 	{
 		FWbUi* Ui = Owner.IsValid() ? Owner->GetUi() : nullptr;
+		// Quality pass: Shift and the wheel during a drag raise or lower its end (docs/ui/building.md 3.3); the camera gets none of it.
+		if (Ui && E.IsShiftDown() && Ui->ToolLine.bDragging && Ui->OnBuildKey && E.GetWheelDelta() != 0.0f)
+		{
+			Ui->OnBuildKey(E.GetWheelDelta() > 0.0f ? TEXT("raise") : TEXT("lower"));
+			return true;
+		}
 		FVector2f P;
 		if (!Ui || !Pos(E, P) || !Ui->WantsMouse(P)) { return false; }
 		Ui->In.Wheel += E.GetWheelDelta();     // over a pane the wheel scrolls the pane, never the world
@@ -240,6 +247,18 @@ namespace
 	{
 		if constexpr (requires { St->bSnapped; }) { return St && St->bSnapped; }
 		else { return false; }
+	}
+	// build-lead's ApplyFix is defined in its WbBuild.cpp, which says so with WB_BUILD_APPLYFIX in WbBuild.h; a build
+	// without it links and F does nothing.
+	template <typename TB> void WbUiApplyFix(TB* Build)
+	{
+#if defined(WB_BUILD_APPLYFIX)
+		Build->ApplyFix(0);
+#endif
+	}
+	template <typename TB> void WbUiToggleRoadShape(TB* Build)
+	{
+		if constexpr (requires { Build->ToggleRoadShape(); }) { Build->ToggleRoadShape(); }
 	}
 	template <typename TB> bool WbUiWorldHasTool(const TB* Build, const FString& Id)
 	{
@@ -311,6 +330,18 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	};
 	Ui->OnGoTo = [this](const FVector2f& MapM) { GoTo(MapM); };
 	Ui->OnAction = [this](const FWbUiAction& Action, FString& OutProblem) { return HandleAction(Action, OutProblem); };
+	// Quality pass: the building keys go to the world's tool (docs/ui/building.md 3.3); they work mid-drag.
+	Ui->OnBuildKey = [this](const FString& What)
+	{
+		AWbBuild* Build = AWbBuild::Get(this);
+		if (!Build) { return; }
+		if (What == TEXT("height")) { Build->CycleHeightMode(); }
+		else if (What == TEXT("grade")) { Build->CycleGrade(); }
+		else if (What == TEXT("raise")) { Build->NudgeEndLevel(+1); }
+		else if (What == TEXT("lower")) { Build->NudgeEndLevel(-1); }
+		else if (What == TEXT("fix")) { WbUiApplyFix(Build); }
+		else if (What == TEXT("shape")) { WbUiToggleRoadShape(Build); }      // the road's shape (the track's is its option)
+	};
 	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool == TEXT("guideway") ? FString(TEXT("track")) : Tool, Tool == TEXT("guideway") ? 4 : Option); };
 	// The player's settings (WbUiMenus.cpp): read for every world, applied at once when changed, and kept.
 	Ui->OnSettings = [this](int32 Tab) { ApplySettings(Tab, false); SaveSettings(); };
@@ -382,6 +413,18 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		// A game that was just started or loaded opens at the speed the player chose (Settings, Game).
 		if (GWbUiInGame && !bShowcase) { Ui->SetSpeed(FMath::Clamp(Ui->Set.StartSpeed, 0, 2)); }
 		if (bShowcase) { OpenDemoLayout(); }
+	}
+	// Quality pass: a load that is still under way (the world builds over its first frames) keeps the curtain up here,
+	// where the movie player's screen left off, until the world says it is ready (FWbLoading::End).
+	if (FWbLoading::IsActive())
+	{
+		const FWbLoading::FView L = FWbLoading::Read();
+		Ui->bLoading = true;
+		Ui->LoadingWhat = L.What;
+		Ui->LoadingCaption = L.Caption;
+		Ui->SetLoadingPicture(L.Picture);
+		LoadingSerial = L.Serial;
+		LoadingFrames = 0;
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: interface started (%s, %d icons, script %s)"), *Ui->Theme.GetThemeName(), Ui->Theme.IconNames().Num(), bScript ? *ScriptFile : TEXT("none"));
 }
@@ -512,6 +555,79 @@ void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGe
 	Ui->Glyphs.Upload();
 }
 
+void UWbUiSubsystem::FillSampleToolLine(bool bRefused)
+{
+	FWbUi::FWbToolLine& L = Ui->ToolLine;
+	L = FWbUi::FWbToolLine();
+	L.bOn = true; L.bDragging = true; L.LengthM = 320.0; L.GradeTiles = 1; L.EndNudge = 0;
+	const auto Ground = [](float D) { const float T = FMath::Clamp(D / 320.0f, 0.0f, 1.0f); return 43.0f - 29.0f * T * T * (3.0f - 2.0f * T) - 6.0f * FMath::Exp(-FMath::Square((D - 256.0f) / 14.0f)); };
+	const auto Track = [](float D) { const float Dd = D >= 232.0f && D <= 280.0f ? 256.0f : D; return 43.0f - 29.0f * Dd / 320.0f; };
+	for (float D = 0.0f; D <= 320.01f; D += 8.0f)
+	{
+		FWbUi::FWbToolProfilePt Pt;
+		Pt.D = D; Pt.Ground = Ground(D); Pt.Track = Track(D);
+		Pt.Water = D >= 240.0f && D <= 272.0f ? 12.5f : -1.0e9f;
+		Pt.Layer = D > 232.0f && D <= 280.0f ? 1 : 0;
+		L.Profile.Add(Pt);
+	}
+	L.StartM = 43.0; L.EndM = 14.0; L.RiseM = 0.0; L.FallM = 29.0; L.SteepOneIn = 11;
+	const FVector2D A0(1088.0, 384.0), A1(1088.0, 704.0);
+	const auto At = [&](double D, double Z) { const FVector2D P = A0 + (A1 - A0) * (D / 320.0); return Wb::ToUE(P.X, P.Y, Z); };
+	auto Part = [&](uint8 K, double From, double To, double Ext, int64 Cost, const TCHAR* Label, bool bTag)
+	{
+		FWbUi::FWbToolPart Pt;
+		Pt.Kind = K; Pt.FromM = From; Pt.ToM = To; Pt.LengthM = To - From; Pt.ExtentM = Ext; Pt.Cost = Cost; Pt.Label = Label; Pt.bTag = bTag;
+		Pt.World = At(0.5 * (From + To), Track(float(0.5 * (From + To))) + 2.0);
+		L.Parts.Add(Pt);
+	};
+	Part(0, 0, 64, 0, 800, TEXT(""), false);
+	Part(2, 64, 136, 5, 2600, TEXT("Cutting · 72 m · 5 m deep"), true);
+	Part(1, 136, 232, 4, 2100, TEXT("Embankment · 96 m · 4 m high"), false);
+	Part(3, 232, 280, 10, 9600, TEXT("Masonry arches · 48 m · 10 m tall"), true);
+	Part(0, 280, 320, 0, 500, TEXT(""), false);
+	Ui->ToolCount = 40; Ui->ToolCost = 15600;
+	if (bRefused)
+	{
+		L.Parts[3].bBad = true;
+		for (FWbUi::FWbToolProfilePt& Pt : L.Profile) { Pt.bBad = Pt.D > 232.0f && Pt.D <= 280.0f; }
+		L.Fixes.Add({ TEXT("F"), TEXT("Stop before the river: 29 tiles, £5,900"), 5900 });
+	}
+}
+
+void UWbUiSubsystem::CopyToolLine(const FWbBuildState& St)
+{
+	// The line in hand, for the strip and its side profile: copied only while a linear plan is shown (a few hundred points
+	// at most), so a frame with no drag costs nothing.
+	FWbUi::FWbToolLine& L = Ui->ToolLine;
+	L.bDragging = St.bDragging;
+	L.HeightMode = uint8(St.HeightMode);
+	L.GradeTiles = St.GradeTiles;
+	L.EndNudge = St.EndNudge;
+	L.bOn = St.bHasPlan && (St.Parts.Num() > 0 || St.Profile.Num() > 1);
+	if (!L.bOn) { L.Parts.Reset(); L.Profile.Reset(); L.Fixes.Reset(); return; }
+	L.bPlanning = St.bPlanning;
+	L.LengthM = St.LengthM; L.StartM = St.StartM; L.EndM = St.EndM; L.RiseM = St.RiseM; L.FallM = St.FallM;
+	L.SteepOneIn = St.SteepestOneIn;
+	L.Joins = St.Joins;
+	L.Parts.SetNum(St.Parts.Num(), EAllowShrinking::No);
+	for (int32 i = 0; i < St.Parts.Num(); ++i)
+	{
+		const FWbBuildPart& S = St.Parts[i];
+		FWbUi::FWbToolPart& D = L.Parts[i];
+		D.Kind = uint8(S.Kind); D.Label = S.Label; D.Why = S.Why; D.LengthM = S.LengthM; D.ExtentM = S.ExtentM; D.FromM = S.FromM; D.ToM = S.ToM;
+		D.Cost = S.Cost; D.TopKmh = S.TopSpeedKmh; D.bBad = S.bBad; D.bTag = S.bTag;
+		D.World = Wb::ToUE(S.MapPos.X, S.MapPos.Y, S.MapPos.Z + 2.0);
+	}
+	L.Profile.SetNum(St.Profile.Num(), EAllowShrinking::No);
+	for (int32 i = 0; i < St.Profile.Num(); ++i)
+	{
+		const FWbProfilePoint& S = St.Profile[i];
+		L.Profile[i] = FWbUi::FWbToolProfilePt{ S.DistM, S.GroundM, S.WaterM, S.TrackM, S.Layer, S.bBad };
+	}
+	L.Fixes.SetNum(St.Fixes.Num(), EAllowShrinking::No);
+	for (int32 i = 0; i < St.Fixes.Num(); ++i) { L.Fixes[i] = FWbUi::FWbToolFix{ St.Fixes[i].Key, St.Fixes[i].Text, St.Fixes[i].Cost }; }
+}
+
 void UWbUiSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -525,11 +641,22 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	Ui->ToolProblems.Reset();
 	Ui->ToolHint.Reset();
 	Ui->ToolNote.Reset();
+	Ui->ToolLine.bOn = false;
 	if (!Ui->Tool.IsEmpty())
 	{
 		const AWbBuild* Build = AWbBuild::Get(this);
 		const FWbBuildState* St = Build ? &Build->GetState() : nullptr;
+		if (St && !bToolLineSample) { CopyToolLine(*St); }
 		Ui->ToolWhyNot = St && St->bHasPlan && !St->bOk && St->Problems.Num() > 0 ? St->Problems[0].Text : FString();
+		if (bToolLineSample)
+		{
+			Ui->ToolCount = 40; Ui->ToolCost = 15600;
+			if (Ui->ToolLine.Fixes.Num() > 0)
+			{
+				Ui->ToolWhyNot = TEXT("The river here is 2 m below the deck; a bridge over water needs 2 m of clearance.");
+				Ui->ToolProblems.Add({ TEXT("The deck is too low over the river."), Ui->ToolLine.Parts[3].World });
+			}
+		}
 		Ui->bToolJoins = St && St->bHasPlan && WbUiSnapped(St);
 		if (St)
 		{
@@ -1208,6 +1335,30 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		PerfName = Arg;
 		PerfUntil = FPlatformTime::Seconds() + FCString::Atof(*A[2]);
 		PerfFrame.Reset(); PerfGame.Reset(); PerfRender.Reset(); PerfGpu.Reset();
+	}
+	else if (C == TEXT("toolline"))
+	{
+		// toolline sample [refused] | toolline off: a stand-in line down a 29 m slope (cutting, bank, a bridge over a stream)
+		// for review shots of the strip, the profile and the tags before the world's tool fills them in.
+		bToolLineSample = Arg != TEXT("off");
+		if (bToolLineSample) { FillSampleToolLine(A.Num() > 2 && A[2] == TEXT("refused")); }
+		else { Ui->ToolLine = FWbUi::FWbToolLine(); }
+	}
+	else if (C == TEXT("curtain"))
+	{
+		// curtain on <picture or -> <fraction> <stage words...> | curtain off: the loading curtain over the running world (review shots).
+		if (Arg == TEXT("off")) { FWbLoading::End(); Ui->bLoading = false; }
+		else if (A.Num() >= 4)
+		{
+			const FString Pic = A[2] == TEXT("-") ? FString() : A[2].StartsWith(TEXT("era:")) ? FWbLoading::EraPicture(FCString::Atoi(*A[2].Mid(4))) : A[2];
+			FWbLoading::Begin(TEXT("Marlvale, spring 1905"), FString(), Pic);
+			FString Stage;
+			for (int32 i = 4; i < A.Num(); ++i) { Stage += (i > 4 ? TEXT(" ") : TEXT("")) + A[i]; }
+			FWbLoading::Step(*Stage, FCString::Atof(*A[3]));
+			Ui->bLoading = true; Ui->LoadingWhat.Reset(); Ui->LoadingCaption.Reset();
+			Ui->SetLoadingPicture(Pic);
+			LoadingSerial = 0;      // not this world's load: the curtain stays until "curtain off"
+		}
 	}
 	else if (C == TEXT("quit")) { FinishScript(); return false; }
 	else { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: unknown command '%s'"), *Line); }

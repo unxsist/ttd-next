@@ -40,9 +40,9 @@ script="$out/script.txt"
   if [[ $plane == 1 ]]; then
     view c_plane; echo "wait 300"; view c_plane2
   else
-    view c_default
-    echo "cam set $cx $cy 30 40 300"; echo "wait 600"; view c_close
-    echo "console wb.Set cam.dist.max 20000"; echo "cam set $half $half 45 60 20000"; echo "wait 900"; view c_out
+    echo "jshot s_default"; view c_default
+    echo "cam set $cx $cy 30 40 300"; echo "wait 600"; echo "jshot s_close"; view c_close
+    echo "console wb.Set cam.dist.max 20000"; echo "cam set $half $half 45 60 20000"; echo "wait 900"; echo "jshot s_out"; view c_out
     echo "cam set $cx $cy 30 42 760"; echo "wait 600"; echo "speed 3"; echo "wait 300"; view c_fast; echo "speed 1"
     [[ "$tid" != "0" ]] && { echo "cam follow t$tid"; echo "wait 600"; view c_train; echo "cam follow off"; }
   fi
@@ -75,5 +75,6 @@ ps_ "\$a = @('-RenderOffscreen', '-resx=$rx', '-resy=$ry', '-windowed', '-unatte
 scp -q "buildpc:$remote/ui/perf.json" "buildpc:$remote/mem.csv" "$out/" 2>/dev/null
 scp -q "buildpc:$remote/Waybill.log" "$out/" 2>/dev/null
 scp -q "buildpc:$remote/csv/*.csv" "$out/csv/" 2>/dev/null
+scp -q "buildpc:$remote/ui/*.jpg" "$out/" 2>/dev/null
 [[ $trace == 1 ]] && echo "trace on the build PC: $rwin\\trace.utrace (tools/mem/hitches.sh to list the long frames)"
 python3 tools/perf/cpu/report.py "$out" | tee "$out/report.txt"

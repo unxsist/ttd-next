@@ -17,6 +17,8 @@ using namespace road_balance;
 
 constexpr i32 kTurnPenaltyStreet = 30000; // turning round in the street (a three-point turn): avoided where a block goes round
 constexpr i32 kJunctionCost = 8000;
+constexpr i32 kKinkCost = 2500;          // a 45 degree kink on the way
+constexpr i32 kCornerCost = 9000;        // a right-angled corner (two kinks at one node)
 constexpr i32 kStopPassedCost = 24000;
 constexpr i32 kPlaceTakenCost = 120000;
 constexpr u32 kSearchLimit = 300000;      // states looked at in one route search at most
@@ -209,11 +211,36 @@ bool crossing_closed(const World& w, u32 ti) {
     return false;
 }
 
+// The road's own speed on a step (its class and surface), or a fixed manoeuvre's.
 i32 step_cap_mm_s(const World& w, const RoadStep& s) {
-    const i32 m = kMoveSpeedMmS[s.move];
-    if (m != 0) return m;
+    if (s.move >= kMoveTurn) return kMoveSpeedMmS[s.move];
     const u16 road = w.map.tile_at(s.tile).road;
     return road != 0 ? road_speed_mm_s(road) : 8333;
+}
+
+// How hard a vehicle takes a bend (mm/s^2): a car or van, a bus or rigid lorry, an articulated lorry.
+i32 lat_acc_of(const VehicleType& vt) {
+    if (!vt.trailer_asset.empty()) return kLatAccArtic;
+    return vt.length_mm > 7000 ? kLatAccBus : kLatAccCar;
+}
+// The speed (mm/s) a lane radius allows.
+i32 arc_cap_mm_s(i32 lat_acc, i32 radius_mm) { return static_cast<i32>(isqrt64(static_cast<i64>(lat_acc) * max_of(radius_mm, 500))); }
+// Where in a step its arcs are: the entry arc's lane length, and where the exit arc begins (mm from its start).
+void step_arcs(const RoadStep& s, i32& in_end, i32& out_start) {
+    in_end = 0;
+    out_start = s.len;
+    if (s.curve != 0) { // a big curve: all of it
+        in_end = s.len;
+        out_start = 0;
+        return;
+    }
+    const i32 base = road_step_on_piece(s) ? kPieceLenMm[road_piece_of(s.entry, s.exit)] : s.len;
+    const auto part = [base](i32 t, i32 d, i32 turn) {
+        if (turn == 0 || t <= d) return static_cast<i32>(0);
+        return static_cast<i32>(max_of<i64>(0, road_fillet_radius_mm(t, turn) + (turn > 0 ? 1500 : -1500)) * abs_of(turn) * 392699 / 1000000 * min_of(t - d, base) / t);
+    };
+    in_end = part(s.k_in, s.d_in, s.turn_in);
+    out_start = s.len - part(s.k_out, s.d_out, s.turn_out);
 }
 
 RoadStep make_step(const World& w, u32 tile, u8 entry, u8 exit, u8 move) {
@@ -285,7 +312,8 @@ constexpr u32 kGoalBit = 0x80000000u;
 
 // The cheapest way from state (tile, entry) to the goal; appends the steps to `steps` (the first
 // is the movement through `tile`), and says where in them the vehicle stops. False when there is none.
-bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, u8 start_entry, const Goal& goal, std::vector<RoadStep>& steps, u32& stop_step, i32& stop_off) {
+// States are (tile, the edge it comes in by, the heading it arrives with: 8 none), packed (tile << 6) | (entry << 4) | heading.
+bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, u8 start_entry, u32 start_heading, const Goal& goal, std::vector<RoadStep>& steps, u32& stop_step, i32& stop_off) {
     const Map& m = w.map;
     const VehicleType* vt = v.vehicles.empty() ? nullptr : &w.content->vehicles[v.vehicles[0]];
     const i64 vmax = vt != nullptr && vt->max_speed_mm_s > 0 ? vt->max_speed_mm_s : 13889;
@@ -313,7 +341,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     std::map<u32, Node> nodes;
     using Item = std::pair<i64, u32>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
-    const u32 start = (start_tile << 2) | start_entry;
+    const u32 start = (start_tile << 6) | (static_cast<u32>(start_entry) << 4) | min_of<u32>(start_heading, 8u);
     nodes[start] = Node();
     open.push(Item{estimate(start_tile), start});
     const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile) {
@@ -326,7 +354,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         nodes[key] = n;
         open.push(Item{cost + estimate(est_tile), key});
     };
-    const auto move_cost = [&](u8 move, i32 cap) { return static_cast<i64>(kMoveLenMm[move]) * max_of<i64>(1000, 1000 * vmax / max_of(cap, 1)) / 1000; };
+    const auto move_cost = [&](i32 len, i32 cap) { return static_cast<i64>(len) * max_of<i64>(1000, 1000 * vmax / max_of(cap, 1)) / 1000; };
     u32 looked = 0;
     u32 found = kNoId;
     while (!open.empty() && looked < kSearchLimit) {
@@ -341,15 +369,16 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         here.closed = true;
         ++looked;
         const i64 cost = here.cost;
-        const u32 ti = key >> 2;
-        const u8 e = static_cast<u8>(key & 3u);
+        const u32 ti = key >> 6;
+        const u8 e = static_cast<u8>((key >> 4) & 3u);
+        const u32 hin = key & 15u;
         const Tile& t = m.tile_at(ti);
         // A goal here?
         u32 sid = kNoId;
         const StationPart* p = part_at(w, ti, &sid);
         if (goal.depot == kNoId && p != nullptr && sid == goal.station && part_is_road(p->kind) && part_takes(*w.content, p->kind, goal.cargo)) {
             if (part_is_bay(p->kind) && e == p->rot) {
-                const i64 c = cost + kMoveLenMm[kMoveBay] / 2 + (place_taken(w, ti, e, true, self) ? kPlaceTakenCost : 0);
+                const i64 c = cost + kBayStandMm + (place_taken(w, ti, e, true, self) ? kPlaceTakenCost : 0);
                 push(key | kGoalBit, c, key, e, ti);
                 continue;
             }
@@ -375,7 +404,15 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         for (u8 o = 0; o < 4; ++o) {
             if ((arms & (1u << o)) == 0) continue;
             const u8 move = road_move_of(e, o);
-            i64 c = cost + move_cost(move, move == kMoveStraight ? (t.road != 0 ? road_speed_mm_s(t.road) : 8333) : kMoveSpeedMmS[move]);
+            u32 pdir = 0;
+            const int piece = road_piece_of(e, o, &pdir);
+            const u32 hout = piece >= 0 ? kPieceHeading[piece][pdir] : 8u;
+            const i32 road_cap = t.road != 0 ? road_speed_mm_s(t.road) : 8333;
+            i64 c = cost + (move == kMoveTurn ? move_cost(kMoveLenMm[kMoveTurn], kMoveSpeedMmS[kMoveTurn]) : move_cost(kPieceLenMm[piece], road_cap));
+            if (hin < 8 && hout < 8) { // a kink: 45 degrees costs a little, a right angle more
+                const u32 d = (hout - hin) & 7u;
+                c += d == 0 ? 0 : ((d == 1 || d == 7) ? kKinkCost : kCornerCost);
+            }
             if (junction) c += kJunctionCost;
             if (move == kMoveTurn && arms != (1u << e)) c += kTurnPenaltyStreet;
             if (move == kMoveStraight && p != nullptr && part_is_drive_through(p->kind) && sid != goal.station) c += kStopPassedCost;
@@ -394,13 +431,13 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
                 enter = enter || (d != nullptr && d->entry == back && did == goal.depot);
             }
             if (!enter) continue;
-            push((nb << 2) | back, c, key, o, nb);
+            push((nb << 6) | (static_cast<u32>(back) << 4) | hout, c, key, o, nb);
         }
     }
     if (found == kNoId) return false;
     // The goal's own movement, then back along the parents.
-    const u32 gti = found >> 2;
-    const u8 ge = static_cast<u8>(found & 3u);
+    const u32 gti = found >> 6;
+    const u8 ge = static_cast<u8>((found >> 4) & 3u);
     std::vector<RoadStep> rev;
     const StationPart* gp = part_at(w, gti);
     if (goal.depot != kNoId) {
@@ -408,7 +445,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         stop_off = kMoveLenMm[kMoveDepotIn];
     } else if (gp != nullptr && part_is_bay(gp->kind)) {
         rev.push_back(make_step(w, gti, ge, ge, kMoveBay));
-        stop_off = kMoveLenMm[kMoveBay] / 2;
+        stop_off = kBayStandMm;
     } else {
         rev.push_back(make_step(w, gti, ge, static_cast<u8>((ge + 2) & 3u), kMoveStraight));
         stop_off = kMoveLenMm[kMoveStraight] - kStopShortMm;
@@ -417,7 +454,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     while (nodes[k].parent != 0xFFFFFFFFu) {
         const Node& n = nodes[k];
         const u32 pk = n.parent;
-        rev.push_back(make_step(w, pk >> 2, static_cast<u8>(pk & 3u), n.out, road_move_of(static_cast<u8>(pk & 3u), n.out)));
+        rev.push_back(make_step(w, pk >> 6, static_cast<u8>((pk >> 4) & 3u), n.out, road_move_of(static_cast<u8>((pk >> 4) & 3u), n.out)));
         k = pk;
     }
     const std::size_t base = steps.size();
@@ -460,7 +497,7 @@ bool plan_ahead(World& w, u32 slot) {
     const u8 back = static_cast<u8>((h.exit + 2) & 3u);
     if (ok) {
         // A depot or bay straight ahead (the goal) or a road.
-        ok = find_route(w, slot, v, nb, back, g, v.path, stop_step, stop_off);
+        ok = find_route(w, slot, v, nb, back, road_step_on_piece(h) ? road_step_heading(h) : 8u, g, v.path, stop_step, stop_off);
     }
     if (!ok) {
         if (v.reason != WaitReason::NoRoute) world_event(w, EventType::RoadVehicleLost, id, g.station, 0, 0, 0, kModeRoad);
@@ -470,7 +507,11 @@ bool plan_ahead(World& w, u32 slot) {
     }
     v.reason = WaitReason::None;
     v.goal_idx = stop_step;
-    v.goal_off = stop_off;
+    // The lanes' lengths, the head's exit too (its next step may have changed).
+    road_fill_geometry(w.map, v.path, v.head_idx, v.path.size());
+    if (v.head_off > v.path[v.head_idx].len) v.head_off = v.path[v.head_idx].len;
+    const RoadStep& gs = v.path[stop_step];
+    v.goal_off = gs.move == kMoveStraight || gs.move == kMoveLeft || gs.move == kMoveRight ? max_of(0, gs.len - kStopShortMm) : stop_off;
     return true;
 }
 
@@ -648,6 +689,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
     if (need_plan) plan_ahead(w, slot);
 
     const i64 brake_q = q_of_mm_s(max_of(vt->brake_mm_s2, 500)) / kTicksPerSecond;
+    const i32 lat = lat_acc_of(*vt);
     i64 vmax = vt->max_speed_mm_s > 0 ? vt->max_speed_mm_s : 13889;
     if (v.breakdown_slow > 0) {
         vmax /= 2;
@@ -676,7 +718,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
             if (k == v.head_idx + 1 && v.still < kJamTicks && in_lanes(s.move) && is_junction(w.map, s.tile)) {
                 auto it = std::lower_bound(boxes.begin(), boxes.end(), Box{s.tile, 0, 0, 0, 0});
                 for (; it != boxes.end() && it->tile == s.tile; ++it) {
-                    if (it->slot == slot || movements_share(s.entry, s.exit, s.move, it->entry, it->exit, it->move)) continue;
+                    if (it->slot == slot || !road_movements_conflict(w.map.tile_at(s.tile).road, s.entry, s.exit, it->entry, it->exit)) continue;
                     hard = min_of(hard, dist);
                     held_by_vehicle = true;
                     break;
@@ -684,6 +726,13 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
             }
         }
         allow = min_of(allow, allow_q(brake_q, dist, q_of_mm_s(step_cap_mm_s(w, s))));
+        if (s.rmin_mm > 0) { // its arcs, where they are
+            i32 in_end = 0, out_start = 0;
+            step_arcs(s, in_end, out_start);
+            const i64 cap = q_of_mm_s(arc_cap_mm_s(lat, s.rmin_mm));
+            if (in_end > from) allow = min_of(allow, allow_q(brake_q, dist, cap));
+            if (out_start < s.len) allow = min_of(allow, allow_q(brake_q, dist + max_of<i64>(0, out_start - from), cap));
+        }
         if (v.goal_idx == k) hard = min_of<i64>(hard, dist + v.goal_off - from);
         dist += s.len - from;
     }
@@ -764,6 +813,7 @@ void road_vehicles_step(World& w) {
 
 void road_vehicles_on_road_change(World& w) {
     using namespace roadveh_impl;
+    if (!w.map.road_curves.empty()) w.map.rebuild_road_curves(); // a curve applies only while its staircase is all road
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
         if (!w.road_vehicles.alive_at(i)) continue;
         RoadVehicle& v = w.road_vehicles.at(i);

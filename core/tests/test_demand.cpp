@@ -493,3 +493,26 @@ WB_TEST(destinations_a_bus_across_one_town_carries_trips_within_it) {
     WB_EXPECT(self != nullptr && self->carried_last + self->carried_month > 0);
     WB_EXPECT_EQ(firsts, 0); // trips within a town are not news
 }
+
+WB_TEST(destinations_a_new_county_game_shows_its_demand_at_once) {
+    // Marlvale as a new game starts: no railway yet, and the overlay already shows who would travel where.
+    const ContentPtr content = wbt::game_content();
+    std::string text, err;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    Sim sim(content);
+    WB_EXPECT(sim.load_map(text, &err));
+    const auto snap = sim.snapshot();
+    WB_EXPECT_EQ(snap->demand_rule, kDemandDestinations);
+    u32 between = 0, freight = 0;
+    for (const FlowView& f : snap->flows) {
+        WB_EXPECT(f.state == FlowState::Unserved);
+        if (f.from != f.to && f.from.kind == PlaceKind::Town && f.potential > 0) ++between;
+        if (f.from.kind == PlaceKind::Industry && f.potential > 0) ++freight;
+    }
+    std::printf("  at the start: %zu flows, %u between towns, %u of freight\n", snap->flows.size(), between, freight);
+    WB_EXPECT(between >= 3);
+    WB_EXPECT(freight >= 2);
+    bool listed = false;
+    for (const TownStatus& t : snap->towns) listed = listed || !t.destinations.empty();
+    WB_EXPECT(listed);
+}

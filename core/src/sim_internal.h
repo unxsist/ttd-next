@@ -88,6 +88,7 @@ bool station_reaches_industry_of(const World& w, const Station& st, const Indust
 bool industry_takes(const IndustryType& it, u32 cargo);
 // demand.cpp: destinations and transfers (docs/core/api.md 19)
 void demand_set_rule(World& w, u8 rule);
+void demand_refresh_tables(World& w); // every place's destinations now (a rule switched on, a map loaded)
 // A station receives `n` whole units from a place; under the destinations rule they get
 // destinations (and passengers and mail the volume factor). Returns the units that now wait.
 u32 demand_receive(World& w, u32 station_slot, u32 cargo, PlaceRef from, u32 n);

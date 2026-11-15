@@ -266,7 +266,7 @@
    3.0
   ]
  },
- "tris": 44392,
+ "tris": 46008,
  "materials": [
   "m_air_paint_dark",
   "m_air_alu",
@@ -280,6 +280,7 @@
   "m_air_alu_dull",
   "nosnow_air_intake",
   "m_air_metal_hot",
+  "m_air_emblem",
   "emit_nav_green",
   "emit_nav_red",
   "emit_strobe",
@@ -287,7 +288,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2845940,
+ "bytes": 3143704,
  "problems": [],
  "notes": "Four-turboprop pressurised airliner of the 1950s: big oval windows, a white top and bare-metal belly with a company cheatline, black rubber de-icing boots on the leading edges, jet pipes over the wing, the main gear in the inner nacelles. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -297,9 +298,9 @@
   "uv_index": 1,
   "px_per_m": 29.2,
   "coverage": 0.617,
-  "area_m2": 760.35,
-  "borrowed_faces": 9412,
-  "seconds": 5.3,
+  "area_m2": 760.36,
+  "borrowed_faces": 11028,
+  "seconds": 4.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -312,7 +313,7 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.102,
+   0.103,
    0.013,
    0.018,
    0.508
@@ -513,6 +514,15 @@
    "roughness": 0.55,
    "metallic": 0.8
   },
+  "m_air_emblem": {
+   "base_color_linear": [
+    0.7605,
+    0.7454,
+    0.7011
+   ],
+   "roughness": 0.4,
+   "metallic": 0.0
+  },
   "emit_nav_green": {
    "base_color_linear": [
     0.0212,
@@ -555,5 +565,5 @@
   "aircraft_1953_turboprop_a_prop_disc"
  ],
  "age": 0.55,
- "tris_all_parts_drawn": 58776
+ "tris_all_parts_drawn": 60392
 }

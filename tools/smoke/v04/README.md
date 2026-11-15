@@ -23,4 +23,4 @@ own core**, so its format always matches the package.
 | `road_lorries` | core 3 (with core 1) | lorries on a new chain (wood, iron and steel, or oil), loading at a bay | 190 206 260 | `expect earned yes; expect lines 2` |
 | `canal_lock` | core 4 | barges through the lock in Marlvale's weir line (coal, paid), and a canal with its own lock off the lower river | 113 116 250 | `expect earned yes; expect lines 4` |
 | `coastal_ship` | core 4 | two coasters at sea between quays on Sallowwold's coast (coal, paid; 1950) | 241 6 300 | `expect earned yes; expect lines 1` |
-| `two_airports` | core 5 | two airports and a plane flying between them on a big map (8 km or more) | | |
+| `two_airports` | core 5 | the 32 km region (seed 3, 1935): two 1930s airports 32 km apart (Highmarsh, a city of 20,000, and Goldwick, a market town), four twins on the line, saved at the first fare with three in the air; one lands about every 7 game minutes | 3668 3316 700 | `expect earned yes; expect lines 1; expect stations 2` |

@@ -314,7 +314,7 @@ struct Region {
                 for (i64 t = 0; t < len; t += 4) {
                     const i64 x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len;
                     const std::size_t cell = static_cast<std::size_t>(std::clamp<i64>(y / (S * 4), 0, G - 1) * G + std::clamp<i64>(x / (S * 4), 0, G - 1));
-                    const i32 wdt = static_cast<i32>(std::clamp<i64>(1 + isq(acc[cell]) / 70, 1, 5));
+                    const i32 wdt = static_cast<i32>(std::clamp<i64>(1 + isq(acc[cell]) / 40, 1, 8)); // width by catchment: a brook 8 m, the trunk 64 m
                     // Meander: a sideways wander whose wavelength and swing change along the river.
                     const i64 amp = (wdt * 4 + 6) * 4;
                     const i64 off = (vnoise(s, rid, 90 + wdt * 30, 71) + vnoise(s, rid, 23, 72) / 3) * amp / 1024;
@@ -325,6 +325,16 @@ struct Region {
                     r.py.push_back(static_cast<i32>(std::clamp<i64>(y + nyv * o / 1024, 0, N * 4 - 1)));
                     r.width.push_back(wdt);
                     s += 4;
+                }
+            }
+            // Into the sea: the last stretch widens to an estuary, three times the river's width at the mouth.
+            if (join < 0 && !r.width.empty()) {
+                const i32 n_pts = static_cast<i32>(r.width.size());
+                const i32 M = std::min(n_pts, 80);
+                const i32 w_end = std::min(18, r.width.back() * 3 + 2);
+                for (i32 k = n_pts - M; k < n_pts; ++k) {
+                    const i32 t = k - (n_pts - M);
+                    r.width[static_cast<std::size_t>(k)] = std::max(r.width[static_cast<std::size_t>(k)], r.width[static_cast<std::size_t>(n_pts - M)] + (w_end - r.width[static_cast<std::size_t>(n_pts - M)]) * t * t / (M * M));
                 }
             }
             for (const i32 cc : cells) {
@@ -562,7 +572,7 @@ struct Region {
             i32 radius;
         };
         const Tier tiers[4] = {
-            {big ? 3 : 2, N / 3, 9000, 16000, 44},  // cities
+            {big ? 3 : 2, N / 3, 20000, 40000, big ? 96 : 60},  // cities
             {big ? 11 : 5, N / 8, 1600, 3200, 20},  // market towns
             {big ? 46 : 16, N / 22, 280, 650, 9},  // villages
             {big ? 90 : 30, N / 45, 40, 110, 4},   // hamlets
@@ -625,6 +635,110 @@ struct Region {
         }
     }
 
+    // A way between two tiles over 16-tile cells, 8 directions, costing climbs, woods and water;
+    // returned as tiles every few cells (the ends exact), smoothed so bends are gentle.
+    std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const {
+        const i32 C = 16, G = N / C;
+        const auto cell_h = [&](i32 i, i32 j) { return static_cast<i32>(hd[ci(std::min(i * C + C / 2, N), std::min(j * C + C / 2, N))]); };
+        const auto cell_cost = [&](i32 i, i32 j) {
+            const i32 x = std::min(i * C + C / 2, N - 1), y = std::min(j * C + C / 2, N - 1);
+            const u8 mk = mark[ti(x, y)];
+            i32 c = 0;
+            if ((mk & kMarkSea) != 0) return -1;
+            if ((mk & kMarkWater) != 0) c += 60;
+            if (static_cast<const Map&>(w.map).tile(x, y).ground == static_cast<u8>(Ground::ForestFloor)) c += 12;
+            return c;
+        };
+        const i32 si = std::clamp(ax / C, 0, G - 1), sj = std::clamp(ay / C, 0, G - 1), ei = std::clamp(bx / C, 0, G - 1), ej = std::clamp(by / C, 0, G - 1);
+        const std::size_t n = static_cast<std::size_t>(G) * static_cast<std::size_t>(G);
+        std::vector<i32> dist(n, 1 << 30), from(n, -1);
+        std::vector<u64> heap;
+        const auto push = [&](i32 d, i32 c) {
+            heap.push_back((static_cast<u64>(static_cast<u32>(d)) << 32) | static_cast<u32>(c));
+            std::push_heap(heap.begin(), heap.end(), std::greater<u64>());
+        };
+        const i32 s0 = sj * G + si, e0 = ej * G + ei;
+        dist[static_cast<std::size_t>(s0)] = 0;
+        push(0, s0);
+        static const i32 dx[8] = {1, -1, 0, 0, 1, 1, -1, -1}, dy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+        while (!heap.empty()) {
+            std::pop_heap(heap.begin(), heap.end(), std::greater<u64>());
+            const i32 d = static_cast<i32>(heap.back() >> 32), c = static_cast<i32>(heap.back() & 0xFFFFFFFFu);
+            heap.pop_back();
+            if (d != dist[static_cast<std::size_t>(c)]) continue;
+            if (c == e0) break;
+            const i32 i = c % G, j = c / G;
+            for (int k = 0; k < 8; ++k) {
+                const i32 ni = i + dx[k], nj = j + dy[k];
+                if (ni < 0 || nj < 0 || ni >= G || nj >= G) continue;
+                const i32 cc = cell_cost(ni, nj);
+                if (cc < 0) continue;
+                const i32 step = k < 4 ? 10 : 14;
+                const i32 climb = std::abs(cell_h(ni, nj) - cell_h(i, j));
+                const i32 nd = d + step + cc + climb * climb * 3;
+                const std::size_t nc = static_cast<std::size_t>(nj * G + ni);
+                if (nd < dist[nc]) {
+                    dist[nc] = nd;
+                    from[nc] = c;
+                    push(nd, static_cast<i32>(nc));
+                }
+            }
+        }
+        std::vector<std::pair<i32, i32>> cells;
+        if (from[static_cast<std::size_t>(e0)] < 0 && e0 != s0) return {{ax, ay}, {bx, by}};
+        for (i32 c = e0; c >= 0; c = from[static_cast<std::size_t>(c)]) cells.emplace_back((c % G) * C + C / 2, (c / G) * C + C / 2);
+        std::reverse(cells.begin(), cells.end());
+        // Smooth (a running mean of five) and keep every fifth cell: waypoints about 80 tiles apart.
+        std::vector<std::pair<i32, i32>> out;
+        out.emplace_back(ax, ay);
+        for (std::size_t k = 5; k + 3 < cells.size(); k += 5) {
+            i64 sx = 0, sy = 0, m = 0;
+            for (std::size_t q = k >= 2 ? k - 2 : 0; q <= k + 2 && q < cells.size(); ++q, ++m) {
+                sx += cells[q].first;
+                sy += cells[q].second;
+            }
+            out.emplace_back(static_cast<i32>(sx / m), static_cast<i32>(sy / m));
+        }
+        out.emplace_back(bx, by);
+        return out;
+    }
+
+    // A road from tile a to tile b as an evenly interleaved staircase (Bresenham over tiles, each
+    // tile one arm in and one out), joined to what is there at both ends.
+    Command staircase(i32 ax, i32 ay, i32 bx, i32 by, i32 cls, i32 surface) const {
+        std::vector<std::pair<i32, i32>> pts;
+        const i32 dx = std::abs(bx - ax), dy = std::abs(by - ay), sx = bx > ax ? 1 : -1, sy = by > ay ? 1 : -1;
+        i32 x = ax, y = ay;
+        i64 err = 0;
+        pts.emplace_back(x, y);
+        // 4-connected: each step moves along x or along y, whichever keeps closest to the line.
+        while (x != bx || y != by) {
+            const i64 ex = err + dy; // error after a step along x
+            const i64 ey = err - dx; // ... along y
+            if (y == by || (x != bx && std::abs(ex) <= std::abs(ey))) {
+                x += sx;
+                err = ex;
+            } else {
+                y += sy;
+                err = ey;
+            }
+            pts.emplace_back(x, y);
+        }
+        std::vector<RoadItem> items;
+        for (std::size_t k = 0; k < pts.size(); ++k) {
+            RoadItem it;
+            it.x = pts[k].first;
+            it.y = pts[k].second;
+            for (const std::size_t n : {k - 1, k + 1}) {
+                if (n >= pts.size()) continue;
+                const i32 ddx = pts[n].first - it.x, ddy = pts[n].second - it.y;
+                it.arms = static_cast<u8>(it.arms | (ddy < 0 ? 1 : ddx > 0 ? 2 : ddy > 0 ? 4 : 8));
+            }
+            items.push_back(it);
+        }
+        return cmd::build_road(items, cls, surface);
+    }
+
     // ---- Roads between the places, by class, with the game's own routed road tool ----
     void road_network() {
         struct Edge {
@@ -671,27 +785,28 @@ struct Region {
             opt.bridges = true;
             opt.cls = rank <= 1 ? kRoadMain : (rank == 2 ? kRoadStreet : kRoadLane);
             opt.surface = rank <= 1 ? (year >= 1925 ? kSurfaceTarmac : kSurfaceSetts) : (rank == 2 ? kSurfaceGravel : kSurfaceEarth);
-            // Through waypoints every 60 to 100 tiles, pushed sideways by noise: the road wanders.
-            const i64 dxl = b.x - a.x, dyl = b.y - a.y;
-            const i64 len = std::max<i64>(1, isq(dxl * dxl + dyl * dyl));
-            const int legs = std::max<int>(1, static_cast<int>(len / (60 + h3(e.a, e.b, 111) % 40)));
+            // Waypoints from a coarse search on 16-tile cells (8 directions): the way costs more up and
+            // down hill, through woods and over water, so the road follows valleys and the lie of the
+            // land; then the road tool lays it from waypoint to waypoint.
+            std::vector<std::pair<i32, i32>> way = coarse_way(a.x, a.y, b.x, b.y);
             i32 px = a.x, py = a.y;
             bool ok = true;
-            for (int k = 1; k <= legs && ok; ++k) {
-                i32 qx = b.x, qy = b.y;
-                if (k < legs) {
-                    const i64 side = vnoise(k * 37, e.a * 1000 + e.b, 3, 112) * std::min<i64>(28, len / 8) / 1024;
-                    qx = static_cast<i32>(std::clamp<i64>(a.x + dxl * k / legs - dyl * side / len, 2, N - 3));
-                    qy = static_cast<i32>(std::clamp<i64>(a.y + dyl * k / legs + dxl * side / len, 2, N - 3));
-                    if ((mark[ti(qx, qy)] & kMarkWater) != 0) continue; // no waypoint in the water
+            for (std::size_t k = 1; k < way.size() && ok; ++k) {
+                const i32 qx = way[k].first, qy = way[k].second;
+                if (k + 1 < way.size() && (mark[ti(qx, qy)] & kMarkWater) != 0) continue; // no waypoint in the water
+                // First as an even staircase (a step east, a step north, ...): the engine draws that
+                // as a straight slant road. Where it meets water or a building, the routed drag.
+                Command c = staircase(px, py, qx, qy, opt.cls, opt.surface);
+                CmdResult r = w.plan(c).ok() ? w.execute(c) : CmdResult{};
+                if (!r.ok() || c.ext.empty()) {
+                    c = tool::drag_road(w.map, px, py, qx, qy, opt);
+                    r = w.execute(c);
                 }
-                const Command c = tool::drag_road(w.map, px, py, qx, qy, opt);
-                const CmdResult r = w.execute(c);
                 if (r.ok()) {
                     tiles += static_cast<i64>(c.ext.size() / 3);
                     px = qx;
                     py = qy;
-                } else if (k == legs) {
+                } else if (k + 1 == way.size()) {
                     ok = false;
                 }
             }
@@ -715,13 +830,13 @@ struct Region {
         const Content& ct = *w.content;
         // Buildings by the period they were built in (a town's core is old, its edges newer) and by
         // height class; footprints up to 2 x 2.
-        const auto pick = [&](i32 built, int cls, u32 key) -> int {
+        const auto pick = [&](i32 built, int cls, u32 key, int max_fp) -> int {
             int found = -1;
             u32 n = 0;
             for (int want = cls; want >= 1 && found < 0; --want)
                 for (std::size_t k = 0; k < ct.objects.size(); ++k) {
                     const ObjectType& o = ct.objects[k];
-                    if (o.population == 0 || !o.built_in(built) || o.fp_w == 0 || o.fp_w > 2 || o.fp_h > 2 || o.per_people > 0 || o.main_road) continue;
+                    if (o.population == 0 || !o.built_in(built) || o.fp_w == 0 || o.fp_w > max_fp || o.fp_h > 2 || o.per_people > 0 || o.main_road) continue;
                     if (o.height_class != want || o.plot == kPlotIndustry) continue;
                     ++n;
                     if (h3(static_cast<i64>(key), static_cast<i64>(n), 107) % n == 0) found = static_cast<int>(k); // a keyed pick among them
@@ -801,7 +916,7 @@ struct Region {
             for (i32 ring = 0; ring <= HR && people < want; ++ring) {
                 for (i32 y = p.y - ring; y <= p.y + ring && people < want; ++y)
                     for (i32 x = p.x - ring; x <= p.x + ring && people < want; ++x) {
-                        if (std::max(std::abs(x - p.x), std::abs(y - p.y)) != ring) continue;
+                        if (static_cast<i32>(isq(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y))) != ring) continue; // round, not square
                         if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) continue;
                         const Tile& t = static_cast<const Map&>(m).tile(x, y);
                         if (t.road != 0 || (t.flags & kTileBlocked) != 0 || (mark[ti(x, y)] & kMarkWater) != 0) continue;
@@ -815,8 +930,9 @@ struct Region {
                         const int cls_h = p.rank == 0 ? (d < R / 3 ? 3 : 2) : (p.rank == 1 ? (d < R / 3 ? 2 : 1) : 1);
                         // Its period: the old core from the 1860s, the edges up to the start year.
                         const i32 built = 1860 + (year - 1860) * std::min<i32>(1000, d * 1300 / std::max(1, R)) / 1000;
-                        int type = pick(built, cls_h, h3(x, y, 105));
-                        if (type < 0) type = pick(year, cls_h, h3(x, y, 108));
+                        const int max_fp = p.rank == 0 && d < R / 2 ? 4 : 2; // blocks of flats in a city's middle
+                        int type = pick(built, cls_h, h3(x, y, 105), max_fp);
+                        if (type < 0) type = pick(year, cls_h, h3(x, y, 108), max_fp);
                         if (type < 0) continue;
                         const ObjectType& o = ct.objects[static_cast<std::size_t>(type)];
                         // rot: the front (-Y at rot 0, facing south) towards the road (S 0, E 1, N 2, W 3).
@@ -904,78 +1020,160 @@ struct Region {
                     ++wood;
                 }
             }
-        // Fields: each 32-tile chunk split into strips and plots whose lie follows the land's fall
-        // and the nearest road's run; pasture and meadow on slopes and by water, crops on the flat.
+        // Fields: parcels grown from seeds on a jittered grid (about 2 to 10 ha), each spreading over
+        // open land at a cost that is lower along its lie (the contour, or along the nearest road),
+        // and stopped by roads, water, woods and the places: so parcels take their edges from the
+        // roads, streams and woods round them. One use per parcel: pasture by the villages, on slopes
+        // and by water, rough grazing up high, crops on the flat vale (regional, farm by farm).
         // Crops of the period: rape only from 1970 (it was rare before).
         const Ground crops[6] = {Ground::FieldCereal, Ground::FieldCereal, year >= 1970 ? Ground::FieldRapeseed : Ground::FieldCereal, Ground::FieldRoots, Ground::FieldPloughed, Ground::FieldCereal};
-        const auto plot = [&](i32 x0, i32 y0, i32 x1, i32 y1, int depth, auto&& self) -> void {
-            const i32 wdt = x1 - x0, hgt = y1 - y0;
-            const u32 r = h3(x0 * 7 + depth, y0 * 13, 131);
-            const i32 maxs = 16 + static_cast<i32>(r % 18); // 130 to 270 m: fields of the 1930s
-            if ((wdt > maxs || hgt > maxs) && depth < 6) {
-                if (wdt >= hgt) {
-                    const i32 cut = x0 + wdt / 3 + static_cast<i32>(r % static_cast<u32>(std::max(1, wdt / 3)));
-                    self(x0, y0, cut, y1, depth + 1, self);
-                    self(cut, y0, x1, y1, depth + 1, self);
-                } else {
-                    const i32 cut = y0 + hgt / 3 + static_cast<i32>(r % static_cast<u32>(std::max(1, hgt / 3)));
-                    self(x0, y0, x1, cut, depth + 1, self);
-                    self(x0, cut, x1, y1, depth + 1, self);
-                }
-                return;
-            }
-            // One field.
-            const i32 mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-            const i32 steep = flatness(mx, my, 3);
-            // The land's use by region: arable vales, grazing on the hills and by the water.
-            const i64 use = fbm(mx, my, N / 10, 3, 141) - (hd[ci(mx, my)] - 12) * 30;
-            Ground g;
-            if (steep > 4 || wet_near(mx, my, 2) || use < -250) g = (r >> 8) % 4 == 0 ? Ground::Meadow : Ground::Pasture;
-            else if (use < 150) g = (r >> 8) % 2 == 0 ? Ground::Pasture : crops[(r >> 12) % 6];
-            else g = (r >> 8) % 6 == 0 ? Ground::Pasture : crops[(r >> 12) % 6];
-            const u8 rows = static_cast<u8>(wdt >= hgt ? 0 : 1);
-            const u8 tone = static_cast<u8>((r >> 16) & 15);
-            int n = 0;
-            for (i32 y = y0; y < y1; ++y)
-                for (i32 x = x0; x < x1; ++x) {
-                    const u8 mk = mark[ti(x, y)];
-                    if ((mk & (kMarkWater | kMarkTown | kMarkRoad | kMarkWood)) != 0) continue;
-                    const Tile& tc = static_cast<const Map&>(m).tile(x, y);
-                    if ((tc.flags & kTileBlocked) != 0 || tc.station != 0 || tc.ground == static_cast<u8>(Ground::Sand)) continue;
-                    Tile& t = m.tile(x, y);
-                    t.ground = static_cast<u8>(g);
-                    t.ground_var = static_cast<u8>(rows | (tone << 4));
-                    mark[ti(x, y)] |= kMarkField;
-                    ++n;
-                }
-            field += n;
-            // Hedges along the field's south and west sides, on two fields in five (fewer up high).
-            if (hedge < 0 || n == 0 || (r >> 20) % 5 >= 2) return;
-            for (i32 x = x0; x < x1; ++x) {
-                if (y0 <= 0 || (mark[ti(x, y0)] & kMarkField) == 0 || (mark[ti(x, y0 - 1)] & (kMarkWater | kMarkRoad | kMarkTown)) != 0) continue;
-                MapObject o;
-                o.type = static_cast<u16>(((x + y0) & 3) == 0 && hedge_b >= 0 ? hedge_b : hedge);
-                o.rot = 0;
-                o.x_mm = x * kTileMm + kHalfTileMm;
-                o.y_mm = y0 * kTileMm;
-                o.variant = h3(x, y0, 133);
-                m.objects.create(o);
-                ++hedges;
-            }
-            for (i32 y = y0; y < y1; ++y) {
-                if (x0 <= 0 || (mark[ti(x0, y)] & kMarkField) == 0 || (mark[ti(x0 - 1, y)] & (kMarkWater | kMarkRoad | kMarkTown)) != 0) continue;
-                MapObject o;
-                o.type = static_cast<u16>(hedge);
-                o.rot = 1;
-                o.x_mm = x0 * kTileMm;
-                o.y_mm = y * kTileMm + kHalfTileMm;
-                o.variant = h3(x0, y, 134);
-                m.objects.create(o);
-                ++hedges;
-            }
+        const std::size_t NT = static_cast<std::size_t>(N) * static_cast<std::size_t>(N);
+        std::vector<u32> parcel(NT, 0xFFFFFFFFu);
+        std::vector<u16> cost(NT, 0xFFFF);
+        struct Seed {
+            i32 x, y;
+            u8 lie; // 0 the parcel runs east-west, 1 north-south
         };
-        for (i32 cy = 0; cy < N; cy += 64)
-            for (i32 cx = 0; cx < N; cx += 64) plot(cx, cy, std::min(N, cx + 64), std::min(N, cy + 64), 0, plot);
+        std::vector<Seed> seeds;
+        const auto open_land = [&](i32 x, i32 y) {
+            const u8 mk = mark[ti(x, y)];
+            if ((mk & (kMarkWater | kMarkTown | kMarkRoad | kMarkWood)) != 0) return false;
+            const Tile& tc = static_cast<const Map&>(m).tile(x, y);
+            return (tc.flags & kTileBlocked) == 0 && tc.station == 0 && tc.ground != static_cast<u8>(Ground::Sand) && tc.road == 0;
+        };
+        // Village nearness, for pasture and small paddocks round them.
+        const auto near_place = [&](i32 x, i32 y) {
+            i32 best = 1 << 30;
+            for (const Place& p : places) best = std::min(best, std::max(std::abs(p.x - x), std::abs(p.y - y)) - p.radius);
+            return best;
+        };
+        for (i32 gy = 0; gy < N; gy += 22)
+            for (i32 gx = 0; gx < N; gx += 22) {
+                const u32 r = h3(gx, gy, 151);
+                const i32 x = std::clamp(gx + static_cast<i32>(r % 18), 0, N - 1), y = std::clamp(gy + static_cast<i32>((r >> 8) % 18), 0, N - 1);
+                if (!open_land(x, y)) continue;
+                // Bigger parcels up high and on the open vale: drop some seeds there.
+                const i32 h = hd[ci(x, y)];
+                if ((h > 24 && (r >> 16) % 3 == 0) || (fbm(x, y, N / 12, 2, 152) > 250 && (r >> 18) % 4 == 0)) continue;
+                // Lie: along the nearest road within 12 tiles, else along the contour.
+                u8 lie = 0;
+                bool found = false;
+                for (i32 d = 1; d <= 12 && !found; ++d)
+                    for (int e = 0; e < 4 && !found; ++e) {
+                        static const i32 ex[4] = {1, -1, 0, 0}, ey[4] = {0, 0, 1, -1};
+                        const i32 qx = x + ex[e] * d, qy = y + ey[e] * d;
+                        if (qx < 0 || qy < 0 || qx >= N || qy >= N) continue;
+                        const u16 road = static_cast<const Map&>(m).tile(qx, qy).road;
+                        if (road == 0) continue;
+                        const u8 arms = road_edges(road);
+                        lie = (arms & 5) != 0 && (arms & 10) == 0 ? 1 : 0;
+                        found = true;
+                    }
+                if (!found) {
+                    const i32 gxh = hd[ci(std::min(x + 4, N), y)] - hd[ci(std::max(x - 4, 0), y)];
+                    const i32 gyh = hd[ci(x, std::min(y + 4, N))] - hd[ci(x, std::max(y - 4, 0))];
+                    lie = std::abs(gxh) > std::abs(gyh) ? 1 : 0; // the land falls along x: the parcel runs north-south
+                }
+                seeds.push_back(Seed{x, y, lie});
+            }
+        // Grow them all at once: a bucket queue on the cost (2 along the lie, 3 across).
+        std::vector<std::vector<u32>> buckets(1);
+        for (std::size_t k = 0; k < seeds.size(); ++k) {
+            const std::size_t t = ti(seeds[k].x, seeds[k].y);
+            if (parcel[t] != 0xFFFFFFFFu) continue;
+            parcel[t] = static_cast<u32>(k);
+            cost[t] = 0;
+            buckets[0].push_back(static_cast<u32>(t));
+        }
+        for (std::size_t c = 0; c < buckets.size(); ++c) {
+            for (std::size_t q = 0; q < buckets[c].size(); ++q) {
+                const u32 t = buckets[c][q];
+                if (cost[t] != c) continue;
+                const i32 x = static_cast<i32>(t % static_cast<u32>(N)), y = static_cast<i32>(t / static_cast<u32>(N));
+                const Seed& sd = seeds[parcel[t]];
+                static const i32 ex[4] = {1, -1, 0, 0}, ey[4] = {0, 0, 1, -1};
+                for (int e = 0; e < 4; ++e) {
+                    const i32 nx = x + ex[e], ny = y + ey[e];
+                    if (nx < 0 || ny < 0 || nx >= N || ny >= N || !open_land(nx, ny)) continue;
+                    const bool along = (e < 2) == (sd.lie == 0);
+                    const std::size_t nc = c + (along ? 2 : 3);
+                    const std::size_t nt = ti(nx, ny);
+                    if (nc >= 0xFFFF || nc >= cost[nt]) continue;
+                    cost[nt] = static_cast<u16>(nc);
+                    parcel[nt] = parcel[t];
+                    if (buckets.size() <= nc) buckets.resize(nc + 1);
+                    buckets[nc].push_back(static_cast<u32>(nt));
+                }
+            }
+            std::vector<u32>().swap(buckets[c]);
+        }
+        // Each parcel's use.
+        std::vector<u8> use(seeds.size(), 0), tone(seeds.size(), 0);
+        for (std::size_t k = 0; k < seeds.size(); ++k) {
+            const Seed& sd = seeds[k];
+            const u32 r = h3(sd.x, sd.y, 153);
+            const i32 h = hd[ci(sd.x, sd.y)];
+            const i32 steep = flatness(sd.x, sd.y, 4);
+            const i32 vill = near_place(sd.x, sd.y);
+            const i64 region = fbm(sd.x, sd.y, N / 10, 3, 141); // farms of one kind lie together
+            Ground g;
+            if (steep > 5 || wet_near(sd.x, sd.y, 3)) g = r % 4 == 0 ? Ground::Meadow : Ground::Pasture;
+            else if (h > 26) g = r % 3 == 0 ? Ground::Meadow : Ground::Pasture;                        // hill grazing
+            else if (vill < 30) g = r % 3 == 0 ? crops[(r >> 4) % 6] : Ground::Pasture;                  // paddocks by the village
+            else if (region < -200) g = r % 4 == 0 ? crops[(r >> 4) % 6] : Ground::Pasture;              // a grazing country
+            else g = r % 5 == 0 ? Ground::Pasture : crops[(r >> 4) % 6];                                 // the arable vale
+            use[k] = static_cast<u8>(g);
+            tone[k] = static_cast<u8>((r >> 12) & 15);
+        }
+        for (i32 y = 0; y < N; ++y)
+            for (i32 x = 0; x < N; ++x) {
+                const u32 pk = parcel[ti(x, y)];
+                if (pk == 0xFFFFFFFFu) continue;
+                Tile& t = m.tile(x, y);
+                t.ground = use[pk];
+                t.ground_var = static_cast<u8>(seeds[pk].lie | (tone[pk] << 4));
+                mark[ti(x, y)] |= kMarkField;
+                ++field;
+            }
+        // Hedges on most parcel boundaries and along the roads; now and then a shelterbelt of trees.
+        const auto hedge_at = [&](i32 x, i32 y, int rot) {
+            MapObject o;
+            o.type = static_cast<u16>(((x + y) & 3) == 0 && hedge_b >= 0 ? hedge_b : hedge);
+            o.rot = static_cast<u8>(rot);
+            o.x_mm = rot == 0 ? x * kTileMm + kHalfTileMm : x * kTileMm;
+            o.y_mm = rot == 0 ? y * kTileMm : y * kTileMm + kHalfTileMm;
+            o.variant = h3(x, y, 155 + rot);
+            m.objects.create(o);
+            ++hedges;
+        };
+        for (i32 y = 1; y < N; ++y)
+            for (i32 x = 1; x < N; ++x) {
+                const u32 here = parcel[ti(x, y)];
+                if (here == 0xFFFFFFFFu || hedge < 0) continue;
+                for (int side = 0; side < 2; ++side) { // 0: the south edge, 1: the west edge
+                    const i32 ox = side == 0 ? x : x - 1, oy = side == 0 ? y - 1 : y;
+                    const u32 other = parcel[ti(ox, oy)];
+                    if (other == here) continue;
+                    const u8 omk = mark[ti(ox, oy)];
+                    bool want = false;
+                    if (other != 0xFFFFFFFFu) {
+                        const u32 pair = h3(std::min(here, other), std::max(here, other), 156);
+                        want = pair % 100 < 62;
+                        if (pair % 100 < 4) { // a shelterbelt: trees along this side of the boundary
+                            Tile& t = m.tile(x, y);
+                            t.ground = static_cast<u8>(Ground::ForestFloor);
+                            const int kind = (pair >> 8) % 2 == 0 ? oak : beech;
+                            t.forest_type = static_cast<u8>(kind >= 0 ? kind + 1 : 0);
+                            t.forest_density = 190;
+                            mark[ti(x, y)] |= kMarkWood;
+                            want = false;
+                        }
+                    } else if ((omk & kMarkRoad) != 0) {
+                        want = h3(x, y, 157) % 100 < 70; // the roadside hedge
+                    }
+                    if (want) hedge_at(x, y, side == 0 ? 0 : 1);
+                }
+            }
         ++w.land_revision;
         char buf[160];
         std::snprintf(buf, sizeof buf, "woods %lld tiles (%lld %%), fields %lld tiles (%lld %%), hedges %lld", static_cast<long long>(wood), static_cast<long long>(wood * 100 / (static_cast<i64>(N) * N)),
@@ -1085,7 +1283,7 @@ bool write_preview(const Region& g, const char* path, int scale) {
     for (int py = 0; py < W; ++py)
         for (int px = 0; px < W; ++px) {
             int r = 0, gg = 0, b = 0, n = 0;
-            bool road = false, house = false;
+            bool road = false, house = false, wet = false;
             for (int j = 0; j < scale; ++j)
                 for (int i = 0; i < scale; ++i) {
                     const i32 x = px * scale + i, y = (W - 1 - py) * scale + j;
@@ -1114,11 +1312,14 @@ bool write_preview(const Region& g, const char* path, int scale) {
                     b += cb;
                     ++n;
                     road = road || t.road != 0;
+                    wet = wet || t.ground == static_cast<u8>(Ground::Water);
                     house = house || (t.flags & kTileBlocked) != 0;
                 }
             u8* p = &img[(static_cast<std::size_t>(py) * static_cast<std::size_t>(W) + static_cast<std::size_t>(px)) * 3];
             if (house) {
                 p[0] = 150; p[1] = 60; p[2] = 50;
+            } else if (wet) {
+                p[0] = 52; p[1] = 86; p[2] = 120;
             } else if (road) {
                 p[0] = 235; p[1] = 230; p[2] = 220;
             } else {
@@ -1160,7 +1361,7 @@ bool airport_site(Sim& sim, i32 layout, i32 cx, i32 cy, i32& ox, i32& oy, i32& o
     return best >= 0;
 }
 
-int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& g) {
+int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& g, const std::string& save_at_first_fare) {
     const double rss0 = rss_mb();
     auto t0 = std::chrono::steady_clock::now();
     Sim sim(content);
@@ -1202,6 +1403,11 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
         const Plan plan = sim.plan(cmd::build_airport(x, y, rot, layout, -2));
         const CmdResult r = w.execute(cmd::build_airport(x, y, rot, layout, -2));
         st[k] = r.id;
+        {
+            i32 fw, fh;
+            airport_extent(w.content->airports[static_cast<std::size_t>(layout)], rot, fw, fh);
+            std::printf("  camera: %d %d 700 (the middle of %s's airport)\n", x + fw / 2, y + fh / 2, p.name.c_str());
+        }
         std::printf("  airport for %s at (%d, %d) rot %d: %s, cost %lld (earthworks %lld), %lld houses and %lld people in reach; sited in %.2f s\n", p.name.c_str(), x, y, rot,
                     r.ok() ? "built" : err_text(r.err), static_cast<long long>(plan.cost), static_cast<long long>(plan.cost_earth), static_cast<long long>(plan.info[0]),
                     static_cast<long long>(plan.info[1]), since(t0));
@@ -1241,6 +1447,19 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
             if (e.type == EventType::CargoDelivered && e.mode == kModeAir) income += e.value;
         }
         ev.clear();
+        // The smoke's save (tools/smoke/v04/two_airports.sh): once a fare has been paid, with the
+        // others still flying, write it and stop.
+        if (!save_at_first_fare.empty() && income > 0) {
+            std::vector<u8> out;
+            sim.save_state(out);
+            const bool wrote = write_file(save_at_first_fare.c_str(), out.data(), out.size());
+            int flying = 0;
+            for (u32 i = 0; i < w.aircraft.slot_count(); ++i)
+                if (w.aircraft.alive_at(i) && w.aircraft.at(i).airport == kNoId) ++flying;
+            std::printf("  saved %s at tick %d (%.1f MB): fares %lld so far, %d aircraft in the air\n", save_at_first_fare.c_str(), t, static_cast<double>(out.size()) / 1048576.0,
+                        static_cast<long long>(income), flying);
+            return wrote ? 0 : 1;
+        }
     }
     const double run = since(t0);
     std::printf("  a game year: %d take-offs, %d landings, %d holds; fares %lld, landing fees %lld; money %lld -> %lld\n", takeoffs, landings, holds, static_cast<long long>(income),
@@ -1263,6 +1482,7 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
 int main(int argc, char** argv) {
     std::string content_dir = "content", out, preview;
     bool do_play = false;
+    std::string play_save;
     Region g;
     int scale = 4;
     for (int i = 1; i + 1 < argc; ++i) {
@@ -1273,9 +1493,10 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--out") == 0) out = argv[i + 1];
         if (std::strcmp(argv[i], "--preview") == 0) preview = argv[i + 1];
         if (std::strcmp(argv[i], "--scale") == 0) scale = std::max(1, std::atoi(argv[i + 1]));
+        if (std::strcmp(argv[i], "--play-save") == 0) play_save = argv[i + 1];
     }
     for (int i = 1; i < argc; ++i)
-        if (std::strcmp(argv[i], "--play") == 0) do_play = true;
+        if (std::strcmp(argv[i], "--play") == 0 || std::strcmp(argv[i], "--play-save") == 0) do_play = true;
     if (g.N != 1024 && g.N != 2048 && g.N != 4096) {
         std::fprintf(stderr, "--size must be 1024, 2048 or 4096\n");
         return 2;
@@ -1320,7 +1541,7 @@ int main(int argc, char** argv) {
         gr.hd.shrink_to_fit();
         gr.mark.clear();
         gr.mark.shrink_to_fit();
-        return play(content, bytes, gr);
+        return play(content, bytes, gr, play_save);
     }
     return ok ? 0 : 1;
 }

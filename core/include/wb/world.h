@@ -10,6 +10,7 @@
 
 #include "wb/command.h"
 #include "wb/content.h"
+#include "wb/demand.h"
 #include "wb/map.h"
 #include "wb/plan.h"
 #include "wb/pool.h"
@@ -139,6 +140,8 @@ struct Town {
     u16 grow_from = 0;        // growth looks for plots this far from the centre on (where it last built); 0 each January
     u16 spread = 0;           // tiles it reaches beyond its size's radius: three months out of room add one (to 30)
     u16 streets_left = 0;     // new street tiles it may still lay this month
+    // Destinations (docs/core/api.md 19): where its people go, kept monthly.
+    std::vector<PlaceFlow> flows;
 };
 
 // ---- Industries ------------------------------------------------------------------
@@ -163,6 +166,7 @@ struct Industry {
     u32 town = kNoId;
     u16 cap_rem = 0; // processing: tenths of a month's capacity carried over
     IndustryCargo cargo[kMaxCargo];
+    std::vector<PlaceFlow> flows; // destinations of its freight (docs/core/api.md 19)
 };
 
 // ---- Depots --------------------------------------------------------------------
@@ -193,6 +197,11 @@ struct StationCargo {
     u32 delivered_last = 0;
     u32 lost_month = 0;    // gave up waiting
     u32 lost_last = 0;
+    // Destinations (docs/core/api.md 19); empty and zero under the anywhere rule.
+    std::vector<CargoPacket> packets; // what waits, by destination and next stop; `waiting` is their sum
+    u16 dest_carry = 0;               // thousandths of a unit from the volume factor not yet whole
+    u32 transferred_month = 0;        // units that changed here
+    u32 transferred_last = 0;
 };
 
 struct Station {
@@ -239,6 +248,8 @@ struct Line {
     MoneyPair last_month;
     u32 carried_month[kMaxCargo] = {}; // units delivered, per cargo
     u32 carried_last[kMaxCargo] = {};
+    i64 leg_income_month = 0;          // of its income: legs that ended in a change (docs/core/api.md 19)
+    i64 leg_income_last = 0;
 };
 
 enum class TrainState : u8 {
@@ -280,6 +291,13 @@ struct CargoLoad {
     u32 origin_station = kNoId;
     u32 origin_tile = 0;
     u32 loaded_tick = 0;
+    // Destinations (docs/core/api.md 19); defaults under the anywhere rule.
+    PlaceRef from;
+    PlaceRef to;               // none = anywhere
+    u32 target = kNoId;        // the station of `to` it makes for
+    u32 next = kNoId;          // the station where it gets off next
+    u32 transit = 0;           // ticks aboard on earlier legs
+    i64 paid = 0;              // money paid on earlier legs
 };
 
 // One planned leg: the path leads to a stop at a platform.
@@ -445,6 +463,7 @@ enum class EventType : u8 {
     TrainBrokeDown = 20,  // a train id, c 1 = it stopped, 0 = it limps on
     TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
     TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
+    CargoTransferred = 80, // a vehicle id, b station id, c cargo, d units, value = the leg's payment (docs/core/api.md 19)
 };
 
 struct Event {
@@ -474,6 +493,8 @@ struct World {
     Pool<Industry> industries;
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
     u8 tier = 0xFF;    // index into Content::tiers (SetTier), 0xFF: none (base prices, Medium's numbers)
+    u8 demand_rule = 0; // SetDemand: kDemandAnywhere or kDemandDestinations (docs/core/api.md 19)
+    std::vector<LinkCount> link_counts; // units boarded per link, sorted by (from, to, cargo)
     std::vector<UndoRecord> undo; // oldest first; balance::kUndoKeep per company
     u32 undo_seq = 0;             // the newest record's number
     Company companies[kMaxCompanies];
@@ -511,6 +532,18 @@ struct World {
         TownsCache(TownsCache&&) = default;
         TownsCache& operator=(TownsCache&&) = default;
     } towns_cache;
+    // demand.cpp's line graph and route searches (derived; rebuilt when its inputs change).
+    struct DemandCache {
+        std::shared_ptr<void> p;
+        DemandCache() = default;
+        DemandCache(const DemandCache&) {}
+        DemandCache& operator=(const DemandCache&) {
+            p.reset();
+            return *this;
+        }
+        DemandCache(DemandCache&&) = default;
+        DemandCache& operator=(DemandCache&&) = default;
+    } demand_cache;
 
     // ---- lifecycle ----
     void init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u64 seed_in);

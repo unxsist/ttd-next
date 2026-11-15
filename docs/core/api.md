@@ -1756,8 +1756,8 @@ back to open ground at the edge.
 Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinations-and-transfers.md).
 Passengers, mail and freight go to **places** (towns and industries), choose their way over the
 company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
-Status: this section is the contract; what is on main is marked *(landed)*, the rest is the
-interface the engine and the interface can build against now.
+Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`)
+for trains; road vehicles join through 19.4 when core 1's carriers land.
 
 ### 19.1 The rule
 
@@ -1774,12 +1774,10 @@ sim.submit(cmd::set_demand(1));   // 1 destinations, 0 anywhere (slice 1). Map f
 ### 19.2 Places
 
 ```cpp
-using PlaceRef = u32;                                   // wb/demand.h
-PlaceRef place_town(u32 town_id);                       // = town_id
-PlaceRef place_industry(u32 industry_id);               // = industry_id | kPlaceIndustryBit
-bool place_is_industry(PlaceRef p);  u32 place_id(PlaceRef p);
-constexpr PlaceRef kPlaceNone = 0xFFFFFFFF;             // "anywhere" for a packet's destination
-std::string wb::place_name(const Snapshot&, PlaceRef);  // "Elmby", "Northfield Power Station"
+struct PlaceRef { PlaceKind kind; u32 id; };            // wb/demand.h; kind Town, Industry or None
+PlaceRef place_town(u32 town_id);  PlaceRef place_industry(u32 industry_id);
+constexpr PlaceRef kPlaceNone{};                        // "anywhere" for a packet's destination; p.none()
+std::string wb::place_name(const Snapshot&, PlaceRef);  // "Elmby", "Northfield Power Station" (wb/present/why.h)
 bool wb::present::place_centre(const Snapshot&, PlaceRef, double& x_m, double& y_m); // for the overlay
 ```
 

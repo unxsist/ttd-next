@@ -66,12 +66,11 @@ def later(vid, *a, successor=None, **k):
 def landed_vehicle(vid):  # a vehicle of this roster whose body has landed
     return vid in planned and landed(planned[vid])
 planned = {"bus_1910_a": "bus_1910_a", "bus_1932_dd_a": "bus_1932_dd_a", "bus_2000_a": "bus_2000_a", "van_1935_mail": "van_1935_a",
-           "coach_1988_a": "coach_1988_a", "bus_1925_sd_a": "bus_1925_sd_a"}
+           "coach_1988_a": "coach_1988_a", "bus_1925_sd_a": "bus_1925_sd_a", "van_1912_mail": "van_1912_a"}
 later("bus_1850_horse_a", "Horse omnibus", "bus_1850_horse_a", (1850, 1914), 15, 10, 3000, 6000, 3000, 1000, 600, 220, "passengers", 22, None,
       maker="Hobday & Sons", successor="bus_1910_a")
 later("van_1850_horse_mail", "Mail cart", "van_1850_horse_a", (1850, 1915), 15, 12, 800, 3000, 1500, 1000, 400, 150, "mail", 8, None,
       maker="Hobday & Sons", successor="van_1912_mail")
-planned["van_1912_mail"] = "van_1912_a"
 later("van_1912_mail", "Pelham mail van", "van_1912_a", (1912, 1935), 15, 40, 1500, 20000, 7000, 1500, 1500, 300, "mail", 12, "diesel",
       maker="Pelham", successor="van_1935_mail")
 later("bus_1914_chara_a", "Ashcombe charabanc", "bus_1914_chara_a", (1913, 1930), 15, 40, 4000, 30000, 14000, 1200, 2200, 500, "passengers", 28, "diesel",

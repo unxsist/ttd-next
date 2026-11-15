@@ -254,13 +254,23 @@ struct Fleet {
                     for (const auto& [score, id] : lines) {
                         const std::vector<i32> consist = consist_for(*w.lines.get(id), vi, pass == 0);
                         if (consist.empty() || !buy(id, consist)) continue;
-                        ++added[id];
-                        done = true;
                         if (v.mode == kModeRail) {
                             u32 newest = 0;
                             for (u32 i = 0; i < w.trains.slot_count(); ++i) if (w.trains.alive_at(i)) newest = std::max(newest, w.trains.id_at(i));
+                            // A train that needs wires (or other special track) tries the line first: a while out of
+                            // its depot, and if it finds no way it is taken off and the next line is tried.
+                            if (v.needs != 0) {
+                                for (u32 t = 0; t < 900; ++t) w.step();
+                                const Train* tr = w.trains.get(newest);
+                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute || tr->state == TrainState::InDepot)) {
+                                    w.execute(cmd::remove_train(newest));
+                                    continue;
+                                }
+                            }
                             new_trains.push_back(newest);
                         }
+                        ++added[id];
+                        done = true;
                         log.push_back("bought " + v.id + " for " + w.lines.get(id)->name + (pass == 1 ? " (not its own cargo)" : ""));
                         break;
                     }

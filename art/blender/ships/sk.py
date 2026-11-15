@@ -857,6 +857,10 @@ NOTE = (" Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origi
 def local_shot(asset_id, objs, views=("q", "side", "front", "top"), samples=10, res=(1100, 620)):
     out = os.environ.get("SHIPS_LOCAL_OUT", "/tmp")
     os.makedirs(out, exist_ok=True)
+    for ob in objs:
+        print(f"TRIS {ob.name}: {shapes.tri_count(ob)}")
+    if not views or views == [""] or views == ["none"]:
+        return
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
@@ -947,3 +951,15 @@ def slab(zfn, x0, x1, y0, y1, nx, ny, thick, slot, name="slab", part=None, edge_
     rs.recalc(ob)
     rs.sharp(ob, 35.0)
     return ob
+
+
+def box(x0, x1, y0, y1, z0, z1, slot, chamfer=None, name="box", part=None, lines=None, frame="+Z", grid=1.2):
+    """rs.box with a coarser cut grid (rs.box cuts every face on 26 cm, which runs to thousands of faces on a 12 m container
+    or a ship's coaming). 1.2 m keeps enough vertices for the baked occlusion and the broad stains; 0 for none."""
+    lo = (min(x0, x1), min(y0, y1), min(z0, z1))
+    hi = (max(x0, x1), max(y0, y1), max(z0, z1))
+    ax = "XYZ".index(frame[1])
+    o = [i for i in range(3) if i != ax]
+    outline = rs.rect(lo[o[0]], lo[o[1]], hi[o[0]], hi[o[1]])
+    at = hi[ax] if frame[0] == "+" else lo[ax]
+    return rs.plate(outline, hi[ax] - lo[ax], slot, frame, at, lines, chamfer, name, part, grid=grid)

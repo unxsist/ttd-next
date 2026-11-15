@@ -1091,11 +1091,32 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
     if (step == Step::Grow) { // open land: the same until the land changes
         if (!l.grow_ready) {
             l.grow.clear();
-            for (i32 y = max_of(l.y0, t.cy - r); y <= min_of(l.y1, t.cy + r); ++y)
-                for (i32 x = max_of(l.x0, t.cx - r); x <= min_of(l.x1, t.cx + r); ++x) {
+            const i32 ax = max_of(l.x0, t.cx - r), bx = min_of(l.x1, t.cx + r);
+            const i32 ay = max_of(l.y0, t.cy - r), by = min_of(l.y1, t.cy + r);
+            // Which tiles round the area are a town's road, read once each (front_edge read each four times).
+            const i32 rw = bx - ax + 3;
+            std::vector<u8> road_at;
+            if (l.has_roads && bx >= ax && by >= ay) {
+                road_at.assign(static_cast<std::size_t>(rw) * static_cast<std::size_t>(by - ay + 3), 0);
+                for (i32 y = ay - 1; y <= by + 1; ++y)
+                    for (i32 x = ax - 1; x <= bx + 1; ++x)
+                        if (m.has_tile(x, y) && town_road_at(m.tile(x, y))) road_at[static_cast<std::size_t>((y - ay + 1) * rw + (x - ax + 1))] = 1;
+            }
+            const auto front = [&](i32 x, i32 y) { // front_edge(m, l, x, y, true), from road_at
+                if (!l.has_roads) return front_edge(m, l, x, y, true);
+                for (const int e : {static_cast<int>(kEdgeS), static_cast<int>(kEdgeE), static_cast<int>(kEdgeN), static_cast<int>(kEdgeW)}) {
+                    const i32 nx = x + kEdgeDx[e];
+                    const i32 ny = y + kEdgeDy[e];
+                    if (!m.has_tile(nx, ny)) continue;
+                    if (road_at[static_cast<std::size_t>((ny - ay + 1) * rw + (nx - ax + 1))] != 0) return e;
+                }
+                return -1;
+            };
+            for (i32 y = ay; y <= by; ++y)
+                for (i32 x = ax; x <= bx; ++x) {
                     const std::size_t i = l.at(x, y);
                     if (l.spot[i] >= kSpotStreet || l.house[i] != 0 || !town_free_tile(m.tile(x, y))) continue;
-                    const int e = front_edge(m, l, x, y, true);
+                    const int e = front(x, y);
                     // The plan's station quarter first, whenever its time comes (its tall buildings).
                     const bool quarter = l.spot[i] == static_cast<u8>(static_cast<u8>(kPlotStationQuarter) | static_cast<u8>(kSpotPlanned));
                     const i32 d = max_of(abs_of(x - t.cx), abs_of(y - t.cy));

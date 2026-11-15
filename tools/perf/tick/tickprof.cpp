@@ -154,6 +154,22 @@ struct Sampler {
     }
 };
 
+// publish_locked by part (api_impl::publish_probe).
+const char* kPubNames[7] = {"map picture", "header", "stations", "slow lists, water", "trains", "road vehicles", "air"};
+u64 g_pub_at = 0;
+double g_pub_total[7] = {}, g_pub_worst[7] = {};
+u32 g_pub_n = 0;
+void pub_probe(int part) {
+    const u64 now = cycles_now();
+    if (part > 0 && part <= 7) {
+        const double ms = static_cast<double>(now - g_pub_at) / g_cycles_per_ms;
+        g_pub_total[part - 1] += ms;
+        g_pub_worst[part - 1] = std::max(g_pub_worst[part - 1], ms);
+    }
+    if (part == 7) ++g_pub_n;
+    g_pub_at = cycles_now();
+}
+
 u32 g_worst_train = 0;
 double g_worst_train_ms = 0;
 u32 g_ticks_over5 = 0;
@@ -374,6 +390,8 @@ int main(int argc, char** argv) {
     const auto t0 = Clock::now();
     double worst = 0;
     double cpu_total = 0, cpu_worst = 0;
+    u32 sim_over5 = 0;
+    api_impl::publish_probe = &pub_probe;
     Sampler sim_sampler;
     if (std::getenv("TICKPROF_SAMPLE") != nullptr) sim_sampler.start();
     for (int i = 0; i < ticks; ++i) {
@@ -382,14 +400,17 @@ int main(int argc, char** argv) {
         sim.step(1);
         const double cpu = static_cast<double>(cycles_now() - c0) / g_cycles_per_ms;
         cpu_total += cpu;
-        cpu_worst = std::max(cpu_worst, cpu);
+        if (i >= 30) cpu_worst = std::max(cpu_worst, cpu); // (the first ticks after a load build the track graph and the caches)
+        if (i >= 30 && cpu > 5) ++sim_over5;
         worst = std::max(worst, std::chrono::duration<double, std::milli>(Clock::now() - ts).count());
     }
     if (std::getenv("TICKPROF_SAMPLE") != nullptr) {
         std::printf("Sim::step (the world and the snapshot it publishes):\n");
         sim_sampler.stop_and_report(40);
     }
-    std::printf("through Sim::step, CPU time: %.3f ms a tick, worst %.1f ms\n", cpu_total / ticks, cpu_worst);
+    std::printf("through Sim::step, CPU time: %.3f ms a tick, worst %.1f ms after the first 30 ticks, %u ticks over 5 ms\n", cpu_total / ticks, cpu_worst, sim_over5);
+    std::printf("the snapshot by part (%u published): mean ms, worst ms\n", g_pub_n);
+    for (int k = 0; k < 7; ++k) std::printf("  %-20s %8.3f %9.2f\n", kPubNames[k], g_pub_total[k] / std::max<u32>(g_pub_n, 1), g_pub_worst[k]);
     std::printf("through Sim::step (world and the published snapshot): %.3f ms a tick, worst %.1f ms\n",
                 std::chrono::duration<double, std::milli>(Clock::now() - t0).count() / ticks, worst);
     return 0;

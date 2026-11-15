@@ -354,6 +354,10 @@ void Sim::publish_locked() {
         i32 why_cargo = -1;
         v.why = industry_why(world_, d, why_cargo);
         v.why_cargo = static_cast<i16>(why_cargo);
+        // Its look: closed (derelict); struggling while under notice, failing or losing its service; else running.
+        if (d.state == kIndustryClosed) v.look = kLookClosed;
+        else if (d.state == kIndustryClosing || d.failing_months >= 6 || v.why == kWhyIndFallingDropped || v.why == kWhyIndFallingUnserved || v.why == kWhyIndIdleWorks) v.look = kLookStruggling;
+        else v.look = kLookRunning;
         snap->industries.push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;

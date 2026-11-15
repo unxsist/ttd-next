@@ -47,6 +47,7 @@ bool station_reaches_rect(const Map& m, const Station& st, i32 x0, i32 y0, i32 x
 }
 
 bool station_reaches_industry(const World& w, const Station& st, const Industry& ind) {
+    if (ind.state == kIndustryClosed) return false; // derelict: it makes and takes nothing (docs/core/api.md 15.7)
     const IndustryType& it = w.content->industries[ind.type];
     return station_reaches_rect(w.map, st, ind.x, ind.y, ind.x + it.fp_w - 1, ind.y + it.fp_h - 1);
 }
@@ -84,6 +85,7 @@ u32 offer_cargo(World& w, u32 cargo, u32 units, Reaches reaches, PlaceRef from) 
 // An industry's production step, every balance::kGenPeriod ticks (spec 09 4.2, 4.4).
 void industry_produce(World& w, u32 slot) {
     Industry& ind = w.industries.at(slot);
+    if (ind.state == kIndustryClosed) return;
     const IndustryType& it = w.content->industries[ind.type];
     const auto reaches = [&](const Station& st) { return station_reaches_industry(w, st, ind); };
     const auto make = [&](i16 cargo, u32 units) {

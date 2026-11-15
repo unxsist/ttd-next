@@ -8,6 +8,7 @@
 #include "wb/api.h"
 #include "wb/road.h"
 #include "wb/tool.h"
+#include "wb/present/why.h"
 
 using namespace wb;
 
@@ -519,4 +520,25 @@ WB_TEST(buses_cross_the_towns_stone_bridge) {
     WB_EXPECT(at_south >= 1);
     WB_EXPECT(at_north >= 1);
     WB_EXPECT(on_bridge);
+}
+
+WB_TEST(road_vehicles_say_why) {
+    Sim sim(road_content());
+    RoadGame g;
+    make_road_game(g);
+    sim.world() = g.w;
+    sim.publish();
+    std::shared_ptr<const Snapshot> s = sim.snapshot();
+    WB_EXPECT_EQ(s->road_vehicles.size(), 1u);
+    const std::string before = why_road_vehicle(*s, s->road_vehicles[0]);
+    WB_EXPECT(before.find("depot") != std::string::npos || before.find("Depot") != std::string::npos);
+    bool loading = false;
+    for (int t = 0; t < 30 * 120 && !loading; ++t) {
+        sim.step(1);
+        s = sim.snapshot();
+        const std::string why = why_road_vehicle(*s, s->road_vehicles[0]);
+        loading = why.rfind("Loading at", 0) == 0;
+    }
+    WB_EXPECT(loading);
+    WB_EXPECT(road_vehicle_name(*s, s->road_vehicles[0].id).find("bus") != std::string::npos);
 }

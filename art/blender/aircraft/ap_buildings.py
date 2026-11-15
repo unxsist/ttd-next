@@ -577,19 +577,30 @@ def terminal_2000():
         rot = (x, y0 - 9.6)
         pier.append(rs.revolve([(0.0, 0.0), (2.0, 0.0), (2.0, 3.2), (0.0, 3.2)], axis="Z", at=(rot[0], rot[1], 4.0), seg=20, slot="m_paint_steel_light", name="rotunda"))
         pier.append(rs.tube([(rot[0], rot[1], -SINK), (rot[0], rot[1], 4.0)], 0.45, slot="m_stone_concrete_white", n=14, name="rotunda_col"))
-        # the bridge: a telescoping box from the rotunda toward -Y, on a wheeled leg near its far end
-        b = []
-        L1 = 14.0
-        b.append(blk(rot[0] - 1.35, rot[0] + 1.35, rot[1] - 2.0 - L1, rot[1] - 1.8, 4.3, 7.0, "m_paint_steel_light", name="tunnel"))
-        b += window_band_x(rot[0] + 1.35, rot[1] - 1.8 - L1 + 0.4, rot[1] - 2.2, 5.2, 6.3, mull=2.0, face=1, frame="m_paint_steel", name="tunnel_win")
-        b.append(blk(rot[0] - 1.6, rot[0] + 1.6, rot[1] - 2.0 - L1 - 2.6, rot[1] - 2.0 - L1, 4.1, 7.1, "m_paint_steel", name="cab"))
-        b.append(blk(rot[0] - 1.2, rot[0] + 1.2, rot[1] - L1 - 4.7, rot[1] - L1 - 4.5, 4.4, 6.9, "nosnow_door_dark", name="bellows"))
-        ly = rot[1] - L1 + 1.5
+        # the bridge: an outer tunnel that swings and tilts at the rotunda, and the cab with the inner tunnel that slides out of it
+        LO, LI, LC = 9.0, 9.4, 2.6               # outer tunnel, inner tunnel, cab lengths
+        y_o = rot[1] - 1.8                       # the outer tunnel starts at the rotunda's face
+        b = [blk(rot[0] - 1.4, rot[0] + 1.4, y_o - LO, y_o, 4.3, 7.0, "m_paint_steel_light", name="tunnel")]
+        b += window_band_x(rot[0] + 1.4, y_o - LO + 0.4, y_o - 0.4, 5.2, 6.3, mull=2.0, face=1, frame="m_paint_steel", name="tunnel_win")
+        b += window_band_x(rot[0] - 1.4, y_o - LO + 0.4, y_o - 0.4, 5.2, 6.3, mull=2.0, face=-1, frame="m_paint_steel", name="tunnel_win")
+        for yy in np.arange(y_o - LO + 0.2, y_o, 1.5):
+            b.append(blk(rot[0] - 1.44, rot[0] + 1.44, yy - 0.05, yy + 0.05, 4.26, 7.04, "m_paint_steel", ch=0.01, name="rib"))
+        b.append(blk(rot[0] - 1.5, rot[0] + 1.5, y_o - LO - 0.12, y_o - LO, 4.2, 7.1, "m_paint_steel", ch=0.01, name="mouth"))
+        # cab part, built retracted: the inner tunnel inside the outer one, the cab and its bellows beyond, the drive column under it
+        c = []
+        y_c = y_o - LO - 0.15                    # the cab's back face when retracted
+        c.append(blk(rot[0] - 1.25, rot[0] + 1.25, y_c, y_c + LI, 4.4, 6.85, "m_paint_steel_light", name="inner"))
+        c.append(blk(rot[0] - 1.65, rot[0] + 1.65, y_c - LC, y_c, 4.15, 7.15, "m_paint_steel", ch=0.04, name="cab"))
+        c += window_band(rot[0] - 1.3, rot[0] + 1.3, y_c - LC, 5.3, 6.6, mull=0.9, face=-1, frame="m_paint_steel", name="cab_win")
+        c.append(blk(rot[0] - 1.35, rot[0] + 1.35, y_c - LC - 0.55, y_c - LC, 4.35, 6.95, "nosnow_door_dark", ch=0.06, name="bellows"))
+        c.append(blk(rot[0] - 1.45, rot[0] + 1.45, y_c - LC - 0.62, y_c - LC - 0.55, 4.25, 4.4, "nosnow_black_rubber", name="bumper"))
+        ly = y_c + 1.2
         for dx in (-0.8, 0.8):
-            b.append(rs.tube([(rot[0] + dx, ly, 0.6), (rot[0] + dx, ly, 4.3)], 0.12, slot="m_paint_steel", n=8, name="leg"))
-        b.append(blk(rot[0] - 1.3, rot[0] + 1.3, ly - 0.5, ly + 0.5, 0.45, 0.75, "m_paint_steel", name="axle_beam"))
+            c.append(rs.tube([(rot[0] + dx, ly, 0.75), (rot[0] + dx, ly, 4.4)], 0.13, slot="m_paint_steel", n=8, name="leg"))
+        c.append(blk(rot[0] - 1.3, rot[0] + 1.3, ly - 0.5, ly + 0.5, 0.45, 0.75, "m_paint_steel", name="axle_beam"))
         for dx in (-1.0, 1.0):
-            b += K.wheel((rot[0] + dx, ly, 0.45), 0.45, 0.3, name="bridge_wheel")
+            c += K.wheel((rot[0] + dx, ly, 0.45), 0.45, 0.3, name="bridge_wheel")
+        reach0 = rot[1] - (y_c - LC - 0.62)       # rotunda pivot to the bumper, retracted
         pid = "terminal_2000_a_pier"
         ppv = (x, y0, 0.0)
         if i == 0:
@@ -599,16 +610,29 @@ def terminal_2000():
             for o in pier:
                 shapes.remove(o)
             parts[f"{pid}#{i}"] = ([], ppv, {"kind": "fixed", "mesh": pid})
-        mid = f"terminal_2000_a_bridge"
-        pv = (rot[0], rot[1], 4.0)
+        mid, cid = "terminal_2000_a_bridge", "terminal_2000_a_bridge_cab"
+        pv = (rot[0], rot[1], 4.3)
+        cpv = (rot[0], y_c - LC - 0.62, 4.3)      # the cab part's pivot: the bumper's foot, centre
+        cab_entry = {"mesh": cid, "kind": "jet_bridge_cab", "at": [0.0, round(cpv[1] - pv[1], 4), 0.0], "slide_axis": [0, -1, 0],
+                     "slide_m": [0.0, 8.0], "yaw_deg": [0.0, 0.0],
+                     "note": "nested in the bridge: slides along the bridge's own -Y by 0..8 m (the inner tunnel stays inside the outer one); the bumper "
+                             "at its pivot meets the door sill"}
+        e = {"kind": "jet_bridge", "axis": [0, 0, 1], "rest_deg": 0.0, "yaw_deg": [-70.0, 70.0], "pitch_axis": [1, 0, 0], "pitch_deg": [-12.0, 4.0],
+             "reach_m": [round(reach0, 2), round(reach0 + 8.0, 2)], "floor_z": 4.3,
+             "note": "swings about Z and tilts about its own X at the rotunda; its cab (nested part) telescopes out to reach a door. To dock: yaw so the bridge "
+                     "points at the door, pitch = atan2(sill - 4.3, horizontal distance), slide = distance - reach_m[0] (0..8)"}
         if i == 0:
-            parts[mid] = (b, pv, {"kind": "jet_bridge", "axis": [0, 0, 1], "rest_deg": 0.0, "reach_m": [L1 + 2.6, L1 + 9.0],
-                                  "note": "swings about the rotunda (Z) and telescopes along its own -Y; parked pointing -Y"})
+            e["parts"] = [cab_entry]
+            parts[mid] = (b, pv, e)
+            parts[cid] = (c, cpv, {"kind": "jet_bridge_cab", "nested_in": mid, "note": "the bridge's cab and inner tunnel"})
         else:
-            for o in b:
+            for o in b + c:
                 shapes.remove(o)
-            parts[f"{mid}#{i}"] = ([], pv, {"kind": "jet_bridge", "mesh": mid, "axis": [0, 0, 1], "rest_deg": 0.0, "reach_m": [L1 + 2.6, L1 + 9.0]})
-        anchors[f"gate_{'ab'[i]}"] = (rot[0], rot[1] - L1 - 4.6, 4.4)
+            e2 = dict(e)
+            e2["mesh"] = mid
+            e2["parts"] = [cab_entry]
+            parts[f"{mid}#{i}"] = ([], pv, e2)
+        anchors[f"gate_{'ab'[i]}"] = (rot[0], cpv[1], 4.3)
     return out, parts, anchors, [6, 3], ("Glass terminal of the 1990s on: a tall curtain wall under a wave roof on tapered columns, a mezzanine inside, two glazed links "
                                          "to gate rotundas with swinging jet bridges (parts)")
 
@@ -772,7 +796,7 @@ def detail_terminal_1960(out, anchors):
             out.append(blk(x - 0.9, x + 0.9, y + f * 0.07, y + f * 0.09, 0.25, 2.5, "m_paint_steel", ch=0.004, name="door_frame"))
         out.append(blk(-W / 2 + 1.2, W / 2 - 1.2, y - f * 0.4, y - f * 0.38, 2.8, 3.2, "m_plaster_white", ch=0.004, name="ceiling_strip"))
     for x in np.arange(-W / 2 + 2.0, W / 2 - 1.0, 4.0):            # planters along the landside
-        out.append(blk(x - 0.6, x + 0.6, D / 2 + 2.8, D / 2 + 3.4, -SINK, 0.5, "m_stone_concrete", ch=0.03, name="planter"))
+        out.append(blk(x - 0.6, x + 0.6, D / 2 + 2.35, D / 2 + 2.85, -SINK, 0.5, "m_stone_concrete", ch=0.03, name="planter"))
     for (y, f) in ((-D / 2 - 0.3, -1), (D / 2 + 0.3, 1)):                   # spandrel band under the curtain, the name on the fascia
         out.append(blk(-W / 2 + 0.6, W / 2 - 0.6, y + f * 0.0, y - f * 0.05, 4.42, 4.75, "m_paint_steel", ch=0.004, name="spandrel"))
     out += letters(-6.0, 6.0, D / 2 + 0.3, 7.45, 0.6, face=1, seed=3)
@@ -851,7 +875,7 @@ def detail_tower_2000(out, anchors):
     # the base block glazed on its long sides, a plant level and a balcony ring under the cab, lightning rod and obstruction lights
     for (y, f) in ((-3.4, -1), (3.4, 1)):
         out += window_band(-2.8, 2.8, y, 0.6, 3.4, mull=0.9, face=f, frame="m_paint_steel_light", name="base_glass")
-    out.append(blk(-3.55, 3.55, -3.55, 3.55, 4.0, 4.25, "m_stone_concrete_white", ch=0.02, name="base_coping"))
+    out.append(blk(-3.48, 3.48, -3.48, 3.48, 4.0, 4.25, "m_stone_concrete_white", ch=0.02, name="base_coping"))
     cab = 38.0
     out.append(rs.revolve([(0.0, cab - 6.0), (2.2, cab - 6.0), (2.2, cab - 3.2), (0.0, cab - 3.2)], axis="Z", seg=24, slot="m_stone_concrete_white", name="plant"))
     for k in range(10):                               # louvre bands round the plant level
@@ -862,9 +886,9 @@ def detail_tower_2000(out, anchors):
         r = 2.4 - 0.5 * min(1.0, z / (cab * 0.6)) - 0.15 * max(0.0, (z - cab * 0.6) / (cab * 0.4))
         out.append(rs.revolve([(r - 0.02, z), (r + 0.05, z), (r + 0.05, z + 0.12), (r - 0.02, z + 0.12)], axis="Z", seg=28, slot="m_stone_concrete_white",
                               name="floor_line"))
-    ring = [(3.6 * math.cos(2 * math.pi * k / 24), 3.6 * math.sin(2 * math.pi * k / 24), cab + 0.05) for k in range(25)]
+    ring = [(3.38 * math.cos(2 * math.pi * k / 24), 3.38 * math.sin(2 * math.pi * k / 24), cab + 0.05) for k in range(25)]
     out += railing(ring, h=1.05, post=1.2, slot="m_paint_steel_light", name="cab_rail")
-    out.append(rs.revolve([(0.0, cab - 0.25), (3.65, cab - 0.25), (3.65, cab + 0.05), (0.0, cab + 0.05)], axis="Z", seg=24, slot="m_stone_concrete_white",
+    out.append(rs.revolve([(0.0, cab - 0.25), (3.45, cab - 0.25), (3.45, cab + 0.05), (0.0, cab + 0.05)], axis="Z", seg=24, slot="m_stone_concrete_white",
                           name="balcony"))
     out.append(rs.tube([(-1.2, 1.2, cab + 10.6), (-1.2, 1.2, cab + 12.4)], 0.02, slot="m_copper", n=5, name="rod"))
     for a in (0.0, 2.1, 4.2):
@@ -985,9 +1009,10 @@ def export(bid, body, pobs, anchors, tiles, notes, a):
     entries = []
     for mid, (ob, pv, e) in pobs.items():
         src = e.get("mesh", mid)
-        ent = {"mesh": src, "kind": e["kind"], "at": [round(v, 4) for v in pv]}
-        ent.update({k: v for k, v in e.items() if k not in ("mesh", "kind")})
-        entries.append(ent)
+        if not e.get("nested_in"):
+            ent = {"mesh": src, "kind": e["kind"], "at": [round(v, 4) for v in pv]}
+            ent.update({k: v for k, v in e.items() if k not in ("mesh", "kind")})
+            entries.append(ent)
         if ob is not None and not a.get("noexport"):
             cp = shapes.duplicate(ob, src + "_x")
             K.at_origin(cp, pv)

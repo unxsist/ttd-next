@@ -11,8 +11,8 @@
   ],
   "max": [
    5.1,
-   4.0,
-   4.435
+   4.1051,
+   4.6702
   ]
  },
  "parts": [],
@@ -23,11 +23,12 @@
    4.0
   ]
  },
- "tris": 7288,
+ "tris": 9097,
  "materials": [
   "m_ashlar",
   "m_ashlar_wet",
   "m_ashlar_trim",
+  "foliage_weeds",
   "m_gravel_towpath",
   "m_earth_side",
   "m_earth_bank",
@@ -37,7 +38,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 853876,
+ "bytes": 1153060,
  "problems": [],
  "notes": "Lock piece (chamber, rise 3 m). Origin at the tile centre, z = 0 at the LOW water; -Y is the outer end of a head, +Y the chamber. The gate leaves' entries give the hinge (`at`), closed_deg and open_deg (degrees about Z).",
  "wmask": {
@@ -45,11 +46,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 34.4,
-  "coverage": 0.675,
-  "area_m2": 599.12,
-  "borrowed_faces": 0,
-  "seconds": 27.0,
+  "px_per_m": 34.2,
+  "coverage": 0.674,
+  "area_m2": 603.46,
+  "borrowed_faces": 2826,
+  "seconds": 6.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -62,10 +63,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.507,
-   0.017,
+   0.508,
+   0.018,
    0.364,
-   0.266
+   0.264
   ]
  },
  "water": {
@@ -221,6 +222,15 @@
     0.2462
    ],
    "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "foliage_weeds": {
+   "base_color_linear": [
+    0.2159,
+    0.2874,
+    0.0545
+   ],
+   "roughness": 0.9,
    "metallic": 0.0
   },
   "m_gravel_towpath": {

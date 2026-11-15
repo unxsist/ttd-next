@@ -69,13 +69,13 @@ void Gen::build_places() {
     const Content& ct = *w->content;
     // Types by the period they were built in and their height class, footprints up to 3 x 3 (and the
     // flats of the 1960s, 8 x 2); a keyed pick weighted by the registry's weight.
-    const auto pick = [&](i32 built, int cls, u32 key, int max_w, int max_h, int plot) -> int {
+    const auto pick = [&](i32 built, int cls, u32 key, int max_w, int max_h, int plot, bool square = false) -> int {
         for (int want = cls; want >= 1; --want) {
             u32 total = 0;
             for (std::size_t k = 0; k < ct.objects.size(); ++k) {
                 const ObjectType& o = ct.objects[k];
                 if (o.population == 0 || !o.built_in(built) || o.fp_w == 0 || o.fp_w > max_w || o.fp_h > max_h || o.per_people > 0 || o.main_road || o.keep) continue;
-                if (o.height_class != want || o.plot != plot) continue;
+                if (o.height_class != want || o.plot != plot || (square && o.fp_w != o.fp_h)) continue;
                 total += o.weight;
             }
             if (total == 0) continue;
@@ -83,7 +83,7 @@ void Gen::build_places() {
             for (std::size_t k = 0; k < ct.objects.size(); ++k) {
                 const ObjectType& o = ct.objects[k];
                 if (o.population == 0 || !o.built_in(built) || o.fp_w == 0 || o.fp_w > max_w || o.fp_h > max_h || o.per_people > 0 || o.main_road || o.keep) continue;
-                if (o.height_class != want || o.plot != plot) continue;
+                if (o.height_class != want || o.plot != plot || (square && o.fp_w != o.fp_h)) continue;
                 if (r < o.weight) return static_cast<int>(k);
                 r -= o.weight;
             }
@@ -308,9 +308,9 @@ void Gen::build_places() {
         const StyleRule rules[5] = {
             {70, 5, 55, 0, 0},     // the old core: small crooked blocks
             {80, 4, 0, 0, 0},      // terraces: long thin blocks, straight streets
-            {200, 6, 15, 55, 0},   // the interwar: crescents
-            {320, 7, 20, 25, 70},  // the estates: superblocks, cul-de-sacs
-            {240, 6, 40, 20, 80},  // the closes: winding, dead ends
+            {130, 6, 15, 55, 0},   // the interwar: crescents
+            {200, 7, 20, 25, 70},  // the estates: superblocks, cul-de-sacs
+            {160, 6, 40, 20, 80},  // the closes: winding, dead ends
         };
         std::vector<u32> idx;
         std::vector<u8> seen(GN, 0);
@@ -647,6 +647,48 @@ void Gen::build_places() {
                 if (joinable_road(nt)) face = e;
             }
             if (face < 0) continue;
+            // Beside a diagonal street (road on two neighbouring sides, a staircase of chords): a square house
+            // turned 45 degrees to face it, so the row runs along the street instead of stepping.
+            {
+                bool rs[4];
+                for (int e = 0; e < 4; ++e) rs[e] = joinable_road(cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]));
+                int corner = -1; // the first edge of the pair: (S,E) 0, (E,N) 1, (N,W) 2, (W,S) 3
+                for (int e = 0; e < 4 && corner < 0; ++e)
+                    if (rs[e] && rs[(e + 1) & 3] && !rs[(e + 2) & 3] && !rs[(e + 3) & 3]) corner = e;
+                if (corner >= 0) {
+                    const i32 bd = g.built[g.at(x, y)];
+                    const i32 bdy = max_of<i32>(1855, min_of<i32>(bd, year));
+                    const int ch = p.rank == 0 ? 2 : (p.rank == 1 ? 2 : 1);
+                    int type = pick(bdy, ch, h3(x, y, 147), 1, 1, kPlotHousing, true);
+                    i32 fx0 = x, fy0 = y, fs = 1;
+                    if (type < 0) { // no square cottage of the period: a 2 x 2 (semis and later), on the far side of the plot
+                        type = pick(bdy, ch, h3(x, y, 148), 2, 2, kPlotHousing, true);
+                        fs = 2;
+                        // The square that holds the plot and stays off the street: away from both road edges.
+                        fx0 = (corner == 0 || corner == 1) ? x - 1 : x; // road to the east: grow west
+                        fy0 = (corner == 1 || corner == 2) ? y - 1 : y; // road to the north: grow south
+                    }
+                    if (type >= 0) {
+                        bool ok = true;
+                        for (i32 j = fy0; j < fy0 + fs && ok; ++j)
+                            for (i32 i = fx0; i < fx0 + fs && ok; ++i) ok = g.in(i, j) && free_at(i, j);
+                        if (ok) {
+                            const i32 cxmm = fx0 * kTileMm + fs * kTileMm / 2, cymm = fy0 * kTileMm + fs * kTileMm / 2;
+                            const CmdResult r = w->execute(cmd::place_object(type, cxmm, cymm, corner, static_cast<i32>(h3(x, y, 149) & 0xFFFF), 32));
+                            if (r.ok()) {
+                                ++placed;
+                                people += ct.objects[static_cast<std::size_t>(type)].population;
+                                for (i32 j = fy0; j < fy0 + fs; ++j)
+                                    for (i32 i = fx0; i < fx0 + fs; ++i) {
+                                        mark[ti(i, j)] |= kMarkTown;
+                                        if (g.in(i, j)) g.st[g.at(i, j)] = 2;
+                                    }
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
             const i32 b = g.built[g.at(x, y)];
             const Style sty = rg_style_of(b);
             const i32 d = static_cast<i32>(isqrt64(pl.d));

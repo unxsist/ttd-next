@@ -231,8 +231,10 @@ def tanker(hw, y0, y1, zf, gen, frameless=False, seed=1):
     if not frameless:                                       # timber or steel cradles on the bed
         for yy in np.linspace(y0 + 0.4, y1 - 0.4, 3):
             o.append(_box(-a * 0.85, a * 0.85, yy - 0.05, yy + 0.05, zf, zc - bh * 0.80, "m_wood" if gen == 1905 else NB, 0.006, "cradle"))
-            o.append(rs.tube([(-a * 0.9, yy, zc - bh * 0.5), (-a, yy, zc), (-a * 0.7, yy, zc + bh * 0.72), (0, yy, zc + bh + 0.012), (a * 0.7, yy, zc + bh * 0.72), (a, yy, zc),
-                              (a * 0.9, yy, zc - bh * 0.5)], 0.012, g["iron"], 6, name="tank_strap", part="body"))
+            pts = []                     # the strap lies on the barrel (2 cm out), from cradle to cradle over the top
+            for t in np.linspace(-0.62, 0.62, 15) * np.pi + np.pi / 2:
+                pts.append((float((a + 0.02) * np.cos(t)), float(yy), float(zc + (bh + 0.02) * np.sin(t))))
+            o.append(rs.tube(pts, 0.012, g["iron"], 6, name="tank_strap", part="body"))
     # manlids on top, a catwalk and a folding rail on later tanks, a ladder and the valve cabinet at the back
     nm = 1 if gen < 1972 else max(2, int((y1 - y0) / 2.6))
     for yy in np.linspace(y0 + 0.9, y1 - 0.9, nm) if nm > 1 else [(y0 + y1) / 2]:

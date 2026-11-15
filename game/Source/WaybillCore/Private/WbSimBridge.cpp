@@ -4,6 +4,8 @@
 #include "WbUiSimHost.h"
 
 #include "Misc/FileHelper.h"
+#include "Async/Async.h"
+#include "HAL/FileManager.h"
 #include "Misc/Paths.h"
 
 THIRD_PARTY_INCLUDES_START
@@ -100,6 +102,7 @@ struct FWbSimBridge::FImpl
 	bool bSeenAny = false;
 	FWbSimThread Thread;
 	uint32 TickAtStart = 0;
+	TFuture<void> SaveTask;   // big maps and memory: an autosave being encoded and written off the game thread
 
 	/** Keeps the terrain in step with the map. Game thread. */
 	std::shared_ptr<const wb::Snapshot> Refresh()
@@ -133,6 +136,7 @@ FWbSimBridge::FWbSimBridge() : Impl(MakeUnique<FImpl>()) {}
 
 FWbSimBridge::~FWbSimBridge()
 {
+	if (Impl->SaveTask.IsValid()) { Impl->SaveTask.Wait(); }   // big maps and memory: a save still being written finishes
 	Stop();
 }
 
@@ -221,6 +225,35 @@ bool FWbSimBridge::Save(const FString& SaveFile, FString& OutError) const
 		return false;
 	}
 	UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation saved to %s: %d bytes, tick %u, state hash %016llx"), *Path, int32(Bytes.size()), Impl->Sim->tick(), Impl->Sim->state_hash());
+	return true;
+}
+
+bool FWbSimBridge::SaveInBackground(const FString& SaveFile, FString& OutError)
+{
+	// big maps and memory: the game is captured here (core: a fraction of a millisecond, the map's chunks shared), then encoded
+	// and written on a worker thread: a 32 km game's save is seconds of encoding the game thread no longer waits for
+	// (docs/core/api.md 21.5, "Saving without a stall"). Written to a temporary file and moved into place when whole.
+	if (!Impl->Sim) { OutError = TEXT("no simulation"); return false; }
+	if (Impl->SaveTask.IsValid() && !Impl->SaveTask.IsReady()) { OutError = TEXT("the last save is still being written"); return false; }
+	FString Path = SaveFile;
+	if (FPaths::GetPath(Path).IsEmpty()) { Path = SaveDir() / Path; }
+	if (FPaths::GetExtension(Path).IsEmpty()) { Path += TEXT(".wbsave"); }
+	std::shared_ptr<const wb::World> Captured = Impl->Sim->capture();
+	if (!Captured) { OutError = TEXT("the game could not be captured"); return false; }
+	const uint32 Tick = Impl->Sim->tick();
+	Impl->SaveTask = Async(EAsyncExecution::ThreadPool, [Captured, Path, Tick]()
+	{
+		const double T0 = FPlatformTime::Seconds();
+		std::vector<wb::u8> Bytes;
+		wb::encode_state(*Captured, Bytes);
+		const FString Temp = Path + TEXT(".writing");
+		if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), int32(Bytes.size())), *Temp) || !IFileManager::Get().Move(*Path, *Temp, true))
+		{
+			UE_LOG(LogWbSim, Warning, TEXT("LogWb: simulation: could not write %s"), *Path);
+			return;
+		}
+		UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation saved to %s off the game thread: %d bytes, tick %u, %.0f ms"), *Path, int32(Bytes.size()), Tick, (FPlatformTime::Seconds() - T0) * 1000.0);
+	});
 	return true;
 }
 

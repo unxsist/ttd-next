@@ -85,7 +85,9 @@ enum class CmdType : u8 {
     PlanReserve = 49,    // a0 town, a1 x0, a2 y0, a3 x1, a4 y1, a5 ReserveKind. (Map making.)
     SetRail = 50,        // ext: 3 numbers per tile: x, y, layer | kind << 4. Upgrades (or takes back) the track of a
                          // tile in place: wires, relaying for high speed, a guideway. See RailItem.
-    Count = 51
+    // Core 2, destinations and transfers (docs/core/api.md 19): numbers 80 to 99.
+    SetDemand = 80,      // a0 the demand rule: 0 anywhere (slice 1), 1 destinations. (Game setup.)
+    Count = 81
 };
 
 struct Command {
@@ -273,6 +275,7 @@ inline Command send_to_depot(u32 train, u32 depot = kNoId) { return make(CmdType
 inline Command sell_train(u32 train) { return make(CmdType::SellTrain, static_cast<i32>(train)); }
 inline Command place_industry(i32 type, i32 x, i32 y) { return make(CmdType::PlaceIndustry, type, x, y); }
 inline Command set_tier(i32 tier) { return make(CmdType::SetTier, tier); }
+inline Command set_demand(i32 rule) { return make(CmdType::SetDemand, rule); }
 inline Command set_road(i32 x, i32 y, i32 cls, i32 edges, i32 surface) { return make(CmdType::SetRoad, x, y, cls, edges, surface); }
 inline Command plan_road(u32 town, i32 x, i32 y, i32 cls, i32 edges, i32 opens_at_population) {
     return make(CmdType::PlanRoad, static_cast<i32>(town), x, y, cls, edges, opens_at_population);

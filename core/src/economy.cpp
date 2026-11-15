@@ -47,19 +47,24 @@ bool industry_accepts(const IndustryType& it, u32 cargo) {
 // `units` of a cargo made at a place (houses, an industry) go to the best-rated station in
 // reach that collects it: the rating is the share that comes. Returns what came.
 template <class Reaches>
-u32 offer_cargo(World& w, u32 cargo, u32 units, Reaches reaches) {
+u32 offer_cargo(World& w, u32 cargo, u32 units, Reaches reaches, PlaceRef from) {
     StationCargo* best = nullptr;
+    u32 best_slot = 0;
     for (u32 s = 0; s < w.stations.slot_count(); ++s) {
         if (!w.stations.alive_at(s)) continue;
         Station& st = w.stations.at(s);
         StationCargo& sc = st.cargo[cargo];
         if (!sc.active || !reaches(st)) continue;
-        if (best == nullptr || sc.rating > best->rating) best = &sc;
+        if (best == nullptr || sc.rating > best->rating) {
+            best = &sc;
+            best_slot = s;
+        }
     }
     if (best == nullptr) return 0;
     const u32 milli = best->carry + units * static_cast<u32>(max_of(best->rating, 0));
     best->carry = static_cast<u16>(milli % 1000u);
-    best->waiting += milli / 1000u;
+    if (w.demand_rule == kDemandDestinations) demand_receive(w, best_slot, cargo, from, milli / 1000u);
+    else best->waiting += milli / 1000u;
     return milli / 1000u;
 }
 
@@ -72,7 +77,7 @@ void industry_produce(World& w, u32 slot) {
         if (cargo < 0 || cargo >= kMaxCargo || units == 0) return;
         IndustryCargo& ic = ind.cargo[cargo];
         ic.produced_month += units;
-        ic.transported_month += offer_cargo(w, static_cast<u32>(cargo), units, reaches);
+        ic.transported_month += offer_cargo(w, static_cast<u32>(cargo), units, reaches, place_industry(w.industries.id_at(slot)));
     };
     if (it.kind == IndustryKind::Primary) {
         for (const CargoAmount& out : it.produce) { // a month's output in ten steps, the remainder carried
@@ -97,7 +102,17 @@ void industry_produce(World& w, u32 slot) {
 
 // Delivered cargo goes to the first industry in the station's reach that takes it in: into a
 // processing industry's stock, or a consumer's books; else to the station's town.
-void deliver_to_industry(World& w, const Station& st, u32 cargo, u32 units) {
+void deliver_to_industry(World& w, const Station& st, u32 cargo, u32 units, PlaceRef to = kPlaceNone) {
+    if (to.kind == PlaceKind::Industry) { // its destination, when it is in reach and takes it
+        if (Industry* ind = w.industries.get(to.id); ind != nullptr) {
+            const IndustryType& it = w.content->industries[ind->type];
+            if (industry_accepts(it, cargo) && station_reaches_industry(w, st, *ind)) {
+                ind->cargo[cargo].received_month += units;
+                if (it.kind == IndustryKind::Processing) ind->cargo[cargo].stock += units;
+                return;
+            }
+        }
+    }
     if (Town* town = w.towns.get(st.town); town != nullptr) {
         bool industry = false;
         for (u32 i = 0; i < w.industries.slot_count() && !industry; ++i)
@@ -185,6 +200,7 @@ void update_rating(World& w, u32 slot) {
             sc.lost_month += sc.waiting;
             sc.waiting = 0;
             sc.carry = 0;
+            sc.packets.clear();
             continue;
         }
         // People give up and goods spoil when far more waits than the station is comfortable with.
@@ -193,6 +209,7 @@ void update_rating(World& w, u32 slot) {
         loss = min_of<i64>(loss / 2, sc.waiting);
         sc.waiting -= static_cast<u32>(loss);
         sc.lost_month += static_cast<u32>(loss);
+        if (w.demand_rule == kDemandDestinations) demand_remove_waiting(sc, static_cast<u32>(loss));
 
         i32 target = 200;
         target += falling(sc.since, ct.patience_ticks / 4, 2 * static_cast<i64>(ct.patience_ticks), 400);
@@ -224,6 +241,13 @@ void town_produce(World& w, u32 slot) {
             collects = collects || (kinds[k] >= 0 && kinds[k] < kMaxCargo && st.cargo[kinds[k]].active);
         if (collects) candidates.push_back(s);
     }
+    // Under the destinations rule the units are gathered per station and given their
+    // destinations together (docs/core/api.md 19).
+    const bool dest = w.demand_rule == kDemandDestinations;
+    struct Gathered {
+        u32 slot, cargo, n;
+    };
+    std::vector<Gathered> gathered;
     for (House& h : town.houses) {
         if (h.population == 0) continue;
         for (int k = 0; k < 2; ++k) {
@@ -236,21 +260,36 @@ void town_produce(World& w, u32 slot) {
             if (units == 0) continue;
             (k == 0 ? town.month.passengers_offered : town.month.mail_offered) += units;
             StationCargo* best = nullptr;
+            u32 best_slot = 0;
             for (const u32 s : candidates) {
                 Station& st = w.stations.at(s);
                 StationCargo& sc = st.cargo[c];
                 if (!sc.active || !station_reaches(m, st, h.tile)) continue;
-                if (best == nullptr || sc.rating > best->rating) best = &sc;
+                if (best == nullptr || sc.rating > best->rating) {
+                    best = &sc;
+                    best_slot = s;
+                }
             }
             if (best == nullptr) continue; // nobody collects it here
             // The rating is the share that comes to the station; the rest stays at home.
             const u32 milli = best->carry + units * static_cast<u32>(max_of(best->rating, 0));
             const u32 whole = milli / 1000u;
             best->carry = static_cast<u16>(milli % 1000u);
-            best->waiting += whole;
+            if (dest) {
+                bool found = false;
+                for (Gathered& g : gathered)
+                    if (g.slot == best_slot && g.cargo == static_cast<u32>(c)) {
+                        g.n += whole;
+                        found = true;
+                    }
+                if (!found) gathered.push_back(Gathered{best_slot, static_cast<u32>(c), whole});
+            } else {
+                best->waiting += whole;
+            }
             (k == 0 ? town.month.passengers_carried : town.month.mail_carried) += whole;
         }
     }
+    for (const Gathered& g : gathered) demand_receive(w, g.slot, g.cargo, place_town(w.towns.id_at(slot)), g.n);
 }
 
 int piece_count_of(u8 mask) {
@@ -363,6 +402,7 @@ void close_month(World& w) {
             ic.produced_month = ic.transported_month = ic.received_month = 0;
         }
     }
+    demand_close_month(w);
 }
 
 // What `n` units pay, carried from the tile where they boarded to this station.
@@ -385,6 +425,13 @@ i64 payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 des
 } // namespace economy_impl
 
 i32 town_want_of(const World& w, const Town& t, u32& amount) { return economy_impl::town_want(w, t, amount); }
+
+i64 cargo_payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 dest_tile, u32 transit) {
+    return economy_impl::payment(w, ct, n, origin_tile, dest_tile, transit);
+}
+void cargo_deliver(World& w, const Station& st, u32 cargo, u32 units, PlaceRef to) { economy_impl::deliver_to_industry(w, st, cargo, units, to); }
+bool station_reaches_industry_of(const World& w, const Station& st, const Industry& ind) { return economy_impl::station_reaches_industry(w, st, ind); }
+bool industry_takes(const IndustryType& it, u32 cargo) { return economy_impl::industry_accepts(it, cargo); }
 
 void station_update_acceptance(World& w, u32 slot) {
     using namespace economy_impl;
@@ -432,6 +479,7 @@ void economy_step(World& w) {
         if (!w.stations.alive_at(s) || (w.tick + 7u * s) % static_cast<u32>(kRatingPeriod) != 0) continue;
         station_update_acceptance(w, s);
         update_rating(w, s);
+        demand_station_update(w, s);
     }
     for (u32 s = 0; s < w.towns.slot_count(); ++s) {
         if (!w.towns.alive_at(s) || w.tick % static_cast<u32>(kGenPeriod) != (11u * s) % static_cast<u32>(kGenPeriod)) continue;
@@ -444,6 +492,7 @@ void economy_step(World& w) {
     // How well each town was served, each from its own point in the month; then they grow.
     for (u32 s = 0; s < w.towns.slot_count(); ++s)
         if (w.towns.alive_at(s) && w.tick >= kMonthTicks && w.tick % kMonthTicks == (37u * s) % kMonthTicks) town_plan_growth(w, s);
+    demand_step(w);
     towns_step(w);
 }
 
@@ -457,6 +506,10 @@ void train_refresh_spec(const World& w, Train& t) {
 // what has arrived, then takes on what waits, up to its cargo's handling rate.
 void train_exchange(World& w, u32 index) {
     using namespace economy_impl;
+    if (w.demand_rule == kDemandDestinations) {
+        demand_exchange(w, index);
+        return;
+    }
     Train& t = w.trains.at(index);
     t.loaded_last_step = false;
     Station* st = w.stations.get(t.last_station);

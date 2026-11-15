@@ -9,6 +9,7 @@
 #include "command.cpp"
 #include "compress.cpp"
 #include "content.cpp"
+#include "demand.cpp"
 #include "economy.cpp"
 #include "map.cpp"
 #include "mapfile.cpp"

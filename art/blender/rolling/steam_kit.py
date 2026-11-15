@@ -82,7 +82,7 @@ DEFAULTS = dict(
     s_end=None, brakes=True, vacuum=True, sandboxes=True, lamps=1,
     body=K, line="red", wheel=NB, beam=RD, smokebox=KM, roof=KM,
     tender=None, initials=False, spec_x=0.74, drive=None, fall=True,
-    hood_w=1.90, s_hood=(0.75, 5.55), hood_top=2.95, wasp=True, ends=True, bogie_y=None, axles=None, R=0.50, z_bot=1.20, hb=None,
+    hood_w=1.90, s_hood=(0.75, 5.55), hood_top=2.95, s_cab2=None, wasp=True, ends=True, bogie_y=None, axles=None, R=0.50, z_bot=1.20, hb=None,
     # tender
     t_axles=(1.15, 2.95, 4.75), t_D=1.12, t_tank=(0.70, 5.60), t_deck=2.35, t_coping="flare", t_frames="outside", X_TANK=1.12,
 )
@@ -605,6 +605,58 @@ def running_gear(c, Y):
     return o
 
 
+def fittings(c, Y):
+    """The Kestrel's small fittings, placed by the spec: the injectors under the cab with their copper feed and overflow
+    pipes, the ejector pipe along the left of the boiler from the cab to the smokebox (the one deliberate asymmetry), the
+    reversing rod along the right from the cab to the weighshaft, lubricators on the smokebox."""
+    o = []
+    zr = c.Z_RP
+    zlow = (S.FOOTPLATE_Z if c.platform == "high" else zr)
+    ye = Y(c.s_end or (c.L - 0.20))
+    yi = ye - 0.75
+    inj = [rs.revolve([(0, -0.16), (0.03, -0.16), (0.045, -0.13), (0.045, -0.05), (0.06, -0.04), (0.06, 0.04), (0.045, 0.05), (0.045, 0.13), (0.03, 0.16), (0, 0.16)], "Y", (0.98, yi, zr - 0.46), 14, BR, "injector"),
+           rs.tube([(0.98, yi + 0.14, zr - 0.46), (0.98, yi + 0.30, zr - 0.46), (0.98, yi + 0.34, zr - 0.28), (0.98, yi + 0.34, zr - 0.02)], 0.022, CU, 8, fillet=0.05, name="injector_steam", part="injector"),
+           rs.tube([(1.0, yi - 0.14, zr - 0.46), (1.0, yi - 0.24, zr - 0.46), (1.0, yi - 0.28, zr - 0.28), (1.0, yi - 0.28, zr - 0.02)], 0.022, CU, 8, fillet=0.05, name="injector_delivery", part="injector"),
+           rs.tube([(0.98, yi, zr - 0.50), (0.98, yi, zr - 0.76), (0.98, yi + 0.06, zr - 0.88)], 0.018, CU, 8, fillet=0.04, name="injector_overflow", part="injector"),
+           rs.box(0.62, 1.0, yi - 0.03, yi + 0.03, zr - 0.44, zr - 0.38, NB, 0.006, "injector_bracket", "injector")]
+    if c.D / 2 + 0.05 < zr - 0.9 or abs(Y(c.coupled[-1]) - yi) > c.D / 2 + 0.25:       # only where it clears the last wheel
+        for q in inj:
+            o += rs.both(q)
+    else:
+        for q in inj:
+            from lib import shapes as _sh
+            _sh.remove(q)
+    # the ejector pipe, left side only, with unions
+    zb = c.Z_B
+    ze = zb + 0.105
+    xe = math.sqrt((c.R_B + 0.04) ** 2 - 0.105 ** 2)
+    xs = math.sqrt((c.R_SB + 0.035) ** 2 - 0.105 ** 2)
+    xf = math.sqrt((c.R_FB + 0.04) ** 2 - 0.105 ** 2) if c.firebox != "belpaire" else c.R_FB * 0.92 + 0.04
+    pts = [(-xf, Y(c.s_cab[0]) + 0.01, ze), (-xf, Y(c.s_fb[0] - 0.05), ze), (-xe, Y(c.s_fb[0] - 0.25), ze), (-xe, Y(c.s_sb[1] + 0.20), ze), (-xs, Y(c.s_sb[1] - 0.04), ze),
+           (-xs, Y(c.s_chim + 0.30), ze), (-xs + 0.10, Y(c.s_chim + 0.22), ze)]
+    o.append(rs.tube(pts, 0.03, CU, 10, fillet=0.09, name="ejector_pipe"))
+    for s_ in np.linspace(c.s_sb[1] + 0.4, c.s_fb[0] - 0.4, 3):
+        o.append(rs.revolve([(0.026, -0.03), (0.04, -0.03), (0.044, -0.02), (0.044, 0.02), (0.04, 0.03), (0.026, 0.03), (0.026, -0.03)], "Y", (-xe, Y(s_), ze), 12, BR, "ejector_union", "ejector_pipe"))
+    # the reversing rod, right side: from the cab along over the splashers (or under the high platform) to the weighshaft
+    if c.platform == "low":
+        zrr = c.D + 0.15 if c.splashers else zr + 0.10
+        zrr = max(zrr, zr + 0.10)
+        s_w = c.coupled[0] - c.D / 2 - 0.25
+        o.append(rs.bar([(0.80, Y(c.s_cab[0]) + 0.02, zrr), (0.80, Y(s_w + 0.3), zrr), (0.80, Y(s_w), zr + 0.10), (0.80, Y(s_w - 0.03), zr - 0.02)], 0.022, 0.06, ST, 0.004, "reversing_rod",
+                        up=(1, 0, 0), fillet=0.12))
+    else:
+        o.append(rs.bar([(1.10, Y(c.s_cab[0]) + 0.02, zr - 0.10), (1.10, Y(c.coupled[0]), zr - 0.10)], 0.022, 0.06, ST, 0.004, "reversing_rod", up=(1, 0, 0)))
+    # lubricators on the smokebox shoulders
+    for sx in (-1, 1):
+        for a_deg in (18.0, 34.0):
+            a = math.radians(a_deg)
+            px, pz = sx * (c.R_SB + 0.012) * math.cos(a), zb + (c.R_SB + 0.012) * math.sin(a)
+            lub = rs.revolve([(0, -0.02), (0.016, -0.02), (0.016, 0.03), (0.034, 0.04), (0.034, 0.085), (0.026, 0.095), (0.008, 0.10), (0.008, 0.115), (0, 0.117)], "Z", (0, 0, 0), 12, BR, "lubricator", "lubricators")
+            rs.xf(lub, rs._frame_from_normal((px, Y(c.s_sb[0] + 0.42), pz), (sx * math.cos(a), 0, math.sin(a))))
+            o.append(lub)
+    return o
+
+
 # ================================================================ the engine's moving parts
 
 def build_parts(c, Y):
@@ -743,6 +795,51 @@ def tell_story(c, objs, Y):
         story.mark(rp, lambda P, N: 0.5 * (N[:, 2] > 0.5), (0.5, 0.5, 0.5))
 
 
+def _hood_cab(c, Y, s_c0, s_c1, door_at_front=True):
+    """One cab of a shunter or hood unit between s_c0 and s_c1: walls with framed windows front and back, a side door with
+    its drop light and handrails, a side window, an arched roof with rain strips, steps."""
+    o = []
+    zr = c.Z_RP
+    xs = c.X_SIDE
+    ca, cb = Y(s_c0), Y(s_c1)
+    zc = c.Z_EAVES
+    win = (zc - 0.78, zc - 0.12)
+    holes = [(-xs + 0.16, -0.12, win[0], win[1]), (0.12, xs - 0.16, win[0], win[1])]
+    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, c.body, "-Y", ca, back_slot="nosnow_interior", name="cab_front", part="cab"))
+    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, c.body, "+Y", cb, back_slot="nosnow_interior", name="cab_back", part="cab"))
+    for yy, sg, fr in ((ca, 1, "-Y"), (cb, -1, "+Y")):
+        for (xa, xb, za, zb) in holes:
+            for (p0, q0, p1, q1) in ((xa - 0.03, za - 0.03, xb + 0.03, za), (xa - 0.03, zb, xb + 0.03, zb + 0.03), (xa - 0.03, za, xa, zb), (xb, za, xb + 0.03, zb)):
+                o.append(rs.box(p0, p1, yy - sg * 0.012, yy + sg * 0.004, q0, q1, NB, 0.003, "window_frame", "cab_windows", frame=fr))
+            o.append(rs.box(xa, xb, yy + sg * 0.020, yy + sg * 0.026, za, zb, "glass_window", 0.0, "window", "cab_windows", frame=fr))
+    side = rs.plate([(ca, zr - 0.01, 0.0), (cb, zr - 0.01, 0.0), (cb, zc, 0.0), (ca, zc, 0.0)], 0.04, c.body, "+X", xs, name="cab_side", back_slot="nosnow_interior", grid=0.10)
+    o += rs.both(side)
+    yd0, yd1 = (ca + 0.15, ca + 0.85) if door_at_front else (cb - 0.85, cb - 0.15)
+    o += rs.both(rs.box(xs - 0.004, xs + 0.012, yd0, yd1, zr + 0.05, zc - 0.10, NB, 0.004, "door_frame", "cab_doors", frame="+X"))
+    o += rs.both(rs.box(xs + 0.012, xs + 0.020, yd0 + 0.05, yd1 - 0.05, zr + 0.10, zc - 0.15, c.body, 0.004, "door", "cab_doors", frame="+X"))
+    o += rs.both(rs.box(xs + 0.020, xs + 0.024, yd0 + 0.10, yd1 - 0.10, win[0] + 0.05, win[1] - 0.04, "glass_window", 0.0, "door_window", "cab_doors", frame="+X"))
+    sw = (cb - 0.65, cb - 0.15) if door_at_front else (ca + 0.15, ca + 0.65)
+    o += rs.both(rs.box(xs + 0.020, xs + 0.024, sw[0], sw[1], win[0] + 0.05, win[1] - 0.04, "glass_window", 0.0, "side_window", "cab_windows", frame="+X"))
+    rise = 0.20
+    Rr = (xs ** 2 + rise ** 2) / (2 * rise)
+    zcc = zc + rise - Rr
+    ha = math.degrees(math.asin(xs / Rr))
+    outer = rs.arc(0, zcc, Rr + 0.05, 90 - ha - 2.0, 90 + ha + 2.0, 20)
+    inner = rs.arc(0, zcc, Rr + 0.004, 90 + ha + 2.0, 90 - ha - 2.0, 20)
+    out = [(outer[0][0], outer[0][1], 0.012)] + outer[1:-1] + [(outer[-1][0], outer[-1][1], 0.012), (inner[0][0], inner[0][1], 0.012)] + inner[1:-1] + [(inner[-1][0], inner[-1][1], 0.012)]
+    o.append(rs.plate(out, (cb - ca) + 0.16, c.roof, "-Y", ca - 0.08, name="cab_roof", chamfer=0.008))
+    o.append(rs.plate([(-xs, zc - 0.01, 0.0), (xs, zc - 0.01, 0.0)] + rs.arc(0, zcc, Rr, 90 - ha, 90 + ha, 16)[1:-1], cb - ca, "nosnow_interior", "-Y", ca, name="cab_ceiling", part="cab"))
+    for sx in (-1, 1):
+        o.append(rs.bar([(sx * (xs + 0.02), ca - 0.06, zc + 0.02), (sx * (xs + 0.02), cb + 0.06, zc + 0.02)], 0.026, 0.02, c.roof, 0.004, "rain_strip", "cab_roof"))
+    for sx in (-1, 1):
+        for yy in (yd0 - 0.05, yd1 + 0.05):
+            o.append(rs.tube([(sx * (xs - 0.02), yy, zr + 0.25), (sx * (xs + 0.05), yy, zr + 0.25), (sx * (xs + 0.05), yy, zr + 1.35), (sx * (xs - 0.02), yy, zr + 1.35)], S.HANDRAIL_R, ST, 8,
+                             fillet=0.03, name="cab_handrail", part="handrails"))
+    for q in rs.steps(yd0 + 0.05, yd1 - 0.05, c.X_RP - 0.03, zr - 0.03, name="cab_steps"):
+        o += rs.both(q)
+    return o, (ca, cb)
+
+
 def shunter_body(c, Y):
     """A diesel shunter's body on the steam kit's frames: a long bonnet over the engine with a radiator grille at its front
     and louvred doors down its sides, a tall cab at the rear with big windows, an exhaust stack, warning stripes on the
@@ -770,10 +867,11 @@ def shunter_body(c, Y):
             rs.rot(lv, "Y", -30.0, (hw + 0.02, 0, zz))
             o += rs.both(lv)
         o += rs.both(rs.revolve(rs.disc_profile(0.02, 0.0, 0.03), "X", (hw + 0.022, Y(b_ - 0.08), zr + 0.65), 10, ST, "door_handle", "hood_doors"))
-    # the radiator at the front of the bonnet: a deep grille in a frame, the warning stripes below
+    # the radiator at the front of the bonnet: a deep grille in a frame (a twin-cab unit has its radiators in the sides)
     yf = y0
-    o.append(rs.box(-hw + 0.06, hw - 0.06, yf - 0.03, yf + 0.004, zr + 0.42, zt - 0.10, NB, 0.006, "radiator_frame", "radiator", frame="-Y"))
-    for k in range(18):
+    if not c.s_cab2:
+        o.append(rs.box(-hw + 0.06, hw - 0.06, yf - 0.03, yf + 0.004, zr + 0.42, zt - 0.10, NB, 0.006, "radiator_frame", "radiator", frame="-Y"))
+    for k in range(18 if not c.s_cab2 else 0):
         xx = -hw + 0.10 + (2 * hw - 0.20) * k / 17
         o.append(rs.box(xx - 0.006, xx + 0.006, yf - 0.045, yf - 0.02, zr + 0.46, zt - 0.14, c.body, 0.0, "radiator_bar", "radiator", frame="-Y"))
     # exhaust stack on the bonnet top
@@ -781,46 +879,14 @@ def shunter_body(c, Y):
     o.append(rs.revolve([(0, zt - 0.02), (0.10, zt - 0.02), (0.10, zt + 0.02), (0.075, zt + 0.06), (0.07, zt + 0.42), (0.085, zt + 0.44), (0.085, zt + 0.47), (0.0, zt + 0.47)], "Z", (0, ye, 0), 18, KM,
                         "exhaust", "exhaust"))
     anchors["exhaust_a"] = (0, ye, zt + 0.48)
-    # the cab: walls, big windows front and back, side doors with drop windows, an arched roof with a rain strip
-    xs = c.X_SIDE
-    ca, cb = Y(s_c0), Y(s_c1)
-    zc = c.Z_EAVES
-    win = (zc - 0.78, zc - 0.12)
-    holes = [(-xs + 0.16, -0.12, win[0], win[1]), (0.12, xs - 0.16, win[0], win[1])]
-    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, c.body, "-Y", ca, back_slot="nosnow_interior", name="cab_front", part="cab"))
-    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, c.body, "+Y", cb, back_slot="nosnow_interior", name="cab_back", part="cab"))
-    for yy, sg, fr in ((ca, 1, "-Y"), (cb, -1, "+Y")):
-        for (xa, xb, za, zb) in holes:
-            for (p0, q0, p1, q1) in ((xa - 0.03, za - 0.03, xb + 0.03, za), (xa - 0.03, zb, xb + 0.03, zb + 0.03), (xa - 0.03, za, xa, zb), (xb, za, xb + 0.03, zb)):
-                o.append(rs.box(p0, p1, yy - sg * 0.012, yy + sg * 0.004, q0, q1, NB, 0.003, "window_frame", "cab_windows", frame=fr))
-            o.append(rs.box(xa, xb, yy + sg * 0.020, yy + sg * 0.026, za, zb, "glass_window", 0.0, "window", "cab_windows", frame=fr))
-    side = rs.plate([(ca, zr - 0.01, 0.0), (cb, zr - 0.01, 0.0), (cb, zc, 0.0), (ca, zc, 0.0)], 0.04, c.body, "+X", xs, name="cab_side", back_slot="nosnow_interior", grid=0.10)
-    o += rs.both(side)
-    yd0, yd1 = ca + 0.15, ca + 0.85
-    o += rs.both(rs.box(xs - 0.004, xs + 0.012, yd0, yd1, zr + 0.05, zc - 0.10, NB, 0.004, "door_frame", "cab_doors", frame="+X"))
-    o += rs.both(rs.box(xs + 0.012, xs + 0.020, yd0 + 0.05, yd1 - 0.05, zr + 0.10, zc - 0.15, c.body, 0.004, "door", "cab_doors", frame="+X"))
-    o += rs.both(rs.box(xs + 0.020, xs + 0.024, yd0 + 0.10, yd1 - 0.10, win[0] + 0.05, win[1] - 0.04, "glass_window", 0.0, "door_window", "cab_doors", frame="+X"))
-    o += rs.both(rs.box(xs + 0.020, xs + 0.024, cb - 0.65, cb - 0.15, win[0] + 0.05, win[1] - 0.04, "glass_window", 0.0, "side_window", "cab_windows", frame="+X"))
-    rise = 0.20
-    Rr = (xs ** 2 + rise ** 2) / (2 * rise)
-    zcc = zc + rise - Rr
-    ha = math.degrees(math.asin(xs / Rr))
-    outer = rs.arc(0, zcc, Rr + 0.05, 90 - ha - 2.0, 90 + ha + 2.0, 20)
-    inner = rs.arc(0, zcc, Rr + 0.004, 90 + ha + 2.0, 90 - ha - 2.0, 20)
-    out = [(outer[0][0], outer[0][1], 0.012)] + outer[1:-1] + [(outer[-1][0], outer[-1][1], 0.012), (inner[0][0], inner[0][1], 0.012)] + inner[1:-1] + [(inner[-1][0], inner[-1][1], 0.012)]
-    o.append(rs.plate(out, (cb - ca) + 0.16, c.roof, "-Y", ca - 0.08, name="cab_roof", chamfer=0.008))
-    o.append(rs.plate([(-xs, zc - 0.01, 0.0), (xs, zc - 0.01, 0.0)] + rs.arc(0, zcc, Rr, 90 - ha, 90 + ha, 16)[1:-1], cb - ca, "nosnow_interior", "-Y", ca, name="cab_ceiling", part="cab"))
-    for sx in (-1, 1):
-        o.append(rs.bar([(sx * (xs + 0.02), ca - 0.06, zc + 0.02), (sx * (xs + 0.02), cb + 0.06, zc + 0.02)], 0.026, 0.02, c.roof, 0.004, "rain_strip", "cab_roof"))
-    # handrails along the bonnet and up the cab doors, steps
+    cabs = [(c.s_cab, True)] + ([(c.s_cab2, False)] if c.s_cab2 else [])
+    for (sc, front_door) in cabs:
+        co, (ca, cb) = _hood_cab(c, Y, sc[0], sc[1], front_door)
+        o += co
+    # handrails along the bonnet's walkways
     for sx in (-1, 1):
         o.append(rs.tube([(sx * (hw + 0.08), y0 + 0.12, zr + 0.02), (sx * (hw + 0.08), y0 + 0.12, zr + 0.90), (sx * (hw + 0.08), y1 - 0.10, zr + 0.90), (sx * (hw + 0.08), y1 - 0.10, zr + 0.02)],
                          S.HANDRAIL_R, ST, 8, fillet=0.06, name="walkway_rail", part="handrails"))
-        for yy in (yd0 - 0.05, yd1 + 0.05):
-            o.append(rs.tube([(sx * (xs - 0.02), yy, zr + 0.25), (sx * (xs + 0.05), yy, zr + 0.25), (sx * (xs + 0.05), yy, zr + 1.35), (sx * (xs - 0.02), yy, zr + 1.35)], S.HANDRAIL_R, ST, 8,
-                             fillet=0.03, name="cab_handrail", part="handrails"))
-    for q in rs.steps(yd0 + 0.05, yd1 - 0.05, c.X_RP - 0.03, zr - 0.03, name="cab_steps"):
-        o += rs.both(q)
     # warning stripes: yellow and black chevrons on both buffer beams (the beams are painted black for them)
     for yb, fr, sg in [] if not c.wasp else ((Y(S.BUFFER_CLEAR + S.BUFFER_LENGTH), "-Y", -1), (Y(c.L - S.BUFFER_CLEAR - S.BUFFER_LENGTH), "+Y", 1)):
         for k in range(-4, 5):
@@ -932,6 +998,7 @@ def build_engine(c, args):
     anchors["steam_right"] = steam
     anchors["steam_left"] = (-steam[0], steam[1], steam[2])
     objs += running_gear(c, Y)
+    objs += fittings(c, Y)
     objs += lettering(c, Y)
     meshes, entries = build_parts(c, Y)
     if "noreport" not in args:
@@ -1212,6 +1279,12 @@ SPECS = {
                                     L=14.30, Z_RP=1.32, X_RP=1.36, X_SIDE=1.36, hood_w=1.88, s_hood=(0.85, 10.35), hood_top=3.30, s_cab=(10.35, 13.45), s_end=13.45, Z_EAVES=3.66,
                                     bogie_y=4.40, axles=(-1.10, 1.10), R=0.545, z_bot=1.24, wasp=False, ends=False,
                                     body="m_paint_green_dark", roof="m_paint_green_dark", line=None, wheel=NB, beam="m_paint_warn_yellow", lamps=0),
+    # Buzzard: the Co-Co heavy freight diesel of 1976. A cab at each end and a narrow bonnet between them with walkways down
+    # both sides: from above, two blocks joined by a slim spine, unlike every box-bodied engine. Freight grey, yellow ends.
+    "loco_diesel_1976_heavy_a": Spec(id="loco_diesel_1976_heavy_a", kind="hood", cls="Buzzard class Co-Co diesel", name="heavy freight diesel", era=1976, years=(1976, 2030), age=0.65,
+                                     L=19.40, Z_RP=1.34, X_RP=1.38, X_SIDE=1.38, hood_w=1.80, s_hood=(2.75, 16.65), hood_top=3.40, s_cab=(16.65, 18.95), s_cab2=(0.45, 2.75),
+                                     s_end=18.95, Z_EAVES=3.76, bogie_y=6.10, axles=(-1.90, 0.0, 1.90), R=0.56, z_bot=1.26, wasp=False, ends=False,
+                                     body="m_paint_coach_grey", roof="m_paint_coach_grey", line=None, wheel=NB, beam="m_paint_warn_yellow", lamps=0),
 }
 
 

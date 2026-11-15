@@ -34,6 +34,11 @@ except Exception:  # noqa: BLE001
     import traceback
     traceback.print_exc()
 try:
+    import rv_horse  # noqa: E402,F401  (registers its sets)
+except Exception:  # noqa: BLE001
+    import traceback
+    traceback.print_exc()
+try:
     import rv_car  # noqa: E402,F401  (registers its sets)
 except Exception:  # noqa: BLE001  a broken new builder must not stop the others
     import traceback

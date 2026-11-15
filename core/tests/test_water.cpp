@@ -441,7 +441,7 @@ WB_TEST(water_marlvale_coal_goes_by_barge_through_the_weir) {
     WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
     w.companies[0].money = 10000000;
     water_pilot::ShipLine sl;
-    WB_EXPECT(water_pilot::open_ship_line(w, sl, 1, true));
+    WB_EXPECT(water_pilot::open_ship_line(w, sl, 1, true, w.content->find_cargo("coal")));
     WB_EXPECT_EQ(w.locks.size(), static_cast<std::size_t>(1));
     u32 carried = 0;
     for (int m = 0; m < 12; ++m) {

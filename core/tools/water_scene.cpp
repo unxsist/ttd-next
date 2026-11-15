@@ -197,7 +197,7 @@ int main(int argc, char** argv) {
         w.companies[0].money = 10000000;
         water_pilot::ShipLine sl;
         if (!canal && !water_pilot::place_waterside_pair(w, "colliery", "power_station", 70, 200)) std::printf("could not place a waterside pair\n");
-        if (!water_pilot::open_ship_line(w, sl, 2)) {
+        if (!water_pilot::open_ship_line(w, sl, 2, false, w.content->find_cargo("coal"))) { // coal: the colliery's barges through the weir lock (canal), the placed pair (coast)
             std::printf("no ship line found\n");
             return 1;
         }

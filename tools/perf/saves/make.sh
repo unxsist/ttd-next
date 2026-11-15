@@ -16,9 +16,18 @@ fl='/nologo /O2 /std:c++20 /EHsc /permissive- /w /Icore\include /Icore\src'
 tools/buildpc/brun.sh "cd $ws; cmd /c \"$vc && cl $fl core\src\wb_core_unity.cpp tools\mapgen\region.cpp /Feregion.exe >build_region.txt 2>&1 && cl $fl core\src\wb_core_unity.cpp tools\perf\saves\busy.cpp /Febusy.exe >build_busy.txt 2>&1\"; if (-not (Test-Path busy.exe) -or -not (Test-Path region.exe)) { Get-Content build_*.txt | Select-Object -Last 30; exit 1 }; 'built'"
 # Start year of each region: ten to fifteen years before (the company needs the years to grow).
 start() { case "$1" in 1905) echo 1895 ;; 1965) echo 1950 ;; 2030) echo 2015 ;; *) echo $(( $1 - 12 )) ;; esac; }
-ps=""
+# One detached process per year (WMI-created: jobs and Start-Process die with the SSH session), then wait for them.
 for y in "${years[@]}"; do
   s=$(start "$y")
-  ps+="Start-Job -Name y$y -ScriptBlock { Set-Location '$ws'; & .\\region.exe --seed 3 --size 4096 --year $s --out region_$s.wbsave *> region_$y.log; & .\\busy.exe region_$s.wbsave $y '$out\\busy_$y.wbsave' '$out\\busy_$y.json' *> busy_$y.log; Remove-Item region_$s.wbsave } | Out-Null; "
+  tmp="build/tmp/perf_save_$y.ps1"; mkdir -p build/tmp
+  printf '%s\r\n' "Set-Location '$ws'" "& .\\region.exe --seed 3 --size 4096 --year $s --out region_$s.wbsave *> region_$y.log" \
+    "& .\\busy.exe region_$s.wbsave $y '$out\\busy_$y.wbsave' '$out\\busy_$y.json' *> busy_$y.log" "Remove-Item region_$s.wbsave" "'done' | Set-Content done_$y.txt" > "$tmp"
+  scp -q "$tmp" "buildpc:${ws//\\//}/save_$y.ps1"; rm -f "$tmp"
+  tools/buildpc/brun.sh "Remove-Item $ws\\done_$y.txt -ErrorAction SilentlyContinue; (Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File $ws\\save_$y.ps1'; CurrentDirectory = '$ws' }).ProcessId" >/dev/null
 done
-tools/buildpc/brun.sh "$ps Get-Job | Wait-Job -Timeout 3000 | Out-Null; foreach (\$y in @(${years[*]// /,})) { 'year ' + \$y; Get-Content $ws\\busy_\$y.log -ErrorAction SilentlyContinue | Select-String '^busy:|cannot|FAILED|said' | ForEach-Object { '  ' + \$_.Line } }; Get-ChildItem $out | Format-Table Name,Length -AutoSize | Out-String"
+for i in $(seq 1 120); do
+  n=0; for y in "${years[@]}"; do ssh buildpc "if exist ${ws}\\done_$y.txt echo y" 2>/dev/null | grep -q y && n=$((n+1)); done
+  [[ $n == ${#years[@]} ]] && break; sleep 30
+done
+for y in "${years[@]}"; do echo "year $y:"; ssh buildpc "type ${ws}\\busy_$y.log" 2>/dev/null | grep -E "^busy:|cannot|FAILED|said" | sed 's/^/  /'; done
+ssh buildpc "dir $out" 2>/dev/null | grep busy_

@@ -250,7 +250,22 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			// Nothing grows on a station's parts (runways, taxiways, aprons, stops, bays, quays, platforms): an airfield's grass
 			// is the ground's own, mown (the core's station tiles, FWbMapData::Station).
 			if (M.Station.Num() == M.W * M.H && M.Station[M.TileIndex(TX, TY)] != 0) { continue; }
-			if (bStreet && Road < 3.0f) { continue; }
+			// roads-engine: nothing grows on a street's carriageway, kerbs and footways, whichever tile the point is on: a
+			// diagonal street and its footways reach over the corners of the tiles beside it (the band measured unwarped).
+			{
+				bool bStreetNear = bStreet;
+				for (int32 NY = -1; NY <= 1 && !bStreetNear; ++NY)
+				{
+					for (int32 NX = -1; NX <= 1 && !bStreetNear; ++NX)
+					{
+						const int32 QX = FMath::FloorToInt32(X / 8.0) + NX, QY = FMath::FloorToInt32(Y / 8.0) + NY;
+						bStreetNear = M.HasTile(QX, QY) && M.Ground[M.TileIndex(QX, QY)] == uint8(EWbGround::RoadCobble);
+					}
+				}
+				const float RoadHere = G.Sample(G.Road, X, Y, 24.0f);
+				if (bStreetNear && RoadHere < 4.1f) { continue; }
+				if (!bLane && RoadHere < 1.4f) { continue; }   // any road's own band
+			}
 			if (bLane && Road < 1.55f * LaneW && !(Road < 0.30f)) { continue; }       // the trodden width, but for the strip between the ruts
 
 			const FWbGround::FParcel Parcel = G.ParcelAt(X + Push.X, Y + Push.Y);

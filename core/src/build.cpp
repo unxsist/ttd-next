@@ -2561,7 +2561,8 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     case CmdType::RoadVehicleToDepot:
     case CmdType::SetRoadCurve:
     case CmdType::RemoveRoadBridge:
-    case CmdType::PlanMotorway: road_command(w, c, exec, plan); break;
+    case CmdType::PlanMotorway:
+    case CmdType::BuildInterchange: road_command(w, c, exec, plan); break;
     case CmdType::SetRules: {
         if (c.a[0] < 0 || c.a[0] > 1) {
             problem(plan, Err::BadArgument, -1, -1, -1);

@@ -47,7 +47,8 @@ struct Occ {
     bool operator<(const Occ& o) const { return key != o.key ? key < o.key : (a != o.a ? a < o.a : slot < o.slot); }
 };
 
-bool in_lanes(u8 move) { return move <= kMoveTurn; }
+bool in_lanes(u8 move) { return move <= kMoveTurn || move == kMoveLink; }
+constexpr u8 kLinkLane = 7; // a slip-road link's own lane in the occupancy keys
 
 // Who is in which junction at the start of the tick, and on what movement (the box rule, docs/mechanics/14 4.4).
 struct Box {
@@ -113,7 +114,7 @@ void register_vehicle(const Map& m, const RoadVehicle& v, u32 slot, std::vector<
         // On a motorway it is in its lane (and while changing, in the one it leaves too).
         const bool mw = road_step_motorway(m, s) >= 0;
         for (int l = 0; l < (mw && v.mlane_t > 0 ? 2 : 1); ++l) {
-            const u8 lane = !mw ? static_cast<u8>(0) : (l == 0 ? v.mlane : v.mlane_from);
+            const u8 lane = s.move == kMoveLink ? kLinkLane : (!mw ? static_cast<u8>(0) : (l == 0 ? v.mlane : v.mlane_from));
             if (lo < mid) out.push_back(Occ{lane_key(s.tile, s.entry, 0, lane), lo * 8000 / s.len, min_of(hi, mid) * 8000 / s.len, slot, v.speed_q});
             if (hi > mid) out.push_back(Occ{lane_key(s.tile, s.exit, 1, lane), (max_of(lo, mid) - mid) * 8000 / s.len, (hi - mid) * 8000 / s.len, slot, v.speed_q});
         }
@@ -130,7 +131,7 @@ i32 obstacle_ahead(const Map& m, const RoadVehicle& v, u32 self, const std::vect
         const i32 from = k == v.head_idx ? v.head_off : 0;
         if (in_lanes(s.move) && s.len > 0) {
             const i32 mid = s.len / 2;
-            const u8 ln = road_step_motorway(m, s) >= 0 ? static_cast<u8>(lane >= 0 ? lane : v.mlane) : static_cast<u8>(0);
+            const u8 ln = s.move == kMoveLink ? kLinkLane : (road_step_motorway(m, s) >= 0 ? static_cast<u8>(lane >= 0 ? lane : v.mlane) : static_cast<u8>(0));
             for (int h = 0; h < 2; ++h) {
                 const i32 h0 = h == 0 ? 0 : mid;
                 const i32 h1 = h == 0 ? mid : s.len;
@@ -288,6 +289,7 @@ RoadStep make_step(const World& w, u32 tile, u8 entry, u8 exit, u8 move) {
 
 // Does the step still lead where it did (the road, the stop, the depot is there)?
 bool step_valid(const World& w, const RoadStep& s) {
+    if (s.move == kMoveLink) return s.bridge != 0 && s.bridge <= w.map.road_links.size() && w.map.road_links[s.bridge - 1u].len_mm > 0;
     if (s.bridge != 0) return s.bridge <= w.map.road_bridges.size(); // on a bridge's deck (docs/core/api.md 24.5)
     const Tile& t = w.map.tile_at(s.tile);
     switch (s.move) {
@@ -350,6 +352,7 @@ struct Node {
     bool closed = false;
     u16 bridge = 0;           // it came over this road bridge (index + 1) from the parent's exit node
     bool rev = false;         // from the bridge's B end to its A
+    bool link = false;        // `bridge` is a slip-road link (Map::road_links) instead
 };
 
 constexpr u32 kGoalBit = 0x80000000u;
@@ -377,10 +380,11 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     const auto estimate = [&](u32 ti) {
         i64 best = -1;
         for (const auto& t : targets) {
-            const i64 d = abs_of(m.tile_x(ti) - t.first) + abs_of(m.tile_y(ti) - t.second);
+            const i64 dx = abs_of(m.tile_x(ti) - t.first), dy = abs_of(m.tile_y(ti) - t.second);
+            const i64 d = 8000 * abs_of(dx - dy) + 11314 * min_of(dx, dy); // straights and diagonals: never more than the way is
             if (best < 0 || d < best) best = d;
         }
-        return best * 3900;
+        return best;
     };
     std::unordered_map<u32, Node> nodes; // (looked up, never walked: its order does not matter)
     nodes.reserve(4096);
@@ -389,7 +393,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     const u32 start = (start_tile << 6) | (static_cast<u32>(start_entry) << 4) | min_of<u32>(start_heading, 8u);
     nodes[start] = Node();
     open.push(Item{estimate(start_tile), start});
-    const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile, u16 bridge = 0, bool rev = false) {
+    const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile, u16 bridge = 0, bool rev = false, bool link = false) {
         auto it = nodes.find(key);
         if (it != nodes.end() && (it->second.closed || it->second.cost <= cost)) return;
         Node n;
@@ -398,6 +402,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         n.out = out;
         n.bridge = bridge;
         n.rev = rev;
+        n.link = link;
         nodes[key] = n;
         open.push(Item{cost + estimate(est_tile), key});
     };
@@ -465,6 +470,22 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
             if (move == kMoveStraight && p != nullptr && part_is_drive_through(p->kind) && sid != goal.station) c += kStopPassedCost;
             u32 nb = 0;
             if (!neighbour(m, ti, o, nb)) continue;
+            // A slip-road link leaving the node it goes out by, in its heading (an interchange): along it to its far end.
+            if (!m.road_links.empty() && hout < 8) {
+                const i32 li = road_link_from(m, 2 * m.tile_x(ti) + kEdgeHx[o], 2 * m.tile_y(ti) + kEdgeHy[o], hout);
+                if (li >= 0) {
+                    const RoadLink& lk = m.road_links[static_cast<std::size_t>(li)];
+                    const i32 fx = (2 * lk.bx + kHeadingHx[hout]) / 4, fy = (2 * lk.by + kHeadingHy[hout]) / 4;
+                    if (m.has_tile(fx, fy)) {
+                        u8 fe = 0;
+                        for (u8 e2 = 0; e2 < 4; ++e2)
+                            if (kEdgeHx[e2] == lk.bx - 2 * fx && kEdgeHy[e2] == lk.by - 2 * fy) fe = e2;
+                        const u32 ft = m.tile_index(fx, fy);
+                        if ((arms_at(w, ft) & (1u << fe)) != 0)
+                            push((ft << 6) | (static_cast<u32>(fe) << 4) | hout, c + move_cost(lk.len_mm, kMoveSpeedMmS[kMoveLink]), key, o, ft, static_cast<u16>(li + 1), false, true);
+                    }
+                }
+            }
             // A road bridge leaving the node it is going out by, in line: over it to the bank at its far end.
             if (!m.road_bridges.empty() && hout < 8) {
                 bool from_b = false;
@@ -503,7 +524,12 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
             push((nb << 6) | (static_cast<u32>(back) << 4) | hout, c, key, o, nb);
         }
     }
-    if (found == kNoId) return false;
+    ++const_cast<World&>(w).road_cache.searches;
+    const_cast<World&>(w).road_cache.states += looked;
+    if (found == kNoId) {
+        ++const_cast<World&>(w).road_cache.failed;
+        return false;
+    }
     // The goal's own movement, then back along the parents.
     const u32 gti = found >> 6;
     const u8 ge = static_cast<u8>((found >> 4) & 3u);
@@ -523,7 +549,16 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     while (nodes[k].parent != 0xFFFFFFFFu) {
         const Node& n = nodes[k];
         const u32 pk = n.parent;
-        if (n.bridge != 0) { // the bridge's pieces, last first
+        if (n.bridge != 0 && n.link) { // a slip-road link: one step, on the tile beyond its end
+            const RoadLink& lk = m.road_links[n.bridge - 1u];
+            RoadStep ls;
+            ls.tile = k >> 6;
+            ls.entry = ls.exit = static_cast<u8>((k >> 4) & 3u);
+            ls.move = kMoveLink;
+            ls.bridge = n.bridge;
+            ls.len = static_cast<u16>(min_of(lk.len_mm, 65535));
+            rev.push_back(ls);
+        } else if (n.bridge != 0) { // the bridge's pieces, last first
             const RoadBridge& br = m.road_bridges[n.bridge - 1u];
             const i32 step = (br.heading & 1) != 0 ? kDiagonalMm : kStraightMm;
             for (i32 q = br.pieces; q-- > 0;) {
@@ -572,6 +607,84 @@ bool current_goal(const World& w, const RoadVehicle& v, Goal& g) {
     return true;
 }
 
+// ---- Road networks: which tiles a way can join -------------------------------------------------------
+u32 net_find(std::vector<u32>& parent, u32 a) {
+    while (parent[a] != a) a = parent[a] = parent[parent[a]];
+    return a;
+}
+void nets_build(World& w) {
+    const Map& m = w.map;
+    std::vector<u32> tiles; // every tile a road vehicle may be on, in order
+    for (u32 ti = 0; ti < m.tile_count(); ++ti)
+        if (arms_at(w, ti) != 0) tiles.push_back(ti);
+    std::vector<u32> parent(tiles.size());
+    for (u32 i = 0; i < parent.size(); ++i) parent[i] = i;
+    const auto idx = [&](u32 ti) -> i64 {
+        const auto it = std::lower_bound(tiles.begin(), tiles.end(), ti);
+        return it != tiles.end() && *it == ti ? static_cast<i64>(it - tiles.begin()) : -1;
+    };
+    const auto join = [&](i64 a, i64 b) {
+        if (a < 0 || b < 0) return;
+        const u32 ra = net_find(parent, static_cast<u32>(a)), rb = net_find(parent, static_cast<u32>(b));
+        if (ra != rb) parent[max_of(ra, rb)] = min_of(ra, rb);
+    };
+    for (u32 i = 0; i < tiles.size(); ++i) {
+        const u8 a = arms_at(w, tiles[i]);
+        for (u8 e = 0; e < 4; ++e) {
+            u32 nb = 0;
+            if ((a & (1u << e)) == 0 || !neighbour(m, tiles[i], e, nb)) continue;
+            if ((arms_at(w, nb) & (1u << ((e + 2) & 3u))) != 0) join(i, idx(nb));
+        }
+    }
+    // Bridges and slip-road links join the tiles beyond their ends.
+    const auto beyond = [&](i32 hx, i32 hy, u32 h) { // the tile a node leads into, travelling h
+        const i32 tx = (2 * hx + kHeadingHx[h]) / 4, ty = (2 * hy + kHeadingHy[h]) / 4;
+        return m.has_tile(tx, ty) ? idx(m.tile_index(tx, ty)) : -1;
+    };
+    for (const RoadBridge& b : m.road_bridges) {
+        if (b.pieces == 0) continue;
+        i32 ex = 0, ey = 0;
+        road_bridge_node(b, b.pieces, ex, ey);
+        join(beyond(b.hx, b.hy, (b.heading + 4u) & 7u), beyond(ex, ey, b.heading));
+    }
+    for (const RoadLink& l : m.road_links)
+        if (l.len_mm > 0) join(beyond(l.ax, l.ay, (l.heading + 4u) & 7u), beyond(l.bx, l.by, l.heading));
+    w.road_cache.nets.resize(tiles.size());
+    for (u32 i = 0; i < tiles.size(); ++i) w.road_cache.nets[i] = {tiles[i], net_find(parent, i)};
+    w.road_cache.nets_dirty = false;
+    ++w.road_cache.nets_built;
+}
+// The network of a road tile, or ~0 (none).
+u32 net_of(const World& w, u32 ti) {
+    const auto& n = w.road_cache.nets;
+    const auto it = std::lower_bound(n.begin(), n.end(), std::pair<u32, u32>{ti, 0u});
+    return it != n.end() && it->first == ti ? it->second : ~0u;
+}
+// May a way exist from tile `from` to the goal? (Always yes while the networks are being made again.)
+bool goal_reachable(const World& w, u32 from, const Goal& g) {
+    if (w.road_cache.nets_dirty) return true;
+    const u32 net = net_of(w, from);
+    if (net == ~0u) return true;
+    const Map& m = w.map;
+    const auto near = [&](u32 ti) { // the tile itself, or a road beside it (a bay's, a depot's)
+        if (net_of(w, ti) == net) return true;
+        for (u8 e = 0; e < 4; ++e) {
+            u32 nb = 0;
+            if (neighbour(m, ti, e, nb) && net_of(w, nb) == net) return true;
+        }
+        return false;
+    };
+    if (g.depot != kNoId) {
+        const Depot* d = w.depots.get(g.depot);
+        return d == nullptr || near(d->tile);
+    }
+    const Station* st = w.stations.get(g.station);
+    if (st == nullptr) return true;
+    for (const StationPart& p : st->parts)
+        if (part_is_road(p.kind) && part_takes(*w.content, p.kind, g.cargo) && near(m.tile_index(p.x0, p.y0))) return true;
+    return false;
+}
+
 // Plans from the end of the step the front is in. True when a route was found.
 bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
     RoadVehicle& v = w.road_vehicles.at(slot);
@@ -593,7 +706,8 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
     const u8 back = static_cast<u8>((h.exit + 2) & 3u);
     if (ok) {
         // A depot or bay straight ahead (the goal) or a road.
-        ok = find_route(w, slot, v, nb, back, road_step_on_piece(h) ? road_step_heading(h) : 8u, g, v.path, stop_step, stop_off);
+        ok = goal_reachable(w, nb, g) && find_route(w, slot, v, nb, back, road_step_on_piece(h) ? road_step_heading(h) : 8u, g, v.path, stop_step, stop_off);
+        if (!ok && w.road_cache.nets_dirty) nets_build(w); // the next ones that cannot get there find out at once
     }
     if (!ok) {
         if (v.reason != WaitReason::NoRoute) world_event(w, EventType::RoadVehicleLost, id, g.station, 0, 0, 0, kModeRoad);
@@ -1057,6 +1171,8 @@ void road_vehicles_step(World& w) {
 
 void road_vehicles_on_road_change(World& w) {
     using namespace roadveh_impl;
+    w.road_cache.nets_dirty = true;
+    ++w.road_cache.road_changes;
     if (!w.map.road_curves.empty()) w.map.rebuild_road_curves(); // a curve applies only while its staircase is all road
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
         if (!w.road_vehicles.alive_at(i)) continue;

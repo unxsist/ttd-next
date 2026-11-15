@@ -2848,7 +2848,7 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
 - The old straight water bridges of the tile drag (`kTileRoadDeck`) stay as they were; the node drag makes
   records.
 
-### 24.6 Motorways (on main; interchanges not yet)
+### 24.6 Motorways (on main)
 
 - **The class.** `kRoadMotorway` (5), from 1960 (`NotOnSale` before).
   - One path of tiles with two arms each: straights and chords, and big curves of 400 m or more. No
@@ -2864,8 +2864,25 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
   - Nothing else may be built there (`Err::MotorwayInTheWay`); towns keep off it.
   - Roads and railways cross it on bridges (24.5); the drags do that by themselves.
   - Taking a motorway away takes its corridor.
-- **Joining it.** An ordinary road joins a motorway only end-on: lay an arterial or main road up to the
-  motorway's end node, in line. Interchanges (diamonds) come later.
+- **Joining it.** An ordinary road joins a motorway end-on (an arterial or main road laid up to the
+  motorway's end node, in line), or at an **interchange**.
+- **A diamond interchange**: `cmd::build_interchange(hx, hy, heading, slip_cls)` (72), where a road crosses the
+  motorway (over it on a bridge, or under it).
+  - `(hx, hy)` is the motorway's centre-line node where the crossing road's tile column (or row) begins; `heading`
+    is the motorway's (0, 2, 4, 6: axis motorways for now).
+  - It needs the motorway straight for 20 tiles either side, and the crossing road on the ground within 16 tiles
+    on both sides.
+  - It lays four slip roads, 3 tiles out from the centre line, beside the corridor. Each runs along its line and
+    then diagonally out to a T junction where the crossing road is first on the ground.
+  - Four **links** join them to the motorway: `Map::road_links` (`RoadLink`: from node A to node B in a heading, the
+    lane easing sideways from the motorway's outer lane to the slip road's over 80 m, 70 km/h). They are saved in
+    'RGEO'.
+  - Vehicles route over the links. Their steps are `kMoveLink` (`RoadStep::bridge` is then the link's index + 1),
+    and `road_lane_at` places them on the taper. `road_next_steps` offers the links to ambient traffic too.
+  - For the engine: draw each link as a slip lane from A's lane to B's along `road_lane_at` (a step with
+    `move = kMoveLink`). The slip roads themselves are ordinary road runs.
+- **Joining the ends of a drag**: a node drag or polyline that ends (or starts) at the edge of a road tile joins
+  it: that tile gains the arm.
 - **Building.** `RoadDragOptions::cls = 5` on the node drag or `road_polyline`. It costs ¤600 per tile
   per generation, corridor included. It upgrades an ordinary road in line in place.
 - **Lanes.** Vehicles keep to the outer lane.

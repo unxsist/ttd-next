@@ -489,7 +489,7 @@ enum class RoadState : u8 {
 // How a road vehicle crosses one tile (keeping left): straight on, the tight turn to the left,
 // the wide turn to the right, turning round, into a bay (in, stand, turn, out the same way),
 // out of a depot's door or in at it.
-enum RoadMove : u8 { kMoveStraight = 0, kMoveLeft = 1, kMoveRight = 2, kMoveTurn = 3, kMoveBay = 4, kMoveDepotOut = 5, kMoveDepotIn = 6 };
+enum RoadMove : u8 { kMoveStraight = 0, kMoveLeft = 1, kMoveRight = 2, kMoveTurn = 3, kMoveBay = 4, kMoveDepotOut = 5, kMoveDepotIn = 6, kMoveLink = 7 };
 
 struct RoadStep {
     u32 tile = 0;
@@ -508,6 +508,7 @@ struct RoadStep {
     i32 rmin_mm = 0;              // the tightest lane radius in the step (its speed), 0 straight
     u8 lane = 0;                  // a motorway lane, 0 the left one
     u16 bridge = 0;               // on a road bridge's deck: its index in Map::road_bridges + 1 (the tile is the one under it)
+                                  // (kMoveLink: the slip-road link's index in Map::road_links + 1; the tile is the one beyond its B)
 };
 
 struct RoadVehicle : Carrier {
@@ -815,6 +816,12 @@ struct World {
         // sorted; kept up to date as vehicles arrive and leave within the tick (roadveh.cpp).
         std::vector<std::pair<u64, u32>> places;
         u32 places_tick = 0xFFFFFFFFu;
+        u64 searches = 0, states = 0, failed = 0; // route searches so far, the states they looked at, those that found none (a measure)
+        u64 nets_built = 0, road_changes = 0;    // (measures too)
+        // Which road network each road tile belongs to ((tile, network) sorted), so that a way that cannot exist is not
+        // searched for; made again after a road change once a search finds no way (roadveh.cpp).
+        std::vector<std::pair<u32, u32>> nets;
+        bool nets_dirty = true;
     } road_cache;
     // close_month's upkeep, per tile chunk and company, kept while the chunk's version stays
     // (Map::chunk_version): a month's end reads only the chunks written since (docs/core/api.md 21.5).

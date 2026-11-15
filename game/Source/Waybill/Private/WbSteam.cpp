@@ -437,7 +437,7 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		for (FChimney& Ch : Chimneys)
 		{
 			if (FVector::DistSquared(Ch.Pos, CameraMap) > ChimneyFarSq) { Ch.Clock = 0.0f; continue; }
-			Ch.Clock += Dt * Ch.Strength;
+			Ch.Clock += Dt * Ch.Strength * Ch.Damp;   // modes (engine C): Damp, a failing works
 			// >>> rail (industries): a works' stack and a steam vent
 			if (Ch.Kind == 1)
 			{

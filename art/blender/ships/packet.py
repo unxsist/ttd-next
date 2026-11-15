@@ -259,6 +259,44 @@ def superstructure(H):
     # rails right round the deck edge between the bulwarks, life buoys, fenders
     for side in (1, -1):
         o += sk.lifebuoy(side * 3.3, 14.0, float(H.sheer(14.0)) + 0.7, side=side)
+    # passengers' benches: slatted seats with backs along the bulwarks fore and aft and on the saloon roof; mail bags and a
+    # hamper by the bridge ladder, the gangway plank stowed on the sponson
+    def bench(x0, y0, x1, y1, z, face, name="bench"):
+        L_ = math.hypot(x1 - x0, y1 - y0)
+        dx, dy = (x1 - x0) / L_, (y1 - y0) / L_
+        nx, ny = face
+        o_ = []
+        for k in range(3):
+            off = 0.12 + k * 0.12
+            o_.append(rs.bar([(x0 + nx * off, y0 + ny * off, z + 0.44), (x1 + nx * off, y1 + ny * off, z + 0.44)], 0.09, 0.03, OAK, 0.004, name + "_slat", "benches", up=(0, 0, 1)))
+        for k in range(2):
+            zz = z + 0.62 + k * 0.16
+            o_.append(rs.bar([(x0 + nx * 0.04, y0 + ny * 0.04, zz), (x1 + nx * 0.04, y1 + ny * 0.04, zz)], 0.025, 0.09, OAK, 0.004, name + "_back", "benches", up=(0, 0, 1)))
+        for t in np.linspace(0.0, 1.0, max(2, int(L_ / 1.6) + 1)):
+            px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            o_.append(rs.tube([(px + nx * 0.4, py + ny * 0.4, z), (px + nx * 0.36, py + ny * 0.36, z + 0.44), (px + nx * 0.03, py + ny * 0.03, z + 0.44),
+                               (px, py, z + 0.86)], 0.018, "m_iron_paint", 5, name=name + "_frame", part="benches"))
+        return o_
+    for side in (1, -1):
+        for (ya, yb) in ((-16.5, -9.5), (21.0 - 0.5, 23.0)):
+            xa = side * (float(H.bd(ya)) - 0.12)
+            xb = side * (float(H.bd(yb)) - 0.12)
+            o += bench(xa, ya, xb, yb, float(H.sheer((ya + yb) / 2)), (-side, 0.0))
+    zs = float(H.sheer(SAL[0])) + 2.31
+    for side in (1, -1):
+        o += bench(side * 1.9, SAL[0] + 1.0, side * 1.9, SAL[0] + 2.2, zs, (-side, 0.0), name="roof_bench")
+        o += bench(side * 1.9, SAL[0] + 4.4, side * 1.9, SAL[0] + 7.2, zs, (-side, 0.0), name="roof_bench")
+    zd = float(H.sheer(SHAFT_Y + 1.8))
+    for k, (bx, by) in enumerate(((2.25, SHAFT_Y + 1.4), (2.55, SHAFT_Y + 1.75), (2.3, SHAFT_Y + 2.1), (2.6, SHAFT_Y + 2.45))):
+        bag = rs.revolve([(0, -0.32), (0.16, -0.28), (0.2, 0.0), (0.16, 0.28), (0, 0.32)], "Y", (bx, by, zd + 0.17 + 0.3 * (k == 3)), 10, "m_canvas", "mailbag", "deck")
+        o.append(bag)
+    o.append(sk.box(-2.7, -2.0, SHAFT_Y + 1.3, SHAFT_Y + 1.9, zd, zd + 0.5, "m_timber_dark", 0.02, "hamper", "deck", grid=0))
+    yg = SHAFT_Y - WR - 2.6
+    o.append(sk.box(BOX_X0 + 0.2, BOX_X0 + 0.9, yg - 2.0, yg + 2.0, float(H.sheer(yg)) + 0.02, float(H.sheer(yg)) + 0.1, OAK, 0.01, "gangway", "deck", grid=0))
+    for k in range(4):
+        y_ = yg - 1.8 + k * 1.2
+        o.append(sk.box(BOX_X0 + 0.18, BOX_X0 + 0.92, y_ - 0.03, y_ + 0.03, float(H.sheer(yg)) + 0.1, float(H.sheer(yg)) + 0.13, OAK, 0.004, "gangway_cleat", "deck", grid=0))
+
     # the after flagstaff and a deck lamp
     o.append(sk.mast(0.0, 23.6, float(H.sheer(23.6)) + 0.9, float(H.sheer(23.6)) + 4.5, 0.05, 0.03, slot=OAK, name="flagstaff"))
     return o

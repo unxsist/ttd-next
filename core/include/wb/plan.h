@@ -78,6 +78,8 @@ struct Plan {
     //   BuildPlatform: info[0] houses in reach, info[1] people in reach,
     //                  info[2] passenger acceptance points, info[3] mail acceptance points
     //   BuyTrain:      info[0] seats (passenger capacity), info[1] mail capacity, info[2] length mm
+    //   BuildRoadStop: as BuildPlatform, for the houses within the stop's reach (8 tiles)
+    //   BuyRoadVehicle: info[0] seats, info[1] mail capacity, info[2] length mm
     i64 info[4] = {0, 0, 0, 0};
     // LayTrack: the big curves it adds (docs/core/api.md 8.1), for the ghost: draw each with
     // present::curve_line.

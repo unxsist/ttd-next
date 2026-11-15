@@ -40,6 +40,8 @@ public:
 	void SetChimneyStrength(int32 Handle, float Strength) { if (Chimneys.IsValidIndex(Handle)) { Chimneys[Handle].Strength = Strength; } }
 	/** modes (engine C): a chimney that moves (a ship's funnel). Map metres. */
 	void MoveChimney(int32 Handle, const FVector& MapPos) { if (Chimneys.IsValidIndex(Handle)) { Chimneys[Handle].Pos = MapPos; } }
+	/** modes (engine C): every chimney inside a box (rail space) burns at this share: a struggling works smokes less, a closed one not at all. */
+	void DampChimneysIn(const FBox2D& Area, float Damp) { for (FChimney& C : Chimneys) { if (Area.IsInside(FVector2D(C.Pos.X, C.Pos.Y))) { C.Damp = Damp; } } }
 	/** A train's whistle sounded: a short plume from its whistle anchor. */
 	void Whistle(uint32 TrainId) { WhistleTrains.Add(TrainId, 1.3f); }
 	/** Engine A: the dust of track going down (or coming up) at a place: a few low, earth-brown puffs that spread and settle. */
@@ -86,7 +88,7 @@ private:
 		FVector LastLoco = FVector::ZeroVector;   // rail (steam at speed): where the engine stood last frame
 		bool bHaveLoco = false;
 	};
-	struct FChimney { FVector Pos; float Strength; float Clock; uint16 Group; float Ceiling; uint8 Kind; };
+	struct FChimney { FVector Pos; float Strength; float Clock; uint16 Group; float Ceiling; uint8 Kind; float Damp = 1.0f; };
 
 	FPuff& Spawn(uint16 Group, const FVector& Pos, const FVector& Vel, float Life, float Size0, float Grow, float Dens, float Lift, float Drag);
 	void EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, FEmitter& E, float Dt);

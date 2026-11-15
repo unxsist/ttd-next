@@ -1208,18 +1208,35 @@ if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
     float2 sw2 = normalize(float2(wd.x, wd.y) - float2(0.2, 0.3));
     float k1 = 6.2832 / 34.0, k2 = 6.2832 / 21.0;
     float w1 = sqrt(9.81 * k1), w2 = sqrt(9.81 * k2);
-    g -= sw1 * (0.055 * cos(dot(m, sw1) * k1 - w1 * WindTime));
-    g -= sw2 * (0.035 * cos(dot(m, sw2) * k2 - w2 * WindTime + 1.7));
-    // the shore: the distance, smoothed between the kind map's 2 m texels, and the way to the beach
+    g -= sw1 * (0.11 * cos(dot(m, sw1) * k1 - w1 * WindTime + 2.0 * fn.noise(m * 0.013)));
+    g -= sw2 * (0.07 * cos(dot(m, sw2) * k2 - w2 * WindTime + 1.7 + 2.0 * fn.noise(m * 0.017 + 5.0)));
+    // a chop on the wind, broken up so no crest runs on for ever
+    float2 sw3 = normalize(float2(wd.x, wd.y) + float2(-0.4, 0.5));
+    float k3 = 6.2832 / 7.5, w3 = sqrt(9.81 * k3);
+    g -= sw3 * (0.06 * cos(dot(m, sw3) * k3 - w3 * WindTime) * fn.noise(m * 0.05 - wd * WindTime * 0.3));
+    // whitecaps: here and there a crest breaks white for a moment in the wind
+    float capN = fn.noise(m * 0.16 + wd * WindTime * 0.9) * 0.65 + fn.noise(m * 0.7 - wd * WindTime * 0.4) * 0.35;
+    float capT = 0.5 + 0.5 * sin(WindTime * 1.3 + fn.noise(m * 0.05) * 40.0);
+    OFoam = saturate(max(OFoam, smoothstep(0.80, 0.86, capN) * smoothstep(0.55, 0.9, capT) * 0.8));
+    // the shore: the distance, blurred over a few metres and warped by noise (the kind map steps in coarse blocks along a
+    // shore: its grid must not show in the surf), and the way to the beach
     int smax = int(KindRect.w) - 1;
-    float2 st = (WP.xy - KindRect.xy) * KindRect.z * KindRect.w - 0.5;
-    int2 s0 = clamp(int2(floor(st)), 0, smax), s1 = clamp(s0 + 1, 0, smax);
-    float2 sf = frac(st);
-    float b00 = KindMap.Load(int3(s0.x, s0.y, 0)).b, b10 = KindMap.Load(int3(s1.x, s0.y, 0)).b;
-    float b01 = KindMap.Load(int3(s0.x, s1.y, 0)).b, b11 = KindMap.Load(int3(s1.x, s1.y, 0)).b;
-    float sb = lerp(lerp(b00, b10, sf.x), lerp(b01, b11, sf.x), sf.y);
+    float2 warpS = (float2(fn.noise(m * 0.11), fn.noise(m * 0.11 + 7.3)) - 0.5) * 5.0;
+    float sbs[5];
+    float2 offs[5] = { float2(0, 0), float2(3.5, 0), float2(-3.5, 0), float2(0, 3.5), float2(0, -3.5) };
+    [unroll] for (int si2 = 0; si2 < 5; ++si2)
+    {
+        float2 wpo = WP.xy + (offs[si2] + warpS) * float2(100.0, -100.0);
+        float2 st = (wpo - KindRect.xy) * KindRect.z * KindRect.w - 0.5;
+        int2 s0 = clamp(int2(floor(st)), 0, smax), s1 = clamp(s0 + 1, 0, smax);
+        float2 sf = frac(st);
+        float b00 = KindMap.Load(int3(s0.x, s0.y, 0)).b, b10 = KindMap.Load(int3(s1.x, s0.y, 0)).b;
+        float b01 = KindMap.Load(int3(s0.x, s1.y, 0)).b, b11 = KindMap.Load(int3(s1.x, s1.y, 0)).b;
+        sbs[si2] = lerp(lerp(b00, b10, sf.x), lerp(b01, b11, sf.x), sf.y);
+    }
+    float sb = (sbs[0] * 2.0 + sbs[1] + sbs[2] + sbs[3] + sbs[4]) / 6.0;
     float sd = max(-(sb * 255.0 - 128.0) / 7.9, 0.0);             // metres out from the waterline
-    float2 sgr = float2(b10 - b00 + b11 - b01, -(b01 - b00 + b11 - b10));   // toward the land, map axes (the texture's rows run south)
+    float2 sgr = float2(sbs[1] - sbs[2], sbs[3] - sbs[4]);        // toward the land (blue rises landward), map axes
     float2 toShore = normalize(sgr + float2(1e-5, 0.0));
     if (sd < 15.5)
     {
@@ -1233,7 +1250,7 @@ if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
         float surf = crest * breaking * (0.55 + 0.45 * spill);
         // behind each breaker a sheet of spent foam, thinning; the swash: a lace edge sliding up and back at the waterline
         float spent = smoothstep(0.2, 0.95, sin(ph - 0.9)) * breaking * 0.45 * smoothstep(0.52, 0.66, fn.noise(m * 2.4 + Time * 0.1));
-        float swash = (1.0 - smoothstep(0.2, 1.6 + 0.8 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.45, 0.62, fn.noise(m * 3.1 + float2(0.0, Time * 0.4)));
+        float swash = (1.0 - smoothstep(0.1, 1.0 + 0.7 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.50, 0.66, fn.noise(m * 3.1 + float2(0.0, Time * 0.4))) * 0.8;
         OFoam = saturate(max(OFoam, max(surf, max(spent, swash))));
         g += toShore * crest * breaking * 0.25;                  // the steep face of the wave as it stands up
         OBright = max(OBright, 1.0 + 0.25 * surf);
@@ -1388,9 +1405,9 @@ return float3(0.0, 0.0, h * k);
     # Per centimetre. Peat and silt: blue is swallowed first, then red; what comes back out is a green-brown.
     # The sea (engine C): clearer water, grey-green over depth, turquoise over sand in the shallows.
     absn = g.custom("return lerp(R.rgb, S.rgb, saturate(K));", [("R", g.vector("Absorption", (0.0240, 0.0170, 0.0420))),
-                    ("S", g.vector("SeaAbsorption", (0.0062, 0.0021, 0.0034))), ("K", c, "OSea")], F3, "AbsorptionMix")
+                    ("S", g.vector("SeaAbsorption", (0.0085, 0.0034, 0.0030))), ("K", c, "OSea")], F3, "AbsorptionMix")
     scat = g.custom("return lerp(R.rgb, S.rgb, saturate(K));", [("R", g.vector("Scattering", (0.0034, 0.0036, 0.0016))),
-                    ("S", g.vector("SeaScattering", (0.0016, 0.0030, 0.0026))), ("K", c, "OSea")], F3, "ScatteringMix")
+                    ("S", g.vector("SeaScattering", (0.0008, 0.0014, 0.0016))), ("K", c, "OSea")], F3, "ScatteringMix")
     g.link(absn, "", slw, "AbsorptionCoefficients")
     g.link(scat, "", slw, "ScatteringCoefficients")
     g.link(g.scalar("PhaseG", 0.5), "", slw, "PhaseG")

@@ -1,6 +1,7 @@
 // Night 3, core 1: roads the player builds, road stops and depots, road vehicles on lines
 // (docs/core/api.md 20, docs/mechanics/14-road-vehicles.md section 7).
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 
@@ -8,6 +9,7 @@
 #include "wb/api.h"
 #include "wb/road.h"
 #include "wb/tool.h"
+#include "wb/present/why.h"
 
 using namespace wb;
 
@@ -473,4 +475,107 @@ WB_TEST(crossing_streams_take_turns_at_a_junction) {
     std::printf("  crossroads: %u arrivals, %u vehicle-ticks waiting, %u ticks with crossing fronts\n", arrivals, waits, clashes);
     WB_EXPECT(arrivals > 20);
     WB_EXPECT(clashes < 60); // two fronts arriving in the same tick may both go in (first come, first served)
+}
+
+WB_TEST(buses_cross_the_towns_stone_bridge) {
+    // Marlvale's main road crosses the river on the county's stone bridge (an object, no road tiles).
+    ContentPtr content = wbt::game_content();
+    std::string text, err;
+    World w;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text) && map_load_text(w, content, text, &err));
+    w.companies[0].unlimited = true;
+    WB_EXPECT_EQ(w.map.tile(122, 117).road, 0);
+    const u32 south = WB_MUST(w, cmd::build_road_stop(122, 115, kPartBusStop, 0, -2)).id;
+    const u32 north = WB_MUST(w, cmd::build_road_stop(122, 120, kPartBusStop, 0, -2)).id;
+    i32 dx = 0, dy = 0;
+    int rot = 0;
+    bool found = false;
+    for (i32 y = 112; y <= 124 && !found; ++y)
+        for (int e = 0; e < 4 && !found; ++e)
+            for (i32 x : {121, 123})
+                if (!found && w.plan(cmd::build_road_depot(x, y, e)).ok()) {
+                    dx = x;
+                    dy = y;
+                    rot = e;
+                    found = true;
+                }
+    WB_EXPECT(found);
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(dx, dy, rot)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, south, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, north, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("bus_1910_a")}));
+    const u32 bus = WB_MUST(w, cmd::buy_road_vehicle(line, depot)).id;
+    u32 at_south = 0, at_north = 0;
+    bool on_bridge = false;
+    for (int t = 0; t < 30 * 240; ++t) {
+        w.step();
+        for (const Event& e : w.events) {
+            at_south += e.type == EventType::RoadVehicleArrived && e.b == south ? 1u : 0u;
+            at_north += e.type == EventType::RoadVehicleArrived && e.b == north ? 1u : 0u;
+        }
+        w.events.clear();
+        const RoadVehicle* v = w.road_vehicles.get(bus);
+        if (v != nullptr && !v->path.empty() && w.map.tile_y(v->path[v->head_idx].tile) == 117) on_bridge = on_bridge || v->path[v->head_idx].deck_mm > 0;
+    }
+    WB_EXPECT(at_south >= 1);
+    WB_EXPECT(at_north >= 1);
+    WB_EXPECT(on_bridge);
+}
+
+WB_TEST(road_vehicles_say_why) {
+    Sim sim(road_content());
+    RoadGame g;
+    make_road_game(g);
+    sim.world() = g.w;
+    sim.publish();
+    std::shared_ptr<const Snapshot> s = sim.snapshot();
+    WB_EXPECT_EQ(s->road_vehicles.size(), 1u);
+    const std::string before = why_road_vehicle(*s, s->road_vehicles[0]);
+    WB_EXPECT(before.find("depot") != std::string::npos || before.find("Depot") != std::string::npos);
+    bool loading = false;
+    for (int t = 0; t < 30 * 120 && !loading; ++t) {
+        sim.step(1);
+        s = sim.snapshot();
+        const std::string why = why_road_vehicle(*s, s->road_vehicles[0]);
+        loading = why.rfind("Loading at", 0) == 0;
+    }
+    WB_EXPECT(loading);
+    WB_EXPECT(road_vehicle_name(*s, s->road_vehicles[0].id).find("bus") != std::string::npos);
+}
+
+WB_TEST(forty_buses_cost_little) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    w.companies[0].unlimited = true;
+    for (int k = 0; k < 39; ++k) WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    for (int t = 0; t < 30 * 200; ++t) w.step(); // all out of the depot
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int t = 0; t < 30 * 100; ++t) w.step();
+    const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / (30 * 100);
+    u32 out = 0, queued = 0;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        out += w.road_vehicles.at(i).state != RoadState::InDepot ? 1u : 0u;
+        queued += w.road_vehicles.at(i).state == RoadState::Queued ? 1u : 0u;
+    }
+    std::printf("  40 buses on one road: %.1f microseconds a tick; %u out of the depot, %u queued\n", us, out, queued);
+    WB_EXPECT(us < 2000.0);
+}
+
+WB_TEST(stops_and_depots_face_the_road_by_themselves) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    // On the road: a drive-through stop. Beside it, north of the road: a bay opening south.
+    Command c = tool::road_stop(w.map, 40, kRow, false);
+    WB_EXPECT_EQ(c.a[2], kPartBusStop);
+    c = tool::road_stop(w.map, 40, kRow + 1, true);
+    WB_EXPECT_EQ(c.a[2], kPartLorryBay);
+    WB_EXPECT_EQ(c.a[3], kEdgeS);
+    WB_EXPECT(w.plan(c).ok());
+    c = tool::road_depot(w.map, 41, kRow - 1);
+    WB_EXPECT_EQ(c.a[2], kEdgeN);
+    WB_EXPECT(w.plan(c).ok());
 }

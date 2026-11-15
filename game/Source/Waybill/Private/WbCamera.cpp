@@ -98,6 +98,7 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	double Fwd = (Down(Key(0, EKeys::W)) || Down(EKeys::Up) ? 1.0 : 0.0) - (Down(Key(1, EKeys::S)) || Down(EKeys::Down) ? 1.0 : 0.0);
 	double Side = (Down(Key(3, EKeys::D)) || Down(EKeys::Right) ? 1.0 : 0.0) - (Down(Key(2, EKeys::A)) || Down(EKeys::Left) ? 1.0 : 0.0);
 	const double PanSpeed = Target.Dist * T.F(TEXT("cam.pan_speed"), 0.55f) * (Down(EKeys::LeftShift) ? 2.5 : 1.0);
+	if (Fwd != 0.0 && Side != 0.0) { Fwd *= 0.70710678; Side *= 0.70710678; }   // Engine A: a diagonal is no faster
 
 	float MouseX = 0.0f, MouseY = 0.0f;
 	PC->GetInputMouseDelta(MouseX, MouseY);
@@ -122,6 +123,9 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	const double B = FMath::DegreesToRadians(Target.Bearing);
 	const FVector2D FwdDir(FMath::Sin(B), FMath::Cos(B)), SideDir(FMath::Cos(B), -FMath::Sin(B));
 	Target.Look += FwdDir * (Fwd * PanSpeed * DeltaTime + DragFwd) + SideDir * (Side * PanSpeed * DeltaTime + DragSide);
+	// Engine A: the ground grabbed stays under the cursor: the drag moves the view at once, not through the ease (it slid
+	// a tenth of a second behind the hand).
+	if (DragFwd != 0.0 || DragSide != 0.0) { Current.Look += FwdDir * DragFwd + SideDir * DragSide; }
 
 	// Rotate: Q/E. Tilt: R/F. Zoom: wheel, or Z/X.
 	const double Turn = (Down(Key(5, EKeys::E)) ? 1.0 : 0.0) - (Down(Key(4, EKeys::Q)) ? 1.0 : 0.0);

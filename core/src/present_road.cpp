@@ -157,6 +157,7 @@ void road_place(const Map& map, const RoadVehicleView& v, double alpha, double b
     out.exit = s.exit;
     out.move = s.move;
     out.along = s.len > 0 ? off / s.len : 0;
+    out.deck_m = s.deck_mm >= 0 ? s.deck_mm / 1000.0 : -1.0;
     out.valid = true;
     out.x = map.tile_x(s.tile);
     out.y = map.tile_y(s.tile);
@@ -180,7 +181,7 @@ void pose_road_vehicle(const Map& map, const Content& content, const RoadVehicle
         double off = 0;
         locate(v, alpha, back_mm, idx, off);
         road_move_point(v.path[idx], map.width(), off, lane, x, y, hx, hy);
-        z = ground_z(map, terrain, x, y);
+        z = v.path[idx].deck_mm >= 0 ? v.path[idx].deck_mm / 1000.0 : ground_z(map, terrain, x, y); // on a bridge: its road
         if (move != nullptr) *move = v.path[idx].move;
     };
     const double front = vt != nullptr ? vt->guide_front_mm : 1000;

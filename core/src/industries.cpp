@@ -59,15 +59,26 @@ bool cargo_wanted(const World& w, int cargo, u32 except) {
     return false;
 }
 
-u32 alive_of_type(const World& w, u16 type) {
+u32 alive_of_type(const World& w, u16 type) { // (working: a derelict one does not count)
     u32 n = 0;
-    for (u32 i = 0; i < w.industries.slot_count(); ++i) n += w.industries.alive_at(i) && w.industries.at(i).type == type ? 1u : 0u;
+    for (u32 i = 0; i < w.industries.slot_count(); ++i) n += w.industries.alive_at(i) && w.industries.at(i).type == type && w.industries.at(i).state != kIndustryClosed ? 1u : 0u;
     return n;
 }
 
 bool open_in(const IndustryType& it, i32 year) { return (it.year_from == 0 || year >= it.year_from) && (it.year_to == 0 || year <= it.year_to); }
 
-// The industry goes: its tiles are cleared, stations keep what waits.
+// The industry closes: it stands derelict, making and taking nothing, until its yard is cleared.
+void shut_industry(World& w, u32 slot) {
+    Industry& ind = w.industries.at(slot);
+    ind.state = kIndustryClosed;
+    ind.closes_month = static_cast<i32>(w.economy_month()); // (now: when it closed)
+    world_event(w, EventType::IndustryClosed, w.industries.id_at(slot), 0, ind.type);
+    for (u32 s = 0; s < w.stations.slot_count(); ++s)
+        if (w.stations.alive_at(s)) station_update_acceptance(w, s);
+    ++w.meta_revision;
+}
+
+// The derelict yard is cleared: its tiles free again, stations keep what waits.
 void close_industry(World& w, u32 slot) {
     const Industry ind = w.industries.at(slot);
     const IndustryType& it = w.content->industries[ind.type];
@@ -79,7 +90,7 @@ void close_industry(World& w, u32 slot) {
                 t.flags = static_cast<u8>(t.flags & ~kTileBlocked);
             }
     w.industries.destroy(id);
-    world_event(w, EventType::IndustryClosed, id, 0, ind.type);
+    world_event(w, EventType::LandChanged, 0, 0);
     for (u32 s = 0; s < w.stations.slot_count(); ++s)
         if (w.stations.alive_at(s)) station_update_acceptance(w, s);
     ++w.land_revision;
@@ -89,6 +100,10 @@ void close_industry(World& w, u32 slot) {
 // One industry's monthly review: its levels, then whether it is failing.
 void review(World& w, u32 slot, const IndRules& rules) {
     Industry& ind = w.industries.at(slot);
+    if (ind.state == kIndustryClosed) { // derelict: cleared after a while
+        if (static_cast<i32>(w.economy_month()) - ind.closes_month >= kIndustryDerelictMonths) close_industry(w, slot);
+        return;
+    }
     const IndustryType& it = w.content->industries[ind.type];
     const i32 month = static_cast<i32>(w.economy_month());
     const int k3 = month % 3;
@@ -169,7 +184,7 @@ void review(World& w, u32 slot, const IndRules& rules) {
                 ind.failing_months = 0;
                 world_event(w, EventType::IndustryClosing, id, 0);
             } else {
-                close_industry(w, slot);
+                shut_industry(w, slot);
             }
         }
     }
@@ -343,7 +358,7 @@ i32 industry_share3(const IndustryCargo& ic) { return industries_impl::share3(ic
 u8 industry_why(const World& w, const Industry& ind, i32& cargo) {
     const IndustryType& it = w.content->industries[ind.type];
     cargo = -1;
-    if (ind.state == kIndustryClosing) {
+    if (ind.state == kIndustryClosing || ind.state == kIndustryClosed) {
         const std::vector<CargoAmount>& outs = it.kind == IndustryKind::Primary ? it.produce : it.outputs;
         if (!outs.empty()) cargo = outs.front().cargo;
         return kWhyIndClosing;

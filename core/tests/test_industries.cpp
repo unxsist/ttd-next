@@ -135,9 +135,16 @@ WB_TEST(neglected_industries_close_with_notice) {
     std::printf("  notice after %d months, closed after %d\n", notice_month, closed_month);
     WB_EXPECT(notice_month > 60 && notice_month < 130);
     WB_EXPECT(closed_month == notice_month + 12);
-    // One of the two closed; the other, now the last colliery while the power station wants coal, stays.
-    const bool a_alive = w.industries.get(a) != nullptr;
-    const bool b_alive = w.industries.get(b) != nullptr;
+    // One of the two closed: it stands derelict (making nothing) for five years, then its yard is cleared.
+    const bool a_alive = w.industries.get(a) != nullptr && w.industries.get(a)->state != kIndustryClosed;
+    const bool b_alive = w.industries.get(b) != nullptr && w.industries.get(b)->state != kIndustryClosed;
+    const u32 shut = a_alive ? b : a;
+    WB_EXPECT(w.industries.get(shut) != nullptr && w.industries.get(shut)->state == kIndustryClosed);
+    for (int m = 0; m < kIndustryDerelictMonths - 1; ++m) next_month(w);
+    WB_EXPECT(w.industries.get(shut) != nullptr);
+    next_month(w);
+    next_month(w);
+    WB_EXPECT(w.industries.get(shut) == nullptr);
     WB_EXPECT(a_alive != b_alive);
     const u32 last = a_alive ? a : b;
     for (int m = 0; m < 120; ++m) month(w, last, coal, 0);

@@ -1209,17 +1209,17 @@ void plan_remove_road(World& w, const Command& c, bool exec, Plan& plan) {
         motorway_corridor_of(m, motorway_gone, was);
         // The motorway left round it (its centre-line tiles after this command).
         std::vector<RoadItem> left_items;
-        std::vector<u32> near;
+        std::vector<u32> round_tiles;
         for (const u32 ti : was)
             for (i32 dy = -3; dy <= 3; ++dy)
                 for (i32 dx = -3; dx <= 3; ++dx)
-                    if (m.has_tile(m.tile_x(ti) + dx, m.tile_y(ti) + dy)) near.push_back(m.tile_index(m.tile_x(ti) + dx, m.tile_y(ti) + dy));
-        std::sort(near.begin(), near.end());
-        near.erase(std::unique(near.begin(), near.end()), near.end());
+                    if (m.has_tile(m.tile_x(ti) + dx, m.tile_y(ti) + dy)) round_tiles.push_back(m.tile_index(m.tile_x(ti) + dx, m.tile_y(ti) + dy));
+        std::sort(round_tiles.begin(), round_tiles.end());
+        round_tiles.erase(std::unique(round_tiles.begin(), round_tiles.end()), round_tiles.end());
         std::vector<std::pair<u32, u16>> after; // what this command leaves on the tiles it changes
         for (const TileChange& tc : ch) after.push_back({tc.index, tc.after.road});
         std::sort(after.begin(), after.end());
-        for (const u32 k : near) {
+        for (const u32 k : round_tiles) {
             u16 road = m.tile_at(k).road;
             const auto it = std::lower_bound(after.begin(), after.end(), std::pair<u32, u16>{k, 0});
             if (it != after.end() && it->first == k) road = it->second;

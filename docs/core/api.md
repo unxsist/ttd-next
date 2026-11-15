@@ -1750,3 +1750,536 @@ back to open ground at the edge.
 - `LayTrack`, `BuildPlatform` and `BuildDepot` clear the trees, hedges and props that stand on
   the tiles they build on (and the scattered forest there). The M1 commands still do not.
 - Verified with GCC, Clang and MSVC.
+
+## 19. Destinations and transfers (night 3)
+
+Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinations-and-transfers.md).
+Passengers, mail and freight go to **places** (towns and industries), choose their way over the
+company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
+Status: this section is the contract; what is on main is marked *(landed)*, the rest is the
+interface the engine and the interface can build against now.
+
+### 19.1 The rule
+
+```cpp
+sim.submit(cmd::set_demand(1));   // 1 destinations, 0 anywhere (slice 1). Map files: `rules destinations`
+```
+
+- `World::demand_rule`, `Snapshot::demand_rule`. **New county games use destinations**; old saves
+  and Hollowbrook stay on *anywhere* and play exactly as before (same hashes). Set it at the start
+  of a game; switching later works (waiting cargo becomes *anywhere* when switching off; when
+  switching on, what waits keeps going anywhere and new cargo gets destinations).
+- Command number 80 (`CmdType::SetDemand`). Core 2 owns 80 to 99.
+
+### 19.2 Places
+
+```cpp
+using PlaceRef = u32;                                   // wb/demand.h
+PlaceRef place_town(u32 town_id);                       // = town_id
+PlaceRef place_industry(u32 industry_id);               // = industry_id | kPlaceIndustryBit
+bool place_is_industry(PlaceRef p);  u32 place_id(PlaceRef p);
+constexpr PlaceRef kPlaceNone = 0xFFFFFFFF;             // "anywhere" for a packet's destination
+std::string wb::place_name(const Snapshot&, PlaceRef);  // "Elmby", "Northfield Power Station"
+bool wb::present::place_centre(const Snapshot&, PlaceRef, double& x_m, double& y_m); // for the overlay
+```
+
+### 19.3 What the screen reads
+
+**The demand overlay**: `Snapshot::flows` (`std::vector<FlowView>`), rebuilt each snapshot from
+the places' monthly tables; only flows with a potential or anything carried or waiting:
+
+| `FlowView` field | |
+|---|---|
+| `from`, `to` | places (`to` is never *anywhere*) |
+| `cargo` | index into `Content::cargo` |
+| `potential` | units a month that would travel if served (the gravity rule) |
+| `carried_month`, `carried_last_month` | units delivered at `to`, by every company |
+| `waiting` | units of it waiting at stations now |
+| `state` | `FlowState::Unserved` (nothing carried or waiting), `Served`, `Stuck` (some wait and cannot get there) |
+
+Draw `Served` flows in the network colour with a width from `carried_last_month`, `Unserved` ones
+as faint dashed arcs with a width from `potential`, `Stuck` ones in the warning colour. Hide flows
+with a potential under a few units a month at county zoom. `why_flow(snapshot, flow)` gives the
+sentence for the hover: "About 120 people a month would travel from Madderbridge to Elmby. You
+carry none of them: no line of yours connects the two."
+
+**The town window**: `TownStatus::destinations` (`std::vector<DestinationView>`), its top eight by
+potential plus any other place carried to, sorted by potential (then id). Fields: `to`, `cargo`,
+`potential`, `carried_month`, `carried_last_month`, `waiting`, `state` (as a flow). Industries have
+the same for their freight: `IndustryStatus::destinations`.
+
+**The station window**: per cargo, `CargoStatus::groups` (`std::vector<WaitingGroup>`), the
+waiting cargo grouped by destination and next stop, largest first:
+
+| `WaitingGroup` field | |
+|---|---|
+| `to` | the place they go to, or `kPlaceNone` (anywhere: no destination they can reach) |
+| `target` | the station of `to` they make for (`kNoId` for anywhere) |
+| `next` | the station where they next get off: a change or `target`; `kNoId` = they cannot get there |
+| `amount` | units |
+| `oldest_ticks` | how long the longest of them has waited here |
+
+`why_waiting(snapshot, station_id, cargo, group)`: "42 passengers for Elmby wait for a train to
+Madderbridge, where they change." / "8 passengers for Upper Lark cannot get there: none of your
+lines from here reaches a station in Upper Lark that takes passengers." `waiting` stays the
+total; `CargoStatus::transferred_last_month` counts units that changed here.
+
+**Money**: leg payments are income like any other (`Books::income`, the line's and the vehicle's
+income). `LineStatus::leg_income_month`, `leg_income_last_month` say how much of a line's income
+came from legs that ended in a change, for the line window's note ("¤1,240 of it from passengers
+who changed to other lines").
+
+**Events**: `CargoTransferred` (80): `a` vehicle id, `b` station, `c` cargo, `d` units, `value`
+the leg's money: show it as a floating number at the station like `CargoDelivered`. Event
+`mode` (core 1) says which pool the vehicle id is in.
+
+### 19.4 For vehicle pools of other modes (cores 1, 4, 5)
+
+A road vehicle, ship or aircraft at a stop calls `carrier_exchange(w, carrier, vehicle_id, mode,
+stop_index)` every `kLoadStep` exactly as a train does, and its line is an ordinary `Line`.
+Routing counts vehicles per line through `for_each_line_vehicle` in `core/src/demand.cpp`:
+add your pool's loop there (one line). Nothing else is mode-specific.
+
+### 19.5 Saving
+
+The destinations state (the rule, packets with destinations, link counts, the places' monthly
+tables) is written in a tagged block at the end of the state stream (`'DEST'`), only when the
+rule is on or anything of it exists, so games on the anywhere rule keep their exact stream and
+hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascending tags.
+
+## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
+
+> **Status: draft interface, 2026-11-15.** Names below are what the code will use; the
+> code lands piece by piece (each piece's heading gets "(on main)" when it is). Rules in
+> `docs/mechanics/14-road-vehicles.md` section 7. Headers: `wb/station.h` (parts),
+> `wb/road.h` (roads, road vehicles), `wb/present/road_pose.h`.
+
+### 20.1 The shared model: modes, carriers, parts (agreed with cores 2, 4, 5)
+
+- **Modes**: `enum Mode : u8 { kModeRail = 0, kModeRoad = 1, kModeWater = 2, kModeAir = 3 }`.
+  `VehicleType::mode` (roster key `mode road|water|air`; default rail), `Line::mode` (set by
+  `LineSetConsist` from its vehicles; mixing modes is `Err::ModeMismatch`), `Depot::mode`,
+  `Event::mode` (which pool an event's vehicle id is from: train ids, road vehicle ids, ship and
+  aircraft ids are separate and may be equal).
+- **Carriers**: every vehicle that carries cargo derives from `struct Carrier` (owner, line,
+  vehicles, cargo loads, last_station, money this month and last, income total, built year,
+  price paid, ...). `Train : Carrier`, `RoadVehicle : Carrier` (`World::road_vehicles`), and
+  core 4's `Ship`, core 5's `Aircraft`. Loading, unloading, transfers and payment are one
+  function for every mode, `carrier_exchange(World&, Carrier&, id, mode, stop_index)` (core 2
+  owns what it does).
+- **Lines** are the same for every mode: stations in order, round and round. A non-rail line's
+  consist is exactly one vehicle type.
+- **Station parts** (`wb/station.h`):
+
+  ```cpp
+  enum StationPartKind : u8 { kPartRail = 0 /* views only: platforms stay Station::tiles */,
+                              kPartBusStop = 1, kPartLorryStop = 2,   // drive-through, on a straight road
+                              kPartBusBay = 3, kPartLorryBay = 4,     // off the road, opening onto it
+                              kPartQuay = 5 /* core 4 */, kPartAirport = 6 /* core 5 */ };
+  struct StationPart { u8 kind; i16 x0, y0; u8 w, h; u8 rot; i16 built_year; u32 extra; };
+  // Station::parts, in the order built
+  i32 part_reach_tiles(u8 kind);                       // road parts 8, quay 8, airport (core 5)
+  bool part_takes(const Content&, u8 kind, u32 cargo);  // bus parts: passengers, mail; lorry parts: freight, mail
+  ```
+
+  `rot`: drive-through stop 0 = the road runs north-south, 1 = east-west; a bay, a quay, a depot:
+  the edge its opening faces (0 S, 1 E, 2 N, 3 W, the `MapObject::rot` sense: the art's -Y
+  front faces that way). Every part tile has `Tile::station` = the station's slot + 1. A
+  drive-through stop's tile keeps its road (`Tile::road`, a straight); a bay's or a road depot's
+  tile has no road of its own: the road tile in front of it has an arm pointing in.
+- **Catchment** = the platform tiles' reach (12) united with each part's rectangle grown by
+  `part_reach_tiles`. `station_reaches(map, station, tile)` already answers for all of it.
+- **Joining**: every part-building command takes a station argument: `-1` joins the company's
+  station with a platform tile or part within 4 tiles (`kStationJoinTiles`, nearest first, from
+  the new part's rectangle), `-2` makes a new station, an id joins that station (it must be the
+  company's and within 16 tiles, `kStationJoinFarTiles`).
+- **Saving**: new state goes in tagged optional blocks at the end of the save stream (`u32 tag,
+  u32 byte_count, payload`, ascending tags, only when non-empty). Mine is `'ROAD'`: station
+  parts, line and depot modes, road vehicles. A game without them saves exactly as before.
+
+### 20.2 Commands (numbers 60-79)
+
+| Factory | Type | Does |
+|---|---|---|
+| `tool::drag_road(map, content, year, ax, ay, bx, by, opt)` | `BuildRoad` 60 | from tile a to tile b along the axes, one right-angle corner (`opt.bend_late`: the leg along y first), `opt.cls` 2 street (default) or 3 main road. ext: `x, y, arms` per tile. Plan items `PlanWhat::Road`: one per tile with `piece` = the arms it gains (S 1 E 2 N 4 W 8), `Keep` where it has them |
+| `tool::drag_road_remove(map, ax, ay, bx, by, opt)` | `RemoveRoad` 61 | the same route; takes the company's own arms away (a fifth back) |
+| `cmd::build_road_stop(x, y, kind, rot, station)` | `BuildRoadStop` 62 | a bus or lorry stop (kind 1, 2: on a straight road tile; rot ignored) or bay (kind 3, 4: on free land, opening to `rot`; the road tile in front gains the arm in). Result id = station |
+| `cmd::remove_road_stop(x, y)` | `RemoveRoadStop` 63 | the part goes (the road stays); the station goes with its last part. Refused while a vehicle stands there |
+| `cmd::build_road_depot(x, y, door)` | `BuildRoadDepot` 64 | a road depot opening to edge `door`. Result id = depot (`Depot::mode` 1). Removed with `cmd::remove_depot` |
+| `cmd::buy_road_vehicle(line, depot)` | `BuyRoadVehicle` 65 | builds the line's vehicle in the depot; it leaves when the door is clear. Result id = road vehicle. Plan: price, `info` capacity |
+| `cmd::sell_road_vehicle(v)` | `SellRoadVehicle` 66 | in a depot; the plan's cost is minus its value |
+| `cmd::road_vehicle_set_line(v, line)` | `RoadVehicleSetLine` 67 | onto another road line, or out of the depot again |
+| `cmd::road_vehicle_to_depot(v, depot)` | `RoadVehicleToDepot` 68 | `depot` -1: the nearest by road |
+
+`CreateLine`, `LineAddStop`, `LineSetConsist`, `LineClearStops`, `DeleteLine` are shared with
+trains. Every building command above has a plan (ghost, price, every problem with its tile and
+`err_text` sentence) and is undoable. New `Err`s: `ModeMismatch`, `NotARoad` (a drive-through
+stop needs a straight road), `RoadJunction`, `NoRoadAccess` (a bay or depot must open onto a
+road), `NoStopForCargo` (n1 = the line stop whose station has no part for the cargo),
+`TooSteep` (n1 = metres), `RoadNotOwned` (a town's road cannot be removed).
+
+### 20.3 Road vehicles in the snapshot
+
+`Snapshot::road_vehicles`: `std::vector<present::RoadVehicleView>`, one per road vehicle on the
+map and in depots:
+
+| Field | |
+|---|---|
+| `id`, `type`, `owner`, `line` | `type` indexes `Content::vehicles`; `VehicleType::asset` is the body's art id, `trailer_asset` / `trailer_length_mm` an articulated lorry's trailer |
+| `state` | `RoadState`: `InDepot`, `LeavingDepot`, `EnteringDepot`, `Driving`, `Braking`, `Starting`, `Queued` (waiting behind a vehicle at a stop or bay), `Loading` (at its place: doors open), `Crossing` (waiting at a level crossing), `BrokenDown`, `NoRoute`, `Idle` |
+| `station`, `next_station`, `depot`, `slot` | where it stands or last stood, where it goes; at a stop the place it uses (0, 1) |
+| `path`, `head_idx`, `head_off`, `frac_q`, `last_move_q`, `speed_q`, `odometer_mm`, `length_mm` | position, opaque: give the view to the pose functions |
+| `load`, income and cost this month and last, `age_years`, `life_years`, `reliability`, `value`, `reason` | as `TrainView` |
+
+**Placing it** (`wb/present/road_pose.h`), with `alpha` exactly as for trains:
+
+```cpp
+present::RoadVehiclePose pose;
+present::pose_road_vehicle(map, content, view, alpha, pose);
+// pose.body (Xform: mid-length, on the ground at the lane centre, forward, up with the gradient),
+// pose.has_trailer / pose.trailer, pose.rolled_m, pose.steer_rad, pose.lane_m, pose.visible
+present::RoadPlace at;
+present::road_place(view, alpha, behind_m, at);  // the raw placement `behind_m` behind the front:
+// at.x, at.y (tile), at.entry, at.exit (Edge: 0 S, 1 E, 2 N, 3 W; entry == exit: turning round),
+// at.along (0..1 along this tile's movement), at.kind (straight, left, right, turn round, bay, depot)
+```
+
+The engine may place vehicles on its own road geometry from `road_place` (the front, the middle
+and an articulated trailer's kingpin), the way ambient cars are placed; `pose_road_vehicle` is the
+reference. Keep left; `present::road_lane_offset_m(surface, cls, year)` gives the half-lane
+offset ambient traffic uses (earth or gravel lane 0.75 m, setts 1.15, tar before 1950 1.4,
+tarmac 1.5, a class 3 cycle street from 1990 0.9, a class 2 shared street from 2030 1.0, a marked
+main road 1.85). Queued vehicles keep at least 1.5 m between bumpers.
+
+**Events** (`Event::mode` 1): `RoadVehicleBought` (v, depot, value price), `RoadVehicleLeftDepot`
+(v, depot), `RoadVehicleArrived` (v, station), `RoadVehicleDeparted` (v, station),
+`RoadVehicleEnteredDepot` (v, depot), `RoadVehicleSold` (v, value), `RoadVehicleBrokeDown` (v),
+`RoadVehicleLost` (v, station); `CargoDelivered` with mode 1.
+
+**Stations**: `StationView::parts` (the `StationPart`s) and `StationStatus::slots` (per part, a
+bit per standing place that a vehicle holds now). Depots: `DepotView::mode`; a road depot's
+`entry` is its door.
+
+### 20.4 Roads for the engine
+
+Player roads are ordinary `Tile::road`; `Tile::owner` is the company on a road it built
+(0xFF a town's). Nothing else changes for drawing roads. Under a bay or a road depot there is no
+road; the road tile in front has an arm pointing at it (draw it as the entrance).
+
+## 21. Aircraft, airports and big maps (night 3, Core 5)
+
+> **Status: draft, 15 November. Interface first, code following.** The rules are
+> `docs/mechanics/18-aircraft-and-airports.md`. Station parts, `Carrier`, `Line::mode`,
+> `VehicleType::mode` and `Event::mode` are Core 1's (`wb/station.h`, its section); this section
+> uses them. Names below are what the code will have; anything that changes is marked here.
+
+### 21.1 Airports on the map
+
+An airport is one station part (`StationPart`, kind `kPartAirport`): `x0, y0, w, h` its
+footprint in tiles (already rotated: w is the x extent), `rot` 0..3, `built_year`, `extra` = the
+layout index into `Content::airports`. At rot 0 the runway runs north-south; `rot` turns it
+counter-clockwise like a map object. Every tile of the footprint has `Tile::station` = the
+station's slot + 1 and `kTileBlocked`; the land under it is level at `Airport::level`.
+
+`snap->map->airports` lists every airport (`present::AirportView`):
+
+| Field | |
+|---|---|
+| `station` | its station id |
+| `layout` | index into `Content::airports` (`AirportLayout`: `id`, `name`, `year_from`, `surface` grass/paved/jet, runway width and length in tiles, stands, noise footprint, price) |
+| `x0, y0, w, h, rot` | the footprint, as the part |
+| `level` | the level (m) the whole footprint stands at |
+| `built_year` | the year it was built: runway and approach lights from 1950 (`lights`) |
+| `wind_end` | the runway end aircraft land towards now: 0 = the end at the layout's north (rot 0), 1 = south. Changes at the start of an economy month |
+| `runway_busy`, `stands_taken` | for the windsock and the tower's mood |
+
+**What to draw** comes from the core, so the engine never interprets the layout grid:
+
+```cpp
+wb::present::AirportDraw d;
+wb::present::airport_draw(content, view, d);
+for (const auto& p : d.pieces) {   // one per tile (runway rows: one per row, the full width)
+    // p.asset   e.g. "airport_rwy_jet_threshold", "airport_taxi_corner", "airport_apron_stand"
+    // p.pos     metres, the piece's centre at the airport's level; p.yaw_deg as object_yaw_deg
+    // p.kind    Runway, Taxiway, Hold, Apron, Stand, Grass
+}
+for (const auto& o : d.objects) {  // terminal, tower, hangar, shed, windsock: registry objects
+    // o.asset, o.pos (footprint centre), o.yaw_deg
+}
+// d.edge_lights, d.approach_lights: positions and yaw of airport_light_edge / airport_light_approach
+```
+
+Runway pieces along each runway, from the end aircraft land towards first: `_end` (2 rows),
+`_threshold` (2), `_tdz` (3), `_aim` (2), `_tdz` (3), then `_mid` and `_gap` alternating, and the
+same mirrored from the other end. Surface prefix by layout: `airport_rwy_grass_*`,
+`airport_rwy_paved_*`, `airport_rwy_jet_*` (the art kit; widths 3, 4 and 6 tiles).
+
+**Building** (Core 5's commands are 140..159):
+
+| Factory | Does |
+|---|---|
+| `cmd::build_airport(x, y, rot, layout, station)` | an airport with its south-west tile at (x, y); `station` -1 joins (Core 1's join rule), -2 a new station, or an id. Plan: `items` every footprint tile, `d[4]` the earthworks per corner, `cost_earth`, `info[0]` houses in reach, `info[1]` people, `info[2]` houses under the noise footprint, `info[3]` the town (or kNoId); `Plan::noise` the footprint rectangle (x0, y0, x1, y1) and `Plan::noise_houses` the object ids of the houses inside, for the ghost |
+| `cmd::remove_airport(station)` | refused while an aircraft is on the ground there or bound for it |
+| `cmd::buy_aircraft(line, station)` | one of the line's type into that airport's hangar; `TrainBought`-like event `AircraftBought` |
+| `cmd::sell_aircraft(id)` | in a hangar or at a stand |
+| `cmd::send_aircraft_to_hangar(id)` | it flies to the nearest airport of its line and stays in the hangar |
+
+Errors (sentences in `err_text`, Why? wording in `why_problem`): `AirportTooSteep` (n1 metres),
+`TownRefusesNoise` (n1 town, n2 houses), `RunwayTooShort` (n1 the station, n2 the tiles it needs),
+`AirportsTooClose`, `AircraftUsingIt`, `NotAnAirport`; things in the way use the existing
+errors (`BuildingInTheWay`, `TrackInTheWay`, `WaterInTheWay`, ...).
+
+Lines: an air line is a `Line` with `mode == 3`, stops at stations that have an airport; its
+consist is one aircraft type. `line_add_stop` refuses a station without an airport for an air
+line.
+
+### 21.2 Aircraft in the snapshot
+
+`snap->aircraft` has one `present::AircraftView` per aircraft:
+
+| Field | |
+|---|---|
+| `id` | stable for its life (`wb::pool_index` for a dense index) |
+| `type` | vehicle type index; `content.vehicles[type].asset` is the mesh (`aircraft_1922_biplane_a`, ...) |
+| `owner`, `line` | |
+| `phase` | `wb::AirPhase` (below) |
+| `station` | the airport it is on (ground phases), else kNoId; `next_station` where it is bound |
+| `stand` | the stand it holds or is taxiing to (-1 none) |
+| `runway_end` | when it holds or uses a runway: which end it lands or takes off towards (as `wind_end`) |
+| `x_mm, y_mm, z_mm`, `heading` | now; `prev_*` the same one tick earlier (heading: binary angle, 0 north, 16384 east) |
+| `speed_q`, `climb_q`, `turn` | speed along its heading (Q16 mm/tick), vertical speed (Q16 mm/tick, + up), heading change last tick |
+| `load_passengers`, `load_mail`, money fields, `reason` | as TrainView (income this month and last, value, age) |
+| `gear_down` | the simulation's gear state (down on the ground, up from 150 m on the climb, down from the final fix) |
+
+`AirPhase`: `InHangar`, `AtStand`, `TaxiOut`, `HoldShort`, `TakeoffRoll`, `Climb`, `Cruise`,
+`Descent`, `Holding`, `Approach`, `Landing`, `TaxiIn`. (Pushback is part of `TaxiOut`'s first
+seconds: the aircraft moves backwards off the stand; `speed_q` is negative then.)
+
+**Pose** (`wb/present/air.h`):
+
+```cpp
+wb::present::AircraftPose p;
+wb::present::pose_aircraft(view, alpha, p);   // alpha as for trains
+// p.body: pos (metres; z is the altitude above level 0, the wheels' contact point with gear down:
+//         the asset's origin), forward, up. Pitch and bank are the core's: pitch from climb_q,
+//         bank from turn (at most 30 degrees), the flare's nose-up on landing, rotation on take-off.
+// p.speed_m_s, p.rolled_m (wheel angle = rolled_m / radius on the ground), p.gear (0 up .. 1 down,
+// eased over 8 s), p.on_ground
+```
+
+**Altitude is the simulation's and is already compressed**: cruise levels are 150 m (biplane)
+to 500 m (widebody), approach from 120 m, hold stacks 60 m apart. Draw what the pose says; do not
+scale it again.
+
+**Events** (with `Event::mode` = 3): `AircraftBought` (a id, b station, value price),
+`AircraftPushback` (a, b station), `AircraftTookOff` (a, b station, c runway end),
+`AircraftLanded` (a, b station, c runway end), `AircraftAtStand` (a, b station, c stand),
+`AircraftHolding` (a, b station: it began to circle), and the shared `CargoDelivered` with
+mode 3, plus `AircraftLandingFee` (a, b station, value).
+
+### 21.3 Aircraft types
+
+`VehicleType` with `mode == 3` (air): `capacity` passengers, `capacity2` mail (second cargo
+`cargo2`), `max_speed_mm_s` cruise, and an `air` block: `approach_mm_s`, `cruise_level_m`,
+`runway_surface` (0 grass, 1 paved), `runway_tiles` (length needed), `landing_fee`,
+`climb_permille` / `sink_permille` (gradients), `turn_rate` (binary angle per tick). The six types
+and their numbers are in spec 18, 4.3.
+
+### 21.4 Undo, saving
+
+`build_airport` is undone like any build (land, objects, station, money); an airport with an
+aircraft on it cannot be undone (`AircraftUsingIt`). Aircraft and airports are saved, loaded and
+hashed with the world (snapshot version bumps).
+
+### 21.5 Big maps (4,096 tiles)
+
+Maps up to 4,096 x 4,096 tiles (32.8 km): `kMaxMapSize` 4,096. Measured numbers (memory per
+tile, chunk storage, generator time, tick cost with many towns and vehicles, save size) follow
+here when measured. The big county: `county --seed 5 --size 4096` (several cities, countryside
+regions, a coast when Core 4's coast is in).
+
+**For the engine's streaming (Engine B)**, `wb/present/farfield.h` (coming):
+
+| Call | Gives |
+|---|---|
+| `summarize_chunk(map, cx, cy, ChunkSummary&)` | for one 32 x 32 chunk: lowest, highest and mean level, the dominant ground cover, how much is water, forest, fields, built-up, track and road (per mille), and how many objects stand in it |
+| `height_grid(map, x0, y0, step, nx, ny, out_dm)` | a coarse grid of natural heights (decimetres) for far terrain, any step in tiles |
+| `town_footprints(snap, out)` | per town: bounding rectangle of its buildings, centre, population, buildings by height class, tallest, its level: for town impostors |
+| `objects_in_chunk(map, cx, cy, out)` | the object ids standing in a chunk (an index the core keeps), so the near field streams objects by chunk instead of walking the whole pool |
+| `Map::chunk_unchanged` (12.1) | as before: rebuild a chunk only when it changed |
+## 22. Water: canals, locks, quays, ships (night 3, core 4)
+
+The rules are `docs/mechanics/15-water.md`. Headers: `wb/water.h` (tiles, classes, locks),
+`wb/present/ship.h` (ship and lock views and poses), the factories in `wb/command.h`, the tools
+in `wb/tool.h`. **Status: draft interface, published before the code (15 Nov).** Names
+and fields below are what lands; anything marked *later* is not there tonight.
+
+### 22.1 Water on the map
+
+Water is what it was: `Tile::ground == Water`, surface at `Tile::water_level` (metres). Draw the
+water plane there; the terrain is below it. New: **what kind of water** a tile is, in the low
+bits of `Tile::ground_var` on water tiles (the bits were always 0 on water, so every existing map
+and golden is unchanged):
+
+```cpp
+#include "wb/water.h"
+u8 k = wb::water_work(tile);        // kWorkNone (natural: river, pond, sea), kWorkCanal, kWorkLock
+wb::Edge e = wb::water_work_edge(tile); // canal: the side its towpath is on; lock: towards the high end
+u8 c = wb::water_class(map, x, y);  // kWaterNone 0, kWaterCanal 1, kWaterRiver 2, kWaterSea 3 (derived)
+bool sea = wb::water_is_sea(map, x, y); // natural water at the county's sea level and joined to the map's sea edge
+```
+
+- **Canal tiles**: ground Water, `water_level` = the canal's surface; copings 1 m above it; 6 m of
+  water centred in the tile along the canal's way; towpath (1.6 m) on edge `water_work_edge`. Its
+  ways out: every neighbour that is water at the same level and not a lock's side (a canal draws
+  straight, corner, T, cross and end pieces from that). The land's corners are unchanged (a
+  canal is a cut and a bank, like track's formation): draw the cut walls down from the land to
+  the copings, or the embankment up to them.
+- **Lock tiles**: ground Water, `water_level` = the lock's **low** level; the row's axis is
+  `water_work_edge`'s. Its live state (chamber level, gates) is in the snapshot (22.5).
+- **Sea**: natural water whose `water_is_sea` is true (surf, swell, the coast line on screen).
+  The coastline is where sea tiles meet land; beaches are `Sand` tiles a metre above the sea,
+  cliffs are land that rises 3 to 4 m an edge from the water.
+
+### 22.2 Canals
+
+```cpp
+wb::Command c = wb::tool::drag_canal(map, content, x0, y0, x1, y1, bend_late); // a straight run or an L
+wb::Plan p = sim.plan(c);   // items: one per tile (Build / Keep), d[4] = land minus copings per corner
+if (p.ok()) sim.submit(c);
+```
+
+`CmdType::BuildCanal` (120): `a0` level of the water, `ext` the tiles in order (x, y pairs).
+`RemoveCanal` (121): `a0..a3` a tile rectangle. Prices: `balance::kCanalTile` 450 and earthworks
+as for track; salvage 20 %.
+
+### 22.3 Locks
+
+```cpp
+wb::Command c = wb::tool::lock(map, x, y, up_edge, length);     // (x, y) the low end tile; length 3..6
+wb::Command s = wb::tool::suggest_lock(map, x, y);              // the best lock through or next to that tile, or an empty command
+```
+
+`BuildLock` (122): `a0 x, a1 y, a2 up Edge, a3 length`. Result id = lock. `RemoveLock` (123):
+`a0` lock id. Price `kLockBase` 2,500 + `kLockPerMetre` 900 x rise + `kLockTile` 300 a tile.
+`World::locks` is a `Pool<Lock>` (`wb/water.h`): `x, y, up, length, low, rise` and its cycle.
+
+### 22.4 Quays and shipyards
+
+A quay is a station part (`StationPart`, kind `kPartQuay` 5, core 1's section 20): a row of 1 to 8
+tiles, one deep, `rot` = the edge its front faces (towards the water; 0 S, 1 E, 2 N, 3 W).
+
+```cpp
+wb::Command q = wb::tool::quay(map, x, y, rot, length, station);   // station: -1 nearest of the company, -2 new, or an id
+wb::Command d = wb::tool::shipyard(map, x, y, rot);
+```
+
+`BuildQuay` (124): `a0 x, a1 y` (first tile; the row runs east for `rot` S/N, north for E/W),
+`a2 rot, a3 length, a4 station`. `RemoveQuay` (125): `a0..a3` rectangle. `BuildShipyard` (126):
+`a0 x, a1 y, a2 rot`: a `Depot` with `mode` 2, `entry` = rot. `RemoveShipyard` (127): `a0` depot.
+A quay tile's ground becomes `Paving`, `Tile::station` = station slot + 1; a shipyard's tile
+`Tile::depot`. Draw the quay edge at the tile's front edge, its top at the tile's land height
+(1 to 3 m over the water in front). Catchment 8 tiles round a quay tile.
+
+### 22.5 Ships and locks in the snapshot
+
+```cpp
+for (const wb::present::ShipView& s : snap->ships) {
+    wb::present::ShipPose pose;
+    wb::present::pose_ship(map, content, s, alpha, pose);
+    // content.vehicles[s.type].asset is the mesh; pose.pos (x, y, z: middle of the hull, at the waterline),
+    // pose.forward (unit, horizontal), pose.up (0, 0, 1), pose.speed_m_s, pose.visible
+}
+for (const wb::present::LockView& l : snap->locks) {
+    wb::present::LockPose lp;
+    wb::present::pose_lock(l, alpha, lp);   // lp.chamber_z (m), lp.gate_low_open, lp.gate_high_open (0 shut .. 1 open)
+}
+```
+
+`ShipView`: `id` (stable), `type` (index into `Content::vehicles`; `asset` is the mesh id),
+`owner`, `line`, `state` (`ShipState`), `reason` (`WaitReason`), `station` (the station whose quay
+it is berthed at, else kNoId), `quay` (that part's index), `lock` (the lock it waits for or is in),
+`speed_q`, `load` (units aboard) and `capacity`, `income_month`, `income_last_month`, and opaque
+path fields for the pose. Ships waiting inside a shipyard are listed with state `InDepot` and
+`pose.visible == false`.
+
+`ShipState`:
+
+| State | Meaning | On screen |
+|---|---|---|
+| `InDepot` | bought, in the shipyard | hidden |
+| `Leaving` | sliding out of the shipyard onto the water | launch |
+| `UnderWay` | moving along its route | bow wave and wake by speed |
+| `Slowing` | braking for a berth, a lock or a held berth | |
+| `Turning` | turning on the spot (at a berth or before reversing its way) | slow rotation, stern wash |
+| `WaitingLock` | holding at a lock's gate | idle |
+| `InLock` | in the chamber; its z follows the chamber's water | |
+| `WaitingBerth` | holding off a quay another ship holds | |
+| `Berthed` | alongside a quay, loading and unloading | cranes, mooring lines |
+| `NoRoute`, `Idle` | no water leads to its next stop / no line | |
+
+**The pose is continuous.** The simulation moves a ship along straight lines between waypoints
+(tile middles where the heading changes, a lock's gates and middle, the berth point); `pose_ship`
+rounds every corner with a circular arc (the arc starts up to 40 m before the corner, never more
+than half of either straight), so the heading changes smoothly. `alpha` interpolates between
+ticks exactly as for trains (section 4). A ship turning on the spot rotates about its middle.
+`pose.z` is the water surface under the ship (in a lock, the chamber's level as it moves).
+
+`LockView`: `id`, `x, y, up, length, low, rise` (static), `phase` (`LockPhase`: `RestLow`,
+`RestHigh`, `Closing`, `Filling`, `Emptying`, `Opening`), the phase's start and end tick, the
+`ship` in it (kNoId). `pose_lock` turns that into the chamber's water height and both gate pairs'
+opening (0..1); swing the gate leaves by it.
+
+### 22.6 Lines and ships
+
+```cpp
+sim.submit(wb::cmd::create_line());
+sim.submit(wb::cmd::line_add_stop(line, station_a, 0, 0));   // stations with a quay
+sim.submit(wb::cmd::line_add_stop(line, station_b, 0, 0));
+sim.submit(wb::cmd::line_set_consist(line, {barge_coal}));    // one ship type: the line becomes mode 2
+sim.submit(wb::cmd::buy_ship(line, shipyard));                // BuyShip (128); result id = ship, event ShipBought
+```
+
+`SellShip` (129, `a0` ship, in its shipyard), `ShipSetLine` (130, `a0` ship, `a1` line or -1),
+`ShipToDepot` (131, `a0` ship, `a1` shipyard or -1). The plan of `buy_ship` gives price,
+capacity and whether the ship can reach the line's quays from the shipyard (`Err::NoWaterRoute`,
+`Err::ShipTooBig` with the tile of the lock or canal in the way).
+
+Events (`Event::mode` 2): `ShipBought` (ship, shipyard, value price), `ShipLeftDepot`, `ShipArrived`
+(ship, station), `ShipDeparted`, `ShipEnteredDepot`, `ShipSold` (value), `ShipLost` (ship, station);
+`CargoDelivered` with mode 2; and `LockCycle` (a lock, b `LockPhase`, c ship): a gate's creak, the
+rush of water; `ShipHorn` (a ship) as it leaves a berth or calls at a lock.
+
+### 22.7 What a ship's numbers are
+
+Roster rows (`content/vehicles.wbveh`, `mode water`): `length`, `beam` (mm), `waters canal|river|sea`,
+`max_speed`, `capacity <cargo> <units>`, `price`, `running_cost`, `life`, `years`. One row per
+asset and cargo (`barge_coal`, `barge_grain` ... asset `ship_barge_1850_a`); the buy window groups
+by `asset`.
+
+### 22.8 Why not (`wb::Err`, sentence from `err_text`, numbers in `n1`, `n2`)
+
+| Err | Sentence (n1, n2) |
+|---|---|
+| `CanalLandTooHigh` | The land here is n1 m above the canal's banks (a cutting can be 3 m): a lock lifts the canal |
+| `CanalLandTooLow` | The land here is n1 m below the canal's banks (a bank can be 1 m): a lock lowers it |
+| `WaterLevelDiffers` | The water beside this is at n1 m and the canal at n2 m: a lock joins them |
+| `LockNoWaterBelow` / `LockNoWaterAbove` | A lock needs open water or a canal beyond its low / high end |
+| `LockRiseTooHigh` | A lock rises 4 m at most (n1 m here) |
+| `LockRiseNone` | The water is at the same level at both ends: no lock is needed |
+| `QuayNoWater` | A quay needs open water in front of it (canal, river or sea) |
+| `QuayTooHigh` | The quay would stand n1 m above the water (3 m at most) |
+| `ShipTooBig` | This ship is too big for the canal or lock here (n1 m long, n2 m wide) |
+| `ShipTooDeep` | This ship needs river (2 m) or sea (3 m) water; this is shallower |
+| `NoWaterRoute` | No water leads from here to that quay |
+| `ShipInTheWay` | A ship is on this tile |
+| `NotAShipyard` | Ships are bought at a shipyard |
+
+### 22.9 The county's water
+
+Inland counties: the river's middle channel is at least 2 m deep (river class) from edge to edge
+on both sides of the weir, and the map names the **lock site** beside the weir:
+`water lock_site x y up length` (the lock `suggest_lock` would build there). Coastal counties
+(`county --coast east|west|north|south`): one edge is the sea at the lower river's level (3 m),
+3 m deep from a few tiles out, with beaches, cliffs and an estuary, and the port town's **quay
+ground** (`water quay_site x y rot length`). See `docs/core/county.md`, "The coast".

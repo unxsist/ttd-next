@@ -257,7 +257,7 @@ def biplane_1922(aid="aircraft_1922_biplane_a"):
     B.add(K.side_windows(fus, [-2.62, -2.02, -1.42], 1.86, 2.26, 0.42, 0.05, frame=0.025, frame_slot="m_air_paint_dark", name="cabin_win"))
     B.add(K.door_outline(fus, -0.95, -0.3, 1.32, 2.38, 0.06, side=-1, width=0.016, name="door"))
     B.anchors["door_l1"] = (-0.62, -0.62, 1.3)
-    B.add(K.fus_titles(fus, 0.6, 3.6, 1.55, 0.62, slot="m_paint_black", seed=61, name="registration"))
+    B.add(K.fus_titles(fus, 0.4, 3.4, 1.72, 0.5, slot="m_paint_black", seed=61, name="registration"))
     # pilot's open cockpit ahead of the cabin, under the upper wing's leading edge: a dark hole with a leather coaming
     hole = K.patch(lambda a, b: fus.on_top(b, a, 0.004), [K.rrect(-0.32, 0.32, -3.42, -2.88, 0.18)], "nosnow_air_intake", name="cockpit_hole")
     K.orient_out(hole, lambda c: Vector((0, 0, 1)))

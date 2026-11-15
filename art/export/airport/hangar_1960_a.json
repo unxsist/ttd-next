@@ -1,0 +1,183 @@
+{
+ "id": "hangar_1960_a",
+ "category": "airport",
+ "footprint_tiles": [
+  4,
+  4
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -14.5903,
+   -14.935,
+   -0.1
+  ],
+  "max": [
+   14.5903,
+   14.935,
+   14.0
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.8797,
+   -14.165,
+   0.0
+  ],
+  "aircraft_in": [
+   0.8797,
+   0.135,
+   0.1
+  ]
+ },
+ "tris": 8404,
+ "materials": [
+  "m_stone_concrete",
+  "m_iron_corrugated",
+  "m_paint_steel",
+  "glass_window",
+  "m_paint_steel_light",
+  "nosnow_door_dark",
+  "m_paint_cream"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 923352,
+ "problems": [],
+ "notes": "Steel jet hangar of the 1960s: corrugated cladding on a steel frame with clerestory glazing, a lattice girder over a 30 m door of six leaves (the middle two open), a concrete workshop wing. Airside (apron) at -Y.",
+ "wmask": {
+  "file": "hangar_1960_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 8.2,
+  "coverage": 0.7,
+  "area_m2": 10785.55,
+  "borrowed_faces": 4540,
+  "seconds": 23.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.296,
+   0.009,
+   0.048,
+   0.23
+  ]
+ },
+ "era": 1958,
+ "surfaces": {
+  "m_stone_concrete": {
+   "texture": "concrete_board_1965",
+   "library": "aircraft",
+   "covers_m": [
+    2.4,
+    2.4
+   ],
+   "albedo_gain": 0.95,
+   "normal_strength": 0.6,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron_corrugated": {
+   "texture": "corrugated_steel_weathered",
+   "library": "aircraft",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.95,
+   "normal_strength": 0.9,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_cream": {
+   "texture": "sleeper_timber",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.26,
+   "normal_strength": 0.28,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.5,
+ "airside": "-Y",
+ "material_params": {
+  "m_stone_concrete": {
+   "base_color_linear": [
+    0.305,
+    0.2874,
+    0.2542
+   ],
+   "roughness": 0.86,
+   "metallic": 0.0
+  },
+  "m_iron_corrugated": {
+   "base_color_linear": [
+    0.305,
+    0.314,
+    0.305
+   ],
+   "roughness": 0.55,
+   "metallic": 0.6
+  },
+  "m_paint_steel": {
+   "base_color_linear": [
+    0.0612,
+    0.0762,
+    0.0887
+   ],
+   "roughness": 0.55,
+   "metallic": 0.2
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_paint_steel_light": {
+   "base_color_linear": [
+    0.4342,
+    0.4564,
+    0.4678
+   ],
+   "roughness": 0.5,
+   "metallic": 0.2
+  },
+  "nosnow_door_dark": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0086
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "m_paint_cream": {
+   "base_color_linear": [
+    0.8388,
+    0.7157,
+    0.4342
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  }
+ }
+}

@@ -1,6 +1,6 @@
 # 15. Water: rivers, canals, locks, quays and ships
 
-Status: draft 1, night 3 (2026-11-15). Owner: core 4 (water). the player's decision (the plan,
+Status: draft 2, night 3 (2026-11-15), as built (api.md 22 says what landed). Owner: core 4 (water). the player's decision (the plan,
 "Night 3"): **rivers, canals and locks inland, and coastal counties with sea ports**, playable
 tonight, rough where needed. The integration side (structs, commands, what the screen reads)
 is `docs/core/api.md` section 22.
@@ -107,8 +107,7 @@ one drag lies at **one water level**, `level`. The copings stand a metre above t
   the same level**. Water at another level next to it is simply not joined (no flooding); the
   plan notes it ("the river here is 1 m lower: a lock joins them").
 - The drag's level is the level of the water it starts from (a canal tile or open water beside
-  its first tile), else the lowest level the first tile allows (its highest corner minus 4,
-  at least its lowest corner minus 1... i.e. coping at the land).
+  its first tile), else the first tile's lowest corner less a metre (the copings at the land).
 - The towpath is on the side to the left looking along the drag, unless that side is water;
   stored per tile (the engine draws it; nothing walks on it in the simulation yet).
 - Price: a tile 450, plus 40 per corner-metre of embankment or cutting (the earthworks price of
@@ -134,9 +133,11 @@ its high end (the tile beyond its high edge, at `low + rise`), **rise 1 to 4 m**
   axis, from its ends.
 - Price: 2,500 a lock, plus 900 per metre of rise, plus 300 a tile, plus earthworks as a canal.
   Upkeep as 6 canal tiles.
-- **At the weir.** The county keeps a **lock site** beside each weir: a row of bank tiles from the
-  water below the weir to the water above it, free of trees and buildings, so that the first
-  lock costs one click (the generator records it; api.md 22.9).
+- **At the weir.** A lock may take the place of the weir's end bays, standing in the weir line
+  from the water below to the water above, as real river locks do; `suggest_lock` near the weir
+  finds the longest that fits (on Marlvale: 6 tiles). The weir pieces in its row go.
+- **Under bridges.** A canal or lock needs 3 m under a deck; a ship needs 2 m (a canal boat) or
+  7 m (anything bigger) between the water and a deck it passes under.
 
 **The cycle.** A lock is at rest **low** (chamber at `low`, low gates open) or **high** (chamber
 at `high`, high gates open). To pass a ship it: lets the ship in (the ship slows to 1 m/s and
@@ -241,8 +242,9 @@ is on a tile it would take away.
 - **The port town**: the market town or one place stands on the estuary or the coast, with a kept
   **quay ground** (as the station ground: a level strip along deep water, free) and its fishing
   boats and jetty.
-- Inland counties (no `--coast`) are as before, byte for byte, apart from the river being made
-  navigable (deepened), which re-blesses the shipped maps deliberately.
+- Inland counties (no `--coast`) are as before, byte for byte: their river is already navigable for
+  canal-class boats along its whole length (river class above the weir and in stretches below).
+- Only `east` tonight (the river's mouth is there).
 
 ## 6. Balance
 

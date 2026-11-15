@@ -1,0 +1,71 @@
+# Night 3: the new chains' industries, the road station parts and the cargo loads, review
+
+2026-11-15, night. Every image is the **exported** `.glb` with its sidecar and weathering mask, the shared weathering
+previewed at the sidecar's age, on the review ground in the low evening sun (21 degrees, west-north-west), Cycles,
+neutral colour (`art/blender/industry/n3_review.py`). The industries stand at a country road with a cottage and a farm
+for scale; the forests carry the flora area's spruce and pine on their `tree_*` anchors, as the engine plants them.
+Smoke, steam and flare flames are the engine's (anchors in the sidecars); the stock piles are the engine's too, drawn
+from the load meshes on the `pile_<cargo>_<n>` anchors, so the yards' stock places stand empty here.
+
+The ids, footprints and asset years are core 3's (`content/industries.wbdata`): each type has an early asset and a
+modern one from the year given there.
+
+## The chains
+
+Each sheet: the chain along a road from the game camera (early assets north of the road, their modern successors south of
+it, turned to face it), then the early side and the modern side closer.
+
+| Type | Footprint | Early | Modern (from) |
+|---|---|---|---|
+| forest | 4 x 4 | `industry_forest_1900_a`: a logging clearing, skid road, portable engine and saw bench, huts, log landing | `industry_forest_1980_a` (1980): harvester and forwarder, brash mats, gravel landing, cabin |
+| sawmill | 3 x 3 | `industry_sawmill_1890_a`: open saw shed, brick engine house, log gantry | `industry_sawmill_1975_a` (1975): clad mill, kilns, silo, log loader (`_crane`, rocker) |
+| paper mill | 4 x 4 | `industry_papermill_1890_a`: machine house, finishing house, chimney, tank tower, pond | `industry_papermill_1975_a` (1975): dryer hall with vents, pulp tower, chip piles, reel dock |
+| printing works | 3 x 2 | `industry_printworks_1910_a`: brick and terracotta front, north-light press hall | `industry_printworks_1985_a` (1985): brick office, two-tone hall, reel store, car park |
+| iron mine | 3 x 3 | `industry_ironmine_1890_a`: steel headgear (`_sheave` x 2), kilns, ore bins, chimney | `industry_ironmine_1970_a` (1970): benched face, crawler shovel, dump truck, crusher, bunker |
+| steel mill | 5 x 5 | `industry_steelworks_1900_a`: two blast furnaces, hot-blast stoves, cast house, blowing-engine house | `industry_steelworks_1970_a` (1970): big furnace in its tower, stoves, BOS plant, gas holder, 62 m stack |
+| factory | 4 x 4 | `industry_factory_1890_a`: brick engineering works, sawtooth shops, square stack | `industry_factory_1990_a` (1990): clad sheds with a colour band, brick office, docks, yard |
+| oil wells | 4 x 4 | `industry_oilwells_1900_a`: timber derricks, walking beams and band wheels, stave tanks, crude pits | `industry_oilwells_1970_a` (1970): four pumpjacks (`_beam` rocker, `_crank` rotor, `_pitman` link), separator, tanks |
+| refinery | 5 x 5 | `industry_refinery_1910_a`: fire stills, condenser box, guyed chimneys, tanks in bunds, cooperage | `industry_refinery_1970_a` (1970): columns, cracker, spheres, floating-roof tanks, flare |
+| fuel depot | 3 x 3 | `industry_fueldepot_1920_a`: riveted tanks in an earth bund, drum shed, tanker stand | `industry_fueldepot_1980_a` (1980): white tanks in a concrete bund, covered loading gantry |
+
+![Wood and paper](chain_wood.jpg)
+![Iron and steel to goods](chain_steel.jpg)
+![Oil and fuel](chain_oil.jpg)
+
+## The road station parts
+
+Core 1's four kinds (`docs/core/api.md` 20.1), five eras each (1910, 1930, 1965, 1995, 2045; depots 1905 to 2045):
+
+| Kind | Ids | Where |
+|---|---|---|
+| drive-through bus stop (kPartBusStop) | `stop_bus_<era>_a` | drawn over the straight road module; anchors `stop_l`, `stop_r` |
+| drive-through goods stop (kPartLorryStop) | `stop_lorry_kerb_<era>_a` | over the straight road module; `stop_l`, `stop_r` |
+| bus bay (kPartBusBay) | `stop_bus_bay_<era>_a` | its own tile, opening to -Y; `bay_0`, `door` |
+| lorry bay (kPartLorryBay) | `stop_lorry_<era>_a` | its own tile, opening to -Y; `bay_0`, `bay_1`, `door`, `pile_0`, `pile_1` on the dock |
+| road depot | `depot_road_<era>_a` | its own tile, door on -Y; `door`, `inside` |
+
+![1910](stops_1910.jpg)
+![1930](stops_1930.jpg)
+![1965](stops_1965.jpg)
+![1995](stops_1995.jpg)
+![2045](stops_2045.jpg)
+
+## The cargo loads
+
+For wagons (about 6 x 2.4 m) and lorries (`_short_a`, about 3.2 x 2.2 m), origin at the bed's centre on its top, length
+along Y; copies stand side by side as the yard piles. wood `load_logs`, planks `load_timber`, pulp `load_chips`, paper
+`load_paper`, iron_ore `load_ore`, steel `load_coils`, goods `load_goods`, oil and fuel `load_tank_a` and `load_drums`.
+
+![The loads, a second copy of each beside it](loads_near.jpg)
+![Ore, the skid tank, drums](loads_near2.jpg)
+
+## Not good enough yet
+
+- **The machines are the weakest parts**: the 1970 mine's shovel and truck and the forest's harvester read right from the
+  game camera but are simple close up.
+- **The modern paper mill's colour bands** come out grey under the cladding texture; the 1975 and 1985 buildings lean on
+  their textures and read plainer than the brick works of 1890.
+- **The yards' stock places stand empty** until the engine fills them; a bare levelled deck reads a little sterile on its own.
+- **Drive-through goods stops** are modest (a shelter and a bench each side); they could carry more.
+- The lorries' beds (another artist's) carry built-in loads or closed bodies, so the engine cannot show our loads on them yet
+  (raised with the plan).

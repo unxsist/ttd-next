@@ -1,0 +1,508 @@
+{
+ "id": "aircraft_2042_clean_a",
+ "category": "aircraft",
+ "footprint_tiles": null,
+ "length": 40.0,
+ "bounds": {
+  "min": [
+   -25.7854,
+   -20.0,
+   1.19
+  ],
+  "max": [
+   25.7854,
+   21.3068,
+   11.36
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "aircraft_2042_clean_a_rotor_fwd",
+   "kind": "rotor",
+   "at": [
+    4.1,
+    13.6,
+    4.4
+   ],
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "blades": 10,
+   "rpm_hint": 900,
+   "radius": 1.85,
+   "spin": 1
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_rotor_fwd_disc",
+   "kind": "rotor_disc",
+   "at": [
+    4.1,
+    13.6,
+    4.4
+   ],
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "radius": 1.85
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_rotor_fwd",
+   "kind": "rotor",
+   "at": [
+    -4.1,
+    13.6,
+    4.4
+   ],
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "blades": 10,
+   "rpm_hint": 900,
+   "radius": 1.85
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_rotor_fwd_disc",
+   "kind": "rotor_disc",
+   "at": [
+    -4.1,
+    13.6,
+    4.4
+   ],
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "radius": 1.85
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_rotor_aft",
+   "kind": "rotor",
+   "at": [
+    4.1,
+    14.65,
+    4.4
+   ],
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "blades": 8,
+   "rpm_hint": 900,
+   "radius": 1.7,
+   "spin": -1
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_rotor_aft_disc",
+   "kind": "rotor_disc",
+   "at": [
+    4.1,
+    14.65,
+    4.4
+   ],
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "radius": 1.7
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_rotor_aft",
+   "kind": "rotor",
+   "at": [
+    -4.1,
+    14.65,
+    4.4
+   ],
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "blades": 8,
+   "rpm_hint": 900,
+   "radius": 1.7,
+   "spin": -1
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_rotor_aft_disc",
+   "kind": "rotor_disc",
+   "at": [
+    -4.1,
+    14.65,
+    4.4
+   ],
+   "axis": [
+    0,
+    -1,
+    0
+   ],
+   "radius": 1.7
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_gear_main_r",
+   "kind": "gear",
+   "at": [
+    2.1,
+    0.6,
+    2.2
+   ],
+   "retract_axis": [
+    1,
+    0,
+    0
+   ],
+   "retract_deg": -90.0,
+   "note": "folds forward into the sponson"
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_gear_main_l",
+   "kind": "gear",
+   "at": [
+    -2.1,
+    0.6,
+    2.2
+   ],
+   "retract_axis": [
+    1,
+    0,
+    0
+   ],
+   "retract_deg": -90.0,
+   "note": "folds forward into the sponson"
+  },
+  {
+   "mesh": "aircraft_2042_clean_a_gear_nose",
+   "kind": "gear",
+   "at": [
+    0.0,
+    -16.0,
+    1.7
+   ],
+   "retract_axis": [
+    1,
+    0,
+    0
+   ],
+   "retract_deg": 95.0,
+   "note": "folds forward"
+  }
+ ],
+ "anchors": {
+  "door_l1": [
+   -2.05,
+   -12.15,
+   1.75
+  ],
+  "door_l2": [
+   -2.0,
+   10.1,
+   1.95
+  ],
+  "door_r1": [
+   2.05,
+   -12.15,
+   1.75
+  ],
+  "engine_2": [
+   4.1,
+   16.4,
+   4.4
+  ],
+  "engine_1": [
+   -4.1,
+   16.4,
+   4.4
+  ],
+  "wingtip_r": [
+   25.6483,
+   3.2003,
+   5.4832
+  ],
+  "wingtip_l": [
+   -25.6483,
+   3.2003,
+   5.4832
+  ],
+  "tail": [
+   0.0,
+   20.1,
+   4.95
+  ],
+  "light_nav_r": [
+   25.6483,
+   3.2003,
+   5.4832
+  ],
+  "light_nav_l": [
+   -25.6483,
+   3.2003,
+   5.4832
+  ],
+  "beacon_top": [
+   0.0,
+   -4.0,
+   6.35
+  ],
+  "beacon_bottom": [
+   0.0,
+   -2.0,
+   1.35
+  ],
+  "cg": [
+   0.0,
+   -0.5,
+   3.6
+  ]
+ },
+ "tris": 48842,
+ "materials": [
+  "m_air_paint_dark",
+  "m_air_livery",
+  "m_air_composite",
+  "glass_cabin",
+  "m_air_seam",
+  "glass_cockpit",
+  "m_air_alu",
+  "m_air_metal_hot",
+  "emit_nav_green",
+  "emit_nav_red",
+  "emit_strobe",
+  "emit_beacon"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2438132,
+ "problems": [],
+ "notes": "Hydrogen-electric airliner of the 2040s: a slender strut-braced high wing on a dorsal fairing, the main gear in sponsons that also carry the struts, a T-tail, and two contra-rotating open rotors (ten blades ahead, eight behind, scimitar tips) as pushers on the rear fuselage. Painted composite; the company colour on the belly, sponsons, fin and bullet. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
+ "wmask": {
+  "file": "aircraft_2042_clean_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 23.5,
+  "coverage": 0.608,
+  "area_m2": 1157.57,
+  "borrowed_faces": 1378,
+  "seconds": 20.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.087,
+   0.012,
+   0.038,
+   0.445
+  ]
+ },
+ "span": 51.5,
+ "era": 2040,
+ "era_end": null,
+ "max_speed_kmh": 760,
+ "jet": false,
+ "open_rotor": true,
+ "seats": 180,
+ "paint_slot": "m_air_livery",
+ "runway": "paved",
+ "runway_tiles": 100,
+ "engines": 2,
+ "quiet": true,
+ "height": 11.36,
+ "bounds_note": "z = 0 is the ground under the wheels, gear down",
+ "surfaces": {
+  "m_air_paint_dark": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.12,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_livery": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.1,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_composite": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.08,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_alu": {
+   "texture": "alu_skin_weathered",
+   "library": "aircraft",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.1,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_metal_hot": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_air_paint_dark": {
+   "base_color_linear": [
+    0.0252,
+    0.0284,
+    0.0343
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_air_livery": {
+   "base_color_linear": [
+    0.8388,
+    0.8388,
+    0.807
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "m_air_composite": {
+   "base_color_linear": [
+    0.6724,
+    0.6867,
+    0.6724
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "glass_cabin": {
+   "base_color_linear": [
+    0.008,
+    0.0103,
+    0.013
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_air_seam": {
+   "base_color_linear": [
+    0.1384,
+    0.1441,
+    0.15
+   ],
+   "roughness": 0.5,
+   "metallic": 0.3
+  },
+  "glass_cockpit": {
+   "base_color_linear": [
+    0.0116,
+    0.016,
+    0.0212
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_air_alu": {
+   "base_color_linear": [
+    0.4452,
+    0.4564,
+    0.4678
+   ],
+   "roughness": 0.3,
+   "metallic": 1.0
+  },
+  "m_air_metal_hot": {
+   "base_color_linear": [
+    0.0545,
+    0.0423,
+    0.0343
+   ],
+   "roughness": 0.55,
+   "metallic": 0.8
+  },
+  "emit_nav_green": {
+   "base_color_linear": [
+    0.0212,
+    1.0,
+    0.1022
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_nav_red": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.013
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_strobe": {
+   "base_color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_beacon": {
+   "base_color_linear": [
+    1.0,
+    0.0452,
+    0.0212
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  }
+ },
+ "shared_part_meshes": [
+  "aircraft_2042_clean_a_rotor_aft",
+  "aircraft_2042_clean_a_rotor_aft_disc",
+  "aircraft_2042_clean_a_rotor_fwd",
+  "aircraft_2042_clean_a_rotor_fwd_disc"
+ ],
+ "age": 0.35,
+ "tris_all_parts_drawn": 72346
+}

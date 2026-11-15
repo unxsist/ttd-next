@@ -118,6 +118,11 @@
    0.0,
    -5.2,
    1.08
+  ],
+  "bed": [
+   0.0,
+   0.0,
+   1.12
   ]
  },
  "tris": 18104,
@@ -143,7 +148,7 @@
   "coverage": 0.642,
   "area_m2": 368.3,
   "borrowed_faces": 0,
-  "seconds": 5.1,
+  "seconds": 9.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -181,6 +186,8 @@
  ],
  "paint_slot": "m_lorry_paint",
  "tris_all_parts_drawn": 27848,
+ "bed_length": 13.5,
+ "bed_width": 2.48,
  "age": 0.5,
  "surfaces": {
   "nosnow_black": {

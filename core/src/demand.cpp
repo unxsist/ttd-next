@@ -501,14 +501,20 @@ bool plan_packet(World& w, u32 here_id, u8 cargo, CargoPacket& p) {
     return false;
 }
 
+// Losses (spec 06 4.5): the newest go first, and those still at the start of their journey before
+// any who are halfway (they changed here: they do not go home).
 void remove_newest(StationCargo& sc, u32 n) {
-    while (n > 0 && !sc.packets.empty()) {
-        CargoPacket& p = sc.packets.back();
-        const u32 k = min_of(n, p.amount);
-        if (p.paid != 0 && p.amount > 0) p.paid -= p.paid * k / p.amount;
-        p.amount -= k;
-        n -= k;
-        if (p.amount == 0) sc.packets.pop_back();
+    for (int pass = 0; pass < 2 && n > 0; ++pass) {
+        for (std::size_t i = sc.packets.size(); i-- > 0 && n > 0;) {
+            CargoPacket& p = sc.packets[i];
+            const bool travelling = p.transit > 0 || p.paid > 0;
+            if (travelling != (pass == 1)) continue;
+            const u32 k = min_of(n, p.amount);
+            if (p.paid != 0 && p.amount > 0) p.paid -= p.paid * k / p.amount;
+            p.amount -= k;
+            n -= k;
+            if (p.amount == 0) sc.packets.erase(sc.packets.begin() + static_cast<std::ptrdiff_t>(i));
+        }
     }
 }
 
@@ -588,9 +594,11 @@ void refresh_flows(std::vector<PlaceFlow>& flows, const std::vector<Ranked>& top
     if (shares)
         for (const Ranked& r : top) share_sum += share_of(r.a);
     const i64 capped = min_of<i64>(share_sum, kDemandMaxShare);
+    i64 a_sum = 0;
+    for (const Ranked& r : top) a_sum += r.a;
     for (const Ranked& r : top) {
         PlaceFlow* f = flow_entry(flows, r.to, cargo);
-        const i64 pot = shares ? (share_sum > 0 ? base * share_of(r.a) / 1000 * capped / share_sum : 0) : (total > 0 ? base * r.a / total : 0);
+        const i64 pot = shares ? (a_sum > 0 ? base * capped / 1000 * r.a / a_sum : 0) : (total > 0 ? base * r.a / total : 0);
         f->potential = static_cast<u32>(clamp_of<i64>(pot, 0, 0x7FFFFFFF));
     }
 }
@@ -625,7 +633,9 @@ void town_month(World& w, u32 slot) {
         if (top.size() > static_cast<std::size_t>(4 * kTopDestinations)) keep_top(top);
     }
     keep_top(top);
-    refresh_flows(t.flows, top, static_cast<u8>(pax), t.last_month.passengers_offered, 0, true);
+    // What its houses offer in a month (as town_produce makes it): known from the first tick on.
+    const i64 offered = static_cast<i64>(t.population) * kPaxRate / 1000;
+    refresh_flows(t.flows, top, static_cast<u8>(pax), offered, 0, true);
     prune_flows(t.flows);
 }
 
@@ -655,7 +665,11 @@ void industry_month(World& w, u32 slot) {
         keep_top(top);
         i64 total = 0;
         for (const Ranked& r : top) total += r.a;
-        refresh_flows(ind.flows, top, static_cast<u8>(c), ind.cargo[c].produced_last, total, false);
+        i64 made = ind.cargo[c].produced_last;
+        if (made == 0) // a new game: a primary industry's base output
+            for (const CargoAmount& out : it.produce)
+                if (out.cargo == c) made += out.amount;
+        refresh_flows(ind.flows, top, static_cast<u8>(c), made, total, false);
     }
     prune_flows(ind.flows);
 }
@@ -728,6 +742,16 @@ void demand_set_rule(World& w, u8 rule) {
         if (w.towns.alive_at(i)) w.towns.at(i).flows.clear();
     for (u32 i = 0; i < w.industries.slot_count(); ++i)
         if (w.industries.alive_at(i)) w.industries.at(i).flows.clear();
+    demand_refresh_tables(w);
+}
+
+// The places' tables at once, so that the overlay shows demand from the first tick of a game.
+void demand_refresh_tables(World& w) {
+    if (w.demand_rule != kDemandDestinations) return;
+    for (u32 s = 0; s < w.towns.slot_count(); ++s)
+        if (w.towns.alive_at(s)) demand_impl::town_month(w, s);
+    for (u32 s = 0; s < w.industries.slot_count(); ++s)
+        if (w.industries.alive_at(s)) demand_impl::industry_month(w, s);
 }
 
 // ---- A station receives cargo (spec 15 4.3) ----------------------------------------------
@@ -745,11 +769,13 @@ u32 demand_receive(World& w, u32 station_slot, u32 cargo, PlaceRef from, u32 n) 
     const bool freight = !is_town_cargo(w, cargo);
     std::vector<Candidate> places;
     if (n > 0) reachable_places(w, st, here_id, c, places);
-    i64 total = 0;
+    // Each unit's destination is drawn by attraction (bigger and nearer more); for people the
+    // shares, each capped at a full one, say how many come at all.
+    i64 total = 0, shares = 0;
     for (Candidate& cand : places) {
-        const i64 a = attraction(w, from, cand.place, freight);
-        cand.weight = freight ? a : share_of(a);
+        cand.weight = attraction(w, from, cand.place, freight);
         total += cand.weight;
+        shares += share_of(cand.weight);
     }
     CargoPacket p;
     p.from = from;
@@ -764,7 +790,7 @@ u32 demand_receive(World& w, u32 station_slot, u32 cargo, PlaceRef from, u32 n) 
     }
     u32 units = n;
     if (!freight) { // each destination brings its own passengers, up to MAX_SHARE
-        const u32 milli = sc.dest_carry + n * static_cast<u32>(min_of<i64>(total, kDemandMaxShare));
+        const u32 milli = sc.dest_carry + n * static_cast<u32>(min_of<i64>(shares, kDemandMaxShare));
         units = milli / 1000u;
         sc.dest_carry = static_cast<u16>(milli % 1000u);
     }

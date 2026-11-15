@@ -646,6 +646,7 @@ def trailer_1972_tilt(vid="lorry_1972_artic_a_trailer", era=1966):
               "hitch": [0.0, kp, 1.21]}
     v.notes_extra = "Trailer of lorry_1972_artic_a: its kingpin (hitch) sits on the tractor's fifth wheel (the tractor's hitch). No steering axles."
     v.age = 0.7
+    v.bed = (-hw, hw, -5.0, 5.0, 1.45)
     return v
 
 
@@ -739,6 +740,7 @@ def box_trailer(vid, era, L=13.6, kp=None, curtain=True, axles=(3.95, 5.25, 6.55
               "max_speed_kmh": 90, "hitch": [0.0, kp, 1.08]}
     v.notes_extra = "Semi-trailer: its kingpin (hitch) sits on the tractor's fifth wheel (the tractor's hitch). Single wide tyres, three fixed axles."
     v.age = 0.5
+    v.bed = (-hw + 0.03, hw - 0.03, -L / 2 + 0.05, L / 2 - 0.05, z0)
     return v
 
 
@@ -1073,6 +1075,7 @@ def lorry_1932(vid="lorry_1932_a", era=1930):
                  "exhaust": (0.6, L / 2 - 1.5, 0.55), "door_l_1": (-0.98, y0 + 2.0, 0.8), "door_r_1": (0.98, y0 + 2.0, 0.8), "driver": (-0.45, y0 + 2.0, 2.05)}
     v.info = {"length": L, "width": None, "height": 2.55, "wheelbase": yra - yfa, "front_axle_y": yfa, "track": track, "era": era, "max_speed_kmh": 50}
     v.age = 0.65
+    v.bed = (-1.02, 1.02, yb0 + 0.03, L / 2 - 0.06, 1.14)       # inside the drop sides: the floor the load stands on
     return v
 
 
@@ -1242,6 +1245,7 @@ def steam_waggon(vid="lorry_1905_steam_a", era=1905):
     v.info = {"length": L, "width": None, "height": 3.32, "wheelbase": yra - yfa, "front_axle_y": yfa, "track": track, "era": era, "max_speed_kmh": 20}
     v.notes_extra = "Steam waggon: the anchor `smoke` is the chimney top (the life system's steam and smoke); no exhaust."
     v.age = 0.6
+    v.bed = (-hw + 0.03, hw - 0.03, yb0, L / 2 - 0.06, 0.96)
     return v
 
 

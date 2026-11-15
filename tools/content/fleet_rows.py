@@ -147,15 +147,25 @@ AIR = [
     ('aircraft_2038_ecommuter_a', 'Swallow electric commuter', (2035, 0), 19, 10, 350, 150, 200, 'grass', 40, 500, 15000, 900, 20),
 ]
 
+def roster_ids():
+    """The ids of content/vehicles.wbveh outside the fleet part, and the fleet's own rows that have landed."""
+    s = open('content/vehicles.wbveh').read()
+    if '# ---- fleet ----' in s:
+        s = s[:s.index('# ---- fleet ----')] + s[s.index('# ---- end fleet ----'):]
+    ids = set(re.findall(r'^vehicle (\S+)$', s, re.M))
+    ids |= {r[0] for r in RAIL if sidecar('rolling', r[0]) is not None}
+    return ids
+
 def rail_rows():
     rows, waiting = [], []
+    ids = roster_ids()
     for (vid, name, duty, maker, role, years, speed, kw, kn, t, price, run, life, rel, traction, x) in RAIL:
         d = sidecar('rolling', vid)
-        if d is None:
+        if d is None or (x.get('tender') and x['tender'] not in ids):  # a steam engine waits for its tender
             waiting.append(vid)
             continue
         r = [f'vehicle {vid}', f'  name "{name}"', f'  duty {duty}', f'  maker "{maker}"']
-        if x.get('successor'): r.append(f'  successor {x["successor"]}')
+        if x.get('successor') in ids: r.append(f'  successor {x["successor"]}')
         if x.get('tender'): r.append(f'  tender {x["tender"]}')
         r.append(f'  role {role}')
         r += rail_geometry(d)
@@ -206,6 +216,27 @@ def air_rows():
                                f'  years {years[0]} {years[1]}', f'  life {life}', 'end', '']))
     return rows, waiting
 
+# Existing rows that move to a variant body once it lands: row ids -> (sidecar category, variant asset).
+RETARGET = {
+    ('motorbarge_oil', 'motorbarge_fuel'): ('ship', 'ship_motorbarge_1905_tank_a'),
+    ('motorbarge1965_oil', 'motorbarge1965_fuel'): ('ship', 'ship_motorbarge_1965_tank_a'),
+    ('coaster_oil', 'coaster_fuel'): ('ship', 'ship_coaster_1935_tank_a'),
+}
+
+def retarget(s):
+    moved = []
+    for rows, (cat, asset) in RETARGET.items():
+        if sidecar(cat, asset) is None:
+            continue
+        for vid in rows:
+            m = re.search(r'^vehicle ' + vid + r'\n(.*?)^end$', s, re.M | re.S)
+            if m is None or f'  asset {asset}\n' in m.group(1):
+                continue
+            body = re.sub(r'^  asset \S+$', f'  asset {asset}', m.group(1), flags=re.M)
+            s = s[:m.start(1)] + body + s[m.end(1):]
+            moved.append(vid)
+    return s, moved
+
 def main():
     parts = [rail_rows(), water_rows(), air_rows()]
     if '--list' in sys.argv:
@@ -225,6 +256,9 @@ def main():
         s = s[:a] + block + s[b:]
     else:
         s = s.rstrip('\n') + '\n\n' + block
+    s, moved = retarget(s)
+    if moved:
+        print('moved to their variant bodies:', ' '.join(moved))
     open(p, 'w').write(s)
     print(f'wrote {sum(len(r) for r, _ in parts)} rows')
     return 0

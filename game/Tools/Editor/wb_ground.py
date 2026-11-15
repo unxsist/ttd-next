@@ -142,7 +142,7 @@ float roadD = GroundB.SampleLevel(GroundBSampler, guv + laneWarp * float2(1.0, -
 // character: x long (0 grazed short .. 1 hay), y lush, z flowers, w worn patches
 int kinds[4], rawk[4];
 float ids[4], lw[4];
-float wG = 0.0, gTone = 0.0, gDate = 0.0, gPasture = 0.0, gMeadow = 0.0, gStreet = 0.0, gGarden = 0.0;
+float wG = 0.0, gTone = 0.0, gDate = 0.0, gPasture = 0.0, gMeadow = 0.0, gStreet = 0.0;
 float4 gp = 0.0;
 for (int q = 0; q < 4; q++)
 {
@@ -174,7 +174,6 @@ for (int q = 0; q < 4; q++)
         gPasture += (k == 2 ? ws[q] : 0.0);
         gMeadow += (k == 1 ? ws[q] : 0.0);
         gStreet += (k == 11 ? ws[q] : 0.0);
-        gGarden += (k == 15 ? ws[q] : 0.0);
     }
     else
     {
@@ -188,7 +187,7 @@ for (int a = 1; a < 4; a++)
         if (lw[a] > 0.0 && lw[b] > 0.0 && ids[a] == ids[b]) { lw[b] += lw[a]; lw[a] = 0.0; }
     }
 }
-if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; gGarden /= wG; }
+if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; }
 gTone = lerp(gTone, 0.5, outside * 0.75);
 gDate = lerp(gDate, 0.5, outside * 0.75);
 float shp = lerp(4.0, 1.0, farF);          // far up, borders blend over more of the kind map (colour: softer, so a field edge at an angle does not show the 8 m tiles from 1 to 3 km)
@@ -406,33 +405,6 @@ if (wDet > 0.01)
 gCol *= detGain;
 gNrm += detN;
 float gVeg = 1.0 - mole;
-// colour (quality pass): back gardens are a mosaic, not one lawn: plots of about 5 x 3.5 m, each a lawn in its own tone,
-// a vegetable bed in rows, a flower bed or a path; from 900 m it reads as the speckle real back gardens have
-if (gGarden > 0.01)
-{
-    float2 gc = floor(m / float2(5.0, 3.5));
-    float gh = fn.hash(gc + 11.0);
-    float3 bed = eD * float3(0.62, 0.52, 0.42);
-    float3 gm = gCol * (0.90 + 0.22 * fn.hash(gc + 4.0));                                   // a lawn, each its own green
-    if (gh < 0.20)
-    {
-        float row = smoothstep(0.25, 0.55, abs(frac(m.x / 0.6 + gh * 9.0) - 0.5) * 2.0);     // vegetables in rows
-        gm = lerp(bed, gCol * float3(0.70, 0.95, 0.68), row * 0.85);
-    }
-    else if (gh < 0.31)
-    {
-        float pk = fn.hash(floor(m * 2.4) + 3.0) * 5.0;                                       // flowers over earth and leaf
-        float3 fc = pk < 1.0 ? float3(0.55, 0.05, 0.04) : pk < 2.0 ? float3(0.72, 0.55, 0.04) : pk < 3.0 ? float3(0.70, 0.28, 0.40)
-                  : pk < 4.0 ? float3(0.70, 0.68, 0.62) : float3(0.30, 0.12, 0.45);
-        gm = lerp(lerp(bed, gCol * 0.85, 0.5), fc, 0.55 * smoothstep(0.35, 0.6, fn.noise(m * 3.3 + 7.0)) * Flowers);
-    }
-    else if (gh < 0.37)
-    {
-        gm = float3(0.30, 0.27, 0.23) * (0.9 + 0.2 * n06);                                    // a path, a yard of flags or concrete
-    }
-    gCol = lerp(gCol, gm, gGarden);
-    gVeg *= 1.0 - gGarden * step(gh, 0.37) * 0.8;
-}
 
 // ================================================================ fields and hard ground, layer by layer
 float3 col = gCol * wGs;

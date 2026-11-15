@@ -599,11 +599,12 @@ keyed noise, the same region from a seed on every machine.
 - **Roads by class**: each place to its nearest bigger place, cities to two cities, towns to the
   nearest town; main roads (tarmac) between cities and towns, streets to villages, lanes to
   hamlets; routed by the game's own road tool (`tool::drag_road` with `route`: round water and
-  steep ground, bridges where they help) through waypoints from a coarse search that prices
-  climbs, woods and water, so main roads follow the valleys. **Roads run on the axes** (the road
-  model has no diagonal or curved pieces), so a road across the grain is a run of long straights
-  with right-angle bends: true diagonals and curves need diagonal road pieces in the core's road
-  model (core 1) and the engine's road drawing.
+  steep ground) through waypoints about 80 tiles apart from a coarse search that prices climbs,
+  woods and water, so main roads follow the valleys and bend round the uplands. Between waypoints a
+  road is laid as an **even staircase** (a step east, a step north, ...), which the engine draws as
+  a straight slant road (core 1's rule in WbGround); where the staircase meets water or a building,
+  the routed drag (with bridges) takes over. True diagonal pieces and curves would need the road
+  model to have them (core 1, after tonight); road vehicles drive a staircase a little slower.
 - **Woods** in regions: forests where the land is high or poor, copses scattered through the
   farmland. Tile forest (`forest_type`, `forest_density`), **not tree objects**: at 32 km tree
   objects would be millions. (Engine B: draw them from the tile forest.)
@@ -623,6 +624,6 @@ The map is written as a compressed state (27 MB at 32 km), loaded with `Sim::loa
 it would be 400 MB.
 
 Not good enough yet: towns are street grids in a disc (the county's towns are far better); the
-roads' bends are right angles (roads run on the axes); the uplands read as shading, not as
+uplands read as shading, not as
 landforms with valleys of their own; no backdrop beyond the edge; one sea edge only. Industries
 are core 3's placement (`industries_place_start`), 1,255 at 32 km.

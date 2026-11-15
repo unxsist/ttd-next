@@ -1463,9 +1463,16 @@ void AWbRailWorld::ApplyEraLook(int32 Year)
 	// The sun keeps its place in every era; the air and the grade change (docs/art/eras.md 7.8). 1905 is the look as
 	// it is tuned; the later eras are told relative to it. Only the look's tunes the tune file leaves alone are set,
 	// so a tune file still has the last word.
+	FWbTune& T = FWbTune::Get();
+	// colour: the year reaches the materials (MPC_Weather.WxYear, by AWbWeather): paint-coded surfaces are repainted in
+	// the palette of their decade, each instance a few years behind or ahead of its neighbours (recipe.json "paint").
+	if (Year != EraLookYear && Year > 0)
+	{
+		EraLookYear = Year;
+		if (!T.Has(TEXT("wx.year.fixed"))) { T.Set(TEXT("wx.year"), FString::FromInt(Year)); }
+	}
 	const int32 Band = Year < 1918 ? 0 : Year < 1950 ? 1 : Year < 1990 ? 2 : Year < 2030 ? 3 : 4;
 	if (Band == EraLookBand) { return; }
-	FWbTune& T = FWbTune::Get();
 	static const TCHAR* Keys[] = { TEXT("air.low.per_km"), TEXT("air.high.add"), TEXT("grade.temp"), TEXT("grade.saturation"), TEXT("sun.angle"), TEXT("cloud.density") };
 	if (EraLookBand < 0) { for (const TCHAR* K : Keys) { if (T.Has(K)) { EraLookOwnTunes.Add(FName(K)); } } }
 	EraLookBand = Band;

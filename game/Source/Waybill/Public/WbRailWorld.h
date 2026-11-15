@@ -163,6 +163,7 @@ private:
 	/** The decades: the air and the grade follow the year (docs/art/eras.md 7.8), through the look's own tunes. */
 	void ApplyEraLook(int32 Year);
 	int32 EraLookBand = -1;
+	int32 EraLookYear = -1;   // colour: the year last published to the materials (wx.year: repainted surfaces follow it)
 	double MemReportClock = 0.0;     // rail (the decades): seconds of play, for debug.memreport_at
 	bool bMemReported = false;
 	TSet<FName> EraLookOwnTunes;   // the look tunes the tune file sets itself: those are never touched

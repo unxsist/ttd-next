@@ -514,6 +514,9 @@ struct RoadStep {
 struct RoadVehicle : Carrier {
     RoadState state = RoadState::InDepot;
     std::vector<RoadStep> path; // the steps behind the front (the body and a trailer follow them) and ahead
+    // The rest of its way beyond `path`, packed (tile, entry << 32, exit << 34, move << 36, bridge << 40): taken into
+    // `path` as it gets near (a long way costs 8 bytes a step until then). goal_idx counts on through it.
+    std::vector<u64> far;
     u32 head_idx = 0;           // the front is head_off mm into path[head_idx]
     i32 head_off = 0;
     u32 frac_q = 0;             // sub-millimetre remainder, Q16

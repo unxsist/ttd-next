@@ -78,7 +78,7 @@ struct FWbBuildProblem
  * ground, on a bank, in a cutting, over a bridge, through a tunnel. The interface shows them as chips in the strip and
  * as tags at MapPos; the ghost draws each as what it will be.
  */
-enum class EWbPartKind : uint8 { Ground, Embankment, Cutting, Bridge, Tunnel, Crossing, Site, Relaid, Cleared, Road };   // the core's wb::PartKind, then Road
+enum class EWbPartKind : uint8 { Ground, Embankment, Cutting, Bridge, Tunnel, Crossing, Site, Relaid, Cleared, Road, Canal, Lock };   // the core's wb::PartKind, then Road
 
 struct FWbBuildPart
 {

@@ -745,6 +745,71 @@ namespace
 		}
 	}
 
+	/**
+	 * A canal drag's line (docs/ui/building.md 4): tile by tile, the water's level, and a lock where it climbs (core 4's
+	 * waterway puts them in), so the strip and the side profile say the same of a canal as of track.
+	 */
+	void ComputeCanalLine(AWbBuild::FPlanData& D)
+	{
+		const wb::Plan& P = D.Plan;
+		const wb::Map& Map = D.Snapshot->map->map;
+		TArray<int32> Items;
+		for (int32 i = 0; i < int32(P.items.size()); ++i)
+		{
+			const wb::PlanItem& It = P.items[size_t(i)];
+			if ((It.what != wb::PlanWhat::Canal && It.what != wb::PlanWhat::Lock) || It.action == wb::PlanAction::Remove || !Map.has_tile(It.x, It.y)) { continue; }
+			const double G = 0.25 * (Map.corner(It.x, It.y) + Map.corner(It.x + 1, It.y) + Map.corner(It.x + 1, It.y + 1) + Map.corner(It.x, It.y + 1));
+			D.RouteNodes.Add(FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, double(It.level) + (It.what == wb::PlanWhat::Lock ? double(It.rail) : 0.0)));
+			D.RouteGround.Add(float(G));
+			D.RouteHalf.Add(FIntPoint(It.x * 2 + 1, It.y * 2 + 1));
+			D.RouteItems.Add(i);
+			Items.Add(i);
+		}
+		const int32 N = Items.Num();
+		if (N < 2) { return; }
+		D.bRoadLine = true;   // (the same use: parts, profile and contours; the canal's own ghost draws it)
+		double Dist = 0.0;
+		for (int32 k = 0; k < N; ++k)
+		{
+			const wb::PlanItem& It = P.items[size_t(Items[k])];
+			if (k > 0)
+			{
+				Dist += FVector::Dist2D(D.RouteNodes[k], D.RouteNodes[k - 1]);
+				const double Dz = D.RouteNodes[k].Z - D.RouteNodes[k - 1].Z;
+				(Dz > 0.0 ? D.RiseM : D.FallM) += FMath::Abs(Dz);
+			}
+			FWbProfilePoint Pt;
+			Pt.DistM = float(Dist);
+			Pt.GroundM = D.RouteGround[k];
+			Pt.TrackM = float(D.RouteNodes[k].Z);
+			Pt.WaterM = Pt.TrackM;
+			Pt.bBad = It.bad;
+			D.Profile.Add(Pt);
+		}
+		D.LengthM = Dist + 8.0;
+		D.StartM = D.RouteNodes[0].Z;
+		D.EndM = D.RouteNodes.Last().Z;
+		for (int32 k = 0; k < N; )
+		{
+			const bool bLock = P.items[size_t(Items[k])].what == wb::PlanWhat::Lock;
+			int32 e = k;
+			while (e + 1 < N && (P.items[size_t(Items[e + 1])].what == wb::PlanWhat::Lock) == bLock) { ++e; }
+			FWbBuildPart Part;
+			Part.Kind = bLock ? EWbPartKind::Lock : EWbPartKind::Canal;
+			Part.Tiles = e - k + 1;
+			Part.LengthM = Part.Tiles * 8.0;
+			Part.FromM = D.Profile[k].DistM;
+			Part.ToM = D.Profile[e].DistM + 8.0;
+			for (int32 j = k; j <= e; ++j) { const wb::PlanItem& It = P.items[size_t(Items[j])]; Part.Cost += It.cost; Part.bBad |= It.bad; if (bLock) { Part.ExtentM = FMath::Max(Part.ExtentM, double(It.rail)); } }
+			const FVector M = D.RouteNodes[(k + e) / 2];
+			Part.MapPos = FVector(M.X, M.Y, M.Z + 3.0);
+			Part.Label = bLock ? FString::Printf(TEXT("Lock · lifts %s"), *Metres(Part.ExtentM)) : FString::Printf(TEXT("Canal · %s"), *Metres(Part.LengthM));
+			Part.bTag = bLock;
+			D.Parts.Add(MoveTemp(Part));
+			k = e + 1;
+		}
+	}
+
 	wb::tool::DragOptions TrackOptions(const FWbTrackAsk& Ask)
 	{
 		wb::tool::DragOptions O;
@@ -1824,6 +1889,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		{
 			const double Room = State.StandingRoomM;
 			if (!TrackReady.IsValid()) { Data->Plan = Sim->Plan(Data->Command); }
+			if (State.Tool == EWbBuildTool::Canal && !Data->bRemove) { ComputeCanalLine(*Data); }   // build-lead
 			if (State.Tool == EWbBuildTool::Road && !Data->bRemove)
 			{
 				// build-lead: the road's line, and when refused the same fixes as track's: the other bend, or stop before it.

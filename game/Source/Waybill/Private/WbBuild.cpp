@@ -27,6 +27,7 @@
 #include "wb/map.h"
 #include "wb/road.h"
 #include "wb/station.h"
+#include "wb/water.h"
 #include "wb/track.h"
 #include "wb/track_curve.h"
 
@@ -126,6 +127,26 @@ namespace
 			}
 		}
 		return Out;
+	}
+
+	bool IsWater(const wb::Map& Map, int32 X, int32 Y) { return Map.has_tile(X, Y) && Map.tile(X, Y).ground == uint8(wb::Ground::Water); }
+
+	/** Engine A (night 3): the edge of tile T with water beyond it (the one nearer the pointer), else the edge nearest the pointer. */
+	int32 WaterEdge(const wb::Map& Map, const FIntPoint& T, const FVector2D& Pointer)
+	{
+		static const int32 EX[4] = { 0, 1, 0, -1 }, EY[4] = { -1, 0, 1, 0 };
+		const double U = Pointer.X / 8.0 - T.X, V = Pointer.Y / 8.0 - T.Y;
+		const double D[4] = { V, 1.0 - U, 1.0 - V, U };
+		int32 Best = -1;
+		for (int32 E = 0; E < 4; ++E)
+		{
+			if (!IsWater(Map, T.X + EX[E], T.Y + EY[E])) { continue; }
+			if (Best < 0 || D[E] < D[Best]) { Best = E; }
+		}
+		if (Best >= 0) { return Best; }
+		Best = 0;
+		for (int32 E = 1; E < 4; ++E) { if (D[E] < D[Best]) { Best = E; } }
+		return Best;
 	}
 
 	/** Engine A: the edge (0 S, 1 E, 2 N, 3 W) of tile T that opens onto a road beside it (the one nearer the pointer), else the edge nearest the pointer. */
@@ -271,7 +292,9 @@ void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 		: Tool == TEXT("remove") ? EWbBuildTool::Remove : Tool == TEXT("signals") ? EWbBuildTool::Signal : Tool == TEXT("land") ? EWbBuildTool::Land
 		: Tool == TEXT("upgrade") ? EWbBuildTool::Upgrade
 		: Tool == TEXT("road") ? EWbBuildTool::Road : (Tool == TEXT("road.stop") || Tool == TEXT("road.bay")) ? EWbBuildTool::RoadStop
-		: Tool == TEXT("road.depot") ? EWbBuildTool::RoadDepot : EWbBuildTool::None);
+		: Tool == TEXT("road.depot") ? EWbBuildTool::RoadDepot
+		: Tool == TEXT("water.canal") ? EWbBuildTool::Canal : Tool == TEXT("water.lock") ? EWbBuildTool::Lock
+		: Tool == TEXT("water.quay") ? EWbBuildTool::Quay : Tool == TEXT("water.shipyard") ? EWbBuildTool::Shipyard : EWbBuildTool::None);
 	// Engine A (night 3): the road tools' options: a street or a main road; a stop on the road or a bay beside it.
 	if (Tool == TEXT("road")) { const int32 Cls = Option == 1 ? wb::kRoadMain : wb::kRoadStreet; if (Cls != State.RoadClass) { State.RoadClass = Cls; bDirty = true; } }
 	if (Tool == TEXT("road.stop")) { const uint8 K = Option == 1 ? wb::kPartBusBay : wb::kPartBusStop; if (K != State.RoadStopKind) { State.RoadStopKind = K; bDirty = true; } }
@@ -560,6 +583,10 @@ void AWbBuild::RunScript(double Seconds)
 			for (const TPair<const TCHAR*, uint8>& St : Stops) { if (Step.Arg == St.Key) { State.RoadStopKind = St.Value; SetTool(EWbBuildTool::RoadStop); bDirty = true; bRoadTool = true; } }
 			if (Step.Arg == TEXT("road") || Step.Arg == TEXT("mainroad")) { State.RoadClass = Step.Arg == TEXT("road") ? wb::kRoadStreet : wb::kRoadMain; SetTool(EWbBuildTool::Road); bDirty = true; bRoadTool = true; }
 			if (Step.Arg == TEXT("roaddepot")) { SetTool(EWbBuildTool::RoadDepot); bRoadTool = true; }
+			if (Step.Arg == TEXT("canal")) { SetTool(EWbBuildTool::Canal); bRoadTool = true; }
+			if (Step.Arg == TEXT("lock")) { SetTool(EWbBuildTool::Lock); bRoadTool = true; }
+			if (Step.Arg == TEXT("quay")) { SetTool(EWbBuildTool::Quay); bRoadTool = true; }
+			if (Step.Arg == TEXT("shipyard")) { SetTool(EWbBuildTool::Shipyard); bRoadTool = true; }
 			if (bRoadTool) {}
 			else if (State.bGuideway) { SetTool(EWbBuildTool::Track); bDirty = true; }
 			else SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
@@ -761,12 +788,15 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		RoadTile = SnapToRoad(Map, PointerXY, Tile, FMath::Clamp(MetresPerPixel() * 16.0, 5.0, 40.0), State.bSnapped);
 	}
 	const bool bRoadPlace = State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot;
+	// Engine A (night 3): water. A shipyard opens onto the water beside it (R turns it); a quay's front faces the water
+	// beside the tile the drag started on, and runs along the shore (east for a front to the south or north, else north).
+	const int32 WaterDoor = (WaterEdge(Map, State.bDragging ? StartTile : Tile, PointerXY) + (State.Tool == EWbBuildTool::Shipyard ? State.DepotTurn : 0)) & 3;
 	const bool bThroughStop = State.Tool == EWbBuildTool::RoadStop && wb::part_is_drive_through(State.RoadStopKind);
 	const FIntPoint PlaceTile = bThroughStop ? RoadTile : Tile;
 	const int32 PlaceDoor = bThroughStop ? 0 : ((DoorEdge(Map, Tile, PointerXY) + State.DepotTurn) & 3);
 	if (bPressed && State.bPointerOnLand)
 	{
-		State.bDragging = State.Tool != EWbBuildTool::Depot && !bRoadPlace;
+		State.bDragging = State.Tool != EWbBuildTool::Depot && !bRoadPlace && State.Tool != EWbBuildTool::Lock && State.Tool != EWbBuildTool::Shipyard;
 		StartNode = FIntPoint(Node.hx, Node.hy);
 		StartTile = State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
 		PlannedTo = FIntPoint(MIN_int32, 0);
@@ -775,6 +805,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
 	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
 	if (bRoadPlace) { Key = FIntPoint(PlaceTile.X * 4 + PlaceDoor, PlaceTile.Y); }
+	if (State.Tool == EWbBuildTool::Shipyard || State.Tool == EWbBuildTool::Quay) { Key = FIntPoint(Tile.X * 4 + WaterDoor, Tile.Y); }
 	if (State.Tool == EWbBuildTool::Depot)
 	{
 		// The depot's track leaves by the edge of the tile nearest the pointer.
@@ -863,6 +894,32 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else if (State.Tool == EWbBuildTool::RoadDepot)
 		{
 			Data->Command = wb::cmd::build_road_depot(PlaceTile.X, PlaceTile.Y, PlaceDoor);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Canal && State.bDragging && StartTile != Tile)
+		{
+			Data->Command = Sim->DragCanal(Map, StartTile.X, StartTile.Y, Tile.X, Tile.Y, State.bBendLate);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Lock)
+		{
+			Data->Command = Sim->SuggestLock(Map, Tile.X, Tile.Y);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Shipyard)
+		{
+			Data->Command = wb::cmd::build_shipyard(Tile.X, Tile.Y, WaterDoor);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Quay)
+		{
+			// Along the shore from where the drag started, 1 to 8 tiles; not dragged: one tile where the pointer is.
+			const FIntPoint From = State.bDragging ? StartTile : Tile;
+			const bool bAlongX = WaterDoor == 0 || WaterDoor == 2;
+			const int32 A0 = bAlongX ? From.X : From.Y, A1 = bAlongX ? Tile.X : Tile.Y;
+			const int32 Len = FMath::Clamp(FMath::Abs(A1 - A0) + 1, 1, 8);
+			const int32 First = A1 >= A0 ? A0 : A0 - (Len - 1);
+			Data->Command = wb::cmd::build_quay(bAlongX ? First : From.X, bAlongX ? From.Y : First, WaterDoor, Len, -1);
 			bHave = true;
 		}
 		else if (bTrackTool && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
@@ -1044,12 +1101,18 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;
 	case EWbBuildTool::RoadStop: State.Hint = State.bOk ? TEXT("Click to build the stop") : wb::part_is_drive_through(State.RoadStopKind) ? TEXT("A stop stands on a straight road") : TEXT("A bay opens onto a road beside it"); break;
 	case EWbBuildTool::RoadDepot: State.Hint = State.bOk ? TEXT("Click to build the road depot") : TEXT("A road depot opens onto a road beside it"); break;
+	case EWbBuildTool::Canal: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to dig the canal") : TEXT("The canal cannot be dug like this")) : TEXT("Drag to where the canal should go"))
+		: TEXT("Press where the canal starts and drag"); break;
+	case EWbBuildTool::Lock: State.Hint = State.bOk ? TEXT("Click to build the lock") : TEXT("A lock goes where a canal or river changes level"); break;
+	case EWbBuildTool::Quay: State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to build the quay") : TEXT("The quay cannot stand here")) : TEXT("Press on the shore and drag along it for the quay's length"); break;
+	case EWbBuildTool::Shipyard: State.Hint = State.bOk ? TEXT("Click to build the shipyard") : TEXT("A shipyard opens onto the water beside it"); break;
 	default: State.Hint.Reset(); break;
 	}
 
 	// Handing it in: release ends a drag, a click builds a depot (and a platform that was not dragged).
 	const bool bLandPaint = State.Tool == EWbBuildTool::Land && bDown && State.bPointerOnLand && Key != LastPainted && (bPressed || State.bDragging);
-	const bool bClickTool = State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot;
+	const bool bClickTool = State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot
+		|| State.Tool == EWbBuildTool::Lock || State.Tool == EWbBuildTool::Shipyard;
 	const bool bSubmit = bLandPaint || (bClickTool && bPressed) || (!bClickTool && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging);
 	if (bReleased) { State.bDragging = false; }
 	if (bSubmit)
@@ -1060,7 +1123,8 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			// with a thump each, then the plan is handed in (build.lay 0: at once).
 			const bool bLay = (State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade
 				|| State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::Road
-				|| State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot) && FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
+				|| State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot || State.Tool == EWbBuildTool::Canal || State.Tool == EWbBuildTool::Lock
+				|| State.Tool == EWbBuildTool::Quay || State.Tool == EWbBuildTool::Shipyard) && FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
 			if (bLay) { StartLaying(Plan); }
 			else { Sim->Submit(Plan->Command); }
 			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
@@ -1113,7 +1177,8 @@ void AWbBuild::StartLaying(const TSharedPtr<FPlanData>& Laying)
 		const wb::PlanItem& It = P.items[size_t(I)];
 		if (It.action == wb::PlanAction::Keep) { continue; }
 		if (It.what != wb::PlanWhat::Track && It.what != wb::PlanWhat::Rail && It.what != wb::PlanWhat::Platform && It.what != wb::PlanWhat::Depot
-			&& It.what != wb::PlanWhat::Road && It.what != wb::PlanWhat::RoadStop) { continue; }
+			&& It.what != wb::PlanWhat::Road && It.what != wb::PlanWhat::RoadStop && It.what != wb::PlanWhat::Canal && It.what != wb::PlanWhat::Lock
+			&& It.what != wb::PlanWhat::Quay && It.what != wb::PlanWhat::Shipyard) { continue; }
 		LayRank.Add(I, Places.Num());
 		const double CX = It.x * 8.0 + 4.0, CY = It.y * 8.0 + 4.0;
 		const double Z = It.layer == wb::kLayerSurface && Terrain ? Terrain->HeightAt(CX, CY) : double(It.level);
@@ -1184,7 +1249,8 @@ bool AWbBuild::SupportsTool(const FString& Id) const
 	// The railway's tools, and the shared ones. Road, water and air join this list as their world side lands
 	// (each needs its core's commands on main first).
 	static const TCHAR* Known[] = { TEXT("track"), TEXT("station"), TEXT("depot"), TEXT("signals"), TEXT("upgrade"), TEXT("guideway"), TEXT("land"), TEXT("remove"),
-		TEXT("road"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot") };
+		TEXT("road"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"),
+		TEXT("water.canal"), TEXT("water.lock"), TEXT("water.quay"), TEXT("water.shipyard") };
 	for (const TCHAR* K : Known) { if (Id == K) { return true; } }
 	return false;
 }
@@ -1420,7 +1486,7 @@ void AWbBuild::BuildGhost()
 	}
 	// Engine A: the station's catchment while a platform is in hand: the core's reach (balance::kReachTiles, counted from
 	// every platform tile, the larger of the two distances) as a soft line on the ground round the platform.
-	if ((State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::RoadStop) && FWbTune::Get().F(TEXT("build.catchment"), 1.0f) > 0.5f && !State.bLaying)
+	if ((State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::Quay) && FWbTune::Get().F(TEXT("build.catchment"), 1.0f) > 0.5f && !State.bLaying)
 	{
 		int32 MinX = MAX_int32, MinY = MAX_int32, MaxX = MIN_int32, MaxY = MIN_int32;
 		bool bBad = false;
@@ -1428,6 +1494,7 @@ void AWbBuild::BuildGhost()
 		for (const wb::PlanItem& It : P.items)
 		{
 			if (It.what == wb::PlanWhat::RoadStop && It.piece != 0) { ReachTiles = wb::part_reach_tiles(It.piece); }
+			else if (It.what == wb::PlanWhat::Quay) { ReachTiles = wb::part_reach_tiles(wb::kPartQuay); }
 			else if (It.what != wb::PlanWhat::Platform) { continue; }
 			MinX = FMath::Min(MinX, It.x); MaxX = FMath::Max(MaxX, It.x); MinY = FMath::Min(MinY, It.y); MaxY = FMath::Max(MaxY, It.y);
 			bBad |= It.bad;
@@ -1463,6 +1530,101 @@ void AWbBuild::BuildGhost()
 		const int32* LayRankOf = bLayingNow ? LayRank.Find(ItemIndex) : nullptr;
 		const double Laid = LayRankOf ? LaidOf(*LayRankOf) : -1.0;
 		FLinearColor Line = Item.bad ? ColBad : bRemove ? ColRemove : bKeep ? ColKeep : Item.layer == wb::kLayerTunnel ? ColTunnel : State.bOk ? ColBuild : ColWarn;
+		if (Item.what == wb::PlanWhat::Canal || Item.what == wb::PlanWhat::Lock || Item.what == wb::PlanWhat::Quay || Item.what == wb::PlanWhat::Shipyard)
+		{
+			// Engine A (night 3): water. A canal tile: its water's edge outlined at the water's level, the water faint inside;
+			// dug: the water comes up. A lock: its chamber walls along the way it climbs, gates where the run ends. A quay: the
+			// tile outlined, its front (to the water) bright with bollards. A shipyard: outlined, its slip as an arrow to the water.
+			static const FVector2D Out4[4] = { FVector2D(0, -1), FVector2D(1, 0), FVector2D(0, 1), FVector2D(-1, 0) };
+			const FVector2D Cc(X0 + 4.0, Y0 + 4.0);
+			const double EW = FMath::Max(0.09, RailW * 0.8);
+			const FLinearColor WaterLine = Item.bad ? ColBad : bRemove ? ColRemove : State.bOk ? FLinearColor(0.55f, 0.85f, 1.0f, 0.9f) : ColWarn;
+			const auto Outline = [&](double Inset, double Z, const FLinearColor& Col)
+			{
+				const FVector2D Q[4] = { FVector2D(X0 + Inset, Y0 + Inset), FVector2D(X0 + 8.0 - Inset, Y0 + Inset), FVector2D(X0 + 8.0 - Inset, Y0 + 8.0 - Inset), FVector2D(X0 + Inset, Y0 + 8.0 - Inset) };
+				for (int32 i = 0; i < 4; ++i) { Box(FVector(Q[i].X, Q[i].Y, Z), FVector(Q[(i + 1) & 3].X, Q[(i + 1) & 3].Y, Z), EW, 0.06, Col); }
+			};
+			if (Item.what == wb::PlanWhat::Canal)
+			{
+				const double Z = double(Item.level);
+				if (Laid > 0.0 && !bRemove)
+				{
+					const double Rise = FMath::Clamp(Laid * 1.3, 0.0, 1.0);
+					Box(FVector(X0, Cc.Y, Z - 1.6 * (1.0 - Rise)), FVector(X0 + 8.0, Cc.Y, Z - 1.6 * (1.0 - Rise)), 8.0, 0.08, FLinearColor(0.16f, 0.27f, 0.32f, 0.92f));
+					if (Laid < 1.0) { Box(FVector(X0, Cc.Y, Z + 0.4), FVector(X0 + 8.0, Cc.Y, Z + 0.4), 8.0, 0.5, Faded(ColHead, 0.6f * float(1.0 - Laid))); }
+					continue;
+				}
+				Box(FVector(X0 + 0.5, Cc.Y, Z), FVector(X0 + 7.5, Cc.Y, Z), 7.0, 0.04, Faded(WaterLine, 0.22f));
+				Outline(0.5, Z + 0.05, WaterLine);
+				continue;
+			}
+			if (Item.what == wb::PlanWhat::Lock)
+			{
+				const int32 Up = int32(Item.piece) & 3;
+				const bool bNS = Up == 0 || Up == 2;
+				const double Top = double(Item.level) + double(Item.rail) + 0.6;
+				if (Laid > 0.0 && !bRemove)
+				{
+					const double H = (double(Item.rail) + 1.5) * FMath::Clamp(Laid * 1.2, 0.05, 1.0);
+					for (int32 S2 = -1; S2 <= 1; S2 += 2)
+					{
+						const FVector A2 = bNS ? FVector(Cc.X + 3.0 * S2, Y0, Item.level + H * 0.5) : FVector(X0, Cc.Y + 3.0 * S2, Item.level + H * 0.5);
+						const FVector B2 = bNS ? FVector(Cc.X + 3.0 * S2, Y0 + 8.0, Item.level + H * 0.5) : FVector(X0 + 8.0, Cc.Y + 3.0 * S2, Item.level + H * 0.5);
+						Box(A2, B2, 1.2, H, Faded(ColPlatform, 0.85f));
+					}
+					continue;
+				}
+				for (int32 S2 = -1; S2 <= 1; S2 += 2)
+				{
+					const FVector A2 = bNS ? FVector(Cc.X + 3.0 * S2, Y0, Top) : FVector(X0, Cc.Y + 3.0 * S2, Top);
+					const FVector B2 = bNS ? FVector(Cc.X + 3.0 * S2, Y0 + 8.0, Top) : FVector(X0 + 8.0, Cc.Y + 3.0 * S2, Top);
+					Box(A2, B2, EW * 1.4, 0.08, WaterLine);
+				}
+				// The gates: across the chamber where the next tile along is not part of this lock.
+				for (int32 End = 0; End < 2; ++End)
+				{
+					const int32 NX = bNS ? Item.x : Item.x + (End == 0 ? -1 : 1), NY = bNS ? Item.y + (End == 0 ? -1 : 1) : Item.y;
+					bool bNext = false;
+					for (const wb::PlanItem& O : P.items) { if (O.what == wb::PlanWhat::Lock && O.x == NX && O.y == NY) { bNext = true; break; } }
+					if (bNext) { continue; }
+					const double At = End == 0 ? 0.0 : 8.0;
+					const FVector A2 = bNS ? FVector(Cc.X - 3.0, Y0 + At, Top) : FVector(X0 + At, Cc.Y - 3.0, Top);
+					const FVector B2 = bNS ? FVector(Cc.X + 3.0, Y0 + At, Top) : FVector(X0 + At, Cc.Y + 3.0, Top);
+					Box(A2, B2, EW * 2.0, 0.1, ColSnap);
+				}
+				continue;
+			}
+			// A quay or a shipyard: piece = the edge facing the water.
+			const int32 Face = int32(Item.piece) & 3;
+			const double Z = GroundAt(Cc.X, Cc.Y) + 0.3;
+			if (Laid > 0.0 && !bRemove)
+			{
+				const double H = (Item.what == wb::PlanWhat::Shipyard ? 5.0 : 1.2) * FMath::Clamp(Laid * 1.2, 0.05, 1.0);
+				Box(FVector(X0 + 0.5, Cc.Y, Z + H * 0.5 - 0.3), FVector(X0 + 7.5, Cc.Y, Z + H * 0.5 - 0.3), 7.0, H, Faded(ColPlatform, 0.55f + 0.4f * float(Laid)));
+				continue;
+			}
+			Outline(0.4, Z, Faded(WaterLine, 0.7f));
+			const FVector2D D = Out4[Face], L(-D.Y, D.X);
+			if (Item.what == wb::PlanWhat::Quay)
+			{
+				const FVector2D F0 = Cc + D * 3.8 - L * 4.0, F1 = Cc + D * 3.8 + L * 4.0;
+				Box(FVector(F0.X, F0.Y, Z + 0.1), FVector(F1.X, F1.Y, Z + 0.1), EW * 2.0, 0.1, WaterLine);
+				for (int32 k = -1; k <= 1; ++k)
+				{
+					const FVector2D Bp = Cc + D * 3.3 + L * (2.6 * k);
+					Box(FVector(Bp.X, Bp.Y, Z), FVector(Bp.X, Bp.Y, Z + 0.7), 0.35, 0.35, ColMarker);
+				}
+			}
+			else
+			{
+				const FVector2D Tip = Cc + D * 8.5;
+				const double Wd = FMath::Max(0.45, MetresPerPixel() * 3.0);
+				const FLinearColor Ac = Item.bad ? ColBad : ColSnap;
+				Box(FVector(Cc.X + D.X * 3.0, Cc.Y + D.Y * 3.0, Z + 0.2), FVector(Tip.X, Tip.Y, Z + 0.2), Wd, 0.12, Ac);
+				for (int32 S2 = -1; S2 <= 1; S2 += 2) { const FVector2D Arm = Tip - D * 2.4 + L * (2.4 * S2); Box(FVector(Arm.X, Arm.Y, Z + 0.2), FVector(Tip.X, Tip.Y, Z + 0.2), Wd, 0.12, Ac); }
+			}
+			continue;
+		}
 		if (Item.what == wb::PlanWhat::Road)
 		{
 			// Engine A (night 3): a road tile: each arm it gains as its two kerbs and a dashed middle line from the tile's middle

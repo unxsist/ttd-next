@@ -13,6 +13,7 @@
 #include "wb/present/traffic.h"
 #include "wb/present/why.h"
 #include "wb/road.h"
+#include "wb/water.h"
 
 using namespace wb;
 
@@ -447,6 +448,16 @@ wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int
 wb::Command FWbRailSim::DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const
 {
 	return wb::tool::drag_road_remove(Map, AX, AY, BX, BY);
+}
+
+wb::Command FWbRailSim::DragCanal(const wb::Map& Map, int X0, int Y0, int X1, int Y1, bool bBendLate) const
+{
+	return wb::tool::drag_canal(Map, *Content_, X0, Y0, X1, Y1, bBendLate);
+}
+
+wb::Command FWbRailSim::SuggestLock(const wb::Map& Map, int X, int Y) const
+{
+	return wb::tool::suggest_lock(Map, X, Y);
 }
 
 wb::Plan FWbRailSim::Plan(const wb::Command& C) const { return Sim_ ? Sim_->plan(C) : wb::Plan(); }

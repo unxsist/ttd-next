@@ -63,7 +63,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
 UENUM()
-enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal, Land, Upgrade, Road, RoadStop, RoadDepot };   // Engine A: the road tools (night 3)
+enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal, Land, Upgrade, Road, RoadStop, RoadDepot, Canal, Lock, Quay, Shipyard };   // Engine A: road and water tools (night 3)
 
 /** One problem of the plan in hand, in words, where it is. */
 struct FWbBuildProblem
@@ -157,7 +157,7 @@ public:
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
 	bool WantsMouse() const { return State.Tool != EWbBuildTool::None; }
 	/** Engine A: true while R turns the thing in hand (a station or a depot) rather than tilting the camera. */
-	bool UsesRotateKey() const { return State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot; }
+	bool UsesRotateKey() const { return State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot || State.Tool == EWbBuildTool::Shipyard; }
 	/**
 	 * Engine A: undo the company's last build (the core's undo): its pieces are lifted (or laid again) along their route
 	 * with the same animation and sound as building, then the undo is handed in. The interface's Ctrl+Z and its bar's Undo

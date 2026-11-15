@@ -279,5 +279,104 @@
    "roughness": 0.28,
    "metallic": 1.0
   }
- }
+ },
+ "axles": [
+  {
+   "y": -1.15,
+   "radius": 0.3,
+   "track": 1.479,
+   "steer": true,
+   "dual": false
+  },
+  {
+   "y": 1.15,
+   "radius": 0.3,
+   "track": 1.479,
+   "steer": false,
+   "dual": false
+  }
+ ],
+ "rear_axle_y": 1.15,
+ "overhang_front": 0.57,
+ "overhang_rear": 0.611,
+ "max_steer_deg": 40.0,
+ "turn_radius_m": 4.256,
+ "roll_z": 0.595,
+ "paint_slots": [
+  "m_car_paint"
+ ],
+ "palette": [
+  {
+   "from": 2035,
+   "to": 2100,
+   "weight": 1.4,
+   "pair": [
+    [
+     235,
+     235,
+     230
+    ]
+   ]
+  },
+  {
+   "from": 2035,
+   "to": 2100,
+   "weight": 1.0,
+   "pair": [
+    [
+     201,
+     203,
+     198
+    ]
+   ]
+  },
+  {
+   "from": 2035,
+   "to": 2100,
+   "weight": 0.8,
+   "pair": [
+    [
+     185,
+     200,
+     176
+    ]
+   ]
+  },
+  {
+   "from": 2035,
+   "to": 2100,
+   "weight": 0.6,
+   "pair": [
+    [
+     220,
+     211,
+     194
+    ]
+   ]
+  },
+  {
+   "from": 2035,
+   "to": 2100,
+   "weight": 0.5,
+   "pair": [
+    [
+     159,
+     188,
+     204
+    ]
+   ]
+  },
+  {
+   "from": 2035,
+   "to": 2100,
+   "weight": 0.4,
+   "pair": [
+    [
+     216,
+     138,
+     106
+    ]
+   ]
+  }
+ ]
 }

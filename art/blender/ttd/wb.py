@@ -314,9 +314,8 @@ def gamecam(objects, path, shot="far", az=225.0, target=None, res=(1920, 1080), 
     compat.set_image_format(scene.render.image_settings, "JPEG" if is_jpg else "PNG", "RGB", "8", 90)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     scene.render.filepath = os.path.abspath(path)
-    from lib.gpulock import gpu_lock
-    with gpu_lock(label="(gamecam)"):
-        bpy.ops.render.render(write_still=True)
+    from lib import gpulock      # in a child Blender on the build PC: this process holds no video memory (lib/gpulock.py)
+    gpulock.render(scene=scene, label="(gamecam)")
     print(f"gamecam: {path} ({shot}, {dist:.0f} m, {lens:.0f} mm)")
 
     if not keep:

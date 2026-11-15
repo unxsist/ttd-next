@@ -1,0 +1,179 @@
+# Colour: the direction for every era
+
+Owner: `colour` (quality pass, 15 November 2026). Read with `style-bible.md` and `eras.md`; where they talk
+about colour, this document is the newer word.
+
+Why it exists.
+
+The bar does not move: photoreal, real and alive, never clean, never a kids' game. So the colour has to come
+from where it comes from in a real place, and a real place has a lot of it in every era.
+
+## 1. What a real place does, and what we did
+
+Measured on reference photographs and on our own frames with `tools/look/colour/measure.py` (CIE Lab;
+`hues` is how many of 12 hue families hold at least 1 % of the coloured pixels, `C90` how vivid the most
+coloured tenth of the frame is, `grey` the share of pixels with chroma under 8):
+
+| | grey | C90 | hues | Hent | M |
+|---|---|---|---|---|---|
+| Real towns from above (York, Delft, Beamish; 10 photographs) | 0.14 to 0.50, most about 0.3 | 20 to 50 | 5 to 8 | 0.44 to 0.63 | 26 to 80 |
+| Our game frames of v0.4 | 0.41 to 0.58 | 21 to 31 | **3** | **0.25 to 0.38** | 21 to 27 |
+| Our era concept art (the target the artists built to) | 0.38 to 0.63 | 19 to 25 | 4 | 0.18 to 0.41 | 19 to 27 |
+
+The difference is not the average saturation: real old towns are often greyish too. **The difference is
+accents and hue variety.** A real street from above is a calm ground of brick, slate, stone and tarmac with
+small, strong colours of many kinds scattered through it: a red door, a green shopfront, a blue van, a
+yellow sign, a striped awning, a flower box, washing, people's clothes. Our frames have one colour family
+(green, from the land) and a khaki-brown, and nothing else.
+
+Section 2 is the diagnosis in the engine (filled in from the captures of 15 November).
+
+## 2. Diagnosis (v0.4, game camera, 3440 x 1440)
+
+(in progress)
+
+## 3. The rules
+
+1. **Colour lives in things, not in the grade.** Every era must show at least six hue families at the
+   middle zoom (frame about 800 m across) and at the street zoom. The grade never adds a colour cast and
+   never removes saturation globally.
+2. **A calm ground, strong accents.** About 70 % of a town frame is the calm ground (brick, slate, tile,
+   stone, render, tarmac, trees); 10 to 20 % is clearly coloured (chroma above 35): doors, shopfronts,
+   signs, awnings, vehicles, clothes, flowers, crops, painted panels. Accents are small and many, never a
+   whole facade in a loud colour.
+3. **Weathering ages colour, it does not grey it.** Sun fades a colour toward a lighter, chalkier version
+   of itself, not toward grey. Dirt is local (under sills, at the foot, under the eaves), never a film over
+   everything. A painted door at the default age still reads as its colour from the game camera.
+4. **No two the same.** Every building, vehicle and person picks its colours per instance from its era's
+   palette (paint schemes, `recipe.json` "paint"; tone variation of brick, tile and stone). A terrace is a
+   row of houses painted by different owners.
+5. **Neutral white balance.** Warmth comes from the low sun: lit faces warm, shadows cool and blue. The
+   camera does not add warmth on top.
+6. **Albedo limits.** Nothing darker than sRGB `#161616` or lighter than `#EBEBEB` as a base colour. Author
+   every colour clean, as painted; the recipe adds the dirt. Never pre-grey a source.
+7. **Never:** candy colours, toy-saturated green, a colour that only exists on plastic toys, an even grey or
+   brown film over a whole asset, film grain, murk.
+
+## 4. The eras
+
+Hex is sRGB, the colour as painted and kept up. Each list is a palette, not a rule for one asset: mix it.
+
+### Brick and Steam, 1850 to 1917: dark rich colour on a sooty ground
+
+What carries the colour: painted shopfronts and doors, enamel and painted signs, striped awnings, market
+stalls and produce, red and buff brick in many tones, orange-red clay tile, liveried trains, trams and
+carts (red, green, yellow carts and drays), women's shawls, flowers in gardens, window boxes, allotments,
+poppies and cornflowers in the cornfields, washing on lines.
+
+| Role | Palette |
+|---|---|
+| Fascias, doors | Brunswick green `#1F3B2D`, claret `#5E1F1F`, navy `#1E2A44`, chocolate `#3B2A20`, black `#1A1A18`, Venetian red `#7A2620`, cream lettering `#E8DCC0`, gilt `#B8923A` |
+| Walls | red brick `#8A4A35`, yellow stock brick `#B59A6A`, sooted brick `#5A3A2E`, lime render `#D9CDB0`, ochre limewash `#C9A35E`, pale stone `#C8BFA6`, whitewash `#E4DFD2` |
+| Liveries | bottle green `#2E4A2E`, crimson lake `#7A1E22`, claret `#5C1E24`, cream `#E6D8B8`, chocolate `#4A2E22`; trams red `#8E2A24` and cream; carts red, green, blue, yellow wheels |
+| Clothing | black, brown `#4E3B2C`, navy `#232B3D`, grey `#5E5E5A`, white aprons `#E6E1D6`; shawls madder `#8C3B2E`, mustard `#A88634`, faded blue `#4E6488` |
+| Land | patchwork of small fields; hay meadows yellow with buttercups in May; red poppies at the corn's edges; orchards in blossom |
+
+Avoid: everything brown-grey; soot as an even film; a town without a single coloured shopfront.
+
+### Deco and Wire, 1918 to 1949: cream, white, green, black, chrome, red
+
+What carries the colour: white and cream render with green, black or red trim; green-and-cream and
+maroon-and-cream buses and trams; red telephone kiosks and pillar boxes; striped petrol pumps; cinema
+fronts; faience shopfronts; dark cars with chrome; suburban gardens full of flowers; tile roofs.
+
+| Role | Palette |
+|---|---|
+| Fascias, doors | green `#2F5A3C` and cream `#E8DFC4`, black Vitrolite `#141414` with chrome, jade `#3E7D6B`, deep red `#8E2A25`, royal blue `#24427A`, gold lettering `#D4A13A`; sunray orange-yellow on joinery |
+| Walls | white render `#EDEAE0`, cream `#E3D6B4`, pebbledash `#B9AE98`, red brick `#9A5038`, brown brick `#6E4A36`, pale pink render `#D9B9A6`, eau de nil `#B9CDB4` |
+| Liveries | maroon `#6B1F28` and cream, green `#2E5B3A` and cream, malachite `#3D7A4F`, red `#A32A25`, deep blue `#22406E`; cars black, maroon `#4A1A1E`, dark green `#233A2C`, navy `#1C2740`, beige `#B9A57E` |
+| Clothing | camel `#A88A5E`, bottle green `#34503A`, burgundy `#6A2232`, navy, tweed `#6F6A5E`, cream `#DDD2B8`, cornflower `#6F86B5`, rust `#9C5432` |
+
+Avoid: a 1930s town that is only brick and grey tarmac; white render that reads grey.
+
+### Concrete and Sodium, 1950 to 1989: grey buildings, loud details
+
+The buildings are grey concrete, so the colour must be in everything else, and in the 1960s and 70s that
+was a lot: coloured spandrel and balcony panels, orange and brown and white fascias, primary-coloured
+playgrounds, a sea of colourful cars (white, beige, mustard, orange, brown, light blue, red, green), red
+buses, blue diesels with yellow ends, rape fields from 1970, clothes in mustard, orange, denim and red.
+
+| Role | Palette |
+|---|---|
+| Fascias | orange `#D9702A`, brown `#5A3A24`, white `#E6E4DC`, mustard `#C9A227`, teal `#2F7F86`, red `#C8312B`, royal blue `#2850A0`, avocado `#7E8A3A` |
+| Walls and panels | concrete `#A6A39B`, buff brick `#B89A6E`, grey panel `#8E8E88`, white render `#E2E0D8`; panels mustard `#C8A23A`, sky blue `#6F9FC7`, terracotta `#B25A3C`, sage `#8DA07E` |
+| Liveries | rail blue `#2F4F76` with yellow ends `#E3B92A`, two-tone green `#2F5A3F` / `#6E9A6C`; buses red `#B52A25`, green `#3F7046`; cars white `#E8E6DE`, beige `#CDBB8F`, mustard `#C99A2E`, orange `#D2662A`, brown `#6B4A2E`, light blue `#8FB3CF`, red `#B8312A`, bottle green `#2F4C3A` |
+| Clothing | 1950s grey and brown; 1960s red `#B8342E`, mint `#9CC8B0`; 1970s mustard `#C1962E`, orange `#C8642A`, brown, denim `#3F5878`; 1980s teal `#2E7C82`, fuchsia `#B83A78`, purple `#5B3C8A` |
+
+Grade: a little cooler and whiter than 1905, never greyer (`eras.md` 7.8: greens 10 % down, contrast kept).
+Avoid: grey concrete with grey cars on grey asphalt; this era fails worst today.
+
+### Glass and Current, 1990 to 2029: brand colour and primaries
+
+What carries the colour: shop and brand fascias, retail parks, red brick paving, coloured cladding
+(terracotta, ochre, blue), white high-speed trains with a coloured band, regional trains in bold liveries,
+buses in operator colours, silver and coloured cars, sportswear, hi-vis, playgrounds, planted roundabouts.
+
+| Role | Palette |
+|---|---|
+| Fascias | red `#C4252A`, navy `#1F2F5A`, green `#2C7A3E`, yellow `#F0C21E`, purple `#5C2D7E`, gloss black `#161616`, white with a brand colour |
+| Walls | red brick `#9C4E36`, buff brick `#C2A57A`, white render `#EEEDE6`; cladding terracotta `#B65A3A`, ochre `#D2A040`, slate blue `#4E6D8C`, lime `#9BB847`, timber `#A47A50`; blue glass `#4D7290`; white uPVC windows everywhere |
+| Liveries | high-speed white `#EDEDE8` with red `#C4282C`; regional purple, green, teal; buses red, white with blue, green; cars silver `#B8BCBE`, dark green `#2E4A3C`, navy `#22304E`, red `#A82228`, black, white, teal `#2E6E72` |
+| Clothing | denim `#41618A`, black, red `#C42B2B`, royal blue `#2A4FA6`, yellow `#E8C230`, grey `#808286`; hi-vis `#D6E23A` on workers |
+
+### The Quiet, 2030 on: white, timber and green, with clear accents
+
+White concrete, pale timber and planting carry the town; the colour is in the planting (green roofs,
+street trees, meadows in the parks, flowers), terracotta and sage panels, the maglev's accent, buses and
+trams in deep green and teal, and clothes. Muted is fine; beige-only is not: about one accent in five is a
+clear colour (cobalt, deep teal, coral, mustard).
+
+| Role | Palette |
+|---|---|
+| Fascias | deep green `#2F4A3A`, charcoal `#2C2C2A`, terracotta `#B4623E`, ochre `#C79A3E`, teal `#2E6A6A`, coral `#C9705A`, natural timber |
+| Walls | white concrete `#E4E1D8`, pale timber `#C8A878` greying to `#9A9488`, terracotta panels `#B66A48`, sage render `#A9B79A`, solar glass `#26324A` |
+| Liveries | maglev white `#EEEEEA` with dark glass and one accent, teal `#1F7A7A`; pods white, grey, pale green `#BFD1B8`; buses deep green `#2C5E46`; trams teal; few cars, pearl, dark teal, sand |
+| Clothing | white `#E8E6E0`, sand `#CDBA96`, sage `#8EA287`, grey `#8A8A86`, navy `#2A3550`; accents rust `#B0583A`, mustard `#C9A03A`, cobalt `#2E5AAC` |
+
+## 5. Company colours (every vehicle the player owns)
+
+A company keeps its colours through the eras, as real operators kept theirs. Each company draws a pair: the
+**primary** goes on the big surfaces seen from above (roofs of coaches and buses, a fuselage crown and fin,
+a lorry's cab and box, a ship's hull and funnel), the **secondary** on bands, stripes, lining and accents.
+Twelve pairs, chosen so each reads from the game camera under every era's grade and no two companies are
+confused at a glance. sRGB, as painted.
+
+| # | Primary | Secondary | Reads as |
+|---|---|---|---|
+| 1 | deep red `#9E2A2B` | cream `#E6DCC4` | the classic |
+| 2 | navy `#1F2F55` | gold `#C9A03A` | |
+| 3 | bottle green `#2E5A3F` | cream `#E3D7B5` | |
+| 4 | teal `#1F6E72` | white `#E8E6E0` | |
+| 5 | royal blue `#2A4FA0` | red `#B8302C` | |
+| 6 | orange `#D2662A` | chocolate `#4A3022` | |
+| 7 | maroon `#6B1F28` | silver grey `#B8BCBE` | |
+| 8 | sky blue `#6F9FC7` | navy `#22304E` | |
+| 9 | mustard `#C99A2E` | black `#1E1E1E` | |
+| 10 | grass green `#4E8A3A` | white `#E8E6E0` | |
+| 11 | purple `#5C2D7E` | yellow `#E8C230` | |
+| 12 | white `#E8E6E0` | red `#C4282C` | |
+
+The player's company takes pair 1 by default (choosable later); rivals take the others in order. The
+fixed colours of a type stay the artist's: polished metal, black anti-glare panels, yellow warning ends
+and prop tips, red buffer beams.
+
+## 6. The land
+
+The land is the one thing that has colour today; it must keep it and gain more kinds. From high up, the
+summer patchwork of English and Dutch aerial photographs: five to seven clearly different field tones
+(emerald pasture, blue-green young cereal, gold ripe wheat, pale straw stubble, chocolate plough in autumn,
+acid yellow rape in May only), each parcel even inside, dark hedgerows and tree lines between them. Harvest
+staggered by farm, not per parcel at random. New covers: heath (purple heather in August, rust bracken in
+autumn), marsh and reed, salt marsh, shingle, scrub with yellow gorse, orchards (blossom), allotments,
+parks. Crops by era: poppies and cornflowers at the corn's edges before about 1955; rape from 1970; maize
+from 1975; flax (sky blue in June) and bulb fields (April strips of red, yellow, pink) as rare accents.
+
+## 7. Checking work against this
+
+`tools/look/colour/measure.py <frames>` on a frame at the game camera. A town frame at the middle zoom
+should reach `hues >= 6`, `Hent >= 0.45`, `C90 >= 32`, `grey <= 0.40`. Look at it as well: numbers say
+whether there is colour, the eye says whether it is real.

@@ -12,6 +12,13 @@ UStaticMesh* WbMesh::Build(UObject* Outer, const TArray<FWbMeshVertex>& Vertices
 	UMaterialInterface* Material, bool bTopCard, bool bRayTracing)
 {
 	FMeshDescription Desc;
+	FBox3f Bounds(ForceInit);
+	Describe(Vertices, Indices, Desc, Bounds);
+	return Finish(Outer, Desc, Bounds, Material, bTopCard, bRayTracing);
+}
+
+void WbMesh::Describe(const TArray<FWbMeshVertex>& Vertices, const TArray<uint32>& Indices, FMeshDescription& Desc, FBox3f& Bounds)
+{
 	FStaticMeshAttributes Attributes(Desc);
 	Attributes.Register();
 	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
@@ -31,7 +38,7 @@ UStaticMesh* WbMesh::Build(UObject* Outer, const TArray<FWbMeshVertex>& Vertices
 
 	TArray<FVertexInstanceID> Instances;
 	Instances.SetNumUninitialized(Vertices.Num());
-	FBox3f Bounds(ForceInit);
+	Bounds = FBox3f(ForceInit);
 	for (int32 i = 0; i < Vertices.Num(); ++i)
 	{
 		const FWbMeshVertex& V = Vertices[i];
@@ -52,6 +59,10 @@ UStaticMesh* WbMesh::Build(UObject* Outer, const TArray<FWbMeshVertex>& Vertices
 	{
 		Desc.CreateTriangle(Group, { Instances[Indices[i]], Instances[Indices[i + 1]], Instances[Indices[i + 2]] });
 	}
+}
+
+UStaticMesh* WbMesh::Finish(UObject* Outer, FMeshDescription& Desc, const FBox3f& Bounds, UMaterialInterface* Material, bool bTopCard, bool bRayTracing)
+{
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer, NAME_None, RF_Transient);
 	FStaticMaterial Slot(Material, TEXT("Surface"));

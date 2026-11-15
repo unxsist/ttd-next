@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "MeshDescription.h"
 
 class UStaticMesh;
 class UMaterialInterface;
@@ -25,4 +26,8 @@ namespace WbMesh
 	 */
 	WAYBILL_API UStaticMesh* Build(UObject* Outer, const TArray<FWbMeshVertex>& Vertices, const TArray<uint32>& Indices,
 		UMaterialInterface* Material, bool bTopCard, bool bRayTracing = true);
+
+	/** big maps and memory: Build in two halves. Describe is plain data work, safe on any thread; Finish makes the mesh (game thread). */
+	WAYBILL_API void Describe(const TArray<FWbMeshVertex>& Vertices, const TArray<uint32>& Indices, FMeshDescription& OutDesc, FBox3f& OutBounds);
+	WAYBILL_API UStaticMesh* Finish(UObject* Outer, FMeshDescription& Desc, const FBox3f& Bounds, UMaterialInterface* Material, bool bTopCard, bool bRayTracing = true);
 }

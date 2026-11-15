@@ -196,17 +196,25 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 		const int32 Want = FMath::Clamp(FMath::FloorToInt32(Left / FMath::Max(0.3, FinishMsAvg)), FMath::Max(1, MinBuilds - Built), 64);
 		const int32 Count = FMath::Min(Want, Missing.Num() - Next);
 		TArray<FChunk> Batch;
-		TArray<TArray<FWbMeshVertex>> Verts;
-		TArray<TArray<uint32>> Inds;
-		Batch.SetNum(Count); Verts.SetNum(Count); Inds.SetNum(Count);
+		TArray<FMeshDescription> Descs;
+		TArray<FBox3f> Bounds;
+		Batch.SetNum(Count); Descs.SetNum(Count); Bounds.SetNum(Count);
 		for (int32 K = 0; K < Count; ++K) { Batch[K] = MakeChunk(Missing[Next + K].Value); }
 		const double G0 = FPlatformTime::Seconds();
-		ParallelFor(Count, [&](int32 K) { ChunkGeometry(Batch[K], Verts[K], Inds[K]); });
+		ParallelFor(Count, [&](int32 K)
+		{
+			TArray<FWbMeshVertex> Verts;
+			TArray<uint32> Inds;
+			ChunkGeometry(Batch[K], Verts, Inds);
+			WbMesh::Describe(Verts, Inds, Descs[K], Bounds[K]);
+		});
 		StreamGeoMs += (FPlatformTime::Seconds() - G0) * 1000.0;
 		for (int32 K = 0; K < Count; ++K)
 		{
 			const double F0 = FPlatformTime::Seconds();
-			FinishChunk(Batch[K], Verts[K], Inds[K]);
+			UStaticMesh* Mesh = WbMesh::Finish(this, Descs[K], Bounds[K], TerrainMaterial, true);
+			StreamMeshMs += (FPlatformTime::Seconds() - F0) * 1000.0;
+			AttachChunkMesh(Batch[K], Mesh);
 			FinishMsAvg = FMath::Lerp(FinishMsAvg, (FPlatformTime::Seconds() - F0) * 1000.0, 0.1);
 			Live.Add(Missing[Next + K].Value, Batch[K]);
 			++Built;
@@ -558,6 +566,11 @@ void AWbTerrain::FinishChunk(FChunk& Chunk, const TArray<FWbMeshVertex>& Vertice
 	const double M0 = FPlatformTime::Seconds();
 	UStaticMesh* Mesh = WbMesh::Build(this, Vertices, Indices, TerrainMaterial, true);
 	StreamMeshMs += (FPlatformTime::Seconds() - M0) * 1000.0;
+	AttachChunkMesh(Chunk, Mesh);
+}
+
+void AWbTerrain::AttachChunkMesh(FChunk& Chunk, UStaticMesh* Mesh)
+{
 
 	// A fresh static component per build: the old one is dropped. Static mobility keeps the
 	// chunk in every cache (shadows, Lumen) between edits.

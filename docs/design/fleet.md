@@ -334,6 +334,30 @@ Cut first if time runs short: the scenery cars before any of 1 to 6, then 12, 11
 7. Swallow electric commuter (2035-).
 8. Gannet jet (1958-1985), Skimmer (2046-), Bustard (1931-1950), Chough (1932-1955).
 
+**The artists' merged orders** (agreed 2026-11-15):
+
+- `art-trains`: (1) a colour pass on every existing train; (2) the 1935 and 1970 coaches rebuilt, and the
+  intercity coach; (3) a parametric steam kit from the Kestrel's generator (about 4-5 h with its first engine, then
+  1-1.5 h an engine): Dotterel and `tender_early_a`, then Lapwing, Dunlin and the four-wheel carriages, then Osprey
+  and `tender_large_a`, then Bittern; (4) the diesel and electric kit rebuilt (Raven, Heron, Shrike, Curlew, Rook),
+  then Jackdaw and Moorhen; (5) the units rebuilt, then Dipper, Starling, Grebe; (6) the high-speed sets and maglevs
+  rebuilt, then Harrier; (7) the rest of the list above in its order.
+- `art-road`: (1) the cargo bodies (1932 rigid with a rebuilt cab; 1972 and 2000 trailers; then 1905); (2-7) list
+  items 1-6; (8) the three worst scenery cars (SUV, 1995 hatchback, pod); (9) Brackley, the bendy bus; (10) the
+  horse-drawn set; (11) the electric lorry and bus; (12) the driverless set; (13) the charabanc; (14) the other cars.
+- `art-ships`: (1) the motor barges rebuilt and their tankers; (2) the coaster rebuilt and its tanker; (3) the
+  collier; (4) the river steamer; (5) the bulk coaster and product tanker; (6) the sailing barge, launch and
+  hydrogen coaster rebuilt; (7) the water bus, container barge; (8) the hydrofoil; (9) the electric pair; (10) the
+  ferry, packet and container feeder rebuilt. New hulls take 2-3 h, variants under an hour.
+- `art-air`: (1) the livery system on the six; (2) Kite; (3) the 2042 airliner rebuilt; (4) Fulmar; (5) Puffin;
+  (6) Shearwater; (7) the 1953 and 1934 rebuilt; (8) Ibis; (9) Pelican; (10) Swallow; (11) airports; (12) the rest.
+
+**How a body becomes a model**: `tools/content/fleet_rows.py` holds every new model's numbers and writes its row into
+`content/vehicles.wbveh` (between `# ---- fleet ----` markers) once its sidecar is in `art/export/`, with the
+length, bogies, axles and beam taken from the sidecar; `--list` says which models are in and which still wait.
+Road vehicles go through `tools/content/road_roster.py`. Each batch: rows, `fleet_check.py`, the full `ctest`,
+merge, and the integrator imports the meshes.
+
 ## 5. Borrows (to pay back)
 
 A new model may only use an existing body that is honestly close, until its own arrives. Every
@@ -375,6 +399,13 @@ consist (Wren, Valley coaches, four-wheel wagons) by rail and picks the newest r
 aircraft on sale; the decades runs pick the fastest engine for passengers and the strongest for
 freight. New models change what it buys after their year; every change to the roster runs the full
 `ctest` before it merges, and a re-blessed golden replay is said in the commit.
+
+**A dry run of the whole roster** (every new model on a stand-in body, 2026-11-15): `fleet_check.py` finds
+no model dominated; the balance test passes; the decades game from 1905 to 2050 on Marlvale runs through with the
+new engines (Osprey and Bittern in 1910-20, Goshawk in the 1930s, Jackdaw and Fieldfare in the 1960s, Harrier and
+Buzzard from 1976). The autopilot always buys the fastest engine for passengers and the strongest for freight, the
+dearest of each era, so it ends 2050 with ¤1.57 m against ¤1.84 m with today's roster: a player who buys for value
+does better. Its rule stays; it is a stress test, not a player.
 
 ### 6.3 New data keys (core content, `docs/core/api.md` 17.2)
 

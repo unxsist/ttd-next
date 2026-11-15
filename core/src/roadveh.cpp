@@ -21,7 +21,9 @@ constexpr i32 kKinkCost = 2500;          // a 45 degree kink on the way
 constexpr i32 kCornerCost = 9000;        // a right-angled corner (two kinks at one node)
 constexpr i32 kStopPassedCost = 24000;
 constexpr i32 kPlaceTakenCost = 120000;
-constexpr u32 kSearchLimit = 300000;      // states looked at in one route search at most
+constexpr u32 kSearchLimit = 150000;      // states looked at in one route search at most
+constexpr u64 kTickStates = 120000;       // route-search states a tick may spend: past it, vehicles wait a tick for their turn
+constexpr i64 kEstimateWeight = 3;        // the estimate counts half again (x 3 / 2): a near-best way, found much sooner
 constexpr u32 kRetryTicks = 900;            // no way to its stop: it looks again in 30 s, or at once when a road changes
 constexpr u32 kDwellMin = 150;            // at least 5 s at a stop ...
 constexpr u32 kDwellMax = 600;            // ... at most 20 s
@@ -433,7 +435,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
     const u32 start = (start_tile << 6) | (static_cast<u32>(start_entry) << 4) | min_of<u32>(start_heading, 8u);
     nodes[start] = Node();
-    open.push(Item{estimate(start_tile), start});
+    open.push(Item{estimate(start_tile) * kEstimateWeight / 2, start});
     const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile, u16 bridge = 0, bool rev = false, bool link = false) {
         const Node* it = nodes.find(key);
         if (it != nullptr && (it->closed || it->cost <= cost)) return;
@@ -445,7 +447,7 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
         n.rev = rev;
         n.link = link;
         nodes[key] = n;
-        open.push(Item{cost + estimate(est_tile), key});
+        open.push(Item{cost + estimate(est_tile) * kEstimateWeight / 2, key});
     };
     const auto move_cost = [&](i32 len, i32 cap) { return static_cast<i64>(len) * max_of<i64>(1000, 1000 * vmax / max_of(cap, 1)) / 1000; };
     u32 looked = 0;
@@ -655,9 +657,13 @@ u32 net_find(std::vector<u32>& parent, u32 a) {
 }
 void nets_build(World& w) {
     const Map& m = w.map;
-    std::vector<u32> tiles; // every tile a road vehicle may be on, in order
-    for (u32 ti = 0; ti < m.tile_count(); ++ti)
-        if (arms_at(w, ti) != 0) tiles.push_back(ti);
+    std::vector<u32> tiles; // every tile a road vehicle may be on, in order: road tiles, by chunk rows, and the towns' bridges
+    for (i32 y = 0; y < m.height(); ++y)
+        for (i32 x = 0; x < m.width(); ++x)
+            if (m.tile(x, y).road != 0) tiles.push_back(m.tile_index(x, y));
+    for (const u64 b : w.road_cache.bridges) tiles.push_back(static_cast<u32>(b >> 16));
+    std::sort(tiles.begin(), tiles.end());
+    tiles.erase(std::unique(tiles.begin(), tiles.end()), tiles.end());
     std::vector<u32> parent(tiles.size());
     for (u32 i = 0; i < parent.size(); ++i) parent[i] = i;
     const auto idx = [&](u32 ti) -> i64 {
@@ -731,6 +737,10 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
     RoadVehicle& v = w.road_vehicles.at(slot);
     const u32 id = w.road_vehicles.id_at(slot);
     if (v.path.empty()) return false;
+    if (w.road_cache.states - w.road_cache.states_at_tick > kTickStates) { // this tick's searching is spent: its turn next tick
+        v.retry_in = 1;
+        return false;
+    }
     v.path.resize(v.head_idx + 1);
     v.goal_idx = kNoId;
     Goal g;
@@ -1007,9 +1017,8 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
     }
     // Plans: none yet, or what it planned is gone.
     if (v.retry_in > 0) --v.retry_in;
-    bool need_plan = v.goal_idx == kNoId && v.retry_in == 0;
-    for (u32 k = v.head_idx + 1; k < v.path.size() && !need_plan; ++k) need_plan = !step_valid(w, v.path[k]);
-    if (need_plan) plan_ahead(w, slot);
+    // (A way that a change of the roads cut is dropped there and then: road_vehicles_on_road_change.)
+    if (v.goal_idx == kNoId && v.retry_in == 0) plan_ahead(w, slot);
 
     const i64 brake_q = q_of_mm_s(max_of(vt->brake_mm_s2, 500)) / kTicksPerSecond;
     const i32 lat = lat_acc_of(*vt);
@@ -1141,6 +1150,10 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
 
 void road_vehicles_step(World& w) {
     using namespace roadveh_impl;
+    if (w.road_cache.curves_dirty) { // (the towns' growth since)
+        w.map.rebuild_road_curves();
+        w.road_cache.curves_dirty = false;
+    }
     if (w.road_vehicles.slot_count() == 0) return;
     refresh_bridges(w);
     // Where everyone is at the start of the tick: who follows whom does not depend on the order.
@@ -1156,6 +1169,7 @@ void road_vehicles_step(World& w) {
     std::sort(occ.begin(), occ.end());
     std::sort(boxes.begin(), boxes.end());
     std::sort(waits.begin(), waits.end());
+    w.road_cache.states_at_tick = w.road_cache.states;
     // The stop places held, and per depot the doors in use and the first vehicle waiting to come out (in slot order:
     // the others wait their turn without looking for a way, which is what costs).
     auto& pl = w.road_cache.places;
@@ -1210,11 +1224,22 @@ void road_vehicles_step(World& w) {
     }
 }
 
-void road_vehicles_on_road_change(World& w) {
+void road_vehicles_on_road_change(World& w, bool only_added) {
     using namespace roadveh_impl;
     w.road_cache.nets_dirty = true;
     ++w.road_cache.road_changes;
-    if (!w.map.road_curves.empty()) w.map.rebuild_road_curves(); // a curve applies only while its staircase is all road
+    // A curve applies only while its staircase is all road: walk them again (a town's growth: at most once a tick,
+    // the rest at the next tick's start).
+    if (!w.map.road_curves.empty()) {
+        if (!only_added || w.road_cache.curves_tick != w.tick) {
+            w.map.rebuild_road_curves();
+            w.road_cache.curves_tick = w.tick;
+            w.road_cache.curves_dirty = false;
+        } else {
+            w.road_cache.curves_dirty = true;
+        }
+    }
+    if (only_added) return; // nothing a vehicle drives on went (those with no way look again within 30 s)
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
         if (!w.road_vehicles.alive_at(i)) continue;
         RoadVehicle& v = w.road_vehicles.at(i);

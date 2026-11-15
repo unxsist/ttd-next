@@ -218,6 +218,15 @@ int stress(int argc, char** argv) {
         const u32 l = line_of({served[i].a, served[best].a}, "passengers", "between towns");
         if (l != kNoId) lines.push_back({l, served[i].depot});
     }
+    // More doors: a depot of its own for each line, near its town (vehicles come out one at a time a door).
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const Served& s = served[i % served.size()];
+        i32 dx = 0, dy = 0;
+        int drot = 0;
+        u32 d = kNoId;
+        if (find_off_road(w, s.x + static_cast<i32>(i % 7) - 3, s.y + static_cast<i32>(i % 5) - 2, 16, dx, dy, drot) && ok(cmd::build_road_depot(dx, dy, drot), "depot", &d))
+            lines[i].second = d;
+    }
     if (lines.empty()) {
         std::printf("no lines\n");
         return 1;

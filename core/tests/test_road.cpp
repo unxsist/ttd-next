@@ -1247,9 +1247,13 @@ WB_TEST(the_road_authority_lays_a_planned_motorway_when_its_year_comes) {
     WB_EXPECT(road_is_motorway(w.map.tile(40, 30).road) && w.map.tile(40, 30).owner == 0xFF);
     WB_EXPECT((w.map.tile(40, 30).flags & kTileRoadReserve) == 0);
     WB_EXPECT(road_is_corridor(w.map.tile(40, 32).road));
-    // A plan whose year has passed is laid at once (a map that starts late).
-    WB_MUST(w, cmd::plan_motorway(1960, -1, {{20 * 8000, 10 * 8000 + 4000}, {60 * 8000, 10 * 8000 + 4000}}));
-    WB_EXPECT(w.motorway_plans.back().state == 1 && road_is_motorway(w.map.tile(40, 10).road));
+    // A plan whose year has passed is laid at once (a map that starts late), with its interchange where a road crosses.
+    WB_MUST(w, tool::drag_road(w.map, tool::Node{2 * 90 + 1, 2}, tool::Node{2 * 90 + 1, 2 * 30}, tool::RoadDragOptions{})); // column 90, rows 0..29
+    WB_MUST(w, cmd::plan_motorway(1960, -1, {{50 * 8000, 10 * 8000 + 4000}, {130 * 8000, 10 * 8000 + 4000}}, {{180, 21}}));
+    WB_EXPECT(w.motorway_plans.back().state == 1 && road_is_motorway(w.map.tile(80, 10).road));
+    std::printf("  a late plan with an interchange: built %u, %zu links\n", w.motorway_plans.back().built, w.map.road_links.size());
+    WB_EXPECT_EQ(w.motorway_plans.back().built, 1u);
+    WB_EXPECT_EQ(w.map.road_links.size(), 4u);
 }
 
 WB_TEST(a_road_is_upgraded_in_place_along_a_drag) {

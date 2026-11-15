@@ -545,6 +545,7 @@ struct MotorwayPlan {
     i8 gen = -1;       // its generation then (-1: the year's)
     u8 state = 0;      // 0 waiting, 1 laid
     u16 tries = 0;     // years it could not be laid yet
+    u32 built = 0;     // which of its interchanges are built (bit per interchange, the first 32)
     std::vector<std::pair<i32, i32>> points;       // its line, mm (road_polyline)
     std::vector<std::pair<i32, i32>> interchanges; // nodes where an interchange goes (half tiles)
 };
@@ -818,6 +819,9 @@ struct World {
         u32 places_tick = 0xFFFFFFFFu;
         u64 searches = 0, states = 0, failed = 0; // route searches so far, the states they looked at, those that found none (a measure)
         u64 nets_built = 0, road_changes = 0;    // (measures too)
+        u64 states_at_tick = 0;                   // `states` when this tick began: the tick's search budget (roadveh.cpp)
+        bool curves_dirty = false;                // the road curves wait to be walked again (at most once a tick for the towns' growth)
+        u32 curves_tick = 0xFFFFFFFFu;
         // Which road network each road tile belongs to ((tile, network) sorted), so that a way that cannot exist is not
         // searched for; made again after a road change once a search finds no way (roadveh.cpp).
         std::vector<std::pair<u32, u32>> nets;

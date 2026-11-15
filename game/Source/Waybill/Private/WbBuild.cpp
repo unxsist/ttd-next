@@ -2438,6 +2438,7 @@ void AWbBuild::Box(const FVector& A, const FVector& B, double Width, double Thic
 void AWbBuild::FlushGhost()
 {
 	PreviewShown = PreviewPieces.Num();
+	const double TF0 = FPlatformTime::Seconds();
 	FlushPreview();   // build-lead
 	if (!Ghost) { return; }
 	Ghost->ClearInstances();
@@ -2453,11 +2454,12 @@ void AWbBuild::FlushGhost()
 		Ghost->SetCustomData(i, MakeArrayView(Data, 4), i + 1 == Boxes.Num());
 	}
 	const double Ms = GhostT0 > 0.0 ? (FPlatformTime::Seconds() - GhostT0) * 1000.0 : 0.0;
+	const double FlushMs = (FPlatformTime::Seconds() - TF0) * 1000.0;
 	static const bool bLogCost = FWbTune::Get().F(TEXT("build.log_cost"), 0.0f) > 0.5f;
 	if (Ms > 2.0 || (bLogCost && Ms > 0.0))
 	{
-		UE_LOG(LogWb, Display, TEXT("LogWb: build: the ghost (%d boxes, %d preview pieces) took %.2f ms on the game thread; its plan %.2f ms on the worker (%d items)"),
-			Boxes.Num(), PreviewShown, Ms, Plan.IsValid() ? Plan->Ms : 0.0, Plan.IsValid() ? int32(Plan->Plan.items.size()) : 0);
+		UE_LOG(LogWb, Display, TEXT("LogWb: build: the ghost (%d boxes, %d preview pieces) took %.2f ms on the game thread (line %.2f, contours %.2f, flush %.2f); its plan %.2f ms on the worker (%d items)"),
+			Boxes.Num(), PreviewShown, Ms, GhostLineMs, GhostContourMs, FlushMs, Plan.IsValid() ? Plan->Ms : 0.0, Plan.IsValid() ? int32(Plan->Plan.items.size()) : 0);
 	}
 	GhostT0 = 0.0;
 }
@@ -2497,6 +2499,7 @@ void AWbBuild::BuildGhost()
 {
 	PreviewPieces.Reset();
 	GhostT0 = FPlatformTime::Seconds();   // build-lead: the ghost's cost on the game thread (logged when over 2 ms)
+	GhostLineMs = GhostContourMs = 0.0;
 	Boxes.Reset();
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	const auto GroundAt = [Terrain](double X, double Y) { return Terrain ? Terrain->HeightAt(X, Y) : 0.0; };
@@ -2572,7 +2575,9 @@ void AWbBuild::BuildGhost()
 			TSet<FIntPoint> Around;
 			const FIntPoint T(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
 			for (int32 Y = -5; Y <= 5; ++Y) { for (int32 X = -5; X <= 5; ++X) { if (X * X + Y * Y <= 26) { Around.Add(T + FIntPoint(X, Y)); } } }
+			const double TC0 = FPlatformTime::Seconds();
 			DrawContours(Around);
+			GhostContourMs += (FPlatformTime::Seconds() - TC0) * 1000.0;
 		}
 	}
 	if (!Plan.IsValid())
@@ -2710,20 +2715,20 @@ void AWbBuild::BuildGhost()
 		}
 	}
 	// build-lead (quality pass): a track drag's line as what it will be, and the land's height round it.
+	const double TLine0 = FPlatformTime::Seconds();
 	if (Plan->bLine && !bLayingNow) { DrawLine(*Plan, RailW, BedW, ArcTiles); DrawTwin(*Plan, RailW); DrawRelaid(*Plan, RailW); DrawSignals(*Plan); }
-	if ((Plan->bLine || Plan->bRoadLine) && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f)
+	if (Plan->bRoadLine && State.Tool == EWbBuildTool::Road && !bLayingNow) { DrawRoadBand(*Plan); }
+	GhostLineMs = (FPlatformTime::Seconds() - TLine0) * 1000.0;
+	if ((Plan->bLine || Plan->bRoadLine) && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f && State.bPointerOnLand)
 	{
+		// Round the drag's end (the pointer) only: along the whole drag, on a slope, they ran as long straight lines across
+		// land and woods that read as nothing.
 		TSet<FIntPoint> Corridor;
-		const int32 R = FMath::RoundToInt32(FWbTune::Get().F(TEXT("build.contour_tiles"), 6.0f));
-		FIntPoint Last(MIN_int32, 0);
-		for (const FIntPoint& H : Plan->RouteHalf)
-		{
-			const FIntPoint T(H.X / 2, H.Y / 2);
-			if (T == Last) { continue; }
-			Last = T;
-			for (int32 Y = -R; Y <= R; ++Y) { for (int32 X = -R; X <= R; ++X) { Corridor.Add(T + FIntPoint(X, Y)); } }
-		}
+		const FIntPoint T(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
+		for (int32 Y = -6; Y <= 6; ++Y) { for (int32 X = -6; X <= 6; ++X) { if (X * X + Y * Y <= 37) { Corridor.Add(T + FIntPoint(X, Y)); } } }
+		const double TC0 = FPlatformTime::Seconds();
 		DrawContours(Corridor);
+		GhostContourMs += (FPlatformTime::Seconds() - TC0) * 1000.0;
 	}
 	// Engine A: the station's catchment while a platform is in hand: the core's reach (balance::kReachTiles, counted from
 	// every platform tile, the larger of the two distances) as a soft line on the ground round the platform.
@@ -2990,6 +2995,8 @@ void AWbBuild::BuildGhost()
 		}
 		if (Item.what == wb::PlanWhat::Road)
 		{
+			// build-lead: a road drag's new road is drawn as one smooth band along its route (DrawRoadBand), not tile by tile.
+			if (Plan->bRoadLine && State.Tool == EWbBuildTool::Road && !bRemove && Laid <= 0.0 && Item.action != wb::PlanAction::Keep) { continue; }
 			// Engine A (night 3): a road tile: each arm it gains as its two kerbs and a dashed middle line from the tile's middle
 			// to its edge; the arms already there faint, so a junction shows its whole shape, with a ring where three or more
 			// meet. Laid: the asphalt goes down behind a short head. Taken up: the arms fade.
@@ -3512,8 +3519,11 @@ namespace
 		return FLinearColor(C.R * K, C.G * K, C.B * K, C.A);
 	}
 
-	const FLinearColor ColBallastFill(0.34f, 0.33f, 0.31f, 0.78f);
-	const FLinearColor ColRailSteel(0.80f, 0.82f, 0.84f, 1.0f);
+	// Ballast grey-brown and dark steel rails with a thin highlight (a pale bed was the brightest thing on screen).
+	const FLinearColor ColBallastFill(0.16f, 0.14f, 0.12f, 0.88f);
+	const FLinearColor ColRailSteel(0.10f, 0.10f, 0.11f, 1.0f);
+	const FLinearColor ColRailShine(0.42f, 0.43f, 0.45f, 1.0f);
+	const FLinearColor ColSleeperGhost(0.20f, 0.14f, 0.09f, 0.95f);
 	const FLinearColor ColFillEarth(0.50f, 0.37f, 0.20f, 0.62f);
 	const FLinearColor ColCutEarth(0.42f, 0.30f, 0.21f, 0.66f);
 	const FLinearColor ColDeck(0.40f, 0.50f, 0.62f, 0.72f);
@@ -3595,10 +3605,20 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 			// The bed (solid, shaded by its own slope), its bright edges, and the two rails.
 			const FVector M = (A + B) * 0.5 + Up * (Lift + 0.2);
 			if (!bArc) { Slab(M, Along, Side, Len, Shoulder * 2.0, 0.4, It.bad ? Faded(ColBad, 0.55f) : Shaded(ColBallastFill, FVector::CrossProduct(Along, Side))); }
-			for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Shoulder * S) + Up * (Lift + 0.45), B + Side * (Shoulder * S) + Up * (Lift + 0.45), EW, 0.1, Faded(Edge, 0.9f)); }
+			for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Shoulder * S) + Up * (Lift + 0.45), B + Side * (Shoulder * S) + Up * (Lift + 0.45), EW * 0.55, 0.1, Faded(Edge, 0.75f)); }
 			if (!bArc)
 			{
-				for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Gauge * S) + Up * (Lift + 0.55), B + Side * (Gauge * S) + Up * (Lift + 0.55), RailT, 0.15, It.bad ? ColBad : ColRailSteel); }
+				// Sleepers where they are big enough to see (closer than about 0.3 m a pixel), then the rails with a highlight.
+				if (Px < 0.3 && !It.bad)
+				{
+					const int32 NS = FMath::Max(1, FMath::RoundToInt32(Len / 1.3));
+					for (int32 q = 0; q < NS; ++q) { const FVector Q = FMath::Lerp(A, B, (q + 0.5) / NS) + Up * (Lift + 0.42); Box(Q - Side * 1.35, Q + Side * 1.35, 0.26, 0.12, ColSleeperGhost); }
+				}
+				for (int32 S = -1; S <= 1; S += 2)
+				{
+					Box(A + Side * (Gauge * S) + Up * (Lift + 0.55), B + Side * (Gauge * S) + Up * (Lift + 0.55), RailT, 0.15, It.bad ? ColBad : ColRailSteel);
+					Box(A + Side * (Gauge * S) + Up * (Lift + 0.64), B + Side * (Gauge * S) + Up * (Lift + 0.64), RailT * 0.4, 0.03, It.bad ? ColBad : ColRailShine);
+				}
 			}
 		};
 		if (bKeep) { for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Gauge * S) + Up * 0.5, B + Side * (Gauge * S) + Up * 0.5, RailT, 0.12, ColKeep); } PrevSign[0] = PrevSign[1] = 0; continue; }
@@ -3764,8 +3784,9 @@ void AWbBuild::DrawTwin(const FPlanData& D, double RailW)
 		Slab((A + B) * 0.5 + Up * 0.2, Along, Side, Along.Size(), Shoulder * 2.0, 0.4, It.bad ? Faded(ColBad, 0.55f) : Shaded(ColBallastFill, FVector::CrossProduct(Along, Side)));
 		for (int32 S = -1; S <= 1; S += 2)
 		{
-			Box(A + Side * (Shoulder * S) + Up * 0.45, B + Side * (Shoulder * S) + Up * 0.45, EW, 0.1, Faded(Edge, 0.9f));
+			Box(A + Side * (Shoulder * S) + Up * 0.45, B + Side * (Shoulder * S) + Up * 0.45, EW * 0.55, 0.1, Faded(Edge, 0.75f));
 			Box(A + Side * (Gauge * S) + Up * 0.55, B + Side * (Gauge * S) + Up * 0.55, RailT, 0.15, It.bad ? ColBad : ColRailSteel);
+			Box(A + Side * (Gauge * S) + Up * 0.64, B + Side * (Gauge * S) + Up * 0.64, RailT * 0.4, 0.03, It.bad ? ColBad : ColRailShine);
 		}
 	}
 }
@@ -3793,6 +3814,48 @@ void AWbBuild::DrawSignals(const FPlanData& D)
 			Box(Foot, Foot + FVector(0, 0, 6.4), Wide, Wide, C);
 			Box(Foot + FVector(0, 0, 5.9), Foot + FVector(0, 0, 5.9) - LeftOf * 1.8, Wide * 0.8, Wide, FLinearColor(0.9f, 0.25f, 0.18f, 0.95f));
 		}
+	}
+}
+
+void AWbBuild::DrawRoadBand(const FPlanData& D)
+{
+	// The road to be as the smooth band it will be: its tiles' middles in route order, rounded off (Chaikin, three times)
+	// so a gentle slant or a curve's staircase reads as one road, not tile jogs; asphalt, kerbs, a dashed middle.
+	TArray<FVector> Pts = D.RouteNodes;
+	if (Pts.Num() < 2) { return; }
+	for (int32 Pass = 0; Pass < 3; ++Pass)
+	{
+		TArray<FVector> Next;
+		Next.Reserve(Pts.Num() * 2);
+		Next.Add(Pts[0]);
+		for (int32 i = 0; i + 1 < Pts.Num(); ++i)
+		{
+			Next.Add(FMath::Lerp(Pts[i], Pts[i + 1], 0.25));
+			Next.Add(FMath::Lerp(Pts[i], Pts[i + 1], 0.75));
+		}
+		Next.Add(Pts.Last());
+		Pts = MoveTemp(Next);
+	}
+	const double Px = MetresPerPixel();
+	const double HalfW = FMath::Max(State.RoadClass >= wb::kRoadMain ? 3.4 : 2.7, Px * 9.0), EW = FMath::Max(0.12, Px * 1.6);
+	const FLinearColor Kerb = State.bOk ? ColBuild : ColWarn;
+	const FVector Up(0, 0, 1);
+	for (int32 i = 0; i + 1 < Pts.Num(); ++i)
+	{
+		const FVector A = Pts[i] + Up * 0.25, B = Pts[i + 1] + Up * 0.25;
+		const FVector Dir = (B - A).GetSafeNormal2D(), Side(Dir.Y, -Dir.X, 0.0);
+		Box(A, B, HalfW * 2.0, 0.12, State.bOk ? ColRoadFill : Faded(ColRoadFill, 0.6f));
+		Box(A + Side * HalfW, B + Side * HalfW, EW, 0.05, Faded(Kerb, 0.8f));
+		Box(A - Side * HalfW, B - Side * HalfW, EW, 0.05, Faded(Kerb, 0.8f));
+		if ((i % 4) < 2) { Box(A + Up * 0.05, B + Up * 0.05, EW * 0.9, 0.04, Faded(ColBuild, 0.7f)); }
+	}
+	// A refused tile stays red where it is.
+	for (int32 k = 0; k < D.RouteItems.Num(); ++k)
+	{
+		const int32 I = D.RouteItems[k];
+		if (I < 0 || !D.Plan.items[size_t(I)].bad) { continue; }
+		const FVector C = D.RouteNodes[k] + Up * 0.4;
+		Box(C - FVector(4.0, 0, 0), C + FVector(4.0, 0, 0), 8.0, 0.1, Faded(ColBad, 0.55f));
 	}
 }
 

@@ -331,6 +331,7 @@ private:
 	bool bBuyHouses = false;
 	double GhostT0 = 0.0;
 	int32 PreviewShown = 0;
+	double GhostLineMs = 0.0, GhostContourMs = 0.0;
 	bool bContoursPending = false;                // contour tiles left to sample: the ghost is built again next frame
 	TMap<FIntPoint, TArray<FVector4>> ContourCache;   // a tile's contour lines: (x0, y0, x1, y1), then (height, 0, 0, 0)
 	uint32 ContourRevision = 0xFFFFFFFFu;
@@ -342,6 +343,7 @@ private:
 	void Slab(const FVector& Center, const FVector& AxisX, const FVector& AxisY, double LX, double LY, double LZ, const FLinearColor& Color);
 	void DrawRelaid(const FPlanData& D, double RailW);
 	void DrawTwin(const FPlanData& D, double RailW);
+	void DrawRoadBand(const FPlanData& D);
 	void DrawSignals(const FPlanData& D);
 	void DrawSnapMarks();
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;

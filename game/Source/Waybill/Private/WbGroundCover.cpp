@@ -272,7 +272,22 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			const uint32 Seed = CoverMix(UI * 7919u + UJ * 104729u);
 
 			// ---- reeds: where the land meets the water, in reaches, thick in the backwaters
-			if (SD > -1.2f && SD < 0.9f && Built < 0.3f)
+			// Fresh, still water only: not by the sea (the core marks sea tiles, docs/core/api.md 22), nor beyond the map.
+			bool bFresh = SD > -1.2f && SD < 0.9f && Built < 0.3f;
+			if (bFresh)
+			{
+				const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+				for (int32 DY = -3; DY <= 3 && bFresh; ++DY)
+				{
+					for (int32 DX = -3; DX <= 3 && bFresh; ++DX)
+					{
+						if (!M.HasTile(TX + DX, TY + DY)) { bFresh = false; break; }
+						const int32 I = M.TileIndex(TX + DX, TY + DY);
+						if (M.Ground[I] == uint8(EWbGround::Water) && (M.GroundVar[I] & 0x03) == 3) { bFresh = false; }   // wb::kWorkSea
+					}
+				}
+			}
+			if (bFresh)
 			{
 				const float Reach = CoverSmooth(0.42f, 0.62f, CoverNoise2(FX / 14.0f + 40.0f, FY / 14.0f + 40.0f) * 0.7f + N5 * 0.3f);
 				if (R4 < 0.07f * Reach * Density)

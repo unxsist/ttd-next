@@ -208,7 +208,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4423240,
+ "bytes": 4423248,
  "problems": [],
  "notes": "Starling electric unit, driving car (1932). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. Electric unit: emu_1932_a_cab + emu_1932_a_mid + emu_1932_a_cab_rear (the cab car turned round). Lamps: emit_head and emit_tail at the cab end.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 19.2,
@@ -551,11 +551,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 63.1,
-  "coverage": 0.704,
-  "area_m2": 740.74,
+  "px_per_m": 62.7,
+  "coverage": 0.695,
+  "area_m2": 740.73,
   "borrowed_faces": 5668,
-  "seconds": 41.8,
+  "seconds": 22.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -568,9 +568,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.346,
-   0.071,
-   0.13,
+   0.349,
+   0.07,
+   0.132,
    0.209
   ]
  }

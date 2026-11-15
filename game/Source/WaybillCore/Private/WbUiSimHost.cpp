@@ -123,3 +123,4 @@ std::string FWbUiSimHost::WhyFlow(const wb::Snapshot& S, const wb::FlowView& F) 
 std::string FWbUiSimHost::WhyWaiting(const wb::Snapshot& S, wb::u32 StationId, wb::u8 Cargo, const wb::WaitingGroup& G) { return wb::why_waiting(S, StationId, Cargo, G); }
 bool FWbUiSimHost::PlaceCentre(const wb::Snapshot& S, wb::PlaceRef P, double& OutX, double& OutY) { return wb::present::place_centre(S, P, OutX, OutY); }
 std::string FWbUiSimHost::NewsFirstArrival(const wb::Snapshot& S, const wb::Event& E) { return wb::news_first_arrival(S, E); }
+void FWbUiSimHost::UpdateObjectChunks(wb::present::ObjectChunks& Chunks, const wb::Map& Map) { Chunks.update(Map); }

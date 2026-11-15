@@ -81,6 +81,9 @@ private:
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 
 	FWbCamPose Target, Current;
+	// Engine A (night 3): the interface's demand map: the camera over the whole map looking down, the player's view kept to go back to.
+	bool bMapView = false;
+	FWbCamPose BeforeMap;
 	bool bDirected = false;
 	bool bCutPending = false;
 	double SmoothLookZ = 0.0;

@@ -3,6 +3,7 @@
 #include "WbCommon.h"
 #include "WbSky.h"
 #include "WbTune.h"
+#include "Ui/WbUiSubsystem.h"
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -177,6 +178,14 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	}
 }
 
+namespace
+{
+	// Engine A (night 3): the interface's demand map (UWbUiSubsystem::IsDemandMap, the interface's next merge): asked
+	// only where the subsystem has it, so this builds before and after that merge.
+	template <typename TUi> auto DemandMapOn(const TUi* Ui, int) -> decltype(Ui->IsDemandMap(), bool()) { return Ui->IsDemandMap(); }
+	template <typename TUi> bool DemandMapOn(const TUi*, long) { return false; }
+}
+
 void AWbCameraPawn::ClampTarget()
 {
 	const FWbTune& T = FWbTune::Get();
@@ -200,10 +209,34 @@ void AWbCameraPawn::Tick(float DeltaTime)
 		(bDirected ? Current : Target).Look = FVector2D(Subject.X, Subject.Y);
 		(bDirected ? Current : Target).LookZ = Subject.Z + FollowLift;
 	}
+	// Engine A (night 3): the demand map: the camera rises over the whole map, looking down, and eases back to the
+	// player's view when it goes off (cam.map_dist times the map's size, at cam.map_pitch).
+	{
+		const UWbUiSubsystem* Ui = GetWorld() ? GetWorld()->GetSubsystem<UWbUiSubsystem>() : nullptr;
+		const bool bMap = !bDirected && Ui && DemandMapOn(Ui, 0) && FWbTune::Get().F(TEXT("cam.map_view"), 1.0f) > 0.5f;
+		if (bMap != bMapView)
+		{
+			bMapView = bMap;
+			if (bMap) { BeforeMap = Target; }
+			else { Target = BeforeMap; }
+		}
+	}
+	if (!bDirected && bMapView)
+	{
+		const FWbTune& Tn = FWbTune::Get();
+		const double Size = Tn.F(TEXT("map.size_m"), float(MapSizeM));
+		Target.Look = FVector2D(Size * 0.5, Size * 0.5);
+		Target.Dist = Size * Tn.F(TEXT("cam.map_dist"), 1.6f);
+		Target.Pitch = Tn.F(TEXT("cam.map_pitch"), 70.0f);
+		Target.Blur = 0.0;   // a map is read edge to edge: no tilt-shift
+	}
 	if (!bDirected)
 	{
-		ReadInput(DeltaTime);
-		ClampTarget();
+		if (!bMapView)
+		{
+			ReadInput(DeltaTime);
+			ClampTarget();
+		}
 		// Ease toward the target; zoom eases in log space so it feels even from valley to wagon.
 		const double A = 1.0 - FMath::Exp(-double(DeltaTime) * FWbTune::Get().F(TEXT("cam.ease"), 9.0f));
 		Current.Look = FMath::Lerp(Current.Look, Target.Look, A);

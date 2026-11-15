@@ -1035,7 +1035,7 @@ void FWbUi::DrawNewGame()
 		}
 		// The company's name follows the county until the player types one of their own.
 		{
-			const FString Want = NgMap == 1 && !NgCountyName.IsEmpty() ? NgCountyName + TEXT(" Railway") : bHollow ? FString(TEXT("Hollowbrook Valley Railway")) : NgMap >= 4 ? FString(TEXT("Sallowwold Railway")) : FString(TEXT("Marlvale Railway"));
+			const FString Want = NgMap == 1 && !NgCountyName.IsEmpty() ? NgCountyName + TEXT(" Railway") : bHollow ? FString(TEXT("Hollowbrook Valley Railway")) : bRegion ? FString(TEXT("Wychham Region Transport")) : NgMap >= 4 ? FString(TEXT("Sallowwold Railway")) : FString(TEXT("Marlvale Railway"));
 			if (NgCompany == NgCompanyAuto && Want != NgCompanyAuto && TextId != MakeId(TEXT("ng.company"))) { NgCompany = Want; NgCompanyAuto = Want; }
 		}
 		// ---- when it begins: any year, the eras' first years as presets, and what that era gives ----
@@ -1185,7 +1185,8 @@ void FWbUi::DrawNewGame()
 	const bool bStart = (Btn(MakeId(TEXT("ng.start")), StartR, TEXT("Start"), nullptr, EWbBtn::Primary, nullptr, TEXT("Enter"), 2, false, bNoCounty) || ListDo == 1) && !bNoCounty;
 	ListDo = 0;
 	// A county is made as it stands in its year (the towns grown, the roads paved): that takes a moment, said here.
-	const FString FootNote = YearNow != 1905 ? FString::Printf(TEXT("The county is made as it stands in %d when you start: %s."), YearNow, NgMap == 2 || NgMap == 5 ? TEXT("about half a minute") : TEXT("a few seconds"))
+	const FString FootNote = bRegion ? FString(TEXT("The region is loaded as it was made: towns far apart, room for airports."))
+		: YearNow != 1905 ? FString::Printf(TEXT("The county is made as it stands in %d when you start: %s."), YearNow, NgMap == 2 || NgMap == 5 ? TEXT("about half a minute") : TEXT("a few seconds"))
 		: NgMap == 1 ? FString(TEXT("A new county takes a few seconds to make.")) : FString(TEXT("You can save at any time; the game also saves itself."));
 	D.TextBox(Foot.X, Foot.Y + 15.0f, 16.0f, FootNote, FCap, P->Text3, StartR.X - 6.0f - Foot.X, 1.0f);
 	EndModal();

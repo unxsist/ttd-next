@@ -155,7 +155,7 @@ def runway(st, surface, x, y0, n, plain=False):
 
 def grass(size=1400.0):
     import ac_export
-    return ac_export.review_ground(True, size)
+    return ac_export.meadow_ground(size)
 
 
 def scene_1965(st, a):

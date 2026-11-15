@@ -23,12 +23,12 @@ cargo coal       "Coal"       tonne     rate 28000 base 100 fast 9000 slow 36000
 cargo grain      "Grain"      tonne     rate 26000 base 100 fast 6000 slow 24000 floor 400 mass 1000 handling 10 patience 6000 class bulk
 cargo flour      "Flour"      tonne     rate 32000 base 100 fast 4500 slow 18000 floor 350 mass 1000 handling 8 patience 4500 class piece
 # The night 3 chains (docs/mechanics/09-industries.md 7.1): wood and paper, iron and steel, oil.
-cargo wood       "Wood"        tonne     rate 26000 base 100 fast 12000 slow 48000 floor 500 mass 1000 handling 8 patience 7000 class timber
+cargo wood       "Wood"        tonne     rate 30000 base 100 fast 12000 slow 48000 floor 500 mass 1000 handling 8 patience 7000 class timber
 cargo planks     "Sawn timber" tonne     rate 30000 base 100 fast 7500 slow 30000 floor 450 mass 1000 handling 8 patience 6000 class piece
 cargo pulp       "Wood pulp"   tonne     rate 24000 base 100 fast 9000 slow 36000 floor 500 mass 1000 handling 12 patience 6000 class bulk
 cargo paper      "Paper"       tonne     rate 36000 base 100 fast 4500 slow 18000 floor 400 mass 1000 handling 8 patience 4500 class piece
-cargo iron_ore   "Iron ore"    tonne     rate 24000 base 100 fast 10000 slow 40000 floor 550 mass 1000 handling 12 patience 7000 class bulk
+cargo iron_ore   "Iron ore"    tonne     rate 30000 base 100 fast 10000 slow 40000 floor 550 mass 1000 handling 12 patience 7000 class bulk
 cargo steel      "Steel"       tonne     rate 34000 base 100 fast 6000 slow 24000 floor 450 mass 1000 handling 8 patience 6000 class piece
 cargo goods      "Goods"       crate     rate 44000 base 100 fast 3000 slow 12000 floor 300 mass 500 handling 6 patience 3000 class piece
-cargo oil        "Crude oil"   kilolitre rate 27000 base 100 fast 9000 slow 36000 floor 500 mass 900 handling 14 patience 6000 class liquid
+cargo oil        "Crude oil"   kilolitre rate 30000 base 100 fast 9000 slow 36000 floor 500 mass 900 handling 14 patience 6000 class liquid
 cargo fuel       "Fuel"        kilolitre rate 38000 base 100 fast 4500 slow 18000 floor 350 mass 800 handling 12 patience 4500 class liquid

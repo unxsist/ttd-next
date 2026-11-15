@@ -104,7 +104,7 @@ def modern_car(vid, era, d):
             return NB                                    # the bumpers' black lip at both ends
         if clad and row < r_clad:
             return TR
-        two = P2 if d.get("two_tone") == "roof" else P1
+        two = P2 if (d.get("two_tone") == "roof" and Y(sc0) - 0.02 < y < Y(rf1) + 0.05) else P1     # the roof only, not bonnet and boot
         in_win = any(a_ < y < b_ for a_, b_ in windows)
         if r_glass <= row <= T - 2:                      # the glasshouse's side rows
             if in_win:
@@ -449,6 +449,7 @@ def set_decades():
 
 
 C.SETS["decades"] = set_decades
+C.SETS["c55"] = lambda: [v for v in set_decades() if v.id == "car_1955_a"]
 
 
 def set_sixties():

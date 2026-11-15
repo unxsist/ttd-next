@@ -608,3 +608,25 @@ WB_TEST(a_platform_beside_a_bus_stop_joins_its_station) {
     WB_EXPECT_EQ(w.stations.get(stop)->tiles.size(), 6u);
     WB_EXPECT_EQ(w.stations.get(stop)->parts.size(), 1u);
 }
+
+WB_TEST(a_road_clears_the_hedge_across_it_and_undo_plants_it_again) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 48, 32, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 100000;
+    w.companies[0].unlimited = false;
+    // A hedge running north-south on the boundary between tiles 20 and 21 (rotation 1), across row 10.
+    const int hedge = content->find_object("hedge_8m_a");
+    WB_MUST(w, cmd::place_object(hedge, 21 * kTileMm, 10 * kTileMm + kHalfTileMm, 1, 0));
+    // A field under the road's line.
+    WB_MUST(w, cmd::set_ground(10, 10, 30, 10, static_cast<i32>(Ground::FieldCereal), 0));
+    const u32 before = w.map.objects.live_count();
+    const u64 h0 = w.hash();
+    WB_MUST(w, tool::drag_road(w.map, 10, 10, 30, 10));
+    WB_EXPECT_EQ(w.map.objects.live_count(), before - 1);
+    WB_EXPECT_EQ(w.map.tile(20, 10).ground, static_cast<u8>(Ground::Grass));
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.map.objects.live_count(), before);
+    WB_EXPECT_EQ(w.hash(), h0);
+}

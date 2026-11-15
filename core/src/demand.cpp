@@ -538,12 +538,19 @@ void keep_top(std::vector<Ranked>& v) {
     if (v.size() > static_cast<std::size_t>(kTopDestinations)) v.resize(kTopDestinations);
 }
 
+// Each destination's potential: for people, its share of what the houses offer, the shares
+// together capped at MAX_SHARE as when all of them are served (spec 15 4.3); for freight, the
+// output split by attraction.
 void refresh_flows(std::vector<PlaceFlow>& flows, const std::vector<Ranked>& top, u8 cargo, i64 base, i64 total, bool shares) {
     for (PlaceFlow& f : flows)
         if (f.cargo == cargo) f.potential = 0;
+    i64 share_sum = 0;
+    if (shares)
+        for (const Ranked& r : top) share_sum += share_of(r.a);
+    const i64 capped = min_of<i64>(share_sum, kDemandMaxShare);
     for (const Ranked& r : top) {
         PlaceFlow* f = flow_entry(flows, r.to, cargo);
-        const i64 pot = shares ? base * share_of(r.a) / 1000 : (total > 0 ? base * r.a / total : 0);
+        const i64 pot = shares ? (share_sum > 0 ? base * share_of(r.a) / 1000 * capped / share_sum : 0) : (total > 0 ? base * r.a / total : 0);
         f->potential = static_cast<u32>(clamp_of<i64>(pot, 0, 0x7FFFFFFF));
     }
 }
@@ -729,10 +736,23 @@ void demand_station_update(World& w, u32 station_slot) {
         StationCargo& sc = st.cargo[c];
         if (sc.packets.empty()) continue;
         bool changed = false;
+        // Those who could not get there for longer than the cargo's patience give up.
+        const u32 patience = c < w.content->cargo.size() ? static_cast<u32>(max_of(w.content->cargo[c].patience_ticks, 1)) : 3000u;
+        for (std::size_t k = 0; k < sc.packets.size();) {
+            const CargoPacket& p = sc.packets[k];
+            if (!p.to.none() && p.next == kNoId && w.tick - p.since > patience) {
+                sc.waiting -= min_of(sc.waiting, p.amount);
+                sc.lost_month += p.amount;
+                sc.packets.erase(sc.packets.begin() + static_cast<std::ptrdiff_t>(k));
+            } else {
+                ++k;
+            }
+        }
         for (CargoPacket& p : sc.packets) {
             if (p.to.none()) continue;
             const u32 before_next = p.next, before_target = p.target;
             plan_packet(w, here_id, static_cast<u8>(c), p);
+            if (p.next == kNoId && before_next != kNoId) p.since = w.tick; // their patience runs from when the way was lost
             changed = changed || p.next != before_next || p.target != before_target;
         }
         if (!changed) continue;

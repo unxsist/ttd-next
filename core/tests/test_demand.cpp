@@ -216,6 +216,11 @@ WB_TEST(destinations_a_feeder_adds_traffic_and_a_lost_line_strands_them) {
         }
     }
     WB_EXPECT(said);
+    // Past their patience they give up and go home: the platform empties.
+    for (u32 i = 0; i < static_cast<u32>(content->cargo[static_cast<std::size_t>(pax)].patience_ticks) + 2 * balance::kRatingPeriod; ++i) w.step();
+    u32 still = 0;
+    for (const CargoPacket& p : w.stations.get(both.mid)->cargo[pax].packets) still += p.to == place_town(both.town_east) && p.next == kNoId ? p.amount : 0;
+    WB_EXPECT(still < stuck / 4);
 }
 
 WB_TEST(destinations_save_load_and_continue_is_identical) {

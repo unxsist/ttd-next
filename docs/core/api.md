@@ -1855,7 +1855,8 @@ the places' monthly tables; only flows with a potential or anything carried or w
 | `waiting` | units of it waiting at stations now |
 | `state` | `FlowState::Unserved` (nothing carried or waiting), `Served`, `Stuck` (some wait and cannot get there) |
 
-Draw `Served` flows in the network colour with a width from `carried_last_month`, `Unserved` ones
+A flow with `from == to` is trips within one town (buses across a city): draw it as a ring at
+the town, or leave it out. Draw `Served` flows in the network colour with a width from `carried_last_month`, `Unserved` ones
 as faint dashed arcs with a width from `potential`, `Stuck` ones in the warning colour. Hide flows
 with a potential under a few units a month at county zoom. `why_flow(snapshot, flow)` gives the
 sentence for the hover: "About 120 people a month would travel from Madderbridge to Elmby. You

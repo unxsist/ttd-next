@@ -1572,7 +1572,7 @@ void AWbRailWorld::ApplyEraLook(int32 Year)
 	static const FLook Looks[5] = {
 		{ 1.00f, 1.00f, 1.00f,    0.0f, 1.00f, 1.0f, 1.0f },   // Brick and Steam: warm coal haze (as tuned)
 		{ 0.85f, 0.90f, 0.90f,  -50.0f, 1.00f, 1.0f, 1.0f },   // Deco and Wire: lighter haze, warm and clearer
-		{ 0.95f, 1.00f, 0.90f, -300.0f, 0.96f, 1.8f, 1.5f },   // Concrete and Sodium: cooler, whiter light, a thin high veil, softer shadows
+		{ 0.90f, 0.95f, 0.85f, -150.0f, 1.00f, 1.5f, 1.2f },   // Concrete and Sodium: a little cooler and whiter, a thin high veil, softer shadows 
 		{ 0.70f, 0.75f, 0.70f, -100.0f, 1.00f, 1.1f, 1.0f },   // Contemporary: clear and neutral
 		{ 0.50f, 0.55f, 0.50f, -100.0f, 1.03f, 1.0f, 0.9f },   // The Quiet: the clearest air
 	};

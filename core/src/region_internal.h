@@ -55,6 +55,7 @@ struct Gen {
     i32 year = 1935;
     u64 seed = 3;
     i32 hedge_share = 100;
+    bool road_curves = true;
     u64 gseed = 1;
     World* w = nullptr;
     RegionProgress* prog = nullptr;
@@ -122,6 +123,7 @@ struct Gen {
     void cells_take_road(const std::vector<std::pair<i32, i32>>& tiles);
     std::vector<std::pair<i32, i32>> octi_path(const std::vector<std::pair<i32, i32>>& pts) const;
     std::vector<std::pair<i32, i32>> simplify(const std::vector<std::pair<i32, i32>>& pts, i32 tol) const;
+    int lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
     int lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
     std::vector<i16> cell_cost, cell_h; // the way search's cells (4 tiles)
     // (region_towns.cpp)

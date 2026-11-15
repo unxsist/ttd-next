@@ -305,6 +305,8 @@ int main(int argc, char** argv) {
         }
     }
     for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--kinks") == 0) prm.road_curves = false;
+    for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--play") == 0 || std::strcmp(argv[i], "--play-save") == 0) do_play = true;
     std::string err;
     const ContentPtr content = load_content_dir(content_dir.c_str(), &err);

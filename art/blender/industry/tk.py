@@ -311,6 +311,12 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
     blank sign board, a cornice. "1930": bronze-and-black, a tiled stall riser, big panes, a flat fascia. "1965":
     aluminium, plate glass to the floor, a coloured fascia panel. Signs are never legible."""
     col = col or jit(rng.choice([srgb("#2F4A3C"), srgb("#5A2A2A"), srgb("#2A3A52"), srgb("#3A3530"), srgb("#4A3A2A")]), rng, 0.05)
+    # paint schemes per instance (docs/art/town-colour.md): the whole painted front is the fascia group
+    with g.paint("fascia", base=col, slots=("m_paint",)):
+        _shopfront(g, w, h, rng, era, col, door, fascia, glass_tone)
+
+
+def _shopfront(g, w, h, rng, era, col, door, fascia, glass_tone):
     y0 = 0.08
     hs = h - fascia
     if era == "1890":
@@ -320,8 +326,12 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
             g.box((sx * (w / 2) - (pil + 0.05) * (sx > 0) - 0.0 * (sx < 0), -0.22, hs - 0.1), (sx * (w / 2) + (pil + 0.05) * (sx < 0), 0.06, h + 0.12), "m_paint",
                   tuple(c * 0.85 for c in col), bevel=True)
         g.box((-w / 2, -0.1, hs), (w / 2, 0.04, h), "m_paint", col, bevel=True)
-        sb = jit(rng.choice([srgb("#1E2622"), srgb("#3A2020"), srgb("#1E2430")]), rng, 0.05)
+        sb = tuple(c * 0.55 for c in col)
         g.box((-w / 2 + pil + 0.15, -0.13, hs + 0.1), (w / 2 - pil - 0.15, -0.1, h - 0.1), "m_paint", sb)
+        # the sign-written board (an invented trade from the town's sign atlas): as wide as the fascia allows at its own aspect
+        import town_signs
+        bh = fascia - 0.22
+        town_signs.board(g, "signs_1890", "fascia", rng.randrange(1000), 0.0, -0.136, hs + 0.11, bh, w=min(bh * 8.0, w - 2 * pil - 0.4))
         g.box((-w / 2 + pil + 0.12, -0.135, hs + 0.08), (w / 2 - pil - 0.12, -0.125, hs + 0.11), "m_brass", mats.BRASS)
         g.box((-w / 2 + pil + 0.12, -0.135, h - 0.11), (w / 2 - pil - 0.12, -0.125, h - 0.08), "m_brass", mats.BRASS)
         g.box((-w / 2 - 0.1, -0.26, h), (w / 2 + 0.1, 0.06, h + 0.16), "m_paint", tuple(c * 0.9 for c in col), bevel=True)
@@ -331,6 +341,7 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
         # stall riser and the windows either side of the door
         spans = [(-inner_w / 2, dx - dw / 2), (dx + dw / 2, inner_w / 2)]
         shop_lit = rng.random() < 0.85                 # a shop is open (lit) or shut as a whole
+        disp = rng.randrange(1000)
         for (a, b) in spans:
             if b - a < 0.3:
                 continue
@@ -347,6 +358,10 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
             g.push(vg.translate((a + b) / 2, y0, 0.68))
             interior(g, b - a, hs - 0.76, 1.2, rng, rng.uniform(0.04, 0.09), lit=shop_lit)
             g.pop()
+            if shop_lit:      # the stocked window (2d's displays): a lit photograph behind the open frame; glass draws opaque in the game
+                import town_signs
+                with g.paint(None):
+                    town_signs.board(g, "display_1890", "window", disp, (a + b) / 2, y0 + 0.07, 0.68, min(hs - 0.76, (b - a) / 1.5), w=b - a - 0.02)
             for k in range(int((b - a) / 0.35)):
                 xx = a + 0.2 + k * 0.35
                 g.box((xx - 0.12, y0 + 0.35, 0.68), (xx + 0.12, y0 + 0.55, 0.68 + rng.uniform(0.15, 0.45)), "m_matte",
@@ -356,7 +371,7 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
         for sx in (-1, 1):
             g.box((dx + sx * dw / 2 - 0.04, y0, 0.0), (dx + sx * dw / 2 + 0.04, y0 + 0.9, hs), "m_paint", col)
         g.push(vg.translate(dx, y0 + 0.9, 0.0))
-        pt.door(g, dw - 0.12, 2.35, rng, col=col, frame_col=col, panels=4, fanlight=0.0, with_steps=False, knob=True)
+        pt.door(g, dw - 0.12, 2.35, rng, col=col, frame_col=col, panels=4, fanlight=0.0, with_steps=False, knob=True, paint=("fascia", "fascia"))
         g.pop()
         g.quad((dx - dw / 2, y0 + 0.9, 2.45), (dx + dw / 2, y0 + 0.9, 2.45), (dx + dw / 2, y0 + 0.9, hs - 0.05), (dx - dw / 2, y0 + 0.9, hs - 0.05), "glass_window")
     elif era == "1930":

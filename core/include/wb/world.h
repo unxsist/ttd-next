@@ -530,6 +530,7 @@ struct RoadVehicle : Carrier {
     bool hold = false;          // InDepot: it was sent here and stays
     u32 breakdown_stop = 0;     // ticks it still stands after a fault
     u32 breakdown_slow = 0;     // ticks it still runs at half speed
+    i64 kerb_odo = -1;          // its odometer when it last pulled away from a kerbside stop (the screen eases it back into its lane), -1 none
     i32 length_mm = 0;          // derived from its type
 };
 

@@ -464,6 +464,114 @@ bool trim_end(const Map& m, RoadRoute& route) {
 }
 } // namespace
 
+namespace {
+// The first piece of a route that crosses track other than square on the level (its index), or -1.
+i32 bad_crossing(const Map& m, const RoadRoute& route) {
+    i32 hx = route.hx, hy = route.hy;
+    for (std::size_t i = 0; i < route.heads.size(); ++i) {
+        const u8 h = route.heads[i];
+        const i32 nx = hx + kHeadingHx[h], ny = hy + kHeadingHy[h];
+        const i32 tx = (hx + nx) / 4, ty = (hy + ny) / 4;
+        if (m.has_tile(tx, ty) && m.tile(tx, ty).track != 0) {
+            u8 arms = 0;
+            for (int e = 0; e < 4; ++e)
+                if ((kEdgeHx[e] == hx - 2 * tx && kEdgeHy[e] == hy - 2 * ty) || (kEdgeHx[e] == nx - 2 * tx && kEdgeHy[e] == ny - 2 * ty)) arms = static_cast<u8>(arms | (1u << e));
+            if (!road_crossing_ok(m, tx, ty, static_cast<u16>(m.tile(tx, ty).road | make_road(kRoadStreet, arms, 0)))) return static_cast<i32>(i);
+        }
+        hx = nx;
+        hy = ny;
+    }
+    return -1;
+}
+Node route_node(const RoadRoute& route, std::size_t i) {
+    Node n{route.hx, route.hy};
+    for (std::size_t k = 0; k < i && k < route.heads.size(); ++k) {
+        n.hx += kHeadingHx[route.heads[k]];
+        n.hy += kHeadingHy[route.heads[k]];
+    }
+    return n;
+}
+// A dogleg, or when there is none exactly, one step in any heading first and then a dogleg (three legs at most).
+bool flexible_dogleg(Node from, Node to, bool diagonal_first, RoadRoute& out) {
+    if (road_dogleg(from, to, diagonal_first, out)) return true;
+    bool found = false;
+    i64 best = 0;
+    for (u8 h = 0; h < 8; ++h)
+        for (int first = 0; first < 2; ++first) {
+            // the extra step at the start, or at the end
+            RoadRoute r;
+            const Node mid = first == 0 ? Node{from.hx + kHeadingHx[h], from.hy + kHeadingHy[h]} : Node{to.hx - kHeadingHx[h], to.hy - kHeadingHy[h]};
+            if (!road_dogleg(first == 0 ? mid : from, first == 0 ? to : mid, diagonal_first, r)) continue;
+            RoadRoute full;
+            full.hx = from.hx;
+            full.hy = from.hy;
+            if (first == 0) full.heads.push_back(h);
+            full.heads.insert(full.heads.end(), r.heads.begin(), r.heads.end());
+            if (first == 1) full.heads.push_back(h);
+            if (!route_legal(full.hx, full.hy, full.heads)) continue;
+            i64 len = 0;
+            for (const u8 k : full.heads) len += (k & 1) != 0 ? kDiagonalMm : kStraightMm;
+            if (!found || len < best) {
+                found = true;
+                best = len;
+                out = full;
+            }
+        }
+    return found;
+}
+
+// Where a run crosses straight track at an angle, the route bends to cross it square on the level (a short S
+// through a crossing tile next to where the line meets the track), as near the drawn line as it can
+// (docs/mechanics/14 8.2). Returns false when some crossing has no square fix (the plan then says so there).
+bool square_crossings(const Map& m, RoadRoute& route, bool diagonal_first) {
+    for (int round = 0; round < 8; ++round) {
+        const i32 bad = bad_crossing(m, route);
+        if (bad < 0) return true;
+        const Node a = route_node(route, static_cast<std::size_t>(bad));
+        const u8 h = route.heads[static_cast<std::size_t>(bad)];
+        const i32 tx = (2 * a.hx + kHeadingHx[h]) / 4, ty = (2 * a.hy + kHeadingHy[h]) / 4;
+        const u8 track = m.tile(tx, ty).track;
+        if (track != piece_bit(kPieceNS) && track != piece_bit(kPieceEW)) return false; // diagonal track, points: a bridge (later)
+        const bool ns_track = track == piece_bit(kPieceNS);
+        const Node end = route_node(route, route.heads.size());
+        // Candidate crossing tiles: along the track, near this one.
+        bool found = false;
+        RoadRoute best;
+        i64 best_len = 0;
+        for (i32 d = -3; d <= 3; ++d) {
+            const i32 cx = ns_track ? tx : tx + d, cy = ns_track ? ty + d : ty;
+            if (!m.has_tile(cx, cy) || m.tile(cx, cy).track != track) continue;
+            // Cross it square: in by the edge facing the start, out by the opposite one.
+            const bool forward = ns_track ? (end.hx >= route.hx) : (end.hy >= route.hy);
+            const int in_e = ns_track ? (forward ? kEdgeW : kEdgeE) : (forward ? kEdgeS : kEdgeN);
+            const int out_e = (in_e + 2) & 3;
+            if (!road_crossing_ok(m, cx, cy, static_cast<u16>(m.tile(cx, cy).road | make_road(kRoadStreet, (1 << in_e) | (1 << out_e), 0)))) continue;
+            const Node ni{2 * cx + kEdgeHx[in_e], 2 * cy + kEdgeHy[in_e]};
+            const Node no{2 * cx + kEdgeHx[out_e], 2 * cy + kEdgeHy[out_e]};
+            RoadRoute r1, r2;
+            if (!flexible_dogleg(Node{route.hx, route.hy}, ni, diagonal_first, r1) || !flexible_dogleg(no, end, !diagonal_first, r2)) continue;
+            RoadRoute r = r1;
+            u8 hc = 0;
+            for (u8 k = 0; k < 8; ++k)
+                if (kHeadingHx[k] == no.hx - ni.hx && kHeadingHy[k] == no.hy - ni.hy) hc = k;
+            r.heads.push_back(hc);
+            r.heads.insert(r.heads.end(), r2.heads.begin(), r2.heads.end());
+            i64 len = 0;
+            for (const u8 k : r.heads) len += (k & 1) != 0 ? kDiagonalMm : kStraightMm;
+            len += static_cast<i64>(abs_of(d)) * 100; // nearest the line
+            if (!found || len < best_len) {
+                found = true;
+                best = r;
+                best_len = len;
+            }
+        }
+        if (!found) return false;
+        route = best;
+    }
+    return bad_crossing(m, route) < 0;
+}
+} // namespace
+
 Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt, Node* reached) {
     RoadRoute route;
     Node end = from;
@@ -477,7 +585,11 @@ Command drag_road(const Map& map, Node from, Node to, const RoadDragOptions& opt
                 end.hy += kHeadingHy[h];
             }
         }
-        curves = fit_road_curves(route, opt.cls, opt.curve_radius_m);
+        square_crossings(map, route, opt.bend_late);
+        RoadRoute fitted = route;
+        curves = fit_road_curves(fitted, opt.cls, opt.curve_radius_m);
+        if (bad_crossing(map, fitted) >= 0 && bad_crossing(map, route) < 0) curves.clear(); // a curve would cross the track askew: keep the kinks
+        else route = fitted;
         road_route_items(route, items);
         if (opt.bridges) mark_bridges(map, items);
     }
@@ -856,16 +968,46 @@ void apply_changes(World& w, const std::vector<TileChange>& ch, const Command& c
     road_vehicles_on_road_change(w);
 }
 
+// The tiles within kCorridorMm of the centre line of a motorway's pieces (the items' pairs of arms), sorted.
+void motorway_corridor_of(const Map& m, const std::vector<RoadItem>& items, std::vector<u32>& out) {
+    out.clear();
+    const i64 r = kCorridorMm;
+    for (const RoadItem& it : items) {
+        for (int p = 0; p < kPieceCount; ++p) {
+            if ((it.arms & (1u << kPieceEndA[p])) == 0 || (it.arms & (1u << kPieceEndB[p])) == 0) continue;
+            const i64 ax = static_cast<i64>(it.x) * kTileMm + kEdgeHx[kPieceEndA[p]] * kHalfTileMm, ay = static_cast<i64>(it.y) * kTileMm + kEdgeHy[kPieceEndA[p]] * kHalfTileMm;
+            const i64 bx = static_cast<i64>(it.x) * kTileMm + kEdgeHx[kPieceEndB[p]] * kHalfTileMm, by = static_cast<i64>(it.y) * kTileMm + kEdgeHy[kPieceEndB[p]] * kHalfTileMm;
+            const i64 dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+            for (i32 y = it.y - 3; y <= it.y + 3; ++y)
+                for (i32 x = it.x - 3; x <= it.x + 3; ++x) {
+                    if (!m.has_tile(x, y)) continue;
+                    const i64 cx = static_cast<i64>(x) * kTileMm + kHalfTileMm, cy = static_cast<i64>(y) * kTileMm + kHalfTileMm;
+                    const i64 t = ((cx - ax) * dx + (cy - ay) * dy);
+                    if (t < 0 || t > l2) continue; // beside the piece, not beyond its ends (a road going on from a motorway's end is not in its way)
+                    const i64 px = ax + dx * t / l2, py = ay + dy * t / l2;
+                    if ((cx - px) * (cx - px) + (cy - py) * (cy - py) <= r * r) out.push_back(m.tile_index(x, y));
+                }
+        }
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+}
+
 void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
     const Map& m = w.map;
     std::vector<RoadItem> items;
     road_items_of(c, items);
     const i32 cls = c.a[0];
-    if (cls < kRoadLane || cls > kRoadArterial || c.a[1] > kSurfaceMarked) {
+    if (cls < kRoadLane || cls > kRoadMotorway || c.a[1] > kSurfaceMarked) {
         problem(plan, Err::BadArgument, -1, -1);
         return;
     }
-    const u8 surface = c.a[1] < 0 ? road_era_surface(cls, w.cal.year) : static_cast<u8>(c.a[1]);
+    const bool motorway = cls == kRoadMotorway;
+    if (w.cal.year < road_class_year(cls)) {
+        problem(plan, Err::NotOnSale, items.empty() ? -1 : items[0].x, items.empty() ? -1 : items[0].y, -1, road_class_year(cls));
+        return;
+    }
+    const u8 surface = c.a[1] < 0 ? road_era_surface(cls, w.cal.year) : static_cast<u8>(motorway ? min_of(c.a[1], 3) : c.a[1]);
     std::vector<TileChange> ch;
     // Each run of decks: its level is the banks' (the items just before and after, a straight line on).
     std::vector<i32> deck_levels(items.size(), -1000);
@@ -937,6 +1079,42 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
             ch.push_back(tc);
             continue;
         }
+        if (road_is_motorway(t.road) && !motorway) { // a motorway or its corridor: only a bridge crosses it
+            plan.items.push_back(pi);
+            problem(plan, Err::MotorwayInTheWay, it.x, it.y, at);
+            continue;
+        }
+        if (motorway) { // a tile of a motorway's centre line (docs/core/api.md 24.6)
+            const u8 had = road_is_corridor(t.road) ? static_cast<u8>(0) : road_edges(t.road);
+            const u8 arms = static_cast<u8>(had | it.arms);
+            pi.piece = it.arms;
+            pi.level = static_cast<i8>(m.tile_low(it.x, it.y));
+            const bool same = road_is_motorway(t.road) && had == it.arms;
+            pi.cost = same && road_surface(t.road) >= surface ? 0 : static_cast<i32>(scaled(w, kPriceMotorwayTile * (surface + 1)));
+            if (pi.cost == 0) pi.action = PlanAction::Keep;
+            plan.items.push_back(pi);
+            plan.cost_track += pi.cost;
+            if (road_arm_count(arms) != 2 || (had != 0 && had != it.arms)) { // no junctions on the level: an ordinary road joins at an interchange
+                problem(plan, Err::MotorwayJunction, it.x, it.y, at);
+                continue;
+            }
+            i32 n1 = 0, n2 = 0;
+            const Err e = road_fits(w, it.x, it.y, make_road(kRoadMotorway, arms, surface), n1, n2);
+            if (e != Err::Ok) {
+                problem(plan, e, it.x, it.y, at, n1, n2);
+                continue;
+            }
+            if (pi.cost == 0) continue;
+            TileChange tc;
+            tc.index = m.tile_index(it.x, it.y);
+            tc.after = t;
+            tc.after.road = make_road(kRoadMotorway, arms, max_of<u8>(road_is_motorway(t.road) ? road_surface(t.road) : 0, surface));
+            tc.after.owner = c.company;
+            tc.after.forest_type = 0;
+            tc.after.forest_density = 0;
+            ch.push_back(tc);
+            continue;
+        }
         const u8 has = road_edges(t.road);
         const u8 adds = static_cast<u8>(it.arms & ~has);
         pi.piece = adds != 0 ? adds : it.arms;
@@ -989,6 +1167,38 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         tc.after.forest_density = 0;
         ch.push_back(tc);
     }
+    // A motorway's corridor: the tiles within kCorridorMm of its centre line (docs/core/api.md 24.6).
+    if (motorway) {
+        std::vector<u32> path_tiles;
+        for (const RoadItem& it : items)
+            if (m.has_tile(it.x, it.y)) path_tiles.push_back(m.tile_index(it.x, it.y));
+        std::sort(path_tiles.begin(), path_tiles.end());
+        std::vector<u32> corridor;
+        motorway_corridor_of(m, items, corridor);
+        for (const u32 ti : corridor) {
+            if (std::binary_search(path_tiles.begin(), path_tiles.end(), ti)) continue;
+            const Tile& t = m.tile_at(ti);
+            if (road_is_motorway(t.road)) continue; // already a motorway's
+            const i32 x = m.tile_x(ti), y = m.tile_y(ti);
+            Err e = Err::Ok;
+            if (t.road != 0) e = Err::RoadInTheWay;
+            else if (t.track != 0 || t.formation != kFormNone) e = Err::TrackInTheWay;
+            else if (t.station != 0 || t.depot != 0 || (t.flags & (kTileBlocked | kTileRoadDeck)) != 0) e = Err::ObjectInTheWay;
+            else if (t.ground == static_cast<u8>(Ground::Water)) e = Err::WaterInTheWay;
+            if (e != Err::Ok) {
+                problem(plan, e, x, y, -1);
+                continue;
+            }
+            TileChange tc;
+            tc.index = ti;
+            tc.after = t;
+            tc.after.road = make_road(kRoadMotorway, 0, surface);
+            tc.after.owner = c.company;
+            tc.after.forest_type = 0;
+            tc.after.forest_density = 0;
+            ch.push_back(tc);
+        }
+    }
     // Big curves laid with it (docs/core/api.md 24.2): each at least the class's least radius.
     std::vector<TrackCurve> curves;
     road_curves_of(c, curves);
@@ -1027,6 +1237,7 @@ void plan_remove_road(World& w, const Command& c, bool exec, Plan& plan) {
     const Map& m = w.map;
     std::vector<RoadItem> items;
     road_items_of(c, items);
+    std::vector<RoadItem> motorway_gone; // motorway centre-line tiles losing arms
     std::vector<TileChange> ch;
     for (const RoadItem& it : items) {
         PlanItem pi;
@@ -1102,6 +1313,46 @@ void plan_remove_road(World& w, const Command& c, bool exec, Plan& plan) {
         tc.after.road = left == 0 ? static_cast<u16>(0) : make_road(cls, left, road_surface(t.road));
         if (left == 0 && t.track == 0) tc.after.owner = 0xFF;
         ch.push_back(tc);
+        if (road_is_motorway(t.road)) motorway_gone.push_back(RoadItem{it.x, it.y, takes, false});
+    }
+    // A motorway's corridor goes where no motorway is near any more (docs/core/api.md 24.6).
+    if (!motorway_gone.empty()) {
+        std::vector<u32> was;
+        motorway_corridor_of(m, motorway_gone, was);
+        // The motorway left round it (its centre-line tiles after this command).
+        std::vector<RoadItem> left_items;
+        std::vector<u32> round_tiles;
+        for (const u32 ti : was)
+            for (i32 dy = -3; dy <= 3; ++dy)
+                for (i32 dx = -3; dx <= 3; ++dx)
+                    if (m.has_tile(m.tile_x(ti) + dx, m.tile_y(ti) + dy)) round_tiles.push_back(m.tile_index(m.tile_x(ti) + dx, m.tile_y(ti) + dy));
+        std::sort(round_tiles.begin(), round_tiles.end());
+        round_tiles.erase(std::unique(round_tiles.begin(), round_tiles.end()), round_tiles.end());
+        std::vector<std::pair<u32, u16>> after; // what this command leaves on the tiles it changes
+        for (const TileChange& tc : ch) after.push_back({tc.index, tc.after.road});
+        std::sort(after.begin(), after.end());
+        for (const u32 k : round_tiles) {
+            u16 road = m.tile_at(k).road;
+            const auto it = std::lower_bound(after.begin(), after.end(), std::pair<u32, u16>{k, 0});
+            if (it != after.end() && it->first == k) road = it->second;
+            if (road_is_motorway(road) && road_edges(road) != 0) left_items.push_back(RoadItem{m.tile_x(k), m.tile_y(k), road_edges(road), false});
+        }
+        std::vector<u32> still;
+        motorway_corridor_of(m, left_items, still);
+        for (const u32 ti : was) {
+            const Tile& t = m.tile_at(ti);
+            if (!road_is_corridor(t.road) || std::binary_search(still.begin(), still.end(), ti)) continue;
+            TileChange tc;
+            tc.index = ti;
+            tc.after = t;
+            tc.after.road = 0;
+            tc.after.owner = 0xFF;
+            ch.push_back(tc);
+        }
+        // and a centre-line tile with no arms left that is still beside the motorway stays its corridor
+        for (TileChange& tc : ch)
+            if (tc.after.road == 0 && road_is_motorway(m.tile_at(tc.index).road) && road_edges(m.tile_at(tc.index).road) != 0 && std::binary_search(still.begin(), still.end(), tc.index))
+                tc.after.road = make_road(kRoadMotorway, 0, road_surface(m.tile_at(tc.index).road));
     }
     plan.cost = plan.cost_track;
     finish(w, c, plan);

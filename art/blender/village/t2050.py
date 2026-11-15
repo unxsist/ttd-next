@@ -317,6 +317,11 @@ def parasol(g, x, y, z, rng, col=None, r=1.35, up=True):
     col = np.array(col or rng.choice(CANVAS))
     g.box((x - 0.24, y - 0.24, z), (x + 0.24, y + 0.24, z + 0.09), "m_stone_concrete", (0.9, 0.9, 0.9))
     g.tube([(x, y, z + 0.09), (x, y, z + 2.42)], 0.021, "m_zinc", GALV, segs=6)
+    with g.paint("canvas", base=col, slots=("m_matte",)):      # the canvas repaints per instance (docs/art/town-colour.md)
+        _parasol_canvas(g, x, y, z, rng, col, r, up)
+
+
+def _parasol_canvas(g, x, y, z, rng, col, r, up):
     if not up:
         g.lathe([(0.03, 1.05), (0.1, 1.3), (0.075, 2.15), (0.0, 2.38)], 8, "m_matte", col * 0.92, center=(x, y, z))
         return

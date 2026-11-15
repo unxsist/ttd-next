@@ -68,9 +68,71 @@ void Gen::lay_out_land() {
         const i32 de = downs_end_x(y);
         cliff[static_cast<std::size_t>(y)] = static_cast<u8>((de > coast[static_cast<std::size_t>(y)] - sc(260) || vnoise(y, 0, N / 12, 51) > 520) ? 1 : 0);
     }
+    // The shore: the rows' line pushed out into headlands and in into coves by a noise of its own, at a
+    // few scales; the sea is what the open sea reaches from the east edge (no inland seas), the land keeps
+    // its islets.
+    seam.assign(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), 0);
+    for (i32 y = 0; y < N; ++y)
+        for (i32 x = max_of(0, coast[static_cast<std::size_t>(y)] - static_cast<i32>(sc(260))); x < N; ++x)
+            seam[ti(x, y)] = static_cast<i64>(x) >= coast[static_cast<std::size_t>(y)] + coast_off(x, y) ? 1 : 0;
+    {
+        std::vector<u8> reach(seam.size(), 0);
+        std::vector<u32> q;
+        for (i32 y = 0; y < N; ++y)
+            if (seam[ti(N - 1, y)] != 0) {
+                reach[ti(N - 1, y)] = 1;
+                q.push_back(static_cast<u32>(ti(N - 1, y)));
+            }
+        for (std::size_t k = 0; k < q.size(); ++k) {
+            const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
+            for (int e = 0; e < 4; ++e) {
+                const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                if (!in_map(nx, ny) || reach[ti(nx, ny)] != 0 || seam[ti(nx, ny)] == 0) continue;
+                reach[ti(nx, ny)] = 1;
+                q.push_back(static_cast<u32>(ti(nx, ny)));
+            }
+        }
+        for (std::size_t t = 0; t < seam.size(); ++t) seam[t] = reach[t];
+    }
+    for (i32 y = 0; y < N; ++y) { // the row's westmost sea
+        i32 c = N;
+        for (i32 x = max_of(0, coast[static_cast<std::size_t>(y)] - static_cast<i32>(sc(260))); x < N && c == N; ++x)
+            if (seam[ti(x, y)] != 0) c = x;
+        coast[static_cast<std::size_t>(y)] = c;
+    }
+    // Every tile's distance to the shore (to the sea for land, to the land for the sea).
+    shore_d.assign(seam.size(), 4000);
+    {
+        std::vector<u32> q;
+        for (i32 y = 0; y < N; ++y)
+            for (i32 x = 0; x < N; ++x) {
+                const u8 me = seam[ti(x, y)];
+                bool edge = false;
+                for (int e = 0; e < 4 && !edge; ++e) edge = in_map(x + kEdgeDx[e], y + kEdgeDy[e]) && seam[ti(x + kEdgeDx[e], y + kEdgeDy[e])] != me;
+                if (edge) {
+                    shore_d[ti(x, y)] = 1;
+                    q.push_back(static_cast<u32>(ti(x, y)));
+                }
+            }
+        for (std::size_t k = 0; k < q.size(); ++k) {
+            const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
+            const u16 d = shore_d[q[k]];
+            if (d >= 3999) continue;
+            for (int e = 0; e < 4; ++e) {
+                const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                if (!in_map(nx, ny) || seam[ti(nx, ny)] != seam[q[k]] || shore_d[ti(nx, ny)] <= d + 1) continue;
+                shore_d[ti(nx, ny)] = static_cast<u16>(d + 1);
+                q.push_back(static_cast<u32>(ti(nx, ny)));
+            }
+        }
+    }
     // Gaps in the downs: one, or two on the big map, away from the map's ends.
     const int ng = N >= 4096 ? 2 : 1;
     for (int k = 0; k < ng; ++k) gaps.push_back(N * (k + 1) / (ng + 1) + static_cast<i32>(h3(k, 7, 207) % static_cast<u32>(N / 6)) - N / 12);
+}
+
+i64 Gen::coast_off(i32 x, i32 y) const {
+    return vnoise(x, y, sc(300), 15) * sc(90) / 1024 + vnoise(x, y, sc(70), 16) * sc(22) / 1024 + vnoise(x, y, sc(18), 17) * sc(5) / 1024;
 }
 
 // The land before rivers, decimetres, at corner (x, y).
@@ -109,14 +171,15 @@ i64 Gen::land_dm(i32 x, i32 y) const {
     }
     // The coastal plain: low and flat, a few metres over the sea; cliffs where the land is high.
     const i32 c = coast[static_cast<std::size_t>(yy)];
-    const i64 inland = c - x;
-    if (inland < 0) return (kSea - 2) * 10;
+    const i32 tx = clamp_of(x, 0, N - 1);
+    if (seam[ti(tx, yy)] != 0) return (kSea - 2) * 10;
+    const i64 inland = shore_d[ti(tx, yy)];
     const i64 east = clamp_of<i64>((static_cast<i64>(x) - dx) * 1024 / max_of<i64>(c - dx, 1), 0, 1024);
     if (east > 0) {
         const i64 plain = 45 + fbm(x, y, N / 30, 2, 53) * 15 / 1024;
         h = h + (plain - h) * rg_ease(east) / 1024;
     }
-    if (cliff[static_cast<std::size_t>(yy)] != 0) {
+    if (cliff_at(tx, yy)) {
         h = max_of<i64>(h, 160 + vnoise(x, y, sc(60), 55) * 40 / 1024);
         const i64 t = min_of<i64>(1024, inland * 1024 / 6);
         return 30 + (h - 30) * t / 1024;
@@ -140,17 +203,17 @@ void Gen::shape_land() {
             const auto c = [&](i32 a, i32 b) { return coarse[static_cast<std::size_t>(b) * static_cast<std::size_t>(G) + static_cast<std::size_t>(a)]; };
             const i64 a0 = c(i, j) * (4 - fx) + c(i + 1, j) * fx, a1 = c(i, j + 1) * (4 - fx) + c(i + 1, j + 1) * fx;
             i64 h = (a0 * (4 - fy) + a1 * fy) / 16 + vnoise(x, y, 6, 61) * 5 / 1024;
-            if (x >= coast[static_cast<std::size_t>(min_of(y, N - 1))]) h = (kSea - 2) * 10;
+            if (seam[ti(min_of(x, N - 1), min_of(y, N - 1))] != 0) h = (kSea - 2) * 10;
             hd[ci(x, y)] = static_cast<i32>(clamp_of<i64>(h, 0, 590));
         }
     }
     // Zones per tile, from the same lines.
     zone.assign(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), kZoneVale);
     for (i32 y = 0; y < N; ++y) {
-        const i32 mx = moor_x(y), sx = scarp_x(y), dx = downs_end_x(y), c = coast[static_cast<std::size_t>(y)];
+        const i32 mx = moor_x(y), sx = scarp_x(y), dx = downs_end_x(y);
         for (i32 x = 0; x < N; ++x) {
             u8 z = kZoneVale;
-            if (x >= c) z = kZoneSea;
+            if (seam[ti(x, y)] != 0) z = kZoneSea;
             else if (x < mx + static_cast<i32>(vnoise(x, y, sc(90), 221) * sc(40) / 1024)) z = kZoneMoor;
             else if (x >= sx - sc(4) && x < sx + sc(34)) z = kZoneScarp;
             else if (x >= sx + sc(34) && x < dx) z = kZoneDowns;
@@ -164,15 +227,19 @@ void Gen::shape_land() {
 
 // ---- The sea ----------------------------------------------------------------------------------
 void Gen::lay_sea() {
-    for (i32 y = 0; y < N; ++y) {
-        const i32 c = coast[static_cast<std::size_t>(y)];
-        for (i32 x = c; x < N; ++x) mark[ti(x, y)] |= kMarkWater | kMarkSea;
-    }
+    for (std::size_t t = 0; t < seam.size(); ++t)
+        if (seam[t] != 0) mark[t] |= kMarkWater | kMarkSea;
+    // A corner beside the sea lies under it, deeper further out; a corner only on land stands a metre over it.
     for (i32 y = 0; y <= N; ++y)
         for (i32 x = 0; x <= N; ++x) {
-            const i32 c = min_of(coast[static_cast<std::size_t>(min_of(y, N - 1))], y > 0 ? coast[static_cast<std::size_t>(y - 1)] : N);
-            const i32 out = x - c;
-            if (out >= 0) hd[ci(x, y)] = (out <= 1 ? kSea - 1 : (out <= 3 ? kSea - 2 : kSea - 3)) * 10;
+            i32 sea_n = 0, out = 4000;
+            for (int k = 0; k < 4; ++k) {
+                const i32 tx = x - 1 + (k & 1), ty = y - 1 + (k >> 1);
+                if (!in_map(tx, ty) || seam[ti(tx, ty)] == 0) continue;
+                ++sea_n;
+                out = min_of<i32>(out, shore_d[ti(tx, ty)]);
+            }
+            if (sea_n > 0) hd[ci(x, y)] = (out <= 1 ? kSea - 1 : (out <= 3 ? kSea - 2 : kSea - 3)) * 10;
             else hd[ci(x, y)] = max_of<i32>(hd[ci(x, y)], (kSea + 1) * 10);
         }
 }
@@ -193,7 +260,7 @@ void Gen::find_rivers() {
     };
     for (i32 j = 0; j < G; ++j)
         for (i32 i = 0; i < G; ++i) {
-            const bool sea = i * S + S / 2 >= coast[static_cast<std::size_t>(j * S + S / 2)];
+            const bool sea = seam[ti(i * S + S / 2, j * S + S / 2)] != 0;
             if (sea || i == 0 || j == 0 || j == G - 1 || i == G - 1) {
                 const std::size_t c = static_cast<std::size_t>(j * G + i);
                 fill[c] = sea ? 0 : h[c] + 40; // the map's edges drain less readily than the sea
@@ -251,7 +318,7 @@ void Gen::find_rivers() {
             }
             cells.push_back(c);
             const i32 i = c % G, j = c / G;
-            if (i * S + S / 2 >= coast[static_cast<std::size_t>(j * S + S / 2)]) {
+            if (seam[ti(i * S + S / 2, j * S + S / 2)] != 0) {
                 sea = true;
                 break;
             }

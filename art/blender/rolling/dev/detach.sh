@@ -8,6 +8,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../../../.."
 label=rolling; ws="C:/ttd/ws/$label"; wsw='C:\ttd\ws\rolling'
 if [[ "$1" == --poll ]]; then ssh buildpc "powershell -NoProfile -Command \"Get-Content $wsw\\$2.log -Tail ${3:-8}\"" 2>/dev/null; exit; fi
+if [[ "$1" == --sidecars ]]; then   # pull the sidecars of the given ids (and their parts: <id>*.json) into art/export/rolling
+  shift
+  if [[ $# -gt 1 ]]; then for id in "$@"; do "$0" --sidecars "$id"; done; exit; fi
+  pats="'$1*.json'"
+  ssh buildpc "powershell -NoProfile -Command \"Set-Location 'C:/ttd/export/rolling'; \$f=@(Get-ChildItem -File -Include $pats -Path * | ForEach-Object { \$_.Name }); if (\$f.Count) { [IO.File]::WriteAllLines('C:/ttd/export/rolling/.pull_trains.txt', \$f); tar -cf - -T .pull_trains.txt } else { tar -cf - --files-from NUL }\"" 2>/dev/null | tar -xvf - -C art/export/rolling; exit; fi
 if [[ "$1" == --pull ]]; then mkdir -p "art/out/$label/$2"; ssh buildpc "tar -cf - -C $ws/art/out/$label $2" | tar -xf - -C "art/out/$label"; exit; fi
 job="$1"; shift
 stamp="art/.sync/$label"; new="$stamp.new"; touch "$new"; list=$(mktemp)

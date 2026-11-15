@@ -293,7 +293,8 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
                    " m. A station needs the guideway level along the whole platform: build it where the guideway is level, or lay that stretch level first.";
         return "Turnouts, platforms, depots and bridges need level track; this track climbs here.";
     case Err::FormationDiffers:
-        return "The track already here is at " + num(n1) + " m and this would be at " + num(n2) + " m. Rails must meet at the same height.";
+        return "The track already here is at " + num(n1) + " m and this would be at " + num(n2) +
+               " m. Rails must meet at the same height: join it where the line can reach its level, or cross it on a bridge or in a tunnel.";
     case Err::BridgeTooHigh: return "A bridge here would stand " + num(n1) + " m tall, and the tallest kind stands " + num(n2) + " m. Lead the track lower.";
     case Err::BridgeNeedsStraight:
         return "Track must run straight on for " + num(n1) + (n1 == 1 ? " tile" : " tiles") + " beyond the end of a bridge, where the bridge rests on the bank.";
@@ -343,6 +344,8 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::ClimbTooSteep:
         return "The two ends are " + num(n1) + " m apart in height; this route can climb at most " + num(n2) +
                " m at this gradient. Make the route longer, or start or end it at a level it can reach.";
+    case Err::MotorwayInTheWay: return "A motorway runs here, with its verges and banks: nothing crosses it on the level. Take the road or the railway over it on a bridge, or join the motorway at an interchange.";
+    case Err::MotorwayJunction: return "A motorway has no junctions on the level and no sharp corners: join it at an interchange, and bend it on a wide curve (400 m or more).";
     // Water (docs/core/api.md 22.8)
     case Err::CanalLandTooHigh:
         return "The land here is " + num(n1) + " m above the canal's banks, and a cutting can be at most " + num(n2) + " m deep. A lock would lift the canal, or lead it round lower ground.";

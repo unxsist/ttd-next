@@ -26,7 +26,7 @@
  "textures": 0,
  "bytes": 444232,
  "problems": [],
- "notes": "moving part of wagon_coal_a; its origin is its pivot",
+ "notes": "moving part of wagon_coal_a_v2; its origin is its pivot",
  "part_kind": "wheelset",
  "wmask": {
   "file": "wagon_wheelset_a_wmask.png",
@@ -37,7 +37,7 @@
   "coverage": 0.26,
   "area_m2": 5.95,
   "borrowed_faces": 0,
-  "seconds": 0.2,
+  "seconds": 19.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -56,7 +56,7 @@
    1.0
   ]
  },
- "part_of": "wagon_coal_a",
+ "part_of": "wagon_coal_a_v2",
  "surfaces": {
   "nosnow_black": {
    "texture": "paint_enamel_worn",
@@ -71,5 +71,5 @@
    "uv": "TEXCOORD_0 in metres"
   }
  },
- "age": 0.8
+ "age": 0.7000000000000001
 }

@@ -25,7 +25,7 @@
  "textures": 0,
  "bytes": 91388,
  "problems": [],
- "notes": "the load of lorry_1932_a (kind cargo): same origin as the body; hide it when the vehicle is empty",
+ "notes": "a load of lorry_1932_a (kind cargo): same origin as the body; hide it when the vehicle is empty",
  "part_kind": "cargo",
  "wmask": {
   "file": "lorry_1932_a_load_wmask.png",
@@ -36,7 +36,7 @@
   "coverage": 0.637,
   "area_m2": 22.07,
   "borrowed_faces": 0,
-  "seconds": 1.9,
+  "seconds": 9.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

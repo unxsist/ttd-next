@@ -257,6 +257,7 @@ void road_geo_save_block(const World& w, std::vector<u8>& out) {
             o.put_i32(st.rmin_mm);
             o.put_u8(st.lane);
         }
+        o.put_i64(v.kerb_odo);
     }
 }
 
@@ -273,7 +274,7 @@ bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
     }
     if (!r.ok()) return false;
     w.map.rebuild_road_curves();
-    const u32 n = r.get_count(8);
+    const u32 n = r.get_count(16);
     for (u32 k = 0; k < n && r.ok(); ++k) {
         RoadVehicle* v = w.road_vehicles.get(r.get_u32());
         const u32 steps = r.get_count(19);
@@ -290,6 +291,7 @@ bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
             st.rmin_mm = r.get_i32();
             st.lane = r.get_u8();
         }
+        v->kerb_odo = r.get_i64();
     }
     return r.ok() && r.at_end();
 }

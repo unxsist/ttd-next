@@ -146,10 +146,9 @@ def structures(H):
         o.append(sk.box(side * 3.7 - 0.02, side * 3.7 + 0.03, yb0 + 0.4, yb0 + 1.25, zp + 0.08, zp + 2.0, "m_timber_dark", 0.01, "door", "accom"))
     o += sk.window_row_y(yb0, -3.0, 3.0, zp + 1.25, zp + 1.85, 4, toward=-1, frame=WHITE, gap=0.6, r=0.06)
     zw = zp + 2.47
-    o += sk.house(-3.0, 3.0, yb0 + 0.2, yb0 + 3.4, zw, zw + 2.25, slot=VARN, roof=WHITE, r=0.12, name="wheelhouse", roof_lip=0.25)
-    o += sk.window_row_y(yb0 + 0.2, -2.7, 2.7, zw + 1.15, zw + 2.0, 5, toward=-1, frame=VARN, gap=0.12, r=0.04)
+    o += sk.wheelhouse(-3.0, 3.0, yb0 + 0.2, yb0 + 3.4, zw, wall=1.12, glass=0.95, wall_slot=VARN, frame=WHITE, roof=WHITE, rake=0.0, panes=(6, 3), door_side=1,
+                       gear=("horn", "searchlight"), name="wh")
     for side in (1, -1):
-        o += sk.window_row(3.0, yb0 + 0.5, yb0 + 3.1, zw + 1.15, zw + 2.0, 2, side=side, frame=VARN, gap=0.2, r=0.04, name="wh_side")
         # the wing: a platform out to the ship's side with a dodger
         o.append(sk.box(min(side * 3.0, side * 4.65), max(side * 3.0, side * 4.65), yb0 + 0.2, yb0 + 1.6, zw - 0.02, zw + 0.06, DECK, 0.01, "wing", "bridge"))
         o.append(sk.box(min(side * 4.6, side * 4.68), max(side * 4.6, side * 4.68), yb0 + 0.2, yb0 + 1.6, zw + 0.06, zw + 1.1, WHITE, 0.008, "dodger", "bridge"))
@@ -157,8 +156,8 @@ def structures(H):
         o.append(rs.tube([(side * 4.3, yb0 + 1.0, zw - 0.02), (side * 4.3, yb0 + 1.0, zp + 0.02)], 0.05, WHITE, 6, name="wing_post", part="bridge"))
         # the lantern boards for the side lights
         o.append(sk.box(min(side * 4.5, side * 4.62), max(side * 4.5, side * 4.62), yb0 + 0.25, yb0 + 0.85, zw + 1.1, zw + 1.45, GREEN if side < 0 else RED, 0.005, "light_board", "bridge"))
-    o.append(sk.mast(0.0, yb0 + 2.4, zw + 2.3, zw + 5.2, 0.06, 0.04, slot=WHITE, name="signal_mast"))
-    o.append(rs.revolve([(0, 0), (0.14, 0), (0.14, 0.22), (0.18, 0.25), (0, 0.3)], "Z", (0.0, yb0 + 0.9, zw + 2.3), 12, "m_brass", "compass", "bridge"))
+    o.append(sk.mast(0.0, yb0 + 2.4, zw + 2.12, zw + 5.2, 0.06, 0.04, slot=WHITE, name="signal_mast"))
+    o.append(rs.revolve([(0, 0), (0.14, 0), (0.14, 0.22), (0.18, 0.25), (0, 0.3)], "Z", (0.0, yb0 + 0.9, zw + 2.14), 12, "m_brass", "compass", "bridge"))
     fy = yb1 + 1.8
     o += sk.funnel(0.0, fy, zp + 0.1, zp + 6.0, 1.05, 1.5, rake=9.0, slot=P1, top_slot=BLK, band=0.7, name="funnel")
     tr = math.tan(math.radians(9.0))

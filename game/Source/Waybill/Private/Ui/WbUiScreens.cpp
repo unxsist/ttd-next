@@ -730,21 +730,53 @@ void FWbUi::DrawSettings()
 			Set.ResX = ResAt > 0 ? Resolutions[ResAt - 1].X : 0; Set.ResY = ResAt > 0 ? Resolutions[ResAt - 1].Y : 0;
 			bChanged = true;
 		}
-		static const TArray<FString> CapNames = { TEXT("Match the monitor"), TEXT("30"), TEXT("60"), TEXT("120"), TEXT("144"), TEXT("No limit") };
+		const int32 Hz = FMath::RoundToInt32(WbGraphics::DisplayHz());
+		const TArray<FString> CapNames = { FString::Printf(TEXT("Match the monitor (%d Hz)"), Hz), TEXT("30"), TEXT("60"), TEXT("120"), TEXT("144"), TEXT("No limit") };
 		static const int32 Caps[6] = { 0, 30, 60, 120, 144, -1 };
 		int32 CapAt = 0;
 		for (int32 i = 0; i < 6; ++i) { if (Caps[i] == Set.FrameCap) { CapAt = i; } }
 		if (SelectRow(TEXT("set.cap"), TEXT("Frame rate limit"), nullptr, CapNames, CapAt)) { Set.FrameCap = Caps[CapAt]; bChanged = true; }
 		bChanged |= SwitchRow(TEXT("set.vsync"), TEXT("Vertical sync"), TEXT("No tearing; a little more delay between the mouse and the picture."), Set.bVSync);
+		// Quality pass: the frame-time governor (perf-gpu's WbGraphics), on by default, and what it is doing now.
+		const FString HoldHint = FString::Printf(TEXT("When a scene is heavy the game draws fewer pixels and sharpens them back, so it never falls under %d frames a second."), Hz);
+		bChanged |= SwitchRow(TEXT("set.hold"), TEXT("Hold the monitor's refresh"), *HoldHint, Set.bHoldRefresh);
+		if (Set.bHoldRefresh)
+		{
+			static const TArray<FString> Floors = { TEXT("50 %"), TEXT("60 %"), TEXT("67 %"), TEXT("75 %") };
+			static const int32 FloorPct[4] = { 50, 60, 67, 75 };
+			int32 FloorAt = 1;
+			for (int32 i = 0; i < 4; ++i) { if (FloorPct[i] == Set.MinScreenPct) { FloorAt = i; } }
+			if (SegRow(TEXT("set.floor"), TEXT("Lowest resolution"), TEXT("How far down it may go, as a share of the screen's width."), Floors, FloorAt, true)) { Set.MinScreenPct = FloorPct[FloorAt]; bChanged = true; }
+			FWbGovernorNow G;
+			FString GovLine = TEXT("Starting");
+			FWbCol NowC = P->Text2;
+			if (WbGraphics::GovernorNow(G))
+			{
+				const FIntPoint Sz(FMath::RoundToInt32(W * Scale), FMath::RoundToInt32(H * Scale));
+				GovLine = FString::Printf(TEXT("%d %% of %d x %d · the card %.1f ms of %.1f"), FMath::RoundToInt32(G.ScreenPct), Sz.X, Sz.Y, G.GpuMs, G.TargetMs);
+				if (!G.bGpuBound) { GovLine = FString::Printf(TEXT("The game itself takes %.0f ms a frame: a lower resolution would not help"), G.GameMs); NowC = P->Warn; }
+			}
+			const float Top = Row(TEXT("Now"), nullptr);
+			D.TextBox(Rx - 420.0f, Top + 12.0f, 20.0f, GovLine, FWbFont::W(500, 12.0f), NowC, 420.0f, 1.0f);
+		}
 	}
 	else if (SettingsTab == 1)
 	{
 		int32* Six[7] = { &Set.Shadows, &Set.Gi, &Set.Cover, &Set.Life, &Set.Aa, &Set.ViewDist, &Set.Textures };
 		int32 Overall = 4;
+		// perf-gpu decides what each preset sets (WbGraphics::Preset).
+		int32 Pre[4][7];
+		for (int32 p = 0; p < 4; ++p)
+		{
+			FWbGraphicsLevels G;
+			WbGraphics::Preset(p, G);
+			const int32 V[7] = { G.Shadows, G.Gi, G.Cover, G.Life, G.Aa, G.ViewDist, G.Textures };
+			for (int32 k = 0; k < 7; ++k) { Pre[p][k] = V[k]; }
+		}
 		for (int32 p = 0; p < 4; ++p)
 		{
 			bool bSame = true;
-			for (int32 k = 0; k < 7; ++k) { bSame &= *Six[k] == Presets[p][k]; }
+			for (int32 k = 0; k < 7; ++k) { bSame &= *Six[k] == Pre[p][k]; }
 			if (bSame) { Overall = p; }
 		}
 		static const TArray<FString> OverallNames = { TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Ultra"), TEXT("Custom") };
@@ -758,16 +790,24 @@ void FWbUi::DrawSettings()
 		}
 		if (SegRow(TEXT("set.overall"), TEXT("Overall"), *OverallHint, OverallNames, Overall, true) && Overall < 4)
 		{
-			for (int32 k = 0; k < 7; ++k) { *Six[k] = Presets[Overall][k]; }
+			for (int32 k = 0; k < 7; ++k) { *Six[k] = Pre[Overall][k]; }
 			bChanged = true;
 		}
-		bChanged |= SegRow(TEXT("set.shadows"), TEXT("Shadows"), TEXT("Sharper and further shadows cost the most of anything here."), Levels(), Set.Shadows, true);
-		bChanged |= SegRow(TEXT("set.gi"), TEXT("Global illumination"), TEXT("Light that bounces: the glow under trees and in station roofs. High and Ultra trace it with ray tracing."), Levels(), Set.Gi, true);
-		bChanged |= SegRow(TEXT("set.cover"), TEXT("Ground cover"), TEXT("Grass, crops and wild flowers. Low leaves the fields nearly bare."), Levels(), Set.Cover, true);
-		bChanged |= SegRow(TEXT("set.life"), TEXT("Life"), TEXT("How near people and animals must be to move; on Low they cast no shadows."), Levels(), Set.Life, true);
-		bChanged |= SegRow(TEXT("set.aa"), TEXT("Anti-aliasing"), TEXT("Smooth edges on rails, fences and roofs."), Levels(), Set.Aa, true);
-		bChanged |= SegRow(TEXT("set.view"), TEXT("View distance"), TEXT("How far away trees, houses and trains are still drawn."), Levels(), Set.ViewDist, true);
-		bChanged |= SegRow(TEXT("set.textures"), TEXT("Textures"), TEXT("How much of the art stays sharp in video memory. Lower it on a card with 8 GB or less."), Levels(), Set.Textures, true);
+		// Each switch says what it costs, from perf-gpu's measurements at 3440 x 1440 (WbGraphics::CostMs, against Ultra).
+		const auto Cost = [](const TCHAR* Switch, int32 Level, const TCHAR* Hint) -> FString
+		{
+			const float Ms = Level >= 3 ? -WbGraphics::CostMs(Switch, 0) : WbGraphics::CostMs(Switch, Level);
+			if (FMath::Abs(Ms) < 0.15f) { return Hint; }
+			return Level >= 3 ? FString::Printf(TEXT("%s Ultra takes %.1f ms more a frame than Low."), Hint, FMath::Abs(Ms))
+				: FString::Printf(TEXT("%s This level saves %.1f ms a frame against Ultra."), Hint, FMath::Abs(Ms));
+		};
+		bChanged |= SegRow(TEXT("set.shadows"), TEXT("Shadows"), *Cost(TEXT("Shadows"), Set.Shadows, TEXT("Sharper and further shadows.")), Levels(), Set.Shadows, true);
+		bChanged |= SegRow(TEXT("set.gi"), TEXT("Global illumination"), *Cost(TEXT("Gi"), Set.Gi, TEXT("Light that bounces: the glow under trees and in station roofs.")), Levels(), Set.Gi, true);
+		bChanged |= SegRow(TEXT("set.cover"), TEXT("Ground cover"), *Cost(TEXT("Cover"), Set.Cover, TEXT("Grass, crops and wild flowers.")), Levels(), Set.Cover, true);
+		bChanged |= SegRow(TEXT("set.life"), TEXT("Life"), *Cost(TEXT("Life"), Set.Life, TEXT("How near people and animals must be to move.")), Levels(), Set.Life, true);
+		bChanged |= SegRow(TEXT("set.aa"), TEXT("Anti-aliasing"), *Cost(TEXT("Aa"), Set.Aa, TEXT("Smooth edges on rails, fences and roofs.")), Levels(), Set.Aa, true);
+		bChanged |= SegRow(TEXT("set.view"), TEXT("View distance"), *Cost(TEXT("ViewDist"), Set.ViewDist, TEXT("How far away trees, houses and trains are still drawn.")), Levels(), Set.ViewDist, true);
+		bChanged |= SegRow(TEXT("set.textures"), TEXT("Textures"), *Cost(TEXT("Textures"), Set.Textures, TEXT("How much of the art stays sharp in video memory; lower it on a card with 8 GB or less.")), Levels(), Set.Textures, true);
 	}
 	else if (SettingsTab == 2)
 	{
@@ -873,7 +913,7 @@ void FWbUi::DrawSettings()
 		const FWbSettings Def;
 		switch (SettingsTab)
 		{
-		case 0: Set.WindowMode = Def.WindowMode; Set.ResX = Def.ResX; Set.ResY = Def.ResY; Set.FrameCap = Def.FrameCap; Set.bVSync = Def.bVSync; break;
+		case 0: Set.WindowMode = Def.WindowMode; Set.ResX = Def.ResX; Set.ResY = Def.ResY; Set.FrameCap = Def.FrameCap; Set.bVSync = Def.bVSync; Set.bHoldRefresh = Def.bHoldRefresh; Set.MinScreenPct = Def.MinScreenPct; break;
 		case 1: Set.Shadows = Def.Shadows; Set.Gi = Def.Gi; Set.Cover = Def.Cover; Set.Life = Def.Life; Set.Aa = Def.Aa; Set.ViewDist = Def.ViewDist; Set.Textures = Def.Textures; break;
 		case 2: Set.ScalePct = Def.ScalePct; Set.Labels = Def.Labels; Set.bLight = Def.bLight; Set.bBlur = Def.bBlur; break;
 		case 3: Set.bEdgeScroll = Def.bEdgeScroll; Set.bInvertTurn = Def.bInvertTurn; Set.bInvertZoom = Def.bInvertZoom; Set.PanPct = Def.PanPct; Set.TurnPct = Def.TurnPct; Set.ZoomPct = Def.ZoomPct; Set.Keys.Reset(); break;

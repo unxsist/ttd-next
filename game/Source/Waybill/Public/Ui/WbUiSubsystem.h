@@ -190,6 +190,10 @@ private:
 	void TickLoading();
 	void CopyToolLine(const struct FWbBuildState& St);
 	void FillSampleToolLine(bool bRefused);
+	/** Quality pass: what the interface costs the game thread, summed over 10 s and logged (ReportCost). */
+	struct FCostAcc { double View = 0, Mini = 0, Pick = 0, Frame = 0, Flush = 0, Sim = 0, World = 0, Live = 0, Rest = 0, WorstPaint = 0, Since = 0; int64 Commands = 0; int32 Paints = 0, Ticks = 0; };
+	FCostAcc UiCost, LastCost;
+	void ReportCost();
 	bool bToolLineSample = false;     // scripts: "toolline sample", a stand-in line for review shots
 	int32 AutosaveMonth = -1;     // the economy month the last autosave (or the start) was at
 	double DriftT = 0.0;

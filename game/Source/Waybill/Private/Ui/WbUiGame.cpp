@@ -941,6 +941,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.PowerKw = FMath::RoundToInt(double(Vt.power_w) / 1000.0);
 			St.bCanLead = Vt.cab != 0; St.bTender = bTender;
 			St.bNeedsTender = bEngine && Vt.cab == 1;
+			St.TenderId = Str(Vt.tender); St.Duty = Str(Vt.duty); St.Maker = Str(Vt.maker);
 			St.YearFrom = Vt.year_from; St.YearTo = Vt.year_to; St.LifeYears = Vt.life_years; St.Reliability = Vt.reliability; St.Needs = Vt.needs;
 			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
 			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
@@ -1255,12 +1256,27 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 					}
 				}
 			}
-			int32 BestFrom = LeadType.year_from;
-			for (int32 Vi = 0; Vi < int32(Content->vehicles.size()); ++Vi)
+			// fleet (quality pass): the engine's named successor when it is on sale and runs on this track; else the newest on
+			// sale for the same duty (an express is not offered a shunter), else the newest of all as before.
+			const auto Fits = [&](const wb::VehicleType& Vt) { return Vt.role == wb::VehicleRole::Loco && Vt.cab != 0 && Vt.mode == LeadType.mode && Vt.on_sale(S.year) && wb::rail_allows(Kind, Vt.needs); };
+			bool bChosen = false;
+			if (!LeadType.successor.empty())
 			{
-				const wb::VehicleType& Vt = Content->vehicles[Vi];
-				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || Vt.mode != LeadType.mode || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
-				BestFrom = Vt.year_from; V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name);
+				for (int32 Vi = 0; Vi < int32(Content->vehicles.size()) && !bChosen; ++Vi)
+				{
+					const wb::VehicleType& Vt = Content->vehicles[Vi];
+					if (Vt.id == LeadType.successor && Fits(Vt)) { V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name); bChosen = true; }
+				}
+			}
+			for (int32 Pass = 0; Pass < 2 && !bChosen; ++Pass)
+			{
+				int32 BestFrom = LeadType.year_from;
+				for (int32 Vi = 0; Vi < int32(Content->vehicles.size()); ++Vi)
+				{
+					const wb::VehicleType& Vt = Content->vehicles[Vi];
+					if (!Fits(Vt) || Vt.year_from <= BestFrom || (Pass == 0 && !LeadType.duty.empty() && Vt.duty != LeadType.duty)) { continue; }
+					BestFrom = Vt.year_from; V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name); bChosen = true;
+				}
 			}
 		}
 		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;

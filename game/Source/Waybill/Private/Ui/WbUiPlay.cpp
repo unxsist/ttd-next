@@ -219,7 +219,8 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (i > 0) { HLine(L, Y, Inner, P->Line); }
 		// An engine that cannot run backwards (a cab at one end) needs its tender: the two are bought together.
 		const FWbVmStock* Tender = nullptr;
-		if (St.bNeedsTender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender && T.OnSale(Year)) { Tender = &T; break; } } }
+		if (St.bNeedsTender && !St.TenderId.IsEmpty()) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender && T.Id == St.TenderId) { Tender = &T; break; } } }   // fleet: its own
+		if (St.bNeedsTender && !Tender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender && T.OnSale(Year)) { Tender = &T; break; } } }
 		if (St.bNeedsTender && !Tender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender) { Tender = &T; break; } } }
 		const int64 Price = St.Price + (Tender ? Tender->Price : 0);
 		// The icon says what it carries: an engine by what drives it, passengers, mail, or the goods of a wagon.

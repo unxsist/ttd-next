@@ -124,10 +124,10 @@ namespace
 		{ TEXT("panSpeed"), &FWbSettings::PanPct }, { TEXT("turnSpeed"), &FWbSettings::TurnPct }, { TEXT("zoomSpeed"), &FWbSettings::ZoomPct },
 		{ TEXT("autosaveMonths"), &FWbSettings::AutosaveMonths }, { TEXT("startSpeed"), &FWbSettings::StartSpeed }, { TEXT("units"), &FWbSettings::Units },
 		{ TEXT("master"), &FWbSettings::Master }, { TEXT("music"), &FWbSettings::Music }, { TEXT("effects"), &FWbSettings::Effects }, { TEXT("ambience"), &FWbSettings::Ambience },
-		{ TEXT("chosen"), &FWbSettings::Chosen } };
+		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct } };
 	const FBoolField BoolFields[] = {
 		{ TEXT("vsync"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
-		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom } };
+		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh } };
 
 	bool ReadSettings(FWbSettings& S)
 	{
@@ -380,6 +380,9 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 			UE_LOG(LogWb, Display, TEXT("LogWb: interface: display: mode %d, %dx%d, cap %.0f, vsync %d%s"), S.WindowMode, S.ResX, S.ResY, Cap, S.bVSync ? 1 : 0, bOffscreen ? TEXT(" (offscreen: kept, not applied)") : TEXT(""));
 		}
 	}
+	// Quality pass: the frame-time governor is on unless the player turned it off, so it is set at every start (perf-gpu
+	// owns what it does: WbGraphics::SetGovernor).
+	if (Tab == -1 || Tab == 0) { WbGraphics::SetGovernor(S.bHoldRefresh, 0.0f, S.MinScreenPct); }
 	// big maps and memory: a player who never chose graphics gets the preset for the card's memory (an 8 GB card Medium,
 	// 12 GB High); the game as it was made needs 14 GB or more. The settings screen then shows that preset.
 	if (bStart && (S.Chosen & 2) == 0 && !bOffscreen)

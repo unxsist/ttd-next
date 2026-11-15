@@ -166,6 +166,8 @@ struct FWbVmStock
 	int32 Capacity = 0, LengthMm = 0, TopSpeed = 0, PowerKw = 0;
 	bool bCanLead = false, bTender = false;
 	bool bNeedsTender = false;  // an engine with a cab at one end only: it is bought with its tender
+	FString TenderId;           // fleet (quality pass, docs/core/api.md 17.2): the engine's own tender ("" none said)
+	FString Duty, Maker;        // fleet: what it is for (express, local, freight, ...) and who built it, for the filters and the row
 	// The decades (docs/core/api.md 17.2): when it is sold, how long it lasts, what it runs on.
 	int32 YearFrom = 0, YearTo = 0;    // 0: always, never withdrawn
 	int32 LifeYears = 30, Reliability = 900;
@@ -212,6 +214,8 @@ struct FWbSettings
 	int32 ResX = 0, ResY = 0;      // 0: the monitor's own
 	int32 FrameCap = 0;            // 0 match the monitor, -1 no limit, else frames a second
 	bool bVSync = true;
+	bool bHoldRefresh = true;      // quality pass: the frame-time governor (WbGraphics::SetGovernor): holds the monitor's refresh by rendering fewer pixels
+	int32 MinScreenPct = 60;       // the least of the screen it may render: 50, 60, 67 or 75 %
 	// Graphics
 	int32 Shadows = 3, Gi = 3, Cover = 3, Life = 3, Aa = 3, ViewDist = 3;   // 3 is the look as it was made; lower levels give some of it up
 	int32 Textures = 3;            // big maps and memory: the streaming pools (WbGraphics.h)

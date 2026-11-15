@@ -541,18 +541,52 @@ void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGe
 	if (Size.X < 320.0f || Size.Y < 200.0f) { return; }     // the first frames, before the viewport has its size
 	// Slate paints after the world has ticked, the camera has moved and the viewport has set up this frame's
 	// view: everything that points at the world is placed now, from that camera, and not a frame earlier.
-	RefreshView();
+	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Paint);
+	// Quality pass: the interface measures itself every frame (cheap: a few clock reads) and says so every 10 s, so its
+	// share of the game thread is always in the log (perf-cpu's tables, docs/perf/).
+	uint64 T0 = FPlatformTime::Cycles64();
+	const uint64 PaintStart = T0;
+	auto Lap = [&T0](double& Acc) { const uint64 T1 = FPlatformTime::Cycles64(); Acc += FPlatformTime::ToMilliseconds64(T1 - T0); T0 = T1; };
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_View); RefreshView(); }
+	Lap(UiCost.View);
 	if (bUiOff) { return; }
-	UpdateMini();
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Mini); UpdateMini(); }
+	Lap(UiCost.Mini);
 	// What the pointer is over in the world is asked again every frame, not only when the mouse moves: when
 	// the camera carries a thing out from under a still pointer, its tag goes with it.
 	bool bOnLabel = false;
-	Ui->HoverThing = Ui->WantsMouse(Ui->In.Mouse * Ui->Scale) ? 0 : PickAt(Ui->In.Mouse, &bOnLabel, &Ui->HoverAnchor);
-	Ui->bHoverAnchor = Ui->HoverThing != 0 && !bOnLabel && !Ui->HoverAnchor.IsZero();
-	Ui->Frame(Size.X, Size.Y, float(FApp::GetDeltaTime()));
-	CheckAnchors();
-	Ui->D.Flush(Out, Layer, FVector2f(Geometry.GetAbsolutePosition()));
-	Ui->Glyphs.Upload();
+	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Pick);
+		Ui->HoverThing = Ui->WantsMouse(Ui->In.Mouse * Ui->Scale) ? 0 : PickAt(Ui->In.Mouse, &bOnLabel, &Ui->HoverAnchor);
+		Ui->bHoverAnchor = Ui->HoverThing != 0 && !bOnLabel && !Ui->HoverAnchor.IsZero();
+	}
+	Lap(UiCost.Pick);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Frame); Ui->Frame(Size.X, Size.Y, float(FApp::GetDeltaTime())); CheckAnchors(); }
+	Lap(UiCost.Frame);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Flush); Ui->D.Flush(Out, Layer, FVector2f(Geometry.GetAbsolutePosition())); Ui->Glyphs.Upload(); }
+	Lap(UiCost.Flush);
+	UiCost.WorstPaint = FMath::Max(UiCost.WorstPaint, FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - PaintStart));
+	++UiCost.Paints;
+	UiCost.Commands += Ui->D.NumCommands();
+	ReportCost();
+}
+
+void UWbUiSubsystem::ReportCost()
+{
+	const double Now = FPlatformTime::Seconds();
+	if (UiCost.Since == 0.0) { UiCost.Since = Now; return; }
+	if (Now - UiCost.Since < 10.0 || UiCost.Paints == 0) { return; }
+	const double N = double(UiCost.Paints);
+	const double Paint = (UiCost.View + UiCost.Mini + UiCost.Pick + UiCost.Frame + UiCost.Flush) / N, Tick = (UiCost.Sim + UiCost.World + UiCost.Live + UiCost.Rest) / FMath::Max(double(UiCost.Ticks), 1.0);
+	int32 Open = 0;
+	for (const FWbWindow& Win : Ui->Windows) { Open += Win.bClosing ? 0 : 1; }
+	UE_LOG(LogWb, Display, TEXT("LogWb: interface: per frame %.2f ms on the game thread: paint %.2f (view %.2f, mini-map %.2f, pick %.2f, frame %.2f, flush %.2f), tick %.2f (simulation %.2f, world %.2f, live views %.2f, rest %.2f); %.0f draw commands, %d windows, %d things, demand %d, worst paint %.1f ms"),
+		Paint + Tick, Paint, UiCost.View / N, UiCost.Mini / N, UiCost.Pick / N, UiCost.Frame / N, UiCost.Flush / N, Tick,
+		UiCost.Sim / FMath::Max(double(UiCost.Ticks), 1.0), UiCost.World / FMath::Max(double(UiCost.Ticks), 1.0), UiCost.Live / FMath::Max(double(UiCost.Ticks), 1.0), UiCost.Rest / FMath::Max(double(UiCost.Ticks), 1.0),
+		double(UiCost.Commands) / N, Open, Ui->Things.Num(), Ui->bDemand ? 1 : 0, UiCost.WorstPaint);
+	LastCost = UiCost;
+	UiCost = FCostAcc();
+	UiCost.Since = Now;
 }
 
 void UWbUiSubsystem::FillSampleToolLine(bool bRefused)
@@ -632,6 +666,8 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	if (!Ui) { return; }
+	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Tick);
+	uint64 C0 = FPlatformTime::Cycles64();
 	++Frame;
 	TickMenus(DeltaTime);
 	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
@@ -700,10 +736,15 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
-	StepSimulation(DeltaTime);
-	UpdateDemandLook(DeltaTime);
-	UpdateWorld();
-	UpdateLiveViews();
+	auto TLap = [&C0](double& Acc) { const uint64 C1 = FPlatformTime::Cycles64(); Acc += FPlatformTime::ToMilliseconds64(C1 - C0); C0 = C1; };
+	TLap(UiCost.Rest);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Simulation); StepSimulation(DeltaTime); }
+	TLap(UiCost.Sim);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_World); UpdateDemandLook(DeltaTime); UpdateWorld(); }
+	TLap(UiCost.World);
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_LiveViews); UpdateLiveViews(); }
+	TLap(UiCost.Live);
+	++UiCost.Ticks;
 	if (FilmLeft > 0 && !bShotPending)
 	{
 		if (FilmWait > 0) { --FilmWait; }

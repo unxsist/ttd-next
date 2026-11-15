@@ -1,0 +1,87 @@
+{
+ "id": "wagon_coal_a_load",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.122,
+   -2.423,
+   0.64
+  ],
+  "max": [
+   1.108,
+   2.43,
+   1.1976
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 24118,
+ "materials": [
+  "m_coal",
+  "m_coal_bright"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 4734392,
+ "problems": [],
+ "notes": "moving part of wagon_coal_a_v2; its origin is its pivot",
+ "part_kind": "cargo",
+ "wmask": {
+  "file": "wagon_coal_a_load_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 48.8,
+  "coverage": 0.321,
+  "area_m2": 35.33,
+  "borrowed_faces": 3946,
+  "seconds": 212.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.279,
+   0.101,
+   0.009,
+   0.491
+  ]
+ },
+ "part_of": "wagon_coal_a_v2",
+ "surfaces": {
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal_bright": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.7000000000000001
+}

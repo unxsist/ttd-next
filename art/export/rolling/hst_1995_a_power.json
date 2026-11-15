@@ -11,7 +11,7 @@
   ],
   "max": [
    1.51,
-   11.02,
+   11.032,
    4.38
   ]
  },
@@ -163,7 +163,7 @@
    1.05
   ]
  },
- "tris": 50923,
+ "tris": 52983,
  "materials": [
   "m_paint_charcoal",
   "m_paint_white",
@@ -171,6 +171,7 @@
   "nosnow_black",
   "nosnow_black_rubber",
   "nosnow_lens_dark",
+  "emit_tail",
   "emit_head",
   "glass_window",
   "nosnow_floor_dark",
@@ -182,11 +183,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2894768,
+ "bytes": 3097920,
  "problems": [],
  "notes": "Peregrine class high-speed electric set (1995): two power cars (hst_1995_a_power leading, hst_1995_a_power_rear trailing: the same car modelled turned round, tail lamps lit; place it like any car, do not rotate it) and up to ten hst_1995_a_trailer. Not articulated: every car has two bogies (one mesh, used twice, its wheelsets listed under it). The noses carry their couplers under a cover (coupler_front at the tip, z 0.86); inner ends couple by bars under gangway bellows. glass_window: windscreen and cab and door windows; glass_saloon: saloon windows (base colour is the light inside: raise Glow at dusk). left = -X, right = +X. pantograph: a single-arm pantograph in three meshes. The entry's mesh is the LOWER ARM, origin at its hinge (at), modelled level along +Y (knee at y = +l1). parts: the UPPER ARM (origin at the knee, modelled level along -Y, head pivot at y = -l2) and the HEAD (origin at the head pivot, modelled level; the contact strips' top is head_top_dz above it). To raise the head to a height h above the hinge (contact wire height minus at.z minus head_top_dz), with the head pivot staying head_dy ahead of the hinge (d): D = sqrt(d^2 + h^2), alpha = atan2(h, d), gamma = acos((l1^2 + D^2 - l2^2) / (2 l1 D)); lower arm: rotate about +X by t1 = alpha - gamma; knee K = (0, l1 cos t1, l1 sin t1); upper arm: place at K, rotate about +X by -b with b = atan2(h - K.z, K.y - d); head: place at (0, d, h), never rotated. Folded: h = rest_h. Raised: the wire's height; the strips press up (no sag modelled). kit-style reference: eras_kit.pose_pantograph(). The power car's pantograph entry has flip true: it is mirrored in Y (its arms reach towards the nose). COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 22.0,
- "tris_all_parts_drawn": 122467,
+ "tris_all_parts_drawn": 124527,
  "material_params": {
   "m_paint_charcoal": {
    "base_color_linear": [
@@ -240,6 +241,15 @@
     0.0103
    ],
    "roughness": 0.1,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
    "metallic": 0.0
   },
   "emit_head": {
@@ -449,11 +459,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 80.2,
-  "coverage": 0.699,
-  "area_m2": 455.1,
-  "borrowed_faces": 0,
-  "seconds": 24.7,
+  "px_per_m": 77.3,
+  "coverage": 0.658,
+  "area_m2": 461.51,
+  "borrowed_faces": 752,
+  "seconds": 51.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -466,10 +476,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.144,
-   0.037,
-   0.091,
-   0.423
+   0.158,
+   0.035,
+   0.096,
+   0.42
   ]
  }
 }

@@ -11,7 +11,7 @@
   ],
   "max": [
    1.422,
-   11.4,
+   11.412,
    3.98
   ]
  },
@@ -147,16 +147,16 @@
    1.2
   ]
  },
- "tris": 46520,
+ "tris": 49604,
  "materials": [
   "m_paint_charcoal",
-  "m_paint_white",
-  "m_paint_company_green",
+  "m_paint_vc_teal",
+  "m_paint_vc_yellow",
   "m_paint_film_black",
-  "m_paint_roof_grey",
   "nosnow_black",
   "glass_saloon",
   "nosnow_black_rubber",
+  "m_paint_vc_purple",
   "glass_window",
   "nosnow_lining_pale",
   "nosnow_lens_dark",
@@ -164,6 +164,7 @@
   "nosnow_seat",
   "nosnow_skin",
   "nosnow_cloth",
+  "m_paint_po_letter",
   "nosnow_insulator",
   "nosnow_panto",
   "nosnow_steel",
@@ -171,11 +172,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2641472,
+ "bytes": 2922768,
  "problems": [],
  "notes": "Linnet class four-car regional electric unit (2005): emu_2005_a_cab + emu_2005_a_mid + emu_2005_a_mid + emu_2005_a_cab_rear (the cab car modelled turned round, tail lamps lit: place it like any car). Plug doors, anchors door_l_n / door_r_n at the sill. glass_saloon: saloon windows (raise Glow at dusk); glass_window: windscreen, door and cab windows. left = -X, right = +X. pantograph: a single-arm pantograph in three meshes. The entry's mesh is the LOWER ARM, origin at its hinge (at), modelled level along +Y (knee at y = +l1). parts: the UPPER ARM (origin at the knee, modelled level along -Y, head pivot at y = -l2) and the HEAD (origin at the head pivot, modelled level; the contact strips' top is head_top_dz above it). To raise the head to a height h above the hinge (contact wire height minus at.z minus head_top_dz), with the head pivot staying head_dy ahead of the hinge (d): D = sqrt(d^2 + h^2), alpha = atan2(h, d), gamma = acos((l1^2 + D^2 - l2^2) / (2 l1 D)); lower arm: rotate about +X by t1 = alpha - gamma; knee K = (0, l1 cos t1, l1 sin t1); upper arm: place at K, rotate about +X by -b with b = atan2(h - K.z, K.y - d); head: place at (0, d, h), never rotated. Folded: h = rest_h. Raised: the wire's height; the strips press up (no sag modelled). kit-style reference: eras_kit.pose_pantograph(). COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 24.0,
- "tris_all_parts_drawn": 116016,
+ "tris_all_parts_drawn": 119100,
  "material_params": {
   "m_paint_charcoal": {
    "base_color_linear": [
@@ -186,20 +187,20 @@
    "roughness": 0.45,
    "metallic": 0.0
   },
-  "m_paint_white": {
+  "m_paint_vc_teal": {
    "base_color_linear": [
-    0.7305,
-    0.7231,
-    0.6795
+    0.0103,
+    0.15,
+    0.1683
    ],
-   "roughness": 0.3,
+   "roughness": 0.32,
    "metallic": 0.0
   },
-  "m_paint_company_green": {
+  "m_paint_vc_yellow": {
    "base_color_linear": [
-    0.016,
-    0.1384,
-    0.0513
+    0.7605,
+    0.5149,
+    0.0343
    ],
    "roughness": 0.32,
    "metallic": 0.0
@@ -211,15 +212,6 @@
     0.0048
    ],
    "roughness": 0.1,
-   "metallic": 0.0
-  },
-  "m_paint_roof_grey": {
-   "base_color_linear": [
-    0.0762,
-    0.0802,
-    0.0802
-   ],
-   "roughness": 0.62,
    "metallic": 0.0
   },
   "nosnow_black": {
@@ -247,6 +239,15 @@
     0.007
    ],
    "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "m_paint_vc_purple": {
+   "base_color_linear": [
+    0.1119,
+    0.0273,
+    0.2159
+   ],
+   "roughness": 0.32,
    "metallic": 0.0
   },
   "glass_window": {
@@ -310,6 +311,15 @@
     0.0194
    ],
    "roughness": 0.92,
+   "metallic": 0.0
+  },
+  "m_paint_po_letter": {
+   "base_color_linear": [
+    0.807,
+    0.7605,
+    0.6308
+   ],
+   "roughness": 0.45,
    "metallic": 0.0
   },
   "nosnow_insulator": {
@@ -435,7 +445,7 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_white": {
+  "m_paint_vc_teal": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
@@ -447,7 +457,7 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_company_green": {
+  "m_paint_vc_yellow": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
@@ -456,18 +466,6 @@
    ],
    "albedo_gain": 0.7,
    "normal_strength": 0.14,
-   "roughness_spread": 1.0,
-   "uv": "TEXCOORD_0 in metres"
-  },
-  "m_paint_roof_grey": {
-   "texture": "paint_enamel_worn",
-   "library": "rolling",
-   "covers_m": [
-    1.0,
-    1.0
-   ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.2,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -481,6 +479,30 @@
    "albedo_gain": 0.5,
    "normal_strength": 0.3,
    "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_vc_purple": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_po_letter": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
   "nosnow_panto": {
@@ -501,11 +523,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 66.9,
-  "coverage": 0.808,
-  "area_m2": 755.94,
-  "borrowed_faces": 0,
-  "seconds": 17.9,
+  "px_per_m": 64.1,
+  "coverage": 0.753,
+  "area_m2": 767.46,
+  "borrowed_faces": 884,
+  "seconds": 24.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -518,10 +540,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.236,
+   0.249,
    0.058,
-   0.169,
-   0.27
+   0.172,
+   0.268
   ]
  }
 }

@@ -42,6 +42,7 @@ def build_house(seed=0, **params):
     P.update(params)
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = P.get("era")      # paint schemes (docs/art/town-colour.md): doors and joinery repaint per instance
     age = float(P["age"])
     trim = P["trim"] or mats.WHITE
     stone = P["stone"] or mats.STONE
@@ -271,12 +272,38 @@ def build_house(seed=0, **params):
         m = float(vg._NOISE.fbm(np.array([[v[0] * 0.55 + seed, v[1] * 0.55, v[2] * 0.7]], np.float32), 2)[0])
         return (0.83 + 0.17 * t * t * (3 - 2 * t)) * (1.0 + 0.055 * m)
 
+    def painted(mf, sh_):
+        """Render and stucco repaint per house and per instance (docs/art/town-colour.md): the wall's tint is re-authored in
+        the palette's column 0 and carries the render group's code. Brick and stone are left alone."""
+        if g.era is None:
+            return mf
+        ref = np.asarray(vg.paint_ref(g.era, "render"))
+        base = np.maximum(np.asarray(wall_tint, np.float64), 1e-3)
+        nu = int(P.get("units") or (2 if party else 1))
+
+        def f(k, s_, z):
+            r = mf(k, s_, z) if callable(mf) else mf
+            if not str(r[0]).startswith("m_plaster"):
+                return r
+            u = 0
+            if nu > 1 and k in (0, 2):
+                L = sh_.wall_len(k)
+                t = s_ / L if k == 0 else 1.0 - s_ / L
+                u = 1 + min(nu - 1, int(t * nu))
+            return (r[0], tuple(float(v) for v in ref * np.asarray(r[1][:3]) / base), vg.paint_alpha("render", u))
+        return f
+
     for (sh, mf, clip, zsp, walls, uo) in shells:
-        sh.build(g, mf, clip=clip, zsplit=zsp, uvoff=uo, walls=walls, shade=shade)
+        sh.build(g, painted(mf, sh), clip=clip, zsplit=zsp, uvoff=uo, walls=walls, shade=shade)
     wins = [o for (_f, k_, o) in openings if k_ == "win" and o.get("kind") != "fixed" and o.get("wall") in (1, 3) or (k_ == "win" and o.get("zrel", 0) > 2.0)]
     if wins and age >= 0.55:
         rng.choice(wins)["damage"] = "boarded" if age >= 0.72 else "cracked"
     for fr, kind, o in openings:
+        if P.get("units"):      # a row of n dwellings: each house its own paint
+            n_ = int(P["units"])
+            g.unit = 1 + min(n_ - 1, max(0, int((float(np.asarray(fr)[0, 3]) - x0) / (w / n_))))
+        elif party:      # a pair of dwellings: each house its own paint
+            g.unit = 1 if float(np.asarray(fr)[0, 3]) < P["x"] else 2
         g.push(fr)
         if kind == "win":
             pt.window(g, o["w"], o["h"], rng, kind=o["kind"], panes=o["panes"], col=o["col"], sill_col=o["sill_col"], head=o["head"], brick=o.get("brick"),
@@ -287,6 +314,7 @@ def build_house(seed=0, **params):
             pt.door(g, o["w"], o["h"], rng, col=o["col"], frame_col=trim, panels=o["panels"], fanlight=o["fanlight"], steps=o["steps"], hood=o["hood"], planks=o["planks"],
                     anchor=o.get("anchor"), worn=max(0.0, (age - 0.4) * 0.45))
         g.pop()
+    g.unit = 0
 
     # ------------------------------------------------------------ dressings
     if P["plinth"]:
@@ -753,6 +781,7 @@ HOUSES = {
 
 def build(asset_id):
     p = dict(HOUSES[asset_id])
+    p.setdefault("era", "1890")
     fp = p.pop("footprint")
     seed = p.pop("seed")
     g, info = build_house(seed, **p)

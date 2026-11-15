@@ -26,6 +26,7 @@ import kit  # noqa: E402
 import fit  # noqa: E402
 import story  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery  # noqa: E402,F401  (the quality pass's slots)
 
 NB, ST, RB = "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
 BL, YE, RG = "m_paint_rail_blue", "m_paint_warn_yellow", "m_paint_roof_grey"
@@ -50,6 +51,10 @@ def raven():
     c.seams = [5.9, 8.5, 11.95, 16.55 - 0.0]
     c.well = None
     c.pantos = ()
+    c.body_slot = "m_paint_green_dark"
+    c.mark = ("union_mark", 6.55, 7.85, 1.80, 2.42, "m_paint_po_letter")         # the railway's mark mid-side, between the seams
+    c.number = ("D1742", 2.02, 2.17, "m_paint_po_letter")
+    c.green = True                         # quality pass: delivered in two-tone green with small yellow warning panels (colour.md 4)
     return c
 
 
@@ -67,6 +72,8 @@ def heron():
     c.seams = [6.95, 9.29]
     c.well = (3.05, 13.19, 3.62)          # the roof well (s0, s1, floor z) the pantographs and breakers sit in
     c.pantos = (3.95, 12.29)              # hinge s of the two pantographs (arms reach towards the middle)
+    c.mark = ("union_mark", 7.45, 8.80, 1.70, 2.36, "m_paint_po_letter")
+    c.number = ("E3019", 2.02, 2.17, "m_paint_charcoal")       # on the yellow cab side
     return c
 
 
@@ -149,6 +156,9 @@ def body(c):
         a = rows_z[r] if rows_z[r] is not None else 9.0
         return a
 
+    green = getattr(c, "green", False)
+    GD, GL = "m_paint_green_dark", "m_paint_green_light"
+
     def slot(j, r, sd):
         s0 = ss_[j] if ss_[j] is not None else (ys[j] + c.hb)
         s1 = ss_[j + 1] if ss_[j + 1] is not None else (ys[j + 1] + c.hb)
@@ -162,6 +172,7 @@ def body(c):
         zm = (z0 + z1) / 2
         if z0 < 1.28 - 1e-6:
             return NB
+        BLc = (GL if zm < 1.70 - 1e-6 else GD) if green else BL
         # cabs: yellow round to the cab door, the side window, the door with its droplight and its seams
         if sym < c.cab + 0.01:
             if c.cab_win[0] < sym < c.cab_win[1] and win_z[0] - 1e-6 <= z0 < win_z[1] - 1e-6:
@@ -169,12 +180,12 @@ def body(c):
             if c.door[0] < sym < c.door[1]:
                 if win_z[0] - 1e-6 <= z0 < win_z[1] - 1e-6 and c.door[0] + 0.10 < sym < c.door[1] - 0.10:
                     return GW
-                return BL
+                return BLc
             if any(abs(sym - d) < 0.0045 for d in c.door):
                 return RB
             if sym < c.door[0]:
-                return YE
-            return BL
+                return BLc if green else YE
+            return BLc
         if any(abs(sm - s) < 0.0045 for s in c.seams) and zm < 3.0:
             return RB
         for s in c.windows:
@@ -183,7 +194,7 @@ def body(c):
         for (a, b, g0, g1) in c.grilles + c.louvres:
             if a < sm < b and g0 - 1e-6 <= z0 < g1 - 1e-6:
                 return NB
-        return BL
+        return BLc
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=34.0, axis_z=2.4)
     E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: abs(q.y) > c.hb - c.cab - 0.3, lining="nosnow_floor_dark")
@@ -199,6 +210,10 @@ def body(c):
                 return GW
             if 0.09 < ax < 0.97 and win_z[0] < zc < win_z[1]:
                 return RB
+            if green:          # the small warning panel below the windows, the rest of the end in the body's greens
+                if ax < 0.72 and 1.62 < zc < win_z[0] - 0.08:
+                    return YE
+                return GL if zc < 1.70 else GD
             return YE
         ff = E.front_face(fx, fz, j_cant, yf, fslot, back, cols=(0.09, 0.13, 0.93, 0.97, 0.45, 0.70), rows=(win_z[0] + 0.04, win_z[1] - 0.04, 1.55, 1.85), dome=4, name="cab_front_" + end)
         o.append(ff)
@@ -208,7 +223,28 @@ def body(c):
     o += roof_fittings(c, sec, Y)
     o += underframe(c, Y)
     o += cab_interiors(c, Y)
+    o += markings(c, sec, Y)
     return o, sk, Y
+
+
+def markings(c, sec, Y):
+    """the mark on each side and the running number under each cab's side window, traced from 2d's masks
+    (union_mark, union_numerals) as thin painted pieces on the skin; built for each side, never mirrored."""
+    import livery as LV
+    o = []
+    xo = lambda y, z: sec.x_of_z(z)      # noqa: E731
+    mk = getattr(c, "mark", None)
+    if mk:
+        job, s0, s1, z0, z1, slot = mk
+        m = LV.mask(job, cols=160)
+        o += LV.side_decal(m, ["white"], 0.0, Y(s0), Y(s1), z0, z1, {"white": slot}, off=0.003, name="mark", part="markings", x_of=xo)
+    num = getattr(c, "number", None)
+    if num:
+        text, z0, z1, slot = num
+        m = LV.number(text)
+        for (a, b) in ((c.cab_win[0] - 0.05, c.cab_win[1] + 0.25), (2 * c.hb - c.cab_win[1] - 0.25, 2 * c.hb - c.cab_win[0] + 0.05)):
+            o += LV.side_decal(m, ["white"], 0.0, Y(a), Y(b), z0, z1, {"white": slot}, off=0.003, name="number", part="markings", x_of=xo)
+    return o
 
 
 def cab_fronts(c, yf_front, yf_rear, win_z):
@@ -216,8 +252,7 @@ def cab_fronts(c, yf_front, yf_rear, win_z):
     end's tail lamps (the engine may swap them per instance: the slots are emit_head / emit_tail)."""
     o = []
     for end, yf, sg in (("front", yf_front, -1), ("rear", yf_rear, 1)):
-        head = "emit_head" if sg < 0 else "nosnow_lens_dark"
-        tail = "emit_tail" if sg > 0 else "nosnow_lens_dark"
+        head, tail = "emit_head", "emit_tail"      # every cab end carries both: the engine lights the leading head and the trailing tail lamps
         for sx in (-1, 1):
             for (xx, zz, slot_, r) in ((0.86, 1.52, head, 0.075), (1.08, 1.52, tail, 0.055)):
                 p = (sx * xx, yf(zz, xx) + sg * 0.005, zz)
@@ -256,7 +291,7 @@ def side_fittings(c, sec, Y):
         side.append(rs.revolve([(0, 0.0), (0.018, 0.0), (0.018, 0.03), (0.01, 0.045), (0, 0.045)], "X", (c.x_max, Y((d0 + d1) / 2 + sg * 0.22), 1.92), 10, ST, "door_handle", "doors"))
         side += rs.steps(Y(d0 + 0.06), Y(d1 - 0.06), c.x_max - 0.02, c.z_bot, treads=(0.46, 0.86), slot=NB, name="cab_steps", out=0.06, inn=0.16)
         # the side window's frame and a rain strip over the door
-        side.append(rs.bar([(c.x_max + 0.012, Y(d0 - 0.05), 3.06), (c.x_max + 0.012, Y(d1 + 0.05), 3.06)], 0.03, 0.016, BL, 0.003, "rain_strip", "doors", up=(0, 0, 1)))
+        side.append(rs.bar([(c.x_max + 0.012, Y(d0 - 0.05), 3.06), (c.x_max + 0.012, Y(d1 + 0.05), 3.06)], 0.03, 0.016, getattr(c, "body_slot", BL), 0.003, "rain_strip", "doors", up=(0, 0, 1)))
     # small engine-room windows have rubber frames; body-side panel fixings are the seams
     for s in c.windows:
         for zz in (2.55, 2.95):
@@ -274,13 +309,13 @@ def louvre_slats(c, sec, Y):
         for k in range(n):
             zz = g0 + (g1 - g0) * (k + 0.5) / n
             xs = sec.x_of_z(zz)
-            sl = rs.box(xs - 0.035, xs + 0.004, Y(a + 0.03), Y(b - 0.03), zz - 0.014, zz + 0.014, BL, 0.003, "slat", "grilles", frame="+X")
+            sl = rs.box(xs - 0.035, xs + 0.004, Y(a + 0.03), Y(b - 0.03), zz - 0.014, zz + 0.014, getattr(c, "body_slot", BL), 0.003, "slat", "grilles", frame="+X")
             rs.rot(sl, "Y", -28.0, (xs, 0, zz))
             o += rs.both(sl)
         for s in np.arange(a + 0.6, b - 0.3, 0.6):        # the stiffeners that hold the slats
-            o += rs.both(rs.box(sec.x_of_z(g1) - 0.03, sec.x_of_z(g1) + 0.006, Y(s) - 0.012, Y(s) + 0.012, g0, g1, BL, 0.002, "slat_bar", "grilles", frame="+X"))
+            o += rs.both(rs.box(sec.x_of_z(g1) - 0.03, sec.x_of_z(g1) + 0.006, Y(s) - 0.012, Y(s) + 0.012, g0, g1, getattr(c, "body_slot", BL), 0.002, "slat_bar", "grilles", frame="+X"))
         for zz in (g0, g1):                                 # the frame round the panel
-            o += rs.both(rs.box(sec.x_of_z(zz) - 0.004, sec.x_of_z(zz) + 0.010, Y(a) - 0.02, Y(b) + 0.02, zz - 0.02, zz + 0.02, BL, 0.003, "grille_frame", "grilles", frame="+X"))
+            o += rs.both(rs.box(sec.x_of_z(zz) - 0.004, sec.x_of_z(zz) + 0.010, Y(a) - 0.02, Y(b) + 0.02, zz - 0.02, zz + 0.02, getattr(c, "body_slot", BL), 0.003, "grille_frame", "grilles", frame="+X"))
     return o
 
 

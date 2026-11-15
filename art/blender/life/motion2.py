@@ -164,6 +164,55 @@ def push(H, n, stride, seed=0):
     return poses
 
 
+def pram_pose(H, spin, bob=0.0):
+    """The pram where it was sculpted (in front of the figure, moving with it), its wheels turned by `spin` degrees about their own axles."""
+    J = H.J
+    t = np.array([0.0, 0.0, bob])
+    out = {"truck": (np.eye(3), t)}
+    for bone, A in (("truck_wheel", J["truck_axle"]), ("pram_wheel_f", J["pram_front"])):
+        Rw = rx(spin)
+        out[bone] = (Rw, A - Rw @ A + t)
+    return out
+
+
+def pram_push(H, n, stride, seed=0, style="woman"):
+    """Walking behind a pram, both hands on its bar: it rolls ahead at her pace (the clip plays on the spot like a walk), the wheels turn by the
+    ground they cover. Exported as the figure's `walk`, so the engine walks her with it."""
+    k = H.k
+    J = H.J
+    poses = motion.walk(H, n, stride, style, seed=seed, arm=0.0, lean=4.0, yaw=2.5, counter=0.5, bob=0.012)
+    r_w = H.info["truck_wheel_r"]
+    for f, p in enumerate(poses):
+        u = f / n
+        p.update(pram_pose(H, math.degrees(stride * u / r_w), 0.002 * k * math.sin(4 * math.pi * u)))
+        hd = J["truck_handle"]
+        for sd, e in ((1, "l"), (-1, "r")):
+            a = H.arm_down(sd, bend=35.0)
+            a["reach"] = (hd + np.array([sd * 0.15 * k, 0.0, 0.0]), 1.0, np.array([sd * 0.9, 0.9, -0.4]))
+            p["arm_" + e] = a
+    return poses
+
+
+def pram_idle(H, n, seed=0):
+    """Waiting with the pram, one hand on its bar, rocking it a little now and then."""
+    k = H.k
+    J = H.J
+    base = motion.idle(H, n, seed=seed, gesture="hip", look=1.0, shifts=1, side=1)
+    for f, p in enumerate(base):
+        u = f / n
+        rock = 0.03 * k * math.sin(2 * math.pi * u * 3) * (0.5 + 0.5 * math.sin(2 * math.pi * u))
+        pp = pram_pose(H, math.degrees(rock / H.info["truck_wheel_r"]))
+        pp["truck"] = (np.eye(3), np.array([0.0, rock, 0.0]))
+        for bone in ("truck_wheel", "pram_wheel_f"):
+            R_, t_ = pp[bone]
+            pp[bone] = (R_, t_ + np.array([0.0, rock, 0.0]))
+        p.update(pp)
+        a = dict(p["arm_r"])
+        a["reach"] = (J["truck_handle"] + np.array([-0.12 * k, rock, 0.0]), 1.0, np.array([-0.9, 0.8, -0.3]))
+        p["arm_r"] = a
+    return base
+
+
 def truck_idle(H, n, seed=0):
     """Waiting with the truck stood on its toe plate beside him, a hand on its top rail."""
     k = H.k

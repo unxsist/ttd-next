@@ -71,7 +71,7 @@ def street(era, n, seed=5):
 def lineup(ids, t, out_name):
     """The named figures side by side, facing the camera three-quarters on, close: the nearest a player's camera comes. Judging
     folds, hair and faces."""
-    actors = [PB.Actor(aid, "idle", (i * 0.9, 0.0), 200.0 + 25.0 * ((i % 3) - 1), t * (i + 1)) for i, aid in enumerate(ids)]
+    actors = [PB.Actor(aid, "idle", (i * 0.9, 0.0), 25.0 * ((i % 3) - 1), t * (i + 1)) for i, aid in enumerate(ids)]
     for a in actors:
         a.pose(0)
     bpy.context.view_layer.update()

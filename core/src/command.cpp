@@ -251,7 +251,9 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
     const i32 fine = c.a[5];
     if (rot < 0 || rot > 3 || fine < 0 || fine > 63) return fail(Err::BadArgument);
     // Only footprints follow the grid; everything else stands anywhere and turns freely.
-    if (fine != 0 && (type.flags & kObjBlocks) != 0) return fail(Err::NotAligned);
+    // (A square footprint may turn finely too: its tiles are the same at any angle. The towns face a
+    // diagonal street with houses turned 45 degrees.)
+    if (fine != 0 && (type.flags & kObjBlocks) != 0 && type.fp_w != type.fp_h) return fail(Err::NotAligned);
     if (x_mm < 0 || y_mm < 0 || x_mm > m.width() * kTileMm || y_mm > m.height() * kTileMm) return fail(Err::OutOfMap);
     const bool on_water = (type.flags & kObjOnWater) != 0;
     Rect fp{};
@@ -303,7 +305,7 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
             for (i32 x = fp.x0; x <= fp.x1; ++x) m.tile(x, y).flags = static_cast<u8>(m.tile(x, y).flags | kTileBlocked);
     }
     town_adopt_object(w, id);
-    if ((type.flags & kObjBlocks) != 0) town_yards_in(w, fp.x0, fp.y0, fp.x1, fp.y1); // the ground round a building
+    if ((type.flags & kObjBlocks) != 0 && !w.defer_yards) town_yards_in(w, fp.x0, fp.y0, fp.x1, fp.y1); // the ground round a building
     land_changed(w);
     return done(0, id);
 }
@@ -1227,6 +1229,9 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::AircraftToHangar, "aircraft_to_hangar"},
     {CmdType::AircraftSetLine, "aircraft_set_line"},
     {CmdType::BuildRoad, "build_road"},
+    {CmdType::SetRoadCurve, "set_road_curve"},
+    {CmdType::RemoveRoadBridge, "remove_road_bridge"},
+    {CmdType::PlanMotorway, "plan_motorway"},
     {CmdType::RemoveRoad, "remove_road"},
     {CmdType::BuildRoadStop, "build_road_stop"},
     {CmdType::RemoveRoadStop, "remove_road_stop"},
@@ -1375,6 +1380,9 @@ const char* err_text(Err e) {
     case Err::AirportsTooClose: return "the airports are too close together";
     case Err::AircraftUsingIt: return "an aircraft is using it";
     case Err::NotAnAirport: return "that station has no airport";
+    case Err::ClimbTooSteep: return "the ends are further apart in height than the track can climb between them";
+    case Err::MotorwayInTheWay: return "a motorway is in the way: cross it on a bridge";
+    case Err::MotorwayJunction: return "a motorway has no junctions or sharp bends: join it at an interchange, bend it on a wide curve";
     default: break;
     }
     return "?";
@@ -1389,7 +1397,8 @@ Command pack_items(CmdType type, const std::vector<TrackItem>& items) {
     for (const TrackItem& it : items) {
         c.ext.push_back(it.x);
         c.ext.push_back(it.y);
-        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.formation) << 8) | (static_cast<i32>(it.rail & 3) << 16));
+        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.formation) << 8) | (static_cast<i32>(it.rail & 3) << 16) |
+                        (it.relay ? (1 << 20) : 0));
         c.ext.push_back((static_cast<i32>(it.level) & 0xFF) | (static_cast<i32>(it.bridge_kind) << 8));
     }
     return c;
@@ -1408,6 +1417,17 @@ Command lay_track(const std::vector<TrackItem>& items, const std::vector<TrackCu
     return c;
 }
 Command lift_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LiftTrack, items); }
+
+Command build_platform_relaying(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station, const std::vector<TrackItem>& relay) {
+    Command c = pack_items(CmdType::BuildPlatform, relay);
+    c.a[0] = x;
+    c.a[1] = y;
+    c.a[2] = axis;
+    c.a[3] = length;
+    c.a[4] = level;
+    c.a[5] = static_cast<i32>(station);
+    return c;
+}
 
 Command set_rail(const std::vector<RailItem>& items) {
     Command c = make(CmdType::SetRail);
@@ -1467,6 +1487,7 @@ void track_items_of(const Command& c, std::vector<TrackItem>& out) {
         it.level = static_cast<i8>(static_cast<u8>(c.ext[i + 3] & 0xFF));
         it.bridge_kind = static_cast<u8>((c.ext[i + 3] >> 8) & 0xFF);
         it.rail = static_cast<u8>((c.ext[i + 2] >> 16) & 3);
+        it.relay = ((c.ext[i + 2] >> 20) & 1) != 0;
         out.push_back(it);
     }
 }

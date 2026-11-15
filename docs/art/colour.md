@@ -30,7 +30,46 @@ Section 2 is the diagnosis in the engine (filled in from the captures of 15 Nove
 
 ## 2. Diagnosis (v0.4, game camera, 3440 x 1440)
 
-(in progress)
+Captured on 15 November with `tools/look/colour/make_era_scripts.sh`: a new game on the 4 km decades county in
+each era, the same three views (the default view over Madderbridge, 900 m; its centre at 300 m; the county),
+each as shipped and with one cause taken away at a time, live (`wb.Set`), so nothing else changes.
+Frames: `art/out/ui/ue/colour-era<year>/` (not in git), sheets in the working notes.
+
+The town view (900 m), as shipped and with every look cause removed (no haze, neutral grade, no weathering):
+
+| Era | grey | C90 | hues | M | grey, causes removed | C90 | hues | M |
+|---|---|---|---|---|---|---|---|---|
+| 1935 | 0.50 | 24 | 3 | 23 | 0.41 | 33 | 4 | 32 |
+| 1965 | 0.59 | 22 | 3 | 21 | 0.49 | 33 | 3 | 30 |
+| 1995 | 0.63 | 22 | 3 | 21 | 0.53 | 31 | 5 | 30 |
+
+What each cause costs, in order:
+
+1. **Too few coloured things (most of it).** With every look cause removed, half the town is still grey and
+   it shows three to five hue families against five to eight in real towns. Every house is the same
+   grey-brown brick under the same grey slate; 1935 looks like 1905; the 1960s and 1990s blocks are beige;
+   doors, shopfronts, signs, awnings and cars barely register. The sources are dull before any light
+   touches them: the world library's brick_red averages `#6F5B4D` (chroma 13, a grey-brown; real red brick is
+   about `#8A4F3C`, chroma 30), roof_tile_clay `#665242`, planks_painted_green `#5A5F51` (hardly green). Their
+   the texture scans were made too grey. `village/mats.py`
+   then desaturated the plain slots again (sat 0.35 to 0.6). Of the 1,478 hex colours in the Blender
+   generators, 53 % are grey (chroma under 10); industry 60 %. Doors of the 2050 buildings are almost all
+   `#4A4D50`.
+2. **The haze (about a third of the vividness).** `air.high.top = 0.32` plus `air.high.add = 0.05` lays a
+   warm, milky veil over the whole game view: it lifts every shadow toward beige, flattens contrast and
+   takes C90 from about 32 to 23. Taken away, the image is richer but too dark, so exposure has to rise as
+   the veil goes (it was carrying a third of the frame's brightness).
+3. **The grade (the khaki).** `grade.saturation = 0.80` (set on 13 November to tame the old flock-green
+   grass, never revisited when the grass became photographs) and `grade.temp = 6900` (a warm push on top of a
+   warm sun and warm haze). Together they turn green, brick and paint toward khaki. `local.shadows = 0.75`
+   and `film.toe = 0.45` lift the shadows further.
+4. **The per-era look never runs.** `ApplyEraLook` sets the air and grade per era only for keys that
+   `tune.txt` leaves alone, and `tune.txt` sets all six, so every era has the 1905 look.
+5. **Weathering: not a cause at the game camera.** Turning the whole layer off changes grey by about one
+   point; it darkens roofs and walls a little and does not desaturate. It matters close up, not here.
+6. **Light.** The spring sun stands at 24 degrees: long shadows put half of every street in shade, and
+   shade is where the haze and the lifted toe turn everything grey. Cloud shadows are at 0.35 strength
+   under an almost clear sky, so the land does not move.
 
 ## 3. The rules
 

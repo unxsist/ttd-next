@@ -68,9 +68,117 @@ void Gen::lay_out_land() {
         const i32 de = downs_end_x(y);
         cliff[static_cast<std::size_t>(y)] = static_cast<u8>((de > coast[static_cast<std::size_t>(y)] - sc(260) || vnoise(y, 0, N / 12, 51) > 520) ? 1 : 0);
     }
+    // The shore: the rows' line pushed out into headlands and in into coves by a noise of its own, at a
+    // few scales; the sea is what the open sea reaches from the east edge (no inland seas), the land keeps
+    // its islets.
+    seam.assign(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), 0);
+    for (i32 y = 0; y < N; ++y)
+        for (i32 x = max_of(0, coast[static_cast<std::size_t>(y)] - static_cast<i32>(sc(260))); x < N; ++x)
+            seam[ti(x, y)] = static_cast<i64>(x) >= coast[static_cast<std::size_t>(y)] + coast_off(x, y) ? 1 : 0;
+    {
+        std::vector<u8> reach(seam.size(), 0);
+        std::vector<u32> q;
+        for (i32 y = 0; y < N; ++y)
+            if (seam[ti(N - 1, y)] != 0) {
+                reach[ti(N - 1, y)] = 1;
+                q.push_back(static_cast<u32>(ti(N - 1, y)));
+            }
+        for (std::size_t k = 0; k < q.size(); ++k) {
+            const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
+            for (int e = 0; e < 4; ++e) {
+                const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                if (!in_map(nx, ny) || reach[ti(nx, ny)] != 0 || seam[ti(nx, ny)] == 0) continue;
+                reach[ti(nx, ny)] = 1;
+                q.push_back(static_cast<u32>(ti(nx, ny)));
+            }
+        }
+        for (std::size_t t = 0; t < seam.size(); ++t) seam[t] = reach[t];
+    }
+    for (i32 y = 0; y < N; ++y) { // the row's westmost sea
+        i32 c = N;
+        for (i32 x = max_of(0, coast[static_cast<std::size_t>(y)] - static_cast<i32>(sc(260))); x < N && c == N; ++x)
+            if (seam[ti(x, y)] != 0) c = x;
+        coast[static_cast<std::size_t>(y)] = c;
+    }
+    measure_shore();
     // Gaps in the downs: one, or two on the big map, away from the map's ends.
     const int ng = N >= 4096 ? 2 : 1;
     for (int k = 0; k < ng; ++k) gaps.push_back(N * (k + 1) / (ng + 1) + static_cast<i32>(h3(k, 7, 207) % static_cast<u32>(N / 6)) - N / 12);
+}
+
+// Every tile's distance to the shore (to the sea for land, to the land for the sea).
+void Gen::measure_shore() {
+    shore_d.assign(seam.size(), 255);
+    {
+        std::vector<u32> q;
+        for (i32 y = 0; y < N; ++y)
+            for (i32 x = 0; x < N; ++x) {
+                const u8 me = seam[ti(x, y)];
+                bool edge = false;
+                for (int e = 0; e < 4 && !edge; ++e) edge = in_map(x + kEdgeDx[e], y + kEdgeDy[e]) && seam[ti(x + kEdgeDx[e], y + kEdgeDy[e])] != me;
+                if (edge) {
+                    shore_d[ti(x, y)] = 1;
+                    q.push_back(static_cast<u32>(ti(x, y)));
+                }
+            }
+        for (std::size_t k = 0; k < q.size(); ++k) {
+            const i32 x = static_cast<i32>(q[k] % static_cast<u32>(N)), y = static_cast<i32>(q[k] / static_cast<u32>(N));
+            const u8 d = shore_d[q[k]];
+            if (d >= 254) continue;
+            for (int e = 0; e < 4; ++e) {
+                const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                if (!in_map(nx, ny) || seam[ti(nx, ny)] != seam[q[k]] || shore_d[ti(nx, ny)] <= d + 1) continue;
+                shore_d[ti(nx, ny)] = static_cast<u8>(d + 1);
+                q.push_back(static_cast<u32>(ti(nx, ny)));
+            }
+        }
+    }
+}
+
+// A spit: a bar of shingle and sand growing along the coast from one side of the main river's mouth
+// across part of it, curving out to sea, a channel left between its tip and the far shore.
+void Gen::make_spit() {
+    if (mouth_x < 0 || mouth_y < 0) return;
+    const i32 side = h3(mouth_x, mouth_y, 231) % 2 == 0 ? 1 : -1; // it grows from the north (1) or the south (-1)
+    const i32 len = static_cast<i32>(sc(170)), gap = 10;
+    const i32 y_s = mouth_y + side * (len - gap), y_e = mouth_y - side * gap / 2;
+    if (y_s < 8 || y_s >= N - 8) return;
+    const i32 base = coast[static_cast<std::size_t>(y_s)];
+    if (base >= N - 20) return;
+    int laid = 0;
+    for (i32 k = 0;; ++k) {
+        const i32 y = y_s - side * k;
+        if ((side > 0 && y < y_e) || (side < 0 && y > y_e) || y < 1 || y >= N - 1) break;
+        // Out from the shore as it goes: a gentle curve, 0 at its root to about 24 tiles at its tip.
+        const i32 out = static_cast<i32>(static_cast<i64>(k) * k * 24 / max_of(1, len * len));
+        const i32 wd = 2 + static_cast<i32>(h3(k / 6, 0, 233) % 2);
+        for (i32 x = base + out - 1; x < base + out + wd; ++x) {
+            if (x < 1 || x >= N - 1) continue;
+            const std::size_t t = ti(x, y);
+            if (seam[t] == 0) continue;
+            seam[t] = 0;
+            mark[t] = static_cast<u8>(mark[t] & ~(kMarkWater | kMarkSea));
+            ++laid;
+        }
+    }
+    if (laid == 0) return;
+    // Its corners a metre over the sea, its foot under water around it.
+    for (i32 y = 1; y < N; ++y)
+        for (i32 x = 1; x < N; ++x) {
+            bool land = false, sea = false;
+            for (int q = 0; q < 4; ++q) {
+                const std::size_t t = ti(x - 1 + (q & 1), y - 1 + (q >> 1));
+                land = land || seam[t] == 0;
+                sea = sea || seam[t] != 0;
+            }
+            if (land && !sea && hd[ci(x, y)] < (kSea + 1) * 10) hd[ci(x, y)] = (kSea + 1) * 10;
+        }
+    measure_shore();
+    note("a spit of " + std::to_string(laid) + " tiles at the estuary");
+}
+
+i64 Gen::coast_off(i32 x, i32 y) const {
+    return vnoise(x, y, sc(300), 15) * sc(90) / 1024 + vnoise(x, y, sc(70), 16) * sc(22) / 1024 + vnoise(x, y, sc(18), 17) * sc(5) / 1024;
 }
 
 // The land before rivers, decimetres, at corner (x, y).
@@ -78,14 +186,19 @@ i64 Gen::land_dm(i32 x, i32 y) const {
     const i32 yy = clamp_of(y, 0, N - 1);
     // The vale: low, rolling, a few low hills.
     i64 h = 105 + fbm(x, y, N / 8, 4, 31) * 45 / 1024 + rg_hump(static_cast<i64>(clamp_of<i64>(1024 - fbm(x, y, N / 20, 2, 33), 0, 2048)), 700) * 0 +
-            max_of<i64>(0, fbm(x, y, N / 24, 3, 35) - 350) * 120 / 674;
+            max_of<i64>(0, fbm(x, y, N / 24, 3, 35) - 260) * 170 / 764; // knolls and low hills, up to 17 m
     // The moor in the west: a high plateau with rounded tops and deep valleys of its own.
     const i32 mx = moor_x(yy);
-    const i64 ramp_m = sc(260);
+    const i64 ramp_m = sc(150);
     const i64 tm = clamp_of<i64>((static_cast<i64>(mx) + ramp_m - x) * 1024 / (2 * ramp_m), 0, 1024);
     if (tm > 0) {
-        const i64 ridge = 1024 - abs_of(vnoise(x, y, N / 18, 43));
-        const i64 moor = 400 + fbm(x, y, N / 10, 4, 41) * 110 / 1024 + ridge * 50 / 1024;
+        // Rounded tops on a plateau, cut by dales (the lines where a slow noise crosses zero), deeper
+        // towards the moor's edge where the water leaves it.
+        const i64 ridge = 1024 - abs_of(vnoise(x, y, N / 22, 43));
+        const i64 dale_n = abs_of(vnoise(x + vnoise(x, y, N / 30, 46) * N / 90 / 1024, y, N / 16, 45));
+        const i64 dale = max_of<i64>(0, 260 - dale_n) * 1024 / 260; // 1024 in a dale's floor
+        i64 moor = 420 + fbm(x, y, N / 12, 4, 41) * 150 / 1024 + ridge * 70 / 1024 - rg_ease(dale) * 150 / 1024;
+        moor = max_of<i64>(moor, 160);
         h = h + (moor - h) * rg_ease(tm) / 1024;
     }
     // The chalk: a steep scarp facing west, the downs on top falling east, dry valleys in them.
@@ -99,7 +212,7 @@ i64 Gen::land_dm(i32 x, i32 y) const {
         const i64 top = 455 + fbm(x, y, N / 12, 3, 213) * 40 / 1024;
         i64 downs = top - (top - 70) * fall / 1024; // to the plain's height at the downs' end
         // Dry valleys: long hollows running down the dip slope (east), deeper further down.
-        const i64 dv = 1024 - abs_of(vnoise(x / 4, y, N / 34, 215));
+        const i64 dv = 1024 - abs_of(vnoise(x / 3, y + vnoise(x, y, N / 28, 216) * N / 70 / 1024, N / 34, 215)); // wandering, not ruled
         const i64 valley = max_of<i64>(0, dv - 760) * 1024 / 264; // 0..1024 in the valley's floor
         downs -= valley * (60 + fall * 70 / 1024) / 1024;
         downs = downs * (1024 - gap * 8 / 10) / 1024 + 90 * gap * 8 / 10 / 1024; // the gap
@@ -109,15 +222,19 @@ i64 Gen::land_dm(i32 x, i32 y) const {
     }
     // The coastal plain: low and flat, a few metres over the sea; cliffs where the land is high.
     const i32 c = coast[static_cast<std::size_t>(yy)];
-    const i64 inland = c - x;
-    if (inland < 0) return (kSea - 2) * 10;
+    const i32 tx = clamp_of(x, 0, N - 1);
+    if (seam[ti(tx, yy)] != 0) return (kSea - 2) * 10;
+    const i64 inland = shore_d[ti(tx, yy)];
     const i64 east = clamp_of<i64>((static_cast<i64>(x) - dx) * 1024 / max_of<i64>(c - dx, 1), 0, 1024);
     if (east > 0) {
         const i64 plain = 45 + fbm(x, y, N / 30, 2, 53) * 15 / 1024;
         h = h + (plain - h) * rg_ease(east) / 1024;
     }
-    if (cliff[static_cast<std::size_t>(yy)] != 0) {
-        h = max_of<i64>(h, 160 + vnoise(x, y, sc(60), 55) * 40 / 1024);
+    if (cliff_at(tx, yy) && inland < sc(220)) {
+        // The cliff top: the land held up near the shore, easing back to its own height inland.
+        const i64 lift = 160 + vnoise(x, y, sc(60), 55) * 40 / 1024;
+        const i64 keep = min_of<i64>(1024, inland * 1024 / sc(220));
+        h = max_of<i64>(h, lift + (h - lift) * keep / 1024);
         const i64 t = min_of<i64>(1024, inland * 1024 / 6);
         return 30 + (h - 30) * t / 1024;
     }
@@ -140,17 +257,17 @@ void Gen::shape_land() {
             const auto c = [&](i32 a, i32 b) { return coarse[static_cast<std::size_t>(b) * static_cast<std::size_t>(G) + static_cast<std::size_t>(a)]; };
             const i64 a0 = c(i, j) * (4 - fx) + c(i + 1, j) * fx, a1 = c(i, j + 1) * (4 - fx) + c(i + 1, j + 1) * fx;
             i64 h = (a0 * (4 - fy) + a1 * fy) / 16 + vnoise(x, y, 6, 61) * 5 / 1024;
-            if (x >= coast[static_cast<std::size_t>(min_of(y, N - 1))]) h = (kSea - 2) * 10;
+            if (seam[ti(min_of(x, N - 1), min_of(y, N - 1))] != 0) h = (kSea - 2) * 10;
             hd[ci(x, y)] = static_cast<i32>(clamp_of<i64>(h, 0, 590));
         }
     }
     // Zones per tile, from the same lines.
     zone.assign(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), kZoneVale);
     for (i32 y = 0; y < N; ++y) {
-        const i32 mx = moor_x(y), sx = scarp_x(y), dx = downs_end_x(y), c = coast[static_cast<std::size_t>(y)];
+        const i32 mx = moor_x(y), sx = scarp_x(y), dx = downs_end_x(y);
         for (i32 x = 0; x < N; ++x) {
             u8 z = kZoneVale;
-            if (x >= c) z = kZoneSea;
+            if (seam[ti(x, y)] != 0) z = kZoneSea;
             else if (x < mx + static_cast<i32>(vnoise(x, y, sc(90), 221) * sc(40) / 1024)) z = kZoneMoor;
             else if (x >= sx - sc(4) && x < sx + sc(34)) z = kZoneScarp;
             else if (x >= sx + sc(34) && x < dx) z = kZoneDowns;
@@ -164,15 +281,19 @@ void Gen::shape_land() {
 
 // ---- The sea ----------------------------------------------------------------------------------
 void Gen::lay_sea() {
-    for (i32 y = 0; y < N; ++y) {
-        const i32 c = coast[static_cast<std::size_t>(y)];
-        for (i32 x = c; x < N; ++x) mark[ti(x, y)] |= kMarkWater | kMarkSea;
-    }
+    for (std::size_t t = 0; t < seam.size(); ++t)
+        if (seam[t] != 0) mark[t] |= kMarkWater | kMarkSea;
+    // A corner beside the sea lies under it, deeper further out; a corner only on land stands a metre over it.
     for (i32 y = 0; y <= N; ++y)
         for (i32 x = 0; x <= N; ++x) {
-            const i32 c = min_of(coast[static_cast<std::size_t>(min_of(y, N - 1))], y > 0 ? coast[static_cast<std::size_t>(y - 1)] : N);
-            const i32 out = x - c;
-            if (out >= 0) hd[ci(x, y)] = (out <= 1 ? kSea - 1 : (out <= 3 ? kSea - 2 : kSea - 3)) * 10;
+            i32 sea_n = 0, out = 4000;
+            for (int k = 0; k < 4; ++k) {
+                const i32 tx = x - 1 + (k & 1), ty = y - 1 + (k >> 1);
+                if (!in_map(tx, ty) || seam[ti(tx, ty)] == 0) continue;
+                ++sea_n;
+                out = min_of<i32>(out, shore_d[ti(tx, ty)]);
+            }
+            if (sea_n > 0) hd[ci(x, y)] = (out <= 1 ? kSea - 1 : (out <= 3 ? kSea - 2 : kSea - 3)) * 10;
             else hd[ci(x, y)] = max_of<i32>(hd[ci(x, y)], (kSea + 1) * 10);
         }
 }
@@ -193,7 +314,7 @@ void Gen::find_rivers() {
     };
     for (i32 j = 0; j < G; ++j)
         for (i32 i = 0; i < G; ++i) {
-            const bool sea = i * S + S / 2 >= coast[static_cast<std::size_t>(j * S + S / 2)];
+            const bool sea = seam[ti(i * S + S / 2, j * S + S / 2)] != 0;
             if (sea || i == 0 || j == 0 || j == G - 1 || i == G - 1) {
                 const std::size_t c = static_cast<std::size_t>(j * G + i);
                 fill[c] = sea ? 0 : h[c] + 40; // the map's edges drain less readily than the sea
@@ -251,7 +372,7 @@ void Gen::find_rivers() {
             }
             cells.push_back(c);
             const i32 i = c % G, j = c / G;
-            if (i * S + S / 2 >= coast[static_cast<std::size_t>(j * S + S / 2)]) {
+            if (seam[ti(i * S + S / 2, j * S + S / 2)] != 0) {
                 sea = true;
                 break;
             }
@@ -364,11 +485,13 @@ void Gen::find_rivers() {
 // a brook in a narrow dell, the trunk in a broad flat floodplain.
 void Gen::carve_rivers() {
     const std::size_t nc = hd.size();
-    std::vector<i32> best_d(nc, 1 << 30);
-    std::vector<i16> best_l(nc, 0);
+    // (Small types: 7 bytes a tile, not 15. A squared distance here is at most 2 x 144^2 quarter tiles.)
+    constexpr u16 kFar = 0xFFFF;
+    std::vector<u16> best_d(nc, kFar);
+    std::vector<i8> best_l(nc, 0);
     std::vector<u8> best_w(nc, 0);
-    std::vector<i32> tile_level(mark.size(), -1);
-    std::vector<i32> tile_d(mark.size(), 1 << 30);
+    std::vector<i8> tile_level(mark.size(), -1);
+    std::vector<u16> tile_d(mark.size(), kFar);
     for (const River& r : rivers) {
         for (std::size_t k = 0; k < r.px.size(); ++k) {
             const i32 px = r.px[k], py = r.py[k], wdt = r.width[k], lv = r.level[k];
@@ -381,8 +504,8 @@ void Gen::carve_rivers() {
                     const i32 d2 = ddx * ddx + ddy * ddy;
                     const std::size_t c = ci(x, y);
                     if (d2 < best_d[c] || (d2 == best_d[c] && lv < best_l[c])) {
-                        best_d[c] = d2;
-                        best_l[c] = static_cast<i16>(lv);
+                        best_d[c] = static_cast<u16>(d2);
+                        best_l[c] = static_cast<i8>(lv);
                         best_w[c] = static_cast<u8>(wdt);
                     }
                     if (x < N && y < N) {
@@ -390,15 +513,15 @@ void Gen::carve_rivers() {
                         const i32 t2 = tdx * tdx + tdy * tdy;
                         const std::size_t t = ti(x, y);
                         if (t2 * 4 <= wdt * wdt * 16 && t2 < tile_d[t]) {
-                            tile_d[t] = t2;
-                            tile_level[t] = lv;
+                            tile_d[t] = static_cast<u16>(t2);
+                            tile_level[t] = static_cast<i8>(lv);
                         }
                     }
                 }
         }
     }
     for (std::size_t c = 0; c < nc; ++c) {
-        if (best_d[c] == (1 << 30)) continue;
+        if (best_d[c] == kFar) continue;
         const i32 d4 = static_cast<i32>(isqrt64(best_d[c]));
         const i32 lv = best_l[c], wdt = best_w[c];
         const i32 half4 = wdt * 2;
@@ -477,14 +600,16 @@ void Gen::write_land() {
     }
     for (i32 y = 0; y <= N; ++y)
         for (i32 x = 0; x <= N; ++x) m.set_corner(x, y, clamp_of(hd[ci(x, y)], 0, kMaxHeight));
+    std::vector<i32>().swap(hd); // (from here on the map's own corners: 67 MB less at 32 km)
 }
 
-i32 Gen::flatness(i32 x, i32 y, i32 r) const { // highest minus lowest corner round a tile (metres once settled)
+i32 Gen::flatness(i32 x, i32 y, i32 r) const { // highest minus lowest corner round a tile (decimetres while the land is shaped, metres after)
     i32 lo = 1 << 20, hi = -(1 << 20);
     for (i32 j = max_of(0, y - r); j <= min_of(N, y + r); j += 2)
         for (i32 i = max_of(0, x - r); i <= min_of(N, x + r); i += 2) {
-            lo = min_of<i32>(lo, hd[ci(i, j)]);
-            hi = max_of<i32>(hi, hd[ci(i, j)]);
+            const i32 h = hd.empty() ? w->map.corner(i, j) : hd[ci(i, j)];
+            lo = min_of<i32>(lo, h);
+            hi = max_of<i32>(hi, h);
         }
     return hi - lo;
 }

@@ -60,6 +60,51 @@ struct PlanProblem {
     i32 item = -1; // index into Plan::items, or -1
     i32 n1 = 0;    // the numbers the sentence needs (see err_text and docs/core/api.md)
     i32 n2 = 0;
+    // ClimbTooSteep: the last node (index into Plan::profile) up to which the line keeps a level the
+    // far end can still be reached from: cut the route there. -1 otherwise.
+    i32 node = -1;
+};
+
+// A named part of a line (docs/mechanics/19-building-over-relief.md 4.3): what the strip says and
+// the ghost labels. Computed for plans whose items run end to end (every drag), and for sites.
+enum class PartKind : u8 {
+    Ground = 0,     // track within 1 m of the land
+    Embankment = 1, // fill of more than 1 m
+    Cutting = 2,    // cut of more than 1 m
+    Bridge = 3,     // a deck run of one kind
+    Tunnel = 4,     // a bore run
+    Crossing = 5,   // a level crossing over a road
+    Site = 6,       // a levelled station or depot site
+    Relaid = 7,     // the company's own track lifted and laid again at a new level (ramps to a site or a branch)
+    Cleared = 8,    // the town's buildings bought and cleared for the line (tiles: how many buildings)
+};
+
+struct PlanPart {
+    PartKind kind = PartKind::Ground;
+    i32 first_item = 0; // indices into Plan::items, inclusive
+    i32 last_item = 0;
+    i32 tiles = 0;
+    i32 length_m = 0;
+    i32 extent_m = 0;   // tallest bank, deepest cutting, tallest pier (bridge) or deepest cover (tunnel)
+    i64 cost = 0;       // its items' price, as scaled in the plan
+    u8 bridge_kind = 0; // a bridge's kind: index into Content::bridges
+    bool bad = false;   // one of its items is refused
+    // Why a bridge or tunnel is there (for its label): GroundTooLow (the land is too far below for a
+    // bank), WaterInTheWay, RoadInTheWay, TrackInTheWay (crossed over or under), GroundTooHigh (too
+    // high for a cutting), ObjectInTheWay (under buildings); Ok for the other kinds.
+    Err why = Err::Ok;
+};
+
+constexpr i32 kNoWaterMm = -0x7FFFFFFF;
+
+// One node of the line's side profile (docs/mechanics/19 4.3).
+struct ProfilePoint {
+    i32 dist_mm = 0;           // along the track from the start node
+    i32 ground_mm = 0;         // the land at the node: the mean of the two corners of that tile edge
+    i32 water_mm = kNoWaterMm; // the water surface there, or kNoWaterMm
+    i32 track_mm = 0;          // the rail base
+    u8 layer = 0;              // the layer of the piece leading here (the first point: of the first piece)
+    bool bad = false;          // the piece leading here is refused
 };
 
 struct Plan {
@@ -88,6 +133,10 @@ struct Plan {
     // and the houses inside it (map object ids), for the ghost.
     i32 noise[4] = {0, 0, -1, -1};
     std::vector<u32> noise_houses;
+    // LayTrack whose items run end to end, BuildPlatform, BuildDepot (docs/core/api.md 25.2): the
+    // line's named parts in order, and its side profile (one point per node; LayTrack only).
+    std::vector<PlanPart> parts;
+    std::vector<ProfilePoint> profile;
 
     bool ok() const { return problems.empty(); }
     Err first_error() const { return problems.empty() ? Err::Ok : problems[0].code; }

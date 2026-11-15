@@ -27,15 +27,16 @@ import kit  # noqa: E402
 import fit  # noqa: E402
 import story  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery  # noqa: E402,F401  (the quality pass's slots)
 
 ID, TID = "loco_stream_1937_a", "tender_stream_1937_a"
 ERA = 1937
 YEARS = (1937, 1955)
 L = 13.40
 LT = 8.60
-G, CRM, LN = "m_paint_green", "m_paint_deco_cream", "nosnow_steel"
+G, CRM, LN = "m_paint_deco_blue", "m_paint_deco_cream", "nosnow_steel"      # quality pass: deep blue (was the company green)
 K, KM, NB, ST, RB = "m_paint_black", "m_paint_black_matt", "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
-WG = "nosnow_wheel_green"
+WG = "nosnow_wheel_red"
 
 
 def Y(s):
@@ -505,9 +506,24 @@ def build_loco():
     o += brakes()
     fit_o, anchors = casing_fittings()
     o += fit_o
+    o += nameplates()
     anchors.update({"steam_right": steam, "steam_left": (-steam[0], steam[1], steam[2]), "coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z),
                     "firebox_glow": (0.0, Y(S_T1) + 0.32, 1.95), "cab": (0.0, Y(11.6), 2.6), "door_l": (-W, Y(11.75), Z_BOT), "door_r": (W, Y(11.75), Z_BOT)})
     return o, anchors
+
+
+def nameplates():
+    """The engine's name on a cast plate each side of the casing (2d's vnr_word_plate, the HOBBY plate: a red field, its
+    border and letters polished), standing a centimetre off the casing, read the right way round from each side."""
+    import livery as LV
+    m = LV.mask("vnr_word_plate", cols=220)
+    m = LV.crop_mask(m, 0.0, 1.0, 0.45, 1.0)
+    s0, s1 = 6.10, 7.75
+    xs, zs, _ = section_at((s0 + s1) / 2)
+    order = np.argsort(zs)
+    xo = lambda y, z: float(np.interp(z, np.asarray(zs)[order], np.asarray(xs)[order]))      # noqa: E731
+    return LV.side_decal(m, ["red", "white"], 0.0, Y(s0), Y(s1), 2.42, 2.74, {"red": "m_paint_crest_red", "white": "m_brass"}, off=0.010, step=0.003, name="nameplate",
+                         part="nameplates", x_of=xo)
 
 
 # ================================================================ the tender

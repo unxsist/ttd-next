@@ -32,7 +32,12 @@ wagons), `--nofamily`, `--fshots=far,mid,near`.
 | `surfaces_build.py` | Builds this area's own swatches (`art/2d/rolling/<name>/albedo.png`) into `C:\ttd\textures\rolling\` |
 | `stage.py` | Second pass: the review stage. Vehicles from the exported files, weathered by the shared preview at their sidecar's age, on the track area's panels, by the platform and station, on a photographic ground |
 | `family.py` | The family shot on the stage, assembled from the exported `.glb` files, sidecars and masks only (`--light --fshots=near,low` for the two close frames alone) |
-| `build_all.py` | Runs all of the above |
+| `build_all.py` | Runs all of the above (the first pass's set; the quality pass's builders below run on their own) |
+| `steam_kit.py` | **Quality pass.** Every new steam engine and tender from ONE spec-driven builder (`SPECS`): wheel arrangement (fixed carrying axles, pony truck or bogie), inside or outside cylinders, boiler and firebox (round, raised, Belpaire), chimney, dome and valve styles, low platform with splashers or high platform, cab style (weatherboard, short, full, window), livery. Dotterel 0-6-0, Lapwing 2-2-2, Dunlin 0-4-2, Plover 2-4-0, Osprey 4-6-0, Bittern 2-8-0 and their tenders. A new engine is a spec |
+| `coach_4w.py` | **Quality pass.** The 1850s four-wheel carriages from `coaches.py`'s bay kit (module flags `FOUR`, `EARLY`) |
+| `livery.py` | **Quality pass.** The owners' colour slots of every era, and lettering, crests and numbers traced from 2d's GPT-image masks (`art/2d/pass5/trains/`) into thin painted geometry: `mask()`, `side_decal()`, `end_decal()`, `number()` (running numbers composed from the numerals sheet) |
+| `dev/lineup.py` | **Quality pass.** Every train beside the Kestrel on the next track, same ground and low sun, through the game's lens (15 degrees horizontal); groups in `GROUPS` |
+| `dev/detach.sh` | Runs a chain of Blender scripts on the build PC detached from SSH (WMI-created, with a keep-awake), `--poll`, `--pull`, `--sidecars` |
 | `dev/` | `final_renders.py` (every review image from the final exports), `dbg_coplanar.py` (which pieces the report calls coincident), `check_glb.py`, `dimensions.py`, `review_images.sh`, `motion_check.py` (first pass) |
 
 How a vehicle is put together: everything is modelled directly in vehicle coordinates (metres, nose at -Y, z = 0 at the
@@ -64,3 +69,13 @@ Conventions worth knowing before changing anything:
 - Contacts are embedded, and where two thin plates pass through each other one of them should end inside the other: the
   report measures contact with vertices.
 - Sides are the contract's: left = -X, right = +X.
+
+Quality pass notes (2026-11-15):
+
+- Body variants: a type's sidecar may list `body_variants` (the private owners' coal wagons): each variant is a full export
+  with the same length, parts and anchors and `variant_of`; the engine picks one per vehicle (vehicles-engine).
+- Cargo: loads are parts of kind `cargo` with their origin at the wagon floor; the engine shows them when loaded and lowers
+  them by (1 - fill) x their height.
+- Lamps: every cab end carries both `emit_head` and `emit_tail`; the engine lights the leading head and the trailing tail.
+- Lettering is built for each side (never mirrored with `rs.both`, or it reads backwards on the other side).
+- `kit.export_vehicle` runs inside one `lib.gpulock.turn()`: the lock is taken once per vehicle.

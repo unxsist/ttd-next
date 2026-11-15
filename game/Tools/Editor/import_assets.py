@@ -292,6 +292,10 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
             scalars["SnowScale"] = 0.0         # the one bend master serves both prefixes (the running band is nosnow_)
         tint = src.get("tint", [1.0, 1.0, 1.0, 1.0])
         vectors["Tint"] = (tint[0], tint[1], tint[2], 1.0)
+        # Paint schemes per instance (colour): the asset's paint era turns on the repaint of its paint-coded surfaces.
+        paint_era = (sidecar.get("paint") or {}).get("era")
+        if paint_era is not None and master_name in ("M_Asset", "M_AssetNoSnow", "M_AssetBend", "M_AssetFade"):
+            scalars["PaintEra"] = float(paint_era)
         # glTF: the factors multiply the texture, or stand alone when there is none (the default ORM is white).
         scalars["RoughnessScale"] = float(src.get("rough", 1.0 if "ORM" in textures else 0.8))
         scalars["MetallicScale"] = float(src.get("metal", 1.0 if "ORM" in textures else 0.0))
@@ -356,6 +360,40 @@ def clean_folder(folder, asset_id, drop):
             pass
 
 
+def import_lods(asset_id, mesh, glb, vat):
+    """A figure's lower levels of detail (sidecar vat.lods: <id>_lod1.glb, _lod2.glb with their screen sizes) as LOD1,
+    LOD2 of the same mesh: LOD0's materials by slot, full-precision UVs (the vat column), no lightmap UVs. If Unreal
+    will not take one, the figure keeps what it has (LOD0) and the log says so."""
+    lods = vat.get("lods") or []
+    done = 0
+    for i, lod in enumerate(lods, start=1):
+        path = os.path.join(os.path.dirname(glb), lod.get("mesh", ""))
+        if not os.path.exists(path):
+            log(f"IMPORT_NOTE {asset_id}: LOD{i} file missing ({lod.get('mesh')}); LOD0 only from here")
+            break
+        try:
+            got = SMES.import_lod(mesh, i, path)
+        except Exception as e:  # noqa: BLE001
+            log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported ({e})")
+            break
+        if got != i:
+            log(f"IMPORT_NOTE {asset_id}: LOD{i} not imported (import_lod returned {got})")
+            break
+        build = SMES.get_lod_build_settings(mesh, i)
+        build.set_editor_property("generate_lightmap_u_vs", False)
+        build.set_editor_property("use_full_precision_u_vs", True)
+        SMES.set_lod_build_settings(mesh, i, build)
+        done = i
+    if done:
+        sizes = [1.0] + [float(l.get("screen_size", 0.0)) for l in lods[:done]]
+        try:
+            mesh.set_editor_property("auto_compute_lod_screen_size", False)
+            SMES.set_lod_screen_sizes(mesh, sizes) if hasattr(SMES, "set_lod_screen_sizes") else None
+        except Exception as e:  # noqa: BLE001
+            log(f"IMPORT_NOTE {asset_id}: LOD screen sizes left automatic ({e})")
+        log(f"IMPORT_LODS {asset_id}: {done + 1} levels, screen sizes {sizes}, tris {[mesh.get_num_triangles(k) for k in range(done + 1)]}")
+
+
 def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask, sidecar=None):
     if EAL.does_directory_exist(folder):
         EAL.delete_directory(folder)
@@ -395,6 +433,7 @@ def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask, sidecar=No
             settings.set_editor_property("enabled", False)
             mesh.set_editor_property("nanite_settings", settings)
         wb_life.extend_bounds(mesh, sidecar, vat)
+        import_lods(asset_id, mesh, glb, vat)
         return mesh
     # Nanite. Interchange turns it on at import; only touch the mesh (and rebuild it) if it did not.
     if not settings.get_editor_property("enabled"):
@@ -432,7 +471,13 @@ def collect_parts(sidecars):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args = []
+    for a in sys.argv[1:]:
+        if a.startswith("@") and os.path.exists(a[1:]):      # @file: ids or prefixes, one per line (long batches)
+            with open(a[1:], encoding="utf-8") as f:
+                args += [x.strip() for x in f if x.strip()]
+        elif not a.startswith("--"):
+            args.append(a)
     force = "--force" in sys.argv
     rematerial = "--rematerial" in sys.argv
     t0 = time.time()
@@ -465,6 +510,17 @@ def main():
                     sidecars[asset_id] = read_sidecar(side_path)
                     todo.append((category, asset_id, glb, side_path, origin))
     parts = collect_parts(sidecars)
+    # a figure's lower levels of detail are files of their own (<id>_lod1.glb) but parts of its mesh, never assets
+    lod_files = {l.get("mesh", "")[:-4] for side in sidecars.values() for l in ((side.get("vat") or {}).get("lods") or [])}
+    todo = [t for t in todo if t[1] not in lod_files]
+    for lod_id in sorted(lod_files & set(manifest)):      # imported as assets of their own before 15 November
+        cat = manifest[lod_id].get("category", "life")
+        folder = f"{ASSETS}/{cat}/{lod_id}"
+        if EAL.does_directory_exist(folder):
+            EAL.delete_directory(folder)
+        del manifest[lod_id]
+        state.pop(lod_id, None)
+        log(f"IMPORT_NOTE {lod_id}: a level of detail, not an asset: removed")
 
     def save():
         with open(MANIFEST, "w", encoding="utf-8") as f:

@@ -22,10 +22,20 @@ namespace wb::region_impl {
 
 namespace {
 
-// A place's size through history, per mille of its size around 2000 (towns grew mostly 1850-1970).
+// A place's built-up area through history, per mille of its area around 2000: towns grew in people
+// mostly 1850-1970, and in area faster still after 1918 (semis and estates take more land a head).
 i32 rg_town_history(i32 year) {
     static const i32 yr[] = {1650, 1800, 1850, 1905, 1935, 1965, 2000, 2050};
-    static const i32 pm[] = {90, 170, 360, 560, 700, 900, 1080, 1300};
+    static const i32 pm[] = {40, 80, 170, 320, 510, 790, 1060, 1300};
+    if (year <= yr[0]) return pm[0];
+    for (int k = 1; k < 8; ++k)
+        if (year <= yr[k]) return pm[k - 1] + (pm[k] - pm[k - 1]) * (year - yr[k - 1]) / (yr[k] - yr[k - 1]);
+    return pm[7];
+}
+// The industrial town boomed with its mills and pits (1850-1914: terraces) and grew little after.
+i32 rg_mill_town_history(i32 year) {
+    static const i32 yr[] = {1650, 1800, 1850, 1905, 1935, 1965, 2000, 2050};
+    static const i32 pm[] = {30, 60, 230, 640, 740, 860, 1000, 1150};
     if (year <= yr[0]) return pm[0];
     for (int k = 1; k < 8; ++k)
         if (year <= yr[k]) return pm[k - 1] + (pm[k] - pm[k - 1]) * (year - yr[k - 1]) / (yr[k] - yr[k - 1]);
@@ -59,13 +69,13 @@ void Gen::build_places() {
     const Content& ct = *w->content;
     // Types by the period they were built in and their height class, footprints up to 3 x 3 (and the
     // flats of the 1960s, 8 x 2); a keyed pick weighted by the registry's weight.
-    const auto pick = [&](i32 built, int cls, u32 key, int max_w, int max_h, int plot) -> int {
+    const auto pick = [&](i32 built, int cls, u32 key, int max_w, int max_h, int plot, bool square = false) -> int {
         for (int want = cls; want >= 1; --want) {
             u32 total = 0;
             for (std::size_t k = 0; k < ct.objects.size(); ++k) {
                 const ObjectType& o = ct.objects[k];
                 if (o.population == 0 || !o.built_in(built) || o.fp_w == 0 || o.fp_w > max_w || o.fp_h > max_h || o.per_people > 0 || o.main_road || o.keep) continue;
-                if (o.height_class != want || o.plot != plot) continue;
+                if (o.height_class != want || o.plot != plot || (square && o.fp_w != o.fp_h)) continue;
                 total += o.weight;
             }
             if (total == 0) continue;
@@ -73,7 +83,7 @@ void Gen::build_places() {
             for (std::size_t k = 0; k < ct.objects.size(); ++k) {
                 const ObjectType& o = ct.objects[k];
                 if (o.population == 0 || !o.built_in(built) || o.fp_w == 0 || o.fp_w > max_w || o.fp_h > max_h || o.per_people > 0 || o.main_road || o.keep) continue;
-                if (o.height_class != want || o.plot != plot) continue;
+                if (o.height_class != want || o.plot != plot || (square && o.fp_w != o.fp_h)) continue;
                 if (r < o.weight) return static_cast<int>(k);
                 r -= o.weight;
             }
@@ -105,14 +115,15 @@ void Gen::build_places() {
         g.plan.assign(GN, 0);
         g.opens.assign(GN, 0);
         g.built.assign(GN, 0);
-        const i32 hist_now = rg_town_history(year);
+        const auto hist = [&](i32 y) { return p.kind == kPlaceIndustrial ? rg_mill_town_history(y) : rg_town_history(y); };
+        const i32 hist_now = hist(year);
         // How far each tile is from a road through the place (towns stretch out along their roads).
         std::vector<i32> road_d(GN, 1 << 20);
         {
             std::vector<std::pair<i32, i32>> q;
             for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
                 for (i32 x = p.x - g.E; x <= p.x + g.E; ++x)
-                    if (in_map(x, y) && cm.tile(x, y).road != 0 && (cm.tile(x, y).flags & kTileRoadDeck) == 0) {
+                    if (in_map(x, y) && joinable_road(cm.tile(x, y))) {
                         road_d[g.at(x, y)] = 0;
                         q.emplace_back(x, y);
                     }
@@ -136,8 +147,9 @@ void Gen::build_places() {
                 }
                 const Tile& t = cm.tile(x, y);
                 const u8 mk = mark[ti(x, y)];
-                if (t.road != 0 && (t.flags & kTileRoadDeck) == 0) g.st[a] = 1;
-                else if ((mk & (kMarkWater | kMarkTown)) != 0 || (t.flags & kTileBlocked) != 0 || t.station != 0 || t.track != 0 || (t.flags & kTileRoadDeck) != 0 ||
+                if (joinable_road(t)) g.st[a] = 1;
+                else if (t.road != 0) g.st[a] = 2; // a motorway's corridor, a bridge
+                else if ((mk & (kMarkWater | kMarkTown)) != 0 || (t.flags & (kTileBlocked | kTileRoadReserve)) != 0 || t.station != 0 || t.track != 0 || (t.flags & kTileRoadDeck) != 0 ||
                          cm.tile_high(x, y) - cm.tile_low(x, y) > 2)
                     g.st[a] = 2;
                 i64 d = isqrt64(static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y)) * (1024 + vnoise(x, y, max_of<i32>(6, R / 2), 103) * 30 / 100) / 1024;
@@ -145,7 +157,7 @@ void Gen::build_places() {
                 d = d * (rd <= 3 ? 70 : rd <= 10 ? 70 + (rd - 3) * 4 : 100) / 100;
                 i32 yr = 1650;
                 const i64 want_pm = d * d * hist_now / max_of<i64>(1, static_cast<i64>(R) * R);
-                while (yr < 2100 && rg_town_history(yr) < want_pm) yr += 5;
+                while (yr < 2100 && hist(yr) < want_pm) yr += 5;
                 g.built[a] = static_cast<i16>(yr);
             }
         const auto free_at = [&](i32 x, i32 y) { return g.in(x, y) && g.st[g.at(x, y)] == 0 && g.plan[g.at(x, y)] == 0; };
@@ -163,7 +175,7 @@ void Gen::build_places() {
             if (today(x, y)) g.st[a] = 1;
             else {
                 g.plan[a] = 1;
-                g.opens[a] = static_cast<i32>(static_cast<i64>(p.people) * rg_town_history(g.built[a]) / max_of(1, hist_now));
+                g.opens[a] = static_cast<i32>(static_cast<i64>(p.people) * hist(g.built[a]) / max_of(1, hist_now));
             }
         };
         const auto is_street = [&](i32 x, i32 y) { return g.in(x, y) && (g.st[g.at(x, y)] == 1 || g.plan[g.at(x, y)] != 0); };
@@ -204,6 +216,27 @@ void Gen::build_places() {
                     x = nx;
                     y = ny;
                 }
+            }
+            if (p.rank == 2) { // the village green: grass beside the street, a few trees round it, sometimes a pond
+                const int side = (h3(p.x, p.y, 111) & 1) != 0 ? 1 : -1;
+                const i32 gw = 3 + static_cast<i32>(h3(p.x, p.y, 119) % 3), gl = 3 + static_cast<i32>(h3(p.x, p.y, 121) % 4);
+                const int oak_t = ct.find_object("tree_oak_a"), lime_t = ct.find_object("tree_lime_a");
+                for (i32 a = 1; a <= gw; ++a)
+                    for (i32 b = -gl; b <= gl; ++b) {
+                        const i32 x = ns ? mx + side * a : mx + b, y = ns ? my + b : my + side * a;
+                        if (!free_at(x, y)) continue;
+                        g.st[g.at(x, y)] = 3;
+                        Tile& t = m.tile(x, y);
+                        t.ground = static_cast<u8>(Ground::Park);
+                        const u32 r = h3(x, y, 123);
+                        const bool rim = a == gw || b == -gl || b == gl;
+                        t.forest_type = 0;
+                        t.forest_density = 0;
+                        if (rim && r % 4 == 0) {
+                            t.forest_type = static_cast<u8>((r % 8 == 0 ? lime_t : oak_t) + 1);
+                            t.forest_density = 170;
+                        }
+                    }
             }
             if (p.rank <= 1) {
                 const i32 sw = 3, sl = 4 + R / 12;
@@ -274,10 +307,10 @@ void Gen::build_places() {
         };
         const StyleRule rules[5] = {
             {70, 5, 55, 0, 0},     // the old core: small crooked blocks
-            {80, 4, 0, 0, 0},      // terraces: long thin blocks, straight streets
-            {200, 6, 15, 55, 0},   // the interwar: crescents
-            {320, 7, 20, 25, 70},  // the estates: superblocks, cul-de-sacs
-            {240, 6, 40, 20, 80},  // the closes: winding, dead ends
+            {80, 4, 12, 0, 0},     // terraces: long thin blocks, streets that bend now and then
+            {130, 6, 15, 55, 0},   // the interwar: crescents
+            {200, 7, 20, 25, 70},  // the estates: superblocks, cul-de-sacs
+            {160, 6, 40, 20, 80},  // the closes: winding, dead ends
         };
         std::vector<u32> idx;
         std::vector<u8> seen(GN, 0);
@@ -289,6 +322,12 @@ void Gen::build_places() {
         };
         std::vector<Range> stack;
         int lines = 0;
+        // Twice: a block that would not split (its shape against the lines of its lie) is tried again in the
+        // other orientation, so no district is left as one big empty block.
+        for (int pass = 0; pass < 2; ++pass) {
+        if (pass == 1)
+            for (std::size_t a = 0; a < GN; ++a)
+                if (seen[a] == 1) seen[a] = 0;
         for (i32 sy = p.y - g.E; sy <= p.y + g.E; ++sy)
             for (i32 sx = p.x - g.E; sx <= p.x + g.E; ++sx) {
                 if (!streetable(sx, sy) || seen[g.at(sx, sy)] != 0) continue;
@@ -313,13 +352,24 @@ void Gen::build_places() {
                     }
                 }
                 if (idx.size() < 12) continue;
-                stack.push_back(Range{0, idx.size(), static_cast<u8>(slant > straight ? 1 : 0), h3(sx, sy, 151), 0});
+                stack.push_back(Range{0, idx.size(), static_cast<u8>((slant > straight ? 1 : 0) ^ pass), h3(sx, sy, 151 + pass), 0});
                 while (!stack.empty()) {
-                    const Range r = stack.back();
+                    Range r = stack.back();
                     stack.pop_back();
                     const std::size_t n = r.hi - r.lo;
-                    i32 a0 = 1 << 30, a1 = -(1 << 30), b0 = 1 << 30, b1 = -(1 << 30);
                     i64 sxx = 0, syy = 0;
+                    for (std::size_t k = r.lo; k < r.hi; ++k) {
+                        sxx += static_cast<i32>(idx[k] % static_cast<u32>(g.W)) + p.x - g.E;
+                        syy += static_cast<i32>(idx[k] / static_cast<u32>(g.W)) + p.y - g.E;
+                    }
+                    const i32 mx = static_cast<i32>(sxx / static_cast<i64>(n)), my = static_cast<i32>(syy / static_cast<i64>(n));
+                    const i32 bmid = g.in(mx, my) ? g.built[g.at(mx, my)] : year;
+                    const int sty = p.rank >= 2 && rg_style_of(bmid) == kStyleTerrace ? kStyleCore : rg_style_of(bmid); // villages had no terraces
+                    // The old core is crooked (its lanes turn, on the axes); a later district now and then lies
+                    // across its road rather than along it.
+                    if (sty == kStyleCore) r.frame = 0;
+                    else if (r.depth <= 1 && h3(static_cast<i64>(r.key), 7, 163) % 100 < 30) r.frame = static_cast<u8>(1 - r.frame);
+                    i32 a0 = 1 << 30, a1 = -(1 << 30), b0 = 1 << 30, b1 = -(1 << 30);
                     for (std::size_t k = r.lo; k < r.hi; ++k) {
                         const i32 lx = static_cast<i32>(idx[k] % static_cast<u32>(g.W)) + p.x - g.E, ly = static_cast<i32>(idx[k] / static_cast<u32>(g.W)) + p.y - g.E;
                         const i32 a = r.frame == 0 ? lx : lx + ly, b = r.frame == 0 ? ly : lx - ly;
@@ -327,20 +377,15 @@ void Gen::build_places() {
                         a1 = max_of(a1, a);
                         b0 = min_of(b0, b);
                         b1 = max_of(b1, b);
-                        sxx += lx;
-                        syy += ly;
                     }
-                    const i32 mx = static_cast<i32>(sxx / static_cast<i64>(n)), my = static_cast<i32>(syy / static_cast<i64>(n));
-                    const i32 bmid = g.in(mx, my) ? g.built[g.at(mx, my)] : year;
-                    const int sty = p.rank >= 2 && rg_style_of(bmid) == kStyleTerrace ? kStyleCore : rg_style_of(bmid); // villages had no terraces
                     const StyleRule& rl = rules[sty];
                     const i32 ea = a1 - a0 + 1, eb = b1 - b0 + 1;
                     const i32 wa = r.frame == 0 ? ea : ea / 2 + 1, wb = r.frame == 0 ? eb : eb / 2 + 1; // widths in tiles
                     const bool along_a = wa >= wb; // split across the longer side
                     const i32 wide = along_a ? wa : wb, other = along_a ? wb : wa;
-                    bool leaf = static_cast<i32>(n) <= rl.target || wide < 2 * rl.min_w + 1 || r.depth > 24;
+                    bool leaf = static_cast<i32>(n) <= (r.frame == 1 ? rl.target / 2 : rl.target) || wide < 2 * rl.min_w + 1 || r.depth > 24; // (no cul-de-sacs on a diagonal: smaller blocks)
                     // Terraces: long strips; once a block is a strip only a cross street now and then.
-                    if (sty == kStyleTerrace && !leaf && other <= 2 * rl.min_w && wide < 26) leaf = true;
+                    if (sty == kStyleTerrace && !leaf && other <= 2 * rl.min_w && wide < 14 + static_cast<i32>(h3(static_cast<i64>(r.key), 3, 165) % 16)) leaf = true; // rows 14 to 30 tiles, then a cross street
                     if (leaf) {
                         // A cul-de-sac into a big leaf of the estates and closes.
                         if (rl.culdesac_pct > 0 && static_cast<i32>(n) > 90 && static_cast<i32>(h3(static_cast<i64>(r.key), 1, 153) % 100) < rl.culdesac_pct && r.frame == 0) {
@@ -459,13 +504,14 @@ void Gen::build_places() {
                     stack.push_back(Range{r.lo, mid, r.frame, ka, r.depth + 1});
                 }
             }
+        }
         // Streets that reach no road go back to being land (gardens, a yard).
         {
             std::vector<u8> reach(GN, 0);
             std::vector<std::pair<i32, i32>> q;
             for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
                 for (i32 x = p.x - g.E; x <= p.x + g.E; ++x)
-                    if (in_map(x, y) && cm.tile(x, y).road != 0) {
+                    if (in_map(x, y) && joinable_road(cm.tile(x, y))) {
                         reach[g.at(x, y)] = 1;
                         q.emplace_back(x, y);
                     }
@@ -582,13 +628,15 @@ void Gen::build_places() {
             i32 x, y;
         };
         std::vector<Plot> plots;
-        for (i32 y = p.y - R - 2; y <= p.y + R + 2; ++y)
-            for (i32 x = p.x - R - 2; x <= p.x + R + 2; ++x) {
-                if (!g.in(x, y) || !free_at(x, y) || !today(x, y)) continue;
+        for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
+            for (i32 x = p.x - g.E; x <= p.x + g.E; ++x) {
+                if (!g.in(x, y) || !free_at(x, y)) continue;
+                // Beyond today's edge only the ribbon: houses strung along the roads out, with gaps.
+                if (!today(x, y) && !(road_d[g.at(x, y)] == 1 && g.built[g.at(x, y)] <= year + 30 && h3(x / 3, y / 3, 149) % 100 < 60)) continue;
                 bool by_road = false;
                 for (int e = 0; e < 4 && !by_road; ++e) {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
-                    by_road = in_map(nx, ny) && cm.tile(nx, ny).road != 0 && (cm.tile(nx, ny).flags & kTileRoadDeck) == 0;
+                    by_road = in_map(nx, ny) && joinable_road(cm.tile(nx, ny));
                 }
                 if (!by_road) continue;
                 plots.push_back(Plot{static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y), x, y});
@@ -597,16 +645,74 @@ void Gen::build_places() {
         i32 people = 0;
         int placed = 0;
         int extras = 0; // the inn, the school, the smithy, once each
+        int pubs = 0, schools = 0;
+        const int shed = ct.find_object("shed_cart_a");
+        // Amenities of the period (a cinema, a civic hall, a car park, garages: `per` in the registry), up to two each.
+        std::vector<int> amen, amen_left;
+        for (std::size_t k = 0; k < ct.objects.size(); ++k) {
+            const ObjectType& o = ct.objects[k];
+            if (o.per_people == 0 || !o.built_in(year) || o.fp_w == 0 || p.rank > 1) continue;
+            const int n_am = min_of(2, p.people / max_of(1, static_cast<int>(o.per_people)));
+            if (n_am <= 0) continue;
+            amen.push_back(static_cast<int>(k));
+            amen_left.push_back(n_am);
+        }
+        const int villa = ct.find_object("house_villa_a");
         for (const Plot& pl : plots) {
-            if (people >= p.people * 13 / 10) break; // (the streets set the size; this only stops a runaway)
             const i32 x = pl.x, y = pl.y;
             if ((cm.tile(x, y).flags & kTileBlocked) != 0) continue;
             int face = -1;
             for (int e = 0; e < 4 && face < 0; ++e) {
                 const Tile& nt = cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]);
-                if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) face = e;
+                if (joinable_road(nt)) face = e;
             }
             if (face < 0) continue;
+            // Beside a diagonal street (road on two neighbouring sides, a staircase of chords): a square house
+            // turned 45 degrees to face it, so the row runs along the street instead of stepping.
+            {
+                bool rs[4];
+                for (int e = 0; e < 4; ++e) rs[e] = joinable_road(cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]));
+                int corner = -1; // the first edge of the pair: (S,E) 0, (E,N) 1, (N,W) 2, (W,S) 3
+                const auto chord = [&](int e) {
+                    const u8 a = road_edges(cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]).road);
+                    return a == 3 || a == 6 || a == 12 || a == 9;
+                };
+                for (int e = 0; e < 4 && corner < 0; ++e)
+                    if (rs[e] && rs[(e + 1) & 3] && !rs[(e + 2) & 3] && !rs[(e + 3) & 3] && chord(e) && chord((e + 1) & 3)) corner = e; // a staircase, not a crossroads' corner
+                if (corner >= 0) {
+                    const i32 bd = g.built[g.at(x, y)];
+                    const i32 bdy = max_of<i32>(1855, min_of<i32>(bd, year));
+                    const int ch = p.rank == 0 ? 2 : (p.rank == 1 ? 2 : 1);
+                    int type = pick(bdy, ch, h3(x, y, 147), 1, 1, kPlotHousing, true);
+                    i32 fx0 = x, fy0 = y, fs = 1;
+                    if (type < 0) { // no square cottage of the period: a 2 x 2 (semis and later), on the far side of the plot
+                        type = pick(bdy, ch, h3(x, y, 148), 2, 2, kPlotHousing, true);
+                        fs = 2;
+                        // The square that holds the plot and stays off the street: away from both road edges.
+                        fx0 = (corner == 0 || corner == 1) ? x - 1 : x; // road to the east: grow west
+                        fy0 = (corner == 1 || corner == 2) ? y - 1 : y; // road to the north: grow south
+                    }
+                    if (type >= 0) {
+                        bool ok = true;
+                        for (i32 j = fy0; j < fy0 + fs && ok; ++j)
+                            for (i32 i = fx0; i < fx0 + fs && ok; ++i) ok = g.in(i, j) && free_at(i, j);
+                        if (ok) {
+                            const i32 cxmm = fx0 * kTileMm + fs * kTileMm / 2, cymm = fy0 * kTileMm + fs * kTileMm / 2;
+                            const CmdResult r = w->execute(cmd::place_object(type, cxmm, cymm, corner, static_cast<i32>(h3(x, y, 149) & 0xFFFF), 32));
+                            if (r.ok()) {
+                                ++placed;
+                                people += ct.objects[static_cast<std::size_t>(type)].population;
+                                for (i32 j = fy0; j < fy0 + fs; ++j)
+                                    for (i32 i = fx0; i < fx0 + fs; ++i) {
+                                        mark[ti(i, j)] |= kMarkTown;
+                                        if (g.in(i, j)) g.st[g.at(i, j)] = 2;
+                                    }
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
             const i32 b = g.built[g.at(x, y)];
             const Style sty = rg_style_of(b);
             const i32 d = static_cast<i32>(isqrt64(pl.d));
@@ -627,10 +733,37 @@ void Gen::build_places() {
                 max_w = 2;
             }
             if (sty == kStyleTerrace) { max_w = min_of(max_w, 2); }
-            // Its period: the ring's year, but not before the oldest house types; a terrace row shares one key.
+            // Its period: the ring's year, but not before the oldest house types; a terrace row shares one key
+            // (and a row's length varies: a new key every 5 to 12 tiles).
             const i32 built = max_of<i32>(1855, min_of<i32>(b, year));
-            const u32 row_key = (face & 1) != 0 ? h3(x, y / 9, 145) : h3(x / 9, y, 145);
+            const i32 run_len = 5 + static_cast<i32>(h3((face & 1) != 0 ? x : y, 0, 144) % 8);
+            const u32 row_key = (face & 1) != 0 ? h3(x, y / run_len, 145) : h3(x / run_len, y, 145);
             int type = -1;
+            // The street it faces: a main road in town carries shops (and a pub at its corners).
+            const Tile& front = cm.tile(x + kEdgeDx[face], y + kEdgeDy[face]);
+            const bool main_front = road_class(front.road) >= kRoadMain;
+            int road_sides = 0;
+            for (int e = 0; e < 4; ++e) road_sides += joinable_road(cm.tile(x + kEdgeDx[e], y + kEdgeDy[e])) ? 1 : 0;
+            if (main_front && p.rank <= 1 && d < R * 2 / 3 && h3(row_key, 1, 151) % 100 < 70) plot_kind = kPlotCentre;
+            if (road_sides >= 2 && inn >= 0 && pubs < max_of(1, p.people / 900) && h3(x, y, 153) % 3 == 0 && sty <= kStyleCrescent) {
+                type = inn;
+                ++pubs;
+            }
+            // The villa quarter: one side of a market town or city was the better side (big houses in gardens).
+            const i32 ang = static_cast<i32>(h3(p.x, p.y, 155) % 4);
+            const bool better = p.rank <= 1 && ((ang == 0 && x > p.x + R / 4) || (ang == 1 && x < p.x - R / 4) || (ang == 2 && y > p.y + R / 4) || (ang == 3 && y < p.y - R / 4));
+            if (type < 0 && better && villa >= 0 && (sty == kStyleTerrace || sty == kStyleCore) && year >= 1850 && h3(x, y, 157) % 100 < 65 && ct.objects[static_cast<std::size_t>(villa)].built_in(built))
+                type = villa;
+            if (type < 0 && d < R / 2)
+                for (std::size_t k = 0; k < amen.size() && type < 0; ++k) {
+                    const ObjectType& o = ct.objects[static_cast<std::size_t>(amen[k])];
+                    if (amen_left[k] > 0 && (!o.main_road || main_front) && h3(x, y, 161 + static_cast<i64>(k)) % 5 == 0) type = amen[k];
+                }
+            // A board school in every two thousand people (from 1870), away from the middle.
+            if (type < 0 && school >= 0 && year >= 1870 && schools < max_of(1, p.people / 2500) && d > R / 3 && d < R * 3 / 4 && h3(x, y, 159) % 40 == 0) {
+                type = school;
+                ++schools;
+            }
             if (p.rank <= 2 && extras < 3 && sty == kStyleCore && d < R / 2) {
                 const int want = extras == 0 ? inn : extras == 1 ? school : smithy;
                 if (want >= 0 && (h3(x, y, 147) % 3) == 0) {
@@ -645,29 +778,34 @@ void Gen::build_places() {
             const ObjectType& o = ct.objects[static_cast<std::size_t>(type)];
             const int rot = face;
             const i32 fw = (rot & 1) != 0 ? o.fp_h : o.fp_w, fh = (rot & 1) != 0 ? o.fp_w : o.fp_h;
-            // The footprint grows away from the road; along it, centred on the plot when it can.
+            // The footprint grows away from the road; along it, centred on the plot when it can, else slid
+            // along the street as far as it fits (a staircase street leaves room on one side only).
             i32 x0 = x, y0 = y;
-            if (face == 1) x0 = x - fw + 1;
-            if (face == 2) y0 = y - fh + 1;
-            if (face == 0 || face == 2) x0 = x - (fw - 1) / 2;
-            else y0 = y - (fh - 1) / 2;
-            bool ok = true;
-            for (i32 j = y0; j < y0 + fh && ok; ++j)
-                for (i32 i = x0; i < x0 + fw && ok; ++i) ok = g.in(i, j) && free_at(i, j);
-            if (!ok) {
-                // A smaller one.
-                type = pick(built, max_of(1, cls_h - 1), row_key + 1, 1, 2, kPlotHousing);
+            const auto fits = [&](i32 fw_, i32 fh_, i32& ox, i32& oy) {
+                const i32 base_x = face == 1 ? x - fw_ + 1 : x, base_y = face == 2 ? y - fh_ + 1 : y;
+                const i32 span = (face == 0 || face == 2) ? fw_ : fh_;
+                for (i32 k = 0; k < span; ++k) {
+                    const i32 off = ((span - 1) / 2 + ((k & 1) != 0 ? (k + 1) / 2 : -(k / 2)) + span) % span; // centred first, then either way
+                    const i32 tx = (face == 0 || face == 2) ? x - off : base_x, ty = (face == 0 || face == 2) ? base_y : y - off;
+                    bool ok_ = true;
+                    for (i32 j = ty; j < ty + fh_ && ok_; ++j)
+                        for (i32 i = tx; i < tx + fw_ && ok_; ++i) ok_ = g.in(i, j) && free_at(i, j);
+                    if (ok_) {
+                        ox = tx;
+                        oy = ty;
+                        return true;
+                    }
+                }
+                return false;
+            };
+            if (!fits(fw, fh, x0, y0)) {
+                // A smaller one: down a class, up to 2 x 2.
+                type = pick(built, max_of(1, cls_h - 1), row_key + 1, 2, 2, kPlotHousing);
+                if (type < 0) type = pick(year, 1, row_key + 2, 2, 2, kPlotHousing);
                 if (type < 0) continue;
                 const ObjectType& o2 = ct.objects[static_cast<std::size_t>(type)];
                 const i32 fw2 = (rot & 1) != 0 ? o2.fp_h : o2.fp_w, fh2 = (rot & 1) != 0 ? o2.fp_w : o2.fp_h;
-                x0 = x;
-                y0 = y;
-                if (face == 1) x0 = x - fw2 + 1;
-                if (face == 2) y0 = y - fh2 + 1;
-                ok = true;
-                for (i32 j = y0; j < y0 + fh2 && ok; ++j)
-                    for (i32 i = x0; i < x0 + fw2 && ok; ++i) ok = g.in(i, j) && free_at(i, j);
-                if (!ok) continue;
+                if (!fits(fw2, fh2, x0, y0)) continue;
             }
             const ObjectType& ot = ct.objects[static_cast<std::size_t>(type)];
             const i32 fw3 = (rot & 1) != 0 ? ot.fp_h : ot.fp_w, fh3 = (rot & 1) != 0 ? ot.fp_w : ot.fp_h;
@@ -679,11 +817,141 @@ void Gen::build_places() {
             }
             ++placed;
             people += ot.population;
+            for (std::size_t k = 0; k < amen.size(); ++k)
+                if (amen[k] == type) --amen_left[k];
             for (i32 j = y0; j < y0 + fh3; ++j)
                 for (i32 i = x0; i < x0 + fw3; ++i) {
                     mark[ti(i, j)] |= kMarkTown;
                     if (g.in(i, j)) g.st[g.at(i, j)] = 2;
                 }
+        }
+        // ---- Street pieces (art-town's: free objects, placed when the content has them): bunting across the
+        // high street, kiosks at corners, bicycles on the high street and the square, planters on the square ----
+        {
+            const int bunting = ct.find_object("prop_town_bunting_a"), kiosk = ct.find_object("prop_town_kiosk_1935_a"), bikes = ct.find_object("prop_town_bikes_a"),
+                      planter = ct.find_object("prop_town_planter_1965_a");
+            const auto put_free = [&](int type, i32 x_mm, i32 y_mm, int rot, u32 key) {
+                if (type < 0) return;
+                MapObject o;
+                o.type = static_cast<u16>(type);
+                o.rot = static_cast<u8>(rot & 3);
+                o.x_mm = x_mm;
+                o.y_mm = y_mm;
+                o.variant = key;
+                m.objects.create(o);
+            };
+            int n_bunting = 0, n_kiosk = 0, n_bikes = 0, n_planter = 0;
+            const int max_kiosk = min_of(6, max_of(1, p.people / 1000)), max_bikes = max_of(1, p.people * 2 / 1000), max_planter = 6;
+            const i32 core_r = max_of<i32>(6, R / 3);
+            for (i32 y = p.y - core_r; y <= p.y + core_r; ++y)
+                for (i32 x = p.x - core_r; x <= p.x + core_r; ++x) {
+                    if (!in_map(x, y)) continue;
+                    const Tile& t = cm.tile(x, y);
+                    const u32 key = h3(x, y, 211);
+                    const u8 arms = road_edges(t.road);
+                    if (joinable_road(t)) {
+                        const bool high = road_class(t.road) >= kRoadMain && (arms == 5 || arms == 10);
+                        // Bunting over the high street in market towns of 2,000 and more, a line every 3 to 5 tiles.
+                        if (high && bunting >= 0 && p.rank <= 1 && p.people > 2000 && year >= 1890 && year <= 2049 && key % 4 == 0)
+                            put_free(bunting, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, arms == 10 ? 0 : 1, key);
+                        if (high && bunting >= 0 && key % 4 == 0) ++n_bunting;
+                        // A kiosk at a corner of a junction (1930-1989).
+                        const int narms = (arms & 1) + ((arms >> 1) & 1) + ((arms >> 2) & 1) + ((arms >> 3) & 1);
+                        if (narms >= 3 && kiosk >= 0 && year >= 1930 && year <= 1989 && n_kiosk < max_kiosk && key % 3 == 0) {
+                            const i32 sx = (key >> 4) % 2 == 0 ? 1 : -1, sy = (key >> 5) % 2 == 0 ? 1 : -1;
+                            put_free(kiosk, x * kTileMm + kHalfTileMm + sx * 3400, y * kTileMm + kHalfTileMm + sy * 3400, sy > 0 ? 0 : 2, key);
+                            ++n_kiosk;
+                        }
+                        // Bicycles against the kerb of the high street.
+                        if (high && bikes >= 0 && year >= 1890 && n_bikes < max_bikes && key % 9 == 1) {
+                            const i32 side = (key >> 6) % 2 == 0 ? 1 : -1;
+                            put_free(bikes, x * kTileMm + kHalfTileMm + (arms == 5 ? side * 3800 : 0), y * kTileMm + kHalfTileMm + (arms == 10 ? side * 3800 : 0), arms == 10 ? (side > 0 ? 0 : 2) : (side > 0 ? 3 : 1), key);
+                            ++n_bikes;
+                        }
+                    } else if (t.ground == static_cast<u8>(Ground::Paving) && g.in(x, y) && g.st[g.at(x, y)] == 3) { // the square
+                        if (planter >= 0 && year >= 1955 && year <= 1999 && n_planter < max_planter && key % 7 == 0) {
+                            put_free(planter, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, key);
+                            ++n_planter;
+                        } else if (bikes >= 0 && year >= 1890 && n_bikes < max_bikes && key % 11 == 0) {
+                            put_free(bikes, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, static_cast<int>(key >> 8) & 3, key);
+                            ++n_bikes;
+                        }
+                    }
+                }
+            (void)n_bunting;
+        }
+        // ---- The edge frays: allotments, a playing field, a big house in its grounds, a works by the main road ----
+        {
+            // A free rectangle w x h (tiles) between d0 and d1 from the middle, within two tiles of a road.
+            const auto find_area = [&](i32 aw, i32 ah, i32 d0, i32 d1, u32 salt, i32& ox, i32& oy) {
+                for (int tries = 0; tries < 60; ++tries) {
+                    const u32 r = h3(p.x, p.y, static_cast<i64>(salt) * 64 + tries);
+                    const i32 d = d0 + static_cast<i32>(r % static_cast<u32>(max_of(1, d1 - d0)));
+                    const int dir = static_cast<int>((r >> 10) % 16);
+                    static const i32 c16[16] = {1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946};
+                    const i32 cx0 = p.x + d * c16[dir] / 1024 - aw / 2, cy0 = p.y + d * c16[(dir + 12) & 15] / 1024 - ah / 2;
+                    bool ok = true, road = false;
+                    for (i32 j = cy0 - 1; j <= cy0 + ah && ok; ++j)
+                        for (i32 i = cx0 - 1; i <= cx0 + aw && ok; ++i) {
+                            const bool inner = i >= cx0 && j >= cy0 && i < cx0 + aw && j < cy0 + ah;
+                            if (!g.in(i, j) || !in_map(i, j)) { ok = false; break; }
+                            if (inner && (!free_at(i, j) || (cm.tile(i, j).flags & kTileBlocked) != 0 || (mark[ti(i, j)] & (kMarkWater | kMarkRoad)) != 0)) ok = false;
+                            if (!inner && joinable_road(cm.tile(i, j))) road = true;
+                        }
+                    if (ok && road) {
+                        ox = cx0;
+                        oy = cy0;
+                        return true;
+                    }
+                }
+                return false;
+            };
+            const auto lay_area = [&](i32 ax, i32 ay, i32 aw, i32 ah, Ground gr, int edge_tree, int inner_tree, int density) {
+                for (i32 j = ay; j < ay + ah; ++j)
+                    for (i32 i = ax; i < ax + aw; ++i) {
+                        g.st[g.at(i, j)] = 3;
+                        mark[ti(i, j)] |= kMarkTown;
+                        Tile& t = m.tile(i, j);
+                        t.ground = static_cast<u8>(gr);
+                        t.ground_var = static_cast<u8>((h3(i / 2, j / 2, 181) & 15) << 4);
+                        const bool rim = i == ax || j == ay || i == ax + aw - 1 || j == ay + ah - 1;
+                        const u32 trk = h3(i, j, 183);
+                        if (rim && edge_tree >= 0 && trk % 3 != 0) {
+                            t.forest_type = static_cast<u8>(edge_tree + 1);
+                            t.forest_density = 160;
+                        } else if (!rim && inner_tree >= 0 && static_cast<int>(trk % 100) < density) {
+                            t.forest_type = static_cast<u8>(inner_tree + 1);
+                            t.forest_density = 110;
+                        }
+                    }
+            };
+            const int lime = ct.find_object("tree_lime_a"), oak = ct.find_object("tree_oak_a"), poplar = ct.find_object("tree_poplar_a");
+            const int works = ct.find_object("factory_1935_a");
+            i32 ax = 0, ay = 0;
+            if (p.rank <= 2) {
+                const int n_allot = p.rank == 0 ? 3 : p.rank == 1 ? 2 : 1;
+                for (int k = 0; k < n_allot; ++k)
+                    if (find_area(6 + k % 3, 9, R - 4, R + 10, 191 + static_cast<u32>(k), ax, ay)) lay_area(ax, ay, 6 + k % 3, 9, Ground::Allotment, -1, -1, 0);
+            }
+            if (p.rank <= 1 && year >= 1880 && find_area(12, 9, R - 2, R + 12, 193, ax, ay)) lay_area(ax, ay, 12, 9, Ground::Park, poplar, -1, 0); // the playing field
+            if (p.rank <= 1 && find_area(10, 10, R + 2, R + 18, 195, ax, ay)) { // the big house in its park
+                lay_area(ax, ay, 10, 10, Ground::Park, lime, oak, 12);
+                if (villa >= 0) {
+                    const i32 hx = ax + 4, hy = ay + 4;
+                    m.tile(hx, hy).forest_density = 0;
+                    m.tile(hx + 1, hy).forest_density = 0;
+                    w->execute(cmd::place_object(villa, (hx * 2 + 2) * kTileMm / 2, (hy * 2 + 1) * kTileMm / 2, static_cast<i32>(h3(hx, hy, 197) % 4), static_cast<i32>(h3(hx, hy, 199) & 0xFFFF)));
+                }
+            }
+            if (p.rank <= 1 && works >= 0 && year >= 1928 && year <= 1990 && find_area(6, 4, R - 2, R + 8, 201, ax, ay)) {
+                const CmdResult r = w->execute(cmd::place_object(works, (ax * 2 + 6) * kTileMm / 2, (ay * 2 + 4) * kTileMm / 2, 0, static_cast<i32>(h3(ax, ay, 203) & 0xFFFF)));
+                if (r.ok())
+                    for (i32 j = ay; j < ay + 4; ++j)
+                        for (i32 i = ax; i < ax + 6; ++i) {
+                            g.st[g.at(i, j)] = 2;
+                            mark[ti(i, j)] |= kMarkTown;
+                        }
+            }
         }
         // The insides of the blocks: back gardens next to the houses; a big open inside is allotments (to 1945)
         // or a green with a playing field (the estates); the town's, never a farmer's.
@@ -719,6 +987,20 @@ void Gen::build_places() {
                         }
                         Ground gr = Ground::Garden;
                         if (big && !by_house) gr = sty <= kStyleCrescent ? Ground::Allotment : Ground::Park;
+                        // The old town's blocks are full: behind the rows, hard yards with privies, sheds and
+                        // workshops along the back lanes (not lawn).
+                        if (sty <= kStyleTerrace && (by_house || !big)) {
+                            gr = Ground::Gravel;
+                            const u32 r = h3(t.first, t.second, 173);
+                            if (r % 100 < 22 && shed >= 0) {
+                                const int st_type = r % 7 == 0 && smithy >= 0 ? smithy : shed;
+                                w->execute(cmd::place_object(st_type, t.first * kTileMm + kHalfTileMm, t.second * kTileMm + kHalfTileMm, static_cast<i32>((r >> 8) & 3), static_cast<i32>(r & 0xFFFF)));
+                            }
+                        }
+                        if (gr == Ground::Park && h3(t.first, t.second, 175) % 6 == 0) { // a green with trees, not a bare lawn
+                            tl.forest_type = static_cast<u8>(ct.find_object(h3(t.first, t.second, 177) % 2 == 0 ? "tree_lime_a" : "tree_oak_a") + 1);
+                            tl.forest_density = 120;
+                        }
                         tl.ground = static_cast<u8>(gr);
                         tl.ground_var = static_cast<u8>((h3(t.first / 3, t.second / 3, 171) & 15) << 4);
                         g.st[g.at(t.first, t.second)] = 3;

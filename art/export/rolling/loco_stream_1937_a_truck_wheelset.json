@@ -20,7 +20,7 @@
  "tris": 7220,
  "materials": [
   "nosnow_steel",
-  "nosnow_wheel_green",
+  "nosnow_wheel_red",
   "nosnow_black"
  ],
  "vertex_color": true,
@@ -38,7 +38,7 @@
   "coverage": 0.221,
   "area_m2": 7.49,
   "borrowed_faces": 0,
-  "seconds": 1.2,
+  "seconds": 4.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -59,7 +59,7 @@
  },
  "part_of": "loco_stream_1937_a",
  "surfaces": {
-  "nosnow_wheel_green": {
+  "nosnow_wheel_red": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [

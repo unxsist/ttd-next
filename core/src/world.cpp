@@ -965,6 +965,11 @@ void World::save(Writer& w) const {
                 }
             });
     }
+    {
+        std::vector<u8> block;
+        road_geo_save_block(*this, block); // 'RGEO' (0x4F454752): road curves and the road vehicles' step geometry
+        if (!block.empty()) world_impl::save_block(w, kSaveBlockRoadGeo, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
+    }
     // 'WATR' (0x52544157), 'AIRS' (0x53524941), then 'DEST', whose cargo records follow the ships and aircraft.
     {
         std::vector<u8> block;
@@ -1096,6 +1101,7 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     tmp.queue.resize(r.get_count(66));
     for (Command& c : tmp.queue) world_impl::load_command(r, c);
     u32 last_tag = 0;
+    bool road_geo = false;
     while (r.ok() && !r.at_end()) { // tagged blocks
         const u32 tag = r.get_u32();
         std::vector<u8> block(r.get_count(1));
@@ -1113,6 +1119,9 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
                     const u8 v = block[static_cast<std::size_t>(y) * static_cast<std::size_t>(tmp.map.width()) + static_cast<std::size_t>(x)];
                     if (v != 0) tmp.map.tile(x, y).hedge = v;
                 }
+        } else if (tag == kSaveBlockRoadGeo) {
+            if (!road_geo_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (road geometry)");
+            road_geo = true;
         } else if (tag == world_impl::kTagDest) {
             if (!demand_load(tmp, br) || !br.at_end()) return text_error(err, 0, "snapshot is damaged (destinations)");
         } else if (tag == kSaveBlockWater) {
@@ -1124,6 +1133,7 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         }
     }
     if (!r.ok() || !r.at_end()) return text_error(err, 0, "snapshot is damaged");
+    if (!road_geo) road_geo_after_old_load(tmp); // a save from before the roads in eight directions
 
     // Remap content indices and check every reference into the map.
     const u32 tiles = tmp.map.tile_count();

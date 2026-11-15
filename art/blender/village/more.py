@@ -22,21 +22,33 @@ PRODUCE = {"apple": mats.srgb("#B8342A"), "pear": mats.srgb("#A8B03A"), "cabbage
 
 # ---------------------------------------------------------------- small shared pieces
 
-def awning(g, x0, x1, y_wall, z_top, rng, colours, out=1.25, drop=0.55, stays=True):
-    """A striped canvas blind over a shop front: stripes as separate strips, a scalloped valance, iron stays."""
+def awning(g, x0, x1, y_wall, z_top, rng, colours, out=1.25, drop=0.55, stays=True, plain=False):
+    """A canvas blind over a shop front: stripes as separate strips (the coloured one the broader, so it reads as colour from
+    above in strong sun) or plain coloured canvas, a scalloped valance, iron stays."""
     a, b = colours
+    if plain:
+        b = a
     n = max(4, int(round((x1 - x0) / 0.24)))
+    if n % 2:
+        n += 1
     y1, z1 = y_wall - out, z_top - drop
+    # stripe edges: coloured 0.3 m, cream 0.18 m
+    ws = [0.3 if i % 2 == 0 else 0.18 for i in range(n)]
+    tot = sum(ws)
+    edges = [x0]
+    for w_ in ws:
+        edges.append(edges[-1] + (x1 - x0) * w_ / tot)
     for i in range(n):
-        xa, xb = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+        xa, xb = edges[i], edges[i + 1]
         c = vg.tint(a if i % 2 == 0 else b, rng, 0.03, 0.01)
         sag = 0.035
         ym, zm = (y_wall + y1) / 2, (z_top + z1) / 2 - sag
         v = [(xa, y_wall, z_top), (xb, y_wall, z_top), (xa, ym, zm), (xb, ym, zm), (xa, y1, z1), (xb, y1, z1), (xa, y1 - 0.005, z1 - 0.16), (xb, y1 - 0.005, z1 - 0.16),
              ((xa + xb) / 2, y1 - 0.005, z1 - 0.23)]
         f = [(0, 2, 3, 1), (2, 4, 5, 3), (4, 6, 7, 5), (6, 8, 7)]
-        g.add(v, f, "m_matte", c)
-        g.add([(p[0], p[1] + 0.008, p[2] - 0.008) for p in v], [tuple(reversed(q)) for q in f], "nosnow_under", tuple(q * 0.7 for q in c))
+        with g.paint("canvas" if i % 2 == 0 else None, base=a):      # the coloured stripes repaint per instance; the cream ones stay
+            g.add(v, f, "m_matte", c)
+            g.add([(p[0], p[1] + 0.008, p[2] - 0.008) for p in v], [tuple(reversed(q)) for q in f], "nosnow_under", tuple(q * 0.7 for q in c))
     g.beam((x0 - 0.03, y1, z1), (x1 + 0.03, y1, z1), 0.03, 0.03, "m_iron", mats.IRON, up=Z)
     g.beam((x0 - 0.03, y_wall - 0.02, z_top + 0.03), (x1 + 0.03, y_wall - 0.02, z_top + 0.03), 0.07, 0.07, "m_paint", mats.WHITE, up=Z)
     if stays:
@@ -59,6 +71,17 @@ def crate(g, x, y, z, rng, kind=None, w=0.55, d=0.38, h=0.24, tilt=0.0, rz=0.0):
         for (z0, z1) in ((0.02, 0.1), (0.13, h)):
             g.box((a[0], a[1], z0), (b[0], b[1], z1), "m_matte", vg.tint(wood, rng, 0.06, 0.01))
     kind = kind or rng.choice(list(PRODUCE))
+    # the produce as a photograph seen from above (the town's display atlas: 2d's market crates), heaped a little proud of the rim
+    cell = {"apple": 0, "pear": 9, "cabbage": 4, "orange": 2, "potato": 7, "plum": 1, "turnip": 8}.get(kind)
+    if cell is not None and _crate_atlas():
+        import town_signs
+        it = town_signs.items("display_1890", "crate")[cell % len(town_signs.items("display_1890", "crate"))]
+        u0, v0, u1, v1 = it["uv"]
+        zt = h + 0.01
+        g.add([(-w / 2 + 0.012, -d / 2 + 0.012, zt), (w / 2 - 0.012, -d / 2 + 0.012, zt), (w / 2 - 0.012, d / 2 - 0.012, zt + 0.03), (-w / 2 + 0.012, d / 2 - 0.012, zt + 0.03)],
+              [(0, 1, 2, 3)], "m_display_1890", (1.0, 1.0, 1.0), uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+        g.pop()
+        return
     col = PRODUCE[kind]
     r = {"cabbage": 0.085, "loaf": 0.09, "turnip": 0.06}.get(kind, 0.045)
     nx, ny = max(2, int(w / (r * 2.1))), max(2, int(d / (r * 2.1)))
@@ -70,6 +93,14 @@ def crate(g, x, y, z, rng, kind=None, w=0.55, d=0.38, h=0.24, tilt=0.0, rz=0.0):
             g.blob((px + rng.uniform(-0.008, 0.008), py, h - r * 0.35 + rng.uniform(-0.01, 0.015)), (r * sq[0], r * sq[1], r * sq[2]), "m_matte", vg.tint(col, rng, 0.12, 0.05),
                    seed=rng.randrange(9999), detail=0 if r < 0.06 else 1, lump=0.1)
     g.pop()
+
+
+def _crate_atlas():
+    try:
+        import town_signs
+        return bool(town_signs.items("display_1890", "crate"))
+    except ImportError:
+        return False
 
 
 def barrel(g, x, y, rng, h=0.9, r=0.3):
@@ -204,6 +235,7 @@ def build_from(table, key):
         p = dict(table[key])
         p.pop("footprint")
         seed = p.pop("seed")
+        p.setdefault("era", "1890")
         g, info = house.build_house(seed, **p)
         return {"main": g, "age": info["age"]}
     return build
@@ -214,6 +246,7 @@ def build_from(table, key):
 def build_stall(seed=1, stripes="red", w=2.7, d=1.6, kinds=None):
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1890"        # the coloured stripes repaint per instance (canvas), so a market is not one colour repeated
     a, b = STRIPES[stripes]
     post = (0.86, 0.8, 0.72)
     hz = 2.05
@@ -230,8 +263,9 @@ def build_stall(seed=1, stripes="red", w=2.7, d=1.6, kinds=None):
         ym, zm = (yf + yb) / 2, (zf_ + zb_) / 2 - 0.05
         v = [(xa, yb, zb_), (xb, yb, zb_), (xa, ym, zm), (xb, ym, zm), (xa, yf, zf_), (xb, yf, zf_), (xa, yf - 0.006, zf_ - 0.17), (xb, yf - 0.006, zf_ - 0.17), ((xa + xb) / 2, yf - 0.006, zf_ - 0.25)]
         f = [(0, 2, 3, 1), (2, 4, 5, 3), (4, 6, 7, 5), (6, 8, 7)]
-        g.add(v, f, "m_matte", c)
-        g.add([(p[0], p[1] + 0.006, p[2] - 0.01) for p in v], [tuple(reversed(q)) for q in f], "nosnow_under", tuple(q * 0.7 for q in c))
+        with g.paint("canvas" if i % 2 == 0 else None, base=a):
+            g.add(v, f, "m_matte", c)
+            g.add([(p[0], p[1] + 0.006, p[2] - 0.01) for p in v], [tuple(reversed(q)) for q in f], "nosnow_under", tuple(q * 0.7 for q in c))
     for (ya, za) in ((yf, zf_ - 0.02), (yb, zb_ - 0.02)):
         g.beam((x0, ya, za), (x1, ya, za), 0.045, 0.045, "m_timber", post, up=Z)
     for x in (-w / 2, w / 2):

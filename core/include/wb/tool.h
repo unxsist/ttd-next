@@ -26,6 +26,15 @@ enum class Profile : u8 {
     StayLevel = 1,    // keep the starting level, bridging and tunnelling freely
 };
 
+// A stretch of a drag the player wants carried one way (docs/mechanics/19 4.1): every route tile
+// inside the rectangle (tiles, inclusive) is a bridge, a tunnel, or on the ground (banks and
+// cuttings, no structure). Where that is not possible the plan says why, tile by tile.
+enum class Force : u8 { Ground = 1, Bridge = 2, Tunnel = 3 };
+struct ForceStretch {
+    i32 x0 = 0, y0 = 0, x1 = -1, y1 = -1;
+    Force kind = Force::Ground;
+};
+
 struct DragOptions {
     u8 company = 0;
     bool bend_late = false;  // the dogleg has two shapes: along the axis first, then at 45 degrees
@@ -42,6 +51,14 @@ struct DragOptions {
     i32 curve_radius_m = -1; // big curves at the route's bends (docs/core/api.md 8.1): -1 none (45 degree kinks;
                              // an elevated guideway always takes curves), 0 the widest that fits, else
                              // this radius. The command carries them (Plan::curves for the ghost).
+    i32 grade_tiles = 1;     // the steepest gradient: at least this many tiles of route per metre of climb, 1..8
+                             // (1 = 1 in 8, 12.5 %, the steepest track allows; 2 = 1 in 16; 4 = 1 in 32)
+    std::vector<ForceStretch> force; // stretches the player wants bridged, tunnelled or kept on the ground
+    bool match_parallel = true; // keep level with parallel track on the next tile over (a double track
+                                // reads as one line), where that costs little more
+    bool buy_buildings = false; // buy and clear the town's houses, shops and the like that stand in the way
+                                // (not industries, works or buildings a town keeps): priced in the plan
+                                // (a Cleared part), put back by undo
 };
 
 // Track from one node to another: a run in one of the eight headings, at most one 45 degree
@@ -52,6 +69,15 @@ struct DragOptions {
 // there is no route, or the ends differ more in height than track can climb between them).
 // `reached`, when given, receives the node the route really ends at.
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
+
+// Track from one node to another along a route that finds its way (docs/mechanics/19 4.7): round
+// buildings, industries, stations and depots and other companies' track; across roads square on the
+// level or on a bridge; across water and over other track on straights; 45 degree turns only, as few
+// bends as it can, near the line from `from` to `to` (within 40 % of its length either side, at least
+// 8 tiles). The profile, structures, parts and price as drag_track. When `to` cannot be reached, the
+// route ends at the reachable node nearest to it (`reached` says where). An empty command when no
+// piece can be laid from `from` at all.
+Command route_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
 
 // The big curves (docs/core/api.md 8.1) that fit a route's 45 degree bends: at each bend, the radius
 // asked for (radius_m > 0) or the widest that fits between its neighbours (0), at least `least_mm`

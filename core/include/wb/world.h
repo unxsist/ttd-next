@@ -496,8 +496,18 @@ struct RoadStep {
     u8 entry = 0;  // Edge it comes in by (out of a depot: the door)
     u8 exit = 0;   // Edge it leaves by (== entry: it turns round, or a bay, or in at a depot door)
     u8 move = 0;   // RoadMove
-    u16 len = 0;   // mm along its lane
+    u16 len = 0;   // mm along its lane (the lane's own length: straights, the lane's share of the arcs at its ends)
     i32 deck_mm = -1; // on a bridge: the road's height there (mm); -1 on the ground
+    // Geometry (docs/core/api.md 24.7), filled by road_fill_geometry from the map and the steps either side.
+    i8 turn_in = 0, turn_out = 0; // the kink behind it and ahead of it whose fillet reaches into it: 45 degree steps, + right, 0 none
+    u16 k_in = 0, k_out = 0;      // the fillet's tangent there, mm (0: a sharp corner or none)
+    u16 d_in = 0, d_out = 0;      // how far that kink's node lies behind its entry / beyond its exit (mm): a wide
+                                  // fillet reaches over several pieces of a plain run
+    u16 curve = 0;                // on a big road curve: its index in Map::road_curves + 1, else 0
+    u16 cpos = 0;                 // the piece's place along that curve
+    i32 rmin_mm = 0;              // the tightest lane radius in the step (its speed), 0 straight
+    u8 lane = 0;                  // a motorway lane, 0 the left one
+    u16 bridge = 0;               // on a road bridge's deck: its index in Map::road_bridges + 1 (the tile is the one under it)
 };
 
 struct RoadVehicle : Carrier {
@@ -521,7 +531,21 @@ struct RoadVehicle : Carrier {
     bool hold = false;          // InDepot: it was sent here and stays
     u32 breakdown_stop = 0;     // ticks it still stands after a fault
     u32 breakdown_slow = 0;     // ticks it still runs at half speed
+    i64 kerb_odo = -1;          // its odometer when it last pulled away from a kerbside stop (the screen eases it back into its lane), -1 none
+    u8 mlane = 0;               // on a motorway: its lane (0 the outer, slow one; docs/core/api.md 24.6)
+    u8 mlane_from = 0;          // the lane it is changing from, while mlane_t runs
+    u16 mlane_t = 0;            // ticks left of a lane change (kLaneChangeTicks), 0 none
     i32 length_mm = 0;          // derived from its type
+};
+
+// A motorway the road authority will build (docs/core/api.md 24.6): the generator's plan for a running game.
+struct MotorwayPlan {
+    i32 opens = 0;     // the year it is laid
+    i8 gen = -1;       // its generation then (-1: the year's)
+    u8 state = 0;      // 0 waiting, 1 laid
+    u16 tries = 0;     // years it could not be laid yet
+    std::vector<std::pair<i32, i32>> points;       // its line, mm (road_polyline)
+    std::vector<std::pair<i32, i32>> interchanges; // nodes where an interchange goes (half tiles)
 };
 
 // ---- Ships (docs/core/api.md 22, docs/mechanics/15-water.md 4.6) ----------------------------
@@ -734,6 +758,7 @@ struct World {
     Pool<AirportState> airports; // docs/core/api.md 21: one per airport part
     Pool<Aircraft> aircraft;
     Pool<RoadVehicle> road_vehicles; // docs/core/api.md 20
+    std::vector<MotorwayPlan> motorway_plans; // docs/core/api.md 24.6
     std::vector<Lock> locks; // by id (the low end tile's index); docs/core/api.md 22.3
     Pool<Ship> ships;        // docs/core/api.md 22.5
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
@@ -753,6 +778,9 @@ struct World {
     bool graph_dirty = true;
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
+    // While a map is made (the region generator): a placed building leaves the yards round it to one
+    // town_yards_settle at the end. Not saved, not hashed; false in a game.
+    bool defer_yards = false;
     u32 ships_checked_revision = 0xFFFFFFFFu; // the land_revision the ships' routes were last checked against (ships.cpp)
     u32 track_revision = 0; // bumped when track, bridges, tunnels or stations change
     u32 meta_revision = 0;  // bumped when lines or names change

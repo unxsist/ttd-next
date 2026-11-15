@@ -12,11 +12,18 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#endif
 
 #include "wb/api.h"
 #include "wb/command.h"
 #include "wb/mapfile.h"
 #include "wb/region.h"
+#include "wb/road.h"
 #include "wb/text.h"
 #include "wb/world.h"
 
@@ -34,6 +41,11 @@ double rss_mb() {
     return n == 2 ? static_cast<double>(resident) * 4096.0 / 1048576.0 : 0;
 }
 double peak_mb() {
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS pmc{};
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof pmc)) return static_cast<double>(pmc.PeakWorkingSetSize) / 1048576.0;
+    return 0;
+#endif
     FILE* f = std::fopen("/proc/self/status", "r");
     if (f == nullptr) return 0;
     char line[256];
@@ -46,9 +58,10 @@ double peak_mb() {
 
 // A picture, north up: one pixel for every `scale` tiles; the ground in colours near the game's,
 // shaded by the slope (light from the north-west), roads, buildings, and at scale 1 the hedges.
-bool write_preview(const World& w, const char* path, int scale) {
+bool g_relief = false;
+bool write_preview(const World& w, const char* path, int scale, int wx = 0, int wy = 0, int wsize = 0) {
     const Map& m = w.map;
-    const int N = m.width();
+    const int N = wsize > 0 ? wsize : m.width();
     const int W = N / scale;
     std::vector<u8> img(static_cast<std::size_t>(W) * static_cast<std::size_t>(W) * 3);
     const auto colour = [&](const Tile& t, int& cr, int& cg, int& cb) {
@@ -87,31 +100,35 @@ bool write_preview(const World& w, const char* path, int scale) {
     for (int py = 0; py < W; ++py)
         for (int px = 0; px < W; ++px) {
             int r = 0, gg = 0, b = 0, n = 0;
-            bool road = false, house = false, hedge = false;
+            bool road = false, house = false, hedge = false, motorway = false;
             for (int j = 0; j < scale; ++j)
                 for (int i = 0; i < scale; ++i) {
-                    const i32 x = px * scale + i, y = (W - 1 - py) * scale + j;
+                    const i32 x = wx + px * scale + i, y = wy + (W - 1 - py) * scale + j;
+                    if (!m.has_tile(x, y) || !m.has_tile(x + 1, y + 1)) continue;
                     const Tile& t = m.tile(x, y);
                     int cr, cg, cb;
                     colour(t, cr, cg, cb);
+                    if (g_relief) { cr = t.ground == static_cast<u8>(Ground::Water) ? 60 : 150; cg = t.ground == static_cast<u8>(Ground::Water) ? 90 : 150; cb = t.ground == static_cast<u8>(Ground::Water) ? 130 : 150; }
                     if (t.ground != static_cast<u8>(Ground::Water)) {
                         // Hill shading: the slope towards the light (north-west) brightens, away darkens.
                         const i32 dzx = m.corner(x + 1, y) + m.corner(x + 1, y + 1) - m.corner(x, y) - m.corner(x, y + 1);
                         const i32 dzy = m.corner(x, y + 1) + m.corner(x + 1, y + 1) - m.corner(x, y) - m.corner(x + 1, y);
-                        const int s = std::clamp((-dzx + dzy) * 9, -60, 60);
+                        const int s = std::clamp((-dzx + dzy) * (g_relief ? 14 : 9), -90, 90);
                         const int hh = m.corner(x, y);
                         cr = std::clamp(cr + s + hh / 2, 0, 255); cg = std::clamp(cg + s + hh / 2, 0, 255); cb = std::clamp(cb + s + hh / 3, 0, 255);
                     }
                     r += cr; gg += cg; b += cb; ++n;
                     road = road || t.road != 0;
+                    motorway = motorway || road_class(t.road) == kRoadMotorway;
                     house = house || (t.flags & kTileBlocked) != 0;
                     hedge = hedge || t.hedge != 0;
                 }
             u8* p = &img[(static_cast<std::size_t>(py) * static_cast<std::size_t>(W) + static_cast<std::size_t>(px)) * 3];
-            if (house) { p[0] = 160; p[1] = 70; p[2] = 56; }
-            else if (road) { p[0] = 232; p[1] = 226; p[2] = 214; }
-            else if (hedge && scale <= 2) { p[0] = static_cast<u8>(r / n / 2); p[1] = static_cast<u8>(gg / n / 2 + 10); p[2] = static_cast<u8>(b / n / 2); }
-            else { p[0] = static_cast<u8>(r / n); p[1] = static_cast<u8>(gg / n); p[2] = static_cast<u8>(b / n); }
+            if (motorway) { p[0] = 250; p[1] = 140; p[2] = 30; }
+            else if (house && !g_relief) { p[0] = 160; p[1] = 70; p[2] = 56; }
+            else if (road && !g_relief) { p[0] = 232; p[1] = 226; p[2] = 214; }
+            else if (hedge && scale <= 2) { p[0] = static_cast<u8>(r / max_of(n, 1) / 2); p[1] = static_cast<u8>(gg / max_of(n, 1) / 2 + 10); p[2] = static_cast<u8>(b / max_of(n, 1) / 2); }
+            else { p[0] = static_cast<u8>(r / max_of(n, 1)); p[1] = static_cast<u8>(gg / max_of(n, 1)); p[2] = static_cast<u8>(b / max_of(n, 1)); }
         }
     FILE* f = std::fopen(path, "wb");
     if (f == nullptr) return false;
@@ -283,6 +300,7 @@ int main(int argc, char** argv) {
     std::string play_save, play_plane, play_layout, wbmap;
     RegionParams prm;
     int scale = 4;
+    int win_x = 0, win_y = 0, win_size = 0;
     for (int i = 1; i + 1 < argc; ++i) {
         if (std::strcmp(argv[i], "--content") == 0) content_dir = argv[i + 1];
         if (std::strcmp(argv[i], "--seed") == 0) prm.seed = static_cast<u64>(std::atoll(argv[i + 1]));
@@ -296,7 +314,16 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--play-layout") == 0) play_layout = argv[i + 1];
         if (std::strcmp(argv[i], "--hedges") == 0) prm.hedge_share = std::clamp(std::atoi(argv[i + 1]), 0, 100);
         if (std::strcmp(argv[i], "--wbmap") == 0) wbmap = argv[i + 1];
+        if (std::strcmp(argv[i], "--window") == 0 && i + 3 < argc) { // --window x y size: a scale-1 picture of that square of tiles
+            win_x = std::atoi(argv[i + 1]);
+            win_y = std::atoi(argv[i + 2]);
+            win_size = std::atoi(argv[i + 3]);
+        }
     }
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--kinks") == 0) prm.road_curves = false;
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--relief") == 0) g_relief = true;
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--play") == 0 || std::strcmp(argv[i], "--play-save") == 0) do_play = true;
     std::string err;
@@ -312,10 +339,15 @@ int main(int argc, char** argv) {
     struct Timer {
         std::chrono::steady_clock::time_point t0;
         std::vector<std::pair<std::string, double>> times;
-    } timer{std::chrono::steady_clock::now(), {}};
+        World* w;
+        bool hashes;
+    } timer{std::chrono::steady_clock::now(), {}, &w, false};
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--stagehash") == 0) timer.hashes = true;
     rep.ctx = &timer;
     rep.stage_done = [](void* ctx, u32, const char* name) {
         Timer& t = *static_cast<Timer*>(ctx);
+        if (t.hashes) std::printf("  stage %-24s hash %016llx  rss %.0f MB peak %.0f MB\n", name, static_cast<unsigned long long>(t.w->hash()), rss_mb(), peak_mb());
         t.times.emplace_back(name, since(t.t0));
         t.t0 = std::chrono::steady_clock::now();
     };
@@ -331,7 +363,38 @@ int main(int argc, char** argv) {
             const Town* t = w.towns.get(p.town);
             std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : "town", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
         }
-    if (!preview.empty() && !write_preview(w, preview.c_str(), scale)) std::fprintf(stderr, "cannot write %s\n", preview.c_str());
+    // --twice: the same seed and year make the same world (determinism); prints both hashes.
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--twice") == 0) {
+            World w2;
+            std::string err2;
+            const bool ok2 = generate_region(prm, content, w2, nullptr, &err2, nullptr);
+            const u64 h1 = w.hash(), h2 = w2.hash();
+            std::printf("  twice: %s (%016llx, %016llx)\n", ok2 && h1 == h2 ? "the same world" : "DIFFERENT", static_cast<unsigned long long>(h1), static_cast<unsigned long long>(h2));
+            if (!ok2 || h1 != h2) return 1;
+        }
+    // --stats: the land's covers, per cent of all land and of the farmland (fields, pasture, meadow).
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--stats") == 0) {
+            std::vector<i64> n(static_cast<std::size_t>(Ground::Count), 0);
+            i64 land = 0, farm = 0;
+            for (u32 t = 0; t < w.map.tile_count(); ++t) {
+                const u8 g = w.map.tile_at(t).ground;
+                if (g >= static_cast<u8>(Ground::Count) || g == static_cast<u8>(Ground::Water)) continue;
+                ++n[g];
+                ++land;
+                if (ground_is_field(g) || g == static_cast<u8>(Ground::Pasture) || g == static_cast<u8>(Ground::Meadow)) ++farm;
+            }
+            std::printf("  covers (%% of land / %% of farmland):");
+            for (int g = 0; g < static_cast<int>(Ground::Count); ++g) {
+                if (n[static_cast<std::size_t>(g)] == 0) continue;
+                const bool fa = ground_is_field(static_cast<u8>(g)) || g == static_cast<int>(Ground::Pasture) || g == static_cast<int>(Ground::Meadow);
+                std::printf(" %s %.1f", ground_name(static_cast<Ground>(g)), 100.0 * static_cast<double>(n[static_cast<std::size_t>(g)]) / static_cast<double>(std::max<i64>(land, 1)));
+                if (fa) std::printf("/%.1f", 100.0 * static_cast<double>(n[static_cast<std::size_t>(g)]) / static_cast<double>(std::max<i64>(farm, 1)));
+            }
+            std::printf("\n");
+        }
+    if (!preview.empty() && !write_preview(w, preview.c_str(), win_size > 0 ? 1 : scale, win_x, win_y, win_size)) std::fprintf(stderr, "cannot write %s\n", preview.c_str());
     if (!out.empty()) {
         std::vector<u8> bytes;
         const auto ts = std::chrono::steady_clock::now();

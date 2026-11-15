@@ -19,6 +19,7 @@ struct RegionParams {
     i32 size = 4096; // tiles per side: 1024, 2048 or 4096
     i32 year = 1935; // start year, 1850..2050
     i32 hedge_share = 100; // per cent of the field boundaries that carry a hedge (tests, previews)
+    bool road_curves = true; // big curves at the roads' bends (false: kinks only, for builds without road curves)
 };
 
 // Read from any thread while generate_region runs; `cancel` is set by the caller.

@@ -11,7 +11,7 @@
   ],
   "max": [
    1.432,
-   11.92,
+   11.932,
    3.96
   ]
  },
@@ -133,10 +133,10 @@
    1.2
   ]
  },
- "tris": 46666,
+ "tris": 48678,
  "materials": [
   "m_paint_film_white",
-  "m_paint_sage",
+  "m_paint_vc_teal",
   "m_paint_film_black",
   "nosnow_black",
   "glass_window",
@@ -145,19 +145,20 @@
   "nosnow_lining_pale",
   "nosnow_floor_dark",
   "emit_head",
-  "nosnow_lens_dark",
+  "emit_tail",
   "m_paint_charcoal",
+  "nosnow_lens_dark",
   "nosnow_seat",
   "nosnow_skin",
   "nosnow_cloth"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2565800,
+ "bytes": 2771524,
  "problems": [],
  "notes": "Avocet class four-car regional electric unit (2040): emu_2040_a_cab + emu_2040_a_mid + emu_2040_a_mid + emu_2040_a_cab_rear (the cab car modelled turned round, tail lamps lit: place it like any car). Plug doors, anchors door_l_n / door_r_n at the sill. glass_saloon: saloon windows (raise Glow at dusk); glass_window: windscreen, door and cab windows. left = -X, right = +X.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 25.0,
- "tris_all_parts_drawn": 109594,
+ "tris_all_parts_drawn": 111606,
  "material_params": {
   "m_paint_film_white": {
    "base_color_linear": [
@@ -168,11 +169,11 @@
    "roughness": 0.3,
    "metallic": 0.0
   },
-  "m_paint_sage": {
+  "m_paint_vc_teal": {
    "base_color_linear": [
-    0.1946,
-    0.2874,
-    0.1812
+    0.0103,
+    0.15,
+    0.1683
    ],
    "roughness": 0.32,
    "metallic": 0.0
@@ -249,13 +250,13 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
-  "nosnow_lens_dark": {
+  "emit_tail": {
    "base_color_linear": [
-    0.0091,
-    0.0091,
-    0.0103
+    1.0,
+    0.0212,
+    0.0091
    ],
-   "roughness": 0.1,
+   "roughness": 0.5,
    "metallic": 0.0
   },
   "m_paint_charcoal": {
@@ -265,6 +266,15 @@
     0.0369
    ],
    "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "nosnow_lens_dark": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.1,
    "metallic": 0.0
   },
   "nosnow_seat": {
@@ -390,7 +400,7 @@
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_sage": {
+  "m_paint_vc_teal": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
@@ -432,11 +442,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 65.9,
-  "coverage": 0.788,
-  "area_m2": 760.89,
-  "borrowed_faces": 20,
-  "seconds": 18.6,
+  "px_per_m": 64.8,
+  "coverage": 0.767,
+  "area_m2": 767.09,
+  "borrowed_faces": 904,
+  "seconds": 28.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -449,9 +459,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.21,
-   0.032,
-   0.163,
+   0.217,
+   0.031,
+   0.167,
    0.261
   ]
  }

@@ -26,7 +26,8 @@ RUST = mats.srgb("#6B4A36")        # weathering steel (m_iron)
 EARTH = mats.srgb("#3A2E25")
 RUBBER = (0.025, 0.025, 0.027)
 CANVAS = [mats.srgb(h) for h in ("#C9BFA8", "#9FA79A", "#A9584C", "#CFC8B6", "#7F8FA0", "#BFA25E")]
-CLOTH = [mats.srgb(h) for h in ("#D8D4CA", "#9DB0C2", "#B8695C", "#E0D6B6", "#6F7F8F", "#B5C4A6", "#4A5568", "#D4A59E", "#E4E0D8")]
+CLOTH = [mats.srgb(h) for h in ("#D8D4CA", "#9DB0C2", "#B8695C", "#E0D6B6", "#6F7F8F", "#B5C4A6", "#4A5568", "#D4A59E", "#E4E0D8",
+                                 "#A8382E", "#2F4E86", "#C99A2E", "#3E6A48", "#C86A4A")]     # and the bright ones: a red shirt, a blue sheet, a yellow frock
 BIKE = [mats.srgb(h) for h in ("#2E3A44", "#7A2E2A", "#3E5C4A", "#B8B4A8", "#B9832E", "#3A4F7A", "#1D1E20")]
 RUGS = [mats.srgb(h) for h in ("#A65A42", "#C9A65E", "#5E7A78", "#D8D0BE", "#7A4A5A", "#4E5E7A", "#B88A6A")]
 CHAIR = [mats.srgb(h) for h in ("#5E6E64", "#8A5A46", "#4F5C6E", "#9A9688", "#3F4245")]
@@ -317,6 +318,11 @@ def parasol(g, x, y, z, rng, col=None, r=1.35, up=True):
     col = np.array(col or rng.choice(CANVAS))
     g.box((x - 0.24, y - 0.24, z), (x + 0.24, y + 0.24, z + 0.09), "m_stone_concrete", (0.9, 0.9, 0.9))
     g.tube([(x, y, z + 0.09), (x, y, z + 2.42)], 0.021, "m_zinc", GALV, segs=6)
+    with g.paint("canvas", base=col, slots=("m_matte",)):      # the canvas repaints per instance (docs/art/town-colour.md)
+        _parasol_canvas(g, x, y, z, rng, col, r, up)
+
+
+def _parasol_canvas(g, x, y, z, rng, col, r, up):
     if not up:
         g.lathe([(0.03, 1.05), (0.1, 1.3), (0.075, 2.15), (0.0, 2.38)], 8, "m_matte", col * 0.92, center=(x, y, z))
         return

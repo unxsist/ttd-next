@@ -33,10 +33,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 68.5,
-  "coverage": 0.651,
-  "area_m2": 9.1,
+  "coverage": 0.676,
+  "area_m2": 9.44,
   "borrowed_faces": 0,
-  "seconds": 6.9,
+  "seconds": 4.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -57,5 +57,5 @@
  },
  "part_of": "aircraft_2042_clean_a",
  "surfaces": {},
- "age": 0.35
+ "age": 0.3
 }

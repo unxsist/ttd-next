@@ -72,17 +72,19 @@ constexpr u32 kMonthTicks = 3000;  // an economy month: 100 s
 constexpr u32 kYearTicks = 36000;  // twelve of them
 
 // ---- Earthworks, bridges, tunnels (spec 01) -----------------------------------
-constexpr i32 kFillMax = 3;        // a formation may stand this far above the ground at a corner
+constexpr i32 kFillMax = 6;        // a formation may stand this far above the ground at a corner
 constexpr i32 kCutMax = 6;         // ... or this far below it
 constexpr i32 kBoreCoverMin = 3;   // ground over a tunnel floor, at every corner
 constexpr i32 kDeckHeightMax = 40;
 constexpr i32 kUnderRail = 7;      // a deck over track on the ground
+constexpr i32 kUnderRoad = 6;      // a deck over a road (docs/mechanics/19 4.1)
 constexpr i32 kUnderWater = 2;     // a deck over water
 constexpr i32 kBoreHeadroom = 7;   // a bore under anything built on the ground
 
 // ---- Building prices (spec 02 4.8, spec 06 4.1) --------------------------------
 constexpr i64 kPriceStraight = 100;
 constexpr i64 kPriceDiagonal = 71;
+constexpr i64 kRelayPercent = 50;   // relaying a piece on a new formation (docs/mechanics/19 4.5): half its price, plus the new earthworks
 constexpr i64 kPriceTurnout = 150;   // per pair of pieces of one tile that share a node
 constexpr i64 kPriceDiamond = 100;   // the two straights crossing
 constexpr i64 kEarthUnit = 40;       // per corner-level of fill or cut

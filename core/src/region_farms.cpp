@@ -22,7 +22,6 @@ struct Leaf {
     i32 x0 = 1 << 30, y0 = 1 << 30, x1 = -1, y1 = -1; // bounds
     i64 sx = 0, sy = 0;                                // sums of tile positions (the centroid)
     u32 area = 0;
-    u8 frame = 0;   // 0 along the axes, 1 along the diagonals
     u8 lie = 0;     // the rows' direction (kVarRowsMask's meaning)
     u32 farm = 0xFFFFFFFFu;
     u32 root = 0;   // after merging: the field it is part of
@@ -53,32 +52,32 @@ void Gen::farms_and_fields() {
     const auto tree = [](int t, int fallback) { return static_cast<u8>((t >= 0 ? t : fallback) + 1); };
     const Map& cm = m;
 
-    // ---- The coast's covers: beaches, shingle under the cliffs, dunes, salt marsh by the estuary ----
+    // ---- The coast's covers: beaches of varying width, dunes behind the wide ones, shingle and rock under the
+    // cliffs and headlands, salt marsh and marsh round the estuary ----
     i64 coast_tiles = 0;
-    for (i32 y = 0; y < N; ++y) {
-        const i32 c = coast[static_cast<std::size_t>(y)];
-        if (c >= N) continue;
-        const bool cl = cliff[static_cast<std::size_t>(y)] != 0;
-        const i32 dist_mouth = mouth_x >= 0 ? max_of(abs_of(c - mouth_x), abs_of(y - mouth_y)) : 1 << 20;
-        const bool estuary = dist_mouth < sc(240);
-        for (i32 d = 1; d <= (estuary ? static_cast<i32>(sc(30)) : (cl ? 8 : 4)); ++d) {
-            const i32 x = c - d;
-            if (x < 0) break;
+    for (i32 y = 0; y < N; ++y)
+        for (i32 x = 0; x < N; ++x) {
             const std::size_t t = ti(x, y);
+            if (seam[t] != 0) continue;
+            const i32 d = shore_d[t];
+            if (d > 40) continue;
             if ((mark[t] & (kMarkWater | kMarkRoad | kMarkTown)) != 0 || cm.tile(x, y).station != 0 || (cm.tile(x, y).flags & kTileBlocked) != 0) continue;
-            Tile& tl = m.tile(x, y);
+            const i32 dist_mouth = mouth_x >= 0 ? max_of(abs_of(x - mouth_x), abs_of(y - mouth_y)) : 1 << 20;
+            const bool estuary = dist_mouth < sc(260);
+            const bool cl = cliff_at(x, y);
+            const i64 bw = 1 + max_of<i64>(0, vnoise(x, y, sc(90), 305) + 300) * 5 / 1324; // the beach's width: 1 to 6 tiles
             Ground g = Ground::Grass;
-            if (estuary) g = d <= 2 + static_cast<i32>(h3(y / 6, 0, 301) % 3) ? Ground::SaltMarsh : (d < static_cast<i32>(sc(30)) * 2 / 3 ? Ground::SaltMarsh : Ground::Marsh);
-            else if (cl) g = d <= 1 ? Ground::Shingle : (cm.tile_high(x, y) - cm.tile_low(x, y) >= 3 ? Ground::Rock : Ground::Grass); // the cliff's face
-            else if (d <= 2) g = Ground::Sand;
-            else g = (h3(x, y / 3, 302) % 3 == 0) ? Ground::Scrub : Ground::Sand; // the dunes: marram and sea buckthorn
+            if (estuary && d <= 6 + static_cast<i32>(vnoise(x, y, 40, 306) * 14 / 1024 + 14)) g = d <= 2 ? Ground::SaltMarsh : (d <= 14 ? Ground::SaltMarsh : Ground::Marsh);
+            else if (cl && d <= 8) g = d <= 1 ? Ground::Shingle : (cm.tile_high(x, y) - cm.tile_low(x, y) >= 3 ? Ground::Rock : Ground::Grass); // the cliff and its foot
+            else if (!cl && d <= bw) g = Ground::Sand;
+            else if (!cl && bw >= 4 && d <= bw + 3) g = (h3(x, y / 3, 302) % 3 == 0) ? Ground::Scrub : Ground::Sand; // dunes: marram and buckthorn
             if (g == Ground::Grass) continue;
+            Tile& tl = m.tile(x, y);
             tl.ground = static_cast<u8>(g);
             tl.ground_var = static_cast<u8>((h3(x / 4, y / 4, 303) & 15) << 4);
             mark[t] |= kMarkKeep;
             ++coast_tiles;
         }
-    }
     tick(60);
 
     // ---- Farmsteads: one for every few dozen hectares, on a lane of their own ----
@@ -90,6 +89,7 @@ void Gen::farms_and_fields() {
         const Tile& t = cm.tile(x, y);
         return (t.flags & kTileBlocked) == 0 && t.station == 0 && t.road == 0 && t.track == 0;
     };
+    const auto farm_free = [&](i32 x, i32 y) { return open_tile(x, y) && (cm.tile(x, y).flags & kTileRoadReserve) == 0; }; // (no farmyard on a motorway's kept land)
     const auto near_place = [&](i32 x, i32 y) {
         i32 best = 1 << 30;
         for (const Place& p : places) best = min_of(best, max_of(abs_of(p.x - x), abs_of(p.y - y)) - p.radius);
@@ -114,7 +114,7 @@ void Gen::farms_and_fields() {
                 // A flat, dry spot with room for the yard (3 x 3).
                 bool ok = true;
                 for (i32 j = y - 2; j <= y + 2 && ok; ++j)
-                    for (i32 i = x - 2; i <= x + 2 && ok; ++i) ok = open_tile(i, j);
+                    for (i32 i = x - 2; i <= x + 2 && ok; ++i) ok = farm_free(i, j);
                 if (!ok || flatness(x, y, 3) > 2) continue;
                 // Its lane: straight to the nearest road along one of the four ways (a farm track runs
                 // straight), else round the obstacles, breadth first over open land (at most about 1.2 km).
@@ -128,7 +128,7 @@ void Gen::farms_and_fields() {
                             const i32 i = x + kEdgeDx[e] * d, j = y + kEdgeDy[e] * d;
                             if (!in_map(i, j)) break;
                             const Tile& nt = cm.tile(i, j);
-                            if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) {
+                            if (joinable_road(nt)) {
                                 best_len = d;
                                 best_e = e;
                                 break;
@@ -156,7 +156,7 @@ void Gen::farms_and_fields() {
                         const i32 nx = cx + ddx[e], ny = cy + ddy[e];
                         if (abs_of(nx - x) > R2 || abs_of(ny - y) > R2 || !in_map(nx, ny) || from[li(nx, ny)] != -2) continue;
                         const Tile& nt = cm.tile(nx, ny);
-                        if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) {
+                        if (joinable_road(nt)) {
                             from[li(nx, ny)] = static_cast<i32>(li(cx, cy));
                             hit_x = nx;
                             hit_y = ny;
@@ -199,11 +199,12 @@ void Gen::farms_and_fields() {
                 f.y = y;
                 const u32 k2 = h3(x, y, 315);
                 switch (z) {
-                case kZoneDowns: f.kind = k2 % 100 < 75 ? kFarmArable : kFarmMixed; break;
+                // Before 1960 farming was mixed and half grass; after it the arable spreads (and its fields grow).
+                case kZoneDowns: f.kind = k2 % 100 < (year < 1960 ? 45u : 75u) ? kFarmArable : kFarmMixed; break;
                 case kZoneMoor: f.kind = kFarmHill; break;
-                case kZonePlain: f.kind = k2 % 100 < 50 ? kFarmArable : (k2 % 100 < 88 ? kFarmMixed : kFarmGarden); break;
+                case kZonePlain: f.kind = k2 % 100 < (year < 1960 ? 30u : 50u) ? kFarmArable : (k2 % 100 < 88 ? kFarmMixed : kFarmGarden); break;
                 case kZoneHeath: f.kind = k2 % 100 < 50 ? kFarmMixed : kFarmDairy; break;
-                default: f.kind = k2 % 100 < 45 ? kFarmDairy : (k2 % 100 < 85 ? kFarmMixed : kFarmArable); break;
+                default: f.kind = k2 % 100 < 45 ? kFarmDairy : (k2 % 100 < (year < 1960 ? 92u : 78u) ? kFarmMixed : kFarmArable); break;
                 }
                 f.stage = static_cast<u8>((k2 >> 8) & 3);
                 const std::pair<i32, i32> lane0 = path.size() >= 2 ? path[path.size() - 2] : std::pair<i32, i32>{x, y - 1};
@@ -255,33 +256,33 @@ void Gen::farms_and_fields() {
     std::vector<u8> open(NT, 0);
     for (i32 y = 0; y < N; ++y)
         for (i32 x = 0; x < N; ++x) open[ti(x, y)] = open_tile(x, y) ? 1 : 0;
-    // Bisected tiles: a diagonal boundary runs across them (tile, the leaf on its far side).
+    // Bisected tiles (a boundary runs across them corner to corner): the tile and the field on its far side.
     std::vector<std::pair<u32, u32>> diag;
-    std::vector<u8> diag_dir(NT, 0); // 0 none, 1 NW-SE (x + y line), 2 SW-NE (x - y line)
     std::vector<Leaf> leaves;
     std::vector<u32> idx;
-    idx.reserve(NT / 2);
+    // Sixteen directions, 11.25 degrees apart, as cos and sin x 1024 (whole numbers: the same on every machine).
+    static const i32 kDirC[16] = {1024, 1004, 946, 851, 724, 569, 392, 200, 0, -200, -392, -569, -724, -851, -946, -1004};
+    static const i32 kDirS[16] = {0, 200, 392, 569, 724, 851, 946, 1004, 1024, 1004, 946, 851, 724, 569, 392, 200};
     struct Range {
         std::size_t lo, hi;
-        u8 frame;
+        u8 lie; // the block's lie, 0..15
         u32 key;
         int depth;
     };
     std::vector<Range> stack;
-    std::vector<std::pair<i32, i32>> q;
     i64 blocks = 0;
     for (i32 sy = 0; sy < N; ++sy) {
         for (i32 sx = 0; sx < N; ++sx) {
             if (open[ti(sx, sy)] != 1) continue;
             // A block: the open land reached from here without crossing a road, water or a place.
             const std::size_t lo = idx.size();
-            q.clear();
-            q.emplace_back(sx, sy);
+            idx.push_back(static_cast<u32>(ti(sx, sy))); // (the block's tiles are its own search queue)
             open[ti(sx, sy)] = 2;
-            i64 straight = 0, slant = 0;
-            for (std::size_t qi = 0; qi < q.size(); ++qi) {
-                const i32 x = q[qi].first, y = q[qi].second;
-                idx.push_back(static_cast<u32>(ti(x, y)));
+            i64 ns = 0, ew = 0, ne = 0, nw = 0, sxx = 0, syy = 0;
+            for (std::size_t qi = lo; qi < idx.size(); ++qi) {
+                const i32 x = static_cast<i32>(idx[qi] % static_cast<u32>(N)), y = static_cast<i32>(idx[qi] / static_cast<u32>(N));
+                sxx += x;
+                syy += y;
                 static const i32 ddx[4] = {1, 0, -1, 0}, ddy[4] = {0, 1, 0, -1};
                 for (int e = 0; e < 4; ++e) {
                     const i32 nx = x + ddx[e], ny = y + ddy[e];
@@ -289,36 +290,59 @@ void Gen::farms_and_fields() {
                     const std::size_t nt = ti(nx, ny);
                     if (open[nt] == 1) {
                         open[nt] = 2;
-                        q.emplace_back(nx, ny);
+                        idx.push_back(static_cast<u32>(nt));
                     } else if ((mark[nt] & kMarkRoad) != 0) { // the roads round it give it its lie
                         const u8 arms = road_edges(cm.tile(nx, ny).road);
-                        if (arms == 5 || arms == 10) ++straight;
-                        else if (arms == 3 || arms == 6 || arms == 12 || arms == 9) ++slant;
+                        if (arms == 5) ++ns;
+                        else if (arms == 10) ++ew;
+                        else if (arms == 3 || arms == 12) ++ne;
+                        else if (arms == 6 || arms == 9) ++nw;
                     }
                 }
             }
             ++blocks;
             const u32 key = h3(sx, sy, 331);
-            const u8 frame = slant > straight * 2 && slant > 6 ? 1 : (straight + slant < 12 ? static_cast<u8>(key % 3 == 0 ? 1 : 0) : 0);
-            stack.push_back(Range{lo, idx.size(), frame, key, 0});
+            const i32 bcx = static_cast<i32>(sxx / static_cast<i64>(idx.size() - lo)), bcy = static_cast<i32>(syy / static_cast<i64>(idx.size() - lo));
+            int lie = 0;
+            if (ns + ew + ne + nw >= 12) {
+                const i64 best = max_of(max_of(ns, ew), max_of(ne, nw));
+                lie = best == ew ? 0 : best == ne ? 4 : best == ns ? 8 : 12;
+            } else { // along the contour
+                const i32 gx = cm.corner(min_of(bcx + 6, N), bcy) - cm.corner(max_of(bcx - 6, 0), bcy), gy = cm.corner(bcx, min_of(bcy + 6, N)) - cm.corner(bcx, max_of(bcy - 6, 0));
+                i64 bd = -1;
+                for (int k = 0; k < 16; ++k) {
+                    const i64 d = abs_of(static_cast<i64>(-gy) * kDirC[k] + static_cast<i64>(gx) * kDirS[k]);
+                    if (d > bd) {
+                        bd = d;
+                        lie = k;
+                    }
+                }
+                if (gx == 0 && gy == 0) lie = static_cast<int>(key % 16);
+            }
+            // The old enclosures of the clay and the moor wander off their road's line; the chalk keeps to it.
+            const u8 bz = zone_at(bcx, bcy);
+            const int jitter = bz == kZoneVale || bz == kZoneMoor || bz == kZoneHeath ? 2 : 1;
+            lie = (lie + static_cast<int>((key >> 8) % static_cast<u32>(2 * jitter + 1)) - jitter + 16) & 15;
+            stack.push_back(Range{lo, idx.size(), static_cast<u8>(lie), key, 0});
             while (!stack.empty()) {
                 const Range r = stack.back();
                 stack.pop_back();
                 const std::size_t n = r.hi - r.lo;
-                // Its extents along the four line families.
-                i32 a0 = 1 << 30, a1 = -(1 << 30), b0 = 1 << 30, b1 = -(1 << 30);
+                const i64 uc = kDirC[r.lie], us = kDirS[r.lie];
+                // Extents along the lie (a) and across it (b), in doubled tile centres x 1024.
+                i64 a0 = 1LL << 60, a1 = -(1LL << 60), b0 = 1LL << 60, b1 = -(1LL << 60);
                 i64 x0 = 1 << 30, x1 = -(1 << 30), y0 = 1 << 30, y1 = -(1 << 30);
                 for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const i32 x = static_cast<i32>(idx[k] % static_cast<u32>(N)), y = static_cast<i32>(idx[k] / static_cast<u32>(N));
-                    const i32 a = r.frame == 0 ? x : x + y, b = r.frame == 0 ? y : x - y;
+                    const i64 x = idx[k] % static_cast<u32>(N), y = idx[k] / static_cast<u32>(N);
+                    const i64 a = (2 * x + 1) * uc + (2 * y + 1) * us, b = -(2 * x + 1) * us + (2 * y + 1) * uc;
                     a0 = min_of(a0, a);
                     a1 = max_of(a1, a);
                     b0 = min_of(b0, b);
                     b1 = max_of(b1, b);
-                    x0 = min_of<i64>(x0, x);
-                    x1 = max_of<i64>(x1, x);
-                    y0 = min_of<i64>(y0, y);
-                    y1 = max_of<i64>(y1, y);
+                    x0 = min_of(x0, x);
+                    x1 = max_of(x1, x);
+                    y0 = min_of(y0, y);
+                    y1 = max_of(y1, y);
                 }
                 const i32 mx = static_cast<i32>((x0 + x1) / 2), my = static_cast<i32>((y0 + y1) / 2);
                 const u8 z = zone_at(mx, my);
@@ -336,13 +360,14 @@ void Gen::farms_and_fields() {
                 if (vd < 40) want = want * 45 / 100; // closes and paddocks by the villages
                 else if (vd < 110) want = want * 75 / 100;
                 want = want * (70 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 333) % 70)) / 100;
-                const i32 ea = a1 - a0 + 1, eb = b1 - b0 + 1;
+                const i32 ea = static_cast<i32>((a1 - a0) / 2048 + 1), eb = static_cast<i32>((b1 - b0) / 2048 + 1); // tiles
                 const bool long_thin = max_of(ea, eb) > 5 * min_of(ea, eb) && max_of(ea, eb) > 40;
                 if ((static_cast<i64>(n) <= want && !long_thin) || max_of(ea, eb) < 10 || n < 40 || r.depth > 40) {
                     Leaf lf;
-                    lf.frame = r.frame;
-                    // Rows along the field's long side.
-                    lf.lie = r.frame == 0 ? (ea >= eb ? 0 : 1) : (ea >= eb ? 3 : 2);
+                    // Rows along the field's long side, to the nearest of the four row directions.
+                    const int long_dir = ea >= eb ? r.lie : (r.lie + 8) & 15;
+                    const int q4 = ((long_dir + 2) / 4) & 3; // 0 E-W, 1 NE, 2 N-S, 3 NW
+                    lf.lie = static_cast<u8>(q4 == 0 ? 0 : q4 == 2 ? 1 : q4 == 1 ? 2 : 3);
                     const u32 id = static_cast<u32>(leaves.size());
                     for (std::size_t k = r.lo; k < r.hi; ++k) {
                         const i32 x = static_cast<i32>(idx[k] % static_cast<u32>(N)), y = static_cast<i32>(idx[k] / static_cast<u32>(N));
@@ -358,56 +383,54 @@ void Gen::farms_and_fields() {
                     leaves.push_back(lf);
                     continue;
                 }
-                // Split across the longer extent, a third to two thirds of the way along.
+                // The line: across the longer extent, its normal turned a little off the lie (more on the clay),
+                // a third to two thirds of the way along; an old boundary often turns part way.
                 const bool along_a = ea >= eb;
-                const i32 lo_v = along_a ? a0 : b0, ext = along_a ? ea : eb;
-                const i32 cut = lo_v + ext * (34 + static_cast<i32>(h3(static_cast<i64>(r.key), r.depth, 335) % 33)) / 100;
-                // An old boundary often turns: from a point along it the line goes on at 45 degrees (axis frame only).
                 const u32 kk = h3(static_cast<i64>(r.key), r.depth, 341);
-                const u32 kink_pct = z == kZoneVale || z == kZoneHeath ? 55u : z == kZoneMoor || z == kZoneScarp ? 45u : z == kZoneDowns ? 20u : 12u;
-                const bool kink = r.frame == 0 && kk % 100 < kink_pct && n > 300;
-                const i32 olo = along_a ? b0 : a0, oext = along_a ? eb : ea;
-                const i32 kat = olo + oext * (35 + static_cast<i32>((kk >> 8) % 30)) / 100; // where it turns, along the other axis
-                const i32 ks = (kk >> 16) % 2 == 0 ? 1 : -1;
-                const bool kink_high = (kk >> 17) % 2 == 0; // it turns beyond kat (or before it)
-                // A tile's side of the line, from doubled coordinates so a diagonal line through tile corners lands on
-                // the centres of the tiles it bisects (0: bisected).
+                const int crook = (z == kZoneVale || z == kZoneMoor || z == kZoneHeath) ? ((kk >> 4) % 3 != 0 ? 1 : 0) : ((kk >> 4) % 4 == 0 ? 1 : 0);
+                const int nd = ((along_a ? r.lie : r.lie + 8) + static_cast<int>((kk >> 8) % static_cast<u32>(2 * crook + 1)) - crook + 32) & 15;
+                const i64 n1c = kDirC[nd], n1s = kDirS[nd];
+                // The tiles' spread along the line's normal, and along the line (for where it turns).
+                const u32 kink_pct = z == kZoneVale || z == kZoneHeath ? 32u : z == kZoneMoor || z == kZoneScarp ? 25u : z == kZoneDowns ? 10u : 6u;
+                const bool kink = (kk >> 12) % 100 < kink_pct && n > 300;
+                i64 p0 = 1LL << 60, p1 = -(1LL << 60), qmin = 1LL << 60, qmax = -(1LL << 60);
+                for (std::size_t k = r.lo; k < r.hi; ++k) {
+                    const i64 x2 = 2 * static_cast<i64>(idx[k] % static_cast<u32>(N)) + 1, y2 = 2 * static_cast<i64>(idx[k] / static_cast<u32>(N)) + 1;
+                    const i64 pp = x2 * n1c + y2 * n1s, qq = -x2 * n1s + y2 * n1c;
+                    p0 = min_of(p0, pp);
+                    p1 = max_of(p1, pp);
+                    qmin = min_of(qmin, qq);
+                    qmax = max_of(qmax, qq);
+                }
+                const i64 cut = p0 + (p1 - p0) * (34 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 335) % 33)) / 100;
+                const i64 qk = kink ? qmin + (qmax - qmin) * (35 + static_cast<i64>((kk >> 20) % 30)) / 100 : 0;
+                const int turn = 2 + static_cast<int>((kk >> 24) % 3); // 22.5 to 45 degrees
+                const int nd2 = (nd + (((kk >> 27) & 1) != 0 ? turn : -turn) + 16) & 15;
+                const i64 n2c = kDirC[nd2], n2s = kDirS[nd2];
+                // The second line meets the first at the turn: cut2 = n2 . P_k, P_k = (cut n1 + qk t1) / 1024^2.
+                const i64 cut2 = kink ? (cut * ((n2c * n1c + n2s * n1s) / 1024) + qk * ((-n2c * n1s + n2s * n1c) / 1024)) / 1024 : 0;
+                const bool kink_high = ((kk >> 28) & 1) != 0;
                 const auto side = [&](u32 t) {
-                    const i32 x = static_cast<i32>(t % static_cast<u32>(N)), y = static_cast<i32>(t / static_cast<u32>(N));
-                    if (r.frame == 0) {
-                        const i32 a = along_a ? x : y, b = along_a ? y : x;
-                        if (!kink || (kink_high ? b < kat : b >= kat)) return a < cut ? -1 : 1;
-                        // The turned part: a - ks * (b - kat) = cut, through tile corners.
-                        const i32 c2 = (2 * a + 1) - ks * (2 * b + 1 - 2 * kat);
-                        return c2 < 2 * cut ? -1 : (c2 == 2 * cut ? 0 : 1);
+                    const i64 x = t % static_cast<u32>(N), y = t / static_cast<u32>(N);
+                    if (kink) {
+                        const i64 qq = -(2 * x + 1) * n1s + (2 * y + 1) * n1c;
+                        if (kink_high ? qq >= qk : qq < qk) return (2 * x + 1) * n2c + (2 * y + 1) * n2s < cut2;
                     }
-                    const i32 v = along_a ? x + y : x - y; // the tile's centre is at v + 1 (x + y) or v (x - y), doubled
-                    const i32 c2 = along_a ? 2 * v + 2 : 2 * v;
-                    return c2 < 2 * cut ? -1 : (c2 == 2 * cut ? 0 : 1);
-                };
-                // Which diagonal a bisected tile holds: 1 north-west to south-east (an x + y line), 2 south-west to north-east.
-                const auto diag_of = [&]() -> u8 {
-                    if (r.frame == 1) return along_a ? 1 : 2;
-                    // a - ks * b: along_a (a = x): x - ks y; else (a = y): y - ks x.
-                    if (along_a) return ks > 0 ? 2 : 1;
-                    return ks > 0 ? 2 : 1;
+                    return (2 * x + 1) * n1c + (2 * y + 1) * n1s < cut;
                 };
                 std::size_t mid = r.lo;
-                for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const int s = side(idx[k]);
-                    if (s <= 0) {
-                        if (s == 0) diag_dir[idx[k]] = diag_of();
+                for (std::size_t k = r.lo; k < r.hi; ++k)
+                    if (side(idx[k])) {
                         std::swap(idx[k], idx[mid]);
                         ++mid;
                     }
-                }
-                if (mid == r.lo || mid == r.hi) { // no split possible here: a leaf
-                    stack.push_back(Range{r.lo, r.hi, r.frame, r.key, 99});
+                if (mid - r.lo < 20 || r.hi - mid < 20) { // no useful split here: a leaf
+                    stack.push_back(Range{r.lo, r.hi, r.lie, r.key, 99});
                     continue;
                 }
                 const u32 ka = h3(static_cast<i64>(r.key), r.depth, 337), kb = h3(static_cast<i64>(r.key), r.depth, 339);
-                stack.push_back(Range{mid, r.hi, r.frame, kb, r.depth + 1});
-                stack.push_back(Range{r.lo, mid, r.frame, ka, r.depth + 1});
+                stack.push_back(Range{mid, r.hi, r.lie, kb, r.depth + 1});
+                stack.push_back(Range{r.lo, mid, r.lie, ka, r.depth + 1});
             }
             idx.resize(lo); // (the block's tiles are no longer needed)
         }
@@ -418,32 +441,27 @@ void Gen::farms_and_fields() {
     }
     std::vector<u32>().swap(idx);
     std::vector<u8>().swap(open);
-    // The far side of every bisected tile. A north-west to south-east diagonal (1) has a south-west half
-    // (its S and W edges) and a north-east half (N, E); a south-west to north-east one (2) a north-west
-    // half (N, W) and a south-east half (S, E). The tile is the leaf of the half it shares with its
-    // neighbours; diag_dir becomes the far half: 1 NE, 3 SW, 2 SE, 4 NW.
+    std::vector<u8> diag_dir(NT, 0); // the far half: 1 N and E, 3 S and W (a north-west to south-east diagonal); 2 S and E, 4 N and W
+    // Corners cut: where a field's boundary steps round a tile (two neighbouring edges of the tile border
+    // the same other field, the other two its own), the boundary runs across the tile's diagonal instead,
+    // so a boundary at any angle is a chain of straight and diagonal pieces, not a staircase.
     for (i32 y = 0; y < N; ++y)
         for (i32 x = 0; x < N; ++x) {
             const std::size_t t = ti(x, y);
-            if (diag_dir[t] == 0) continue;
             const u32 me = leaf_of[t];
+            if (me == 0xFFFFFFFFu) continue;
             const auto leaf_at = [&](i32 i, i32 j) { return in_map(i, j) ? leaf_of[ti(i, j)] : 0xFFFFFFFFu; };
             const u32 ln = leaf_at(x, y + 1), le = leaf_at(x + 1, y), ls = leaf_at(x, y - 1), lw = leaf_at(x - 1, y);
+            const auto other = [&](u32 l) { return l != me && l != 0xFFFFFFFFu; };
             u8 farside = 0;
-            u32 other = 0xFFFFFFFFu;
-            if (diag_dir[t] == 1) {
-                if (ls == me || lw == me) { farside = 1; other = le != me ? le : ln; }      // holds the south-west half
-                else { farside = 3; other = lw != me ? lw : ls; }
-            } else {
-                if (ln == me || lw == me) { farside = 2; other = le != me ? le : ls; }      // holds the north-west half
-                else { farside = 4; other = lw != me ? lw : ln; }
-            }
-            if (me == 0xFFFFFFFFu || other == 0xFFFFFFFFu || other == me) {
-                diag_dir[t] = 0;
-                continue;
-            }
+            u32 o = 0xFFFFFFFFu;
+            if (other(ln) && ln == le && !other(ls) && !other(lw) && ls == me && lw == me) { farside = 1; o = ln; }
+            else if (other(ls) && ls == lw && !other(ln) && !other(le) && ln == me && le == me) { farside = 3; o = ls; }
+            else if (other(ls) && ls == le && !other(ln) && !other(lw) && ln == me && lw == me) { farside = 2; o = ls; }
+            else if (other(ln) && ln == lw && !other(ls) && !other(le) && ls == me && le == me) { farside = 4; o = ln; }
+            if (farside == 0) continue;
             diag_dir[t] = farside;
-            diag.emplace_back(static_cast<u32>(t), other);
+            diag.emplace_back(static_cast<u32>(t), o);
         }
     tick(580);
 
@@ -479,7 +497,7 @@ void Gen::farms_and_fields() {
         const u8 z = zone_at(cx, cy);
         const u32 r = h3(cx, cy, 351);
         const u32 pct = r % 100;
-        const i32 hgt = hd[ci(cx, cy)];
+        const i32 hgt = cm.corner(cx, cy);
         const i32 steep = flatness(cx, cy, 4);
         const bool wet = wet_near(cx, cy, 4) && hgt <= 12;
         const i32 vd = near_place(cx, cy);
@@ -488,7 +506,12 @@ void Gen::farms_and_fields() {
         const i64 forest_field = fbm(cx, cy, sc(900), 3, 353);
         const i64 wood_want = (z == kZoneScarp ? 560 : 0) + (steep >= 8 ? 380 : steep >= 6 ? 140 : 0) + (forest_field > 300 ? 300 : forest_field > 240 ? 120 : 0) +
                               (z == kZoneVale ? 45 : z == kZoneMoor ? 25 : z == kZoneHeath ? 90 : 15);
-        lf.tone = static_cast<u8>((r >> 12) & 15);
+        // One farmer, one seed merchant: a farm's fields share a tone family (its base, a step or two either
+        // way); the next farm has another.
+        {
+            const i32 base = lf.farm != 0xFFFFFFFFu ? static_cast<i32>(h3(farms[lf.farm].x, farms[lf.farm].y, 355) % 16) : static_cast<i32>((r >> 12) & 15);
+            lf.tone = static_cast<u8>(clamp_of<i32>(base + static_cast<i32>((r >> 12) % 5) - 2, 0, 15));
+        }
         if (static_cast<i64>((r >> 8) % 1000) < wood_want && !(wet && pct < 60)) {
             lf.use = static_cast<u8>(Ground::ForestFloor);
             const u32 t2 = (r >> 16) % 10;
@@ -518,19 +541,30 @@ void Gen::farms_and_fields() {
         } else {
             const u32 c = (r >> 7) % 100;
             Ground g = Ground::Pasture;
+            // The mix as the land looks in late spring (the game's season): mostly green, bare earth only where
+            // something is sown late; rape (5-10 % of arable from 1970) the one acid-yellow accent.
+            const bool late = year >= 1960;
             switch (fk) {
-            case kFarmDairy: g = c < 66 ? Ground::Pasture : c < 80 ? Ground::Meadow : c < 92 ? (maize && c >= 86 ? Ground::FieldMaize : Ground::FieldCereal) : Ground::FieldRoots; break;
+            case kFarmDairy:
+                g = c < 64 ? Ground::Pasture : c < 82 ? Ground::Meadow : c < 90 ? Ground::FieldCereal : c < 96 ? (maize ? Ground::FieldMaize : Ground::FieldCereal) : Ground::FieldRoots;
+                break;
             case kFarmArable:
-                g = c < 52 ? Ground::FieldCereal : c < 68 ? (rape ? Ground::FieldRapeseed : Ground::FieldCereal) : c < 77 ? Ground::FieldRoots : c < 84 ? Ground::FieldPotato
-                  : c < 91 ? Ground::FieldPloughed : c < 93 ? Ground::FieldFlax : (maize ? Ground::FieldMaize : Ground::FieldCereal);
+                g = c < 62 ? Ground::FieldCereal : c < 70 ? (rape ? Ground::FieldRapeseed : Ground::FieldCereal) : c < 74 ? Ground::FieldRoots : c < 78 ? Ground::FieldPotato
+                  : c < 84 ? Ground::FieldPloughed : c < 86 ? Ground::FieldFlax : c < 90 ? (maize ? Ground::FieldMaize : Ground::FieldCereal) : Ground::Meadow; // (a grass ley)
                 break;
             case kFarmHill: g = c < 75 ? Ground::Pasture : c < 92 ? Ground::Meadow : Ground::Scrub; break;
             case kFarmGarden:
-                g = c < 30 ? Ground::FieldPotato : c < 40 ? (year >= 1900 ? Ground::FieldBulbs : Ground::FieldRoots) : c < 62 ? Ground::FieldRoots : c < 85 ? Ground::FieldCereal : Ground::FieldPloughed;
+                g = c < 25 ? Ground::FieldPotato : c < 37 ? (year >= 1900 ? Ground::FieldBulbs : Ground::FieldRoots) : c < 49 ? Ground::FieldRoots : c < 74 ? Ground::FieldCereal
+                  : c < 82 ? Ground::FieldPloughed : Ground::Pasture;
                 break;
-            default: // mixed
-                g = c < 34 ? Ground::FieldCereal : c < 62 ? Ground::Pasture : c < 70 ? Ground::FieldRoots : c < 76 ? Ground::FieldPotato : c < 84 ? Ground::Meadow
-                  : c < 90 ? (rape ? Ground::FieldRapeseed : Ground::FieldPloughed) : c < 92 ? Ground::FieldFlax : (maize ? Ground::FieldMaize : Ground::FieldCereal);
+            default: // mixed: half grass before 1960, more corn after
+                if (!late)
+                    g = c < 34 ? Ground::Pasture : c < 48 ? Ground::Meadow : c < 84 ? Ground::FieldCereal : c < 89 ? Ground::FieldRoots : c < 92 ? Ground::FieldPotato
+                      : c < 96 ? Ground::FieldPloughed : c < 98 ? Ground::FieldFlax : Ground::FieldCereal;
+                else
+                    g = c < 26 ? Ground::Pasture : c < 36 ? Ground::Meadow : c < 76 ? Ground::FieldCereal : c < 83 ? (rape ? Ground::FieldRapeseed : Ground::FieldCereal)
+                      : c < 87 ? Ground::FieldRoots : c < 90 ? Ground::FieldPotato : c < 94 ? Ground::FieldPloughed : c < 98 ? (maize ? Ground::FieldMaize : Ground::FieldCereal)
+                      : Ground::FieldFlax;
                 break;
             }
             lf.use = static_cast<u8>(g);
@@ -630,37 +664,39 @@ void Gen::farms_and_fields() {
                 }
             }
         }
-    // Ragged wood edges: scrub and thin trees where a wood meets the open, now in, now out.
+    // Ragged wood edges: scrub and thin trees where a wood meets the open, now in, now out (decided on the
+    // ground as it was, then applied).
     {
         const u8 FF = static_cast<u8>(Ground::ForestFloor);
-        std::vector<u8> was(NT, 0);
-        for (i32 y = 0; y < N; ++y)
-            for (i32 x = 0; x < N; ++x) was[ti(x, y)] = cm.tile(x, y).ground == FF ? 1 : 0;
+        struct Edit {
+            u32 t;
+            u8 ground, type, density;
+        };
+        std::vector<Edit> edits;
         for (i32 y = 1; y < N - 1; ++y)
             for (i32 x = 1; x < N - 1; ++x) {
                 const u32 l = leaf_of[ti(x, y)];
                 if (l == 0xFFFFFFFFu) continue;
-                const bool wood = was[ti(x, y)] != 0;
+                const bool wood = cm.tile(x, y).ground == FF;
                 int from = -1;
                 for (int e = 0; e < 4 && from < 0; ++e) {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
                     if (leaf_of[ti(nx, ny)] == 0xFFFFFFFFu) continue;
-                    if ((was[ti(nx, ny)] != 0) != wood) from = e;
+                    if ((cm.tile(nx, ny).ground == FF) != wood) from = e;
                 }
                 if (from < 0) continue;
                 const i64 v = vnoise(x, y, 4, 367) + vnoise(x, y, 13, 368) / 2;
-                Tile& t = m.tile(x, y);
-                if (wood && v > 250) { // the wood thins to scrub
-                    t.ground = static_cast<u8>(Ground::Scrub);
-                    if (v > 600) t.forest_density = 0;
-                    else t.forest_density = 95;
-                } else if (!wood && v > 420 && t.ground != static_cast<u8>(Ground::Heath)) { // trees and bramble creep into the field's edge
-                    const Tile& src = cm.tile(x + kEdgeDx[from], y + kEdgeDy[from]);
-                    t.ground = static_cast<u8>(Ground::Scrub);
-                    t.forest_type = src.forest_type;
-                    t.forest_density = 100;
-                }
+                const Tile& t = cm.tile(x, y);
+                if (wood && v > 250) edits.push_back(Edit{static_cast<u32>(ti(x, y)), static_cast<u8>(Ground::Scrub), t.forest_type, static_cast<u8>(v > 600 ? 0 : 95)});
+                else if (!wood && v > 420 && t.ground != static_cast<u8>(Ground::Heath))
+                    edits.push_back(Edit{static_cast<u32>(ti(x, y)), static_cast<u8>(Ground::Scrub), cm.tile(x + kEdgeDx[from], y + kEdgeDy[from]).forest_type, 100});
             }
+        for (const Edit& e : edits) {
+            Tile& t = m.tile_at(e.t);
+            t.ground = e.ground;
+            t.forest_type = e.type;
+            t.forest_density = e.density;
+        }
     }
     tick(720);
 
@@ -756,6 +792,25 @@ void Gen::farms_and_fields() {
         ++hedge_pieces;
     }
     tick(860);
+
+    // ---- Hedgerow standards: an oak (an ash, a field maple) every few tiles along a hedgerow, standing in the
+    // tile beside it (tile forest, sparse): from height they break the fields as real hedgerow trees do ----
+    i64 standards = 0;
+    for (i32 y = 1; y < N - 1; ++y)
+        for (i32 x = 1; x < N - 1; ++x) {
+            Tile& t = m.tile(x, y);
+            if (t.forest_density != 0 || t.ground == static_cast<u8>(Ground::ForestFloor) || t.ground == static_cast<u8>(Ground::Water)) continue;
+            int edge = -1;
+            if (hedge_south(t) == kHedgeRow) edge = kEdgeS;
+            else if (hedge_west(t) == kHedgeRow) edge = kEdgeW;
+            else if (hedge_diagonal(t) == kHedgeRow) edge = 4;
+            if (edge < 0 || !hedge_tree_at(x, y, edge)) continue;
+            const u32 r = h3(x, y, 381);
+            t.forest_type = tree(r % 10 < 7 ? oak : (r % 10 < 9 ? lime : beech), oak);
+            t.forest_density = static_cast<u8>(55 + r % 30);
+            ++standards;
+        }
+    note("hedgerow standards " + std::to_string(standards));
 
     // ---- The rivers' banks: willows and alders in lines, reeds, wet grass ----
     i64 bank_trees = 0;

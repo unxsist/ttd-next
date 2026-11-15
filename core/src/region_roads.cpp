@@ -102,7 +102,7 @@ void Gen::prepare_ways() {
                     water += (mk & kMarkWater) != 0 ? 1 : 0;
                     sea += (mk & kMarkSea) != 0 ? 1 : 0;
                     road += w->map.tile(x, y).road != 0 ? 1 : 0;
-                    hsum += hd[ci(x, y)];
+                    hsum += w->map.corner(x, y);
                 }
             cell_h[c] = static_cast<i16>(hsum / (C * C));
             if (sea > 0) {
@@ -308,6 +308,34 @@ int Gen::lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int sur
     return built;
 }
 
+// Lays a polyline (tiles) with the road model's own tool (eight headings, big curves at its bends, bridges
+// over water); a line the tool refuses is laid in halves, and a single leg it refuses by lay_path.
+int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int surface, std::vector<std::pair<i32, i32>>* laid) {
+    if (line.size() < 2) return 0;
+    std::vector<std::pair<i32, i32>> mm;
+    for (const auto& t : line) mm.emplace_back(t.first * kTileMm, t.second * kTileMm + kHalfTileMm); // west edge midpoints: they snap exactly
+    tool::RoadDragOptions opt;
+    opt.cls = cls;
+    opt.surface = surface;
+    opt.bridges = true;
+    opt.curve_radius_m = road_curves ? 0 : -1;
+    Command c = tool::road_polyline(w->map, mm, opt);
+    if (!c.ext.empty() && w->plan(c).ok() && w->execute(c).ok()) {
+        std::vector<RoadItem> items;
+        road_items_of(c, items);
+        if (laid != nullptr)
+            for (const RoadItem& it : items) laid->emplace_back(it.x, it.y);
+        return static_cast<int>(items.size());
+    }
+    if (line.size() >= 3) {
+        const std::size_t mid = line.size() / 2;
+        std::vector<std::pair<i32, i32>> a(line.begin(), line.begin() + static_cast<std::ptrdiff_t>(mid) + 1), b(line.begin() + static_cast<std::ptrdiff_t>(mid), line.end());
+        const int first = lay_polyline(a, cls, surface, laid); // (in this order on every compiler)
+        return first + lay_polyline(b, cls, surface, laid);
+    }
+    return lay_path(octi_path(line), cls, surface, laid);
+}
+
 // ---- Motorways (from 1960): routed first, so every other road meets them at a bridge or an interchange ----
 // The cities joined (the nearest pair from 1960, all of them from 1975, each to its biggest town from 2000),
 // over 64 m cells that keep well clear of every other place, climb little and cross rivers where narrow;
@@ -315,7 +343,7 @@ int Gen::lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int sur
 // (roads-core), the routes kept in `motorway_lines` to lay again as class 5.
 void Gen::plan_motorways() {
     motorway_lines.clear();
-    if (year < 1960) return;
+    motorway_years.clear();
     std::vector<int> cities, towns;
     for (std::size_t k = 0; k < places.size(); ++k) {
         if (places[k].rank == 0) cities.push_back(static_cast<int>(k));
@@ -327,8 +355,12 @@ void Gen::plan_motorways() {
         const Place& q = places[static_cast<std::size_t>(b)];
         return isqrt64(static_cast<i64>(p.x - q.x) * (p.x - q.x) + static_cast<i64>(p.y - q.y) * (p.y - q.y));
     };
+    // Every link the region will get, with the year it opens (whatever the start year: a game started
+    // earlier gets them as plans that roads-core's yearly step lays): the nearest two cities first (the
+    // 1960s), the rest of the cities' neighbourhood graph (1970s-80s), each city to its biggest town (1995-2010).
     std::vector<std::pair<int, int>> links;
-    if (year < 1975) {
+    std::vector<i32> link_year;
+    {
         i64 best = -1;
         std::pair<int, int> bp{-1, -1};
         for (std::size_t i = 0; i < cities.size(); ++i)
@@ -338,22 +370,26 @@ void Gen::plan_motorways() {
                     bp = {cities[i], cities[j]};
                 }
         links.push_back(bp);
-    } else {
+        link_year.push_back(1960 + static_cast<i32>(h3(bp.first, bp.second, 241) % 7));
         for (std::size_t i = 0; i < cities.size(); ++i)
             for (std::size_t j = i + 1; j < cities.size(); ++j) {
+                if (std::make_pair(cities[i], cities[j]) == bp) continue;
                 const i64 d = dist(cities[i], cities[j]);
                 bool ok = true;
                 for (std::size_t k = 0; k < cities.size() && ok; ++k)
                     if (k != i && k != j) ok = max_of(dist(cities[i], cities[k]), dist(cities[j], cities[k])) >= d;
-                if (ok) links.emplace_back(cities[i], cities[j]);
+                if (!ok) continue;
+                links.emplace_back(cities[i], cities[j]);
+                link_year.push_back(1971 + static_cast<i32>(h3(cities[i], cities[j], 243) % 15));
             }
-        if (year >= 2000)
-            for (const int c : cities) {
-                int best = -1;
-                for (const int t : towns)
-                    if (dist(c, t) < N / 3 && (best < 0 || places[static_cast<std::size_t>(t)].people > places[static_cast<std::size_t>(best)].people)) best = t;
-                if (best >= 0) links.emplace_back(c, best);
-            }
+        for (const int c : cities) {
+            int bt = -1;
+            for (const int t : towns)
+                if (dist(c, t) < N / 3 && (bt < 0 || places[static_cast<std::size_t>(t)].people > places[static_cast<std::size_t>(bt)].people)) bt = t;
+            if (bt < 0) continue;
+            links.emplace_back(c, bt);
+            link_year.push_back(1995 + static_cast<i32>(h3(c, bt, 245) % 16));
+        }
     }
     const i32 C = 8, G = N / C;
     const auto cid = [&](i32 i, i32 j) { return static_cast<std::size_t>(j) * static_cast<std::size_t>(G) + static_cast<std::size_t>(i); };
@@ -383,7 +419,7 @@ void Gen::plan_motorways() {
         const auto avoid = [&](i32 cx, i32 cy) {
             i32 pen = 0;
             for (const Place& p : places) {
-                const i32 r = p.radius + (p.rank <= 1 ? 24 : 12);
+                const i32 r = (p.rank <= 1 ? p.radius * 3 / 2 + 16 : p.radius + 12); // clear of the towns' plans too
                 if (abs_of(p.x - cx) < r && abs_of(p.y - cy) < r) pen = max_of(pen, p.rank <= 1 ? 3000 : 600);
             }
             return pen;
@@ -429,14 +465,34 @@ void Gen::plan_motorways() {
         cells.front() = {ax, ay};
         cells.back() = {bx, by};
         motorway_lines.push_back(simplify(cells, 16));
+        motorway_years.push_back(link_year[li]);
     }
     // Laid now as marked arterials (the road model's class 5 to come), before any other road.
     i64 tiles = 0;
-    for (const auto& line : motorway_lines) {
+    for (std::size_t k = 0; k < motorway_lines.size(); ++k) {
+        if (motorway_years[k] > year) continue; // a plan for later (roads-core lays it in its year)
+        const auto& line = motorway_lines[k];
         std::vector<std::pair<i32, i32>> laid;
-        tiles += lay_path(octi_path(line), kRoadArterial, kSurfaceMarked, &laid); // (its cells are not made cheap: no road runs along a motorway)
+        tiles += lay_polyline(line, kRoadMotorway, road_era_surface(kRoadMotorway, year), &laid);
+        // No road runs along a motorway: its cells cost a road eight times as much (it still crosses, on a bridge).
+        for (const auto& t : laid) {
+            const std::size_t c = static_cast<std::size_t>(t.second / 4) * static_cast<std::size_t>(N / 4) + static_cast<std::size_t>(t.first / 4);
+            if (c < cell_cost.size() && cell_cost[c] > 0) cell_cost[c] = static_cast<i16>(min_of<i32>(cell_cost[c] * 8, 30000));
+        }
     }
-    note("motorways: " + std::to_string(motorway_lines.size()) + " routes, " + std::to_string(tiles) + " tiles (as arterials until the motorway class lands)");
+    // The links of later years: roads-core's plans (api.md 24.6). The road authority keeps their land now (no
+    // houses there) and lays each in its year in a running game.
+    int planned = 0;
+    for (std::size_t k = 0; k < motorway_lines.size(); ++k) {
+        if (motorway_years[k] <= year || motorway_lines[k].size() < 2) continue;
+        std::vector<std::pair<i32, i32>> mm;
+        for (const auto& t : motorway_lines[k]) mm.emplace_back(t.first * kTileMm, t.second * kTileMm + kHalfTileMm);
+        if (w->execute(cmd::plan_motorway(motorway_years[k], -1, mm)).ok()) ++planned;
+    }
+    int open_now = 0;
+    for (const i32 y : motorway_years) open_now += y <= year ? 1 : 0;
+    note("motorway plans for later years: " + std::to_string(planned));
+    note("motorways: " + std::to_string(motorway_lines.size()) + " links planned, " + std::to_string(open_now) + " open by the start year, " + std::to_string(tiles) + " tiles");
 }
 
 // ---- The network ----
@@ -495,13 +551,12 @@ void Gen::road_network() {
             ++failed;
             continue;
         }
-        // Straightened where the land lets it: main roads sweep, lanes wander.
-        const i32 tol = e.cls >= kRoadArterial ? 5 : e.cls == kRoadMain ? 4 : e.cls == kRoadStreet ? 3 : 2;
+        // Straightened where the land lets it: each leg becomes a run and a run at 45 degrees joined by a big curve.
+        const i32 tol = e.cls >= kRoadArterial ? 8 : e.cls == kRoadMain ? 6 : e.cls == kRoadStreet ? 4 : 3;
         const std::vector<std::pair<i32, i32>> line = simplify(cells, tol);
-        const std::vector<std::pair<i32, i32>> path = octi_path(line);
         const int surface = e.cls >= kRoadMain ? (year >= 1925 ? kSurfaceTarmac : kSurfaceSetts) : (e.cls == kRoadStreet ? (year >= 1935 ? kSurfaceTarmac : kSurfaceGravel) : (year >= 1960 ? kSurfaceGravel : kSurfaceEarth));
         std::vector<std::pair<i32, i32>> laid;
-        const int t = lay_path(path, e.cls, e.cls == kRoadArterial && year >= 1950 ? kSurfaceMarked : surface, &laid);
+        const int t = lay_polyline(line, e.cls, e.cls == kRoadArterial && year >= 1950 ? kSurfaceMarked : surface, &laid);
         cells_take_road(laid);
         tiles += t;
         if (t > 0) ++built;

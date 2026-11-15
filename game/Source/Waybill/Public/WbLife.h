@@ -96,6 +96,8 @@ private:
 	{
 		int32 Kind = -1, Slot = -1;
 		FName Placed;                            // the id the map placed (its role may be read off it)
+		FName Cast;                              // the figure it plays (the placed id, or what Recast made it), before the era dresses it
+		bool bRedress = false;                   // its era's clothes differ from what it wears: it changes when out of sight
 		uint32 Seed = 0, Rng = 1;
 		float Scale = 1.0f;
 		bool bOnWater = false;
@@ -187,6 +189,17 @@ private:
 	void Draw(double Alpha, bool bCut);
 	void AssignRoles();
 	bool Recast(FAgent& A, const TCHAR* Asset);      // the same person, drawn as another figure (the smith at the smithy)
+
+	// ---- WbLifeWardrobe.cpp: the clothes of the year ----
+	/** The figure that plays Cast in this year's clothes (person_<year>_<pool>_<letter>); Cast itself in its own era or when no era set is
+	 *  imported; NAME_None when the figure has no place in this year (a smith at his anvil in 2040). Seed: the person's own, so it is stable. */
+	FName Dress(FName Cast, uint32 Seed, bool bChild) const;
+	/** The game's year (or the tune's decade.year), and 1905 before the railway is read. */
+	int32 WardrobeYear() const;
+	/** Everybody into the clothes of WardrobeYear(): at once (bNow: before the first frame), or as each goes out of sight. */
+	void Redress(bool bNow);
+	void StepWardrobe(double RealDt);
+	bool Wear(FAgent& A, FName Asset);               // the same person in another figure, its slot given back; false when there is none
 	void StepReview(FAgent& A, double Dt);
 	bool Walk(FAgent& A, double Dt);                 // true when it has arrived
 	bool Stand(FAgent& A, double Dt);                // true when its time is up
@@ -257,6 +270,9 @@ private:
 	uint32 MapSeed = 1;
 
 	double Clock = 0.0;          // game seconds
+	int32 DressedYear = 0;       // the year everybody's clothes were last chosen for
+	double WardrobeCheck = 0.0;  // real seconds until the year is next looked at
+	int32 Undressed = 0;         // people still to change into this year's clothes
 	int64 StepsDone = 0;
 	// rail (the decades): on a large map a route costs about 2 ms to plan; a frame plans a few, near the camera only.
 	int32 RoutesThisFrame = 0;

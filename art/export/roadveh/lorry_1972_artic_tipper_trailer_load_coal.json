@@ -1,0 +1,90 @@
+{
+ "id": "lorry_1972_artic_tipper_trailer_load_coal",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.18,
+   -3.97,
+   2.0382
+  ],
+  "max": [
+   1.18,
+   4.21,
+   2.726
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1724,
+ "materials": [
+  "m_coal",
+  "m_coal_bright"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 184404,
+ "problems": [],
+ "notes": "a load of lorry_1972_artic_tipper_trailer (kind cargo): same origin as the body; hide it when the vehicle is empty",
+ "part_kind": "cargo",
+ "wmask": {
+  "file": "lorry_1972_artic_tipper_trailer_load_coal_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 57.9,
+  "coverage": 0.287,
+  "area_m2": 22.46,
+  "borrowed_faces": 0,
+  "seconds": 1.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.014,
+   0.016,
+   0.001,
+   0.991
+  ]
+ },
+ "part_of": "lorry_1972_artic_tipper_trailer",
+ "surfaces": {
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal_bright": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.65,
+ "cargo": [
+  "coal"
+ ]
+}

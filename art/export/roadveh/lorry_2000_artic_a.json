@@ -2,16 +2,16 @@
  "id": "lorry_2000_artic_a",
  "category": "roadveh",
  "footprint_tiles": null,
- "length": 5.725,
+ "length": 5.846,
  "bounds": {
   "min": [
-   -1.5453,
-   -3.005,
-   0.42
+   -1.57,
+   -3.08,
+   0.3
   ],
   "max": [
-   1.5453,
-   2.72,
+   1.57,
+   2.766,
    3.95
   ]
  },
@@ -65,74 +65,74 @@
  ],
  "anchors": {
   "light_head_l": [
-   -0.87,
-   -3.03,
-   0.71
+   -0.96,
+   -2.95,
+   0.66
   ],
   "light_head_r": [
-   0.87,
-   -3.03,
-   0.71
-  ],
-  "light_tail_l": [
-   -0.95,
-   2.7,
-   0.74
-  ],
-  "light_tail_r": [
-   0.95,
-   2.7,
-   0.74
-  ],
-  "light_brake_l": [
-   -0.95,
-   2.7,
-   0.7
-  ],
-  "light_brake_r": [
-   0.95,
-   2.7,
-   0.7
+   0.96,
+   -2.95,
+   0.66
   ],
   "indicator_fl": [
-   -1.13,
-   -3.02,
-   0.88
+   -1.11,
+   -2.88,
+   1.52
   ],
   "indicator_fr": [
-   1.13,
-   -3.02,
-   0.88
+   1.11,
+   -2.88,
+   1.52
   ],
-  "indicator_rl": [
-   -0.95,
-   2.7,
-   0.8
-  ],
-  "indicator_rr": [
-   0.95,
-   2.7,
-   0.8
-  ],
-  "exhaust": [
-   0.7,
-   0.85,
-   3.3
+  "driver": [
+   -0.625,
+   -2.27,
+   2.46
   ],
   "door_l_1": [
    -1.25,
-   -1.2,
-   0.5
+   -1.87,
+   0.72
   ],
   "door_r_1": [
    1.25,
-   -1.2,
-   0.5
+   -1.87,
+   0.72
   ],
-  "driver": [
-   -0.6,
-   -1.4,
-   2.35
+  "light_tail_l": [
+   -1.1,
+   2.77,
+   0.99
+  ],
+  "light_tail_r": [
+   1.1,
+   2.77,
+   0.99
+  ],
+  "light_brake_l": [
+   -1.1,
+   2.77,
+   0.93
+  ],
+  "light_brake_r": [
+   1.1,
+   2.77,
+   0.93
+  ],
+  "indicator_rl": [
+   -0.97,
+   2.77,
+   0.99
+  ],
+  "indicator_rr": [
+   0.97,
+   2.77,
+   0.99
+  ],
+  "exhaust": [
+   0.62,
+   -0.63,
+   3.9
   ],
   "hitch": [
    0.0,
@@ -140,34 +140,37 @@
    1.16
   ]
  },
- "tris": 9040,
+ "tris": 14586,
  "materials": [
-  "m_car_paint",
-  "nosnow_black",
   "m_lorry_paint",
-  "glass_car",
-  "nosnow_black_rubber",
+  "nosnow_black",
   "m_car_trim",
   "emit_head",
   "emit_indicator",
+  "glass_car",
   "nosnow_steel",
+  "m_alu",
+  "m_chrome",
+  "nosnow_black_rubber",
+  "m_lorry_paint2",
+  "nosnow_rubber",
   "emit_tail"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 664300,
+ "bytes": 1252476,
  "problems": [],
- "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
+ "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. Tractor: its trailer's kingpin sits on the fifth wheel's pin (hitch). The trailer may be any of <id>_<body>_trailer.",
  "wmask": {
   "file": "lorry_2000_artic_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 91.5,
-  "coverage": 0.707,
-  "area_m2": 88.42,
-  "borrowed_faces": 320,
-  "seconds": 5.8,
+  "px_per_m": 72.8,
+  "coverage": 0.625,
+  "area_m2": 123.86,
+  "borrowed_faces": 80,
+  "seconds": 5.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -180,13 +183,13 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.264,
-   0.086,
-   0.239,
-   0.552
+   0.259,
+   0.115,
+   0.221,
+   0.371
   ]
  },
- "width": 3.091,
+ "width": 3.14,
  "height": 3.95,
  "wheelbase": 3.7,
  "front_axle_y": -1.75,
@@ -200,8 +203,8 @@
   1.7,
   1.16
  ],
- "paint_slot": "m_car_paint",
- "tris_all_parts_drawn": 16496,
+ "paint_slot": "m_lorry_paint",
+ "tris_all_parts_drawn": 22044,
  "age": 0.45,
  "surfaces": {
   "nosnow_black": {
@@ -222,24 +225,6 @@
   "wheel_heavy_2000_dual_a"
  ],
  "material_params": {
-  "m_car_paint": {
-   "base_color_linear": [
-    0.807,
-    0.807,
-    0.7913
-   ],
-   "roughness": 0.32,
-   "metallic": 0.0
-  },
-  "nosnow_black": {
-   "base_color_linear": [
-    0.008,
-    0.008,
-    0.0091
-   ],
-   "roughness": 0.5,
-   "metallic": 0.0
-  },
   "m_lorry_paint": {
    "base_color_linear": [
     0.807,
@@ -249,22 +234,13 @@
    "roughness": 0.4,
    "metallic": 0.0
   },
-  "glass_car": {
+  "nosnow_black": {
    "base_color_linear": [
     0.008,
-    0.011,
-    0.0137
+    0.008,
+    0.0091
    ],
-   "roughness": 0.05,
-   "metallic": 0.0
-  },
-  "nosnow_black_rubber": {
-   "base_color_linear": [
-    0.0065,
-    0.0065,
-    0.007
-   ],
-   "roughness": 0.82,
+   "roughness": 0.5,
    "metallic": 0.0
   },
   "m_car_trim": {
@@ -294,6 +270,15 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
+  "glass_car": {
+   "base_color_linear": [
+    0.008,
+    0.011,
+    0.0137
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
   "nosnow_steel": {
    "base_color_linear": [
     0.552,
@@ -302,6 +287,51 @@
    ],
    "roughness": 0.28,
    "metallic": 1.0
+  },
+  "m_alu": {
+   "base_color_linear": [
+    0.4452,
+    0.4564,
+    0.4564
+   ],
+   "roughness": 0.36,
+   "metallic": 0.85
+  },
+  "m_chrome": {
+   "base_color_linear": [
+    0.6172,
+    0.6308,
+    0.6584
+   ],
+   "roughness": 0.16,
+   "metallic": 1.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "m_lorry_paint2": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "nosnow_rubber": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0086
+   ],
+   "roughness": 0.86,
+   "metallic": 0.0
   },
   "emit_tail": {
    "base_color_linear": [
@@ -330,13 +360,14 @@
   }
  ],
  "rear_axle_y": 1.95,
- "overhang_front": 1.255,
- "overhang_rear": 0.77,
+ "overhang_front": 1.33,
+ "overhang_rear": 0.816,
  "max_steer_deg": 38.0,
  "turn_radius_m": 6.927,
  "roll_z": 1.1,
  "paint_slots": [
-  "m_car_paint"
+  "m_lorry_paint",
+  "m_lorry_paint2"
  ],
  "palette": [
   {
@@ -348,6 +379,11 @@
      34,
      66,
      47
+    ],
+    [
+     122,
+     31,
+     28
     ]
    ]
   },
@@ -360,6 +396,11 @@
      74,
      31,
      34
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -372,6 +413,11 @@
      31,
      42,
      68
+    ],
+    [
+     122,
+     31,
+     28
     ]
    ]
   },
@@ -384,6 +430,11 @@
      90,
      70,
      48
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -396,6 +447,11 @@
      106,
      110,
      96
+    ],
+    [
+     122,
+     31,
+     28
     ]
    ]
   },
@@ -408,6 +464,11 @@
      138,
      106,
      42
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -420,6 +481,11 @@
      42,
      79,
      54
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -432,6 +498,11 @@
      122,
      31,
      31
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -444,6 +515,11 @@
      36,
      52,
      90
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -456,6 +532,11 @@
      107,
      90,
      68
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -468,6 +549,11 @@
      200,
      162,
      74
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -480,6 +566,11 @@
      138,
      143,
      134
+    ],
+    [
+     122,
+     31,
+     28
     ]
    ]
   },
@@ -492,6 +583,11 @@
      176,
      42,
      36
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -504,6 +600,11 @@
      42,
      79,
      138
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -516,6 +617,11 @@
      235,
      232,
      220
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -528,6 +634,11 @@
      208,
      106,
      31
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -540,6 +651,11 @@
      226,
      194,
      58
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -552,6 +668,11 @@
      47,
      107,
      58
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -564,6 +685,11 @@
      107,
      74,
      51
+    ],
+    [
+     28,
+     28,
+     28
     ]
    ]
   },
@@ -576,6 +702,11 @@
      235,
      234,
      230
+    ],
+    [
+     42,
+     44,
+     48
     ]
    ]
   },
@@ -588,6 +719,11 @@
      168,
      38,
      42
+    ],
+    [
+     42,
+     44,
+     48
     ]
    ]
   },
@@ -600,6 +736,11 @@
      31,
      63,
      122
+    ],
+    [
+     42,
+     44,
+     48
     ]
    ]
   },
@@ -612,6 +753,11 @@
      47,
      107,
      63
+    ],
+    [
+     42,
+     44,
+     48
     ]
    ]
   },
@@ -624,6 +770,11 @@
      169,
      173,
      177
+    ],
+    [
+     42,
+     44,
+     48
     ]
    ]
   },
@@ -636,6 +787,11 @@
      28,
      29,
      31
+    ],
+    [
+     42,
+     44,
+     48
     ]
    ]
   },
@@ -648,6 +804,11 @@
      224,
      122,
      31
+    ],
+    [
+     42,
+     44,
+     48
     ]
    ]
   },
@@ -660,6 +821,11 @@
      235,
      234,
      230
+    ],
+    [
+     58,
+     60,
+     62
     ]
    ]
   },
@@ -672,6 +838,11 @@
      201,
      203,
      198
+    ],
+    [
+     58,
+     60,
+     62
     ]
    ]
   },
@@ -684,6 +855,11 @@
      63,
      106,
      90
+    ],
+    [
+     58,
+     60,
+     62
     ]
    ]
   }

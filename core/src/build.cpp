@@ -67,7 +67,8 @@ i64 junction_price(u8 mask, Piece piece) {
 
 // One surface piece on a tile, with its formation. Adds the item to the plan; on success
 // changes the overlay. Returns the item's index.
-i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 x, i32 y, Piece piece, u8 formation, i32 level, PlanWhat what, u8 rail = kRailPlain) {
+i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 x, i32 y, Piece piece, u8 formation, i32 level, PlanWhat what, u8 rail = kRailPlain,
+                       bool relay = false) {
     const Map& m = w.map;
     PlanItem it;
     it.what = what;
@@ -93,6 +94,62 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
     const Tile& t = ov.get(ti);
     if ((t.track & piece_bit(piece)) != 0 && t.formation == formation && t.formation_level == level) {
         item.action = PlanAction::Keep; // dragging over your own track is harmless
+        return index;
+    }
+    // Relaying the company's own track on a new formation (docs/mechanics/19 4.5): every piece of the
+    // tile lifted and laid again at the new level, the new earthworks paid for.
+    if (relay && t.formation != kFormNone && (t.formation != formation || t.formation_level != level)) {
+        if (t.owner != company) {
+            problem(plan, Err::NotOwner, x, y, index);
+            return index;
+        }
+        if (t.station != 0 || t.depot != 0) {
+            problem(plan, Err::StationInTheWay, x, y, index);
+            return index;
+        }
+        if (any_reserved(w, ti, kLayerSurface)) {
+            problem(plan, Err::TrainInTheWay, x, y, index);
+            return index;
+        }
+        const u8 after = static_cast<u8>(t.track | piece_bit(piece));
+        if (!rules::formation_carries(formation, after)) {
+            problem(plan, Err::NeedsLevelTrack, x, y, index);
+            return index;
+        }
+        const rules::Fit fit = rules::fit_ground(m, x, y, formation, level);
+        for (int k = 0; k < 4; ++k) item.d[k] = fit.d[k];
+        if (fit.err != Err::Ok) {
+            problem(plan, fit.err, x, y, index, fit.n1, fit.n2);
+            return index;
+        }
+        if (t.bridge != kAxisNone && t.bridge_level * kLevelMm - formation_top_mm(formation, level) < kUnderRail * kLevelMm) {
+            problem(plan, Err::NoClearance, x, y, index, t.bridge_level - level);
+            return index;
+        }
+        if (t.tunnel != kAxisNone && level - t.tunnel_level < kBoreHeadroom) {
+            problem(plan, Err::NoCover, x, y, index, level - t.tunnel_level, kBoreHeadroom);
+            return index;
+        }
+        if (!level_crossing_ok(m, x, y, t.road, after, formation, level)) {
+            problem(plan, Err::NeedsFlatLand, x, y, index);
+            return index;
+        }
+        i64 relaid = 0;
+        for (int p = 0; p < kPieceCount; ++p)
+            if ((t.track & (1u << p)) != 0) relaid += rules::piece_price(static_cast<Piece>(p)) * kRelayPercent / 100;
+        const bool adds = (t.track & piece_bit(piece)) == 0;
+        const i64 added = adds ? rules::piece_price(piece) + junction_price(t.track, piece) : 0;
+        const i64 price = relaid + added + fit.price;
+        plan.cost_track += relaid + added;
+        plan.cost_earth += fit.price;
+        item.cost = static_cast<i32>(price);
+        plan.cost += price;
+        Tile& e = ov.edit(ti);
+        e.track = after;
+        e.formation = formation;
+        e.formation_level = static_cast<i8>(level);
+        for (int p = 0; p < kPieceCount; ++p)
+            if (surface_piece_in_conflict(after, static_cast<Piece>(p))) e.signals = static_cast<u16>(e.signals & ~(3u << (2 * p)));
         return index;
     }
     if ((t.flags & kTileBlocked) != 0) {
@@ -245,7 +302,7 @@ void plan_deck_or_bore(const World& w, Overlay& ov, Plan& plan, u8 company, cons
             return;
         }
         if (t.formation != kFormNone && t.formation_level - in.level < kBoreHeadroom) {
-            problem(plan, Err::NoCover, x, y, index, t.formation_level - in.level);
+            problem(plan, Err::NoCover, x, y, index, t.formation_level - in.level, kBoreHeadroom);
             return;
         }
         // A mouth where the bore does not continue: one portal per open end.
@@ -401,6 +458,263 @@ void finish_money(const World& w, const Command& c, Plan& plan) {
     plan.available = co.unlimited ? (static_cast<i64>(1) << 60) : co.money;
     if (co.unlimited) return;
     if (plan.cost > co.money) problem(plan, Err::NotEnoughMoney, -1, -1, -1, static_cast<i32>(min_of<i64>(plan.cost, 0x7FFFFFFF)), static_cast<i32>(clamp_of<i64>(co.money, 0, 0x7FFFFFFF)));
+}
+
+// ---- The line described: parts and side profile (docs/mechanics/19 4.3) ---------
+
+// The height (mm) of the land at the middle of a tile's edge: the mean of its two corners.
+i32 edge_ground_mm(const Map& m, i32 x, i32 y, Edge e) {
+    static constexpr int kCx[4][2] = {{0, 1}, {1, 1}, {0, 1}, {0, 0}}; // S, E, N, W: the corners' x offsets
+    static constexpr int kCy[4][2] = {{0, 0}, {0, 1}, {1, 1}, {0, 1}};
+    return (m.corner(x + kCx[e][0], y + kCy[e][0]) + m.corner(x + kCx[e][1], y + kCy[e][1])) * kLevelMm / 2;
+}
+
+// Height (mm) of an item's track at one of its ends.
+i32 item_edge_mm(const PlanItem& it, Edge e) {
+    if (it.layer == kLayerSurface) return formation_edge_mm(it.formation, it.level, e);
+    return it.level * kLevelMm;
+}
+
+// A plan's items that run end to end, start to finish: their parts and profile. `wanted_h2` (half
+// metres, -1 none) is the level the drag asked for at the far end; when the line does not get
+// there, the plan says why (the climb is too steep for the route: `climb_m` the most it can climb).
+// Track relaid at a new level (TrackItem::relay; items [first, end) of the plan): one part.
+void describe_relaid(Plan& plan, std::size_t first) {
+    if (first >= plan.items.size()) return;
+    PlanPart p;
+    p.kind = PartKind::Relaid;
+    p.first_item = static_cast<i32>(first);
+    for (std::size_t i = first; i < plan.items.size() && plan.items[i].what == PlanWhat::Track; ++i) {
+        const PlanItem& it = plan.items[i];
+        p.last_item = static_cast<i32>(i);
+        p.tiles += 1;
+        p.length_m += kPieceLenMm[it.piece < kPieceCount ? it.piece : 0];
+        for (const i8 d : it.d) p.extent_m = max_of(p.extent_m, abs_of(static_cast<i32>(d)));
+        p.cost += it.cost;
+        p.bad = p.bad || it.bad;
+    }
+    p.length_m = (p.length_m + 500) / 1000;
+    plan.parts.push_back(p);
+}
+
+// The town's buildings a line buys and clears (PlanWhat::Building items): one part.
+void describe_bought(Plan& plan) {
+    PlanPart p;
+    p.kind = PartKind::Cleared;
+    p.first_item = -1;
+    for (std::size_t i = 0; i < plan.items.size(); ++i) {
+        const PlanItem& it = plan.items[i];
+        if (it.what != PlanWhat::Building) continue;
+        if (p.first_item < 0) p.first_item = static_cast<i32>(i);
+        p.last_item = static_cast<i32>(i);
+        p.tiles += 1; // buildings
+        p.cost += it.cost;
+    }
+    if (p.first_item >= 0) plan.parts.push_back(p);
+}
+
+// `chain`: how many of the plan's items, from the first, make the line (the rest relay track that is there).
+void describe_line(const World& w, Plan& plan, i32 wanted_h2, i32 climb_m, std::size_t chain) {
+    const Map& m = w.map;
+    const std::size_t n = min_of(chain, plan.items.size());
+    if (n == 0) return;
+    for (std::size_t i = 0; i < n; ++i)
+        if (const PlanItem& it = plan.items[i]; it.what != PlanWhat::Track || it.layer > kLayerTunnel || it.piece >= kPieceCount || !m.has_tile(it.x, it.y)) return;
+    // The chain: each item's entry and exit edge.
+    std::vector<Edge> entry(n), exit_edge(n);
+    const auto node_of = [](const PlanItem& it, Edge e) { return std::pair<i32, i32>{it.x * 2 + kEdgeHx[e], it.y * 2 + kEdgeHy[e]}; };
+    for (std::size_t i = 0; i < n; ++i) {
+        const PlanItem& it = plan.items[i];
+        const Edge a = kPieceEndA[it.piece];
+        const Edge b = kPieceEndB[it.piece];
+        if (i == 0) {
+            if (n == 1) {
+                entry[0] = a;
+                exit_edge[0] = b;
+                continue;
+            }
+            const PlanItem& nx = plan.items[1];
+            const auto na = node_of(nx, kPieceEndA[nx.piece]);
+            const auto nb = node_of(nx, kPieceEndB[nx.piece]);
+            const bool b_joins = node_of(it, b) == na || node_of(it, b) == nb;
+            const bool a_joins = node_of(it, a) == na || node_of(it, a) == nb;
+            if (!a_joins && !b_joins) return;
+            entry[0] = b_joins ? a : b;
+            exit_edge[0] = b_joins ? b : a;
+            continue;
+        }
+        const auto at = node_of(plan.items[i - 1], exit_edge[i - 1]);
+        if (node_of(it, a) == at) {
+            entry[i] = a;
+            exit_edge[i] = b;
+        } else if (node_of(it, b) == at) {
+            entry[i] = b;
+            exit_edge[i] = a;
+        } else {
+            return; // not one line
+        }
+    }
+    // The profile.
+    plan.profile.resize(n + 1);
+    const auto water_at = [&](i32 x, i32 y, Edge e) {
+        i32 wmm = kNoWaterMm;
+        for (int side = 0; side < 2; ++side) {
+            const i32 tx = side == 0 ? x : x + kEdgeDx[e];
+            const i32 ty = side == 0 ? y : y + kEdgeDy[e];
+            if (!m.has_tile(tx, ty)) continue;
+            const Tile& t = m.tile(tx, ty);
+            if (t.ground == static_cast<u8>(Ground::Water)) wmm = max_of(wmm, t.water_level * kLevelMm);
+        }
+        return wmm;
+    };
+    i32 dist = 0;
+    for (std::size_t k = 0; k <= n; ++k) {
+        ProfilePoint& pt = plan.profile[k];
+        const PlanItem& it = plan.items[k == 0 ? 0 : k - 1];
+        const Edge e = k == 0 ? entry[0] : exit_edge[k - 1];
+        if (k > 0) dist += kPieceLenMm[it.piece];
+        pt.dist_mm = dist;
+        pt.ground_mm = edge_ground_mm(m, it.x, it.y, e);
+        pt.water_mm = water_at(it.x, it.y, e);
+        pt.track_mm = item_edge_mm(it, e);
+        pt.layer = it.layer;
+        pt.bad = k > 0 && it.bad;
+    }
+    // The parts: each item's kind, then runs of one kind.
+    struct One {
+        PartKind kind;
+        i32 extent;
+        u8 bridge_kind;
+    };
+    std::vector<One> one(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const PlanItem& it = plan.items[i];
+        i32 h[4];
+        rules::corners_of(m, it.x, it.y, h);
+        const i32 lowest = min_of(min_of(h[0], h[1]), min_of(h[2], h[3]));
+        const i32 highest = max_of(max_of(h[0], h[1]), max_of(h[2], h[3]));
+        One& o = one[i];
+        o.bridge_kind = 0;
+        if (it.layer == kLayerBridge) {
+            o.kind = PartKind::Bridge;
+            o.extent = it.level - lowest;
+            o.bridge_kind = it.bridge_kind;
+        } else if (it.layer == kLayerTunnel) {
+            o.kind = PartKind::Tunnel;
+            o.extent = max_of(0, highest - it.level);
+        } else if (m.tile(it.x, it.y).road != 0) {
+            o.kind = PartKind::Crossing;
+            o.extent = 0;
+        } else {
+            i32 fill = 0, cut = 0;
+            for (const i8 d : it.d) {
+                fill = max_of(fill, static_cast<i32>(d));
+                cut = max_of(cut, -static_cast<i32>(d));
+            }
+            o.kind = cut > 1 ? PartKind::Cutting : (fill > 1 ? PartKind::Embankment : PartKind::Ground);
+            o.extent = o.kind == PartKind::Cutting ? cut : (o.kind == PartKind::Embankment ? fill : max_of(fill, cut));
+        }
+    }
+    std::vector<PlanPart> parts;
+    const auto add = [&](PlanPart& p, std::size_t i) {
+        const PlanItem& it = plan.items[i];
+        p.last_item = static_cast<i32>(i);
+        p.tiles += 1;
+        p.length_m += kPieceLenMm[it.piece]; // millimetres until the end
+        p.extent_m = max_of(p.extent_m, one[i].extent);
+        p.cost += it.cost;
+        p.bad = p.bad || it.bad;
+    };
+    for (std::size_t i = 0; i < n; ++i) {
+        const bool same = !parts.empty() && parts.back().kind == one[i].kind && (one[i].kind != PartKind::Bridge || parts.back().bridge_kind == one[i].bridge_kind);
+        if (!same) {
+            PlanPart p;
+            p.kind = one[i].kind;
+            p.first_item = static_cast<i32>(i);
+            p.bridge_kind = one[i].bridge_kind;
+            parts.push_back(p);
+        }
+        add(parts.back(), i);
+    }
+    // A bank or a cutting that touches the ground for a tile stays one part.
+    std::vector<PlanPart> merged;
+    for (std::size_t k = 0; k < parts.size(); ++k) {
+        const PlanPart& p = parts[k];
+        if (p.kind == PartKind::Ground && p.tiles < 2 && !merged.empty() && k + 1 < parts.size() && merged.back().kind == parts[k + 1].kind &&
+            (merged.back().kind == PartKind::Embankment || merged.back().kind == PartKind::Cutting)) {
+            PlanPart& into = merged.back();
+            for (const PlanPart* q : {static_cast<const PlanPart*>(&p), static_cast<const PlanPart*>(&parts[k + 1])}) {
+                into.last_item = q->last_item;
+                into.tiles += q->tiles;
+                into.length_m += q->length_m;
+                into.extent_m = max_of(into.extent_m, q->kind == into.kind ? q->extent_m : 0);
+                into.cost += q->cost;
+                into.bad = into.bad || q->bad;
+            }
+            ++k;
+            continue;
+        }
+        merged.push_back(p);
+    }
+    for (PlanPart& p : merged) {
+        p.length_m = (p.length_m + 500) / 1000;
+        if (p.kind != PartKind::Bridge && p.kind != PartKind::Tunnel) continue;
+        // Why it is there: what it crosses, else the land.
+        Err why = p.kind == PartKind::Bridge ? Err::GroundTooLow : Err::GroundTooHigh;
+        for (i32 i = p.first_item; i <= p.last_item; ++i) {
+            const Tile& t = m.tile(plan.items[static_cast<std::size_t>(i)].x, plan.items[static_cast<std::size_t>(i)].y);
+            if (t.ground == static_cast<u8>(Ground::Water)) why = Err::WaterInTheWay;
+            else if (t.road != 0 && why != Err::WaterInTheWay) why = Err::RoadInTheWay;
+            else if (t.formation != kFormNone && why != Err::WaterInTheWay && why != Err::RoadInTheWay) why = Err::TrackInTheWay;
+            else if ((t.flags & kTileBlocked) != 0 && p.kind == PartKind::Tunnel && why == Err::GroundTooHigh) why = Err::ObjectInTheWay;
+        }
+        p.why = why;
+    }
+    plan.parts = std::move(merged);
+    // The far end where the drag asked for it?
+    if (wanted_h2 >= 0 && plan.profile.back().track_mm != wanted_h2 * 500) {
+        PlanProblem pr;
+        pr.code = Err::ClimbTooSteep;
+        pr.x = plan.items[n - 1].x;
+        pr.y = plan.items[n - 1].y;
+        pr.item = static_cast<i32>(n - 1);
+        pr.n1 = (abs_of(wanted_h2 * 500 - plan.profile.front().track_mm) + kLevelMm / 2) / kLevelMm;
+        pr.n2 = climb_m;
+        pr.node = static_cast<i32>(n); // the line is whole up to its end; only the end's level differs
+        plan.problems.insert(plan.problems.begin(), pr);
+        plan.items[n - 1].bad = true;
+        plan.parts.back().bad = true;
+        plan.profile.back().bad = true;
+    }
+    describe_relaid(plan, n);
+}
+
+// A station's or a depot's levelled site: one part.
+void describe_site(const Plan& in, Plan& plan) {
+    PlanPart p;
+    p.kind = PartKind::Site;
+    p.first_item = -1;
+    for (std::size_t i = 0; i < in.items.size(); ++i) {
+        const PlanItem& it = in.items[i];
+        if (it.what != PlanWhat::Platform && it.what != PlanWhat::Depot) continue;
+        if (p.first_item < 0) p.first_item = static_cast<i32>(i);
+        p.last_item = static_cast<i32>(i);
+        p.tiles += 1;
+        p.length_m += kTileMm / kLevelMm;
+        for (const i8 d : it.d) p.extent_m = max_of(p.extent_m, abs_of(static_cast<i32>(d)));
+        p.cost += it.cost;
+        p.bad = p.bad || it.bad;
+    }
+    if (p.first_item >= 0) plan.parts.push_back(p);
+    // Track relaid for it (the ramps): the Track items before the platform's.
+    std::size_t relaid = 0;
+    while (relaid < in.items.size() && in.items[relaid].what == PlanWhat::Track) ++relaid;
+    if (relaid > 0) {
+        Plan only;
+        only.items.assign(in.items.begin(), in.items.begin() + static_cast<std::ptrdiff_t>(relaid));
+        describe_relaid(only, 0);
+        plan.parts.push_back(only.parts[0]);
+    }
 }
 
 // ---- LayTrack ----------------------------------------------------------------
@@ -773,9 +1087,51 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vecto
     }
 }
 
-void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
+void building_rect(const ObjectType& ot, const MapObject& o, i32& x0, i32& y0, i32& x1, i32& y1);
+u32 town_building_at(const World& w, i32 x, i32 y);
+
+// May a town's building be bought and cleared for the company's track or station? Houses, shops and
+// the like; never a building the town keeps, an industry's, a survivor or a works.
+bool buyable_building(const ObjectType& bt) { return !bt.keep && bt.plot != kPlotIndustry && bt.category == ObjCategory::Building && bt.per_people == 0; }
+
+// LayTrack with a[4] bit 0 (docs/mechanics/19 4.6c): the town's buildings standing on its surface
+// pieces' tiles are bought and cleared first, priced as for an elevated station's plaza.
+void plan_buy_buildings(const World& w, const std::vector<TrackItem>& items, Plan& plan, Overlay& ov, std::vector<u32>& bought, std::vector<PlanItem>& gone) {
+    const Map& m = w.map;
+    for (const TrackItem& in : items) {
+        if (in.layer != kLayerSurface || !m.has_tile(in.x, in.y)) continue;
+        if ((ov.get(m.tile_index(in.x, in.y)).flags & (kTileBlocked | kTilePylon)) != kTileBlocked) continue;
+        const u32 b = town_building_at(w, in.x, in.y);
+        const MapObject* bo = b != kNoId ? m.objects.get(b) : nullptr;
+        if (bo == nullptr || !buyable_building(w.content->objects[bo->type]) || std::find(bought.begin(), bought.end(), b) != bought.end()) continue;
+        const ObjectType& bt = w.content->objects[bo->type];
+        i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        building_rect(bt, *bo, x0, y0, x1, y1);
+        for (i32 fy = y0; fy <= y1; ++fy)
+            for (i32 fx = x0; fx <= x1; ++fx)
+                if (m.has_tile(fx, fy)) {
+                    Tile& ft = ov.edit(m.tile_index(fx, fy));
+                    ft.flags = static_cast<u8>(ft.flags & ~kTileBlocked);
+                }
+        const i64 price = kPriceClearPerson * bt.population + kPriceClearTile * (x1 - x0 + 1) * (y1 - y0 + 1);
+        PlanItem it;
+        it.action = PlanAction::Remove;
+        it.what = PlanWhat::Building;
+        it.x = x0;
+        it.y = y0;
+        it.cost = static_cast<i32>(price);
+        gone.push_back(it);
+        plan.cost += price;
+        plan.cost_track += price;
+        bought.push_back(b);
+    }
+}
+
+void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov, std::vector<u32>* bought = nullptr) {
     std::vector<TrackItem> items;
     track_items_of(c, items);
+    std::vector<PlanItem> gone;
+    if ((c.a[4] & 1) != 0 && bought != nullptr) plan_buy_buildings(w, items, plan, ov, *bought, gone);
     std::vector<TrackCurve> curves;
     track_curves_of(c, curves);
     if ((items.empty() && curves.empty()) || items.size() > 4096 || curves.size() > 64) {
@@ -793,7 +1149,8 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
                 continue;
             }
         }
-        if (in.layer == kLayerSurface) plan_surface_piece(w, ov, plan, c.company, in.x, in.y, static_cast<Piece>(in.piece), in.formation, in.level, PlanWhat::Track, static_cast<u8>(in.rail & 3));
+        if (in.layer == kLayerSurface)
+            plan_surface_piece(w, ov, plan, c.company, in.x, in.y, static_cast<Piece>(in.piece), in.formation, in.level, PlanWhat::Track, static_cast<u8>(in.rail & 3), in.relay);
         else if (in.layer == kLayerBridge || in.layer == kLayerTunnel) plan_deck_or_bore(w, ov, plan, c.company, in);
         else if (in.layer == kLayerGuide) {
             if (!guide_heights_ready) {
@@ -861,6 +1218,7 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         std::sort(keys.begin(), keys.end());
         check_guide(w, ov, plan, keys);
     }
+    plan.items.insert(plan.items.end(), gone.begin(), gone.end()); // the buildings bought, after the line's own items
 }
 
 // ---- LiftTrack ---------------------------------------------------------------
@@ -1209,6 +1567,18 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
     const int dx = axis == kAxisEW ? 1 : 0;
     const int dy = axis == kAxisNS ? 1 : 0;
     const Piece piece = axis_piece(static_cast<u8>(axis));
+    // Track relaid first (docs/mechanics/19 4.4): the platform's own tiles levelled, the ramps either side.
+    if (layer == kLayerSurface) {
+        std::vector<TrackItem> relays;
+        track_items_of(c, relays);
+        for (const TrackItem& r : relays) {
+            if (r.layer != kLayerSurface || !r.relay) {
+                problem(plan, Err::BadArgument, r.x, r.y, -1);
+                continue;
+            }
+            plan_surface_piece(w, ov, plan, c.company, r.x, r.y, static_cast<Piece>(r.piece), r.formation, r.level, PlanWhat::Track, kRailPlain, true);
+        }
+    }
     for (i32 i = 0; i < length; ++i) {
         const i32 x = x0 + dx * i;
         const i32 y = y0 + dy * i;
@@ -1881,11 +2251,32 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     Overlay ov{w.map, {}};
     switch (c.type) {
     case CmdType::LayTrack: {
-        plan_lay_track(w, c, plan, ov);
+        std::vector<u32> bought;
+        plan_lay_track(w, c, plan, ov, &bought);
         finish_money(w, c, plan);
+        {
+            std::vector<TrackItem> its;
+            track_items_of(c, its);
+            std::size_t chain = 0; // the line's own items: a[3] when it relays track that is there, else up to the first relay item
+            if (c.a[3] > 0) chain = static_cast<std::size_t>(c.a[3]);
+            else
+                while (chain < its.size() && !its[chain].relay) ++chain;
+            describe_line(w, plan, c.a[1] > 0 ? c.a[1] - 1 : -1, c.a[2], chain);
+            describe_bought(plan);
+        }
         if (exec && plan.ok()) {
             UndoRecord rec;
             apply_overlay(w, ov, true, &rec);
+            for (const u32 b : bought) { // the town's buildings bought for it (an undo puts them back in their town)
+                const MapObject* o = w.map.objects.get(b);
+                if (o == nullptr) continue;
+                UndoObject u;
+                u.id = b;
+                u.object = *o;
+                rec.objects.push_back(u);
+                town_drop_object(w, b);
+                w.map.objects.destroy(b);
+            }
             book_construction(w, c.company, plan.cost);
             keep_undo(w, rec, c, plan.cost);
         }
@@ -1951,6 +2342,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
         PlatformPlan pp;
         plan_platform(w, c, plan, ov, pp);
         finish_money(w, c, plan);
+        describe_site(plan, plan);
         if (exec && plan.ok() && !pp.tiles.empty()) {
             u32 id = pp.station;
             if (id == kNoId) {
@@ -2002,6 +2394,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     case CmdType::BuildDepot: {
         plan_depot(w, c, plan, ov);
         finish_money(w, c, plan);
+        describe_site(plan, plan);
         if (exec && plan.ok()) {
             Depot d;
             d.owner = c.company;
@@ -2236,7 +2629,10 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
     case CmdType::BuyRoadVehicle:
     case CmdType::SellRoadVehicle:
     case CmdType::RoadVehicleSetLine:
-    case CmdType::RoadVehicleToDepot: road_command(w, c, exec, plan); break;
+    case CmdType::RoadVehicleToDepot:
+    case CmdType::SetRoadCurve:
+    case CmdType::RemoveRoadBridge:
+    case CmdType::PlanMotorway: road_command(w, c, exec, plan); break;
     case CmdType::SetRules: {
         if (c.a[0] < 0 || c.a[0] > 1) {
             problem(plan, Err::BadArgument, -1, -1, -1);

@@ -67,7 +67,7 @@ class WAYBILL_API FWbLifeWorld
 public:
 	enum : uint8 { Blocked = 1, Water = 2, Road = 4, Rails = 8, Deck = 16, Crossing = 32, Tight = 64, Soft = 128 };
 
-	void Build(const AWbTerrain& InTerrain, FWbRailSim* Rail);
+	void Build(const AWbTerrain& InTerrain, FWbRailSim* Rail, bool bKeepPlaces = false);
 	bool IsValid() const { return NX > 0; }
 
 	uint8 Flags(double X, double Y) const { const int32 C = CellOf(X, Y); return C >= 0 ? Flag[C] : uint8(Blocked); }

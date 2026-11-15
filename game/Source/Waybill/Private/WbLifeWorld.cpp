@@ -94,7 +94,7 @@ bool FWbLifeWorld::StockFree(double X, double Y) const
 	return (Flags(X, Y) & (Blocked | Soft)) == 0;
 }
 
-void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
+void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail, bool bKeepPlaces)
 {
 	const double T0 = FPlatformTime::Seconds();
 	Terrain = &InTerrain;
@@ -114,6 +114,10 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 	Flag.Init(0, NX * NY);
 	Cost.Init(22, NX * NY);
 	CellLift.Init(0.0f, NX * NY);
+	// big maps and memory: when the grid follows the ground's window, the people hold indices into the platforms, doors and
+	// links: those stay as they were first made; only the grid and the decks are worked out again.
+	TArray<FWbLifeLink> KeptLinks; TArray<FWbLifeDoor> KeptDoors; TArray<FWbLifePlatform> KeptPlatforms;
+	if (bKeepPlaces) { KeptLinks = MoveTemp(Links); KeptDoors = MoveTemp(Doors); KeptPlatforms = MoveTemp(Platforms); }
 	Decks.Reset(); TileDecks.Reset(); Links.Reset(); Doors.Reset(); Platforms.Reset(); CellLinks.Reset();
 
 	const std::shared_ptr<const wb::Snapshot> Snap = Rail ? Rail->Snapshot() : nullptr;
@@ -388,6 +392,8 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 			FVector2D Out = R.Door.Out;
 			if (NearestFree(Out, 2.5)) { R.Door.Out = Out; R.bOk = true; }
 		}
+		// big maps: a door beyond the grid's window cannot be checked here; it is kept, a step out of the door.
+		if (!R.bOk && CellOf(R.Pos.X, R.Pos.Y) < 0) { R.Door.Out = ObjectToMap(R.Pos, R.Bearing, R.Local + R.Normal * 1.6); R.bOk = true; }
 		if (R.bOk) { Doors.Add(R.Door); }
 	}
 	// Through a building with a door on either side (the station: the forecourt and the platform).
@@ -422,6 +428,7 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 		if (!NearestFree(L.A, 2.0) || !NearestFree(L.B, 2.0)) { continue; }
 		Links.Add(L);
 	}
+	if (bKeepPlaces) { Links = MoveTemp(KeptLinks); Doors = MoveTemp(KeptDoors); Platforms = MoveTemp(KeptPlatforms); }
 	for (int32 I = 0; I < Links.Num(); ++I)
 	{
 		Links[I].CellA = CellOf(Links[I].A.X, Links[I].A.Y);

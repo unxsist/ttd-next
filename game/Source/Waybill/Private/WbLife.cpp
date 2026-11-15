@@ -787,7 +787,7 @@ void AWbLife::Tick(float DeltaTime)
 	{
 		GroundRevision = Terrain->GetGroundRevision();
 		const double W0 = FPlatformTime::Seconds();
-		World.Build(*Terrain, Rail.Get());
+		World.Build(*Terrain, Rail.Get(), true);
 		for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
 		World.MarkTight();
 		UE_LOG(LogWb, Display, TEXT("LogWb: life: the walking grid followed the ground to (%d, %d), %dx%d m, %.0f ms"), World.OX, World.OY, World.NX, World.NY, (FPlatformTime::Seconds() - W0) * 1000.0);

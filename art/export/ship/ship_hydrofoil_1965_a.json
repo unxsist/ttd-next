@@ -1,0 +1,334 @@
+{
+ "id": "ship_hydrofoil_1965_a",
+ "category": "ship",
+ "footprint_tiles": null,
+ "length": 27.0,
+ "bounds": {
+  "min": [
+   -3.1282,
+   -13.5,
+   -1.6537
+  ],
+  "max": [
+   3.1282,
+   13.5,
+   5.8
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "bow": [
+   0.0,
+   -13.4,
+   0.0
+  ],
+  "stern": [
+   0.0,
+   13.4,
+   0.0
+  ],
+  "exhaust_main": [
+   0.0,
+   7.4,
+   3.85
+  ],
+  "prop_main": [
+   0.0,
+   11.45,
+   -1.25
+  ],
+  "light_mast": [
+   0.0,
+   -5.8,
+   5.85
+  ],
+  "light_port": [
+   1.12,
+   -7.1,
+   3.75
+  ],
+  "light_starboard": [
+   -1.12,
+   -7.1,
+   3.75
+  ],
+  "helm": [
+   0.0,
+   -6.4,
+   3.35
+  ],
+  "door": [
+   0.0,
+   8.7,
+   0.95
+  ]
+ },
+ "tris": 31560,
+ "materials": [
+  "m_hull_paint",
+  "nosnow_hull_under",
+  "m_hull_paint2",
+  "m_ship_grey",
+  "m_ship_white",
+  "glass_ship",
+  "m_ship_dark",
+  "nosnow_steel",
+  "m_brass",
+  "m_ship_black",
+  "m_ship_red"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2063072,
+ "problems": [],
+ "notes": "River passenger hydrofoil of about 1968. foil_lift: above foil_speed_kmh the hull rises by foil_lift (m) onto its foils and pitches level; below it the hull settles back to z = 0. A grey diesel haze from exhaust_main; a rooster-tail of spray from the stern foil at speed. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
+ "beam": 6.2,
+ "draught": 1.6,
+ "draught_empty": 1.5,
+ "freeboard": 0.95,
+ "max_speed_kmh": 60,
+ "era": 1965,
+ "era_to": 2010,
+ "passengers": 150,
+ "cargo": [
+  "passengers"
+ ],
+ "waters": [
+  "river",
+  "sea"
+ ],
+ "paint_default": "#9e2a2b",
+ "foil_lift": 1.35,
+ "foil_speed_kmh": 30,
+ "paint_slot": "m_hull_paint",
+ "paint_slot2": "m_hull_paint2",
+ "paint2_default": "#e6dcc4",
+ "age": 0.4,
+ "surfaces": {
+  "m_hull_paint": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_hull_under": {
+   "texture": "hull_steel_red",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_hull_paint2": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_grey": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_white": {
+   "texture": "paint_white_superstructure",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.25,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_dark": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_black": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_red": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_hull_paint": {
+   "base_color_linear": [
+    0.6308,
+    0.6172,
+    0.5776
+   ],
+   "roughness": 0.48,
+   "metallic": 0.0
+  },
+  "nosnow_hull_under": {
+   "base_color_linear": [
+    0.2159,
+    0.0232,
+    0.0144
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_hull_paint2": {
+   "base_color_linear": [
+    0.7605,
+    0.7305,
+    0.6584
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_ship_grey": {
+   "base_color_linear": [
+    0.15,
+    0.162,
+    0.162
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_ship_white": {
+   "base_color_linear": [
+    0.6724,
+    0.6445,
+    0.5647
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "glass_ship": {
+   "base_color_linear": [
+    0.0044,
+    0.006,
+    0.007
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_ship_dark": {
+   "base_color_linear": [
+    0.0343,
+    0.0395,
+    0.0423
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "m_ship_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0097
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_ship_red": {
+   "base_color_linear": [
+    0.2623,
+    0.016,
+    0.0103
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  }
+ },
+ "wmask": {
+  "file": "ship_hydrofoil_1965_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 52.0,
+  "coverage": 0.437,
+  "area_m2": 676.78,
+  "borrowed_faces": 1160,
+  "seconds": 32.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.172,
+   0.091,
+   0.176,
+   0.432
+  ]
+ }
+}

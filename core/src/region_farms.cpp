@@ -280,7 +280,7 @@ void Gen::farms_and_fields() {
             open[ti(sx, sy)] = 2;
             i64 ns = 0, ew = 0, ne = 0, nw = 0, sxx = 0, syy = 0;
             for (std::size_t qi = lo; qi < idx.size(); ++qi) {
-                const i32 x = static_cast<i32>(idx[qi] % static_cast<u32>(N)), y = static_cast<i32>(idx[qi] / static_cast<u32>(N));
+                const i32 x = static_cast<i32>(idx[qi] & nmask), y = static_cast<i32>(idx[qi] >> nshift);
                 sxx += x;
                 syy += y;
                 static const i32 ddx[4] = {1, 0, -1, 0}, ddy[4] = {0, 1, 0, -1};
@@ -333,7 +333,7 @@ void Gen::farms_and_fields() {
                 i64 a0 = 1LL << 60, a1 = -(1LL << 60), b0 = 1LL << 60, b1 = -(1LL << 60);
                 i64 x0 = 1 << 30, x1 = -(1 << 30), y0 = 1 << 30, y1 = -(1 << 30);
                 for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const i64 x = idx[k] % static_cast<u32>(N), y = idx[k] / static_cast<u32>(N);
+                    const i64 x = idx[k] & nmask, y = idx[k] >> nshift;
                     const i64 a = (2 * x + 1) * uc + (2 * y + 1) * us, b = -(2 * x + 1) * us + (2 * y + 1) * uc;
                     a0 = min_of(a0, a);
                     a1 = max_of(a1, a);
@@ -370,7 +370,7 @@ void Gen::farms_and_fields() {
                     lf.lie = static_cast<u8>(q4 == 0 ? 0 : q4 == 2 ? 1 : q4 == 1 ? 2 : 3);
                     const u32 id = static_cast<u32>(leaves.size());
                     for (std::size_t k = r.lo; k < r.hi; ++k) {
-                        const i32 x = static_cast<i32>(idx[k] % static_cast<u32>(N)), y = static_cast<i32>(idx[k] / static_cast<u32>(N));
+                        const i32 x = static_cast<i32>(idx[k] & nmask), y = static_cast<i32>(idx[k] >> nshift);
                         leaf_of[idx[k]] = id;
                         lf.x0 = min_of(lf.x0, x);
                         lf.y0 = min_of(lf.y0, y);
@@ -395,7 +395,7 @@ void Gen::farms_and_fields() {
                 const bool kink = (kk >> 12) % 100 < kink_pct && n > 300;
                 i64 p0 = 1LL << 60, p1 = -(1LL << 60), qmin = 1LL << 60, qmax = -(1LL << 60);
                 for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const i64 x2 = 2 * static_cast<i64>(idx[k] % static_cast<u32>(N)) + 1, y2 = 2 * static_cast<i64>(idx[k] / static_cast<u32>(N)) + 1;
+                    const i64 x2 = 2 * static_cast<i64>(idx[k] & nmask) + 1, y2 = 2 * static_cast<i64>(idx[k] >> nshift) + 1;
                     const i64 pp = x2 * n1c + y2 * n1s, qq = -x2 * n1s + y2 * n1c;
                     p0 = min_of(p0, pp);
                     p1 = max_of(p1, pp);
@@ -411,7 +411,7 @@ void Gen::farms_and_fields() {
                 const i64 cut2 = kink ? (cut * ((n2c * n1c + n2s * n1s) / 1024) + qk * ((-n2c * n1s + n2s * n1c) / 1024)) / 1024 : 0;
                 const bool kink_high = ((kk >> 28) & 1) != 0;
                 const auto side = [&](u32 t) {
-                    const i64 x = t % static_cast<u32>(N), y = t / static_cast<u32>(N);
+                    const i64 x = t & nmask, y = t >> nshift;
                     if (kink) {
                         const i64 qq = -(2 * x + 1) * n1s + (2 * y + 1) * n1c;
                         if (kink_high ? qq >= qk : qq < qk) return (2 * x + 1) * n2c + (2 * y + 1) * n2s < cut2;
@@ -780,12 +780,12 @@ void Gen::farms_and_fields() {
             }
         }
     for (const auto& d : diag) {
-        const u32 a = field_root(static_cast<i32>(d.first % static_cast<u32>(N)), static_cast<i32>(d.first / static_cast<u32>(N)));
+        const u32 a = field_root(static_cast<i32>(d.first & nmask), static_cast<i32>(d.first >> nshift));
         const u32 b = d.second < leaves.size() ? leaves[d.second].root : 0xFFFFFFFFu;
         if (a == 0xFFFFFFFFu || b == 0xFFFFFFFFu || a == b) continue;
         if (open_boundary(leaves[a].use) && open_boundary(leaves[b].use)) continue;
         if (leaves[a].use == static_cast<u8>(Ground::ForestFloor) && leaves[b].use == static_cast<u8>(Ground::ForestFloor)) continue;
-        const i32 x = static_cast<i32>(d.first % static_cast<u32>(N)), y = static_cast<i32>(d.first / static_cast<u32>(N));
+        const i32 x = static_cast<i32>(d.first & nmask), y = static_cast<i32>(d.first >> nshift);
         if (cm.tile(x, y).ground == static_cast<u8>(Ground::ForestFloor)) continue;
         const u8 kind = boundary_kind(zone_at(x, y), h3(min_of(a, b), max_of(a, b), 363), false);
         if (kind == kHedgeNone) continue;

@@ -19,4 +19,4 @@ def _combo(*names):
 
 
 C.SETS["batch_roster"] = _combo("horse", "lorries_1905", "tractors", "rigid2", "vans", "van35", "coaches")
-C.SETS["batch_scenery"] = _combo("modern", "sixties", "cars30", "decades")
+C.SETS["batch_scenery"] = _combo("t2045", "modern", "sixties", "cars30", "decades")

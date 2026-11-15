@@ -13,7 +13,7 @@
    -0.5
   ],
   "max": [
-   11.2549,
+   11.2395,
    10.26,
    59.13
   ]
@@ -26,7 +26,7 @@
    0.2
   ]
  },
- "tris": 50148,
+ "tris": 56204,
  "materials": [
   "m_brick_red",
   "m_stone_concrete",
@@ -42,11 +42,12 @@
   "emit_sodium",
   "m_paving_gravel",
   "m_paving",
+  "foliage_herbs",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 16,
- "bytes": 32640872,
+ "textures": 17,
+ "bytes": 34512972,
  "problems": [],
  "notes": "People living here: 160. Concrete and Sodium: the second point block, to mix with tower_1965_point_a (same footprint and height class): vertical stripes of darker exposed-aggregate panels between smooth ones, corner balconies that alternate left and right floor by floor with three tall windows between, a middle balcony stack at the back, the stair and lift core with its sodium-lit landings on the west side, tank room and aerials elsewhere on the roof. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -54,12 +55,12 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 4.9,
-  "coverage": 0.503,
-  "area_m2": 21913.03,
-  "borrowed_faces": 12282,
-  "seconds": 25.0,
-  "device": "GPU",
+  "px_per_m": 4.8,
+  "coverage": 0.481,
+  "area_m2": 21933.36,
+  "borrowed_faces": 19110,
+  "seconds": 10.2,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -71,9 +72,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.265,
-   0.008,
-   0.123,
+   0.267,
+   0.004,
+   0.124,
    0.212
   ]
  },

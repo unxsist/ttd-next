@@ -96,8 +96,6 @@ public:
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
 	UMaterialInstanceDynamic* GetWaterMaterial() const { return WaterMaterial; }   // rail (the weir's water, WbRailWeir.h)
 	UTexture2D* GetKindMap() const { return KindMap; }
-	/** perf-cpu: the kind map is worked out on worker threads while the rest of the world is made; false until it is on the card. */
-	bool IsKindMapReady() const { return KindMap != nullptr; }
 
 	/**
 	 * The kind map's placement, for other materials (water) that want the shore distance. Map metres.
@@ -182,9 +180,6 @@ private:
 	uint32 LandRev = 0;
 	void WaitChunkJobs();
 	void BuildKindMap();
-	void FinishKindMap();   // perf-cpu: the textures made from the pixels the workers filled (game thread)
-	TFuture<void> KindTask;   // perf-cpu
-	TArray<FBox2D> KindPending;   // perf-cpu: places changed while the workers filled the map: redone when it is in
 	void UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY);
 	FColor KindTexel(double X, double Y, FColor& OutParcel) const;
 	void BuildWater();

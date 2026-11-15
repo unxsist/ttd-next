@@ -2457,7 +2457,7 @@ for (const wb::present::LockView& l : snap->locks) {
 
 `ShipView`: `id`, `type`, `owner`, `line`, `state` (`ShipState`), `reason`, `station` / `quay` (the
 quay it holds or heads for), `berthed`, `lock`, `depot`, `next_station`, `speed_q`, `load`,
-`capacity`, income and cost; the rest is for the pose. `ShipState`: `InDepot` (hidden), `Leaving`
+`capacity`, income and cost this month and last and in all, `age_years`, `life_years`, `value` (what it fetches if sold now); the rest is for the pose. An old boat costs more to run, as an old train does (3 % more a year past its design life, at most double). `ShipState`: `InDepot` (hidden), `Leaving`
 (down the slipway at 1 m/s), `UnderWay`, `Slowing`, `Turning` (on the spot: alongside a quay, or
 before setting off the other way; 12 s for half a turn, 30 s over 60 m), `WaitingLock`, `InLock`
 (z follows the chamber), `WaitingBerth` (holding off a quay another boat lies at), `Berthed`,
@@ -2530,6 +2530,6 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 ### 22.10 Not there yet
 
 Aqueducts; `drag_waterway` puts locks only on straight stretches of three tiles;
-no lanes lead to the coast's ports; ships do not age or break down; the shipped counties' primary
+no lanes lead to the coast's ports; ships age (running costs) but do not break down; the shipped counties' primary
 industries mostly stand away from water, so the autopilot finds few ship lines without placing
 industries; one boat per quay (a long quay does not take two).

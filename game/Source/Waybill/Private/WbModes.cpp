@@ -282,7 +282,7 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 				for (const TPair<FName, FVector>& Anchor : Info->Anchors)
 				{
 					const FString A = Anchor.Key.ToString();
-					const bool bFunnel = A.StartsWith(TEXT("funnel")), bExhaust = A.StartsWith(TEXT("exhaust"));
+					const bool bFunnel = A.StartsWith(TEXT("funnel")), bExhaust = A.StartsWith(TEXT("exhaust")) || A.StartsWith(TEXT("vent"));
 					if (!bFunnel && !bExhaust) { continue; }
 					FFunnel& F = Funnels.FindOrAdd((uint64(S.Id) << 8) | uint64(K++));
 					if (F.Handle == INDEX_NONE) { F.Handle = SpareFunnels.Num() ? SpareFunnels.Pop() : Steam->AddChimney(Body.Point(Anchor.Value), 0.0f, bFunnel ? 1 : 0); }
@@ -295,12 +295,26 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 			H.Rolled += Speed * Dt;
 			for (const FWbAssetPart& Part : Info->Parts)
 			{
-				if (Part.Kind != TEXT("rotor") || !WbRail::FindMesh(Part.Mesh)) { continue; }
+				if (!WbRail::FindMesh(Part.Mesh)) { continue; }
+				if (Part.Kind == TEXT("cargo"))
+				{
+					if (!S.bLoaded) { continue; }
+					FBatch& CB = Hulls(Part.Mesh);
+					CB.Xf.Add(Body.Child(Part.At).ToUE());
+					CB.Custom.Append(Weather, WbWeather::NumFloats);
+					continue;
+				}
+				if (Part.Kind != TEXT("rotor")) { continue; }
 				double R = 1.0;
 				if (Part.Json.IsValid()) { Part.Json->TryGetNumberField(TEXT("radius"), R); }
 				FWbRailFrame F = Body.Child(Part.At);
 				if (FMath::Abs(Part.Axis.X) > 0.5) { F = F.AboutX(-H.Rolled / FMath::Max(R, 0.3) * 0.9); }        // a paddle wheel: rolls with the way made
-				else { F = F.AboutZ(GameSeconds * (FMath::Abs(Part.Axis.Z) > 0.5 ? 2.2 : 1.0)); }                   // radar, a rotor sail
+				else
+				{
+					// radar about once every three seconds; a rotor sail (its mesh says so) far faster, as fast as the wind is used
+					const bool bSail = Part.Mesh.ToString().EndsWith(TEXT("_rotor"));
+					F = F.AboutZ(GameSeconds * (bSail ? 6.0 + 4.0 * FMath::Clamp(Speed / 5.0, 0.0, 1.0) : 2.1));
+				}
 				FBatch& PB = Hulls(Part.Mesh);
 				PB.Xf.Add(F.ToUE());
 				PB.Custom.Append(Weather, WbWeather::NumFloats);
@@ -1054,7 +1068,8 @@ namespace
 		const int32 TX = FMath::FloorToInt32(P.pos.x / 8.0), TY = FMath::FloorToInt32(P.pos.y / 8.0);
 		S.Water = (TX >= 0 && TY >= 0 && TX < int32(M.width()) && TY < int32(M.height()) && wb::water_is_sea(M, TX, TY)) ? 1 : 0;
 		S.Livery = Livery(int32(V.owner));
-		Out.Add(S);
+		if constexpr (requires { V.load > 0u; }) { S.bLoaded = V.load > 0u; }   // the cargo part only when it carries some
+			Out.Add(S);
 	}
 
 		}
@@ -1116,6 +1131,37 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	{
 		for (const wb::StationPart& Part : St.parts)
 		{
+			if (Part.kind == wb::kPartQuay)
+			{
+				// A quay, tile by tile along its row, its front (the art's -Y) to the water; the era's dock crane on the first.
+				const bool bLate = Snap.year >= 1950;
+				for (int32 dy = 0; dy < Part.h; ++dy)
+				for (int32 dx = 0; dx < Part.w; ++dx)
+				{
+					FWbPlaced::FItem I;
+					const double X = (Part.x0 + dx) * 8.0 + 4.0, Y = (Part.y0 + dy) * 8.0 + 4.0;
+					I.Pos = FVector(X, Y, GroundAt(X, Y));
+					I.Bearing = 180.0 - 90.0 * double(Part.rot & 3);
+					I.Asset = bLate ? FName(TEXT("quay_concrete_1950_a")) : FName(TEXT("quay_stone_1850_a"));
+					Placed.Add(I);
+					if (dx + dy == 0 || ((dx + dy) % 3) == 2)
+					{
+						if (const FWbAssetInfo* Q = FWbAssets::Get().Find(I.Asset))
+						{
+							if (const FVector* At = Q->Anchors.Find(FName(TEXT("crane_0"))))
+							{
+								// the anchor turned with the quay: bearing B faces the art's -Y; yaw counter-clockwise = 180 - B
+								const double Yaw = FMath::DegreesToRadians(180.0 - I.Bearing);
+								FWbPlaced::FItem Crane = I;
+								Crane.Asset = bLate ? FName(TEXT("crane_dock_1955_a")) : FName(TEXT("crane_dock_1880_a"));
+								Crane.Pos = I.Pos + FVector(At->X * FMath::Cos(Yaw) - At->Y * FMath::Sin(Yaw), At->X * FMath::Sin(Yaw) + At->Y * FMath::Cos(Yaw), At->Z);
+								Placed.Add(Crane);
+							}
+						}
+					}
+				}
+				continue;
+			}
 			const bool bBus = Part.kind == wb::kPartBusStop || Part.kind == wb::kPartBusBay;
 			const bool bLorry = Part.kind == wb::kPartLorryStop || Part.kind == wb::kPartLorryBay;
 			if (!bBus && !bLorry) { continue; }   // quays and airports are drawn from their own views
@@ -1135,6 +1181,16 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	}
 	for (const wb::DepotView& D : Snap.map->depots)
 	{
+		if (D.mode == wb::kModeWater)
+		{
+			FWbPlaced::FItem I;
+			const double X = D.x * 8.0 + 4.0, Y = D.y * 8.0 + 4.0;
+			I.Pos = FVector(X, Y, GroundAt(X, Y));
+			I.Bearing = 180.0 - 90.0 * double(D.entry & 3);
+			I.Asset = TEXT("boatyard_a");
+			Placed.Add(I);
+			continue;
+		}
 		if (D.mode != wb::kModeRoad) { continue; }
 		FWbPlaced::FItem I;
 		const double X = D.x * 8.0 + 4.0, Y = D.y * 8.0 + 4.0;

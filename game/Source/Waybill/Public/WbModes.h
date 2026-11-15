@@ -38,6 +38,7 @@ struct FWbShipView
 	double Speed = 0.0;                  // m/s through the water (negative: going astern)
 	double Length = 20.0, Beam = 4.0, Draught = 1.2;   // used when there is no art
 	uint8 Water = 0;                     // 0 river or canal, 1 sea (rolls more, wake lasts longer)
+	bool bLoaded = true;                 // its cargo part (sheeted hold, containers) is drawn
 	bool bVisible = true;
 	FLinearColor Livery = FLinearColor(0.08f, 0.10f, 0.14f, -1.0f);   // alpha below 0: the art's own paint_default
 };

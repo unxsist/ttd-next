@@ -1431,7 +1431,18 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 		FWbRailSim::AirportDraw(C, Ap, D);
 		for (const auto& L : D.edge_lights) { EdgeLamps.Add(V3(L.pos)); }
 		for (const auto& L : D.approach_lights) { ApproachLamps.Add(V3(L.pos)); }
-		for (const auto& Piece : D.pieces) { FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(Piece.asset.c_str())); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg; Placed.Add(I); }
+		int32 StandNo = 0;
+		for (const auto& Piece : D.pieces)
+		{
+			FWbPlaced::FItem I;
+			FString Id = UTF8_TO_TCHAR(Piece.asset.c_str());
+			// the apron in four takes (turned, shifted, stained), chosen per tile so no grid shows; stands numbered in order
+			const uint32 H = HashCombine(GetTypeHash(FMath::RoundToInt32(Piece.pos.x)), GetTypeHash(FMath::RoundToInt32(Piece.pos.y) * 31));
+			if (Id == TEXT("airport_apron")) { static const TCHAR* Takes[4] = { TEXT(""), TEXT("_b"), TEXT("_c"), TEXT("_d") }; const FString Take = Id + Takes[H % 4]; if (FWbAssets::Get().Find(FName(*Take))) { Id = Take; } }
+			else if (Id == TEXT("airport_apron_stand") && StandNo < 12) { const FString No = FString::Printf(TEXT("airport_apron_stand_%02d"), ++StandNo); if (FWbAssets::Get().Find(FName(*No))) { Id = No; } }
+			I.Asset = FName(*Id); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg;
+			Placed.Add(I);
+		}
 		for (const auto& O : D.objects) { FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Placed.Add(I); }
 	}
 	if (!bDemo) { Air.SetLamps(EdgeLamps, ApproachLamps); }

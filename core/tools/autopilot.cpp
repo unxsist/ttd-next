@@ -48,6 +48,7 @@ int g_destinations = -1; // --destinations 1, --anywhere 0, else the map's rule 
 bool g_roads = false; // --roads (on in the decades game): the road company too (road_pilot.h)
 int g_busy = 0; // --busy N (the performance gate's saves, tools/perf/saves): N more passenger lines, deep pockets, more trains, ships, aircraft and road lines
 int g_until = 0; // --until: the decades game, played on the Saga pace to 1 January of this year (0: the economy-year game)
+int g_pace = 5400; // --pace <ticks a year>: the decades game's calendar (the showcase games: the Long pace, twelve economy months a year)
 
 #define SAY(...)                                    \
     do {                                            \
@@ -2281,7 +2282,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
     }
     w.execute(cmd::set_tier(tier_index));
     if (g_destinations >= 0) w.execute(cmd::set_demand(g_destinations)); // docs/core/api.md 19
-    if (g_until > 0) w.execute(cmd::set_calendar_pace(5400)); // the Saga pace: a year in three minutes
+    if (g_until > 0) w.execute(cmd::set_calendar_pace(g_pace)); // the Saga pace (a year in three minutes) unless --pace
     w.companies[0].unlimited = false;
     w.companies[0].money = p.content->tiers[static_cast<std::size_t>(tier_index)].start_money;
     const i64 start = w.companies[0].money;
@@ -2866,6 +2867,7 @@ int main(int argc, char** argv) {
         else if (a == "--save" && i + 1 < argc) g_save_path = argv[++i];
         else if (a == "--anywhere") g_destinations = 0;
         else if (a == "--busy" && i + 1 < argc) g_busy = std::atoi(argv[++i]);
+        else if (a == "--pace" && i + 1 < argc) g_pace = std::max(1000, std::atoi(argv[++i]));
         else if (a == "--twin-maps" && i + 1 < argc) { // more maps for the second-train comparison, comma-separated
             std::string list = argv[++i];
             std::size_t at = 0;

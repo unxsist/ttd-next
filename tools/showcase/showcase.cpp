@@ -427,9 +427,11 @@ int main(int argc, char** argv) {
     const i32 year = std::atoi(argv[2]);
     const std::string tmp = std::string(argv[3]) + ".autopilot";
     if (!from_save) {
+        // The Long pace: twelve economy months to a calendar year, so the company has two years of building while
+        // the towns stay as the region made them (a region made long before looks old).
         char* args[] = {argv[0], const_cast<char*>("--map"), argv[1], const_cast<char*>("--until"), argv[2], const_cast<char*>("--destinations"), const_cast<char*>("--busy"), const_cast<char*>("16"),
-                        const_cast<char*>("--save"), const_cast<char*>(tmp.c_str())};
-        const int rc = autopilot_main(10, args);
+                        const_cast<char*>("--pace"), const_cast<char*>("36000"), const_cast<char*>("--save"), const_cast<char*>(tmp.c_str())};
+        const int rc = autopilot_main(12, args);
         if (rc != 0) std::printf("(the autopilot said %d; carrying on)\n", rc);
     }
     std::string err, bytes;
@@ -499,6 +501,59 @@ int main(int argc, char** argv) {
     for (u32 i = 0; i < w.ships.slot_count(); ++i) n_sh += w.ships.alive_at(i) ? 1u : 0u;
     for (u32 i = 0; i < w.aircraft.slot_count(); ++i) n_ac += w.aircraft.alive_at(i) ? 1u : 0u;
     for (u32 i = 0; i < w.lines.slot_count(); ++i) n_ln += w.lines.alive_at(i) ? 1u : 0u;
+    // Places worth filming (map metres): the busiest station, the biggest town's centre, an airport, a quay, a lock,
+    // the middle of the busiest rail line's run, a motorway near the biggest town.
+    struct Place { std::string what; double x, y; };
+    std::vector<Place> places;
+    places.push_back({"the busiest station", vx, vy});
+    {
+        u32 big = kNoId, pop = 0;
+        for (u32 i = 0; i < w.towns.slot_count(); ++i)
+            if (w.towns.alive_at(i) && w.towns.at(i).population > pop) { pop = w.towns.at(i).population; big = i; }
+        if (big != kNoId) {
+            const Town& t = w.towns.at(big);
+            places.push_back({"the centre of " + t.name + " (" + std::to_string(t.population) + " people): streets, buses, lorries", t.cx * 8.0 + 4, t.cy * 8.0 + 4});
+            // The nearest motorway tile to it.
+            if (year >= 1960) {
+                i64 bd = -1; i32 mx = 0, my = 0;
+                for (i32 y = std::max(0, t.cy - 400); y < std::min(w.map.height(), t.cy + 400); y += 2)
+                    for (i32 x = std::max(0, t.cx - 400); x < std::min(w.map.width(), t.cx + 400); x += 2)
+                        if (road_class(w.map.tile(x, y).road) == kRoadMotorway) {
+                            const i64 d = static_cast<i64>(x - t.cx) * (x - t.cx) + static_cast<i64>(y - t.cy) * (y - t.cy);
+                            if (bd < 0 || d < bd) { bd = d; mx = x; my = y; }
+                        }
+                if (bd >= 0) places.push_back({"a motorway near " + t.name, mx * 8.0 + 4, my * 8.0 + 4});
+            }
+        }
+    }
+    for (u32 i = 0; i < w.stations.slot_count(); ++i) {
+        if (!w.stations.alive_at(i)) continue;
+        for (const StationPart& part : w.stations.at(i).parts) {
+            const bool air = part.kind == kPartAirport, quay = part.kind == kPartQuay;
+            if (!air && !quay) continue;
+            const std::string what = air ? "an airport: " + w.stations.at(i).name : "a quay: " + w.stations.at(i).name;
+            bool have = false;
+            for (const Place& p : places) have = have || p.what.rfind(air ? "an airport" : "a quay", 0) == 0;
+            if (!have) places.push_back({what, (part.x0 + part.w / 2.0) * 8.0, (part.y0 + part.h / 2.0) * 8.0});
+        }
+    }
+    if (!w.locks.empty()) places.push_back({"a canal lock", w.locks[0].x * 8.0 + 4, w.locks[0].y * 8.0 + 4});
+    {   // the middle of the line with most trains: trains at speed between its stations
+        u32 best = kNoId; int most_tr = 0;
+        for (u32 li = 0; li < w.lines.slot_count(); ++li) {
+            if (!w.lines.alive_at(li) || w.lines.at(li).mode != kModeRail || w.lines.at(li).stops.size() < 2) continue;
+            const int n = f.trains_on(w.lines.id_at(li));
+            if (n > most_tr) { most_tr = n; best = li; }
+        }
+        if (best != kNoId) {
+            const Line& l = w.lines.at(best);
+            const Station* a = w.stations.get(l.stops[0].station);
+            const Station* b = w.stations.get(l.stops[1].station);
+            if (a != nullptr && b != nullptr && !a->tiles.empty() && !b->tiles.empty())
+                places.push_back({"trains at speed on " + l.name + " (" + std::to_string(most_tr) + " trains), halfway between its stations",
+                                  (w.map.tile_x(a->tiles[0]) + w.map.tile_x(b->tiles[0])) * 4.0 + 4, (w.map.tile_y(a->tiles[0]) + w.map.tile_y(b->tiles[0])) * 4.0 + 4});
+        }
+    }
     std::FILE* j = std::fopen(argv[4], "w");
     if (j == nullptr) return 1;
     std::string save_name = argv[3];
@@ -506,6 +561,13 @@ int main(int argc, char** argv) {
     std::string pic = save_name.substr(0, save_name.rfind('.')) + ".jpg";
     std::fprintf(j, "{\n  \"year\": %d,\n  \"title\": \"%d \\u00b7 %s\",\n  \"save\": \"%s\",\n  \"picture\": \"%s\",\n", year, year, title_of(year), save_name.c_str(), pic.c_str());
     std::fprintf(j, "  \"view\": {\"x\": %.1f, \"y\": %.1f, \"bearing\": 30.0, \"pitch\": 40.0, \"dist\": 640.0},\n", vx, vy);
+    std::fprintf(j, "  \"places\": [\n");
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        std::string what = places[i].what;
+        for (char& ch : what) if (ch == '"') ch = '\'';
+        std::fprintf(j, "    {\"what\": \"%s\", \"x\": %.0f, \"y\": %.0f}%s\n", what.c_str(), places[i].x, places[i].y, i + 1 < places.size() ? "," : "");
+    }
+    std::fprintf(j, "  ],\n");
     std::fprintf(j, "  \"trains\": %u, \"road_vehicles\": %u, \"ships\": %u, \"aircraft\": %u, \"lines\": %u, \"models\": %zu, \"models_missing\": %zu\n}\n", n_tr, n_rv, n_sh,
                  n_ac, n_ln, f.present.size(), absent.size());
     std::fclose(j);

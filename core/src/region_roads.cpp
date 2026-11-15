@@ -330,7 +330,8 @@ int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int
     if (line.size() >= 3) {
         const std::size_t mid = line.size() / 2;
         std::vector<std::pair<i32, i32>> a(line.begin(), line.begin() + static_cast<std::ptrdiff_t>(mid) + 1), b(line.begin() + static_cast<std::ptrdiff_t>(mid), line.end());
-        return lay_polyline(a, cls, surface, laid) + lay_polyline(b, cls, surface, laid);
+        const int first = lay_polyline(a, cls, surface, laid); // (in this order on every compiler)
+        return first + lay_polyline(b, cls, surface, laid);
     }
     return lay_path(octi_path(line), cls, surface, laid);
 }

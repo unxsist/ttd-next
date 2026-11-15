@@ -325,10 +325,15 @@ int main(int argc, char** argv) {
     struct Timer {
         std::chrono::steady_clock::time_point t0;
         std::vector<std::pair<std::string, double>> times;
-    } timer{std::chrono::steady_clock::now(), {}};
+        World* w;
+        bool hashes;
+    } timer{std::chrono::steady_clock::now(), {}, &w, false};
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--stagehash") == 0) timer.hashes = true;
     rep.ctx = &timer;
     rep.stage_done = [](void* ctx, u32, const char* name) {
         Timer& t = *static_cast<Timer*>(ctx);
+        if (t.hashes) std::printf("  stage %-24s hash %016llx\n", name, static_cast<unsigned long long>(t.w->hash()));
         t.times.emplace_back(name, since(t.t0));
         t.t0 = std::chrono::steady_clock::now();
     };

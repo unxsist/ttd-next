@@ -852,8 +852,11 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
 
 // ---- The company ------------------------------------------------------------------
 
-enum class Kind { Passengers, Coal, Grain, Flour };
-const char* kKindName[4] = {"passengers", "coal", "grain", "flour"};
+// What a line carries: passengers, or one freight cargo (its id is kKindName). The cargo web of
+// night 3 (docs/mechanics/09-industries.md 7) after the first chains.
+enum class Kind { Passengers, Coal, Grain, Flour, Wood, Planks, Pulp, Paper, IronOre, Steel, Goods, Oil, Fuel };
+constexpr int kKinds = 13;
+const char* kKindName[kKinds] = {"passengers", "coal", "grain", "flour", "wood", "planks", "pulp", "paper", "iron_ore", "steel", "goods", "oil", "fuel"};
 
 struct LineRec {
     std::string name;
@@ -913,7 +916,7 @@ struct Pilot {
     bool failed_project = false;
     std::vector<std::string> log;
     // The decades game: what happened since the last decade's line of the table.
-    i64 dec_income[4] = {};
+    i64 dec_income[kKinds] = {};
     i64 dec_rating[2] = {};
     i32 dec_rating_n[2] = {};
     std::vector<std::pair<std::string, int>> dec_bought; // engine id, how many
@@ -1821,6 +1824,39 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         p.projects.push_back(flour);
     }
     if (pairs.size() > 2) p.projects.push_back(pax(pairs[2]));
+    if (g_until > 0) { // the decades: the cargo web's chains too, where the map has their ends
+        const auto town_for = [&](const Place& from, const char* cargo, Kind k) {
+            std::vector<u32> near = towns; // the towns nearest the works first; the first that takes the cargo
+            std::sort(near.begin(), near.end(), [&](u32 a, u32 b) {
+                const i32 da = max_of(abs_of(w.towns.at(a).cx - from.cx), abs_of(w.towns.at(a).cy - from.cy));
+                const i32 db = max_of(abs_of(w.towns.at(b).cx - from.cx), abs_of(w.towns.at(b).cy - from.cy));
+                return da != db ? da < db : a < b;
+            });
+            Project pr{k, from, town_place(w, near[0]), {}};
+            pr.b.must_accept = static_cast<i16>(p.content->find_cargo(cargo));
+            for (std::size_t k2 = 1; k2 < near.size() && k2 < 4; ++k2) {
+                pr.other_b.push_back(town_place(w, near[k2]));
+                pr.other_b.back().must_accept = pr.b.must_accept;
+            }
+            return pr;
+        };
+        const auto both = [&](Kind k, const char* a, const char* b) {
+            const Place pa = industry_place(w, a);
+            const Place pb = industry_place(w, b);
+            if (pa.industry != kNoId && pb.industry != kNoId) p.projects.push_back(Project{k, pa, pb, {}});
+        };
+        both(Kind::Wood, "forest", "sawmill");
+        both(Kind::IronOre, "iron_mine", "steel_mill");
+        both(Kind::Coal, "colliery", "steel_mill");
+        both(Kind::Oil, "oil_wells", "refinery");
+        if (const Place saw = industry_place(w, "sawmill"); saw.industry != kNoId) p.projects.push_back(town_for(saw, "planks", Kind::Planks));
+        both(Kind::Steel, "steel_mill", "factory");
+        if (const Place fac = industry_place(w, "factory"); fac.industry != kNoId) p.projects.push_back(town_for(fac, "goods", Kind::Goods));
+        if (const Place ref = industry_place(w, "refinery"); ref.industry != kNoId) p.projects.push_back(town_for(ref, "fuel", Kind::Fuel));
+        both(Kind::Pulp, "sawmill", "paper_mill");
+        both(Kind::Paper, "paper_mill", "printing_works");
+        if (const Place pw = industry_place(w, "printing_works"); pw.industry != kNoId) p.projects.push_back(town_for(pw, "goods", Kind::Goods));
+    }
 
     OUT("autopilot on %s, tier %s, %d years, start %lld\n", map_path.c_str(), tier.c_str(), years, static_cast<long long>(start));
     OUT("%5s %10s %9s %9s %9s %9s %9s %9s %7s %7s %7s\n", "year", "balance", "pax/yr", "coal/yr", "grain/yr", "flour/yr", "pax/tr", "frt/tr", "trains", "r.pax", "r.frt");
@@ -1838,7 +1874,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
     i32 next_decade = (w.cal.year / 10 + 1) * 10;
     if (g_until > 0) {
         OUT("\nthe decades: Saga pace, %d to %d\n", w.cal.year, g_until);
-        OUT("%5s %10s %10s %9s %9s %9s %6s %6s %6s  %-44s %s\n", "year", "balance", "pax", "coal", "grain", "flour", "r.pax", "r.frt", "trains", "towns (people, tallest class)", "bought; built");
+        OUT("%5s %10s %10s %9s %9s %9s %9s %9s %9s %6s %6s %6s  %-44s %s\n", "year", "balance", "pax", "coal", "grain", "flour", "wood", "iron", "oil", "r.pax", "r.frt", "trains", "towns (people, tallest class)", "bought; built");
     }
     for (u32 month = 0; g_until > 0 ? w.cal.year < g_until : month < months; ++month) {
         for (u32 k = 0; k < balance::kMonthTicks; ++k) {
@@ -1935,8 +1971,14 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             std::string bought_s;
             for (const auto& b : p.dec_bought) bought_s += (bought_s.empty() ? "" : ", ") + std::to_string(b.second) + " " + b.first;
             for (const std::string& d : p.dec_done) bought_s += "; " + d;
-            OUT("%5d %10lld %10lld %9lld %9lld %9lld %5d%% %5d%% %6d  %-44s %s\n", w.cal.year, static_cast<long long>(co.money), static_cast<long long>(p.dec_income[0]),
-                static_cast<long long>(p.dec_income[1]), static_cast<long long>(p.dec_income[2]), static_cast<long long>(p.dec_income[3]),
+            // The new chains' income by chain: wood and paper (wood, planks, pulp, paper and the printing
+            // works' goods are counted with it), iron and steel (ore, steel, goods), oil (oil, fuel).
+            const i64 wood_web = p.dec_income[4] + p.dec_income[5] + p.dec_income[6] + p.dec_income[7];
+            const i64 iron_web = p.dec_income[8] + p.dec_income[9] + p.dec_income[10];
+            const i64 oil_web = p.dec_income[11] + p.dec_income[12];
+            OUT("%5d %10lld %10lld %9lld %9lld %9lld %9lld %9lld %9lld %5d%% %5d%% %6d  %-44s %s\n", w.cal.year, static_cast<long long>(co.money), static_cast<long long>(p.dec_income[0]),
+                static_cast<long long>(p.dec_income[1]), static_cast<long long>(p.dec_income[2]), static_cast<long long>(p.dec_income[3]), static_cast<long long>(wood_web),
+                static_cast<long long>(iron_web), static_cast<long long>(oil_web),
                 p.dec_rating_n[0] > 0 ? static_cast<int>(p.dec_rating[0] / p.dec_rating_n[0] / 10) : 0, p.dec_rating_n[1] > 0 ? static_cast<int>(p.dec_rating[1] / p.dec_rating_n[1] / 10) : 0,
                 trains, towns_s.c_str(), bought_s.c_str());
             for (i64& v : p.dec_income) v = 0;
@@ -1947,9 +1989,9 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
         if (g_until == 0 && (month + 1) % 12 == 0) {
             const u32 year = (month + 1) / 12;
-            i64 by_kind[4] = {};
-            i64 profit_kind[4] = {};
-            i32 trains_kind[4] = {};
+            i64 by_kind[kKinds] = {};
+            i64 profit_kind[kKinds] = {};
+            i32 trains_kind[kKinds] = {};
             i64 rating_kind[2] = {};
             i32 rating_n[2] = {};
             i32 trains = 0;
@@ -1965,8 +2007,12 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
                 l.year_income = l.year_running = l.rating_sum = 0;
                 l.rating_n = 0;
             }
-            const i64 frt_trains = trains_kind[1] + trains_kind[2] + trains_kind[3];
-            const i64 frt_profit = profit_kind[1] + profit_kind[2] + profit_kind[3];
+            i64 frt_trains = 0;
+            i64 frt_profit = 0;
+            for (int k = 1; k < kKinds; ++k) {
+                frt_trains += trains_kind[k];
+                frt_profit += profit_kind[k];
+            }
             if (year % 5 == 0 || year == 1 || year == 2 || !g_quiet)
                 OUT("%5u %10lld %9lld %9lld %9lld %9lld %9lld %9lld %7d %6d%% %6d%%\n", year, static_cast<long long>(co.money), static_cast<long long>(by_kind[0]),
                             static_cast<long long>(by_kind[1]), static_cast<long long>(by_kind[2]), static_cast<long long>(by_kind[3]),

@@ -13,9 +13,13 @@
 #   auto_resolve trains stuck waiting for each other are freed by the game after 20 s (spec 04 4.9)
 #   breakdowns   off | mild (an ageing train limps at half speed for a while) | on (it stops first)
 
-tier sandbox "Sandbox" start_money 1000000 build 0    running 0    upkeep 0    income 1000 rating_start 800 rating_floor 600 natural 200 recall_fee 0 auto_resolve breakdowns off
-tier cozy    "Cozy"    start_money 300000  build 750  running 750  upkeep 0    income 1150 rating_start 700 rating_floor 400 natural 150 recall_fee 0 auto_resolve breakdowns mild default
-tier easy    "Easy"    start_money 200000  build 900  running 900  upkeep 500  income 1050 rating_start 650 rating_floor 250 natural 120 recall_fee 0 auto_resolve breakdowns mild
-tier medium  "Medium"  start_money 120000  build 1000 running 1000 upkeep 1000 income 1000 rating_start 600 rating_floor 100 natural 100 recall_fee 100
-tier hard    "Hard"    start_money 80000   build 1150 running 1150 upkeep 1250 income 950  rating_start 550 rating_floor 50  natural 80 recall_fee 200
-tier godlike "Godlike" start_money 50000   build 1300 running 1300 upkeep 1500 income 900  rating_start 500 rating_floor 0   natural 60 recall_fee 300
+# industry_decline <unserved> <dropped>: per mille of an industry's base lost a month when nobody
+# carries its output, or after a service is withdrawn; industry_warn <years>: economy years failing
+# before a closing notice (0 never); industry_close_last: even the last of a type may close
+# (docs/mechanics/09-industries.md 4.9).
+tier sandbox "Sandbox" start_money 1000000 build 0    running 0    upkeep 0    income 1000 rating_start 800 rating_floor 600 natural 200 recall_fee 0 auto_resolve breakdowns off industry_decline 0 0 industry_warn 0
+tier cozy    "Cozy"    start_money 300000  build 750  running 750  upkeep 0    income 1150 rating_start 700 rating_floor 400 natural 150 recall_fee 0 auto_resolve breakdowns mild industry_decline 0 0 industry_warn 0 default
+tier easy    "Easy"    start_money 200000  build 900  running 900  upkeep 500  income 1050 rating_start 650 rating_floor 250 natural 120 recall_fee 0 auto_resolve breakdowns mild industry_decline 0 20 industry_warn 10
+tier medium  "Medium"  start_money 120000  build 1000 running 1000 upkeep 1000 income 1000 rating_start 600 rating_floor 100 natural 100 recall_fee 100 industry_decline 10 30 industry_warn 5
+tier hard    "Hard"    start_money 80000   build 1150 running 1150 upkeep 1250 income 950  rating_start 550 rating_floor 50  natural 80 recall_fee 200 industry_decline 15 30 industry_warn 3 industry_close_last
+tier godlike "Godlike" start_money 50000   build 1300 running 1300 upkeep 1500 income 900  rating_start 500 rating_floor 0   natural 60 recall_fee 300 industry_decline 20 40 industry_warn 2 industry_close_last

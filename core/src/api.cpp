@@ -265,6 +265,21 @@ void Sim::publish_locked() {
             v.cargo[c].received_last_month = d.cargo[c].received_last;
             v.cargo[c].stock = d.cargo[c].stock;
         }
+        const IndustryType& itype = world_.content->industries[d.type];
+        if (itype.kind == IndustryKind::Primary)
+            for (const CargoAmount& out : itype.produce) {
+                if (out.cargo < 0 || static_cast<std::size_t>(out.cargo) >= cargo_kinds) continue;
+                IndustryStatus::PerCargo& pc = v.cargo[static_cast<std::size_t>(out.cargo)];
+                pc.level = industry_level_of(d, itype, out.cargo);
+                pc.made_month = static_cast<i32>(static_cast<i64>(pc.level) * industry_era_permille(itype, world_.cal.year) / 1000);
+                pc.share3 = industry_share3(d.cargo[out.cargo]);
+            }
+        v.state = d.state;
+        v.closes_month = d.closes_month;
+        v.last_change = d.last_change;
+        i32 why_cargo = -1;
+        v.why = industry_why(world_, d, why_cargo);
+        v.why_cargo = static_cast<i16>(why_cargo);
         snap->industries.push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;

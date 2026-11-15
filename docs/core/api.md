@@ -1031,27 +1031,37 @@ every cargo of it; each bought vehicle carries one cargo.
 Recipes may have several inputs (the steel mill: 10 t of ore and 5 t of coal a run, both needed)
 and several outputs (the sawmill: planks and pulp).
 
-**State** (`Industry`, saved and hashed):
+**State** (`Industry`, saved and hashed; snapshot version 8):
 
 - `IndustryCargo::level`: the production level of a primary output, units per economy month
-  before the era curve (starts at the type's base);
-- `IndustryCargo::good_month`: the last month its share was 60 % or more;
-- `Industry::state`: `kIndustryOpen`, `kIndustryClosing` (notice given; `closes_month` the economy
-  month it goes), and `failing_months`;
-- `Industry::opened_month`, `Industry::last_change` (the cause of the last level change, a
-  `wb::IndustryChange`: `well_served`, `served`, `dropped`, `unserved`, `era`).
+  before the era curve (0 until its first review: the type's base; `industry_level_of` reads it);
+  `good_month`, the last month its share was 60 % or more; `prod3`, `trans3`, the last three
+  months' production and carriage (`industry_share3`);
+- `Industry::state`: `kIndustryOpen` or `kIndustryClosing` (notice given; `closes_month` the
+  economy month it goes); `failing_months`, `ok_months`, `opened_month`, `last_change` (a
+  `wb::IndustryChange`: `kChangeWellServed`, `kChangeServed`, `kChangeDropped`, `kChangeUnserved`).
+- **When**: `industries_month(world)` once an economy month as the books close
+  (`core/src/industries.cpp`): levels, failing, notices and closing, then perhaps one opening.
+- **Tiers** (`content/tiers.wbdata`): `industry_decline <unserved> <dropped>` (per mille of base a
+  month), `industry_warn <years>` (0 never), `industry_close_last` (Hard and Godlike).
+- **Placement**: `industry_site_ok(world, type, x, y)` tests a type's rule; the county generator
+  places each type open in its start year to its target by it (`place_new_chains`).
 
-**Events** (`Snapshot::events`): `IndustryOpened`, `IndustryClosing` (`a` industry, `b` the
-month it closes), `IndustryClosed`, `IndustryChanged` (`a` industry, `b` cargo, `c` new level,
-`d` cause) when a level crosses a quarter of its base. The Gazette and the industry window read
-them.
+**Events** (`Snapshot::events`, numbers 100 to 103): `IndustryOpened` (`a` industry),
+`IndustryClosing` (`a` industry, `b` the month it closes; `b` 0: the notice is withdrawn),
+`IndustryClosed` (`a` the industry, gone; `c` its type), `IndustryChanged` (`a` industry, `b`
+cargo, `c` new level, `d` cause) when a level crosses a quarter of its base. The Gazette and the
+industry window read them.
 
-**What the screen reads**: `IndustryView` adds per output cargo the level and this month's
-production (era applied), the share carried over three months, the state and closing month,
-and `why` (a `wb::IndustryWhy`: `unserved`, `rising`, `steady`, `falling_dropped`,
-`falling_unserved`, `closing`, `idle_works`, `waiting_for_input`, `at_capacity`) with
-`why_industry(snapshot, industry)` giving the sentence (spec 4.10). The asset to draw is
-`industry_asset(content.industries[type], year)`.
+**What the screen reads**: `IndustryStatus` (`Snapshot::industries`) adds per output cargo
+`level`, `made_month` (what it makes a month now, the era applied) and `share3` (per mille
+carried over three months); and `state`, `closes_month`, `last_change`, `why` (a
+`wb::IndustryWhy`: `kWhyIndSteady`, `Unserved`, `Rising`, `FallingDropped`, `FallingUnserved`,
+`Closing`, `IdleWorks`, `WaitingForInput`, `AtCapacity`, `Consumer`) with `why_cargo`.
+`why_industry(snapshot, industry_id)` (`wb/present/why.h`) gives the sentence: "Nobody carries
+Westbank Colliery's coal. It makes 145 t a month." The asset to draw is
+`industry_asset(content.industries[type], year)`; industries open and close during a game, so
+`MapSnapshot::industries` changes (the meta revision moves).
 
 **Towns take**: `accepts <cargo> <points>` may now be given several times on one building
 type (`ObjectType::accepts`, a list); shops take flour, goods and planks; offices goods and a
@@ -1063,7 +1073,10 @@ planks while it is going up.
 `wagon_goods_a`, `wagon_tank_a` (oil), `wagon_fuel_a` (1860 to 1975), and from 1965
 `wagon_timber_1970_a`, `wagon_plank_1970_a`, `wagon_pulp_1970_a`, `wagon_paper_1970_a`,
 `wagon_ore_1970_a`, `wagon_steel_1970_a`, `wagon_goods_1970_a`, `wagon_tank_1970_a`,
-`wagon_fuel_1970_a`. Until their art exists each names an existing wagon's look in `asset`.
+`wagon_fuel_1970_a`. Nine have their own art (`wagon_timber_a`, `wagon_plank_a`, `wagon_ore_a`,
+`wagon_steel_a`, `wagon_tank_a` and the 1970 timber, ore, steel and tank wagons; loads are their
+`cargo` parts); the others name a look in `asset` (pulp, paper and goods an existing wagon's, the
+fuel tanks and the 1970 plank wagon their kin's).
 
 ### 15.6 Towns grow
 

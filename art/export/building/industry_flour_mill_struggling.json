@@ -1,0 +1,79 @@
+{
+ "id": "industry_flour_mill_struggling",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.2409,
+   -7.1314,
+   -0.1622
+  ],
+  "max": [
+   7.227,
+   6.7079,
+   16.01
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 10906,
+ "materials": [
+  "m_timber_bare",
+  "nosnow_interior",
+  "m_matte",
+  "foliage_grass",
+  "foliage_herbs"
+ ],
+ "vertex_color": true,
+ "textures": 5,
+ "bytes": 7769716,
+ "problems": [],
+ "notes": "Overlay for industry_flour_mill when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "industry_flour_mill_struggling_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 49.3,
+  "coverage": 0.45,
+  "area_m2": 48.51,
+  "borrowed_faces": 10084,
+  "seconds": 26.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.182,
+   0.108,
+   0.227,
+   0.941
+  ]
+ },
+ "footprint_m": [
+  15.0,
+  15.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.7,
+ "suggested_age": 0.7,
+ "height_m": 16.01,
+ "overlay_of": "industry_flour_mill",
+ "industry_state": "struggling",
+ "era": null,
+ "years": [
+  1900,
+  0
+ ]
+}

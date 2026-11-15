@@ -1,0 +1,80 @@
+{
+ "id": "industry_sawmill_1890_a_struggling",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.3378,
+   -9.278,
+   0.0091
+  ],
+  "max": [
+   10.8856,
+   11.0324,
+   6.0033
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 8332,
+ "materials": [
+  "m_timber_bare",
+  "m_matte",
+  "foliage_grass",
+  "foliage_herbs"
+ ],
+ "vertex_color": true,
+ "textures": 5,
+ "bytes": 7514184,
+ "problems": [
+  "origin: lowest point is 0.009 m above the ground; sink it 5 to 15 cm below z = 0"
+ ],
+ "notes": "Overlay for industry_sawmill_1890_a when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "industry_sawmill_1890_a_struggling_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 67.5,
+  "coverage": 0.512,
+  "area_m2": 29.43,
+  "borrowed_faces": 8136,
+  "seconds": 26.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.039,
+   0.038,
+   0.076,
+   0.979
+  ]
+ },
+ "footprint_m": [
+  23.0,
+  23.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.7,
+ "suggested_age": 0.7,
+ "height_m": 6.0,
+ "overlay_of": "industry_sawmill_1890_a",
+ "industry_state": "struggling",
+ "era": "brick_and_steam",
+ "years": [
+  1850,
+  1955
+ ]
+}

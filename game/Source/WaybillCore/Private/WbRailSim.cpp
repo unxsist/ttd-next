@@ -466,7 +466,8 @@ wb::Command FWbRailSim::DragRoadRemove(const wb::Map& Map, int AX, int AY, int B
 
 wb::Command FWbRailSim::DragCanal(const wb::Map& Map, int X0, int Y0, int X1, int Y1, bool bBendLate) const
 {
-	return wb::tool::drag_canal(Map, *Content_, X0, Y0, X1, Y1, bBendLate);
+	// Core 4's waterway (api.md 22.2): it follows the land and puts its own three-tile locks in where it climbs or falls.
+	return wb::tool::drag_waterway(Map, *Content_, X0, Y0, X1, Y1, bBendLate);
 }
 
 wb::Command FWbRailSim::SuggestLock(const wb::Map& Map, int X, int Y) const

@@ -527,8 +527,8 @@ def window_row(x_face, y0, y1, z0, z1, n, side=1, frame="m_ship_white", gap=0.12
         a = y0 + k * (w + gap)
         fr = "+X" if side > 0 else "-X"
         at = x_face * side if side > 0 else -abs(x_face)
-        o.append(rs.plate(rs.rect(a, z0, a + w, z1, r), 0.02, "glass_ship", fr, at - side * 0.006, name=name, part="windows", chamfer=0.003, grid=0.0))
-        o.append(rs.tube([(at + side * 0.004, a, z0), (at + side * 0.004, a + w, z0), (at + side * 0.004, a + w, z1), (at + side * 0.004, a, z1)], 0.016, frame, 5,
+        o.append(rs.plate(rs.rect(a, z0, a + w, z1, r), 0.03, "glass_ship", fr, at + side * 0.005, name=name, part="windows", chamfer=0.003, grid=0.0))
+        o.append(rs.tube([(at + side * 0.012, a, z0), (at + side * 0.012, a + w, z0), (at + side * 0.012, a + w, z1), (at + side * 0.012, a, z1)], 0.016, frame, 5,
                          name=name + "_frame", part="windows", closed=True))
     return o
 
@@ -540,8 +540,8 @@ def window_row_y(y_face, x0, x1, z0, z1, n, toward=-1, frame="m_ship_white", gap
     fr = "-Y" if toward < 0 else "+Y"
     for k in range(n):
         a = x0 + k * (w + gap)
-        o.append(rs.plate(rs.rect(a, z0, a + w, z1, r), 0.02, "glass_ship", fr, y_face - toward * 0.006, name=name, part="windows", chamfer=0.003, grid=0.0))
-        yy = y_face + toward * 0.004
+        o.append(rs.plate(rs.rect(a, z0, a + w, z1, r), 0.03, "glass_ship", fr, y_face + toward * 0.005, name=name, part="windows", chamfer=0.003, grid=0.0))
+        yy = y_face + toward * 0.012
         o.append(rs.tube([(a, yy, z0), (a + w, yy, z0), (a + w, yy, z1), (a, yy, z1)], 0.016, frame, 5, name=name + "_frame", part="windows", closed=True))
     return o
 

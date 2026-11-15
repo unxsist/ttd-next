@@ -2999,6 +2999,40 @@ Half the pieces' price (`balance::kRelayPercent`) plus the new earthworks. Refus
   climbs at the limit throughout, a junction, a bridge or tunnel at another level), nothing is relaid
   and the plan says what is in the way, as before (`NeedsLevelTrack` / `FormationDiffers`).
 
+### 25.3b Finding a way: `tool::route_track`
+
+```cpp
+tool::Node reached;
+Command c = tool::route_track(map, content, a, b, opt, &reached);   // same options, same plan as drag_track
+```
+
+- **The drawn line when it can be built.** When the dogleg (as `drag_track` with the same
+  `bend_late`) has a buildable profile and nothing in its way, the result is exactly `drag_track`'s.
+- **Otherwise it finds a way**: round buildings, industries, stations, depots and other companies'
+  track; across roads square (a level crossing where the land is level) or on a bridge; across water
+  and over lines on straights; 45 degree turns only, at the start continuing the track it leaves and at
+  the end joining the track it reaches within 45 degrees. A search over nodes and headings, kept within
+  40 % of the drag's length either side of the line from `a` to `b` (at least 8 tiles), preferring few
+  bends, then straightened: every stretch that can be a dogleg becomes one when the profile still
+  builds. Then profiled exactly as a drag (structures, parts, profile, relaying).
+- **When `b` cannot be reached** (the pointer on a house, in a station), the route ends at the node it
+  can reach nearest to `b`: `reached` says which. The plan is buildable up to there.
+- Deterministic; reads the map only. Measured on the 32 km region (the build PC, 600 drags of 20 to 400 tiles):
+  544 buildable against 506 for the dogleg, median 1.8 ms, p99 15 ms (plan p99 2.5 ms).
+
+**Buying houses in the way.** `DragOptions::buy_buildings`: the town's houses, shops and the like on the
+line's tiles are bought and cleared (not industries, works, survivors or buildings a town keeps), at
+¤60 a resident plus ¤250 a tile of footprint (`kPriceClearPerson`, `kPriceClearTile`, as an elevated
+station's plaza). The command carries it (`LayTrack` `a[4]` bit 0); the plan lists each building as a
+`PlanWhat::Building` item (`Remove`, after the line's items) and one `PartKind::Cleared` part (`tiles`:
+how many buildings, `cost`). Undo puts them back in their town. Offer it as the fix for "a building is
+in the way" with its price from the plan.
+
+**What a structure is for** (both tools): a tunnel only where the land itself stands too high for a
+cutting (more than 6 m over the track at a corner). Never a cutting dug on level land to pass under a
+house, a road or a line: the drag says what is in the way, `route_track` goes round or crosses on the
+level or on a bridge. `DragOptions::force` with `Force::Tunnel` still builds one where the player asks.
+
 ### 25.4 Sentences with the place
 
 `std::string why_problem(const Snapshot& s, const PlanProblem& p)` (`wb/present/why.h`): the same
@@ -3006,6 +3040,12 @@ sentence as `why_problem(p)` with the place first ("Near Highmarsh: ..."), and f
 town's name.
 
 ### 25.5 Speed
+
+`Sim::plan` and `Sim::validate` no longer take the world lock for the plan: they plan on a copy of the
+world taken when the lock was free, refreshed when track, land or names changed or half a second of game
+time passed (`perf-cpu` measured single ticks of 70 ms on the busy region; a ghost planned during one
+waited for it). Money and reservations in a plan may be that old; `submit` checks the command on the
+real world when it runs. Planners on several threads take turns on the copy.
 
 `build/core/wb_drag_probe --state region.wbsave --drags 600` drags between random points of a
 map and prints how many plans are buildable, why the others are not, and the time of

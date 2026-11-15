@@ -532,14 +532,18 @@ The county that ships is **Sallowwold**, seed 9: `content/maps/sallowwold.wbmap`
   slope rule cuts it into **cliffs** (four metres an edge). Woods and fields come down to them.
 - **Two ports**: a row of six tiles of quay ground along a straightened shore, kept free as a
   station ground is, the sea dredged 3 m deep from its front edge (a container ship can berth
-  there), one beside the estuary and one 80 to 140 tiles along the coast. The generator prints
-  them: Sallowwold `port 1: quay ground x 210, y 135..140, front east` and `port 2: x 238,
-  y 21..26`. A quay there is `cmd::build_quay(210, 135, kEdgeE, 6)`.
+  there), with a lane to it from the nearest place. Port 1 is laid towards the village nearest
+  the coast (else beside the estuary), port 2 80 to 140 tiles along the coast. The generator prints
+  them, and `wb::find_ports(map)` finds them in a map: Sallowwold `port 1: quay ground x 229, y
+  75..80` (towards Garthden) and `port 2: x 219, y 169..174` (towards Old Quillhurst), fronts east.
+  A quay there is `cmd::build_quay(229, 75, kEdgeE, 6)`.
 - **Sallowwold at 4 km** (`--size 512`, the decades county with the same coast):
   `content/maps/sallowwold_512.wbmap`, ports at x 455, y 262..267 and x 437, y 477..482.
 - Only `east` tonight (the river flows west to east, so its mouth is there).
 
-**Not good enough yet**: a lane reaches each port, but no station ground for a railway beside it; no fishing
+**Not good enough yet**: **no real port town**: the villages keep 17 tiles or more off the coast (the
+flood plain's rule), so a port's quay does not reach their houses (it carries freight; passengers
+need a feeder); no station ground for a railway beside a port; no fishing
 village, harbour wall, jetties or boats on the coast; the coastal plain is very even; the beaches
 are one tile of sand; the backdrop's sea is flat.
 

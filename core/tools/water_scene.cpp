@@ -146,9 +146,14 @@ void scene_weir(World& w) {
 
 void scene_coast(World& w) {
     u32 a = kNoId, b = kNoId, yard = kNoId;
-    run(w, cmd::build_quay(210, 135, kEdgeE, 5, -2), "port quay", &a);
-    run(w, cmd::build_quay(238, 21, kEdgeE, 6, -2), "north quay", &b);
-    if (!run(w, cmd::build_shipyard(210, 140, kEdgeE), "shipyard", &yard)) yard_near(w, 212, 140, yard);
+    const std::vector<std::pair<i32, i32>> ports = find_ports(w.map);
+    if (ports.size() < 2) {
+        std::printf("  no two ports on this map\n");
+        return;
+    }
+    run(w, cmd::build_quay(ports[0].first, ports[0].second, kEdgeE, 5, -2), "port quay", &a);
+    run(w, cmd::build_quay(ports[1].first, ports[1].second, kEdgeE, 6, -2), "second port's quay", &b);
+    if (!run(w, cmd::build_shipyard(ports[0].first, ports[0].second + 5, kEdgeE), "shipyard", &yard)) yard_near(w, ports[0].first, ports[0].second, yard);
     if (a == kNoId || b == kNoId || yard == kNoId) return;
     ship_line(w, a, b, "coaster_goods", yard, 2);
     ship_line(w, b, a, "motorbarge_coal", yard, 1);

@@ -736,7 +736,8 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 			Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Colour, Car.bParked), Body.ToUE());
 			PutWheels(Body, Kind.Wheels);
 			// modes (engine C): most working lorries are seen loaded
-			if (Kind.Cargo.Num() && (Car.Rng % 10u) < 7u) { for (const FKind::FWheel& C : Kind.Cargo) { Put(ArtBatch(C.Mesh, NAME_None, 0, FLinearColor::White, Car.bParked), Body.Child(C.At).ToUE()); } }
+			if (Kind.Cargo.Num() && ((uint32(Car.Paint) * 2654435761u + uint32(Car.Town + 7) * 40503u) >> 8) % 10u < 7u)   // stable per vehicle (its Rng moves)
+			 { for (const FKind::FWheel& C : Kind.Cargo) { Put(ArtBatch(C.Mesh, NAME_None, 0, FLinearColor::White, Car.bParked), Body.Child(C.At).ToUE()); } }
 			if (!Kind.Trailer.IsNone())
 			{
 				// The trailer: its kingpin on the tractor's hitch, its axles following the way the tractor has come.

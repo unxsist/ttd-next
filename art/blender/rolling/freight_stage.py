@@ -34,10 +34,17 @@ def main():
     shots = args.get("shots", "far,near,close").split(",")
     samples = int(args.get("samples", 40))
     res = tuple(int(v) for v in args.get("res", "1600x900").split("x"))
+    import bpy
+    for o in list(bpy.data.objects):   # the factory scene's cube sat at the origin under the train (a white block in every review)
+        if o.name in ("Cube", "Light") or o.name.startswith("Cube."):
+            bpy.data.objects.remove(o, do_unlink=True)
     for slot in S.MATERIALS:            # every slot's material exists before dressing, so the loads and tanks get their surfaces
         rs.material(slot)
     stage.init()
-    ids = SCENES[scene]
+    ids = args.get("ids").split(",") if args.get("ids") else SCENES[scene]
+    if "noweather" in args:            # diagnostic: the exports as they are, without the weathering preview
+        import functools
+        stage.vehicle = functools.partial(stage.vehicle, weathered=False)
     y_front = -24.0
     vs = ES.train(ids, y_front, seed=11)
     ys, y = [], y_front
@@ -68,11 +75,11 @@ def main():
         ES.shoot("freight_" + scene, "side", focus, (-1.0, mid, 2.0), args, folder)
     if "close" in shots:
         for vid, v, yc in zip(ids, vs, ys):
-            if vid not in NEW:
+            if vid not in NEW or (args.get("close_only") and vid not in args["close_only"].split(",")):
                 continue
             Lv = v["side"]["length"]
             for nm, az, dist, el in (("close", 214.0, 7.0 + 0.95 * Lv, 22.0), ("top", 236.0, 9.0 + 0.8 * Lv, 42.0)):
-                path = wb.out(folder, f"{vid}_{nm}.jpg")
+                path = wb.out(folder, f"{vid}_{nm}{args.get('tag', '')}.jpg")
                 wb.gamecam(v["objects"], path, shot=(dist, 50.0, 5.6, el), az=az, target=(0.3, yc, 1.9), ground=False, figure=False, samples=samples, res=res, look=stage.LOOK,
                            ground_z=GZ, **stage.SUN)
                 print("SHOT", path)

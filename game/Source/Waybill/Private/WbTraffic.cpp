@@ -153,6 +153,7 @@ void FWbTraffic::BuildKinds()
 
 void FWbTraffic::Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
+	bBusyDirty = true;
 	Net.Build(Rails, Map, HasTrack);
 	OnTile.SetNum(Net.Tiles().Num());
 	Cars.Reset();
@@ -186,6 +187,7 @@ void FWbTraffic::FindTownTiles(FTown& Town) const
 
 void FWbTraffic::OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
+	bBusyDirty = true;
 	// rail (chunks)
 	if (!bBuilt) { return; }
 	const double T0 = FPlatformTime::Seconds();
@@ -601,9 +603,13 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	uint32 Sig = uint32(Year) * 2654435761u;
 	for (const wb::TownStatus& T : Snapshot.towns) { Sig = Sig * 16777619u + (T.population / 1000u) + T.id; }
 	// rail (the decades): how busy each road is (the core's, docs/core/api.md 17.7), again when the map or the year changes.
-	if (Snapshot.map.get() != BusySeen || Year != BusyYear)
+	// (only when the roads changed, a new year, or once an economy month: road_traffic walks every tile of the map, 16 ms on a
+	// 16 km county, and a growing town hands over a new map snapshot several times a second)
+	if (bBusyDirty || Year != BusyYear || int32(Snapshot.economy_month) != BusyMonth || BusyW == 0)
 	{
 		BusySeen = Snapshot.map.get();
+		bBusyDirty = false;
+		BusyMonth = int32(Snapshot.economy_month);
 		BusyYear = Year;
 		std::vector<wb::u16> PerTile;
 		FWbRailSim::RoadTraffic(Snapshot, PerTile);

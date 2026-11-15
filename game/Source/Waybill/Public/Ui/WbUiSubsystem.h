@@ -62,6 +62,8 @@ public:
 	/** The decades: the big curve the drag in hand makes (Plan::curves, docs/core/api.md 8.1): radius in metres and the speed it
 	 *  allows in km/h (0, 0: none); NeededM, the least radius allowed there when the drag's curve is tighter (0: it fits). */
 	void SetToolCurve(int32 RadiusM, int32 SpeedKmh, int32 NeededM = 0);
+	/** Night 3: the demand map mode is on (N): the camera may rise higher to show the whole county. */
+	bool IsDemandMap() const { return Ui && Ui->bDemand; }
 	/** True while the pointer is over a pane of the interface or the interface holds the mouse: the tools must not act on that press. */
 	bool IsPointerOverUi() const;
 	/**

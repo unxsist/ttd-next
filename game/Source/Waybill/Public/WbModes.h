@@ -230,6 +230,11 @@ private:
 	struct FCrowdFig { int32 Kind = -1, Slot = -1; FWbLifeAnim Anim; };
 	TArray<FCrowdFig> Crowd;
 	void DrawCrowd(double Dt);
+	// Jet bridges: a terminal's telescoping bridges swing, tilt and reach out to the front door of an aircraft at its stand
+	TArray<FCrane> Terminals;                 // (asset, place, bearing) of every terminal that has bridges
+	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> BridgeComponents;
+	TMap<uint64, FVector> BridgeNow;          // per bridge: yaw (rad), pitch (rad), slide (m), eased
+	void DrawBridges(const TArray<FWbAircraftView>& InAir, double Dt);
 	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
 	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
 	void DrawLamps();

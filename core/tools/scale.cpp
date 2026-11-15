@@ -10,6 +10,7 @@
 #include <string>
 
 #include "wb/api.h"
+#include "wb/compress.h"
 #include "wb/text.h"
 #include "wb/world.h"
 
@@ -94,7 +95,15 @@ int main(int argc, char** argv) {
     sim.save_state(save);
     const double save_s = seconds_since(t0);
     std::vector<u8> raw;
+    t0 = std::chrono::steady_clock::now();
     sim.world().save_snapshot_raw(raw);
+    std::printf("raw stream: %.2f s\n", seconds_since(t0));
+    t0 = std::chrono::steady_clock::now();
+    {
+        std::vector<u8> packed;
+        compress(raw.data(), raw.size(), packed);
+        std::printf("compressing it: %.2f s\n", seconds_since(t0));
+    }
     std::printf("save: %.1f MB raw, %.1f MB compressed, %.2f s\n", static_cast<double>(raw.size()) / 1048576.0, static_cast<double>(save.size()) / 1048576.0, save_s);
     t0 = std::chrono::steady_clock::now();
     const u64 h = sim.state_hash();

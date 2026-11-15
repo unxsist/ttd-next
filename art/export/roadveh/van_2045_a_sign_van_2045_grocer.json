@@ -1,0 +1,32 @@
+{
+ "id": "van_2045_a_sign_van_2045_grocer",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.984,
+   -0.233,
+   0.9
+  ],
+  "max": [
+   0.984,
+   1.633,
+   1.7
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 4,
+ "materials": [
+  "m_sign_van_2045_grocer"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 287736,
+ "problems": [],
+ "notes": "signwriting of van_2045_a (kind livery, group side): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "van_2045_a",
+ "group": "side"
+}

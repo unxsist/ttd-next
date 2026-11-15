@@ -569,9 +569,11 @@ void AWbBuild::ReadKeys()
 			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); }
 		}
 	}
-	// Engine A (night 3): Alt held: the road drag takes the one-corner shape instead of finding its way round.
+	// Engine A (night 3): Shift held (key index 13, "tool.straight"): the road drag takes the one-corner shape instead of
+	// finding its way round.
 	{
-		const bool bDirect = PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt);
+		const FKey Straight = AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(13, EKeys::LeftShift) : FKey(EKeys::LeftShift);
+		const bool bDirect = PC->IsInputKeyDown(Straight) || (Straight == EKeys::LeftShift && PC->IsInputKeyDown(EKeys::RightShift));
 		if (bDirect != State.bRoadDirect) { State.bRoadDirect = bDirect; if (State.Tool == EWbBuildTool::Road) { bDirty = true; } }
 	}
 	if (bUiOn) { return; }

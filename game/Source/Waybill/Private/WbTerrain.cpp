@@ -22,6 +22,7 @@
 #include "Misc/CommandLine.h"
 #include "TextureResource.h"
 #include "Async/Async.h"
+#include "Async/ParallelFor.h"
 #include "RenderingThread.h"
 
 AWbTerrain::AWbTerrain()
@@ -181,13 +182,30 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 	}
 	Missing.Sort([](const TPair<double, uint64>& A, const TPair<double, uint64>& B) { return A.Key < B.Key; });
 	int32 Built = 0;
-	for (const TPair<double, uint64>& M : Missing)
+	int32 Next = 0;
+	while (Next < Missing.Num())
 	{
 		if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
-		FChunk C = MakeChunk(M.Value);
-		BuildChunk(C);
-		Live.Add(M.Value, C);
-		++Built;
+		// A batch: the geometry of several chunks worked out at once on the worker threads (the land's heights and
+		// normals), then each made into a mesh here. As many as the time left is expected to hold.
+		const double Left = FMath::Max(0.0, BudgetMs - (FPlatformTime::Seconds() - T0) * 1000.0);
+		const int32 Want = FMath::Clamp(FMath::FloorToInt32(Left / FMath::Max(0.3, FinishMsAvg)), FMath::Max(1, MinBuilds - Built), 64);
+		const int32 Count = FMath::Min(Want, Missing.Num() - Next);
+		TArray<FChunk> Batch;
+		TArray<TArray<FWbMeshVertex>> Verts;
+		TArray<TArray<uint32>> Inds;
+		Batch.SetNum(Count); Verts.SetNum(Count); Inds.SetNum(Count);
+		for (int32 K = 0; K < Count; ++K) { Batch[K] = MakeChunk(Missing[Next + K].Value); }
+		ParallelFor(Count, [&](int32 K) { ChunkGeometry(Batch[K], Verts[K], Inds[K]); });
+		for (int32 K = 0; K < Count; ++K)
+		{
+			const double F0 = FPlatformTime::Seconds();
+			FinishChunk(Batch[K], Verts[K], Inds[K]);
+			FinishMsAvg = FMath::Lerp(FinishMsAvg, (FPlatformTime::Seconds() - F0) * 1000.0, 0.1);
+			Live.Add(Missing[Next + K].Value, Batch[K]);
+			++Built;
+		}
+		Next += Count;
 	}
 	if (Built > 0 || Missing.Num() == 0)
 	{
@@ -448,6 +466,14 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 
 void AWbTerrain::BuildChunk(FChunk& Chunk)
 {
+	TArray<FWbMeshVertex> Vertices;
+	TArray<uint32> Indices;
+	ChunkGeometry(Chunk, Vertices, Indices);
+	FinishChunk(Chunk, Vertices, Indices);
+}
+
+void AWbTerrain::ChunkGeometry(const FChunk& Chunk, TArray<FWbMeshVertex>& Vertices, TArray<uint32>& Indices) const
+{
 	const int32 N = Chunk.Cells;
 	const double Cell = Chunk.Size / N;
 	const int32 S = N + 3;   // one extra sample all round, for the normals
@@ -465,8 +491,8 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 		}
 	}
 
-	TArray<FWbMeshVertex> Vertices;
-	TArray<uint32> Indices;
+	Vertices.Reset();
+	Indices.Reset();
 	Vertices.Reserve((N + 1) * (N + 1) + 4 * (N + 1));
 	Indices.Reserve(N * N * 6 + 4 * N * 12);
 	for (int32 J = 0; J <= N; ++J)
@@ -519,7 +545,10 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 	Skirt(0, N, 1, 0);
 	Skirt(0, 0, 0, 1);
 	Skirt(N, 0, 0, 1);
+}
 
+void AWbTerrain::FinishChunk(FChunk& Chunk, const TArray<FWbMeshVertex>& Vertices, const TArray<uint32>& Indices)
+{
 	UStaticMesh* Mesh = WbMesh::Build(this, Vertices, Indices, TerrainMaterial, true);
 
 	// A fresh static component per build: the old one is dropped. Static mobility keeps the

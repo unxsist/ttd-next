@@ -148,6 +148,10 @@ private:
 	int32 StreamBuilt = 0;
 
 	void BuildChunk(FChunk& Chunk);
+	/** The land's mesh for a chunk: pure, safe on worker threads (StreamChunks works out a batch at once). */
+	void ChunkGeometry(const FChunk& Chunk, TArray<struct FWbMeshVertex>& Vertices, TArray<uint32>& Indices) const;
+	void FinishChunk(FChunk& Chunk, const TArray<struct FWbMeshVertex>& Vertices, const TArray<uint32>& Indices);
+	double FinishMsAvg = 4.0;
 	void BuildKindMap();
 	void UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY);
 	FColor KindTexel(double X, double Y, FColor& OutParcel) const;

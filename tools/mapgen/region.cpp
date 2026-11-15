@@ -344,6 +344,16 @@ int main(int argc, char** argv) {
             const Town* t = w.towns.get(p.town);
             std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : "town", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
         }
+    // --twice: the same seed and year make the same world (determinism); prints both hashes.
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--twice") == 0) {
+            World w2;
+            std::string err2;
+            const bool ok2 = generate_region(prm, content, w2, nullptr, &err2, nullptr);
+            const u64 h1 = w.hash(), h2 = w2.hash();
+            std::printf("  twice: %s (%016llx, %016llx)\n", ok2 && h1 == h2 ? "the same world" : "DIFFERENT", static_cast<unsigned long long>(h1), static_cast<unsigned long long>(h2));
+            if (!ok2 || h1 != h2) return 1;
+        }
     if (!preview.empty() && !write_preview(w, preview.c_str(), win_size > 0 ? 1 : scale, win_x, win_y, win_size)) std::fprintf(stderr, "cannot write %s\n", preview.c_str());
     if (!out.empty()) {
         std::vector<u8> bytes;

@@ -2260,7 +2260,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	{
 		// build-lead: on a slope the core levels the site and relays the line to meet it; the hint says so.
 		const bool bRelaid = State.Parts.ContainsByPredicate([](const FWbBuildPart& Pt) { return Pt.Kind == EWbPartKind::Relaid; });
-		State.Hint = !State.bOk ? (State.Problems.Num() > 0 ? State.Problems[0].Text : FString(TEXT("The station cannot stand here")))
+		State.Hint = !State.bOk ? (State.Problems.Num() > 0 ? State.Problems[0].Text + TEXT(" Each town has straight station ground beside it (the gravel strip): a station fits there.") : FString(TEXT("The station cannot stand here")))
 			: bRelaid ? (State.bDragging ? TEXT("Release to build: the line is relaid level under the platform") : TEXT("Click to build: the line is relaid level under the platform"))
 			: (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length"));
 		break;

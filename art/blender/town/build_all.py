@@ -384,7 +384,7 @@ def make(asset_id, do_export=True, shots=()):
         wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=built["main"].anchors, notes=built.get("notes", ""), parts=parts_meta,
                         vertex_color="ACTIVE", strict=spec.get("strict", True), wmask=spec.get("wmask"),
                         extra={"made_by": "art/blender/town", **spec.get("extra", {}), **({"suggested_age": built["age"]} if "age" in built else {}),
-                               **({"paint": {"era": ("1890", "1930", "1965", "1995", "2045").index(built["main"].era)}} if built["main"].painted else {})})
+                               **({"paint": {"era": vg._paint_mod().sidecar_era(built["main"].era)}} if built["main"].painted else {})})
     for shot in shots:
         wb.gamecam([ob], wb.out(f"{asset_id}_{shot}.jpg"), shot=shot)
     print(f"{asset_id}: {shapes.tri_count(ob)} tris, done in {time.time() - t0:.1f} s")

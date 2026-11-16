@@ -25,6 +25,7 @@ from ttd import wb  # noqa: E402
 import ik  # noqa: E402,F401  (registers the industry slots with the village material table)
 import mats  # noqa: E402
 import registry  # noqa: E402
+import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
 if "cpumask" in ARGS:
@@ -74,7 +75,7 @@ def make(asset_id, shots=("far", "near"), do_export=True):
         extra = {"footprint_m": spec.get("footprint_m"), "made_by": "art/blender/industry", "age": age, "suggested_age": age, "height_m": round(float(hi[2]), 2)}
         extra.update(spec.get("extra", {}))
         if getattr(main, "painted", False):      # paint schemes per instance (docs/art/town-colour.md 3)
-            extra["paint"] = {"era": ("1890", "1930", "1965", "1995", "2045").index(main.era)}
+            extra["paint"] = {"era": vg._paint_mod().sidecar_era(main.era)}
         if len(made) < len(part_obs):
             extra["shared_part_meshes"] = sorted(made)
         side = wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=main.anchors, parts=parts_meta, notes=spec.get("notes", ""),

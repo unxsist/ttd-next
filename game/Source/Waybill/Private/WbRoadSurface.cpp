@@ -1125,8 +1125,22 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		// The pad: rings from the middle out to the outline (draped on the land), as a fan.
 		if (FBucket* B = Bucket(Lead.Cls, Lead.Surface, Year, EPart::Carriage))
 		{
+			// roads-engine (the jitter): fine enough to follow the land (a sparse fan cut under it between its corners, and the
+			// two fought for depth as the camera moved): the outline's long edges split to 1.5 m, rings 1.5 m apart.
+			{
+				TArray<FVector2D> Fine;
+				for (int32 K = 0; K < Outline.Num(); ++K)
+				{
+					const FVector2D A = Outline[K], B2 = Outline[(K + 1) % Outline.Num()];
+					const int32 Parts = FMath::Clamp(FMath::CeilToInt32(FVector2D::Distance(A, B2) / 1.5), 1, 16);
+					for (int32 P = 0; P < Parts; ++P) { Fine.Add(FMath::Lerp(A, B2, double(P) / Parts)); }
+				}
+				Outline = MoveTemp(Fine);
+			}
+			double Far = 0.0;
+			for (const FVector2D& Q : Outline) { Far = FMath::Max(Far, FVector2D::Distance(Q, J.Centre)); }
 			const uint32 First = uint32(B->V.Num());
-			constexpr int32 Rings = 2;
+			const int32 Rings = FMath::Clamp(FMath::CeilToInt32(Far / 1.5), 2, 8);
 			const uint32 Mid = Vert(*B, J.Centre, GroundAt(J.Centre.X, J.Centre.Y) + Lift, Up, FVector2f(float(J.Centre.X), float(J.Centre.Y)));
 			for (int32 R = 1; R <= Rings; ++R)
 			{

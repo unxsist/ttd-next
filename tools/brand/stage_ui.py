@@ -52,3 +52,12 @@ elif sys.argv[1] == "sheet":
         dr.text((x + 2, y + CH + 5), os.path.basename(f)[7:-4], fill=(210, 214, 220))
     sheet.save(sys.argv[2], quality=84)
     print("sheet", len(files), sys.argv[2])
+elif sys.argv[1] == "jpg":
+    # a still as a JPEG for review: stage_ui.py jpg <in.png> <out.jpg> [x y w h] [width]
+    im = Image.open(sys.argv[2]).convert("RGB")
+    if len(sys.argv) >= 8:
+        x, y, w, h = map(int, sys.argv[4:8]); im = im.crop((x, y, x + w, y + h))
+    if len(sys.argv) >= 9:
+        nw = int(sys.argv[8]); im = im.resize((nw, round(im.height * nw / im.width)), Image.LANCZOS)
+    im.save(sys.argv[3], quality=88)
+    print("jpg", im.size, sys.argv[3])

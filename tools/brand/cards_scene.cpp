@@ -41,11 +41,12 @@ const char* option(int argc, char** argv, const char* name) {
 struct Shot {
     std::string item;
     int year_from = 0;
-    double x = 0, y = 0, dist = 0, bearing = 45;
+    double x = 0, y = 0, dist = 0, bearing = 45, pitch = 42;
 };
 
 World* g_w = nullptr;
 std::vector<u8> g_claim; // tiles taken by an item and its frame
+std::vector<u8> g_busy;  // tiles with a building, structure or prop standing on them (allotment sheds do not block)
 std::vector<Shot> g_shots;
 i32 g_cx = 0, g_cy = 0;
 
@@ -64,11 +65,16 @@ bool clear(i32 x0, i32 y0, i32 x1, i32 y1, i32 spread = 1, bool allow_trees = fa
     i32 lo = 1000, hi = -1000;
     for (i32 y = y0; y <= y1; ++y)
         for (i32 x = x0; x <= x1; ++x) {
-            if (claimed(x, y)) return false;
+            if (claimed(x, y) || g_busy[size_t(y) * m.width() + x]) return false;
             const Tile& t = m.tile(x, y);
             if (t.track || t.road || t.station || t.depot || t.bridge || t.tunnel || (t.flags & kTileBlocked)) return false;
             if (water_class(m, x, y) != kWaterNone) return false;
             if (!allow_trees && t.forest_density > 0) return false;
+            // open country only: allotments, gardens, parks, orchards and yards carry objects a build would stand among
+            const Ground g = static_cast<Ground>(t.ground);
+            const bool open = g == Ground::Grass || g == Ground::Meadow || g == Ground::Pasture || g == Ground::FieldCereal || g == Ground::FieldRapeseed
+                || g == Ground::FieldRoots || g == Ground::FieldPloughed || g == Ground::FieldMaize || g == Ground::Heath || g == Ground::Scrub;
+            if (!allow_trees && !open) return false;
         }
     for (i32 y = y0; y <= y1 + 1; ++y)
         for (i32 x = x0; x <= x1 + 1; ++x) {
@@ -91,13 +97,14 @@ bool build(const Command& c, const char* what, u32* id = nullptr, bool quiet = f
     return true;
 }
 
-void shoot(const char* item, int year_from, double tx, double ty, double extent_m, double bearing = 45) {
+void shoot(const char* item, int year_from, double tx, double ty, double extent_m, double bearing = 45, double pitch = 42) {
     Shot s;
     s.item = item; s.year_from = year_from;
     s.x = tx * 8.0; s.y = ty * 8.0;
     // fov 15 degrees across a 16:10 frame: the item's extent fills about 60 % of the width
     s.dist = std::max(70.0, extent_m / (0.6 * 0.2633));
     s.bearing = bearing;
+    s.pitch = pitch;
     g_shots.push_back(s);
     std::printf("  %s (%d): at %.0f,%.0f m, %.0f m away\n", item, year_from, s.x, s.y, s.dist);
 }
@@ -152,6 +159,15 @@ int main(int argc, char** argv) {
     w.companies[0].unlimited = true;
     w.execute(cmd::set_calendar_date(year, 150));
     g_claim.assign(size_t(w.map.width()) * w.map.height(), 0);
+    g_busy.assign(g_claim.size(), 0);
+    for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+        if (!w.map.objects.alive_at(i)) continue;
+        const MapObject& o = w.map.objects.at(i);
+        const ObjectType& ot = w.content->objects[o.type];
+        if ((ot.flags & kObjEdge) != 0 || ot.category == ObjCategory::Nature || ot.category == ObjCategory::Life) continue;
+        const i32 tx = o.x_mm / 8000, ty = o.y_mm / 8000;
+        if (w.map.has_tile(tx, ty)) g_busy[size_t(ty) * w.map.width() + tx] = 1;
+    }
     // the largest town: the game's opening camera looks at it, and only near it are paths and wear drawn
     const Town* big = nullptr;
     for (u32 i = 0; i < w.towns.slot_count(); ++i)
@@ -200,7 +216,9 @@ int main(int argc, char** argv) {
         if (!track_row(x, x + 13, y, "signal track")) return false;
         if (!build(tool::signals_along(w.map, west_node(x, y), west_node(x + 14, y), 4, true), "signals")) { w.execute(cmd::undo()); return false; }
         claim(x, y, x + 13, y, 4);
-        shoot("signals", from, x + 8.0, y + 0.5, 28.0);
+        i32 sx = x + 7;
+        for (i32 k = 3; k <= 10; ++k) if (w.map.tile(x + k, y).signals != 0) { sx = x + k; break; }
+        shoot("signals", from, sx + 0.5, y + 0.5, 20.0);
         return true;
     }), "signals");
     note(around(10, 90, [&](i32 x, i32 y) { // upgrade: track wired for electric trains
@@ -208,7 +226,7 @@ int main(int argc, char** argv) {
         if (!track_row(x, x + 13, y, "wired track")) return false;
         if (!build(tool::rail_along(w.map, west_node(x, y), west_node(x + 14, y), kRailElectric), "wires")) { w.execute(cmd::undo()); return false; }
         claim(x, y, x + 13, y, 4);
-        shoot("upgrade", std::max(from, 1895), x + 7.0, y + 0.5, 32.0);
+        shoot("upgrade", std::max(from, 1895), x + 7.0, y + 0.5, 24.0);
         return true;
     }), "upgrade");
     if (year >= 2008) {
@@ -381,21 +399,24 @@ int main(int argc, char** argv) {
     if (!only_air) {
     // ---- in every mode ----
     note(around(10, 90, [&](i32 x, i32 y) { // land: a raised platform of land with its slopes
-        if (!clear(x, y, x + 11, y + 11, 1)) return false;
-        for (i32 k = 0; k < 5; ++k)   // a stepped mound five metres high, its slopes a tile wide
-            for (i32 cy = y + 1 + k; cy <= y + 11 - k; ++cy)
-                for (i32 cx = x + 1 + k; cx <= x + 11 - k; ++cx) build(cmd::shape_land(cx, cy, 1, 0), "land", nullptr, true);
-        claim(x, y, x + 11, y + 11, 3);
-        shoot("land", from, x + 6.0, y + 6.0, 60.0);
+        if (!clear(x, y, x + 15, y + 15, 1)) return false;
+        for (i32 k = 0; k < 4; ++k)   // a mound twelve metres high, three metres a tile on its slopes
+            for (i32 twice = 0; twice < 3; ++twice)
+                for (i32 cy = y + 4 + k; cy <= y + 12 - k; ++cy)
+                    for (i32 cx = x + 4 + k; cx <= x + 12 - k; ++cx) build(cmd::shape_land(cx, cy, 1, 0), "land", nullptr, k > 0 || twice > 0 || cy > y + 4);
+        std::printf("  land: corner %d,%d at %d, the foot at %d\n", x + 8, y + 8, w.map.corner(x + 8, y + 8), w.map.corner(x, y));
+        claim(x, y, x + 15, y + 15, 3);
+        shoot("land", from, x + 8.0, y + 8.0, 80.0, 45, 26);
         return true;
     }), "land");
-    note(around(10, 90, [&](i32 x, i32 y) { // remove: a line with a stretch taken up (buffer stops face across the gap)
+    note(around(28, 120, [&](i32 x, i32 y) { // remove: a line with a stretch taken up (buffer stops face across the gap)
         if (!clear(x, y, x + 15, y)) return false;
         if (!track_row(x, x + 15, y, "track to remove")) return false;
         tool::DragOptions o;
-        if (!build(tool::drag_remove(w.map, west_node(x + 6, y), west_node(x + 10, y), o), "remove")) { w.execute(cmd::undo()); return false; }
+        if (!build(tool::drag_remove(w.map, west_node(x + 7, y), west_node(x + 9, y), o), "remove")) { w.execute(cmd::undo()); return false; }
+        { std::string row; for (i32 k = 0; k < 16; ++k) row += w.map.tile(x + k, y).track ? '=' : '.'; std::printf("  remove: row %s at %d,%d\n", row.c_str(), x, y); }
         claim(x, y, x + 15, y, 4);
-        shoot("remove", from, x + 8.0, y + 0.5, 34.0);
+        shoot("remove", from, x + 8.0, y + 0.5, 26.0);
         return true;
     }), "remove");
 
@@ -406,7 +427,7 @@ int main(int argc, char** argv) {
     std::string s;
     for (const Shot& sh : g_shots) {
         char line[256];
-        std::snprintf(line, sizeof line, "%s %d %.1f %.1f %.1f %.1f\n", sh.item.c_str(), sh.year_from, sh.x, sh.y, sh.dist, sh.bearing);
+        std::snprintf(line, sizeof line, "%s %d %.1f %.1f %.1f %.1f %.1f\n", sh.item.c_str(), sh.year_from, sh.x, sh.y, sh.dist, sh.bearing, sh.pitch);
         s += line;
     }
     write_file(shots_path, s.data(), s.size());

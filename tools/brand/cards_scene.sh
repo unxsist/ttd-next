@@ -11,7 +11,7 @@ if [[ "${1:-}" == --ship-all ]]; then
   shift
   git ls-files -c -m -o --exclude-standard -- core content tools/brand | sort -u | while read -r f; do [[ -f "$f" ]] && echo "$f"; done > build/tmp/brand_ship.txt
 else
-  git ls-files -c -m -o --exclude-standard -- tools/brand > build/tmp/brand_ship.txt
+  git ls-files -c -m -o --exclude-standard -- tools/brand | sort -u > build/tmp/brand_ship.txt
 fi
 ssh buildpc "if not exist ${ws//\//\\}\\cards mkdir ${ws//\//\\}\\cards" 2>&1 | filter
 tar -czf - -T build/tmp/brand_ship.txt | ssh buildpc "tar -xzf - -C $ws" 2>&1 | filter

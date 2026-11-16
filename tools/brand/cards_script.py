@@ -11,7 +11,8 @@ for line in open(sys.argv[1]):
     if len(p) < 6:
         continue
     item, yf, x, y, dist, bearing = p[0], p[1], float(p[2]), float(p[3]), float(p[4]), float(p[5])
-    print(f"cam set {x:.0f} {y:.0f} {bearing:.0f} {pitch:.0f} {dist:.0f}")
+    pt = float(p[6]) if len(p) > 6 else pitch
+    print(f"cam set {x:.0f} {y:.0f} {bearing:.0f} {pt:.0f} {dist:.0f}")
     print("wait 600" if first else "wait 360")   # streaming and the ground's detail settle
     first = False
     print(f"shot card_{item}_{yf}")

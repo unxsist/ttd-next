@@ -366,6 +366,38 @@ int main(int argc, char** argv) {
             const Town* t = w.towns.get(p.town);
             std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : p.rank == 1 ? "town" : p.rank == 2 ? "village" : "hamlet", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
         }
+    // --trees: tiles with trees (tile forest), by the ground under them, and their density summed (the draw's cost).
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--trees") == 0) {
+            std::map<int, std::pair<long long, long long>> by;
+            long long n = 0, dsum = 0;
+            for (u32 t = 0; t < w.map.tile_count(); ++t) {
+                const Tile& tl = w.map.tile_at(t);
+                if (tl.forest_density == 0) continue;
+                ++n;
+                dsum += tl.forest_density;
+                by[tl.ground].first += 1;
+                by[tl.ground].second += tl.forest_density;
+            }
+            std::printf("  trees: %lld tiles, density sum %lld (%.1f M)\n", n, dsum, static_cast<double>(dsum) / 1e6);
+            for (const auto& [gr, v] : by) std::printf("    ground %2d: %lld tiles, density %lld\n", gr, v.first, v.second);
+        }
+    // --tall: the skyline: buildings of class 4, 5 and 6 and up (offices, flats, towers), and the five most common.
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--tall") == 0) {
+            int c4 = 0, c5 = 0, c6 = 0;
+            std::map<std::string, int> by;
+            for (u32 k = 0; k < w.map.objects.slot_count(); ++k) {
+                if (!w.map.objects.alive_at(k)) continue;
+                const ObjectType& ot = content->objects[w.map.objects.at(k).type];
+                if (ot.height_class < 4 || ot.population == 0) continue;
+                (ot.height_class >= 6 ? c6 : ot.height_class == 5 ? c5 : c4)++;
+                ++by[ot.id];
+            }
+            std::printf("  tall: class 4 %d, class 5 %d, class 6+ %d:", c4, c5, c6);
+            for (const auto& [id, c] : by) std::printf(" %s %d", id.c_str(), c);
+            std::printf("\n");
+        }
     // --eras: every building on the new map stands in its years (none before its first year); the types that do not.
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--eras") == 0) {

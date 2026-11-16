@@ -3147,3 +3147,14 @@ station and a straight from each of its nodes to the next track's end, flat at t
 track can then be reached from the line and the line from every track. The pieces come after the line's
 own items (counted in `Command::a[5]` with a double track's second line). Not yet: a drag that starts from
 a platform end, and double track into a station.
+
+### 25.10 A signal where the player points
+
+`tool::signal_at(map, x_mm, y_mm, both, company)` returns a `SignalPick`:
+- **The piece it picks.** It finds the piece of track nearest the point (8000 mm to a tile) and measures to the line the screen draws: a big curve's arc (`present::curve_line`, each piece's share of it), not the curve's staircase of tiles. It looks at the surface, bridge decks and guideways, within `kSignalPickMm` (6 m).
+- **The signal it makes.** The signal stands at the end of that piece nearer the point and faces trains that run towards that end. `ref` is that directed piece. `item.directions` is what the piece has now plus that signal (with `both`, the pair).
+- **What the ghost needs.** `has` (what the piece has now, so the engine can toggle), `at_x_mm`/`at_y_mm` (where the signal stands, on the drawn line), `off_mm`, and `room_mm` (`standing_room_mm`: how long a train can wait there).
+- **Never on points or a crossing.** It takes the nearest plain piece instead, within twice the reach.
+- **When it cannot.** `ok` is false and `why` (`NothingThere`, `SignalOnJunction` or `NotOwner`) comes with a plain sentence in `reason`.
+
+`tool::signals_between(map, from_pick, to_pick, spacing, both, company)` lays a row of signals along the track itself between two picks: the shortest way through curves and over points, within 4000 pieces. It sets one on the first piece, then one every `spacing` pieces, and one on the last piece. Each faces trains running from `from` to `to`, or is a pair with `both`; none goes on points. Use this instead of `signals_along`, which follows the drag's dogleg between nodes and misses track that is curved.

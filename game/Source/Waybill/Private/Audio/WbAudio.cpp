@@ -39,6 +39,8 @@ namespace
 	{
 		TArray<EWbSound> Ui;
 		TArray<FSimEv> Sim;
+		struct FSpaceEv { uint8 What; FVector Pos; };
+		TArray<FSpaceEv> Space;
 		uint32 HoverId = 0;
 		uint64 HoverFrame = 0;
 		float Volume[5] = { 1, 1, 1, 1, 1 };
@@ -115,6 +117,8 @@ void WbAudio::SetVolume(EWbAudioBus Bus, float Volume)
 	Q().Volume[I] = FMath::Clamp(Volume, 0.0f, 1.0f);
 	Q().bVolumeSet[I] = true;
 }
+
+void WbAudio::Space(uint8 What, const FVector& MapPos) { if (Q().bActive && Q().Space.Num() < 16) { Q().Space.Add({ What, MapPos }); } }
 
 float WbAudio::GetVolume(EWbAudioBus Bus) { const int32 I = int32(Bus); return I >= 0 && I < 5 ? Q().Volume[I] : 1.0f; }
 
@@ -244,6 +248,7 @@ void AWbAudio::EndPlay(const EEndPlayReason::Type Reason)
 	Q().bActive = false;
 	Q().Ui.Reset();
 	Q().Sim.Reset();
+	Q().Space.Reset();
 	if (Out)
 	{
 		Out->Stop();
@@ -1117,6 +1122,46 @@ void AWbAudio::Interface(double Dt)
 		}
 	}
 	S.Sim.Reset();
+	// space: the countdown and the launch
+	for (const FQueue::FSpaceEv& E : S.Space)
+	{
+		if (E.What == 0)
+		{
+			for (int32 k = 0; k <= 10; ++k)
+			{
+				wba::ShotIn B;
+				B.group = k < 10 ? "space/beep" : "space/beep_long";
+				B.bus = wba::Bus::Effects;
+				B.positional = false;
+				B.gain = T.F(TEXT("audio.countdown"), 1.0f) * 0.5f;
+				B.pitchJitter = 0.0f;
+				B.gainJitter = 0.0f;
+				B.send = 0.05f;
+				B.delay = float(k);
+				Mixer->Shot(B);
+			}
+		}
+		else if (E.What == 1)
+		{
+			const double D = FVector::Dist(E.Pos, LastEar);
+			wba::ShotIn R;
+			R.group = "space/launch_";
+			R.bus = wba::Bus::Effects;
+			R.positional = true;
+			R.pos = V(E.Pos + FVector(0, 0, 20.0));
+			R.gain = T.F(TEXT("audio.launch"), 1.0f) * 1.0f;
+			R.ref = 900.0f;           // a launch is heard across the whole county
+			R.rolloff = 0.8f;
+			R.maxDist = 40000.0f;
+			R.lowpass = D > 4000.0 ? 900.0f : D > 1500.0 ? 2500.0f : 0.0f;
+			R.send = 0.5f;
+			R.pitchJitter = 0.0f;
+			R.gainJitter = 0.0f;
+			R.delay = float(D / 343.0);
+			if (Mixer->HasGroup(R.group)) { Mixer->Shot(R); }
+		}
+	}
+	S.Space.Reset();
 	(void)Dt;
 }
 

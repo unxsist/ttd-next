@@ -10,7 +10,7 @@
   "min": [
    -7.3,
    -7.45,
-   -0.15
+   -0.3
   ],
   "max": [
    7.4,
@@ -26,30 +26,21 @@
    0.25
   ]
  },
- "tris": 21976,
+ "tris": 22406,
  "materials": [
   "m_plaster_white",
-  "m_timber_new",
-  "m_ashlar_trim",
-  "m_paint",
-  "glass_window",
-  "nosnow_interior",
-  "m_brass",
-  "m_iron",
-  "m_roof_slate_b",
-  "m_roof_slate_plain",
   "m_plaster",
-  "m_solar",
-  "m_paving",
   "m_alu",
-  "emit_window",
+  "glass_window",
+  "emit_room",
+  "m_roof_slate_b",
   "m_lawn",
   "foliage_herbs",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 25,
- "bytes": 41483596,
+ "textures": 12,
+ "bytes": 21518212,
  "problems": [
   "origin: bounding box centre is at (0.05, -1.37), expected the footprint centre at (0, 0)"
  ],
@@ -59,11 +50,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 27.9,
-  "coverage": 0.548,
-  "area_m2": 738.6,
-  "borrowed_faces": 10199,
-  "seconds": 9.3,
+  "px_per_m": 21.7,
+  "coverage": 0.592,
+  "area_m2": 1323.23,
+  "borrowed_faces": 10268,
+  "seconds": 10.1,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -76,15 +67,15 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.397,
-   0.016,
-   0.157,
-   0.551
+   0.348,
+   0.012,
+   0.115,
+   0.296
   ]
  },
  "made_by": "art/blender/town",
  "suggested_age": 0.12,
  "paint": {
-  "era": 4
+  "era": 14
  }
 }

@@ -71,7 +71,7 @@
   "coverage": 0.494,
   "area_m2": 1513.64,
   "borrowed_faces": 19145,
-  "seconds": 13.1,
+  "seconds": 6.4,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -97,7 +97,7 @@
  "made_by": "art/blender/village",
  "suggested_age": 0.4,
  "paint": {
-  "era": 1
+  "era": 11
  },
  "height_m": 10.34,
  "era": 1925,

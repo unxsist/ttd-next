@@ -342,7 +342,8 @@ private:
 	int32 PreviewShown = 0;
 	double GhostLineMs = 0.0, GhostContourMs = 0.0;
 	bool bContoursPending = false;
-	bool bPlatformLengthSet = false;              // the player chose a platform length ([ ]): a click no longer sizes it to the trains                // contour tiles left to sample: the ghost is built again next frame
+	bool bPlatformLengthSet = false;
+	bool bPlanIsLoop = false;                     // the plan in hand is a passing loop beside a line              // the player chose a platform length ([ ]): a click no longer sizes it to the trains                // contour tiles left to sample: the ghost is built again next frame
 	TMap<FIntPoint, TArray<FVector4>> ContourCache;   // a tile's contour lines: (x0, y0, x1, y1), then (height, 0, 0, 0)
 	uint32 ContourRevision = 0xFFFFFFFFu;
 	double ContourEvery = 0.0;                         // when the ghost's build began (its cost is logged)                      // the player took the "buy the houses" fix for this drag

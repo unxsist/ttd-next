@@ -54,6 +54,8 @@ struct FWbTrackAsk
 	bool bBuy = false;            // buy and clear the town's houses on the line
 	int32 Tracks = 1;             // double track in one drag (build-core 25.6)
 	int32 SignalEvery = 0;
+	FVector2D PressMap = FVector2D::ZeroVector, PointerMap = FVector2D::ZeroVector;   // where the drag began and is now (map metres)
+	bool bFromOpen = true;        // the drag began beside track, not on it (a passing loop may be meant)
 	uint64 Hash(uint32 Revision) const
 	{
 		uint64 H = uint64(uint32(From.X)) * 0x9E3779B97F4A7C15ull ^ uint64(uint32(From.Y)) * 0xC2B2AE3D27D4EB4Full;
@@ -90,6 +92,8 @@ struct AWbBuild::FPlanData
 	int32 SteepestOneIn = 0;
 	TArray<FWbBuildFix> Fixes;
 	TArray<FWbTrackAsk> FixAsks;
+	bool bLoop = false;           // build-lead: the plan is a passing loop beside a line
+	FString LoopWhy;              // why a loop was not possible here (when the drag looked like one)
 	double Ms = 0.0;              // how long the worker took (drag, plan, line, fixes)
 };
 
@@ -860,11 +864,37 @@ namespace
 		To.hx = Ask.To.X; To.hy = Ask.To.Y;
 		const wb::tool::DragOptions O = TrackOptions(Ask);
 		D->Reached = To;
-		D->Command = Ask.bFindWay && !Ask.bGuideway ? Sim.RouteTrack(Map, From, To, O, &D->Reached) : Sim.DragTrack(Map, From, To, O, &D->Reached);
+		// build-lead (night 4): a drag that begins and ends beside a line (both within ~6 m of it, not on it), running along
+		// it, is a passing loop (build-core 25.11): points at both ends, signals, one command. The side is the pointer's.
+		if (!Ask.bGuideway && Ask.Tracks == 1 && Ask.bFromOpen && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 60.0)
+		{
+			const wb::tool::SignalPick PA = Sim.SignalAt(Map, FMath::RoundToInt32(Ask.PressMap.X * 1000.0), FMath::RoundToInt32(Ask.PressMap.Y * 1000.0), false);
+			const wb::tool::SignalPick PB = Sim.SignalAt(Map, FMath::RoundToInt32(Ask.PointerMap.X * 1000.0), FMath::RoundToInt32(Ask.PointerMap.Y * 1000.0), false);
+			if (PA.ok && PB.ok && PA.off_mm > 1500 && PB.off_mm > 1500 && PA.off_mm < 12000 && PB.off_mm < 12000)
+			{
+				// Which side: the press point against the line from A's signal to B's.
+				const FVector2D LA(PA.at_x_mm / 1000.0, PA.at_y_mm / 1000.0), LB(PB.at_x_mm / 1000.0, PB.at_y_mm / 1000.0);
+				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = Ask.PressMap - LA;
+				const bool bLeft = Dir.X * Off.Y - Dir.Y * Off.X > 0.0;
+				std::string Why;
+				wb::Command Loop = Sim.PassingLoop(Map, PA.ref, PB.ref, bLeft, O, &Why);
+				if (Loop.type != wb::CmdType::Nop)
+				{
+					D->Command = MoveTemp(Loop);
+					D->bLoop = true;
+				}
+				else { D->LoopWhy = UTF8_TO_TCHAR(Why.c_str()); }
+			}
+		}
+		if (!D->bLoop)
+		{
+			D->Command = Ask.bFindWay && !Ask.bGuideway ? Sim.RouteTrack(Map, From, To, O, &D->Reached)
+				: Ask.Tracks == 1 && !Ask.bGuideway ? Sim.DragJoin(Map, From, To, O, &D->Reached) : Sim.DragTrack(Map, From, To, O, &D->Reached);
+		}
 		D->Plan = Sim.Plan(D->Command);
 		// Track with a curve that cannot be built (its tiles differ from the kinks') is tried again with its kinks, so a
 		// drag that builds without curves still builds. The guideway turns only on curves.
-		if (!Ask.bGuideway && !Ask.bFindWay && !D->Plan.ok())
+		if (!Ask.bGuideway && !Ask.bFindWay && !D->bLoop && !D->Plan.ok())
 		{
 			wb::tool::DragOptions Kinks = O;
 			Kinks.curve_radius_m = -1;
@@ -2145,6 +2175,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				State.FallM = Data->FallM;
 				State.SteepestOneIn = Data->SteepestOneIn;
 				State.Fixes = Data->Fixes;
+				bPlanIsLoop = Data->bLoop;
 				UE_LOG(LogWb, Verbose, TEXT("LogWb: build: planned %d pieces in %.2f ms on the worker"), State.Items, Data->Ms);
 			}
 			const AWbTerrain* Terrain = AWbTerrain::Get(this);
@@ -2204,6 +2235,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		// build-lead: what a press or a release does here, in the words of docs/ui/building.md 3.1.
 		if (!State.bDragging) { State.Hint = State.Joins.StartsWith(TEXT("continues")) ? TEXT("Press to continue the line and drag") : State.Joins.StartsWith(TEXT("branches")) ? TEXT("Press to branch off and drag") : TEXT("Press where the line starts and drag to where it goes"); }
 		else if (!State.bHasPlan) { State.Hint = TEXT("Drag to where the line goes"); }
+		else if (State.bOk && bPlanIsLoop) { State.Hint = TEXT("Release to build a passing loop: points at both ends, signals for each way"); }
 		else if (State.bOk) { State.Hint = TEXT("Release to build"); }
 		else { State.Hint = State.Fixes.Num() > 0 ? FString::Printf(TEXT("Enter: %s"), *State.Fixes[0].Text) : FString(TEXT("Cannot be built like this")); }
 		break;
@@ -2334,6 +2366,9 @@ FWbTrackAsk AWbBuild::MakeTrackAsk(const FIntPoint& To) const
 	Ask.bGuideway = State.bGuideway;
 	Ask.bFindWay = State.bFindWay;
 	Ask.Tracks = State.Tracks;
+	Ask.PressMap = PressMap;
+	Ask.PointerMap = FVector2D(State.PointerMap.X, State.PointerMap.Y);
+	Ask.bFromOpen = !bStartOnTrack;
 	Ask.SignalEvery = State.SignalEvery;
 	Ask.bBuy = bBuyHouses;
 	if (State.EndNudge != 0 && Plan.IsValid() && Plan->Snapshot && Plan->Snapshot->map)

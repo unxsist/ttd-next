@@ -79,6 +79,7 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("game.slower")), TEXT("Slower"), TEXT("Game"), EKeys::Hyphen },
 		{ FName(TEXT("game.quicksave")), TEXT("Quick save"), TEXT("Game"), EKeys::F5 },
 		{ FName(TEXT("game.quickload")), TEXT("Quick load"), TEXT("Game"), EKeys::F9 },
+		{ FName(TEXT("game.feedback")), TEXT("Note (Shift: quick shot)"), TEXT("Game"), EKeys::F8 },
 		{ FName(TEXT("tool.1")), TEXT("Tool 1 of the mode"), TEXT("Building"), EKeys::One },
 		{ FName(TEXT("tool.2")), TEXT("Tool 2 of the mode"), TEXT("Building"), EKeys::Two },
 		{ FName(TEXT("tool.3")), TEXT("Tool 3 of the mode"), TEXT("Building"), EKeys::Three },

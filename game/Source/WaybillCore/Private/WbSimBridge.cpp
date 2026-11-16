@@ -18,6 +18,7 @@ THIRD_PARTY_INCLUDES_START
 #include "wb/present/road_geom.h"
 THIRD_PARTY_INCLUDES_END
 
+#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -1079,4 +1080,92 @@ double FWbSimBridge::GetWorstTickMs() const
 uint64 FWbSimBridge::GetStateHash() const
 {
 	return Impl->Sim ? Impl->Sim->state_hash() : 0;
+}
+
+// ------------------------------------------------------------------------------------------------ feedback (F8)
+
+FString FWbSimBridge::DescribeAt(double X, double Y) const
+{
+	if (!Impl->Sim || !Impl->Content) { return TEXT("{}"); }
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Sim->snapshot();
+	if (!Snap || !Snap->map) { return TEXT("{}"); }
+	const wb::MapSnapshot& MS = *Snap->map;
+	const wb::Map& M = MS.map;
+	const wb::Content& C = *Impl->Content;
+	const int32 Tx = FMath::FloorToInt32(X / 8.0), Ty = FMath::FloorToInt32(Y / 8.0);
+	auto Q = [](const FString& S) { return TEXT("\"") + S.Replace(TEXT("\\"), TEXT("\\\\")).Replace(TEXT("\""), TEXT("\\\"")) + TEXT("\""); };
+	FString J = FString::Printf(TEXT("{\"tile\":[%d,%d]"), Tx, Ty);
+	if (!M.has_tile(Tx, Ty)) { return J + TEXT(",\"outside\":true}"); }
+	const wb::Tile& T = M.tile(Tx, Ty);
+	static const TCHAR* Grounds[] = { TEXT("grass"), TEXT("meadow"), TEXT("pasture"), TEXT("field_cereal"), TEXT("field_rapeseed"), TEXT("field_roots"),
+		TEXT("field_ploughed"), TEXT("forest_floor"), TEXT("rock"), TEXT("sand"), TEXT("water"), TEXT("road_cobble"), TEXT("lane_dirt"), TEXT("paving"),
+		TEXT("gravel"), TEXT("garden"), TEXT("heath"), TEXT("marsh"), TEXT("salt_marsh"), TEXT("shingle"), TEXT("scrub"), TEXT("orchard"), TEXT("allotment"),
+		TEXT("park"), TEXT("field_maize"), TEXT("field_flax"), TEXT("field_bulbs"), TEXT("field_potato") };
+	J += FString::Printf(TEXT(",\"ground\":%s,\"ground_var\":%d,\"height_m\":%.1f"), *Q(T.ground < UE_ARRAY_COUNT(Grounds) ? FString(Grounds[T.ground]) : FString::FromInt(T.ground)), int32(T.ground_var), TerrainHeight(X, Y));
+	if (T.ground == 10) { J += FString::Printf(TEXT(",\"water_level\":%d"), int32(T.water_level)); }
+	if (T.yard) { J += FString::Printf(TEXT(",\"yard\":%d"), int32(T.yard)); }
+	if (T.formation) { J += FString::Printf(TEXT(",\"formation\":%d,\"formation_level\":%d"), int32(T.formation), int32(T.formation_level)); }
+	if (T.flags) { J += FString::Printf(TEXT(",\"flags\":%d"), int32(T.flags)); }
+	if (T.road)
+	{
+		static const TCHAR* Classes[] = { TEXT("none"), TEXT("lane"), TEXT("street"), TEXT("main"), TEXT("arterial"), TEXT("5"), TEXT("6"), TEXT("7") };
+		static const TCHAR* Surfaces[] = { TEXT("earth"), TEXT("gravel"), TEXT("setts"), TEXT("tarmac"), TEXT("tarmac_marked"), TEXT("5"), TEXT("6"), TEXT("7") };
+		const int32 E = wb::road_edges(T.road);
+		FString Arms;
+		if (E & 1) { Arms += TEXT("S"); } if (E & 2) { Arms += TEXT("E"); } if (E & 4) { Arms += TEXT("N"); } if (E & 8) { Arms += TEXT("W"); }
+		J += FString::Printf(TEXT(",\"road\":{\"class\":\"%s\",\"surface\":\"%s\",\"arms\":\"%s\",\"raw\":%d}"), Classes[wb::road_class(T.road)], Surfaces[wb::road_surface(T.road)], *Arms, int32(T.road));
+	}
+	if (T.track || T.bridge || T.tunnel || T.guide)
+	{
+		static const TCHAR* Pieces[] = { TEXT("NS"), TEXT("EW"), TEXT("NE"), TEXT("SE"), TEXT("SW"), TEXT("NW") };
+		FString P;
+		for (int32 i = 0; i < 6; ++i) { if (T.track & (1u << i)) { P += (P.IsEmpty() ? TEXT("") : TEXT(",")) + FString(Pieces[i]); } }
+		J += FString::Printf(TEXT(",\"track\":{\"pieces\":\"%s\",\"rail\":%d,\"signals\":%d,\"bridge_axis\":%d,\"bridge_level\":%d,\"tunnel_axis\":%d,\"guide\":%d,\"owner\":%d}"),
+			*P, int32(T.rail), int32(T.signals), int32(T.bridge), int32(T.bridge_level), int32(T.tunnel), int32(T.guide), int32(T.owner));
+	}
+	if (T.station)
+	{
+		const wb::u32 Index = M.tile_index(Tx, Ty);
+		FString Name;
+		for (const wb::StationView& S : MS.stations) { if (std::binary_search(S.tiles.begin(), S.tiles.end(), Index)) { Name = UTF8_TO_TCHAR(S.name.c_str()); break; } }
+		J += FString::Printf(TEXT(",\"station\":{\"slot\":%d,\"name\":%s,\"platform_flags\":%d}"), int32(T.station) - 1, *Q(Name), int32(T.flags & 6));
+	}
+	if (T.depot) { J += FString::Printf(TEXT(",\"depot\":%d"), int32(T.depot) - 1); }
+	if (T.forest_type) { const int32 Ft = int32(T.forest_type) - 1; J += FString::Printf(TEXT(",\"forest\":{\"type\":%s,\"density\":%d}"), *Q(Ft < int32(C.objects.size()) ? FString(UTF8_TO_TCHAR(C.objects[Ft].id.c_str())) : FString::FromInt(Ft)), int32(T.forest_density)); }
+	// Objects: the ones whose footprint covers the point, then the nearest free-standing ones within 6 m.
+	struct FHit { double D; int32 Index; };
+	TArray<FHit> Hits;
+	const double Xmm = X * 1000.0, Ymm = Y * 1000.0;
+	for (wb::u32 i = 0; i < M.objects.slot_count(); ++i)
+	{
+		if (!M.objects.alive_at(i)) { continue; }
+		const wb::MapObject& O = M.objects.at(i);
+		if (O.type >= C.objects.size()) { continue; }
+		const double Dx = Xmm - double(O.x_mm), Dy = Ymm - double(O.y_mm);
+		if (FMath::Abs(Dx) > 64000.0 || FMath::Abs(Dy) > 64000.0) { continue; }
+		const wb::ObjectType& Ty0 = C.objects[O.type];
+		if (Ty0.fp_w > 0 && Ty0.fp_h > 0)
+		{
+			const bool bTurn = (O.rot & 1) != 0;
+			const double Hw = (bTurn ? Ty0.fp_h : Ty0.fp_w) * 4000.0, Hh = (bTurn ? Ty0.fp_w : Ty0.fp_h) * 4000.0;
+			if (FMath::Abs(Dx) <= Hw && FMath::Abs(Dy) <= Hh) { Hits.Add({ 0.0, int32(i) }); }
+		}
+		else
+		{
+			const double D = FMath::Sqrt(Dx * Dx + Dy * Dy);
+			if (D <= 6000.0) { Hits.Add({ D, int32(i) }); }
+		}
+	}
+	Hits.Sort([](const FHit& A, const FHit& B) { return A.D < B.D; });
+	J += TEXT(",\"objects\":[");
+	for (int32 h = 0; h < FMath::Min(Hits.Num(), 6); ++h)
+	{
+		const wb::MapObject& O = M.objects.at(wb::u32(Hits[h].Index));
+		const wb::ObjectType& Ty0 = C.objects[O.type];
+		static const TCHAR* Cats[] = { TEXT("building"), TEXT("nature"), TEXT("prop"), TEXT("life"), TEXT("structure") };
+		J += FString::Printf(TEXT("%s{\"id\":%u,\"type\":%s,\"asset\":%s,\"category\":\"%s\",\"rot\":%d,\"at_m\":[%.1f,%.1f],\"dist_m\":%.1f,\"variant\":%u}"),
+			h ? TEXT(",") : TEXT(""), M.objects.id_at(wb::u32(Hits[h].Index)), *Q(UTF8_TO_TCHAR(Ty0.id.c_str())), *Q(UTF8_TO_TCHAR(Ty0.asset.c_str())),
+			int32(Ty0.category) < 5 ? Cats[int32(Ty0.category)] : TEXT("?"), int32(O.rot), O.x_mm / 1000.0, O.y_mm / 1000.0, Hits[h].D / 1000.0, O.variant);
+	}
+	return J + TEXT("]}");
 }

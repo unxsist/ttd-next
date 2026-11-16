@@ -119,6 +119,9 @@ public:
 	/** big maps and memory: the same, captured now and encoded and written on a worker thread (autosaves). False when the last one still writes. */
 	bool SaveInBackground(const FString& SaveFile, FString& OutError);
 	static FString SaveDir();
+	/** feedback (F8): what is on the map at a point (map metres) as a JSON object: tile, ground, water, road, track, station,
+	 *  depot and the objects whose footprint covers it or that stand within a few metres. "{}" without a map. */
+	FString DescribeAt(double X, double Y) const;
 	/** True when the world came from a saved game (LoadSaved), not from a map. */
 	bool IsFromSave() const { return bFromSave; }
 	bool IsLoaded() const;

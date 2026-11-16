@@ -61,6 +61,14 @@ public:
 
 	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(64.0, 64.0); }
 
+	// feedback (F8): while a note is open the root takes the keyboard, so typing arrives as characters (with the
+	// player's keyboard layout); the input processor still takes every key press first.
+	virtual bool SupportsKeyboardFocus() const override { return Owner.IsValid() && Owner->IsFeedbackOpen(); }
+	virtual FReply OnKeyChar(const FGeometry& MyGeometry, const FCharacterEvent& E) override
+	{
+		return Owner.IsValid() && Owner->FeedbackChar(E.GetCharacter()) ? FReply::Handled() : FReply::Unhandled();
+	}
+
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements,
 		int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override
 	{
@@ -129,6 +137,7 @@ public:
 		FWbUi* Ui = Owner.IsValid() ? Owner->GetUi() : nullptr;
 		FVector2f P;
 		if (!Ui || !Pos(E, P)) { return false; }
+		if (Owner->FeedbackMouse(0, -1, P)) { return true; }     // feedback (F8)
 		LastDevice = P; bHaveDevice = true;   // rail (building)
 		// While a drag that began on the world is going on, the interface does not see the pointer (nothing
 		// hovers while the camera is being dragged). A press that has not moved yet is still a click in the making.
@@ -146,6 +155,7 @@ public:
 		const int32 B = Button(E.GetEffectingButton());
 		FVector2f P;
 		if (!Ui || B < 0 || !Pos(E, P)) { return false; }
+		if (Owner->FeedbackMouse(1, B, P)) { return true; }      // feedback (F8)
 		LastDevice = P; bHaveDevice = true;   // rail (building)
 		Ui->In.Mouse = P / FMath::Max(Ui->Scale, 0.01f);
 		if (Ui->WantsMouse(P))
@@ -177,6 +187,7 @@ public:
 		FWbUi* Ui = Owner.IsValid() ? Owner->GetUi() : nullptr;
 		const int32 B = Button(E.GetEffectingButton());
 		if (!Ui || B < 0) { return false; }
+		{ FVector2f Fp; if (Pos(E, Fp) && Owner->FeedbackMouse(2, B, Fp)) { return true; } }     // feedback (F8)
 		const bool bWasWorld = bWorld[B];
 		bWorld[B] = false;
 		FVector2f P;
@@ -200,6 +211,7 @@ public:
 	virtual bool HandleMouseWheelOrGestureEvent(FSlateApplication& SlateApp, const FPointerEvent& E, const FPointerEvent* Gesture) override
 	{
 		FWbUi* Ui = Owner.IsValid() ? Owner->GetUi() : nullptr;
+		if (Ui && Owner->IsFeedbackOpen()) { return true; }     // feedback (F8): the camera keeps still under the note
 		// Quality pass: Shift and the wheel during a drag raise or lower its end (docs/ui/building.md 3.3); the camera gets none of it.
 		if (Ui && E.IsShiftDown() && Ui->ToolLine.bDragging && Ui->OnBuildKey && E.GetWheelDelta() != 0.0f)
 		{
@@ -216,6 +228,7 @@ public:
 	{
 		FWbUi* Ui = Owner.IsValid() ? Owner->GetUi() : nullptr;
 		if (!Ui) { return false; }
+		if (Owner->FeedbackKey(E.GetKey(), E.IsShiftDown(), E.IsControlDown(), E.IsAltDown(), E.GetCharacter())) { return true; }     // feedback (F8)
 		if (E.IsRepeat()) { return Consumed.Contains(E.GetKey()); }
 		if (Ui->OnKey(E.GetKey(), E.IsControlDown(), E.IsShiftDown(), E.IsAltDown()))
 		{
@@ -596,7 +609,7 @@ void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGe
 		Ui->bHoverAnchor = Ui->HoverThing != 0 && !bOnLabel && !Ui->HoverAnchor.IsZero();
 	}
 	Lap(UiCost.Pick);
-	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Frame); Ui->Frame(Size.X, Size.Y, float(FApp::GetDeltaTime())); CheckAnchors(); }
+	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Frame); Ui->Frame(Size.X, Size.Y, float(FApp::GetDeltaTime())); CheckAnchors(); PaintFeedback(); }
 	Lap(UiCost.Frame);
 	{ TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Flush); Ui->D.Flush(Out, Layer, FVector2f(Geometry.GetAbsolutePosition())); Ui->Glyphs.Upload(); }
 	Lap(UiCost.Flush);
@@ -733,6 +746,7 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_Tick);
 	uint64 C0 = FPlatformTime::Cycles64();
 	++Frame;
+	TickFeedback();     // feedback (F8)
 	{ WB_SCOPE(UiMenus); TickMenus(DeltaTime); }
 	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
 	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
@@ -1082,6 +1096,7 @@ void UWbUiSubsystem::UpdateLiveViews()
 
 void UWbUiSubsystem::OnScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 {
+	if (FeedbackShot(Width, Height, Pixels)) { return; }     // feedback (F8)
 	if (bThumbPending) { bThumbPending = false; if (!ThumbFor.IsEmpty()) { WriteThumb(Width, Height, Pixels); } return; }   // a saved game's picture
 	if (!bShotPending) { return; }
 	bShotPending = false;
@@ -1334,6 +1349,12 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 			Input->HandleKeyUpEvent(Slate, Event);
 		}
 		if (C == TEXT("xclick")) { ScriptWait = 4; }
+	}
+	else if (C == TEXT("xtype"))
+	{
+		// feedback (F8): xtype <text>: the text typed, one character event each (underscores are spaces)
+		const FString Typed = Line.TrimStartAndEnd().Mid(5).TrimStartAndEnd().Replace(TEXT("_"), TEXT(" "));
+		for (TCHAR Ch : Typed) { FeedbackChar(Ch); }
 	}
 	else if (C == TEXT("at")) { ScriptAtSeconds = FCString::Atod(*Arg); ScriptWait = 1; }   // rail (building): at <seconds of game time>
 	else if (C == TEXT("xdrag") && A.Num() > 2)

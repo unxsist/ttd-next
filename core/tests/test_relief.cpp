@@ -2,10 +2,12 @@
 // with a line, chooses earthworks and structures itself, names them, and says plainly what it
 // cannot do.
 #include <algorithm>
+#include <map>
 
 #include "test_util.h"
 #include "wb/balance.h"
 #include "wb/plan.h"
+#include "wb/present/track_geom.h"
 #include "wb/tool.h"
 
 using namespace wb;
@@ -755,4 +757,77 @@ WB_TEST(relief_a_drag_onto_a_platform_end_lays_the_throat) {
         }
         WB_EXPECT(reached);
     }
+}
+
+// docs/core/api.md 25.10: a click anywhere on the drawn rails (big curves too) gives a signal that places.
+WB_TEST(relief_a_signal_goes_where_the_player_points) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions o;
+    o.curve_radius_m = 0; // big curves, as the game lays them
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 10), tool::Node{2 * 60, 2 * 40 + 1}, o)).ok());
+    WB_EXPECT(!w.map.curves.empty());
+    // On every big curve, clicks along its drawn arc each give a piece of that curve, and the signal places.
+    i32 on_curves = 0;
+    for (std::size_t k = 0; k < w.map.curves.size(); ++k) {
+        std::vector<present::Vec2> pts;
+        WB_EXPECT(present::curve_line(w.map, w.map.curves[k], 0.5, pts));
+        for (std::size_t i = 2; i + 2 < pts.size(); i += 3) {
+            const tool::SignalPick s = tool::signal_at(w.map, static_cast<i32>(pts[i].x * 1000), static_cast<i32>(pts[i].y * 1000), false);
+            WB_EXPECT(s.ok);
+            if (!s.ok) continue;
+            WB_EXPECT(s.off_mm < 1000);
+            WB_EXPECT(w.plan(cmd::set_signals({s.item})).ok());
+            on_curves += curve_at(w.map, s.ref) >= 0;
+        }
+    }
+    WB_EXPECT(on_curves > 10);
+    // On a straight piece: the end nearer the click, facing trains running towards it; a click in the
+    // other half gives the other direction; together a pair.
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 50), west_node(50, 50), o)).ok());
+    const i32 x = 14, y = 50;
+    WB_EXPECT((w.map.tile(x, y).track & piece_bit(kPieceEW)) != 0);
+    const tool::SignalPick east = tool::signal_at(w.map, x * 8000 + 6500, y * 8000 + 4300, false);
+    WB_EXPECT(east.ok && ref_piece(east.ref) == kPieceEW && ref_dir(east.ref) == 0 && east.item.directions == 1);
+    WB_EXPECT(east.at_x_mm == (x + 1) * 8000);
+    WB_EXPECT(east.room_mm > 8000);
+    WB_EXPECT(w.execute(cmd::set_signals({east.item})).ok());
+    const tool::SignalPick west = tool::signal_at(w.map, x * 8000 + 1500, y * 8000 + 3800, false);
+    WB_EXPECT(west.ok && ref_dir(west.ref) == 1 && west.has == 1 && west.item.directions == 3);
+    // Off the track, and someone else's track: sentences.
+    const tool::SignalPick none = tool::signal_at(w.map, 100 * 8000, 30 * 8000, false);
+    WB_EXPECT(!none.ok && none.why == Err::NothingThere && !none.reason.empty());
+    WB_EXPECT(!tool::signal_at(w.map, x * 8000 + 4000, y * 8000 + 4000, false, 1).ok);
+    // Points: a branch off the line; a click on the turnout tile gives a plain piece next to it, never the points.
+    tool::DragOptions kinks;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(24, 50), tool::Node{2 * 40, 2 * 60 + 1}, kinks)).ok());
+    i32 turnouts = 0;
+    for (i32 tx = 10; tx < 50; ++tx) {
+        if (!surface_piece_in_conflict(w.map.tile(tx, y).track, kPieceEW)) continue;
+        ++turnouts;
+        const tool::SignalPick s = tool::signal_at(w.map, tx * 8000 + 4000, y * 8000 + 4000, false);
+        WB_EXPECT(s.ok);
+        WB_EXPECT(!piece_in_conflict(w.map, s.ref));
+        WB_EXPECT(w.plan(cmd::set_signals({s.item})).ok());
+    }
+    WB_EXPECT(turnouts >= 1);
+    // A row of signals along the curved line from one click to another: every one places, all facing the
+    // way of the drag.
+    std::vector<present::Vec2> arc;
+    present::curve_line(w.map, w.map.curves.front(), 0.5, arc);
+    WB_EXPECT(arc.size() > 4);
+    const tool::SignalPick a = tool::signal_at(w.map, static_cast<i32>(arc[1].x * 1000), static_cast<i32>(arc[1].y * 1000), false);
+    const tool::SignalPick b = tool::signal_at(w.map, static_cast<i32>(arc[arc.size() - 2].x * 1000), static_cast<i32>(arc[arc.size() - 2].y * 1000), false);
+    WB_EXPECT(a.ok && b.ok);
+    const Command row = tool::signals_between(w.map, a, b, 6, false);
+    std::vector<SignalItem> items;
+    signal_items_of(row, items);
+    WB_EXPECT(items.size() >= 5);
+    const Plan rp = w.plan(row);
+    show(rp);
+    WB_EXPECT(rp.ok());
+    WB_EXPECT(w.execute(row).ok());
+    // One-way, all the same way: no piece is left signalled both ways.
+    for (const SignalItem& it : items) WB_EXPECT(it.directions == 1 || it.directions == 2);
 }

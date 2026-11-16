@@ -1,0 +1,93 @@
+{
+ "id": "house_1985_detached_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.3,
+   -7.45,
+   -0.2
+  ],
+  "max": [
+   7.4,
+   8.3539,
+   8.7468
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -1.0,
+   -3.5,
+   0.2
+  ],
+  "chimney_a": [
+   -5.5792,
+   0.6009,
+   8.7468
+  ]
+ },
+ "tris": 25378,
+ "materials": [
+  "m_brick_red_stock",
+  "m_ashlar_trim",
+  "m_paint",
+  "m_plaster",
+  "glass_window",
+  "nosnow_interior",
+  "m_brass",
+  "m_matte",
+  "m_iron",
+  "m_roof_clay_concrete",
+  "m_roof_clay_plain",
+  "m_paving",
+  "m_lawn",
+  "m_zinc",
+  "foliage_herbs",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 21,
+ "bytes": 39011060,
+ "problems": [
+  "footprint: 14.70 x 15.80 m does not fit 2 x 2 tiles with 0.5 m margin (15.0 x 15.0 m)"
+ ],
+ "notes": "",
+ "wmask": {
+  "file": "house_1985_detached_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 25.9,
+  "coverage": 0.518,
+  "area_m2": 807.16,
+  "borrowed_faces": 8835,
+  "seconds": 7.8,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.381,
+   0.023,
+   0.145,
+   0.532
+  ]
+ },
+ "made_by": "art/blender/town",
+ "suggested_age": 0.4,
+ "paint": {
+  "era": 2
+ }
+}

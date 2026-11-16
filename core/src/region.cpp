@@ -1,6 +1,7 @@
 // The region generator's driver (docs/core/api.md 23.1, docs/core/region.md).
 #include "wb/region.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "wb/balance.h"
@@ -108,6 +109,176 @@ void Gen::industries() {
     note("industries " + std::to_string(inds) + ":" + counts);
 }
 
+// Wind farms (from 1995, when the content has the turbines): rows on the high open ground of the downs and the
+// moor, well away from the places; the 1995 machine (50 m rotor) about 190 m apart, the 2025 one (125 m) about
+// 420 m apart, the older ones standing on beside the new. A row runs on one of the eight headings.
+void Gen::wind_farms() {
+    if (year < 1995) return;
+    const Content& ct = *w->content;
+    const int t95 = ct.find_object("wind_turbine_1995_a"), t25 = ct.find_object("wind_turbine_2025_a");
+    if (t95 < 0 && t25 < 0) return;
+    const Map& cm = w->map;
+    const auto open_at = [&](i32 x, i32 y) {
+        if (!in_map(x, y) || x < 2 || y < 2 || x >= N - 2 || y >= N - 2) return false;
+        if ((mark[ti(x, y)] & (kMarkWater | kMarkTown | kMarkRoad | kMarkFarm | kMarkKeep)) != 0) return false;
+        const Tile& t = cm.tile(x, y);
+        return (t.flags & kTileBlocked) == 0 && t.road == 0 && t.track == 0 && cm.tile_high(x, y) - cm.tile_low(x, y) <= 2;
+    };
+    const auto far_from_places = [&](i32 x, i32 y) {
+        for (const Place& p : places)
+            if (max_of(abs_of(p.x - x), abs_of(p.y - y)) < p.radius + (p.rank <= 1 ? sc(180) : sc(90))) return false;
+        return true;
+    };
+    struct Cand {
+        i32 h, x, y;
+    };
+    std::vector<Cand> cands;
+    const i32 step = max_of<i32>(16, static_cast<i32>(sc(48)));
+    for (i32 y = step; y < N - step; y += step)
+        for (i32 x = step; x < N - step; x += step) {
+            const u8 z = zone[ti(x, y)];
+            if ((z != kZoneDowns && z != kZoneMoor) || !open_at(x, y) || !far_from_places(x, y)) continue;
+            cands.push_back(Cand{cm.tile_low(x, y), x, y});
+        }
+    std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.h != b.h ? a.h > b.h : (a.y != b.y ? a.y < b.y : a.x < b.x); });
+    const int want = static_cast<int>(max_of<i64>(2, sc(9))); // farms on the 32 km map: 9
+    std::vector<std::pair<i32, i32>> made;
+    int n_farms = 0, turbines = 0;
+    static const i32 hx8[8] = {1, 1, 0, -1, -1, -1, 0, 1}, hy8[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+    for (const Cand& c : cands) {
+        if (n_farms >= want) break;
+        bool apart = true;
+        for (const auto& m0 : made) apart = apart && max_of(abs_of(m0.first - c.x), abs_of(m0.second - c.y)) > sc(420);
+        if (!apart) continue;
+        const u32 r = h3(c.x, c.y, 401);
+        const bool big = year >= 2025 && t25 >= 0 && (t95 < 0 || r % 4 != 0);
+        const int type = big ? t25 : t95;
+        if (type < 0) continue;
+        const i32 spacing = big ? 52 : 24;
+        const int hd8 = static_cast<int>((r >> 4) % 8);
+        const int n = 4 + static_cast<int>((r >> 8) % (big ? 4 : 6));
+        int placed = 0;
+        for (int k = 0; k < n; ++k) {
+            const i32 off = (k - n / 2) * spacing;
+            const i32 x = c.x + hx8[hd8] * off + static_cast<i32>((h3(c.x, k, 403) % 5)) - 2, y = c.y + hy8[hd8] * off + static_cast<i32>((h3(c.y, k, 405) % 5)) - 2;
+            if (!open_at(x, y) || !far_from_places(x, y)) continue;
+            Tile& t = w->map.tile(x, y);
+            t.forest_density = 0;
+            t.hedge = 0;
+            if (w->execute(cmd::place_object(type, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, static_cast<i32>(h3(x, y, 407) % 4), static_cast<i32>(h3(x, y, 409) & 0xFFFF))).ok()) {
+                ++placed;
+                mark[ti(x, y)] |= kMarkKeep;
+            }
+        }
+        if (placed >= 3) {
+            ++n_farms;
+            turbines += placed;
+            made.emplace_back(c.x, c.y);
+        }
+    }
+    note("wind farms " + std::to_string(n_farms) + " (" + std::to_string(turbines) + " turbines)");
+}
+
+// Trees wherever a real landscape has them and the map had none, as tile forest (sparse densities, drawn by the
+// woods): a tree in almost half the towns' gardens (and on a quarter of their open grass) (fruit trees, limes,
+// birches), more in the parks and greens, copses scattered through the pasture and meadows, woods with soft edges
+// (thinner at the rim, a few strays beyond it), willows and alders along the banks, and more hedgerow trees.
+void Gen::lush() {
+    const Content& ct = *w->content;
+    const int oak = ct.find_object("tree_oak_a"), beech = ct.find_object("tree_beech_a"), lime = ct.find_object("tree_lime_a"), birch = ct.find_object("tree_birch_a"),
+              willow = ct.find_object("tree_willow_a"), poplar = ct.find_object("tree_poplar_a"), apple = ct.find_object("tree_apple_a");
+    const auto tr = [](int t, int fallback) { return static_cast<u8>((t >= 0 ? t : fallback) + 1); };
+    if (oak < 0) return;
+    Map& m = w->map;
+    const Map& cm = m;
+    i64 gardens = 0, parks = 0, copses = 0, edges = 0, banks = 0, rows = 0;
+    // The woods' rims first (from the map as the fields left it), so the strays do not count as wood.
+    std::vector<u8> rim(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), 0);
+    for (i32 y = 1; y < N - 1; ++y)
+        for (i32 x = 1; x < N - 1; ++x) {
+            const Tile& t = cm.tile(x, y);
+            if (t.ground != static_cast<u8>(Ground::ForestFloor) || t.forest_density == 0) continue;
+            for (int e = 0; e < 4; ++e) {
+                const Tile& o = cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]);
+                if (o.ground != static_cast<u8>(Ground::ForestFloor)) rim[ti(x, y)] = 1;
+            }
+        }
+    for (i32 y = 2; y < N - 2; ++y)
+        for (i32 x = 2; x < N - 2; ++x) {
+            Tile& t = m.tile(x, y);
+            const u32 r = h3(x, y, 421);
+            const u8 g = t.ground;
+            if (rim[ti(x, y)] != 0) { // a wood's rim: thinner, so the edge is soft
+                t.forest_density = static_cast<u8>(t.forest_density * (55 + r % 25) / 100);
+                // and a stray or two beyond it, on open grassy land
+                const int e = static_cast<int>((r >> 8) & 3);
+                const i32 sx = x + kEdgeDx[e] * (1 + static_cast<i32>((r >> 10) % 2)), sy = y + kEdgeDy[e] * (1 + static_cast<i32>((r >> 10) % 2));
+                Tile& o = m.tile(sx, sy);
+                const u8 og = o.ground;
+                if ((r >> 12) % 100 < 22 && o.forest_density == 0 && (o.flags & kTileBlocked) == 0 && o.road == 0 && o.track == 0 &&
+                    (og == static_cast<u8>(Ground::Pasture) || og == static_cast<u8>(Ground::Meadow) || og == static_cast<u8>(Ground::Scrub) || og == static_cast<u8>(Ground::Heath) ||
+                     og == static_cast<u8>(Ground::Grass))) {
+                    o.forest_type = t.forest_type;
+                    o.forest_density = static_cast<u8>(50 + (r >> 16) % 50);
+                    ++edges;
+                }
+                continue;
+            }
+            if (t.forest_density != 0 || (t.flags & kTileBlocked) != 0 || t.road != 0 || t.track != 0 || t.station != 0 || g == static_cast<u8>(Ground::Water)) continue;
+            const bool town_grass = g == static_cast<u8>(Ground::Grass) && (mark[ti(x, y)] & kMarkTown) != 0;
+            if (g == static_cast<u8>(Ground::Garden) || town_grass) {
+                if (r % 100 < (town_grass ? 25u : 45u)) {
+                    const u32 k = (r >> 8) % 100;
+                    t.forest_type = k < 35 ? tr(apple, oak) : k < 60 ? tr(lime, oak) : k < 80 ? tr(birch, oak) : k < 90 ? tr(beech, oak) : tr(oak, oak);
+                    t.forest_density = static_cast<u8>(55 + (r >> 16) % 55);
+                    ++gardens;
+                }
+                continue;
+            }
+            if (g == static_cast<u8>(Ground::Park)) {
+                if (r % 100 < 20) {
+                    const u32 k = (r >> 8) % 100;
+                    t.forest_type = k < 40 ? tr(lime, oak) : k < 75 ? tr(oak, oak) : tr(beech, oak);
+                    t.forest_density = static_cast<u8>(80 + (r >> 16) % 60);
+                    ++parks;
+                }
+                continue;
+            }
+            // Banks: willows and alders (poplars) on the grass beside the water.
+            bool by_water = false;
+            for (int e = 0; e < 4 && !by_water; ++e) by_water = cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]).ground == static_cast<u8>(Ground::Water);
+            const bool grassy = g == static_cast<u8>(Ground::Pasture) || g == static_cast<u8>(Ground::Meadow) || g == static_cast<u8>(Ground::Grass) || g == static_cast<u8>(Ground::Marsh);
+            if (by_water && grassy && (mark[ti(x, y)] & kMarkSea) == 0) {
+                if (r % 100 < 30) {
+                    t.forest_type = (r >> 8) % 3 == 0 ? tr(poplar, willow) : tr(willow, oak);
+                    t.forest_density = static_cast<u8>(70 + (r >> 16) % 60);
+                    ++banks;
+                }
+                continue;
+            }
+            // Copses: clumps of a few tiles in the grass, about one to every 30 hectares.
+            if (g == static_cast<u8>(Ground::Pasture) || g == static_cast<u8>(Ground::Meadow)) {
+                const i32 cx = (x / 28) * 28 + static_cast<i32>(h3(x / 28, y / 28, 423) % 28), cy = (y / 28) * 28 + static_cast<i32>(h3(x / 28, y / 28, 425) % 28);
+                const i32 cr = 1 + static_cast<i32>(h3(x / 28, y / 28, 427) % 3);
+                if (h3(x / 28, y / 28, 429) % 100 < 45 && (x - cx) * (x - cx) + (y - cy) * (y - cy) <= cr * cr + static_cast<i32>(r % 3)) {
+                    const u32 k = h3(x / 28, y / 28, 431) % 100;
+                    t.forest_type = k < 50 ? tr(oak, oak) : k < 75 ? tr(beech, oak) : tr(birch, oak);
+                    t.forest_density = static_cast<u8>(110 + (r >> 16) % 70);
+                    ++copses;
+                    continue;
+                }
+            }
+            // More hedgerow trees: now and then on any tile with a hedgerow edge.
+            if ((hedge_south(t) == kHedgeRow || hedge_west(t) == kHedgeRow) && r % 100 < 9) {
+                t.forest_type = (r >> 8) % 4 == 0 ? tr(lime, oak) : tr(oak, oak);
+                t.forest_density = static_cast<u8>(50 + (r >> 16) % 40);
+                ++rows;
+            }
+        }
+    note("lush: garden trees " + std::to_string(gardens) + ", park trees " + std::to_string(parks) + ", copse tiles " + std::to_string(copses) + ", strays by the woods " +
+         std::to_string(edges) + ", bank trees " + std::to_string(banks) + ", hedgerow trees " + std::to_string(rows));
+}
+
 void Gen::finish() {
     // The generator's own maps go before the core rebuilds what it derives (that is the run's highest point).
     std::vector<u8>().swap(mark);
@@ -202,6 +373,8 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     if (!next("streets and houses")) return false;
     g.farms_and_fields();
     g.weirs();
+    g.wind_farms();
+    g.lush();
     if (!next("farms, fields, woods")) return false;
     g.industries();
     if (!next("industries")) return false;

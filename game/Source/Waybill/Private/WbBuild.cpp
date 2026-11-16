@@ -93,6 +93,8 @@ struct AWbBuild::FPlanData
 	TArray<FWbBuildFix> Fixes;
 	TArray<FWbTrackAsk> FixAsks;
 	bool bLoop = false;           // build-lead: the plan is a passing loop beside a line
+	wb::Command Stub;             // build-lead: a depot's stub to the line, handed in after the depot (build-core 25.13)
+	wb::Plan StubPlan;
 	FString LoopWhy;              // why a loop was not possible here (when the drag looked like one)
 	double Ms = 0.0;              // how long the worker took (drag, plan, line, fixes)
 };
@@ -2004,7 +2006,15 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		}
 		else if (State.Tool == EWbBuildTool::Depot)
 		{
-			Data->Command = Sim->Depot(Map, Tile.X, Tile.Y, wb::Edge(Key.X - Tile.X * 4));
+			// build-lead (night 4): build-core's depot facing the nearest track with its stub; turned by T: as asked.
+			const wb::Edge Asked = wb::Edge(Key.X - Tile.X * 4);
+			const wb::tool::DepotPick Pick = (State.DepotTurn & 3) == 0 ? Sim->DepotFacing(Map, Tile.X, Tile.Y, Asked) : wb::tool::DepotPick();
+			if (Pick.depot.type != wb::CmdType::Nop)
+			{
+				Data->Command = Pick.depot;
+				if (Pick.stub.type != wb::CmdType::Nop) { Data->Stub = Pick.stub; Data->StubPlan = Sim->Plan(Pick.stub); }
+			}
+			else { Data->Command = Sim->Depot(Map, Tile.X, Tile.Y, Asked); }
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::Land)
@@ -2097,6 +2107,13 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			const wb::Plan& P = Data->Plan;
 			State.bHasPlan = true;
 			State.bOk = P.ok() && (!P.items.empty() || Data->Area.Max.X >= Data->Area.Min.X);
+			if (Data->Stub.type != wb::CmdType::Nop)
+			{
+				// The stub: its pieces drawn with the depot (added to the plan's items for the ghost), its price in the total.
+				if (Data->StubPlan.ok()) { for (const wb::PlanItem& It : Data->StubPlan.items) { Data->Plan.items.push_back(It); } }
+				Data->Plan.cost += Data->StubPlan.ok() ? Data->StubPlan.cost : 0;
+				Data->Plan.cost_track += Data->StubPlan.ok() ? Data->StubPlan.cost_track : 0;
+			}
 			State.Items = 0;
 			for (const wb::PlanItem& Item : P.items) { State.Items += Item.action != wb::PlanAction::Keep ? 1 : 0; }
 			if (State.Items == 0 && Data->Area.Max.X >= Data->Area.Min.X) { State.Items = 1; }   // a removal by area (an airport)
@@ -2322,7 +2339,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				|| State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot || State.Tool == EWbBuildTool::Canal || State.Tool == EWbBuildTool::Lock
 				|| State.Tool == EWbBuildTool::Quay || State.Tool == EWbBuildTool::Shipyard) && FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
 			if (bLay) { StartLaying(Plan); }
-			else { Sim->Submit(Plan->Command); }
+			else { Sim->Submit(Plan->Command); if (Plan->Stub.type != wb::CmdType::Nop && Plan->StubPlan.ok()) { Sim->Submit(Plan->Stub); } }
 			if (State.Tool == EWbBuildTool::Airport)
 			{
 				// Engine A (night 3): an airport goes down at once: a thump and a cloud of dust over its middle.
@@ -2486,6 +2503,7 @@ void AWbBuild::FinishLaying()
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	LaySubmittedRevision = Snap && Snap->map ? Snap->map->track_revision : 0xFFFFFFFFu;
 	Sim->Submit(LayPlan->Command);
+	if (LayPlan->Stub.type != wb::CmdType::Nop && LayPlan->StubPlan.ok()) { Sim->Submit(LayPlan->Stub); }   // build-lead: the depot's stub
 	LayPlan.Reset();
 	LayHold = 0.8;
 	BuildGhost();

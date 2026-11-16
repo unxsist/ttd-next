@@ -9,8 +9,8 @@ const Z = 1.15;          // the interface's size (revisit.css): world positions 
 // Places are where the anchors of the world's labels project in that frame (pixels).
 const SCENES = {
   calm:    { img: 'img/bg_calm.jpg',  places: [] },
-  build:   { img: 'img/bg_build.jpg', places: [], from: null, to: null, pointer: null },
-  train:   { img: 'img/bg_train.jpg', places: [] },
+  build:   { img: 'img/bg_calm.jpg', places: [], from: null, to: null, pointer: null },
+  train:   { img: 'img/bg_calm.jpg', places: [] },
   newgame: { img: 'img/bg_calm.jpg',  places: [] },
 };
 if (window.SCENE_POS) { for (const k in window.SCENE_POS) Object.assign(SCENES[k], window.SCENE_POS[k]); }
@@ -42,6 +42,16 @@ function places(skip = []) {
 // The guide in the world: chips over the places, the dashed way between them, rings at their feet.
 function guideMarks() {
   const S = SCENES[MOMENT];
+  if (S.from && S.toEdge) {
+    // The second town is off screen: the way runs to an accent chip at the edge that points there (the game's own).
+    const a = { x: S.from.x / Z, y: S.from.y / Z }, e = { x: S.toEdge.x / Z, y: S.toEdge.y / Z };
+    const dx = e.x - a.x, dy = e.y - a.y, len = Math.hypot(dx, dy) - 120;
+    add(`<div class="path" style="left:${a.x}px;top:${a.y}px;width:${len}px;transform:rotate(${Math.atan2(dy, dx)}rad)"></div>`);
+    add(`<div class="ring" style="left:${a.x}px;top:${a.y}px"></div>`);
+    add(`<div class="mark" style="left:${a.x}px;top:${a.y - 44}px"><div class="chip">From here</div><div class="notch"></div></div>`);
+    add(`<div class="abs row" style="left:${e.x}px;top:${e.y}px;transform:translate(-100%,-50%);height:26px;padding:0 10px 0 8px;border-radius:13px;background:var(--accent);color:var(--text-on-accent);font:600 12px/26px var(--font);gap:6px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.35)">${S.toEdge.label}<span style="font-size:14px">→</span></div>`);
+    return;
+  }
   if (!S.from || !S.to) return;
   const [a, b] = [{ x: S.from.x / Z, y: S.from.y / Z }, { x: S.to.x / Z, y: S.to.y / Z }];
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);

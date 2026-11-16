@@ -141,6 +141,9 @@ public:
 	// rail (chunks, the decades): the core's functions the game module calls (the core is compiled into this module and
 	// exports nothing itself): which chunks changed (docs/core/api.md 12.1), and how busy the roads are (17.7).
 	static bool ChunkUnchanged(const wb::Map& Now, const wb::Map& Older, wb::i32 CX, wb::i32 CY);
+	/** perf-cpu: the smooth ground (GroundHeight, BuildGeometry's) worked out again round one map chunk from Map (the chunks
+	 *  that changed, a few a frame); false when the map is not the one it was built for in size. */
+	bool RefreshTerrainChunk(const wb::Map& Map, wb::i32 CX, wb::i32 CY);
 	static void RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile);
 	static wb::i32 MotorSharePermille(wb::i32 Year);
 	/** rail (the decades): a big curve's arc for the ghost (docs/core/api.md 8.1, present::curve_line). */
@@ -208,7 +211,7 @@ public:
 
 	// ---- Presentation (any thread; const data in, plain data out) ----
 	/** Builds the smooth terrain and all centre lines, junctions and structure runs of a map. */
-	void BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out);
+	void BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out, const wb::Map* Older = nullptr, const std::vector<wb::u32>* RailTiles = nullptr);   // perf-cpu: RailTiles, the tiles that may hold track (all others are not looked at)   // perf-cpu: Older = the map the ground was last built from: only its changed chunks are worked out again
 	/** The core's own smooth ground (with tunnel approach cuts) of the map last given to BuildGeometry. */
 	double GroundHeight(double X, double Y) const;
 	double NaturalGroundHeight(double X, double Y) const;

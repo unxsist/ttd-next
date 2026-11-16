@@ -213,6 +213,7 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 		const wb::present::TrainView& View = Snapshot.trains[size_t(t)];
 		FLayout& Layout = Layouts[t];
 		Layout.Slots.Reset();
+		Layout.SlotBatch.Reset();
 		FWbTrainState& State = Trains[t];
 		State = FWbTrainState();
 		State.Id = View.id;
@@ -236,6 +237,7 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 				B.Custom.SetNumZeroed((B.Count + 1) * WbWeather::NumFloats);
 				FMemory::Memcpy(&B.Custom[B.Count * WbWeather::NumFloats], Data, sizeof(Data));
 				Layout.Slots.Add(B.Count++);
+				Layout.SlotBatch.Add(BatchIndex);
 			};
 			// Lamps (M_Emit, custom floats 12 and 13; slots emit_head and emit_tail): the white head lamps at the leading end
 			// of the first vehicle only, the red tail lamps at the trailing end of the last only (the art's Y of that end:
@@ -357,6 +359,7 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		for (const FPart& Part : Kind.Parts) { Batches[Part.Batch].Transforms[Layout.Slots[Slot++]] = Away; }
 	};
 	State.State = View.state;
+	if constexpr (requires { View.wreck_left; }) { State.WreckLeft = uint32(View.wreck_left); }
 	State.bInShed = false;   // rail (depot doors): UpdateDoors says otherwise
 	if (wb::TrainState(View.state) == wb::TrainState::InDepot || View.path.empty())
 	{
@@ -382,10 +385,39 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		}
 		const FKind& Kind = Kinds[Vp.type];
 		if (Slot + 1 + Kind.Parts.Num() > Layout.Slots.Num()) { break; }
-		const FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
+		FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
+		const int32 VehicleNo = BodyIndex - State.FirstVehicle;
+		if (View.state == 10)   // wb::TrainState::Crashed
+		{
+			// vehicles-engine (night 4): a wreck (docs/mechanics/20-train-crashes.md). The cars jack-knife off the rails, the
+			// front ones worst: each turned out of line, pushed aside and rolled over on its side a little, the same for that
+			// car every frame (by the train and its place); the trucks stay under the body.
+			const uint32 H = HashCombine(GetTypeHash(View.id), GetTypeHash(uint32(VehicleNo) * 2654435761u));
+			const double Worst = FMath::Clamp(1.0 - 0.18 * double(VehicleNo), 0.25, 1.0);
+			const double Side = (VehicleNo % 2 == 0) ? 1.0 : -1.0;
+			const double Yaw = FMath::DegreesToRadians(Side * Worst * (8.0 + double(H % 17)));
+			const double Roll = FMath::DegreesToRadians(Side * Worst * (5.0 + double((H >> 8) % 24)));
+			FWbRailFrame W = Body.AboutZ(Yaw);
+			const FVector Across = W.X;
+			W = FWbRailFrame::Facing(FVector::ZeroVector, -W.Y, W.Z);   // (re-normalised frame)
+			W.O = Body.O + Across * (Side * Worst * 1.2) + FVector(0, 0, 1.4 * FMath::Abs(FMath::Sin(Roll)));
+			FWbRailFrame R = W;
+			const double C = FMath::Cos(Roll), S = FMath::Sin(Roll);
+			R.X = W.X * C + W.Z * S; R.Z = W.Z * C - W.X * S;   // roll about the car's own length
+			Body = R;
+		}
 		Bodies[BodyIndex++] = Body;
 		const int32 BodyBatch = BodyBatchFor(Kind, View, BodyIndex - 1 - State.FirstVehicle);
-		PoseVehicle(Kind, Vp, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch);
+		if (View.state == 10)
+		{
+			wb::present::VehiclePose Off = Vp;
+			Off.bogies.clear();   // the trucks with the body, not on the track
+			PoseVehicle(Kind, Off, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch);
+		}
+		else
+		{
+			PoseVehicle(Kind, Vp, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch);
+		}
 	}
 }
 
@@ -486,19 +518,38 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 	if (!bKindsBuilt) { BuildKinds(Sim->Content()); }
 	// The instance layout only changes when trains or consists do.
 	uint64 Sig = Snapshot.trains.size();
+	TMap<uint32, uint64> NewTrainSigs;
+	NewTrainSigs.Reserve(int32(Snapshot.trains.size()));
 	for (const wb::present::TrainView& View : Snapshot.trains)
 	{
-		Sig = Sig * 1099511628211ull + View.id;
-		for (const wb::u16 Type : View.vehicles) { Sig = Sig * 1099511628211ull + Type; }
-		for (const wb::u8 Flag : View.vehicle_flags) { Sig = Sig * 1099511628211ull + Flag; }   // which way each faces: its lamps
+		uint64 T = 1469598103934665603ull;
+		for (const wb::u16 Type : View.vehicles) { T = T * 1099511628211ull + Type; }
+		for (const wb::u8 Flag : View.vehicle_flags) { T = T * 1099511628211ull + Flag; }   // which way each faces: its lamps
+		NewTrainSigs.Add(View.id, T);
+		Sig = (Sig * 1099511628211ull + View.id) * 1099511628211ull + T;
 	}
 	bool bRebuilt = false;
+	// vehicles-engine (night 4): a rebuild (any train's consist changed: every turn-round) used to give every train one frame
+	// without motion (its previous place = its new place), and the upscaler smeared the moving ones. A train whose own consist
+	// is unchanged keeps last frame's transforms as its previous ones.
+	TMap<uint32, TArray<FTransform>> KeepPrev;
 	if (Sig != Signature)
 	{
+		for (int32 t = 0; t < Layouts.Num() && t < Trains.Num(); ++t)
+		{
+			const FLayout& L = Layouts[t];
+			const uint64* Old = TrainSigs.Find(Trains[t].Id);
+			const uint64* Now = NewTrainSigs.Find(Trains[t].Id);
+			if (!Old || !Now || *Old != *Now || L.SlotBatch.Num() != L.Slots.Num()) { continue; }
+			TArray<FTransform>& K = KeepPrev.Add(Trains[t].Id);
+			K.Reserve(L.Slots.Num());
+			for (int32 i = 0; i < L.Slots.Num(); ++i) { K.Add(Batches[L.SlotBatch[i]].Transforms.IsValidIndex(L.Slots[i]) ? Batches[L.SlotBatch[i]].Transforms[L.Slots[i]] : FTransform::Identity); }
+		}
 		Signature = Sig;
 		Rebuild(Snapshot);
 		bRebuilt = true;
 	}
+	TrainSigs = MoveTemp(NewTrainSigs);
 	const double T0 = FPlatformTime::Seconds();
 	// Every slot is written afresh each frame, so last frame's array simply becomes the previous one.
 	for (FBatch& Batch : Batches)
@@ -509,8 +560,20 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 		for (const TPair<int32, FTransform>& H : Batch.Hidden) { if (Batch.Previous.IsValidIndex(H.Key)) { Batch.Previous[H.Key] = H.Value; } }
 		Batch.Hidden.Reset();
 	}
-	const bool bFirst = bRebuilt;   // nothing has a previous place on the frame it appears
+	bool bFirst = bRebuilt;   // nothing has a previous place on the frame it appears
 	ParallelFor(Layouts.Num(), [&](int32 TrainIndex) { PoseOne(Snapshot, TrainIndex, Alpha); });
+	if (bRebuilt && KeepPrev.Num() > 0)
+	{
+		for (FBatch& Batch : Batches) { Batch.Previous = Batch.Transforms; }
+		for (int32 t = 0; t < Layouts.Num() && t < Trains.Num(); ++t)
+		{
+			const TArray<FTransform>* K = KeepPrev.Find(Trains[t].Id);
+			const FLayout& L = Layouts[t];
+			if (!K || K->Num() != L.Slots.Num()) { continue; }
+			for (int32 i = 0; i < L.Slots.Num(); ++i) { Batches[L.SlotBatch[i]].Previous[L.Slots[i]] = (*K)[i]; }
+		}
+		bFirst = false;
+	}
 	for (FWbTrainState& State : Trains)
 	{
 		double& Last = LastSpeed.FindOrAdd(State.Id, State.Speed);
@@ -523,6 +586,35 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 		}
 		State.Accel = Smooth;
 		Last = State.Speed;
+	}
+	// vehicles-engine (night 4): debug.motion_log 1: how evenly the first moving train is drawn. Each frame's step of its
+	// front vehicle against speed x frame time: a stall (under half) or a jump (over 1.5x) is the jitter the player saw.
+	if (FWbTune::Get().F(TEXT("debug.motion_log"), 0.0f) > 0.5f && Trains.Num() > 0 && Bodies.Num() > 0)
+	{
+		int32 Pick = -1;
+		for (int32 t = 0; t < Trains.Num() && Pick < 0; ++t) { if (Trains[t].Speed > 2.0 && Bodies.IsValidIndex(Trains[t].FirstVehicle)) { Pick = t; } }
+		if (Pick >= 0)
+		{
+			const FVector At = Bodies[Trains[Pick].FirstVehicle].O;
+			if (MotionId == Trains[Pick].Id && DeltaSeconds > 1e-4)
+			{
+				const double Want = Trains[Pick].Speed * DeltaSeconds, Got = FVector::Dist(At, MotionLast);
+				if (Want > 0.02 && Got < 50.0)
+				{
+					const double R = Got / Want;
+					++MotionFrames; MotionStalls += R < 0.5 ? 1 : 0; MotionJumps += R > 1.5 ? 1 : 0; MotionDev += FMath::Abs(R - 1.0);
+				}
+			}
+			MotionId = Trains[Pick].Id;
+			MotionLast = At;
+		}
+		MotionClock += FMath::Max(DeltaSeconds, 0.0);
+		if (MotionClock > 10.0 && MotionFrames > 0)
+		{
+			UE_LOG(LogWb, Display, TEXT("LogWb: motion: train %u: %d frames, %d stalls, %d jumps, mean |step/expected - 1| %.3f (alpha %.2f)"),
+				MotionId, MotionFrames, MotionStalls, MotionJumps, MotionDev / MotionFrames, Alpha);
+			MotionClock = 0.0; MotionFrames = MotionStalls = MotionJumps = 0; MotionDev = 0.0;
+		}
 	}
 	UpdateDoors(Snapshot, Alpha, DeltaSeconds);   // rail (depot doors)
 	const double T1 = FPlatformTime::Seconds();

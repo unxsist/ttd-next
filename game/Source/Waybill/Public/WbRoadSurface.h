@@ -36,7 +36,15 @@ public:
 	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; };
 	/** A slip road's link to or from a motorway: a lane from A to B easing sideways from one lane offset to the other. */
 	struct FLink { FVector2D A = FVector2D::ZeroVector, B = FVector2D::ZeroVector; double LaneA = 0.0, LaneB = 0.0; uint8 Cls = 3, Surface = 4; };
-	struct FInput { TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; TArray<FLink> Links; };
+	/** A town tile in a block of road (a paved square, two streets side by side): paved edge to edge under the rest. */
+	struct FBlock { FVector2D Min = FVector2D::ZeroVector; uint8 Cls = 2, Surface = 3; };
+	struct FInput
+	{
+		TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; TArray<FLink> Links; TArray<FBlock> Blocks;
+		// Which tiles about the chunk (one beyond each side) are road: no kerb or footway is laid toward road.
+		int32 RX0 = 0, RY0 = 0, RW = 0, RH = 0; TArray<uint8> Road;
+		bool RoadTile(int32 X, int32 Y) const { const int32 I = X - RX0, J = Y - RY0; return I >= 0 && J >= 0 && I < RW && J < RH && Road[J * RW + I] != 0; }
+	};
 
 	/**
 	 * roads-core's geometry (docs/core/api.md 24.3) as input, when the core has it: runs as lines, junctions with the

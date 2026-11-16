@@ -5,7 +5,7 @@
 # before the year, plays the busy company to 1 January of it, fills in every model of the year, plays ten minutes and
 # saves: C:\ttd\showcase\showcase_<year>.wbsave, .json and .log. Run from the repository root.
 #   tools/showcase/make.sh [years...]                       default: 1850 1905 1935 1965 1995 2030
-#   SHOWCASE_FROM='C:\ttd\perf\saves\busy_1965.wbsave' tools/showcase/make.sh 1965     (fill an existing save only)
+#   SHOWCASE_FROM='C:\ttd\showcase\probe_<year>.wbsave' tools/showcase/make.sh 1935 2030   (fill existing saves only: test_<year>.*)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 years=("${@:-1850 1905 1935 1965 1995 2030}"); read -r -a years <<< "${years[*]}"
@@ -24,17 +24,22 @@ for y in "${years[@]}"; do
   tmp="build/tmp/showcase_$y.ps1"
   yr=$y; [[ "$y" == 1850 ]] && yr=1853   # the game's year (1850's region plays two years); files keep the label
   if [[ -n "${SHOWCASE_FROM:-}" ]]; then
-    printf '%s\r\n' "Set-Location '$ws'" "& .\\showcase.exe '$SHOWCASE_FROM' $yr '$out\\showcase_$y.wbsave' '$out\\showcase_$y.json' --from-save *> '$out\\showcase_$y.log'" "'done' | Set-Content done_$y.txt" > "$tmp"
+    from="${SHOWCASE_FROM//<year>/$y}"   # a test: the result is test_<year>.*, beside the real ones
+    printf '%s\r\n' "Set-Location '$ws'" "& .\\showcase.exe '$from' $yr '$out\\test_$y.wbsave' '$out\\test_$y.json' --from-save *> '$out\\test_$y.log'" "'done' | Set-Content done_$y.txt" > "$tmp"
   else
     printf '%s\r\n' "Set-Location '$ws'" "& .\\region.exe --seed 3 --size 4096 --year $s --out region_$y.wbsave *> region_$y.log" \
       "& .\\showcase.exe region_$y.wbsave $yr '$out\\showcase_$y.wbsave' '$out\\showcase_$y.json' *> '$out\\showcase_$y.log'" "Remove-Item region_$y.wbsave" "'done' | Set-Content done_$y.txt" > "$tmp"
   fi
   scp -q "$tmp" "buildpc:${ws//\\//}/showcase_$y.ps1"; rm -f "$tmp"
 done
-# One detached process (WMI-created: jobs and Start-Process die with the SSH session), years one after another at
-# below-normal priority (a busy company holds several GB).
-all="build/tmp/showcase_all.ps1"
-{ echo "(Get-Process -Id \$PID).PriorityClass = 'BelowNormal'"; for y in "${years[@]}"; do echo "Remove-Item $ws\\done_$y.txt -ErrorAction SilentlyContinue"; done; for y in "${years[@]}"; do echo "& $ws\\showcase_$y.ps1"; done; } | sed 's/$/\r/' > "$all"
-scp -q "$all" "buildpc:${ws//\\//}/showcase_all.ps1"; rm -f "$all"
-tools/buildpc/brun.sh "(Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File $ws\\showcase_all.ps1'; CurrentDirectory = '$ws' }).ProcessId"
+# Detached processes (WMI-created: jobs and Start-Process die with the SSH session), SHOWCASE_LANES of them (default 1)
+# taking the years in turn, below-normal priority (a busy company holds several GB).
+lanes="${SHOWCASE_LANES:-1}"
+for ((L = 0; L < lanes; ++L)); do
+  all="build/tmp/showcase_lane$L.ps1"
+  { echo "(Get-Process -Id \$PID).PriorityClass = 'BelowNormal'"; i=0; for y in "${years[@]}"; do (( i % lanes == L )) && echo "Remove-Item $ws\\done_$y.txt -ErrorAction SilentlyContinue"; i=$((i+1)); done
+    i=0; for y in "${years[@]}"; do (( i % lanes == L )) && echo "& $ws\\showcase_$y.ps1"; i=$((i+1)); done; } | sed 's/$/\r/' > "$all"
+  scp -q "$all" "buildpc:${ws//\\//}/showcase_lane$L.ps1"; rm -f "$all"
+  tools/buildpc/brun.sh "(Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File $ws\\showcase_lane$L.ps1'; CurrentDirectory = '$ws' }).ProcessId"
+done
 echo "started; logs in $out\\showcase_<year>.log, done markers $ws\\done_<year>.txt"

@@ -1,4 +1,6 @@
 #include "WbLineside.h"
+#include "WbRailSim.h"
+#include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbWeather.h"
 
@@ -94,10 +96,45 @@ void FWbLineside::SetClearSignals(const std::vector<wb::PieceRef>& Clear)
 	for (const wb::PieceRef Ref : Clear) { ClearNow.Add(uint32(Ref)); }
 }
 
-void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, const FWbSite& Site)
+void FWbLineside::RefreshTiles(const wb::Map& Map, const wb::Map* Older)
 {
+	const int32 CX = Map.chunks_x(), CY = Map.chunks_y();
+	const bool bAll = !Older || Map.width() != TilesW || Map.height() != TilesH || ChunkTiles.Num() != CX * CY || Older->width() != Map.width() || Older->height() != Map.height();
+	TilesW = Map.width(); TilesH = Map.height();
+	if (bAll) { ChunkTiles.Reset(); ChunkTiles.SetNum(CX * CY); }
+	bool bAny = bAll;
+	for (int32 Cy = 0; Cy < CY; ++Cy)
+	{
+		for (int32 Cx = 0; Cx < CX; ++Cx)
+		{
+			if (!bAll && FWbRailSim::ChunkUnchanged(Map, *Older, Cx, Cy)) { continue; }
+			bAny = true;
+			TArray<FIntPoint>& List = ChunkTiles[Cy * CX + Cx];
+			List.Reset();
+			const int32 X0 = Cx * wb::kMapChunk, Y0 = Cy * wb::kMapChunk;
+			const int32 X1 = FMath::Min(TilesW, X0 + wb::kMapChunk), Y1 = FMath::Min(TilesH, Y0 + wb::kMapChunk);
+			for (int32 Y = Y0; Y < Y1; ++Y)
+			{
+				for (int32 X = X0; X < X1; ++X)
+				{
+					const wb::Tile& T = Map.tile(X, Y);
+					if (T.track != 0 || T.station != 0 || T.signals != 0 || T.depot != 0 || (T.flags & wb::kTileRoadDeck) != 0
+						|| T.bridge != wb::kAxisNone || T.tunnel != wb::kAxisNone || T.guide != 0) { List.Add(FIntPoint(X, Y)); }   // (and what the track's geometry looks at)
+				}
+			}
+		}
+	}
+	if (!bAny) { return; }
+	Interesting.Reset();
+	for (const TArray<FIntPoint>& List : ChunkTiles) { Interesting.Append(List); }
+	Interesting.Sort([](const FIntPoint& A, const FIntPoint& B) { return A.Y != B.Y ? A.Y < B.Y : A.X < B.X; });   // the passes' own order: west to east, south to north
+}
+
+void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, const FWbSite& Site, const wb::Map* Older)
+{
+	RefreshTiles(Map, Older);
 	const auto Ground = [&Site](double X, double Y) { return Site.GroundAt(X, Y); };
-	Fit.Begin(Map, Geometry);
+	{ WB_SCOPE(LinesideFit); Fit.Begin(Map, Geometry); }
 	Skip = Placed;
 	// A lever placed by the map brings its arm with it.
 	if (Skip.Contains(TEXT("prop_rail_point_lever"))) { Skip.Add(TEXT("prop_rail_point_lever_arm")); }
@@ -110,7 +147,6 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	for (const FSignal& S : Signals) { if (S.Ref != 0xFFFFFFFFu) { ArmWas.Add(S.Ref, FVector2D(S.Angle, S.Rate)); } }
 	Signals.Reset();
 	Stats = FStats();
-	const int32 W = Map.width(), H = Map.height();
 	// The level track stands at on a tile: its formation's when it has one (track a player laid stands on a
 	// formation that need not be the land's level), else the land's.
 	const auto TrackLevel = [&Map](int32 X, int32 Y) { const wb::Tile& T = Map.tile(X, Y); return T.formation != wb::kFormNone ? wb::formation_base_mm(T.formation, T.formation_level) / 1000.0 : double(Map.corner(X, Y)); };
@@ -131,9 +167,9 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		OutAlong = bNS ? FVector(0, 1, 0) : FVector(1, 0, 0);
 		return true;
 	};
-	for (int32 Y = 0; Y < H; ++Y)
+	for (const FIntPoint& XY : Interesting)
 	{
-		for (int32 X = 0; X < W; ++X)
+		const int32 X = XY.X, Y = XY.Y;
 		{
 			for (const uint8 Flag : { wb::kTilePlatformA, wb::kTilePlatformB })
 			{
@@ -195,9 +231,9 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	}
 
 	// ---- Signals at the ends of every platform road that runs on, one for each direction of departure.
-	for (int32 Y = 0; Y < H; ++Y)
+	for (const FIntPoint& XY : Interesting)
 	{
-		for (int32 X = 0; X < W; ++X)
+		const int32 X = XY.X, Y = XY.Y;
 		{
 			const wb::Tile& Tile = Map.tile(X, Y);
 			if (bPathSignals || Tile.station == 0 || Tile.track == 0) { continue; }   // with path signals none stands for show
@@ -225,9 +261,9 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	// ---- Path signals: one at the exit node of every signalled directed piece (not in a tunnel's bore).
 	if (bPathSignals)
 	{
-		for (int32 Y = 0; Y < H; ++Y)
+		for (const FIntPoint& XY : Interesting)
 		{
-			for (int32 X = 0; X < W; ++X)
+			const int32 X = XY.X, Y = XY.Y;
 			{
 				const wb::Tile& Tile = Map.tile(X, Y);
 				if (Tile.signals == 0) { continue; }
@@ -291,11 +327,11 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	{
 		TSet<FIntPoint> InRun;
 		int32 RoadRuns = 0;
-		for (wb::u32 i = 0; i < Map.tile_count(); ++i)
+		for (const FIntPoint& XY : Interesting)
 		{
-			const wb::Tile& Deck = Map.tile_at(i);
+			const wb::Tile& Deck = Map.tile(XY.X, XY.Y);
 			if ((Deck.flags & wb::kTileRoadDeck) == 0) { continue; }
-			const int32 X = Map.tile_x(i), Y = Map.tile_y(i);
+			const int32 X = XY.X, Y = XY.Y;
 			if (InRun.Contains(FIntPoint(X, Y))) { continue; }
 			// Tiles are visited west to east, south to north: this is the run's west (or south) end.
 			const bool bAlongX = (wb::road_edges(Deck.road) & (2 | 8)) != 0;
@@ -436,9 +472,9 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	// ---- Depots. Until an engine shed is modelled a depot is the goods shed, over its tile's stub of track: the
 	// track runs through it along its length, and its far door is the depot's closed end.
 	static const FName DepotShed(TEXT("goods_shed_a"));
-	for (int32 Y = 0; Y < H; ++Y)
+	for (const FIntPoint& XY : Interesting)
 	{
-		for (int32 X = 0; X < W; ++X)
+		const int32 X = XY.X, Y = XY.Y;
 		{
 			const wb::Tile& Tile = Map.tile(X, Y);
 			if (Tile.depot == 0) { continue; }
@@ -452,7 +488,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
-	Flush(Owner);
+	{ WB_SCOPE(LinesideFlush); Flush(Owner); }
 	if (Signals.Num() > 0)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, SignalArm, 0, true))

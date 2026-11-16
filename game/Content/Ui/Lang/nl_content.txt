@@ -1,0 +1,205 @@
+# Dutch: names from content/ (cargo, industries, eras, tiers, airports, bridges). A town's industry keeps the town's
+# name: "Marlvale Colliery" -> "Kolenmijn Marlvale" (see the patterns at the end).
+
+en: Passengers
+nl: Reizigers
+
+en: Mail
+nl: Post
+
+en: Coal
+nl: Steenkool
+
+en: Grain
+nl: Graan
+
+en: Flour
+nl: Meel
+
+en: Wood
+nl: Hout
+
+en: Sawn timber
+nl: Gezaagd hout
+
+en: Wood pulp
+nl: Houtpulp
+
+en: Paper
+nl: Papier
+
+en: Iron ore
+nl: IJzererts
+
+en: Steel
+nl: Staal
+
+en: Goods
+nl: Goederen
+
+en: Crude oil
+nl: Ruwe olie
+
+en: Fuel
+nl: Brandstof
+
+en: Colliery
+nl: Kolenmijn
+
+en: Power Station
+nl: Elektriciteitscentrale
+
+en: Farm
+nl: Boerderij
+
+en: Flour Mill
+nl: Meelfabriek
+
+en: Forest
+nl: Bos
+
+en: Sawmill
+nl: Zagerij
+
+en: Paper Mill
+nl: Papierfabriek
+
+en: Printing Works
+nl: Drukkerij
+
+en: Iron Ore Mine
+nl: IJzerertsmijn
+
+en: Steel Mill
+nl: Staalfabriek
+
+en: Factory
+nl: Fabriek
+
+en: Oil Wells
+nl: Oliebronnen
+
+en: Oil Refinery
+nl: Olieraffinaderij
+
+en: Fuel Depot
+nl: Brandstofdepot
+
+en: {1} Colliery
+nl: Kolenmijn {1}
+
+en: {1} Power Station
+nl: Elektriciteitscentrale {1}
+
+en: {1} Farm
+nl: Boerderij {1}
+
+en: {1} Flour Mill
+nl: Meelfabriek {1}
+
+en: {1} Forest
+nl: Bos {1}
+
+en: {1} Sawmill
+nl: Zagerij {1}
+
+en: {1} Paper Mill
+nl: Papierfabriek {1}
+
+en: {1} Printing Works
+nl: Drukkerij {1}
+
+en: {1} Iron Ore Mine
+nl: IJzerertsmijn {1}
+
+en: {1} Steel Mill
+nl: Staalfabriek {1}
+
+en: {1} Factory
+nl: Fabriek {1}
+
+en: {1} Oil Wells
+nl: Oliebronnen {1}
+
+en: {1} Oil Refinery
+nl: Olieraffinaderij {1}
+
+en: {1} Fuel Depot
+nl: Brandstofdepot {1}
+
+en: Airfield
+nl: Vliegveldje
+
+en: Airport
+nl: Vliegveld
+
+en: City airport
+nl: Stadsvliegveld
+
+en: International airport
+nl: Internationale luchthaven
+
+en: Iron girder bridge
+nl: IJzeren vakwerkbrug
+
+en: Stone arch bridge
+nl: Stenen boogbrug
+
+en: Stone viaduct
+nl: Stenen viaduct
+
+en: Victorian and Edwardian
+nl: Victoriaans en edwardiaans
+
+en: Interwar
+nl: Interbellum
+
+en: Cold war modern
+nl: Naoorlogs modern
+
+en: Contemporary
+nl: Hedendaags
+
+en: Cozy
+nl: Gezellig
+
+en: Easy
+nl: Makkelijk
+
+en: Normal
+nl: Normaal
+
+en: Hard
+nl: Moeilijk
+
+en: Godlike
+nl: Goddelijk
+
+en: Sandbox
+nl: Zandbak
+
+en: Saga
+nl: Saga
+
+en: Short
+nl: Kort
+
+en: Medium
+nl: Middel
+
+en: Long
+nl: Lang
+
+# Places and loads
+
+en: In {1}: {2}
+nl: In {1}: {2}
+
+en: Near {1}: {2}
+nl: Bij {1}: {2}
+
+en: Loading at {1}: {2} t of {3} aboard.
+nl: Laadt in {1}: {2} t {3} aan boord.
+
+en: Loading at {1}: {2} bags of mail aboard.
+nl: Laadt in {1}: {2} postzakken aan boord.

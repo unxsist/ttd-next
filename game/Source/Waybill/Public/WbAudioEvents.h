@@ -37,4 +37,10 @@ namespace WbAudio
 	/** 0..1 (1 = the mix as tuned). Kept until changed; the interface calls it from its settings. */
 	WAYBILL_API void SetVolume(EWbAudioBus Bus, float Volume);
 	WAYBILL_API float GetVolume(EWbAudioBus Bus);
+	/**
+	 * audio (night 4), for `space`: What 0 = the countdown begins (a beep a second for ten seconds, a long tone at zero,
+	 * from mission control: heard wherever the camera is); 1 = ignition at MapPos (map metres): the launch's roar, placed
+	 * there and heard late by the distance (sound's speed, about 2.9 s a kilometre), dulled far off.
+	 */
+	WAYBILL_API void Space(uint8 What, const FVector& MapPos);
 }

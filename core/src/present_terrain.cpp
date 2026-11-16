@@ -107,6 +107,20 @@ bool Terrain::update(const Map& now, const Map& older) {
     return any;
 }
 
+bool Terrain::refresh_chunk(const Map& now, int cx, int cy) {
+    const Backdrop& a = now.backdrop;
+    const Backdrop& b = backdrop_;
+    if (z_.empty() || now.width() != w_ || now.height() != h_ || !(a.cell_mm == b.cell_mm && a.origin_x_mm == b.origin_x_mm && a.origin_y_mm == b.origin_y_mm &&
+                                                                    a.w == b.w && a.h == b.h && a.height_dm == b.height_dm && a.cover == b.cover))
+        return false;
+    if (cx < 0 || cy < 0 || cx >= now.chunks_x() || cy >= now.chunks_y()) return false;
+    const int reach = terrain_impl::kRelaxPasses + 3;  // as update()
+    const int x0 = cx * kMapChunk;
+    const int y0 = cy * kMapChunk;
+    compute(now, std::max(0, x0 - reach), std::max(0, y0 - reach), std::min(w_, x0 + kMapChunk + reach), std::min(h_, y0 + kMapChunk + reach));
+    return true;
+}
+
 // The surface for the corners [wx0, wx1] x [wy0, wy1] (and the tiles between them), worked out over
 // a window wide enough that they come out exactly as a build of the whole map gives them.
 void Terrain::compute(const Map& map, int wx0, int wy0, int wx1, int wy1) {

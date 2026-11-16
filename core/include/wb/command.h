@@ -361,7 +361,8 @@ inline Command line_set_consist(u32 line, const std::vector<i32>& vehicle_types)
     return c;
 }
 inline Command buy_train(u32 line, u32 depot) { return make(CmdType::BuyTrain, static_cast<i32>(line), static_cast<i32>(depot)); }
-inline Command set_rules(i32 signalling) { return make(CmdType::SetRules, signalling); }
+// crashes: 0 leaves the rule as it is, 1 off, 2 on (docs/mechanics/20-train-crashes.md).
+inline Command set_rules(i32 signalling, i32 crashes = 0) { return make(CmdType::SetRules, signalling, crashes); }
 inline Command send_to_depot(u32 train, u32 depot = kNoId) { return make(CmdType::SendToDepot, static_cast<i32>(train), static_cast<i32>(depot)); }
 inline Command sell_train(u32 train) { return make(CmdType::SellTrain, static_cast<i32>(train)); }
 inline Command place_industry(i32 type, i32 x, i32 y) { return make(CmdType::PlaceIndustry, type, x, y); }

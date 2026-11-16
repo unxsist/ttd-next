@@ -682,7 +682,8 @@ double FWbLand::Height(double X, double Y) const
 		// rises out of the water as the bank profile above does (1 in 4) to 30 cm over it; past the sheet's reach it lets
 		// go (the nearest water of a far field may lie high).
 		const double Reach = 7.0 + DetailCell * 1.42;
-		if (bDryLift && bShore && SD > 0.0f && double(SD) < Reach + 6.0)
+		// (never on a tile the map has as water: under a road bridge the made ground takes the brook out of the shore's mask)
+		if (bDryLift && bShore && SD > 0.0f && double(SD) < Reach + 6.0 && !M.IsWater(FMath::FloorToInt32(X / 8.0), FMath::FloorToInt32(Y / 8.0)))
 		{
 			const double Hold = EdgeFade * (1.0 - FMath::SmoothStep(Reach, Reach + 6.0, double(SD)));
 			// On built ground (a street, a yard: flat tiles) it starts at the waterline; on open ground 2.5 m in, so a brook

@@ -499,6 +499,13 @@ int main(int argc, char** argv) {
     // The view: over the busiest station (most waiting), looking at it from the south-west, close enough to see trains.
     double vx = w.map.width() * 4.0, vy = w.map.height() * 4.0;
     u32 most = 0;
+    // Near the biggest town (within 4 km), where the city and the railway are both in the picture.
+    i32 bx = w.map.width() / 2, by = w.map.height() / 2;
+    {
+        u32 pop = 0;
+        for (u32 i = 0; i < w.towns.slot_count(); ++i)
+            if (w.towns.alive_at(i) && w.towns.at(i).population > pop) { pop = w.towns.at(i).population; bx = w.towns.at(i).cx; by = w.towns.at(i).cy; }
+    }
     for (u32 i = 0; i < w.stations.slot_count(); ++i) {
         if (!w.stations.alive_at(i)) continue;
         const Station& st = w.stations.at(i);
@@ -508,7 +515,9 @@ int main(int argc, char** argv) {
         u32 trains_here = 0;
         for (u32 li = 0; li < w.lines.slot_count(); ++li)
             if (w.lines.alive_at(li)) for (const LineStop& s : w.lines.at(li).stops) trains_here += s.station == w.stations.id_at(i) ? 1u : 0u;
-        const u32 score = waiting + 500 * trains_here;
+        const i32 tx = w.map.tile_x(st.tiles[0]), ty = w.map.tile_y(st.tiles[0]);
+        const bool near_city = std::max(std::abs(tx - bx), std::abs(ty - by)) < 500;
+        const u32 score = waiting + 500 * trains_here + (near_city ? 100000u : 0u);
         if (score <= most) continue;
         most = score;
         double sx = 0, sy = 0;

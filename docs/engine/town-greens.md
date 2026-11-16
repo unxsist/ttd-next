@@ -37,10 +37,24 @@ Tunes: `greens.dress 0` turns the dressing off; `greens.year <y>` dresses for an
 New assets (`art/blender/parks/build_all.py`, logged in the working notes): `prop_garden_fence_8m`,
 `prop_park_railing_8m`, `prop_park_wall_8m`, `prop_garden_shed_a`.
 
+## Proof
+
+the working notes: the showcase games, before (main at 02a53fc0)
+and after, the same shots (`tools/parks/capture.sh <tag>`, shot lists in `tools/parks/shots/`). In a capture the
+ground's fine fields (paths, wear, margins) exist only round the start camera (the shots do not move the camera pawn,
+which `AWbTerrain::FollowGround` follows): keep review shots within about 900 m of Ivydale's centre. In play the
+square follows the camera.
+
 ## Not done / next
 
-- Plots along diagonal streets still step tile by tile (the houses stand on the tile grid).
-- A modern (2016 on) playground has no asset: parks then have none.
-- Front gardens of 1990-2050 houses use the same brick wall as older ones; a low hedge (privet) asset would be better.
-- Garden lawns are still a little bright and even from the default height.
-- Shots: `tools/parks/capture.sh <tag> [years]` with `tools/parks/shots/parks_<year>.txt`.
+- Plots and fences along diagonal streets still step tile by tile (a sawtooth of fences where gardens meet a slanting
+  edge, visible at 500 m in the 1909 frame).
+- A park's street side gets railings only where it meets a street or square tile; along a staircase edge it can be
+  the gardens' fences instead.
+- No playground after 2015 (no modern playground asset); front gardens of 1980-2050 houses use the old brick wall
+  (a low privet hedge asset would be better).
+- Back-garden lawns are still a little bright and even from the default height.
+- A redressed cell hides its old instances (AWbObjects keeps them out of sight); only cells within 1.5 km of the camera
+  are redressed, but a very long game in one town still accumulates some.
+- The showcase saves were regenerated on 2026-11-16 (years 1909, 1939, 1969, 2036); park positions in the shot
+  lists come from the log of those saves.

@@ -749,6 +749,14 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	};
 	const FVector3f Up(0, 0, 1);
 	const auto ZAt = [&GroundAt](const FVector2D& XY, bool bDeck, double DeckZ) { return bDeck ? DeckZ : GroundAt(XY.X, XY.Y); };
+	// joins (2026-11-16): the land's own normal at a point, for the pads and heads drawn as fans: lit straight up they showed as
+	// light or dark patches across the carriageway on a slope, where the streets beside them are lit as they lie.
+	const auto SlopeN = [&GroundAt](const FVector2D& XY)
+	{
+		constexpr double H = 0.5;
+		const double FX = (GroundAt(XY.X + H, XY.Y) - GroundAt(XY.X - H, XY.Y)) / (2.0 * H), FY = (GroundAt(XY.X, XY.Y + H) - GroundAt(XY.X, XY.Y - H)) / (2.0 * H);
+		return FVector3f(float(-FX), float(FY), 1.0f).GetSafeNormal();   // (map y is Unreal -y)
+	};
 	// A strip along a line between two lateral offsets (+ left of travel), Cols columns across, at heights above the road
 	// (ZA at A, ZB at B). Vertical strips (A == B) are kerb faces; their normal faces Face (a lateral sign).
 	// plan (2026-11-16, "dark diamonds"): a town line that runs through a block of road takes the block's material and
@@ -1151,6 +1159,10 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		double Best = -1.0;
 		for (const TPair<uint16, double>& P : Length) { if (P.Value > Best) { Best = P.Value; BlockCls = uint8(P.Key >> 8); BlockSurface = uint8(P.Key & 0xFF); } }
 	}
+	// joins (2026-11-16): 2.5 cm under them (it was 7 cm: one centimetre over the land, and on a slope the terrain's own
+	// triangles stood above it in patches: grass through the paving of a town's squares). In a block the runs and pads take
+	// the block's material, mapping and normals, so the 2.5 cm between them does not show as a fight.
+	constexpr double BlockDrop = 0.025;
 	for (const FBlock& Bl : In.Blocks)
 	{
 		FBucket* B = BlockCls != 0 ? Bucket(BlockCls, BlockSurface, Year, EPart::Carriage) : Bucket(Bl.Cls, Bl.Surface, Year, EPart::Carriage);
@@ -1162,7 +1174,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			for (int32 I = 0; I <= N; ++I)
 			{
 				const FVector2D XY = Bl.Min + FVector2D(I, J) * (8.0 / N);
-				Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - 0.07, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
+				Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - BlockDrop, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
 			}
 		}
 		for (int32 J = 0; J < N; ++J)
@@ -1406,13 +1418,14 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			for (const FVector2D& Q : Outline) { Far = FMath::Max(Far, FVector2D::Distance(Q, J.Centre)); }
 			const uint32 First = uint32(B->V.Num());
 			const int32 Rings = FMath::Clamp(FMath::CeilToInt32(Far / 2.0), 2, 5);
-			const uint32 Mid = Vert(*B, J.Centre, GroundAt(J.Centre.X, J.Centre.Y) + Lift, Up, FVector2f(float(J.Centre.X - UVBase.X), float(J.Centre.Y - UVBase.Y)));
+			const auto PadN = [&](const FVector2D& XY) { return bBlockMat ? Up : SlopeN(XY); };   // (in a block: as the block)
+			const uint32 Mid = Vert(*B, J.Centre, GroundAt(J.Centre.X, J.Centre.Y) + Lift, PadN(J.Centre), FVector2f(float(J.Centre.X - UVBase.X), float(J.Centre.Y - UVBase.Y)));
 			for (int32 R = 1; R <= Rings; ++R)
 			{
 				for (const FVector2D& Q : Outline)
 				{
 					const FVector2D XY = FMath::Lerp(J.Centre, Q, double(R) / Rings);
-					Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
+					Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, PadN(XY), FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
 				}
 			}
 			const uint32 M = uint32(Outline.Num());
@@ -1507,8 +1520,8 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		if (FBucket* B = Bucket(E.Cls, E.Surface, Year, EPart::Carriage))
 		{
 			const uint32 First = uint32(B->V.Num());
-			const uint32 Mid = Vert(*B, E.Centre, GroundAt(E.Centre.X, E.Centre.Y) + Lift, Up, FVector2f(float(E.Centre.X - UVBase.X), float(E.Centre.Y - UVBase.Y)));
-			for (int32 Rg = 1; Rg <= 2; ++Rg) { for (const FVector2D& Q : Ring) { const FVector2D XY = FMath::Lerp(E.Centre, Q, Rg / 2.0); Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y))); } }
+			const uint32 Mid = Vert(*B, E.Centre, GroundAt(E.Centre.X, E.Centre.Y) + Lift, SlopeN(E.Centre), FVector2f(float(E.Centre.X - UVBase.X), float(E.Centre.Y - UVBase.Y)));
+			for (int32 Rg = 1; Rg <= 2; ++Rg) { for (const FVector2D& Q : Ring) { const FVector2D XY = FMath::Lerp(E.Centre, Q, Rg / 2.0); Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, SlopeN(XY), FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y))); } }
 			for (uint32 K = 0; K < uint32(N); ++K) { Tri(B->I, B->V, Mid, First + 1 + K, First + 1 + (K + 1) % N); }
 			for (uint32 K = 0; K < uint32(N); ++K)
 			{
@@ -1531,7 +1544,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 					for (const double Lat : { -P.Half, P.Half })
 					{
 						const FVector2D XY = E.Centre + E.Out * Along + L * Lat;
-						Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
+						Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, SlopeN(XY), FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
 					}
 				}
 				Tri(B->I, B->V, First, First + 2, First + 1);

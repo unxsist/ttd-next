@@ -129,7 +129,7 @@ public:
 		const float BarY = FMath::RoundToFloat(Size.Y - 72.0f * S);
 		const FString Caption = V.Caption.IsEmpty() ? FString(TEXT("LOADING")) : V.Caption;
 		Text(X, BarY - 108.0f * S, Caption, TEXT("TightSemiBold"), 12.0f, 0.14f, GLook.Text2, Layer + 3);
-		Text(X, BarY - 88.0f * S, V.What.IsEmpty() ? FString(TEXT("Waybill")) : V.What, TEXT("SemiBold"), 28.0f, 0.0f, GLook.Text, Layer + 3);
+		Text(X, BarY - 88.0f * S, V.What.IsEmpty() ? FString(TEXT("Freightbound")) : V.What, TEXT("SemiBold"), 28.0f, 0.0f, GLook.Text, Layer + 3);
 		if (!V.Stage.IsEmpty()) { Text(X, BarY - 36.0f * S, V.Stage, TEXT("Regular"), 14.0f, 0.0f, GLook.Text, Layer + 3); }
 		Box(X, BarY, BarW, BarH, GLook.Track, Layer + 3);
 		// The fill eases towards the reported share; before any share is known a short light shuttles along the track.

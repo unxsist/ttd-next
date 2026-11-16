@@ -812,7 +812,7 @@ void Gen::build_places() {
                 for (i32 y = p.y - dd; y <= p.y + dd; ++y)
                     for (i32 x = p.x - dd; x <= p.x + dd; ++x) {
                         if (max_of(abs_of(x - p.x), abs_of(y - p.y)) != dd || !in_cbd(x, y) || !g.in(x, y) || !free_at(x, y) || !today(x, y)) continue;
-                        if (h3(x / 4, y / 4, 173) % 100 >= 88) continue; // (a block here and there kept as it was)
+                        if (h3(x / 4, y / 4, 173) % 100 >= 78) continue; // (a block here and there kept as it was)
                         int face = -1;
                         for (int e = 0; e < 4 && face < 0; ++e)
                             if (in_map(x + kEdgeDx[e], y + kEdgeDy[e]) && joinable_road(cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]))) face = e;
@@ -822,12 +822,16 @@ void Gen::build_places() {
                         // Renewal years lean recent: most of a centre was rebuilt in the last few decades.
                         const u32 rr = h3(x / 5, y / 5, 171) % 1000;
                         const i32 ry = clamp_of(year - static_cast<i32>(static_cast<i64>(year - 1958) * rr * rr / 1000 * rr / 1000000), 1958, year);
-                        const int cls = p.rank == 0 ? (dpm < 550 ? 6 : dpm < 820 ? 5 : 4) : (dpm < 500 ? 5 : 4);
+                        // A skyline, not a block of towers: in the middle the tallest now and then among towers and
+                        // offices, then mid-rise offices and flats, then four storeys and less toward the old streets.
+                        const u32 hk = h3(x / 3, y / 3, 179) % 100;
+                        const int cls = p.rank == 0 ? (dpm < 520 ? (hk < 55 ? 6 : hk < 85 ? 5 : 4) : dpm < 800 ? (hk < 40 ? 5 : hk < 85 ? 4 : 3) : (hk < 60 ? 4 : 3))
+                                                    : (dpm < 480 ? (hk < 55 ? 5 : 4) : (hk < 60 ? 4 : 3));
                         // Towers in the middle (an office now and then), offices more often further out.
                         const int kind = (h3(x / 3, y / 3, 175) % 10) < (dpm < 550 ? 2 : 5) ? kPlotCentre : kPlotHousing;
                         int type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind);
-                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < 4) type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind == kPlotCentre ? kPlotHousing : kPlotCentre);
-                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < 4) continue;
+                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < min_of(cls, 4)) type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind == kPlotCentre ? kPlotHousing : kPlotCentre);
+                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < min_of(cls, 3)) continue;
                         if (!place_facing(type, x, y, face, false)) continue;
                         ++cbd_all;
                         if (ct.objects[static_cast<std::size_t>(type)].height_class >= 5) ++cbd_tall;

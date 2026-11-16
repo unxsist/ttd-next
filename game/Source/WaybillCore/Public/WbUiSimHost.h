@@ -48,6 +48,8 @@ public:
 	wb::Plan Plan(const wb::Command& Command) const;
 	/** Hands the command to the simulation; it applies at the start of its next tick. */
 	void Submit(const wb::Command& Command);
+	/** Night 4 (build-core 25.14): trains crash where no signal protects them (on) or never (off), the world's signalling kept. */
+	void SetCrashes(bool bOn);
 	/** The whole game as bytes, and back (the simulation must not be stepping: the caller holds the game). */
 	bool Save(std::vector<wb::u8>& Out) const;
 	/** The simulation's sentence for a refusal (wb::err_text; the core's own functions are not exported from this module). */

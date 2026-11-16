@@ -2547,12 +2547,17 @@ DepotPick depot_facing(const Map& map, const Content& content, i32 x, i32 y, Edg
                 o.curve_radius_m = -1;
                 o.tracks = 1;
                 o.signal_every = 0;
+                // The stub runs level from the track it joins (the depot stands at that level, in a cutting or on
+                // a bank as the ground asks): from the ground at the door it may have to climb more than it can.
+                const i32 join_h2 = track_h2_at(map, n);
+                if (join_h2 >= 0) o.start_level = join_h2 / 2;
                 const Command c = drag_track(map, content, door, n, o, &reached);
                 if (c.ext.empty() || reached.hx != n.hx || reached.hy != n.hy) continue;
                 std::vector<TrackItem> items;
                 track_items_of(c, items);
-                bool off = true;
-                for (const TrackItem& it : items) off = off && !(it.x == x && it.y == y);
+                bool off = true; // off the depot's tile, and new pieces only (it does not relay the line it joins)
+                for (const TrackItem& it : items)
+                    off = off && !(it.x == x && it.y == y) && !(map.has_tile(it.x, it.y) && (map.tile(it.x, it.y).track & piece_bit(static_cast<Piece>(it.piece))) != 0);
                 if (!off) continue;
                 const int leave = arrival_heading(c, door);
                 const int arrive = arrival_heading(c, n);
@@ -2566,9 +2571,15 @@ DepotPick depot_facing(const Map& map, const Content& content, i32 x, i32 y, Edg
                 out.entry = e;
                 out.joined = true;
                 out.stub = c;
+                out.level = join_h2 >= 0 ? join_h2 / 2 : -1;
             }
     }
     out.depot = depot(map, x, y, out.entry, options.company);
+    if (out.level >= 0 && !out.stub.ext.empty()) { // at the stub's level, not the ground's
+        const u8 rail = static_cast<u8>(out.depot.a[4]);
+        out.depot = cmd::build_depot(x, y, out.entry, out.level, rail);
+        out.depot.company = options.company;
+    }
     return out;
 }
 

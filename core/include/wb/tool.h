@@ -184,6 +184,7 @@ struct DepotPick {
     Command stub;
     Edge entry = kEdgeS;
     bool joined = false; // its door meets existing track (now, or by the stub)
+    i32 level = -1;      // the level it stands at with a stub: the track it joins (-1: the ground's)
 };
 DepotPick depot_facing(const Map& map, const Content& content, i32 x, i32 y, Edge pointer_edge, const DragOptions& options);
 

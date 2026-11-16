@@ -51,6 +51,7 @@
 #include <string>
 
 bool GWbUiInGame = false;
+double GWbNewGameAt = -1.0;      // night 4: when a new game (county, region, showcase) was asked for: its world gets the crash rule
 FString GWbUiNote;
 bool GWbUiMenuFellBack = false;
 
@@ -134,7 +135,7 @@ namespace
 		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds }, { TEXT("language"), &FWbSettings::Language } };
 	const FBoolField BoolFields[] = {
 		{ TEXT("vsync"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
-		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh }, { TEXT("guide"), &FWbSettings::bGuide } };
+		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh }, { TEXT("guide"), &FWbSettings::bGuide }, { TEXT("crashes"), &FWbSettings::bCrashes } };
 
 	bool ReadSettings(FWbSettings& S)
 	{
@@ -629,6 +630,7 @@ bool FWbUi::bRegionMaker = WB_UI_REGION_MAKER != 0;
 
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
+	GWbNewGameAt = FPlatformTime::Seconds();
 #if WB_UI_REGION_MAKER
 	if (A.A == TEXT("region") && A.List.IsValidIndex(2))
 	{
@@ -978,6 +980,7 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 		return true;
 	case EWbAct::Continue:
 	case EWbAct::QuickLoad:
+		GWbNewGameAt = -1.0;
 		return Load(Ui->Saves.Num() > 0 ? &Ui->Saves[0] : nullptr);
 	case EWbAct::Load:
 		if (Action.A == TEXT("showcase"))
@@ -1004,9 +1007,15 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 			FFileHelper::SaveStringToFile(Out, *(FWbSimBridge::SaveDir() / (Base + TEXT(".json"))));
 			FString Pic;
 			if (J->TryGetStringField(TEXT("picture"), Pic) && FPaths::FileExists(FPaths::GetPath(Action.Text) / Pic)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *(FPaths::GetPath(Action.Text) / Pic)); }
+			else if (!Action.B.IsEmpty() && FPaths::FileExists(Action.B)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *Action.B); }
 			ListSaves();
-			return Load(Find(Base));
+			GWbNewGameAt = FPlatformTime::Seconds();      // a showcase starts as a new game (build-core: crashes on)
+			const FWbSaveInfo* Copy = Find(Base);
+			if (!Copy) { OutProblem = TEXT("That showcase game could not be copied."); return false; }
+			// Load() below clears nothing of this; a plain load of a save clears it (case Continue/Load)
+			return Load(Copy);
 		}
+		GWbNewGameAt = -1.0;      // a saved game keeps its own rules
 		return Load(Find(Action.Text));
 	case EWbAct::Save: return SaveGame(Action.Text, Action.A, Action.B, OutProblem);
 	case EWbAct::DeleteSave: return DeleteSave(Action.Text, OutProblem);

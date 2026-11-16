@@ -23,6 +23,8 @@ import mats  # noqa: E402
 import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "step1" in ARGS:          # step-1 paint codes (brick and roof tones per house); sidecars say so with paint.era 10..14
+    vg._paint_mod().force_step(1)
 if "cpumask" in ARGS:
     # --cpumask: bake the weathering masks on the CPU at below-normal priority (the mask baker's switch for a long GPU queue)
     os.environ["TTD_WMASK_DEVICE"] = "CPU"
@@ -51,6 +53,24 @@ def build_paint_test():
                     g.box((x0 + 0.01, y0 + 0.01, -0.05), (x0 + 0.19, y0 + 0.19, 0.05), "m_paint", (0.5, 0.5, 0.5), skip=("z0",))
     return {"main": g, "notes": "Test of the paint codes in vertex alpha (docs/art/town-colour.md 3). Not for the map. Tile (column c, row r) carries "
                                  "code k = 8 + 12 r + c: alpha byte 255 - 2 k for k < 128; k = 128 and 129 are alpha 1 (not paint)."}
+
+
+def build_paint_test_s1():
+    """prop_town_paint_test_s1 (export with --step1): the step-1 proof. 240 tiles, one per code k = 8 g + u (g 1..30, u 0..7),
+    alpha byte 255 - k (247 down to 8), on a 16 x 15 grid: tile (column c, row r) carries k = 8 + 16 r + c, so g = r * 2 + 1 +
+    c // 8 and u = c % 8 (each row is two groups). Tiles grow 2 mm per code; authored mid grey; sidecar paint.era 10."""
+    if vg._paint_mod().step() != 1:
+        raise RuntimeError("prop_town_paint_test_s1 needs --step1")
+    g = vg.Geo(1)
+    g.era = "1890"
+    for r in range(15):
+        for c in range(16):
+            k = 8 + 16 * r + c
+            x0, y0 = -1.6 + 0.2 * c, -1.5 + 0.2 * r
+            with g.paint(k // 8, k % 8):
+                g.box((x0 + 0.01, y0 + 0.01, -0.05), (x0 + 0.19, y0 + 0.19, 0.05 + 0.002 * (k - 8)), "m_paint", (0.5, 0.5, 0.5), skip=("z0",))
+    return {"main": g, "notes": "Step-1 paint code proof (docs/art/town-colour.md 3). Not for the map. Tile (column c, row r) carries code "
+                                 "k = 8 + 16 r + c: alpha byte 255 - k; group k // 8, unit k % 8."}
 
 
 # ---------------------------------------------------------------- street pieces (docs/art/town-colour.md 5); placed by the map generator
@@ -346,13 +366,14 @@ import city  # noqa: E402
 
 ASSETS = {
     "prop_town_paint_test": dict(build=build_paint_test, category="prop", wmask=False),
+    "prop_town_paint_test_s1": dict(build=build_paint_test_s1, category="prop", wmask=False),
     "prop_town_evcharge_a": dict(build=build_evcharge, category="prop"),
     "prop_town_bikeshare_a": dict(build=build_bikeshare, category="prop"),
     "prop_town_planter_2030_a": dict(build=build_planter_2030, category="prop", strict=False),
     "wind_turbine_1995_a": dict(build=lambda: build_turbine(1995, 60.0, 24.0, 1.6, 1.05, "wind_turbine_1995_a"), category="building", footprint=[1, 1], strict=False),
     "wind_turbine_2025_a": dict(build=lambda: build_turbine(2025, 118.0, 62.0, 2.6, 1.6, "wind_turbine_2025_a"), category="building", footprint=[1, 1], strict=False),
-    **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008) for k, v in houses.HOUSES.items()},
-    **{k: dict(build=city.builder(k), category="building", footprint=v[1], strict=False, bevel=0.0) for k, v in city.CITY.items()},
+    **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008, merge=v.get("merge")) for k, v in houses.HOUSES.items()},
+    **{k: dict(build=city.builder(k), category="building", footprint=v[1], strict=False, bevel=0.0, merge=city.MERGE) for k, v in city.CITY.items()},
     "prop_town_bunting_a": dict(build=build_bunting, category="prop"),
     "prop_town_planter_1965_a": dict(build=build_planter_1965, category="prop", strict=False),      # the plants can push the bounds off centre
     "prop_town_bikes_a": dict(build=build_bikes, category="prop"),
@@ -368,6 +389,8 @@ def make(asset_id, do_export=True, shots=()):
     mats.reset()
     spec = ASSETS[asset_id]
     built = spec["build"]()
+    if spec.get("merge"):          # the GPU budget: at most 6 material slots a building (perf-gpu, 16 Nov)
+        print(f"{asset_id}: slots after merge: {vg.merge_slots(built['main'], spec['merge'])}")
     ob = built["main"].to_object(asset_id, bevel_width=spec.get("bevel", 0.0))
     if built.get("plants"):
         import t2050

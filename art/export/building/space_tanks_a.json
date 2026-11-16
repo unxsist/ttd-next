@@ -36,18 +36,20 @@
    22.2
   ]
  },
- "tris": 7258,
+ "tris": 7558,
  "materials": [
   "m_stone_concrete",
+  "m_paint_steel_tank",
   "m_alu_clad",
   "m_apron_concrete",
-  "m_paint_steel_tank",
   "m_paint_steel_tower",
+  "nosnow_under",
+  "glass_window",
   "m_zinc"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5516772,
+ "bytes": 5552304,
  "problems": [],
  "notes": "The tank farm, 6 x 5 tiles: three methane tanks in a bund, two oxygen spheres (anchors vent_a, vent_b), a vent stack (vent_stack), the pipe rack along +Y toward the pad. Made by art/blender/space (night 4, the first look at space). Placed by the engine (AWbSpace), not by the simulation.",
  "wmask": {
@@ -55,11 +57,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 10.9,
-  "coverage": 0.69,
-  "area_m2": 6070.52,
+  "px_per_m": 10.6,
+  "coverage": 0.674,
+  "area_m2": 6252.4,
   "borrowed_faces": 84,
-  "seconds": 11.2,
+  "seconds": 10.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -72,10 +74,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.227,
+   0.223,
    0.017,
-   0.075,
-   0.551
+   0.078,
+   0.543
   ]
  },
  "made_by": "art/blender/space",

@@ -169,6 +169,11 @@ public:
 #endif
 	// <<< modes
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
+	/** build-lead: a platform as long as the longest train (build-core, docs/core/api.md 25.9), centred where pointed. */
+	/** build-lead: the signal a click puts on the track (build-core, docs/core/api.md 25.10), and a row along the track between two. */
+	wb::tool::SignalPick SignalAt(const wb::Map& Map, int XMm, int YMm, bool bBoth) const;
+	wb::Command SignalsBetween(const wb::Map& Map, const wb::tool::SignalPick& From, const wb::tool::SignalPick& To, int Spacing, bool bBoth) const;
+	wb::Command PlatformFor(const wb::Map& Map, int X, int Y, wb::Axis Axis, int LongestTrainMm) const;
 	wb::Command Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const;
 	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;
 	wb::Command LiftTrack(const std::vector<wb::TrackItem>& Items) const;

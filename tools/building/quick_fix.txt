@@ -1,0 +1,55 @@
+# Quick proof for v0.5c (build-lead): the track ghost's bed and rails, contours, and a slanting road as one smooth band.
+capture off
+mode real
+waitfor ingame
+wait 90
+xkey Y
+wait 10
+xkey One
+cam set 1444 900 45 40 900
+wait 50
+xmouse map:1444,690
+wait 50
+xpress
+wait 4
+xmouse map:1444,900
+wait 30
+xmouse map:1444,1120
+wait 60
+jshot q1_track_default
+xkey Escape
+wait 10
+xrelease
+wait 20
+xkey U
+wait 10
+xkey One
+cam set 1030 520 45 40 900
+wait 50
+xmouse map:900,360
+wait 30
+xpress
+wait 4
+xmouse map:1000,500
+wait 30
+xmouse map:1160,680
+wait 60
+jshot q2_road_slant
+xkey Escape
+wait 10
+xrelease
+wait 20
+cam set 640 360 45 40 600
+wait 50
+xmouse map:560,320
+wait 20
+xpress
+wait 4
+xmouse map:760,420
+wait 40
+jshot q3_road_gentle
+xkey Escape
+wait 10
+xrelease
+wait 10
+quit

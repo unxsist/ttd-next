@@ -169,6 +169,7 @@ namespace
 struct FWbGuide
 {
 	bool bLoaded = false, bOff = false, bHidden = false, bFinished = false;
+	bool bSawFirst = false;             // the guide led this game's first line: only then do the goals follow (a loaded showcase stays quiet)
 	FString Game;                       // the game the skips belong to (company and towns)
 	TSet<FString> Skipped, Seen;        // steps skipped in this game; tips put away for good
 	FString TownA, TownB;               // town ids (Model.Towns, the things' OpenKey)
@@ -193,6 +194,7 @@ struct FWbGuide
 			if (!L.Split(TEXT("="), &K, &V)) { continue; }
 			if (K == TEXT("off")) { bOff = V == TEXT("1"); }
 			else if (K == TEXT("hidden")) { bHidden = V == TEXT("1"); }
+			else if (K == TEXT("sawfirst")) { bSawFirst = V == TEXT("1"); }
 			else if (K == TEXT("game")) { Game = V; }
 			else if (K == TEXT("skip")) { Skipped.Add(V); }
 			else if (K == TEXT("seen")) { Seen.Add(V); }
@@ -200,7 +202,7 @@ struct FWbGuide
 	}
 	void Save() const
 	{
-		FString S = FString::Printf(TEXT("off=%d\nhidden=%d\ngame=%s\n"), bOff ? 1 : 0, bHidden ? 1 : 0, *Game);
+		FString S = FString::Printf(TEXT("off=%d\nhidden=%d\nsawfirst=%d\ngame=%s\n"), bOff ? 1 : 0, bHidden ? 1 : 0, bSawFirst ? 1 : 0, *Game);
 		for (const FString& K : Skipped) { S += TEXT("skip=") + K + TEXT("\n"); }
 		for (const FString& K : Seen) { S += TEXT("seen=") + K + TEXT("\n"); }
 		IFileManager::Get().MakeDirectory(*FPaths::GetPath(GuideFile()), true);
@@ -358,7 +360,7 @@ void FWbUi::DrawGuide(float BarTop)
 	const FString Game = Model.Company.Name + TEXT("|") + FString::FromInt(Model.Towns.Num()) + TEXT("|") + (Model.Towns.Num() > 0 ? Model.Towns[0].Id : FString());
 	if (Game != G.Game)
 	{
-		G.Game = Game; G.LoopBase = G.SignalBase = -1; G.Skipped.Reset(); G.bHidden = false; G.bFinished = false; G.TownA.Reset(); G.TownB.Reset(); G.IndustryId.Reset(); G.Step = -2;
+		G.Game = Game; G.bSawFirst = false; G.LoopBase = G.SignalBase = -1; G.Skipped.Reset(); G.bHidden = false; G.bFinished = false; G.TownA.Reset(); G.TownB.Reset(); G.IndustryId.Reset(); G.Step = -2;
 		G.Save();
 	}
 
@@ -471,6 +473,7 @@ void FWbUi::DrawGuide(float BarTop)
 		if (FCString::Strcmp(S.Id, TEXT("signals")) == 0 && GuideSignals < 0 && !HasTool(TEXT("signal"))) { continue; }
 		if (Cur == INDEX_NONE && !Done(S.Id) && !G.Skipped.Contains(S.Id))
 		{
+			if (FCString::Strcmp(S.Chapter, TEXT("first")) != 0 && !G.bSawFirst) { break; }     // goals only after a first line the guide led
 			// A goal waits for the first line (its chapter starts once "earn" is behind).
 			Cur = i; Chapter = S.Chapter;
 		}
@@ -498,6 +501,7 @@ void FWbUi::DrawGuide(float BarTop)
 	if (Cur == INDEX_NONE && G.Step >= 0 && !G.bFinished) { G.bFinished = true; }
 	const FGuideStep* S0 = Steps.IsValidIndex(Cur) ? &Steps[Cur] : nullptr;
 	G.Step = Cur;
+	if (S0 && FCString::Strcmp(S0->Chapter, TEXT("first")) == 0 && !G.bSawFirst) { G.bSawFirst = true; G.Save(); }
 	if (S0 && FCString::Strcmp(S0->Id, TEXT("loop")) == 0 && G.LoopBase < 0) { G.LoopBase = GuideLoopDrags; }
 	if (S0 && FCString::Strcmp(S0->Id, TEXT("signals")) == 0 && G.SignalBase < 0) { G.SignalBase = FMath::Max(GuideSignals, 0); }
 

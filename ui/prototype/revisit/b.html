@@ -41,7 +41,7 @@
 <script>
 const M = MOMENT;
 world(M === 'newgame');
-const verbs = [['plan', 'Build', 'B'], ['bus', 'Vehicles', 'V'], ['lines', 'Lines', 'L'], ['finances', 'Money', 'M'], ['map', 'Map', 'Tab']];
+const verbs = [['plan', 'Build', 'B'], ['bus', 'Vehicles', 'V'], ['lines', 'Lines', 'L'], ['finances', 'Money', 'J'], ['map', 'Map', 'M']];
 function bar(on) {
   add(`<div class="bar1 pane abs"><div class="co"><span class="b6" style="font-size:15px">${CO.money}</span><span class="pos" style="font-size:12px">${CO.month} this month</span></div><span class="sep-v"></span>
     ${verbs.map(v => `<span class="verb ${v[1] === on ? 'on' : ''}">${icon(v[0], 20)}${v[1]}${key(v[2])}</span>`).join('')}

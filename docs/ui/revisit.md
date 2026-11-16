@@ -37,8 +37,60 @@ colour.
 
 ## The three directions
 
-(filled in with the pictures)
+Each is shown at the four moments: a calm game with nothing selected, building a line (track in hand, mid-drag, with
+the guide), a train's window with its line and money, and the new-game screen. All three set the interface at 115 % on
+the 3440 x 1440 screen (point 8) and give every tool and window a **word** next to its icon (point 1). The guide's card
+and its world markers are the game's own, the same in all three.
+
+### A. Dock and inspector: everything has a fixed home
+
+`ui_direction_a_calm.jpg` · `_build.jpg` · `_train.jpg` · `_newgame.jpg`
+
+- **Left: a slim labelled dock** (64 px): Rail, Road, Water, Air; then Lines, Vehicles, Money; then Map, Demand.
+  Words under the icons, the key on hover.
+- **Building: a mode opens its tools as a named list** beside the dock: each tool with its name, one line on what it
+  does and its price, its key. The tool in hand opens its choices under it as named switches (Tracks: Single /
+  Double; Over hills: Follow the land / Keep level; Signals with it). The strip at the bottom says only what the drag
+  is and costs. A mode with nothing to build in this year is not in the dock.
+- **Right: one inspector, docked**: whatever you click shows there, the same place every time, with tabs (Overview,
+  Stops, Money, Details). A train shows its live view, its line as a diagram with both trains on it, five facts, the
+  year's money as twelve bars and three actions. Nothing floats over the middle of the world.
+- **Top: the company**, the balance at 15 px beside its name with this month's result, the date and speed centred.
+- **New game: one modal** with the map you will play large on the left and four decisions on the right (company,
+  map, when it begins, how hard: three levels, not six), plus "Show me how to play", on.
+- Buying: Vehicles in the dock lists every depot, shipyard and airport you own by mode, with "Buy" on each, so
+  "where do I buy aircraft" has a visible answer.
+
+### B. One bar: the world first
+
+`ui_direction_b_calm.jpg` · `_build.jpg` · `_train.jpg` · `_newgame.jpg`
+
+- **No top bar at all.** One bar at the bottom centre holds everything: the balance and the month's result at its left
+  end, five verbs in the middle with their keys (Build B, Vehicles V, Lines L, Money J, Map M), the date and speed
+  at its right end. The top 90 % of the screen is the world.
+- **Each verb raises a sheet out of the bar.** Build: the four ways to carry as tabs, the tools as cards (icon,
+  name, what it does, price, key), the choices of the tool in hand and the drag's price at the right of the sheet.
+- **A clicked thing raises a wide sheet** the same way: a train is live view, its line across the full width with
+  the trains moving on it, the facts in a row, and the year's money, side by side, nothing to scroll.
+- **New game: full screen, one question at a time** (Where, When, How) with big pictures; Enter goes on.
+- The calmest of the three, and the most like a modern console or city-builder game. The cost: one place for
+  everything means one thing at a time; two windows side by side (a station and a train) do not fit this model.
+
+### C. Menus: the way OpenTTD players already think
+
+`ui_direction_c_calm.jpg` · `_build.jpg` · `_train.jpg` · `_newgame.jpg`
+
+- **A menu bar of words across the top**: Build, Vehicles, Lines, Company, Map, each opening a list of everything
+  under it with names and keys (Build: Railway Y, Roads and stops U, Waterways I, Airports O, Land, Trees, Remove).
+  Money and date at the right. A thin status line at the foot carries the news and what the pointer is over.
+- **Building: a small palette** that opens from Build ▸ Railway and stays where it was put: named rows (Track,
+  Station, Depot, Signals, Land, Remove) with keys, the tool's choices at its foot.
+- **Windows like any other**: they open beside what was clicked, move, pin, and keep tabs short.
+- **New game: a plain dialog**: every choice a row with its name on the left, the map's picture in the corner, the
+  rest under "More settings".
+- The most familiar to someone who loves OpenTTD; the least new. It keeps today's floating windows, so it keeps their
+  problem of opening far from where the player looks unless they open beside the pointer.
 
 ## Which one I would pick
 
-(filled in with the pictures)
+(after the captures)

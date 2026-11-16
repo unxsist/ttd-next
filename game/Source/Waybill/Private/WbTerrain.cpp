@@ -670,6 +670,10 @@ void AWbTerrain::ApplyTune()
 	// big maps and memory: the aerial look from far up (wb_ground.py, farF): strength, from (metres a pixel), over (metres a pixel).
 	TerrainMaterial->SetVectorParameterValue(TEXT("Tune6"), FLinearColor(T.F(TEXT("ground.far_soft"), 1.0f), T.F(TEXT("ground.far_from_mpp"), 0.5f),
 		T.F(TEXT("ground.far_over_mpp"), 2.0f), T.F(TEXT("ground.canopy_from_mpp"), 0.25f)));
+	// colour with perf-gpu: the ground's level of detail (wb_ground.py, lod1..3): the metres a pixel past which the fine noises,
+	// the second grass photograph, and the normals, ORM and extra layers are left out; ground.lod 0 turns it off for an A/B.
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune7"), FLinearColor(T.F(TEXT("ground.lod_px1"), 0.6f), T.F(TEXT("ground.lod_px2"), 1.5f),
+		T.F(TEXT("ground.lod_px3"), 4.0f), T.F(TEXT("ground.lod"), 1.0f)));
 }
 
 void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight, FWbSimBridge* Bridge)

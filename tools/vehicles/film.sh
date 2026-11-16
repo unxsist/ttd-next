@@ -46,7 +46,9 @@ while IFS='|' read -r name secs args keys title; do
   [[ $probe == 1 ]] && secs=4
   if [[ -z "${gidx[$args]+x}" ]]; then gidx[$args]=${#gargs[@]}; gargs+=("$args"); gfile+=("$work/g${#gargs[@]}.txt"); glen+=(0); : > "$work/g${#gargs[@]}.txt"; fi
   g=${gidx[$args]}
-  names+=("$name"); durs+=("$secs"); titles+=("$title"); groups+=("$g"); offs+=("$(( ${glen[$g]} + 1 ))")
+  st=$(sed -n 's/.*\bstart=\([0-9]*\).*/\1/p' <<< "$keys")   # a scripted shot: where in its recording the cut starts
+  names+=("$name"); durs+=("$secs"); titles+=("$title"); groups+=("$g"); offs+=("${st:-$(( ${glen[$g]} + 1 ))}")
+  [[ -n "$st" ]] && glen[$g]=$(( st + secs - 1 ))
   cut=""; [[ ${glen[$g]} -gt 0 ]] && cut=" cut=1"
   printf 'shot %s dur=%s %s%s\n' "$name" "$((secs + 1))" "$keys" "$cut" >> "${gfile[$g]}"
   glen[$g]=$(( ${glen[$g]} + secs + 1 ))
@@ -56,7 +58,13 @@ if [[ $cutonly == 0 ]]; then
     label="film-$take-g$g"
     if [[ -n "$only" ]]; then hit=0; for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" && "$only" == *" ${names[$i]} "* ]] && hit=1; done; [[ $hit == 0 ]] && continue; fi
     echo "== game $g (${glen[$g]} s): ${gargs[$g]}"
-    tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --shots "${gfile[$g]}" --res "$res" -wbnoui ${gargs[$g]} | tail -2
+    a="${gargs[$g]}"; noui="-wbnoui"; [[ "$a" == *"+ui"* ]] && { noui=""; a="${a//+ui/}"; }   # "+ui" in a game's arguments: the interface shows
+    if [[ "$a" == *"-wbuiscript="* ]]; then
+      # an interface script drives the camera itself (build-lead's showcase_build.txt): no director, a bogus shot list
+      tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --res "$res" $noui -shots=C:/ttd/film/none.txt $a | tail -2
+    else
+      tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --shots "${gfile[$g]}" --res "$res" $noui $a | tail -2
+    fi
     if [[ $probe == 1 ]]; then
       ts=(); for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" ]] && ts+=("$(( ${offs[$i]} + 2 ))"); done
       tools/rail/frames.sh "$label" --width 1280 "${ts[@]:0:6}" >/dev/null 2>&1; [[ ${#ts[@]} -gt 6 ]] && tools/rail/frames.sh "$label" --width 1280 "${ts[@]:6:6}" >/dev/null 2>&1

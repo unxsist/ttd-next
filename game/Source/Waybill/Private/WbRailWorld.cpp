@@ -990,6 +990,20 @@ void AWbRailWorld::Tick(float DeltaTime)
 		if (std::shared_ptr<const wb::Snapshot> Timed = Bridge->SnapshotForDrawing(TimedAlpha); Timed && Timed->map) { Drawn = Timed; Alpha = TimedAlpha; }
 	}
 	{ WB_SCOPE(RailTrains); Trains.Update(*Drawn, Alpha, Dt); }
+	// vehicles-engine (night 4): a wreck smokes (thick, from its front car) until it is cleared
+	{
+		for (TPair<uint32, int32>& W : WreckSmoke) { Steam.SetChimneyStrength(W.Value, 0.0f); }
+		const TArray<FWbRailFrame>& WreckBodies = Trains.GetBodies();
+		for (const FWbTrainState& T : Trains.GetTrains())
+		{
+			if (T.State != 10 || !WreckBodies.IsValidIndex(T.FirstVehicle)) { continue; }
+			const FVector At = WreckBodies[T.FirstVehicle].Point(FVector(0.0, 0.0, 2.5));
+			int32* Handle = WreckSmoke.Find(T.Id);
+			if (!Handle) { Handle = &WreckSmoke.Add(T.Id, Steam.AddChimney(At, 0.0f, 1)); }
+			Steam.MoveChimney(*Handle, At);
+			Steam.SetChimneyStrength(*Handle, T.WreckLeft > 900 || T.WreckLeft == 0 ? 1.4f : 0.35f + 0.6f * float(T.WreckLeft) / 900.0f);   // burning, then smouldering
+		}
+	}
 	{ WB_SCOPE(Modes); if (bModes) { Modes.ReadSnapshot(*Drawn, Alpha, bTraffic ? &Traffic : nullptr); } }   // modes (engine C): before the traffic draws the fleet
 	// rail (chunks): the simulation's building sites (docs/core/api.md 17.5), drawn by the renewal. perf-cpu: read a few
 	// times a second (or when one starts or ends): a 32 km region has hundreds, each looked up by name every frame before.

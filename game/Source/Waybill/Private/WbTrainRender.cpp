@@ -359,6 +359,7 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		for (const FPart& Part : Kind.Parts) { Batches[Part.Batch].Transforms[Layout.Slots[Slot++]] = Away; }
 	};
 	State.State = View.state;
+	if constexpr (requires { View.wreck_left; }) { State.WreckLeft = uint32(View.wreck_left); }
 	State.bInShed = false;   // rail (depot doors): UpdateDoors says otherwise
 	if (wb::TrainState(View.state) == wb::TrainState::InDepot || View.path.empty())
 	{
@@ -384,10 +385,39 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		}
 		const FKind& Kind = Kinds[Vp.type];
 		if (Slot + 1 + Kind.Parts.Num() > Layout.Slots.Num()) { break; }
-		const FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
+		FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
+		const int32 VehicleNo = BodyIndex - State.FirstVehicle;
+		if (View.state == 10)   // wb::TrainState::Crashed
+		{
+			// vehicles-engine (night 4): a wreck (docs/mechanics/20-train-crashes.md). The cars jack-knife off the rails, the
+			// front ones worst: each turned out of line, pushed aside and rolled over on its side a little, the same for that
+			// car every frame (by the train and its place); the trucks stay under the body.
+			const uint32 H = HashCombine(GetTypeHash(View.id), GetTypeHash(uint32(VehicleNo) * 2654435761u));
+			const double Worst = FMath::Clamp(1.0 - 0.18 * double(VehicleNo), 0.25, 1.0);
+			const double Side = (VehicleNo % 2 == 0) ? 1.0 : -1.0;
+			const double Yaw = FMath::DegreesToRadians(Side * Worst * (8.0 + double(H % 17)));
+			const double Roll = FMath::DegreesToRadians(Side * Worst * (5.0 + double((H >> 8) % 24)));
+			FWbRailFrame W = Body.AboutZ(Yaw);
+			const FVector Across = W.X;
+			W = FWbRailFrame::Facing(FVector::ZeroVector, -W.Y, W.Z);   // (re-normalised frame)
+			W.O = Body.O + Across * (Side * Worst * 1.2) + FVector(0, 0, 1.4 * FMath::Abs(FMath::Sin(Roll)));
+			FWbRailFrame R = W;
+			const double C = FMath::Cos(Roll), S = FMath::Sin(Roll);
+			R.X = W.X * C + W.Z * S; R.Z = W.Z * C - W.X * S;   // roll about the car's own length
+			Body = R;
+		}
 		Bodies[BodyIndex++] = Body;
 		const int32 BodyBatch = BodyBatchFor(Kind, View, BodyIndex - 1 - State.FirstVehicle);
-		PoseVehicle(Kind, Vp, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch);
+		if (View.state == 10)
+		{
+			wb::present::VehiclePose Off = Vp;
+			Off.bogies.clear();   // the trucks with the body, not on the track
+			PoseVehicle(Kind, Off, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch);
+		}
+		else
+		{
+			PoseVehicle(Kind, Vp, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch);
+		}
 	}
 }
 

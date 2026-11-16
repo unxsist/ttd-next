@@ -150,7 +150,8 @@ private:
 	void WriteReport() const;
 
 	TUniquePtr<FWbRailSim> Sim;
-	class FWbSimBridge* Bridge = nullptr;   // the game's simulation when this railway reads it (then SimThread stays idle)
+	class FWbSimBridge* Bridge = nullptr;
+	TMap<uint32, int32> WreckSmoke;   // vehicles-engine (night 4): a crashed train's smoke (steam chimney handle by train id)   // the game's simulation when this railway reads it (then SimThread stays idle)
 	FWbSimThread SimThread;
 	wb::present::TrackGeometry Geometry;
 	FWbRailTrack Track;

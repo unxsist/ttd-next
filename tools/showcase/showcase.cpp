@@ -284,7 +284,7 @@ struct Fleet {
                             if (v.needs != 0) {
                                 for (u32 t = 0; t < 1800; ++t) w.step();
                                 const Train* tr = w.trains.get(newest);
-                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute)) {
+                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute || tr->state == TrainState::InDepot)) {
                                     last_err = "no way for it on " + w.lines.get(id)->name;
                                     w.execute(cmd::remove_train(newest));
                                     continue;
@@ -550,9 +550,13 @@ int main(int argc, char** argv) {
     w.companies[0].money = 400000000; // buying is not the point here
     f.airports(year);
     f.ship_lines(year);
-    f.fill(year);
-    for (u32 t = 0; t < 2400; ++t) w.step(); // let them leave their depots and find their ways
-    f.weed();
+    // Two rounds: what cannot run where it was put is taken off and tried on another line.
+    for (int round = 0; round < 2; ++round) {
+        f.fill(year);
+        for (u32 t = 0; t < 2400; ++t) w.step(); // let them leave their depots and find their ways
+        f.weed();
+        f.new_trains.clear();
+    }
     // Normal pace, a healthy balance to build with at once.
     int normal = 14400;
     for (const PaceDef& p : content->paces) if (p.id == "normal") normal = p.ticks_per_year;

@@ -145,21 +145,18 @@ namespace
 				const bool bMask = Near && Near->RoadNear.Num() == Near->W * Near->H && TX >= 0 && TY >= 0 && TX < Near->W && TY < Near->H;
 				const uint8 Near1 = bMask ? Near->RoadNear[TY * Near->W + TX] : RoadNearAt(Map, TX, TY);
 				if (Near1 == 2) { return false; }
-				if (Near1 == 1 && Map.has_tile(TX, TY) && wb::road_class(Map.tile(TX, TY).road) != 0) { return false; }   // on a road tile
-				if (Near1 == 1 && Type.fp_w == 0 && (Type.flags & wb::kObjEdge) == 0)
+				// On a road tile: only a street tree at the kerb (colour's, main 34ccf484): a straight tile, at least 3.3 m off
+				// its centre line (the drawn footway); none nearer the middle, none on a junction or a bend. Only the trunk's
+				// point counts here (the crown may hang over the street).
+				if (K == 0 && Near1 == 1 && Map.has_tile(TX, TY) && wb::road_class(Map.tile(TX, TY).road) != 0)
 				{
-					// a main road's verge: a tree only clear of its hard strip (the tile's outer half)
-					bool bMain = false;
-					for (int32 D = 0; D < 4 && !bMain; ++D)
-					{
-						static const int32 EX[4] = { 1, 0, -1, 0 }, EY[4] = { 0, 1, 0, -1 };
-						if (Map.has_tile(TX + EX[D], TY + EY[D]) && wb::road_class(Map.tile(TX + EX[D], TY + EY[D]).road) >= 3)
-						{
-							const double In = EX[D] != 0 ? (EX[D] > 0 ? PX - TX * 8.0 : (TX + 1) * 8.0 - PX) : (EY[D] > 0 ? PY - TY * 8.0 : (TY + 1) * 8.0 - PY);
-							bMain = In > 4.5;   // within 3.5 m of the road tile's edge
-						}
-					}
-					if (bMain) { return false; }
+					const wb::u16 Road = Map.tile(TX, TY).road;
+					const int32 Edges = int32(wb::road_edges(Road));
+					const double CX = TX * 8.0 + 4.0, CY = TY * 8.0 + 4.0;
+					const bool bStraight = Edges == 5 || Edges == 10;
+					// edges 5: south and north (the street runs north-south, the kerb is off it east or west); 10: east and west.
+					const double Off = Edges == 5 ? FMath::Abs(PX - CX) : FMath::Abs(PY - CY);
+					if (!bStraight || Off < 3.3) { return false; }
 				}
 			}
 		}

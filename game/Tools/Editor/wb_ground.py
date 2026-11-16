@@ -1018,6 +1018,9 @@ float shelter = max(max(treeC * (0.45 + 0.35 * n5), 1.0 - smoothstep(0.2, 1.3, b
 float snowLie = 1.0 - smoothstep(0.30, 0.75, shelter * 0.95 + (n2 - 0.5) * 0.7 + (n06 - 0.5) * 0.35 + (fn.noise(m / 3.3 + 17.0) - 0.5) * 0.5);
 snowLie *= 1.0 - saturate(rutW * 0.95 + w2 * 0.85 + bedW * 0.9 + settW * (0.35 + 0.5 * smoothstep(0.3, 0.6, grunge)) + puddle);
 OSnowScale = saturate(sd * 2.5 + 0.1) * saturate(snowLie);          // and none under the water
+// colour (night 4): nor on the bed of a pond, canal or quay basin, whose shore distance the kind map may not carry: snow
+// under the water turned them into flat bright green slabs in the winter showcases (vehicles-engine's v0.5f frames)
+OSnowScale *= kind0 == 10 ? 0.0 : 1.0;
 // big maps and memory: far up, a quieter patchwork: less colour, and tones drawn a third of the way to the land's middle.
 float farLum = dot(col, LUM);
 col = lerp(col, lerp(float3(farLum, farLum, farLum), col, 0.72), farF);

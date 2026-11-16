@@ -155,23 +155,14 @@
  "materials": [
   "m_alu",
   "m_stone_concrete_white",
-  "m_timber_new",
   "glass_window",
-  "nosnow_interior",
   "emit_room",
-  "m_timber_clad",
   "m_planting",
-  "m_stone_concrete",
-  "m_zinc",
-  "m_matte",
-  "nosnow_under",
-  "m_paving_gravel",
-  "m_paving",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 20,
- "bytes": 37190136,
+ "textures": 7,
+ "bytes": 12810080,
  "problems": [
   "footprint: 31.30 x 15.02 m does not fit 4 x 2 tiles with 0.5 m margin (31.0 x 15.0 m)"
  ],
@@ -185,7 +176,7 @@
   "coverage": 0.663,
   "area_m2": 13534.72,
   "borrowed_faces": 8982,
-  "seconds": 12.4,
+  "seconds": 10.5,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -207,6 +198,6 @@
  "made_by": "art/blender/town",
  "suggested_age": 0.35,
  "paint": {
-  "era": 3
+  "era": 13
  }
 }

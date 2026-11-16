@@ -89,9 +89,7 @@ xclick
 wait 10
 xclick
 wait 10
-xmouse ui:guide.lit
-xclick
-wait 20
+# two coaches in: the guide lights Buy (a third click of what it lights buys the train)
 jshot gd11_train_put_together
 xmouse ui:guide.lit
 xclick

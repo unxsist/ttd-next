@@ -133,6 +133,10 @@ void FWbLineside::RefreshTiles(const wb::Map& Map, const wb::Map* Older)
 void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, const FWbSite& Site, const wb::Map* Older)
 {
 	RefreshTiles(Map, Older);
+	// perf-cpu: each part's time, logged when a rebuild takes over 10 ms
+	double LsAt = FPlatformTime::Seconds(), LsTotal = 0.0;
+	FString LsLog;
+	const auto LsStage = [&LsAt, &LsTotal, &LsLog](const TCHAR* Part) { const double Now = FPlatformTime::Seconds(); const double Ms = (Now - LsAt) * 1000.0; LsTotal += Ms; LsLog += FString::Printf(TEXT(" %s %.1f"), Part, Ms); LsAt = Now; };
 	const auto Ground = [&Site](double X, double Y) { return Site.GroundAt(X, Y); };
 	{ WB_SCOPE(LinesideFit); Fit.Begin(Map, Geometry); }
 	Skip = Placed;
@@ -151,6 +155,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	// formation that need not be the land's level), else the land's.
 	const auto TrackLevel = [&Map](int32 X, int32 Y) { const wb::Tile& T = Map.tile(X, Y); return T.formation != wb::kFormNone ? wb::formation_base_mm(T.formation, T.formation_level) / 1000.0 : double(Map.corner(X, Y)); };
 
+	LsStage(TEXT("fit and tiles"));
 	// ---- Platforms: a module per platform tile, a canopy along an island.
 	// Everything a station draws stays on the station's own tiles: the ramp down at each end of a platform is
 	// the platform's last tile, never the tile beyond it (which may hold a curve or a turnout today, and
@@ -230,6 +235,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
+	LsStage(TEXT("platforms"));
 	// ---- Signals at the ends of every platform road that runs on, one for each direction of departure.
 	for (const FIntPoint& XY : Interesting)
 	{
@@ -258,6 +264,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
+	LsStage(TEXT("platform signals"));
 	// ---- Path signals: one at the exit node of every signalled directed piece (not in a tunnel's bore).
 	if (bPathSignals)
 	{
@@ -288,6 +295,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
+	LsStage(TEXT("path signals"));
 	// ---- The bridge under every bridge run, chosen by its clearance; portals at both mouths of every tunnel.
 	for (const wb::present::StructureRun& Run : Geometry.structures)
 	{
@@ -307,7 +315,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 				Add(Piece.Id, Piece.Frame, false, 0, false, Site.IsWet(Piece.Frame.O.X, Piece.Frame.O.Y) ? Line + 2000.0f : Line);
 			}
 			for (const FString& Problem : Plan.Problems) { Fit.AddProblem(Problem); }
-			UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s"), *Plan.Summary);
+			if (!bPlansLogged) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s"), *Plan.Summary); }   // perf-cpu: (the first build only: every bridge at every change before)
 		}
 		else if (Run.layer == wb::kLayerTunnel)
 		{
@@ -322,6 +330,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
+	LsStage(TEXT("bridges"));
 	// ---- Engine A (night 3): road bridges (docs/core/api.md 20.4b). Each run of road deck tiles along its road (one level)
 	// stands on the bridge kit its clearance asks for, laid as a railway's run is; the road kit lays the carriageway on it.
 	{
@@ -359,17 +368,19 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 				Add(Piece.Id, Piece.Frame, false, 0, false, Site.IsWet(Piece.Frame.O.X, Piece.Frame.O.Y) ? Line + 2000.0f : Line);
 			}
 			++RoadRuns;
-			UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: road %s"), *Plan.Summary);
+			if (!bPlansLogged) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: road %s"), *Plan.Summary); }
 		}
 		if (RoadRuns > 0) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %d road bridge(s) on decks"), RoadRuns); }
 	}
 
+	LsStage(TEXT("road bridges"));
 	// ---- Buffer stops where a line ends: the red beam toward the train.
 	for (const FWbRailTrack::FDeadEnd& End : Track.GetDeadEnds())
 	{
 		Add(TEXT("prop_rail_buffer_stop"), FWbRailFrame::Along(End.Pos - End.Dir * 1.6, End.Dir, Up));
 	}
 
+	LsStage(TEXT("buffers"));
 	// ---- Turnouts: the lever beside the toe (on the drive rod's side), and a signal before a facing turnout.
 	for (const FWbRailTrack::FTurnout& T : Track.GetTurnouts())
 	{
@@ -386,6 +397,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		if (T.bMainLine) { AddSignal(T.Toe - T.Dir * 14.0, T.Dir, Site); }
 	}
 
+	LsStage(TEXT("turnouts"));
 	// ---- Along the long plain lines: telegraph poles on one side, mileposts on the other.
 	const double PoleSpacing = FWbTune::Get().F(TEXT("rail.pole_spacing_m"), 55.0f);
 	for (const wb::present::CentreLine& Line : Geometry.lines)
@@ -449,6 +461,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
+	LsStage(TEXT("poles"));
 	// ---- The water crane near the departure end of the first platform, arm parked along the track.
 	for (const FSignal& S : Signals)
 	{
@@ -469,6 +482,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		if (bPlaced) { break; }
 	}
 
+	LsStage(TEXT("crane"));
 	// ---- Depots. Until an engine shed is modelled a depot is the goods shed, over its tile's stub of track: the
 	// track runs through it along its length, and its far door is the depot's closed end.
 	static const FName DepotShed(TEXT("goods_shed_a"));
@@ -488,7 +502,11 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
+	LsStage(TEXT("depots"));
 	{ WB_SCOPE(LinesideFlush); Flush(Owner); }
+	LsStage(TEXT("flush"));
+	bPlansLogged = true;
+	if (LsTotal > 10.0) { UE_LOG(LogWb, Display, TEXT("LogWb: lineside: %.1f ms:%s"), LsTotal, *LsLog); }   // perf-cpu: which part of a rebuild
 	if (Signals.Num() > 0)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, SignalArm, 0, true))

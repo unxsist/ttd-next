@@ -57,6 +57,9 @@ struct FWbUiPlaceChunks
 
 namespace
 {
+	// build-core 25.14: the snapshot's crash rule and a wreck's countdown, where the core has them yet (-1 not).
+	template <typename TS> int32 WbUiSnapCrashes(const TS& Snap) { if constexpr (requires { Snap.crashes; }) { return int32(Snap.crashes); } else { return -1; } }
+	template <typename TT> int64 WbUiWreckLeft(const TT& Tv) { if constexpr (requires { Tv.wreck_left; }) { return int64(Tv.wreck_left); } else { return -1; } }
 	// ui (night 3): what the world's build tools offer, asked where it exists, so either branch can land first.
 	// ui (night 3): the mode of a vehicle type, a depot or a line (docs/core/api.md 20.1), where the core has it yet.
 	template <typename TV> uint8 WbUiModeOf(const TV& V)
@@ -1163,6 +1166,36 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		WbUiEvents::DrainNews(News);
 		for (const WbUiEvents::FEvent& Ne : News)
 		{
+			if (Ne.Type == 23 || Ne.Type == 24)
+			{
+				// Night 4: TrainCrashed 23 (a ran on, b it hit, value = clearing), WreckCleared 24 (a, gone now)
+				auto TrainName = [&](uint32 Id) -> FString
+				{
+					if (const FWbVmVehicle* Tv = Ui->Model.Vehicle(FString::Printf(TEXT("t%u"), Id))) { return Tv->Name; }
+					if (const int32* No = WS->TrainNumber.Find(Id)) { return FString::Printf(TEXT("Train %d"), *No); }
+					return FString(TEXT("A train"));
+				};
+				if (Ne.Type == 23)
+				{
+					// build-core's line: "<a> crashed into <b> near <place>: the line is blocked until the wreck is cleared (<money>)."
+					FString Near;
+					if (const FWbVmVehicle* Tv = Ui->Model.Vehicle(FString::Printf(TEXT("t%u"), Ne.A)))
+					{
+						double Best = 1e18;
+						for (const FWbUiPlace& Pl : WS->Places)
+						{
+							if (Pl.Type != 0 && Pl.Type != 1) { continue; }
+							const double Dd = FVector2f::DistSquared(Pl.MapPos, Tv->MapPos);
+							if (Dd < Best) { Best = Dd; Near = Pl.Name; }
+						}
+					}
+					const FString Who = Ne.B != wb::kNoId ? FString::Printf(TEXT("%s crashed into %s"), *TrainName(Ne.A), *TrainName(Ne.B)) : FString::Printf(TEXT("%s crashed"), *TrainName(Ne.A));
+					const FString Line = Near.IsEmpty() ? Who : Who + TEXT(" near ") + Near;
+					Ui->ShowSnack(TEXT("warning"), 0, Line, FString::Printf(TEXT("The line is blocked until the wreck is cleared (%s)."), *WbFmt::Money(Ne.Value)), FString(), FString(), 12.0f);
+				}
+				else { Ui->ShowSnack(TEXT("check"), 2, TEXT("The line is clear again."), FString(), FString(), FString(), 6.0f); }
+				continue;
+			}
 			wb::Event Ev;
 			Ev.type = wb::EventType::FirstArrival; Ev.a = Ne.A; Ev.b = Ne.B; Ev.c = Ne.C; Ev.d = Ne.D; Ev.value = Ne.Value;
 			const FString Line = Str(FWbUiSimHost::NewsFirstArrival(S, Ev));
@@ -1448,7 +1481,16 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		case wb::WaitReason::Stopped: V.Reason = TEXT("Stopped: it waits to be sold or given a line"); break;
 		default: break;
 		}
-		if (V.bInDepot)
+		if (uint8(T.state) == 10 || uint8(T.reason) == 12)
+		{
+			// Night 4 (build-core 25.14, TrainState::Crashed 10, WaitReason::Crashed 12): a wreck on the line until it is cleared.
+			V.State = TEXT("broken");
+			const int64 Left = WbUiWreckLeft(T);
+			const int32 Days = Left > 0 && S.ticks_per_year > 0 ? FMath::Max(1, int32((Left * 365 + S.ticks_per_year - 1) / S.ticks_per_year)) : 0;
+			V.StateText = Days > 0 ? FString::Printf(TEXT("Crashed: the wreck blocks the line for %d more %s"), Days, Days == 1 ? TEXT("day") : TEXT("days")) : FString(TEXT("Crashed: the wreck blocks the line until it is cleared"));
+			V.Alert = V.StateText;
+		}
+		else if (V.bInDepot)
 		{
 			V.State = TEXT("waiting");
 			V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Waiting in the depot")) : TEXT("In the depot: ") + V.Reason.Left(1).ToLower() + V.Reason.Mid(1);
@@ -1498,7 +1540,14 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			OpenIt.Label = TEXT("Open its window"); OpenIt.Icon = TEXT("vehicles"); OpenIt.OpenKind = TEXT("vehicle"); OpenIt.OpenKey = V.Id;
 			V.Why.Fixes.Add(OpenIt);
 		}
-		if (WS->TestAlert == V.Id) { V.Alert = V.Name + TEXT(" cannot find a way to its next stop"); }
+		if (WS->TestAlert == TEXT("first") && !V.LineId.IsEmpty() && !V.bInDepot) { WS->TestAlert = V.Id; }      // script: the first train with a line
+		if (WS->TestAlert == V.Id)
+		{
+			// script testalert <vehicle id>: shown as a lost train (the callout, the window, the lines list)
+			V.State = TEXT("lost");
+			V.StateText = V.NextStop.IsEmpty() ? FString(TEXT("Can't reach its next stop: the track does not connect")) : TEXT("Can't reach ") + V.NextStop + TEXT(": the track does not connect");
+			V.Alert = V.StateText;
+		}
 		// How far along: learnt from one departure to the next arrival.
 		FWbUiWorldState::FLap& Lap = WS->Lap(T.id);
 		const bool bStanding = State == wb::TrainState::Dwelling || State == wb::TrainState::Turning;
@@ -2001,11 +2050,36 @@ void UWbUiSubsystem::UpdateMini()
 	}
 }
 
+extern bool GWbUiInGame;
+extern double GWbNewGameAt;
+
+
 void UWbUiSubsystem::UpdateWorld()
 {
 	if (!Sim || !Ui || !WS) { return; }
 	const std::shared_ptr<const wb::Snapshot> S = Sim->Snapshot();
 	if (!S || !S->map) { return; }
+	// Night 4 : the player's game is given the crash rule of Settings > Game when it starts,
+	// and again when the switch changes (build-core's SetRules a1).
+	// A new game (county, region, showcase) starts with Settings' rule; a loaded save keeps its own (build-core 25.14).
+	if (GWbUiInGame && Mode == 2)
+	{
+		Ui->GameCrashes = WbUiSnapCrashes(*S);
+		if (!bNewGameRulesDone && GWbNewGameAt > 0.0 && BornAt > GWbNewGameAt)
+		{
+			bNewGameRulesDone = true;
+			GWbNewGameAt = -1.0;
+			Sim->SetCrashes(Ui->Set.bCrashes);
+			UE_LOG(LogWb, Display, TEXT("LogWb: interface: a new game: train crashes %s"), Ui->Set.bCrashes ? TEXT("on") : TEXT("off"));
+		}
+		if (Ui->CrashesAsk >= 0)
+		{
+			Sim->SetCrashes(Ui->CrashesAsk == 1);
+			UE_LOG(LogWb, Display, TEXT("LogWb: interface: train crashes switched %s"), Ui->CrashesAsk == 1 ? TEXT("on") : TEXT("off"));
+			Ui->CrashesAsk = -1;
+		}
+	}
+	else { Ui->GameCrashes = -1; }
 	if (Mode == 0) { Ui->Things.Reset(); Ui->Mini.bValid = false; return; }
 	// The places (labels, pick boxes, the mini-map picture) follow the map. Track, stations and names at once; the land
 	// alone (a town's new house: in a decades game every few moments) at most every five seconds.

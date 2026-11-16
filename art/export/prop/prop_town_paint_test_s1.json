@@ -1,0 +1,33 @@
+{
+ "id": "prop_town_paint_test_s1",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.59,
+   -1.49,
+   -0.05
+  ],
+  "max": [
+   1.59,
+   1.49,
+   0.528
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2400,
+ "materials": [
+  "m_paint"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 284672,
+ "problems": [],
+ "notes": "Step-1 paint code proof (docs/art/town-colour.md 3). Not for the map. Tile (column c, row r) carries code k = 8 + 16 r + c: alpha byte 255 - k; group k // 8, unit k % 8.",
+ "made_by": "art/blender/town",
+ "paint": {
+  "era": 10
+ }
+}

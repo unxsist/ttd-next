@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 years=("${@:-1850 1905 1935 1965 1995 2030}"); read -r -a years <<< "${years[*]}"
-ws='C:\ttd\ws\showcase'; out='C:\ttd\showcase'
+ws='C:\ttd\ws\showcase'; out="${SHOWCASE_OUT:-C:\ttd\showcase}"   # SHOWCASE_OUT: make them elsewhere first
 tar -cf - core/include core/src core/tools tools/mapgen/region.cpp tools/showcase/showcase.cpp content \
   | ssh buildpc "powershell -NoProfile -Command \"Remove-Item -Recurse -Force $ws -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $ws,$out | Out-Null\" && tar -xf - -C $ws"
 vc='call ""C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"" >nul 2>&1'

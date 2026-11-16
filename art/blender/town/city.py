@@ -215,6 +215,14 @@ def build_mall(seed=2002, era="1995"):
 
 R2, R3 = 7.0, 10.8
 # id: (builder kwargs, footprint, registry: height class, years, population, plot, weight)
+# The GPU budget for a city centre (perf-gpu via world, 16 Nov): at most 6 material slots a building. Concrete, paving,
+# brick and timber become tinted pale concrete; small metal, paint and the dark rooms behind glass become tinted aluminium
+# (glass is opaque in the game, so those rooms are only seen in loggias); the beacon lights as a lit room; roof planting is one.
+MERGE = {"m_stone_concrete": "m_stone_concrete_white", "m_paving": "m_stone_concrete_white", "m_paving_gravel": "m_stone_concrete_white",
+         "m_brick_red": "m_stone_concrete_white", "m_timber_new": "m_stone_concrete_white", "m_timber_clad": "m_stone_concrete_white",
+         "m_matte": "m_alu", "m_zinc": "m_alu", "m_paint": "m_alu", "nosnow_interior": "m_alu", "nosnow_under": "m_alu", "m_solar": "m_alu",
+         "emit_window": "emit_room", "m_sedum": "m_planting", "foliage_grass": "m_planting"}
+
 CITY = {
     # ---- 1958-1990: the first office cores
     "office_1962_curtain_a": (dict(seed=1962, era="1965", style="curtain60", X=15.2, Y=7.0, floors=9, hu=3.3, hl=4.2), [4, 2], (4, 1958, 1989, 120, "centre")),

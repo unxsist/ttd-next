@@ -18,6 +18,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <windows.h>
@@ -173,6 +174,19 @@ void WbGraphics::SetGovernor(bool bOn, float TargetHz, int32 MinScreenPct)
 	Cv(TEXT("r.DynamicRes.UseCPUTimeLogic"), 0.0f);
 	Cv(TEXT("r.DynamicRes.OperationMode"), 1.0f);   // on as the user setting says
 	if (GEngine) { GEngine->SetDynamicResolutionUserSetting(bOn); }
+	// FreeSync / variable refresh (perf-gpu, 16 November): vsync costs a steady 15 % on the build PC (53 fps where the frame
+	// takes 13 ms) and lets frames fall under the monitor's floor; vsync off with the rate capped one under the
+	// refresh holds 59 inside the range, without tearing on a variable-refresh monitor (docs/perf/gpu.md). Applied
+	// when the player has set no frame cap of their own (the settings' "match the monitor" does the same).
+	if (bOn && GEngine)
+	{
+		const UGameUserSettings* Gus = GEngine->GetGameUserSettings();
+		static IConsoleVariable* MaxFps = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+		if (Gus && Gus->GetFrameRateLimit() <= 0.0f && MaxFps && FWbTune::Get().F(TEXT("perf.cap_under_refresh"), 1.0f) > 0.5f)
+		{
+			MaxFps->Set(FMath::Max(30.0f, Hz - 1.0f), ECVF_SetByCode);
+		}
+	}
 	// the cap after a cut or a fast zoom (tune perf.jump_cap_pct, perf.jump_frames, perf.jump_share; 0 frames turns it off)
 	GCapPct = FMath::Clamp(FWbTune::Get().F(TEXT("perf.jump_cap_pct"), 70.0f), float(MinScreenPct), 100.0f);
 	GCapLength = int32(FWbTune::Get().F(TEXT("perf.jump_frames"), 10.0f));

@@ -263,6 +263,9 @@ enum class Err : u16 {
     // Motorways (docs/core/api.md 24.6)
     MotorwayInTheWay,  // a motorway's corridor: only a bridge crosses it
     MotorwayJunction,  // a motorway has no junctions on the level (interchanges only), and no kinks (curves of 400 m or more)
+    // Stations that line up (docs/core/api.md 25.12)
+    PlatformNotStraight, // platforms run north-south or east-west (a diagonal, a bend or points here)
+    PlatformOnCurve,     // a big curve's tiles: a platform stands on straight track clear of the curve
     Count
 };
 

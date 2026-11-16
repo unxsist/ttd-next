@@ -97,6 +97,7 @@ SLOTS = {
     "m_signs_1930": dict(tex="signs_1930", tile=1.0, rough=0.4, flat=srgb("#2A3A30"), raw=True),
     "m_signs_1965": dict(tex="signs_1965", tile=1.0, rough=0.4, flat=srgb("#B8642E"), raw=True),
     "m_signs_1995": dict(tex="signs_1995", tile=1.0, rough=0.4, flat=srgb("#2E4A5A"), raw=True),
+    "m_signs_city": dict(tex="signs_city", tile=1.0, rough=0.35, flat=srgb("#2A2C30"), raw=True),
     "m_signs_2045": dict(tex="signs_2045", tile=1.0, rough=0.5, flat=srgb("#3A3C3E"), raw=True),
     "m_display_1890": dict(tex="display_1890", tile=1.0, rough=0.7, flat=srgb("#6A5A48"), raw=True),
     "m_alu": dict(tex=None, tile=1.0, rough=0.42, flat=(1, 1, 1), metal=0.0),      # powder-coated aluminium and coated steel: frames, copings, casings; colour from the tint

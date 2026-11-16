@@ -258,6 +258,39 @@ def build_evcharge(seed=17):
     return {"main": g, "notes": "EV charging bay (free object), two posts, kerb side +Y. From 2015 in streets and car parks."}
 
 
+def build_bikeshare(seed=19):
+    """prop_town_bikeshare_a: a bike-share dock of eight bays: a slim terminal with a map panel, the docking posts and six
+    bikes in the scheme's colour (repainted per instance: the canvas group), 7 m along X, front -Y. From 2010."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1995"
+    col = vg.paint_ref("1995", "canvas")
+    g.box((-3.6, -0.9, -0.02), (3.6, 0.9, 0.012), "m_paving", (0.9, 0.88, 0.85), skip=("z0",))
+    with g.paint("canvas", base=col, slots=("m_alu",)):
+        g.box((-3.5, 0.25, 0.0), (-3.1, 0.55, 1.9), "m_alu", col, bevel=True)
+    g.box((-3.48, 0.24, 1.0), (-3.12, 0.25, 1.7), "emit_window", (0.6, 0.65, 0.7))
+    for i in range(8):
+        x = -2.6 + i * 0.8
+        g.box((x - 0.06, 0.3, 0.0), (x + 0.06, 0.45, 0.8), "m_alu", (0.25, 0.26, 0.27))
+        if i in (0, 1, 3, 4, 6, 7):
+            T.bike(g, x, -0.05, 90.0 + rng.uniform(-3, 3), rng, col=col, lean=0.0)
+    return {"main": g, "notes": "Bike-share dock (free object), 7 m along X, front -Y; the bikes' colour repaints per instance. From 2010 on high streets and squares."}
+
+
+def build_planter_2030(seed=23):
+    """prop_town_planter_2030_a: a long timber-edged planter with a bench along it and flowering perennials and grasses,
+    4.8 x 1.4 m. Squares and boulevards from 2025."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = []
+    g.box((-2.4, -0.7, -0.05), (2.4, 0.7, 0.5), "m_timber_new", (0.95, 0.9, 0.84), bevel=True)
+    g.box((-2.3, -0.6, 0.45), (2.3, 0.6, 0.48), "m_matte", mats.srgb("#3E3226"))
+    g.box((-2.3, -1.15, 0.42), (2.3, -0.72, 0.47), "m_timber_new", (0.98, 0.92, 0.85), bevel=True)
+    for k in range(3):
+        T.plant(g, P, ("flowers_patch_a", "grass_tuft_b", "flowers_patch_b")[k], (-1.5 + k * 1.5, 0.0, 0.48), rng, 0.55)
+    return {"main": g, "plants": P, "notes": "Planter with a bench (free object), 4.8 x 1.4 m, the bench side -Y. Squares and boulevards from 2025."}
+
+
 def _turbine(seed, hub, blade, base_r, top_r):
     """A three-bladed wind turbine: a tapered white steel tower on a concrete foundation, the nacelle facing -Y, and the rotor
     (hub and blades) as a separate part that spins about the nacelle's axis."""
@@ -314,6 +347,8 @@ import city  # noqa: E402
 ASSETS = {
     "prop_town_paint_test": dict(build=build_paint_test, category="prop", wmask=False),
     "prop_town_evcharge_a": dict(build=build_evcharge, category="prop"),
+    "prop_town_bikeshare_a": dict(build=build_bikeshare, category="prop"),
+    "prop_town_planter_2030_a": dict(build=build_planter_2030, category="prop", strict=False),
     "wind_turbine_1995_a": dict(build=lambda: build_turbine(1995, 60.0, 24.0, 1.6, 1.05, "wind_turbine_1995_a"), category="building", footprint=[1, 1], strict=False),
     "wind_turbine_2025_a": dict(build=lambda: build_turbine(2025, 118.0, 62.0, 2.6, 1.6, "wind_turbine_2025_a"), category="building", footprint=[1, 1], strict=False),
     **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008) for k, v in houses.HOUSES.items()},

@@ -163,39 +163,8 @@ Command signals_between(const Map& map, const SignalPick& from, const SignalPick
     std::vector<SignalItem> items;
     if (spacing < 1) spacing = 1;
     if (from.ok && to.ok) {
-        // The shortest way along the track from `from`'s piece (either way) to `to`'s.
-        std::map<PieceRef, PieceRef> parent;
-        std::queue<PieceRef> open;
-        for (const PieceRef r : {ref_key(from.ref), ref_key(from.ref) | 1u}) {
-            parent[r] = r;
-            open.push(r);
-        }
-        PieceRef found = 0;
-        bool reached = false;
-        while (!open.empty() && parent.size() < 4000 && !reached) {
-            const PieceRef r = open.front();
-            open.pop();
-            if (ref_key(r) == ref_key(to.ref) && ref_key(r) != ref_key(from.ref)) {
-                found = r;
-                reached = true;
-                break;
-            }
-            RefList next;
-            successors(map, r, next);
-            for (int i = 0; i < next.n; ++i)
-                if (parent.emplace(next.v[i], r).second) open.push(next.v[i]);
-        }
-        if (!reached && ref_key(from.ref) == ref_key(to.ref)) {
-            found = from.ref;
-            reached = true;
-        }
-        if (reached) {
-            std::vector<PieceRef> path;
-            for (PieceRef r = found;; r = parent[r]) {
-                path.push_back(r);
-                if (parent[r] == r) break;
-            }
-            std::reverse(path.begin(), path.end());
+        const std::vector<PieceRef> path = track_path(map, from.ref, to.ref);
+        {
             i32 since = spacing; // the first piece gets one
             for (std::size_t i = 0; i < path.size(); ++i) {
                 const PieceRef r = path[i];

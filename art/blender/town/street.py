@@ -85,6 +85,14 @@ SCENES["2045"] = dict(road=("m_paving", (1.04, 1.04, 1.02)), pave=(1.04, 1.04, 1
     views={"street": ((300.0, 85.0, 2.4, 46.0), (-40.0, -4.0, 14.0)), "near": ((120.0, 85.0, 2.0, 48.0), (-60.0, -4.0, 12.0))})
 
 
+SCENES["city"] = dict(road=("m_paving", (1.0, 1.0, 0.98)), pave=(1.02, 1.02, 1.0), assets=(
+    seq([("house_2012_semi_a", 2, 2), ("flats_2015_colour_a", 4, 2), ("tower_2008_glass_c", 3, 3), ("tower_2015_landmark_a", 4, 4), ("tower_2035_slim_a", 2, 2),
+         ("office_2005_glass_a", 4, 3), ("flats_2038_colour_a", 4, 2), ("house_2040_detached_a", 2, 2)], -110.0, 1, gap=4.0) +
+    seq([("house_2040_detached_a", 2, 2), ("flats_2020_colour_b", 3, 2), ("office_1975_concrete_a", 3, 3), ("tower_2042_landmark_a", 4, 4), ("mall_2000_a", 6, 4),
+         ("tower_2000_glass_b", 2, 2), ("house_2012_semi_a", 2, 2)], -110.0, -1, gap=4.0)),
+    views={"street": ((520.0, 85.0, 2.6, 38.0), (-10.0, 0.0, 30.0)), "near": ((220.0, 85.0, 2.2, 42.0), (-20.0, -10.0, 20.0))})
+
+
 def ground(scene):
     flora = os.path.join(ROOT, "flora")
     if flora not in sys.path:

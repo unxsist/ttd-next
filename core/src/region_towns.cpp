@@ -1400,11 +1400,18 @@ void Gen::build_places() {
                             const u32 kk = k2 % 10;
                             const int type = (main_rd || better_st || centre) ? (kk < 7 ? ot(lime_o, oak_o) : ot(beech_o, oak_o)) : (kk < 3 ? ot(birch_o, oak_o) : kk < 6 ? ot(cherry_o, oak_o) : ot(lime_o, oak_o));
                             if (type < 0) continue;
+                            // A marked main road or arterial is drawn 3.7 m to its kerb (roads-engine): its trees stand
+                            // 1.5 m into the next tile, where that is open; other streets' trees on the footway at 3.7 m.
+                            const bool wide = road_class(t.road) >= kRoadMain && road_surface(t.road) == kSurfaceMarked;
+                            if (wide && (!in_map(sx, sy) || (cm.tile(sx, sy).flags & kTileBlocked) != 0 || cm.tile(sx, sy).road != 0 || cm.tile(sx, sy).track != 0 ||
+                                         (mark[ti(sx, sy)] & kMarkWater) != 0))
+                                continue;
+                            const i32 kerb = wide ? kHalfTileMm + 1500 : 3700;
                             MapObject o;
                             o.type = static_cast<u16>(type);
                             o.rot = static_cast<u8>(k2 & 3);
-                            o.x_mm = x * kTileMm + kHalfTileMm + (arms == 5 ? side * 3700 : static_cast<i32>((k2 >> 8) % 1600) - 800);
-                            o.y_mm = y * kTileMm + kHalfTileMm + (arms == 10 ? side * 3700 : static_cast<i32>((k2 >> 8) % 1600) - 800);
+                            o.x_mm = x * kTileMm + kHalfTileMm + (arms == 5 ? side * kerb : static_cast<i32>((k2 >> 8) % 1600) - 800);
+                            o.y_mm = y * kTileMm + kHalfTileMm + (arms == 10 ? side * kerb : static_cast<i32>((k2 >> 8) % 1600) - 800);
                             o.variant = k2;
                             m.objects.create(o);
                             ++n_street;

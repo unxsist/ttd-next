@@ -275,8 +275,17 @@ railway from the whole map. Each of these was a pass over the region's 16.7 mill
 | the bridge's `GetTrack` (the whole network's geometry built again for the terrain) | 214 ms | 214 ms | 0 (the railway hands it over) |
 | **one change** | **~1.5 s** | **0.45-0.74 s** | **120-145 ms** |
 
-`3f314681` builds the track's geometry on a worker and does the rest of the rebuild when it is ready (about 30 ms of
-game thread per change; the old track shows for those frames). Not measured yet: the game slot's queue was an hour.
+`3f314681` builds the track's geometry on a worker and does the rest of the rebuild when it is ready (the old track
+shows for those frames). Measured (`all5_65` build, the build PC at 100 % CPU from another job): **38-44 ms per change**
+(land 1-2, geometry 2-3, track 8-10, lineside 25-29), the worst placing frames 48-92 ms. Lineside is now the biggest part.
+
+| busy 1965, `all5_65` (the build PC busy) | fps | p99 ms | max ms |
+|---|---|---|---|
+| placing (4 places, station + track) | 59-67 | 41-62 | 48-92 |
+| zoom out / in | 57-61 | 31-60 | 35-82 |
+| fast pan | 55-57 | 44-62 | 52-113 |
+| platform | 75 | 28 | 54 |
+| working set peak | | | 6.75 GB (v0.5c 10.0-10.6) |
 
 **Reading the CSV:** a row's `FrameTime` is the frame that ended as that row began; the systems that filled it are in
 the row before. `report.py` reads them so. Before that, the "frames no thread explains" were just that

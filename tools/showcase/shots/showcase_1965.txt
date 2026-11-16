@@ -1,7 +1,7 @@
 # The showcase game of 1965: its opening view and the places worth filming (tools/showcase/places.py).
-shot view dur=4 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
-shot place0 dur=3 look=13508,20676 dist=300 bearing=40 pitch=35 fov=15 blur=1
-shot place1 dur=3 look=13508,20676 dist=300 bearing=65 pitch=35 fov=15 blur=1
+shot view dur=4 look=14408,6152 dist=640 bearing=30 pitch=40 fov=15 blur=1
+shot place0 dur=3 look=14408,6152 dist=300 bearing=40 pitch=35 fov=15 blur=1
+shot place1 dur=3 look=14252,8140 dist=300 bearing=65 pitch=35 fov=15 blur=1
 shot place2 dur=3 look=22812,23636 dist=450 bearing=90 pitch=35 fov=15 blur=1
 shot place3 dur=3 look=14824,8872 dist=900 bearing=115 pitch=35 fov=15 blur=1
 shot place4 dur=3 look=19660,24084 dist=300 bearing=140 pitch=35 fov=15 blur=1

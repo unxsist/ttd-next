@@ -2428,42 +2428,81 @@ int arrival_heading(const Command& c, Node n) {
 
 Command drag_join(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* end, bool* joined) {
     if (joined != nullptr) *joined = false;
-    if (!pieces_at_node(map, to).empty() || (from.hx == to.hx && from.hy == to.hy)) {
-        Node reached = to;
-        Command c = drag_track(map, content, from, to, options, &reached);
-        if (end != nullptr) *end = reached;
-        if (joined != nullptr) *joined = reached.hx == to.hx && reached.hy == to.hy && !pieces_at_node(map, to).empty();
-        return c;
-    }
-    // Nodes of existing track within a tile of the end, nearest first.
+    // Each end: as asked when it is on track (or no track is near), else the nodes of existing track
+    // within a tile of it, nearest first.
     struct Cand {
         i32 d;
         Node n;
     };
-    std::vector<Cand> cands;
-    for (i32 dy = -2; dy <= 2; ++dy)
-        for (i32 dx = -2; dx <= 2; ++dx) {
-            const Node n{to.hx + dx, to.hy + dy};
-            if (!node_ok(n) || pieces_at_node(map, n).empty()) continue;
-            cands.push_back(Cand{dx * dx + dy * dy, n});
-        }
-    std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.d != b.d ? a.d < b.d : (a.n.hy != b.n.hy ? a.n.hy < b.n.hy : a.n.hx < b.n.hx); });
-    for (const Cand& cd : cands) {
-        Node reached = cd.n;
-        Command c = drag_track(map, content, from, cd.n, options, &reached);
-        if (c.ext.empty() || reached.hx != cd.n.hx || reached.hy != cd.n.hy) continue;
-        const int arrive = arrival_heading(c, cd.n);
-        if (arrive < 0) continue;
-        bool meets = false; // an existing piece goes on from there within 45 degrees: a continuation or points
-        for (const PieceRef r : pieces_at_node(map, cd.n)) meets = meets || heading_turn(static_cast<u32>(arrive), ref_heading(r)) != 2;
-        if (!meets) continue;
-        if (end != nullptr) *end = cd.n;
-        if (joined != nullptr) *joined = true;
+    const auto near_track = [&](Node at) {
+        std::vector<Cand> c; // (the node itself first when it is on track: d 0)
+        for (i32 dy = -2; dy <= 2; ++dy)
+            for (i32 dx = -2; dx <= 2; ++dx) {
+                const Node n{at.hx + dx, at.hy + dy};
+                if (!node_ok(n)) continue;
+                const std::vector<PieceRef> here = pieces_at_node(map, n);
+                if (here.empty()) continue;
+                // Points beside a big curve's end get no room to bend (a kink in the rails): the nodes clear of
+                // curves first.
+                bool curve = false;
+                for (const PieceRef r : here) {
+                    curve = curve || curve_at(map, r) >= 0;
+                    RefList on; // and the piece beyond: a fillet needs a piece of straight each side
+                    successors(map, r, on);
+                    for (int q = 0; q < on.n; ++q) curve = curve || curve_at(map, on.v[q]) >= 0;
+                }
+                c.push_back(Cand{dx * dx + dy * dy + (curve ? 20 : 0), n});
+            }
+        std::sort(c.begin(), c.end(), [](const Cand& a, const Cand& b) { return a.d != b.d ? a.d < b.d : (a.n.hy != b.n.hy ? a.n.hy < b.n.hy : a.n.hx < b.n.hx); });
+        if (c.size() > 6) c.resize(6);
         return c;
+    };
+    const auto same = [](Node a, Node b) { return a.hx == b.hx && a.hy == b.hy; };
+    const std::vector<Cand> starts = near_track(from), ends = near_track(to);
+    const bool from_on = !pieces_at_node(map, from).empty(), to_on = !pieces_at_node(map, to).empty();
+    if (!same(from, to) && (!starts.empty() || !ends.empty())) {
+        // A start or an end moved onto the track: the drag must reach it and meet the track there at 45
+        // degrees or less (points), leaving the start the same way.
+        std::vector<Cand> ss = starts.empty() ? std::vector<Cand>{Cand{0, from}} : starts;
+        std::vector<Cand> es = ends.empty() ? std::vector<Cand>{Cand{0, to}} : ends;
+        if (!from_on && !starts.empty()) ss.push_back(Cand{99, from}); // (or not joined at that end)
+        if (!to_on && !ends.empty()) es.push_back(Cand{99, to});
+        for (const Cand& sc : ss)
+            for (const Cand& ec : es) {
+                if (sc.d == 99 && ec.d == 99) continue;
+                if (same(sc.n, ec.n)) continue;
+                for (const bool late : {options.bend_late, !options.bend_late}) { // the dogleg's shape that meets the track
+                Node reached = ec.n;
+                DragOptions o = options;
+                o.bend_late = late;
+                Command c = drag_track(map, content, sc.n, ec.n, o, &reached);
+                const bool end_on_track = ec.d != 99 && !pieces_at_node(map, ec.n).empty();
+                if (c.ext.empty() || (end_on_track && !same(reached, ec.n))) continue; // (a free end may stop short, as drag_track does)
+                bool ok = true;
+                if (sc.d != 99 && !pieces_at_node(map, sc.n).empty()) {
+                    const int in = arrival_heading(c, sc.n);
+                    bool meets = false; // an existing piece arrives there within 45 degrees of the way the drag leaves
+                    for (const PieceRef r : pieces_at_node(map, sc.n))
+                        meets = meets || (in >= 0 && heading_turn((ref_heading(r) + 4u) & 7u, static_cast<u32>((in + 4) & 7)) != 2);
+                    ok = meets;
+                }
+                if (ok && ec.d != 99 && !pieces_at_node(map, ec.n).empty()) {
+                    const int arrive = arrival_heading(c, ec.n);
+                    bool meets = false;
+                    for (const PieceRef r : pieces_at_node(map, ec.n)) meets = meets || (arrive >= 0 && heading_turn(static_cast<u32>(arrive), ref_heading(r)) != 2);
+                    ok = meets;
+                }
+                if (!ok) continue;
+                if (end != nullptr) *end = reached;
+                if (joined != nullptr) *joined = (sc.d != 99 && !pieces_at_node(map, sc.n).empty()) || (ec.d != 99 && !pieces_at_node(map, ec.n).empty());
+                return c;
+                }
+            }
     }
     Node reached = to;
     Command c = drag_track(map, content, from, to, options, &reached);
     if (end != nullptr) *end = reached;
+    if (joined != nullptr) *joined = (from_on || (same(reached, to) && to_on));
     return c;
 }
 

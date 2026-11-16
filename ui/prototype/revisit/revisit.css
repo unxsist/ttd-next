@@ -11,7 +11,9 @@ body {
 }
 #world { position: absolute; inset: 0; background: center / cover no-repeat; }
 #world.dim::after { content: ""; position: absolute; inset: 0; background: var(--scrim); backdrop-filter: blur(6px); }
-#ui { position: absolute; inset: 0; }
+/* The interface at 115 %: at 3440 x 1440 on a 34 inch monitor the reference size reads small (revisit.md, point 8). */
+:root { --z: 1.15; }
+#ui { position: absolute; left: 0; top: 0; width: calc(3440px / 1.15); height: calc(1440px / 1.15); zoom: 1.15; }
 
 .pane {
   background: var(--pane); backdrop-filter: blur(22px) saturate(1.25);
@@ -102,3 +104,6 @@ table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
 table.t td { height: 24px; padding: 0 10px; border-top: 1px solid var(--line); }
 table.t td:first-child { padding-left: 0; } table.t td:last-child { padding-right: 0; text-align: right; }
 table.t tr.tot td { font-weight: 600; }
+
+.ldiag .stop.first { align-items: flex-start; transform: translateX(-7px); }
+.ldiag .stop.last { align-items: flex-end; transform: translateX(calc(-100% + 7px)); }

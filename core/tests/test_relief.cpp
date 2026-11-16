@@ -954,6 +954,15 @@ WB_TEST(relief_a_drag_ending_beside_a_line_joins_it) {
         }
     std::printf("    joined %d of %d\n", joins, tried);
     WB_EXPECT(joins * 3 >= tried * 2);
+    // A drag that starts beside the line (and ends in open country) joins it at its start.
+    i32 starts = 0;
+    for (const i32 sx : {20, 40, 60}) {
+        tool::Node end;
+        bool joined = false;
+        const Command c = tool::drag_join(w.map, *content, tool::Node{2 * sx + 1, 2 * 30 + 3}, south_node(sx + 5, 55), o, &end, &joined);
+        if (joined && w.plan(c).ok()) ++starts;
+    }
+    WB_EXPECT_EQ(starts, 3);
 }
 
 // docs/core/api.md 25.12: platforms never overlap a big curve; a diagonal says why it will not turn.

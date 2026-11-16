@@ -812,7 +812,7 @@ void Gen::build_places() {
                 for (i32 y = p.y - dd; y <= p.y + dd; ++y)
                     for (i32 x = p.x - dd; x <= p.x + dd; ++x) {
                         if (max_of(abs_of(x - p.x), abs_of(y - p.y)) != dd || !in_cbd(x, y) || !g.in(x, y) || !free_at(x, y) || !today(x, y)) continue;
-                        if (h3(x / 4, y / 4, 173) % 100 >= 88) continue; // (a block here and there kept as it was)
+                        if (h3(x / 4, y / 4, 173) % 100 >= 78) continue; // (a block here and there kept as it was)
                         int face = -1;
                         for (int e = 0; e < 4 && face < 0; ++e)
                             if (in_map(x + kEdgeDx[e], y + kEdgeDy[e]) && joinable_road(cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]))) face = e;
@@ -822,12 +822,16 @@ void Gen::build_places() {
                         // Renewal years lean recent: most of a centre was rebuilt in the last few decades.
                         const u32 rr = h3(x / 5, y / 5, 171) % 1000;
                         const i32 ry = clamp_of(year - static_cast<i32>(static_cast<i64>(year - 1958) * rr * rr / 1000 * rr / 1000000), 1958, year);
-                        const int cls = p.rank == 0 ? (dpm < 550 ? 6 : dpm < 820 ? 5 : 4) : (dpm < 500 ? 5 : 4);
+                        // A skyline, not a block of towers: in the middle the tallest now and then among towers and
+                        // offices, then mid-rise offices and flats, then four storeys and less toward the old streets.
+                        const u32 hk = h3(x / 3, y / 3, 179) % 100;
+                        const int cls = p.rank == 0 ? (dpm < 520 ? (hk < 55 ? 6 : hk < 85 ? 5 : 4) : dpm < 800 ? (hk < 40 ? 5 : hk < 85 ? 4 : 3) : (hk < 60 ? 4 : 3))
+                                                    : (dpm < 480 ? (hk < 55 ? 5 : 4) : (hk < 60 ? 4 : 3));
                         // Towers in the middle (an office now and then), offices more often further out.
                         const int kind = (h3(x / 3, y / 3, 175) % 10) < (dpm < 550 ? 2 : 5) ? kPlotCentre : kPlotHousing;
                         int type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind);
-                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < 4) type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind == kPlotCentre ? kPlotHousing : kPlotCentre);
-                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < 4) continue;
+                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < min_of(cls, 4)) type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind == kPlotCentre ? kPlotHousing : kPlotCentre);
+                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < min_of(cls, 3)) continue;
                         if (!place_facing(type, x, y, face, false)) continue;
                         ++cbd_all;
                         if (ct.objects[static_cast<std::size_t>(type)].height_class >= 5) ++cbd_tall;
@@ -1058,7 +1062,8 @@ void Gen::build_places() {
         // high street, kiosks at corners, bicycles on the high street and the square, planters on the square ----
         {
             const int bunting = ct.find_object("prop_town_bunting_a"), kiosk = ct.find_object("prop_town_kiosk_1935_a"), bikes = ct.find_object("prop_town_bikes_a"),
-                      planter = ct.find_object("prop_town_planter_1965_a"), evcharge = ct.find_object("prop_town_evcharge_a");
+                      planter = ct.find_object("prop_town_planter_1965_a"), evcharge = ct.find_object("prop_town_evcharge_a"),
+                      bikeshare = ct.find_object("prop_town_bikeshare_a"), planter30 = ct.find_object("prop_town_planter_2030_a");
             const auto put_free = [&](int type, i32 x_mm, i32 y_mm, int rot, u32 key) {
                 if (type < 0) return;
                 MapObject o;
@@ -1069,8 +1074,8 @@ void Gen::build_places() {
                 o.variant = key;
                 m.objects.create(o);
             };
-            int n_bunting = 0, n_kiosk = 0, n_bikes = 0, n_planter = 0, n_ev = 0;
-            const int max_ev = max_of(1, p.people / 1500);
+            int n_bunting = 0, n_kiosk = 0, n_bikes = 0, n_planter = 0, n_ev = 0, n_share = 0;
+            const int max_ev = max_of(1, p.people / 1500), max_share = max_of(1, p.people / 2500);
             const int max_kiosk = min_of(6, max_of(1, p.people / 1000)), max_bikes = max_of(1, p.people * 2 / 1000), max_planter = 6;
             const i32 core_r = max_of<i32>(6, R / 3);
             for (i32 y = p.y - core_r; y <= p.y + core_r; ++y)
@@ -1098,6 +1103,12 @@ void Gen::build_places() {
                             put_free(evcharge, x * kTileMm + kHalfTileMm + (arms == 5 ? side * 3800 : 0), y * kTileMm + kHalfTileMm + (arms == 10 ? side * 3800 : 0), arms == 10 ? (side > 0 ? 0 : 2) : (side > 0 ? 3 : 1), key);
                             ++n_ev;
                         }
+                        // A bike-share dock on the high street (from 2015).
+                        if (high && bikeshare >= 0 && year >= 2015 && n_share < max_share && key % 9 == 7) {
+                            const i32 side = (key >> 6) % 2 == 0 ? 1 : -1;
+                            put_free(bikeshare, x * kTileMm + kHalfTileMm + (arms == 5 ? side * 3800 : 0), y * kTileMm + kHalfTileMm + (arms == 10 ? side * 3800 : 0), arms == 10 ? (side > 0 ? 0 : 2) : (side > 0 ? 3 : 1), key);
+                            ++n_share;
+                        }
                         // Bicycles against the kerb of the high street.
                         if (high && bikes >= 0 && year >= 1890 && n_bikes < max_bikes && key % 9 == 1) {
                             const i32 side = (key >> 6) % 2 == 0 ? 1 : -1;
@@ -1105,8 +1116,9 @@ void Gen::build_places() {
                             ++n_bikes;
                         }
                     } else if (t.ground == static_cast<u8>(Ground::Paving) && g.in(x, y) && g.st[g.at(x, y)] == 3) { // the square
-                        if (planter >= 0 && year >= 1955 && year <= 1999 && n_planter < max_planter && key % 7 == 0) {
-                            put_free(planter, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, key);
+                        const int pl_type = year >= 2025 && planter30 >= 0 ? planter30 : planter;
+                        if (pl_type >= 0 && year >= 1955 && (year <= 1999 || pl_type == planter30) && n_planter < max_planter && key % 7 == 0) {
+                            put_free(pl_type, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, key);
                             ++n_planter;
                         } else if (bikes >= 0 && year >= 1890 && n_bikes < max_bikes && key % 11 == 0) {
                             put_free(bikes, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, static_cast<int>(key >> 8) & 3, key);

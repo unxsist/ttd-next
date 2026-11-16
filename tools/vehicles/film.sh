@@ -13,8 +13,8 @@
 # The shot list, one shot a line ("#" comments):
 #   <name> | <seconds> | <game arguments> | <director shot keys> | <title, optional>
 #   e.g.  express | 10 | -load=C:\ttd\showcase\1905.wbsave -wbnoui | follow=1 dist=70 bearing=300 pitch=18 fov=30 | 1905
-# Each shot records in a run of its own (a busy the build PC loses one shot, not the take), at a fixed time step, without the
-# interface. On the build PC: C:\ttd\captures\film-<take>-<name>\capture.mp4 per shot, and C:\ttd\film\<take>\ with the cut:
+# The shots of one game record in one run, back to back (a ticket a game, not a shot), at a fixed time step, without the
+# interface. On the build PC: C:\ttd\captures\film-<take>-g<N>\capture.mp4 per game, and C:\ttd\film\<take>\ with the cut:
 #   waybill_showcase_3440.mp4, waybill_showcase_1920.mp4 (music under it if C:\ttd\film\music.mp3 or .wav exists).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -35,35 +35,48 @@ done
 work="build/tmp/film/$take"; mkdir -p "$work" "game/Saved/cycles/film-$take"
 # art manifest: main's (this checkout's own is not in git)
 tools/buildpc/brun.sh 'Copy-Item C:\dev\ttd-next\game\Content\Data\assets.json C:\dev\ttd-next-sound\game\Content\Data\assets.json.new -Force; Move-Item C:\dev\ttd-next-sound\game\Content\Data\assets.json.new C:\dev\ttd-next-sound\game\Content\Data\assets.json -Force' >/dev/null 2>&1
-names=(); durs=(); titles=()
+# Group the shots by game (their arguments): one recording a game, its shots back to back with a second of run-up each
+# (the camera has cut and the view streams in), cut off again in the cut.
+names=(); durs=(); titles=(); groups=(); offs=()
+declare -A gidx=(); gargs=(); gfile=(); glen=()
 while IFS='|' read -r name secs args keys title; do
   name=$(echo "$name" | xargs); [[ -z "$name" || "$name" == \#* ]] && continue
   secs=$(echo "$secs" | xargs); args=$(echo "$args" | xargs); keys=$(echo "$keys" | xargs); title=$(echo "${title:-}" | xargs)
-  names+=("$name"); durs+=("$secs"); titles+=("$title")
-  [[ $cutonly == 1 ]] && continue
-  [[ -n "$only" && "$only" != *" $name "* ]] && continue
-  rec=$secs; [[ $probe == 1 ]] && rec=4
-  # one second of run-up before the shot (the camera settles, steam starts), cut off again
-  printf 'shot %s dur=%s %s\n' "$name" "$((rec + 2))" "$keys" > "$work/$name.txt"
-  label="film-$take-$name"
-  echo "== $name ($rec s): $args"
-  tools/rail/run.sh "$label" capture "$((rec + 2))" $packaged --shots "$work/$name.txt" --res "$res" -wbnoui $args | tail -2
-  if [[ $probe == 1 ]]; then tools/rail/frames.sh "$label" --width 1280 2 4 >/dev/null 2>&1; cp "game/Saved/cycles/$label/frame_2.jpg" "game/Saved/cycles/film-$take/${name}.jpg" 2>/dev/null; fi
+  [[ $probe == 1 ]] && secs=4
+  if [[ -z "${gidx[$args]+x}" ]]; then gidx[$args]=${#gargs[@]}; gargs+=("$args"); gfile+=("$work/g${#gargs[@]}.txt"); glen+=(0); : > "$work/g${#gargs[@]}.txt"; fi
+  g=${gidx[$args]}
+  names+=("$name"); durs+=("$secs"); titles+=("$title"); groups+=("$g"); offs+=("$(( ${glen[$g]} + 1 ))")
+  cut=""; [[ ${glen[$g]} -gt 0 ]] && cut=" cut=1"
+  printf 'shot %s dur=%s %s%s\n' "$name" "$((secs + 1))" "$keys" "$cut" >> "${gfile[$g]}"
+  glen[$g]=$(( ${glen[$g]} + secs + 1 ))
 done < "$list"
+if [[ $cutonly == 0 ]]; then
+  for g in "${!gargs[@]}"; do
+    label="film-$take-g$g"
+    if [[ -n "$only" ]]; then hit=0; for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" && "$only" == *" ${names[$i]} "* ]] && hit=1; done; [[ $hit == 0 ]] && continue; fi
+    echo "== game $g (${glen[$g]} s): ${gargs[$g]}"
+    tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --shots "${gfile[$g]}" --res "$res" -wbnoui ${gargs[$g]} | tail -2
+    if [[ $probe == 1 ]]; then
+      ts=(); for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" ]] && ts+=("$(( ${offs[$i]} + 2 ))"); done
+      tools/rail/frames.sh "$label" --width 1280 "${ts[@]:0:6}" >/dev/null 2>&1; [[ ${#ts[@]} -gt 6 ]] && tools/rail/frames.sh "$label" --width 1280 "${ts[@]:6:6}" >/dev/null 2>&1
+      for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" ]] && cp "game/Saved/cycles/$label/frame_$(( ${offs[$i]} + 2 )).jpg" "game/Saved/cycles/film-$take/${names[$i]}.jpg" 2>/dev/null; done
+    fi
+  done
+fi
 [[ $probe == 1 ]] && { echo "PROBE DONE $take: game/Saved/cycles/film-$take/"; exit 0; }
 
 # ---- the cut, on the build PC: each shot trimmed (the run-up off), faded, titled; joined; music; a 1920 copy
 ps="\$ErrorActionPreference = 'Continue'; \$d = 'C:/ttd/film/$take'; New-Item -ItemType Directory -Force \$d | Out-Null; Remove-Item \"\$d/part_*.mp4\" -ErrorAction SilentlyContinue; \$list = @();"
 ps+=" \$font = 'C\\:/dev/ttd-next-sound/game/Content/Ui/Fonts/Barlow-SemiBold.ttf';"
 for i in "${!names[@]}"; do
-  n=${names[$i]}; s=${durs[$i]}; t=${titles[$i]}; out=$(printf '%02d' "$i")
+  n=${names[$i]}; s=${durs[$i]}; t=${titles[$i]}; out=$(printf '%02d' "$i"); g=${groups[$i]}; o=${offs[$i]}
   fo=$(awk -v s="$s" 'BEGIN { printf "%.2f", s - 0.6 }')
-  vf="trim=start=2:duration=$s,setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.6,fade=t=out:st=$fo:d=0.6"
+  vf="trim=start=$o:duration=$s,setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.6,fade=t=out:st=$fo:d=0.6"
   if [[ -n "$t" ]]; then
     te=$(awk -v s="$s" 'BEGIN { printf "%.2f", (s < 6 ? s - 1 : 4.5) }')
     vf+=",drawtext=fontfile='\$font':text='$t':fontsize=h*0.045:fontcolor=white@0.92:x=w*0.06:y=h*0.84:shadowcolor=black@0.35:shadowx=2:shadowy=2:alpha='if(lt(t,0.8),0,if(lt(t,1.6),(t-0.8)/0.8,if(lt(t,$te),1,max(0,1-(t-$te)/0.6))))'"
   fi
-  ps+=" & ffmpeg -y -loglevel error -i 'C:/ttd/captures/film-$take-$n/capture.mp4' -vf \"$vf\" -an -c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p -r 60 \"\$d/part_$out.mp4\"; if (Test-Path \"\$d/part_$out.mp4\") { \$list += \"file '\$d/part_$out.mp4'\" } else { 'missing: $n' };"
+  ps+=" & ffmpeg -y -loglevel error -i 'C:/ttd/captures/film-$take-g$g/capture.mp4' -vf \"$vf\" -an -c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p -r 60 \"\$d/part_$out.mp4\"; if (Test-Path \"\$d/part_$out.mp4\") { \$list += \"file '\$d/part_$out.mp4'\" } else { 'missing: $n' };"
 done
 ps+=" \$list | Set-Content -Encoding ascii \"\$d/parts.txt\"; & ffmpeg -y -loglevel error -f concat -safe 0 -i \"\$d/parts.txt\" -c copy \"\$d/silent.mp4\";"
 ps+=" \$m = @('C:/ttd/film/music.wav','C:/ttd/film/music.mp3') | Where-Object { Test-Path \$_ } | Select-Object -First 1;"

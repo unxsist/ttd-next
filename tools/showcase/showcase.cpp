@@ -56,7 +56,10 @@ struct Fleet {
         const auto add = [&](const std::vector<u16>& vs) { for (const u16 v : vs) present.insert(model_of(c.vehicles[v])); };
         for (u32 i = 0; i < w.trains.slot_count(); ++i) if (w.trains.alive_at(i)) add(w.trains.at(i).vehicles);
         for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) if (w.road_vehicles.alive_at(i)) add(w.road_vehicles.at(i).vehicles);
-        for (u32 i = 0; i < w.ships.slot_count(); ++i) if (w.ships.alive_at(i)) add(w.ships.at(i).vehicles);
+        // A ship counts once it is out of its yard and has a way (one that cannot sail its line waits in the yard).
+        for (u32 i = 0; i < w.ships.slot_count(); ++i)
+            if (w.ships.alive_at(i) && w.ships.at(i).state != ShipState::InDepot && w.ships.at(i).state != ShipState::NoRoute && w.ships.at(i).state != ShipState::Entering)
+                add(w.ships.at(i).vehicles);
         for (u32 i = 0; i < w.aircraft.slot_count(); ++i) if (w.aircraft.alive_at(i)) present.insert(model_of(c.vehicles[w.aircraft.at(i).type]));
     }
 
@@ -261,6 +264,18 @@ struct Fleet {
                     for (const auto& [score, id] : lines) {
                         const std::vector<i32> consist = consist_for(*w.lines.get(id), vi, pass == 0);
                         if (consist.empty() || !buy(id, consist)) continue;
+                        if (v.mode == kModeWater) {
+                            u32 newest = 0;
+                            for (u32 i = 0; i < w.ships.slot_count(); ++i) if (w.ships.alive_at(i)) newest = std::max(newest, w.ships.id_at(i));
+                            for (u32 t = 0; t < 1800; ++t) w.step();
+                            const Ship* sh = w.ships.get(newest);
+                            if (sh != nullptr && (sh->state == ShipState::NoRoute || sh->state == ShipState::InDepot)) {
+                                last_err = "it cannot sail " + w.lines.get(id)->name;
+                                if (sh->state == ShipState::InDepot) w.execute(cmd::sell_ship(newest));
+                                else w.execute(cmd::ship_to_depot(newest));
+                                continue;
+                            }
+                        }
                         if (v.mode == kModeRail) {
                             u32 newest = 0;
                             for (u32 i = 0; i < w.trains.slot_count(); ++i) if (w.trains.alive_at(i)) newest = std::max(newest, w.trains.id_at(i));

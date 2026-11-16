@@ -1,4 +1,5 @@
 #include "WbGroundCover.h"
+#include "WbRoads.h"
 #include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
@@ -268,6 +269,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 				const float RoadHere = G.Sample(G.Road, X, Y, 24.0f);
 				if (bStreetNear && RoadHere < 4.1f) { continue; }
 				if (!bLane && RoadHere < 1.4f) { continue; }   // any road's own band
+				// With the roads drawn as surfaces (roads.surface) a lane is a strip of earth along the core's line, 1.5 m either
+				// side: nothing grows through it (build-lead saw tufts down a new 1905 lane), on whatever tile the point is.
+				if (FWbRoadKit::bModulesOff && RoadHere < 1.9f) { continue; }
 			}
 			if (bLane && Road < 1.55f * LaneW && !(Road < 0.30f)) { continue; }       // the trodden width, but for the strip between the ruts
 

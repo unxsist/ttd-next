@@ -40,4 +40,4 @@ s30_city     | 9 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=14252,8140 
 s30_motorway | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=13628,7612 dist=300 bearing=100:114 pitch=28 fov=15 blur=1 |
 s30_line     | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=19640,24072 dist=260 bearing=10:24 pitch=20 fov=15 blur=1 |
 s30_air      | 8 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=15352,7512 dist=760:620 bearing=290:304 pitch=28 fov=15 blur=1 |
-s30_end      | 12 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=14252,8140 dist=700:2200 bearing=60:84 pitch=32:26 fov=15 blur=1 |
+s30_end      | 15 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=14252,8140 dist=700:2200 bearing=60:84 pitch=32:26 fov=15 blur=1 |

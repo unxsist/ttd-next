@@ -57,6 +57,9 @@ struct FWbUiPlaceChunks
 
 namespace
 {
+	// build-core 25.14: the snapshot's crash rule and a wreck's countdown, where the core has them yet (-1 not).
+	template <typename TS> int32 WbUiSnapCrashes(const TS& Snap) { if constexpr (requires { Snap.crashes; }) { return int32(Snap.crashes); } else { return -1; } }
+	template <typename TT> int64 WbUiWreckLeft(const TT& Tv) { if constexpr (requires { Tv.wreck_left; }) { return int64(Tv.wreck_left); } else { return -1; } }
 	// ui (night 3): what the world's build tools offer, asked where it exists, so either branch can land first.
 	// ui (night 3): the mode of a vehicle type, a depot or a line (docs/core/api.md 20.1), where the core has it yet.
 	template <typename TV> uint8 WbUiModeOf(const TV& V)
@@ -2050,12 +2053,6 @@ void UWbUiSubsystem::UpdateMini()
 extern bool GWbUiInGame;
 extern double GWbNewGameAt;
 
-namespace
-{
-	// build-core 25.14: the snapshot's crash rule and a wreck's countdown, where the core has them yet (-1 not).
-	template <typename TS> int32 WbUiSnapCrashes(const TS& Snap) { if constexpr (requires { Snap.crashes; }) { return int32(Snap.crashes); } else { return -1; } }
-	template <typename TT> int64 WbUiWreckLeft(const TT& Tv) { if constexpr (requires { Tv.wreck_left; }) { return int64(Tv.wreck_left); } else { return -1; } }
-}
 
 void UWbUiSubsystem::UpdateWorld()
 {

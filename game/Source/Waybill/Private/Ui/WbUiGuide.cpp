@@ -424,7 +424,7 @@ void FWbUi::DrawGuide(float BarTop)
 				int32 Pop = 1;
 				if (const FWbVmTown* Tw = Model.Town(T.OpenKey); Tw && Tw->Id == T.OpenKey) { Pop = FMath::Max(Tw->Population, 1); }
 				const float Fit = FMath::Exp(-FMath::Square((Dm - 2500.0f) / 1600.0f));
-				const float Score = Dm < 700.0f ? 0.0001f / Dm : FMath::Sqrt(float(Pop)) * Fit + 0.001f / FMath::Max(Dm, 1.0f);
+				const float Score = Dm < 700.0f ? 0.0001f / FMath::Max(Dm, 1.0f) : FMath::Sqrt(float(Pop)) * Fit + 0.001f / FMath::Max(Dm, 1.0f);
 				if (Score > BestScore) { BestScore = Score; B = &T; }
 			}
 			if (B) { G.TownB = B->OpenKey; }

@@ -650,9 +650,10 @@ void FWbUi::DrawGuide(float BarTop)
 	if (Text.IsEmpty() && Now - G.DoneAt > 2.2) { return; }
 
 	// The braces: names and keys, after translation.
+	// The turn key: "opt.rotate" while it exists (main), "build.shape" once interface's night-4 keys land (T turns).
 	auto KeyOr = [&](const TCHAR* A, const TCHAR* B) { const FString K = KeyText(A); return K == TEXT("None") || K.IsEmpty() ? KeyText(B) : K; };
 	auto Fill = [&](const FString& In) { return In.Replace(TEXT("{A}"), *NameA).Replace(TEXT("{B}"), *NameB)
-		.Replace(TEXT("{turn}"), *KeyOr(TEXT("build.shape"), TEXT("opt.rotate")))
+		.Replace(TEXT("{turn}"), *KeyOr(TEXT("opt.rotate"), TEXT("build.shape")))
 		.Replace(TEXT("{option}"), *KeyOr(TEXT("build.option"), TEXT("opt.rotate")))
 		.Replace(TEXT("{follow}"), *KeyOr(TEXT("view.follow"), TEXT("cam.focus")))
 		.Replace(TEXT("{buy}"), *KeyText(TEXT("win.trains"))); };

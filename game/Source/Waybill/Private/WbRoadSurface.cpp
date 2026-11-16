@@ -298,6 +298,31 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		}
 		Out.Junctions.Add(MoveTemp(Junc));
 	}
+	// roads-engine: the road tiles about the chunk, and the town's blocks of road (every tile of a 2 x 2 of road).
+	Out.RX0 = X0 - 1; Out.RY0 = Y0 - 1; Out.RW = X1 - X0 + 2; Out.RH = Y1 - Y0 + 2;
+	Out.Road.SetNumZeroed(Out.RW * Out.RH);
+	const auto Plain = [&Map](int32 X, int32 Y) { if (!Map.has_tile(X, Y)) { return 0; } const wb::u16 R = Map.tile(X, Y).road; const int32 C = wb::road_class(R); return C == 0 ? 0 : C >= 5 ? 2 : 1; };
+	for (int32 J = 0; J < Out.RH; ++J) { for (int32 I = 0; I < Out.RW; ++I) { Out.Road[J * Out.RW + I] = uint8(Plain(Out.RX0 + I, Out.RY0 + J)); } }
+	const auto Street = [&Out](int32 X, int32 Y) { const int32 I = X - Out.RX0, J = Y - Out.RY0; return I >= 0 && J >= 0 && I < Out.RW && J < Out.RH && Out.Road[J * Out.RW + I] == 1; };
+	for (int32 Y = Y0; Y < Y1; ++Y)
+	{
+		for (int32 X = X0; X < X1; ++X)
+		{
+			if (!Street(X, Y) || !InTown(X, Y)) { continue; }
+			bool bBlock = false;
+			for (int32 Q = 0; Q < 4 && !bBlock; ++Q)
+			{
+				const int32 SX = (Q & 1) ? 1 : -1, SY = (Q & 2) ? 1 : -1;
+				bBlock = Street(X + SX, Y) && Street(X, Y + SY) && Street(X + SX, Y + SY);
+			}
+			if (!bBlock) { continue; }
+			FBlock B;
+			B.Min = FVector2D(X * 8.0, Y * 8.0);
+			const wb::u16 R = Map.tile(X, Y).road;
+			B.Cls = wb::road_class(R); B.Surface = wb::road_surface(R);
+			Out.Blocks.Add(B);
+		}
+	}
 	// The interchanges' slip-road links (the core's records; build_road_geometry leaves them out): those starting here.
 	for (const wb::RoadLink& K : Map.road_links)
 	{
@@ -908,28 +933,76 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		}
 		for (const double Side : { -1.0, 1.0 })
 		{
+			// roads-engine: in a town, no kerb and footway where the tile beside is road too (a paved square, a block of
+			// streets): only the stretches with land beside them have one.
+			TArray<TArray<FSample>> Runs;
+			if (bTown && !bDeck && In.RW > 0)
+			{
+				TArray<FSample>* Cur = nullptr;
+				for (const FSample& Sm : S)
+				{
+					const FVector2D C(Sm.P.X, Sm.P.Y);
+					const FVector2D B = C + LeftOf(Sm.D) * Side * (P.Half + 2.0);
+					const int32 CX = FMath::FloorToInt32(C.X / 8.0), CY = FMath::FloorToInt32(C.Y / 8.0);
+					const int32 BX = FMath::FloorToInt32(B.X / 8.0), BY = FMath::FloorToInt32(B.Y / 8.0);
+					const bool bOpen = (BX != CX || BY != CY) && In.RoadTile(BX, BY);
+					if (bOpen) { if (Cur && Cur->Num() < 2) { Runs.Pop(); } Cur = nullptr; continue; }
+					if (!Cur) { Cur = &Runs.AddDefaulted_GetRef(); }
+					Cur->Add(Sm);
+				}
+				if (Runs.Num() > 0 && Runs.Last().Num() < 2) { Runs.Pop(); }
+			}
+			else { Runs.Add(S); }
+			for (const TArray<FSample>& R : Runs)
+			{
 			double At = P.Half;
 			if (P.Hard > 0.0)
 			{
-				Strip(Bucket(Cls, Surface, Year, EPart::Hard), S, bDeck, Side * At, Side * (At + P.Hard), 0.0, 0.0, 1, Side);
+				Strip(Bucket(Cls, Surface, Year, EPart::Hard), R, bDeck, Side * At, Side * (At + P.Hard), 0.0, 0.0, 1, Side);
 				At += P.Hard;
 			}
 			if (P.Kerb > 0.0)
 			{
 				FBucket* KB = Bucket(Cls, Surface, Year, EPart::Kerb);
-				Strip(KB, S, bDeck, Side * At, Side * At, 0.0, P.KerbH, 1, -Side);            // its face, toward the road
-				Strip(KB, S, bDeck, Side * At, Side * (At + P.Kerb), P.KerbH, P.KerbH, 1, Side);
+				Strip(KB, R, bDeck, Side * At, Side * At, 0.0, P.KerbH, 1, -Side);            // its face, toward the road
+				Strip(KB, R, bDeck, Side * At, Side * (At + P.Kerb), P.KerbH, P.KerbH, 1, Side);
 				At += P.Kerb;
 			}
 			if (P.Foot > 0.0)
 			{
 				FBucket* FB = Bucket(Cls, Surface, Year, EPart::Foot);
-				Strip(FB, S, bDeck, Side * At, Side * (At + P.Foot), P.KerbH, P.KerbH, FMath::Max(1, FMath::CeilToInt32(P.Foot / 1.5)), Side);
+				Strip(FB, R, bDeck, Side * At, Side * (At + P.Foot), P.KerbH, P.KerbH, FMath::Max(1, FMath::CeilToInt32(P.Foot / 1.5)), Side);
 				// A short skirt down to the land at its back, so no gap shows under a raised footway.
-				Strip(FB, S, bDeck, Side * (At + P.Foot), Side * (At + P.Foot + 0.05), P.KerbH, -0.25, 1, Side);
+				Strip(FB, R, bDeck, Side * (At + P.Foot), Side * (At + P.Foot + 0.05), P.KerbH, -0.25, 1, Side);
+			}
 			}
 		}
 	};
+	// roads-engine: the town's blocks of road paved edge to edge, a little under the runs and pads (no fight for depth).
+	for (const FBlock& Bl : In.Blocks)
+	{
+		FBucket* B = Bucket(Bl.Cls, Bl.Surface, Year, EPart::Carriage);
+		if (!B) { continue; }
+		constexpr int32 N = 4;
+		const uint32 First = uint32(B->V.Num());
+		for (int32 J = 0; J <= N; ++J)
+		{
+			for (int32 I = 0; I <= N; ++I)
+			{
+				const FVector2D XY = Bl.Min + FVector2D(I, J) * (8.0 / N);
+				Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - 0.03, Up, FVector2f(float(XY.X), float(XY.Y)));
+			}
+		}
+		for (int32 J = 0; J < N; ++J)
+		{
+			for (int32 I = 0; I < N; ++I)
+			{
+				const uint32 V00 = First + uint32(J * (N + 1) + I), V10 = V00 + 1, V01 = V00 + uint32(N + 1), V11 = V01 + 1;
+				Tri(B->I, B->V, V00, V10, V11);
+				Tri(B->I, B->V, V00, V11, V01);
+			}
+		}
+	}
 	for (const FLine& L : In.Lines) { Sides(L.S, L.Cls, L.Surface, L.bTown, L.bDeck, true); }
 	// Slip-road links: a lane's width of the motorway's surface along the eased lane, an edge line either side.
 	for (const FLink& K : In.Links)
@@ -971,6 +1044,11 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				const double Side = (int64(FMath::RoundToDouble(D / Every)) & 1) ? 1.0 : -1.0;
 				const FVector2D Left = LeftOf(Sm.D);
 				const FVector2D XY = FVector2D(Sm.P.X, Sm.P.Y) + Left * Side * (P.Half + P.Kerb + 0.45);
+				{
+					const FVector2D B = FVector2D(Sm.P.X, Sm.P.Y) + Left * Side * (P.Half + 2.0);
+					const int32 BX = FMath::FloorToInt32(B.X / 8.0), BY = FMath::FloorToInt32(B.Y / 8.0);
+					if ((BX != FMath::FloorToInt32(Sm.P.X / 8.0) || BY != FMath::FloorToInt32(Sm.P.Y / 8.0)) && In.RoadTile(BX, BY)) { continue; }
+				}
 				const double Z = GroundAt(XY.X, XY.Y) + Lift + P.KerbH;
 				// Facing the road (the kit's lamp spots face the road with their -Y).
 				const FWbRailFrame F = FWbRailFrame::Facing(FVector(XY.X, XY.Y, Z) - Origin, FVector(-Left.X * Side, -Left.Y * Side, 0.0), FVector::UpVector);
@@ -1071,9 +1149,13 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				}
 			}
 		}
-		// Stop lines across the inbound half of each mouth, a little back from the pad.
+		// Stop lines across the inbound half of each mouth, a little back from the pad; none in a block of road (a paved
+		// square: the lines crossed each other there).
+		bool bInBlock = false;
+		for (int32 K = 1; K < 8; K += 2) { const uint32 Q = (1u << K) | (1u << (K - 1)) | (1u << ((K + 1) % 8)); if ((J.RoadAround & Q) == Q) { bInBlock = true; } }
 		for (const FArm& Arm : Arms)
 		{
+			if (bInBlock) { break; }
 			const FMarks M = MarksOf(Arm.Cls, Arm.Surface, Year, J.bTown);
 			if (!M.bStopLines || Arm.bToJunction) { continue; }   // (none between two junctions side by side)
 			FBucket* PB = Bucket(Arm.Cls, Arm.Surface, Year, EPart::Paint);

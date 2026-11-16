@@ -258,6 +258,43 @@ places waiting to be redone wait until the slices are done. Measure it before ha
    worker), so I'll do it unless the generator-side fix (0/45/90/135° cuts) makes it unneeded.
 6. Interface's `UiWorld`/`UiApplyReal` spikes (16-74 ms while panning) go to `interface` with the numbers.
 
+### The last night (16 November): placing, vegetation, memory
+
+`run.sh <label> 1965 --place` lays a station and 300 m of track at four places round the biggest town (then the zoom,
+the pan and the platform view), and the log's `rail: track changed` line splits each change. A change rebuilt the whole
+railway from the whole map. Each of these was a pass over the region's 16.7 million tiles or its whole ground:
+
+| Per change, busy 1965 region | v0.5c | `458d1ad9` |
+|---|---|---|
+| the simulation's smooth ground (`Terrain::build`, whole map) | 744 ms | 224 ms (the towns' changes since the last change) |
+| site-fit check (only logs) | 445 ms | off after the first build |
+| lineside (5 passes over all tiles) | 263 ms | 24 ms |
+| telling the land (all tiles compared) | | 64-80 ms |
+| the track (a full-map pass for guideway stations) | 73 ms | 64-79 ms |
+| the bridge's `GetTrack` (the whole network's geometry built again for the terrain) | 214 ms | 214 ms |
+| **frame** | **~1.5 s** | **0.45-0.74 s** |
+
+The next build (`a177265b`..`480cbb13`) takes the rest down. The ground now follows the map a few chunks a frame
+(`Terrain::refresh_chunk`, core, tested against a fresh build). The land is told from the changed map chunks only. The
+bridge takes the railway's geometry instead of building its own. The track walks only the rail tiles.
+
+**Reading the CSV:** a row's `FrameTime` is the frame that ended as that row began; the systems that filled it are in
+the row before. `report.py` reads them so. Before that, the "frames no thread explains" were just that
+offset: they were the ground uploads (render thread), RebuildTrack, `UiBuildPlaces` (70 ms every 20 s on the region) and `Traffic` (164 ms now and then).
+
+**Vegetation popping in while zooming** (`f2a08aac`). Woods, hedges and ground cover keep their chunks for 6 s after
+leaving range (`*.keep_s`). A chunk whose share or hedges change swaps in its regrowth in one frame, with no gap. More
+growing runs in flight, with a bigger planting budget while many chunks wait. The cover's queue is what is wanted now,
+nearest first; before, it was appended to, so chunks asked for a moment ago and already out of sight grew first.
+
+**Memory: the saw tooth.** `mem.csv` rose 2-3 GB a minute while zooming or panning and fell back about every 66 s:
+Unreal's garbage collection freeing the terrain chunks' meshes (1,300-1,700 built and as many dropped every 10 s
+while moving). A dropped chunk's mesh now gives back its render data in stages (`b34f0e2b`). Garbage collections are
+timed in the log and in `Wb/GcMs`: 92 ms on the region.
+
+**Fast panning:** the moved ground square goes to the card one eighth a frame (`e85a91d2`), the old one is freed on a
+worker, and the terrain builds chunks at 2 ms a frame while panning faster than its own height every 1.25 s (`609bc03b`).
+
 ## 3. Fixed
 
 | When | What | Before | After |

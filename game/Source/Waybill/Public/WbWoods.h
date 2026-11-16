@@ -40,6 +40,8 @@ private:
 		double MinZ = 0.0, MaxZ = 0.0;
 		bool bGrown = false;
 		float Share = 0.0f;         // the share of its trees grown (fewer towards the edge of the range)
+		float WantShare = 0.0f;     // perf-cpu: the share asked of the job growing it (again)
+		double FarSince = -1.0;     // perf-cpu: since when it has been out of range (kept a few seconds: zooming out and in again)
 		TArray<TObjectPtr<UInstancedStaticMeshComponent>> Components;
 	};
 	struct FGrown { TMap<UStaticMesh*, TArray<FTransform>> Xf; TMap<UStaticMesh*, TArray<float>> Data; TMap<UStaticMesh*, uint8> Flags; };

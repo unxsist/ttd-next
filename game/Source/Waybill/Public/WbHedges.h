@@ -40,12 +40,14 @@ private:
 		bool bAny = false;
 		bool bGrown = false;
 		uint32 Rev = 0;
+		bool bStale = false;        // perf-cpu: its hedges changed: grown again and swapped when ready (no gap meanwhile)
+		double FarSince = -1.0;     // perf-cpu: out of range since (kept hedges.keep_s: zooming out and in again)
 		double MinZ = 0.0, MaxZ = 0.0;
 		TArray<TObjectPtr<UInstancedStaticMeshComponent>> Components;
 	};
 	struct FGrown { TMap<UStaticMesh*, TArray<FTransform>> Xf; TMap<UStaticMesh*, TArray<float>> Data; TMap<UStaticMesh*, uint8> Flags; };
 	/** perf-cpu: a chunk grown on a worker thread, planted on the game thread within the frame's budget. */
-	struct FJob { int32 Chunk = 0; float Share = 1.0f; FGrown Grown; std::atomic<bool> bDone { false }; };
+	struct FJob { int32 Chunk = 0; float Share = 1.0f; bool bSwap = false; FGrown Grown; std::atomic<bool> bDone { false }; };
 	TArray<TSharedPtr<FJob, ESPMode::ThreadSafe>> Jobs;
 	double PlantMsAvg = 2.0;
 

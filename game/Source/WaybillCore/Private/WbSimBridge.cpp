@@ -424,6 +424,31 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 	OutStructures.Reset();
 	wb::present::TrackGeometry Geo;
 	wb::present::build_track_geometry(Snap->map->map, &Impl->Terrain, wb::present::GeometryOptions(), Geo);
+	FillTrack(Geo, OutLines, OutStructures);
+	Impl->TrackLines = OutLines;
+	Impl->TrackStructures = OutStructures;
+	Impl->TrackRev = Snap->map->track_revision;
+	Impl->bHaveTrack = true;
+}
+
+bool FWbSimBridge::HasTrackNow() const
+{
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Sim ? Impl->Sim->snapshot() : nullptr;
+	return Impl->bHaveTrack && Snap && Snap->map && Snap->map->track_revision == Impl->TrackRev;
+}
+
+void FWbSimBridge::SetTrack(const wb::present::TrackGeometry& Geo, uint32 TrackRevision)
+{
+	WB_SCOPE(SetTrack);
+	FillTrack(Geo, Impl->TrackLines, Impl->TrackStructures);
+	Impl->TrackRev = TrackRevision;
+	Impl->bHaveTrack = true;
+}
+
+void FWbSimBridge::FillTrack(const wb::present::TrackGeometry& Geo, TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures)
+{
+	OutLines.Reset();
+	OutStructures.Reset();
 	OutLines.Reserve(int32(Geo.lines.size()));
 	for (const wb::present::CentreLine& L : Geo.lines)
 	{
@@ -451,10 +476,6 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 		S.X = R.x; S.Y = R.y; S.Tiles = R.tiles; S.Level = R.level;
 		S.PortalA = R.portal_a_m; S.PortalB = R.portal_b_m;
 	}
-	Impl->TrackLines = OutLines;
-	Impl->TrackStructures = OutStructures;
-	Impl->TrackRev = Snap->map->track_revision;
-	Impl->bHaveTrack = true;
 }
 
 uint32 FWbSimBridge::GetTrackRevision() const

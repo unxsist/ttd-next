@@ -418,6 +418,7 @@ void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
 		if (Chunk.Components[P])
 		{
 			AllComponents.Remove(Chunk.Components[P]);
+			Chunk.Components[P]->ClearInstances();   // perf-cpu: its instances freed now, not at the next garbage collection
 			Chunk.Components[P]->DestroyComponent();
 			Chunk.Components[P] = nullptr;
 		}
@@ -468,6 +469,7 @@ void AWbGroundCover::Release(FChunk& Chunk)
 	{
 		if (!Chunk.Components[P]) { continue; }
 		AllComponents.Remove(Chunk.Components[P]);
+		Chunk.Components[P]->ClearInstances();   // perf-cpu: its instances freed now, not at the next garbage collection
 		Chunk.Components[P]->DestroyComponent();
 		Chunk.Components[P] = nullptr;
 	}

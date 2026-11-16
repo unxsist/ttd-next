@@ -197,6 +197,7 @@ void AWbWoods::Release(FChunk& Chunk)
 		if (!C) { continue; }
 		Instances -= C->GetInstanceCount();
 		AllComponents.Remove(C);
+		C->ClearInstances();   // perf-cpu: its instances freed now, not at the next garbage collection
 		C->DestroyComponent();
 	}
 	Chunk.Components.Reset();

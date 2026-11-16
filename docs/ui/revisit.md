@@ -34,6 +34,11 @@ colour.
     runs, what earns and what is stuck.
 12. **The new game asks for expertise first**: six tiers from Sandbox to Godlike and a table of percentages, before
     the player has seen a train; no offer to be shown how to play.
+13. **Buying a train opens a line window that scolds.** After Buy, a "Line 1" window opens at the top left with "No
+    stops yet: a line needs two stations" in the warning colour and a Done button, while the instruction that matters
+    ("Click the first station it calls at") is a small strip at the bottom centre.
+14. **"Coaches" lists a mail van first** (Valley brake coach, 40 bags, above the compartment coach with 40 seats): a
+    newcomer who takes the first row gets a train that carries no passengers.
 
 ## The three directions
 

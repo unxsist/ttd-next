@@ -56,9 +56,23 @@ if (M !== 'newgame') {
   const dock = [['track', 'Rail', 'rail'], ['road', 'Road', 'road'], ['ship', 'Water', 'water'], ['aircraft', 'Air', 'air'], '-',
     ['lines', 'Lines'], ['bus', 'Vehicles'], ['finances', 'Money'], '-', ['map', 'Map'], ['demand', 'Demand']];
   add(`<div class="dock pane abs">${dock.map(d => d === '-' ? '<div class="gap"></div>' :
-    `<div class="it ${M === 'build' && d[2] === 'rail' ? 'on' : ''} ${M === 'train' && d[1] === 'Vehicles' ? 'on' : ''}">${icon(d[0], 20)}<span>${d[1]}</span></div>`).join('')}</div>`);
+    `<div class="it ${M === 'build' && d[2] === 'rail' ? 'on' : ''} ${(M === 'train') && d[1] === 'Vehicles' ? 'on' : ''}">${icon(d[0], 20)}<span>${d[1]}</span></div>`).join('')}</div>`);
 }
 if (M === 'calm') { places(); }
+if (M === 'vehicles') {
+  places();
+  // Vehicles: every place that sells them, by mode, each with Buy. "How do I order airplanes?" has a visible answer.
+  const rows = [['track', 'Trains', [['depot', 'Madderbridge depot', '2 trains inside'], ['depot', 'Long Lingholt depot', 'empty']]],
+    ['road', 'Buses and lorries', [['road_depot', 'Madderbridge garage', 'empty']]],
+    ['ship', 'Ships', [['ship_depot', 'Marl shipyard', 'on the river by Elmby']]],
+    ['aircraft', 'Aircraft', []]];
+  add(`<div class="tools pane abs" style="width:380px"><h3>${icon('bus', 16, 'acc')}Vehicles<span class="grow"></span>${key('V')}</h3>
+    ${rows.map(r => `<div style="padding:8px 12px 4px" class="row"><span class="t2">${icon(r[0], 16)}</span><span class="b6">${r[1]}</span></div>` +
+      (r[2].length ? r[2].map(d => `<div class="row" style="padding:4px 12px 4px 36px;height:36px">${icon(d[0], 16, 't2')}<div class="col grow"><span class="b5">${d[1]}</span><span class="t3" style="font-size:12px;line-height:14px">${d[2]}</span></div><span class="btn">Buy</span></div>`).join('')
+        : `<div style="padding:2px 12px 10px 36px" class="t2">Aircraft are bought at an airport. Build one: Air, then Airport ${key('O')} ${key('1')}</div>`)).join('<div class="sep-h" style="margin:4px 12px"></div>')}
+    </div>`);
+  document.querySelectorAll('.dock .it')[5].classList.add('on');
+}
 if (M === 'build') {
   places();
   guideMarks();

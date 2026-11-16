@@ -854,9 +854,10 @@ void FWbUi::DrawToolOptions()
 	static const TCHAR* const Turnable[] = { TEXT("station"), TEXT("depot"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"), TEXT("water.quay"), TEXT("water.shipyard"), TEXT("air.airport") };
 	for (const TCHAR* Tn : Turnable) { if (T->Id == Tn && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("build.shape")), F6, P->Text2 }); Runs.Add({ TEXT(" turns it"), F4, P->Text3 }); } }
 	if (T->Options.Num() > 1 && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("build.option")), F6, P->Text2 }); Runs.Add({ TEXT(" next choice"), F4, P->Text3 }); }
+	if (ToolCount > 0) { Runs.Add({ TEXT("   Esc"), F6, P->Text2 }); Runs.Add({ TEXT(" cancels"), F4, P->Text3 }); }      // night 5: the same words as the line tools
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }
-	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);
+	ReadW = FMath::Clamp(ReadW, 220.0f, FMath::Min(W - 120.0f - OptsW, 1000.0f));
 	const float Wd = 1.0f + 3.0f + OptsW + 4.0f + 5.0f + 4.0f + ReadW + 12.0f + 1.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, Wd, 38.0f);
 	StripH = 38.0f; StripRect = R; bProfileUp = false;

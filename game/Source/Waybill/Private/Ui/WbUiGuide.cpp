@@ -647,7 +647,7 @@ void FWbUi::DrawGuide(float BarTop)
 			if (V.State != TEXT("lost")) { continue; }
 			TipId.Reset();
 			Kicker = WB_GUIDE_T(TEXT("Your train is stuck"));
-			Text = (V.StateText.IsEmpty() ? WB_GUIDE_T(TEXT("It cannot get through: the track does not connect.")) : V.StateText) + TEXT(" ") + WB_GUIDE_T(TEXT("Lay track across the gap and it sets off by itself."));
+			Text = (V.StateText.IsEmpty() ? WB_GUIDE_T(TEXT("It cannot get through: the track does not connect.")) : WbT(V.StateText) + TEXT(".")) + TEXT(" ") + WB_GUIDE_T(TEXT("Lay track across the gap and it sets off by itself."));
 			Key.Reset(); Lit.Reset(); Do = TEXT("gap:") + V.Id;
 			G.Markers.Reset();
 			for (const FWbWorldThing& T : Things) { if (T.Type == 2 && T.OpenKey == V.Id) { G.Markers.Add({ T.Anchor, T.MapPos, WB_GUIDE_T(TEXT("Stuck")), T.Id, T.Text }); } }

@@ -1597,7 +1597,7 @@ float FWbUi::BuildTown(FWbWindow& Win, float X, float Y0, float Wd)
 					const FWbRect R(X, Y, Wd, 26.0f);
 					bool bHover = false, bHeld = false;
 					if (Click(MakeId(Win.Id, 800 + i), R, &bHover, &bHeld)) { Open(TEXT("town"), F.To); }
-					if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); Tip(R, FWbTip{ F.FromName + TEXT(" to ") + F.ToName, FString(), F.Why + TEXT(" Click to open ") + F.ToName + TEXT("."), FString(), 1 }); }
+					if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); Tip(R, FWbTip{ F.FromName + TEXT(" \u2192 ") + F.ToName, FString(), F.Why + TEXT(" Click to open ") + F.ToName + TEXT("."), FString(), 1 }); }
 					const FWbCol Dot = F.State == 2 ? P->Warn : F.State == 1 ? P->Accent : P->Text3;
 					D.Fill(FWbRect(L + 4.0f, Y + 10.0f, 7.0f, 7.0f), Dot, 3.5f);
 					RowText(D, L + 20.0f, Y, 26.0f, F.ToName, FWbFont::W(500, 13.0f), P->Text);

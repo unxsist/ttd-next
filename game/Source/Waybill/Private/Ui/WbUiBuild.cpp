@@ -223,6 +223,8 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		Runs.Add({ ToolHint.IsEmpty() ? FString(TEXT("Press where the line starts and drag to where it goes")) : ToolHint, F4, P->Text2 });
 		if (T.Price > 0) { Runs.Add({ TEXT("    "), F4, P->Text3 }); Runs.Add({ WbFmt::Money(T.Price), F6, P->Text }); Runs.Add({ TEXT(" per ") + T.Unit, F4, P->Text2 }); }
 	}
+	// Night 5: one way to build with every tool, said the same way: drag, see it and its price, release to build, Esc drops it.
+	if (L.bDragging) { Runs.Add({ TEXT("    Esc"), F6, P->Text2 }); Runs.Add({ TEXT(" cancels"), F4, P->Text3 }); }
 	// The fix, when the plan is refused and the tool found one: its key large, then what it does.
 	const bool bFix = L.bOn && !ToolWhyNot.IsEmpty() && L.Fixes.Num() > 0;
 	const FString FixKey = bFix ? (L.Fixes[0].Key.IsEmpty() ? KeyText(TEXT("build.fix")) : L.Fixes[0].Key) : FString();

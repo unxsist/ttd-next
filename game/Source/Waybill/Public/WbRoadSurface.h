@@ -44,6 +44,12 @@ public:
 		// Which tiles about the chunk (one beyond each side) are road: no kerb or footway is laid toward road.
 		int32 RX0 = 0, RY0 = 0, RW = 0, RH = 0; TArray<uint8> Road;
 		bool RoadTile(int32 X, int32 Y) const { const int32 I = X - RX0, J = Y - RY0; return I >= 0 && J >= 0 && I < RW && J < RH && Road[J * RW + I] != 0; }
+		static constexpr uint8 kChord = 4, kBlock = 8;   // flags in Road beside the class mark (1 road, 2 motorway)
+		bool ChordTile(int32 X, int32 Y) const { const int32 I = X - RX0, J = Y - RY0; return I >= 0 && J >= 0 && I < RW && J < RH && (Road[J * RW + I] & kChord) != 0; }
+		bool BlockTile(int32 X, int32 Y) const { const int32 I = X - RX0, J = Y - RY0; return I >= 0 && J >= 0 && I < RW && J < RH && (Road[J * RW + I] & kBlock) != 0; }
+		// Which road tiles about the chunk are a town's street (a building within two tiles): only those stretches get a footway.
+		TArray<uint8> Town;
+		bool TownTile(int32 X, int32 Y) const { const int32 I = X - RX0, J = Y - RY0; if (Town.Num() != Road.Num()) { return true; } return I >= 0 && J >= 0 && I < RW && J < RH && Town[J * RW + I] != 0; }
 	};
 
 	/**

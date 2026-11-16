@@ -266,7 +266,7 @@ struct Fleet {
                                 same = same || (v.needs != 0 && c.vehicles[cv].needs == v.needs);
                                 more = more || c.vehicles[cv].needs > v.needs;
                             }
-                            if (more && v.mode == kModeRail) continue;
+                            if (more && v.mode == kModeRail && v.role == VehicleRole::Loco) continue; // (cars go behind any engine)
                             lines.push_back({(v.needs != 0 && !same ? 1000 : 0) + added[w.lines.id_at(li)] * 4 + trains_on(w.lines.id_at(li)), w.lines.id_at(li)});
                         }
                     std::sort(lines.begin(), lines.end());

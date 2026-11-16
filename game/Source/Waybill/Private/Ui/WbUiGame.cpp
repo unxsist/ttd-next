@@ -1498,7 +1498,13 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			OpenIt.Label = TEXT("Open its window"); OpenIt.Icon = TEXT("vehicles"); OpenIt.OpenKind = TEXT("vehicle"); OpenIt.OpenKey = V.Id;
 			V.Why.Fixes.Add(OpenIt);
 		}
-		if (WS->TestAlert == V.Id) { V.Alert = V.Name + TEXT(" cannot find a way to its next stop"); }
+		if (WS->TestAlert == V.Id)
+		{
+			// script testalert <vehicle id>: shown as a lost train (the callout, the window, the lines list)
+			V.State = TEXT("lost");
+			V.StateText = V.NextStop.IsEmpty() ? FString(TEXT("Can't reach its next stop: the track does not connect")) : TEXT("Can't reach ") + V.NextStop + TEXT(": the track does not connect");
+			V.Alert = V.StateText;
+		}
 		// How far along: learnt from one departure to the next arrival.
 		FWbUiWorldState::FLap& Lap = WS->Lap(T.id);
 		const bool bStanding = State == wb::TrainState::Dwelling || State == wb::TrainState::Turning;

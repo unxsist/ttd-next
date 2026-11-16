@@ -983,9 +983,9 @@ void FWbUi::ReadShowcases()
 		FString Pic;
 		J->TryGetStringField(TEXT("picture"), Pic);
 		// 2d's paintings are one per era (1850 1905 1935 1965 1995 2030); a showcase of 1852 takes the nearest.
-		static const int32 Eras[] = { 1850, 1905, 1935, 1965, 1995, 2030 };
-		int32 Era = Eras[0];
-		for (int32 E : Eras) { if (FMath::Abs(E - S.Year) < FMath::Abs(Era - S.Year)) { Era = E; } }
+		static const int32 PaintedEras[] = { 1850, 1905, 1935, 1965, 1995, 2030 };
+		int32 Era = PaintedEras[0];
+		for (int32 E : PaintedEras) { if (FMath::Abs(E - S.Year) < FMath::Abs(Era - S.Year)) { Era = E; } }
 		const FString Painted = FWbUiTheme::Dir() / TEXT("Showcase") / FString::Printf(TEXT("showcase_%d.jpg"), Era);
 		S.Picture = FPaths::FileExists(Painted) ? Painted : !Pic.IsEmpty() && FPaths::FileExists(Dir / Pic) ? Dir / Pic : FWbLoading::EraPicture(S.Year);
 		Showcases.Add(MoveTemp(S));

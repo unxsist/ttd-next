@@ -30,20 +30,13 @@
  "materials": [
   "m_alu",
   "glass_window",
-  "nosnow_interior",
   "emit_room",
   "m_stone_concrete_white",
-  "m_paving_gravel",
-  "m_stone_concrete",
-  "m_matte",
-  "m_zinc",
-  "emit_window",
-  "m_signs_city",
-  "m_paving"
+  "m_signs_city"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 26658868,
+ "textures": 6,
+ "bytes": 9880060,
  "problems": [],
  "notes": "",
  "wmask": {
@@ -55,7 +48,7 @@
   "coverage": 0.657,
   "area_m2": 35319.62,
   "borrowed_faces": 2298,
-  "seconds": 9.6,
+  "seconds": 7.2,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,

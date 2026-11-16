@@ -227,6 +227,7 @@ void AWbHedges::Plant(FChunk& Chunk, FGrown& Grown)
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);
 		C->SetCastShadow(true);
+		C->bAffectDistanceFieldLighting = false;   // perf-cpu: (as the cover: a dozen hedge chunks a second while panning updated the distance-field scene, 17-40 ms on the render thread)
 		C->SetNumCustomDataFloats(Floats);
 		C->SetupAttachment(GetRootComponent());
 		C->AddInstances(Pair.Value, false, true);

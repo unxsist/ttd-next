@@ -275,8 +275,17 @@ railway from the whole map. Each of these was a pass over the region's 16.7 mill
 | the bridge's `GetTrack` (the whole network's geometry built again for the terrain) | 214 ms | 214 ms | 0 (the railway hands it over) |
 | **one change** | **~1.5 s** | **0.45-0.74 s** | **120-145 ms** |
 
-`3f314681` builds the track's geometry on a worker and does the rest of the rebuild when it is ready (about 30 ms of
-game thread per change; the old track shows for those frames). Not measured yet: the game slot's queue was an hour.
+`3f314681` builds the track's geometry on a worker and does the rest of the rebuild when it is ready (the old track
+shows for those frames). Measured (`all5_65` build, the build PC at 100 % CPU from another job): **38-44 ms per change**
+(land 1-2, geometry 2-3, track 8-10, lineside 25-29), the worst placing frames 48-92 ms. Lineside is now the biggest part.
+
+| busy 1965, `all5_65` (the build PC busy) | fps | p99 ms | max ms |
+|---|---|---|---|
+| placing (4 places, station + track) | 59-67 | 41-62 | 48-92 |
+| zoom out / in | 57-61 | 31-60 | 35-82 |
+| fast pan | 55-57 | 44-62 | 52-113 |
+| platform | 75 | 28 | 54 |
+| working set peak | | | 6.75 GB (v0.5c 10.0-10.6) |
 
 **Reading the CSV:** a row's `FrameTime` is the frame that ended as that row began; the systems that filled it are in
 the row before. `report.py` reads them so. Before that, the "frames no thread explains" were just that
@@ -295,6 +304,25 @@ them plus Traffic). Peak working set 8.1 GB on the busy region (v0.5c 10.0-10.6)
 
 **Fast panning:** the moved ground square goes to the card one eighth a frame (`e85a91d2`), the old one is freed on a
 worker, and the terrain builds chunks at 2 ms a frame while panning faster than its own height every 1.25 s (`609bc03b`).
+
+### v0.5e (Shipping, `C:\Games\WaybillTestB`) and the land-change freeze
+
+v0.5e placed without stutter (worst frame 34-54 ms) but froze for 0.2-1.1 s while zooming and at rest. Since tonight's
+merges the towns change land heights all over the region every month. `OnLandChunks` redid **one rectangle round all of
+the changes**: up to 2,200 x 2,400 tiles, 1,400 terrain chunks, and the objects' reseat over all of it. That was 0.3-3 s
+in one frame (`TerrainLandChange`). `4227feef` redoes each changed area over its own rectangle.
+
+| busy 1965, worst frame | v0.5e code (`all6_65`) | `4227feef` (`all7_65`) |
+|---|---|---|
+| platform view | 1,181 ms | 34 ms |
+| zoom | 1,089 ms | 113 ms (render thread) |
+| fast pan | 224 ms | 110 ms |
+| placing | 66 ms | 55 ms |
+
+What is left over 33 ms is mostly the render thread (40-113 ms). Some is the run's own screenshots (Slate 37-61 ms
+at the end of a view); some is `PrepareDistanceFieldScene` 17-40 ms as vegetation chunks come and go (hedges taken out
+of the distance-field scene in `60817339`; the cover already was); the rest has no exclusive stat in the CSV. That needs an
+Insights trace on a quiet the build PC, which tonight never was (45-100 % CPU from other jobs in every run).
 
 ## 3. Fixed
 

@@ -1,9 +1,10 @@
 {
-  "map_m": 32768, "city": [1972, 16300], "train": 1, "plane": 0,
+  "map_m": 32768, "city": [27812, 14116], "train": 1, "plane": 1,
   "year": 1965,
   "map_tiles": 4096,
-  "biggest_town": {"name": "Great Thornbury", "tile": [246, 2037], "people": 31774},
-  "trains": 36, "road_vehicles": 36, "ships": 6, "aircraft": 0, "lines": 27, "stations": 53,
-  "train_id": 1, "plane_id": 0, "road_vehicle_id": 1, "ship_id": 1,
-  "towns": 150, "objects": 709794
+  "biggest_town": {"name": "Ivydale", "tile": [3476, 1764], "people": 48396},
+  "trains": 24, "road_vehicles": 32, "ships": 6, "aircraft": 2, "lines": 21, "stations": 45,
+  "platform": [15512, 2688], "street": [27812, 14116],
+  "train_id": 1, "plane_id": 1, "road_vehicle_id": 1, "ship_id": 1,
+  "towns": 152, "objects": 33675
 }

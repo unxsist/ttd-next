@@ -1,6 +1,7 @@
 // The region generator's driver (docs/core/api.md 23.1, docs/core/region.md).
 #include "wb/region.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "wb/balance.h"
@@ -108,6 +109,76 @@ void Gen::industries() {
     note("industries " + std::to_string(inds) + ":" + counts);
 }
 
+// Wind farms (from 1995, when the content has the turbines): rows on the high open ground of the downs and the
+// moor, well away from the places; the 1995 machine (50 m rotor) about 190 m apart, the 2025 one (125 m) about
+// 420 m apart, the older ones standing on beside the new. A row runs on one of the eight headings.
+void Gen::wind_farms() {
+    if (year < 1995) return;
+    const Content& ct = *w->content;
+    const int t95 = ct.find_object("wind_turbine_1995_a"), t25 = ct.find_object("wind_turbine_2025_a");
+    if (t95 < 0 && t25 < 0) return;
+    const Map& cm = w->map;
+    const auto open_at = [&](i32 x, i32 y) {
+        if (!in_map(x, y) || x < 2 || y < 2 || x >= N - 2 || y >= N - 2) return false;
+        if ((mark[ti(x, y)] & (kMarkWater | kMarkTown | kMarkRoad | kMarkFarm | kMarkKeep)) != 0) return false;
+        const Tile& t = cm.tile(x, y);
+        return (t.flags & kTileBlocked) == 0 && t.road == 0 && t.track == 0 && cm.tile_high(x, y) - cm.tile_low(x, y) <= 2;
+    };
+    const auto far_from_places = [&](i32 x, i32 y) {
+        for (const Place& p : places)
+            if (max_of(abs_of(p.x - x), abs_of(p.y - y)) < p.radius + (p.rank <= 1 ? sc(180) : sc(90))) return false;
+        return true;
+    };
+    struct Cand {
+        i32 h, x, y;
+    };
+    std::vector<Cand> cands;
+    const i32 step = max_of<i32>(16, static_cast<i32>(sc(48)));
+    for (i32 y = step; y < N - step; y += step)
+        for (i32 x = step; x < N - step; x += step) {
+            const u8 z = zone[ti(x, y)];
+            if ((z != kZoneDowns && z != kZoneMoor) || !open_at(x, y) || !far_from_places(x, y)) continue;
+            cands.push_back(Cand{cm.tile_low(x, y), x, y});
+        }
+    std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.h != b.h ? a.h > b.h : (a.y != b.y ? a.y < b.y : a.x < b.x); });
+    const int want = static_cast<int>(max_of<i64>(2, sc(9))); // farms on the 32 km map: 9
+    std::vector<std::pair<i32, i32>> made;
+    int n_farms = 0, turbines = 0;
+    static const i32 hx8[8] = {1, 1, 0, -1, -1, -1, 0, 1}, hy8[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+    for (const Cand& c : cands) {
+        if (n_farms >= want) break;
+        bool apart = true;
+        for (const auto& m0 : made) apart = apart && max_of(abs_of(m0.first - c.x), abs_of(m0.second - c.y)) > sc(420);
+        if (!apart) continue;
+        const u32 r = h3(c.x, c.y, 401);
+        const bool big = year >= 2025 && t25 >= 0 && (t95 < 0 || r % 4 != 0);
+        const int type = big ? t25 : t95;
+        if (type < 0) continue;
+        const i32 spacing = big ? 52 : 24;
+        const int hd8 = static_cast<int>((r >> 4) % 8);
+        const int n = 4 + static_cast<int>((r >> 8) % (big ? 4 : 6));
+        int placed = 0;
+        for (int k = 0; k < n; ++k) {
+            const i32 off = (k - n / 2) * spacing;
+            const i32 x = c.x + hx8[hd8] * off + static_cast<i32>((h3(c.x, k, 403) % 5)) - 2, y = c.y + hy8[hd8] * off + static_cast<i32>((h3(c.y, k, 405) % 5)) - 2;
+            if (!open_at(x, y) || !far_from_places(x, y)) continue;
+            Tile& t = w->map.tile(x, y);
+            t.forest_density = 0;
+            t.hedge = 0;
+            if (w->execute(cmd::place_object(type, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, static_cast<i32>(h3(x, y, 407) % 4), static_cast<i32>(h3(x, y, 409) & 0xFFFF))).ok()) {
+                ++placed;
+                mark[ti(x, y)] |= kMarkKeep;
+            }
+        }
+        if (placed >= 3) {
+            ++n_farms;
+            turbines += placed;
+            made.emplace_back(c.x, c.y);
+        }
+    }
+    note("wind farms " + std::to_string(n_farms) + " (" + std::to_string(turbines) + " turbines)");
+}
+
 void Gen::finish() {
     // The generator's own maps go before the core rebuilds what it derives (that is the run's highest point).
     std::vector<u8>().swap(mark);
@@ -202,6 +273,7 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     if (!next("streets and houses")) return false;
     g.farms_and_fields();
     g.weirs();
+    g.wind_farms();
     if (!next("farms, fields, woods")) return false;
     g.industries();
     if (!next("industries")) return false;

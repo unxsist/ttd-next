@@ -25,6 +25,7 @@
 #include "present_road.cpp"
 #include "present_road_geom.cpp"
 #include "present_ship.cpp"
+#include "present_signal.cpp"
 #include "present_terrain.cpp"
 #include "present_traffic.cpp"
 #include "present_track.cpp"

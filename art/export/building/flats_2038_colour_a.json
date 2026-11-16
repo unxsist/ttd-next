@@ -1,0 +1,189 @@
+{
+ "id": "flats_2038_colour_a",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -15.65,
+   -7.72,
+   -0.12
+  ],
+  "max": [
+   15.65,
+   7.3,
+   26.45
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "shrub_01": [
+   -11.235,
+   -6.67,
+   11.07
+  ],
+  "shrub_02": [
+   12.764,
+   -6.67,
+   11.07
+  ],
+  "shrub_03": [
+   14.87,
+   -3.474,
+   11.07
+  ],
+  "shrub_04": [
+   14.87,
+   4.246,
+   11.07
+  ],
+  "shrub_05": [
+   12.171,
+   6.67,
+   11.07
+  ],
+  "shrub_06": [
+   -12.022,
+   6.67,
+   11.07
+  ],
+  "shrub_07": [
+   -14.87,
+   3.134,
+   11.07
+  ],
+  "shrub_08": [
+   -14.87,
+   -4.063,
+   11.07
+  ],
+  "tree_01": [
+   14.0,
+   0.0,
+   16.8
+  ],
+  "shrub_09": [
+   -11.232,
+   -6.67,
+   20.52
+  ],
+  "shrub_10": [
+   10.907,
+   -6.67,
+   20.52
+  ],
+  "shrub_11": [
+   12.87,
+   -3.395,
+   20.52
+  ],
+  "shrub_12": [
+   12.87,
+   2.542,
+   20.52
+  ],
+  "shrub_13": [
+   9.301,
+   4.67,
+   20.52
+  ],
+  "shrub_14": [
+   -12.611,
+   4.67,
+   20.52
+  ],
+  "shrub_15": [
+   -14.87,
+   1.282,
+   20.52
+  ],
+  "shrub_16": [
+   -14.87,
+   -4.483,
+   20.52
+  ],
+  "tree_02": [
+   6.1,
+   -3.4,
+   23.13
+  ],
+  "tree_03": [
+   -6.68,
+   2.0,
+   23.13
+  ],
+  "tree_04": [
+   6.1,
+   1.64,
+   23.13
+  ],
+  "door": [
+   0.0,
+   -7.5,
+   0.15
+  ]
+ },
+ "tris": 21272,
+ "materials": [
+  "m_stone_concrete_white",
+  "m_timber_new",
+  "glass_window",
+  "m_alu",
+  "nosnow_interior",
+  "emit_room",
+  "m_timber_clad",
+  "m_planting",
+  "m_matte",
+  "m_stone_concrete",
+  "m_zinc",
+  "nosnow_under",
+  "m_paving_gravel",
+  "m_sedum",
+  "m_solar",
+  "m_paving",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 26,
+ "bytes": 44873448,
+ "problems": [
+  "footprint: 31.30 x 15.02 m does not fit 4 x 2 tiles with 0.5 m margin (31.0 x 15.0 m)"
+ ],
+ "notes": "",
+ "wmask": {
+  "file": "flats_2038_colour_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 7.2,
+  "coverage": 0.649,
+  "area_m2": 13083.38,
+  "borrowed_faces": 13179,
+  "seconds": 9.3,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.291,
+   0.004,
+   0.044,
+   0.119
+  ]
+ },
+ "made_by": "art/blender/town",
+ "suggested_age": 0.2,
+ "paint": {
+  "era": 4
+ }
+}

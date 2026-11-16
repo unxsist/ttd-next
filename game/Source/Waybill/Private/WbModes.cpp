@@ -110,8 +110,15 @@ namespace
 		}
 		else if (B.Xf.Num() > 0)
 		{
-			C->BatchUpdateInstancesTransforms(0, B.Xf, true, true, false);
+			// perf-gpu (v0.5c: "transparent, jittering" vehicles): a component that keeps per-instance previous transforms
+			// must be given them every frame. Unreal 5.8's update without them leaves the previous transform where the
+			// instance was added, so the motion vectors (and the upscaler's history) saw every ship and aircraft racing
+			// from its first place.
+			const bool bPrev = C->PerInstancePrevTransform.Num() == C->GetInstanceCount();
+			if (bPrev) { C->BatchUpdateInstancesTransforms(0, B.Xf, B.Prev.Num() == B.Xf.Num() ? B.Prev : B.Xf, true, true, false); }
+			else { C->BatchUpdateInstancesTransforms(0, B.Xf, true, true, false); }
 		}
+		B.Prev = B.Xf;
 		// (the custom data, the weathering, changes only when the set of vehicles in the batch does: written then only)
 		if (Floats > 0 && B.Custom.Num() == B.Xf.Num() * Floats && (bNewCount || B.Custom != B.LastCustom))
 		{

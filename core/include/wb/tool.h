@@ -4,6 +4,8 @@
 // ghost and the price, and to Sim::submit() to build. See docs/core/api.md, "Building".
 #pragma once
 
+#include <string>
+
 #include "wb/command.h"
 #include "wb/content.h"
 #include "wb/map.h"
@@ -155,5 +157,33 @@ Command signals_along(const Map& map, Node from, Node to, i32 spacing, bool both
 // than this by 3.5 m (balance::kSignalMarginMm + kFitMarginMm); a longer one is taken on to
 // the next signal.
 i32 standing_room_mm(const Map& map, PieceRef at);
+
+// ---- A signal where the player points (docs/core/api.md 25.10) ------------------------------
+// The piece of track nearest a point on the map (x_mm, y_mm: 8000 to a tile), measured to the line the
+// screen draws (a big curve's arc, not its staircase of tiles), on the surface, a bridge deck or a
+// guideway, within kSignalPickMm; a signal at the end of that piece nearer the point, facing trains that
+// run towards that end (`both`: a two-way pair). Never on points or a crossing: then the nearest plain
+// piece within twice the reach. `ok` false: `reason` says why in a sentence (no track there, only
+// points, someone else's track).
+constexpr i32 kSignalPickMm = 6000;
+struct SignalPick {
+    bool ok = false;
+    SignalItem item;          // the piece, and in `directions` what it has after the click adds the signal
+    PieceRef ref = 0;         // the directed piece: a train running this way meets the signal at its end
+    u8 has = 0;               // the directions the piece has signals for now (SignalItem::directions)
+    i32 at_x_mm = 0;          // where the signal stands: the piece's end, on the drawn line
+    i32 at_y_mm = 0;
+    i32 off_mm = 0;           // from the point to the drawn line
+    i32 room_mm = 0;          // standing_room_mm(ref): how long a train can wait at it
+    Err why = Err::Ok;
+    std::string reason;
+};
+SignalPick signal_at(const Map& map, i32 x_mm, i32 y_mm, bool both, u8 company = 0);
+
+// Signals along the track itself between two picks (signal_at), from `from` towards `to` the way the
+// track runs (through big curves and over points, the shortest way): one every `spacing` pieces from
+// the first, facing trains that run from `from` to `to` (one-way) or pairs (`both`); never on points.
+// A SetSignals command; empty when no track joins them within 4000 pieces.
+Command signals_between(const Map& map, const SignalPick& from, const SignalPick& to, i32 spacing, bool both, u8 company = 0);
 
 } // namespace wb::tool

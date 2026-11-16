@@ -104,6 +104,7 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	const double Size = FMath::Max(InMap->SizeX(), InMap->SizeY());
 	DetailCell = Size > 16384.0 ? 8.0 : Size > 8192.0 ? 4.0 : 2.0;
 	bDryLift = FWbTune::Get().F(TEXT("water.dry_lift"), 1.0f) > 0.5f;   // water (0: as before 2026-11-16, for comparisons)
+	bNarrowBanks = FWbTune::Get().F(TEXT("water.narrow_banks"), 1.0f) > 0.5f;
 	DetailSize = FMath::Max(1536.0, Size + 1024.0);
 	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
 	TownLawn.Reset();
@@ -329,7 +330,7 @@ void FWbLand::RebuildMasks()
 				const int32 K2 = J2 * N + I2;
 				if (Wet[K2] && ToLand[K2] > Narrow) { bWide = true; break; }
 			}
-			if (!bWide) { ShoreSD[K] = Raw[K] * 0.6f; if (DetailCell >= 4.0) { NarrowCell.Add(K); } }
+			if (!bWide) { ShoreSD[K] = Raw[K] * 0.6f; if (DetailCell >= 4.0 && bNarrowBanks) { NarrowCell.Add(K); } }
 		}
 		// water (2026-11-16): on coarse cells (4 and 8 m, the big maps) the land beside narrow water keeps its own distance too.
 		// Blurred, it lay many metres "inland" right at the water's edge, so a brook one tile wide drew as a thin sliver, and

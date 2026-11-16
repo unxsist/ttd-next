@@ -1985,9 +1985,20 @@ int32 FWbTraffic::ArtBatch(FName Mesh, FName PaintSlot, FName PaintSlot2, uint32
 		if (UStaticMesh* M = C->GetStaticMesh())
 		{
 			const TArray<FStaticMaterial>& Slots = M->GetStaticMaterials();
+			// colour (16 Nov): Blender's exporter can leave a duplicate suffix on a slot's name ("m_car_paint.004", imported as
+			// "m_car_paint_004"): without the suffix it is the sidecar's paint slot. Matching the exact name missed it, and every
+			// car of a kind kept one authored colour instead of its own.
+			const auto Base = [](FName N)
+			{
+				FString Str = N.ToString();
+				int32 Cut = Str.Len();
+				while (Cut > 0 && FChar::IsDigit(Str[Cut - 1])) { --Cut; }
+				if (Cut < Str.Len() && Cut > 0 && (Str[Cut - 1] == TCHAR('.') || Str[Cut - 1] == TCHAR('_'))) { Str.LeftInline(Cut - 1); }
+				return FName(*Str);
+			};
 			for (int32 i = 0; i < Slots.Num(); ++i)
 			{
-				const FName S = Slots[i].MaterialSlotName, S2 = Slots[i].ImportedMaterialSlotName;
+				const FName S = Base(Slots[i].MaterialSlotName), S2 = Base(Slots[i].ImportedMaterialSlotName);
 				const bool bA = !PaintSlot.IsNone() && (S == PaintSlot || S2 == PaintSlot);
 				const bool bB = !PaintSlot2.IsNone() && (S == PaintSlot2 || S2 == PaintSlot2);
 				if (!bA && !bB) { continue; }

@@ -131,6 +131,16 @@ namespace wba
 		size_t Frames() const { return channels > 0 ? pcm.size() / size_t(channels) : 0; }
 	};
 
+	/** A piece of music: stereo 16-bit at kRate, read off disk on a worker thread and handed to the mixer whole. */
+	struct Track
+	{
+		std::string name;
+		std::vector<int16_t> pcm;     // interleaved stereo
+		size_t Frames() const { return pcm.size() / 2; }
+	};
+	/** A 16-bit WAV (mono or stereo, any rate: resampled linearly to kRate) into a stereo track. Any thread. */
+	bool ParseTrack(const uint8_t* data, size_t size, Track& out, std::string* error = nullptr);
+
 	/** Numbers worth arguing about, settable by name (wb.Set audio.<name> in the game). */
 	struct Tune
 	{
@@ -154,6 +164,8 @@ namespace wba
 		float pauseGain = 0.55f;
 		float ui = 1.0f;
 		float hover = 1.0f;
+		float diesel = 1.0f;          // the recorded diesel engine (idle and working)
+		float electric = 1.0f;        // the recorded electric motors
 	};
 
 	class Engine
@@ -173,6 +185,7 @@ namespace wba
 		bool HasClip(const std::string& name) const;
 		bool HasGroup(const std::string& prefix) const;
 		float ClipSeconds(const std::string& name) const;
+		float ClipRms(const std::string& name) const;
 
 		// ---- the game thread, once a frame ----
 		void Begin();
@@ -185,6 +198,14 @@ namespace wba
 		void SetBus(Bus bus, float gain);
 		void SetMaster(float gain);
 		void SetPaused(bool paused);
+		/**
+		 * Music (any thread; takes effect at once, not at Commit): the playing piece fades out over fadeOut seconds and
+		 * `track` (none: silence) starts after it, fading in over fadeIn (0: from its first sample, as the piece begins).
+		 * The caller keeps its own reference so that a piece is never freed on the device's thread.
+		 */
+		void PlayMusic(std::shared_ptr<const Track> track, float fadeOut = 3.0f, float fadeIn = 0.0f);
+		/** Seconds the current piece has left (0 when none plays); any thread. */
+		double MusicLeft() const;
 		/** False when the name is not a tuning value. */
 		bool SetTune(const std::string& name, float value);
 		const Tune& GetTune() const { return tuneGame_; }

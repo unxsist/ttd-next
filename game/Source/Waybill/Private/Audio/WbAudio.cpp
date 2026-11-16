@@ -17,10 +17,12 @@
 #include "WbTerrain.h"
 #include "WbTune.h"
 #include "Ui/WbUiSubsystem.h"
+#include "Ui/WbUi.h"
 
 #include "wb/present/track_geom.h"
 #include "wb/track.h"
 
+#include "Async/Async.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformFileManager.h"
@@ -49,7 +51,44 @@ namespace
 	float Smooth01(float A, float B, float X) { const float T = FMath::Clamp((X - A) / (B - A), 0.0f, 1.0f); return T * T * (3.0f - 2.0f * T); }
 	uint64 Key(uint32 Kind, uint32 Id) { return (uint64(Kind) << 32) | uint64(Id); }
 
-	enum EKeys : uint32 { KWind = 1, KBirds, KLeaves, KLark, KVillage, KStream, KWeir, KHens, KCart, KHooves, KCows };
+	enum EKeys : uint32 { KWind = 1, KBirds, KLeaves, KLark, KVillage, KStream, KWeir, KHens, KCart, KHooves, KCows,
+		KTown = 40, KSea, KHigh, KRoad, KShip, KQuay, KAir };   // audio (night 4)
+
+	/** The year in an asset's id ("lorry_1932_box_a" -> 1932), else 0. */
+	int32 AssetYear(const FString& Name)
+	{
+		for (int32 i = 0; i + 4 <= Name.Len(); ++i)
+		{
+			if (FChar::IsDigit(Name[i]) && FChar::IsDigit(Name[i + 1]) && FChar::IsDigit(Name[i + 2]) && FChar::IsDigit(Name[i + 3]) && (i + 4 == Name.Len() || !FChar::IsDigit(Name[i + 4])) && (i == 0 || !FChar::IsDigit(Name[i - 1])))
+			{
+				return FCString::Atoi(*Name.Mid(i, 4));
+			}
+		}
+		return 0;
+	}
+
+	/** A train's engine by its asset id: 0 steam, 1 diesel, 2 electric, 3 maglev. */
+	uint8 TractionOf(const FString& N)
+	{
+		if (N.Contains(TEXT("maglev"))) { return 3; }
+		if (N.Contains(TEXT("electric")) || N.StartsWith(TEXT("emu_")) || N.StartsWith(TEXT("hst_")) || N.Contains(TEXT("_auto_"))) { return 2; }
+		if (N.Contains(TEXT("diesel")) || N.StartsWith(TEXT("dmu_")) || N.Contains(TEXT("shunter"))) { return 1; }
+		return 0;
+	}
+
+	/** Recordings that are not loaded (kept for the film and for later): the music streams on its own. */
+	bool SkipClip(const FString& Name)
+	{
+		static const TCHAR* Unused[] = { TEXT("amb/station_old_loop"), TEXT("amb/station_modern_loop"), TEXT("amb/rain_loop"),
+			TEXT("amb/industry_loop"), TEXT("amb/country_evening_loop"), TEXT("road/car_pass_old_01"), TEXT("road/car_pass_modern_01") };
+		if (Name.StartsWith(TEXT("music/")) || Name.StartsWith(TEXT("uigen/"))) { return true; }
+		for (const TCHAR* U : Unused) { if (Name == U) { return true; } }
+		return false;
+	}
+}
+
+namespace
+{
 }
 
 void WbAudio::Ui(EWbSound Sound) { if (Q().bActive && Q().Ui.Num() < 64) { Q().Ui.Add(Sound); } }
@@ -137,6 +176,8 @@ bool AWbAudio::LoadClips()
 		FString Name = File;
 		FPaths::MakePathRelativeTo(Name, *(Dir + TEXT("/")));
 		Name = FPaths::ChangeExtension(Name, TEXT("")).Replace(TEXT("\\"), TEXT("/"));
+		if (Name.StartsWith(TEXT("music/"))) { MusicFiles.Add(Name.Mid(6)); }
+		if (SkipClip(Name)) { continue; }
 		TArray<uint8> Bytes;
 		if (!FFileHelper::LoadFileToArray(Bytes, *File)) { continue; }
 		std::string Error;
@@ -428,6 +469,8 @@ void AWbAudio::Tick(float DeltaTime)
 	{ WB_SCOPE(AudioTrains); Trains(Ear, Dt); }
 	{ WB_SCOPE(AudioBeds); Beds(Ear, Look, Height); }
 	{ WB_SCOPE(AudioLife); Life(Ear, Look, Height, Dt); }
+	{ WB_SCOPE(AudioModes); Modes(Ear, Dt); }
+	{ WB_SCOPE(AudioMusic); Music(); }
 	Interface(Dt);
 	Building();
 	{ WB_SCOPE(AudioCommit); Mixer->Commit(); }
@@ -512,6 +555,7 @@ void AWbAudio::Trains(const FVector& Ear, double Dt)
 	const TArray<FWbTrainState>& States = Render.GetTrains();
 	const TArray<FWbRailFrame>& Bodies = Render.GetBodies();
 	const FVector Origin = WbRail::Origin();
+	if (TrainTraction.Num() > 64) { TrainTraction.Reset(); }
 	struct FNear { int32 Index; double Dist; };
 	TArray<FNear> Near;
 	for (int32 i = 0; i < States.Num(); ++i)
@@ -544,7 +588,8 @@ void AWbAudio::Trains(const FVector& Ear, double Dt)
 		In.driverRadius = S.DriverRadius;
 		In.state = wba::TrainState(S.State);
 		const FString LocoName = S.LocoAsset.ToString();
-		In.traction = LocoName.Contains(TEXT("maglev")) ? 3 : LocoName.Contains(TEXT("electric")) ? 2 : LocoName.Contains(TEXT("diesel")) ? 1 : 0;
+		In.traction = TractionOf(LocoName);   // audio: emu_, hst_, dmu_ and shunters are not steam either
+		TrainTraction.Add(S.Id, LocoName.StartsWith(TEXT("hst_")) ? 5 : In.traction);
 		In.steam = In.traction == 0;
 		// Where every axle, coupling and door is: the vehicles' half lengths follow from the spacing of their centres.
 		double Behind = LocoHalf, Half = LocoHalf;
@@ -680,6 +725,44 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 	Murmur.width = 0.8f;
 	Murmur.lowpass = 1800.0f + 1400.0f * (1.0f - High);   // a crowd far enough off that no word comes through
 	Mixer->SetLoop(Key(KVillage, 0), Murmur);
+
+	// audio (night 4): the town of its era (hooves and voices; motors; a modern hum; the quiet city), a soft bed from high up
+	{
+		const int32 Year = SoundYear();
+		const char* Town = Year < 1912 ? "amb/town_old_loop" : Year < 1965 ? "amb/town_mid_loop" : Year < 2030 ? "amb/town_modern_loop" : "amb/town_future_loop";
+		if (Mixer->HasClip(Town))
+		{
+			wba::LoopIn L;
+			L.clip = Town;
+			L.gain = T.F(TEXT("audio.town"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms(Town), 1e-4f) * 0.32f * FMath::Clamp(Vi * 1.3f, 0.0f, 1.0f) * (1.0f - 0.6f * Smooth01(30.0f, 500.0f, H));
+			L.width = 1.0f;
+			L.lowpass = 4000.0f + 12000.0f * (1.0f - High);
+			L.attack = 3.0f;
+			L.release = 4.0f;
+			Mixer->SetLoop(Key(KTown, uint32(Year < 1912 ? 0 : Year < 1965 ? 1 : Year < 2030 ? 2 : 3)), L);
+		}
+		// Open water all round: waves and gulls.
+		const float SeaShare = Smooth01(0.35f, 0.8f, W);
+		if (SeaShare > 0.0f && Mixer->HasClip("amb/sea_loop"))
+		{
+			wba::LoopIn L;
+			L.clip = "amb/sea_loop";
+			L.gain = T.F(TEXT("audio.sea"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/sea_loop"), 1e-4f) * 0.4f * SeaShare * (1.0f - 0.5f * High);
+			L.width = 1.0f;
+			L.attack = 3.0f;
+			Mixer->SetLoop(Key(KSea, 0), L);
+		}
+		// From far up: a soft, wide air.
+		if (High > 0.0f && Mixer->HasClip("amb/high_wind_loop"))
+		{
+			wba::LoopIn L;
+			L.clip = "amb/high_wind_loop";
+			L.gain = T.F(TEXT("audio.high"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/high_wind_loop"), 1e-4f) * 0.22f * High;
+			L.width = 1.0f;
+			L.attack = 3.0f;
+			Mixer->SetLoop(Key(KHigh, 0), L);
+		}
+	}
 
 	// The church tower's clock strikes now and then (game time: never while paused), heard over the village.
 	{
@@ -986,7 +1069,9 @@ void AWbAudio::Interface(double Dt)
 	Mixer->SetBus(wba::Bus::Effects, Curve(Vol[1]));
 	Mixer->SetBus(wba::Bus::Ambience, Curve(Vol[2]));
 	Mixer->SetBus(wba::Bus::Ui, Curve(Vol[3]));
-	Mixer->SetBus(wba::Bus::Music, Curve(Vol[4]));
+	// audio (night 4): the pieces are levelled at about -19 LUFS; in a game they sit a little under the world (which plays at
+	// about -27 LUFS from the game camera), on the main menu, with nothing else to hear, a little higher.
+	Mixer->SetBus(wba::Bus::Music, Curve(Vol[4]) * (MusicSet == TEXT("menu") ? T.F(TEXT("audio.music_menu"), 0.3f) : T.F(TEXT("audio.music_level"), 0.16f)));
 	// Paused: the game's clock stands.
 	const FWbSimBridge* Bridge = AWbGameMode::GetSim(this);
 	Mixer->SetPaused(Bridge && Bridge->GetSpeed() <= 0.0);
@@ -1011,7 +1096,17 @@ void AWbAudio::Interface(double Dt)
 		switch (E.Type)
 		{
 		case 3:   // TrainWhistle: b 0 = about to depart: the guard, then the engine's answer
-			Mixer->Cue(E.A, E.B == 0 ? wba::TrainCue::Guard : wba::TrainCue::Whistle);
+		{
+			const uint8* Tr = TrainTraction.Find(E.A);
+			if (Tr && *Tr != 0) { ModeEvent(E.Type, E.A, E.B, LastEar); }   // audio: a diesel's or an electric's horn, a maglev's chime
+			else { Mixer->Cue(E.A, E.B == 0 ? wba::TrainCue::Guard : wba::TrainCue::Whistle); }
+			break;
+		}
+		case 7: case 60: case 120: case 140:   // a vehicle bought: its engine starts in the depot (heard as the company's own act)
+		case 20: case 66:                      // broke down
+		case 128:                              // a ship sounds its horn
+		case 142: case 143:                    // an aircraft takes off, lands
+			ModeEvent(E.Type, E.A, E.B, LastEar);
 			break;
 		case 6:   // CargoDelivered: money arrives
 			if (E.Value > 0) { Mixer->Ui(wba::UiSound::Money, FMath::Clamp(0.55f + 0.15f * FMath::LogX(10.0f, float(FMath::Max<int64>(E.Value, 1))) / 3.0f, 0.5f, 1.0f)); }
@@ -1045,6 +1140,15 @@ void AWbAudio::Building()
 			S.delay = Laid[k].Delay;
 			S.send = 0.12f;
 			Mixer->Shot(S);
+			// audio (night 4): the recorded rail going down (or torn up) on the first piece and every fourth after
+			if (k % 4 == 0)
+			{
+				wba::ShotIn R = S;
+				R.group = Laid[k].bRemove ? "build/demolish_02" : "build/rail_lay_";
+				R.gain = FWbTune::Get().F(TEXT("audio.build_rec"), 1.0f) * (Laid[k].bRemove ? 0.35f : 0.45f);
+				R.maxLen = 1.6f;
+				if (Laid[k].bRemove || Mixer->HasGroup(R.group)) { Mixer->Shot(R); }
+			}
 		}
 		Mixer->Ui(wba::UiSound::Confirm, 0.6f);
 		bDragOk = false;    // the release that started it makes no second sound
@@ -1083,4 +1187,352 @@ void AWbAudio::Building()
 		Mixer->Ui(wba::UiSound::Confirm, 0.6f);
 	}
 	bWasDragging = bDragging;
+}
+
+// ================================================================================================ audio (night 4)
+
+int32 AWbAudio::SoundYear() const
+{
+	// The game's year as the look publishes it (AWbRailWorld::ApplyEraLook sets wx.year).
+	const int32 Year = FMath::RoundToInt32(FWbTune::Get().F(TEXT("wx.year"), 0.0f));
+	return Year > 1000 ? Year : 1905;
+}
+
+// ------------------------------------------------------------------------------------------------ music
+
+void AWbAudio::Music()
+{
+	const FWbTune& T = FWbTune::Get();
+	// A capture has no music unless asked (the film lays its own); nor does a game without staged pieces.
+	if (MusicFiles.Num() == 0 || (bOffline && T.F(TEXT("audio.music_capture"), 0.0f) <= 0.0f)) { return; }
+	bool bMenu = false;
+	if (UWbUiSubsystem* UiSys = GetWorld()->GetSubsystem<UWbUiSubsystem>())
+	{
+		if (const FWbUi* Ui = UiSys->GetUi()) { bMenu = Ui->bStartScreen; }
+	}
+	const int32 Year = SoundYear();
+	const FString Set = bMenu ? TEXT("menu") : Year < 1900 ? TEXT("victorian") : Year < 1950 ? TEXT("wire") : Year < 1980 ? TEXT("mid") : Year < 2020 ? TEXT("late") : TEXT("future");
+	auto InSet = [](const FString& Piece, const FString& S)
+	{
+		if (S == TEXT("menu")) { return Piece.StartsWith(TEXT("menu_")); }
+		if (S == TEXT("victorian")) { return Piece.StartsWith(TEXT("victorian_")); }
+		if (S == TEXT("wire")) { return Piece.StartsWith(TEXT("edwardian_")) || Piece.StartsWith(TEXT("interwar_")); }
+		if (S == TEXT("mid")) { return Piece.StartsWith(TEXT("midcentury_")); }
+		if (S == TEXT("late")) { return Piece.StartsWith(TEXT("late_")); }
+		return Piece.StartsWith(TEXT("future_"));
+	};
+	if (Set != MusicSet)
+	{
+		const bool bWasMenu = MusicSet == TEXT("menu") || MusicSet.IsEmpty();
+		const bool bToMenu = Set == TEXT("menu");
+		if (bWasMenu || bToMenu)
+		{
+			// From the menu into a game (or back): the piece playing fades, the new one comes after a breath.
+			if (bMusicPlaying) { Mixer->PlayMusic(nullptr, 4.0f); }
+			bMusicPlaying = false;
+			MusicNextAt = Clock + (MusicSet.IsEmpty() ? 1.5 : bToMenu ? 2.0 : 6.0);
+		}
+		// From one era into the next: the piece playing ends as written; the next one is of the new era.
+		MusicSet = Set;
+	}
+	// The piece read off disk: it plays (unless the set changed while it was read).
+	if (bMusicLoading && MusicLoad.IsReady())
+	{
+		bMusicLoading = false;
+		std::shared_ptr<const wba::Track> Track = MusicLoad.Get();
+		MusicLoad = TFuture<std::shared_ptr<const wba::Track>>();
+		if (Track && InSet(UTF8_TO_TCHAR(Track->name.c_str()), MusicSet))
+		{
+			Mixer->PlayMusic(Track, 3.0f, 0.0f);
+			MusicHeld.Add(Track);
+			bMusicPlaying = true;
+			MusicStartedAt = Clock;
+			UE_LOG(LogWb, Display, TEXT("LogWb: audio: music %s (%.0f s)"), UTF8_TO_TCHAR(Track->name.c_str()), double(Track->Frames()) / wba::kRate);
+		}
+		else { MusicNextAt = Clock + 1.0; }
+		// The pieces before last are let go on a worker thread (each is some 20 MB).
+		while (MusicHeld.Num() > 2)
+		{
+			std::shared_ptr<const wba::Track> Old = MusicHeld[0];
+			MusicHeld.RemoveAt(0);
+			Async(EAsyncExecution::ThreadPool, [Old]() mutable { Old.reset(); });
+		}
+	}
+	// A piece ended: a rest, then the next (the menu's theme comes round again sooner).
+	if (bMusicPlaying && Clock - MusicStartedAt > 2.0 && Mixer->MusicLeft() <= 0.0)
+	{
+		bMusicPlaying = false;
+		const bool bMenuSet = MusicSet == TEXT("menu");
+		MusicNextAt = Clock + (bMenuSet ? 4.0 : double(T.F(TEXT("audio.music_rest_min"), 30.0f)) + Rand() * double(T.F(TEXT("audio.music_rest_more"), 60.0f)));
+	}
+	if (!bMusicPlaying && !bMusicLoading && Clock >= MusicNextAt)
+	{
+		TArray<FString> Pick;
+		for (const FString& F : MusicFiles) { if (InSet(F, MusicSet) && F != MusicLast) { Pick.Add(F); } }
+		if (Pick.Num() == 0) { for (const FString& F : MusicFiles) { if (InSet(F, MusicSet)) { Pick.Add(F); } } }
+		if (Pick.Num() == 0) { MusicNextAt = Clock + 30.0; return; }
+		// The menu opens on its theme; a game picks among its era's pieces.
+		FString Name = Pick[FMath::Min(int32(Rand() * Pick.Num()), Pick.Num() - 1)];
+		if (MusicSet == TEXT("menu") && MusicLast.IsEmpty() && Pick.Contains(TEXT("menu_theme"))) { Name = TEXT("menu_theme"); }
+		MusicLast = Name;
+		const FString Path = Wb::DataDir() / TEXT("sound") / TEXT("music") / (Name + TEXT(".wav"));
+		bMusicLoading = true;
+		MusicLoad = Async(EAsyncExecution::ThreadPool, [Path, Name]() -> std::shared_ptr<const wba::Track>
+		{
+			TArray<uint8> Bytes;
+			if (!FFileHelper::LoadFileToArray(Bytes, *Path)) { return nullptr; }
+			std::shared_ptr<wba::Track> Track = std::make_shared<wba::Track>();
+			Track->name = TCHAR_TO_UTF8(*Name);
+			std::string Error;
+			if (!wba::ParseTrack(Bytes.GetData(), size_t(Bytes.Num()), *Track, &Error)) { return nullptr; }
+			return Track;
+		});
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ the other modes
+
+void AWbAudio::Modes(const FVector& Ear, double Dt)
+{
+	AWbRailWorld* Rail = AWbRailWorld::Get(this);
+	if (!Rail) { return; }
+	const FWbTune& T = FWbTune::Get();
+	auto Norm = [this](const char* Clip) { const float R = Mixer->ClipRms(Clip); return R > 1e-5f ? 0.1f / R : 0.0f; };   // to -20 dBFS RMS, as the steam recordings
+	auto Track = [this, Dt](uint32 Id, double Rolled) -> double
+	{
+		FMover& M = Movers.FindOrAdd(Id);
+		const double Step = Rolled - M.Rolled;
+		const double Vel = (M.LastSeen > 0.0 && Dt > 1e-4 && FMath::Abs(Step) < 200.0) ? FMath::Abs(Step) / Dt : 0.0;
+		M.Speed += (Vel - M.Speed) * FMath::Clamp(Dt * 3.0, 0.0, 1.0);
+		M.Rolled = Rolled;
+		M.LastSeen = Clock;
+		return M.Speed;
+	};
+	struct FNear { int32 Index; double Dist; };
+
+	// The company's road vehicles: the nearest four, each its engine (or a horse's hooves and wheels).
+	{
+		const TArray<FWbTraffic::FFleetCar>& Fleet = Rail->GetSoundTraffic().GetFleet();
+		TArray<FNear> Near;
+		for (int32 i = 0; i < Fleet.Num(); ++i)
+		{
+			const double D = FVector::Dist(Fleet[i].Pos, Ear);
+			if (D < 450.0 && Fleet[i].bVisible) { Near.Add({ i, D }); }
+		}
+		Near.Sort([](const FNear& A, const FNear& B) { return A.Dist < B.Dist; });
+		for (int32 n = 0; n < Near.Num() && n < 4; ++n)
+		{
+			const FWbTraffic::FFleetCar& C = Fleet[Near[n].Index];
+			const double Speed = Track(0x10000000u ^ C.Id, C.Rolled);
+			const FString A = C.Asset.ToString();
+			const int32 Y = AssetYear(A);
+			const bool bHorse = A.Contains(TEXT("horse"));
+			const char* Clip = bHorse ? "road/horse_cart_loop" : (A.Contains(TEXT("_ev")) || Y >= 2024) ? "road/ev_loop" : A.StartsWith(TEXT("bus")) || A.StartsWith(TEXT("coach")) ? (Y < 1940 ? "road/lorry_early_loop" : "road/bus_loop") : Y < 1950 ? "road/lorry_early_loop" : "road/lorry_modern_loop";   // car_old_loop is not even enough to loop under a moving vehicle
+			if (!Mixer->HasClip(Clip)) { continue; }
+			const float Run = FMath::Clamp(float(Speed) / 12.0f, 0.0f, 1.0f);
+			wba::LoopIn L;
+			L.clip = Clip;
+			L.bus = wba::Bus::Effects;
+			L.positional = true;
+			L.pos = V(C.Pos + FVector(0, 0, 1.0));
+			L.gain = T.F(TEXT("audio.road"), 1.0f) * Norm(Clip) * (bHorse ? 0.7f * FMath::Clamp(float(Speed) / 1.2f, 0.0f, 1.0f) : (FCStringAnsi::Strstr(Clip, "ev_") ? 0.25f : 0.55f) * (0.35f + 0.65f * Run));
+			L.rate = bHorse ? FMath::Clamp(float(Speed) / 1.6f, 0.7f, 1.3f) : 0.85f + 0.3f * Run;
+			L.ref = 10.0f;
+			L.maxDist = 450.0f;
+			L.width = 0.2f;
+			L.send = 0.15f;
+			L.attack = 0.4f;
+			L.release = 0.8f;
+			Mixer->SetLoop(Key(KRoad, C.Id), L);
+		}
+	}
+
+	// Ships: the engine (a steamer's beat, a motor barge's thud), and the water at the quay while it lies there.
+	{
+		const TArray<FWbShipView>& Ships = Rail->GetSoundShips();
+		TArray<FNear> Near;
+		for (int32 i = 0; i < Ships.Num(); ++i)
+		{
+			const FVector P(Ships[i].Pos.X, Ships[i].Pos.Y, Ships[i].WaterZ + 2.0);
+			const double D = FVector::Dist(P, Ear);
+			if (D < 900.0 && Ships[i].bVisible) { Near.Add({ i, D }); }
+		}
+		Near.Sort([](const FNear& A, const FNear& B) { return A.Dist < B.Dist; });
+		for (int32 n = 0; n < Near.Num() && n < 3; ++n)
+		{
+			const FWbShipView& Sh = Ships[Near[n].Index];
+			const FVector P(Sh.Pos.X, Sh.Pos.Y, Sh.WaterZ + 2.0);
+			const FString A = Sh.Asset.ToString();
+			const int32 Y = AssetYear(A);
+			const char* Clip = (Y > 0 && Y < 1950) || A.Contains(TEXT("steamer")) ? "ship/steamer_loop" : "ship/diesel_boat_loop";
+			const float Run = FMath::Clamp(float(FMath::Abs(Sh.Speed)) / 5.0f, 0.0f, 1.0f);
+			if (Mixer->HasClip(Clip))
+			{
+				wba::LoopIn L;
+				L.clip = Clip;
+				L.bus = wba::Bus::Effects;
+				L.positional = true;
+				L.pos = V(P);
+				L.gain = T.F(TEXT("audio.ship"), 1.0f) * Norm(Clip) * 0.6f * (Sh.bBerthed ? 0.3f : 0.4f + 0.6f * Run);
+				L.rate = 0.9f + 0.18f * Run;
+				L.ref = 18.0f;
+				L.maxDist = 900.0f;
+				L.width = 0.4f;
+				L.send = 0.25f;
+				Mixer->SetLoop(Key(KShip, Sh.Id), L);
+			}
+			if (Sh.bBerthed && Mixer->HasClip("ship/water_quay_loop") && Near[n].Dist < 250.0)
+			{
+				wba::LoopIn W;
+				W.clip = "ship/water_quay_loop";
+				W.bus = wba::Bus::Ambience;
+				W.positional = true;
+				W.pos = V(P);
+				W.gain = T.F(TEXT("audio.quay"), 1.0f) * Norm("ship/water_quay_loop") * 0.4f;
+				W.ref = 8.0f;
+				W.maxDist = 250.0f;
+				W.width = 0.8f;
+				Mixer->SetLoop(Key(KQuay, Sh.Id), W);
+			}
+		}
+	}
+
+	// Aircraft: the engines as they work (taxiing low, the climb full), heard far.
+	{
+		const TArray<FWbAircraftView>& Air = Rail->GetSoundAircraft();
+		TArray<FNear> Near;
+		for (int32 i = 0; i < Air.Num(); ++i)
+		{
+			const double D = FVector::Dist(Air[i].Pos, Ear);
+			if (D < 4000.0 && Air[i].bVisible && !Air[i].bAtStand && Air[i].Phase != 0) { Near.Add({ i, D }); }
+		}
+		Near.Sort([](const FNear& A, const FNear& B) { return A.Dist < B.Dist; });
+		for (int32 n = 0; n < Near.Num() && n < 3; ++n)
+		{
+			const FWbAircraftView& Ac = Air[Near[n].Index];
+			const char* Clip = Ac.bJet ? "air/jet_far_loop" : "air/prop_loop";
+			if (!Mixer->HasClip(Clip)) { continue; }
+			const float Power = FMath::Clamp(float(Ac.Power), 0.0f, 1.0f);
+			wba::LoopIn L;
+			L.clip = Clip;
+			L.bus = wba::Bus::Effects;
+			L.positional = true;
+			L.pos = V(Ac.Pos + FVector(0, 0, 3.0));
+			L.gain = T.F(TEXT("audio.air"), 1.0f) * Norm(Clip) * 0.8f * (0.25f + 0.75f * Power);
+			L.rate = 0.88f + 0.2f * Power;
+			L.ref = 60.0f;
+			L.maxDist = 4000.0f;
+			L.lowpass = Near[n].Dist > 900.0 ? 2500.0f : 0.0f;
+			L.width = 0.3f;
+			L.send = 0.3f;
+			L.attack = 1.0f;
+			L.release = 2.5f;
+			Mixer->SetLoop(Key(KAir, Ac.Id), L);
+		}
+	}
+	// Forget whoever has gone.
+	if (Movers.Num() > 64)
+	{
+		for (auto It = Movers.CreateIterator(); It; ++It) { if (Clock - It->Value.LastSeen > 5.0) { It.RemoveCurrent(); } }
+	}
+}
+
+bool AWbAudio::VehiclePos(uint8 Type, uint32 Id, FVector& OutPos) const
+{
+	const AWbRailWorld* Rail = AWbRailWorld::Get(this);
+	if (!Rail) { return false; }
+	switch (Type)
+	{
+	case 3: case 7: case 20:
+	{
+		const FWbTrainRender& Render = Rail->GetTrainRender();
+		const TArray<FWbRailFrame>& Bodies = Render.GetBodies();
+		for (const FWbTrainState& S : Render.GetTrains())
+		{
+			if (S.Id == Id && S.NumVehicles > 0 && Bodies.IsValidIndex(S.FirstVehicle)) { OutPos = Bodies[S.FirstVehicle].O + WbRail::Origin() + FVector(0, 0, 3.0); return true; }
+		}
+		return false;
+	}
+	case 60: case 66:
+		for (const FWbTraffic::FFleetCar& C : Rail->GetSoundTraffic().GetFleet()) { if (C.Id == Id) { OutPos = C.Pos + FVector(0, 0, 1.0); return true; } }
+		return false;
+	case 120: case 128:
+		for (const FWbShipView& Sh : Rail->GetSoundShips()) { if (Sh.Id == Id) { OutPos = FVector(Sh.Pos.X, Sh.Pos.Y, Sh.WaterZ + 4.0); return true; } }
+		return false;
+	case 140: case 142: case 143:
+		for (const FWbAircraftView& Ac : Rail->GetSoundAircraft()) { if (Ac.Id == Id) { OutPos = Ac.Pos + FVector(0, 0, 3.0); return true; } }
+		return false;
+	default:
+		return false;
+	}
+}
+
+void AWbAudio::ModeEvent(uint8 Type, uint32 A, uint32 B, const FVector& Ear)
+{
+	const FWbTune& T = FWbTune::Get();
+	wba::ShotIn S;
+	S.bus = wba::Bus::Effects;
+	FVector P;
+	const bool bAt = VehiclePos(Type, A, P);
+	S.pos = V(bAt ? P : Ear);
+	S.positional = bAt;
+	S.gainJitter = 0.1f;
+	switch (Type)
+	{
+	case 3:   // a train that is not steam, leaving or warning: its horn (a maglev chimes at the platform)
+	{
+		const uint8* Tr = TrainTraction.Find(A);
+		const uint8 K = Tr ? *Tr : 1;
+		if (K == 3) { if (B != 0) { return; } S.group = "train/chime_maglev_"; S.ref = 25.0f; }
+		else { S.group = K == 5 ? "train/horn_hst_" : "train/horn_diesel_"; S.ref = 45.0f; }
+		S.gain = T.F(TEXT("audio.horn"), 1.0f) * 0.55f;
+		S.maxDist = 2500.0f;
+		S.send = 0.4f;
+		S.pitchJitter = 0.02f;
+		break;
+	}
+	case 7: case 60: case 120: case 140:   // bought: the company's own act, heard whatever the camera
+		S.group = "build/new_vehicle_";
+		S.positional = false;
+		S.bus = wba::Bus::Ui;
+		S.gain = T.F(TEXT("audio.bought"), 1.0f) * 0.35f;
+		S.maxLen = 2.5f;
+		break;
+	case 20: case 66:   // broke down
+		if (!bAt) { return; }
+		S.group = "road/breakdown_";
+		S.gain = T.F(TEXT("audio.breakdown"), 1.0f) * 0.6f;
+		S.ref = 25.0f;
+		S.maxDist = 900.0f;
+		break;
+	case 128:   // a ship's horn: a steam whistle before 1950
+	{
+		if (!bAt) { return; }
+		int32 Y = 0;
+		for (const FWbShipView& Sh : AWbRailWorld::Get(this)->GetSoundShips()) { if (Sh.Id == A) { Y = AssetYear(Sh.Asset.ToString()); break; } }
+		S.group = Y > 0 && Y < 1950 ? "ship/steamer_whistle_" : "ship/horn_";
+		S.gain = T.F(TEXT("audio.horn"), 1.0f) * 0.6f;
+		S.ref = 90.0f;
+		S.maxDist = 3000.0f;
+		S.send = 0.5f;
+		break;
+	}
+	case 142: case 143:   // take-off and landing
+	{
+		if (!bAt) { return; }
+		bool bJet = true;
+		for (const FWbAircraftView& Ac : AWbRailWorld::Get(this)->GetSoundAircraft()) { if (Ac.Id == A) { bJet = Ac.bJet; break; } }
+		if (Type == 143 && !bJet) { return; }
+		S.group = Type == 142 ? (bJet ? "air/jet_takeoff_" : "air/prop_takeoff_") : "air/jet_landing_";
+		S.gain = T.F(TEXT("audio.air"), 1.0f) * 0.7f;
+		S.ref = 120.0f;
+		S.maxDist = 5000.0f;
+		S.send = 0.35f;
+		S.pitchJitter = 0.02f;
+		break;
+	}
+	default:
+		return;
+	}
+	if (Mixer->HasGroup(S.group)) { Mixer->Shot(S); }
 }

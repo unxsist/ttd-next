@@ -18,6 +18,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+
+#include <atomic>
 #include "WbRoads.h"
 #include "WbRailSim.h"   // the core's roads (WB_HAVE_ROAD_GEOM: roads in eight directions, api.md 24)
 
@@ -258,6 +260,14 @@ private:
 		return BusyMap.IsValidIndex(I) ? int32(BusyMap[I]) : 0;
 	}
 	void Populate(const wb::Snapshot& Snapshot);
+	// roads-engine: a town that grew past another thousand (or shrank) is topped up or thinned out of sight on its own; the
+	// roads' busy-ness is worked out on a worker (it walks every tile of the map) and swapped in when done.
+	void TownCounts(int32 TownIndex, const wb::Snapshot& Snapshot, int32& OutMoving, int32& OutParked) const;
+	void RetownOne(int32 TownIndex, const wb::Snapshot& Snapshot);
+	void RemoveCars(const TArray<int32>& Sorted);   // indices, ascending
+	TArray<uint32> TownBucket;
+	struct FBusyJob { std::atomic<bool> bDone{ false }; TArray<uint16> Map; int32 W = 0; int32 Month = 0, Year = 0; };
+	TSharedPtr<FBusyJob, ESPMode::ThreadSafe> BusyJob;
 	// rail (the decades): cars parked nose-in on the towns' parking courts (the core's yards), apart from the street traffic.
 	void BuildCourts(const wb::Map& Map, const wb::Map* Older = nullptr);   // roads-engine: Older given: only its changed chunks
 	std::shared_ptr<const wb::MapSnapshot> CourtsKeep;

@@ -12,6 +12,7 @@
 #include "WbLife.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Tasks/Task.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -1396,23 +1397,67 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 		UE_LOG(LogWb, Display, TEXT("LogWb: traffic: drives %s"), bCoreLanes ? TEXT("the core's lanes (eight directions, arcs)") : TEXT("the tile net's ways"));
 	}
 	// The counts follow the decade and the towns' sizes (to the nearest thousand people).
+	// The vehicles follow the decade and the set of towns (a new town, or a new year: all placed again); a town that grew past
+	// another thousand people is topped up (or thinned) on its own (roads-engine: placing all 150 towns' vehicles again
+	// cost 150 ms a frame every 20 to 60 s on the region).
 	uint32 Sig = uint32(Year) * 2654435761u;
-	for (const wb::TownStatus& T : Snapshot.towns) { Sig = Sig * 16777619u + (T.population / 1000u) + T.id; }
-	// rail (the decades): how busy each road is (the core's, docs/core/api.md 17.7), again when the map or the year changes.
-	if (bBusyDirty || Year != BusyYear || int32(Snapshot.economy_month) != BusyMonth || BusyW == 0)
+	for (const wb::TownStatus& T : Snapshot.towns) { Sig = Sig * 16777619u + T.id; }
+	// rail (the decades): how busy each road is (the core's, docs/core/api.md 17.7), again when the map or the year changes,
+	// or once an economy month. roads-engine: it walks every tile of the map (60 ms on the region): after the first time it
+	// is worked out on a worker from a copy of the snapshot, and swapped in when it is done.
+	if (BusyJob && BusyJob->bDone.load())
+	{
+		BusyMap = MoveTemp(BusyJob->Map);
+		BusyW = BusyJob->W;
+		BusyJob.Reset();
+	}
+	if (!BusyJob && (bBusyDirty || Year != BusyYear || int32(Snapshot.economy_month) != BusyMonth || BusyW == 0))
 	{
 		BusySeen = Snapshot.map.get();
 		bBusyDirty = false;
 		BusyMonth = int32(Snapshot.economy_month);
 		BusyYear = Year;
-		std::vector<wb::u16> PerTile;
-		FWbRailSim::RoadTraffic(Snapshot, PerTile);
-		BusyMap.SetNumUninitialized(int32(PerTile.size()));
-		for (int32 I = 0; I < BusyMap.Num(); ++I) { BusyMap[I] = PerTile[size_t(I)]; }
-		BusyW = Snapshot.map ? Snapshot.map->map.width() : 0;
 		MotorShare = FWbRailSim::MotorSharePermille(Year);
+		const int32 W = Snapshot.map ? Snapshot.map->map.width() : 0;
+		if (BusyW == 0)
+		{
+			std::vector<wb::u16> PerTile;
+			FWbRailSim::RoadTraffic(Snapshot, PerTile);
+			BusyMap.SetNumUninitialized(int32(PerTile.size()));
+			for (int32 I = 0; I < BusyMap.Num(); ++I) { BusyMap[I] = PerTile[size_t(I)]; }
+			BusyW = W;
+		}
+		else
+		{
+			TSharedPtr<FBusyJob, ESPMode::ThreadSafe> Job = MakeShared<FBusyJob, ESPMode::ThreadSafe>();
+			Job->W = W;
+			BusyJob = Job;
+			std::shared_ptr<const wb::Snapshot> Copy = std::make_shared<const wb::Snapshot>(Snapshot);
+			UE::Tasks::Launch(UE_SOURCE_LOCATION, [Job, Copy]()
+			{
+				std::vector<wb::u16> PerTile;
+				FWbRailSim::RoadTraffic(*Copy, PerTile);
+				Job->Map.SetNumUninitialized(int32(PerTile.size()));
+				for (int32 I = 0; I < Job->Map.Num(); ++I) { Job->Map[I] = PerTile[size_t(I)]; }
+				Job->bDone.store(true);
+			});
+		}
 	}
-	if (Sig != PopulatedFor) { PopulatedFor = Sig; Populate(Snapshot); }
+	if (Sig != PopulatedFor)
+	{
+		PopulatedFor = Sig;
+		Populate(Snapshot);
+		TownBucket.SetNum(int32(Snapshot.towns.size()));
+		for (int32 T = 0; T < TownBucket.Num(); ++T) { TownBucket[T] = Snapshot.towns[size_t(T)].population / 1000u; }
+	}
+	else if (TownBucket.Num() == int32(Snapshot.towns.size()))
+	{
+		for (int32 T = 0; T < TownBucket.Num(); ++T)
+		{
+			const uint32 Now2 = Snapshot.towns[size_t(T)].population / 1000u;
+			if (Now2 != TownBucket[T]) { TownBucket[T] = Now2; RetownOne(T, Snapshot); }
+		}
+	}
 	if (Snapshot.map && (Year != CourtsYear || (Snapshot.map.get() != CourtsSeen && FPlatformTime::Seconds() - CourtsAt > 1.0)))
 	{
 		CourtsYear = Year;
@@ -1536,6 +1581,117 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 }
 
 // ---- The towns' vehicles: how many, and where they start ---------------------------------------------------
+
+void FWbTraffic::TownCounts(int32 TownIndex, const wb::Snapshot& Snapshot, int32& OutMoving, int32& OutParked) const
+{
+	// As Populate counts them (keep the two the same).
+	const double Moving = Year < 1918 ? 0.8 : Year < 1950 ? 6.0 : Year < 1990 ? 14.0 : 18.0;
+	const double Parked = Year < 1918 ? 0.4 : Year < 1950 ? 5.0 : Year < 1990 ? 20.0 : 26.0;
+	const double Scale = FWbTune::Get().F(TEXT("traffic.scale"), 1.0f);
+	const FTown& Town = Towns[TownIndex];
+	const int32 Population = int32(Snapshot.towns[size_t(TownIndex)].population);
+	OutMoving = FMath::Min(FMath::RoundToInt32(Population * Moving * Scale / 1000.0), FMath::Min(300, Town.Tiles.Num() / 2));
+	if (BusyMap.Num() > 0)
+	{
+		const double Dwell = FWbTune::Get().F(TEXT("traffic.dwell_s"), 2.0f);
+		double PerHour = 0.0;
+		for (const int32 I : Town.Tiles) { PerHour += BusyOf(I); }
+		OutMoving = FMath::Min(FMath::RoundToInt32(PerHour * MotorShare / 1000.0 * Dwell / 3600.0 * Scale), FMath::Min(300, Town.Tiles.Num() / 2));
+	}
+	OutParked = FMath::Min(FMath::RoundToInt32(Population * Parked * Scale / 1000.0), FMath::Min(500, Town.Kerbs.Num()));
+}
+
+void FWbTraffic::RemoveCars(const TArray<int32>& Sorted)
+{
+	if (Sorted.Num() == 0) { return; }
+	// New indices for those that stay; the boxes' lists follow.
+	TArray<int32> NewIndex;
+	NewIndex.SetNumUninitialized(Cars.Num());
+	int32 Next = 0, R = 0;
+	for (int32 I = 0; I < Cars.Num(); ++I)
+	{
+		if (R < Sorted.Num() && Sorted[R] == I) { NewIndex[I] = INDEX_NONE; ++R; continue; }
+		NewIndex[I] = Next++;
+	}
+	for (TPair<int32, FJunctionBox>& Pair : Boxes)
+	{
+		for (int32 K = Pair.Value.Waiting.Num() - 1; K >= 0; --K) { const int32 N = NewIndex.IsValidIndex(Pair.Value.Waiting[K]) ? NewIndex[Pair.Value.Waiting[K]] : INDEX_NONE; if (N == INDEX_NONE) { Pair.Value.Waiting.RemoveAt(K); } else { Pair.Value.Waiting[K] = N; } }
+		for (int32 K = Pair.Value.Inside.Num() - 1; K >= 0; --K) { const int32 N = NewIndex.IsValidIndex(Pair.Value.Inside[K]) ? NewIndex[Pair.Value.Inside[K]] : INDEX_NONE; if (N == INDEX_NONE) { Pair.Value.Inside.RemoveAt(K); } else { Pair.Value.Inside[K] = N; } }
+	}
+	for (int32 K = Sorted.Num() - 1; K >= 0; --K)
+	{
+		FCar& Car = Cars[Sorted[K]];
+		if (Car.Kerb != INDEX_NONE && !Car.bCourt) { KerbsTaken.Remove(Car.Kerb); }
+		HideParked(Car);
+		Cars.RemoveAt(Sorted[K], EAllowShrinking::No);
+	}
+}
+
+void FWbTraffic::RetownOne(int32 TownIndex, const wb::Snapshot& Snapshot)
+{
+	if (!Towns.IsValidIndex(TownIndex) || TownIndex >= RealTowns) { return; }
+	int32 WantMoving = 0, WantParked = 0;
+	TownCounts(TownIndex, Snapshot, WantMoving, WantParked);
+	int32 HaveMoving = 0, HaveParked = 0;
+	TArray<int32> Drop;
+	for (int32 I = 0; I < Cars.Num(); ++I)
+	{
+		const FCar& C = Cars[I];
+		if (C.Town != TownIndex) { continue; }
+		const bool bP = C.State == ECar::Parked;
+		const int32 Have = bP ? ++HaveParked : ++HaveMoving;
+		// Too many now: those beyond the count go, but only out of sight.
+		if (Have > (bP ? WantParked : WantMoving) && !InView(C.Pos, 40.0)) { Drop.Add(I); }
+	}
+	RemoveCars(Drop);
+	// Too few: new ones out of sight (Place keeps them out of view), parked ones at free kerbs.
+	TArray<int32> Choice;
+	TArray<float> Weights;
+	float Total = 0.0f;
+	for (int32 K = 0; K < Kinds.Num(); ++K) { if (Year >= Kinds[K].From && Year <= Kinds[K].To) { Choice.Add(K); Weights.Add(Kinds[K].Weight); Total += Kinds[K].Weight; } }
+	if (Choice.Num() == 0) { return; }
+	const FTown& Town = Towns[TownIndex];
+	for (int32 N = 0; N < (WantMoving - HaveMoving) + (WantParked - HaveParked); ++N)
+	{
+		const bool bParkedNew = N >= WantMoving - HaveMoving;
+		FCar Car;
+		Car.Town = TownIndex;
+		Car.Uid = NextUid++;
+		Car.Rng = (Car.Uid * 2654435761u) ^ 0x9E3779B9u;
+		if (Car.Rng == 0) { Car.Rng = 1; }
+		Car.Paint = uint8(Rand01(Car.Rng) * 255.0f);
+		Car.Desire = 0.88f + 0.22f * Rand01(Car.Rng);
+		Car.MLane = uint8(Car.Desire > 1.06f ? 2 : Car.Desire > 0.98f ? 1 : 0);
+		Car.Park = 20.0f + 100.0f * Rand01(Car.Rng);
+		float Pick = Rand01(Car.Rng) * Total;
+		Car.Kind = Choice.Last();
+		for (int32 C = 0; C < Choice.Num(); ++C) { Pick -= Weights[C]; if (Pick <= 0.0f) { Car.Kind = Choice[C]; break; } }
+		if (bParkedNew)
+		{
+			if (Town.Kerbs.Num() == 0) { break; }
+			bool bOk = false;
+			for (int32 Try = 0; Try < 6 && !bOk; ++Try)
+			{
+				const int32 I = Town.Kerbs[FMath::Min(int32(Rand01(Car.Rng) * Town.Kerbs.Num()), Town.Kerbs.Num() - 1)];
+				const FWbRoadTile& T = Net.Tiles()[I];
+				if (T.Degree() != 2 || T.Class < 2 || InView(T.Centre(), 40.0)) { continue; }
+				const int32 In = Rand01(Car.Rng) < 0.5f ? ((T.Edges & 1) ? 0 : 1) : ((T.Edges & 1) ? 2 : 3);
+				if (KerbsTaken.Contains(I * 4 + In)) { continue; }
+				KerbsTaken.Add(I * 4 + In);
+				Car.Kerb = I * 4 + In;
+				Car.State = ECar::Parked;
+				Car.Lat = FWbRoadNet::LaneOffset(T) * 0.55 + Kinds[Car.Kind].Width * 0.5;
+				StartAt(Car, I, In, Opposite(In), Net.WayLength(T, In, Opposite(In)) * (0.3 + 0.4 * Rand01(Car.Rng)));
+				Car.Park = 30.0f + 300.0f * Rand01(Car.Rng);
+				bOk = true;
+			}
+			if (!bOk) { continue; }
+		}
+		else if (!Place(Car)) { continue; }
+		Car.bActive = false;   // the next look at the view shows it (and draws a parked one)
+		Cars.Add(MoveTemp(Car));
+	}
+}
 
 void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 {

@@ -3183,7 +3183,7 @@ a platform end, and double track into a station.
 - **The door.** It goes on the edge whose stub to existing track within three tiles is shortest. Among stubs as long, the door nearest the track wins, then the pointer's edge. A door that already meets track going straight on needs no stub.
 - **The stub.** It is laid with kinks. It leaves the door straight on or at 45 degrees, never crosses the depot's own tile, and meets the track at 45 degrees or less (points there).
 - **No track within three tiles.** The door goes on the pointer's edge, with no stub.
-- **Building it.** The engine executes `depot`, then `stub`: two commands, two undo steps.
+- **Building it.** The engine executes `depot`, then `stub`: two commands, two undo steps. The stub plans on its own before the depot exists. It runs level from the track it joins, the depot stands at that level (`DepotPick::level`, in a cutting or on a bank), and it never relays the line it joins.
 
 ### 25.14 Train crashes
 

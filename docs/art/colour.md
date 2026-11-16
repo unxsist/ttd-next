@@ -271,3 +271,8 @@ whether there is colour, the eye says whether it is real.
   too high for where the frame's ground actually sits, or `ground.lod` does not reach Tune7 live in Shipping. Next run:
   a still with the LOD on and off fully out (look for the dropped second grass photograph), then the 2x2 shading-rate
   build (`WB_TERRAIN_SHADING_RATE`), which is the lever for the 3 to 4 ms base pass at 900 m.
+- **Winter water** (vehicles-engine's v0.5f winter showcases): ponds, canals and quay basins drew as flat bright green
+  slabs in snow: the terrain kept snow off a water bed only through the kind map's shore distance, which they do not
+  carry, so the bed took snow and green water over a white bed glowed. Fixed on pass5/colour earlier (no snow on a
+  Water-kind tile), not yet proven: it missed the cut-off. Prove it (a game run with `-season=0.8`, count
+  "Failed to compile Material") and hand it to the integrator first thing.

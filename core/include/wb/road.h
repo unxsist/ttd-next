@@ -184,6 +184,67 @@ inline i32 road_step_motorway(const Map& map, const RoadStep& s) {
 constexpr i64 kPriceMotorwayTile = 600;   // per tile of centre line and generation (the corridor included)
 constexpr i64 kUpkeepMotorwayTile = 20;
 
+// ---- Junctions and the layout rules (docs/mechanics/14 section 9, night 5) -------------------------
+// A road is built from a small set of parts, like track: straight and 45 degree pieces, and three kinds of junction.
+// Kinds are read from the roads, never stored: a small junction (give way), traffic lights, a roundabout.
+enum class RoadJunctionKind : u8 { None = 0, Small = 1, Lights = 2, Roundabout = 3 };
+// An ordinary road tile: a lane, street, main road or arterial with at least one arm (not a motorway or its corridor).
+constexpr bool road_ordinary(u16 r) { return road_class(r) >= kRoadLane && road_class(r) <= kRoadArterial && road_edges(r) != 0; }
+// The junction at tile (x, y): None when it is not one (fewer than three arms, a motorway, a bridge deck). Small when
+// only lanes and streets meet, or a side road meets a main road (T); Lights at a crossroads of a main road and at any
+// junction of an arterial; a Roundabout at a crossroads of an arterial whose four arms run straight on for a tile and
+// whose four corner tiles hold no road, building or station (it takes the 24 m square round the junction tile).
+RoadJunctionKind road_junction_kind(const Map& map, i32 x, i32 y);
+// Traffic lights: a fixed cycle per junction (its phase offset from the tile), north-south first, then east-west.
+// 15 s green, 2 s amber, 1 s all red each way.
+constexpr u32 kLightsGreenTicks = 450, kLightsAmberTicks = 60, kLightsRedTicks = 30;
+constexpr u32 kLightsCycleTicks = 2 * (kLightsGreenTicks + kLightsAmberTicks + kLightsRedTicks);
+// The light facing traffic that comes in by edge `entry` of the lights at (x, y) at tick `tick`: 0 red, 1 amber, 2 green.
+constexpr u8 road_lights_state(i32 x, i32 y, u8 entry, u32 tick) {
+    const u32 off = (static_cast<u32>(x) * 73856093u ^ static_cast<u32>(y) * 19349663u) % kLightsCycleTicks;
+    const u32 t = (tick + off) % kLightsCycleTicks;
+    const u32 half = kLightsGreenTicks + kLightsAmberTicks + kLightsRedTicks;
+    const bool ns = (entry & 1u) == 0; // S and N arms go together, E and W together
+    const u32 u = ns ? t : (t + half) % kLightsCycleTicks;
+    return u < kLightsGreenTicks ? 2 : (u < kLightsGreenTicks + kLightsAmberTicks ? 1 : 0);
+}
+// What a set of road tiles breaks (the state after a change, read through road_at(x, y) -> u16, 0 off the map):
+// Square: four road tiles in a 2 x 2 (they would draw as a paved square); JunctionsTouch: two junction tiles joined
+// arm to arm; JunctionApproach: a junction's arm leads onto a bend or a 45 degree piece at once (every arm runs straight
+// on for a tile first, so arms meet at right angles and a diagonal road bends onto the arm a tile out).
+enum class RoadLayout : u8 { Ok = 0, Square = 1, JunctionsTouch = 2, JunctionApproach = 3 };
+template <class F>
+RoadLayout road_layout_at(const F& road_at, i32 x, i32 y) {
+    for (i32 sy = -1; sy <= 0; ++sy)
+        for (i32 sx = -1; sx <= 0; ++sx) {
+            bool all = true;
+            for (i32 k = 0; k < 4 && all; ++k) all = road_ordinary(road_at(x + sx + (k & 1), y + sy + (k >> 1)));
+            if (all) return RoadLayout::Square;
+        }
+    for (i32 j = -1; j < 4; ++j) {
+        const i32 jx = j < 0 ? x : x + kEdgeDx[j], jy = j < 0 ? y : y + kEdgeDy[j];
+        const u16 jr = road_at(jx, jy);
+        if (!road_ordinary(jr) || road_arm_count(jr) < 3) continue;
+        for (u32 e = 0; e < 4; ++e) {
+            if ((road_edges(jr) & (1u << e)) == 0) continue;
+            const u16 nr = road_at(jx + kEdgeDx[e], jy + kEdgeDy[e]);
+            const u32 back = 1u << ((e + 2) & 3u);
+            if (!road_ordinary(nr) || (road_edges(nr) & back) == 0) continue; // a stop, a depot, a bridge or link end: leads on
+            if (road_arm_count(nr) >= 3) return RoadLayout::JunctionsTouch;
+            if (road_edges(nr) == back || road_edges(nr) == (back | (1u << e))) continue; // a dead end, or straight on
+            return RoadLayout::JunctionApproach;
+        }
+    }
+    return RoadLayout::Ok;
+}
+RoadLayout road_layout_on(const Map& map, i32 x, i32 y);
+// The map maker's tidy-up (and a check for old maps): takes away the fewest road arms that break the rules, keeping
+// every road joined where it can (a tile of a paved square loses its arms into the square; a bend beside a junction
+// is straightened by moving the junction's arm). Returns how many tiles changed. `x0..y1`: the area (inclusive).
+i32 road_layout_tidy(Map& map, i32 x0, i32 y0, i32 x1, i32 y1);
+// How many tiles in the area break the rules (for the generator's report and the tests).
+i32 road_layout_breaks(const Map& map, i32 x0, i32 y0, i32 x1, i32 y1);
+
 // ---- A vehicle's steps: their lane geometry (docs/core/api.md 24.7) ----------------------------
 // Lateral acceleration a road vehicle takes an arc at (mm/s^2): v = sqrt(a * lane radius).
 constexpr i32 kLatAccCar = 2500, kLatAccBus = 1800, kLatAccArtic = 1300;

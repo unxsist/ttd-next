@@ -750,7 +750,67 @@ int links(int argc, char** argv) {
     return 0;
 }
 
+// --dump <content dir> <save.wbsave | map.wbmap> x0 y0 x1 y1: the roads of an area as text (3 x 3 characters a tile:
+// arms as | and -, the middle the class 1-5, a junction's kind S/L/R, '#' a layout break), and the map's break count.
+int dump(int argc, char** argv) {
+    if (argc < 8) {
+        std::printf("usage: wb_road_scene --dump <content dir> <save.wbsave|map.wbmap> x0 y0 x1 y1\n");
+        return 1;
+    }
+    std::string err, bytes;
+    ContentPtr content = load_content_dir(argv[2], &err);
+    if (content == nullptr || !read_file(argv[3], bytes)) {
+        std::printf("cannot load: %s\n", err.c_str());
+        return 1;
+    }
+    Sim sim(content);
+    const std::string path = argv[3];
+    const bool is_map = path.size() > 6 && path.substr(path.size() - 6) == ".wbmap";
+    if (!(is_map ? sim.load_map(bytes, &err) : sim.load_state(reinterpret_cast<const u8*>(bytes.data()), bytes.size(), &err))) {
+        std::printf("load: %s\n", err.c_str());
+        return 1;
+    }
+    const Map& m = sim.world().map;
+    const i32 x0 = std::atoi(argv[4]), y0 = std::atoi(argv[5]), x1 = std::atoi(argv[6]), y1 = std::atoi(argv[7]);
+    i32 sq = 0, touch = 0, appr = 0, kinds[4] = {0, 0, 0, 0};
+    for (i32 y = 0; y < m.height(); ++y)
+        for (i32 x = 0; x < m.width(); ++x) {
+            const u16 r = m.tile(x, y).road;
+            if (!road_ordinary(r)) continue;
+            const RoadLayout l = road_layout_on(m, x, y);
+            sq += l == RoadLayout::Square;
+            touch += l == RoadLayout::JunctionsTouch;
+            appr += l == RoadLayout::JunctionApproach;
+            ++kinds[static_cast<int>(road_junction_kind(m, x, y))];
+        }
+    std::printf("map %d x %d: road tiles breaking the rules: square %d, junctions touching %d, bend at a junction %d; junctions small %d, lights %d, roundabouts %d\n",
+                m.width(), m.height(), sq, touch, appr, kinds[1], kinds[2], kinds[3]);
+    for (i32 y = y1; y >= y0; --y) { // north (y+) at the top
+        std::string row[3];
+        for (i32 x = x0; x <= x1; ++x) {
+            const u16 r = m.has_tile(x, y) ? m.tile(x, y).road : 0;
+            const u8 e = road_edges(r);
+            const bool any = road_class(r) != kRoadNone;
+            char mid = any ? static_cast<char>('0' + road_class(r)) : '.';
+            const RoadJunctionKind k = road_junction_kind(m, x, y);
+            if (k == RoadJunctionKind::Small) mid = 'S';
+            if (k == RoadJunctionKind::Lights) mid = 'L';
+            if (k == RoadJunctionKind::Roundabout) mid = 'R';
+            if (any && m.has_tile(x, y) && (m.tile(x, y).flags & kTileBlocked) != 0) mid = 'B';
+            const bool bad = road_ordinary(r) && road_layout_on(m, x, y) != RoadLayout::Ok;
+            const char c = bad ? '#' : ' ';
+            row[0] += std::string(1, c) + ((e & 4) ? "|" : " ") + std::string(1, c);
+            row[1] += std::string((e & 8) ? "-" : " ") + mid + ((e & 2) ? "-" : " ");
+            row[2] += std::string(1, c) + ((e & 1) ? "|" : " ") + std::string(1, c);
+        }
+        std::printf("%5d %s\n      %s\n      %s\n", y, row[0].c_str(), row[1].c_str(), row[2].c_str());
+    }
+    std::printf("      x from %d (3 characters a tile)\n", x0);
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--dump") return dump(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "--links") return links(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "--probe") return probe(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "--stress") return stress(argc, argv);

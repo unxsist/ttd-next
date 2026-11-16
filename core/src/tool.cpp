@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <map>
 #include <queue>
 #include <vector>
 
@@ -2187,6 +2188,280 @@ Command rail_along(const Map& map, Node from, Node to, u8 kind, u8 company) {
     }
     Command c = cmd::set_rail(items);
     c.company = company;
+    return c;
+}
+
+std::vector<PieceRef> track_path(const Map& map, PieceRef a, PieceRef b, u32 most) {
+    std::vector<PieceRef> path;
+    if (!piece_present(map, a) || !piece_present(map, b)) return path;
+    if (ref_key(a) == ref_key(b)) {
+        path.push_back(a);
+        return path;
+    }
+    std::map<PieceRef, PieceRef> parent; // (ordered: the search is the same every time)
+    std::queue<PieceRef> open;
+    for (const PieceRef r : {ref_key(a), ref_key(a) | 1u}) {
+        parent[r] = r;
+        open.push(r);
+    }
+    PieceRef found = 0;
+    bool reached = false;
+    while (!open.empty() && parent.size() < most && !reached) {
+        const PieceRef r = open.front();
+        open.pop();
+        RefList next;
+        successors(map, r, next);
+        for (int i = 0; i < next.n && !reached; ++i) {
+            if (!parent.emplace(next.v[i], r).second) continue;
+            if (ref_key(next.v[i]) == ref_key(b)) {
+                found = next.v[i];
+                reached = true;
+            }
+            open.push(next.v[i]);
+        }
+    }
+    if (!reached) return path;
+    for (PieceRef r = found;; r = parent[r]) {
+        path.push_back(r);
+        if (parent[r] == r) break;
+    }
+    std::reverse(path.begin(), path.end());
+    return path;
+}
+
+namespace {
+Node ref_entry_node(const Map& map, PieceRef r) {
+    const Edge e = ref_entry_edge(r);
+    return Node{2 * map.tile_x(ref_tile(r)) + kEdgeHx[e], 2 * map.tile_y(ref_tile(r)) + kEdgeHy[e]};
+}
+Node ref_exit_node(const Map& map, PieceRef r) {
+    const Edge e = ref_exit_edge(r);
+    return Node{2 * map.tile_x(ref_tile(r)) + kEdgeHx[e], 2 * map.tile_y(ref_tile(r)) + kEdgeHy[e]};
+}
+} // namespace
+
+Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why) {
+    Command none = cmd::lay_track({});
+    none.company = options.company;
+    const auto fail = [&](const char* text) {
+        if (why != nullptr) *why = text;
+        return none;
+    };
+    const std::vector<PieceRef> p = track_path(map, a, b);
+    if (p.empty()) return fail("Point at two places on the same line: no track joins them.");
+    const std::size_t n = p.size();
+    if (n < 8) return fail("Too short for a passing loop: drag along at least eight tiles of the line.");
+    for (const PieceRef r : p) {
+        if (ref_layer(r) != kLayerSurface) return fail("A passing loop goes beside track on the ground, not on a bridge, in a tunnel or on a guideway.");
+        if (curve_at(map, r) >= 0) return fail("A passing loop needs a straight stretch: the line curves here. Start it after the curve.");
+    }
+    std::vector<Node> node(n + 1);
+    node[0] = ref_entry_node(map, p[0]);
+    for (std::size_t i = 0; i < n; ++i) node[i + 1] = ref_exit_node(map, p[i]);
+    // The twin of the middle, two pieces in from each end, joined back to the line at both ends.
+    std::vector<RouteStep> middle;
+    for (std::size_t k = 2; k + 2 < n; ++k) {
+        RouteStep st;
+        st.x = map.tile_x(ref_tile(p[k]));
+        st.y = map.tile_y(ref_tile(p[k]));
+        st.piece = ref_piece(p[k]);
+        st.dir = ref_dir(p[k]);
+        st.to = node[k + 1];
+        middle.push_back(st);
+    }
+    std::vector<RouteStep> tw;
+    Node twin_from;
+    if (!twin_route(middle, node[2], left, tw, twin_from)) return fail("The line bends too sharply here for a second track beside it.");
+    const Node twin_to = tw.back().to;
+    const auto heading_of = [&](Node from, const RouteStep& st) { return move_heading(from, st.to); };
+    const int h_in = static_cast<int>(ref_heading(p[0]));
+    const int h_out = static_cast<int>(ref_heading(p[n - 1]));
+    std::vector<RouteStep> route;
+    bool joined = false;
+    for (const bool diag_first : {true, false}) {
+        std::vector<RouteStep> in, out;
+        if (!dogleg(node[0], twin_from, diag_first, in) || in.empty()) continue;
+        for (const bool diag_last : {false, true}) {
+            if (!dogleg(twin_to, node[n], diag_last, out) || out.empty()) continue;
+            std::vector<RouteStep> all = in;
+            all.insert(all.end(), tw.begin(), tw.end());
+            all.insert(all.end(), out.begin(), out.end());
+            // Points at each end: the loop leaves and rejoins the line at 45 degrees; no turn on it over 45.
+            bool ok = true;
+            Node at = node[0];
+            int last = -1;
+            for (std::size_t k = 0; k < all.size() && ok; ++k) {
+                const int h = heading_of(at, all[k]);
+                ok = h >= 0 && (last < 0 || heading_turn(static_cast<u32>(last), static_cast<u32>(h)) != 2);
+                if (k == 0) ok = ok && abs_of(heading_turn(static_cast<u32>(h_in), static_cast<u32>(h))) == 1;
+                last = h;
+                at = all[k].to;
+            }
+            ok = ok && abs_of(heading_turn(static_cast<u32>(last), static_cast<u32>(h_out))) == 1;
+            if (!ok) continue;
+            route = all;
+            joined = true;
+            break;
+        }
+        if (joined) break;
+    }
+    if (!joined) return fail("The line bends too sharply near its ends for points: start or end the loop on a straighter stretch.");
+    std::vector<PieceRef> loop;
+    for (const RouteStep& st : route) {
+        if (!map.has_tile(st.x, st.y)) return fail("The loop would run off the map.");
+        const PieceRef r = make_ref(map.tile_index(st.x, st.y), kLayerSurface, st.piece, st.dir);
+        if (piece_present(map, r)) return fail("There is track already where the loop would go: try the other side.");
+        loop.push_back(r);
+    }
+    DragOptions o = options;
+    o.curve_radius_m = -1; // points and a short loop: kinks
+    o.tracks = 1;
+    o.signal_every = 0;
+    o.station_throat = false;
+    o.rail = piece_rail(map, p[n / 2]);
+    Command c = lay_route(map, content, loop, o);
+    if (c.ext.empty()) return fail("The loop cannot be laid there.");
+    std::vector<TrackItem> items;
+    track_items_of(c, items);
+    std::vector<TrackCurve> curves;
+    track_curves_of(c, curves);
+    const std::size_t own = items.size();
+    // Left-hand running: the track on the left, seen from `a`, carries the trains from `a` to `b`.
+    // Each track gets an exit signal on the last plain piece before the far points, facing its trains.
+    const bool loop_forward = left;
+    const auto plain_after = [&](PieceRef r, const std::vector<TrackItem>& its) {
+        const Tile& t = map.tile_at(ref_tile(r));
+        u8 mask = t.track;
+        for (const TrackItem& it : its)
+            if (it.layer == kLayerSurface && map.tile_index(it.x, it.y) == ref_tile(r)) mask = static_cast<u8>(mask | piece_bit(static_cast<Piece>(it.piece)));
+        return !surface_piece_in_conflict(mask, ref_piece(r));
+    };
+    // On the loop.
+    bool loop_sig = false;
+    for (std::size_t s = 1; s + 1 < loop.size() && !loop_sig; ++s) {
+        const std::size_t k = loop_forward ? loop.size() - 1 - s : s;
+        const PieceRef r = loop_forward ? loop[k] : ref_reverse(loop[k]);
+        if (!plain_after(r, items)) continue;
+        for (TrackItem& it : items)
+            if (it.layer == kLayerSurface && map.tile_index(it.x, it.y) == ref_tile(r) && it.piece == ref_piece(r)) {
+                it.signals = static_cast<u8>(1u << ref_dir(r));
+                loop_sig = true;
+            }
+    }
+    // On the line: its pieces as they are, with the signal.
+    bool main_sig = false;
+    for (std::size_t s = 1; s + 1 < n && !main_sig; ++s) {
+        const std::size_t k = loop_forward ? s : n - 1 - s;
+        const PieceRef r = loop_forward ? ref_reverse(p[k]) : p[k];
+        if (!plain_after(r, items)) continue;
+        const Tile& t = map.tile_at(ref_tile(r));
+        TrackItem it;
+        it.x = map.tile_x(ref_tile(r));
+        it.y = map.tile_y(ref_tile(r));
+        it.layer = kLayerSurface;
+        it.piece = static_cast<u8>(ref_piece(r));
+        it.formation = t.formation;
+        it.level = static_cast<i8>(t.formation_level);
+        it.rail = rail_of(t, kLayerSurface);
+        it.signals = static_cast<u8>(1u << ref_dir(r));
+        items.push_back(it);
+        main_sig = true;
+    }
+    if (!loop_sig || !main_sig) return fail("No room for the signals between the points: make the loop longer.");
+    Command out = cmd::lay_track(items, curves);
+    out.company = c.company;
+    for (int k = 0; k < 6; ++k) out.a[k] = c.a[k];
+    out.a[3] = static_cast<i32>(own);
+    out.a[5] = 0;
+    if (why != nullptr) why->clear();
+    return out;
+}
+
+namespace {
+// The directed pieces of existing track leaving node `n` (any layer but the tunnel's is fine: all of them).
+std::vector<PieceRef> pieces_at_node(const Map& map, Node n) {
+    std::vector<PieceRef> out;
+    if (!node_ok(n)) return out;
+    struct Side {
+        i32 x, y;
+        Edge e;
+    };
+    Side sides[2];
+    if ((n.hy & 1) == 0) {
+        sides[0] = Side{n.hx >> 1, n.hy / 2, kEdgeS};
+        sides[1] = Side{n.hx >> 1, n.hy / 2 - 1, kEdgeN};
+    } else {
+        sides[0] = Side{n.hx / 2, n.hy >> 1, kEdgeW};
+        sides[1] = Side{n.hx / 2 - 1, n.hy >> 1, kEdgeE};
+    }
+    for (const Side& sd : sides) {
+        if (!map.has_tile(sd.x, sd.y)) continue;
+        const Tile& t = map.tile(sd.x, sd.y);
+        const u32 ti = map.tile_index(sd.x, sd.y);
+        for (int pc = 0; pc < kPieceCount; ++pc) {
+            if ((t.track & (1u << pc)) == 0) continue;
+            if (kPieceEndA[pc] == sd.e) out.push_back(make_ref(ti, kLayerSurface, static_cast<Piece>(pc), 0));
+            else if (kPieceEndB[pc] == sd.e) out.push_back(make_ref(ti, kLayerSurface, static_cast<Piece>(pc), 1));
+        }
+    }
+    return out;
+}
+
+// The heading a command's own line arrives at node `n` with, or -1.
+int arrival_heading(const Command& c, Node n) {
+    std::vector<TrackItem> items;
+    track_items_of(c, items);
+    const std::size_t own = c.a[3] > 0 ? min_of<std::size_t>(items.size(), static_cast<std::size_t>(c.a[3])) : items.size();
+    for (std::size_t i = 0; i < own; ++i) {
+        const TrackItem& it = items[i];
+        if (it.piece >= kPieceCount) continue;
+        const Edge ea = kPieceEndA[it.piece], eb = kPieceEndB[it.piece];
+        const Node na{2 * it.x + kEdgeHx[ea], 2 * it.y + kEdgeHy[ea]}, nb{2 * it.x + kEdgeHx[eb], 2 * it.y + kEdgeHy[eb]};
+        if (na.hx == n.hx && na.hy == n.hy) return move_heading(nb, na);
+        if (nb.hx == n.hx && nb.hy == n.hy) return move_heading(na, nb);
+    }
+    return -1;
+}
+} // namespace
+
+Command drag_join(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* end, bool* joined) {
+    if (joined != nullptr) *joined = false;
+    if (!pieces_at_node(map, to).empty() || (from.hx == to.hx && from.hy == to.hy)) {
+        Node reached = to;
+        Command c = drag_track(map, content, from, to, options, &reached);
+        if (end != nullptr) *end = reached;
+        if (joined != nullptr) *joined = reached.hx == to.hx && reached.hy == to.hy && !pieces_at_node(map, to).empty();
+        return c;
+    }
+    // Nodes of existing track within a tile of the end, nearest first.
+    struct Cand {
+        i32 d;
+        Node n;
+    };
+    std::vector<Cand> cands;
+    for (i32 dy = -2; dy <= 2; ++dy)
+        for (i32 dx = -2; dx <= 2; ++dx) {
+            const Node n{to.hx + dx, to.hy + dy};
+            if (!node_ok(n) || pieces_at_node(map, n).empty()) continue;
+            cands.push_back(Cand{dx * dx + dy * dy, n});
+        }
+    std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.d != b.d ? a.d < b.d : (a.n.hy != b.n.hy ? a.n.hy < b.n.hy : a.n.hx < b.n.hx); });
+    for (const Cand& cd : cands) {
+        Node reached = cd.n;
+        Command c = drag_track(map, content, from, cd.n, options, &reached);
+        if (c.ext.empty() || reached.hx != cd.n.hx || reached.hy != cd.n.hy) continue;
+        const int arrive = arrival_heading(c, cd.n);
+        if (arrive < 0) continue;
+        bool meets = false; // an existing piece goes on from there within 45 degrees: a continuation or points
+        for (const PieceRef r : pieces_at_node(map, cd.n)) meets = meets || heading_turn(static_cast<u32>(arrive), ref_heading(r)) != 2;
+        if (!meets) continue;
+        if (end != nullptr) *end = cd.n;
+        if (joined != nullptr) *joined = true;
+        return c;
+    }
+    Node reached = to;
+    Command c = drag_track(map, content, from, to, options, &reached);
+    if (end != nullptr) *end = reached;
     return c;
 }
 

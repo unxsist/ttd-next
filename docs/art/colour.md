@@ -265,3 +265,9 @@ whether there is colour, the eye says whether it is real.
   tones per house), 0..4 step 2.
 - **The 1960s blocks**: their only coded surfaces are balcony fronts (`panel_b`), whose rows were mostly cream; now real
   colours in every era.
+- **Ground LOD measured** (perf-gpu, v0.5f, busy 1965, 3440 x 1440, `wb.Set ground.lod 1/0/1` in one load): no
+  difference beyond noise at any view, fully out included (14.3 ms either way). At 900 m that is expected (a pixel is
+  about 0.07 m, under every band); fully out it should have engaged, so either the bands (0.6 / 1.5 / 4 m a pixel) are
+  too high for where the frame's ground actually sits, or `ground.lod` does not reach Tune7 live in Shipping. Next run:
+  a still with the LOD on and off fully out (look for the dropped second grass photograph), then the 2x2 shading-rate
+  build (`WB_TERRAIN_SHADING_RATE`), which is the lever for the 3 to 4 ms base pass at 900 m.

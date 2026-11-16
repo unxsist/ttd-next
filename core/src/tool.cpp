@@ -500,6 +500,8 @@ std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route,
         cv.radius_mm = static_cast<i32>(r_mm);
         CurveInfo info;
         if (!curve_walk(map, cv, info)) continue;
+        // Not across a platform: the platform stands on straight track (the kink stays; docs/core/api.md 25.12).
+        if (std::any_of(info.pieces.begin(), info.pieces.end(), [&](u32 r) { return map.tile_at(ref_tile(r)).station != 0; })) continue;
         // Its ends on the route: A on the run in, B on the run out.
         std::size_t ia = n + 1;
         std::size_t ib = n + 1;
@@ -2660,6 +2662,7 @@ Command platform_for(const Map& map, i32 x, i32 y, Axis axis, i32 longest_train_
             const Tile& t = map.tile(tx, ty);
             if (t.station != 0 || t.depot != 0 || (t.flags & kTileBlocked) != 0 || t.road != 0) return false;
             if (t.track != 0 && t.track != piece_bit(piece)) return false; // a turnout or a crossing
+            if (t.track != 0 && curve_at(map, make_ref(map.tile_index(tx, ty), kLayerSurface, piece, 0)) >= 0) return false; // a big curve's staircase
         }
         return true;
     };

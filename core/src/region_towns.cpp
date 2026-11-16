@@ -246,7 +246,7 @@ void Gen::build_places() {
                                         }
                                     }
                                 if (!ok || hi_h - lo_h > 2) continue; // (at one level, or near it)
-                                // The approaches: 10 tiles straight on from each end, the track's line, free of
+                                // The approaches: 12 tiles straight on from each end, the track's line, free of
                                 // buildings and water (a street may cross: a level crossing); held open below.
                                 const i32 ex = ns ? 0 : 1, ey = ns ? 1 : 0;
                                 const i32 lx = ns ? x0 + (side > 0 ? 0 : sw - 1) : x0, ly = ns ? y0 : y0 + (side > 0 ? 0 : shh - 1); // the track's row: the far side from the forecourt
@@ -255,17 +255,18 @@ void Gen::build_places() {
                                 (void)ly;
                                 const i32 ln = ns ? shh : sw;
                                 for (int end = 0; end < 2 && ok && want_ends != 0; ++end)
-                                    for (i32 k = 1; k <= 10 && ok; ++k) {
+                                    for (i32 k = 1; k <= 12 && ok; ++k) {
                                         const i32 qx = end == 0 ? tx0 - ex * k : tx0 + ex * (ln - 1 + k), qy = end == 0 ? ty0 - ey * k : ty0 + ey * (ln - 1 + k);
-                                        if (!g.in(qx, qy) || !in_map(qx, qy) || (mark[ti(qx, qy)] & kMarkWater) != 0 || (cm.tile(qx, qy).flags & kTileBlocked) != 0 ||
-                                            g.st[g.at(qx, qy)] == 2)
+                                        // (beyond the town's own ground: open land, on the map, dry and unbuilt)
+                                        if (!in_map(qx, qy) || (mark[ti(qx, qy)] & kMarkWater) != 0 || (cm.tile(qx, qy).flags & kTileBlocked) != 0 || (g.in(qx, qy) && g.st[g.at(qx, qy)] == 2))
                                             ok = false;
                                     }
                                 if (!ok) continue;
                                 for (int end = 0; end < 2 && want_ends != 0; ++end)
-                                    for (i32 k = 1; k <= 10; ++k) {
+                                    for (i32 k = 1; k <= 12; ++k) {
                                         const i32 qx = end == 0 ? tx0 - ex * k : tx0 + ex * (ln - 1 + k), qy = end == 0 ? ty0 - ey * k : ty0 + ey * (ln - 1 + k);
-                                        if (g.st[g.at(qx, qy)] == 0) {
+                                        if (in_map(qx, qy)) mark[ti(qx, qy)] |= kMarkKeep; // (no farmstead, works or turbine on it)
+                                        if (g.in(qx, qy) && g.st[g.at(qx, qy)] == 0) {
                                             g.st[g.at(qx, qy)] = 2; // (held open: no house, no street along it)
                                             m.tile(qx, qy).forest_density = 0;
                                         }

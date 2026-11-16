@@ -487,6 +487,21 @@ wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int
 	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
 }
 
+wb::tool::SignalPick FWbRailSim::SignalAt(const wb::Map& Map, int XMm, int YMm, bool bBoth) const
+{
+	return wb::tool::signal_at(Map, XMm, YMm, bBoth);
+}
+
+wb::Command FWbRailSim::SignalsBetween(const wb::Map& Map, const wb::tool::SignalPick& From, const wb::tool::SignalPick& To, int Spacing, bool bBoth) const
+{
+	return wb::tool::signals_between(Map, From, To, Spacing, bBoth);
+}
+
+wb::Command FWbRailSim::PlatformFor(const wb::Map& Map, int X, int Y, wb::Axis Axis, int LongestTrainMm) const
+{
+	return wb::tool::platform_for(Map, X, Y, Axis, LongestTrainMm);
+}
+
 wb::Command FWbRailSim::RouteTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached) const
 {
 	return Content_ ? wb::tool::route_track(Map, *Content_, From, To, Options, Reached) : wb::Command();

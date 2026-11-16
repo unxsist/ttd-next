@@ -26,7 +26,7 @@
    0.15
   ]
  },
- "tris": 7074,
+ "tris": 7146,
  "materials": [
   "m_alu",
   "m_paint",
@@ -38,11 +38,12 @@
   "m_stone_concrete",
   "m_matte",
   "m_zinc",
+  "m_signs_city",
   "m_paving"
  ],
  "vertex_color": true,
- "textures": 12,
- "bytes": 22598228,
+ "textures": 15,
+ "bytes": 26140612,
  "problems": [],
  "notes": "",
  "wmask": {
@@ -51,10 +52,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 6.2,
-  "coverage": 0.693,
-  "area_m2": 18985.66,
+  "coverage": 0.689,
+  "area_m2": 19054.51,
   "borrowed_faces": 1542,
-  "seconds": 20.1,
+  "seconds": 10.1,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -67,9 +68,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.329,
+   0.327,
    0.002,
-   0.011,
+   0.013,
    0.085
   ]
  },

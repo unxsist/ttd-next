@@ -946,6 +946,10 @@ bool curve_whole(const Map& m, const Overlay& ov, const TrackCurve& cv, const Cu
             why = Err::CurveInTheWay;
             return false;
         }
+        if (ov.get(ref_tile(r)).station != 0) { // a platform stands on straight track, not on an arc
+            why = Err::PlatformOnCurve;
+            return false;
+        }
     }
     // Its ends: beyond A, at most one piece, arriving with the heading in; beyond B, at most one,
     // leaving with the heading out.
@@ -1723,7 +1727,13 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
             continue;
         }
         if (before.track != 0 && before.track != piece_bit(piece)) {
-            problem(plan, Err::TrackInTheWay, x, y, -1); // a platform stands along plain straight track
+            // A platform stands along plain straight track: a diagonal, a bend or points here say why.
+            const bool other_way = (before.track & piece_bit(piece)) == 0;
+            problem(plan, other_way && before.station == 0 ? Err::PlatformNotStraight : Err::TrackInTheWay, x, y, -1);
+            continue;
+        }
+        if (before.track != 0 && curve_at(m, make_ref(ti, kLayerSurface, piece, 0)) >= 0) {
+            problem(plan, Err::PlatformOnCurve, x, y, -1); // the train runs the arc here, not the tile's straight piece
             continue;
         }
         if (before.formation != kFormNone && before.formation != kFormFlat) {

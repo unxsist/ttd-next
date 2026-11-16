@@ -181,3 +181,29 @@ nl: Die trein bestaat niet meer.
 
 en: Graphics
 nl: Grafisch
+
+# Train crashes (night 4)
+
+en: Train crashes
+nl: Treinbotsingen
+
+en: Trains crash where no signal protects them; clearing the wreck costs money and closes the line for a while.
+nl: Treinen botsen waar geen sein ze beschermt; het wrak opruimen kost geld en sluit de lijn een tijdje af.
+
+en: Crashed: the wreck closes the line until it is cleared
+nl: Gebotst: het wrak sluit de lijn af tot het is opgeruimd
+
+en: {1} crashed into {2}
+nl: {1} is op {2} gebotst
+
+en: {1} crashed
+nl: {1} is verongelukt
+
+en: Clearing the wreck costs {1}; the line is closed until then. A signal protects a train ahead.
+nl: Het wrak opruimen kost {1}; tot dan is de lijn dicht. Een sein beschermt een trein verderop.
+
+en: The wreck is cleared
+nl: Het wrak is opgeruimd
+
+en: The line is open again.
+nl: De lijn is weer open.

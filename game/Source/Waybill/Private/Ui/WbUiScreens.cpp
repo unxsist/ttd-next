@@ -913,6 +913,7 @@ void FWbUi::DrawSettings()
 		static const TArray<FString> Speeds = { TEXT("Paused"), TEXT("Normal"), TEXT("Fast") };
 		bChanged |= SegRow(TEXT("set.startspeed"), TEXT("Speed when a game opens"), nullptr, Speeds, Set.StartSpeed, true);
 		bChanged |= SwitchRow(TEXT("set.guide"), TEXT("Guide"), TEXT("Shows the next step while you learn the game."), Set.bGuide);
+		bChanged |= SwitchRow(TEXT("set.crashes"), TEXT("Train crashes"), TEXT("Trains crash where no signal protects them; clearing the wreck costs money and closes the line for a while."), Set.bCrashes);
 		static const TArray<FString> UnitNames = { TEXT("km/h, metres"), TEXT("mph, yards") };
 		bChanged |= SegRow(TEXT("set.units"), TEXT("Speeds and distances"), nullptr, UnitNames, Set.Units, true);
 	}

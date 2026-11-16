@@ -197,3 +197,19 @@ bool FWbUiSimHost::LostGap(const wb::Snapshot& S, uint32_t TrainId, double& OutX
 	OutY = ((Map.tile_y(Ba) + Map.tile_y(Bb)) * 0.5 + 0.5) * Tile;
 	return true;
 }
+
+namespace
+{
+	// The core takes the crash rule as SetRules a1 (2 on, 1 off) since api 25.14; an older core has only a0.
+	template <typename TN> wb::Command WbUiRules(TN Signalling, TN Crashes)
+	{
+		if constexpr (requires { wb::cmd::set_rules(Signalling, Crashes); }) { return wb::cmd::set_rules(Signalling, Crashes); }
+		else { return wb::cmd::set_rules(Signalling); }
+	}
+}
+
+void FWbUiSimHost::SetCrashes(bool bOn)
+{
+	if (!Sim_) { return; }
+	Submit(WbUiRules(wb::i32(Sim_->world().signalling), wb::i32(bOn ? 2 : 1)));
+}

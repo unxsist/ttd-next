@@ -232,6 +232,7 @@ struct FWbSettings
 	int32 AutosaveMonths = 3;      // 0 never
 	int32 LineBuilds = 0;
 	int32 Language = -1;           // night 4: index into WbLanguages() (0 English, 1 Dutch); -1: not chosen, the computer's language
+	bool bCrashes = true;          // night 4 : trains crash where no signal protects them
 	bool bGuide = true;            // night 4: the first-game guide (guide's WbUiGuide.cpp)          // quality pass: lines built with the line tools, up to 3: the first-time hints teach until then
 	int32 StartSpeed = 1, Units = 0;   // 0 km/h and metres, 1 mph and yards
 	// Audio

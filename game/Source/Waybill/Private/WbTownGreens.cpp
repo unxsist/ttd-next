@@ -171,7 +171,7 @@ void FWbTownGreens::Build(const FWbMapData& M, const TArray<uint8>& Yards)
 		}
 	}
 	BigParks.Sort([](const FVector3d& A, const FVector3d& B) { return FMath::Abs(A.Z) > FMath::Abs(B.Z); });
-	for (int32 I = 0; I < FMath::Min(12, BigParks.Num()); ++I)
+	for (int32 I = 0; I < FMath::Min(150, BigParks.Num()); ++I)
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: greens: a %s of %d tiles at %.0f,%.0f"), BigParks[I].Z > 0 ? TEXT("park") : TEXT("estate green"), int32(FMath::Abs(BigParks[I].Z)), BigParks[I].X, BigParks[I].Y);
 	}
@@ -212,7 +212,7 @@ void FWbTownGreens::PathsIn(const FBox2D& Box, TArray<FWbGreenPath>& Out) const
 	}
 }
 
-bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, const TArray<FIntRect>& Tiles, TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved, FBox2D& OutGround)
+bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, const TArray<FIntRect>& Tiles, const FVector2D& Focus, double Reach, TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved, FBox2D& OutGround)
 {
 	OutGround = FBox2D(ForceInit);
 	if (W != M.W || H != M.H || Yards.Num() != W * H) { return false; }
@@ -230,16 +230,22 @@ bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, cons
 		for (int32 CY = CY0; CY <= CY1; ++CY) { for (int32 CX = CX0; CX <= CX1; ++CX) { Pending.Add(CY * CW + CX); } }
 	}
 	if (Pending.Num() == 0) { return false; }
-	// Worked out in blocks of 4 x 4 cells (a block's cells share one reading of their surroundings), at most 12 a call.
+	// Worked out in blocks of 4 x 4 cells (a block's cells share one reading of their surroundings), at most 6 a call, and
+	// only round the camera: a cell redressed hides its old things (AWbObjects keeps them, out of sight), so a town growing
+	// far away waits until it is looked at, and is then redressed once however often it changed.
 	TArray<int32> Blocks;
 	{
 		TSet<int32> Seen;
+		const double R2 = Reach * Reach;
 		for (const int32 C : Pending)
 		{
+			const FVector2D At((C % CW + 0.5) * 64.0, (C / CW + 0.5) * 64.0);
+			if (FVector2D::DistSquared(At, Focus) > R2) { continue; }
 			const int32 BK = ((C / CW) & ~3) * CW + ((C % CW) & ~3);
-			if (!Seen.Contains(BK)) { Seen.Add(BK); Blocks.Add(BK); if (Blocks.Num() >= 12) { break; } }
+			if (!Seen.Contains(BK)) { Seen.Add(BK); Blocks.Add(BK); if (Blocks.Num() >= 6) { break; } }
 		}
 	}
+	if (Blocks.Num() == 0) { return false; }
 	TMap<int32, FCellOut> Fresh;
 	TArray<int32> Done;
 	for (const int32 BK : Blocks)
@@ -282,7 +288,7 @@ bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, cons
 		OutGround += FVector2D(Centre.X - 40.0, Centre.Y - 40.0);
 		OutGround += FVector2D(Centre.X + 40.0, Centre.Y + 40.0);
 	}
-	return bChanged || Pending.Num() > 0;
+	return bChanged;
 }
 
 void FWbTownGreens::WorkCells(const FWbMapData& M, const TArray<uint8>& Yards, int32 CX0, int32 CY0, int32 CX1, int32 CY1, TMap<int32, FCellOut>& Out)

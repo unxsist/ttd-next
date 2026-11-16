@@ -1,4 +1,0 @@
-# Town greens (parks item, 2026-11-16). Showcase 1943, the park at 28509,10136 and the estate green beside it.
-shot park_close  dur=8 look=28509,10136 dist=200 bearing=45 pitch=40 fov=15 blur=0.8
-shot park_wide   dur=8 look=28509,10136 dist=900 bearing=45 pitch=40 fov=15 blur=1
-shot est_close   dur=8 look=28569,10325 dist=200 bearing=45 pitch=40 fov=15 blur=0.8

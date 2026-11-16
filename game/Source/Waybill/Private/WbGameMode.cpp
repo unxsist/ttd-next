@@ -121,7 +121,9 @@ void AWbGameMode::TickGreens()
 	FBox2D Ground(ForceInit);
 	const double T0 = FPlatformTime::Seconds();
 	const int32 Rects = GreensDirty.Num();
-	const bool bAny = Greens->Update(M, Yards, GreensDirty, Added, Removed, Ground);
+	FVector2D Focus(M.W * 4.0, M.H * 4.0);
+	if (const AWbCameraPawn* Cam = AWbCameraPawn::Get(this)) { Focus = Cam->GetPose().Look; }
+	const bool bAny = Greens->Update(M, Yards, GreensDirty, Focus, FWbTune::Get().F(TEXT("greens.reach_m"), 1500.0f), Added, Removed, Ground);
 	GreensDirty.Reset();
 	if (!bAny) { return; }
 	if (AWbObjects* Objects = AWbObjects::Get(this); Objects && (Added.Num() > 0 || Removed.Num() > 0)) { Objects->ApplyChanges(Added, Removed, Terrain); }

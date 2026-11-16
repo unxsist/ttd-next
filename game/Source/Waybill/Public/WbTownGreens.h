@@ -48,11 +48,12 @@ public:
 	void AllItems(TArray<FWbMapObject>& Out) const;
 
 	/**
-	 * The town changed in these tile rectangles (inclusive): the cells round them are worked out again. Out: what to take
+	 * The town changed in these tile rectangles (inclusive): the cells round them are worked out again, those within Reach
+	 * metres of Focus (the camera) now, the others when the camera comes near. Out: what to take
 	 * down (one stand-in per cell, by its SimId) and what to put up, and the map-metre box whose ground changed (invalid: none).
 	 * Returns false when nothing changed.
 	 */
-	bool Update(const FWbMapData& M, const TArray<uint8>& Yards, const TArray<FIntRect>& Tiles, TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved, FBox2D& OutGround);
+	bool Update(const FWbMapData& M, const TArray<uint8>& Yards, const TArray<FIntRect>& Tiles, const FVector2D& Focus, double Reach, TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved, FBox2D& OutGround);
 	/** The buildings changed (the towns built or took down): keep the owners' list in step. */
 	void OnBuildings(const TArray<FWbMapObject>& Added, const TArray<FWbMapObject>& Removed);
 

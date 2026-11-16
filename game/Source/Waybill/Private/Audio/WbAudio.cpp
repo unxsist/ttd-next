@@ -726,7 +726,8 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 	Murmur.lowpass = 1800.0f + 1400.0f * (1.0f - High);   // a crowd far enough off that no word comes through
 	Mixer->SetLoop(Key(KVillage, 0), Murmur);
 
-	// audio (night 4): the town of its era (hooves and voices; motors; a modern hum; the quiet city), a soft bed from high up
+	// audio (night 4): the town of its era (hooves and voices; motors; a modern hum; the quiet city), a soft bed from high up.
+	// Levels: about -35 dBFS RMS at full share before the master trim, as the birds and the murmur above.
 	{
 		const int32 Year = SoundYear();
 		const char* Town = Year < 1912 ? "amb/town_old_loop" : Year < 1965 ? "amb/town_mid_loop" : Year < 2030 ? "amb/town_modern_loop" : "amb/town_future_loop";
@@ -734,7 +735,7 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 		{
 			wba::LoopIn L;
 			L.clip = Town;
-			L.gain = T.F(TEXT("audio.town"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms(Town), 1e-4f) * 0.32f * FMath::Clamp(Vi * 1.3f, 0.0f, 1.0f) * (1.0f - 0.6f * Smooth01(30.0f, 500.0f, H));
+			L.gain = T.F(TEXT("audio.town"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms(Town), 1e-4f) * 0.09f * FMath::Clamp(Vi * 1.3f, 0.0f, 1.0f) * (1.0f - 0.6f * Smooth01(30.0f, 500.0f, H));
 			L.width = 1.0f;
 			L.lowpass = 4000.0f + 12000.0f * (1.0f - High);
 			L.attack = 3.0f;
@@ -747,7 +748,7 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 		{
 			wba::LoopIn L;
 			L.clip = "amb/sea_loop";
-			L.gain = T.F(TEXT("audio.sea"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/sea_loop"), 1e-4f) * 0.4f * SeaShare * (1.0f - 0.5f * High);
+			L.gain = T.F(TEXT("audio.sea"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/sea_loop"), 1e-4f) * 0.15f * SeaShare * (1.0f - 0.5f * High);
 			L.width = 1.0f;
 			L.attack = 3.0f;
 			Mixer->SetLoop(Key(KSea, 0), L);
@@ -757,7 +758,7 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 		{
 			wba::LoopIn L;
 			L.clip = "amb/high_wind_loop";
-			L.gain = T.F(TEXT("audio.high"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/high_wind_loop"), 1e-4f) * 0.22f * High;
+			L.gain = T.F(TEXT("audio.high"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/high_wind_loop"), 1e-4f) * 0.12f * High;
 			L.width = 1.0f;
 			L.attack = 3.0f;
 			Mixer->SetLoop(Key(KHigh, 0), L);

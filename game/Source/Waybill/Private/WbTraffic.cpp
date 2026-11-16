@@ -6,6 +6,7 @@
 #include "WbWeather.h"
 #include "WbMapData.h"
 #include "WbRailAssets.h"
+#include "WbRoadSurface.h"   // joins: the road's rise over a level crossing
 #include "WbTerrain.h"
 #include "WbTrainRender.h"
 #include "WbTune.h"
@@ -2015,13 +2016,27 @@ int32 FWbTraffic::ArtBatch(FName Mesh, FName PaintSlot, FName PaintSlot2, uint32
 	return Index;
 }
 
+// joins (2026-11-16): where the road surfaces are drawn, a level crossing's road climbs to the rail tops (FWbRoadSurface::
+// CrossingRise); the traffic rides over it with them instead of through the ballast.
+static double CrossingRiseOn(const FWbRoadNet& Net, double X, double Y)
+{
+	if (!FWbRoadKit::bModulesOff) { return 0.0; }
+	return FWbRoadSurface::CrossingRise(X, Y, [&Net](int32 TX, int32 TY)
+	{
+		const int32 I = Net.IndexAt(TX, TY);
+		if (I == INDEX_NONE) { return 0; }
+		const FWbRoadTile& T = Net.Tiles()[I];
+		return !T.bCrossing ? 0 : T.Edges == (2 | 8) ? 1 : T.Edges == (1 | 4) ? 2 : 0;
+	});
+}
+
 void FWbTraffic::ShowParked(FCar& Car, const AWbTerrain* Terrain)
 {
 	if (Car.Slots.Num() > 0 || !Kinds.IsValidIndex(Car.Kind)) { return; }
 	const FKind& Kind = Kinds[Car.Kind];
 	if (!Kind.bArt) { return; }   // stand-ins are drawn each frame with the moving ones
 	const FVector Origin = WbRail::Origin();
-	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
+	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : (Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0) + CrossingRiseOn(Net, Q.X, Q.Y); };
 	float Weather[WbWeather::NumFloats];
 	const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset);
 	WbWeather::Fill(Weather, 0.5f, 1.0f, Info ? WbWeather::ForVehicle(*Info, Car.Uid * 2654435761u) : FWbWeatherInstance());
@@ -2166,7 +2181,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	for (FDrawn& D : Drawn) { D.Xf.Reset(); }
 	const FVector Origin = WbRail::Origin();
 	// Engine A (night 3): on a road bridge's deck the traffic drives at the deck, not on the river under it.
-	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
+	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : (Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0) + CrossingRiseOn(Net, Q.X, Q.Y); };
 	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 600.0f);
 	const double LampsWithin = FWbTune::Get().F(TEXT("traffic.lamps_m"), 450.0f);
 	const FVector2D Cam(CamMap.X, CamMap.Y);
@@ -2381,7 +2396,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 		{
 			double Deck = 0.0;
 			if (Net.DeckAt(Q.X, Q.Y, Deck)) { return Deck; }
-			return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) : CoreZ;
+			return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) + CrossingRiseOn(Net, Q.X, Q.Y) : CoreZ;
 		};
 		FVector2D F2 = FVector2D(Car.Forward.X, Car.Forward.Y).GetSafeNormal();
 		if (F2.IsNearlyZero()) { F2 = FVector2D(0, 1); }

@@ -18,6 +18,7 @@
 #include "wb/api.h"   // the map snapshot the chunks are made from
 #include "wb/plan.h"
 #include "wb/track.h"
+#include "wb/present/vec.h"   // kRailTopM: a level crossing's road comes up to the rail tops
 #include "WbRailSim.h"   // the core's road geometry, through its module (WB_HAVE_ROAD_GEOM)
 #if __has_include("wb/road.h")
 #include "wb/road.h"   // the motorway's cross-section (constants)
@@ -87,6 +88,7 @@ namespace
 		R.P = FMath::Lerp(A.P, B.P, F);
 		R.D = (A.D * (1.0 - F) + B.D * F).GetSafeNormal();
 		R.Dist = Dist;
+		R.Grow = FMath::Lerp(A.Grow, B.Grow, float(F));
 		return R;
 	}
 
@@ -270,9 +272,49 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			static std::atomic<int32> Said{ 0 };
 			if (Said.fetch_add(1) < 6) { UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: a motorway (generation %d) runs from (%.0f, %.0f) to (%.0f, %.0f) m, %d samples"), int32(L.surface), Line.S[0].P.X, Line.S[0].P.Y, Line.S.Last().P.X, Line.S.Last().P.Y, Line.S.Num()); }
 		}
+		// joins (2026-11-16): a bridge keeps the road it was built with (its record's class and surface); the road leading onto
+		// it may have been made up since, and the deck was an earth lane between gravel. It takes the road it carries on.
+		if (L.deck && (L.id >> 60) == 0xBu && Line.S.Num() >= 2)
+		{
+			for (int32 End = 0; End < 2; ++End)
+			{
+				const FSample& E = End == 0 ? Line.S[0] : Line.S.Last();
+				const FVector2D Q = FVector2D(E.P) + E.D * (End == 0 ? -2.0 : 2.0);
+				const int32 QX = FMath::FloorToInt32(Q.X / 8.0), QY = FMath::FloorToInt32(Q.Y / 8.0);
+				if (!Map.has_tile(QX, QY)) { continue; }
+				const wb::u16 R = Map.tile(QX, QY).road;
+				if (wb::road_class(R) == 0 || wb::road_class(R) >= 5 || (Map.tile(QX, QY).flags & wb::kTileRoadDeck) != 0) { continue; }
+				Line.Cls = wb::road_class(R);
+				Line.Surface = wb::road_surface(R);
+				break;
+			}
+		}
 		Ends.Add({ FVector2D(Line.S[0].P), -Line.S[0].D, L.cls, L.surface });
 		Ends.Add({ FVector2D(Line.S.Last().P), Line.S.Last().D, L.cls, L.surface });
 		Out.Lines.Add(MoveTemp(Line));
+	}
+	// joins (2026-11-16): two runs of different kinds (a lane made up to a street, setts to tarmac) meet end to end at a tile edge;
+	// each is told the kind going on beyond it, so both can ease to one width there (Geometry).
+	for (int32 I = 0; I < Ends.Num(); ++I)
+	{
+		for (int32 J = I + 1; J < Ends.Num(); ++J)
+		{
+			if ((I >> 1) == (J >> 1) || FVector2D::DistSquared(Ends[I].P, Ends[J].P) > 0.04 || FVector2D::DotProduct(Ends[I].Out, Ends[J].Out) > -0.6) { continue; }
+			FLine& A = Out.Lines[I >> 1];
+			FLine& B = Out.Lines[J >> 1];
+			// Where they meet at an angle (a road onto a bridge's straight deck from a slanting street), both ends take the mean
+			// heading: one mitred joint, not a wedge of grass on one side and an overlap on the other.
+			if (FVector2D::DotProduct(Ends[I].Out, Ends[J].Out) > -0.999)
+			{
+				const FVector2D Mean = (Ends[I].Out - Ends[J].Out).GetSafeNormal();   // the way from line A's end on into line B
+				FSample& EA = (I & 1) ? A.S.Last() : A.S[0];
+				FSample& EB = (J & 1) ? B.S.Last() : B.S[0];
+				EA.D = (I & 1) ? Mean : -Mean;
+				EB.D = (J & 1) ? -Mean : Mean;
+			}
+			A.NextCls[I & 1] = B.Cls; A.NextSurface[I & 1] = B.Surface;
+			B.NextCls[J & 1] = A.Cls; B.NextSurface[J & 1] = A.Surface;
+		}
 	}
 	for (const wb::present::RoadJunctionView& J : G.junctions)
 	{
@@ -333,6 +375,19 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			const wb::u16 R = Map.tile(X, Y).road;
 			B.Cls = wb::road_class(R); B.Surface = wb::road_surface(R);
 			Out.Blocks.Add(B);
+		}
+	}
+	// joins (2026-11-16): the level crossings about the chunk (a road's ramp onto one reaches into the next tile).
+	for (int32 Y = Y0 - 2; Y < Y1 + 2; ++Y)
+	{
+		for (int32 X = X0 - 2; X < X1 + 2; ++X)
+		{
+			if (!Map.has_tile(X, Y)) { continue; }
+			const wb::Tile& T = Map.tile(X, Y);
+			if (T.track == 0 || wb::road_class(T.road) == 0) { continue; }
+			const uint8 E = wb::road_edges(T.road);
+			if (E == (2 | 8)) { Out.Crossings.Add(FIntVector(X, Y, 1)); }
+			else if (E == (1 | 4)) { Out.Crossings.Add(FIntVector(X, Y, 2)); }
 		}
 	}
 	// The interchanges' slip-road links (the core's records; build_road_geometry leaves them out): those starting here.
@@ -457,6 +512,35 @@ void FWbRoadSurface::FromNet(const FWbRoadNet& Net, int32 X0, int32 Y0, int32 X1
 			Out.Lines.Add(MoveTemp(L));
 		}
 	}
+}
+
+// ---- Level crossings ----------------------------------------------------------------------------------------------
+//
+// joins (2026-11-16): the road used to lie at the land's level (8 cm over it) right across the track, so the ballast bed
+// and the sleepers, which stand to the rail tops 45 cm up, covered it: the road stopped at the track on either side and
+// the cars drove through the ballast. Now the road comes up to just under the rail tops (the rail heads show in it, as on
+// a real crossing) across the bed, and eases back down over a few metres either side.
+
+double FWbRoadSurface::CrossingRise(double X, double Y, TFunctionRef<int32(int32 TX, int32 TY)> AxisAt)
+{
+	constexpr double Top = wb::present::kRailTopM - FWbRoadKit::SurfaceLift - 0.012;   // the rail heads stand 12 mm proud
+	constexpr double Bed = 2.3, Ramp = 5.0;   // the level part's half length along the road (the bed's shoulders), the ease
+	const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+	double Best = 0.0;
+	for (int32 OY = -1; OY <= 1; ++OY)
+	{
+		for (int32 OX = -1; OX <= 1; ++OX)
+		{
+			const int32 A = AxisAt(TX + OX, TY + OY);
+			if (A == 0) { continue; }
+			const double CX = (TX + OX) * 8.0 + 4.0, CY = (TY + OY) * 8.0 + 4.0;
+			const double Along = A == 1 ? FMath::Abs(X - CX) : FMath::Abs(Y - CY);    // from the track's centre line, along the road
+			const double Across = A == 1 ? FMath::Abs(Y - CY) : FMath::Abs(X - CX);   // across the road: within its tile
+			if (Across > 4.6 || Along > Bed + Ramp) { continue; }
+			Best = FMath::Max(Best, 1.0 - FMath::SmoothStep(Bed, Bed + Ramp, Along));
+		}
+	}
+	return Best * Top;
 }
 
 // ---- Geometry ---------------------------------------------------------------------------------------------------------
@@ -619,8 +703,12 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	}
 }
 
-void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In, FGeom& Out)
+void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<double(double X, double Y)> LandAt, const FInput& In, FGeom& Out)
 {
+	// joins: the road's ground is the land, raised over the level crossings near this chunk.
+	const auto CrossAxis = [&In](int32 TX, int32 TY) { for (const FIntVector& C : In.Crossings) { if (C.X == TX && C.Y == TY) { return C.Z; } } return 0; };
+	const auto RiseAt = [&In, &CrossAxis](double X, double Y) { return In.Crossings.Num() == 0 ? 0.0 : CrossingRise(X, Y, CrossAxis); };
+	const auto GroundAt = [&LandAt, &RiseAt](double X, double Y) { return LandAt(X, Y) + RiseAt(X, Y); };
 	// (any thread: plain data from the input and the land; the kit's materials are found when it is uploaded)
 	Out.Key = Key;
 	Out.Year = Year;
@@ -666,6 +754,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	// plan (2026-11-16, "dark diamonds"): a town line that runs through a block of road takes the block's material and
 	// the block's mapping (world XY), set here while its sides are drawn: one paved square, not tarmac strips on paving.
 	uint8 LineMatCls = 0, LineMatSurface = 0;
+	double GrowHalf = 0.0;   // joins: the carriageway's half width of the line being drawn, while its samples carry a Grow
 	const auto Strip = [&](FBucket* B, const TArray<FSample>& S, bool bDeck, double A, double LB, double ZA, double ZB, int32 Cols, double FaceSign, bool bWorldUV = false)
 	{
 		if (!B || S.Num() < 2) { return; }
@@ -678,9 +767,12 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			for (int32 C = 0; C <= Cols; ++C)
 			{
 				const double F = double(C) / Cols;
-				const double Off = FMath::Lerp(A, LB, F);
+				double Off = FMath::Lerp(A, LB, F);
+				// joins: a carriageway easing to the width of the road it meets: widened in proportion out to its edge (the
+				// markings in the middle stay where they are), everything beyond moved out by the whole amount.
+				if (Sm.Grow != 0.0f && GrowHalf > 0.0) { Off = FMath::Abs(Off) <= GrowHalf ? Off * (1.0 + Sm.Grow / GrowHalf) : Off + FMath::Sign(Off) * Sm.Grow; }
 				const FVector2D XY = FVector2D(Sm.P.X, Sm.P.Y) + L * Off;
-				const double Z = ZAt(XY, bDeck, Sm.P.Z) + Lift + FMath::Lerp(ZA, ZB, F);
+				const double Z = (bDeck && Sm.Land > 0.0f ? FMath::Lerp(Sm.P.Z, GroundAt(XY.X, XY.Y), double(Sm.Land)) : ZAt(XY, bDeck, Sm.P.Z)) + Lift + FMath::Lerp(ZA, ZB, F);
 				const FVector3f N = bFace ? FVector3f(FVector(Wb::ToUE(L.X * FaceSign, L.Y * FaceSign, 0.0)).GetSafeNormal()) : (FaceSign < -1.5 ? -Up : Up);
 				const FVector2f UV = bFace ? FVector2f(float(Sm.Dist - DistBase), float(FMath::Lerp(ZA, ZB, F))) : bWorldUV ? FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)) : FVector2f(float(Off), float(Sm.Dist - DistBase));
 				Vert(*B, XY, Z, N, UV);
@@ -916,6 +1008,41 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			}
 		}
 	};
+	// joins: where a road rises over a level crossing it stands off the land; a face down from its edge (Off, from Top above
+	// the road) along the stretches that rise, and across the end of a raised footway (from Cap to Off) where it stops there.
+	const auto RiseSkirt = [&](FBucket* B, const TArray<FSample>& Src, double Off, double Top, double FaceSign, double Cap, bool bCaps)
+	{
+		if (!B || In.Crossings.Num() == 0) { return; }
+		TArray<FSample> Run;
+		const auto Flush = [&](bool bEndA, bool bEndB)
+		{
+			if (Run.Num() >= 2)
+			{
+				Strip(B, Run, false, Off, Off, Top, -0.9, 1, FaceSign);
+				for (int32 End = 0; End < 2 && bCaps; ++End)
+				{
+					if (!(End == 0 ? bEndA : bEndB)) { continue; }
+					const FSample& E = End == 0 ? Run[0] : Run.Last();
+					const FVector2D L = LeftOf(E.D);
+					TArray<FSample> Across;
+					for (const double O : { Cap, Off }) { FSample Q; Q.P = FVector(FVector2D(E.P) + L * O, E.P.Z); Q.D = L * (Off > Cap ? 1.0 : -1.0); Q.Dist = O; Across.Add(Q); }
+					// (the face looks back along the line at the run's start, on along it at its end)
+					Strip(B, Across, false, 0.0, 0.0, Top, -0.9, 1, (End == 0) == (Off > Cap) ? 1.0 : -1.0);
+				}
+			}
+			Run.Reset();
+		};
+		bool bOpenA = false;
+		for (int32 K = 0; K < Src.Num(); ++K)
+		{
+			const FSample& Sm = Src[K];
+			const bool bUp = RiseAt(Sm.P.X, Sm.P.Y) > 0.0;
+			if (!bUp) { if (Run.Num() > 0) { Flush(bOpenA, false); } continue; }
+			if (Run.Num() == 0) { bOpenA = K == 0; }
+			Run.Add(Sm);
+		}
+		Flush(bOpenA, true);
+	};
 	// Both sides of a cross-section along a line (or a corner's polyline, Side +1 only).
 	const auto Sides = [&](const TArray<FSample>& S, uint8 Cls, uint8 Surface, bool bTown, bool bDeck, bool bCarriage)
 	{
@@ -973,7 +1100,9 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 					const int32 BX = FMath::FloorToInt32(B.X / 8.0), BY = FMath::FloorToInt32(B.Y / 8.0);
 					// Road beside (another street, or a block of road; not the next step of this street's own staircase), or no
 					// building near this stretch.
-					const bool bOpen = ((BX != CX || BY != CY) && In.RoadTile(BX, BY) && (!In.ChordTile(BX, BY) || In.BlockTile(BX, BY))) || !In.TownTile(CX, CY);
+					// joins: and none over a level crossing (it stops where the road starts to rise; the carriageway alone climbs).
+					const bool bOpen = ((BX != CX || BY != CY) && In.RoadTile(BX, BY) && (!In.ChordTile(BX, BY) || In.BlockTile(BX, BY))) || !In.TownTile(CX, CY)
+						|| RiseAt(Sm.P.X, Sm.P.Y) > 0.0;
 					if (bOpen) { if (Cur && Cur->Num() < 2) { Runs.Pop(); } Cur = nullptr; continue; }
 					if (!Cur) { Cur = &Runs.AddDefaulted_GetRef(); }
 					Cur->Add(Sm);
@@ -1004,8 +1133,11 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				Strip(FB, R, bDeck, Side * At, Side * (At + P.Foot), P.KerbH, P.KerbH, FMath::Max(1, FMath::CeilToInt32(P.Foot / 1.5)), Side);
 				// A short skirt down to the land at its back, so no gap shows under a raised footway.
 				Strip(FB, R, bDeck, Side * (At + P.Foot), Side * (At + P.Foot + 0.05), P.KerbH, -0.25, 1, Side);
+				if (!bDeck) { RiseSkirt(FB, R, Side * (At + P.Foot + 0.05), P.KerbH, Side, Side * P.Half, true); }
 			}
 			}
+			// joins: the carriageway's own edge, where it rises over a level crossing (under a footway it is hidden).
+			if (bCarriage && !bDeck) { RiseSkirt(P.Hard > 0.0 ? Bucket(Cls, Surface, Year, EPart::Hard) : Bucket(Cls, Surface, Year, EPart::Carriage), S, Side * (P.Half + P.Hard), 0.0, Side, 0.0, false); }
 		}
 	};
 	// roads-engine: the town's blocks of road paved edge to edge, 7 cm under the runs and pads (3 cm fought for depth at 300 m).
@@ -1057,7 +1189,78 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		}
 		LineMatCls = bThrough ? BlockCls : 0;
 		LineMatSurface = bThrough ? BlockSurface : 0;
-		Sides(L.S, L.Cls, L.Surface, L.bTown, L.bDeck, true);
+		GrowHalf = 0.0;
+		TArray<FSample> Own;   // joins: the line's samples with their widths eased, when it meets another kind of road
+		const TArray<FSample>* LS = &L.S;
+		if ((L.NextCls[0] != 0 || L.NextCls[1] != 0) && L.Cls < 5 && L.S.Num() >= 2)
+		{
+			// joins (2026-11-16): where it meets a road of another width end to end, both ease to the mean of the two over the last
+			// metres (up to 10 m, under half the line), instead of a step in the carriageway, kerbs and footways.
+			Own = L.S;
+			LS = &Own;
+			const double H = ProfileOf(L.Cls, L.Surface, Year, false).Half;
+			const double D0 = Own[0].Dist, D1 = Own.Last().Dist, Ease = FMath::Min(10.0, (D1 - D0) * 0.45);
+			for (int32 End = 0; End < 2; ++End)
+			{
+				if (L.NextCls[End] == 0 || L.NextCls[End] >= 5 || Ease < 1.0) { continue; }
+				const double Gap = 0.5 * (ProfileOf(L.NextCls[End], L.NextSurface[End], Year, false).Half - H);
+				if (FMath::Abs(Gap) < 0.02) { continue; }
+				for (FSample& Sm : Own)
+				{
+					const double From = End == 0 ? Sm.Dist - D0 : D1 - Sm.Dist;
+					if (From < Ease) { Sm.Grow += float(Gap * (1.0 - FMath::SmoothStep(0.0, Ease, From))); }
+				}
+				GrowHalf = H;
+			}
+		}
+		if (L.bDeck && (*LS).Num() >= 2)
+		{
+			// joins (2026-11-16): a deck's ends come down onto the road on the bank. The core's deck heights are eased over its
+			// grade changes by an average that stops at the ends, so a deck began some 20 cm over the bank (more where the bank
+			// is made ground), and the ground showed under its lip between the road and the bridge.
+			TArray<FSample> E = (*LS);
+			const double D0 = E[0].Dist, D1 = E.Last().Dist;
+			const double Ease = FMath::Min(8.0, (D1 - D0) * 0.4);
+			const double Z0 = GroundAt(E[0].P.X, E[0].P.Y), Z1 = GroundAt(E.Last().P.X, E.Last().P.Y);
+			const bool bEase0 = FMath::Abs(Z0 - E[0].P.Z) < 1.5, bEase1 = FMath::Abs(Z1 - E.Last().P.Z) < 1.5;
+			for (FSample& Sm : E)
+			{
+				// (and across its width it follows the land as the road on the bank does, where it meets it: no crack on a cross slope)
+				if (bEase0 && Sm.Dist - D0 < Ease) { const double W = FMath::SmoothStep(0.0, Ease, Sm.Dist - D0); Sm.P.Z = FMath::Lerp(Z0, Sm.P.Z, W); Sm.Land = FMath::Max(Sm.Land, float(1.0 - W)); }
+				if (bEase1 && D1 - Sm.Dist < Ease) { const double W = FMath::SmoothStep(0.0, Ease, D1 - Sm.Dist); Sm.P.Z = FMath::Lerp(Z1, Sm.P.Z, W); Sm.Land = FMath::Max(Sm.Land, float(1.0 - W)); }
+			}
+			Sides(E, L.Cls, L.Surface, L.bTown, true, true);
+			continue;
+		}
+		if (In.Crossings.Num() == 0 || L.Cls >= 5) { Sides((*LS), L.Cls, L.Surface, L.bTown, L.bDeck, true); continue; }
+		// joins: over a level crossing the road climbs to the rail tops and back within a few metres; samples every half
+		// metre there (the line has one every 2 m), and a face down to the land along its outer edges where it stands up.
+		TArray<FSample> Dense;
+		Dense.Reserve((*LS).Num() * 2);
+		bool bRises = false;
+		for (int32 K = 0; K < (*LS).Num(); ++K)
+		{
+			Dense.Add((*LS)[K]);
+			if (K + 1 >= (*LS).Num()) { break; }
+			const FSample& A = (*LS)[K];
+			const FSample& B = (*LS)[K + 1];
+			const FVector Mid = (A.P + B.P) * 0.5;
+			if (RiseAt(A.P.X, A.P.Y) <= 0.0 && RiseAt(B.P.X, B.P.Y) <= 0.0 && RiseAt(Mid.X, Mid.Y) <= 0.0) { continue; }
+			bRises = true;
+			const int32 N = FMath::CeilToInt32(FVector2D::Distance(FVector2D(A.P), FVector2D(B.P)) / 0.5);
+			for (int32 J = 1; J < N; ++J)
+			{
+				const double F = double(J) / N;
+				FSample Sm;
+				Sm.P = FMath::Lerp(A.P, B.P, F);
+				Sm.D = (A.D * (1.0 - F) + B.D * F).GetSafeNormal();
+				Sm.Dist = FMath::Lerp(A.Dist, B.Dist, F);
+				Sm.Grow = FMath::Lerp(A.Grow, B.Grow, float(F));
+				Dense.Add(Sm);
+			}
+		}
+		Sides(Dense, L.Cls, L.Surface, L.bTown, L.bDeck, true);
+		(void)bRises;
 	}
 	LineMatCls = 0;
 	LineMatSurface = 0;
@@ -1295,7 +1498,9 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	for (const FDeadEnd& E : In.Ends)
 	{
 		const FProfile P = ProfileOf(E.Cls, E.Surface, Year, E.bTown);
-		const double R = FMath::Max(P.Half + 1.6, 4.2);
+		// joins (2026-11-16): the head stays inside its tile (at 4.2 m and more it ran into platforms and fences beside it); the
+		// street runs on into it to the middle (its carriageway, kerbs and footway), so nothing is left open between the two.
+		const double R = FMath::Clamp(P.Half + 1.2, 3.4, 3.95);
 		TArray<FVector2D> Ring;
 		constexpr int32 N = 28;
 		for (int32 K = 0; K < N; ++K) { Ring.Add(E.Centre + FVector2D(1, 0).GetRotated(360.0 * K / N) * R); }
@@ -1312,11 +1517,46 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				Tri(B->I, B->V, In0 + K1, Out0 + K, Out0 + K1);
 			}
 		}
+		{
+			// The street's last metres to the middle: its carriageway (as the head is mapped, so the two are one surface) and,
+			// on a kerbed street, its kerbs and footways on to where the head's ring takes them.
+			const FVector2D Edge = E.Centre + E.Out * 4.0;
+			const double In = P.Half < R ? FMath::Sqrt(R * R - P.Half * P.Half) : 0.0;
+			const FVector2D L = LeftOf(-E.Out);
+			if (FBucket* B = Bucket(E.Cls, E.Surface, Year, EPart::Carriage))
+			{
+				const uint32 First = uint32(B->V.Num());
+				for (const double Along : { 4.0, 0.0 })
+				{
+					for (const double Lat : { -P.Half, P.Half })
+					{
+						const FVector2D XY = E.Centre + E.Out * Along + L * Lat;
+						Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
+					}
+				}
+				Tri(B->I, B->V, First, First + 2, First + 1);
+				Tri(B->I, B->V, First + 1, First + 2, First + 3);
+			}
+			if (P.Kerb > 0.0 && In < 4.0)
+			{
+				TArray<FSample> Stub;
+				for (const double Along : { 4.0, In }) { FSample Sm; Sm.P = FVector(E.Centre + E.Out * Along, 0.0); Sm.D = -E.Out; Sm.Dist = 4.0 - Along; Stub.Add(Sm); }
+				FBucket* KB = Bucket(E.Cls, E.Surface, Year, EPart::Kerb);
+				FBucket* FB = P.Foot > 0.0 ? Bucket(E.Cls, E.Surface, Year, EPart::Foot) : nullptr;
+				for (const double Side : { -1.0, 1.0 })
+				{
+					Strip(KB, Stub, false, Side * P.Half, Side * P.Half, 0.0, P.KerbH, 1, -Side);
+					Strip(KB, Stub, false, Side * P.Half, Side * (P.Half + P.Kerb), P.KerbH, P.KerbH, 1, Side);
+					if (FB) { Strip(FB, Stub, false, Side * (P.Half + P.Kerb), Side * (P.Half + P.Kerb + P.Foot), P.KerbH, P.KerbH, 1, Side); }
+				}
+			}
+			(void)Edge;
+		}
 		if (P.Kerb > 0.0)
 		{
-			// The ring's kerb, except where the road comes in.
+			// The ring's kerb, except where the road comes in (it meets the street's kerb where the ring crosses its line).
 			TArray<FSample> S;
-			const double Mouth = FMath::Asin(FMath::Clamp(P.Half / R, 0.0, 1.0)) + 0.05;
+			const double Mouth = FMath::Asin(FMath::Clamp(P.Half / R, 0.0, 1.0));
 			const double Base = FMath::Atan2(E.Out.Y, E.Out.X);
 			const int32 M = 24;
 			for (int32 K = 0; K <= M; ++K)

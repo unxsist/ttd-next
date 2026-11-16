@@ -1,10 +1,10 @@
-v1850 | 4 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=14252.0,8140.0 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
-v1905 | 4 | -load=C:/ttd/showcase/showcase_1905.wbsave | look=10336.0,4952.0 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
-v1935 | 4 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=11264.0,4464.0 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
-v1965 | 4 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=13508.0,20676.0 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
-v1995 | 4 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=12000.0,19232.0 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
-v2030 | 4 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=14252.0,8140.0 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
-v2048 | 4 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=13268.0,20992.0 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
+v1850 | 4 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=14252,8140 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
+v1905 | 4 | -load=C:/ttd/showcase/showcase_1905.wbsave | look=10336,4952 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
+v1935 | 4 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=10576,4672 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
+v1965 | 4 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14408,6152 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
+v1995 | 4 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=12000,19232 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
+v2030 | 4 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=14252,8140 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
+v2048 | 4 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=13268,20992 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
 # The showcase film (tools/vehicles/film.sh): <name> | <seconds> | <game arguments> | <director shot keys> | <title>
 # Director keys: look=x,y[:x2,y2] dist= bearing=[a:b] pitch= fov= blur= follow=<train n>; a:b moves over the shot.
 # fleet's seven showcase games on world's new region (C:\ttd\showcase\showcase_<year>.wbsave; places in
@@ -27,12 +27,12 @@ build        | 14 | -map=marlvale +ui -wbuiscript=C:/ttd/film/showcase_build.txt
 
 # 1935: streamliners, electrics and the airfield
 s35_town     | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=14252,8140 dist=300:250 bearing=120:136 pitch=32 fov=15 blur=1 | 1935
-s35_line     | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=23176,22892 dist=260 bearing=30:44 pitch=22 fov=15 blur=1 |
+s35_line     | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=11736,12784 dist=260 bearing=30:44 pitch=22 fov=15 blur=1 |
 s35_air      | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=29072,10280 dist=700:560 bearing=60:74 pitch=28 fov=15 blur=1 |
 s35_quay     | 7 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=22564,8124 dist=320 bearing=200:212 pitch=30 fov=15 blur=1 |
 
 # 1965: diesels, motorways and the jet age
-s65_town     | 9 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=13508,20676 dist=360:300 bearing=25:41 pitch=32 fov=15 blur=1 | 1965
+s65_town     | 9 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14408,6152 dist=360:300 bearing=25:41 pitch=32 fov=15 blur=1 | 1965
 s65_line     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=19660,24084 dist=260 bearing=130:144 pitch=22 fov=15 blur=1 |
 s65_quay     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=22812,23636 dist=380 bearing=85:99 pitch=32 fov=15 blur=1 |
 s65_air      | 8 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14824,8872 dist=760:620 bearing=110:124 pitch=28 fov=15 blur=1 |

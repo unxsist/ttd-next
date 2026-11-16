@@ -423,10 +423,15 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	{ WB_SCOPE(RailTellLand); TellLand(Map); }
 	Stage(TEXT("tell land"));
 	const double T1 = FPlatformTime::Seconds();
+	{ WB_SCOPE(RailTiles); Lineside.RefreshTiles(Map, BuiltMap ? &BuiltMap->map : nullptr); }   // perf-cpu: the rail tiles, for the geometry, the track and the lineside
 	if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu)
 	{
-		// perf-cpu: the ground has followed the map (FollowTerrain): only the chunks still waiting, then none to update
-		if (BuiltMap && TerrainSeen) { FollowTerrain(Snapshot.map, 1e9); Sim->BuildGeometry(Map, Geometry, &Map); }
+		// perf-cpu: the ground has followed the map (FollowTerrain): only the chunks still waiting, then none to update;
+		// the track's geometry from the rail tiles only (the whole map's 16.7 million tiles were 0.22 s)
+		std::vector<wb::u32> RailTiles;
+		RailTiles.reserve(size_t(Lineside.GetRailTiles().Num()));
+		for (const FIntPoint& T : Lineside.GetRailTiles()) { RailTiles.push_back(Map.tile_index(T.X, T.Y)); }
+		if (BuiltMap && TerrainSeen) { FollowTerrain(Snapshot.map, 1e9); Sim->BuildGeometry(Map, Geometry, &Map, &RailTiles); }
 		else { Sim->BuildGeometry(Map, Geometry, BuiltMap ? &BuiltMap->map : nullptr); TerrainSeen = Snapshot.map; TerrainDirty.Reset(); }
 		bHaveGeometry = true;
 	}   // the first time CreateWorld() may already have
@@ -445,7 +450,6 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	const double T2 = FPlatformTime::Seconds();
 	Track.SetYear(Snapshot.year);   // rail (the decades): the guideway kit of the years
 	TrackKitSwift = FWbRailTrack::IsSwiftYear(Snapshot.year);
-	{ WB_SCOPE(RailTiles); Lineside.RefreshTiles(Map, BuiltMap ? &BuiltMap->map : nullptr); }   // perf-cpu: the rail tiles, for the track and the lineside
 	{ WB_SCOPE(RailTrackBuild); Track.Build(this, Map, Geometry, &Lineside.GetRailTiles()); }
 	Stage(TEXT("track"));
 	{ WB_SCOPE(RailWires); Wires.Build(this, Map, Geometry); }   // rail (the decades)

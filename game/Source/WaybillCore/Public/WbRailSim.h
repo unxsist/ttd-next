@@ -201,7 +201,7 @@ public:
 
 	// ---- Presentation (any thread; const data in, plain data out) ----
 	/** Builds the smooth terrain and all centre lines, junctions and structure runs of a map. */
-	void BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out, const wb::Map* Older = nullptr);   // perf-cpu: Older = the map the ground was last built from: only its changed chunks are worked out again
+	void BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out, const wb::Map* Older = nullptr, const std::vector<wb::u32>* RailTiles = nullptr);   // perf-cpu: RailTiles, the tiles that may hold track (all others are not looked at)   // perf-cpu: Older = the map the ground was last built from: only its changed chunks are worked out again
 	/** The core's own smooth ground (with tunnel approach cuts) of the map last given to BuildGeometry. */
 	double GroundHeight(double X, double Y) const;
 	double NaturalGroundHeight(double X, double Y) const;

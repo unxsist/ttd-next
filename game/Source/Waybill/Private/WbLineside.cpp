@@ -118,7 +118,8 @@ void FWbLineside::RefreshTiles(const wb::Map& Map, const wb::Map* Older)
 				for (int32 X = X0; X < X1; ++X)
 				{
 					const wb::Tile& T = Map.tile(X, Y);
-					if (T.track != 0 || T.station != 0 || T.signals != 0 || T.depot != 0 || (T.flags & wb::kTileRoadDeck) != 0) { List.Add(FIntPoint(X, Y)); }
+					if (T.track != 0 || T.station != 0 || T.signals != 0 || T.depot != 0 || (T.flags & wb::kTileRoadDeck) != 0
+						|| T.bridge != wb::kAxisNone || T.tunnel != wb::kAxisNone || T.guide != 0) { List.Add(FIntPoint(X, Y)); }   // (and what the track's geometry looks at)
 				}
 			}
 		}

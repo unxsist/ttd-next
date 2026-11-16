@@ -96,7 +96,7 @@ void FWbRailSim::Step(int Ticks)
 std::shared_ptr<const wb::Snapshot> FWbRailSim::Snapshot() const { return Sim_ ? Sim_->snapshot() : nullptr; }
 void FWbRailSim::DrainEvents(std::vector<wb::Event>& Out) { if (Sim_) { Sim_->drain_events(Out); } }
 
-void FWbRailSim::BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out, const wb::Map* Older)
+void FWbRailSim::BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out, const wb::Map* Older, const std::vector<wb::u32>* RailTiles)
 {
 	// perf-cpu: the whole 32 km region's smooth ground was 0.7 s at every piece of track or station placed (the stutter
 	// when building); update() works out only the chunks that changed, to the same result as build()
@@ -104,7 +104,7 @@ void FWbRailSim::BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& O
 	wb::present::GeometryOptions Options;
 	Options.straight_step_m = 2.0;
 	Options.curve_step_m = 0.25;
-	{ WB_SCOPE(RailTrackGeometry); wb::present::build_track_geometry(Map, &Terrain_, Options, Out); }
+	{ WB_SCOPE(RailTrackGeometry); wb::present::build_track_geometry(Map, &Terrain_, Options, Out, RailTiles); }
 }
 
 double FWbRailSim::GroundHeight(double X, double Y) const { return Terrain_.height(X, Y); }

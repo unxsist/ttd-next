@@ -169,7 +169,11 @@ public:
 	bool IsCameraMovingFast() const;
 private:
 	TArray<struct FWbTrackLine> PlacesLines;   // perf-cpu: the track's lines for redoing places, of revision PlacesTrackRev
-	uint32 PlacesTrackRev = 0;   // perf-cpu: how fast the camera's height above the land changes (share a second)
+	uint32 PlacesTrackRev = 0;
+	// perf-cpu: after a change of the track the railway hands the bridge its geometry later in the frame (the terrain ticks
+	// first): the places and the next fields wait for it (up to a second) rather than have the bridge build its own (0.2 s)
+	double TrackWaitSince = -1.0;
+	bool TrackReady();   // perf-cpu: how fast the camera's height above the land changes (share a second)
 	/** A chunk being made off the game thread (StreamChunks). */
 	struct FChunkJob
 	{

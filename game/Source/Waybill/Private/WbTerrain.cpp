@@ -162,6 +162,15 @@ int32 AWbTerrain::NumMissingChunks() const
 	return N;
 }
 
+bool AWbTerrain::TrackReady()
+{
+	if (!SimBridge || SimBridge->HasTrackNow()) { TrackWaitSince = -1.0; return true; }
+	const double Now = FPlatformTime::Seconds();
+	if (TrackWaitSince < 0.0) { TrackWaitSince = Now; }
+	if (Now - TrackWaitSince > 1.0) { TrackWaitSince = -1.0; return true; }   // (no railway to hand it over: the bridge builds it)
+	return false;
+}
+
 bool AWbTerrain::IsCameraMovingFast() const
 {
 	const FWbTune& T = FWbTune::Get();
@@ -595,6 +604,7 @@ void AWbTerrain::FollowGround()
 		const double Size = Ground.Size(), Q = Size * 0.3;
 		if (Ground.bWindowed && Focus.X > Ground.Min + Q && Focus.X < Ground.Min + Size - Q && Focus.Y > Ground.MinYM + Q && Focus.Y < Ground.MinYM + Size - Q) { return; }
 	}
+	if (!TrackReady()) { return; }   // perf-cpu: the railway's geometry of the new track first (next frame)
 	bGroundDirty = false;   // (a move reads the land as it is now: the kinds' change is in it too)
 	GroundStartedAt = FPlatformTime::Seconds();
 	TSharedPtr<FNextGround> Next = MakeShared<FNextGround>();
@@ -1424,7 +1434,7 @@ void AWbTerrain::Tick(float DeltaTime)
 			StreamBuilt = 0; StreamMs = 0.0; StreamGeoMs = 0.0; StreamMeshMs = 0.0; Dropped = 0;
 		}
 	}
-	if (DirtyPlaces.Num() > 0 && GroundSlice < 0)   // perf-cpu: (while the moved square goes to the card, its places wait)
+	if (DirtyPlaces.Num() > 0 && GroundSlice < 0 && (!SimBridge || SimBridge->GetTrackRevision() == PlacesTrackRev || TrackReady()))   // perf-cpu: (while the moved square goes to the card, its places wait; and for the railway's new geometry)
 	{
 		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
 		WB_SCOPE(TerrainPlaces);

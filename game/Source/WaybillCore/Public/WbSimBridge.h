@@ -121,6 +121,8 @@ public:
 	/** perf-cpu: the railway's own geometry of the map at TrackRevision (the snapshot's track_revision), kept as GetTrack's
 	 *  answer for it (GetTrack built the whole network's again after every change: 0.2 s on the region). */
 	void SetTrack(const wb::present::TrackGeometry& Geo, uint32 TrackRevision);
+	/** perf-cpu: GetTrack answers from what SetTrack gave for the snapshot's revision (no build of its own). */
+	bool HasTrackNow() const;
 	static void FillTrack(const wb::present::TrackGeometry& Geo, TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
 	/** perf-cpu: the revision GetTrack's lines are of (changes when the track does); 0 before the first GetTrack. */
 	uint32 GetTrackRevision() const;

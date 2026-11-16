@@ -593,6 +593,7 @@ int main(int argc, char** argv) {
         vx = sx * 8.0 / static_cast<double>(st.tiles.size()) + 4.0;
         vy = sy * 8.0 / static_cast<double>(st.tiles.size()) + 4.0;
     }
+    if (most < 100000u) { vx = bx * 8.0 + 4.0; vy = by * 8.0 + 4.0; } // no station near the biggest town: its centre
     u32 n_tr = 0, n_rv = 0, n_sh = 0, n_ac = 0, n_ln = 0;
     for (u32 i = 0; i < w.trains.slot_count(); ++i) n_tr += w.trains.alive_at(i) ? 1u : 0u;
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) n_rv += w.road_vehicles.alive_at(i) ? 1u : 0u;

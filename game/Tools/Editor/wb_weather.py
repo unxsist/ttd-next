@@ -101,16 +101,16 @@ def _srgb_to_linear(h):
 def paint_hlsl():
     """The body of the PaintVC custom node: the vertex colour, repainted by the instance's scheme when its alpha carries a
     paint code. Inputs: VC (float3), VA (alpha), Rnd (custom data 0), PaintEra (the asset's era, -1: no paint codes),
-    Year (MPC_Weather.WxYear). The table is the recipe's "paint", linear, as a constant array (5 eras x rows x 8).
-    Two encodings (recipe "paint": "step"): 2 (the default) byte = 255 - 2 (8 g + u), 15 groups, paint when
-    15 <= byte <= 239; 1 byte = 255 - (8 g + u), 30 groups, paint when 8 <= byte <= 247 (needs the alpha byte to
-    arrive exactly through import and Nanite). A group missing from an era's table keeps its authored colour."""
+    Year (MPC_Weather.WxYear), Dbg (MPC_Weather.WxPaintDebug). The table is the recipe's "paint", linear, as a constant
+    array (5 eras x 32 rows x 8).
+    The code spacing is per asset (art-town's proposal, 16 Nov): PaintEra 0..4 means step-2 codes (byte = 255 - 2 (8 g + u),
+    15 groups, paint when 15 <= byte <= 239); PaintEra 10..14 means step-1 codes (byte = 255 - (8 g + u), 30 groups, paint
+    when 8 <= byte <= 247) for era PaintEra - 10. So assets already imported keep working and each re-export switches on
+    its own; the recipe's "step" only says what new exports write. A group missing from an era keeps its authored colour."""
     p = recipe().get("paint")
     if not p:
         return "return VC;"
-    step = int(p.get("step", 2))
-    rows_per_era = 32 if step == 1 else 16
-    max_g = 30 if step == 1 else 15
+    rows_per_era, max_g = 32, 30
     groups = p["groups"]
     rows = []
     for e in PAINT_ERAS:
@@ -127,32 +127,26 @@ def paint_hlsl():
         if groups.index(g) + 1 <= max_g:
             mask |= 1 << (groups.index(g) + 1)
     years = [float(p["era_years"][e]) for e in PAINT_ERAS]
-    if step == 1:
-        decode = ("if (b < 8.0 || b > 247.0) { return C; }\n", "float k = 255.0 - b;\n")
-    else:
-        decode = ("if (b < 15.0 || b > 239.0) { return C; }\n", "float k = round((255.0 - b) * 0.5);\n")
     n = len(rows)
     return (
         "float3 C = VC;\n"
         "float b = round(VA * 255.0);\n"
+        "bool s1 = PaintEra >= 9.5;\n"
+        "bool coded = s1 ? (b >= 8.0 && b <= 247.0) : (b >= 15.0 && b <= 239.0);\n"
+        "float k = s1 ? (255.0 - b) : round((255.0 - b) * 0.5);\n"
         "if (Dbg > 0.5) {\n"
         "  // debug (wx.paint_debug 1): a coded surface on an asset with a paint era in a flat colour per group; coded but no\n"
         "  // era: magenta; not coded: dark grey. One frame shows whether the codes and the eras reach the pixel.\n"
-        "  bool coded = %s;\n"
         "  if (!coded) { return float3(0.03, 0.03, 0.03); }\n"
         "  if (PaintEra < 0.0) { return float3(1.0, 0.0, 1.0); }\n"
-        "  float kd = %s; float gd = floor(kd / 8.0);\n"
-        "  float hd = frac(gd * 0.137 + 0.05) * 6.0;\n"
+        "  float hd = frac(floor(k / 8.0) * 0.137 + 0.05) * 6.0;\n"
         "  return saturate(float3(abs(hd - 3.0) - 1.0, 2.0 - abs(hd - 2.0), 2.0 - abs(hd - 4.0)));\n"
         "}\n"
-        "if (PaintEra < 0.0) { return C; }\n"
-        % (("b >= 8.0 && b <= 247.0" if step == 1 else "b >= 15.0 && b <= 239.0"), ("255.0 - b" if step == 1 else "round((255.0 - b) * 0.5)"))
-        + decode[0] +
+        "if (PaintEra < 0.0 || !coded) { return C; }\n"
         "static const float3 Pal[%d] = { " % n + ", ".join(rows) + " };\n"
-        + decode[1] +
         "float g = floor(k / 8.0); float u = k - 8.0 * g;\n"
         "float s = floor(8.0 * frac(sin(Rnd * 91.7 + u * 12.9898 + 0.31) * 43758.5453));\n"
-        "int ae = clamp(int(PaintEra + 0.5), 0, 4); int e = ae; int gi = clamp(int(g), 0, %d);\n" % (rows_per_era - 1) +
+        "int ae = clamp(int(PaintEra + 0.5) - (s1 ? 10 : 0), 0, 4); int e = ae; int gi = clamp(int(g), 0, %d);\n" % (rows_per_era - 1) +
         "if (((uint(%d) >> uint(gi)) & 1u) != 0u) {\n" % mask +
         "  float y = Year - %.1f * frac(Rnd * 7.13 + 0.17);\n" % float(p["lag_years"]) +
         "  int ye = y >= %.1f ? 4 : y >= %.1f ? 3 : y >= %.1f ? 2 : y >= %.1f ? 1 : 0;\n" % (years[4], years[3], years[2], years[1]) +

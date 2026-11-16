@@ -1,0 +1,1 @@
+s48_launch   | 18 | @space -load=C:/ttd/showcase/showcase_2048.wbsave -wbspace.launch=8 | start=2 follow=rocket dist=1100>2600 bearing=55>80 pitch=24>32 fov=17>20 lag=2.5 blur=1.0 |

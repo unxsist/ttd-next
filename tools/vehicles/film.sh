@@ -59,11 +59,13 @@ if [[ $cutonly == 0 ]]; then
     if [[ -n "$only" ]]; then hit=0; for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" && "$only" == *" ${names[$i]} "* ]] && hit=1; done; [[ $hit == 0 ]] && continue; fi
     echo "== game $g (${glen[$g]} s): ${gargs[$g]}"
     a="${gargs[$g]}"; noui="-wbnoui"; [[ "$a" == *"+ui"* ]] && { noui=""; a="${a//+ui/}"; }   # "+ui" in a game's arguments: the interface shows
+    # "@space" in a game's arguments: recorded in space's checkout (its launch field is only on its branch); its env only
+    envs=(); if [[ "$a" == *"@space"* ]]; then a="${a//@space/}"; envs=(env UE_BEAST_DIR=C:/dev/ttd-next-space UE_BUNDLE=ttd-next-space.bundle UE_CAPTURE_DIR=C:/ttd/captures-space); fi
     if [[ "$a" == *"-wbuiscript="* ]]; then
       # an interface script drives the camera itself (build-lead's showcase_build.txt): no director, a bogus shot list
-      tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --res "$res" $noui -shots=C:/ttd/film/none.txt $a | tail -2
+      "${envs[@]}" tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --res "$res" $noui -shots=C:/ttd/film/none.txt $a | tail -2
     else
-      tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --shots "${gfile[$g]}" --res "$res" $noui $a | tail -2
+      "${envs[@]}" tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --shots "${gfile[$g]}" --res "$res" $noui $a | tail -2
     fi
     if [[ $probe == 1 ]]; then
       ts=(); for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" ]] && ts+=("$(( ${offs[$i]} + 2 ))"); done
@@ -79,13 +81,14 @@ ps="\$ErrorActionPreference = 'Continue'; \$d = 'C:/ttd/film/$take'; New-Item -I
 ps+=" \$font = 'C\\:/dev/ttd-next-sound/game/Content/Ui/Fonts/Barlow-SemiBold.ttf';"
 for i in "${!names[@]}"; do
   n=${names[$i]}; s=${durs[$i]}; t=${titles[$i]}; out=$(printf '%02d' "$i"); g=${groups[$i]}; o=${offs[$i]}
+  cap="C:/ttd/captures"; [[ "${gargs[$g]}" == *"@space"* ]] && cap="C:/ttd/captures-space"
   fo=$(awk -v s="$s" 'BEGIN { printf "%.2f", s - 0.6 }')
   vf="trim=start=$o:duration=$s,setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.6,fade=t=out:st=$fo:d=0.6"
   if [[ -n "$t" ]]; then
     te=$(awk -v s="$s" 'BEGIN { printf "%.2f", (s < 6 ? s - 1 : 4.5) }')
     vf+=",drawtext=fontfile='\$font':text='$t':fontsize=h*0.045:fontcolor=white@0.92:x=w*0.06:y=h*0.84:shadowcolor=black@0.35:shadowx=2:shadowy=2:alpha='if(lt(t,0.8),0,if(lt(t,1.6),(t-0.8)/0.8,if(lt(t,$te),1,max(0,1-(t-$te)/0.6))))'"
   fi
-  ps+=" & ffmpeg -y -loglevel error -i 'C:/ttd/captures/film-$take-g$g/capture.mp4' -vf \"$vf\" -an -c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p -r 60 \"\$d/part_$out.mp4\"; if (Test-Path \"\$d/part_$out.mp4\") { \$list += \"file '\$d/part_$out.mp4'\" } else { 'missing: $n' };"
+  ps+=" & ffmpeg -y -loglevel error -i '$cap/film-$take-g$g/capture.mp4' -vf \"$vf\" -an -c:v libx264 -preset slow -crf 15 -pix_fmt yuv420p -r 60 \"\$d/part_$out.mp4\"; if (Test-Path \"\$d/part_$out.mp4\") { \$list += \"file '\$d/part_$out.mp4'\" } else { 'missing: $n' };"
 done
 ps+=" \$list | Set-Content -Encoding ascii \"\$d/parts.txt\"; & ffmpeg -y -loglevel error -f concat -safe 0 -i \"\$d/parts.txt\" -c copy \"\$d/silent.mp4\";"
 ps+=" \$m = @('C:/ttd/film/music.wav','C:/ttd/film/music.mp3') | Where-Object { Test-Path \$_ } | Select-Object -First 1;"

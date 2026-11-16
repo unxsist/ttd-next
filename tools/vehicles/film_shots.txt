@@ -27,7 +27,7 @@ s35_quay     | 7 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=22564,8124 
 # 1965: diesels, motorways and the jet age
 s65_town     | 9 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14408,6152 dist=360:300 bearing=25:41 pitch=32 fov=15 blur=1 | 1965
 s65_line     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=19660,24084 dist=260 bearing=130:144 pitch=22 fov=15 blur=1 |
-s65_quay     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=22812,23636 dist=380 bearing=85:99 pitch=32 fov=15 blur=1 |
+s65_loop     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=13400,6000 dist=320:280 bearing=300:314 pitch=28 fov=15 blur=1 |
 s65_air      | 8 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14824,8872 dist=760:620 bearing=110:124 pitch=28 fov=15 blur=1 |
 
 # 1995: high speed, container ships and widebodies
@@ -38,7 +38,7 @@ s95_air      | 8 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=14400,20032
 
 # 2030: the quiet electric age
 s30_city     | 8 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=14252,8140 dist=520:400 bearing=30:46 pitch=34 fov=15 blur=1 | 2030
-s30_motorway | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=13628,7612 dist=300 bearing=100:114 pitch=28 fov=15 blur=1 |
+s30_maglev   | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=13168,10548 dist=280 bearing=60:74 pitch=24 fov=15 blur=1 |
 s30_air      | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=15352,7512 dist=760:620 bearing=290:304 pitch=28 fov=15 blur=1 |
 
 # 2048: maglevs, driverless lorries; the city to close

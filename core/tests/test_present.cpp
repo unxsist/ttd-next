@@ -239,6 +239,7 @@ WB_TEST(vehicles_follow_the_smooth_line) {
     double worst_off = 0.0;
     double worst_stretch = 0.0;
     double worst_jump = 0.0;
+    double worst_bent = 0.0;
     for (int tick = 0; tick < 30 * 150; ++tick) {
         sim.step(1);
         const std::shared_ptr<const Snapshot> snap = sim.snapshot();
@@ -261,12 +262,24 @@ WB_TEST(vehicles_follow_the_smooth_line) {
                 const double want = (vt.bogies[1].pivot_mm - vt.bogies[0].pivot_mm) / 1000.0;
                 worst_stretch = max_of(worst_stretch, std::fabs(dist3(v.bogies[0].pos, v.bogies[1].pos) - want));
             }
+            // trains (night 5): bent along the track, the body lies on it from end to end.
+            const double half = vt.length_mm / 2000.0;
+            for (const double a : {-half, -half / 2, 0.0, half / 2, half}) worst_bent = max_of(worst_bent, off_line(bent_frame(v, half, a).pos));
             WB_EXPECT(std::fabs(dot3(v.body.forward, v.body.up)) < 1e-9);
             WB_EXPECT(v.body.up.z > 0.99);
             WB_EXPECT(std::fabs(v.body.pos.z - (4.0 + kRailTopM)) < 1e-9);
         }
     }
     WB_EXPECT(worst_off < 0.02);     // bogie pivots ride on the centre line the rails are drawn from
+    WB_EXPECT(worst_bent < 0.15);    // a body bent along the track keeps to it, ends included
+    // The couplings meet: each vehicle's rear end is where the next one's front end is.
+    for (std::size_t i = 0; i + 1 < pose.vehicles.size(); ++i) {
+        const VehiclePose& a = pose.vehicles[i];
+        const VehiclePose& b = pose.vehicles[i + 1];
+        const double ha = w.content->vehicles[a.type].length_mm / 2000.0;
+        const double hb = w.content->vehicles[b.type].length_mm / 2000.0;
+        WB_EXPECT(dist3(bent_frame(a, ha, a.reversed ? ha : -ha).pos, bent_frame(b, hb, b.reversed ? -hb : hb).pos) < 0.15);
+    }
     WB_EXPECT(worst_stretch < 0.08); // the pivots of a 10.8 m coach stay 10.8 m apart, to within the chord error
     WB_EXPECT(worst_jump < 1e-6);    // no jump from one tick's interval to the next
     WB_EXPECT(pose.rolled_m > 500.0);

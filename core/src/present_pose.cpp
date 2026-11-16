@@ -61,6 +61,36 @@ Xform frame(Vec3 pos, Vec3 forward, double bank) {
 
 } // namespace pose_impl
 
+double bend_heading(const VehiclePose& vp, double half_len_m, double ahead_m) {
+    constexpr int kHalf = VehiclePose::kBendSamples / 2;
+    if (half_len_m <= 0.0) return 0.0;
+    const double f = ahead_m / (half_len_m / kHalf) + kHalf;
+    const int i = clamp_of(static_cast<int>(std::floor(f)), 0, VehiclePose::kBendSamples - 2);
+    const double t = f - i;
+    return vp.bend[i] + (vp.bend[i + 1] - vp.bend[i]) * t;
+}
+
+Xform bent_frame(const VehiclePose& vp, double half_len_m, double ahead_m) {
+    const Vec3 f = vp.mid.forward;
+    Vec3 left = cross3(vp.mid.up, f);
+    left = dot3(left, left) < 1e-12 ? Vec3{0, 1, 0} : unit3(left);
+    constexpr int kSteps = 8;
+    const double h = ahead_m / kSteps;
+    double px = 0.0;
+    double py = 0.0;
+    for (int k = 0; k < kSteps; ++k) {
+        const double th = bend_heading(vp, half_len_m, (k + 0.5) * h);
+        px += std::cos(th) * h;
+        py += std::sin(th) * h;
+    }
+    const double th = bend_heading(vp, half_len_m, ahead_m);
+    Xform x;
+    x.pos = add3(vp.mid.pos, add3(mul3(f, px), mul3(left, py)));
+    x.forward = unit3(add3(mul3(f, std::cos(th)), mul3(left, std::sin(th))));
+    x.up = vp.mid.up;
+    return x;
+}
+
 void pose_point(const Map& map, const TrainView& view, double alpha, double behind_m, RailSample& out) {
     pose_impl::PathCurve pc;
     pc.build(map, view, alpha);
@@ -99,15 +129,32 @@ void pose_train(const Map& map, const Content& content, const TrainView& view, d
         const Vec3 axis = unit3(sub3(p1.pos, p2.pos));
         const double mid_behind_front_guide = (vt.length_mm * 0.5 - vt.guide_front_mm) / 1000.0;
         vp.body = frame(sub3(p1.pos, mul3(axis, mid_behind_front_guide)), axis, turn * 0.5 * (p1.bank + p2.bank));
+        // The track under it, for a body bent along it: its point and direction at mid length, and its heading at
+        // nine points from front to rear against mid's (VehiclePose::bend).
+        {
+            RailSample m;
+            pc.at(view, along(vt.length_mm * 0.5), m);
+            const Vec3 fwd = mul3(m.tangent, turn);
+            vp.mid = frame(m.pos, fwd, turn * m.bank);
+            const double h0 = std::atan2(fwd.y, fwd.x);
+            for (int k = 0; k < VehiclePose::kBendSamples; ++k) {
+                if (k == VehiclePose::kBendSamples / 2) continue;
+                const double ahead_mm = (k - VehiclePose::kBendSamples / 2) * (vt.length_mm * 0.5) / (VehiclePose::kBendSamples / 2);
+                pc.at(view, along(vt.length_mm * 0.5 - ahead_mm), p);
+                const Vec3 f = mul3(p.tangent, turn);
+                double d = std::atan2(f.y, f.x) - h0;
+                while (d > kPiD) d -= 2.0 * kPiD;
+                while (d < -kPiD) d += 2.0 * kPiD;
+                vp.bend[k] = d;
+            }
+        }
         for (const BogieDef& b : vt.bogies) {
             pc.at(view, along(b.pivot_mm), p);
             vp.bogies.push_back(frame(p.pos, mul3(p.tangent, turn), turn * p.bank));
         }
-        for (const AxleDef& ax : vt.axles) {
-            const double ahead_of_mid = (vt.length_mm * 0.5 - ax.pos_mm) / 1000.0;
-            Xform x = vp.body;
-            x.pos = add3(vp.body.pos, mul3(vp.body.forward, ahead_of_mid));
-            vp.axles.push_back(x);
+        for (const AxleDef& ax : vt.axles) { // on the track under it (a rigid wheelbase is short)
+            pc.at(view, along(ax.pos_mm), p);
+            vp.axles.push_back(frame(p.pos, mul3(p.tangent, turn), turn * p.bank));
         }
         out.vehicles.push_back(std::move(vp));
         front_mm += vt.length_mm;

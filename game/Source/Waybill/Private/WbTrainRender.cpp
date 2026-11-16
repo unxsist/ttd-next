@@ -10,6 +10,8 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/Material.h"
+#include "Engine/Texture.h"
 #include "WbRailSim.h"
 #include "wb/track.h"
 
@@ -33,6 +35,110 @@ FName FWbTrainRender::AssetOfVehicle(const wb::VehicleType& Type)
 	if (Own != Asset && FWbAssets::Get().Find(Own)) { return Own; }
 	if (const FName* Found = Alias.Find(Asset)) { return *Found; }
 	return Asset;
+}
+
+// ---- trains (night 5): bodies bent along the track ----------------------------------------------------------------
+
+double FWbTrainRender::BendTheta(const FBend& B, double Ahead)
+{
+	if (B.Half <= 0.0) { return 0.0; }
+	const double F = Ahead / (B.Half * 0.25) + 4.0;
+	const int32 I = FMath::Clamp(FMath::FloorToInt32(F), 0, 7);
+	return B.Theta[I] + (B.Theta[I + 1] - B.Theta[I]) * (F - double(I));
+}
+
+FWbRailFrame FWbTrainRender::BentAt(const FWbRailFrame& Body, const FBend& B, double Ahead)
+{
+	if (B.Half <= 0.0) { return Body.Child(FVector(0.0, -Ahead, 0.0)); }
+	// The vertex shader's sum (car_materials.CAR_BEND) and the core's (wb::present::bent_frame): eight steps.
+	const double H = Ahead / 8.0;
+	double Px = 0.0, Py = 0.0;
+	for (int32 k = 0; k < 8; ++k)
+	{
+		const double A = BendTheta(B, (k + 0.5) * H);
+		Px += FMath::Cos(A) * H;
+		Py += FMath::Sin(A) * H;
+	}
+	const double A = BendTheta(B, Ahead);
+	const double C = FMath::Cos(A), S = FMath::Sin(A);
+	FWbRailFrame F = Body;
+	F.O = Body.O - Body.Y * Px + Body.X * Py;   // ahead is the asset's -Y, left its +X
+	F.X = Body.X * C + Body.Y * S;
+	F.Y = Body.Y * C - Body.X * S;
+	return F;
+}
+
+FWbRailFrame FWbTrainRender::BentParent(const FWbRailFrame& Body, const FBend& B, double AtY)
+{
+	if (B.Half <= 0.0) { return Body; }
+	FWbRailFrame F = BentAt(Body, B, -AtY);
+	F.O -= F.Y * AtY;
+	return F;
+}
+
+namespace
+{
+	/** Every scalar, vector and texture parameter Src has (its own or its parents'), set on Dst. */
+	void CopyAllParameters(UMaterialInstanceDynamic* Dst, UMaterialInterface* Src)
+	{
+		if (!Dst || !Src) { return; }
+		TArray<FMaterialParameterInfo> Infos;
+		TArray<FGuid> Ids;
+		Src->GetAllScalarParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& I : Infos) { float V = 0.0f; if (Src->GetScalarParameterValue(FHashedMaterialParameterInfo(I), V)) { Dst->SetScalarParameterValueByInfo(I, V); } }
+		Infos.Reset(); Ids.Reset();
+		Src->GetAllVectorParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& I : Infos) { FLinearColor V; if (Src->GetVectorParameterValue(FHashedMaterialParameterInfo(I), V)) { Dst->SetVectorParameterValueByInfo(I, V); } }
+		Infos.Reset(); Ids.Reset();
+		Src->GetAllTextureParameterInfo(Infos, Ids);
+		for (const FMaterialParameterInfo& I : Infos) { UTexture* V = nullptr; if (Src->GetTextureParameterValue(FHashedMaterialParameterInfo(I), V) && V) { Dst->SetTextureParameterValueByInfo(I, V); } }
+	}
+}
+
+UMaterialInterface* FWbTrainRender::CarMaster(const UMaterialInterface* M)
+{
+	const UMaterial* Base = M ? M->GetBaseMaterial() : nullptr;
+	if (!Base) { return nullptr; }
+	const FName Own = Base->GetFName();
+	if (const TObjectPtr<UMaterialInterface>* Found = CarMasters.Find(Own)) { return Found->Get(); }
+	static const TMap<FName, FString> Car = {
+		{ TEXT("M_Asset"), TEXT("M_AssetCar") },
+		{ TEXT("M_AssetNoSnow"), TEXT("M_AssetCarNoSnow") },
+		{ TEXT("M_Glass"), TEXT("M_GlassCar") },
+		{ TEXT("M_Emit"), TEXT("M_EmitCar") },
+	};
+	UMaterialInterface* Master = nullptr;
+	if (const FString* Name = Car.Find(Own))
+	{
+		Master = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Generated/Materials/%s.%s"), **Name, **Name));
+		// Not a UObject: nothing else tells the garbage collector (the packaged game collects it; see FadeBase).
+		if (Master) { Master->AddToRoot(); }
+		else { UE_LOG(LogWb, Display, TEXT("LogWb: rail: %s is not built (Tools/Editor/car_materials.py): rolling stock is drawn rigid"), **Name); }
+	}
+	CarMasters.Add(Own, Master);
+	return Master;
+}
+
+bool FWbTrainRender::BendMaterials(UInstancedStaticMeshComponent* C)
+{
+	UStaticMesh* M = C ? C->GetStaticMesh() : nullptr;
+	if (!M || !Owner || FWbTune::Get().F(TEXT("rail.bend_cars"), 1.0f) < 0.5f) { return false; }
+	const int32 N = M->GetStaticMaterials().Num();
+	TArray<UMaterialInterface*> Masters;
+	for (int32 i = 0; i < N; ++i)
+	{
+		UMaterialInterface* Master = CarMaster(C->GetMaterial(i));
+		if (!Master) { return false; }   // every slot or none: a part of the body left rigid would stand off it
+		Masters.Add(Master);
+	}
+	for (int32 i = 0; i < N; ++i)
+	{
+		UMaterialInterface* Was = C->GetMaterial(i);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Masters[i], Owner);
+		CopyAllParameters(Mid, Was);
+		C->SetMaterial(i, Mid);
+	}
+	return true;
 }
 
 void FWbTrainRender::Init(AActor* InOwner, FWbRailSim* InSim)
@@ -108,6 +214,8 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 			if (Combos.Num() == 0) { Kind.BodyBatches.Add(BodyId == Kind.Asset ? Kind.BodyBatch : BatchOf(BodyId)); continue; }
 			for (int32 k = 0; k < Combos.Num(); ++k) { Kind.BodyBatches.Add(BatchOf(BodyId, Combos[k], k + 1)); }
 		}
+		Batches[Kind.BodyBatch].bBody = true;
+		for (const int32 B : Kind.BodyBatches) { Batches[B].bBody = true; }
 		const FWbRailAssetDef& Def = WbRail::Asset(Kind.Asset);
 		int32 Bogies = 0;
 		double Driver = 0.0, AnyWheel = 0.0;
@@ -204,7 +312,7 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 
 void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 {
-	for (FBatch& Batch : Batches) { Batch.Count = 0; Batch.Custom.Reset(); Batch.Lamps.Reset(); }
+	for (FBatch& Batch : Batches) { Batch.Count = 0; Batch.Custom.Reset(); Batch.Lamps.Reset(); Batch.Car.Reset(); }
 	Layouts.SetNum(int32(Snapshot.trains.size()));
 	Trains.SetNum(int32(Snapshot.trains.size()));
 	int32 Vehicles = 0;
@@ -257,6 +365,7 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 	Bodies.SetNum(Vehicles);
 	VehicleLength.Init(12.0, Vehicles);
 	VehicleOut.Init(1, Vehicles);
+	VehicleBend.Init(FBend(), Vehicles);
 	Stats.Trains = Layouts.Num();
 	Stats.Vehicles = Vehicles;
 	Stats.Instances = 0;
@@ -267,7 +376,8 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 		for (FTransform& Xf : Batch.Transforms) { Xf = FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector::OneVector); }
 		if (Batch.Count > 0 && !Batch.Component.IsValid())
 		{
-			Batch.Component = WbRail::MakeInstances(Owner, Batch.Mesh, WbWeather::NumFloats + 2, true);   // + the lamps' two
+			// + the lamps' two; a body: + its bend (trains, night 5)
+			Batch.Component = WbRail::MakeInstances(Owner, Batch.Mesh, Batch.bBody ? CarFloats : WbWeather::NumFloats + 2, true);
 			// Without the previous transform of every instance the temporal anti-aliasing smears whatever moves:
 			// the rods and spokes came out as ghosts in the first captures.
 			if (UInstancedStaticMeshComponent* New = Batch.Component.Get())
@@ -292,6 +402,8 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 						}
 					}
 				}
+				// trains (night 5): a body is drawn bent along the track (its slots in the car masters, when they are built)
+				Batch.bBent = Batch.bBody && New->NumCustomDataFloats >= CarFloats && BendMaterials(New);
 			}
 		}
 		Batch.Previous.Reset();
@@ -310,6 +422,17 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 					const FVector2f* L = Batch.Lamps.Find(i);
 					C->SetCustomDataValue(i, WbWeather::NumFloats, L ? L->X : 0.0f, false);
 					C->SetCustomDataValue(i, WbWeather::NumFloats + 1, L ? L->Y : 0.0f, false);
+				}
+				if (Batch.bBent)   // the whole record, the bend (written by PoseOne every frame) unbent until then
+				{
+					Batch.Car.SetNumZeroed(Batch.Count * CarFloats);
+					for (int32 i = 0; i < Batch.Count; ++i)
+					{
+						if ((i + 1) * WbWeather::NumFloats <= Batch.Custom.Num()) { FMemory::Memcpy(&Batch.Car[i * CarFloats], &Batch.Custom[i * WbWeather::NumFloats], WbWeather::NumFloats * sizeof(float)); }
+						const FVector2f* L = Batch.Lamps.Find(i);
+						Batch.Car[i * CarFloats + WbWeather::NumFloats] = L ? L->X : 0.0f;
+						Batch.Car[i * CarFloats + WbWeather::NumFloats + 1] = L ? L->Y : 0.0f;
+					}
 				}
 				C->MarkRenderStateDirty();
 			}
@@ -385,8 +508,28 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		}
 		const FKind& Kind = Kinds[Vp.type];
 		if (Slot + 1 + Kind.Parts.Num() > Layout.Slots.Num()) { break; }
-		FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
 		const int32 VehicleNo = BodyIndex - State.FirstVehicle;
+		// trains (night 5): bent along the track under it when its batch draws bent bodies (a wreck stays rigid): its
+		// frame is the track's at its mid, and the vertex shader turns the rest of it with the track's heading.
+		const int32 BodyBatchNo = BodyBatchFor(Kind, View, VehicleNo);
+		FBatch& BodyB = Batches[BodyBatchNo];
+		const bool bBend = BodyB.bBent && View.state != 10;
+		FBend Bend;
+		if (bBend)
+		{
+			Bend.Half = 0.5 * (Vp.type < Content.vehicles.size() ? Content.vehicles[Vp.type].length_mm / 1000.0 : 12.0);
+			for (int32 k = 0; k < 9; ++k) { Bend.Theta[k] = Vp.bend[k]; }
+		}
+		const int32 BodySlot = Layout.Slots[Slot];
+		if (BodyB.bBent && BodyB.Car.IsValidIndex((BodySlot + 1) * CarFloats - 1))
+		{
+			float* C = &BodyB.Car[BodySlot * CarFloats + BendFirst];
+			C[0] = float(Bend.Half);
+			for (int32 k = 0; k < 9; ++k) { if (k != 4) { C[1 + (k < 4 ? k : k - 1)] = float(Bend.Theta[k]); } }
+		}
+		if (VehicleBend.IsValidIndex(BodyIndex)) { VehicleBend[BodyIndex] = Bend; }
+		FWbRailFrame Body = bBend ? FWbRailFrame::Facing(V3(Vp.mid.pos), V3(Vp.mid.forward), V3(Vp.mid.up))
+			: FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
 		if (View.state == 10)   // wb::TrainState::Crashed
 		{
 			// vehicles-engine (night 4): a wreck (docs/mechanics/20-train-crashes.md). The cars jack-knife off the rails, the
@@ -407,7 +550,7 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 			Body = R;
 		}
 		Bodies[BodyIndex++] = Body;
-		const int32 BodyBatch = BodyBatchFor(Kind, View, BodyIndex - 1 - State.FirstVehicle);
+		const int32 BodyBatch = BodyBatchNo;
 		if (View.state == 10)
 		{
 			wb::present::VehiclePose Off = Vp;
@@ -416,7 +559,7 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		}
 		else
 		{
-			PoseVehicle(Kind, Vp, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch);
+			PoseVehicle(Kind, Vp, Body, Pose.rolled_m, [&](int32 Batch, const FTransform& Xf) { Batches[Batch].Transforms[Layout.Slots[Slot++]] = Xf; }, BodyBatch, bBend ? &Bend : nullptr);
 		}
 	}
 }
@@ -434,7 +577,7 @@ int32 FWbTrainRender::BodyBatchFor(const FKind& Kind, const wb::present::TrainVi
 	return Kind.BodyBatches[int32(H % uint32(Kind.BodyBatches.Num()))];
 }
 
-void FWbTrainRender::PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out, int32 BodyBatch) const
+void FWbTrainRender::PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out, int32 BodyBatch, const FBend* Bend) const
 {
 	Out(BodyBatch >= 0 ? BodyBatch : Kind.BodyBatch, Body.ToUE());
 		// One angle for everything on the driving axles, so rods and wheels can never drift apart.
@@ -443,23 +586,25 @@ void FWbTrainRender::PoseVehicle(const FKind& Kind, const wb::present::VehiclePo
 		for (const FPart& Part : Kind.Parts)
 		{
 			FWbRailFrame F = Body;
+			// trains (night 5): on a bent body, a part it carries sits where the bent body has its anchor
+			const FWbRailFrame Carrier = Bend ? BentParent(Body, *Bend, Part.At.Y) : Body;
 			if (Part.bIsBogie)
 			{
 				if (Part.Bogie < int32(Vp.bogies.size()))
 				{
 					const wb::present::Xform& B = Vp.bogies[size_t(Part.Bogie)];
 					// The pivot stays where the body carries it; the truck turns to the track under it.
-					BogieFrame = FWbRailFrame::Facing(Body.Point(Part.At), V3(B.forward), V3(B.up));
+					BogieFrame = FWbRailFrame::Facing(Carrier.Point(Part.At), V3(B.forward), V3(B.up));
 				}
 				else
 				{
-					BogieFrame = Body.Child(Part.At);
+					BogieFrame = Carrier.Child(Part.At);
 				}
 				F = BogieFrame;
 			}
 			else
 			{
-				const FWbRailFrame& Parent = Part.Bogie >= 0 ? BogieFrame : Body;
+				const FWbRailFrame& Parent = Part.Bogie >= 0 ? BogieFrame : Carrier;
 				switch (Part.Kind)
 				{
 				case EWbRailPart::Wheelset:
@@ -622,6 +767,10 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 	{
 		if (UInstancedStaticMeshComponent* C = Batch.Component.Get(); C && Batch.Count > 0)
 		{
+			if (Batch.bBent && Batch.Car.Num() >= Batch.Count * CarFloats && C->NumCustomDataFloats >= CarFloats)   // trains (night 5): the bend
+			{
+				for (int32 i = 0; i < Batch.Count; ++i) { C->SetCustomData(i, MakeArrayView(&Batch.Car[i * CarFloats], CarFloats), false); }
+			}
 			const bool bHavePrevious = !bFirst && Batch.Previous.Num() == Batch.Transforms.Num();
 			C->BatchUpdateInstancesTransforms(0, Batch.Transforms, bHavePrevious ? Batch.Previous : Batch.Transforms, true, true, false);
 		}
@@ -639,12 +788,11 @@ const FWbTrainState* FWbTrainRender::FindTrain(uint32 Id) const
 
 // ---- rail (depot doors) ---------------------------------------------------------------------------
 
-float FWbTrainRender::DoorFade(const FVector& Centre, double Length, float Away, uint32 DepotId) const
+const FWbTrainRender::FDoor* FWbTrainRender::DoorAt(const FVector& Centre, double Length, uint32 DepotId) const
 {
 	// The shed (the goods shed for now) is 15 m long, centred on the depot's tile: a vehicle whose middle is anywhere
 	// from half its length outside the door to the back of the shed and beyond is at that door.
-	float Fade = Away;
-	bool bAtDoor = false;
+	if (DepotId == wb::kNoId) { return nullptr; }
 	for (const FDoor& D : Doors)
 	{
 		if (D.Id != DepotId) { continue; }
@@ -652,11 +800,23 @@ float FWbTrainRender::DoorFade(const FVector& Centre, double Length, float Away,
 		const double Inside = FVector2D::DotProduct(R, D.In);
 		const double Aside = FMath::Abs(R.X * D.In.Y - R.Y * D.In.X);
 		if (Aside > 2.5 || FMath::Abs(Centre.Z - D.Z) > 4.0 || Inside < -(Length * 0.5 + 0.5) || Inside > 15.0 + Length) { continue; }
-		const float Here = float(FMath::Clamp((Length * 0.5 - Inside) / FMath::Max(Length, 1.0), 0.0, 1.0));
-		Fade = bAtDoor ? FMath::Min(Fade, Here) : Here;
-		bAtDoor = true;
+		return &D;
 	}
-	return Fade;
+	return nullptr;
+}
+
+namespace
+{
+	double DoorCutM() { return FWbTune::Get().F(TEXT("rail.door_cut_m"), 2.5f); }   // the cut: this far inside the door
+}
+
+void FWbTrainRender::PastCut(const FDoor& D, const FVector& Front, const FVector& Rear, double& Near, double& Far)
+{
+	const double Cut = DoorCutM();
+	const double A = FVector2D::DotProduct(FVector2D(Front.X - D.At.X, Front.Y - D.At.Y), D.In) - Cut;
+	const double B = FVector2D::DotProduct(FVector2D(Rear.X - D.At.X, Rear.Y - D.At.Y), D.In) - Cut;
+	Near = FMath::Min(A, B);
+	Far = FMath::Max(A, B);
 }
 
 void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, double DeltaSeconds)
@@ -670,7 +830,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		// door crashed in UMaterialInstanceDynamic::Create (14 Nov, v0.2.1 test package). Keep it for the game's life.
 		if (FadeBase) { FadeBase->AddToRoot(); }
 		// <<< integration
-		if (!FadeBase) { UE_LOG(LogWb, Display, TEXT("LogWb: rail: M_AssetFade is not built (Tools/Editor/build_materials.py): trains appear and vanish at depot doors without fading")); }
+		if (!FadeBase) { UE_LOG(LogWb, Display, TEXT("LogWb: rail: M_AssetFade is not built (Tools/Editor/build_materials.py): trains appear and vanish at depot doors")); }
 	}
 	if (!FadeBase || !Snapshot.map) { return; }
 	// The doors: each depot's shed opens 7.5 m from its tile's middle, on the side its track leaves by. Everything
@@ -689,21 +849,37 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 	}
 	DoorBatches.SetNum(Batches.Num());
 	for (FDoorBatch& D : DoorBatches) { D.Xf.Reset(); D.Prev.Reset(); D.Custom.Reset(); D.Keys.Reset(); }
-	constexpr int32 Floats = WbWeather::NumFloats + 1;
 	static const FTransform Away(FQuat::Identity, FVector(0.0, 0.0, -1.0e7));
-	const auto Put = [&](int32 BatchAt, uint64 Key, const FTransform& Xf, const FTransform* Prev, const float* Data, float Shown)
+	const double Cut = DoorCutM();
+	// The door's cut in world centimetres (Unreal = (x, -y, z) * 100 of rail space): kept where dot(P.xy, N) <= D.
+	const auto CutPlane = [&](const FDoor* D, float* Out)
 	{
-		FDoorBatch& D = DoorBatches[BatchAt];
-		D.Xf.Add(Xf);
-		const FTransform* Last = D.LastXf.Find(Key);
-		D.Prev.Add(Prev ? *Prev : (Last ? *Last : Xf));
-		D.Keys.Add(Key);
-		const int32 At = D.Custom.AddUninitialized(Floats);
-		FMemory::Memcpy(&D.Custom[At], Data, WbWeather::NumFloats * sizeof(float));
-		D.Custom[At + WbWeather::NumFloats] = Shown;
+		if (!D) { Out[0] = 0.0f; Out[1] = 0.0f; Out[2] = 1.0e9f; return; }
+		Out[0] = float(D->In.X);
+		Out[1] = float(-D->In.Y);
+		Out[2] = float(100.0 * (FVector2D::DotProduct(D->At, D->In) + Cut));
+	};
+	// Data: the instance's own record (Count floats: the weathering, for a body also the lamps and the bend).
+	const auto Put = [&](int32 BatchAt, uint64 Key, const FTransform& Xf, const FTransform* Prev, const float* Data, int32 Count, const FDoor* D)
+	{
+		FDoorBatch& DB = DoorBatches[BatchAt];
+		DB.Xf.Add(Xf);
+		const FTransform* Last = DB.LastXf.Find(Key);
+		DB.Prev.Add(Prev ? *Prev : (Last ? *Last : Xf));
+		DB.Keys.Add(Key);
+		const int32 At = DB.Custom.AddZeroed(DoorFloats);
+		if (Data) { FMemory::Memcpy(&DB.Custom[At], Data, FMath::Min(Count, int32(CarFloats)) * sizeof(float)); }
+		DB.Custom[At + WbWeather::NumFloats] = 1.0f;   // whole (M_AssetFade's dither, custom float 12)
+		CutPlane(D, &DB.Custom[At + ClipFirst]);
+	};
+	// The ends of a body, bent or not, in rail space.
+	const auto Ends = [&](const FWbRailFrame& Body, const FBend& B, double Length, FVector& Front, FVector& Rear)
+	{
+		Front = BentAt(Body, B, 0.5 * Length).O;
+		Rear = BentAt(Body, B, -0.5 * Length).O;
 	};
 
-	// Trains on the map: a vehicle at a door leaves its own slots for the door layer.
+	// Trains on the map: a vehicle that reaches past a door's cut leaves its own slots for the door layer.
 	const double Dt = FMath::Clamp(DeltaSeconds, 0.0, 0.5);
 	TMap<uint32, FGhost> Near;
 	TSet<uint32> OnMap;
@@ -727,22 +903,35 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 			if (!Bodies.IsValidIndex(BodyIndex) || Bodies[BodyIndex].O.Z < -1.0e4) { Slot += Count; continue; }
 			const FVector Centre = Bodies[BodyIndex].O;
 			for (const FDoor& D : Doors) { bNear = bNear || (D.Id == DepotId && FVector2D::Distance(FVector2D(Centre.X, Centre.Y), D.At) < 40.0); }
-			// A vehicle the simulation has not let out yet is shown only by the door it is behind.
-			const float Shown = DepotId == wb::kNoId ? (VehicleOut[BodyIndex] ? 1.0f : 0.0f) : DoorFade(Centre, VehicleLength[BodyIndex], VehicleOut[BodyIndex] ? 1.0f : 0.0f, DepotId);
-			if (v == 0) { State.bInShed = Shown < 0.5f; }   // its steam would rise through the shed's roof
-			if (Shown >= 0.999f) { Slot += Count; continue; }
+			const double Length = VehicleLength[BodyIndex];
+			const FDoor* Door = DoorAt(Centre, Length, DepotId);
+			// Drawn as it is (whole, by its own slots), cut at the door (the door layer), or not at all (wholly inside).
+			int32 How = VehicleOut[BodyIndex] ? 0 : 2;   // a vehicle the simulation has not let out yet, away from any door: not seen
+			if (Door)
+			{
+				FVector Front, Rear;
+				Ends(Bodies[BodyIndex], VehicleBend[BodyIndex], Length, Front, Rear);
+				double NearCut = 0.0, FarCut = 0.0;
+				PastCut(*Door, Front, Rear, NearCut, FarCut);
+				How = FarCut <= 0.0 ? 0 : (NearCut >= 0.0 ? 2 : 1);
+				// its steam would rise through the shed's roof: the engine's chimney (near its front) is inside
+				if (v == 0) { State.bInShed = FVector2D::DotProduct(FVector2D(Front.X - Door->At.X, Front.Y - Door->At.Y), Door->In) > 2.0; }
+			}
+			else if (v == 0) { State.bInShed = false; }
+			if (How == 0) { Slot += Count; continue; }
 			for (int32 k = 0; k < Count; ++k, ++Slot)
 			{
 				const int32 BatchAt = k == 0 ? BodyBatchFor(Kind, View, v) : Kind.Parts[k - 1].Batch;
 				FBatch& B = Batches[BatchAt];
 				const int32 Index = Layout.Slots[Slot];
 				const FTransform Real = B.Transforms[Index];
-				if (Shown > 0.001f)
+				if (How == 1)
 				{
-					const float* Data = B.Custom.IsValidIndex((Index + 1) * WbWeather::NumFloats - 1) ? &B.Custom[Index * WbWeather::NumFloats] : nullptr;
-					float Zero[WbWeather::NumFloats] = {};
+					const bool bCar = B.bBent && B.Car.IsValidIndex((Index + 1) * CarFloats - 1);
+					const float* Data = bCar ? &B.Car[Index * CarFloats]
+						: B.Custom.IsValidIndex((Index + 1) * WbWeather::NumFloats - 1) ? &B.Custom[Index * WbWeather::NumFloats] : nullptr;
 					const FTransform* Prev = B.Previous.IsValidIndex(Index) && B.Previous[Index].GetLocation().Z > -1.0e6 ? &B.Previous[Index] : nullptr;
-					Put(BatchAt, (uint64(View.id) << 24) | (uint64(v) << 10) | uint64(k), Real, Prev, Data ? Data : Zero, Shown);
+					Put(BatchAt, (uint64(View.id) << 24) | (uint64(v) << 10) | uint64(k), Real, Prev, Data, bCar ? CarFloats : WbWeather::NumFloats, Door);
 				}
 				B.Hidden.Add({ Index, Real });
 				B.Transforms[Index] = Away;
@@ -764,8 +953,8 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		}
 	}
 
-	// A train the simulation has just taken in (its head at the back of the shed): it runs on along its last path,
-	// slowing, and every vehicle dissolves as it passes the door.
+	// A train the simulation has just taken in (its head at the back of the shed, the rest of it still outside): it runs
+	// on along its last path at the speed it came in with, and every vehicle drives in behind the door, cut off inside.
 	for (const wb::present::TrainView& View : Snapshot.trains)
 	{
 		if (OnMap.Contains(View.id) || Ghosts.Contains(View.id)) { continue; }
@@ -774,7 +963,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 			FGhost G = *Was;
 			// Last frame it was drawn (1 - alpha) of its last tick's move short of the state it holds.
 			G.Ahead = -(1.0 - G.Alpha) * G.View.last_move_q / 65536.0 / 1000.0;
-			G.Speed = FMath::Max(G.Speed, 0.5);
+			G.Speed = FMath::Clamp(G.Speed, 2.0, 12.0);
 			Ghosts.Add(View.id, MoveTemp(G));
 		}
 	}
@@ -785,7 +974,6 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		FGhost& G = It.Value();
 		G.Age += Dt;
 		G.Ahead += G.Speed * Dt;
-		G.Speed *= FMath::Exp(-0.25 * Dt);
 		wb::present::TrainView V = G.View;
 		V.head_off += int32(G.Ahead * 1000.0);
 		V.last_move_q = 0;
@@ -794,26 +982,52 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		Sim->PoseTrain(G.Map->map, V, 1.0, Pose);
 		bool bAny = false;
 		int32 VehicleIndex = -1;
+		const uint32 DepotId = G.View.depot != wb::kNoId ? G.View.depot : G.View.depot_target;
 		for (const wb::present::VehiclePose& Vp : Pose.vehicles)
 		{
 			++VehicleIndex;
 			if (!Kinds.IsValidIndex(Vp.type)) { continue; }
 			const FKind& Kind = Kinds[Vp.type];
 			const double Length = Vp.type < Content.vehicles.size() ? Content.vehicles[Vp.type].length_mm / 1000.0 : 12.0;
-			const FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
-			const float Shown = DoorFade(Body.O, Length, 0.0f, G.View.depot != wb::kNoId ? G.View.depot : G.View.depot_target);
-			if (Shown <= 0.001f) { continue; }
+			const int32 BodyBatch = BodyBatchFor(Kind, G.View, VehicleIndex);
+			const bool bBend = Batches[BodyBatch].bBent;
+			FBend Bend;
+			if (bBend)
+			{
+				Bend.Half = 0.5 * Length;
+				for (int32 k = 0; k < 9; ++k) { Bend.Theta[k] = Vp.bend[k]; }
+			}
+			const FWbRailFrame Body = bBend ? FWbRailFrame::Facing(V3(Vp.mid.pos), V3(Vp.mid.forward), V3(Vp.mid.up))
+				: FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
+			const FDoor* Door = DoorAt(Body.O, Length, DepotId);
+			if (Door)
+			{
+				FVector Front, Rear;
+				Ends(Body, Bend, Length, Front, Rear);
+				double NearCut = 0.0, FarCut = 0.0;
+				PastCut(*Door, Front, Rear, NearCut, FarCut);
+				if (NearCut >= 0.0) { continue; }   // wholly inside
+			}
 			bAny = true;
-			float Data[WbWeather::NumFloats];
+			float Data[CarFloats] = {};
 			const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset);
 			WbWeather::Fill(Data, 0.5f, 1.0f, Info ? WbWeather::ForVehicle(*Info, G.View.id * 131u + uint32(VehicleIndex) * 7919u + 17u) : FWbWeatherInstance());
+			float Plain[CarFloats];
+			FMemory::Memcpy(Plain, Data, sizeof(Plain));
+			if (bBend)
+			{
+				Data[BendFirst] = float(Bend.Half);
+				for (int32 k = 0; k < 9; ++k) { if (k != 4) { Data[BendFirst + 1 + (k < 4 ? k : k - 1)] = float(Bend.Theta[k]); } }
+			}
 			int32 k = 0;
 			PoseVehicle(Kind, Vp, Body, Pose.rolled_m + G.Ahead, [&](int32 Batch, const FTransform& Xf)
 			{
-				Put(Batch, (uint64(G.View.id) << 24) | (uint64(VehicleIndex) << 10) | uint64(k++), Xf, nullptr, Data, Shown);
-			}, BodyBatchFor(Kind, G.View, VehicleIndex));
+				// the body bends; its parts are posed on it rigid
+				Put(Batch, (uint64(G.View.id) << 24) | (uint64(VehicleIndex) << 10) | uint64(k), Xf, nullptr, k == 0 ? Data : Plain, CarFloats, Door);
+				++k;
+			}, BodyBatch, bBend ? &Bend : nullptr);
 		}
-		if (!bAny || G.Age > 20.0 || OnMap.Contains(It.Key())) { It.RemoveCurrent(); }
+		if (!bAny || G.Age > 90.0 || OnMap.Contains(It.Key())) { It.RemoveCurrent(); }
 	}
 
 	// The door layer: one component per mesh, made when first needed, with the dithered master in every slot.
@@ -824,7 +1038,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		if (!C && D.Xf.Num() == 0) { continue; }
 		if (!C)
 		{
-			C = WbRail::MakeInstances(Owner, Batches[b].Mesh, Floats, true);
+			C = WbRail::MakeInstances(Owner, Batches[b].Mesh, DoorFloats, true);
 			if (!C) { continue; }
 			C->SetHasPerInstancePrevTransforms(true);
 			if (UStaticMesh* Mesh = C->GetStaticMesh())
@@ -832,7 +1046,9 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 				for (int32 m = 0; m < Mesh->GetStaticMaterials().Num(); ++m)
 				{
 					UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(FadeBase, Owner);
-					if (UMaterialInstance* Mi = Cast<UMaterialInstance>(C->GetMaterial(m))) { Mid->CopyParameterOverrides(Mi); }
+					// the batch's own look (its slot's parameters, through every parent: a colour variant's tint and its textures)
+					UInstancedStaticMeshComponent* Own = Batches[b].Component.Get();
+					CopyAllParameters(Mid, Own ? Own->GetMaterial(m) : C->GetMaterial(m));
 					C->SetMaterial(m, Mid);
 				}
 			}
@@ -854,7 +1070,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		if (N > 0)
 		{
 			C->BatchUpdateInstancesTransforms(0, D.Xf, D.Prev, true, false, false);
-			for (int32 i = 0; i < N; ++i) { C->SetCustomData(i, MakeArrayView(&D.Custom[i * Floats], Floats), false); }
+			for (int32 i = 0; i < N; ++i) { C->SetCustomData(i, MakeArrayView(&D.Custom[i * DoorFloats], DoorFloats), false); }
 		}
 		C->MarkRenderStateDirty();
 		D.LastXf.Reset();

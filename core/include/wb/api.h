@@ -270,6 +270,7 @@ struct Snapshot {
     SharedList<IndustryStatus> industries; // same order as map->industries
     // Destinations and transfers (docs/core/api.md 19).
     u8 demand_rule = 0;                  // kDemandAnywhere or kDemandDestinations
+    u8 crashes = 0;                      // the train crash rule (World::crashes): 1 on (docs/mechanics/20-train-crashes.md)
     SharedList<FlowView> flows;          // the demand overlay
     // Signals showing clear at this tick: the directed pieces (PieceRef) whose signal a train's
     // reserved path runs past and whose head has not yet passed. Every other signal on the map

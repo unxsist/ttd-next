@@ -3191,3 +3191,4 @@ See docs/mechanics/20-train-crashes.md.
 - **The rule.** `World::crashes`, switched by `cmd::set_rules(signalling, crashes)`: a1 is 1 for off, 2 for on, 0 to leave it as it is. The core's default is off; the game's new-game screen switches it on.
 - **The new values.** `TrainState::Crashed` (10), `WaitReason::Crashed` (12), `Train::on_sight`, and the events `TrainCrashed` (23: a = the train that ran on sight, b = the train it hit, value = what clearing costs) and `WreckCleared` (24: a = the train, gone now).
 - **The wreck.** It holds its track for `balance::kWreckTicks`, then both trains are gone.
+- **In the snapshot.** `TrainView::state` is `Crashed` and `TrainView::wreck_left` counts the ticks until the wreck is cleared; the wreck stands where the train stopped (its path, head and vehicles as before). `Snapshot::crashes` says whether the rule is on.

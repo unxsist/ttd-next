@@ -58,6 +58,8 @@ script="$out/script.txt"
     # and the zoom and the fast pan (one ticket of the game slot for all three: the queue is long at night)
     echo "cam set $cx $cy 30 42 760"; echo "wait 300"; zoom; pan
     echo "cam set $px $py 35 38 160"; echo "wait 600"; echo "jshot s_platform"; view c_platform
+    # the fields' hedges and walls from 1,200 m and from 450 m (world's chains: a boundary at a shallow angle drawn straight)
+    for d in "2000 0" "0 2000" "-2000 0"; do read -r dx dy <<< "$d"; echo "cam set $((cx + dx)) $((cy + dy)) 30 40 1200"; echo "wait 500"; echo "jshot s_fields1200_${dx}_${dy}"; echo "cam set $((cx + dx)) $((cy + dy)) 30 38 450"; echo "wait 300"; echo "jshot s_fields450_${dx}_${dy}"; done
   elif [[ $plane == 1 ]]; then
     view c_plane; echo "wait 300"; view c_plane2
   else

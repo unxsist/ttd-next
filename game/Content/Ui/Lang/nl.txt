@@ -1344,7 +1344,7 @@ en: {1} t of {2}
 nl: {1} t {2}
 
 en: cheap to run
-nl: goedkoop in gebruik
+nl: zuinig
 
 en: a year to run
 nl: per jaar in gebruik

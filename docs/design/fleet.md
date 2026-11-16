@@ -559,6 +559,8 @@ region, then build-core's `tools/showcase/extras.cpp` (a signalled main line bet
 an express and a mail train, in every year; a maglev in 2030; a sea port of two dredged harbours by Highmarsh with the
 era's big ships), then this maker's fill and ten-minute check again (0 stuck, money rising). Models of the year on the
 company's lines: 19/19 (1853), 28/28 (1905), 38/39 (1935), 50/50 (1965), 42/43 (1995), 35/35 (2030), 32/33 (2048);
-missing the Wren tank in its last year, the Kittiwake and the Swift (no maglev route in 2048). 25-51 lines, 26-44
+missing the Wren tank in its last year, the Kittiwake and the Swift (no maglev route in 2048). Each ten-minute check plays 1.25 years at the
+Normal pace, so the games ended in 1860, 1914, 1943, 1972, 2004, 2039 and 2059 (the JSON titles say so); a last pass
+(`showcase --summer`) moved each to the end of July of its year, so none opens in winter. 25-51 lines, 26-44
 trains, 38-70 road vehicles, 10-41 boats, 6-11 aircraft from 1935. Not there: through stations (the trunks end in
 single-platform termini) and a junction station.

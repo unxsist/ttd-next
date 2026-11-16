@@ -57,6 +57,7 @@ bool FWbUi::BuildKey(const FKey& Key, bool bShift)
 	static const TCHAR* const Turnable[] = { TEXT("station"), TEXT("depot"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"), TEXT("water.quay"), TEXT("water.shipyard"), TEXT("water.lock"), TEXT("air.airport") };
 	bool bTurnable = false;
 	for (const TCHAR* Tn : Turnable) { bTurnable |= Tool == Tn; }
+	if (bTrack && bShift && KeyIs(Key, TEXT("build.shape"))) { OnBuildKey(TEXT("curves")); return true; }   // night 5: the curve size
 	if (KeyIs(Key, TEXT("build.shape")))
 	{
 		if (bTrack) { SetTool(Tool, (FMath::Clamp(ToolOption, 0, 2) + 1) % 3); return true; }
@@ -130,6 +131,12 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		{
 			Chips.Add({ IconOr(TEXT("signals"), TEXT("track")), L.SignalEvery > 0 ? FString::Printf(TEXT("Signals every %d"), L.SignalEvery) : FString(TEXT("No signals")), TEXT("Shift+") + KeyText(TEXT("build.tracks")),
 				TEXT("Signals laid with the track"), TEXT("Every so many pieces a signal, so trains can follow each other; on double track each line runs one way, on the left. The key steps through none, 8, 4 and 16."), TEXT("signals") });
+		}
+		{   // night 5 (track): the big curves' size, Shift+T steps it
+			static const TCHAR* const CurveNames[4] = { TEXT("Widest curves"), TEXT("Tight curves"), TEXT("Normal curves"), TEXT("Wide curves") };
+			const int32 Cs = FMath::Clamp(L.CurveSize, 0, 3);
+			Chips.Add({ IconOr(TEXT("smooth_curve"), TEXT("track")), CurveNames[Cs], TEXT("Shift+") + KeyText(TEXT("build.shape")),
+				TEXT("Curve size"), TEXT("Where the line turns it takes a curve: the widest of three that fits, or always tight (100 m), normal (200 m) or wide (400 m); a guideway 400, 800 or 1,600 m. A chosen size runs the end on until it fits. Ctrl-drag beside a line lays a second track; Alt crosses a road on the level instead of bridging it."), TEXT("curves") });
 		}
 		const int32 OneIn = 8 * FMath::Max(L.GradeTiles, 1);
 		Chips.Add({ IconOr(TEXT("gradient"), TEXT("track")), FString::Printf(TEXT("1 in %d"), OneIn), TEXT("Shift+") + KeyText(TEXT("build.height")),

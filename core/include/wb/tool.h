@@ -5,6 +5,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "wb/command.h"
 #include "wb/content.h"
@@ -72,6 +73,18 @@ struct DragOptions {
     bool buy_buildings = false;
     // A drag that ends on a platform's end also lays the station's throat: a ladder to every platform track
     // beside it (docs/core/api.md 25.9). Off by default (scripted layouts lay their own); the game's tool sets it.
+    // Night 5, deterministic building (docs/mechanics/02 "Night 5: deterministic building"). All off by default: the
+    // map generator, the autopilot and the scripted layouts build as before; the game's track tool turns them on.
+    // curve_size: the big curves come in three fixed sizes (curve_size_m): -1 as curve_radius_m says; 0 the widest of the
+    // three that fits at each bend (a bend with no room for the tight one keeps its 45 degree kink; a guideway's free end
+    // runs on until the tight one fits); 1 tight, 2 normal, 3 wide: that size, the free end running on until it fits.
+    i32 curve_size = -1;
+    // player: the command carries the player's rules for its plan (Err::KinkTooClose: two kinks closer than a tile, or
+    // a 90 degree corner in two), and a join never runs the drag along the track it joins.
+    bool player = false;
+    // bridge_roads: a road is crossed by a bridge, or a tunnel through a hill, never on the level unless level_crossing.
+    bool bridge_roads = false;
+    bool level_crossing = false;
     bool station_throat = false; // buy and clear the town's houses, shops and the like that stand in the way
                                 // (not industries, works or buildings a town keeps): priced in the plan
                                 // (a Cleared part), put back by undo
@@ -102,7 +115,9 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
 // become its staircase. Returns the curves, in order along the route.
 // `skip` lists corner nodes whose bends keep their kink (lay_route: a curve the profile would put
 // partly on a bridge or in a tunnel).
-std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm, const std::vector<Node>* skip = nullptr);
+// `sizes_m` (night 5), when given with radius_m 0: three radii in metres, tight to wide: the widest of them that fits.
+std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm, const std::vector<Node>* skip = nullptr,
+                                   const i32* sizes_m = nullptr);
 
 // Track along any route: consecutive directed surface pieces (PieceRef, direction of travel),
 // each starting where the last ended and at most 45 degrees round from it. The profile is
@@ -173,6 +188,19 @@ Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRe
 // reaches and meets at 45 degrees or less (points there); both ends alike. Otherwise drag_track as
 // asked. `end`: the node it ends at; `joined`: whether it joins existing track at either end.
 Command drag_join(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* end = nullptr, bool* joined = nullptr);
+
+// Night 5: the three curve sizes (radius in metres) for ordinary track and for a guideway: 1 tight, 2 normal, 3 wide.
+i32 curve_size_m(bool guideway, i32 size);
+
+// Night 5: a second track beside existing track (docs/mechanics/02 "Night 5"): from piece `a` to piece `b` along the
+// track (track_path), one track-spacing over on its left (seen from a towards b) or right: the same straights a tile over,
+// the parallel diagonals on the same tiles, at the line's own levels, with no points (join it with the track tool or a
+// passing loop). One LayTrack command; empty and `why` when it cannot be made.
+Command parallel_track(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why = nullptr);
+
+// Night 5: the stations whose platforms lie on track joined to the track on tile (x, y), within `most` pieces either way
+// (sorted ids, each once). The station tool sizes a platform on a line for the longest train calling at them.
+std::vector<u32> stations_along(const Map& map, i32 x, i32 y, u32 most = 3000);
 
 // A depot that faces the track (docs/core/api.md 25.13): on tile (x, y), its door on the edge whose stub
 // to existing track within three tiles is shortest (the stub leaves the door straight on or at 45 degrees

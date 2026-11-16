@@ -266,6 +266,9 @@ enum class Err : u16 {
     // Stations that line up (docs/core/api.md 25.12)
     PlatformNotStraight, // platforms run north-south or east-west (a diagonal, a bend or points here)
     PlatformOnCurve,     // a big curve's tiles: a platform stands on straight track clear of the curve
+    // Night 5, deterministic building (docs/mechanics/02): only commands that carry the player's rules
+    KinkTooClose,        // two 45 degree kinks closer than n1 pieces (n2 = 1: they turn the same way, a corner)
+    RoadNeedsBridge,     // the line crosses a road: no room to bridge it or tunnel under it here (n1 = metres of approach a bridge needs each side)
     Count
 };
 

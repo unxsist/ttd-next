@@ -25,6 +25,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/IConsoleManager.h"
 #include "Tasks/Task.h"
 
 #include <atomic>
@@ -54,6 +55,9 @@ struct FWbTrackAsk
 	bool bBuy = false;            // buy and clear the town's houses on the line
 	int32 Tracks = 1;             // double track in one drag (build-core 25.6)
 	int32 SignalEvery = 0;
+	int32 CurveSize = 0;          // night 5: 0 the widest of three that fits, 1 tight, 2 normal, 3 wide
+	bool bParallel = false;       // night 5: Ctrl: a second track beside the line the drag runs along
+	bool bLevelCrossing = false;  // night 5: Alt: cross roads on the level (else a bridge, or a tunnel through a hill)
 	FVector2D PressMap = FVector2D::ZeroVector, PointerMap = FVector2D::ZeroVector;   // where the drag began and is now (map metres)
 	bool bFromOpen = true;        // the drag began beside track, not on it (a passing loop may be meant)
 	bool bLoopFlip = false;       // the loop on the other side of the line than the drag
@@ -63,6 +67,7 @@ struct FWbTrackAsk
 		H ^= (uint64(uint32(To.X)) << 1) * 0x165667B19E3779F9ull ^ uint64(uint32(To.Y)) * 0x27D4EB2F165667C5ull;
 		H ^= uint64(bBendLate) << 61 ^ uint64(Mode) << 58 ^ uint64(Grade) << 50 ^ uint64(uint32(EndLevel + 1000)) << 32 ^ uint64(bGuideway) << 57 ^ uint64(bFindWay) << 63 ^ uint64(bBuy) << 62;
 		H ^= uint64(bLoopFlip) * 0x8EBC6AF09C88C6E3ull;
+		H ^= uint64(CurveSize + 1) * 0x9FB21C651E98DF25ull ^ uint64(bParallel) * 0xC13FA9A902A6328Full ^ uint64(bLevelCrossing) * 0x91E10DA5C79E7B1Dull;
 		H ^= uint64(Tracks) * 0xD6E8FEB86659FD93ull ^ uint64(SignalEvery) * 0xA0761D6478BD642Full;
 		return H ^ uint64(Revision) * 0x94D049BB133111EBull;
 	}
@@ -869,6 +874,12 @@ namespace
 		// rail (the decades): the widest big curve that fits at each bend (docs/core/api.md 8.1): a bend with no room for one
 		// (100 m on track) keeps its 45 degree kinks.
 		O.curve_radius_m = 0;
+		// Night 5 (deterministic building, docs/mechanics/02): three curve sizes, the player's rules on the plan (kinks a
+		// tile apart, no 90 degree corners), roads bridged or tunnelled unless Alt asks for a level crossing.
+		O.curve_size = FMath::Clamp(Ask.CurveSize, 0, 3);
+		O.player = true;
+		O.bridge_roads = true;
+		O.level_crossing = Ask.bLevelCrossing;
 		O.end_level = Ask.EndLevel;
 		O.buy_buildings = Ask.bBuy;
 		O.tracks = Ask.bGuideway ? 1 : Ask.Tracks;
@@ -900,7 +911,25 @@ namespace
 		D->Reached = To;
 		// build-lead (night 4): a drag that begins and ends beside a line (both within ~6 m of it, not on it), running along
 		// it, is a passing loop (build-core 25.11): points at both ends, signals, one command. The side is the pointer's.
-		if (!Ask.bGuideway && Ask.Tracks == 1 && Ask.bFromOpen && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 60.0)
+		// Night 5: Ctrl-drag along a line lays a second track beside it, one track-spacing over on the side the drag began
+		// (docs/mechanics/02 "Night 5"): no points, at the line's levels, curving with it.
+		if (!Ask.bGuideway && Ask.bParallel && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 12.0)
+		{
+			wb::PieceRef RA = 0, RB = 0;
+			double DA = 0.0, DB = 0.0;
+			FVector2D LA, LB;
+			if (NearestPiece(Map, Ask.PressMap, 16.0, RA, DA, LA) && NearestPiece(Map, Ask.PointerMap, 16.0, RB, DB, LB) && RA != RB)
+			{
+				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = Ask.PressMap - LA;
+				const bool bLeft = (Dir.X * Off.Y - Dir.Y * Off.X > 0.0) != Ask.bLoopFlip;
+				std::string Why;
+				wb::Command Twin = Sim.ParallelTrack(Map, RA, RB, bLeft, O, &Why);
+				D->bLoop = true;   // (its own shape: no kinks retried, no other fixes than the other side)
+				if (Twin.type != wb::CmdType::Nop && !Twin.ext.empty()) { D->Command = MoveTemp(Twin); }
+				else { D->Command = wb::cmd::lay_track({}); D->LoopWhy = UTF8_TO_TCHAR(Why.c_str()); }
+			}
+		}
+		if (!D->bLoop && !Ask.bGuideway && Ask.Tracks == 1 && Ask.bFromOpen && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 60.0)
 		{
 			wb::PieceRef RA = 0, RB = 0;
 			double DA = 0.0, DB = 0.0;
@@ -932,6 +961,7 @@ namespace
 		{
 			wb::tool::DragOptions Kinks = O;
 			Kinks.curve_radius_m = -1;
+			Kinks.curve_size = -1;   // night 5: the size asks for curves; the retry is without
 			wb::tool::Node KinkReached = To;
 			wb::Command KinkCommand = Sim.DragTrack(Map, From, To, Kinks, &KinkReached);
 			wb::Plan KinkPlan = Sim.Plan(KinkCommand);
@@ -944,7 +974,7 @@ namespace
 			// own end height; then stopping before the first piece that cannot be built.
 			TArray<TPair<FWbTrackAsk, FString>> Tries;
 			FWbTrackAsk A = Ask;
-			if (D->bLoop) { A.bLoopFlip = !Ask.bLoopFlip; Tries.Add({ A, TEXT("The loop on the other side") }); A = Ask; }
+			if (D->bLoop) { A.bLoopFlip = !Ask.bLoopFlip; Tries.Add({ A, Ask.bParallel ? TEXT("The other side of the line") : TEXT("The loop on the other side") }); A = Ask; }
 			else if (!Ask.bFindWay && !Ask.bGuideway) { A.bFindWay = true; Tries.Add({ A, TEXT("Going round") }); A = Ask; }   // build-core's route_track first
 			A.bBendLate = !Ask.bBendLate;
 			Tries.Add({ A, A.bBendLate ? TEXT("Slant first") : TEXT("Straight first") });
@@ -952,6 +982,9 @@ namespace
 			if (Ask.EndLevel >= 0) { A = Ask; A.EndLevel = -1; Tries.Add({ A, TEXT("The tool's end height") }); }
 			const bool bHouses = D->Plan.problems.end() != std::find_if(D->Plan.problems.begin(), D->Plan.problems.end(), [](const wb::PlanProblem& Pr) { return Pr.code == wb::Err::ObjectInTheWay; });
 			if (bHouses && !Ask.bBuy) { A = Ask; A.bBuy = true; Tries.Add({ A, TEXT("Buying the houses") }); }
+			// Night 5: a road with no room to bridge it is crossed on the level only when asked: the fix asks (Alt does too).
+			const bool bRoad = D->Plan.problems.end() != std::find_if(D->Plan.problems.begin(), D->Plan.problems.end(), [](const wb::PlanProblem& Pr) { return Pr.code == wb::Err::RoadNeedsBridge; });
+			if (bRoad && !Ask.bLevelCrossing) { A = Ask; A.bLevelCrossing = true; Tries.Insert({ A, TEXT("A level crossing") }, 0); }
 			int32 Found = 0;
 			for (const TPair<FWbTrackAsk, FString>& Try : Tries)
 			{
@@ -1282,6 +1315,12 @@ bool AWbBuild::PickAtPointer(FWbPick& Out) const
 
 // ---- Keys (until the build bar drives the tools) --------------------------------------------------
 
+// Night 5 (track): what Ctrl and Alt do held during a track drag, also settable from the console for scripts and films.
+static int32 GWbBuildParallel = 0;
+static FAutoConsoleVariableRef CVarWbBuildParallel(TEXT("wb.build.parallel"), GWbBuildParallel, TEXT("1: track drags lay a second track beside the line (as Ctrl held)"));
+static int32 GWbBuildLevelCrossing = 0;
+static FAutoConsoleVariableRef CVarWbBuildLevelCrossing(TEXT("wb.build.levelcrossing"), GWbBuildLevelCrossing, TEXT("1: track drags cross roads on the level (as Alt held)"));
+
 void AWbBuild::ReadKeys()
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -1295,6 +1334,12 @@ void AWbBuild::ReadKeys()
 	// build-lead (night 4): turning a station, depot or airport is no longer R (the camera's tilt): the player's "tool.rotate"
 	// key, by default the full stop, or Ctrl + the wheel.
 	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
+	{
+		const bool bAlt = PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt);
+		const bool bTrackTool = State.Tool == EWbBuildTool::Track;
+		const bool bPar = bTrackTool && (bCtrl || GWbBuildParallel != 0), bLx = bTrackTool && (bAlt || GWbBuildLevelCrossing != 0);
+		if (bPar != State.bParallel || bLx != State.bLevelCrossing) { State.bParallel = bPar; State.bLevelCrossing = bLx; bDirty = true; }
+	}
 	const bool bTurnKey = PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::Period) : FKey(EKeys::Period))
 		|| (bCtrl && (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) || PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)));
 	if (UsesRotateKey() && bTurnKey && !bUiOn)   // with the interface on, its T calls Turn() (docs/ui/keys.md)
@@ -1976,6 +2021,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			{
 				wb::tool::DragOptions Kinks = Options;
 				Kinks.curve_radius_m = -1;
+				Kinks.curve_size = -1;   // night 5: the size asks for curves; the retry is without
 				wb::tool::Node KinkReached = Node;
 				wb::Command KinkCommand = Sim->DragTrack(Map, From, Node, Kinks, &KinkReached);
 				if (Sim->Plan(KinkCommand).ok()) { Data->Command = MoveTemp(KinkCommand); Reached = KinkReached; }
@@ -2030,8 +2076,26 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				&& (Map.tile(X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0)).track & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) != 0;
 			if (!(State.bDragging && Tile != StartTile) && bOnLine && !bPlatformLengthSet)
 			{
+				// Night 5: the longest train calling on this line (at a station along the track it is joined to), not the
+				// company's longest anywhere; none: the tool's own length (21 tiles on a line of short trains).
 				int32 Longest = 0;
-				for (const wb::present::TrainView& Tv : Snap->trains) { if (Tv.owner == 0) { Longest = FMath::Max(Longest, Tv.length_mm); } }
+				{
+					const int32 CX0 = X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), CY0 = Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0);
+					const std::vector<uint32> Slots = Sim->StationsAlong(Map, CX0, CY0);
+					TSet<uint32> Ids;
+					for (const wb::StationView& Sv : Snap->map->stations)
+					{
+						if (Sv.tiles.empty() || Sv.tiles[0] >= Map.tile_count()) { continue; }
+						const uint32 Slot = uint32(Map.tile_at(Sv.tiles[0]).station) - 1u;
+						if (Map.tile_at(Sv.tiles[0]).station != 0 && std::binary_search(Slots.begin(), Slots.end(), Slot)) { Ids.Add(Sv.id); }
+					}
+					TSet<uint32> Lines;
+					for (const wb::LineView& Lv : Snap->map->lines) { for (const wb::LineStop& Ls : Lv.stops) { if (Ids.Contains(Ls.station)) { Lines.Add(Lv.id); break; } } }
+					for (const wb::present::TrainView& Tv : Snap->trains)
+					{
+						if (Tv.owner == 0 && (Lines.Contains(Tv.line) || Ids.Contains(Tv.station) || Ids.Contains(Tv.next_station))) { Longest = FMath::Max(Longest, Tv.length_mm); }
+					}
+				}
 				const int32 CX = X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), CY = Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0);
 				Data->Command = Sim->PlatformFor(Map, CX, CY, Axis, Longest);
 			}
@@ -2248,6 +2312,14 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				for (const FWbBuildProblem& Before : State.Problems) { if (Before.Text == Out.Text && FVector::Dist2D(Before.MapPos, Out.MapPos) < 60.0) { bSaid = true; break; } }
 				if (!bSaid) { State.Problems.Add(MoveTemp(Out)); }
 			}
+			// Night 5: a second track (Ctrl-drag) or a passing loop that could not be made says why, at the pointer.
+			if (Data->bLoop && P.items.empty() && !Data->LoopWhy.IsEmpty())
+			{
+				FWbBuildProblem Out;
+				Out.Text = Data->LoopWhy;
+				Out.MapPos = State.PointerMap;
+				State.Problems.Add(MoveTemp(Out));
+			}
 		}
 		BuildGhost();
 	}
@@ -2423,6 +2495,9 @@ FWbTrackAsk AWbBuild::MakeTrackAsk(const FIntPoint& To) const
 	Ask.bFromOpen = !bStartOnTrack;
 	Ask.bLoopFlip = bLoopFlip;
 	Ask.SignalEvery = State.SignalEvery;
+	Ask.CurveSize = State.CurveSize;
+	Ask.bParallel = State.bParallel;
+	Ask.bLevelCrossing = State.bLevelCrossing;
 	Ask.bBuy = bBuyHouses;
 	if (State.EndNudge != 0 && Plan.IsValid() && Plan->Snapshot && Plan->Snapshot->map)
 	{

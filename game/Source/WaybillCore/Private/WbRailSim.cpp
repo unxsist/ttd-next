@@ -509,6 +509,16 @@ wb::Command FWbRailSim::PassingLoop(const wb::Map& Map, wb::PieceRef A, wb::Piec
 	return Content_ ? wb::tool::passing_loop(Map, *Content_, A, B, bLeft, Options, Why) : wb::Command();
 }
 
+wb::Command FWbRailSim::ParallelTrack(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why) const
+{
+	return Content_ ? wb::tool::parallel_track(Map, *Content_, A, B, bLeft, Options, Why) : wb::Command();
+}
+
+std::vector<uint32> FWbRailSim::StationsAlong(const wb::Map& Map, int X, int Y) const
+{
+	return wb::tool::stations_along(Map, X, Y);
+}
+
 wb::tool::DepotPick FWbRailSim::DepotFacing(const wb::Map& Map, int X, int Y, wb::Edge PointerEdge) const
 {
 	return Content_ ? wb::tool::depot_facing(Map, *Content_, X, Y, PointerEdge, wb::tool::DragOptions()) : wb::tool::DepotPick();

@@ -149,11 +149,15 @@ bool three_runs(Node a, Node b, int form, i32 k, std::vector<RouteStep>& out) {
 }
 
 // Does the route cross a road anywhere but square, on flat ground?
-bool crosses_road_badly(const Map& m, const std::vector<RouteStep>& steps) {
+bool crosses_road_badly(const Map& m, const std::vector<RouteStep>& steps, bool bridge = false) {
     for (const RouteStep& st : steps) {
         if (!m.has_tile(st.x, st.y)) continue;
         const Tile& t = m.tile(st.x, st.y);
         if (t.road == 0) continue;
+        if (bridge) { // night 5: over it on a deck, which is straight: no diagonal on a road tile
+            if (!piece_is_straight(st.piece)) return true;
+            continue;
+        }
         if (!road_track_compatible(t.road, static_cast<u8>(t.track | piece_bit(st.piece))) || m.tile_low(st.x, st.y) != m.tile_high(st.x, st.y)) return true;
     }
     return false;
@@ -161,8 +165,8 @@ bool crosses_road_badly(const Map& m, const std::vector<RouteStep>& steps) {
 
 // When the dogleg crosses a road badly, the three-run shape nearest to it that crosses every
 // road square (the player drags across a street and the tool lays a level crossing).
-void square_to_roads(const Map& m, Node from, Node end, bool diagonal_first, std::vector<RouteStep>& steps) {
-    if (!crosses_road_badly(m, steps)) return;
+void square_to_roads(const Map& m, Node from, Node end, bool diagonal_first, std::vector<RouteStep>& steps, bool bridge = false) {
+    if (!crosses_road_badly(m, steps, bridge)) return;
     const i32 dx = end.hx - from.hx;
     const i32 dy = end.hy - from.hy;
     const bool along_x = abs_of(dx) >= abs_of(dy);
@@ -180,7 +184,7 @@ void square_to_roads(const Map& m, Node from, Node end, bool diagonal_first, std
             const i32 kwant = form == form0 ? k0 : (form == 0 ? 0 : 0);
             for (const i32 k : {kwant - off, kwant + off}) {
                 if (k < 0 || k > kmax || (off == 0 && k != kwant - off)) continue;
-                if (three_runs(from, end, form, k, trial) && !crosses_road_badly(m, trial)) {
+                if (three_runs(from, end, form, k, trial) && !crosses_road_badly(m, trial, bridge)) {
                     steps = trial;
                     return;
                 }
@@ -328,6 +332,7 @@ struct StepInfo {
     u8 abut = kAxisNone;     // an existing bridge's abutment stands here: only straight track along its axis
     i64 buy = 0;             // buy_buildings: the price of the town's building on this tile (0: none, or not buyable)
     bool twin = false;       // par_in/out are the double track's first line: keeping level with it matters much more
+    bool no_level_road = false; // night 5 (bridge_roads): a road here is crossed over or under, not on the level
     i32 relay_h2 = -1;       // the company's climbing track here is relaid level at this height (half metres) for
                              // the route's first or last piece (a branch from it, a join onto it); -1 no
 };
@@ -363,7 +368,7 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
     if (a > 2 * kMaxHeight || a + d > 2 * kMaxHeight || !rules::formation_for_piece(st.piece, st.dir, a, a + d, formation, level)) return best;
     const Tile& t = *si.t;
     const bool straight = piece_is_straight(st.piece);
-    const bool road_ok = t.road == 0 || (road_track_compatible(t.road, static_cast<u8>(t.track | piece_bit(st.piece))) && formation == kFormFlat && si.flat && level == si.h[0]);
+    const bool road_ok = t.road == 0 || (!si.no_level_road && road_track_compatible(t.road, static_cast<u8>(t.track | piece_bit(st.piece))) && formation == kFormFlat && si.flat && level == si.h[0]);
     const i32 base_mm = min_of(a, a + d) * 500;
     const i32 top_mm = max_of(a, a + d) * 500;
     const i64 piece = rules::piece_price(st.piece);
@@ -458,7 +463,15 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
 
 } // namespace
 
-std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm, const std::vector<Node>* skip) {
+namespace {
+constexpr i32 kCurveSizesTrackM[3] = {100, 200, 400};  // night 5: tight, normal, wide (the tight one is the least the corner allows)
+constexpr i32 kCurveSizesGuideM[3] = {400, 800, 1600};
+const i32* curve_sizes_of(const DragOptions& o) { return o.curve_size == 0 ? (o.elevated || o.rail == kRailMaglev ? kCurveSizesGuideM : kCurveSizesTrackM) : nullptr; }
+} // namespace
+
+i32 curve_size_m(bool guideway, i32 size) { return (guideway ? kCurveSizesGuideM : kCurveSizesTrackM)[clamp_of(size, 1, 3) - 1]; }
+
+std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm, const std::vector<Node>* skip, const i32* sizes_m) {
     std::vector<TrackCurve> out;
     const std::size_t n = route.size();
     if (n < 2) return out;
@@ -491,6 +504,14 @@ std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route,
         const Node corner = node_of(route[k], false);
         if (skip != nullptr && std::any_of(skip->begin(), skip->end(), [&](const Node& s) { return s.hx == corner.hx && s.hy == corner.hy; })) continue;
         const i32 least = least_mm > 0 ? least_mm : curve_least_radius_mm(map, layer, corner.hx, corner.hy);
+        if (radius_m == 0 && sizes_m != nullptr) { // night 5: the widest of the three sizes that fits (the tight one at least the least)
+            i64 pick = 0;
+            for (int s = 0; s < 3; ++s) {
+                const i64 want = s == 0 ? static_cast<i64>(least) : max_of<i64>(static_cast<i64>(sizes_m[s]) * 1000, least);
+                if (want * kTan22Ppm / 1000 <= t_max_um) pick = want;
+            }
+            r_mm = pick;
+        }
         if (r_mm < least || r_mm * kTan22Ppm / 1000 > t_max_um) continue; // no room: the kink stays
         TrackCurve cv;
         cv.layer = layer;
@@ -541,16 +562,76 @@ Command lay_route_once(const Map& map, const Content& content, const std::vector
                        const std::vector<Node>& kinked);
 } // namespace
 
-Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
+namespace {
+std::vector<PieceRef> pieces_at_node(const Map& map, Node n);
+
+// Night 5: the options as the tools use them: a curve size becomes the radius it asks for.
+DragOptions sized(const DragOptions& in) {
+    DragOptions o = in;
+    if (o.curve_size == 0) o.curve_radius_m = 0;
+    else if (o.curve_size > 0) o.curve_radius_m = curve_size_m(o.elevated || o.rail == kRailMaglev, o.curve_size);
+    return o;
+}
+
+// Night 5: the player's rules ride on the command for its plan (build.cpp: a[4] bit 1 kinks spaced, bit 2 no level crossings).
+Command with_rules(Command c, const DragOptions& o) {
+    if (c.type != CmdType::LayTrack || c.ext.empty()) return c;
+    if (o.player) c.a[4] |= 2;
+    if (o.bridge_roads && !o.level_crossing) c.a[4] |= 4;
+    return c;
+}
+
+// Night 5: a dogleg whose bend has no room for the curve it must take runs its free end on until it fits: each leg at
+// least the curve's tangent (R tan 22.5). `want_mm` the radius; the end moves along the legs' own headings.
+Node room_for_curve(Node from, Node end, const std::vector<RouteStep>& steps, i64 want_mm) {
+    std::size_t k = 0; // the bend: the first step whose move differs from the first
+    const auto move = [&](std::size_t i, i32& mx, i32& my) {
+        const Node a = i == 0 ? from : steps[i - 1].to;
+        mx = steps[i].to.hx - a.hx;
+        my = steps[i].to.hy - a.hy;
+    };
+    i32 ax = 0, ay = 0, bx = 0, by = 0;
+    move(0, ax, ay);
+    for (k = 1; k < steps.size(); ++k) {
+        move(k, bx, by);
+        if (bx != ax || by != ay) break;
+    }
+    if (k >= steps.size()) return end; // straight: no bend
+    const i64 len_in = (ax != 0 && ay != 0) ? 5656854 : 8000000; // micrometres a piece
+    const i64 len_out = (bx != 0 && by != 0) ? 5656854 : 8000000;
+    const i64 tangent = want_mm * kTan22Ppm / 1000;
+    const i64 have_in = static_cast<i64>(k) * len_in, have_out = static_cast<i64>(steps.size() - k) * len_out;
+    const i64 more_in = have_in >= tangent ? 0 : (tangent - have_in + len_in - 1) / len_in;
+    const i64 more_out = have_out >= tangent ? 0 : (tangent - have_out + len_out - 1) / len_out;
+    if (more_in + more_out == 0 || more_in + more_out > 400) return end;
+    return Node{end.hx + static_cast<i32>(more_in) * ax + static_cast<i32>(more_out) * bx, end.hy + static_cast<i32>(more_in) * ay + static_cast<i32>(more_out) * by};
+}
+} // namespace
+
+Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options_in, Node* reached) {
+    const DragOptions options = sized(options_in);
     Command none = cmd::lay_track({});
     none.company = options.company;
     if (reached != nullptr) *reached = from;
     std::vector<RouteStep> steps;
     Node end = from;
     if (!route_between(from, to, options.bend_late, steps, end) || steps.size() > 1024) return none;
-    if (!options.elevated) square_to_roads(map, from, end, options.bend_late, steps); // (a guideway passes over the roads)
+    // Night 5: a guideway (or a curve size the player chose) gets its curve without being drawn: a free end runs on.
+    if (options.curve_size >= 0 && (options.elevated || options.curve_size > 0) && pieces_at_node(map, end).empty()) {
+        const i64 want = options.curve_size > 0 ? static_cast<i64>(options.curve_radius_m) * 1000
+                                                : static_cast<i64>(options.elevated ? balance::kGuideMinRadiusMm : kCurveMinRadiusMm);
+        const Node further = room_for_curve(from, end, steps, want);
+        std::vector<RouteStep> trial;
+        if ((further.hx != end.hx || further.hy != end.hy) && map.has_tile(further.hx / 2, further.hy / 2) && further.hx > 2 && further.hy > 2 &&
+            further.hx < 2 * map.width() - 2 && further.hy < 2 * map.height() - 2 &&
+            dogleg(from, further, steps.front().to.hx != from.hx && steps.front().to.hy != from.hy, trial)) {
+            steps = trial;
+            end = further;
+        }
+    }
+    if (!options.elevated) square_to_roads(map, from, end, options.bend_late, steps, options.bridge_roads && !options.level_crossing); // (a guideway passes over the roads)
     if (reached != nullptr) *reached = end;
-    return lay_steps(map, content, steps, from, end, options);
+    return with_rules(lay_steps(map, content, steps, from, end, options), options);
 }
 
 namespace {
@@ -627,7 +708,7 @@ Command lay_steps_one(const Map& map, const Content& content, std::vector<RouteS
         // Big curves: when no bend of the route takes one, the line is already profiled.
         std::vector<PieceRef> trial;
         for (const RouteStep& st : steps) trial.push_back(make_ref(map.tile_index(st.x, st.y), kLayerSurface, st.piece, st.dir));
-        if (fit_curves(map, trial, kLayerSurface, max_of(0, options.curve_radius_m), 0).empty()) return first.c;
+        if (fit_curves(map, trial, kLayerSurface, max_of(0, options.curve_radius_m), 0, nullptr, curve_sizes_of(options)).empty()) return first.c;
     }
     if (options.elevated || options.curve_radius_m >= 0) { // with big curves: as a route
         std::vector<PieceRef> route;
@@ -988,7 +1069,15 @@ bool route_once(const Map& map, const Content& content, Node from, Node to, cons
 }
 } // namespace
 
+namespace {
+Command route_track_inner(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached);
+}
 Command route_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
+    const DragOptions o = sized(options);
+    return with_rules(route_track_inner(map, content, from, to, o, reached), o);
+}
+namespace {
+Command route_track_inner(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
     Command none = cmd::lay_track({});
     none.company = options.company;
     if (reached != nullptr) *reached = from;
@@ -1035,6 +1124,7 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
     if (reached != nullptr) *reached = end;
     return lay_steps(map, content, std::move(best), from, end, options);
 }
+} // namespace
 
 
 namespace {
@@ -1354,7 +1444,7 @@ Command lay_route_once(const Map& map, const Content& content, const std::vector
     else if (options.elevated || options.curve_radius_m >= 0) {
         const Layer layer = options.elevated ? kLayerGuide : kLayerSurface;
         for (PieceRef& r : route) r = make_ref(ref_tile(r), layer, ref_piece(r), ref_dir(r));
-        curves = fit_curves(map, route, layer, max_of(0, options.curve_radius_m), 0, &kinked);
+        curves = fit_curves(map, route, layer, max_of(0, options.curve_radius_m), 0, &kinked, curve_sizes_of(options));
         if (route.size() > 4096) return none;
     }
     const auto with_curves = [&](Command c) {
@@ -1759,6 +1849,7 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
                 }
         }
         si.flat = si.h[0] == si.h[1] && si.h[1] == si.h[2] && si.h[2] == si.h[3];
+        si.no_level_road = options.bridge_roads && !options.level_crossing && si.t->road != 0 && (si.t->track & piece_bit(st.piece)) == 0;
         for (const ForceStretch& f : options.force)
             if (st.x >= min_of(f.x0, f.x1) && st.x <= max_of(f.x0, f.x1) && st.y >= min_of(f.y0, f.y1) && st.y <= max_of(f.y0, f.y1)) si.force = static_cast<u8>(f.kind);
         if (options.match_parallel && piece_is_straight(st.piece) && si.t->formation == kFormNone) { // the same piece on a tile beside it
@@ -2428,6 +2519,118 @@ Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRe
     return none;
 }
 
+// ---- Night 5: a second track beside a line, and the stations along it -----------------------------------
+
+Command parallel_track(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options_in, std::string* why) {
+    const DragOptions options = sized(options_in);
+    Command none = cmd::lay_track({});
+    none.company = options.company;
+    const auto fail = [&](const char* text) {
+        if (why != nullptr) *why = text;
+        return none;
+    };
+    const std::vector<PieceRef> p = track_path(map, a, b);
+    if (p.empty()) return fail("Point at two places on the same line: no track joins them.");
+    const std::size_t n = p.size();
+    if (n < 2) return fail("Drag along the line, at least two tiles, beside it on the side the new track goes.");
+    std::vector<Node> node(n + 1);
+    node[0] = ref_entry_node(map, p[0]);
+    for (std::size_t i = 0; i < n; ++i) node[i + 1] = ref_exit_node(map, p[i]);
+    // The line as runs: a big curve's staircase is taken as its two tangents meeting at its corner (a dogleg between its
+    // ends), so the second track turns on a curve of the same radius at the same bend, a track over.
+    std::vector<RouteStep> line;
+    i32 radius_mm = -1;
+    for (std::size_t i = 0; i < n;) {
+        if (ref_layer(p[i]) != kLayerSurface) return fail("A second track goes beside track on the ground, not on a bridge, in a tunnel or on a guideway.");
+        const i32 cv = curve_at(map, p[i]);
+        if (cv >= 0) {
+            std::size_t j = i;
+            while (j < n && curve_at(map, p[j]) == cv) ++j;
+            if (static_cast<std::size_t>(cv) < map.curves.size()) {
+                if (radius_mm >= 0 && radius_mm != map.curves[static_cast<std::size_t>(cv)].radius_mm)
+                    return fail("The line turns on curves of two sizes here: lay the second track one curve at a time.");
+                radius_mm = map.curves[static_cast<std::size_t>(cv)].radius_mm;
+            }
+            const int hin = static_cast<int>(ref_heading(p[i])), hout = static_cast<int>(ref_heading(p[j - 1]));
+            std::vector<RouteStep> run;
+            bool fits = false;
+            for (const bool diag_first : {false, true}) {
+                if (!dogleg(node[i], node[j], diag_first, run) || run.empty()) continue;
+                const int h0 = move_heading(node[i], run.front().to);
+                const Node before_last = run.size() > 1 ? run[run.size() - 2].to : node[i];
+                const int h1 = move_heading(before_last, run.back().to);
+                if (abs_of(heading_turn(static_cast<u32>(hin), static_cast<u32>(h0))) <= 1 && abs_of(heading_turn(static_cast<u32>(h1), static_cast<u32>(hout))) <= 1) {
+                    fits = true;
+                    break;
+                }
+            }
+            if (!fits) return fail("The line curves too much here for a second track beside it.");
+            line.insert(line.end(), run.begin(), run.end());
+            i = j;
+            continue;
+        }
+        RouteStep st;
+        st.x = map.tile_x(ref_tile(p[i]));
+        st.y = map.tile_y(ref_tile(p[i]));
+        st.piece = ref_piece(p[i]);
+        st.dir = ref_dir(p[i]);
+        st.to = node[i + 1];
+        line.push_back(st);
+        ++i;
+    }
+    std::vector<RouteStep> tw;
+    Node twin_from;
+    if (!twin_route(line, node[0], left, tw, twin_from)) return fail("The line bends too sharply here for a second track beside it.");
+    std::vector<PieceRef> route;
+    for (const RouteStep& st : tw) {
+        if (!map.has_tile(st.x, st.y)) return fail("The second track would run off the map.");
+        const PieceRef r = make_ref(map.tile_index(st.x, st.y), kLayerSurface, st.piece, st.dir);
+        if (piece_present(map, r)) return fail("There is track already where the second track would go: drag on the other side of the line.");
+        route.push_back(r);
+    }
+    DragOptions o = options;
+    o.curve_size = -1;
+    o.curve_radius_m = radius_mm > 0 ? radius_mm / 1000 : -1;
+    o.tracks = 1;
+    o.signal_every = 0;
+    o.station_throat = false;
+    o.match_parallel = true;
+    o.rail = piece_rail(map, p[n / 2]);
+    Command c = lay_route(map, content, route, o);
+    if (c.ext.empty()) return fail("The second track cannot be laid there.");
+    if (why != nullptr) why->clear();
+    return with_rules(c, options);
+}
+
+std::vector<u32> stations_along(const Map& map, i32 x, i32 y, u32 most) { // (station slots: Tile::station - 1)
+    std::vector<u32> out;
+    if (!map.has_tile(x, y)) return out;
+    const u32 t0 = map.tile_index(x, y);
+    std::vector<PieceRef> todo;
+    std::vector<u32> seen; // directed refs met
+    for (int pc = 0; pc < kPieceCount; ++pc)
+        if ((map.tile_at(t0).track & (1u << pc)) != 0)
+            for (u32 d = 0; d < 2; ++d) todo.push_back(make_ref(t0, kLayerSurface, static_cast<Piece>(pc), d));
+    std::size_t at = 0;
+    while (at < todo.size() && at < static_cast<std::size_t>(most) * 2) {
+        const PieceRef r = todo[at++];
+        const u32 key = static_cast<u32>(r);
+        const auto it = std::lower_bound(seen.begin(), seen.end(), key);
+        if (it != seen.end() && *it == key) continue;
+        seen.insert(it, key);
+        const Tile& t = map.tile_at(ref_tile(r));
+        if (t.station != 0) {
+            const u32 sid = static_cast<u32>(t.station) - 1;
+            const auto si = std::lower_bound(out.begin(), out.end(), sid);
+            if (si == out.end() || *si != sid) out.insert(si, sid);
+        }
+        RefList nx;
+        successors(map, r, nx);
+        for (int q = 0; q < nx.n; ++q) todo.push_back(nx.v[q]);
+    }
+    return out;
+}
+
 namespace {
 // The directed pieces of existing track leaving node `n` (any layer but the tunnel's is fine: all of them).
 std::vector<PieceRef> pieces_at_node(const Map& map, Node n) {
@@ -2541,13 +2744,25 @@ Command drag_join(const Map& map, const Content& content, Node from, Node to, co
             for (const Cand& ec : es) {
                 if (sc.d == 99 && ec.d == 99) continue;
                 if (same(sc.n, ec.n)) continue;
-                for (const bool late : {options.bend_late, !options.bend_late}) { // the dogleg's shape that meets the track
+                const bool escape = (sc.d >= 60 && sc.d != 99) || (ec.d >= 60 && ec.d != 99); // beyond a curve's end
+                for (int shape = 0; shape < (escape ? 3 : 2); ++shape) { // the dogleg's shape that meets the track; past a curve, a way that bends
+                const bool late = shape == 0 ? options.bend_late : !options.bend_late;
                 Node reached = ec.n;
                 DragOptions o = options;
                 o.bend_late = late;
-                Command c = drag_track(map, content, sc.n, ec.n, o, &reached);
+                Command c = shape < 2 ? drag_track(map, content, sc.n, ec.n, o, &reached) : route_track(map, content, sc.n, ec.n, options, &reached);
                 const bool end_on_track = ec.d != 99 && !pieces_at_node(map, ec.n).empty();
                 if (c.ext.empty() || (end_on_track && !same(reached, ec.n))) continue; // (a free end may stop short, as drag_track does)
+                if (options.player) { // night 5: a join never runs the drag along the track it joins (two ends beside a line)
+                    std::vector<TrackItem> its;
+                    track_items_of(c, its);
+                    const std::size_t own = c.a[3] > 0 ? min_of<std::size_t>(its.size(), static_cast<std::size_t>(c.a[3])) : its.size();
+                    bool along = false;
+                    for (std::size_t i = 0; i < own && !along; ++i)
+                        along = its[i].layer == kLayerSurface && its[i].piece < kPieceCount && map.has_tile(its[i].x, its[i].y) &&
+                                (map.tile(its[i].x, its[i].y).track & piece_bit(static_cast<Piece>(its[i].piece))) != 0;
+                    if (along) continue;
+                }
                 bool ok = true;
                 if (sc.d != 99 && !pieces_at_node(map, sc.n).empty()) {
                     const int in = arrival_heading(c, sc.n);

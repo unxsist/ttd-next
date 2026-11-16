@@ -584,6 +584,7 @@ public:
 		bool bBendLate = false;          // the slant first
 		int32 Tracks = 1;                // build-lead: single (1) or double (2) track in one drag; 0: the world cannot yet
 		int32 SignalEvery = 0;           // signals laid with the track every n pieces (0 none); -1: the world cannot yet
+		int32 CurveSize = 0;             // night 5 (track): 0 the widest of three that fits, 1 tight, 2 normal, 3 wide (Shift+T)
 		FString Joins;
 		TArray<FWbToolPart> Parts;
 		TArray<FWbToolProfilePt> Profile;

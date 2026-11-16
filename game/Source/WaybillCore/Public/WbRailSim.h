@@ -179,6 +179,9 @@ public:
 	/** build-lead: a drag that joins track within a tile of its end (build-core 25.11), and a passing loop beside a line. */
 	wb::Command DragJoin(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* End = nullptr) const;
 	wb::Command PassingLoop(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why = nullptr) const;
+	// Night 5 (track): a second track beside a line, no points (wb::tool::parallel_track); the stations along a line (slots).
+	wb::Command ParallelTrack(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why = nullptr) const;
+	std::vector<uint32> StationsAlong(const wb::Map& Map, int X, int Y) const;
 	/** build-lead: a depot whose door faces the nearest track, with the stub that joins it (build-core 25.13). */
 	wb::tool::DepotPick DepotFacing(const wb::Map& Map, int X, int Y, wb::Edge PointerEdge) const;
 	wb::tool::SignalPick SignalAt(const wb::Map& Map, int XMm, int YMm, bool bBoth) const;

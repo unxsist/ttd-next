@@ -344,6 +344,12 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NotAnAirport: return "That station has no airport.";
     case Err::PlatformNotStraight: return "Platforms run north-south or east-west for now: use the straight station ground beside the town, or lay a straight run for it.";
     case Err::PlatformOnCurve: return "A wide curve runs here: a platform stands on straight track. Put it before or after the curve.";
+    case Err::KinkTooClose:
+        return n2 != 0 ? "Too sharp: two kinks here turn the same way within " + num(n1) + " pieces, a corner trains cannot take. Turn on a curve (wider drag), or leave more straight between them."
+                       : "Two kinks too close: leave at least " + num(n1) + " pieces of straight between them.";
+    case Err::RoadNeedsBridge:
+        return "A road is in the way, and there is no room to bridge it here: a bridge needs about " + num(n1) +
+               " m of straight track on each side to climb over it. Start further back, or hold Alt for a level crossing.";
     case Err::ClimbTooSteep:
         return "The two ends are " + num(n1) + " m apart in height; this route can climb at most " + num(n2) +
                " m at this gradient. Make the route longer, or start or end it at a level it can reach.";

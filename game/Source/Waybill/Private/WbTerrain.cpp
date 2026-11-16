@@ -1261,8 +1261,14 @@ double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void
 	TArray<int8> OldCorner, OldWater;
 	TArray<uint8> OldGround, OldVar, OldFlat, OldForm;
 	TArray<int8> OldFormLevel;
+	// perf-cpu: each changed area is redone over its own rectangle (the towns level their plots all over the map every
+	// month: one rectangle round all of them was 2,000 x 2,400 tiles, 1,400 terrain chunks, 0.3-3 s in one frame)
+	struct FRedo { int32 X0, Y0, X1, Y1; bool bMasks, bKinds; };
+	TArray<FRedo> Redos;
 	for (const FIntRect& R : Areas)
 	{
+		int32 LX0 = MAX_int32, LY0 = MAX_int32, LX1 = MIN_int32, LY1 = MIN_int32;
+		bool bLMasks = false, bLKinds = false;
 		const int32 AX0 = FMath::Clamp(R.Min.X, 0, M.W), AY0 = FMath::Clamp(R.Min.Y, 0, M.H), AX1 = FMath::Clamp(R.Max.X, 0, M.W), AY1 = FMath::Clamp(R.Max.Y, 0, M.H);
 		if (AX1 <= AX0 || AY1 <= AY0) { continue; }
 		const int32 CW = AX1 - AX0 + 1, TW = AX1 - AX0;
@@ -1284,7 +1290,7 @@ double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void
 			{
 				if (OldCorner[(Y - AY0) * CW + (X - AX0)] != M.Corner[Y * (M.W + 1) + X])
 				{
-					X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X); Y1 = FMath::Max(Y1, Y);
+					LX0 = FMath::Min(LX0, X); LY0 = FMath::Min(LY0, Y); LX1 = FMath::Max(LX1, X); LY1 = FMath::Max(LY1, Y);
 				}
 			}
 		}
@@ -1296,9 +1302,9 @@ double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void
 				const bool bWater = OldWater[K] != M.WaterLevel[I];
 				if (bWater || OldGround[K] != M.Ground[I] || OldVar[K] != M.GroundVar[I])
 				{
-					X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X + 1); Y1 = FMath::Max(Y1, Y + 1);
-					bMasks |= bWater;
-					bKinds = true;
+					LX0 = FMath::Min(LX0, X); LY0 = FMath::Min(LY0, Y); LX1 = FMath::Max(LX1, X + 1); LY1 = FMath::Max(LY1, Y + 1);
+					bLMasks |= bWater;
+					bLKinds = true;
 				}
 				// Built-up flags: a town's house, or track (whose formation changes with it, and which the railway tells
 				// the land about itself: AWbRailWorld::TellLand).
@@ -1306,12 +1312,15 @@ double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void
 				if (OldFlat[K] != M.Flat[I] && !bFormChanged) { FlatTiles.Add(FIntPoint(X, Y)); }
 			}
 		}
+		if (LX1 >= LX0)
+		{
+			Redos.Add({ LX0, LY0, LX1, LY1, bLMasks, bLKinds });
+			X0 = FMath::Min(X0, LX0); Y0 = FMath::Min(Y0, LY0); X1 = FMath::Max(X1, LX1); Y1 = FMath::Max(Y1, LY1);
+			bMasks |= bLMasks; bKinds |= bLKinds;
+		}
 	}
 	int32 Count = 0;
-	if (X1 >= X0)
-	{
-		Count = RedoLandRect(X0, Y0, X1, Y1, bMasks, bKinds);
-	}
+	for (const FRedo& D : Redos) { Count += RedoLandRect(D.X0, D.Y0, D.X1, D.Y1, D.bMasks, D.bKinds); }
 	if (FlatTiles.Num() > 0)
 	{
 		QueuePlaces(FlatTiles);

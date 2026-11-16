@@ -134,6 +134,8 @@ def paint_hlsl():
         "bool s1 = PaintEra >= 9.5;\n"
         "bool coded = s1 ? (b >= 8.0 && b <= 247.0) : (b >= 15.0 && b <= 239.0);\n"
         "float k = s1 ? (255.0 - b) : round((255.0 - b) * 0.5);\n"
+        "if (Dbg > 2.5) { return VC; }\n"
+        "if (Dbg > 1.5) { return float3(VA, VA, VA); }\n"
         "if (Dbg > 0.5) {\n"
         "  // debug (wx.paint_debug 1): a coded surface on an asset with a paint era in a flat colour per group; coded but no\n"
         "  // era: magenta; not coded: dark grey. One frame shows whether the codes and the eras reach the pixel.\n"

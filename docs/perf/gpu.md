@@ -223,6 +223,19 @@ Same load, paths flown four times: vsync on (as v0.5 shipped), vsync off with th
 - **Now the default** (fea2dc62): `bUseVSync=False`, and `t.MaxFPS` = the display's refresh - 1 when the player set
   no cap. The governor's cut anticipation (92fddfe7) took the GPU's worst frame from 22 to 16 ms in the same scene.
 
+## v0.5f (16 November, Shipping, main 56b8a172): the gate as played
+
+Busy 1965, 3440 x 1440, Ultra, interface on, vsync off, cap 59, governor on (the new defaults). Close, default, fully
+out, zooming, high street and platform, each flown three times (colour's ground LOD on, off, on):
+
+- Every path holds 57.5 to 58.9 fps (the cap); overall 58.3. GPU 10.8 to 14.3 ms (p99 15.7, worst 17.4); game thread
+  8.0 ms (p99 20, worst 92).
+- 97 of 15,397 frames over 25 ms (0.6 %), 256 under the 48 Hz floor (1.7 %, mostly just after cuts); worst 93 ms.
+  v0.5d on the same paths: 2.5 % over 25 ms, worst 1,230 ms.
+- The ground LOD (`ground.lod` 1 / 0 / 1): GPU 11.1 / 11.2 / 10.8 close, 11.8 / 11.7 / 11.6 at 900 m, 14.3 / 14.3 / 14.2
+  fully out: no measurable difference (unconfirmed whether the switch reaches the material live in Shipping).
+- The strict gate still fails on the 0.6 %: game-thread spikes and cuts.
+
 ## Next (where perf-gpu stands, 16 November)
 
 Done and on main or handed over: Ultra's light (Lumen on distance fields, ray tracing off), TSR history 100 %, the

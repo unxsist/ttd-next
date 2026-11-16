@@ -40,8 +40,9 @@ tools/buildpc/brun.sh 'Copy-Item C:\dev\ttd-next\game\Content\Data\assets.json C
 names=(); durs=(); titles=(); groups=(); offs=()
 declare -A gidx=(); gargs=(); gfile=(); glen=()
 while IFS='|' read -r name secs args keys title; do
-  name=$(echo "$name" | xargs); [[ -z "$name" || "$name" == \#* ]] && continue
-  secs=$(echo "$secs" | xargs); args=$(echo "$args" | xargs); keys=$(echo "$keys" | xargs); title=$(echo "${title:-}" | xargs)
+  trim() { local v="$*"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
+  name=$(trim "$name"); [[ -z "$name" || "$name" == \#* ]] && continue
+  secs=$(trim "$secs"); args=$(trim "$args"); keys=$(trim "$keys"); title=$(trim "${title:-}")
   [[ $probe == 1 ]] && secs=4
   if [[ -z "${gidx[$args]+x}" ]]; then gidx[$args]=${#gargs[@]}; gargs+=("$args"); gfile+=("$work/g${#gargs[@]}.txt"); glen+=(0); : > "$work/g${#gargs[@]}.txt"; fi
   g=${gidx[$args]}

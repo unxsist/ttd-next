@@ -168,10 +168,10 @@ std::vector<PieceRef> track_path(const Map& map, PieceRef a, PieceRef b, u32 mos
 // all one LayTrack command (one undo). Empty command and `why` when it cannot be made.
 Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why = nullptr);
 
-// A drag that ends on or beside existing track joins it (docs/core/api.md 25.11): when `to` is not on
-// track but a node of existing track lies within a tile of it, the drag goes to that node instead,
-// the nearest one it reaches and meets at 45 degrees or less (points there). Otherwise drag_track as
-// asked. `joined` (optional): the node it ends at, and whether it joins track there.
+// A drag that starts or ends on or beside existing track joins it (docs/core/api.md 25.11): an end not on
+// track with a node of existing track within a tile of it moves to that node, the nearest one the drag
+// reaches and meets at 45 degrees or less (points there); both ends alike. Otherwise drag_track as
+// asked. `end`: the node it ends at; `joined`: whether it joins existing track at either end.
 Command drag_join(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* end = nullptr, bool* joined = nullptr);
 
 // A depot that faces the track (docs/core/api.md 25.13): on tile (x, y), its door on the edge whose stub

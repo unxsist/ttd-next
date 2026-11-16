@@ -135,7 +135,19 @@ xmouse ui:guide.close
 xclick
 wait 20
 jshot gd19_hide_menu
-xkey Escape
+xmouse ui:Hide_for_now
+xclick
+wait 30
+jshot gd20_hidden_chip
+xmouse ui:guide.chip
+xclick
+wait 30
+expect guide loop
+jshot gd21_back_loop_goal
+tool track
+wait 30
+jshot gd22_loop_in_hand
+tool none
 wait 10
 # ---- then the real frames for the interface directions (docs/ui/revisit.md), HUD off and on ----
 closeall
@@ -150,39 +162,31 @@ hud on
 wait 30
 jshot bg_calm_labels
 # building: a drag of track from Madderbridge towards Long Lingholt in hand, the ghost in the world
-cam set 1250 900 20 48 1500
+cam set 1130 800 20 46 820
 wait 120
 tool track
 wait 20
-xmouse map:1000,760
+xmouse map:990,740
 wait 10
 xpress
 wait 10
-xmouse map:1300,860
+xmouse map:1150,800
 wait 20
-xmouse map:1500,960
+xmouse map:1290,870
 wait 60
 hud off
 jshot bg_build
 hud on
 wait 10
 jshot bg_build_labels
+xclick r
+wait 5
 xrelease
 wait 5
-xkey Escape
 tool none
 wait 20
-# the train: the camera follows it, and a close view for its live picture
-cam follow t0
-wait 240
-hud off
-jshot bg_train
-hud on
-wait 10
-jshot bg_train_labels
-cam follow off
 # the county from above, for the new game screens
-cam set 2048 2048 0 88 5200
+cam set 2048 2048 0 88 16000
 wait 200
 hud off
 jshot map_marlvale

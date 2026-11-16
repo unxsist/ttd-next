@@ -589,6 +589,8 @@ public:
 	int32 GuideSignals = -1, GuideJoins = -1;   // signals placed, track joined to track; -1: not known in this build
 	bool bGuideCounters = false, bGuideWasLaying = false, bGuidePlanOk = false;
 	FString GuideJoinsLive;             // how the drag in hand meets existing track ("joins the line"), or empty
+	FString GuideLastJoins;             // the same, kept from the last frame that had a plan (read when the plan is handed in)
+	int32 GuideLoopDrags = 0;           // track drags handed in that branched off or joined existing track (a passing loop's ends)
 	void DrawGuide(float BarTop);
 	void DrawGuideWorld();
 	/** Scripts and the settings switch: the guide on or off for good, and back to its first step. */

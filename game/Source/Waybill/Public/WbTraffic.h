@@ -85,6 +85,7 @@ public:
 	/** Every frame, before Update: the player's vehicles placed for the frame. */
 	void SetFleet(TArray<FFleetCar>&& InFleet) { Fleet = MoveTemp(InFleet); }
 	int32 NumFleet() const { return Fleet.Num(); }
+	const TArray<FFleetCar>& GetFleet() const { return Fleet; }   // sound (audio, night 4): the company's road vehicles, for their engines
 	/** roads-engine: where a company vehicle is (map metres), for a camera that follows it. */
 	FVector FleetPos(int32 Index) const { return Fleet.IsValidIndex(Index) ? Fleet[Index].Pos : FVector::ZeroVector; }
 	// <<< modes

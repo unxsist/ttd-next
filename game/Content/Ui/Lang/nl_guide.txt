@@ -303,3 +303,30 @@ nl: Staat vast
 
 en: Show the gap
 nl: Toon het gat
+
+en: The loop is in: now the signals.
+nl: Het passeerspoor ligt er: nu de seinen.
+
+en: Signals up: two trains can share the line now.
+nl: De seinen staan: nu kunnen twee treinen de lijn delen.
+
+en: Your first bus runs.
+nl: Je eerste bus rijdt.
+
+en: Your first freight runs.
+nl: Je eerste vracht rijdt.
+
+en: Your first ship sails.
+nl: Je eerste schip vaart.
+
+en: Your first aircraft flies.
+nl: Je eerste vliegtuig vliegt.
+
+en: Click Buy, or add another coach first. Then you choose where it runs.
+nl: Klik Kopen, of voeg eerst nog een rijtuig toe. Daarna kies je waar hij rijdt.
+
+en: Start on the open station ground by the middle of {A} and drag towards {B}. Keep it straight there: the station goes on it.
+nl: Begin op het open stationsterrein bij het midden van {A} en sleep richting {B}. Houd het daar recht: het station komt erop.
+
+en: Point at a straight run of your track by the middle of {A} and click: the station is laid along it.
+nl: Wijs een recht stuk van je spoor aan bij het midden van {A} en klik: het station komt erlangs.

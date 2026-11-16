@@ -25,6 +25,9 @@ void WbGuideReadBuild(FWbUi& Ui, const TState& St, uint8 TrackToolIndex)
 		if (St.bLaying && !Ui.bGuideWasLaying && Ui.Tool == TEXT("track")) { ++Ui.GuideBuilt[TrackToolIndex]; }
 		if (St.bLaying && !Ui.bGuideWasLaying && Ui.Tool == TEXT("signal")) { Ui.GuideSignals = FMath::Max(Ui.GuideSignals, 0) + 1; }
 	}
+	// A drag that leaves the line or comes back to it (not one that only continues it): the ends of a passing loop.
+	if (St.bLaying && !Ui.bGuideWasLaying && Ui.Tool == TEXT("track") && (Ui.GuideLastJoins.Contains(TEXT("branch")) || Ui.GuideLastJoins.Contains(TEXT("joins")))) { ++Ui.GuideLoopDrags; }
+	if (St.bHasPlan) { Ui.GuideLastJoins = St.Joins; }
 	Ui.bGuideWasLaying = St.bLaying;
 	Ui.GuideJoinsLive = St.bHasPlan ? St.Joins : FString();
 	Ui.bGuidePlanOk = St.bHasPlan && St.bOk;

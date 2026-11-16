@@ -17,12 +17,12 @@ fl='/nologo /O2 /std:c++20 /EHsc /permissive- /w /bigobj /Icore\include /Icore\s
 tools/buildpc/brun.sh "cd $ws; cmd /c \"$vc && cl $fl core\src\wb_core_unity.cpp tools\mapgen\region.cpp /Feregion.exe >build_region.txt 2>&1 && cl $fl core\src\wb_core_unity.cpp tools\showcase\showcase.cpp /Feshowcase.exe >build_showcase.txt 2>&1\"; if (-not (Test-Path showcase.exe) -or -not (Test-Path region.exe)) { Get-Content build_*.txt | Select-Object -Last 30; exit 1 }; 'built'"
 # The region a little before the year: towns grow slowly in a running game, so a region made long before looks old;
 # the busy company needs a year or two to build (it has money to spare).
-start() { case "$1" in 1850) echo 1850 ;; *) echo $(( $1 - 2 )) ;; esac; }   # 1850: the game ends up in 1852
+start() { case "$1" in 1850) echo 1850 ;; *) echo $(( $1 - 3 )) ;; esac; }   # 1850: the game ends up in 1853
 mkdir -p build/tmp
 for y in "${years[@]}"; do
   s=$(start "$y")
   tmp="build/tmp/showcase_$y.ps1"
-  yr=$y; [[ "$y" == 1850 ]] && yr=1852   # the game's year (1850's region plays two years); files keep the label
+  yr=$y; [[ "$y" == 1850 ]] && yr=1853   # the game's year (1850's region plays two years); files keep the label
   if [[ -n "${SHOWCASE_FROM:-}" ]]; then
     printf '%s\r\n' "Set-Location '$ws'" "& .\\showcase.exe '$SHOWCASE_FROM' $yr '$out\\showcase_$y.wbsave' '$out\\showcase_$y.json' --from-save *> '$out\\showcase_$y.log'" "'done' | Set-Content done_$y.txt" > "$tmp"
   else

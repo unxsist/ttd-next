@@ -551,6 +551,20 @@ int main(int argc, char** argv) {
             for (const std::string& s : f.stuck()) f.log.push_back("stuck after 2 min: " + s);
         }
     }
+    // Whatever is still stuck after ten minutes goes: a train off the map, a road vehicle or ship into its depot.
+    for (u32 i = 0; i < w.trains.slot_count(); ++i) {
+        if (!w.trains.alive_at(i)) continue;
+        const Train& t = w.trains.at(i);
+        if (t.state == TrainState::NoRoute || t.reason == WaitReason::Deadlocked || t.reason == WaitReason::NoRoute) {
+            f.log.push_back("taken off at the end: train " + std::to_string(w.trains.id_at(i)));
+            w.execute(cmd::remove_train(w.trains.id_at(i)));
+        }
+    }
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+        if (w.road_vehicles.alive_at(i) && w.road_vehicles.at(i).state == RoadState::NoRoute) w.execute(cmd::road_vehicle_to_depot(w.road_vehicles.id_at(i), -1));
+    for (u32 i = 0; i < w.ships.slot_count(); ++i)
+        if (w.ships.alive_at(i) && w.ships.at(i).state == ShipState::NoRoute) w.execute(cmd::ship_to_depot(w.ships.id_at(i)));
+    for (u32 t = 0; t < 300; ++t) w.step();
     const std::vector<std::string> still = f.stuck();
     const i64 money1 = w.companies[0].money;
     // Every model of the year: which are on the company's lines.

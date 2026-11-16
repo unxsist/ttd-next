@@ -3170,3 +3170,9 @@ a platform end, and double track into a station.
 - **When it cannot** (fewer than eight pieces, a big curve or a bridge on the stretch, track already beside it, no room for the points), it returns an empty command and a sentence in `why`.
 
 `tool::drag_join(map, content, from, to, options, &end, &joined)`: when the drag's end is not on track but a node of existing track lies within a tile of it, the drag goes to that node instead, so its end lands on the line and makes points there. It takes the nearest such node that the drag reaches and meets at 45 degrees or less. Otherwise it is `drag_track` as asked.
+
+### 25.12 Platforms and curves
+
+- **On straight track only.** A platform stands on straight track running north-south or east-west, clear of big curves. A tile of a big curve's staircase is refused with `Err::PlatformOnCurve`: there the train runs the arc, not the tile's straight piece. A tile with a diagonal or the other straight is refused with `Err::PlatformNotStraight`. Its sentence: "Platforms run north-south or east-west for now: use the straight station ground beside the town, or lay a straight run for it." Diagonal platforms are planned for later; until then towns keep a north-south or east-west station strip by their centre.
+- **No curve across a platform.** A curve laid over platform tiles is refused (`PlatformOnCurve`), and a drag's curve fitting (`fit_curves`) keeps the kink at a bend whose curve would cross a platform.
+- **Sizing.** `platform_for` slides the platform clear of a curve's tiles, as it does for points.

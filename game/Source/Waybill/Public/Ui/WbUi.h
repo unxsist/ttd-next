@@ -193,6 +193,7 @@ enum class EWbAct : uint8
 	LineColour,      // A line id, List[0] one of the design system's line colours (the interface keeps it; the simulation has none)
 	Undo,            // the company's newest building command, taken back with its money
 	SendToDepot,     // A vehicle id
+	ShowGap,         // A vehicle id: a lost train; the camera goes to where its track breaks (night 4)
 	SellTrain,       // A vehicle id (in a depot)
 	SendBack,        // A vehicle id: it turns round and runs back to an earlier stop (the way out of a deadlock)
 	Recall,          // A vehicle id: lifted into the nearest depot at once, for the tier's fee

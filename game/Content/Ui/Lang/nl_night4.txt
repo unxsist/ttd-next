@@ -146,3 +146,35 @@ nl: {1} / zak
 
 en: {1#} %
 nl: {1} %
+
+# A lost train (night 4)
+
+en: Can't reach {1}: the track does not connect
+nl: Kan {1} niet bereiken: het spoor sluit niet aan
+
+en: Can't reach its next stop: the track does not connect
+nl: Kan de volgende halte niet bereiken: het spoor sluit niet aan
+
+en: {1} · Can't reach {2}: the track does not connect
+nl: {1} · Kan {2} niet bereiken: het spoor sluit niet aan
+
+en: Show the gap
+nl: Toon het gat
+
+en: Takes the camera to where the track between this train and its next stop breaks.
+nl: Brengt de camera naar de plek waar het spoor tussen deze trein en zijn volgende halte onderbroken is.
+
+en: Takes the camera to where the track breaks.
+nl: Brengt de camera naar de plek waar het spoor onderbroken is.
+
+en: The track breaks here
+nl: Hier is het spoor onderbroken
+
+en: Lay track across the gap: the train sets off by itself.
+nl: Leg spoor over het gat: de trein vertrekt vanzelf.
+
+en: The track does join up: look for a signal facing the wrong way on the way there.
+nl: Het spoor sluit wel aan: zoek onderweg naar een sein dat de verkeerde kant op staat.
+
+en: That train is gone.
+nl: Die trein bestaat niet meer.

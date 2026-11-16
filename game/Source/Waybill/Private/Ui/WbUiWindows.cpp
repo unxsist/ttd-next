@@ -1,6 +1,7 @@
 // The window manager and the contextual windows. Numbers are the prototype's (css/components.css,
 // css/screens.css, js/windows.js); tools/ui/ue_rects.sh prints the boxes they were checked against.
 #include "Ui/WbUi.h"
+#include "Ui/WbUiLang.h"
 #include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 
@@ -670,8 +671,28 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		// ---- status, consist, load ----
 		Y += 8.0f;
 		Ico(StateIcon(V->State), L, Y + 4.0f, 16.0f, StateColour(V->State));
-		RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Text);
-		RowTextRight(D, Rr, Y, 24.0f, V->Eta, Small, P->Text2);
+		const bool bLost = V->State == TEXT("lost");
+		if (bLost)
+		{
+			// Night 4: a lost train says so in red, with the way to the gap.
+			const FString GapLabel = WbT(TEXT("Show the gap"));
+			const float Bw = BtnWidth(GapLabel, TEXT("why"));
+			D.PushClip(FWbRect(L + 24.0f, Y, Inner - 24.0f - Bw - 8.0f, 24.0f));
+			RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Neg);
+			D.PopClip();
+			const FWbTip Tg{ TEXT("Show the gap"), FString(), TEXT("Takes the camera to where the track between this train and its next stop breaks.") };
+			if (Btn(MakeId(Win.Id, 140), FWbRect(Rr - Bw, Y, Bw, 24.0f), GapLabel, TEXT("why"), EWbBtn::Primary, &Tg))
+			{
+				FWbUiAction A;
+				A.Type = EWbAct::ShowGap; A.A = V->Id;
+				Act(A);
+			}
+		}
+		else
+		{
+			RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Text);
+			RowTextRight(D, Rr, Y, 24.0f, V->Eta, Small, P->Text2);
+		}
 		Y += 24.0f + 6.0f;
 		{
 			int32 Cars = 0;
@@ -1129,7 +1150,7 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbRect Field(X + 8.0f, By, SegX - Probe - 6.0f - (X + 8.0f), 26.0f);
 		D.Fill(Field, P->Well, 4.0f);
 		D.Stroke(Field, Hover(Field) ? P->LineStrong : P->Line, 4.0f);
-		Ico(TEXT("search"), Field.X + 7.0f, Field.Y + 6.0f, 14.0f, P->Text3);
+		Ico(TEXT("why"), Field.X + 7.0f, Field.Y + 6.0f, 14.0f, P->Text3);
 		RowText(D, Field.X + 27.0f, Field.Y, 26.0f, TEXT("Find a line"), FWbFont::W(400, 12.0f), P->Text3);
 		LinesMode = Seg(MakeId(Win.Id, 200), SegX - Probe, By - 1.0f, Modes, TArray<FString>(), LinesMode, true, &SegW);
 		const FWbTip T{ TEXT("New line"), TEXT("Ctrl+L"), TEXT("Click the stops in order on the map. Vehicles are added afterwards.") };

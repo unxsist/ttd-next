@@ -853,6 +853,27 @@ float FWbUi::BuildLinesReal(FWbWindow& Win, float X, float Y0, float Wd)
 		RowTextRight(D, ColX[4] - 6.0f, Y, Rh, WbFmt::Money(NowR, true), Cell, NowR > 0 ? P->Pos : NowR < 0 ? P->Neg : P->Text3);
 		RowTextRight(D, ColX[5] - 10.0f, Y, Rh, WbFmt::Money(LastR, true), Cell, LastR > 0 ? P->Pos : LastR < 0 ? P->Neg : P->Text3);
 		Y += 24.0f;
+		// Night 4: a train of the line that cannot reach its next stop: said under the line, with the way to the gap.
+		const FWbVmVehicle* Lost = Model.Vehicles.FindByPredicate([&](const FWbVmVehicle& V) { return V.LineId == L.Id && V.State == TEXT("lost"); });
+		if (Lost)
+		{
+			const FWbRect Lr(X, Y, Wd, 24.0f);
+			D.Fill(Lr, P->Neg.MulA(0.08f));
+			Ico(TEXT("warning"), X + 12.0f, Y + 4.0f, 14.0f, P->Neg);
+			const FWbTip Tg{ TEXT("Show the gap"), FString(), TEXT("Takes the camera to where the track breaks.") };
+			const float Bw = BtnWidth(TEXT("Show the gap"), nullptr, nullptr, 0);
+			D.PushClip(FWbRect(X + 35.0f, Y, Wd - 35.0f - Bw - 16.0f, 24.0f));
+			RowText(D, X + 35.0f, Y, 23.0f, Lost->Name + TEXT(" · ") + Lost->StateText, FWbFont::W(500, 12.0f), P->Neg);
+			D.PopClip();
+			if (Btn(MakeId(Win.Id, 500 + r), FWbRect(X + Wd - 8.0f - Bw, Y + 1.0f, Bw, 22.0f), TEXT("Show the gap"), nullptr, EWbBtn::Default, &Tg, nullptr, 0))
+			{
+				FWbUiAction A;
+				A.Type = EWbAct::ShowGap; A.A = Lost->Id;
+				Act(A);
+			}
+			HLine(X, Y + 23.0f, Wd, P->Line);
+			Y += 24.0f;
+		}
 	}
 	{
 		D.Fill(FWbRect(X, Y, Wd, 24.0f), P->Well);

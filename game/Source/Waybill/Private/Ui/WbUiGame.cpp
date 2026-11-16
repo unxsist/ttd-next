@@ -1390,7 +1390,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		{
 		case wb::WaitReason::Loading: V.Reason = FString(TEXT("Loading at ")) + At; break;
 		case wb::WaitReason::TrackOccupied: V.Reason = Blocker.IsEmpty() ? FString(TEXT("Waiting for the track ahead to clear")) : TEXT("Waiting for ") + Blocker + TEXT(" to clear the track ahead"); break;
-		case wb::WaitReason::NoRoute: V.Reason = V.NextStop.IsEmpty() ? FString(TEXT("No track leads to its next stop")) : TEXT("No track leads to ") + V.NextStop; break;
+		case wb::WaitReason::NoRoute: V.Reason = V.NextStop.IsEmpty() ? FString(TEXT("Can't reach its next stop: the track does not connect")) : TEXT("Can't reach ") + V.NextStop + TEXT(": the track does not connect"); break;
 		case wb::WaitReason::NoLine: V.Reason = Line ? FString(TEXT("Its line needs two stops")) : FString(TEXT("It has no line")); break;
 		case wb::WaitReason::Turning: V.Reason = FString(TEXT("Turning round at ")) + At; break;
 		case wb::WaitReason::NoPower: V.Reason = TEXT("It has no engine"); break;
@@ -1406,8 +1406,10 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 		else if (State == wb::TrainState::NoRoute || Reason == wb::WaitReason::NoRoute)
 		{
-			V.State = TEXT("lost"); V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Cannot find a way to its next stop")) : V.Reason;
-			V.Alert = V.Name + TEXT(": ") + V.StateText.Left(1).ToLower() + V.StateText.Mid(1);
+			// Night 4 (plan): a lost train must not look as if it loads: the callout on the train says it in a sentence.
+			V.State = TEXT("lost");
+			V.StateText = V.Reason.IsEmpty() || !V.Reason.StartsWith(TEXT("Can't reach")) ? (V.NextStop.IsEmpty() ? FString(TEXT("Can't reach its next stop: the track does not connect")) : TEXT("Can't reach ") + V.NextStop + TEXT(": the track does not connect")) : V.Reason;
+			V.Alert = V.StateText;
 		}
 		else if (bMoving) { V.State = TEXT("running"); V.StateText = !V.DepotTarget.IsEmpty() ? TEXT("Running to ") + V.DepotTarget : V.NextStop.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running to ") + V.NextStop; V.Reason.Reset(); }
 		else if (State == wb::TrainState::Blocked || Reason == wb::WaitReason::TrackOccupied || Reason == wb::WaitReason::NoLine || Reason == wb::WaitReason::NoPower)
@@ -1712,6 +1714,22 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		if (!Do(wb::cmd::send_to_depot(IdOf(Action.A)))) { return false; }
 		if (const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A)) { Ui->ShowSnack(TEXT("depot"), 0, V->Name + TEXT(" is on its way to the depot"), TEXT("Sell it there, or give it a line"), FString(), FString(), 4.0f); }
 		return true;
+	}
+	case EWbAct::ShowGap:
+	{
+		// Night 4: a lost train: the camera goes to the nearest pair of loose track ends between it and its next stop.
+		const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A);
+		if (!V || V->SimTrain == 0xFFFFFFFFu) { OutProblem = TEXT("That train is gone."); return false; }
+		const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+		double Gx = 0.0, Gy = 0.0;
+		if (Snap && FWbUiSimHost::LostGap(*Snap, V->SimTrain, Gx, Gy))
+		{
+			GoTo(FVector2f(float(Gx), float(Gy)));
+			Ui->ShowSnack(TEXT("why"), 0, WbT(TEXT("The track breaks here")), WbT(TEXT("Lay track across the gap: the train sets off by itself.")), FString(), FString(), 8.0f);
+			return true;
+		}
+		OutProblem = TEXT("The track does join up: look for a signal facing the wrong way on the way there.");
+		return false;
 	}
 	case EWbAct::SendBack:
 	case EWbAct::Recall:

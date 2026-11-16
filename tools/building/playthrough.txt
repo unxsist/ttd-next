@@ -1,0 +1,175 @@
+# Night 4 play-through as a newcomer would (build-lead): Marlvale from the main menu, the guide on, at the default camera.
+#   tools/building/run.sh blpt tools/building/playthrough.txt --res 3440x1440 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+xmouse ui:card_marlvale
+xclick
+wait 10
+xkey Enter
+waitfor ingame
+wait 200
+jshot p00_start
+xkey Y
+wait 10
+xkey Two
+cam set 1040 830 45 40 700
+wait 60
+xmouse map:1040,830
+wait 40
+jshot p01_station_a_hover
+xclick
+wait 120
+jshot p02_station_a_built
+cam set 1640 1190 45 40 700
+wait 60
+xmouse map:1640,1190
+wait 40
+jshot p03_station_b_hover
+xclick
+wait 120
+xkey Escape
+wait 10
+xkey One
+cam set 1340 1010 45 40 1300
+wait 60
+xmouse map:1066,830
+wait 40
+jshot p04_track_start_hover
+xpress
+wait 4
+xmouse map:1250,900
+wait 30
+xmouse map:1450,1060
+wait 30
+xmouse map:1618,1190
+wait 60
+jshot p05_track_ghost
+xrelease
+wait 240
+jshot p06_track_built
+xkey Three
+cam set 1050 840 45 40 500
+wait 60
+xmouse map:1050,848
+wait 40
+jshot p07_depot_hover
+xclick
+wait 120
+xkey One
+cam set 1160 840 45 40 700
+wait 60
+xmouse map:1090,839
+wait 30
+xpress
+wait 4
+xmouse map:1170,839
+wait 30
+xmouse map:1240,839
+wait 60
+jshot p08_loop_ghost
+xrelease
+wait 200
+jshot p09_loop_built
+cam set 1350 880 45 40 900
+wait 60
+xmouse map:1300,760
+wait 30
+xpress
+wait 4
+xmouse map:1350,860
+wait 30
+xmouse map:1400,972
+wait 60
+jshot p10_join_ghost
+xrelease
+wait 200
+jshot p11_join_built
+xkey Four
+cam set 1400 1000 45 40 500
+wait 60
+xmouse map:1420,992
+wait 40
+jshot p12_signal_hover
+xclick
+wait 60
+xkey Escape
+wait 10
+xkey U
+wait 10
+xkey One
+cam set 950 650 45 40 700
+wait 60
+xmouse map:900,700
+wait 30
+xpress
+wait 4
+xmouse map:960,650
+wait 30
+xmouse map:1000,600
+wait 60
+jshot p13_road_ghost
+xrelease
+wait 150
+xkey Two
+wait 10
+xmouse map:950,660
+wait 40
+jshot p14_busstop_hover
+xclick
+wait 100
+xkey Three
+wait 10
+xmouse map:980,640
+wait 40
+jshot p15_roaddepot_hover
+xclick
+wait 100
+jshot p16_road_built
+xkey Escape
+wait 10
+xkey O
+wait 10
+xkey One
+cam set 1500 500 45 40 1300
+wait 60
+xmouse map:1500,500
+wait 60
+jshot p17_airport_hover
+xclick
+wait 150
+jshot p18_airport_built
+xkey Escape
+wait 10
+xkey I
+wait 10
+xkey Three
+cam set 1110 915 45 40 500
+wait 60
+xmouse map:1110,912
+wait 40
+jshot p19_quay_hover
+xclick
+wait 120
+jshot p20_quay_built
+xkey Escape
+wait 10
+xkey Zero
+cam set 1160 840 45 40 700
+wait 60
+xmouse map:1100,830
+wait 30
+xpress
+wait 4
+xmouse map:1140,830
+wait 40
+jshot p21_remove_ghost
+xrelease
+wait 120
+jshot p22_removed
+xkey Escape
+wait 10
+quit

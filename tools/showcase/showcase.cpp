@@ -105,6 +105,10 @@ struct Fleet {
         if (l == nullptr || consist.empty()) return false;
         const std::vector<u16> before = l->consist;
         const u8 mode = l->mode;
+        if (const Plan pc = w.plan(cmd::line_set_consist(line_id, consist)); !pc.ok()) {
+            last_err = std::string("the line takes no such consist: ") + err_text(pc.problems[0].code);
+            return false;
+        }
         if (!w.execute(cmd::line_set_consist(line_id, consist)).ok()) return false;
         bool ok = false;
         if (mode == kModeAir) {
@@ -241,7 +245,7 @@ struct Fleet {
         for (std::size_t i = 0; i < c.vehicles.size(); ++i) {
             const VehicleType& v = c.vehicles[i];
             if (!v.on_sale(year) || v.role == VehicleRole::Tender || v.role == VehicleRole::Brake) continue;
-            if (is_unit_car(v) && (v.id.find("_mid") != std::string::npos || v.id.find("_rear") != std::string::npos || v.id.find("_trailer") != std::string::npos)) continue;
+            if (v.id.find("_mid") != std::string::npos || v.id.find("_rear") != std::string::npos || v.id.find("_trailer") != std::string::npos) continue; // a set is bought by its front
             if (!present.count(model_of(v))) missing[model_of(v)].push_back(static_cast<int>(i));
         }
         for (const auto& [model, rows] : missing) {
@@ -263,9 +267,10 @@ struct Fleet {
                             // A train that needs wires (or other special track) tries the line first: a while out of
                             // its depot, and if it finds no way it is taken off and the next line is tried.
                             if (v.needs != 0) {
-                                for (u32 t = 0; t < 900; ++t) w.step();
+                                for (u32 t = 0; t < 1800; ++t) w.step();
                                 const Train* tr = w.trains.get(newest);
-                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute || tr->state == TrainState::InDepot)) {
+                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute)) {
+                                    last_err = "no way for it on " + w.lines.get(id)->name;
                                     w.execute(cmd::remove_train(newest));
                                     continue;
                                 }

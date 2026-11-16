@@ -6,7 +6,7 @@
 
 # 1853: iron rails and canal boats
 s50_open     | 9 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=14252,8140 dist=950:700 bearing=20:34 pitch=36 fov=15 blur=1 | 1853
-s50_line     | 8 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=22680,10304 dist=280 bearing=118:134 pitch=22 fov=15 blur=1 |
+s50_line     | 8 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=12944,20228 dist=280 bearing=118:134 pitch=24 fov=15 blur=1 |
 s50_town     | 8 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=14252,8140 dist=300:250 bearing=200:216 pitch=34 fov=15 blur=1 |
 s50_quay     | 7 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=19796,9012 dist=320 bearing=80:94 pitch=30 fov=15 blur=1 |
 

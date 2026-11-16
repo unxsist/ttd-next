@@ -22,6 +22,23 @@
 
 namespace
 {
+	// >>> brand (2026-11-16): the Freightbound logo (logo A, GPT image, keyed: tools/brand, the working notes),
+	// imported as a UI texture by game/Tools/Editor/import_ui_brand.py. Held in the root set: nothing else refers to it.
+	// Null in a checkout whose content does not have it yet: the brand blocks then draw the old mark and the name.
+	UTexture2D* BrandLogo()
+	{
+		static TWeakObjectPtr<UTexture2D> Logo;
+		static bool bTried = false;
+		if (!bTried)
+		{
+			bTried = true;
+			UTexture2D* T = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Generated/UI/T_Logo_Freightbound.T_Logo_Freightbound"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (T) { T->AddToRoot(); Logo = T; }
+		}
+		return Logo.Get();
+	}
+	// <<< brand
+
 	TArray<FString> WrapText(FWbDraw& Dl, const FString& Text, const FWbFont& F, float MaxW)
 	{
 		TArray<FString> Words, Out;
@@ -422,9 +439,18 @@ void FWbUi::DrawMainMenu()
 		D.PushXf(FVector2f(-10.0f * (1.0f - E), 0.0f), 1.0f, FVector2f::ZeroVector, E);
 	};
 	Arrive(0.0f);
-	Ico(TEXT("logo"), 30.0f, 152.0f, 52.0f, P->AccentText);
-	D.TextBox(98.0f, 156.0f, 30.0f, TEXT("FREIGHTBOUND"), FWbFont::W(600, 24.0f, 0.10f), P->Text);   // the game's name (2026-11-16)
-	D.TextBox(98.0f, 190.0f, 16.0f, TEXT("1850 \u2013 2050"), FWbFont::W(400, 11.0f), P->Text3);
+	if (UTexture2D* Logo = BrandLogo())
+	{
+		// brand: the logo across the column (its art is 2.25 : 1), above the rule
+		const float LogoW = 340.0f, LogoH = FMath::RoundToFloat(LogoW * float(Logo->GetSizeY()) / float(FMath::Max(Logo->GetSizeX(), 1)));
+		D.Image(Logo, FWbRect(30.0f, 214.0f - LogoH, LogoW, LogoH));
+	}
+	else
+	{
+		Ico(TEXT("logo"), 30.0f, 152.0f, 52.0f, P->AccentText);
+		D.TextBox(98.0f, 156.0f, 30.0f, TEXT("FREIGHTBOUND"), FWbFont::W(600, 24.0f, 0.10f), P->Text);   // the game's name (2026-11-16)
+		D.TextBox(98.0f, 190.0f, 16.0f, TEXT("1850 \u2013 2050"), FWbFont::W(400, 11.0f), P->Text3);
+	}
 	HLine(20.0f, 226.0f, 359.0f, P->Line);
 	D.PopXf();
 	Arrive(60.0f);
@@ -1426,9 +1452,19 @@ void FWbUi::DrawCredits()
 	const float X = Body.X + 20.0f;
 	float Y = Body.Y + 18.0f;
 	// .brand.small
-	Ico(TEXT("logo"), X, Y + 4.0f, 36.0f, P->AccentText);
-	D.TextBox(X + 52.0f, Y + 2.0f, 26.0f, TEXT("FREIGHTBOUND"), FWbFont::W(600, 20.0f, 0.10f), P->Text);
-	D.TextBox(X + 52.0f, Y + 28.0f, 16.0f, TEXT("Version 0.7"), FCap, P->Text3);
+	if (UTexture2D* Logo = BrandLogo())
+	{
+		// brand: the logo small, the version beside it
+		const float LogoH = 44.0f, LogoW = FMath::RoundToFloat(LogoH * float(Logo->GetSizeX()) / float(FMath::Max(Logo->GetSizeY(), 1)));
+		D.Image(Logo, FWbRect(X, Y, LogoW, LogoH));
+		D.TextBox(X + LogoW + 14.0f, Y + 26.0f, 16.0f, TEXT("Version 0.7"), FCap, P->Text3);
+	}
+	else
+	{
+		Ico(TEXT("logo"), X, Y + 4.0f, 36.0f, P->AccentText);
+		D.TextBox(X + 52.0f, Y + 2.0f, 26.0f, TEXT("FREIGHTBOUND"), FWbFont::W(600, 20.0f, 0.10f), P->Text);
+		D.TextBox(X + 52.0f, Y + 28.0f, 16.0f, TEXT("Version 0.7"), FCap, P->Text3);
+	}
 	Y += 44.0f + 14.0f;
 	HLine(X, Y, Inner, P->Line);
 	Y += 1.0f;

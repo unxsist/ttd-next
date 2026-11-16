@@ -4,3 +4,4 @@ shot city     dur=7  look=27572,24956 dist=160 bearing=30 pitch=32 fov=15 blur=0
 shot mwclose  dur=8  look=26812,24150 dist=170 bearing=70 pitch=30 fov=15 blur=0.8
 shot mwbend   dur=8  look=26560,24390 dist=260 bearing=20 pitch=34 fov=15 blur=0.9
 shot mwhigh   dur=7  look=26560,24250 dist=900 bearing=40 pitch=50 fov=15 blur=1
+shot pan      dur=8  look=27480,24900>27660,25020 dist=200 bearing=35 pitch=34 fov=15 blur=0.8

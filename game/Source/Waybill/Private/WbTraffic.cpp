@@ -1485,13 +1485,18 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 			const bool bHigh = CamHeight > FWbTune::Get().F(TEXT("traffic.max_height_m"), 2600.0f);
 			int32 Active = 0;
 			const FVector2D CamXY(CamMap.X, CamMap.Y);
+			// roads-engine (perf-cpu's 90 ms in a fast pan): a parked car shown or hidden writes its instances; at most so
+			// many a frame, the rest on the next frames (the view is looked at again at once until all are done).
+			int32 Budget = FMath::Max(1, int32(FWbTune::Get().F(TEXT("traffic.view_switches"), 150.0f)));
 			for (FCar& Car : Cars)
 			{
 				// Each vehicle by where it is (through traffic wanders far from its square).
 				const double Dist = FMath::Min(FVector2D::Distance(Car.Pos, Focus), FVector2D::Distance(Car.Pos, CamXY));
 				const bool bNow = bHaveCam ? (!bHigh && Dist < Radius) : true;
+				if (bNow != Car.bActive && Car.State == ECar::Parked && Budget <= 0) { ViewAt = Wall - 1.0; Active += Car.bActive ? 1 : 0; continue; }
 				if (bNow != Car.bActive)
 				{
+					if (Car.State == ECar::Parked) { --Budget; }
 					Car.bActive = bNow;
 					if (Car.State == ECar::Parked) { if (bNow) { ShowParked(Car, Terrain); } else { HideParked(Car); } }
 				}

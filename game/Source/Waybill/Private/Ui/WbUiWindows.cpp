@@ -681,6 +681,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Neg);
 			D.PopClip();
 			const FWbTip Tg{ TEXT("Show the gap"), FString(), TEXT("Takes the camera to where the track between this train and its next stop breaks.") };
+			Mark(TEXT("showgap"), FWbRect(Rr - Bw, Y, Bw, 24.0f));
 			if (Btn(MakeId(Win.Id, 140), FWbRect(Rr - Bw, Y, Bw, 24.0f), GapLabel, TEXT("why"), EWbBtn::Primary, &Tg))
 			{
 				FWbUiAction A;

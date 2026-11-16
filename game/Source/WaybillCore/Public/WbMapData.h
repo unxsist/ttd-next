@@ -81,6 +81,10 @@ struct WAYBILLCORE_API FWbMapData
 	// the changes per 16-tile (128 m) cell, row by row ((W + 15) / 16 a row), so what draws them redoes only those.
 	TArray<uint8> Hedge;
 	TArray<uint32> HedgeRev;
+	// roads-engine: W*H, or empty: the tiles a road's drawn corridor covers (carriageways, hard shoulders, verges): 1 a road
+	// tile or a main road's verge beside it, 2 within a motorway's (up to three tiles from its tiles). No tree, hedge or
+	// ground cover is drawn there.
+	TArray<uint8> RoadNear;
 	static constexpr int32 HedgeCell = 16;
 	TArray<uint8> Yard;         // rail (the decades): W*H, or empty: the core's yard (wb::Yard: 1 lawn, 2 paving, 3 parking, 4 garden) on open town ground, else 0
 	// rail (building): the formation of a tile that is built on (wb::Tile::formation, formation_level): 0 none,

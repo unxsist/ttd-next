@@ -1,0 +1,109 @@
+/* The interface revisit (docs/ui/revisit.md): three directions over the same four moments, at 3440 x 1440.
+   Tokens and icons are the design system's; what differs between a.html, b.html and c.html is structure. */
+@import url("../css/tokens.css");
+@import url("../css/icons.css");
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 3440px; height: 1440px; overflow: hidden; background: #0b0d11; }
+body {
+  font-family: var(--font); font-size: 13px; line-height: 20px; color: var(--text);
+  font-variant-numeric: tabular-nums lining-nums; -webkit-font-smoothing: antialiased;
+}
+#world { position: absolute; inset: 0; background: center / cover no-repeat; }
+#world.dim::after { content: ""; position: absolute; inset: 0; background: var(--scrim); backdrop-filter: blur(6px); }
+/* The interface at 115 %: at 3440 x 1440 on a 34 inch monitor the reference size reads small (revisit.md, point 8). */
+:root { --z: 1.15; }
+#ui { position: absolute; left: 0; top: 0; width: calc(3440px / 1.15); height: calc(1440px / 1.15); zoom: 1.15; }
+
+.pane {
+  background: var(--pane); backdrop-filter: blur(22px) saturate(1.25);
+  border: 1px solid var(--line-strong); border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--edge-lo), inset 0 1px 0 var(--edge-hi), var(--shadow);
+}
+.over { background: var(--pane-over); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 0 0 1px var(--edge-lo), inset 0 1px 0 var(--edge-hi), var(--shadow-pop); }
+.abs { position: absolute; }
+.row { display: flex; align-items: center; gap: 8px; }
+.col { display: flex; flex-direction: column; }
+.grow { flex: 1 1 auto; min-width: 0; }
+.t2 { color: var(--text-2); } .t3 { color: var(--text-3); } .pos { color: var(--pos); } .neg { color: var(--neg); } .acc { color: var(--accent-text); } .warn { color: var(--warn); }
+.b6 { font-weight: 600; } .b5 { font-weight: 500; }
+.num { text-align: right; white-space: nowrap; }
+.micro { font: 600 10px/14px var(--font-tight); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.label { font-size: 11px; line-height: 16px; color: var(--text-2); font-weight: 500; }
+.sep-v { width: 1px; align-self: stretch; background: var(--line); margin: 8px 4px; }
+.sep-h { height: 1px; background: var(--line); }
+.i.s12 { --icon: 12px; } .i.s14 { --icon: 14px; } .i.s16 { --icon: 16px; } .i.s20 { --icon: 20px; } .i.s24 { --icon: 24px; } .i.s28 { --icon: 28px; }
+
+.key { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px;
+  font: 600 10px/1 var(--font-tight); letter-spacing: .02em; color: var(--text-2); background: var(--well); border: 1px solid var(--line); border-radius: 2px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 10px; font-size: 12px; font-weight: 500;
+  background: var(--raise); border: 1px solid var(--line); border-radius: 4px; color: var(--text); white-space: nowrap; }
+.btn.primary { background: var(--accent); color: var(--text-on-accent); border-color: transparent; font-weight: 600; }
+.btn.primary .key { background: rgba(0,0,0,.14); color: var(--text-on-accent); border-color: transparent; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+.btn.lg { height: 32px; padding: 0 14px; font-size: 13px; }
+.seg { display: inline-flex; background: var(--well); border-radius: 4px; padding: 2px; gap: 2px; }
+.seg > span { height: 22px; padding: 0 9px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--text-2); border-radius: 3px; white-space: nowrap; }
+.seg > span.on { background: var(--accent); color: var(--text-on-accent); font-weight: 600; }
+.seg.quiet > span.on { background: var(--press); color: var(--text); }
+.pill { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 3px; font: 600 11px/1 var(--font); color: #fff; white-space: nowrap; }
+.code { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 16px; border-radius: 2px; font: 600 10px/1 var(--font-tight); color: #fff; }
+.bar { height: 4px; border-radius: 2px; background: var(--well); overflow: hidden; } .bar > i { display: block; height: 100%; border-radius: 2px; background: var(--text-2); }
+.badge { display: inline-flex; align-items: center; height: 14px; padding: 0 4px; border-radius: 2px; font: 600 10px/1 var(--font-tight); letter-spacing: .04em; text-transform: uppercase; }
+.badge.acc { background: var(--accent); color: var(--text-on-accent); }
+.switch { width: 28px; height: 16px; border-radius: 8px; background: var(--well); position: relative; border: 1px solid var(--line); }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 5px; background: var(--text-2); }
+.switch.on { background: var(--accent); border-color: transparent; } .switch.on::after { left: 14px; background: var(--text-on-accent); }
+
+/* ---- the world's own labels (anchored; the same in every direction) ---- */
+.wl { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.wl .chip { height: 20px; padding: 0 7px 0 5px; display: flex; align-items: center; gap: 5px; background: var(--world-label); border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--edge-lo), 0 2px 6px rgba(0,0,0,.25); font: 600 12px/20px var(--font); white-space: nowrap; backdrop-filter: blur(8px); }
+.wl .chip .n { font-weight: 500; color: var(--text-2); }
+.wl .lead { width: 1px; height: 10px; background: rgba(241,243,246,.8); box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.wl .dot { width: 5px; height: 5px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 1px rgba(0,0,0,.5); margin-bottom: -2px; }
+.wl.sel .chip { box-shadow: 0 0 0 1px var(--accent), 0 2px 6px rgba(0,0,0,.25); } .wl.sel .lead, .wl.sel .dot { background: var(--accent); }
+
+/* ---- the guide: one card, markers in the world, the control lit ---- */
+.guide { position: absolute; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 12px; }
+.guide::before { content: ""; position: absolute; left: 1px; top: 6px; bottom: 6px; width: 2px; border-radius: 0 1px 1px 0; background: var(--accent); }
+.guide .k { font: 600 10px/14px var(--font-tight); letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text); }
+.guide .s { font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; }
+.mark { position: absolute; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.mark .chip { height: 22px; padding: 0 10px; background: var(--accent); color: var(--text-on-accent); font: 600 12px/22px var(--font); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.35); white-space: nowrap; }
+.mark .notch { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 5px solid var(--accent); }
+.ring { position: absolute; width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; border: 2px solid var(--accent); box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.lit { box-shadow: 0 0 0 3px var(--accent), 0 0 0 4px rgba(0,0,0,.45) !important; border-radius: 6px; }
+.path { position: absolute; height: 0; border-top: 2px dashed var(--accent); transform-origin: 0 0; filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
+
+/* ---- the price at the pointer, a plan's tag ---- */
+.ptr { position: absolute; height: 20px; padding: 0 7px; background: var(--pane-over); border-radius: 3px; font: 600 12px/20px var(--font); box-shadow: 0 0 0 1px var(--edge-lo); white-space: nowrap; }
+.cursor { position: absolute; width: 22px; height: 22px; }
+
+/* ---- small charts (data, drawn by code) ---- */
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 56px; }
+.bars > i { flex: 1; background: var(--text-3); border-radius: 1px 1px 0 0; opacity: .8; }
+.bars > i.pos { background: var(--pos); opacity: .85; } .bars > i.neg { background: var(--neg); opacity: .85; } .bars > i.now { opacity: 1; outline: 1px solid var(--text-2); outline-offset: 1px; }
+
+/* ---- a line drawn as a diagram: stops on a rule, the trains on it ---- */
+.ldiag { position: relative; height: 54px; }
+.ldiag .rule { position: absolute; left: 10px; right: 10px; top: 21px; height: 4px; border-radius: 2px; }
+.ldiag .stop { position: absolute; top: 15px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.ldiag .stop b { width: 14px; height: 14px; border-radius: 7px; background: var(--pane-flat); border: 3px solid currentColor; display: block; }
+.ldiag .stop span { font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--text); }
+.ldiag .train { position: absolute; top: 4px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.ldiag .train .tag { height: 16px; padding: 0 5px; border-radius: 2px; background: var(--text); color: #11151B; font: 600 10px/16px var(--font-tight); white-space: nowrap; }
+.ldiag .train.me .tag { background: var(--accent); }
+.ldiag .train .tri { width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 4px solid var(--text); }
+.ldiag .train.me .tri { border-top-color: var(--accent); }
+
+.kv { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 2px; font-size: 13px; line-height: 22px; }
+.kv > :nth-child(odd) { color: var(--text-2); }
+.kv > :nth-child(even) { text-align: right; font-weight: 500; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.t td { height: 24px; padding: 0 10px; border-top: 1px solid var(--line); }
+table.t td:first-child { padding-left: 0; } table.t td:last-child { padding-right: 0; text-align: right; }
+table.t tr.tot td { font-weight: 600; }
+
+.ldiag .stop.first { align-items: flex-start; transform: translateX(-7px); }
+.ldiag .stop.last { align-items: flex-end; transform: translateX(calc(-100% + 7px)); }

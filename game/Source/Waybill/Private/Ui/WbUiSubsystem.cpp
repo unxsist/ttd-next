@@ -1,4 +1,5 @@
 #include "Ui/WbUiSubsystem.h"
+#include "WbUiGuideRead.h"
 #include "WbProfile.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
@@ -731,6 +732,8 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
 	// ui (night 3): which of the bar's tools the world can use in this build (the new modes arrive through the night).
 	if (Frame % 30 == 0) { if (const AWbBuild* Build = AWbBuild::Get(this)) { for (FWbVmTool& T : Ui->Model.Tools) { if (T.Mode != TEXT("rail") && T.Mode != TEXT("shared")) { T.bReady = WbUiWorldHasTool(Build, T.Id); } } } }
+	// guide (night 4): what the player built, for the first-game guide (WbUiGuideRead.h)
+	if (const AWbBuild* Built = AWbBuild::Get(this)) { WbGuideReadBuild(*Ui, Built->GetState(), uint8(EWbBuildTool::Track)); }
 	Ui->ToolProblems.Reset();
 	Ui->ToolHint.Reset();
 	Ui->ToolNote.Reset();
@@ -1546,6 +1549,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		Found = Win ? FString::Printf(TEXT("%.0f %.0f %.0f %.0f on %.0f x %.0f"), Win->X, Win->Y, Win->W, Win->H, Ui->W, Ui->H) : FString(TEXT("no window"));
 	}
 	else if (What == TEXT("scroll")) { const FWbWindow* Win = Find(V1); bOk = Win && (V2 == TEXT("on")) == (Win->Scroll > 0.5f); Found = Win ? FString::Printf(TEXT("%.0f"), Win->Scroll) : FString(TEXT("no window")); }
+	else if (What == TEXT("guide")) { Found = Ui->GuideStepId(); bOk = Found == V1; }   // guide: the step the guide shows ("none" when quiet)
 	else if (What == TEXT("tool")) { Found = Ui->Tool.IsEmpty() ? FString(TEXT("none")) : Ui->Tool; bOk = Found == V1; }
 	else if (What == TEXT("speed")) { Found = FString::FromInt(Ui->Model.Clock.Speed); bOk = Found == V1; }
 	else if (What == TEXT("labels")) { Found = OnOff(Ui->bWorldLabels); bOk = Found == V1; }

@@ -3158,3 +3158,36 @@ a platform end, and double track into a station.
 - **When it cannot.** `ok` is false and `why` (`NothingThere`, `SignalOnJunction` or `NotOwner`) comes with a plain sentence in `reason`.
 
 `tool::signals_between(map, from_pick, to_pick, spacing, both, company)` lays a row of signals along the track itself between two picks: the shortest way through curves and over points, within 4000 pieces. It sets one on the first piece, then one every `spacing` pieces, and one on the last piece. Each faces trains running from `from` to `to`, or is a pair with `both`; none goes on points. Use this instead of `signals_along`, which follows the drag's dogleg between nodes and misses track that is curved.
+
+### 25.11 Passing loops, and drags that join existing track
+
+`tool::track_path(map, a, b)` is the shortest way along existing track from piece `a` (in either direction) to piece `b`. It returns the directed pieces in travel order and searches at most 4000 pieces.
+
+`tool::passing_loop(map, content, a, b, left, options, &why)` lays a second track beside the line from `a` to `b`:
+- **Where it goes.** On the line's left, seen from `a` towards `b`, or on its right. It is laid as a twin of the middle (`twin_route`), joined to the line two pieces in from each end by 45-degree doglegs, so the end tiles become points.
+- **Its signals.** It is signalled for left-hand running: the track on the left carries trains from `a` to `b`. Each track gets one exit signal on its last plain piece before the far points, facing its own trains, so each track is one-way.
+- **One command.** It is all one LayTrack (one undo). The signal on the line goes on as an item for the line's existing piece.
+- **When it cannot** (fewer than eight pieces, a big curve or a bridge on the stretch, track already beside it, no room for the points), it returns an empty command and a sentence in `why`.
+
+`tool::drag_join(map, content, from, to, options, &end, &joined)`: when either end of the drag is not on track but a node of existing track lies within a tile of it, that end moves to the node, so it lands on the line and makes points there. It takes the nearest such node that the drag reaches and meets at 45 degrees or less (at the start, leaving the same way). Otherwise it is `drag_track` as asked.
+
+### 25.12 Platforms and curves
+
+- **On straight track only.** A platform stands on straight track running north-south or east-west, clear of big curves. A tile of a big curve's staircase is refused with `Err::PlatformOnCurve`: there the train runs the arc, not the tile's straight piece. A tile with a diagonal or the other straight is refused with `Err::PlatformNotStraight`. Its sentence: "Platforms run north-south or east-west for now: use the straight station ground beside the town, or lay a straight run for it." Diagonal platforms are planned for later; until then towns keep a north-south or east-west station strip by their centre.
+- **No curve across a platform.** A curve laid over platform tiles is refused (`PlatformOnCurve`), and a drag's curve fitting (`fit_curves`) keeps the kink at a bend whose curve would cross a platform.
+- **Sizing.** `platform_for` slides the platform clear of a curve's tiles, as it does for points.
+
+### 25.13 A depot that faces the track
+
+`tool::depot_facing(map, content, x, y, pointer_edge, options) -> DepotPick` returns `depot` (the BuildDepot command), `stub` (a LayTrack, empty when none is needed), `entry` (the door's edge) and `joined`.
+- **The door.** It goes on the edge whose stub to existing track within three tiles is shortest. Among stubs as long, the door nearest the track wins, then the pointer's edge. A door that already meets track going straight on needs no stub.
+- **The stub.** It is laid with kinks. It leaves the door straight on or at 45 degrees, never crosses the depot's own tile, and meets the track at 45 degrees or less (points there).
+- **No track within three tiles.** The door goes on the pointer's edge, with no stub.
+- **Building it.** The engine executes `depot`, then `stub`: two commands, two undo steps.
+
+### 25.14 Train crashes
+
+See docs/mechanics/20-train-crashes.md.
+- **The rule.** `World::crashes`, switched by `cmd::set_rules(signalling, crashes)`: a1 is 1 for off, 2 for on, 0 to leave it as it is. The core's default is off; the game's new-game screen switches it on.
+- **The new values.** `TrainState::Crashed` (10), `WaitReason::Crashed` (12), `Train::on_sight`, and the events `TrainCrashed` (23: a = the train that ran on sight, b = the train it hit, value = what clearing costs) and `WreckCleared` (24: a = the train, gone now).
+- **The wreck.** It holds its track for `balance::kWreckTicks`, then both trains are gone.

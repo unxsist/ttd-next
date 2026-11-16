@@ -1,12 +1,2 @@
 # Bodies whose sidecar is on main but whose mesh is not yet imported into the build being made: their roster rows wait.
 # fleet_rows.py and road_roster.py read this; take an id out once the integrator has imported it (docs/design/fleet.md 4).
-# Not in import batch 5 (landed after it started):
-coach_saloon_1905_a
-dmu_1956_a_cab
-dmu_1956_a_cab_rear
-dmu_1985_a_cab
-dmu_1985_a_cab_rear
-hst_1976_a_power
-hst_1976_a_power_rear
-wagon_mineral_1930_a
-ship_eferry_2035_a

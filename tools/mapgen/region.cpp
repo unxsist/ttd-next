@@ -366,6 +366,41 @@ int main(int argc, char** argv) {
             const Town* t = w.towns.get(p.town);
             std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : p.rank == 1 ? "town" : p.rank == 2 ? "village" : "hamlet", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
         }
+    // --trees: tiles with trees (tile forest), by the ground under them, and their density summed (the draw's cost).
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--trees") == 0) {
+            std::map<int, std::pair<long long, long long>> by;
+            long long n = 0, dsum = 0;
+            for (u32 t = 0; t < w.map.tile_count(); ++t) {
+                const Tile& tl = w.map.tile_at(t);
+                if (tl.forest_density == 0) continue;
+                ++n;
+                dsum += tl.forest_density;
+                by[tl.ground].first += 1;
+                by[tl.ground].second += tl.forest_density;
+            }
+            std::printf("  trees: %lld tiles, density sum %lld (%.1f M)\n", n, dsum, static_cast<double>(dsum) / 1e6);
+            for (const auto& [gr, v] : by) std::printf("    ground %2d: %lld tiles, density %lld\n", gr, v.first, v.second);
+        }
+    // --count id,id,...: how many of each object type stand on the new map.
+    for (int i = 1; i + 1 < argc; ++i)
+        if (std::strcmp(argv[i], "--count") == 0) {
+            std::string list = argv[i + 1];
+            std::printf("  count:");
+            std::size_t at = 0;
+            while (at <= list.size()) {
+                const std::size_t comma = list.find(',', at);
+                const std::string id = list.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
+                int n = 0;
+                const int ty = content->find_object(id);
+                for (u32 k = 0; k < w.map.objects.slot_count() && ty >= 0; ++k)
+                    if (w.map.objects.alive_at(k) && w.map.objects.at(k).type == ty) ++n;
+                std::printf(" %s %d", id.c_str(), n);
+                if (comma == std::string::npos) break;
+                at = comma + 1;
+            }
+            std::printf("\n");
+        }
     // --tall: the skyline: buildings of class 4, 5 and 6 and up (offices, flats, towers), and the five most common.
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--tall") == 0) {

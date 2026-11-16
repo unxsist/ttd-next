@@ -583,6 +583,21 @@ public:
 	void NextStep(FString& OutText, FString& OutKey, FString& OutDo) const;
 	void DrawNextStep(float BarTop);
 	bool bHintDismissed = false;
+	// ---- the first-game guide (WbUiGuide.cpp, docs/ui/guide.md): teaches by doing, one step at a time ----
+	TSharedPtr<struct FWbGuide> Guide;
+	int32 GuideBuilt[32] = {};          // plans handed in per EWbBuildTool (the subsystem copies the world tool's counters)
+	int32 GuideSignals = -1, GuideJoins = -1;   // signals placed, track joined to track; -1: not known in this build
+	bool bGuideCounters = false, bGuideWasLaying = false, bGuidePlanOk = false;
+	FString GuideJoinsLive;             // how the drag in hand meets existing track ("joins the line"), or empty
+	FString GuideLastJoins;             // the same, kept from the last frame that had a plan (read when the plan is handed in)
+	int32 GuideLoopDrags = 0;           // track drags handed in that branched off or joined existing track (a passing loop's ends)
+	void DrawGuide(float BarTop);
+	void DrawGuideWorld();
+	/** Scripts and the settings switch: the guide on or off for good, and back to its first step. */
+	void SetGuideOn(bool bOn);
+	bool GuideOn() const;
+	/** The step the guide shows now ("track", "station.a" ...), "tip:<id>" for an answer, "none" when it is quiet. */
+	FString GuideStepId() const;
 	FString RosterCargo;                // night 3: the cargo whose lorries (ships ...) a non-rail depot lists
 	// quality pass (fleet): the buy window's duty chip, sort and toggles (WbUiPlay.cpp)
 	FString RosterDuty, RosterDutyFor;

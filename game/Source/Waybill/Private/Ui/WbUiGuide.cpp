@@ -764,7 +764,18 @@ void FWbUi::DrawGuide(float BarTop)
 
 	// ---- what the card's buttons do ----
 	if (bShowClicked && bGap) { GuideShowGap<EWbAct>(*this, Do.Mid(4)); }
-	else if (bShowClicked && G.Markers.Num() > 0) { OnGoTo(G.Markers[0].MapPos); }
+	else if (bShowClicked && G.Markers.Num() > 0)
+	{
+		// The place the player cannot see yet (the second town while the first is in view); else the first.
+		FVector2f Go = G.Markers[0].MapPos;
+		for (const FWbGuide::FMarker& M : G.Markers)
+		{
+			FVector2f At;
+			const bool bFront = Project && Project(M.Anchor, At);
+			if (!bFront || At.X < 0.0f || At.X > W || At.Y < 36.0f || At.Y > H - 70.0f) { Go = M.MapPos; break; }
+		}
+		OnGoTo(Go);
+	}
 	if (bSkipClicked)
 	{
 		if (!TipId.IsEmpty()) { G.Seen.Add(TipId); }

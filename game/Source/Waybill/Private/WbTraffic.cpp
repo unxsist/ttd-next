@@ -12,6 +12,7 @@
 #include "WbLife.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Tasks/Task.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/PlayerController.h"
@@ -100,8 +101,20 @@ void FWbTraffic::BuildKinds()
 			FKind Kd;
 			Kd.Asset = A.Key;
 			Kd.Length = L;
-			Kd.From = 0; Kd.To = -1; Kd.Weight = 0.0f;   // never among the town's
+			Kd.From = 0; Kd.To = -1; Kd.Weight = 0.0f;   // never among the town's ...
 			Kd.bBox = !Id.StartsWith(TEXT("car_")) && !Id.StartsWith(TEXT("pod_"));
+			// ... unless it is a working lorry, van or coach of an era (art-road: they carry the hauliers', merchants' and coach
+			// operators' names): then the streets see a few of them about in their years.
+			double Era = 0.0;
+			const bool bWorking = Id.StartsWith(TEXT("lorry_")) || Id.StartsWith(TEXT("van_")) || Id.StartsWith(TEXT("coach_"));
+			const bool bCar = Id.StartsWith(TEXT("car_")) || Id.StartsWith(TEXT("pod_"));   // art-road's newer town cars (1955, 1984, 2025, 2040)
+			if ((bWorking || bCar) && !Id.Contains(TEXT("horse")) && A.Value.Sidecar->TryGetNumberField(TEXT("era"), Era) && Era > 1800.0)
+			{
+				Kd.From = int32(Era) - (bCar ? 3 : 2);
+				Kd.To = int32(Era) + (bCar ? 26 : 28);
+				Kd.Weight = bCar ? 2.5f : Id.StartsWith(TEXT("coach_")) ? 0.15f : 0.25f;
+				Kd.MaxSpeed = (bCar ? 120.0 : 80.0) / 3.6;
+			}
 			Kinds.Add(Kd);
 		}
 	}
@@ -1384,23 +1397,67 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 		UE_LOG(LogWb, Display, TEXT("LogWb: traffic: drives %s"), bCoreLanes ? TEXT("the core's lanes (eight directions, arcs)") : TEXT("the tile net's ways"));
 	}
 	// The counts follow the decade and the towns' sizes (to the nearest thousand people).
+	// The vehicles follow the decade and the set of towns (a new town, or a new year: all placed again); a town that grew past
+	// another thousand people is topped up (or thinned) on its own (roads-engine: placing all 150 towns' vehicles again
+	// cost 150 ms a frame every 20 to 60 s on the region).
 	uint32 Sig = uint32(Year) * 2654435761u;
-	for (const wb::TownStatus& T : Snapshot.towns) { Sig = Sig * 16777619u + (T.population / 1000u) + T.id; }
-	// rail (the decades): how busy each road is (the core's, docs/core/api.md 17.7), again when the map or the year changes.
-	if (bBusyDirty || Year != BusyYear || int32(Snapshot.economy_month) != BusyMonth || BusyW == 0)
+	for (const wb::TownStatus& T : Snapshot.towns) { Sig = Sig * 16777619u + T.id; }
+	// rail (the decades): how busy each road is (the core's, docs/core/api.md 17.7), again when the map or the year changes,
+	// or once an economy month. roads-engine: it walks every tile of the map (60 ms on the region): after the first time it
+	// is worked out on a worker from a copy of the snapshot, and swapped in when it is done.
+	if (BusyJob && BusyJob->bDone.load())
+	{
+		BusyMap = MoveTemp(BusyJob->Map);
+		BusyW = BusyJob->W;
+		BusyJob.Reset();
+	}
+	if (!BusyJob && (bBusyDirty || Year != BusyYear || int32(Snapshot.economy_month) != BusyMonth || BusyW == 0))
 	{
 		BusySeen = Snapshot.map.get();
 		bBusyDirty = false;
 		BusyMonth = int32(Snapshot.economy_month);
 		BusyYear = Year;
-		std::vector<wb::u16> PerTile;
-		FWbRailSim::RoadTraffic(Snapshot, PerTile);
-		BusyMap.SetNumUninitialized(int32(PerTile.size()));
-		for (int32 I = 0; I < BusyMap.Num(); ++I) { BusyMap[I] = PerTile[size_t(I)]; }
-		BusyW = Snapshot.map ? Snapshot.map->map.width() : 0;
 		MotorShare = FWbRailSim::MotorSharePermille(Year);
+		const int32 W = Snapshot.map ? Snapshot.map->map.width() : 0;
+		if (BusyW == 0)
+		{
+			std::vector<wb::u16> PerTile;
+			FWbRailSim::RoadTraffic(Snapshot, PerTile);
+			BusyMap.SetNumUninitialized(int32(PerTile.size()));
+			for (int32 I = 0; I < BusyMap.Num(); ++I) { BusyMap[I] = PerTile[size_t(I)]; }
+			BusyW = W;
+		}
+		else
+		{
+			TSharedPtr<FBusyJob, ESPMode::ThreadSafe> Job = MakeShared<FBusyJob, ESPMode::ThreadSafe>();
+			Job->W = W;
+			BusyJob = Job;
+			std::shared_ptr<const wb::Snapshot> Copy = std::make_shared<const wb::Snapshot>(Snapshot);
+			UE::Tasks::Launch(UE_SOURCE_LOCATION, [Job, Copy]()
+			{
+				std::vector<wb::u16> PerTile;
+				FWbRailSim::RoadTraffic(*Copy, PerTile);
+				Job->Map.SetNumUninitialized(int32(PerTile.size()));
+				for (int32 I = 0; I < Job->Map.Num(); ++I) { Job->Map[I] = PerTile[size_t(I)]; }
+				Job->bDone.store(true);
+			});
+		}
 	}
-	if (Sig != PopulatedFor) { PopulatedFor = Sig; Populate(Snapshot); }
+	if (Sig != PopulatedFor)
+	{
+		PopulatedFor = Sig;
+		Populate(Snapshot);
+		TownBucket.SetNum(int32(Snapshot.towns.size()));
+		for (int32 T = 0; T < TownBucket.Num(); ++T) { TownBucket[T] = Snapshot.towns[size_t(T)].population / 1000u; }
+	}
+	else if (TownBucket.Num() == int32(Snapshot.towns.size()))
+	{
+		for (int32 T = 0; T < TownBucket.Num(); ++T)
+		{
+			const uint32 Now2 = Snapshot.towns[size_t(T)].population / 1000u;
+			if (Now2 != TownBucket[T]) { TownBucket[T] = Now2; RetownOne(T, Snapshot); }
+		}
+	}
 	if (Snapshot.map && (Year != CourtsYear || (Snapshot.map.get() != CourtsSeen && FPlatformTime::Seconds() - CourtsAt > 1.0)))
 	{
 		CourtsYear = Year;
@@ -1428,13 +1485,18 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 			const bool bHigh = CamHeight > FWbTune::Get().F(TEXT("traffic.max_height_m"), 2600.0f);
 			int32 Active = 0;
 			const FVector2D CamXY(CamMap.X, CamMap.Y);
+			// roads-engine (perf-cpu's 90 ms in a fast pan): a parked car shown or hidden writes its instances; at most so
+			// many a frame, the rest on the next frames (the view is looked at again at once until all are done).
+			int32 Budget = FMath::Max(1, int32(FWbTune::Get().F(TEXT("traffic.view_switches"), 150.0f)));
 			for (FCar& Car : Cars)
 			{
 				// Each vehicle by where it is (through traffic wanders far from its square).
 				const double Dist = FMath::Min(FVector2D::Distance(Car.Pos, Focus), FVector2D::Distance(Car.Pos, CamXY));
 				const bool bNow = bHaveCam ? (!bHigh && Dist < Radius) : true;
+				if (bNow != Car.bActive && Car.State == ECar::Parked && Budget <= 0) { ViewAt = Wall - 1.0; Active += Car.bActive ? 1 : 0; continue; }
 				if (bNow != Car.bActive)
 				{
+					if (Car.State == ECar::Parked) { --Budget; }
 					Car.bActive = bNow;
 					if (Car.State == ECar::Parked) { if (bNow) { ShowParked(Car, Terrain); } else { HideParked(Car); } }
 				}
@@ -1524,6 +1586,117 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 }
 
 // ---- The towns' vehicles: how many, and where they start ---------------------------------------------------
+
+void FWbTraffic::TownCounts(int32 TownIndex, const wb::Snapshot& Snapshot, int32& OutMoving, int32& OutParked) const
+{
+	// As Populate counts them (keep the two the same).
+	const double Moving = Year < 1918 ? 0.8 : Year < 1950 ? 6.0 : Year < 1990 ? 14.0 : 18.0;
+	const double Parked = Year < 1918 ? 0.4 : Year < 1950 ? 5.0 : Year < 1990 ? 20.0 : 26.0;
+	const double Scale = FWbTune::Get().F(TEXT("traffic.scale"), 1.0f);
+	const FTown& Town = Towns[TownIndex];
+	const int32 Population = int32(Snapshot.towns[size_t(TownIndex)].population);
+	OutMoving = FMath::Min(FMath::RoundToInt32(Population * Moving * Scale / 1000.0), FMath::Min(300, Town.Tiles.Num() / 2));
+	if (BusyMap.Num() > 0)
+	{
+		const double Dwell = FWbTune::Get().F(TEXT("traffic.dwell_s"), 2.0f);
+		double PerHour = 0.0;
+		for (const int32 I : Town.Tiles) { PerHour += BusyOf(I); }
+		OutMoving = FMath::Min(FMath::RoundToInt32(PerHour * MotorShare / 1000.0 * Dwell / 3600.0 * Scale), FMath::Min(300, Town.Tiles.Num() / 2));
+	}
+	OutParked = FMath::Min(FMath::RoundToInt32(Population * Parked * Scale / 1000.0), FMath::Min(500, Town.Kerbs.Num()));
+}
+
+void FWbTraffic::RemoveCars(const TArray<int32>& Sorted)
+{
+	if (Sorted.Num() == 0) { return; }
+	// New indices for those that stay; the boxes' lists follow.
+	TArray<int32> NewIndex;
+	NewIndex.SetNumUninitialized(Cars.Num());
+	int32 Next = 0, R = 0;
+	for (int32 I = 0; I < Cars.Num(); ++I)
+	{
+		if (R < Sorted.Num() && Sorted[R] == I) { NewIndex[I] = INDEX_NONE; ++R; continue; }
+		NewIndex[I] = Next++;
+	}
+	for (TPair<int32, FJunctionBox>& Pair : Boxes)
+	{
+		for (int32 K = Pair.Value.Waiting.Num() - 1; K >= 0; --K) { const int32 N = NewIndex.IsValidIndex(Pair.Value.Waiting[K]) ? NewIndex[Pair.Value.Waiting[K]] : INDEX_NONE; if (N == INDEX_NONE) { Pair.Value.Waiting.RemoveAt(K); } else { Pair.Value.Waiting[K] = N; } }
+		for (int32 K = Pair.Value.Inside.Num() - 1; K >= 0; --K) { const int32 N = NewIndex.IsValidIndex(Pair.Value.Inside[K]) ? NewIndex[Pair.Value.Inside[K]] : INDEX_NONE; if (N == INDEX_NONE) { Pair.Value.Inside.RemoveAt(K); } else { Pair.Value.Inside[K] = N; } }
+	}
+	for (int32 K = Sorted.Num() - 1; K >= 0; --K)
+	{
+		FCar& Car = Cars[Sorted[K]];
+		if (Car.Kerb != INDEX_NONE && !Car.bCourt) { KerbsTaken.Remove(Car.Kerb); }
+		HideParked(Car);
+		Cars.RemoveAt(Sorted[K], EAllowShrinking::No);
+	}
+}
+
+void FWbTraffic::RetownOne(int32 TownIndex, const wb::Snapshot& Snapshot)
+{
+	if (!Towns.IsValidIndex(TownIndex) || TownIndex >= RealTowns) { return; }
+	int32 WantMoving = 0, WantParked = 0;
+	TownCounts(TownIndex, Snapshot, WantMoving, WantParked);
+	int32 HaveMoving = 0, HaveParked = 0;
+	TArray<int32> Drop;
+	for (int32 I = 0; I < Cars.Num(); ++I)
+	{
+		const FCar& C = Cars[I];
+		if (C.Town != TownIndex) { continue; }
+		const bool bP = C.State == ECar::Parked;
+		const int32 Have = bP ? ++HaveParked : ++HaveMoving;
+		// Too many now: those beyond the count go, but only out of sight.
+		if (Have > (bP ? WantParked : WantMoving) && !InView(C.Pos, 40.0)) { Drop.Add(I); }
+	}
+	RemoveCars(Drop);
+	// Too few: new ones out of sight (Place keeps them out of view), parked ones at free kerbs.
+	TArray<int32> Choice;
+	TArray<float> Weights;
+	float Total = 0.0f;
+	for (int32 K = 0; K < Kinds.Num(); ++K) { if (Year >= Kinds[K].From && Year <= Kinds[K].To) { Choice.Add(K); Weights.Add(Kinds[K].Weight); Total += Kinds[K].Weight; } }
+	if (Choice.Num() == 0) { return; }
+	const FTown& Town = Towns[TownIndex];
+	for (int32 N = 0; N < (WantMoving - HaveMoving) + (WantParked - HaveParked); ++N)
+	{
+		const bool bParkedNew = N >= WantMoving - HaveMoving;
+		FCar Car;
+		Car.Town = TownIndex;
+		Car.Uid = NextUid++;
+		Car.Rng = (Car.Uid * 2654435761u) ^ 0x9E3779B9u;
+		if (Car.Rng == 0) { Car.Rng = 1; }
+		Car.Paint = uint8(Rand01(Car.Rng) * 255.0f);
+		Car.Desire = 0.88f + 0.22f * Rand01(Car.Rng);
+		Car.MLane = uint8(Car.Desire > 1.06f ? 2 : Car.Desire > 0.98f ? 1 : 0);
+		Car.Park = 20.0f + 100.0f * Rand01(Car.Rng);
+		float Pick = Rand01(Car.Rng) * Total;
+		Car.Kind = Choice.Last();
+		for (int32 C = 0; C < Choice.Num(); ++C) { Pick -= Weights[C]; if (Pick <= 0.0f) { Car.Kind = Choice[C]; break; } }
+		if (bParkedNew)
+		{
+			if (Town.Kerbs.Num() == 0) { break; }
+			bool bOk = false;
+			for (int32 Try = 0; Try < 6 && !bOk; ++Try)
+			{
+				const int32 I = Town.Kerbs[FMath::Min(int32(Rand01(Car.Rng) * Town.Kerbs.Num()), Town.Kerbs.Num() - 1)];
+				const FWbRoadTile& T = Net.Tiles()[I];
+				if (T.Degree() != 2 || T.Class < 2 || InView(T.Centre(), 40.0)) { continue; }
+				const int32 In = Rand01(Car.Rng) < 0.5f ? ((T.Edges & 1) ? 0 : 1) : ((T.Edges & 1) ? 2 : 3);
+				if (KerbsTaken.Contains(I * 4 + In)) { continue; }
+				KerbsTaken.Add(I * 4 + In);
+				Car.Kerb = I * 4 + In;
+				Car.State = ECar::Parked;
+				Car.Lat = FWbRoadNet::LaneOffset(T) * 0.55 + Kinds[Car.Kind].Width * 0.5;
+				StartAt(Car, I, In, Opposite(In), Net.WayLength(T, In, Opposite(In)) * (0.3 + 0.4 * Rand01(Car.Rng)));
+				Car.Park = 30.0f + 300.0f * Rand01(Car.Rng);
+				bOk = true;
+			}
+			if (!bOk) { continue; }
+		}
+		else if (!Place(Car)) { continue; }
+		Car.bActive = false;   // the next look at the view shows it (and draws a parked one)
+		Cars.Add(MoveTemp(Car));
+	}
+}
 
 void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 {
@@ -1857,7 +2030,7 @@ void FWbTraffic::ShowParked(FCar& Car, const AWbTerrain* Terrain)
 	// On the ground at both axles.
 	const FVector2D Fr = Car.Pos - Car.Dir * Kind.FrontY, Re = Car.Pos - Car.Dir * Kind.RearY;
 	const double ZF = Ground(Fr), ZR = Ground(Re);
-	const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+	const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + (Car.bCourt ? 0.0 : FWbRoadKit::RideLift());
 	const FVector Forward = FVector(Car.Dir.X, Car.Dir.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 	// At a town street's kerb its near-side wheels stand on the raised footway: the body tilts up on that side.
 	FVector Up = FVector::UpVector;
@@ -1881,7 +2054,7 @@ void FWbTraffic::ShowParked(FCar& Car, const AWbTerrain* Terrain)
 	{
 		const FVector Pin = Body.Point(Kind.Hitch) + Origin;
 		const FVector2D TB = Car.TPos - Car.TDir * Kind.TrailerRearY;
-		const FVector TForward = FVector(Car.TDir.X, Car.TDir.Y, (Pin.Z - Kind.Kingpin.Z - Ground(TB)) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
+		const FVector TForward = FVector(Car.TDir.X, Car.TDir.Y, (Pin.Z - Kind.Kingpin.Z - Ground(TB) - FWbRoadKit::RideLift()) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
 		FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 		Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 		Put(Kind.Trailer, Kind.TrailerPaintSlot, Kind.TrailerPaintSlot2, Trailer);
@@ -1983,7 +2156,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	const FVector Origin = WbRail::Origin();
 	// Engine A (night 3): on a road bridge's deck the traffic drives at the deck, not on the river under it.
 	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
-	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 900.0f);
+	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 600.0f);
 	const double LampsWithin = FWbTune::Get().F(TEXT("traffic.lamps_m"), 450.0f);
 	const FVector2D Cam(CamMap.X, CamMap.Y);
 	FleetLamps.Reset();
@@ -2007,7 +2180,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		const auto GroundCar = [&Ground, Deck](const FVector2D& Q) { return Deck > -1e8 ? Deck : Ground(Q); };
 		const FVector2D Fr = P - D * Kind.FrontY, Re = P - D * Kind.RearY;
 		const double ZF = GroundCar(Fr), ZR = GroundCar(Re);
-		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + FWbRoadKit::RideLift();   // on the drawn road
 		const FVector Forward = FVector(D.X, D.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 		if (!Kind.bArt)
 		{
@@ -2081,7 +2254,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 			FVector2D TD = (Car.WasTDir * (1.0 - A) + Car.TDir * A).GetSafeNormal();
 			if (TD.IsNearlyZero()) { TD = D; }
 			const FVector2D TB = FVector2D(Pin.X, Pin.Y) - TD * (Kind.TrailerRearY - Kind.Kingpin.Y);
-			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - GroundCar(TB)) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
+			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - GroundCar(TB) - FWbRoadKit::RideLift()) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
 			Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Kind.TrailerPaintSlot2, PaintKey, CA, CB), Trailer);
@@ -2240,7 +2413,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 		const FVector2D P = St.Rear + Body2 * Kind.RearY;
 		const FVector2D Fr = P - Body2 * Kind.FrontY, Re = P - Body2 * Kind.RearY;
 		const double ZF = Ground2(Fr), ZR = Ground2(Re);
-		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + FWbRoadKit::RideLift();
 		const FVector Forward = FVector(Body2.X, Body2.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 		const FWbRailFrame Body = FWbRailFrame::Facing(FVector(P.X, P.Y, Z) - Origin, Forward, FVector::UpVector);
 		const uint32 PaintKey = 1000u + uint32(Car.Company & 255);   // the company's colours: one batch per company and mesh
@@ -2305,7 +2478,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			FVector2D TD = (FVector2D(Pin.X, Pin.Y) - St.TRear).GetSafeNormal();
 			if (TD.IsNearlyZero()) { TD = Body2; }
 			const double Reach = FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0);
-			const double TZ = Ground2(FVector2D(Pin.X, Pin.Y) - TD * Reach);
+			const double TZ = Ground2(FVector2D(Pin.X, Pin.Y) - TD * Reach) + FWbRoadKit::RideLift();
 			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - TZ) / Reach).GetSafeNormal();
 			FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;

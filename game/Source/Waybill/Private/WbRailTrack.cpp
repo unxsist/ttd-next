@@ -1,4 +1,5 @@
 #include "WbRailTrack.h"
+#include "WbProfile.h"
 #include "wb/present/vec.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -616,7 +617,7 @@ void FWbRailTrack::BuildJunction(const wb::Map& Map, const wb::present::TrackGeo
 
 // ---- The whole map --------------------------------------------------------------------------
 
-void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry)
+void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const TArray<FIntPoint>* RailTiles)
 {
 	const double T0 = FPlatformTime::Seconds();
 	for (const TWeakObjectPtr<USplineMeshComponent>& C : SplineParts) { if (C.IsValid()) { C->DestroyComponent(); } }
@@ -695,9 +696,12 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 		{
 			const auto GuideStation = [&Map](int32 X, int32 Y) { return Map.has_tile(X, Y) && Map.tile(X, Y).station != 0 && wb::platform_layer(Map.tile(X, Y)) == wb::kLayerGuide; };
 			TSet<FIntPoint> Laid;
-			for (int32 Y = 0; Y < Map.height(); ++Y)
+			// perf-cpu: only the rail tiles when the caller has them (all 16.7 million of the region: 50 ms a change)
+			TArray<FIntPoint> All;
+			if (!RailTiles) { All.Reserve(Map.width() * Map.height()); for (int32 Y = 0; Y < Map.height(); ++Y) { for (int32 X = 0; X < Map.width(); ++X) { All.Add(FIntPoint(X, Y)); } } }
+			for (const FIntPoint& XY : RailTiles ? *RailTiles : All)
 			{
-				for (int32 X = 0; X < Map.width(); ++X)
+				const int32 X = XY.X, Y = XY.Y;
 				{
 					if (!GuideStation(X, Y) || Laid.Contains(FIntPoint(X, Y))) { continue; }
 					const bool bEW = GuideStation(X + 1, Y) || !GuideStation(X, Y + 1);
@@ -789,7 +793,7 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 			}
 		}
 	}
-	Flush(Owner);
+	{ WB_SCOPE(TrackFlush); Flush(Owner); }
 	Stats.BuildMs = (FPlatformTime::Seconds() - T0) * 1000.0;
 }
 

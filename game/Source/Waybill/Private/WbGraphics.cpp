@@ -14,6 +14,11 @@
 #include "Misc/App.h"
 #include "RenderTimer.h"
 #include "Widgets/SWindow.h"
+#include "Containers/Ticker.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include <windows.h>
@@ -80,6 +85,15 @@ void WbGraphics::Apply(int32 Gi, int32 Textures, int32 ViewDist)
 namespace
 {
 	bool GGovernorOn = false, GGovernorSet = false;
+	// Anticipation: a cut or a fast zoom costs the card a burst of work (shadow pages, Lumen's cards, streaming) on the very
+	// frame it happens, before the dynamic resolution has seen a single slow frame. So when the camera jumps, the
+	// resolution is capped for a few frames; the upscaler's history restarts on a cut anyway, so it is not seen.
+	FTSTicker::FDelegateHandle GTicker;
+	FVector GLastCam = FVector::ZeroVector;
+	bool bHaveCam = false;
+	int32 GCapFrames = 0;
+	float GCapPct = 70.0f, GJump = 0.08f;
+	int32 GCapLength = 10;
 	float GTargetMs = 1000.0f / 60.0f;
 	FWbGovernorNow GNow;
 
@@ -114,6 +128,35 @@ float WbGraphics::DisplayHz()
 	return Hz > 1.0f ? Hz : 60.0f;
 }
 
+namespace
+{
+	bool GovernorTick(float)
+	{
+		if (!GGovernorOn || !GEngine) { return true; }
+		const UWorld* World = GEngine->GetCurrentPlayWorld();
+		const APlayerController* Pc = World ? World->GetFirstPlayerController() : nullptr;
+		const APlayerCameraManager* Cam = Pc ? Pc->PlayerCameraManager.Get() : nullptr;
+		if (!Cam) { return true; }
+		const FVector P = Cam->GetCameraLocation();
+		// a jump: further in one frame than a share of the camera's height (cm; at least 50 m of height counted)
+		const double Moved = bHaveCam ? FVector::Dist(P, GLastCam) : 0.0;
+		const bool bJump = bHaveCam && Moved > GJump * FMath::Max(FMath::Abs(P.Z), 5000.0);
+		GLastCam = P; bHaveCam = true;
+		static IConsoleVariable* MaxPct = IConsoleManager::Get().FindConsoleVariable(TEXT("r.DynamicRes.MaxScreenPercentage"));
+		if (!MaxPct) { return true; }
+		if (bJump)
+		{
+			if (GCapFrames == 0) { MaxPct->Set(GCapPct, ECVF_SetByCode); }
+			GCapFrames = GCapLength;
+		}
+		else if (GCapFrames > 0 && --GCapFrames == 0)
+		{
+			MaxPct->Set(100.0f, ECVF_SetByCode);
+		}
+		return true;
+	}
+}
+
 void WbGraphics::SetGovernor(bool bOn, float TargetHz, int32 MinScreenPct)
 {
 	GGovernorSet = true;
@@ -127,10 +170,28 @@ void WbGraphics::SetGovernor(bool bOn, float TargetHz, int32 MinScreenPct)
 	Cv(TEXT("r.DynamicRes.MinScreenPercentage"), float(FMath::Clamp(MinScreenPct, 33, 100)));
 	Cv(TEXT("r.DynamicRes.MaxScreenPercentage"), 100.0f);
 	Cv(TEXT("r.DynamicRes.TargetedGPUHeadRoomPercentage"), 8.0f);
-	Cv(TEXT("r.DynamicRes.MaxConsecutiveOverBudgetGPUFrameCount"), 2.0f);
+	Cv(TEXT("r.DynamicRes.MaxConsecutiveOverBudgetGPUFrameCount"), 1.0f);
 	Cv(TEXT("r.DynamicRes.UseCPUTimeLogic"), 0.0f);
 	Cv(TEXT("r.DynamicRes.OperationMode"), 1.0f);   // on as the user setting says
 	if (GEngine) { GEngine->SetDynamicResolutionUserSetting(bOn); }
+	// FreeSync / variable refresh (perf-gpu, 16 November): vsync costs a steady 15 % on the build PC (53 fps where the frame
+	// takes 13 ms) and lets frames fall under the monitor's floor; vsync off with the rate capped one under the
+	// refresh holds 59 inside the range, without tearing on a variable-refresh monitor (docs/perf/gpu.md). Applied
+	// when the player has set no frame cap of their own (the settings' "match the monitor" does the same).
+	if (bOn && GEngine)
+	{
+		const UGameUserSettings* Gus = GEngine->GetGameUserSettings();
+		static IConsoleVariable* MaxFps = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+		if (Gus && Gus->GetFrameRateLimit() <= 0.0f && MaxFps && FWbTune::Get().F(TEXT("perf.cap_under_refresh"), 1.0f) > 0.5f)
+		{
+			MaxFps->Set(FMath::Max(30.0f, Hz - 1.0f), ECVF_SetByCode);
+		}
+	}
+	// the cap after a cut or a fast zoom (tune perf.jump_cap_pct, perf.jump_frames, perf.jump_share; 0 frames turns it off)
+	GCapPct = FMath::Clamp(FWbTune::Get().F(TEXT("perf.jump_cap_pct"), 70.0f), float(MinScreenPct), 100.0f);
+	GCapLength = int32(FWbTune::Get().F(TEXT("perf.jump_frames"), 10.0f));
+	GJump = FWbTune::Get().F(TEXT("perf.jump_share"), 0.08f);
+	if (!GTicker.IsValid() && GCapLength > 0) { GTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&GovernorTick)); }
 	UE_LOG(LogWb, Display, TEXT("LogWb: governor %s: %.0f Hz (%.2f ms), %d %% to 100 %% of the screen"), bOn ? TEXT("on") : TEXT("off"), Hz, GTargetMs, MinScreenPct);
 }
 
@@ -171,8 +232,9 @@ float WbGraphics::CostMs(const TCHAR* Switch, int32 Level)
 	struct FRow { const TCHAR* Name; float Ms[4]; };
 	static const FRow Rows[] =
 	{
-		{ TEXT("Shadows"), { 0.0f, 0.0f, 0.0f, 0.0f } },
-		{ TEXT("Gi"), { 0.0f, 0.0f, 0.0f, 0.0f } },
+		// measured (docs/perf/gpu.md, A/B 2 and 3): the sun's shadows at Epic density, Lumen at High instead of Epic
+		{ TEXT("Shadows"), { 0.0f, 0.0f, -0.3f, 0.0f } },
+		{ TEXT("Gi"), { 0.0f, 0.0f, -1.5f, 0.0f } },
 		{ TEXT("Cover"), { 0.0f, 0.0f, 0.0f, 0.0f } },
 		{ TEXT("Life"), { 0.0f, 0.0f, 0.0f, 0.0f } },
 		{ TEXT("Aa"), { 0.0f, 0.0f, 0.0f, 0.0f } },

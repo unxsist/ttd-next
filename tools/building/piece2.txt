@@ -1,0 +1,67 @@
+# Night 4 (build-lead): what the player named, played at the default camera at 3440 x 1440 through the interface's pointer.
+#   tools/building/run.sh bln4 tools/building/night4.txt --res 3440x1440 -map=marlvale
+capture off
+mode real
+waitfor ingame
+wait 90
+xkey Y
+wait 10
+xkey One
+cam set 560 1460 45 40 900
+wait 60
+xmouse map:330,1460
+wait 30
+xpress
+wait 4
+xmouse map:560,1460
+wait 30
+xmouse map:790,1460
+wait 60
+jshot n01_track_ghost
+xrelease
+wait 200
+xmouse map:400,1469
+wait 30
+xpress
+wait 4
+xmouse map:560,1469
+wait 30
+xmouse map:720,1469
+wait 60
+jshot l1_loop_ghost
+xrelease
+wait 200
+jshot l2_loop_built
+cam set 420 1465 45 40 300
+wait 60
+jshot l3_loop_points_close
+cam set 560 1460 45 40 900
+wait 60
+xkey Three
+wait 20
+xmouse map:600,1484
+wait 40
+jshot d1_depot_stub_ghost
+xclick
+wait 150
+jshot d2_depot_built
+xkey Escape
+wait 10
+xkey U
+wait 10
+xkey One
+cam set 1030 520 45 40 900
+wait 50
+xmouse map:900,360
+wait 30
+xpress
+wait 4
+xmouse map:1000,500
+wait 30
+xmouse map:1160,680
+wait 60
+jshot r1_road_slant_ghost
+xrelease
+wait 150
+jshot r2_road_built
+quit

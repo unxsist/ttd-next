@@ -483,6 +483,24 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 				}
 				continue;
 			}
+			if (Ch.Kind == 3)
+			{
+				// vehicles-engine (night 4): a motor's exhaust (a boat's diesel): a steady thin wisp, small faint puffs let out
+				// often, the strength setting how dense, not how far apart (sparse big puffs trailed behind a boat as a row of dots).
+				Ch.Clock -= Dt * Ch.Strength * Ch.Damp;   // undo the spacing by strength above: a fixed rate
+				Ch.Clock += Dt * (Ch.Strength > 0.01f ? 1.0f : 0.0f);
+				while (Ch.Clock > 0.07f)
+				{
+					Ch.Clock -= 0.07f;
+					FPuff& P = Spawn(Ch.Group, Ch.Pos, FVector(RandRange(-0.15f, 0.15f), RandRange(-0.15f, 0.15f), RandRange(0.8f, 1.4f)), RandRange(2.5f, 4.0f), RandRange(0.18f, 0.28f), RandRange(0.45f, 0.7f),
+						FMath::Clamp(0.06f + 0.22f * Ch.Strength * Ch.Damp, 0.0f, 0.4f) * RandRange(0.7f, 1.2f), 0.25f, 0.6f);
+					const float V = RandRange(0.36f, 0.48f);
+					P.Tint = FLinearColor(V * 0.96f, V * 0.99f, V * 1.06f);   // diesel: a blue-grey breath
+					P.Evaporate = 0.0f;
+					P.Turb = 0.9f;
+				}
+				continue;
+			}
 			if (Ch.Kind == 2)
 			{
 				// Steam: white, quick, and gone into the air within a few seconds.

@@ -7,6 +7,7 @@
 #include "WbLand.h"
 #include "WbSimBridge.h"
 #include "Async/Future.h"
+#include "RenderCommandFence.h"
 #include "MeshDescription.h"
 #include <atomic>
 #include "WbTerrain.generated.h"
@@ -160,8 +161,20 @@ private:
 	void AttachChunkMesh(FChunk& Chunk, class UStaticMesh* Mesh);
 	double FinishMsAvg = 4.0;
 	double LastEyeHeight = 0.0, ZoomRate = 0.0;
+	FVector LastPanEye = FVector::ZeroVector;   // perf-cpu: panning fast (heights of ground crossed a second): the same smaller budget
+	double PanRate = 0.0;
+	double JobFinishMsAvg = 1.5;   // perf-cpu: what making a finished job's chunk into a mesh and component costs lately
+public:
+	/** perf-cpu: the camera zooms or pans fast (the land builds at its smaller budget): the woods, hedges and cover do not
+	 *  raise their planting budgets to catch up then (only once it settles). */
+	bool IsCameraMovingFast() const;
+private:
 	TArray<struct FWbTrackLine> PlacesLines;   // perf-cpu: the track's lines for redoing places, of revision PlacesTrackRev
-	uint32 PlacesTrackRev = 0;   // perf-cpu: how fast the camera's height above the land changes (share a second)
+	uint32 PlacesTrackRev = 0;
+	// perf-cpu: after a change of the track the railway hands the bridge its geometry later in the frame (the terrain ticks
+	// first): the places and the next fields wait for it (up to a second) rather than have the bridge build its own (0.2 s)
+	double TrackWaitSince = -1.0;
+	bool TrackReady();   // perf-cpu: how fast the camera's height above the land changes (share a second)
 	/** A chunk being made off the game thread (StreamChunks). */
 	struct FChunkJob
 	{
@@ -197,6 +210,10 @@ private:
 		FIntRect Diff = FIntRect(1, 1, 0, 0);
 	};
 	TSharedPtr<FNextGround> NextGround;
+	// perf-cpu: the fields and pixels a move replaced, freed on a worker once the render thread is past them (freeing a
+	// square's hundreds of MB here was 30-45 ms of the game thread at every move)
+	TSharedPtr<FNextGround> RetiredGround;
+	FRenderCommandFence RetiredFence;
 	TFuture<void> GroundTask;
 	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)
 	double GroundStartedAt = -1.0e9;   // perf-cpu: when the last build of the fields began (kind changes wait a few seconds)
@@ -223,7 +240,24 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> ParcelMap;
 	UPROPERTY() TObjectPtr<UTexture2D> GroundMapA;
 	UPROPERTY() TObjectPtr<UTexture2D> GroundMapB;
+	// perf-cpu: a second pair the moved square is sent into a slice a frame (the whole pair at once was 2 x 64 MB on the render
+	// thread: 150-280 ms render frames while panning); the material switches to it when it is complete.
+	UPROPERTY() TObjectPtr<UTexture2D> GroundBackA;
+	UPROPERTY() TObjectPtr<UTexture2D> GroundBackB;
+	int32 GroundSlice = -1;
+	static constexpr int32 GroundSlices = 8;
+	void StepGroundSlices();
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkComponents;
+	// perf-cpu: the meshes of dropped chunks give their render data back in stages instead of at the next garbage collection
+	// (zooming and panning dropped a few hundred a minute: 2-3 GB of memory that waited up to a minute, the "memory rise"
+	// of v0.5c). Pending: dropped this frame; Settling: the frame after (the scene has let the primitive go once this
+	// fence is passed), then their resources are released; Releasing: their CPU copy freed once that fence is passed.
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> RetiredPending;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> RetiredSettling;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> RetiredReleasing;
+	FRenderCommandFence SettlingFence, ReleasingFence;
+	void RetireChunkComponent(UStaticMeshComponent* Component);
+	void StepRetired();
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
 	UPROPERTY() TObjectPtr<class AWbWoods> Woods;

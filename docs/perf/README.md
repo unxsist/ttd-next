@@ -221,6 +221,109 @@ Memory: working set settles at 6.4 GB as in v0.5b, but **peaks at 10.0 GB while 
 video 9.7 GB; v0.5b 6.6 / 15.1 / 8.4): more is streamed in while the camera moves, and let go a few dozen chunks a frame.
 Next: the panning hitches (p99 46-80 ms) and that peak.
 
+### Where it stands (15 November, paused)
+
+**Ready on `pass5/perf-cpu` up to `0f817878`** (measured in the WaybillPerfCpu package
+from `c69f88e3`, busy 1965, 3440x1440 Ultra, while the build PC sat at 91 % CPU from another job, so the numbers are low):
+zoom 53-62 fps, pan 47-54 (p99 58-79 ms), views 75-77, train 62, fastest speed 43 (SimTick 11 ms mean, 51 max: build-core's).
+
+**Compiled, not measured: `e85a91d2`** (in `C:\Games\WaybillPerfCpu`). A moved ground square now goes
+to the card one eighth a frame into a back texture pair, and the material switches when the pair is complete. That
+costs 128 MB more video memory on windowed maps, and the back pair is made at load. The old square's fields and pixels
+are now freed on a worker after a render fence. Until now the whole 2 x 64 MB went up in one frame (render p99 74 ms
+while panning), and freeing the old square took 30-45 ms of the game thread at every move (TerrainGround spikes). The
+places waiting to be redone wait until the slices are done. Measure it before handing it over: `build/tmp/go.sh slice_65 1965`
+(the zoom and pan legs).
+
+**My list for the night** (biggest first):
+1. **Panning hitches.** Measure `e85a91d2`. What remains is (a) frames whose time no thread explains (64-90 ms frames
+   with game 16-21, render 8-17, GPU 14 ms): an Insights trace of `p_1..p_4` (`run.sh --trace`), on a quiet the build PC;
+   (b) TerrainStream, 5.8 ms a frame while panning, about 1.9 ms per chunk in `WbMesh::Finish`
+   (`BuildFromMeshDescriptions` on the game thread): a lower budget while panning fast, as while zooming, or the
+   render data built off the game thread.
+2. **The 156-189 ms frame at `c_platform`** (v0.5c 156 ms, zoom2 189 ms). Game 11, render 11, GPU 12 in the CSV, so
+   the stall sits outside every scope: likely a garbage collection, a `FlushRenderingCommands` or a synchronous load.
+   Trace it (`run.sh --trace` on that view) and check `gc.` timings in the log.
+3. **The memory rise in v0.5c.** While zooming or panning the working set peaks at 10.0-10.6 GB, commit at 19.7 GB and
+   video at 9.1-9.7 GB, then it settles near 6.4 GB. Suspects: woods, cover and hedges chunks planted faster than they
+   are released (release caps 24-32 a frame), terrain chunk jobs (24 in flight while panning), and the two ground
+   squares alive together during a move (the retire-after-fence change shortens that). Sample memory per system with
+   `memreport -full` at the peak and cap what is in flight.
+4. **Fastest speed:** RailWorld and Traffic spikes of 150-160 ms at `c_fast`. Look at them once build-core's sim tick is
+   in.
+5. **Hedges at shallow angles** (world's proposal): `AWbHedges` lays each piece along its tile edge, so a 22.5°
+   boundary draws as a saw tooth. The fix: walk the chains of connected pieces, fit the direction over ±3 pieces, and lay
+   each mesh along the smoothed line (offset at most half a tile, stretched to meet its neighbours). A real corner
+   (a turn of more than about 50° within the window) stays a corner. This is in my file (`WbHedges.cpp`, `Grow` on the
+   worker), so I'll do it unless the generator-side fix (0/45/90/135° cuts) makes it unneeded.
+6. Interface's `UiWorld`/`UiApplyReal` spikes (16-74 ms while panning) go to `interface` with the numbers.
+
+### The last night (16 November): placing, vegetation, memory
+
+`run.sh <label> 1965 --place` lays a station and 300 m of track at four places round the biggest town (then the zoom,
+the pan and the platform view), and the log's `rail: track changed` line splits each change. A change rebuilt the whole
+railway from the whole map. Each of these was a pass over the region's 16.7 million tiles or its whole ground:
+
+| Per change, busy 1965 region | v0.5c | `458d1ad9` | `0d411a6e` (handed over for v0.5e) |
+|---|---|---|---|
+| the simulation's smooth ground (`Terrain::build`, whole map) | 744 ms | the towns' changes since the last change | follows the map a few chunks a frame (`Terrain::refresh_chunk`): ~0 |
+| the track's geometry (`build_track_geometry` over all 16.7 M tiles) | (in the above) | 220 ms | 83-94 ms (from the rail tiles only) |
+| site-fit check (only logs) | 445 ms | off after the first build | off |
+| lineside (5 passes over all tiles) | 263 ms | 24 ms | 15 ms (+4 ms fit) |
+| telling the land (all tiles compared) | 64-80 ms | 64-80 ms | 1-2 ms (changed chunks only) |
+| the track (a full-map pass for guideway stations) | 73 ms | 64-79 ms | 8 ms |
+| the bridge's `GetTrack` (the whole network's geometry built again for the terrain) | 214 ms | 214 ms | 0 (the railway hands it over) |
+| **one change** | **~1.5 s** | **0.45-0.74 s** | **120-145 ms** |
+
+`3f314681` builds the track's geometry on a worker and does the rest of the rebuild when it is ready (the old track
+shows for those frames). Measured (`all5_65` build, the build PC at 100 % CPU from another job): **38-44 ms per change**
+(land 1-2, geometry 2-3, track 8-10, lineside 25-29), the worst placing frames 48-92 ms. Lineside is now the biggest part.
+
+| busy 1965, `all5_65` (the build PC busy) | fps | p99 ms | max ms |
+|---|---|---|---|
+| placing (4 places, station + track) | 59-67 | 41-62 | 48-92 |
+| zoom out / in | 57-61 | 31-60 | 35-82 |
+| fast pan | 55-57 | 44-62 | 52-113 |
+| platform | 75 | 28 | 54 |
+| working set peak | | | 6.75 GB (v0.5c 10.0-10.6) |
+
+**Reading the CSV:** a row's `FrameTime` is the frame that ended as that row began; the systems that filled it are in
+the row before. `report.py` reads them so. Before that, the "frames no thread explains" were just that
+offset: they were the ground uploads (render thread), RebuildTrack, `UiBuildPlaces` (70 ms every 20 s on the region) and `Traffic` (164 ms now and then).
+
+**Vegetation popping in while zooming** (`f2a08aac`). Woods, hedges and ground cover keep their chunks for 6 s after
+leaving range (`*.keep_s`). A chunk whose share or hedges change swaps in its regrowth in one frame, with no gap. More
+growing runs in flight, with a bigger planting budget while many chunks wait. The cover's queue is what is wanted now,
+nearest first; before, it was appended to, so chunks asked for a moment ago and already out of sight grew first.
+
+**Memory: the saw tooth.** `mem.csv` rose 2-3 GB a minute while zooming or panning and fell back about every 66 s:
+Unreal's garbage collection freeing the terrain chunks' meshes (1,300-1,700 built and as many dropped every 10 s
+while moving). A dropped chunk's mesh now gives back its render data in stages (`b34f0e2b`). Garbage collections are
+timed in the log and in `Wb/GcMs`: 92 ms on the region before, 5-20 ms after (the 156-189 ms platform frame was one of
+them plus Traffic). Peak working set 8.1 GB on the busy region (v0.5c 10.0-10.6).
+
+**Fast panning:** the moved ground square goes to the card one eighth a frame (`e85a91d2`), the old one is freed on a
+worker, and the terrain builds chunks at 2 ms a frame while panning faster than its own height every 1.25 s (`609bc03b`).
+
+### v0.5e (Shipping, `C:\Games\WaybillTestB`) and the land-change freeze
+
+v0.5e placed without stutter (worst frame 34-54 ms) but froze for 0.2-1.1 s while zooming and at rest. Since tonight's
+merges the towns change land heights all over the region every month. `OnLandChunks` redid **one rectangle round all of
+the changes**: up to 2,200 x 2,400 tiles, 1,400 terrain chunks, and the objects' reseat over all of it. That was 0.3-3 s
+in one frame (`TerrainLandChange`). `4227feef` redoes each changed area over its own rectangle.
+
+| busy 1965, worst frame | v0.5e code (`all6_65`) | `4227feef` (`all7_65`) |
+|---|---|---|
+| platform view | 1,181 ms | 34 ms |
+| zoom | 1,089 ms | 113 ms (render thread) |
+| fast pan | 224 ms | 110 ms |
+| placing | 66 ms | 55 ms |
+
+What is left over 33 ms is mostly the render thread (40-113 ms). Some is the run's own screenshots (Slate 37-61 ms
+at the end of a view); some is `PrepareDistanceFieldScene` 17-40 ms as vegetation chunks come and go (hedges taken out
+of the distance-field scene in `60817339`; the cover already was); the rest has no exclusive stat in the CSV. That needs an
+Insights trace on a quiet the build PC, which tonight never was (45-100 % CPU from other jobs in every run).
+
 ## 3. Fixed
 
 | When | What | Before | After |

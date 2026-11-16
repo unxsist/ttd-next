@@ -48,6 +48,8 @@ public:
 	wb::Plan Plan(const wb::Command& Command) const;
 	/** Hands the command to the simulation; it applies at the start of its next tick. */
 	void Submit(const wb::Command& Command);
+	/** Night 4 (build-core 25.14): trains crash where no signal protects them (on) or never (off), the world's signalling kept. */
+	void SetCrashes(bool bOn);
 	/** The whole game as bytes, and back (the simulation must not be stepping: the caller holds the game). */
 	bool Save(std::vector<wb::u8>& Out) const;
 	/** The simulation's sentence for a refusal (wb::err_text; the core's own functions are not exported from this module). */
@@ -67,6 +69,13 @@ public:
 	static void UpdateObjectChunks(wb::present::ObjectChunks& Chunks, const wb::Map& Map);
 	/** The news line of a first arrival (event FirstArrival, 81). */
 	static std::string NewsFirstArrival(const wb::Snapshot& S, const wb::Event& E);
+	/**
+	 * Night 4 (a lost train): where the track breaks between a train and the station it cannot reach. Searches the track
+	 * from the train and from the station's platforms (both ways along every piece) and returns the nearest pair of loose
+	 * ends, one of each, as the middle between them in map metres. False when the train is unknown, when either side has
+	 * no loose end, or when the two already join (then the trouble is a signal pointing the wrong way, not a gap).
+	 */
+	static bool LostGap(const wb::Snapshot& S, uint32_t TrainId, double& OutX, double& OutY);
 	/**
 	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
 	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.

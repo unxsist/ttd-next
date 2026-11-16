@@ -25,6 +25,23 @@ DEFINE_LOG_CATEGORY_STATIC(LogWbSim, Log, All);
 namespace
 {
 	/**
+	 * roads-engine: the ground kind the land, its plants and its painting read for a tile: a road the core laid (the region's,
+	 * a town's new street, the player's) on a tile whose own ground is still grass reads as a street (a lane for class 1),
+	 * as the county maps paint theirs, so nothing grows through it and the ground draws its band. A motorway's corridor
+	 * (class 5 without arms) keeps its ground: its verges grow.
+	 */
+	uint8 RoadGround(const wb::Tile& T)
+	{
+		const uint8 Cls = wb::road_class(T.road);
+		if (Cls == 0 || T.ground == uint8(wb::Ground::Water) || wb::road_edges(T.road) == 0) { return T.ground; }
+		if (T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::LaneDirt) || T.ground == uint8(wb::Ground::Paving)) { return T.ground; }
+		return uint8(Cls <= 1 ? wb::Ground::LaneDirt : wb::Ground::RoadCobble);
+	}
+}
+
+namespace
+{
+	/**
 	 * rail (the decades): the core's yard on a tile (docs/core/api.md 17.5), where it is open ground: a yard means
 	 * nothing under a road, track, a station or depot, a building or a site (blocked or with a formation), trees or water.
 	 */
@@ -60,8 +77,54 @@ namespace
 		return P;
 	}
 
+	/** roads-engine: how far a road's drawn corridor reaches beyond its tile, in tiles (a motorway's two carriageways, hard
+	 * shoulders and verges about 20 m either side of its line); and what it marks (FWbMapData::RoadNear). */
+	int32 RoadReachTiles(wb::u16 Road) { const int32 C = wb::road_class(Road); return C >= 5 ? 3 : C >= 3 ? 1 : 0; }
+	uint8 RoadNearAt(const wb::Map& Map, int32 X, int32 Y)
+	{
+		uint8 Near = 0;
+		for (int32 DY = -3; DY <= 3; ++DY)
+		{
+			for (int32 DX = -3; DX <= 3; ++DX)
+			{
+				if (!Map.has_tile(X + DX, Y + DY)) { continue; }
+				const wb::u16 R = Map.tile(X + DX, Y + DY).road;
+				if (wb::road_class(R) == 0) { continue; }
+				const int32 Reach = RoadReachTiles(R), D = FMath::Max(FMath::Abs(DX), FMath::Abs(DY));
+				if (D > Reach) { continue; }
+				Near = FMath::Max(Near, uint8(wb::road_class(R) >= 5 ? 2 : 1));
+			}
+		}
+		return Near;
+	}
+	void FillRoadNear(const wb::Map& Map, FWbMapData& M, int32 X0, int32 Y0, int32 X1, int32 Y1)
+	{
+		if (M.RoadNear.Num() != M.W * M.H) { return; }
+		X0 = FMath::Max(X0, 0); Y0 = FMath::Max(Y0, 0); X1 = FMath::Min(X1, M.W); Y1 = FMath::Min(Y1, M.H);
+		// Each road marks round it (roads are few; a whole 32 km map is 16 million tiles).
+		for (int32 Y = Y0; Y < Y1; ++Y) { FMemory::Memzero(&M.RoadNear[Y * M.W + X0], FMath::Max(0, X1 - X0)); }
+		for (int32 Y = FMath::Max(Y0 - 3, 0); Y < FMath::Min(Y1 + 3, M.H); ++Y)
+		{
+			for (int32 X = FMath::Max(X0 - 3, 0); X < FMath::Min(X1 + 3, M.W); ++X)
+			{
+				const wb::u16 R = Map.tile(X, Y).road;
+				if (wb::road_class(R) == 0) { continue; }
+				const int32 Reach = RoadReachTiles(R);
+				const uint8 Mark = uint8(wb::road_class(R) >= 5 ? 2 : 1);
+				for (int32 QY = FMath::Max(Y - Reach, Y0); QY <= FMath::Min(Y + Reach, Y1 - 1); ++QY)
+				{
+					for (int32 QX = FMath::Max(X - Reach, X0); QX <= FMath::Min(X + Reach, X1 - 1); ++QX)
+					{
+						uint8& Cell = M.RoadNear[QY * M.W + QX];
+						Cell = FMath::Max(Cell, Mark);
+					}
+				}
+			}
+		}
+	}
+
 	/** One of the map's objects (slot I, alive) as the renderer takes it; false for a type the content does not know. */
-	bool ToMapObject(const wb::Map& Map, wb::u32 I, const wb::Content& Content, FWbMapObject& Obj)
+	bool ToMapObject(const wb::Map& Map, wb::u32 I, const wb::Content& Content, FWbMapObject& Obj, const FWbMapData* Near = nullptr)
 	{
 		const wb::MapObject& O = Map.objects.at(I);
 		if (O.type >= Content.objects.size())
@@ -69,6 +132,37 @@ namespace
 			return false;
 		}
 		const wb::ObjectType& Type = Content.objects[O.type];
+		// roads-engine: no tree, bush or hedge in a road's drawn corridor (a motorway's verges are wider than its tiles; a
+		// main road's verge is the tile beside it): where its trunk or the middle of its crown would stand on it.
+		if (Type.category == wb::ObjCategory::Nature)
+		{
+			const double R = FMath::Min(Type.radius_dm * 0.1, 4.0) * 0.5;
+			const double Xm = O.x_mm * 0.001, Ym = O.y_mm * 0.001;
+			for (int32 K = 0; K < 5; ++K)
+			{
+				const double PX = Xm + (K == 1 ? R : K == 2 ? -R : 0.0), PY = Ym + (K == 3 ? R : K == 4 ? -R : 0.0);
+				const int32 TX = FMath::FloorToInt32(PX / 8.0), TY = FMath::FloorToInt32(PY / 8.0);
+				const bool bMask = Near && Near->RoadNear.Num() == Near->W * Near->H && TX >= 0 && TY >= 0 && TX < Near->W && TY < Near->H;
+				const uint8 Near1 = bMask ? Near->RoadNear[TY * Near->W + TX] : RoadNearAt(Map, TX, TY);
+				if (Near1 == 2) { return false; }
+				// On a road tile: only a street tree at the kerb (colour's, main 34ccf484): a straight tile, at least 3.3 m off
+				// its centre line (the drawn footway); none nearer the middle, none on a junction or a bend. Only the trunk's
+				// point counts here (the crown may hang over the street).
+				if (K == 0 && Near1 == 1 && Map.has_tile(TX, TY) && wb::road_class(Map.tile(TX, TY).road) != 0)
+				{
+					const wb::u16 Road = Map.tile(TX, TY).road;
+					const int32 Edges = int32(wb::road_edges(Road));
+					const double CX = TX * 8.0 + 4.0, CY = TY * 8.0 + 4.0;
+					const bool bStraight = Edges == 5 || Edges == 10;
+					// edges 5: south and north (the street runs north-south, the kerb is off it east or west); 10: east and west.
+					const double Off = Edges == 5 ? FMath::Abs(PX - CX) : FMath::Abs(PY - CY);
+					// A marked main road's carriageway is 3.7 m either side (wb::present::road_lane_offset_m: 1.85 x 2), the kerb
+					// or hard strip beyond: no room for a tree on its own tile.
+					const bool bWide = wb::road_class(Road) >= wb::kRoadMain && wb::road_surface(Road) >= wb::kSurfaceMarked;
+					if (!bStraight || Off < (bWide ? 3.95 : 3.3)) { return false; }
+				}
+			}
+		}
 		Obj.Asset = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
 		Obj.Pos = FVector2D(O.x_mm * 0.001, O.y_mm * 0.001);
 		// Quarter turns, the free-standing object's fine turn and the edge-object rule, all in one
@@ -94,7 +188,7 @@ namespace
 			{
 				const int32 I = Y * M.W + X;
 				uint8 H = 0;
-				if (Map.tile(X, Y).hedge != 0)
+				if (Map.tile(X, Y).hedge != 0 && !(M.RoadNear.Num() == M.W * M.H && M.RoadNear[I] == 2))
 				{
 					bool bNwSe = false;
 					const uint8 D = wb::hedge_diagonal_drawn(Map, X, Y, &bNwSe);
@@ -135,6 +229,17 @@ struct FWbSimBridge::FImpl
 	bool bSeenAny = false;
 	FWbSimThread Thread;
 	uint32 TickAtStart = 0;
+	// vehicles-engine (night 4): every tick's snapshot of the last 16 ticks (half a second at 1x; the trains' views make each one a few MB on a big network), written by the simulation thread
+	mutable FCriticalSection RingLock;
+	TArray<std::shared_ptr<const wb::Snapshot>> Ring;
+	void Remember(std::shared_ptr<const wb::Snapshot> S)
+	{
+		if (!S) { return; }
+		FScopeLock Lock(&RingLock);
+		if (Ring.Num() > 0 && Ring.Last() && Ring.Last()->tick >= S->tick) { if (Ring.Last()->tick == S->tick) { return; } Ring.Reset(); }
+		Ring.Add(MoveTemp(S));
+		if (Ring.Num() > 16) { Ring.RemoveAt(0, Ring.Num() - 16, EAllowShrinking::No); }
+	}
 	TFuture<void> SaveTask;   // big maps and memory: an autosave being encoded and written off the game thread
 
 	/** Keeps the terrain in step with the map. Game thread. */
@@ -316,6 +421,8 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.ForestType.SetNumZeroed(M.W * M.H);
 	M.ForestDensity.SetNumZeroed(M.W * M.H);
 	// perf-cpu: the hedges as drawn (WbMapData.h)
+	M.RoadNear.SetNumZeroed(M.W * M.H);
+	FillRoadNear(Map, M, 0, 0, M.W, M.H);
 	M.Hedge.SetNumZeroed(M.W * M.H);
 	M.HedgeRev.SetNumZeroed(((M.W + FWbMapData::HedgeCell - 1) / FWbMapData::HedgeCell) * ((M.H + FWbMapData::HedgeCell - 1) / FWbMapData::HedgeCell));
 	FillHedges(Map, M, 0, 0, M.W, M.H);
@@ -331,12 +438,12 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 		{
 			const wb::Tile& T = Map.tile(X, Y);
 			const int32 I = Y * M.W + X;
-			M.Ground[I] = T.ground;
+			M.Ground[I] = RoadGround(T);   // roads-engine: a road tile reads as the road it is
 			M.GroundVar[I] = T.ground_var;
 			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
 			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
 			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
-				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
+				|| M.Ground[I] == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
 			M.Flat[I] = bBuilt ? 1 : 0;
 			M.Formation[I] = T.formation;
 			M.FormationLevel[I] = T.formation_level;
@@ -350,7 +457,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
 	{
 		FWbMapObject Obj;
-		if (Map.objects.alive_at(I) && ToMapObject(Map, I, Content, Obj))
+		if (Map.objects.alive_at(I) && ToMapObject(Map, I, Content, Obj, &M))
 		{
 			M.Objects.Add(Obj);
 		}
@@ -413,6 +520,31 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 	OutStructures.Reset();
 	wb::present::TrackGeometry Geo;
 	wb::present::build_track_geometry(Snap->map->map, &Impl->Terrain, wb::present::GeometryOptions(), Geo);
+	FillTrack(Geo, OutLines, OutStructures);
+	Impl->TrackLines = OutLines;
+	Impl->TrackStructures = OutStructures;
+	Impl->TrackRev = Snap->map->track_revision;
+	Impl->bHaveTrack = true;
+}
+
+bool FWbSimBridge::HasTrackNow() const
+{
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Sim ? Impl->Sim->snapshot() : nullptr;
+	return Impl->bHaveTrack && Snap && Snap->map && Snap->map->track_revision == Impl->TrackRev;
+}
+
+void FWbSimBridge::SetTrack(const wb::present::TrackGeometry& Geo, uint32 TrackRevision)
+{
+	WB_SCOPE(SetTrack);
+	FillTrack(Geo, Impl->TrackLines, Impl->TrackStructures);
+	Impl->TrackRev = TrackRevision;
+	Impl->bHaveTrack = true;
+}
+
+void FWbSimBridge::FillTrack(const wb::present::TrackGeometry& Geo, TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures)
+{
+	OutLines.Reset();
+	OutStructures.Reset();
 	OutLines.Reserve(int32(Geo.lines.size()));
 	for (const wb::present::CentreLine& L : Geo.lines)
 	{
@@ -440,10 +572,6 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 		S.X = R.x; S.Y = R.y; S.Tiles = R.tiles; S.Level = R.level;
 		S.PortalA = R.portal_a_m; S.PortalB = R.portal_b_m;
 	}
-	Impl->TrackLines = OutLines;
-	Impl->TrackStructures = OutStructures;
-	Impl->TrackRev = Snap->map->track_revision;
-	Impl->bHaveTrack = true;
 }
 
 uint32 FWbSimBridge::GetTrackRevision() const
@@ -509,12 +637,12 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 		{
 			const wb::Tile& T = Map.tile(X, Y);
 			const int32 I = Y * M.W + X;
-			M.Ground[I] = T.ground;
+			M.Ground[I] = RoadGround(T);   // roads-engine: a road tile reads as the road it is
 			M.GroundVar[I] = T.ground_var;
 			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
 			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
 			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
-				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
+				|| M.Ground[I] == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
 			M.Flat[I] = bBuilt ? 1 : 0;
 			if (M.Building.Num() == M.W * M.H)
 			{
@@ -531,6 +659,7 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 		}
 	}
 	// perf-cpu: a hedge shows by what stands on both sides of it: the tiles round the rectangle too.
+	FillRoadNear(Map, M, X0 - 3, Y0 - 3, X1 + 3, Y1 + 3);   // roads-engine
 	if (M.Hedge.Num() == M.W * M.H) { FillHedges(Map, M, X0 - 1, Y0 - 1, X1 + 1, Y1 + 1); }
 }
 
@@ -598,7 +727,11 @@ void FWbSimBridge::Start()
 	Impl->TickAtStart = Impl->Sim->tick();
 	SimSeconds = 0.0;
 	wb::Sim* Sim = Impl->Sim.Get();
-	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim](uint64) { WB_SCOPE(SimTick); Sim->step(1); });   // (the simulation thread: its own column in the profile)
+	FImpl* I = Impl.Get();
+	{ FScopeLock Lock(&I->RingLock); I->Ring.Reset(); }
+	I->Remember(Sim->snapshot());
+	// (the simulation thread: its own column in the profile; each tick's snapshot is kept for the frames that draw it)
+	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim, I](uint64) { WB_SCOPE(SimTick); Sim->step(1); I->Remember(Sim->snapshot()); });
 }
 
 void FWbSimBridge::Stop()
@@ -628,6 +761,26 @@ double FWbSimBridge::AlphaForTick(uint32 SnapshotTick) const
 	// (alpha 0) and T (alpha 1). The frame shows the moment one tick behind the game clock.
 	const double ClockTicks = SimSeconds * double(wb::kTicksPerSecond);
 	return FMath::Clamp(ClockTicks - (double(SnapshotTick) - double(Impl->TickAtStart)), 0.0, 1.0);
+}
+
+std::shared_ptr<const wb::Snapshot> FWbSimBridge::SnapshotForDrawing(double& OutAlpha) const
+{
+	OutAlpha = 1.0;
+	if (!Impl->Thread.IsRunning()) { return nullptr; }
+	const double Delay = DisplayDelayTicks;
+	const double Moment = double(Impl->TickAtStart) + SimSeconds * double(wb::kTicksPerSecond) - Delay;   // absolute ticks
+	const int64 Want = int64(FMath::FloorToDouble(Moment)) + 1;   // the snapshot whose window [tick - 1, tick] holds the moment
+	FScopeLock Lock(&Impl->RingLock);
+	const TArray<std::shared_ptr<const wb::Snapshot>>& R = Impl->Ring;
+	if (R.Num() == 0) { return nullptr; }
+	for (int32 i = R.Num() - 1; i >= 0; --i)
+	{
+		if (int64(R[i]->tick) == Want) { OutAlpha = FMath::Clamp(Moment - double(Want - 1), 0.0, 1.0); return R[i]; }
+	}
+	// Not kept: the simulation is behind the moment (the newest, at its end), or the moment is older than the ring.
+	if (int64(R.Last()->tick) < Want) { OutAlpha = 1.0; return R.Last(); }
+	OutAlpha = 0.0;
+	return R[0];
 }
 
 void FWbSimBridge::Advance(double DeltaSeconds, bool bLockstep)

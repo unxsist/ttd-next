@@ -535,3 +535,32 @@ With three times the models, the window must stay a quick choice:
    mark from a year before `last year`.
 7. **The tender** comes from the engine's `tender` key; "Replace with" from `successor`.
 8. A **picture** of each model (the in-game mesh, turned slowly) rather than an icon.
+
+## 8. The showcase games (night 4)
+
+Six games on the 32 km region (seed 3), 1853, 1905, 1935, 1965, 1995 and 2030, each a running company with every mode
+of its year, made by `tools/showcase/make.sh` on the build PC into `C:\ttd\showcase\` (`showcase_<year>.wbsave`,
+`.json` for the new-game screen's Showcase row, `.jpg`); the integrator copies them into the package's
+`content\showcase\`.
+
+How one is made (`tools/showcase/showcase.cpp`): the region is generated three years before the year; the autopilot's
+busy company builds for those three years on the Long pace (twelve economy months a calendar year, so the towns stay
+as new as the region while the company gets 36 months of building): passenger lines, freight chains, buses and lorries,
+ship and air lines, one passenger line wired when electric units are on sale. Then every model on sale that year that
+the company has none of is bought onto a line of its mode (its own cargo first, else any line it can run on: a wagon
+may run empty behind another line's engine), with airports of every size opened so every aircraft has a runway, and
+ship lines for the missing ships' cargoes; a train that needs wires tries line after line until it runs. The pace is
+set back to Normal, the bank to a healthy sum, ten minutes are played; anything that cannot reach its stops is taken
+off; the JSON gets the opening view (the busiest station) and the places worth filming
+(the working notes, `tools/showcase/places.py`).
+
+The finals (2026-11-16; seven games, 2048 added for the space field): made from main with world's new
+region, then build-core's `tools/showcase/extras.cpp` (a signalled main line between two big cities with passing loops,
+an express and a mail train, in every year; a maglev in 2030; a sea port of two dredged harbours by Highmarsh with the
+era's big ships), then this maker's fill and ten-minute check again (0 stuck, money rising). Models of the year on the
+company's lines: 19/19 (1853), 28/28 (1905), 38/39 (1935), 50/50 (1965), 42/43 (1995), 35/35 (2030), 32/33 (2048);
+missing the Wren tank in its last year, the Kittiwake and the Swift (no maglev route in 2048). Each ten-minute check plays 1.25 years at the
+Normal pace, so the games ended in 1860, 1914, 1943, 1972, 2004, 2039 and 2059 (the JSON titles say so); a last pass
+(`showcase --summer`) moved each to the end of July of its year, so none opens in winter. 25-51 lines, 26-44
+trains, 38-70 road vehicles, 10-41 boats, 6-11 aircraft from 1935. Not there: through stations (the trunks end in
+single-platform termini) and a junction station.

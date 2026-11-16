@@ -11,6 +11,7 @@
 #include "WbSimThread.h"
 #include "WbSteam.h"
 #include "WbTraffic.h"
+#include <atomic>
 #include "WbRoadSurface.h"
 #include "WbModes.h"   // modes (engine C, night 3)
 #include "WbWires.h"
@@ -128,12 +129,21 @@ public:
 	uint32 GetTrackRevision() const { return BuiltTrackRevision; }
 	/** A whistle the sound decided on (before a viaduct): the plume and the lineside's answer, as for the simulation's. */
 	void WhistleFx(uint32 TrainId) { Steam.Whistle(TrainId); Lineside.OnWhistle(TrainId); }
+	/** audio (night 4): the other modes as the screen poses them this frame (map metres). */
+	const TArray<FWbShipView>& GetSoundShips() const { return Modes.ShipViews; }
+	const TArray<FWbAircraftView>& GetSoundAircraft() const { return Modes.AircraftViews; }
+	const FWbTraffic& GetSoundTraffic() const { return Traffic; }
 	// <<< sound
 
 private:
 	TSharedRef<FWbMapData> MakeLand(const wb::Map& Map) const;
 	TSharedRef<FWbMapData> MakeFlatLand(int32 Level) const;
 	void RebuildFromMap(const wb::Snapshot& Snapshot);
+	// perf-cpu: after a change of the track its geometry (0.09 s on the region) is built on a worker; the rest of the rebuild
+	// follows when it is done (the old track shows meanwhile). The smooth ground does not follow the map while it runs.
+	struct FGeoJob { std::shared_ptr<const wb::Snapshot> Snap; std::vector<wb::u32> Tiles; wb::present::TrackGeometry Geo; std::atomic<bool> bDone { false }; };
+	TSharedPtr<FGeoJob, ESPMode::ThreadSafe> GeoJob;
+	wb::present::TrackGeometry* PreGeometry = nullptr;   // set while RebuildFromMap takes a job's geometry
 	/** Which tiles the track changed on since the railway was last built, told to the land (AWbTerrain::OnTilesChanged). */
 	void TellLand(const wb::Map& Map);
 	/** Trees, bushes, hedges and fences that stand in track laid since the last build are taken out of sight (AWbObjects::HideWhere). */
@@ -146,7 +156,8 @@ private:
 	void WriteReport() const;
 
 	TUniquePtr<FWbRailSim> Sim;
-	class FWbSimBridge* Bridge = nullptr;   // the game's simulation when this railway reads it (then SimThread stays idle)
+	class FWbSimBridge* Bridge = nullptr;
+	TMap<uint32, int32> WreckSmoke;   // vehicles-engine (night 4): a crashed train's smoke (steam chimney handle by train id)   // the game's simulation when this railway reads it (then SimThread stays idle)
 	FWbSimThread SimThread;
 	wb::present::TrackGeometry Geometry;
 	FWbRailTrack Track;
@@ -180,6 +191,12 @@ private:
 	// What the railway was last built from, to see what a change touched; and what the map places by the line
 	// (for the site check), gathered once per state of the land instead of from every object at every change.
 	std::shared_ptr<const wb::MapSnapshot> BuiltMap;
+	// perf-cpu: the simulation's smooth ground follows the map a few chunks a frame (the towns change dozens a second);
+	// at a change of the track only what is left is worked out (it was all of it since the last change: 0.22 s).
+	// TerrainSeen: the newest map whose changed chunks are in TerrainDirty (or already worked out).
+	std::shared_ptr<const wb::MapSnapshot> TerrainSeen;
+	TSet<int32> TerrainDirty;
+	void FollowTerrain(const std::shared_ptr<const wb::MapSnapshot>& Now, double BudgetMs);
 	struct FPlacedThing { FName Id; FWbRailFrame Frame; bool bStands = false; };
 	TArray<FPlacedThing> PlacedThings;
 	TSet<FName> PlacedTypes;

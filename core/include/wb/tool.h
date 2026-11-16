@@ -158,6 +158,36 @@ Command signals_along(const Map& map, Node from, Node to, i32 spacing, bool both
 // the next signal.
 i32 standing_room_mm(const Map& map, PieceRef at);
 
+// The shortest way along existing track from piece `a` (either way) to piece `b` (any direction):
+// directed pieces in travel order, `a`'s first. Empty when no track joins them within `most` pieces.
+std::vector<PieceRef> track_path(const Map& map, PieceRef a, PieceRef b, u32 most = 4000);
+
+// A passing loop (docs/core/api.md 25.11): a second track beside the existing track from piece `a` to
+// piece `b` (track_path), on its left (seen from `a` towards `b`) or right, joined to it by points at
+// both ends, signalled for left-hand running (each track one-way, an exit signal before the far points),
+// all one LayTrack command (one undo). Empty command and `why` when it cannot be made.
+Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why = nullptr);
+
+// A drag that starts or ends on or beside existing track joins it (docs/core/api.md 25.11): an end not on
+// track with a node of existing track within a tile of it moves to that node, the nearest one the drag
+// reaches and meets at 45 degrees or less (points there); both ends alike. Otherwise drag_track as
+// asked. `end`: the node it ends at; `joined`: whether it joins existing track at either end.
+Command drag_join(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* end = nullptr, bool* joined = nullptr);
+
+// A depot that faces the track (docs/core/api.md 25.13): on tile (x, y), its door on the edge whose stub
+// to existing track within three tiles is shortest (the stub leaves the door straight on or at 45 degrees
+// and meets the track at 45 degrees or less, points there), the pointer's edge first among equals; with
+// no track in reach, the door on the pointer's edge and no stub. `stub` is a LayTrack (empty when the
+// door already meets track, or none is in reach): execute `depot`, then `stub`.
+struct DepotPick {
+    Command depot;
+    Command stub;
+    Edge entry = kEdgeS;
+    bool joined = false; // its door meets existing track (now, or by the stub)
+    i32 level = -1;      // the level it stands at with a stub: the track it joins (-1: the ground's)
+};
+DepotPick depot_facing(const Map& map, const Content& content, i32 x, i32 y, Edge pointer_edge, const DragOptions& options);
+
 // ---- A signal where the player points (docs/core/api.md 25.10) ------------------------------
 // The piece of track nearest a point on the map (x_mm, y_mm: 8000 to a tile), measured to the line the
 // screen draws (a big curve's arc, not its staircase of tiles), on the surface, a bridge deck or a

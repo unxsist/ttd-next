@@ -180,17 +180,35 @@ the v0.4 package and on the pass (`tools/building/film.txt`). If it does not rea
 
 ## 9. Status (15 November)
 
-In the game on `pass5/build-lead` (world side) with build-core's pieces 1 to 3 and roads-core's node drag on main:
+In the game on `pass5/build-lead` with build-core's and roads-core's work on main:
 
-- Track, road and canal share the grammar: press, drag, release; the line's parts and side profile in `FWbBuildState`
-  for the strip; contours along the drag and round the pointer; the same fixes (going round, the other bend, keep
-  level, buy the houses, stop before it) one key away.
-- The track ghost is solid preview geometry with structures and tags; the road ghost an asphalt band with kerbs, curves
-  as arcs, diagonals as chords; the canal keeps its own ghost with lock tags.
-- Planning runs on a worker; contours are cached per tile; the ghost's game-thread cost is logged above 2 ms.
-- A drag on open land starts from the edge that suits its direction; the station tool snaps onto a line pointed near.
+- Track, road and canal share the grammar: press, drag, release; parts and side profile for the interface's strip and
+  profile; contours round the pointer and the drag's end (along the whole drag they made long straight lines on a
+  slope); the same fixes one key away (going round, the other bend, keep level, buy the houses, stop before it).
+- The track ghost: a grey-brown ballast bed with dark rails and sleepers close in, a thin bright edge; bank and cutting
+  slopes as earth; bridges in their real kit, tunnels with real portals and the hill darkened over the bore; tags for
+  big structures only. Double track and signals in one drag (both lines, both bridges in their kit, signals drawn).
+- A drag onto a platform's end lays the station's throat; a click on a line puts a platform as long as the longest
+  train, along the line, relaying it level on a slope.
+- The road ghost: one smoothed asphalt band along the route (no tile jogs), kerbs and a dashed middle.
+- Planning runs on a worker; the ghost costs 1 to 4 ms of game thread at a plan change on the region (logged with
+  `build.log_cost 1`), contours are sampled at most 48 tiles a frame.
 
-Not good enough yet: the strip, side profile and summary chip are the interface's work in progress (the world draws
-plain stand-in tags with `build.part_tags 1`); bridges are a generic girder, not their real kit; a long `route_track`
-through a town can still bend more than a person would (build-core); road bridges as records draw with the old deck
-ghost.
+Not good enough yet: a long route through a dense city still mostly refuses (going round finds no way); a drag that
+starts in water offers no fix; a road bridge's deck draws as the plain band; the double line's jogs at a dogleg's bend
+read as kinks.
+
+## 10. Night 4 (16 November), after the player played v0.5c
+
+- **Keys** (docs/ui/keys.md, the interface's): the camera's keys (W A S D, arrows, Q E, R F, Z X, G, Home, wheel,
+  right and middle drag) are the camera's in every tool. The tools: T turn / shape, K height, M single or double, Enter
+  the fix, PgUp/PgDn and Shift+wheel the end's height, Esc or a right click to drop.
+- **Signals**: a click on the track (curves included, never on points) sets one where trains running the arrow's way
+  stop; the ghost is a post, its red arm and a chevron; the hint says how long a train may wait there; a drag lays a row
+  along the track.
+- **Passing loop**: drag beside a line, along it: a second track joined at both ends with points and signalled for
+  each way, one command. Track drags join existing track with points within a tile of their ends.
+- **Depots** face the nearest track and lay their stub; **stations** sized to the longest train, solid platforms in
+  the ghost; a drag onto a platform's end lays the throat. Platforms stay N-S or E-W for now; refusals point at each
+  town's straight station ground.
+- **Roads** go down at once; the ghost is one band along the route.

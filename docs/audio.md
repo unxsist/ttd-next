@@ -1,7 +1,7 @@
 # Sound
 
 The game had no sound until 14 November 2026. This is how it has it now, and how to change it.
-Music is not here yet (its bus is reserved).
+Music and the sounds of the other modes came on 16 November (night 4, the sound pass): see "Night 4" at the end.
 
 ## What you hear
 
@@ -168,3 +168,52 @@ and `review_frames.jpg` (5, 20, 33, 44, 51, 53, 58, 64 s).
 - **Diesel, electric and maglev engines are synthesised placeholders** (a drone, a motor whine, a hum and a rush
   of air; a maglev has no joints or rumble). They need recordings or a proper design when those eras are built.
 - **Settings**: the interface's Audio tab must call `WbAudio::SetVolume`; until then the tune file sets the buses.
+
+## Night 4 (16 November): music, the other modes, the eras
+
+Generated with ElevenLabs (`tools/audio/elevenlabs/`, the log with credits in
+the working notes). **Nobody has listened yet**: everything below was checked by measurement only.
+
+**Music** (`AWbAudio::Music`, `wba::Engine::PlayMusic`). 17 pieces in `Content/Sound/Source/music/`, staged to WAV like
+everything else but never loaded as clips: one piece at a time is read off disk on a worker thread (about 23 MB as
+16-bit stereo) and handed to the mixer, which plays it once on the music bus, after the pause muffle (music stays
+clear while paused). The main menu plays `menu_theme` first, then `menu_theme_long`, 4 s apart. In a game the year
+(`wx.year`, as the look publishes it) picks the set: before 1900 `victorian_*`; to 1949 `edwardian_1`, `interwar_*`; to
+1979 `midcentury_*`; to 2019 `late_*`; from 2020 `future_*`. A piece is never followed by itself; between pieces a rest
+of 30 to 90 s (`audio.music_rest_min`, `audio.music_rest_more`). From the menu into a game the piece fades over 4 s and
+the era's first piece comes 6 s later; at a change of era the piece playing ends as written. Level: the pieces are
+about -19 LUFS; the bus is `audio.music_level` 0.11 in a game (measured in the 1965 showcase: about 2 dB over the world at the game
+camera, under the trains close in; 0.16 was 7 dB over the world) and `audio.music_menu` 0.3 on
+the menu, times the Music slider squared. A capture has no music unless `audio.music_capture 1` (the film lays its own).
+
+**Trains that are not steam** now play recorded engines inside the train's voice (Doppler, distance and decks as
+before): a diesel idles and works (`train/diesel_idle_loop`, `diesel_run_loop`, by effort and speed), an electric's
+motors whine up with speed (`electric_run_loop`); the synthesised drone stays under them as body (`audio.diesel`,
+`audio.electric`). EMUs, DMUs, HSTs and shunters are told by their asset id (`emu_`, `dmu_`, `hst_`, `shunter`): they
+chuffed before. At the guard's whistle they sound a horn instead (`train/horn_diesel_*`, `horn_hst_01` for `hst_`); a
+maglev chimes at departure (`train/chime_maglev_01`). The maglev keeps its synthesised hum (the generated loop was not even).
+
+**Road vehicles, ships, aircraft** (`AWbAudio::Modes`): the nearest four company road vehicles within 450 m (a horse's
+hooves and wheels, an early lorry or bus, a diesel bus, a modern lorry, an electric hum from 2024 or `_ev`, by the
+year in the asset id; speed from the distance rolled), the nearest three ships within 900 m (a steamer's beat before
+1950, else a motor's thud; water at the quay while berthed), the nearest three aircraft within 4 km that are moving
+(propeller or jet by `bJet`, louder with power, dulled beyond 900 m). Events (`ModeEvent`): a ship's horn (a steam
+whistle before 1950), take-off (jet or propeller), a jet's landing, a breakdown (train or road vehicle), a vehicle
+bought (an engine starting, on the interface bus). Tunes: `audio.road`, `ship`, `quay`, `air`, `horn`, `breakdown`, `bought`.
+
+**Beds by era**: the town of its year among the houses (`amb/town_old_loop` to 1911: hooves and voices;
+`town_mid_loop` to 1964: early motors and a bus; `town_modern_loop` to 2029: traffic hum; `town_future_loop` from 2030:
+electric hum, bicycles, fountains), a soft bed from high up (`audio.town`); waves and gulls over open water (`audio.sea`);
+a wide high air above about 25 m that grows to 300 m (`audio.high`). Building: the recorded rail going down (or torn up)
+under every fourth thump (`audio.build_rec`).
+
+**Not loaded** (made, kept for the film and later): the two station beds, rain (the weather has no rain yet), industry,
+the country afternoon, two car pass-bys, the interface set `uigen/*`. **Still open**: a train crash sound is made
+(`train/crash_01`) but the core has no crash event yet; a lock filling (`ship/lock_fill_loop`) and its gates need the
+lock's position; station beds need the stations' positions.
+
+**Measured in the game** (16 November, the 1965 showcase game, editor build, `tools/audio/shots/modes1965.txt`,
+music at 0.16): RMS per shot, effects / ambience / music and reverb: station (diesels) -28 / -34 / -25; Ivydale's centre
+-35 / -36 / -27; a quay (ships) -24.5 / -32.5 / -22 (peak -7, a horn); the airfield -47 / -40 / -29; following an
+aircraft -36 / -35 / -27; the default game camera -40.5 / -34 / -27.5. No limiting, peak -6.5 dBFS. Changed after it:
+music 0.16 to 0.11, ships 0.6 to 0.45, aircraft louder (1.3, heard from 90 m). The music picked `midcentury_1` for 1965.

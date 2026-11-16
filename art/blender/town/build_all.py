@@ -23,6 +23,8 @@ import mats  # noqa: E402
 import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "step1" in ARGS:          # step-1 paint codes (brick and roof tones per house); sidecars say so with paint.era 10..14
+    vg._paint_mod().force_step(1)
 if "cpumask" in ARGS:
     # --cpumask: bake the weathering masks on the CPU at below-normal priority (the mask baker's switch for a long GPU queue)
     os.environ["TTD_WMASK_DEVICE"] = "CPU"
@@ -51,6 +53,24 @@ def build_paint_test():
                     g.box((x0 + 0.01, y0 + 0.01, -0.05), (x0 + 0.19, y0 + 0.19, 0.05), "m_paint", (0.5, 0.5, 0.5), skip=("z0",))
     return {"main": g, "notes": "Test of the paint codes in vertex alpha (docs/art/town-colour.md 3). Not for the map. Tile (column c, row r) carries "
                                  "code k = 8 + 12 r + c: alpha byte 255 - 2 k for k < 128; k = 128 and 129 are alpha 1 (not paint)."}
+
+
+def build_paint_test_s1():
+    """prop_town_paint_test_s1 (export with --step1): the step-1 proof. 240 tiles, one per code k = 8 g + u (g 1..30, u 0..7),
+    alpha byte 255 - k (247 down to 8), on a 16 x 15 grid: tile (column c, row r) carries k = 8 + 16 r + c, so g = r * 2 + 1 +
+    c // 8 and u = c % 8 (each row is two groups). Tiles grow 2 mm per code; authored mid grey; sidecar paint.era 10."""
+    if vg._paint_mod().step() != 1:
+        raise RuntimeError("prop_town_paint_test_s1 needs --step1")
+    g = vg.Geo(1)
+    g.era = "1890"
+    for r in range(15):
+        for c in range(16):
+            k = 8 + 16 * r + c
+            x0, y0 = -1.6 + 0.2 * c, -1.5 + 0.2 * r
+            with g.paint(k // 8, k % 8):
+                g.box((x0 + 0.01, y0 + 0.01, -0.05), (x0 + 0.19, y0 + 0.19, 0.05 + 0.002 * (k - 8)), "m_paint", (0.5, 0.5, 0.5), skip=("z0",))
+    return {"main": g, "notes": "Step-1 paint code proof (docs/art/town-colour.md 3). Not for the map. Tile (column c, row r) carries code "
+                                 "k = 8 + 16 r + c: alpha byte 255 - k; group k // 8, unit k % 8."}
 
 
 # ---------------------------------------------------------------- street pieces (docs/art/town-colour.md 5); placed by the map generator
@@ -258,6 +278,39 @@ def build_evcharge(seed=17):
     return {"main": g, "notes": "EV charging bay (free object), two posts, kerb side +Y. From 2015 in streets and car parks."}
 
 
+def build_bikeshare(seed=19):
+    """prop_town_bikeshare_a: a bike-share dock of eight bays: a slim terminal with a map panel, the docking posts and six
+    bikes in the scheme's colour (repainted per instance: the canvas group), 7 m along X, front -Y. From 2010."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1995"
+    col = vg.paint_ref("1995", "canvas")
+    g.box((-3.6, -0.9, -0.02), (3.6, 0.9, 0.012), "m_paving", (0.9, 0.88, 0.85), skip=("z0",))
+    with g.paint("canvas", base=col, slots=("m_alu",)):
+        g.box((-3.5, 0.25, 0.0), (-3.1, 0.55, 1.9), "m_alu", col, bevel=True)
+    g.box((-3.48, 0.24, 1.0), (-3.12, 0.25, 1.7), "emit_window", (0.6, 0.65, 0.7))
+    for i in range(8):
+        x = -2.6 + i * 0.8
+        g.box((x - 0.06, 0.3, 0.0), (x + 0.06, 0.45, 0.8), "m_alu", (0.25, 0.26, 0.27))
+        if i in (0, 1, 3, 4, 6, 7):
+            T.bike(g, x, -0.05, 90.0 + rng.uniform(-3, 3), rng, col=col, lean=0.0)
+    return {"main": g, "notes": "Bike-share dock (free object), 7 m along X, front -Y; the bikes' colour repaints per instance. From 2010 on high streets and squares."}
+
+
+def build_planter_2030(seed=23):
+    """prop_town_planter_2030_a: a long timber-edged planter with a bench along it and flowering perennials and grasses,
+    4.8 x 1.4 m. Squares and boulevards from 2025."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = []
+    g.box((-2.4, -0.7, -0.05), (2.4, 0.7, 0.5), "m_timber_new", (0.95, 0.9, 0.84), bevel=True)
+    g.box((-2.3, -0.6, 0.45), (2.3, 0.6, 0.48), "m_matte", mats.srgb("#3E3226"))
+    g.box((-2.3, -1.15, 0.42), (2.3, -0.72, 0.47), "m_timber_new", (0.98, 0.92, 0.85), bevel=True)
+    for k in range(3):
+        T.plant(g, P, ("flowers_patch_a", "grass_tuft_b", "flowers_patch_b")[k], (-1.5 + k * 1.5, 0.0, 0.48), rng, 0.55)
+    return {"main": g, "plants": P, "notes": "Planter with a bench (free object), 4.8 x 1.4 m, the bench side -Y. Squares and boulevards from 2025."}
+
+
 def _turbine(seed, hub, blade, base_r, top_r):
     """A three-bladed wind turbine: a tapered white steel tower on a concrete foundation, the nacelle facing -Y, and the rotor
     (hub and blades) as a separate part that spins about the nacelle's axis."""
@@ -313,11 +366,14 @@ import city  # noqa: E402
 
 ASSETS = {
     "prop_town_paint_test": dict(build=build_paint_test, category="prop", wmask=False),
+    "prop_town_paint_test_s1": dict(build=build_paint_test_s1, category="prop", wmask=False),
     "prop_town_evcharge_a": dict(build=build_evcharge, category="prop"),
+    "prop_town_bikeshare_a": dict(build=build_bikeshare, category="prop"),
+    "prop_town_planter_2030_a": dict(build=build_planter_2030, category="prop", strict=False),
     "wind_turbine_1995_a": dict(build=lambda: build_turbine(1995, 60.0, 24.0, 1.6, 1.05, "wind_turbine_1995_a"), category="building", footprint=[1, 1], strict=False),
     "wind_turbine_2025_a": dict(build=lambda: build_turbine(2025, 118.0, 62.0, 2.6, 1.6, "wind_turbine_2025_a"), category="building", footprint=[1, 1], strict=False),
-    **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008) for k, v in houses.HOUSES.items()},
-    **{k: dict(build=city.builder(k), category="building", footprint=v[1], strict=False, bevel=0.0) for k, v in city.CITY.items()},
+    **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008, merge=v.get("merge")) for k, v in houses.HOUSES.items()},
+    **{k: dict(build=city.builder(k), category="building", footprint=v[1], strict=False, bevel=0.0, merge=city.MERGE, plants=False) for k, v in city.CITY.items()},
     "prop_town_bunting_a": dict(build=build_bunting, category="prop"),
     "prop_town_planter_1965_a": dict(build=build_planter_1965, category="prop", strict=False),      # the plants can push the bounds off centre
     "prop_town_bikes_a": dict(build=build_bikes, category="prop"),
@@ -333,8 +389,10 @@ def make(asset_id, do_export=True, shots=()):
     mats.reset()
     spec = ASSETS[asset_id]
     built = spec["build"]()
+    if spec.get("merge"):          # the GPU budget: at most 6 material slots a building (perf-gpu, 16 Nov)
+        print(f"{asset_id}: slots after merge: {vg.merge_slots(built['main'], spec['merge'])}")
     ob = built["main"].to_object(asset_id, bevel_width=spec.get("bevel", 0.0))
-    if built.get("plants"):
+    if built.get("plants") and spec.get("plants", True):       # city buildings go without: the foliage slot is over the GPU budget
         import t2050
         ob = t2050.merge_plants(ob, built["plants"])
     parts_meta, part_obs = [], []
@@ -349,7 +407,7 @@ def make(asset_id, do_export=True, shots=()):
         wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=built["main"].anchors, notes=built.get("notes", ""), parts=parts_meta,
                         vertex_color="ACTIVE", strict=spec.get("strict", True), wmask=spec.get("wmask"),
                         extra={"made_by": "art/blender/town", **spec.get("extra", {}), **({"suggested_age": built["age"]} if "age" in built else {}),
-                               **({"paint": {"era": ("1890", "1930", "1965", "1995", "2045").index(built["main"].era)}} if built["main"].painted else {})})
+                               **({"paint": {"era": vg._paint_mod().sidecar_era(built["main"].era)}} if built["main"].painted else {})})
     for shot in shots:
         wb.gamecam([ob], wb.out(f"{asset_id}_{shot}.jpg"), shot=shot)
     print(f"{asset_id}: {shapes.tri_count(ob)} tris, done in {time.time() - t0:.1f} s")

@@ -12,6 +12,9 @@
 
 #include "CoreMinimal.h"
 
+#include <atomic>
+#include <memory>
+
 class AActor;
 class FWbRoadNet;
 class UInstancedStaticMeshComponent;
@@ -19,7 +22,7 @@ class UPrimitiveComponent;
 class UMaterialInterface;
 class UStaticMesh;
 struct FWbRoadTile;
-namespace wb { class Map; }
+namespace wb { class Map; struct MapSnapshot; struct Plan; }
 
 class WAYBILL_API FWbRoadSurface
 {
@@ -27,25 +30,43 @@ public:
 	struct FSample { FVector P = FVector::ZeroVector; FVector2D D = FVector2D(1, 0); double Dist = 0.0; };   // map metres; P.Z the road's height when on a deck
 	struct FLine { TArray<FSample> S; uint8 Cls = 2, Surface = 3; bool bDeck = false; bool bTown = false; };
 	/** Where a road meets a junction: the end of its centre line (at the junction's edge), pointing out of the junction. */
-	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; };
-	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; };
+	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bToJunction = false; };
+	/** RoadAround: bit k set when the neighbour tile in the k-th of eight directions (0 east, anticlockwise) is road. */
+	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; uint8 RoadAround = 0; };
 	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; };
-	struct FInput { TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; };
+	/** A slip road's link to or from a motorway: a lane from A to B easing sideways from one lane offset to the other. */
+	struct FLink { FVector2D A = FVector2D::ZeroVector, B = FVector2D::ZeroVector; double LaneA = 0.0, LaneB = 0.0; uint8 Cls = 3, Surface = 4; };
+	/** A town tile in a block of road (a paved square, two streets side by side): paved edge to edge under the rest. */
+	struct FBlock { FVector2D Min = FVector2D::ZeroVector; uint8 Cls = 2, Surface = 3; };
+	struct FInput
+	{
+		TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; TArray<FLink> Links; TArray<FBlock> Blocks;
+		// Which tiles about the chunk (one beyond each side) are road: no kerb or footway is laid toward road.
+		int32 RX0 = 0, RY0 = 0, RW = 0, RH = 0; TArray<uint8> Road;
+		bool RoadTile(int32 X, int32 Y) const { const int32 I = X - RX0, J = Y - RY0; return I >= 0 && J >= 0 && I < RW && J < RH && Road[J * RW + I] != 0; }
+	};
 
 	/**
 	 * roads-core's geometry (docs/core/api.md 24.3) as input, when the core has it: runs as lines, junctions with the
 	 * directions their roads come in at (a chord meets an edge at 45 degrees), dead ends. False when the core has none.
 	 */
 	static bool FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, int32 Y1, TFunctionRef<bool(int32 X, int32 Y)> InTown, FInput& Out);
+	/**
+	 * For the road ghost (build-lead): a drag's planned road (its PlanWhat::Road items in route order) as the surface will
+	 * draw it: through the middles of the edges between its tiles (straights, and 45-degree chords for a diagonal), the kinks
+	 * rounded as the core rounds them (the fillet's tangent half the shorter run, at most CapM). Map metres; Z on the land,
+	 * or the deck's level on bridge items. False when the plan has fewer than two road tiles.
+	 */
+	static bool PlanCentreLine(const wb::Plan& Plan, TFunctionRef<double(double X, double Y)> GroundAt, TArray<FVector>& OutMapMetres, double CapM = 12.4);
 	/** The road net of four headings as input, for the tiles in [X0, X1) x [Y0, Y1). */
 	static void FromNet(const FWbRoadNet& Net, int32 X0, int32 Y0, int32 X1, int32 Y1, TFunctionRef<bool(int32 X, int32 Y)> InTown, FInput& Out);
 
 	/**
 	 * Every frame: the chunks near the camera (CamMap, map metres) that are not made yet, or whose roads changed (Dirty
-	 * tiles), are made, a few a frame; far ones are dropped. MakeInput fills a chunk's input.
+	 * tiles), are made from the map snapshot on worker threads (a few at a time) and put on screen a couple a frame; far
+	 * ones are dropped. GroundAt is called from those threads (the land's heights, read only).
 	 */
-	void Update(AActor* Owner, const FVector& CamMap, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt,
-		TFunctionRef<void(int32 X0, int32 Y0, int32 X1, int32 Y1, FInput& Out)> MakeInput);
+	void Update(AActor* Owner, const FVector& CamMap, int32 Year, TFunction<double(double X, double Y)> GroundAt, std::shared_ptr<const wb::MapSnapshot> Map);
 	/** The roads changed on these tiles (their chunks are made again), or everywhere (Tiles null: a new era, a new map). */
 	void MarkDirty(const TSet<FIntPoint>* Tiles);
 	void Reset();
@@ -56,16 +77,41 @@ public:
 	static constexpr int32 ChunkTiles = 32;
 
 private:
-	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Num };
-	struct FChunk { TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; };
+	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Sign, Steel, Num };
+	struct FChunk { TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; bool bInFlight = false; int32 Gen = 0; };
 	/** One material's triangles in a chunk, its vertices in Unreal centimetres about the chunk's origin. */
-	struct FBucket { UMaterialInterface* Material = nullptr; TArray<struct FWbMeshVertex> V; TArray<uint32> I; };
-	void MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chunk, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In);
+	struct FBucket
+	{
+		UMaterialInterface* Material = nullptr; uint8 Cls = 0, Surface = 0; int32 Year = 0; EPart Part = EPart::Carriage;
+		TArray<struct FWbMeshVertex> V; TArray<uint32> I;
+		// What the procedural mesh takes, made on the worker too.
+		TArray<FVector> Pos, Normals; TArray<FVector2D> UV; TArray<struct FProcMeshTangent> Tangents; TArray<int32> Tris;
+	};
+	/** A chunk's geometry, made off the game thread. */
+	struct FGeom
+	{
+		FIntPoint Key = FIntPoint::ZeroValue; int32 Year = 0;
+		FVector OriginMap = FVector::ZeroVector, OriginUE = FVector::ZeroVector;
+		TMap<uint32, FBucket> Buckets; TArray<FTransform> Lamps; FName LampId;
+		int32 Tris = 0, Lines = 0, Junctions = 0, Ends = 0, Motorway = 0;
+		// The sections as the procedural mesh takes them, a material's triangles cut into pieces of a few thousand (one goes
+		// up a frame); the components made so far (hidden until the last is up), what comes next.
+		struct FSec { uint32 Key = 0; TArray<FVector> Pos, Normals; TArray<FVector2D> UV; TArray<struct FProcMeshTangent> Tangents; TArray<int32> Tris; };
+		TArray<FSec> Secs;
+		TArray<uint32> Order; int32 Next = -1; TArray<TWeakObjectPtr<UPrimitiveComponent>> NewParts; TWeakObjectPtr<class UProceduralMeshComponent> PM;
+	};
+	struct FJob { FIntPoint Key = FIntPoint::ZeroValue; int32 Gen = 0; std::atomic<bool> bDone{ false }; FGeom Geom; double Ms = 0.0; };
+	TArray<TSharedPtr<FJob, ESPMode::ThreadSafe>> Jobs;
+	static void Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In, FGeom& Out);
+	/** One step of putting a chunk on screen (the lamps, then a material's section); true when the chunk is up. */
+	bool Upload(AActor* Owner, FChunk& Chunk, FGeom& G);
+	bool FinishChunk(FChunk& Chunk, FGeom& G);
 	void DropChunk(FChunk& Chunk);
 	static UMaterialInterface* KitMaterial(uint8 Cls, uint8 Surface, int32 Year, EPart Part);
 
 	TMap<FIntPoint, FChunk> Chunks;
 	bool bOn = false;
+	bool bPreloaded = false;
 	int32 LastYear = 0;
 	int32 StatMade = 0;
 	double StatInputMs = 0.0, StatMeshMs = 0.0, StatWorstMs = 0.0, StatAt = 0.0;

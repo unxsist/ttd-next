@@ -245,3 +245,34 @@ crisp (D, saturation 1.12: lime grass and a game look). The eras move the air an
 `tools/look/colour/measure.py <frames>` on a frame at the game camera. A town frame at the middle zoom
 should reach `hues >= 6`, `Hent >= 0.45`, `C90 >= 32`, `grey <= 0.40`. Look at it as well: numbers say
 whether there is colour, the eye says whether it is real.
+
+## 10. Night 4 (16 November): lush, and the open paint bug
+
+- Deep grass green instead of the photographs' olive (`ground.grass_tint 0.84, 0.98, 0.80`), every tree its own green
+  between a fresh yellow-green and a deep blue-green (`foliage.spring`, `foliage2.spring`: the two tints are mixed per
+  tree), the shade keeping its colour (`grade.shadow_saturation 1.22`), saturation 1.06, contrast 1.09, less haze
+  (`air.high.top 0.10`). 1965 no longer dark and cool. Frame: the working notes.
+- **No two buildings alike**: `wx.inst_gain 1.8` scales the recipe's per-instance tone and warmth of brick, stone,
+  concrete, render and tile, live.
+- **Paint schemes: the codes do not reach the pixel.** In a running game (`wx.paint_debug 2`, raw vertex alpha) the
+  buildings' vertex alpha arrives as 1.0 while their vertex RGB arrives (doors, shutters, awnings) and bushes' bark
+  alpha arrives too; the .glb accessors are the same (VEC4, unsigned short, normalized). So no building is repainted
+  yet. Next: place `prop_town_paint_test_s1` in a game and read it with `wx.paint_debug 1` and `2`; then compare the
+  import of a coded building with the bush's in the importer's Interchange pipeline (alpha handling) and Nanite.
+  Frame: the working notes. Debug modes: 1 codes by group (dark uncoded, magenta coded
+  without an era), 2 raw alpha, 3 raw vertex colour.
+- **The code spacing is per asset** (art-town): `paint.era` 10..14 means step-1 codes (30 groups; 16 brick and 17 roof
+  tones per house), 0..4 step 2.
+- **The 1960s blocks**: their only coded surfaces are balcony fronts (`panel_b`), whose rows were mostly cream; now real
+  colours in every era.
+- **Ground LOD measured** (perf-gpu, v0.5f, busy 1965, 3440 x 1440, `wb.Set ground.lod 1/0/1` in one load): no
+  difference beyond noise at any view, fully out included (14.3 ms either way). At 900 m that is expected (a pixel is
+  about 0.07 m, under every band); fully out it should have engaged, so either the bands (0.6 / 1.5 / 4 m a pixel) are
+  too high for where the frame's ground actually sits, or `ground.lod` does not reach Tune7 live in Shipping. Next run:
+  a still with the LOD on and off fully out (look for the dropped second grass photograph), then the 2x2 shading-rate
+  build (`WB_TERRAIN_SHADING_RATE`), which is the lever for the 3 to 4 ms base pass at 900 m.
+- **Winter water** (vehicles-engine's v0.5f winter showcases): ponds, canals and quay basins drew as flat bright green
+  slabs in snow: the terrain kept snow off a water bed only through the kind map's shore distance, which they do not
+  carry, so the bed took snow and green water over a white bed glowed. Fixed on pass5/colour earlier (no snow on a
+  Water-kind tile), not yet proven: it missed the cut-off. Prove it (a game run with `-season=0.8`, count
+  "Failed to compile Material") and hand it to the integrator first thing.

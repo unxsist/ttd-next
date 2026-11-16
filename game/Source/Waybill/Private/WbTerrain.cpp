@@ -162,15 +162,57 @@ int32 AWbTerrain::NumMissingChunks() const
 	return N;
 }
 
+bool AWbTerrain::TrackReady()
+{
+	if (!SimBridge || SimBridge->HasTrackNow()) { TrackWaitSince = -1.0; return true; }
+	const double Now = FPlatformTime::Seconds();
+	if (TrackWaitSince < 0.0) { TrackWaitSince = Now; }
+	if (Now - TrackWaitSince > 1.0) { TrackWaitSince = -1.0; return true; }   // (no railway to hand it over: the bridge builds it)
+	return false;
+}
+
+bool AWbTerrain::IsCameraMovingFast() const
+{
+	const FWbTune& T = FWbTune::Get();
+	return ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f) || PanRate > T.F(TEXT("terrain.panning_rate"), 0.4f);
+}
+
+void AWbTerrain::RetireChunkComponent(UStaticMeshComponent* Component)
+{
+	UStaticMesh* Mesh = Component->GetStaticMesh();
+	ChunkComponents.Remove(Component);
+	Component->DestroyComponent();
+	// only the meshes made here (WbMesh::Finish with this actor as their outer), never an asset
+	if (Mesh && Mesh->GetOuter() == this && FWbTune::Get().F(TEXT("terrain.retire_meshes"), 1.0f) > 0.5f) { RetiredPending.Add(Mesh); }
+}
+
+void AWbTerrain::StepRetired()
+{
+	if (RetiredReleasing.Num() > 0 && ReleasingFence.IsFenceComplete())
+	{
+		for (UStaticMesh* Mesh : RetiredReleasing) { if (Mesh) { Mesh->SetRenderData(nullptr); } }   // its GPU resources are gone: the CPU copy now
+		RetiredReleasing.Reset();
+	}
+	if (RetiredSettling.Num() > 0 && SettlingFence.IsFenceComplete() && RetiredReleasing.Num() == 0)
+	{
+		for (UStaticMesh* Mesh : RetiredSettling) { if (Mesh) { Mesh->ReleaseResources(); } }
+		RetiredReleasing = MoveTemp(RetiredSettling);
+		RetiredSettling.Reset();
+		ReleasingFence.BeginFence();
+	}
+	if (RetiredPending.Num() > 0 && RetiredSettling.Num() == 0)
+	{
+		RetiredSettling = MoveTemp(RetiredPending);
+		RetiredPending.Reset();
+		SettlingFence.BeginFence();
+	}
+}
+
 void AWbTerrain::DropChunk(uint64 Key)
 {
 	if (FChunk* C = Live.Find(Key))
 	{
-		if (C->Component)
-		{
-			ChunkComponents.Remove(C->Component);
-			C->Component->DestroyComponent();
-		}
+		if (C->Component) { RetireChunkComponent(C->Component); }
 		Live.Remove(Key);
 		++Dropped;
 	}
@@ -199,7 +241,8 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 		for (int32 J = 0; J < Jobs.Num();)
 		{
 			if (!Jobs[J]->bDone.load()) { ++J; continue; }
-			if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
+			// perf-cpu: stop before a chunk would run past the budget (by what finishing one has cost lately), not after
+			if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 + JobFinishMsAvg >= BudgetMs) { break; }
 			const TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = Jobs[J];
 			Jobs.RemoveAt(J);
 			if (Job->bStale || Job->Rev != LandRev) { continue; }   // the land changed meanwhile
@@ -216,12 +259,15 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 				Live.Add(Job->Key, Job->Chunk);
 			}
 			++Built;
+			JobFinishMsAvg = FMath::Lerp(JobFinishMsAvg, (FPlatformTime::Seconds() - F0) * 1000.0, 0.1);
 		}
 		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f))) * (Missing.Num() > 48 ? 2 : 1);
+		TSet<uint64> InFlight;   // perf-cpu: (a predicate over the jobs for each missing chunk: thousands a frame while zooming)
+		for (const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J : Jobs) { if (!J->bStale) { InFlight.Add(J->Key); } }
 		for (const TPair<double, uint64>& M : Missing)
 		{
 			if (Jobs.Num() >= MaxJobs) { break; }
-			if (Jobs.ContainsByPredicate([&](const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J) { return J->Key == M.Value && !J->bStale; })) { continue; }
+			if (InFlight.Contains(M.Value)) { continue; }
 			TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = MakeShared<FChunkJob, ESPMode::ThreadSafe>();
 			Job->Key = M.Value;
 			Job->Chunk = MakeChunk(M.Value);
@@ -384,6 +430,12 @@ void AWbTerrain::UploadGround()
 	{
 		GroundMapA = TerrainDataTexture(Ground.N, GroundPixelsA, TF_Bilinear, TEXT("WbGroundMapA"));
 		GroundMapB = TerrainDataTexture(Ground.N, GroundPixelsB, TF_Bilinear, TEXT("WbGroundMapB"));
+		// perf-cpu: a square that follows the camera gets its back pair now, at load (the moves go to it a slice a frame)
+		if (Ground.bWindowed && FWbTune::Get().F(TEXT("ground.sliced_upload"), 1.0f) > 0.5f)
+		{
+			GroundBackA = TerrainDataTexture(Ground.N, GroundPixelsA, TF_Bilinear, TEXT("WbGroundBackA"));
+			GroundBackB = TerrainDataTexture(Ground.N, GroundPixelsB, TF_Bilinear, TEXT("WbGroundBackB"));
+		}
 	}
 	SetGroundParams();
 }
@@ -469,10 +521,13 @@ void AWbTerrain::FinishGround()
 	NextGround.Reset();
 	GroundTask = TFuture<void>();
 	if (!Next.IsValid()) { return; }
-	Ground = MoveTemp(Next->Ground);
-	GroundPixelsA = MoveTemp(Next->PixelsA);
-	GroundPixelsB = MoveTemp(Next->PixelsB);
-	if (Next->bSameSquare && GroundMapA && GroundMapB && GroundMapA->GetSizeX() == Ground.N)
+	if (RetiredGround.IsValid()) { RetiredFence.Wait(); RetiredGround.Reset(); }   // (rare: two moves inside a frame or two)
+	Swap(Ground, Next->Ground);
+	Swap(GroundPixelsA, Next->PixelsA);
+	Swap(GroundPixelsB, Next->PixelsB);
+	RetiredGround = Next;   // now the old square: freed by FollowGround off the game thread
+	RetiredFence.BeginFence();
+	if (Next->bSameSquare && GroundSlice < 0 && GroundMapA && GroundMapB && GroundMapA->GetSizeX() == Ground.N)
 	{
 		// perf-cpu: the square stayed where it was: only the rectangle that changed goes to the card (the whole square was
 		// 2 x 64 MB on the render thread every few seconds while the towns built in view: 150-280 ms render frames)
@@ -488,6 +543,11 @@ void AWbTerrain::FinishGround()
 		}
 		SetGroundParams();
 	}
+	else if (GroundMapA && GroundMapA->GetSizeX() == Ground.N && GroundBackA && GroundBackA->GetSizeX() == Ground.N)
+	{
+		GroundSlice = 0;   // perf-cpu: the moved square into the back pair, a slice a frame (StepGroundSlices)
+		StepGroundSlices();
+	}
 	else
 	{
 		UploadGround();
@@ -500,8 +560,33 @@ void AWbTerrain::FinishGround()
 		Ground.Min, Ground.MinYM, Ground.Min + Ground.Size(), Ground.MinYM + Ground.Size(), Next->Ms);
 }
 
+void AWbTerrain::StepGroundSlices()
+{
+	if (GroundSlice < 0 || !GroundBackA || !GroundBackB) { GroundSlice = -1; return; }
+	const int32 N = Ground.N;
+	const int32 J0 = GroundSlice * N / GroundSlices, J1 = (GroundSlice + 1) * N / GroundSlices;
+	for (int32 Pass = 0; Pass < 2 && J1 > J0; ++Pass)
+	{
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, J0, 0, J0, N, J1 - J0);
+		(Pass == 0 ? GroundBackA : GroundBackB)->UpdateTextureRegions(0, 1, Region, N * sizeof(FColor), sizeof(FColor),
+			reinterpret_cast<uint8*>((Pass == 0 ? GroundPixelsA : GroundPixelsB).GetData()), [](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+	}
+	if (++GroundSlice < GroundSlices) { return; }
+	// complete: the material takes the new pair and the new square together; the old pair is the next back one
+	Swap(GroundMapA, GroundBackA);
+	Swap(GroundMapB, GroundBackB);
+	SetGroundParams();
+	GroundSlice = -1;
+}
+
 void AWbTerrain::FollowGround()
 {
+	if (RetiredGround.IsValid() && RetiredFence.IsFenceComplete())
+	{
+		Async(EAsyncExecution::ThreadPool, [Old = MoveTemp(RetiredGround)]() mutable { Old.Reset(); });
+		RetiredGround.Reset();
+	}
+	if (GroundSlice >= 0) { StepGroundSlices(); return; }   // perf-cpu: a moved square still going to the card
 	if (NextGround.IsValid())
 	{
 		if (GroundTask.IsReady() && GroundReaders.load() == 0) { FinishGround(); }
@@ -521,6 +606,7 @@ void AWbTerrain::FollowGround()
 		const double Size = Ground.Size(), Q = Size * 0.3;
 		if (Ground.bWindowed && Focus.X > Ground.Min + Q && Focus.X < Ground.Min + Size - Q && Focus.Y > Ground.MinYM + Q && Focus.Y < Ground.MinYM + Size - Q) { return; }
 	}
+	if (!TrackReady()) { return; }   // perf-cpu: the railway's geometry of the new track first (next frame)
 	bGroundDirty = false;   // (a move reads the land as it is now: the kinds' change is in it too)
 	GroundStartedAt = FPlatformTime::Seconds();
 	TSharedPtr<FNextGround> Next = MakeShared<FNextGround>();
@@ -768,11 +854,7 @@ void AWbTerrain::AttachChunkMesh(FChunk& Chunk, UStaticMesh* Mesh)
 
 	// A fresh static component per build: the old one is dropped. Static mobility keeps the
 	// chunk in every cache (shadows, Lumen) between edits.
-	if (Chunk.Component)
-	{
-		ChunkComponents.Remove(Chunk.Component);
-		Chunk.Component->DestroyComponent();
-	}
+	if (Chunk.Component) { RetireChunkComponent(Chunk.Component); }
 	UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this);
 	Comp->SetMobility(EComponentMobility::Static);
 	Comp->SetStaticMesh(Mesh);
@@ -1179,8 +1261,14 @@ double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void
 	TArray<int8> OldCorner, OldWater;
 	TArray<uint8> OldGround, OldVar, OldFlat, OldForm;
 	TArray<int8> OldFormLevel;
+	// perf-cpu: each changed area is redone over its own rectangle (the towns level their plots all over the map every
+	// month: one rectangle round all of them was 2,000 x 2,400 tiles, 1,400 terrain chunks, 0.3-3 s in one frame)
+	struct FRedo { int32 X0, Y0, X1, Y1; bool bMasks, bKinds; };
+	TArray<FRedo> Redos;
 	for (const FIntRect& R : Areas)
 	{
+		int32 LX0 = MAX_int32, LY0 = MAX_int32, LX1 = MIN_int32, LY1 = MIN_int32;
+		bool bLMasks = false, bLKinds = false;
 		const int32 AX0 = FMath::Clamp(R.Min.X, 0, M.W), AY0 = FMath::Clamp(R.Min.Y, 0, M.H), AX1 = FMath::Clamp(R.Max.X, 0, M.W), AY1 = FMath::Clamp(R.Max.Y, 0, M.H);
 		if (AX1 <= AX0 || AY1 <= AY0) { continue; }
 		const int32 CW = AX1 - AX0 + 1, TW = AX1 - AX0;
@@ -1202,7 +1290,7 @@ double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void
 			{
 				if (OldCorner[(Y - AY0) * CW + (X - AX0)] != M.Corner[Y * (M.W + 1) + X])
 				{
-					X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X); Y1 = FMath::Max(Y1, Y);
+					LX0 = FMath::Min(LX0, X); LY0 = FMath::Min(LY0, Y); LX1 = FMath::Max(LX1, X); LY1 = FMath::Max(LY1, Y);
 				}
 			}
 		}
@@ -1214,9 +1302,9 @@ double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void
 				const bool bWater = OldWater[K] != M.WaterLevel[I];
 				if (bWater || OldGround[K] != M.Ground[I] || OldVar[K] != M.GroundVar[I])
 				{
-					X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X + 1); Y1 = FMath::Max(Y1, Y + 1);
-					bMasks |= bWater;
-					bKinds = true;
+					LX0 = FMath::Min(LX0, X); LY0 = FMath::Min(LY0, Y); LX1 = FMath::Max(LX1, X + 1); LY1 = FMath::Max(LY1, Y + 1);
+					bLMasks |= bWater;
+					bLKinds = true;
 				}
 				// Built-up flags: a town's house, or track (whose formation changes with it, and which the railway tells
 				// the land about itself: AWbRailWorld::TellLand).
@@ -1224,12 +1312,15 @@ double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void
 				if (OldFlat[K] != M.Flat[I] && !bFormChanged) { FlatTiles.Add(FIntPoint(X, Y)); }
 			}
 		}
+		if (LX1 >= LX0)
+		{
+			Redos.Add({ LX0, LY0, LX1, LY1, bLMasks, bLKinds });
+			X0 = FMath::Min(X0, LX0); Y0 = FMath::Min(Y0, LY0); X1 = FMath::Max(X1, LX1); Y1 = FMath::Max(Y1, LY1);
+			bMasks |= bLMasks; bKinds |= bLKinds;
+		}
 	}
 	int32 Count = 0;
-	if (X1 >= X0)
-	{
-		Count = RedoLandRect(X0, Y0, X1, Y1, bMasks, bKinds);
-	}
+	for (const FRedo& D : Redos) { Count += RedoLandRect(D.X0, D.Y0, D.X1, D.Y1, D.bMasks, D.bKinds); }
 	if (FlatTiles.Num() > 0)
 	{
 		QueuePlaces(FlatTiles);
@@ -1308,6 +1399,7 @@ void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	WB_SCOPE(Terrain);
+	StepRetired();
 	{ WB_SCOPE(TerrainGround); FollowGround(); }
 	// big maps and memory: the chunks follow the camera, a few a frame (a bigger budget for the first seconds of a map).
 	if (RootLevel > 0 || Live.Num() > 0)
@@ -1337,6 +1429,12 @@ void AWbTerrain::Tick(float DeltaTime)
 		LastEyeHeight = Height;
 		ZoomRate = FMath::Lerp(ZoomRate, Rate, 0.3);
 		if (FirstViewClock >= 8.0 && ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_zooming"), 1.5f))); }
+		// perf-cpu: and while it pans fast (over its own height of ground every 1.25 s or faster: 5.8 ms a frame of chunks
+		// at 1.2 km/s): the land it crosses is drawn coarse until the pan slows (the coarse chunks stay till the fine ones exist)
+		const double Pan = DeltaTime > 0.0 ? FVector2D::Distance(FVector2D(Eye.X, Eye.Y), FVector2D(LastPanEye.X, LastPanEye.Y)) / (Height * DeltaTime) : 0.0;
+		LastPanEye = Eye;
+		PanRate = FMath::Lerp(PanRate, FMath::Min(Pan, 20.0), 0.3);
+		if (FirstViewClock >= 8.0 && PanRate > T.F(TEXT("terrain.panning_rate"), 0.4f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_panning"), 2.0f))); }
 		const double S0 = FPlatformTime::Seconds();
 		int32 Built = 0;
 		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }
@@ -1351,7 +1449,7 @@ void AWbTerrain::Tick(float DeltaTime)
 			StreamBuilt = 0; StreamMs = 0.0; StreamGeoMs = 0.0; StreamMeshMs = 0.0; Dropped = 0;
 		}
 	}
-	if (DirtyPlaces.Num() > 0)
+	if (DirtyPlaces.Num() > 0 && GroundSlice < 0 && (!SimBridge || SimBridge->GetTrackRevision() == PlacesTrackRev || TrackReady()))   // perf-cpu: (while the moved square goes to the card, its places wait; and for the railway's new geometry)
 	{
 		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
 		WB_SCOPE(TerrainPlaces);

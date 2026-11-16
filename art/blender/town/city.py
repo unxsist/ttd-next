@@ -44,9 +44,9 @@ def _style(name, era):
     if name == "glass00":         # 1995-2015: blue-green glass in bands, a coloured accent band at every floor
         return dict(zones=glass, band=("m_paint", ref("accent")), band_paint="accent", white=mats.srgb("#2E4A50"), soffit=(0.55, 0.57, 0.58),
                     soffit_slot="m_alu", frame=(0.55, 0.6, 0.62), mull=1.5, lit=0.35, life=0.0, planters=False, slab=0.45, room_w=4.0, furnish_upto=0)
-    if name == "glass15":         # 2008-2030: all glass, slim white mullions, thin slab lines
-        return dict(zones=glass, band=("m_alu", (0.82, 0.84, 0.85)), band_paint=None, white=(0.86, 0.87, 0.88), soffit=(0.7, 0.72, 0.73), soffit_slot="m_alu",
-                    frame=(0.84, 0.86, 0.87), mull=1.35, lit=0.3, life=0.0, planters=False, slab=0.3, room_w=4.0, furnish_upto=0)
+    if name == "glass15":         # 2008-2030: all glass, slim steel-grey mullions, thin slab lines (white piers read beige, 16 Nov)
+        return dict(zones=glass, band=("m_alu", (0.5, 0.53, 0.56)), band_paint=None, white=(0.42, 0.46, 0.5), soffit=(0.5, 0.52, 0.54), soffit_slot="m_alu",
+                    frame=(0.36, 0.4, 0.44), mull=1.35, lit=0.3, life=0.0, planters=False, slab=0.3, room_w=4.0, furnish_upto=0)
     if name == "flats_colour":    # 2000-2029: mid-rise flats, coloured panels between glass, balconies at the corners
         return dict(zones=E._zones_tower(2, "panel", cw=4.4), timber=lambda li, r: ("m_alu", vg.tint(ref("panel_a"), r, 0.03, 0.01)), panel_ref=ref("panel_a"),
                     band=("m_stone_concrete_white", (0.92, 0.91, 0.88)), band_paint=None, white=(0.92, 0.91, 0.88), lit=0.25, life=0.5, planters=True,
@@ -60,7 +60,7 @@ def _style(name, era):
     raise KeyError(name)
 
 
-def build_tower(seed, era, style, X, Y, floors, stages=(), hu=3.4, hl=5.0, crown="plant", corner=None, base=None, apron=True):
+def build_tower(seed, era, style, X, Y, floors, stages=(), hu=3.4, hl=5.0, crown="plant", corner=None, base=None, apron=True, sign=None):
     """A tower or office block. X, Y half sizes; floors above the lobby; stages [(from floor, inset north/east, inset south/west)]
     step the plan back (a skyline silhouette); crown "plant" (flat roof, plant room, aerials), "garden" (a roof garden under
     a white frame with solar glass) or "spire" (a lit mast on a stepped crown); corner "loggia" or "pier"."""
@@ -116,6 +116,25 @@ def build_tower(seed, era, style, X, Y, floors, stages=(), hu=3.4, hl=5.0, crown
         else:
             for (ax, ay) in ((x0 + 1.0, y1 - 1.0), (x1 - 1.0, y0 + 1.5)):
                 E.aerial(g, ax, ay, zt + 0.9, rng, h=3.0, n=3)
+    if (sign if sign is not None else (style != "flats_colour" and floors >= 6)):      # the company's lit name on the crown, on the street face and one side
+        import town_signs
+        k = rng.randrange(1000)
+        old = style in ("curtain60", "concrete75", "brown85")      # a 1960s-80s block carries its name (WREN HOUSE), not a brand
+        kind, asp = ("block", 6.0) if old else ("tower", 5.0)
+        sh_ = min(1.4, max(1.0, (x1 - x0) * 0.07)) if old else min(2.4, max(1.4, (x1 - x0) * 0.12))
+        if crown == "garden":
+            sh_ = min(sh_, 1.7)          # under the crown's white frame
+        zsg = zt + (1.15 if crown == "garden" else 0.95)
+
+        def roof_sign(cx, y, w):        # stands on the roof behind the parapet (fins and balconies stand proud of the wall)
+            w = town_signs.board(g, "signs_city", kind, k, cx, y, zsg, sh_, w=w)
+            g.box((cx - w / 2, y + 0.01, zsg - 0.05), (cx + w / 2, y + 0.16, zsg + sh_ + 0.05), "m_alu", (0.2, 0.21, 0.22), skip=("y0",))
+            for px in (cx - w * 0.35, cx + w * 0.35):
+                g.box((px - 0.06, y + 0.2, zsg - 1.0), (px + 0.06, y + 0.32, zsg + sh_ * 0.8), "m_zinc", GALV)
+        roof_sign((x0 + x1) / 2, y0 + 0.55, min(sh_ * asp, (x1 - x0) - 1.6))
+        g.push(vg.translate(x1 - 0.55, (y0 + y1) / 2, 0.0) @ vg.rot_z(90))
+        roof_sign(0.0, 0.0, min(sh_ * asp, (y1 - y0) - 1.6))
+        g.pop()
     if base == "street":
         E._street_floor(g, P, rng, -X + 0.3, -Y, X - 0.3, Y, zf + hl - 0.3, dp=0.7)
     if apron:
@@ -177,8 +196,9 @@ def build_mall(seed=2002, era="1995"):
     for x in list(np.arange(-X + 2.0, ax0, 6.0)) + list(np.arange(ax1 + 2.0, X, 6.0)):
         g.tube([(x, -Y - 2.2, 0.0), (x, -Y - 2.2, 3.9)], 0.09, "m_alu", (0.82, 0.83, 0.84), segs=8)
     import town_signs
-    for i, cx in enumerate((-X + 8.0, X - 8.0)):
-        town_signs.board(g, "signs_1995", "fascia", 2 * i + rng.randrange(2), cx, -Y - 0.05, 6.3, 1.2, w=9.6)
+    for i, cx in enumerate((-X + 8.0, X - 8.0)):       # the anchor stores (2d's modern high-street brands)
+        town_signs.board(g, "signs_city", "fascia", 3 * i + rng.randrange(3), cx, -Y - 0.05, 6.3, 1.2, w=9.6)
+    town_signs.board(g, "signs_city", "mall", (0, 2)[rng.randrange(2)], 0.0, ay0 - 0.08, az - 2.3, 1.6, w=11.2)     # the centre's name across the atrium
     # the roof: plant rooms, rooflights, a parapet
     T.flat_roof(g, rng, -X, -Y, X, Y, H, H + 0.8, sedum=False, gravel=0.6, coping=(0.7, 0.7, 0.68))
     E.plant_room(g, rng, -12.0, 2.0, -2.0, 10.0, H, 3.0, roof_edge=(-X, -Y, X, Y, H + 0.8))
@@ -195,6 +215,14 @@ def build_mall(seed=2002, era="1995"):
 
 R2, R3 = 7.0, 10.8
 # id: (builder kwargs, footprint, registry: height class, years, population, plot, weight)
+# The GPU budget for a city centre (perf-gpu via world, 16 Nov): at most 6 material slots a building. Concrete, paving,
+# brick and timber become tinted pale concrete; small metal, paint and the dark rooms behind glass become tinted aluminium
+# (glass is opaque in the game, so those rooms are only seen in loggias); the beacon lights as a lit room; roof planting is one.
+MERGE = {"m_stone_concrete": "m_stone_concrete_white", "m_paving": "m_stone_concrete_white", "m_paving_gravel": "m_stone_concrete_white",
+         "m_brick_red": "m_stone_concrete_white", "m_timber_new": "m_stone_concrete_white", "m_timber_clad": "m_stone_concrete_white",
+         "m_matte": "m_alu", "m_zinc": "m_alu", "m_paint": "m_alu", "nosnow_interior": "m_alu", "nosnow_under": "m_alu", "m_solar": "m_alu",
+         "emit_window": "emit_room", "m_sedum": "m_planting", "foliage_grass": "m_planting"}
+
 CITY = {
     # ---- 1958-1990: the first office cores
     "office_1962_curtain_a": (dict(seed=1962, era="1965", style="curtain60", X=15.2, Y=7.0, floors=9, hu=3.3, hl=4.2), [4, 2], (4, 1958, 1989, 120, "centre")),
@@ -217,7 +245,7 @@ CITY = {
     "tower_2024_glass_d": (dict(seed=2024, era="1995", style="glass15", X=R2, Y=R2, floors=28, hu=3.4, hl=6.0, stages=[(24, 1.6, 1.6)], crown="spire"), [2, 2], (6, 2020, 0, 170, "centre")),
     "tower_2046_timber_b": (dict(seed=2046, era="2045", style="timber35", X=R2, Y=R2, floors=26, hu=3.15, hl=5.0, stages=[(20, 2.0, 0.0), (24, 1.6, 1.6)], crown="garden", base="street"), [2, 2], (6, 2035, 0, 160, "centre")),
     "office_2032_white_a": (dict(seed=2032, era="2045", style="white45", X=15.2, Y=R3, floors=8, hu=3.6, hl=6.0, stages=[(7, 0.0, 3.0)], crown="garden", base="street"), [4, 3], (4, 2030, 0, 180, "centre")),
-    "flats_2038_colour_a": (dict(seed=2038, era="2045", style="timber35", X=15.2, Y=7.0, floors=6, hu=3.15, hl=4.0, stages=[(5, 2.0, 0.0)], crown="garden", base="street"), [4, 2], (4, 2030, 0, 70, "housing")),
+    "flats_2038_colour_a": (dict(sign=False, seed=2038, era="2045", style="timber35", X=15.2, Y=7.0, floors=6, hu=3.15, hl=4.0, stages=[(5, 2.0, 0.0)], crown="garden", base="street"), [4, 2], (4, 2030, 0, 70, "housing")),
 }
 
 

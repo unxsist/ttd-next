@@ -595,7 +595,7 @@ bool curve_line(const Map& map, const TrackCurve& c, double step_m, std::vector<
 
 // ---- Whole-map geometry ------------------------------------------------------
 
-void build_track_geometry(const Map& map, const Terrain* terrain, const GeometryOptions& options, TrackGeometry& out) {
+void build_track_geometry(const Map& map, const Terrain* terrain, const GeometryOptions& options, TrackGeometry& out, const std::vector<u32>* tile_list) {
     using namespace track_geom_impl;
     out.lines.clear();
     out.junctions.clear();
@@ -603,9 +603,12 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
 
     // Every piece on the map, in ascending key order.
     std::vector<PieceRef> keys;
-    const u32 tiles = map.tile_count();
-    for (u32 ti = 0; ti < tiles; ++ti) {
+    const u32 tiles = tile_list ? static_cast<u32>(tile_list->size()) : map.tile_count();
+    for (u32 k = 0; k < tiles; ++k) {
+        const u32 ti = tile_list ? (*tile_list)[k] : k;
+        if (ti >= map.tile_count()) continue;
         const Tile& t = map.tile_at(ti);
+        if (t.track == 0 && t.bridge == kAxisNone && t.tunnel == kAxisNone && t.guide == 0) continue;
         for (int p = 0; p < kPieceCount; ++p)
             if ((t.track & (1u << p)) != 0) keys.push_back(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0));
         if (t.bridge != kAxisNone) keys.push_back(make_ref(ti, kLayerBridge, axis_piece(t.bridge), 0));
@@ -614,6 +617,7 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
             if ((t.guide & (1u << p)) != 0) keys.push_back(make_ref(ti, kLayerGuide, static_cast<Piece>(p), 0));
     }
     std::sort(keys.begin(), keys.end());
+    keys.erase(std::unique(keys.begin(), keys.end()), keys.end()); // (a caller's list may name a tile twice)
     const auto index_of = [&](PieceRef r) {
         return static_cast<std::size_t>(std::lower_bound(keys.begin(), keys.end(), ref_key(r)) - keys.begin());
     };

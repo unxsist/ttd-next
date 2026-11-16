@@ -103,7 +103,7 @@
  },
  "paint": {
   "note": "Paint schemes per instance (docs/art/town-colour.md, section 3). sRGB hex (convert to linear for the shader). Row g of an era: 8 schemes; column 0 is what the mesh was authored with. Repainted groups follow the game year less a per-instance lag (0..lag_years from the instance random), never earlier than the building's own era; the others keep the sidecar's paint.era. Drafted by art-town, approved by colour.",
-  "groups": ["door", "joinery", "render", "fascia", "shopfront", "canvas", "iron", "panel_a", "panel_b", "garage", "accent", "trim", "tile", "wallpaint", "ironwork_ind"],
+  "groups": ["door", "joinery", "render", "fascia", "shopfront", "canvas", "iron", "panel_a", "panel_b", "garage", "accent", "trim", "tile", "wallpaint", "ironwork_ind", "brick", "roof"],
   "repaint": ["door", "joinery", "render", "fascia", "shopfront", "canvas", "iron", "garage", "wallpaint"],
   "lag_years": 20,
   "era_years": {"1890": 1850, "1930": 1918, "1965": 1950, "1995": 1990, "2045": 2030},
@@ -123,7 +123,9 @@
      "trim": ["#D6CFBE", "#CFC5AE", "#C2B08A", "#D6CFBE", "#BFB6A4", "#D0C6AE", "#C9BC9A", "#D6CFBE"],
      "tile": ["#3A5A44", "#5A2E2A", "#6A4A2E", "#2E4A5A", "#B8A27A", "#3A5A44", "#4A3A2E", "#7A6A4A"],
      "wallpaint": ["#D3CCBD", "#C9BFA8", "#BFB39A", "#D6D0C0", "#D8C49A", "#CFC5AE", "#D9B8A8", "#D3CCBD"],
-     "ironwork_ind": ["#3A4A3A", "#5A2B26", "#2A2C30", "#4A4E52", "#5A2B26", "#3A4A3A", "#6A5A44", "#2A2C30"]
+     "ironwork_ind": ["#3A4A3A", "#5A2B26", "#2A2C30", "#4A4E52", "#5A2B26", "#3A4A3A", "#6A5A44", "#2A2C30"],
+     "brick": ["#B4B4B4", "#C2AEA2", "#A2A2A8", "#C6B99C", "#A4A0A0", "#BCADAA", "#B9B3A6", "#A99F99"],
+     "roof": ["#B4B4B4", "#A6ABB6", "#A2A2A2", "#C2B4A6", "#AFA69A", "#C0C0BE", "#A3A9A2", "#B9ACA3"]
    },
    "1930": {
      "door": ["#3E6A48", "#2A2C30", "#7A2E2A", "#5A7A9A", "#C9A043", "#3E6A48", "#5A3A2A", "#2E4A6A"],
@@ -134,13 +136,15 @@
      "canvas": ["#4E6E52", "#C8B890", "#9A4A3A", "#4E5E7A", "#C99A3A", "#4E6E52", "#7A5A3A", "#BFAF88"],
      "iron": ["#2A2C30", "#3E6A48", "#2A2C30", "#4A4E52", "#D8D2C2", "#2A2C30", "#3E6A48", "#2A2C30"],
      "panel_a": ["#3E6A48", "#C9B89A", "#2E4A6A", "#7A2E2A", "#C9A043", "#5A7A6A", "#2A2C30", "#C9B89A"],
-     "panel_b": ["#D8D2C2", "#3E6A48", "#D8D2C2", "#D8CBA6", "#2A2C30", "#D8D2C2", "#D8CBA6", "#3E6A48"],
+     "panel_b": ["#D8D2C2", "#3E6A48", "#D8CBA6", "#7A2E2A", "#2A2C30", "#D8D2C2", "#5A7A6A", "#3E6A48"],
      "garage": ["#3E6A48", "#D8D2C2", "#5A3A2A", "#2E4A6A", "#7A2E2A", "#3E6A48", "#D8CBA6", "#5A3A2A"],
      "accent": ["#3E6A48", "#2A2C30", "#2E4A6A", "#7A2E2A", "#3E6A48", "#C9A043", "#5A7A6A", "#2A2C30"],
      "trim": ["#D8D2C2", "#D8CBA6", "#D2C7AE", "#D8D2C2", "#C8BEA6", "#D8D2C2", "#D6CCB4", "#D8D2C2"],
      "tile": ["#D8CBA6", "#3E6A48", "#2A2C30", "#C9B89A", "#5A7A6A", "#7A2E2A", "#D8CBA6", "#2E4A6A"],
      "wallpaint": ["#D8D2C2", "#D2C7AE", "#C8BEA6", "#D8D0BC", "#CBD0C4", "#D8D2C2", "#D6C6AA", "#E0D4A8"],
-     "ironwork_ind": ["#3E5A4A", "#2A2C30", "#5A2B26", "#5A6066", "#3E5A4A", "#2A2C30", "#6A6A60", "#3E5A4A"]
+     "ironwork_ind": ["#3E5A4A", "#2A2C30", "#5A2B26", "#5A6066", "#3E5A4A", "#2A2C30", "#6A6A60", "#3E5A4A"],
+     "brick": ["#B4B4B4", "#C2AEA2", "#A2A2A8", "#C6B99C", "#A4A0A0", "#BCADAA", "#B9B3A6", "#A99F99"],
+     "roof": ["#B4B4B4", "#A6ABB6", "#A2A2A2", "#C2B4A6", "#AFA69A", "#C0C0BE", "#A3A9A2", "#B9ACA3"]
    },
    "1965": {
      "door": ["#C8642A", "#C9A03A", "#2E6A6A", "#6A9AC0", "#D8D2C4", "#6A7A3A", "#5A3A2A", "#A83A2A"],
@@ -151,13 +155,15 @@
      "canvas": ["#C8642A", "#C9A03A", "#2E6A6A", "#A83A2A", "#6A7A3A", "#D8D2C4", "#5A3A2A", "#2E5A8A"],
      "iron": ["#2A2C30", "#6A9AC0", "#C8642A", "#D8D4CA", "#2E6A6A", "#2A2C30", "#C9A03A", "#5A3A2A"],
      "panel_a": ["#2E6A8A", "#C9A03A", "#C8642A", "#5A8A5A", "#A83A2A", "#D8D2C4", "#6A7A3A", "#3A5A7A"],
-     "panel_b": ["#D8D2C4", "#5A3A2A", "#D8D2C4", "#C9A03A", "#D8D2C4", "#2E6A8A", "#D8D2C4", "#C8642A"],
+     "panel_b": ["#D8D2C4", "#C8642A", "#2E6A8A", "#C9A03A", "#5A8A5A", "#A83A2A", "#6A9AC0", "#E0D09A"],
      "garage": ["#C8642A", "#2E6A6A", "#D8D4CA", "#C9A03A", "#6A9AC0", "#A83A2A", "#6A7A3A", "#5A3A2A"],
      "accent": ["#2E6A8A", "#C8642A", "#C9A03A", "#2E6A6A", "#A83A2A", "#5A8A5A", "#D8D2C4", "#3A5A7A"],
      "trim": ["#D2CFC6", "#D8D4CA", "#C8C2B4", "#D2CFC6", "#D6D0BE", "#D2CFC6", "#C9C4B6", "#D8D4CA"],
      "tile": ["#2E6A8A", "#C9A03A", "#C8642A", "#5A8A5A", "#D8D2C4", "#A83A2A", "#6A7A3A", "#3A5A7A"],
      "wallpaint": ["#D6D2C8", "#E0DACA", "#D2CFC6", "#D8D0BC", "#C8D4C0", "#DAD2C0", "#D6D2C8", "#CFC8B8"],
-     "ironwork_ind": ["#2E5A8A", "#C9A03A", "#A83A2A", "#2E6A4A", "#D8D2C4", "#C8642A", "#5A6066", "#2E5A8A"]
+     "ironwork_ind": ["#2E5A8A", "#C9A03A", "#A83A2A", "#2E6A4A", "#D8D2C4", "#C8642A", "#5A6066", "#2E5A8A"],
+     "brick": ["#B4B4B4", "#C2AEA2", "#A2A2A8", "#C6B99C", "#A4A0A0", "#BCADAA", "#B9B3A6", "#A99F99"],
+     "roof": ["#B4B4B4", "#A6ABB6", "#A2A2A2", "#C2B4A6", "#AFA69A", "#C0C0BE", "#A3A9A2", "#B9ACA3"]
    },
    "1995": {
      "door": ["#DDDBD4", "#DDDBD4", "#2B4A3C", "#22324A", "#6A2226", "#2A2C30", "#DDDBD4", "#5A6A7A"],
@@ -168,13 +174,15 @@
      "canvas": ["#1E3A6A", "#A82A2A", "#2E6A3A", "#C99A2A", "#4A5A6A", "#D8D4CA", "#6A2226", "#C8642A"],
      "iron": ["#2A2C30", "#4A4E52", "#2B4A3C", "#22324A", "#B8B6AE", "#2A2C30", "#6A2226", "#2A2C30"],
      "panel_a": ["#A8563A", "#3A5A8A", "#C9A03A", "#5A7A5A", "#A82A2A", "#B8B6AE", "#C8642A", "#4A6A8A"],
-     "panel_b": ["#D8D2C2", "#D8D4CA", "#3A5A8A", "#D8D2C2", "#B8B6AE", "#3A5A8A", "#D8D2C2", "#A8563A"],
+     "panel_b": ["#D8D2C2", "#3A5A8A", "#C9A03A", "#A8563A", "#5A7A5A", "#B8B6AE", "#A82A2A", "#4A6A8A"],
      "garage": ["#DDDBD4", "#DDDBD4", "#4A4E52", "#22324A", "#6A2226", "#B8B6AE", "#2B4A3C", "#DDDBD4"],
      "accent": ["#3A5A8A", "#A82A2A", "#C9A03A", "#2E6A3A", "#4A4E52", "#A8563A", "#B8B6AE", "#22324A"],
      "trim": ["#DAD4C4", "#DDDBD4", "#D8C8A8", "#DAD4C4", "#D2D2CC", "#DDDBD4", "#CFC9B8", "#DAD4C4"],
      "tile": ["#A8563A", "#3A5A8A", "#C9A03A", "#5A7A5A", "#A82A2A", "#B8B6AE", "#C8642A", "#4A6A8A"],
      "wallpaint": ["#DAD4C4", "#D8C8A8", "#E0D8C6", "#C9B08A", "#D2D2CC", "#C49A7A", "#D8D0C0", "#C8C8C0"],
-     "ironwork_ind": ["#3A5A8A", "#C9A03A", "#A82A2A", "#4A4E52", "#2E6A3A", "#B8B6AE", "#C8642A", "#3A5A8A"]
+     "ironwork_ind": ["#3A5A8A", "#C9A03A", "#A82A2A", "#4A4E52", "#2E6A3A", "#B8B6AE", "#C8642A", "#3A5A8A"],
+     "brick": ["#B4B4B4", "#C2AEA2", "#A2A2A8", "#C6B99C", "#A4A0A0", "#BCADAA", "#B9B3A6", "#A99F99"],
+     "roof": ["#B4B4B4", "#A6ABB6", "#A2A2A2", "#C2B4A6", "#AFA69A", "#C0C0BE", "#A3A9A2", "#B9ACA3"]
    },
    "2045": {
      "door": ["#B86A4A", "#7A8A6A", "#C9A04A", "#8A7A64", "#2E4A8A", "#4A4E52", "#D86A5A", "#2E5A5A"],
@@ -185,13 +193,15 @@
      "canvas": ["#C9A04A", "#B86A4A", "#7A8A6A", "#2E5A5A", "#D8D0C0", "#D86A5A", "#2E4A8A", "#8A7A64"],
      "iron": ["#3A3C3E", "#3A3C3E", "#8A8A80", "#2E5A5A", "#B86A4A", "#3A3C3E", "#7A8A6A", "#3A3C3E"],
      "panel_a": ["#B86A4A", "#7A8A6A", "#C9A04A", "#2E4A8A", "#B8A88A", "#D86A5A", "#2E5A5A", "#A89A80"],
-     "panel_b": ["#D4CEC2", "#D4CEC2", "#B8A88A", "#D4CEC2", "#3A3C3E", "#D4CEC2", "#B8A88A", "#D4CEC2"],
+     "panel_b": ["#D4CEC2", "#8A9A7A", "#C98A5A", "#5A7A8A", "#3A3C3E", "#B8A070", "#A85A4A", "#6A8A6A"],
      "garage": ["#B8A88A", "#3A3C3E", "#7A8A6A", "#B86A4A", "#2E5A5A", "#C9A04A", "#8A8A80", "#B8A88A"],
      "accent": ["#C9A04A", "#B86A4A", "#2E5A5A", "#7A8A6A", "#2E4A8A", "#D86A5A", "#B8A88A", "#3A3C3E"],
      "trim": ["#D4CEC2", "#D8D2C6", "#C9C4B8", "#D4CEC2", "#CFC8BA", "#D4CEC2", "#C9C4B8", "#D8D2C6"],
      "tile": ["#B86A4A", "#2E5A5A", "#C9A04A", "#7A8A6A", "#D86A5A", "#2E4A8A", "#B8A88A", "#8A8A80"],
      "wallpaint": ["#D4CEC2", "#C9A88A", "#C8C4A8", "#D8CCAE", "#C2C4BE", "#E0D8CA", "#C9B49A", "#D0C8BA"],
-     "ironwork_ind": ["#3A3C3E", "#2E5A5A", "#C9A04A", "#7A8A6A", "#B86A4A", "#C9C4B8", "#2E4A8A", "#3A3C3E"]
+     "ironwork_ind": ["#3A3C3E", "#2E5A5A", "#C9A04A", "#7A8A6A", "#B86A4A", "#C9C4B8", "#2E4A8A", "#3A3C3E"],
+     "brick": ["#B4B4B4", "#C2AEA2", "#A2A2A8", "#C6B99C", "#A4A0A0", "#BCADAA", "#B9B3A6", "#A99F99"],
+     "roof": ["#B4B4B4", "#A6ABB6", "#A2A2A2", "#C2B4A6", "#AFA69A", "#C0C0BE", "#A3A9A2", "#B9ACA3"]
    }
   }
  },

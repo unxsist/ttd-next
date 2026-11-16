@@ -144,7 +144,7 @@ Peak video memory 7.8 to 8.4 GB (card 12.6 GB with everything else), commit 15.3
   under the FreeSync floor (48 Hz) come almost all from there (`perf-cpu`).
 - The GPU's own spikes: p99 19.5 ms and single frames of 30 ms at cuts and fast zooms (streaming, Lumen's surface cache
   catching up). The governor reacts after two frames over; a cut is one frame. Next: those spikes, then the base pass.
-- This build logs the governor's resolution as 100 % throughout (the logging fix earlier came after it), so the
+- This build logs the governor's resolution as 100 % throughout (the logging fix 791fc81d came after it), so the
   "GPU, gov" column is the evidence that it acts: it only differs where the GPU was over budget (zooming).
 
 ## Where the GPU goes now (ProfileGPU on the busy 1965 region, Development, new Ultra)
@@ -162,7 +162,7 @@ Peak video memory 7.8 to 8.4 GB (card 12.6 GB with everything else), commit 15.3
 | Nanite::VisBuffer | 0.4 | 0.9 | | |
 
 - The ground's shader is the biggest single cost, and it grows as the camera rises. `colour` (its owner) wrote a level
-  of detail by metres per pixel (pass5/colour earlier), being measured now, and a build option for variable-rate
+  of detail by metres per pixel (pass5/colour 9a2ad184), being measured now, and a build option for variable-rate
   shading on it.
 - The sea and rivers are drawn as 1.5 M quads of 16 m. Merging the open water into large quads would save most of
   their 0.9 ms (a job for whoever owns `AWbTerrain::BuildWater`; noted, not started).
@@ -178,10 +178,80 @@ Peak video memory 7.8 to 8.4 GB (card 12.6 GB with everything else), commit 15.3
 
 Lumen at High saves 1 to 2 ms: a candidate for the High preset (stills first). Fewer card captures change nothing measurable.
 
-## Next
+## Triangle budgets for crowds and vehicles (16 November)
 
-1. Stills side by side at 3440 x 1440 (Ultra, software Lumen with ray tracing off, 75 % and 67 %) in
-   the working notes.
-2. A new Ultra: whatever keeps the picture. Then the governor (dynamic resolution, from 60 % to 100 %, holding the
-   display's refresh; `WbGraphics::SetGovernor`) measured through zooms and cuts.
-3. The presets, each measured at 3440 x 1440 and 1920 x 1080 (`docs/perf/presets.md`).
+From the ProfileGPU dumps of the busy 1965 region at 3440 x 1440: the non-Nanite base pass is 13 to 44 draws and
+0.04 to 0.3 M triangles, and Nanite draws the rest (6 to 7 M triangles a frame in all).
+
+- **Vehicles (trains, road vehicles, ships, aircraft) are Nanite** (the importer turns it on for everything but the
+  people). At the game camera Nanite draws a vehicle with a few hundred to a few thousand triangles whatever its
+  source has, so **art-road's 20 to 44 k lorries and 12 to 16 k cars are fine**: their cost is memory (streaming
+  pool, disk) and the number of material slots, not triangles. Budget: up to about 50 k triangles for a road vehicle,
+  80 k for a locomotive, and **at most 6 material slots** (each slot is a shading bin in Nanite's base pass).
+- **People are not Nanite** (vertex-animated). 2,890 triangles at LOD0, with LOD1 (~500) and LOD2 (~140) since
+  art-people's people_lods.sh; the instanced meshes pick the LOD per person on the GPU. Budget: LOD0 at most 3 k,
+  and every figure kind needs its LODs. A figure without LODs, drawn 2,000 times at the default view, costs about
+  6 M triangles in the base pass and the shadow pass: about 1.5 to 2 ms.
+- **Moving instances must pass their previous transforms every frame** (see the motion vectors note: a component
+  with per-instance previous transforms that is updated without them keeps the transform it was added with, and
+  TSR smears it).
+
+## v0.5d (Shipping, main earlier): the gate, busy 1965
+
+3440 x 1440, Ultra, interface on, uncapped, governor off then on: every path averages 61 to 83 fps (close 81,
+default 73, fully out 61, panning 65, zooming 62, platform 82, high street 76, train 76, plane 66). Game thread
+6 to 13 ms, GPU 10.8 to 15.3 ms. Still failing the gate on single frames: 407 of 16,353 frames over 25 ms, worst
+1.2 s once. Those slow frames are not explained by any thread: median 31.6 ms against GPU 12.1, game 11.5,
+render 5.7 ms; so they wait on something else (the present in an uncapped borderless window, or a pipeline state
+being created). The next run measures as the player plays (vsync on, the governor on).
+
+## The FreeSync floor, as the player plays (16 November and; WaybillPerf3, Shipping, busy 1965)
+
+Same load, paths flown four times: vsync on (as v0.5 shipped), vsync off with the rate capped at 59 and at 60, vsync on again.
+
+| Path | vsync on: fps / frames under 48 Hz | cap 59: fps / under 48 Hz | cap 60 |
+|---|---|---|---|
+| default (900 m) | 53.1 / 6 | 58.6 / 6 | 59.9 / 1 |
+| fully out | 52.9 / 3 | 58.5 / 1 | 59.7 / 3 |
+| zooming | 52.9 / 30 | 50.7 / 4 (one 1.3 s hitch) | 51.7 / 26 |
+| high street | 52.9 / 91 | 58.7 / 8 | 52.3 / 42 |
+| following a train | 52.9 / 97 | 58.9 / 1 | 59.9 / 2 |
+
+- With vsync on the game holds a steady 52.9 fps although a frame takes the GPU 11.5 to 15 ms: the frames are
+  paced by vsync in a borderless window (FreeSync shows them at 53 Hz). Frames under the floor come in bursts.
+- Vsync off with the rate capped one under the refresh holds 59 inside FreeSync's range (no tearing there).
+- **Now the default** (fea2dc62): `bUseVSync=False`, and `t.MaxFPS` = the display's refresh - 1 when the player set
+  no cap. The governor's cut anticipation (92fddfe7) took the GPU's worst frame from 22 to 16 ms in the same scene.
+
+## v0.5f (16 November, Shipping, main 56b8a172): the gate as played
+
+Busy 1965, 3440 x 1440, Ultra, interface on, vsync off, cap 59, governor on (the new defaults). Close, default, fully
+out, zooming, high street and platform, each flown three times (colour's ground LOD on, off, on):
+
+- Every path holds 57.5 to 58.9 fps (the cap); overall 58.3. GPU 10.8 to 14.3 ms (p99 15.7, worst 17.4); game thread
+  8.0 ms (p99 20, worst 92).
+- 97 of 15,397 frames over 25 ms (0.6 %), 256 under the 48 Hz floor (1.7 %, mostly just after cuts); worst 93 ms.
+  v0.5d on the same paths: 2.5 % over 25 ms, worst 1,230 ms.
+- The ground LOD (`ground.lod` 1 / 0 / 1): GPU 11.1 / 11.2 / 10.8 close, 11.8 / 11.7 / 11.6 at 900 m, 14.3 / 14.3 / 14.2
+  fully out: no measurable difference (unconfirmed whether the switch reaches the material live in Shipping).
+- The strict gate still fails on the 0.6 %: game-thread spikes and cuts.
+
+## Next (where perf-gpu stands, 16 November)
+
+Done and on main or handed over: Ultra's light (Lumen on distance fields, ray tracing off), TSR history 100 %, the
+governor (dynamic resolution on the card's time, on by default) with cut anticipation, the motion vectors of ships,
+aircraft and road vehicles, FreeSync defaults (vsync off, cap at refresh - 1), the gate (`tools/perf/gate.sh`),
+presets at 3440 x 1440, CostMs.
+
+Still to do, biggest first:
+1. **The ground's shader** (M_Terrain, colour's): 3 to 4 ms close and at 900 m, 6.7 ms fully out. colour's level of
+   detail (Tune7, `ground.lod`) is on main; its A/B runs on v0.5e. At 900 m a pixel is 0.07 m, so the LOD helps the far
+   view only; for 900 m try the variable-rate shading build (WB_TERRAIN_SHADING_RATE 2x2) with stills at 140 m and 900 m.
+2. **Slow frames that no thread explains** (uncapped: median 31.6 ms while GPU 12, game 11.5, render 5.7): present
+   pacing or pipeline-state creation. Needs a Development CSV run with RHI thread and PSO stats (perf-cpu's columns).
+3. **Water drawn as 1.5 M quads** (3.15 M triangles, 0.9 ms): merge the open water into large quads in
+   `AWbTerrain::BuildWater` (all at one level; watch for cracks at T-junctions).
+4. **Presets at 1920 x 1080** (Ultra measured: 108 fps mean; High, Medium, Low held tonight), then per-switch costs
+   for Medium and Low (CostMs).
+5. Lumen at High for the High preset needs stills before it is Ultra's (1.5 ms).
+6. Vegetation pop-in (perf-cpu's) will spend GPU: re-gate after it lands.

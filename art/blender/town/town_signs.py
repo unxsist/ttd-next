@@ -24,6 +24,9 @@ ATLASES = {
     "signs_1930": [("fascia", "fascias_1930", 5, (1010, 126)), ("poster", "posters_1930", 6, (400, 200)), ("enamel", "enamel_1930", 14, (180, 180))],
     "signs_1965": [("fascia", "fascias_1965", 5, (1010, 126)), ("mural", "murals", 4, (300, 450)), ("poster", "posters_1965", 6, (400, 200))],
     "signs_1995": [("fascia", "fascias_1995", 5, (1010, 126)), ("poster", "posters_1995", 6, (400, 200))],
+    # the modern city (night 4): crown signs, high-street brands, the mall's name, tower-block names
+    "signs_city": [("tower", "tower_tops", 8, (496, 99)), ("fascia", "fascias_modern_a", 5, (1010, 126)), ("fascia", "fascias_modern_b", 5, (1010, 126)),
+                   ("mall", "mall_signs", 4, (1010, 144)), ("block", "block_names_60s", 8, (496, 83))],
     "signs_2045": [("fascia", "fascias_2045", 5, (1010, 126)), ("poster", "posters_2045", 6, (400, 200))],
     # what is seen behind and in front of shops: window displays (lit, no glass), market crates from above, painted works names
     "display_1890": [("window", "windows_1890", 8, (498, 332)), ("crate", "market_crates", 16, (248, 165)),

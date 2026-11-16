@@ -224,6 +224,26 @@ namespace wba
 			Edges(c, 0.001, 0.05);
 			out.push_back(std::move(c));
 		}
+		// space (audio, night 4): the launch's countdown, a soft electronic beep a second and a longer tone at zero
+		{
+			Clip c = Make("space/beep", 0.32);
+			Tone(c, 0.0, 1046.5, 0.5, 0.005, 0.07);
+			Tone(c, 0.0, 2093.0, 0.06, 0.005, 0.03);
+			Tone(c, 0.0, 1049.0, 0.2, 0.005, 0.07);
+			Normalise(c, Db(-20.0f));
+			Edges(c, 0.001, 0.05);
+			out.push_back(std::move(c));
+		}
+		{
+			Clip c = Make("space/beep_long", 2.2);
+			Tone(c, 0.0, 1046.5, 0.5, 0.008, 0.55);
+			Tone(c, 0.0, 2093.0, 0.05, 0.008, 0.2);
+			Tone(c, 0.0, 1049.0, 0.2, 0.008, 0.55);
+			Tone(c, 0.0, 523.25, 0.18, 0.02, 0.5);
+			Normalise(c, Db(-18.0f));
+			Edges(c, 0.001, 0.2);
+			out.push_back(std::move(c));
+		}
 		{
 			// A soft mallet, three notes rising: the partials of a bar (1, 2.76, 5.4), the upper ones short.
 			Clip c = Make("ui/news", 0.8);

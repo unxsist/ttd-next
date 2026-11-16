@@ -181,6 +181,7 @@ std::string why_train(const Snapshot& s, const present::TrainView& t) {
         return "Stuck: this train and " + other + " are each waiting for the other to move." + way;
     }
     case WaitReason::Stopped: return "Stopped.";
+    case WaitReason::Crashed: return "Crashed: no signal kept it apart from the other train. The wreck blocks the line until it is cleared; signals between stations prevent this.";
     case WaitReason::BrokenDown:
         return "Broken down. It will limp on at half speed in a moment" +
                (t.age_years >= t.life_years ? ": at " + num(t.age_years) + " years it is past its working life of " + num(t.life_years) + ", and old trains fail more often." : std::string("."));
@@ -341,6 +342,8 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::AirportsTooClose: return "The airports of an air line must be at least 2 km apart: for a shorter hop a train or a bus does better.";
     case Err::AircraftUsingIt: return "An aircraft is on this airport or on its way to it. Send it elsewhere first.";
     case Err::NotAnAirport: return "That station has no airport.";
+    case Err::PlatformNotStraight: return "Platforms run north-south or east-west for now: use the straight station ground beside the town, or lay a straight run for it.";
+    case Err::PlatformOnCurve: return "A wide curve runs here: a platform stands on straight track. Put it before or after the curve.";
     case Err::ClimbTooSteep:
         return "The two ends are " + num(n1) + " m apart in height; this route can climb at most " + num(n2) +
                " m at this gradient. Make the route longer, or start or end it at a level it can reach.";

@@ -3,6 +3,7 @@
 // Marlvale or from a county made from a seed; the world under the main menu and its drifting camera.
 #include "Ui/WbUiSubsystem.h"
 #include "WbLoading.h"
+#include "Ui/WbUiLang.h"
 #if __has_include("WbRegionMaker.h")
 #include "WbRegionMaker.h"      // perf-cpu: the region made for any year on its own thread
 #define WB_UI_REGION_MAKER 1
@@ -50,6 +51,7 @@
 #include <string>
 
 bool GWbUiInGame = false;
+double GWbNewGameAt = -1.0;      // night 4: when a new game (county, region, showcase) was asked for: its world gets the crash rule
 FString GWbUiNote;
 bool GWbUiMenuFellBack = false;
 
@@ -130,10 +132,10 @@ namespace
 		{ TEXT("panSpeed"), &FWbSettings::PanPct }, { TEXT("turnSpeed"), &FWbSettings::TurnPct }, { TEXT("zoomSpeed"), &FWbSettings::ZoomPct },
 		{ TEXT("autosaveMonths"), &FWbSettings::AutosaveMonths }, { TEXT("startSpeed"), &FWbSettings::StartSpeed }, { TEXT("units"), &FWbSettings::Units },
 		{ TEXT("master"), &FWbSettings::Master }, { TEXT("music"), &FWbSettings::Music }, { TEXT("effects"), &FWbSettings::Effects }, { TEXT("ambience"), &FWbSettings::Ambience },
-		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds } };
+		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds }, { TEXT("language"), &FWbSettings::Language } };
 	const FBoolField BoolFields[] = {
 		{ TEXT("vsync"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
-		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh } };
+		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh }, { TEXT("guide"), &FWbSettings::bGuide }, { TEXT("crashes"), &FWbSettings::bCrashes } };
 
 	bool ReadSettings(FWbSettings& S)
 	{
@@ -377,7 +379,10 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 				uint32 Hz = 0;
 				const FIntPoint Desk = Gus->GetDesktopResolution();
 				if (RHIGetAvailableResolutions(Modes, false)) { for (const FScreenResolutionRHI& M : Modes) { if (int32(M.Width) == Desk.X && int32(M.Height) == Desk.Y) { Hz = FMath::Max(Hz, M.RefreshRate); } } }
+				// perf-gpu (night 4): without vsync one frame under the refresh keeps a FreeSync/G-Sync monitor in its range
+				// (59 steady on the build PC, where vsync held 53); with vsync the refresh itself.
 				Cap = Hz > 0 ? float(Hz) : 60.0f;
+				if (!S.bVSync) { Cap -= 1.0f; }
 			}
 			Gus->SetFrameRateLimit(Cap);
 			Gus->SetVSyncEnabled(S.bVSync);
@@ -388,7 +393,12 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 	}
 	// Quality pass: the frame-time governor is on unless the player turned it off, so it is set at every start (perf-gpu
 	// owns what it does: WbGraphics::SetGovernor).
-	if (Tab == -1 || Tab == 0) { WbGraphics::SetGovernor(S.bHoldRefresh, 0.0f, S.MinScreenPct); }
+	if (Tab == -1 || Tab == 0)
+	{
+		WbGraphics::SetGovernor(S.bHoldRefresh, 0.0f, S.MinScreenPct);
+		// "No limit" means no limit: the governor puts a refresh - 1 cap wherever the limit is 0 (perf-gpu).
+		if (S.FrameCap == -1 && Wants(0)) { if (IConsoleVariable* MaxFps = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) { MaxFps->Set(0.0f, ECVF_SetByCode); } }
+	}
 	// big maps and memory: a player who never chose graphics gets the preset for the card's memory (an 8 GB card Medium,
 	// 12 GB High); the game as it was made needs 14 GB or more. The settings screen then shows that preset.
 	if (bStart && (S.Chosen & 2) == 0 && !bOffscreen)
@@ -432,7 +442,15 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 		SetTune(TEXT("life.shadows"), Li == 0 ? 0.0f : TuneBase(TEXT("life.shadows"), 1.0f));
 		UE_LOG(LogWb, Display, TEXT("LogWb: interface: graphics: shadows %d, light %d, cover %d (density %.2f), life %d, edges %d, distance %d"), S.Shadows, S.Gi, S.Cover, FWbTune::Get().F(TEXT("cover.density"), 1.0f), S.Life, S.Aa, S.ViewDist);
 	}
-	if (Tab == -1 || Tab == 2) { Ui->ApplyInterfaceSettings(); }
+	if (Tab == -1 || Tab == 2)
+	{
+		// Night 4: the language. Not chosen yet: the computer's (Dutch on a Dutch Windows), English otherwise.
+		int32 Lang = S.Language;
+		if (Lang < 0) { Lang = FPlatformMisc::GetDefaultLocale().StartsWith(TEXT("nl")) ? 1 : 0; }
+		const TArray<TPair<FString, FString>>& Langs = WbLanguages();
+		WbSetLanguage(Langs.IsValidIndex(Lang) ? Langs[Lang].Key : FString(TEXT("en")));
+		Ui->ApplyInterfaceSettings();
+	}
 	if (Tab == -1 || Tab == 3)
 	{
 		// The camera reads its speeds every frame.
@@ -620,6 +638,7 @@ bool FWbUi::bRegionMaker = WB_UI_REGION_MAKER != 0;
 
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
+	GWbNewGameAt = FPlatformTime::Seconds();
 #if WB_UI_REGION_MAKER
 	if (A.A == TEXT("region") && A.List.IsValidIndex(2))
 	{
@@ -969,8 +988,45 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 		return true;
 	case EWbAct::Continue:
 	case EWbAct::QuickLoad:
+		GWbNewGameAt = -1.0;
 		return Load(Ui->Saves.Num() > 0 ? &Ui->Saves[0] : nullptr);
-	case EWbAct::Load: return Load(Find(Action.Text));
+	case EWbAct::Load:
+		if (Action.A == TEXT("showcase"))
+		{
+			// Night 4: a showcase game (fleet's, content/showcase) is copied among the player's saves, with its view and
+			// name, and loaded like any other: the player plays on in the copy, the showcase stays as it was.
+			const TSharedPtr<FJsonObject> J = ReadJson(Action.Text);
+			FString Save;
+			if (!J.IsValid() || !J->TryGetStringField(TEXT("save"), Save)) { OutProblem = TEXT("That showcase game could not be read."); return false; }
+			const int32 Year = int32(J->GetNumberField(TEXT("year")));
+			const FString Base = FString::Printf(TEXT("Showcase_%d"), Year);
+			const FString From = FPaths::GetPath(Action.Text) / Save;
+			if (IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".wbsave"))), *From) != COPY_OK) { OutProblem = TEXT("That showcase game could not be copied."); return false; }
+			FString Title, Map;
+			J->TryGetStringField(TEXT("title"), Title);
+			if (!J->TryGetStringField(TEXT("map"), Map)) { Map = TEXT("Region"); }
+			const TSharedPtr<FJsonObject> Side = MakeShared<FJsonObject>();
+			Side->SetStringField(TEXT("name"), FString::Printf(TEXT("Showcase, %d"), Year));
+			Side->SetStringField(TEXT("map"), Map);
+			const TSharedPtr<FJsonObject>* View = nullptr;
+			if (J->TryGetObjectField(TEXT("view"), View)) { Side->SetObjectField(TEXT("view"), *View); }
+			FString Out;
+			FJsonSerializer::Serialize(Side.ToSharedRef(), TJsonWriterFactory<>::Create(&Out));
+			FFileHelper::SaveStringToFile(Out, *(FWbSimBridge::SaveDir() / (Base + TEXT(".json"))));
+			FString Pic;
+			if (J->TryGetStringField(TEXT("picture"), Pic) && FPaths::FileExists(FPaths::GetPath(Action.Text) / Pic)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *(FPaths::GetPath(Action.Text) / Pic)); }
+			else if (!Action.B.IsEmpty() && FPaths::FileExists(Action.B)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *Action.B); }
+			ListSaves();
+			// v0.6 (integrator): a showcase keeps its own rule (off). Its lines were checked in the core without crashes;
+			// started with crashes on, trains collided within seconds of loading ("Train 24 crashed into Train 32", 1943 and 2004).
+			GWbNewGameAt = -1.0;
+			const FWbSaveInfo* Copy = Find(Base);
+			if (!Copy) { OutProblem = TEXT("That showcase game could not be copied."); return false; }
+			// Load() below clears nothing of this; a plain load of a save clears it (case Continue/Load)
+			return Load(Copy);
+		}
+		GWbNewGameAt = -1.0;      // a saved game keeps its own rules
+		return Load(Find(Action.Text));
 	case EWbAct::Save: return SaveGame(Action.Text, Action.A, Action.B, OutProblem);
 	case EWbAct::DeleteSave: return DeleteSave(Action.Text, OutProblem);
 	case EWbAct::Preview: AskPreview(Action.List.Num() > 0 ? Action.List[0] : 0); return true;

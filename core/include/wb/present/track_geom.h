@@ -110,7 +110,10 @@ class Terrain;
 
 // Builds the geometry of all track on the map. `terrain` (optional) is only
 // used to find tunnel portals.
-void build_track_geometry(const Map& map, const Terrain* terrain, const GeometryOptions& options, TrackGeometry& out);
+// `tiles` (optional): the indices (Map::tile_index) of every tile that may hold track, a bridge, a tunnel or a
+// guideway, in any order; the others are not looked at (a 32 km map has 16.7 million tiles, its railway a few
+// thousand: a caller that keeps that list saves a pass over the whole map). The result is the same.
+void build_track_geometry(const Map& map, const Terrain* terrain, const GeometryOptions& options, TrackGeometry& out, const std::vector<u32>* tiles = nullptr);
 
 // A big curve's centre line from its node A to its node B (docs/core/api.md 8.1), in plan metres,
 // a point every `step_m` or closer: for the ghost of a plan (Plan::curves) before it is built.

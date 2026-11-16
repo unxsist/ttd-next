@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Direction A: dock and inspector</title>
+<link rel="stylesheet" href="revisit.css">
+<style>
+/* A: everything has a fixed home. Building on the left (a labelled dock, then the mode's tools as a named list),
+   the thing you clicked on the right (one docked inspector), the company across the top. Nothing floats. */
+.top { left: 0; right: 0; top: 0; height: 40px; border-radius: 0; border-width: 0 0 1px 0; display: flex; align-items: center; padding: 0 12px; gap: 14px; }
+.top .co { font-weight: 600; font-size: 14px; }
+.top .money { font-size: 15px; font-weight: 600; }
+.dock { left: 8px; top: 48px; width: 64px; padding: 4px; display: flex; flex-direction: column; gap: 2px; }
+.dock .it { height: 52px; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-2); position: relative; }
+.dock .it span { font-size: 11px; font-weight: 500; line-height: 13px; }
+.dock .it.on { background: var(--select); color: var(--accent-text); }
+.dock .it.on::before { content: ""; position: absolute; left: -4px; top: 10px; bottom: 10px; width: 2px; border-radius: 0 2px 2px 0; background: var(--accent); }
+.dock .gap { height: 1px; background: var(--line); margin: 5px 6px; }
+.tools { left: 80px; top: 48px; width: 300px; padding: 0 0 8px; }
+.tools h3 { margin: 0; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.tool { display: grid; grid-template-columns: 28px 1fr auto; column-gap: 10px; padding: 8px 12px; align-items: center; }
+.tool .nm { font-size: 13px; font-weight: 600; } .tool .ds { font-size: 12px; color: var(--text-2); line-height: 16px; grid-column: 2 / 4; }
+.tool.on { background: var(--select); box-shadow: inset 2px 0 0 var(--accent); }
+.opts { padding: 6px 12px 10px 50px; display: flex; flex-direction: column; gap: 8px; background: var(--select); }
+.opts .row { justify-content: space-between; }
+.insp { right: 8px; top: 48px; width: 440px; display: flex; flex-direction: column; overflow: hidden; }
+.insp .hd { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border-bottom: 1px solid var(--line); }
+.insp .tabs { display: flex; gap: 18px; padding: 0 12px; height: 32px; align-items: flex-end; border-bottom: 1px solid var(--line); }
+.insp .tabs span { font-size: 12px; font-weight: 500; color: var(--text-2); padding-bottom: 7px; }
+.insp .tabs span.on { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.insp .sec { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.insp .ft { padding: 10px 12px; display: flex; gap: 8px; border-top: 1px solid var(--line); }
+.mini { left: 8px; bottom: 8px; width: 200px; height: 200px; padding: 4px; }
+.mini > div { width: 100%; height: 100%; border-radius: 3px; background: url(img/map_region.jpg) center/cover; }
+.strip { position: absolute; height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
+.ng { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 1240px; height: 760px; display: grid; grid-template-columns: 1fr 440px; overflow: hidden; }
+.ng .map { position: relative; background: url(img/map_region.jpg) center/cover; }
+.ng .map .cap { position: absolute; left: 16px; bottom: 16px; }
+.ng .form { padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; border-left: 1px solid var(--line); }
+.ng .field .label { margin-bottom: 6px; }
+.ng .input { height: 30px; background: var(--well); border: 1px solid var(--line); border-radius: 4px; display: flex; align-items: center; padding: 0 10px; font-size: 13px; }
+.maps { display: flex; flex-direction: column; gap: 4px; }
+.maps .m { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 4px; background: var(--raise); }
+.maps .m.on { background: var(--select); box-shadow: inset 0 0 0 1px var(--accent); }
+</style></head>
+<body><div id="world"></div><div id="ui"></div>
+<script src="scene.js"></script><script src="common.js"></script>
+<script>
+const M = MOMENT;
+world(M === 'newgame');
+if (M !== 'newgame') {
+  // The top bar: the company and its money at the left, the date and speed in the middle, the few switches at the right.
+  add(`<div class="top pane abs">${icon('logo', 20, 'acc')}<span class="co">${CO.name}</span><span class="sep-v"></span>
+    <span class="money">${CO.money}</span><span class="pos b5">${CO.month}</span><span class="t3">this month</span>
+    <span class="grow"></span>${icon('calendar', 16, 't2')}<span class="b6">${CO.date}</span><span class="t3">${CO.era}</span>
+    <span class="seg quiet" style="margin-left:6px"><span>${icon('pause', 12)}</span><span class="on">${icon('play', 12)}</span><span>${icon('fast', 12)}</span><span>${icon('fastest', 12)}</span></span>
+    <span class="grow"></span>${icon('bell', 16, 't2')}${icon('settings', 16, 't2')}${icon('menu', 16, 't2')}</div>`);
+  // The dock: labelled, so a new player can read it. Build modes on top, the company below, views last.
+  const dock = [['track', 'Rail', 'rail'], ['road', 'Road', 'road'], ['ship', 'Water', 'water'], ['aircraft', 'Air', 'air'], '-',
+    ['lines', 'Lines'], ['bus', 'Vehicles'], ['finances', 'Money'], '-', ['map', 'Map'], ['demand', 'Demand']];
+  add(`<div class="dock pane abs">${dock.map(d => d === '-' ? '<div class="gap"></div>' :
+    `<div class="it ${M === 'build' && d[2] === 'rail' ? 'on' : ''} ${(M === 'train') && d[1] === 'Vehicles' ? 'on' : ''}">${icon(d[0], 20)}<span>${d[1]}</span></div>`).join('')}</div>`);
+}
+if (M === 'calm') { places(); }
+if (M === 'vehicles') {
+  places();
+  // Vehicles: every place that sells them, by mode, each with Buy. "How do I order airplanes?" has a visible answer.
+  const rows = [['track', 'Trains', [['depot', 'Madderbridge depot', '2 trains inside'], ['depot', 'Long Lingholt depot', 'empty']]],
+    ['road', 'Buses and lorries', [['road_depot', 'Madderbridge garage', 'empty']]],
+    ['ship', 'Ships', [['ship_depot', 'Marl shipyard', 'on the river by Elmby']]],
+    ['aircraft', 'Aircraft', []]];
+  add(`<div class="tools pane abs" style="width:380px"><h3>${icon('bus', 16, 'acc')}Vehicles<span class="grow"></span>${key('V')}</h3>
+    ${rows.map(r => `<div style="padding:8px 12px 4px" class="row"><span class="t2">${icon(r[0], 16)}</span><span class="b6">${r[1]}</span></div>` +
+      (r[2].length ? r[2].map(d => `<div class="row" style="padding:4px 12px 4px 36px;height:36px">${icon(d[0], 16, 't2')}<div class="col grow"><span class="b5">${d[1]}</span><span class="t3" style="font-size:12px;line-height:14px">${d[2]}</span></div><span class="btn">Buy</span></div>`).join('')
+        : `<div style="padding:2px 12px 10px 36px" class="t2">Aircraft are bought at an airport. Build one: Air, then Airport ${key('O')} ${key('1')}</div>`)).join('<div class="sep-h" style="margin:4px 12px"></div>')}
+    </div>`);
+  document.querySelectorAll('.dock .it')[5].classList.add('on');
+}
+if (M === 'build') {
+  places();
+  guideMarks();
+  // The mode's tools as a list with names, what each does and its price; the tool in hand shows its choices under it.
+  add(`<div class="tools pane abs"><h3>${icon('track', 16, 'acc')}Rail<span class="grow"></span>${key('Y')}</h3>
+    <div class="tool on">${icon('track', 24, 'acc')}<span class="nm">Track</span>${key('1')}<span class="ds">Drag from town to town. £120 per 8 m</span></div>
+    <div class="opts"><div class="row"><span class="label">Tracks</span><span class="seg"><span class="on">Single</span><span>Double</span></span></div>
+      <div class="row"><span class="label">Over hills</span><span class="seg"><span class="on">Follow the land</span><span>Keep level</span></span></div>
+      <div class="row"><span class="label">Signals with it</span><span class="switch"></span></div></div>
+    <div class="tool">${icon('station', 24, 't2')}<span class="nm">Station</span>${key('2')}<span class="ds">On your track, beside the houses. £1,600</span></div>
+    <div class="tool">${icon('depot', 24, 't2')}<span class="nm">Depot</span>${key('3')}<span class="ds">Beside the track: trains are bought here. £2,400</span></div>
+    <div class="tool">${icon('signals', 24, 't2')}<span class="nm">Signals</span>${key('4')}<span class="ds">Let two trains share a line. £300</span></div>
+    <div class="sep-h" style="margin:6px 12px"></div>
+    <div class="tool">${icon('level_land', 24, 't2')}<span class="nm">Land</span>${key('9')}<span class="ds">Raise and lower the ground</span></div>
+    <div class="tool">${icon('remove', 24, 't2')}<span class="nm">Remove</span>${key('0')}<span class="ds">Take back what you built</span></div></div>`);
+  const S = SCENES.build;
+  if (S.pointer) pointer(S.pointer.x, S.pointer.y, '£14,720', 'curve 620 m, 160 km/h');
+  add(`<div class="strip pane" style="left:50%;transform:translateX(-50%);bottom:72px">${icon('track', 16, 'acc')}<span class="b6">Track</span><span class="b6">1,840 m</span><span class="t2">climbs 12 m · steepest 1 in 48</span><span class="sep-v"></span><span class="t2"><span style="color:#C8964A">●</span> embankment 220 m</span><span class="t2"><span style="color:#7FA7CF">●</span> bridge 64 m</span><span class="sep-v"></span><span class="b6 acc">£14,720</span><span class="t3">Let go to build · right-click to cancel</span></div>`);
+  guideCard(null, null, 0, 'Start on the open station ground by the middle of Madderbridge and drag towards Long Lingholt.', '');
+  const g = document.querySelector('.guide'); g.style.left = '50%'; g.style.transform = 'translateX(-50%)'; g.style.bottom = '122px';
+  document.querySelector('.tool.on').classList.add('lit');
+}
+if (M === 'train') {
+  places();
+  // One inspector, docked, full height: whatever was clicked shows here; clicking another thing swaps it.
+  add(`<div class="insp pane abs">
+    <div class="hd">${icon('steam', 16, 't2')}<span class="b6" style="font-size:14px">${TRAIN.name}</span><span class="pill" style="background:${LINE.hex};color:#11151B">${LINE.name}</span><span class="grow"></span>${icon('follow', 16, 'acc')}${icon('pin', 16, 't3')}${icon('close', 16, 't3')}</div>
+    <div style="padding:10px 12px 0">${liveView(414, 200)}</div>
+    <div class="tabs"><span class="on">Overview</span><span>Stops</span><span>Money</span><span>Details</span></div>
+    <div class="sec"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="label">Its line</span><span class="t3" style="font-size:12px">2 trains · every 9 min</span></div>${lineDiagram(414)}</div>
+    <div class="sec"><div class="kv"><span>Now</span><span>${TRAIN.state}</span><span>Speed</span><span>${TRAIN.speed}</span>
+      <span>On board</span><span>${TRAIN.load} of ${TRAIN.cap}</span><span>Reliability</span><span>${TRAIN.rel}%</span><span>Age</span><span>${TRAIN.age}</span></div></div>
+    <div class="sec"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="label">This year</span><span class="pos b6">${TRAIN.profit}</span></div>
+      ${monthBars()}<div class="kv" style="margin-top:8px"><span>Fares and freight</span><span>${TRAIN.income}</span><span>Running cost</span><span>−${TRAIN.cost.slice(1)}</span><span>Last year</span><span class="pos">${TRAIN.last}</span></div></div>
+    <div class="ft"><span class="btn">${icon('depot', 16)}Send to depot</span><span class="btn">${icon('replace', 16)}Replace</span><span class="grow"></span><span class="btn">${icon('clone', 16)}Buy another</span></div></div>`);
+}
+if (M === 'newgame') {
+  // One modal: the map you will play, large, on the left; four decisions on the right, the guide switch among them.
+  add(`<div class="ng over abs"><div class="map"><div class="cap pane" style="padding:8px 12px"><div class="b6" style="font-size:16px">Region, 32 km</div><div class="t2">42 towns · rivers and a coast · every kind of transport</div></div></div>
+    <div class="form"><div class="row"><span class="b6" style="font-size:16px">New game</span><span class="grow"></span>${icon('close', 16, 't3')}</div>
+    <div class="field"><div class="label">Your company</div><div class="input">${icon('edit', 14, 't3')}&nbsp;Marlvale Railway</div></div>
+    <div class="field"><div class="label">Map</div><div class="maps">${MAPS.map(m => `<div class="m ${m.on ? 'on' : ''}">${icon(m.img ? 'map' : 'seed_dice', 16, m.on ? 'acc' : 't2')}<span class="b6">${m.name}</span><span class="t3">${m.size}</span><span class="grow"></span><span class="t2" style="font-size:12px">${m.note}</span></div>`).join('')}</div></div>
+    <div class="field"><div class="label">Begins in</div><div class="seg quiet">${ERAS.map(e => `<span class="${e[0] === '1905' ? 'on' : ''}">${e[0]}</span>`).join('')}</div><div class="t2" style="margin-top:6px">Victorian and Edwardian. Steam on plain track, horses in the lanes; wires for electric trains can be put up.</div></div>
+    <div class="field"><div class="label">How hard</div><div class="seg">${['Relaxed', 'Standard', 'Hard'].map((t, i) => `<span class="${i === 0 ? 'on' : ''}">${t}</span>`).join('')}</div><div class="t2" style="margin-top:6px">£300,000 to start, cheap to build, nothing breaks for good.</div></div>
+    <div class="row" style="justify-content:space-between"><div><div class="b5">Show me how to play</div><div class="t3" style="font-size:12px">A guide leads you through your first line</div></div><span class="switch on"></span></div>
+    <div class="grow"></div><div class="row"><span class="btn ghost">${key('Esc')}Back</span><span class="grow"></span><span class="btn primary lg">Start ${key('Enter')}</span></div></div></div>`);
+}
+</script></body></html>

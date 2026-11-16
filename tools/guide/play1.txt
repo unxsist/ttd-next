@@ -1,0 +1,215 @@
+# The first-game guide, played from a new game on Marlvale: what it says and lights at each step, as a new player meets it.
+#   tools/guide/run.sh play1 tools/guide/play1.txt --res 3440x1440
+# The railway is game.txt's (proven coordinates); the guide is followed by its own card where it can be clicked.
+capture off
+mode real
+startscreen on
+wait 300
+xkey N
+wait 60
+jshot ng_screen
+xmouse ui:card_marlvale
+xclick
+wait 10
+xkey Enter
+waitfor ingame
+wait 300
+expect guide track
+jshot gd01_start
+# the card takes the tool in hand
+xmouse ui:guide
+xclick
+wait 30
+expect tool track
+jshot gd02_track_in_hand
+cam set 956 684 20 50 170
+wait 30
+xdrag map:952,708 map:972,704 40
+wait 60
+jshot gd03_after_first_piece
+xdrag map:972,704 map:972,664 50
+cam set 1190 664 0 52 560
+wait 30
+xdrag map:972,664 map:1416,652 170
+cam set 1410 830 300 40 430
+wait 30
+xdrag map:1416,652 map:1420,968 170
+cam set 1560 1060 340 47 440
+wait 30
+xdrag map:1420,968 map:1484,1048 80
+xdrag map:1484,1048 map:1688,1140 120
+wait 60
+tool none
+wait 30
+expect guide station.a
+jshot gd04_station_a
+# the station: by the card
+xmouse ui:guide
+xclick
+wait 30
+cam set 936 700 20 45 190
+wait 40
+jshot gd05_station_in_hand
+xdrag map:900,708 map:948,708 80
+wait 60
+jshot gd06_station_b
+cam set 1716 1140 340 44 170
+wait 30
+xdrag map:1692,1140 map:1740,1140 80
+wait 60
+tool none
+wait 30
+expect guide depot
+jshot gd07_depot
+xmouse ui:guide
+xclick
+wait 30
+cam set 926 704 20 44 150
+wait 40
+jshot gd08_depot_in_hand
+xmouse map:894.5,708
+wait 40
+xclick
+wait 60
+tool none
+wait 30
+expect guide buy
+jshot gd09_buy
+xmouse ui:guide
+xclick
+wait 40
+jshot gd10_depot_window
+# the guide lights what to click: an engine, then the coaches it pulls
+xmouse ui:guide.lit
+xclick
+wait 20
+jshot gd10b_engine_in
+xmouse ui:guide.lit
+xclick
+wait 10
+xclick
+wait 10
+# two coaches in: the guide lights Buy (a third click of what it lights buys the train)
+jshot gd11_train_put_together
+xmouse ui:guide.lit
+xclick
+wait 60
+expect guide line
+jshot gd12_click_station_a
+xmouse @station:s0
+wait 10
+xclick
+wait 30
+cam set 1716 1140 340 44 420
+wait 90
+jshot gd13_click_station_b
+xmouse @station:s1
+wait 10
+xclick
+wait 30
+jshot gd14_press_enter
+xkey Enter
+wait 60
+closeall
+wait 20
+expect guide earn
+cam set 944 690 45 40 420
+wait 60
+jshot gd15_earn
+xkey Equals
+xkey Equals
+wait 1800
+jshot gd16_after_earning
+wait 200
+jshot gd17_first_goal
+# a tip in the moment: the signal tool in hand
+tool signal
+wait 40
+jshot gd18_signal_tip
+tool none
+wait 20
+# hide, then the chip, then back
+xmouse ui:guide.close
+xclick
+wait 20
+jshot gd19_hide_menu
+xmouse ui:Hide_for_now
+xclick
+wait 30
+jshot gd20_hidden_chip
+xmouse ui:guide.chip
+xclick
+wait 30
+expect guide loop
+jshot gd21_back_loop_goal
+tool track
+wait 30
+jshot gd22_loop_in_hand
+tool none
+wait 10
+# ---- then the real frames for the interface directions (docs/ui/revisit.md), HUD off and on ----
+closeall
+tool none
+wait 20
+# the calm view over Madderbridge and its station
+cam set 930 690 30 42 520
+wait 120
+hud off
+jshot bg_calm
+hud on
+wait 30
+jshot bg_calm_labels
+# building: a drag of track from Madderbridge towards Long Lingholt in hand, the ghost in the world
+cam set 1130 800 20 46 820
+wait 120
+tool track
+wait 20
+xmouse map:990,740
+wait 10
+xpress
+wait 10
+xmouse map:1150,800
+wait 20
+xmouse map:1290,870
+wait 60
+hud off
+jshot bg_build
+hud on
+wait 10
+jshot bg_build_labels
+xclick r
+wait 5
+xrelease
+wait 5
+tool none
+wait 20
+# the county from above, for the new game screens
+cam set 2048 2048 0 88 16000
+wait 200
+hud off
+jshot map_marlvale
+hud on
+# ---- the default new game: the 32 km region, as a newcomer gets it ----
+closeall
+tool none
+wait 10
+xkey Escape
+wait 30
+xmouse ui:Main_menu
+xclick
+wait 300
+xkey N
+wait 60
+jshot gr00_new_game_default
+xkey Enter
+waitfor ingame
+wait 600
+jshot gr01_region_start
+xmouse ui:guide.show
+xclick
+wait 90
+jshot gr02_show_me
+xmouse ui:guide
+xclick
+wait 30
+jshot gr03_track_in_hand

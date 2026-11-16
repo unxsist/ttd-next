@@ -82,7 +82,7 @@
   "coverage": 0.502,
   "area_m2": 1251.61,
   "borrowed_faces": 2403,
-  "seconds": 11.8,
+  "seconds": 6.4,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -119,6 +119,6 @@
  "height_class": 3,
  "plot": "centre",
  "paint": {
-  "era": 0
+  "era": 10
  }
 }

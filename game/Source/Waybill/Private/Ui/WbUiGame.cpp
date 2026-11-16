@@ -9,6 +9,7 @@
 #include "WbCamera.h"
 #include "WbBuild.h"
 #include "Ui/WbUiEvents.h"
+#include "Ui/WbUiLang.h"
 #include "WbCommon.h"
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
@@ -38,13 +39,27 @@
 struct FWbUiPlaceChunks
 {
 	wb::present::ObjectChunks Chunks;
-	struct FCell { bool bValid = false; wb::u32 Rev = 0; TArray<FWbUiBuilding> Village, Others; TArray<FWbUiOccluder> Occluders; };
+	// A house's town, its pick box and the house nearest each town's centre are kept per chunk too (perf-cpu, night 4: the
+	// whole map's 45k houses redone every land rebuild was 70 ms a frame on the region): redone when the chunk changes or
+	// the towns do (a new town, a centre moved).
+	struct FNear { wb::u32 Town = 0; FVector2D Pos = FVector2D::ZeroVector; double Height = 0.0; double Dd = 0.0; };
+	struct FCell
+	{
+		bool bValid = false; wb::u32 Rev = 0; TArray<FWbUiBuilding> Village, Others; TArray<FWbUiOccluder> Occluders;
+		TArray<int32> StationBuildings;      // indices into Others
+		int32 Windmill = INDEX_NONE;         // index into Others
+		uint32 TownsKey = 0; bool bTownsDone = false;
+		TArray<FWbUiPickBox> TownBoxes; TArray<FNear> Nears;
+	};
 	TArray<FCell> Cells;
 	const void* Content = nullptr;
 };
 
 namespace
 {
+	// build-core 25.14: the snapshot's crash rule and a wreck's countdown, where the core has them yet (-1 not).
+	template <typename TS> int32 WbUiSnapCrashes(const TS& Snap) { if constexpr (requires { Snap.crashes; }) { return int32(Snap.crashes); } else { return -1; } }
+	template <typename TT> int64 WbUiWreckLeft(const TT& Tv) { if constexpr (requires { Tv.wreck_left; }) { return int64(Tv.wreck_left); } else { return -1; } }
 	// ui (night 3): what the world's build tools offer, asked where it exists, so either branch can land first.
 	// ui (night 3): the mode of a vehicle type, a depot or a line (docs/core/api.md 20.1), where the core has it yet.
 	template <typename TV> uint8 WbUiModeOf(const TV& V)
@@ -425,11 +440,12 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 	// objects). Core 5's ObjectChunks says which chunks changed since the last rebuild; only those are read again, with
 	// their ground heights; the rest come from the cache.
 	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces);
-	TArray<FWbUiBuilding> Village, Others;
+	using FBuilding = FWbUiBuilding;
+	if (!WS->PlaceChunks) { WS->PlaceChunks = std::make_shared<FWbUiPlaceChunks>(); }
+	FWbUiPlaceChunks& Pc = *static_cast<FWbUiPlaceChunks*>(WS->PlaceChunks.get());
+	int32 VillageCount = 0;
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces_Objects);
-		if (!WS->PlaceChunks) { WS->PlaceChunks = std::make_shared<FWbUiPlaceChunks>(); }
-		FWbUiPlaceChunks& Pc = *static_cast<FWbUiPlaceChunks*>(WS->PlaceChunks.get());
 		FWbUiSimHost::UpdateObjectChunks(Pc.Chunks, Map);
 		const int32 Cx = Pc.Chunks.chunks_x(), Cy = Pc.Chunks.chunks_y();
 		if (Pc.Cells.Num() != Cx * Cy || Pc.Content != &Content) { Pc.Cells.Reset(); Pc.Cells.SetNum(Cx * Cy); Pc.Content = &Content; }
@@ -474,16 +490,23 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 					const FString TypeId = Str(Type.id);
 					int32 Kind = INDEX_NONE;
 					for (int32 k = 0; k < UE_ARRAY_COUNT(VillageKinds); ++k) { if (TypeId.StartsWith(VillageKinds[k].Prefix)) { Kind = k; break; } }
+					if (Kind == INDEX_NONE)
+					{
+						if (TypeId.StartsWith(TEXT("station_building"))) { Cell.StationBuildings.Add(Cell.Others.Num()); }
+						if (Cell.Windmill == INDEX_NONE && TypeId.StartsWith(TEXT("windmill"))) { Cell.Windmill = Cell.Others.Num(); }
+					}
 					(Kind != INDEX_NONE ? Cell.Village : Cell.Others).Add(FWbUiBuilding{ Pos, HalfX, HalfY, double(Type.height_m), Kind, TypeId, int32(Type.population), Z });
 				}
 			}
 		}
-		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { Village.Append(Cell.Village); Others.Append(Cell.Others); WS->Occluders.Append(Cell.Occluders); }
+		int32 OccN = 0;
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { VillageCount += Cell.Village.Num(); OccN += Cell.Occluders.Num(); }
+		WS->Occluders.Reserve(OccN);
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { WS->Occluders.Append(Cell.Occluders); }
 		UE_LOG(LogWb, Verbose, TEXT("LogWb: interface: places read %d of %d chunks again"), Redone, Cx * Cy);
 	}
-	using FBuilding = FWbUiBuilding;
 	TArray<const FBuilding*> StationBuildings;      // the station houses, found once rather than per station
-	for (const FBuilding& B : Others) { if (B.Id.StartsWith(TEXT("station_building"))) { StationBuildings.Add(&B); } }
+	for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { for (const int32 i : Cell.StationBuildings) { StationBuildings.Add(&Cell.Others[i]); } }
 	auto AddBox = [this](uint32 Thing, const FVector2D& Pos, double HalfX, double HalfY, double Z0, double Z1)
 	{
 		FWbUiPickBox B;
@@ -625,35 +648,68 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 
 	// ---- towns: the simulation's own (their people, houses and what they offer come with every snapshot) ----
 	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces_Towns);
-	TMap<wb::u32, TArray<const FBuilding*>> TownHouses;
+	// Each house to its nearest town within 320 m (towns by 256 m cell, so only the near ones are asked), per chunk, kept
+	// until the chunk or the towns change; with it the house's pick box and, per town, its house nearest the centre.
+	TMap<wb::u32, FWbUiPlaceChunks::FNear> TownNear;
 	{
-		// Each house to its nearest town within 320 m, in one pass (towns by 256 m chunk, so only the near ones are asked).
+		uint32 TownsKey = uint32(S.towns.size()) * 2654435761u;
+		for (const wb::TownStatus& Ts : S.towns) { TownsKey = HashCombine(TownsKey, HashCombine(Ts.id, HashCombine(uint32(Ts.cx), uint32(Ts.cy)))); }
 		TMap<int64, TArray<int32>> TownCells;
 		auto CellKey = [](double X, double Y) { return (int64(FMath::FloorToInt32(X / 256.0)) << 32) ^ int64(uint32(FMath::FloorToInt32(Y / 256.0))); };
 		for (int32 t = 0; t < int32(S.towns.size()); ++t) { TownCells.FindOrAdd(CellKey((S.towns[t].cx + 0.5) * 8.0, (S.towns[t].cy + 0.5) * 8.0)).Add(t); }
-		for (const TArray<FBuilding>* List : { &Village, &Others })
+		int32 BoxN = 0;
+		for (FWbUiPlaceChunks::FCell& Cell : Pc.Cells)
 		{
-			for (const FBuilding& B : *List)
+			if (!Cell.bTownsDone || Cell.TownsKey != TownsKey)
 			{
-				if (B.People <= 0 && B.Kind == INDEX_NONE) { continue; }
-				int32 BestTown = INDEX_NONE;
-				double BestDd = 320.0 * 320.0;
-				for (int32 dy = -2; dy <= 2; ++dy)
+				Cell.bTownsDone = true; Cell.TownsKey = TownsKey;
+				Cell.TownBoxes.Reset(); Cell.Nears.Reset();
+				for (const TArray<FBuilding>* List : { &Cell.Village, &Cell.Others })
 				{
-					for (int32 dx = -2; dx <= 2; ++dx)
+					for (const FBuilding& B : *List)
 					{
-						const TArray<int32>* Near = TownCells.Find(CellKey(B.Pos.X + dx * 256.0, B.Pos.Y + dy * 256.0));
-						if (!Near) { continue; }
-						for (const int32 t : *Near)
+						if (B.People <= 0 && B.Kind == INDEX_NONE) { continue; }
+						int32 BestTown = INDEX_NONE;
+						double BestDd = 320.0 * 320.0;
+						for (int32 dy = -2; dy <= 2; ++dy)
 						{
-							const double Dd = FVector2D::DistSquared(B.Pos, FVector2D((S.towns[t].cx + 0.5) * 8.0, (S.towns[t].cy + 0.5) * 8.0));
-							if (Dd < BestDd) { BestDd = Dd; BestTown = t; }
+							for (int32 dx = -2; dx <= 2; ++dx)
+							{
+								const TArray<int32>* NearTowns = TownCells.Find(CellKey(B.Pos.X + dx * 256.0, B.Pos.Y + dy * 256.0));
+								if (!NearTowns) { continue; }
+								for (const int32 t : *NearTowns)
+								{
+									const double Dd = FVector2D::DistSquared(B.Pos, FVector2D((S.towns[t].cx + 0.5) * 8.0, (S.towns[t].cy + 0.5) * 8.0));
+									if (Dd < BestDd) { BestDd = Dd; BestTown = t; }
+								}
+							}
+						}
+						if (BestTown == INDEX_NONE) { continue; }
+						const wb::u32 Tid = S.towns[BestTown].id;
+						FWbUiPickBox Box;
+						Box.Thing = ThingId(TEXT("town"), Tid);
+						Box.C = Wb::ToUE(B.Pos.X, B.Pos.Y, B.Z + B.Height * 0.5);
+						Box.Ax = FVector(1, 0, 0); Box.Ay = FVector(0, 1, 0); Box.Az = FVector(0, 0, 1);
+						Box.Half = FVector(B.HalfX * 100.0, B.HalfY * 100.0, B.Height * 50.0);
+						Cell.TownBoxes.Add(Box);
+						if (B.Kind != 5)
+						{
+							FWbUiPlaceChunks::FNear* Have = Cell.Nears.FindByPredicate([&](const FWbUiPlaceChunks::FNear& Nr) { return Nr.Town == Tid; });
+							if (!Have) { Have = &Cell.Nears.AddDefaulted_GetRef(); Have->Town = Tid; Have->Dd = 1e30; }
+							if (BestDd < Have->Dd) { Have->Dd = BestDd; Have->Pos = B.Pos; Have->Height = B.Height; }
 						}
 					}
 				}
-				if (BestTown != INDEX_NONE) { TownHouses.FindOrAdd(S.towns[BestTown].id).Add(&B); }
+			}
+			BoxN += Cell.TownBoxes.Num();
+			for (const FWbUiPlaceChunks::FNear& Nr : Cell.Nears)
+			{
+				FWbUiPlaceChunks::FNear* Have = TownNear.Find(Nr.Town);
+				if (!Have || Nr.Dd < Have->Dd) { TownNear.Add(Nr.Town, Nr); }
 			}
 		}
+		WS->StaticBoxes.Reserve(WS->StaticBoxes.Num() + BoxN);
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { WS->StaticBoxes.Append(Cell.TownBoxes); }
 	}
 	for (const wb::TownStatus& Ts : S.towns)
 	{
@@ -664,24 +720,22 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		Town.Id = FString::Printf(TEXT("w%u"), Ts.id);
 		Town.Name = Str(Ts.name);
 		// A house belongs to the nearest town (within 40 tiles, as the simulation counts them): pointing at it is pointing
-		// at its town. Every house was given its town once, above (TownOf), not once per town.
-		const FBuilding* Near = nullptr;
-		for (const FBuilding* Bp : TownHouses.FindOrAdd(Ts.id))
-		{
-			const FBuilding& B = *Bp;
-			AddBox(Thing, B.Pos, B.HalfX, B.HalfY, B.Z, B.Z + B.Height);
-			if (B.Kind != 5 && (!Near || FVector2D::DistSquared(B.Pos, Centre) < FVector2D::DistSquared(Near->Pos, Centre))) { Near = &B; }
-		}
+		// at its town (the boxes above). The name stands on the roof nearest the centre.
+		const FWbUiPlaceChunks::FNear* Near = TownNear.Find(Ts.id);
 		for (const wb::StationView& St : Ms.stations) { if (St.town == Ts.id) { Town.Stations.Add(FString::Printf(TEXT("s%u"), St.id)); } }
 		M.Towns.Add(Town);
 		FWbUiPlace Place;
 		Place.Thing = Thing; Place.Type = 0; Place.Key = Town.Id; Place.Name = Town.Name;
 		// The name stands on the roof nearest the town's centre; on the centre itself where nothing is built yet.
-		const FVector2D At = Near && FVector2D::DistSquared(Near->Pos, Centre) < 160.0 * 160.0 ? Near->Pos : Centre;
+		const FVector2D At = Near && Near->Dd < 160.0 * 160.0 ? Near->Pos : Centre;
 		Place.Anchor = Wb::ToUE(At.X, At.Y, Ground(At.X, At.Y) + (At == Centre ? 2.0 : Near->Height * RoofShare));
 		Place.MapPos = FVector2f(float(At.X), float(At.Y));
 		WS->Places.Add(Place);
 	}
+
+	// The village's houses as one list, only for a map without towns (a small one: the diorama), which names and opens on them.
+	TArray<FBuilding> Village;
+	if (S.towns.empty()) { for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { Village.Append(Cell.Village); } }
 
 	// ---- where a new game opens: the largest town; without published towns, the thickest cluster of houses ----
 	{
@@ -746,10 +800,11 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		WS->Places.Add(Place);
 	}
 	// ---- a landmark the showcase's sample label names ("... Mill"): the windmill ----
-	for (const FBuilding& B : Others)
+	for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells)
 	{
-		if (B.Id.StartsWith(TEXT("windmill")))
+		if (Cell.Windmill != INDEX_NONE)
 		{
+			const FBuilding& B = Cell.Others[Cell.Windmill];
 			FWbUiPlace Place;
 			Place.Thing = ThingId(TEXT("landmark"), 0); Place.Type = 3; Place.Key = TEXT("mill"); Place.Name = TEXT("Windmill");
 			Place.Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, B.Z + B.Height * RoofShare);
@@ -770,12 +825,11 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		WS->MiniJob = Job;
 		const std::shared_ptr<const wb::MapSnapshot> MapKeep = S.map;      // the snapshot lives as long as the worker reads it
 		TArray<FVector2D> VillageAt, OthersAt;
-		VillageAt.Reserve(Village.Num()); OthersAt.Reserve(Others.Num());
-		for (const FBuilding& B : Village) { VillageAt.Add(B.Pos); }
-		for (const FBuilding& B : Others) { OthersAt.Add(B.Pos); }
+		VillageAt.Reserve(VillageCount);
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { for (const FBuilding& B : Cell.Village) { VillageAt.Add(B.Pos); } for (const FBuilding& B : Cell.Others) { OthersAt.Add(B.Pos); } }
 		Async(EAsyncExecution::ThreadPool, [Job, MapKeep, VillageAt = MoveTemp(VillageAt), OthersAt = MoveTemp(OthersAt)]() { WbUiDrawMini(*MapKeep, VillageAt, OthersAt, *Job); });
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: interface: %d places on the map (%d stations, %d village buildings), %d pick boxes, %d occluders, built in %.1f ms"), WS->Places.Num(), M.Stations.Num(), Village.Num(), WS->StaticBoxes.Num(), WS->Occluders.Num(), (FPlatformTime::Seconds() - BuildStart) * 1000.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: interface: %d places on the map (%d stations, %d village buildings), %d pick boxes, %d occluders, built in %.1f ms"), WS->Places.Num(), M.Stations.Num(), VillageCount, WS->StaticBoxes.Num(), WS->Occluders.Num(), (FPlatformTime::Seconds() - BuildStart) * 1000.0);
 }
 
 // ------------------------------------------------------------------------------------------------ the model from the simulation
@@ -911,10 +965,10 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// ---- water (docs/core/api.md 22) ----
 		Add(TEXT("water"), TEXT("water.canal"), TEXT("Canal"), TEXT("Drag to dig a canal, straight or with one corner. Ships sail on rivers, canals and the sea."), TEXT("tile"), 450, TEXT("canal"));
 		Add(TEXT("water"), TEXT("water.lock"), TEXT("Lock"), TEXT("Click a canal or river where the land rises: the lock goes through or next to that tile and lifts ships from one level to the next."), TEXT("lock"), 2500, TEXT("canal_lock_b"));
-		Add(TEXT("water"), TEXT("water.quay"), TEXT("Quay"), TEXT("Drag along a shore, 1 to 8 tiles, its front to the water: ships load and unload there. It joins a station within reach, or starts one."), TEXT("quay tile"), 0, TEXT("dock"));
-		Add(TEXT("water"), TEXT("water.shipyard"), TEXT("Shipyard"), TEXT("Click on the shore: the shipyard opens onto the water. Ships are bought there."), TEXT("shipyard"), 0, TEXT("ship_depot"));
+		Add(TEXT("water"), TEXT("water.quay"), TEXT("Quay"), TEXT("Drag along a shore, 1 to 8 tiles, its front to the water: ships stop here to load and unload. It joins a station within reach, or starts one. Ships are bought at a shipyard, not here."), TEXT("quay tile"), 0, TEXT("dock"));
+		Add(TEXT("water"), TEXT("water.shipyard"), TEXT("Shipyard"), TEXT("Click on the shore: ships are bought and kept here and come back for repairs. They load and unload at quays."), TEXT("shipyard"), 0, TEXT("ship_depot"));
 		// ---- air ----
-		Add(TEXT("air"), TEXT("air.airport"), TEXT("Airport"), TEXT("Click on open, level land to build an airport. Planes need room: big maps, long distances."), TEXT("airport"), 0, TEXT("airport"));
+		Add(TEXT("air"), TEXT("air.airport"), TEXT("Airport"), TEXT("Click on open, level land to build an airport. Aircraft are bought at its hangar (click the airport, or press V) and fly between airports."), TEXT("airport"), 0, TEXT("airport"));
 		// ---- in every mode ----
 		Add(TEXT("shared"), TEXT("land"), TEXT("Land"), TEXT("Click a corner of the land to raise or lower it, or draw over the land. Track keeps its level: its banks and cuttings grow."), TEXT("corner-metre"), 150, TEXT("raise_land"));
 		Opt(TEXT("raise_land"), TEXT("Raise"), TEXT("Raise a corner of the land a metre."));
@@ -953,7 +1007,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.PowerKw = FMath::RoundToInt(double(Vt.power_w) / 1000.0);
 			St.bCanLead = Vt.cab != 0; St.bTender = bTender;
 			St.bNeedsTender = bEngine && Vt.cab == 1;
-			St.TenderId = Str(Vt.tender); St.Duty = Str(Vt.duty); St.Maker = Str(Vt.maker);
+			St.TenderId = Str(Vt.tender); St.Duty = Str(Vt.duty); St.Maker = Str(Vt.maker); St.Successor = Str(Vt.successor);
 			St.YearFrom = Vt.year_from; St.YearTo = Vt.year_to; St.LifeYears = Vt.life_years; St.Reliability = Vt.reliability; St.Needs = Vt.needs;
 			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
 			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
@@ -986,7 +1040,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 				const wb::AirportLayout& Al = Content->airports[a];
 				static const TCHAR* const Surfaces[3] = { TEXT("grass"), TEXT("paved"), TEXT("jet") };
 				T.Options.Add({ a == 0 ? TEXT("airfield") : TEXT("airport"), Str(Al.name),
-					FString::Printf(TEXT("%d by %d tiles, a %s runway of %d tiles, from %d. %s."), int32(Al.w), int32(Al.h), Surfaces[FMath::Min<int32>(Al.surface, 2)], int32(Al.rw_len), Al.year_from, *WbFmt::Money(Al.price)) });
+					FString::Printf(TEXT("%d by %d tiles, a %s runway of %d tiles, from %d. %s."), int32(Al.w), int32(Al.h), Surfaces[FMath::Min<int32>(Al.surface, 2)], int32(Al.rw_len), Al.year_from, *WbFmt::Money(Al.price)), int32(Al.year_from) });
 			}
 		}
 	}
@@ -1112,6 +1166,36 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		WbUiEvents::DrainNews(News);
 		for (const WbUiEvents::FEvent& Ne : News)
 		{
+			if (Ne.Type == 23 || Ne.Type == 24)
+			{
+				// Night 4: TrainCrashed 23 (a ran on, b it hit, value = clearing), WreckCleared 24 (a, gone now)
+				auto TrainName = [&](uint32 Id) -> FString
+				{
+					if (const FWbVmVehicle* Tv = Ui->Model.Vehicle(FString::Printf(TEXT("t%u"), Id))) { return Tv->Name; }
+					if (const int32* No = WS->TrainNumber.Find(Id)) { return FString::Printf(TEXT("Train %d"), *No); }
+					return FString(TEXT("A train"));
+				};
+				if (Ne.Type == 23)
+				{
+					// build-core's line: "<a> crashed into <b> near <place>: the line is blocked until the wreck is cleared (<money>)."
+					FString Near;
+					if (const FWbVmVehicle* Tv = Ui->Model.Vehicle(FString::Printf(TEXT("t%u"), Ne.A)))
+					{
+						double Best = 1e18;
+						for (const FWbUiPlace& Pl : WS->Places)
+						{
+							if (Pl.Type != 0 && Pl.Type != 1) { continue; }
+							const double Dd = FVector2f::DistSquared(Pl.MapPos, Tv->MapPos);
+							if (Dd < Best) { Best = Dd; Near = Pl.Name; }
+						}
+					}
+					const FString Who = Ne.B != wb::kNoId ? FString::Printf(TEXT("%s crashed into %s"), *TrainName(Ne.A), *TrainName(Ne.B)) : FString::Printf(TEXT("%s crashed"), *TrainName(Ne.A));
+					const FString Line = Near.IsEmpty() ? Who : Who + TEXT(" near ") + Near;
+					Ui->ShowSnack(TEXT("warning"), 0, Line, FString::Printf(TEXT("The line is blocked until the wreck is cleared (%s)."), *WbFmt::Money(Ne.Value)), FString(), FString(), 12.0f);
+				}
+				else { Ui->ShowSnack(TEXT("check"), 2, TEXT("The line is clear again."), FString(), FString(), FString(), 6.0f); }
+				continue;
+			}
 			wb::Event Ev;
 			Ev.type = wb::EventType::FirstArrival; Ev.a = Ne.A; Ev.b = Ne.B; Ev.c = Ne.C; Ev.d = Ne.D; Ev.value = Ne.Value;
 			const FString Line = Str(FWbUiSimHost::NewsFirstArrival(S, Ev));
@@ -1389,7 +1473,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		{
 		case wb::WaitReason::Loading: V.Reason = FString(TEXT("Loading at ")) + At; break;
 		case wb::WaitReason::TrackOccupied: V.Reason = Blocker.IsEmpty() ? FString(TEXT("Waiting for the track ahead to clear")) : TEXT("Waiting for ") + Blocker + TEXT(" to clear the track ahead"); break;
-		case wb::WaitReason::NoRoute: V.Reason = V.NextStop.IsEmpty() ? FString(TEXT("No track leads to its next stop")) : TEXT("No track leads to ") + V.NextStop; break;
+		case wb::WaitReason::NoRoute: V.Reason = V.NextStop.IsEmpty() ? FString(TEXT("Can't reach its next stop: the track does not connect")) : TEXT("Can't reach ") + V.NextStop + TEXT(": the track does not connect"); break;
 		case wb::WaitReason::NoLine: V.Reason = Line ? FString(TEXT("Its line needs two stops")) : FString(TEXT("It has no line")); break;
 		case wb::WaitReason::Turning: V.Reason = FString(TEXT("Turning round at ")) + At; break;
 		case wb::WaitReason::NoPower: V.Reason = TEXT("It has no engine"); break;
@@ -1397,7 +1481,16 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		case wb::WaitReason::Stopped: V.Reason = TEXT("Stopped: it waits to be sold or given a line"); break;
 		default: break;
 		}
-		if (V.bInDepot)
+		if (uint8(T.state) == 10 || uint8(T.reason) == 12)
+		{
+			// Night 4 (build-core 25.14, TrainState::Crashed 10, WaitReason::Crashed 12): a wreck on the line until it is cleared.
+			V.State = TEXT("broken");
+			const int64 Left = WbUiWreckLeft(T);
+			const int32 Days = Left > 0 && S.ticks_per_year > 0 ? FMath::Max(1, int32((Left * 365 + S.ticks_per_year - 1) / S.ticks_per_year)) : 0;
+			V.StateText = Days > 0 ? FString::Printf(TEXT("Crashed: the wreck blocks the line for %d more %s"), Days, Days == 1 ? TEXT("day") : TEXT("days")) : FString(TEXT("Crashed: the wreck blocks the line until it is cleared"));
+			V.Alert = V.StateText;
+		}
+		else if (V.bInDepot)
 		{
 			V.State = TEXT("waiting");
 			V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Waiting in the depot")) : TEXT("In the depot: ") + V.Reason.Left(1).ToLower() + V.Reason.Mid(1);
@@ -1405,8 +1498,10 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 		else if (State == wb::TrainState::NoRoute || Reason == wb::WaitReason::NoRoute)
 		{
-			V.State = TEXT("lost"); V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Cannot find a way to its next stop")) : V.Reason;
-			V.Alert = V.Name + TEXT(": ") + V.StateText.Left(1).ToLower() + V.StateText.Mid(1);
+			// Night 4 (plan): a lost train must not look as if it loads: the callout on the train says it in a sentence.
+			V.State = TEXT("lost");
+			V.StateText = V.Reason.IsEmpty() || !V.Reason.StartsWith(TEXT("Can't reach")) ? (V.NextStop.IsEmpty() ? FString(TEXT("Can't reach its next stop: the track does not connect")) : TEXT("Can't reach ") + V.NextStop + TEXT(": the track does not connect")) : V.Reason;
+			V.Alert = V.StateText;
 		}
 		else if (bMoving) { V.State = TEXT("running"); V.StateText = !V.DepotTarget.IsEmpty() ? TEXT("Running to ") + V.DepotTarget : V.NextStop.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running to ") + V.NextStop; V.Reason.Reset(); }
 		else if (State == wb::TrainState::Blocked || Reason == wb::WaitReason::TrackOccupied || Reason == wb::WaitReason::NoLine || Reason == wb::WaitReason::NoPower)
@@ -1445,7 +1540,14 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			OpenIt.Label = TEXT("Open its window"); OpenIt.Icon = TEXT("vehicles"); OpenIt.OpenKind = TEXT("vehicle"); OpenIt.OpenKey = V.Id;
 			V.Why.Fixes.Add(OpenIt);
 		}
-		if (WS->TestAlert == V.Id) { V.Alert = V.Name + TEXT(" cannot find a way to its next stop"); }
+		if (WS->TestAlert == TEXT("first") && !V.LineId.IsEmpty() && !V.bInDepot) { WS->TestAlert = V.Id; }      // script: the first train with a line
+		if (WS->TestAlert == V.Id)
+		{
+			// script testalert <vehicle id>: shown as a lost train (the callout, the window, the lines list)
+			V.State = TEXT("lost");
+			V.StateText = V.NextStop.IsEmpty() ? FString(TEXT("Can't reach its next stop: the track does not connect")) : TEXT("Can't reach ") + V.NextStop + TEXT(": the track does not connect");
+			V.Alert = V.StateText;
+		}
 		// How far along: learnt from one departure to the next arrival.
 		FWbUiWorldState::FLap& Lap = WS->Lap(T.id);
 		const bool bStanding = State == wb::TrainState::Dwelling || State == wb::TrainState::Turning;
@@ -1712,6 +1814,22 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		if (const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A)) { Ui->ShowSnack(TEXT("depot"), 0, V->Name + TEXT(" is on its way to the depot"), TEXT("Sell it there, or give it a line"), FString(), FString(), 4.0f); }
 		return true;
 	}
+	case EWbAct::ShowGap:
+	{
+		// Night 4: a lost train: the camera goes to the nearest pair of loose track ends between it and its next stop.
+		const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A);
+		if (!V || V->SimTrain == 0xFFFFFFFFu) { OutProblem = TEXT("That train is gone."); return false; }
+		const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+		double Gx = 0.0, Gy = 0.0;
+		if (Snap && FWbUiSimHost::LostGap(*Snap, V->SimTrain, Gx, Gy))
+		{
+			GoTo(FVector2f(float(Gx), float(Gy)));
+			Ui->ShowSnack(TEXT("why"), 0, WbT(TEXT("The track breaks here")), WbT(TEXT("Lay track across the gap: the train sets off by itself.")), FString(), FString(), 8.0f);
+			return true;
+		}
+		OutProblem = TEXT("The track does join up: look for a signal facing the wrong way on the way there.");
+		return false;
+	}
 	case EWbAct::SendBack:
 	case EWbAct::Recall:
 	{
@@ -1932,11 +2050,36 @@ void UWbUiSubsystem::UpdateMini()
 	}
 }
 
+extern bool GWbUiInGame;
+extern double GWbNewGameAt;
+
+
 void UWbUiSubsystem::UpdateWorld()
 {
 	if (!Sim || !Ui || !WS) { return; }
 	const std::shared_ptr<const wb::Snapshot> S = Sim->Snapshot();
 	if (!S || !S->map) { return; }
+	// Night 4 : the player's game is given the crash rule of Settings > Game when it starts,
+	// and again when the switch changes (build-core's SetRules a1).
+	// A new game (county, region, showcase) starts with Settings' rule; a loaded save keeps its own (build-core 25.14).
+	if (GWbUiInGame && Mode == 2)
+	{
+		Ui->GameCrashes = WbUiSnapCrashes(*S);
+		if (!bNewGameRulesDone && GWbNewGameAt > 0.0 && BornAt > GWbNewGameAt)
+		{
+			bNewGameRulesDone = true;
+			GWbNewGameAt = -1.0;
+			Sim->SetCrashes(Ui->Set.bCrashes);
+			UE_LOG(LogWb, Display, TEXT("LogWb: interface: a new game: train crashes %s"), Ui->Set.bCrashes ? TEXT("on") : TEXT("off"));
+		}
+		if (Ui->CrashesAsk >= 0)
+		{
+			Sim->SetCrashes(Ui->CrashesAsk == 1);
+			UE_LOG(LogWb, Display, TEXT("LogWb: interface: train crashes switched %s"), Ui->CrashesAsk == 1 ? TEXT("on") : TEXT("off"));
+			Ui->CrashesAsk = -1;
+		}
+	}
+	else { Ui->GameCrashes = -1; }
 	if (Mode == 0) { Ui->Things.Reset(); Ui->Mini.bValid = false; return; }
 	// The places (labels, pick boxes, the mini-map picture) follow the map. Track, stations and names at once; the land
 	// alone (a town's new house: in a decades game every few moments) at most every five seconds.
@@ -1989,7 +2132,7 @@ void UWbUiSubsystem::UpdateWorld()
 	const bool bModelDue = Mode != 2 || bModelDirty || NowS - ModelReadAt >= 0.125 || WS->BuiltFor != LastModelPlaces;
 	if (bModelDue)
 	{
-		{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); ApplyLap(TEXT("End")); ++ApplyCalls; } else { ApplyDemo(*S); } }
+		{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); ApplyLap(TEXT("End")); ++ApplyCalls; SayWhatWasBuilt(); } else { ApplyDemo(*S); } }
 		ModelReadAt = NowS; bModelDirty = false; LastModelPlaces = WS->BuiltFor;
 		{ WB_SCOPE(UiThings); UpdateThings(); }
 	}
@@ -1998,6 +2141,55 @@ void UWbUiSubsystem::UpdateWorld()
 		WB_SCOPE(UiMoving);
 		RefreshMoving(*S);
 	}
+}
+
+void UWbUiSubsystem::SayWhatWasBuilt()
+{
+	// A depot, a road depot, a shipyard, an airport or a quay just built says what it is for, and its button takes the
+	// next step (buy a vehicle there). The first reading of a game only notes what stands already.
+	const FWbUiModel& M = Ui->Model;
+	TSet<FString> Depots;
+	TMap<FString, int32> Quays, Airports;
+	for (const FWbVmDepot& Dp : M.Depots) { Depots.Add(Dp.Id); }
+	for (const FWbVmStation& St : M.Stations)
+	{
+		for (const TPair<uint8, int32>& Pt : St.Parts) { if (Pt.Key == 5) { Quays.Add(St.Id, Pt.Value); } else if (Pt.Key == 6) { Airports.Add(St.Id, Pt.Value); } }
+	}
+	if (bKnownBuilt && Ui->bCanSave)
+	{
+		for (const FWbVmStation& St : M.Stations)
+		{
+			const int32* A = Airports.Find(St.Id); const int32* WasA = KnownAirports.Find(St.Id);
+			if (A && (!WasA || *A > *WasA))
+			{
+				const FWbVmDepot* Hangar = M.Depots.FindByPredicate([](const FWbVmDepot& Dp) { return Dp.Mode == 3; });
+				Ui->ShowSnack(TEXT("airport"), 1, WbT(TEXT("Airport built")), WbT(TEXT("Aircraft are bought at its hangar and fly between airports.")), WbT(TEXT("Buy an aircraft")), Ui->KeyText(TEXT("win.trains")), 12.0f,
+					Hangar ? TEXT("depot:") + Hangar->Id : FString());
+				break;
+			}
+			const int32* Q = Quays.Find(St.Id); const int32* WasQ = KnownQuays.Find(St.Id);
+			if (Q && (!WasQ || *Q > *WasQ))
+			{
+				const FWbVmDepot* Yard = M.Depots.FindByPredicate([](const FWbVmDepot& Dp) { return Dp.Mode == 2; });
+				Ui->ShowSnack(TEXT("dock"), 1, WbT(TEXT("Quay built")), Yard ? WbT(TEXT("Ships load and unload here. They are bought at your shipyard.")) : WbT(TEXT("Ships load and unload here. Build a shipyard to buy ships.")),
+					Yard ? WbT(TEXT("Buy a ship")) : WbT(TEXT("Build a shipyard")), FString(), 12.0f, Yard ? TEXT("depot:") + Yard->Id : FString(TEXT("tool:water.shipyard")));
+				break;
+			}
+		}
+		for (const FWbVmDepot& Dp : M.Depots)
+		{
+			if (KnownDepots.Contains(Dp.Id) || Dp.Mode == 3) { continue; }      // a hangar comes with its airport, said above
+			static const TCHAR* const What[3][3] = {
+				{ TEXT("Depot built"), TEXT("Trains are bought and kept here."), TEXT("Buy a train") },
+				{ TEXT("Road depot built"), TEXT("Buses and lorries are bought and kept here."), TEXT("Buy a bus or lorry") },
+				{ TEXT("Shipyard built"), TEXT("Ships are bought and kept here. They load at quays, not here."), TEXT("Buy a ship") } };
+			const int32 Mo = FMath::Clamp<int32>(Dp.Mode, 0, 2);
+			Ui->ShowSnack(Mo == 2 ? TEXT("ship_depot") : Mo == 1 ? TEXT("road_depot") : TEXT("depot"), 1, WbT(What[Mo][0]), WbT(What[Mo][1]), WbT(What[Mo][2]), Ui->KeyText(TEXT("win.trains")), 12.0f, TEXT("depot:") + Dp.Id);
+			break;
+		}
+	}
+	KnownDepots = MoveTemp(Depots); KnownQuays = MoveTemp(Quays); KnownAirports = MoveTemp(Airports);
+	bKnownBuilt = true;
 }
 
 void UWbUiSubsystem::RefreshMoving(const wb::Snapshot& S)

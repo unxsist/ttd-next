@@ -49,6 +49,9 @@ def _paint_mod():
     return paint
 
 
+_TONED = ("m_brick_", "m_roof_")     # step-1 codes only: groups 16 brick and 17 roof, a tone per house and instance (town-colour.md 8)
+
+
 def paint_alpha(group, unit=0):
     """The alpha of a paint surface: byte 255 - 2 (8 g + u), g 1..15 (step 2), or 255 - (8 g + u), g 1..30 (step 1, recipe
     "paint" "step"); u 0..7. Group names come from the recipe's list, so new groups need no change here."""
@@ -162,6 +165,9 @@ class Geo:
         alpha, f, sl = self._paint[-1]
         if sl is not None and mat not in sl:
             alpha, f = 1.0, None
+        if alpha == 1.0 and self.era is not None and mat.startswith(_TONED) and _paint_mod().step() == 1:
+            alpha = paint_alpha("roof" if mat.startswith("m_roof") else "brick", self.unit)      # a brick or roof tone per house
+            self.painted = True
         if f is not None:
             c = np.clip(c * f, 0.0, 1.0)
         b.C.append(c)
@@ -470,6 +476,30 @@ class Geo:
             me.color_attributes.active_color = me.color_attributes["Color"]
             me.color_attributes.render_color_index = list(me.color_attributes).index(me.color_attributes["Color"])
         return ob
+
+
+def merge_slots(g, mapping):
+    """Merges material slots of a built Geo (the GPU budget: at most 6 slots a building): every face in a slot of mapping
+    moves to its target slot, and its vertices' tint takes the ratio of the two slots' flat colours (clipped to 1), so a
+    merged piece keeps roughly its colour on the target's surface. Returns the slots left."""
+    left = set()
+    for b in g.bufs.values():
+        if not b.F:
+            continue
+        C = np.concatenate(b.C, 0)
+        done = np.zeros(len(C), bool)
+        for i, (f, m) in enumerate(zip(b.F, b.M)):
+            if m in mapping:
+                dst = mapping[m]
+                r = np.asarray(mats.SLOTS[m]["flat"], np.float64) / np.maximum(np.asarray(mats.SLOTS[dst]["flat"], np.float64), 1e-3)
+                idx = [v for v in f if not done[v]]
+                if idx:
+                    C[idx] = np.clip(C[idx] * r, 0.0, 1.0)
+                    done[idx] = True
+                b.M[i] = dst
+            left.add(b.M[i])
+        b.C = [C]
+    return sorted(left)
 
 
 def _mesh_object(name, b):

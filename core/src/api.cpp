@@ -456,6 +456,7 @@ void Sim::publish_locked() {
         industries_out->push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;
+    snap->crashes = world_.crashes;
     if (demand_due) {
         flows_cache_.clear();
         town_dest_cache_.clear();
@@ -528,6 +529,7 @@ void Sim::publish_locked() {
         v.age_years = static_cast<i32>(train_age_q16(world_, t) >> 16);
         if (const VehicleType* e = train_engine(world_, t)) v.life_years = e->life_years;
         v.reliability = train_reliability(world_, t);
+        v.wreck_left = t.state == TrainState::Crashed ? t.turn_left : 0;
         v.blocked_by = t.blocked_by;
         v.depot = (in_depot || t.emerging) ? t.depot : kNoId;
         v.vehicle_flags = t.vflags;

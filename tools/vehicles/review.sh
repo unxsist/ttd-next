@@ -43,6 +43,8 @@ for w in $want; do
             esac
             tools/rail/run.sh ve_${tag}_$w capture 30 --shots tools/vehicles/stock_shots.txt --res $res -rail=test -railgoods -railexpress=$ex -railfreight=$fr
             tools/rail/frames.sh ve_${tag}_$w 3 7 11 17 22 27 ;;
+    crash)  tools/rail/run.sh ve_${tag}_crash capture 25 --shots tools/vehicles/crash_shots.txt --res $res -load=C:/ttd/film/crash_scene.wbsave
+            tools/rail/frames.sh ve_${tag}_crash 6 9 11 13 17 23 ;;
     air)    tools/rail/run.sh ve_${tag}_air capture 50 --shots tools/vehicles/air_shots.txt --res $res -load=$S\\two_airports.wbsave -modesfollow=air:250
             tools/rail/frames.sh ve_${tag}_air 5 12 20 28 36 45 ;;
   esac

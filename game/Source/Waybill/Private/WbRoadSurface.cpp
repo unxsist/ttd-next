@@ -978,10 +978,20 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			}
 		}
 	};
-	// roads-engine: the town's blocks of road paved edge to edge, a little under the runs and pads (no fight for depth).
+	// roads-engine: the town's blocks of road paved edge to edge, 7 cm under the runs and pads (3 cm fought for depth at 300 m).
+	// In the material the chunk's town runs mostly have (the tile's own surface could be setts among tarmac runs: a tan
+	// patchwork, and where a pad met it the two fought for depth in other materials; in one material and one mapping a fight
+	// does not show).
+	uint8 BlockCls = 0, BlockSurface = 0;
+	{
+		TMap<uint16, double> Length;
+		for (const FLine& L : In.Lines) { if (L.bTown && !L.bDeck && L.Cls < 5 && L.S.Num() >= 2) { Length.FindOrAdd(uint16(L.Cls) << 8 | L.Surface) += L.S.Last().Dist - L.S[0].Dist; } }
+		double Best = -1.0;
+		for (const TPair<uint16, double>& P : Length) { if (P.Value > Best) { Best = P.Value; BlockCls = uint8(P.Key >> 8); BlockSurface = uint8(P.Key & 0xFF); } }
+	}
 	for (const FBlock& Bl : In.Blocks)
 	{
-		FBucket* B = Bucket(Bl.Cls, Bl.Surface, Year, EPart::Carriage);
+		FBucket* B = BlockCls != 0 ? Bucket(BlockCls, BlockSurface, Year, EPart::Carriage) : Bucket(Bl.Cls, Bl.Surface, Year, EPart::Carriage);
 		if (!B) { continue; }
 		constexpr int32 N = 4;
 		const uint32 First = uint32(B->V.Num());
@@ -990,7 +1000,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			for (int32 I = 0; I <= N; ++I)
 			{
 				const FVector2D XY = Bl.Min + FVector2D(I, J) * (8.0 / N);
-				Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - 0.03, Up, FVector2f(float(XY.X), float(XY.Y)));
+				Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - 0.07, Up, FVector2f(float(XY.X), float(XY.Y)));
 			}
 		}
 		for (int32 J = 0; J < N; ++J)
@@ -1123,16 +1133,20 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			Corners.Add(MoveTemp(Corner));
 		}
 		// The pad: rings from the middle out to the outline (draped on the land), as a fan.
-		if (FBucket* B = Bucket(Lead.Cls, Lead.Surface, Year, EPart::Carriage))
+		// In a block of road the pad takes the block's material too (one paved square, not a patchwork).
+		bool bPadInBlock = false;
+		for (int32 K = 1; K < 8; K += 2) { const uint32 Q = (1u << K) | (1u << (K - 1)) | (1u << ((K + 1) % 8)); if ((J.RoadAround & Q) == Q) { bPadInBlock = true; } }
+		const bool bBlockMat = bPadInBlock && J.bTown && BlockCls != 0 && Lead.Cls < 5;
+		if (FBucket* B = Bucket(bBlockMat ? BlockCls : Lead.Cls, bBlockMat ? BlockSurface : Lead.Surface, Year, EPart::Carriage))
 		{
 			// roads-engine (the jitter): fine enough to follow the land (a sparse fan cut under it between its corners, and the
-			// two fought for depth as the camera moved): the outline's long edges split to 1.5 m, rings 1.5 m apart.
+			// two fought for depth as the camera moved): the outline's long edges split to 2 m, rings about 2 m apart (at most five: perf-cpu saw the render thread work harder at 1.5 m and eight).
 			{
 				TArray<FVector2D> Fine;
 				for (int32 K = 0; K < Outline.Num(); ++K)
 				{
 					const FVector2D A = Outline[K], B2 = Outline[(K + 1) % Outline.Num()];
-					const int32 Parts = FMath::Clamp(FMath::CeilToInt32(FVector2D::Distance(A, B2) / 1.5), 1, 16);
+					const int32 Parts = FMath::Clamp(FMath::CeilToInt32(FVector2D::Distance(A, B2) / 2.0), 1, 12);
 					for (int32 P = 0; P < Parts; ++P) { Fine.Add(FMath::Lerp(A, B2, double(P) / Parts)); }
 				}
 				Outline = MoveTemp(Fine);
@@ -1140,7 +1154,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			double Far = 0.0;
 			for (const FVector2D& Q : Outline) { Far = FMath::Max(Far, FVector2D::Distance(Q, J.Centre)); }
 			const uint32 First = uint32(B->V.Num());
-			const int32 Rings = FMath::Clamp(FMath::CeilToInt32(Far / 1.5), 2, 8);
+			const int32 Rings = FMath::Clamp(FMath::CeilToInt32(Far / 2.0), 2, 5);
 			const uint32 Mid = Vert(*B, J.Centre, GroundAt(J.Centre.X, J.Centre.Y) + Lift, Up, FVector2f(float(J.Centre.X), float(J.Centre.Y)));
 			for (int32 R = 1; R <= Rings; ++R)
 			{

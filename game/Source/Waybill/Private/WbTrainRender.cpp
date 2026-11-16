@@ -395,12 +395,12 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 			const uint32 H = HashCombine(GetTypeHash(View.id), GetTypeHash(uint32(VehicleNo) * 2654435761u));
 			const double Worst = FMath::Clamp(1.0 - 0.18 * double(VehicleNo), 0.25, 1.0);
 			const double Side = (VehicleNo % 2 == 0) ? 1.0 : -1.0;
-			const double Yaw = FMath::DegreesToRadians(Side * Worst * (8.0 + double(H % 17)));
-			const double Roll = FMath::DegreesToRadians(Side * Worst * (5.0 + double((H >> 8) % 24)));
+			const double Yaw = FMath::DegreesToRadians(Side * Worst * (16.0 + double(H % 22)));      // (the first round, 8-25 degrees, read as two trains quietly stopped)
+			const double Roll = FMath::DegreesToRadians(Side * Worst * (12.0 + double((H >> 8) % 26)));
 			FWbRailFrame W = Body.AboutZ(Yaw);
 			const FVector Across = W.X;
 			W = FWbRailFrame::Facing(FVector::ZeroVector, -W.Y, W.Z);   // (re-normalised frame)
-			W.O = Body.O + Across * (Side * Worst * 1.2) + FVector(0, 0, 1.4 * FMath::Abs(FMath::Sin(Roll)));
+			W.O = Body.O + Across * (Side * Worst * 2.4) + FVector(0, 0, 1.4 * FMath::Abs(FMath::Sin(Roll)));
 			FWbRailFrame R = W;
 			const double C = FMath::Cos(Roll), S = FMath::Sin(Roll);
 			R.X = W.X * C + W.Z * S; R.Z = W.Z * C - W.X * S;   // roll about the car's own length

@@ -6,6 +6,7 @@
 
 #include "wb/balance.h"
 #include "wb/command.h"
+#include "wb/water.h"
 
 #include "region_internal.h"
 
@@ -279,6 +280,105 @@ void Gen::lush() {
          std::to_string(edges) + ", bank trees " + std::to_string(banks) + ", hedgerow trees " + std::to_string(rows));
 }
 
+// Harbours: the generated coast shelves about a metre a tile, so no sea-going ship could reach any dry tile. For
+// the port city and every town or village with the coast within reach, a channel three tiles wide is dredged from
+// the dry shore tile nearest its middle straight out to where the sea is three metres deep of itself (the main
+// sea's), so a quay on that shore faces water deep enough for a ferry (water_class Sea) all the way out. A corner is
+// lowered only where all four tiles round it are sea, and never further than the step rule allows from its
+// neighbours. Returns nothing; the log says how many.
+void Gen::harbours() {
+    Map& m = w->map;
+    const Map& cm = m;
+    const auto sea_at = [&](i32 x, i32 y) { return in_map(x, y) && (mark[ti(x, y)] & kMarkSea) != 0; };
+    const auto dry_at = [&](i32 x, i32 y) { return in_map(x, y) && (mark[ti(x, y)] & kMarkWater) == 0; };
+    int made = 0;
+    std::vector<std::pair<i32, i32>> lowered;
+    for (const Place& p : places) {
+        if (p.rank > 2) continue;
+        const i32 reach = p.radius + (p.kind == kPlacePort ? 40 : 25);
+        i64 best = -1;
+        i32 lx = 0, ly = 0;
+        int le = 0;
+        for (i32 y = max_of<i32>(2, p.y - reach); y <= min_of<i32>(N - 3, p.y + reach); ++y)
+            for (i32 x = max_of<i32>(2, p.x - reach); x <= min_of<i32>(N - 3, p.x + reach); ++x) {
+                if (!dry_at(x, y)) continue;
+                for (int e = 0; e < 4; ++e) {
+                    const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                    // the shore: dry here, sea there, and sea on beyond (not a puddle)
+                    if (!sea_at(nx, ny) || !sea_at(nx + kEdgeDx[e], ny + kEdgeDy[e]) || !sea_at(nx + 2 * kEdgeDx[e], ny + 2 * kEdgeDy[e])) continue;
+                    if (cm.tile_high(x, y) - kSea > 3) continue; // (a quay stands at most 3 m over the water)
+                    // (low shore first: the step rule keeps the dredged corners within 4 m of the land's)
+                    const i64 d = static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y) + (cm.tile_high(x, y) - kSea > 1 ? 1000000 : 0);
+                    if (best < 0 || d < best) {
+                        best = d;
+                        lx = x;
+                        ly = y;
+                        le = e;
+                    }
+                }
+            }
+        if (best < 0) continue;
+        const i32 ex = kEdgeDx[le], ey = kEdgeDy[le], px = ey != 0 ? 1 : 0, py = ex != 0 ? 1 : 0; // out, and across
+        int deep_run = 0;
+        for (i32 k = 1; k <= 40 && deep_run < 3; ++k) {
+            bool all_deep = true;
+            for (i32 o = -1; o <= 1; ++o) {
+                const i32 tx = lx + ex * k + px * o, ty = ly + ey * k + py * o;
+                if (!sea_at(tx, ty)) continue;
+                for (int c = 0; c < 4; ++c) {
+                    const i32 cx = tx + (c & 1), cy = ty + (c >> 1);
+                    if (!sea_at(cx - 1, cy - 1) || !sea_at(cx, cy - 1) || !sea_at(cx - 1, cy) || !sea_at(cx, cy)) continue;
+                    if (cm.corner(cx, cy) > 0) {
+                        m.set_corner(cx, cy, 0);
+                        lowered.emplace_back(cx, cy);
+                        all_deep = false;
+                    }
+                }
+                if (water_depth(cm, tx, ty) < 3) all_deep = false;
+            }
+            deep_run = all_deep ? deep_run + 1 : 0;
+        }
+        ++made;
+    }
+    // The main river's mouth: a channel from the mouth straight out to sea (east, the open sea's side), three tiles
+    // wide, so a coaster (2 m) coming down the river's bed reaches the sea.
+    if (mouth_x >= 0 && mouth_y >= 0) {
+        int deep_run = 0;
+        for (i32 k = 0; k <= 60 && deep_run < 3; ++k) {
+            bool all_deep = true;
+            for (i32 o = -1; o <= 1; ++o) {
+                const i32 tx = mouth_x + k, ty = mouth_y + o;
+                if (!sea_at(tx, ty)) {
+                    all_deep = false;
+                    continue;
+                }
+                for (int c = 0; c < 4; ++c) {
+                    const i32 cx = tx + (c & 1), cy = ty + (c >> 1);
+                    if (!sea_at(cx - 1, cy - 1) || !sea_at(cx, cy - 1) || !sea_at(cx - 1, cy) || !sea_at(cx, cy)) continue;
+                    if (cm.corner(cx, cy) > 0) {
+                        m.set_corner(cx, cy, 0);
+                        lowered.emplace_back(cx, cy);
+                        all_deep = false;
+                    }
+                }
+                if (water_depth(cm, tx, ty) < 3) all_deep = false;
+            }
+            deep_run = all_deep ? deep_run + 1 : 0;
+        }
+        ++made;
+    }
+    // The step rule: a lowered corner comes back up as far as its neighbours need (they are only ever lowered).
+    for (int pass = 0; pass < 4; ++pass)
+        for (const auto& c : lowered) {
+            i32 need = 0;
+            static const i32 dx4[4] = {1, -1, 0, 0}, dy4[4] = {0, 0, 1, -1};
+            for (int k = 0; k < 4; ++k)
+                if (cm.has_corner(c.first + dx4[k], c.second + dy4[k])) need = max_of(need, cm.corner(c.first + dx4[k], c.second + dy4[k]) - kMaxCornerStep);
+            if (cm.corner(c.first, c.second) < need) m.set_corner(c.first, c.second, need);
+        }
+    note("harbours " + std::to_string(made) + " (" + std::to_string(lowered.size()) + " corners dredged)");
+}
+
 // Clear of the roads (roads-engine: the drawn motorway, two carriageways, shoulders, barrier and verges, reaches
 // about 3 tiles beyond its own tiles): no tile forest, tile hedge or nature object within 3 tiles of a motorway
 // tile, and no tree on the tile of a main road or arterial except at the kerb of a straight stretch in town (the
@@ -407,6 +507,7 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     g.lay_sea(); // (the coast's corners again, after the places' levelling)
     g.settle_heights();
     g.write_land();
+    g.harbours();
     if (!next("places, land written")) return false;
     g.road_network();
     if (!next("roads")) return false;

@@ -1077,7 +1077,7 @@ void AWbAudio::Interface(double Dt)
 	Mixer->SetBus(wba::Bus::Ui, Curve(Vol[3]));
 	// audio (night 4): the pieces are levelled at about -19 LUFS; in a game they sit a little under the world (which plays at
 	// about -27 LUFS from the game camera), on the main menu, with nothing else to hear, a little higher.
-	Mixer->SetBus(wba::Bus::Music, Curve(Vol[4]) * (MusicSet == TEXT("menu") ? T.F(TEXT("audio.music_menu"), 0.3f) : T.F(TEXT("audio.music_level"), 0.16f)));
+	Mixer->SetBus(wba::Bus::Music, Curve(Vol[4]) * (MusicSet == TEXT("menu") ? T.F(TEXT("audio.music_menu"), 0.3f) : T.F(TEXT("audio.music_level"), 0.11f)));
 	// Paused: the game's clock stands.
 	const FWbSimBridge* Bridge = AWbGameMode::GetSim(this);
 	Mixer->SetPaused(Bridge && Bridge->GetSpeed() <= 0.0);
@@ -1422,7 +1422,7 @@ void AWbAudio::Modes(const FVector& Ear, double Dt)
 				L.bus = wba::Bus::Effects;
 				L.positional = true;
 				L.pos = V(P);
-				L.gain = T.F(TEXT("audio.ship"), 1.0f) * Norm(Clip) * 0.6f * (Sh.bBerthed ? 0.3f : 0.4f + 0.6f * Run);
+				L.gain = T.F(TEXT("audio.ship"), 1.0f) * Norm(Clip) * 0.45f * (Sh.bBerthed ? 0.3f : 0.4f + 0.6f * Run);
 				L.rate = 0.9f + 0.18f * Run;
 				L.ref = 18.0f;
 				L.maxDist = 900.0f;
@@ -1467,9 +1467,9 @@ void AWbAudio::Modes(const FVector& Ear, double Dt)
 			L.bus = wba::Bus::Effects;
 			L.positional = true;
 			L.pos = V(Ac.Pos + FVector(0, 0, 3.0));
-			L.gain = T.F(TEXT("audio.air"), 1.0f) * Norm(Clip) * 0.8f * (0.25f + 0.75f * Power);
+			L.gain = T.F(TEXT("audio.air"), 1.0f) * Norm(Clip) * 1.3f * (0.3f + 0.7f * Power);
 			L.rate = 0.88f + 0.2f * Power;
-			L.ref = 60.0f;
+			L.ref = 90.0f;
 			L.maxDist = 4000.0f;
 			L.lowpass = Near[n].Dist > 900.0 ? 2500.0f : 0.0f;
 			L.width = 0.3f;

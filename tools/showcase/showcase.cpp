@@ -367,11 +367,11 @@ struct Fleet {
         for (const i32 cg : cargos) {
             if (opened >= 5) break;
             // Quays on a river or the sea first (the big ships), then any water.
-            for (const u8 qc : {static_cast<u8>(kWaterRiver), static_cast<u8>(kWaterCanal)}) {
+            for (const u8 qc : {static_cast<u8>(kWaterSea), static_cast<u8>(kWaterRiver), static_cast<u8>(kWaterCanal)}) {
                 water_pilot::ShipLine sl;
                 if (water_pilot::open_ship_line(w, sl, 1, true, cg, qc)) {
                     ++opened;
-                    log.push_back("opened a ship line for " + c.cargo[static_cast<std::size_t>(cg)].id + " with " + sl.ship + (qc == kWaterRiver ? " (river or sea quays)" : ""));
+                    log.push_back("opened a ship line for " + c.cargo[static_cast<std::size_t>(cg)].id + " with " + sl.ship + (qc == kWaterSea ? " (sea quays)" : (qc == kWaterRiver ? " (river or sea quays)" : "")));
                     count();
                     break;
                 }
@@ -394,13 +394,14 @@ struct Fleet {
         std::sort(towns.begin(), towns.end(), [&](u32 a, u32 b) { return w.towns.get(a)->population > w.towns.get(b)->population; });
         if (towns.size() > 30) towns.resize(30);
         // A town's quay: as an industry's, round a small footprint at its centre, within 40 tiles.
-        const auto town_quay = [&](const Town& t) {
+        for (const u8 qcls : {static_cast<u8>(kWaterSea), static_cast<u8>(kWaterRiver)}) {
+        const auto town_quay = [&, qcls](const Town& t) {
             Industry fake;
             fake.type = 0;
             const IndustryType& it = c.industries[0];
             fake.x = static_cast<i16>(t.cx - it.fp_w / 2);
             fake.y = static_cast<i16>(t.cy - it.fp_h / 2);
-            return water_pilot::quay_for(w, fake, kWaterRiver, nullptr, 40);
+            return water_pilot::quay_for(w, fake, qcls, nullptr, 40);
         };
         int lines_made = 0;
         for (std::size_t i = 0; i < towns.size() && lines_made < 2 && !boats.empty(); ++i) {
@@ -438,6 +439,7 @@ struct Fleet {
                 count();
                 break;
             }
+        }
         }
     }
     u32 nearest_town(u32 tile) const {

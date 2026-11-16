@@ -827,6 +827,34 @@ namespace
 		}
 	}
 
+	/** build-lead: the plain surface piece of track nearest a point within MaxM (two tiles round it): its ref, distance, foot. */
+	bool NearestPiece(const wb::Map& Map, const FVector2D& At, double MaxM, wb::PieceRef& OutRef, double& OutDist, FVector2D& OutFoot)
+	{
+		const FIntPoint C(FMath::FloorToInt32(At.X / 8.0), FMath::FloorToInt32(At.Y / 8.0));
+		double Best = MaxM;
+		bool bFound = false;
+		for (int32 OY = -2; OY <= 2; ++OY)
+		{
+			for (int32 OX = -2; OX <= 2; ++OX)
+			{
+				const FIntPoint T = C + FIntPoint(OX, OY);
+				if (!Map.has_tile(T.X, T.Y)) { continue; }
+				const wb::Tile& Under = Map.tile(T.X, T.Y);
+				for (int32 Pc = 0; Pc < wb::kPieceCount; ++Pc)
+				{
+					if ((Under.track & (1u << Pc)) == 0 || wb::surface_piece_in_conflict(Under.track, wb::Piece(Pc))) { continue; }
+					const FVector2D A(T.X * 8.0 + wb::kEdgeHx[wb::kPieceEndA[Pc]] * 4.0, T.Y * 8.0 + wb::kEdgeHy[wb::kPieceEndA[Pc]] * 4.0);
+					const FVector2D B(T.X * 8.0 + wb::kEdgeHx[wb::kPieceEndB[Pc]] * 4.0, T.Y * 8.0 + wb::kEdgeHy[wb::kPieceEndB[Pc]] * 4.0);
+					const double U = FMath::Clamp(FVector2D::DotProduct(At - A, B - A) / (B - A).SizeSquared(), 0.0, 1.0);
+					const FVector2D Foot = A + (B - A) * U;
+					const double D = FVector2D::Distance(At, Foot);
+					if (D < Best) { Best = D; OutRef = wb::make_ref(Map.tile_index(T.X, T.Y), wb::kLayerSurface, wb::Piece(Pc), 0); OutDist = D; OutFoot = Foot; bFound = true; }
+				}
+			}
+		}
+		return bFound;
+	}
+
 	wb::tool::DragOptions TrackOptions(const FWbTrackAsk& Ask)
 	{
 		wb::tool::DragOptions O;
@@ -870,16 +898,16 @@ namespace
 		// it, is a passing loop (build-core 25.11): points at both ends, signals, one command. The side is the pointer's.
 		if (!Ask.bGuideway && Ask.Tracks == 1 && Ask.bFromOpen && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 60.0)
 		{
-			const wb::tool::SignalPick PA = Sim.SignalAt(Map, FMath::RoundToInt32(Ask.PressMap.X * 1000.0), FMath::RoundToInt32(Ask.PressMap.Y * 1000.0), false);
-			const wb::tool::SignalPick PB = Sim.SignalAt(Map, FMath::RoundToInt32(Ask.PointerMap.X * 1000.0), FMath::RoundToInt32(Ask.PointerMap.Y * 1000.0), false);
-			if (PA.ok && PB.ok && PA.off_mm > 1500 && PB.off_mm > 1500 && PA.off_mm < 12000 && PB.off_mm < 12000)
+			wb::PieceRef RA = 0, RB = 0;
+			double DA = 0.0, DB = 0.0;
+			FVector2D LA, LB;
+			if (NearestPiece(Map, Ask.PressMap, 13.0, RA, DA, LA) && NearestPiece(Map, Ask.PointerMap, 13.0, RB, DB, LB) && DA > 2.0 && DB > 2.0 && RA != RB)
 			{
-				// Which side: the press point against the line from A's signal to B's.
-				const FVector2D LA(PA.at_x_mm / 1000.0, PA.at_y_mm / 1000.0), LB(PB.at_x_mm / 1000.0, PB.at_y_mm / 1000.0);
+				// Which side: the press point against the line from A's foot to B's.
 				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = Ask.PressMap - LA;
 				const bool bLeft = Dir.X * Off.Y - Dir.Y * Off.X > 0.0;
 				std::string Why;
-				wb::Command Loop = Sim.PassingLoop(Map, PA.ref, PB.ref, bLeft, O, &Why);
+				wb::Command Loop = Sim.PassingLoop(Map, RA, RB, bLeft, O, &Why);
 				if (Loop.type != wb::CmdType::Nop)
 				{
 					D->Command = MoveTemp(Loop);

@@ -10,3 +10,4 @@ exposure = -0.35
 sun.color.spring = 1.0, 0.88, 0.72
 cover.brightness = 1.25
 air.high.top = 0.14
+ground.mottle = 1.0

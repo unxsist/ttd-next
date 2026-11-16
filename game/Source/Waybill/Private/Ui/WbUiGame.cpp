@@ -1537,6 +1537,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			OpenIt.Label = TEXT("Open its window"); OpenIt.Icon = TEXT("vehicles"); OpenIt.OpenKind = TEXT("vehicle"); OpenIt.OpenKey = V.Id;
 			V.Why.Fixes.Add(OpenIt);
 		}
+		if (WS->TestAlert == TEXT("first") && !V.LineId.IsEmpty() && !V.bInDepot) { WS->TestAlert = V.Id; }      // script: the first train with a line
 		if (WS->TestAlert == V.Id)
 		{
 			// script testalert <vehicle id>: shown as a lost train (the callout, the window, the lines list)

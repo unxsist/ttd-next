@@ -1,4 +1,4 @@
-// Shared by the three directions: the sample game (one company, 1968), the world pictures of each moment and where
+// Shared by the three directions: the sample game (one company, 1907), the world pictures of each moment and where
 // the places stand on them, the world's labels and the guide. Only structure differs between a.html, b.html, c.html.
 const Q = new URLSearchParams(location.search);
 const MOMENT = Q.get('m') || 'calm';          // calm | build | train | newgame
@@ -14,11 +14,11 @@ const SCENES = {
 };
 if (window.SCENE_POS) { for (const k in window.SCENE_POS) Object.assign(SCENES[k], window.SCENE_POS[k]); }
 
-const CO = { name: 'Burfield Region Transport', money: '£214,380', month: '+£6,920', date: '14 May 1968', era: 'Cold war modern', speed: 1 };
-const LINE = { name: 'Ashby – Millford', code: '1', colour: 'var(--ln-2)', hex: '#71A8FE',
-  stops: [['Ashby', 0], ['Hollin Cross', 37], ['Millford', 100]], trains: [[22, 'T3', true], [71, 'T5', false]] };
-const TRAIN = { name: 'Heron 3', model: 'Class 31 Heron, diesel', state: 'Running to Millford', speed: '86 km/h', load: 128, cap: 164,
-  rel: 91, age: '3 of 30 years', income: '£18,420', cost: '£6,910', profit: '+£11,510', last: '+£9,840',
+const CO = { name: 'Marlvale Railway', money: '£214,380', month: '+£6,920', date: '14 May 1907', era: 'Victorian and Edwardian', speed: 1 };
+const LINE = { name: 'Madderbridge – Long Lingholt', code: '1', colour: 'var(--ln-2)', hex: '#71A8FE',
+  stops: [['Madderbridge', 0], ['Elmby Halt', 41], ['Long Lingholt', 100]], trains: [[22, 'T3', true], [71, 'T5', false]] };
+const TRAIN = { name: 'Plover 3', model: 'Plover 2-4-0, steam', state: 'Running to Long Lingholt', speed: '62 km/h', load: 96, cap: 132,
+  rel: 88, age: '2 of 30 years', income: '£18,420', cost: '£6,910', profit: '+£11,510', last: '+£9,840',
   months: [4, 6, 5, 7, -2, 8, 9, 7, 10, 11, 9, 12] };
 
 function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }

@@ -66,14 +66,14 @@ if (M === 'build') {
         <div class="sep-h"></div><div class="row"><span class="b6">1,840 m</span><span class="t2">climbs 12 m</span><span class="grow"></span><span class="b6 acc">£14,720</span></div>
         <div class="t3" style="font-size:12px">Let go to build · right-click to cancel</div></div></div></div>`);
   const S = SCENES.build; if (S.pointer) pointer(S.pointer.x, S.pointer.y, '£14,720', 'curve 620 m');
-  guideCard(null, null, 0, 'Press beside Ashby, drag towards Millford and let go.', '');
+  guideCard(null, null, 0, 'Press beside Madderbridge, drag towards Long Lingholt and let go.', '');
   const g = document.querySelector('.guide'); g.style.left = '50%'; g.style.transform = 'translateX(-50%)'; g.style.bottom = '262px';
 }
 if (M === 'train') {
   places(); bar('Vehicles');
   // A clicked train raises one wide sheet: what you see of it, its line, its money. Side by side, nothing to scroll.
   add(`<div class="tsheet pane abs">
-    <div class="col" style="gap:8px"><div class="row">${icon('diesel', 16, 't2')}<span class="b6" style="font-size:15px">${TRAIN.name}</span><span class="t3">${TRAIN.model}</span><span class="grow"></span>${icon('follow', 16, 'acc')}</div>${liveView(492, 236)}</div>
+    <div class="col" style="gap:8px"><div class="row">${icon('steam', 16, 't2')}<span class="b6" style="font-size:15px">${TRAIN.name}</span><span class="t3">${TRAIN.model}</span><span class="grow"></span>${icon('follow', 16, 'acc')}</div>${liveView(492, 236)}</div>
     <div class="col" style="gap:14px"><div class="row"><span class="pill" style="background:${LINE.hex};color:#11151B">${LINE.name}</span><span class="t2">2 trains · a train every 9 minutes</span><span class="grow"></span><span class="btn">${icon('edit', 14)}Change its stops</span></div>
       ${lineDiagram(1300)}
       <div class="row" style="gap:40px;margin-top:10px">

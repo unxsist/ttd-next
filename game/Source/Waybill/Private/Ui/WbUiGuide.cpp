@@ -219,6 +219,12 @@ namespace
 	{
 		if constexpr (requires { Set.bGuide; }) { return Set.bGuide; } else { return true; }
 	}
+	/** interface's "Show the gap" (EWbAct::ShowGap, night 4): the camera flies to the loose ends; before it lands, the train's window. */
+	template <typename E> void GuideShowGap(FWbUi& Ui, const FString& VehicleId)
+	{
+		if constexpr (requires { E::ShowGap; }) { FWbUiAction A; A.Type = E::ShowGap; A.A = VehicleId; Ui.Act(A); }
+		else { Ui.Open(TEXT("vehicle"), VehicleId); }
+	}
 	template <typename TSettings> void GuideSettingSet(TSettings& Set, bool bOn)
 	{
 		if constexpr (requires { Set.bGuide; }) { Set.bGuide = bOn; }
@@ -600,6 +606,21 @@ void FWbUi::DrawGuide(float BarTop)
 			if ((Tool == T.Tool && Tool != StepTool) || bAirBuy) { TipId = T.Id; Text = WB_GUIDE_T(T.Text); Kicker = WB_GUIDE_T(TEXT("Tip")); Key.Reset(); Lit.Reset(); Do.Reset(); if (bAirBuy) { Do = TEXT("panel:vehicles"); Key = KeyText(TEXT("win.trains")); Lit = TEXT("panel:vehicles"); } break; }
 		}
 	}
+	// ---- a train that cannot get through: said where the player looks, with the way to the gap ----
+	if (Tool.IsEmpty() && LineEdit.IsEmpty())
+	{
+		for (const FWbVmVehicle& V : Model.Vehicles)
+		{
+			if (V.State != TEXT("lost")) { continue; }
+			TipId.Reset();
+			Kicker = WB_GUIDE_T(TEXT("Your train is stuck"));
+			Text = (V.StateText.IsEmpty() ? WB_GUIDE_T(TEXT("It cannot get through: the track does not connect.")) : V.StateText) + TEXT(" ") + WB_GUIDE_T(TEXT("Lay track across the gap and it sets off by itself."));
+			Key.Reset(); Lit.Reset(); Do = TEXT("gap:") + V.Id;
+			G.Markers.Reset();
+			for (const FWbWorldThing& T : Things) { if (T.Type == 2 && T.OpenKey == V.Id) { G.Markers.Add({ T.Anchor, T.MapPos, WB_GUIDE_T(TEXT("Stuck")), T.Id, T.Text }); } }
+			break;
+		}
+	}
 	G.Tip = TipId;
 	if (Text.IsEmpty() && Now - G.DoneAt > 2.2) { return; }
 
@@ -646,8 +667,9 @@ void FWbUi::DrawGuide(float BarTop)
 	const FString ShownText = bDoneShow && !G.DoneText.IsEmpty() ? Fill(G.DoneText) : Text;
 	const FString ShownKicker = bDoneShow ? WB_GUIDE_T(TEXT("Done")) : Kicker;
 	const FString SkipLbl = TipId.IsEmpty() ? WB_GUIDE_T(TEXT("Skip")) : WB_GUIDE_T(TEXT("Got it"));
-	const bool bShowMe = !bDoneShow && G.Markers.Num() > 0 && OnGoTo;
-	const FString ShowLbl = WB_GUIDE_T(TEXT("Show me"));
+	const bool bGap = Do.StartsWith(TEXT("gap:"));
+	const bool bShowMe = !bDoneShow && ((G.Markers.Num() > 0 && OnGoTo) || bGap);
+	const FString ShowLbl = bGap ? WB_GUIDE_T(TEXT("Show the gap")) : WB_GUIDE_T(TEXT("Show me"));
 	const float KeyW = Key.IsEmpty() || bDoneShow ? 0.0f : KeyChipWidth(Key) + 10.0f;
 	const float SkipW = D.TextW(SkipLbl, FB) + 16.0f, ShowW = bShowMe ? D.TextW(ShowLbl, FB) + 16.0f + 4.0f : 0.0f;
 	const float TextW = FMath::Max(D.TextW(ShownText, FT), D.TextW(ShownKicker, FK));
@@ -712,7 +734,8 @@ void FWbUi::DrawGuide(float BarTop)
 	}
 
 	// ---- what the card's buttons do ----
-	if (bShowClicked && G.Markers.Num() > 0) { OnGoTo(G.Markers[0].MapPos); }
+	if (bShowClicked && bGap) { GuideShowGap<EWbAct>(*this, Do.Mid(4)); }
+	else if (bShowClicked && G.Markers.Num() > 0) { OnGoTo(G.Markers[0].MapPos); }
 	if (bSkipClicked)
 	{
 		if (!TipId.IsEmpty()) { G.Seen.Add(TipId); }
@@ -733,6 +756,7 @@ void FWbUi::DrawGuide(float BarTop)
 	if (bClicked && !Do.IsEmpty())
 	{
 		if (Do.StartsWith(TEXT("tool:"))) { SetTool(Do.Mid(5)); }
+		else if (bGap) { GuideShowGap<EWbAct>(*this, Do.Mid(4)); }
 		else if (Do.StartsWith(TEXT("panel:")))
 		{
 			if (S && Do == TEXT("panel:vehicles") && BuildMode != S->Mode && TipId.IsEmpty()) { SetBuildMode(S->Mode); }

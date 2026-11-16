@@ -6,6 +6,7 @@ startscreen on
 wait 300
 xkey N
 wait 60
+jshot ng_screen
 xmouse ui:card_marlvale
 xclick
 wait 10

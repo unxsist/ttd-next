@@ -7,6 +7,7 @@ startscreen on
 wait 300
 xkey N
 wait 60
+jshot ng_screen
 xmouse ui:card_marlvale
 xclick
 wait 10
@@ -136,3 +137,53 @@ wait 20
 jshot gd19_hide_menu
 xkey Escape
 wait 10
+# ---- then the real frames for the interface directions (docs/ui/revisit.md), HUD off and on ----
+closeall
+tool none
+wait 20
+# the calm view over Madderbridge and its station
+cam set 930 690 30 42 520
+wait 120
+hud off
+jshot bg_calm
+hud on
+wait 30
+jshot bg_calm_labels
+# building: a drag of track from Madderbridge towards Long Lingholt in hand, the ghost in the world
+cam set 1250 900 20 48 1500
+wait 120
+tool track
+wait 20
+xmouse map:1000,760
+wait 10
+xpress
+wait 10
+xmouse map:1300,860
+wait 20
+xmouse map:1500,960
+wait 60
+hud off
+jshot bg_build
+hud on
+wait 10
+jshot bg_build_labels
+xrelease
+wait 5
+xkey Escape
+tool none
+wait 20
+# the train: the camera follows it, and a close view for its live picture
+cam follow t0
+wait 240
+hud off
+jshot bg_train
+hud on
+wait 10
+jshot bg_train_labels
+cam follow off
+# the county from above, for the new game screens
+cam set 2048 2048 0 88 5200
+wait 200
+hud off
+jshot map_marlvale
+hud on

@@ -288,3 +288,18 @@ nl: Klik Kopen. Daarna kies je waar hij rijdt.
 
 en: Your train is on its way.
 nl: Je trein is onderweg.
+
+en: Your train is stuck
+nl: Je trein staat vast
+
+en: It cannot get through: the track does not connect.
+nl: Hij komt er niet door: het spoor sluit niet aan.
+
+en: Lay track across the gap and it sets off by itself.
+nl: Leg spoor over het gat en hij vertrekt vanzelf.
+
+en: Stuck
+nl: Staat vast
+
+en: Show the gap
+nl: Toon het gat

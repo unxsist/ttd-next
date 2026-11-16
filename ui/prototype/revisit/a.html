@@ -78,7 +78,7 @@ if (M === 'build') {
   const S = SCENES.build;
   if (S.pointer) pointer(S.pointer.x, S.pointer.y, '£14,720', 'curve 620 m, 160 km/h');
   add(`<div class="strip pane" style="left:50%;transform:translateX(-50%);bottom:72px">${icon('track', 16, 'acc')}<span class="b6">Track</span><span class="b6">1,840 m</span><span class="t2">climbs 12 m · steepest 1 in 48</span><span class="sep-v"></span><span class="t2"><span style="color:#C8964A">●</span> embankment 220 m</span><span class="t2"><span style="color:#7FA7CF">●</span> bridge 64 m</span><span class="sep-v"></span><span class="b6 acc">£14,720</span><span class="t3">Let go to build · right-click to cancel</span></div>`);
-  guideCard(null, null, 0, 'Press beside Ashby, drag towards Millford and let go.', '');
+  guideCard(null, null, 0, 'Press beside Madderbridge, drag towards Long Lingholt and let go.', '');
   const g = document.querySelector('.guide'); g.style.left = '50%'; g.style.transform = 'translateX(-50%)'; g.style.bottom = '122px';
   document.querySelector('.tool.on').classList.add('lit');
 }
@@ -86,7 +86,7 @@ if (M === 'train') {
   places();
   // One inspector, docked, full height: whatever was clicked shows here; clicking another thing swaps it.
   add(`<div class="insp pane abs">
-    <div class="hd">${icon('diesel', 16, 't2')}<span class="b6" style="font-size:14px">${TRAIN.name}</span><span class="pill" style="background:${LINE.hex};color:#11151B">${LINE.name}</span><span class="grow"></span>${icon('follow', 16, 'acc')}${icon('pin', 16, 't3')}${icon('close', 16, 't3')}</div>
+    <div class="hd">${icon('steam', 16, 't2')}<span class="b6" style="font-size:14px">${TRAIN.name}</span><span class="pill" style="background:${LINE.hex};color:#11151B">${LINE.name}</span><span class="grow"></span>${icon('follow', 16, 'acc')}${icon('pin', 16, 't3')}${icon('close', 16, 't3')}</div>
     <div style="padding:10px 12px 0">${liveView(414, 200)}</div>
     <div class="tabs"><span class="on">Overview</span><span>Stops</span><span>Money</span><span>Details</span></div>
     <div class="sec"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="label">Its line</span><span class="t3" style="font-size:12px">2 trains · every 9 min</span></div>${lineDiagram(414)}</div>
@@ -100,9 +100,9 @@ if (M === 'newgame') {
   // One modal: the map you will play, large, on the left; four decisions on the right, the guide switch among them.
   add(`<div class="ng over abs"><div class="map"><div class="cap pane" style="padding:8px 12px"><div class="b6" style="font-size:16px">Region, 32 km</div><div class="t2">42 towns · rivers and a coast · every kind of transport</div></div></div>
     <div class="form"><div class="row"><span class="b6" style="font-size:16px">New game</span><span class="grow"></span>${icon('close', 16, 't3')}</div>
-    <div class="field"><div class="label">Your company</div><div class="input">${icon('edit', 14, 't3')}&nbsp;Burfield Region Transport</div></div>
+    <div class="field"><div class="label">Your company</div><div class="input">${icon('edit', 14, 't3')}&nbsp;Marlvale Railway</div></div>
     <div class="field"><div class="label">Map</div><div class="maps">${MAPS.map(m => `<div class="m ${m.on ? 'on' : ''}">${icon(m.img ? 'map' : 'seed_dice', 16, m.on ? 'acc' : 't2')}<span class="b6">${m.name}</span><span class="t3">${m.size}</span><span class="grow"></span><span class="t2" style="font-size:12px">${m.note}</span></div>`).join('')}</div></div>
-    <div class="field"><div class="label">Begins in</div><div class="seg quiet">${ERAS.map(e => `<span class="${e[0] === '1955' ? 'on' : ''}">${e[0]}</span>`).join('')}</div><div class="t2" style="margin-top:6px">Cold war modern. Diesels take over from steam; motorways come; high-speed track from 1964.</div></div>
+    <div class="field"><div class="label">Begins in</div><div class="seg quiet">${ERAS.map(e => `<span class="${e[0] === '1905' ? 'on' : ''}">${e[0]}</span>`).join('')}</div><div class="t2" style="margin-top:6px">Victorian and Edwardian. Steam on plain track, horses in the lanes; wires for electric trains can be put up.</div></div>
     <div class="field"><div class="label">How hard</div><div class="seg">${['Relaxed', 'Standard', 'Hard'].map((t, i) => `<span class="${i === 0 ? 'on' : ''}">${t}</span>`).join('')}</div><div class="t2" style="margin-top:6px">£300,000 to start, cheap to build, nothing breaks for good.</div></div>
     <div class="row" style="justify-content:space-between"><div><div class="b5">Show me how to play</div><div class="t3" style="font-size:12px">A guide leads you through your first line</div></div><span class="switch on"></span></div>
     <div class="grow"></div><div class="row"><span class="btn ghost">${key('Esc')}Back</span><span class="grow"></span><span class="btn primary lg">Start ${key('Enter')}</span></div></div></div>`);

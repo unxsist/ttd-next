@@ -47,7 +47,7 @@ function menubar(on) {
 }
 if (M !== 'newgame') {
   // A status line along the foot: what the pointer is over, the news, the mini-map's toggle. Quiet text, no buttons.
-  add(`<div class="status pane abs">${icon('news', 14)}<span>First train reaches Millford: the town cheers the Heron</span><span class="grow"></span><span>${CO.name}</span><span class="t3">·</span><span>${CO.era}</span></div>`);
+  add(`<div class="status pane abs">${icon('news', 14)}<span>First train reaches Long Lingholt: the town turns out to see the Plover</span><span class="grow"></span><span>${CO.name}</span><span class="t3">·</span><span>${CO.era}</span></div>`);
 }
 if (M === 'calm') { places(); menubar(''); }
 if (M === 'build') {
@@ -58,7 +58,7 @@ if (M === 'build') {
     <div class="r">${icon('signals', 20, 't2')}Signals${key('4')}</div><div class="r">${icon('level_land', 20, 't2')}Land${key('9')}</div><div class="r">${icon('remove', 20, 't2')}Remove${key('0')}</div>
     <div class="op"><span class="seg"><span class="on">Single</span><span>Double</span></span><span class="seg"><span class="on">Follow land</span><span>Level</span></span></div></div>`);
   const S = SCENES.build; if (S.pointer) pointer(S.pointer.x, S.pointer.y, '£14,720 · 1,840 m', 'curve 620 m');
-  guideCard(220, 50, 0, 'Press beside Ashby, drag towards Millford and let go.', '');
+  guideCard(220, 50, 0, 'Press beside Madderbridge, drag towards Long Lingholt and let go.', '');
 }
 if (M === 'calm' && Q.get('menu')) {
   add(`<div class="menu over abs" style="left:46px;top:40px"><div class="h micro">Build</div>
@@ -69,7 +69,7 @@ if (M === 'train') {
   places(); menubar('');
   // A window like any other: it opens beside what was clicked, can be moved and pinned; tabs keep it short.
   add(`<div class="win pane abs" style="right:24px;top:60px">
-    <div class="ttl">${icon('diesel', 16, 't2')}<span class="b6" style="font-size:14px">${TRAIN.name}</span><span class="pill" style="background:${LINE.hex};color:#11151B">${LINE.code}</span><span class="t3">${LINE.name}</span><span class="grow"></span>${icon('follow', 16, 'acc')}${icon('pin', 16, 't3')}${icon('close', 16, 't3')}</div>
+    <div class="ttl">${icon('steam', 16, 't2')}<span class="b6" style="font-size:14px">${TRAIN.name}</span><span class="pill" style="background:${LINE.hex};color:#11151B">${LINE.code}</span><span class="t3">${LINE.name}</span><span class="grow"></span>${icon('follow', 16, 'acc')}${icon('pin', 16, 't3')}${icon('close', 16, 't3')}</div>
     <div style="padding:10px 10px 0">${liveView(438, 210)}</div>
     <div class="tabs"><span class="on">Overview</span><span>Stops</span><span>Money</span><span>Details</span></div>
     <div class="sec">${lineDiagram(438)}</div>
@@ -80,9 +80,9 @@ if (M === 'newgame') {
   // A plain dialog: every choice a row with its name on the left; the map's picture in the corner; more under a fold.
   add(`<div class="dlg over abs"><div class="ttl">New game<span class="grow"></span>${icon('close', 16, 't3')}</div>
     <div style="display:grid;grid-template-columns:1fr 300px"><div class="form2">
-      <span class="label">Company name</span><div class="inp">Burfield Region Transport</div>
+      <span class="label">Company name</span><div class="inp">Marlvale Railway</div>
       <span class="label">Map</span><div class="sel">${icon('map', 16, 't2')}Region, 32 km<span class="t3">42 towns</span><span class="grow"></span>${icon('chevron_down', 12, 't3')}</div>
-      <span class="label">Starting year</span><div class="row"><div class="inp" style="width:90px">1955</div><span class="t2">Cold war modern: diesels take over from steam</span></div>
+      <span class="label">Starting year</span><div class="row"><div class="inp" style="width:90px">1905</div><span class="t2">Victorian and Edwardian: steam on plain track</span></div>
       <span class="label">Difficulty</span><div class="seg">${['Relaxed', 'Standard', 'Hard', 'Custom'].map((t, i) => `<span class="${i === 0 ? 'on' : ''}">${t}</span>`).join('')}</div>
       <span class="label">Pace</span><div class="seg quiet"><span>Long</span><span class="on">Normal</span><span>Saga</span></div>
       <span class="label">Guide</span><div class="row"><span class="switch on"></span><span class="t2">Lead me through my first line</span></div>

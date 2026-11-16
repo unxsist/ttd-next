@@ -265,6 +265,8 @@ public:
 	bool SupportsTool(const FString& Id) const;
 	/** Engine A: where the camera's focus key (G) goes: the plan in hand, else the last thing built. */
 	bool GetFocus(FVector& OutMap) const;
+	/** see (the cutaway): the tiles of the plan in hand (none without one), so the buildings that hide it can be cut down. */
+	int32 GetPlanTiles(TArray<FIntPoint>& Out) const;
 
 	/** What is under a point of the screen (pixels), or under the pointer. False when nothing of the railway is. */
 	bool Pick(const FVector2D& ScreenPos, FWbPick& Out) const;

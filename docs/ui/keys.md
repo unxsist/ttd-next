@@ -31,6 +31,7 @@ Settings, Controls; giving a key to an action takes it from whoever had it, who 
 | B | finances | always |
 | N | demand map | always |
 | H | names in the world on or off | always |
+| J | see-through buildings: every building in view down to its ground floor, or back (the cutaway, `WbCutaway.cpp`) | always |
 | C | follow the vehicle of the front window | always |
 | P | postcard mode (no interface) | always |
 | F1 | Why? mode | always |

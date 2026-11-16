@@ -108,6 +108,7 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },
 		{ FName(TEXT("view.demand")), TEXT("Demand: who wants to go where"), TEXT("Windows"), EKeys::N },
 		{ FName(TEXT("view.labels")), TEXT("Names in the world"), TEXT("Windows"), EKeys::H },
+		{ FName(TEXT("view.see")), TEXT("See-through buildings: every building in view down to its ground floor"), TEXT("Windows"), EKeys::J },   // see
 		{ FName(TEXT("view.follow")), TEXT("Follow the train"), TEXT("Windows"), EKeys::C },
 		{ FName(TEXT("view.why")), TEXT("Why? mode"), TEXT("Windows"), EKeys::F1 },
 		{ FName(TEXT("view.postcard")), TEXT("Postcard mode"), TEXT("Windows"), EKeys::P },
@@ -844,6 +845,9 @@ void FWbUi::DrawSettings()
 		int32 Light = Set.bLight ? 1 : 0;
 		if (SegRow(TEXT("set.theme"), TEXT("Theme"), TEXT("Both themes are the same interface in different colours."), Themes, Light, false)) { Set.bLight = Light == 1; bChanged = true; }
 		bChanged |= SwitchRow(TEXT("set.blur"), TEXT("Blur behind panels"), TEXT("Turn off on slower graphics cards. Panels become solid."), Set.bBlur);
+		// see: the cutaway (WbCutaway.cpp)
+		static const TArray<FString> SeeNames = { TEXT("With a tool"), TEXT("Always"), TEXT("Never") };
+		bChanged |= SegRow(TEXT("set.see"), TEXT("Cut away buildings"), *(TEXT("Tall buildings that hide the streets round the pointer sink to their ground floor. ") + KeyText(TEXT("view.see")) + TEXT(" does it to every building in view.")), SeeNames, Set.SeeThrough, true);
 	}
 	else if (SettingsTab == 3)
 	{
@@ -954,7 +958,7 @@ void FWbUi::DrawSettings()
 		{
 		case 0: Set.WindowMode = Def.WindowMode; Set.ResX = Def.ResX; Set.ResY = Def.ResY; Set.FrameCap = Def.FrameCap; Set.bVSync = Def.bVSync; Set.bHoldRefresh = Def.bHoldRefresh; Set.MinScreenPct = Def.MinScreenPct; break;
 		case 1: Set.Shadows = Def.Shadows; Set.Gi = Def.Gi; Set.Cover = Def.Cover; Set.Life = Def.Life; Set.Aa = Def.Aa; Set.ViewDist = Def.ViewDist; Set.Textures = Def.Textures; break;
-		case 2: Set.ScalePct = Def.ScalePct; Set.Labels = Def.Labels; Set.bLight = Def.bLight; Set.bBlur = Def.bBlur; break;
+		case 2: Set.ScalePct = Def.ScalePct; Set.Labels = Def.Labels; Set.bLight = Def.bLight; Set.bBlur = Def.bBlur; Set.SeeThrough = Def.SeeThrough; break;
 		case 3: Set.bEdgeScroll = Def.bEdgeScroll; Set.bInvertTurn = Def.bInvertTurn; Set.bInvertZoom = Def.bInvertZoom; Set.PanPct = Def.PanPct; Set.TurnPct = Def.TurnPct; Set.ZoomPct = Def.ZoomPct; Set.Keys.Reset(); break;
 		case 4: Set.AutosaveMonths = Def.AutosaveMonths; Set.StartSpeed = Def.StartSpeed; Set.Units = Def.Units; break;
 		default: Set.Master = Def.Master; Set.Music = Def.Music; Set.Effects = Def.Effects; Set.Ambience = Def.Ambience; break;

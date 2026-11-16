@@ -1,0 +1,4 @@
+# see: the cutaway's review runs start with it off; the shot lists turn it on (wb.Set see.*)
+see.all = 0
+see.focus = 0
+see.mode = 2

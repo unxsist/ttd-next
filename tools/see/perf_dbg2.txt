@@ -1,0 +1,11 @@
+# see: full render-state rebuild of the town components against the incremental update, the pointer wandering
+shot w_warm  dur=24 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+shot off     dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+shot light   dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set see.mode 0
+shot full    dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set see.light_update 0
+shot light2  dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set see.light_update 1
+shot off2    dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set see.mode 2

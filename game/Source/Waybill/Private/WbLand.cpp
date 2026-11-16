@@ -661,14 +661,16 @@ double FWbLand::Height(double X, double Y) const
 		// up to a cell's diagonal further), flat at the water's level. Land the core keeps at exactly that level or below
 		// (a beach, a street or a yard on the waterside, 302 road tiles in the 1972 showcase game) lay at or under the
 		// sheet: the water showed through it in blotches, and cars on a waterfront street drove through the water. Dry land
-		// rises out of the water as the bank profile above does (1 in 4, crossing the surface 0.4 m in: a brook one tile
-		// wide on coarse cells keeps the joins between its pools), to 30 cm over it; past the sheet's reach it lets go (the
-		// nearest water of a far field may lie high).
+		// rises out of the water as the bank profile above does (1 in 4) to 30 cm over it; past the sheet's reach it lets
+		// go (the nearest water of a far field may lie high).
 		const double Reach = 7.0 + DetailCell * 1.42;
 		if (bDryLift && bShore && SD > 0.0f && double(SD) < Reach + 6.0)
 		{
 			const double Hold = EdgeFade * (1.0 - FMath::SmoothStep(Reach, Reach + 6.0, double(SD)));
-			H = FMath::Lerp(H, FMath::Max(H, double(WZ) - 0.10 + FMath::Min(0.26 * double(SD), 0.40)), Hold);
+			// On built ground (a street, a yard: flat tiles) it starts at the waterline; on open ground 2.5 m in, so a brook
+			// drawn on coarse cells keeps its width between banks that the map has at the water's own level.
+			const double Start = FMath::Lerp(2.5, 0.38, double(FlatWeight(X, Y)));
+			H = FMath::Lerp(H, FMath::Max(H, double(WZ) + FMath::Min(0.26 * (double(SD) - Start), 0.30)), Hold);
 		}
 		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
 		return DockFill(X, Y, Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut)));   // rail; water: DockFill

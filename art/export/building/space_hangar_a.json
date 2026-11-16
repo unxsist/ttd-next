@@ -31,7 +31,7 @@
    0.3
   ]
  },
- "tris": 10104,
+ "tris": 15164,
  "materials": [
   "m_alu_clad",
   "m_paint_steel_tower",
@@ -46,11 +46,12 @@
   "m_air_paint_crane",
   "m_timber",
   "m_iron",
-  "m_paint"
+  "m_paint",
+  "nosnow_under"
  ],
  "vertex_color": true,
  "textures": 9,
- "bytes": 13074804,
+ "bytes": 13517548,
  "problems": [
   "footprint: 48.90 x 75.00 m does not fit 6 x 10 tiles with 0.5 m margin (47.0 x 79.0 m)"
  ],
@@ -61,10 +62,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 4.9,
-  "coverage": 0.53,
-  "area_m2": 22986.52,
-  "borrowed_faces": 1374,
-  "seconds": 11.6,
+  "coverage": 0.528,
+  "area_m2": 23295.53,
+  "borrowed_faces": 3629,
+  "seconds": 9.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -77,10 +78,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.35,
-   0.02,
-   0.032,
-   0.497
+   0.353,
+   0.021,
+   0.035,
+   0.49
   ]
  },
  "made_by": "art/blender/space",

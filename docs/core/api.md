@@ -3184,3 +3184,10 @@ a platform end, and double track into a station.
 - **The stub.** It is laid with kinks. It leaves the door straight on or at 45 degrees, never crosses the depot's own tile, and meets the track at 45 degrees or less (points there).
 - **No track within three tiles.** The door goes on the pointer's edge, with no stub.
 - **Building it.** The engine executes `depot`, then `stub`: two commands, two undo steps.
+
+### 25.14 Train crashes
+
+See docs/mechanics/20-train-crashes.md.
+- **The rule.** `World::crashes`, switched by `cmd::set_rules(signalling, crashes)`: a1 is 1 for off, 2 for on, 0 to leave it as it is. The core's default is off; the game's new-game screen switches it on.
+- **The new values.** `TrainState::Crashed` (10), `WaitReason::Crashed` (12), `Train::on_sight`, and the events `TrainCrashed` (23: a = the train that ran on sight, b = the train it hit, value = what clearing costs) and `WreckCleared` (24: a = the train, gone now).
+- **The wreck.** It holds its track for `balance::kWreckTicks`, then both trains are gone.

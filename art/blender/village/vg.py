@@ -49,6 +49,9 @@ def _paint_mod():
     return paint
 
 
+_TONED = ("m_brick_", "m_roof_")     # step-1 codes only: groups 16 brick and 17 roof, a tone per house and instance (town-colour.md 8)
+
+
 def paint_alpha(group, unit=0):
     """The alpha of a paint surface: byte 255 - 2 (8 g + u), g 1..15 (step 2), or 255 - (8 g + u), g 1..30 (step 1, recipe
     "paint" "step"); u 0..7. Group names come from the recipe's list, so new groups need no change here."""
@@ -162,6 +165,9 @@ class Geo:
         alpha, f, sl = self._paint[-1]
         if sl is not None and mat not in sl:
             alpha, f = 1.0, None
+        if alpha == 1.0 and self.era is not None and mat.startswith(_TONED) and _paint_mod().step() == 1:
+            alpha = paint_alpha("roof" if mat.startswith("m_roof") else "brick", self.unit)      # a brick or roof tone per house
+            self.painted = True
         if f is not None:
             c = np.clip(c * f, 0.0, 1.0)
         b.C.append(c)

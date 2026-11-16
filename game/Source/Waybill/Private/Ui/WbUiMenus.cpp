@@ -1017,7 +1017,9 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 			if (J->TryGetStringField(TEXT("picture"), Pic) && FPaths::FileExists(FPaths::GetPath(Action.Text) / Pic)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *(FPaths::GetPath(Action.Text) / Pic)); }
 			else if (!Action.B.IsEmpty() && FPaths::FileExists(Action.B)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *Action.B); }
 			ListSaves();
-			GWbNewGameAt = FPlatformTime::Seconds();      // a showcase starts as a new game (build-core: crashes on)
+			// v0.6 (integrator): a showcase keeps its own rule (off). Its lines were checked in the core without crashes;
+			// started with crashes on, trains collided within seconds of loading ("Train 24 crashed into Train 32", 1943 and 2004).
+			GWbNewGameAt = -1.0;
 			const FWbSaveInfo* Copy = Find(Base);
 			if (!Copy) { OutProblem = TEXT("That showcase game could not be copied."); return false; }
 			// Load() below clears nothing of this; a plain load of a save clears it (case Continue/Load)

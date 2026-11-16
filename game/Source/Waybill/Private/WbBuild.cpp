@@ -2580,6 +2580,15 @@ bool AWbBuild::SupportsTool(const FString& Id) const
 	return false;
 }
 
+int32 AWbBuild::GetPlanTiles(TArray<FIntPoint>& Out) const
+{
+	// see (the cutaway)
+	Out.Reset();
+	if (!Plan.IsValid()) { return 0; }
+	for (const wb::PlanItem& It : Plan->Plan.items) { Out.Add(FIntPoint(It.x, It.y)); }
+	return Out.Num();
+}
+
 bool AWbBuild::GetFocus(FVector& OutMap) const
 {
 	// The train whose window is in front, then the plan in hand, then the last thing built.

@@ -108,6 +108,7 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },
 		{ FName(TEXT("view.demand")), TEXT("Demand: who wants to go where"), TEXT("Windows"), EKeys::N },
 		{ FName(TEXT("view.labels")), TEXT("Names in the world"), TEXT("Windows"), EKeys::H },
+		{ FName(TEXT("view.see")), TEXT("See-through buildings: every building in view down to its ground floor"), TEXT("Windows"), EKeys::J },   // see
 		{ FName(TEXT("view.follow")), TEXT("Follow the train"), TEXT("Windows"), EKeys::C },
 		{ FName(TEXT("view.why")), TEXT("Why? mode"), TEXT("Windows"), EKeys::F1 },
 		{ FName(TEXT("view.postcard")), TEXT("Postcard mode"), TEXT("Windows"), EKeys::P },
@@ -430,8 +431,8 @@ void FWbUi::DrawMainMenu()
 	};
 	Arrive(0.0f);
 	Ico(TEXT("logo"), 30.0f, 152.0f, 52.0f, P->AccentText);
-	D.TextBox(98.0f, 150.0f, 40.0f, TEXT("WAYBILL"), FWbFont::W(600, 38.0f, 0.18f), P->Text);
-	D.TextBox(98.0f, 190.0f, 16.0f, TEXT("Working title"), FWbFont::W(400, 11.0f), P->Text3);
+	D.TextBox(98.0f, 156.0f, 30.0f, TEXT("FREIGHTBOUND"), FWbFont::W(600, 24.0f, 0.10f), P->Text);   // the game's name (2026-11-16)
+	D.TextBox(98.0f, 190.0f, 16.0f, TEXT("1850 \u2013 2050"), FWbFont::W(400, 11.0f), P->Text3);
 	HLine(20.0f, 226.0f, 359.0f, P->Line);
 	D.PopXf();
 	Arrive(60.0f);
@@ -844,6 +845,9 @@ void FWbUi::DrawSettings()
 		int32 Light = Set.bLight ? 1 : 0;
 		if (SegRow(TEXT("set.theme"), TEXT("Theme"), TEXT("Both themes are the same interface in different colours."), Themes, Light, false)) { Set.bLight = Light == 1; bChanged = true; }
 		bChanged |= SwitchRow(TEXT("set.blur"), TEXT("Blur behind panels"), TEXT("Turn off on slower graphics cards. Panels become solid."), Set.bBlur);
+		// see: the cutaway (WbCutaway.cpp)
+		static const TArray<FString> SeeNames = { TEXT("With a tool"), TEXT("Always"), TEXT("Never") };
+		bChanged |= SegRow(TEXT("set.see"), TEXT("Cut away buildings"), *(TEXT("Tall buildings that hide the streets round the pointer sink to their ground floor. ") + KeyText(TEXT("view.see")) + TEXT(" does it to every building in view.")), SeeNames, Set.SeeThrough, true);
 	}
 	else if (SettingsTab == 3)
 	{
@@ -954,7 +958,7 @@ void FWbUi::DrawSettings()
 		{
 		case 0: Set.WindowMode = Def.WindowMode; Set.ResX = Def.ResX; Set.ResY = Def.ResY; Set.FrameCap = Def.FrameCap; Set.bVSync = Def.bVSync; Set.bHoldRefresh = Def.bHoldRefresh; Set.MinScreenPct = Def.MinScreenPct; break;
 		case 1: Set.Shadows = Def.Shadows; Set.Gi = Def.Gi; Set.Cover = Def.Cover; Set.Life = Def.Life; Set.Aa = Def.Aa; Set.ViewDist = Def.ViewDist; Set.Textures = Def.Textures; break;
-		case 2: Set.ScalePct = Def.ScalePct; Set.Labels = Def.Labels; Set.bLight = Def.bLight; Set.bBlur = Def.bBlur; break;
+		case 2: Set.ScalePct = Def.ScalePct; Set.Labels = Def.Labels; Set.bLight = Def.bLight; Set.bBlur = Def.bBlur; Set.SeeThrough = Def.SeeThrough; break;
 		case 3: Set.bEdgeScroll = Def.bEdgeScroll; Set.bInvertTurn = Def.bInvertTurn; Set.bInvertZoom = Def.bInvertZoom; Set.PanPct = Def.PanPct; Set.TurnPct = Def.TurnPct; Set.ZoomPct = Def.ZoomPct; Set.Keys.Reset(); break;
 		case 4: Set.AutosaveMonths = Def.AutosaveMonths; Set.StartSpeed = Def.StartSpeed; Set.Units = Def.Units; break;
 		default: Set.Master = Def.Master; Set.Music = Def.Music; Set.Effects = Def.Effects; Set.Ambience = Def.Ambience; break;
@@ -1414,7 +1418,7 @@ void FWbUi::DrawCredits()
 		{ TEXT("Made by"), TEXT("Directed and playtested by unxsist. Designed, written, modelled and programmed with Claude, an AI model made by Anthropic.") },
 		{ TEXT("Made with"), TEXT("Unreal Engine. The world is modelled with scripts in Blender. The typeface is Barlow, by Jeremy Tribby, under the SIL Open Font License.") },
 		{ TEXT("Generated content"), TEXT("Textures, icons, illustrations and concept pictures in this game were made with an AI image model, and the code and the 3D models were written with an AI model, under the direction of the people above. Nothing here is taken from another game.") },
-		{ TEXT("With thanks"), TEXT("To OpenTTD and the transport games before it, for decades of inspiration. Waybill is its own game: it shares none of their code, graphics, sounds or names.") } };
+		{ TEXT("With thanks"), TEXT("To OpenTTD and the transport games before it, for decades of inspiration. Freightbound is its own game: it shares none of their code, graphics, sounds or names.") } };
 	const FWbFont Fp = FWbFont::W(400, 13.0f), FHead = FWbFont::W(600, 11.0f, 0.01f), FCap = FWbFont::W(400, 11.0f);
 	const float Inner = 520.0f - 2.0f - 40.0f;
 	TArray<FString> Wrapped[4];
@@ -1432,8 +1436,8 @@ void FWbUi::DrawCredits()
 	float Y = Body.Y + 18.0f;
 	// .brand.small
 	Ico(TEXT("logo"), X, Y + 4.0f, 36.0f, P->AccentText);
-	D.TextBox(X + 52.0f, Y, 28.0f, TEXT("WAYBILL"), FWbFont::W(600, 26.0f, 0.18f), P->Text);
-	D.TextBox(X + 52.0f, Y + 28.0f, 16.0f, TEXT("Working title · version 0.3, The Decades"), FCap, P->Text3);
+	D.TextBox(X + 52.0f, Y + 2.0f, 26.0f, TEXT("FREIGHTBOUND"), FWbFont::W(600, 20.0f, 0.10f), P->Text);
+	D.TextBox(X + 52.0f, Y + 28.0f, 16.0f, TEXT("Version 0.7"), FCap, P->Text3);
 	Y += 44.0f + 14.0f;
 	HLine(X, Y, Inner, P->Line);
 	Y += 1.0f;
@@ -1484,7 +1488,7 @@ void FWbUi::DrawLoading()
 		D.Image(LoadingPicture.Get(), FWbRect((W - Sz.X) * 0.5f, (H - Sz.Y) * 0.5f, Sz.X, Sz.Y), FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(0, 0, 0, 0), true);
 		D.Fill(Full, FWbCol::Hex(0x05070A, 0.42f));
 	}
-	const FString What = !LoadingWhat.IsEmpty() ? LoadingWhat : L.What.IsEmpty() ? FString(TEXT("Waybill")) : L.What;
+	const FString What = !LoadingWhat.IsEmpty() ? LoadingWhat : L.What.IsEmpty() ? FString(TEXT("Freightbound")) : L.What;
 	const FString Caption = !LoadingCaption.IsEmpty() ? LoadingCaption : !L.Caption.IsEmpty() ? L.Caption : FString(TEXT("LOADING"));
 	const float X = 64.0f, BarW = 420.0f, BarY = H - 72.0f, BarH = 4.0f;
 	const auto Said = [&](float Top, float LineH, const FString& S, const FWbFont& F, const FWbCol& C)

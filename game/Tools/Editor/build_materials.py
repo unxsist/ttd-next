@@ -148,14 +148,50 @@ def asset_inputs(g):
     return dict(col=col, nws=nws, rough=rough, metal=metal, ao=ao, vc=vc, rnd=rnd)
 
 
-def build_asset(season_surface, weathering, name, snow, bend=False, fade=False):
+
+# ------------------------------------------------------------------------------------------
+# see (the cutaway): a building that hides the streets near the pointer is cut down to its ground floor
+# (game/Source/Waybill/Private/WbCutaway.cpp). Its instances move to a layer drawn with these *Cut masters: the same
+# surface, two-sided, with everything above a horizontal plane clipped away. Per-instance custom float 12 is that plane's
+# world height in centimetres (unset: 1e9, nothing is cut). The wall faces just under the plane read as the wall's top
+# (a light coping band); the inside faces seen through the opening are a dim interior.
+
+CUT_INDEX = 12
+
+
+def cut_nodes(g):
+    cut = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=CUT_INDEX, const_default_value=1.0e9)
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    mask = g.custom("return WP.z <= Cut ? 1.0 : 0.0;", [("WP", wp), ("Cut", cut)], F1, "CutMask")
+    return cut, wp, mask
+
+
+def cut_colour(g, base, base_pin, cut, wp):
+    sign = g.node(unreal.MaterialExpressionTwoSidedSign)
+    return g.custom("if (Cut > 1.0e8) return Base;\n"
+                    "if (Sign < 0.0) return Inside;\n"
+                    "return Cut - WP.z < Band ? Coping : Base;",
+                    [("Base", base, base_pin), ("Cut", cut), ("WP", wp), ("Sign", sign),
+                     ("Inside", g.vector("CutInside", (0.075, 0.07, 0.066))), ("Coping", g.vector("CutCoping", (0.46, 0.44, 0.41))),
+                     ("Band", g.scalar("CutBand", 22.0))], F3, "CutColour")
+
+
+def cut_props():
+    return {"blend_mode": unreal.BlendMode.BLEND_MASKED, "two_sided": True}
+
+
+def build_asset(season_surface, weathering, name, snow, bend=False, fade=False, cut=False):
     """Opaque surfaces: asset -> vertex-colour tint -> weathering -> snow (only where the sky can reach).
     bend: track parts, curved along the centre line in the vertex shader from per-instance custom data 2..6 (the
     railway's bend, rail_materials.py). The weathering reads the position before the bend, so a curved panel is
     weathered as the straight one its mask was baked on."""
-    extra = {"blend_mode": unreal.BlendMode.BLEND_MASKED} if fade else {}
+    extra = {"blend_mode": unreal.BlendMode.BLEND_MASKED} if fade else cut_props() if cut else {}
     g = Graph(MAT, name, tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True, **extra)
     i = asset_inputs(g)
+    if cut:
+        g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
+        cut_at, cut_wp, cut_mask = cut_nodes(g)
+        g.out(cut_mask, "", MP.MP_OPACITY_MASK)
     if fade:
         # rail (depot doors): a vehicle passing a depot's door dissolves into it (or out of it). Per-instance custom float
         # 12 (after the weathering's twelve) is how much of it is there, 1 whole; a screen-space dither makes the cut-out.
@@ -184,7 +220,10 @@ def build_asset(season_surface, weathering, name, snow, bend=False, fade=False):
     snow_scale = g.custom("return S * smoothstep(0.12, 0.5, Sky);", [("S", g.scalar("SnowScale", 1.0 if snow else 0.0)), ("Sky", w, "Sky")], F1, "SnowUnderSky")
     season = g.call(season_surface, {"BaseColor": (w, "BaseColor"), "Roughness": (w, "Roughness"), "Normal": (w, "Normal"), "SmoothNormal": vn,
                                      "SnowScale": snow_scale})
-    g.out(season, "BaseColor", MP.MP_BASE_COLOR)
+    if cut:
+        g.out(cut_colour(g, season, "BaseColor", cut_at, cut_wp), "", MP.MP_BASE_COLOR)
+    else:
+        g.out(season, "BaseColor", MP.MP_BASE_COLOR)
     g.out(season, "Roughness", MP.MP_ROUGHNESS)
     g.out(season, "Normal", MP.MP_NORMAL)
     # Snow is not metal.
@@ -194,17 +233,24 @@ def build_asset(season_surface, weathering, name, snow, bend=False, fade=False):
     return g.finish()
 
 
-def build_glass(weathering):
+def build_glass(weathering, cut=False):
     """Window glass seen from outside: a dark room behind a pane that mirrors the sky. Opaque on purpose: no sorting,
     Nanite. The pane is old glass: never quite flat (the weathering's detail layer bends the reflection a little), with a
     dust film in the corners and along the bottom that softens the reflection without hiding the dark behind it."""
-    g = Graph(MAT, "M_Glass", tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
+    g = Graph(MAT, "M_GlassCut" if cut else "M_Glass", tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True,
+              **(cut_props() if cut else {}))
     i = asset_inputs(g)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
     # Darkness: how much of the pane is the dark room behind it (a window), against the glass's own colour (a lens).
     dark = g.custom("return lerp(C * lerp(0.25, 0.12, D), float3(0.015, 0.02, 0.028), D);", [("C", i["col"]), ("D", g.scalar("Darkness", 0.75))], F3, "DarkRoom")
     w = wb_weather.call(g, weathering, dark, g.scalar("GlassRoughness", 0.06), g.const(0.0), vn)
-    g.out(w, "BaseColor", MP.MP_BASE_COLOR)
+    if cut:
+        g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
+        cut_at, cut_wp, cut_mask = cut_nodes(g)
+        g.out(cut_mask, "", MP.MP_OPACITY_MASK)
+        g.out(cut_colour(g, w, "BaseColor", cut_at, cut_wp), "", MP.MP_BASE_COLOR)
+    else:
+        g.out(w, "BaseColor", MP.MP_BASE_COLOR)
     g.out(w, "Roughness", MP.MP_ROUGHNESS)
     g.out(w, "Normal", MP.MP_NORMAL)
     g.out(g.scalar("GlassSpecular", 0.9), "", MP.MP_SPECULAR)
@@ -215,11 +261,14 @@ def build_glass(weathering):
     return g.finish()
 
 
-def build_emit():
+def build_emit(cut=False):
     """Lit lamps, windows and fireboxes. The exposure is fixed for daylight, so a flame has to be far brighter than the
     sunlit wall beside it to read as lit: the intensity is in multiples of a sunlit white surface."""
-    g = Graph(MAT, "M_Emit", used_with_instanced_static_meshes=True, used_with_nanite=True)
+    g = Graph(MAT, "M_EmitCut" if cut else "M_Emit", used_with_instanced_static_meshes=True, used_with_nanite=True, **(cut_props() if cut else {}))
     i = asset_inputs(g)
+    if cut:
+        g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
+        g.out(cut_nodes(g)[2], "", MP.MP_OPACITY_MASK)
     # vehicles-engine (quality pass): a vehicle's head and tail lamps. LampRole (set by the game on the slot: 1 emit_head,
     # 2 emit_tail; 0 the default, always lit) picks the instance's custom float 12 (head) or 13 (tail): the art's Y of the
     # end whose lamps are lit (-1 its front, +1 its back), 0 none, unset (9) all. The local position says which end a
@@ -240,9 +289,9 @@ def build_emit():
     return g.finish()
 
 
-def build_foliage(mpc, season_surface, season_foliage):
+def build_foliage(mpc, season_surface, season_foliage, cut=False):
     """Sculpted leafy masses: soft two-sided shading, season tint, leaves that fall in clumps, snow on evergreens."""
-    g = Graph(MAT, "M_Foliage", tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED,
+    g = Graph(MAT, "M_FoliageCut" if cut else "M_Foliage", tangent_space_normal=False, two_sided=True, blend_mode=unreal.BlendMode.BLEND_MASKED,
               shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, used_with_instanced_static_meshes=True, used_with_nanite=True)
     g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
     i = asset_inputs(g)
@@ -254,13 +303,24 @@ def build_foliage(mpc, season_surface, season_foliage):
     g.out(season, "BaseColor", MP.MP_BASE_COLOR)
     g.out(season, "Roughness", MP.MP_ROUGHNESS)
     g.out(season, "Normal", MP.MP_NORMAL)
-    g.out(fol, "OpacityMask", MP.MP_OPACITY_MASK)
+    if cut:
+        g.out(g.custom("return M * C;", [("M", fol, "OpacityMask"), ("C", cut_nodes(g)[2])], F1, "CutFoliage"), "", MP.MP_OPACITY_MASK)
+    else:
+        g.out(fol, "OpacityMask", MP.MP_OPACITY_MASK)
     g.out(i["ao"], "", MP.MP_AMBIENT_OCCLUSION)
     # Light through the crown: the fuzzy, glowing edge of a model tree against the sun.
     sub = g.custom("return C * float3(1.15, 1.25, 0.55) * S * (1.0 - Snow);", [("C", fol, "BaseColor"), ("S", g.scalar("Translucency", 0.55)), ("Snow", season, "Snow")], F3, "Subsurface")
     g.out(sub, "", MP.MP_SUBSURFACE_COLOR)
     g.out(g.scalar("Specular", 0.18), "", MP.MP_SPECULAR)
     return g.finish()
+
+
+def build_cut_masters(mpc, surface, foliage, weathering):
+    """see: the cutaway's masters. Also built alone by see_materials.py against the functions already built."""
+    build_asset(surface, weathering, "M_AssetCut", True, cut=True)
+    build_glass(weathering, cut=True)
+    build_emit(cut=True)
+    build_foliage(mpc, surface, foliage, cut=True)
 
 
 def build_marker():
@@ -299,6 +359,7 @@ def main():
     build_glass(weathering)
     build_emit()
     build_foliage(mpc, surface, foliage)
+    build_cut_masters(mpc, surface, foliage, weathering)   # see: the cutaway's layer (WbCutaway.cpp)
     build_marker()
     wb_life.build_life(asset_inputs)
     wb_ground.build_ground_cover(mpc, arrays, covers)

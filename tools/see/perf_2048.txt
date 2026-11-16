@@ -1,0 +1,16 @@
+# see: frame cost of the cutaway, same cameras off and on (Great Thornbury, showcase 2048). Every building in view is the worst case.
+shot w_warm  dur=6 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+shot d_off   dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+shot d_all   dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set see.all 1
+shot d_off2  dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set see.all 0
+shot d_all2  dur=8 look=13508,20676 dist=640 bearing=30 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set see.all 1
+shot z_all   dur=8 look=13508,20676 dist=220 bearing=30 pitch=40 fov=15 blur=0.8
+shot z_off   dur=8 look=13508,20676 dist=220 bearing=30 pitch=40 fov=15 blur=0.8
+at 0 cmd wb.Set see.all 0
+shot p_all   dur=10 look=13508,20676>13700,20900 dist=640 bearing=30 pitch=40 fov=15 blur=1 ease=linear
+at 0 cmd wb.Set see.all 1
+shot p_off   dur=10 look=13508,20676>13700,20900 dist=640 bearing=30 pitch=40 fov=15 blur=1 ease=linear
+at 0 cmd wb.Set see.all 0

@@ -276,3 +276,8 @@ whether there is colour, the eye says whether it is real.
   carry, so the bed took snow and green water over a white bed glowed. Fixed on pass5/colour earlier (no snow on a
   Water-kind tile), not yet proven: it missed the cut-off. Prove it (a game run with `-season=0.8`, count
   "Failed to compile Material") and hand it to the integrator first thing.
+- **White cars** (integrator's v0.6b play-through): the exported cars' paint slots carry Blender's duplicate suffix
+  (`m_car_paint.004`), so the game's per-car repaint (WbTraffic ArtBatch, exact name) and the importer's glTF tint
+  lookup (by slot name) both missed: no palette colour, and the tint fell back to white. Game-side fix on pass5/colour
+  earlier (strip a trailing .NNN or _NNN when matching), proven to build; not yet seen colouring cars in a frame. The
+  root is art-road's exporter: no `.NNN` material names; the importer's tint lookup should strip the suffix too.

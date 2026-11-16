@@ -665,7 +665,10 @@ void FWbUi::DrawGuide(float BarTop)
 	const float Show = Anim(AnimId, (!Text.IsEmpty() || bDoneShow) && !bBusy ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	if (Show <= 0.01f) { return; }
 	const bool bStrip = !Tool.IsEmpty() || !LineEdit.IsEmpty();
-	const float Base = BarTop - 8.0f - (bStrip ? 38.0f + 6.0f : 0.0f);
+	// One place, whether a tool is in hand or not: a card that jumps when its own click takes the tool lands its old
+	// spot under the pointer on the strip, whose tooltip then covers it.
+	const float Base = BarTop - 8.0f - 38.0f - 6.0f;
+	(void)bStrip;
 	const FWbFont FK = FWbFont::Tight(10.0f, 0.04f), FT = FWbFont::W(500, 14.0f), FB = FWbFont::W(500, 12.0f);
 
 	if (G.bHidden && TipId.IsEmpty())

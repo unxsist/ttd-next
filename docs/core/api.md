@@ -3169,7 +3169,7 @@ a platform end, and double track into a station.
 - **One command.** It is all one LayTrack (one undo). The signal on the line goes on as an item for the line's existing piece.
 - **When it cannot** (fewer than eight pieces, a big curve or a bridge on the stretch, track already beside it, no room for the points), it returns an empty command and a sentence in `why`.
 
-`tool::drag_join(map, content, from, to, options, &end, &joined)`: when the drag's end is not on track but a node of existing track lies within a tile of it, the drag goes to that node instead, so its end lands on the line and makes points there. It takes the nearest such node that the drag reaches and meets at 45 degrees or less. Otherwise it is `drag_track` as asked.
+`tool::drag_join(map, content, from, to, options, &end, &joined)`: when either end of the drag is not on track but a node of existing track lies within a tile of it, that end moves to the node, so it lands on the line and makes points there. It takes the nearest such node that the drag reaches and meets at 45 degrees or less (at the start, leaving the same way). Otherwise it is `drag_track` as asked.
 
 ### 25.12 Platforms and curves
 

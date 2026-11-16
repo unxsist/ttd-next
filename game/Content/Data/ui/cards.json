@@ -1,0 +1,6 @@
+{
+ "about": "Build-bar card pictures (brand; tools/brand/README.md). For an item, use the entry with the newest year_from not after the game's year. Textures are UI textures (sRGB, no mips), 320 x 200.",
+ "emblem": "/Game/Generated/UI/T_Emblem_Freightbound.T_Emblem_Freightbound",
+ "logo": "/Game/Generated/UI/T_Logo_Freightbound.T_Logo_Freightbound",
+ "cards": []
+}

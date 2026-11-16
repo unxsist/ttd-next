@@ -27,3 +27,4 @@ film/
 
 # The 32 km region: generated at package time (build/core/mapgen/region --seed 3 --size 4096 --year 1935), 27 MB, not committed
 content/maps/Region.wbsave
+

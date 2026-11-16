@@ -54,11 +54,15 @@ struct FWbTrackAsk
 	bool bBuy = false;            // buy and clear the town's houses on the line
 	int32 Tracks = 1;             // double track in one drag (build-core 25.6)
 	int32 SignalEvery = 0;
+	FVector2D PressMap = FVector2D::ZeroVector, PointerMap = FVector2D::ZeroVector;   // where the drag began and is now (map metres)
+	bool bFromOpen = true;        // the drag began beside track, not on it (a passing loop may be meant)
+	bool bLoopFlip = false;       // the loop on the other side of the line than the drag
 	uint64 Hash(uint32 Revision) const
 	{
 		uint64 H = uint64(uint32(From.X)) * 0x9E3779B97F4A7C15ull ^ uint64(uint32(From.Y)) * 0xC2B2AE3D27D4EB4Full;
 		H ^= (uint64(uint32(To.X)) << 1) * 0x165667B19E3779F9ull ^ uint64(uint32(To.Y)) * 0x27D4EB2F165667C5ull;
 		H ^= uint64(bBendLate) << 61 ^ uint64(Mode) << 58 ^ uint64(Grade) << 50 ^ uint64(uint32(EndLevel + 1000)) << 32 ^ uint64(bGuideway) << 57 ^ uint64(bFindWay) << 63 ^ uint64(bBuy) << 62;
+		H ^= uint64(bLoopFlip) * 0x8EBC6AF09C88C6E3ull;
 		H ^= uint64(Tracks) * 0xD6E8FEB86659FD93ull ^ uint64(SignalEvery) * 0xA0761D6478BD642Full;
 		return H ^ uint64(Revision) * 0x94D049BB133111EBull;
 	}
@@ -90,6 +94,10 @@ struct AWbBuild::FPlanData
 	int32 SteepestOneIn = 0;
 	TArray<FWbBuildFix> Fixes;
 	TArray<FWbTrackAsk> FixAsks;
+	bool bLoop = false;           // build-lead: the plan is a passing loop beside a line
+	wb::Command Stub;             // build-lead: a depot's stub to the line, handed in after the depot (build-core 25.13)
+	wb::Plan StubPlan;
+	FString LoopWhy;              // why a loop was not possible here (when the drag looked like one)
 	double Ms = 0.0;              // how long the worker took (drag, plan, line, fixes)
 };
 
@@ -821,6 +829,34 @@ namespace
 		}
 	}
 
+	/** build-lead: the plain surface piece of track nearest a point within MaxM (two tiles round it): its ref, distance, foot. */
+	bool NearestPiece(const wb::Map& Map, const FVector2D& At, double MaxM, wb::PieceRef& OutRef, double& OutDist, FVector2D& OutFoot)
+	{
+		const FIntPoint C(FMath::FloorToInt32(At.X / 8.0), FMath::FloorToInt32(At.Y / 8.0));
+		double Best = MaxM;
+		bool bFound = false;
+		for (int32 OY = -2; OY <= 2; ++OY)
+		{
+			for (int32 OX = -2; OX <= 2; ++OX)
+			{
+				const FIntPoint T = C + FIntPoint(OX, OY);
+				if (!Map.has_tile(T.X, T.Y)) { continue; }
+				const wb::Tile& Under = Map.tile(T.X, T.Y);
+				for (int32 Pc = 0; Pc < wb::kPieceCount; ++Pc)
+				{
+					if ((Under.track & (1u << Pc)) == 0 || wb::surface_piece_in_conflict(Under.track, wb::Piece(Pc))) { continue; }
+					const FVector2D A(T.X * 8.0 + wb::kEdgeHx[wb::kPieceEndA[Pc]] * 4.0, T.Y * 8.0 + wb::kEdgeHy[wb::kPieceEndA[Pc]] * 4.0);
+					const FVector2D B(T.X * 8.0 + wb::kEdgeHx[wb::kPieceEndB[Pc]] * 4.0, T.Y * 8.0 + wb::kEdgeHy[wb::kPieceEndB[Pc]] * 4.0);
+					const double U = FMath::Clamp(FVector2D::DotProduct(At - A, B - A) / (B - A).SizeSquared(), 0.0, 1.0);
+					const FVector2D Foot = A + (B - A) * U;
+					const double D = FVector2D::Distance(At, Foot);
+					if (D < Best) { Best = D; OutRef = wb::make_ref(Map.tile_index(T.X, T.Y), wb::kLayerSurface, wb::Piece(Pc), 0); OutDist = D; OutFoot = Foot; bFound = true; }
+				}
+			}
+		}
+		return bFound;
+	}
+
 	wb::tool::DragOptions TrackOptions(const FWbTrackAsk& Ask)
 	{
 		wb::tool::DragOptions O;
@@ -860,11 +896,37 @@ namespace
 		To.hx = Ask.To.X; To.hy = Ask.To.Y;
 		const wb::tool::DragOptions O = TrackOptions(Ask);
 		D->Reached = To;
-		D->Command = Ask.bFindWay && !Ask.bGuideway ? Sim.RouteTrack(Map, From, To, O, &D->Reached) : Sim.DragTrack(Map, From, To, O, &D->Reached);
+		// build-lead (night 4): a drag that begins and ends beside a line (both within ~6 m of it, not on it), running along
+		// it, is a passing loop (build-core 25.11): points at both ends, signals, one command. The side is the pointer's.
+		if (!Ask.bGuideway && Ask.Tracks == 1 && Ask.bFromOpen && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 60.0)
+		{
+			wb::PieceRef RA = 0, RB = 0;
+			double DA = 0.0, DB = 0.0;
+			FVector2D LA, LB;
+			if (NearestPiece(Map, Ask.PressMap, 13.0, RA, DA, LA) && NearestPiece(Map, Ask.PointerMap, 13.0, RB, DB, LB) && DA > 2.0 && DB > 2.0 && RA != RB)
+			{
+				// Which side: the press point against the line from A's foot to B's.
+				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = Ask.PressMap - LA;
+				const bool bLeft = (Dir.X * Off.Y - Dir.Y * Off.X > 0.0) != Ask.bLoopFlip;
+				std::string Why;
+				wb::Command Loop = Sim.PassingLoop(Map, RA, RB, bLeft, O, &Why);
+				if (Loop.type != wb::CmdType::Nop)
+				{
+					D->Command = MoveTemp(Loop);
+					D->bLoop = true;
+				}
+				else { D->LoopWhy = UTF8_TO_TCHAR(Why.c_str()); }
+			}
+		}
+		if (!D->bLoop)
+		{
+			D->Command = Ask.bFindWay && !Ask.bGuideway ? Sim.RouteTrack(Map, From, To, O, &D->Reached)
+				: Ask.Tracks == 1 && !Ask.bGuideway ? Sim.DragJoin(Map, From, To, O, &D->Reached) : Sim.DragTrack(Map, From, To, O, &D->Reached);
+		}
 		D->Plan = Sim.Plan(D->Command);
 		// Track with a curve that cannot be built (its tiles differ from the kinks') is tried again with its kinks, so a
 		// drag that builds without curves still builds. The guideway turns only on curves.
-		if (!Ask.bGuideway && !Ask.bFindWay && !D->Plan.ok())
+		if (!Ask.bGuideway && !Ask.bFindWay && !D->bLoop && !D->Plan.ok())
 		{
 			wb::tool::DragOptions Kinks = O;
 			Kinks.curve_radius_m = -1;
@@ -880,7 +942,8 @@ namespace
 			// own end height; then stopping before the first piece that cannot be built.
 			TArray<TPair<FWbTrackAsk, FString>> Tries;
 			FWbTrackAsk A = Ask;
-			if (!Ask.bFindWay && !Ask.bGuideway) { A.bFindWay = true; Tries.Add({ A, TEXT("Going round") }); A = Ask; }   // build-core's route_track first
+			if (D->bLoop) { A.bLoopFlip = !Ask.bLoopFlip; Tries.Add({ A, TEXT("The loop on the other side") }); A = Ask; }
+			else if (!Ask.bFindWay && !Ask.bGuideway) { A.bFindWay = true; Tries.Add({ A, TEXT("Going round") }); A = Ask; }   // build-core's route_track first
 			A.bBendLate = !Ask.bBendLate;
 			Tries.Add({ A, A.bBendLate ? TEXT("Slant first") : TEXT("Straight first") });
 			if (Ask.Mode != EWbHeightMode::Level) { A = Ask; A.Mode = EWbHeightMode::Level; Tries.Add({ A, TEXT("Keep level") }); }
@@ -1568,6 +1631,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		PlannedTo = FIntPoint(MIN_int32, 0);
 		State.EndNudge = 0;   // build-lead: a new drag starts at the tool's own heights
 		bBuyHouses = false;   // and buys nothing until the player takes that fix
+		bLoopFlip = false;
 		FixEnd = FixEndFor = FIntPoint(MIN_int32, 0);
 		PressMap = FVector2D(State.PointerMap.X, State.PointerMap.Y);
 		bStartOnTrack = State.bSnapped;
@@ -1974,7 +2038,15 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		}
 		else if (State.Tool == EWbBuildTool::Depot)
 		{
-			Data->Command = Sim->Depot(Map, Tile.X, Tile.Y, wb::Edge(Key.X - Tile.X * 4));
+			// build-lead (night 4): build-core's depot facing the nearest track with its stub; turned by T: as asked.
+			const wb::Edge Asked = wb::Edge(Key.X - Tile.X * 4);
+			const wb::tool::DepotPick Pick = (State.DepotTurn & 3) == 0 ? Sim->DepotFacing(Map, Tile.X, Tile.Y, Asked) : wb::tool::DepotPick();
+			if (Pick.depot.type != wb::CmdType::Nop)
+			{
+				Data->Command = Pick.depot;
+				if (Pick.stub.type != wb::CmdType::Nop) { Data->Stub = Pick.stub; Data->StubPlan = Sim->Plan(Pick.stub); }
+			}
+			else { Data->Command = Sim->Depot(Map, Tile.X, Tile.Y, Asked); }
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::Land)
@@ -2067,6 +2139,13 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			const wb::Plan& P = Data->Plan;
 			State.bHasPlan = true;
 			State.bOk = P.ok() && (!P.items.empty() || Data->Area.Max.X >= Data->Area.Min.X);
+			if (Data->Stub.type != wb::CmdType::Nop)
+			{
+				// The stub: its pieces drawn with the depot (added to the plan's items for the ghost), its price in the total.
+				if (Data->StubPlan.ok()) { for (const wb::PlanItem& It : Data->StubPlan.items) { Data->Plan.items.push_back(It); } }
+				Data->Plan.cost += Data->StubPlan.ok() ? Data->StubPlan.cost : 0;
+				Data->Plan.cost_track += Data->StubPlan.ok() ? Data->StubPlan.cost_track : 0;
+			}
 			State.Items = 0;
 			for (const wb::PlanItem& Item : P.items) { State.Items += Item.action != wb::PlanAction::Keep ? 1 : 0; }
 			if (State.Items == 0 && Data->Area.Max.X >= Data->Area.Min.X) { State.Items = 1; }   // a removal by area (an airport)
@@ -2145,6 +2224,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				State.FallM = Data->FallM;
 				State.SteepestOneIn = Data->SteepestOneIn;
 				State.Fixes = Data->Fixes;
+				bPlanIsLoop = Data->bLoop;
 				UE_LOG(LogWb, Verbose, TEXT("LogWb: build: planned %d pieces in %.2f ms on the worker"), State.Items, Data->Ms);
 			}
 			const AWbTerrain* Terrain = AWbTerrain::Get(this);
@@ -2204,6 +2284,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		// build-lead: what a press or a release does here, in the words of docs/ui/building.md 3.1.
 		if (!State.bDragging) { State.Hint = State.Joins.StartsWith(TEXT("continues")) ? TEXT("Press to continue the line and drag") : State.Joins.StartsWith(TEXT("branches")) ? TEXT("Press to branch off and drag") : TEXT("Press where the line starts and drag to where it goes"); }
 		else if (!State.bHasPlan) { State.Hint = TEXT("Drag to where the line goes"); }
+		else if (State.bOk && bPlanIsLoop) { State.Hint = TEXT("Release to build a passing loop: points at both ends, signals for each way"); }
 		else if (State.bOk) { State.Hint = TEXT("Release to build"); }
 		else { State.Hint = State.Fixes.Num() > 0 ? FString::Printf(TEXT("Enter: %s"), *State.Fixes[0].Text) : FString(TEXT("Cannot be built like this")); }
 		break;
@@ -2228,7 +2309,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	{
 		// build-lead: on a slope the core levels the site and relays the line to meet it; the hint says so.
 		const bool bRelaid = State.Parts.ContainsByPredicate([](const FWbBuildPart& Pt) { return Pt.Kind == EWbPartKind::Relaid; });
-		State.Hint = !State.bOk ? (State.Problems.Num() > 0 ? State.Problems[0].Text : FString(TEXT("The station cannot stand here")))
+		State.Hint = !State.bOk ? (State.Problems.Num() > 0 ? State.Problems[0].Text + TEXT(" Each town has straight station ground beside it (the gravel strip): a station fits there.") : FString(TEXT("The station cannot stand here")))
 			: bRelaid ? (State.bDragging ? TEXT("Release to build: the line is relaid level under the platform") : TEXT("Click to build: the line is relaid level under the platform"))
 			: (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length"));
 		break;
@@ -2286,11 +2367,11 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			// Engine A: track laid, taken up or converted goes down (or comes up) along its route first, piece by piece
 			// with a thump each, then the plan is handed in (build.lay 0: at once).
 			const bool bLay = (State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade
-				|| State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::Road
+				|| State.Tool == EWbBuildTool::Platform || State.Tool == EWbBuildTool::Depot   // build-lead (night 4): a road goes down at once (its laying drew tile-by-tile L shapes on diagonals)
 				|| State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot || State.Tool == EWbBuildTool::Canal || State.Tool == EWbBuildTool::Lock
 				|| State.Tool == EWbBuildTool::Quay || State.Tool == EWbBuildTool::Shipyard) && FWbTune::Get().F(TEXT("build.lay"), 1.0f) > 0.5f;
 			if (bLay) { StartLaying(Plan); }
-			else { Sim->Submit(Plan->Command); }
+			else { Sim->Submit(Plan->Command); if (Plan->Stub.type != wb::CmdType::Nop && Plan->StubPlan.ok()) { Sim->Submit(Plan->Stub); } }
 			if (State.Tool == EWbBuildTool::Airport)
 			{
 				// Engine A (night 3): an airport goes down at once: a thump and a cloud of dust over its middle.
@@ -2334,6 +2415,10 @@ FWbTrackAsk AWbBuild::MakeTrackAsk(const FIntPoint& To) const
 	Ask.bGuideway = State.bGuideway;
 	Ask.bFindWay = State.bFindWay;
 	Ask.Tracks = State.Tracks;
+	Ask.PressMap = PressMap;
+	Ask.PointerMap = FVector2D(State.PointerMap.X, State.PointerMap.Y);
+	Ask.bFromOpen = !bStartOnTrack;
+	Ask.bLoopFlip = bLoopFlip;
 	Ask.SignalEvery = State.SignalEvery;
 	Ask.bBuy = bBuyHouses;
 	if (State.EndNudge != 0 && Plan.IsValid() && Plan->Snapshot && Plan->Snapshot->map)
@@ -2366,6 +2451,7 @@ void AWbBuild::ApplyFix(int32 Index)
 	State.bBendLate = A.bBendLate;
 	State.bFindWay = A.bFindWay;
 	bBuyHouses = A.bBuy;
+	bLoopFlip = A.bLoopFlip;
 	SetHeightMode(A.Mode);
 	if (A.EndLevel < 0) { State.EndNudge = 0; }
 	if (A.To != Plan->Ask.To) { FixEnd = A.To; FixEndFor = EndNode; }   // held while the pointer stays on its node
@@ -2451,6 +2537,7 @@ void AWbBuild::FinishLaying()
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	LaySubmittedRevision = Snap && Snap->map ? Snap->map->track_revision : 0xFFFFFFFFu;
 	Sim->Submit(LayPlan->Command);
+	if (LayPlan->Stub.type != wb::CmdType::Nop && LayPlan->StubPlan.ok()) { Sim->Submit(LayPlan->Stub); }   // build-lead: the depot's stub
 	LayPlan.Reset();
 	LayHold = 0.8;
 	BuildGhost();

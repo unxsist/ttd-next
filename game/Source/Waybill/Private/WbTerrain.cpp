@@ -251,10 +251,12 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 			++Built;
 		}
 		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f))) * (Missing.Num() > 48 ? 2 : 1);
+		TSet<uint64> InFlight;   // perf-cpu: (a predicate over the jobs for each missing chunk: thousands a frame while zooming)
+		for (const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J : Jobs) { if (!J->bStale) { InFlight.Add(J->Key); } }
 		for (const TPair<double, uint64>& M : Missing)
 		{
 			if (Jobs.Num() >= MaxJobs) { break; }
-			if (Jobs.ContainsByPredicate([&](const TSharedPtr<FChunkJob, ESPMode::ThreadSafe>& J) { return J->Key == M.Value && !J->bStale; })) { continue; }
+			if (InFlight.Contains(M.Value)) { continue; }
 			TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = MakeShared<FChunkJob, ESPMode::ThreadSafe>();
 			Job->Key = M.Value;
 			Job->Chunk = MakeChunk(M.Value);

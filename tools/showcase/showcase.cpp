@@ -416,7 +416,8 @@ struct Fleet {
 
 const char* title_of(i32 y) {
     switch (y) {
-    case 1850: return "Iron rails and canal boats";
+    case 1850:
+    case 1852: return "Iron rails and canal boats";
     case 1905: return "Steam, sail and the first motor buses";
     case 1935: return "Streamliners, electrics and the airfield";
     case 1965: return "Diesels, motorways and the jet age";

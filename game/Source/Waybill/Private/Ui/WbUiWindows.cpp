@@ -56,7 +56,8 @@ void FWbUi::RegisterWindows()
 	{
 		FWbWindowKind K;
 		K.Width = 380.0f;
-		// Direction J2: what the player clicked opens as the selection card, bottom left.
+		// Direction J2: what the player clicked opens as the selection card, bottom left, its live view across the top.
+		K.bLiveTop = true;
 		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f, U.H - Ht - 16.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildVehicle(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
@@ -428,14 +429,16 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 	bool bCode = false, bWhy = false;
 	Def.Head(*this, Win, Title, Icon, LineId, bCode, Sub, bWhy);
 	UTexture* Pic = Def.Picture ? Def.Picture(*this, Win) : nullptr;
-	const float PicH = Pic ? FMath::RoundToFloat(FMath::Min(108.0f, (Wd - 10.0f) * 0.27f)) : 0.0f;
-	const float PicTop = Pic ? PicH + 6.0f : 0.0f;
+	const FWbVmVehicle* LiveV = Def.bLiveTop ? Model.Vehicle(Win.Key) : nullptr;
+	const float PicH = LiveV ? FMath::RoundToFloat((Wd - 10.0f) * 0.42f) : Pic ? FMath::RoundToFloat(FMath::Min(108.0f, (Wd - 10.0f) * 0.27f)) : 0.0f;
+	const float PicTop = (Pic || LiveV) ? PicH + 6.0f : 0.0f;
 	const float HeadH = PicTop + (Sub.IsEmpty() ? 36.0f : 46.0f);
 	const FWbRect TitleRect(X, Y, Wd, HeadH);
-	if (Pic) { D.Image(Pic, FWbRect(X + 5.0f, Y + 5.0f, Wd - 10.0f, PicH), FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(7, 7, 7, 7), true); }
+	if (LiveV) { LiveView(Win, *LiveV, FWbRect(X + 5.0f, Y + 5.0f, Wd - 10.0f, PicH), true, true); }
+	else if (Pic) { D.Image(Pic, FWbRect(X + 5.0f, Y + 5.0f, Wd - 10.0f, PicH), FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(7, 7, 7, 7), true); }
 	const float Ty = Y + PicTop;
 	float Tx = X + 12.0f;
-	if (!Icon.IsEmpty() && !Pic) { Ico(Icon, Tx, Ty + 10.0f, 16.0f, P->Text2); Tx += 16.0f + 7.0f; }
+	if (!Icon.IsEmpty() && !Pic && !LiveV) { Ico(Icon, Tx, Ty + 10.0f, 16.0f, P->Text2); Tx += 16.0f + 7.0f; }
 	Tx += D.Text(Tx, Ty + 23.0f, Title, FWbFont::W(600, 15.0f), bFocus ? P->Text : P->Text.MulA(0.82f)) + 8.0f;
 	if (const FWbVmLine* L = Model.Line(LineId))
 	{
@@ -446,7 +449,7 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 			Tx += PillWidth(L->Name) + 6.0f;
 		}
 	}
-	if (!Sub.IsEmpty()) { D.Text(X + 12.0f + (!Icon.IsEmpty() && !Pic ? 23.0f : 0.0f), Ty + 39.0f, Sub, FWbFont::W(400, 11.5f), P->Text3); }
+	if (!Sub.IsEmpty()) { D.Text(X + 12.0f + (!Icon.IsEmpty() && !Pic && !LiveV ? 23.0f : 0.0f), Ty + 39.0f, Sub, FWbFont::W(400, 11.5f), P->Text3); }
 	float Bx = X + Wd - 6.0f - 22.0f;
 	const float By = Ty + 7.0f;
 	const FWbTip CloseTip{ TEXT("Close"), TEXT("Esc") };
@@ -619,7 +622,7 @@ FString FWbUi::DescribeLayout() const
 
 void FWbUi::LiveView(FWbWindow& Win, const FWbVmVehicle& V, const FWbRect& R, bool bPinnable, bool bRoundBottom)
 {
-	const FVector4f Radii = bRoundBottom ? FVector4f(0.0f, 0.0f, 5.0f, 5.0f) : FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
+	const FVector4f Radii = bRoundBottom ? FVector4f(7.0f, 7.0f, 7.0f, 7.0f) : FVector4f(0.0f, 0.0f, 0.0f, 0.0f);
 	D.FillR(R, FWbCol::Hex(0x0C0F14), Radii);
 	FWbLiveRequest Req;
 	Req.VehicleId = V.Id; Req.W = FMath::RoundToInt(R.W * Scale); Req.H = FMath::RoundToInt(R.H * Scale);
@@ -688,10 +691,14 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 	if (!V) { return 20.0f; }
 	const FWbVmLine* Line = Model.Line(V->LineId);
 	float Y = Y0;
-	// .live: 178 high with a hairline under it
-	LiveView(Win, *V, FWbRect(X, Y, Wd, 177.0f), true, false);
-	HLine(X, Y + 177.0f, Wd, P->Line);
-	Y += 178.0f;
+	// .live: 178 high with a hairline under it, unless the card's head already shows it (direction J2)
+	const FWbWindowKind* Kd = Kinds.Find(Win.Kind);
+	if (!Kd || !Kd->bLiveTop)
+	{
+		LiveView(Win, *V, FWbRect(X, Y, Wd, 177.0f), true, false);
+		HLine(X, Y + 177.0f, Wd, P->Line);
+		Y += 178.0f;
+	}
 	static const TArray<FString> TabNames = { TEXT("Overview"), TEXT("Orders"), TEXT("Cargo"), TEXT("History") };
 	Win.Tab = Tabs(MakeId(Win.Id, 100), X, Y, Wd, TabNames, Win.Tab);
 	Y += 28.0f;

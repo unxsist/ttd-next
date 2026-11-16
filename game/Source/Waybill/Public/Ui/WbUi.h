@@ -397,6 +397,8 @@ struct FWbWindowKind
 	TFunction<void(FWbUi&, FWbWindow&, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)> Head;
 	/** Direction J2: a wide small picture across the top of a selection card (a station's kind ...), or null. */
 	TFunction<UTexture*(FWbUi&, FWbWindow&)> Picture;
+	/** Direction J2: the vehicle's live view stands across the top of its card, above the title (the window's own picture). */
+	bool bLiveTop = false;
 };
 
 /** What a live view needs drawn: the interface asks, the subsystem owns the cameras. */

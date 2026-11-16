@@ -2092,7 +2092,7 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 	TArray<FWbPlaced::FItem> All;
 	for (const TPair<int32, TArray<FWbPlaced::FItem>>& C : CanalChunks) { All.Append(C.Value); }
 	// 2. Locks: the lower head at the low end, chambers, the upper head at the high end turned about; z = the low water.
-	for (TPair<FName, FGateSet>& G : Gates) { G.Value.Xf.Reset(); }
+	for (TPair<FName, FGateSet>& G : Gates) { G.Value.Xf.Reset(); G.Value.Custom.Reset(); }
 	TArray<FTransform> WaterXf;
 	const FVector Origin = WbRail::Origin();
 	// (a generic lambda: the core's lock views are read only once its snapshot has them)
@@ -2134,7 +2134,11 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 						const FVector Hinge(Part.At.X * 100.0, -Part.At.Y * 100.0, Part.At.Z * 100.0);
 						const FTransform Local(FRotator(0.0, -Deg, 0.0), Hinge);
 						const FTransform World = Local * FTransform(Turn, WbRail::ToUE(I.Pos));
-						Gates.FindOrAdd(Part.Mesh).Xf.Add(World);
+						FGateSet& Set = Gates.FindOrAdd(Part.Mesh);
+						Set.Xf.Add(World);
+						float W[WbWeather::NumFloats];   // water: the masters' per-instance numbers, as for every placed piece
+						WbWeather::Fill(W, FMath::Frac(float(I.Pos.X * 0.137 + I.Pos.Y * 0.071)), 1.0f, WbWeather::ForPlaced(*Info, I.Pos, 1.0f));
+						Set.Custom.Append(W, WbWeather::NumFloats);
 					}
 				}
 			}
@@ -2154,7 +2158,12 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 		if (!G.Value.Component.IsValid() && G.Value.Xf.Num()) { G.Value.Component = WbRail::MakeInstances(Owner, G.Key, WbWeather::NumFloats, true); }
 		UInstancedStaticMeshComponent* C = G.Value.Component.Get();
 		if (!C) { continue; }
-		if (C->GetInstanceCount() != G.Value.Xf.Num()) { C->ClearInstances(); if (G.Value.Xf.Num()) { C->AddInstances(G.Value.Xf, false, true); } }
+		if (C->GetInstanceCount() != G.Value.Xf.Num())
+		{
+			C->ClearInstances();
+			if (G.Value.Xf.Num()) { C->AddInstances(G.Value.Xf, false, true); }
+			for (int32 k = 0; k < G.Value.Xf.Num(); ++k) { C->SetCustomData(k, MakeArrayView(&G.Value.Custom[k * WbWeather::NumFloats], WbWeather::NumFloats), k + 1 == G.Value.Xf.Num()); }
+		}
 		else if (G.Value.Xf.Num()) { C->BatchUpdateInstancesTransforms(0, G.Value.Xf, true, true, false); }
 	}
 	// One plane per chamber (the engine's 1 m plane, scaled) in the land's own water material: plain components, as the
@@ -2346,6 +2355,7 @@ void FWbModes::DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds
 	// Each dock crane's jib (its rotor part about Z; 0 = over the water) slews between the hold and the quay while a ship
 	// lies berthed within reach, and swings back to rest over the quay when none does.
 	TMap<FName, TArray<FTransform>> Xf;
+	TMap<FName, TArray<float>> Custom;   // water (2026-11-16): the asset masters' per-instance numbers (without them shade 0: a black jib)
 	JibAngle.SetNum(Cranes.Num());
 	for (int32 i = 0; i < Cranes.Num(); ++i)
 	{
@@ -2365,6 +2375,9 @@ void FWbModes::DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds
 			if (Part.Kind != TEXT("rotor") || !WbRail::FindMesh(Part.Mesh)) { continue; }
 			// Unreal is the asset's space mirrored in y: a turn of +a about the asset's Z is -a in Unreal
 			Xf.FindOrAdd(Part.Mesh).Add(FTransform(FRotator(0.0, -JibAngle[i], 0.0), FWbAssets::AssetToUE(Part.At)) * Root);
+			float W[WbWeather::NumFloats];
+			WbWeather::Fill(W, FMath::Frac(float(Cr.Pos.X * 0.137 + Cr.Pos.Y * 0.071)), 1.0f, WbWeather::ForPlaced(*Info, Cr.Pos));
+			Custom.FindOrAdd(Part.Mesh).Append(W, WbWeather::NumFloats);
 		}
 	}
 	for (TPair<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>>& C : JibComponents) { if (!Xf.Contains(C.Key) && C.Value.IsValid()) { C.Value->ClearInstances(); } }
@@ -2374,7 +2387,13 @@ void FWbModes::DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds
 		if (!Weak.IsValid()) { Weak = WbRail::MakeInstances(Owner, P.Key, WbWeather::NumFloats, true); }
 		UInstancedStaticMeshComponent* C = Weak.Get();
 		if (!C) { continue; }
-		if (C->GetInstanceCount() != P.Value.Num()) { C->ClearInstances(); C->AddInstances(P.Value, false, true); }
+		if (C->GetInstanceCount() != P.Value.Num())
+		{
+			C->ClearInstances();
+			C->AddInstances(P.Value, false, true);
+			const TArray<float>& D = Custom.FindChecked(P.Key);
+			for (int32 k = 0; k < P.Value.Num(); ++k) { C->SetCustomData(k, MakeArrayView(&D[k * WbWeather::NumFloats], WbWeather::NumFloats), k + 1 == P.Value.Num()); }
+		}
 		else { C->BatchUpdateInstancesTransforms(0, P.Value, true, true, false); }
 	}
 }
@@ -2626,7 +2645,13 @@ void FWbModes::DrawBridges(const TArray<FWbAircraftView>& InAir, double Dt)
 		if (!Weak.IsValid()) { Weak = WbRail::MakeInstances(Owner, P.Key, WbWeather::NumFloats, true); }
 		UInstancedStaticMeshComponent* C = Weak.Get();
 		if (!C) { continue; }
-		if (C->GetInstanceCount() != P.Value.Num()) { C->ClearInstances(); C->AddInstances(P.Value, false, true); }
+		if (C->GetInstanceCount() != P.Value.Num())
+		{
+			C->ClearInstances();
+			C->AddInstances(P.Value, false, true);
+			const TArray<float>& D = Custom.FindChecked(P.Key);
+			for (int32 k = 0; k < P.Value.Num(); ++k) { C->SetCustomData(k, MakeArrayView(&D[k * WbWeather::NumFloats], WbWeather::NumFloats), k + 1 == P.Value.Num()); }
+		}
 		else { C->BatchUpdateInstancesTransforms(0, P.Value, true, true, false); }
 	}
 }

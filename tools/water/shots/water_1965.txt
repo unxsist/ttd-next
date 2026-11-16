@@ -6,3 +6,5 @@ shot high_mid      dur=6 look=27684,24996 dist=380 bearing=45 pitch=40 fov=15 bl
 shot high_close    dur=6 look=27684,24996 dist=150 bearing=45 pitch=38 fov=15 blur=0.8
 shot norgate_mid   dur=6 look=22870,23570 dist=380 bearing=45 pitch=40 fov=15 blur=1
 shot norgate_close dur=6 look=22812,23636 dist=150 bearing=45 pitch=38 fov=15 blur=0.8
+shot lowroad_mid   dur=6 look=25950,7620 dist=380 bearing=45 pitch=40 fov=15 blur=1
+shot lowroad_close dur=6 look=25950,7620 dist=140 bearing=45 pitch=38 fov=15 blur=0.8

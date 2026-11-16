@@ -103,6 +103,7 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	// 2 m would be 3.4 GB of masks and twice that while they are worked out).
 	const double Size = FMath::Max(InMap->SizeX(), InMap->SizeY());
 	DetailCell = Size > 16384.0 ? 8.0 : Size > 8192.0 ? 4.0 : 2.0;
+	bDryLift = FWbTune::Get().F(TEXT("water.dry_lift"), 1.0f) > 0.5f;   // water (0: as before 2026-11-16, for comparisons)
 	DetailSize = FMath::Max(1536.0, Size + 1024.0);
 	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
 	TownLawn.Reset();
@@ -664,7 +665,7 @@ double FWbLand::Height(double X, double Y) const
 		// wide on coarse cells keeps the joins between its pools), to 30 cm over it; past the sheet's reach it lets go (the
 		// nearest water of a far field may lie high).
 		const double Reach = 7.0 + DetailCell * 1.42;
-		if (bShore && SD > 0.0f && double(SD) < Reach + 6.0)
+		if (bDryLift && bShore && SD > 0.0f && double(SD) < Reach + 6.0)
 		{
 			const double Hold = EdgeFade * (1.0 - FMath::SmoothStep(Reach, Reach + 6.0, double(SD)));
 			H = FMath::Lerp(H, FMath::Max(H, double(WZ) - 0.10 + FMath::Min(0.26 * double(SD), 0.40)), Hold);

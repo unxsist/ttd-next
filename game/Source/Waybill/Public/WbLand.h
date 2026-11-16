@@ -29,6 +29,7 @@ public:
 	 */
 	static constexpr double DetailMin = -512.0;
 	static inline double DetailCell = 2.0;   // big maps and memory: 4 m past 8 km, 8 m past 16 km (Build)
+	static inline bool bDryLift = true;      // water: dry land stands above the water's sheet (tune water.dry_lift, read in Build)
 	static inline double DetailSize = 1536.0;
 	static inline int32 DetailN = 768;
 	/**

@@ -285,7 +285,7 @@ private:
 	const void* CanalMapSeen = nullptr;
 	double SeaLevel = -1000.0, SeaLevelSet = -2000.0;   // the county's sea (M_Water's SeaLevel: swell and surf)
 	std::shared_ptr<const void> CanalMapHeld;   // the snapshot's map the chunks were read from (kept alive to compare against)
-	struct FGateSet { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; };
+	struct FGateSet { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; };
 	TMap<FName, FGateSet> Gates;
 	TArray<TWeakObjectPtr<class UStaticMeshComponent>> ChamberWater;
 	FWbModesDemo Demo;

@@ -9,8 +9,8 @@ const Z = 1.15;          // the interface's size (revisit.css): world positions 
 // Places are where the anchors of the world's labels project in that frame (pixels).
 const SCENES = {
   calm:    { img: 'img/bg_calm.jpg',  places: [] },
-  build:   { img: 'img/bg_build.jpg', places: [], from: null, to: null, pointer: null },
-  train:   { img: 'img/bg_train.jpg', places: [] },
+  build:   { img: 'img/bg_calm.jpg', places: [], from: null, to: null, pointer: null },
+  train:   { img: 'img/bg_calm.jpg', places: [] },
   newgame: { img: 'img/bg_calm.jpg',  places: [] },
 };
 if (window.SCENE_POS) { for (const k in window.SCENE_POS) Object.assign(SCENES[k], window.SCENE_POS[k]); }

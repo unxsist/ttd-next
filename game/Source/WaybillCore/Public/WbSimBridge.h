@@ -5,6 +5,7 @@
 #include "WbMapData.h"
 
 class FWbRailSim;
+namespace wb { namespace present { struct TrackGeometry; } }
 class FWbUiSimHost;
 
 #include <string>
@@ -117,6 +118,10 @@ public:
 	/** The simulation's smooth ground surface (wb::present::Terrain), metres. */
 	double TerrainHeight(double X, double Y) const;
 	void GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
+	/** perf-cpu: the railway's own geometry of the map at TrackRevision (the snapshot's track_revision), kept as GetTrack's
+	 *  answer for it (GetTrack built the whole network's again after every change: 0.2 s on the region). */
+	void SetTrack(const wb::present::TrackGeometry& Geo, uint32 TrackRevision);
+	static void FillTrack(const wb::present::TrackGeometry& Geo, TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
 	/** perf-cpu: the revision GetTrack's lines are of (changes when the track does); 0 before the first GetTrack. */
 	uint32 GetTrackRevision() const;
 	/** True once after the land or the track changed since the last call (rebuild what depends on it). */

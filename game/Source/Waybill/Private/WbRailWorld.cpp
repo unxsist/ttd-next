@@ -431,6 +431,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		bHaveGeometry = true;
 	}   // the first time CreateWorld() may already have
 	BuiltTrackRevision = Snapshot.map->track_revision;
+	if (Bridge) { Bridge->SetTrack(Geometry, Snapshot.map->track_revision); }   // perf-cpu: the terrain's places and fields read this, not a second build
 	if (!BuiltMap && Bridge && Bridge->IsFromSave())
 	{
 		// A saved game: the trees and hedges that were cleared when its track was laid are cleared again

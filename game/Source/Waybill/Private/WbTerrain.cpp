@@ -174,7 +174,7 @@ bool AWbTerrain::TrackReady()
 bool AWbTerrain::IsCameraMovingFast() const
 {
 	const FWbTune& T = FWbTune::Get();
-	return ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f) || PanRate > T.F(TEXT("terrain.panning_rate"), 0.8f);
+	return ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f) || PanRate > T.F(TEXT("terrain.panning_rate"), 0.4f);
 }
 
 void AWbTerrain::RetireChunkComponent(UStaticMeshComponent* Component)
@@ -1425,7 +1425,7 @@ void AWbTerrain::Tick(float DeltaTime)
 		const double Pan = DeltaTime > 0.0 ? FVector2D::Distance(FVector2D(Eye.X, Eye.Y), FVector2D(LastPanEye.X, LastPanEye.Y)) / (Height * DeltaTime) : 0.0;
 		LastPanEye = Eye;
 		PanRate = FMath::Lerp(PanRate, FMath::Min(Pan, 20.0), 0.3);
-		if (FirstViewClock >= 8.0 && PanRate > T.F(TEXT("terrain.panning_rate"), 0.8f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_panning"), 2.0f))); }
+		if (FirstViewClock >= 8.0 && PanRate > T.F(TEXT("terrain.panning_rate"), 0.4f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_panning"), 2.0f))); }
 		const double S0 = FPlatformTime::Seconds();
 		int32 Built = 0;
 		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }

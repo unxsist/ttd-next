@@ -2,6 +2,7 @@
 #include "wb/tool.h"
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <map>
 #include <queue>
@@ -2326,6 +2327,8 @@ Command passing_loop_once(const Map& map, const Content& content, PieceRef a, Pi
         if (!map.has_tile(st.x, st.y)) return fail("The loop would run off the map.");
         const PieceRef r = make_ref(map.tile_index(st.x, st.y), kLayerSurface, st.piece, st.dir);
         if (piece_present(map, r)) return fail("There is track already where the loop would go: try the other side.");
+        if (map.tile(st.x, st.y).ground == static_cast<u8>(Ground::Water) || (map.tile(st.x, st.y).flags & kTileBlocked) != 0)
+            return fail("Water or a building is where the loop would go: try the other side, or a shorter stretch.");
         loop.push_back(r);
     }
     DragOptions o = options;
@@ -2398,8 +2401,15 @@ Command passing_loop_once(const Map& map, const Content& content, PieceRef a, Pi
 Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why) {
     std::string first_why;
     const std::vector<PieceRef> p = track_path(map, a, b);
-    static constexpr int kTrim[][2] = {{0, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 2}, {2, 0}, {2, 2}, {0, 3}, {3, 0}, {3, 3}};
-    for (const auto& t : kTrim) {
+    // Trimmed a little at either end (points at a bend), then shorter from either end (water, a building beside
+    // part of the stretch), down to the shortest loop there is (eight pieces).
+    std::vector<std::array<int, 2>> trims = {{0, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 2}, {2, 0}, {2, 2}, {0, 3}, {3, 0}, {3, 3}};
+    for (int t = 4; !p.empty() && static_cast<std::size_t>(t) + 8 < p.size(); t += 2) {
+        trims.push_back({0, t});
+        trims.push_back({t, 0});
+        trims.push_back({t / 2, t / 2});
+    }
+    for (const auto& t : trims) {
         if (p.size() < 8 + static_cast<std::size_t>(t[0] + t[1]) && (t[0] + t[1]) > 0) break;
         const PieceRef ta = p.empty() ? a : p[static_cast<std::size_t>(t[0])];
         const PieceRef tb = p.empty() ? b : p[p.size() - 1 - static_cast<std::size_t>(t[1])];
@@ -2473,7 +2483,8 @@ Command drag_join(const Map& map, const Content& content, Node from, Node to, co
         i32 d;
         Node n;
     };
-    const auto near_track = [&](Node at) {
+    const auto near_track = [&](Node at0) {
+        const Node at = at0;
         std::vector<Cand> c; // (the node itself first when it is on track: d 0)
         for (i32 dy = -2; dy <= 2; ++dy)
             for (i32 dx = -2; dx <= 2; ++dx) {
@@ -2481,15 +2492,35 @@ Command drag_join(const Map& map, const Content& content, Node from, Node to, co
                 if (!node_ok(n)) continue;
                 const std::vector<PieceRef> here = pieces_at_node(map, n);
                 if (here.empty()) continue;
-                // Points beside a big curve's end get no room to bend (a kink in the rails): the nodes clear of
-                // curves first.
-                bool curve = false;
+                // No points on a big curve or at its ends (the curve takes nothing but straight track there), and
+                // beside a curve's end they get no room to bend (a kink in the rails): the nodes clear of curves first.
+                bool on_curve = false, curve = false;
                 for (const PieceRef r : here) {
-                    curve = curve || curve_at(map, r) >= 0;
+                    on_curve = on_curve || curve_at(map, r) >= 0;
                     RefList on; // and the piece beyond: a fillet needs a piece of straight each side
                     successors(map, r, on);
                     for (int q = 0; q < on.n; ++q) curve = curve || curve_at(map, on.v[q]) >= 0;
+                    if (curve_at(map, r) >= 0) {
+                        // Landed on a curve: the nodes one and two pieces beyond each of its ends instead.
+                        const i32 k = curve_at(map, r);
+                        if (k >= 0 && static_cast<std::size_t>(k) < map.curve_info.size() && map.curve_info[static_cast<std::size_t>(k)].ok) {
+                            const CurveInfo& ci = map.curve_info[static_cast<std::size_t>(k)];
+                            for (const PieceRef curve_end : {ci.pieces.back(), ref_reverse(ci.pieces.front())}) {
+                                PieceRef walk = curve_end;
+                                for (int step = 1; step <= 3; ++step) {
+                                    RefList nx;
+                                    successors(map, walk, nx);
+                                    if (nx.n != 1 || curve_at(map, nx.v[0]) >= 0) break;
+                                    walk = nx.v[0];
+                                    if (step < 2) continue;
+                                    const Node bn = ref_exit_node(map, walk);
+                                    c.push_back(Cand{60 + (bn.hx - at0.hx) * (bn.hx - at0.hx) + (bn.hy - at0.hy) * (bn.hy - at0.hy), bn});
+                                }
+                            }
+                        }
+                    }
                 }
+                if (on_curve) continue;
                 c.push_back(Cand{dx * dx + dy * dy + (curve ? 20 : 0), n});
             }
         std::sort(c.begin(), c.end(), [](const Cand& a, const Cand& b) { return a.d != b.d ? a.d < b.d : (a.n.hy != b.n.hy ? a.n.hy < b.n.hy : a.n.hx < b.n.hx); });

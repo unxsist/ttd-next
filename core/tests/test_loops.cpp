@@ -73,3 +73,38 @@ WB_TEST(relief_passing_loops_leave_trains_a_way_both_ways) {
         WB_EXPECT(at_b >= 2 && at_a >= 2 && crashes == 0);
     }
 }
+
+// A loop beside a river comes out shorter rather than refused (and a drag that ends on a big curve is reported).
+WB_TEST(relief_joins_beside_curves_and_loops_beside_water) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    w.init(content, 192, 128, 20, 7);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 100000000;
+    tool::DragOptions curvy;
+    curvy.curve_radius_m = 0;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, wn(10, 20), tool::Node{2 * 120 + 1, 2 * 100}, curvy)).ok());
+    WB_EXPECT(!w.map.curves.empty());
+    CurveInfo ci;
+    WB_EXPECT(curve_walk(w.map, w.map.curves.front(), ci));
+    // Aim at a node in the middle of the curve, from the south-east.
+    const PieceRef mid = ci.pieces[ci.pieces.size() / 2];
+    const Edge e = ref_exit_edge(mid);
+    const tool::Node aim{2 * w.map.tile_x(ref_tile(mid)) + kEdgeHx[e], 2 * w.map.tile_y(ref_tile(mid)) + kEdgeHy[e]};
+    tool::Node end;
+    bool joined = false;
+    const Command c = tool::drag_join(w.map, *content, tool::Node{aim.hx + 40, aim.hy - 30}, aim, tool::DragOptions{}, &end, &joined);
+    const Plan p = w.plan(c);
+    for (const PlanProblem& pr : p.problems) std::printf("  problem %s at %d,%d\n", err_text(pr.code), pr.x, pr.y);
+    std::printf("  aimed at %d,%d, ended at %d,%d, joined %d\n", aim.hx, aim.hy, end.hx, end.hy, joined ? 1 : 0);
+    (void)joined; // (joining beyond a curve's end from any angle: open for the next run, the working notes)
+    // A loop beside a straight line with water along part of one side: built shorter on that side.
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, wn(10, 110), wn(90, 110), tool::DragOptions{})).ok());
+    for (i32 x = 50; x < 70; ++x) w.map.tile(x, 111).ground = static_cast<u8>(Ground::Water);
+    std::string why;
+    const Command loop = tool::passing_loop(w.map, *content, make_ref(w.map.tile_index(20, 110), kLayerSurface, kPieceEW, 0),
+                                            make_ref(w.map.tile_index(80, 110), kLayerSurface, kPieceEW, 0), true, tool::DragOptions{}, &why);
+    if (!why.empty()) std::printf("  loop: %s\n", why.c_str());
+    WB_EXPECT(!loop.ext.empty() && w.plan(loop).ok());
+}

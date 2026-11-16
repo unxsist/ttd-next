@@ -340,6 +340,33 @@ void Gen::harbours() {
         }
         ++made;
     }
+    // The main river's mouth: a channel from the mouth straight out to sea (east, the open sea's side), three tiles
+    // wide, so a coaster (2 m) coming down the river's bed reaches the sea.
+    if (mouth_x >= 0 && mouth_y >= 0) {
+        int deep_run = 0;
+        for (i32 k = 0; k <= 60 && deep_run < 3; ++k) {
+            bool all_deep = true;
+            for (i32 o = -1; o <= 1; ++o) {
+                const i32 tx = mouth_x + k, ty = mouth_y + o;
+                if (!sea_at(tx, ty)) {
+                    all_deep = false;
+                    continue;
+                }
+                for (int c = 0; c < 4; ++c) {
+                    const i32 cx = tx + (c & 1), cy = ty + (c >> 1);
+                    if (!sea_at(cx - 1, cy - 1) || !sea_at(cx, cy - 1) || !sea_at(cx - 1, cy) || !sea_at(cx, cy)) continue;
+                    if (cm.corner(cx, cy) > 0) {
+                        m.set_corner(cx, cy, 0);
+                        lowered.emplace_back(cx, cy);
+                        all_deep = false;
+                    }
+                }
+                if (water_depth(cm, tx, ty) < 3) all_deep = false;
+            }
+            deep_run = all_deep ? deep_run + 1 : 0;
+        }
+        ++made;
+    }
     // The step rule: a lowered corner comes back up as far as its neighbours need (they are only ever lowered).
     for (int pass = 0; pass < 4; ++pass)
         for (const auto& c : lowered) {

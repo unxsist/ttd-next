@@ -1435,7 +1435,7 @@ void AWbAudio::Modes(const FVector& Ear, double Dt)
 	}
 }
 
-bool AWbAudio::VehiclePos(uint8 Type, uint32 Id, FVector& Out) const
+bool AWbAudio::VehiclePos(uint8 Type, uint32 Id, FVector& OutPos) const
 {
 	const AWbRailWorld* Rail = AWbRailWorld::Get(this);
 	if (!Rail) { return false; }
@@ -1447,18 +1447,18 @@ bool AWbAudio::VehiclePos(uint8 Type, uint32 Id, FVector& Out) const
 		const TArray<FWbRailFrame>& Bodies = Render.GetBodies();
 		for (const FWbTrainState& S : Render.GetTrains())
 		{
-			if (S.Id == Id && S.NumVehicles > 0 && Bodies.IsValidIndex(S.FirstVehicle)) { Out = Bodies[S.FirstVehicle].O + WbRail::Origin() + FVector(0, 0, 3.0); return true; }
+			if (S.Id == Id && S.NumVehicles > 0 && Bodies.IsValidIndex(S.FirstVehicle)) { OutPos = Bodies[S.FirstVehicle].O + WbRail::Origin() + FVector(0, 0, 3.0); return true; }
 		}
 		return false;
 	}
 	case 60: case 66:
-		for (const FWbTraffic::FFleetCar& C : Rail->GetSoundTraffic().GetFleet()) { if (C.Id == Id) { Out = C.Pos + FVector(0, 0, 1.0); return true; } }
+		for (const FWbTraffic::FFleetCar& C : Rail->GetSoundTraffic().GetFleet()) { if (C.Id == Id) { OutPos = C.Pos + FVector(0, 0, 1.0); return true; } }
 		return false;
 	case 120: case 128:
-		for (const FWbShipView& Sh : Rail->GetSoundShips()) { if (Sh.Id == Id) { Out = FVector(Sh.Pos.X, Sh.Pos.Y, Sh.WaterZ + 4.0); return true; } }
+		for (const FWbShipView& Sh : Rail->GetSoundShips()) { if (Sh.Id == Id) { OutPos = FVector(Sh.Pos.X, Sh.Pos.Y, Sh.WaterZ + 4.0); return true; } }
 		return false;
 	case 140: case 142: case 143:
-		for (const FWbAircraftView& Ac : Rail->GetSoundAircraft()) { if (Ac.Id == Id) { Out = Ac.Pos + FVector(0, 0, 3.0); return true; } }
+		for (const FWbAircraftView& Ac : Rail->GetSoundAircraft()) { if (Ac.Id == Id) { OutPos = Ac.Pos + FVector(0, 0, 3.0); return true; } }
 		return false;
 	default:
 		return false;

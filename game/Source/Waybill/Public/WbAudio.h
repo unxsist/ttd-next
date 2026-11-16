@@ -83,7 +83,7 @@ private:
 	void Music();
 	void Modes(const FVector& Ear, double Dt);
 	void ModeEvent(uint8 Type, uint32 A, uint32 B, const FVector& Ear);
-	bool VehiclePos(uint8 Type, uint32 Id, FVector& Out) const;
+	bool VehiclePos(uint8 Type, uint32 Id, FVector& OutPos) const;
 	int32 SoundYear() const;
 	void ReadTune();
 	void OpenWav(const FString& Path);

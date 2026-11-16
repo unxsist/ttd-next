@@ -1269,8 +1269,10 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 				{
 					if (T.Type != Type || (!Key.IsEmpty() && T.OpenKey != Key)) { continue; }
 					FVector2f At;
-					// The thing itself, a little below where its label is anchored.
-					if (Ui->Project && Ui->Project(T.Anchor - FVector(0.0, 0.0, 200.0), At)) { XMouse = At; }
+					// The thing itself, a little below where its label is anchored; the first one in view (clear of the HUD).
+					if (!Ui->Project || !Ui->Project(T.Anchor - FVector(0.0, 0.0, 200.0), At)) { continue; }
+					if (At.X < 40.0f || At.X > Ui->W - 40.0f || At.Y < Ui->TopH + 20.0f || At.Y > Ui->CardsTop - 20.0f) { continue; }
+					XMouse = At;
 					break;
 				}
 			}

@@ -397,6 +397,8 @@ struct FWbWindowKind
 	TFunction<void(FWbUi&, FWbWindow&, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)> Head;
 	/** Direction J2: a wide small picture across the top of a selection card (a station's kind ...), or null. */
 	TFunction<UTexture*(FWbUi&, FWbWindow&)> Picture;
+	/** Direction J2: the vehicle's live view stands across the top of its card, above the title (the window's own picture). */
+	bool bLiveTop = false;
 };
 
 /** What a live view needs drawn: the interface asks, the subsystem owns the cameras. */
@@ -741,7 +743,7 @@ public:
 	bool bLoading = false;              // a game is being loaded or started: the screen says so until the world changes
 	FString LoadingWhat;
 double SavedAt = -1.0;              // when the game was last saved (Now), -1: not in this sitting
-	FString Version = TEXT("Version 0.3 \u00B7 The Decades");
+	FString Version = TEXT("Version 0.7");
 	struct FNgTown { FString Name; FVector2f At = FVector2f::ZeroVector; };   // a town on a preview: where it is, 0..1 from the north-west corner
 	TArray<FNgTown> NgTowns[7];      // by card slot; 6 the region (no picture)
 	FString NgNote[7];

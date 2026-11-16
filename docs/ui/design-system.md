@@ -254,7 +254,8 @@ from Why? mode (F1, then click).
 
 ### Screens built from these components
 
-HUD (top bar, build bar and tool options, mini-map, world labels and callouts, news toasts, undo snack), vehicle
+HUD (top strip, dock with build cards and the tool strip, mini-map with layer buttons, world labels and callouts,
+notifications, undo snack), vehicle
 window, pinned live view, lines, line editor, station, town, industry, buy a vehicle, finances, the Gazette,
 network diagram, postcard mode, main menu, new game, settings, pause menu. All are in the prototype.
 
@@ -310,9 +311,10 @@ What stands on the screen in normal play is the J2 concept's: about a tenth of t
   title, tabs and footer stay put.
 - At most one modal at a time, plus the menus and popovers it opens.
 
-- A new window never opens on top of another one or over the middle of the view: station and town windows take
-  the left column under the top bar, a vehicle the right; when the place is taken the window goes below what is
-  there, or beside it.
+- A new window never opens on top of another one or over the middle of the view: what the player clicked (a train,
+  a station, a town, an industry) opens as the selection card at the bottom left, lists and books at the top left
+  under the strip; when the place is taken the window goes below what is there, or beside it, and never over the
+  dock. A train's card has its live view across the top, above the title.
 
 ### 4.3 UI scale and resolutions
 

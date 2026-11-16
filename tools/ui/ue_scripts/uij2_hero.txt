@@ -12,13 +12,16 @@ wait 90
 xmouse ui:showcase_1965
 xclick
 waitfor ingame
+setting language 0
 wait 400
 jshot h00_calm
 news
 wait 30
 xkey Y
 wait 20
-open station:first
+xmouse @station
+wait 5
+xclick
 wait 40
 xmouse ui:tool:station
 wait 3

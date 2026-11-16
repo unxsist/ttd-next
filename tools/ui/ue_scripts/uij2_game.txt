@@ -4,6 +4,7 @@ capture off
 mode real
 setting language 0
 waitfor ingame
+setting language 0
 wait 400
 jshot j07_calm
 xkey Y
@@ -15,7 +16,9 @@ wait 60
 jshot j08_cards_hover
 xmouse ui:mode:rail
 wait 5
-open station:first
+xmouse @station
+wait 5
+xclick
 wait 40
 jshot j09_station_card
 closeall

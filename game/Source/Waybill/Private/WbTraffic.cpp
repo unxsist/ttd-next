@@ -1584,6 +1584,74 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	for (const FCar& Car : Cars) { Parked += Car.State == ECar::Parked ? 1 : 0; Moving += (Car.State != ECar::Parked && Car.bActive) ? 1 : 0; }
 	Stats.Parked = Parked + CourtCars.Num();
 	Stats.Moving = Moving;
+	Diagnose();
+}
+
+// night5-roads-tool: what stands or drives where the map has no road (traffic.diag 1: logged every 3 s near the camera).
+void FWbTraffic::Diagnose()
+{
+	static double DiagAt = -1.0;
+	const double Wall = FPlatformTime::Seconds();
+	if (FWbTune::Get().F(TEXT("traffic.diag"), 0.0f) < 0.5f || !MapNow || Wall - DiagAt < 3.0) { return; }
+	DiagAt = Wall;
+	const wb::Map& M = MapNow->map;
+	const double Down = FMath::Max(-CamFwd.Z, 0.05);
+	const double Reach = FMath::Min(CamHeight / Down, 6000.0);
+	const FVector2D Focus(CamMap.X + CamFwd.X * Reach, CamMap.Y + CamFwd.Y * Reach);
+	const auto RoadNear = [&M](const FVector2D& P, int32 R) -> int32
+	{
+		const int32 TX = FMath::FloorToInt32(P.X / 8.0), TY = FMath::FloorToInt32(P.Y / 8.0);
+		int32 Best = 99;
+		for (int32 DY = -R; DY <= R; ++DY) { for (int32 DX = -R; DX <= R; ++DX)
+		{
+			if (!M.has_tile(TX + DX, TY + DY)) { continue; }
+			if (wb::road_class(M.tile(TX + DX, TY + DY).road) != wb::kRoadNone) { Best = FMath::Min(Best, FMath::Max(FMath::Abs(DX), FMath::Abs(DY))); }
+		} }
+		return Best;
+	};
+	int32 Seen = 0, Off = 0, Logged = 0, StaleNet = 0;
+	for (int32 I = 0; I < Cars.Num(); ++I)
+	{
+		const FCar& Car = Cars[I];
+		if (!Car.bActive || Car.State == ECar::Parked || Car.Path.Num() == 0) { continue; }
+		if (FVector2D::Distance(Car.Pos, Focus) > 1500.0) { continue; }
+		++Seen;
+		const int32 Near = RoadNear(Car.Pos, 1);
+		FVector2D LP, LD; double LK = 0.0;
+		LanePoint(Car.Path[0], Car.S, LP, LD, LK);
+		const double OffLane = FVector2D::Distance(LP, Car.Front);
+		const FStep& St = Car.Path[0];
+		const FWbRoadTile* NT = Net.Tiles().IsValidIndex(St.Tile) ? &Net.Tiles()[St.Tile] : nullptr;
+		const wb::u16 MapRoad = NT && M.has_tile(NT->X, NT->Y) ? M.tile(NT->X, NT->Y).road : 0;
+		const bool bStale = NT && (wb::road_edges(MapRoad) != NT->Edges || wb::road_class(MapRoad) != NT->Class);
+		StaleNet += bStale ? 1 : 0;
+		if (Near <= 1 && OffLane < 3.0 && !bStale) { continue; }
+		++Off;
+		if (Logged++ >= 10) { continue; }
+		UE_LOG(LogWb, Display, TEXT("LogWb: traffic diag: car %u kind %s town %d%s at (%.1f, %.1f) front (%.1f, %.1f) lane pt (%.1f, %.1f) off %.1f m; road within %d tiles; step net tile %d (%d, %d) edges %d cls %d | map road 0x%x; in %d out %d S %.1f/%.1f lane %.2f curve %d bridge %d coretile %u (%d, %d) limbo %d speed %.1f path %d"),
+			Car.Uid, Kinds.IsValidIndex(Car.Kind) ? *Kinds[Car.Kind].Asset.ToString() : TEXT("?"), Car.Town, Towns.IsValidIndex(Car.Town) && Towns[Car.Town].bCountry ? TEXT(" (country)") : TEXT(""),
+			Car.Pos.X, Car.Pos.Y, Car.Front.X, Car.Front.Y, LP.X, LP.Y, OffLane, Near, St.Tile, NT ? NT->X : -1, NT ? NT->Y : -1, NT ? NT->Edges : -1, NT ? NT->Class : -1, uint32(MapRoad),
+			St.In, St.Out, Car.S, St.Len, St.Lane,
+#ifdef WB_HAVE_ROAD_GEOM
+			int32(St.Core.curve), int32(St.Bridge), St.CoreTile, int32(M.tile_x(St.CoreTile)), int32(M.tile_y(St.CoreTile)),
+#else
+			0, int32(St.Bridge), St.CoreTile, 0, 0,
+#endif
+			Car.bLimbo ? 1 : 0, Car.Speed, Car.Path.Num());
+	}
+	int32 FSeen = 0, FOff = 0;
+	for (const FFleetCar& F : Fleet)
+	{
+		if (!F.bVisible || FVector2D::Distance(FVector2D(F.Pos.X, F.Pos.Y), Focus) > 1500.0) { continue; }
+		++FSeen;
+		const int32 Near = RoadNear(FVector2D(F.Pos.X, F.Pos.Y), 1);
+		if (Near <= 1) { continue; }
+		++FOff;
+		UE_LOG(LogWb, Display, TEXT("LogWb: traffic diag: company vehicle %u %s at (%.1f, %.1f): no road within a tile; middle (%d, %d) %d->%d along %.2f valid %d state %d"),
+			F.Id, *F.Asset.ToString(), F.Pos.X, F.Pos.Y, F.Middle.X, F.Middle.Y, F.Middle.Entry, F.Middle.Exit, F.Middle.Along, F.Middle.bValid ? 1 : 0, int32(F.State));
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: traffic diag: focus (%.0f, %.0f) cam height %.0f: %d moving near, %d off the road or lane (%d on a stale net tile); company %d near, %d off"),
+		Focus.X, Focus.Y, CamHeight, Seen, Off, StaleNet, FSeen, FOff);
 }
 
 // ---- The towns' vehicles: how many, and where they start ---------------------------------------------------

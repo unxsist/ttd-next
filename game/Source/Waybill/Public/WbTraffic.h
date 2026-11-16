@@ -280,6 +280,7 @@ private:
 	bool Place(FCar& Car, bool bAnywhere = false);
 	int32 ChooseOut(FCar& Car, int32 Tile, int32 In) const;
 	void Step(double Dt);
+	void Diagnose();   // night5-roads-tool: traffic.diag 1 logs vehicles off the road near the camera
 	void Draw(double Alpha, const AWbTerrain* Terrain);
 	bool CrossingClosed(int32 Tile) const;
 	// roads-engine

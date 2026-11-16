@@ -987,6 +987,12 @@ void FWbUi::ReadShowcases()
 		FShowcase S;
 		S.Year = int32(J->GetNumberField(TEXT("year")));
 		J->TryGetStringField(TEXT("title"), S.Title);
+		// "1905 · Steam, sail ..." : the card writes the year itself
+		{
+			const FString YearDot = FString::Printf(TEXT("%d \u00B7 "), S.Year);
+			if (S.Title.StartsWith(YearDot)) { S.Title.RightChopInline(YearDot.Len()); }
+			else if (S.Title.Len() > 7 && FChar::IsDigit(S.Title[0]) && S.Title.Mid(4, 3) == TEXT(" \u00B7 ")) { S.Title.RightChopInline(7); }
+		}
 		FString Save;
 		if (!J->TryGetStringField(TEXT("save"), Save) || !FPaths::FileExists(Dir / Save)) { continue; }      // no save: no card
 		S.Json = Dir / F;
@@ -1352,10 +1358,12 @@ void FWbUi::DrawNewGame()
 			const FWbRect Shade(Card.X, Card.B() - 52.0f, Card.W, 52.0f);
 			D.FillR(Shade, FWbCol(0.0f, 0.0f, 0.0f, 0.55f), FVector4f(0, 0, 4, 4));
 			D.TextBox(Card.X + 10.0f, Shade.Y + 5.0f, 22.0f, FString::FromInt(S.Year), FWbFont::W(700, 17.0f), P->OnImageText);
-			D.TextBox(Card.X + 10.0f, Shade.Y + 28.0f, 16.0f, S.Title.IsEmpty() ? FString() : S.Title, FWbFont::W(500, 11.0f), P->OnImageText.MulA(0.85f), Card.W - 20.0f, 0.0f);
+			D.PushClip(FWbRect(Card.X + 10.0f, Shade.Y, Card.W - 20.0f, Shade.H));
+			D.TextBox(Card.X + 10.0f, Shade.Y + 28.0f, 16.0f, S.Title, FWbFont::W(500, 11.0f), P->OnImageText.MulA(0.85f), Card.W - 20.0f, 0.0f);
+			D.PopClip();
 			const float Glow = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
 			D.Stroke(Card, bHover ? P->Accent.MulA(0.5f + 0.5f * Glow) : P->LineStrong, 4.0f, bHover ? 2.0f : 1.0f);
-			if (bHover) { Tip(Card, FWbTip{ FString::Printf(TEXT("Showcase, %d"), S.Year), FString(), TEXT("Opens a copy among your saved games: play on from there, or just look around.") }); }
+			if (bHover) { Tip(Card, FWbTip{ S.Title.IsEmpty() ? FString::Printf(TEXT("Showcase, %d"), S.Year) : FString::Printf(TEXT("%d: %s"), S.Year, *S.Title), FString(), TEXT("Opens a copy among your saved games: play on from there, or just look around.") }); }
 		}
 	}
 	const FWbRect Foot = ModalFoot;
@@ -1380,6 +1388,7 @@ void FWbUi::DrawNewGame()
 		A.Type = EWbAct::Load;
 		A.A = TEXT("showcase");
 		A.Text = Showcases[ShowPick].Json;
+		A.B = Showcases[ShowPick].Picture;      // the loading screen's picture until the save has its own
 		Act(A);
 	}
 	else if (bStart)

@@ -1007,6 +1007,7 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 			FFileHelper::SaveStringToFile(Out, *(FWbSimBridge::SaveDir() / (Base + TEXT(".json"))));
 			FString Pic;
 			if (J->TryGetStringField(TEXT("picture"), Pic) && FPaths::FileExists(FPaths::GetPath(Action.Text) / Pic)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *(FPaths::GetPath(Action.Text) / Pic)); }
+			else if (!Action.B.IsEmpty() && FPaths::FileExists(Action.B)) { IFileManager::Get().Copy(*(FWbSimBridge::SaveDir() / (Base + TEXT(".jpg"))), *Action.B); }
 			ListSaves();
 			GWbNewGameAt = FPlatformTime::Seconds();      // a showcase starts as a new game (build-core: crashes on)
 			const FWbSaveInfo* Copy = Find(Base);

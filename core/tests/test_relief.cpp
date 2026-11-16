@@ -1010,3 +1010,39 @@ WB_TEST(relief_platforms_keep_off_curves_and_say_why_not_diagonal) {
     WB_EXPECT(!pd.ok() && pd.problems[0].code == Err::PlatformNotStraight);
     WB_EXPECT(why_problem(Err::PlatformNotStraight).find("north-south or east-west") != std::string::npos);
 }
+
+// docs/core/api.md 25.13: a depot faces the nearest track and lays its own stub.
+WB_TEST(relief_a_depot_faces_the_track_and_lays_its_stub) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions o;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 30), west_node(80, 30), o)).ok());
+    i32 good = 0, tried = 0;
+    // Depots one to three tiles off the line, north and south, the pointer on any edge.
+    for (const i32 dy : {-3, -2, 2, 3})
+        for (const i32 xx : {20, 35, 50})
+            for (int pe = 0; pe < 4; ++pe) {
+                ++tried;
+                const tool::DepotPick d = tool::depot_facing(w.map, *content, xx, 30 + dy, static_cast<Edge>(pe), o);
+                WB_EXPECT(d.joined);
+                World copy = w;
+                const CmdResult a = copy.execute(d.depot);
+                const CmdResult b = d.stub.ext.empty() ? CmdResult{} : copy.execute(d.stub);
+                if (!a.ok() || (!d.stub.ext.empty() && !b.ok())) {
+                    std::printf("    depot at %d,%d edge %d: %s / %s\n", xx, 30 + dy, d.entry, a.ok() ? "ok" : err_text(a.err), b.ok() ? "ok" : err_text(b.err));
+                    continue;
+                }
+                // The door faces the line (north of it: the south edge).
+                WB_EXPECT_EQ(d.entry, dy > 0 ? kEdgeS : kEdgeN);
+                // Track goes on from its door.
+                WB_EXPECT(copy.map.tile(xx + kEdgeDx[d.entry], 30 + dy + kEdgeDy[d.entry]).track != 0);
+                ++good;
+            }
+    std::printf("    depots joined %d of %d\n", good, tried);
+    WB_EXPECT_EQ(good, tried);
+    // Beside the line: the door is on the line's side, no stub needed beyond its own tile... and with no
+    // track in reach it faces the pointer.
+    const tool::DepotPick far = tool::depot_facing(w.map, *content, 40, 50, kEdgeE, o);
+    WB_EXPECT(!far.joined && far.entry == kEdgeE && far.stub.ext.empty());
+}

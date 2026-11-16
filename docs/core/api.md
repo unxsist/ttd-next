@@ -3176,3 +3176,11 @@ a platform end, and double track into a station.
 - **On straight track only.** A platform stands on straight track running north-south or east-west, clear of big curves. A tile of a big curve's staircase is refused with `Err::PlatformOnCurve`: there the train runs the arc, not the tile's straight piece. A tile with a diagonal or the other straight is refused with `Err::PlatformNotStraight`. Its sentence: "Platforms run north-south or east-west for now: use the straight station ground beside the town, or lay a straight run for it." Diagonal platforms are planned for later; until then towns keep a north-south or east-west station strip by their centre.
 - **No curve across a platform.** A curve laid over platform tiles is refused (`PlatformOnCurve`), and a drag's curve fitting (`fit_curves`) keeps the kink at a bend whose curve would cross a platform.
 - **Sizing.** `platform_for` slides the platform clear of a curve's tiles, as it does for points.
+
+### 25.13 A depot that faces the track
+
+`tool::depot_facing(map, content, x, y, pointer_edge, options) -> DepotPick` returns `depot` (the BuildDepot command), `stub` (a LayTrack, empty when none is needed), `entry` (the door's edge) and `joined`.
+- **The door.** It goes on the edge whose stub to existing track within three tiles is shortest. Among stubs as long, the door nearest the track wins, then the pointer's edge. A door that already meets track going straight on needs no stub.
+- **The stub.** It is laid with kinks. It leaves the door straight on or at 45 degrees, never crosses the depot's own tile, and meets the track at 45 degrees or less (points there).
+- **No track within three tiles.** The door goes on the pointer's edge, with no stub.
+- **Building it.** The engine executes `depot`, then `stub`: two commands, two undo steps.

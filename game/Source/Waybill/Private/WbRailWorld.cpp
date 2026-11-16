@@ -445,7 +445,8 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	const double T2 = FPlatformTime::Seconds();
 	Track.SetYear(Snapshot.year);   // rail (the decades): the guideway kit of the years
 	TrackKitSwift = FWbRailTrack::IsSwiftYear(Snapshot.year);
-	{ WB_SCOPE(RailTrackBuild); Track.Build(this, Map, Geometry); }
+	{ WB_SCOPE(RailTiles); Lineside.RefreshTiles(Map, BuiltMap ? &BuiltMap->map : nullptr); }   // perf-cpu: the rail tiles, for the track and the lineside
+	{ WB_SCOPE(RailTrackBuild); Track.Build(this, Map, Geometry, &Lineside.GetRailTiles()); }
 	Stage(TEXT("track"));
 	{ WB_SCOPE(RailWires); Wires.Build(this, Map, Geometry); }   // rail (the decades)
 	Stage(TEXT("wires"));
@@ -492,7 +493,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	}
 	Stage(TEXT("placed things"));
 	Lineside.bPathSignals = Bridge != nullptr && Sim->Signalling() != 0;   // new games: the simulation's own signals are drawn
-	{ WB_SCOPE(RailLineside); Lineside.Build(this, Map, Geometry, Track, PlacedTypes, Site, BuiltMap ? &BuiltMap->map : nullptr); }
+	{ WB_SCOPE(RailLineside); Lineside.Build(this, Map, Geometry, Track, PlacedTypes, Site, &Map); }   // (its tiles were refreshed before the track)
 	Stage(TEXT("lineside"));
 	const double T4 = FPlatformTime::Seconds();
 

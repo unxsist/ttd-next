@@ -59,7 +59,10 @@ private:
 	TArray<TArray<FIntPoint>> ChunkTiles;
 	TArray<FIntPoint> Interesting;
 	int32 TilesW = 0, TilesH = 0;
+public:
 	void RefreshTiles(const wb::Map& Map, const wb::Map* Older);
+	const TArray<FIntPoint>& GetRailTiles() const { return Interesting; }
+private:
 
 	struct FSignal
 	{

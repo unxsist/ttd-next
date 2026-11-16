@@ -555,7 +555,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         const i32 y = w0.cal.year;
-        if (!w0.execute(cmd::set_calendar_date(y, 165)).ok()) { std::fprintf(stderr, "cannot set the date\n"); return 1; }
+        if (!w0.execute(cmd::set_calendar_date(y, 120)).ok()) { std::fprintf(stderr, "cannot set the date\n"); return 1; }
         const i64 m0 = w0.companies[0].money;
         for (u32 t = 0; t < 2 * 60 * 30; ++t) w0.step();
         Fleet f0{w0, *content0, {}, {}};

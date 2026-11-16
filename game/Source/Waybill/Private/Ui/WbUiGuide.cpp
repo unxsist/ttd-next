@@ -668,7 +668,8 @@ void FWbUi::DrawGuide(float BarTop)
 	const bool bStrip = !Tool.IsEmpty() || !LineEdit.IsEmpty();
 	// One place, whether a tool is in hand or not: a card that jumps when its own click takes the tool lands its old
 	// spot under the pointer on the strip, whose tooltip then covers it.
-	const float Base = BarTop - 8.0f - 38.0f - 6.0f;
+	float Base = BarTop - 8.0f - 38.0f - 6.0f;
+	if (Snack.bOn) { Base = FMath::Min(Base, H - 104.0f - 32.0f - 8.0f); }      // above a snack ("Road depot built ..."), never under it
 	(void)bStrip;
 	const FWbFont FK = FWbFont::Tight(10.0f, 0.04f), FT = FWbFont::W(500, 14.0f), FB = FWbFont::W(500, 12.0f);
 

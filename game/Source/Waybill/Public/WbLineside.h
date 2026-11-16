@@ -24,7 +24,7 @@ public:
 	 * Placed: object types the map already places itself (they are drawn by the game's object renderer, not again here).
 	 * Everything laid is also handed to the site-fit check (GetFit()); the caller adds what the map places and runs it.
 	 */
-	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, const FWbSite& Site);
+	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, const FWbSite& Site, const wb::Map* Older = nullptr);
 	FWbSiteFit& GetFit() { return Fit; }
 	/** Moves the signal arms: a signal clears for a train that is about to pass it and goes back when it has. */
 	void Update(const FWbTrainRender& Trains, double DeltaSeconds);
@@ -53,6 +53,17 @@ public:
 	static double PortalInset(double CorePortalM) { return FMath::Max(CorePortalM - 2.5, 0.5); }
 
 private:
+	/** perf-cpu: the tiles any of Build's passes looks at (track, a station, signals, a depot, a road deck), per map chunk,
+	 *  scanned again only in the chunks that changed since Older (the five passes over all 16.7 million tiles of the
+	 *  32 km region were a quarter of a second at every piece of track placed). Interesting: all of them, in tile order. */
+	TArray<TArray<FIntPoint>> ChunkTiles;
+	TArray<FIntPoint> Interesting;
+	int32 TilesW = 0, TilesH = 0;
+public:
+	void RefreshTiles(const wb::Map& Map, const wb::Map* Older);
+	const TArray<FIntPoint>& GetRailTiles() const { return Interesting; }
+private:
+
 	struct FSignal
 	{
 		FWbRailFrame Frame;                   // the post

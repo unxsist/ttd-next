@@ -251,7 +251,22 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			// Nothing grows on a station's parts (runways, taxiways, aprons, stops, bays, quays, platforms): an airfield's grass
 			// is the ground's own, mown (the core's station tiles, FWbMapData::Station).
 			if (M.Station.Num() == M.W * M.H && M.Station[M.TileIndex(TX, TY)] != 0) { continue; }
-			if (bStreet && Road < 3.0f) { continue; }
+			// roads-engine: nothing grows on a street's carriageway, kerbs and footways, whichever tile the point is on: a
+			// diagonal street and its footways reach over the corners of the tiles beside it (the band measured unwarped).
+			{
+				bool bStreetNear = bStreet;
+				for (int32 NY = -1; NY <= 1 && !bStreetNear; ++NY)
+				{
+					for (int32 NX = -1; NX <= 1 && !bStreetNear; ++NX)
+					{
+						const int32 QX = FMath::FloorToInt32(X / 8.0) + NX, QY = FMath::FloorToInt32(Y / 8.0) + NY;
+						bStreetNear = M.HasTile(QX, QY) && M.Ground[M.TileIndex(QX, QY)] == uint8(EWbGround::RoadCobble);
+					}
+				}
+				const float RoadHere = G.Sample(G.Road, X, Y, 24.0f);
+				if (bStreetNear && RoadHere < 4.1f) { continue; }
+				if (!bLane && RoadHere < 1.4f) { continue; }   // any road's own band
+			}
 			if (bLane && Road < 1.55f * LaneW && !(Road < 0.30f)) { continue; }       // the trodden width, but for the strip between the ruts
 
 			const FWbGround::FParcel Parcel = G.ParcelAt(X + Push.X, Y + Push.Y);
@@ -418,6 +433,7 @@ void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
 		if (Chunk.Components[P])
 		{
 			AllComponents.Remove(Chunk.Components[P]);
+			Chunk.Components[P]->ClearInstances();   // perf-cpu: its instances freed now, not at the next garbage collection
 			Chunk.Components[P]->DestroyComponent();
 			Chunk.Components[P] = nullptr;
 		}
@@ -468,6 +484,7 @@ void AWbGroundCover::Release(FChunk& Chunk)
 	{
 		if (!Chunk.Components[P]) { continue; }
 		AllComponents.Remove(Chunk.Components[P]);
+		Chunk.Components[P]->ClearInstances();   // perf-cpu: its instances freed now, not at the next garbage collection
 		Chunk.Components[P]->DestroyComponent();
 		Chunk.Components[P] = nullptr;
 	}
@@ -531,7 +548,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 	{
 		// rail (building): a few of the chunks that wait, grown side by side and planted here.
 		// rail (the decades): streaming in as the view moves takes more a frame than a regrowth after building.
-		const int32 PerFrame = FMath::RoundToInt32(FWbTune::Get().F(bStream ? TEXT("cover.stream_per_frame") : TEXT("cover.regrow_per_frame"), bStream ? 8.0f : 2.0f));
+		const int32 PerFrame = FMath::RoundToInt32(FWbTune::Get().F(bStream ? TEXT("cover.stream_per_frame") : TEXT("cover.regrow_per_frame"), bStream ? 8.0f : 2.0f)) * (bStream && Queued.Num() > 16 ? 3 : 2) / 2;   // perf-cpu: catching up after a zoom
 		// perf-cpu: as many as fit the frame's budget (cover.stream_ms, 3 ms) by what a chunk has cost lately: following a train
 		// fast, eight chunks a frame made frames of 90-180 ms.
 		// The growing (40-90 ms a chunk) on worker threads, PerFrame of them at a time; here only the planting of the grown
@@ -556,13 +573,16 @@ void AWbGroundCover::Tick(float DeltaTime)
 	}
 	if (CoverJobs.Num() > 0)
 	{
-		const double Budget = FWbTune::Get().F(TEXT("cover.stream_ms"), 3.0f);
+		const double Budget = FWbTune::Get().F(TEXT("cover.stream_ms"), 3.0f) * (CoverJobs.Num() + Queued.Num() > 16 && !(Terrain && Terrain->IsCameraMovingFast()) ? 1.5 : 1.0);   // perf-cpu: more while catching up
 		const double C0 = FPlatformTime::Seconds();
 		int32 Planted = 0;
 		for (int32 J = 0; J < CoverJobs.Num();)
 		{
 			if (!CoverJobs[J]->bDone.load()) { ++J; continue; }
 			if (Planted > 0 && (FPlatformTime::Seconds() - C0) * 1000.0 >= Budget) { break; }
+			// perf-cpu: and at most a few chunks a frame (each is several new primitives: the render thread's visibility and ray
+			// tracing paid 60-140 ms for a dozen at once while panning)
+			if (Planted >= FMath::RoundToInt32(FWbTune::Get().F(TEXT("cover.plant_max"), 3.0f))) { break; }
 			const TSharedPtr<FCoverJob, ESPMode::ThreadSafe> Job = CoverJobs[J];
 			CoverJobs.RemoveAt(J);
 			TotalInstances -= Chunks[Job->Chunk].Instances;
@@ -620,8 +640,10 @@ void AWbGroundCover::Tick(float DeltaTime)
 		for (int32 J = J0; J <= J1 && ChunksX > 0; ++J) { for (int32 I = I0; I <= I1; ++I) { Around.Add(J * ChunksX + I); } }
 		for (const int32 G : GrownSet) { if ((G % FMath::Max(ChunksX, 1)) < I0 || (G % FMath::Max(ChunksX, 1)) > I1 || G / FMath::Max(ChunksX, 1) < J0 || G / FMath::Max(ChunksX, 1) > J1) { Around.Add(G); } }
 		int32 CoverReleased = 0;
-		TSet<int32> QueuedSet(Queued);
-		for (const TSharedPtr<FCoverJob, ESPMode::ThreadSafe>& J : CoverJobs) { QueuedSet.Add(J->Chunk); }   // perf-cpu: and those being grown
+		const double Now = FPlatformTime::Seconds();
+		const double KeepS = FWbTune::Get().F(TEXT("cover.keep_s"), 6.0f);
+		TSet<int32> QueuedSet;
+		for (const TSharedPtr<FCoverJob, ESPMode::ThreadSafe>& J : CoverJobs) { QueuedSet.Add(J->Chunk); }   // perf-cpu: those being grown
 		for (const int32 C : Around)
 		{
 			FChunk& Chunk = Chunks[C];
@@ -635,7 +657,13 @@ void AWbGroundCover::Tick(float DeltaTime)
 			const bool bKnown = !G.bWindowed || (Chunk.Origin.X > G.Min + In && Chunk.Origin.Y > G.MinYM + In
 				&& Chunk.Origin.X + ChunkSize < G.Min + G.Size() - In && Chunk.Origin.Y + ChunkSize < G.MinYM + G.Size() - In);
 			if (!Chunk.bGrown && D < Range && bKnown && !QueuedSet.Contains(C)) { Want.Add(C); }
-			else if (Chunk.bGrown && D > Range * 1.3 && CoverReleased < 32) { Release(Chunk); ++CoverReleased; }   // perf-cpu: a few dozen a frame
+			else if (Chunk.bGrown && D > Range * 1.3)
+			{
+				// perf-cpu: kept cover.keep_s before it goes (zooming out and in again), then a few dozen a frame
+				if (Chunk.FarSince < 0.0) { Chunk.FarSince = Now; }
+				else if (Now - Chunk.FarSince > KeepS && CoverReleased < 32) { Release(Chunk); Chunk.FarSince = -1.0; ++CoverReleased; }
+			}
+			else { Chunk.FarSince = -1.0; }
 		}
 		if (!bStreamStarted && Want.Num() > 0)
 		{
@@ -649,9 +677,12 @@ void AWbGroundCover::Tick(float DeltaTime)
 		}
 		else
 		{
-			// The nearest first.
+			// The nearest first. perf-cpu: the queue is what is wanted now, nearest first (it was appended to: after a zoom the chunks
+			// asked for a moment ago, now out of sight, were grown before the ones in front of the camera); regrowths after
+			// building (grown chunks queued by QueueArea) stay behind them.
 			Want.Sort([&](int32 A, int32 B) { return FVector2D::DistSquared(Chunks[A].Origin, Look) < FVector2D::DistSquared(Chunks[B].Origin, Look); });
-			Queued.Append(Want);
+			for (const int32 Q : Queued) { if (Chunks[Q].bGrown) { Want.AddUnique(Q); } }
+			Queued = MoveTemp(Want);
 		}
 	}
 	// <<< rail

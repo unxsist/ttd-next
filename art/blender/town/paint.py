@@ -45,12 +45,20 @@ def table():
 
 
 def era_index(era):
-    """'1890'.. or a year (1905) or an index to 0..4."""
+    """'1890'.. or a year (1905) or an index to 0..4 (a sidecar's 10..14 is the same era with step-1 codes)."""
     if isinstance(era, str):
         return ERAS.index(era)
     if era < 10:
         return int(era)
+    if era < 20:
+        return int(era) - 10
     return era_of_year(era)
+
+
+def sidecar_era(era_name):
+    """What a sidecar's paint.era says: the era index, plus 10 when the codes are written with step 1 (the material decodes
+    each asset by its own value, so assets exported before the switch keep working)."""
+    return ERAS.index(era_name) + (10 if step() == 1 else 0)
 
 
 def era_of_year(year):
@@ -64,6 +72,12 @@ def ref(era, group, scheme=0):
     return tuple(float(x) for x in t["pal"][era_index(era), t["groups"].index(group) + 1, scheme])
 
 
+def force_step(n):
+    """Exports with --step1: write step-1 codes (sidecar paint.era 10..14) without changing the recipe in main, whose "step"
+    older material builds still read as the global decode."""
+    table()["step"] = int(n)
+
+
 def step():
     """The code spacing: 2 (byte = 255 - 2 (8 g + u), groups 1..15) until the import keeps bytes exactly, then 1 (byte = 255 -
     (8 g + u), groups 1..30). recipe.json "paint" "step" switches both the writer (vg.paint_alpha) and the readers."""
@@ -73,10 +87,10 @@ def step():
         return 2
 
 
-def decode(alpha):
-    """Vertex alphas to (paint mask, group, unit)."""
+def decode(alpha, st=None):
+    """Vertex alphas to (paint mask, group, unit); st the asset's step (None: the recipe's)."""
     b = np.round(np.asarray(alpha) * 255.0)
-    if step() == 1:
+    if (st or step()) == 1:
         m = (b >= 8) & (b <= 247)
         k = (255.0 - b).astype(int)
     else:
@@ -97,8 +111,9 @@ def repaint_rgb(rgb, alpha, rnd, asset_era, year=None):
     """New linear RGB for one instance: rgb (N, 3), alpha (N,). year None: every group keeps the asset's era."""
     t = table()
     ae = era_index(asset_era)
+    st = 1 if (isinstance(asset_era, (int, float)) and 10 <= asset_era < 20) else 2
     out = np.array(rgb, dtype=np.float64)
-    m, g, u = decode(alpha)
+    m, g, u = decode(alpha, st)
     if not m.any():
         return out
     lag = t["lag"] * _frac(rnd * 7.13 + 0.17)
@@ -128,4 +143,5 @@ def apply(ob, rnd, asset_era, year=None, layer="Color"):
     src = np.asarray(me["_paint_src"], np.float32).reshape(-1, 3)
     rgba[:, :3] = repaint_rgb(src, rgba[:, 3], rnd, asset_era, year)
     ca.data.foreach_set("color", rgba.ravel())
-    return int(decode(rgba[:, 3])[0].sum())
+    st = 1 if (isinstance(asset_era, (int, float)) and 10 <= asset_era < 20) else 2
+    return int(decode(rgba[:, 3], st)[0].sum())

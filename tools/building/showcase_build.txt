@@ -1,0 +1,29 @@
+# The building shot for the showcase film (~15 s once in game): a line dragged down the valley side and across the river at
+# the default camera (banks, cutting, the bridge in its kit, tags, the side profile), released and laid, then a station
+# clicked onto it. Marlvale 1905. Record as an interface script in capture mode, the script owning the camera:
+# tools/rail/run.sh <label> capture 30 --res 3440x1440 -map=marlvale -shots=C:/ttd/captures-build/none.txt -wbuiscript=<this file on the build PC>
+# Camera: look (1444, 900) map metres, bearing 45, pitch 40, distance 900 m.
+capture off
+mode real
+waitfor ingame
+wait 90
+xkey Y
+wait 10
+xkey One
+cam set 1444 900 45 40 900
+wait 60
+xmouse map:1444,690
+wait 40
+xdrag map:1444,690 map:1444,1120 150 hold
+wait 120
+xrelease
+wait 180
+xkey Two
+wait 20
+xmouse map:1444,980
+wait 60
+xclick
+wait 180
+xkey Escape
+wait 30
+quit

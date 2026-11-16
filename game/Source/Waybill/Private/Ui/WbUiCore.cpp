@@ -1,4 +1,5 @@
 #include "Ui/WbUiCore.h"
+#include "Ui/WbUiLang.h"
 #include "Ui/WbUiGlyphs.h"
 #include "WbCommon.h"
 
@@ -616,13 +617,17 @@ void FWbDraw::Blur(const FWbRect& R, float Radius, float Sigma)
 	Cmd.R = R; Cmd.Radii = FVector4f(Radius, Radius, Radius, Radius); Cmd.P0 = Sigma;
 }
 
-float FWbDraw::TextW(const FString& S, const FWbFont& F) const
+float FWbDraw::TextW(const FString& S0, const FWbFont& F) const
 {
+	FString Tr;      // night 4: every text the interface draws is looked up in the language's table (WbUiLang.h)
+	const FString& S = WbTrDraw(S0, Tr) ? Tr : S0;
 	return S.IsEmpty() ? 0.0f : Fonts->Width(S, F, Scale);
 }
 
-float FWbDraw::Text(float X, float BaselineY, const FString& S, const FWbFont& F, const FWbCol& C, float Align)
+float FWbDraw::Text(float X, float BaselineY, const FString& S0, const FWbFont& F, const FWbCol& C, float Align)
 {
+	FString Tr;
+	const FString& S = WbTrDraw(S0, Tr) ? Tr : S0;
 	if (S.IsEmpty()) { return 0.0f; }
 	TSharedPtr<FWbTextRun> Run = Fonts->Run(S, F, Scale);
 	if (C.A > 0.0f)

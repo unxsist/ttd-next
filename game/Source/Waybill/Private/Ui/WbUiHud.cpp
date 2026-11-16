@@ -260,10 +260,41 @@ void FWbUi::SetBuildMode(const FString& Mode)
 
 TArray<int32> FWbUi::ModeTools(const FString& Mode) const
 {
-	// Only what the world can build in this game: a tool that is not ready is not on the bar and takes no key.
+	// Only what the world can build in this game, this year: a tool that is not ready, or whose year has not come, is not
+	// on the bar and takes no key (a mode with none is not offered either).
 	TArray<int32> Out;
-	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (Model.Tools[i].Mode == Mode && (Model.Tools[i].bReady || bDemo)) { Out.Add(i); } }
+	for (int32 i = 0; i < Model.Tools.Num(); ++i)
+	{
+		const FWbVmTool& T = Model.Tools[i];
+		if (T.Mode == Mode && (bDemo || (T.bReady && ToolFrom(T) <= Model.Clock.Year))) { Out.Add(i); }
+	}
 	return Out;
+}
+
+int32 FWbUi::ToolFrom(const FWbVmTool& T) const
+{
+	auto Av = [this](const TCHAR* What) { const int32* Y = AvailableFrom.Find(What); return Y ? *Y : 0; };
+	if (T.Id == TEXT("guideway")) { return Av(TEXT("track_maglev")); }
+	if (T.Id == TEXT("upgrade")) { return Av(TEXT("track_electric")); }
+	// A tool whose every option has a year (the airport's sizes) comes with its first.
+	if (T.Options.Num() > 0)
+	{
+		int32 First = MAX_int32;
+		for (int32 i = 0; i < T.Options.Num(); ++i) { First = FMath::Min(First, OptionFrom(T, i)); }
+		return First == MAX_int32 ? 0 : First;
+	}
+	return 0;
+}
+
+int32 FWbUi::OptionFrom(const FWbVmTool& T, int32 Option) const
+{
+	if (!T.Options.IsValidIndex(Option)) { return 0; }
+	if (T.Id == TEXT("upgrade"))
+	{
+		const int32* Y = AvailableFrom.Find(Option == 1 ? TEXT("track_highspeed") : TEXT("track_electric"));
+		return Option == 2 || !Y ? 0 : *Y;      // taking track back to plain is always possible
+	}
+	return T.Options[Option].YearFrom;
 }
 
 FString FWbUi::ToolKey(int32 ToolIndex) const
@@ -285,6 +316,12 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 		if (T.Id != Id) { continue; }
 		if (!T.bReady) { ShowSnack(T.Icon, 0, T.Name + TEXT(": not available yet"), FString(), FString(), FString(), 2.5f); return; }
 		if (T.Mode != TEXT("shared")) { BuildMode = T.Mode; }
+	}
+	// Night 4: an option whose year has not come is never taken (the first that has is).
+	for (const FWbVmTool& T : Model.Tools)
+	{
+		if (T.Id != Id || T.Options.Num() == 0 || OptionShown(T, Option)) { continue; }
+		for (int32 i = 0; i < T.Options.Num(); ++i) { if (OptionShown(T, i)) { Option = i; break; } }
 	}
 	const bool bChanged = Tool != Id || ToolOption != Option;
 	Tool = Id;
@@ -564,7 +601,9 @@ void FWbUi::DrawToolOptions()
 	if (!T) { return; }
 	// Quality pass: the tools that lay a line have their own strip and the side profile over it (WbUiBuild.cpp).
 	if (!bDemo && (T->Id == TEXT("track") || T->Id == TEXT("road"))) { DrawToolProfile(DrawLineStrip(*T, Show)); return; }
-	const float OptsW = 32.0f * T->Options.Num() + 2.0f * FMath::Max(0, T->Options.Num() - 1);
+	int32 NShown = 0;
+	for (int32 i = 0; i < T->Options.Num(); ++i) { NShown += OptionShown(*T, i) ? 1 : 0; }
+	const float OptsW = 32.0f * NShown + 2.0f * FMath::Max(0, NShown - 1);
 	// The readout, as runs of text: what is in hand; while dragging what it builds and costs, the big curve it makes
 	// (radius, the speed it allows), and why it cannot be built when it cannot.
 	struct FRun { FString S; FWbFont F; FWbCol C; };
@@ -607,8 +646,8 @@ void FWbUi::DrawToolOptions()
 	}
 	// A station or a depot can be turned before it is placed (the world takes the key while such a tool is in hand).
 	static const TCHAR* const Turnable[] = { TEXT("station"), TEXT("depot"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"), TEXT("water.quay"), TEXT("water.shipyard"), TEXT("air.airport") };
-	for (const TCHAR* Tn : Turnable) { if (T->Id == Tn && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("opt.rotate")), F6, P->Text2 }); Runs.Add({ TEXT(" turns it"), F4, P->Text3 }); } }
-	if (T->Id == TEXT("road") && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("opt.straight")), F6, P->Text2 }); Runs.Add({ TEXT(" one corner"), F4, P->Text3 }); }
+	for (const TCHAR* Tn : Turnable) { if (T->Id == Tn && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("build.shape")), F6, P->Text2 }); Runs.Add({ TEXT(" turns it"), F4, P->Text3 }); } }
+	if (T->Options.Num() > 1 && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("build.option")), F6, P->Text2 }); Runs.Add({ TEXT(" next choice"), F4, P->Text3 }); }
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }
 	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);
@@ -621,12 +660,13 @@ void FWbUi::DrawToolOptions()
 	float X = R.X + 4.0f;
 	for (int32 i = 0; i < T->Options.Num(); ++i)
 	{
+		if (!OptionShown(*T, i)) { continue; }      // night 4: an option whose year has not come is not shown
 		const FWbRect B(X, R.Y + 3.0f, 32.0f, 32.0f);
 		const bool bOn = i == ToolOption;
 		bool bHover = false, bHeld = false;
 		const uint32 Id = MakeId(MakeId(TEXT("opt")), uint32(i));
 		if (Click(Id, B, &bHover, &bHeld)) { SetTool(Tool, i); }
-		const FString Key = bDemo ? (Model.OptionKeys.IsValidIndex(i) ? Model.OptionKeys[i] : FString()) : KeyText(*FString::Printf(TEXT("opt.%d"), i + 1));
+		const FString Key = bDemo ? (Model.OptionKeys.IsValidIndex(i) ? Model.OptionKeys[i] : FString()) : FString();      // Tab steps through them (night 4)
 		if (bHover) { Tip(B, FWbTip{ T->Options[i].Name, Key, T->Options[i].Desc, FString(), 1 }); }
 		D.Fill(B, bOn ? P->Select : bHeld ? P->Press : bHover ? P->Hover : FWbCol(), 4.0f);
 		Ico(T->Options[i].Icon, B.X + 6.0f, B.Y + 6.0f, 20.0f, bOn ? P->AccentText : bHover ? P->Text : P->Text2);
@@ -634,7 +674,7 @@ void FWbUi::DrawToolOptions()
 		D.Text(B.X + 29.0f, B.Y + 29.0f, Key, F, bOn ? P->AccentText : P->Text3, 1.0f);
 		X += 34.0f;
 	}
-	if (T->Options.Num() > 0)
+	if (NShown > 0)
 	{
 		X += 2.0f + 2.0f;
 		VLine(X, R.Y + 7.0f, 24.0f, P->Line);
@@ -774,8 +814,15 @@ void FWbUi::DrawToasts()
 	}
 }
 
-void FWbUi::ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds)
+void FWbUi::SnackDo(const FString& Do)
 {
+	if (Do.StartsWith(TEXT("depot:"))) { SetTool(FString()); Open(TEXT("depot"), Do.Mid(6)); }
+	else if (Do.StartsWith(TEXT("tool:"))) { SetTool(Do.Mid(5)); }
+}
+
+void FWbUi::ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds, const FString& Do)
+{
+	Snack.Do = Do;      // night 4: what the action button does ("depot:<id>" opens it, "tool:<id>" takes the tool)
 	Snack.bOn = true; Snack.At = Now; Snack.LeaveAt = -1.0; Snack.Seconds = Seconds;
 	WbAudio::Ui(IconKind == 2 ? EWbSound::Confirm : (IconKind == 0 ? EWbSound::Warn : EWbSound::Tick));   // sound
 	Snack.Icon = Icon; Snack.IconKind = IconKind; Snack.Text = Text; Snack.Detail = Detail; Snack.Action = Action; Snack.ActionKey = ActionKey;
@@ -807,7 +854,7 @@ void FWbUi::DrawSnack()
 	if (!Snack.Detail.IsEmpty()) { Tx += RowText(D, Tx, R.Y + 1.0f, 30.0f, Snack.Detail, Fd, P->Text2) + 10.0f; }
 	if (!Snack.Action.IsEmpty())
 	{
-		if (Btn(MakeId(TEXT("snack.action")), FWbRect(Tx, R.Y + 5.0f, BtnW, 22.0f), Snack.Action, nullptr, EWbBtn::Default, nullptr, Snack.ActionKey.IsEmpty() ? nullptr : *Snack.ActionKey, 0)) { Snack.LeaveAt = Now; }
+		if (Btn(MakeId(TEXT("snack.action")), FWbRect(Tx, R.Y + 5.0f, BtnW, 22.0f), Snack.Action, nullptr, Snack.Do.IsEmpty() ? EWbBtn::Default : EWbBtn::Primary, nullptr, Snack.ActionKey.IsEmpty() ? nullptr : *Snack.ActionKey, 0)) { Snack.LeaveAt = Now; if (!Snack.Do.IsEmpty()) { SnackDo(Snack.Do); } }
 	}
 	if (!bCapture && Snack.LeaveAt < 0.0) { D.Fill(FWbRect(R.X + 1.0f, R.B() - 3.0f, (R.W - 2.0f) * FMath::Clamp(1.0f - float(Age / Snack.Seconds), 0.0f, 1.0f), 2.0f), P->Accent); }
 	EndSurface();
@@ -1156,20 +1203,8 @@ if (Key == EKeys::Escape) { return Back(); }
 		if (KeyIs(Key, TEXT("tool.remove"))) { SetTool(Tool == TEXT("remove") ? FString() : FString(TEXT("remove"))); return true; }
 	}
 	// The line tools' own keys (W shape, E height, G gradient, PgUp / PgDn the end, F the fix: WbUiBuild.cpp).
-	if (BuildKey(Key)) { return true; }
-	// The options of the active tool (Q W E R T by default) in strip order. With no tool these keys stay the camera's.
-	if (!Tool.IsEmpty() && Tool != TEXT("track"))
-	{
-		for (const FWbVmTool& T : Model.Tools)
-		{
-			if (T.Id != Tool) { continue; }
-			for (int32 i = 0; i < 5; ++i)
-			{
-				// Only the keys that are an option of this tool are taken; the others stay the camera's.
-				if (KeyIs(Key, *FString::Printf(TEXT("opt.%d"), i + 1)) && i < T.Options.Num()) { SetTool(Tool, i); return true; }
-			}
-		}
-	}
+	if (BuildKey(Key, bShift)) { return true; }
+	// Night 4: a tool's options are no longer on Q W E R T (the camera's keys): Tab steps through them (BuildKey).
 	if (KeyIs(Key, TEXT("win.trains"))) { OpenPanel(TEXT("vehicles")); return true; }
 	if (KeyIs(Key, TEXT("view.demand")) && !bDemo) { OpenPanel(TEXT("demand")); return true; }
 	if (KeyIs(Key, TEXT("win.lines"))) { Toggle(TEXT("lines")); return true; }

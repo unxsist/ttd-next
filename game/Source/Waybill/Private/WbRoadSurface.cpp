@@ -10,10 +10,14 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "ProceduralMeshComponent.h"
+#include "Tasks/Task.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
 #include "wb/map.h"
+#include "wb/api.h"   // the map snapshot the chunks are made from
+#include "wb/plan.h"
+#include "wb/track.h"
 #include "WbRailSim.h"   // the core's road geometry, through its module (WB_HAVE_ROAD_GEOM)
 #if __has_include("wb/road.h")
 #include "wb/road.h"   // the motorway's cross-section (constants)
@@ -118,6 +122,18 @@ UMaterialInterface* FWbRoadSurface::KitMaterial(uint8 Cls, uint8 Surface, int32 
 {
 	// The kit's straight of the era's surface family holds the materials; a part it lacks comes from a kit piece that has it.
 	static TMap<uint32, TWeakObjectPtr<UMaterialInterface>> Cache;
+	if (Part == EPart::Sign || Part == EPart::Steel)
+	{
+		// roads_materials.py: the era's sign sheet (Surface is the sheet's index), the gantries' steel.
+		static const int32 Sheets[5] = { 1905, 1935, 1965, 1995, 2035 };
+		const uint32 SKey = 0x51600000u | (uint32(Part) << 8) | uint32(Surface);
+		if (const TWeakObjectPtr<UMaterialInterface>* Found = Cache.Find(SKey); Found && Found->IsValid()) { return Found->Get(); }
+		const FString Path = Part == EPart::Steel ? FString(TEXT("/Game/Generated/Materials/Roads/M_WbRoadSteel.M_WbRoadSteel"))
+			: FString::Printf(TEXT("/Game/Generated/Materials/Roads/MI_RoadSigns_%d.MI_RoadSigns_%d"), Sheets[FMath::Clamp(int32(Surface), 0, 4)], Sheets[FMath::Clamp(int32(Surface), 0, 4)]);
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		Cache.Add(SKey, M);
+		return M;
+	}
 	const FName Family = FWbRoadKit::SurfaceName(TileOf(Cls, Surface), Year, true);
 	const uint32 Key = HashCombineFast(GetTypeHash(Family), uint32(Part));
 	if (const TWeakObjectPtr<UMaterialInterface>* Found = Cache.Find(Key); Found && Found->IsValid()) { return Found->Get(); }
@@ -146,13 +162,81 @@ UMaterialInterface* FWbRoadSurface::KitMaterial(uint8 Cls, uint8 Surface, int32 
 	return Mat;
 }
 
+// ---- The road ghost's line --------------------------------------------------------------------------------------------
+
+bool FWbRoadSurface::PlanCentreLine(const wb::Plan& Plan, TFunctionRef<double(double X, double Y)> GroundAt, TArray<FVector>& Out, double CapM)
+{
+	Out.Reset();
+	// The road tiles in route order (each once), and the decks' levels.
+	TArray<FIntPoint> Tiles;
+	TMap<FIntPoint, double> Deck;
+	for (const wb::PlanItem& It : Plan.items)
+	{
+		if (It.what != wb::PlanWhat::Road) { continue; }
+		const FIntPoint T(It.x, It.y);
+		if (It.layer == wb::kLayerBridge) { Deck.Add(T, double(It.level)); }
+		if (Tiles.Num() == 0 || Tiles.Last() != T) { Tiles.Add(T); }
+	}
+	if (Tiles.Num() < 2) { return false; }
+	const auto Centre = [](const FIntPoint& T) { return FVector2D(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0); };
+	// The nodes: the first tile's middle, the middle of each edge between two tiles in turn, the last tile's middle.
+	TArray<FVector2D> P;
+	P.Add(Centre(Tiles[0]));
+	for (int32 I = 0; I + 1 < Tiles.Num(); ++I) { P.Add((Centre(Tiles[I]) + Centre(Tiles[I + 1])) * 0.5); }
+	P.Add(Centre(Tiles.Last()));
+	// Straight runs: drop the nodes where the way does not turn.
+	TArray<FVector2D> R;
+	R.Add(P[0]);
+	for (int32 I = 1; I + 1 < P.Num(); ++I)
+	{
+		const FVector2D A = (P[I] - R.Last()).GetSafeNormal(), B = (P[I + 1] - P[I]).GetSafeNormal();
+		if (FVector2D::DotProduct(A, B) < 0.999) { R.Add(P[I]); }
+	}
+	R.Add(P.Last());
+	// The kinks rounded: an arc tangent to both runs, its tangent half the shorter run, at most CapM.
+	TArray<FVector2D> L;
+	L.Add(R[0]);
+	for (int32 I = 1; I + 1 < R.Num(); ++I)
+	{
+		const FVector2D In = R[I] - R[I - 1], OutV = R[I + 1] - R[I];
+		const double LIn = In.Size(), LOut = OutV.Size();
+		const FVector2D A = In / FMath::Max(LIn, 1e-6), B = OutV / FMath::Max(LOut, 1e-6);
+		const double Theta = FMath::Acos(FMath::Clamp(FVector2D::DotProduct(A, B), -1.0, 1.0));
+		const double T = FMath::Min(CapM, 0.5 * FMath::Min(LIn, LOut));
+		if (Theta < 0.01 || T < 0.2) { L.Add(R[I]); continue; }
+		const double Rad = T / FMath::Tan(Theta * 0.5);
+		const FVector2D T0 = R[I] - A * T, T1 = R[I] + B * T;
+		const double Turn = (A.X * B.Y - A.Y * B.X) >= 0.0 ? 1.0 : -1.0;
+		const FVector2D C = T0 + FVector2D(-A.Y, A.X) * (Rad * Turn);
+		const FVector2D V0 = T0 - C;
+		const int32 N = FMath::Clamp(FMath::CeilToInt32(Theta * Rad / 0.5), 2, 64);
+		for (int32 K = 0; K <= N; ++K) { L.Add(C + V0.GetRotated(FMath::RadiansToDegrees(Turn * Theta * double(K) / N))); }
+		(void)T1;
+	}
+	L.Add(R.Last());
+	// Every metre or so, on the land (or the deck).
+	for (int32 I = 0; I < L.Num(); ++I)
+	{
+		const FVector2D From = L[I];
+		const FVector2D To = I + 1 < L.Num() ? L[I + 1] : L[I];
+		const int32 N = FMath::Max(1, FMath::CeilToInt32(FVector2D::Distance(From, To) / 1.0));
+		for (int32 K = 0; K < (I + 1 < L.Num() ? N : 1); ++K)
+		{
+			const FVector2D Q = FMath::Lerp(From, To, double(K) / N);
+			const double* Dz = Deck.Find(FIntPoint(FMath::FloorToInt32(Q.X / 8.0), FMath::FloorToInt32(Q.Y / 8.0)));
+			Out.Add(FVector(Q.X, Q.Y, Dz ? *Dz : GroundAt(Q.X, Q.Y)));
+		}
+	}
+	return Out.Num() >= 2;
+}
+
 // ---- Input from the simulation's road geometry --------------------------------------------------------------------
 
 bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, int32 Y1, TFunctionRef<bool(int32 X, int32 Y)> InTown, FInput& Out)
 {
 #if WB_ROAD_GEOM
 	wb::present::RoadGeometry G;
-	FWbRailSim::BuildRoadGeometry(Map, X0, Y0, X1, Y1, G, 1.0);
+	FWbRailSim::BuildRoadGeometry(Map, X0, Y0, X1, Y1, G, 2.0);   // 2 m on straights (arcs are sampled finer by the core)
 	// The ends of the runs, to give each junction arm the heading its road comes in at.
 	struct FEnd { FVector2D P, Out; uint8 Cls, Surface; };
 	TArray<FEnd> Ends;
@@ -175,6 +259,11 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			S.Dist = Sm.dist;
 			Line.S.Add(S);
 		}
+		if (L.cls >= 5)
+		{
+			static std::atomic<int32> Said{ 0 };
+			if (Said.fetch_add(1) < 6) { UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: a motorway (generation %d) runs from (%.0f, %.0f) to (%.0f, %.0f) m, %d samples"), int32(L.surface), Line.S[0].P.X, Line.S[0].P.Y, Line.S.Last().P.X, Line.S.Last().P.Y, Line.S.Num()); }
+		}
 		Ends.Add({ FVector2D(Line.S[0].P), -Line.S[0].D, L.cls, L.surface });
 		Ends.Add({ FVector2D(Line.S.Last().P), Line.S.Last().D, L.cls, L.surface });
 		Out.Lines.Add(MoveTemp(Line));
@@ -184,6 +273,12 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		FJunction Junc;
 		Junc.Centre = FVector2D(J.centre.x, J.centre.y);
 		Junc.bTown = InTown(J.x, J.y);
+		static const int32 ODX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 }, ODY[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
+		for (int32 K = 0; K < 8; ++K)
+		{
+			const int32 NX = J.x + ODX[K], NY = J.y + ODY[K];
+			if (Map.has_tile(NX, NY) && wb::road_class(Map.tile(NX, NY).road) != 0) { Junc.RoadAround |= uint8(1u << K); }
+		}
 		for (int32 E = 0; E < 4; ++E)
 		{
 			if ((J.arms & (1 << E)) == 0) { continue; }
@@ -193,6 +288,7 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			const wb::u16 Road = Map.has_tile(J.x + DX[E], J.y + DY[E]) ? Map.tile(J.x + DX[E], J.y + DY[E]).road : Map.tile(J.x, J.y).road;
 			A.Cls = wb::road_class(Road) != 0 ? wb::road_class(Road) : wb::road_class(Map.tile(J.x, J.y).road);
 			A.Surface = wb::road_surface(Road);
+			A.bToJunction = Map.has_tile(J.x + DX[E], J.y + DY[E]) && wb::road_is_junction(Map.tile(J.x + DX[E], J.y + DY[E]).road);
 			// The run that ends at this edge: its heading there (pointing away from the junction).
 			for (const FEnd& End : Ends)
 			{
@@ -201,6 +297,43 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			Junc.Arms.Add(A);
 		}
 		Out.Junctions.Add(MoveTemp(Junc));
+	}
+	// roads-engine: the road tiles about the chunk, and the town's blocks of road (every tile of a 2 x 2 of road).
+	Out.RX0 = X0 - 1; Out.RY0 = Y0 - 1; Out.RW = X1 - X0 + 2; Out.RH = Y1 - Y0 + 2;
+	Out.Road.SetNumZeroed(Out.RW * Out.RH);
+	const auto Plain = [&Map](int32 X, int32 Y) { if (!Map.has_tile(X, Y)) { return 0; } const wb::u16 R = Map.tile(X, Y).road; const int32 C = wb::road_class(R); return C == 0 ? 0 : C >= 5 ? 2 : 1; };
+	for (int32 J = 0; J < Out.RH; ++J) { for (int32 I = 0; I < Out.RW; ++I) { Out.Road[J * Out.RW + I] = uint8(Plain(Out.RX0 + I, Out.RY0 + J)); } }
+	const auto Street = [&Out](int32 X, int32 Y) { const int32 I = X - Out.RX0, J = Y - Out.RY0; return I >= 0 && J >= 0 && I < Out.RW && J < Out.RH && Out.Road[J * Out.RW + I] == 1; };
+	for (int32 Y = Y0; Y < Y1; ++Y)
+	{
+		for (int32 X = X0; X < X1; ++X)
+		{
+			if (!Street(X, Y) || !InTown(X, Y)) { continue; }
+			bool bBlock = false;
+			for (int32 Q = 0; Q < 4 && !bBlock; ++Q)
+			{
+				const int32 SX = (Q & 1) ? 1 : -1, SY = (Q & 2) ? 1 : -1;
+				bBlock = Street(X + SX, Y) && Street(X, Y + SY) && Street(X + SX, Y + SY);
+			}
+			if (!bBlock) { continue; }
+			FBlock B;
+			B.Min = FVector2D(X * 8.0, Y * 8.0);
+			const wb::u16 R = Map.tile(X, Y).road;
+			B.Cls = wb::road_class(R); B.Surface = wb::road_surface(R);
+			Out.Blocks.Add(B);
+		}
+	}
+	// The interchanges' slip-road links (the core's records; build_road_geometry leaves them out): those starting here.
+	for (const wb::RoadLink& K : Map.road_links)
+	{
+		const FVector2D A(K.ax * 4.0, K.ay * 4.0), B(K.bx * 4.0, K.by * 4.0);
+		const int32 TX = FMath::FloorToInt32(A.X / 8.0), TY = FMath::FloorToInt32(A.Y / 8.0);
+		if (TX < X0 || TX >= X1 || TY < Y0 || TY >= Y1) { continue; }
+		FLink L;
+		L.A = A; L.B = B;
+		L.LaneA = K.lane_a_mm / 1000.0; L.LaneB = K.lane_b_mm / 1000.0;
+		L.Cls = wb::road_class(K.road); L.Surface = wb::road_surface(K.road);
+		Out.Links.Add(L);
 	}
 	for (const wb::present::RoadDeadEnd& D : G.dead_ends)
 	{
@@ -318,7 +451,7 @@ void FWbRoadSurface::FromNet(const FWbRoadNet& Net, int32 X0, int32 Y0, int32 X1
 
 void FWbRoadSurface::MarkDirty(const TSet<FIntPoint>* Tiles)
 {
-	if (!Tiles) { for (TPair<FIntPoint, FChunk>& C : Chunks) { C.Value.bDirty = true; } return; }
+	if (!Tiles) { for (TPair<FIntPoint, FChunk>& C : Chunks) { C.Value.bDirty = true; ++C.Value.Gen; } return; }
 	for (const FIntPoint& T : *Tiles)
 	{
 		// The tile's chunk, and the one beside it when the tile is at its edge (a junction's pad reaches over).
@@ -327,7 +460,7 @@ void FWbRoadSurface::MarkDirty(const TSet<FIntPoint>* Tiles)
 			for (int32 OX = -1; OX <= 1; ++OX)
 			{
 				const FIntPoint K(FMath::FloorToInt32(double(T.X + OX) / ChunkTiles), FMath::FloorToInt32(double(T.Y + OY) / ChunkTiles));
-				if (FChunk* C = Chunks.Find(K)) { C->bDirty = true; }
+				if (FChunk* C = Chunks.Find(K)) { C->bDirty = true; ++C->Gen; }
 			}
 		}
 	}
@@ -343,70 +476,126 @@ void FWbRoadSurface::Reset()
 {
 	for (TPair<FIntPoint, FChunk>& C : Chunks) { DropChunk(C.Value); }
 	Chunks.Reset();
+	for (TSharedPtr<FJob, ESPMode::ThreadSafe>& J : Jobs)
+	{
+		if (J->bDone.load()) { for (TWeakObjectPtr<UPrimitiveComponent>& P : J->Geom.NewParts) { if (UPrimitiveComponent* C = P.Get()) { C->DestroyComponent(); } } }
+	}
+	Jobs.Reset();   // (unfinished ones' results are dropped when they finish: nothing holds them)
 }
 
-void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt,
-	TFunctionRef<void(int32 X0, int32 Y0, int32 X1, int32 Y1, FInput& Out)> MakeInput)
+namespace
 {
-	if (!bOn || !Owner) { return; }
+	/** A town street: a building (a blocked tile) within two tiles. */
+	bool InTownOf(const wb::Map& M, int32 TX, int32 TY)
+	{
+		for (int32 DY2 = -2; DY2 <= 2; ++DY2) { for (int32 DX2 = -2; DX2 <= 2; ++DX2) { if (M.has_tile(TX + DX2, TY + DY2) && (M.tile(TX + DX2, TY + DY2).flags & wb::kTileBlocked) != 0) { return true; } } }
+		return false;
+	}
+}
+
+void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TFunction<double(double X, double Y)> GroundAt, std::shared_ptr<const wb::MapSnapshot> Map)
+{
+	if (!bOn || !Owner || !Map) { return; }
+	if (!bPreloaded)
+	{
+		// Every material the surfaces can use, loaded now (the game is starting) rather than the first time a chunk needs it.
+		bPreloaded = true;
+		for (uint8 C = 1; C <= 5; ++C) { for (uint8 Sf = 0; Sf <= 4; ++Sf) { for (int32 P = 0; P < int32(EPart::Sign); ++P) { for (const int32 Y : { Year, 1900, 1970 }) { KitMaterial(C, Sf, Y, EPart(P)); } } } }
+		for (uint8 Sh = 0; Sh < 5; ++Sh) { KitMaterial(0, Sh, Year, EPart::Sign); }
+		KitMaterial(0, 0, Year, EPart::Steel);
+	}
 	// A new era's surfaces or widths (the kit's families change at 1925, 1950, 1990, 2030): everything again.
 	const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1990 ? 2 : Year < 2030 ? 3 : 4;
 	const int32 WasBand = LastYear < 1925 ? 0 : LastYear < 1950 ? 1 : LastYear < 1990 ? 2 : LastYear < 2030 ? 3 : 4;
 	if (LastYear != 0 && Band != WasBand) { MarkDirty(nullptr); }
 	LastYear = Year;
-	// The chunks near the camera's ground point; a few made a frame, the nearest first.
+	const double T0 = FPlatformTime::Seconds();
+	// Finished chunks onto the screen, two a frame at most; one made before its roads changed again is made anew.
+	// Finished chunks onto the screen: one step a frame (the lamps, or one material's section), the oldest job first;
+	// one made before its roads changed again is dropped and made anew.
+	double WorstMs = 0.0;
+	for (int32 J = 0; J < Jobs.Num(); ++J)
+	{
+		FJob& Job = *Jobs[J];
+		if (!Job.bDone.load()) { continue; }
+		FChunk* Chunk = Chunks.Find(Job.Key);
+		if (!Chunk || Chunk->Gen != Job.Gen)
+		{
+			for (TWeakObjectPtr<UPrimitiveComponent>& P : Job.Geom.NewParts) { if (UPrimitiveComponent* C = P.Get()) { C->DestroyComponent(); } }
+			if (Chunk) { Chunk->bInFlight = false; }
+			Jobs.RemoveAt(J--);
+			continue;
+		}
+		const double U0 = FPlatformTime::Seconds();
+		const bool bUp = Upload(Owner, *Chunk, Job.Geom);
+		WorstMs = FMath::Max(WorstMs, (FPlatformTime::Seconds() - U0) * 1000.0);
+		if (bUp)
+		{
+			Chunk->bInFlight = false;
+			Chunk->bDirty = false;
+			StatMeshMs += Job.Ms;
+			++StatMade;
+			Jobs.RemoveAt(J);
+		}
+		break;   // one step a frame
+	}
+	// The chunks near the camera's ground point, nearest first, a few in the making at once.
 	const double Ground = GroundAt(CamMap.X, CamMap.Y);
 	const double Height = FMath::Max(CamMap.Z - Ground, 10.0);
 	const double Radius = FMath::Clamp(Height * FWbTune::Get().F(TEXT("roads.surface_reach"), 3.0f), 700.0, double(FWbTune::Get().F(TEXT("roads.surface_max_m"), 2600.0f)));
 	const double ChunkM = ChunkTiles * 8.0;
 	const FIntPoint Mid(FMath::FloorToInt32(CamMap.X / ChunkM), FMath::FloorToInt32(CamMap.Y / ChunkM));
 	const int32 Span = FMath::CeilToInt32(Radius / ChunkM) + 1;
+	const wb::Map& M = Map->map;
 	TArray<TPair<double, FIntPoint>> Want;
 	for (int32 OY = -Span; OY <= Span; ++OY)
 	{
 		for (int32 OX = -Span; OX <= Span; ++OX)
 		{
 			const FIntPoint K = Mid + FIntPoint(OX, OY);
+			if (K.X < 0 || K.Y < 0 || K.X * ChunkTiles >= M.width() || K.Y * ChunkTiles >= M.height()) { continue; }   // off the map
 			const FVector2D Centre((K.X + 0.5) * ChunkM, (K.Y + 0.5) * ChunkM);
 			const double D = FVector2D::Distance(Centre, FVector2D(CamMap.X, CamMap.Y));
 			if (D > Radius + ChunkM * 0.71) { continue; }
 			const FChunk* Have = Chunks.Find(K);
-			if (!Have || Have->bDirty) { Want.Add(TPair<double, FIntPoint>(D, K)); }
+			if ((!Have || Have->bDirty) && !(Have && Have->bInFlight)) { Want.Add(TPair<double, FIntPoint>(D, K)); }
 		}
 	}
 	Want.Sort([](const TPair<double, FIntPoint>& A, const TPair<double, FIntPoint>& B) { return A.Key < B.Key; });
-	static double SaidAt = -100.0;
-	if (FPlatformTime::Seconds() - SaidAt > 10.0)
+	const int32 MaxInFlight = FMath::Max(1, int32(FWbTune::Get().F(TEXT("roads.surface_jobs"), 3.0f)));
+	if (Want.Num() > 0 && Jobs.Num() < MaxInFlight)
 	{
-		SaidAt = FPlatformTime::Seconds();
-		UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: camera (%.0f, %.0f, %.0f) %.0f m over the land, reach %.0f m, %d chunks wanted, %d held"), CamMap.X, CamMap.Y, CamMap.Z, Height, Radius, Want.Num(), Chunks.Num());
+		// The kit's surface families of every class and surface in the years asked about, looked up once here (their cache
+		// is not for several threads to fill).
+		for (uint8 C = 1; C <= 5; ++C) { for (uint8 Sf = 0; Sf <= 4; ++Sf) { for (const int32 Y : { Year, 1900, 1970 }) { FWbRoadKit::SurfaceName(TileOf(C, Sf), Y, true); FWbRoadKit::SurfaceName(TileOf(C, Sf), FWbRoadKit::LaidYear, FWbRoadKit::bLaidFromCore); } } }
 	}
-	const double Budget = FWbTune::Get().F(TEXT("roads.surface_ms"), 3.0f) / 1000.0;
-	const double T0 = FPlatformTime::Seconds();
-	int32 Made = 0;
-	double WorstMs = 0.0;
 	for (const TPair<double, FIntPoint>& W : Want)
 	{
-		if (FPlatformTime::Seconds() - T0 > Budget) { break; }
-		const double C0 = FPlatformTime::Seconds();
-		FInput In;
-		const int32 X0 = W.Value.X * ChunkTiles, Y0 = W.Value.Y * ChunkTiles;
-		MakeInput(X0, Y0, X0 + ChunkTiles, Y0 + ChunkTiles, In);
-		const double C1 = FPlatformTime::Seconds();
+		if (Jobs.Num() >= MaxInFlight) { break; }
 		FChunk& Chunk = Chunks.FindOrAdd(W.Value);
-		MakeChunk(Owner, W.Value, Chunk, Year, GroundAt, In);
-		const double C2 = FPlatformTime::Seconds();
-		++Made;
-		WorstMs = FMath::Max(WorstMs, (C2 - C0) * 1000.0);
-		StatInputMs += (C1 - C0) * 1000.0;
-		StatMeshMs += (C2 - C1) * 1000.0;
+		Chunk.bInFlight = true;
+		TSharedPtr<FJob, ESPMode::ThreadSafe> Job = MakeShared<FJob, ESPMode::ThreadSafe>();
+		Job->Key = W.Value;
+		Job->Gen = Chunk.Gen;
+		Jobs.Add(Job);
+		UE::Tasks::Launch(UE_SOURCE_LOCATION, [Job, Map, Year, GroundAt]()
+		{
+			const double J0 = FPlatformTime::Seconds();
+			FInput In;
+			const int32 X0 = Job->Key.X * ChunkTiles, Y0 = Job->Key.Y * ChunkTiles;
+			const wb::Map& JM = Map->map;
+			FromCore(JM, X0, Y0, X0 + ChunkTiles, Y0 + ChunkTiles, [&JM](int32 TX, int32 TY) { return InTownOf(JM, TX, TY); }, In);
+			Geometry(Job->Key, Year, [&GroundAt](double X, double Y) { return GroundAt(X, Y); }, In, Job->Geom);
+			Job->Ms = (FPlatformTime::Seconds() - J0) * 1000.0;
+			Job->bDone.store(true);
+		});
 	}
-	StatMade += Made;
 	StatWorstMs = FMath::Max(StatWorstMs, WorstMs);
+	StatInputMs += (FPlatformTime::Seconds() - T0) * 1000.0;
 	if (StatMade > 0 && FPlatformTime::Seconds() - StatAt > 5.0)
 	{
-		UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: %d chunks made in 5 s (input %.1f ms, meshes %.1f ms, worst chunk %.1f ms), %d held, %d waiting"),
-			StatMade, StatInputMs, StatMeshMs, StatWorstMs, Chunks.Num(), Want.Num() - Made);
+		UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: %d chunks put up in 5 s (game thread %.1f ms in all, worst upload %.1f ms; %.0f ms of worker time), %d held, %d in the making, %d wanted"),
+			StatMade, StatInputMs, StatWorstMs, StatMeshMs, Chunks.Num(), Jobs.Num(), Want.Num());
 		StatMade = 0; StatInputMs = StatMeshMs = StatWorstMs = 0.0;
 		StatAt = FPlatformTime::Seconds();
 	}
@@ -414,21 +603,35 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	for (auto It = Chunks.CreateIterator(); It; ++It)
 	{
 		const FVector2D Centre((It.Key().X + 0.5) * ChunkM, (It.Key().Y + 0.5) * ChunkM);
-		if (FVector2D::Distance(Centre, FVector2D(CamMap.X, CamMap.Y)) > Radius * 1.3 + ChunkM) { DropChunk(It.Value()); It.RemoveCurrent(); }
+		if (!It.Value().bInFlight && FVector2D::Distance(Centre, FVector2D(CamMap.X, CamMap.Y)) > Radius * 1.3 + ChunkM) { DropChunk(It.Value()); It.RemoveCurrent(); }
 	}
 }
 
-void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chunk, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In)
+void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In, FGeom& Out)
 {
-	DropChunk(Chunk);
-	Chunk.bDirty = false;
-	Chunk.Year = Year;
+	// (any thread: plain data from the input and the land; the kit's materials are found when it is uploaded)
+	Out.Key = Key;
+	Out.Year = Year;
 	const double ChunkM = ChunkTiles * 8.0;
 	const FVector OriginMap((Key.X + 0.5) * ChunkM, (Key.Y + 0.5) * ChunkM, 0.0);
 	const FVector OriginUE = Wb::ToUE(OriginMap.X, OriginMap.Y, 0.0);
-	constexpr double Lift = 0.05;
-	TMap<UMaterialInterface*, FBucket> Buckets;
-	const auto Bucket = [&Buckets](UMaterialInterface* M) -> FBucket* { if (!M) { return nullptr; } FBucket& B = Buckets.FindOrAdd(M); B.Material = M; return &B; };
+	constexpr double Lift = FWbRoadKit::SurfaceLift;   // above the land: clear of its coarser levels of detail
+	Out.OriginMap = OriginMap;
+	Out.OriginUE = OriginUE;
+	TMap<uint32, FBucket>& Buckets = Out.Buckets;
+	// Room for every bucket a chunk can have, made now: the code below keeps pointers to buckets while it asks for others,
+	// and a map that grows moves its elements (a motorway's crashed a worker that way).
+	Buckets.Reserve(256);
+	// A bucket per material: the kit's surface family of the road's class and surface in that year, and the part.
+	const auto Bucket = [&Buckets](uint8 BCls, uint8 BSurface, int32 BYear, EPart Part) -> FBucket*
+	{
+		const bool bOwn = Part == EPart::Sign || Part == EPart::Steel;   // the roads' own materials, not the kit's
+		const FName Family = bOwn ? NAME_None : FWbRoadKit::SurfaceName(TileOf(BCls, BSurface), BYear, true);
+		const uint32 BKey = bOwn ? (0x51600000u | (uint32(Part) << 8) | uint32(BSurface)) : HashCombineFast(GetTypeHash(Family), uint32(Part) + 1u);
+		FBucket& B = Buckets.FindOrAdd(BKey);
+		B.Cls = BCls; B.Surface = BSurface; B.Year = BYear; B.Part = Part;
+		return &B;
+	};
 	const auto Vert = [&](FBucket& B, const FVector2D& XY, double Z, const FVector3f& N, const FVector2f& UV) -> uint32
 	{
 		FWbMeshVertex V;
@@ -487,6 +690,12 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 			}
 		}
 	};
+	// The era's street lamp (the kit's), for the town's streets and the motorways' reserve.
+	const TCHAR* LampName = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960")
+		: (Year >= 2030 && FWbAssets::Get().Find(FName(TEXT("prop_road_lamp_2040")))) ? TEXT("prop_road_lamp_2040") : TEXT("prop_road_lamp_led");
+	const FName LampId(LampName);
+	TArray<FTransform>& Lamps = Out.Lamps;
+	Out.LampId = LampId;
 	// A motorway (class 5, its surface the generation): two carriageways about a central reserve (docs/core/api.md 24.6).
 	const auto Motorway = [&](const TArray<FSample>& S, uint8 Gen, bool bDeck)
 	{
@@ -498,10 +707,10 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 		const int32 G = 0; const double R = 2.0, Strip0 = 0.6, Lane = 3.65, Shoulder = 3.3; const int32 Lanes = 2; (void)Gen;
 #endif
 		const double Out = R + Strip0 + Lanes * Lane + Shoulder;
-		FBucket* Road = Bucket(KitMaterial(4, 4, Year, EPart::Carriage));
-		FBucket* Paint = Bucket(KitMaterial(4, 4, Year, EPart::Paint));
+		FBucket* Road = Bucket(4, 4, Year, EPart::Carriage);
+		FBucket* Paint = Bucket(4, 4, Year, EPart::Paint);
 		// The reserve: grass with a steel barrier down the middle (1960), then paved with a concrete one.
-		if (G == 0) { Strip(Bucket(KitMaterial(1, 0, Year, EPart::Verge)), S, bDeck, -R, R, 0.0, 0.0, 2, 1.0); }
+		if (G == 0) { Strip(Bucket(1, 0, Year, EPart::Verge), S, bDeck, -R, R, 0.0, 0.0, 2, 1.0); }
 		else { Strip(Road, S, bDeck, -R, R, 0.0, 0.0, 2, 1.0); }
 		if (G == 0)
 		{
@@ -513,7 +722,7 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 		}
 		else
 		{
-			FBucket* Concrete = Bucket(KitMaterial(3, 3, 1970, EPart::Kerb));
+			FBucket* Concrete = Bucket(3, 3, 1970, EPart::Kerb);
 			Strip(Concrete, S, bDeck, -0.30, -0.10, 0.0, 0.85, 1, 1.0);
 			Strip(Concrete, S, bDeck, -0.10, 0.10, 0.85, 0.85, 1, 1.0);
 			Strip(Concrete, S, bDeck, 0.10, 0.30, 0.85, 0.0, 1, 1.0);
@@ -541,13 +750,116 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 				}
 			}
 		}
+		// Its furniture by era (2d's sign sheets: roads_materials.py): from 1985 a gantry over each carriageway every 1.6 km
+		// with the era's lane sign; before that a sign board on two posts at the verge. Signs face the traffic that reads
+		// them (keep left: the left carriageway runs the way the line does). Lighting columns down the reserve from 1985.
+		if (S.Num() >= 2)
+		{
+			const int32 Sheet = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1985 ? 2 : Year < 2025 ? 3 : 4;
+			// The gantry face (the sheet's widest sign) and a board (its tallest), as rectangles on the 1536 x 1024 sheet.
+			static const float Faces[5][4] = { { 24, 208, 468, 162 }, { 543, 174, 451, 181 }, { 34, 98, 810, 355 }, { 36, 131, 719, 292 }, { 40, 273, 693, 188 } };
+			static const float Boards[5][4] = { { 579, 566, 375, 383 }, { 1067, 65, 427, 382 }, { 909, 97, 584, 355 }, { 817, 134, 681, 290 }, { 802, 655, 698, 131 } };
+			FBucket* Steel = Bucket(0, 0, Year, EPart::Steel);
+			FBucket* Face = Bucket(0, uint8(Sheet), Year, EPart::Sign);
+			const auto Box = [&](const FVector2D& C, const FVector2D& Al, double HL, double HW, double Z0, double Z1)
+			{
+				const FVector2D Ac = LeftOf(Al);
+				const FVector2D Corner[4] = { C - Al * HL - Ac * HW, C + Al * HL - Ac * HW, C + Al * HL + Ac * HW, C - Al * HL + Ac * HW };
+				for (int32 F = 0; F < 4; ++F)
+				{
+					const FVector2D A = Corner[F], B2 = Corner[(F + 1) % 4];
+					TArray<FSample> Fc;
+					for (const FVector2D& Q : { A, B2 }) { FSample Fs; Fs.P = FVector(Q, Z1); Fs.D = (B2 - A).GetSafeNormal(); Fs.Dist = FVector2D::DotProduct(Q, Fs.D); Fc.Add(Fs); }
+					Strip(Steel, Fc, true, 0.0, 0.0, 0.0, Z0 - Z1, 1, -1.0);
+				}
+				TArray<FSample> Top;
+				for (const double T : { -HL, HL }) { FSample Ts; Ts.P = FVector(C + Al * T, Z1); Ts.D = Al; Ts.Dist = T; Top.Add(Ts); }
+				Strip(Steel, Top, true, -HW, HW, 0.0, 0.0, 1, 1.0);
+			};
+			const auto Panel = [&](const FVector2D& C, const FVector2D& FaceDir, double W, double Z0, const float* Rect)
+			{
+				// A flat board facing FaceDir, the sheet's rectangle on it (u to the reader's right, v down), steel behind.
+				const double H = W * Rect[3] / Rect[2];
+				const FVector2D Right(-FaceDir.Y, FaceDir.X);   // the reader looks along -FaceDir: their right
+				const FVector3f N = FVector3f(FVector(Wb::ToUE(FaceDir.X, FaceDir.Y, 0.0)).GetSafeNormal());
+				const double Z = ZAt(C, false, 0.0) + Z0;
+				if (Face)
+				{
+					const uint32 First = uint32(Face->V.Num());
+					const float U0 = Rect[0] / 1536.0f, U1 = (Rect[0] + Rect[2]) / 1536.0f, V0 = Rect[1] / 1024.0f, V1 = (Rect[1] + Rect[3]) / 1024.0f;
+					Vert(*Face, C - Right * (W * 0.5), Z + H, N, FVector2f(U0, V0));
+					Vert(*Face, C + Right * (W * 0.5), Z + H, N, FVector2f(U1, V0));
+					Vert(*Face, C + Right * (W * 0.5), Z, N, FVector2f(U1, V1));
+					Vert(*Face, C - Right * (W * 0.5), Z, N, FVector2f(U0, V1));
+					Tri(Face->I, Face->V, First, First + 1, First + 2);
+					Tri(Face->I, Face->V, First, First + 2, First + 3);
+				}
+				Box(C - FaceDir * 0.06, Right, W * 0.5, 0.04, Z, Z + H);   // (absolute heights)
+				return H;
+			};
+			const double D0 = S[0].Dist, D1 = S.Last().Dist;
+			for (const double Side : { 1.0, -1.0 })
+			{
+				for (double D = FMath::CeilToDouble((D0 - (Side > 0.0 ? 0.0 : 800.0)) / 1600.0) * 1600.0 + (Side > 0.0 ? 0.0 : 800.0); D < D1; D += 1600.0)
+				{
+					if (D < D0) { continue; }
+					const FSample Sm = SampleAt(S, D);
+					const FVector2D C(Sm.P.X, Sm.P.Y), L = LeftOf(Sm.D);
+					const FVector2D Toward = Side > 0.0 ? -Sm.D : Sm.D;   // the face looks back at the traffic coming to it
+					if (G >= 1)
+					{
+						const double In = R + 0.4, OutE = Out + 0.8;
+						const FVector2D PostA = C + L * (Side * In), PostB = C + L * (Side * OutE);
+						const double GA = ZAt(PostA, false, 0.0), GB = ZAt(PostB, false, 0.0), Top = FMath::Max(GA, GB) + 7.0;
+						Box(PostA, Sm.D, 0.2, 0.2, GA - 0.3, Top);
+						Box(PostB, Sm.D, 0.2, 0.2, GB - 0.3, Top);
+						const FVector2D Mid = (PostA + PostB) * 0.5;
+						Box(Mid, L, (OutE - In) * 0.5, 0.25, Top - 0.6, Top);
+						const double W = FMath::Min((OutE - In) * 0.82, 12.0);
+						const float* Rect = Faces[Sheet];
+						const double H = W * Rect[3] / Rect[2];
+						Panel(Mid + Toward * 0.3, Toward, W, Top - 0.6 - H - ZAt(Mid, false, 0.0) + 0.05, Rect);
+					}
+					else
+					{
+						const FVector2D At = C + L * (Side * (Out + 3.0));
+						const double W = 4.2;
+						const float* Rect = Boards[Sheet];
+						const double H = W * Rect[3] / Rect[2];
+						for (const double Px : { -1.4, 1.4 })
+						{
+							const FVector2D Post = At + LeftOf(Toward) * Px;
+							const double Gp = ZAt(Post, false, 0.0);
+							Box(Post - Toward * 0.1, Toward, 0.06, 0.06, Gp - 0.2, Gp + 1.2 + H);
+						}
+						Panel(At, Toward, W, 1.2, Rect);
+					}
+				}
+			}
+			// Lighting columns down the reserve, the era's lamp back to back.
+			if (G >= 1 && FWbAssets::Get().Find(LampId))
+			{
+				const FVector Origin = WbRail::Origin();
+				for (double D = FMath::CeilToDouble(D0 / 45.0) * 45.0; D < D1; D += 45.0)
+				{
+					const FSample Sm = SampleAt(S, D);
+					const double Z = ZAt(FVector2D(Sm.P.X, Sm.P.Y), bDeck, Sm.P.Z) + Lift + (G >= 1 ? 0.85 : 0.0);
+					for (const double Side : { 1.0, -1.0 })
+					{
+						const FVector2D Lft = LeftOf(Sm.D) * Side;
+						const FWbRailFrame F = FWbRailFrame::Facing(FVector(Sm.P.X, Sm.P.Y, Z) - Origin, FVector(Lft.X, Lft.Y, 0.0), FVector::UpVector);
+						Lamps.Add(F.ToUE());
+					}
+				}
+			}
+		}
 	};
 	// A bridge's deck under its road: a slab with a fascia and an underside, parapets (stone before 1930, concrete after),
 	// and piers where the deck stands more than 2 m over the land.
 	const auto Deck = [&](const TArray<FSample>& S, double Half)
 	{
 		const bool bStone = Year < 1930;
-		FBucket* Wall = Bucket(KitMaterial(2, bStone ? 2 : 3, bStone ? 1900 : 1970, EPart::Kerb));
+		FBucket* Wall = Bucket(2, bStone ? 2 : 3, bStone ? 1900 : 1970, EPart::Kerb);
 		const double Edge = Half + 0.45, Thick = 0.9;
 		for (const double Side : { -1.0, 1.0 })
 		{
@@ -588,10 +900,10 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 		if (bCarriage)
 		{
 			const int32 Cols = FMath::Max(2, FMath::CeilToInt32(P.Half * 2.0 / 1.6));
-			Strip(Bucket(KitMaterial(Cls, Surface, Year, EPart::Carriage)), S, bDeck, -P.Half, P.Half, 0.0, 0.0, Cols, 1.0);
+			Strip(Bucket(Cls, Surface, Year, EPart::Carriage), S, bDeck, -P.Half, P.Half, 0.0, 0.0, Cols, 1.0);
 			// The paint: dashes down the middle, cut where the dash pattern (by distance along the road) says, and edge lines.
 			const FMarks M = MarksOf(Cls, Surface, Year, bTown);
-			FBucket* PB = (M.Dash > 0.0 || M.bEdges) ? Bucket(KitMaterial(Cls, Surface, Year, EPart::Paint)) : nullptr;
+			FBucket* PB = (M.Dash > 0.0 || M.bEdges) ? Bucket(Cls, Surface, Year, EPart::Paint) : nullptr;
 			if (PB && S.Num() >= 2)
 			{
 				const double D0 = S[0].Dist, D1 = S.Last().Dist;
@@ -621,35 +933,101 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 		}
 		for (const double Side : { -1.0, 1.0 })
 		{
+			// roads-engine: in a town, no kerb and footway where the tile beside is road too (a paved square, a block of
+			// streets): only the stretches with land beside them have one.
+			TArray<TArray<FSample>> Runs;
+			if (bTown && !bDeck && In.RW > 0)
+			{
+				TArray<FSample>* Cur = nullptr;
+				for (const FSample& Sm : S)
+				{
+					const FVector2D C(Sm.P.X, Sm.P.Y);
+					const FVector2D B = C + LeftOf(Sm.D) * Side * (P.Half + 2.0);
+					const int32 CX = FMath::FloorToInt32(C.X / 8.0), CY = FMath::FloorToInt32(C.Y / 8.0);
+					const int32 BX = FMath::FloorToInt32(B.X / 8.0), BY = FMath::FloorToInt32(B.Y / 8.0);
+					const bool bOpen = (BX != CX || BY != CY) && In.RoadTile(BX, BY);
+					if (bOpen) { if (Cur && Cur->Num() < 2) { Runs.Pop(); } Cur = nullptr; continue; }
+					if (!Cur) { Cur = &Runs.AddDefaulted_GetRef(); }
+					Cur->Add(Sm);
+				}
+				if (Runs.Num() > 0 && Runs.Last().Num() < 2) { Runs.Pop(); }
+			}
+			else { Runs.Add(S); }
+			for (const TArray<FSample>& R : Runs)
+			{
 			double At = P.Half;
 			if (P.Hard > 0.0)
 			{
-				Strip(Bucket(KitMaterial(Cls, Surface, Year, EPart::Hard)), S, bDeck, Side * At, Side * (At + P.Hard), 0.0, 0.0, 1, Side);
+				Strip(Bucket(Cls, Surface, Year, EPart::Hard), R, bDeck, Side * At, Side * (At + P.Hard), 0.0, 0.0, 1, Side);
 				At += P.Hard;
 			}
 			if (P.Kerb > 0.0)
 			{
-				FBucket* KB = Bucket(KitMaterial(Cls, Surface, Year, EPart::Kerb));
-				Strip(KB, S, bDeck, Side * At, Side * At, 0.0, P.KerbH, 1, -Side);            // its face, toward the road
-				Strip(KB, S, bDeck, Side * At, Side * (At + P.Kerb), P.KerbH, P.KerbH, 1, Side);
+				FBucket* KB = Bucket(Cls, Surface, Year, EPart::Kerb);
+				Strip(KB, R, bDeck, Side * At, Side * At, 0.0, P.KerbH, 1, -Side);            // its face, toward the road
+				Strip(KB, R, bDeck, Side * At, Side * (At + P.Kerb), P.KerbH, P.KerbH, 1, Side);
 				At += P.Kerb;
 			}
 			if (P.Foot > 0.0)
 			{
-				FBucket* FB = Bucket(KitMaterial(Cls, Surface, Year, EPart::Foot));
-				Strip(FB, S, bDeck, Side * At, Side * (At + P.Foot), P.KerbH, P.KerbH, FMath::Max(1, FMath::CeilToInt32(P.Foot / 1.5)), Side);
+				FBucket* FB = Bucket(Cls, Surface, Year, EPart::Foot);
+				Strip(FB, R, bDeck, Side * At, Side * (At + P.Foot), P.KerbH, P.KerbH, FMath::Max(1, FMath::CeilToInt32(P.Foot / 1.5)), Side);
 				// A short skirt down to the land at its back, so no gap shows under a raised footway.
-				Strip(FB, S, bDeck, Side * (At + P.Foot), Side * (At + P.Foot + 0.05), P.KerbH, -0.25, 1, Side);
+				Strip(FB, R, bDeck, Side * (At + P.Foot), Side * (At + P.Foot + 0.05), P.KerbH, -0.25, 1, Side);
+			}
 			}
 		}
 	};
+	// roads-engine: the town's blocks of road paved edge to edge, a little under the runs and pads (no fight for depth).
+	for (const FBlock& Bl : In.Blocks)
+	{
+		FBucket* B = Bucket(Bl.Cls, Bl.Surface, Year, EPart::Carriage);
+		if (!B) { continue; }
+		constexpr int32 N = 4;
+		const uint32 First = uint32(B->V.Num());
+		for (int32 J = 0; J <= N; ++J)
+		{
+			for (int32 I = 0; I <= N; ++I)
+			{
+				const FVector2D XY = Bl.Min + FVector2D(I, J) * (8.0 / N);
+				Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - 0.03, Up, FVector2f(float(XY.X), float(XY.Y)));
+			}
+		}
+		for (int32 J = 0; J < N; ++J)
+		{
+			for (int32 I = 0; I < N; ++I)
+			{
+				const uint32 V00 = First + uint32(J * (N + 1) + I), V10 = V00 + 1, V01 = V00 + uint32(N + 1), V11 = V01 + 1;
+				Tri(B->I, B->V, V00, V10, V11);
+				Tri(B->I, B->V, V00, V11, V01);
+			}
+		}
+	}
 	for (const FLine& L : In.Lines) { Sides(L.S, L.Cls, L.Surface, L.bTown, L.bDeck, true); }
+	// Slip-road links: a lane's width of the motorway's surface along the eased lane, an edge line either side.
+	for (const FLink& K : In.Links)
+	{
+		const FVector2D D = (K.B - K.A).GetSafeNormal();
+		const double Len = FVector2D::Distance(K.A, K.B);
+		if (Len < 1.0) { continue; }
+		const int32 N = FMath::Max(2, FMath::CeilToInt32(Len / 2.0));
+		TArray<FSample> S;
+		for (int32 I = 0; I <= N; ++I)
+		{
+			const double F = double(I) / N, Smooth = F * F * (3.0 - 2.0 * F);
+			FSample Sm;
+			Sm.P = FVector(K.A + D * (Len * F) + LeftOf(D) * FMath::Lerp(K.LaneA, K.LaneB, Smooth), 0.0);
+			Sm.D = D;
+			Sm.Dist = Len * F;
+			S.Add(Sm);
+		}
+		const uint8 C = K.Cls >= 5 ? 4 : K.Cls, Sf = K.Cls >= 5 ? 4 : K.Surface;   // a motorway's links in its own tarmac
+		Strip(Bucket(C, Sf, Year, EPart::Carriage), S, false, -1.9, 1.9, 0.0, 0.0, 2, 1.0);
+		FBucket* PB = Bucket(C, Sf, Year, EPart::Paint);
+		for (const double Side : { -1.0, 1.0 }) { Strip(PB, S, false, Side * 1.75 - 0.06, Side * 1.75 + 0.06, 0.008, 0.008, 1, 1.0); }
+	}
 	// Street lamps along the town's runs (the kit's lamp of the era), every 26 m by the distance along the road, the
 	// sides taking turns, on the footway half a metre in from the kerb; none within a few metres of a run's ends.
-	const TCHAR* LampName = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960")
-		: (Year >= 2030 && FWbAssets::Get().Find(FName(TEXT("prop_road_lamp_2040")))) ? TEXT("prop_road_lamp_2040") : TEXT("prop_road_lamp_led");
-	const FName LampId(LampName);
-	TArray<FTransform> Lamps;
 	if (FWbAssets::Get().Find(LampId))
 	{
 		const FVector Origin = WbRail::Origin();
@@ -666,6 +1044,11 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 				const double Side = (int64(FMath::RoundToDouble(D / Every)) & 1) ? 1.0 : -1.0;
 				const FVector2D Left = LeftOf(Sm.D);
 				const FVector2D XY = FVector2D(Sm.P.X, Sm.P.Y) + Left * Side * (P.Half + P.Kerb + 0.45);
+				{
+					const FVector2D B = FVector2D(Sm.P.X, Sm.P.Y) + Left * Side * (P.Half + 2.0);
+					const int32 BX = FMath::FloorToInt32(B.X / 8.0), BY = FMath::FloorToInt32(B.Y / 8.0);
+					if ((BX != FMath::FloorToInt32(Sm.P.X / 8.0) || BY != FMath::FloorToInt32(Sm.P.Y / 8.0)) && In.RoadTile(BX, BY)) { continue; }
+				}
 				const double Z = GroundAt(XY.X, XY.Y) + Lift + P.KerbH;
 				// Facing the road (the kit's lamp spots face the road with their -Y).
 				const FWbRailFrame F = FWbRailFrame::Facing(FVector(XY.X, XY.Y, Z) - Origin, FVector(-Left.X * Side, -Left.Y * Side, 0.0), FVector::UpVector);
@@ -696,10 +1079,20 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 			FCorner Corner;
 			Corner.Cls = Ai.Cls; Corner.Surface = Ai.Surface;
 			Corner.Pts.Add(Pa);
-			// The two kerb lines, from the mouths inward: where they meet, a fillet of the corner's radius.
+			// The two kerb lines, from the mouths inward: where they meet, a fillet of the corner's radius. Where the tile beyond
+			// the corner is road too (a paved square, a grid of junctions) the pad runs out to the tile's corner instead.
 			const FVector2D Da = -Ai.Out, Db = -Aj.Out;
 			const double Den = Da.X * Db.Y - Da.Y * Db.X;
-			if (FMath::Abs(Den) > 1e-3)
+			const FVector2D Bis = (Ai.Out + Aj.Out);
+			int32 CornerOct = -1;
+			if (Bis.SizeSquared() > 0.01) { CornerOct = (FMath::RoundToInt32(FMath::Atan2(Bis.Y, Bis.X) / (UE_DOUBLE_PI / 4.0)) % 8 + 8) % 8; }
+			const bool bOpenCorner = CornerOct >= 0 && (CornerOct & 1) == 1 && (J.RoadAround & (1u << CornerOct)) != 0;
+			if (bOpenCorner)
+			{
+				static const double OX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 }, OY[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
+				Corner.Pts.Add(J.Centre + FVector2D(OX[CornerOct], OY[CornerOct]) * 4.0);
+			}
+			else if (FMath::Abs(Den) > 1e-3)
 			{
 				const FVector2D W = Pb - Pa;
 				const double T = (W.X * Db.Y - W.Y * Db.X) / Den;
@@ -730,10 +1123,10 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 			Corners.Add(MoveTemp(Corner));
 		}
 		// The pad: rings from the middle out to the outline (draped on the land), as a fan.
-		if (FBucket* B = Bucket(KitMaterial(Lead.Cls, Lead.Surface, Year, EPart::Carriage)))
+		if (FBucket* B = Bucket(Lead.Cls, Lead.Surface, Year, EPart::Carriage))
 		{
 			const uint32 First = uint32(B->V.Num());
-			constexpr int32 Rings = 3;
+			constexpr int32 Rings = 2;
 			const uint32 Mid = Vert(*B, J.Centre, GroundAt(J.Centre.X, J.Centre.Y) + Lift, Up, FVector2f(float(J.Centre.X), float(J.Centre.Y)));
 			for (int32 R = 1; R <= Rings; ++R)
 			{
@@ -756,12 +1149,16 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 				}
 			}
 		}
-		// Stop lines across the inbound half of each mouth, a little back from the pad.
+		// Stop lines across the inbound half of each mouth, a little back from the pad; none in a block of road (a paved
+		// square: the lines crossed each other there).
+		bool bInBlock = false;
+		for (int32 K = 1; K < 8; K += 2) { const uint32 Q = (1u << K) | (1u << (K - 1)) | (1u << ((K + 1) % 8)); if ((J.RoadAround & Q) == Q) { bInBlock = true; } }
 		for (const FArm& Arm : Arms)
 		{
+			if (bInBlock) { break; }
 			const FMarks M = MarksOf(Arm.Cls, Arm.Surface, Year, J.bTown);
-			if (!M.bStopLines) { continue; }
-			FBucket* PB = Bucket(KitMaterial(Arm.Cls, Arm.Surface, Year, EPart::Paint));
+			if (!M.bStopLines || Arm.bToJunction) { continue; }   // (none between two junctions side by side)
+			FBucket* PB = Bucket(Arm.Cls, Arm.Surface, Year, EPart::Paint);
 			const double H = ProfileOf(Arm.Cls, Arm.Surface, Year, J.bTown).Half;
 			TArray<FSample> Line;
 			for (const double Back : { 0.35, 0.65 })
@@ -791,20 +1188,27 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 				Sm.Dist = Dist;
 				S.Add(Sm);
 			}
+			// No kerb where the corner opens onto road (a city's grid of junctions, a paved square): only a corner with land
+			// beyond it has a kerb and a footway. Which neighbour is beyond: the corner's middle, seen from the junction's.
+			{
+				const FVector2D Away = C.Pts[C.Pts.Num() / 2] - J.Centre;
+				const int32 Oct = (FMath::RoundToInt32(FMath::Atan2(Away.Y, Away.X) / (UE_DOUBLE_PI / 4.0)) % 8 + 8) % 8;
+				if (J.RoadAround & (1u << Oct)) { continue; }
+			}
 			const FProfile P = ProfileOf(C.Cls, C.Surface, Year, J.bTown);
 			// Only the outward side (to the right of the outline, -left).
 			double At = 0.0;
-			if (P.Hard > 0.0) { Strip(Bucket(KitMaterial(C.Cls, C.Surface, Year, EPart::Hard)), S, false, -At, -(At + P.Hard), 0.0, 0.0, 1, -1.0); At += P.Hard; }
+			if (P.Hard > 0.0) { Strip(Bucket(C.Cls, C.Surface, Year, EPart::Hard), S, false, -At, -(At + P.Hard), 0.0, 0.0, 1, -1.0); At += P.Hard; }
 			if (P.Kerb > 0.0)
 			{
-				FBucket* KB = Bucket(KitMaterial(C.Cls, C.Surface, Year, EPart::Kerb));
+				FBucket* KB = Bucket(C.Cls, C.Surface, Year, EPart::Kerb);
 				Strip(KB, S, false, -At, -At, 0.0, P.KerbH, 1, 1.0);
 				Strip(KB, S, false, -At, -(At + P.Kerb), P.KerbH, P.KerbH, 1, -1.0);
 				At += P.Kerb;
 			}
 			if (P.Foot > 0.0)
 			{
-				FBucket* FB = Bucket(KitMaterial(C.Cls, C.Surface, Year, EPart::Foot));
+				FBucket* FB = Bucket(C.Cls, C.Surface, Year, EPart::Foot);
 				Strip(FB, S, false, -At, -(At + P.Foot), P.KerbH, P.KerbH, 1, -1.0);
 				Strip(FB, S, false, -(At + P.Foot), -(At + P.Foot + 0.05), P.KerbH, -0.25, 1, -1.0);
 			}
@@ -819,7 +1223,7 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 		TArray<FVector2D> Ring;
 		constexpr int32 N = 28;
 		for (int32 K = 0; K < N; ++K) { Ring.Add(E.Centre + FVector2D(1, 0).GetRotated(360.0 * K / N) * R); }
-		if (FBucket* B = Bucket(KitMaterial(E.Cls, E.Surface, Year, EPart::Carriage)))
+		if (FBucket* B = Bucket(E.Cls, E.Surface, Year, EPart::Carriage))
 		{
 			const uint32 First = uint32(B->V.Num());
 			const uint32 Mid = Vert(*B, E.Centre, GroundAt(E.Centre.X, E.Centre.Y) + Lift, Up, FVector2f(float(E.Centre.X), float(E.Centre.Y)));
@@ -849,45 +1253,94 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 				Sm.Dist = R * (Ang - Base);
 				S.Add(Sm);
 			}
-			FBucket* KB = Bucket(KitMaterial(E.Cls, E.Surface, Year, EPart::Kerb));
+			FBucket* KB = Bucket(E.Cls, E.Surface, Year, EPart::Kerb);
 			Strip(KB, S, false, 0.0, 0.0, 0.0, P.KerbH, 1, 1.0);
 			Strip(KB, S, false, 0.0, -P.Kerb, P.KerbH, P.KerbH, 1, -1.0);
-			if (P.Foot > 0.0) { Strip(Bucket(KitMaterial(E.Cls, E.Surface, Year, EPart::Foot)), S, false, -P.Kerb, -(P.Kerb + P.Foot), P.KerbH, P.KerbH, 1, -1.0); }
+			if (P.Foot > 0.0) { Strip(Bucket(E.Cls, E.Surface, Year, EPart::Foot), S, false, -P.Kerb, -(P.Kerb + P.Foot), P.KerbH, P.KerbH, 1, -1.0); }
 		}
 	}
-	{
-		int32 Tris = 0, NoMaterial = 0;
-		for (const TPair<UMaterialInterface*, FBucket>& Pair : Buckets) { Tris += Pair.Value.I.Num() / 3; }
-		NoMaterial += KitMaterial(2, 3, Year, EPart::Carriage) ? 0 : 1;
-		static int32 Told = 0;
-		if (Told++ < 12 || (Buckets.Num() == 0 && In.Lines.Num() > 0))
-		{
-			UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: chunk (%d, %d): %d lines, %d junctions, %d dead ends; %d materials, %d triangles%s"), Key.X, Key.Y, In.Lines.Num(), In.Junctions.Num(), In.Ends.Num(), Buckets.Num(), Tris,
-				NoMaterial ? TEXT("; the kit's tarmac material is not found") : TEXT(""));
-		}
-	}
-	if (Lamps.Num() > 0)
-	{
-		if (UInstancedStaticMeshComponent* LC = WbRail::MakeInstances(Owner, LampId, WbWeather::NumFloats, false))
-		{
-			float LampCustom[WbWeather::NumFloats];
-			FWbWeatherInstance LW;
-			if (const FWbAssetInfo* LI = FWbAssets::Get().Find(LampId)) { LW = WbWeather::ForPlaced(*LI, OriginMap); }
-			WbWeather::Fill(LampCustom, 0.5f, 1.0f, LW);
-			LC->AddInstances(Lamps, false, true);
-			for (int32 K = 0; K < Lamps.Num(); ++K) { LC->SetCustomData(K, MakeArrayView(LampCustom, WbWeather::NumFloats), false); }
-			LC->MarkRenderStateDirty();
-			Chunk.Parts.Add(LC);
-		}
-	}
-	// The surfaces as one procedural mesh per chunk, a section per material: its buffers go up as they are (building a
-	// static mesh at run time cost half a second a chunk).
-	UProceduralMeshComponent* PM = nullptr;
-	int32 Section = 0;
-	for (TPair<UMaterialInterface*, FBucket>& Pair : Buckets)
+	// The buffers as the procedural mesh takes them, in pieces of at most 6,000 triangles (a piece goes up in a frame).
+	// The triangles were wound for the static mesh builder (its mesh description); a procedural mesh takes its index buffer
+	// as it is and faces the other way: each one reversed.
+	constexpr int32 PieceTris = 6000;
+	for (TPair<uint32, FBucket>& Pair : Buckets)
 	{
 		FBucket& B = Pair.Value;
-		if (B.I.Num() == 0) { continue; }
+		const int32 NTris = B.I.Num() / 3;
+		Out.Tris += NTris;
+		TArray<int32> Remap;
+		for (int32 T0 = 0; T0 < NTris; T0 += PieceTris)
+		{
+			FGeom::FSec& Sec = Out.Secs.AddDefaulted_GetRef();
+			Sec.Key = Pair.Key;
+			Remap.Init(INDEX_NONE, B.V.Num());
+			const int32 T1 = FMath::Min(NTris, T0 + PieceTris);
+			Sec.Tris.Reserve((T1 - T0) * 3);
+			for (int32 T = T0; T < T1; ++T)
+			{
+				for (const int32 Corner : { 0, 2, 1 })
+				{
+					const int32 Old = int32(B.I[T * 3 + Corner]);
+					int32& New = Remap[Old];
+					if (New == INDEX_NONE)
+					{
+						const FWbMeshVertex& X = B.V[Old];
+						New = Sec.Pos.Add(FVector(X.Position));
+						Sec.Normals.Add(FVector(X.Normal));
+						Sec.UV.Add(FVector2D(X.UV));
+						const FVector Tg = (FVector(1, 0, 0) - FVector(X.Normal) * double(X.Normal.X)).GetSafeNormal(1e-6, FVector(0, 1, 0));
+						Sec.Tangents.Add(FProcMeshTangent(Tg, false));
+					}
+					Sec.Tris.Add(New);
+				}
+			}
+		}
+		B.V.Empty(); B.I.Empty();
+	}
+	Out.Lines = In.Lines.Num(); Out.Junctions = In.Junctions.Num(); Out.Ends = In.Ends.Num();
+	for (const FLine& L : In.Lines) { Out.Motorway += L.Cls >= 5 ? 1 : 0; }
+}
+
+bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
+{
+	const FVector OriginMap = G.OriginMap, OriginUE = G.OriginUE;
+	if (G.Next < 0)
+	{
+		// First step: the lamps, and the chunk's procedural mesh (both hidden until the chunk is complete).
+		static int32 Told = 0;
+		if (Told++ < 8)
+		{
+			UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: chunk (%d, %d): %d lines (%d of motorway), %d junctions, %d dead ends; %d materials, %d triangles"),
+				G.Key.X, G.Key.Y, G.Lines, G.Motorway, G.Junctions, G.Ends, G.Buckets.Num(), G.Tris);
+		}
+		G.Order.Reset();
+		G.Next = 0;
+		if (G.Lamps.Num() > 0)
+		{
+			if (UInstancedStaticMeshComponent* LC = WbRail::MakeInstances(Owner, G.LampId, WbWeather::NumFloats, false))
+			{
+				float LampCustom[WbWeather::NumFloats];
+				FWbWeatherInstance LW;
+				if (const FWbAssetInfo* LI = FWbAssets::Get().Find(G.LampId)) { LW = WbWeather::ForPlaced(*LI, OriginMap); }
+				WbWeather::Fill(LampCustom, 0.5f, 1.0f, LW);
+				LC->SetVisibility(false);
+				LC->AddInstances(G.Lamps, false, true);
+				for (int32 K = 0; K < G.Lamps.Num(); ++K) { LC->SetCustomData(K, MakeArrayView(LampCustom, WbWeather::NumFloats), false); }
+				LC->MarkRenderStateDirty();
+				G.NewParts.Add(LC);
+			}
+		}
+		return false;
+	}
+	// A piece of a material's triangles a step.
+	while (G.Next < G.Secs.Num())
+	{
+		FGeom::FSec& Sec = G.Secs[G.Next++];
+		if (Sec.Tris.Num() == 0) { continue; }
+		FBucket& B = G.Buckets.FindChecked(Sec.Key);
+		if (!B.Material) { B.Material = KitMaterial(B.Cls, B.Surface, B.Year, B.Part); }
+		if (!B.Material) { continue; }
+		UProceduralMeshComponent* PM = G.PM.Get();
 		if (!PM)
 		{
 			PM = NewObject<UProceduralMeshComponent>(Owner);
@@ -895,28 +1348,31 @@ void FWbRoadSurface::MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chun
 			PM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			PM->SetCanEverAffectNavigation(false);
 			PM->SetGenerateOverlapEvents(false);
-			PM->SetCastShadow(true);
+			PM->SetCastShadow(false);   // a road lying on the land casts nothing worth its cost, and its own shadow shimmers on the land
 			PM->bAffectDistanceFieldLighting = false;
+			PM->SetVisibility(false);
 			PM->SetupAttachment(Owner->GetRootComponent());
 			PM->RegisterComponent();
 			PM->SetWorldLocation(OriginUE);
-			Chunk.Parts.Add(PM);
+			G.PM = PM;
+			G.NewParts.Add(PM);
 		}
-		TArray<FVector> V; TArray<FVector> N; TArray<FVector2D> UV; TArray<FLinearColor> Col; TArray<FProcMeshTangent> Tan; TArray<int32> Tris;
-		V.Reserve(B.V.Num()); N.Reserve(B.V.Num()); UV.Reserve(B.V.Num()); Tan.Reserve(B.V.Num());
-		for (const FWbMeshVertex& X : B.V)
-		{
-			V.Add(FVector(X.Position));
-			N.Add(FVector(X.Normal));
-			UV.Add(FVector2D(X.UV));
-			const FVector T = (FVector(1, 0, 0) - FVector(X.Normal) * double(X.Normal.X)).GetSafeNormal(1e-6, FVector(0, 1, 0));
-			Tan.Add(FProcMeshTangent(T, false));
-		}
-		Tris.Reserve(B.I.Num());
-		for (const uint32 Ix : B.I) { Tris.Add(int32(Ix)); }
-		PM->CreateMeshSection_LinearColor(Section, V, Tris, N, UV, Col, Tan, false);
+		const TArray<FLinearColor> NoColours;
+		const int32 Section = PM->GetNumSections();
+		PM->CreateMeshSection_LinearColor(Section, Sec.Pos, Sec.Tris, Sec.Normals, Sec.UV, NoColours, Sec.Tangents, false);
 		PM->SetMaterial(Section, B.Material);
-		++Section;
+		Sec = FGeom::FSec();
+		return G.Next >= G.Secs.Num() ? FinishChunk(Chunk, G) : false;
 	}
+	return FinishChunk(Chunk, G);
+}
 
+bool FWbRoadSurface::FinishChunk(FChunk& Chunk, FGeom& G)
+{
+	// All up: the old pieces go and the new show, in the same frame (no gap, no doubled road).
+	DropChunk(Chunk);
+	Chunk.Year = G.Year;
+	for (TWeakObjectPtr<UPrimitiveComponent>& P : G.NewParts) { if (UPrimitiveComponent* C = P.Get()) { C->SetVisibility(true); Chunk.Parts.Add(C); } }
+	G.NewParts.Reset();
+	return true;
 }

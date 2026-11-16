@@ -57,7 +57,6 @@ if (M !== 'newgame') {
     ['lines', 'Lines'], ['bus', 'Vehicles'], ['finances', 'Money'], '-', ['map', 'Map'], ['demand', 'Demand']];
   add(`<div class="dock pane abs">${dock.map(d => d === '-' ? '<div class="gap"></div>' :
     `<div class="it ${M === 'build' && d[2] === 'rail' ? 'on' : ''} ${M === 'train' && d[1] === 'Vehicles' ? 'on' : ''}">${icon(d[0], 20)}<span>${d[1]}</span></div>`).join('')}</div>`);
-  add(`<div class="mini pane abs"><div></div></div>`);
 }
 if (M === 'calm') { places(); }
 if (M === 'build') {
@@ -78,7 +77,7 @@ if (M === 'build') {
   const S = SCENES.build;
   if (S.pointer) pointer(S.pointer.x, S.pointer.y, '£14,720', 'curve 620 m, 160 km/h');
   add(`<div class="strip pane" style="left:50%;transform:translateX(-50%);bottom:72px">${icon('track', 16, 'acc')}<span class="b6">Track</span><span class="b6">1,840 m</span><span class="t2">climbs 12 m · steepest 1 in 48</span><span class="sep-v"></span><span class="t2"><span style="color:#C8964A">●</span> embankment 220 m</span><span class="t2"><span style="color:#7FA7CF">●</span> bridge 64 m</span><span class="sep-v"></span><span class="b6 acc">£14,720</span><span class="t3">Let go to build · right-click to cancel</span></div>`);
-  guideCard(null, null, 0, 'Press beside Madderbridge, drag towards Long Lingholt and let go.', '');
+  guideCard(null, null, 0, 'Start on the open station ground by the middle of Madderbridge and drag towards Long Lingholt.', '');
   const g = document.querySelector('.guide'); g.style.left = '50%'; g.style.transform = 'translateX(-50%)'; g.style.bottom = '122px';
   document.querySelector('.tool.on').classList.add('lit');
 }

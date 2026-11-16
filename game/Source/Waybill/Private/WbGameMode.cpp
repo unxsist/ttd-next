@@ -3,6 +3,7 @@
 #include "PipelineStateCache.h"
 #include "WbGraphics.h"
 #include "WbProfile.h"
+#include "UObject/UObjectGlobals.h"
 #include "WbAudio.h"   // sound
 #include "WbFuture.h"   // future (look)
 #include "WbCamera.h"
@@ -181,6 +182,23 @@ void AWbGameMode::ApplyRendererSettings()
 void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
+	{
+		// perf-cpu: each garbage collection's time in the log and the CSV (Wb/GcMs): the frames of 75-190 ms no system's
+		// scope explained came about once a minute, as the collections do
+		static bool bGcHooked = false;
+		static double GcStart = 0.0;
+		if (!bGcHooked)
+		{
+			bGcHooked = true;
+			FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddLambda([]() { GcStart = FPlatformTime::Seconds(); });
+			FCoreUObjectDelegates::GetPostGarbageCollect().AddLambda([]()
+			{
+				const double Ms = (FPlatformTime::Seconds() - GcStart) * 1000.0;
+				UE_LOG(LogWb, Display, TEXT("LogWb: gc: a garbage collection took %.1f ms on the game thread"), Ms);
+				CSV_CUSTOM_STAT(Wb, GcMs, float(Ms), ECsvCustomStatOp::Set);
+			});
+		}
+	}
 	const TCHAR* Cmd = FCommandLine::Get();
 	if (GEngine && !FParse::Param(Cmd, TEXT("screenmessages")))
 	{

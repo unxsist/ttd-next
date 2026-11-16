@@ -213,11 +213,25 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	auto UnitName = [](const FString& N) { int32 Sp = INDEX_NONE; return N.FindChar(TEXT(' '), Sp) ? N.Left(Sp) : N; };
 	// ---- the chips: what it is for (duties on sale here, engines first), then the toggles
 	TArray<FString> Duties;
-	for (const FWbVmStock& St : Model.Stock)
+	TMap<FString, int32> DutyCount;      // models on sale in each duty (a unit or a model with cargo variants counts once)
+	TMap<FString, int32> DutyFirst;      // a duty with nothing on sale yet: the year its first model comes
 	{
-		if (St.bTender || St.Mode != Depot->Mode || !St.OnSale(Year)) { continue; }
-		const FString Du = DutyOf(St);
-		if (!Duties.Contains(Du)) { Duties.Add(Du); }
+		TSet<FString> Counted;
+		for (const FWbVmStock& St : Model.Stock)
+		{
+			if (St.bTender || St.Mode != Depot->Mode) { continue; }
+			const FString Du = DutyOf(St);
+			if (St.OnSale(Year))
+			{
+				if (!Duties.Contains(Du)) { Duties.Add(Du); }
+				const FString Stem = UnitStem(St.Id);
+				const FString Key = Du + TEXT("/") + (!Stem.IsEmpty() ? Stem : ModelName(St.Name));
+				if (!Counted.Contains(Key)) { Counted.Add(Key); DutyCount.FindOrAdd(Du) += 1; }
+			}
+			else if (St.YearFrom > Year) { int32& First = DutyFirst.FindOrAdd(Du, St.YearFrom); First = FMath::Min(First, St.YearFrom); }
+		}
+		// fleet: a job with nothing on sale but something coming is a greyed chip ("Express · from 1976")
+		for (const auto& Fi : DutyFirst) { if (!DutyCount.Contains(Fi.Key) && !Duties.Contains(Fi.Key)) { Duties.Add(Fi.Key); } }
 	}
 	static const TCHAR* const DutyOrder[] = { TEXT("express"), TEXT("high_speed"), TEXT("maglev"), TEXT("local"), TEXT("suburban"), TEXT("mixed"), TEXT("freight"), TEXT("trip"), TEXT("engine"),
 		TEXT("coach"), TEXT("mail"), TEXT("wagon"), TEXT("town_bus"), TEXT("coach_road"), TEXT("lorry"), TEXT("passenger"), TEXT("freight_water"), TEXT("airliner") };
@@ -247,57 +261,69 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 			static const TCHAR* const Fallback[] = { TEXT("mixed"), TEXT("express"), TEXT("local"), TEXT("suburban"), TEXT("freight"), TEXT("trip") };
 			for (const TCHAR* Fb : Fallback) { if (Duties.Contains(Want)) { break; } Want = Fb; }
 		}
-		if (!Duties.Contains(Want) && Duties.Num() > 0) { Want = Duties[0]; }
+		if ((!Duties.Contains(Want) || !DutyCount.Contains(Want)) && Duties.Num() > 0) { Want = Duties[0]; for (const FString& Du : Duties) { if (DutyCount.Contains(Du)) { Want = Du; break; } } }
 		if (RosterDutyFor != Win.Key || RosterDutyEngine != bHasEngine || RosterDuty.IsEmpty() || !Duties.Contains(RosterDuty)) { RosterDuty = Want; }
 		RosterDutyFor = Win.Key; RosterDutyEngine = bHasEngine;
 	}
+	bool bDutyOnSale = DutyCount.Contains(RosterDuty);
 	{
 		const FWbFont Fc = FWbFont::W(500, 12.0f);
 		float Cx = L;
-		auto RosterChip = [&](uint32 Cid, const FString& Label, bool bOn, const TCHAR* Icon) -> bool
+		const FWbFont Fn = FWbFont::W(500, 11.0f);
+		auto RosterChip = [&](uint32 Cid, const FString& Label, bool bOn, const FString& Count, bool bGrey) -> bool
 		{
-			const float Cw = 10.0f + (Icon ? 18.0f : 0.0f) + D.TextW(Label, Fc) + 10.0f;
+			const float Nw = Count.IsEmpty() ? 0.0f : D.TextW(Count, Fn) + 6.0f;
+			const float Cw = 10.0f + D.TextW(Label, Fc) + Nw + 10.0f;
 			if (Cx + Cw > Rr) { Cx = L; Y += 26.0f; }
 			const FWbRect C(Cx, Y, Cw, 22.0f);
 			bool bCHover = false;
 			const bool bClicked = Click(Cid, C, &bCHover);
 			Mark(TEXT("roster:") + Label, C);
-			D.Fill(C, bOn ? P->Select : bCHover ? P->Hover : P->Raise, 4.0f);
-			if (Icon) { Ico(Icon, C.X + 8.0f, C.Y + 4.0f, 14.0f, bOn ? P->AccentText : P->Text2); }
-			RowText(D, C.X + 10.0f + (Icon ? 18.0f : 0.0f), C.Y, 22.0f, Label, Fc, bOn ? P->AccentText : P->Text2);
+			D.Fill(C, bOn ? P->Select : bCHover ? P->Hover : bGrey ? FWbCol() : P->Raise, 4.0f);
+			if (bGrey && !bOn) { D.Stroke(C, P->Line, 4.0f); }
+			const FWbCol Ink = bOn ? P->AccentText : bGrey ? P->Text3 : P->Text2;
+			const float Lw = RowText(D, C.X + 10.0f, C.Y, 22.0f, Label, Fc, Ink);
+			if (!Count.IsEmpty()) { RowText(D, C.X + 10.0f + Lw + 6.0f, C.Y, 22.0f, Count, Fn, bOn ? P->AccentText.MulA(0.75f) : P->Text3); }
 			Cx += Cw + 4.0f;
 			return bClicked;
 		};
+		// fleet: each job with its count of models ("Freight 3"); a job with nothing on sale yet greyed with its year
 		for (int32 k = 0; k < Duties.Num(); ++k)
 		{
-			if (RosterChip(MakeId(Win.Id, 900 + k), DutyName(Duties[k]), Duties[k] == RosterDuty, nullptr)) { RosterDuty = Duties[k]; }
+			const int32* Cnt = DutyCount.Find(Duties[k]);
+			const int32* First = DutyFirst.Find(Duties[k]);
+			const FString Count = Cnt ? FString::FromInt(*Cnt) : First ? FString::Printf(TEXT("from %d"), *First) : FString();
+			if (RosterChip(MakeId(Win.Id, 900 + k), DutyName(Duties[k]), Duties[k] == RosterDuty, Count, !Cnt)) { RosterDuty = Duties[k]; }
 		}
 		Y += 28.0f;
-		// What it carries, for goods: one chip per cargo on sale in this duty.
+		bDutyOnSale = DutyCount.Contains(RosterDuty);
+		// What it carries, for goods: the cargoes of this duty (on sale, or coming when the duty has nothing on sale yet).
 		TArray<TPair<FString, FString>> Kinds2;
 		for (const FWbVmStock& St : Model.Stock)
 		{
-			if (St.bTender || St.Mode != Depot->Mode || !St.OnSale(Year) || DutyOf(St) != RosterDuty || !Carries(St)) { continue; }
+			if (St.bTender || St.Mode != Depot->Mode || (bDutyOnSale && !St.OnSale(Year)) || DutyOf(St) != RosterDuty || !Carries(St)) { continue; }
 			if (!Kinds2.ContainsByPredicate([&](const TPair<FString, FString>& K2) { return K2.Key == St.Cargo; })) { Kinds2.Add(TPair<FString, FString>(St.Cargo, St.CargoName)); }
 		}
 		if (Kinds2.Num() > 1)
 		{
+			// fleet: a compact "Carries" list opening on the line's cargo (a coal line on Coal), not three lines of chips
+			const FWbVmLine* For = DraftLine.IsEmpty() ? nullptr : Model.Line(DraftLine);
+			const bool bLineCargo = For && Kinds2.ContainsByPredicate([&](const TPair<FString, FString>& K2) { return K2.Key == For->Cargo; });
+			if (RosterCargoFor != DraftLine + TEXT("/") + RosterDuty) { RosterCargoFor = DraftLine + TEXT("/") + RosterDuty; if (bLineCargo) { RosterCargo = For->Cargo; } }
 			if (RosterCargo.IsEmpty() || !Kinds2.ContainsByPredicate([&](const TPair<FString, FString>& K2) { return K2.Key == RosterCargo; })) { RosterCargo = Kinds2[0].Key; }
-			Cx = L;
-			for (int32 k = 0; k < Kinds2.Num(); ++k)
-			{
-				if (RosterChip(MakeId(Win.Id, 600 + k), Kinds2[k].Value, Kinds2[k].Key == RosterCargo, *IconOr(Kinds2[k].Key, TEXT("goods")))) { RosterCargo = Kinds2[k].Key; }
-			}
-			Y += 28.0f;
+			TArray<FString> Names;
+			int32 At = 0;
+			for (int32 k = 0; k < Kinds2.Num(); ++k) { Names.Add(Kinds2[k].Value); if (Kinds2[k].Key == RosterCargo) { At = k; } }
+			RowText(D, L, Y, 24.0f, TEXT("Carries"), FWbFont::W(500, 12.0f), P->Text2);
+			const FWbRect Cr(L + 60.0f, Y, 170.0f, 24.0f);
+			Mark(TEXT("roster:cargo"), Cr);
+			if (Select(MakeId(Win.Id, 600), Cr, Names, At)) { RosterCargo = Kinds2[FMath::Clamp(At, 0, Kinds2.Num() - 1)].Key; }
+			Y += 30.0f;
 		}
 		else if (Kinds2.Num() == 1) { RosterCargo = Kinds2[0].Key; }
 	}
 	// ---- the sort, and the two toggles for what is not on sale
 	{
-		static const TArray<FString> SortNames = { TEXT("Best first"), TEXT("Fastest"), TEXT("Most it carries"), TEXT("Cheapest"), TEXT("Cheapest to run"), TEXT("Most reliable"), TEXT("Newest") };
-		const FWbRect Sr(Rr - 150.0f, Y, 150.0f, 24.0f);
-		Mark(TEXT("roster:sort"), Sr);
-		Select(MakeId(Win.Id, 950), Sr, SortNames, RosterSort);
 		bool bH1 = false, bH2 = false;
 		const FWbFont Ft = FWbFont::W(500, 11.0f);
 		const FWbRect T1(L, Y + 2.0f, 16.0f + D.TextW(TEXT("Coming"), Ft) + 8.0f, 20.0f);
@@ -330,7 +356,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbVmStock& St = Model.Stock[i];
 		if (St.bTender || St.Mode != Depot->Mode || DutyOf(St) != RosterDuty) { continue; }
 		const bool bOn = St.OnSale(Year), bComing = St.YearFrom > Year, bGone = St.YearTo > 0 && St.YearTo < Year;
-		if (!bOn && !(bComing && bRosterComing) && !(bGone && bRosterGone)) { continue; }
+		if (!bOn && !(bComing && (bRosterComing || !bDutyOnSale)) && !(bGone && bRosterGone)) { continue; }
 		if (Carries(St) && !RosterCargo.IsEmpty() && St.Cargo != RosterCargo) { continue; }
 		const FString Stem = UnitStem(St.Id);
 		const FString Key = !Stem.IsEmpty() ? TEXT("unit:") + Stem : ModelName(St.Name) + TEXT("|") + St.Cargo;
@@ -417,6 +443,35 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		RowText(D, L, Y, 22.0f, TEXT("Nothing of this kind is on sale this year."), Small, P->Text3);
 		Y += 26.0f;
 	}
+	// fleet's review: the numbers in columns, right-aligned, the header sorts (again: back to best first).
+	// Columns from the right: the pin (28), reliability, a year to run, price, carries (or power), top speed.
+	const float CRel = Rr - 30.0f, CRun = CRel - 50.0f, CPrice = CRun - 74.0f, CCarry = CPrice - 80.0f, CSpeed = CCarry - 78.0f;
+	const float NameR = CSpeed - 62.0f - 8.0f;
+	if (RosterRows.Num() > 0)
+	{
+		struct FCol { const TCHAR* Name; float Right; float Wd; int32 Sort; const TCHAR* Tip; };
+		const FCol Cols[] = {
+			{ TEXT("Speed"), CSpeed, 62.0f, 1, TEXT("Top speed. Click to sort, fastest first.") },
+			{ TEXT("Carries"), CCarry, 74.0f, 2, TEXT("What it carries, or an engine's power. Click to sort, most first.") },
+			{ TEXT("Price"), CPrice, 70.0f, 3, TEXT("To buy, and under it the price per seat or tonne. Click to sort, cheapest first.") },
+			{ TEXT("A year"), CRun, 70.0f, 4, TEXT("What it costs to run a year. Click to sort, cheapest first.") },
+			{ TEXT("Reliable"), CRel, 46.0f, 5, TEXT("How rarely it breaks down. Click to sort, most reliable first.") } };
+		const FWbFont Fh = FWbFont::W(600, 10.0f, 0.02f);
+		RowText(D, L + 24.0f, Y, 18.0f, RosterSort == 0 ? FString(TEXT("Best first")) : FString(TEXT("Model")), Fh, P->Text3);
+		for (int32 c = 0; c < UE_ARRAY_COUNT(Cols); ++c)
+		{
+			const FCol& Cl = Cols[c];
+			const FWbRect Hr(Cl.Right - Cl.Wd, Y, Cl.Wd, 18.0f);
+			bool bHh = false;
+			Mark(FString(TEXT("roster:sort:")) + Cl.Name, Hr);
+			if (Click(MakeId(Win.Id, 940 + c), Hr, &bHh)) { RosterSort = RosterSort == Cl.Sort ? 0 : Cl.Sort; }
+			const bool bOnCol = RosterSort == Cl.Sort;
+			RowTextRight(D, Cl.Right - (bOnCol ? 12.0f : 0.0f), Y, 18.0f, Cl.Name, Fh, bOnCol ? P->Text : bHh ? P->Text2 : P->Text3);
+			if (bOnCol) { Ico(TEXT("chevron_down"), Cl.Right - 11.0f, Y + 4.0f, 10.0f, P->Text); }
+			if (bHh) { Tip(Hr, FWbTip{ Cl.Name, FString(), Cl.Tip }); }
+		}
+		Y += 20.0f;
+	}
 	for (int32 r = 0; r < RosterRows.Num(); ++r)
 	{
 		const int32 i = RosterRows[r].i;
@@ -447,47 +502,77 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FString Stem = UnitStem(St.Id);
 		const bool bUnit = !Stem.IsEmpty() && UnitParts(Stem, Unit);
 		int64 Price = St.Price + (Tender ? Tender->Price : 0);
-		int32 UnitSeats = 0;
-		if (bUnit) { Price = 0; for (const FWbVmStock* U : Unit) { Price += U->Price; if (U->Cargo == TEXT("passengers")) { UnitSeats += U->Capacity; } } }
+		int64 Running = St.Running + (Tender ? Tender->Running : 0);
+		int32 UnitSeats = 0, UnitMm = 0;
+		if (bUnit) { Price = 0; Running = 0; for (const FWbVmStock* U : Unit) { Price += U->Price; Running += U->Running; UnitMm += U->LengthMm; if (U->Cargo == TEXT("passengers")) { UnitSeats += U->Capacity; } } }
 		const FWbCol Ink = bOnSale ? P->Text : P->Text3, Ink2 = bOnSale ? P->Text2 : P->Text3;
 		// The icon says what it carries: an engine by what drives it, passengers, mail, or the goods of a wagon.
 		const FString Icon = St.Role == TEXT("engine") ? (St.Traction == TEXT("electric") ? FString(TEXT("electric")) : St.Traction == TEXT("diesel") ? FString(TEXT("diesel")) : St.Traction == TEXT("maglev") ? FString(TEXT("maglev")) : FString(TEXT("steam")))
 			: St.Role == TEXT("van") ? FString(TEXT("mail")) : St.Role == TEXT("wagon") ? St.Cargo : FString(TEXT("passengers"));
 		Ico(Icon, L, Y + 6.0f, 16.0f, Ink2);
+		// ---- the name and its marks, then the second line (character, years, what it needs, the maker)
+		D.PushClip(FWbRect(L + 24.0f, Y, NameR - L - 24.0f, 40.0f));
 		float Tx = L + 24.0f;
-		Tx += RowText(D, Tx, Y + 1.0f, 20.0f, bUnit ? FString::Printf(TEXT("%s, %d-car unit"), *UnitName(St.Name), Unit.Num()) : ModelName(St.Name), Name, Ink) + 8.0f;
+		Tx += RowText(D, Tx, Y + 1.0f, 20.0f, bUnit ? UnitName(St.Name) : ModelName(St.Name), Name, Ink) + 8.0f;
 		// The marks: new for two years after it goes on sale, leaving from a year before its last; coming with its year.
 		if (bOnSale && St.YearFrom > 0 && Year - St.YearFrom < 2) { Badge(Tx, Y + 4.0f, TEXT("new"), 0); Tx += BadgeWidth(TEXT("new")) + 6.0f; }
-		if (bOnSale && St.YearTo > 0 && St.YearTo - Year <= 1) { Badge(Tx, Y + 4.0f, TEXT("leaving"), 3); Tx += BadgeWidth(TEXT("leaving")) + 6.0f; }
+		const bool bLeaving = bOnSale && St.YearTo > 0 && St.YearTo - Year <= 1;
+		if (bLeaving) { Badge(Tx, Y + 4.0f, TEXT("leaving"), 3); Tx += BadgeWidth(TEXT("leaving")) + 6.0f; }
 		if (!bOnSale) { const FString B2 = St.YearFrom > Year ? FString::Printf(TEXT("from %d"), St.YearFrom) : FString(TEXT("no longer sold")); Badge(Tx, Y + 4.0f, B2, 4); Tx += BadgeWidth(B2) + 6.0f; }
-		FString What;
-		if (bUnit) { What = FString::Printf(TEXT("%d %s · %d seats"), Unit[0]->TopSpeed, *Model.SpeedUnit, UnitSeats); }
-		else if (St.Role == TEXT("engine")) { What = FString::Printf(TEXT("%d %s · %d kW%s"), St.TopSpeed, *Model.SpeedUnit, St.PowerKw, Tender ? TEXT(" · with tender") : TEXT("")); }
-		else if (St.Unit == TEXT("tonne")) { What = FString::Printf(TEXT("%d t of %s"), St.Capacity, *St.CargoName.ToLower()); }
-		else { What = FString::Printf(TEXT("%d %s"), St.Capacity, *(St.Unit + TEXT("s"))); }
-		if (St.Mode != 0 && St.TopSpeed > 0 && St.Role != TEXT("engine")) { What += FString::Printf(TEXT(" · %d %s"), St.TopSpeed, *Model.SpeedUnit); }
-		RowText(D, Tx + 2.0f, Y + 1.0f, 20.0f, What, Small, Ink2);
-		// The second line: its character, years on sale, the track it needs, what it costs to run, its maker.
 		TArray<FString> Bits;
 		if (bOnSale)
 		{
-			TArray<FString> Ch;
+			// fleet: every row a character, at most a few words, from where it stands among the rows shown
 			const int32 Sp = ThirdOf(Speeds, St.TopSpeed), Pr = ThirdOf(Prices, int32(St.Price)), Rn = ThirdOf(Runs, int32(St.Running));
-			if (Sp > 0) { Ch.Add(TEXT("fast")); } else if (Sp < 0) { Ch.Add(TEXT("slow")); }
-			if (Pr > 0) { Ch.Add(TEXT("dear")); } else if (Pr < 0) { Ch.Add(TEXT("cheap")); }
-			if (Ch.Num() < 2 && Rn < 0) { Ch.Add(TEXT("cheap to run")); }
-			if (Ch.Num() > 0) { Bits.Add(FString::Join(Ch, TEXT(", "))); }
+			FString Ch;
+			if (Pr < 0 && Rn < 0) { Ch = Sp > 0 ? TEXT("fast and cheap all round") : TEXT("cheap all round"); }
+			else
+			{
+				TArray<FString> Words;
+				if (Sp > 0) { Words.Add(TEXT("fast")); } else if (Sp < 0) { Words.Add(TEXT("slow")); }
+				if (Pr > 0) { Words.Add(TEXT("dear")); } else if (Pr < 0) { Words.Add(TEXT("cheap to buy")); }
+				if (Words.Num() < 2 && Rn < 0) { Words.Add(TEXT("cheap to run")); } else if (Words.Num() < 2 && Rn > 0) { Words.Add(TEXT("dear to run")); }
+				Ch = Words.Num() > 0 ? FString::Join(Words, TEXT(", ")) : FString(TEXT("all-rounder"));
+			}
+			Bits.Add(Ch);
 		}
-		const FString Yrs = Years(St);
-		if (!Yrs.IsEmpty()) { Bits.Add(Yrs); }
+		if (bLeaving && !St.Successor.IsEmpty())
+		{
+			if (const FWbVmStock* Next = StockById(St.Successor)) { Bits.Add(FString::Printf(TEXT("Replaced by %s (%d)"), *(UnitStem(Next->Id).IsEmpty() ? ModelName(Next->Name) : UnitName(Next->Name)), Next->YearFrom)); }
+		}
+		else
+		{
+			const FString Yrs = Years(St);
+			if (!Yrs.IsEmpty()) { Bits.Add(Yrs); }
+		}
+		if (bUnit)
+		{
+			Bits.Add(Set.Units == 1 ? FString::Printf(TEXT("%d cars, %d yd"), Unit.Num(), FMath::RoundToInt(UnitMm / 914.4f)) : FString::Printf(TEXT("%d cars, %d m"), Unit.Num(), FMath::RoundToInt(UnitMm / 1000.0f)));
+			Bits.Add(TEXT("add middle cars in the train below"));
+		}
 		if (St.Needs > 0 && St.Needs < 4) { Bits.Add(NeedsText[St.Needs]); }
 		if (!St.NeedsText.IsEmpty()) { Bits.Add(St.NeedsText); }
-		Bits.Add(WbFmt::Money(St.Running + (Tender ? Tender->Running : 0)) + TEXT(" a year to run"));
+		if (Tender) { Bits.Add(TEXT("with its tender")); }
 		if (!St.Maker.IsEmpty()) { Bits.Add(St.Maker); }
 		D.TextBox(L + 24.0f, Y + 21.0f, 15.0f, FString::Join(Bits, TEXT(" · ")), FWbFont::W(400, 11.0f), P->Text3);
-		RowTextRight(D, Rr - 54.0f, Y, 40.0f, WbFmt::Money(Price), Name, Ink);
-		if (bOnSale) { Ico(TEXT("plus"), Rr - 46.0f, Y + 13.0f, 14.0f, bHover ? P->AccentText : P->Text3); }
-		if (bHover) { Tip(R, FWbTip{ St.Name, FString(), bOnSale ? TEXT("Click to add it to the train.") : TEXT("Not on sale this year."), FString::Printf(TEXT("Lasts|%d years"), St.LifeYears) }); }
+		D.PopClip();
+		// ---- the columns
+		const int32 Cap = bUnit ? UnitSeats : St.Capacity;
+		const FString Per = bUnit || St.Cargo == TEXT("passengers") ? FString(TEXT("seat")) : St.Unit == TEXT("tonne") ? FString(TEXT("t")) : St.Unit;
+		FString Carry;
+		if (St.Role == TEXT("engine") && !bUnit) { Carry = FString::Printf(TEXT("%d kW"), St.PowerKw); }
+		else if (Per == TEXT("t")) { Carry = FString::Printf(TEXT("%d t"), Cap); }
+		else if (Per == TEXT("seat")) { Carry = FString::Printf(TEXT("%d seats"), Cap); }
+		else { Carry = FString::Printf(TEXT("%d %ss"), Cap, *Per); }
+		const int32 Speed = bUnit ? Unit[0]->TopSpeed : St.TopSpeed;
+		const FWbFont Num = FWbFont::W(500, 12.0f);
+		RowTextRight(D, CSpeed, Y + 1.0f, 20.0f, Speed > 0 ? FString::Printf(TEXT("%d %s"), Speed, *Model.SpeedUnit) : FString(TEXT("—")), Num, RosterSort == 1 ? Ink : Ink2);
+		RowTextRight(D, CCarry, Y + 1.0f, 20.0f, Carry, Num, RosterSort == 2 ? Ink : Ink2);
+		RowTextRight(D, CPrice, Y + 1.0f, 20.0f, WbFmt::Money(Price), Name, Ink);
+		if (Cap > 0 && !(St.Role == TEXT("engine") && !bUnit)) { RowTextRight(D, CPrice, Y + 21.0f, 15.0f, WbFmt::Money(Price / FMath::Max(1, Cap)) + TEXT(" / ") + Per, FWbFont::W(400, 11.0f), P->Text3); }
+		RowTextRight(D, CRun, Y + 1.0f, 20.0f, WbFmt::Money(Running), Num, RosterSort == 4 ? Ink : Ink2);
+		RowTextRight(D, CRel, Y + 1.0f, 20.0f, FString::Printf(TEXT("%d%%"), St.Reliability / 10), Num, RosterSort == 5 ? Ink : Ink2);
+		if (bHover) { Tip(R, FWbTip{ St.Name, FString(), bOnSale ? (bUnit ? TEXT("Click to take this unit: the whole train.") : TEXT("Click to add it to the train.")) : TEXT("Not on sale this year."), FString::Printf(TEXT("Lasts|%d years"), St.LifeYears) }); }
 		if (bAdd)
 		{
 			// Night 3: a bus, a lorry, a ship or an aircraft is the whole vehicle: choosing one replaces the choice.
@@ -526,17 +611,18 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (Depot->Mode != 0) { bEngine = true; Top = St->TopSpeed; }      // night 3: it drives, sails or flies itself
 	}
 	static const TCHAR* const WhatIs[4] = { TEXT("The train"), TEXT("The bus or lorry"), TEXT("The ship"), TEXT("The aircraft") };
-	D.Text(L, Y + 14.0f, WhatIs[FMath::Min<int32>(Depot->Mode, 3)], Head, P->Text2);
-	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, (Set.Units == 1 ? FString::Printf(TEXT("%d yd long"), FMath::RoundToInt(LengthMm / 914.4f)) : FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f))), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
-	Y += 22.0f;
 	if (Draft.Num() == 0)
 	{
-		static const TCHAR* const Pick[4] = { TEXT("Click an engine above, then coaches, vans or wagons."), TEXT("Click a bus or a lorry above."), TEXT("Click a ship above."), TEXT("Click an aircraft above.") };
+		// fleet: nothing picked yet: one line, not an empty section
+		static const TCHAR* const Pick[4] = { TEXT("Click an engine or a unit above to start the train."), TEXT("Click a bus or a lorry above."), TEXT("Click a ship above."), TEXT("Click an aircraft above.") };
 		RowText(D, L, Y, 22.0f, Pick[FMath::Min<int32>(Depot->Mode, 3)], Small, P->Text3);
 		Y += 22.0f;
 	}
 	else
 	{
+		D.Text(L, Y + 14.0f, WhatIs[FMath::Min<int32>(Depot->Mode, 3)], Head, P->Text2);
+		RowTextRight(D, Rr, Y, 20.0f, (Set.Units == 1 ? FString::Printf(TEXT("%d yd long"), FMath::RoundToInt(LengthMm / 914.4f)) : FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f))), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
+		Y += 22.0f;
 		DrawConsist(MakeId(Win.Id, 800), L, Y, Inner, Draft, &Draft);
 		Y += 18.0f + 6.0f;
 		TArray<FString> Parts;
@@ -767,6 +853,27 @@ float FWbUi::BuildLinesReal(FWbWindow& Win, float X, float Y0, float Wd)
 		RowTextRight(D, ColX[4] - 6.0f, Y, Rh, WbFmt::Money(NowR, true), Cell, NowR > 0 ? P->Pos : NowR < 0 ? P->Neg : P->Text3);
 		RowTextRight(D, ColX[5] - 10.0f, Y, Rh, WbFmt::Money(LastR, true), Cell, LastR > 0 ? P->Pos : LastR < 0 ? P->Neg : P->Text3);
 		Y += 24.0f;
+		// Night 4: a train of the line that cannot reach its next stop: said under the line, with the way to the gap.
+		const FWbVmVehicle* Lost = Model.Vehicles.FindByPredicate([&](const FWbVmVehicle& V) { return V.LineId == L.Id && V.State == TEXT("lost"); });
+		if (Lost)
+		{
+			const FWbRect Lr(X, Y, Wd, 24.0f);
+			D.Fill(Lr, P->Neg.MulA(0.08f));
+			Ico(TEXT("warning"), X + 12.0f, Y + 4.0f, 14.0f, P->Neg);
+			const FWbTip Tg{ TEXT("Show the gap"), FString(), TEXT("Takes the camera to where the track breaks.") };
+			const float Bw = BtnWidth(TEXT("Show the gap"), nullptr, nullptr, 0);
+			D.PushClip(FWbRect(X + 35.0f, Y, Wd - 35.0f - Bw - 16.0f, 24.0f));
+			RowText(D, X + 35.0f, Y, 23.0f, Lost->Name + TEXT(" · ") + Lost->StateText, FWbFont::W(500, 12.0f), P->Neg);
+			D.PopClip();
+			if (Btn(MakeId(Win.Id, 500 + r), FWbRect(X + Wd - 8.0f - Bw, Y + 1.0f, Bw, 22.0f), TEXT("Show the gap"), nullptr, EWbBtn::Default, &Tg, nullptr, 0))
+			{
+				FWbUiAction A;
+				A.Type = EWbAct::ShowGap; A.A = Lost->Id;
+				Act(A);
+			}
+			HLine(X, Y + 23.0f, Wd, P->Line);
+			Y += 24.0f;
+		}
 	}
 	{
 		D.Fill(FWbRect(X, Y, Wd, 24.0f), P->Well);

@@ -25,6 +25,23 @@ DEFINE_LOG_CATEGORY_STATIC(LogWbSim, Log, All);
 namespace
 {
 	/**
+	 * roads-engine: the ground kind the land, its plants and its painting read for a tile: a road the core laid (the region's,
+	 * a town's new street, the player's) on a tile whose own ground is still grass reads as a street (a lane for class 1),
+	 * as the county maps paint theirs, so nothing grows through it and the ground draws its band. A motorway's corridor
+	 * (class 5 without arms) keeps its ground: its verges grow.
+	 */
+	uint8 RoadGround(const wb::Tile& T)
+	{
+		const uint8 Cls = wb::road_class(T.road);
+		if (Cls == 0 || T.ground == uint8(wb::Ground::Water) || wb::road_edges(T.road) == 0) { return T.ground; }
+		if (T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::LaneDirt) || T.ground == uint8(wb::Ground::Paving)) { return T.ground; }
+		return uint8(Cls <= 1 ? wb::Ground::LaneDirt : wb::Ground::RoadCobble);
+	}
+}
+
+namespace
+{
+	/**
 	 * rail (the decades): the core's yard on a tile (docs/core/api.md 17.5), where it is open ground: a yard means
 	 * nothing under a road, track, a station or depot, a building or a site (blocked or with a formation), trees or water.
 	 */
@@ -135,6 +152,17 @@ struct FWbSimBridge::FImpl
 	bool bSeenAny = false;
 	FWbSimThread Thread;
 	uint32 TickAtStart = 0;
+	// vehicles-engine (night 4): every tick's snapshot of the last 16 ticks (half a second at 1x; the trains' views make each one a few MB on a big network), written by the simulation thread
+	mutable FCriticalSection RingLock;
+	TArray<std::shared_ptr<const wb::Snapshot>> Ring;
+	void Remember(std::shared_ptr<const wb::Snapshot> S)
+	{
+		if (!S) { return; }
+		FScopeLock Lock(&RingLock);
+		if (Ring.Num() > 0 && Ring.Last() && Ring.Last()->tick >= S->tick) { if (Ring.Last()->tick == S->tick) { return; } Ring.Reset(); }
+		Ring.Add(MoveTemp(S));
+		if (Ring.Num() > 16) { Ring.RemoveAt(0, Ring.Num() - 16, EAllowShrinking::No); }
+	}
 	TFuture<void> SaveTask;   // big maps and memory: an autosave being encoded and written off the game thread
 
 	/** Keeps the terrain in step with the map. Game thread. */
@@ -331,12 +359,12 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 		{
 			const wb::Tile& T = Map.tile(X, Y);
 			const int32 I = Y * M.W + X;
-			M.Ground[I] = T.ground;
+			M.Ground[I] = RoadGround(T);   // roads-engine: a road tile reads as the road it is
 			M.GroundVar[I] = T.ground_var;
 			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
 			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
 			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
-				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
+				|| M.Ground[I] == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
 			M.Flat[I] = bBuilt ? 1 : 0;
 			M.Formation[I] = T.formation;
 			M.FormationLevel[I] = T.formation_level;
@@ -413,6 +441,31 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 	OutStructures.Reset();
 	wb::present::TrackGeometry Geo;
 	wb::present::build_track_geometry(Snap->map->map, &Impl->Terrain, wb::present::GeometryOptions(), Geo);
+	FillTrack(Geo, OutLines, OutStructures);
+	Impl->TrackLines = OutLines;
+	Impl->TrackStructures = OutStructures;
+	Impl->TrackRev = Snap->map->track_revision;
+	Impl->bHaveTrack = true;
+}
+
+bool FWbSimBridge::HasTrackNow() const
+{
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Sim ? Impl->Sim->snapshot() : nullptr;
+	return Impl->bHaveTrack && Snap && Snap->map && Snap->map->track_revision == Impl->TrackRev;
+}
+
+void FWbSimBridge::SetTrack(const wb::present::TrackGeometry& Geo, uint32 TrackRevision)
+{
+	WB_SCOPE(SetTrack);
+	FillTrack(Geo, Impl->TrackLines, Impl->TrackStructures);
+	Impl->TrackRev = TrackRevision;
+	Impl->bHaveTrack = true;
+}
+
+void FWbSimBridge::FillTrack(const wb::present::TrackGeometry& Geo, TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures)
+{
+	OutLines.Reset();
+	OutStructures.Reset();
 	OutLines.Reserve(int32(Geo.lines.size()));
 	for (const wb::present::CentreLine& L : Geo.lines)
 	{
@@ -440,10 +493,6 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 		S.X = R.x; S.Y = R.y; S.Tiles = R.tiles; S.Level = R.level;
 		S.PortalA = R.portal_a_m; S.PortalB = R.portal_b_m;
 	}
-	Impl->TrackLines = OutLines;
-	Impl->TrackStructures = OutStructures;
-	Impl->TrackRev = Snap->map->track_revision;
-	Impl->bHaveTrack = true;
 }
 
 uint32 FWbSimBridge::GetTrackRevision() const
@@ -509,12 +558,12 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 		{
 			const wb::Tile& T = Map.tile(X, Y);
 			const int32 I = Y * M.W + X;
-			M.Ground[I] = T.ground;
+			M.Ground[I] = RoadGround(T);   // roads-engine: a road tile reads as the road it is
 			M.GroundVar[I] = T.ground_var;
 			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
 			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
 			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
-				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
+				|| M.Ground[I] == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
 			M.Flat[I] = bBuilt ? 1 : 0;
 			if (M.Building.Num() == M.W * M.H)
 			{
@@ -598,7 +647,11 @@ void FWbSimBridge::Start()
 	Impl->TickAtStart = Impl->Sim->tick();
 	SimSeconds = 0.0;
 	wb::Sim* Sim = Impl->Sim.Get();
-	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim](uint64) { WB_SCOPE(SimTick); Sim->step(1); });   // (the simulation thread: its own column in the profile)
+	FImpl* I = Impl.Get();
+	{ FScopeLock Lock(&I->RingLock); I->Ring.Reset(); }
+	I->Remember(Sim->snapshot());
+	// (the simulation thread: its own column in the profile; each tick's snapshot is kept for the frames that draw it)
+	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim, I](uint64) { WB_SCOPE(SimTick); Sim->step(1); I->Remember(Sim->snapshot()); });
 }
 
 void FWbSimBridge::Stop()
@@ -628,6 +681,26 @@ double FWbSimBridge::AlphaForTick(uint32 SnapshotTick) const
 	// (alpha 0) and T (alpha 1). The frame shows the moment one tick behind the game clock.
 	const double ClockTicks = SimSeconds * double(wb::kTicksPerSecond);
 	return FMath::Clamp(ClockTicks - (double(SnapshotTick) - double(Impl->TickAtStart)), 0.0, 1.0);
+}
+
+std::shared_ptr<const wb::Snapshot> FWbSimBridge::SnapshotForDrawing(double& OutAlpha) const
+{
+	OutAlpha = 1.0;
+	if (!Impl->Thread.IsRunning()) { return nullptr; }
+	const double Delay = DisplayDelayTicks;
+	const double Moment = double(Impl->TickAtStart) + SimSeconds * double(wb::kTicksPerSecond) - Delay;   // absolute ticks
+	const int64 Want = int64(FMath::FloorToDouble(Moment)) + 1;   // the snapshot whose window [tick - 1, tick] holds the moment
+	FScopeLock Lock(&Impl->RingLock);
+	const TArray<std::shared_ptr<const wb::Snapshot>>& R = Impl->Ring;
+	if (R.Num() == 0) { return nullptr; }
+	for (int32 i = R.Num() - 1; i >= 0; --i)
+	{
+		if (int64(R[i]->tick) == Want) { OutAlpha = FMath::Clamp(Moment - double(Want - 1), 0.0, 1.0); return R[i]; }
+	}
+	// Not kept: the simulation is behind the moment (the newest, at its end), or the moment is older than the ring.
+	if (int64(R.Last()->tick) < Want) { OutAlpha = 1.0; return R.Last(); }
+	OutAlpha = 0.0;
+	return R[0];
 }
 
 void FWbSimBridge::Advance(double DeltaSeconds, bool bLockstep)

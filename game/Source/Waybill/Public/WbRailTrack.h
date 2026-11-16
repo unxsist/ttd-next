@@ -62,7 +62,7 @@ public:
 	 * handed to the renderer again (FWbInstanceChunks). A part's random look comes from where it lies,
 	 * never from its line, so a line that grows leaves the parts it already had exactly as they were.
 	 */
-	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry);
+	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const TArray<FIntPoint>* RailTiles = nullptr);   // perf-cpu: RailTiles, the tiles with track, stations and the like (FWbLineside::GetRailTiles), else all are looked at
 	/** rail (the decades): the game's year: from 2040 the guideway is laid with the 2045 Swift kit. */
 	void SetYear(int32 InYear) { Year = InYear; }
 	static bool IsSwiftYear(int32 InYear) { return InYear >= 2040; }

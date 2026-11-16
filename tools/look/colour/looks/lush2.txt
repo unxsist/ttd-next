@@ -1,0 +1,12 @@
+# lush 2: lush 1, deeper still: richer meadow green, more contrast, the shade holding its colour
+ground.grass_tint = 0.80, 0.98, 0.74
+foliage.spring = 1.06, 1.08, 0.66
+foliage2.spring = 0.64, 0.86, 0.76
+grade.saturation = 1.06
+grade.contrast = 1.09
+grade.shadow_saturation = 1.22
+local.shadows = 0.80
+sun.color.spring = 1.0, 0.90, 0.76
+exposure = -0.28
+cover.brightness = 1.10
+air.high.top = 0.10

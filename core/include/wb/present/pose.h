@@ -57,6 +57,9 @@ struct TrainView {
     i32 age_years = 0;        // since it was built, whole calendar years
     i32 life_years = 30;      // its design life
     i32 reliability = 1000;   // per mille, now (it falls with age)
+    // A wreck (state TrainState::Crashed, docs/mechanics/20-train-crashes.md): where it stands, as it stood
+    // (path, head, vehicles), until it is cleared in this many ticks; 0 otherwise.
+    u32 wreck_left = 0;
 };
 
 struct Xform {

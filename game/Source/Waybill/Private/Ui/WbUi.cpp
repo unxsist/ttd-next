@@ -1,4 +1,5 @@
 #include "Ui/WbUi.h"
+#include "Ui/WbUiLang.h"
 #include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 
@@ -41,7 +42,8 @@ FString WbFmt::Pct(float N) { return FString::Printf(TEXT("%d%%"), FMath::RoundT
 FString WbFmt::Date(int32 Day, int32 Month1, int32 Year)
 {
 	static const TCHAR* Names[] = { TEXT("Jan"), TEXT("Feb"), TEXT("Mar"), TEXT("Apr"), TEXT("May"), TEXT("Jun"), TEXT("Jul"), TEXT("Aug"), TEXT("Sep"), TEXT("Oct"), TEXT("Nov"), TEXT("Dec") };
-	return FString::Printf(TEXT("%d %s %d"), Day, Names[FMath::Clamp(Month1 - 1, 0, 11)], Year);
+	static const TCHAR* NamesNl[] = { TEXT("jan"), TEXT("feb"), TEXT("mrt"), TEXT("apr"), TEXT("mei"), TEXT("jun"), TEXT("jul"), TEXT("aug"), TEXT("sep"), TEXT("okt"), TEXT("nov"), TEXT("dec") };
+	return FString::Printf(TEXT("%d %s %d"), Day, (WbLanguage() == TEXT("nl") ? NamesNl : Names)[FMath::Clamp(Month1 - 1, 0, 11)], Year);
 }
 
 // ------------------------------------------------------------------------------------------------ stand-in state

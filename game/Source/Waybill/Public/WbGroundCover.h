@@ -81,6 +81,7 @@ private:
 		TObjectPtr<UInstancedStaticMeshComponent> Components[PlantCount];
 		int32 Instances = 0;
 		bool bGrown = false;    // rail (the decades): on a large map only the chunks round the camera's view are grown
+		double FarSince = -1.0; // perf-cpu: out of range since (kept cover.keep_s: zooming out and in again finds it there)
 	};
 	struct FGrown
 	{

@@ -138,6 +138,9 @@ public:
 	static bool bLaidNarrow;   // roads.narrow, as the kit was last laid (read once a build, not per tile and vehicle)
 	/** roads-engine: the road surfaces are drawn as geometry (FWbRoadSurface): the kit lays only its lamps and trees. */
 	static bool bModulesOff;
+	/** roads-engine: how far the drawn road surfaces lie above the land (vehicles ride on them by as much). */
+	static constexpr double SurfaceLift = 0.08;
+	static double RideLift() { return bModulesOff ? SurfaceLift : 0.0; }
 	/** The module for a tile's edges and the quarter turns (anticlockwise) that fit it; NAME_None when none does. */
 	static FName KindFor(uint8 Edges, int32& OutTurns);
 	int32 Laid() const { return LaidCount; }

@@ -141,6 +141,9 @@ public:
 	// rail (chunks, the decades): the core's functions the game module calls (the core is compiled into this module and
 	// exports nothing itself): which chunks changed (docs/core/api.md 12.1), and how busy the roads are (17.7).
 	static bool ChunkUnchanged(const wb::Map& Now, const wb::Map& Older, wb::i32 CX, wb::i32 CY);
+	/** perf-cpu: the smooth ground (GroundHeight, BuildGeometry's) worked out again round one map chunk from Map (the chunks
+	 *  that changed, a few a frame); false when the map is not the one it was built for in size. */
+	bool RefreshTerrainChunk(const wb::Map& Map, wb::i32 CX, wb::i32 CY);
 	static void RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile);
 	static wb::i32 MotorSharePermille(wb::i32 Year);
 	/** rail (the decades): a big curve's arc for the ghost (docs/core/api.md 8.1, present::curve_line). */
@@ -171,6 +174,11 @@ public:
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
 	/** build-lead: a platform as long as the longest train (build-core, docs/core/api.md 25.9), centred where pointed. */
 	/** build-lead: the signal a click puts on the track (build-core, docs/core/api.md 25.10), and a row along the track between two. */
+	/** build-lead: a drag that joins track within a tile of its end (build-core 25.11), and a passing loop beside a line. */
+	wb::Command DragJoin(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* End = nullptr) const;
+	wb::Command PassingLoop(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why = nullptr) const;
+	/** build-lead: a depot whose door faces the nearest track, with the stub that joins it (build-core 25.13). */
+	wb::tool::DepotPick DepotFacing(const wb::Map& Map, int X, int Y, wb::Edge PointerEdge) const;
 	wb::tool::SignalPick SignalAt(const wb::Map& Map, int XMm, int YMm, bool bBoth) const;
 	wb::Command SignalsBetween(const wb::Map& Map, const wb::tool::SignalPick& From, const wb::tool::SignalPick& To, int Spacing, bool bBoth) const;
 	wb::Command PlatformFor(const wb::Map& Map, int X, int Y, wb::Axis Axis, int LongestTrainMm) const;
@@ -203,7 +211,7 @@ public:
 
 	// ---- Presentation (any thread; const data in, plain data out) ----
 	/** Builds the smooth terrain and all centre lines, junctions and structure runs of a map. */
-	void BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out);
+	void BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out, const wb::Map* Older = nullptr, const std::vector<wb::u32>* RailTiles = nullptr);   // perf-cpu: RailTiles, the tiles that may hold track (all others are not looked at)   // perf-cpu: Older = the map the ground was last built from: only its changed chunks are worked out again
 	/** The core's own smooth ground (with tunnel approach cuts) of the map last given to BuildGeometry. */
 	double GroundHeight(double X, double Y) const;
 	double NaturalGroundHeight(double X, double Y) const;

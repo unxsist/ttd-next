@@ -266,6 +266,10 @@ enum class Err : u16 {
     // Stations that line up (docs/core/api.md 25.12)
     PlatformNotStraight, // platforms run north-south or east-west (a diagonal, a bend or points here)
     PlatformOnCurve,     // a big curve's tiles: a platform stands on straight track clear of the curve
+    // Road layout rules (docs/mechanics/14 section 9)
+    RoadSquare,          // four road tiles in a 2 x 2: they would draw as a paved square
+    RoadJunctionsTouch,  // two junctions joined arm to arm
+    RoadJunctionBend,    // a junction's arm bends (or turns 45 degrees) at once: it runs straight on for a tile first
     Count
 };
 

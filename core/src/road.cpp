@@ -1621,6 +1621,31 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         tc.after.forest_density = 0;
         ch.push_back(tc);
     }
+    // The layout rules (docs/mechanics/14 section 9): no paved squares, junctions apart, a junction's arms straight on
+    // for a tile. A player's road only (the map maker and the road authority tidy their own); a break that was there
+    // before stays allowed, so old maps can still be built on beside it.
+    if (!motorway && c.company < kMaxCompanies && !w.defer_yards && !ch.empty()) {
+        std::vector<std::pair<u32, u16>> after;
+        after.reserve(ch.size());
+        for (const TileChange& tc : ch) after.emplace_back(tc.index, tc.after.road);
+        std::sort(after.begin(), after.end());
+        const auto road_after = [&](i32 qx, i32 qy) -> u16 {
+            if (!m.has_tile(qx, qy)) return 0;
+            const u32 qi = m.tile_index(qx, qy);
+            const auto it = std::lower_bound(after.begin(), after.end(), std::make_pair(qi, static_cast<u16>(0)));
+            return it != after.end() && it->first == qi ? it->second : m.tile_at(qi).road;
+        };
+        const auto road_before = [&](i32 qx, i32 qy) -> u16 { return m.has_tile(qx, qy) ? m.tile(qx, qy).road : static_cast<u16>(0); };
+        for (const TileChange& tc : ch) {
+            const i32 x = m.tile_x(tc.index), y = m.tile_y(tc.index);
+            const RoadLayout l = road_layout_at(road_after, x, y);
+            if (l == RoadLayout::Ok || road_layout_at(road_before, x, y) != RoadLayout::Ok) continue;
+            i32 at = -1;
+            for (std::size_t k = 0; k < plan.items.size(); ++k)
+                if (plan.items[k].x == x && plan.items[k].y == y) at = static_cast<i32>(k);
+            problem(plan, l == RoadLayout::Square ? Err::RoadSquare : (l == RoadLayout::JunctionsTouch ? Err::RoadJunctionsTouch : Err::RoadJunctionBend), x, y, at);
+        }
+    }
     // A motorway's corridor: the tiles within kCorridorMm of its centre line (docs/core/api.md 24.6).
     if (motorway) {
         std::vector<u32> path_tiles;

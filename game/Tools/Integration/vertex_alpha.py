@@ -14,9 +14,24 @@ if not sm:
     sys.exit(0)
 desc = sm.get_static_mesh_description(0)
 n = desc.get_vertex_instance_count()
+# 5.8 has no get_vertex_instance_color on StaticMeshDescription: the colour is the "VertexInstanceColor" attribute
+def colour(i):
+    vid = unreal.VertexInstanceID(i)
+    for name in ("get_vertex_instance_color",):
+        if hasattr(desc, name):
+            return getattr(desc, name)(vid)
+    for name in ("get_vertex_instance_vector4_attribute", "get_vertex_instance_attribute_vector4"):
+        if hasattr(desc, name):
+            return getattr(desc, name)(vid, "VertexInstanceColor", 0)
+    raise AttributeError("no colour reader; candidates: " + ", ".join(m for m in dir(desc) if "attribute" in m or "color" in m))
 alphas, raw, rgb = {}, set(), []
+try:
+    colour(0)
+except Exception as e:
+    unreal.log(f"=== VALPHA {e}")
+    sys.exit(0)
 for i in range(n):
-    c = desc.get_vertex_instance_color(unreal.VertexInstanceID(i))
+    c = colour(i)
     b = round(c.w * 255.0) if hasattr(c, "w") else round(c.a * 255.0)
     alphas[b] = alphas.get(b, 0) + 1
     raw.add(round((c.w if hasattr(c, "w") else c.a) * 255.0, 3))

@@ -500,6 +500,8 @@ std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route,
         cv.radius_mm = static_cast<i32>(r_mm);
         CurveInfo info;
         if (!curve_walk(map, cv, info)) continue;
+        // Not across a platform: the platform stands on straight track (the kink stays; docs/core/api.md 25.12).
+        if (std::any_of(info.pieces.begin(), info.pieces.end(), [&](u32 r) { return map.tile_at(ref_tile(r)).station != 0; })) continue;
         // Its ends on the route: A on the run in, B on the run out.
         std::size_t ia = n + 1;
         std::size_t ib = n + 1;
@@ -2465,6 +2467,72 @@ Command drag_join(const Map& map, const Content& content, Node from, Node to, co
     return c;
 }
 
+DepotPick depot_facing(const Map& map, const Content& content, i32 x, i32 y, Edge pointer_edge, const DragOptions& options) {
+    DepotPick out;
+    out.entry = pointer_edge;
+    out.depot = depot(map, x, y, pointer_edge, options.company);
+    out.stub = cmd::lay_track({});
+    out.stub.company = options.company;
+    if (!map.has_tile(x, y)) return out;
+    static constexpr int kOut[4] = {4, 2, 0, 6}; // the heading out of the door: south, east, north, west
+    i64 best = -1;
+    for (int k = 0; k < 4; ++k) {
+        const Edge e = static_cast<Edge>((pointer_edge + k) & 3);
+        const Node door{2 * x + kEdgeHx[e], 2 * y + kEdgeHy[e]};
+        const int heading = kOut[e];
+        // Track at the door already, going on straight out (a depot's track runs straight through it).
+        bool there = false;
+        for (const PieceRef r : pieces_at_node(map, door)) there = there || (ref_tile(r) != map.tile_index(x, y) && heading_turn(static_cast<u32>(heading), ref_heading(r)) == 0);
+        if (there) {
+            const i64 score = static_cast<i64>(k);
+            if (best < 0 || score < best) {
+                best = score;
+                out.entry = e;
+                out.joined = true;
+                out.stub = cmd::lay_track({});
+                out.stub.company = options.company;
+            }
+            continue;
+        }
+        for (i32 dy = -6; dy <= 6; ++dy)
+            for (i32 dx = -6; dx <= 6; ++dx) {
+                const Node n{door.hx + dx, door.hy + dy};
+                if (!node_ok(n) || (dx == 0 && dy == 0)) continue;
+                const std::vector<PieceRef> at = pieces_at_node(map, n);
+                if (at.empty()) continue;
+                const i64 near_bonus = 10 * static_cast<i64>(dx * dx + dy * dy); // among stubs as long: the door nearest the track
+                const i64 rough = 1000 * ((max_of(abs_of(dx), abs_of(dy)) + 1) / 2) + near_bonus + k;
+                if (best >= 0 && rough >= best) continue; // (no stub shorter than its distance)
+                Node reached = n;
+                DragOptions o = options;
+                o.curve_radius_m = -1;
+                o.tracks = 1;
+                o.signal_every = 0;
+                const Command c = drag_track(map, content, door, n, o, &reached);
+                if (c.ext.empty() || reached.hx != n.hx || reached.hy != n.hy) continue;
+                std::vector<TrackItem> items;
+                track_items_of(c, items);
+                bool off = true;
+                for (const TrackItem& it : items) off = off && !(it.x == x && it.y == y);
+                if (!off) continue;
+                const int leave = arrival_heading(c, door);
+                const int arrive = arrival_heading(c, n);
+                if (leave < 0 || arrive < 0 || abs_of(heading_turn(static_cast<u32>(heading), static_cast<u32>((leave + 4) & 7))) > 1) continue;
+                bool meets = false;
+                for (const PieceRef r : at) meets = meets || heading_turn(static_cast<u32>(arrive), ref_heading(r)) != 2;
+                if (!meets) continue;
+                const i64 score = 1000 * static_cast<i64>(items.size()) + near_bonus + k;
+                if (best >= 0 && score >= best) continue;
+                best = score;
+                out.entry = e;
+                out.joined = true;
+                out.stub = c;
+            }
+    }
+    out.depot = depot(map, x, y, out.entry, options.company);
+    return out;
+}
+
 Command signals_along(const Map& map, Node from, Node to, i32 spacing, bool both, u8 company) {
     std::vector<RouteStep> steps;
     std::vector<SignalItem> items;
@@ -2660,6 +2728,7 @@ Command platform_for(const Map& map, i32 x, i32 y, Axis axis, i32 longest_train_
             const Tile& t = map.tile(tx, ty);
             if (t.station != 0 || t.depot != 0 || (t.flags & kTileBlocked) != 0 || t.road != 0) return false;
             if (t.track != 0 && t.track != piece_bit(piece)) return false; // a turnout or a crossing
+            if (t.track != 0 && curve_at(map, make_ref(map.tile_index(tx, ty), kLayerSurface, piece, 0)) >= 0) return false; // a big curve's staircase
         }
         return true;
     };

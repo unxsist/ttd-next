@@ -8,6 +8,7 @@
 #include "wb/balance.h"
 #include "wb/plan.h"
 #include "wb/present/track_geom.h"
+#include "wb/present/why.h"
 #include "wb/tool.h"
 
 using namespace wb;
@@ -953,4 +954,95 @@ WB_TEST(relief_a_drag_ending_beside_a_line_joins_it) {
         }
     std::printf("    joined %d of %d\n", joins, tried);
     WB_EXPECT(joins * 3 >= tried * 2);
+}
+
+// docs/core/api.md 25.12: platforms never overlap a big curve; a diagonal says why it will not turn.
+WB_TEST(relief_platforms_keep_off_curves_and_say_why_not_diagonal) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions curvy;
+    curvy.curve_radius_m = 0;
+    // East along row 20, then a wide bend to the north-east.
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 20), tool::Node{2 * 80, 2 * 50 + 1}, curvy)).ok());
+    WB_EXPECT(!w.map.curves.empty());
+    CurveInfo ci;
+    WB_EXPECT(curve_walk(w.map, w.map.curves.front(), ci));
+    // A platform on the curve's straight-looking tiles is refused with its own reason.
+    i32 straight_on_curve = 0;
+    for (const u32 r : ci.pieces) {
+        if (ref_piece(r) != kPieceEW) continue;
+        ++straight_on_curve;
+        const Plan p = w.plan(tool::platform(w.map, w.map.tile_x(ref_tile(r)), w.map.tile_y(ref_tile(r)), kAxisEW, 1));
+        WB_EXPECT(!p.ok() && p.problems[0].code == Err::PlatformOnCurve);
+    }
+    WB_EXPECT(straight_on_curve > 0);
+    // platform_for pointed at the curve's start slides back onto the straight, clear of it.
+    const u32 first = ref_tile(ci.pieces.front());
+    const Command pf = tool::platform_for(w.map, w.map.tile_x(first) + 1, w.map.tile_y(first), kAxisEW, 60000);
+    const Plan pp = w.plan(pf);
+    show(pp);
+    WB_EXPECT(pp.ok());
+    WB_EXPECT(w.execute(pf).ok());
+    for (const u32 r : ci.pieces) WB_EXPECT(w.map.tile_at(ref_tile(r)).station == 0);
+    // A drag through a platform keeps its kink there: no curve across the platform.
+    WB_EXPECT(w.execute(tool::platform(w.map, 20, 40, kAxisEW, 6)).ok());
+    const Command through = tool::drag_track(w.map, *content, west_node(10, 40), tool::Node{2 * 40, 2 * 60 + 1}, curvy);
+    std::vector<TrackCurve> cvs;
+    track_curves_of(through, cvs);
+    for (const TrackCurve& cv : cvs) {
+        CurveInfo info;
+        if (!curve_walk(w.map, cv, info)) continue;
+        for (const u32 r : info.pieces) WB_EXPECT(w.map.tile_at(ref_tile(r)).station == 0);
+    }
+    // On diagonal track: the reason says platforms run north-south or east-west.
+    tool::DragOptions kinks;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(90, 5), tool::Node{2 * 110 + 1, 2 * 25}, kinks)).ok());
+    i32 diag_x = -1, diag_y = -1;
+    for (i32 y = 6; y < 24 && diag_x < 0; ++y)
+        for (i32 x = 91; x < 110 && diag_x < 0; ++x)
+            if (w.map.tile(x, y).track != 0 && (w.map.tile(x, y).track & (piece_bit(kPieceNS) | piece_bit(kPieceEW))) == 0) {
+                diag_x = x;
+                diag_y = y;
+            }
+    WB_EXPECT(diag_x >= 0);
+    const Plan pd = w.plan(tool::platform(w.map, diag_x, diag_y, kAxisEW, 1));
+    WB_EXPECT(!pd.ok() && pd.problems[0].code == Err::PlatformNotStraight);
+    WB_EXPECT(why_problem(Err::PlatformNotStraight).find("north-south or east-west") != std::string::npos);
+}
+
+// docs/core/api.md 25.13: a depot faces the nearest track and lays its own stub.
+WB_TEST(relief_a_depot_faces_the_track_and_lays_its_stub) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions o;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 30), west_node(80, 30), o)).ok());
+    i32 good = 0, tried = 0;
+    // Depots one to three tiles off the line, north and south, the pointer on any edge.
+    for (const i32 dy : {-3, -2, 2, 3})
+        for (const i32 xx : {20, 35, 50})
+            for (int pe = 0; pe < 4; ++pe) {
+                ++tried;
+                const tool::DepotPick d = tool::depot_facing(w.map, *content, xx, 30 + dy, static_cast<Edge>(pe), o);
+                WB_EXPECT(d.joined);
+                World copy = w;
+                const CmdResult a = copy.execute(d.depot);
+                const CmdResult b = d.stub.ext.empty() ? CmdResult{} : copy.execute(d.stub);
+                if (!a.ok() || (!d.stub.ext.empty() && !b.ok())) {
+                    std::printf("    depot at %d,%d edge %d: %s / %s\n", xx, 30 + dy, d.entry, a.ok() ? "ok" : err_text(a.err), b.ok() ? "ok" : err_text(b.err));
+                    continue;
+                }
+                // The door faces the line (north of it: the south edge).
+                WB_EXPECT_EQ(d.entry, dy > 0 ? kEdgeS : kEdgeN);
+                // Track goes on from its door.
+                WB_EXPECT(copy.map.tile(xx + kEdgeDx[d.entry], 30 + dy + kEdgeDy[d.entry]).track != 0);
+                ++good;
+            }
+    std::printf("    depots joined %d of %d\n", good, tried);
+    WB_EXPECT_EQ(good, tried);
+    // Beside the line: the door is on the line's side, no stub needed beyond its own tile... and with no
+    // track in reach it faces the pointer.
+    const tool::DepotPick far = tool::depot_facing(w.map, *content, 40, 50, kEdgeE, o);
+    WB_EXPECT(!far.joined && far.entry == kEdgeE && far.stub.ext.empty());
 }

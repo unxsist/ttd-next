@@ -26,7 +26,7 @@
    0.15
   ]
  },
- "tris": 8132,
+ "tris": 8204,
  "materials": [
   "m_alu",
   "m_paint",
@@ -38,11 +38,12 @@
   "m_stone_concrete",
   "m_matte",
   "m_zinc",
+  "m_signs_city",
   "m_paving"
  ],
  "vertex_color": true,
- "textures": 12,
- "bytes": 22719488,
+ "textures": 15,
+ "bytes": 26261856,
  "problems": [
   "footprint: 31.30 x 14.51 m does not fit 4 x 2 tiles with 0.5 m margin (31.0 x 15.0 m)"
  ],
@@ -53,10 +54,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 6.2,
-  "coverage": 0.69,
-  "area_m2": 18727.97,
+  "coverage": 0.691,
+  "area_m2": 18786.82,
   "borrowed_faces": 1766,
-  "seconds": 7.8,
+  "seconds": 13.3,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -71,8 +72,8 @@
   "mean": [
    0.233,
    0.002,
-   0.02,
-   0.13
+   0.021,
+   0.133
   ]
  },
  "made_by": "art/blender/town",

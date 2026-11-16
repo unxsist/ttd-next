@@ -49,6 +49,7 @@ struct Fleet {
     const Content& c;
     std::set<std::string> present;
     std::vector<std::string> log;
+    std::string last_err; // why the last purchase was refused
 
     void count() {
         present.clear();
@@ -104,6 +105,10 @@ struct Fleet {
         if (l == nullptr || consist.empty()) return false;
         const std::vector<u16> before = l->consist;
         const u8 mode = l->mode;
+        if (const Plan pc = w.plan(cmd::line_set_consist(line_id, consist)); !pc.ok()) {
+            last_err = std::string("the line takes no such consist: ") + err_text(pc.problems[0].code);
+            return false;
+        }
         if (!w.execute(cmd::line_set_consist(line_id, consist)).ok()) return false;
         bool ok = false;
         if (mode == kModeAir) {
@@ -115,7 +120,9 @@ struct Fleet {
             const u8 dmode = mode == kModeRail ? kModeRail : (mode == kModeRoad ? kModeRoad : kModeWater);
             for (const u32 d : depots_for(*w.lines.get(line_id), dmode)) {
                 const Command b = mode == kModeRail ? cmd::buy_train(line_id, d) : (mode == kModeRoad ? cmd::buy_road_vehicle(line_id, d) : cmd::buy_ship(line_id, d));
-                if (w.plan(b).ok() && w.execute(b).ok()) { ok = true; break; }
+                const Plan pl = w.plan(b);
+                if (!pl.ok()) { last_err = err_text(pl.problems[0].code); continue; }
+                if (w.execute(b).ok()) { ok = true; break; }
             }
         }
         std::vector<i32> back(before.begin(), before.end());
@@ -238,7 +245,7 @@ struct Fleet {
         for (std::size_t i = 0; i < c.vehicles.size(); ++i) {
             const VehicleType& v = c.vehicles[i];
             if (!v.on_sale(year) || v.role == VehicleRole::Tender || v.role == VehicleRole::Brake) continue;
-            if (is_unit_car(v) && (v.id.find("_mid") != std::string::npos || v.id.find("_rear") != std::string::npos || v.id.find("_trailer") != std::string::npos)) continue;
+            if (v.id.find("_mid") != std::string::npos || v.id.find("_rear") != std::string::npos || v.id.find("_trailer") != std::string::npos) continue; // a set is bought by its front
             if (!present.count(model_of(v))) missing[model_of(v)].push_back(static_cast<int>(i));
         }
         for (const auto& [model, rows] : missing) {
@@ -260,9 +267,10 @@ struct Fleet {
                             // A train that needs wires (or other special track) tries the line first: a while out of
                             // its depot, and if it finds no way it is taken off and the next line is tried.
                             if (v.needs != 0) {
-                                for (u32 t = 0; t < 900; ++t) w.step();
+                                for (u32 t = 0; t < 1800; ++t) w.step();
                                 const Train* tr = w.trains.get(newest);
-                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute || tr->state == TrainState::InDepot)) {
+                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute)) {
+                                    last_err = "no way for it on " + w.lines.get(id)->name;
                                     w.execute(cmd::remove_train(newest));
                                     continue;
                                 }
@@ -277,7 +285,8 @@ struct Fleet {
                     if (done) break;
                 }
             }
-            if (!done) log.push_back("no line for " + model + " (" + c.vehicles[static_cast<std::size_t>(rows[0])].id + ")");
+            if (!done) log.push_back("no line for " + model + " (" + c.vehicles[static_cast<std::size_t>(rows[0])].id + (last_err.empty() ? "" : "; last refusal: " + last_err) + ")");
+            last_err.clear();
         }
         count();
     }
@@ -416,7 +425,9 @@ struct Fleet {
 
 const char* title_of(i32 y) {
     switch (y) {
-    case 1850: return "Iron rails and canal boats";
+    case 1850:
+    case 1852:
+    case 1853: return "Iron rails and canal boats";
     case 1905: return "Steam, sail and the first motor buses";
     case 1935: return "Streamliners, electrics and the airfield";
     case 1965: return "Diesels, motorways and the jet age";
@@ -437,9 +448,9 @@ int main(int argc, char** argv) {
     const i32 year = std::atoi(argv[2]);
     const std::string tmp = std::string(argv[3]) + ".autopilot";
     if (!from_save) {
-        // The Long pace: twelve economy months to a calendar year, so the company has two years of building while
+        // The Long pace: twelve economy months to a calendar year, so the company has three years of building while
         // the towns stay as the region made them (a region made long before looks old).
-        char* args[] = {argv[0], const_cast<char*>("--map"), argv[1], const_cast<char*>("--until"), argv[2], const_cast<char*>("--destinations"), const_cast<char*>("--busy"), const_cast<char*>("16"),
+        char* args[] = {argv[0], const_cast<char*>("--map"), argv[1], const_cast<char*>("--until"), argv[2], const_cast<char*>("--destinations"), const_cast<char*>("--busy"), const_cast<char*>("6"),
                         const_cast<char*>("--pace"), const_cast<char*>("36000"), const_cast<char*>("--save"), const_cast<char*>(tmp.c_str())};
         const int rc = autopilot_main(12, args);
         if (rc != 0) std::printf("(the autopilot said %d; carrying on)\n", rc);

@@ -174,6 +174,19 @@ Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRe
 // asked. `joined` (optional): the node it ends at, and whether it joins track there.
 Command drag_join(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* end = nullptr, bool* joined = nullptr);
 
+// A depot that faces the track (docs/core/api.md 25.13): on tile (x, y), its door on the edge whose stub
+// to existing track within three tiles is shortest (the stub leaves the door straight on or at 45 degrees
+// and meets the track at 45 degrees or less, points there), the pointer's edge first among equals; with
+// no track in reach, the door on the pointer's edge and no stub. `stub` is a LayTrack (empty when the
+// door already meets track, or none is in reach): execute `depot`, then `stub`.
+struct DepotPick {
+    Command depot;
+    Command stub;
+    Edge entry = kEdgeS;
+    bool joined = false; // its door meets existing track (now, or by the stub)
+};
+DepotPick depot_facing(const Map& map, const Content& content, i32 x, i32 y, Edge pointer_edge, const DragOptions& options);
+
 // ---- A signal where the player points (docs/core/api.md 25.10) ------------------------------
 // The piece of track nearest a point on the map (x_mm, y_mm: 8000 to a tile), measured to the line the
 // screen draws (a big curve's arc, not its staircase of tiles), on the surface, a bridge deck or a

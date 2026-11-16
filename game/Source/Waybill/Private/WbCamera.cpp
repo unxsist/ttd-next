@@ -118,8 +118,9 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	}
 	else if (Down(EKeys::RightMouseButton))
 	{
-		Target.Bearing += MouseX * T.F(TEXT("cam.mouse_rotate"), 0.25f);
-		Target.Pitch -= MouseY * T.F(TEXT("cam.mouse_tilt"), 0.15f);
+		// build-lead (night 4): faster, so a right drag turns and tilts the view in one easy movement ("slow and painful").
+		Target.Bearing += MouseX * T.F(TEXT("cam.mouse_rotate"), 0.42f);
+		Target.Pitch -= MouseY * T.F(TEXT("cam.mouse_tilt"), 0.28f);
 	}
 
 	const double B = FMath::DegreesToRadians(Target.Bearing);
@@ -132,13 +133,15 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	// Rotate: Q/E. Tilt: R/F. Zoom: wheel, or Z/X.
 	const double Turn = (Down(Key(5, EKeys::E)) ? 1.0 : 0.0) - (Down(Key(4, EKeys::Q)) ? 1.0 : 0.0);
 	Target.Bearing += Turn * T.F(TEXT("cam.rotate_speed"), 70.0f) * DeltaTime;
-	// Engine A: while a station or a depot is in hand, R turns it (the build tool reads it), not the camera.
-	const bool bRTaken = BuildTools && BuildTools->UsesRotateKey();
-	const double Tilt = (!bRTaken && Down(Key(6, EKeys::R)) ? 1.0 : 0.0) - (Down(Key(7, EKeys::F)) ? 1.0 : 0.0);
+	// build-lead (night 4): the camera's keys are the camera's in every tool (a station's turn is no longer R).
+	const double Tilt = (Down(Key(6, EKeys::R)) ? 1.0 : 0.0) - (Down(Key(7, EKeys::F)) ? 1.0 : 0.0);
 	Target.Pitch += Tilt * 30.0 * DeltaTime;
 
 	const double WheelStep = T.F(TEXT("cam.zoom_step"), 0.84f);
-	const bool bWheelIn = PC->WasInputKeyJustPressed(EKeys::MouseScrollUp), bWheelOut = PC->WasInputKeyJustPressed(EKeys::MouseScrollDown);
+	// build-lead (night 4): Ctrl + wheel turns a station, depot or airport in hand, Shift + wheel raises or lowers a drag's end:
+	// those are the tool's, not the zoom's.
+	const bool bToolWheel = BuildTools && BuildTools->GetState().bDragging && (Down(EKeys::LeftShift) || Down(EKeys::RightShift));
+	const bool bWheelIn = !bToolWheel && PC->WasInputKeyJustPressed(EKeys::MouseScrollUp), bWheelOut = !bToolWheel && PC->WasInputKeyJustPressed(EKeys::MouseScrollDown);
 	if (bWheelIn || bWheelOut)
 	{
 		// Engine A: the wheel zooms toward (and away from) the ground under the cursor, which stays under it

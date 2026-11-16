@@ -1105,6 +1105,7 @@ void AWbAudio::Interface(double Dt)
 		}
 		case 7: case 60: case 120: case 140:   // a vehicle bought: its engine starts in the depot (heard as the company's own act)
 		case 20: case 66:                      // broke down
+		case 23:                               // two trains crashed (build-core: a ran into b)
 		case 128:                              // a ship sounds its horn
 		case 142: case 143:                    // an aircraft takes off, lands
 			ModeEvent(E.Type, E.A, E.B, LastEar);
@@ -1446,7 +1447,7 @@ bool AWbAudio::VehiclePos(uint8 Type, uint32 Id, FVector& OutPos) const
 	if (!Rail) { return false; }
 	switch (Type)
 	{
-	case 3: case 7: case 20:
+	case 3: case 7: case 20: case 23:
 	{
 		const FWbTrainRender& Render = Rail->GetTrainRender();
 		const TArray<FWbRailFrame>& Bodies = Render.GetBodies();
@@ -1507,6 +1508,15 @@ void AWbAudio::ModeEvent(uint8 Type, uint32 A, uint32 B, const FVector& Ear)
 		S.gain = T.F(TEXT("audio.breakdown"), 1.0f) * 0.6f;
 		S.ref = 25.0f;
 		S.maxDist = 900.0f;
+		break;
+	case 23:   // a crash: steel into steel where the trains met
+		if (!bAt) { return; }
+		S.group = "train/crash_";
+		S.gain = T.F(TEXT("audio.crash"), 1.0f) * 0.9f;
+		S.ref = 40.0f;
+		S.maxDist = 3000.0f;
+		S.send = 0.45f;
+		S.gainJitter = 0.0f;
 		break;
 	case 128:   // a ship's horn: a steam whistle before 1950
 	{

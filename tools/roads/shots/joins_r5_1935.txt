@@ -1,0 +1,2 @@
+shot slopej  dur=4 look=11152,4304 dist=120 bearing=45 pitch=45 fov=15
+shot stnd    dur=4 look=11264,4464 dist=900 bearing=45 pitch=40 fov=15

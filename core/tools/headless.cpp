@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -81,11 +82,23 @@ int main(int argc, char** argv) {
     }
     if (mode == "joins") { // where roads and track meet other pieces: examples of every kind of join near a point
         wb::Sim sim(content);
-        if (!sim.load_state(reinterpret_cast<const wb::u8*>(text.data()), text.size(), &err)) {
-            std::fprintf(stderr, "%s: %s\n", file.c_str(), err.c_str());
-            return 1;
+        auto loaded_box = std::make_unique<wb::World>(); // a .wbmap (text) is read as a map (on the heap: a World is big)
+        wb::World& loaded = *loaded_box;
+        const wb::World* wp = nullptr;
+        if (file.size() > 6 && file.compare(file.size() - 6, 6, ".wbmap") == 0) {
+            if (!wb::map_load_text(loaded, content, text, &err)) {
+                std::fprintf(stderr, "%s: %s\n", file.c_str(), err.c_str());
+                return 1;
+            }
+            wp = &loaded;
+        } else {
+            if (!sim.load_state(reinterpret_cast<const wb::u8*>(text.data()), text.size(), &err)) {
+                std::fprintf(stderr, "%s: %s\n", file.c_str(), err.c_str());
+                return 1;
+            }
+            wp = &sim.world();
         }
-        const wb::Map& m = sim.world().map;
+        const wb::Map& m = wp->map;
         double cx = 0, cy = 0, r = 1500;
         if (const char* at = option(argc, argv, "--at"); at != nullptr) std::sscanf(at, "%lf,%lf", &cx, &cy);
         if (const char* rr = option(argc, argv, "--radius"); rr != nullptr) r = std::atof(rr);
@@ -118,7 +131,7 @@ int main(int argc, char** argv) {
                     }
                 if (cls != 0 && arms == 1) {
                     const int e = wb::road_first_arm(t.road & 0xF);
-                    std::snprintf(b, sizeof b, "cls %d arm %d", cls, e);
+                    std::snprintf(b, sizeof b, "cls %d arm %d ground %d yard %d", cls, e, t.ground, t.yard);
                     add(3, mx, my, b);
                     // Another dead end on the same line beyond a short gap, its road going on the other way: a street broken in two.
                     for (int k = 2; k <= 5; ++k) {
@@ -128,8 +141,16 @@ int main(int argc, char** argv) {
                         if (wb::road_class(g) == 0) continue;
                         if (wb::road_arm_count(g) == 1 && wb::road_first_arm(g & 0xF) == ((e + 2) & 3) && (gx > x || gy > y)) {
                             const wb::Tile& mid = m.tile(x - wb::kEdgeDx[e], y - wb::kEdgeDy[e]);
-                            std::snprintf(b, sizeof b, "to (%d, %d), %d tiles between; next: water %d track %x station %d flags %x", gx, gy, k - 1, wb::is_water(mid) ? 1 : 0, mid.track, mid.station, mid.flags);
-                            add(1 + 19, mx, my, b);
+                            const int mx2 = x - wb::kEdgeDx[e], my2 = y - wb::kEdgeDy[e];
+                            std::snprintf(b, sizeof b, "to (%d, %d), %d tiles between; next (%d, %d): water %d track %x station %d flags %x ground %d low %d high %d form %d owner %d",
+                                          gx, gy, k - 1, mx2, my2, wb::is_water(mid) ? 1 : 0, mid.track, mid.station, mid.flags, mid.ground, m.tile_low(mx2, my2), m.tile_high(mx2, my2), mid.formation, mid.owner);
+                            std::string plan;
+                            for (wb::u32 ti = 0; ti < (*wp).towns.slot_count(); ++ti) {
+                                if (!(*wp).towns.alive_at(ti)) continue;
+                                for (const wb::PlanRoad& pr : (*wp).towns.at(ti).plan_roads)
+                                    if (pr.x == mx2 && pr.y == my2) { char q[96]; std::snprintf(q, sizeof q, "; planned (town %u, opens at %u people, now %u)", ti, pr.opens_at, (*wp).towns.at(ti).population); plan = q; }
+                            }
+                            add(1 + 19, mx, my, b + plan);
                         }
                         break;
                     }
@@ -193,7 +214,7 @@ int main(int argc, char** argv) {
         for (const wb::RoadLink& k : m.road_links) { char b[64]; std::snprintf(b, sizeof b, "A heading %d", k.heading); add(8, k.ax * 4.0, k.ay * 4.0, b); add(8, k.bx * 4.0, k.by * 4.0, "B"); }
         for (const wb::TrackCurve& c : m.road_curves) { char b[64]; std::snprintf(b, sizeof b, "radius %d", c.radius_mm); add(18, c.hx * 4.0, c.hy * 4.0, b); }
         for (const wb::TrackCurve& c : m.curves) { char b[64]; std::snprintf(b, sizeof b, "radius %d layer %d", c.radius_mm, c.layer); add(19, c.hx * 4.0, c.hy * 4.0, b); }
-        std::printf("year %d, around (%.0f, %.0f) m within %.0f m\n", static_cast<int>(sim.world().cal.year), cx, cy, r);
+        std::printf("year %d, around (%.0f, %.0f) m within %.0f m\n", static_cast<int>((*wp).cal.year), cx, cy, r);
         if (const char* half = option(argc, argv, "--tiles"); half != nullptr) { // the tiles round the point, north at the top:
             // road: its arms (hex, S 1 E 2 N 4 W 8) and class; track pieces 't'; station 'S'; rail deck 'B'; tunnel 'U'; road deck 'D'
             const int h = std::atoi(half), tx = static_cast<int>(cx / 8), ty = static_cast<int>(cy / 8);
@@ -205,6 +226,7 @@ int main(int argc, char** argv) {
                     const wb::Tile& t = m.tile(x, y);
                     const char k = t.bridge != wb::kAxisNone ? 'B' : t.tunnel != wb::kAxisNone ? 'U' : (t.flags & wb::kTileRoadDeck) ? 'D' : t.station ? 'S' : t.track ? 't' : '.';
                     if (wb::road_class(t.road) != 0) std::printf(" %X%d%c", wb::road_edges(t.road), wb::road_class(t.road), k);
+                    else if (t.track != 0) std::printf(" %02X%c", t.track | ((t.flags & (wb::kTilePlatformA | wb::kTilePlatformB)) ? 0x80 : 0), k);   // track pieces (hex; +80 a platform)
                     else std::printf("  .%c", k);
                 }
                 std::printf("\n");

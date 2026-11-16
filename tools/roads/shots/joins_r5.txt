@@ -1,0 +1,6 @@
+# joins round 2 (2026-11-16): the final check: motorway end at a junction and town clusters (2030), with the pads as before.
+shot mway    dur=4 look=13636,7612 dist=160 bearing=45 pitch=45 fov=15
+shot a_cam   dur=4 look=14228,8164 dist=110 bearing=45 pitch=50 fov=15
+shot mwend   dur=4 look=14140,9028 dist=160 bearing=45 pitch=45 fov=15
+shot d_cam   dur=4 look=14276,8108 dist=110 bearing=135 pitch=50 fov=15
+shot cityd   dur=4 look=14252,8140 dist=900 bearing=45 pitch=40 fov=15

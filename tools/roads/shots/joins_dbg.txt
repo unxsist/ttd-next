@@ -1,0 +1,4 @@
+# joins round 2: the ground's road distance field (ground.debug 2: red = road distance / 8 m) at a dead end and a diagonal cluster.
+shot d_top   dur=4 look=14276,8108 dist=100 bearing=0 pitch=80 fov=15
+shot a_top   dur=4 look=14228,8164 dist=100 bearing=0 pitch=80 fov=15
+shot b_top   dur=4 look=14244,8140 dist=100 bearing=0 pitch=80 fov=15

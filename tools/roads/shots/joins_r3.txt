@@ -1,0 +1,8 @@
+# joins round 2 (2026-11-16): slanting streets into junction pads; motorway end at a junction. Showcase 2030.
+shot a_top   dur=4 look=14228,8164 dist=100 bearing=0 pitch=80 fov=15
+shot a_cam   dur=4 look=14228,8164 dist=110 bearing=45 pitch=50 fov=15
+shot c_cam   dur=4 look=14276,8164 dist=110 bearing=45 pitch=50 fov=15
+shot b_top   dur=4 look=14244,8140 dist=100 bearing=0 pitch=80 fov=15
+shot mway    dur=4 look=13636,7612 dist=160 bearing=45 pitch=45 fov=15
+shot cityd   dur=4 look=14252,8140 dist=900 bearing=45 pitch=40 fov=15
+shot citym   dur=4 look=14252,8140 dist=300 bearing=45 pitch=40 fov=15

@@ -131,3 +131,7 @@ backdrop.tree_reach_m = 1100
 # sets it), which is the proper fix docs/look.md names; 0.25 cost 3.4 ms of GPU at the classic camera and
 # 5.4 ms over the whole valley at 1440p, and crowns hold without it (docs/review/ue-integration/final_02_valley.jpg).
 cvar.r.Nanite.MaxPixelsPerEdge = 1
+
+# ---- colour (night 4): no two buildings alike: the per-instance tone and warmth of brick, stone, concrete, render and
+# tile (recipe.json "inst") at 1.8 times its strength, live (wx.inst_gain; 1 = the recipe as written)
+wx.inst_gain = 1.8

@@ -360,7 +360,7 @@ def import_mask(png, asset_id, category, size):
 def build_mpc():
     mpc, _ = get_or_create("MPC_Weather", MAT, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     scalars = {"WxDampGlobal": 0.0, "WxAgeBias": 0.0, "WxAgeOverride": -1.0, "WxSootOverride": -1.0, "WxOff": 0.0, "WxDetail": 1.0, "WxLodBias": 0.5,
-               "WxMossPatch": 0.6, "WxStreakVary": 1.0, "WxNearBreak": 1.0, "WxYear": 1905.0}
+               "WxMossPatch": 0.6, "WxStreakVary": 1.0, "WxNearBreak": 1.0, "WxYear": 1905.0, "WxInstGain": 1.0}
     # WxNorth: the horizontal direction away from the sun, in map axes (x east, y north).
     vectors = {"WxNorth": (0.0, 1.0, 0.0, 0.0), "WxGainA": (1.0, 1.0, 1.0, 1.0), "WxGainB": (1.0, 1.0, 1.0, 1.0)}
     mpc.set_editor_property("scalar_parameters", [struct(unreal.CollectionScalarParameter, parameter_name=k, default_value=v) for k, v in scalars.items()])
@@ -453,8 +453,10 @@ float3 C0 = C; float R0 = R; float M0 = Mt;       // the surface as the asset ma
 // ---------------------------------------------------------------- 1 tone and fading
 float h1 = frac(abs(sin(seed * 12.9898) * 43758.5453));
 float h2 = frac(abs(sin(seed * 78.233) * 12543.21));
-float tone = 1.0 + k_inst * (2.0 * h1 - 1.0);
-float warm = 0.5 * k_inst * (2.0 * h2 - 1.0);
+// colour (night 4): the global gain on the per-instance tone (Glob3.z, wx.inst_gain): no two buildings' brick, stone,
+// concrete or render alike, warm and cool, without a re-import of the class numbers
+float tone = 1.0 + k_inst * Glob3.z * (2.0 * h1 - 1.0);
+float warm = 0.5 * k_inst * Glob3.z * (2.0 * h2 - 1.0);
 C *= tone * float3(1.0 + warm, 1.0, 1.0 - warm);
 C *= 1.0 + 2.4 * k_var * GainA.x * (0.6 * Gr2 + 0.4 * Gr - 0.38);
 float f = saturate(k_fade * GainA.x * E(0.1, 0.9) * (0.35 + 0.65 * sky) * (0.25 + 1.5 * macro));
@@ -759,7 +761,8 @@ def build_function(stamp, mpc=None):
         inputs.append((name[2:], g.vector(name, default), "RGBA"))
     for name, field in COLOURS:
         inputs.append((name[2:], g.vector(name, tuple(matte[field]) + (1.0,)), "RGBA"))
-    glob3 = g.custom("return float4(Vary, Near, 0.0, 0.0);", [("Vary", g.mpc(mpc, "WxStreakVary")), ("Near", g.mpc(mpc, "WxNearBreak"))], F4, "WxGlobal3")
+    glob3 = g.custom("return float4(Vary, Near, Inst, 0.0);", [("Vary", g.mpc(mpc, "WxStreakVary")), ("Near", g.mpc(mpc, "WxNearBreak")),
+                                                                ("Inst", g.mpc(mpc, "WxInstGain"))], F4, "WxGlobal3")
     inputs += [("Glob", glob), ("Glob2", glob2), ("Glob3", glob3), ("North", g.mpc(mpc, "WxNorth")), ("GainA", g.mpc(mpc, "WxGainA")), ("GainB", g.mpc(mpc, "WxGainB")),
                ("TexMacro", g.tex_object("WxMacro", tex["wx_macro"], S.SAMPLERTYPE_LINEAR_COLOR)),
                ("TexMid", g.tex_object("WxMid", tex["wx_mid"], S.SAMPLERTYPE_LINEAR_COLOR)),

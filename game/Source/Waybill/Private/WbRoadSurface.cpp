@@ -979,9 +979,19 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		}
 	};
 	// roads-engine: the town's blocks of road paved edge to edge, a little under the runs and pads (no fight for depth).
+	// In the material the chunk's town runs mostly have (the tile's own surface could be setts among tarmac runs: a tan
+	// patchwork, and where a pad met it the two fought for depth in other materials; in one material and one mapping a fight
+	// does not show).
+	uint8 BlockCls = 0, BlockSurface = 0;
+	{
+		TMap<uint16, double> Length;
+		for (const FLine& L : In.Lines) { if (L.bTown && !L.bDeck && L.Cls < 5 && L.S.Num() >= 2) { Length.FindOrAdd(uint16(L.Cls) << 8 | L.Surface) += L.S.Last().Dist - L.S[0].Dist; } }
+		double Best = -1.0;
+		for (const TPair<uint16, double>& P : Length) { if (P.Value > Best) { Best = P.Value; BlockCls = uint8(P.Key >> 8); BlockSurface = uint8(P.Key & 0xFF); } }
+	}
 	for (const FBlock& Bl : In.Blocks)
 	{
-		FBucket* B = Bucket(Bl.Cls, Bl.Surface, Year, EPart::Carriage);
+		FBucket* B = BlockCls != 0 ? Bucket(BlockCls, BlockSurface, Year, EPart::Carriage) : Bucket(Bl.Cls, Bl.Surface, Year, EPart::Carriage);
 		if (!B) { continue; }
 		constexpr int32 N = 4;
 		const uint32 First = uint32(B->V.Num());
@@ -1123,7 +1133,11 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			Corners.Add(MoveTemp(Corner));
 		}
 		// The pad: rings from the middle out to the outline (draped on the land), as a fan.
-		if (FBucket* B = Bucket(Lead.Cls, Lead.Surface, Year, EPart::Carriage))
+		// In a block of road the pad takes the block's material too (one paved square, not a patchwork).
+		bool bPadInBlock = false;
+		for (int32 K = 1; K < 8; K += 2) { const uint32 Q = (1u << K) | (1u << (K - 1)) | (1u << ((K + 1) % 8)); if ((J.RoadAround & Q) == Q) { bPadInBlock = true; } }
+		const bool bBlockMat = bPadInBlock && J.bTown && BlockCls != 0 && Lead.Cls < 5;
+		if (FBucket* B = Bucket(bBlockMat ? BlockCls : Lead.Cls, bBlockMat ? BlockSurface : Lead.Surface, Year, EPart::Carriage))
 		{
 			// roads-engine (the jitter): fine enough to follow the land (a sparse fan cut under it between its corners, and the
 			// two fought for depth as the camera moved): the outline's long edges split to 1.5 m, rings 1.5 m apart.

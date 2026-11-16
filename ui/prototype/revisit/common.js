@@ -3,6 +3,7 @@
 const Q = new URLSearchParams(location.search);
 const MOMENT = Q.get('m') || 'calm';          // calm | build | train | newgame
 const $ui = () => document.getElementById('ui');
+const Z = 1.15;          // the interface's size (revisit.css): world positions are screen pixels, the interface's are divided by it
 
 // The world behind each moment: real frames from the game (tools/guide/bg1.txt), HUD off, 3440 x 1440.
 // Places are where the anchors of the world's labels project in that frame (pixels).
@@ -35,14 +36,14 @@ function world(dim) {
 function places(skip = []) {
   for (const p of SCENES[MOMENT].places || []) {
     if (skip.includes(p.name)) continue;
-    add(`<div class="wl ${p.sel ? 'sel' : ''}" style="left:${p.x}px;top:${p.y}px"><div class="chip">${icon(p.icon || 'town', 14, 't2')}${p.name}${p.n ? `<span class="n">${p.n}</span>` : ''}</div><div class="lead"></div><div class="dot"></div></div>`);
+    add(`<div class="wl ${p.sel ? 'sel' : ''}" style="left:${p.x / Z}px;top:${p.y / Z}px"><div class="chip">${icon(p.icon || 'town', 14, 't2')}${p.name}${p.n ? `<span class="n">${p.n}</span>` : ''}</div><div class="lead"></div><div class="dot"></div></div>`);
   }
 }
 // The guide in the world: chips over the places, the dashed way between them, rings at their feet.
 function guideMarks() {
   const S = SCENES[MOMENT];
   if (!S.from || !S.to) return;
-  const [a, b] = [S.from, S.to];
+  const [a, b] = [{ x: S.from.x / Z, y: S.from.y / Z }, { x: S.to.x / Z, y: S.to.y / Z }];
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
   add(`<div class="path" style="left:${a.x}px;top:${a.y}px;width:${len}px;transform:rotate(${Math.atan2(dy, dx)}rad)"></div>`);
   for (const [p, t] of [[a, 'From here'], [b, 'To here']]) {
@@ -57,13 +58,14 @@ function guideCard(x, y, w, text, k, kicker = 'Your first line · 1 of 7') {
     ${k ? key(k) : ''}<span class="btn ghost">Show me</span><span class="btn ghost">Skip</span>${icon('close', 16, 't3')}</div>`);
 }
 function pointer(x, y, price, curve) {
+  x /= Z; y /= Z;
   add(`<img class="cursor" src="../img/cursors/build.png" style="left:${x - 11}px;top:${y - 11}px" onerror="this.remove()">`);
   add(`<div class="ptr" style="left:${x + 18}px;top:${y + 18}px">${price}${curve ? `<span class="t2" style="font-weight:500"> · ${curve}</span>` : ''}</div>`);
 }
 function lineDiagram(width) {
   const L = LINE;
-  let h = `<div class="ldiag" style="width:${width}px;color:${L.colour}"><div class="rule" style="background:${L.colour}"></div>`;
-  for (const [n, p] of L.stops) h += `<div class="stop" style="left:calc(10px + (100% - 20px) * ${p / 100})"><b></b><span>${n}</span></div>`;
+  let h = `<div class="ldiag" style="width:${typeof width === 'number' ? width + 'px' : width};color:${L.colour}"><div class="rule" style="background:${L.colour}"></div>`;
+  for (const [n, p] of L.stops) h += `<div class="stop ${p === 0 ? 'first' : p === 100 ? 'last' : ''}" style="left:calc(10px + (100% - 20px) * ${p / 100})"><b></b><span>${n}</span></div>`;
   for (const [p, t, me] of L.trains) h += `<div class="train ${me ? 'me' : ''}" style="left:calc(10px + (100% - 20px) * ${p / 100})"><div class="tag">${t} ▸</div><div class="tri"></div></div>`;
   return h + '</div>';
 }

@@ -135,6 +135,17 @@ struct FWbSimBridge::FImpl
 	bool bSeenAny = false;
 	FWbSimThread Thread;
 	uint32 TickAtStart = 0;
+	// vehicles-engine (night 4): every tick's snapshot of the last 16 ticks (half a second at 1x; the trains' views make each one a few MB on a big network), written by the simulation thread
+	mutable FCriticalSection RingLock;
+	TArray<std::shared_ptr<const wb::Snapshot>> Ring;
+	void Remember(std::shared_ptr<const wb::Snapshot> S)
+	{
+		if (!S) { return; }
+		FScopeLock Lock(&RingLock);
+		if (Ring.Num() > 0 && Ring.Last() && Ring.Last()->tick >= S->tick) { if (Ring.Last()->tick == S->tick) { return; } Ring.Reset(); }
+		Ring.Add(MoveTemp(S));
+		if (Ring.Num() > 16) { Ring.RemoveAt(0, Ring.Num() - 16, EAllowShrinking::No); }
+	}
 	TFuture<void> SaveTask;   // big maps and memory: an autosave being encoded and written off the game thread
 
 	/** Keeps the terrain in step with the map. Game thread. */
@@ -598,7 +609,11 @@ void FWbSimBridge::Start()
 	Impl->TickAtStart = Impl->Sim->tick();
 	SimSeconds = 0.0;
 	wb::Sim* Sim = Impl->Sim.Get();
-	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim](uint64) { WB_SCOPE(SimTick); Sim->step(1); });   // (the simulation thread: its own column in the profile)
+	FImpl* I = Impl.Get();
+	{ FScopeLock Lock(&I->RingLock); I->Ring.Reset(); }
+	I->Remember(Sim->snapshot());
+	// (the simulation thread: its own column in the profile; each tick's snapshot is kept for the frames that draw it)
+	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim, I](uint64) { WB_SCOPE(SimTick); Sim->step(1); I->Remember(Sim->snapshot()); });
 }
 
 void FWbSimBridge::Stop()
@@ -628,6 +643,26 @@ double FWbSimBridge::AlphaForTick(uint32 SnapshotTick) const
 	// (alpha 0) and T (alpha 1). The frame shows the moment one tick behind the game clock.
 	const double ClockTicks = SimSeconds * double(wb::kTicksPerSecond);
 	return FMath::Clamp(ClockTicks - (double(SnapshotTick) - double(Impl->TickAtStart)), 0.0, 1.0);
+}
+
+std::shared_ptr<const wb::Snapshot> FWbSimBridge::SnapshotForDrawing(double& OutAlpha) const
+{
+	OutAlpha = 1.0;
+	if (!Impl->Thread.IsRunning()) { return nullptr; }
+	const double Delay = DisplayDelayTicks;
+	const double Moment = double(Impl->TickAtStart) + SimSeconds * double(wb::kTicksPerSecond) - Delay;   // absolute ticks
+	const int64 Want = int64(FMath::FloorToDouble(Moment)) + 1;   // the snapshot whose window [tick - 1, tick] holds the moment
+	FScopeLock Lock(&Impl->RingLock);
+	const TArray<std::shared_ptr<const wb::Snapshot>>& R = Impl->Ring;
+	if (R.Num() == 0) { return nullptr; }
+	for (int32 i = R.Num() - 1; i >= 0; --i)
+	{
+		if (int64(R[i]->tick) == Want) { OutAlpha = FMath::Clamp(Moment - double(Want - 1), 0.0, 1.0); return R[i]; }
+	}
+	// Not kept: the simulation is behind the moment (the newest, at its end), or the moment is older than the ring.
+	if (int64(R.Last()->tick) < Want) { OutAlpha = 1.0; return R.Last(); }
+	OutAlpha = 0.0;
+	return R[0];
 }
 
 void FWbSimBridge::Advance(double DeltaSeconds, bool bLockstep)

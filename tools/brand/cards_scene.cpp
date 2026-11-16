@@ -384,7 +384,7 @@ int main(int argc, char** argv) {
             if (!L.objects.empty()) {
                 double sx = 0, sy = 0; int n = 0;
                 for (const AirportObject& o : L.objects) {
-                    if (o.asset.find("windsock") != std::string::npos || o.asset.find("tower") != std::string::npos) continue;
+                    if (o.asset.find("terminal") == std::string::npos && o.asset.find("shed") == std::string::npos) continue;   // the terminal (the airfield: its shed)
                     i32 mx = 0, my = 0;
                     airport_to_map(L, rot, o.x, o.y, mx, my);
                     sx += x + mx + 0.5; sy += y + my + 0.5; ++n;
@@ -392,7 +392,7 @@ int main(int argc, char** argv) {
                 if (n > 0) { fx = sx / n; fy = sy / n; }
             }
             std::printf("  %s: %dx%d tiles at %d,%d\n", L.id.c_str(), wd, ht, x, y);
-            shoot("air.airport", L.year_from, fx, fy, L.year_from < 1950 ? 100.0 : 150.0);
+            shoot("air.airport", L.year_from, fx, fy, L.year_from < 1950 ? 90.0 : 120.0);
             return true;
         }), L.id.c_str());
     }
@@ -400,13 +400,13 @@ int main(int argc, char** argv) {
     // ---- in every mode ----
     note(around(10, 90, [&](i32 x, i32 y) { // land: a raised platform of land with its slopes
         if (!clear(x, y, x + 15, y + 15, 1)) return false;
-        for (i32 k = 0; k < 4; ++k)   // a mound twelve metres high, three metres a tile on its slopes
-            for (i32 twice = 0; twice < 3; ++twice)
-                for (i32 cy = y + 4 + k; cy <= y + 12 - k; ++cy)
-                    for (i32 cx = x + 4 + k; cx <= x + 12 - k; ++cx) build(cmd::shape_land(cx, cy, 1, 0), "land", nullptr, k > 0 || twice > 0 || cy > y + 4);
+        for (i32 k = 0; k < 6; ++k)   // a knoll twenty-four metres high, four metres a tile on its slopes
+            for (i32 twice = 0; twice < 4; ++twice)
+                for (i32 cy = y + 2 + k; cy <= y + 14 - k; ++cy)
+                    for (i32 cx = x + 2 + k; cx <= x + 14 - k; ++cx) build(cmd::shape_land(cx, cy, 1, 0), "land", nullptr, k > 0 || twice > 0 || cy > y + 2);
         std::printf("  land: corner %d,%d at %d, the foot at %d\n", x + 8, y + 8, w.map.corner(x + 8, y + 8), w.map.corner(x, y));
         claim(x, y, x + 15, y + 15, 3);
-        shoot("land", from, x + 8.0, y + 8.0, 80.0, 45, 26);
+        shoot("land", from, x + 8.0, y + 8.0, 110.0, 45, 24);
         return true;
     }), "land");
     note(around(28, 120, [&](i32 x, i32 y) { // remove: a line with a stretch taken up (buffer stops face across the gap)

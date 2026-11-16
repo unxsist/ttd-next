@@ -20,10 +20,12 @@ if [[ "$era" == menu ]]; then   # the main menu and the credits, as the player's
   cp "$here/menu_script.txt" "$out/script_$era.txt"; load="'-wbplainstart'"
   [[ $resx == 1600 ]] && { resx=2560; resy=1440; }
 else
-  python3 "$here/cards_script.py" "$out/cards_$era.txt" "$pitch" > "$out/script_$era.txt"
+  # ONLY="land remove": just those items' stills (the others stay as they are in the capture folder)
+  if [[ -n "${ONLY:-}" ]]; then grep -E "^($(tr ' ' '|' <<< "$ONLY")) " "$out/cards_$era.txt" > "$out/only_$era.txt"; else cp "$out/cards_$era.txt" "$out/only_$era.txt"; fi
+  python3 "$here/cards_script.py" "$out/only_$era.txt" "$pitch" > "$out/script_$era.txt"
 fi
 remote="$UE_CAPTURE_DIR/$label"
-ue_ps "New-Item -ItemType Directory -Force '$remote' | Out-Null; Remove-Item -Recurse -Force '$remote/ui' -ErrorAction SilentlyContinue; exit 0" >/dev/null
+ue_ps "New-Item -ItemType Directory -Force '$remote' | Out-Null; if (-not '${ONLY:-}') { Remove-Item -Recurse -Force '$remote/ui' -ErrorAction SilentlyContinue }; exit 0" >/dev/null
 scp -q "$out/script_$era.txt" "buildpc:$remote/script.txt"
 ue_ps "
   . .\\Tools\\Pc\\env.ps1

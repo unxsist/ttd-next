@@ -44,4 +44,4 @@ s30_air      | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=15352,7512 
 # 2048: maglevs, driverless lorries; the city to close
 s48_station  | 8 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=13268,20992 dist=340:290 bearing=40:56 pitch=30 fov=15 blur=1 | 2048
 s48_line     | 7 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=19640,24072 dist=260 bearing=10:24 pitch=20 fov=15 blur=1 |
-s48_end      | 16 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=13508,20676 dist=600:2200 bearing=60:84 pitch=32:26 fov=15 blur=1 |
+s48_end      | 11 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=13508,20676 dist=600:2200 bearing=60:84 pitch=32:26 fov=15 blur=1 |

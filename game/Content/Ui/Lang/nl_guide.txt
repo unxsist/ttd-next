@@ -1,0 +1,305 @@
+# The first-game guide (game/Source/Waybill/Private/Ui/WbUiGuide.cpp), Dutch. Owner: guide.
+# Pairs of lines, a blank line between. {A} {B} {I} {turn} {follow} {option} {buy} {n} {of} are filled in after translation.
+
+en: Your first line · {n} of {of}
+nl: Je eerste lijn · {n} van {of}
+
+en: Goal
+nl: Doel
+
+en: Tip
+nl: Tip
+
+en: Done
+nl: Klaar
+
+en: Done.
+nl: Klaar.
+
+en: Your first line earns money. Well done.
+nl: Je eerste lijn verdient geld. Goed gedaan.
+
+en: Lay track from {A} to {B}.
+nl: Leg spoor van {A} naar {B}.
+
+en: Press beside {A}, drag towards {B} and let go. Do it in pieces if it is far.
+nl: Druk naast {A}, sleep richting {B} en laat los. Is het ver, doe het dan in stukken.
+
+en: Put a station on your track in {A}.
+nl: Zet een station op je spoor in {A}.
+
+en: Point at the track near the houses of {A} and click: the station is laid along it.
+nl: Wijs het spoor aan bij de huizen van {A} en klik: het station komt langs het spoor.
+
+en: Now a station on the track in {B}.
+nl: Nu een station op het spoor in {B}.
+
+en: Point at the track in {B} and click. The track has to reach it: lay more first if it does not.
+nl: Wijs het spoor in {B} aan en klik. Het spoor moet er wel komen: leg eerst meer als dat nog niet zo is.
+
+en: Build a depot beside the track: trains are bought there.
+nl: Bouw een depot naast het spoor: daar koop je treinen.
+
+en: Point just beside the track and click; the door faces the track. {turn} turns it.
+nl: Wijs net naast het spoor aan en klik; de deur kijkt naar het spoor. {turn} draait het.
+
+en: Buy a train: open the depot.
+nl: Koop een trein: open het depot.
+
+en: Click an engine, then a few coaches, then Buy.
+nl: Klik een locomotief, dan een paar rijtuigen, dan Kopen.
+
+en: Give the train its stops: open Lines and pick the two stations.
+nl: Geef de trein zijn haltes: open Lijnen en kies de twee stations.
+
+en: Click your station in {A}.
+nl: Klik op je station in {A}.
+
+en: Now click your station in {B}.
+nl: Klik nu op je station in {B}.
+
+en: Press Enter: the train is built and sets off.
+nl: Druk op Enter: de trein wordt gebouwd en vertrekt.
+
+en: Your train is on its way. {follow} follows it; the money it earns shows in the top bar.
+nl: Je trein rijdt. Met {follow} volg je hem; wat hij verdient zie je in de balk bovenaan.
+
+en: Passing loop
+nl: Passeerspoor
+
+en: For two trains on one line, lay a second track beside it, joined at both ends.
+nl: Wil je twee treinen op één lijn, leg dan een tweede spoor ernaast, aan beide kanten aangesloten.
+
+en: Start the drag on your line and end it on your line further on: the track joins where it is lit.
+nl: Begin het slepen op je lijn en eindig verderop op je lijn: waar het oplicht, sluit het spoor aan.
+
+en: Put signals on both tracks of the loop, so trains wait there for each other.
+nl: Zet seinen op beide sporen van de passeerplaats, zodat treinen daar op elkaar wachten.
+
+en: Click the track to put a signal, or drag along it for a row. Trains stop at a red one.
+nl: Klik op het spoor voor een sein, of sleep erlangs voor een rij. Bij een rood sein stopt een trein.
+
+en: A bus
+nl: Een bus
+
+en: Buses bring people to your station: put two bus stops on the streets of {A}.
+nl: Bussen brengen mensen naar je station: zet twee bushaltes in de straten van {A}.
+
+en: Click a street: one stop by your station, one across town.
+nl: Klik op een straat: één halte bij je station, één aan de andere kant van het dorp.
+
+en: Build a road depot beside a street: buses are bought there.
+nl: Bouw een busgarage naast een straat: daar koop je bussen.
+
+en: Point just beside a street and click; the door faces the street. {turn} turns it.
+nl: Wijs net naast een straat aan en klik; de deur kijkt naar de straat. {turn} draait het.
+
+en: Buy a bus in the road depot and click its two stops.
+nl: Koop een bus in de garage en klik op zijn twee haltes.
+
+en: Pick a bus and click Buy, then click its two stops.
+nl: Kies een bus en klik Kopen, klik dan op zijn twee haltes.
+
+en: Click the first bus stop.
+nl: Klik op de eerste bushalte.
+
+en: Now click the other bus stop.
+nl: Klik nu op de andere bushalte.
+
+en: Press Enter: the bus sets off.
+nl: Druk op Enter: de bus vertrekt.
+
+en: Freight
+nl: Vracht
+
+en: Freight pays well: a station beside {I}, track to where its goods are used, and wagons.
+nl: Vracht betaalt goed: een station bij {I}, spoor naar waar de lading gebruikt wordt, en wagons.
+
+en: Put the station close to {I}: the strip says what it reaches.
+nl: Zet het station dicht bij {I}: de balk eronder zegt wat het bereikt.
+
+en: A ship
+nl: Een schip
+
+en: Ships stop at quays: build one on the shore at each end of a route over water.
+nl: Schepen stoppen aan kades: bouw er een aan de oever aan elk eind van een route over water.
+
+en: Click the shore where land meets water. Ships load and unload at quays.
+nl: Klik op de oever, waar land en water elkaar raken. Aan een kade laden en lossen schepen.
+
+en: A shipyard is where ships are bought: build one on the water near your quays.
+nl: Op een scheepswerf koop je schepen: bouw er een op het water bij je kades.
+
+en: Click open water by the shore. Ships are built here; they stop at quays, not here.
+nl: Klik op open water bij de oever. Hier worden schepen gebouwd; ze stoppen aan kades, niet hier.
+
+en: Buy a ship at the shipyard and click its two quays.
+nl: Koop een schip op de werf en klik op zijn twee kades.
+
+en: Pick a ship and click Buy, then click its two quays.
+nl: Kies een schip en klik Kopen, klik dan op zijn twee kades.
+
+en: Click the first quay.
+nl: Klik op de eerste kade.
+
+en: Now click the other quay.
+nl: Klik nu op de andere kade.
+
+en: Press Enter: the ship sets off.
+nl: Druk op Enter: het schip vertrekt.
+
+en: An aircraft
+nl: Een vliegtuig
+
+en: Aircraft fly between airports: build one beside each of two towns far apart.
+nl: Vliegtuigen vliegen tussen vliegvelden: bouw er een bij elk van twee steden ver uit elkaar.
+
+en: Find flat open land beside a town and click. {option} changes the size, {turn} turns it.
+nl: Zoek vlak, open land naast een stad en klik. {option} kiest de grootte, {turn} draait het.
+
+en: Aircraft are bought at an airport: open it and pick one.
+nl: Vliegtuigen koop je op een vliegveld: open het en kies er een.
+
+en: Pick an aircraft and click Buy, then click the two airports.
+nl: Kies een vliegtuig en klik Kopen, klik dan op de twee vliegvelden.
+
+en: Click the first airport.
+nl: Klik op het eerste vliegveld.
+
+en: Now click the other airport.
+nl: Klik nu op het andere vliegveld.
+
+en: Press Enter: the aircraft takes off.
+nl: Druk op Enter: het vliegtuig stijgt op.
+
+en: Click the track to put a signal, or drag along it for a row. A train waits at a red signal until the track ahead is clear.
+nl: Klik op het spoor voor een sein, of sleep erlangs voor een rij. Een trein wacht bij rood tot het spoor vóór hem vrij is.
+
+en: Point at a straight piece of your track: the station is laid along it. On open ground {turn} turns it.
+nl: Wijs een recht stuk van je spoor aan: het station komt erlangs. Op open terrein draait {turn} het.
+
+en: Point just beside the track: the depot's door faces it. {turn} turns it.
+nl: Wijs net naast het spoor aan: de deur van het depot kijkt ernaar. {turn} draait het.
+
+en: A quay is a ship's stop, where it loads and unloads. A route needs a quay at each end.
+nl: Een kade is de halte van een schip, waar het laadt en lost. Een route heeft aan elk eind een kade nodig.
+
+en: A shipyard is where ships are built and bought, like a depot. Ships do not stop there: they stop at quays.
+nl: Op een scheepswerf worden schepen gebouwd en gekocht, net als in een depot. Schepen stoppen daar niet: ze stoppen aan kades.
+
+en: After building, click the airport to buy aircraft there. A route needs two airports.
+nl: Klik na het bouwen op het vliegveld om er vliegtuigen te kopen. Een route heeft twee vliegvelden nodig.
+
+en: Your airport is built. Aircraft are bought there: click it, or {buy} in Air.
+nl: Je vliegveld staat er. Daar koop je vliegtuigen: klik erop, of druk op {buy} bij Lucht.
+
+en: Bus stops go on a street. Two stops and a road depot make a bus line.
+nl: Bushaltes komen in een straat. Twee haltes en een busgarage maken een buslijn.
+
+en: From here
+nl: Hier beginnen
+
+en: To here
+nl: Tot hier
+
+en: Station here
+nl: Station hier
+
+en: Bus stops here
+nl: Bushaltes hier
+
+en: Depot near here
+nl: Depot hier vlakbij
+
+en: Click
+nl: Klik
+
+en: Your train
+nl: Je trein
+
+en: Click to go there.
+nl: Klik om erheen te gaan.
+
+en: Guide
+nl: Gids
+
+en: Show the guide
+nl: Gids tonen
+
+en: The next step of your first game, and goals to try.
+nl: De volgende stap van je eerste spel, en doelen om te proberen.
+
+en: Skip
+nl: Overslaan
+
+en: Got it
+nl: Begrepen
+
+en: Show me
+nl: Laat zien
+
+en: Takes the camera to the place this step is about.
+nl: Brengt de camera naar de plek waar deze stap over gaat.
+
+en: Leaves this step out and goes on to the next.
+nl: Slaat deze stap over en gaat door naar de volgende.
+
+en: Puts this tip away for good.
+nl: Laat deze tip voorgoed weg.
+
+en: Hide the guide
+nl: Gids verbergen
+
+en: Hide it for now, or turn it off for good.
+nl: Verberg hem voor nu, of zet hem voorgoed uit.
+
+en: Hide for now
+nl: Verbergen voor nu
+
+en: Turn the guide off
+nl: Gids uitzetten
+
+en: The guide is off
+nl: De gids staat uit
+
+en: Carry on from the end of your track until it reaches {B}. Right-click when it is there.
+nl: Ga verder vanaf het eind van je spoor tot het {B} bereikt. Klik rechts als het er is.
+
+en: Track laid.
+nl: Spoor ligt er.
+
+en: A station in {A}.
+nl: Een station in {A}.
+
+en: Two stations: now somewhere to keep trains.
+nl: Twee stations: nu een plek voor je treinen.
+
+en: Depot built.
+nl: Depot gebouwd.
+
+en: Click an engine: it pulls the train.
+nl: Klik op een locomotief: die trekt de trein.
+
+en: Now add a few coaches: they carry the people.
+nl: Voeg nu een paar rijtuigen toe: daarin reizen de mensen.
+
+en: Click Buy. Then you choose where it runs.
+nl: Klik Kopen. Daarna kies je waar hij rijdt.
+
+en: Your train is on its way.
+nl: Je trein is onderweg.
+
+en: Your train is stuck
+nl: Je trein staat vast
+
+en: It cannot get through: the track does not connect.
+nl: Hij komt er niet door: het spoor sluit niet aan.
+
+en: Lay track across the gap and it sets off by itself.
+nl: Leg spoor over het gat en hij vertrekt vanzelf.
+
+en: Stuck
+nl: Staat vast
+
+en: Show the gap
+nl: Toon het gat

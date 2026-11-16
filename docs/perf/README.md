@@ -305,6 +305,25 @@ them plus Traffic). Peak working set 8.1 GB on the busy region (v0.5c 10.0-10.6)
 **Fast panning:** the moved ground square goes to the card one eighth a frame (`e85a91d2`), the old one is freed on a
 worker, and the terrain builds chunks at 2 ms a frame while panning faster than its own height every 1.25 s (`609bc03b`).
 
+### v0.5e (Shipping, `C:\Games\WaybillTestB`) and the land-change freeze
+
+v0.5e placed without stutter (worst frame 34-54 ms) but froze for 0.2-1.1 s while zooming and at rest. Since tonight's
+merges the towns change land heights all over the region every month. `OnLandChunks` redid **one rectangle round all of
+the changes**: up to 2,200 x 2,400 tiles, 1,400 terrain chunks, and the objects' reseat over all of it. That was 0.3-3 s
+in one frame (`TerrainLandChange`). `4227feef` redoes each changed area over its own rectangle.
+
+| busy 1965, worst frame | v0.5e code (`all6_65`) | `4227feef` (`all7_65`) |
+|---|---|---|
+| platform view | 1,181 ms | 34 ms |
+| zoom | 1,089 ms | 113 ms (render thread) |
+| fast pan | 224 ms | 110 ms |
+| placing | 66 ms | 55 ms |
+
+What is left over 33 ms is mostly the render thread (40-113 ms). Some is the run's own screenshots (Slate 37-61 ms
+at the end of a view); some is `PrepareDistanceFieldScene` 17-40 ms as vegetation chunks come and go (hedges taken out
+of the distance-field scene in `60817339`; the cover already was); the rest has no exclusive stat in the CSV. That needs an
+Insights trace on a quiet the build PC, which tonight never was (45-100 % CPU from other jobs in every run).
+
 ## 3. Fixed
 
 | When | What | Before | After |

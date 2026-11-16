@@ -265,8 +265,9 @@ bool FWbUi::Init(FString& OutError)
 
 float FWbUi::AutoScale(float ViewH) const
 {
-	// 100 % at 1440 lines, in proportion to the screen height, in steps of 5 %, never below 85 % or above 200 %.
-	return FMath::Clamp(FMath::RoundToFloat(ViewH / 1440.0f / 0.05f) * 0.05f, 0.85f, 2.0f);
+	// Direction J2 (2026-11-16): one reference pixel is 1.25 device pixels at 1440 lines (the 2560 x 1440 screen is
+	// 2048 x 1152 reference pixels), in proportion to the screen height, in steps of 5 %, never below 85 % or above 250 %.
+	return FMath::Clamp(FMath::RoundToFloat(ViewH / 1152.0f / 0.05f) * 0.05f, 0.85f, 2.5f);
 }
 
 void FWbUi::SetUserScale(float Pct)
@@ -385,29 +386,26 @@ const TCHAR* FWbUi::StateIcon(const FString& State) const
 
 void FWbUi::Pane(const FWbRect& R, bool bOver, float Radius, bool bDeepShadow)
 {
+	// Direction J2: near-black graphite, rounded, no border; a soft shadow and a faint contour keep it off the world.
 	const TArray<FWbShadowLayer>& Shadows = (bOver || bDeepShadow) ? P->ShadowPop : P->Shadow;
 	for (const FWbShadowLayer& L : Shadows) { D.Shadow(R, L); }
 	D.Stroke(R.Inset(-1.0f), P->EdgeLo, Radius > 0.0f ? Radius + 1.0f : 0.0f, 1.0f, false);
 	if (!bOver && bBlur) { D.Blur(R, Radius, Theme.Px(TEXT("blur"), 22.0f)); }
 	D.Fill(R, bOver ? P->PaneOver : bBlur ? P->Pane : P->PaneFlat, Radius);
-	D.Stroke(R, P->LineStrong, Radius, 1.0f, false);
-	HLine(R.X + 1.0f + Radius * 0.5f, R.Y + 1.0f, R.W - 2.0f - Radius, P->EdgeHi);
 }
 
 float FWbUi::KeyChipWidth(const FString& Key) const
 {
-	return FMath::Max(16.0f, D.TextW(Key, Key.Len() == 1 ? FWbFont::W(700, 11.0f) : FWbFont::Tight(10.0f, 0.02f)) + 10.0f);
+	return FMath::Max(16.0f, D.TextW(Key, FWbFont::W(600, 10.0f)) + 10.0f);
 }
 
 void FWbUi::KeyChip(float X, float Y, const FString& Key, bool bOnAccent)
 {
 	const float Wd = KeyChipWidth(Key);
 	const FWbRect R(X, Y, Wd, 15.0f);
-	D.Fill(R, bOnAccent ? FWbCol(0.0f, 0.0f, 0.0f, 0.16f) : P->Well, 2.0f);
-	if (!bOnAccent) { D.Stroke(R, P->Line, 2.0f); }
-	// Barlow, not the condensed face: at 10 px the condensed Q loses its tail and reads as a nought.
-	const FWbFont F = Key.Len() == 1 ? FWbFont::W(700, 11.0f) : FWbFont::Tight(10.0f, 0.02f);
-	D.Text(X + Wd * 0.5f, Y + 11.5f, Key, F, bOnAccent ? P->TextOnAccent.MulA(0.8f) : P->Text2, 0.5f);
+	// A small rounded chip, filled a shade lighter than the pane, no outline.
+	D.Fill(R, bOnAccent ? FWbCol(0.0f, 0.0f, 0.0f, 0.16f) : P->Hover, 4.0f);
+	D.Text(X + Wd * 0.5f, Y + 11.0f, Key, FWbFont::W(600, 10.0f), bOnAccent ? P->TextOnAccent.MulA(0.8f) : P->Text, 0.5f);
 }
 
 float FWbUi::BtnWidth(const FString& Label, const TCHAR* Icon, const TCHAR* Key, int32 Size) const
@@ -447,8 +445,8 @@ bool FWbUi::Btn(uint32 Id, const FWbRect& R, const FString& Label, const TCHAR* 
 		if (Style != EWbBtn::Ghost) { Border = FWbCol::Mix(P->Line, P->LineStrong, Hv); }
 		if (Style == EWbBtn::Danger) { Ink = FWbCol::Mix(P->Text, P->Neg, Hv); IconInk = FWbCol::Mix(P->Text2, P->Neg, Hv); }
 	}
-	D.Fill(B, Bg.MulA(Dim), 4.0f);
-	if (Border.A > 0.0f) { D.Stroke(B, Border.MulA(Dim), 4.0f); }
+	// Direction J2: a soft filled pill, no outline (only the ghost style is bare).
+	D.Fill(B, Bg.MulA(Dim), 6.0f);
 	const float Pad = Size == 0 ? 8.0f : Size == 2 ? 16.0f : 10.0f;
 	const float Fs = Size == 0 ? 11.0f : Size == 2 ? 13.0f : 12.0f;
 	const FWbFont F = FWbFont::W(Weight, Fs);
@@ -486,14 +484,14 @@ bool FWbUi::IconBtn(uint32 Id, const FWbRect& R, const TCHAR* Icon, bool bOn, co
 		Bg = bHeld ? P->Press : P->Hover.MulA(Hv);
 		Ink = FWbCol::Mix(P->Text2, P->Text, Hv);
 	}
-	D.Fill(R, Bg, 4.0f);
+	D.Fill(R, Bg, FMath::Min(6.0f, R.H * 0.5f));
 	Ico(Icon, R.X + (R.W - IconSize) * 0.5f, R.Y + (R.H - IconSize) * 0.5f, IconSize, Ink);
 	if (Badge)
 	{
 		const float Tw = D.TextW(Badge, FWbFont(EWbFace::TightSemiBold, 10.0f));
 		const float Bw = FMath::Max(14.0f, Tw + 6.0f);
 		const FWbRect Dot(R.R() - 1.0f - Bw, R.Y + 1.0f, Bw, 14.0f);
-		D.Fill(Dot.Inset(-1.5f), P->PaneFlat, 8.5f);
+		D.Fill(Dot.Inset(-1.5f), FWbCol(0.0f, 0.0f, 0.0f, 0.35f), 8.5f);
 		D.Fill(Dot, P->Accent, 7.0f);
 		D.Text(Dot.X + Bw * 0.5f, Dot.Y + 11.0f, Badge, FWbFont(EWbFace::TightSemiBold, 10.0f), P->TextOnAccent, 0.5f);
 	}
@@ -510,8 +508,7 @@ bool FWbUi::Pill(uint32 Id, float X, float Y, const FWbVmLine& L, bool bClick)
 	const bool bDark = Theme.DarkInk(L.Colour);
 	FWbCol Bg = Theme.Line(L.Colour);
 	if (bHover) { Bg = FWbCol(FMath::Min(1.0f, Bg.R * 1.12f), FMath::Min(1.0f, Bg.G * 1.12f), FMath::Min(1.0f, Bg.B * 1.12f), 1.0f); }
-	D.Fill(R, Bg, 3.0f);
-	D.Stroke(R, bDark ? FWbCol(0, 0, 0, 0.14f) : FWbCol(1, 1, 1, 0.14f), 3.0f);
+	D.Fill(R, Bg, 8.0f);
 	D.Text(X + 6.0f, Y + 12.0f, L.Name, FWbFont::W(600, 11.0f), bDark ? FWbCol::Hex(0x14181E) : FWbCol(1, 1, 1, 1));
 	return bClicked;
 }
@@ -521,7 +518,7 @@ void FWbUi::Code(float X, float Y, const FWbVmLine& L)
 	const FWbFont F = FWbFont::Tight(10.0f);
 	const float Tw = D.TextW(L.Code, F);
 	const float Wd = FMath::Max(18.0f, Tw + 6.0f);
-	D.Fill(FWbRect(X, Y, Wd, 14.0f), Theme.Line(L.Colour), 2.0f);
+	D.Fill(FWbRect(X, Y, Wd, 14.0f), Theme.Line(L.Colour), 4.0f);
 	D.Text(X + Wd * 0.5f, Y + 11.0f, L.Code, F, Theme.DarkInk(L.Colour) ? FWbCol::Hex(0x14181E) : FWbCol(1, 1, 1, 1), 0.5f);
 }
 
@@ -531,20 +528,19 @@ void FWbUi::Badge(float X, float Y, const FString& Text, int32 Kind)
 {
 	const FWbCol Ink = Kind == 1 ? P->Pos : Kind == 2 ? P->Neg : Kind == 3 ? P->Warn : Kind == 4 ? P->Text2 : P->AccentText;
 	const FWbCol Bg = Kind == 0 ? P->Select : Kind == 4 ? P->Raise : Ink.Wash(0.16f);
-	D.Fill(FWbRect(X, Y, BadgeWidth(Text), 14.0f), Bg, 2.0f);
+	D.Fill(FWbRect(X, Y, BadgeWidth(Text), 14.0f), Bg, 4.0f);
 	D.Text(X + 4.0f, Y + 11.0f, Text.ToUpper(), FWbFont::Tight(10.0f, 0.05f), Ink);
 }
 
 void FWbUi::Bar(const FWbRect& R, float Pct, int32 Kind, bool bTall)
 {
-	const float Rad = bTall ? 3.0f : 2.0f;
-	D.Fill(R, P->Well, Rad);
-	D.Stroke(R, P->Line, Rad);
+	const float Rad = FMath::Min(R.H * 0.5f, 3.0f);
+	D.Fill(R, P->Hover, Rad);
 	const float Wd = R.W * FMath::Clamp(Pct, 0.0f, 100.0f) / 100.0f;
 	if (Wd > 0.01f)
 	{
 		const FWbCol C = Kind == 1 ? P->Accent : Kind == 2 ? P->Pos : Kind == 3 ? P->Neg : Kind == 4 ? P->Warn : P->Text2;
-		D.Fill(FWbRect(R.X, R.Y, Wd, R.H), C, 2.0f);
+		D.Fill(FWbRect(R.X, R.Y, Wd, R.H), C, Rad);
 	}
 }
 
@@ -572,8 +568,7 @@ bool FWbUi::Check(uint32 Id, float X, float Y, bool bOn)
 	const FWbRect R(X, Y, 14.0f, 14.0f);
 	bool bHover = false;
 	const bool bClicked = Click(Id, R, &bHover);
-	D.Fill(R, bOn ? P->Accent : P->Well, 3.0f);
-	if (!bOn) { D.Stroke(R, bHover ? P->Text3 : P->LineStrong, 3.0f); }
+	D.Fill(R, bOn ? P->Accent : bHover ? P->Press : P->Hover, 4.0f);
 	if (bOn) { Ico(TEXT("check"), X + 1.0f, Y + 1.0f, 12.0f, P->TextOnAccent); }
 	return bClicked;
 }
@@ -593,15 +588,14 @@ int32 FWbUi::Tabs(uint32 Id, float X, float Y, float Wd, const TArray<FString>& 
 		bool bHover = false, bHeld = false;
 		if (Click(MakeId(Id, uint32(i + 1)), R, &bHover, &bHeld) && !bOn) { Result = i; }
 		const float Hv = Anim(MakeId(Id, uint32(i + 100)), bHover ? 1.0f : 0.0f, Theme.Ms(TEXT("t-hover"), 80.0f));
-		if (Hv > 0.0f) { D.FillR(R, (bHeld ? P->Hover : P->Raise).MulA(Hv), FVector4f(4.0f, 4.0f, 0.0f, 0.0f)); }
-		// The label's 20 px line box is centred in the tab.
-		D.Text(Tx + Pad, FWbDraw::Baseline(Y + (TabH - 20.0f) * 0.5f, 20.0f, Fs), Labels[i], F, bOn ? P->Text : FWbCol::Mix(P->Text2, P->Text, Hv));
+		// Direction J2: no fill; the label brightens under the pointer, the chosen one is gold over a gold underline.
+		D.Text(Tx + Pad, FWbDraw::Baseline(Y + (TabH - 20.0f) * 0.5f, 20.0f, Fs), Labels[i], F, bOn ? P->AccentText : FWbCol::Mix(P->Text2, P->Text, FMath::Max(Hv, bHeld ? 1.0f : 0.0f)));
 		const float Un = Anim(MakeId(Id, uint32(i + 200)), bOn ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 		if (Un > 0.0f)
 		{
 			const float E = Theme.Ease(TEXT("ease-out"), Un);
-			const float Full = R.W - Pad * 2.0f, Wn = Full * E;
-			D.Fill(FWbRect(Tx + Pad + (Full - Wn) * 0.5f, bMini ? Y + TabH - 3.0f : Y + TabH - 1.0f, Wn, 2.0f), P->Accent, 1.0f);
+			const float Full = R.W - 4.0f, Wn = Full * E;
+			D.Fill(FWbRect(Tx + 2.0f + (Full - Wn) * 0.5f, bMini ? Y + TabH - 3.0f : Y + TabH - 2.0f, Wn, 2.0f), P->Accent, 1.0f);
 		}
 		Tx += R.W + 2.0f;
 	}
@@ -624,8 +618,7 @@ int32 FWbUi::Seg(uint32 Id, float X, float Y, const TArray<FString>& Labels, con
 		Total += Wd;
 	}
 	const FWbRect Track(X, Y, Total, 28.0f);
-	D.Fill(Track, P->Well, 4.0f);
-	D.Stroke(Track, P->Line, 4.0f);
+	D.Fill(Track, P->Well, 7.0f);
 	int32 Result = Value;
 	float Bx = X + 3.0f;
 	for (int32 i = 0; i < N; ++i)
@@ -639,7 +632,7 @@ int32 FWbUi::Seg(uint32 Id, float X, float Y, const TArray<FString>& Labels, con
 		if (bOn) { Bg = bQuiet ? P->Press : (bWarn ? P->Warn : P->Accent); Ink = bQuiet ? P->Text : P->TextOnAccent; }
 		else if (bHeld) { Bg = P->Press; Ink = P->Text; }
 		else if (bHover) { Bg = P->Hover; Ink = P->Text; }
-		D.Fill(R, Bg, 3.0f);
+		D.Fill(R, Bg, 5.0f);
 		float Cx = R.X + (R.W - ((IconNames.IsValidIndex(i) && !IconNames[i].IsEmpty() ? 16.0f : 0.0f) + (Labels.IsValidIndex(i) ? D.TextW(Labels[i], bOn ? F6 : F5) : 0.0f))) * 0.5f;
 		if (IconNames.IsValidIndex(i) && !IconNames[i].IsEmpty()) { Ico(IconNames[i], Cx, R.Y + 3.0f, 16.0f, Ink); Cx += 16.0f; }
 		if (Labels.IsValidIndex(i) && !Labels[i].IsEmpty()) { D.Text(Cx, FWbDraw::Baseline(R.Y + 1.0f, 20.0f, 12.0f), Labels[i], bOn ? F6 : F5, Ink); }

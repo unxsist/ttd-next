@@ -80,6 +80,10 @@ One material and one widget do every surface.
 
 ## 5. Fonts
 
+**Since 2026-11-16 (direction J2) the face is Inter** (`Inter-*.ttf`, `InterDisplay-*.ttf` for the tight face), loaded
+as loose files from `game/Content/Ui/Fonts/` by `FWbUiFonts` and `FWbUiGlyphs` (`WbUiCore.cpp`, `WbUiGlyphs.cpp`) and
+the loading screen (`WbUiLoading.cpp`); what follows was the plan when the face was Barlow.
+
 - Import `Barlow-Regular/Medium/SemiBold/Bold.ttf` and `BarlowSemiCondensed-Medium/SemiBold.ttf`
   (`ui/prototype/fonts/`, SIL OFL 1.1: ship `OFL.txt` with the game) as two **runtime** `UFont` assets,
   `F_Barlow` and `F_BarlowTight`, with one typeface entry per weight. Hinting: `Auto` (light); loading policy

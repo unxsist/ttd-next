@@ -1,6 +1,6 @@
 // The interface's foundation: design tokens, fonts, icons, pictures and the draw list.
 // See docs/spikes/06-ui.md. Everything the interface draws goes through FWbDraw, in the
-// prototype's reference pixels (2560 x 1440 at 100 %), and is snapped to device pixels once,
+// reference pixels (one is 1.25 device pixels at 1440 lines and 100 %), and is snapped to device pixels once,
 // when the list is handed to Slate.
 #pragma once
 
@@ -57,12 +57,12 @@ struct FWbFont
 	float Spacing = 0.0f;
 	FWbFont() = default;
 	FWbFont(EWbFace InFace, float InSize, float InSpacing = 0.0f) : Face(InFace), Size(InSize), Spacing(InSpacing) {}
-	/** Weight 400, 500, 600, 700 of Barlow at a size. */
+	/** Weight 400, 500, 600, 700 of Inter at a size. */
 	static FWbFont W(int32 Weight, float Size, float Spacing = 0.0f)
 	{
 		return FWbFont(Weight >= 700 ? EWbFace::Bold : Weight >= 600 ? EWbFace::SemiBold : Weight >= 500 ? EWbFace::Medium : EWbFace::Regular, Size, Spacing);
 	}
-	/** Barlow Semi Condensed 600 (hotkey chips, badges, line codes). */
+	/** Inter Display 500 / 600: the tighter face (hotkey chips, badges, line codes). */
 	static FWbFont Tight(float Size = 10.0f, float Spacing = 0.0f, int32 Weight = 600) { return FWbFont(Weight >= 600 ? EWbFace::TightSemiBold : EWbFace::TightMedium, Size, Spacing); }
 };
 
@@ -133,7 +133,7 @@ struct FWbTextRun
 	double LastUsed = 0.0;
 };
 
-/** Barlow from Content/Ui/Fonts, loaded as loose files (no font assets), shaped and cached per string. */
+/** Inter from Content/Ui/Fonts, loaded as loose files (no font assets), shaped and cached per string. */
 class WAYBILL_API FWbUiFonts
 {
 public:
@@ -247,7 +247,7 @@ public:
 	void Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f& WindowOrigin);
 	int32 NumCommands() const { return Cmds.Num(); }
 	float GetScale() const { return Scale; }
-	/** The CSS baseline of text of a size in a line box (Barlow: ascent 1 em, descent 0.2 em, both rounded). */
+	/** The CSS baseline of text of a size in a line box (Inter: ascent 0.969 em, descent 0.241 em, both rounded). */
 	static float Baseline(float Top, float LineH, float Size);
 
 	bool bBlur = true;

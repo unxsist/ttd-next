@@ -457,13 +457,12 @@ void UWbUiSubsystem::PaintFeedback()
 	if (bMarked) { return; }
 
 	// The note panel: docked right, compact, the design system's pane.
-	const float Pw = 380.0f, Px = Ui->W - Pw - 12.0f, Py = 56.0f, Row = 28.0f;
+	const float Pw = 380.0f, Px = Ui->W - Pw - 16.0f, Py = Ui->TopH + 8.0f, Row = 28.0f;
 	const int32 Rows = Fb.Boxes.Num();
 	const float Ph = 92.0f + Row + 8.0f + (Rows > 0 ? 18.0f + Rows * (Row + 4.0f) : 22.0f) + 46.0f;
 	Fb.PanelRect = FWbRect(Px, Py, Pw, Ph);
 	D.Shadow(Fb.PanelRect, FWbShadowLayer{ 0.0f, 8.0f, 28.0f, FWbCol(0, 0, 0, 0.35f) });
-	D.Fill(Fb.PanelRect, P.PaneFlat, 6.0f);
-	D.Stroke(Fb.PanelRect, P.LineStrong, 6.0f);
+	D.Fill(Fb.PanelRect, P.PaneOver, 12.0f);
 	float Y = Py + 12.0f;
 	D.TextBox(Px + 14.0f, Y, 18.0f, TEXT("Note"), FWbFont::W(600, 14.0f), P.Text);
 	D.TextBox(Px + 14.0f, Y, 18.0f, TEXT("game stopped"), FWbFont::W(500, 11.0f), FbBox, Pw - 28.0f, 1.0f);
@@ -475,8 +474,8 @@ void UWbUiSubsystem::PaintFeedback()
 	Fb.FieldRects.Reset();
 	auto Field = [&](const FWbRect& R, const FString& Value, const TCHAR* Placeholder, bool bOn)
 	{
-		D.Fill(R, P.Well, 4.0f);
-		D.Stroke(R, bOn ? P.Accent : P.Line, 4.0f);
+		D.Fill(R, P.Well, 6.0f);
+		if (bOn) { D.Stroke(R, P.Accent, 6.0f, 1.5f, false); }
 		const FWbFont F = FWbFont::W(400, 12.0f);
 		// The end of a long note stays in view: the text is shown from where it still fits.
 		FString Shown = Value;
@@ -519,10 +518,9 @@ void UWbUiSubsystem::PaintFeedback()
 	Fb.SaveRect = FWbRect(Px + Pw - 14.0f - 110.0f, Y, 110.0f, 30.0f);
 	Fb.CancelRect = FWbRect(Fb.SaveRect.X - 8.0f - 96.0f, Y, 96.0f, 30.0f);
 	const FVector2f Ref = Fb.Pointer / S;
-	D.Fill(Fb.SaveRect, Fb.SaveRect.Contains(Ref) ? P.AccentHi : P.Accent, 4.0f);
+	D.Fill(Fb.SaveRect, Fb.SaveRect.Contains(Ref) ? P.AccentHi : P.Accent, 6.0f);
 	D.TextBox(Fb.SaveRect.X, Y, 30.0f, TEXT("Save  Enter"), Fbt, P.TextOnAccent, Fb.SaveRect.W, 0.5f);
-	D.Fill(Fb.CancelRect, Fb.CancelRect.Contains(Ref) ? P.Hover : P.Raise, 4.0f);
-	D.Stroke(Fb.CancelRect, P.Line, 4.0f);
+	D.Fill(Fb.CancelRect, Fb.CancelRect.Contains(Ref) ? P.Hover : P.Raise, 6.0f);
 	D.TextBox(Fb.CancelRect.X, Y, 30.0f, TEXT("Cancel  Esc"), Fbt, P.Text, Fb.CancelRect.W, 0.5f);
 	D.TextBox(Px + 14.0f, Y, 30.0f, FString::Printf(TEXT("%d marked"), Rows), FWbFont::W(400, 11.0f), P.Text3);
 }

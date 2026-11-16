@@ -1,0 +1,38 @@
+# Direction J2 (2026-11-16): the concept's scene in the game (the 1965 showcase), for the side-by-side with
+# art/2d/ui/direction_j2_modern_compact: calm, then the Rail cards with a hovered card and a station's selection card.
+# Needs the showcase games in content\showcase (tools/integration/v05/candidate.sh copies them).
+#   tools/integration/ui_run.sh <label> tools/ui/ue_scripts/uij2_hero.txt --res 2560x1440
+capture off
+mode real
+setting language 0
+startscreen on
+wait 120
+xkey N
+wait 90
+xmouse ui:showcase_1965
+xclick
+waitfor ingame
+wait 400
+jshot h00_calm
+news
+wait 30
+xkey Y
+wait 20
+open station:first
+wait 40
+xmouse ui:tool:station
+wait 3
+xmove 1 1
+wait 60
+jshot h01_cards_station
+closeall
+open vehicle:first
+wait 60
+jshot h02_train
+closeall
+xkey Escape
+wait 10
+xkey L
+wait 40
+jshot h03_lines
+quit

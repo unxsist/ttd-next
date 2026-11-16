@@ -278,7 +278,7 @@ void FWbUi::DrawGuideWorld()
 	{
 		FVector2f Foot;
 		const bool bFront = Project(M.Anchor, Foot);
-		On.Add(bFront && Foot.X > 8.0f && Foot.X < W - 8.0f && Foot.Y > 44.0f && Foot.Y < H - 70.0f);
+		On.Add(bFront && Foot.X > 8.0f && Foot.X < W - 8.0f && Foot.Y > TopH && Foot.Y < DockTop);
 		Feet.Add(Foot);
 	}
 	// The way between the first two, dashed, under the rest.
@@ -302,13 +302,13 @@ void FWbUi::DrawGuideWorld()
 		if (!On[i])
 		{
 			// At the screen's edge, on the line from the middle of the view to the place: a click goes there.
-			const FVector2f C(W * 0.5f, 36.0f + (H - 36.0f) * 0.5f);
+			const FVector2f C(W * 0.5f, TopH + (DockTop - TopH) * 0.5f);
 			FVector2f Dir = Feet[i] - C;
 			if (Dir.SizeSquared() < 1.0f) { continue; }
 			const FString EdgeLabel = M.Name.IsEmpty() || M.Label.Contains(M.Name) ? M.Label : M.Label + TEXT(" \u00B7 ") + M.Name;
 			const float Tw = D.TextW(EdgeLabel, F);
 			const float Cw = FMath::CeilToFloat(8.0f + 12.0f + 6.0f + Tw + 10.0f);
-			const FWbRect Box(16.0f + Cw * 0.5f, 36.0f + 30.0f, W - 32.0f - Cw, H - 36.0f - 30.0f - 150.0f);
+			const FWbRect Box(16.0f + Cw * 0.5f, TopH + 24.0f, W - 32.0f - Cw, CardsTop - 120.0f - TopH - 24.0f);
 			float Tmax = TNumericLimits<float>::Max();
 			if (Dir.X > 0.0f) { Tmax = FMath::Min(Tmax, (Box.R() - C.X) / Dir.X); } else if (Dir.X < 0.0f) { Tmax = FMath::Min(Tmax, (Box.X - C.X) / Dir.X); }
 			if (Dir.Y > 0.0f) { Tmax = FMath::Min(Tmax, (Box.B() - C.Y) / Dir.Y); } else if (Dir.Y < 0.0f) { Tmax = FMath::Min(Tmax, (Box.Y - C.Y) / Dir.Y); }
@@ -669,7 +669,7 @@ void FWbUi::DrawGuide(float BarTop)
 	// One place, whether a tool is in hand or not: a card that jumps when its own click takes the tool lands its old
 	// spot under the pointer on the strip, whose tooltip then covers it.
 	float Base = BarTop - 8.0f - 38.0f - 6.0f;
-	if (Snack.bOn) { Base = FMath::Min(Base, H - 104.0f - 32.0f - 8.0f); }      // above a snack ("Road depot built ..."), never under it
+	if (Snack.bOn) { Base = FMath::Min(Base, SnackTop - 8.0f); }      // above a snack ("Road depot built ..."), never under it
 	(void)bStrip;
 	const FWbFont FK = FWbFont::Tight(10.0f, 0.04f), FT = FWbFont::W(500, 14.0f), FB = FWbFont::W(500, 12.0f);
 
@@ -774,7 +774,7 @@ void FWbUi::DrawGuide(float BarTop)
 		{
 			FVector2f At;
 			const bool bFront = Project && Project(M.Anchor, At);
-			if (!bFront || At.X < 0.0f || At.X > W || At.Y < 36.0f || At.Y > H - 70.0f) { Go = M.MapPos; break; }
+			if (!bFront || At.X < 0.0f || At.X > W || At.Y < TopH || At.Y > DockTop) { Go = M.MapPos; break; }
 		}
 		OnGoTo(Go);
 	}

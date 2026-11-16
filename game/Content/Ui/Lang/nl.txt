@@ -2360,8 +2360,8 @@ nl: Regie en speltests: unxsist. Ontworpen, geschreven, gemodelleerd en geprogra
 en: Made with
 nl: Gemaakt met
 
-en: Unreal Engine. The world is modelled with scripts in Blender. The typeface is Barlow, by Jeremy Tribby, under the SIL Open Font License.
-nl: Unreal Engine. De wereld is gemodelleerd met scripts in Blender. Het lettertype is Barlow, van Jeremy Tribby, onder de SIL Open Font License.
+en: Unreal Engine. The world is modelled with scripts in Blender. The typeface is Inter, by Rasmus Andersson, under the SIL Open Font License.
+nl: Unreal Engine. De wereld is gemodelleerd met scripts in Blender. Het lettertype is Inter, van Rasmus Andersson, onder de SIL Open Font License.
 
 en: Generated content
 nl: Gegenereerde inhoud

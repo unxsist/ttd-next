@@ -1412,6 +1412,16 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		if (bAt) { At = FVector2f(FCString::Atof(*P[4]), FCString::Atof(*P[5])); }
 		FString Key = P.IsValidIndex(1) ? P[1] : FString();
 		if (Key == TEXT("first") && Ui->Model.Vehicles.Num() > 0) { Key = Ui->Model.Vehicles[0].Id; }      // open vehicle:first
+		if (Key == TEXT("first"))      // open station:first, town:first, industry:first, depot:first, line:first
+		{
+			const FWbUiModel& M = Ui->Model;
+			if (P[0] == TEXT("station") && M.Stations.Num() > 0) { Key = M.Stations[0].Id; }
+			for (const FWbVmStation& St : M.Stations) { if (P[0] == TEXT("station") && St.Platforms > 0) { Key = St.Id; break; } }
+			if (P[0] == TEXT("town")) { for (const FWbVmTown& T : M.Towns) { if (T.bReal) { Key = T.Id; break; } } }
+			if (P[0] == TEXT("industry") && M.Industries.Num() > 0) { Key = M.Industries[0].Id; }
+			if (P[0] == TEXT("depot") && M.Depots.Num() > 0) { Key = M.Depots[0].Id; }
+			if (P[0] == TEXT("line") && M.Lines.Num() > 0) { Key = M.Lines[0].Id; }
+		}
 		Ui->Open(P[0], Key, Tab, bPin, bAt ? &At : nullptr);
 	}
 	else if (C == TEXT("tool")) { Ui->SetTool(Arg == TEXT("none") ? FString() : Arg); }

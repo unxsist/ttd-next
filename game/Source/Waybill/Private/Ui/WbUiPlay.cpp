@@ -52,7 +52,7 @@ void FWbUi::DrawLineEdit()
 	const FString Hint = L->Stops.Num() == 0 ? TEXT("Click the first station it calls at") : L->Stops.Num() == 1 ? TEXT("Now click the next station") : TEXT("Click another station, or finish");
 	const float BtnW = BtnWidth(TEXT("Done"), nullptr, TEXT("Enter"), 0);
 	const float Wd = 1.0f + 8.0f + 18.0f + 8.0f + D.TextW(L->Name, F) + 10.0f + (Stops.IsEmpty() ? 0.0f : D.TextW(Stops, Fd) + 14.0f) + D.TextW(Hint, Fd) + 12.0f + BtnW + 6.0f + 1.0f;
-	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 58.0f - 38.0f, Wd, 38.0f);
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, Wd, 38.0f);
 	BeginSurface(MakeId(TEXT("lineedit")), R);
 	Pane(R);
 	D.Fill(FWbRect(R.X + 1.0f, R.Y + 1.0f, R.W - 2.0f, 2.0f), Theme.Line(L->Colour));
@@ -91,7 +91,7 @@ bool FWbUi::TextField(uint32 Id, const FWbRect& R, FString& Value, const TCHAR* 
 	}
 	const bool bOn = TextId == Id;
 	D.Fill(R, bOn ? P->Well : bHover ? P->Raise : FWbCol(), 4.0f);
-	if (bOn || bHover) { D.Stroke(R, bOn ? P->Accent : P->Line, 4.0f); }
+	if (bOn) { D.Stroke(R, P->Accent, 6.0f, 1.5f, false); }
 	const FWbFont F = FWbFont::W(600, 13.0f);
 	const FString& Shown = bOn ? TextBuf : Value;
 	const float Tw = RowText(D, R.X + 6.0f, R.Y, R.H, Shown.IsEmpty() ? FString(Placeholder) : Shown, F, Shown.IsEmpty() ? P->Text3 : P->Text);
@@ -281,7 +281,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 			const bool bClicked = Click(Cid, C, &bCHover);
 			Mark(TEXT("roster:") + Label, C);
 			D.Fill(C, bOn ? P->Select : bCHover ? P->Hover : bGrey ? FWbCol() : P->Raise, 4.0f);
-			if (bGrey && !bOn) { D.Stroke(C, P->Line, 4.0f); }
+
 			const FWbCol Ink = bOn ? P->AccentText : bGrey ? P->Text3 : P->Text2;
 			const float Lw = RowText(D, C.X + 10.0f, C.Y, 22.0f, Label, Fc, Ink);
 			if (!Count.IsEmpty()) { RowText(D, C.X + 10.0f + Lw + 6.0f, C.Y, 22.0f, Count, Fn, bOn ? P->AccentText.MulA(0.75f) : P->Text3); }
@@ -809,7 +809,7 @@ float FWbUi::BuildLinesReal(FWbWindow& Win, float X, float Y0, float Wd)
 		return Y - Y0;
 	}
 	// ---- .table: Line, Trains 58, Load 72, This month 84, Last month 84 ----
-	const float ColW[5] = { Wd - 58.0f - 72.0f - 84.0f - 84.0f, 58.0f, 72.0f, 84.0f, 84.0f };
+	const float ColW[5] = { Wd - 52.0f - 92.0f - 84.0f - 84.0f, 52.0f, 92.0f, 84.0f, 84.0f };
 	float ColX[6];
 	ColX[0] = X;
 	for (int32 i = 0; i < 5; ++i) { ColX[i + 1] = ColX[i] + ColW[i]; }
@@ -844,8 +844,10 @@ float FWbUi::BuildLinesReal(FWbWindow& Win, float X, float Y0, float Wd)
 		if (r + 1 < Model.Lines.Num()) { HLine(X, Y + 23.0f, Wd, P->Line); }
 		const float Rh = 23.0f;
 		Code(X + 10.0f, Y + (Rh - 14.0f) * 0.5f, L);
+		D.PushClip(FWbRect(X, Y, ColX[1] - X - 8.0f, Rh));      // a long name stops short of the next column
 		float Tx = X + 35.0f + RowText(D, X + 35.0f, Y, Rh, L.Name, FWbFont::W(500, 13.0f), P->Text) + 8.0f;
 		if (L.Stops.Num() < 2) { RowText(D, Tx, Y, Rh, L.Stops.Num() == 0 ? TEXT("no stops yet") : TEXT("needs a second stop"), FWbFont::W(400, 11.0f), P->Warn); }
+		D.PopClip();
 		const FWbFont Cell = FWbFont::W(400, 12.0f);
 		RowTextRight(D, ColX[2] - 6.0f, Y, Rh, FString::FromInt(L.Vehicles), Cell, L.Vehicles > 0 ? P->Text : P->Text3);
 		if (L.Seats > 0)
@@ -1130,8 +1132,20 @@ float FWbUi::BuildIndustry(FWbWindow& Win, float X, float Y0, float Wd)
 	HLine(X, Y, Wd, P->Line);
 	Y += 1.0f + 6.0f;
 	// How freight reaches it: the one rule the player needs.
-	RowText(D, L, Y, 20.0f, TEXT("A station within 12 tiles collects and delivers, once a train for that cargo calls."), Small, P->Text3);
-	Y += 20.0f + 8.0f;
+	{
+		// Wrapped to the window (in the language in use): Inter runs wider than the face this was first set in.
+		TArray<FString> Words, Lines;
+		WbT(TEXT("A station within 12 tiles collects and delivers, once a train for that cargo calls.")).ParseIntoArray(Words, TEXT(" "), true);
+		FString Ln;
+		for (const FString& Wo : Words)
+		{
+			const FString Try = Ln.IsEmpty() ? Wo : Ln + TEXT(" ") + Wo;
+			if (!Ln.IsEmpty() && D.TextW(Try, Small) > X + Wd - 12.0f - L) { Lines.Add(Ln); Ln = Wo; } else { Ln = Try; }
+		}
+		if (!Ln.IsEmpty()) { Lines.Add(Ln); }
+		for (const FString& Li : Lines) { RowText(D, L, Y, 18.0f, Li, Small, P->Text3); Y += 18.0f; }
+	}
+	Y += 8.0f;
 	return Y - Y0;
 }
 

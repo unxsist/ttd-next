@@ -1,0 +1,50 @@
+# Dutch, direction J2 (2026-11-16): the top strip, the dock and its cards, the mini-map's layer buttons.
+# Pairs of lines: en: the English as the game writes it, nl: the Dutch. {1} .. {9} stand for any text.
+
+en: {1} / month
+nl: {1} / maand
+
+en: {1} / tile
+nl: {1} / tegel
+
+en: {1} / m
+nl: {1} / m
+
+en: People from the towns your lines carried last month.
+nl: Mensen uit de steden die je lijnen vorige maand vervoerden.
+
+en: Bags of post from the towns your lines carried last month.
+nl: Zakken post uit de steden die je lijnen vorige maand vervoerden.
+
+en: Goods your stations delivered last month.
+nl: Vracht die je stations vorige maand afleverden.
+
+en: Money in the bank and what your vehicles would fetch if sold. Track and buildings are not counted.
+nl: Geld op de bank en wat je voertuigen zouden opbrengen als je ze verkocht. Spoor en gebouwen tellen niet mee.
+
+en: Your company: its money, this month and last.
+nl: Je bedrijf: zijn geld, deze maand en vorige.
+
+en: Settings, saving and loading, and leaving the game.
+nl: Instellingen, opslaan en laden, en het spel verlaten.
+
+en: What the game says is wrong, newest first.
+nl: Wat het spel zegt dat er mis is, nieuwste eerst.
+
+en: Landscape
+nl: Landschap
+
+en: Raise and lower the land, and take up what you built.
+nl: Verhoog en verlaag het land, en breek op wat je bouwde.
+
+en: Towns, stations and trains named where they stand.
+nl: Steden, stations en treinen met hun naam waar ze staan.
+
+en: See-through buildings
+nl: Doorkijkgebouwen
+
+en: Every building in view cut down to its ground floor.
+nl: Elk gebouw in beeld teruggebracht tot de begane grond.
+
+en: Who would travel where: bright where your lines carry them, faint where nobody does yet.
+nl: Wie waarheen wil: helder waar je lijnen ze vervoeren, vaag waar nog niemand dat doet.

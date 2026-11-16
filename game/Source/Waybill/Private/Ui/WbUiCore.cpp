@@ -193,7 +193,7 @@ float FWbUiTheme::Ease(const TCHAR* Name, float T) const
 // ------------------------------------------------------------------------------------------------ fonts
 
 static const TCHAR* GWbFaceNames[int32(EWbFace::Num)] = { TEXT("Regular"), TEXT("Medium"), TEXT("SemiBold"), TEXT("Bold"), TEXT("TightMedium"), TEXT("TightSemiBold") };
-static const TCHAR* GWbFaceFiles[int32(EWbFace::Num)] = { TEXT("Barlow-Regular.ttf"), TEXT("Barlow-Medium.ttf"), TEXT("Barlow-SemiBold.ttf"), TEXT("Barlow-Bold.ttf"), TEXT("BarlowSemiCondensed-Medium.ttf"), TEXT("BarlowSemiCondensed-SemiBold.ttf") };
+static const TCHAR* GWbFaceFiles[int32(EWbFace::Num)] = { TEXT("Inter-Regular.ttf"), TEXT("Inter-Medium.ttf"), TEXT("Inter-SemiBold.ttf"), TEXT("Inter-Bold.ttf"), TEXT("InterDisplay-Medium.ttf"), TEXT("InterDisplay-SemiBold.ttf") };
 
 void FWbUiFonts::Init()
 {
@@ -226,7 +226,7 @@ FSlateFontInfo FWbUiFonts::Info(EWbFace Face, float DevicePx) const
 	// Slate sizes are points at 96 dpi.
 	FSlateFontInfo FontInfo(Composite, DevicePx * 72.0f / float(FontConstants::RenderDPI), FName(GWbFaceNames[int32(Face)]));
 	// Slate's shaper switches the OpenType 'kern' feature off unless the face has a legacy kern table or the
-	// font info asks for letter spacing. Barlow kerns through GPOS only, so ask for the smallest spacing there
+	// font info asks for letter spacing. Inter kerns through GPOS only, so ask for the smallest spacing there
 	// is: it rounds to zero pixels and leaves kerning on (SlateTextShaper.cpp, PerformHarfBuzzTextShaping).
 	FontInfo.LetterSpacing = 1;
 	return FontInfo;
@@ -645,7 +645,8 @@ float FWbDraw::Text(float X, float BaselineY, const FString& S0, const FWbFont& 
 
 float FWbDraw::Baseline(float Top, float LineH, float Size)
 {
-	const float Asc = FMath::RoundToFloat(Size), Desc = FMath::RoundToFloat(Size * 0.2f);
+	// Inter's line metrics: ascent 0.969 em, descent 0.241 em (hhea 1984 / 494 of 2048).
+	const float Asc = FMath::RoundToFloat(Size * 0.969f), Desc = FMath::RoundToFloat(Size * 0.241f);
 	return Top + FMath::FloorToFloat((LineH - (Asc + Desc)) * 0.5f) + Asc;
 }
 

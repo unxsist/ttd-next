@@ -223,7 +223,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 	const float FixW = bFix ? 12.0f + KeyChipWidth(FixKey) + 6.0f + D.TextW(L.Fixes[0].Text, F5) + 4.0f + (L.Fixes.Num() > 1 ? 12.0f + D.TextW(TEXT("or: ") + L.Fixes[1].Text, F4) : 0.0f) : 0.0f;
 	ReadW = FMath::Clamp(ReadW + FixW, 240.0f, W - 160.0f - ChipsW);
 	const float Wd = 4.0f + ChipsW + 6.0f + 1.0f + 8.0f + ReadW + 12.0f;
-	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 58.0f - 38.0f, FMath::RoundToFloat(Wd), 38.0f);
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, FMath::RoundToFloat(Wd), 38.0f);
 	const float E = Theme.Ease(TEXT("ease-out"), Show);
 	if (E < 1.0f) { D.PushXf(FVector2f(0.0f, 6.0f * (1.0f - E)), 1.0f, FVector2f::ZeroVector, E); }
 	BeginSurface(MakeId(TEXT("toolopts")), R);

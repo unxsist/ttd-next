@@ -42,7 +42,7 @@ FWbUiGlyphs::~FWbUiGlyphs()
 bool FWbUiGlyphs::Init()
 {
 #if WITH_FREETYPE
-	static const TCHAR* Names[int32(EWbFace::Num)] = { TEXT("Barlow-Regular.ttf"), TEXT("Barlow-Medium.ttf"), TEXT("Barlow-SemiBold.ttf"), TEXT("Barlow-Bold.ttf"), TEXT("BarlowSemiCondensed-Medium.ttf"), TEXT("BarlowSemiCondensed-SemiBold.ttf") };
+	static const TCHAR* Names[int32(EWbFace::Num)] = { TEXT("Inter-Regular.ttf"), TEXT("Inter-Medium.ttf"), TEXT("Inter-SemiBold.ttf"), TEXT("Inter-Bold.ttf"), TEXT("InterDisplay-Medium.ttf"), TEXT("InterDisplay-SemiBold.ttf") };
 	if (FT_Init_FreeType(&Impl->Library) != 0) { return false; }
 	for (int32 i = 0; i < int32(EWbFace::Num); ++i)
 	{

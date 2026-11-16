@@ -1,10 +1,15 @@
 # Interface design system
 
-The interface of Waybill (codename ttd-next). This document, `ui/prototype/css/tokens.css` and the clickable
+The interface of Freightbound (code name Waybill). **Direction J2, "modern compact"** (chosen 16 November 2026):
+the target is `art/2d/ui/direction_j2_modern_compact/ui_direction_j2_modern_compact.png`;
+its parent `direction_j_modern_minimal/` is the same style larger ("less big/bulky" was the only note). Frames of
+the game beside the concept: the working notes. This document, `ui/prototype/css/tokens.css` and the clickable
 prototype in `ui/prototype/` describe the same thing; where they disagree, **the tokens file wins**, then this
 text. Review captures are in `docs/ui/review/`. How it is built in Unreal is in `docs/ui/unreal-implementation.md`.
 
-Sizes are pixels at the **2560 x 1440 reference** and UI scale 100 %.
+Sizes are **reference pixels**. One reference pixel is **1.25 device pixels at 1440 lines** and UI scale 100 %
+(the 2560 x 1440 screen is 2048 x 1152 reference pixels); section 4.3. The behaviour rules of section 1 are
+unchanged from the first system; its look (sections 2 to 4) is J2's.
 
 ## 1. Principles
 
@@ -15,9 +20,10 @@ Sizes are pixels at the **2560 x 1440 reference** and UI scale 100 %.
    normal play the interface covers under a fifth of the screen. Measured by `tools/ui/selftest.sh` at the
    reference size: the bare HUD covers 5 %; with the lines window, a vehicle window, a pinned live view and a
    news toast all open it is 16 %. Nothing is bigger than it needs to be.
-3. **Sleek is not cheap.** Quality comes from precision: alignment to a 4 px grid, a strict type hierarchy, one
-   accent colour, subtle depth (a one-pixel highlight, a soft shadow, the blurred world behind a pane), crisp
-   icons. It must read as a native PC game, never as a phone app or a web dashboard.
+3. **Sleek is not cheap.** Quality comes from precision: alignment to a 4 px grid, a strict type hierarchy (big
+   numbers, small grey labels), one warm gold accent, borderless near-black panels with rounded corners and a
+   soft shadow, content separated by spacing and faint dividers, crisp white filled icons. About a tenth of the
+   screen is interface. It must read as one premium modern PC game, never as a phone app or a web dashboard.
 4. **Delight is behaviour.** Everything answers at once: hover and press on every control, numbers that roll,
    windows that open in 140 ms, tooltips that explain and show the hotkey, windows that remember where they were
    put, a small satisfying confirmation when something is built.
@@ -25,7 +31,7 @@ Sizes are pixels at the **2560 x 1440 reference** and UI scale 100 %.
    world stays the most colourful thing on screen. Colour in the interface always means something.
 6. **Plain language.** A non-gamer who loves OpenTTD must understand every label without a manual. Every state
    can be asked "Why?" and answers in one sentence with the fix one click away.
-7. **Calm by default.** The game opens on the world with three slim things: the top bar, the build bar and a
+7. **Calm by default.** The game opens on the world with three slim things: the top strip, the dock and a
    small mini-map. **No window, no pinned live view, no news, no goal chip, no callout.** Everything else is on
    screen for one of two reasons: the player did something (clicked a train, pressed a key), or something
    really happened in the simulation (a train cannot find its way). Dense is right **inside a window the player
@@ -51,35 +57,35 @@ Two themes, **dark (primary)** and **light**, that differ in these values only.
 
 | Token | Dark | Light | Use |
 |---|---|---|---|
-| `pane` | `rgba(15,18,24,.84)` | `rgba(246,247,249,.88)` | Bars and windows. The world shows through, blurred |
-| `pane-over` | `rgba(21,25,32,.97)` | `rgba(252,252,253,.98)` | Tooltips, menus, popovers, modals: nearly opaque |
-| `pane-flat` | `#12151B` | `#F4F5F7` | The pane with blur switched off; also focus-ring gaps |
-| `well` | `rgba(0,0,0,.26)` | `rgba(16,24,38,.055)` | Inset areas: inputs, table heads, slider tracks |
-| `raise` | `rgba(255,255,255,.055)` | `rgba(16,24,38,.05)` | A resting button |
-| `hover` | `rgba(255,255,255,.095)` | `rgba(16,24,38,.085)` | Pointer over a control or row |
-| `press` | `rgba(255,255,255,.15)` | `rgba(16,24,38,.14)` | Control held down |
-| `select` | `rgba(255,178,36,.15)` | `rgba(229,144,0,.16)` | Selected row, active tool, current column |
-| `line` | `rgba(255,255,255,.085)` | `rgba(16,24,38,.10)` | Hairlines inside a pane |
-| `line-strong` | `rgba(255,255,255,.15)` | `rgba(16,24,38,.16)` | The border of a pane, strong dividers |
-| `edge-hi` | `rgba(255,255,255,.07)` | `rgba(255,255,255,.85)` | One-pixel highlight inside the top edge |
-| `edge-lo` | `rgba(0,0,0,.5)` | `rgba(16,24,38,.30)` | One-pixel contour outside the pane, against the bright world |
-| `text` | `#F1F3F6` | `#11151B` | Primary text, values, icons in use |
-| `text-2` | `#A9B1BC` | `#4B5462` | Labels, secondary text, resting icons |
-| `text-3` | `#727B88` | `#7B8492` | Captions, placeholders, disabled |
-| `accent` | `#FFB224` | `#F0A000` | The one accent: fills, the active marker, focus ring |
-| `accent-hi` | `#FFC65C` | `#FFB932` | Accent fill under the pointer |
-| `accent-text` | `#FFBD45` | `#9A5B00` | Accent used as text or icon colour on a pane |
-| `text-on-accent` | `#1A1203` | `#1A1203` | Text on an accent fill |
-| `pos` | `#49D487` | `#0C8548` | Money and ratings going the right way. Nothing else |
-| `neg` | `#FF6E6E` | `#CF3636` | Money and ratings going the wrong way, broken, destructive |
-| `warn` | `#FF9A4D` | `#B9540A` | Needs attention: waiting, running at a loss |
-| `info` | `#72B7FF` | `#1C68C4` | Rare: neutral notices |
-| `scrim` | `rgba(5,7,10,.5)` | `rgba(12,16,22,.38)` | Behind a modal |
+| `pane` | `rgba(17,18,20,.86)` | `rgba(246,247,249,.88)` | Bars and windows: near-black graphite, the world faintly through |
+| `pane-over` | `rgba(21,22,25,.97)` | `rgba(252,252,253,.98)` | Tooltips, menus, popovers, modals: nearly opaque |
+| `pane-flat` | `#141517` | `#F4F5F7` | The pane with blur switched off |
+| `well` | `rgba(255,255,255,.045)` | `rgba(16,24,38,.055)` | Inset areas: inputs, table heads, segment tracks |
+| `raise` | `rgba(255,255,255,.065)` | `rgba(16,24,38,.05)` | A resting button: a soft lighter pill, no border |
+| `hover` | `rgba(255,255,255,.11)` | `rgba(16,24,38,.085)` | Pointer over a control or row; key chips, bar tracks |
+| `press` | `rgba(255,255,255,.17)` | `rgba(16,24,38,.14)` | Control held down |
+| `select` | `rgba(212,166,74,.16)` | `rgba(180,132,40,.16)` | Selected row, active tool, current column |
+| `line` | `rgba(255,255,255,.075)` | `rgba(16,24,38,.10)` | Faint dividers inside a pane |
+| `line-strong` | `rgba(255,255,255,.13)` | `rgba(16,24,38,.16)` | A stronger divider. **Panes have no border** |
+| `edge-hi` | `rgba(255,255,255,.04)` | `rgba(255,255,255,.85)` | (no longer drawn on panes) |
+| `edge-lo` | `rgba(0,0,0,.22)` | `rgba(16,24,38,.30)` | The faint contour outside a pane, against the bright world |
+| `text` | `#F3F2EF` | `#11151B` | Primary text, values, icons in use (white filled icons) |
+| `text-2` | `#ABACAF` | `#4B5462` | Labels, secondary text, resting icons |
+| `text-3` | `#76787D` | `#7B8492` | Captions, kinds under a title, placeholders, disabled |
+| `accent` | `#D4A64A` | `#C9962F` | The warm gold: active and selected things, the date. Fills, markers, underlines |
+| `accent-hi` | `#E2B962` | `#D8A845` | Gold fill under the pointer |
+| `accent-text` | `#DDB25A` | `#8A6210` | Gold used as text or icon colour on a pane (the date, an active tab) |
+| `text-on-accent` | `#1B1406` | `#1A1203` | Text on a gold fill |
+| `pos` | `#4FD27F` | `#0C8548` | Money and ratings going the right way ("+£42,150 / month"). Nothing else |
+| `neg` | `#FF6B5E` | `#CF3636` | Money and ratings going the wrong way, broken, destructive |
+| `warn` | `#F28A3C` | `#B9540A` | Needs attention: waiting, running at a loss, paused |
+| `info` | `#7FB8F2` | `#1C68C4` | Rare: neutral notices |
+| `scrim` | `rgba(6,7,9,.55)` | `rgba(12,16,22,.38)` | Behind a modal |
 | `on-image` | `rgba(12,15,20,.74)` | same | Chips and buttons laid over a picture or live view |
 
 Rules:
 
-- **One accent**, a warm amber. It marks what is active, selected or focused, and the one primary action in a
+- **One accent**, warm gold `#D4A64A`. It marks what is active, selected or focused, and the one primary action in a
   window. It is never decoration.
 - **Green and red are for outcomes** (profit, loss, rating up, rating down, broken). Never for buttons that
   merely confirm or cancel.
@@ -130,54 +136,54 @@ New companies get colours in the order 1 to 12; Chalk and Ink are offered last.
 
 ### 2.3 Typography
 
-**Barlow** (Jeremy Tribby, SIL Open Font License 1.1), weights 400, 500, 600, 700, and **Barlow Semi Condensed**
-500 and 600 for the smallest marks. Files and licence: `ui/prototype/fonts/`. Chosen from nine open families
-rendered at real size on both themes: it is the most compact at 13 px, has tabular lining numerals, and its
-quiet road-and-rail signage character reads as "game HUD" rather than "website". Numerals are always tabular
-(`tnum`) and lining.
+**Inter** (Rasmus Andersson, SIL Open Font License 1.1), weights 400, 500, 600, 700, and **Inter Display** 500
+and 600 for the smallest marks (the "tight" faces). A modern neo-grotesque: J2 asked for one, and it is the
+standard of modern PC game and tool interfaces. Files and licence: `ui/prototype/fonts/` (subset to Latin,
+Latin Extended, punctuation, arrows and symbols); the game's copies in `game/Content/Ui/Fonts/` have tabular
+numerals made the default (`tools/ui/ue_export.py fonts`). Numerals are always tabular and lining. It replaced
+Barlow on 16 November 2026; Inter is about 11 % wider at the same size, so text that sat flush in a fixed column
+was checked in the J2 frames.
 
-Coverage is Latin and Vietnamese. Cyrillic, Greek and CJK need a fallback family when those languages are added
-(decision 3 in the hand-off).
+Sizes in reference pixels (multiply by 1.25 for device pixels at 1440 lines):
 
-| Token | Size / line | Weight | Use |
-|---|---|---|---|
-| `fs-micro` | 10 / 14 | 600, Semi Condensed, +0.02 to +0.08em | Hotkey chips, badges, line codes, news kickers (upper case allowed here only) |
-| `fs-label` | 11 / 16 | 500 | Column headers, field labels, captions, world chips |
-| `fs-small` | 12 / 16 | 400 to 500 | Tabs, buttons, table cells, secondary text, tooltips |
-| `fs-body` | 13 / 20 | 400 body, 500 values, 600 names | Body text, values, names in tables |
-| `fs-title` | 14 / 20 | 600 | Window titles, the balance, menu items |
-| `fs-head` | 16 / 22 | 600 | Section headings on full screens |
-| `fs-figure` | 20 / 24 | 600 | Key figures (population, balance in Finances) |
-| `fs-display` | 28 / 30 | 600 | Headlines on full screens, the wordmark |
+| Size | Weight | Use |
+|---|---|---|
+| 9.5 to 10.5 | 500 to 700 | Hotkey chips, badges, line codes, dock labels |
+| 11 to 11.5 | 400 to 500 | Small grey labels over a figure, the kind under a title, captions, card names |
+| 12 | 400 to 500 | Tabs, buttons, table cells, tooltips, notifications |
+| 13 | 400 body, 500 values, 600 names | Body text, values, names in tables |
+| 15 | 600 | Window and modal titles |
+| 16 to 17 | 500 | The top strip's figures, the date |
+| 20 to 28 | 600 to 700 | Key figures and headlines on full screens |
 
-Hierarchy inside a window is made with weight and colour before size: a label is 400 in `text-2`, its value is
-500 in `text`, a name is 600. Sentence case everywhere. Upper case only at `fs-micro`.
+Hierarchy is made with size, weight and colour: **big numbers, small grey labels**. Sentence case everywhere;
+upper case only in badges.
 
 ### 2.4 Space, size, radius
 
-- **Grid: 4 px.** Spacing steps 4, 8, 12, 16, 20, 24, 32. Window padding is 10 px at the sides (8 + a 2 px
-  optical allowance for the hairline) and 8 px between sections.
-- **Radii:** 2 px chips and badges, 4 px controls, 6 px windows and bars. Nothing rounder.
-- **Heights:** top bar 36, build-bar button 40, tool-option button 32, window title 30, tab row 28, control 26
-  (small 22, large 32), list and table row 24 (dense 22), key and value row 22, menu item 24, icon button 28
-  (small 22), world label 20, callout 24.
-- **Widths:** contextual windows 380 (vehicle, station, town, industry), 420 (line editor), 468 (lines),
-  640 (finances), 760 (catalogue, Gazette); live-view window 264; mini-map 236; modals 300 to 860.
-- **Icons:** drawn for 20 and 24. 24 in the build bar, 20 in icon buttons and cargo rows, 16 in title bars,
-  buttons and menus, 14 inline with text, 12 for sort and dropdown marks.
+- **Grid: 4 px.** Spacing steps 4, 8, 12, 16, 20, 24, 32. Window padding 12 at the sides. Sections are
+  separated by space and, where needed, a faint `line` divider; never by boxes inside boxes.
+- **Radii:** 4 chips and badges, 6 controls and pictures, **10 windows and cards** (12.5 device px at 1440),
+  12 the mini-map and modals, fully round the dock, the speed buttons, the round icon buttons and the
+  notification line.
+- **Heights:** top strip about 46 (no box), dock 52, build card 104 x 100, tool strip 38, window head 36 (46 with
+  a kind under the title; a picture adds about a quarter of the width), tab row 28, control 26 (small 22, large
+  32), table row 24, menu item 24, round icon button 30 (layer buttons 28), notification line 30.
+- **Widths:** selection cards 380 (vehicle, station, industry) and 320 (town), lines 468, line editor 420,
+  depot (buy) 640; mini-map 196 square; modals 300 to 860.
+- **Icons:** white filled, drawn for 20 and 24: 20 in the dock and the top strip, 16 in window heads, buttons and
+  menus, 14 inline and on the speed buttons.
 
 ### 2.5 Depth
 
-A pane is, from back to front: the world blurred by **22 px** and saturated 125 %; the `pane` fill; a 1 px
-`line-strong` border; a 1 px `edge-hi` highlight inside the top edge; a 1 px `edge-lo` contour outside; a soft
-shadow `0 12px 32px` at 36 % black plus `0 2px 8px` at 28 % (light theme: 24 % and 14 % of ink). Popovers,
-menus and modals use the nearly opaque `pane-over` with a deeper shadow (`0 16px 40px` at 50 %) and no blur of
-their own. A modal dims the world with `scrim` and blurs it by 6 px.
+A pane is, from back to front: a soft shadow `0 10px 28px` at 34 % black plus `0 2px 6px` at 22 %; a faint 1 px
+`edge-lo` contour outside it; the world blurred by 22 px; the near-black `pane` fill at 86 %. **No border, no top
+highlight.** Popovers, menus, tooltips and modals use the nearly opaque `pane-over` with a deeper shadow. A modal
+dims the world with `scrim` and blurs it by 6 px. The top strip has no pane at all: its text and icons stand on
+the shadow of a bar above the screen (a dark gradient about 80 px deep) and each word carries a soft dark copy one
+pixel down.
 
-There are three levels only: docked bars and windows, things that pop over them, and modals. No inner shadows,
-no gradients on controls, no glows except the 800 ms flash on a changed balance.
-
-With "Blur behind panels" off (a setting for slow graphics cards) panes use `pane-flat`, fully opaque.
+With "Blur behind panels" off panes use `pane-flat`, fully opaque.
 
 ### 2.6 Motion
 
@@ -207,11 +213,11 @@ opacity and takes no input. Class names are those in `ui/prototype/css/component
 | Component | Anatomy and size | States and behaviour |
 |---|---|---|
 | **Pane** `.pane`, `.pane-over` | The surface (2.5) | None of its own |
-| **Window** `.win` | Title bar 30 (icon 16, name 14/600, line pill or code, sub-title in `text-3`, then Why?, pin, close as small icon buttons), optional live view, optional tab row, body that scrolls, optional footer 38 | Focused: title in `text`; others in `text-2`. Pinned: 2 px accent line in the top edge, pin shows "unpin". Opening, closing, content swap, drag (deeper shadow), nudge (accent ring pulse when asked to open while already open) |
-| **Tab** `.tab` | Row 28, text 12/500, 2 px accent underline that grows from the centre | Hover fill, press, selected (600, `text`), disabled. Mini variant 24 for the mini-map |
+| **Window** (selection card) | Radius 10, no border. Optional wide picture across the top (radius 7, about a quarter of the width: a station's kind from the build cards' pictures), then the head: name 15/600 (with its icon 16 when there is no picture, the line pill or code beside it), its kind 11.5 in `text-3` under it, Why?, pin and close as quiet icon buttons at the right. No rule under the head; optional live view, tab row, body that scrolls, small text buttons at the foot | Focused: name in `text`; others dimmed. Pinned: a short gold line in the top edge. Opening, closing, content swap, drag (deeper shadow), nudge (a gold ring pulse when asked to open while already open) |
+| **Tab** `.tab` | Row 28, text 12, a faint rule under the row | No fill. Hover brightens the label; the chosen tab is gold (600) over a 2 px gold underline as wide as the tab. Mini variant 24 |
 | **Table** `.table` | Header 22 on `well` (11/500), rows 24 (dense 22), hairline between rows, numbers right-aligned and tabular, name column 13/500, footer row for totals | Header: hover, press, sorted (600, accent chevron that flips). Row: hover, press, selected (accent wash and a 2 px accent bar at the left), inactive. Click opens, right-click opens the row menu |
 | **List row** `.list-row` | 24 high (28 to 40 with two lines), icon 16, name 13/500, right-aligned meta | Hover, press, selected as table rows |
-| **Button** `.btn` | 26 high, 10 padding, 12/500, optional icon 16 and hotkey chip. Small 22, large 32 | Rest (`raise` and hairline), hover, press (1 px down, instant), focus, on (toggle: accent wash), disabled. **Primary**: accent fill, dark text, one per window. **Ghost**: no fill until hover. **Danger**: red text on hover only |
+| **Button** `.btn` | 26 high, radius 6, 10 padding, 12/500, optional icon 16 and hotkey chip. Small 22, large 32 | Rest (a soft `raise` pill, no outline), hover, press (1 px down, instant), focus, on (toggle: gold wash), disabled. **Primary**: gold fill, dark text, one per window. **Ghost**: no fill until hover. **Danger**: red text on hover only |
 | **Icon button** `.ibtn` | 28 square, icon 20 (small: 22, icon 16) | Hover fill, press (scale 94 %), on (accent), disabled. Optional count badge |
 | **Segmented control** `.seg` | Track on `well`, segments 22 high | Selected segment: accent fill (or neutral `press` in the quiet variant) |
 | **Toggle** `.switch` | 28 x 16, knob 10 | Off, hover, pressing (knob stretches), on (accent track), disabled |
@@ -220,13 +226,14 @@ opacity and takes no input. Class names are those in `ui/prototype/css/component
 | **Dropdown** `.select` | A 26 high button with a chevron; opens a menu as wide as itself | Hover, open, disabled; current choice ticked |
 | **Input** `.input`, `.field` | 26 high on `well`, optional leading icon | Hover (stronger border), focus (accent border), disabled |
 | **Tooltip** `.tip` | `pane-over`, 6 x 8 padding, max 280: title 12/600 with the hotkey chip at the right, one or two sentences in `text-2`, optional last line for a cost | Appears after 350 ms, at once between neighbours; never takes the pointer; hides on any click, key or wheel |
-| **Toast** `.toast` | 320 wide under the top bar at the right: picture 72 x 48, kicker 11, headline 13/600, a 2 px timer hairline | Slides in, hover (nudges 2 px), click opens the Gazette, right-click dismisses, leaves after 9 s |
-| **Snack** `.snack` | One line, 32 high, above the build bar: icon, what happened, the amount, an Undo button with its hotkey, timer hairline | Replaces the previous one; leaves after 7 s |
+| **Notification** (toast) | One small round-ended line, 30 high, under the top strip at the right: a small round icon, the kicker in gold, the headline 12; a 1 px timer hairline | Slides in, hover lightens, click puts it away (in the showcase opens the Gazette), right-click dismisses, leaves after 9 s |
+| **Snack** `.snack` | One round-ended line, 32 high, above the tool strip or the cards: icon, what happened, the amount, an Undo button with its hotkey, timer hairline | Replaces the previous one; leaves after 7 s |
+| **Build card** | 100 x 104, radius 10: a picture 90 x 58 (radius 6; the item's icon on a `well` when there is no picture yet), its name 11/500 and its cost 10.5 in `text-2` | Hover: a thin gold outline and the tooltip above with the hotkey; the tool in hand: gold outline, gold wash, gold name. Click takes the tool, again puts it away |
 | **Callout** `.callout` | A 24 high rounded chip attached to something in the world by a hairline and a dot (4.4): Why? icon and one short sentence the simulation reports. Off screen it becomes a 26 px arrow chip at the screen edge | Hover (accent border); click opens the Why? inspector; the arrow chip takes the camera there |
 | **World label** `.wlabel` | 20 high chip standing above its thing on a 10 px leader with a dot at the foot (4.4): icon or line code, name, at most one figure the simulation gives (a train's speed) | Under the pointer or selected (accent contour and leader); click opens the window; fades in and out |
 | **Pill** `.pill`, **code** `.code` | Pill 16 high, radius 3, the line colour with its name. Code 14 high, the line's letter | Pill is clickable where it leads to the line: hover brightens |
 | **Badge** `.badge` | 14 high, 10/600 upper case | New (accent), plus positive, negative, warning and quiet variants |
-| **Hotkey chip** `.key` | 15 high, 10/600 | None |
+| **Hotkey chip** `.key` | 15 high, radius 4, 10/600 on `hover`, no outline | None |
 | **Progress** `.bar` | 4 px (tall 6), rounded, optional marker for a target or the previous value | Fill colour by meaning: neutral, accent, positive, warning, negative |
 | **Sparkline** `.spark` | 56 x 16 by default, 1.25 px line, end dot, optional area | Neutral, positive, negative |
 | **Scroll bar** | 10 wide, thumb 4 at rest | Hover and drag widen the thumb to 6 and darken it |
@@ -255,29 +262,37 @@ network diagram, postcard mode, main menu, new game, settings, pause menu. All a
 
 ### 4.1 Docked parts
 
-- **Top bar**: full width, flush, 36 high. Left: company mark and name, balance (14/600) with this year's change
-  (no balance while the company keeps no accounts: a sandbox). Centre: season icon, date with a four-segment
-  year line under it (the current season's segment fills in accent), speed control. Right: Why? mode,
-  notifications, postcard mode, menu; the next goal with its progress stands left of them **only once there is
-  a goal**, and the bell carries a count **only while the simulation reports something**. The three groups stay
-  left, centred and right at any width.
-- **Build bar**: centred, 8 px above the bottom edge. Select, the build tools (digits in bar order), a divider,
-  the windows a player opens most (letters). The active tool shows an accent bar on its top edge. **The bar
-  holds only what the game can do**: in the first playable slice that is Track 1, Station 2, Depot 3, Remove 4,
-  then Buy a train V, Lines L, Finances B. The prototype's fuller bar (signals, road, land, trees; the Gazette,
-  the network diagram) is where it grows to; a tool or window joins the bar when it works.
-- **Tool options**: a 38 high strip directly above the build bar, only while a tool is active: the tool's
-  options (Q W E R T), then what is being built and **the cost as you go** ("£120 per tile" at rest,
-  "14 tiles · £1,680" while dragging, and the same figures at the pointer).
-- **Mini-map**: bottom left, small: 178 square, the map and nothing else. North is up; the land is drawn from
-  the simulation's map (ground, woods, water, railway, stations, buildings), a white outline is what the camera
-  sees, a dot is a train. A click or a drag takes the camera there. The mode tabs (Map, Lines, Cargo, Owners),
-  zoom and the full map belong to the larger mini-map (236 wide) the showcase still shows; they come back when
-  there is something for them to show.
-- **News toasts**: stack under the top bar at the right, and only for news the simulation made. **Snack**:
-  centred, above the tool options.
-- A **safe frame**: on screens wider than 21:9 the docked parts stay inside a centred 21:9 frame unless the
-  player chooses "HUD across the whole screen". (A rule for the game; the prototype does not build it.)
+What stands on the screen in normal play is the J2 concept's: about a tenth of the screen.
+
+- **Top strip** (`FWbUi::DrawTopBar`, `WbUiHud.cpp`): **no box**. Text and white icons stand on a short dark
+  gradient from the top edge, about 46 high. Far left a small round emblem (the company's: the logo work's
+  texture from `game/Content/Data/ui/cards.json` "emblem", else the logo icon; a click opens Finances). Left of
+  the centre, separated by faint vertical rules: the balance (16/500) with this month's result small and green
+  or red under it, Passengers and Mail carried last month (small grey label over the figure). In the centre the
+  **date in gold** (17/500) with four small round speed buttons under it (the speed in use is gold, pause is
+  orange). Right of the centre: Freight delivered last month and the Company value (the bank and what the
+  vehicles would fetch; track and buildings are not counted, and the tooltip says so). Far right: small round
+  buttons for Why? (F1), notifications (with a gold count only while the simulation reports something),
+  postcard mode and the menu. Figures only appear when the simulation keeps them (no balance in a sandbox).
+- **Dock** (`FWbUi::DrawBuildBar`): a slim floating dark **pill** at the bottom centre, 52 high, 18 above the
+  edge: the building categories Rail, Road, Water, Air (each only once something in it can be built) and
+  Landscape (land and remove), a faint rule, the windows Vehicles, Lines, Finances, Demand, a rule, Undo. Each is
+  a white icon 20 over a label 10.5; the open category is gold with a tiny gold dot under it, a window that is
+  open is gold. The keys are in the tooltips (Y U I O, 9 and 0, V L B N, Ctrl+Z). A second press of a category
+  (or its key) puts its cards away; Esc puts away the tool first, then the cards.
+- **Build cards**: when a category is open, a compact row of cards above the dock, 8 above it; one card per
+  tool of the category (component above). The pictures are the logo and card work's (`cards.json`: the entry
+  for the item with the latest `year_from` not after the game year), loaded by `WbUiCards.cpp`. The cards step
+  aside while a plan is being dragged, so the strip and the side profile come down to the dock.
+- **Tool strip**: a 38 high round-ended strip above the cards while a tool is in hand: the tool's options, what
+  is being built and **the cost as you go**.
+- **Mini-map**: bottom right, 196 square, radius 12, with a slim column of three small round **layer buttons**
+  left of it: demand (N), names in the world (H) and see-through buildings (J); the one that is on is gold.
+- **Notifications** stack under the top strip at the right, one line each. **Snack**: centred above the strip
+  (or the cards).
+- **Selection card**: what the player clicked (a train, a station, a town, an industry) opens bottom left.
+  Lists and books (Lines, Finances, a depot's buying window) open top left under the strip. A window that would
+  stand over the dock ends above it.
 
 ### 4.2 Windows
 
@@ -302,7 +317,9 @@ network diagram, postcard mode, main menu, new game, settings, pause menu. All a
 ### 4.3 UI scale and resolutions
 
 Effective scale = automatic scale x the player's **interface size** setting (75 % to 150 % in steps of 5).
-Automatic scale = screen height / 1440, rounded to 5 %, never below 85 % and never above 200 %.
+Automatic scale = screen height / 1152, rounded to 5 %, never below 85 % and never above 250 % (direction J2:
+the interface is drawn at the concept's sizes, 1.25 device pixels per reference pixel at 1440 lines). The table
+below is the first system's and multiplies by 1.25 at 1440 lines (body text 16 px).
 
 | Screen | Automatic | Body text | Notes |
 |---|---|---|---|

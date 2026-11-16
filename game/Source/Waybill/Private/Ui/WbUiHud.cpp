@@ -93,6 +93,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	else
 	{
+		LayoutHud();
 		if (bHud) { DrawDemand(); DrawWorld(); if (!bDemo) { DrawGuideWorld(); } DrawPops(); DrawToolProblems(); DrawCursorChip(); }
 		DrawWindows();
 		if (bHud)
@@ -124,92 +125,220 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 
 void FWbUi::DrawTopBar()
 {
-	const FWbRect R(0.0f, 0.0f, W, 36.0f);
-	BeginSurface(MakeId(TEXT("topbar")), R);
-	D.Shadow(R, FWbShadowLayer{ 0.0f, 6.0f, 20.0f, FWbCol(0, 0, 0, 0.22f) });
-	if (bBlur) { D.Blur(R, 0.0f, Theme.Px(TEXT("blur"), 22.0f)); }
-	D.Fill(R, bBlur ? P->Pane : P->PaneFlat);
-	HLine(0.0f, 35.0f, W, P->LineStrong);
-	HLine(0.0f, 36.0f, W, P->EdgeLo);
-	HLine(0.0f, 0.0f, W, P->EdgeHi);
-	const float By = 3.5f, Bh = 28.0f;
-	auto TbBtn = [&](uint32 Id, const FWbRect& B, const FWbTip* T)
+	// Direction J2 (docs/ui/design-system.md 3.1): no box. The company's figures, the date and three round buttons stand on
+	// a short dark gradient from the top edge: the shadow of a bar above the screen, so it has no edge of its own.
+	D.Shadow(FWbRect(-200.0f, -80.0f, W + 400.0f, 80.0f), FWbShadowLayer{ 0.0f, 34.0f, 64.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.62f) });
+	const float Cy = 23.0f;                                     // the strip's middle
+	const FWbCol Shade(0.0f, 0.0f, 0.0f, 0.45f);
+	auto TextS = [&](float X, float Base, const FString& S, const FWbFont& F, const FWbCol& C, float Align = 0.0f)
+	{
+		// a soft dark copy one pixel down keeps the words readable over a bright roof
+		D.Text(X, Base + 1.0f, S, F, Shade.MulA(C.A), Align);
+		return D.Text(X, Base, S, F, C, Align);
+	};
+	const FWbFont FVal = FWbFont::W(500, 16.0f), FLab = FWbFont::W(400, 11.5f), FSmall = FWbFont::W(500, 11.5f);
+	auto Hot = [&](uint32 Id, const FWbRect& B, const FWbTip* T)
 	{
 		bool bHover = false, bHeld = false;
 		const bool bClicked = Click(Id, B, &bHover, &bHeld);
 		if (bHover && T) { Tip(B, *T); }
 		const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
-		D.Fill(B, bHeld ? P->Press : P->Hover.MulA(Hv), 4.0f);
+		if (Hv > 0.0f || bHeld) { D.Fill(B, (bHeld ? P->Press : P->Hover).MulA(bHeld ? 1.0f : Hv * 0.8f), 8.0f); }
 		return bClicked;
 	};
-	// ---- left: company, balance ----
-	float X = 6.0f;
-	{
-		const FWbFont F = FWbFont::W(600, 13.0f, 0.005f);
-		const float Wd = 8.0f + 20.0f + 8.0f + D.TextW(Model.Company.Name, F) + 8.0f;
-		const FWbTip T{ Model.Company.Name, FString(), TEXT("Company overview: value, history and headquarters.") };
-		if (TbBtn(MakeId(TEXT("tb.company")), FWbRect(X, By, Wd, Bh), &T)) { OpenPanel(TEXT("finances")); }
-		Ico(TEXT("logo"), X + 8.0f, By + 4.0f, 20.0f, P->AccentText);
-		RowText(D, X + 36.0f, By, Bh, Model.Company.Name, F, P->Text);
-		X += Wd + 4.0f;
-		VLine(X + 2.0f, 6.0f, 23.0f, P->Line);
-		X += 5.0f + 4.0f;
-	}
+	// One figure: an icon, a small label over a value (or the value over a small coloured note, the money).
+	struct FStat { FString Icon, Label, Value, Note; FWbCol NoteC; FWbTip Tip; FString Do; };
+	TArray<FStat> Left, Right;
 	if (Model.Company.bMoneyKnown)
 	{
-		// The balance rolls to a new value over 450 ms.
+		// The balance rolls to a new value over 450 ms; under it this month's result so far.
 		if (!bBalanceInit || bCapture) { BalanceShown = double(Model.Company.Balance); bBalanceInit = true; }
 		else { BalanceShown += (double(Model.Company.Balance) - BalanceShown) * FMath::Min(1.0, double(Dt) * 8.0); }
-		const FString Bal = WbFmt::Money(int64(FMath::RoundToDouble(BalanceShown))), Chg = WbFmt::Money(Model.Company.YearChange, true);
-		const FWbFont Fb = FWbFont::W(600, 14.0f), Fc = FWbFont::W(500, 12.0f);
-		const float Wd = 8.0f + D.TextW(Bal, Fb) + ((bDemo || Model.Company.YearChange != 0) ? 10.0f + D.TextW(Chg, Fc) : 0.0f) + 8.0f;
-		const FWbTip T{ TEXT("Finances"), TEXT("B"), bDemo ? TEXT("Balance now, and profit so far this year.") : TEXT("What is in the bank, and this month's result so far.") };
-		if (TbBtn(MakeId(TEXT("tb.money")), FWbRect(X, By, Wd, Bh), &T)) { OpenPanel(TEXT("finances")); }
-		const float Tx = X + 8.0f + RowText(D, X + 8.0f, By, Bh, Bal, Fb, P->Text) + 10.0f;
-		// In the running game the figure beside the balance is this month's result; nothing is shown while it is nothing.
-		if (bDemo || Model.Company.YearChange != 0) { RowText(D, Tx, By, Bh, Chg, Fc, Model.Company.YearChange > 0 ? P->Pos : Model.Company.YearChange < 0 ? P->Neg : P->Text); }
+		FStat S;
+		S.Icon = TEXT("finances");
+		S.Value = WbFmt::Money(int64(FMath::RoundToDouble(BalanceShown)));
+		const int64 Chg = Model.Company.YearChange;
+		if (bDemo || Chg != 0) { S.Note = WbFmt::Money(Chg, true) + (bDemo ? FString() : FString(TEXT(" / month"))); S.NoteC = Chg > 0 ? P->Pos : Chg < 0 ? P->Neg : P->Text2; }
+		S.Tip = FWbTip{ TEXT("Finances"), KeyText(TEXT("win.books")), bDemo ? TEXT("Balance now, and profit so far this year.") : TEXT("What is in the bank, and this month's result so far."), FString(), 4 };
+		S.Do = TEXT("finances");
+		Left.Add(S);
 	}
-	// ---- centre: season, date with the year line, speed ----
+	if (Model.bFromSimulation)
 	{
-		// The decades: the era's name beside the date, quietly (only in the running game).
-		const FString Era = bDemo ? FString() : Model.Clock.EraName;
-		const FWbFont FEra = FWbFont::W(400, 11.0f);
-		const float EraW = Era.IsEmpty() ? 0.0f : D.TextW(Era, FEra) + 10.0f;
-		const float DateW = 122.0f + EraW;
-		const float Cw = DateW + 10.0f + 121.0f;
-		const float Cx = 6.0f + (W - 12.0f - Cw) * 0.5f;
-		FString SeasonName = Model.Clock.Season.Left(1).ToUpper() + Model.Clock.Season.Mid(1);
-		const FWbTip T{ Era.IsEmpty() ? SeasonName : SeasonName + TEXT(", ") + Era, FString(), Model.Clock.NextSeason + (bDemo ? TEXT(" Farms deliver most grain in late summer.") : TEXT("")), TEXT("Year length|") + Model.Clock.YearLength };
-		TbBtn(MakeId(TEXT("tb.when")), FWbRect(Cx, By, DateW, Bh), &T);
-		if (!Era.IsEmpty()) { D.TextBox(Cx + 122.0f - 4.0f, By + 4.0f, 15.0f, Era, FEra, P->Text3); }
-		Ico(Model.Clock.Season, Cx + 8.0f, By + 6.0f, 16.0f, P->Text2);
-		D.Text(Cx + 32.0f, FWbDraw::Baseline(By + 4.0f, 15.0f, 13.0f), WbFmt::Date(Model.Clock.Day, Model.Clock.Month, Model.Clock.Year), FWbFont::W(600, 13.0f), P->Text);
-		for (int32 i = 0; i < 4; ++i)
+		// Only what the simulation counts: what the towns' people and post went by your lines last month, the freight your
+		// stations took in, and what the company is worth in money and vehicles (it keeps no value for track and buildings).
+		int64 Pax = 0, Mail = 0, Freight = 0, Fleet = 0;
+		for (const FWbVmTown& T : Model.Towns) { if (T.bReal) { Pax += T.PaxCarriedLast; Mail += T.MailCarriedLast; } }
+		FString FreightUnit;
+		bool bOneUnit = true;
+		for (const FWbVmStation& St : Model.Stations)
 		{
-			const FWbRect SegR(Cx + 32.0f + 21.0f * i, By + 21.0f, 19.0f, 3.0f);
-			const float Fl = FMath::Clamp(Model.Clock.YearFrac * 4.0f - float(i), 0.0f, 1.0f);
-			D.Fill(SegR, P->LineStrong, 1.0f);
-			if (Fl > 0.0f) { D.Fill(FWbRect(SegR.X, SegR.Y, SegR.W * Fl, 3.0f), Fl < 1.0f ? P->Accent : P->Text2, 1.0f); }
+			for (const FWbVmStationCargo& C : St.Cargo)
+			{
+				if (C.Cargo == TEXT("passengers") || C.Cargo == TEXT("mail") || C.DeliveredLast <= 0) { continue; }
+				Freight += C.DeliveredLast;
+				if (FreightUnit.IsEmpty()) { FreightUnit = C.Unit; } else if (FreightUnit != C.Unit) { bOneUnit = false; }
+			}
 		}
+		for (const FWbVmVehicle& V : Model.Vehicles) { Fleet += FMath::Max<int64>(0, V.Value); }
+		Left.Add(FStat{ TEXT("passengers"), TEXT("Passengers"), WbFmt::Int(Pax), FString(), FWbCol(), FWbTip{ TEXT("Passengers"), FString(), TEXT("People from the towns your lines carried last month."), FString(), 4 } });
+		Left.Add(FStat{ TEXT("mail"), TEXT("Mail"), WbFmt::Int(Mail), FString(), FWbCol(), FWbTip{ TEXT("Mail"), FString(), TEXT("Bags of post from the towns your lines carried last month."), FString(), 4 } });
+		const FString Unit = bOneUnit && FreightUnit == TEXT("tonnes") ? FString(TEXT(" t")) : FString();
+		Right.Add(FStat{ TEXT("goods"), TEXT("Freight"), WbFmt::Int(Freight) + Unit, FString(), FWbCol(), FWbTip{ TEXT("Freight"), FString(), TEXT("Goods your stations delivered last month."), FString(), 4 } });
+		if (Model.Company.bMoneyKnown)
+		{
+			Right.Add(FStat{ TEXT("profit"), TEXT("Company value"), WbFmt::Compact(Model.Company.Balance + Fleet), FString(), FWbCol(), FWbTip{ TEXT("Company value"), FString(), TEXT("Money in the bank and what your vehicles would fetch if sold. Track and buildings are not counted."), FString(), 4 }, TEXT("finances") });
+		}
+	}
+	auto StatW = [&](const FStat& S)
+	{
+		const float Tw = S.Label.IsEmpty() ? FMath::Max(D.TextW(S.Value, FVal), D.TextW(S.Note, FSmall)) : FMath::Max(D.TextW(S.Label, FLab), D.TextW(S.Value, FVal));
+		return 20.0f + 10.0f + Tw;
+	};
+	auto DrawStat = [&](const FStat& S, float X, int32 i)
+	{
+		const float Wd = StatW(S);
+		const FWbRect B(X - 8.0f, Cy - 19.0f, Wd + 16.0f, 38.0f);
+		const uint32 Id = MakeId(MakeId(TEXT("tb.stat")), uint32(i));
+		Mark(TEXT("stat:") + S.Icon, B);
+		if (Hot(Id, B, &S.Tip) && !S.Do.IsEmpty()) { OpenPanel(S.Do); }
+		Ico(S.Icon, X, Cy - 10.0f, 20.0f, Shade);
+		Ico(S.Icon, X, Cy - 11.0f, 20.0f, P->Text);
+		const float Tx = X + 30.0f;
+		if (S.Label.IsEmpty())
+		{
+			TextS(Tx, Cy + (S.Note.IsEmpty() ? 5.5f : -1.0f), S.Value, FVal, P->Text);
+			if (!S.Note.IsEmpty()) { TextS(Tx, Cy + 14.0f, S.Note, FSmall, S.NoteC); }
+		}
+		else
+		{
+			TextS(Tx, Cy - 4.0f, S.Label, FLab, P->Text.MulA(0.86f));
+			TextS(Tx, Cy + 13.0f, S.Value, FVal, P->Text);
+		}
+		return Wd;
+	};
+	// ---- centre: the date in gold, the four speeds under it ----
+	const FString Date = WbFmt::Date(Model.Clock.Day, Model.Clock.Month, Model.Clock.Year);
+	const FWbFont FDate = FWbFont::W(500, 17.0f);
+	const float SpeedW = 4.0f * 24.0f + 3.0f * 4.0f;
+	const float CentreW = FMath::Max(D.TextW(Date, FDate), SpeedW) + 24.0f;
+	const float CxL = FMath::RoundToFloat((W - CentreW) * 0.5f);
+	{
+		const FWbRect C(CxL, 0.0f, CentreW, 50.0f);
+		BeginSurface(MakeId(TEXT("topbar.date")), C);
+		FString SeasonName = Model.Clock.Season.Left(1).ToUpper() + Model.Clock.Season.Mid(1);
+		const FString Era = bDemo ? FString() : Model.Clock.EraName;
+		const FWbTip T{ Era.IsEmpty() ? SeasonName : SeasonName + TEXT(", ") + Era, FString(), Model.Clock.NextSeason + (bDemo ? TEXT(" Farms deliver most grain in late summer.") : TEXT("")), TEXT("Year length|") + Model.Clock.YearLength, 4 };
+		const FWbRect DateR(CxL, 2.0f, CentreW, 22.0f);
+		Hot(MakeId(TEXT("tb.when")), DateR, &T);
+		TextS(W * 0.5f, 19.0f, Date, FDate, P->AccentText, 0.5f);
+		// the year as a hairline under the date: how far into it the game is
 		static const TArray<FString> SpeedIcons = { TEXT("pause"), TEXT("play"), TEXT("fast"), TEXT("fastest") };
 		static const TArray<FWbTip> SpeedTips = {
-			FWbTip{ TEXT("Pause"), TEXT("Space"), TEXT("You can still build while paused.") }, FWbTip{ TEXT("Normal speed"), TEXT("Space") },
-			FWbTip{ TEXT("Fast"), TEXT("+"), TEXT("Three times normal speed.") }, FWbTip{ TEXT("Fastest"), TEXT("+"), TEXT("As fast as your computer allows.") } };
-		const int32 NewSpeed = Seg(MakeId(TEXT("tb.speed")), Cx + DateW + 10.0f, By, TArray<FString>(), SpeedIcons, Model.Clock.Speed, false, nullptr, &SpeedTips, Model.Clock.Speed == 0);
-		if (NewSpeed != Model.Clock.Speed) { SetSpeed(NewSpeed); }
+			FWbTip{ TEXT("Pause"), TEXT("Space"), TEXT("You can still build while paused."), FString(), 4 }, FWbTip{ TEXT("Normal speed"), TEXT("Space"), FString(), FString(), 4 },
+			FWbTip{ TEXT("Fast"), TEXT("+"), TEXT("Three times normal speed."), FString(), 4 }, FWbTip{ TEXT("Fastest"), TEXT("+"), TEXT("As fast as your computer allows."), FString(), 4 } };
+		float Sx = FMath::RoundToFloat(W * 0.5f - SpeedW * 0.5f);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FWbRect B(Sx, 26.0f, 24.0f, 18.0f);
+			const uint32 Id = MakeId(MakeId(TEXT("tb.speed")), uint32(i + 1));
+			bool bHover = false, bHeld = false;
+			Mark(TEXT("speed:") + SpeedIcons[i], B);
+			if (Click(Id, B, &bHover, &bHeld) && i != Model.Clock.Speed) { SetSpeed(i); }
+			if (bHover) { Tip(B, SpeedTips[i]); }
+			const bool bOn = i == Model.Clock.Speed;
+			const FWbCol Bg = bOn ? (i == 0 ? P->Warn : P->Accent) : bHeld ? P->Press : bHover ? P->Hover.WithA(0.22f) : FWbCol(0.08f, 0.085f, 0.095f, 0.62f);
+			D.Fill(B, Bg, 9.0f);
+			Ico(SpeedIcons[i], B.X + 5.0f, B.Y + 2.0f, 14.0f, bOn ? P->TextOnAccent : bHover ? P->Text : P->Text.MulA(0.82f));
+			Sx += 24.0f + 4.0f;
+		}
+		EndSurface();
 	}
-	// ---- right: goal, Why?, notifications, postcard, menu ----
+	// ---- left of the date: money, passengers, mail; right of it: freight, the company's value ----
+	const float Gap = 22.0f;
 	{
-		float Rx = W - 6.0f - 28.0f;
-		const FWbTip Tm{ TEXT("Menu"), TEXT("Esc") }, Tc{ TEXT("Postcard mode"), TEXT("P"), TEXT("Hide the interface and take a picture.") };
-		const FWbTip Tn{ TEXT("Notifications"), FString(), bDemo ? TEXT("Three things want your attention.") : TEXT("Nothing needs you.") }, Tw{ TEXT("Why?"), TEXT("F1"), TEXT("Click, then click anything in the world to have it explained.") };
-		const FWbRect MenuBtn(Rx, By, 28.0f, 28.0f);
-		if (IconBtn(MakeId(TEXT("tb.menu")), MenuBtn, TEXT("menu"), false, &Tm) && !bDemo) { PushScreen(EWbScreen::Pause); }
-		Rx -= 32.0f;
-		if (IconBtn(MakeId(TEXT("tb.camera")), FWbRect(Rx, By, 28.0f, 28.0f), TEXT("camera"), false, &Tc)) { bHud = false; }
-		Rx -= 32.0f;
-		const FWbRect Bell(Rx, By, 28.0f, 28.0f);
-		if (IconBtn(MakeId(TEXT("tb.bell")), Bell, TEXT("bell"), false, &Tn, false, bDemo ? TEXT("3") : nullptr))
+		float Total = 0.0f;
+		for (const FStat& S : Left) { Total += StatW(S) + Gap * 2.0f + 1.0f; }
+		float X = CxL - Gap - Total + Gap;
+		const FWbRect Grp(X - Gap, 0.0f, Total + Gap, 48.0f);
+		BeginSurface(MakeId(TEXT("topbar.left")), Grp);
+		for (int32 i = 0; i < Left.Num(); ++i)
+		{
+			X += DrawStat(Left[i], X, i) + Gap;
+			VLine(X, Cy - 11.0f, 22.0f, P->Text.MulA(0.22f));
+			X += 1.0f + Gap;
+		}
+		EndSurface();
+	}
+	{
+		float X = CxL + CentreW + Gap;
+		float Total = 0.0f;
+		for (const FStat& S : Right) { Total += StatW(S) + Gap * 2.0f + 1.0f; }
+		const FWbRect Grp(X - Gap, 0.0f, Total + Gap, 48.0f);
+		BeginSurface(MakeId(TEXT("topbar.right")), Grp);
+		for (int32 i = 0; i < Right.Num(); ++i)
+		{
+			VLine(X - Gap, Cy - 11.0f, 22.0f, P->Text.MulA(0.22f));
+			X += DrawStat(Right[i], X + 1.0f, 10 + i) + Gap * 2.0f + 1.0f;
+		}
+		EndSurface();
+	}
+	// ---- far left: the company's round emblem (its name in the tooltip) ----
+	{
+		const FWbRect E(14.0f, 6.0f, 36.0f, 36.0f);
+		BeginSurface(MakeId(TEXT("topbar.emblem")), E);
+		bool bHover = false;
+		const FWbTip T{ Model.Company.Name, KeyText(TEXT("win.books")), TEXT("Your company: its money, this month and last."), FString(), 4 };
+		const bool bClicked = Click(MakeId(TEXT("tb.company")), E, &bHover);
+		if (bHover) { Tip(E, T); }
+		Mark(TEXT("company"), E);
+		D.Shadow(E, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.4f) });
+		if (UTexture* Tex = EmblemPicture()) { D.Image(Tex, E, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(18, 18, 18, 18)); }
+		else
+		{
+			D.Fill(E, bBlur ? P->Pane : P->PaneFlat, 18.0f);
+			Ico(TEXT("logo"), E.X + 8.0f, E.Y + 8.0f, 20.0f, P->AccentText);
+		}
+		if (bHover) { D.Stroke(E, P->Accent.MulA(0.8f), 18.0f, 1.5f, false); }
+		if (bClicked) { OpenPanel(TEXT("finances")); }
+		EndSurface();
+	}
+	// ---- far right: Why?, notifications, postcard, menu: small round buttons ----
+	{
+		const float Bd = 30.0f, Step = 36.0f;
+		float Rx = W - 14.0f - Bd;
+		const FWbRect Grp(Rx - 3.0f * Step - 4.0f, 4.0f, 4.0f * Step + 8.0f, Bd + 8.0f);
+		BeginSurface(MakeId(TEXT("topbar.buttons")), Grp);
+		auto Round = [&](const TCHAR* Name, const TCHAR* Icon, bool bOn, const FWbTip& T, const TCHAR* Badge)
+		{
+			const FWbRect B(Rx, 8.0f, Bd, Bd);
+			const uint32 Id = MakeId(*(FString(TEXT("tb.")) + Name));
+			bool bHover = false, bHeld = false;
+			const bool bClicked = Click(Id, B, &bHover, &bHeld);
+			if (bHover) { Tip(B, T); }
+			Mark(FString(TEXT("tb:")) + Name, B);
+			const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
+			D.Fill(B, bOn ? P->Select.WithA(0.9f) : FWbCol::Mix(FWbCol(0.07f, 0.075f, 0.085f, 0.58f), FWbCol(0.16f, 0.165f, 0.18f, 0.8f), bHeld ? 1.0f : Hv), Bd * 0.5f);
+			Ico(Icon, B.X + 6.0f, B.Y + 6.0f, 18.0f, bOn ? P->AccentText : P->Text);
+			if (Badge)
+			{
+				const FWbRect Dot(B.R() - 11.0f, B.Y - 2.0f, 14.0f, 14.0f);
+				D.Fill(Dot, P->Accent, 7.0f);
+				D.Text(Dot.X + 7.0f, Dot.Y + 10.5f, Badge, FWbFont::W(700, 9.5f), P->TextOnAccent, 0.5f);
+			}
+			Rx -= Step;
+			return bClicked;
+		};
+		const FWbTip Tm{ TEXT("Menu"), TEXT("Esc"), TEXT("Settings, saving and loading, and leaving the game."), FString(), 4 }, Tc{ TEXT("Postcard mode"), KeyText(TEXT("view.postcard")), TEXT("Hide the interface and take a picture."), FString(), 4 };
+		int32 NAlerts = 0;
+		for (const FWbWorldThing& T : Things) { NAlerts += T.Alert.IsEmpty() ? 0 : 1; }
+		const FString Count = bDemo ? FString(TEXT("3")) : NAlerts > 0 ? FString::FromInt(FMath::Min(NAlerts, 9)) : FString();
+		const FWbTip Tn{ TEXT("Notifications"), FString(), bDemo ? TEXT("Three things want your attention.") : NAlerts > 0 ? TEXT("What the game says is wrong, newest first.") : TEXT("Nothing needs you."), FString(), 4 };
+		const FWbTip Tw{ TEXT("Why?"), KeyText(TEXT("view.why")), TEXT("Click, then click anything in the world to have it explained."), FString(), 4 };
+		if (Round(TEXT("menu"), TEXT("settings"), false, Tm, nullptr) && !bDemo) { PushScreen(EWbScreen::Pause); }
+		if (Round(TEXT("camera"), TEXT("camera"), false, Tc, nullptr)) { bHud = false; }
+		const FWbRect Bell(Rx, 8.0f, Bd, Bd);
+		if (Round(TEXT("bell"), TEXT("bell"), false, Tn, Count.IsEmpty() ? nullptr : *Count))
 		{
 			if (bDemo) { OpenMenu({ TEXT("#Notifications"), TEXT("warning|Hollowbrook: passengers are waiting too long|"), TEXT("broken|Local No. 9 has broken down|"), TEXT("new|Kestrel 4-4-0 express is now on sale|"), TEXT("-"), TEXT("news|Open the Gazette|G") }, Bell); }
 			else
@@ -222,39 +351,23 @@ void FWbUi::DrawTopBar()
 				OpenMenu(Items, Bell);
 			}
 		}
-		Rx -= 32.0f;
-		if (IconBtn(MakeId(TEXT("tb.why")), FWbRect(Rx, By, 28.0f, 28.0f), TEXT("why"), bWhyMode, &Tw))
+		if (Round(TEXT("why"), TEXT("why"), bWhyMode, Tw, nullptr))
 		{
 			bWhyMode = !bWhyMode;
 			if (bWhyMode) { SetTool(FString()); ShowSnack(TEXT("why"), 1, TEXT("Why? mode"), TEXT("Click a train, a station, a town or an industry."), FString(), FString(), 5.0f); }
 		}
-		// The goal chip is the prototype's sample goal: the simulation sets no goals yet, so the running game shows none.
-		if (!bDemo) { EndSurface(); return; }
-		Rx -= 4.0f + 2.0f + 1.0f;
-		VLine(Rx, 6.0f, 23.0f, P->Line);
-		Rx -= 2.0f + 4.0f;
-		const FWbFont F = FWbFont::W(400, 12.0f);
-		const FString Count = Model.Goal.bThousands ? FString::Printf(TEXT("%dk / %dm"), Model.Goal.Done, Model.Goal.Of / 1000) : FString::Printf(TEXT("%d / %d"), Model.Goal.Done, Model.Goal.Of);
-		const float Wd = 8.0f + 16.0f + 8.0f + D.TextW(Model.Goal.Title, F) + 8.0f + D.TextW(Count, F) + 8.0f + 44.0f + 8.0f;
-		const FWbRect G(Rx - Wd, By, Wd, Bh);
-		const FWbTip Tg{ TEXT("Next goal"), FString(), Model.Goal.Title + TEXT(". Reward ") + WbFmt::Money(Model.Goal.Reward) + TEXT(". Goals are suggestions, never deadlines.") };
-		TbBtn(MakeId(TEXT("tb.goal")), G, &Tg);
-		Ico(TEXT("flag"), G.X + 8.0f, By + 6.0f, 16.0f, P->AccentText);
-		float Tx = G.X + 32.0f;
-		Tx += RowText(D, Tx, By, Bh, Model.Goal.Title, F, P->Text) + 8.0f;
-		Tx += RowText(D, Tx, By, Bh, Count, F, P->Text2) + 8.0f;
-		Bar(FWbRect(Tx, By + 12.0f, 44.0f, 4.0f), 100.0f * float(Model.Goal.Done) / float(FMath::Max(1, Model.Goal.Of)), 1);
+		EndSurface();
 	}
-	EndSurface();
 }
 
 // ------------------------------------------------------------------------------------------------ build bar, tool options
 
 void FWbUi::SetBuildMode(const FString& Mode)
 {
-	if (Mode == BuildMode) { return; }
+	if (Mode == BuildMode && ModeTools(Mode).Num() > 0) { DockOpen = Mode; return; }
 	if (ModeTools(Mode).Num() == 0) { ShowSnack(TEXT("info"), 0, TEXT("Not available yet"), FString(), FString(), FString(), 2.5f); return; }
 	BuildMode = Mode;
+	DockOpen = Mode;      // direction J2: its cards come up over the dock
 	// A tool of another mode is put away; land and remove stay in hand.
 	for (const FWbVmTool& T : Model.Tools) { if (T.Id == Tool && T.Mode != TEXT("shared") && T.Mode != Mode) { SetTool(FString()); } }
 }
@@ -317,6 +430,7 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 		if (T.Id != Id) { continue; }
 		if (!T.bReady) { ShowSnack(T.Icon, 0, T.Name + TEXT(": not available yet"), FString(), FString(), FString(), 2.5f); return; }
 		if (T.Mode != TEXT("shared")) { BuildMode = T.Mode; }
+		DockOpen = ToolCategory(T);      // direction J2: the tool's category stays open over the dock
 	}
 	// Night 4: an option whose year has not come is never taken (the first that has is).
 	for (const FWbVmTool& T : Model.Tools)
@@ -356,141 +470,212 @@ void FWbUi::SetSpeed(int32 Speed)
 	if (OnSpeed) { OnSpeed(Model.Clock.Speed); }
 }
 
+void FWbUi::LayoutHud()
+{
+	// Direction J2: the dock floats at the bottom centre; the open category's cards stand above it and the tool's readout
+	// above them. The cards step aside while a plan is being dragged, so the strip and the profile come down to the dock.
+	DockTop = H - 18.0f - 52.0f;
+	const bool bDragging = ToolCount > 0 || ToolLine.bDragging || !LineEdit.IsEmpty();      // (and while a line is given its stops)
+	CardsShow = Anim(MakeId(TEXT("cards.anim")), !DockOpen.IsEmpty() && !bDragging ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
+	CardsTop = FMath::RoundToFloat(DockTop - (8.0f + 104.0f) * Theme.Ease(TEXT("ease-out"), CardsShow));
+	StripTop = CardsTop - 8.0f - 38.0f;
+	SnackTop = (Tool.IsEmpty() && LineEdit.IsEmpty() ? CardsTop : StripTop) - 8.0f - 32.0f;
+	const float Side = 196.0f;
+	MiniRect = FWbRect(W - 16.0f - Side, H - 16.0f - Side, Side, Side);
+}
+
+FString FWbUi::ToolCategory(const FWbVmTool& T) const
+{
+	return T.Mode == TEXT("shared") ? FString(TEXT("land")) : T.Mode;
+}
+
+FString FWbUi::CardCost(const FWbVmTool& T) const
+{
+	if (T.Price <= 0) { return FString(); }
+	const FString M = WbFmt::Money(T.Price);
+	if (T.Unit == TEXT("tile") || T.Unit == TEXT("platform tile") || T.Unit == TEXT("quay tile")) { return M + TEXT(" / tile"); }
+	if (T.Unit == TEXT("corner-metre")) { return M + TEXT(" / m"); }
+	return M;
+}
+
 void FWbUi::DrawBuildBar()
 {
-	// The build bar (night 3): [select] | the four modes | the mode's tools on 1, 2, 3 ... | land, remove, undo (every mode)
-	// | the windows. One mode's tools at a time keeps it short; the mode is one key (Y U I O) or one click away.
-	const bool bUndo = !bDemo;      // the showcase's bar is the prototype's
-	static const TCHAR* const Modes[4] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
-	static const TCHAR* const ModeNames[4] = { TEXT("Rail"), TEXT("Road"), TEXT("Water"), TEXT("Air") };
-	static const TCHAR* const ModeIcons[4] = { TEXT("track"), TEXT("road"), TEXT("ship"), TEXT("aircraft") };
-	static const TCHAR* const ModeDesc[4] = { TEXT("Track, stations, depots and signals: trains for many people and heavy loads."),
+	// Direction J2 (docs/ui/design-system.md 3.2): a slim floating dark pill at the bottom centre. The building categories
+	// (the modes Rail, Road, Water, Air, and Landscape for land and remove), then the windows (vehicles, lines, finances,
+	// demand), then undo. A category opens a row of build cards above the dock; the open one has a tiny gold dot.
+	const bool bUndo = !bDemo;
+	static const TCHAR* const Cats[5] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air"), TEXT("land") };
+	static const TCHAR* const CatNames[5] = { TEXT("Rail"), TEXT("Road"), TEXT("Water"), TEXT("Air"), TEXT("Landscape") };
+	static const TCHAR* const CatIcons[5] = { TEXT("track"), TEXT("road"), TEXT("ship"), TEXT("aircraft"), TEXT("raise_land") };
+	static const TCHAR* const CatDesc[5] = { TEXT("Track, stations, depots and signals: trains for many people and heavy loads."),
 		TEXT("Roads, bus stops, lorry bays and road depots: buses and lorries go where track does not, and feed your stations."),
 		TEXT("Canals, locks, docks: ships carry bulk cheaply on rivers, canals and the sea."),
-		TEXT("Airports: planes for long distances on big maps.") };
-	const TArray<int32> Mine = bDemo ? TArray<int32>() : ModeTools(BuildMode);
-	TArray<int32> Shared;
-	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (bDemo || (Model.Tools[i].Mode == TEXT("shared") && Model.Tools[i].bReady)) { Shared.Add(i); } }
-	const float ModeW = 50.0f;
-	const int32 NBtn = 1 + Mine.Num() + Shared.Num() + Model.Panels.Num() + (bUndo ? 1 : 0);
-	const int32 NSep = bDemo ? 2 : 4;
-	int32 NModes = 0;
-	for (const TCHAR* Mo : Modes) { NModes += ModeTools(Mo).Num() > 0 ? 1 : 0; }
-	const float Wd = 8.0f + 42.0f * NBtn + (bDemo ? 0.0f : NModes * (ModeW + 2.0f)) + 9.0f * NSep;
-	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 8.0f - 48.0f, Wd, 48.0f);
-	BeginSurface(MakeId(TEXT("toolbar")), R);
-	Pane(R);
-	float X = R.X + 4.0f;
-	const float Y = R.Y + 4.0f;
-	auto ToolBtn = [&](uint32 Id, const FString& Icon, const FString& Key, bool bOn, const FWbTip& T, bool bDim = false)
+		TEXT("Airports: planes for long distances on big maps."),
+		TEXT("Raise and lower the land, and take up what you built.") };
+	auto CatTools = [&](int32 c)
 	{
-		const FWbRect B(X, Y, 40.0f, 40.0f);
-		bool bHover = false, bHeld = false;
-		const bool bClicked = Click(Id, B, &bHover, &bHeld);
-		if (bHover) { Tip(B, T); }
-		const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
-		FWbRect Bd = B;
-		if (bHeld) { Bd.Y += 1.0f; }
-		D.Fill(Bd, bOn ? P->Select : bHeld ? P->Press : P->Hover.MulA(Hv), 4.0f);
-		const float A = bDim ? 0.38f : 1.0f;
-		Ico(Icon, Bd.X + 8.0f, Bd.Y + 8.0f, 24.0f, (bOn ? P->AccentText : FWbCol::Mix(P->Text2, P->Text, Hv)).MulA(A));
-		const FWbFont F = FWbFont::Tight(9.0f);
-		D.Text(Bd.X + 37.0f, Bd.Y + 37.0f, Key, F, (bOn ? P->AccentText : FWbCol::Mix(P->Text3, P->Text2, Hv)).MulA(A), 1.0f);
-		if (bOn) { D.FillR(FWbRect(B.X + 8.0f, B.Y - 3.0f, 24.0f, 2.0f), P->Accent, FVector4f(0, 0, 1, 1)); }
-		X += 42.0f;
-		return bClicked;
+		if (c < 4) { return ModeTools(Cats[c]); }
+		TArray<int32> Out;
+		for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (!bDemo && Model.Tools[i].Mode == TEXT("shared") && Model.Tools[i].bReady) { Out.Add(i); } }
+		return Out;
 	};
-	auto Sep = [&]() { VLine(X + 3.0f, R.Y + 10.0f, 28.0f, P->Line); X += 7.0f + 2.0f; };
-	auto TipOf = [&](const FWbVmTool& T, const FString& Key)
-	{
-		FString Desc = T.Desc;
-		if (T.Id == TEXT("road")) { Desc += FString::Printf(TEXT(" %s changes how it finds its way."), *KeyText(TEXT("build.shape"))); }
-		return FWbTip{ T.Name, Key, Desc, T.bReady && T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 };
-	};
-	auto ToolsOf = [&](const TArray<int32>& List)
-	{
-		for (int32 i : List)
-		{
-			const FWbVmTool& T = Model.Tools[i];
-			const FString Key = ToolKey(i);
-			Mark(TEXT("tool:") + T.Id, FWbRect(X, Y, 40.0f, 40.0f));
-			if (ToolBtn(MakeId(*(TEXT("tool.") + T.Id)), T.Icon, Key, Tool == T.Id, TipOf(T, Key), !T.bReady)) { SetTool(Tool == T.Id ? FString() : T.Id); }
-		}
-	};
-	if (ToolBtn(MakeId(TEXT("tool.select")), TEXT("select"), TEXT("Esc"), Tool.IsEmpty(), FWbTip{ TEXT("Select"), TEXT("Esc"), TEXT("Click things in the world to open them. Right-click puts any tool away."), FString(), 1 })) { SetTool(FString()); }
-	Sep();
-	if (!bDemo)
-	{
-		// The modes: a tab each, its icon over its name; the one in use is lit and its tools follow.
-		for (int32 m = 0; m < 4; ++m)
-		{
-			if (ModeTools(Modes[m]).Num() == 0) { continue; }      // a mode the world cannot build yet is not offered
-			const FWbRect B(X, Y, ModeW, 40.0f);
-			const uint32 Id = MakeId(MakeId(TEXT("mode")), uint32(m));
-			bool bHover = false, bHeld = false;
-			Mark(FString(TEXT("mode:")) + Modes[m], B);
-			bool bAny = false;
-			for (const FWbVmTool& T : Model.Tools) { bAny |= T.Mode == Modes[m] && T.bReady; }
-			const FString Key = KeyText(*(FString(TEXT("mode.")) + Modes[m]));
-			const bool bClicked = Click(Id, B, &bHover, &bHeld);
-			if (bHover) { Tip(B, FWbTip{ ModeNames[m], Key, FString(ModeDesc[m]), FString(), 1 }); }
-			const bool bOn = BuildMode == Modes[m];
-			const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
-			FWbRect Bd = B;
-			if (bHeld) { Bd.Y += 1.0f; }
-			D.Fill(Bd, bOn ? P->Hover : bHeld ? P->Press : P->Hover.MulA(Hv * 0.7f), 4.0f);
-			const FWbCol C = (bOn ? P->Text : FWbCol::Mix(P->Text3, P->Text2, Hv)).MulA(bAny || bOn ? 1.0f : 0.55f);
-			Ico(ModeIcons[m], Bd.X + (ModeW - 20.0f) * 0.5f, Bd.Y + 3.0f, 20.0f, C);
-			D.TextBox(Bd.X, Bd.Y + 23.0f, 14.0f, ModeNames[m], FWbFont::W(bOn ? 600 : 500, 10.5f), C, ModeW, 0.5f);
-			D.Text(Bd.R() - 3.0f, Bd.Y + 11.0f, Key, FWbFont::Tight(9.0f), P->Text3.MulA(Hv), 1.0f);
-			if (bOn) { D.FillR(FWbRect(B.X + 10.0f, B.B() + 1.0f, ModeW - 20.0f, 2.0f), P->Accent, FVector4f(1, 1, 0, 0)); }
-			X += ModeW + 2.0f;
-			if (bClicked) { SetBuildMode(Modes[m]); }
-		}
-		Sep();
-		ToolsOf(Mine);
-		Sep();
-	}
-	ToolsOf(Shared);
-	if (bUndo)
-	{
-		// Undo: the newest thing built, taken back with its money. Greyed when it cannot, and the tooltip says why.
-		const FWbRect B(X, Y, 40.0f, 40.0f);
-		const uint32 Id = MakeId(TEXT("tool.undo"));
-		bool bHover = false, bHeld = false;
-		Mark(TEXT("undo"), B);
-		const bool bClicked = Click(Id, B, &bHover, &bHeld) && bCanUndo;
-		if (bHover) { Tip(B, FWbTip{ TEXT("Undo"), TEXT("Ctrl+Z"), UndoNote.IsEmpty() ? FString(TEXT("Takes back the newest thing you built, with its money.")) : UndoNote, FString(), 1 }); }
-		const float Hv = Anim(Id, bHover && bCanUndo ? 1.0f : 0.0f, 80.0f);
-		FWbRect Bd = B;
-		if (bHeld && bCanUndo) { Bd.Y += 1.0f; }
-		D.Fill(Bd, bHeld && bCanUndo ? P->Press : P->Hover.MulA(Hv), 4.0f);
-		Ico(TEXT("undo"), Bd.X + 8.0f, Bd.Y + 8.0f, 24.0f, FWbCol::Mix(P->Text2, P->Text, Hv).MulA(bCanUndo ? 1.0f : 0.38f));
-		X += 42.0f;
-		if (bClicked) { FWbUiAction A; A.Type = EWbAct::Undo; Act(A); }
-	}
-	Sep();
 	static const TCHAR* PanelKeys[] = { TEXT("win.trains"), TEXT("win.lines"), TEXT("win.books"), TEXT("view.demand") };
-	for (int32 i = 0; i < Model.Panels.Num(); ++i)
+	auto PanelLabel = [](const FString& Id, const FString& Name) -> FString
 	{
-		const FWbVmTool& Pn = Model.Panels[i];
-		const FString Key = bDemo || i >= 4 ? Pn.Key : KeyText(PanelKeys[i]);
-		FWbTip Tp{ Pn.Name, Key, Pn.Desc, FString(), 1 };
-		if (Pn.Id == TEXT("vehicles") && !bDemo)
+		if (Id == TEXT("vehicles")) { return TEXT("Vehicles"); }
+		if (Id == TEXT("lines")) { return TEXT("Lines"); }
+		if (Id == TEXT("finances")) { return TEXT("Finances"); }
+		if (Id == TEXT("demand")) { return TEXT("Demand"); }
+		return Name;
+	};
+	const FWbFont FLab = FWbFont::W(500, 10.5f), FLabOn = FWbFont::W(600, 10.5f);
+	struct FItem { int32 Kind = 0; int32 Index = 0; FString Label, Icon; float Wd = 0.0f; };   // Kind 0 category, 1 window, 2 undo, 3 divider
+	TArray<FItem> Items;
+	for (int32 c = 0; c < 5; ++c)
+	{
+		if (CatTools(c).Num() == 0) { continue; }      // a category the world cannot build in yet is not offered
+		Items.Add(FItem{ 0, c, CatNames[c], CatIcons[c] });
+	}
+	Items.Add(FItem{ 3 });
+	for (int32 i = 0; i < Model.Panels.Num(); ++i) { Items.Add(FItem{ 1, i, PanelLabel(Model.Panels[i].Id, Model.Panels[i].Name), Model.Panels[i].Icon }); }
+	if (bUndo) { Items.Add(FItem{ 3 }); Items.Add(FItem{ 2, 0, TEXT("Undo"), TEXT("undo") }); }
+	float Total = 12.0f;
+	for (FItem& It : Items) { It.Wd = It.Kind == 3 ? 9.0f : FMath::Max(50.0f, D.TextW(It.Label, FLabOn) + 18.0f); Total += It.Wd; }
+	const float DockH = 52.0f;
+	const FWbRect R(FMath::RoundToFloat((W - Total) * 0.5f), DockTop, FMath::RoundToFloat(Total), DockH);
+
+	// ---- the cards of the open category, above the dock ----
+	int32 OpenCat = INDEX_NONE;
+	for (int32 c = 0; c < 5; ++c) { if (DockOpen == Cats[c]) { OpenCat = c; } }
+	if (OpenCat != INDEX_NONE && CardsShow > 0.01f)
+	{
+		const TArray<int32> List = CatTools(OpenCat);
+		const float Cw = 100.0f, Ch = 104.0f, Cg = 6.0f;
+		const float RowW = List.Num() * Cw + FMath::Max(0, List.Num() - 1) * Cg;
+		const float E = Theme.Ease(TEXT("ease-out"), CardsShow);
+		float X = FMath::RoundToFloat((W - RowW) * 0.5f);
+		const float Y = DockTop - 8.0f - Ch;
+		if (E < 1.0f) { D.PushXf(FVector2f(0.0f, 10.0f * (1.0f - E)), 1.0f, FVector2f::ZeroVector, E); }
+		BeginSurface(MakeId(TEXT("cards")), FWbRect(X, Y, RowW, Ch));
+		for (int32 n = 0; n < List.Num(); ++n)
 		{
-			// Buying follows the mode in hand: its depot, its vehicles.
-			if (BuildMode == TEXT("road")) { Tp.Title = TEXT("Buy buses and lorries"); Tp.Desc = TEXT("Choose a bus or a lorry in a road depot and buy it for a line."); }
-			else if (BuildMode == TEXT("water")) { Tp.Title = TEXT("Buy ships"); Tp.Desc = TEXT("Choose a ship at a shipyard and buy it for a line."); }
-			else if (BuildMode == TEXT("air")) { Tp.Title = TEXT("Buy aircraft"); Tp.Desc = TEXT("Choose an aircraft at an airport and buy it for a line."); }
+			const FWbVmTool& T = Model.Tools[List[n]];
+			const FString Key = ToolKey(List[n]);
+			const FWbRect C(X, Y, Cw, Ch);
+			const uint32 Id = MakeId(*(TEXT("tool.") + T.Id));
+			bool bHover = false, bHeld = false;
+			Mark(TEXT("tool:") + T.Id, C);
+			const bool bClicked = Click(Id, C, &bHover, &bHeld);
+			const bool bOn = Tool == T.Id;
+			if (bHover)
+			{
+				FString Desc = T.Desc;
+				if (T.Id == TEXT("road")) { Desc += FString::Printf(TEXT(" %s changes how it finds its way."), *KeyText(TEXT("build.shape"))); }
+				Tip(C, FWbTip{ T.Name, Key, Desc, T.bReady && T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 });
+			}
+			const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
+			FWbRect Cd = C;
+			if (bHeld) { Cd.Y += 1.0f; }
+			Pane(Cd, false, 10.0f);
+			if (bOn) { D.Fill(Cd, P->Select, 10.0f); }
+			else if (Hv > 0.0f) { D.Fill(Cd, P->Hover.MulA(0.5f * Hv), 10.0f); }
+			const FWbRect Pic(Cd.X + 5.0f, Cd.Y + 5.0f, Cw - 10.0f, 58.0f);
+			if (UTexture* Tex = CardPicture(T.Id)) { D.Image(Tex, Pic, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(6, 6, 6, 6), true); }
+			else
+			{
+				D.Fill(Pic, P->Well, 6.0f);
+				Ico(T.Icon, Pic.X + (Pic.W - 30.0f) * 0.5f, Pic.Y + (Pic.H - 30.0f) * 0.5f, 30.0f, bOn ? P->AccentText : FWbCol::Mix(P->Text2, P->Text, Hv));
+			}
+			const FString Cost = CardCost(T);
+			const float NameBase = Cost.IsEmpty() ? Cd.Y + 85.0f : Cd.Y + 79.0f;
+			D.PushClip(FWbRect(Cd.X + 3.0f, Cd.Y, Cw - 6.0f, Ch));
+			D.Text(Cd.X + Cw * 0.5f, NameBase, T.Name, FWbFont::W(500, 11.0f), bOn ? P->AccentText : P->Text, 0.5f);
+			if (!Cost.IsEmpty()) { D.Text(Cd.X + Cw * 0.5f, Cd.Y + 95.0f, Cost, FWbFont::W(400, 10.5f), P->Text2, 0.5f); }
+			D.PopClip();
+			if (bOn || Hv > 0.0f) { D.Stroke(Cd, P->Accent.MulA(bOn ? 1.0f : Hv), 10.0f, 1.5f, false); }
+			if (bClicked) { SetTool(bOn ? FString() : T.Id); }
+			X += Cw + Cg;
 		}
-		Mark(TEXT("panel:") + Pn.Id, FWbRect(X, Y, 40.0f, 40.0f));
-		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Key, Pn.Id == TEXT("demand") && bDemand, Tp))
+		EndSurface();
+		if (E < 1.0f) { D.PopXf(); }
+	}
+
+	// ---- the dock ----
+	DockRect = R;
+	BeginSurface(MakeId(TEXT("toolbar")), R);
+	Pane(R, false, DockH * 0.5f);
+	float X = R.X + 6.0f;
+	const float Y = R.Y;
+	for (const FItem& It : Items)
+	{
+		if (It.Kind == 3) { VLine(X + 4.0f, Y + 14.0f, DockH - 28.0f, P->Line); X += It.Wd; continue; }
+		const FWbRect B(X, Y + 4.0f, It.Wd, DockH - 8.0f);
+		uint32 Id = 0;
+		bool bOn = false, bLit = false, bDim = false;
+		FWbTip Tp;
+		FString MarkName;
+		if (It.Kind == 0)
 		{
-			OpenPanel(Pn.Id);
+			const FString Cat = Cats[It.Index];
+			Id = MakeId(MakeId(TEXT("mode")), uint32(It.Index));
+			bOn = DockOpen == Cat;
+			for (const FWbVmTool& T : Model.Tools) { bLit |= T.Id == Tool && !Tool.IsEmpty() && ToolCategory(T) == Cat; }
+			const FString Key = It.Index < 4 ? KeyText(*(FString(TEXT("mode.")) + Cat)) : KeyText(TEXT("tool.land"));
+			Tp = FWbTip{ CatNames[It.Index], Key, FString(CatDesc[It.Index]), FString(), 1 };
+			MarkName = TEXT("mode:") + Cat;
 		}
+		else if (It.Kind == 1)
+		{
+			const FWbVmTool& Pn = Model.Panels[It.Index];
+			Id = MakeId(*(TEXT("panel.") + Pn.Id));
+			const FString Key = bDemo || It.Index >= 4 ? Pn.Key : KeyText(PanelKeys[It.Index]);
+			Tp = FWbTip{ Pn.Name, Key, Pn.Desc, FString(), 1 };
+			if (Pn.Id == TEXT("vehicles") && !bDemo)
+			{
+				// Buying follows the mode in hand: its depot, its vehicles.
+				if (BuildMode == TEXT("road")) { Tp.Title = TEXT("Buy buses and lorries"); Tp.Desc = TEXT("Choose a bus or a lorry in a road depot and buy it for a line."); }
+				else if (BuildMode == TEXT("water")) { Tp.Title = TEXT("Buy ships"); Tp.Desc = TEXT("Choose a ship at a shipyard and buy it for a line."); }
+				else if (BuildMode == TEXT("air")) { Tp.Title = TEXT("Buy aircraft"); Tp.Desc = TEXT("Choose an aircraft at an airport and buy it for a line."); }
+			}
+			const FString WinKind = Pn.Id == TEXT("vehicles") ? FString(TEXT("depot")) : Pn.Id == TEXT("finances") ? FString(TEXT("books")) : Pn.Id;
+			for (const FWbWindow& Win : Windows) { bLit |= Win.Kind == WinKind && !Win.bClosing; }
+			bLit |= Pn.Id == TEXT("demand") && bDemand;
+			MarkName = TEXT("panel:") + Pn.Id;
+		}
+		else
+		{
+			Id = MakeId(TEXT("tool.undo"));
+			Tp = FWbTip{ TEXT("Undo"), TEXT("Ctrl+Z"), UndoNote.IsEmpty() ? FString(TEXT("Takes back the newest thing you built, with its money.")) : UndoNote, FString(), 1 };
+			bDim = !bCanUndo;
+			MarkName = TEXT("undo");
+		}
+		bool bHover = false, bHeld = false;
+		Mark(MarkName, B);
+		const bool bClicked = Click(Id, B, &bHover, &bHeld) && !bDim;
+		if (bHover) { Tip(B, Tp); }
+		const float Hv = Anim(Id, bHover && !bDim ? 1.0f : 0.0f, 80.0f);
+		FWbRect Bd = B;
+		if (bHeld && !bDim) { Bd.Y += 1.0f; }
+		if (Hv > 0.0f || (bHeld && !bDim)) { D.Fill(Bd, (bHeld ? P->Press : P->Hover).MulA(bHeld ? 1.0f : Hv), 10.0f); }
+		const FWbCol Ink = (bOn || bLit) ? P->AccentText : FWbCol::Mix(P->Text.MulA(0.88f), P->Text, Hv);
+		const float A = bDim ? 0.38f : 1.0f;
+		Ico(It.Icon, Bd.X + (Bd.W - 20.0f) * 0.5f, Bd.Y + 5.0f, 20.0f, Ink.MulA(A));
+		D.Text(Bd.X + Bd.W * 0.5f, Bd.Y + 37.0f, It.Label, bOn || bLit ? FLabOn : FLab, Ink.MulA(A), 0.5f);
+		if (bOn) { D.Fill(FWbRect(Bd.X + Bd.W * 0.5f - 2.0f, Bd.Y + 41.0f, 4.0f, 4.0f), P->Accent, 2.0f); }
+		X += It.Wd;
+		if (!bClicked) { continue; }
+		if (It.Kind == 0)
+		{
+			const FString Cat = Cats[It.Index];
+			if (DockOpen == Cat) { DockOpen.Reset(); }
+			else if (It.Index < 4) { SetBuildMode(Cat); }
+			else { DockOpen = Cat; }
+		}
+		else if (It.Kind == 1) { OpenPanel(Model.Panels[It.Index].Id); }
+		else { FWbUiAction Ac; Ac.Type = EWbAct::Undo; Act(Ac); }
 	}
 	EndSurface();
-	if (!bDemo) { DrawNextStep(R.Y); }
+	if (!bDemo) { DrawNextStep(CardsTop); }
 }
 
 void FWbUi::NextStep(FString& OutText, FString& OutKey, FString& OutDo) const
@@ -653,11 +838,11 @@ void FWbUi::DrawToolOptions()
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }
 	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);
 	const float Wd = 1.0f + 3.0f + OptsW + 4.0f + 5.0f + 4.0f + ReadW + 12.0f + 1.0f;
-	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 58.0f - 38.0f, Wd, 38.0f);
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, Wd, 38.0f);
 	const float E = Theme.Ease(TEXT("ease-out"), Show);
 	if (E < 1.0f) { D.PushXf(FVector2f(0.0f, 6.0f * (1.0f - E)), 1.0f, FVector2f::ZeroVector, E); }
 	BeginSurface(MakeId(TEXT("toolopts")), R);
-	Pane(R);
+	Pane(R, false, 19.0f);
 	float X = R.X + 4.0f;
 	for (int32 i = 0; i < T->Options.Num(); ++i)
 	{
@@ -669,7 +854,7 @@ void FWbUi::DrawToolOptions()
 		if (Click(Id, B, &bHover, &bHeld)) { SetTool(Tool, i); }
 		const FString Key = bDemo ? (Model.OptionKeys.IsValidIndex(i) ? Model.OptionKeys[i] : FString()) : FString();      // Tab steps through them (night 4)
 		if (bHover) { Tip(B, FWbTip{ T->Options[i].Name, Key, T->Options[i].Desc, FString(), 1 }); }
-		D.Fill(B, bOn ? P->Select : bHeld ? P->Press : bHover ? P->Hover : FWbCol(), 4.0f);
+		D.Fill(B, bOn ? P->Select : bHeld ? P->Press : bHover ? P->Hover : FWbCol(), 16.0f);
 		Ico(T->Options[i].Icon, B.X + 6.0f, B.Y + 6.0f, 20.0f, bOn ? P->AccentText : bHover ? P->Text : P->Text2);
 		const FWbFont F = FWbFont::Tight(9.0f);
 		D.Text(B.X + 29.0f, B.Y + 29.0f, Key, F, bOn ? P->AccentText : P->Text3, 1.0f);
@@ -694,17 +879,54 @@ void FWbUi::DrawToolOptions()
 
 void FWbUi::DrawMiniMap()
 {
+	// Direction J2: bottom right, rounded, with a slim column of small round layer buttons beside it.
+	if (!bFlatBackground)
+	{
+		const float Bd = 28.0f, Step = 34.0f;
+		struct FLayer { const TCHAR* Name; const TCHAR* Icon; bool bOn; FWbTip Tip; };
+		const bool bSee = FWbTune::Get().F(TEXT("see.all"), 0.0f) >= 0.5f;
+		const FLayer Layers[] = {
+			{ TEXT("demand"), TEXT("demand"), bDemand, FWbTip{ TEXT("Demand"), KeyText(TEXT("view.demand")), TEXT("Who would travel where: bright where your lines carry them, faint where nobody does yet."), FString(), 2 } },
+			{ TEXT("labels"), TEXT("town"), bWorldLabels, FWbTip{ TEXT("Names in the world"), KeyText(TEXT("view.labels")), TEXT("Towns, stations and trains named where they stand."), FString(), 2 } },
+			{ TEXT("see"), TEXT("eye"), bSee, FWbTip{ TEXT("See-through buildings"), KeyText(TEXT("view.see")), TEXT("Every building in view cut down to its ground floor."), FString(), 2 } },
+		};
+		const int32 N = UE_ARRAY_COUNT(Layers);
+		const float Lx = MiniRect.X - 8.0f - Bd;
+		float Ly = MiniRect.B() - N * Step + (Step - Bd);
+		const FWbRect Col(Lx - 2.0f, Ly - 2.0f, Bd + 4.0f, N * Step);
+		BeginSurface(MakeId(TEXT("minimap.layers")), Col);
+		for (int32 i = 0; i < N; ++i)
+		{
+			const FWbRect B(Lx, Ly, Bd, Bd);
+			const uint32 Id = MakeId(MakeId(TEXT("mm.layer")), uint32(i));
+			bool bHover = false, bHeld = false;
+			Mark(FString(TEXT("layer:")) + Layers[i].Name, B);
+			const bool bClicked = Click(Id, B, &bHover, &bHeld);
+			if (bHover) { Tip(B, Layers[i].Tip); }
+			const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
+			D.Shadow(B, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.3f) });
+			D.Fill(B, Layers[i].bOn ? FWbCol::Mix(P->PaneFlat, P->Accent, 0.22f).WithA(0.92f) : FWbCol::Mix(P->Pane, P->PaneOver, Hv), Bd * 0.5f);
+			Ico(Layers[i].Icon, B.X + 6.0f, B.Y + 6.0f, 16.0f, Layers[i].bOn ? P->AccentText : FWbCol::Mix(P->Text.MulA(0.85f), P->Text, Hv));
+			if (bClicked)
+			{
+				if (i == 0) { OpenPanel(TEXT("demand")); }
+				else if (i == 1) { bWorldLabels = !bWorldLabels; }
+				else { FWbTune::Get().Set(TEXT("see.all"), bSee ? TEXT("0") : TEXT("1")); }
+			}
+			Ly += Step;
+		}
+		EndSurface();
+	}
 	if (Mini.bValid && !bFlatBackground)
 	{
-		// The running game's mini-map: small, no modes, drawn from the simulation's map. North is up; the
-		// outline is what the camera sees; a dot is a train. A click or a drag takes the camera there.
-		const float Side = 178.0f;
-		const FWbRect R(8.0f, H - 8.0f - Side, Side, Side);
+		// The running game's mini-map: drawn from the simulation's map. North is up; the outline is what the camera sees;
+		// a dot is a train. A click or a drag takes the camera there.
+		const FWbRect R = MiniRect;
 		const uint32 Id = MakeId(TEXT("minimap"));
 		BeginSurface(Id, R);
-		Pane(R);
-		const FWbRect View(R.X + 1.0f, R.Y + 1.0f, Side - 2.0f, Side - 2.0f);
-		if (UTexture* Tex = Mini.Texture.Get()) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(5, 5, 5, 5), true); }
+		Pane(R, false, 12.0f);
+		const FWbRect View = R.Inset(4.0f);
+		if (UTexture* Tex = Mini.Texture.Get()) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(9, 9, 9, 9), true); }
 		auto ToView = [&](const FVector2f& M) { return FVector2f(View.X + View.W * M.X / FMath::Max(Mini.SizeM.X, 1.0f), View.Y + View.H * (1.0f - M.Y / FMath::Max(Mini.SizeM.Y, 1.0f))); };
 		D.PushClip(View);
 		if (Mini.View.Num() >= 3)
@@ -713,7 +935,7 @@ void FWbUi::DrawMiniMap()
 			for (const FVector2f& M : Mini.View) { Pts.Add(ToView(M)); }
 			const FVector2f First = Pts[0];
 			Pts.Add(First);
-			D.Lines(Pts, FWbCol(0, 0, 0, 0.6f), 3.0f);
+			D.Lines(Pts, FWbCol(0, 0, 0, 0.55f), 3.0f);
 			D.Lines(Pts, FWbCol(1, 1, 1, 0.95f), 1.5f);
 		}
 		for (const FMiniMap::FDot& Dot : Mini.Dots)
@@ -733,9 +955,9 @@ void FWbUi::DrawMiniMap()
 		EndSurface();
 		return;
 	}
-	const FWbRect R(8.0f, H - 8.0f - 228.0f, 236.0f, 228.0f);
+	const FWbRect R(W - 16.0f - 236.0f, H - 16.0f - 228.0f, 236.0f, 228.0f);
 	BeginSurface(MakeId(TEXT("minimap")), R);
-	Pane(R);
+	Pane(R, false, 12.0f);
 	static const TArray<FString> Modes = { TEXT("Map"), TEXT("Lines"), TEXT("Cargo"), TEXT("Owners") };
 	D.PushClip(FWbRect(R.X + 1.0f, R.Y + 1.0f, R.W - 2.0f, R.H - 2.0f));
 	const int32 NewMode = Tabs(MakeId(TEXT("mm.tabs")), R.X + 3.0f, R.Y + 1.5f, 170.0f, Modes, MapMode, true);
@@ -748,12 +970,11 @@ void FWbUi::DrawMiniMap()
 	IconBtn(MakeId(TEXT("mm.plus")), FWbRect(Bx + 22.0f, R.Y + 2.5f, 22.0f, 22.0f), TEXT("plus"), false, &T2);
 	IconBtn(MakeId(TEXT("mm.full")), FWbRect(Bx + 44.0f, R.Y + 2.5f, 22.0f, 22.0f), TEXT("expand"), false, &T3);
 	D.PopClip();
-	HLine(R.X + 1.0f, R.Y + 26.0f, R.W - 2.0f, P->Line);
 	// STAND-IN: the prototype's code-drawn map picture; the game will draw this from the simulation's map.
 	static const TCHAR* Keys[] = { TEXT("map"), TEXT("lines"), TEXT("cargo"), TEXT("owner") };
 	const FString Name = FString::Printf(TEXT("minimap_%s_%s"), Keys[FMath::Clamp(MapMode, 0, 3)], *Theme.GetThemeName());
-	const FWbRect View(R.X + 1.0f, R.Y + 27.0f, 234.0f, 200.0f);
-	if (UTexture2D* Tex = Images.Get(Name)) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(0, 0, 5, 5)); }
+	const FWbRect View(R.X + 4.0f, R.Y + 28.0f, R.W - 8.0f, R.H - 32.0f);
+	if (UTexture2D* Tex = Images.Get(Name)) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(0, 0, 9, 9)); }
 	// The camera's footprint.
 	const FWbRect Foot(View.X + View.W * 0.22f - 3.0f, View.Y + View.H * 0.28f + 2.0f, View.W * 0.34f + 6.0f, View.H * 0.26f - 2.0f);
 	D.Stroke(Foot.Inset(-1.0f), FWbCol(0, 0, 0, 0.65f), 2.0f, 1.0f, false);
@@ -761,7 +982,7 @@ void FWbUi::DrawMiniMap()
 	EndSurface();
 }
 
-// ------------------------------------------------------------------------------------------------ toast, snack
+// ------------------------------------------------------------------------------------------------ notifications, snack
 
 void FWbUi::ShowNews()
 {
@@ -773,7 +994,9 @@ void FWbUi::ShowNews()
 
 void FWbUi::DrawToasts()
 {
-	float Y = 44.0f;
+	// Direction J2: a notification is one small line under the top strip on the right: an icon and the headline. A click
+	// puts it away (in the showcase it opens the Gazette); it leaves by itself after its time.
+	float Y = TopH + 6.0f;
 	for (int32 i = 0; i < Toasts.Num(); ++i)
 	{
 		FToast& T = Toasts[i];
@@ -787,31 +1010,32 @@ void FWbUi::DrawToasts()
 			Alpha = E; OffX = 24.0f * (1.0f - E);
 			if (T.LeaveAt >= 0.0) { const float L = Theme.Ease(TEXT("ease-in"), float((Now - T.LeaveAt) / 0.16)); Alpha *= 1.0f - L; OffX += 24.0f * L; }
 		}
-		const FWbRect R(W - 8.0f - 320.0f, Y, 320.0f, 66.0f);
+		const FWbVmNews& News = bDemo ? Model.News : Model.RealNews;
+		const FWbFont F = FWbFont::W(400, 12.0f), Fk = FWbFont::W(600, 12.0f);
+		const FString Kicker = News.Kicker.IsEmpty() ? FString() : News.Kicker + TEXT("  ");
+		const float Tw = FMath::Min(D.TextW(Kicker, Fk) + D.TextW(News.Headline, F), W * 0.4f);
+		const float Wd = FMath::RoundToFloat(10.0f + 22.0f + 8.0f + Tw + 14.0f);
+		const FWbRect R(W - 14.0f - Wd, Y, Wd, 30.0f);
 		const uint32 Id = MakeId(MakeId(TEXT("toast")), uint32(i));
 		D.PushXf(FVector2f(OffX, 0.0f), 1.0f, FVector2f::ZeroVector, Alpha);
 		BeginSurface(Id, R);
 		bool bHover = false;
 		const bool bClicked = Click(Id, R, &bHover);
-		FWbRect Rd = R;
-		if (bHover) { Rd.X -= 2.0f; }
-		Pane(Rd);
-		if (bHover) { D.Stroke(Rd, P->Text3, 6.0f, 1.0f, false); if (bDemo) { Tip(R, FWbTip{ TEXT("Open the Gazette"), TEXT("G"), FString(), FString(), 2 }); } }
-		const FWbRect Thumb(Rd.X + 9.0f, Rd.Y + 9.0f, 72.0f, 48.0f);
-		D.Fill(Thumb, P->Well, 3.0f);
-		const FWbVmNews& News = bDemo ? Model.News : Model.RealNews;
-		if (UTexture2D* Tex = News.Picture.IsEmpty() ? nullptr : Images.Get(News.Picture)) { D.Image(Tex, Thumb, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(3, 3, 3, 3)); }
-		else { Ico(TEXT("station"), Thumb.X + 24.0f, Thumb.Y + 12.0f, 24.0f, P->Text3); }
-		D.Stroke(Thumb, P->Line, 3.0f);
-		const float Tx = Rd.X + 91.0f;
-		Ico(TEXT("news"), Tx, Rd.Y + 11.0f, 12.0f, P->Text2);
-		D.Text(Tx + 18.0f, FWbDraw::Baseline(Rd.Y + 9.0f, 16.0f, 11.0f), News.Kicker.ToUpper(), FWbFont::Tight(11.0f, 0.08f), P->Text2);
-		D.Text(Tx, FWbDraw::Baseline(Rd.Y + 26.0f, 17.0f, 13.0f), News.Headline, FWbFont::W(600, 13.0f), P->Text);
-		if (!bCapture && T.LeaveAt < 0.0) { D.Fill(FWbRect(Rd.X + 1.0f, Rd.B() - 3.0f, (Rd.W - 2.0f) * FMath::Clamp(1.0f - float(Age / T.Seconds), 0.0f, 1.0f), 2.0f), P->Accent.MulA(0.9f)); }
+		Pane(R, false, 15.0f);
+		if (bHover) { D.Fill(R, P->Hover.MulA(0.6f), 15.0f); if (bDemo) { Tip(R, FWbTip{ TEXT("Open the Gazette"), TEXT("G"), FString(), FString(), 4 }); } }
+		Mark(TEXT("toast"), R);
+		D.Fill(FWbRect(R.X + 5.0f, R.Y + 4.0f, 22.0f, 22.0f), P->Hover, 11.0f);
+		Ico(News.Picture.IsEmpty() ? TEXT("news") : TEXT("news"), R.X + 9.0f, R.Y + 8.0f, 14.0f, P->Text);
+		D.PushClip(FWbRect(R.X + 32.0f, R.Y, Wd - 40.0f, R.H));
+		float Tx = R.X + 36.0f;
+		if (!Kicker.IsEmpty()) { Tx += D.Text(Tx, R.Y + 19.5f, Kicker, Fk, P->AccentText); }
+		D.Text(Tx, R.Y + 19.5f, News.Headline, F, P->Text);
+		D.PopClip();
+		if (!bCapture && T.LeaveAt < 0.0) { D.Fill(FWbRect(R.X + 15.0f, R.B() - 2.0f, (R.W - 30.0f) * FMath::Clamp(1.0f - float(Age / T.Seconds), 0.0f, 1.0f), 1.0f), P->Accent.MulA(0.7f)); }
 		if (bClicked || (bHover && In.Pressed[1])) { T.LeaveAt = Now; }
 		EndSurface();
 		D.PopXf();
-		Y += 66.0f + 6.0f;
+		Y += 30.0f + 6.0f;
 	}
 }
 
@@ -838,7 +1062,7 @@ void FWbUi::DrawSnack()
 	const FWbFont Fs = FWbFont::W(600, 12.0f), Fd = FWbFont::W(400, 12.0f);
 	const float BtnW = Snack.Action.IsEmpty() ? 4.0f : BtnWidth(Snack.Action, nullptr, Snack.ActionKey.IsEmpty() ? nullptr : *Snack.ActionKey, 0);
 	const float Wd = 1.0f + 10.0f + 16.0f + 10.0f + D.TextW(Snack.Text, Fs) + (Snack.Detail.IsEmpty() ? 0.0f : 10.0f + D.TextW(Snack.Detail, Fd)) + 10.0f + BtnW + 4.0f + 1.0f;
-	const FWbRect R((W - Wd) * 0.5f, H - 104.0f - 32.0f, Wd, 32.0f);
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), SnackTop, Wd, 32.0f);
 	float Alpha = 1.0f, OffY = 0.0f;
 	if (!bCapture)
 	{
@@ -848,7 +1072,7 @@ void FWbUi::DrawSnack()
 	}
 	D.PushXf(FVector2f(0.0f, OffY), 1.0f, FVector2f::ZeroVector, Alpha);
 	BeginSurface(MakeId(TEXT("snack")), R);
-	Pane(R);
+	Pane(R, false, 16.0f);
 	Ico(Snack.Icon, R.X + 11.0f, R.Y + 8.0f, 16.0f, Snack.IconKind == 2 ? P->Pos : Snack.IconKind == 1 ? P->AccentText : P->Text);
 	float Tx = R.X + 37.0f;
 	Tx += RowText(D, Tx, R.Y + 1.0f, 30.0f, Snack.Text, Fs, P->Text) + 10.0f;
@@ -857,7 +1081,7 @@ void FWbUi::DrawSnack()
 	{
 		if (Btn(MakeId(TEXT("snack.action")), FWbRect(Tx, R.Y + 5.0f, BtnW, 22.0f), Snack.Action, nullptr, Snack.Do.IsEmpty() ? EWbBtn::Default : EWbBtn::Primary, nullptr, Snack.ActionKey.IsEmpty() ? nullptr : *Snack.ActionKey, 0)) { Snack.LeaveAt = Now; if (!Snack.Do.IsEmpty()) { SnackDo(Snack.Do); } }
 	}
-	if (!bCapture && Snack.LeaveAt < 0.0) { D.Fill(FWbRect(R.X + 1.0f, R.B() - 3.0f, (R.W - 2.0f) * FMath::Clamp(1.0f - float(Age / Snack.Seconds), 0.0f, 1.0f), 2.0f), P->Accent); }
+	if (!bCapture && Snack.LeaveAt < 0.0) { D.Fill(FWbRect(R.X + 16.0f, R.B() - 2.0f, (R.W - 32.0f) * FMath::Clamp(1.0f - float(Age / Snack.Seconds), 0.0f, 1.0f), 1.0f), P->Accent.MulA(0.8f)); }
 	EndSurface();
 	D.PopXf();
 }
@@ -913,7 +1137,7 @@ void FWbUi::DrawTooltip()
 	const FWbRect& A = TipShownRect;
 	const int32 Side = T.Side != 0 ? T.Side : (A.Y > H * 0.6f ? 1 : 4);
 	float X = A.X + A.W * 0.5f - Wd * 0.5f, Y = Side == 1 ? A.Y - Ht - 8.0f : A.B() + 8.0f;
-	if (Side == 1 && !Tool.IsEmpty() && A.Y > H - 60.0f) { Y = H - 58.0f - 38.0f - Ht - 6.0f; }   // above the options strip, not on it
+	if (Side == 1 && !Tool.IsEmpty() && A.Y >= CardsTop - 1.0f) { Y = StripTop - Ht - 6.0f; }   // above the options strip, not on it
 	if (Side == 2) { X = A.X - Wd - 8.0f; Y = A.Y + A.H * 0.5f - Ht * 0.5f; }
 	if (Side == 3) { X = A.R() + 8.0f; Y = A.Y + A.H * 0.5f - Ht * 0.5f; }
 	X = FMath::RoundToFloat(FMath::Clamp(X, 6.0f, W - Wd - 6.0f));
@@ -922,7 +1146,7 @@ void FWbUi::DrawTooltip()
 	if (!bCapture) { Alpha = Theme.Ease(TEXT("ease-out"), float((Now - TipShownAt) / 0.11)); }
 	D.PushXf(FVector2f(0.0f, 3.0f * (1.0f - Alpha)), 1.0f, FVector2f::ZeroVector, Alpha);
 	const FWbRect R(X, Y, Wd, Ht);
-	Pane(R, true, 4.0f);
+	Pane(R, true, 8.0f);
 	float Ty = Y + 7.0f;
 	D.Text(X + 9.0f, FWbDraw::Baseline(Ty, 16.0f, 12.0f), T.Title, Fh, P->Text);
 	if (!T.Key.IsEmpty()) { KeyChip(X + Wd - 9.0f - KeyChipWidth(T.Key), Ty + 0.5f, T.Key); }
@@ -1044,7 +1268,7 @@ void FWbUi::DrawWhy()
 	float X = Why.At.X, Y = Why.At.Y;
 	if (Why.bAnchor) { X = Why.Anchor.X; Y = Why.Anchor.B() + 6.0f; if (Y + Ht > H - 8.0f) { Y = Why.Anchor.Y - Ht - 6.0f; } }
 	X = FMath::RoundToFloat(FMath::Clamp(X, 8.0f, W - Wd - 8.0f));
-	Y = FMath::RoundToFloat(FMath::Clamp(Y, 44.0f, H - Ht - 8.0f));
+	Y = FMath::RoundToFloat(FMath::Clamp(Y, TopH + 6.0f, H - Ht - 8.0f));
 	const FWbRect R(X, Y, Wd, Ht);
 	const float Alpha = bCapture ? 1.0f : Theme.Ease(TEXT("ease-out"), float((Now - Why.OpenedAt) / 0.13));
 	D.PushXf(FVector2f(0.0f, -2.0f * (1.0f - Alpha)), 1.0f, FVector2f::ZeroVector, Alpha);
@@ -1072,8 +1296,7 @@ void FWbUi::DrawWhy()
 		FWbRect Bd = B;
 		if (bHeld) { Bd.Y += 1.0f; }
 		const bool bPrimary = Fix.bPrimary;
-		D.Fill(Bd, bPrimary ? (bHover ? P->AccentHi : P->Accent) : bHeld ? P->Press : bHover ? P->Hover : P->Raise, 4.0f);
-		if (!bPrimary) { D.Stroke(Bd, bHover ? P->LineStrong : P->Line, 4.0f); }
+		D.Fill(Bd, bPrimary ? (bHover ? P->AccentHi : P->Accent) : bHeld ? P->Press : bHover ? P->Hover : P->Raise, 6.0f);
 		const FWbCol Ink = bPrimary ? P->TextOnAccent : P->Text;
 		Ico(Fix.Icon, Bd.X + 11.0f, Bd.Y + 6.0f, 16.0f, bPrimary ? P->TextOnAccent : P->Text2);
 		D.Text(Bd.X + 33.0f, FWbDraw::Baseline(Bd.Y + 8.0f, 12.0f, 12.0f), Fix.Label, FWbFont::W(bPrimary ? 600 : 500, 12.0f), Ink);
@@ -1104,6 +1327,7 @@ bool FWbUi::Back()
 	// A drag in hand goes first (docs/ui/building.md 3.3): Esc drops it, a second Esc puts the tool away.
 	if (!Tool.IsEmpty() && ToolLine.bDragging && OnBuildKey) { OnBuildKey(TEXT("cancel")); ToolLine.bDragging = false; return true; }
 	if (!Tool.IsEmpty()) { SetTool(FString()); return true; }
+	if (!DockOpen.IsEmpty()) { DockOpen.Reset(); return true; }      // direction J2: then the cards over the dock
 	if (bWhyMode) { bWhyMode = false; return true; }
 	if (!bHud) { bHud = true; return true; }
 	if (CloseTop()) { return true; }
@@ -1193,7 +1417,12 @@ if (Key == EKeys::Escape) { return Back(); }
 	}
 	// The build bar's modes, then the tools of the mode in bar order, and land and remove in every mode.
 	static const TCHAR* const Modes[] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
-	for (const TCHAR* Mo : Modes) { if (KeyIs(Key, *(FString(TEXT("mode.")) + Mo))) { SetBuildMode(Mo); return true; } }
+	for (const TCHAR* Mo : Modes)
+	{
+		if (!KeyIs(Key, *(FString(TEXT("mode.")) + Mo))) { continue; }
+		if (DockOpen == Mo && Tool.IsEmpty()) { DockOpen.Reset(); } else { SetBuildMode(Mo); }      // a second press puts its cards away
+		return true;
+	}
 	{
 		const TArray<int32> Mine = ModeTools(BuildMode);
 		for (int32 n = 0; n < Mine.Num() && n < 8; ++n)

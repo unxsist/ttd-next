@@ -417,7 +417,8 @@ struct Fleet {
 const char* title_of(i32 y) {
     switch (y) {
     case 1850:
-    case 1852: return "Iron rails and canal boats";
+    case 1852:
+    case 1853: return "Iron rails and canal boats";
     case 1905: return "Steam, sail and the first motor buses";
     case 1935: return "Streamliners, electrics and the airfield";
     case 1965: return "Diesels, motorways and the jet age";
@@ -438,9 +439,9 @@ int main(int argc, char** argv) {
     const i32 year = std::atoi(argv[2]);
     const std::string tmp = std::string(argv[3]) + ".autopilot";
     if (!from_save) {
-        // The Long pace: twelve economy months to a calendar year, so the company has two years of building while
+        // The Long pace: twelve economy months to a calendar year, so the company has three years of building while
         // the towns stay as the region made them (a region made long before looks old).
-        char* args[] = {argv[0], const_cast<char*>("--map"), argv[1], const_cast<char*>("--until"), argv[2], const_cast<char*>("--destinations"), const_cast<char*>("--busy"), const_cast<char*>("16"),
+        char* args[] = {argv[0], const_cast<char*>("--map"), argv[1], const_cast<char*>("--until"), argv[2], const_cast<char*>("--destinations"), const_cast<char*>("--busy"), const_cast<char*>("6"),
                         const_cast<char*>("--pace"), const_cast<char*>("36000"), const_cast<char*>("--save"), const_cast<char*>(tmp.c_str())};
         const int rc = autopilot_main(12, args);
         if (rc != 0) std::printf("(the autopilot said %d; carrying on)\n", rc);

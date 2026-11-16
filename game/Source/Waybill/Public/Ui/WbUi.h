@@ -215,7 +215,7 @@ struct FWbSettings
 	int32 WindowMode = 1;          // 0 full screen, 1 borderless, 2 window
 	int32 ResX = 0, ResY = 0;      // 0: the monitor's own
 	int32 FrameCap = 0;            // 0 match the monitor, -1 no limit, else frames a second
-	bool bVSync = true;
+	bool bVSync = false;          // night 4 (perf-gpu): off by default, the frame cap one under the refresh
 	bool bHoldRefresh = true;      // quality pass: the frame-time governor (WbGraphics::SetGovernor): holds the monitor's refresh by rendering fewer pixels
 	int32 MinScreenPct = 60;       // the least of the screen it may render: 50, 60, 67 or 75 %
 	// Graphics

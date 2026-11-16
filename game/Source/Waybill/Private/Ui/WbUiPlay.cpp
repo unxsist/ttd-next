@@ -370,6 +370,9 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbVmStock& A3 = Model.Stock[A2.i];
 		const FWbVmStock& B3 = Model.Stock[B2.i];
 		if (A2.bOnSale != B2.bOnSale) { return A2.bOnSale; }
+		// guide (night 4): under Coaches the passenger coaches come first (a newcomer bought a mail-only train)
+		const bool bAp = A3.Cargo == TEXT("passengers"), bBp = B3.Cargo == TEXT("passengers");
+		if (RosterDuty == TEXT("coach") && bAp != bBp) { return bAp; }
 		switch (RosterSort)
 		{
 		case 1: return A3.TopSpeed > B3.TopSpeed;
@@ -963,7 +966,9 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 	}
 	if (L.Stops.Num() < 2)
 	{
-		RowText(D, Lx, Y, 22.0f, L.Stops.Num() == 0 ? TEXT("No stops yet: a line needs two stations.") : TEXT("One more: a line needs two stations."), Small, P->Warn);
+		// guide (night 4): while its stops are being clicked this is the instruction, calm, not a warning that reads as an error
+		if (LineEdit == L.Id) { RowText(D, Lx, Y, 22.0f, L.Stops.Num() == 0 ? TEXT("Click the stations it calls at, in order.") : TEXT("Now click the next station it calls at."), Small, P->Text2); }
+		else { RowText(D, Lx, Y, 22.0f, L.Stops.Num() == 0 ? TEXT("No stops yet: a line needs two stations.") : TEXT("One more: a line needs two stations."), Small, P->Warn); }
 		Y += 22.0f;
 	}
 	Y += 8.0f;

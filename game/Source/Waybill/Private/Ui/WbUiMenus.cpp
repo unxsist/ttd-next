@@ -379,7 +379,10 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 				uint32 Hz = 0;
 				const FIntPoint Desk = Gus->GetDesktopResolution();
 				if (RHIGetAvailableResolutions(Modes, false)) { for (const FScreenResolutionRHI& M : Modes) { if (int32(M.Width) == Desk.X && int32(M.Height) == Desk.Y) { Hz = FMath::Max(Hz, M.RefreshRate); } } }
+				// perf-gpu (night 4): without vsync one frame under the refresh keeps a FreeSync/G-Sync monitor in its range
+				// (59 steady on the build PC, where vsync held 53); with vsync the refresh itself.
 				Cap = Hz > 0 ? float(Hz) : 60.0f;
+				if (!S.bVSync) { Cap -= 1.0f; }
 			}
 			Gus->SetFrameRateLimit(Cap);
 			Gus->SetVSyncEnabled(S.bVSync);
@@ -390,7 +393,12 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 	}
 	// Quality pass: the frame-time governor is on unless the player turned it off, so it is set at every start (perf-gpu
 	// owns what it does: WbGraphics::SetGovernor).
-	if (Tab == -1 || Tab == 0) { WbGraphics::SetGovernor(S.bHoldRefresh, 0.0f, S.MinScreenPct); }
+	if (Tab == -1 || Tab == 0)
+	{
+		WbGraphics::SetGovernor(S.bHoldRefresh, 0.0f, S.MinScreenPct);
+		// "No limit" means no limit: the governor puts a refresh - 1 cap wherever the limit is 0 (perf-gpu).
+		if (S.FrameCap == -1 && Wants(0)) { if (IConsoleVariable* MaxFps = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) { MaxFps->Set(0.0f, ECVF_SetByCode); } }
+	}
 	// big maps and memory: a player who never chose graphics gets the preset for the card's memory (an 8 GB card Medium,
 	// 12 GB High); the game as it was made needs 14 GB or more. The settings screen then shows that preset.
 	if (bStart && (S.Chosen & 2) == 0 && !bOffscreen)

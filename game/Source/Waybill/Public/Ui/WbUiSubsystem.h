@@ -22,6 +22,32 @@ struct FWbRailVehicleInfo;
 struct FWbUiWorldState;
 namespace wb { struct Snapshot; }
 
+/** feedback (F8, Shift+F8): a note , its boxes and the state of its capture (Ui/WbUiFeedback.cpp). */
+struct FWbFeedbackBox { FVector2f A = FVector2f::ZeroVector, B = FVector2f::ZeroVector; FString Note; };   // device pixels
+struct FWbFeedbackState
+{
+	int32 Stage = 0;          // 0 idle, 1 the shot with the interface asked, 2 the clean shot asked, 3 the overlay is open, 4 the marked shot asked
+	int32 Wait = 0;           // frames before the next shot may be asked; -1 while one is on the way
+	int32 Waited = 0;
+	bool bQuick = false;
+	FString Dir, Name;
+	TArray<FWbFeedbackBox> Boxes;
+	FString General;
+	int32 Focus = -1;         // the note typed into: -1 the general note, else a box
+	bool bDrag = false;
+	FVector2f DragA = FVector2f::ZeroVector, DragB = FVector2f::ZeroVector, Pointer = FVector2f::ZeroVector;
+	int32 PrevSpeed = 1;
+	int32 ShotW = 0, ShotH = 0;
+	FString Context;          // debug.json's fields taken the moment F8 was pressed
+	FString ShotLine, Date;
+	TArray<FWbRect> FieldRects;   // reference pixels, for clicks: [0] the general note, [1..] the boxes' notes
+	FWbRect SaveRect, CancelRect, PanelRect;
+	TArray<float> FrameMs;    // the last frames' times, a ring (FrameAt is the next slot)
+	int32 FrameAt = 0;
+	TCHAR KeyChar = 0;        // the last key's character as the key itself gives it, typed only when no character event comes
+	bool bCharsCome = false;  // character events arrive (the root has the keyboard)
+};
+
 UCLASS()
 class WAYBILL_API UWbUiSubsystem : public UTickableWorldSubsystem
 {
@@ -77,6 +103,11 @@ public:
 	/** Called by the root widget: runs one interface frame and hands the draw list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry);
 	TSharedPtr<SWidget> GetRoot() const { return Root; }
+	/** feedback (F8): the input processor hands every event here first; true when the note took it (the overlay is open). */
+	bool FeedbackKey(const FKey& Key, bool bShift, bool bCtrl, bool bAlt, uint32 CharCode = 0);
+	bool FeedbackChar(TCHAR Char);
+	bool FeedbackMouse(int32 Kind, int32 Button, const FVector2f& DevicePx);     // Kind 0 move, 1 down, 2 up
+	bool IsFeedbackOpen() const { return Fb.Stage != 0; }
 
 	// ---- the menus (WbUiMenus.cpp) ----
 	/**
@@ -142,6 +173,15 @@ private:
 	void WriteProbe();
 	void FinishScript();
 	void OnScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels);
+	// feedback (F8)
+	FWbFeedbackState Fb;
+	void StartFeedback(bool bQuick);
+	void TickFeedback();
+	void PaintFeedback();
+	bool FeedbackShot(int32 Width, int32 Height, const TArray<FColor>& Pixels);
+	void FinishFeedback(bool bSave);
+	FString FeedbackContext() const;
+	FString FeedbackPoint(const FVector2f& DevicePx) const;
 
 	FWbUi* Ui = nullptr;
 	FWbUiWorldState* WS = nullptr;

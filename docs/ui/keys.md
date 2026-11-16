@@ -20,6 +20,7 @@ Settings, Controls; giving a key to an action takes it from whoever had it, who 
 | Space | pause and go on | always |
 | + / - | faster / slower | always |
 | F5 / F9 | quick save / quick load | always |
+| F8 / Shift+F8 | note (screenshot, boxes, notes, debug data, the game saved) / quick shot without a note | always |
 | Y U I O | rail, road, water, air | always |
 | 1 to 8 | the mode's tools in bar order | always |
 | 9 / 0 | land / remove | always |

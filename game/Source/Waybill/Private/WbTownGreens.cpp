@@ -8,7 +8,7 @@
 
 namespace
 {
-	constexpr int32 Margin = 20;          // tiles read round the cells worked out: a park or a plot is seen whole
+	constexpr int32 Margin = 28;          // tiles read round the cells worked out: a park, a plot, a field the town shut in is seen whole
 	constexpr int32 OwnerReach = 8;       // tiles from a building its ground can reach (the core's yards reach 4)
 	static const int32 DX4[4] = { 0, 1, 0, -1 }, DY4[4] = { 1, 0, -1, 0 };   // north, east, south, west
 
@@ -414,9 +414,9 @@ void FWbTownGreens::WorkCells(const FWbMapData& M, const TArray<uint8>& Yards, i
 				continue;
 			}
 			if (What[K] != TNatural) { continue; }
-			// near the houses: shut in on three sides within 12 tiles; further in (a field the town grew round): on all four within 16
+			// near the houses: shut in on three sides within 12 tiles; further in (a field the town grew round): on all four within 24
 			const bool bNear = Dist[K] <= OwnerReach;
-			const int32 Reach = bNear ? 12 : 16;
+			const int32 Reach = bNear ? 12 : 24;
 			int32 Shut = 0;
 			for (int32 E = 0; E < 4; ++E)
 			{
@@ -1043,6 +1043,7 @@ void FWbTownGreens::WorkCells(const FWbMapData& M, const TArray<uint8>& Yards, i
 					const bool bBench = NextBench <= NextLamp;
 					const double At = (bBench ? NextBench : NextLamp) - Run;
 					const FVector2D P = A + Dir * At;
+					if (bRing) { Side = -1; }   // round the middle: on the ring's outer side, facing in (the bandstand has its own railing and chairs)
 					if (bBench)
 					{
 						const FVector2D BP = P + Nrm * (Half + 0.75) * double(Side);
@@ -1053,12 +1054,12 @@ void FWbTownGreens::WorkCells(const FWbMapData& M, const TArray<uint8>& Yards, i
 					}
 					else
 					{
-						const FVector2D LP = P - Nrm * (Half + 0.45) * double(Side);
+						const FVector2D LP = P - Nrm * (Half + 0.45) * double(bRing ? 1 : Side);
 						const FIntPoint T = TileAt(LP);
 						if (bFormal && Yr >= 1870 && InComp(LP) && PathDist(LP) > Half + 0.2)
 						{
 							const TCHAR* Lamp = Yr < 1925 ? TEXT("prop_road_lamp_gas") : (Yr < 2025 ? TEXT("prop_road_lamp_1930") : TEXT("prop_road_lamp_2040"));
-							Place(T.X, T.Y, FName(Lamp), LP, CompassOf(Nrm * double(Side)), Mix(C.Hash, uint32(At * 10.0) + 77));
+							Place(T.X, T.Y, FName(Lamp), LP, CompassOf(Nrm * double(bRing ? 1 : Side)), Mix(C.Hash, uint32(At * 10.0) + 77));
 						}
 						NextLamp += bRing ? 1e9 : 27.0;
 					}

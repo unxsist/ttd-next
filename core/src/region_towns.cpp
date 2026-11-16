@@ -91,7 +91,7 @@ void Gen::build_places() {
         return -1;
     };
     const int church = ct.find_object("church_a"), inn = ct.find_object("inn_a"), school = ct.find_object("school_a"), smithy = ct.find_object("smithy_a");
-    int houses = 0, people_all = 0, streets_all = 0, plans_all = 0, station_sites = 0;
+    int houses = 0, people_all = 0, streets_all = 0, plans_all = 0, station_sites = 0, station_ends = 0;
     std::vector<int> fail_count(256, 0);
     // The biggest first: a village does not take a city's land.
     std::vector<std::size_t> order(places.size());
@@ -224,6 +224,7 @@ void Gen::build_places() {
             if (p.rank <= 2 && year >= 1830) {
                 const i32 L = p.rank == 0 ? 22 : p.rank == 1 ? 18 : 12, Wd = p.rank <= 1 ? 3 : 2;
                 bool done_site = false;
+                for (int want_ends = 1; want_ends >= 0 && !done_site; --want_ends) // (with clear approaches; else the strip alone)
                 for (i32 off = max_of<i32>(3, R / 6); off <= max_of<i32>(6, R / 2) && !done_site; ++off)
                     for (int side = -1; side <= 1 && !done_site; side += 2)
                         for (i32 sh = 0; sh <= L && !done_site; sh += 2)
@@ -233,13 +234,43 @@ void Gen::build_places() {
                                 const i32 sw = ns ? Wd : L, shh = ns ? L : Wd;
                                 const i32 x0 = side < 0 && ns ? ax0 - Wd + 1 : ax0, y0 = side < 0 && !ns ? ay0 - Wd + 1 : ay0;
                                 bool ok = true;
+                                i32 lo_h = 1 << 20, hi_h = -(1 << 20);
                                 for (i32 j = y0 - 1; j <= y0 + shh && ok; ++j)
                                     for (i32 i = x0 - 1; i <= x0 + sw && ok; ++i) {
                                         const bool inner = i >= x0 && i < x0 + sw && j >= y0 && j < y0 + shh;
                                         if (!g.in(i, j) || !in_map(i, j)) { ok = false; break; }
                                         if (inner && (!free_at(i, j) || cm.tile_high(i, j) - cm.tile_low(i, j) > 1 || (mark[ti(i, j)] & kMarkWater) != 0)) ok = false;
+                                        if (inner) {
+                                            lo_h = min_of<i32>(lo_h, cm.tile_low(i, j));
+                                            hi_h = max_of<i32>(hi_h, cm.tile_high(i, j));
+                                        }
+                                    }
+                                if (!ok || hi_h - lo_h > 2) continue; // (at one level, or near it)
+                                // The approaches: 12 tiles straight on from each end, the track's line, free of
+                                // buildings and water (a street may cross: a level crossing); held open below.
+                                const i32 ex = ns ? 0 : 1, ey = ns ? 1 : 0;
+                                const i32 lx = ns ? x0 + (side > 0 ? 0 : sw - 1) : x0, ly = ns ? y0 : y0 + (side > 0 ? 0 : shh - 1); // the track's row: the far side from the forecourt
+                                const i32 tx0 = ns ? (side > 0 ? x0 + sw - 1 : x0) : x0, ty0 = ns ? y0 : (side > 0 ? y0 + shh - 1 : y0);
+                                (void)lx;
+                                (void)ly;
+                                const i32 ln = ns ? shh : sw;
+                                for (int end = 0; end < 2 && ok && want_ends != 0; ++end)
+                                    for (i32 k = 1; k <= 12 && ok; ++k) {
+                                        const i32 qx = end == 0 ? tx0 - ex * k : tx0 + ex * (ln - 1 + k), qy = end == 0 ? ty0 - ey * k : ty0 + ey * (ln - 1 + k);
+                                        // (beyond the town's own ground: open land, on the map, dry and unbuilt)
+                                        if (!in_map(qx, qy) || (mark[ti(qx, qy)] & kMarkWater) != 0 || (cm.tile(qx, qy).flags & kTileBlocked) != 0 || (g.in(qx, qy) && g.st[g.at(qx, qy)] == 2))
+                                            ok = false;
                                     }
                                 if (!ok) continue;
+                                for (int end = 0; end < 2 && want_ends != 0; ++end)
+                                    for (i32 k = 1; k <= 12; ++k) {
+                                        const i32 qx = end == 0 ? tx0 - ex * k : tx0 + ex * (ln - 1 + k), qy = end == 0 ? ty0 - ey * k : ty0 + ey * (ln - 1 + k);
+                                        if (in_map(qx, qy)) mark[ti(qx, qy)] |= kMarkKeep; // (no farmstead, works or turbine on it)
+                                        if (g.in(qx, qy) && g.st[g.at(qx, qy)] == 0) {
+                                            g.st[g.at(qx, qy)] = 2; // (held open: no house, no street along it)
+                                            m.tile(qx, qy).forest_density = 0;
+                                        }
+                                    }
                                 // The forecourt: the long row nearest the high street.
                                 for (i32 j = y0; j < y0 + shh; ++j)
                                     for (i32 i = x0; i < x0 + sw; ++i) {
@@ -266,6 +297,7 @@ void Gen::build_places() {
                                     fy += sty_;
                                 }
                                 ++station_sites;
+                                if (want_ends != 0) ++station_ends;
                                 done_site = true;
                             }
             }
@@ -729,8 +761,10 @@ void Gen::build_places() {
         for (std::size_t k = 0; k < ct.objects.size(); ++k) {
             const ObjectType& o = ct.objects[k];
             // (Its years, class or not; a survivor (keep) stands on after its last year.)
-            const bool in_years = (o.year_from == 0 || year >= o.year_from) && (o.year_to == 0 || year <= o.year_to || o.keep);
             const bool works = o.site == kSiteNone && o.plot == kPlotIndustry && o.per_people > 0 && o.height_class > 0; // a town's works: at the edge
+            // (What stands at the edge, a retail park, a business park, the works, stands on once built: its last year
+            // is the last it was built in, and a 2030 town still has its 1990s business park.)
+            const bool in_years = (o.year_from == 0 || year >= o.year_from) && (o.year_to == 0 || year <= o.year_to || o.keep || o.site == kSiteEdge || works);
             if ((o.site == kSiteNone && !works) || o.fp_w == 0 || !in_years) continue;
             const int n_s = o.per_people > 0 ? min_of(3, p.people / static_cast<int>(o.per_people)) : (p.rank <= 1 ? 1 : 0);
             if (n_s > 0) sited.emplace_back(static_cast<int>(k), n_s);
@@ -778,7 +812,7 @@ void Gen::build_places() {
                 for (i32 y = p.y - dd; y <= p.y + dd; ++y)
                     for (i32 x = p.x - dd; x <= p.x + dd; ++x) {
                         if (max_of(abs_of(x - p.x), abs_of(y - p.y)) != dd || !in_cbd(x, y) || !g.in(x, y) || !free_at(x, y) || !today(x, y)) continue;
-                        if (h3(x / 4, y / 4, 173) % 100 >= 88) continue; // (a block here and there kept as it was)
+                        if (h3(x / 4, y / 4, 173) % 100 >= 78) continue; // (a block here and there kept as it was)
                         int face = -1;
                         for (int e = 0; e < 4 && face < 0; ++e)
                             if (in_map(x + kEdgeDx[e], y + kEdgeDy[e]) && joinable_road(cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]))) face = e;
@@ -788,12 +822,16 @@ void Gen::build_places() {
                         // Renewal years lean recent: most of a centre was rebuilt in the last few decades.
                         const u32 rr = h3(x / 5, y / 5, 171) % 1000;
                         const i32 ry = clamp_of(year - static_cast<i32>(static_cast<i64>(year - 1958) * rr * rr / 1000 * rr / 1000000), 1958, year);
-                        const int cls = p.rank == 0 ? (dpm < 550 ? 6 : dpm < 820 ? 5 : 4) : (dpm < 500 ? 5 : 4);
+                        // A skyline, not a block of towers: in the middle the tallest now and then among towers and
+                        // offices, then mid-rise offices and flats, then four storeys and less toward the old streets.
+                        const u32 hk = h3(x / 3, y / 3, 179) % 100;
+                        const int cls = p.rank == 0 ? (dpm < 520 ? (hk < 55 ? 6 : hk < 85 ? 5 : 4) : dpm < 800 ? (hk < 40 ? 5 : hk < 85 ? 4 : 3) : (hk < 60 ? 4 : 3))
+                                                    : (dpm < 480 ? (hk < 55 ? 5 : 4) : (hk < 60 ? 4 : 3));
                         // Towers in the middle (an office now and then), offices more often further out.
                         const int kind = (h3(x / 3, y / 3, 175) % 10) < (dpm < 550 ? 2 : 5) ? kPlotCentre : kPlotHousing;
                         int type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind);
-                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < 4) type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind == kPlotCentre ? kPlotHousing : kPlotCentre);
-                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < 4) continue;
+                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < min_of(cls, 4)) type = pick(ry, cls, h3(x / 3, y / 3, 177), 4, 4, kind == kPlotCentre ? kPlotHousing : kPlotCentre);
+                        if (type < 0 || ct.objects[static_cast<std::size_t>(type)].height_class < min_of(cls, 3)) continue;
                         if (!place_facing(type, x, y, face, false)) continue;
                         ++cbd_all;
                         if (ct.objects[static_cast<std::size_t>(type)].height_class >= 5) ++cbd_tall;
@@ -1024,7 +1062,8 @@ void Gen::build_places() {
         // high street, kiosks at corners, bicycles on the high street and the square, planters on the square ----
         {
             const int bunting = ct.find_object("prop_town_bunting_a"), kiosk = ct.find_object("prop_town_kiosk_1935_a"), bikes = ct.find_object("prop_town_bikes_a"),
-                      planter = ct.find_object("prop_town_planter_1965_a");
+                      planter = ct.find_object("prop_town_planter_1965_a"), evcharge = ct.find_object("prop_town_evcharge_a"),
+                      bikeshare = ct.find_object("prop_town_bikeshare_a"), planter30 = ct.find_object("prop_town_planter_2030_a");
             const auto put_free = [&](int type, i32 x_mm, i32 y_mm, int rot, u32 key) {
                 if (type < 0) return;
                 MapObject o;
@@ -1035,7 +1074,8 @@ void Gen::build_places() {
                 o.variant = key;
                 m.objects.create(o);
             };
-            int n_bunting = 0, n_kiosk = 0, n_bikes = 0, n_planter = 0;
+            int n_bunting = 0, n_kiosk = 0, n_bikes = 0, n_planter = 0, n_ev = 0, n_share = 0;
+            const int max_ev = max_of(1, p.people / 1500), max_share = max_of(1, p.people / 2500);
             const int max_kiosk = min_of(6, max_of(1, p.people / 1000)), max_bikes = max_of(1, p.people * 2 / 1000), max_planter = 6;
             const i32 core_r = max_of<i32>(6, R / 3);
             for (i32 y = p.y - core_r; y <= p.y + core_r; ++y)
@@ -1057,6 +1097,18 @@ void Gen::build_places() {
                             put_free(kiosk, x * kTileMm + kHalfTileMm + sx * 3400, y * kTileMm + kHalfTileMm + sy * 3400, sy > 0 ? 0 : 2, key);
                             ++n_kiosk;
                         }
+                        // Chargers for electric cars on the high street's kerb (from 2020).
+                        if (high && evcharge >= 0 && year >= 2020 && n_ev < max_ev && key % 9 == 4) {
+                            const i32 side = (key >> 6) % 2 == 0 ? 1 : -1;
+                            put_free(evcharge, x * kTileMm + kHalfTileMm + (arms == 5 ? side * 3800 : 0), y * kTileMm + kHalfTileMm + (arms == 10 ? side * 3800 : 0), arms == 10 ? (side > 0 ? 0 : 2) : (side > 0 ? 3 : 1), key);
+                            ++n_ev;
+                        }
+                        // A bike-share dock on the high street (from 2015).
+                        if (high && bikeshare >= 0 && year >= 2015 && n_share < max_share && key % 9 == 7) {
+                            const i32 side = (key >> 6) % 2 == 0 ? 1 : -1;
+                            put_free(bikeshare, x * kTileMm + kHalfTileMm + (arms == 5 ? side * 3800 : 0), y * kTileMm + kHalfTileMm + (arms == 10 ? side * 3800 : 0), arms == 10 ? (side > 0 ? 0 : 2) : (side > 0 ? 3 : 1), key);
+                            ++n_share;
+                        }
                         // Bicycles against the kerb of the high street.
                         if (high && bikes >= 0 && year >= 1890 && n_bikes < max_bikes && key % 9 == 1) {
                             const i32 side = (key >> 6) % 2 == 0 ? 1 : -1;
@@ -1064,8 +1116,9 @@ void Gen::build_places() {
                             ++n_bikes;
                         }
                     } else if (t.ground == static_cast<u8>(Ground::Paving) && g.in(x, y) && g.st[g.at(x, y)] == 3) { // the square
-                        if (planter >= 0 && year >= 1955 && year <= 1999 && n_planter < max_planter && key % 7 == 0) {
-                            put_free(planter, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, key);
+                        const int pl_type = year >= 2025 && planter30 >= 0 ? planter30 : planter;
+                        if (pl_type >= 0 && year >= 1955 && (year <= 1999 || pl_type == planter30) && n_planter < max_planter && key % 7 == 0) {
+                            put_free(pl_type, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, key);
                             ++n_planter;
                         } else if (bikes >= 0 && year >= 1890 && n_bikes < max_bikes && key % 11 == 0) {
                             put_free(bikes, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, static_cast<int>(key >> 8) & 3, key);
@@ -1155,6 +1208,11 @@ void Gen::build_places() {
             }
         }
         // Greens (a bandstand, a bowling green in a park) and the edge (a cemetery, a football ground, a brewery).
+        struct EdgeRoad {
+            u32 key;
+            i32 x, y;
+        };
+        std::vector<EdgeRoad> edge_roads;
         for (auto& sp : sited) {
             const ObjectType& o = ct.objects[static_cast<std::size_t>(sp.first)];
             const bool to_edge = o.site == kSiteEdge || (o.site == kSiteNone && o.plot == kPlotIndustry);
@@ -1165,14 +1223,34 @@ void Gen::build_places() {
                     const i32 x = p.x - R + static_cast<i32>(r % static_cast<u32>(2 * R + 1)), y = p.y - R + static_cast<i32>((r >> 12) % static_cast<u32>(2 * R + 1));
                     if (!g.in(x, y) || g.st[g.at(x, y)] != 3 || cm.tile(x, y).ground != static_cast<u8>(Ground::Park)) continue;
                     if (place_facing(sp.first, x, y, static_cast<int>((r >> 24) & 3), true)) --sp.second;
-                } else { // the edge: a clear site within reach of a road
+                } else { // the edge: a clear site beside a road leaving the town (a main road first), else within reach of one
                     const i32 aw = o.fp_w, ah = o.fp_h;
+                    if (tries == 0 && edge_roads.empty())
+                        for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
+                            for (i32 x = p.x - g.E; x <= p.x + g.E; ++x) {
+                                if (!in_map(x, y) || !joinable_road(cm.tile(x, y))) continue;
+                                const i32 dd = max_of(abs_of(x - p.x), abs_of(y - p.y));
+                                if (dd < R * 4 / 5 || dd > R + R / 2 + 10) continue;
+                                const int cls = road_class(cm.tile(x, y).road);
+                                edge_roads.push_back({static_cast<u32>((cls >= kRoadMain ? 0u : 1u) << 28 | (h3(x, y, 307) & 0x0FFFFFFFu)), x, y});
+                            }
+                    if (tries == 0) std::sort(edge_roads.begin(), edge_roads.end(), [](const EdgeRoad& a, const EdgeRoad& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : a.x < b.x); });
                     for (int t2 = 0; t2 < 40 && sp.second > 0; ++t2) {
                         const u32 r2 = h3(p.x, p.y, 301 + sp.first * 53 + tries * 40 + t2);
-                        const i32 dist = R * 4 / 5 + static_cast<i32>(r2 % static_cast<u32>(max_of<i32>(1, min_of<i32>(g.E - R * 4 / 5 - max_of<i32>(aw, ah), R / 2 + 10))));
-                        static const i32 c16[16] = {1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946};
-                        const int dir = static_cast<int>((r2 >> 8) % 16);
-                        const i32 x0 = p.x + dist * c16[dir] / 1024 - aw / 2, y0 = p.y + dist * c16[(dir + 12) & 15] / 1024 - ah / 2;
+                        i32 x0, y0;
+                        const std::size_t ei = static_cast<std::size_t>(tries) * 40 + static_cast<std::size_t>(t2);
+                        if (ei < edge_roads.size()) { // beside this road tile, on one of its four sides
+                            const EdgeRoad& er = edge_roads[ei];
+                            const int sd = static_cast<int>(r2 & 3);
+                            x0 = sd == 0 ? er.x + 1 : sd == 1 ? er.x - aw : er.x - aw / 2;
+                            y0 = sd == 2 ? er.y + 1 : sd == 3 ? er.y - ah : er.y - ah / 2;
+                        } else {
+                            const i32 dist = R * 4 / 5 + static_cast<i32>(r2 % static_cast<u32>(max_of<i32>(1, min_of<i32>(g.E - R * 4 / 5 - max_of<i32>(aw, ah), R / 2 + 10))));
+                            static const i32 c16[16] = {1024, 946, 724, 392, 0, -392, -724, -946, -1024, -946, -724, -392, 0, 392, 724, 946};
+                            const int dir = static_cast<int>((r2 >> 8) % 16);
+                            x0 = p.x + dist * c16[dir] / 1024 - aw / 2;
+                            y0 = p.y + dist * c16[(dir + 12) & 15] / 1024 - ah / 2;
+                        }
                         bool ok = true, road = false;
                         for (i32 j = y0 - 1; j <= y0 + ah && ok; ++j)
                             for (i32 i = x0 - 1; i <= x0 + aw && ok; ++i) {
@@ -1290,7 +1368,7 @@ void Gen::build_places() {
         }
     }
     char buf[160];
-    std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d, station sites %d", places.size(), houses, people_all, streets_all, plans_all, station_sites);
+    std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d, station sites %d (%d with clear approaches)", places.size(), houses, people_all, streets_all, plans_all, station_sites, station_ends);
     note(buf);
     for (int e = 0; e < 256; ++e)
         if (fail_count[static_cast<std::size_t>(e)] > 0) {

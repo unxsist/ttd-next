@@ -1,4 +1,5 @@
 #include "Ui/WbUiSubsystem.h"
+#include "WbUiGuideRead.h"
 #include "WbProfile.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
@@ -272,6 +273,10 @@ namespace
 	{
 		if constexpr (requires { Build->SetSignalEvery(8); }) { Build->SetSignalEvery(Every); }
 	}
+	template <typename TB> void WbUiTurn(TB* Build)
+	{
+		if constexpr (requires { Build->Turn(); }) { Build->Turn(); }
+	}
 	template <typename TB> void WbUiToggleRoadShape(TB* Build)
 	{
 		if constexpr (requires { Build->ToggleRoadShape(); }) { Build->ToggleRoadShape(); }
@@ -358,6 +363,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		else if (What == TEXT("fix")) { WbUiApplyFix(Build); }
 		else if (What == TEXT("shape")) { WbUiToggleRoadShape(Build); }
 		else if (What == TEXT("cancel")) { Build->Cancel(); }
+		else if (What == TEXT("turn")) { WbUiTurn(Build); }
 		else if (What == TEXT("tracks")) { WbUiSetTracks(Build, Ui->ToolLine.Tracks == 2 ? 1 : 2); }
 		else if (What == TEXT("signals"))
 		{
@@ -615,9 +621,9 @@ void UWbUiSubsystem::ReportCost()
 	if (ApplyCalls > 0)
 	{
 		TArray<FString> Parts;
-		for (const auto& KV : ApplyLaps) { Parts.Add(FString::Printf(TEXT("%s %.2f"), *KV.Key, KV.Value / ApplyCalls)); }
+		for (const auto& KV : ApplyLaps) { const double* Worst = ApplyLapWorst.Find(KV.Key); Parts.Add(FString::Printf(TEXT("%s %.2f (worst %.1f)"), *KV.Key, KV.Value / ApplyCalls, Worst ? *Worst : 0.0)); }
 		UE_LOG(LogWb, Display, TEXT("LogWb: interface: the model read %d times in 10 s, ms each by part: %s"), ApplyCalls, *FString::Join(Parts, TEXT(", ")));
-		ApplyLaps.Reset(); ApplyCalls = 0;
+		ApplyLaps.Reset(); ApplyLapWorst.Reset(); ApplyCalls = 0;
 	}
 	LastCost = UiCost;
 	UiCost = FCostAcc();
@@ -731,6 +737,8 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
 	// ui (night 3): which of the bar's tools the world can use in this build (the new modes arrive through the night).
 	if (Frame % 30 == 0) { if (const AWbBuild* Build = AWbBuild::Get(this)) { for (FWbVmTool& T : Ui->Model.Tools) { if (T.Mode != TEXT("rail") && T.Mode != TEXT("shared")) { T.bReady = WbUiWorldHasTool(Build, T.Id); } } } }
+	// guide (night 4): what the player built, for the first-game guide (WbUiGuideRead.h)
+	if (const AWbBuild* Built = AWbBuild::Get(this)) { WbGuideReadBuild(*Ui, Built->GetState(), uint8(EWbBuildTool::Track)); }
 	Ui->ToolProblems.Reset();
 	Ui->ToolHint.Reset();
 	Ui->ToolNote.Reset();
@@ -1546,6 +1554,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		Found = Win ? FString::Printf(TEXT("%.0f %.0f %.0f %.0f on %.0f x %.0f"), Win->X, Win->Y, Win->W, Win->H, Ui->W, Ui->H) : FString(TEXT("no window"));
 	}
 	else if (What == TEXT("scroll")) { const FWbWindow* Win = Find(V1); bOk = Win && (V2 == TEXT("on")) == (Win->Scroll > 0.5f); Found = Win ? FString::Printf(TEXT("%.0f"), Win->Scroll) : FString(TEXT("no window")); }
+	else if (What == TEXT("guide")) { Found = Ui->GuideStepId(); bOk = Found == V1; }   // guide: the step the guide shows ("none" when quiet)
 	else if (What == TEXT("tool")) { Found = Ui->Tool.IsEmpty() ? FString(TEXT("none")) : Ui->Tool; bOk = Found == V1; }
 	else if (What == TEXT("speed")) { Found = FString::FromInt(Ui->Model.Clock.Speed); bOk = Found == V1; }
 	else if (What == TEXT("labels")) { Found = OnOff(Ui->bWorldLabels); bOk = Found == V1; }
@@ -1647,6 +1656,13 @@ void UWbUiSubsystem::UpdateDemandLook(float DeltaTime)
 	// The demand overlay is a map mode: the world behind the arcs recedes, half its colour and darker, so the flows
 	// read over any landscape. An unbound post-process volume of the interface's own, eased in and out (0.25 s).
 	const float Want = Ui && Ui->bDemand && !Ui->MenuUp() ? 1.0f : 0.0f;
+	// On a map past 8 km the camera does not fly up over the whole map (streaming a 32 km region from 50 km up froze the
+	// game); the map shows its biggest flows over the view the player has, and the player zooms out as far as they like.
+	if (Want > 0.0f && !bDemandCamSet && WS && FMath::Max(WS->MapSizeM.X, WS->MapSizeM.Y) > 8000.0f && GEngine)
+	{
+		bDemandCamSet = true;
+		GEngine->Exec(GetWorld(), TEXT("wb.Set cam.map_view 0"));
+	}
 	DemandLookW = FMath::FInterpConstantTo(DemandLookW, Want, DeltaTime, 4.0f);
 	if (DemandLookW <= 0.0f && !DemandLook) { return; }
 	UWorld* World = GetWorld();

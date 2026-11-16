@@ -79,8 +79,10 @@ def main():
         slow = sorted(range(len(ft)), key=lambda i: -ft[i])[:nh]
         for i in sorted(slow):
             if ft[i] <= 25.0: continue
-            top = sorted(((cols[h][i], h) for h in wb), reverse=True)[:4]
-            print(f'   slow frame {i}: frame {ft[i]:.0f} game {gt[i]:.0f} render {thr["RenderThreadTime"][i]:.0f} gpu {thr["GPUTime"][i]:.0f} | ' + ', '.join(f'{h[3:]} {v:.0f}' for v, h in top if v >= 0.5))
+            # A row's FrameTime is the frame before it (measured as the next one starts): what filled it is in row i - 1.
+            j = max(i - 1, 0)
+            top = sorted(((cols[h][j], h) for h in wb), reverse=True)[:4]
+            print(f'   slow frame {i}: frame {ft[i]:.0f} game {gt[j]:.0f} render {thr["RenderThreadTime"][j]:.0f} gpu {thr["GPUTime"][j]:.0f} | ' + ', '.join(f'{h[3:]} {v:.0f}' for v, h in top if v >= 0.5))
     mem = os.path.join(folder, 'mem.csv')
     if os.path.exists(mem):
         try:

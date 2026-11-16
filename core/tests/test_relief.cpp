@@ -2,10 +2,13 @@
 // with a line, chooses earthworks and structures itself, names them, and says plainly what it
 // cannot do.
 #include <algorithm>
+#include <map>
 
 #include "test_util.h"
 #include "wb/balance.h"
 #include "wb/plan.h"
+#include "wb/present/track_geom.h"
+#include "wb/present/why.h"
 #include "wb/tool.h"
 
 using namespace wb;
@@ -755,4 +758,300 @@ WB_TEST(relief_a_drag_onto_a_platform_end_lays_the_throat) {
         }
         WB_EXPECT(reached);
     }
+}
+
+// docs/core/api.md 25.10: a click anywhere on the drawn rails (big curves too) gives a signal that places.
+WB_TEST(relief_a_signal_goes_where_the_player_points) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions o;
+    o.curve_radius_m = 0; // big curves, as the game lays them
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 10), tool::Node{2 * 60, 2 * 40 + 1}, o)).ok());
+    WB_EXPECT(!w.map.curves.empty());
+    // On every big curve, clicks along its drawn arc each give a piece of that curve, and the signal places.
+    i32 on_curves = 0;
+    for (std::size_t k = 0; k < w.map.curves.size(); ++k) {
+        std::vector<present::Vec2> pts;
+        WB_EXPECT(present::curve_line(w.map, w.map.curves[k], 0.5, pts));
+        for (std::size_t i = 2; i + 2 < pts.size(); i += 3) {
+            const tool::SignalPick s = tool::signal_at(w.map, static_cast<i32>(pts[i].x * 1000), static_cast<i32>(pts[i].y * 1000), false);
+            WB_EXPECT(s.ok);
+            if (!s.ok) continue;
+            WB_EXPECT(s.off_mm < 1000);
+            WB_EXPECT(w.plan(cmd::set_signals({s.item})).ok());
+            on_curves += curve_at(w.map, s.ref) >= 0;
+        }
+    }
+    WB_EXPECT(on_curves > 10);
+    // On a straight piece: the end nearer the click, facing trains running towards it; a click in the
+    // other half gives the other direction; together a pair.
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 50), west_node(50, 50), o)).ok());
+    const i32 x = 14, y = 50;
+    WB_EXPECT((w.map.tile(x, y).track & piece_bit(kPieceEW)) != 0);
+    const tool::SignalPick east = tool::signal_at(w.map, x * 8000 + 6500, y * 8000 + 4300, false);
+    WB_EXPECT(east.ok && ref_piece(east.ref) == kPieceEW && ref_dir(east.ref) == 0 && east.item.directions == 1);
+    WB_EXPECT(east.at_x_mm == (x + 1) * 8000);
+    WB_EXPECT(east.room_mm > 8000);
+    WB_EXPECT(w.execute(cmd::set_signals({east.item})).ok());
+    const tool::SignalPick west = tool::signal_at(w.map, x * 8000 + 1500, y * 8000 + 3800, false);
+    WB_EXPECT(west.ok && ref_dir(west.ref) == 1 && west.has == 1 && west.item.directions == 3);
+    // Off the track, and someone else's track: sentences.
+    const tool::SignalPick none = tool::signal_at(w.map, 100 * 8000, 30 * 8000, false);
+    WB_EXPECT(!none.ok && none.why == Err::NothingThere && !none.reason.empty());
+    WB_EXPECT(!tool::signal_at(w.map, x * 8000 + 4000, y * 8000 + 4000, false, 1).ok);
+    // Points: a branch off the line; a click on the turnout tile gives a plain piece next to it, never the points.
+    tool::DragOptions kinks;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(24, 50), tool::Node{2 * 40, 2 * 60 + 1}, kinks)).ok());
+    i32 turnouts = 0;
+    for (i32 tx = 10; tx < 50; ++tx) {
+        if (!surface_piece_in_conflict(w.map.tile(tx, y).track, kPieceEW)) continue;
+        ++turnouts;
+        const tool::SignalPick s = tool::signal_at(w.map, tx * 8000 + 4000, y * 8000 + 4000, false);
+        WB_EXPECT(s.ok);
+        WB_EXPECT(!piece_in_conflict(w.map, s.ref));
+        WB_EXPECT(w.plan(cmd::set_signals({s.item})).ok());
+    }
+    WB_EXPECT(turnouts >= 1);
+    // A row of signals along the curved line from one click to another: every one places, all facing the
+    // way of the drag.
+    std::vector<present::Vec2> arc;
+    present::curve_line(w.map, w.map.curves.front(), 0.5, arc);
+    WB_EXPECT(arc.size() > 4);
+    const tool::SignalPick a = tool::signal_at(w.map, static_cast<i32>(arc[1].x * 1000), static_cast<i32>(arc[1].y * 1000), false);
+    const tool::SignalPick b = tool::signal_at(w.map, static_cast<i32>(arc[arc.size() - 2].x * 1000), static_cast<i32>(arc[arc.size() - 2].y * 1000), false);
+    WB_EXPECT(a.ok && b.ok);
+    const Command row = tool::signals_between(w.map, a, b, 6, false);
+    std::vector<SignalItem> items;
+    signal_items_of(row, items);
+    WB_EXPECT(items.size() >= 5);
+    const Plan rp = w.plan(row);
+    show(rp);
+    WB_EXPECT(rp.ok());
+    WB_EXPECT(w.execute(row).ok());
+    // One-way, all the same way: no piece is left signalled both ways.
+    for (const SignalItem& it : items) WB_EXPECT(it.directions == 1 || it.directions == 2);
+}
+
+// docs/core/api.md 25.11: a passing loop beside existing track in one command.
+WB_TEST(relief_a_passing_loop_beside_existing_track) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions o;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 30), west_node(70, 30), o)).ok());
+    const auto ew = [&](i32 x, i32 y) { return make_ref(w.map.tile_index(x, y), kLayerSurface, kPieceEW, 0); };
+    for (const bool left : {true, false}) {
+        std::string why;
+        const Command c = tool::passing_loop(w.map, *content, ew(20, 30), ew(45, 30), left, o, &why);
+        if (!why.empty()) std::printf("    why: %s\n", why.c_str());
+        WB_EXPECT(!c.ext.empty());
+        const Plan p = w.plan(c);
+        show(p);
+        WB_EXPECT(p.ok());
+        const u32 undo_before = w.undo_seq;
+        WB_EXPECT(w.execute(c).ok());
+        WB_EXPECT_EQ(w.undo_seq, undo_before + 1);
+        // Points at both ends, a track beside (left of east is north: y + 1), one-way signals on each track.
+        const i32 side = left ? 1 : -1;
+        i32 turnouts = 0, beside = 0, sig_loop = 0, sig_main = 0;
+        for (i32 x = 15; x < 55; ++x) {
+            turnouts += surface_piece_in_conflict(w.map.tile(x, 30).track, kPieceEW);
+            beside += (w.map.tile(x, 30 + side).track & piece_bit(kPieceEW)) != 0;
+            // Each signal faces trains running east on the left track, west on the right one.
+            for (const i32 yy : {30 + side, 30}) {
+                const u16 sg = w.map.tile(x, yy).signals;
+                for (int pc = 0; pc < kPieceCount; ++pc)
+                    for (u32 d = 0; d < 2; ++d) {
+                        if (((sg >> (2 * pc)) & (1u << d)) == 0) continue;
+                        const u32 h = ref_heading(make_ref(w.map.tile_index(x, yy), kLayerSurface, static_cast<Piece>(pc), d));
+                        const bool east = h >= 1 && h <= 3;
+                        const bool on_loop = yy != 30;
+                        WB_EXPECT_EQ(east, on_loop == left);
+                        (on_loop ? sig_loop : sig_main)++;
+                    }
+            }
+        }
+        WB_EXPECT_EQ(turnouts, 2);
+        WB_EXPECT(beside >= 18);
+        WB_EXPECT_EQ(sig_loop, 1);
+        WB_EXPECT_EQ(sig_main, 1);
+        // One undo takes it all away.
+        WB_EXPECT(w.execute(cmd::undo()).ok());
+        i32 left_over = 0;
+        for (i32 x = 15; x < 55; ++x) left_over += w.map.tile(x, 30 + side).track != 0 || w.map.tile(x, 30).signals != 0 || surface_piece_in_conflict(w.map.tile(x, 30).track, kPieceEW);
+        WB_EXPECT_EQ(left_over, 0);
+    }
+    // On a diagonal line (kinks): loops along it; beside a big curve: a sentence.
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 40), tool::Node{2 * 40 + 1, 2 * 62}, o)).ok());
+    std::vector<PieceRef> whole;
+    for (int pc = 0; pc < kPieceCount && whole.empty(); ++pc)
+        if ((w.map.tile(39, 61).track & (1u << pc)) != 0) whole = tool::track_path(w.map, make_ref(w.map.tile_index(10, 40), kLayerSurface, kPieceEW, 0), make_ref(w.map.tile_index(39, 61), kLayerSurface, static_cast<Piece>(pc), 0));
+    WB_EXPECT(whole.size() > 40);
+    i32 made = 0, diagonal = 0;
+    for (std::size_t from = 2; from + 26 < whole.size(); from += 5) {
+        for (const bool left : {true, false}) {
+            std::string why;
+            const Command c = tool::passing_loop(w.map, *content, whole[from], whole[from + 24], left, o, &why);
+            if (c.ext.empty() || !w.plan(c).ok()) continue;
+            ++made;
+            diagonal += !piece_is_straight(ref_piece(whole[from + 12]));
+        }
+    }
+    std::printf("    loops along the bent line: %d (%d on the diagonal)\n", made, diagonal);
+    WB_EXPECT(made >= 4 && diagonal >= 2);
+    {
+        World w2;
+        plain(w2, content);
+        tool::DragOptions curvy;
+        curvy.curve_radius_m = 0;
+        WB_EXPECT(w2.execute(tool::drag_track(w2.map, *content, west_node(10, 10), tool::Node{2 * 60, 2 * 40 + 1}, curvy)).ok());
+        WB_EXPECT(!w2.map.curves.empty());
+        CurveInfo ci;
+        WB_EXPECT(curve_walk(w2.map, w2.map.curves.back(), ci));
+        std::string why;
+        WB_EXPECT(!ci.pieces.empty() && tool::passing_loop(w2.map, *content, ci.pieces.front(), ci.pieces.back(), true, o, &why).ext.empty() && !why.empty());
+    }
+    // Too short, and two places not joined: sentences.
+    std::string why;
+    WB_EXPECT(tool::passing_loop(w.map, *content, ew(20, 30), ew(24, 30), true, o, &why).ext.empty() && !why.empty());
+    WB_EXPECT(tool::passing_loop(w.map, *content, ew(20, 30), whole.back(), true, o, &why).ext.empty() && !why.empty());
+}
+
+// docs/core/api.md 25.11: a drag that ends beside a line joins it with points.
+WB_TEST(relief_a_drag_ending_beside_a_line_joins_it) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions o;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 30), west_node(80, 30), o)).ok());
+    i32 joins = 0, tried = 0;
+    // From the north and the south, at an angle and square on, ending a little off the line.
+    for (const i32 sy : {10, 50})
+        for (const i32 sx : {20, 40, 60}) {
+            for (const i32 off : {1, -1, 2}) {
+                ++tried;
+                const tool::Node from = south_node(sx, sy);
+                const tool::Node to{2 * (sx + 8) + 1 + off, 2 * 30 + (sy < 30 ? 2 : 0) + (sy < 30 ? 1 : -1) * 1};
+                tool::Node end;
+                bool joined = false;
+                const Command c = tool::drag_join(w.map, *content, from, to, o, &end, &joined);
+                if (!joined) continue;
+                const Plan p = w.plan(c);
+                if (!p.ok()) {
+                    show(p);
+                    continue;
+                }
+                World copy = w;
+                WB_EXPECT(copy.execute(c).ok());
+                // Points on the line where it joins: one of the tiles at the end node has crossing or joining pieces.
+                bool points = false;
+                for (i32 x = 0; x < w.map.width(); ++x)
+                    for (const i32 y : {29, 30, 31}) points = points || (surface_piece_in_conflict(copy.map.tile(x, y).track, kPieceEW) && !surface_piece_in_conflict(w.map.tile(x, y).track, kPieceEW));
+                WB_EXPECT(points);
+                ++joins;
+            }
+        }
+    std::printf("    joined %d of %d\n", joins, tried);
+    WB_EXPECT(joins * 3 >= tried * 2);
+    // A drag that starts beside the line (and ends in open country) joins it at its start.
+    i32 starts = 0;
+    for (const i32 sx : {20, 40, 60}) {
+        tool::Node end;
+        bool joined = false;
+        const Command c = tool::drag_join(w.map, *content, tool::Node{2 * sx + 1, 2 * 30 + 3}, south_node(sx + 5, 55), o, &end, &joined);
+        if (joined && w.plan(c).ok()) ++starts;
+    }
+    WB_EXPECT_EQ(starts, 3);
+}
+
+// docs/core/api.md 25.12: platforms never overlap a big curve; a diagonal says why it will not turn.
+WB_TEST(relief_platforms_keep_off_curves_and_say_why_not_diagonal) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions curvy;
+    curvy.curve_radius_m = 0;
+    // East along row 20, then a wide bend to the north-east.
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 20), tool::Node{2 * 80, 2 * 50 + 1}, curvy)).ok());
+    WB_EXPECT(!w.map.curves.empty());
+    CurveInfo ci;
+    WB_EXPECT(curve_walk(w.map, w.map.curves.front(), ci));
+    // A platform on the curve's straight-looking tiles is refused with its own reason.
+    i32 straight_on_curve = 0;
+    for (const u32 r : ci.pieces) {
+        if (ref_piece(r) != kPieceEW) continue;
+        ++straight_on_curve;
+        const Plan p = w.plan(tool::platform(w.map, w.map.tile_x(ref_tile(r)), w.map.tile_y(ref_tile(r)), kAxisEW, 1));
+        WB_EXPECT(!p.ok() && p.problems[0].code == Err::PlatformOnCurve);
+    }
+    WB_EXPECT(straight_on_curve > 0);
+    // platform_for pointed at the curve's start slides back onto the straight, clear of it.
+    const u32 first = ref_tile(ci.pieces.front());
+    const Command pf = tool::platform_for(w.map, w.map.tile_x(first) + 1, w.map.tile_y(first), kAxisEW, 60000);
+    const Plan pp = w.plan(pf);
+    show(pp);
+    WB_EXPECT(pp.ok());
+    WB_EXPECT(w.execute(pf).ok());
+    for (const u32 r : ci.pieces) WB_EXPECT(w.map.tile_at(ref_tile(r)).station == 0);
+    // A drag through a platform keeps its kink there: no curve across the platform.
+    WB_EXPECT(w.execute(tool::platform(w.map, 20, 40, kAxisEW, 6)).ok());
+    const Command through = tool::drag_track(w.map, *content, west_node(10, 40), tool::Node{2 * 40, 2 * 60 + 1}, curvy);
+    std::vector<TrackCurve> cvs;
+    track_curves_of(through, cvs);
+    for (const TrackCurve& cv : cvs) {
+        CurveInfo info;
+        if (!curve_walk(w.map, cv, info)) continue;
+        for (const u32 r : info.pieces) WB_EXPECT(w.map.tile_at(ref_tile(r)).station == 0);
+    }
+    // On diagonal track: the reason says platforms run north-south or east-west.
+    tool::DragOptions kinks;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(90, 5), tool::Node{2 * 110 + 1, 2 * 25}, kinks)).ok());
+    i32 diag_x = -1, diag_y = -1;
+    for (i32 y = 6; y < 24 && diag_x < 0; ++y)
+        for (i32 x = 91; x < 110 && diag_x < 0; ++x)
+            if (w.map.tile(x, y).track != 0 && (w.map.tile(x, y).track & (piece_bit(kPieceNS) | piece_bit(kPieceEW))) == 0) {
+                diag_x = x;
+                diag_y = y;
+            }
+    WB_EXPECT(diag_x >= 0);
+    const Plan pd = w.plan(tool::platform(w.map, diag_x, diag_y, kAxisEW, 1));
+    WB_EXPECT(!pd.ok() && pd.problems[0].code == Err::PlatformNotStraight);
+    WB_EXPECT(why_problem(Err::PlatformNotStraight).find("north-south or east-west") != std::string::npos);
+}
+
+// docs/core/api.md 25.13: a depot faces the nearest track and lays its own stub.
+WB_TEST(relief_a_depot_faces_the_track_and_lays_its_stub) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    tool::DragOptions o;
+    WB_EXPECT(w.execute(tool::drag_track(w.map, *content, west_node(10, 30), west_node(80, 30), o)).ok());
+    i32 good = 0, tried = 0;
+    // Depots one to three tiles off the line, north and south, the pointer on any edge.
+    for (const i32 dy : {-3, -2, 2, 3})
+        for (const i32 xx : {20, 35, 50})
+            for (int pe = 0; pe < 4; ++pe) {
+                ++tried;
+                const tool::DepotPick d = tool::depot_facing(w.map, *content, xx, 30 + dy, static_cast<Edge>(pe), o);
+                WB_EXPECT(d.joined);
+                World copy = w;
+                const CmdResult a = copy.execute(d.depot);
+                const CmdResult b = d.stub.ext.empty() ? CmdResult{} : copy.execute(d.stub);
+                if (!a.ok() || (!d.stub.ext.empty() && !b.ok())) {
+                    std::printf("    depot at %d,%d edge %d: %s / %s\n", xx, 30 + dy, d.entry, a.ok() ? "ok" : err_text(a.err), b.ok() ? "ok" : err_text(b.err));
+                    continue;
+                }
+                // The door faces the line (north of it: the south edge).
+                WB_EXPECT_EQ(d.entry, dy > 0 ? kEdgeS : kEdgeN);
+                // Track goes on from its door.
+                WB_EXPECT(copy.map.tile(xx + kEdgeDx[d.entry], 30 + dy + kEdgeDy[d.entry]).track != 0);
+                ++good;
+            }
+    std::printf("    depots joined %d of %d\n", good, tried);
+    WB_EXPECT_EQ(good, tried);
+    // Beside the line: the door is on the line's side, no stub needed beyond its own tile... and with no
+    // track in reach it faces the pointer.
+    const tool::DepotPick far = tool::depot_facing(w.map, *content, 40, 50, kEdgeE, o);
+    WB_EXPECT(!far.joined && far.entry == kEdgeE && far.stub.ext.empty());
 }

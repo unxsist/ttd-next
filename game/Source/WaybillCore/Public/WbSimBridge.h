@@ -5,9 +5,12 @@
 #include "WbMapData.h"
 
 class FWbRailSim;
+namespace wb { namespace present { struct TrackGeometry; } }
 class FWbUiSimHost;
 
 #include <string>
+#include <memory>
+namespace wb { struct Snapshot; }
 /**
  * Reads one of the game's content files for wb::load_content (the core knows which files there are and
  * in which order; the game only says how one is read). User: a const FString* holding the content
@@ -117,6 +120,12 @@ public:
 	/** The simulation's smooth ground surface (wb::present::Terrain), metres. */
 	double TerrainHeight(double X, double Y) const;
 	void GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
+	/** perf-cpu: the railway's own geometry of the map at TrackRevision (the snapshot's track_revision), kept as GetTrack's
+	 *  answer for it (GetTrack built the whole network's again after every change: 0.2 s on the region). */
+	void SetTrack(const wb::present::TrackGeometry& Geo, uint32 TrackRevision);
+	/** perf-cpu: GetTrack answers from what SetTrack gave for the snapshot's revision (no build of its own). */
+	bool HasTrackNow() const;
+	static void FillTrack(const wb::present::TrackGeometry& Geo, TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
 	/** perf-cpu: the revision GetTrack's lines are of (changes when the track does); 0 before the first GetTrack. */
 	uint32 GetTrackRevision() const;
 	/** True once after the land or the track changed since the last call (rebuild what depends on it). */
@@ -156,6 +165,15 @@ public:
 	 * 0 = the state one tick before the snapshot, 1 = the snapshot itself (see GetTrains).
 	 */
 	double AlphaForTick(uint32 SnapshotTick) const;
+	/**
+	 * vehicles-engine (night 4): what the frame draws moving things from. The simulation thread keeps every tick's
+	 * snapshot of the last couple of seconds; the frame shows the moment sim.display_delay_ticks (2) behind the game clock,
+	 * from the snapshot whose tick window holds it (SetDisplayDelayTicks; the game sets it from tune sim.display_delay_ticks), and OutAlpha places it in that window. So a frame never waits for the
+	 * tick being computed, and never stalls or jumps when the newest tick is late or several ticks pass in one frame (the
+	 * trains' jitter of v0.5c). Null before Start: draw from the newest snapshot then.
+	 */
+	std::shared_ptr<const wb::Snapshot> SnapshotForDrawing(double& OutAlpha) const;
+	void SetDisplayDelayTicks(double Ticks) { DisplayDelayTicks = FMath::Clamp(Ticks, 1.0, 8.0); }
 	/** While held, Advance() does not move the game clock (a capture waiting for its first frame). */
 	void SetHold(bool bInHold) { bHold = bInHold; }
 	/** Seconds of game time since Start(). */
@@ -191,6 +209,7 @@ private:
 	double SimSeconds = 0.0;
 	double Speed = 1.0;
 	double LastAlpha = 0.0;
+	double DisplayDelayTicks = 2.0;
 	bool bHold = false;
 	bool bFromSave = false;
 	TArray<FIntRect> ChangedChunks;   // rail (chunks)

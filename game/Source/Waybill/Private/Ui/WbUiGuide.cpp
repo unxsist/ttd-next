@@ -95,10 +95,12 @@ namespace
 			// Goals: follow or ignore.
 			{ TEXT("loop"), TEXT("Passing loop"), TEXT("tool:track"), TEXT("rail"), EGuideWorld::None, {
 				{ EGuideNow::Rest, TEXT("For two trains on one line, lay a second track beside it, joined at both ends.") },
-				{ EGuideNow::InHand, TEXT("Start the drag on your line and end it on your line further on: the track joins where it is lit.") } } },
+				{ EGuideNow::InHand, TEXT("Start the drag on your line and end it on your line further on: the track joins where it is lit."),
+				{ EGuideNow::Done, TEXT("The loop is in: now the signals.") } } },
 			{ TEXT("signals"), TEXT("Passing loop"), TEXT("tool:signal"), TEXT("rail"), EGuideWorld::None, {
 				{ EGuideNow::Rest, TEXT("Put signals on both tracks of the loop, so trains wait there for each other.") },
-				{ EGuideNow::InHand, TEXT("Click the track to put a signal, or drag along it for a row. Trains stop at a red one.") } } },
+				{ EGuideNow::InHand, TEXT("Click the track to put a signal, or drag along it for a row. Trains stop at a red one."),
+				{ EGuideNow::Done, TEXT("Signals up: two trains can share the line now.") } } },
 			{ TEXT("bus.stops"), TEXT("A bus"), TEXT("tool:road.stop"), TEXT("road"), EGuideWorld::TownA, {
 				{ EGuideNow::Rest, TEXT("Buses bring people to your station: put two bus stops on the streets of {A}.") },
 				{ EGuideNow::InHand, TEXT("Click a street: one stop by your station, one across town.") } } },
@@ -110,10 +112,12 @@ namespace
 				{ EGuideNow::Window, TEXT("Pick a bus and click Buy, then click its two stops.") },
 				{ EGuideNow::Edit0, TEXT("Click the first bus stop.") },
 				{ EGuideNow::Edit1, TEXT("Now click the other bus stop.") },
-				{ EGuideNow::Edit2, TEXT("Press Enter: the bus sets off.") } } },
+				{ EGuideNow::Edit2, TEXT("Press Enter: the bus sets off."),
+				{ EGuideNow::Done, TEXT("Your first bus runs.") } } },
 			{ TEXT("freight"), TEXT("Freight"), TEXT("tool:station"), TEXT("rail"), EGuideWorld::Industry, {
 				{ EGuideNow::Rest, TEXT("Freight pays well: a station beside {I}, track to where its goods are used, and wagons.") },
-				{ EGuideNow::InHand, TEXT("Put the station close to {I}: the strip says what it reaches.") } } },
+				{ EGuideNow::InHand, TEXT("Put the station close to {I}: the strip says what it reaches."),
+				{ EGuideNow::Done, TEXT("Your first freight runs.") } } },
 			{ TEXT("ship.quays"), TEXT("A ship"), TEXT("tool:water.quay"), TEXT("water"), EGuideWorld::None, {
 				{ EGuideNow::Rest, TEXT("Ships stop at quays: build one on the shore at each end of a route over water.") },
 				{ EGuideNow::InHand, TEXT("Click the shore where land meets water. Ships load and unload at quays.") } } },
@@ -125,7 +129,8 @@ namespace
 				{ EGuideNow::Window, TEXT("Pick a ship and click Buy, then click its two quays.") },
 				{ EGuideNow::Edit0, TEXT("Click the first quay.") },
 				{ EGuideNow::Edit1, TEXT("Now click the other quay.") },
-				{ EGuideNow::Edit2, TEXT("Press Enter: the ship sets off.") } } },
+				{ EGuideNow::Edit2, TEXT("Press Enter: the ship sets off."),
+				{ EGuideNow::Done, TEXT("Your first ship sails.") } } },
 			{ TEXT("air.ports"), TEXT("An aircraft"), TEXT("tool:air.airport"), TEXT("air"), EGuideWorld::Towns, {
 				{ EGuideNow::Rest, TEXT("Aircraft fly between airports: build one beside each of two towns far apart.") },
 				{ EGuideNow::InHand, TEXT("Find flat open land beside a town and click. {option} changes the size, {turn} turns it.") } } },
@@ -134,7 +139,8 @@ namespace
 				{ EGuideNow::Window, TEXT("Pick an aircraft and click Buy, then click the two airports.") },
 				{ EGuideNow::Edit0, TEXT("Click the first airport.") },
 				{ EGuideNow::Edit1, TEXT("Now click the other airport.") },
-				{ EGuideNow::Edit2, TEXT("Press Enter: the aircraft takes off.") } } },
+				{ EGuideNow::Edit2, TEXT("Press Enter: the aircraft takes off."),
+				{ EGuideNow::Done, TEXT("Your first aircraft flies.") } } },
 		};
 		return Steps;
 	}
@@ -167,6 +173,7 @@ struct FWbGuide
 	TSet<FString> Skipped, Seen;        // steps skipped in this game; tips put away for good
 	FString TownA, TownB;               // town ids (Model.Towns, the things' OpenKey)
 	FString IndustryId, LoggedTowns;
+	int32 LoopBase = -1, SignalBase = -1;     // the counters when the passing loop's goals began: only what is built after counts
 	int32 Step = -2;                    // the step shown last frame (-2: none yet)
 	FString DoneText;                   // the step just finished, said for a moment
 	double DoneAt = -100.0;
@@ -351,7 +358,7 @@ void FWbUi::DrawGuide(float BarTop)
 	const FString Game = Model.Company.Name + TEXT("|") + FString::FromInt(Model.Towns.Num()) + TEXT("|") + (Model.Towns.Num() > 0 ? Model.Towns[0].Id : FString());
 	if (Game != G.Game)
 	{
-		G.Game = Game; G.Skipped.Reset(); G.bHidden = false; G.bFinished = false; G.TownA.Reset(); G.TownB.Reset(); G.IndustryId.Reset(); G.Step = -2;
+		G.Game = Game; G.LoopBase = G.SignalBase = -1; G.Skipped.Reset(); G.bHidden = false; G.bFinished = false; G.TownA.Reset(); G.TownB.Reset(); G.IndustryId.Reset(); G.Step = -2;
 		G.Save();
 	}
 
@@ -440,8 +447,8 @@ void FWbUi::DrawGuide(float BarTop)
 		if (Id == TEXT("buy")) { return C.RailVehicles > 0 || (Editing && Editing->Mode == TEXT("rail")); }
 		if (Id == TEXT("line")) { return C.bRailRuns; }
 		if (Id == TEXT("earn")) { return C.bRailEarns; }
-		if (Id == TEXT("loop")) { return GuideJoins < 0 || GuideJoins >= 2; }
-		if (Id == TEXT("signals")) { return GuideSignals >= 2; }
+		if (Id == TEXT("loop")) { return G.LoopBase >= 0 && GuideLoopDrags - G.LoopBase >= 1; }
+		if (Id == TEXT("signals")) { return G.SignalBase >= 0 && FMath::Max(GuideSignals, 0) - G.SignalBase >= 2; }
 		if (Id == TEXT("bus.stops")) { return C.BusStops >= 2 || C.bBusRuns; }
 		if (Id == TEXT("bus.depot")) { return C.RoadDepots >= 1 || C.bBusRuns; }
 		if (Id == TEXT("bus.buy")) { return C.bBusRuns; }
@@ -489,7 +496,10 @@ void FWbUi::DrawGuide(float BarTop)
 		WbAudio::Ui(EWbSound::Confirm);   // sound
 	}
 	if (Cur == INDEX_NONE && G.Step >= 0 && !G.bFinished) { G.bFinished = true; }
+	const FGuideStep* S0 = Steps.IsValidIndex(Cur) ? &Steps[Cur] : nullptr;
 	G.Step = Cur;
+	if (S0 && FCString::Strcmp(S0->Id, TEXT("loop")) == 0 && G.LoopBase < 0) { G.LoopBase = GuideLoopDrags; }
+	if (S0 && FCString::Strcmp(S0->Id, TEXT("signals")) == 0 && G.SignalBase < 0) { G.SignalBase = FMath::Max(GuideSignals, 0); }
 
 	// ---- the sentence for now ----
 	FString Text, Key, Do, Kicker;

@@ -32,10 +32,14 @@ for y in "${years[@]}"; do
   fi
   scp -q "$tmp" "buildpc:${ws//\\//}/showcase_$y.ps1"; rm -f "$tmp"
 done
-# One detached process (WMI-created: jobs and Start-Process die with the SSH session), years one after another at
-# below-normal priority (a busy company holds several GB).
-all="build/tmp/showcase_all.ps1"
-{ echo "(Get-Process -Id \$PID).PriorityClass = 'BelowNormal'"; for y in "${years[@]}"; do echo "Remove-Item $ws\\done_$y.txt -ErrorAction SilentlyContinue"; done; for y in "${years[@]}"; do echo "& $ws\\showcase_$y.ps1"; done; } | sed 's/$/\r/' > "$all"
-scp -q "$all" "buildpc:${ws//\\//}/showcase_all.ps1"; rm -f "$all"
-tools/buildpc/brun.sh "(Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File $ws\\showcase_all.ps1'; CurrentDirectory = '$ws' }).ProcessId"
+# Detached processes (WMI-created: jobs and Start-Process die with the SSH session), SHOWCASE_LANES of them (default 1)
+# taking the years in turn, below-normal priority (a busy company holds several GB).
+lanes="${SHOWCASE_LANES:-1}"
+for ((L = 0; L < lanes; ++L)); do
+  all="build/tmp/showcase_lane$L.ps1"
+  { echo "(Get-Process -Id \$PID).PriorityClass = 'BelowNormal'"; i=0; for y in "${years[@]}"; do (( i % lanes == L )) && echo "Remove-Item $ws\\done_$y.txt -ErrorAction SilentlyContinue"; i=$((i+1)); done
+    i=0; for y in "${years[@]}"; do (( i % lanes == L )) && echo "& $ws\\showcase_$y.ps1"; i=$((i+1)); done; } | sed 's/$/\r/' > "$all"
+  scp -q "$all" "buildpc:${ws//\\//}/showcase_lane$L.ps1"; rm -f "$all"
+  tools/buildpc/brun.sh "(Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell -NoProfile -ExecutionPolicy Bypass -File $ws\\showcase_lane$L.ps1'; CurrentDirectory = '$ws' }).ProcessId"
+done
 echo "started; logs in $out\\showcase_<year>.log, done markers $ws\\done_<year>.txt"

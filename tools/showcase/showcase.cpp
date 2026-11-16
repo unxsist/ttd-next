@@ -49,6 +49,7 @@ struct Fleet {
     const Content& c;
     std::set<std::string> present;
     std::vector<std::string> log;
+    std::string last_err; // why the last purchase was refused
 
     void count() {
         present.clear();
@@ -115,7 +116,9 @@ struct Fleet {
             const u8 dmode = mode == kModeRail ? kModeRail : (mode == kModeRoad ? kModeRoad : kModeWater);
             for (const u32 d : depots_for(*w.lines.get(line_id), dmode)) {
                 const Command b = mode == kModeRail ? cmd::buy_train(line_id, d) : (mode == kModeRoad ? cmd::buy_road_vehicle(line_id, d) : cmd::buy_ship(line_id, d));
-                if (w.plan(b).ok() && w.execute(b).ok()) { ok = true; break; }
+                const Plan pl = w.plan(b);
+                if (!pl.ok()) { last_err = err_text(pl.problems[0].code); continue; }
+                if (w.execute(b).ok()) { ok = true; break; }
             }
         }
         std::vector<i32> back(before.begin(), before.end());
@@ -277,7 +280,8 @@ struct Fleet {
                     if (done) break;
                 }
             }
-            if (!done) log.push_back("no line for " + model + " (" + c.vehicles[static_cast<std::size_t>(rows[0])].id + ")");
+            if (!done) log.push_back("no line for " + model + " (" + c.vehicles[static_cast<std::size_t>(rows[0])].id + (last_err.empty() ? "" : "; last refusal: " + last_err) + ")");
+            last_err.clear();
         }
         count();
     }

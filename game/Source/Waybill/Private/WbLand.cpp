@@ -656,11 +656,19 @@ double FWbLand::Height(double X, double Y) const
 			const double W = (1.0 - FlatWeight(X, Y)) * EdgeFade * (1.0 - PadHold);
 			H = FMath::Lerp(H, FMath::Min(H, RiverBed(WZ, -double(SD))), W);
 		}
-		// The water's sheet is drawn up to 7 m past the shoreline (WbTerrain), flat at the water's level. Land the core
-		// keeps at exactly that level (a beach at the sea, a street or a yard on the quayside, a meadow by a brook) lay at
-		// the sheet's own height: the water showed through it in blotches, and cars on a waterfront street drove through
-		// the water. Dry land stands above the water: 7 cm at the shoreline, rising to 30 cm two metres in.
-		if (bShore && SD > 0.0f) { H = FMath::Lerp(H, FMath::Max(H, double(WZ) + FMath::Min(0.07 + 0.115 * double(SD), 0.30)), EdgeFade); }
+		// The water's sheet is drawn up to 7 m past the shoreline (WbTerrain; a cell of it when any corner is that near, so
+		// up to a cell's diagonal further), flat at the water's level. Land the core keeps at exactly that level or below
+		// (a beach, a street or a yard on the waterside, 302 road tiles in the 1972 showcase game) lay at or under the
+		// sheet: the water showed through it in blotches, and cars on a waterfront street drove through the water. Dry land
+		// rises out of the water as the bank profile above does (1 in 4, crossing the surface 0.4 m in: a brook one tile
+		// wide on coarse cells keeps the joins between its pools), to 30 cm over it; past the sheet's reach it lets go (the
+		// nearest water of a far field may lie high).
+		const double Reach = 7.0 + DetailCell * 1.42;
+		if (bShore && SD > 0.0f && double(SD) < Reach + 6.0)
+		{
+			const double Hold = EdgeFade * (1.0 - FMath::SmoothStep(Reach, Reach + 6.0, double(SD)));
+			H = FMath::Lerp(H, FMath::Max(H, double(WZ) - 0.10 + FMath::Min(0.26 * double(SD), 0.40)), Hold);
+		}
 		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
 		return DockFill(X, Y, Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut)));   // rail; water: DockFill
 	}

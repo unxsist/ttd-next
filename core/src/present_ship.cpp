@@ -85,50 +85,98 @@ void pose_ship(const Map& map, const Content& content, const ShipView& v, double
     for (std::size_t k = 0; k < v.seg && k + 1 < pts.size(); ++k) s += len2(at(pts[k]), at(pts[k + 1]));
     s += v.seg_off / 1000.0 - (1.0 - alpha) * (v.last_move_q / 65536.0) / 1000.0;
     if (s < 0) s = 0;
-    // Find the stretch it is on.
-    std::size_t k = 0;
-    double base = 0;
-    while (k + 1 < pts.size()) {
-        const double l = len2(at(pts[k]), at(pts[k + 1]));
-        if (s <= base + l || k + 2 >= pts.size()) break;
-        base += l;
-        ++k;
-    }
-    P2 pos = at(pts[k]);
-    P2 dir{1, 0};
-    if (k + 1 < pts.size()) {
-        const P2 a = at(pts[k]), b = at(pts[k + 1]);
-        const double l = len2(a, b);
-        const double u = l > 1e-9 ? std::fmin(std::fmax((s - base) / l, 0.0), 1.0) : 0.0;
-        pos = P2{a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u};
-        if (l > 1e-9) dir = P2{(b.x - a.x) / l, (b.y - a.y) / l};
-        // Round the corner at the stretch's end or start.
-        const double along = s - base;
-        const double half_beam = (v.type < content.vehicles.size() && content.vehicles[v.type].beam_mm > 0 ? content.vehicles[v.type].beam_mm / 2000.0 : 2.5) + 0.8;
-        const double h1 = fillet_in_water(map, pts, k + 1, half_beam); // the corner ahead
-        const double h0 = fillet_in_water(map, pts, k, half_beam);     // the corner behind
-        int corner = -1;
-        double t = 0;
-        if (h1 > 0 && along > l - h1) {
-            corner = static_cast<int>(k + 1);
-            t = (along - (l - h1)) / (2 * h1);
-        } else if (h0 > 0 && along < h0) {
-            corner = static_cast<int>(k);
-            t = 0.5 + along / (2 * h0);
+    const double half_beam = (v.type < content.vehicles.size() && content.vehicles[v.type].beam_mm > 0 ? content.vehicles[v.type].beam_mm / 2000.0 : 2.5) + 0.8;
+    // Where the route puts a point s metres from points[0], and its way there (corners rounded).
+    const auto path_at = [&](double s_at, P2& pos, P2& dir) {
+        // Find the stretch it is on.
+        std::size_t k = 0;
+        double base = 0;
+        while (k + 1 < pts.size()) {
+            const double l = len2(at(pts[k]), at(pts[k + 1]));
+            if (s_at <= base + l || k + 2 >= pts.size()) break;
+            base += l;
+            ++k;
         }
-        if (corner > 0) {
-            const std::size_t c = static_cast<std::size_t>(corner);
-            const double h = corner == static_cast<int>(k + 1) ? h1 : h0;
-            const P2 p0 = at(pts[c - 1]), p1 = at(pts[c]), p2 = at(pts[c + 1]);
-            const double li = len2(p0, p1), lo = len2(p1, p2);
-            const P2 di{(p1.x - p0.x) / li, (p1.y - p0.y) / li}, dout{(p2.x - p1.x) / lo, (p2.y - p1.y) / lo};
-            const P2 A{p1.x - di.x * h, p1.y - di.y * h}, B{p1.x + dout.x * h, p1.y + dout.y * h};
-            // A quadratic Bezier from A through the corner's pull to B: tangent to both stretches.
-            const double m = 1 - t;
-            pos = P2{m * m * A.x + 2 * m * t * p1.x + t * t * B.x, m * m * A.y + 2 * m * t * p1.y + t * t * B.y};
-            const P2 tan{2 * m * (p1.x - A.x) + 2 * t * (B.x - p1.x), 2 * m * (p1.y - A.y) + 2 * t * (B.y - p1.y)};
-            const double tl = std::sqrt(tan.x * tan.x + tan.y * tan.y);
-            if (tl > 1e-9) dir = P2{tan.x / tl, tan.y / tl};
+        pos = at(pts[k]);
+        dir = P2{1, 0};
+        if (k + 1 < pts.size()) {
+            const P2 a = at(pts[k]), b = at(pts[k + 1]);
+            const double l = len2(a, b);
+            const double u = l > 1e-9 ? std::fmin(std::fmax((s_at - base) / l, 0.0), 1.0) : 0.0;
+            pos = P2{a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u};
+            if (l > 1e-9) dir = P2{(b.x - a.x) / l, (b.y - a.y) / l};
+            // Round the corner at the stretch's end or start.
+            const double along = s_at - base;
+            const double h1 = fillet_in_water(map, pts, k + 1, half_beam); // the corner ahead
+            const double h0 = fillet_in_water(map, pts, k, half_beam);     // the corner behind
+            int corner = -1;
+            double t = 0;
+            if (h1 > 0 && along > l - h1) {
+                corner = static_cast<int>(k + 1);
+                t = (along - (l - h1)) / (2 * h1);
+            } else if (h0 > 0 && along < h0) {
+                corner = static_cast<int>(k);
+                t = 0.5 + along / (2 * h0);
+            }
+            if (corner > 0) {
+                const std::size_t c = static_cast<std::size_t>(corner);
+                const double h = corner == static_cast<int>(k + 1) ? h1 : h0;
+                const P2 p0 = at(pts[c - 1]), p1 = at(pts[c]), p2 = at(pts[c + 1]);
+                const double li = len2(p0, p1), lo = len2(p1, p2);
+                const P2 di{(p1.x - p0.x) / li, (p1.y - p0.y) / li}, dout{(p2.x - p1.x) / lo, (p2.y - p1.y) / lo};
+                const P2 A{p1.x - di.x * h, p1.y - di.y * h}, B{p1.x + dout.x * h, p1.y + dout.y * h};
+                // A quadratic Bezier from A through the corner's pull to B: tangent to both stretches.
+                const double m = 1 - t;
+                pos = P2{m * m * A.x + 2 * m * t * p1.x + t * t * B.x, m * m * A.y + 2 * m * t * p1.y + t * t * B.y};
+                const P2 tan{2 * m * (p1.x - A.x) + 2 * t * (B.x - p1.x), 2 * m * (p1.y - A.y) + 2 * t * (B.y - p1.y)};
+                const double tl = std::sqrt(tan.x * tan.x + tan.y * tan.y);
+                if (tl > 1e-9) dir = P2{tan.x / tl, tan.y / tl};
+            }
+        }
+    };
+    P2 pos{0, 0}, dir{1, 0};
+    path_at(s, pos, dir);
+    // A hull lies along the water over its own length. On a brook one tile wide the route is a staircase with a
+    // corner every 8 m, and a 38 m barge swung its whole length to each one. Its heading is the line from its stern's
+    // place on the route to its bow's, its middle between the two and its own place; near a stop (a berth, a lock, a
+    // shipyard, the start) this eases back to the route's own way, which the simulation turns it from.
+    const double hull = v.type < content.vehicles.size() ? content.vehicles[v.type].length_mm / 1000.0 : 0.0;
+    if (hull > 6.0 && pts.size() >= 2) {
+        double hard_before = -1e9, hard_after = 1e9, run = 0;
+        for (std::size_t q = 0; q < pts.size(); ++q) {
+            if (q > 0) run += len2(at(pts[q - 1]), at(pts[q]));
+            const bool hard = q == pts.size() - 1 || (pts[q].kind != kPointCorner && pts[q].kind != kPointWay);
+            if (hard && run <= s) hard_before = run;
+            if (hard && run >= s && hard_after > 1e8) hard_after = run;
+        }
+        const double total = run;
+        const double reach = hull * 0.42;
+        const auto along_at = [&](double sa, P2& pa) {
+            P2 da{1, 0};
+            if (sa < 0) {
+                path_at(0, pa, da);
+                pa = P2{pa.x + da.x * sa, pa.y + da.y * sa};
+            } else if (sa > total) {
+                path_at(total, pa, da);
+                pa = P2{pa.x + da.x * (sa - total), pa.y + da.y * (sa - total)};
+            } else {
+                path_at(sa, pa, da);
+            }
+        };
+        P2 stern{0, 0}, bow{0, 0};
+        along_at(s - reach, stern);
+        along_at(s + reach, bow);
+        const double cl = len2(stern, bow);
+        const double near_stop = std::fmin(s - hard_before, hard_after - s);
+        const double wgt = near_stop <= 0 ? 0.0 : std::fmin(1.0, near_stop / (0.6 * hull));
+        const double ease = wgt * wgt * (3 - 2 * wgt);
+        if (cl > 1.0 && ease > 0) {
+            const P2 cd{(bow.x - stern.x) / cl, (bow.y - stern.y) / cl};
+            const P2 mixed{dir.x + (cd.x - dir.x) * ease, dir.y + (cd.y - dir.y) * ease};
+            const double ml = std::sqrt(mixed.x * mixed.x + mixed.y * mixed.y);
+            if (ml > 1e-6) dir = P2{mixed.x / ml, mixed.y / ml};
+            const P2 mid{(stern.x + bow.x) * 0.5, (stern.y + bow.y) * 0.5};
+            pos = P2{pos.x + (mid.x - pos.x) * 0.5 * ease, pos.y + (mid.y - pos.y) * 0.5 * ease};
         }
     }
     double heading = std::atan2(dir.y, dir.x);

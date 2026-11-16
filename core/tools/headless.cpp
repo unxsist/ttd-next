@@ -10,6 +10,7 @@
 //                                                           decade by decade (docs/core/api.md 17.5)
 //   wb_headless water <file.wbsave> [--content dir]         a saved game's waterways: locks, quays, shipyards and
 //                                                           every ship with the water it floats on (map metres)
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -107,6 +108,24 @@ int main(int argc, char** argv) {
             const int x = static_cast<int>(d.tile % static_cast<wb::u32>(m.width())), y = static_cast<int>(d.tile / static_cast<wb::u32>(m.width()));
             std::printf("shipyard %s at (%.0f, %.0f) m, entry %d\n", d.name.c_str(), x * 8.0 + 4, y * 8.0 + 4, d.entry);
         }
+        // Roads beside water whose lowest corner is at the water's level or below (the water's sheet reached over them).
+        int low_roads = 0;
+        for (wb::i32 y = 1; y + 1 < m.height(); ++y)
+            for (wb::i32 x = 1; x + 1 < m.width(); ++x) {
+                const wb::Tile& t = m.tile(x, y);
+                if (t.road == 0 || wb::is_water(t)) continue;
+                int level = -1000;
+                for (int e = 0; e < 4; ++e) {
+                    const wb::Tile& n = m.tile(x + wb::kEdgeDx[e], y + wb::kEdgeDy[e]);
+                    if (wb::is_water(n)) level = std::max(level, static_cast<int>(n.water_level));
+                }
+                if (level == -1000) continue;
+                int low = 1000;
+                for (int c = 0; c < 4; ++c) low = std::min(low, static_cast<int>(m.corner(x + (c & 1), y + (c >> 1))));
+                if (low > level) continue;
+                if (++low_roads <= 40) std::printf("low road at (%.0f, %.0f) m: lowest corner %d, water %d\n", x * 8.0 + 4, y * 8.0 + 4, low, level);
+            }
+        std::printf("%d road tiles beside water at its level\n", low_roads);
         for (wb::u32 i = 0; i < w.ships.slot_count(); ++i) {
             if (!w.ships.alive_at(i)) continue;
             const wb::Ship& s = w.ships.at(i);

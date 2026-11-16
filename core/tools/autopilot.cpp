@@ -1950,7 +1950,9 @@ struct Pilot {
         // A ship line once a year until there is one, where a maker and a taker share water.
         if (g_until > 0 && ship_lines.size() < (g_busy > 0 ? 3u : 1u) && w.cal.year >= (g_busy > 0 ? 1895 : 1910) && co.money >= 20000 + reserve && w.economy_month() % 12 == (g_busy > 0 ? (5 + 4 * static_cast<u32>(ship_lines.size())) % 12 : 5u)) {
             water_pilot::ShipLine sl;
-            if (water_pilot::open_ship_line(w, sl, 2, true)) {
+            // (the busy game, water 2026-11-16: a new line joins the quays and the shipyard already at a place, and a pair with
+            // a quay at both ends already is left for another; it opened the same barge line three times, three rows of quays)
+            if (water_pilot::open_ship_line(w, sl, 2, true, -1, kWaterCanal, g_busy > 0)) {
                 LineRec rec;
                 rec.cargo = sl.cargo;
                 rec.kind = Kind::Coal;

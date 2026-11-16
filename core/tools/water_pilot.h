@@ -236,7 +236,7 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
         if (feed_a && have_a == kNoId) qa = quay_for(w, a, quay_cls, &la, 14);
         if (feed_b && have_b == kNoId) qb = quay_for(w, b, quay_cls, &lb, 14);
         if ((have_a == kNoId && qa.type != CmdType::BuildQuay) || (have_b == kNoId && qb.type != CmdType::BuildQuay)) continue;
-        if (have_a != kNoId && have_a == have_b) continue;
+        if (have_a != kNoId && have_b != kNoId) continue; // served already (or one quay serves both): another pair
         const i32 vt = ship_for(*w.content, p.cargo, w.cal.year, kWaterSea);
         if (vt < 0) continue;
         // Try it on a copy first: the shipyard, the line, and whether the ship can sail it.

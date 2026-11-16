@@ -1,0 +1,7 @@
+# Water edges (2026-11-16 feedback): Marlvale's weir lock and a dug canal with a lock (core/tools/water_scene.cpp --scene weir,
+# saved as C:/ttd/water/weir_water.wbsave). Map metres.
+shot locks_default dur=6 look=1000,940 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot weir_lock     dur=8 look=925,956 dist=170 bearing=200 pitch=36 fov=15 blur=0.8
+shot canal_lock    dur=8 look=1116,900 dist=150 bearing=45 pitch=38 fov=15 blur=0.8
+shot canal_quay    dur=8 look=1110,830 dist=180 bearing=45 pitch=38 fov=15 blur=0.8
+shot weir_mid      dur=8 look=900,960 dist=380 bearing=45 pitch=40 fov=15 blur=1

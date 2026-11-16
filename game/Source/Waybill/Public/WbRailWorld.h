@@ -11,6 +11,7 @@
 #include "WbSimThread.h"
 #include "WbSteam.h"
 #include "WbTraffic.h"
+#include <atomic>
 #include "WbRoadSurface.h"
 #include "WbModes.h"   // modes (engine C, night 3)
 #include "WbWires.h"
@@ -138,6 +139,11 @@ private:
 	TSharedRef<FWbMapData> MakeLand(const wb::Map& Map) const;
 	TSharedRef<FWbMapData> MakeFlatLand(int32 Level) const;
 	void RebuildFromMap(const wb::Snapshot& Snapshot);
+	// perf-cpu: after a change of the track its geometry (0.09 s on the region) is built on a worker; the rest of the rebuild
+	// follows when it is done (the old track shows meanwhile). The smooth ground does not follow the map while it runs.
+	struct FGeoJob { std::shared_ptr<const wb::Snapshot> Snap; std::vector<wb::u32> Tiles; wb::present::TrackGeometry Geo; std::atomic<bool> bDone { false }; };
+	TSharedPtr<FGeoJob, ESPMode::ThreadSafe> GeoJob;
+	wb::present::TrackGeometry* PreGeometry = nullptr;   // set while RebuildFromMap takes a job's geometry
 	/** Which tiles the track changed on since the railway was last built, told to the land (AWbTerrain::OnTilesChanged). */
 	void TellLand(const wb::Map& Map);
 	/** Trees, bushes, hedges and fences that stand in track laid since the last build are taken out of sight (AWbObjects::HideWhere). */

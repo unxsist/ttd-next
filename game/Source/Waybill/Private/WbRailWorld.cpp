@@ -31,6 +31,7 @@
 #include "WbTerrain.h"
 #include "Engine/Engine.h"
 #include "WbTune.h"
+#include "Async/Async.h"
 
 #include "wb/present/object.h"
 
@@ -424,7 +425,8 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	Stage(TEXT("tell land"));
 	const double T1 = FPlatformTime::Seconds();
 	{ WB_SCOPE(RailTiles); Lineside.RefreshTiles(Map, BuiltMap ? &BuiltMap->map : nullptr); }   // perf-cpu: the rail tiles, for the geometry, the track and the lineside
-	if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu)
+	if (PreGeometry) { Geometry = MoveTemp(*PreGeometry); bHaveGeometry = true; }   // perf-cpu: built on a worker (GeoJob)
+	else if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu)
 	{
 		// perf-cpu: the ground has followed the map (FollowTerrain): only the chunks still waiting, then none to update;
 		// the track's geometry from the rail tiles only (the whole map's 16.7 million tiles were 0.22 s)
@@ -973,7 +975,38 @@ void AWbRailWorld::Tick(float DeltaTime)
 	RunScript();
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	if (!Snap || !Snap->map) { return; }
-	if (Snap->map->track_revision != BuiltTrackRevision || FWbRailTrack::IsSwiftYear(Snap->year) != TrackKitSwift) { { WB_SCOPE(RebuildTrack); RebuildFromMap(*Snap); } }
+	const bool bKitChanged = FWbRailTrack::IsSwiftYear(Snap->year) != TrackKitSwift;
+	if (GeoJob.IsValid())
+	{
+		// perf-cpu: a change's geometry from the worker: the rest of the rebuild now (for the snapshot it was built from;
+		// a newer change since is the next job's)
+		if (GeoJob->bDone.load())
+		{
+			const TSharedPtr<FGeoJob, ESPMode::ThreadSafe> Job = GeoJob;
+			GeoJob.Reset();
+			PreGeometry = &Job->Geo;
+			{ WB_SCOPE(RebuildTrack); RebuildFromMap(*Job->Snap); }
+			PreGeometry = nullptr;
+		}
+	}
+	else if (Snap->map->track_revision != BuiltTrackRevision || bKitChanged)
+	{
+		if (!BuiltMap || !TerrainSeen || bKitChanged || FWbTune::Get().F(TEXT("rail.geometry_async"), 1.0f) < 0.5f) { WB_SCOPE(RebuildTrack); RebuildFromMap(*Snap); }
+		else
+		{
+			WB_SCOPE(RailGeoJob);
+			FollowTerrain(Snap->map, 1e9);   // the ground as it is now: it stays so while the worker reads it
+			const wb::Map& Map = Snap->map->map;
+			Lineside.RefreshTiles(Map, &BuiltMap->map);
+			const TSharedPtr<FGeoJob, ESPMode::ThreadSafe> Job = MakeShared<FGeoJob, ESPMode::ThreadSafe>();
+			Job->Snap = Snap;
+			Job->Tiles.reserve(size_t(Lineside.GetRailTiles().Num()));
+			for (const FIntPoint& T : Lineside.GetRailTiles()) { Job->Tiles.push_back(Map.tile_index(T.X, T.Y)); }
+			GeoJob = Job;
+			const FWbRailSim* SimPtr = Sim.Get();
+			Async(EAsyncExecution::ThreadPool, [Job, SimPtr]() { SimPtr->BuildTrackGeometry(Job->Snap->map->map, Job->Geo, &Job->Tiles); Job->bDone.store(true); });
+		}
+	}
 	else if (BuiltMap) { FollowTerrain(Snap->map, FWbTune::Get().F(TEXT("rail.terrain_follow_ms"), 0.7f)); }   // perf-cpu   // rail (the decades): and when the guideway's kit changes with the year
 	// One tick behind the simulation, so there are always two real states to blend between: the snapshot
 	// is the world after its tick, and alpha places a train between the tick before (0) and it (1).
@@ -1201,6 +1234,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 
 void AWbRailWorld::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (GeoJob.IsValid()) { while (!GeoJob->bDone.load()) { FPlatformProcess::Sleep(0.001f); } GeoJob.Reset(); }   // perf-cpu: it reads the simulation's ground
 	SimThread.Shutdown();
 	if (bBuilt) { WriteReport(); }
 	Super::EndPlay(Reason);

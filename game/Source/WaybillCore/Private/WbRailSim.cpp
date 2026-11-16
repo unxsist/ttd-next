@@ -426,6 +426,14 @@ wb::Command FWbRailSim::DragRemove(const wb::Map& Map, wb::tool::Node From, wb::
 }
 
 wb::Command FWbRailSim::RailAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, wb::u8 Kind) const { return wb::tool::rail_along(Map, From, To, Kind); }   // rail (the decades)
+void FWbRailSim::BuildTrackGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out, const std::vector<wb::u32>* RailTiles) const
+{
+	wb::present::GeometryOptions Options;   // as BuildGeometry's
+	Options.straight_step_m = 2.0;
+	Options.curve_step_m = 0.25;
+	wb::present::build_track_geometry(Map, &Terrain_, Options, Out, RailTiles);
+}
+
 bool FWbRailSim::RefreshTerrainChunk(const wb::Map& Map, wb::i32 CX, wb::i32 CY) { return Terrain_.refresh_chunk(Map, CX, CY); }   // perf-cpu
 bool FWbRailSim::ChunkUnchanged(const wb::Map& Now, const wb::Map& Older, wb::i32 CX, wb::i32 CY) { return Now.chunk_unchanged(Older, CX, CY); }   // rail (chunks)
 void FWbRailSim::RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile) { wb::present::road_traffic(Snapshot, PerTile); }   // rail (the decades)

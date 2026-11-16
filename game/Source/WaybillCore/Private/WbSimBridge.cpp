@@ -156,7 +156,10 @@ namespace
 					const bool bStraight = Edges == 5 || Edges == 10;
 					// edges 5: south and north (the street runs north-south, the kerb is off it east or west); 10: east and west.
 					const double Off = Edges == 5 ? FMath::Abs(PX - CX) : FMath::Abs(PY - CY);
-					if (!bStraight || Off < 3.3) { return false; }
+					// A marked main road's carriageway is 3.7 m either side (wb::present::road_lane_offset_m: 1.85 x 2), the kerb
+					// or hard strip beyond: no room for a tree on its own tile.
+					const bool bWide = wb::road_class(Road) >= wb::kRoadMain && wb::road_surface(Road) >= wb::kSurfaceMarked;
+					if (!bStraight || Off < (bWide ? 3.95 : 3.3)) { return false; }
 				}
 			}
 		}

@@ -6,7 +6,8 @@ one step at a time. Code: `game/Source/Waybill/Private/Ui/WbUiGuide.cpp` (owner:
 
 ## What the player sees
 
-- **One card above the build bar** (above the tool's strip or the line being drawn when those are up): a kicker
+- **One card above the build bar**, always in the same place (above where the tool's strip stands, so it never jumps
+  when its own click takes a tool), 14 px, a little larger than the bars because it is what a newcomer reads: a kicker
   ("Your first line · 2 of 7", "Goal · A bus", "Tip"), **one short sentence**, the key that does it, and Show me,
   Skip and a close button. A click on the card does the step (takes the tool, opens the depot or the lines).
 - **The sentence follows what the player is doing**: with nothing in hand it says what to do ("Lay track from Ashby to
@@ -14,7 +15,8 @@ one step at a time. Code: `game/Source/Waybill/Private/Ui/WbUiGuide.cpp` (owner:
   what to click; while a line is being given its stops, which station is next. While a drag is in hand the card steps
   aside: the strip and the profile speak then.
 - **The control it needs is lit**: an accent ring that breathes round the bar's button (its mode's tab first when the
-  tool is of another mode, the Buy button inside the depot).
+  tool is of another mode). In the depot's window, click by click: an engine row first, then a coach that seats people
+  (not the mail van the list may show first), then Buy once two coaches are in.
 - **Markers in the world**: a breathing ring at the place and an accent chip above its own label ("From here", "To
   here", "Station here", "Your train"), a dashed way from town to town while track is to be laid. Off screen: an accent
   chip at the edge that points the way; a click takes the camera there. "Show me" does the same.
@@ -24,9 +26,12 @@ one step at a time. Code: `game/Source/Waybill/Private/Ui/WbUiGuide.cpp` (owner:
 
 ## The steps (data: `GuideSteps()`)
 
-The first line: track between two towns (the town in view and a good neighbour about 2.5 km away; once stations
+The first line: track between two towns (the track step holds while the tool is in hand: "carry on until it reaches
+B, right-click when it is there") (the town in view and a good neighbour about 2.5 km away; once stations
 exist, their towns) · a station in the first town · a station in the second · a depot · buy a train · its stops ·
-watch it earn. Then goals to follow or ignore, each left out when its mode cannot be built in this world or year:
+watch it earn. A train that cannot get through takes the card at any time ("Can't reach ...", Show the gap: interface's
+`EWbAct::ShowGap`). Then goals to follow or ignore, **only in a game whose first line the guide led** (a loaded showcase
+game stays quiet), each left out when its mode cannot be built in this world or year:
 a passing loop (track joined at both ends) and signals · a bus (two stops, a road depot, a bus) · freight (a station by
 the nearest primary industry, named) · a ship (two quays, a shipyard, a ship) · an aircraft (two airports, buy one).
 
@@ -55,4 +60,6 @@ industry), `{turn}` `{option}` `{follow}` `{buy}` (keys from the player's own ke
 `Saved/Ui/guide.txt` keeps the skipped steps (for the game they belong to: a new company or map starts again), the
 tips put away, hidden and off. Scripts: `expect guide <step>` (`track`, `station.a` ..., `tip:<id>`, `none`); the
 card is `ui:guide`, its buttons `ui:guide.show`, `ui:guide.skip`, `ui:guide.close`, the chip `ui:guide.chip`.
-`tools/guide/play1.txt` plays the first line on Marlvale at 3440 x 1440 following the card.
+`tools/guide/play1.txt` plays the first line on Marlvale at 3440 x 1440 by clicking what the guide lights
+(`ui:guide.lit`); `tools/guide/region1.txt` starts the default region. Runs: `tools/guide/run.sh <label> <script>
+--res 3440x1440` (checkout `C:\dev\ttd-next-guide`, `tools/guide/env.sh`).

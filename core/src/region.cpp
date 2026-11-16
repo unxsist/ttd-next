@@ -279,6 +279,47 @@ void Gen::lush() {
          std::to_string(edges) + ", bank trees " + std::to_string(banks) + ", hedgerow trees " + std::to_string(rows));
 }
 
+// Clear of the roads (roads-engine: the drawn motorway, two carriageways, shoulders, barrier and verges, reaches
+// about 3 tiles beyond its own tiles): no tile forest, tile hedge or nature object within 3 tiles of a motorway
+// tile, and no tree on the tile of a main road or arterial except at the kerb of a straight stretch in town (the
+// street trees). Last, after everything that plants.
+void Gen::clear_road_corridors() {
+    Map& m = w->map;
+    const Map& cm = m;
+    const Content& ct = *w->content;
+    std::vector<u8> near_mw(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), 0);
+    for (i32 y = 0; y < N; ++y)
+        for (i32 x = 0; x < N; ++x) {
+            if (road_class(cm.tile(x, y).road) != kRoadMotorway) continue;
+            for (i32 oy = -3; oy <= 3; ++oy)
+                for (i32 ox = -3; ox <= 3; ++ox)
+                    if (in_map(x + ox, y + oy)) near_mw[ti(x + ox, y + oy)] = 1;
+        }
+    i64 tiles = 0, objs = 0;
+    for (i32 y = 0; y < N; ++y)
+        for (i32 x = 0; x < N; ++x) {
+            Tile& t = m.tile(x, y);
+            const int cls = road_class(t.road);
+            if (near_mw[ti(x, y)] != 0 || cls == kRoadMain || cls == kRoadArterial || cls == kRoadMotorway) {
+                if (t.forest_density != 0 || (near_mw[ti(x, y)] != 0 && t.hedge != 0)) ++tiles;
+                t.forest_density = 0;
+                t.forest_type = 0;
+                if (near_mw[ti(x, y)] != 0) t.hedge = 0;
+            }
+        }
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const ObjectType& ot = ct.objects[o.type];
+        if (ot.height_class != 0 || ot.fp_w != 0 || ot.population != 0) continue; // (nature: trees, bushes, props; not buildings)
+        const i32 x = o.x_mm / kTileMm, y = o.y_mm / kTileMm;
+        if (!in_map(x, y) || near_mw[ti(x, y)] == 0) continue;
+        m.objects.destroy(m.objects.id_at(i));
+        ++objs;
+    }
+    note("clear of the motorways: " + std::to_string(tiles) + " tiles cleared, " + std::to_string(objs) + " objects taken away");
+}
+
 void Gen::finish() {
     // The generator's own maps go before the core rebuilds what it derives (that is the run's highest point).
     std::vector<u8>().swap(mark);
@@ -377,6 +418,7 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     g.lush();
     if (!next("farms, fields, woods")) return false;
     g.industries();
+    g.clear_road_corridors();
     if (!next("industries")) return false;
     g.finish();
     next("finish");

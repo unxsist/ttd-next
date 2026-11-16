@@ -88,7 +88,7 @@
   "coverage": 0.536,
   "area_m2": 1869.46,
   "borrowed_faces": 8628,
-  "seconds": 8.3,
+  "seconds": 10.0,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -110,6 +110,6 @@
  "made_by": "art/blender/town",
  "suggested_age": 0.62,
  "paint": {
-  "era": 0
+  "era": 10
  }
 }

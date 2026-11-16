@@ -191,30 +191,18 @@
    0.15
   ]
  },
- "tris": 50810,
+ "tris": 36072,
  "materials": [
   "m_stone_concrete_white",
-  "m_timber_new",
   "glass_window",
   "m_alu",
-  "nosnow_interior",
   "emit_room",
-  "m_timber_clad",
   "m_planting",
-  "m_stone_concrete",
-  "m_zinc",
-  "m_matte",
-  "nosnow_under",
-  "m_paving_gravel",
-  "m_sedum",
-  "m_solar",
-  "m_signs_city",
-  "m_paving",
-  "foliage_grass"
+  "m_signs_city"
  ],
  "vertex_color": true,
- "textures": 29,
- "bytes": 52110804,
+ "textures": 9,
+ "bytes": 18311504,
  "problems": [],
  "notes": "",
  "wmask": {
@@ -223,10 +211,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 2.6,
-  "coverage": 0.457,
-  "area_m2": 72382.34,
-  "borrowed_faces": 25464,
-  "seconds": 8.0,
+  "coverage": 0.476,
+  "area_m2": 72378.58,
+  "borrowed_faces": 10726,
+  "seconds": 6.2,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -239,15 +227,15 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.278,
-   0.003,
-   0.02,
+   0.279,
+   0.004,
+   0.019,
    0.107
   ]
  },
  "made_by": "art/blender/town",
  "suggested_age": 0.2,
  "paint": {
-  "era": 4
+  "era": 14
  }
 }

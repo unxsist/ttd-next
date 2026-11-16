@@ -45,14 +45,29 @@ def scan(path):
             for i in range(acc["count"]):
                 v = struct.unpack_from(fmt, binb, o + i * stride + 3 * size)[0]
                 byte = v if ct == 5121 else (round(v / 257.0) if ct == 5123 else round(v * 255.0))
-                if 15 <= byte <= 239:
+                if 8 <= byte <= 247:
                     hits += 1
+                    if BYTES is not None:
+                        BYTES.setdefault(mname, set()).add(byte)
             if hits:
                 found[mname] = found.get(mname, 0) + hits
     return found
 
 
+BYTES = None
+
+
 def main():
+    global BYTES
+    import sys
+    ids = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if ids:                      # the bytes per slot of these assets: scan_alpha.py -- house_1930_semi_a ...
+        for aid in ids:
+            BYTES = {}
+            for p in glob.glob(os.path.join(EXPORT, "*", aid + ".glb")):
+                scan(p)
+            print("scan_alpha:", aid, {k: sorted(v) for k, v in sorted(BYTES.items())})
+        return
     rep = {}
     for p in sorted(glob.glob(os.path.join(EXPORT, "*", "*.glb"))):
         try:

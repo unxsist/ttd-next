@@ -30,23 +30,16 @@
  "materials": [
   "m_alu",
   "glass_window",
-  "nosnow_interior",
   "emit_room",
   "m_plaster_white",
-  "m_timber_new",
-  "m_paint",
-  "m_paving_gravel",
-  "m_sedum",
-  "m_solar",
-  "m_paving",
-  "m_matte",
-  "m_zinc",
+  "m_plaster",
+  "m_lawn",
   "foliage_herbs",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 20,
- "bytes": 31480424,
+ "textures": 9,
+ "bytes": 14553564,
  "problems": [
   "footprint: 7.03 x 7.00 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],
@@ -60,7 +53,7 @@
   "coverage": 0.742,
   "area_m2": 672.26,
   "borrowed_faces": 2102,
-  "seconds": 11.6,
+  "seconds": 7.1,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -82,6 +75,6 @@
  "made_by": "art/blender/town",
  "suggested_age": 0.15,
  "paint": {
-  "era": 4
+  "era": 14
  }
 }

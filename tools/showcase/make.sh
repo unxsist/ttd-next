@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 years=("${@:-1850 1905 1935 1965 1995 2030}"); read -r -a years <<< "${years[*]}"
-ws='C:\ttd\ws\showcase'; out='C:\ttd\showcase'
+ws='C:\ttd\ws\showcase'; out="${SHOWCASE_OUT:-C:\ttd\showcase}"   # SHOWCASE_OUT: make them elsewhere first
 tar -cf - core/include core/src core/tools tools/mapgen/region.cpp tools/showcase/showcase.cpp content \
   | ssh buildpc "powershell -NoProfile -Command \"Remove-Item -Recurse -Force $ws -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $ws,$out | Out-Null\" && tar -xf - -C $ws"
 vc='call ""C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"" >nul 2>&1'
@@ -24,8 +24,8 @@ for y in "${years[@]}"; do
   tmp="build/tmp/showcase_$y.ps1"
   yr=$y; [[ "$y" == 1850 ]] && yr=1853   # the game's year (1850's region plays two years); files keep the label
   if [[ -n "${SHOWCASE_FROM:-}" ]]; then
-    from="${SHOWCASE_FROM//<year>/$y}"   # a test: the result is test_<year>.*, beside the real ones
-    printf '%s\r\n' "Set-Location '$ws'" "& .\\showcase.exe '$from' $yr '$out\\test_$y.wbsave' '$out\\test_$y.json' --from-save *> '$out\\test_$y.log'" "'done' | Set-Content done_$y.txt" > "$tmp"
+    from="${SHOWCASE_FROM//<year>/$y}"; pre="${SHOWCASE_PREFIX:-test_}"   # by default a test: test_<year>.*, beside the real ones
+    printf '%s\r\n' "Set-Location '$ws'" "& .\\showcase.exe '$from' $yr '$out\\$pre$y.wbsave' '$out\\$pre$y.json' --from-save *> '$out\\$pre$y.log'" "'done' | Set-Content done_$y.txt" > "$tmp"
   else
     printf '%s\r\n' "Set-Location '$ws'" "& .\\region.exe --seed 3 --size 4096 --year $s --out region_$y.wbsave *> region_$y.log" \
       "& .\\showcase.exe region_$y.wbsave $yr '$out\\showcase_$y.wbsave' '$out\\showcase_$y.json' *> '$out\\showcase_$y.log'" "Remove-Item region_$y.wbsave" "'done' | Set-Content done_$y.txt" > "$tmp"

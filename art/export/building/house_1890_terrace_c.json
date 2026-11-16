@@ -74,7 +74,7 @@
  ],
  "vertex_color": true,
  "textures": 39,
- "bytes": 71018384,
+ "bytes": 71018448,
  "problems": [
   "footprint: 8.20 x 14.90 m does not fit 1 x 2 tiles with 0.5 m margin (7.0 x 15.0 m)"
  ],
@@ -88,7 +88,7 @@
   "coverage": 0.526,
   "area_m2": 1778.76,
   "borrowed_faces": 13056,
-  "seconds": 7.5,
+  "seconds": 7.6,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -114,7 +114,7 @@
  "made_by": "art/blender/village",
  "suggested_age": 0.62,
  "paint": {
-  "era": 0
+  "era": 10
  },
  "height_m": 10.39,
  "era": 1890,

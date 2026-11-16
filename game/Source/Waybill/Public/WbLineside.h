@@ -58,6 +58,7 @@ private:
 	 *  32 km region were a quarter of a second at every piece of track placed). Interesting: all of them, in tile order. */
 	TArray<TArray<FIntPoint>> ChunkTiles;
 	TArray<FIntPoint> Interesting;
+	bool bPlansLogged = false;   // perf-cpu: the bridges' plans are logged on the first build only
 	int32 TilesW = 0, TilesH = 0;
 public:
 	void RefreshTiles(const wb::Map& Map, const wb::Map* Older);

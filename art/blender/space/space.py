@@ -206,6 +206,9 @@ def build_crane():
         c = c * (1.0 - soot) + np.array(srgb("#3A3633")) * soot
         # rain and handling grime: a faint cool film, uneven
         c = c * (0.94 + 0.06 * _streak(t, z * 3.0, 3.0, 7.0))
+        # panels: each barrel section and each of its twelve skins a touch different (repairs, a repainted skin)
+        pr = random.Random(int((t % TAU) / TAU * 12) * 131 + int(max(z - 2.6, 0.0) / 2.4) * 7)
+        c = c * (0.955 + 0.06 * pr.random())
         return tuple(c)
 
     prof = [(R1 + 0.14, 0.0), (R1 + 0.14, 0.35), (R1 + 0.06, 1.2), (R1, 2.6)]

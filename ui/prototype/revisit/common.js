@@ -12,6 +12,7 @@ const SCENES = {
   build:   { img: 'img/bg_calm.jpg', places: [], from: null, to: null, pointer: null },
   train:   { img: 'img/bg_calm.jpg', places: [] },
   newgame: { img: 'img/bg_calm.jpg',  places: [] },
+  vehicles: { img: 'img/bg_calm.jpg', places: [] },
 };
 if (window.SCENE_POS) { for (const k in window.SCENE_POS) Object.assign(SCENES[k], window.SCENE_POS[k]); }
 

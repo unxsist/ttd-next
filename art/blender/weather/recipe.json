@@ -193,7 +193,7 @@
      "canvas": ["#C9A04A", "#B86A4A", "#7A8A6A", "#2E5A5A", "#D8D0C0", "#D86A5A", "#2E4A8A", "#8A7A64"],
      "iron": ["#3A3C3E", "#3A3C3E", "#8A8A80", "#2E5A5A", "#B86A4A", "#3A3C3E", "#7A8A6A", "#3A3C3E"],
      "panel_a": ["#B86A4A", "#7A8A6A", "#C9A04A", "#2E4A8A", "#B8A88A", "#D86A5A", "#2E5A5A", "#A89A80"],
-     "panel_b": ["#D4CEC2", "#D4CEC2", "#B8A88A", "#D4CEC2", "#3A3C3E", "#D4CEC2", "#B8A88A", "#D4CEC2"],
+     "panel_b": ["#D4CEC2", "#8A9A7A", "#C98A5A", "#5A7A8A", "#3A3C3E", "#B8A070", "#A85A4A", "#6A8A6A"],
      "garage": ["#B8A88A", "#3A3C3E", "#7A8A6A", "#B86A4A", "#2E5A5A", "#C9A04A", "#8A8A80", "#B8A88A"],
      "accent": ["#C9A04A", "#B86A4A", "#2E5A5A", "#7A8A6A", "#2E4A8A", "#D86A5A", "#B8A88A", "#3A3C3E"],
      "trim": ["#D4CEC2", "#D8D2C6", "#C9C4B8", "#D4CEC2", "#CFC8BA", "#D4CEC2", "#C9C4B8", "#D8D2C6"],

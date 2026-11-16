@@ -817,9 +817,9 @@ void FWbUi::SnackDo(const FString& Do)
 	else if (Do.StartsWith(TEXT("tool:"))) { SetTool(Do.Mid(5)); }
 }
 
-void FWbUi::ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds)
+void FWbUi::ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds, const FString& Do)
 {
-	Snack.Do.Reset();
+	Snack.Do = Do;      // night 4: what the action button does ("depot:<id>" opens it, "tool:<id>" takes the tool)
 	Snack.bOn = true; Snack.At = Now; Snack.LeaveAt = -1.0; Snack.Seconds = Seconds;
 	WbAudio::Ui(IconKind == 2 ? EWbSound::Confirm : (IconKind == 0 ? EWbSound::Warn : EWbSound::Tick));   // sound
 	Snack.Icon = Icon; Snack.IconKind = IconKind; Snack.Text = Text; Snack.Detail = Detail; Snack.Action = Action; Snack.ActionKey = ActionKey;

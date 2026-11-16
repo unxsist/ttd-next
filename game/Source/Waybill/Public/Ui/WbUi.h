@@ -619,7 +619,7 @@ public:
 	/** The game sets this to make the main camera follow a vehicle (or stop). */
 	TFunction<void(const FString& VehicleId, bool bOn)> OnFollow;
 	void ShowNews();
-	void ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds = 7.0f);
+	void ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds = 7.0f, const FString& Do = FString());
 	void ShowWhy(const FString& What, const FWbRect* Anchor, const FVector2f* At = nullptr);
 	void ShowTipNow(const FWbRect& R, const FWbTip& T);
 	void OpenMenu(const TArray<FString>& Items, const FWbRect& Anchor, const TCHAR* Tag = TEXT(""));

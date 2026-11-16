@@ -9,6 +9,7 @@
 #include "WbCamera.h"
 #include "WbBuild.h"
 #include "Ui/WbUiEvents.h"
+#include "Ui/WbUiLang.h"
 #include "WbCommon.h"
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
@@ -2020,8 +2021,8 @@ void UWbUiSubsystem::SayWhatWasBuilt()
 			if (A && (!WasA || *A > *WasA))
 			{
 				const FWbVmDepot* Hangar = M.Depots.FindByPredicate([](const FWbVmDepot& Dp) { return Dp.Mode == 3; });
-				Ui->ShowSnack(TEXT("airport"), 1, WbT(TEXT("Airport built")), WbT(TEXT("Aircraft are bought at its hangar and fly between airports.")), WbT(TEXT("Buy an aircraft")), Ui->KeyText(TEXT("win.trains")), 12.0f);
-				if (Hangar) { Ui->Snack.Do = TEXT("depot:") + Hangar->Id; }
+				Ui->ShowSnack(TEXT("airport"), 1, WbT(TEXT("Airport built")), WbT(TEXT("Aircraft are bought at its hangar and fly between airports.")), WbT(TEXT("Buy an aircraft")), Ui->KeyText(TEXT("win.trains")), 12.0f,
+					Hangar ? TEXT("depot:") + Hangar->Id : FString());
 				break;
 			}
 			const int32* Q = Quays.Find(St.Id); const int32* WasQ = KnownQuays.Find(St.Id);
@@ -2029,8 +2030,7 @@ void UWbUiSubsystem::SayWhatWasBuilt()
 			{
 				const FWbVmDepot* Yard = M.Depots.FindByPredicate([](const FWbVmDepot& Dp) { return Dp.Mode == 2; });
 				Ui->ShowSnack(TEXT("dock"), 1, WbT(TEXT("Quay built")), Yard ? WbT(TEXT("Ships load and unload here. They are bought at your shipyard.")) : WbT(TEXT("Ships load and unload here. Build a shipyard to buy ships.")),
-					Yard ? WbT(TEXT("Buy a ship")) : WbT(TEXT("Build a shipyard")), FString(), 12.0f);
-				Ui->Snack.Do = Yard ? TEXT("depot:") + Yard->Id : FString(TEXT("tool:water.shipyard"));
+					Yard ? WbT(TEXT("Buy a ship")) : WbT(TEXT("Build a shipyard")), FString(), 12.0f, Yard ? TEXT("depot:") + Yard->Id : FString(TEXT("tool:water.shipyard")));
 				break;
 			}
 		}
@@ -2042,8 +2042,7 @@ void UWbUiSubsystem::SayWhatWasBuilt()
 				{ TEXT("Road depot built"), TEXT("Buses and lorries are bought and kept here."), TEXT("Buy a bus or lorry") },
 				{ TEXT("Shipyard built"), TEXT("Ships are bought and kept here. They load at quays, not here."), TEXT("Buy a ship") } };
 			const int32 Mo = FMath::Clamp<int32>(Dp.Mode, 0, 2);
-			Ui->ShowSnack(Mo == 2 ? TEXT("ship_depot") : Mo == 1 ? TEXT("road_depot") : TEXT("depot"), 1, WbT(What[Mo][0]), WbT(What[Mo][1]), WbT(What[Mo][2]), Ui->KeyText(TEXT("win.trains")), 12.0f);
-			Ui->Snack.Do = TEXT("depot:") + Dp.Id;
+			Ui->ShowSnack(Mo == 2 ? TEXT("ship_depot") : Mo == 1 ? TEXT("road_depot") : TEXT("depot"), 1, WbT(What[Mo][0]), WbT(What[Mo][1]), WbT(What[Mo][2]), Ui->KeyText(TEXT("win.trains")), 12.0f, TEXT("depot:") + Dp.Id);
 			break;
 		}
 	}

@@ -261,3 +261,30 @@ nl: Gids uitzetten
 
 en: The guide is off
 nl: De gids staat uit
+
+en: Carry on from the end of your track until it reaches {B}. Right-click when it is there.
+nl: Ga verder vanaf het eind van je spoor tot het {B} bereikt. Klik rechts als het er is.
+
+en: Track laid.
+nl: Spoor ligt er.
+
+en: A station in {A}.
+nl: Een station in {A}.
+
+en: Two stations: now somewhere to keep trains.
+nl: Twee stations: nu een plek voor je treinen.
+
+en: Depot built.
+nl: Depot gebouwd.
+
+en: Click an engine: it pulls the train.
+nl: Klik op een locomotief: die trekt de trein.
+
+en: Now add a few coaches: they carry the people.
+nl: Voeg nu een paar rijtuigen toe: daarin reizen de mensen.
+
+en: Click Buy. Then you choose where it runs.
+nl: Klik Kopen. Daarna kies je waar hij rijdt.
+
+en: Your train is on its way.
+nl: Je trein is onderweg.

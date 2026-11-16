@@ -78,18 +78,21 @@ xmouse ui:guide
 xclick
 wait 40
 jshot gd10_depot_window
-xmouse ui:stock:loco_express_a
+# the guide lights what to click: an engine, then the coaches it pulls
+xmouse ui:guide.lit
 xclick
-wait 6
-xmouse ui:stock:coach_a
+wait 20
+jshot gd10b_engine_in
+xmouse ui:guide.lit
 xclick
-wait 6
+wait 10
 xclick
-wait 6
+wait 10
+xmouse ui:guide.lit
 xclick
 wait 20
 jshot gd11_train_put_together
-xmouse ui:buy
+xmouse ui:guide.lit
 xclick
 wait 60
 expect guide line

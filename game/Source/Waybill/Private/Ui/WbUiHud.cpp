@@ -475,11 +475,11 @@ void FWbUi::LayoutHud()
 	// Direction J2: the dock floats at the bottom centre; the open category's cards stand above it and the tool's readout
 	// above them. The cards step aside while a plan is being dragged, so the strip and the profile come down to the dock.
 	DockTop = H - 18.0f - 52.0f;
-	const bool bDragging = ToolCount > 0 || ToolLine.bDragging;
+	const bool bDragging = ToolCount > 0 || ToolLine.bDragging || !LineEdit.IsEmpty();      // (and while a line is given its stops)
 	CardsShow = Anim(MakeId(TEXT("cards.anim")), !DockOpen.IsEmpty() && !bDragging ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	CardsTop = FMath::RoundToFloat(DockTop - (8.0f + 104.0f) * Theme.Ease(TEXT("ease-out"), CardsShow));
 	StripTop = CardsTop - 8.0f - 38.0f;
-	SnackTop = (Tool.IsEmpty() ? CardsTop : StripTop) - 8.0f - 32.0f;
+	SnackTop = (Tool.IsEmpty() && LineEdit.IsEmpty() ? CardsTop : StripTop) - 8.0f - 32.0f;
 	const float Side = 196.0f;
 	MiniRect = FWbRect(W - 16.0f - Side, H - 16.0f - Side, Side, Side);
 }

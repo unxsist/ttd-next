@@ -8,19 +8,26 @@
 //                     [--advance [--service per-mille] [--then years]]
 //                                                           the county without the player: its towns
 //                                                           decade by decade (docs/core/api.md 17.5)
+//   wb_headless joins <file.wbsave> --at x,y [--radius m] [--most n] [--content dir]
+//                                                           examples of every kind of road and track join near a point
 //   wb_headless water <file.wbsave> [--content dir]         a saved game's waterways: locks, quays, shipyards and
 //                                                           every ship with the water it floats on (map metres)
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "wb/command.h"
 #include "wb/api.h"
 #include "wb/mapfile.h"
 #include "wb/replay.h"
+#include "wb/road.h"
+#include "wb/track.h"
+#include "wb/track_curve.h"
 #include "wb/text.h"
 #include "wb/water.h"
 #include "wb/world.h"
@@ -71,6 +78,145 @@ int main(int argc, char** argv) {
     if (!wb::read_file(file.c_str(), text)) {
         std::fprintf(stderr, "cannot read %s\n", file.c_str());
         return 1;
+    }
+    if (mode == "joins") { // where roads and track meet other pieces: examples of every kind of join near a point
+        wb::Sim sim(content);
+        if (!sim.load_state(reinterpret_cast<const wb::u8*>(text.data()), text.size(), &err)) {
+            std::fprintf(stderr, "%s: %s\n", file.c_str(), err.c_str());
+            return 1;
+        }
+        const wb::Map& m = sim.world().map;
+        double cx = 0, cy = 0, r = 1500;
+        if (const char* at = option(argc, argv, "--at"); at != nullptr) std::sscanf(at, "%lf,%lf", &cx, &cy);
+        if (const char* rr = option(argc, argv, "--radius"); rr != nullptr) r = std::atof(rr);
+        const int most = option(argc, argv, "--most") ? std::atoi(option(argc, argv, "--most")) : 10;
+        struct Hit { double d; double x, y; std::string what; };
+        std::vector<std::vector<Hit>> kinds(21);
+        static const char* const names[21] = {"level crossing", "road bridge end", "tile road deck end", "dead end", "junction beside a chord",
+                                              "junction on a slope", "road class/surface change", "road on a slope (corners differ)", "slip link end",
+                                              "motorway", "rail bridge end", "tunnel portal", "station end", "points", "diamond crossing",
+                                              "diagonal track meets straight", "track formation rising", "junction beside junction", "road curve", "track curve", "street broken by a gap (dead ends back to back)"};
+        const auto add = [&](int k, double x, double y, const std::string& what) {
+            const double d = std::hypot(x - cx, y - cy);
+            if (d <= r) kinds[k].push_back({d, x, y, what});
+        };
+        const int x0 = std::max(1, static_cast<int>((cx - r) / 8)), x1 = std::min(m.width() - 2, static_cast<int>((cx + r) / 8));
+        const int y0 = std::max(1, static_cast<int>((cy - r) / 8)), y1 = std::min(m.height() - 2, static_cast<int>((cy + r) / 8));
+        const auto ends_of = [](wb::u8 track) { int n[4] = {0, 0, 0, 0}; for (int p = 0; p < wb::kPieceCount; ++p) if (track & (1u << p)) { ++n[wb::kPieceEndA[p]]; ++n[wb::kPieceEndB[p]]; } return n[0] > 1 || n[1] > 1 || n[2] > 1 || n[3] > 1; };
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                const wb::Tile& t = m.tile(x, y);
+                const double mx = x * 8.0 + 4, my = y * 8.0 + 4;
+                char b[160];
+                const int cls = wb::road_class(t.road), arms = wb::road_arm_count(t.road);
+                const bool sloped = m.tile_low(x, y) != m.tile_high(x, y);
+                if (cls != 0 && t.track != 0) { std::snprintf(b, sizeof b, "road %x track %x", t.road, t.track); add(0, mx, my, b); }
+                if (cls != 0 && (t.flags & wb::kTileRoadDeck) != 0)
+                    for (int e = 0; e < 4; ++e) {
+                        const wb::Tile& n = m.tile(x + wb::kEdgeDx[e], y + wb::kEdgeDy[e]);
+                        if ((t.road & (1u << e)) && (n.flags & wb::kTileRoadDeck) == 0) { std::snprintf(b, sizeof b, "edge %d level %d", e, t.bridge_level); add(2, mx, my, b); }
+                    }
+                if (cls != 0 && arms == 1) {
+                    const int e = wb::road_first_arm(t.road & 0xF);
+                    std::snprintf(b, sizeof b, "cls %d arm %d", cls, e);
+                    add(3, mx, my, b);
+                    // Another dead end on the same line beyond a short gap, its road going on the other way: a street broken in two.
+                    for (int k = 2; k <= 5; ++k) {
+                        const int gx = x - wb::kEdgeDx[e] * k, gy = y - wb::kEdgeDy[e] * k;
+                        if (!m.has_tile(gx, gy)) break;
+                        const wb::u16 g = m.tile(gx, gy).road;
+                        if (wb::road_class(g) == 0) continue;
+                        if (wb::road_arm_count(g) == 1 && wb::road_first_arm(g & 0xF) == ((e + 2) & 3) && (gx > x || gy > y)) {
+                            const wb::Tile& mid = m.tile(x - wb::kEdgeDx[e], y - wb::kEdgeDy[e]);
+                            std::snprintf(b, sizeof b, "to (%d, %d), %d tiles between; next: water %d track %x station %d flags %x", gx, gy, k - 1, wb::is_water(mid) ? 1 : 0, mid.track, mid.station, mid.flags);
+                            add(1 + 19, mx, my, b);
+                        }
+                        break;
+                    }
+                }
+                if (cls != 0 && arms >= 3) {
+                    for (int e = 0; e < 4; ++e) {
+                        if ((t.road & (1u << e)) == 0) continue;
+                        const wb::u16 n = m.tile(x + wb::kEdgeDx[e], y + wb::kEdgeDy[e]).road;
+                        const int ne = wb::road_edges(n);
+                        if (wb::road_arm_count(n) == 2 && ne != 5 && ne != 10) { std::snprintf(b, sizeof b, "arm %d to a chord", e); add(4, mx, my, b); }
+                        if (wb::road_arm_count(n) >= 3) { std::snprintf(b, sizeof b, "arm %d", e); add(17, mx, my, b); }
+                    }
+                    if (sloped) { std::snprintf(b, sizeof b, "low %d high %d", m.tile_low(x, y), m.tile_high(x, y)); add(5, mx, my, b); }
+                }
+                if (cls != 0 && arms == 2) {
+                    for (int e = 0; e < 2; ++e) { // E and S neighbours only (each pair once)
+                        const int ed = e == 0 ? 1 : 0;
+                        if ((t.road & (1u << ed)) == 0) continue;
+                        const wb::u16 n = m.tile(x + wb::kEdgeDx[ed], y + wb::kEdgeDy[ed]).road;
+                        if (wb::road_class(n) != 0 && wb::road_arm_count(n) == 2 && (wb::road_class(n) != cls || wb::road_surface(n) != wb::road_surface(t.road))) {
+                            std::snprintf(b, sizeof b, "%d/%d to %d/%d", cls, wb::road_surface(t.road), wb::road_class(n), wb::road_surface(n)); add(6, mx, my, b);
+                        }
+                    }
+                    if (sloped) { std::snprintf(b, sizeof b, "edges %d low %d high %d", wb::road_edges(t.road), m.tile_low(x, y), m.tile_high(x, y)); add(7, mx, my, b); }
+                }
+                if (cls == 5) add(9, mx, my, "motorway");
+                if (t.bridge != wb::kAxisNone)
+                    for (int e = 0; e < 4; ++e) {
+                        const wb::Tile& n = m.tile(x + wb::kEdgeDx[e], y + wb::kEdgeDy[e]);
+                        if (n.bridge == wb::kAxisNone && (((t.bridge == wb::kAxisNS) && (e == 0 || e == 2)) || ((t.bridge == wb::kAxisEW) && (e == 1 || e == 3)))) { std::snprintf(b, sizeof b, "edge %d level %d", e, t.bridge_level); add(10, mx, my, b); }
+                    }
+                if (t.tunnel != wb::kAxisNone)
+                    for (int e = 0; e < 4; ++e) {
+                        const wb::Tile& n = m.tile(x + wb::kEdgeDx[e], y + wb::kEdgeDy[e]);
+                        if (n.tunnel == wb::kAxisNone && (((t.tunnel == wb::kAxisNS) && (e == 0 || e == 2)) || ((t.tunnel == wb::kAxisEW) && (e == 1 || e == 3)))) { std::snprintf(b, sizeof b, "edge %d level %d", e, t.tunnel_level); add(11, mx, my, b); }
+                    }
+                if (t.station != 0 && t.track != 0)
+                    for (int e = 0; e < 4; ++e) {
+                        const wb::Tile& n = m.tile(x + wb::kEdgeDx[e], y + wb::kEdgeDy[e]);
+                        if (n.station == 0 && n.track != 0) { std::snprintf(b, sizeof b, "edge %d", e); add(12, mx, my, b); }
+                    }
+                if (t.track != 0 && ends_of(t.track)) {
+                    const bool diamond = (t.track & 3) == 3 || (t.track & 0x3C) == 0x3C || ((t.track & 0x0C) == 0x0C && false);
+                    std::snprintf(b, sizeof b, "track %x", t.track);
+                    add(diamond ? 14 : 13, mx, my, b);
+                } else if (t.track == 3 || t.track == ((1 << 2) | (1 << 4)) || t.track == ((1 << 3) | (1 << 5))) { std::snprintf(b, sizeof b, "track %x", t.track); add(14, mx, my, b); }
+                if (t.track != 0 && (t.track & 3) == 0)
+                    for (int e = 0; e < 4; ++e) {
+                        const wb::Tile& n = m.tile(x + wb::kEdgeDx[e], y + wb::kEdgeDy[e]);
+                        bool mine = false;
+                        for (int p = 0; p < wb::kPieceCount; ++p) if ((t.track & (1u << p)) && (wb::kPieceEndA[p] == e || wb::kPieceEndB[p] == e)) mine = true;
+                        if (mine && (n.track & 3) != 0) { std::snprintf(b, sizeof b, "edge %d", e); add(15, mx, my, b); }
+                    }
+                if (t.track != 0 && sloped) { std::snprintf(b, sizeof b, "formation %d level %d low %d high %d", t.formation, t.formation_level, m.tile_low(x, y), m.tile_high(x, y)); add(16, mx, my, b); }
+            }
+        for (const wb::RoadBridge& rb : m.road_bridges) {
+            char b[96];
+            std::snprintf(b, sizeof b, "A heading %d pieces %d a %d b %d top %d", rb.heading, rb.pieces, rb.a_mm, rb.b_mm, rb.top_mm);
+            add(1, rb.hx * 4.0, rb.hy * 4.0, b);
+        }
+        for (const wb::RoadLink& k : m.road_links) { char b[64]; std::snprintf(b, sizeof b, "A heading %d", k.heading); add(8, k.ax * 4.0, k.ay * 4.0, b); add(8, k.bx * 4.0, k.by * 4.0, "B"); }
+        for (const wb::TrackCurve& c : m.road_curves) { char b[64]; std::snprintf(b, sizeof b, "radius %d", c.radius_mm); add(18, c.hx * 4.0, c.hy * 4.0, b); }
+        for (const wb::TrackCurve& c : m.curves) { char b[64]; std::snprintf(b, sizeof b, "radius %d layer %d", c.radius_mm, c.layer); add(19, c.hx * 4.0, c.hy * 4.0, b); }
+        std::printf("year %d, around (%.0f, %.0f) m within %.0f m\n", static_cast<int>(sim.world().cal.year), cx, cy, r);
+        if (const char* half = option(argc, argv, "--tiles"); half != nullptr) { // the tiles round the point, north at the top:
+            // road: its arms (hex, S 1 E 2 N 4 W 8) and class; track pieces 't'; station 'S'; rail deck 'B'; tunnel 'U'; road deck 'D'
+            const int h = std::atoi(half), tx = static_cast<int>(cx / 8), ty = static_cast<int>(cy / 8);
+            std::printf("tiles x %d..%d (left to right), y %d..%d (top to bottom); each: road arms+class, then t/S/B/U/D or '.'\n", tx - h, tx + h, ty + h, ty - h);
+            for (int y = ty + h; y >= ty - h; --y) {
+                std::printf("%5d ", y);
+                for (int x = tx - h; x <= tx + h; ++x) {
+                    if (!m.has_tile(x, y)) { std::printf("    "); continue; }
+                    const wb::Tile& t = m.tile(x, y);
+                    const char k = t.bridge != wb::kAxisNone ? 'B' : t.tunnel != wb::kAxisNone ? 'U' : (t.flags & wb::kTileRoadDeck) ? 'D' : t.station ? 'S' : t.track ? 't' : '.';
+                    if (wb::road_class(t.road) != 0) std::printf(" %X%d%c", wb::road_edges(t.road), wb::road_class(t.road), k);
+                    else std::printf("  .%c", k);
+                }
+                std::printf("\n");
+            }
+        }
+        for (int k = 0; k < 21; ++k) {
+            std::sort(kinds[k].begin(), kinds[k].end(), [](const Hit& a, const Hit& b) { return a.d < b.d; });
+            std::printf("== %s: %zu\n", names[k], kinds[k].size());
+            for (std::size_t i = 0; i < kinds[k].size() && static_cast<int>(i) < most; ++i)
+                std::printf("   (%.0f, %.0f) m, %.0f m away: %s\n", kinds[k][i].x, kinds[k][i].y, kinds[k][i].d, kinds[k][i].what.c_str());
+        }
+        return 0;
     }
     if (mode == "water") {
         wb::Sim sim(content);

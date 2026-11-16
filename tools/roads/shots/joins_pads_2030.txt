@@ -1,0 +1,5 @@
+# joins (2026-11-16): town squares on slopes (grass through the paving) and pad seams. Showcase 2030 by Ivydale.
+shot curve   dur=6 look=14200,8140 dist=140 bearing=45 pitch=45 fov=15
+shot form    dur=6 look=13988,8932 dist=120 bearing=45 pitch=45 fov=15
+shot chordj  dur=6 look=14228,8164 dist=110 bearing=45 pitch=50 fov=15
+shot citymid dur=6 look=14276,8140 dist=400 bearing=45 pitch=40 fov=15

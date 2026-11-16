@@ -27,8 +27,13 @@ namespace wb { class Map; struct MapSnapshot; struct Plan; }
 class WAYBILL_API FWbRoadSurface
 {
 public:
-	struct FSample { FVector P = FVector::ZeroVector; FVector2D D = FVector2D(1, 0); double Dist = 0.0; };   // map metres; P.Z the road's height when on a deck
-	struct FLine { TArray<FSample> S; uint8 Cls = 2, Surface = 3; bool bDeck = false; bool bTown = false; };
+	/**
+	 * Map metres; P.Z the road's height when on a deck. joins: Grow widens the carriageway here by that much a side (kerbs and
+	 * footways move out with it), where a road meets one of another width (a class or surface change) and both ease to meet.
+	 */
+	struct FSample { FVector P = FVector::ZeroVector; FVector2D D = FVector2D(1, 0); double Dist = 0.0; float Grow = 0.0f; float Land = 0.0f; };   // Land: on a deck's last metres, how far it follows the land across its width
+	/** joins: NextCls/NextSurface: the kind of road that goes on from its start ([0]) and its end ([1]), 0 none (or a junction). */
+	struct FLine { TArray<FSample> S; uint8 Cls = 2, Surface = 3; bool bDeck = false; bool bTown = false; uint8 NextCls[2] = { 0, 0 }, NextSurface[2] = { 0, 0 }; };
 	/** Where a road meets a junction: the end of its centre line (at the junction's edge), pointing out of the junction. */
 	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bToJunction = false; };
 	/** RoadAround: bit k set when the neighbour tile in the k-th of eight directions (0 east, anticlockwise) is road. */
@@ -50,7 +55,18 @@ public:
 		// Which road tiles about the chunk are a town's street (a building within two tiles): only those stretches get a footway.
 		TArray<uint8> Town;
 		bool TownTile(int32 X, int32 Y) const { const int32 I = X - RX0, J = Y - RY0; if (Town.Num() != Road.Num()) { return true; } return I >= 0 && J >= 0 && I < RW && J < RH && Town[J * RW + I] != 0; }
+		// joins (2026-11-16): the level crossings about the chunk (two tiles beyond each side): tile X, Y and Z the track's way
+		// (1 north-south under a road running east-west, 2 east-west).
+		TArray<FIntVector> Crossings;
 	};
+
+	/**
+	 * joins (2026-11-16): how far a road rises over a level crossing at (X, Y)
+	 * (map metres): to just under the rail tops across the track's bed, easing back down to the land over a few metres
+	 * either side. AxisAt(TX, TY) says whether a tile is a level crossing (0 no, 1 track north-south, 2 east-west).
+	 * The road surfaces and the traffic on them take the same rise.
+	 */
+	static double CrossingRise(double X, double Y, TFunctionRef<int32(int32 TX, int32 TY)> AxisAt);
 
 	/**
 	 * roads-core's geometry (docs/core/api.md 24.3) as input, when the core has it: runs as lines, junctions with the

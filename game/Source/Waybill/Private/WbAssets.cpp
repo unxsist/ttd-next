@@ -1,4 +1,5 @@
 #include "WbAssets.h"
+#include "WbSimBridge.h"
 #include "WbCommon.h"
 
 #include "Engine/StaticMesh.h"
@@ -12,6 +13,27 @@ namespace
 	{
 		return (A && A->Num() >= 3) ? FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber()) : Default;
 	}
+}
+
+namespace
+{
+	// plan (buildings along diagonal streets): the bridge asks how big a building's art is (WbSimBridge.h). Find,
+	// not Resolve: Resolve fills a cache and the bridge may ask from the simulation's thread.
+	struct FRegisterBuildingHalfSize
+	{
+		FRegisterBuildingHalfSize()
+		{
+			FWbSimBridge::BuildingHalfSize() = [](FName TypeId, FName Asset, FVector2D& OutHalf)
+			{
+				const FWbAssetInfo* Info = FWbAssets::Get().Find(TypeId);
+				if (!Info) { Info = FWbAssets::Get().Find(Asset); }
+				if (!Info || !Info->BoundsM.IsValid) { return false; }
+				const FBox& B = Info->BoundsM;
+				OutHalf = FVector2D(FMath::Max(FMath::Abs(B.Min.X), FMath::Abs(B.Max.X)), FMath::Max(FMath::Abs(B.Min.Y), FMath::Abs(B.Max.Y)));
+				return true;
+			};
+		}
+	} GRegisterBuildingHalfSize;
 }
 
 FWbAssets& FWbAssets::Get()

@@ -364,3 +364,32 @@ object prop_town_bikes_a prop height 1
 object prop_town_planter_1965_a prop height 1
 object prop_town_playground_1965_a structure footprint 1 1 height 3
 object prop_town_allotment_a structure footprint 1 1 height 2
+
+# ---- art-town's modern city (night 4, batches 1 and 2): curtain-wall and concrete offices, glass and timber towers, landmark towers, colourful flats, a mall, detached and solar houses, wind turbines (structures: the rotor spins), street pieces ----
+object office_1962_curtain_a building footprint 4 2 height 36 population 120 accept 80 60 accepts goods 30 accepts paper 30 class 4 plot centre years 1958 1989
+object office_1968_curtain_b building footprint 3 3 height 57 population 200 accept 80 60 accepts goods 30 accepts paper 30 class 5 plot centre years 1962 1989
+object office_1975_concrete_a building footprint 3 3 height 70 population 220 accept 80 60 accepts goods 30 accepts paper 30 class 5 plot centre years 1968 1995
+object office_1984_brown_a building footprint 4 3 height 32 population 150 accept 80 60 accepts goods 30 accepts paper 30 class 4 plot centre years 1980 1999
+object office_2005_glass_a building footprint 4 3 height 44 population 180 accept 80 60 accepts goods 30 accepts paper 30 class 4 plot centre years 2000 2035
+object tower_2000_glass_b building footprint 2 2 height 56 population 110 accept 50 30 class 5 plot centre years 1995 2029
+object tower_2008_glass_c building footprint 3 3 height 120 population 260 accept 70 40 class 6 plot centre years 2005 0
+object tower_2015_landmark_a building footprint 4 4 height 152 population 380 accept 90 50 class 6 plot centre years 2010 0
+object tower_2035_slim_a building footprint 2 2 height 68 population 120 accept 50 25 class 5 plot centre years 2030 0
+object tower_2042_landmark_a building footprint 4 4 height 136 population 420 accept 90 50 class 6 plot centre years 2035 0
+object flats_2015_colour_a building footprint 4 2 height 26 population 70 accept 35 15 class 4 years 2005 0
+object flats_2020_colour_b building footprint 3 2 height 23 population 48 accept 25 10 class 3 years 2010 0
+object flats_2038_colour_a building footprint 4 2 height 28 population 70 accept 35 15 class 4 years 2030 0
+object mall_2000_a building footprint 6 4 height 15 population 40 accept 80 20 accepts goods 120 accepts flour 40 class 2 plot centre years 1995 0 per 20000 main_road
+object house_1985_detached_a building footprint 2 2 height 8 population 4 accept 8 4 class 1 years 1980 1999
+object house_2012_semi_a building footprint 2 2 height 9 population 7 accept 10 5 class 2 years 2005 0
+object house_2040_detached_a building footprint 2 2 height 9 population 4 accept 8 4 class 1 years 2035 0
+object prop_town_evcharge_a prop height 2
+object wind_turbine_1995_a structure footprint 1 1 height 84
+object wind_turbine_2025_a structure footprint 1 1 height 180
+object tower_1972_concrete_b building footprint 3 3 height 102 population 230 accept 80 60 accepts goods 30 accepts paper 30 class 5 plot centre years 1970 1995
+object tower_2024_glass_d building footprint 2 2 height 125 population 170 accept 60 30 class 6 plot centre years 2020 0
+object tower_2046_timber_b building footprint 2 2 height 92 population 160 accept 60 30 class 6 plot centre years 2035 0
+object office_2032_white_a building footprint 4 3 height 40 population 180 accept 80 60 accepts goods 30 accepts paper 30 class 4 plot centre years 2030 0
+object house_2032_solar_a building footprint 1 1 height 7 population 4 accept 8 4 class 1 years 2028 0
+object prop_town_bikeshare_a prop height 2
+object prop_town_planter_2030_a prop height 1

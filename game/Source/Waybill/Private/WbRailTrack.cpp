@@ -1,4 +1,5 @@
 #include "WbRailTrack.h"
+#include "WbProfile.h"
 #include "wb/present/vec.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -792,7 +793,7 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 			}
 		}
 	}
-	Flush(Owner);
+	{ WB_SCOPE(TrackFlush); Flush(Owner); }
 	Stats.BuildMs = (FPlatformTime::Seconds() - T0) * 1000.0;
 }
 

@@ -1,5 +1,6 @@
 #include "WbLineside.h"
 #include "WbRailSim.h"
+#include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbWeather.h"
 
@@ -132,7 +133,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 {
 	RefreshTiles(Map, Older);
 	const auto Ground = [&Site](double X, double Y) { return Site.GroundAt(X, Y); };
-	Fit.Begin(Map, Geometry);
+	{ WB_SCOPE(LinesideFit); Fit.Begin(Map, Geometry); }
 	Skip = Placed;
 	// A lever placed by the map brings its arm with it.
 	if (Skip.Contains(TEXT("prop_rail_point_lever"))) { Skip.Add(TEXT("prop_rail_point_lever_arm")); }
@@ -486,7 +487,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
-	Flush(Owner);
+	{ WB_SCOPE(LinesideFlush); Flush(Owner); }
 	if (Signals.Num() > 0)
 	{
 		if (UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, SignalArm, 0, true))

@@ -2,6 +2,9 @@
 #include "wb/present/why.h"
 
 #include "wb/present/pose.h"
+#include "wb/track.h"
+#include <unordered_set>
+#include <deque>
 
 FWbUiSimHost::FWbUiSimHost() = default;
 FWbUiSimHost::~FWbUiSimHost() = default;
@@ -124,3 +127,73 @@ std::string FWbUiSimHost::WhyWaiting(const wb::Snapshot& S, wb::u32 StationId, w
 bool FWbUiSimHost::PlaceCentre(const wb::Snapshot& S, wb::PlaceRef P, double& OutX, double& OutY) { return wb::present::place_centre(S, P, OutX, OutY); }
 std::string FWbUiSimHost::NewsFirstArrival(const wb::Snapshot& S, const wb::Event& E) { return wb::news_first_arrival(S, E); }
 void FWbUiSimHost::UpdateObjectChunks(wb::present::ObjectChunks& Chunks, const wb::Map& Map) { Chunks.update(Map); }
+
+namespace
+{
+	// Every directed piece reachable from Starts (both ways along each), and the tiles where the track ends.
+	void ReachTrack(const wb::Map& Map, const std::vector<wb::PieceRef>& Starts, std::unordered_set<wb::PieceRef>& Seen, std::vector<uint32_t>& Ends, size_t Cap)
+	{
+		std::deque<wb::PieceRef> Todo;
+		for (wb::PieceRef R : Starts)
+		{
+			for (wb::PieceRef D : { R, wb::ref_reverse(R) }) { if (Seen.insert(D).second) { Todo.push_back(D); } }
+		}
+		wb::RefList Next;
+		while (!Todo.empty() && Seen.size() < Cap)
+		{
+			const wb::PieceRef R = Todo.front();
+			Todo.pop_front();
+			Next.n = 0;
+			wb::successors(Map, R, Next);
+			if (Next.n == 0) { Ends.push_back(wb::ref_tile(R)); }
+			for (int i = 0; i < Next.n; ++i)
+			{
+				for (wb::PieceRef D : { Next.v[i], wb::ref_reverse(Next.v[i]) }) { if (Seen.insert(D).second) { Todo.push_back(D); } }
+			}
+		}
+	}
+}
+
+bool FWbUiSimHost::LostGap(const wb::Snapshot& S, uint32_t TrainId, double& OutX, double& OutY)
+{
+	if (!S.map) { return false; }
+	const wb::Map& Map = S.map->map;
+	const wb::present::TrainView* T = nullptr;
+	for (const wb::present::TrainView& V : S.trains) { if (V.id == TrainId) { T = &V; break; } }
+	if (!T || T->path.empty() || T->next_station == wb::kNoId) { return false; }
+	const wb::StationView* St = nullptr;
+	for (const wb::StationView& V : S.map->stations) { if (V.id == T->next_station) { St = &V; break; } }
+	if (!St) { return false; }
+	const size_t Cap = 400000;      // directed pieces: a big network, searched in a few milliseconds
+	std::unordered_set<wb::PieceRef> FromTrain, FromStation;
+	std::vector<uint32_t> TrainEnds, StationEnds;
+	ReachTrack(Map, { T->path[std::min<size_t>(T->head_idx, T->path.size() - 1)].ref }, FromTrain, TrainEnds, Cap);
+	std::vector<wb::PieceRef> Platforms;
+	for (uint32_t Tile : St->tiles)
+	{
+		const wb::Tile& Ti = Map.tile_at(Tile);
+		for (int p = 0; p < wb::kPieceCount; ++p) { if ((Ti.track & (1u << p)) != 0) { Platforms.push_back(wb::make_ref(Tile, wb::kLayerSurface, static_cast<wb::Piece>(p), 0)); } }
+	}
+	if (Platforms.empty()) { return false; }
+	ReachTrack(Map, Platforms, FromStation, StationEnds, Cap);
+	for (wb::PieceRef R : Platforms) { if (FromTrain.count(R) != 0) { return false; } }      // they join: no gap to show
+	if (TrainEnds.empty() || StationEnds.empty()) { return false; }
+	if (TrainEnds.size() > 4000) { TrainEnds.resize(4000); }
+	if (StationEnds.size() > 4000) { StationEnds.resize(4000); }
+	int64_t Best = -1;
+	uint32_t Ba = 0, Bb = 0;
+	for (uint32_t A : TrainEnds)
+	{
+		const int64_t Ax = Map.tile_x(A), Ay = Map.tile_y(A);
+		for (uint32_t B : StationEnds)
+		{
+			const int64_t Dx = Ax - Map.tile_x(B), Dy = Ay - Map.tile_y(B);
+			const int64_t D2 = Dx * Dx + Dy * Dy;
+			if (Best < 0 || D2 < Best) { Best = D2; Ba = A; Bb = B; }
+		}
+	}
+	const double Tile = wb::kTileMm / 1000.0;
+	OutX = ((Map.tile_x(Ba) + Map.tile_x(Bb)) * 0.5 + 0.5) * Tile;
+	OutY = ((Map.tile_y(Ba) + Map.tile_y(Bb)) * 0.5 + 0.5) * Tile;
+	return true;
+}

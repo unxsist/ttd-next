@@ -7,7 +7,13 @@
 // writes the saved games, makes the counties and their pictures, and drifts the camera.
 #include "Ui/WbUi.h"
 #include "WbLoading.h"
+#include "Ui/WbUiLang.h"
 #include "ImageUtils.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
 #include "Engine/Texture2D.h"
 #include "WbCommon.h"
 #include "WbGraphics.h"
@@ -47,16 +53,8 @@ namespace
 	// The overall preset is a row of this table; anything else reads Custom. Shadows, light, cover, life, edges, distance, textures.
 	const int32 Presets[4][7] = { { 0, 0, 0, 0, 0, 0, 0 }, { 1, 1, 1, 1, 1, 1, 1 }, { 2, 2, 2, 2, 2, 2, 2 }, { 3, 3, 3, 3, 3, 3, 3 } };
 
-	/** Camera keys and the options of a tool in hand share Q W E R by design; everything else must differ. */
-	bool KeysClash(const FName A, const FName B)
-	{
-		const FString Sa = A.ToString(), Sb = B.ToString();
-		const bool bCamA = Sa.StartsWith(TEXT("cam.")), bCamB = Sb.StartsWith(TEXT("cam.")), bOptA = Sa.StartsWith(TEXT("opt.")), bOptB = Sb.StartsWith(TEXT("opt."));
-		// Turning a station or depot shares its key with the camera and with the fourth option (those tools have fewer).
-		const bool bRot = Sa == TEXT("opt.rotate") || Sb == TEXT("opt.rotate");
-		if (bRot && bOptA && bOptB) { return false; }
-		return !((bCamA && bOptB) || (bOptA && bCamB));
-	}
+	/** Night 4: no key does two things, anywhere (docs/ui/keys.md): every pair of actions clashes on one key. */
+	bool KeysClash(const FName A, const FName B) { return A != B; }
 }
 
 // ------------------------------------------------------------------------------------------------ keys
@@ -95,21 +93,15 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("mode.road")), TEXT("Road"), TEXT("Building"), EKeys::U },
 		{ FName(TEXT("mode.water")), TEXT("Water"), TEXT("Building"), EKeys::I },
 		{ FName(TEXT("mode.air")), TEXT("Air"), TEXT("Building"), EKeys::O },
-		{ FName(TEXT("opt.1")), TEXT("Option 1 of the tool in hand"), TEXT("Building"), EKeys::Q },
-		{ FName(TEXT("opt.2")), TEXT("Option 2 of the tool in hand"), TEXT("Building"), EKeys::W },
-		{ FName(TEXT("opt.3")), TEXT("Option 3 of the tool in hand"), TEXT("Building"), EKeys::E },
-		{ FName(TEXT("opt.4")), TEXT("Option 4 of the tool in hand"), TEXT("Building"), EKeys::R },
-		{ FName(TEXT("opt.5")), TEXT("Option 5 of the tool in hand"), TEXT("Building"), EKeys::T },
-		{ FName(TEXT("opt.rotate")), TEXT("Turn a station or depot before placing it"), TEXT("Building"), EKeys::R },
-		{ FName(TEXT("opt.straight")), TEXT("Hold for a road with one corner"), TEXT("Building"), EKeys::LeftShift },
-		{ FName(TEXT("build.shape")), TEXT("Track and road: straight first or slant first"), TEXT("Building"), EKeys::W },
-		{ FName(TEXT("build.height")), TEXT("Track: follow the land, keep level, or no bridges or tunnels"), TEXT("Building"), EKeys::E },
-		{ FName(TEXT("build.grade")), TEXT("Track: the steepest gradient"), TEXT("Building"), EKeys::G },
+		// The camera's keys are never a tool's; a tool's keys are letters nothing else uses (docs/ui/keys.md). Shift+K and
+		// Shift+M are the second choice of K and M.
+		{ FName(TEXT("build.shape")), TEXT("Turn a station, depot or airport; the shape of track or road"), TEXT("Building"), EKeys::T },
+		{ FName(TEXT("build.height")), TEXT("Track: follow the land, keep level, no bridges or tunnels (Shift: the gradient)"), TEXT("Building"), EKeys::K },
+		{ FName(TEXT("build.tracks")), TEXT("Track: single or double (Shift: signals with it)"), TEXT("Building"), EKeys::M },
+		{ FName(TEXT("build.option")), TEXT("The tool's next choice (size, kind, one way or both)"), TEXT("Building"), EKeys::Tab },
 		{ FName(TEXT("build.raise")), TEXT("While dragging: raise the end"), TEXT("Building"), EKeys::PageUp },
 		{ FName(TEXT("build.lower")), TEXT("While dragging: lower the end"), TEXT("Building"), EKeys::PageDown },
-		{ FName(TEXT("build.fix")), TEXT("Take the fix the tool offers"), TEXT("Building"), EKeys::F },
-		{ FName(TEXT("build.tracks")), TEXT("Track: single or double"), TEXT("Building"), EKeys::Q },
-		{ FName(TEXT("build.signals")), TEXT("Track: signals laid with it"), TEXT("Building"), EKeys::R },
+		{ FName(TEXT("build.fix")), TEXT("Take the fix the tool offers"), TEXT("Building"), EKeys::Enter },
 		{ FName(TEXT("win.trains")), TEXT("Buy trains"), TEXT("Windows"), EKeys::V },
 		{ FName(TEXT("win.lines")), TEXT("Lines"), TEXT("Windows"), EKeys::L },
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },
@@ -491,6 +483,23 @@ void FWbUi::DrawMainMenu()
 	Arrive(420.0f);
 	HLine(20.0f, H - 41.0f, 359.0f, P->Line);
 	D.TextBox(30.0f, H - 28.0f, 16.0f, Version, FWbFont::W(400, 11.0f), P->Text3);
+	// Night 4: the language at the foot of the first screen, each in its own name, one click (also in Settings).
+	{
+		float Lx = 359.0f + 20.0f;
+		const TArray<TPair<FString, FString>>& Langs = WbLanguages();
+		for (int32 l = Langs.Num() - 1; l >= 0; --l)
+		{
+			const FWbFont Fl = FWbFont::W(WbLanguage() == Langs[l].Key ? 600 : 400, 11.0f);
+			FString Shown;
+			const float Tw = D.TextW(Langs[l].Value, Fl);
+			Lx -= Tw + 12.0f;
+			const FWbRect Lr(Lx, H - 30.0f, Tw + 8.0f, 20.0f);
+			bool bLh = false;
+			Mark(TEXT("lang:") + Langs[l].Key, Lr);
+			if (Click(MakeId(MakeId(TEXT("main.lang")), uint32(l)), Lr, &bLh) && WbLanguage() != Langs[l].Key) { Set.Language = l; SettingsChanged(2); }
+			D.TextBox(Lr.X + 4.0f, Lr.Y + 2.0f, 16.0f, Langs[l].Value, Fl, WbLanguage() == Langs[l].Key ? P->AccentText : bLh ? P->Text : P->Text3);
+		}
+	}
 	D.PopXf();
 	EndSurface();
 	if (Do != 0) { MenuDo(Do); }
@@ -813,6 +822,13 @@ void FWbUi::DrawSettings()
 	}
 	else if (SettingsTab == 2)
 	{
+		// Night 4: the language, first (each language in its own name, so anyone finds theirs).
+		{
+			TArray<FString> LangNames;
+			for (const TPair<FString, FString>& Lg : WbLanguages()) { LangNames.Add(Lg.Value); }
+			int32 LangAt = Set.Language >= 0 ? Set.Language : (WbLanguage() == TEXT("nl") ? 1 : 0);
+			if (SegRow(TEXT("set.lang"), TEXT("Language"), nullptr, LangNames, LangAt, false)) { Set.Language = LangAt; bChanged = true; }
+		}
 		// The size changes when the slider is let go: an interface that resizes under the hand cannot be dragged.
 		int32 Shown = ScaleDrag >= 0 ? ScaleDrag : Set.ScalePct;
 		if (SliderRow(TEXT("set.scale"), TEXT("Interface size"), TEXT("From 75% to 150%. 100% is tuned for a 1440p monitor."), Shown, 75, 150, 5, TEXT("%"))) { ScaleDrag = Shown; }
@@ -842,11 +858,19 @@ void FWbUi::DrawSettings()
 		{
 			const FString IdStr = Def.Id.ToString();
 			FString Label = Def.Label;
-			if (IdStr.StartsWith(TEXT("tool.")))
+			// A mode's n-th tool is named per mode now.
+			if (IdStr.StartsWith(TEXT("tool.")) && IdStr.Mid(5).IsNumeric())
 			{
 				const int32 N = FCString::Atoi(*IdStr.Mid(5));
-				if (N > Model.Tools.Num()) { continue; }
-				Label = Model.Tools[N - 1].Name;
+				TArray<FString> Names;
+				static const TCHAR* const Modes[] = { TEXT("rail"), TEXT("road"), TEXT("water"), TEXT("air") };
+				for (const TCHAR* Mo : Modes)
+				{
+					const TArray<int32> Mine = ModeTools(Mo);
+					if (N >= 1 && Mine.IsValidIndex(N - 1) && Model.Tools.IsValidIndex(Mine[N - 1])) { Names.Add(Model.Tools[Mine[N - 1]].Name); }
+				}
+				if (Names.Num() == 0) { continue; }      // no mode has an n-th tool in this game
+				Label = FString::Join(Names, TEXT(", "));
 			}
 			if (!Group || FCString::Strcmp(Group, Def.Group) != 0)
 			{
@@ -888,6 +912,7 @@ void FWbUi::DrawSettings()
 		if (SelectRow(TEXT("set.autosave"), TEXT("Save automatically"), TEXT("Autosaves are kept apart from your own saves; the last three stay."), AutoNames, AutoAt)) { Set.AutosaveMonths = Autos[AutoAt]; bChanged = true; }
 		static const TArray<FString> Speeds = { TEXT("Paused"), TEXT("Normal"), TEXT("Fast") };
 		bChanged |= SegRow(TEXT("set.startspeed"), TEXT("Speed when a game opens"), nullptr, Speeds, Set.StartSpeed, true);
+		bChanged |= SwitchRow(TEXT("set.guide"), TEXT("Guide"), TEXT("Shows the next step while you learn the game."), Set.bGuide);
 		static const TArray<FString> UnitNames = { TEXT("km/h, metres"), TEXT("mph, yards") };
 		bChanged |= SegRow(TEXT("set.units"), TEXT("Speeds and distances"), nullptr, UnitNames, Set.Units, true);
 	}
@@ -895,10 +920,10 @@ void FWbUi::DrawSettings()
 	{
 		bChanged |= SliderRow(TEXT("set.master"), TEXT("Everything"), nullptr, Set.Master, 0, 100, 5, TEXT("%"));
 		bChanged |= SliderRow(TEXT("set.music"), TEXT("Music"), nullptr, Set.Music, 0, 100, 5, TEXT("%"));
-		bChanged |= SliderRow(TEXT("set.effects"), TEXT("Effects"), TEXT("Trains, building and the interface."), Set.Effects, 0, 100, 5, TEXT("%"));
+		bChanged |= SliderRow(TEXT("set.effects"), TEXT("Effects"), TEXT("Vehicles, building and the interface."), Set.Effects, 0, 100, 5, TEXT("%"));
 		bChanged |= SliderRow(TEXT("set.ambience"), TEXT("Ambience"), TEXT("Towns, weather, birds."), Set.Ambience, 0, 100, 5, TEXT("%"));
 		HLine(Page.X, Y, Page.W, P->Line);
-		D.TextBox(Lx, Y + 12.0f, 16.0f, TEXT("100% is the mix as it was made. There is no music yet: its level is kept for it."), FHint, P->Text3);
+		D.TextBox(Lx, Y + 12.0f, 16.0f, TEXT("100% is the mix as it was made."), FHint, P->Text3);
 		Y += 40.0f;
 	}
 	SettingsContentH = Y + SettingsScroll - Page.Y;
@@ -936,13 +961,50 @@ void FWbUi::DrawSettings()
 
 // ------------------------------------------------------------------------------------------------ new game
 
+void FWbUi::ReadShowcases()
+{
+	bShowcasesRead = true;
+	Showcases.Reset();
+	const FString Dir = Wb::DataDir() / TEXT("content") / TEXT("showcase");
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("showcase_*.json")), true, false);
+	for (const FString& F : Files)
+	{
+		FString Text;
+		TSharedPtr<FJsonObject> J;
+		if (!FFileHelper::LoadFileToString(Text, *(Dir / F)) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), J) || !J.IsValid()) { continue; }
+		FShowcase S;
+		S.Year = int32(J->GetNumberField(TEXT("year")));
+		J->TryGetStringField(TEXT("title"), S.Title);
+		FString Save;
+		if (!J->TryGetStringField(TEXT("save"), Save) || !FPaths::FileExists(Dir / Save)) { continue; }      // no save: no card
+		S.Json = Dir / F;
+		// The picture: the save's own, else 2d's painting of the era (game/Content/Ui/Showcase), else the era's loading picture.
+		FString Pic;
+		J->TryGetStringField(TEXT("picture"), Pic);
+		// 2d's paintings are one per era (1850 1905 1935 1965 1995 2030); a showcase of 1852 takes the nearest.
+		static const int32 PaintedEras[] = { 1850, 1905, 1935, 1965, 1995, 2030 };
+		int32 Era = PaintedEras[0];
+		for (int32 E : PaintedEras) { if (FMath::Abs(E - S.Year) < FMath::Abs(Era - S.Year)) { Era = E; } }
+		const FString Painted = FWbUiTheme::Dir() / TEXT("Showcase") / FString::Printf(TEXT("showcase_%d.jpg"), Era);
+		S.Picture = FPaths::FileExists(Painted) ? Painted : !Pic.IsEmpty() && FPaths::FileExists(Dir / Pic) ? Dir / Pic : FWbLoading::EraPicture(S.Year);
+		Showcases.Add(MoveTemp(S));
+	}
+	Showcases.Sort([](const FShowcase& A, const FShowcase& B) { return A.Year < B.Year; });
+	UE_LOG(LogTemp, Display, TEXT("LogWb: interface: %d showcase games in %s"), Showcases.Num(), *Dir);
+}
+
 void FWbUi::DrawNewGame()
 {
 	// One screen: the company, the county (the 4 km decades county, Marlvale, Hollowbrook, or a county from a seed),
 	// when it begins (any year from 1850 to 2050, with the eras' presets; Hollowbrook stays in spring 1905), how it
 	// plays (the tier) and how fast its years go.
 	bool bClose = false;
-	const FWbRect Body = BeginModal(TEXT("New game"), TEXT("plus"), 1310.0f, 470.0f, 45.0f, &bClose);
+	if (!bShowcasesRead) { ReadShowcases(); }
+	// Night 4: under the county and the rules, a row of games already running (fleet's showcase saves), one per era.
+	const float ShowH = Showcases.Num() > 0 ? 186.0f : 0.0f;
+	const FWbRect Body0 = BeginModal(TEXT("New game"), TEXT("plus"), 1310.0f, 470.0f + ShowH, 45.0f, &bClose);
+	const FWbRect Body(Body0.X, Body0.Y, Body0.W, 470.0f);
 	const FWbFont FHead = FWbFont::W(600, 11.0f, 0.01f), FCap = FWbFont::W(400, 11.0f), FT = FWbFont::W(600, 13.0f), FBody = FWbFont::W(400, 13.0f);
 	const float ColW = 870.0f;
 	FWbUiAction Ask;
@@ -1244,6 +1306,43 @@ void FWbUi::DrawNewGame()
 		}
 	}
 	// ---- foot ----
+	// ---- the showcase: a company already running in each era, to look around (fleet's saves) ----
+	int32 ShowPick = -1;
+	if (Showcases.Num() > 0)
+	{
+		const float Sy = Body.B();
+		HLine(Body.X, Sy, Body.W, P->Line);
+		const float X = Body.X + 10.0f, Wd = Body.W - 20.0f;
+		D.TextBox(X, Sy + 8.0f, 20.0f, TEXT("Showcase"), FHead, P->Text2);
+		D.TextBox(X + D.TextW(TEXT("Showcase"), FHead) + 10.0f, Sy + 8.0f, 20.0f, TEXT("A company already running, in every era: open one and look around."), FCap, P->Text3);
+		const int32 N = FMath::Max(Showcases.Num(), 6);
+		const float CardW = (Wd - 8.0f * (N - 1)) / N, CardH = 140.0f;
+		for (int32 k = 0; k < Showcases.Num(); ++k)
+		{
+			FShowcase& S = Showcases[k];
+			const FWbRect Card(X + (CardW + 8.0f) * k, Sy + 34.0f, CardW, CardH);
+			const uint32 Id = MakeId(MakeId(TEXT("ng.show")), uint32(S.Year));
+			Mark(FString::Printf(TEXT("showcase %d"), S.Year), Card);
+			bool bHover = false, bHeld = false;
+			if (Click(Id, Card, &bHover, &bHeld)) { ShowPick = k; }
+			if (!S.Tex.IsValid() && !S.Picture.IsEmpty()) { S.Tex.Reset(FImageUtils::ImportFileAsTexture2D(S.Picture)); if (!S.Tex.IsValid()) { S.Picture.Reset(); } }
+			D.Fill(Card, P->Well, 4.0f);
+			if (S.Tex.IsValid())
+			{
+				const float Ar = float(S.Tex->GetSizeX()) / FMath::Max(1.0f, float(S.Tex->GetSizeY()));
+				const float Lift = bHeld ? 0.85f : 1.0f;
+				D.Image(S.Tex.Get(), Card, FWbCol(Lift, Lift, Lift, 1), CoverUV(Ar, Card.W / Card.H), FVector4f(4, 4, 4, 4), true);
+			}
+			// the year and the title over a dark foot, as on the loading screen
+			const FWbRect Shade(Card.X, Card.B() - 52.0f, Card.W, 52.0f);
+			D.FillR(Shade, FWbCol(0.0f, 0.0f, 0.0f, 0.55f), FVector4f(0, 0, 4, 4));
+			D.TextBox(Card.X + 10.0f, Shade.Y + 5.0f, 22.0f, FString::FromInt(S.Year), FWbFont::W(700, 17.0f), P->OnImageText);
+			D.TextBox(Card.X + 10.0f, Shade.Y + 28.0f, 16.0f, S.Title.IsEmpty() ? FString() : S.Title, FWbFont::W(500, 11.0f), P->OnImageText.MulA(0.85f), Card.W - 20.0f, 0.0f);
+			const float Glow = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
+			D.Stroke(Card, bHover ? P->Accent.MulA(0.5f + 0.5f * Glow) : P->LineStrong, 4.0f, bHover ? 2.0f : 1.0f);
+			if (bHover) { Tip(Card, FWbTip{ FString::Printf(TEXT("Showcase, %d"), S.Year), FString(), TEXT("Opens a copy among your saved games: play on from there, or just look around.") }); }
+		}
+	}
 	const FWbRect Foot = ModalFoot;
 	const float BackW = BtnWidth(TEXT("Back"), nullptr, TEXT("Esc"));
 	const bool bBack = Btn(MakeId(TEXT("ng.back")), FWbRect(Foot.X + 8.0f, Foot.Y + 10.0f, BackW, 26.0f), TEXT("Back"), nullptr, EWbBtn::Ghost, nullptr, TEXT("Esc")) || bClose;
@@ -1260,7 +1359,15 @@ void FWbUi::DrawNewGame()
 	D.TextBox(Foot.X, Foot.Y + 15.0f, 16.0f, FootNote, FCap, P->Text3, StartR.X - 6.0f - Foot.X, 1.0f);
 	EndModal();
 	if (Ask.Type != EWbAct::None && OnAction) { FString Unused; OnAction(Ask, Unused); }
-	if (bStart)
+	if (ShowPick >= 0)
+	{
+		FWbUiAction A;
+		A.Type = EWbAct::Load;
+		A.A = TEXT("showcase");
+		A.Text = Showcases[ShowPick].Json;
+		Act(A);
+	}
+	else if (bStart)
 	{
 		FWbUiAction A;
 		A.Type = EWbAct::NewGame;

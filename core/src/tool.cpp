@@ -2242,7 +2242,8 @@ Node ref_exit_node(const Map& map, PieceRef r) {
 }
 } // namespace
 
-Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why) {
+namespace {
+Command passing_loop_once(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why) {
     Command none = cmd::lay_track({});
     none.company = options.company;
     const auto fail = [&](const char* text) {
@@ -2291,15 +2292,27 @@ Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRe
             // Points at each end: the loop leaves and rejoins the line at 45 degrees; no turn on it over 45.
             bool ok = true;
             Node at = node[0];
-            int last = -1;
+            int last = -1, first = -1;
             for (std::size_t k = 0; k < all.size() && ok; ++k) {
                 const int h = heading_of(at, all[k]);
                 ok = h >= 0 && (last < 0 || heading_turn(static_cast<u32>(last), static_cast<u32>(h)) != 2);
                 if (k == 0) ok = ok && abs_of(heading_turn(static_cast<u32>(h_in), static_cast<u32>(h))) == 1;
+                if (k == 0) first = h;
                 last = h;
                 at = all[k].to;
             }
             ok = ok && abs_of(heading_turn(static_cast<u32>(last), static_cast<u32>(h_out))) == 1;
+            // And with the line beyond its ends: where the line bends at (or just past) the points, a loop that
+            // meets the stretch at 45 degrees may meet the bend at 90, a way no train can take (the line's own
+            // track between the points being one-way the other way, trains had no route at all).
+            if (ok) {
+                RefList after;
+                successors(map, p[n - 1], after);
+                for (int q = 0; q < after.n && ok; ++q) ok = heading_turn(static_cast<u32>(last), ref_heading(after.v[q])) != 2;
+                RefList before; // the pieces before `a`, directed away from it
+                successors(map, ref_reverse(p[0]), before);
+                for (int q = 0; q < before.n && ok; ++q) ok = heading_turn((ref_heading(before.v[q]) + 4u) & 7u, static_cast<u32>(first)) != 2;
+            }
             if (!ok) continue;
             route = all;
             joined = true;
@@ -2377,6 +2390,32 @@ Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRe
     out.a[5] = 0;
     if (why != nullptr) why->clear();
     return out;
+}
+} // namespace
+
+// The loop asked for, else trimmed a piece or a few at either end (points right at a bend of the line cannot
+// meet it within 45 degrees): the first that can be made.
+Command passing_loop(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why) {
+    std::string first_why;
+    const std::vector<PieceRef> p = track_path(map, a, b);
+    static constexpr int kTrim[][2] = {{0, 0}, {0, 1}, {1, 0}, {1, 1}, {0, 2}, {2, 0}, {2, 2}, {0, 3}, {3, 0}, {3, 3}};
+    for (const auto& t : kTrim) {
+        if (p.size() < 8 + static_cast<std::size_t>(t[0] + t[1]) && (t[0] + t[1]) > 0) break;
+        const PieceRef ta = p.empty() ? a : p[static_cast<std::size_t>(t[0])];
+        const PieceRef tb = p.empty() ? b : p[p.size() - 1 - static_cast<std::size_t>(t[1])];
+        std::string w1;
+        Command c = passing_loop_once(map, content, ta, tb, left, options, &w1);
+        if (!c.ext.empty()) {
+            if (why != nullptr) why->clear();
+            return c;
+        }
+        if (first_why.empty()) first_why = w1;
+        if (p.empty()) break;
+    }
+    if (why != nullptr) *why = first_why;
+    Command none = cmd::lay_track({});
+    none.company = options.company;
+    return none;
 }
 
 namespace {

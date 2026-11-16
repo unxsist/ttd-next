@@ -86,6 +86,95 @@ def shell(g, profile, segs, mat, colfn, theta0=0.0, cap_bottom=False, cap_top=Fa
     g.add(np.array(verts), faces, mat, np.array(cols), uv=uvs)
 
 
+# ---------------------------------------------------------------------------------------------------- traced marks
+MARKS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "art", "2d", "pass5", "space", "crane_marks", "crane_marks.png")
+CROP_WORD = (0.025, 0.17, 0.52, 0.43)      # x0, y0, x1, y1 as fractions, y from the top
+CROP_BIRD = (0.55, 0.1, 0.985, 0.5)
+_MASKS = {}
+
+
+def mark_mask(crop, cols):
+    """The dark shapes of 2d's Crane marks (GPT image) in a crop, sampled to a boolean grid `cols` wide, trimmed to the ink."""
+    key = (crop, cols)
+    if key in _MASKS:
+        return _MASKS[key]
+    import bpy
+    if not os.path.exists(MARKS):
+        print("space: marks not found:", MARKS)
+        _MASKS[key] = None
+        return None
+    im = bpy.data.images.load(MARKS, check_existing=True)
+    w, h = im.size
+    px = np.empty(w * h * 4, np.float32)
+    im.pixels.foreach_get(px)
+    a = px.reshape(h, w, 4)[::-1, :, 0]          # top row first
+    x0, y0, x1, y1 = crop
+    a = a[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
+    hh, ww = a.shape
+    rows = max(1, int(round(cols * hh / ww)))
+    ys = ((np.arange(rows) + 0.5) / rows * hh).astype(int)
+    xs = ((np.arange(cols) + 0.5) / cols * ww).astype(int)
+    m = a[ys[:, None], xs[None, :]] < 0.5
+    rr, cc = np.where(m.any(1))[0], np.where(m.any(0))[0]
+    m = m[rr[0]:rr[-1] + 1, cc[0]:cc[-1] + 1] if len(rr) else None
+    _MASKS[key] = m
+    return m
+
+
+def _rects(m):
+    """Runs of ink per row, joined down the rows while they stay the same: (c0, c1, r0, r1)."""
+    out, open_ = [], {}
+    for r in range(m.shape[0] + 1):
+        runs = set()
+        if r < m.shape[0]:
+            row = m[r]
+            d = np.diff(np.concatenate([[0], row.astype(np.int8), [0]]))
+            for c0, c1 in zip(np.where(d == 1)[0], np.where(d == -1)[0]):
+                runs.add((int(c0), int(c1)))
+        nxt = {}
+        for run, r0 in open_.items():
+            if run in runs:
+                nxt[run] = r0
+            else:
+                out.append((run[0], run[1], r0, r))
+        for run in runs:
+            if run not in nxt:
+                nxt[run] = r
+        open_ = nxt
+    return out
+
+
+def trace(g, mask, where, w, h, mat, col, step=0.4):
+    """The mask as thin geometry fitted into w x h (aspect kept, centred): where(s, t) -> (point, outward normal), s along the
+    reading direction 0..w, t up the letters 0..h. Runs are cut every `step` metres so they follow a curved surface."""
+    if mask is None:
+        return
+    rows, cols = mask.shape
+    sc = min(w / cols, h / rows)
+    s0, t0 = (w - cols * sc) / 2, (h - rows * sc) / 2
+    V, F = [], []
+    for (c0, c1, r0, r1) in _rects(mask):
+        a0, a1 = s0 + c0 * sc, s0 + c1 * sc
+        b0, b1 = t0 + (rows - r1) * sc, t0 + (rows - r0) * sc
+        n = max(1, int(math.ceil((a1 - a0) / step)))
+        k0 = len(V)
+        nrm = None
+        for i in range(n + 1):
+            sa = a0 + (a1 - a0) * i / n
+            for tb in (b0, b1):
+                p, nrm = where(sa, tb)
+                V.append(tuple(p))
+        for i in range(n):
+            q = k0 + 2 * i
+            f = (q, q + 2, q + 3, q + 1)
+            P = [np.array(V[j]) for j in f]
+            if np.dot(np.cross(P[1] - P[0], P[3] - P[0]), nrm) < 0:
+                f = tuple(reversed(f))
+            F.append(f)
+    if F:
+        g.add(np.array(V), F, mat, col)
+
+
 def _streak(t, z, scale=1.0, seed=0.0):
     """0..1 soot / grime streaks running up a body: high along a few angles, broken along the length."""
     a = NZ.fbm(np.array([[math.cos(t) * 3.0 * scale + seed, math.sin(t) * 3.0 * scale, z * 0.04]], np.float32), 3)[0]
@@ -169,6 +258,20 @@ def build_crane():
     # the fairing's seam (two halves) and its separation rail
     for s in (-1, 1):
         g.box((s * (RF + 0.005) - 0.025, -0.03, Z_S2 + 1.7), (s * (RF + 0.005) + 0.025, 0.03, 66.0), "m_air_paint_crane", tuple(np.array(CREAM) * 0.8))
+
+    # the name up stage 1 (reading upward, as on real launchers) on the -Y and +Y sides, and the bird on the fairing
+    word = mark_mask(CROP_WORD, 300)
+    bird = mark_mask(CROP_BIRD, 220)
+    for th0 in (-math.pi / 2, math.pi / 2):
+        def on_body(sv, tv, th0=th0, r=R1 + 0.008, z0=7.0, hh=2.6):
+            th = th0 - (tv - hh / 2) / r
+            return (r * math.cos(th), r * math.sin(th), z0 + sv), (math.cos(th), math.sin(th), 0.0)
+        trace(g, word, on_body, 15.5, 2.6, "m_air_paint_crane", tuple(np.array(RED) * 0.95))
+
+        def on_fairing(sv, tv, th0=th0, r=RF + 0.008, zc=63.6, ww=3.6):
+            th = th0 + (sv - ww / 2) / r * (1 if th0 < 0 else -1)
+            return (r * math.cos(th), r * math.sin(th), zc - 0.9 + tv), (math.cos(th), math.sin(th), 0.0)
+        trace(g, bird, on_fairing, 3.6, 1.8, "m_air_paint_crane", tuple(np.array(RED) * 0.95))
 
     # the raceway: a conduit up the +X side of both stages
     for z0, z1, r in ((3.0, Z_IS0 - 0.2, R1), (Z_IS1 + 0.5, Z_S2 - 0.3, R2)):
@@ -268,6 +371,13 @@ def _ground(g, x0, x1, y0, y1, rng, colfn=None, step=4.0, z=0.04, mat="m_apron_c
             verts.append((x, y, -0.15 if edge else z + 0.01 * NZ.fbm(np.array([[x * 0.2, y * 0.2, 1.0]], np.float32), 2)[0]))
             n = NZ.fbm(np.array([[x * 0.05, y * 0.05, 3.0]], np.float32), 3)[0]
             c = np.array(CONC) * (0.9 + 0.22 * n)
+            # oil and water stains in patches, rust bleeding from the edges, a green film where the water lies
+            st = NZ.fbm(np.array([[x * 0.11 + 40.0, y * 0.11, 9.0]], np.float32), 3)[0]
+            if st > 0.18:
+                c = c * (1.0 - min((st - 0.18) * 1.6, 0.45))
+            wet = NZ.fbm(np.array([[x * 0.03, y * 0.03 + 70.0, 2.0]], np.float32), 2)[0]
+            if wet > 0.25:
+                c = c * (1.0 - 0.25 * min((wet - 0.25) * 3.0, 1.0)) + np.array(srgb("#56603F")) * 0.25 * min((wet - 0.25) * 3.0, 1.0)
             if colfn:
                 c = colfn(x, y, c)
             cols.append(tuple(np.clip(c, 0, 1)))
@@ -278,6 +388,33 @@ def _ground(g, x0, x1, y0, y1, rng, colfn=None, step=4.0, z=0.04, mat="m_apron_c
         g.box((x - 0.03, y0 + 0.5, z + 0.005), (x + 0.03, y1 - 0.5, z + 0.02), "m_apron_concrete", tuple(np.array(CONC) * 0.55))
     for y in np.arange(math.ceil(y0 / 6.0) * 6.0, y1, 6.0):
         g.box((x0 + 0.5, y - 0.03, z + 0.005), (x1 - 0.5, y + 0.03, z + 0.02), "m_apron_concrete", tuple(np.array(CONC) * 0.55))
+
+
+def vehicle(g, x, y, yaw, rng, kind="van", col=None):
+    """A modern service vehicle of the 2040s, seen from far: a van, a tanker lorry or a pickup. Front at local -Y."""
+    col = col or jit(srgb("#E4E2DC"), rng, 0.04)
+    g.push(vg.translate(x, y, 0.0) @ vg.rot_z(yaw))
+    L = {"van": 5.6, "tanker": 12.5, "pickup": 5.3}[kind]
+    W = 2.05 if kind != "tanker" else 2.5
+    for yy in ((-L / 2 + 0.9, L / 2 - 1.0) if kind != "tanker" else (-L / 2 + 1.1, L / 2 - 2.6, L / 2 - 1.2)):
+        for sx in (-1, 1):
+            g.box((sx * W / 2 - 0.15 * (sx > 0), yy - 0.38, 0.0), (sx * W / 2 + 0.15 * (sx < 0), yy + 0.38, 0.76), "nosnow_under", (0.05, 0.05, 0.05))
+    if kind == "tanker":
+        g.box((-W / 2, -L / 2, 0.55), (W / 2, -L / 2 + 2.4, 3.3), "m_paint_steel_tank", jit(srgb("#3D4F63"), rng, 0.05), bevel=True)
+        g.box((-W / 2 - 0.02, -L / 2 + 0.3, 1.9), (W / 2 + 0.02, -L / 2 + 2.0, 2.9), "glass_window", (0.08, 0.09, 0.1))
+        g.push(vg.translate(0.0, 1.2, 2.1) @ np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]], float))
+        g.lathe([(0.0, -4.4), (1.05, -4.35), (1.2, -4.0), (1.2, 4.0), (1.05, 4.35), (0.0, 4.4)], 20, "m_paint_steel_tank", jit(srgb("#D8D6D0"), rng, 0.03))
+        g.pop()
+        g.box((-0.9, -L / 2 + 2.5, 0.6), (0.9, L / 2, 0.95), "nosnow_under", (0.12, 0.12, 0.12))
+    else:
+        cab = 1.6 if kind == "van" else 2.4
+        top = 2.4 if kind == "van" else 1.75
+        g.box((-W / 2, -L / 2, 0.45), (W / 2, L / 2, 1.2), "m_paint_steel_tank", col, bevel=True)
+        g.hexa([(-W / 2, -L / 2 + 0.2, 1.2), (W / 2, -L / 2 + 0.2, 1.2), (W / 2, -L / 2 + cab, 1.2), (-W / 2, -L / 2 + cab, 1.2),
+                (-W / 2 + 0.1, -L / 2 + 1.0, top), (W / 2 - 0.1, -L / 2 + 1.0, top), (W / 2 - 0.1, -L / 2 + cab, top), (-W / 2 + 0.1, -L / 2 + cab, top)], "glass_window", (0.08, 0.09, 0.1))
+        if kind == "van":
+            g.box((-W / 2, -L / 2 + cab, 1.2), (W / 2, L / 2, top), "m_paint_steel_tank", col, bevel=True)
+    g.pop()
 
 
 def _lattice_column(g, x, y, z0, z1, w, col, rng, level=4.0):
@@ -422,6 +559,22 @@ def build_pad():
             g.box((x - 0.12, y - 0.12, 0.0), (x + 0.12, y + 0.12, 2.6), "m_paint_steel_tower", STEEL)
         g.box((-7.2, y - 0.15, 2.4), (-0.6, y + 0.15, 2.6), "m_paint_steel_tower", STEEL)
     g.anchor("vent_pad", (-4.0, -H + 2.0, 2.5))
+    vehicle(g, -27.0, -30.0, 15.0, rng, "van")
+    vehicle(g, -22.0, -31.5, 12.0, rng, "pickup", srgb("#B9442F"))
+    # a perimeter fence along the footprint's edge, posts and three wires, open where the ramp and the pipes go out
+    for (a, b) in (((-H + 0.6, -H + 0.6), (H - 0.6, -H + 0.6)), ((H - 0.6, -H + 0.6), (H - 0.6, H - 0.6)), ((H - 0.6, H - 0.6), (-H + 0.6, H - 0.6)), ((-H + 0.6, H - 0.6), (-H + 0.6, -H + 0.6))):
+        a, b = np.array(a), np.array(b)
+        L = np.linalg.norm(b - a)
+        t = (b - a) / L
+        for k in range(int(L / 3.0) + 1):
+            p = a + t * k * 3.0
+            if abs(p[0] - (-H + 0.6)) < 0.1 and abs(p[1]) < 7.0:
+                continue
+            if abs(p[1] - (-H + 0.6)) < 0.1 and -8.0 < p[0] < 1.0:
+                continue
+            g.box((p[0] - 0.04, p[1] - 0.04, -0.1), (p[0] + 0.04, p[1] + 0.04, 2.4), "m_zinc", (0.62, 0.62, 0.6))
+        for z in (0.6, 1.4, 2.3):
+            g.beam((a[0], a[1], z), (b[0], b[1], z), 0.025, 0.025, "m_zinc", (0.6, 0.6, 0.58))
 
     # the access arm: a boxed walkway with a white room at its end, pivoting on the tower's corner; at rest along -Y onto the
     # rocket's fairing (0 degrees), swung back to +X (90 degrees) before launch
@@ -528,6 +681,14 @@ def build_hangar():
         for xx in np.arange(-2.8, 3.0, 0.3):
             g.box((xx - 0.05, -1.24, 0.1), (xx + 0.05, 1.24, 2.5), "m_paint_steel_tank", tuple(np.array(c) * 0.85))
         g.pop()
+    word = mark_mask(CROP_WORD, 360)
+    bird = mark_mask(CROP_BIRD, 260)
+    # on the +X long wall (the siding side, toward the pad and the sea once laid), reading from -Y to +Y as seen from outside
+    trace(g, word, lambda sv, tv: ((W + 0.13, -D + 12.0 + sv, 10.0 + tv), (1.0, 0.0, 0.0)), 34.0, 5.6, "m_paint_steel_tank", tuple(np.array(RED) * 0.9))
+    trace(g, bird, lambda sv, tv: ((W + 0.13, D - 14.0 + sv, 10.6 + tv), (1.0, 0.0, 0.0)), 9.0, 4.4, "m_paint_steel_tank", tuple(np.array(RED) * 0.9))
+    vehicle(g, -W - 4.0, -D - 4.0, 80.0, rng, "van", srgb("#2E4A6A"))
+    vehicle(g, -W - 4.5, -D + 1.5, 86.0, rng, "van")
+    vehicle(g, -W - 3.0, -D + 30.0, 2.0, rng, "pickup")
     g.anchor("door", (0.0, -D, 0.0))
     g.anchor("siding_end", (W + 4.5, 34.0, 0.3))
     return dict(main=g)
@@ -564,6 +725,7 @@ def build_tanks():
         shell(g, prof, 40, "m_paint_steel_tank", lambda t, z, r: tuple(np.array(TANKW) * (0.9 + 0.08 * _streak(t, z, 1.2, sx + sy) - 0.15 * max(9.0 - z, 0) / 6.0)))
         g.lathe([(0.0, zc + 6.0), (0.4, zc + 6.0), (0.4, zc + 7.2), (0.0, zc + 7.2)], 10, "m_paint_steel_tank", STEEL, center=(sx, sy, 0))
         g.tube([(sx, sy, zc + 7.0), (sx, sy, zc + 7.6), (sx - 1.5, sy, zc + 7.6)], 0.12, "m_paint_steel_tank", STEEL, segs=6)
+    vehicle(g, 15.5, 16.0 - 0.0 - 32.0 + 0.0, 90.0, rng, "tanker")
     g.anchor("vent_a", (14.0 - 1.5, -9.0, 16.6))
     g.anchor("vent_b", (14.0 - 1.5, 9.0, 16.6))
     # vent stack and pipe rack to the pad (-X out of the farm)

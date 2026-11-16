@@ -56,7 +56,10 @@ struct Fleet {
         const auto add = [&](const std::vector<u16>& vs) { for (const u16 v : vs) present.insert(model_of(c.vehicles[v])); };
         for (u32 i = 0; i < w.trains.slot_count(); ++i) if (w.trains.alive_at(i)) add(w.trains.at(i).vehicles);
         for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) if (w.road_vehicles.alive_at(i)) add(w.road_vehicles.at(i).vehicles);
-        for (u32 i = 0; i < w.ships.slot_count(); ++i) if (w.ships.alive_at(i)) add(w.ships.at(i).vehicles);
+        // A ship counts once it is out of its yard and has a way (one that cannot sail its line waits in the yard).
+        for (u32 i = 0; i < w.ships.slot_count(); ++i)
+            if (w.ships.alive_at(i) && w.ships.at(i).state != ShipState::InDepot && w.ships.at(i).state != ShipState::NoRoute && w.ships.at(i).state != ShipState::Entering)
+                add(w.ships.at(i).vehicles);
         for (u32 i = 0; i < w.aircraft.slot_count(); ++i) if (w.aircraft.alive_at(i)) present.insert(model_of(c.vehicles[w.aircraft.at(i).type]));
     }
 
@@ -261,6 +264,18 @@ struct Fleet {
                     for (const auto& [score, id] : lines) {
                         const std::vector<i32> consist = consist_for(*w.lines.get(id), vi, pass == 0);
                         if (consist.empty() || !buy(id, consist)) continue;
+                        if (v.mode == kModeWater) {
+                            u32 newest = 0;
+                            for (u32 i = 0; i < w.ships.slot_count(); ++i) if (w.ships.alive_at(i)) newest = std::max(newest, w.ships.id_at(i));
+                            for (u32 t = 0; t < 1800; ++t) w.step();
+                            const Ship* sh = w.ships.get(newest);
+                            if (sh != nullptr && (sh->state == ShipState::NoRoute || sh->state == ShipState::InDepot)) {
+                                last_err = "it cannot sail " + w.lines.get(id)->name;
+                                if (sh->state == ShipState::InDepot) w.execute(cmd::sell_ship(newest));
+                                else w.execute(cmd::ship_to_depot(newest));
+                                continue;
+                            }
+                        }
                         if (v.mode == kModeRail) {
                             u32 newest = 0;
                             for (u32 i = 0; i < w.trains.slot_count(); ++i) if (w.trains.alive_at(i)) newest = std::max(newest, w.trains.id_at(i));
@@ -269,7 +284,7 @@ struct Fleet {
                             if (v.needs != 0) {
                                 for (u32 t = 0; t < 1800; ++t) w.step();
                                 const Train* tr = w.trains.get(newest);
-                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute)) {
+                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute || tr->state == TrainState::InDepot)) {
                                     last_err = "no way for it on " + w.lines.get(id)->name;
                                     w.execute(cmd::remove_train(newest));
                                     continue;
@@ -501,6 +516,7 @@ const char* title_of(i32 y) {
     case 1965: return "Diesels, motorways and the jet age";
     case 1995: return "High speed, container ships and widebodies";
     case 2030: return "The quiet electric age";
+    case 2048: return "Maglevs, driverless lorries and the launch field";
     default: return "A busy company";
     }
 }
@@ -534,9 +550,13 @@ int main(int argc, char** argv) {
     w.companies[0].money = 400000000; // buying is not the point here
     f.airports(year);
     f.ship_lines(year);
-    f.fill(year);
-    for (u32 t = 0; t < 2400; ++t) w.step(); // let them leave their depots and find their ways
-    f.weed();
+    // Two rounds: what cannot run where it was put is taken off and tried on another line.
+    for (int round = 0; round < 2; ++round) {
+        f.fill(year);
+        for (u32 t = 0; t < 2400; ++t) w.step(); // let them leave their depots and find their ways
+        f.weed();
+        f.new_trains.clear();
+    }
     // Normal pace, a healthy balance to build with at once.
     int normal = 14400;
     for (const PaceDef& p : content->paces) if (p.id == "normal") normal = p.ticks_per_year;

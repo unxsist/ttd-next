@@ -4,4 +4,4 @@ shot place0 dur=3 look=11264,4464 dist=300 bearing=40 pitch=35 fov=15 blur=1
 shot place1 dur=3 look=14252,8140 dist=300 bearing=65 pitch=35 fov=15 blur=1
 shot place2 dur=3 look=29072,10280 dist=900 bearing=90 pitch=35 fov=15 blur=1
 shot place3 dur=3 look=22564,8124 dist=450 bearing=115 pitch=35 fov=15 blur=1
-shot place4 dur=3 look=11736,12784 dist=300 bearing=140 pitch=35 fov=15 blur=1
+shot place4 dur=3 look=23176,22892 dist=300 bearing=140 pitch=35 fov=15 blur=1

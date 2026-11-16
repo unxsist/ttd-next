@@ -11,6 +11,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <string>
 
 #include "wb/mapfile.h"
@@ -333,68 +334,180 @@ int main(int argc, char** argv) {
         if (trunk_lines.empty()) say("trunk: none built\n");
     }
 
-    // ---- 2. The sea port ------------------------------------------------------------------------------------------
+    // ---- 2. The sea port ----------------------------------------------------------------------------------------------
+    // Two new sea quays on one coast, 150 to 300 tiles apart: by the biggest town near the sea, and a point along the
+    // shore from it; a shipyard by the first; a ferry, a coaster, a tanker and (from its year) a container ship.
     {
-        bool made = false;
-        const auto town_quay = [&](const Town& t) {
+        const auto sea = [&](i32 x, i32 y) { return w.map.has_tile(x, y) && water_class(w.map, x, y) >= kWaterSea; };
+        // The coast shelves: beside dry land the water is 2 m deep at most (river class), the sea's 3 m lies further out;
+        // a quay faces water of the depth its ships need, so on this coast it takes river-class ships (coasters,
+        // tankers, bulk ships, steamers), not the sea-only ferry and container ship.
+        const auto deep2 = [&](i32 x, i32 y) { return w.map.has_tile(x, y) && water_class(w.map, x, y) >= kWaterRiver; };
+        const auto dry = [&](i32 x, i32 y) { return w.map.has_tile(x, y) && w.map.tile(x, y).ground != static_cast<u8>(Ground::Water); };
+        // Sea-front land on a coarse grid: (x, y) of a dry tile with sea beside it.
+        std::vector<std::pair<i32, i32>> shore;
+        std::vector<i32> open_of; // open sea round each (of 81 samples)
+        for (i32 y = 4; y < w.map.height() - 4; y += 3)
+            for (i32 x = 4; x < w.map.width() - 4; x += 3) {
+                if (!dry(x, y)) continue;
+                if (!(deep2(x + 1, y) || deep2(x - 1, y) || deep2(x, y + 1) || deep2(x, y - 1))) continue;
+                i32 open = 0; // open sea round it (not a pond the map calls sea): 20 of 81 samples 5 tiles apart
+                for (i32 dy = -20; dy <= 20; dy += 5)
+                    for (i32 dx = -20; dx <= 20; dx += 5) open += sea(x + dx, y + dy) ? 1 : 0;
+                shore.emplace_back(x, y); // (an estuary bank, a river mouth: ships find out whether they reach the sea)
+                open_of.push_back(open);
+            }
+        say("port: %zu sea-front points\n", shore.size());
+        {
+            // Where the water is: shore points by water class, and the sea's extent by 512-tile squares.
+            i32 by_cls[8] = {};
+            std::map<i32, i32> sea_sq;
+            for (i32 y = 4; y < w.map.height() - 4; y += 4)
+                for (i32 x = 4; x < w.map.width() - 4; x += 4) {
+                    if (!w.map.has_tile(x, y)) continue;
+                    const u8 wc = water_class(w.map, x, y);
+                    if (wc < 8) ++by_cls[wc];
+                    if (wc >= kWaterSea) ++sea_sq[(y / 512) * 8 + x / 512];
+                }
+            say("port: water tiles (every 4th) by class: 0:%d 1:%d 2:%d 3:%d 4:%d\n", by_cls[0], by_cls[1], by_cls[2], by_cls[3], by_cls[4]);
+            for (const auto& [k, n] : sea_sq) say("port:   sea in square x %d-%d, y %d-%d: %d\n", (k % 8) * 512, (k % 8) * 512 + 511, (k / 8) * 512, (k / 8) * 512 + 511, n);
+        }
+        const auto quay_at = [&](const World& ww, i32 x, i32 y) {
             Industry fake;
             fake.type = 0;
-            const IndustryType& it = c.industries[0];
-            fake.x = static_cast<i16>(t.cx - it.fp_w / 2);
-            fake.y = static_cast<i16>(t.cy - it.fp_h / 2);
-            return water_pilot::quay_for(w, fake, static_cast<u8>(kWaterSea), nullptr, 60);
+            fake.x = static_cast<i16>(x);
+            fake.y = static_cast<i16>(y);
+            return water_pilot::quay_for(ww, fake, static_cast<u8>(kWaterRiver), nullptr, 4);
         };
-        std::vector<std::pair<u32, Command>> quays; // towns with a sea quay within reach
-        for (const u32 slot : towns) {
-            const Command q = town_quay(w.towns.at(slot));
-            if (q.type == CmdType::BuildQuay) quays.emplace_back(slot, q);
-            if (quays.size() >= 24) break;
+        // A: a quay that fits at sea-front points by the towns (the bigger towns first), else anywhere on the shore.
+        i32 ax = -1, ay = -1;
+        std::string a_name;
+        Command qa;
+        {
+            std::vector<std::pair<i64, std::size_t>> order; // (score, shore index)
+            for (std::size_t k = 0; k < shore.size(); ++k) {
+                i64 score = 1000000000;
+                for (std::size_t ti = 0; ti < towns.size() && ti < 60; ++ti) {
+                    const Town& t = w.towns.at(towns[ti]);
+                    const i64 d = std::max(std::abs(shore[k].first - t.cx), std::abs(shore[k].second - t.cy));
+                    if (d <= 60) score = std::min<i64>(score, static_cast<i64>(ti) * 100 + d);
+                }
+                order.emplace_back((open_of[k] >= 20 ? 0 : 10000000000LL) + score, k); // the open coast first
+            }
+            std::sort(order.begin(), order.end());
+            for (std::size_t oi = 0; oi < order.size() && oi < 200 && qa.type != CmdType::BuildQuay; ++oi) {
+                const auto& pt = shore[order[oi].second];
+                const Command q = quay_at(w, pt.first, pt.second);
+                if (q.type != CmdType::BuildQuay) continue;
+                qa = q;
+                ax = pt.first;
+                ay = pt.second;
+                i64 bd = -1;
+                for (std::size_t ti = 0; ti < towns.size() && ti < 60; ++ti) {
+                    const Town& t = w.towns.at(towns[ti]);
+                    const i64 d = std::max(std::abs(ax - t.cx), std::abs(ay - t.cy));
+                    if (bd < 0 || d < bd) {
+                        bd = d;
+                        a_name = t.name;
+                    }
+                }
+            }
         }
-        say("port: %zu towns with a sea quay in reach\n", quays.size());
-        const i32 ferry = water_pilot::ship_for(c, c.passengers, year, kWaterSea);
-        const i32 goods = c.find_cargo("goods"), oil = c.find_cargo("oil");
-        for (std::size_t i = 0; i < quays.size() && !made; ++i)
-            for (std::size_t j = i + 1; j < quays.size() && !made; ++j) {
-                const Town& ta = w.towns.at(quays[i].first);
-                const Town& tb = w.towns.at(quays[j].first);
-                if (cheb(ta, tb) < 50) continue;
+        bool made = false;
+        if (qa.type != CmdType::BuildQuay) {
+            say("port: no quay fits on the shore (60 points tried)\n");
+            for (std::size_t k = 0; k < shore.size() && k < 400; k += 40) // why not: the plan's refusal facing the sea
+                for (i32 rot = 0; rot < 4; ++rot) {
+                    const i32 fx = shore[k].first + kEdgeDx[rot], fy = shore[k].second + kEdgeDy[rot];
+                    if (!sea(fx, fy)) continue;
+                    const Plan pl = w.plan(cmd::build_quay(shore[k].first, shore[k].second, rot, 1, -2));
+                    say("port:   quay at %d,%d facing %d: %s n1 %d n2 %d (ground %d, land %d m, water level %d)\n", shore[k].first, shore[k].second, rot,
+                        pl.ok() ? "ok" : err_text(pl.problems[0].code), pl.ok() ? 0 : pl.problems[0].n1, pl.ok() ? 0 : pl.problems[0].n2,
+                        static_cast<int>(w.map.tile(shore[k].first, shore[k].second).ground), w.map.tile_low(shore[k].first, shore[k].second), static_cast<int>(w.map.tile(fx, fy).water_level));
+                    break;
+                }
+        }
+        if (qa.type == CmdType::BuildQuay) {
+            std::vector<std::pair<i32, i32>> far;
+            for (const auto& pt : shore) {
+                const i32 d = std::max(std::abs(pt.first - ax), std::abs(pt.second - ay));
+                if (d >= 150 && d <= 300) far.push_back(pt);
+            }
+            std::sort(far.begin(), far.end(), [&](const auto& u, const auto& v) {
+                const i32 du = std::abs(std::max(std::abs(u.first - ax), std::abs(u.second - ay)) - 220), dv = std::abs(std::max(std::abs(v.first - ax), std::abs(v.second - ay)) - 220);
+                return du != dv ? du < dv : u < v;
+            });
+            std::vector<std::pair<std::string, i32>> ships;
+            for (const char* cg : {"passengers", "coal", "oil", "goods"}) {
+                const int ci = c.find_cargo(cg);
+                if (ci < 0) continue;
+                // The biggest of the year (it may need the sea's depth), and the biggest that takes river depth.
+                for (const u8 cls : {static_cast<u8>(kWaterSea), static_cast<u8>(kWaterRiver)}) {
+                    const i32 sh = water_pilot::ship_for(c, ci, year, cls);
+                    if (sh < 0 || c.vehicles[static_cast<std::size_t>(sh)].waters < kWaterRiver) continue;
+                    bool dup = false;
+                    for (const auto& e : ships) dup = dup || e.second == sh;
+                    if (!dup) ships.emplace_back(cg, sh);
+                }
+            }
+            for (std::size_t vi = 0; vi < c.vehicles.size(); ++vi)
+                if (c.vehicles[vi].mode == kModeWater && c.vehicles[vi].on_sale(year) && c.vehicles[vi].id.find("container") != std::string::npos && c.vehicles[vi].waters >= kWaterRiver) {
+                    ships.emplace_back("containers", static_cast<i32>(vi));
+                    break;
+                }
+            say("port: A by %s at %d,%d; %zu shore points 150-300 tiles away; %zu ship types\n", a_name.c_str(), ax, ay, far.size(), ships.size());
+            int tried = 0;
+            for (std::size_t fi = 0; fi < far.size() && !made && tried < 12; fi += std::max<std::size_t>(1, far.size() / 40)) {
+                const Command qb = quay_at(w, far[fi].first, far[fi].second);
+                if (qb.type != CmdType::BuildQuay) continue;
+                ++tried;
                 World trial = w;
-                const u32 sa = trial.execute(quays[i].second).id, sb = trial.execute(quays[j].second).id;
+                const u32 sa = trial.execute(qa).id, sb = trial.execute(qb).id;
                 if (sa == kNoId || sb == kNoId) continue;
-                const Command yc = water_pilot::yard_near(trial, quays[i].second.a[0], quays[i].second.a[1]);
-                if (yc.type != CmdType::BuildShipyard) continue;
+                const Command yc = water_pilot::yard_near(trial, qa.a[0], qa.a[1]);
+                if (yc.type != CmdType::BuildShipyard) {
+                    say("port: no shipyard fits by A\n");
+                    break;
+                }
                 const u32 yard = trial.execute(yc).id;
-                std::vector<std::pair<std::string, i32>> fleet; // (cargo name, ship type)
-                if (ferry >= 0) fleet.emplace_back("passengers", ferry);
-                for (const i32 cg : {goods, oil})
-                    if (cg >= 0) {
-                        const i32 sh = water_pilot::ship_for(c, cg, year, kWaterSea);
-                        if (sh >= 0) fleet.emplace_back(c.cargo[static_cast<std::size_t>(cg)].id, sh);
+                std::vector<std::pair<std::string, i32>> sailing;
+                std::string why;
+                for (const auto& f : ships) {
+                    // Each stop on its own (as reaches_both), with the plan's refusal kept.
+                    bool ok = true;
+                    for (const u32 st : {sa, sb}) {
+                        const u32 line = trial.execute(cmd::create_line()).id;
+                        trial.execute(cmd::line_add_stop(line, st, 0, 0));
+                        trial.execute(cmd::line_add_stop(line, st, 0, 0));
+                        trial.execute(cmd::line_set_consist(line, {f.second}));
+                        const Plan pl = trial.plan(cmd::buy_ship(line, yard));
+                        if (!pl.ok() && ok) {
+                            ok = false;
+                            why += (why.empty() ? "" : "; ") + std::string(c.vehicles[static_cast<std::size_t>(f.second)].id) + ": " + (pl.problems.empty() ? "?" : err_text(pl.problems[0].code)) + (st == sa ? " (to A)" : " (to B)");
+                            if (false) why = std::string(c.vehicles[static_cast<std::size_t>(f.second)].id) + ": " + (pl.problems.empty() ? "?" : err_text(pl.problems[0].code)) + (st == sa ? " (to A)" : " (to B)");
+                        }
+                        trial.execute(cmd::delete_line(line));
                     }
-                // Container ships, from their year.
-                for (std::size_t vi = 0; vi < c.vehicles.size(); ++vi)
-                    if (c.vehicles[vi].mode == kModeWater && c.vehicles[vi].on_sale(year) && c.vehicles[vi].id.find("container") != std::string::npos) {
-                        fleet.emplace_back("containers", static_cast<i32>(vi));
-                        break;
-                    }
-                bool reach = false;
-                for (const auto& f : fleet) reach = reach || water_pilot::reaches_both(trial, yard, sa, sb, f.second);
-                say("port: %s - %s (%d tiles): %zu ships, %s\n", ta.name.c_str(), tb.name.c_str(), cheb(ta, tb), fleet.size(), reach ? "a ship reaches both" : "none reaches both");
-                if (!reach) continue;
+                    if (ok) sailing.push_back(f);
+                }
+                say("port: B at %d,%d (%d tiles): %zu of %zu ships sail both%s%s\n", far[fi].first, far[fi].second, std::max(std::abs(far[fi].first - ax), std::abs(far[fi].second - ay)), sailing.size(),
+                    ships.size(), why.empty() ? "" : "; ", why.c_str());
+                if (sailing.empty()) continue;
                 // For real.
-                const u32 ra = w.execute(quays[i].second).id, rb = w.execute(quays[j].second).id, ry = w.execute(yc).id;
-                for (const auto& f : fleet) {
+                const u32 ra = w.execute(qa).id, rb = w.execute(qb).id, ry = w.execute(yc).id;
+                for (const auto& f : sailing) {
                     const u32 line = w.execute(cmd::create_line()).id;
                     w.execute(cmd::line_add_stop(line, ra, 0, 0));
                     w.execute(cmd::line_add_stop(line, rb, 0, 0));
-                    w.execute(cmd::set_name(2, line, (ta.name + " - " + tb.name + " (" + f.first + ")").c_str()));
+                    w.execute(cmd::set_name(2, line, (a_name + " port (" + f.first + ")").c_str()));
                     w.execute(cmd::line_set_consist(line, {f.second}));
                     const bool ok = w.execute(cmd::buy_ship(line, ry)).ok();
-                    say("port: %s %s between %s and %s\n", c.vehicles[static_cast<std::size_t>(f.second)].id.c_str(), ok ? "bought" : "not bought", where(w, ra).c_str(), where(w, rb).c_str());
+                    say("port: %s %s; quays %s and %s\n", c.vehicles[static_cast<std::size_t>(f.second)].id.c_str(), ok ? "sails" : "not bought", where(w, ra).c_str(), where(w, rb).c_str());
                 }
                 made = true;
             }
-        if (!made) say("port: no pair of sea quays a ship can sail between\n");
+        }
+        if (!made) say("port: none\n");
     }
 
     // ---- 3. The maglev ------------------------------------------------------------------------------------------

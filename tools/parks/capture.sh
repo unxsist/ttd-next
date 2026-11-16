@@ -7,7 +7,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 tag="${1:?tag}"; shift
-runs=("$@"); [[ $# -eq 0 ]] && runs=(1914 1943 1943b 1972 2039)
+runs=("$@"); [[ $# -eq 0 ]] && runs=(1914 1943 1972 2039)
 declare -A save=([1914]=1905 [1943]=1935 [1972]=1965 [1995]=1995 [2039]=2030)
 for r in "${runs[@]}"; do
   y="${r:0:4}"; label="parks_${tag}_$r"

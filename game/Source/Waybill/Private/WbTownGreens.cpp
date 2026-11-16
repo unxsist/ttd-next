@@ -798,7 +798,7 @@ void FWbTownGreens::WorkCells(const FWbMapData& M, const TArray<uint8>& Yards, i
 			for (int32 A = 0; A < Entries.Num(); ++A) { for (int32 B = A + 1; B < Entries.Num(); ++B) { const double D = FVector2D::Distance(Entries[A].At, Entries[B].At); if (D > FD) { FD = D; A0 = A; B0 = B; } } }
 			Entries = { Entries[A0], Entries[B0] };
 		}
-		if (!bFormal && (Entries.Num() < 2 || C.Tiles.Num() < 16)) { Entries.Reset(); }
+		if (!bFormal && C.Tiles.Num() < 16) { Entries.Reset(); }   // (one gate: a path in to the middle, where the playground is)
 		const float Half = bFormal ? 1.25f : 0.9f;
 		// The feature in the middle, by era and size.
 		bool bAll5 = true;
@@ -1087,7 +1087,7 @@ void FWbTownGreens::WorkCells(const FWbMapData& M, const TArray<uint8>& Yards, i
 				if (bEdge) { P = Centre(X, Y) + Out2.GetSafeNormal() * 1.6 + FVector2D(Unit(Hh >> 3) - 0.5, Unit(Hh >> 9) - 0.5) * 1.2; bTree = (Hh % 10) < 5; }
 				else { bTree = (Hh % 10) < 2; }
 			}
-			else { bTree = !bByBuilding && (Hh % 10) < 3; }
+			else { bTree = !bByBuilding && (Hh % 10) < 4; }
 			if (!bTree || PathDist(P) < Half + 2.6 || !Room(P, bFormal ? 7.5 : 8.5) || !InComp(P)) { continue; }
 			Place(X, Y, TreeFor(Yr, Mix(Hh, 11), NearWater(X, Y), bFormal), P, Unit(Hh >> 5) * 360.0f, Hh, 0.85f + 0.3f * Unit(Hh >> 13));
 			Taken.Add(P);

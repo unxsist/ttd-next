@@ -977,10 +977,20 @@ void AWbRailWorld::Tick(float DeltaTime)
 	else if (BuiltMap) { FollowTerrain(Snap->map, FWbTune::Get().F(TEXT("rail.terrain_follow_ms"), 0.7f)); }   // perf-cpu   // rail (the decades): and when the guideway's kit changes with the year
 	// One tick behind the simulation, so there are always two real states to blend between: the snapshot
 	// is the world after its tick, and alpha places a train between the tick before (0) and it (1).
-	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
+	double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
-	{ WB_SCOPE(RailTrains); Trains.Update(*Snap, Alpha, Dt); }
-	{ WB_SCOPE(Modes); if (bModes) { Modes.ReadSnapshot(*Snap, Alpha, bTraffic ? &Traffic : nullptr); } }   // modes (engine C): before the traffic draws the fleet
+	// vehicles-engine (night 4): moving things are drawn from the tick snapshot that holds the frame's moment (two ticks
+	// behind the clock; FWbSimBridge::SnapshotForDrawing), never from whatever tick happens to be newest: the newest one
+	// was often still being computed, alpha clamped, and trains stalled a frame and jumped (the jitter of v0.5c).
+	std::shared_ptr<const wb::Snapshot> Drawn = Snap;
+	if (Bridge && FWbTune::Get().F(TEXT("sim.timed_snapshots"), 1.0f) > 0.5f)
+	{
+		Bridge->SetDisplayDelayTicks(FWbTune::Get().F(TEXT("sim.display_delay_ticks"), 2.0f));
+		double TimedAlpha = 1.0;
+		if (std::shared_ptr<const wb::Snapshot> Timed = Bridge->SnapshotForDrawing(TimedAlpha); Timed && Timed->map) { Drawn = Timed; Alpha = TimedAlpha; }
+	}
+	{ WB_SCOPE(RailTrains); Trains.Update(*Drawn, Alpha, Dt); }
+	{ WB_SCOPE(Modes); if (bModes) { Modes.ReadSnapshot(*Drawn, Alpha, bTraffic ? &Traffic : nullptr); } }   // modes (engine C): before the traffic draws the fleet
 	// rail (chunks): the simulation's building sites (docs/core/api.md 17.5), drawn by the renewal. perf-cpu: read a few
 	// times a second (or when one starts or ends): a 32 km region has hundreds, each looked up by name every frame before.
 	const double SitesNow = Bridge ? Bridge->GetSimSeconds() : SimSeconds;

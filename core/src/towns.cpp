@@ -18,6 +18,22 @@
 #include "wb/balance.h"
 #include "wb/road.h"
 
+// A probe for tools/perf/tick/tickprof.cpp (built with -DWB_TOWNS_PROBE): when a town's picture or its
+// growth list is made afresh, and why. Nothing in other builds.
+#ifdef WB_TOWNS_PROBE
+namespace wb::towns_impl {
+void (*g_towns_probe)(int what, int reason) = nullptr; // what: 0/1 a picture begun/done, 2/3 a growth list, 4/5 no room (new roads)
+}
+#define WB_TOWNS_PROBE_AT(what, reason)                                  \
+    do {                                                                \
+        if (towns_impl::g_towns_probe != nullptr) towns_impl::g_towns_probe(what, reason); \
+    } while (0)
+#else
+#define WB_TOWNS_PROBE_AT(what, reason) \
+    do {                                \
+    } while (0)
+#endif
+
 namespace wb {
 
 namespace towns_impl {
@@ -429,7 +445,9 @@ const Land& town_land_cached(World& w, const Town& t, u32 tid) {
     const i32 r = land_radius(t);
     if (e->land_rev != w.land_revision || e->track_rev != w.track_revision || e->year != w.cal.year || e->r != r || e->houses != t.houses.size() ||
         e->sites != t.sites.size() || e->blocks != t.plan_blocks.size() || e->reserves != t.plan_reserves.size()) {
+        WB_TOWNS_PROBE_AT(0, e->land_rev != w.land_revision ? 0 : e->track_rev != w.track_revision ? 1 : e->year != w.cal.year ? 2 : e->r != r ? 3 : e->houses != t.houses.size() ? 4 : e->sites != t.sites.size() ? 5 : 6);
         e->land = town_land(w, t, tid);
+        WB_TOWNS_PROBE_AT(1, 0);
         e->land_rev = w.land_revision;
         e->track_rev = w.track_revision;
         e->year = w.cal.year;
@@ -1091,6 +1109,7 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
     const i32 r = l.r + 2;
     if (step == Step::Grow) { // open land: the same until the land changes
         if (!l.grow_ready) {
+            WB_TOWNS_PROBE_AT(2, 0);
             l.grow.clear();
             const i32 ax = max_of(l.x0, t.cx - r), bx = min_of(l.x1, t.cx + r);
             const i32 ay = max_of(l.y0, t.cy - r), by = min_of(l.y1, t.cy + r);
@@ -1149,6 +1168,7 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
                 }
             }
             l.grow_ready = true;
+            WB_TOWNS_PROBE_AT(3, 0);
         }
         return l.grow;
     }
@@ -1778,11 +1798,13 @@ void town_take_step(World& w, u32 slot) {
     w.towns.at(slot).pressure = static_cast<u16>(min_of<u32>(w.towns.at(slot).pressure + 1u, 1000u));
     if (!dense_first && town_step(w, slot, Step::Densify)) return;
     // No room: the next roads of its plan, or a new street; a house by it next time.
+    WB_TOWNS_PROBE_AT(4, 0);
     bool more = open_plan_roads(w, slot, true);
     if (!more && t.streets_left > 0 && extend_street(w, slot)) {
         more = true;
         --t.streets_left;
     }
+    WB_TOWNS_PROBE_AT(5, 0);
     t.no_room = !more;
     if (t.no_room) t.pressure = static_cast<u16>(min_of<u32>(t.pressure + 8u, 1000u)); // no room at all: real pressure
     if (t.no_room) t.steps_left = static_cast<u16>(t.renew_left + t.decline_left); // no more tries this month

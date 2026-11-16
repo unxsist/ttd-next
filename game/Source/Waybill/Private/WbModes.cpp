@@ -110,8 +110,15 @@ namespace
 		}
 		else if (B.Xf.Num() > 0)
 		{
-			C->BatchUpdateInstancesTransforms(0, B.Xf, true, true, false);
+			// perf-gpu (v0.5c: "transparent, jittering" vehicles): a component that keeps per-instance previous transforms
+			// must be given them every frame. Unreal 5.8's update without them leaves the previous transform where the
+			// instance was added, so the motion vectors (and the upscaler's history) saw every ship and aircraft racing
+			// from its first place.
+			const bool bPrev = C->PerInstancePrevTransform.Num() == C->GetInstanceCount();
+			if (bPrev) { C->BatchUpdateInstancesTransforms(0, B.Xf, B.Prev.Num() == B.Xf.Num() ? B.Prev : B.Xf, true, true, false); }
+			else { C->BatchUpdateInstancesTransforms(0, B.Xf, true, true, false); }
 		}
+		B.Prev = B.Xf;
 		// (the custom data, the weathering, changes only when the set of vehicles in the batch does: written then only)
 		if (Floats > 0 && B.Custom.Num() == B.Xf.Num() * Floats && (bNewCount || B.Custom != B.LastCustom))
 		{
@@ -370,10 +377,10 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 					FFunnel& F = Funnels.FindOrAdd((uint64(S.Id) << 8) | uint64(K++));
 					// (a motor's exhaust is the vent kind, a breath gone in seconds: the hearth kind settled into a layer just over
 					// the water and trailed behind the boat as a dotted row of grey blobs)
-					if (F.Handle == INDEX_NONE) { const uint8 Kind = bFunnel ? 1 : 2; F.Kind = Kind; F.Handle = SpareFunnels[Kind].Num() ? SpareFunnels[Kind].Pop() : Steam->AddChimney(Body.Point(Anchor.Value), 0.0f, Kind); }
+					if (F.Handle == INDEX_NONE) { const uint8 Kind = bFunnel ? 1 : 3; F.Kind = Kind; F.Handle = SpareFunnels[Kind].Num() ? SpareFunnels[Kind].Pop() : Steam->AddChimney(Body.Point(Anchor.Value), 0.0f, Kind); }
 					F.bUsed = true;
 					Steam->MoveChimney(F.Handle, Body.Point(Anchor.Value));   // rail space, as the steam draws it
-					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.12 + 0.12 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
+					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.35 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
 				}
 			}
 			// A hydrofoil on its foils throws a white plume of spray from its stern (the steam's vent kind: white, gone in seconds).
@@ -723,7 +730,7 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 		if (!A.bOnGround)
 		{
 			WantPitch = A.CorePitch;
-			WantBank = A.CoreBank;
+			WantBank = FMath::Clamp(A.CoreBank, -30.0, 30.0);   // an airliner's turn: never steeper than 30 degrees (the demo asked 55)
 			if ((A.Phase == 9 || A.Phase == 10) && A.AboveGround < FlareH)
 			{
 				WantPitch = FMath::Lerp(WantPitch, Flare, double(Smooth01(1.0 - A.AboveGround / FlareH)));
@@ -1363,7 +1370,13 @@ void FWbModesDemo::Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAi
 	const FVector2D A(RunwayA.X, RunwayA.Y), B(RunwayB.X, RunwayB.Y);
 	const FVector2D D = (B - A).GetSafeNormal(), N(-D.Y, D.X);
 	const double Rw_ = FVector2D::Distance(A, B);
-	const double Rad = 1100.0, Out_ = 2600.0;   // the turn's radius, how far the straights reach past the runway's ends
+	// the turn's radius, how far the straights reach past the runway's ends; -modesaircircuit=small: a tight, low pattern
+	// that stays over the map and comes round to a touch and go about every two minutes (review captures)
+	FString Circuit;
+	FParse::Value(FCommandLine::Get(), TEXT("modesaircircuit="), Circuit);
+	const bool bSmall = Circuit == TEXT("small");
+	const double Rad = bSmall ? 450.0 : 1100.0, Out_ = bSmall ? 900.0 : 2600.0;
+	const double CruiseCap = bSmall ? 160.0 : 1e9;
 	// The racetrack: the runway's line from A - D*Out_ to B + D*Out_ (south side of it), the turn, the far leg back, the turn.
 	const double Straight = Rw_ + 2.0 * Out_;
 	const double Turn = UE_DOUBLE_PI * Rad;
@@ -1442,7 +1455,7 @@ void FWbModesDemo::Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAi
 		Place(S, P, Dir);
 		Place(S + 30.0, P2, Dir2);
 		(void)Lap_T;
-		const double Hz = Height(S, Kind.Cruise), Hz2 = Height(S + 30.0, Kind.Cruise);
+		const double Hz = Height(S, FMath::Min(Kind.Cruise, CruiseCap)), Hz2 = Height(S + 30.0, FMath::Min(Kind.Cruise, CruiseCap));
 		const double Ground = GroundZ;
 		FWbAircraftView V;
 		V.Id = Id++;
@@ -1544,7 +1557,15 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		// The camera follows the first ship or aircraft (its middle, a little above the water or at its height).
 		bFollowHave = false;
 		// ship, ship1, ship2 ...; air, air1 ...: which one (in the order of the views)
-		const int32 Which = FollowWhat.Len() > 3 && FChar::IsDigit(FollowWhat[FollowWhat.Len() - 1]) ? FCString::Atoi(*FollowWhat.Right(1)) : 0;
+		int32 Which = FollowWhat.Len() > 3 && FChar::IsDigit(FollowWhat[FollowWhat.Len() - 1]) ? FCString::Atoi(*FollowWhat.Right(1)) : 0;
+		// vehicles-engine (night 4): shipcycle / aircycle: each one in turn for modes.follow_cycle_s (6) seconds (a review of
+		// every vessel or aircraft from the game camera in one run)
+		if (FollowWhat.Contains(TEXT("cycle")))
+		{
+			const int32 Count = FollowWhat.StartsWith(TEXT("ship")) ? AllShips.Num() : FollowWhat.StartsWith(TEXT("air")) ? AllAir.Num() : 0;
+			const double Period = FMath::Max(1.0, double(FWbTune::Get().F(TEXT("modes.follow_cycle_s"), 6.0f)));
+			Which = Count > 0 ? int32(FMath::FloorToDouble(GameSeconds / Period)) % Count : 0;
+		}
 		if (FollowWhat.StartsWith(TEXT("ship")) && AllShips.IsValidIndex(Which)) { FollowAt = FVector(AllShips[Which].Pos.X, AllShips[Which].Pos.Y, AllShips[Which].WaterZ + 2.0); bFollowHave = true; }
 		if (FollowWhat.StartsWith(TEXT("air")) && AllAir.IsValidIndex(Which)) { FollowAt = AllAir[Which].Pos; bFollowHave = true; }
 		// roads-engine: road, road1 ...: the company's road vehicles (in the snapshot's order), at their roof

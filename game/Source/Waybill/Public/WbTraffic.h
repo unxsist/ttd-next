@@ -85,6 +85,7 @@ public:
 	/** Every frame, before Update: the player's vehicles placed for the frame. */
 	void SetFleet(TArray<FFleetCar>&& InFleet) { Fleet = MoveTemp(InFleet); }
 	int32 NumFleet() const { return Fleet.Num(); }
+	const TArray<FFleetCar>& GetFleet() const { return Fleet; }   // sound (audio, night 4): the company's road vehicles, for their engines
 	/** roads-engine: where a company vehicle is (map metres), for a camera that follows it. */
 	FVector FleetPos(int32 Index) const { return Fleet.IsValidIndex(Index) ? Fleet[Index].Pos : FVector::ZeroVector; }
 	// <<< modes
@@ -336,6 +337,7 @@ private:
 	{
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
 		TArray<FTransform> Xf; TArray<float> Custom; TArray<uint32> Ids, WasIds; int32 Shown = 0; bool bStatic = false;
+		TArray<FTransform> LastXf;   // perf-gpu: last frame's place of each slot, the previous transform of the motion vectors
 		// roads-engine: the parked batches are written per instance: free places, and what changes this frame.
 		TArray<int32> Free;
 		struct FPending { int32 Slot; FTransform Xf; float Custom[16]; bool bHide; };

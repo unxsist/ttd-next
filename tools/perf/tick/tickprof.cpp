@@ -5,6 +5,7 @@
 // internal functions are called directly), run on the build PC (tools/perf/saves/tickprof.sh): never on the small machine.
 //
 //   tickprof <save.wbsave> [ticks=3000]
+#define WB_TOWNS_PROBE // towns.cpp: when a town's picture or growth list is made afresh
 #include "../../../core/src/wb_core_unity.cpp"
 
 #include <chrono>
@@ -14,6 +15,7 @@
 #include <dbghelp.h>
 #include <atomic>
 #include <map>
+#include <optional>
 #include <thread>
 #pragma comment(lib, "dbghelp.lib")
 #pragma comment(lib, "winmm.lib")
@@ -54,9 +56,10 @@ struct Part {
 const World* g_world = nullptr;
 Part parts[] = {{"month close"}, {"stations"}, {"town produce"}, {"industry produce"}, {"town growth plan"}, {"demand"},
                 {"towns step"}, {"aircraft"}, {"trains"}, {"road vehicles"}, {"ships"}, {"whole tick"},
-                {" towns: month"}, {" towns: sites"}, {" towns: yards"}, {" towns: changed"}, {" towns: take step"}, {" towns: pave/motorway"}};
+                {" towns: month"}, {" towns: sites"}, {" towns: yards"}, {" towns: changed"}, {" towns: take step"}, {" towns: pave/motorway"},
+                {"  take: picture"}, {"  take: growth list"}, {"  take: no room, roads"}};
 enum { kMonth, kStations, kTownProd, kIndProd, kGrowth, kDemand, kTowns, kAir, kTrains, kRoad, kShips, kWhole,
-       kTMonth, kTSites, kTYards, kTChanged, kTStep, kTPave };
+       kTMonth, kTSites, kTYards, kTChanged, kTStep, kTPave, kTLand, kTGrow, kTRoads };
 // A sampling profiler: every millisecond the main thread is stopped and its stack walked; at the end
 // each function is credited with the samples it was on the stack for (inclusive) and on top of (self).
 struct Sampler {
@@ -173,7 +176,7 @@ void pub_probe(int part) {
 }
 
 // The parts of the slowest ticks.
-constexpr int kNParts = 18;
+constexpr int kNParts = 21;
 double g_cur[kNParts] = {};
 struct SlowTick {
     u32 tick;
@@ -201,16 +204,41 @@ struct Timer {
     }
 };
 
+// The towns' probe: a picture (town_land) or a growth list made afresh, timed as parts; why the picture was made.
+const char* const kLandWhy[] = {"the land changed", "track changed", "a new year", "its radius grew", "its houses", "its sites", "its plan"};
+u64 g_land_why[7] = {};
+std::optional<Timer> g_land_timer, g_grow_timer, g_roads_timer;
+u64 g_no_room = 0;
+void towns_probe(int what, int reason) {
+    if (what == 0) {
+        ++g_land_why[reason];
+        g_land_timer.emplace(parts[kTLand]);
+    } else if (what == 1) {
+        g_land_timer.reset();
+    } else if (what == 2) {
+        g_grow_timer.emplace(parts[kTGrow]);
+    } else if (what == 3) {
+        g_grow_timer.reset();
+    } else if (what == 4) {
+        ++g_no_room;
+        g_roads_timer.emplace(parts[kTRoads]);
+    } else {
+        g_roads_timer.reset();
+    }
+}
+
 // towns_step (towns.cpp), part by part.
 void towns_step_timed(World& w) {
     using namespace towns_impl;
     if (w.content == nullptr) return;
     const i32 month = cal_month_index(w);
     bool paved = false;
+    if (month % 12 == 0)
+        for (u32 s = 0; s < w.towns.slot_count() && !paved; ++s) paved = w.towns.alive_at(s) && w.towns.at(s).cal_month == month;
     for (u32 s = 0; s < w.towns.slot_count(); ++s) {
         if (!w.towns.alive_at(s)) continue;
         Town& t = w.towns.at(s);
-        if (t.cal_month != month) {
+        if (t.cal_month != month && (t.cal_month < 0 || w.tick % kTownMonthSpread == s % kTownMonthSpread)) {
             if (t.cal_month < 0) town_begin(w, s);
             t.cal_month = month;
             if (w.cal.frozen) continue;
@@ -396,6 +424,7 @@ int main(int argc, char** argv) {
             std::printf("track graph: %u pieces; built after a load %.2f ms, after a change to one chunk %.2f ms\n", w.track_graph().piece_count(), first, again);
         }
         g_world = &w;
+        towns_impl::g_towns_probe = &towns_probe;
         Sampler sampler;
         if (std::getenv("TICKPROF_SAMPLE") != nullptr) sampler.start();
         for (int i = 0; i < ticks; ++i) step_timed(w);
@@ -414,6 +443,11 @@ int main(int argc, char** argv) {
         for (const Part& p : parts)
             std::printf("  %-18s %8.3f %9.2f %6.1f%%  %8.0f map writes a tick\n", p.name, p.total / std::max<u64>(p.n, 1), p.worst, 100.0 * p.total / std::max(whole, 1e-9),
                         static_cast<double>(p.writes) / ticks);
+        std::printf("  a town's picture made afresh:");
+        for (int k = 0; k < 7; ++k)
+            if (g_land_why[k] != 0) std::printf("  %s %llu", kLandWhy[k], static_cast<unsigned long long>(g_land_why[k]));
+        std::printf("\n");
+        towns_impl::g_towns_probe = nullptr;
     }
     Sim sim(content);
     if (!sim.load_state(reinterpret_cast<const u8*>(bytes.data()), bytes.size(), &err)) return 1;

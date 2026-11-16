@@ -6,6 +6,7 @@
 #include "WbCommon.h"
 #include "WbFuture.h"
 #include "WbModes.h"
+#include "WbGraphics.h"
 #include "WbGameMode.h"
 #include "WbRailWorld.h"
 #include "WbSky.h"
@@ -528,8 +529,10 @@ void AWbCapture::Tick(float DeltaTime)
 		Sample.Render = FPlatformTime::ToMilliseconds(GRenderThreadTime);
 		Sample.Gpu = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
 		Sample.Shot = Shot;
+		// the share of the screen rendered: the governor's when it is on, else the static screen percentage
+		FWbGovernorNow Gov;
 		static IConsoleVariable* Pct = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
-		Sample.ScreenPct = Pct ? Pct->GetFloat() : 100.0f;
+		Sample.ScreenPct = WbGraphics::GovernorNow(Gov) ? Gov.ScreenPct : (Pct ? Pct->GetFloat() : 100.0f);
 		Samples.Add(Sample);
 		Time += DeltaTime;
 		if (FPlatformTime::Seconds() - WallStart >= Seconds)

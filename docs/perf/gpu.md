@@ -205,6 +205,24 @@ default 73, fully out 61, panning 65, zooming 62, platform 82, high street 76, t
 render 5.7 ms; so they wait on something else (the present in an uncapped borderless window, or a pipeline state
 being created). The next run measures as the player plays (vsync on, the governor on).
 
+## The FreeSync floor, as the player plays (16 November and; WaybillPerf3, Shipping, busy 1965)
+
+Same load, paths flown four times: vsync on (as v0.5 shipped), vsync off with the rate capped at 59 and at 60, vsync on again.
+
+| Path | vsync on: fps / frames under 48 Hz | cap 59: fps / under 48 Hz | cap 60 |
+|---|---|---|---|
+| default (900 m) | 53.1 / 6 | 58.6 / 6 | 59.9 / 1 |
+| fully out | 52.9 / 3 | 58.5 / 1 | 59.7 / 3 |
+| zooming | 52.9 / 30 | 50.7 / 4 (one 1.3 s hitch) | 51.7 / 26 |
+| high street | 52.9 / 91 | 58.7 / 8 | 52.3 / 42 |
+| following a train | 52.9 / 97 | 58.9 / 1 | 59.9 / 2 |
+
+- With vsync on the game holds a steady 52.9 fps although a frame takes the GPU 11.5 to 15 ms: the frames are
+  paced by vsync in a borderless window (FreeSync shows them at 53 Hz). Frames under the floor come in bursts.
+- Vsync off with the rate capped one under the refresh holds 59 inside FreeSync's range (no tearing there).
+- **Now the default** (fea2dc62): `bUseVSync=False`, and `t.MaxFPS` = the display's refresh - 1 when the player set
+  no cap. The governor's cut anticipation (92fddfe7) took the GPU's worst frame from 22 to 16 ms in the same scene.
+
 ## Next
 
 1. Stills side by side at 3440 x 1440 (Ultra, software Lumen with ray tracing off, 75 % and 67 %) in

@@ -501,6 +501,7 @@ const char* title_of(i32 y) {
     case 1965: return "Diesels, motorways and the jet age";
     case 1995: return "High speed, container ships and widebodies";
     case 2030: return "The quiet electric age";
+    case 2048: return "Maglevs, driverless lorries and the launch field";
     default: return "A busy company";
     }
 }

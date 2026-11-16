@@ -128,7 +128,7 @@ def asset_inputs(g):
     # sets the sidecar's paint.era) skips it, so assets without codes are untouched.
     wx_mpc = load(f"{MAT}/MPC_Weather") or wb_weather.build_mpc()
     paint_vc = g.custom(wb_weather.paint_hlsl(), [("VC", vc), ("VA", vc, "A"), ("Rnd", rnd), ("PaintEra", g.scalar("PaintEra", -1.0)),
-                                                  ("Year", g.mpc(wx_mpc, "WxYear"))], F3, "PaintVC")
+                                                  ("Year", g.mpc(wx_mpc, "WxYear")), ("Dbg", g.mpc(wx_mpc, "WxPaintDebug"))], F3, "PaintVC")
     # SurfaceMean > 0: the base colour texture is a shared surface (worn enamel, timber, coal) and only modulates the
     # slot's own colour: its brightness relative to its mean, at strength SurfaceGain.
     col = g.custom("float3 T = Tex;\n"

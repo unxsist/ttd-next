@@ -747,7 +747,7 @@ void FWbUi::DrawSettings()
 		int32 CapAt = 0;
 		for (int32 i = 0; i < 6; ++i) { if (Caps[i] == Set.FrameCap) { CapAt = i; } }
 		if (SelectRow(TEXT("set.cap"), TEXT("Frame rate limit"), nullptr, CapNames, CapAt)) { Set.FrameCap = Caps[CapAt]; bChanged = true; }
-		bChanged |= SwitchRow(TEXT("set.vsync"), TEXT("Vertical sync"), TEXT("No tearing; a little more delay between the mouse and the picture."), Set.bVSync);
+		bChanged |= SwitchRow(TEXT("set.vsync"), TEXT("Vertical sync"), TEXT("Off for FreeSync/G-Sync monitors: smoother; on if the picture tears."), Set.bVSync);
 		// Quality pass: the frame-time governor (perf-gpu's WbGraphics), on by default, and what it is doing now.
 		const FString HoldHint = FString::Printf(TEXT("Heavy scenes draw fewer pixels, so it never falls under %d frames a second."), Hz);
 		bChanged |= SwitchRow(TEXT("set.hold"), TEXT("Hold the monitor's refresh"), *HoldHint, Set.bHoldRefresh);
@@ -913,6 +913,17 @@ void FWbUi::DrawSettings()
 		static const TArray<FString> Speeds = { TEXT("Paused"), TEXT("Normal"), TEXT("Fast") };
 		bChanged |= SegRow(TEXT("set.startspeed"), TEXT("Speed when a game opens"), nullptr, Speeds, Set.StartSpeed, true);
 		bChanged |= SwitchRow(TEXT("set.guide"), TEXT("Guide"), TEXT("Shows the next step while you learn the game."), Set.bGuide);
+		{
+			// In a game: that game's rule (saved with it), switched at once; outside one: what a new game starts with.
+			bool bCrash = GameCrashes >= 0 ? GameCrashes == 1 : Set.bCrashes;
+			const bool bWas = bCrash;
+			SwitchRow(TEXT("set.crashes"), TEXT("Train crashes"), TEXT("Trains that no signal keeps apart can collide; a wreck blocks the line for a couple of weeks."), bCrash);
+			if (bCrash != bWas)
+			{
+				Set.bCrashes = bCrash; bChanged = true;
+				if (GameCrashes >= 0) { CrashesAsk = bCrash ? 1 : 0; GameCrashes = CrashesAsk; }
+			}
+		}
 		static const TArray<FString> UnitNames = { TEXT("km/h, metres"), TEXT("mph, yards") };
 		bChanged |= SegRow(TEXT("set.units"), TEXT("Speeds and distances"), nullptr, UnitNames, Set.Units, true);
 	}
@@ -976,6 +987,12 @@ void FWbUi::ReadShowcases()
 		FShowcase S;
 		S.Year = int32(J->GetNumberField(TEXT("year")));
 		J->TryGetStringField(TEXT("title"), S.Title);
+		// "1905 · Steam, sail ..." : the card writes the year itself
+		{
+			const FString YearDot = FString::Printf(TEXT("%d \u00B7 "), S.Year);
+			if (S.Title.StartsWith(YearDot)) { S.Title.RightChopInline(YearDot.Len()); }
+			else if (S.Title.Len() > 7 && FChar::IsDigit(S.Title[0]) && S.Title.Mid(4, 3) == TEXT(" \u00B7 ")) { S.Title.RightChopInline(7); }
+		}
 		FString Save;
 		if (!J->TryGetStringField(TEXT("save"), Save) || !FPaths::FileExists(Dir / Save)) { continue; }      // no save: no card
 		S.Json = Dir / F;
@@ -983,11 +1000,15 @@ void FWbUi::ReadShowcases()
 		FString Pic;
 		J->TryGetStringField(TEXT("picture"), Pic);
 		// 2d's paintings are one per era (1850 1905 1935 1965 1995 2030); a showcase of 1852 takes the nearest.
-		static const int32 PaintedEras[] = { 1850, 1905, 1935, 1965, 1995, 2030 };
-		int32 Era = PaintedEras[0];
-		for (int32 E : PaintedEras) { if (FMath::Abs(E - S.Year) < FMath::Abs(Era - S.Year)) { Era = E; } }
-		const FString Painted = FWbUiTheme::Dir() / TEXT("Showcase") / FString::Printf(TEXT("showcase_%d.jpg"), Era);
-		S.Picture = FPaths::FileExists(Painted) ? Painted : !Pic.IsEmpty() && FPaths::FileExists(Dir / Pic) ? Dir / Pic : FWbLoading::EraPicture(S.Year);
+		static const int32 PaintedEras[] = { 1850, 1905, 1935, 1965, 1995, 2030, 2048 };
+		FString Painted;
+		int32 Era = -10000;
+		for (int32 E : PaintedEras)
+		{
+			const FString File = FWbUiTheme::Dir() / TEXT("Showcase") / FString::Printf(TEXT("showcase_%d.jpg"), E);
+			if (FMath::Abs(E - S.Year) < FMath::Abs(Era - S.Year) && FPaths::FileExists(File)) { Era = E; Painted = File; }
+		}
+		S.Picture = !Painted.IsEmpty() ? Painted : !Pic.IsEmpty() && FPaths::FileExists(Dir / Pic) ? Dir / Pic : FWbLoading::EraPicture(S.Year);
 		Showcases.Add(MoveTemp(S));
 	}
 	Showcases.Sort([](const FShowcase& A, const FShowcase& B) { return A.Year < B.Year; });
@@ -1337,10 +1358,12 @@ void FWbUi::DrawNewGame()
 			const FWbRect Shade(Card.X, Card.B() - 52.0f, Card.W, 52.0f);
 			D.FillR(Shade, FWbCol(0.0f, 0.0f, 0.0f, 0.55f), FVector4f(0, 0, 4, 4));
 			D.TextBox(Card.X + 10.0f, Shade.Y + 5.0f, 22.0f, FString::FromInt(S.Year), FWbFont::W(700, 17.0f), P->OnImageText);
-			D.TextBox(Card.X + 10.0f, Shade.Y + 28.0f, 16.0f, S.Title.IsEmpty() ? FString() : S.Title, FWbFont::W(500, 11.0f), P->OnImageText.MulA(0.85f), Card.W - 20.0f, 0.0f);
+			D.PushClip(FWbRect(Card.X + 10.0f, Shade.Y, Card.W - 20.0f, Shade.H));
+			D.TextBox(Card.X + 10.0f, Shade.Y + 28.0f, 16.0f, S.Title, FWbFont::W(500, 11.0f), P->OnImageText.MulA(0.85f), Card.W - 20.0f, 0.0f);
+			D.PopClip();
 			const float Glow = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
 			D.Stroke(Card, bHover ? P->Accent.MulA(0.5f + 0.5f * Glow) : P->LineStrong, 4.0f, bHover ? 2.0f : 1.0f);
-			if (bHover) { Tip(Card, FWbTip{ FString::Printf(TEXT("Showcase, %d"), S.Year), FString(), TEXT("Opens a copy among your saved games: play on from there, or just look around.") }); }
+			if (bHover) { Tip(Card, FWbTip{ S.Title.IsEmpty() ? FString::Printf(TEXT("Showcase, %d"), S.Year) : FString::Printf(TEXT("%d: %s"), S.Year, *S.Title), FString(), TEXT("Opens a copy among your saved games: play on from there, or just look around.") }); }
 		}
 	}
 	const FWbRect Foot = ModalFoot;
@@ -1365,6 +1388,7 @@ void FWbUi::DrawNewGame()
 		A.Type = EWbAct::Load;
 		A.A = TEXT("showcase");
 		A.Text = Showcases[ShowPick].Json;
+		A.B = Showcases[ShowPick].Picture;      // the loading screen's picture until the save has its own
 		Act(A);
 	}
 	else if (bStart)

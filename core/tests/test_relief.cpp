@@ -1050,6 +1050,24 @@ WB_TEST(relief_a_depot_faces_the_track_and_lays_its_stub) {
             }
     std::printf("    depots joined %d of %d\n", good, tried);
     WB_EXPECT_EQ(good, tried);
+    // On a slope 3 m above the line (Marlvale, build-lead): the stub runs level from the line and the depot
+    // stands at its level, in a cutting; it plans before the depot is built, and after.
+    {
+        World h;
+        plain(h, content);
+        for (i32 y = 31; y <= h.map.height(); ++y)
+            for (i32 x = 0; x <= h.map.width(); ++x) h.map.set_corner(x, y, kBase + min_of(3, y - 30));
+        WB_EXPECT(h.execute(tool::drag_track(h.map, *content, west_node(10, 29), west_node(80, 29), o)).ok());
+        for (const i32 xx : {30, 45, 60}) {
+            const tool::DepotPick d = tool::depot_facing(h.map, *content, xx, 32, kEdgeE, o);
+            WB_EXPECT(d.joined && !d.stub.ext.empty());
+            const Plan ps = h.plan(d.stub);
+            show(ps);
+            WB_EXPECT(ps.ok());
+            World copy = h;
+            WB_EXPECT(copy.execute(d.depot).ok() && copy.execute(d.stub).ok());
+        }
+    }
     // Beside the line: the door is on the line's side, no stub needed beyond its own tile... and with no
     // track in reach it faces the pointer.
     const tool::DepotPick far = tool::depot_facing(w.map, *content, 40, 50, kEdgeE, o);

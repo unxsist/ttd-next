@@ -150,23 +150,14 @@
  "materials": [
   "m_alu",
   "m_stone_concrete_white",
-  "m_timber_new",
   "glass_window",
-  "nosnow_interior",
   "emit_room",
-  "m_timber_clad",
   "m_planting",
-  "m_zinc",
-  "m_matte",
-  "m_stone_concrete",
-  "nosnow_under",
-  "m_paving_gravel",
-  "m_paving",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 20,
- "bytes": 36711884,
+ "textures": 7,
+ "bytes": 12331936,
  "problems": [],
  "notes": "",
  "wmask": {
@@ -178,7 +169,7 @@
   "coverage": 0.663,
   "area_m2": 9961.43,
   "borrowed_faces": 5918,
-  "seconds": 18.7,
+  "seconds": 9.8,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -200,6 +191,6 @@
  "made_by": "art/blender/town",
  "suggested_age": 0.35,
  "paint": {
-  "era": 3
+  "era": 13
  }
 }

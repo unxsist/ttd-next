@@ -29,21 +29,14 @@
  "tris": 7626,
  "materials": [
   "m_alu",
-  "m_brick_red",
-  "glass_window",
-  "nosnow_interior",
-  "emit_room",
   "m_stone_concrete_white",
-  "m_paving_gravel",
-  "m_stone_concrete",
-  "m_matte",
-  "m_zinc",
-  "m_signs_city",
-  "m_paving"
+  "glass_window",
+  "emit_room",
+  "m_signs_city"
  ],
  "vertex_color": true,
- "textures": 18,
- "bytes": 31165460,
+ "textures": 6,
+ "bytes": 9385608,
  "problems": [
   "footprint: 31.30 x 22.11 m does not fit 4 x 3 tiles with 0.5 m margin (31.0 x 23.0 m)"
  ],
@@ -57,7 +50,7 @@
   "coverage": 0.656,
   "area_m2": 19402.28,
   "borrowed_faces": 1530,
-  "seconds": 14.1,
+  "seconds": 10.8,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -77,5 +70,8 @@
   ]
  },
  "made_by": "art/blender/town",
- "suggested_age": 0.55
+ "suggested_age": 0.55,
+ "paint": {
+  "era": 12
+ }
 }

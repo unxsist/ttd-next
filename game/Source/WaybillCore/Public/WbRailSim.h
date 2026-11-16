@@ -144,6 +144,8 @@ public:
 	/** perf-cpu: the smooth ground (GroundHeight, BuildGeometry's) worked out again round one map chunk from Map (the chunks
 	 *  that changed, a few a frame); false when the map is not the one it was built for in size. */
 	bool RefreshTerrainChunk(const wb::Map& Map, wb::i32 CX, wb::i32 CY);
+	/** perf-cpu: the track's geometry only (the smooth ground as it is: nothing may change it meanwhile), safe on a worker. */
+	void BuildTrackGeometry(const wb::Map& Map, wb::present::TrackGeometry& Out, const std::vector<wb::u32>* RailTiles) const;
 	static void RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile);
 	static wb::i32 MotorSharePermille(wb::i32 Year);
 	/** rail (the decades): a big curve's arc for the ghost (docs/core/api.md 8.1, present::curve_line). */

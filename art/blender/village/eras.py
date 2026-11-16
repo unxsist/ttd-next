@@ -839,6 +839,8 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
             base = (0.62, 0.58, 0.52) if rel < 0.85 else (1.0, 0.95, 0.85)
         else:
             base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)
+        if k == 1 and variant != "b":        # the east gable: coloured mosaic panels floor to roof, read from across the estate (unit 1: not the decks' scheme)
+            return ("m_alu", tint(k, int(s / 1.2), fl, REF("panel_a"), 0.035), PA("panel_a", 1))
         if rel < 0.85 and k == 2 and variant != "b":      # the back's spandrel bands: the facade's second colour
             return ("m_alu", tint(k, int(s / 3.6), fl * 2 + 1, REF("panel_b"), 0.04), PA("panel_b"))
         return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + (rel < 0.85), base, 0.05))

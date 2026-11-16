@@ -181,3 +181,71 @@ nl: Die trein bestaat niet meer.
 
 en: Graphics
 nl: Grafisch
+
+# Train crashes (night 4)
+
+en: Train crashes
+nl: Treinbotsingen
+
+en: Trains crash where no signal protects them; clearing the wreck costs money and closes the line for a while.
+nl: Treinen botsen waar geen sein ze beschermt; het wrak opruimen kost geld en sluit de lijn een tijdje af.
+
+en: Crashed: the wreck closes the line until it is cleared
+nl: Gebotst: het wrak sluit de lijn af tot het is opgeruimd
+
+en: {1} crashed into {2}
+nl: {1} is op {2} gebotst
+
+en: {1} crashed
+nl: {1} is verongelukt
+
+en: Clearing the wreck costs {1}; the line is closed until then. A signal protects a train ahead.
+nl: Het wrak opruimen kost {1}; tot dan is de lijn dicht. Een sein beschermt een trein verderop.
+
+en: The wreck is cleared
+nl: Het wrak is opgeruimd
+
+en: The line is open again.
+nl: De lijn is weer open.
+
+en: Trains that no signal keeps apart can collide; a wreck blocks the line for a couple of weeks.
+nl: Treinen die geen sein uit elkaar houdt, kunnen botsen; een wrak blokkeert de lijn een paar weken.
+
+en: Crashed: the wreck blocks the line for {1#} more days
+nl: Gebotst: het wrak blokkeert de lijn nog {1} dagen
+
+en: Crashed: the wreck blocks the line for {1#} more day
+nl: Gebotst: het wrak blokkeert de lijn nog {1} dag
+
+en: Crashed: the wreck blocks the line until it is cleared
+nl: Gebotst: het wrak blokkeert de lijn tot het is opgeruimd
+
+en: {1} crashed into {2} near {3}
+nl: {1} is bij {3} op {2} gebotst
+
+en: {1} crashed near {2}
+nl: {1} is bij {2} verongelukt
+
+en: The line is blocked until the wreck is cleared ({1}).
+nl: De lijn is geblokkeerd tot het wrak is opgeruimd ({1}).
+
+en: The line is clear again.
+nl: De lijn is weer vrij.
+
+en: Off for FreeSync/G-Sync monitors: smoother; on if the picture tears.
+nl: Uit voor FreeSync/G-Sync-schermen: vloeiender; aan als het beeld scheurt.
+
+en: Click the stations it calls at, in order.
+nl: Klik de stations waar hij stopt, op volgorde.
+
+en: Now click the next station it calls at.
+nl: Klik nu het volgende station waar hij stopt.
+
+en: {1#} bags
+nl: {1} zakken
+
+en: {1#} seats
+nl: {1} zitplaatsen
+
+en: {1#} passengers
+nl: {1} passagiers

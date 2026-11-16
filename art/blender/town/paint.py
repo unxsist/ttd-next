@@ -72,6 +72,12 @@ def ref(era, group, scheme=0):
     return tuple(float(x) for x in t["pal"][era_index(era), t["groups"].index(group) + 1, scheme])
 
 
+def force_step(n):
+    """Exports with --step1: write step-1 codes (sidecar paint.era 10..14) without changing the recipe in main, whose "step"
+    older material builds still read as the global decode."""
+    table()["step"] = int(n)
+
+
 def step():
     """The code spacing: 2 (byte = 255 - 2 (8 g + u), groups 1..15) until the import keeps bytes exactly, then 1 (byte = 255 -
     (8 g + u), groups 1..30). recipe.json "paint" "step" switches both the writer (vg.paint_alpha) and the readers."""

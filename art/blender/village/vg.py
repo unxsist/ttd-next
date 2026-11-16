@@ -478,6 +478,30 @@ class Geo:
         return ob
 
 
+def merge_slots(g, mapping):
+    """Merges material slots of a built Geo (the GPU budget: at most 6 slots a building): every face in a slot of mapping
+    moves to its target slot, and its vertices' tint takes the ratio of the two slots' flat colours (clipped to 1), so a
+    merged piece keeps roughly its colour on the target's surface. Returns the slots left."""
+    left = set()
+    for b in g.bufs.values():
+        if not b.F:
+            continue
+        C = np.concatenate(b.C, 0)
+        done = np.zeros(len(C), bool)
+        for i, (f, m) in enumerate(zip(b.F, b.M)):
+            if m in mapping:
+                dst = mapping[m]
+                r = np.asarray(mats.SLOTS[m]["flat"], np.float64) / np.maximum(np.asarray(mats.SLOTS[dst]["flat"], np.float64), 1e-3)
+                idx = [v for v in f if not done[v]]
+                if idx:
+                    C[idx] = np.clip(C[idx] * r, 0.0, 1.0)
+                    done[idx] = True
+                b.M[i] = dst
+            left.add(b.M[i])
+        b.C = [C]
+    return sorted(left)
+
+
 def _mesh_object(name, b):
     V = np.concatenate(b.V, 0)
     me = bpy.data.meshes.new(name)

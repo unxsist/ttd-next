@@ -8,6 +8,15 @@
 
 namespace
 {
+	// FString keys in a TMap compare without case by default: "No longer sold" and "no longer sold" would be one entry.
+	struct FCaseKeyFuncs : BaseKeyFuncs<TPair<FString, FString>, FString, false>
+	{
+		static const FString& GetSetKey(const TPair<FString, FString>& Element) { return Element.Key; }
+		static bool Matches(const FString& A, const FString& B) { return A.Equals(B, ESearchCase::CaseSensitive); }
+		static uint32 GetKeyHash(const FString& Key) { return FCrc::StrCrc32(*Key); }
+	};
+	using FCaseMap = TMap<FString, FString, FDefaultSetAllocator, FCaseKeyFuncs>;
+
 	struct FPattern
 	{
 		TArray<FString> Parts;      // the literal pieces between the holes: Parts.Num() == Holes.Num() + 1
@@ -19,11 +28,11 @@ namespace
 	struct FTable
 	{
 		FString Code = TEXT("en");
-		TMap<FString, FString> Exact;
+		FCaseMap Exact;
 		TArray<FPattern> Patterns;
 	};
 	FTable GTable;
-	TMap<FString, FString> GDrawCache;        // game thread: what the draw layer asked, and the answer ("" = no translation)
+	FCaseMap GDrawCache;        // game thread: what the draw layer asked, and the answer ("" = no translation)
 
 	bool Compile(const FString& En, const FString& Out, FPattern& P)
 	{

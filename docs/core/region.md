@@ -86,6 +86,29 @@ so no district is left as one empty block. Landmarks with a `site` in the regist
 market hall, chapel, warehouses, cemetery, football ground...) go to the market square, a corner, the water, a
 park or the edge (api.md 17.5).
 
+**The modern city (from the late 1950s).** A city's centre (a big town's, smaller) is rebuilt block by block: its
+radius grows with the start year (about a quarter of the city's by 2010), its blocks are big and straight, and
+before the houses take the plots an office or tower faces every free street tile there, slid along to fit. Each
+block's renewal year leans recent (a centre of 2030 mixes the 1960s' curtain walls and point blocks, the 1990s' glass,
+the 2000s' towers and the 2030s' timber and landmark towers); the tallest classes stand in the middle now and then
+among towers and offices, mid-rise round them, four storeys and less toward the old streets: a skyline. A fifth of
+the centre's blocks are kept. No amenity, school or old-core extra takes its plots. Retail and business parks stand
+at the edge beside the roads out (and stay after their last building year). From 1995 wind farms stand in rows on
+the downs' and the moor's high open ground; from 2015-2020 bike-share docks and EV chargers line the high streets,
+from 2025 planters the squares. Villages stay villages. `region --tall` and `--count id,...` count them.
+
+**A station site in every place.** Beside the middle, on the high street's heading (N-S or E-W: platforms are
+axis-only), a free level strip (22 tiles in a city, 18 in a town, 12 in a village; 3 or 2 wide) with a paved forecourt
+on the town's side and a street to it, and 12 tiles held open straight on from each end for the track's approach.
+
+**Green towns.** Street trees at the kerb of every straight street (limes and beeches in the better streets from
+1890, on the main roads in town from 1950 and in the centre from 1990; birch, cherry and lime on suburban streets
+from 1920 and every street since 1990; beside the marked main roads they stand on the next tile, off the
+carriageway); trees on the lawns beside the estates' blocks and in the centre's courtyards; round the edges of the
+squares and greens. Almost half the gardens have a tree. Outside the towns: copses in the grass, woods with soft
+edges, willows on the banks, more hedgerow trees. The motorways' corridors (3 tiles each side) are clear of trees
+and hedges.
+
 ## Roads
 
 A relative neighbourhood graph by class: trunk roads between the towns and cities (arterials from

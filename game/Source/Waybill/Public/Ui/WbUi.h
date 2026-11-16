@@ -215,7 +215,7 @@ struct FWbSettings
 	int32 WindowMode = 1;          // 0 full screen, 1 borderless, 2 window
 	int32 ResX = 0, ResY = 0;      // 0: the monitor's own
 	int32 FrameCap = 0;            // 0 match the monitor, -1 no limit, else frames a second
-	bool bVSync = true;
+	bool bVSync = false;          // night 4 (perf-gpu): off by default, the frame cap one under the refresh
 	bool bHoldRefresh = true;      // quality pass: the frame-time governor (WbGraphics::SetGovernor): holds the monitor's refresh by rendering fewer pixels
 	int32 MinScreenPct = 60;       // the least of the screen it may render: 50, 60, 67 or 75 %
 	// Graphics
@@ -232,6 +232,7 @@ struct FWbSettings
 	int32 AutosaveMonths = 3;      // 0 never
 	int32 LineBuilds = 0;
 	int32 Language = -1;           // night 4: index into WbLanguages() (0 English, 1 Dutch); -1: not chosen, the computer's language
+	bool bCrashes = true;          // night 4 : the rule a new game starts with
 	bool bGuide = true;            // night 4: the first-game guide (guide's WbUiGuide.cpp)          // quality pass: lines built with the line tools, up to 3: the first-time hints teach until then
 	int32 StartSpeed = 1, Units = 0;   // 0 km/h and metres, 1 mph and yards
 	// Audio
@@ -743,6 +744,8 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	TArray<FShowcase> Showcases;
 	bool bShowcasesRead = false;
 	void ReadShowcases();
+	int32 GameCrashes = -1;       // night 4: the running game's crash rule (snapshot crashes: 1 on, 0 off; -1 no game or no rule)
+	int32 CrashesAsk = -1;        // the player switched it in Settings during a game: the subsystem sends it
 	TStrongObjectPtr<UTexture2D> RegionCardPicture;     // New game: the region card's picture (the era's, until the region is made)
 	FString RegionCardPicturePath;
 	FString LoadingPicturePath;

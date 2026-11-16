@@ -173,6 +173,11 @@ struct FWbBuildState
 	FString Joins;               // how the drag meets what is there: "continues the line", "branches off", "joins the line", or empty
 	TArray<FWbBuildFix> Fixes;   // when !bOk: what would build instead, the first is the one to offer
 	bool bPlanning = false;      // the newest pointer's plan is still being worked out (the ghost shows the one before)
+	// build-lead (night 4): what the player has built with the tools this session, for the guide: plans handed in, by tool
+	// (index: uint8(EWbBuildTool)); signals placed; track drags that joined track already there (a branch, a join, a loop).
+	int32 Built[32] = {};
+	int32 SignalsBuilt = 0;
+	int32 JoinsBuilt = 0;
 };
 
 /** Engine A: one piece of a plan being laid or lifted, for the sound (a thump per piece, in time with the picture). */
@@ -229,6 +234,10 @@ public:
 	/** build-lead: the road drag's shape: the way round obstacles (false, the default) or one corner (true). W toggles. */
 	void SetRoadDirect(bool bDirect) { if (State.bRoadDirect != bDirect) { State.bRoadDirect = bDirect; bDirty = true; } }
 	void ToggleRoadShape() { SetBendLate(!State.bBendLate); }
+	/** build-lead (night 4): T: turn the station, depot, stop or airport in hand a quarter (docs/ui/keys.md). */
+	void Turn() { State.DepotTurn = (State.DepotTurn + 1) & 3; bDirty = true; }
+	/** build-lead: the airport's layout (index into Content::airports). */
+	void SetAirportLayout(int32 Layout) { Layout = FMath::Max(Layout, 0); if (State.AirportLayout != Layout) { State.AirportLayout = Layout; bDirty = true; } }
 	/** build-lead: the track's shape: 0 straight first, 1 slant first, 2 find a way (round houses and works). W cycles. */
 	void SetTrackShape(int32 Shape) { State.bFindWay = Shape == 2; State.bBendLate = Shape == 1; bDirty = true; }
 	void CycleTrackShape() { SetTrackShape(State.bFindWay ? 0 : State.bBendLate ? 2 : 1); }
@@ -332,7 +341,8 @@ private:
 	double GhostT0 = 0.0;
 	int32 PreviewShown = 0;
 	double GhostLineMs = 0.0, GhostContourMs = 0.0;
-	bool bContoursPending = false;                // contour tiles left to sample: the ghost is built again next frame
+	bool bContoursPending = false;
+	bool bPlatformLengthSet = false;              // the player chose a platform length ([ ]): a click no longer sizes it to the trains                // contour tiles left to sample: the ghost is built again next frame
 	TMap<FIntPoint, TArray<FVector4>> ContourCache;   // a tile's contour lines: (x0, y0, x1, y1), then (height, 0, 0, 0)
 	uint32 ContourRevision = 0xFFFFFFFFu;
 	double ContourEvery = 0.0;                         // when the ghost's build began (its cost is logged)                      // the player took the "buy the houses" fix for this drag

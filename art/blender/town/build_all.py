@@ -373,7 +373,7 @@ ASSETS = {
     "wind_turbine_1995_a": dict(build=lambda: build_turbine(1995, 60.0, 24.0, 1.6, 1.05, "wind_turbine_1995_a"), category="building", footprint=[1, 1], strict=False),
     "wind_turbine_2025_a": dict(build=lambda: build_turbine(2025, 118.0, 62.0, 2.6, 1.6, "wind_turbine_2025_a"), category="building", footprint=[1, 1], strict=False),
     **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008, merge=v.get("merge")) for k, v in houses.HOUSES.items()},
-    **{k: dict(build=city.builder(k), category="building", footprint=v[1], strict=False, bevel=0.0, merge=city.MERGE) for k, v in city.CITY.items()},
+    **{k: dict(build=city.builder(k), category="building", footprint=v[1], strict=False, bevel=0.0, merge=city.MERGE, plants=False) for k, v in city.CITY.items()},
     "prop_town_bunting_a": dict(build=build_bunting, category="prop"),
     "prop_town_planter_1965_a": dict(build=build_planter_1965, category="prop", strict=False),      # the plants can push the bounds off centre
     "prop_town_bikes_a": dict(build=build_bikes, category="prop"),
@@ -392,7 +392,7 @@ def make(asset_id, do_export=True, shots=()):
     if spec.get("merge"):          # the GPU budget: at most 6 material slots a building (perf-gpu, 16 Nov)
         print(f"{asset_id}: slots after merge: {vg.merge_slots(built['main'], spec['merge'])}")
     ob = built["main"].to_object(asset_id, bevel_width=spec.get("bevel", 0.0))
-    if built.get("plants"):
+    if built.get("plants") and spec.get("plants", True):       # city buildings go without: the foliage slot is over the GPU budget
         import t2050
         ob = t2050.merge_plants(ob, built["plants"])
     parts_meta, part_obs = [], []

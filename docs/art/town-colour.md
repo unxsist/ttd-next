@@ -151,8 +151,16 @@ in company colours). Each batch is exported, imported and judged in the game at 
 
 The registry lines for the new types are with `world`, to go in behind the core gate.
 
+**Night 4 (16 November).** Step-1 codes are in, per asset: a sidecar's paint.era 10..14 means step-1 codes for era
+paint.era - 10, colour's shader decodes each asset by its own value (pass5/colour earlier), and the build scripts write
+step 1 only with `--step1` (the recipe's "step" stays 2 so material builds from main never flip globally). Groups 16 `brick`
+and 17 `roof` give every house its own brick and roof tone (eight multipliers, the same in every era, never repainted). The
+proof is `prop_town_paint_test_s1`; until colour has proven it in the engine, no step-1 export goes into a build. The city
+pieces are merged to at most 6 material slots (perf-gpu's budget, `vg.merge_slots`); houses with gardens stay at 8 (the
+plants' two foliage slots).
+
 **Left for the next run**, in order:
-1. **Step-1 codes.** When the integrator's alpha read-back shows exact bytes, set `"step": 1` in recipe.json "paint" and in `paint.py` and `vg.paint_alpha`. `colour`'s shader is ready (pass5/colour earlier). Then add group 16 `brick` and 17 `roof` (tone multipliers around 1.0 per clay family), and lay out people's groups 18 to 21 as placeholders for `art-people`.
+1. **Step-1 codes.** When the integrator's alpha read-back shows exact bytes, set `"step": 1` in recipe.json "paint" and in `paint.py` and `vg.paint_alpha`. `colour`'s shader is ready (pass5/colour 81a1b93a). Then add group 16 `brick` and 17 `roof` (tone multipliers around 1.0 per clay family), and lay out people's groups 18 to 21 as placeholders for `art-people`.
 2. **Per-instance sign pick.** Tag fascia board vertices with a sign group, and send `colour` the group and each era's grid (two cells per row, 1022 x 138 px in 2048). Until then shop variants carry the variety.
 3. **Judge in the game.** Look at the integrator's before and after Madderbridge captures at 3440 x 1440 (1905 and 1965) against colour's look B, and fix what reads wrong there, not in Blender.
 4. **2045 and 1930 streets** were never rendered as a street. Their colour (panels, render, Vitrolite fascias) is untested beyond the code.

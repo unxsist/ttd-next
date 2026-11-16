@@ -128,6 +128,8 @@ void AWbWoods::Grow(const FChunk& Chunk, float Share, FGrown& Out) const
 					if (M.Flat[N] != 0 || bRoad || (M.Building.Num() == M.W * M.H && M.Building[N] != 0) || (M.Station.Num() == M.W * M.H && M.Station[N] != 0)) { bClear = false; }
 				}
 			}
+			// roads-engine: nor within a motorway's corridor (its verges reach past the tiles beside it).
+			if (bClear && M.RoadNear.Num() == M.W * M.H && M.RoadNear[I] != 0) { bClear = false; }
 			if (!bClear) { continue; }
 			const uint32 Seed = uint32(TX) * 73856093u ^ uint32(TY) * 19349663u ^ 0x2F1u;
 			const float Want = PerTile * float(M.ForestDensity[I]) / 255.0f;

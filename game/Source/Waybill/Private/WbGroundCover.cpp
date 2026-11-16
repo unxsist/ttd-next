@@ -251,6 +251,8 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			// Nothing grows on a station's parts (runways, taxiways, aprons, stops, bays, quays, platforms): an airfield's grass
 			// is the ground's own, mown (the core's station tiles, FWbMapData::Station).
 			if (M.Station.Num() == M.W * M.H && M.Station[M.TileIndex(TX, TY)] != 0) { continue; }
+			// roads-engine: nor on a motorway's carriageways, shoulders and verges (FWbMapData::RoadNear).
+			if (M.RoadNear.Num() == M.W * M.H && M.RoadNear[M.TileIndex(TX, TY)] == 2) { continue; }
 			// roads-engine: nothing grows on a street's carriageway, kerbs and footways, whichever tile the point is on: a
 			// diagonal street and its footways reach over the corners of the tiles beside it (the band measured unwarped).
 			{

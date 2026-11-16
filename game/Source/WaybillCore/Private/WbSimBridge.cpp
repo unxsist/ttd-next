@@ -77,8 +77,54 @@ namespace
 		return P;
 	}
 
+	/** roads-engine: how far a road's drawn corridor reaches beyond its tile, in tiles (a motorway's two carriageways, hard
+	 * shoulders and verges about 20 m either side of its line); and what it marks (FWbMapData::RoadNear). */
+	int32 RoadReachTiles(wb::u16 Road) { const int32 C = wb::road_class(Road); return C >= 5 ? 3 : C >= 3 ? 1 : 0; }
+	uint8 RoadNearAt(const wb::Map& Map, int32 X, int32 Y)
+	{
+		uint8 Near = 0;
+		for (int32 DY = -3; DY <= 3; ++DY)
+		{
+			for (int32 DX = -3; DX <= 3; ++DX)
+			{
+				if (!Map.has_tile(X + DX, Y + DY)) { continue; }
+				const wb::u16 R = Map.tile(X + DX, Y + DY).road;
+				if (wb::road_class(R) == 0) { continue; }
+				const int32 Reach = RoadReachTiles(R), D = FMath::Max(FMath::Abs(DX), FMath::Abs(DY));
+				if (D > Reach) { continue; }
+				Near = FMath::Max(Near, uint8(wb::road_class(R) >= 5 ? 2 : 1));
+			}
+		}
+		return Near;
+	}
+	void FillRoadNear(const wb::Map& Map, FWbMapData& M, int32 X0, int32 Y0, int32 X1, int32 Y1)
+	{
+		if (M.RoadNear.Num() != M.W * M.H) { return; }
+		X0 = FMath::Max(X0, 0); Y0 = FMath::Max(Y0, 0); X1 = FMath::Min(X1, M.W); Y1 = FMath::Min(Y1, M.H);
+		// Each road marks round it (roads are few; a whole 32 km map is 16 million tiles).
+		for (int32 Y = Y0; Y < Y1; ++Y) { FMemory::Memzero(&M.RoadNear[Y * M.W + X0], FMath::Max(0, X1 - X0)); }
+		for (int32 Y = FMath::Max(Y0 - 3, 0); Y < FMath::Min(Y1 + 3, M.H); ++Y)
+		{
+			for (int32 X = FMath::Max(X0 - 3, 0); X < FMath::Min(X1 + 3, M.W); ++X)
+			{
+				const wb::u16 R = Map.tile(X, Y).road;
+				if (wb::road_class(R) == 0) { continue; }
+				const int32 Reach = RoadReachTiles(R);
+				const uint8 Mark = uint8(wb::road_class(R) >= 5 ? 2 : 1);
+				for (int32 QY = FMath::Max(Y - Reach, Y0); QY <= FMath::Min(Y + Reach, Y1 - 1); ++QY)
+				{
+					for (int32 QX = FMath::Max(X - Reach, X0); QX <= FMath::Min(X + Reach, X1 - 1); ++QX)
+					{
+						uint8& Cell = M.RoadNear[QY * M.W + QX];
+						Cell = FMath::Max(Cell, Mark);
+					}
+				}
+			}
+		}
+	}
+
 	/** One of the map's objects (slot I, alive) as the renderer takes it; false for a type the content does not know. */
-	bool ToMapObject(const wb::Map& Map, wb::u32 I, const wb::Content& Content, FWbMapObject& Obj)
+	bool ToMapObject(const wb::Map& Map, wb::u32 I, const wb::Content& Content, FWbMapObject& Obj, const FWbMapData* Near = nullptr)
 	{
 		const wb::MapObject& O = Map.objects.at(I);
 		if (O.type >= Content.objects.size())
@@ -86,6 +132,37 @@ namespace
 			return false;
 		}
 		const wb::ObjectType& Type = Content.objects[O.type];
+		// roads-engine: no tree, bush or hedge in a road's drawn corridor (a motorway's verges are wider than its tiles; a
+		// main road's verge is the tile beside it): where its trunk or the middle of its crown would stand on it.
+		if (Type.category == wb::ObjCategory::Nature)
+		{
+			const double R = FMath::Min(Type.radius_dm * 0.1, 4.0) * 0.5;
+			const double Xm = O.x_mm * 0.001, Ym = O.y_mm * 0.001;
+			for (int32 K = 0; K < 5; ++K)
+			{
+				const double PX = Xm + (K == 1 ? R : K == 2 ? -R : 0.0), PY = Ym + (K == 3 ? R : K == 4 ? -R : 0.0);
+				const int32 TX = FMath::FloorToInt32(PX / 8.0), TY = FMath::FloorToInt32(PY / 8.0);
+				const bool bMask = Near && Near->RoadNear.Num() == Near->W * Near->H && TX >= 0 && TY >= 0 && TX < Near->W && TY < Near->H;
+				const uint8 Near1 = bMask ? Near->RoadNear[TY * Near->W + TX] : RoadNearAt(Map, TX, TY);
+				if (Near1 == 2) { return false; }
+				if (Near1 == 1 && Map.has_tile(TX, TY) && wb::road_class(Map.tile(TX, TY).road) != 0) { return false; }   // on a road tile
+				if (Near1 == 1 && Type.fp_w == 0 && (Type.flags & wb::kObjEdge) == 0)
+				{
+					// a main road's verge: a tree only clear of its hard strip (the tile's outer half)
+					bool bMain = false;
+					for (int32 D = 0; D < 4 && !bMain; ++D)
+					{
+						static const int32 EX[4] = { 1, 0, -1, 0 }, EY[4] = { 0, 1, 0, -1 };
+						if (Map.has_tile(TX + EX[D], TY + EY[D]) && wb::road_class(Map.tile(TX + EX[D], TY + EY[D]).road) >= 3)
+						{
+							const double In = EX[D] != 0 ? (EX[D] > 0 ? PX - TX * 8.0 : (TX + 1) * 8.0 - PX) : (EY[D] > 0 ? PY - TY * 8.0 : (TY + 1) * 8.0 - PY);
+							bMain = In > 4.5;   // within 3.5 m of the road tile's edge
+						}
+					}
+					if (bMain) { return false; }
+				}
+			}
+		}
 		Obj.Asset = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
 		Obj.Pos = FVector2D(O.x_mm * 0.001, O.y_mm * 0.001);
 		// Quarter turns, the free-standing object's fine turn and the edge-object rule, all in one
@@ -111,7 +188,7 @@ namespace
 			{
 				const int32 I = Y * M.W + X;
 				uint8 H = 0;
-				if (Map.tile(X, Y).hedge != 0)
+				if (Map.tile(X, Y).hedge != 0 && !(M.RoadNear.Num() == M.W * M.H && M.RoadNear[I] == 2))
 				{
 					bool bNwSe = false;
 					const uint8 D = wb::hedge_diagonal_drawn(Map, X, Y, &bNwSe);
@@ -333,6 +410,8 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.ForestType.SetNumZeroed(M.W * M.H);
 	M.ForestDensity.SetNumZeroed(M.W * M.H);
 	// perf-cpu: the hedges as drawn (WbMapData.h)
+	M.RoadNear.SetNumZeroed(M.W * M.H);
+	FillRoadNear(Map, M, 0, 0, M.W, M.H);
 	M.Hedge.SetNumZeroed(M.W * M.H);
 	M.HedgeRev.SetNumZeroed(((M.W + FWbMapData::HedgeCell - 1) / FWbMapData::HedgeCell) * ((M.H + FWbMapData::HedgeCell - 1) / FWbMapData::HedgeCell));
 	FillHedges(Map, M, 0, 0, M.W, M.H);
@@ -367,7 +446,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
 	{
 		FWbMapObject Obj;
-		if (Map.objects.alive_at(I) && ToMapObject(Map, I, Content, Obj))
+		if (Map.objects.alive_at(I) && ToMapObject(Map, I, Content, Obj, &M))
 		{
 			M.Objects.Add(Obj);
 		}
@@ -548,6 +627,7 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 		}
 	}
 	// perf-cpu: a hedge shows by what stands on both sides of it: the tiles round the rectangle too.
+	FillRoadNear(Map, M, X0 - 3, Y0 - 3, X1 + 3, Y1 + 3);   // roads-engine
 	if (M.Hedge.Num() == M.W * M.H) { FillHedges(Map, M, X0 - 1, Y0 - 1, X1 + 1, Y1 + 1); }
 }
 

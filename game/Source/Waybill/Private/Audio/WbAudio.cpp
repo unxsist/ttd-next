@@ -1069,7 +1069,9 @@ void AWbAudio::Interface(double Dt)
 	Mixer->SetBus(wba::Bus::Effects, Curve(Vol[1]));
 	Mixer->SetBus(wba::Bus::Ambience, Curve(Vol[2]));
 	Mixer->SetBus(wba::Bus::Ui, Curve(Vol[3]));
-	Mixer->SetBus(wba::Bus::Music, Curve(Vol[4]));
+	// audio (night 4): the pieces are levelled at about -19 LUFS; in a game they sit a little under the world (which plays at
+	// about -27 LUFS from the game camera), on the main menu, with nothing else to hear, a little higher.
+	Mixer->SetBus(wba::Bus::Music, Curve(Vol[4]) * (MusicSet == TEXT("menu") ? T.F(TEXT("audio.music_menu"), 0.3f) : T.F(TEXT("audio.music_level"), 0.16f)));
 	// Paused: the game's clock stands.
 	const FWbSimBridge* Bridge = AWbGameMode::GetSim(this);
 	Mixer->SetPaused(Bridge && Bridge->GetSpeed() <= 0.0);
@@ -1325,7 +1327,7 @@ void AWbAudio::Modes(const FVector& Ear, double Dt)
 			const FString A = C.Asset.ToString();
 			const int32 Y = AssetYear(A);
 			const bool bHorse = A.Contains(TEXT("horse"));
-			const char* Clip = bHorse ? "road/horse_cart_loop" : (A.Contains(TEXT("_ev")) || Y >= 2024) ? "road/ev_loop" : A.StartsWith(TEXT("bus")) || A.StartsWith(TEXT("coach")) ? (Y < 1940 ? "road/lorry_early_loop" : "road/bus_loop") : Y < 1940 ? "road/lorry_early_loop" : Y < 1965 ? "road/car_old_loop" : "road/lorry_modern_loop";
+			const char* Clip = bHorse ? "road/horse_cart_loop" : (A.Contains(TEXT("_ev")) || Y >= 2024) ? "road/ev_loop" : A.StartsWith(TEXT("bus")) || A.StartsWith(TEXT("coach")) ? (Y < 1940 ? "road/lorry_early_loop" : "road/bus_loop") : Y < 1950 ? "road/lorry_early_loop" : "road/lorry_modern_loop";   // car_old_loop is not even enough to loop under a moving vehicle
 			if (!Mixer->HasClip(Clip)) { continue; }
 			const float Run = FMath::Clamp(float(Speed) / 12.0f, 0.0f, 1.0f);
 			wba::LoopIn L;

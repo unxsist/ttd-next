@@ -340,6 +340,8 @@ namespace
 		// rail (the decades): the core's own sentence with its numbers (wb::why_problem: "... at least 400 m radius ..."),
 		// where it has one; else its short reason with the numbers added here.
 		const std::string Why = FWbRailSim::WhyProblem(P);
+		// build-lead (night 4): a drag ending on a wide curve says where it can join (build-core cannot join there yet).
+		if (P.code == wb::Err::CurveInTheWay) { return TEXT("A wide curve passes here. Join the line beyond the curve, where it runs straight."); }
 		if (!Why.empty() && Why != "This cannot be done.") { return UTF8_TO_TCHAR(Why.c_str()); }
 		if (P.code == wb::Err::BadArgument) { return TEXT("This cannot be built like this here."); }   // never the core's internal "bad argument"
 		FString Text = UTF8_TO_TCHAR(Sim.ErrText(P.code));

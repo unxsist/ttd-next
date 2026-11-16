@@ -1210,6 +1210,8 @@ void AWbAudio::Music()
 	{
 		if (const FWbUi* Ui = UiSys->GetUi()) { bMenu = Ui->bStartScreen; }
 	}
+	// A game's first piece waits for its year (the look publishes it once the world is up), else a 2050 game could open on 1905.
+	if (!bMenu && !T.Has(TEXT("wx.year"))) { return; }
 	const int32 Year = SoundYear();
 	const FString Set = bMenu ? TEXT("menu") : Year < 1900 ? TEXT("victorian") : Year < 1950 ? TEXT("wire") : Year < 1980 ? TEXT("mid") : Year < 2020 ? TEXT("late") : TEXT("future");
 	auto InSet = [](const FString& Piece, const FString& S)

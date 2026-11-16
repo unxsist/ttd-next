@@ -148,7 +148,8 @@ inline int lock_the_weirs(World& w) {
 }
 
 // `cargo`: only pairs of that cargo (index into Content::cargo), -1 any.
-inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false, i32 cargo = -1) {
+// `quay_cls`: the least water a quay may face (a river or the sea for the big ships: the showcase games).
+inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false, i32 cargo = -1, u8 quay_cls = kWaterCanal) {
     struct Pair {
         u32 a, b;
         i32 cargo;
@@ -181,12 +182,12 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
         const Industry& a = *w.industries.get(p.a);
         const Industry& b = *w.industries.get(p.b);
         i32 la = 0, lb = 0;
-        Command qa = quay_for(w, a, kWaterCanal, &la);
-        Command qb = quay_for(w, b, kWaterCanal, &lb);
+        Command qa = quay_for(w, a, quay_cls, &la);
+        Command qb = quay_for(w, b, quay_cls, &lb);
         // An industry away from the water: a quay within 14 tiles, and a lorry stop by the industry joins it.
         const bool feed_a = qa.type != CmdType::BuildQuay, feed_b = qb.type != CmdType::BuildQuay;
-        if (feed_a) qa = quay_for(w, a, kWaterCanal, &la, 14);
-        if (feed_b) qb = quay_for(w, b, kWaterCanal, &lb, 14);
+        if (feed_a) qa = quay_for(w, a, quay_cls, &la, 14);
+        if (feed_b) qb = quay_for(w, b, quay_cls, &lb, 14);
         if (qa.type != CmdType::BuildQuay || qb.type != CmdType::BuildQuay) continue;
         const i32 vt = ship_for(*w.content, p.cargo, w.cal.year, kWaterSea);
         if (vt < 0) continue;

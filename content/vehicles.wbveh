@@ -6793,6 +6793,7 @@ vehicle dmu_1936_a
   name "Dipper diesel railcar"
   duty local
   maker "Brennock Engineering"
+  successor dmu_1956_a_cab
   role loco
   length 19600
   bogie 3400 480 -1300 1300
@@ -6810,6 +6811,104 @@ vehicle dmu_1936_a
   years 1934 1965
   life 30
   reliability 880
+  traction diesel
+end
+
+vehicle dmu_1956_a_cab
+  name "Grebe cab car"
+  duty local
+  maker "Brennock Engineering"
+  successor dmu_1985_a_cab
+  role loco
+  length 18400
+  bogie 3350 450 -1300 1300
+  bogie 15050 450 -1300 1300
+  guide 3350 15050
+  mass 32000
+  power 180000
+  tractive 30000
+  max_speed 30556
+  brake 800
+  price 7500
+  running_cost 800
+  capacity passengers 64
+  cab front
+  years 1956 2000
+  life 35
+  reliability 920
+  traction diesel
+end
+
+vehicle dmu_1956_a_cab_rear
+  name "Grebe cab car (rear)"
+  duty local
+  maker "Brennock Engineering"
+  successor dmu_1985_a_cab_rear
+  role loco
+  length 18400
+  bogie 3350 450 -1300 1300
+  bogie 15050 450 -1300 1300
+  guide 3350 15050
+  mass 32000
+  power 180000
+  tractive 30000
+  max_speed 30556
+  brake 800
+  price 7500
+  running_cost 800
+  capacity passengers 64
+  cab front
+  years 1956 2000
+  life 35
+  reliability 920
+  traction diesel
+end
+
+vehicle dmu_1985_a_cab
+  name "Sanderling cab car"
+  duty local
+  maker "Vale Traction"
+  role loco
+  length 23000
+  bogie 3900 420 -1300 1300
+  bogie 19100 420 -1300 1300
+  guide 3900 19100
+  mass 38000
+  power 300000
+  tractive 45000
+  max_speed 33333
+  brake 800
+  price 10000
+  running_cost 900
+  capacity passengers 70
+  cab front
+  years 1986 2035
+  life 35
+  reliability 950
+  traction diesel
+end
+
+vehicle dmu_1985_a_cab_rear
+  name "Sanderling cab car (rear)"
+  duty local
+  maker "Vale Traction"
+  role loco
+  length 23000
+  bogie 3900 420 -1300 1300
+  bogie 19100 420 -1300 1300
+  guide 3900 19100
+  mass 38000
+  power 300000
+  tractive 45000
+  max_speed 33333
+  brake 800
+  price 10000
+  running_cost 900
+  capacity passengers 70
+  cab front
+  years 1986 2035
+  life 35
+  reliability 950
   traction diesel
 end
 
@@ -6885,6 +6984,52 @@ vehicle loco_diesel_1976_heavy_a
   traction diesel
 end
 
+vehicle hst_1976_a_power
+  name "Harrier power car"
+  duty express
+  maker "Northgate Works"
+  role loco
+  length 22000
+  bogie 4800 460 -1250 1250
+  bogie 17200 460 -1250 1250
+  guide 4800 17200
+  mass 70000
+  power 1700000
+  tractive 80000
+  max_speed 55556
+  brake 800
+  price 38000
+  running_cost 3500
+  cab front
+  years 1976 2015
+  life 35
+  reliability 880
+  traction diesel
+end
+
+vehicle hst_1976_a_power_rear
+  name "Harrier power car (rear)"
+  duty express
+  maker "Northgate Works"
+  role loco
+  length 22000
+  bogie 4800 460 -1250 1250
+  bogie 17200 460 -1250 1250
+  guide 4800 17200
+  mass 70000
+  power 1700000
+  tractive 80000
+  max_speed 55556
+  brake 800
+  price 38000
+  running_cost 3500
+  cab front
+  years 1976 2015
+  life 35
+  reliability 880
+  traction diesel
+end
+
 vehicle coach_4w_1850_a
   name "Four-wheel carriage"
   duty coach
@@ -6923,6 +7068,25 @@ vehicle coach_brake_4w_1850_a
   life 40
 end
 
+vehicle coach_saloon_1905_a
+  name "Saloon car"
+  duty coach
+  maker "Saltmarsh Carriage & Wagon"
+  role coach
+  length 13520
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  mass 30000
+  brake 800
+  price 2800
+  running_cost 240
+  capacity passengers 30
+  fare 1700
+  years 1905 1960
+  life 40
+end
+
 vehicle coach_mail_1935_a
   name "Bogie mail van"
   duty coach
@@ -6958,6 +7122,25 @@ vehicle coach_1995_a
   capacity passengers 76
   years 1976 0
   life 35
+end
+
+vehicle wagon_mineral_1930_a
+  name "Steel mineral wagon"
+  duty wagon
+  maker "Saltmarsh Carriage & Wagon"
+  successor wagon_hopper_1970_a
+  role wagon
+  length 6000
+  axle 1550 475
+  axle 4450 475
+  guide 1550 4450
+  mass 30000
+  brake 550
+  price 900
+  running_cost 70
+  capacity coal 24
+  years 1925 1985
+  life 40
 end
 vehicle collier_coal
   name "Steam collier (coal)"
@@ -7485,6 +7668,22 @@ vehicle pushconvoy_steel
   years 2025 0
   life 40
   asset ship_pushconvoy_2025_a
+end
+
+vehicle eferry_passengers
+  name "Electric ferry (passengers)"
+  duty passenger
+  mode water
+  waters sea
+  length 86000
+  beam 17000
+  max_speed 9722
+  price 45000
+  running_cost 3500
+  capacity passengers 800
+  years 2035 0
+  life 35
+  asset ship_eferry_2035_a
 end
 vehicle aircraft_1928_trimotor_a
   name "Ibis trimotor"

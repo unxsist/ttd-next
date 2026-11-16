@@ -49,6 +49,7 @@ struct Fleet {
     const Content& c;
     std::set<std::string> present;
     std::vector<std::string> log;
+    std::string last_err; // why the last purchase was refused
 
     void count() {
         present.clear();
@@ -104,6 +105,10 @@ struct Fleet {
         if (l == nullptr || consist.empty()) return false;
         const std::vector<u16> before = l->consist;
         const u8 mode = l->mode;
+        if (const Plan pc = w.plan(cmd::line_set_consist(line_id, consist)); !pc.ok()) {
+            last_err = std::string("the line takes no such consist: ") + err_text(pc.problems[0].code);
+            return false;
+        }
         if (!w.execute(cmd::line_set_consist(line_id, consist)).ok()) return false;
         bool ok = false;
         if (mode == kModeAir) {
@@ -115,7 +120,9 @@ struct Fleet {
             const u8 dmode = mode == kModeRail ? kModeRail : (mode == kModeRoad ? kModeRoad : kModeWater);
             for (const u32 d : depots_for(*w.lines.get(line_id), dmode)) {
                 const Command b = mode == kModeRail ? cmd::buy_train(line_id, d) : (mode == kModeRoad ? cmd::buy_road_vehicle(line_id, d) : cmd::buy_ship(line_id, d));
-                if (w.plan(b).ok() && w.execute(b).ok()) { ok = true; break; }
+                const Plan pl = w.plan(b);
+                if (!pl.ok()) { last_err = err_text(pl.problems[0].code); continue; }
+                if (w.execute(b).ok()) { ok = true; break; }
             }
         }
         std::vector<i32> back(before.begin(), before.end());
@@ -238,7 +245,7 @@ struct Fleet {
         for (std::size_t i = 0; i < c.vehicles.size(); ++i) {
             const VehicleType& v = c.vehicles[i];
             if (!v.on_sale(year) || v.role == VehicleRole::Tender || v.role == VehicleRole::Brake) continue;
-            if (is_unit_car(v) && (v.id.find("_mid") != std::string::npos || v.id.find("_rear") != std::string::npos || v.id.find("_trailer") != std::string::npos)) continue;
+            if (v.id.find("_mid") != std::string::npos || v.id.find("_rear") != std::string::npos || v.id.find("_trailer") != std::string::npos) continue; // a set is bought by its front
             if (!present.count(model_of(v))) missing[model_of(v)].push_back(static_cast<int>(i));
         }
         for (const auto& [model, rows] : missing) {
@@ -260,9 +267,10 @@ struct Fleet {
                             // A train that needs wires (or other special track) tries the line first: a while out of
                             // its depot, and if it finds no way it is taken off and the next line is tried.
                             if (v.needs != 0) {
-                                for (u32 t = 0; t < 900; ++t) w.step();
+                                for (u32 t = 0; t < 1800; ++t) w.step();
                                 const Train* tr = w.trains.get(newest);
-                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute || tr->state == TrainState::InDepot)) {
+                                if (tr != nullptr && (tr->state == TrainState::NoRoute || tr->reason == WaitReason::NoRoute)) {
+                                    last_err = "no way for it on " + w.lines.get(id)->name;
                                     w.execute(cmd::remove_train(newest));
                                     continue;
                                 }
@@ -277,7 +285,8 @@ struct Fleet {
                     if (done) break;
                 }
             }
-            if (!done) log.push_back("no line for " + model + " (" + c.vehicles[static_cast<std::size_t>(rows[0])].id + ")");
+            if (!done) log.push_back("no line for " + model + " (" + c.vehicles[static_cast<std::size_t>(rows[0])].id + (last_err.empty() ? "" : "; last refusal: " + last_err) + ")");
+            last_err.clear();
         }
         count();
     }
@@ -356,13 +365,81 @@ struct Fleet {
             if (v.mode == kModeWater && v.on_sale(year) && v.cargo != c.passengers && v.cargo != c.find_cargo("mail") && !present.count(model_of(v))) cargos.insert(v.cargo);
         int opened = 0;
         for (const i32 cg : cargos) {
-            if (opened >= 4) break;
-            water_pilot::ShipLine sl;
-            if (water_pilot::open_ship_line(w, sl, 1, true, cg)) {
-                ++opened;
-                log.push_back("opened a ship line for " + c.cargo[static_cast<std::size_t>(cg)].id + " with " + sl.ship);
-                count();
+            if (opened >= 5) break;
+            // Quays on a river or the sea first (the big ships), then any water.
+            for (const u8 qc : {static_cast<u8>(kWaterSea), static_cast<u8>(kWaterRiver), static_cast<u8>(kWaterCanal)}) {
+                water_pilot::ShipLine sl;
+                if (water_pilot::open_ship_line(w, sl, 1, true, cg, qc)) {
+                    ++opened;
+                    log.push_back("opened a ship line for " + c.cargo[static_cast<std::size_t>(cg)].id + " with " + sl.ship + (qc == kWaterSea ? " (sea quays)" : (qc == kWaterRiver ? " (river or sea quays)" : "")));
+                    count();
+                    break;
+                }
             }
+        }
+        passenger_boats(year);
+    }
+
+    // A passenger boat line between two towns by a river or the sea: a quay near each town's centre, a shipyard
+    // by the first, the biggest passenger vessel of the year that reaches both.
+    void passenger_boats(i32 year) {
+        std::vector<int> boats;
+        for (std::size_t i = 0; i < c.vehicles.size(); ++i)
+            if (c.vehicles[i].mode == kModeWater && c.vehicles[i].cargo == c.passengers && c.vehicles[i].on_sale(year) && !present.count(model_of(c.vehicles[i])))
+                boats.push_back(static_cast<int>(i));
+        if (boats.empty()) return;
+        std::sort(boats.begin(), boats.end(), [&](int a, int b) { return c.vehicles[static_cast<std::size_t>(a)].capacity > c.vehicles[static_cast<std::size_t>(b)].capacity; });
+        std::vector<u32> towns;
+        for (u32 i = 0; i < w.towns.slot_count(); ++i) if (w.towns.alive_at(i)) towns.push_back(w.towns.id_at(i));
+        std::sort(towns.begin(), towns.end(), [&](u32 a, u32 b) { return w.towns.get(a)->population > w.towns.get(b)->population; });
+        if (towns.size() > 30) towns.resize(30);
+        // A town's quay: as an industry's, round a small footprint at its centre, within 40 tiles.
+        for (const u8 qcls : {static_cast<u8>(kWaterSea), static_cast<u8>(kWaterRiver)}) {
+        const auto town_quay = [&, qcls](const Town& t) {
+            Industry fake;
+            fake.type = 0;
+            const IndustryType& it = c.industries[0];
+            fake.x = static_cast<i16>(t.cx - it.fp_w / 2);
+            fake.y = static_cast<i16>(t.cy - it.fp_h / 2);
+            return water_pilot::quay_for(w, fake, qcls, nullptr, 40);
+        };
+        int lines_made = 0;
+        for (std::size_t i = 0; i < towns.size() && lines_made < 2 && !boats.empty(); ++i) {
+            const Command qa = town_quay(*w.towns.get(towns[i]));
+            if (qa.type != CmdType::BuildQuay) continue;
+            for (std::size_t j = i + 1; j < towns.size() && !boats.empty(); ++j) {
+                const Town& ta = *w.towns.get(towns[i]);
+                const Town& tb = *w.towns.get(towns[j]);
+                if (std::max(std::abs(ta.cx - tb.cx), std::abs(ta.cy - tb.cy)) < 120) continue;
+                const Command qb = town_quay(tb);
+                if (qb.type != CmdType::BuildQuay) continue;
+                World trial = w;
+                const u32 sa = trial.execute(qa).id, sb = trial.execute(qb).id;
+                const Command yc = water_pilot::yard_near(trial, qa.a[0], qa.a[1]);
+                if (sa == kNoId || sb == kNoId || yc.type != CmdType::BuildShipyard) continue;
+                const u32 yard = trial.execute(yc).id;
+                int boat = -1;
+                for (const int b : boats) if (water_pilot::reaches_both(trial, yard, sa, sb, b)) { boat = b; break; }
+                if (boat < 0) continue;
+                // For real, and every passenger boat that reaches both goes on it.
+                const u32 ra = w.execute(qa).id, rb = w.execute(qb).id, ry = w.execute(yc).id;
+                const u32 line = w.execute(cmd::create_line()).id;
+                w.execute(cmd::line_add_stop(line, ra, 0, 0));
+                w.execute(cmd::line_add_stop(line, rb, 0, 0));
+                const std::string name = ta.name + " - " + tb.name + " (boats)";
+                w.execute(cmd::set_name(2, line, name));
+                std::vector<int> left;
+                for (const int b : boats) {
+                    w.execute(cmd::line_set_consist(line, {b}));
+                    if (w.plan(cmd::buy_ship(line, ry)).ok() && w.execute(cmd::buy_ship(line, ry)).ok()) log.push_back("passenger boats " + name + ": " + c.vehicles[static_cast<std::size_t>(b)].id);
+                    else left.push_back(b);
+                }
+                boats = left;
+                ++lines_made;
+                count();
+                break;
+            }
+        }
         }
     }
     u32 nearest_town(u32 tile) const {
@@ -416,7 +493,9 @@ struct Fleet {
 
 const char* title_of(i32 y) {
     switch (y) {
-    case 1850: return "Iron rails and canal boats";
+    case 1850:
+    case 1852:
+    case 1853: return "Iron rails and canal boats";
     case 1905: return "Steam, sail and the first motor buses";
     case 1935: return "Streamliners, electrics and the airfield";
     case 1965: return "Diesels, motorways and the jet age";
@@ -437,9 +516,9 @@ int main(int argc, char** argv) {
     const i32 year = std::atoi(argv[2]);
     const std::string tmp = std::string(argv[3]) + ".autopilot";
     if (!from_save) {
-        // The Long pace: twelve economy months to a calendar year, so the company has two years of building while
+        // The Long pace: twelve economy months to a calendar year, so the company has three years of building while
         // the towns stay as the region made them (a region made long before looks old).
-        char* args[] = {argv[0], const_cast<char*>("--map"), argv[1], const_cast<char*>("--until"), argv[2], const_cast<char*>("--destinations"), const_cast<char*>("--busy"), const_cast<char*>("16"),
+        char* args[] = {argv[0], const_cast<char*>("--map"), argv[1], const_cast<char*>("--until"), argv[2], const_cast<char*>("--destinations"), const_cast<char*>("--busy"), const_cast<char*>("6"),
                         const_cast<char*>("--pace"), const_cast<char*>("36000"), const_cast<char*>("--save"), const_cast<char*>(tmp.c_str())};
         const int rc = autopilot_main(12, args);
         if (rc != 0) std::printf("(the autopilot said %d; carrying on)\n", rc);
@@ -472,6 +551,20 @@ int main(int argc, char** argv) {
             for (const std::string& s : f.stuck()) f.log.push_back("stuck after 2 min: " + s);
         }
     }
+    // Whatever is still stuck after ten minutes goes: a train off the map, a road vehicle or ship into its depot.
+    for (u32 i = 0; i < w.trains.slot_count(); ++i) {
+        if (!w.trains.alive_at(i)) continue;
+        const Train& t = w.trains.at(i);
+        if (t.state == TrainState::NoRoute || t.reason == WaitReason::Deadlocked || t.reason == WaitReason::NoRoute) {
+            f.log.push_back("taken off at the end: train " + std::to_string(w.trains.id_at(i)));
+            w.execute(cmd::remove_train(w.trains.id_at(i)));
+        }
+    }
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+        if (w.road_vehicles.alive_at(i) && w.road_vehicles.at(i).state == RoadState::NoRoute) w.execute(cmd::road_vehicle_to_depot(w.road_vehicles.id_at(i), -1));
+    for (u32 i = 0; i < w.ships.slot_count(); ++i)
+        if (w.ships.alive_at(i) && w.ships.at(i).state == ShipState::NoRoute) w.execute(cmd::ship_to_depot(w.ships.id_at(i)));
+    for (u32 t = 0; t < 300; ++t) w.step();
     const std::vector<std::string> still = f.stuck();
     const i64 money1 = w.companies[0].money;
     // Every model of the year: which are on the company's lines.
@@ -488,6 +581,13 @@ int main(int argc, char** argv) {
     // The view: over the busiest station (most waiting), looking at it from the south-west, close enough to see trains.
     double vx = w.map.width() * 4.0, vy = w.map.height() * 4.0;
     u32 most = 0;
+    // Near the biggest town (within 4 km), where the city and the railway are both in the picture.
+    i32 bx = w.map.width() / 2, by = w.map.height() / 2;
+    {
+        u32 pop = 0;
+        for (u32 i = 0; i < w.towns.slot_count(); ++i)
+            if (w.towns.alive_at(i) && w.towns.at(i).population > pop) { pop = w.towns.at(i).population; bx = w.towns.at(i).cx; by = w.towns.at(i).cy; }
+    }
     for (u32 i = 0; i < w.stations.slot_count(); ++i) {
         if (!w.stations.alive_at(i)) continue;
         const Station& st = w.stations.at(i);
@@ -497,7 +597,9 @@ int main(int argc, char** argv) {
         u32 trains_here = 0;
         for (u32 li = 0; li < w.lines.slot_count(); ++li)
             if (w.lines.alive_at(li)) for (const LineStop& s : w.lines.at(li).stops) trains_here += s.station == w.stations.id_at(i) ? 1u : 0u;
-        const u32 score = waiting + 500 * trains_here;
+        const i32 tx = w.map.tile_x(st.tiles[0]), ty = w.map.tile_y(st.tiles[0]);
+        const bool near_city = std::max(std::abs(tx - bx), std::abs(ty - by)) < 500;
+        const u32 score = waiting + 500 * trains_here + (near_city ? 100000u : 0u);
         if (score <= most) continue;
         most = score;
         double sx = 0, sy = 0;
@@ -505,6 +607,7 @@ int main(int argc, char** argv) {
         vx = sx * 8.0 / static_cast<double>(st.tiles.size()) + 4.0;
         vy = sy * 8.0 / static_cast<double>(st.tiles.size()) + 4.0;
     }
+    if (most < 100000u) { vx = bx * 8.0 + 4.0; vy = by * 8.0 + 4.0; } // no station near the biggest town: its centre
     u32 n_tr = 0, n_rv = 0, n_sh = 0, n_ac = 0, n_ln = 0;
     for (u32 i = 0; i < w.trains.slot_count(); ++i) n_tr += w.trains.alive_at(i) ? 1u : 0u;
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) n_rv += w.road_vehicles.alive_at(i) ? 1u : 0u;

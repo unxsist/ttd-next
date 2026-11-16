@@ -181,6 +181,7 @@ std::string why_train(const Snapshot& s, const present::TrainView& t) {
         return "Stuck: this train and " + other + " are each waiting for the other to move." + way;
     }
     case WaitReason::Stopped: return "Stopped.";
+    case WaitReason::Crashed: return "Crashed: no signal kept it apart from the other train. The wreck blocks the line until it is cleared; signals between stations prevent this.";
     case WaitReason::BrokenDown:
         return "Broken down. It will limp on at half speed in a moment" +
                (t.age_years >= t.life_years ? ": at " + num(t.age_years) + " years it is past its working life of " + num(t.life_years) + ", and old trains fail more often." : std::string("."));

@@ -21,6 +21,7 @@ void train_release_all(World& w, u32 index);
 void train_trim_authority(World& w, u32 index, u32 keep);
 u32 train_braking_step(const World& w, u32 index); // the first path step it could still stop on
 int train_claim_direction(const World& w, u32 index, PieceRef piece); // which way it holds the piece (0, 1), or -1
+void trains_check_crashes(World& w);                // crashes on: trains running on sight that meet another (docs/mechanics/20)
 void trains_check_deadlocks(World& w);              // finds rings of trains waiting for each other, and frees them on gentle tiers
 // SendBack: can it (exec false), or do it: turn round and head for the nearest earlier stop it can reach.
 bool train_send_back(World& w, u32 index, bool exec, u32* station);

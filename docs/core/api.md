@@ -3169,7 +3169,7 @@ a platform end, and double track into a station.
 - **One command.** It is all one LayTrack (one undo). The signal on the line goes on as an item for the line's existing piece.
 - **When it cannot** (fewer than eight pieces, a big curve or a bridge on the stretch, track already beside it, no room for the points), it returns an empty command and a sentence in `why`.
 
-`tool::drag_join(map, content, from, to, options, &end, &joined)`: when the drag's end is not on track but a node of existing track lies within a tile of it, the drag goes to that node instead, so its end lands on the line and makes points there. It takes the nearest such node that the drag reaches and meets at 45 degrees or less. Otherwise it is `drag_track` as asked.
+`tool::drag_join(map, content, from, to, options, &end, &joined)`: when either end of the drag is not on track but a node of existing track lies within a tile of it, that end moves to the node, so it lands on the line and makes points there. It takes the nearest such node that the drag reaches and meets at 45 degrees or less (at the start, leaving the same way). Otherwise it is `drag_track` as asked.
 
 ### 25.12 Platforms and curves
 
@@ -3184,3 +3184,10 @@ a platform end, and double track into a station.
 - **The stub.** It is laid with kinks. It leaves the door straight on or at 45 degrees, never crosses the depot's own tile, and meets the track at 45 degrees or less (points there).
 - **No track within three tiles.** The door goes on the pointer's edge, with no stub.
 - **Building it.** The engine executes `depot`, then `stub`: two commands, two undo steps.
+
+### 25.14 Train crashes
+
+See docs/mechanics/20-train-crashes.md.
+- **The rule.** `World::crashes`, switched by `cmd::set_rules(signalling, crashes)`: a1 is 1 for off, 2 for on, 0 to leave it as it is. The core's default is off; the game's new-game screen switches it on.
+- **The new values.** `TrainState::Crashed` (10), `WaitReason::Crashed` (12), `Train::on_sight`, and the events `TrainCrashed` (23: a = the train that ran on sight, b = the train it hit, value = what clearing costs) and `WreckCleared` (24: a = the train, gone now).
+- **The wreck.** It holds its track for `balance::kWreckTicks`, then both trains are gone.

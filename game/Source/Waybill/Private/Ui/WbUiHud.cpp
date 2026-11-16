@@ -92,7 +92,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	else
 	{
-		if (bHud) { DrawDemand(); DrawWorld(); DrawPops(); DrawToolProblems(); DrawCursorChip(); }
+		if (bHud) { DrawDemand(); DrawWorld(); if (!bDemo) { DrawGuideWorld(); } DrawPops(); DrawToolProblems(); DrawCursorChip(); }
 		DrawWindows();
 		if (bHud)
 		{
@@ -510,6 +510,9 @@ void FWbUi::NextStep(FString& OutText, FString& OutKey, FString& OutDo) const
 
 void FWbUi::DrawNextStep(float BarTop)
 {
+	// guide (night 4): the first-game guide replaces the one-line hint (WbUiGuide.cpp); NextStep stays for scripts.
+	DrawGuide(BarTop);
+	if (BarTop > -1.0f) { return; }
 	// One calm line above the bar (and above the strip of the tool in hand): the next thing to do and its key. A click
 	// does it; the cross puts it away for this game.
 	FString Text, Key, Do;

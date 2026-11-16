@@ -88,6 +88,19 @@ int main(int argc, char** argv) {
                           static_cast<int>(t.water_level));
             return std::string(b);
         };
+        if (const char* box = option(argc, argv, "--tiles"); box != nullptr) { // x0,y0,x1,y1: a map of the tiles, north at the top
+            int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            if (std::sscanf(box, "%d,%d,%d,%d", &x0, &y0, &x1, &y1) == 4)
+                for (int y = y1; y >= y0; --y) {
+                    std::printf("%5d ", y);
+                    for (int x = x0; x <= x1; ++x) {
+                        if (!m.has_tile(x, y)) { std::printf(" "); continue; }
+                        const wb::Tile& t = m.tile(x, y);
+                        std::printf("%c", wb::is_water(t) ? (wb::water_work(t) == 0 ? '~' : 'w') : t.station ? 'Q' : t.depot ? 'Y' : t.road ? '=' : (t.flags & wb::kTileBlocked) ? '#' : '.');
+                    }
+                    std::printf("\n");
+                }
+        }
         std::printf("year %d, %zu locks\n", static_cast<int>(w.cal.year), w.locks.size());
         for (const wb::Lock& l : w.locks)
             std::printf("lock %u at tile (%d, %d) = (%.0f, %.0f) m: up %d, %d tiles, low %d, rise %d\n", l.id, l.x, l.y, l.x * 8.0 + 4, l.y * 8.0 + 4, l.up, l.length, l.low, l.rise);

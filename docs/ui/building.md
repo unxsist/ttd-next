@@ -197,3 +197,18 @@ In the game on `pass5/build-lead` with build-core's and roads-core's work on mai
 Not good enough yet: a long route through a dense city still mostly refuses (going round finds no way); a drag that
 starts in water offers no fix; a road bridge's deck draws as the plain band; the double line's jogs at a dogleg's bend
 read as kinks.
+
+## 10. Night 4 (16 November), after the player played v0.5c
+
+- **Keys** (docs/ui/keys.md, the interface's): the camera's keys (W A S D, arrows, Q E, R F, Z X, G, Home, wheel,
+  right and middle drag) are the camera's in every tool. The tools: T turn / shape, K height, M single or double, Enter
+  the fix, PgUp/PgDn and Shift+wheel the end's height, Esc or a right click to drop.
+- **Signals**: a click on the track (curves included, never on points) sets one where trains running the arrow's way
+  stop; the ghost is a post, its red arm and a chevron; the hint says how long a train may wait there; a drag lays a row
+  along the track.
+- **Passing loop**: drag beside a line, along it: a second track joined at both ends with points and signalled for
+  each way, one command. Track drags join existing track with points within a tile of their ends.
+- **Depots** face the nearest track and lay their stub; **stations** sized to the longest train, solid platforms in
+  the ghost; a drag onto a platform's end lays the throat. Platforms stay N-S or E-W for now; refusals point at each
+  town's straight station ground.
+- **Roads** go down at once; the ghost is one band along the route.

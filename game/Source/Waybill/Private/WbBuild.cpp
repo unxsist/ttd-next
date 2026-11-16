@@ -2149,6 +2149,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			State.Items = 0;
 			for (const wb::PlanItem& Item : P.items) { State.Items += Item.action != wb::PlanAction::Keep ? 1 : 0; }
 			if (State.Items == 0 && Data->Area.Max.X >= Data->Area.Min.X) { State.Items = 1; }   // a removal by area (an airport)
+			if (State.Items == 0 && Data->bLine) { State.bOk = false; }   // build-lead: a drag over track that is all there builds nothing
 			State.Cost = P.cost;
 			State.CostTrack = P.cost_track;
 			State.CostEarth = P.cost_earth;

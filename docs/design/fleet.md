@@ -554,10 +554,10 @@ set back to Normal, the bank to a healthy sum, ten minutes are played; anything 
 off; the JSON gets the opening view (the busiest station) and the places worth filming
 (the working notes, `tools/showcase/places.py`).
 
-The finals (2026-11-16, from main with world's new region; seven games, 2048 added for the space
-field): 22-39 lines, 24-42 trains, 38-70 road vehicles, 8-21 boats, 6-11 aircraft from 1935; models of the year on
-the company's lines 19/19 (1853), 27/28 (1905), 37/39 (1935), 45/50 (1965), 37/43 (1995), 30/35 (2030), 30/33 (2048),
-counting only ships that sail. Not there: the big river and sea ships (coasters, tankers, ferries, the container
-feeder: the region's rivers and locks are too small, and no sea route joins two towns' quays), the maglevs (the
-autopilot's maglev line does not open in this region), double track with signals and a big junction station (the
-autopilot builds terminus pairs with passing loops).
+The finals (2026-11-16, from main with world's new region, then build-core's `tools/showcase/extras.cpp`
+and this maker's fill again; seven games, 2048 added for the space field): every year has a signalled main line between
+two big cities with passing loops and an express and a mail train, 2030 a maglev (Ivydale - Goldwick); 24-46 lines,
+26-44 trains, 38-70 road vehicles, 9-38 boats, 6-11 aircraft from 1935; models of the year on the company's lines
+18/19 (1853), 25/28 (1905), 37/39 (1935), 45/50 (1965), 38/43 (1995), 31/35 (2030), 29/33 (2048), counting only ships
+that sail. Not there: a sea port (no pair of sea quays any ship can sail between in this region: no coaster, tanker,
+ferry or container feeder), the 2048 maglev, through stations (the trunks end in single-platform termini).

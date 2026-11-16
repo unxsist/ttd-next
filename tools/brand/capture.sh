@@ -16,7 +16,10 @@ done
 label="cards_$era"
 out="$UE_REPO/art/out/brand/cards"; mkdir -p "$out"
 load="'-load=C:\\ttd\\ws\\core-brand\\cards\\cards_$era.wbsave'"
-if [[ "$era" == menu ]]; then   # the main menu and the credits, as the player's game starts (the newest save's world, or Marlvale)
+if [[ "$era" == dock ]]; then   # the dock's cards in a game (the 1965 card save)
+  cp "$here/dock_script.txt" "$out/script_$era.txt"; load="'-load=C:\\ttd\\ws\\core-brand\\cards\\cards_1965.wbsave'"
+  [[ $resx == 1600 ]] && { resx=2560; resy=1440; }
+elif [[ "$era" == menu ]]; then   # the main menu and the credits, as the player's game starts (the newest save's world, or Marlvale)
   cp "$here/menu_script.txt" "$out/script_$era.txt"; load="'-wbplainstart'"
   [[ $resx == 1600 ]] && { resx=2560; resy=1440; }
 else

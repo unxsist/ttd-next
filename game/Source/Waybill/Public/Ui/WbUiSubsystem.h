@@ -184,7 +184,8 @@ private:
 	// the menus
 	FString TravelOptions;
 	FWbUiAction PendingNewGame;   // a new game waiting for its county to be made in its year
-	int32 CrashesSent = -1;       // night 4: the crash rule this world's simulation was given (-1 not yet): Settings > Game
+	double BornAt = 0.0;          // night 4: when this world began (a new game asked for before it gets the crash rule)
+	bool bNewGameRulesDone = false;
 	int32 TravelIn = -1;          // frames until the level opens (the curtain is drawn first)
 	uint32 LoadingSerial = 0;     // the load (FWbLoading) whose curtain this world keeps up
 	int32 LoadingFrames = 0;

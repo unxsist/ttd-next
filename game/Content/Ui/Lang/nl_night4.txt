@@ -207,3 +207,27 @@ nl: Het wrak is opgeruimd
 
 en: The line is open again.
 nl: De lijn is weer open.
+
+en: Trains that no signal keeps apart can collide; a wreck blocks the line for a couple of weeks.
+nl: Treinen die geen sein uit elkaar houdt, kunnen botsen; een wrak blokkeert de lijn een paar weken.
+
+en: Crashed: the wreck blocks the line for {1#} more days
+nl: Gebotst: het wrak blokkeert de lijn nog {1} dagen
+
+en: Crashed: the wreck blocks the line for {1#} more day
+nl: Gebotst: het wrak blokkeert de lijn nog {1} dag
+
+en: Crashed: the wreck blocks the line until it is cleared
+nl: Gebotst: het wrak blokkeert de lijn tot het is opgeruimd
+
+en: {1} crashed into {2} near {3}
+nl: {1} is bij {3} op {2} gebotst
+
+en: {1} crashed near {2}
+nl: {1} is bij {2} verongelukt
+
+en: The line is blocked until the wreck is cleared ({1}).
+nl: De lijn is geblokkeerd tot het wrak is opgeruimd ({1}).
+
+en: The line is clear again.
+nl: De lijn is weer vrij.

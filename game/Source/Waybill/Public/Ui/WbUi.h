@@ -395,6 +395,8 @@ struct FWbWindowKind
 	TFunction<float(FWbUi&, FWbWindow&, float X, float Y, float W)> Build;
 	/** Title bar: name, icon, line id for the pill (or code), sub-title. */
 	TFunction<void(FWbUi&, FWbWindow&, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)> Head;
+	/** Direction J2: a wide small picture across the top of a selection card (a station's kind ...), or null. */
+	TFunction<UTexture*(FWbUi&, FWbWindow&)> Picture;
 };
 
 /** What a live view needs drawn: the interface asks, the subsystem owns the cameras. */
@@ -465,7 +467,7 @@ public:
 
 	// ---- components (design system, section 3) ----
 	/** .pane / .pane-over: shadow, contour, blur, fill, border, top highlight. */
-	void Pane(const FWbRect& R, bool bOver = false, float Radius = 6.0f, bool bDeepShadow = false);
+	void Pane(const FWbRect& R, bool bOver = false, float Radius = 10.0f, bool bDeepShadow = false);
 	float BtnWidth(const FString& Label, const TCHAR* Icon = nullptr, const TCHAR* Key = nullptr, int32 Size = 1) const;
 	bool Btn(uint32 Id, const FWbRect& R, const FString& Label, const TCHAR* Icon = nullptr, EWbBtn Style = EWbBtn::Default, const FWbTip* T = nullptr, const TCHAR* Key = nullptr, int32 Size = 1, bool bOn = false, bool bDisabled = false);
 	bool IconBtn(uint32 Id, const FWbRect& R, const TCHAR* Icon, bool bOn = false, const FWbTip* T = nullptr, bool bOnImage = false, const TCHAR* Badge = nullptr);
@@ -511,6 +513,28 @@ public:
 	FWbWindow* Focused();
 	void LoadLayout();
 	void SaveLayout();
+
+	// ---- direction J2 (2026-11-16, docs/ui/design-system.md 3): where the HUD stands, laid out once a frame ----
+	float TopH = 46.0f;                // the top strip's reach: windows and notifications start below it
+	float DockTop = 0.0f;              // the build dock's top edge
+	float CardsTop = 0.0f;             // the build cards' top edge (the dock's while the cards are put away)
+	float StripTop = 0.0f;             // the tool readout strip's top edge (above the cards)
+	float SnackTop = 0.0f;             // a snack's top edge (above the strip or the cards)
+	float CardsShow = 0.0f;            // the cards' motion, 0 put away .. 1 up
+	FWbRect MiniRect;                  // the mini-map (its layer buttons stand left of it)
+	FWbRect DockRect = FWbRect(900.0f, 1080.0f, 640.0f, 52.0f);   // the dock as last drawn
+	FString DockOpen;                  // the dock category whose cards are up: rail, road, water, air, land; empty: none
+	void LayoutHud();
+	/** The dock category a tool is under ("land" for the tools of every mode). */
+	FString ToolCategory(const FWbVmTool& T) const;
+	FString CardCost(const FWbVmTool& T) const;
+	/** The build cards' pictures and the top strip's emblem, by game/Content/Data/ui/cards.json (WbUiCards.cpp): the picture
+	 *  of a build item for the game year, or null (the card shows the item's icon then). */
+	UTexture* CardPicture(const FString& ItemId);
+	UTexture* EmblemPicture();
+	struct FCardEntry { FString Id, Path; int32 YearFrom = 0; };
+	struct FCardSet { bool bRead = false; FString Emblem; TArray<FCardEntry> Entries; TMap<FString, TStrongObjectPtr<UTexture>> Tex; TSet<FString> Missing; } Cards;
+	UTexture* CardTexture(const FString& Path);
 
 	// ---- HUD state ----
 	FString Tool;                      // active build tool id, empty for none

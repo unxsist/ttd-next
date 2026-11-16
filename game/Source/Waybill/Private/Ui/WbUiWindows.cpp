@@ -56,7 +56,8 @@ void FWbUi::RegisterWindows()
 	{
 		FWbWindowKind K;
 		K.Width = 380.0f;
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(U.W - Wd - 8.0f, U.H - Ht - 64.0f > 380.0f ? 380.0f : 44.0f); };
+		// Direction J2: what the player clicked opens as the selection card, bottom left.
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f, U.H - Ht - 16.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildVehicle(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
@@ -68,8 +69,8 @@ void FWbUi::RegisterWindows()
 		FWbWindowKind K;
 		K.Width = 264.0f;
 		K.bMulti = true;
-		// Above the mini-map. (The prototype places it by its height before the live-only layout applies: 210.)
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(8.0f, U.H - 236.0f - 16.0f - 210.0f - 4.0f); };
+		// Above the mini-map, on the right.
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(U.W - Wd - 16.0f, U.MiniRect.Y - Ht - 12.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildLiveOnly(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
@@ -79,8 +80,8 @@ void FWbUi::RegisterWindows()
 	}
 	{
 		FWbWindowKind K;
-		K.Width = 468.0f;
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(8.0f, 44.0f); };
+		K.Width = 500.0f;
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f, U.TopH + 8.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.bDemo ? U.BuildLines(Win, X, Y, Wd) : U.BuildLinesReal(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
@@ -91,7 +92,7 @@ void FWbUi::RegisterWindows()
 	{
 		FWbWindowKind K;
 		K.Width = 420.0f;
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(8.0f + 468.0f + 4.0f, 44.0f); };
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f + 500.0f + 8.0f, U.TopH + 8.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd)
 		{
 			const FWbVmLine* L = U.Model.Line(Win.Key);
@@ -107,7 +108,23 @@ void FWbUi::RegisterWindows()
 		FWbWindowKind K;
 		K.Width = 380.0f;
 		// The prototype opens it beside its label in the middle of the picture; the game keeps the middle free.
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return U.bFlatBackground ? FVector2f(FMath::RoundToFloat(U.W * 0.36f), FMath::RoundToFloat(U.H * 0.5f)) : FVector2f(8.0f, 44.0f); };
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return U.bFlatBackground ? FVector2f(FMath::RoundToFloat(U.W * 0.36f), FMath::RoundToFloat(U.H * 0.5f)) : FVector2f(16.0f, U.H - Ht - 16.0f); };
+		K.Picture = [](FWbUi& U, FWbWindow& Win) -> UTexture*
+		{
+			// The station's kind: its card picture (an airport, a quay, a bus or lorry stop, else a railway station).
+			const FWbVmStation* S = U.bDemo ? nullptr : U.Model.RealStation(Win.Key);
+			int32 Rail = S ? S->Platforms : 1;
+			FString Item = TEXT("station");
+			if (S && Rail <= 0)
+			{
+				for (const TPair<uint8, int32>& Pt : S->Parts)
+				{
+					if (Pt.Key == 6) { Item = TEXT("air.airport"); } else if (Pt.Key == 5 && Item == TEXT("station")) { Item = TEXT("water.quay"); }
+					else if ((Pt.Key == 1 || Pt.Key == 3) && Item == TEXT("station")) { Item = TEXT("road.stop"); } else if ((Pt.Key == 2 || Pt.Key == 4) && Item == TEXT("station")) { Item = TEXT("road.bay"); }
+				}
+			}
+			return U.CardPicture(Item);
+		};
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildStation(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
@@ -126,7 +143,7 @@ void FWbUi::RegisterWindows()
 		// The town, as far as the simulation knows one (the prototype's town window needs an economy: population, wants, the council).
 		FWbWindowKind K;
 		K.Width = 320.0f;
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(8.0f, 44.0f); };
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f, U.H - Ht - 16.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildTown(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
@@ -139,7 +156,7 @@ void FWbUi::RegisterWindows()
 		// The depot: what the roster offers, the train being put together, Buy (slice 1; the catalogue of the prototype is its design).
 		FWbWindowKind K;
 		K.Width = 640.0f;      // fleet's review: the duty chips on one line, the rows as columns
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(8.0f, 44.0f); };
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f, U.TopH + 8.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildDepot(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
@@ -158,6 +175,7 @@ void FWbUi::RegisterWindows()
 		// An industry (slice 2): what it makes and takes, last month.
 		FWbWindowKind K;
 		K.Width = 380.0f;
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f, U.H - Ht - 16.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildIndustry(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
@@ -170,7 +188,7 @@ void FWbUi::RegisterWindows()
 		// The books: this month and last, as the simulation keeps them.
 		FWbWindowKind K;
 		K.Width = 400.0f;
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(8.0f, 44.0f); };
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f, U.TopH + 8.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildBooks(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
@@ -333,7 +351,7 @@ void FWbUi::DragWindow(FWbWindow& Win, const FWbRect& Title)
 		{
 			// Snap within 8 px to the screen margins and to the edges of other windows with a 4 px gap.
 			TArray<float, TInlineAllocator<32>> Xs, Ys;
-			Xs.Add(8.0f); Xs.Add(W - Win.W - 8.0f); Ys.Add(44.0f); Ys.Add(H - Win.H - 8.0f);
+			Xs.Add(8.0f); Xs.Add(W - Win.W - 8.0f); Ys.Add(TopH + 6.0f); Ys.Add(H - Win.H - 16.0f);
 			for (const FWbWindow& O : Windows)
 			{
 				if (&O == &Win || O.bClosing) { continue; }
@@ -404,31 +422,38 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 	const int32 Hole = D.Hole(12);
 	const float X = Win.X + 1.0f, Y = Win.Y + 1.0f, Wd = Win.W - 2.0f;
 
-	// ---- .win-title: 30 high, a hairline under it ----
+	// ---- the head (direction J2): a wide picture across the top when the kind has one, then the title in a clear
+	// hierarchy (the name, its kind small and grey under it) and three quiet icon buttons; no rule under it ----
 	FString Title, Icon, LineId, Sub;
 	bool bCode = false, bWhy = false;
 	Def.Head(*this, Win, Title, Icon, LineId, bCode, Sub, bWhy);
-	const FWbRect TitleRect(X, Y, Wd, 30.0f);
-	HLine(X, Y + 29.0f, Wd, P->Line);
-	float Tx = X + 10.0f;
-	if (!Icon.IsEmpty()) { Ico(Icon, Tx, Y + 6.5f, 16.0f, P->Text2); Tx += 16.0f + 6.0f; }
-	Tx += RowText(D, Tx, Y, 29.0f, Title, FWbFont::W(600, 14.0f, 0.005f), bFocus ? P->Text : P->Text2) + 6.0f;
+	UTexture* Pic = Def.Picture ? Def.Picture(*this, Win) : nullptr;
+	const float PicH = Pic ? FMath::RoundToFloat(FMath::Min(108.0f, (Wd - 10.0f) * 0.27f)) : 0.0f;
+	const float PicTop = Pic ? PicH + 6.0f : 0.0f;
+	const float HeadH = PicTop + (Sub.IsEmpty() ? 36.0f : 46.0f);
+	const FWbRect TitleRect(X, Y, Wd, HeadH);
+	if (Pic) { D.Image(Pic, FWbRect(X + 5.0f, Y + 5.0f, Wd - 10.0f, PicH), FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(7, 7, 7, 7), true); }
+	const float Ty = Y + PicTop;
+	float Tx = X + 12.0f;
+	if (!Icon.IsEmpty() && !Pic) { Ico(Icon, Tx, Ty + 10.0f, 16.0f, P->Text2); Tx += 16.0f + 7.0f; }
+	Tx += D.Text(Tx, Ty + 23.0f, Title, FWbFont::W(600, 15.0f), bFocus ? P->Text : P->Text.MulA(0.82f)) + 8.0f;
 	if (const FWbVmLine* L = Model.Line(LineId))
 	{
-		if (bCode) { Code(Tx, Y + 7.5f, *L); Tx += 18.0f + 6.0f; }
+		if (bCode) { Code(Tx, Ty + 11.5f, *L); Tx += 18.0f + 6.0f; }
 		else
 		{
-			if (Pill(MakeId(Win.Id, 9001), Tx, Y + 6.5f, *L, true)) { Open(TEXT("line"), L->Id); }
+			if (Pill(MakeId(Win.Id, 9001), Tx, Ty + 10.5f, *L, true)) { Open(TEXT("line"), L->Id); }
 			Tx += PillWidth(L->Name) + 6.0f;
 		}
 	}
-	if (!Sub.IsEmpty()) { RowText(D, Tx, Y, 29.0f, Sub, FWbFont::W(400, 12.0f), P->Text3); }
-	float Bx = X + Wd - 4.0f - 22.0f;
+	if (!Sub.IsEmpty()) { D.Text(X + 12.0f + (!Icon.IsEmpty() && !Pic ? 23.0f : 0.0f), Ty + 39.0f, Sub, FWbFont::W(400, 11.5f), P->Text3); }
+	float Bx = X + Wd - 6.0f - 22.0f;
+	const float By = Ty + 7.0f;
 	const FWbTip CloseTip{ TEXT("Close"), TEXT("Esc") };
-	if (IconBtn(MakeId(Win.Id, 9002), FWbRect(Bx, Y + 3.5f, 22.0f, 22.0f), TEXT("close"), false, &CloseTip)) { Close(Win); }
+	if (IconBtn(MakeId(Win.Id, 9002), FWbRect(Bx, By, 22.0f, 22.0f), TEXT("close"), false, &CloseTip)) { Close(Win); }
 	Bx -= 23.0f;
 	const FWbTip PinTip = Win.bPinned ? FWbTip{ TEXT("Unpin"), FString(), TEXT("Let this window be replaced by the next thing you look at.") } : FWbTip{ TEXT("Pin"), FString(), TEXT("A pinned window stays open when you look at something else.") };
-	if (IconBtn(MakeId(Win.Id, 9003), FWbRect(Bx, Y + 3.5f, 22.0f, 22.0f), Win.bPinned ? TEXT("unpin") : TEXT("pin"), Win.bPinned, &PinTip))
+	if (IconBtn(MakeId(Win.Id, 9003), FWbRect(Bx, By, 22.0f, 22.0f), Win.bPinned ? TEXT("unpin") : TEXT("pin"), Win.bPinned, &PinTip))
 	{
 		Win.bPinned = !Win.bPinned;
 		SavedPinned.Add(Win.Kind, Win.bPinned);
@@ -438,11 +463,11 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 	{
 		Bx -= 23.0f;
 		const FWbTip WhyTip{ TEXT("Why?"), FString(), TEXT("Explain what is going on here.") };
-		const FWbRect R(Bx, Y + 3.5f, 22.0f, 22.0f);
+		const FWbRect R(Bx, By, 22.0f, 22.0f);
 		if (IconBtn(MakeId(Win.Id, 9004), R, TEXT("why"), false, &WhyTip)) { ShowWhy(Win.Kind == TEXT("station") ? (bDemo ? FString(TEXT("station")) : TEXT("station:") + Win.Key) : TEXT("vehicle:") + Win.Key, &R); }
 	}
-	// A pinned window: an accent line in the top edge of the title.
-	if (Win.bPinned) { D.Fill(FWbRect(X + 1.0f, Y, Wd - 2.0f, 1.0f), P->Accent); }
+	// A pinned window: a short gold line in its top edge.
+	if (Win.bPinned) { D.Fill(FWbRect(X + 14.0f, Y - 1.0f, 28.0f, 2.0f), P->Accent, 1.0f); }
 	if (Hover(TitleRect))
 	{
 		if (Active == 0 && Cursor == EWbCursor::Arrow) { Cursor = EWbCursor::Move; }
@@ -455,9 +480,9 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 	if (!bCapture) { SwapAlpha = FMath::Clamp(float((Now - Win.SwapAt) * 1000.0 / 120.0), 0.0f, 1.0f); }
 	if (SwapAlpha < 1.0f) { D.PushXf(FVector2f::ZeroVector, 1.0f, FVector2f::ZeroVector, SwapAlpha); }
 	// A window is as tall as its content up to the screen height minus 100; beyond that the body scrolls.
-	const float MaxBody = (MaxWindowH > 0.0f ? MaxWindowH : H - 100.0f) - 32.0f;
+	const float MaxBody = (MaxWindowH > 0.0f ? MaxWindowH : H - TopH - 70.0f) - HeadH - 2.0f;
 	const bool bScroll = Win.ContentH > MaxBody + 0.5f;
-	const FWbRect Body(X, Y + 30.0f, Wd, MaxBody);
+	const FWbRect Body(X, Y + HeadH, Wd, MaxBody);
 	if (bScroll)
 	{
 		Win.Scroll = FMath::Clamp(Win.Scroll, 0.0f, Win.ContentH - MaxBody);
@@ -466,7 +491,7 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 		HitClip = Body;
 	}
 	else { Win.Scroll = 0.0f; }
-	const float ContentH = Def.Build(*this, Win, X, Y + 30.0f - Win.Scroll, Wd);
+	const float ContentH = Def.Build(*this, Win, X, Y + HeadH - Win.Scroll, Wd) + 6.0f;      // a little air under the last row
 	if (bScroll)
 	{
 		D.PopClip();
@@ -475,14 +500,14 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 	}
 	if (SwapAlpha < 1.0f) { D.PopXf(); }
 	Win.ContentH = ContentH;
-	Win.H = 2.0f + 30.0f + FMath::Min(ContentH, MaxBody);
+	Win.H = 2.0f + HeadH + FMath::Min(ContentH, MaxBody);
 	if (!bPlaced)
 	{
 		// First build: now the height is known, take the default place (cascaded by 24 px per window of the kind).
 		const float Cascade = Win.Y;
 		const FVector2f At = Def.DefaultAt ? Def.DefaultAt(*this, Win.W, Win.H) : FVector2f(400.0f, 80.0f);
 		Win.X = FMath::Min(At.X + Cascade, W - Win.W - 8.0f);
-		Win.Y = FMath::Max(44.0f, FMath::Min(At.Y + Cascade, H - Win.H - 8.0f));
+		Win.Y = FMath::Max(TopH + 6.0f, FMath::Min(At.Y + Cascade, H - Win.H - 16.0f));
 		if (!bFlatBackground)
 		{
 			// A new window does not open on top of another: it goes below the one in its way, or beside it when there is no room below.
@@ -496,9 +521,14 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 				}
 				if (!InWay) { break; }
 				if (InWay->Y + InWay->H + 4.0f + Win.H <= H - 64.0f) { Win.Y = InWay->Y + InWay->H + 4.0f; }
-				else if (InWay->X + InWay->W + 4.0f + Win.W <= W - 8.0f) { Win.X = InWay->X + InWay->W + 4.0f; Win.Y = 44.0f; }
+				else if (InWay->X + InWay->W + 8.0f + Win.W <= W - 16.0f) { Win.X = InWay->X + InWay->W + 8.0f; }
 				else { break; }
 			}
+		}
+		// Direction J2: a window that stands over the dock's columns ends above the dock and its cards.
+		if (!bFlatBackground && Win.X < DockRect.R() + 8.0f && Win.X + Win.W > DockRect.X - 8.0f && Win.Y + Win.H > CardsTop - 8.0f)
+		{
+			Win.Y = FMath::Max(TopH + 6.0f, CardsTop - 8.0f - Win.H);
 		}
 		Win.OpenedAt = Now;
 	}
@@ -509,7 +539,7 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 
 	D.FillHole(Hole);
 	const FWbRect R(Win.X, Win.Y, Win.W, Win.H);
-	Pane(R, false, 6.0f, DragWin == Win.Id && bDragMoved);
+	Pane(R, false, 10.0f, DragWin == Win.Id && bDragMoved);
 	if (!bCapture)
 	{
 		// Asked to open while already open: the border pulses once (260 ms, peak at 30 %).
@@ -517,7 +547,7 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 		if (T >= 0.0f && T < 1.0f)
 		{
 			const float K = T < 0.3f ? T / 0.3f : 1.0f - (T - 0.3f) / 0.7f;
-			D.Stroke(R.Inset(-3.0f), P->Accent.MulA(K), 9.0f, 2.0f, false);
+			D.Stroke(R.Inset(-3.0f), P->Accent.MulA(K), 13.0f, 2.0f, false);
 		}
 	}
 	D.EndHole();
@@ -1066,6 +1096,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			const float W1 = BtnWidth(TEXT("Back to its line"), TEXT("lines"));
 			const FWbTip T1{ TEXT("Back to its line"), FString(), TEXT("Calls off the trip to the depot.") };
 			if (Btn(MakeId(Win.Id, 132), FWbRect(Bx, By, W1, 26.0f), TEXT("Back to its line"), TEXT("lines"), EWbBtn::Default, &T1, nullptr, 1, false, V->LineId.IsEmpty())) { A.Type = EWbAct::TrainSetLine; A.B = V->LineId; }
+			Bx += W1 + 6.0f;
 		}
 		else if (V->Fix == 0)
 		{
@@ -1082,6 +1113,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				if (ItsLine && ItsLine->Consist.Num() > 0) { Draft = ItsLine->Consist; }
 				Open(TEXT("depot"), V->DepotId.IsEmpty() ? Model.Depots[0].Id : V->DepotId);
 			}
+			Bx += W2 + 6.0f;
 		}
 		// Its line: another one at any time (a stopped train goes out on it).
 		TArray<FString> Names;
@@ -1091,7 +1123,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		{
 			float Lw = 0.0f;
 			for (const FString& N : Names) { Lw = FMath::Max(Lw, D.TextW(N, FWbFont::W(500, 12.0f))); }
-			Lw = FMath::Min(FMath::RoundToFloat(Lw + 9.0f + 8.0f + 12.0f + 9.0f), 170.0f);
+			Lw = FMath::Min(FMath::RoundToFloat(Lw + 9.0f + 8.0f + 12.0f + 9.0f), FMath::Min(170.0f, X + Wd - 8.0f - Bx));      // never over the buttons
 			const FWbRect Sr(X + Wd - 8.0f - Lw, By, Lw, 26.0f);
 			if (At == INDEX_NONE) { Names.Insert(TEXT("No line"), 0); At = 0; }
 			int32 Pick = At;
@@ -1150,7 +1182,7 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 		for (int32 i = 0; i < Modes.Num(); ++i) { Probe += FMath::Max(26.0f, 12.0f + D.TextW(Modes[i], FWbFont::W(i == LinesMode ? 600 : 500, 12.0f))); }
 		const FWbRect Field(X + 8.0f, By, SegX - Probe - 6.0f - (X + 8.0f), 26.0f);
 		D.Fill(Field, P->Well, 4.0f);
-		D.Stroke(Field, Hover(Field) ? P->LineStrong : P->Line, 4.0f);
+		if (Hover(Field)) { D.Fill(Field, P->Hover.MulA(0.5f), 6.0f); }
 		Ico(TEXT("why"), Field.X + 7.0f, Field.Y + 6.0f, 14.0f, P->Text3);
 		RowText(D, Field.X + 27.0f, Field.Y, 26.0f, TEXT("Find a line"), FWbFont::W(400, 12.0f), P->Text3);
 		LinesMode = Seg(MakeId(Win.Id, 200), SegX - Probe, By - 1.0f, Modes, TArray<FString>(), LinesMode, true, &SegW);
@@ -1356,7 +1388,7 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 			if (Cx + Cw > Rr) { Cx = L; Y += 28.0f; }
 			const FWbRect C(Cx, Y, Cw, 24.0f);
 			D.Fill(C, P->Raise, 12.0f);
-			D.Stroke(C, P->Line, 12.0f);
+
 			Ico(IconOr(Pn.Icon, TEXT("station")), C.X + 8.0f, C.Y + 4.0f, 16.0f, P->Text2);
 			RowText(D, C.X + 30.0f, C.Y, 24.0f, Text, Small, P->Text);
 			if (Hover(C)) { Tip(C, FWbTip{ Text, FString(), Pn.Desc, FString(), 1 }); }

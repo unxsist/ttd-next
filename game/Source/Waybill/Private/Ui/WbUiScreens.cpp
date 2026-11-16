@@ -237,13 +237,12 @@ FWbRect FWbUi::BeginModal(const TCHAR* Title, const TCHAR* Icon, float Wd, float
 	const float Ht = 1.0f + 30.0f + BodyH + FootH + 1.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), FMath::RoundToFloat((H - Ht) * 0.5f), Wd, Ht);
 	D.PushXf(FVector2f(0.0f, 6.0f * (1.0f - A)), 1.0f, FVector2f::ZeroVector, A);
-	Pane(R, true, 6.0f, true);
-	Ico(Icon, R.X + 11.0f, R.Y + 8.0f, 16.0f, P->Text2);
-	D.TextBox(R.X + 33.0f, R.Y + 6.0f, 20.0f, Title, FWbFont::W(600, 14.0f, 0.005f), P->Text);
+	Pane(R, true, 12.0f, true);
+	Ico(Icon, R.X + 12.0f, R.Y + 8.0f, 16.0f, P->Text2);
+	D.TextBox(R.X + 35.0f, R.Y + 6.0f, 20.0f, Title, FWbFont::W(600, 15.0f), P->Text);
 	const FWbTip Tc{ TEXT("Close"), TEXT("Esc") };
 	const bool bClose = IconBtn(MakeId(TEXT("screen.close")), FWbRect(R.R() - 27.0f, R.Y + 5.0f, 22.0f, 22.0f), TEXT("close"), false, &Tc);
 	if (bOutClose) { *bOutClose = bClose; }
-	HLine(R.X + 1.0f, R.Y + 30.0f, Wd - 2.0f, P->Line);
 	ModalRect = R;
 	ModalFoot = FWbRect(R.X + 1.0f, R.Y + 31.0f + BodyH, Wd - 2.0f, FootH);
 	if (FootH > 0.0f) { HLine(R.X + 1.0f, ModalFoot.Y, Wd - 2.0f, P->Line); }
@@ -268,20 +267,19 @@ bool FWbUi::BigItem(uint32 Id, const FWbRect& R, const FString& Label, const FSt
 	if (bHeld) { B.Y += 1.0f; }
 	if (bOn)
 	{
-		D.Fill(B, P->Select, 4.0f);
-		D.Fill(B, P->Hover.MulA(Hv * 0.6f), 4.0f);
-		D.FillR(FWbRect(B.X, B.Y, 2.0f, B.H), P->Accent, FVector4f(4.0f, 0.0f, 0.0f, 4.0f));
+		D.Fill(B, P->Select, 8.0f);
+		D.Fill(B, P->Hover.MulA(Hv * 0.6f), 8.0f);
+		D.Fill(FWbRect(B.X + 1.0f, B.Y + 10.0f, 2.0f, B.H - 20.0f), P->Accent, 1.0f);
 	}
 	else
 	{
-		D.Fill(B, bHeld ? P->Press : P->Hover.MulA(Hv), 4.0f);
+		D.Fill(B, bHeld ? P->Press : P->Hover.MulA(Hv), 8.0f);
 	}
 	float Tx = B.X + 10.0f;
 	if (Thumb)
 	{
 		const FWbRect Tr(Tx, B.Y + (B.H - 48.0f) * 0.5f, 76.0f, 48.0f);
-		D.Image(Thumb, Tr, FWbCol(1, 1, 1, Dim), CoverUV(16.0f / 9.0f, 76.0f / 48.0f), FVector4f(3, 3, 3, 3), true);
-		D.Stroke(Tr, P->LineStrong, 3.0f);
+		D.Image(Thumb, Tr, FWbCol(1, 1, 1, Dim), CoverUV(16.0f / 9.0f, 76.0f / 48.0f), FVector4f(5, 5, 5, 5), true);
 		Tx += 76.0f + 10.0f;
 	}
 	else if (Icon)
@@ -313,8 +311,7 @@ bool FWbUi::Slider(uint32 Id, const FWbRect& R, int32& Value, int32 Min, int32 M
 	}
 	const float T = float(New - Min) / float(FMath::Max(1, Max - Min));
 	const FWbRect Track(R.X, R.Y + 6.0f, R.W, 4.0f);
-	D.Fill(Track, P->Well, 2.0f);
-	D.Stroke(Track, P->Line, 2.0f);
+	D.Fill(Track, P->Hover, 2.0f);
 	if (T > 0.0f) { D.Fill(FWbRect(Track.X, Track.Y, Track.W * T, 4.0f), P->Accent, 2.0f); }
 	const float Rad = 6.0f * (bCapture ? 1.0f : Anim(MakeId(Id, 7u), bDrag ? 1.25f : bHover ? 1.15f : 1.0f, 320.0f));
 	const float Cx = R.X + R.W * T, Cy = R.Y + 8.0f;
@@ -334,8 +331,7 @@ bool FWbUi::Switch(uint32 Id, float X, float Y, bool& bOn)
 	const bool bClicked = Click(Id, R, &bHover);
 	if (bClicked) { bOn = !bOn; }
 	const float T = Theme.Ease(TEXT("ease-out"), Anim(MakeId(Id, 3u), bOn ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f)));
-	D.Fill(R, FWbCol::Mix(P->Well, P->Accent, T), 8.0f);
-	if (T < 1.0f) { D.Stroke(R, (bHover ? P->Text3 : P->LineStrong).MulA(1.0f - T), 8.0f); }
+	D.Fill(R, FWbCol::Mix(bHover ? P->Press : P->Hover, P->Accent, T), 8.0f);
 	D.Fill(FWbRect(X + 3.0f + 12.0f * T, Y + 3.0f, 10.0f, 10.0f), FWbCol::Mix(bHover ? P->Text : P->Text2, P->TextOnAccent, T), 5.0f);
 	return bClicked;
 }
@@ -352,9 +348,10 @@ bool FWbUi::Select(uint32 Id, const FWbRect& R, const TArray<FString>& Options, 
 		for (int32 i = 0; i < Options.Num(); ++i) { Items.Add((i == Index ? TEXT("check|") : TEXT("|")) + Options[i] + TEXT("|")); }
 		OpenMenu(Items, R, *Tag);
 	}
-	D.Fill(R, (bHeld || bOpen) ? P->Press : FWbCol::Mix(P->Raise, P->Hover, Anim(Id, bHover ? 1.0f : 0.0f, 80.0f)), 4.0f);
-	D.Stroke(R, bHover ? P->LineStrong : P->Line, 4.0f);
+	D.Fill(R, (bHeld || bOpen) ? P->Press : FWbCol::Mix(P->Raise, P->Hover, Anim(Id, bHover ? 1.0f : 0.0f, 80.0f)), 6.0f);
+	D.PushClip(FWbRect(R.X + 4.0f, R.Y, R.W - 4.0f - 24.0f, R.H));
 	D.TextBox(R.X + 9.0f, R.Y + (R.H - 20.0f) * 0.5f, 20.0f, Options.IsValidIndex(Index) ? Options[Index] : FString(), FWbFont::W(500, 12.0f), P->Text);
+	D.PopClip();
 	Ico(TEXT("chevron_down"), R.R() - 9.0f - 12.0f, R.Y + (R.H - 12.0f) * 0.5f, 12.0f, P->Text2);
 	const FString Pick = TakeMenuPick(*Tag);
 	if (!Pick.IsEmpty())
@@ -392,9 +389,8 @@ bool FWbUi::Field(uint32 Id, const FWbRect& R, FString& Value, const TCHAR* Plac
 		}
 	}
 	const bool bOn = TextId == Id;
-	D.Fill(R, bOnImage ? FWbCol(0.0f, 0.0f, 0.0f, 0.35f) : P->Well, 4.0f);
-	D.Stroke(R, bOn ? P->Accent : bHover ? P->LineStrong : bOnImage ? FWbCol(1.0f, 1.0f, 1.0f, 0.14f) : P->Line, 4.0f);
-	if (bOn) { D.Stroke(R.Inset(-1.0f), P->Accent, 5.0f); }
+	D.Fill(R, bOnImage ? FWbCol(0.0f, 0.0f, 0.0f, 0.35f) : bHover && !bOn ? P->Hover : P->Well, 6.0f);
+	if (bOn) { D.Stroke(R, P->Accent, 6.0f, 1.5f, false); }
 	float Tx = R.X + 7.0f;
 	if (Icon) { Ico(Icon, Tx, R.Y + (R.H - 14.0f) * 0.5f, 14.0f, P->Text3); Tx += 20.0f; }
 	const FWbFont F = FWbFont::W(400, 12.0f);
@@ -415,13 +411,9 @@ void FWbUi::DrawMainMenu()
 	const FWbRect Full(0.0f, 0.0f, W, H);
 	// The whole screen is the menu's: nothing in the world behind it answers the pointer.
 	BeginSurface(MakeId(TEXT("mainmenu")), Full);
-	// .mainmenu.pane: a column of glass down the left edge.
-	const FWbRect Col(0.0f, 0.0f, 400.0f, H);
-	D.Shadow(Col, FWbShadowLayer{ 8.0f, 0.0f, 32.0f, FWbCol(0, 0, 0, 0.30f) });
-	if (bBlur) { D.Blur(Col, 0.0f, Theme.Px(TEXT("blur"), 22.0f)); }
-	D.Fill(Col, bBlur ? P->Pane : P->PaneFlat);
-	VLine(399.0f, 0.0f, H, P->LineStrong);
-	VLine(400.0f, 0.0f, H, P->EdgeLo);
+	// Direction J2: the menu is one floating graphite panel down the left side, rounded, no border.
+	const FWbRect Col(10.0f, 10.0f, 390.0f, H - 20.0f);
+	Pane(Col, false, 14.0f, true);
 	// Each part slides in from the left, one after the other (menu-in: 420 ms, 40 ms apart).
 	auto Arrive = [&](float DelayMs)
 	{
@@ -597,7 +589,6 @@ void FWbUi::DrawSaves()
 			const FWbRect Shot(R.X + 6.0f, R.Y + 6.0f, 112.0f, 63.0f);
 			if (UTexture* Tex = S.Thumb.Get()) { D.Image(Tex, Shot, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(3, 3, 3, 3), true); }
 			else { D.Fill(Shot, P->Well, 3.0f); Ico(TEXT("map"), Shot.X + 46.0f, Shot.Y + 21.5f, 20.0f, P->Text3); }
-			D.Stroke(Shot, P->LineStrong, 3.0f);
 			const float Tx = R.X + 130.0f;
 			const float Tw = D.TextBox(Tx, R.Y + 19.5f, 20.0f, S.Name, FWbFont::W(600, 14.0f), P->Text);
 			if (S.bAuto) { Badge(Tx + Tw + 6.0f, R.Y + 22.5f, TEXT("Auto"), 4); }
@@ -902,7 +893,7 @@ void FWbUi::DrawSettings()
 			}
 			else
 			{
-				if (bHover) { D.Fill(Cap, P->Hover, 4.0f); D.Stroke(Cap, P->LineStrong, 4.0f); Tip(Cap, FWbTip{ TEXT("Change key"), FString(), TEXT("Click, then press the new key. Esc keeps the old one.") }); }
+				if (bHover) { D.Fill(Cap, P->Press, 4.0f); Tip(Cap, FWbTip{ TEXT("Change key"), FString(), TEXT("Click, then press the new key. Esc keeps the old one.") }); }
 				KeyChip(Cap.X + 3.0f, Cap.Y + 3.0f, Shown);
 			}
 			Y += 28.0f;
@@ -1072,9 +1063,9 @@ void FWbUi::DrawNewGame()
 			const bool bOnSeed = i == 1 && SeedRow.Contains(In.Mouse);
 			if (!bOnSeed && !bOnSize && Click(Id, Card, &bHover, &bHeld)) { NgMap = i; }
 			const bool bOn = Sized >= 0 ? (NgMap == Sizes[Sized][0] || NgMap == Sizes[Sized][1]) : NgMap == i;
-			D.Fill(Card, bOn ? P->Select : bHeld ? P->Press : P->Hover.MulA(Anim(Id, bHover ? 1.0f : 0.0f, 80.0f)), 4.0f);
-			D.Stroke(Card, bOn ? P->Accent : bHover ? P->LineStrong : P->Line, 4.0f, bOn ? 2.0f : 1.0f, !bOn);
-			D.Fill(Shot, P->Well, 3.0f);
+			D.Fill(Card, bOn ? P->Select : bHeld ? P->Press : FWbCol::Mix(P->Raise, P->Hover, Anim(Id, bHover ? 1.0f : 0.0f, 80.0f)), 8.0f);
+			if (bOn || bHover) { D.Stroke(Card, P->Accent.MulA(bOn ? 1.0f : 0.5f), 8.0f, bOn ? 1.5f : 1.0f, false); }
+			D.Fill(Shot, P->Well, 6.0f);
 			const bool bBusy = i == 1 && bNgBusy;
 			if (UTexture* Tex = NgPreview[i].Get())
 			{
@@ -1138,7 +1129,6 @@ void FWbUi::DrawNewGame()
 				const float U = bCapture ? 0.5f : float(FMath::Fmod(Now, 1.2) / 1.2);
 				D.Fill(FWbRect(Rail.X + (Rail.W - 28.0f) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI)), Rail.Y, 28.0f, 3.0f), P->Accent, 1.5f);
 			}
-			D.Stroke(Shot, P->LineStrong, 3.0f);
 			if (Sized >= 0)
 			{
 				static const TCHAR* const SizeNames[2] = { TEXT("2 km"), TEXT("4 km") };
@@ -1159,7 +1149,8 @@ void FWbUi::DrawNewGame()
 			{
 				D.Fill(SeedRow, P->OnImage, 4.0f);
 				D.TextBox(SeedRow.X + 8.0f, SeedRow.Y + 7.5f, 15.0f, TEXT("Seed"), FCap, P->OnImageText);
-				const FWbRect SeedR(SeedRow.X + 38.0f, SeedRow.Y + 4.0f, SeedRow.W - 38.0f - 6.0f - 22.0f - 4.0f, 22.0f);
+				const float SeedL = FMath::Max(38.0f, 8.0f + D.TextW(TEXT("Seed"), FCap) + 6.0f);      // the label's width in the language in use
+				const FWbRect SeedR(SeedRow.X + SeedL, SeedRow.Y + 4.0f, SeedRow.W - SeedL - 6.0f - 22.0f - 4.0f, 22.0f);
 				Mark(TEXT("seed"), SeedR);
 				const uint32 SeedId = MakeId(TEXT("ng.seed"));
 				const bool bWas = TextId == SeedId;
@@ -1367,7 +1358,7 @@ void FWbUi::DrawNewGame()
 			D.TextBox(Card.X + 10.0f, Shade.Y + 28.0f, 16.0f, S.Title, FWbFont::W(500, 11.0f), P->OnImageText.MulA(0.85f), Card.W - 20.0f, 0.0f);
 			D.PopClip();
 			const float Glow = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
-			D.Stroke(Card, bHover ? P->Accent.MulA(0.5f + 0.5f * Glow) : P->LineStrong, 4.0f, bHover ? 2.0f : 1.0f);
+			if (bHover) { D.Stroke(Card, P->Accent.MulA(0.5f + 0.5f * Glow), 8.0f, 1.5f, false); }
 			if (bHover) { Tip(Card, FWbTip{ S.Title.IsEmpty() ? FString::Printf(TEXT("Showcase, %d"), S.Year) : FString::Printf(TEXT("%d: %s"), S.Year, *S.Title), FString(), TEXT("Opens a copy among your saved games: play on from there, or just look around.") }); }
 		}
 	}
@@ -1416,7 +1407,7 @@ void FWbUi::DrawCredits()
 	struct FPart { const TCHAR* Head; const TCHAR* Text; };
 	static const FPart Parts[4] = {
 		{ TEXT("Made by"), TEXT("Directed and playtested by unxsist. Designed, written, modelled and programmed with Claude, an AI model made by Anthropic.") },
-		{ TEXT("Made with"), TEXT("Unreal Engine. The world is modelled with scripts in Blender. The typeface is Barlow, by Jeremy Tribby, under the SIL Open Font License.") },
+		{ TEXT("Made with"), TEXT("Unreal Engine. The world is modelled with scripts in Blender. The typeface is Inter, by Rasmus Andersson, under the SIL Open Font License.") },
 		{ TEXT("Generated content"), TEXT("Textures, icons, illustrations and concept pictures in this game were made with an AI image model, and the code and the 3D models were written with an AI model, under the direction of the people above. Nothing here is taken from another game.") },
 		{ TEXT("With thanks"), TEXT("To OpenTTD and the transport games before it, for decades of inspiration. Freightbound is its own game: it shares none of their code, graphics, sounds or names.") } };
 	const FWbFont Fp = FWbFont::W(400, 13.0f), FHead = FWbFont::W(600, 11.0f, 0.01f), FCap = FWbFont::W(400, 11.0f);
@@ -1529,7 +1520,7 @@ void FWbUi::DrawScreens()
 		const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 72.0f, Wd, 36.0f);
 		const float A = bCapture ? 1.0f : FMath::Clamp(float(FMath::Min(Now - ScreenNoteAt, 6.0 - (Now - ScreenNoteAt)) / 0.18), 0.0f, 1.0f);
 		D.PushXf(FVector2f(0.0f, 4.0f * (1.0f - A)), 1.0f, FVector2f::ZeroVector, A);
-		Pane(R, true, 6.0f, true);
+		Pane(R, true, 18.0f, true);
 		Ico(TEXT("warning"), R.X + 12.0f, R.Y + 10.0f, 16.0f, P->Warn);
 		D.TextBox(R.X + 36.0f, R.Y + 8.0f, 20.0f, ScreenNote, F, P->Text);
 		D.PopXf();

@@ -198,7 +198,7 @@ void FWbUi::DrawWorld()
 			D.Stroke(R.Inset(-1.0f), P->EdgeLo, 13.0f, 1.0f, false);
 			if (bBlur) { D.Blur(R, 12.0f, Theme.Px(TEXT("blur"), 22.0f)); }
 			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 12.0f);
-			D.Stroke(R, It.bHot ? P->Accent : P->LineStrong, 12.0f, 1.0f, false);
+			if (It.bHot) { D.Stroke(R, P->Accent, 12.0f, 1.0f, false); }
 			Ico(TEXT("why"), R.X + 6.0f, R.Y + 4.0f, 16.0f, P->AccentText);
 			RowText(D, R.X + 28.0f, R.Y + 1.0f, 22.0f, T.Alert, Fn, P->Text);
 		}
@@ -225,10 +225,10 @@ void FWbUi::DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward)
 {
 	// A small chip at the screen edge, on the line from the middle of the view to the thing. It is
 	// interface chrome (a surface): a click takes the camera there.
-	const FVector2f C(W * 0.5f, 36.0f + (H - 36.0f) * 0.5f);
+	const FVector2f C(W * 0.5f, TopH + (DockTop - TopH) * 0.5f);
 	FVector2f Dir = Toward - C;
 	if (Dir.SizeSquared() < 1.0f) { return; }
-	const FWbRect Box(22.0f, 36.0f + 22.0f, W - 44.0f, H - 36.0f - 22.0f - 78.0f);
+	const FWbRect Box(22.0f, TopH + 16.0f, W - 44.0f, DockTop - 16.0f - TopH - 16.0f);
 	float Tmax = TNumericLimits<float>::Max();
 	if (Dir.X > 0.0f) { Tmax = FMath::Min(Tmax, (Box.R() - C.X) / Dir.X); } else if (Dir.X < 0.0f) { Tmax = FMath::Min(Tmax, (Box.X - C.X) / Dir.X); }
 	if (Dir.Y > 0.0f) { Tmax = FMath::Min(Tmax, (Box.B() - C.Y) / Dir.Y); } else if (Dir.Y < 0.0f) { Tmax = FMath::Min(Tmax, (Box.Y - C.Y) / Dir.Y); }
@@ -291,7 +291,6 @@ void FWbUi::DrawProtoLabels()
 		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 13.0f, 1.0f, false);
 		if (bBlur) { D.Blur(R, 12.0f, Theme.Px(TEXT("blur"), 22.0f)); }
 		D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 12.0f);
-		D.Stroke(R, P->LineStrong, 12.0f, 1.0f, false);
 		Ico(TEXT("why"), R.X + 6.0f, R.Y + 4.0f, 16.0f, P->AccentText);
 		RowText(D, R.X + 28.0f, R.Y + 1.0f, 22.0f, Model.Callout.Text, Fc, P->Text);
 	}
@@ -328,8 +327,8 @@ void FWbUi::DrawToolProblems()
 	if (!Project || Tool.IsEmpty() || Cands.Num() == 0) { return; }
 	const FWbFont Fn = FWbFont::W(500, 13.0f);
 	const float MaxW = 380.0f, TagH = 22.0f;
-	const FWbRect Safe(8.0f, 36.0f + 8.0f, W - 16.0f, H - 36.0f - 8.0f - 104.0f);   // under the top bar, over the strip
-	const FWbRect MiniMap(0.0f, H - 190.0f, 190.0f, 190.0f);
+	const FWbRect Safe(8.0f, TopH + 8.0f, W - 16.0f, StripTop - 8.0f - TopH - 8.0f);   // under the top strip, over the tool's strip
+	const FWbRect MiniMap(MiniRect.X - 48.0f, MiniRect.Y - 8.0f, W - MiniRect.X + 48.0f, H - MiniRect.Y + 8.0f);
 	TArray<FWbRect, TInlineAllocator<16>> Kept;
 	for (const FLabelHit& Hit : LabelHits) { Kept.Add(Hit.R); }
 	struct FTag { FWbRect R; FVector2f Foot; FString Text, Fix; int32 Part = -1; };
@@ -448,7 +447,7 @@ void FWbUi::DrawCursorChip()
 	const float Wd = FMath::CeilToFloat(Pad + (bRefused ? 12.0f : 0.0f) + SummaryW + PriceW + CurveW + Pad);
 	FWbRect R(FMath::RoundToFloat(Pointer.X + 20.0f), FMath::RoundToFloat(Pointer.Y + 20.0f), Wd, bLine ? 32.0f : 20.0f);
 	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(Pointer.X - 12.0f - Wd); }
-	if (R.B() > H - 104.0f) { R.Y = FMath::RoundToFloat(Pointer.Y - 12.0f - R.H); }
+	if (R.B() > StripTop - 4.0f) { R.Y = FMath::RoundToFloat(Pointer.Y - 12.0f - R.H); }
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
 	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
 	if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
@@ -702,7 +701,7 @@ void FWbUi::DrawDemand()
 			if (R.R() > W - 8.0f) { R.X = In.Mouse.X - 12.0f - Wd; }
 			D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0, 0, 0, 0.35f) });
 			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 6.0f);
-			D.Stroke(R, Fl.State == 2 ? Stuck : Fl.CarriedLast > 0 ? Warm : P->LineStrong, 6.0f, 1.0f, false);
+			if (Fl.State == 2 || Fl.CarriedLast > 0) { D.Stroke(R, Fl.State == 2 ? Stuck : Warm, 6.0f, 1.0f, false); }
 			const float Hw = RowText(D, R.X + 10.0f, R.Y + 3.0f, 20.0f, Head, F6, P->Text);
 			RowText(D, R.X + 10.0f + Hw + 14.0f, R.Y + 3.0f, 20.0f, Fig, F4, P->Text2);
 		}
@@ -720,14 +719,14 @@ void FWbUi::DrawDemand()
 			TArray<FString> WhyLines = WrapWords(D, Fl->Why, F4, Wd - 24.0f);
 			const float Ht = 12.0f + 20.0f + 30.0f + 18.0f + (Fl->Waiting > 0 ? 18.0f : 0.0f) + 8.0f + 15.0f * WhyLines.Num() + 12.0f;
 			FWbRect R(FMath::RoundToFloat(Arc->Mid.X - Wd * 0.5f), FMath::RoundToFloat(Arc->Mid.Y - Ht - 16.0f), Wd, Ht);
-			R.X = FMath::Clamp(R.X, 8.0f, W - 8.0f - Wd); R.Y = FMath::Clamp(R.Y, 44.0f, H - 110.0f - Ht);
+			R.X = FMath::Clamp(R.X, 8.0f, W - 8.0f - Wd); R.Y = FMath::Clamp(R.Y, TopH + 6.0f, CardsTop - 8.0f - Ht);
 			const uint32 Id = MakeId(TEXT("demand.card"));
 			BeginSurface(Id, R);
 			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
 			D.Stroke(R.Inset(-1.0f), P->EdgeLo, 9.0f, 1.0f, false);
-			if (bBlur) { D.Blur(R, 8.0f, Theme.Px(TEXT("blur"), 22.0f)); }
-			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 8.0f);
-			D.Stroke(R, Fl->State == 2 ? Stuck : Fl->CarriedLast > 0 ? Warm : P->LineStrong, 8.0f, 1.0f, false);
+			if (bBlur) { D.Blur(R, 10.0f, Theme.Px(TEXT("blur"), 22.0f)); }
+			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 10.0f);
+			if (Fl->State == 2 || Fl->CarriedLast > 0) { D.Stroke(R, Fl->State == 2 ? Stuck : Warm, 10.0f, 1.0f, false); }
 			float Y = R.Y + 10.0f;
 			D.TextBox(R.X + 12.0f, Y, 20.0f, Fl->FromName + TEXT(" to ") + Fl->ToName, F6, P->Text);
 			const FWbRect Close(R.R() - 26.0f, R.Y + 8.0f, 18.0f, 18.0f);
@@ -752,7 +751,7 @@ void FWbUi::DrawDemand()
 	// The legend, quiet, under the top bar on the left: what the arcs mean, people or freight, and the key.
 	{
 		const FWbFont F6 = FWbFont::W(600, 11.0f);
-		const FWbRect R(12.0f, 44.0f, 230.0f, 138.0f);
+		const FWbRect R(16.0f, TopH + 8.0f, 230.0f, 138.0f);
 		BeginSurface(MakeId(TEXT("demand.legend")), R);
 		Pane(R);
 		Ico(TEXT("demand"), R.X + 10.0f, R.Y + 8.0f, 16.0f, P->Text);

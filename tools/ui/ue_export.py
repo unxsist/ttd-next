@@ -13,7 +13,7 @@ Writes game/Content/Ui/ (the engine reads these as loose files; nothing here is 
     icons.bin     every icon mask of the art kit at 96 px (alpha only, zlib)
     images.bin    the few pictures the interface shows as content (news pictures, the mini-map placeholder,
                   cursors)
-    Fonts/*.ttf   Barlow with tabular numerals made the default (Slate cannot switch OpenType features on)
+    Fonts/*.ttf   Inter with tabular numerals made the default (Slate cannot switch OpenType features on)
 
 Needs python3, ImageMagick 7 (`magick`) and `chromium`; the font step needs fontTools
 (`uv run --with fonttools python3 tools/ui/ue_export.py fonts`). The other steps use no packages.
@@ -44,9 +44,9 @@ PROBE_TEXT = [
     "The quick brown fox jumps over the lazy dog", "EXPERT", "Kestrel 4-4-0", "14 May 1905",
 ]
 PROBE_STYLES = [  # family, weight, size px, letter spacing em
-    ["Barlow", 400, 13, 0], ["Barlow", 500, 13, 0], ["Barlow", 600, 13, 0], ["Barlow", 400, 12, 0], ["Barlow", 500, 12, 0],
-    ["Barlow", 600, 12, 0], ["Barlow", 500, 11, 0], ["Barlow", 600, 11, 0], ["Barlow", 600, 14, 0.005],
-    ["Barlow Semi Condensed", 600, 10, 0.02], ["Barlow Semi Condensed", 600, 10, 0.05], ["Barlow", 600, 20, 0],
+    ["Inter", 400, 13, 0], ["Inter", 500, 13, 0], ["Inter", 600, 13, 0], ["Inter", 400, 12, 0], ["Inter", 500, 12, 0],
+    ["Inter", 600, 12, 0], ["Inter", 500, 11, 0], ["Inter", 600, 11, 0], ["Inter", 600, 14, 0.005],
+    ["Inter Display", 600, 10, 0.02], ["Inter Display", 600, 10, 0.05], ["Inter", 600, 20, 0],
 ]
 
 

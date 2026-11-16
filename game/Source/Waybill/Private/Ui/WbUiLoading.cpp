@@ -50,9 +50,9 @@ namespace
 		{
 			TSharedRef<FStandaloneCompositeFont> F = MakeShared<FStandaloneCompositeFont>();
 			const FString Dir = FWbUiTheme::Dir() / TEXT("Fonts");
-			F->DefaultTypeface.AppendFont(TEXT("Regular"), Dir / TEXT("Barlow-Regular.ttf"), EFontHinting::AutoLight, EFontLoadingPolicy::LazyLoad);
-			F->DefaultTypeface.AppendFont(TEXT("SemiBold"), Dir / TEXT("Barlow-SemiBold.ttf"), EFontHinting::AutoLight, EFontLoadingPolicy::LazyLoad);
-			F->DefaultTypeface.AppendFont(TEXT("TightSemiBold"), Dir / TEXT("BarlowSemiCondensed-SemiBold.ttf"), EFontHinting::AutoLight, EFontLoadingPolicy::LazyLoad);
+			F->DefaultTypeface.AppendFont(TEXT("Regular"), Dir / TEXT("Inter-Regular.ttf"), EFontHinting::AutoLight, EFontLoadingPolicy::LazyLoad);
+			F->DefaultTypeface.AppendFont(TEXT("SemiBold"), Dir / TEXT("Inter-SemiBold.ttf"), EFontHinting::AutoLight, EFontLoadingPolicy::LazyLoad);
+			F->DefaultTypeface.AppendFont(TEXT("TightSemiBold"), Dir / TEXT("InterDisplay-SemiBold.ttf"), EFontHinting::AutoLight, EFontLoadingPolicy::LazyLoad);
 			GLoadingFont = F;
 		}
 	}
@@ -95,7 +95,7 @@ public:
 	{
 		const FWbLoading::FView V = FWbLoading::Read();
 		const FVector2f Size = Geo.GetLocalSize();
-		const float S = FMath::Max(Size.Y / 1440.0f, 0.75f);        // the interface's automatic scale (design system 4.3)
+		const float S = FMath::Max(Size.Y / 1152.0f, 0.85f);        // the interface's automatic scale (design system 4.3)
 		const double Now = FPlatformTime::Seconds();
 		auto Box = [&](float X, float Y, float W, float H, const FLinearColor& C, int32 L)
 		{
@@ -105,7 +105,7 @@ public:
 		{
 			FSlateFontInfo F(GLoadingFont, Px * S * 72.0f / 96.0f, FName(Face));
 			F.LetterSpacing = int32(Spacing * 1000.0f);
-			if (F.LetterSpacing == 0) { F.LetterSpacing = 1; }      // keeps Barlow's GPOS kerning on (WbUiCore.cpp)
+			if (F.LetterSpacing == 0) { F.LetterSpacing = 1; }      // keeps Inter's GPOS kerning on (WbUiCore.cpp)
 			// a soft dark copy one pixel down: the words stay readable over a bright field
 			FSlateDrawElement::MakeText(Out, L, Geo.ToPaintGeometry(FVector2f(Size.X, Px * S * 1.6f), FSlateLayoutTransform(FVector2f(X, Top + FMath::Max(1.0f, S)))), Str, F, ESlateDrawEffect::None, FLinearColor(0.0f, 0.0f, 0.0f, 0.55f * C.A));
 			FSlateDrawElement::MakeText(Out, L + 1, Geo.ToPaintGeometry(FVector2f(Size.X, Px * S * 1.6f), FSlateLayoutTransform(FVector2f(X, Top))), Str, F, ESlateDrawEffect::None, C);

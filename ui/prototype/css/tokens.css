@@ -1,17 +1,19 @@
-/* Waybill interface tokens. The source of truth for docs/ui/design-system.md and for the engine theme asset.
-   Sizes are px at the 2560 x 1440 reference and UI scale 100 %. The two themes differ in colour tokens only. */
+/* Freightbound interface tokens (direction J2, "modern compact", 2026-11-16). The source of truth for
+   docs/ui/design-system.md and for the engine theme (tools/ui/ue_export.py writes game/Content/Ui/tokens.json).
+   Sizes are reference px. The game draws one reference px as 1.25 device px at 1440 lines (UI scale 100 %),
+   so the 2560 x 1440 screen is 2048 x 1152 reference px. The two themes differ in colour tokens only. */
 
-@font-face { font-family: "Barlow"; src: url("../fonts/Barlow-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
-@font-face { font-family: "Barlow"; src: url("../fonts/Barlow-Medium.ttf") format("truetype"); font-weight: 500; font-display: block; }
-@font-face { font-family: "Barlow"; src: url("../fonts/Barlow-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
-@font-face { font-family: "Barlow"; src: url("../fonts/Barlow-Bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
-@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/BarlowSemiCondensed-Medium.ttf") format("truetype"); font-weight: 500; font-display: block; }
-@font-face { font-family: "Barlow Semi Condensed"; src: url("../fonts/BarlowSemiCondensed-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Medium.ttf") format("truetype"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
+@font-face { font-family: "Inter"; src: url("../fonts/Inter-Bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
+@font-face { font-family: "Inter Display"; src: url("../fonts/InterDisplay-Medium.ttf") format("truetype"); font-weight: 500; font-display: block; }
+@font-face { font-family: "Inter Display"; src: url("../fonts/InterDisplay-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
 
 :root {
   /* Type */
-  --font: "Barlow", "Segoe UI", system-ui, sans-serif;
-  --font-tight: "Barlow Semi Condensed", "Barlow", "Segoe UI", sans-serif;
+  --font: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-tight: "Inter Display", "Inter", "Segoe UI", sans-serif;
   --fs-micro: 10px;    /* hotkey chips, badges */
   --fs-label: 11px;    /* column headers, captions, field labels */
   --fs-small: 12px;    /* tabs, buttons, secondary text, table cells */
@@ -25,7 +27,7 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
 
   /* Radii */
-  --r-chip: 2px; --r-ctl: 4px; --r-win: 6px;
+  --r-chip: 4px; --r-ctl: 6px; --r-win: 10px; --r-pill: 999px;
 
   /* Heights */
   --h-topbar: 36px; --h-tool: 40px; --h-option: 32px; --h-title: 30px; --h-tab: 28px; --h-row: 24px; --h-ctl: 26px;
@@ -47,33 +49,33 @@
 
 :root, [data-theme="dark"] {
   color-scheme: dark;
-  --pane: rgba(15, 18, 24, .84);          /* bars and windows: translucent, the world blurs through */
-  --pane-over: rgba(21, 25, 32, .97);     /* tooltips, menus, popovers, modals: nearly opaque */
-  --pane-flat: #12151B;                   /* the pane colour with blur switched off */
-  --well: rgba(0, 0, 0, .26);             /* inset areas: inputs, table heads, tracks */
-  --raise: rgba(255, 255, 255, .055);     /* a resting control */
-  --hover: rgba(255, 255, 255, .095);
-  --press: rgba(255, 255, 255, .15);
-  --select: rgba(255, 178, 36, .15);      /* selected row, active tool */
-  --line: rgba(255, 255, 255, .085);      /* hairlines inside a pane */
-  --line-strong: rgba(255, 255, 255, .15);/* the border of a pane */
-  --edge-hi: rgba(255, 255, 255, .07);    /* one-pixel top highlight */
-  --edge-lo: rgba(0, 0, 0, .5);           /* one-pixel outer contour against the bright world */
-  --shadow: 0 12px 32px rgba(0, 0, 0, .36), 0 2px 8px rgba(0, 0, 0, .28);
-  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .5), 0 3px 10px rgba(0, 0, 0, .35);
-  --text: #F1F3F6;
-  --text-2: #A9B1BC;
-  --text-3: #727B88;
-  --text-on-accent: #1A1203;
-  --accent: #FFB224;
-  --accent-hi: #FFC65C;
-  --accent-text: #FFBD45;
-  --pos: #49D487;
-  --neg: #FF6E6E;
-  --warn: #FF9A4D;
-  --info: #72B7FF;
-  --scrim: rgba(5, 7, 10, .5);
-  --world-label: rgba(15, 18, 24, .78);
+  --pane: rgba(17, 18, 20, .86);          /* bars and windows: near-black graphite, the world shows faintly through */
+  --pane-over: rgba(21, 22, 25, .97);     /* tooltips, menus, popovers, modals: nearly opaque */
+  --pane-flat: #141517;                   /* the pane colour with blur switched off */
+  --well: rgba(255, 255, 255, .045);      /* inset areas: inputs, table heads, tracks */
+  --raise: rgba(255, 255, 255, .065);     /* a resting control: a soft lighter pill, no border */
+  --hover: rgba(255, 255, 255, .11);
+  --press: rgba(255, 255, 255, .17);
+  --select: rgba(212, 166, 74, .16);      /* selected row, active tool */
+  --line: rgba(255, 255, 255, .075);      /* faint dividers inside a pane */
+  --line-strong: rgba(255, 255, 255, .13);/* a stronger divider; panes have no border */
+  --edge-hi: rgba(255, 255, 255, .04);    /* one-pixel top highlight */
+  --edge-lo: rgba(0, 0, 0, .22);          /* the faint outer contour against the bright world */
+  --shadow: 0 10px 28px rgba(0, 0, 0, .34), 0 2px 6px rgba(0, 0, 0, .22);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, .46), 0 3px 10px rgba(0, 0, 0, .3);
+  --text: #F3F2EF;
+  --text-2: #ABACAF;
+  --text-3: #76787D;
+  --text-on-accent: #1B1406;
+  --accent: #D4A64A;
+  --accent-hi: #E2B962;
+  --accent-text: #DDB25A;
+  --pos: #4FD27F;
+  --neg: #FF6B5E;
+  --warn: #F28A3C;
+  --info: #7FB8F2;
+  --scrim: rgba(6, 7, 9, .55);
+  --world-label: rgba(17, 18, 20, .80);
 }
 
 [data-theme="light"] {
@@ -85,7 +87,7 @@
   --raise: rgba(16, 24, 38, .05);
   --hover: rgba(16, 24, 38, .085);
   --press: rgba(16, 24, 38, .14);
-  --select: rgba(229, 144, 0, .16);
+  --select: rgba(180, 132, 40, .16);
   --line: rgba(16, 24, 38, .10);
   --line-strong: rgba(16, 24, 38, .16);
   --edge-hi: rgba(255, 255, 255, .85);
@@ -96,9 +98,9 @@
   --text-2: #4B5462;
   --text-3: #7B8492;
   --text-on-accent: #1A1203;
-  --accent: #F0A000;
-  --accent-hi: #FFB932;
-  --accent-text: #9A5B00;
+  --accent: #C9962F;
+  --accent-hi: #D8A845;
+  --accent-text: #8A6210;
   --pos: #0C8548;
   --neg: #CF3636;
   --warn: #B9540A;

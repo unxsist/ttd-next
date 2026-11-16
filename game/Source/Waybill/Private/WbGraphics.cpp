@@ -218,8 +218,9 @@ float WbGraphics::CostMs(const TCHAR* Switch, int32 Level)
 	struct FRow { const TCHAR* Name; float Ms[4]; };
 	static const FRow Rows[] =
 	{
-		{ TEXT("Shadows"), { 0.0f, 0.0f, 0.0f, 0.0f } },
-		{ TEXT("Gi"), { 0.0f, 0.0f, 0.0f, 0.0f } },
+		// measured (docs/perf/gpu.md, A/B 2 and 3): the sun's shadows at Epic density, Lumen at High instead of Epic
+		{ TEXT("Shadows"), { 0.0f, 0.0f, -0.3f, 0.0f } },
+		{ TEXT("Gi"), { 0.0f, 0.0f, -1.5f, 0.0f } },
 		{ TEXT("Cover"), { 0.0f, 0.0f, 0.0f, 0.0f } },
 		{ TEXT("Life"), { 0.0f, 0.0f, 0.0f, 0.0f } },
 		{ TEXT("Aa"), { 0.0f, 0.0f, 0.0f, 0.0f } },

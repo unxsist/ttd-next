@@ -424,7 +424,7 @@ void FWbUi::DrawGuide(float BarTop)
 				int32 Pop = 1;
 				if (const FWbVmTown* Tw = Model.Town(T.OpenKey); Tw && Tw->Id == T.OpenKey) { Pop = FMath::Max(Tw->Population, 1); }
 				const float Fit = FMath::Exp(-FMath::Square((Dm - 2500.0f) / 1600.0f));
-				const float Score = Dm < 700.0f ? 0.0001f / Dm : FMath::Sqrt(float(Pop)) * Fit + 0.001f / FMath::Max(Dm, 1.0f);
+				const float Score = Dm < 700.0f ? 0.0001f / FMath::Max(Dm, 1.0f) : FMath::Sqrt(float(Pop)) * Fit + 0.001f / FMath::Max(Dm, 1.0f);
 				if (Score > BestScore) { BestScore = Score; B = &T; }
 			}
 			if (B) { G.TownB = B->OpenKey; }
@@ -650,9 +650,10 @@ void FWbUi::DrawGuide(float BarTop)
 	if (Text.IsEmpty() && Now - G.DoneAt > 2.2) { return; }
 
 	// The braces: names and keys, after translation.
+	// The turn key: "opt.rotate" while it exists (main), "build.shape" once interface's night-4 keys land (T turns).
 	auto KeyOr = [&](const TCHAR* A, const TCHAR* B) { const FString K = KeyText(A); return K == TEXT("None") || K.IsEmpty() ? KeyText(B) : K; };
 	auto Fill = [&](const FString& In) { return In.Replace(TEXT("{A}"), *NameA).Replace(TEXT("{B}"), *NameB)
-		.Replace(TEXT("{turn}"), *KeyOr(TEXT("build.shape"), TEXT("opt.rotate")))
+		.Replace(TEXT("{turn}"), *KeyOr(TEXT("opt.rotate"), TEXT("build.shape")))
 		.Replace(TEXT("{option}"), *KeyOr(TEXT("build.option"), TEXT("opt.rotate")))
 		.Replace(TEXT("{follow}"), *KeyOr(TEXT("view.follow"), TEXT("cam.focus")))
 		.Replace(TEXT("{buy}"), *KeyText(TEXT("win.trains"))); };
@@ -764,7 +765,18 @@ void FWbUi::DrawGuide(float BarTop)
 
 	// ---- what the card's buttons do ----
 	if (bShowClicked && bGap) { GuideShowGap<EWbAct>(*this, Do.Mid(4)); }
-	else if (bShowClicked && G.Markers.Num() > 0) { OnGoTo(G.Markers[0].MapPos); }
+	else if (bShowClicked && G.Markers.Num() > 0)
+	{
+		// The place the player cannot see yet (the second town while the first is in view); else the first.
+		FVector2f Go = G.Markers[0].MapPos;
+		for (const FWbGuide::FMarker& M : G.Markers)
+		{
+			FVector2f At;
+			const bool bFront = Project && Project(M.Anchor, At);
+			if (!bFront || At.X < 0.0f || At.X > W || At.Y < 36.0f || At.Y > H - 70.0f) { Go = M.MapPos; break; }
+		}
+		OnGoTo(Go);
+	}
 	if (bSkipClicked)
 	{
 		if (!TipId.IsEmpty()) { G.Seen.Add(TipId); }

@@ -1,4 +1,5 @@
 #include "WbGround.h"
+#include "WbTune.h"   // roads-engine: ground.road_chords
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbLand.h"
@@ -389,6 +390,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 	}
 	Boundaries += FreeLines.Num();
 
+	const bool bCoreChords = FWbTune::Get().F(TEXT("ground.road_chords"), 1.0f) > 0.5f;   // roads-engine
 	// ---- Lanes and streets: a line through the middle of each road tile towards its road neighbours.
 	// A lane turning a corner sweeps round it. Yards and squares are road all over.
 	for (int32 Y = 0; Y < M.H; ++Y)
@@ -426,7 +428,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 				for (int32 D = 0; D < 4; ++D) { Count += bTo[D] ? 1 : 0; }
 			}
 			int32 Turn = -1;
-			if (K == uint8(EWbGround::LaneDirt) && Count == 2)
+			if (Count == 2)   // roads-engine: streets as well as lanes (the core's roads: two arms side by side are a chord)
 			{
 				for (int32 D = 0; D < 4; ++D) { if (bTo[D] && bTo[(D + 1) & 3]) { Turn = D; } }
 			}
@@ -454,7 +456,9 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 				};
 				bStep = TurnsToo(X + DX[Turn], Y + DY[Turn]) || TurnsToo(X + DX[(Turn + 1) & 3], Y + DY[(Turn + 1) & 3]);
 			}
-			if (Turn >= 0 && bStep)
+			// roads-engine: on the core's roads in eight directions (api.md 24) every two-armed bend is the chord between its
+			// two edges' middles, as the road is drawn and driven: a staircase is a straight diagonal, a single corner a cut one.
+			if (Turn >= 0 && (bStep || bCoreChords))
 			{
 				const FVector2D A(DX[Turn], DY[Turn]), B(DX[(Turn + 1) & 3], DY[(Turn + 1) & 3]);
 				SplatSegment(Road, C + A * 4.0, C + B * 4.0, 24.0f);

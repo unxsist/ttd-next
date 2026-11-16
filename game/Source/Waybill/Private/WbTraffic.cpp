@@ -100,8 +100,20 @@ void FWbTraffic::BuildKinds()
 			FKind Kd;
 			Kd.Asset = A.Key;
 			Kd.Length = L;
-			Kd.From = 0; Kd.To = -1; Kd.Weight = 0.0f;   // never among the town's
+			Kd.From = 0; Kd.To = -1; Kd.Weight = 0.0f;   // never among the town's ...
 			Kd.bBox = !Id.StartsWith(TEXT("car_")) && !Id.StartsWith(TEXT("pod_"));
+			// ... unless it is a working lorry, van or coach of an era (art-road: they carry the hauliers', merchants' and coach
+			// operators' names): then the streets see a few of them about in their years.
+			double Era = 0.0;
+			const bool bWorking = Id.StartsWith(TEXT("lorry_")) || Id.StartsWith(TEXT("van_")) || Id.StartsWith(TEXT("coach_"));
+			const bool bCar = Id.StartsWith(TEXT("car_")) || Id.StartsWith(TEXT("pod_"));   // art-road's newer town cars (1955, 1984, 2025, 2040)
+			if ((bWorking || bCar) && !Id.Contains(TEXT("horse")) && A.Value.Sidecar->TryGetNumberField(TEXT("era"), Era) && Era > 1800.0)
+			{
+				Kd.From = int32(Era) - (bCar ? 3 : 2);
+				Kd.To = int32(Era) + (bCar ? 26 : 28);
+				Kd.Weight = bCar ? 2.5f : Id.StartsWith(TEXT("coach_")) ? 0.15f : 0.25f;
+				Kd.MaxSpeed = (bCar ? 120.0 : 80.0) / 3.6;
+			}
 			Kinds.Add(Kd);
 		}
 	}
@@ -1857,7 +1869,7 @@ void FWbTraffic::ShowParked(FCar& Car, const AWbTerrain* Terrain)
 	// On the ground at both axles.
 	const FVector2D Fr = Car.Pos - Car.Dir * Kind.FrontY, Re = Car.Pos - Car.Dir * Kind.RearY;
 	const double ZF = Ground(Fr), ZR = Ground(Re);
-	const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+	const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + (Car.bCourt ? 0.0 : FWbRoadKit::RideLift());
 	const FVector Forward = FVector(Car.Dir.X, Car.Dir.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 	// At a town street's kerb its near-side wheels stand on the raised footway: the body tilts up on that side.
 	FVector Up = FVector::UpVector;
@@ -1881,7 +1893,7 @@ void FWbTraffic::ShowParked(FCar& Car, const AWbTerrain* Terrain)
 	{
 		const FVector Pin = Body.Point(Kind.Hitch) + Origin;
 		const FVector2D TB = Car.TPos - Car.TDir * Kind.TrailerRearY;
-		const FVector TForward = FVector(Car.TDir.X, Car.TDir.Y, (Pin.Z - Kind.Kingpin.Z - Ground(TB)) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
+		const FVector TForward = FVector(Car.TDir.X, Car.TDir.Y, (Pin.Z - Kind.Kingpin.Z - Ground(TB) - FWbRoadKit::RideLift()) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
 		FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 		Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 		Put(Kind.Trailer, Kind.TrailerPaintSlot, Kind.TrailerPaintSlot2, Trailer);
@@ -1983,7 +1995,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	const FVector Origin = WbRail::Origin();
 	// Engine A (night 3): on a road bridge's deck the traffic drives at the deck, not on the river under it.
 	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
-	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 900.0f);
+	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 600.0f);
 	const double LampsWithin = FWbTune::Get().F(TEXT("traffic.lamps_m"), 450.0f);
 	const FVector2D Cam(CamMap.X, CamMap.Y);
 	FleetLamps.Reset();
@@ -2007,7 +2019,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		const auto GroundCar = [&Ground, Deck](const FVector2D& Q) { return Deck > -1e8 ? Deck : Ground(Q); };
 		const FVector2D Fr = P - D * Kind.FrontY, Re = P - D * Kind.RearY;
 		const double ZF = GroundCar(Fr), ZR = GroundCar(Re);
-		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + FWbRoadKit::RideLift();   // on the drawn road
 		const FVector Forward = FVector(D.X, D.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 		if (!Kind.bArt)
 		{
@@ -2081,7 +2093,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 			FVector2D TD = (Car.WasTDir * (1.0 - A) + Car.TDir * A).GetSafeNormal();
 			if (TD.IsNearlyZero()) { TD = D; }
 			const FVector2D TB = FVector2D(Pin.X, Pin.Y) - TD * (Kind.TrailerRearY - Kind.Kingpin.Y);
-			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - GroundCar(TB)) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
+			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - GroundCar(TB) - FWbRoadKit::RideLift()) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
 			Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Kind.TrailerPaintSlot2, PaintKey, CA, CB), Trailer);
@@ -2240,7 +2252,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 		const FVector2D P = St.Rear + Body2 * Kind.RearY;
 		const FVector2D Fr = P - Body2 * Kind.FrontY, Re = P - Body2 * Kind.RearY;
 		const double ZF = Ground2(Fr), ZR = Ground2(Re);
-		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5));
+		const double Z = ZR + (ZF - ZR) * (Kind.RearY / FMath::Max(Kind.Wheelbase, 0.5)) + FWbRoadKit::RideLift();
 		const FVector Forward = FVector(Body2.X, Body2.Y, (ZF - ZR) / FMath::Max(Kind.Wheelbase, 0.5)).GetSafeNormal();
 		const FWbRailFrame Body = FWbRailFrame::Facing(FVector(P.X, P.Y, Z) - Origin, Forward, FVector::UpVector);
 		const uint32 PaintKey = 1000u + uint32(Car.Company & 255);   // the company's colours: one batch per company and mesh
@@ -2305,7 +2317,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			FVector2D TD = (FVector2D(Pin.X, Pin.Y) - St.TRear).GetSafeNormal();
 			if (TD.IsNearlyZero()) { TD = Body2; }
 			const double Reach = FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0);
-			const double TZ = Ground2(FVector2D(Pin.X, Pin.Y) - TD * Reach);
+			const double TZ = Ground2(FVector2D(Pin.X, Pin.Y) - TD * Reach) + FWbRoadKit::RideLift();
 			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - TZ) / Reach).GetSafeNormal();
 			FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;

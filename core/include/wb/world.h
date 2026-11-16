@@ -294,7 +294,8 @@ enum class TrainState : u8 {
     Blocked = 6,  // standing because the track ahead is taken
     NoRoute = 7,  // standing because the next stop cannot be reached
     InDepot = 8,  // bought and waiting in its depot for the way out to be clear
-    Turning = 9   // standing while the driver changes ends or the engine runs round
+    Turning = 9,  // standing while the driver changes ends or the engine runs round
+    Crashed = 10  // a wreck on the line until it is cleared (docs/mechanics/20-train-crashes.md)
 };
 
 // Why a train that is not moving is not moving. Train::blocked_by names the other train.
@@ -311,6 +312,7 @@ enum class WaitReason : u8 {
     Deadlocked = 9,     // it and the trains in its way are all waiting for each other (blocked_by is the next of them)
     Stopped = 10,       // in a depot it was sent to: it stays until it is given a line (or sold)
     BrokenDown = 11,    // a fault: it stands, then limps at half speed (old trains break down more often)
+    Crashed = 12,       // it crashed (docs/mechanics/20-train-crashes.md): a wreck until cleared
 };
 
 constexpr u16 kLegDepot = 0xFFFF; // Leg::stop of a leg that ends in the depot the train is sent to
@@ -406,6 +408,7 @@ struct Train : Carrier {
     bool auto_dwell = false;    // ... and leaves when loading is done (the stop has no booked time)
     bool turned = false;        // it has changed direction at this stand (it does so once)
     bool claimed = false;       // it holds track ahead of it up to a signal or its platform
+    bool on_sight = false;      // crashes on: it runs on unprotected track another train holds (docs/mechanics/20)
     bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
     u32 deadlock_tick = 0;      // ... since when
     // Through time (docs/core/api.md 17.2).
@@ -695,6 +698,8 @@ enum class EventType : u8 {
     TrainBrokeDown = 20,  // a train id, c 1 = it stopped, 0 = it limps on
     TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
     TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
+    TrainCrashed = 23,    // a the train that ran on sight, b the train it hit (kNoId: something else), value = what clearing costs
+    WreckCleared = 24,    // a train id (gone now): its wreck is cleared and the line open (docs/mechanics/20)
     // Aircraft (docs/core/api.md 21; a is the aircraft id):
     AircraftBought = 140,     // b station (its hangar), value the price
     AircraftPushback = 141,   // b station
@@ -767,6 +772,7 @@ struct World {
     std::vector<Lock> locks; // by id (the low end tile's index); docs/core/api.md 22.3
     Pool<Ship> ships;        // docs/core/api.md 22.5
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
+    u8 crashes = 0;    // SetRules a1: 1 trains crash where no signal protects them (docs/mechanics/20-train-crashes.md)
     u8 tier = 0xFF;    // index into Content::tiers (SetTier), 0xFF: none (base prices, Medium's numbers)
     u8 demand_rule = 0; // SetDemand: kDemandAnywhere or kDemandDestinations (docs/core/api.md 19)
     std::vector<LinkCount> link_counts; // units boarded per link, sorted by (from, to, cargo)

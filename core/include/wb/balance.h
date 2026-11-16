@@ -173,6 +173,8 @@ constexpr i32 kGiveUpPatiences = 4;       // cargo that has waited this many tim
 // ---- Trains (spec 03 4.7, spec 05 4.2) -------------------------------------------
 constexpr u32 kReverseTicks = 150;     // the driver changes ends
 constexpr u32 kRunRoundTicks = 450;    // the engine runs round its train
+constexpr u32 kWreckTicks = 1400;      // a wreck blocks the line this long (about two weeks) before it is cleared
+constexpr i64 kCrashClearPerVehicle = 1500; // clearing a crash: per vehicle of the wreck
 constexpr i32 kReverseCostMm = 240000; // routing: what turning round is worth in track length
 constexpr i32 kRunRoundCostMm = 160000;
 constexpr i32 kClaimCostMm = 24000;    // routing: a piece another train holds

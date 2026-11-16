@@ -2676,6 +2676,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             break;
         }
         if (exec) w.signalling = static_cast<u8>(c.a[0]);
+        if (exec && (c.a[1] == 1 || c.a[1] == 2)) w.crashes = static_cast<u8>(c.a[1] - 1);
         break;
     }
     default: break;

@@ -56,6 +56,7 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     undo.clear();
     undo_seq = 0;
     signalling = 0;
+    crashes = 0;
     demand_rule = 0;
     link_counts.clear();
     demand_cache.p.reset();
@@ -269,6 +270,7 @@ void World::step_world() {
             const u32 i = static_cast<u32>(key & 0xFFFFFFFFu);
             if (trains.alive_at(i)) train_step(*this, i);
         }
+        trains_check_crashes(*this);
         if (tick % balance::kDeadlockCheck == 0) trains_check_deadlocks(*this);
     }
     road_vehicles_step(*this);
@@ -283,6 +285,7 @@ constexpr u32 kMagic = 0x56534257u; // "WBSV"
 
 constexpr u32 kTagHedge = 0x47444548u; // 'HEDG': field boundaries (docs/core/api.md 23.3), after 'ROAD', before 'WATR'
 constexpr u32 kTagDest = 0x54534544u; // 'DEST': destinations and transfers (demand.cpp)
+constexpr u32 kTagWreck = 0x58435257u; // 'WRCX': train crashes (docs/mechanics/20), after 'DEST'
 
 template <class Fn>
 void save_block(Writer& w, u32 tag, Fn fn) {
@@ -984,6 +987,19 @@ void World::save(Writer& w) const {
         if (!block.empty()) world_impl::save_block(w, kSaveBlockAir, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
     }
     if (demand_rule != 0) world_impl::save_block(w, world_impl::kTagDest, [&](Writer& o) { demand_save(*this, o); });
+    // 'WRCX' (0x58435257, docs/mechanics/20-train-crashes.md): the crash rule and the trains running on sight,
+    // only when there is something to keep (older saves and the goldens stay as they were).
+    {
+        std::vector<u32> sight;
+        for (u32 i = 0; i < trains.slot_count(); ++i)
+            if (trains.alive_at(i) && trains.at(i).on_sight) sight.push_back(trains.id_at(i));
+        if (crashes != 0 || !sight.empty())
+            world_impl::save_block(w, world_impl::kTagWreck, [&](Writer& o) {
+                o.put_u8(crashes);
+                o.put_u32(static_cast<u32>(sight.size()));
+                for (const u32 id : sight) o.put_u32(id);
+            });
+    }
 }
 
 u64 World::hash() const {
@@ -1128,6 +1144,15 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
             if (!demand_load(tmp, br) || !br.at_end()) return text_error(err, 0, "snapshot is damaged (destinations)");
         } else if (tag == kSaveBlockWater) {
             if (!water_load_block(tmp, block.data(), block.size(), vehicle_map)) return text_error(err, 0, "snapshot is damaged (water)");
+        } else if (tag == world_impl::kTagWreck) {
+            tmp.crashes = br.get_u8();
+            const u32 sight = br.get_count(4);
+            for (u32 k = 0; k < sight && br.ok(); ++k) {
+                Train* t = tmp.trains.get(br.get_u32());
+                if (t == nullptr) return text_error(err, 0, "snapshot is damaged (crashes)");
+                t->on_sight = true;
+            }
+            if (!br.ok() || !br.at_end()) return text_error(err, 0, "snapshot is damaged (crashes)");
         } else if (tag == kSaveBlockAir) {
             if (!air_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (aircraft)");
         } else {

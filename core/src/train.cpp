@@ -160,6 +160,11 @@ Grant extend_authority(World& w, u32 index) {
         last = k;
         break;
     }
+    // Crashes on (docs/mechanics/20-train-crashes.md): track that no signal protects, up to its platform.
+    // (A train held at a signal is protected by it; so is a stretch with a signal facing it before its platform.)
+    bool unprotected = w.crashes != 0 && last == leg.run_last && !piece_has_signal(w.map, t.path[t.res_idx].ref);
+    for (u32 k = t.res_idx + 1; unprotected && k < leg.run_first; ++k) unprotected = !piece_has_signal(w.map, t.path[k].ref);
+    bool sight = false;
     for (u32 k = t.res_idx + 1; k <= last; ++k) {
         const u32 holder = w.res.blocker(t.path[k].ref);
         if (holder == kNoId) continue;
@@ -167,15 +172,27 @@ Grant extend_authority(World& w, u32 index) {
             last = k - 1;
             break;
         }
+        if (unprotected && holder != index && k < leg.run_first && w.trains.at(holder).state != TrainState::Crashed) {
+            // A train coming towards it, or crossing its way: it does not wait, it runs on sight (and may meet it).
+            const u32 have = w.res.holder(t.path[k].ref);
+            const int dir = have == holder ? train_claim_direction(w, holder, t.path[k].ref) : -1;
+            const bool crossing = have != holder;
+            const bool coming = dir >= 0 && dir != static_cast<int>(ref_dir(t.path[k].ref));
+            if (crossing || coming) {
+                sight = true;
+                continue;
+            }
+        }
         g.ok = false;
         g.why = k >= leg.run_first && holder != index ? WaitReason::NoPlatform : WaitReason::TrackOccupied;
         g.holder = holder != index ? holder : kNoId; // (a train longer than the loop it runs round waits for itself)
         g.piece = t.path[k].ref;
         return g;
     }
-    for (u32 k = t.res_idx + 1; k <= last; ++k) w.res.try_reserve(t.path[k].ref, index);
+    for (u32 k = t.res_idx + 1; k <= last; ++k) w.res.try_reserve(t.path[k].ref, index); // (on sight: not what another holds)
     t.res_idx = max_of(t.res_idx, last);
     t.claimed = true;
+    if (sight) t.on_sight = true;
     return g;
 }
 
@@ -663,6 +680,63 @@ void trains_check_deadlocks(World& w) {
     }
 }
 
+// Crashes (docs/mechanics/20-train-crashes.md): a train running on sight whose head meets another train's
+// body (the same piece, or one crossing it on the tile) crashes, and the other with it.
+namespace {
+bool pieces_meet(PieceRef a, PieceRef b) {
+    if (ref_tile(a) != ref_tile(b) || ref_layer(a) != ref_layer(b)) return false;
+    if (ref_key(a) == ref_key(b)) return true;
+    const Layer l = ref_layer(a);
+    return (l == kLayerSurface || l == kLayerGuide) && pieces_conflict(ref_piece(a), ref_piece(b));
+}
+void crash_one(World& w, u32 index) {
+    Train& t = w.trains.at(index);
+    t.state = TrainState::Crashed;
+    t.reason = WaitReason::Crashed;
+    t.speed_q = 0;
+    t.on_sight = false;
+    t.at_stop = false;
+    t.blocked_by = kNoId;
+    t.turn_left = balance::kWreckTicks;
+    const i64 cost = balance::kCrashClearPerVehicle * static_cast<i64>(t.vehicles.size());
+    if (t.owner < kMaxCompanies && !w.companies[t.owner].unlimited) {
+        Company& co = w.companies[t.owner];
+        co.money -= cost;
+        co.month.running += cost;
+        co.total.running += cost;
+    }
+}
+} // namespace
+
+void trains_check_crashes(World& w) {
+    if (w.crashes == 0) return;
+    const auto moving = [&](const Train& t) { return t.state != TrainState::Limbo && t.state != TrainState::InDepot && !t.path.empty(); };
+    for (u32 i = 0; i < w.trains.slot_count(); ++i) {
+        if (!w.trains.alive_at(i)) continue;
+        Train& t = w.trains.at(i);
+        if (!t.on_sight || t.state == TrainState::Crashed || !moving(t)) continue;
+        const PieceRef head = t.path[t.head_idx].ref;
+        for (u32 j = 0; j < w.trains.slot_count(); ++j) {
+            if (j == i || !w.trains.alive_at(j)) continue;
+            const Train& o = w.trains.at(j);
+            if (!moving(o)) continue;
+            u32 tail = 0;
+            i64 toff = 0;
+            train_impl::tail_position(o, o.spec.length_mm, tail, toff);
+            bool hit = false;
+            for (u32 k = tail; k <= o.head_idx && k < o.path.size() && !hit; ++k) hit = pieces_meet(head, o.path[k].ref);
+            if (!hit) continue;
+            const bool wreck = o.state == TrainState::Crashed;
+            const i64 cost = balance::kCrashClearPerVehicle * static_cast<i64>(t.vehicles.size() + (wreck ? 0 : o.vehicles.size()));
+            crash_one(w, i);
+            if (!wreck) crash_one(w, j);
+            world_event(w, EventType::TrainCrashed, w.trains.id_at(i), w.trains.id_at(j), 0, 0, cost);
+            ++w.meta_revision;
+            break;
+        }
+    }
+}
+
 void train_release_all(World& w, u32 index) {
     Train& t = w.trains.at(index);
     if (t.state == TrainState::Limbo) return;
@@ -769,6 +843,7 @@ void train_on_placed(World& w, u32 index) {
             t.last_station = stop.station;
             t.next_stop = static_cast<u16>((k + 1) % line->stops.size());
             t.at_stop = true;
+            t.on_sight = false;
             t.auto_dwell = stop.dwell_ticks == 0;
             t.stood = 0;
             return;
@@ -783,6 +858,17 @@ void train_step(World& w, u32 index) {
     if (t.state == TrainState::Limbo) return;
     if (t.state == TrainState::InDepot) {
         depot_step(w, index);
+        return;
+    }
+    if (t.state == TrainState::Crashed) { // a wreck: it holds its track until it is cleared
+        if (t.turn_left > 0) --t.turn_left;
+        if (t.turn_left == 0) {
+            const u32 gone = w.trains.id_at(index);
+            train_release_all(w, index);
+            w.trains.destroy(gone);
+            ++w.meta_revision;
+            world_event(w, EventType::WreckCleared, gone, 0);
+        }
         return;
     }
     if (t.state == TrainState::Turning) {
@@ -1075,6 +1161,7 @@ void train_step(World& w, u32 index) {
         t.legs[0] = t.legs[1];
         --t.leg_count;
         t.at_stop = true;
+        t.on_sight = false;
         t.auto_dwell = stop.dwell_ticks == 0;
         t.stood = 0;
         t.turned = false;

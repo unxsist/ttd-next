@@ -3,6 +3,7 @@
 // stations, the lines table, and the company's books. Everything here reads the simulation
 // (UWbUiSubsystem::ApplyReal) and asks for changes through FWbUi::Act; nothing is sample data.
 #include "Ui/WbUi.h"
+#include "Ui/WbUiLang.h"
 #include "WbCommon.h"
 
 namespace
@@ -448,7 +449,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	}
 	// fleet's review: the numbers in columns, right-aligned, the header sorts (again: back to best first).
 	// Columns from the right: the pin (28), reliability, a year to run, price, carries (or power), top speed.
-	const float CRel = Rr - 30.0f, CRun = CRel - 50.0f, CPrice = CRun - 74.0f, CCarry = CPrice - 80.0f, CSpeed = CCarry - 78.0f;
+	const float CRel = Rr - 30.0f, CRun = CRel - 80.0f, CPrice = CRun - 66.0f, CCarry = CPrice - 80.0f, CSpeed = CCarry - 74.0f;      // room for the Dutch headers
 	const float NameR = CSpeed - 62.0f - 8.0f;
 	if (RosterRows.Num() > 0)
 	{
@@ -457,8 +458,8 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 			{ TEXT("Speed"), CSpeed, 62.0f, 1, TEXT("Top speed. Click to sort, fastest first.") },
 			{ TEXT("Carries"), CCarry, 74.0f, 2, TEXT("What it carries, or an engine's power. Click to sort, most first.") },
 			{ TEXT("Price"), CPrice, 70.0f, 3, TEXT("To buy, and under it the price per seat or tonne. Click to sort, cheapest first.") },
-			{ TEXT("A year"), CRun, 70.0f, 4, TEXT("What it costs to run a year. Click to sort, cheapest first.") },
-			{ TEXT("Reliable"), CRel, 46.0f, 5, TEXT("How rarely it breaks down. Click to sort, most reliable first.") } };
+			{ TEXT("A year"), CRun, 62.0f, 4, TEXT("What it costs to run a year. Click to sort, cheapest first.") },
+			{ TEXT("Reliable"), CRel, 76.0f, 5, TEXT("How rarely it breaks down. Click to sort, most reliable first.") } };
 		const FWbFont Fh = FWbFont::W(600, 10.0f, 0.02f);
 		RowText(D, L + 24.0f, Y, 18.0f, RosterSort == 0 ? FString(TEXT("Best first")) : FString(TEXT("Model")), Fh, P->Text3);
 		for (int32 c = 0; c < UE_ARRAY_COUNT(Cols); ++c)
@@ -557,6 +558,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (!St.NeedsText.IsEmpty()) { Bits.Add(St.NeedsText); }
 		if (Tender) { Bits.Add(TEXT("with its tender")); }
 		if (!St.Maker.IsEmpty()) { Bits.Add(St.Maker); }
+		for (FString& Bit : Bits) { Bit = WbT(Bit); }      // each piece in the language in use (the joined line is in no table)
 		D.TextBox(L + 24.0f, Y + 21.0f, 15.0f, FString::Join(Bits, TEXT(" · ")), FWbFont::W(400, 11.0f), P->Text3);
 		D.PopClip();
 		// ---- the columns

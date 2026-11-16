@@ -809,7 +809,7 @@ float FWbUi::BuildLinesReal(FWbWindow& Win, float X, float Y0, float Wd)
 		return Y - Y0;
 	}
 	// ---- .table: Line, Trains 58, Load 72, This month 84, Last month 84 ----
-	const float ColW[5] = { Wd - 52.0f - 92.0f - 84.0f - 84.0f, 52.0f, 92.0f, 84.0f, 84.0f };
+	const float ColW[5] = { Wd - 52.0f - 92.0f - 80.0f - 80.0f, 52.0f, 92.0f, 80.0f, 80.0f };
 	float ColX[6];
 	ColX[0] = X;
 	for (int32 i = 0; i < 5; ++i) { ColX[i + 1] = ColX[i] + ColW[i]; }

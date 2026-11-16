@@ -80,7 +80,7 @@ void FWbUi::RegisterWindows()
 	}
 	{
 		FWbWindowKind K;
-		K.Width = 500.0f;
+		K.Width = 560.0f;
 		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f, U.TopH + 8.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.bDemo ? U.BuildLines(Win, X, Y, Wd) : U.BuildLinesReal(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
@@ -92,7 +92,7 @@ void FWbUi::RegisterWindows()
 	{
 		FWbWindowKind K;
 		K.Width = 420.0f;
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f + 500.0f + 8.0f, U.TopH + 8.0f); };
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(16.0f + 560.0f + 8.0f, U.TopH + 8.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd)
 		{
 			const FWbVmLine* L = U.Model.Line(Win.Key);
@@ -654,11 +654,13 @@ void FWbUi::LiveView(FWbWindow& Win, const FWbVmVehicle& V, const FWbRect& R, bo
 	float Cx = R.X + 6.0f;
 	const float Cy = R.B() - 6.0f - 20.0f;
 	{
-		const float Wd = 14.0f + 14.0f + 5.0f + D.TextW(V.StateText, F);
-		D.Fill(FWbRect(Cx, Cy, Wd, 20.0f), P->OnImage, 3.0f);
+		const float Wd = FMath::Min(14.0f + 14.0f + 5.0f + D.TextW(V.StateText, F), R.W - 12.0f - 70.0f);      // room for the speed chip
+		D.Fill(FWbRect(Cx, Cy, Wd, 20.0f), P->OnImage, 6.0f);
 		const FWbCol Ink = StateColour(V.State, true);
 		Ico(StateIcon(V.State), Cx + 7.0f, Cy + 3.0f, 14.0f, Ink);
+		D.PushClip(FWbRect(Cx, Cy, Wd - 6.0f, 20.0f));
 		D.Text(Cx + 7.0f + 19.0f, Cy + 14.0f, V.StateText, F, Ink);
+		D.PopClip();
 		Cx += Wd + 4.0f;
 	}
 	if (V.Speed > 0)
@@ -721,7 +723,10 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		}
 		else
 		{
+			const float EtaW = V->Eta.IsEmpty() ? 0.0f : D.TextW(V->Eta, Small) + 10.0f;
+			D.PushClip(FWbRect(L, Y, Rr - EtaW - L, 24.0f));
 			RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Text);
+			D.PopClip();
 			RowTextRight(D, Rr, Y, 24.0f, V->Eta, Small, P->Text2);
 		}
 		Y += 24.0f + 6.0f;
@@ -816,11 +821,21 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			{
 				const float Ry = Y + 22.0f * i;
 				const float Base = FWbDraw::Baseline(Ry, 22.0f, 13.0f);
+				// A value longer than its column (a long engine name, a longer language) starts after its own label and is
+				// cut at the column's edge instead of running over the label.
+				auto Value = [&](float KeyX, const FString& K, float RightX, const FString& V, const FWbCol& C)
+				{
+					const float From = KeyX + D.TextW(K, Body) + 8.0f;
+					if (RightX - D.TextW(V, Val) >= From) { D.Text(RightX, Base, V, Val, C, 1.0f); return; }
+					D.PushClip(FWbRect(From, Ry, FMath::Max(0.0f, RightX - From), 22.0f));
+					D.Text(From, Base, V, Val, C);
+					D.PopClip();
+				};
 				D.Text(L, Base, Rows[i].K1, Body, P->Text2);
-				D.Text(V1x + Fr, Base, Rows[i].V1, Val, Rows[i].C1, 1.0f);
+				Value(L, Rows[i].K1, V1x + Fr, Rows[i].V1, Rows[i].C1);
 				VLine(K2x, Ry, 22.0f, P->Line);
 				D.Text(K2x + 13.0f, Base, Rows[i].K2, Body, P->Text2);
-				D.Text(V2x + Fr, Base, Rows[i].V2, Val, Rows[i].C2, 1.0f);
+				Value(K2x + 13.0f, Rows[i].K2, V2x + Fr, Rows[i].V2, Rows[i].C2);
 			}
 		}
 		Y += 22.0f * NumRows + 8.0f;

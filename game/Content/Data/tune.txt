@@ -11,7 +11,7 @@ sun.elev.spring = 24
 sun.elev.summer = 43
 sun.elev.autumn = 20
 sun.elev.winter = 13
-sun.color.spring = 1.0, 0.88, 0.72
+sun.color.spring = 1.0, 0.90, 0.76
 sun.color.summer = 1.0, 0.92, 0.80
 sun.color.autumn = 1.0, 0.80, 0.56
 sun.color.winter = 1.0, 0.84, 0.68
@@ -31,7 +31,7 @@ air.low.add = 0.02
 air.vol.g = 0.45
 # The game's view: how much the land at the top of the frame is veiled.
 # colour (15 Nov): a third of the old veil; it laid beige over every shadow and took a third of the frame's colour
-air.high.top = 0.14
+air.high.top = 0.10
 air.high.add = 0.02
 haze.color.spring = 1.0, 0.88, 0.70
 haze.color.summer = 0.96, 0.94, 0.88
@@ -53,7 +53,7 @@ cloud.shadow.strength = 0.6
 
 # ---- camera and grade: natural colour, as a good camera records a contrasty evening
 # colour (15 Nov): up as the veil went (it carried a third of the brightness)
-exposure = -0.35
+exposure = -0.28
 # A low shot looks into bright haze and sky: it is exposed a little under the game's view.
 exposure.low = -0.5
 exposure.winter = -0.55
@@ -61,12 +61,14 @@ exposure.autumn = 0.25
 sun.lux.winter = 1.0
 mist.per_km = 8
 # colour (15 Nov): the camera's natural colour and white balance; the warmth comes from the low sun
-# (docs/art/colour.md). 0.80 and 6900 K were set for the old flock grass and turned everything khaki.
-grade.saturation = 1.0
-grade.contrast = 1.06
+# (docs/art/colour.md). A touch more colour, and the shade keeps its colour (shadows are where the grey lived); the
+# working notes
+grade.saturation = 1.06
+grade.contrast = 1.09
+grade.shadow_saturation = 1.22
 grade.temp = 6500
 bloom = 0.35
-local.shadows = 0.85
+local.shadows = 0.80
 film.toe = 0.45
 
 # ---- steam and smoke (FWbSteam, M_WbLookSteam)
@@ -91,15 +93,17 @@ grass.summer = 0.94, 0.97, 0.90
 grass.autumn = 1.06, 0.96, 0.80
 grass.winter = 1.0, 0.95, 0.92
 # colour (15 Nov): the green push undone with the grade; at saturation 1.0 it turned the grass lime
-ground.grass_tint = 0.97, 1.02, 0.97
+# lush: deep, clean grass green instead of the photographs' olive
+ground.grass_tint = 0.80, 0.98, 0.74
 # The plants on it (AWbGroundCover): how bright against the ground photograph they take their colour
 # from, and how much of their own root-to-tip shading shows. Judged from 12 m and from 60 m.
-cover.brightness = 1.25
+cover.brightness = 1.10
 cover.occlusion = 0.5
 
 # ---- growing things: leaf
-foliage.spring = 0.92, 0.96, 0.80
-foliage2.spring = 0.88, 0.98, 0.76
+# lush: every tree its own green between a fresh yellow-green and a deep blue-green (the two tints are mixed per tree)
+foliage.spring = 1.0, 1.04, 0.70
+foliage2.spring = 0.64, 0.86, 0.76
 foliage.summer = 0.68, 0.74, 0.58
 foliage2.summer = 0.64, 0.74, 0.54
 foliage.autumn = 1.55, 0.86, 0.32

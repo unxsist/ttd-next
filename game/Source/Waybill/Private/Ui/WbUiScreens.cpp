@@ -747,7 +747,7 @@ void FWbUi::DrawSettings()
 		int32 CapAt = 0;
 		for (int32 i = 0; i < 6; ++i) { if (Caps[i] == Set.FrameCap) { CapAt = i; } }
 		if (SelectRow(TEXT("set.cap"), TEXT("Frame rate limit"), nullptr, CapNames, CapAt)) { Set.FrameCap = Caps[CapAt]; bChanged = true; }
-		bChanged |= SwitchRow(TEXT("set.vsync"), TEXT("Vertical sync"), TEXT("Off for FreeSync/G-Sync monitors: smoother; on if the picture tears."), Set.bVSync);
+		bChanged |= SwitchRow(TEXT("set.vsync"), TEXT("Vertical sync"), TEXT("On: no tearing. Off: a little less delay, but the picture tears whenever the frame rate drops."), Set.bVSync);
 		// Quality pass: the frame-time governor (perf-gpu's WbGraphics), on by default, and what it is doing now.
 		const FString HoldHint = FString::Printf(TEXT("Heavy scenes draw fewer pixels, so it never falls under %d frames a second."), Hz);
 		bChanged |= SwitchRow(TEXT("set.hold"), TEXT("Hold the monitor's refresh"), *HoldHint, Set.bHoldRefresh);

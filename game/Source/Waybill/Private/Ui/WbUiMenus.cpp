@@ -134,7 +134,7 @@ namespace
 		{ TEXT("master"), &FWbSettings::Master }, { TEXT("music"), &FWbSettings::Music }, { TEXT("effects"), &FWbSettings::Effects }, { TEXT("ambience"), &FWbSettings::Ambience },
 		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds }, { TEXT("language"), &FWbSettings::Language } };
 	const FBoolField BoolFields[] = {
-		{ TEXT("vsync"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
+		{ TEXT("vsyncOn"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
 		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh }, { TEXT("guide"), &FWbSettings::bGuide }, { TEXT("crashes"), &FWbSettings::bCrashes } };
 
 	bool ReadSettings(FWbSettings& S)
@@ -326,11 +326,19 @@ void UWbUiSubsystem::LoadSettings()
 	{
 		const EWindowMode::Type Wm = Gus->GetFullscreenMode();
 		S.WindowMode = Wm == EWindowMode::Fullscreen ? 0 : Wm == EWindowMode::WindowedFullscreen ? 1 : 2;
-		S.bVSync = Gus->IsVSyncEnabled();
+		// (vsync is not taken from the window: builds before 2026-11-16 saved it off; FWbSettings has it on)
 		const float Cap = Gus->GetFrameRateLimit();
 		S.FrameCap = Cap <= 0.0f ? -1 : FMath::RoundToInt(Cap);
 	}
 	Ui->Set = S;
+	// The window's vertical sync as the settings say, from the start (the setting is stored under a new name since
+	// 2026-11-16, so an earlier build's "off" is not carried over: that one tore below the FreeSync range).
+	if (UGameUserSettings* Gus = GEngine ? GEngine->GetGameUserSettings() : nullptr; Gus && Gus->IsVSyncEnabled() != S.bVSync && !FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen")))
+	{
+		Gus->SetVSyncEnabled(S.bVSync);
+		Gus->ApplyNonResolutionSettings();
+		Gus->SaveSettings();
+	}
 	// What the monitor offers, largest first.
 	Ui->Resolutions.Reset();
 	FScreenResolutionArray Modes;

@@ -2560,6 +2560,9 @@ void FWbModes::DrawBridges(const TArray<FWbAircraftView>& InAir, double Dt)
 {
 	const FVector Origin = WbRail::Origin();
 	TMap<FName, TArray<FTransform>> Xf;
+	TMap<FName, TArray<float>> Custom;   // water (2026-11-16): the masters' per-instance numbers, as the cranes' jibs
+	float Plain[WbWeather::NumFloats];
+	WbWeather::Fill(Plain, 0.5f, 1.0f, FWbWeatherInstance());
 	const auto Num2 = [](const TSharedPtr<FJsonObject>& J, const TCHAR* F, double A, double B, double& OutA, double& OutB)
 	{
 		OutA = A; OutB = B;
@@ -2620,7 +2623,7 @@ void FWbModes::DrawBridges(const TArray<FWbAircraftView>& InAir, double Dt)
 			// yaw about the world's up at the pivot, then tilt about the bridge's own X (a positive tilt raises the far end)
 			const FQuat Q = FQuat(FVector::UpVector, Now.X) * Root.GetRotation() * FQuat(FVector(1, 0, 0), -Now.Y);
 			const FTransform Bridge(Q, Pivot);
-			if (WbRail::FindMesh(Part.Mesh)) { Xf.FindOrAdd(Part.Mesh).Add(Bridge); }
+			if (WbRail::FindMesh(Part.Mesh)) { Xf.FindOrAdd(Part.Mesh).Add(Bridge); Custom.FindOrAdd(Part.Mesh).Append(Plain, WbWeather::NumFloats); }
 			const TArray<TSharedPtr<FJsonValue>>* Nested = nullptr;
 			if (Part.Json.IsValid() && Part.Json->TryGetArrayField(TEXT("parts"), Nested))
 			{
@@ -2634,6 +2637,7 @@ void FWbModes::DrawBridges(const TArray<FWbAircraftView>& InAir, double Dt)
 					if (J->TryGetArrayField(TEXT("at"), AV) && AV->Num() >= 3) { At = FVector((*AV)[0]->AsNumber(), (*AV)[1]->AsNumber(), (*AV)[2]->AsNumber()); }
 					// the cab telescopes out along the bridge's -Y by the slide
 					Xf.FindOrAdd(FName(*Mesh)).Add(FTransform(FWbAssets::AssetToUE(At + FVector(0.0, -Now.Z, 0.0))) * Bridge);
+					Custom.FindOrAdd(FName(*Mesh)).Append(Plain, WbWeather::NumFloats);
 				}
 			}
 		}

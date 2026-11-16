@@ -1,0 +1,9 @@
+# joins round 2 (2026-11-16): footways and pads where diagonal streets meet junctions; dead-end paint. Showcase 2030, Ivydale.
+shot a_top   dur=4 look=14228,8164 dist=100 bearing=0 pitch=80 fov=15
+shot a_cam   dur=4 look=14228,8164 dist=110 bearing=45 pitch=50 fov=15
+shot b_top   dur=4 look=14244,8140 dist=100 bearing=0 pitch=80 fov=15
+shot c_top   dur=4 look=14276,8164 dist=100 bearing=0 pitch=80 fov=15
+shot c_cam   dur=4 look=14276,8164 dist=110 bearing=45 pitch=50 fov=15
+shot d_top   dur=4 look=14276,8108 dist=100 bearing=0 pitch=80 fov=15
+shot e_top   dur=4 look=14180,8200 dist=140 bearing=0 pitch=80 fov=15
+shot f_top   dur=4 look=14320,8060 dist=140 bearing=0 pitch=80 fov=15

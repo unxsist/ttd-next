@@ -1,0 +1,12 @@
+# joins round 2: which part draws what (roads.debug_hide), motorway ends. Showcase 2030.
+shot c_top   dur=4 look=14276,8164 dist=100 bearing=0 pitch=80 fov=15
+shot a_top   dur=4 look=14228,8164 dist=100 bearing=0 pitch=80 fov=15
+shot mway    dur=4 look=13636,7612 dist=160 bearing=45 pitch=45 fov=15
+shot mwend   dur=4 look=14140,9028 dist=160 bearing=45 pitch=45 fov=15
+shot mwhi    dur=4 look=13636,7612 dist=500 bearing=45 pitch=45 fov=15
+shot c_top2  dur=4 look=14276,8164 dist=100 bearing=0 pitch=80 fov=15
+shot a_top2  dur=4 look=14228,8164 dist=100 bearing=0 pitch=80 fov=15
+shot c_top3  dur=4 look=14276,8164 dist=100 bearing=0 pitch=80 fov=15
+shot a_top3  dur=4 look=14228,8164 dist=100 bearing=0 pitch=80 fov=15
+at 19.5 cmd wb.Set roads.debug_hide 3
+at 27.5 cmd wb.Set roads.debug_hide 16

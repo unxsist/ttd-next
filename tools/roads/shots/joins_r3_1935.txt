@@ -1,0 +1,4 @@
+# joins round 2: slanting streets into junction pads on a slope. Showcase 1935.
+shot slopej  dur=4 look=11152,4304 dist=120 bearing=45 pitch=45 fov=15
+shot rb1     dur=4 look=11120,4276 dist=140 bearing=45 pitch=45 fov=15
+shot stnd    dur=4 look=11264,4464 dist=900 bearing=45 pitch=40 fov=15

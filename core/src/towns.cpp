@@ -1452,6 +1452,7 @@ bool extend_street(World& w, u32 slot) {
     struct Cand {
         i32 key, x, y;
         int e;
+        bool join; // the street meets another's dead end beyond this tile, head on: the one tile joins them
     };
     std::vector<Cand> cands;
     const i32 r = l.r + 2;
@@ -1472,10 +1473,22 @@ bool extend_street(World& w, u32 slot) {
                 const u8 spot = l.spot[l.at(nx, ny)];
                 if (spot == kSpotNoBuild || spot == kSpotSite || (spot < kSpotStreet && (spot & 0x3Fu) == kPlotIndustry) || l.house[l.at(nx, ny)] != 0 || !town_free_tile(m.tile(nx, ny))) continue;
                 if (m.tile_high(nx, ny) - m.tile_low(nx, ny) > 1) continue;
+                const bool straight = (road_edges(from.road) & (1u << opposite_edge(static_cast<Edge>(e)))) != 0;
+                // A street that meets another's dead end head on, one tile apart, joins it (the working notes: two dead
+                // ends back to back across one empty tile, the street broken in two, 32 times on a 2030 region): the rule
+                // below kept every street a tile short of other road, so neither could ever take the tile between.
+                const Tile& beyond = m.tile(bx, by);
+                const bool join = straight && road_arm_count(from.road) == 1 && beyond.road != 0 && road_arm_count(beyond.road) == 1 &&
+                                  road_first_arm(beyond.road & 0xFu) == e && road_class(beyond.road) != kRoadMotorway && beyond.track == 0 &&
+                                  beyond.station == 0 && (beyond.flags & kTileRoadDeck) == 0;
+                if (join) {
+                    const i32 d = max_of(abs_of(nx - t.cx), abs_of(ny - t.cy));
+                    cands.push_back(Cand{d * 2 - 1000000, nx, ny, e, true});
+                    continue;
+                }
                 if (town_road_at(m.tile(bx, by))) continue;
                 // Not alongside another street: a street going on keeps a tile clear on each side,
                 // a new side street three (room for a building each side, back to back).
-                const bool straight = (road_edges(from.road) & (1u << opposite_edge(static_cast<Edge>(e)))) != 0;
                 const int s1 = (e + 1) & 3;
                 const int s2 = (e + 3) & 3;
                 bool crowded = false;
@@ -1500,7 +1513,7 @@ bool extend_street(World& w, u32 slot) {
                 }
                 if (!plots) continue;
                 const i32 d = max_of(abs_of(nx - t.cx), abs_of(ny - t.cy));
-                cands.push_back(Cand{d * 2 + (straight ? 0 : 1), nx, ny, e});
+                cands.push_back(Cand{d * 2 + (straight ? 0 : 1), nx, ny, e, false});
             }
         }
     };
@@ -1524,19 +1537,24 @@ bool extend_street(World& w, u32 slot) {
     }
     if (cands.empty()) return false;
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : (a.x != b.x ? a.x < b.x : a.e < b.e)); });
-    const Cand& p = cands[hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) + 99u) % min_of<u32>(6, static_cast<u32>(cands.size()))];
+    // A join goes first (the nearest); otherwise one of the best six.
+    const Cand& p = cands[0].join ? cands[0] : cands[hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) + 99u) % min_of<u32>(6, static_cast<u32>(cands.size()))];
     const int back = opposite_edge(static_cast<Edge>(p.e));
     Tile& nt = w.map.tile(p.x, p.y);
     nt.forest_type = 0;
     nt.forest_density = 0;
-    nt.road = make_road(kRoadStreet, 1 << back, era_surface(w, kRoadStreet, true));
+    nt.road = make_road(kRoadStreet, (1 << back) | (p.join ? 1 << p.e : 0), era_surface(w, kRoadStreet, true));
     Tile& ft = w.map.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
     ft.road = static_cast<u16>(ft.road | (1u << p.e));
+    if (p.join) {
+        Tile& bt = w.map.tile(p.x + kEdgeDx[p.e], p.y + kEdgeDy[p.e]);
+        bt.road = static_cast<u16>(bt.road | (1u << back));
+    }
     world_event(w, EventType::RoadOpened, tid, w.map.tile_index(p.x, p.y));
     road_vehicles_on_road_change(w, true); // big road curves that apply now, vehicles' plans (docs/core/api.md 24)
     yards_in(w, p.x - kYardReach - 1, p.y - kYardReach - 1, p.x + kYardReach + 1, p.y + kYardReach + 1, true);
-    towns_changed(w, min_of(p.x, p.x + kEdgeDx[back]), min_of(p.y, p.y + kEdgeDy[back]), max_of(p.x, p.x + kEdgeDx[back]), max_of(p.y, p.y + kEdgeDy[back]), kNoId,
-                  kNoId);
+    towns_changed(w, min_of(p.x - 1, p.x + kEdgeDx[back]), min_of(p.y - 1, p.y + kEdgeDy[back]), max_of(p.x + 1, p.x + kEdgeDx[back]), max_of(p.y + 1, p.y + kEdgeDy[back]),
+                  kNoId, kNoId);
     return true;
 }
 

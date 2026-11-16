@@ -338,11 +338,28 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			A.Surface = wb::road_surface(Road);
 			A.bToJunction = Map.has_tile(J.x + DX[E], J.y + DY[E]) && wb::road_is_junction(Map.tile(J.x + DX[E], J.y + DY[E]).road);
 			// The run that ends at this edge: its heading there (pointing away from the junction).
-			for (const FEnd& End : Ends)
+			A.EndIndex = -1;
+			for (int32 K = 0; K < Ends.Num(); ++K)
 			{
-				if (FVector2D::DistSquared(End.P, A.P) < 0.25 && FVector2D::DotProduct(End.Out, A.Out) > -0.2) { A.Out = End.Out.GetSafeNormal(); A.Cls = End.Cls; A.Surface = End.Surface; break; }
+				const FEnd& End = Ends[K];
+				// joins (2026-11-16): an end's Out points on beyond the line (into the junction), the arm's out of it. This "same
+				// way" test never holds, so the arms keep their square mouths and the tile's class (taking the street's slanting
+				// heading here made spikes at the pad's corners: tried and dropped). The run that ends here is found separately.
+				if (FVector2D::DistSquared(End.P, A.P) < 0.25 && FVector2D::DotProduct(End.Out, A.Out) > -0.2) { A.Out = End.Out.GetSafeNormal(); A.Cls = End.Cls; A.Surface = End.Surface; A.EndIndex = K; break; }
+				if (FVector2D::DistSquared(End.P, A.P) < 0.25 && FVector2D::DotProduct(End.Out, A.Out) < -0.5) { A.EndIndex = K; }
 			}
 			Junc.Arms.Add(A);
+		}
+		// joins (2026-11-16): a motorway that ends at a junction narrows to the widest other road there (Geometry's taper).
+		for (const FArm& A : Junc.Arms)
+		{
+			if (A.EndIndex < 0 || Ends[A.EndIndex].Cls < 5) { continue; }
+			uint8 Cls = 0, Surface = 0;
+			for (const FArm& B : Junc.Arms) { if (&B != &A && B.Cls < 5 && B.Cls > Cls) { Cls = B.Cls; Surface = B.Surface; } }
+			if (Cls == 0) { continue; }
+			FLine& Ln = Out.Lines[A.EndIndex >> 1];
+			Ln.NextCls[A.EndIndex & 1] = Cls;
+			Ln.NextSurface[A.EndIndex & 1] = Surface;
 		}
 		Out.Junctions.Add(MoveTemp(Junc));
 	}
@@ -411,6 +428,19 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		End.Cls = wb::road_class(Road);
 		End.Surface = wb::road_surface(Road);
 		End.bTown = InTown(D.x, D.y);
+		// joins (2026-11-16): beside a paved forecourt (its ground paving or gravel, or the town's paved or parking yard) the
+		// ground paints the street's setts up to that paving, so round a turning circle a square frame of setts showed. Such a
+		// dead end is a paved court, its tile paved edge to edge.
+		if (End.bTown)
+		{
+			for (int32 E = 0; E < 4 && !End.bCourt; ++E)
+			{
+				const int32 NX = D.x + DX[E], NY = D.y + DY[E];
+				if (!Map.has_tile(NX, NY) || E == int32(D.arm & 3)) { continue; }
+				const wb::Tile& N = Map.tile(NX, NY);
+				End.bCourt = N.ground == uint8(wb::Ground::Paving) || N.ground == uint8(wb::Ground::Gravel) || N.yard == wb::kYardPaving || N.yard == wb::kYardParking;
+			}
+		}
 		Out.Ends.Add(End);
 	}
 	return true;
@@ -545,6 +575,8 @@ double FWbRoadSurface::CrossingRise(double X, double Y, TFunctionRef<int32(int32
 
 // ---- Geometry ---------------------------------------------------------------------------------------------------------
 
+namespace { std::atomic<int32> GDebugHide{ 0 }; }   // joins: roads.debug_hide (set on the game thread in Update)
+
 void FWbRoadSurface::MarkDirty(const TSet<FIntPoint>* Tiles)
 {
 	if (!Tiles) { for (TPair<FIntPoint, FChunk>& C : Chunks) { C.Value.bDirty = true; ++C.Value.Gen; } return; }
@@ -605,6 +637,12 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	const int32 WasBand = LastYear < 1925 ? 0 : LastYear < 1950 ? 1 : LastYear < 1990 ? 2 : LastYear < 2030 ? 3 : 4;
 	if (LastYear != 0 && Band != WasBand) { MarkDirty(nullptr); }
 	LastYear = Year;
+	// joins: a debugging switch (roads.debug_hide, a bit mask: 1 junction pads, 2 block paving, 4 runs' carriageways and
+	// paint, 8 runs' kerbs and footways, 16 junction corners' kerbs and footways, 32 dead ends): changed live (wb.Set), all again.
+	{
+		const int32 Hide = FMath::RoundToInt32(FWbTune::Get().F(TEXT("roads.debug_hide"), 0.0f));
+		if (Hide != GDebugHide) { GDebugHide = Hide; MarkDirty(nullptr); }
+	}
 	const double T0 = FPlatformTime::Seconds();
 	// Finished chunks onto the screen, two a frame at most; one made before its roads changed again is made anew.
 	// Finished chunks onto the screen: one step a frame (the lamps, or one material's section), the oldest job first;
@@ -712,6 +750,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	// (any thread: plain data from the input and the land; the kit's materials are found when it is uploaded)
 	Out.Key = Key;
 	Out.Year = Year;
+	const int32 Hide = GDebugHide.load();
 	const double ChunkM = ChunkTiles * 8.0;
 	const FVector OriginMap((Key.X + 0.5) * ChunkM, (Key.Y + 0.5) * ChunkM, 0.0);
 	const FVector OriginUE = Wb::ToUE(OriginMap.X, OriginMap.Y, 0.0);
@@ -1057,7 +1096,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		if (Cls >= 5) { Motorway(S, Surface, bDeck); return; }
 		if (bDeck && bCarriage) { Deck(S, ProfileOf(Cls, Surface, Year, false).Half); }
 		const FProfile P = ProfileOf(Cls, Surface, Year, bTown && !bDeck);
-		if (bCarriage)
+		if (bCarriage && !(Hide & 4))
 		{
 			const int32 Cols = FMath::Max(2, FMath::CeilToInt32(P.Half * 2.0 / 1.6));
 			if (LineMatCls != 0) { Strip(Bucket(LineMatCls, LineMatSurface, Year, EPart::Carriage), S, bDeck, -P.Half, P.Half, 0.0, 0.0, Cols, 1.0, true); }
@@ -1122,6 +1161,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			else { Runs.Add(S); }
 			for (const TArray<FSample>& R : Runs)
 			{
+			if (Hide & 8) { break; }
 			double At = P.Half;
 			if (P.Hard > 0.0)
 			{
@@ -1166,7 +1206,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	for (const FBlock& Bl : In.Blocks)
 	{
 		FBucket* B = BlockCls != 0 ? Bucket(BlockCls, BlockSurface, Year, EPart::Carriage) : Bucket(Bl.Cls, Bl.Surface, Year, EPart::Carriage);
-		if (!B) { continue; }
+		if (!B || (Hide & 2)) { continue; }
 		constexpr int32 N = 4;
 		const uint32 First = uint32(B->V.Num());
 		for (int32 J = 0; J <= N; ++J)
@@ -1204,6 +1244,31 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		GrowHalf = 0.0;
 		TArray<FSample> Own;   // joins: the line's samples with their widths eased, when it meets another kind of road
 		const TArray<FSample>* LS = &L.S;
+		if ((L.NextCls[0] != 0 || L.NextCls[1] != 0) && L.Cls >= 5 && L.S.Num() >= 2)
+		{
+			// joins (2026-11-16): a motorway that ends on a lesser road narrows to that road's width over its last 80 m (its
+			// carriageways, reserve and barriers drawn in toward the middle) instead of ending square, 33 m wide, in a town.
+			Own = L.S;
+			LS = &Own;
+#if __has_include("wb/road.h")
+			const int32 G = FMath::Clamp(int32(L.Surface), 0, 3);
+			const double MOut = (wb::kMotorwayReserveHalfMm[G] + wb::kMotorwayStripMm + wb::kMotorwayLanes[G] * wb::kMotorwayLaneMm[G] + wb::kMotorwayShoulderMm[G]) / 1000.0;
+#else
+			const double MOut = 16.0;
+#endif
+			const double D0 = Own[0].Dist, D1 = Own.Last().Dist, Ease = FMath::Min(80.0, (D1 - D0) * 0.45);
+			for (int32 End = 0; End < 2; ++End)
+			{
+				if (L.NextCls[End] == 0 || L.NextCls[End] >= 5 || Ease < 1.0) { continue; }
+				const double Gap = ProfileOf(L.NextCls[End], L.NextSurface[End], Year, false).Half - MOut;
+				for (FSample& Sm : Own)
+				{
+					const double From = End == 0 ? Sm.Dist - D0 : D1 - Sm.Dist;
+					if (From < Ease) { Sm.Grow += float(Gap * (1.0 - FMath::SmoothStep(0.0, Ease, From))); }
+				}
+				GrowHalf = MOut;
+			}
+		}
 		if ((L.NextCls[0] != 0 || L.NextCls[1] != 0) && L.Cls < 5 && L.S.Num() >= 2)
 		{
 			// joins (2026-11-16): where it meets a road of another width end to end, both ease to the mean of the two over the last
@@ -1400,7 +1465,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		bool bPadInBlock = false;
 		for (int32 K = 1; K < 8; K += 2) { const uint32 Q = (1u << K) | (1u << (K - 1)) | (1u << ((K + 1) % 8)); if ((J.RoadAround & Q) == Q) { bPadInBlock = true; } }
 		const bool bBlockMat = (bPadInBlock || (bOneLook && InBlock(J.Centre))) && J.bTown && BlockCls != 0 && Lead.Cls < 5;
-		if (FBucket* B = Bucket(bBlockMat ? BlockCls : Lead.Cls, bBlockMat ? BlockSurface : Lead.Surface, Year, EPart::Carriage))
+		if (FBucket* B = (Hide & 1) ? nullptr : Bucket(bBlockMat ? BlockCls : Lead.Cls, bBlockMat ? BlockSurface : Lead.Surface, Year, EPart::Carriage))
 		{
 			// roads-engine (the jitter): fine enough to follow the land (a sparse fan cut under it between its corners, and the
 			// two fought for depth as the camera moved): the outline's long edges split to 2 m, rings about 2 m apart (at most five: perf-cpu saw the render thread work harder at 1.5 m and eight).
@@ -1467,7 +1532,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		// The corners' kerbs and footways (the outline runs round the middle anticlockwise: outward is to its right).
 		for (const FCorner& C : Corners)
 		{
-			if (C.Pts.Num() < 2) { continue; }
+			if (C.Pts.Num() < 2 || (Hide & 16)) { continue; }
 			TArray<FSample> S;
 			double Dist = 0.0;
 			for (int32 K = 0; K < C.Pts.Num(); ++K)
@@ -1510,7 +1575,37 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	// Dead ends: a turning head (a disc) with a kerb round it, open toward the road.
 	for (const FDeadEnd& E : In.Ends)
 	{
+		if (Hide & 32) { continue; }
 		const FProfile P = ProfileOf(E.Cls, E.Surface, Year, E.bTown);
+		if (E.bCourt)
+		{
+			// A paved court: the tile paved edge to edge (a grid as the block paving, just under the runs), the street's
+			// carriageway running in over it to the middle; no kerb (it is level with the forecourts round it).
+			if (FBucket* B = Bucket(E.Cls, E.Surface, Year, EPart::Carriage))
+			{
+				constexpr int32 N = 4;
+				const FVector2D Min = E.Centre - FVector2D(4.0, 4.0);
+				const uint32 First = uint32(B->V.Num());
+				for (int32 J = 0; J <= N; ++J)
+				{
+					for (int32 I = 0; I <= N; ++I)
+					{
+						const FVector2D XY = Min + FVector2D(I, J) * (8.0 / N);
+						Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - BlockDrop, SlopeN(XY), FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
+					}
+				}
+				for (int32 J = 0; J < N; ++J)
+				{
+					for (int32 I = 0; I < N; ++I)
+					{
+						const uint32 V00 = First + uint32(J * (N + 1) + I), V10 = V00 + 1, V01 = V00 + uint32(N + 1), V11 = V01 + 1;
+						Tri(B->I, B->V, V00, V10, V11);
+						Tri(B->I, B->V, V00, V11, V01);
+					}
+				}
+			}
+			continue;
+		}
 		// joins (2026-11-16): the head stays inside its tile (at 4.2 m and more it ran into platforms and fences beside it); the
 		// street runs on into it to the middle (its carriageway, kerbs and footway), so nothing is left open between the two.
 		const double R = FMath::Clamp(P.Half + 1.2, 3.4, 3.95);

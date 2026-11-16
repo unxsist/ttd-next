@@ -35,10 +35,11 @@ public:
 	/** joins: NextCls/NextSurface: the kind of road that goes on from its start ([0]) and its end ([1]), 0 none (or a junction). */
 	struct FLine { TArray<FSample> S; uint8 Cls = 2, Surface = 3; bool bDeck = false; bool bTown = false; uint8 NextCls[2] = { 0, 0 }, NextSurface[2] = { 0, 0 }; };
 	/** Where a road meets a junction: the end of its centre line (at the junction's edge), pointing out of the junction. */
-	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bToJunction = false; };
+	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bToJunction = false; int32 EndIndex = -1; };   // EndIndex: the run end it meets (joins)
 	/** RoadAround: bit k set when the neighbour tile in the k-th of eight directions (0 east, anticlockwise) is road. */
 	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; uint8 RoadAround = 0; };
-	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; };
+	/** joins: bCourt, a town dead end among paved forecourts: paved edge to edge as a small court, not a turning circle. */
+	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; bool bCourt = false; };
 	/** A slip road's link to or from a motorway: a lane from A to B easing sideways from one lane offset to the other. */
 	struct FLink { FVector2D A = FVector2D::ZeroVector, B = FVector2D::ZeroVector; double LaneA = 0.0, LaneB = 0.0; uint8 Cls = 3, Surface = 4; };
 	/** A town tile in a block of road (a paved square, two streets side by side): paved edge to edge under the rest. */

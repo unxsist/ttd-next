@@ -8,6 +8,8 @@
 //                     [--advance [--service per-mille] [--then years]]
 //                                                           the county without the player: its towns
 //                                                           decade by decade (docs/core/api.md 17.5)
+//   wb_headless water <file.wbsave> [--content dir]         a saved game's waterways: locks, quays, shipyards and
+//                                                           every ship with the water it floats on (map metres)
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -15,9 +17,11 @@
 #include <string>
 
 #include "wb/command.h"
+#include "wb/api.h"
 #include "wb/mapfile.h"
 #include "wb/replay.h"
 #include "wb/text.h"
+#include "wb/water.h"
 #include "wb/world.h"
 
 namespace {
@@ -66,6 +70,56 @@ int main(int argc, char** argv) {
     if (!wb::read_file(file.c_str(), text)) {
         std::fprintf(stderr, "cannot read %s\n", file.c_str());
         return 1;
+    }
+    if (mode == "water") {
+        wb::Sim sim(content);
+        if (!sim.load_state(reinterpret_cast<const wb::u8*>(text.data()), text.size(), &err)) {
+            std::fprintf(stderr, "%s: %s\n", file.c_str(), err.c_str());
+            return 1;
+        }
+        const wb::World& w = sim.world();
+        const wb::Map& m = w.map;
+        const auto where = [&](wb::i32 x, wb::i32 y) {
+            if (!m.has_tile(x, y)) return std::string("off map");
+            const wb::Tile& t = m.tile(x, y);
+            char b[96];
+            std::snprintf(b, sizeof b, "%s work %d class %d level %d", wb::is_water(t) ? "water" : "land", wb::water_work(t), wb::is_water(t) ? wb::water_class(m, x, y) : -1,
+                          static_cast<int>(t.water_level));
+            return std::string(b);
+        };
+        std::printf("year %d, %zu locks\n", static_cast<int>(w.cal.year), w.locks.size());
+        for (const wb::Lock& l : w.locks)
+            std::printf("lock %u at tile (%d, %d) = (%.0f, %.0f) m: up %d, %d tiles, low %d, rise %d\n", l.id, l.x, l.y, l.x * 8.0 + 4, l.y * 8.0 + 4, l.up, l.length, l.low, l.rise);
+        for (wb::u32 i = 0; i < w.stations.slot_count(); ++i) {
+            if (!w.stations.alive_at(i)) continue;
+            const wb::Station& st = w.stations.at(i);
+            for (const wb::StationPart& p : st.parts) {
+                if (p.kind != wb::kPartQuay) continue;
+                static const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
+                const int fx = p.x0 + DX[p.rot & 3], fy = p.y0 + DY[p.rot & 3];
+                std::printf("quay %s: tiles (%d, %d) %dx%d = (%.0f, %.0f) m, faces %d; in front: %s\n", st.name.c_str(), p.x0, p.y0, p.w, p.h, p.x0 * 8.0 + 4, p.y0 * 8.0 + 4,
+                            p.rot, where(fx, fy).c_str());
+            }
+        }
+        for (wb::u32 i = 0; i < w.depots.slot_count(); ++i) {
+            if (!w.depots.alive_at(i) || w.depots.at(i).mode != wb::kModeWater) continue;
+            const wb::Depot& d = w.depots.at(i);
+            const int x = static_cast<int>(d.tile % static_cast<wb::u32>(m.width())), y = static_cast<int>(d.tile / static_cast<wb::u32>(m.width()));
+            std::printf("shipyard %s at (%.0f, %.0f) m, entry %d\n", d.name.c_str(), x * 8.0 + 4, y * 8.0 + 4, d.entry);
+        }
+        for (wb::u32 i = 0; i < w.ships.slot_count(); ++i) {
+            if (!w.ships.alive_at(i)) continue;
+            const wb::Ship& s = w.ships.at(i);
+            if (s.route.empty()) { std::printf("ship %u: no route, state %d\n", i, static_cast<int>(s.state)); continue; }
+            const wb::ShipPoint& p = s.route[std::min<std::size_t>(s.seg, s.route.size() - 1)];
+            const int tx = p.x / 8000, ty = p.y / 8000;
+            std::printf("ship %u %s: state %d near (%.0f, %.0f) m, z %.2f, on %s; heading %.0f deg, seg %u of %zu, speed %.2f m/s, berth part %d\n", i,
+                        s.vehicles.empty() ? "?" : w.content->vehicles[s.vehicles[0]].id.c_str(), static_cast<int>(s.state), p.x / 1000.0, p.y / 1000.0, s.z_mm / 1000.0,
+                        where(tx, ty).c_str(), s.heading * 360.0 / 65536.0, s.seg, s.route.size(), s.speed_q / 65536.0 * 30.0 / 1000.0, static_cast<int>(s.quay_part));
+            if (flag(argc, argv, "--routes"))
+                for (const wb::ShipPoint& q : s.route) std::printf("    point (%.1f, %.1f) kind %d\n", q.x / 1000.0, q.y / 1000.0, static_cast<int>(q.kind));
+        }
+        return 0;
     }
     if (mode == "run" || mode == "hash") {
         wb::World w;

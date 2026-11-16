@@ -255,7 +255,7 @@ void FWbLand::RebuildMasks()
 			bool bWater = false;
 			if (M.HasTile(TX, TY))
 			{
-				bWater = M.IsWater(TX, TY) && !OnPad(M, X, Y, 2.5, 1.0, &RowPads);   // rail (site fit): made ground is not water
+				bWater = M.IsWater(TX, TY) && !OnPad(M, X, Y, 2.5, 1.0, &RowPads) && !M.IsDock(TX, TY);   // rail (site fit): made ground is not water; water: nor a quay
 				if (bWater)
 				{
 					Level[J * N + I] = float(M.WaterLevel[M.TileIndex(TX, TY)]) - float(M.WaterDrop);
@@ -451,6 +451,31 @@ double FWbLand::Earthworks(double X, double Y, double Natural) const
 	return FMath::Clamp(Natural, Lower, Upper);
 }
 
+double FWbLand::DockFill(double X, double Y, double Natural) const
+{
+	const FWbMapData& M = *Map;
+	if (M.DockWater.Num() != M.W * M.H) { return Natural; }
+	static const int32 DX[4] = { 0, 1, 0, -1 }, DY[4] = { -1, 0, 1, 0 };
+	const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+	double Fill = -1e9;
+	for (int32 NY = TY - 1; NY <= TY + 1; ++NY)
+	{
+		for (int32 NX = TX - 1; NX <= TX + 1; ++NX)
+		{
+			if (!M.IsDock(NX, NY)) { continue; }
+			const int32 I = M.TileIndex(NX, NY);
+			const uint8 Face = M.DockFace[I];
+			// A quay's top 1.2 m over the water (a canal wharf, a river quay at ordinary water); a shipyard's 1.5 m (its slip's design).
+			const double Deck = double(M.DockWater[I]) - M.WaterDrop + ((Face & 4) ? 1.5 : 1.2);
+			const double Out = (X - (NX * 8.0 + 4.0)) * DX[Face & 3] + (Y - (NY * 8.0 + 4.0)) * DY[Face & 3] - 4.0;
+			if (Out > 0.0) { continue; }   // in front of the wall: the water's
+			const double OX = FMath::Max3(NX * 8.0 - X, 0.0, X - (NX + 1) * 8.0), OY = FMath::Max3(NY * 8.0 - Y, 0.0, Y - (NY + 1) * 8.0);
+			Fill = FMath::Max(Fill, Deck - FMath::Sqrt(OX * OX + OY * OY) / 1.5);
+		}
+	}
+	return FMath::Max(Natural, Fill);
+}
+
 void FWbLand::UpdateFlat(int32 X0, int32 Y0, int32 X1, int32 Y1)
 {
 	MarkFormations(X0, Y0, X1, Y1);
@@ -631,9 +656,13 @@ double FWbLand::Height(double X, double Y) const
 			const double W = (1.0 - FlatWeight(X, Y)) * EdgeFade * (1.0 - PadHold);
 			H = FMath::Lerp(H, FMath::Min(H, RiverBed(WZ, -double(SD))), W);
 		}
-		// <<< rail
+		// The water's sheet is drawn up to 7 m past the shoreline (WbTerrain), flat at the water's level. Land the core
+		// keeps at exactly that level (a beach at the sea, a street or a yard on the quayside, a meadow by a brook) lay at
+		// the sheet's own height: the water showed through it in blotches, and cars on a waterfront street drove through
+		// the water. Dry land stands above the water: 7 cm at the shoreline, rising to 30 cm two metres in.
+		if (bShore && SD > 0.0f) { H = FMath::Lerp(H, FMath::Max(H, double(WZ) + FMath::Min(0.07 + 0.115 * double(SD), 0.30)), EdgeFade); }
 		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
-		return Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut));   // rail
+		return DockFill(X, Y, Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut)));   // rail; water: DockFill
 	}
 
 	const double DX = FMath::Max3(0.0, -X, X - M.SizeX()), DY = FMath::Max3(0.0, -Y, Y - M.SizeY());

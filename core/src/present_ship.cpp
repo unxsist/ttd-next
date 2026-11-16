@@ -6,6 +6,7 @@
 #include "wb/api.h"
 #include "sim_internal.h"
 #include "water_internal.h"
+#include "wb/water.h"
 
 namespace wb::present {
 
@@ -33,9 +34,44 @@ double fillet(const std::vector<ShipPoint>& pts, std::size_t k) {
     return std::fmin(kFilletM, std::fmin(l0 / 2, l1 / 2));
 }
 
+bool wet(const Map& m, double x, double y) {
+    const i32 tx = static_cast<i32>(std::floor(x / 8.0)), ty = static_cast<i32>(std::floor(y / 8.0));
+    return m.has_tile(tx, ty) && is_water(m.tile(tx, ty));
+}
+
+// The fillet, as tight as the water needs (water, 2026-11-16: "boats in canals are weird"). A 40 m fillet rounds a corner
+// up to 16 m inside it: on a canal or brook one tile wide the hull swept over the bank. The curve is drawn in (down to the
+// corner tile's own half) until its middle and quarters, and the hull's inner side there, lie over water tiles.
+double fillet_in_water(const Map& m, const std::vector<ShipPoint>& pts, std::size_t k, double half_beam) {
+    double h = fillet(pts, k);
+    if (h <= 4.0) return h;
+    const P2 p0 = at(pts[k - 1]), p1 = at(pts[k]), p2 = at(pts[k + 1]);
+    const double li = len2(p0, p1), lo = len2(p1, p2);
+    const P2 di{(p1.x - p0.x) / li, (p1.y - p0.y) / li}, dout{(p2.x - p1.x) / lo, (p2.y - p1.y) / lo};
+    P2 in{dout.x - di.x, dout.y - di.y};
+    const double il = std::sqrt(in.x * in.x + in.y * in.y);
+    if (il < 1e-6) return h;
+    in = P2{in.x / il, in.y / il};
+    for (int tries = 0; tries < 8 && h > 4.0; ++tries) {
+        const P2 A{p1.x - di.x * h, p1.y - di.y * h}, B{p1.x + dout.x * h, p1.y + dout.y * h};
+        bool ok = true;
+        for (const double t : {0.25, 0.5, 0.75}) {
+            const double mt = 1 - t;
+            const P2 q{mt * mt * A.x + 2 * mt * t * p1.x + t * t * B.x, mt * mt * A.y + 2 * mt * t * p1.y + t * t * B.y};
+            if (!wet(m, q.x, q.y) || !wet(m, q.x + in.x * half_beam, q.y + in.y * half_beam)) {
+                ok = false;
+                break;
+            }
+        }
+        if (ok) return h;
+        h = std::fmax(4.0, h * 0.6);
+    }
+    return h;
+}
+
 } // namespace ship_pose_impl
 
-void pose_ship(const Map& /*map*/, const Content& /*content*/, const ShipView& v, double alpha, ShipPose& out) {
+void pose_ship(const Map& map, const Content& content, const ShipView& v, double alpha, ShipPose& out) {
     using namespace ship_pose_impl;
     alpha = alpha < 0 ? 0 : (alpha > 1 ? 1 : alpha);
     out = ShipPose();
@@ -68,8 +104,9 @@ void pose_ship(const Map& /*map*/, const Content& /*content*/, const ShipView& v
         if (l > 1e-9) dir = P2{(b.x - a.x) / l, (b.y - a.y) / l};
         // Round the corner at the stretch's end or start.
         const double along = s - base;
-        const double h1 = fillet(pts, k + 1); // the corner ahead
-        const double h0 = fillet(pts, k);     // the corner behind
+        const double half_beam = (v.type < content.vehicles.size() && content.vehicles[v.type].beam_mm > 0 ? content.vehicles[v.type].beam_mm / 2000.0 : 2.5) + 0.8;
+        const double h1 = fillet_in_water(map, pts, k + 1, half_beam); // the corner ahead
+        const double h0 = fillet_in_water(map, pts, k, half_beam);     // the corner behind
         int corner = -1;
         double t = 0;
         if (h1 > 0 && along > l - h1) {

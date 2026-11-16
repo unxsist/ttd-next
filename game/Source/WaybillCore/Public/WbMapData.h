@@ -92,6 +92,11 @@ struct WAYBILLCORE_API FWbMapData
 	// is drawn at the formation's height there, with banks and cuttings down or up to the ground (FWbLand).
 	TArray<uint8> Formation;        // W*H, or empty
 	TArray<int8> FormationLevel;    // W*H, or empty
+	// water (2026-11-16): made ground for the tiles a quay or a shipyard stands on: W*H, or empty. DockWater: the surface
+	// level of the water its front faces (NoWater: no dock); DockFace: bits 0-1 the edge it faces (0 S, 1 E, 2 N, 3 W),
+	// bit 2 a shipyard (else a quay). The land holds a level deck there over that water (FWbLand::Height), never water.
+	TArray<int8> DockWater;
+	TArray<uint8> DockFace;
 	TArray<FWbMapObject> Objects;
 	TArray<FWbPad> Pads;        // rail (site fit): made ground (see FWbPad); presentation only
 
@@ -112,6 +117,7 @@ struct WAYBILLCORE_API FWbMapData
 	bool HasTile(int32 X, int32 Y) const { return X >= 0 && Y >= 0 && X < W && Y < H; }
 	int32 CornerAt(int32 X, int32 Y) const { return Corner[FMath::Clamp(Y, 0, H) * (W + 1) + FMath::Clamp(X, 0, W)]; }
 	bool IsWater(int32 X, int32 Y) const { return HasTile(X, Y) && WaterLevel[TileIndex(X, Y)] != NoWater; }
+	bool IsDock(int32 X, int32 Y) const { return HasTile(X, Y) && DockWater.Num() == W * H && DockWater[TileIndex(X, Y)] != NoWater; }
 
 	/** The stand-in map (no simulation behind it): used when the real one cannot be loaded. */
 	static TSharedRef<FWbMapData> LoadStandIn();

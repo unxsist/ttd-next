@@ -83,6 +83,9 @@ private:
 	 * rising from it (both at 1 in 1.5), so fill and cut appear as the plan priced them.
 	 */
 	double Earthworks(double X, double Y, double Natural) const;
+	/** water (2026-11-16): made ground under a quay or a shipyard (FWbMapData::DockWater): a level deck over the water it faces,
+	 *  its back and sides falling 1 in 1.5 to the land; nothing beyond its front edge (the quay's wall stands there). */
+	double DockFill(double X, double Y, double Natural) const;
 	void MarkFormations(int32 X0, int32 Y0, int32 X1, int32 Y1);
 
 	TSharedPtr<FWbMapData> Map;

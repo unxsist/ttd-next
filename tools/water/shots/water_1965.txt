@@ -1,0 +1,8 @@
+# Water edges (2026-11-16 feedback). Showcase 1972: the sea at Woldworth and Highmarsh (towns on the shore, the surf), Norgate's quays.
+shot wold_default  dur=6 look=28356,23220 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot wold_mid      dur=6 look=28356,23220 dist=380 bearing=45 pitch=40 fov=15 blur=1
+shot wold_close    dur=6 look=28356,23220 dist=150 bearing=45 pitch=38 fov=15 blur=0.8
+shot high_mid      dur=6 look=27684,24996 dist=380 bearing=45 pitch=40 fov=15 blur=1
+shot high_close    dur=6 look=27684,24996 dist=150 bearing=45 pitch=38 fov=15 blur=0.8
+shot norgate_mid   dur=6 look=22870,23570 dist=380 bearing=45 pitch=40 fov=15 blur=1
+shot norgate_close dur=6 look=22812,23636 dist=150 bearing=45 pitch=38 fov=15 blur=0.8

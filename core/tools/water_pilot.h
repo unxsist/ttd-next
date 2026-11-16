@@ -115,6 +115,43 @@ inline bool gather_by_road(World& w, const Industry& ind, u32 station) {
     return false;
 }
 
+// water (2026-11-16): a quay the company has already that serves the industry: a quay part within `reach` tiles of
+// its footprint whose front lies on water of at least `cls`. Its station (and the part's first tile), or kNoId. The
+// showcase games built a new one-tile quay and a new shipyard for every ship line:
+inline u32 quay_station_near(const World& w, i32 x0, i32 y0, i32 fw, i32 fh, u8 cls, i32 reach, i32* qx = nullptr, i32* qy = nullptr) {
+    u32 best = kNoId;
+    i32 best_d = reach + 1;
+    for (u32 i = 0; i < w.stations.slot_count(); ++i) {
+        if (!w.stations.alive_at(i) || w.stations.at(i).owner != 0) continue;
+        for (const StationPart& p : w.stations.at(i).parts) {
+            if (p.kind != kPartQuay) continue;
+            const i32 fx = p.x0 + kEdgeDx[p.rot & 3], fy = p.y0 + kEdgeDy[p.rot & 3];
+            if (!w.map.has_tile(fx, fy) || water_class(w.map, fx, fy) < cls) continue;
+            const i32 dx = max_of(max_of(x0 - (p.x0 + p.w - 1), p.x0 - (x0 + fw - 1)), 0);
+            const i32 dy = max_of(max_of(y0 - (p.y0 + p.h - 1), p.y0 - (y0 + fh - 1)), 0);
+            const i32 d = max_of(dx, dy);
+            if (d >= best_d) continue;
+            best_d = d;
+            best = w.stations.id_at(i);
+            if (qx != nullptr) *qx = p.x0;
+            if (qy != nullptr) *qy = p.y0;
+        }
+    }
+    return best;
+}
+
+// The company's shipyard within 12 tiles of (cx, cy), or kNoId.
+inline u32 yard_station_near(const World& w, i32 cx, i32 cy) {
+    for (u32 i = 0; i < w.depots.slot_count(); ++i) {
+        if (!w.depots.alive_at(i)) continue;
+        const Depot& d = w.depots.at(i);
+        if (d.mode != kModeWater || d.owner != 0) continue;
+        const i32 x = w.map.tile_x(d.tile), y = w.map.tile_y(d.tile);
+        if (max_of(abs_of(x - cx), abs_of(y - cy)) <= 12) return w.depots.id_at(i);
+    }
+    return kNoId;
+}
+
 // Can a ship of this type reach both stations' quays from the yard? (Each stop on its own: a line
 // that calls at one station twice.)
 inline bool reaches_both(World& trial, u32 yard, u32 sa, u32 sb, i32 type) {
@@ -149,7 +186,8 @@ inline int lock_the_weirs(World& w) {
 
 // `cargo`: only pairs of that cargo (index into Content::cargo), -1 any.
 // `quay_cls`: the least water a quay may face (a river or the sea for the big ships: the showcase games).
-inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false, i32 cargo = -1, u8 quay_cls = kWaterCanal) {
+// `reuse`: join the company's quays and shipyards that already serve the place (the showcase games) instead of building more.
+inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = false, i32 cargo = -1, u8 quay_cls = kWaterCanal, bool reuse = false) {
     struct Pair {
         u32 a, b;
         i32 cargo;
@@ -182,22 +220,34 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
         const Industry& a = *w.industries.get(p.a);
         const Industry& b = *w.industries.get(p.b);
         i32 la = 0, lb = 0;
-        Command qa = quay_for(w, a, quay_cls, &la);
-        Command qb = quay_for(w, b, quay_cls, &lb);
+        const IndustryType& ta = w.content->industries[a.type];
+        const IndustryType& tb = w.content->industries[b.type];
+        // `reuse` (the showcase games): a quay of the company's that already serves the industry, and its shipyard.
+        i32 rax = 0, ray = 0, rbx = 0, rby = 0;
+        u32 have_a = reuse ? quay_station_near(w, a.x, a.y, ta.fp_w, ta.fp_h, quay_cls, 8, &rax, &ray) : kNoId;
+        u32 have_b = reuse ? quay_station_near(w, b.x, b.y, tb.fp_w, tb.fp_h, quay_cls, 8, &rbx, &rby) : kNoId;
+        if (have_a != kNoId && have_a == have_b) continue;
+        Command qa = have_a == kNoId ? quay_for(w, a, quay_cls, &la) : Command();
+        Command qb = have_b == kNoId ? quay_for(w, b, quay_cls, &lb) : Command();
         // An industry away from the water: a quay within 14 tiles, and a lorry stop by the industry joins it.
-        const bool feed_a = qa.type != CmdType::BuildQuay, feed_b = qb.type != CmdType::BuildQuay;
-        if (feed_a) qa = quay_for(w, a, quay_cls, &la, 14);
-        if (feed_b) qb = quay_for(w, b, quay_cls, &lb, 14);
-        if (qa.type != CmdType::BuildQuay || qb.type != CmdType::BuildQuay) continue;
+        const bool feed_a = have_a == kNoId && qa.type != CmdType::BuildQuay, feed_b = have_b == kNoId && qb.type != CmdType::BuildQuay;
+        if (feed_a && reuse) have_a = quay_station_near(w, a.x, a.y, ta.fp_w, ta.fp_h, quay_cls, 14, &rax, &ray);
+        if (feed_b && reuse) have_b = quay_station_near(w, b.x, b.y, tb.fp_w, tb.fp_h, quay_cls, 14, &rbx, &rby);
+        if (feed_a && have_a == kNoId) qa = quay_for(w, a, quay_cls, &la, 14);
+        if (feed_b && have_b == kNoId) qb = quay_for(w, b, quay_cls, &lb, 14);
+        if ((have_a == kNoId && qa.type != CmdType::BuildQuay) || (have_b == kNoId && qb.type != CmdType::BuildQuay)) continue;
+        if (have_a != kNoId && have_a == have_b) continue;
         const i32 vt = ship_for(*w.content, p.cargo, w.cal.year, kWaterSea);
         if (vt < 0) continue;
         // Try it on a copy first: the shipyard, the line, and whether the ship can sail it.
         World trial = w;
-        const u32 sa = trial.execute(qa).id, sb = trial.execute(qb).id;
+        const u32 sa = have_a != kNoId ? have_a : trial.execute(qa).id, sb = have_b != kNoId ? have_b : trial.execute(qb).id;
         if ((feed_a && !gather_by_road(trial, *trial.industries.get(p.a), sa)) || (feed_b && !gather_by_road(trial, *trial.industries.get(p.b), sb))) continue;
-        const Command yc = yard_near(trial, qa.a[0], qa.a[1]);
-        if (yc.type != CmdType::BuildShipyard) continue;
-        const u32 yard = trial.execute(yc).id;
+        const i32 qax = have_a != kNoId ? rax : qa.a[0], qay = have_a != kNoId ? ray : qa.a[1];
+        const u32 have_yard = reuse ? yard_station_near(trial, qax, qay) : kNoId;
+        const Command yc = have_yard == kNoId ? yard_near(trial, qax, qay) : Command();
+        if (have_yard == kNoId && yc.type != CmdType::BuildShipyard) continue;
+        const u32 yard = have_yard != kNoId ? have_yard : trial.execute(yc).id;
         const u32 line = trial.execute(cmd::create_line()).id;
         trial.execute(cmd::line_add_stop(line, sa, 0, 0));
         trial.execute(cmd::line_add_stop(line, sb, 0, 0));
@@ -219,11 +269,11 @@ inline bool open_ship_line(World& w, ShipLine& out, int ships = 2, bool quiet = 
         // Build it for real.
         const i64 before = w.companies[0].money;
         if (weir_locks) lock_the_weirs(w);
-        out.from = w.execute(qa).id;
-        out.to = w.execute(qb).id;
+        out.from = have_a != kNoId ? have_a : w.execute(qa).id;
+        out.to = have_b != kNoId ? have_b : w.execute(qb).id;
         if (feed_a) gather_by_road(w, *w.industries.get(p.a), out.from);
         if (feed_b) gather_by_road(w, *w.industries.get(p.b), out.to);
-        out.yard = w.execute(yc).id;
+        out.yard = have_yard != kNoId ? have_yard : w.execute(yc).id;
         out.line = w.execute(cmd::create_line()).id;
         w.execute(cmd::line_add_stop(out.line, out.from, 0, 0));
         w.execute(cmd::line_add_stop(out.line, out.to, 0, 0));

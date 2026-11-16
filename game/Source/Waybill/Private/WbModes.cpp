@@ -592,7 +592,8 @@ void FWbShips::BuildFoam(const TArray<FWbShipView>& Ships, double Now)
 			const double Fade = 1.0 - Smooth01(S.Age / Life);
 			// How hard the screw works for the hull: a narrowboat at walking pace only stirs flecks, a steamer at speed churns.
 			const float Strength = float(FMath::Clamp((S.Speed - 0.6) / 4.5 * FMath::Sqrt(FMath::Max(B, 1.0) / 4.0), 0.0, 1.0));
-			const float A = float(Fade * FMath::Clamp(S.Speed / 1.5, 0.0, 1.0) * Smooth01(S.Age / 0.6 + 0.2));
+			// (water, 2026-11-16: a barge at walking pace left a full white trail, flecks of noise round every canal boat)
+			const float A = float(Fade * FMath::Clamp(S.Speed / 1.5, 0.0, 1.0) * Smooth01(S.Age / 0.6 + 0.2)) * (0.3f + 0.7f * Strength);
 			const FVector Lp(Stern.X + N.X * W, Stern.Y + N.Y * W, S.Z + Lift), Rp(Stern.X - N.X * W, Stern.Y - N.Y * W, S.Z + Lift);
 			Strip.Add(Lp, Rp, S.Along, S.Age, Strength, A, 0.0f, bFirst);
 			bFirst = false;

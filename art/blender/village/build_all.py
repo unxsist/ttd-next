@@ -22,8 +22,11 @@ from ttd import wb  # noqa: E402
 
 import mats  # noqa: E402
 import registry  # noqa: E402
+import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "step1" in ARGS:          # step-1 paint codes (brick and roof tones per house); sidecars say so with paint.era 10..14
+    vg._paint_mod().force_step(1)
 if "cpumask" in ARGS:
     # --cpumask: bake the weathering masks on the CPU (the mask baker's own documented switch, for when the GPU queue is
     # long) with this process at below-normal priority, so it cannot starve the Unreal builds. Review renders stay on the GPU.
@@ -61,7 +64,7 @@ def make(asset_id, shots=("far", "near"), do_export=True):
         side = wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=main.anchors, parts=parts_meta, notes=spec.get("notes", ""),
                                vertex_color="ACTIVE", strict=spec.get("strict", True),
                                extra={"footprint_m": spec.get("footprint_m"), "made_by": "art/blender/village", "suggested_age": built.get("age", spec.get("age", 0.55)),
-                                      **({"paint": {"era": ("1890", "1930", "1965", "1995", "2045").index(main.era)}} if getattr(main, "painted", False) else {}),
+                                      **({"paint": {"era": vg._paint_mod().sidecar_era(main.era)}} if getattr(main, "painted", False) else {}),
                                       **({"height_m": round(float(hi[2]), 2), **spec["extra"]} if spec.get("extra") else {})})
         for po, part in part_obs:
             wb.export_asset(po, part["mesh"], spec["category"], notes=f"moving part of {asset_id}: {part.get('kind')}", vertex_color="ACTIVE", ground=False, strict=False, part_kind=part.get("kind"))

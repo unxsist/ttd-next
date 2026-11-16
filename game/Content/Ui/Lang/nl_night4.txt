@@ -1,0 +1,233 @@
+# Dutch: night 4 additions (the showcase row, the buy window's columns).
+
+en: Showcase
+nl: Showcase
+
+en: A company already running, in every era: open one and look around.
+nl: Een bedrijf dat al draait, in elk tijdperk: open er een en kijk rond.
+
+en: Showcase, {1#}
+nl: Showcase, {1}
+
+en: Opens a copy among your saved games: play on from there, or just look around.
+nl: Opent een kopie tussen je opgeslagen spellen: speel daar verder, of kijk gewoon rond.
+
+en: That showcase game could not be read.
+nl: Dat showcasespel kon niet gelezen worden.
+
+en: That showcase game could not be copied.
+nl: Dat showcasespel kon niet gekopieerd worden.
+
+en: Speed
+nl: Snelheid
+
+en: Carries
+nl: Vervoert
+
+en: Price
+nl: Prijs
+
+en: A year
+nl: Per jaar
+
+en: Reliable
+nl: Betrouwbaar
+
+en: Best first
+nl: Beste eerst
+
+en: Model
+nl: Model
+
+en: Top speed. Click to sort, fastest first.
+nl: Topsnelheid. Klik om te sorteren, snelste eerst.
+
+en: What it carries, or an engine's power. Click to sort, most first.
+nl: Wat hij vervoert, of het vermogen van een locomotief. Klik om te sorteren, meeste eerst.
+
+en: To buy, and under it the price per seat or tonne. Click to sort, cheapest first.
+nl: De aanschafprijs, en daaronder de prijs per zitplaats of ton. Klik om te sorteren, goedkoopste eerst.
+
+en: What it costs to run a year. Click to sort, cheapest first.
+nl: Wat hij per jaar kost om te rijden. Klik om te sorteren, goedkoopste eerst.
+
+en: How rarely it breaks down. Click to sort, most reliable first.
+nl: Hoe zelden hij kapotgaat. Klik om te sorteren, betrouwbaarste eerst.
+
+en: all-rounder
+nl: allrounder
+
+en: cheap all round
+nl: in alles goedkoop
+
+en: fast and cheap all round
+nl: snel en in alles goedkoop
+
+en: fast
+nl: snel
+
+en: slow
+nl: langzaam
+
+en: dear
+nl: duur
+
+en: cheap to buy
+nl: goedkoop in aanschaf
+
+en: cheap to run
+nl: zuinig
+
+en: dear to run
+nl: duur in gebruik
+
+en: fast, dear
+nl: snel, duur
+
+en: fast, cheap to buy
+nl: snel, goedkoop in aanschaf
+
+en: fast, cheap to run
+nl: snel, zuinig
+
+en: fast, dear to run
+nl: snel, duur in gebruik
+
+en: slow, dear
+nl: langzaam, duur
+
+en: slow, cheap to buy
+nl: langzaam, goedkoop in aanschaf
+
+en: slow, cheap to run
+nl: langzaam, zuinig
+
+en: slow, dear to run
+nl: langzaam, duur in gebruik
+
+en: dear, cheap to run
+nl: duur, maar zuinig
+
+en: cheap to buy, dear to run
+nl: goedkoop in aanschaf, duur in gebruik
+
+en: Replaced by {1} ({2#})
+nl: Opgevolgd door {1} ({2})
+
+en: {1#} cars, {2#} m
+nl: {1} rijtuigen, {2} m
+
+en: {1#} cars, {2#} yd
+nl: {1} rijtuigen, {2} yd
+
+en: add middle cars in the train below
+nl: voeg hieronder in de trein tussenrijtuigen toe
+
+en: with its tender
+nl: met tender
+
+en: Click an engine or a unit above to start the train.
+nl: Klik hierboven een locomotief of treinstel om de trein te beginnen.
+
+en: Click to take this unit: the whole train.
+nl: Klik om dit treinstel te nemen: de hele trein.
+
+en: {1#} t
+nl: {1} t
+
+en: {1} / seat
+nl: {1} / zitplaats
+
+en: {1} / t
+nl: {1} / t
+
+en: {1} / bag
+nl: {1} / zak
+
+en: {1#} %
+nl: {1} %
+
+# A lost train (night 4)
+
+en: Can't reach {1}: the track does not connect
+nl: Kan {1} niet bereiken: het spoor sluit niet aan
+
+en: Can't reach its next stop: the track does not connect
+nl: Kan de volgende halte niet bereiken: het spoor sluit niet aan
+
+en: {1} · Can't reach {2}: the track does not connect
+nl: {1} · Kan {2} niet bereiken: het spoor sluit niet aan
+
+en: Show the gap
+nl: Toon het gat
+
+en: Takes the camera to where the track between this train and its next stop breaks.
+nl: Brengt de camera naar de plek waar het spoor tussen deze trein en zijn volgende halte onderbroken is.
+
+en: Takes the camera to where the track breaks.
+nl: Brengt de camera naar de plek waar het spoor onderbroken is.
+
+en: The track breaks here
+nl: Hier is het spoor onderbroken
+
+en: Lay track across the gap: the train sets off by itself.
+nl: Leg spoor over het gat: de trein vertrekt vanzelf.
+
+en: The track does join up: look for a signal facing the wrong way on the way there.
+nl: Het spoor sluit wel aan: zoek onderweg naar een sein dat de verkeerde kant op staat.
+
+en: That train is gone.
+nl: Die trein bestaat niet meer.
+
+en: Graphics
+nl: Grafisch
+
+# Train crashes (night 4)
+
+en: Train crashes
+nl: Treinbotsingen
+
+en: Trains crash where no signal protects them; clearing the wreck costs money and closes the line for a while.
+nl: Treinen botsen waar geen sein ze beschermt; het wrak opruimen kost geld en sluit de lijn een tijdje af.
+
+en: Crashed: the wreck closes the line until it is cleared
+nl: Gebotst: het wrak sluit de lijn af tot het is opgeruimd
+
+en: {1} crashed into {2}
+nl: {1} is op {2} gebotst
+
+en: {1} crashed
+nl: {1} is verongelukt
+
+en: Clearing the wreck costs {1}; the line is closed until then. A signal protects a train ahead.
+nl: Het wrak opruimen kost {1}; tot dan is de lijn dicht. Een sein beschermt een trein verderop.
+
+en: The wreck is cleared
+nl: Het wrak is opgeruimd
+
+en: The line is open again.
+nl: De lijn is weer open.
+
+en: Trains that no signal keeps apart can collide; a wreck blocks the line for a couple of weeks.
+nl: Treinen die geen sein uit elkaar houdt, kunnen botsen; een wrak blokkeert de lijn een paar weken.
+
+en: Crashed: the wreck blocks the line for {1#} more days
+nl: Gebotst: het wrak blokkeert de lijn nog {1} dagen
+
+en: Crashed: the wreck blocks the line for {1#} more day
+nl: Gebotst: het wrak blokkeert de lijn nog {1} dag
+
+en: Crashed: the wreck blocks the line until it is cleared
+nl: Gebotst: het wrak blokkeert de lijn tot het is opgeruimd
+
+en: {1} crashed into {2} near {3}
+nl: {1} is bij {3} op {2} gebotst
+
+en: {1} crashed near {2}
+nl: {1} is bij {2} verongelukt
+
+en: The line is blocked until the wreck is cleared ({1}).
+nl: De lijn is geblokkeerd tot het wrak is opgeruimd ({1}).
+
+en: The line is clear again.
+nl: De lijn is weer vrij.

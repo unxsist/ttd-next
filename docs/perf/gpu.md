@@ -144,7 +144,7 @@ Peak video memory 7.8 to 8.4 GB (card 12.6 GB with everything else), commit 15.3
   under the FreeSync floor (48 Hz) come almost all from there (`perf-cpu`).
 - The GPU's own spikes: p99 19.5 ms and single frames of 30 ms at cuts and fast zooms (streaming, Lumen's surface cache
   catching up). The governor reacts after two frames over; a cut is one frame. Next: those spikes, then the base pass.
-- This build logs the governor's resolution as 100 % throughout (the logging fix earlier came after it), so the
+- This build logs the governor's resolution as 100 % throughout (the logging fix 791fc81d came after it), so the
   "GPU, gov" column is the evidence that it acts: it only differs where the GPU was over budget (zooming).
 
 ## Where the GPU goes now (ProfileGPU on the busy 1965 region, Development, new Ultra)
@@ -162,7 +162,7 @@ Peak video memory 7.8 to 8.4 GB (card 12.6 GB with everything else), commit 15.3
 | Nanite::VisBuffer | 0.4 | 0.9 | | |
 
 - The ground's shader is the biggest single cost, and it grows as the camera rises. `colour` (its owner) wrote a level
-  of detail by metres per pixel (pass5/colour earlier), being measured now, and a build option for variable-rate
+  of detail by metres per pixel (pass5/colour 9a2ad184), being measured now, and a build option for variable-rate
   shading on it.
 - The sea and rivers are drawn as 1.5 M quads of 16 m. Merging the open water into large quads would save most of
   their 0.9 ms (a job for whoever owns `AWbTerrain::BuildWater`; noted, not started).
@@ -177,6 +177,33 @@ Peak video memory 7.8 to 8.4 GB (card 12.6 GB with everything else), commit 15.3
 | both | 12.9 | 14.5 | 14.6 | 15.5 |
 
 Lumen at High saves 1 to 2 ms: a candidate for the High preset (stills first). Fewer card captures change nothing measurable.
+
+## Triangle budgets for crowds and vehicles (16 November)
+
+From the ProfileGPU dumps of the busy 1965 region at 3440 x 1440: the non-Nanite base pass is 13 to 44 draws and
+0.04 to 0.3 M triangles, and Nanite draws the rest (6 to 7 M triangles a frame in all).
+
+- **Vehicles (trains, road vehicles, ships, aircraft) are Nanite** (the importer turns it on for everything but the
+  people). At the game camera Nanite draws a vehicle with a few hundred to a few thousand triangles whatever its
+  source has, so **art-road's 20 to 44 k lorries and 12 to 16 k cars are fine**: their cost is memory (streaming
+  pool, disk) and the number of material slots, not triangles. Budget: up to about 50 k triangles for a road vehicle,
+  80 k for a locomotive, and **at most 6 material slots** (each slot is a shading bin in Nanite's base pass).
+- **People are not Nanite** (vertex-animated). 2,890 triangles at LOD0, with LOD1 (~500) and LOD2 (~140) since
+  art-people's people_lods.sh; the instanced meshes pick the LOD per person on the GPU. Budget: LOD0 at most 3 k,
+  and every figure kind needs its LODs. A figure without LODs, drawn 2,000 times at the default view, costs about
+  6 M triangles in the base pass and the shadow pass: about 1.5 to 2 ms.
+- **Moving instances must pass their previous transforms every frame** (see the motion vectors note: a component
+  with per-instance previous transforms that is updated without them keeps the transform it was added with, and
+  TSR smears it).
+
+## v0.5d (Shipping, main earlier): the gate, busy 1965
+
+3440 x 1440, Ultra, interface on, uncapped, governor off then on: every path averages 61 to 83 fps (close 81,
+default 73, fully out 61, panning 65, zooming 62, platform 82, high street 76, train 76, plane 66). Game thread
+6 to 13 ms, GPU 10.8 to 15.3 ms. Still failing the gate on single frames: 407 of 16,353 frames over 25 ms, worst
+1.2 s once. Those slow frames are not explained by any thread: median 31.6 ms against GPU 12.1, game 11.5,
+render 5.7 ms; so they wait on something else (the present in an uncapped borderless window, or a pipeline state
+being created). The next run measures as the player plays (vsync on, the governor on).
 
 ## Next
 

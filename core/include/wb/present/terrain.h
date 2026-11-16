@@ -18,6 +18,10 @@ public:
     // the parts round the chunks that changed (Map::chunk_unchanged); the result is exactly what
     // build(now) gives. Returns whether anything changed (false: the same surface as before).
     bool update(const Map& now, const Map& older);
+    // Works the surface out again round one map chunk (cx, cy) only (Map::chunks_x/y), from `now`: a caller that
+    // knows which chunks changed (and spreads them over time) calls this for each, and the result is then exactly
+    // what build(now) gives. False (nothing done) when `now` is not the size or backdrop this terrain was built for.
+    bool refresh_chunk(const Map& now, int cx, int cy);
     // The same surface to the bit (for tests).
     bool same_surface(const Terrain& other) const;
 

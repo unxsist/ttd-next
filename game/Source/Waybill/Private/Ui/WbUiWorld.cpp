@@ -796,7 +796,7 @@ namespace WbUiEvents
 	void Push(uint8 Type, uint32 A, uint32 B, uint32 C, uint32 D, int64 Value)
 	{
 		// Only what the interface answers: money at a station (CargoDelivered 6, CargoTransferred 80), first arrivals (81).
-		if (Type == 81) { if (NewsQueue().Num() < 32) { NewsQueue().Add(FEvent{ Type, A, B, C, D, Value }); } return; }
+		if (Type == 81 || Type == 23 || Type == 24) { if (NewsQueue().Num() < 32) { NewsQueue().Add(FEvent{ Type, A, B, C, D, Value }); } return; }
 		if (Type != 6 && Type != 80) { return; }
 		TArray<FEvent>& Q = Queue();
 		if (Q.Num() < 256) { Q.Add(FEvent{ Type, A, B, C, D, Value }); }

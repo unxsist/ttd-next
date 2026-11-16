@@ -184,6 +184,8 @@ private:
 	// the menus
 	FString TravelOptions;
 	FWbUiAction PendingNewGame;   // a new game waiting for its county to be made in its year
+	double BornAt = 0.0;          // night 4: when this world began (a new game asked for before it gets the crash rule)
+	bool bNewGameRulesDone = false;
 	int32 TravelIn = -1;          // frames until the level opens (the curtain is drawn first)
 	uint32 LoadingSerial = 0;     // the load (FWbLoading) whose curtain this world keeps up
 	int32 LoadingFrames = 0;
@@ -191,6 +193,12 @@ private:
 	void CopyToolLine(const struct FWbBuildState& St);
 	/** Quality pass: the model is read at most 8 times a second (or at once when dirty); between, only what moves. */
 	void RefreshMoving(const wb::Snapshot& S);
+	/** Night 4: a depot, shipyard, airport or quay just built says what it is for and offers the next step. */
+	void SayWhatWasBuilt();
+	TSet<FString> KnownDepots;
+	TMap<FString, int32> KnownQuays, KnownAirports;
+	bool bKnownBuilt = false;
+	bool bDemandCamSet = false;
 	double ModelReadAt = -100.0;
 	bool bModelDirty = true;
 	const void* LastModelPlaces = nullptr;
@@ -198,12 +206,15 @@ private:
 	// What ApplyReal spends, by part (books, lines, stations, flows, industries, trains, towns, the rest), logged every 10 s.
 	uint64 ApplyLapAt = 0;
 	const TCHAR* ApplyLapName = TEXT("Start");
-	TMap<FString, double> ApplyLaps;
+	TMap<FString, double> ApplyLaps, ApplyLapWorst;      // summed, and the worst single read of each part (perf-cpu: 18-25 ms spikes)
 	int32 ApplyCalls = 0;
 	void ApplyLap(const TCHAR* Next)
 	{
 		const uint64 Nw = FPlatformTime::Cycles64();
-		ApplyLaps.FindOrAdd(ApplyLapName) += FPlatformTime::ToMilliseconds64(Nw - ApplyLapAt);
+		const double Ms = FPlatformTime::ToMilliseconds64(Nw - ApplyLapAt);
+		ApplyLaps.FindOrAdd(ApplyLapName) += Ms;
+		double& Worst = ApplyLapWorst.FindOrAdd(ApplyLapName);
+		Worst = FMath::Max(Worst, Ms);
 		ApplyLapAt = Nw; ApplyLapName = Next;
 	}   // a train's thing in Ui->Things (UpdateThings), for RefreshMoving
 	void FillSampleToolLine(bool bRefused);

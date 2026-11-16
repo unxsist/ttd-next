@@ -168,6 +168,7 @@ struct FWbVmStock
 	bool bNeedsTender = false;  // an engine with a cab at one end only: it is bought with its tender
 	FString TenderId;           // fleet (quality pass, docs/core/api.md 17.2): the engine's own tender ("" none said)
 	FString Duty, Maker;        // fleet: what it is for (express, local, freight, ...) and who built it, for the filters and the row
+	FString Successor;          // fleet: the model that replaces it ("" none said): "Replaced by ..." on a leaving row
 	// The decades (docs/core/api.md 17.2): when it is sold, how long it lasts, what it runs on.
 	int32 YearFrom = 0, YearTo = 0;    // 0: always, never withdrawn
 	int32 LifeYears = 30, Reliability = 900;
@@ -192,6 +193,7 @@ enum class EWbAct : uint8
 	LineColour,      // A line id, List[0] one of the design system's line colours (the interface keeps it; the simulation has none)
 	Undo,            // the company's newest building command, taken back with its money
 	SendToDepot,     // A vehicle id
+	ShowGap,         // A vehicle id: a lost train; the camera goes to where its track breaks (night 4)
 	SellTrain,       // A vehicle id (in a depot)
 	SendBack,        // A vehicle id: it turns round and runs back to an earlier stop (the way out of a deadlock)
 	Recall,          // A vehicle id: lifted into the nearest depot at once, for the tier's fee
@@ -228,7 +230,10 @@ struct FWbSettings
 	TMap<FName, FKey> Keys;        // only the keys the player changed
 	// Game
 	int32 AutosaveMonths = 3;      // 0 never
-	int32 LineBuilds = 0;          // quality pass: lines built with the line tools, up to 3: the first-time hints teach until then
+	int32 LineBuilds = 0;
+	int32 Language = -1;           // night 4: index into WbLanguages() (0 English, 1 Dutch); -1: not chosen, the computer's language
+	bool bCrashes = true;          // night 4 : the rule a new game starts with
+	bool bGuide = true;            // night 4: the first-game guide (guide's WbUiGuide.cpp)          // quality pass: lines built with the line tools, up to 3: the first-time hints teach until then
 	int32 StartSpeed = 1, Units = 0;   // 0 km/h and metres, 1 mph and yards
 	// Audio
 	int32 Master = 100, Music = 100, Effects = 100, Ambience = 100;   // 100: the mix as the sound designer tuned it (docs/audio.md)
@@ -274,7 +279,7 @@ struct FWbWorldThing
 	FString Alert, AlertWhy;            // the simulation says something is wrong here: a callout, and an arrow at the screen edge when off screen
 	FVector2f MapPos = FVector2f::ZeroVector;   // map metres, for the mini-map and "go there"
 };
-struct FWbVmToolOption { FString Icon, Name, Desc; };
+struct FWbVmToolOption { FString Icon, Name, Desc; int32 YearFrom = 0; };   // YearFrom: not shown before (night 4)
 /** Demand between two places (night 3, docs/core/api.md 19.3 FlowView): who would travel from one to the other, how many
  *  are carried, and whether it is served (0 unserved, 1 served, 2 stuck: some wait and cannot get there). */
 struct FWbVmFlow
@@ -564,7 +569,7 @@ public:
 	bool bTeachDrag = false;
 	FString TeachLine;                  // the first builds: why the tool chose a structure (the profile says it)
 	uint8 TeachKind = 0;
-	bool BuildKey(const FKey& Key);
+	bool BuildKey(const FKey& Key, bool bShift);
 	void DrawToolProfile(const FWbRect& Strip);
 	FWbRect DrawLineStrip(const FWbVmTool& T, float Show);
 	static FWbCol PartColour(uint8 Kind);
@@ -576,6 +581,11 @@ public:
 	void SetBuildMode(const FString& Mode);
 	/** The tools of a mode in bar order (indices into Model.Tools); shared ones not included. */
 	TArray<int32> ModeTools(const FString& Mode) const;
+	/** Night 4 : the first year a tool, or one of its options, can be
+	 *  used (0: always). A tool, a mode without tools and an option are not shown before it. */
+	int32 ToolFrom(const FWbVmTool& T) const;
+	int32 OptionFrom(const FWbVmTool& T, int32 Option) const;
+	bool OptionShown(const FWbVmTool& T, int32 Option) const { return OptionFrom(T, Option) <= Model.Clock.Year; }
 	/** The key a tool answers to: the n-th of its mode (tool.n), land and remove their own. */
 	FString ToolKey(int32 ToolIndex) const;
 	/** The next thing a new player could do: a sentence, the key that starts it and what a click on it does ("tool:<id>",
@@ -599,6 +609,7 @@ public:
 	/** The step the guide shows now ("track", "station.a" ...), "tip:<id>" for an answer, "none" when it is quiet. */
 	FString GuideStepId() const;
 	FString RosterCargo;                // night 3: the cargo whose lorries (ships ...) a non-rail depot lists
+	FString RosterCargoFor;             // the line and duty RosterCargo was chosen for (a new line's cargo opens its list)
 	// quality pass (fleet): the buy window's duty chip, sort and toggles (WbUiPlay.cpp)
 	FString RosterDuty, RosterDutyFor;
 	bool RosterDutyEngine = false, bRosterComing = false, bRosterGone = false;
@@ -625,7 +636,7 @@ public:
 	/** The game sets this to make the main camera follow a vehicle (or stop). */
 	TFunction<void(const FString& VehicleId, bool bOn)> OnFollow;
 	void ShowNews();
-	void ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds = 7.0f);
+	void ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds = 7.0f, const FString& Do = FString());
 	void ShowWhy(const FString& What, const FWbRect* Anchor, const FVector2f* At = nullptr);
 	void ShowTipNow(const FWbRect& R, const FWbTip& T);
 	void OpenMenu(const TArray<FString>& Items, const FWbRect& Anchor, const TCHAR* Tag = TEXT(""));
@@ -728,6 +739,13 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	/** The picture behind the curtain (a saved game's; an era's): a JPG or PNG on disk, empty for none. */
 	void SetLoadingPicture(const FString& Path);
 	TStrongObjectPtr<UTexture2D> LoadingPicture;
+	/** New game, night 4: fleet's showcase games (content/showcase/showcase_<year>.json), a busy company in each era. */
+	struct FShowcase { int32 Year = 0; FString Title, Json, Picture; TStrongObjectPtr<UTexture2D> Tex; };
+	TArray<FShowcase> Showcases;
+	bool bShowcasesRead = false;
+	void ReadShowcases();
+	int32 GameCrashes = -1;       // night 4: the running game's crash rule (snapshot crashes: 1 on, 0 off; -1 no game or no rule)
+	int32 CrashesAsk = -1;        // the player switched it in Settings during a game: the subsystem sends it
 	TStrongObjectPtr<UTexture2D> RegionCardPicture;     // New game: the region card's picture (the era's, until the region is made)
 	FString RegionCardPicturePath;
 	FString LoadingPicturePath;
@@ -884,7 +902,9 @@ private:
 	// toasts, snack, menu, why
 	struct FToast { double At = 0.0; double LeaveAt = -1.0; float Seconds = 9.0f; };
 	TArray<FToast> Toasts;
-	struct FSnack { bool bOn = false; double At = 0.0, LeaveAt = -1.0; float Seconds = 7.0f; FString Icon, Text, Detail, Action, ActionKey; int32 IconKind = 0; } Snack;
+	struct FSnack { bool bOn = false; double At = 0.0, LeaveAt = -1.0; float Seconds = 7.0f; FString Icon, Text, Detail, Action, ActionKey, Do; int32 IconKind = 0; } Snack;
+	/** Night 4: what a snack's button does: "depot:<id>" opens that depot's window to buy; "tool:<id>" takes a tool. */
+	void SnackDo(const FString& Do);
 	struct FMenu { bool bOn = false; TArray<FString> Items; FWbRect Anchor; double At = 0.0; FString Tag, PickTag, Pick; } Menu;
 	struct FWhy { bool bOn = false; FWbVmWhy Data; FWbRect Anchor; bool bAnchor = false; FVector2f At = FVector2f::ZeroVector; double OpenedAt = 0.0; } Why;
 	struct FLabelHit { uint32 Thing = 0; FWbRect R; };

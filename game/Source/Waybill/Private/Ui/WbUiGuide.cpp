@@ -665,8 +665,11 @@ void FWbUi::DrawGuide(float BarTop)
 	const float Show = Anim(AnimId, (!Text.IsEmpty() || bDoneShow) && !bBusy ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	if (Show <= 0.01f) { return; }
 	const bool bStrip = !Tool.IsEmpty() || !LineEdit.IsEmpty();
-	const float Base = BarTop - 8.0f - (bStrip ? 38.0f + 6.0f : 0.0f);
-	const FWbFont FK = FWbFont::Tight(10.0f, 0.04f), FT = FWbFont::W(500, 13.0f), FB = FWbFont::W(500, 12.0f);
+	// One place, whether a tool is in hand or not: a card that jumps when its own click takes the tool lands its old
+	// spot under the pointer on the strip, whose tooltip then covers it.
+	const float Base = BarTop - 8.0f - 38.0f - 6.0f;
+	(void)bStrip;
+	const FWbFont FK = FWbFont::Tight(10.0f, 0.04f), FT = FWbFont::W(500, 14.0f), FB = FWbFont::W(500, 12.0f);
 
 	if (G.bHidden && TipId.IsEmpty())
 	{
@@ -699,15 +702,15 @@ void FWbUi::DrawGuide(float BarTop)
 	const float SkipW = D.TextW(SkipLbl, FB) + 16.0f, ShowW = bShowMe ? D.TextW(ShowLbl, FB) + 16.0f + 4.0f : 0.0f;
 	const float TextW = FMath::Max(D.TextW(ShownText, FT), D.TextW(ShownKicker, FK));
 	const float Wd = FMath::CeilToFloat(FMath::Min(12.0f + 20.0f + 10.0f + TextW + 12.0f + KeyW + ShowW + SkipW + 4.0f + 24.0f + 6.0f, W - 80.0f));
-	const float Ht = 46.0f;
+	const float Ht = 50.0f;   // a little larger than the bars: it is the one thing a newcomer must read
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Base - Ht, Wd, Ht);
 	if (Show < 1.0f) { D.PushXf(FVector2f(0.0f, 4.0f * (1.0f - Show)), 1.0f, FVector2f::ZeroVector, Show); }
 	const uint32 Id = MakeId(TEXT("guide"));
 	BeginSurface(Id, R);
 	bool bHover = false, bHeld = false;
-	const FWbRect CloseR(R.R() - 6.0f - 24.0f, R.Y + 11.0f, 24.0f, 24.0f);
-	const FWbRect SkipR(CloseR.X - 4.0f - SkipW, R.Y + 11.0f, SkipW, 24.0f);
-	const FWbRect ShowR(SkipR.X - ShowW, R.Y + 11.0f, ShowW - 4.0f, 24.0f);
+	const FWbRect CloseR(R.R() - 6.0f - 24.0f, R.Y + 13.0f, 24.0f, 24.0f);
+	const FWbRect SkipR(CloseR.X - 4.0f - SkipW, R.Y + 13.0f, SkipW, 24.0f);
+	const FWbRect ShowR(SkipR.X - ShowW, R.Y + 13.0f, ShowW - 4.0f, 24.0f);
 	const bool bOnButtons = CloseR.Contains(In.Mouse) || SkipR.Contains(In.Mouse) || (bShowMe && ShowR.Contains(In.Mouse));
 	// The card's own click only off its buttons: a press it took would never reach Show me, Skip or close.
 	const bool bClicked = !bOnButtons && Click(Id, R, &bHover, &bHeld);
@@ -717,15 +720,15 @@ void FWbUi::DrawGuide(float BarTop)
 	if (bHover && !bOnButtons && !Do.IsEmpty()) { D.Fill(R.Inset(1.0f), P->Hover, 6.0f); }
 	Mark(TEXT("guide"), R);
 	float X = R.X + 12.0f;
-	Ico(bDoneShow ? FString(TEXT("check")) : IconOr(TEXT("hint"), TEXT("why")), X, R.Y + 13.0f, 20.0f, bDoneShow ? P->Pos : P->AccentText);
+	Ico(bDoneShow ? FString(TEXT("check")) : IconOr(TEXT("hint"), TEXT("why")), X, R.Y + 15.0f, 20.0f, bDoneShow ? P->Pos : P->AccentText);
 	X += 30.0f;
-	D.TextBox(X, R.Y + 5.0f, 14.0f, ShownKicker, FK, bDoneShow ? P->Pos : P->AccentText);
+	D.TextBox(X, R.Y + 6.0f, 14.0f, ShownKicker, FK, bDoneShow ? P->Pos : P->AccentText);
 	const float Tw = FMath::Min(D.TextW(ShownText, FT), Wd - (X - R.X) - KeyW - ShowW - SkipW - 40.0f);
-	D.PushClip(FWbRect(X, R.Y + 18.0f, Tw + 2.0f, 24.0f));
-	D.TextBox(X, R.Y + 20.0f, 20.0f, ShownText, FT, P->Text);
+	D.PushClip(FWbRect(X, R.Y + 19.0f, Tw + 2.0f, 28.0f));
+	D.TextBox(X, R.Y + 21.0f, 22.0f, ShownText, FT, P->Text);
 	D.PopClip();
 	X += Tw + 12.0f;
-	if (KeyW > 0.0f) { KeyChip(X, R.Y + 21.0f, Key); }
+	if (KeyW > 0.0f) { KeyChip(X, R.Y + 24.0f, Key); }
 	bool bShowClicked = false, bSkipClicked = false, bCloseClicked = false;
 	if (!bDoneShow)
 	{

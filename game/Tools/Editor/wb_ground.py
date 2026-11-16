@@ -71,13 +71,21 @@ float tSat = Tune4.a, tDebug = Tune5.x, tLaneW = Tune5.y, tWarp = Tune5.z, tFlow
 // does: field borders blend wider and wander off the 8 m tile steps, and neighbouring fields differ less in tone and colour.
 float farF = saturate((px - Tune6.y) / max(Tune6.z, 0.01)) * Tune6.x;
 
+// Level of detail (with perf-gpu, 15 Nov): what is finer than a pixel is not worked out. px is smooth over the screen, so
+// these branches are coherent and cost nothing; past each band the term's average stands in for it.
+// The bands are Tune7.xyz (metres a pixel; tune ground.lod_px1..3), Tune7.w > 0.5 turns them on (tune ground.lod).
+bool lodOn = Tune7.w > 0.5;
+bool lod1 = lodOn && px > Tune7.x;      // the 0.6 m detail (noise at 0.57 m, the ragged border, garden flecks) is sub-pixel
+bool lod2 = lodOn && px > Tune7.y;      // one grass photograph instead of two blended
+bool lod3 = lodOn && px > Tune7.z;      // no detail normals or ORM from the photographs; one layer where one covers the pixel
+
 // slow noises everything shares
 float n150 = fn.noise(m / 151.0 + 3.1);
 float n47 = fn.fbm(m / 47.0 + 3.7);
 float n17 = fn.fbm(m / 17.0 + 1.3);
-float n5 = fn.noise(m / 5.3 + 9.0);
-float n2 = fn.noise(m / 1.9 + 21.0);
-float n06 = fn.noise(m / 0.57 + 5.0);
+float n5 = (lodOn && px > 6.0) ? 0.5 : fn.noise(m / 5.3 + 9.0);
+float n2 = (lodOn && px > 2.5) ? 0.5 : fn.noise(m / 1.9 + 21.0);
+float n06 = lod1 ? 0.5 : fn.noise(m / 0.57 + 5.0);
 
 // ================================================================ what is near (true position: built things stay where they are)
 int maxi = int(KindRect.w) - 1;
@@ -108,8 +116,12 @@ if (k0.b > 0.004 && k0.b < 0.996)
 // (long sweeps of a metre over thirty, a little at twelve metres, a ragged few centimetres: AWbGroundCover grows its plants by the same numbers)
 float2 warpLow = float2(fn.noise(m * 0.031), fn.noise(m * 0.031 + 37.0)) - 0.5;
 float2 warpMid = float2(fn.noise(m * 0.085 + 11.0), fn.noise(m * 0.085 + 71.0)) - 0.5;
-float2 warpFine = (float2(fn.noise(m * 0.41 + 5.0), fn.noise(m * 0.41 + 31.0)) - 0.5) * 0.45
-                + (float2(fn.noise(m * 1.7 + 5.0), fn.noise(m * 1.7 + 31.0)) - 0.5) * 0.2;
+float2 warpFine = float2(0.0, 0.0);
+if (!lodOn || px < 2.5)
+{
+    warpFine = (float2(fn.noise(m * 0.41 + 5.0), fn.noise(m * 0.41 + 31.0)) - 0.5) * 0.45;
+    if (!lod1) { warpFine += (float2(fn.noise(m * 1.7 + 5.0), fn.noise(m * 1.7 + 31.0)) - 0.5) * 0.2; }
+}
 float2 warp = warpLow * 2.4 + warpMid * 0.9 + warpFine;
 float2 laneWarp = (warpLow * 2.2 + warpMid * 0.5 + warpFine * 0.5) * saturate(1.0 - built * 1.5) * smoothstep(2.0, 6.0, trackD) * tWarp;
 warp *= tWarp * saturate(1.0 - built * 1.5) * smoothstep(0.5, 3.5, barrier) * smoothstep(1.5, 5.0, trackD);
@@ -125,7 +137,7 @@ warp += (warpLow * 7.0 + warpMid * 2.5) * farF;          // far up: no stair-ste
 float outside = saturate(max(max(-m.x, m.x - MapSize), max(-m.y, m.y - MapSize)) / 40.0);
 warp += ((float2(fn.noise(m / 61.0 + 3.0), fn.noise(m / 61.0 + 19.0)) - 0.5) * 38.0 + (float2(fn.noise(m / 19.0 + 7.0), fn.noise(m / 19.0 + 23.0)) - 0.5) * 11.0) * outside;
 float2 t = t0 + warp * float2(1.0, -1.0) * 100.0 * KindRect.z * KindRect.w - 0.5;
-t += (float2(n06, fn.noise(m / 0.57 + 45.0)) - 0.5) * 0.24;            // a little raggedness at every border, built or not
+if (!lod1) { t += (float2(n06, fn.noise(m / 0.57 + 45.0)) - 0.5) * 0.24; }            // a little raggedness at every border, built or not
 int2 ti = int2(floor(t));
 float2 tf = t - floor(t);
 int2 c0 = clamp(ti, 0, maxi), c1 = clamp(ti + 1, 0, maxi);
@@ -142,7 +154,7 @@ float roadD = GroundB.SampleLevel(GroundBSampler, guv + laneWarp * float2(1.0, -
 // character: x long (0 grazed short .. 1 hay), y lush, z flowers, w worn patches
 int kinds[4], rawk[4];
 float ids[4], lw[4];
-float wG = 0.0, gTone = 0.0, gDate = 0.0, gPasture = 0.0, gMeadow = 0.0, gStreet = 0.0;
+float wG = 0.0, gTone = 0.0, gDate = 0.0, gPasture = 0.0, gMeadow = 0.0, gStreet = 0.0, gGarden = 0.0;
 float4 gp = 0.0;
 for (int q = 0; q < 4; q++)
 {
@@ -174,6 +186,7 @@ for (int q = 0; q < 4; q++)
         gPasture += (k == 2 ? ws[q] : 0.0);
         gMeadow += (k == 1 ? ws[q] : 0.0);
         gStreet += (k == 11 ? ws[q] : 0.0);
+        gGarden += (k == 15 ? ws[q] : 0.0);
     }
     else
     {
@@ -187,7 +200,7 @@ for (int a = 1; a < 4; a++)
         if (lw[a] > 0.0 && lw[b] > 0.0 && ids[a] == ids[b]) { lw[b] += lw[a]; lw[a] = 0.0; }
     }
 }
-if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; }
+if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; gGarden /= wG; }
 gTone = lerp(gTone, 0.5, outside * 0.75);
 gDate = lerp(gDate, 0.5, outside * 0.75);
 float shp = lerp(4.0, 1.0, farF);          // far up, borders blend over more of the kind map (colour: softer, so a field edge at an angle does not show the 8 m tiles from 1 to 3 km)
@@ -196,21 +209,40 @@ float wsum = wGs;
 for (int q2 = 0; q2 < 4; q2++) { lw[q2] = pow(max(lw[q2], 0.0), shp); wsum += lw[q2]; }
 wGs /= wsum;
 for (int q3 = 0; q3 < 4; q3++) { lw[q3] /= wsum; }
+if (lod3)
+{
+    // far up, where one kind covers nine tenths of a pixel, only that one is worked out
+    int best = -1;
+    float mx = wGs;
+    for (int q4 = 0; q4 < 4; q4++) { if (lw[q4] > mx) { mx = lw[q4]; best = q4; } }
+    if (mx > 0.9)
+    {
+        wGs = best < 0 ? 1.0 : 0.0;
+        for (int q5 = 0; q5 < 4; q5++) { lw[q5] = q5 == best ? 1.0 : 0.0; }
+    }
+}
 
 // ================================================================ the photographs everything is made of
 // Grass: the photographed meadow, and the same tile again turned and 2.6 times larger where a soft mask says so (no grid of repeats).
 float2 cvG = COVER[S_GRASS];
 float2 uvG = m / cvG;
 float3 gD = WB_D(uvG, S_GRASS, mdx / cvG, mdy / cvG);
-float2 gNt = WB_N(uvG, S_GRASS, mdx / cvG, mdy / cvG);
-float3 gO = WB_O(uvG, S_GRASS, mdx / cvG, mdy / cvG);
+float2 gNt = float2(0.0, 0.0);
+float3 gO = float3(1.0, 0.85, 0.0);
+if (!lod3) { gNt = WB_N(uvG, S_GRASS, mdx / cvG, mdy / cvG); gO = WB_O(uvG, S_GRASS, mdx / cvG, mdy / cvG); }
 float2 bx = float2(0.848, 0.530), by = float2(-0.530, 0.848);
 float2 cvG2 = cvG * 2.6;
 float2 uvG2 = float2(dot(m, bx), dot(m, by)) / cvG2 + 0.37;
 float2 g2x = float2(dot(mdx, bx), dot(mdx, by)) / cvG2, g2y = float2(dot(mdy, bx), dot(mdy, by)) / cvG2;
-float3 gD2 = WB_D(uvG2, S_GRASS, g2x, g2y);
-float2 gN2t = WB_N(uvG2, S_GRASS, g2x, g2y);
-float mix2 = smoothstep(0.40, 0.60, fn.noise(m / 11.0 + 4.0));
+float3 gD2 = gD;
+float2 gN2t = gNt;
+float mix2 = 0.0;
+if (!lod2)
+{
+    gD2 = WB_D(uvG2, S_GRASS, g2x, g2y);
+    gN2t = lod3 ? float2(0.0, 0.0) : WB_N(uvG2, S_GRASS, g2x, g2y);
+    mix2 = smoothstep(0.40, 0.60, fn.noise(m / 11.0 + 4.0));
+}
 float3 grassD = lerp(gD, gD2, mix2);
 float2 grassN = lerp(float2(gNt.x, -gNt.y), gN2t.x * bx - gN2t.y * by, mix2);       // map axes (east, north)
 // ... and nine times larger: only its light and dark, the mottle of a real field seen from the air.
@@ -296,7 +328,7 @@ float2 cvU = COVER[S_LUSH];
 float2 uvU = float2(dot(m, ox), dot(m, oy)) / cvU;
 float2 ugx = float2(dot(mdx, ox), dot(mdx, oy)) / cvU, ugy = float2(dot(mdy, ox), dot(mdy, oy)) / cvU;
 float3 luD = WB_D(uvU, S_LUSH, ugx, ugy);
-float2 luNt = WB_N(uvU, S_LUSH, ugx, ugy);
+float2 luNt = lod3 ? float2(0.0, 0.0) : WB_N(uvU, S_LUSH, ugx, ugy);
 float2 luN = luNt.x * ox - luNt.y * oy;
 // The large-scale unevenness of everything, from the weathering library (4 m and 11 m, never one size alone); its green channel is puddle shapes.
 float2 xw1 = m / 4.0, xw2 = float2(dot(m, bx), dot(m, by)) / 11.0 + 0.3;
@@ -319,8 +351,11 @@ if (gPasture > 0.01)
     float3 qD = WB_D(m / cvQ + 0.11, S_PASTURE, mdx / cvQ, mdy / cvQ);
     float2 qN = WB_N(m / cvQ + 0.11, S_PASTURE, mdx / cvQ, mdy / cvQ);
     float2 cvQ2 = cvQ * 2.3;
-    float3 qD2 = WB_D(float2(dot(m, ex), dot(m, ey)) / cvQ2, S_PASTURE, float2(dot(mdx, ex), dot(mdx, ey)) / cvQ2, float2(dot(mdy, ex), dot(mdy, ey)) / cvQ2);
-    qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 13.0 + 8.0)));
+    if (!lod2)
+    {
+        float3 qD2 = WB_D(float2(dot(m, ex), dot(m, ey)) / cvQ2, S_PASTURE, float2(dot(mdx, ex), dot(mdx, ey)) / cvQ2, float2(dot(mdy, ex), dot(mdy, ey)) / cvQ2);
+        qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 13.0 + 8.0)));
+    }
     grassD = lerp(grassD, lerp(qD, luD, lushM * 0.35) * float3(0.95, 1.07, 0.90), gPasture);
     grassN = lerp(grassN, float2(qN.x, -qN.y), gPasture);
 }
@@ -331,8 +366,11 @@ if (gMeadow > 0.01)
     float3 qD = WB_D(m / cvQ + 0.43, S_MEADOW, mdx / cvQ, mdy / cvQ);
     float2 qN = WB_N(m / cvQ + 0.43, S_MEADOW, mdx / cvQ, mdy / cvQ);
     float2 cvQ2 = cvQ * 2.3;
-    float3 qD2 = WB_D(float2(dot(m, ox), dot(m, oy)) / cvQ2, S_MEADOW, float2(dot(mdx, ox), dot(mdx, oy)) / cvQ2, float2(dot(mdy, ox), dot(mdy, oy)) / cvQ2);
-    qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 14.0 + 28.0)));
+    if (!lod2)
+    {
+        float3 qD2 = WB_D(float2(dot(m, ox), dot(m, oy)) / cvQ2, S_MEADOW, float2(dot(mdx, ox), dot(mdx, oy)) / cvQ2, float2(dot(mdy, ox), dot(mdy, oy)) / cvQ2);
+        qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 14.0 + 28.0)));
+    }
     grassD = lerp(grassD, lerp(qD, luD, lushM * 0.3), gMeadow * flowering);
     grassN = lerp(grassN, float2(qN.x, -qN.y), gMeadow * flowering);
 }
@@ -405,6 +443,40 @@ if (wDet > 0.01)
 gCol *= detGain;
 gNrm += detN;
 float gVeg = 1.0 - mole;
+// colour (quality pass): back gardens are a mosaic, not one lawn: plots of about 5 x 3.5 m, each a lawn in its own tone,
+// a vegetable bed in rows, a flower bed or a path; from 900 m it reads as the speckle real back gardens have
+if (gGarden > 0.01)
+{
+    float2 gc = floor(m / float2(5.0, 3.5));
+    float gh = fn.hash(gc + 11.0);
+    float3 bed = eD * float3(0.62, 0.52, 0.42);
+    float3 gm = gCol * (0.90 + 0.22 * fn.hash(gc + 4.0));                                   // a lawn, each its own green
+    if (gh < 0.20)
+    {
+        float row = smoothstep(0.25, 0.55, abs(frac(m.x / 0.6 + gh * 9.0) - 0.5) * 2.0);     // vegetables in rows
+        gm = lerp(bed, gCol * float3(0.70, 0.95, 0.68), row * 0.85);
+    }
+    else if (gh < 0.40)
+    {
+        // a lawn edged with borders: about a metre of leaf along the plot's sides, flecked with flowers (small and sparse,
+        // a few colours per border, never solid blocks of colour)
+        float2 pf = frac(m / float2(5.0, 3.5)) * float2(5.0, 3.5);
+        float border = 1.0 - smoothstep(0.7, 1.1, min(min(pf.x, 5.0 - pf.x), min(pf.y, 3.5 - pf.y)) + (n06 - 0.5) * 0.3);
+        float3 leaf = lerp(bed, gCol * float3(0.70, 0.85, 0.62), 0.75);
+        float pk = fn.hash(floor(m * 6.5) + 3.0 + gh * 17.0);
+        float fleck = lod1 ? 0.15 : step(0.70, pk) * smoothstep(0.45, 0.7, fn.noise(m * 1.7 + gh * 31.0));
+        float pc = fn.hash(gc + floor(pk * 3.0) + 41.0) * 5.0;
+        float3 fc = pc < 1.0 ? float3(0.42, 0.06, 0.05) : pc < 2.0 ? float3(0.55, 0.42, 0.06) : pc < 3.0 ? float3(0.52, 0.24, 0.32)
+                  : pc < 4.0 ? float3(0.55, 0.53, 0.48) : float3(0.24, 0.12, 0.34);
+        gm = lerp(gm, lerp(leaf, fc, fleck * Flowers), border);
+    }
+    else if (gh < 0.45)
+    {
+        gm = float3(0.30, 0.27, 0.23) * (0.9 + 0.2 * n06);                                    // a path, a yard of flags or concrete
+    }
+    gCol = lerp(gCol, gm, gGarden);
+    gVeg *= 1.0 - gGarden * step(gh, 0.20) * 0.8;
+}
 
 // ================================================================ fields and hard ground, layer by layer
 float3 col = gCol * wGs;
@@ -649,6 +721,11 @@ for (int L = 0; L < 4; L++)
             // the floor is seen as the canopy over it: dark, mottled crowns, their shade in the hollows between them.
             float canopyF = saturate((px - Tune6.w) / max(Tune6.w * 0.8, 0.01));
             float3 canopy = float3(0.046, 0.074, 0.026) * (0.72 + 0.56 * n17) * lerp(1.10, 0.80, smoothstep(0.35, 0.75, n5));          // the crowns' sunlit green, not their shade
+            // colour (lush, night 4): a living wood from the air is many greens, crown by crown: fresh yellow-green, deep
+            // blue-green, now and then a copper beech; not one dark olive
+            float crownH = fn.noise(m / 9.0 + 3.3);
+            canopy *= lerp(float3(0.88, 1.12, 0.72), float3(1.02, 1.08, 1.12), smoothstep(0.3, 0.7, crownH)) * float3(0.92, 1.10, 0.86);
+            canopy = lerp(canopy, float3(0.060, 0.030, 0.022), step(0.93, fn.hash(floor(m / 11.0) + 7.0)) * 0.7);
             lc = lerp(lc, canopy, canopyF);
             ln *= 1.0 - canopyF * 0.6;
         }
@@ -964,7 +1041,7 @@ TERRAIN_INPUTS = [
     ("Wx", "Texture2D"), ("KindRect", "float4"), ("GroundRect", "float4"), ("TexD", "Texture2DArray"), ("TexN", "Texture2DArray"), ("TexO", "Texture2DArray"),
     ("GrassTint", "float3"), ("GrassDry", "float"), ("CropGrowth", "float"), ("CropRipe", "float"), ("Stubble", "float"), ("RapeBloom", "float"),
     ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("Year", "float"), ("NormalStrength", "float"), ("MapSize", "float"),
-    ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"), ("Tune6", "float4"),
+    ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"), ("Tune6", "float4"), ("Tune7", "float4"),
 ]
 TERRAIN_OUTPUTS = [("ONormal", "float3"), ("ORough", "float"), ("OAO", "float"), ("OVeg", "float"), ("OSnowScale", "float")]
 
@@ -1041,6 +1118,15 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     S = unreal.MaterialSamplerType
     # rail (site fit): the land's material is also put on a road bridge's carriageway (an instanced, Nanite mesh), so the lane runs over it
     g = Graph(MAT, "M_Terrain", tangent_space_normal=False, used_with_static_lighting=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
+    # perf (colour with perf-gpu): the ground's shading rate. Most of the frame is ground and its detail is soft at the game
+    # camera, so a coarser rate (variable rate shading, 2x2: one shade for four pixels) may cost little to the eye.
+    # WB_TERRAIN_SHADING_RATE = 1x1 (default) | 1x2 | 2x1 | 2x2, for an A/B in one material build.
+    rate = os.environ.get("WB_TERRAIN_SHADING_RATE", "1x1").upper().replace("X", "X")
+    if rate != "1X1":
+        try:
+            g.mat.set_editor_property("shading_rate", getattr(unreal.MaterialShadingRate, "MSR_" + rate))
+        except Exception as e:
+            print(f"wb_ground: shading rate {rate} not set: {e}")
     black = unreal.load_asset("/Engine/EngineResources/Black")
     wx = import_texture(os.path.normpath(os.path.join(weather_dir, "packed", "wx_macro.png")), f"{TEX}/Weather", "T_wx_macro", "mask")
     nodes = {
@@ -1069,7 +1155,7 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
         import wb_weather
         wx_mpc = wb_weather.build_mpc()
     nodes["Year"] = g.mpc(wx_mpc, "WxYear")
-    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0.25)}
+    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0.25), "Tune7": (0.6, 1.5, 4.0, 1.0)}
     for name, value in defaults.items():
         nodes[name] = (g.vector(name, value), "RGBA")
     inputs = []

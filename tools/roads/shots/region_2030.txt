@@ -1,0 +1,8 @@
+# roads-engine: the 2030 region (world's save, seed 3): Highmarsh's centre, its arterial west along the river, the
+# motorway's end and its run south-west, a curving country road. Map metres (tile x 8 + 4).
+shot city     dur=8  look=27572,24956 dist=160 bearing=30 pitch=32 fov=15 blur=0.8
+shot arterial dur=8  look=26900,25050>26700,25080 dist=220 bearing=10 pitch=34 fov=15 blur=0.8
+shot mwend    dur=8  look=26684,25084 dist=260 bearing=60 pitch=36 fov=15 blur=0.9
+shot mway     dur=8  look=26244,25524 dist=180 bearing=100 pitch=30 fov=15 blur=0.8
+shot mwfar    dur=6  look=26244,25524 dist=700 bearing=100 pitch=45 fov=15 blur=1
+shot country  dur=8  look=25884,24484 dist=220 bearing=40 pitch=34 fov=15 blur=0.8

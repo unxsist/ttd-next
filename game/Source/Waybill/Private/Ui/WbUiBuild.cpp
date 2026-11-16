@@ -47,23 +47,45 @@ const TCHAR* FWbUi::PartName(uint8 Kind)
 	return Kind < UE_ARRAY_COUNT(Names) ? Names[Kind] : TEXT("");
 }
 
-bool FWbUi::BuildKey(const FKey& Key)
+bool FWbUi::BuildKey(const FKey& Key, bool bShift)
 {
-	// With a line tool in hand its keys are its own (W shape, E height, G gradient, PgUp / PgDn the end, F the fix), also
-	// mid-drag; every other key stays the camera's.
+	// Night 4 (docs/ui/keys.md): a tool's keys are letters nothing else uses: T turn or shape, K height (Shift: gradient),
+	// M double track (Shift: signals with it), Tab the tool's next choice, PgUp / PgDn the end, Enter the fix. The camera's
+	// W A S D, Q E, R F, Z X and G are never taken, so it moves while a tool is in hand.
+	if (Tool.IsEmpty() || !OnBuildKey || bDemo) { return false; }
 	const bool bTrack = Tool == TEXT("track"), bRoad = Tool == TEXT("road");
-	if ((!bTrack && !bRoad) || !OnBuildKey || bDemo) { return false; }
-	if (bRoad && KeyIs(Key, TEXT("opt.1"))) { SetTool(Tool, ToolOption == 1 ? 0 : 1); return true; }      // street or main road
+	static const TCHAR* const Turnable[] = { TEXT("station"), TEXT("depot"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"), TEXT("water.quay"), TEXT("water.shipyard"), TEXT("water.lock"), TEXT("air.airport") };
+	bool bTurnable = false;
+	for (const TCHAR* Tn : Turnable) { bTurnable |= Tool == Tn; }
 	if (KeyIs(Key, TEXT("build.shape")))
 	{
-		if (bTrack) { SetTool(Tool, (FMath::Clamp(ToolOption, 0, 2) + 1) % 3); }
-		else { OnBuildKey(TEXT("shape")); }
-		return true;
+		if (bTrack) { SetTool(Tool, (FMath::Clamp(ToolOption, 0, 2) + 1) % 3); return true; }
+		if (bRoad) { OnBuildKey(TEXT("shape")); return true; }
+		if (bTurnable) { OnBuildKey(TEXT("turn")); return true; }
+		return false;
 	}
-	if (bTrack && KeyIs(Key, TEXT("build.height"))) { OnBuildKey(TEXT("height")); return true; }
-	if (bTrack && KeyIs(Key, TEXT("build.grade"))) { OnBuildKey(TEXT("grade")); return true; }
-	if (bTrack && ToolLine.Tracks > 0 && KeyIs(Key, TEXT("build.tracks"))) { OnBuildKey(TEXT("tracks")); return true; }
-	if (bTrack && ToolLine.SignalEvery >= 0 && KeyIs(Key, TEXT("build.signals"))) { OnBuildKey(TEXT("signals")); return true; }
+	if (bTrack && KeyIs(Key, TEXT("build.height"))) { OnBuildKey(bShift ? TEXT("grade") : TEXT("height")); return true; }
+	if (bTrack && KeyIs(Key, TEXT("build.tracks")))
+	{
+		if (bShift && ToolLine.SignalEvery >= 0) { OnBuildKey(TEXT("signals")); return true; }
+		if (!bShift && ToolLine.Tracks > 0) { OnBuildKey(TEXT("tracks")); return true; }
+		return false;
+	}
+	if (KeyIs(Key, TEXT("build.option")))
+	{
+		for (const FWbVmTool& T : Model.Tools)
+		{
+			if (T.Id != Tool) { continue; }
+			if (bTrack || T.Options.Num() < 2) { return false; }
+			for (int32 Step = 1; Step <= T.Options.Num(); ++Step)
+			{
+				const int32 Next = (ToolOption + Step) % T.Options.Num();
+				if (OptionShown(T, Next)) { if (Next != ToolOption) { SetTool(Tool, Next); } return true; }
+			}
+			return true;
+		}
+		return false;
+	}
 	if (ToolLine.bDragging && KeyIs(Key, TEXT("build.raise"))) { OnBuildKey(TEXT("raise")); return true; }
 	if (ToolLine.bDragging && KeyIs(Key, TEXT("build.lower"))) { OnBuildKey(TEXT("lower")); return true; }
 	if (ToolLine.bOn && ToolLine.Fixes.Num() > 0 && KeyIs(Key, TEXT("build.fix"))) { OnBuildKey(TEXT("fix")); return true; }
@@ -89,7 +111,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 	{
 		// The road: what kind (the tool's option) and how it finds its way.
 		const bool bMain = ToolOption == 1;
-		Chips.Add({ IconOr(TEXT("road_piece"), TEXT("road")), bMain ? TEXT("Main road") : TEXT("Street"), KeyText(TEXT("opt.1")),
+		Chips.Add({ IconOr(TEXT("road_piece"), TEXT("road")), bMain ? TEXT("Main road") : TEXT("Street"), KeyText(TEXT("build.option")),
 			TEXT("Kind of road"), TEXT("A street is what towns build; a main road is wider, for traffic between towns."), TEXT("class") });
 		Chips.Add({ IconOr(L.bBendLate ? TEXT("bend_late") : TEXT("bend_first"), TEXT("road")), L.bBendLate ? TEXT("Slant first") : TEXT("Straight first"), KeyText(TEXT("build.shape")),
 			TEXT("Shape of the road"), TEXT("Straight first runs straight on, then turns toward the pointer; slant first turns at once. The road goes round houses and water and joins the streets either way."), TEXT("shape") });
@@ -106,11 +128,11 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		}
 		if (L.SignalEvery >= 0)
 		{
-			Chips.Add({ IconOr(TEXT("signals"), TEXT("track")), L.SignalEvery > 0 ? FString::Printf(TEXT("Signals every %d"), L.SignalEvery) : FString(TEXT("No signals")), KeyText(TEXT("build.signals")),
+			Chips.Add({ IconOr(TEXT("signals"), TEXT("track")), L.SignalEvery > 0 ? FString::Printf(TEXT("Signals every %d"), L.SignalEvery) : FString(TEXT("No signals")), TEXT("Shift+") + KeyText(TEXT("build.tracks")),
 				TEXT("Signals laid with the track"), TEXT("Every so many pieces a signal, so trains can follow each other; on double track each line runs one way, on the left. The key steps through none, 8, 4 and 16."), TEXT("signals") });
 		}
 		const int32 OneIn = 8 * FMath::Max(L.GradeTiles, 1);
-		Chips.Add({ IconOr(TEXT("gradient"), TEXT("track")), FString::Printf(TEXT("1 in %d"), OneIn), KeyText(TEXT("build.grade")),
+		Chips.Add({ IconOr(TEXT("gradient"), TEXT("track")), FString::Printf(TEXT("1 in %d"), OneIn), TEXT("Shift+") + KeyText(TEXT("build.height")),
 			TEXT("Steepest gradient"), TEXT("How steep the line may climb: 1 in 8 is the steepest a train manages, 1 in 16 gentler, 1 in 32 gentle enough for any train at speed."), TEXT("grade") });
 	}
 	// ---- the readout as runs of text

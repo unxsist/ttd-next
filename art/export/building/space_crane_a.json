@@ -1,0 +1,85 @@
+{
+ "id": "space_crane_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.8627,
+   -2.8627,
+   -1.55
+  ],
+  "max": [
+   2.87,
+   2.8627,
+   73.0
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "nozzle": [
+   0.0,
+   0.0,
+   -1.55
+  ],
+  "vent_s1": [
+   2.9,
+   0.0,
+   42.5
+  ],
+  "vent_s2": [
+   2.35,
+   0.0,
+   57.5
+  ],
+  "tip": [
+   0.0,
+   0.0,
+   73.0
+  ]
+ },
+ "tris": 29022,
+ "materials": [
+  "m_air_paint_crane",
+  "m_air_composite_crane",
+  "m_air_metal_hot_crane",
+  "nosnow_under"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2079340,
+ "problems": [],
+ "notes": "The Crane launcher standing: two stages, 73 m, origin at the base of the aft skirt on the axis (it stands on space_pad_a's anchor 'rocket'). Engine bells hang 1.55 m below the origin (anchor nozzle). Anchors vent_s1 and vent_s2 vent oxygen while it stands fuelled; tip is the nose. Made by art/blender/space (night 4, the first look at space). Placed by the engine (AWbSpace), not by the simulation.",
+ "wmask": {
+  "file": "space_crane_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 15.0,
+  "coverage": 0.407,
+  "area_m2": 1907.8,
+  "borrowed_faces": 2184,
+  "seconds": 42.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.31,
+   0.063,
+   0.078,
+   0.687
+  ]
+ },
+ "made_by": "art/blender/space",
+ "age": 0.5,
+ "suggested_age": 0.5,
+ "height_m": 73.0
+}

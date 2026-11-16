@@ -197,6 +197,7 @@ void AWbWeather::Publish()
 	P->SetScalarParameterValue(TEXT("WxStreakVary"), T.F(TEXT("wx.streak_vary"), 1.0f));
 	P->SetScalarParameterValue(TEXT("WxNearBreak"), T.F(TEXT("wx.near_break"), 1.0f));
 	P->SetScalarParameterValue(TEXT("WxInstGain"), T.F(TEXT("wx.inst_gain"), 1.0f));   // colour: no two buildings alike
+	P->SetScalarParameterValue(TEXT("WxPaintDebug"), T.F(TEXT("wx.paint_debug"), 0.0f));   // colour: 1 shows the paint codes in flat colours
 	const double North = FMath::DegreesToRadians(T.F(TEXT("wx.north"), 0.0f));
 	P->SetVectorParameterValue(TEXT("WxNorth"), FLinearColor(float(FMath::Sin(North)), float(FMath::Cos(North)), 0.0f, 0.0f));     // map axes: x east, y north
 	P->SetVectorParameterValue(TEXT("WxGainA"), T.C(TEXT("wx.gain_a"), FLinearColor(1.0f, 1.0f, 1.0f, 1.0f)));

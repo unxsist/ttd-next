@@ -134,8 +134,19 @@ def paint_hlsl():
     n = len(rows)
     return (
         "float3 C = VC;\n"
-        "if (PaintEra < 0.0) { return C; }\n"
         "float b = round(VA * 255.0);\n"
+        "if (Dbg > 0.5) {\n"
+        "  // debug (wx.paint_debug 1): a coded surface on an asset with a paint era in a flat colour per group; coded but no\n"
+        "  // era: magenta; not coded: dark grey. One frame shows whether the codes and the eras reach the pixel.\n"
+        "  bool coded = %s;\n"
+        "  if (!coded) { return float3(0.03, 0.03, 0.03); }\n"
+        "  if (PaintEra < 0.0) { return float3(1.0, 0.0, 1.0); }\n"
+        "  float kd = %s; float gd = floor(kd / 8.0);\n"
+        "  float hd = frac(gd * 0.137 + 0.05) * 6.0;\n"
+        "  return saturate(float3(abs(hd - 3.0) - 1.0, 2.0 - abs(hd - 2.0), 2.0 - abs(hd - 4.0)));\n"
+        "}\n"
+        "if (PaintEra < 0.0) { return C; }\n"
+        % (("b >= 8.0 && b <= 247.0" if step == 1 else "b >= 15.0 && b <= 239.0"), ("255.0 - b" if step == 1 else "round((255.0 - b) * 0.5)"))
         + decode[0] +
         "static const float3 Pal[%d] = { " % n + ", ".join(rows) + " };\n"
         + decode[1] +
@@ -360,7 +371,7 @@ def import_mask(png, asset_id, category, size):
 def build_mpc():
     mpc, _ = get_or_create("MPC_Weather", MAT, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     scalars = {"WxDampGlobal": 0.0, "WxAgeBias": 0.0, "WxAgeOverride": -1.0, "WxSootOverride": -1.0, "WxOff": 0.0, "WxDetail": 1.0, "WxLodBias": 0.5,
-               "WxMossPatch": 0.6, "WxStreakVary": 1.0, "WxNearBreak": 1.0, "WxYear": 1905.0, "WxInstGain": 1.0}
+               "WxMossPatch": 0.6, "WxStreakVary": 1.0, "WxNearBreak": 1.0, "WxYear": 1905.0, "WxInstGain": 1.0, "WxPaintDebug": 0.0}
     # WxNorth: the horizontal direction away from the sun, in map axes (x east, y north).
     vectors = {"WxNorth": (0.0, 1.0, 0.0, 0.0), "WxGainA": (1.0, 1.0, 1.0, 1.0), "WxGainB": (1.0, 1.0, 1.0, 1.0)}
     mpc.set_editor_property("scalar_parameters", [struct(unreal.CollectionScalarParameter, parameter_name=k, default_value=v) for k, v in scalars.items()])

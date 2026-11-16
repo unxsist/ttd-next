@@ -55,6 +55,9 @@ script="$out/script.txt"
       echo "tool none"; echo "jshot s_place_$k"
       echo "console CsvProfile Stop"; echo "wait 60"; echo "c_place_$k" >> "$out/views.txt"
     done
+    # and the zoom and the fast pan (one ticket of the game slot for all three: the queue is long at night)
+    echo "cam set $cx $cy 30 42 760"; echo "wait 300"; zoom; pan
+    echo "cam set $px $py 35 38 160"; echo "wait 600"; echo "jshot s_platform"; view c_platform
   elif [[ $plane == 1 ]]; then
     view c_plane; echo "wait 300"; view c_plane2
   else

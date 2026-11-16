@@ -95,11 +95,11 @@ namespace
 			// Goals: follow or ignore.
 			{ TEXT("loop"), TEXT("Passing loop"), TEXT("tool:track"), TEXT("rail"), EGuideWorld::None, {
 				{ EGuideNow::Rest, TEXT("For two trains on one line, lay a second track beside it, joined at both ends.") },
-				{ EGuideNow::InHand, TEXT("Start the drag on your line and end it on your line further on: the track joins where it is lit."),
+				{ EGuideNow::InHand, TEXT("Start the drag on your line and end it on your line further on: the track joins where it is lit.") },
 				{ EGuideNow::Done, TEXT("The loop is in: now the signals.") } } },
 			{ TEXT("signals"), TEXT("Passing loop"), TEXT("tool:signal"), TEXT("rail"), EGuideWorld::None, {
 				{ EGuideNow::Rest, TEXT("Put signals on both tracks of the loop, so trains wait there for each other.") },
-				{ EGuideNow::InHand, TEXT("Click the track to put a signal, or drag along it for a row. Trains stop at a red one."),
+				{ EGuideNow::InHand, TEXT("Click the track to put a signal, or drag along it for a row. Trains stop at a red one.") },
 				{ EGuideNow::Done, TEXT("Signals up: two trains can share the line now.") } } },
 			{ TEXT("bus.stops"), TEXT("A bus"), TEXT("tool:road.stop"), TEXT("road"), EGuideWorld::TownA, {
 				{ EGuideNow::Rest, TEXT("Buses bring people to your station: put two bus stops on the streets of {A}.") },
@@ -112,11 +112,11 @@ namespace
 				{ EGuideNow::Window, TEXT("Pick a bus and click Buy, then click its two stops.") },
 				{ EGuideNow::Edit0, TEXT("Click the first bus stop.") },
 				{ EGuideNow::Edit1, TEXT("Now click the other bus stop.") },
-				{ EGuideNow::Edit2, TEXT("Press Enter: the bus sets off."),
+				{ EGuideNow::Edit2, TEXT("Press Enter: the bus sets off.") },
 				{ EGuideNow::Done, TEXT("Your first bus runs.") } } },
 			{ TEXT("freight"), TEXT("Freight"), TEXT("tool:station"), TEXT("rail"), EGuideWorld::Industry, {
 				{ EGuideNow::Rest, TEXT("Freight pays well: a station beside {I}, track to where its goods are used, and wagons.") },
-				{ EGuideNow::InHand, TEXT("Put the station close to {I}: the strip says what it reaches."),
+				{ EGuideNow::InHand, TEXT("Put the station close to {I}: the strip says what it reaches.") },
 				{ EGuideNow::Done, TEXT("Your first freight runs.") } } },
 			{ TEXT("ship.quays"), TEXT("A ship"), TEXT("tool:water.quay"), TEXT("water"), EGuideWorld::None, {
 				{ EGuideNow::Rest, TEXT("Ships stop at quays: build one on the shore at each end of a route over water.") },
@@ -129,7 +129,7 @@ namespace
 				{ EGuideNow::Window, TEXT("Pick a ship and click Buy, then click its two quays.") },
 				{ EGuideNow::Edit0, TEXT("Click the first quay.") },
 				{ EGuideNow::Edit1, TEXT("Now click the other quay.") },
-				{ EGuideNow::Edit2, TEXT("Press Enter: the ship sets off."),
+				{ EGuideNow::Edit2, TEXT("Press Enter: the ship sets off.") },
 				{ EGuideNow::Done, TEXT("Your first ship sails.") } } },
 			{ TEXT("air.ports"), TEXT("An aircraft"), TEXT("tool:air.airport"), TEXT("air"), EGuideWorld::Towns, {
 				{ EGuideNow::Rest, TEXT("Aircraft fly between airports: build one beside each of two towns far apart.") },
@@ -139,7 +139,7 @@ namespace
 				{ EGuideNow::Window, TEXT("Pick an aircraft and click Buy, then click the two airports.") },
 				{ EGuideNow::Edit0, TEXT("Click the first airport.") },
 				{ EGuideNow::Edit1, TEXT("Now click the other airport.") },
-				{ EGuideNow::Edit2, TEXT("Press Enter: the aircraft takes off."),
+				{ EGuideNow::Edit2, TEXT("Press Enter: the aircraft takes off.") },
 				{ EGuideNow::Done, TEXT("Your first aircraft flies.") } } },
 		};
 		return Steps;

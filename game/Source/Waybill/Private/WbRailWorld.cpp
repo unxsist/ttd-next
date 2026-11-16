@@ -1010,7 +1010,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 			}
 		}
 		// roads-engine: whether the road surfaces are drawn as geometry is known before the kit lays (it then lays no modules).
-		FWbRoadKit::bModulesOff = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
+		FWbRoadKit::bModulesOff = FWbTune::Get().F(TEXT("roads.surface"), 1.0f) > 0.5f;
 		if ((Band != RoadKitBand || bRoads) && Land)
 		{
 			// rail (chunks): a street built or paved is laid where it changed; a new era's surfaces and lamps everywhere.
@@ -1021,7 +1021,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 			RoadSurface.MarkDirty(bLocal ? &RoadsChanged : nullptr);   // roads-engine
 		}
 		// roads-engine: the road surfaces as geometry near the camera (the kit then lays only its lamps and trees).
-		const bool bSurface = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
+		const bool bSurface = FWbTune::Get().F(TEXT("roads.surface"), 1.0f) > 0.5f;
 		if (bSurface != RoadSurface.IsOn())
 		{
 			const bool bWasLaid = bSurfaceSeen && RoadKitBand != -1;

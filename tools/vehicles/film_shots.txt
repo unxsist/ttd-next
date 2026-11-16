@@ -1,6 +1,7 @@
 # The showcase film (tools/vehicles/film.sh): <name> | <seconds> | <game arguments> | <director shot keys> | <title>
 # Director keys: look=x,y[:x2,y2] dist= bearing=[a:b] pitch= fov= blur= follow=<train n>; a:b moves over the shot.
 # 1965: diesels, motorways and the jet age (fleet's showcase_1965)
+s65_view     | 4  | -load=C:/ttd/showcase/showcase_1965.wbsave | look=8520,9072 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
 s65_station  | 10 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=23192,22432 dist=360:300 bearing=25:45 pitch=32 fov=15 blur=1 | 1965
 s65_mainline | 9  | -load=C:/ttd/showcase/showcase_1965.wbsave | look=24412,10692 dist=260 bearing=130:145 pitch=24 fov=15 blur=1 |
 s65_town     | 9  | -load=C:/ttd/showcase/showcase_1965.wbsave | look=13508,20676 dist=320:260 bearing=60:80 pitch=36 fov=15 blur=1 |

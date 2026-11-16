@@ -296,6 +296,7 @@ UWbUiSubsystem::~UWbUiSubsystem() = default;
 void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+	BornAt = FPlatformTime::Seconds();
 	const TCHAR* Cmd = FCommandLine::Get();
 	if (!GEngine || !GEngine->GameViewport || !FSlateApplication::IsInitialized() || FParse::Param(Cmd, TEXT("wbnoui"))) { return; }
 	Ui = new FWbUi();

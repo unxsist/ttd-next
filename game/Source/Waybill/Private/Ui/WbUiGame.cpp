@@ -39,7 +39,18 @@
 struct FWbUiPlaceChunks
 {
 	wb::present::ObjectChunks Chunks;
-	struct FCell { bool bValid = false; wb::u32 Rev = 0; TArray<FWbUiBuilding> Village, Others; TArray<FWbUiOccluder> Occluders; };
+	// A house's town, its pick box and the house nearest each town's centre are kept per chunk too (perf-cpu, night 4: the
+	// whole map's 45k houses redone every land rebuild was 70 ms a frame on the region): redone when the chunk changes or
+	// the towns do (a new town, a centre moved).
+	struct FNear { wb::u32 Town = 0; FVector2D Pos = FVector2D::ZeroVector; double Height = 0.0; double Dd = 0.0; };
+	struct FCell
+	{
+		bool bValid = false; wb::u32 Rev = 0; TArray<FWbUiBuilding> Village, Others; TArray<FWbUiOccluder> Occluders;
+		TArray<int32> StationBuildings;      // indices into Others
+		int32 Windmill = INDEX_NONE;         // index into Others
+		uint32 TownsKey = 0; bool bTownsDone = false;
+		TArray<FWbUiPickBox> TownBoxes; TArray<FNear> Nears;
+	};
 	TArray<FCell> Cells;
 	const void* Content = nullptr;
 };
@@ -426,11 +437,12 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 	// objects). Core 5's ObjectChunks says which chunks changed since the last rebuild; only those are read again, with
 	// their ground heights; the rest come from the cache.
 	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces);
-	TArray<FWbUiBuilding> Village, Others;
+	using FBuilding = FWbUiBuilding;
+	if (!WS->PlaceChunks) { WS->PlaceChunks = std::make_shared<FWbUiPlaceChunks>(); }
+	FWbUiPlaceChunks& Pc = *static_cast<FWbUiPlaceChunks*>(WS->PlaceChunks.get());
+	int32 VillageCount = 0;
 	{
 		TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces_Objects);
-		if (!WS->PlaceChunks) { WS->PlaceChunks = std::make_shared<FWbUiPlaceChunks>(); }
-		FWbUiPlaceChunks& Pc = *static_cast<FWbUiPlaceChunks*>(WS->PlaceChunks.get());
 		FWbUiSimHost::UpdateObjectChunks(Pc.Chunks, Map);
 		const int32 Cx = Pc.Chunks.chunks_x(), Cy = Pc.Chunks.chunks_y();
 		if (Pc.Cells.Num() != Cx * Cy || Pc.Content != &Content) { Pc.Cells.Reset(); Pc.Cells.SetNum(Cx * Cy); Pc.Content = &Content; }
@@ -475,16 +487,23 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 					const FString TypeId = Str(Type.id);
 					int32 Kind = INDEX_NONE;
 					for (int32 k = 0; k < UE_ARRAY_COUNT(VillageKinds); ++k) { if (TypeId.StartsWith(VillageKinds[k].Prefix)) { Kind = k; break; } }
+					if (Kind == INDEX_NONE)
+					{
+						if (TypeId.StartsWith(TEXT("station_building"))) { Cell.StationBuildings.Add(Cell.Others.Num()); }
+						if (Cell.Windmill == INDEX_NONE && TypeId.StartsWith(TEXT("windmill"))) { Cell.Windmill = Cell.Others.Num(); }
+					}
 					(Kind != INDEX_NONE ? Cell.Village : Cell.Others).Add(FWbUiBuilding{ Pos, HalfX, HalfY, double(Type.height_m), Kind, TypeId, int32(Type.population), Z });
 				}
 			}
 		}
-		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { Village.Append(Cell.Village); Others.Append(Cell.Others); WS->Occluders.Append(Cell.Occluders); }
+		int32 OccN = 0;
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { VillageCount += Cell.Village.Num(); OccN += Cell.Occluders.Num(); }
+		WS->Occluders.Reserve(OccN);
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { WS->Occluders.Append(Cell.Occluders); }
 		UE_LOG(LogWb, Verbose, TEXT("LogWb: interface: places read %d of %d chunks again"), Redone, Cx * Cy);
 	}
-	using FBuilding = FWbUiBuilding;
 	TArray<const FBuilding*> StationBuildings;      // the station houses, found once rather than per station
-	for (const FBuilding& B : Others) { if (B.Id.StartsWith(TEXT("station_building"))) { StationBuildings.Add(&B); } }
+	for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { for (const int32 i : Cell.StationBuildings) { StationBuildings.Add(&Cell.Others[i]); } }
 	auto AddBox = [this](uint32 Thing, const FVector2D& Pos, double HalfX, double HalfY, double Z0, double Z1)
 	{
 		FWbUiPickBox B;
@@ -626,35 +645,68 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 
 	// ---- towns: the simulation's own (their people, houses and what they offer come with every snapshot) ----
 	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces_Towns);
-	TMap<wb::u32, TArray<const FBuilding*>> TownHouses;
+	// Each house to its nearest town within 320 m (towns by 256 m cell, so only the near ones are asked), per chunk, kept
+	// until the chunk or the towns change; with it the house's pick box and, per town, its house nearest the centre.
+	TMap<wb::u32, FWbUiPlaceChunks::FNear> TownNear;
 	{
-		// Each house to its nearest town within 320 m, in one pass (towns by 256 m chunk, so only the near ones are asked).
+		uint32 TownsKey = uint32(S.towns.size()) * 2654435761u;
+		for (const wb::TownStatus& Ts : S.towns) { TownsKey = HashCombine(TownsKey, HashCombine(Ts.id, HashCombine(uint32(Ts.cx), uint32(Ts.cy)))); }
 		TMap<int64, TArray<int32>> TownCells;
 		auto CellKey = [](double X, double Y) { return (int64(FMath::FloorToInt32(X / 256.0)) << 32) ^ int64(uint32(FMath::FloorToInt32(Y / 256.0))); };
 		for (int32 t = 0; t < int32(S.towns.size()); ++t) { TownCells.FindOrAdd(CellKey((S.towns[t].cx + 0.5) * 8.0, (S.towns[t].cy + 0.5) * 8.0)).Add(t); }
-		for (const TArray<FBuilding>* List : { &Village, &Others })
+		int32 BoxN = 0;
+		for (FWbUiPlaceChunks::FCell& Cell : Pc.Cells)
 		{
-			for (const FBuilding& B : *List)
+			if (!Cell.bTownsDone || Cell.TownsKey != TownsKey)
 			{
-				if (B.People <= 0 && B.Kind == INDEX_NONE) { continue; }
-				int32 BestTown = INDEX_NONE;
-				double BestDd = 320.0 * 320.0;
-				for (int32 dy = -2; dy <= 2; ++dy)
+				Cell.bTownsDone = true; Cell.TownsKey = TownsKey;
+				Cell.TownBoxes.Reset(); Cell.Nears.Reset();
+				for (const TArray<FBuilding>* List : { &Cell.Village, &Cell.Others })
 				{
-					for (int32 dx = -2; dx <= 2; ++dx)
+					for (const FBuilding& B : *List)
 					{
-						const TArray<int32>* Near = TownCells.Find(CellKey(B.Pos.X + dx * 256.0, B.Pos.Y + dy * 256.0));
-						if (!Near) { continue; }
-						for (const int32 t : *Near)
+						if (B.People <= 0 && B.Kind == INDEX_NONE) { continue; }
+						int32 BestTown = INDEX_NONE;
+						double BestDd = 320.0 * 320.0;
+						for (int32 dy = -2; dy <= 2; ++dy)
 						{
-							const double Dd = FVector2D::DistSquared(B.Pos, FVector2D((S.towns[t].cx + 0.5) * 8.0, (S.towns[t].cy + 0.5) * 8.0));
-							if (Dd < BestDd) { BestDd = Dd; BestTown = t; }
+							for (int32 dx = -2; dx <= 2; ++dx)
+							{
+								const TArray<int32>* NearTowns = TownCells.Find(CellKey(B.Pos.X + dx * 256.0, B.Pos.Y + dy * 256.0));
+								if (!NearTowns) { continue; }
+								for (const int32 t : *NearTowns)
+								{
+									const double Dd = FVector2D::DistSquared(B.Pos, FVector2D((S.towns[t].cx + 0.5) * 8.0, (S.towns[t].cy + 0.5) * 8.0));
+									if (Dd < BestDd) { BestDd = Dd; BestTown = t; }
+								}
+							}
+						}
+						if (BestTown == INDEX_NONE) { continue; }
+						const wb::u32 Tid = S.towns[BestTown].id;
+						FWbUiPickBox Box;
+						Box.Thing = ThingId(TEXT("town"), Tid);
+						Box.C = Wb::ToUE(B.Pos.X, B.Pos.Y, B.Z + B.Height * 0.5);
+						Box.Ax = FVector(1, 0, 0); Box.Ay = FVector(0, 1, 0); Box.Az = FVector(0, 0, 1);
+						Box.Half = FVector(B.HalfX * 100.0, B.HalfY * 100.0, B.Height * 50.0);
+						Cell.TownBoxes.Add(Box);
+						if (B.Kind != 5)
+						{
+							FWbUiPlaceChunks::FNear* Have = Cell.Nears.FindByPredicate([&](const FWbUiPlaceChunks::FNear& Nr) { return Nr.Town == Tid; });
+							if (!Have) { Have = &Cell.Nears.AddDefaulted_GetRef(); Have->Town = Tid; Have->Dd = 1e30; }
+							if (BestDd < Have->Dd) { Have->Dd = BestDd; Have->Pos = B.Pos; Have->Height = B.Height; }
 						}
 					}
 				}
-				if (BestTown != INDEX_NONE) { TownHouses.FindOrAdd(S.towns[BestTown].id).Add(&B); }
+			}
+			BoxN += Cell.TownBoxes.Num();
+			for (const FWbUiPlaceChunks::FNear& Nr : Cell.Nears)
+			{
+				FWbUiPlaceChunks::FNear* Have = TownNear.Find(Nr.Town);
+				if (!Have || Nr.Dd < Have->Dd) { TownNear.Add(Nr.Town, Nr); }
 			}
 		}
+		WS->StaticBoxes.Reserve(WS->StaticBoxes.Num() + BoxN);
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { WS->StaticBoxes.Append(Cell.TownBoxes); }
 	}
 	for (const wb::TownStatus& Ts : S.towns)
 	{
@@ -665,24 +717,22 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		Town.Id = FString::Printf(TEXT("w%u"), Ts.id);
 		Town.Name = Str(Ts.name);
 		// A house belongs to the nearest town (within 40 tiles, as the simulation counts them): pointing at it is pointing
-		// at its town. Every house was given its town once, above (TownOf), not once per town.
-		const FBuilding* Near = nullptr;
-		for (const FBuilding* Bp : TownHouses.FindOrAdd(Ts.id))
-		{
-			const FBuilding& B = *Bp;
-			AddBox(Thing, B.Pos, B.HalfX, B.HalfY, B.Z, B.Z + B.Height);
-			if (B.Kind != 5 && (!Near || FVector2D::DistSquared(B.Pos, Centre) < FVector2D::DistSquared(Near->Pos, Centre))) { Near = &B; }
-		}
+		// at its town (the boxes above). The name stands on the roof nearest the centre.
+		const FWbUiPlaceChunks::FNear* Near = TownNear.Find(Ts.id);
 		for (const wb::StationView& St : Ms.stations) { if (St.town == Ts.id) { Town.Stations.Add(FString::Printf(TEXT("s%u"), St.id)); } }
 		M.Towns.Add(Town);
 		FWbUiPlace Place;
 		Place.Thing = Thing; Place.Type = 0; Place.Key = Town.Id; Place.Name = Town.Name;
 		// The name stands on the roof nearest the town's centre; on the centre itself where nothing is built yet.
-		const FVector2D At = Near && FVector2D::DistSquared(Near->Pos, Centre) < 160.0 * 160.0 ? Near->Pos : Centre;
+		const FVector2D At = Near && Near->Dd < 160.0 * 160.0 ? Near->Pos : Centre;
 		Place.Anchor = Wb::ToUE(At.X, At.Y, Ground(At.X, At.Y) + (At == Centre ? 2.0 : Near->Height * RoofShare));
 		Place.MapPos = FVector2f(float(At.X), float(At.Y));
 		WS->Places.Add(Place);
 	}
+
+	// The village's houses as one list, only for a map without towns (a small one: the diorama), which names and opens on them.
+	TArray<FBuilding> Village;
+	if (S.towns.empty()) { for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { Village.Append(Cell.Village); } }
 
 	// ---- where a new game opens: the largest town; without published towns, the thickest cluster of houses ----
 	{
@@ -747,10 +797,11 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		WS->Places.Add(Place);
 	}
 	// ---- a landmark the showcase's sample label names ("... Mill"): the windmill ----
-	for (const FBuilding& B : Others)
+	for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells)
 	{
-		if (B.Id.StartsWith(TEXT("windmill")))
+		if (Cell.Windmill != INDEX_NONE)
 		{
+			const FBuilding& B = Cell.Others[Cell.Windmill];
 			FWbUiPlace Place;
 			Place.Thing = ThingId(TEXT("landmark"), 0); Place.Type = 3; Place.Key = TEXT("mill"); Place.Name = TEXT("Windmill");
 			Place.Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, B.Z + B.Height * RoofShare);
@@ -771,12 +822,11 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		WS->MiniJob = Job;
 		const std::shared_ptr<const wb::MapSnapshot> MapKeep = S.map;      // the snapshot lives as long as the worker reads it
 		TArray<FVector2D> VillageAt, OthersAt;
-		VillageAt.Reserve(Village.Num()); OthersAt.Reserve(Others.Num());
-		for (const FBuilding& B : Village) { VillageAt.Add(B.Pos); }
-		for (const FBuilding& B : Others) { OthersAt.Add(B.Pos); }
+		VillageAt.Reserve(VillageCount);
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { for (const FBuilding& B : Cell.Village) { VillageAt.Add(B.Pos); } for (const FBuilding& B : Cell.Others) { OthersAt.Add(B.Pos); } }
 		Async(EAsyncExecution::ThreadPool, [Job, MapKeep, VillageAt = MoveTemp(VillageAt), OthersAt = MoveTemp(OthersAt)]() { WbUiDrawMini(*MapKeep, VillageAt, OthersAt, *Job); });
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: interface: %d places on the map (%d stations, %d village buildings), %d pick boxes, %d occluders, built in %.1f ms"), WS->Places.Num(), M.Stations.Num(), Village.Num(), WS->StaticBoxes.Num(), WS->Occluders.Num(), (FPlatformTime::Seconds() - BuildStart) * 1000.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: interface: %d places on the map (%d stations, %d village buildings), %d pick boxes, %d occluders, built in %.1f ms"), WS->Places.Num(), M.Stations.Num(), VillageCount, WS->StaticBoxes.Num(), WS->Occluders.Num(), (FPlatformTime::Seconds() - BuildStart) * 1000.0);
 }
 
 // ------------------------------------------------------------------------------------------------ the model from the simulation

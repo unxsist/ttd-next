@@ -56,11 +56,13 @@ struct FWbTrackAsk
 	int32 SignalEvery = 0;
 	FVector2D PressMap = FVector2D::ZeroVector, PointerMap = FVector2D::ZeroVector;   // where the drag began and is now (map metres)
 	bool bFromOpen = true;        // the drag began beside track, not on it (a passing loop may be meant)
+	bool bLoopFlip = false;       // the loop on the other side of the line than the drag
 	uint64 Hash(uint32 Revision) const
 	{
 		uint64 H = uint64(uint32(From.X)) * 0x9E3779B97F4A7C15ull ^ uint64(uint32(From.Y)) * 0xC2B2AE3D27D4EB4Full;
 		H ^= (uint64(uint32(To.X)) << 1) * 0x165667B19E3779F9ull ^ uint64(uint32(To.Y)) * 0x27D4EB2F165667C5ull;
 		H ^= uint64(bBendLate) << 61 ^ uint64(Mode) << 58 ^ uint64(Grade) << 50 ^ uint64(uint32(EndLevel + 1000)) << 32 ^ uint64(bGuideway) << 57 ^ uint64(bFindWay) << 63 ^ uint64(bBuy) << 62;
+		H ^= uint64(bLoopFlip) * 0x8EBC6AF09C88C6E3ull;
 		H ^= uint64(Tracks) * 0xD6E8FEB86659FD93ull ^ uint64(SignalEvery) * 0xA0761D6478BD642Full;
 		return H ^ uint64(Revision) * 0x94D049BB133111EBull;
 	}
@@ -905,7 +907,7 @@ namespace
 			{
 				// Which side: the press point against the line from A's foot to B's.
 				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = Ask.PressMap - LA;
-				const bool bLeft = Dir.X * Off.Y - Dir.Y * Off.X > 0.0;
+				const bool bLeft = (Dir.X * Off.Y - Dir.Y * Off.X > 0.0) != Ask.bLoopFlip;
 				std::string Why;
 				wb::Command Loop = Sim.PassingLoop(Map, RA, RB, bLeft, O, &Why);
 				if (Loop.type != wb::CmdType::Nop)
@@ -940,7 +942,8 @@ namespace
 			// own end height; then stopping before the first piece that cannot be built.
 			TArray<TPair<FWbTrackAsk, FString>> Tries;
 			FWbTrackAsk A = Ask;
-			if (!Ask.bFindWay && !Ask.bGuideway) { A.bFindWay = true; Tries.Add({ A, TEXT("Going round") }); A = Ask; }   // build-core's route_track first
+			if (D->bLoop) { A.bLoopFlip = !Ask.bLoopFlip; Tries.Add({ A, TEXT("The loop on the other side") }); A = Ask; }
+			else if (!Ask.bFindWay && !Ask.bGuideway) { A.bFindWay = true; Tries.Add({ A, TEXT("Going round") }); A = Ask; }   // build-core's route_track first
 			A.bBendLate = !Ask.bBendLate;
 			Tries.Add({ A, A.bBendLate ? TEXT("Slant first") : TEXT("Straight first") });
 			if (Ask.Mode != EWbHeightMode::Level) { A = Ask; A.Mode = EWbHeightMode::Level; Tries.Add({ A, TEXT("Keep level") }); }
@@ -1628,6 +1631,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		PlannedTo = FIntPoint(MIN_int32, 0);
 		State.EndNudge = 0;   // build-lead: a new drag starts at the tool's own heights
 		bBuyHouses = false;   // and buys nothing until the player takes that fix
+		bLoopFlip = false;
 		FixEnd = FixEndFor = FIntPoint(MIN_int32, 0);
 		PressMap = FVector2D(State.PointerMap.X, State.PointerMap.Y);
 		bStartOnTrack = State.bSnapped;
@@ -2414,6 +2418,7 @@ FWbTrackAsk AWbBuild::MakeTrackAsk(const FIntPoint& To) const
 	Ask.PressMap = PressMap;
 	Ask.PointerMap = FVector2D(State.PointerMap.X, State.PointerMap.Y);
 	Ask.bFromOpen = !bStartOnTrack;
+	Ask.bLoopFlip = bLoopFlip;
 	Ask.SignalEvery = State.SignalEvery;
 	Ask.bBuy = bBuyHouses;
 	if (State.EndNudge != 0 && Plan.IsValid() && Plan->Snapshot && Plan->Snapshot->map)
@@ -2446,6 +2451,7 @@ void AWbBuild::ApplyFix(int32 Index)
 	State.bBendLate = A.bBendLate;
 	State.bFindWay = A.bFindWay;
 	bBuyHouses = A.bBuy;
+	bLoopFlip = A.bLoopFlip;
 	SetHeightMode(A.Mode);
 	if (A.EndLevel < 0) { State.EndNudge = 0; }
 	if (A.To != Plan->Ask.To) { FixEnd = A.To; FixEndFor = EndNode; }   // held while the pointer stays on its node

@@ -64,7 +64,8 @@ and its world markers are the game's own, the same in all three.
 - **New game: one modal** with the map you will play large on the left and four decisions on the right (company,
   map, when it begins, how hard: three levels, not six), plus "Show me how to play", on.
 - Buying: Vehicles in the dock lists every depot, shipyard and airport you own by mode, with "Buy" on each, so
-  "where do I buy aircraft" has a visible answer.
+  "where do I buy aircraft" has a visible answer, and says how to get one where there is none
+  (`ui_direction_a_vehicles.jpg`).
 
 ### B. One bar: the world first
 

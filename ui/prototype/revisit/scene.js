@@ -4,5 +4,6 @@ window.SCENE_POS = {
   calm:  { places: [{ name: 'Madderbridge', n: '1,219', x: 1770, y: 800 }] },
   build: { places: [{ name: 'Madderbridge', n: '1,219', x: 1770, y: 800 }],
            from: { x: 1770, y: 812 }, toEdge: { x: 3300, y: 300, label: 'To here · Long Lingholt' }, pointer: { x: 2520, y: 600 } },
+  vehicles: { places: [{ name: 'Madderbridge', n: '1,219', x: 1770, y: 800 }] },
   train: { places: [{ name: 'Madderbridge', n: '1,219', x: 1770, y: 800 }] },
 };

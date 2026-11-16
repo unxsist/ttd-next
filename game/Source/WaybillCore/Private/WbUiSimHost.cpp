@@ -198,6 +198,33 @@ bool FWbUiSimHost::LostGap(const wb::Snapshot& S, uint32_t TrainId, double& OutX
 	return true;
 }
 
+bool FWbUiSimHost::StationsJoin(const wb::Snapshot& S, uint32_t StationA, uint32_t StationB)
+{
+	if (!S.map) { return false; }
+	const wb::Map& Map = S.map->map;
+	auto PlatformsOf = [&](uint32_t Id, std::vector<wb::PieceRef>& Out)
+	{
+		for (const wb::StationView& V : S.map->stations)
+		{
+			if (V.id != Id) { continue; }
+			for (uint32_t Tile : V.tiles)
+			{
+				const wb::Tile& Ti = Map.tile_at(Tile);
+				for (int p = 0; p < wb::kPieceCount; ++p) { if ((Ti.track & (1u << p)) != 0) { Out.push_back(wb::make_ref(Tile, wb::kLayerSurface, static_cast<wb::Piece>(p), 0)); } }
+			}
+		}
+	};
+	std::vector<wb::PieceRef> A, B;
+	PlatformsOf(StationA, A);
+	PlatformsOf(StationB, B);
+	if (A.empty() || B.empty()) { return false; }
+	std::unordered_set<wb::PieceRef> Seen;
+	std::vector<uint32_t> Ends;
+	ReachTrack(Map, A, Seen, Ends, 400000);
+	for (wb::PieceRef R : B) { if (Seen.count(R) != 0 || Seen.count(wb::ref_reverse(R)) != 0) { return true; } }
+	return false;
+}
+
 namespace
 {
 	// The core takes the crash rule as SetRules a1 (2 on, 1 off) since api 25.14; an older core has only a0.

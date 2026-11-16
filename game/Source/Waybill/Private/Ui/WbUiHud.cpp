@@ -967,6 +967,7 @@ void FWbUi::DrawMiniMap()
 		}
 		D.PopClip();
 		bool bHover = false, bHeld = false;
+		Mark(TEXT("minimap"), View);
 		Click(Id, View, &bHover, &bHeld);
 		if (Held(Id) && In.Down[0] && OnGoTo)
 		{

@@ -74,6 +74,13 @@ namespace
 				{ EGuideNow::Rest, TEXT("Now a station on the track in {B}.") },
 				{ EGuideNow::InHand, TEXT("Point at the track in {B} and click. The track has to reach it: lay more first if it does not.") },
 				{ EGuideNow::Done, TEXT("Two stations: now somewhere to keep trains.") } } },
+			// Night 5 (the first line ended with the train stuck at a gap): the track must join both stations
+			// before the guide goes on to the train.
+			{ TEXT("join"), TEXT("first"), TEXT("tool:track"), TEXT("rail"), EGuideWorld::Stations, {
+				{ EGuideNow::Rest, TEXT("Your track does not join the stations in {A} and {B} yet: lay track across the gap.") },
+				{ EGuideNow::InHand, TEXT("Drag from the loose end of your track to the other loose end: the strip says when it joins.") },
+				{ EGuideNow::More, TEXT("Still a gap between {A} and {B}: drag from one loose end to the other.") },
+				{ EGuideNow::Done, TEXT("The track joins both stations.") } } },
 			{ TEXT("depot"), TEXT("first"), TEXT("tool:depot"), TEXT("rail"), EGuideWorld::StationA, {
 				{ EGuideNow::Rest, TEXT("Build a depot beside the track: trains are bought there.") },
 				{ EGuideNow::InHand, TEXT("Point just beside the track and click; the door faces the track. {turn} turns it.") },
@@ -447,7 +454,8 @@ void FWbUi::DrawGuide(float BarTop)
 		if (Id == TEXT("station.b")) { return C.RailStations >= 2 || C.bRailLine; }
 		if (Id == TEXT("depot")) { return C.RailDepots >= 1 || C.RailVehicles > 0; }
 		if (Id == TEXT("buy")) { return C.RailVehicles > 0 || (Editing && Editing->Mode == TEXT("rail")); }
-		if (Id == TEXT("line")) { return C.bRailRuns; }
+		if (Id == TEXT("join")) { return GuideRailJoin != 0 || C.bRailEarns; }
+		if (Id == TEXT("line")) { return C.bRailRuns && GuideRailJoin != 0; }
 		if (Id == TEXT("earn")) { return C.bRailEarns; }
 		if (Id == TEXT("loop")) { return G.LoopBase >= 0 && GuideLoopDrags - G.LoopBase >= 1; }
 		if (Id == TEXT("signals")) { return G.SignalBase >= 0 && FMath::Max(GuideSignals, 0) - G.SignalBase >= 2; }

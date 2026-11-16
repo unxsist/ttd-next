@@ -639,6 +639,7 @@ public:
 	FString GuideJoinsLive;             // how the drag in hand meets existing track ("joins the line"), or empty
 	FString GuideLastJoins;             // the same, kept from the last frame that had a plan (read when the plan is handed in)
 	int32 GuideLoopDrags = 0;           // track drags handed in that branched off or joined existing track (a passing loop's ends)
+	int32 GuideRailJoin = -1;           // night 5: track joins the first two rail stations (1), does not (0), not known (-1)
 	void DrawGuide(float BarTop);
 	void DrawGuideWorld();
 	/** Scripts and the settings switch: the guide on or off for good, and back to its first step. */
@@ -662,6 +663,7 @@ public:
 	int32 HoverFlow = INDEX_NONE;
 	struct FDemandCard { FString Key; double At = 0.0; };   // the flow whose card is open ("from>to") and when it opened
 	TOptional<FDemandCard> DemandCard;
+	FString MenuCaption;               // night 5: what the world behind the main menu shows ("Train 12 · Lynport – Stanford")
 	FString DemandFocusWas;            // night 5: the place whose flows the demand map shows (its card is open)
 	void RefreshDemandStandIn();
 	void DrawDemand();

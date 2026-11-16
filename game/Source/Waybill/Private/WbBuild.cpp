@@ -2950,10 +2950,13 @@ void AWbBuild::BuildGhost()
 		}
 		if (MinX <= MaxX && !bBad && State.bOk)   // a refused place draws no reach (a red frame over the view said nothing)
 		{
-			const int32 Reach = ReachTiles;
-			const double X0 = (MinX - Reach) * 8.0, X1 = (MaxX + Reach + 1) * 8.0, Y0 = (MinY - Reach) * 8.0, Y1 = (MaxY + Reach + 1) * 8.0;
-			const double Wd = FMath::Max(0.35, MetresPerPixel() * 2.5);
-			const FLinearColor Col = bBad ? Faded(ColBad, 0.45f) : FLinearColor(0.55f, 0.86f, 1.0f, 0.55f);
+			// Night 5: the outline goes round the station itself; how many
+			// houses and people it reaches is said in the strip. build.catchment_reach 1 brings the reach's square back.
+			const int32 Reach = FWbTune::Get().F(TEXT("build.catchment_reach"), 0.0f) > 0.5f ? ReachTiles : 0;
+			const double Pad = Reach > 0 ? 0.0 : 1.5;
+			const double X0 = (MinX - Reach) * 8.0 - Pad, X1 = (MaxX + Reach + 1) * 8.0 + Pad, Y0 = (MinY - Reach) * 8.0 - Pad, Y1 = (MaxY + Reach + 1) * 8.0 + Pad;
+			const double Wd = FMath::Max(0.35, MetresPerPixel() * (Reach > 0 ? 2.5 : 2.0));
+			const FLinearColor Col = bBad ? Faded(ColBad, 0.45f) : FLinearColor(0.55f, 0.86f, 1.0f, Reach > 0 ? 0.55f : 0.9f);
 			const auto Side = [&](const FVector2D& A, const FVector2D& B)
 			{
 				const int32 N = FMath::Max(1, FMath::RoundToInt32(FVector2D::Distance(A, B) / 8.0));

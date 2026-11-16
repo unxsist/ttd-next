@@ -2135,6 +2135,20 @@ void UWbUiSubsystem::UpdateWorld()
 	if (bModelDue)
 	{
 		{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); ApplyLap(TEXT("End")); ++ApplyCalls; SayWhatWasBuilt(); } else { ApplyDemo(*S); } }
+		if (Mode == 2 && S->map)
+		{
+			// Night 5: does track join the first two rail stations? The guide says the train runs only then. Found
+			// again when the track or the stations change.
+			uint32 Ids[2] = { 0u, 0u };
+			int32 Found = 0;
+			for (const FWbVmStation& St : Ui->Model.Stations) { if (St.Platforms > 0 && Found < 2) { Ids[Found++] = uint32(FCString::Atoi64(*St.Id.Mid(1))); } }
+			const FString JoinKey = Found < 2 ? FString() : FString::Printf(TEXT("%u-%u-%llu"), Ids[0], Ids[1], (unsigned long long)S->map->track_revision);
+			if (JoinKey != WS->GuideJoinKey)
+			{
+				WS->GuideJoinKey = JoinKey;
+				Ui->GuideRailJoin = Found < 2 ? -1 : FWbUiSimHost::StationsJoin(*S, Ids[0], Ids[1]) ? 1 : 0;
+			}
+		}
 		ModelReadAt = NowS; bModelDirty = false; LastModelPlaces = WS->BuiltFor;
 		{ WB_SCOPE(UiThings); UpdateThings(); }
 	}

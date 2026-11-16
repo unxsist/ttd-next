@@ -1431,6 +1431,22 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		if (bAt) { At = FVector2f(FCString::Atof(*P[4]), FCString::Atof(*P[5])); }
 		FString Key = P.IsValidIndex(1) ? P[1] : FString();
 		if (Key == TEXT("first") && Ui->Model.Vehicles.Num() > 0) { Key = Ui->Model.Vehicles[0].Id; }      // open vehicle:first
+		// night 5 review scripts: open vehicle:indepot (a train in its depot), vehicle:moving (one out on its line), town:biggest
+		if (P[0] == TEXT("vehicle") && (Key == TEXT("indepot") || Key == TEXT("moving") || Key == TEXT("returning")))
+		{
+			// returning: on its way from the line's last stop back to the first (the route bar's way back)
+			auto Returning = [&](const FWbVmVehicle& V) { const FWbVmLine* L = Ui->Model.Line(V.LineId); return L && L->Stops.Num() >= 2 && V.Leg + 1 >= L->Stops.Num() && V.bLegKnown && V.LegPos > 0.15f && V.LegPos < 0.85f; };
+			for (const FWbVmVehicle& V : Ui->Model.Vehicles)
+			{
+				const bool bMoving = V.bInWorld && !V.bInDepot && V.Speed > 10 && !V.LineId.IsEmpty();
+				if (Key == TEXT("indepot") ? V.bInDepot : Key == TEXT("moving") ? bMoving : (bMoving && Returning(V))) { Key = V.Id; break; }
+			}
+		}
+		if (P[0] == TEXT("town") && Key == TEXT("biggest"))
+		{
+			int32 Most = -1;
+			for (const FWbVmTown& T : Ui->Model.Towns) { if (T.bReal && T.Population > Most) { Most = T.Population; Key = T.Id; } }
+		}
 		if (Key == TEXT("first"))      // open station:first, town:first, industry:first, depot:first, line:first
 		{
 			const FWbUiModel& M = Ui->Model;

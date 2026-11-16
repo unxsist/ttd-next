@@ -554,5 +554,10 @@ set back to Normal, the bank to a healthy sum, ten minutes are played; anything 
 off; the JSON gets the opening view (the busiest station) and the places worth filming
 (the working notes, `tools/showcase/places.py`).
 
-Not there: double track with signals and a big junction station (the autopilot builds terminus pairs with passing
-loops); river and sea passenger ships and the river freighters (the water pilot's quays are on canals).
+The finals (2026-11-16, from main with world's new region; seven games, 2048 added for the space
+field): 22-39 lines, 24-42 trains, 38-70 road vehicles, 8-21 boats, 6-11 aircraft from 1935; models of the year on
+the company's lines 19/19 (1853), 27/28 (1905), 37/39 (1935), 45/50 (1965), 37/43 (1995), 30/35 (2030), 30/33 (2048),
+counting only ships that sail. Not there: the big river and sea ships (coasters, tankers, ferries, the container
+feeder: the region's rivers and locks are too small, and no sea route joins two towns' quays), the maglevs (the
+autopilot's maglev line does not open in this region), double track with signals and a big junction station (the
+autopilot builds terminus pairs with passing loops).

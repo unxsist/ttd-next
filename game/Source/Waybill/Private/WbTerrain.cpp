@@ -1171,7 +1171,8 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 		for (int32 X = 0; X < Old.W; ++X)
 		{
 			const int32 I = Y * Old.W + X;
-			const bool bWater = Old.WaterLevel[I] != NewMap.WaterLevel[I] || Old.Flat[I] != NewMap.Flat[I];
+			const bool bWater = Old.WaterLevel[I] != NewMap.WaterLevel[I] || Old.Flat[I] != NewMap.Flat[I]
+				|| (Old.DockWater.Num() == Old.W * Old.H && NewMap.DockWater.Num() == Old.W * Old.H && Old.DockWater[I] != NewMap.DockWater[I]);   // water: a quay built or removed
 			if (bWater || Old.Ground[I] != NewMap.Ground[I] || Old.GroundVar[I] != NewMap.GroundVar[I])
 			{
 				X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X + 1); Y1 = FMath::Max(Y1, Y + 1);

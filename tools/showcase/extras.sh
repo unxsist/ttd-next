@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 years=("${@:-1850 1905 1935 1965 1995 2030 2048}"); read -r -a years <<< "${years[*]}"
-ws='C:\ttd\ws\extras'; src='C:\ttd\showcase'; out='C:\ttd\showcase\extra'
+ws="${EXTRAS_WS:-C:\ttd\ws\extras}"; src="${EXTRAS_SRC:-C:\ttd\showcase}"; out="${EXTRAS_OUT:-C:\ttd\showcase\extra}"   # EXTRAS_*: your own workspace and folders
 tar -cf - core/include core/src core/tools tools/showcase/extras.cpp content \
   | ssh buildpc "powershell -NoProfile -Command \"Remove-Item -Recurse -Force $ws -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $ws,$out | Out-Null\" && tar -xf - -C $ws"
 vc='call ""C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"" >nul 2>&1'

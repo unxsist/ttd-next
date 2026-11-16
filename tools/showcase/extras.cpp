@@ -400,15 +400,32 @@ int main(int argc, char** argv) {
                 World trial = ww;
                 Map& m = trial.map;
                 std::vector<std::pair<i32, i32>> lowered;
+                const auto wetm = [&m](i32 xx, i32 yy) { return m.has_tile(xx, yy) && m.tile(xx, yy).ground == static_cast<u8>(Ground::Water); };
                 int deep_run = 0;
-                for (i32 k = 1; k <= 40 && deep_run < 3; ++k) {
+                // water (2026-11-16): and along the quay's face a basin, three tiles out and six to either side, so a long hull
+                // lies alongside in water. A channel only as wide as the quay put a 95 m ferry across it, both ends on the beach.
+                for (i32 k = 1; k <= 40 && (deep_run < 3 || k <= 3); ++k) {
                     bool all_deep = true;
-                    for (i32 o = -1; o <= 1; ++o) {
+                    const i32 reach = k <= 3 ? 6 : 1;
+                    for (i32 o = -reach; o <= reach; ++o) {
                         const i32 tx = x + ex * k + px * o, ty = y + ey * k + py * o;
-                        if (!wet(tx, ty)) continue;
+                        if (k <= 3 && o != 0 && m.has_tile(tx, ty) && !wetm(tx, ty) && wetm(x + ex * k, y + ey * k)) {
+                            // a dry tile of the basin with nothing on it: dug out to the channel's water
+                            Tile& t = m.tile(tx, ty);
+                            const Tile& c = m.tile(x + ex * k, y + ey * k);
+                            if (t.road == 0 && t.track == 0 && t.station == 0 && t.depot == 0 && t.bridge == 0 && (t.flags & kTileBlocked) == 0 &&
+                                m.tile_high(tx, ty) - c.water_level <= 2) {
+                                t.ground = c.ground;
+                                t.ground_var = c.ground_var;
+                                t.water_level = c.water_level;
+                                t.forest_type = 0;
+                                t.forest_density = 0;
+                            }
+                        }
+                        if (!wetm(tx, ty)) continue;
                         for (int c = 0; c < 4; ++c) {
                             const i32 cx = tx + (c & 1), cy = ty + (c >> 1);
-                            if (!wet(cx - 1, cy - 1) || !wet(cx, cy - 1) || !wet(cx - 1, cy) || !wet(cx, cy)) continue;
+                            if (!wetm(cx - 1, cy - 1) || !wetm(cx, cy - 1) || !wetm(cx - 1, cy) || !wetm(cx, cy)) continue;
                             if (m.corner(cx, cy) > 0) {
                                 m.set_corner(cx, cy, 0);
                                 lowered.emplace_back(cx, cy);

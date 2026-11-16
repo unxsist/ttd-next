@@ -1,0 +1,5 @@
+# Water edges (2026-11-16): a riverside road a metre below the river beside it (showcase 1972), before and after the dry-land
+# lift (run once with --tune tools/water/tune_no_lift.txt).
+shot lowroad_mid   dur=6 look=25950,7620 dist=380 bearing=45 pitch=40 fov=15 blur=1
+shot lowroad_close dur=6 look=25950,7620 dist=140 bearing=45 pitch=38 fov=15 blur=0.8
+shot lowroad_side  dur=6 look=25900,7604 dist=120 bearing=135 pitch=30 fov=15 blur=0.8

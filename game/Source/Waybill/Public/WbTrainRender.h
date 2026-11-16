@@ -96,8 +96,11 @@ private:
 	struct FLayout     // where one train writes its instances
 	{
 		TArray<int32> Slots;         // one per part instance, in the order PoseOne produces them
+		TArray<int32> SlotBatch;     // the batch of each slot
 	};
 
+	TMap<uint32, uint64> TrainSigs;   // per train: its consist (types and facings), to keep its previous transforms across a rebuild
+	uint32 MotionId = 0; FVector MotionLast = FVector::ZeroVector; double MotionClock = 0.0, MotionDev = 0.0; int32 MotionFrames = 0, MotionStalls = 0, MotionJumps = 0;   // debug.motion_log
 	int32 BatchOf(FName Mesh, const TArray<TPair<FName, FLinearColor>>& Tints = TArray<TPair<FName, FLinearColor>>(), int32 Look = 0);
 	void SetLampRoles(class UInstancedStaticMeshComponent* C) const;
 	/** The body and every part of one vehicle, posed: each instance handed to Out with its batch. */

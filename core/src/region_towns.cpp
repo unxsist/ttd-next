@@ -91,7 +91,7 @@ void Gen::build_places() {
         return -1;
     };
     const int church = ct.find_object("church_a"), inn = ct.find_object("inn_a"), school = ct.find_object("school_a"), smithy = ct.find_object("smithy_a");
-    int houses = 0, people_all = 0, streets_all = 0, plans_all = 0, station_sites = 0, station_ends = 0;
+    int houses = 0, people_all = 0, streets_all = 0, plans_all = 0, station_sites = 0, station_ends = 0, street_trees = 0, lawn_trees = 0;
     std::vector<int> fail_count(256, 0);
     // The biggest first: a village does not take a city's land.
     std::vector<std::size_t> order(places.size());
@@ -1354,6 +1354,87 @@ void Gen::build_places() {
                     }
                 }
             }
+        // ---- A green town (colour: "a town should read about one third green from 1920 on"). Street trees at the
+        // kerb (free objects): limes and beeches in the better streets from 1890, on the main roads in town from 1950
+        // and in the modern centre's streets from 1990; birches, cherries and limes on the suburban streets from 1920
+        // and on every street built since 1990. Trees on the lawns beside the estates' blocks and in the courtyards
+        // of the modern centre; trees round the edge of the squares and greens and a few in their middle ----
+        if (p.rank <= 2 && year >= 1890) {
+            const int lime_o = ct.find_object("tree_lime_a"), beech_o = ct.find_object("tree_beech_a"), birch_o = ct.find_object("tree_birch_a"),
+                      cherry_o = ct.find_object("tree_apple_a"), oak_o = ct.find_object("tree_oak_a");
+            const auto ot = [](int t, int f) { return t >= 0 ? t : f; };
+            const i32 ang2 = static_cast<i32>(h3(p.x, p.y, 155) % 4);
+            const auto better_at = [&](i32 x, i32 y) {
+                return p.rank <= 1 && ((ang2 == 0 && x > p.x + R / 4) || (ang2 == 1 && x < p.x - R / 4) || (ang2 == 2 && y > p.y + R / 4) || (ang2 == 3 && y < p.y - R / 4));
+            };
+            const auto tile_tree = [&](i32 x, i32 y, int type, u8 dens) {
+                Tile& t = m.tile(x, y);
+                if (t.forest_density != 0 || type < 0) return false;
+                t.forest_type = static_cast<u8>(type + 1);
+                t.forest_density = dens;
+                return true;
+            };
+            int n_street = 0, n_lawn = 0, n_square = 0;
+            for (i32 y = p.y - R - 4; y <= p.y + R + 4; ++y)
+                for (i32 x = p.x - R - 4; x <= p.x + R + 4; ++x) {
+                    if (!in_map(x, y) || x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue;
+                    const Tile& t = cm.tile(x, y);
+                    const u32 key = h3(x, y, 241);
+                    const i32 bt = g.in(x, y) ? g.built[g.at(x, y)] : year;
+                    if (joinable_road(t) && (mark[ti(x, y)] & kMarkTown) != 0) {
+                        const u8 arms = road_edges(t.road);
+                        if (arms != 5 && arms != 10) continue; // straight stretches only (not the junctions)
+                        const bool main_rd = road_class(t.road) >= kRoadMain && year >= 1950;
+                        const bool better_st = better_at(x, y) && year >= 1890;
+                        const bool suburb = bt >= 1915 && bt <= year && year >= 1920;
+                        const bool newer = bt >= 1990 && year >= 1990;
+                        const bool centre = in_cbd(x, y) && year >= 1990;
+                        if (!(main_rd || better_st || suburb || newer || centre)) continue;
+                        // (every tile: about 8 m apart, a little uneven)
+                        for (int side = -1; side <= 1; side += 2) {
+                            const u32 k2 = h3(x, y, 243 + side);
+                            if (k2 % 100 >= (main_rd || centre ? 85u : 72u)) continue;
+                            // Not where a junction's arm leaves on that side.
+                            const i32 sx = arms == 5 ? x + side : x, sy = arms == 10 ? y + side : y;
+                            if (in_map(sx, sy) && joinable_road(cm.tile(sx, sy))) continue;
+                            const u32 kk = k2 % 10;
+                            const int type = (main_rd || better_st || centre) ? (kk < 7 ? ot(lime_o, oak_o) : ot(beech_o, oak_o)) : (kk < 3 ? ot(birch_o, oak_o) : kk < 6 ? ot(cherry_o, oak_o) : ot(lime_o, oak_o));
+                            if (type < 0) continue;
+                            MapObject o;
+                            o.type = static_cast<u16>(type);
+                            o.rot = static_cast<u8>(k2 & 3);
+                            o.x_mm = x * kTileMm + kHalfTileMm + (arms == 5 ? side * 3700 : static_cast<i32>((k2 >> 8) % 1600) - 800);
+                            o.y_mm = y * kTileMm + kHalfTileMm + (arms == 10 ? side * 3700 : static_cast<i32>((k2 >> 8) % 1600) - 800);
+                            o.variant = k2;
+                            m.objects.create(o);
+                            ++n_street;
+                        }
+                        continue;
+                    }
+                    if ((t.flags & kTileBlocked) != 0 || t.road != 0 || t.track != 0 || (mark[ti(x, y)] & (kMarkWater | kMarkKeep)) != 0 || (mark[ti(x, y)] & kMarkTown) == 0) continue;
+                    const u8 gr = t.ground;
+                    const bool open_town = gr == static_cast<u8>(Ground::Garden) || gr == static_cast<u8>(Ground::Park) || gr == static_cast<u8>(Ground::Grass);
+                    // Squares and greens: round the edge, a few in the middle.
+                    if ((gr == static_cast<u8>(Ground::Paving) || gr == static_cast<u8>(Ground::Park)) && g.in(x, y) && g.st[g.at(x, y)] == 3) {
+                        bool edge = false;
+                        for (int e = 0; e < 4 && !edge; ++e) edge = cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]).ground != gr;
+                        if (key % 100 < (edge ? 60u : (gr == static_cast<u8>(Ground::Park) ? 18u : 6u)) && tile_tree(x, y, (key >> 8) % 3 == 0 ? ot(beech_o, oak_o) : ot(lime_o, oak_o), static_cast<u8>(100 + (key >> 16) % 60))) ++n_square;
+                        continue;
+                    }
+                    // Lawns beside the estates' blocks and the centre's courtyards: several trees round each block.
+                    if (open_town && ((bt >= 1946 && bt <= 1985 && bt <= year) || in_cbd(x, y))) {
+                        bool by_block = false;
+                        for (i32 oy = -1; oy <= 1 && !by_block; ++oy)
+                            for (i32 ox = -1; ox <= 1 && !by_block; ++ox) by_block = (cm.tile(x + ox, y + oy).flags & kTileBlocked) != 0;
+                        if (by_block && key % 100 < 55) {
+                            const u32 kk = (key >> 8) % 10;
+                            if (tile_tree(x, y, kk < 3 ? ot(cherry_o, oak_o) : kk < 6 ? ot(birch_o, oak_o) : ot(lime_o, oak_o), static_cast<u8>(90 + (key >> 16) % 70))) ++n_lawn;
+                        }
+                    }
+                }
+            street_trees += n_street;
+            lawn_trees += n_lawn + n_square;
+        }
         houses += placed;
         people_all += people + people_site;
         if (p.rank <= 1) {
@@ -1369,6 +1450,8 @@ void Gen::build_places() {
     }
     char buf[160];
     std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d, station sites %d (%d with clear approaches)", places.size(), houses, people_all, streets_all, plans_all, station_sites, station_ends);
+    note(buf);
+    std::snprintf(buf, sizeof buf, "green towns: %d street trees, %d trees on lawns, squares and greens", street_trees, lawn_trees);
     note(buf);
     for (int e = 0; e < 256; ++e)
         if (fail_count[static_cast<std::size_t>(e)] > 0) {

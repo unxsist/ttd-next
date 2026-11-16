@@ -121,50 +121,6 @@ void AWbHedges::Grow(const FChunk& Chunk, FGrown& Out) const
 			Out.Flags.FindOrAdd(P.Mesh) = uint8((P.bLeaf ? FlagLeaf : 0) | (P.bEvergreen ? FlagEvergreen : 0));
 		}
 	};
-	// world (night 4): a field boundary at a shallow angle is a staircase of edge and diagonal pieces in the tile bits;
-	// drawn as they lie it reads as a saw tooth from the game camera. Each piece is laid along its chain's line instead:
-	// the chain is walked up to three pieces each way through corners where it goes on alone (same kind, no fork),
-	// the piece turned to the line from one far end to the other, set on that line and stretched to its share of it.
-	// A real corner (the two halves of the chain more than ~50 degrees apart) or a short chain keeps the piece as it is.
-	struct FHedgePiece { int32 AX, AY, BX, BY; };       // corner coordinates (tiles)
-	const auto HedgeAt = [&M](int32 X, int32 Y) -> uint8 { return (X >= 0 && Y >= 0 && X < M.W && Y < M.H) ? M.Hedge[M.TileIndex(X, Y)] : uint8(0); };
-	// The pieces of one kind meeting at corner (CX, CY): S edges, W edges and the two diagonals, as tile and type.
-	const auto Incident = [&HedgeAt](int32 CX, int32 CY, uint8 Kind, TArray<FHedgePiece, TInlineAllocator<8>>& Out)
-	{
-		Out.Reset();
-		const auto S = [&](int32 X, int32 Y) { return (HedgeAt(X, Y) & 3) == Kind; };
-		const auto W = [&](int32 X, int32 Y) { return ((HedgeAt(X, Y) >> 2) & 3) == Kind; };
-		const auto D = [&](int32 X, int32 Y, bool bNwSe) { const uint8 H = HedgeAt(X, Y); return ((H >> 4) & 3) == Kind && ((H & 0x40) != 0) == bNwSe; };
-		if (S(CX, CY)) { Out.Add({ CX, CY, CX + 1, CY }); }
-		if (S(CX - 1, CY)) { Out.Add({ CX - 1, CY, CX, CY }); }
-		if (W(CX, CY)) { Out.Add({ CX, CY, CX, CY + 1 }); }
-		if (W(CX, CY - 1)) { Out.Add({ CX, CY - 1, CX, CY }); }
-		if (D(CX, CY, false)) { Out.Add({ CX, CY, CX + 1, CY + 1 }); }
-		if (D(CX - 1, CY - 1, false)) { Out.Add({ CX - 1, CY - 1, CX, CY }); }
-		if (D(CX, CY - 1, true)) { Out.Add({ CX, CY, CX + 1, CY - 1 }); }
-		if (D(CX - 1, CY, true)) { Out.Add({ CX - 1, CY + 1, CX, CY }); }
-	};
-	const auto Same = [](const FHedgePiece& A, const FHedgePiece& B) { return (A.AX == B.AX && A.AY == B.AY && A.BX == B.BX && A.BY == B.BY) || (A.AX == B.BX && A.AY == B.BY && A.BX == B.AX && A.BY == B.AY); };
-	// From the piece's end (EX, EY) along its chain: the far corner reached and how many pieces were walked.
-	const auto Walk = [&](const FHedgePiece& From, int32 EX, int32 EY, uint8 Kind, int32& OutX, int32& OutY) -> int32
-	{
-		FHedgePiece Cur = From;
-		int32 CX = EX, CY = EY, Steps = 0;
-		TArray<FHedgePiece, TInlineAllocator<8>> Around;
-		for (; Steps < 3; ++Steps)
-		{
-			Incident(CX, CY, Kind, Around);
-			const FHedgePiece* Next = nullptr;
-			int32 Others = 0;
-			for (const FHedgePiece& Q : Around) { if (!Same(Q, Cur)) { ++Others; Next = &Q; } }
-			if (Others != 1 || !Next) { break; }
-			const FHedgePiece N = *Next;
-			Cur = N;
-			if (N.AX == CX && N.AY == CY) { CX = N.BX; CY = N.BY; } else { CX = N.AX; CY = N.AY; }
-		}
-		OutX = CX; OutY = CY;
-		return Steps;
-	};
 	for (int32 TY = Chunk.Cell.Y * Per; TY < FMath::Min(M.H, (Chunk.Cell.Y + 1) * Per); ++TY)
 	{
 		for (int32 TX = Chunk.Cell.X * Per; TX < FMath::Min(M.W, (Chunk.Cell.X + 1) * Per); ++TX)
@@ -185,29 +141,7 @@ void AWbHedges::Grow(const FChunk& Chunk, FGrown& Out) const
 				const double Turn = HedgeRand(S, 3) < 0.5f ? 0.0 : 180.0;
 				// The wall is a plain edge object (its length along the asset's x): a quarter turn more than a hedge (edge_y).
 				const bool bWall = Edges[E].Kind == wb::kHedgeWall;
-				FVector2D Pos = Edges[E].Pos;
-				double Bearing = Edges[E].Bearing, Length = Edges[E].Length;
-				{
-					// The piece's corners, its chain's far ends, and the line between them (world: night 4, see above).
-					const FHedgePiece P = E == 0 ? FHedgePiece{ TX, TY, TX + 1, TY } : E == 1 ? FHedgePiece{ TX, TY, TX, TY + 1 }
-						: ((H & 0x40) != 0 ? FHedgePiece{ TX, TY + 1, TX + 1, TY } : FHedgePiece{ TX, TY, TX + 1, TY + 1 });
-					int32 FAX = P.AX, FAY = P.AY, FBX = P.BX, FBY = P.BY;
-					const int32 NA = Walk(P, P.AX, P.AY, Edges[E].Kind, FAX, FAY), NB = Walk(P, P.BX, P.BY, Edges[E].Kind, FBX, FBY);
-					const FVector2D Fa(FAX * 8.0, FAY * 8.0), Fb(FBX * 8.0, FBY * 8.0), Mid((P.AX + P.BX) * 4.0, (P.AY + P.BY) * 4.0);
-					const FVector2D Dir = Fb - Fa, H1 = Mid - Fa, H2 = Fb - Mid;
-					const double Len = Dir.Size();
-					const bool bLong = NA + NB >= 3 && Len > 20.0 && H1.Size() > 4.0 && H2.Size() > 4.0;
-					const double Cos = bLong ? FVector2D::DotProduct(H1.GetSafeNormal(), H2.GetSafeNormal()) : -1.0;
-					if (bLong && Cos > 0.64) // within ~50 degrees: a straight run, however it steps
-					{
-						const FVector2D U = Dir / Len;
-						const FVector2D Own((P.BX - P.AX) * 8.0, (P.BY - P.AY) * 8.0);
-						Pos = Fa + U * FVector2D::DotProduct(Mid - Fa, U);
-						Bearing = FMath::RadiansToDegrees(FMath::Atan2(U.X, U.Y));
-						Length = FMath::Abs(FVector2D::DotProduct(Own, U)) / 8.0 * 1.04; // (a hair long: no gaps where they meet)
-					}
-				}
-				Add(KindAsset[Edges[E].Kind], Pos, Bearing + Turn + (bWall ? 90.0 : 0.0), Length, bWall ? 1.0 : 0.94 + 0.12 * HedgeRand(S, 4), S, bWall);
+				Add(KindAsset[Edges[E].Kind], Edges[E].Pos, Edges[E].Bearing + Turn + (bWall ? 90.0 : 0.0), Edges[E].Length, bWall ? 1.0 : 0.94 + 0.12 * HedgeRand(S, 4), S, bWall);
 				// (A hedgerow's standard trees are the map's own sparse tile forest on the hedge's tile: the woods draw them.)
 			}
 		}

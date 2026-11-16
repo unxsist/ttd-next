@@ -191,8 +191,9 @@ struct Fleet {
 
     // build-core's trunk and maglev lines (tools/showcase/extras.cpp): their termini take exactly the trains they have.
     static bool reserved(const std::string& n) {
-        for (const char* s : {"(express)", "(mail)", "(maglev)"})
-            if (n.size() >= std::strlen(s) && n.compare(n.size() - std::strlen(s), std::strlen(s), s) == 0) return true;
+        // (names are cut short in the save: "... (expr", "... (ma")
+        for (const char* s : {"(ex", "(ma"})
+            if (n.find(s) != std::string::npos) return true;
         return false;
     }
 

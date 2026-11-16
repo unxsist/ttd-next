@@ -25,6 +25,23 @@ DEFINE_LOG_CATEGORY_STATIC(LogWbSim, Log, All);
 namespace
 {
 	/**
+	 * roads-engine: the ground kind the land, its plants and its painting read for a tile: a road the core laid (the region's,
+	 * a town's new street, the player's) on a tile whose own ground is still grass reads as a street (a lane for class 1),
+	 * as the county maps paint theirs, so nothing grows through it and the ground draws its band. A motorway's corridor
+	 * (class 5 without arms) keeps its ground: its verges grow.
+	 */
+	uint8 RoadGround(const wb::Tile& T)
+	{
+		const uint8 Cls = wb::road_class(T.road);
+		if (Cls == 0 || T.ground == uint8(wb::Ground::Water) || wb::road_edges(T.road) == 0) { return T.ground; }
+		if (T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::LaneDirt) || T.ground == uint8(wb::Ground::Paving)) { return T.ground; }
+		return uint8(Cls <= 1 ? wb::Ground::LaneDirt : wb::Ground::RoadCobble);
+	}
+}
+
+namespace
+{
+	/**
 	 * rail (the decades): the core's yard on a tile (docs/core/api.md 17.5), where it is open ground: a yard means
 	 * nothing under a road, track, a station or depot, a building or a site (blocked or with a formation), trees or water.
 	 */
@@ -342,12 +359,12 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 		{
 			const wb::Tile& T = Map.tile(X, Y);
 			const int32 I = Y * M.W + X;
-			M.Ground[I] = T.ground;
+			M.Ground[I] = RoadGround(T);   // roads-engine: a road tile reads as the road it is
 			M.GroundVar[I] = T.ground_var;
 			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
 			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
 			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
-				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
+				|| M.Ground[I] == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
 			M.Flat[I] = bBuilt ? 1 : 0;
 			M.Formation[I] = T.formation;
 			M.FormationLevel[I] = T.formation_level;
@@ -541,12 +558,12 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 		{
 			const wb::Tile& T = Map.tile(X, Y);
 			const int32 I = Y * M.W + X;
-			M.Ground[I] = T.ground;
+			M.Ground[I] = RoadGround(T);   // roads-engine: a road tile reads as the road it is
 			M.GroundVar[I] = T.ground_var;
 			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
 			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
 			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
-				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
+				|| M.Ground[I] == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
 			M.Flat[I] = bBuilt ? 1 : 0;
 			if (M.Building.Num() == M.W * M.H)
 			{

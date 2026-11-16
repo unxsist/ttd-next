@@ -93,4 +93,27 @@ and its world markers are the game's own, the same in all three.
 
 ## Which one I would pick
 
-(after the captures)
+**A, dock and inspector**, with two things taken from the others.
+
+- It answers the most points of the list at once: every tool and window has a word (1); the bar no longer mixes modes,
+  tools and windows, because they live in three places (2); "where do I buy aircraft" has a visible answer in Vehicles
+  (3); the clicked thing always shows in the same place, so the eye does not travel 2,800 px (6); the tool's choices
+  sit under the tool with their names, not as five chips with letters (7); the money is big and next to the company (8).
+- It suits the screen: at 21:9 the sides are where the room is, and the middle stays the world's. B piles everything
+  into the bottom centre, which on 3440 px is the one place the eye is not; C keeps floating windows.
+- It is calm by default (top bar and a 64 px dock; no mini-map until Map is pressed) and dense only inside what the
+  player opened, as the design system asks.
+- From **B**: the tool list shows each tool's one-line purpose and price until the player has used it three times,
+  then folds to names only (the "first builds teach" rule of building.md), and the new game asks the fewer, plainer
+  questions (three levels of difficulty, not six; the guide offered, on).
+- From **C**: the dock's groups open on hover as a list of words with keys, for players who think in OpenTTD's menus.
+
+What it costs: the parts are the design system's own components (panes, lists, tabs, segmented controls); the work is
+moving them. The build bar becomes the dock and the tool list (`WbUiHud.cpp`), the window manager gets one docked
+slot on the right for the contextual windows (`WbUiWindows.cpp`), the new-game modal is re-laid (`WbUiScreens.cpp`).
+With the guide (which points at controls by name) following the new names.
+
+**Not good enough in these pictures yet, said plainly:** the build moment shows no ghost of the drag (the frame is a
+calm one; the world draws the ghost, these pages only the interface); the live view is a crop of a 1080p frame and is
+soft; the mini-map is left out of A and C because a real one could not be drawn into a mock; B's "When" and "How"
+steps are not shown. The world behind is Madderbridge in 1905 from the interface town review frame, HUD off.

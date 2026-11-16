@@ -21,6 +21,7 @@ struct FWbTrainState
 {
 	uint32 Id = 0;
 	uint8 State = 0;              // wb::TrainState
+	uint32 WreckLeft = 0;         // a wreck: ticks until it is cleared (1400 when it crashed)
 	double Speed = 0.0;           // m/s
 	double Accel = 0.0;           // m/s^2, smoothed
 	double Rolled = 0.0;          // metres since it was placed

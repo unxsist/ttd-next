@@ -1023,6 +1023,20 @@ void AWbRailWorld::Tick(float DeltaTime)
 		if (std::shared_ptr<const wb::Snapshot> Timed = Bridge->SnapshotForDrawing(TimedAlpha); Timed && Timed->map) { Drawn = Timed; Alpha = TimedAlpha; }
 	}
 	{ WB_SCOPE(RailTrains); Trains.Update(*Drawn, Alpha, Dt); }
+	// vehicles-engine (night 4): a wreck smokes (thick, from its front car) until it is cleared
+	{
+		for (TPair<uint32, int32>& W : WreckSmoke) { Steam.SetChimneyStrength(W.Value, 0.0f); }
+		const TArray<FWbRailFrame>& WreckBodies = Trains.GetBodies();
+		for (const FWbTrainState& T : Trains.GetTrains())
+		{
+			if (T.State != 10 || !WreckBodies.IsValidIndex(T.FirstVehicle)) { continue; }
+			const FVector At = WreckBodies[T.FirstVehicle].Point(FVector(0.0, 0.0, 2.5));
+			int32* Handle = WreckSmoke.Find(T.Id);
+			if (!Handle) { Handle = &WreckSmoke.Add(T.Id, Steam.AddChimney(At, 0.0f, 1)); }
+			Steam.MoveChimney(*Handle, At);
+			Steam.SetChimneyStrength(*Handle, T.WreckLeft > 900 || T.WreckLeft == 0 ? 1.4f : 0.35f + 0.6f * float(T.WreckLeft) / 900.0f);   // burning, then smouldering
+		}
+	}
 	{ WB_SCOPE(Modes); if (bModes) { Modes.ReadSnapshot(*Drawn, Alpha, bTraffic ? &Traffic : nullptr); } }   // modes (engine C): before the traffic draws the fleet
 	// rail (chunks): the simulation's building sites (docs/core/api.md 17.5), drawn by the renewal. perf-cpu: read a few
 	// times a second (or when one starts or ends): a 32 km region has hundreds, each looked up by name every frame before.
@@ -1106,7 +1120,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 			}
 		}
 		// roads-engine: whether the road surfaces are drawn as geometry is known before the kit lays (it then lays no modules).
-		FWbRoadKit::bModulesOff = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
+		FWbRoadKit::bModulesOff = FWbTune::Get().F(TEXT("roads.surface"), 1.0f) > 0.5f;
 		if ((Band != RoadKitBand || bRoads) && Land)
 		{
 			// rail (chunks): a street built or paved is laid where it changed; a new era's surfaces and lamps everywhere.
@@ -1117,7 +1131,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 			RoadSurface.MarkDirty(bLocal ? &RoadsChanged : nullptr);   // roads-engine
 		}
 		// roads-engine: the road surfaces as geometry near the camera (the kit then lays only its lamps and trees).
-		const bool bSurface = FWbTune::Get().F(TEXT("roads.surface"), 0.0f) > 0.5f;
+		const bool bSurface = FWbTune::Get().F(TEXT("roads.surface"), 1.0f) > 0.5f;
 		if (bSurface != RoadSurface.IsOn())
 		{
 			const bool bWasLaid = bSurfaceSeen && RoadKitBand != -1;
@@ -1130,20 +1144,8 @@ void AWbRailWorld::Tick(float DeltaTime)
 		{
 			FVector SurfCam = FVector::ZeroVector;
 			if (const APlayerController* SurfPC = GetWorld()->GetFirstPlayerController(); SurfPC && SurfPC->PlayerCameraManager) { SurfCam = Wb::ToMap(SurfPC->PlayerCameraManager->GetCameraLocation()); }
-			const wb::Map& RoadsMap = Snap->map->map;
-			const FWbRoadNet& SurfNet = Traffic.GetNet();
 			WB_SCOPE(RoadSurface);
-			RoadSurface.Update(this, SurfCam, Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); },
-				[&SurfNet, &RoadsMap](int32 SurfX0, int32 SurfY0, int32 SurfX1, int32 SurfY1, FWbRoadSurface::FInput& SurfIn)
-				{
-					// A town street: a building (a blocked tile) within two tiles.
-					const auto SurfInTown = [&RoadsMap](int32 TX, int32 TY)
-					{
-						for (int32 DY2 = -2; DY2 <= 2; ++DY2) { for (int32 DX2 = -2; DX2 <= 2; ++DX2) { if (RoadsMap.has_tile(TX + DX2, TY + DY2) && (RoadsMap.tile(TX + DX2, TY + DY2).flags & wb::kTileBlocked) != 0) { return true; } } }
-						return false;
-					};
-					if (!FWbRoadSurface::FromCore(RoadsMap, SurfX0, SurfY0, SurfX1, SurfY1, SurfInTown, SurfIn)) { FWbRoadSurface::FromNet(SurfNet, SurfX0, SurfY0, SurfX1, SurfY1, SurfInTown, SurfIn); }
-				});
+			RoadSurface.Update(this, SurfCam, Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, Snap->map);
 		}
 	}
 
@@ -1669,7 +1671,7 @@ void AWbRailWorld::ApplyEraLook(int32 Year)
 	static const FLook Looks[5] = {
 		{ 1.00f, 1.00f, 1.00f,    0.0f, 1.00f, 1.0f, 1.0f },   // Brick and Steam: warm coal haze (as tuned)
 		{ 0.85f, 0.90f, 0.90f,  -50.0f, 1.00f, 1.0f, 1.0f },   // Deco and Wire: lighter haze, warm and clearer
-		{ 0.95f, 1.00f, 0.90f, -300.0f, 0.96f, 1.8f, 1.5f },   // Concrete and Sodium: cooler, whiter light, a thin high veil, softer shadows
+		{ 0.90f, 0.95f, 0.85f, -150.0f, 1.00f, 1.5f, 1.2f },   // Concrete and Sodium: a little cooler and whiter, a thin high veil, softer shadows 
 		{ 0.70f, 0.75f, 0.70f, -100.0f, 1.00f, 1.1f, 1.0f },   // Contemporary: clear and neutral
 		{ 0.50f, 0.55f, 0.50f, -100.0f, 1.03f, 1.0f, 0.9f },   // The Quiet: the clearest air
 	};

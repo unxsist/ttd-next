@@ -1,11 +1,43 @@
 # The showcase film (tools/vehicles/film.sh): <name> | <seconds> | <game arguments> | <director shot keys> | <title>
 # Director keys: look=x,y[:x2,y2] dist= bearing=[a:b] pitch= fov= blur= follow=<train n>; a:b moves over the shot.
-# 1965: diesels, motorways and the jet age (fleet's showcase_1965)
-s65_view     | 4  | -load=C:/ttd/showcase/showcase_1965.wbsave | look=8520,9072 dist=640 bearing=30 pitch=40 fov=15 blur=1 |
-s65_station  | 10 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=23192,22432 dist=360:300 bearing=25:45 pitch=32 fov=15 blur=1 | 1965
-s65_mainline | 9  | -load=C:/ttd/showcase/showcase_1965.wbsave | look=24412,10692 dist=260 bearing=130:145 pitch=24 fov=15 blur=1 |
-s65_town     | 9  | -load=C:/ttd/showcase/showcase_1965.wbsave | look=13508,20676 dist=320:260 bearing=60:80 pitch=36 fov=15 blur=1 |
-s65_quay     | 8  | -load=C:/ttd/showcase/showcase_1965.wbsave | look=22812,23636 dist=380 bearing=85:100 pitch=32 fov=15 blur=1 |
-s65_airport  | 9  | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14824,8872 dist=850:700 bearing=110:125 pitch=30 fov=15 blur=1 |
-s65_follow1  | 9  | -load=C:/ttd/showcase/showcase_1965.wbsave | follow=1 look=0,0 dist=55 bearing=290:310 pitch=14 fov=30 blur=0 |
-s65_follow5  | 9  | -load=C:/ttd/showcase/showcase_1965.wbsave | follow=5 look=0,0 dist=120 bearing=60 pitch=30 fov=20 blur=0 |
+# fleet's six showcase games (C:\ttd\showcase\showcase_<year>.wbsave; places in the working notes), oldest
+# first, each opening on a title with its year; build-lead's building shot after 1905. About 3.5 minutes under audio's theme.
+
+# 1850s: iron rails and canal boats
+s50_open     | 9 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=12144,12440 dist=950:700 bearing=20:34 pitch=36 fov=15 blur=1 | 1853
+s50_line     | 8 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=22680,10304 dist=280 bearing=118:134 pitch=22 fov=15 blur=1 |
+s50_town     | 8 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=14252,8140 dist=300:250 bearing=40:56 pitch=34 fov=15 blur=1 |
+s50_quay     | 7 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=19796,9012 dist=320 bearing=80:94 pitch=30 fov=15 blur=1 |
+
+# 1905: steam, sail and the first motor buses
+s05_station  | 9 | -load=C:/ttd/showcase/showcase_1905.wbsave | look=10336,4952 dist=330:270 bearing=200:216 pitch=30 fov=15 blur=1 | 1905
+s05_line     | 8 | -load=C:/ttd/showcase/showcase_1905.wbsave | look=28028,12916 dist=260 bearing=300:316 pitch=20 fov=15 blur=1 |
+s05_quay     | 7 | -load=C:/ttd/showcase/showcase_1905.wbsave | look=19796,9012 dist=300 bearing=140:154 pitch=30 fov=15 blur=1 |
+
+# building a line with the new tools (build-lead's interface script; it owns the camera)
+build        | 14 | -map=marlvale +ui -wbuiscript=C:/ttd/film/showcase_build.txt | start=4 | Build
+
+# 1935: streamliners, electrics and the airfield
+s35_town     | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=14252,8140 dist=300:250 bearing=120:136 pitch=32 fov=15 blur=1 | 1935
+s35_line     | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=11736,12784 dist=260 bearing=30:44 pitch=22 fov=15 blur=1 |
+s35_air      | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=29072,10280 dist=700:560 bearing=60:74 pitch=28 fov=15 blur=1 |
+s35_quay     | 7 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=22564,8124 dist=320 bearing=200:212 pitch=30 fov=15 blur=1 |
+
+# 1965: diesels, motorways and the jet age
+s65_station  | 9 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=23192,22432 dist=360:300 bearing=25:41 pitch=32 fov=15 blur=1 | 1965
+s65_town     | 8 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14252,8140 dist=320:260 bearing=200:216 pitch=34 fov=15 blur=1 |
+s65_line     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=25908,12056 dist=260 bearing=130:144 pitch=22 fov=15 blur=1 |
+s65_air      | 8 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14824,8872 dist=760:620 bearing=110:124 pitch=28 fov=15 blur=1 |
+
+# 1995: high speed, container ships and widebodies
+s95_motorway | 8 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=14148,21060 dist=320:270 bearing=60:76 pitch=30 fov=15 blur=1 | 1995
+s95_line     | 7 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=19664,24056 dist=260 bearing=330:344 pitch=20 fov=15 blur=1 |
+s95_port     | 8 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=13156,11796 dist=420:360 bearing=250:264 pitch=30 fov=15 blur=1 |
+s95_air      | 8 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=14400,20032 dist=760:620 bearing=20:34 pitch=28 fov=15 blur=1 |
+
+# 2030: the quiet electric age, and the city at the end
+s30_city     | 9 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=14252,8140 dist=520:400 bearing=30:48 pitch=34 fov=15 blur=1 | 2030
+s30_motorway | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=13628,7612 dist=300 bearing=100:114 pitch=28 fov=15 blur=1 |
+s30_line     | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=19640,24072 dist=260 bearing=10:24 pitch=20 fov=15 blur=1 |
+s30_air      | 8 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=15352,7512 dist=760:620 bearing=290:304 pitch=28 fov=15 blur=1 |
+s30_end      | 12 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=14252,8140 dist=700:2200 bearing=60:84 pitch=32:26 fov=15 blur=1 |

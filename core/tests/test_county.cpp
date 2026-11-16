@@ -455,11 +455,19 @@ WB_TEST(towns_have_yards_not_fields) {
         return n;
     };
     // The yards next to buildings of a kind: what kinds they are.
+    // (Every estate-era tall block: housing of class 4 and up first built 1950-1985 (slabs, point blocks,
+    // maisonettes). Until 2026-11-15 two named models; with more types in the registry a county may build few of
+    // those two, and whether one of them got a court swung with the mix.)
+    const auto estate_block = [&](int type) {
+        if (type < 0) return false;
+        const ObjectType& ot = content->objects[static_cast<std::size_t>(type)];
+        return ot.height_class >= 4 && ot.population > 0 && ot.plot == kPlotHousing && ot.year_from >= 1950 && ot.year_from <= 1985;
+    };
     const auto beside = [&](const char* id) {
         std::vector<u32> n(5, 0);
-        const int type = content->find_object(id);
+        const int type = id != nullptr ? content->find_object(id) : -1;
         for (u32 i = 0; i < m.objects.slot_count(); ++i) {
-            if (!m.objects.alive_at(i) || m.objects.at(i).type != type) continue;
+            if (!m.objects.alive_at(i) || (id != nullptr ? m.objects.at(i).type != type : !estate_block(m.objects.at(i).type))) continue;
             const MapObject& o = m.objects.at(i);
             const ObjectType& ot = content->objects[o.type];
             const i32 fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
@@ -476,8 +484,8 @@ WB_TEST(towns_have_yards_not_fields) {
     std::printf("  1905: lawn %u, paving %u, parking %u, garden %u\n", y1905[1], y1905[2], y1905[3], y1905[4]);
     WB_EXPECT(y1905[kYardGarden] > 500 && y1905[kYardLawn] > 100 && y1905[kYardPaving] > 20);
     advance_towns(w, 1975);
-    const std::vector<u32> slab = beside("flats_1960_slab_a");
-    const std::vector<u32> point = beside("tower_1965_point_a");
+    const std::vector<u32> slab = beside(nullptr);
+    const std::vector<u32> point(5, 0);
     std::printf("  1975 by the slabs and point blocks: lawn %u, parking %u, garden %u\n", slab[1] + point[1], slab[3] + point[3], slab[4] + point[4]);
     // (the ring round a building also holds its neighbours' yards: the estate's own kinds must lead)
     WB_EXPECT(slab[kYardLawn] + point[kYardLawn] > 0 && slab[kYardParking] + point[kYardParking] > 0);

@@ -499,6 +499,21 @@ wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int
 	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
 }
 
+wb::Command FWbRailSim::DragJoin(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* End) const
+{
+	return Content_ ? wb::tool::drag_join(Map, *Content_, From, To, Options, End) : wb::Command();
+}
+
+wb::Command FWbRailSim::PassingLoop(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why) const
+{
+	return Content_ ? wb::tool::passing_loop(Map, *Content_, A, B, bLeft, Options, Why) : wb::Command();
+}
+
+wb::tool::DepotPick FWbRailSim::DepotFacing(const wb::Map& Map, int X, int Y, wb::Edge PointerEdge) const
+{
+	return Content_ ? wb::tool::depot_facing(Map, *Content_, X, Y, PointerEdge, wb::tool::DragOptions()) : wb::tool::DepotPick();
+}
+
 wb::tool::SignalPick FWbRailSim::SignalAt(const wb::Map& Map, int XMm, int YMm, bool bBoth) const
 {
 	return wb::tool::signal_at(Map, XMm, YMm, bBoth);

@@ -176,6 +176,11 @@ public:
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
 	/** build-lead: a platform as long as the longest train (build-core, docs/core/api.md 25.9), centred where pointed. */
 	/** build-lead: the signal a click puts on the track (build-core, docs/core/api.md 25.10), and a row along the track between two. */
+	/** build-lead: a drag that joins track within a tile of its end (build-core 25.11), and a passing loop beside a line. */
+	wb::Command DragJoin(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* End = nullptr) const;
+	wb::Command PassingLoop(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why = nullptr) const;
+	/** build-lead: a depot whose door faces the nearest track, with the stub that joins it (build-core 25.13). */
+	wb::tool::DepotPick DepotFacing(const wb::Map& Map, int X, int Y, wb::Edge PointerEdge) const;
 	wb::tool::SignalPick SignalAt(const wb::Map& Map, int XMm, int YMm, bool bBoth) const;
 	wb::Command SignalsBetween(const wb::Map& Map, const wb::tool::SignalPick& From, const wb::tool::SignalPick& To, int Spacing, bool bBoth) const;
 	wb::Command PlatformFor(const wb::Map& Map, int X, int Y, wb::Axis Axis, int LongestTrainMm) const;

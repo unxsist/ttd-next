@@ -107,6 +107,9 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
 	TownLawn.Reset();
 	MarkTownLawn(0, 0, InMap->W - 1, InMap->H - 1);   // rail (the decades)
+	// parks item: what the town's open ground is, and its dressing (WbTownGreens.h)
+	Greens = MakeShared<FWbTownGreens>();
+	Greens->Build(*InMap, TownLawn);
 	IndexPads();
 	RebuildMasks();
 }
@@ -454,7 +457,7 @@ double FWbLand::Earthworks(double X, double Y, double Natural) const
 void FWbLand::UpdateFlat(int32 X0, int32 Y0, int32 X1, int32 Y1)
 {
 	MarkFormations(X0, Y0, X1, Y1);
-	MarkTownLawn(X0, Y0, X1, Y1);   // rail (the decades): a new building turns the field round it to lawn
+	MarkTownLawn(X0 - 4, Y0 - 4, X1 + 4, Y1 + 4);   // rail (the decades): a new building turns the field round it to lawn (parks item: and its yards reach 4 tiles)
 	if (FlatW.Num() != DetailN * DetailN) { return; }
 	const float Shoulder = FWbTune::Get().F(TEXT("land.flat_shoulder_m"), 6.0f);
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32(((X0 - 1) * 8.0 - DetailMin) / DetailCell), 0, DetailN - 1);

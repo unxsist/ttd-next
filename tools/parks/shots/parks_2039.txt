@@ -1,0 +1,5 @@
+# Town greens (parks item, 2026-11-16). Showcase 2039 (showcase_2030.wbsave), Ivydale.
+shot park_close  dur=8 look=14723,8726 dist=200 bearing=45 pitch=40 fov=15 blur=0.8
+shot park_wide   dur=8 look=14723,8726 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot est_close   dur=8 look=13696,7488 dist=200 bearing=45 pitch=40 fov=15 blur=0.8
+shot est_wide    dur=8 look=13696,7488 dist=900 bearing=45 pitch=40 fov=15 blur=1

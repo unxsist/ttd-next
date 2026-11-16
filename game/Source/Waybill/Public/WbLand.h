@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "WbMapData.h"
+#include "WbTownGreens.h"
 
 /**
  * Turns the simulation's stepped tile corners into the rolling surface the player sees, and
@@ -114,11 +115,23 @@ public:
 	bool NearBuilding(int32 X, int32 Y) const;
 	/** rail (the decades): the town's yard on tile (X, Y) (wb::Yard; 0 none). */
 	uint8 YardAt(int32 X, int32 Y) const { return X >= 0 && X < Map->W && TownLawn.IsValidIndex(Y * Map->W + X) ? TownLawn[Y * Map->W + X] : 0; }
-	/** rail (the decades): the ground kind a tile of kind Kind shows with its yard: lawn and gardens as garden, forecourts and parking courts as paving. */
+	/**
+	 * rail (the decades): the ground kind a tile of kind Kind shows with its yard: forecourts and parking courts as paving.
+	 * parks item (2026-11-16): back gardens as garden (each plot its own, GreenTagAt); lawns, parks, estate greens and the
+	 * open land a town shuts in as park (23: mown lawn, with the parks' paths, wb_ground.py), never as meadow or field.
+	 */
+	static constexpr uint8 GroundPark = 23;
 	uint8 YardGround(int32 X, int32 Y, uint8 Kind) const
 	{
+		if (const uint8 G = Greens.IsValid() ? Greens->GreenAt(X, Y) : 0) { return G == FWbTownGreens::Garden ? uint8(EWbGround::Garden) : GroundPark; }
 		const uint8 Yard = YardAt(X, Y);
-		return Yard == 0 ? Kind : (Yard == 2 || Yard == 3) ? uint8(EWbGround::Paving) : uint8(EWbGround::Garden);
+		return Yard == 0 ? Kind : (Yard == 2 || Yard == 3) ? uint8(EWbGround::Paving) : Yard == 1 ? GroundPark : uint8(EWbGround::Garden);
 	}
+	/** parks item: what the open town ground is (FWbTownGreens::EGreen) and its tag (a plot's tone, a park's paths and mowing). */
+	uint8 GreenAt(int32 X, int32 Y) const { return Greens.IsValid() ? Greens->GreenAt(X, Y) : 0; }
+	uint8 GreenTagAt(int32 X, int32 Y) const { return Greens.IsValid() ? Greens->TagAt(X, Y) : 0; }
+	/** parks item: the town greens, worked out with the yards (Build); AWbGameMode places their dressing and keeps them in step. */
+	TSharedPtr<FWbTownGreens> Greens;
+	const TArray<uint8>& GetTownLawn() const { return TownLawn; }
 private:
 };

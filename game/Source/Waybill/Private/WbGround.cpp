@@ -303,7 +303,12 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 	// which would show as tiles): its variety comes from the material.
 	TileParcel.Init(-1, M.W * M.H);
 	Parcels.Reset();
-	auto Key = [&M](int32 I) { const uint8 K = M.Ground[I]; return GroundIsWorked(K) ? ((int32(K) << 8) | M.GroundVar[I]) : (int32(K) << 8); };
+	// parks item: the kinds as drawn (a town's yards and greens over the fields it was built on), so no old field's
+	// parcel, margin or headland shows through a lawn, a park or a block of back gardens.
+	TArray<uint8> Drawn;
+	Drawn.SetNumUninitialized(M.W * M.H);
+	ParallelFor(M.H, [&](int32 Y) { for (int32 X = 0; X < M.W; ++X) { const int32 I = Y * M.W + X; Drawn[I] = Land.YardGround(X, Y, M.Ground[I]); } });
+	auto Key = [&M, &Drawn](int32 I) { const uint8 K = Drawn[I]; return GroundIsWorked(K) ? ((int32(K) << 8) | M.GroundVar[I]) : (int32(K) << 8); };
 	TArray<int32> Stack;
 	for (int32 Start = 0; Start < M.W * M.H; ++Start)
 	{
@@ -313,7 +318,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		}
 		const int32 Id = Parcels.Num();
 		const int32 K = Key(Start);
-		const uint8 Kind = M.Ground[Start], Var = M.GroundVar[Start];
+		const uint8 Kind = Drawn[Start], Var = M.GroundVar[Start];
 		FParcel P;
 		P.Kind = Kind;
 		const uint32 H = GroundMix(uint32(Start) * 2654435761u + uint32(Kind) * 97u);
@@ -356,7 +361,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 	// ---- Field boundaries: where the margin, the verge and the headland are measured from.
 	auto IsBoundary = [&](int32 A, int32 B, bool bBlocked)
 	{
-		const int32 CA = GroundClass(M.Ground[A]), CB = GroundClass(M.Ground[B]);
+		const int32 CA = GroundClass(Drawn[A]), CB = GroundClass(Drawn[B]);
 		if (CA == 3 || CB == 3) { return false; }           // the shore has its own bank
 		if (bBlocked) { return true; }
 		if (TileParcel[A] == TileParcel[B]) { return false; }
@@ -701,6 +706,23 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		if (Best > A) { Path(Gates[A].Pos, Gates[Best].Pos, 0.45, 0.7f, GroundMix(uint32(A) * 31u + 5u)); }
 	}
 
+	// parks item: the parks' paths (FWbTownGreens) as wear, full in the middle and 0.5 at the path's edge: the material draws
+	// a path where park ground is worn past a half (wb_ground.py), and nothing grows on it (AWbGroundCover skips wear).
+	int32 ParkPaths = 0;
+	if (Land.Greens.IsValid())
+	{
+		TArray<FWbGreenPath> Paths;
+		Land.Greens->PathsIn(FBox2D(FVector2D(Min, MinYM), FVector2D(Min + N * Cell, MinYM + N * Cell)), Paths);
+		const FBox2D Box(FVector2D(Min, MinYM), FVector2D(Min + N * Cell, MinYM + N * Cell));
+		for (const FWbGreenPath& GP : Paths)
+		{
+			if (!Box.ExpandBy(4.0).IsInside(GP.A) && !Box.ExpandBy(4.0).IsInside(GP.B)) { continue; }   // (outside the square: nothing to draw)
+			SplatCapsule(Wear, GP.A, GP.B, 0.0, 2.0 * GP.Half, 1.0f);
+			++ParkPaths;
+		}
+		UE_LOG(LogWb, Display, TEXT("LogWb: ground: square from %.0f,%.0f (%.0f m): %d of %d park path pieces in it"), Min, MinYM, N * Cell, ParkPaths, Paths.Num());
+	}
+
 	// ---- Low and damp: hollows (lower than the ground around them) and flat ground beside water.
 	{
 		const int32 HN = N / 4;
@@ -751,8 +773,8 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		});
 	}
 
-	UE_LOG(LogWb, Display, TEXT("LogWb: ground: %d parcels, %d boundary edges, %d barrier pieces on tile edges and %d free, %d gates, %d doors, %d troughs, %d track segments, fields %dx%d at %.2f m, %.0f ms"),
-		Parcels.Num(), Boundaries, OnEdge, FreeLines.Num(), Gates.Num(), Doors.Num(), Troughs.Num(), TrackSegments, N, N, Cell, (FPlatformTime::Seconds() - T0) * 1000.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: ground: %d parcels, %d boundary edges, %d barrier pieces on tile edges and %d free, %d gates, %d doors, %d troughs, %d track segments, %d park path pieces, fields %dx%d at %.2f m, %.0f ms"),
+		Parcels.Num(), Boundaries, OnEdge, FreeLines.Num(), Gates.Num(), Doors.Num(), Troughs.Num(), TrackSegments, ParkPaths, N, N, Cell, (FPlatformTime::Seconds() - T0) * 1000.0);
 }
 
 void FWbGround::UpdateTrack(const TArray<FWbTrackLine>& TrackLines, double MinX, double MinY, double MaxX, double MaxY, TArray<FColor>& PixelsB, FIntRect& OutTexels)

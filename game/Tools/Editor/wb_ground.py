@@ -154,7 +154,7 @@ float roadD = GroundB.SampleLevel(GroundBSampler, guv + laneWarp * float2(1.0, -
 // character: x long (0 grazed short .. 1 hay), y lush, z flowers, w worn patches
 int kinds[4], rawk[4];
 float ids[4], lw[4];
-float wG = 0.0, gTone = 0.0, gDate = 0.0, gPasture = 0.0, gMeadow = 0.0, gStreet = 0.0, gGarden = 0.0;
+float wG = 0.0, gTone = 0.0, gDate = 0.0, gPasture = 0.0, gMeadow = 0.0, gStreet = 0.0, gGarden = 0.0, gPark = 0.0;
 float4 gp = 0.0;
 for (int q = 0; q < 4; q++)
 {
@@ -166,7 +166,8 @@ for (int q = 0; q < 4; q++)
     // cereal, bulbs as rape
     if (k >= 16)
     {
-        const int fb[12] = { 1, 1, 9, 14, 1, 2, 15, 0, 5, 3, 4, 5 };
+        // parks item: park (23) is a town's mown lawn now (the engine makes every lawn, park and estate green kind 23)
+        const int fb[12] = { 1, 1, 9, 14, 1, 2, 15, 15, 5, 3, 4, 5 };
         k = fb[clamp(k - 16, 0, 11)];
     }
     kinds[q] = k;
@@ -187,6 +188,7 @@ for (int q = 0; q < 4; q++)
         gMeadow += (k == 1 ? ws[q] : 0.0);
         gStreet += (k == 11 ? ws[q] : 0.0);
         gGarden += (k == 15 ? ws[q] : 0.0);
+        gPark += (rawk[q] == 23 ? ws[q] : 0.0);
     }
     else
     {
@@ -200,7 +202,11 @@ for (int a = 1; a < 4; a++)
         if (lw[a] > 0.0 && lw[b] > 0.0 && ids[a] == ids[b]) { lw[b] += lw[a]; lw[a] = 0.0; }
     }
 }
-if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; gGarden /= wG; }
+if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; gGarden /= wG; gPark /= wG; }
+// parks item: a lawn is mown short and kept: little rough, little wear (the garden's look is for back gardens)
+gp = lerp(gp, float4(0.04, 0.56, 0.0, 0.05), gPark);
+// the engine's tag of the town's green under this pixel, unwandered (a back garden's plot, a park's paths and mowing)
+float greenTag = (kind0 == 15 || kind0 == 23) ? floor(k0.g * 255.0 + 0.5) : 0.0;
 gTone = lerp(gTone, 0.5, outside * 0.75);
 gDate = lerp(gDate, 0.5, outside * 0.75);
 float shp = lerp(4.0, 1.0, farF);          // far up, borders blend over more of the kind map (colour: softer, so a field edge at an angle does not show the 8 m tiles from 1 to 3 km)
@@ -443,39 +449,50 @@ if (wDet > 0.01)
 gCol *= detGain;
 gNrm += detN;
 float gVeg = 1.0 - mole;
-// colour (quality pass): back gardens are a mosaic, not one lawn: plots of about 5 x 3.5 m, each a lawn in its own tone,
-// a vegetable bed in rows, a flower bed or a path; from 900 m it reads as the speckle real back gardens have
-if (gGarden > 0.01)
+// parks item (2026-11-16, replacing the quality pass's mosaic of 5 x 3.5 m cells over the whole town, whose pale "flags"
+// cells read as slabs lying in the grass and whose rows as little fields): each back garden is one plot (the engine's tag,
+// FWbTownGreens), a lawn in its own green; one plot in six has a vegetable bed in a quarter of its tiles, one in four
+// flower borders along its fences. Cells are 4 m, on the tiles, so beds and borders keep to the plots' fences.
+float gGardenOnly = saturate(gGarden - gPark);
+if (gGardenOnly > 0.01)
 {
-    float2 gc = floor(m / float2(5.0, 3.5));
-    float gh = fn.hash(gc + 11.0);
-    float3 bed = eD * float3(0.62, 0.52, 0.42);
-    float3 gm = gCol * (0.90 + 0.22 * fn.hash(gc + 4.0));                                   // a lawn, each its own green
-    if (gh < 0.20)
+    float ph = greenTag > 0.5 ? frac(greenTag * 0.6180339 + 0.137) : fn.hash(floor(m / 8.0) + 2.0);
+    float2 gc = floor(m / 4.0);
+    float gh = fn.hash(gc + 11.0 + ph * 37.0);
+    float3 bed = eD * float3(0.66, 0.56, 0.45);
+    float3 gm = gCol * (0.88 + 0.20 * ph);                                                  // the plot's own green
+    gm = lerp(gm, dot(gm, LUM) * float3(1.08, 1.0, 0.80), 0.10 + 0.15 * frac(ph * 7.0));         // used, not a showground: some plots drier
+    if (ph < 0.17 && gh < 0.30)
     {
-        float row = smoothstep(0.25, 0.55, abs(frac(m.x / 0.6 + gh * 9.0) - 0.5) * 2.0);     // vegetables in rows
-        gm = lerp(bed, gCol * float3(0.70, 0.95, 0.68), row * 0.85);
+        float2 vr = ph < 0.085 ? m : m.yx;                                                   // the rows run along or across the plot
+        float row = smoothstep(0.30, 0.62, abs(frac(vr.x / 0.55 + gh * 9.0) - 0.5) * 2.0);
+        float2 cf = frac(m / 4.0) * 4.0;
+        float inBed = 1.0 - smoothstep(0.25, 0.45, 0.45 - min(min(cf.x, 4.0 - cf.x), min(cf.y, 4.0 - cf.y)));
+        gm = lerp(gm, lerp(bed, gCol * float3(0.74, 0.95, 0.66), row * 0.75), inBed);
     }
-    else if (gh < 0.40)
+    else if (ph >= 0.17 && ph < 0.42)
     {
-        // a lawn edged with borders: about a metre of leaf along the plot's sides, flecked with flowers (small and sparse,
-        // a few colours per border, never solid blocks of colour)
-        float2 pf = frac(m / float2(5.0, 3.5)) * float2(5.0, 3.5);
-        float border = 1.0 - smoothstep(0.7, 1.1, min(min(pf.x, 5.0 - pf.x), min(pf.y, 3.5 - pf.y)) + (n06 - 0.5) * 0.3);
-        float3 leaf = lerp(bed, gCol * float3(0.70, 0.85, 0.62), 0.75);
-        float pk = fn.hash(floor(m * 6.5) + 3.0 + gh * 17.0);
-        float fleck = lod1 ? 0.15 : step(0.70, pk) * smoothstep(0.45, 0.7, fn.noise(m * 1.7 + gh * 31.0));
-        float pc = fn.hash(gc + floor(pk * 3.0) + 41.0) * 5.0;
+        // borders along the plot's fences (the tile's edges): a metre of leaf, flowers in it as soft dots
+        float2 tf8 = frac(m / 8.0) * 8.0;
+        float toEdge = min(min(tf8.x, 8.0 - tf8.x), min(tf8.y, 8.0 - tf8.y));
+        float border = 1.0 - smoothstep(0.75, 1.2, toEdge + (n06 - 0.5) * 0.35);
+        float3 leaf = lerp(bed, gCol * float3(0.70, 0.85, 0.62), 0.72);
+        float fleck = lod1 ? 0.08 : smoothstep(0.76, 0.84, fn.noise(m * 5.5 + ph * 31.0)) * smoothstep(0.35, 0.6, fn.noise(m * 0.9 + 3.0));
+        float pc = fn.hash(floor(m * 3.0) + ph * 13.0) * 5.0;
         float3 fc = pc < 1.0 ? float3(0.42, 0.06, 0.05) : pc < 2.0 ? float3(0.55, 0.42, 0.06) : pc < 3.0 ? float3(0.52, 0.24, 0.32)
                   : pc < 4.0 ? float3(0.55, 0.53, 0.48) : float3(0.24, 0.12, 0.34);
-        gm = lerp(gm, lerp(leaf, fc, fleck * Flowers), border);
+        gm = lerp(gm, lerp(leaf, fc * 0.85 + leaf * 0.15, fleck * Flowers * 0.6), border);
     }
-    else if (gh < 0.45)
-    {
-        gm = float3(0.30, 0.27, 0.23) * (0.9 + 0.2 * n06);                                    // a path, a yard of flags or concrete
-    }
-    gCol = lerp(gCol, gm, gGarden);
-    gVeg *= 1.0 - gGarden * step(gh, 0.20) * 0.8;
+    gCol = lerp(gCol, gm, gGardenOnly);
+    gVeg *= 1.0 - gGardenOnly * step(ph, 0.17) * step(gh, 0.30) * 0.6;
+}
+// parks item: a mown lawn shows the mower's stripes, faintly, along or across the park
+if (gPark > 0.01 && !lod2)
+{
+    float dirBit = fmod(floor(greenTag / 4.0), 2.0);
+    float2 sdir = dirBit > 0.5 ? float2(1.0, 0.0) : float2(0.0, 1.0);
+    float stripe = smoothstep(-0.35, 0.35, sin(dot(m, sdir) * 3.14159265 / 1.4));
+    gCol *= 1.0 + (stripe - 0.5) * 0.08 * gPark * (1.0 - farF);
 }
 
 // ================================================================ fields and hard ground, layer by layer
@@ -770,7 +787,7 @@ float vergeW = (0.7 + 1.9 * fn.noise(m / 6.1 + 13.0) + 0.9 * (n2 - 0.5)) * tVerg
 float vEdge = 1.0 - smoothstep(vergeW * 0.55, vergeW, edge + (n06 - 0.5) * 0.5);
 float vBar = 1.0 - smoothstep(0.7, 1.7 + n5 * 0.9, barrier + (n06 - 0.5) * 0.4);
 float vBld = (1.0 - smoothstep(0.7, 1.4 + n5 * 0.9, bldD + (n06 - 0.5) * 0.4)) * smoothstep(0.35, 0.65, fn.noise(m / 3.7 + 19.0));
-float verge = saturate(max(max(vEdge, vBar), vBld)) * saturate(softW);
+float verge = saturate(max(max(vEdge, vBar), vBld)) * saturate(softW) * (1.0 - 0.75 * gPark);       // parks item: mown to the edge
 float vergeLush = smoothstep(0.35, 0.70, fn.noise(m / 4.3 + 60.0) * 0.6 + lushS * 0.5);
 float3 vergeCol = lerp(rD, luD * 0.92, vergeLush)
                 * lerp(0.96, 0.74, smoothstep(0.5, 0.75, fn.noise(m / 2.3 + 60.0))) * tVergeDark * lerp(1.0, lerp(gainR, gainB, vergeLush), wDet) * clamp(mottle9, 0.7, 1.3);
@@ -866,6 +883,7 @@ if (kind0 == 11 && roadD0 < 4.6)
 
 // ================================================================ wear: tired grass, then bare earth, then mud
 float wr = wear * tWear * (0.55 + 0.95 * grunge) + (n2 - 0.5) * 0.25 * step(0.02, wear);
+wr *= 1.0 - 0.8 * gPark;          // parks item: a park's lawn is kept up to its paths (drawn below)
 float soft01 = saturate(softW) * (1.0 - bedW);
 float w1 = smoothstep(0.20, 0.40, wr) * soft01;
 float w2 = smoothstep(0.48, 0.72, wr) * soft01;
@@ -900,6 +918,29 @@ if (mudW > 0.01)
     nrm = lerp(nrm, mNm, mudW);
     rough = lerp(rough, mO.g, mudW);
     veg *= 1.0 - mudW;
+}
+
+// ================================================================ parks item: a park's paths (FWbTownGreens; their wear is full on the line, a half at the edge)
+float pathW = 0.0;
+if (kind0 == 23 && wear > 0.3)
+{
+    float surf = fmod(greenTag, 4.0);         // 0 gravel (hoggin), 1 tarmac, 2 resin-bound
+    pathW = smoothstep(0.46, 0.54, wear + (n06 - 0.5) * 0.05 + (n2 - 0.5) * 0.03);
+    float2 cvP = COVER[S_GRAVEL];
+    float3 pD = WB_D(m / cvP * 1.6, S_GRAVEL, mdx / cvP * 1.6, mdy / cvP * 1.6);
+    float2 pN = WB_N(m / cvP * 1.6, S_GRAVEL, mdx / cvP * 1.6, mdy / cvP * 1.6);
+    float3 pO = WB_O(m / cvP * 1.6, S_GRAVEL, mdx / cvP * 1.6, mdy / cvP * 1.6);
+    float pl = dot(pD, LUM);
+    float3 hoggin = lerp(pD * float3(1.30, 1.16, 0.92), eD * float3(1.12, 1.02, 0.86), 0.45);
+    float3 tarmac = (pl * 0.55 + 0.035) * float3(0.95, 0.96, 1.0) * lerp(1.06, 0.86, grunge);
+    float3 resin = pD * float3(1.38, 1.30, 1.10);
+    float3 pc = surf < 0.5 ? hoggin : (surf < 1.5 ? tarmac : resin);
+    pc *= lerp(1.0, 0.84, smoothstep(0.46, 0.60, wear) * (1.0 - smoothstep(0.62, 0.80, wear)) * 0.6);     // the edge a little darker (grass cuttings, wet)
+    col = lerp(col, pc, pathW);
+    nrm = lerp(nrm, float2(pN.x, -pN.y) * (surf > 0.5 && surf < 1.5 ? 0.35 : 1.0), pathW);
+    rough = lerp(rough, surf > 0.5 && surf < 1.5 ? 0.82 : pO.g, pathW);
+    ao = lerp(ao, 1.0, pathW * 0.5);
+    veg *= 1.0 - pathW;
 }
 
 // ================================================================ the water's edge: lush growth, then mud, then gravel, then the bed
@@ -1004,7 +1045,8 @@ if (tDebug > 0.5)
     else if (tDebug < 2.5) { col = float3(roadD / 8.0, trackD / 16.0, bldD / 8.0); }
     else if (tDebug < 3.5) { col = float3(wetF, treeC, saturate(sd / 16.0)); }
     else if (tDebug < 4.5) { col = float3(pp[0].r, pp[0].g, pp[0].b); }
-    else { col = float3(wGs, cropW, veg); }
+    else if (tDebug < 5.5) { col = float3(wGs, cropW, veg); }
+    else { col = float3(kind0 == 23 ? 0.8 : 0.0, kind0 == 15 ? 0.8 : 0.0, wear); }       // parks item: park, garden, wear (paths)
 }
 
 // ================================================================ out. Normal detail laid onto the land's own normal (north is Unreal -Y).

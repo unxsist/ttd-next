@@ -28,4 +28,8 @@ private:
 	void ApplyRendererSettings();
 	TUniquePtr<FWbSimBridge> Sim;
 	double LoadedAt = -1.0;   // perf-cpu: when the world was made (the loading curtain waits for the first view to be whole)
+	TArray<FIntRect> GreensDirty;   // parks item: where the town changed, for the town greens (Tick)
+	double GreensNext = 0.0;
+	/** parks item: the town greens worked out again where the town changed, a few blocks a frame (WbTownGreens.h). */
+	void TickGreens();
 };

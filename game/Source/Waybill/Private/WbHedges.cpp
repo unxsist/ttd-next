@@ -106,6 +106,18 @@ void AWbHedges::Grow(const FChunk& Chunk, FGrown& Out) const
 	{
 		const FKind* K = Kinds.Find(Asset);
 		if (!K || K->Pieces.Num() == 0) { return; }
+		// parks item: an old field's hedge or wall inside a town's ground (gardens, lawns, a park on both sides of it) is gone:
+		// the plots have their own fences and walls (FWbTownGreens), the park its railings. The town's edge keeps its hedge.
+		{
+			const FWbLand& Land = Terrain->GetLand();
+			bool bInside = true;
+			for (int32 Q = 0; Q < 4 && bInside; ++Q)
+			{
+				const int32 QX = FMath::FloorToInt32((Pos.X + ((Q & 1) ? 1.5 : -1.5)) / 8.0), QY = FMath::FloorToInt32((Pos.Y + ((Q & 2) ? 1.5 : -1.5)) / 8.0);
+				bInside = Land.GreenAt(QX, QY) != 0 || Land.YardAt(QX, QY) != 0;
+			}
+			if (bInside) { return; }
+		}
 		const double Z = Terrain->HeightAt(Pos.X, Pos.Y) - 0.03;
 		// As the objects stand them (AWbObjects::Build): the front faces the bearing; an edge piece runs along the asset's y.
 		const FTransform Xf(FRotator(0.0, FWbAssets::YawForBearing(Bearing), 0.0), Wb::ToUE(Pos.X, Pos.Y, Z), bAlongX ? FVector(Scale * Length, Scale, Scale) : FVector(Scale, Scale * Length, Scale));

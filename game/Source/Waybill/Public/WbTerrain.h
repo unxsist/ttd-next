@@ -168,6 +168,8 @@ public:
 	/** perf-cpu: the camera zooms or pans fast (the land builds at its smaller budget): the woods, hedges and cover do not
 	 *  raise their planting budgets to catch up then (only once it settles). */
 	bool IsCameraMovingFast() const;
+	/** parks item: the town greens changed in this box (map metres): the kinds, the fields, the chunks and the cover there are redone. */
+	void OnGreensChanged(const FBox2D& Box);
 private:
 	TArray<struct FWbTrackLine> PlacesLines;   // perf-cpu: the track's lines for redoing places, of revision PlacesTrackRev
 	uint32 PlacesTrackRev = 0;

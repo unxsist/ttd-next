@@ -402,6 +402,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
 	const wb::Map& Map = Snap->map->map;
 	const wb::Content& Content = *Impl->Content;
+	M.Year = int32(Snap->year);   // parks item: the year the town greens are dressed for
 	M.W = Map.width();
 	M.H = Map.height();
 	M.Corner.SetNumUninitialized((M.W + 1) * (M.H + 1));

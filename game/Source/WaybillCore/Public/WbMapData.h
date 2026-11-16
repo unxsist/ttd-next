@@ -65,6 +65,7 @@ struct WAYBILLCORE_API FWbMapData
 	static constexpr int8 NoWater = -128;
 
 	int32 W = 0, H = 0;
+	int32 Year = 0;             // parks item: the game's year when this was made (0: not known)
 	TArray<int8> Corner;        // (W+1)*(H+1) levels
 	TArray<uint8> Ground;       // W*H EWbGround
 	TArray<uint8> GroundVar;    // W*H: bits 0-1 row direction (0 east-west, 1 north-south, 2 NE-SW, 3 NW-SE), 2-3 crop stage, 4-7 tone

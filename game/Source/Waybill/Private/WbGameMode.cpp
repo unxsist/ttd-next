@@ -17,6 +17,8 @@
 #include "WbTerrain.h"
 #include "WbTrains.h"
 #include "WbTune.h"
+#include "WbTownGreens.h"
+#include "wb/api.h"
 #include "WbWeather.h"
 
 #include "Engine/Engine.h"
@@ -86,8 +88,47 @@ void AWbGameMode::Tick(float DeltaTime)
 				TArray<FWbMapObject> Added, Removed;
 				{ WB_SCOPE(DiffObjects); Bridge->DiffObjects(Added, Removed); }
 				{ WB_SCOPE(ApplyObjects); if (Added.Num() > 0 || Removed.Num() > 0) { Objects->ApplyChanges(Added, Removed, Terrain); } }
+				// parks item: the town greens follow the town (its new houses, the yards round them)
+				if (Terrain && Terrain->GetLand().Greens.IsValid())
+				{
+					Terrain->GetLand().Greens->OnBuildings(Added, Removed);
+					GreensDirty.Append(Bridge->GetChangedChunks());
+				}
 			}
 		}
+	}
+	TickGreens();   // parks item
+}
+
+void AWbGameMode::TickGreens()
+{
+	// parks item (WbTownGreens.h): where the town changed, its greens again: a few blocks a frame, at most every 0.25 s
+	AWbTerrain* Terrain = AWbTerrain::Get(this);
+	FWbTownGreens* Greens = Terrain ? Terrain->GetLand().Greens.Get() : nullptr;
+	if (!Greens || FWbTune::Get().F(TEXT("greens.dress"), 1.0f) < 0.5f) { GreensDirty.Reset(); return; }
+	const double Now = FPlatformTime::Seconds();
+	if (Now < GreensNext) { return; }
+	GreensNext = Now + 0.25;
+	// the year moves on: the decade's railings, lamps and playgrounds (FWbTownGreens::Update redresses every cell then)
+	if (FWbSimBridge* Bridge = GetSim(); Bridge && !FWbTune::Get().Has(TEXT("greens.year")))
+	{
+		double Alpha = 0.0;
+		if (const std::shared_ptr<const wb::Snapshot> Snap = Bridge->SnapshotForDrawing(Alpha)) { FWbTownGreens::Year() = int32(Snap->year); }
+	}
+	const FWbMapData& M = Terrain->GetLand().GetMap();
+	const TArray<uint8>& Yards = M.Yard.Num() == M.W * M.H ? M.Yard : Terrain->GetLand().GetTownLawn();
+	TArray<FWbMapObject> Added, Removed;
+	FBox2D Ground(ForceInit);
+	const double T0 = FPlatformTime::Seconds();
+	const int32 Rects = GreensDirty.Num();
+	const bool bAny = Greens->Update(M, Yards, GreensDirty, Added, Removed, Ground);
+	GreensDirty.Reset();
+	if (!bAny) { return; }
+	if (AWbObjects* Objects = AWbObjects::Get(this); Objects && (Added.Num() > 0 || Removed.Num() > 0)) { Objects->ApplyChanges(Added, Removed, Terrain); }
+	if (Ground.bIsValid) { Terrain->OnGreensChanged(Ground); }
+	if (Added.Num() > 0 || Removed.Num() > 0)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: greens: %d changed places of the town: %d cells redressed, %d things placed, %.2f ms"), Rects, Removed.Num(), Added.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
 	}
 }
 
@@ -299,6 +340,8 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	UE_LOG(LogWb, Display, TEXT("LogWb: map %dx%d tiles, %d objects, backdrop %dx%d at %d m, source: %s"),
 		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
 	WbSite::AddPads(*Map);   // rail (site fit): made ground for the lane between a bank and a road bridge's end, before the land is built
+	// parks item: the town greens are dressed for the game's year (the land works them out with its yards)
+	FWbTownGreens::Year() = FMath::RoundToInt32(FWbTune::Get().F(TEXT("greens.year"), Map->Year > 0 ? float(Map->Year) : FWbTune::Get().F(TEXT("decade.year"), 1905.0f)));
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
 	WbLoad::Step(TEXT("Shaping the land"), 0.25f);
 	{ WB_SCOPE(LoadTerrain); Terrain->BuildWorld(Map, MoveTemp(CoreHeight), Sim.Get()); }   // ground: the land reads the track lines (cess, cinder strip)
@@ -324,6 +367,14 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		{ WB_SCOPE(LoadPlacements); Placements = AWbObjects::FromMap(*Map); }
 		WbSite::SeatMapStructures(Placements, *Map);   // rail (site fit): a road bridge stands at its approaches' level, a weir with its crest at the upper water
 		AWbObjects::AddBackdropTrees(*Map, Placements);
+		// parks item: the town greens' dressing (WbTownGreens.h): fences, sheds, park railings, paths' benches, trees
+		if (FWbTownGreens* Greens = Terrain->GetLand().Greens.Get(); Greens && FWbTune::Get().F(TEXT("greens.dress"), 1.0f) > 0.5f)
+		{
+			TArray<FWbMapObject> Dressing;
+			Greens->AllItems(Dressing);
+			Placements.Reserve(Placements.Num() + Dressing.Num());
+			for (const FWbMapObject& O : Dressing) { Placements.Add(AWbObjects::FromMapObject(O)); }
+		}
 		{ WB_SCOPE(LoadObjects); Objects->Build(Placements, Terrain); }
 	}
 	// >>> rail: track, structures, lineside, trains and steam. For a map loaded above the railway reads the

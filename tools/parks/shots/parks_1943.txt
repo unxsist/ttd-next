@@ -1,0 +1,4 @@
+# Town greens (parks item, 2026-11-16). Showcase 1943 (showcase_1935.wbsave), Ivydale; "lawn" is the player's shot.
+shot lawn        dur=8 look=14400,8300 dist=160 bearing=45 pitch=40 fov=15 blur=0.8
+shot lawn_wide   dur=8 look=14400,8300 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot gard2_close dur=8 look=14100,8000 dist=200 bearing=45 pitch=40 fov=15 blur=0.8

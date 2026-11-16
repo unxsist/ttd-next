@@ -1,0 +1,5 @@
+# Town greens (parks item, 2026-11-16). Showcase 1972 (showcase_1965.wbsave), Ivydale.
+shot park_close  dur=8 look=13665,8413 dist=200 bearing=45 pitch=40 fov=15 blur=0.8
+shot park_wide   dur=8 look=13665,8413 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot park2_close dur=8 look=13973,8759 dist=200 bearing=45 pitch=40 fov=15 blur=0.8
+shot gard_close  dur=8 look=14400,8300 dist=200 bearing=45 pitch=40 fov=15 blur=0.8

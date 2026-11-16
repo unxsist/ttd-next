@@ -898,6 +898,18 @@ FColor AWbTerrain::KindTexel(double X, double Y, FColor& OutParcel) const
 		const bool bParking = Land.YardAt(FMath::FloorToInt32(X / 8.0), FMath::FloorToInt32(Y / 8.0)) == 3;
 		return FColor(Kind, bParking ? 255 : 0, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
 	}
+	// parks item: town lawn, parks and back gardens are not the fields the town was built on: no field's tone, date or rows.
+	// G is the green's tag (FWbTownGreens): a plot's own tone in a garden, a park's path surface and mowing direction.
+	if (Kind == FWbLand::GroundPark || Kind == uint8(EWbGround::Garden))
+	{
+		const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+		if (Land.YardAt(TX, TY) != 0 || Land.GreenAt(TX, TY) != 0)
+		{
+			const uint8 Tg = Land.GreenTagAt(TX, TY);
+			OutParcel = FColor(128, 128, Parcel.Angle, 0);
+			return FColor(Kind, Tg, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
+		}
+	}
 	return FColor(Kind, Parcel.Hash, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
 }
 
@@ -1198,6 +1210,13 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 		TestPending = 0;
 	}
 	return Ms;
+}
+
+void AWbTerrain::OnGreensChanged(const FBox2D& Box)
+{
+	// parks item: a park's paths and ground, a plot's tone: the kind map, the fields (paths are in the Wear field) and the cover
+	if (!Box.bIsValid || !Map.IsValid()) { return; }
+	RedoLandRect(FMath::FloorToInt32(Box.Min.X / 8.0), FMath::FloorToInt32(Box.Min.Y / 8.0), FMath::CeilToInt32(Box.Max.X / 8.0), FMath::CeilToInt32(Box.Max.Y / 8.0), false, true);
 }
 
 int32 AWbTerrain::RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMasks, bool bKinds)

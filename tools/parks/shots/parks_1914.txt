@@ -1,0 +1,5 @@
+# Town greens (parks item, 2026-11-16). Showcase 1914 (showcase_1905.wbsave), Ivydale. Parks from the game's log ("greens: a park of").
+shot park_close  dur=8 look=13773,8732 dist=200 bearing=45 pitch=40 fov=15 blur=0.8
+shot park_wide   dur=8 look=13773,8732 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot gard_close  dur=8 look=14400,8300 dist=200 bearing=45 pitch=40 fov=15 blur=0.8
+shot centre_wide dur=8 look=14252,8140 dist=900 bearing=45 pitch=40 fov=15 blur=1

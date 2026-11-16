@@ -223,6 +223,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			// grows until they have plants of their own (the terrain shader draws them the same way, wb_ground.py)
 			if (Kind >= 16) { static const uint8 Fallback[12] = { 1, 1, 9, 14, 1, 2, 15, 0, 5, 3, 4, 5 }; Kind = Fallback[FMath::Min<int32>(Kind - 16, 11)]; }
 			Kind = Land.YardGround(TX, TY, Kind);   // rail (the decades): the town's yards (WbLand.h)
+			// parks item: a town's lawn and its parks are mown: what grows on a garden, thinner and with fewer flowers (below)
+			const bool bParkLawn = Kind == FWbLand::GroundPark;
+			if (bParkLawn) { Kind = uint8(EWbGround::Garden); }
 			float SD = 16.0f, WZ = 0.0f;
 			Land.ShoreSeen(X, Y, SD, WZ);   // rail (site fit): a bank inside a water tile is bank, and grows (WbLand.h)
 			if (SD < -1.3f) { continue; }
@@ -399,6 +402,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			// colour (quality pass): gardens are full of flowers, in beds along their edges and against the house; hay meadows
 			// show drifts of buttercup and clover in May. The share of the same plant budget, not more plants.
 			if (bGarden) { Herb = 0.05f * FMath::Max(Verge, 1.0f - CoverSmooth(0.6f, 3.0f, Building)) * CoverSmooth(0.2f, 0.5f, Drift) + 0.012f; }
+			if (bParkLawn) { Short = 0.010f; Herb = 0.003f + 0.015f * (1.0f - CoverSmooth(0.6f, 2.0f, Building)); Nettle *= 0.1f; Tall *= 0.2f; }
 			if (bMeadow) { Herb += 0.02f * CoverSmooth(0.40f, 0.70f, Drift); }
 			if (bStreet) { Herb *= 0.3f; Tall *= 0.5f; }
 			const float Sum = Tall + Short + Herb + Nettle;

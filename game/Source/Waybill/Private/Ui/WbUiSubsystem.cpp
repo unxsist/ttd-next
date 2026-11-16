@@ -620,9 +620,9 @@ void UWbUiSubsystem::ReportCost()
 	if (ApplyCalls > 0)
 	{
 		TArray<FString> Parts;
-		for (const auto& KV : ApplyLaps) { Parts.Add(FString::Printf(TEXT("%s %.2f"), *KV.Key, KV.Value / ApplyCalls)); }
+		for (const auto& KV : ApplyLaps) { const double* Worst = ApplyLapWorst.Find(KV.Key); Parts.Add(FString::Printf(TEXT("%s %.2f (worst %.1f)"), *KV.Key, KV.Value / ApplyCalls, Worst ? *Worst : 0.0)); }
 		UE_LOG(LogWb, Display, TEXT("LogWb: interface: the model read %d times in 10 s, ms each by part: %s"), ApplyCalls, *FString::Join(Parts, TEXT(", ")));
-		ApplyLaps.Reset(); ApplyCalls = 0;
+		ApplyLaps.Reset(); ApplyLapWorst.Reset(); ApplyCalls = 0;
 	}
 	LastCost = UiCost;
 	UiCost = FCostAcc();

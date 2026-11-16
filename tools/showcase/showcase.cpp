@@ -546,6 +546,27 @@ int main(int argc, char** argv) {
         return 2;
     }
     const bool from_save = argc > 5 && std::strcmp(argv[5], "--from-save") == 0;
+    if (argc > 5 && std::strcmp(argv[5], "--summer") == 0) { // a finished game moved to midsummer of its year (no winter openings)
+        std::string err0, bytes0;
+        ContentPtr content0 = load_content_dir("content", &err0);
+        World w0;
+        if (content0 == nullptr || !read_file(argv[1], bytes0) || !w0.load_snapshot(reinterpret_cast<const u8*>(bytes0.data()), bytes0.size(), content0, &err0)) {
+            std::fprintf(stderr, "the save does not load: %s\n", err0.c_str());
+            return 1;
+        }
+        const i32 y = w0.cal.year;
+        if (!w0.execute(cmd::set_calendar_date(y, 165)).ok()) { std::fprintf(stderr, "cannot set the date\n"); return 1; }
+        const i64 m0 = w0.companies[0].money;
+        for (u32 t = 0; t < 2 * 60 * 30; ++t) w0.step();
+        Fleet f0{w0, *content0, {}, {}};
+        const std::vector<std::string> st = f0.stuck();
+        std::vector<u8> out0;
+        w0.save_snapshot(out0);
+        if (!write_file(argv[3], out0.data(), out0.size())) return 1;
+        std::printf("summer %d: day %d, money %lld -> %lld in two minutes, stuck %zu\n", y, w0.cal.day_of_year(), static_cast<long long>(m0), static_cast<long long>(w0.companies[0].money), st.size());
+        for (const std::string& x : st) std::printf("  %s\n", x.c_str());
+        return 0;
+    }
     const i32 year = std::atoi(argv[2]);
     const std::string tmp = std::string(argv[3]) + ".autopilot";
     if (!from_save) {

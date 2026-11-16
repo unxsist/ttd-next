@@ -25,7 +25,7 @@ for y in "${years[@]}"; do
   yr=$y; [[ "$y" == 1850 ]] && yr=1853   # the game's year (1850's region plays two years); files keep the label
   if [[ -n "${SHOWCASE_FROM:-}" ]]; then
     from="${SHOWCASE_FROM//<year>/$y}"; pre="${SHOWCASE_PREFIX:-test_}"   # by default a test: test_<year>.*, beside the real ones
-    printf '%s\r\n' "Set-Location '$ws'" "& .\\showcase.exe '$from' $yr '$out\\$pre$y.wbsave' '$out\\$pre$y.json' --from-save *> '$out\\$pre$y.log'" "'done' | Set-Content done_$y.txt" > "$tmp"
+    printf '%s\r\n' "Set-Location '$ws'" "& .\\showcase.exe '$from' $yr '$out\\$pre$y.wbsave' '$out\\$pre$y.json' ${SHOWCASE_FLAG:---from-save} *> '$out\\$pre$y.log'" "'done' | Set-Content done_$y.txt" > "$tmp"
   else
     printf '%s\r\n' "Set-Location '$ws'" "& .\\region.exe --seed 3 --size 4096 --year $s --out region_$y.wbsave *> region_$y.log" \
       "& .\\showcase.exe region_$y.wbsave $yr '$out\\showcase_$y.wbsave' '$out\\showcase_$y.json' *> '$out\\showcase_$y.log'" "Remove-Item region_$y.wbsave" "'done' | Set-Content done_$y.txt" > "$tmp"

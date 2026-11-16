@@ -23,15 +23,15 @@
 .tsheet { left: 10px; right: 10px; bottom: 74px; height: 300px; display: grid; grid-template-columns: 520px 1fr 520px; }
 .tsheet > div { padding: 12px 14px; }
 .tsheet > div + div { border-left: 1px solid var(--line); }
-.ngfull { inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 90px; }
+.ngfull { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 60px; }
 .steps { display: flex; gap: 0; margin-bottom: 28px; }
 .steps span { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-3); padding: 0 22px; }
 .steps span b { width: 24px; height: 24px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); font-size: 12px; }
 .steps span.on { color: var(--text); font-weight: 600; } .steps span.on b { background: var(--accent); color: var(--text-on-accent); border-color: transparent; }
 .steps span.done { color: var(--text-2); } .steps span.done b { background: var(--press); }
 .big { display: flex; gap: 20px; }
-.bigcard { width: 420px; border-radius: 8px; overflow: hidden; }
-.bigcard .pic { height: 300px; background: center/cover; position: relative; }
+.bigcard { width: 560px; border-radius: 8px; overflow: hidden; }
+.bigcard .pic { height: 400px; background: center/cover; position: relative; }
 .bigcard .pic .sz { position: absolute; right: 12px; top: 12px; }
 .bigcard .tx { padding: 14px 16px 16px; }
 .bigcard.on { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
@@ -66,7 +66,7 @@ if (M === 'build') {
         <div class="sep-h"></div><div class="row"><span class="b6">1,840 m</span><span class="t2">climbs 12 m</span><span class="grow"></span><span class="b6 acc">£14,720</span></div>
         <div class="t3" style="font-size:12px">Let go to build · right-click to cancel</div></div></div></div>`);
   const S = SCENES.build; if (S.pointer) pointer(S.pointer.x, S.pointer.y, '£14,720', 'curve 620 m');
-  guideCard(null, null, 0, 'Press beside Madderbridge, drag towards Long Lingholt and let go.', '');
+  guideCard(null, null, 0, 'Start on the open station ground by the middle of Madderbridge and drag towards Long Lingholt.', '');
   const g = document.querySelector('.guide'); g.style.left = '50%'; g.style.transform = 'translateX(-50%)'; g.style.bottom = (74 + document.querySelector('.sheet').offsetHeight + 10) + 'px';
 }
 if (M === 'train') {
@@ -86,7 +86,7 @@ if (M === 'newgame') {
   // Full screen, one question at a time, big pictures: where, when, how. The guide is on the last step, already on.
   add(`<div class="ngfull abs"><div class="b6" style="font-size:28px;line-height:34px;margin-bottom:22px">A new game</div>
     <div class="steps"><span class="on"><b>1</b>Where</span><span><b>2</b>When</span><span><b>3</b>How</span></div>
-    <div class="big">${MAPS.map(m => `<div class="bigcard pane ${m.on ? 'on' : ''}"><div class="pic" style="background-image:url(${m.img || 'img/map_new.jpg'})">${m.img ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${icon('seed_dice', 28, 't2')}</div>`}<span class="sz pill" style="background:rgba(12,15,20,.74)">${m.size}</span></div><div class="tx"><div class="b6" style="font-size:16px">${m.name}</div><div class="t2">${m.note}</div></div></div>`).join('')}</div>
+    <div class="big">${MAPS.filter(m => !m.name.startsWith('Sallowwold')).map(m => `<div class="bigcard pane ${m.on ? 'on' : ''}"><div class="pic" style="background-image:url(${m.img || 'img/map_new.jpg'})">${m.img ? '' : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${icon('seed_dice', 28, 't2')}</div>`}<span class="sz pill" style="background:rgba(12,15,20,.74)">${m.size}</span></div><div class="tx"><div class="b6" style="font-size:16px">${m.name}</div><div class="t2">${m.note}</div></div></div>`).join('')}</div>
     <div class="row" style="margin-top:28px;gap:12px"><span class="btn ghost lg">${key('Esc')}Back</span><span class="btn primary lg">Next: when ${key('Enter')}</span></div></div>`);
 }
 </script></body></html>

@@ -191,3 +191,27 @@ wait 200
 hud off
 jshot map_marlvale
 hud on
+# ---- the default new game: the 32 km region, as a newcomer gets it ----
+closeall
+tool none
+wait 10
+xkey Escape
+wait 30
+xmouse ui:Main_menu
+xclick
+wait 300
+xkey N
+wait 60
+jshot gr00_new_game_default
+xkey Enter
+waitfor ingame
+wait 600
+jshot gr01_region_start
+xmouse ui:guide.show
+xclick
+wait 90
+jshot gr02_show_me
+xmouse ui:guide
+xclick
+wait 30
+jshot gr03_track_in_hand

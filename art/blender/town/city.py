@@ -122,10 +122,18 @@ def build_tower(seed, era, style, X, Y, floors, stages=(), hu=3.4, hl=5.0, crown
         old = style in ("curtain60", "concrete75", "brown85")      # a 1960s-80s block carries its name (WREN HOUSE), not a brand
         kind, asp = ("block", 6.0) if old else ("tower", 5.0)
         sh_ = min(1.4, max(1.0, (x1 - x0) * 0.07)) if old else min(2.4, max(1.4, (x1 - x0) * 0.12))
-        zsg = zt - sh_ - 0.6
-        town_signs.board(g, "signs_city", kind, k, (x0 + x1) / 2, y0 - 0.32, zsg, sh_, w=min(sh_ * asp, (x1 - x0) - 1.2))
-        g.push(vg.translate(x1 + 0.32, (y0 + y1) / 2, 0.0) @ vg.rot_z(90))
-        town_signs.board(g, "signs_city", kind, k, 0.0, 0.0, zsg, sh_, w=min(sh_ * asp, (y1 - y0) - 1.2))
+        if crown == "garden":
+            sh_ = min(sh_, 1.7)          # under the crown's white frame
+        zsg = zt + (1.15 if crown == "garden" else 0.95)
+
+        def roof_sign(cx, y, w):        # stands on the roof behind the parapet (fins and balconies stand proud of the wall)
+            w = town_signs.board(g, "signs_city", kind, k, cx, y, zsg, sh_, w=w)
+            g.box((cx - w / 2, y + 0.01, zsg - 0.05), (cx + w / 2, y + 0.16, zsg + sh_ + 0.05), "m_alu", (0.2, 0.21, 0.22), skip=("y0",))
+            for px in (cx - w * 0.35, cx + w * 0.35):
+                g.box((px - 0.06, y + 0.2, zsg - 1.0), (px + 0.06, y + 0.32, zsg + sh_ * 0.8), "m_zinc", GALV)
+        roof_sign((x0 + x1) / 2, y0 + 0.55, min(sh_ * asp, (x1 - x0) - 1.6))
+        g.push(vg.translate(x1 - 0.55, (y0 + y1) / 2, 0.0) @ vg.rot_z(90))
+        roof_sign(0.0, 0.0, min(sh_ * asp, (y1 - y0) - 1.6))
         g.pop()
     if base == "street":
         E._street_floor(g, P, rng, -X + 0.3, -Y, X - 0.3, Y, zf + hl - 0.3, dp=0.7)

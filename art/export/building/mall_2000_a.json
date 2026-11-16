@@ -26,7 +26,7 @@
    0.0
   ]
  },
- "tris": 10790,
+ "tris": 10792,
  "materials": [
   "m_alu",
   "glass_window",
@@ -35,7 +35,7 @@
   "m_stone_concrete",
   "m_paint",
   "m_paving",
-  "m_signs_1995",
+  "m_signs_city",
   "m_paving_gravel",
   "m_matte",
   "m_zinc",
@@ -43,7 +43,7 @@
  ],
  "vertex_color": true,
  "textures": 13,
- "bytes": 19992580,
+ "bytes": 21847396,
  "problems": [
   "footprint: 46.40 x 33.83 m does not fit 6 x 4 tiles with 0.5 m margin (47.0 x 31.0 m)"
  ],
@@ -54,10 +54,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 11.4,
-  "coverage": 0.659,
-  "area_m2": 5305.12,
+  "coverage": 0.661,
+  "area_m2": 5323.04,
   "borrowed_faces": 4980,
-  "seconds": 8.3,
+  "seconds": 9.6,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -70,10 +70,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.134,
-   0.008,
-   0.126,
-   0.702
+   0.137,
+   0.007,
+   0.128,
+   0.699
   ]
  },
  "made_by": "art/blender/town",

@@ -9,6 +9,7 @@
 #include "Ui/WbUi.h"
 #include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
+#include "WbTune.h"   // see
 
 #include "Engine/Texture2D.h"
 
@@ -1215,6 +1216,14 @@ if (Key == EKeys::Escape) { return Back(); }
 	{
 		bWorldLabels = !bWorldLabels;
 		ShowSnack(TEXT("town"), 0, bWorldLabels ? TEXT("World labels on") : TEXT("World labels off"), FString(), FString(), KeyText(TEXT("view.labels")), 2.0f);
+		return true;
+	}
+	if (KeyIs(Key, TEXT("view.see")))
+	{
+		// see: every building in view down to its ground floor, or back (WbCutaway.cpp)
+		const bool bOn = FWbTune::Get().F(TEXT("see.all"), 0.0f) < 0.5f;
+		FWbTune::Get().Set(TEXT("see.all"), bOn ? TEXT("1") : TEXT("0"));
+		ShowSnack(TEXT("eye"), 0, bOn ? TEXT("See-through buildings on") : TEXT("See-through buildings off"), FString(), FString(), KeyText(TEXT("view.see")), 2.0f);
 		return true;
 	}
 	if (KeyIs(Key, TEXT("view.follow")))

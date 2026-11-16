@@ -7,8 +7,11 @@
 #include "WbMapData.h"
 #include "WbObjects.generated.h"
 
-class UHierarchicalInstancedStaticMeshComponent;
+class UInstancedStaticMeshComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInterface;
 class UStaticMeshComponent;
+struct FWbCutaway;
 class UStaticMesh;
 class AWbTerrain;
 
@@ -123,13 +126,28 @@ public:
 	 */
 	static TArray<FWbPlacement> Gallery(const FString& Filter, FString& OutShotList);
 
+	/**
+	 * see (the cutaway, WbCutaway.cpp): buildings that hide the streets round the pointer while a tool is in hand (or
+	 * always: tune see.mode), round the plan in hand, or every building in view (see.all, the J key) sink to their
+	 * ground floor and come back when the pointer moves on. Called every frame from Tick. How many are cut now.
+	 */
+	void UpdateCutaway(float DeltaTime);
+	int32 CutawayCount() const;
+
 private:
-	UPROPERTY() TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Components;
-	UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> LeafComponents;   // hidden when the trees are bare
+	UPROPERTY() TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>> Components;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> LeafComponents;   // hidden when the trees are bare
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
 	TArray<FMovingPart> MovingParts;
 	// rail (building): where every instance is, by 32 m cell, for HideWhere
-	struct FPlaced { TWeakObjectPtr<UHierarchicalInstancedStaticMeshComponent> Component; int32 Index = 0; FVector2D Pos = FVector2D::ZeroVector; float Bearing = 0.0f; FName Owner; bool bHidden = false; float Ground = -1e9f; uint32 SimId = 0; };
+	struct FPlaced { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; int32 Index = 0; FVector2D Pos = FVector2D::ZeroVector; float Bearing = 0.0f; FName Owner; bool bHidden = false; float Ground = -1e9f; uint32 SimId = 0;
+		float Z = 0.0f, Top = 0.0f, Radius = 0.0f;   // see: the origin's height, the top of the mesh and its half-diagonal across (map metres)
+		bool bCut = false; };                         // see: drawn by the cutaway's layer for now (its slot here is out of sight)
+	static void Measure(FPlaced& Ref, const UStaticMesh* Mesh, const FTransform& Xf);   // see: Z, Top, Radius
+	friend struct FWbCutaway;
+	TSharedPtr<FWbCutaway> Cutaway;   // see (WbCutaway.cpp)
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> CutComponents;   // see: the cutaway's layer, one per mesh
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> CutMaterials;              // see: its masters and their per-slot copies
 	TMap<FIntPoint, TArray<FPlaced>> PlacedByCell;
 	bool bLeavesShown = true;
 	double Clock = 0.0;

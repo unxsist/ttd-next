@@ -132,7 +132,8 @@ namespace
 		{ TEXT("panSpeed"), &FWbSettings::PanPct }, { TEXT("turnSpeed"), &FWbSettings::TurnPct }, { TEXT("zoomSpeed"), &FWbSettings::ZoomPct },
 		{ TEXT("autosaveMonths"), &FWbSettings::AutosaveMonths }, { TEXT("startSpeed"), &FWbSettings::StartSpeed }, { TEXT("units"), &FWbSettings::Units },
 		{ TEXT("master"), &FWbSettings::Master }, { TEXT("music"), &FWbSettings::Music }, { TEXT("effects"), &FWbSettings::Effects }, { TEXT("ambience"), &FWbSettings::Ambience },
-		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds }, { TEXT("language"), &FWbSettings::Language } };
+		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds }, { TEXT("language"), &FWbSettings::Language },
+		{ TEXT("seeThrough"), &FWbSettings::SeeThrough } };   // see
 	const FBoolField BoolFields[] = {
 		{ TEXT("vsync"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
 		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh }, { TEXT("guide"), &FWbSettings::bGuide }, { TEXT("crashes"), &FWbSettings::bCrashes } };
@@ -450,6 +451,7 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 		const TArray<TPair<FString, FString>>& Langs = WbLanguages();
 		WbSetLanguage(Langs.IsValidIndex(Lang) ? Langs[Lang].Key : FString(TEXT("en")));
 		Ui->ApplyInterfaceSettings();
+		SetTune(TEXT("see.mode"), float(FMath::Clamp(S.SeeThrough, 0, 2)));   // see: the cutaway (WbCutaway.cpp)
 	}
 	if (Tab == -1 || Tab == 3)
 	{

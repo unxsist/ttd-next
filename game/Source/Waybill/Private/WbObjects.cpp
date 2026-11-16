@@ -531,7 +531,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		UStaticMesh* Mesh = Pair.Key;
 		FBatch& B = Pair.Value;
 		// rail (chunks): a later Build (the towns' new buildings) adds to the mesh's component when it has one.
-		if (UHierarchicalInstancedStaticMeshComponent* Have = Components.FindRef(Mesh))
+		if (UInstancedStaticMeshComponent* Have = Components.FindRef(Mesh))
 		{
 			const int32 Base = Have->GetInstanceCount();
 			const int32 HaveFloats = Have->NumCustomDataFloats;
@@ -554,11 +554,15 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				Ref.Owner = B.Owners[i];
 				Ref.Ground = B.Grounds.IsValidIndex(i) ? B.Grounds[i] : -1e9f;
 				Ref.SimId = B.Ids.IsValidIndex(i) ? B.Ids[i] : 0;
+				Measure(Ref, Mesh, B.Transforms[i]);   // see
 				PlacedByCell.FindOrAdd(FIntPoint(FMath::FloorToInt32(M.X / 32.0), FMath::FloorToInt32(M.Y / 32.0))).Add(Ref);
 			}
 			continue;
 		}
-		UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+		// see: plain instanced components take an instance moved in or out (the cutaway) as that one instance; a hierarchical
+		// one is rebuilt for the renderer each time (7 ms on the render thread while the pointer wandered). Nanite culls
+		// per instance on the GPU either way. objects.hism 1 is the old kind.
+		UInstancedStaticMeshComponent* C = FWbTune::Get().F(TEXT("objects.hism"), 0.0f) > 0.5f ? NewObject<UHierarchicalInstancedStaticMeshComponent>(this) : NewObject<UInstancedStaticMeshComponent>(this);
 		C->SetMobility(EComponentMobility::Static);
 		C->SetStaticMesh(Mesh);
 		if ((Mesh == Cube || Mesh == Cone) && MarkerMaterial)
@@ -596,6 +600,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 			Ref.Owner = B.Owners[i];
 			Ref.Ground = B.Grounds.IsValidIndex(i) ? B.Grounds[i] : -1e9f;
 			Ref.SimId = B.Ids.IsValidIndex(i) ? B.Ids[i] : 0;   // rail (chunks)
+			Measure(Ref, Mesh, B.Transforms[i]);   // see
 			PlacedByCell.FindOrAdd(FIntPoint(FMath::FloorToInt32(M.X / 32.0), FMath::FloorToInt32(M.Y / 32.0))).Add(Ref);
 		}
 		if (B.bSeasonal && !B.bEvergreen)
@@ -634,7 +639,7 @@ int32 AWbObjects::HideWhere(const FBox2D& Area, TFunctionRef<bool(FName Asset, c
 	// nothing far below the land.
 	static const FTransform Away(FQuat::Identity, FVector(0.0, 0.0, -1.0e7), FVector(0.001));
 	int32 Hidden = 0;
-	TSet<UHierarchicalInstancedStaticMeshComponent*> Touched;
+	TSet<UInstancedStaticMeshComponent*> Touched;
 	for (int32 CY = FMath::FloorToInt32(Area.Min.Y / 32.0); CY <= FMath::FloorToInt32(Area.Max.Y / 32.0); ++CY)
 	{
 		for (int32 CX = FMath::FloorToInt32(Area.Min.X / 32.0); CX <= FMath::FloorToInt32(Area.Max.X / 32.0); ++CX)
@@ -651,7 +656,7 @@ int32 AWbObjects::HideWhere(const FBox2D& Area, TFunctionRef<bool(FName Asset, c
 			}
 		}
 	}
-	for (UHierarchicalInstancedStaticMeshComponent* C : Touched) { C->MarkRenderStateDirty(); }
+	for (UInstancedStaticMeshComponent* C : Touched) { C->MarkRenderStateDirty(); }
 	return Hidden;
 }
 
@@ -715,7 +720,7 @@ int32 AWbObjects::Reseat(const FBox2D& Area, TFunctionRef<double(double X, doubl
 {
 	// rail (building)
 	int32 Moved = 0;
-	TSet<UHierarchicalInstancedStaticMeshComponent*> Touched;
+	TSet<UInstancedStaticMeshComponent*> Touched;
 	for (int32 CY = FMath::FloorToInt32(Area.Min.Y / 32.0); CY <= FMath::FloorToInt32(Area.Max.Y / 32.0); ++CY)
 	{
 		for (int32 CX = FMath::FloorToInt32(Area.Min.X / 32.0); CX <= FMath::FloorToInt32(Area.Max.X / 32.0); ++CX)
@@ -737,7 +742,7 @@ int32 AWbObjects::Reseat(const FBox2D& Area, TFunctionRef<double(double X, doubl
 			}
 		}
 	}
-	for (UHierarchicalInstancedStaticMeshComponent* C : Touched) { C->MarkRenderStateDirty(); }
+	for (UInstancedStaticMeshComponent* C : Touched) { C->MarkRenderStateDirty(); }
 	return Moved;
 }
 
@@ -745,13 +750,14 @@ void AWbObjects::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	WB_SCOPE(Objects);
+	UpdateCutaway(DeltaTime);   // see (WbCutaway.cpp)
 	const AWbSky* Sky = AWbSky::Get(this);
 	if (Sky)
 	{
 		// Bare crowns and spent blossom are not drawn at all.
 		const bool bLeaves = Sky->GetState().Leaf > 0.004f;
 		const bool bBlossom = Sky->GetState().Blossom > 0.004f;
-		for (UHierarchicalInstancedStaticMeshComponent* C : LeafComponents)
+		for (UInstancedStaticMeshComponent* C : LeafComponents)
 		{
 			const bool bShow = C->ComponentHasTag(TEXT("blossom")) ? bBlossom : bLeaves;
 			if (C->IsVisible() != bShow)

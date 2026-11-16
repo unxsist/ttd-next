@@ -224,6 +224,7 @@ struct FWbSettings
 	// Interface
 	int32 ScalePct = 100, Labels = 0;   // names in the world: 0 towns and stations, 1 towns only, 2 none
 	bool bLight = false, bBlur = true;
+	int32 SeeThrough = 0;          // see: buildings that hide the streets round the pointer are cut down: 0 with a tool in hand, 1 always, 2 never
 	// Controls
 	bool bEdgeScroll = false, bInvertTurn = false, bInvertZoom = false;
 	int32 PanPct = 100, TurnPct = 100, ZoomPct = 100;

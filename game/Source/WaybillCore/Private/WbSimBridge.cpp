@@ -15,6 +15,7 @@ THIRD_PARTY_INCLUDES_START
 #include "wb/present/pose.h"
 #include "wb/present/terrain.h"
 #include "wb/present/track_geom.h"
+#include "wb/present/road_geom.h"
 THIRD_PARTY_INCLUDES_END
 
 #include <memory>
@@ -123,6 +124,65 @@ namespace
 		}
 	}
 
+	/**
+	 * plan (buildings along diagonal streets): the nearest town street in front of a point as drawn (the core's road geometry):
+	 * its distance, direction, nearest point and class; OutDist 1e9 when none is within 20 m. Motorways and junction
+	 * movements do not count. A bulk fill shares one cache of the lines per 16-tile cell (GStreetCache, set by FillObjects);
+	 * a single object builds its own small window.
+	 */
+	struct FStreetSeg { FVector2D A, B; uint8 Cls; };
+	thread_local TMap<FIntPoint, TArray<FStreetSeg>>* GStreetCache = nullptr;
+	thread_local int32 GTurnedToStreet = 0;   // (counted over a bulk fill, for its log line)
+	void StreetSegs(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, int32 Y1, TArray<FStreetSeg>& Out)
+	{
+		X0 = FMath::Max(X0, 0); Y0 = FMath::Max(Y0, 0); X1 = FMath::Min(X1, int32(Map.width())); Y1 = FMath::Min(Y1, int32(Map.height()));
+		if (X1 <= X0 || Y1 <= Y0) { return; }
+		wb::present::RoadGeometry G;
+		FWbRailSim::BuildRoadGeometry(Map, X0, Y0, X1, Y1, G, 4.0);
+		for (const wb::present::RoadLine& L : G.lines)
+		{
+			if (L.cls < 1 || L.cls > 4 || L.deck) { continue; }   // (junction movements count: a street goes on through its junctions)
+			for (size_t K = 1; K < L.samples.size(); ++K)
+			{
+				Out.Add({ FVector2D(L.samples[K - 1].pos.x, L.samples[K - 1].pos.y), FVector2D(L.samples[K].pos.x, L.samples[K].pos.y), L.cls });
+			}
+		}
+	}
+	void NearestStreet(const wb::Map& Map, const FVector2D& P, const FVector2D& Front, double& OutDist, FVector2D& OutDir, FVector2D& OutPoint, uint8& OutCls)
+	{
+		OutDist = 1e9;
+		const int32 TX = FMath::FloorToInt32(P.X / 8.0), TY = FMath::FloorToInt32(P.Y / 8.0);
+		TArray<FStreetSeg> Local;
+		const TArray<FStreetSeg>* Segs = nullptr;
+		if (GStreetCache)
+		{
+			const FIntPoint Cell(TX >> 4, TY >> 4);
+			TArray<FStreetSeg>* Found = GStreetCache->Find(Cell);
+			if (!Found)
+			{
+				Found = &GStreetCache->Add(Cell);
+				StreetSegs(Map, Cell.X * 16 - 3, Cell.Y * 16 - 3, Cell.X * 16 + 19, Cell.Y * 16 + 19, *Found);
+			}
+			Segs = Found;
+		}
+		else
+		{
+			StreetSegs(Map, TX - 4, TY - 4, TX + 5, TY + 5, Local);
+			Segs = &Local;
+		}
+		for (const FStreetSeg& S : *Segs)
+		{
+			const FVector2D AB = S.B - S.A;
+			const double L2 = AB.SizeSquared();
+			if (L2 < 1e-6) { continue; }
+			const double T = FMath::Clamp(FVector2D::DotProduct(P - S.A, AB) / L2, 0.0, 1.0);
+			const FVector2D K = S.A + AB * T;
+			const double D = FVector2D::Distance(P, K);
+			if (FVector2D::DotProduct(K - P, Front) < 0.3 * D) { continue; }   // only the street it fronts (within 72 degrees of its front)
+			if (D < OutDist && D < 20.0) { OutDist = D; OutDir = AB / FMath::Sqrt(L2); OutPoint = K; OutCls = S.Cls; }
+		}
+	}
+
 	/** One of the map's objects (slot I, alive) as the renderer takes it; false for a type the content does not know. */
 	bool ToMapObject(const wb::Map& Map, wb::u32 I, const wb::Content& Content, FWbMapObject& Obj, const FWbMapData* Near = nullptr)
 	{
@@ -168,6 +228,75 @@ namespace
 		// Quarter turns, the free-standing object's fine turn and the edge-object rule, all in one
 		// (docs/core/api.md, section 3): counter-clockwise, the front facing south at 0.
 		Obj.Bearing = float(180.0 - wb::present::object_yaw_deg(O, Type));
+		// plan (2026-11-16): a
+		// building whose nearest street is a diagonal (a staircase of chord tiles, docs/core/api.md 24.1) turns to face it
+		// square on, instead of standing at 45 degrees to it with a corner in the footway, when its art turned still fits its
+		// plot (a metre over at most: the next plot along a diagonal is 11.3 m on). A one-tile plot's centre is 8.5 m from the
+		// diagonal's middle line, as a building beside a straight street is 8 m from it, so it turns where it stands. Every
+		// reader of the bearing follows (its foundation, the ground under it, people at its door).
+		if (Type.category == wb::ObjCategory::Building && Type.fp_w > 0 && Type.fp_w <= 3 && Type.fp_h <= 3 && FWbSimBridge::BuildingHalfSize())
+		{
+			const FVector2D C(O.x_mm * 0.001, O.y_mm * 0.001);
+			const int32 FW = (O.rot & 1) != 0 ? Type.fp_h : Type.fp_w, FH = (O.rot & 1) != 0 ? Type.fp_w : Type.fp_h;
+			const int32 BX0 = int32((O.x_mm - FW * 4000) / 8000), BY0 = int32((O.y_mm - FH * 4000) / 8000);
+			// The street as it is drawn and driven (the core's road geometry, wb/present/road_geom.h): a staircase of any slope
+			// is a straight line at its own angle there (45 degrees, or 63 for E, N, N), a curve a curve.
+			double Best = 1e9;
+			FVector2D BestN(0, 0), BestD(1, 0), BestK(0, 0);
+			uint8 BestCls = 0;
+			const double Yaw0 = FMath::DegreesToRadians(wb::present::object_yaw_deg(O, Type));
+			NearestStreet(Map, C, FVector2D(FMath::Sin(Yaw0), -FMath::Cos(Yaw0)), Best, BestD, BestK, BestCls);   // (front: (sin yaw, -cos yaw))
+			// Off square to the map by more than 8 degrees: a building square to the map stands askew to it.
+			const double Off = FMath::Fmod(FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(BestD.Y, BestD.X))), 90.0);
+			const bool bDiagonal = Best < 1e8 && Off > 8.0 && Off < 82.0;
+			if (Best < 1e8)
+			{
+				BestN = FVector2D(-BestD.Y, BestD.X);
+				if (FVector2D::DotProduct(BestN, BestK - C) < 0.0) { BestN = -BestN; }   // toward the street
+			}
+			// Turned square on, it must stay clear of every other building's tiles, track, stations and water.
+			bool bTurn = false;
+			if (bDiagonal && Best < FMath::Max(FW, FH) * 4.0 + 8.5 && !BestN.IsNearlyZero())   // (a plot one step back from a slanting street: 11.3 m)
+			{
+				FVector2D Half(0, 0);
+				if (!FWbSimBridge::BuildingHalfSize()(FName(UTF8_TO_TCHAR(Type.id.c_str())), FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str())), Half) || Half.X < 1.0 || Half.Y < 1.0)
+				{
+					Half = FVector2D((O.rot & 1) != 0 ? FH : FW, (O.rot & 1) != 0 ? FW : FH) * 4.0 - FVector2D(0.75, 0.75);   // unknown art: its plot, a little in
+				}
+				// (Half is in the art's frame: X across its front, Y front to back, whatever its quarter turn on the map.)
+				const FVector2D Fwd = BestN, Side(-BestN.Y, BestN.X);
+				const FVector2D HalfIn = Half - FVector2D(1.0, 1.0);   // (a metre's overlap allowed: art never fills its plot to the edge)
+				bTurn = true;   // (turned, its front is further from the street than its corner was: no street test)
+				const auto Overlaps = [&](int32 TX, int32 TY)
+				{
+					// The turned rectangle against the tile square (separating axes: the map's two and the rectangle's two).
+					const FVector2D TC(TX * 8.0 + 4.0, TY * 8.0 + 4.0);
+					const FVector2D D = TC - C;
+					const double RX = FMath::Abs(Side.X) * HalfIn.X + FMath::Abs(Fwd.X) * HalfIn.Y, RY = FMath::Abs(Side.Y) * HalfIn.X + FMath::Abs(Fwd.Y) * HalfIn.Y;
+					if (FMath::Abs(D.X) >= 4.0 + RX || FMath::Abs(D.Y) >= 4.0 + RY) { return false; }
+					const double SqS = 4.0 * (FMath::Abs(Side.X) + FMath::Abs(Side.Y)), SqF = 4.0 * (FMath::Abs(Fwd.X) + FMath::Abs(Fwd.Y));
+					if (FMath::Abs(FVector2D::DotProduct(D, Side)) >= HalfIn.X + SqS || FMath::Abs(FVector2D::DotProduct(D, Fwd)) >= HalfIn.Y + SqF) { return false; }
+					return true;
+				};
+				for (int32 TY = BY0 - 2; TY <= BY0 + FH + 1 && bTurn; ++TY)
+				{
+					for (int32 TX = BX0 - 2; TX <= BX0 + FW + 1 && bTurn; ++TX)
+					{
+						if ((TX >= BX0 && TX < BX0 + FW && TY >= BY0 && TY < BY0 + FH) || !Map.has_tile(TX, TY)) { continue; }
+						const wb::Tile& T = Map.tile(TX, TY);
+						const bool bTaken = (T.flags & wb::kTileBlocked) != 0 || T.track != 0 || T.station != 0 || T.ground == uint8(wb::Ground::Water);
+						if (bTaken && Overlaps(TX, TY)) { bTurn = false; }
+					}
+				}
+			}
+			if (bTurn) { ++GTurnedToStreet; }
+			if (bTurn)
+			{
+				// yaw 0: the front faces south (-y); counter-clockwise from above: the front is (sin yaw, -cos yaw).
+				const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(BestN.X, -BestN.Y));
+				Obj.Bearing = float(180.0 - Yaw);
+			}
+		}
 		Obj.Seed = O.variant;
 		Obj.FootW = Type.fp_w;
 		Obj.FootH = Type.fp_h;
@@ -208,6 +337,12 @@ namespace
 	{
 		return float(FMath::Frac(CoreSeason - 0.19 + 1.0));
 	}
+}
+
+TFunction<bool(FName TypeId, FName Asset, FVector2D& OutHalf)>& FWbSimBridge::BuildingHalfSize()
+{
+	static TFunction<bool(FName TypeId, FName Asset, FVector2D& OutHalf)> Fn;
+	return Fn;
 }
 
 struct FWbSimBridge::FImpl
@@ -455,13 +590,21 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 			M.ForestDensity[I] = T.forest_density;
 		}
 	}
-	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
 	{
-		FWbMapObject Obj;
-		if (Map.objects.alive_at(I) && ToMapObject(Map, I, Content, Obj, &M))
+		TMap<FIntPoint, TArray<FStreetSeg>> StreetCache;   // (the buildings' streets, per 16-tile cell: NearestStreet)
+		GStreetCache = &StreetCache;
+		GTurnedToStreet = 0;
+		const double TS = FPlatformTime::Seconds();
+		for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
 		{
-			M.Objects.Add(Obj);
+			FWbMapObject Obj;
+			if (Map.objects.alive_at(I) && ToMapObject(Map, I, Content, Obj, &M))
+			{
+				M.Objects.Add(Obj);
+			}
 		}
+		GStreetCache = nullptr;
+		UE_LOG(LogWbSim, Display, TEXT("LogWb: objects read: %d, %d buildings turned to face their diagonal street (%d cells of streets), %.0f ms"), M.Objects.Num(), GTurnedToStreet, StreetCache.Num(), (FPlatformTime::Seconds() - TS) * 1000.0);
 	}
 	// >>> integration (slice 2): the industries, one asset each on its levelled footprint (industry_<type id>, or the
 	// type's own asset; content/industries.wbdata). The object renderer draws them like a building; a type whose

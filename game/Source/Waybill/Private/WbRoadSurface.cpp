@@ -249,8 +249,12 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		Line.Cls = L.cls;
 		Line.Surface = L.surface;
 		Line.bDeck = L.deck;
-		Line.bTown = !L.deck && InTown(L.x0, L.y0);
 		Line.S.Reserve(int32(L.samples.size()));
+		// plan (2026-11-16): a line is a town street when a building
+		// stands near any part of it, not only near its first tile (a street that starts in the fields had no footway at all,
+		// however many houses lined it further on). Which stretches get a footway: FInput::Town, per tile.
+		Line.bTown = false;
+		int32 LastTX = MIN_int32, LastTY = MIN_int32;
 		for (const wb::present::RoadSample& Sm : L.samples)
 		{
 			FSample S;
@@ -258,6 +262,8 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			S.D = FVector2D(Sm.dir.x, Sm.dir.y).GetSafeNormal();
 			S.Dist = Sm.dist;
 			Line.S.Add(S);
+			const int32 TX = FMath::FloorToInt32(Sm.pos.x / 8.0), TY = FMath::FloorToInt32(Sm.pos.y / 8.0);
+			if (!L.deck && !Line.bTown && (TX != LastTX || TY != LastTY)) { Line.bTown = InTown(TX, TY); LastTX = TX; LastTY = TY; }
 		}
 		if (L.cls >= 5)
 		{
@@ -302,8 +308,13 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 	Out.RX0 = X0 - 1; Out.RY0 = Y0 - 1; Out.RW = X1 - X0 + 2; Out.RH = Y1 - Y0 + 2;
 	Out.Road.SetNumZeroed(Out.RW * Out.RH);
 	const auto Plain = [&Map](int32 X, int32 Y) { if (!Map.has_tile(X, Y)) { return 0; } const wb::u16 R = Map.tile(X, Y).road; const int32 C = wb::road_class(R); return C == 0 ? 0 : C >= 5 ? 2 : 1; };
-	for (int32 J = 0; J < Out.RH; ++J) { for (int32 I = 0; I < Out.RW; ++I) { Out.Road[J * Out.RW + I] = uint8(Plain(Out.RX0 + I, Out.RY0 + J)); } }
-	const auto Street = [&Out](int32 X, int32 Y) { const int32 I = X - Out.RX0, J = Y - Out.RY0; return I >= 0 && J >= 0 && I < Out.RW && J < Out.RH && Out.Road[J * Out.RW + I] == 1; };
+	// plan (footways on slanting streets): a two-armed corner tile is one step of a staircase (its far corner is open
+	// ground, the street runs on the chord): FInput::kChord on it, kBlock on a town tile in a 2 x 2 of road.
+	const auto Chord = [&Map](int32 X, int32 Y) { if (!Map.has_tile(X, Y)) { return false; } const int32 E = wb::road_edges(Map.tile(X, Y).road); return E == 3 || E == 6 || E == 12 || E == 9; };
+	for (int32 J = 0; J < Out.RH; ++J) { for (int32 I = 0; I < Out.RW; ++I) { const int32 P = Plain(Out.RX0 + I, Out.RY0 + J); Out.Road[J * Out.RW + I] = uint8(P | (P == 1 && Chord(Out.RX0 + I, Out.RY0 + J) ? FInput::kChord : 0)); } }
+	Out.Town.SetNumZeroed(Out.RW * Out.RH);
+	for (int32 J = 0; J < Out.RH; ++J) { for (int32 I = 0; I < Out.RW; ++I) { Out.Town[J * Out.RW + I] = Out.Road[J * Out.RW + I] != 0 && InTown(Out.RX0 + I, Out.RY0 + J) ? 1 : 0; } }
+	const auto Street = [&Out](int32 X, int32 Y) { const int32 I = X - Out.RX0, J = Y - Out.RY0; return I >= 0 && J >= 0 && I < Out.RW && J < Out.RH && (Out.Road[J * Out.RW + I] & 3) == 1; };
 	for (int32 Y = Y0; Y < Y1; ++Y)
 	{
 		for (int32 X = X0; X < X1; ++X)
@@ -318,6 +329,7 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			if (!bBlock) { continue; }
 			FBlock B;
 			B.Min = FVector2D(X * 8.0, Y * 8.0);
+			Out.Road[(Y - Out.RY0) * Out.RW + (X - Out.RX0)] |= FInput::kBlock;
 			const wb::u16 R = Map.tile(X, Y).road;
 			B.Cls = wb::road_class(R); B.Surface = wb::road_surface(R);
 			Out.Blocks.Add(B);
@@ -959,12 +971,16 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 					const FVector2D B = C + LeftOf(Sm.D) * Side * (P.Half + 2.0);
 					const int32 CX = FMath::FloorToInt32(C.X / 8.0), CY = FMath::FloorToInt32(C.Y / 8.0);
 					const int32 BX = FMath::FloorToInt32(B.X / 8.0), BY = FMath::FloorToInt32(B.Y / 8.0);
-					const bool bOpen = (BX != CX || BY != CY) && In.RoadTile(BX, BY);
+					// Road beside (another street, or a block of road; not the next step of this street's own staircase), or no
+					// building near this stretch.
+					const bool bOpen = ((BX != CX || BY != CY) && In.RoadTile(BX, BY) && (!In.ChordTile(BX, BY) || In.BlockTile(BX, BY))) || !In.TownTile(CX, CY);
 					if (bOpen) { if (Cur && Cur->Num() < 2) { Runs.Pop(); } Cur = nullptr; continue; }
 					if (!Cur) { Cur = &Runs.AddDefaulted_GetRef(); }
 					Cur->Add(Sm);
 				}
 				if (Runs.Num() > 0 && Runs.Last().Num() < 2) { Runs.Pop(); }
+				// No stub of footway: a stretch shorter than 6 m (a lone building's corner) keeps the plain verge.
+				Runs.RemoveAll([](const TArray<FSample>& R) { return R.Num() < 2 || R.Last().Dist - R[0].Dist < 6.0; });
 			}
 			else { Runs.Add(S); }
 			for (const TArray<FSample>& R : Runs)
@@ -1088,7 +1104,8 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				{
 					const FVector2D B = FVector2D(Sm.P.X, Sm.P.Y) + Left * Side * (P.Half + 2.0);
 					const int32 BX = FMath::FloorToInt32(B.X / 8.0), BY = FMath::FloorToInt32(B.Y / 8.0);
-					if ((BX != FMath::FloorToInt32(Sm.P.X / 8.0) || BY != FMath::FloorToInt32(Sm.P.Y / 8.0)) && In.RoadTile(BX, BY)) { continue; }
+					const int32 CX = FMath::FloorToInt32(Sm.P.X / 8.0), CY = FMath::FloorToInt32(Sm.P.Y / 8.0);
+					if (((BX != CX || BY != CY) && In.RoadTile(BX, BY) && (!In.ChordTile(BX, BY) || In.BlockTile(BX, BY))) || !In.TownTile(CX, CY)) { continue; }   // (as the footway: FootRuns)
 				}
 				const double Z = GroundAt(XY.X, XY.Y) + Lift + P.KerbH;
 				// Facing the road (the kit's lamp spots face the road with their -Y).

@@ -1,0 +1,4 @@
+# Buildings along diagonal streets and their footways (2026-11-16 feedback). Showcase 1965, a town near 27440,24980 m.
+shot close  dur=6 look=27412,24964 dist=150 bearing=45 pitch=40 fov=15 blur=0.8
+shot wide   dur=6 look=27470,24940 dist=420 bearing=45 pitch=45 fov=15 blur=1
+shot close2 dur=6 look=27500,24890 dist=150 bearing=20 pitch=40 fov=15 blur=0.8

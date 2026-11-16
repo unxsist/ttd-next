@@ -98,6 +98,14 @@ public:
 	FWbSimBridge();
 	~FWbSimBridge();
 
+	/**
+	 * plan (buildings along diagonal streets): the half size in metres (x across the front, y front to back) of the
+	 * mesh drawn for a building type, from the art's bounds about its footprint centre; false when its art is not known.
+	 * Set by the game module (its asset list lives there); a building turns to face a diagonal street only when it still
+	 * fits its plot turned.
+	 */
+	static TFunction<bool(FName TypeId, FName Asset, FVector2D& OutHalf)>& BuildingHalfSize();   // (an accessor: no order of statics to rely on)
+
 	/** Reads objects.wbreg, vehicles.wbveh and maps/<Map>.wbmap from ContentDir. */
 	bool Load(const FString& ContentDir, const FString& MapName, FString& OutError);
 	/**

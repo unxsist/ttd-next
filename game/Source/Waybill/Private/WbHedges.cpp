@@ -335,7 +335,7 @@ void AWbHedges::Tick(float DeltaTime)
 	// perf-cpu: the grown ones planted first, as many as fit the frame's budget (hedges.plant_ms, 3 ms; at least one)
 	int32 Planted = 0;
 	{
-		const double Budget = T.F(TEXT("hedges.plant_ms"), 3.0f) * (Jobs.Num() + Want.Num() > 16 ? 1.7 : 1.0);   // perf-cpu: more while catching up
+		const double Budget = T.F(TEXT("hedges.plant_ms"), 3.0f) * (Jobs.Num() + Want.Num() > 16 && !Terrain->IsCameraMovingFast() ? 1.7 : 1.0);   // perf-cpu: more while catching up
 		const double P0 = FPlatformTime::Seconds();
 		for (int32 J = 0; J < Jobs.Num();)
 		{

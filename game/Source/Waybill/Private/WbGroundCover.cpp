@@ -556,7 +556,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 	}
 	if (CoverJobs.Num() > 0)
 	{
-		const double Budget = FWbTune::Get().F(TEXT("cover.stream_ms"), 3.0f) * (CoverJobs.Num() + Queued.Num() > 16 ? 1.5 : 1.0);   // perf-cpu: more while catching up
+		const double Budget = FWbTune::Get().F(TEXT("cover.stream_ms"), 3.0f) * (CoverJobs.Num() + Queued.Num() > 16 && !(Terrain && Terrain->IsCameraMovingFast()) ? 1.5 : 1.0);   // perf-cpu: more while catching up
 		const double C0 = FPlatformTime::Seconds();
 		int32 Planted = 0;
 		for (int32 J = 0; J < CoverJobs.Num();)

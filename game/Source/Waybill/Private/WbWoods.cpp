@@ -276,7 +276,7 @@ void AWbWoods::Tick(float DeltaTime)
 	int32 Planted = 0;
 	{
 		// (perf-cpu: more while many wait, as after a zoom: the frame time the fixes won goes to filling the wood sooner)
-		const double Budget = T.F(TEXT("woods.plant_ms"), 3.0f) * (Jobs.Num() + Want.Num() > 16 ? 1.7 : 1.0);
+		const double Budget = T.F(TEXT("woods.plant_ms"), 3.0f) * (Jobs.Num() + Want.Num() > 16 && !Terrain->IsCameraMovingFast() ? 1.7 : 1.0);
 		const double P0 = FPlatformTime::Seconds();
 		for (int32 J = 0; J < Jobs.Num();)
 		{

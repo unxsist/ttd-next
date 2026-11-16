@@ -163,6 +163,11 @@ private:
 	double LastEyeHeight = 0.0, ZoomRate = 0.0;
 	FVector LastPanEye = FVector::ZeroVector;   // perf-cpu: panning fast (heights of ground crossed a second): the same smaller budget
 	double PanRate = 0.0;
+public:
+	/** perf-cpu: the camera zooms or pans fast (the land builds at its smaller budget): the woods, hedges and cover do not
+	 *  raise their planting budgets to catch up then (only once it settles). */
+	bool IsCameraMovingFast() const;
+private:
 	TArray<struct FWbTrackLine> PlacesLines;   // perf-cpu: the track's lines for redoing places, of revision PlacesTrackRev
 	uint32 PlacesTrackRev = 0;   // perf-cpu: how fast the camera's height above the land changes (share a second)
 	/** A chunk being made off the game thread (StreamChunks). */

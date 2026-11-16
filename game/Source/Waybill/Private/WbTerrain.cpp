@@ -162,6 +162,12 @@ int32 AWbTerrain::NumMissingChunks() const
 	return N;
 }
 
+bool AWbTerrain::IsCameraMovingFast() const
+{
+	const FWbTune& T = FWbTune::Get();
+	return ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f) || PanRate > T.F(TEXT("terrain.panning_rate"), 0.8f);
+}
+
 void AWbTerrain::RetireChunkComponent(UStaticMeshComponent* Component)
 {
 	UStaticMesh* Mesh = Component->GetStaticMesh();

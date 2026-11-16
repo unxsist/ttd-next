@@ -189,6 +189,13 @@ struct Fleet {
     std::map<u32, int> added;     // line -> vehicles this pass put on it (spread them out)
     std::vector<u32> new_trains;  // trains this pass bought (sold again if they cannot run)
 
+    // build-core's trunk and maglev lines (tools/showcase/extras.cpp): their termini take exactly the trains they have.
+    static bool reserved(const std::string& n) {
+        for (const char* s : {"(express)", "(mail)", "(maglev)"})
+            if (n.size() >= std::strlen(s) && n.compare(n.size() - std::strlen(s), std::strlen(s), s) == 0) return true;
+        return false;
+    }
+
     // The trains of each line now.
     int trains_on(u32 line) const {
         int n = 0;
@@ -258,7 +265,7 @@ struct Fleet {
                     const VehicleType& v = c.vehicles[static_cast<std::size_t>(vi)];
                     std::vector<std::pair<int, u32>> lines;
                     for (u32 li = 0; li < w.lines.slot_count(); ++li)
-                        if (w.lines.alive_at(li) && w.lines.at(li).mode == v.mode && !w.lines.at(li).consist.empty()) {
+                        if (w.lines.alive_at(li) && w.lines.at(li).mode == v.mode && !w.lines.at(li).consist.empty() && !reserved(w.lines.at(li).name)) {
                             // A vehicle that needs special track goes first to lines whose trains need the same (a maglev's
                             // guideway, a high-speed line, wires), and never to a line whose trains need more.
                             bool same = false, more = false;

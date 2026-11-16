@@ -6,13 +6,13 @@
 
 # 1853: iron rails and canal boats
 s50_open     | 9 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=14252,8140 dist=950:700 bearing=20:34 pitch=36 fov=15 blur=1 | 1853
-s50_line     | 8 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=12944,20228 dist=280 bearing=118:134 pitch=24 fov=15 blur=1 |
+s50_line     | 8 | -load=C:/ttd/showcase/showcase_1850.wbsave | follow=2 look=0,0 dist=130:110 bearing=300:316 pitch=22 fov=20 blur=1 |
 s50_town     | 8 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=14252,8140 dist=300:250 bearing=200:216 pitch=34 fov=15 blur=1 |
 s50_quay     | 7 | -load=C:/ttd/showcase/showcase_1850.wbsave | look=19796,9012 dist=320 bearing=80:94 pitch=30 fov=15 blur=1 |
 
 # 1905: steam, sail and the first motor buses
 s05_station  | 9 | -load=C:/ttd/showcase/showcase_1905.wbsave | look=10336,4952 dist=330:270 bearing=200:216 pitch=30 fov=15 blur=1 | 1905
-s05_line     | 8 | -load=C:/ttd/showcase/showcase_1905.wbsave | look=28028,12916 dist=260 bearing=300:316 pitch=20 fov=15 blur=1 |
+s05_line     | 8 | -load=C:/ttd/showcase/showcase_1905.wbsave | follow=3 look=0,0 dist=130:110 bearing=300:316 pitch=22 fov=20 blur=1 |
 s05_quay     | 7 | -load=C:/ttd/showcase/showcase_1905.wbsave | look=19796,9012 dist=300 bearing=140:154 pitch=30 fov=15 blur=1 |
 
 # building a line with the new tools (build-lead's interface script; it owns the camera)
@@ -20,19 +20,19 @@ build        | 14 | -map=marlvale +ui -wbuiscript=C:/ttd/film/showcase_build.txt
 
 # 1935: streamliners, electrics and the airfield
 s35_town     | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=14252,8140 dist=300:250 bearing=120:136 pitch=32 fov=15 blur=1 | 1935
-s35_line     | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=11736,12784 dist=260 bearing=30:44 pitch=22 fov=15 blur=1 |
+s35_line     | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | follow=3 look=0,0 dist=130:110 bearing=300:316 pitch=22 fov=20 blur=1 |
 s35_air      | 8 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=29072,10280 dist=700:560 bearing=60:74 pitch=28 fov=15 blur=1 |
 s35_quay     | 7 | -load=C:/ttd/showcase/showcase_1935.wbsave | look=22564,8124 dist=320 bearing=200:212 pitch=30 fov=15 blur=1 |
 
 # 1965: diesels, motorways and the jet age
 s65_town     | 9 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14408,6152 dist=360:300 bearing=25:41 pitch=32 fov=15 blur=1 | 1965
-s65_line     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=19660,24084 dist=260 bearing=130:144 pitch=22 fov=15 blur=1 |
+s65_line     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | follow=4 look=0,0 dist=130:110 bearing=300:316 pitch=22 fov=20 blur=1 |
 s65_loop     | 7 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=13400,6000 dist=320:280 bearing=300:314 pitch=28 fov=15 blur=1 |
 s65_air      | 8 | -load=C:/ttd/showcase/showcase_1965.wbsave | look=14824,8872 dist=760:620 bearing=110:124 pitch=28 fov=15 blur=1 |
 
 # 1995: high speed, container ships and widebodies
 s95_motorway | 8 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=14148,21060 dist=320:270 bearing=60:76 pitch=30 fov=15 blur=1 | 1995
-s95_line     | 7 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=19664,24056 dist=260 bearing=330:344 pitch=20 fov=15 blur=1 |
+s95_line     | 7 | -load=C:/ttd/showcase/showcase_1995.wbsave | follow=3 look=0,0 dist=130:110 bearing=300:316 pitch=22 fov=20 blur=1 |
 s95_port     | 8 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=28300,24100 dist=640:520 bearing=250:262 pitch=24 fov=15 blur=1 |
 s95_air      | 8 | -load=C:/ttd/showcase/showcase_1995.wbsave | look=14400,20032 dist=760:620 bearing=20:34 pitch=28 fov=15 blur=1 |
 
@@ -43,5 +43,5 @@ s30_air      | 7 | -load=C:/ttd/showcase/showcase_2030.wbsave | look=15352,7512 
 
 # 2048: maglevs, driverless lorries; the city to close
 s48_station  | 8 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=13268,20992 dist=340:290 bearing=40:56 pitch=30 fov=15 blur=1 | 2048
-s48_line     | 7 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=19640,24072 dist=260 bearing=10:24 pitch=20 fov=15 blur=1 |
+s48_line     | 7 | -load=C:/ttd/showcase/showcase_2048.wbsave | follow=2 look=0,0 dist=130:110 bearing=300:316 pitch=22 fov=20 blur=1 |
 s48_end      | 11 | -load=C:/ttd/showcase/showcase_2048.wbsave | look=13508,20676 dist=600:2200 bearing=60:84 pitch=32:26 fov=15 blur=1 |

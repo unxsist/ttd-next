@@ -357,6 +357,12 @@ WB_TEST(terrain_update_matches_a_fresh_build) {
     m.tile(0, 109).ground = static_cast<u8>(Ground::Paving);
     present::Terrain fresh;
     fresh.build(m);
+    // Refreshing only the changed chunks one by one (an engine spreading the work) gives the same.
+    present::Terrain spread = same;
+    for (i32 cy = 0; cy < m.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < m.chunks_x(); ++cx)
+            if (!m.chunk_unchanged(older, cx, cy)) WB_EXPECT(spread.refresh_chunk(m, cx, cy));
+    WB_EXPECT(spread.same_surface(fresh));
     WB_EXPECT(kept.update(m, older));
     WB_EXPECT(kept.same_surface(fresh));
 }

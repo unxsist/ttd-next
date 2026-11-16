@@ -1,6 +1,7 @@
 // See WbRailSim.h. Plain C++ on purpose: it also builds on the small machine against the core's CMake
 // library (tools/rail/check_layout.sh), which is how the layouts below were checked.
 #include "WbRailSim.h"
+#include "WbProfile.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Containers/StringConv.h"
@@ -99,11 +100,11 @@ void FWbRailSim::BuildGeometry(const wb::Map& Map, wb::present::TrackGeometry& O
 {
 	// perf-cpu: the whole 32 km region's smooth ground was 0.7 s at every piece of track or station placed (the stutter
 	// when building); update() works out only the chunks that changed, to the same result as build()
-	if (Older) { Terrain_.update(Map, *Older); } else { Terrain_.build(Map); }
+	{ WB_SCOPE(RailTerrainUpdate); if (Older) { Terrain_.update(Map, *Older); } else { Terrain_.build(Map); } }
 	wb::present::GeometryOptions Options;
 	Options.straight_step_m = 2.0;
 	Options.curve_step_m = 0.25;
-	wb::present::build_track_geometry(Map, &Terrain_, Options, Out);
+	{ WB_SCOPE(RailTrackGeometry); wb::present::build_track_geometry(Map, &Terrain_, Options, Out); }
 }
 
 double FWbRailSim::GroundHeight(double X, double Y) const { return Terrain_.height(X, Y); }
@@ -425,6 +426,7 @@ wb::Command FWbRailSim::DragRemove(const wb::Map& Map, wb::tool::Node From, wb::
 }
 
 wb::Command FWbRailSim::RailAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, wb::u8 Kind) const { return wb::tool::rail_along(Map, From, To, Kind); }   // rail (the decades)
+bool FWbRailSim::RefreshTerrainChunk(const wb::Map& Map, wb::i32 CX, wb::i32 CY) { return Terrain_.refresh_chunk(Map, CX, CY); }   // perf-cpu
 bool FWbRailSim::ChunkUnchanged(const wb::Map& Now, const wb::Map& Older, wb::i32 CX, wb::i32 CY) { return Now.chunk_unchanged(Older, CX, CY); }   // rail (chunks)
 void FWbRailSim::RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile) { wb::present::road_traffic(Snapshot, PerTile); }   // rail (the decades)
 wb::i32 FWbRailSim::MotorSharePermille(wb::i32 Year) { return wb::present::motor_share_permille(Year); }   // rail (the decades)

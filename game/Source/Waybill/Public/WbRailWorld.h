@@ -180,6 +180,12 @@ private:
 	// What the railway was last built from, to see what a change touched; and what the map places by the line
 	// (for the site check), gathered once per state of the land instead of from every object at every change.
 	std::shared_ptr<const wb::MapSnapshot> BuiltMap;
+	// perf-cpu: the simulation's smooth ground follows the map a few chunks a frame (the towns change dozens a second);
+	// at a change of the track only what is left is worked out (it was all of it since the last change: 0.22 s).
+	// TerrainSeen: the newest map whose changed chunks are in TerrainDirty (or already worked out).
+	std::shared_ptr<const wb::MapSnapshot> TerrainSeen;
+	TSet<int32> TerrainDirty;
+	void FollowTerrain(const std::shared_ptr<const wb::MapSnapshot>& Now, double BudgetMs);
 	struct FPlacedThing { FName Id; FWbRailFrame Frame; bool bStands = false; };
 	TArray<FPlacedThing> PlacedThings;
 	TSet<FName> PlacedTypes;

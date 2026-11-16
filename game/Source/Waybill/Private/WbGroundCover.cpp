@@ -563,6 +563,9 @@ void AWbGroundCover::Tick(float DeltaTime)
 		{
 			if (!CoverJobs[J]->bDone.load()) { ++J; continue; }
 			if (Planted > 0 && (FPlatformTime::Seconds() - C0) * 1000.0 >= Budget) { break; }
+			// perf-cpu: and at most a few chunks a frame (each is several new primitives: the render thread's visibility and ray
+			// tracing paid 60-140 ms for a dozen at once while panning)
+			if (Planted >= FMath::RoundToInt32(FWbTune::Get().F(TEXT("cover.plant_max"), 3.0f))) { break; }
 			const TSharedPtr<FCoverJob, ESPMode::ThreadSafe> Job = CoverJobs[J];
 			CoverJobs.RemoveAt(J);
 			TotalInstances -= Chunks[Job->Chunk].Instances;

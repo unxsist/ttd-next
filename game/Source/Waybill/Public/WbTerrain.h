@@ -163,6 +163,7 @@ private:
 	double LastEyeHeight = 0.0, ZoomRate = 0.0;
 	FVector LastPanEye = FVector::ZeroVector;   // perf-cpu: panning fast (heights of ground crossed a second): the same smaller budget
 	double PanRate = 0.0;
+	double JobFinishMsAvg = 1.5;   // perf-cpu: what making a finished job's chunk into a mesh and component costs lately
 public:
 	/** perf-cpu: the camera zooms or pans fast (the land builds at its smaller budget): the woods, hedges and cover do not
 	 *  raise their planting budgets to catch up then (only once it settles). */

@@ -341,6 +341,9 @@ void AWbHedges::Tick(float DeltaTime)
 		{
 			if (!Jobs[J]->bDone.load()) { ++J; continue; }
 			if (Planted > 0 && (FPlatformTime::Seconds() - P0) * 1000.0 >= Budget) { break; }
+			// perf-cpu: and at most a few chunks a frame (each is several new primitives: the render thread's visibility and ray
+			// tracing paid 60-140 ms for a dozen at once while panning)
+			if (Planted >= FMath::RoundToInt32(T.F(TEXT("hedges.plant_max"), 4.0f))) { break; }
 			const TSharedPtr<FJob, ESPMode::ThreadSafe> Job = Jobs[J];
 			Jobs.RemoveAt(J);
 			FChunk& C = Chunks[Job->Chunk];

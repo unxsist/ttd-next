@@ -241,7 +241,8 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 		for (int32 J = 0; J < Jobs.Num();)
 		{
 			if (!Jobs[J]->bDone.load()) { ++J; continue; }
-			if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
+			// perf-cpu: stop before a chunk would run past the budget (by what finishing one has cost lately), not after
+			if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 + JobFinishMsAvg >= BudgetMs) { break; }
 			const TSharedPtr<FChunkJob, ESPMode::ThreadSafe> Job = Jobs[J];
 			Jobs.RemoveAt(J);
 			if (Job->bStale || Job->Rev != LandRev) { continue; }   // the land changed meanwhile
@@ -258,6 +259,7 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 				Live.Add(Job->Key, Job->Chunk);
 			}
 			++Built;
+			JobFinishMsAvg = FMath::Lerp(JobFinishMsAvg, (FPlatformTime::Seconds() - F0) * 1000.0, 0.1);
 		}
 		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f))) * (Missing.Num() > 48 ? 2 : 1);
 		TSet<uint64> InFlight;   // perf-cpu: (a predicate over the jobs for each missing chunk: thousands a frame while zooming)

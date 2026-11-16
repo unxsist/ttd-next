@@ -182,7 +182,8 @@ clear while paused). The main menu plays `menu_theme` first, then `menu_theme_lo
 1979 `midcentury_*`; to 2019 `late_*`; from 2020 `future_*`. A piece is never followed by itself; between pieces a rest
 of 30 to 90 s (`audio.music_rest_min`, `audio.music_rest_more`). From the menu into a game the piece fades over 4 s and
 the era's first piece comes 6 s later; at a change of era the piece playing ends as written. Level: the pieces are
-about -19 LUFS; the bus is `audio.music_level` 0.16 in a game (a little under the world) and `audio.music_menu` 0.3 on
+about -19 LUFS; the bus is `audio.music_level` 0.11 in a game (measured in the 1965 showcase: about 2 dB over the world at the game
+camera, under the trains close in; 0.16 was 7 dB over the world) and `audio.music_menu` 0.3 on
 the menu, times the Music slider squared. A capture has no music unless `audio.music_capture 1` (the film lays its own).
 
 **Trains that are not steam** now play recorded engines inside the train's voice (Doppler, distance and decks as
@@ -210,3 +211,9 @@ under every fourth thump (`audio.build_rec`).
 the country afternoon, two car pass-bys, the interface set `uigen/*`. **Still open**: a train crash sound is made
 (`train/crash_01`) but the core has no crash event yet; a lock filling (`ship/lock_fill_loop`) and its gates need the
 lock's position; station beds need the stations' positions.
+
+**Measured in the game** (16 November, the 1965 showcase game, editor build, `tools/audio/shots/modes1965.txt`,
+music at 0.16): RMS per shot, effects / ambience / music and reverb: station (diesels) -28 / -34 / -25; Ivydale's centre
+-35 / -36 / -27; a quay (ships) -24.5 / -32.5 / -22 (peak -7, a horn); the airfield -47 / -40 / -29; following an
+aircraft -36 / -35 / -27; the default game camera -40.5 / -34 / -27.5. No limiting, peak -6.5 dBFS. Changed after it:
+music 0.16 to 0.11, ships 0.6 to 0.45, aircraft louder (1.3, heard from 90 m). The music picked `midcentury_1` for 1965.

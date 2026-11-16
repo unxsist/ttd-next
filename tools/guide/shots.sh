@@ -9,4 +9,5 @@ shot() { chromium --headless --hide-scrollbars --force-device-scale-factor=1 --w
   magick "$tmp/$1.png" -quality 70 "$out/$1.jpg"; echo "$out/$1.jpg"; }
 for d in a b c; do for m in calm build train newgame; do shot "ui_direction_${d}_${m}" "$d.html?m=$m"; done; done
 shot ui_direction_c_menu "c.html?m=calm&menu=1"
+shot ui_direction_a_vehicles "a.html?m=vehicles"
 rm -rf "$tmp"

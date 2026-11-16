@@ -125,7 +125,7 @@ def main():
         paths = [p for p in (want or ['close', 'default', 'out']) if p in allowed]
         for name, cv in variants:
             full = dict(base); full.update(cv)
-            cmds = [f'{k} {v}' for k, v in full.items()]
+            cmds = [f'{k.replace("~", " ")} {v}' for k, v in full.items()]   # a '~' in a name is a space (wb.Set~ground.lod=1)
             for k, p in enumerate(paths):
                 path(p, f'{name}-', seconds or 12.0, cmds if k == 0 else ())
         paths = [f'{v[0]}:{",".join(paths)}' for v in variants]

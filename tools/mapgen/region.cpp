@@ -24,6 +24,7 @@
 #include "wb/command.h"
 #include "wb/mapfile.h"
 #include "wb/region.h"
+#include "wb/water.h"
 #include "wb/road.h"
 #include "wb/text.h"
 #include "wb/world.h"
@@ -400,6 +401,52 @@ int main(int argc, char** argv) {
                 at = comma + 1;
             }
             std::printf("\n");
+        }
+    // --harbours: a sea-going ship (water_class Sea, a ferry's 3 m) can lie at a quay at the port city and at one more
+    // place, and get from each to the open sea (the map's east edge) through such water. Fails (exit 1) otherwise.
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--harbours") == 0) {
+            const Map& m = w.map;
+            const i32 N = m.width();
+            // The sea a ferry can sail, from the east edge.
+            std::vector<u8> open(static_cast<std::size_t>(N) * static_cast<std::size_t>(N), 0);
+            std::vector<u32> q;
+            for (i32 y = 0; y < N; ++y)
+                if (water_class(m, N - 1, y) == kWaterSea) {
+                    open[static_cast<std::size_t>(y) * N + (N - 1)] = 1;
+                    q.push_back(static_cast<u32>(y * N + N - 1));
+                }
+            for (std::size_t k = 0; k < q.size(); ++k) {
+                const i32 x = static_cast<i32>(q[k] % N), y = static_cast<i32>(q[k] / N);
+                for (int e = 0; e < 4; ++e) {
+                    const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                    if (nx < 0 || ny < 0 || nx >= N || ny >= N || open[static_cast<std::size_t>(ny) * N + nx] != 0 || water_class(m, nx, ny) != kWaterSea) continue;
+                    open[static_cast<std::size_t>(ny) * N + nx] = 1;
+                    q.push_back(static_cast<u32>(ny * N + nx));
+                }
+            }
+            // A quay front: a dry tile at most 3 m over the water beside such water; which places have one near.
+            int with = 0;
+            bool port_ok = false;
+            for (const RegionPlace& p : rep.places) {
+                if (p.rank > 2) continue;
+                bool has = false;
+                const Town* tw = w.towns.get(p.town);
+                const i32 r = (tw != nullptr ? 0 : 0) + 160;
+                for (i32 y = std::max(1, p.y - r); y <= std::min(N - 2, p.y + r) && !has; ++y)
+                    for (i32 x = std::max(1, p.x - r); x <= std::min(N - 2, p.x + r) && !has; ++x) {
+                        if (is_water(m.tile(x, y))) continue;
+                        for (int e = 0; e < 4 && !has; ++e) {
+                            const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                            if (open[static_cast<std::size_t>(ny) * N + nx] == 0) continue;
+                            if (m.tile_high(x, y) - m.tile(nx, ny).water_level <= kQuayMaxHeight) has = true;
+                        }
+                    }
+                if (has) ++with;
+                if (has && p.kind == kPlacePort) port_ok = true;
+            }
+            std::printf("  harbours: %d places with a quay front on ferry-deep water joined to the open sea; the port city %s\n", with, port_ok ? "has one" : "HAS NONE");
+            if (!port_ok || with < 2) return 1;
         }
     // --tall: the skyline: buildings of class 4, 5 and 6 and up (offices, flats, towers), and the five most common.
     for (int i = 1; i < argc; ++i)

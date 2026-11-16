@@ -231,3 +231,21 @@ nl: De lijn is geblokkeerd tot het wrak is opgeruimd ({1}).
 
 en: The line is clear again.
 nl: De lijn is weer vrij.
+
+en: Off for FreeSync/G-Sync monitors: smoother; on if the picture tears.
+nl: Uit voor FreeSync/G-Sync-schermen: vloeiender; aan als het beeld scheurt.
+
+en: Click the stations it calls at, in order.
+nl: Klik de stations waar hij stopt, op volgorde.
+
+en: Now click the next station it calls at.
+nl: Klik nu het volgende station waar hij stopt.
+
+en: {1#} bags
+nl: {1} zakken
+
+en: {1#} seats
+nl: {1} zitplaatsen
+
+en: {1#} passengers
+nl: {1} passagiers

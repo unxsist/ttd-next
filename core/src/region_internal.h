@@ -153,6 +153,7 @@ struct Gen {
     void wind_farms();
     void lush();
     void clear_road_corridors();
+    void harbours();
     // (region.cpp)
     void industries();
     void finish();

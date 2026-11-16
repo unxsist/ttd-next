@@ -103,6 +103,8 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	// 2 m would be 3.4 GB of masks and twice that while they are worked out).
 	const double Size = FMath::Max(InMap->SizeX(), InMap->SizeY());
 	DetailCell = Size > 16384.0 ? 8.0 : Size > 8192.0 ? 4.0 : 2.0;
+	bDryLift = FWbTune::Get().F(TEXT("water.dry_lift"), 1.0f) > 0.5f;   // water (0: as before 2026-11-16, for comparisons)
+	bNarrowBanks = FWbTune::Get().F(TEXT("water.narrow_banks"), 1.0f) > 0.5f;
 	DetailSize = FMath::Max(1536.0, Size + 1024.0);
 	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
 	TownLawn.Reset();
@@ -258,7 +260,7 @@ void FWbLand::RebuildMasks()
 			bool bWater = false;
 			if (M.HasTile(TX, TY))
 			{
-				bWater = M.IsWater(TX, TY) && !OnPad(M, X, Y, 2.5, 1.0, &RowPads);   // rail (site fit): made ground is not water
+				bWater = M.IsWater(TX, TY) && !OnPad(M, X, Y, 2.5, 1.0, &RowPads) && !M.IsDock(TX, TY);   // rail (site fit): made ground is not water; water: nor a quay
 				if (bWater)
 				{
 					Level[J * N + I] = float(M.WaterLevel[M.TileIndex(TX, TY)]) - float(M.WaterDrop);
@@ -317,6 +319,7 @@ void FWbLand::RebuildMasks()
 		// water keeps its blurred, rounded shore.
 		const int32 Reach = FMath::Max(1, FMath::CeilToInt32(8.0 / DetailCell));
 		const float Narrow = 4.5f / float(DetailCell) + 0.5f;   // in cells of ToLand
+		TArray<int32> NarrowCell;   // water: narrow water cells (coarse cells only)
 		for (int32 K = 0; K < N * N; ++K)
 		{
 			if (!Wet[K] || ShoreSD[K] <= Raw[K] * 0.6f) { continue; }
@@ -330,7 +333,23 @@ void FWbLand::RebuildMasks()
 				const int32 K2 = J2 * N + I2;
 				if (Wet[K2] && ToLand[K2] > Narrow) { bWide = true; break; }
 			}
-			if (!bWide) { ShoreSD[K] = Raw[K] * 0.6f; }
+			if (!bWide) { ShoreSD[K] = Raw[K] * 0.6f; if (DetailCell >= 4.0 && bNarrowBanks) { NarrowCell.Add(K); } }
+		}
+		// water (2026-11-16): on coarse cells (4 and 8 m, the big maps) the land beside narrow water keeps its own distance too.
+		// Blurred, it lay many metres "inland" right at the water's edge, so a brook one tile wide drew as a thin sliver, and
+		// what showed of it was mostly the water's sheet over banks the map keeps at the water's level (lifted since, they hid
+		// it: Stanby's brook in the 1905 showcase game fell into pools and its shipyard stood in a field).
+		for (const int32 K : NarrowCell)
+		{
+			const int32 I = K % N, J = K / N;
+			static const int32 DI4[4] = { 1, -1, 0, 0 }, DJ4[4] = { 0, 0, 1, -1 };
+			for (int32 D = 0; D < 4; ++D)
+			{
+				const int32 I2 = I + DI4[D], J2 = J + DJ4[D];
+				if (I2 < 0 || J2 < 0 || I2 >= N || J2 >= N) { continue; }
+				const int32 K2 = J2 * N + I2;
+				if (!Wet[K2]) { ShoreSD[K2] = FMath::Min(ShoreSD[K2], Raw[K2]); }
+			}
 		}
 	}
 
@@ -452,6 +471,31 @@ double FWbLand::Earthworks(double X, double Y, double Natural) const
 	}
 	if (Lower > Upper) { return 0.5 * (Lower + Upper); }   // two formations at different levels side by side: half way
 	return FMath::Clamp(Natural, Lower, Upper);
+}
+
+double FWbLand::DockFill(double X, double Y, double Natural) const
+{
+	const FWbMapData& M = *Map;
+	if (M.DockWater.Num() != M.W * M.H) { return Natural; }
+	static const int32 DX[4] = { 0, 1, 0, -1 }, DY[4] = { -1, 0, 1, 0 };
+	const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+	double Fill = -1e9;
+	for (int32 NY = TY - 1; NY <= TY + 1; ++NY)
+	{
+		for (int32 NX = TX - 1; NX <= TX + 1; ++NX)
+		{
+			if (!M.IsDock(NX, NY)) { continue; }
+			const int32 I = M.TileIndex(NX, NY);
+			const uint8 Face = M.DockFace[I];
+			// A quay's top 1.2 m over the water (a canal wharf, a river quay at ordinary water); a shipyard's 1.5 m (its slip's design).
+			const double Deck = double(M.DockWater[I]) - M.WaterDrop + ((Face & 4) ? 1.5 : 1.2);
+			const double Out = (X - (NX * 8.0 + 4.0)) * DX[Face & 3] + (Y - (NY * 8.0 + 4.0)) * DY[Face & 3] - 4.0;
+			if (Out > 0.0) { continue; }   // in front of the wall: the water's
+			const double OX = FMath::Max3(NX * 8.0 - X, 0.0, X - (NX + 1) * 8.0), OY = FMath::Max3(NY * 8.0 - Y, 0.0, Y - (NY + 1) * 8.0);
+			Fill = FMath::Max(Fill, Deck - FMath::Sqrt(OX * OX + OY * OY) / 1.5);
+		}
+	}
+	return FMath::Max(Natural, Fill);
 }
 
 void FWbLand::UpdateFlat(int32 X0, int32 Y0, int32 X1, int32 Y1)
@@ -634,9 +678,24 @@ double FWbLand::Height(double X, double Y) const
 			const double W = (1.0 - FlatWeight(X, Y)) * EdgeFade * (1.0 - PadHold);
 			H = FMath::Lerp(H, FMath::Min(H, RiverBed(WZ, -double(SD))), W);
 		}
-		// <<< rail
+		// The water's sheet is drawn up to 7 m past the shoreline (WbTerrain; a cell of it when any corner is that near, so
+		// up to a cell's diagonal further), flat at the water's level. Land the core keeps at exactly that level or below
+		// (a beach, a street or a yard on the waterside, 302 road tiles in the 1972 showcase game) lay at or under the
+		// sheet: the water showed through it in blotches, and cars on a waterfront street drove through the water. Dry land
+		// rises out of the water as the bank profile above does (1 in 4) to 30 cm over it; past the sheet's reach it lets
+		// go (the nearest water of a far field may lie high).
+		const double Reach = 7.0 + DetailCell * 1.42;
+		// (never on a tile the map has as water: under a road bridge the made ground takes the brook out of the shore's mask)
+		if (bDryLift && bShore && SD > 0.0f && double(SD) < Reach + 6.0 && !M.IsWater(FMath::FloorToInt32(X / 8.0), FMath::FloorToInt32(Y / 8.0)))
+		{
+			const double Hold = EdgeFade * (1.0 - FMath::SmoothStep(Reach, Reach + 6.0, double(SD)));
+			// On built ground (a street, a yard: flat tiles) it starts at the waterline; on open ground 2.5 m in, so a brook
+			// drawn on coarse cells keeps its width between banks that the map has at the water's own level.
+			const double Start = FMath::Lerp(2.5, 0.38, double(FlatWeight(X, Y)));
+			H = FMath::Lerp(H, FMath::Max(H, double(WZ) + FMath::Min(0.26 * (double(SD) - Start), 0.30)), Hold);
+		}
 		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
-		return Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut));   // rail
+		return DockFill(X, Y, Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut)));   // rail; water: DockFill
 	}
 
 	const double DX = FMath::Max3(0.0, -X, X - M.SizeX()), DY = FMath::Max3(0.0, -Y, Y - M.SizeY());

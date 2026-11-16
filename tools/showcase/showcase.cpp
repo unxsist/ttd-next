@@ -401,7 +401,7 @@ struct Fleet {
             // Quays on a river or the sea first (the big ships), then any water.
             for (const u8 qc : {static_cast<u8>(kWaterSea), static_cast<u8>(kWaterRiver), static_cast<u8>(kWaterCanal)}) {
                 water_pilot::ShipLine sl;
-                if (water_pilot::open_ship_line(w, sl, 1, true, cg, qc)) {
+                if (water_pilot::open_ship_line(w, sl, 1, true, cg, qc, true)) {   // water: joins the quays and yards already there
                     ++opened;
                     log.push_back("opened a ship line for " + c.cargo[static_cast<std::size_t>(cg)].id + " with " + sl.ship + (qc == kWaterSea ? " (sea quays)" : (qc == kWaterRiver ? " (river or sea quays)" : "")));
                     count();
@@ -435,26 +435,37 @@ struct Fleet {
             fake.y = static_cast<i16>(t.cy - it.fp_h / 2);
             return water_pilot::quay_for(w, fake, qcls, nullptr, 40);
         };
+        // water (2026-11-16): a quay the company has by the town already (an industry's, the other line's) is used, and the
+        // shipyard by it: one quay and one yard to a place, not a row of them.
+        const auto town_has = [&, qcls](const Town& t, i32& qx, i32& qy) { return water_pilot::quay_station_near(w, t.cx - 2, t.cy - 2, 4, 4, qcls, 40, &qx, &qy); };
         int lines_made = 0;
         for (std::size_t i = 0; i < towns.size() && lines_made < 2 && !boats.empty(); ++i) {
-            const Command qa = town_quay(*w.towns.get(towns[i]));
-            if (qa.type != CmdType::BuildQuay) continue;
+            i32 hax = 0, hay = 0;
+            const u32 have_a = town_has(*w.towns.get(towns[i]), hax, hay);
+            const Command qa = have_a == kNoId ? town_quay(*w.towns.get(towns[i])) : Command();
+            if (have_a == kNoId && qa.type != CmdType::BuildQuay) continue;
             for (std::size_t j = i + 1; j < towns.size() && !boats.empty(); ++j) {
                 const Town& ta = *w.towns.get(towns[i]);
                 const Town& tb = *w.towns.get(towns[j]);
                 if (std::max(std::abs(ta.cx - tb.cx), std::abs(ta.cy - tb.cy)) < 120) continue;
-                const Command qb = town_quay(tb);
-                if (qb.type != CmdType::BuildQuay) continue;
+                i32 hbx = 0, hby = 0;
+                const u32 have_b = town_has(tb, hbx, hby);
+                const Command qb = have_b == kNoId ? town_quay(tb) : Command();
+                if (have_b == kNoId && qb.type != CmdType::BuildQuay) continue;
+                if (have_a != kNoId && have_a == have_b) continue;
                 World trial = w;
-                const u32 sa = trial.execute(qa).id, sb = trial.execute(qb).id;
-                const Command yc = water_pilot::yard_near(trial, qa.a[0], qa.a[1]);
-                if (sa == kNoId || sb == kNoId || yc.type != CmdType::BuildShipyard) continue;
-                const u32 yard = trial.execute(yc).id;
+                const u32 sa = have_a != kNoId ? have_a : trial.execute(qa).id, sb = have_b != kNoId ? have_b : trial.execute(qb).id;
+                const i32 qax = have_a != kNoId ? hax : qa.a[0], qay = have_a != kNoId ? hay : qa.a[1];
+                const u32 have_yard = water_pilot::yard_station_near(trial, qax, qay);
+                const Command yc = have_yard == kNoId ? water_pilot::yard_near(trial, qax, qay) : Command();
+                if (sa == kNoId || sb == kNoId || (have_yard == kNoId && yc.type != CmdType::BuildShipyard)) continue;
+                const u32 yard = have_yard != kNoId ? have_yard : trial.execute(yc).id;
                 int boat = -1;
                 for (const int b : boats) if (water_pilot::reaches_both(trial, yard, sa, sb, b)) { boat = b; break; }
                 if (boat < 0) continue;
                 // For real, and every passenger boat that reaches both goes on it.
-                const u32 ra = w.execute(qa).id, rb = w.execute(qb).id, ry = w.execute(yc).id;
+                const u32 ra = have_a != kNoId ? have_a : w.execute(qa).id, rb = have_b != kNoId ? have_b : w.execute(qb).id;
+                const u32 ry = have_yard != kNoId ? have_yard : w.execute(yc).id;
                 const u32 line = w.execute(cmd::create_line()).id;
                 w.execute(cmd::line_add_stop(line, ra, 0, 0));
                 w.execute(cmd::line_add_stop(line, rb, 0, 0));

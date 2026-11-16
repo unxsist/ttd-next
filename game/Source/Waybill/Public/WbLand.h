@@ -30,6 +30,8 @@ public:
 	 */
 	static constexpr double DetailMin = -512.0;
 	static inline double DetailCell = 2.0;   // big maps and memory: 4 m past 8 km, 8 m past 16 km (Build)
+	static inline bool bNarrowBanks = true;  // water: on coarse cells the land beside narrow water keeps its own shore distance (water.narrow_banks)
+	static inline bool bDryLift = true;      // water: dry land stands above the water's sheet (tune water.dry_lift, read in Build)
 	static inline double DetailSize = 1536.0;
 	static inline int32 DetailN = 768;
 	/**
@@ -84,6 +86,9 @@ private:
 	 * rising from it (both at 1 in 1.5), so fill and cut appear as the plan priced them.
 	 */
 	double Earthworks(double X, double Y, double Natural) const;
+	/** water (2026-11-16): made ground under a quay or a shipyard (FWbMapData::DockWater): a level deck over the water it faces,
+	 *  its back and sides falling 1 in 1.5 to the land; nothing beyond its front edge (the quay's wall stands there). */
+	double DockFill(double X, double Y, double Natural) const;
 	void MarkFormations(int32 X0, int32 Y0, int32 X1, int32 Y1);
 
 	TSharedPtr<FWbMapData> Map;

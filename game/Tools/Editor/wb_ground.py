@@ -1327,239 +1327,143 @@ def build_ground_cover(mpc, arrays, covers):
 # strong only where the wind touches the water in moving patches and glass between them; where
 # the surface drops (the weir) it breaks into fast ripples and a line of foam.
 
-WATER = wb_hlsl.FN + r"""
-float2 m = float2(WP.x, -WP.y) * 0.01;
-float2 mdx = ddx(m), mdy = ddy(m);
-float px = max(length(mdx), length(mdy));
-float jdet = mdx.x * mdy.y - mdx.y * mdy.x;
-float invDet = abs(jdet) > 1e-12 ? 1.0 / jdet : 0.0;
-float2 flow = normalize(Flow.xy + float2(1e-4, 0.0)) * Flow.z;        // metres per second, map axes
-float2 bend = (float2(fn.noise(m * 0.043), fn.noise(m * 0.043 + 13.0)) - 0.5) * 6.0;
-float2 uv1 = (m + bend - flow * Time) / Cover;
-float2 ux = float2(0.819, 0.574), uy = float2(-0.574, 0.819);
-float2 q = m + bend * 0.6 - flow * Time * 0.55;
-float2 uv2 = float2(dot(q, ux), dot(q, uy)) / (Cover * 2.7) + 0.31;
-// (explicit gradients: the same code is compiled for passes that have no implicit ones)
-float2 n1 = Ripples.SampleGrad(RipplesSampler, uv1, mdx / Cover, mdy / Cover).rg * 2.0 - 1.0;
-float2 n2 = Ripples.SampleGrad(RipplesSampler, uv2, float2(dot(mdx, ux), dot(mdx, uy)) / (Cover * 2.7), float2(dot(mdy, ux), dot(mdy, uy)) / (Cover * 2.7)).rg * 2.0 - 1.0;
-float2 a1 = float2(n1.x, -n1.y);
-float2 a2 = n2.x * ux - n2.y * uy;
-// the wind's touch: patches of riffle drifting down the wind, glass between them
-float2 wd = normalize(WindDir.xy * float2(1.0, -1.0) + float2(1e-4, 0.0));
-float2 drift = wd * WindTime * 1.6;
-float paw = smoothstep(0.40, 0.68, fn.noise((m - drift) / 23.0) * 0.6 + fn.noise((m - drift * 1.7) / 7.0 + 9.0) * 0.4);
-float fade = saturate(1.4 - px * 3.0);
-float2 g = (a1 * 0.55 + a2 * 0.75) * lerp(0.07, 0.50, paw) * Ripple * fade;
-// where the surface drops it breaks
-float hz = WP.z * 0.01;
-float2 hg = (float2(mdy.y, -mdy.x) * ddx(hz) + float2(-mdx.y, mdx.x) * ddy(hz)) * invDet;
-float fall = saturate(length(hg) * 7.0 - 0.12);
-g += (float2(fn.noise(m * 3.1 + Time * 2.1), fn.noise(m * 3.1 - Time * 2.4 + 7.0)) - 0.5) * fall * 1.3;
-OFoam = saturate(fall * (0.35 + 0.9 * fn.noise(m * 2.3 + float2(Time * 1.7, Time * 0.4))) * 1.2);
-// >>> the weir (rail: Source/Waybill/Public/WbRailWeir.h). WeirA, WeirB: the ends of the crest line the water runs over (map
-// metres); WeirC: xy the way the water falls, z metres from the crest line to the lip, w to where the fall meets the lower water
-// (0: no weir). WeirTime is the game's clock: the water stands still when the game is paused.
-OBright = 1.0;
-OLift = 0.0;
-if (WeirC.w > 0.01 && Sheet < 0.5)
-{
-    float2 weAB = WeirB.xy - WeirA.xy;
-    float weLen = max(length(weAB), 0.01);
-    float weAl = dot(m - WeirA.xy, weAB / weLen);
-    float weDw = dot(m - WeirA.xy, WeirC.xy);
-    float weRun = smoothstep(-2.5, 0.5, weAl) * (1.0 - smoothstep(weLen - 0.5, weLen + 2.5, weAl));
-    // above the crest the wind's riffles die away: the pool lies dark and smooth and slides toward the lip
-    float weCalm = weRun * smoothstep(-18.0, -2.0, weDw) * (1.0 - step(WeirC.z + 0.3, weDw));
-    g *= 1.0 - 0.93 * weCalm;
-    g += WeirC.xy * (fn.noise(float2(weAl * 0.45, weDw * 0.16 + WeirTime * 0.35)) - 0.5) * 0.045 * weCalm;
-    // below: the boil where the fall meets the lower water (the fall's own skirt lies over the first of it) ...
-    float wePast = weDw - WeirC.w;
-    float weBoilZ = weRun * smoothstep(-0.7, -0.1, wePast) * (1.0 - smoothstep(1.2, 3.6, wePast));
-    float weB1 = fn.noise(float2(weAl * 1.6 + WeirTime * 0.5, wePast * 1.7 - WeirTime * 1.3));
-    float weB2 = fn.noise(float2(weAl * 4.3 - WeirTime * 1.1, wePast * 4.1 + WeirTime * 2.4) + 5.0);
-    float weB3 = fn.noise(float2(weAl * 0.37, 9.0 + WeirTime * 0.11));                       // strong and weak stretches of the toe
-    float weBoil = weBoilZ * saturate(0.55 + (weB1 * 0.6 + weB2 * 0.4 - 0.5) * 1.6 + (weB3 - 0.5) * 0.7);
-    // ... then foam drawn out along the current: soft-edged streaks, densest at the toe, thinning and breaking up, gone
-    // in twenty metres. The layers are each turned a little and the whole is bent by a slow warp, so nothing lines up
-    // with the noise's own grid and nothing repeats.
-    float2 weQ = float2(weAl, wePast - WeirTime * 0.75);
-    float2 weWarp = (float2(fn.noise(weQ * float2(0.21, 0.09) + 3.0), fn.noise(weQ * float2(0.21, 0.09) + 19.0)) - 0.5) * float2(2.4, 5.0);
-    float2 weR = weQ + weWarp;
-    float weF1 = fn.noise(float2(weR.x * 0.50 + weR.y * 0.050, weR.y * 0.13 - weR.x * 0.030));
-    float weF2 = fn.noise(float2(weR.x * 1.25 - weR.y * 0.090, weR.y * 0.32 + weR.x * 0.070) + 17.0);
-    float weF3 = fn.noise(float2(weR.x * 3.10 + weR.y * 0.170, weR.y * 0.85 - weR.x * 0.180) + 31.0);
-    float weF4 = fn.noise(float2(weR.x * 7.70 - weR.y * 0.450, weR.y * 2.30 + weR.x * 0.600) + 43.0);
-    float weBody = weF1 * 0.36 + weF2 * 0.30 + weF3 * 0.20 + weF4 * 0.14;
-    float weLeft = exp(-max(wePast, 0.0) / 6.0);                                             // how much foam is left this far down
-    float weEnv = weRun * smoothstep(-0.3, 0.6, wePast) * (1.0 - smoothstep(13.0, 20.0, wePast));
-    float weThr = lerp(0.70, 0.30, weLeft);
-    float weStreak = weEnv * smoothstep(weThr, weThr + 0.24, weBody) * (0.62 + 0.38 * weLeft);
-    g += (float2(fn.noise(m * 2.9 + WeirTime * 1.9), fn.noise(m * 2.9 - WeirTime * 2.3 + 7.0)) - 0.5) * (weBoilZ * 1.3 + weEnv * weLeft * 0.5);
-    OFoam = saturate(max(OFoam, max(weBoil, weStreak)));
-    OBright = 0.84 + 0.50 * weBoil + 0.16 * weStreak;
-    OLift = max(weBoil * 0.70, weStreak * 0.40);
-}
-// >>> the sea (engine C, night 3). Where the water lies at the county's sea level (SeaLevel, metres; set by the game when the
-// map has a sea, far below everything otherwise): a long swell rolling in on the wind, and the surf. The kind map's blue is
-// the distance to the shore (metres, negative in the water, out to 16 m): crests run in toward the beach, steepen and break
-// white over the last ten metres, and the swash laps at the waterline.
-OSea = 0.0;
-if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
-{
-    OSea = 1.0;
-    // the swell: two long-crested trains, a little apart in heading, and a short chop on top
-    float2 sw1 = normalize(float2(wd.x, wd.y) + float2(0.25, 0.1));
-    float2 sw2 = normalize(float2(wd.x, wd.y) - float2(0.2, 0.3));
-    float k1 = 6.2832 / 34.0, k2 = 6.2832 / 21.0;
-    float w1 = sqrt(9.81 * k1), w2 = sqrt(9.81 * k2);
-    g -= sw1 * (0.11 * cos(dot(m, sw1) * k1 - w1 * WindTime + 2.0 * fn.noise(m * 0.013)));
-    g -= sw2 * (0.07 * cos(dot(m, sw2) * k2 - w2 * WindTime + 1.7 + 2.0 * fn.noise(m * 0.017 + 5.0)));
-    // a chop on the wind, broken up so no crest runs on for ever
-    float2 sw3 = normalize(float2(wd.x, wd.y) + float2(-0.4, 0.5));
-    float k3 = 6.2832 / 7.5, w3 = sqrt(9.81 * k3);
-    g -= sw3 * (0.06 * cos(dot(m, sw3) * k3 - w3 * WindTime) * fn.noise(m * 0.05 - wd * WindTime * 0.3));
-    // whitecaps: here and there a crest breaks white for a moment in the wind. Few and small, streaked down the wind, a
-    // lace of bubbles rather than a sheet (vehicles-engine, quality pass: the old ones read as scraps of paper on the sea),
-    // and gone where a pixel is too big to hold one.
-    float2 wcr = float2(-wd.y, wd.x);
-    float2 ms = float2(dot(m, wd) * 0.4, dot(m, wcr));
-    float capN = fn.noise(ms * 0.32 - float2(WindTime * 0.3, 0.0)) * 0.6 + fn.noise(ms * 1.25 + 4.0) * 0.4;
-    float capT = 0.5 + 0.5 * sin(WindTime * 0.9 + fn.noise(m * 0.03) * 40.0);
-    float capLace = smoothstep(0.30, 0.78, fn.noise(m * 2.3 + 1.7) * 0.6 + fn.noise(m * 6.1) * 0.4);
-    OFoam = saturate(max(OFoam, smoothstep(0.84, 0.96, capN) * smoothstep(0.6, 0.95, capT) * capLace * saturate(1.6 - px * 2.5) * 0.5));
-    // the shore: the distance, blurred over a few metres and warped by noise (the kind map steps in coarse blocks along a
-    // shore: its grid must not show in the surf), and the way to the beach
-    int smax = int(KindRect.w) - 1;
-    float2 warpS = (float2(fn.noise(m * 0.11), fn.noise(m * 0.11 + 7.3)) - 0.5) * 5.0;
-    float sbs[5];
-    float2 offs[5] = { float2(0, 0), float2(3.5, 0), float2(-3.5, 0), float2(0, 3.5), float2(0, -3.5) };
-    [unroll] for (int si2 = 0; si2 < 5; ++si2)
-    {
-        float2 wpo = WP.xy + (offs[si2] + warpS) * float2(100.0, -100.0);
-        float2 st = (wpo - KindRect.xy) * KindRect.z * KindRect.w - 0.5;
-        int2 s0 = clamp(int2(floor(st)), 0, smax), s1 = clamp(s0 + 1, 0, smax);
-        float2 sf = frac(st);
-        float b00 = KindMap.Load(int3(s0.x, s0.y, 0)).b, b10 = KindMap.Load(int3(s1.x, s0.y, 0)).b;
-        float b01 = KindMap.Load(int3(s0.x, s1.y, 0)).b, b11 = KindMap.Load(int3(s1.x, s1.y, 0)).b;
-        sbs[si2] = lerp(lerp(b00, b10, sf.x), lerp(b01, b11, sf.x), sf.y);
-    }
-    float sb = (sbs[0] * 2.0 + sbs[1] + sbs[2] + sbs[3] + sbs[4]) / 6.0;
-    float sd = max(-(sb * 255.0 - 128.0) / 7.9, 0.0);             // metres out from the waterline
-    float2 sgr = float2(sbs[1] - sbs[2], sbs[3] - sbs[4]);        // toward the land (blue rises landward), map axes
-    float2 toShore = normalize(sgr + float2(1e-5, 0.0));
-    if (sd < 15.5)
-    {
-        // breakers: crests parallel to the beach, coming in every eight seconds, broken by noise along their length
-        float along = dot(m, float2(-toShore.y, toShore.x));
-        float wob = (fn.noise(float2(along * 0.07, Time * 0.05)) - 0.5) * 6.0 + (fn.noise(float2(along * 0.31, 3.0)) - 0.5) * 1.5;
-        float ph = (sd + wob) * 0.42 + Time * 0.78;
-        // every breaker its own (vehicles-engine, quality pass: the old rows of identical crescents): which set this crest
-        // is (it keeps its number as it runs in; the count steps in the trough), how hard it breaks along its length and
-        // from one set to the next; the white is a soft lace, not dashes.
-        float set = floor((ph + 1.5708) / 6.2832);
-        float amp = smoothstep(0.2, 0.75, fn.noise(float2(along * 0.045 + set * 3.7, set * 1.31)));
-        float crest = smoothstep(0.50, 0.98, sin(ph)) * amp;
-        float breaking = smoothstep(11.0, 4.0, sd) * smoothstep(0.0, 1.2, sd);
-        float lace = smoothstep(0.28, 0.80, fn.noise(m * 2.1 + float2(Time * 0.25, -Time * 0.15)) * 0.55 + fn.noise(m * 5.7 - Time * 0.1) * 0.45);
-        float surf = crest * breaking * lace * saturate(1.6 - px * 1.5);
-        // behind each breaker a sheet of spent foam, thinning; the swash: a lace edge sliding up and back at the waterline
-        float spent = smoothstep(0.0, 0.9, sin(ph - 1.1)) * breaking * 0.35 * amp * smoothstep(0.42, 0.78, fn.noise(m * 2.4 + Time * 0.1));
-        float swash = (1.0 - smoothstep(0.1, 1.0 + 0.7 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.40, 0.75, fn.noise(m * 3.1 + float2(0.0, Time * 0.4))) * 0.7;
-        OFoam = saturate(max(OFoam, max(surf, max(spent, swash))));
-        g += toShore * crest * breaking * 0.25;                  // the steep face of the wave as it stands up
-        OBright = max(OBright, 1.0 + 0.25 * surf);
-        OLift = max(OLift, surf * 0.5);
-    }
-}
-// <<< the sea
-// >>> ships (engine C, night 3: Source/Waybill/Public/WbModes.h). The waves a moving hull makes, in the surface itself, so the
-// sky's reflection breaks behind and beside it: transverse waves across its track (their length is set by its speed:
-// 2 pi v^2 / g) curving back to the two arms of the 19.5 degree wedge, and short divergent crests along the arms. ShipP0..3:
-// xy the bow's middle at the waterline (map metres), zw the unit heading; ShipS the four speeds (m/s), ShipL the lengths
-// (0 or a speed under 0.2: no ship). The nearest four to the camera are given.
-{
-    float4 shP[4] = { ShipP0, ShipP1, ShipP2, ShipP3 };
-    float shS[4] = { ShipS.x, ShipS.y, ShipS.z, ShipS.w };
-    float shL[4] = { ShipL.x, ShipL.y, ShipL.z, ShipL.w };
-    [unroll] for (int si = 0; si < 4; ++si)
-    {
-        float v = shS[si];
-        if (v < 0.2 || shL[si] < 0.5) continue;
-        float2 d = shP[si].zw;
-        float2 nrm = float2(-d.y, d.x);
-        float2 rel = m - shP[si].xy;
-        float x = -dot(rel, d);                     // metres behind the bow
-        float y = dot(rel, nrm);
-        float ay = abs(y);
-        float L = shL[si];
-        float reach = L * 5.0 + 40.0;
-        if (x < -L * 0.3 || x > reach || ay > x * 0.5 + 12.0) continue;
-        float k = 9.81 / max(v * v, 0.4);           // the transverse waves' wave number
-        float edge = x * 0.354 + 1.0;               // the wedge's arm
-        float inside = 1.0 - smoothstep(edge - 1.5, edge + 2.0, ay);
-        float far = exp(-max(x, 0.0) / (L * 1.6 + 12.0)) * smoothstep(-L * 0.3, L * 0.2, x);
-        float amp = saturate(v * v / (9.81 * L) * 6.0);    // a hull fast for its length makes real waves; a crawl, a ripple
-        float xs = max(x, 1.0);
-        float pt = k * (x + 0.5 * ay * ay / xs);
-        float pd = k * 2.4 * (x * 0.55 + ay * 1.25);
-        float armBand = smoothstep(edge - 2.5 - x * 0.10, edge - 0.3, ay) * inside;
-        float sy = sign(y);
-        // slopes in (behind, across); the masks' own slopes are left out (they are soft)
-        float2 gt = cos(pt) * float2(k * (1.0 - 0.5 * ay * ay / (xs * xs)), k * ay / xs * sy) * inside * 0.10;
-        float2 gd = cos(pd) * float2(k * 2.4 * 0.55, k * 2.4 * 1.25 * sy) * armBand * 0.07;
-        // the hull pushes a mound at the bow and draws a trough alongside it
-        float hull = exp(-ay * ay / max(L * 0.04 + 1.0, 1.0)) * smoothstep(-L * 0.25, 0.0, x) * (1.0 - smoothstep(0.0, L * 0.6, x));
-        float2 gh = float2(0.0, -sy * 0.12) * hull;
-        float2 gl = (gt + gd) / max(k, 0.3) * amp * far * 1.6 + gh * amp;
-        // back into the map's axes: behind is -d, across is nrm; g carries minus the surface's slope
-        g -= -d * gl.x + nrm * gl.y;
-    }
-}
-// <<< ships
-ONormal = normalize(float3(g.x, -g.y, 1.0));
-float rough = lerp(Rough, 0.55, OFoam);
-if (Sheet > 0.5)
-{
-    // The falling sheet's own mesh. UV: x metres along the crest, y metres down the fall. Vertex colour: r how far the fall has
-    // broken white (on the skirt at its foot: 1 at the fall, 0 at the skirt's outer edge), g 1 on that skirt, b how far down
-    // the fall (0 at the lip, 1 where it meets the lower water).
-    float shDown = saturate(VC.b);
-    // The water gathers speed down the fall (0.9 m/s at the lip, 3.4 at the foot). The pattern rides on the time each
-    // point's water left the lip, so it draws out as it speeds up and never shears as the clock runs on.
-    float shLen = max(WeirC.w - WeirC.z, 0.3);
-    float shFlow = (shLen / 2.5 * log(1.0 + 2.5 / 0.9 * shDown) - WeirTime) * 0.9;
-    // Streaks straight down the slope: what a thread of the sheet is like is set by where along the crest it is, and
-    // changes only slowly down the flow. Broad thick and thin parts, ribbons, threads.
-    float shS1 = fn.noise(float2(UV.x * 0.55 + 3.0, shFlow * 0.07));
-    float shS2 = fn.noise(float2(UV.x * 1.70 + 11.0, shFlow * 0.16));
-    float shS3 = fn.noise(float2(UV.x * 5.30 + 5.0, shFlow * 0.45));
-    float shS4 = fn.noise(float2(UV.x * 14.0 + 7.0, shFlow * 1.60));
-    float shStreak = shS1 * 0.34 + shS2 * 0.30 + shS3 * 0.22 + shS4 * 0.14;
-    // The dark glassy tongue: over the sill and on down the slope until the sheet breaks. Where the sill sags the sheet
-    // is thick and stays glass half way down; where it is thin it breaks almost at the lip.
-    float shThick = fn.noise(float2(UV.x * 0.13, 3.0)) * 0.55 + fn.noise(float2(UV.x * 0.41, 7.0)) * 0.30 + shS2 * 0.15;
-    float shBreak = lerp(0.05, 0.50, smoothstep(0.28, 0.72, shThick));
-    float shWhite = smoothstep(shBreak - 0.04, shBreak + 0.24, shDown + (shStreak - 0.5) * 0.34) * step(0.002, VC.r + VC.g);
-    // and it moves: clots of thicker and thinner water travel down each thread
-    float shMove = fn.noise(float2(UV.x * 2.3 + 20.0, shFlow * 0.95)) * 0.6 + fn.noise(float2(UV.x * 6.1 + 31.0, shFlow * 2.7)) * 0.4;
-    float shBody = saturate(0.45 + (shStreak - 0.5) * 2.4 + (shMove - 0.5) * 1.0);            // thin threads .. thick ribbons
-    float shFall = shWhite * lerp(0.48, 1.0, shBody);
-    // the skirt at the foot: it boils, ragged at its outer edge, and is the brightest of all
-    float shB1 = fn.noise(float2(UV.x * 1.6 + WeirTime * 0.5, UV.y * 1.7 - WeirTime * 1.3));
-    float shB2 = fn.noise(float2(UV.x * 4.3 - WeirTime * 1.1, UV.y * 4.1 + WeirTime * 2.4) + 5.0);
-    float shB3 = fn.noise(float2(UV.x * 0.37, 9.0 + WeirTime * 0.11));
-    float shBoil = saturate(0.55 + (shB1 * 0.6 + shB2 * 0.4 - 0.5) * 1.6 + (shB3 - 0.5) * 0.7);
-    float shSkirt = smoothstep(0.0, 0.42, VC.r * 1.15 + (shBoil - 0.5) * 0.75);
-    OFoam = saturate(lerp(shFall, shSkirt, saturate(VC.g)));
-    float2 shG = (float2(shS3, shS4) - 0.5) * lerp(0.04, 0.45, shWhite) + (float2(shB1, shB2) - 0.5) * 0.9 * VC.g;
-    ONormal = normalize(normalize(VN) + float3(shG.x, shG.y, 0.0));
-    rough = lerp(Rough * 0.7, 0.62, OFoam);
-    OBright = lerp(lerp(0.62, 1.25, shBody), 1.18 + 0.30 * shBoil, saturate(VC.g));
-    OLift = OFoam * lerp(0.20 + 0.25 * shBody, 0.70, saturate(VC.g));
-}
-// <<< the weir
-return rough;
-"""
+WATER = wb_hlsl.FN + r"""float2 m = float2(WP.x, -WP.y) * 0.01; float2 mdx = ddx(m), mdy = ddy(m); float px = max(length(mdx), length(mdy));
+float jdet = mdx.x * mdy.y - mdx.y * mdy.x; float invDet = abs(jdet) > 1e-12 ? 1.0 / jdet : 0.0; float2 flow =
+normalize(Flow.xy + float2(1e-4, 0.0)) * Flow.z; // metres per second, map axes float2 bend = (float2(fn.noise(m *
+0.043), fn.noise(m * 0.043 + 13.0)) - 0.5) * 6.0; float2 uv1 = (m + bend - flow * Time) / Cover; float2 ux =
+float2(0.819, 0.574), uy = float2(-0.574, 0.819); float2 q = m + bend * 0.6 - flow * Time * 0.55; float2 uv2 =
+float2(dot(q, ux), dot(q, uy)) / (Cover * 2.7) + 0.31; // (explicit gradients: the same code is compiled for passes
+that have no implicit ones) float2 n1 = Ripples.SampleGrad(RipplesSampler, uv1, mdx / Cover, mdy / Cover).rg * 2.0 -
+1.0; float2 n2 = Ripples.SampleGrad(RipplesSampler, uv2, float2(dot(mdx, ux), dot(mdx, uy)) / (Cover * 2.7),
+float2(dot(mdy, ux), dot(mdy, uy)) / (Cover * 2.7)).rg * 2.0 - 1.0; float2 a1 = float2(n1.x, -n1.y); float2 a2 =
+n2.x * ux - n2.y * uy; // the wind's touch: patches of riffle drifting down the wind, glass between them float2 wd =
+normalize(WindDir.xy * float2(1.0, -1.0) + float2(1e-4, 0.0)); float2 drift = wd * WindTime * 1.6; float paw =
+smoothstep(0.40, 0.68, fn.noise((m - drift) / 23.0) * 0.6 + fn.noise((m - drift * 1.7) / 7.0 + 9.0) * 0.4); float
+fade = saturate(1.4 - px * 3.0); float2 g = (a1 * 0.55 + a2 * 0.75) * lerp(0.07, 0.50, paw) * Ripple * fade; //
+where the surface drops it breaks float hz = WP.z * 0.01; float2 hg = (float2(mdy.y, -mdy.x) * ddx(hz) +
+float2(-mdx.y, mdx.x) * ddy(hz)) * invDet; float fall = saturate(length(hg) * 7.0 - 0.12); g += (float2(fn.noise(m *
+3.1 + Time * 2.1), fn.noise(m * 3.1 - Time * 2.4 + 7.0)) - 0.5) * fall * 1.3; OFoam = saturate(fall * (0.35 + 0.9 *
+fn.noise(m * 2.3 + float2(Time * 1.7, Time * 0.4))) * 1.2); // >>> the weir (rail:
+Source/Waybill/Public/WbRailWeir.h). WeirA, WeirB: the ends of the crest line the water runs over (map // metres);
+WeirC: xy the way the water falls, z metres from the crest line to the lip, w to where the fall meets the lower
+water // (0: no weir). WeirTime is the game's clock: the water stands still when the game is paused. OBright = 1.0;
+OLift = 0.0; if (WeirC.w > 0.01 && Sheet < 0.5) { float2 weAB = WeirB.xy - WeirA.xy; float weLen = max(length(weAB),
+0.01); float weAl = dot(m - WeirA.xy, weAB / weLen); float weDw = dot(m - WeirA.xy, WeirC.xy); float weRun =
+smoothstep(-2.5, 0.5, weAl) * (1.0 - smoothstep(weLen - 0.5, weLen + 2.5, weAl)); // above the crest the wind's
+riffles die away: the pool lies dark and smooth and slides toward the lip float weCalm = weRun * smoothstep(-18.0,
+-2.0, weDw) * (1.0 - step(WeirC.z + 0.3, weDw)); g *= 1.0 - 0.93 * weCalm; g += WeirC.xy * (fn.noise(float2(weAl *
+0.45, weDw * 0.16 + WeirTime * 0.35)) - 0.5) * 0.045 * weCalm; // below: the boil where the fall meets the lower
+water (the fall's own skirt lies over the first of it) ... float wePast = weDw - WeirC.w; float weBoilZ = weRun *
+smoothstep(-0.7, -0.1, wePast) * (1.0 - smoothstep(1.2, 3.6, wePast)); float weB1 = fn.noise(float2(weAl * 1.6 +
+WeirTime * 0.5, wePast * 1.7 - WeirTime * 1.3)); float weB2 = fn.noise(float2(weAl * 4.3 - WeirTime * 1.1, wePast *
+4.1 + WeirTime * 2.4) + 5.0); float weB3 = fn.noise(float2(weAl * 0.37, 9.0 + WeirTime * 0.11)); // strong and weak
+stretches of the toe float weBoil = weBoilZ * saturate(0.55 + (weB1 * 0.6 + weB2 * 0.4 - 0.5) * 1.6 + (weB3 - 0.5) *
+0.7); // ... then foam drawn out along the current: soft-edged streaks, densest at the toe, thinning and breaking
+up, gone // in twenty metres. The layers are each turned a little and the whole is bent by a slow warp, so nothing
+lines up // with the noise's own grid and nothing repeats. float2 weQ = float2(weAl, wePast - WeirTime * 0.75);
+float2 weWarp = (float2(fn.noise(weQ * float2(0.21, 0.09) + 3.0), fn.noise(weQ * float2(0.21, 0.09) + 19.0)) - 0.5)
+* float2(2.4, 5.0); float2 weR = weQ + weWarp; float weF1 = fn.noise(float2(weR.x * 0.50 + weR.y * 0.050, weR.y *
+0.13 - weR.x * 0.030)); float weF2 = fn.noise(float2(weR.x * 1.25 - weR.y * 0.090, weR.y * 0.32 + weR.x * 0.070) +
+17.0); float weF3 = fn.noise(float2(weR.x * 3.10 + weR.y * 0.170, weR.y * 0.85 - weR.x * 0.180) + 31.0); float weF4
+= fn.noise(float2(weR.x * 7.70 - weR.y * 0.450, weR.y * 2.30 + weR.x * 0.600) + 43.0); float weBody = weF1 * 0.36 +
+weF2 * 0.30 + weF3 * 0.20 + weF4 * 0.14; float weLeft = exp(-max(wePast, 0.0) / 6.0); // how much foam is left this
+far down float weEnv = weRun * smoothstep(-0.3, 0.6, wePast) * (1.0 - smoothstep(13.0, 20.0, wePast)); float weThr =
+lerp(0.70, 0.30, weLeft); float weStreak = weEnv * smoothstep(weThr, weThr + 0.24, weBody) * (0.62 + 0.38 * weLeft);
+g += (float2(fn.noise(m * 2.9 + WeirTime * 1.9), fn.noise(m * 2.9 - WeirTime * 2.3 + 7.0)) - 0.5) * (weBoilZ * 1.3 +
+weEnv * weLeft * 0.5); OFoam = saturate(max(OFoam, max(weBoil, weStreak))); OBright = 0.84 + 0.50 * weBoil + 0.16 *
+weStreak; OLift = max(weBoil * 0.70, weStreak * 0.40); } // >>> the sea (engine C, night 3). Where the water lies at
+the county's sea level (SeaLevel, metres; set by the game when the // map has a sea, far below everything
+otherwise): a long swell rolling in on the wind, and the surf. The kind map's blue is // the distance to the shore
+(metres, negative in the water, out to 16 m): crests run in toward the beach, steepen and break // white over the
+last ten metres, and the swash laps at the waterline. OSea = 0.0; if (SeaLevel > -100.0 && abs(hz - SeaLevel) <
+0.12) { OSea = 1.0; // the swell: two long-crested trains, a little apart in heading, and a short chop on top float2
+sw1 = normalize(float2(wd.x, wd.y) + float2(0.25, 0.1)); float2 sw2 = normalize(float2(wd.x, wd.y) - float2(0.2,
+0.3)); float k1 = 6.2832 / 34.0, k2 = 6.2832 / 21.0; float w1 = sqrt(9.81 * k1), w2 = sqrt(9.81 * k2); g -= sw1 *
+(0.11 * cos(dot(m, sw1) * k1 - w1 * WindTime + 2.0 * fn.noise(m * 0.013))); g -= sw2 * (0.07 * cos(dot(m, sw2) * k2
+- w2 * WindTime + 1.7 + 2.0 * fn.noise(m * 0.017 + 5.0))); // a chop on the wind, broken up so no crest runs on for
+ever float2 sw3 = normalize(float2(wd.x, wd.y) + float2(-0.4, 0.5)); float k3 = 6.2832 / 7.5, w3 = sqrt(9.81 * k3);
+g -= sw3 * (0.06 * cos(dot(m, sw3) * k3 - w3 * WindTime) * fn.noise(m * 0.05 - wd * WindTime * 0.3)); // whitecaps:
+here and there a crest breaks white for a moment in the wind. Few and small, streaked down the wind, a // lace of
+bubbles rather than a sheet (vehicles-engine, quality pass: the old ones read as scraps of paper on the sea), // and
+gone where a pixel is too big to hold one. float2 wcr = float2(-wd.y, wd.x); float2 ms = float2(dot(m, wd) * 0.4,
+dot(m, wcr)); float capN = fn.noise(ms * 0.32 - float2(WindTime * 0.3, 0.0)) * 0.6 + fn.noise(ms * 1.25 + 4.0) *
+0.4; float capT = 0.5 + 0.5 * sin(WindTime * 0.9 + fn.noise(m * 0.03) * 40.0); float capLace = smoothstep(0.30,
+0.78, fn.noise(m * 2.3 + 1.7) * 0.6 + fn.noise(m * 6.1) * 0.4); OFoam = saturate(max(OFoam, smoothstep(0.84, 0.96,
+capN) * smoothstep(0.6, 0.95, capT) * capLace * saturate(1.6 - px * 2.5) * 0.5)); // the shore: the distance,
+blurred over a few metres and warped by noise (the kind map steps in coarse blocks along a // shore: its grid must
+not show in the surf), and the way to the beach int smax = int(KindRect.w) - 1; float2 warpS = (float2(fn.noise(m *
+0.11), fn.noise(m * 0.11 + 7.3)) - 0.5) * 5.0; float sbs[5]; float2 offs[5] = { float2(0, 0), float2(3.5, 0),
+float2(-3.5, 0), float2(0, 3.5), float2(0, -3.5) }; [unroll] for (int si2 = 0; si2 < 5; ++si2) { float2 wpo = WP.xy
++ (offs[si2] + warpS) * float2(100.0, -100.0); float2 st = (wpo - KindRect.xy) * KindRect.z * KindRect.w - 0.5; int2
+s0 = clamp(int2(floor(st)), 0, smax), s1 = clamp(s0 + 1, 0, smax); float2 sf = frac(st); float b00 =
+KindMap.Load(int3(s0.x, s0.y, 0)).b, b10 = KindMap.Load(int3(s1.x, s0.y, 0)).b; float b01 = KindMap.Load(int3(s0.x,
+s1.y, 0)).b, b11 = KindMap.Load(int3(s1.x, s1.y, 0)).b; sbs[si2] = lerp(lerp(b00, b10, sf.x), lerp(b01, b11, sf.x),
+sf.y); } float sb = (sbs[0] * 2.0 + sbs[1] + sbs[2] + sbs[3] + sbs[4]) / 6.0; float sd = max(-(sb * 255.0 - 128.0) /
+7.9, 0.0); // metres out from the waterline float2 sgr = float2(sbs[1] - sbs[2], sbs[3] - sbs[4]); // toward the
+land (blue rises landward), map axes float2 toShore = normalize(sgr + float2(1e-5, 0.0)); if (sd < 15.5) { // the
+swell in the shallows: crests parallel to the shore, coming in every eight seconds, broken by noise along their
+length float along = dot(m, float2(-toShore.y, toShore.x)); float wob = (fn.noise(float2(along * 0.07, Time * 0.05))
+- 0.5) * 6.0 + (fn.noise(float2(along * 0.31, 3.0)) - 0.5) * 1.5; float ph = (sd + wob) * 0.42 + Time * 0.78; //
+every crest its own (vehicles-engine, quality pass: the old rows of identical crescents): which set this crest is //
+(it keeps its number as it runs in; the count steps in the trough), and how high it stands along its length. float
+set = floor((ph + 1.5708) / 6.2832); float amp = smoothstep(0.2, 0.75, fn.noise(float2(along * 0.045 + set * 3.7,
+set * 1.31))); float crest = smoothstep(0.50, 0.98, sin(ph)) * amp; float breaking = smoothstep(11.0, 4.0, sd) *
+smoothstep(0.0, 1.2, sd); the crests stand up and run in (the light // in them moves), but they do not break white.
+What is left of foam is the swash: a thin, broken lace where the water // meets the bank, under a metre wide, coming
+and going with the swell, gone where a pixel is too coarse to hold it. float edge = 0.45 + 0.3 * sin(Time * 0.78 +
+along * 0.05 + fn.noise(m * 0.09) * 6.0); float swash = (1.0 - smoothstep(0.05, edge, sd)) * smoothstep(0.52, 0.80,
+fn.noise(m * 1.7 + float2(0.0, Time * 0.3)) * 0.6 + fn.noise(m * 4.3 - Time * 0.2) * 0.4) * smoothstep(0.3, 0.6,
+fn.noise(float2(along * 0.11, 2.0))) * 0.55 * saturate(1.6 - px * 2.0); OFoam = saturate(max(OFoam, swash)); g +=
+toShore * crest * breaking * 0.12; // the face of the swell as it steepens over the shallows } } // <<< the sea //
+>>> ships (engine C, night 3: Source/Waybill/Public/WbModes.h). The waves a moving hull makes, in the surface
+itself, so the // sky's reflection breaks behind and beside it: transverse waves across its track (their length is
+set by its speed: // 2 pi v^2 / g) curving back to the two arms of the 19.5 degree wedge, and short divergent crests
+along the arms. ShipP0..3: // xy the bow's middle at the waterline (map metres), zw the unit heading; ShipS the four
+speeds (m/s), ShipL the lengths // (0 or a speed under 0.2: no ship). The nearest four to the camera are given. {
+float4 shP[4] = { ShipP0, ShipP1, ShipP2, ShipP3 }; float shS[4] = { ShipS.x, ShipS.y, ShipS.z, ShipS.w }; float
+shL[4] = { ShipL.x, ShipL.y, ShipL.z, ShipL.w }; [unroll] for (int si = 0; si < 4; ++si) { float v = shS[si]; if (v
+< 0.2 || shL[si] < 0.5) continue; float2 d = shP[si].zw; float2 nrm = float2(-d.y, d.x); float2 rel = m -
+shP[si].xy; float x = -dot(rel, d); // metres behind the bow float y = dot(rel, nrm); float ay = abs(y); float L =
+shL[si]; float reach = L * 5.0 + 40.0; if (x < -L * 0.3 || x > reach || ay > x * 0.5 + 12.0) continue; float k =
+9.81 / max(v * v, 0.4); // the transverse waves' wave number float edge = x * 0.354 + 1.0; // the wedge's arm float
+inside = 1.0 - smoothstep(edge - 1.5, edge + 2.0, ay); float far = exp(-max(x, 0.0) / (L * 1.6 + 12.0)) *
+smoothstep(-L * 0.3, L * 0.2, x); float amp = saturate(v * v / (9.81 * L) * 6.0); // a hull fast for its length
+makes real waves; a crawl, a ripple float xs = max(x, 1.0); float pt = k * (x + 0.5 * ay * ay / xs); float pd = k *
+2.4 * (x * 0.55 + ay * 1.25); float armBand = smoothstep(edge - 2.5 - x * 0.10, edge - 0.3, ay) * inside; float sy =
+sign(y); // slopes in (behind, across); the masks' own slopes are left out (they are soft) float2 gt = cos(pt) *
+float2(k * (1.0 - 0.5 * ay * ay / (xs * xs)), k * ay / xs * sy) * inside * 0.10; float2 gd = cos(pd) * float2(k *
+2.4 * 0.55, k * 2.4 * 1.25 * sy) * armBand * 0.07; // the hull pushes a mound at the bow and draws a trough
+alongside it float hull = exp(-ay * ay / max(L * 0.04 + 1.0, 1.0)) * smoothstep(-L * 0.25, 0.0, x) * (1.0 -
+smoothstep(0.0, L * 0.6, x)); float2 gh = float2(0.0, -sy * 0.12) * hull; float2 gl = (gt + gd) / max(k, 0.3) * amp
+* far * 1.6 + gh * amp; // back into the map's axes: behind is -d, across is nrm; g carries minus the surface's
+slope g -= -d * gl.x + nrm * gl.y; } } // <<< ships ONormal = normalize(float3(g.x, -g.y, 1.0)); float rough =
+lerp(Rough, 0.55, OFoam); if (Sheet > 0.5) { // The falling sheet's own mesh. UV: x metres along the crest, y metres
+down the fall. Vertex colour: r how far the fall has // broken white (on the skirt at its foot: 1 at the fall, 0 at
+the skirt's outer edge), g 1 on that skirt, b how far down // the fall (0 at the lip, 1 where it meets the lower
+water). float shDown = saturate(VC.b); // The water gathers speed down the fall (0.9 m/s at the lip, 3.4 at the
+foot). The pattern rides on the time each // point's water left the lip, so it draws out as it speeds up and never
+shears as the clock runs on. float shLen = max(WeirC.w - WeirC.z, 0.3); float shFlow = (shLen / 2.5 * log(1.0 + 2.5
+/ 0.9 * shDown) - WeirTime) * 0.9; // Streaks straight down the slope: what a thread of the sheet is like is set by
+where along the crest it is, and // changes only slowly down the flow. Broad thick and thin parts, ribbons, threads.
+float shS1 = fn.noise(float2(UV.x * 0.55 + 3.0, shFlow * 0.07)); float shS2 = fn.noise(float2(UV.x * 1.70 + 11.0,
+shFlow * 0.16)); float shS3 = fn.noise(float2(UV.x * 5.30 + 5.0, shFlow * 0.45)); float shS4 = fn.noise(float2(UV.x
+* 14.0 + 7.0, shFlow * 1.60)); float shStreak = shS1 * 0.34 + shS2 * 0.30 + shS3 * 0.22 + shS4 * 0.14; // The dark
+glassy tongue: over the sill and on down the slope until the sheet breaks. Where the sill sags the sheet // is thick
+and stays glass half way down; where it is thin it breaks almost at the lip. float shThick = fn.noise(float2(UV.x *
+0.13, 3.0)) * 0.55 + fn.noise(float2(UV.x * 0.41, 7.0)) * 0.30 + shS2 * 0.15; float shBreak = lerp(0.05, 0.50,
+smoothstep(0.28, 0.72, shThick)); float shWhite = smoothstep(shBreak - 0.04, shBreak + 0.24, shDown + (shStreak -
+0.5) * 0.34) * step(0.002, VC.r + VC.g); // and it moves: clots of thicker and thinner water travel down each thread
+float shMove = fn.noise(float2(UV.x * 2.3 + 20.0, shFlow * 0.95)) * 0.6 + fn.noise(float2(UV.x * 6.1 + 31.0, shFlow
+* 2.7)) * 0.4; float shBody = saturate(0.45 + (shStreak - 0.5) * 2.4 + (shMove - 0.5) * 1.0); // thin threads ..
+thick ribbons float shFall = shWhite * lerp(0.48, 1.0, shBody); // the skirt at the foot: it boils, ragged at its
+outer edge, and is the brightest of all float shB1 = fn.noise(float2(UV.x * 1.6 + WeirTime * 0.5, UV.y * 1.7 -
+WeirTime * 1.3)); float shB2 = fn.noise(float2(UV.x * 4.3 - WeirTime * 1.1, UV.y * 4.1 + WeirTime * 2.4) + 5.0);
+float shB3 = fn.noise(float2(UV.x * 0.37, 9.0 + WeirTime * 0.11)); float shBoil = saturate(0.55 + (shB1 * 0.6 + shB2
+* 0.4 - 0.5) * 1.6 + (shB3 - 0.5) * 0.7); float shSkirt = smoothstep(0.0, 0.42, VC.r * 1.15 + (shBoil - 0.5) *
+0.75); OFoam = saturate(lerp(shFall, shSkirt, saturate(VC.g))); float2 shG = (float2(shS3, shS4) - 0.5) * lerp(0.04,
+0.45, shWhite) + (float2(shB1, shB2) - 0.5) * 0.9 * VC.g; ONormal = normalize(normalize(VN) + float3(shG.x, shG.y,
+0.0)); rough = lerp(Rough * 0.7, 0.62, OFoam); OBright = lerp(lerp(0.62, 1.25, shBody), 1.18 + 0.30 * shBoil,
+saturate(VC.g)); OLift = OFoam * lerp(0.20 + 0.25 * shBody, 0.70, saturate(VC.g)); } // <<< the weir return rough;"""
 
 
 def build_water(mpc, index, world_dir):

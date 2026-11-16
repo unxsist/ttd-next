@@ -38,6 +38,42 @@ namespace
 		if (T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::LaneDirt) || T.ground == uint8(wb::Ground::Paving)) { return T.ground; }
 		return uint8(Cls <= 1 ? wb::Ground::LaneDirt : wb::Ground::RoadCobble);
 	}
+
+	/**
+	 * water (2026-11-16): the tiles quays and shipyards stand on, in the rectangle [X0, X1) x [Y0, Y1) (FWbMapData::DockWater,
+	 * DockFace): the level of the water each faces, so the land holds made ground there (a quay was drawn at the shore's
+	 * height, the water up to its deck and between its tiles).
+	 */
+	void FillDocks(const wb::MapSnapshot& S, FWbMapData& M, int32 X0, int32 Y0, int32 X1, int32 Y1)
+	{
+		if (M.DockWater.Num() != M.W * M.H) { M.DockWater.Init(FWbMapData::NoWater, M.W * M.H); M.DockFace.Init(0, M.W * M.H); }
+		X0 = FMath::Max(X0, 0); Y0 = FMath::Max(Y0, 0); X1 = FMath::Min(X1, M.W); Y1 = FMath::Min(Y1, M.H);
+		for (int32 Y = Y0; Y < Y1; ++Y) { for (int32 X = X0; X < X1; ++X) { M.DockWater[Y * M.W + X] = FWbMapData::NoWater; M.DockFace[Y * M.W + X] = 0; } }
+		static const int32 DX[4] = { 0, 1, 0, -1 }, DY[4] = { -1, 0, 1, 0 };
+		const wb::Map& Map = S.map;
+		const auto Mark = [&](int32 X, int32 Y, int32 Edge, bool bYard)
+		{
+			if (X < X0 || Y < Y0 || X >= X1 || Y >= Y1) { return; }
+			const int32 FX = X + DX[Edge & 3], FY = Y + DY[Edge & 3];
+			if (!Map.has_tile(FX, FY)) { return; }
+			const wb::Tile& F = Map.tile(FX, FY);
+			if (F.ground != uint8(wb::Ground::Water) || F.water_level == wb::kNoWater) { return; }
+			M.DockWater[Y * M.W + X] = int8(F.water_level);
+			M.DockFace[Y * M.W + X] = uint8((Edge & 3) | (bYard ? 4 : 0));
+		};
+		for (const wb::StationView& St : S.stations)
+		{
+			for (const wb::StationPart& Part : St.parts)
+			{
+				if (Part.kind != wb::kPartQuay) { continue; }
+				for (int32 dy = 0; dy < Part.h; ++dy) { for (int32 dx = 0; dx < Part.w; ++dx) { Mark(Part.x0 + dx, Part.y0 + dy, Part.rot, false); } }
+			}
+		}
+		for (const wb::DepotView& D : S.depots)
+		{
+			if (D.mode == wb::kModeWater) { Mark(D.x, D.y, D.entry, true); }
+		}
+	}
 }
 
 namespace
@@ -627,6 +663,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 		M.Objects.Add(Obj);
 	}
 	// <<< integration
+	FillDocks(*Snap->map, M, 0, 0, M.W, M.H);   // water
 	const wb::Backdrop& B = Map.backdrop;
 	if (B.cell_mm > 0 && B.w > 1 && B.h > 1)
 	{
@@ -804,6 +841,7 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 	}
 	// perf-cpu: a hedge shows by what stands on both sides of it: the tiles round the rectangle too.
 	FillRoadNear(Map, M, X0 - 3, Y0 - 3, X1 + 3, Y1 + 3);   // roads-engine
+	FillDocks(*Impl->SeenMap, M, X0, Y0, X1, Y1);   // water
 	if (M.Hedge.Num() == M.W * M.H) { FillHedges(Map, M, X0 - 1, Y0 - 1, X1 + 1, Y1 + 1); }
 }
 

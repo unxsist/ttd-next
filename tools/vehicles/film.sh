@@ -56,7 +56,8 @@ if [[ $cutonly == 0 ]]; then
     label="film-$take-g$g"
     if [[ -n "$only" ]]; then hit=0; for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" && "$only" == *" ${names[$i]} "* ]] && hit=1; done; [[ $hit == 0 ]] && continue; fi
     echo "== game $g (${glen[$g]} s): ${gargs[$g]}"
-    tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --shots "${gfile[$g]}" --res "$res" -wbnoui ${gargs[$g]} | tail -2
+    a="${gargs[$g]}"; noui="-wbnoui"; [[ "$a" == *"+ui"* ]] && { noui=""; a="${a//+ui/}"; }   # "+ui" in a game's arguments: the interface shows
+    tools/rail/run.sh "$label" capture "$(( ${glen[$g]} + 1 ))" $packaged --shots "${gfile[$g]}" --res "$res" $noui $a | tail -2
     if [[ $probe == 1 ]]; then
       ts=(); for i in "${!names[@]}"; do [[ ${groups[$i]} == "$g" ]] && ts+=("$(( ${offs[$i]} + 2 ))"); done
       tools/rail/frames.sh "$label" --width 1280 "${ts[@]:0:6}" >/dev/null 2>&1; [[ ${#ts[@]} -gt 6 ]] && tools/rail/frames.sh "$label" --width 1280 "${ts[@]:6:6}" >/dev/null 2>&1

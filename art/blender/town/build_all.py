@@ -242,12 +242,82 @@ def build_allotment(seed=13):
     return {"main": g, "plants": P, "notes": "Allotment plot on one tile (footprint 1 x 1): crops in rows, beans on canes, a painted shed that repaints per instance."}
 
 
+def build_evcharge(seed=17):
+    """prop_town_evcharge_a: two electric-car charging posts on a kerbside bay of two spaces, the bays painted green with a
+    white car symbol strip, a cable coiled on each post, a lit status light. 5.2 m along X, 2.5 m deep, the kerb side +Y.
+    From 2015."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.box((-2.6, -1.25, -0.02), (2.6, 1.25, 0.012), "m_matte", mats.srgb("#3E6A48"), skip=("z0",))
+    g.box((-0.03, -1.25, 0.012), (0.03, 1.25, 0.016), "m_matte", (0.85, 0.85, 0.82))
+    for x in (-1.3, 1.3):
+        g.box((x - 0.18, 1.0, 0.0), (x + 0.18, 1.22, 1.5), "m_alu", (0.9, 0.9, 0.88), bevel=True)
+        g.box((x - 0.14, 0.99, 1.15), (x + 0.14, 1.0, 1.35), "emit_window", (0.1, 0.9, 0.4))
+        g.box((x - 0.16, 0.98, 0.6), (x + 0.16, 1.0, 0.95), "m_alu", (0.2, 0.22, 0.22))
+        g.tube([(x + 0.18, 1.1, 0.9), (x + 0.32, 1.05, 0.6), (x + 0.26, 1.0, 0.35), (x + 0.18, 1.05, 0.5)], 0.02, "m_matte", (0.08, 0.08, 0.08), segs=4)
+    return {"main": g, "notes": "EV charging bay (free object), two posts, kerb side +Y. From 2015 in streets and car parks."}
+
+
+def _turbine(seed, hub, blade, base_r, top_r):
+    """A three-bladed wind turbine: a tapered white steel tower on a concrete foundation, the nacelle facing -Y, and the rotor
+    (hub and blades) as a separate part that spins about the nacelle's axis."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    W = (0.9, 0.9, 0.88)
+    g.lathe([(base_r + 1.6, -0.2), (base_r + 1.6, 0.25), (base_r + 0.2, 0.4), (0.0, 0.4)], 16, "m_stone_concrete", (0.75, 0.74, 0.72))
+    g.lathe([(base_r, 0.3), (base_r * 0.97, hub * 0.3), (top_r, hub - 1.2), (top_r, hub - 0.9), (0.0, hub - 0.9)], 16, "m_alu", W)
+    g.lathe([(base_r + 0.02, 0.3), (base_r + 0.02, 2.3), (0.0, 2.3)], 16, "m_alu", (0.6, 0.62, 0.6))     # the base door section
+    nl, nw, nh = hub * 0.12, hub * 0.035, hub * 0.04
+    g.box((-nw, -nl * 0.35, hub - 1.0), (nw, nl * 0.65, hub - 1.0 + 2 * nh), "m_alu", W, bevel=True)
+    g.box((-nw * 0.6, nl * 0.2, hub - 1.0 + 2 * nh), (nw * 0.6, nl * 0.5, hub - 1.0 + 2 * nh + 0.3), "m_alu", (0.7, 0.7, 0.7))
+    hy = -nl * 0.35 - 0.2
+    r = vg.Geo(seed + 1)
+    r.push(vg.frame((0.0, 0.0, 0.0), (1, 0, 0), (0, 0, 1), (0, -1, 0)))      # the spinner, nose to -Y
+    r.lathe([(0.0, 0.0), (nw * 0.75, 0.25), (nw * 0.7, nw * 1.2), (0.0, nw * 1.5)], 12, "m_alu", W)
+    r.pop()
+    rot = None
+    for k in range(3):
+        a = math.radians(90 + 120 * k)
+        ca, sa = math.cos(a), math.sin(a)
+        root, tip = nw * 0.7, blade
+        pts = []
+        for i in range(9):
+            t = i / 8
+            rr_ = root + (tip - root) * t
+            chord = blade * (0.075 * (1 - t) + 0.02) if t > 0.08 else nw * 0.9
+            pts.append((rr_, chord))
+        for i in range(8):
+            (ra, ca_), (rb, cb_) = pts[i], pts[i + 1]
+            for side in (1, -1):
+                q = [(ra, 0.0), (rb, 0.0), (rb, cb_ * side), (ra, ca_ * side)]
+                v3 = [(x * ca - y * sa * 0.25, y * 0.15, x * sa + y * ca * 0.25) for (x, y) in q]
+                v3 = [(vx, vy - nw * 0.6, vz) for (vx, vy, vz) in v3]
+                fc = [(0, 1, 2, 3)] if side > 0 else [(3, 2, 1, 0)]
+                r.add(v3, fc, "m_alu", W)
+                r.add(v3, [tuple(reversed(f)) for f in fc], "m_alu", W)
+        _ = rot
+    return g, r, (0.0, hy, hub - 1.0 + nh), blade
+
+
+def build_turbine(seed, hub, blade, base_r, top_r, asset_id):
+    g, r, at, blade = _turbine(seed, hub, blade, base_r, top_r)
+    return {"main": g, "parts": [dict(geo=r, mesh=asset_id + "_rotor", kind="rotor", at=[round(v, 3) for v in at], axis=[0.0, -1.0, 0.0], radius=round(blade, 2),
+                                      note="the hub and three blades; spins about Y (the rotor faces -Y), slowly: about 15 rpm for the 1995 machine, 10 rpm for the 2025 one")],
+            "notes": f"Wind turbine (structure, footprint 1x1): hub {hub:.0f} m up, blades {blade:.0f} m. The rotor is a separate part ({asset_id}_rotor) at 'at', turning about 'axis'. "
+                     "Place in rows on hill tops and ridges, 3 to 5 rotor diameters apart."}
+
+
 import t2050 as T  # noqa: E402
 import houses  # noqa: E402
+import city  # noqa: E402
 
 ASSETS = {
     "prop_town_paint_test": dict(build=build_paint_test, category="prop", wmask=False),
+    "prop_town_evcharge_a": dict(build=build_evcharge, category="prop"),
+    "wind_turbine_1995_a": dict(build=lambda: build_turbine(1995, 60.0, 24.0, 1.6, 1.05, "wind_turbine_1995_a"), category="building", footprint=[1, 1], strict=False),
+    "wind_turbine_2025_a": dict(build=lambda: build_turbine(2025, 118.0, 62.0, 2.6, 1.6, "wind_turbine_2025_a"), category="building", footprint=[1, 1], strict=False),
     **{k: dict(build=v["build"], category="building", footprint=v["footprint"], strict=v["strict"], bevel=0.008) for k, v in houses.HOUSES.items()},
+    **{k: dict(build=city.builder(k), category="building", footprint=v[1], strict=False, bevel=0.0) for k, v in city.CITY.items()},
     "prop_town_bunting_a": dict(build=build_bunting, category="prop"),
     "prop_town_planter_1965_a": dict(build=build_planter_1965, category="prop", strict=False),      # the plants can push the bounds off centre
     "prop_town_bikes_a": dict(build=build_bikes, category="prop"),
@@ -267,8 +337,16 @@ def make(asset_id, do_export=True, shots=()):
     if built.get("plants"):
         import t2050
         ob = t2050.merge_plants(ob, built["plants"])
+    parts_meta, part_obs = [], []
+    for part in built.get("parts", []):
+        po = part["geo"].to_object(part["mesh"], bevel_width=0.0)
+        part_obs.append((po, part))
+        parts_meta.append({k: v for k, v in part.items() if k != "geo"})
     if do_export:
-        wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=built["main"].anchors, notes=built.get("notes", ""),
+        for po, part in part_obs:
+            wb.export_asset(po, part["mesh"], spec["category"], notes=f"moving part of {asset_id}: {part.get('kind')}", vertex_color="ACTIVE", ground=False,
+                            strict=False, part_kind=part.get("kind"))
+        wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=built["main"].anchors, notes=built.get("notes", ""), parts=parts_meta,
                         vertex_color="ACTIVE", strict=spec.get("strict", True), wmask=spec.get("wmask"),
                         extra={"made_by": "art/blender/town", **spec.get("extra", {}), **({"suggested_age": built["age"]} if "age" in built else {}),
                                **({"paint": {"era": ("1890", "1930", "1965", "1995", "2045").index(built["main"].era)}} if built["main"].painted else {})})

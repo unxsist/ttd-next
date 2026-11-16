@@ -178,3 +178,6 @@ nl: Het spoor sluit wel aan: zoek onderweg naar een sein dat de verkeerde kant o
 
 en: That train is gone.
 nl: Die trein bestaat niet meer.
+
+en: Graphics
+nl: Grafisch

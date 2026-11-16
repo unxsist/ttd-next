@@ -181,6 +181,7 @@ private:
 		uint8 Cls = 1;          // its road's class (a bridge's own)
 		uint16 Bridge = 0;      // on a road bridge's deck: its index + 1 (Tile is then the road under it, or none)
 		uint32 CoreTile = 0;    // the map's tile index (the one under a deck)
+		bool bRb = false;       // night5 roads tool: onto, round or off a roundabout: Len is the ring's lane, Core.len the simulation's
 #ifdef WB_HAVE_ROAD_GEOM
 		wb::RoadStep Core;
 #endif
@@ -281,6 +282,14 @@ private:
 	int32 ChooseOut(FCar& Car, int32 Tile, int32 In) const;
 	void Step(double Dt);
 	void Diagnose();   // night5-roads-tool: traffic.diag 1 logs vehicles off the road near the camera
+	/** night5 roads tool: a step at a roundabout takes the ring's own lane length (and its radius for the speed). */
+	void RoundaboutStep(FStep& St) const;
+	/** night5 roads tool: a junction's kind (0 none, 1 small, 2 lights, 3 roundabout), cached per road tile until the roads change. */
+	uint8 JunctionKindOf(int32 Tile) const;
+	mutable TMap<int32, uint8> JunctionKinds;
+	uint32 LightsTick = 0;    // the simulation's tick of the snapshot: the lights show what the core says
+	/** night5 roads tool: may the car waiting at a roundabout's line go onto the ring (nobody close on the ring before it)? */
+	bool RoundaboutClear(int32 Tile, const FCar& Car, int32 In, const TArray<int32, TInlineAllocator<8>>& Inside) const;
 	void Draw(double Alpha, const AWbTerrain* Terrain);
 	bool CrossingClosed(int32 Tile) const;
 	// roads-engine

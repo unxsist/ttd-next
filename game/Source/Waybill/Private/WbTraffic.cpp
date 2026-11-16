@@ -323,6 +323,7 @@ const FWbTraffic::FKind::FPaint* FWbTraffic::FKind::PaintFor(int32 InYear, uint8
 
 void FWbTraffic::Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
+	JunctionKinds.Reset();   // night5 roads tool: a junction's kind follows its roads
 	bBusyDirty = true;
 	for (FCar& Car : Cars) { HideParked(Car); }
 	for (FCar& Car : CourtCars) { HideParked(Car); }
@@ -433,6 +434,7 @@ void FWbTraffic::AssignTile(int32 I)
 
 void FWbTraffic::OnRoadsPatched(const wb::Map& Rails, const FWbMapData& Map, const TSet<FIntPoint>& Changed, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
+	JunctionKinds.Reset();   // night5 roads tool: a junction's kind follows its roads
 	if (!bBuilt) { return; }
 	const double T0 = FPlatformTime::Seconds();
 	const int32 Before = Net.Tiles().Num();
@@ -488,6 +490,7 @@ void FWbTraffic::OnRoadsPatched(const wb::Map& Rails, const FWbMapData& Map, con
 
 void FWbTraffic::OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
+	JunctionKinds.Reset();   // night5 roads tool: a junction's kind follows its roads
 	bBusyDirty = true;
 	// rail (chunks)
 	if (!bBuilt) { return; }
@@ -558,6 +561,7 @@ FWbTraffic::FStep FWbTraffic::MakeStep(int32 Tile, int32 In, int32 Out, int32 ML
 		St.Len = float(St.Core.len) / 1000.0f;
 		St.Radius = St.Core.move == wb::kMoveStraight ? 1e6f : 4.0f;
 		St.bFilled = false;
+		RoundaboutStep(St);
 		return St;
 	}
 #endif
@@ -595,6 +599,7 @@ void FWbTraffic::FillStep(FCar& Car, int32 K) const
 	St.Len = FMath::Max(float(St.Core.len) / 1000.0f, 0.05f);
 	St.Radius = St.Core.rmin_mm > 0 ? float(St.Core.rmin_mm) / 1000.0f : 1e6f;
 	St.bFilled = Next != nullptr;
+	RoundaboutStep(St);
 #else
 	(void)Car; (void)K;
 #endif
@@ -608,7 +613,9 @@ void FWbTraffic::LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector
 	if (bCoreLanes && MapNow)
 	{
 		wb::present::RoadLanePoint Pt;
-		FWbRailSim::RoadLaneAt(MapNow->map, St.Core, FMath::Clamp(S, 0.0, double(St.Len)) * 1000.0, double(St.Lane), Pt);
+		// (a roundabout's step: the core's point at the same fraction of the simulation's step, which it draws on the ring)
+		const double Along = St.bRb ? FMath::Clamp(S / FMath::Max(double(St.Len), 0.01), 0.0, 1.0) * double(St.Core.len) : FMath::Clamp(S, 0.0, double(St.Len)) * 1000.0;
+		FWbRailSim::RoadLaneAt(MapNow->map, St.Core, Along, double(St.Lane), Pt);
 		OutPos = FVector2D(Pt.x, Pt.y);
 		OutDir = FVector2D(Pt.hx, Pt.hy).GetSafeNormal();
 		if (OutDir.IsNearlyZero()) { OutDir = FVector2D(1, 0); }
@@ -619,6 +626,57 @@ void FWbTraffic::LanePoint(const FStep& St, double S, FVector2D& OutPos, FVector
 	}
 #endif
 	Net.WayPointK(Net.Tiles()[St.Tile], St.In, St.Out, S, OutPos, OutDir, OutCurv);
+}
+
+void FWbTraffic::RoundaboutStep(FStep& St) const
+{
+	St.bRb = false;
+#ifdef WB_HAVE_ROAD_GEOM
+	if (!bCoreLanes || !MapNow || St.Bridge != 0) { return; }
+	const double L = FWbRailSim::RoadRoundaboutLenM(MapNow->map, St.Core, double(St.Lane));
+	if (L <= 0.0) { return; }
+	St.bRb = true;
+	St.Len = float(L);
+	St.Radius = FMath::Min(St.Radius, 7.5f);   // the ring's lane (and the easy bends onto and off it): taken at a ring's speed
+#endif
+}
+
+uint8 FWbTraffic::JunctionKindOf(int32 Tile) const
+{
+#ifdef WB_HAVE_ROAD_GEOM
+	if (!MapNow || !Net.Tiles().IsValidIndex(Tile)) { return 0; }
+	if (const uint8* Known = JunctionKinds.Find(Tile)) { return *Known; }
+	const FWbRoadTile& T = Net.Tiles()[Tile];
+	const uint8 K = T.Degree() >= 3 && !T.bCrossing ? uint8(FWbRailSim::RoadJunctionKind(MapNow->map, T.X, T.Y)) : 0;
+	JunctionKinds.Add(Tile, K);
+	return K;
+#else
+	(void)Tile;
+	return 0;
+#endif
+}
+
+bool FWbTraffic::RoundaboutClear(int32 Tile, const FCar& Car, int32 In, const TArray<int32, TInlineAllocator<8>>& Inside) const
+{
+	// Clockwise seen from above (keep left): the ring comes towards the way in from the arm before it (counter-clockwise).
+	// A vehicle on the ring (or let on from another arm) within 100 degrees before this way in, or less than 25 degrees past
+	// it, holds the line. Angles from the junction tile's middle, as the core draws the ring (7.5 m lane round a 4 m island).
+	const FWbRoadTile& T = Net.Tiles()[Tile];
+	const FVector2D C = T.Centre();
+	const auto WayIn = [](int32 Edge) { const FVector2D O = -Inward(Edge); return FMath::Atan2(O.Y, O.X) - PI / 6.0; };
+	const double Mine = WayIn(In);
+	for (const int32 J : Inside)
+	{
+		if (!Cars.IsValidIndex(J) || &Cars[J] == &Car || Cars[J].Path.Num() == 0) { continue; }
+		const FCar& O = Cars[J];
+		double Theta = 0.0;
+		if (O.Path[0].Tile == Tile && O.Path[0].Bridge == 0) { const FVector2D R = O.Front - C; Theta = FMath::Atan2(R.Y, R.X); }
+		else if (O.Path.Num() > 1 && O.Path[1].Tile == Tile && O.Path[1].Bridge == 0) { Theta = WayIn(O.Path[1].In); }
+		else { continue; }   // on its way off the ring
+		const double Up = FMath::Fmod(Theta - Mine + 4.0 * PI, 2.0 * PI);   // how far before this way in it is (it comes clockwise)
+		if (Up < FMath::DegreesToRadians(100.0) || Up > FMath::DegreesToRadians(335.0)) { return false; }
+	}
+	return true;
 }
 
 bool FWbTraffic::Conflict(const FWbRoadTile& T, int32 InA, int32 OutA, int32 InB, int32 OutB) const
@@ -698,6 +756,7 @@ bool FWbTraffic::NextStep(FCar& Car, FStep& Out)
 		Out.Len = float(C.len) / 1000.0f;
 		Out.Radius = C.move == wb::kMoveStraight ? 1e6f : 4.0f;
 		Out.bFilled = false;
+		RoundaboutStep(Out);
 		return true;
 	}
 #endif
@@ -1040,6 +1099,9 @@ void FWbTraffic::GrantBoxes()
 			return false;
 		};
 		TArray<int32, TInlineAllocator<8>> HeldEarlier;   // waiting, held by those inside
+		// night5 roads tool: traffic lights hold every way in but the green ones (the core's cycle on the core's tick, as
+		// drawn); at a roundabout a vehicle gives way to the ring, and the ways in do not wait for each other otherwise.
+		const uint8 JKind = JunctionKindOf(Tile);
 		for (int32 W = 0; W < Box.Waiting.Num(); ++W)
 		{
 			const int32 I = Box.Waiting[W];
@@ -1047,6 +1109,19 @@ void FWbTraffic::GrantBoxes()
 			int32 In = 0, Out = 0, At = 0;
 			if (!MoveOf(Car, In, Out, At) || At < 0) { Box.Waiting.RemoveAt(W--); Car.BoxTile = INDEX_NONE; continue; }
 			if (bClosed) { continue; }
+#ifdef WB_HAVE_ROAD_GEOM
+			if (JKind == 2 && wb::road_lights_state(T.X, T.Y, uint8(In), LightsTick) != 2) { continue; }
+			if (JKind == 3)
+			{
+				if (!RoundaboutClear(Tile, Car, In, Box.Inside)) { continue; }
+				const FKind& RKind = Kinds[Car.Kind];
+				if (RoomBeyond(Car, At) < RKind.Nose + RKind.Tail + 2.0) { continue; }
+				Car.bGranted = true;
+				Box.Inside.Add(I);
+				Box.Waiting.RemoveAt(W--);
+				continue;
+			}
+#endif
 			bool bConflict = false;
 			for (const int32 J : Box.Inside)
 			{
@@ -1217,6 +1292,15 @@ void FWbTraffic::Step(double Dt)
 				if (FJunctionBox* B = Boxes.Find(BoxTile)) { B->Inside.Remove(I); B->Waiting.AddUnique(I); }
 				Car.bGranted = false;
 			}
+#ifdef WB_HAVE_ROAD_GEOM
+			// night5 roads tool: lights that turn amber or red before it is in: it stops at the line, if it still can.
+			if (Car.bGranted && JunctionKindOf(BoxTile) == 2 && BoxLine > Car.Speed * Car.Speed / (2.0 * Kind.Brake * 1.3) + 0.5
+				&& wb::road_lights_state(Tiles[BoxTile].X, Tiles[BoxTile].Y, Car.Path[BoxAt].In, LightsTick) != 2)
+			{
+				if (FJunctionBox* B = Boxes.Find(BoxTile)) { B->Inside.Remove(I); B->Waiting.AddUnique(I); }
+				Car.bGranted = false;
+			}
+#endif
 			if (!Car.bGranted) { Consider(BoxLine, 0.0); }
 		}
 		// Parking: the kerb place is a stop.
@@ -1381,6 +1465,7 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	// roads-engine: on the core's roads (eight directions) the traffic drives the core's own lanes. The map it asks about is
 	// the snapshot's (kept while it is used). Switching anew places every vehicle again.
 	MapNow = Snapshot.map;
+	LightsTick = Snapshot.tick;   // night5 roads tool: the lights' cycle
 #ifdef WB_HAVE_ROAD_GEOM
 	// (only with the road surfaces drawn as geometry: the kit's modules draw a two-armed tile as an L, the core as a chord)
 	const bool bWantCore = MapNow && Net.IsFromCore() && FWbRoadKit::bModulesOff && FWbTune::Get().F(TEXT("traffic.core_lanes"), 1.0f) > 0.5f;

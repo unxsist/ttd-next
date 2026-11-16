@@ -1,0 +1,2 @@
+# perf-gpu: as the player plays: vsync on (perf mode turns it off at start), the governor on (the default)
+vsync: r.VSync=1

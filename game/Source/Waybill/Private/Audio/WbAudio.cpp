@@ -39,6 +39,8 @@ namespace
 	{
 		TArray<EWbSound> Ui;
 		TArray<FSimEv> Sim;
+		struct FSpaceEv { uint8 What; FVector Pos; };
+		TArray<FSpaceEv> Space;
 		uint32 HoverId = 0;
 		uint64 HoverFrame = 0;
 		float Volume[5] = { 1, 1, 1, 1, 1 };
@@ -115,6 +117,8 @@ void WbAudio::SetVolume(EWbAudioBus Bus, float Volume)
 	Q().Volume[I] = FMath::Clamp(Volume, 0.0f, 1.0f);
 	Q().bVolumeSet[I] = true;
 }
+
+void WbAudio::Space(uint8 What, const FVector& MapPos) { if (Q().bActive && Q().Space.Num() < 16) { Q().Space.Add({ What, MapPos }); } }
 
 float WbAudio::GetVolume(EWbAudioBus Bus) { const int32 I = int32(Bus); return I >= 0 && I < 5 ? Q().Volume[I] : 1.0f; }
 
@@ -244,6 +248,7 @@ void AWbAudio::EndPlay(const EEndPlayReason::Type Reason)
 	Q().bActive = false;
 	Q().Ui.Reset();
 	Q().Sim.Reset();
+	Q().Space.Reset();
 	if (Out)
 	{
 		Out->Stop();
@@ -726,7 +731,8 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 	Murmur.lowpass = 1800.0f + 1400.0f * (1.0f - High);   // a crowd far enough off that no word comes through
 	Mixer->SetLoop(Key(KVillage, 0), Murmur);
 
-	// audio (night 4): the town of its era (hooves and voices; motors; a modern hum; the quiet city), a soft bed from high up
+	// audio (night 4): the town of its era (hooves and voices; motors; a modern hum; the quiet city), a soft bed from high up.
+	// Levels: about -35 dBFS RMS at full share before the master trim, as the birds and the murmur above.
 	{
 		const int32 Year = SoundYear();
 		const char* Town = Year < 1912 ? "amb/town_old_loop" : Year < 1965 ? "amb/town_mid_loop" : Year < 2030 ? "amb/town_modern_loop" : "amb/town_future_loop";
@@ -734,7 +740,7 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 		{
 			wba::LoopIn L;
 			L.clip = Town;
-			L.gain = T.F(TEXT("audio.town"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms(Town), 1e-4f) * 0.32f * FMath::Clamp(Vi * 1.3f, 0.0f, 1.0f) * (1.0f - 0.6f * Smooth01(30.0f, 500.0f, H));
+			L.gain = T.F(TEXT("audio.town"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms(Town), 1e-4f) * 0.09f * FMath::Clamp(Vi * 1.3f, 0.0f, 1.0f) * (1.0f - 0.6f * Smooth01(30.0f, 500.0f, H));
 			L.width = 1.0f;
 			L.lowpass = 4000.0f + 12000.0f * (1.0f - High);
 			L.attack = 3.0f;
@@ -747,7 +753,7 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 		{
 			wba::LoopIn L;
 			L.clip = "amb/sea_loop";
-			L.gain = T.F(TEXT("audio.sea"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/sea_loop"), 1e-4f) * 0.4f * SeaShare * (1.0f - 0.5f * High);
+			L.gain = T.F(TEXT("audio.sea"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/sea_loop"), 1e-4f) * 0.15f * SeaShare * (1.0f - 0.5f * High);
 			L.width = 1.0f;
 			L.attack = 3.0f;
 			Mixer->SetLoop(Key(KSea, 0), L);
@@ -757,7 +763,7 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 		{
 			wba::LoopIn L;
 			L.clip = "amb/high_wind_loop";
-			L.gain = T.F(TEXT("audio.high"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/high_wind_loop"), 1e-4f) * 0.22f * High;
+			L.gain = T.F(TEXT("audio.high"), 1.0f) * 0.1f / FMath::Max(Mixer->ClipRms("amb/high_wind_loop"), 1e-4f) * 0.12f * High;
 			L.width = 1.0f;
 			L.attack = 3.0f;
 			Mixer->SetLoop(Key(KHigh, 0), L);
@@ -1104,6 +1110,7 @@ void AWbAudio::Interface(double Dt)
 		}
 		case 7: case 60: case 120: case 140:   // a vehicle bought: its engine starts in the depot (heard as the company's own act)
 		case 20: case 66:                      // broke down
+		case 23:                               // two trains crashed (build-core: a ran into b)
 		case 128:                              // a ship sounds its horn
 		case 142: case 143:                    // an aircraft takes off, lands
 			ModeEvent(E.Type, E.A, E.B, LastEar);
@@ -1115,6 +1122,46 @@ void AWbAudio::Interface(double Dt)
 		}
 	}
 	S.Sim.Reset();
+	// space: the countdown and the launch
+	for (const FQueue::FSpaceEv& E : S.Space)
+	{
+		if (E.What == 0)
+		{
+			for (int32 k = 0; k <= 10; ++k)
+			{
+				wba::ShotIn B;
+				B.group = k < 10 ? "space/beep" : "space/beep_long";
+				B.bus = wba::Bus::Effects;
+				B.positional = false;
+				B.gain = T.F(TEXT("audio.countdown"), 1.0f) * 0.5f;
+				B.pitchJitter = 0.0f;
+				B.gainJitter = 0.0f;
+				B.send = 0.05f;
+				B.delay = float(k);
+				Mixer->Shot(B);
+			}
+		}
+		else if (E.What == 1)
+		{
+			const double D = FVector::Dist(E.Pos, LastEar);
+			wba::ShotIn R;
+			R.group = "space/launch_";
+			R.bus = wba::Bus::Effects;
+			R.positional = true;
+			R.pos = V(E.Pos + FVector(0, 0, 20.0));
+			R.gain = T.F(TEXT("audio.launch"), 1.0f) * 1.0f;
+			R.ref = 900.0f;           // a launch is heard across the whole county
+			R.rolloff = 0.8f;
+			R.maxDist = 40000.0f;
+			R.lowpass = D > 4000.0 ? 900.0f : D > 1500.0 ? 2500.0f : 0.0f;
+			R.send = 0.5f;
+			R.pitchJitter = 0.0f;
+			R.gainJitter = 0.0f;
+			R.delay = float(D / 343.0);
+			if (Mixer->HasGroup(R.group)) { Mixer->Shot(R); }
+		}
+	}
+	S.Space.Reset();
 	(void)Dt;
 }
 
@@ -1210,6 +1257,8 @@ void AWbAudio::Music()
 	{
 		if (const FWbUi* Ui = UiSys->GetUi()) { bMenu = Ui->bStartScreen; }
 	}
+	// A game's first piece waits for its year (the look publishes it once the world is up), else a 2050 game could open on 1905.
+	if (!bMenu && !T.Has(TEXT("wx.year")) && Clock < 12.0) { return; }   // (only the traffic publishes it: without traffic, 1905 after 12 s)
 	const int32 Year = SoundYear();
 	const FString Set = bMenu ? TEXT("menu") : Year < 1900 ? TEXT("victorian") : Year < 1950 ? TEXT("wire") : Year < 1980 ? TEXT("mid") : Year < 2020 ? TEXT("late") : TEXT("future");
 	auto InSet = [](const FString& Piece, const FString& S)
@@ -1443,7 +1492,7 @@ bool AWbAudio::VehiclePos(uint8 Type, uint32 Id, FVector& OutPos) const
 	if (!Rail) { return false; }
 	switch (Type)
 	{
-	case 3: case 7: case 20:
+	case 3: case 7: case 20: case 23:
 	{
 		const FWbTrainRender& Render = Rail->GetTrainRender();
 		const TArray<FWbRailFrame>& Bodies = Render.GetBodies();
@@ -1504,6 +1553,15 @@ void AWbAudio::ModeEvent(uint8 Type, uint32 A, uint32 B, const FVector& Ear)
 		S.gain = T.F(TEXT("audio.breakdown"), 1.0f) * 0.6f;
 		S.ref = 25.0f;
 		S.maxDist = 900.0f;
+		break;
+	case 23:   // a crash: steel into steel where the trains met
+		if (!bAt) { return; }
+		S.group = "train/crash_";
+		S.gain = T.F(TEXT("audio.crash"), 1.0f) * 0.9f;
+		S.ref = 40.0f;
+		S.maxDist = 3000.0f;
+		S.send = 0.45f;
+		S.gainJitter = 0.0f;
 		break;
 	case 128:   // a ship's horn: a steam whistle before 1950
 	{

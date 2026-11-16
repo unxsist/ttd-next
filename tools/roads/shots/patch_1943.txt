@@ -1,0 +1,5 @@
+# Town streets in blocks: the tarmac and paving patchwork (2026-11-16 feedback). Showcase 1943, Ivydale centre.
+shot close   dur=6 look=14252,8140 dist=140 bearing=45 pitch=35 fov=15 blur=0.8
+shot wide    dur=6 look=14252,8140 dist=420 bearing=45 pitch=45 fov=15 blur=1
+shot close2  dur=6 look=14100,8000 dist=160 bearing=45 pitch=40 fov=15 blur=0.8
+shot close3  dur=6 look=14400,8300 dist=160 bearing=45 pitch=40 fov=15 blur=0.8

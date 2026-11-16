@@ -1,0 +1,5 @@
+# Town streets in blocks: the tarmac and paving patchwork (2026-11-16 feedback). Showcase 2004, Great Thornbury centre.
+shot close   dur=6 look=13508,20676 dist=140 bearing=45 pitch=35 fov=15 blur=0.8
+shot wide    dur=6 look=13508,20676 dist=420 bearing=45 pitch=45 fov=15 blur=1
+shot close2  dur=6 look=13360,20540 dist=160 bearing=45 pitch=40 fov=15 blur=0.8
+shot close3  dur=6 look=13660,20820 dist=160 bearing=45 pitch=40 fov=15 blur=0.8

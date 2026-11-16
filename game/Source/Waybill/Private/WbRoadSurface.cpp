@@ -618,6 +618,13 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	constexpr double Lift = FWbRoadKit::SurfaceLift;   // above the land: clear of its coarser levels of detail
 	Out.OriginMap = OriginMap;
 	Out.OriginUE = OriginUE;
+	// plan (2026-11-16, "dark diamonds"): texture coordinates stay small. A procedural mesh keeps its UVs at half
+	// precision, so map metres in the thousands snapped to steps of several metres per vertex and every triangle stretched
+	// the tarmac differently: a patchwork of flat polygons in town centres. World-mapped UVs are measured from a point near
+	// the chunk's middle, and distances along a line from a point near its start, both on a 24 m grid (every road texture's
+	// period divides 24 m: 0.5, 1, 2, 2.4, 8/3, 4), so the pattern still runs on across chunk and strip joins.
+	constexpr double UVGrid = 24.0;
+	const FVector2D UVBase(UVGrid * FMath::RoundToDouble(OriginMap.X / UVGrid), UVGrid * FMath::RoundToDouble(OriginMap.Y / UVGrid));
 	TMap<uint32, FBucket>& Buckets = Out.Buckets;
 	// Room for every bucket a chunk can have, made now: the code below keeps pointers to buckets while it asks for others,
 	// and a map that grows moves its elements (a motorway's crashed a worker that way).
@@ -644,11 +651,15 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	const auto ZAt = [&GroundAt](const FVector2D& XY, bool bDeck, double DeckZ) { return bDeck ? DeckZ : GroundAt(XY.X, XY.Y); };
 	// A strip along a line between two lateral offsets (+ left of travel), Cols columns across, at heights above the road
 	// (ZA at A, ZB at B). Vertical strips (A == B) are kerb faces; their normal faces Face (a lateral sign).
-	const auto Strip = [&](FBucket* B, const TArray<FSample>& S, bool bDeck, double A, double LB, double ZA, double ZB, int32 Cols, double FaceSign)
+	// plan (2026-11-16, "dark diamonds"): a town line that runs through a block of road takes the block's material and
+	// the block's mapping (world XY), set here while its sides are drawn: one paved square, not tarmac strips on paving.
+	uint8 LineMatCls = 0, LineMatSurface = 0;
+	const auto Strip = [&](FBucket* B, const TArray<FSample>& S, bool bDeck, double A, double LB, double ZA, double ZB, int32 Cols, double FaceSign, bool bWorldUV = false)
 	{
 		if (!B || S.Num() < 2) { return; }
 		const uint32 First = uint32(B->V.Num());
 		const bool bFace = FMath::IsNearlyEqual(A, LB);
+		const double DistBase = UVGrid * FMath::FloorToDouble(S[0].Dist / UVGrid);
 		for (const FSample& Sm : S)
 		{
 			const FVector2D L = LeftOf(Sm.D);
@@ -659,7 +670,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				const FVector2D XY = FVector2D(Sm.P.X, Sm.P.Y) + L * Off;
 				const double Z = ZAt(XY, bDeck, Sm.P.Z) + Lift + FMath::Lerp(ZA, ZB, F);
 				const FVector3f N = bFace ? FVector3f(FVector(Wb::ToUE(L.X * FaceSign, L.Y * FaceSign, 0.0)).GetSafeNormal()) : (FaceSign < -1.5 ? -Up : Up);
-				const FVector2f UV = bFace ? FVector2f(float(Sm.Dist), float(FMath::Lerp(ZA, ZB, F))) : FVector2f(float(Off), float(Sm.Dist));
+				const FVector2f UV = bFace ? FVector2f(float(Sm.Dist - DistBase), float(FMath::Lerp(ZA, ZB, F))) : bWorldUV ? FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)) : FVector2f(float(Off), float(Sm.Dist - DistBase));
 				Vert(*B, XY, Z, N, UV);
 			}
 		}
@@ -673,8 +684,10 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				Tri(B->I, B->V, A1, B0, B1);
 			}
 		}
-		// Up-facing strips: normals from the draped surface itself.
-		if (!bFace)
+		// Up-facing strips: normals from the draped surface itself (a strip in a block keeps the block's: straight up, as
+		// the paving and pads under and beside it are lit).
+		static const bool bBlockUp = FWbTune::Get().F(TEXT("roads.block_up_normals"), 1.0f) > 0.5f;
+		if (!bFace && !(bWorldUV && bBlockUp))
 		{
 			for (int32 R = 0; R < S.Num(); ++R)
 			{
@@ -900,7 +913,8 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		if (bCarriage)
 		{
 			const int32 Cols = FMath::Max(2, FMath::CeilToInt32(P.Half * 2.0 / 1.6));
-			Strip(Bucket(Cls, Surface, Year, EPart::Carriage), S, bDeck, -P.Half, P.Half, 0.0, 0.0, Cols, 1.0);
+			if (LineMatCls != 0) { Strip(Bucket(LineMatCls, LineMatSurface, Year, EPart::Carriage), S, bDeck, -P.Half, P.Half, 0.0, 0.0, Cols, 1.0, true); }
+			else { Strip(Bucket(Cls, Surface, Year, EPart::Carriage), S, bDeck, -P.Half, P.Half, 0.0, 0.0, Cols, 1.0); }
 			// The paint: dashes down the middle, cut where the dash pattern (by distance along the road) says, and edge lines.
 			const FMarks M = MarksOf(Cls, Surface, Year, bTown);
 			FBucket* PB = (M.Dash > 0.0 || M.bEdges) ? Bucket(Cls, Surface, Year, EPart::Paint) : nullptr;
@@ -1000,7 +1014,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			for (int32 I = 0; I <= N; ++I)
 			{
 				const FVector2D XY = Bl.Min + FVector2D(I, J) * (8.0 / N);
-				Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - 0.07, Up, FVector2f(float(XY.X), float(XY.Y)));
+				Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift - 0.07, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
 			}
 		}
 		for (int32 J = 0; J < N; ++J)
@@ -1013,7 +1027,24 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			}
 		}
 	}
-	for (const FLine& L : In.Lines) { Sides(L.S, L.Cls, L.Surface, L.bTown, L.bDeck, true); }
+	// The block tiles, to find the town lines that run through one (their carriageway then takes the block's look).
+	TSet<int64> BlockTiles;
+	for (const FBlock& Bl : In.Blocks) { BlockTiles.Add((int64(FMath::FloorToInt32(Bl.Min.Y / 8.0 + 0.5)) << 32) ^ int64(uint32(FMath::FloorToInt32(Bl.Min.X / 8.0 + 0.5)))); }
+	const auto InBlock = [&BlockTiles](const FVector2D& XY) { return BlockTiles.Contains((int64(FMath::FloorToInt32(XY.Y / 8.0)) << 32) ^ int64(uint32(FMath::FloorToInt32(XY.X / 8.0)))); };
+	static const bool bOneLook = FWbTune::Get().F(TEXT("roads.block_one_look"), 1.0f) > 0.5f;   // (read once: Geometry runs on workers)
+	for (const FLine& L : In.Lines)
+	{
+		bool bThrough = false;
+		if (bOneLook && BlockCls != 0 && L.bTown && !L.bDeck && L.Cls < 5)
+		{
+			for (const FSample& Sm : L.S) { if (InBlock(FVector2D(Sm.P.X, Sm.P.Y))) { bThrough = true; break; } }
+		}
+		LineMatCls = bThrough ? BlockCls : 0;
+		LineMatSurface = bThrough ? BlockSurface : 0;
+		Sides(L.S, L.Cls, L.Surface, L.bTown, L.bDeck, true);
+	}
+	LineMatCls = 0;
+	LineMatSurface = 0;
 	// Slip-road links: a lane's width of the motorway's surface along the eased lane, an edge line either side.
 	for (const FLink& K : In.Links)
 	{
@@ -1136,7 +1167,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		// In a block of road the pad takes the block's material too (one paved square, not a patchwork).
 		bool bPadInBlock = false;
 		for (int32 K = 1; K < 8; K += 2) { const uint32 Q = (1u << K) | (1u << (K - 1)) | (1u << ((K + 1) % 8)); if ((J.RoadAround & Q) == Q) { bPadInBlock = true; } }
-		const bool bBlockMat = bPadInBlock && J.bTown && BlockCls != 0 && Lead.Cls < 5;
+		const bool bBlockMat = (bPadInBlock || (bOneLook && InBlock(J.Centre))) && J.bTown && BlockCls != 0 && Lead.Cls < 5;
 		if (FBucket* B = Bucket(bBlockMat ? BlockCls : Lead.Cls, bBlockMat ? BlockSurface : Lead.Surface, Year, EPart::Carriage))
 		{
 			// roads-engine (the jitter): fine enough to follow the land (a sparse fan cut under it between its corners, and the
@@ -1155,13 +1186,13 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			for (const FVector2D& Q : Outline) { Far = FMath::Max(Far, FVector2D::Distance(Q, J.Centre)); }
 			const uint32 First = uint32(B->V.Num());
 			const int32 Rings = FMath::Clamp(FMath::CeilToInt32(Far / 2.0), 2, 5);
-			const uint32 Mid = Vert(*B, J.Centre, GroundAt(J.Centre.X, J.Centre.Y) + Lift, Up, FVector2f(float(J.Centre.X), float(J.Centre.Y)));
+			const uint32 Mid = Vert(*B, J.Centre, GroundAt(J.Centre.X, J.Centre.Y) + Lift, Up, FVector2f(float(J.Centre.X - UVBase.X), float(J.Centre.Y - UVBase.Y)));
 			for (int32 R = 1; R <= Rings; ++R)
 			{
 				for (const FVector2D& Q : Outline)
 				{
 					const FVector2D XY = FMath::Lerp(J.Centre, Q, double(R) / Rings);
-					Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, Up, FVector2f(float(XY.X), float(XY.Y)));
+					Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
 				}
 			}
 			const uint32 M = uint32(Outline.Num());
@@ -1254,8 +1285,8 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		if (FBucket* B = Bucket(E.Cls, E.Surface, Year, EPart::Carriage))
 		{
 			const uint32 First = uint32(B->V.Num());
-			const uint32 Mid = Vert(*B, E.Centre, GroundAt(E.Centre.X, E.Centre.Y) + Lift, Up, FVector2f(float(E.Centre.X), float(E.Centre.Y)));
-			for (int32 Rg = 1; Rg <= 2; ++Rg) { for (const FVector2D& Q : Ring) { const FVector2D XY = FMath::Lerp(E.Centre, Q, Rg / 2.0); Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, Up, FVector2f(float(XY.X), float(XY.Y))); } }
+			const uint32 Mid = Vert(*B, E.Centre, GroundAt(E.Centre.X, E.Centre.Y) + Lift, Up, FVector2f(float(E.Centre.X - UVBase.X), float(E.Centre.Y - UVBase.Y)));
+			for (int32 Rg = 1; Rg <= 2; ++Rg) { for (const FVector2D& Q : Ring) { const FVector2D XY = FMath::Lerp(E.Centre, Q, Rg / 2.0); Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, Up, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y))); } }
 			for (uint32 K = 0; K < uint32(N); ++K) { Tri(B->I, B->V, Mid, First + 1 + K, First + 1 + (K + 1) % N); }
 			for (uint32 K = 0; K < uint32(N); ++K)
 			{

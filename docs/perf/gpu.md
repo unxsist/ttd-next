@@ -223,10 +223,22 @@ Same load, paths flown four times: vsync on (as v0.5 shipped), vsync off with th
 - **Now the default** (fea2dc62): `bUseVSync=False`, and `t.MaxFPS` = the display's refresh - 1 when the player set
   no cap. The governor's cut anticipation (92fddfe7) took the GPU's worst frame from 22 to 16 ms in the same scene.
 
-## Next
+## Next (where perf-gpu stands, 16 November)
 
-1. Stills side by side at 3440 x 1440 (Ultra, software Lumen with ray tracing off, 75 % and 67 %) in
-   the working notes.
-2. A new Ultra: whatever keeps the picture. Then the governor (dynamic resolution, from 60 % to 100 %, holding the
-   display's refresh; `WbGraphics::SetGovernor`) measured through zooms and cuts.
-3. The presets, each measured at 3440 x 1440 and 1920 x 1080 (`docs/perf/presets.md`).
+Done and on main or handed over: Ultra's light (Lumen on distance fields, ray tracing off), TSR history 100 %, the
+governor (dynamic resolution on the card's time, on by default) with cut anticipation, the motion vectors of ships,
+aircraft and road vehicles, FreeSync defaults (vsync off, cap at refresh - 1), the gate (`tools/perf/gate.sh`),
+presets at 3440 x 1440, CostMs.
+
+Still to do, biggest first:
+1. **The ground's shader** (M_Terrain, colour's): 3 to 4 ms close and at 900 m, 6.7 ms fully out. colour's level of
+   detail (Tune7, `ground.lod`) is on main; its A/B runs on v0.5e. At 900 m a pixel is 0.07 m, so the LOD helps the far
+   view only; for 900 m try the variable-rate shading build (WB_TERRAIN_SHADING_RATE 2x2) with stills at 140 m and 900 m.
+2. **Slow frames that no thread explains** (uncapped: median 31.6 ms while GPU 12, game 11.5, render 5.7): present
+   pacing or pipeline-state creation. Needs a Development CSV run with RHI thread and PSO stats (perf-cpu's columns).
+3. **Water drawn as 1.5 M quads** (3.15 M triangles, 0.9 ms): merge the open water into large quads in
+   `AWbTerrain::BuildWater` (all at one level; watch for cracks at T-junctions).
+4. **Presets at 1920 x 1080** (Ultra measured: 108 fps mean; High, Medium, Low held tonight), then per-switch costs
+   for Medium and Low (CostMs).
+5. Lumen at High for the High preset needs stills before it is Ultra's (1.5 ms).
+6. Vegetation pop-in (perf-cpu's) will spend GPU: re-gate after it lands.

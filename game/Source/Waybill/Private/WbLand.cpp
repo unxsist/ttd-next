@@ -315,6 +315,7 @@ void FWbLand::RebuildMasks()
 		// water keeps its blurred, rounded shore.
 		const int32 Reach = FMath::Max(1, FMath::CeilToInt32(8.0 / DetailCell));
 		const float Narrow = 4.5f / float(DetailCell) + 0.5f;   // in cells of ToLand
+		TArray<int32> NarrowCell;   // water: narrow water cells (coarse cells only)
 		for (int32 K = 0; K < N * N; ++K)
 		{
 			if (!Wet[K] || ShoreSD[K] <= Raw[K] * 0.6f) { continue; }
@@ -328,7 +329,23 @@ void FWbLand::RebuildMasks()
 				const int32 K2 = J2 * N + I2;
 				if (Wet[K2] && ToLand[K2] > Narrow) { bWide = true; break; }
 			}
-			if (!bWide) { ShoreSD[K] = Raw[K] * 0.6f; }
+			if (!bWide) { ShoreSD[K] = Raw[K] * 0.6f; if (DetailCell >= 4.0) { NarrowCell.Add(K); } }
+		}
+		// water (2026-11-16): on coarse cells (4 and 8 m, the big maps) the land beside narrow water keeps its own distance too.
+		// Blurred, it lay many metres "inland" right at the water's edge, so a brook one tile wide drew as a thin sliver, and
+		// what showed of it was mostly the water's sheet over banks the map keeps at the water's level (lifted since, they hid
+		// it: Stanby's brook in the 1905 showcase game fell into pools and its shipyard stood in a field).
+		for (const int32 K : NarrowCell)
+		{
+			const int32 I = K % N, J = K / N;
+			static const int32 DI4[4] = { 1, -1, 0, 0 }, DJ4[4] = { 0, 0, 1, -1 };
+			for (int32 D = 0; D < 4; ++D)
+			{
+				const int32 I2 = I + DI4[D], J2 = J + DJ4[D];
+				if (I2 < 0 || J2 < 0 || I2 >= N || J2 >= N) { continue; }
+				const int32 K2 = J2 * N + I2;
+				if (!Wet[K2]) { ShoreSD[K2] = FMath::Min(ShoreSD[K2], Raw[K2]); }
+			}
 		}
 	}
 

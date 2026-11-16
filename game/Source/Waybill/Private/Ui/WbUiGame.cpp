@@ -865,7 +865,9 @@ void UWbUiSubsystem::ApplyClock(const wb::Snapshot& S)
 		if (!C.name.empty()) { M.Company.Name = Str(C.name); }
 		if (!C.unlimited) { M.Company.Balance = C.money; }
 		// A sandbox company keeps no accounts: in the running game the top bar then shows no money at all.
-		if (Mode == 2) { M.Company.bMoneyKnown = !C.unlimited; M.Company.YearChange = 0; }
+		// Night 5: the month's result is read with the books (8 a second);
+		// zeroing it here, every frame, made the green note under the balance blink on and off.
+		if (Mode == 2) { M.Company.bMoneyKnown = !C.unlimited; }
 		break;
 	}
 }

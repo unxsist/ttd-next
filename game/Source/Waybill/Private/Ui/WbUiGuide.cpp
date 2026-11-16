@@ -319,7 +319,7 @@ void FWbUi::DrawGuideWorld()
 			BeginSurface(Id, R);
 			bool bHover = false;
 			const bool bClicked = Click(Id, R, &bHover);
-			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L, 13.0f); }
 			D.Fill(R, P->Accent.MulA(bHover ? 1.0f : 0.92f), 13.0f);
 			// The arrow, pointing the way.
 			const FVector2f Ac(R.X + 14.0f, R.Y + 13.0f), Side(-Dir.Y, Dir.X);
@@ -338,7 +338,7 @@ void FWbUi::DrawGuideWorld()
 		const float Cw = FMath::CeilToFloat(10.0f + Tw + 10.0f);
 		const float Lift = M.Thing != 0 && LabelShown(M.Thing) ? 30.0f + 8.0f : 12.0f;     // above the place's own label when it shows
 		const FWbRect R(FMath::RoundToFloat(Foot.X - Cw * 0.5f), FMath::RoundToFloat(Foot.Y - Lift - 22.0f - 2.0f * Pulse), Cw, 22.0f);
-		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0, 0, 0, 0.35f) });
+		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0, 0, 0, 0.35f) }, 4.0f);
 		D.Fill(R, P->Accent, 4.0f);
 		// The notch under it, pointing down at the place.
 		const float Nx = R.X + R.W * 0.5f;
@@ -668,7 +668,9 @@ void FWbUi::DrawGuide(float BarTop)
 	const bool bStrip = !Tool.IsEmpty() || !LineEdit.IsEmpty();
 	// One place, whether a tool is in hand or not: a card that jumps when its own click takes the tool lands its old
 	// spot under the pointer on the strip, whose tooltip then covers it.
-	float Base = BarTop - 8.0f - 38.0f - 6.0f;
+	// Night 5: the guide's card stands on top of the bottom stack (the strip, two rows high, and the profile), never on it.
+	float Base = BarTop - 8.0f - 66.0f - 6.0f;
+	if (bStrip) { Base = FMath::Min(Base, StackTop - 6.0f); }
 	if (Snack.bOn) { Base = FMath::Min(Base, SnackTop - 8.0f); }      // above a snack ("Road depot built ..."), never under it
 	(void)bStrip;
 	const FWbFont FK = FWbFont::Tight(10.0f, 0.04f), FT = FWbFont::W(500, 14.0f), FB = FWbFont::W(500, 12.0f);

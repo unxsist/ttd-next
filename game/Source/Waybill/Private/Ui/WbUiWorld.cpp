@@ -10,6 +10,7 @@
 // Labels are part of the world for input too: they are not surfaces, never take the wheel or a drag,
 // and a click on one is a click on the thing it names (UWbUiSubsystem::PickAt).
 #include "Ui/WbUi.h"
+#include "Ui/WbUiLang.h"
 #include "Ui/WbUiEvents.h"
 #include "WbCommon.h"
 
@@ -22,7 +23,7 @@ namespace
 	TArray<FString> WrapWords(FWbDraw& Dl, const FString& Text, const FWbFont& F, float MaxW)
 	{
 		TArray<FString> Words, Out;
-		Text.ParseIntoArray(Words, TEXT(" "), true);
+		WbT(Text).ParseIntoArray(Words, TEXT(" "), true);      // night 5: translated whole, then wrapped
 		FString Line;
 		for (const FString& Word : Words)
 		{
@@ -194,7 +195,7 @@ void FWbUi::DrawWorld()
 		if (It.bAlert)
 		{
 			// .callout: what is wrong, in a sentence; a click explains it.
-			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L, 12.0f); }
 			D.Stroke(R.Inset(-1.0f), P->EdgeLo, 13.0f, 1.0f, false);
 			if (bBlur) { D.Blur(R, 12.0f, Theme.Px(TEXT("blur"), 22.0f)); }
 			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 12.0f);
@@ -205,7 +206,7 @@ void FWbUi::DrawWorld()
 		else
 		{
 			// .wlabel
-			D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+			D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) }, 3.0f);
 			D.Stroke(R.Inset(-1.0f), bMark ? P->Accent : P->EdgeLo, 4.0f, 1.0f, false);
 			if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
 			D.Fill(R, P->WorldLabel, 3.0f);
@@ -240,7 +241,7 @@ void FWbUi::DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward)
 	BeginSurface(Id, R);
 	bool bHover = false;
 	const bool bClicked = Click(Id, R, &bHover);
-	for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+	for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L, 13.0f); }
 	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 14.0f, 1.0f, false);
 	if (bBlur) { D.Blur(R, 13.0f, Theme.Px(TEXT("blur"), 22.0f)); }
 	D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 13.0f);
@@ -268,7 +269,7 @@ void FWbUi::DrawProtoLabels()
 		const float LeadW = Line ? 18.0f : 14.0f;
 		const float Wd = 5.0f + LeadW + 5.0f + D.TextW(L.Text, F) + (L.N.IsEmpty() ? 0.0f : 5.0f + D.TextW(L.N, Fn)) + 7.0f;
 		const FWbRect R(FMath::RoundToFloat(At.X) - Wd * 0.5f, FMath::RoundToFloat(At.Y) - 10.0f, Wd, 20.0f);
-		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) }, 3.0f);
 		D.Stroke(R.Inset(-1.0f), bWhyMode ? P->Accent : P->EdgeLo, 4.0f, 1.0f, false);
 		if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
 		D.Fill(R, P->WorldLabel, 3.0f);
@@ -287,7 +288,7 @@ void FWbUi::DrawProtoLabels()
 		VLine(R.X + 16.0f, R.B() + 1.0f, 28.0f, P->Text.MulA(0.7f));
 		D.Fill(FWbRect(R.X + 14.0f - 1.0f, R.B() + 28.0f - 1.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
 		D.Fill(FWbRect(R.X + 14.0f, R.B() + 28.0f, 5.0f, 5.0f), P->Text, 2.5f);
-		for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+		for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L, 12.0f); }
 		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 13.0f, 1.0f, false);
 		if (bBlur) { D.Blur(R, 12.0f, Theme.Px(TEXT("blur"), 22.0f)); }
 		D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 12.0f);
@@ -327,7 +328,7 @@ void FWbUi::DrawToolProblems()
 	if (!Project || Tool.IsEmpty() || Cands.Num() == 0) { return; }
 	const FWbFont Fn = FWbFont::W(500, 13.0f);
 	const float MaxW = 380.0f, TagH = 22.0f;
-	const FWbRect Safe(8.0f, TopH + 8.0f, W - 16.0f, StripTop - 8.0f - TopH - 8.0f);   // under the top strip, over the tool's strip
+	const FWbRect Safe(8.0f, TopH + 8.0f, W - 16.0f, StackTop - 8.0f - TopH - 8.0f);   // under the top strip, over the bottom stack (night 5: the profile too)
 	const FWbRect MiniMap(MiniRect.X - 48.0f, MiniRect.Y - 8.0f, W - MiniRect.X + 48.0f, H - MiniRect.Y + 8.0f);
 	TArray<FWbRect, TInlineAllocator<16>> Kept;
 	for (const FLabelHit& Hit : LabelHits) { Kept.Add(Hit.R); }
@@ -347,7 +348,7 @@ void FWbUi::DrawToolProblems()
 		if (bSaid) { continue; }
 		// A long reason is cut at its first full stop when that sentence fits (it says what is in the way), else to the
 		// tag's width; the strip carries the first one whole.
-		FString Text = Pr.Text;
+		FString Text = WbT(Pr.Text);      // night 5: translated whole before it is shortened (a cut sentence is not in the table)
 		if (D.TextW(Text, Fn) > MaxW)
 		{
 			const int32 Stop = Text.Find(TEXT(". "));
@@ -390,7 +391,7 @@ void FWbUi::DrawToolProblems()
 		D.Fill(FWbRect(Tg.Foot.X - 3.0f, Tg.Foot.Y - 3.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
 		D.Fill(FWbRect(Tg.Foot.X - 2.0f, Tg.Foot.Y - 2.0f, 5.0f, 5.0f), Edge, 2.5f);
 		// .wlabel, edged in the warning colour, a small warning dot before the words.
-		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) }, 3.0f);
 		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
 		if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
 		D.Fill(R, P->WorldLabel, 3.0f);
@@ -448,7 +449,7 @@ void FWbUi::DrawCursorChip()
 	FWbRect R(FMath::RoundToFloat(Pointer.X + 20.0f), FMath::RoundToFloat(Pointer.Y + 20.0f), Wd, bLine ? 32.0f : 20.0f);
 	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(Pointer.X - 12.0f - Wd); }
 	if (R.B() > StripTop - 4.0f) { R.Y = FMath::RoundToFloat(Pointer.Y - 12.0f - R.H); }
-	D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+	D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) }, bLine ? 5.0f : 3.0f);
 	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
 	if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
 	D.Fill(R, bLine ? P->PaneOver : P->WorldLabel, bLine ? 5.0f : 3.0f);
@@ -533,7 +534,19 @@ void FWbUi::DrawDemand()
 	};
 	int32 Best = INDEX_NONE;
 	float BestD = 1e9f;
-	constexpr int32 MaxArcs = 70;       // the region: 240 arcs were an unreadable web and 30,000 draw commands (6 to 7 ms a frame); the 70 biggest say what to build next
+	// Night 5: the flows of one place only, the town or industry whose card is open (a click on a ring opens
+	// it). With none chosen the map shows the places and how much each wants, and says to pick one.
+	FString Focus;
+	for (int32 i = Windows.Num() - 1; i >= 0; --i)
+	{
+		const FWbWindow& Win = Windows[i];
+		if (!Win.bClosing && (Win.Kind == TEXT("town") || Win.Kind == TEXT("industry"))) { Focus = Win.Key; break; }
+	}
+	if (Focus != DemandFocusWas) { DemandCard.Reset(); DemandFocusWas = Focus; }
+	const bool bFocus = !Focus.IsEmpty();
+	const int32 MaxArcs = bFocus ? 24 : 0;
+	struct FOther { int32 N = 0, Carried = 0; };
+	TMap<FString, FOther> Others;      // the chosen place's partners: how many a month both ways, how many carried
 	TArray<int32, TInlineAllocator<512>> Order;
 	for (int32 f = 0; f < Flows.Num(); ++f) { if ((Flows[f].Cargo == TEXT("passengers")) != bDemandFreight) { Order.Add(f); } }
 	Order.Sort([this](int32 X, int32 Y) { return Flows[X].Potential > Flows[Y].Potential; });
@@ -545,6 +558,12 @@ void FWbUi::DrawDemand()
 		const FWbVmFlow& Fl = Flows[f];
 		Node(Fl.From, Fl.FromName, Fl.A, Fl.Potential);
 		Node(Fl.To, Fl.ToName, Fl.B, Fl.Potential);
+		if (bFocus && Fl.From != Focus && Fl.To != Focus) { continue; }
+		if (bFocus)
+		{
+			FOther& O = Others.FindOrAdd(Fl.From == Focus ? Fl.To : Fl.From);
+			O.N += Fl.Potential; O.Carried += Fl.CarriedLast;
+		}
 		const bool bCard = !CardKey.IsEmpty() && CardKey == Fl.From + TEXT(">") + Fl.To;
 		if (Drawn >= MaxArcs && !bCard) { continue; }
 		const FVector Ab = Fl.B - Fl.A;
@@ -639,46 +658,87 @@ void FWbUi::DrawDemand()
 		const FWbCol Ac = Fl.State == 2 ? Stuck : Arc.Core > 0.0f ? Warm : Unserved;
 		D.Lines({ Arc.Pts[K] - Dir * S + Sd * S * 0.75f, Arc.Pts[K], Arc.Pts[K] - Dir * S - Sd * S * 0.75f }, Ac, FMath::Clamp(Arc.Band * 0.45f, 2.0f, 5.0f));
 	}
-	// The places: a ring sized by what leaves and arrives there, and the name beside it.
-	const FWbFont FName6 = FWbFont::W(700, 13.0f), FNum = FWbFont::W(600, 11.0f), F4 = FWbFont::W(400, 11.0f);
-	// Biggest first; a name that would touch one already written is left out (its ring stays), so the furthest zoom over a
-	// region reads as a map, not a pile of names.
+	// The places: a ring sized by what leaves and arrives there, and the name beside it. With a place chosen: it and its
+	// partners (each with how many a month go between them), the rest small and quiet. A click on a ring opens its card.
+	const FWbFont FName6 = FWbFont::W(700, 13.0f), F4 = FWbFont::W(400, 11.0f);
 	Nodes.Sort([](const FNode& X, const FNode& Y) { return X.Total > Y.Total; });
+	if (bFocus)
+	{
+		// the chosen one first, then its partners by size, then the rest: names are given out in that order
+		Nodes.StableSort([&](const FNode& X, const FNode& Y)
+		{
+			const int32 Rx = X.Key == Focus ? 0 : Others.Contains(X.Key) ? 1 : 2, Ry = Y.Key == Focus ? 0 : Others.Contains(Y.Key) ? 1 : 2;
+			if (Rx != Ry) { return Rx < Ry; }
+			if (Rx == 1) { return Others[X.Key].N > Others[Y.Key].N; }
+			return X.Total > Y.Total;
+		});
+	}
 	TArray<FWbRect, TInlineAllocator<64>> NameBoxes;
+	NameBoxes.Add(FWbRect(16.0f, TopH + 8.0f, 230.0f, 138.0f));       // the legend
+	NameBoxes.Add(BottomBand);
+	int32 Named = 0;
 	for (const FNode& Nd : Nodes)
 	{
 		FVector2f Px;
 		if (!Project(Nd.At, Px) || Px.X < -40.0f || Px.X > W + 40.0f || Px.Y < 30.0f || Px.Y > H + 40.0f) { continue; }
-		const float R = FMath::Clamp(7.0f + 4.0f * FMath::LogX(10.0f, 1.0f + float(Nd.Total)), 7.0f, 22.0f);
-		D.Fill(FWbRect(Px.X - R - 2.0f, Px.Y - R - 2.0f, 2.0f * R + 4.0f, 2.0f * R + 4.0f), P->EdgeLo.MulA(0.6f), R + 2.0f);
-		D.Fill(FWbRect(Px.X - R, Px.Y - R, 2.0f * R, 2.0f * R), FWbCol(1.0f, 1.0f, 1.0f, 0.95f), R);
-		D.Fill(FWbRect(Px.X - R + 3.0f, Px.Y - R + 3.0f, 2.0f * R - 6.0f, 2.0f * R - 6.0f), P->EdgeLo.MulA(0.85f), R - 3.0f);
-		const float Tx = Px.X + R + 6.0f, Ty = Px.Y - 9.0f;
-		const FString Fig = FString::Printf(TEXT("%s a month"), *WbFmt::Int(Nd.Total));
-		const FWbRect NameBox(Px.X - R, Ty - 2.0f, R + 6.0f + FMath::Max(D.TextW(Nd.Name, FName6), D.TextW(Fig, F4)) + 4.0f, 36.0f);
-		bool bRoom = true;
-		for (const FWbRect& Kb : NameBoxes) { if (Overlap(NameBox, Kb, 4.0f)) { bRoom = false; break; } }
-		if (!bRoom) { continue; }
-		NameBoxes.Add(NameBox);
-		D.Text(Tx + 1.0f, Ty + 14.0f, Nd.Name, FName6, P->EdgeLo.MulA(0.9f));
-		D.Text(Tx, Ty + 13.0f, Nd.Name, FName6, FWbCol(1.0f, 1.0f, 1.0f, 1.0f));
-		D.Text(Tx + 1.0f, Ty + 28.0f, Fig, F4, P->EdgeLo.MulA(0.9f));
-		D.Text(Tx, Ty + 27.0f, Fig, F4, FWbCol(1.0f, 1.0f, 1.0f, 0.78f));
-	}
-	// The biggest flows say how big: a small chip at the middle of each of the five widest.
-	{
-		TArray<const FArc*> Big;
-		for (const FArc& Arc : Arcs) { Big.Add(&Arc); }
-		Big.Sort([this](const FArc& X, const FArc& Y) { return Flows[X.Flow].Potential > Flows[Y.Flow].Potential; });
-		for (int32 b = 0; b < Big.Num() && b < 5; ++b)
+		const bool bIt = bFocus && Nd.Key == Focus;
+		const FOther* Partner = bFocus ? Others.Find(Nd.Key) : nullptr;
+		const bool bQuiet = bFocus && !bIt && !Partner;
+		const float R = bQuiet ? 5.0f : bIt ? 16.0f : FMath::Clamp(7.0f + 4.0f * FMath::LogX(10.0f, 1.0f + float(Partner ? Partner->N : Nd.Total)), 7.0f, 20.0f);
+		const FWbRect Ring(Px.X - R - 2.0f, Px.Y - R - 2.0f, 2.0f * R + 4.0f, 2.0f * R + 4.0f);
+		const uint32 RingId = MakeId(MakeId(TEXT("demand.place")), GetTypeHash(Nd.Key));
+		bool bRingHover = false;
+		BeginSurface(RingId, Ring.Inset(-3.0f));
+		if (Click(RingId, Ring.Inset(-3.0f), &bRingHover) && Nd.Key.Len() > 1)
 		{
-			const FWbVmFlow& Fl = Flows[Big[b]->Flow];
-			const FString Num = WbFmt::Int(Fl.Potential);
-			const float Nw = D.TextW(Num, FNum) + 12.0f;
-			const FWbRect C(FMath::RoundToFloat(Big[b]->Mid.X - Nw * 0.5f), FMath::RoundToFloat(Big[b]->Mid.Y - 9.0f), Nw, 18.0f);
-			D.Fill(C, P->EdgeLo.MulA(0.82f), 9.0f);
-			D.TextBox(C.X, C.Y, 18.0f, Num, FNum, Fl.CarriedLast > 0 ? Warm : FWbCol(1.0f, 1.0f, 1.0f, 0.95f), C.W, 0.5f);
+			if (bIt) { for (FWbWindow& Win : Windows) { if (Win.Key == Focus && (Win.Kind == TEXT("town") || Win.Kind == TEXT("industry"))) { Close(Win); } } }
+			else { Open(Nd.Key[0] == TEXT('i') ? TEXT("industry") : TEXT("town"), Nd.Key); }
 		}
+		if (bRingHover) { Cursor = EWbCursor::Hand; }
+		Mark(TEXT("demand.place:") + Nd.Name, Ring);
+		EndSurface();
+		const float Dim = bQuiet ? 0.45f : 1.0f;
+		D.Fill(Ring, P->EdgeLo.MulA(0.6f * Dim), R + 2.0f);
+		D.Fill(FWbRect(Px.X - R, Px.Y - R, 2.0f * R, 2.0f * R), (bIt ? P->Accent : FWbCol(1.0f, 1.0f, 1.0f, 0.95f)).MulA(Dim), R);
+		if (R > 5.0f) { D.Fill(FWbRect(Px.X - R + 3.0f, Px.Y - R + 3.0f, 2.0f * R - 6.0f, 2.0f * R - 6.0f), P->EdgeLo.MulA(0.85f), R - 3.0f); }
+		if (bRingHover && !bIt) { D.Stroke(Ring.Inset(-2.0f), P->Accent, R + 4.0f, 2.0f, false); }
+		if (bQuiet || (!bFocus && Named >= 40)) { continue; }
+		// the name and its figure in a dark pill, so it reads over snow, town and arcs alike; beside the ring where there is room
+		const FString Fig = FString::Printf(TEXT("%s a month"), *WbFmt::Int(Partner ? Partner->N : Nd.Total));
+		const float Nw = D.TextW(Nd.Name, FName6), Fw = D.TextW(Fig, F4);
+		const float Bw = FMath::CeilToFloat(FMath::Max(Nw, Fw) + 16.0f), Bh = 36.0f;
+		const FVector2f Try[] = { { R + 6.0f, -Bh * 0.5f }, { -R - 6.0f - Bw, -Bh * 0.5f }, { -Bw * 0.5f, R + 6.0f }, { -Bw * 0.5f, -R - 6.0f - Bh } };
+		bool bPlaced = false;
+		FWbRect NameBox;
+		for (const FVector2f& O : Try)
+		{
+			NameBox = FWbRect(FMath::RoundToFloat(Px.X + O.X), FMath::RoundToFloat(Px.Y + O.Y), Bw, Bh);
+			bool bRoom = NameBox.X > 4.0f && NameBox.R() < W - 4.0f && NameBox.Y > TopH && NameBox.B() < H - 4.0f;
+			for (const FWbRect& Kb : NameBoxes) { if (!bRoom) { break; } if (Overlap(NameBox, Kb, 4.0f)) { bRoom = false; } }
+			if (bRoom) { bPlaced = true; break; }
+		}
+		if (!bPlaced) { continue; }
+		NameBoxes.Add(NameBox);
+		NameBoxes.Add(Ring);
+		++Named;
+		D.Fill(NameBox, P->EdgeLo.MulA(bIt ? 0.86f : 0.72f), 7.0f);
+		if (bIt) { D.Stroke(NameBox, P->Accent.MulA(0.8f), 7.0f, 1.0f, false); }
+		D.Text(NameBox.X + 8.0f, NameBox.Y + 16.0f, Nd.Name, FName6, FWbCol(1.0f, 1.0f, 1.0f, 1.0f));
+		D.Text(NameBox.X + 8.0f, NameBox.Y + 30.0f, Fig, F4, Partner && Partner->Carried > 0 ? Warm : FWbCol(1.0f, 1.0f, 1.0f, 0.78f));
+	}
+	if (!bFocus)
+	{
+		// Nothing chosen: one calm line under the top strip says what to do.
+		const FString Say = bDemandFreight ? TEXT("Click a town or an industry to see where its goods want to go") : TEXT("Click a town or an industry to see where its people want to go");
+		const FWbFont Fs = FWbFont::W(500, 13.0f);
+		const float Sw = FMath::CeilToFloat(D.TextW(Say, Fs) + 24.0f + 22.0f);
+		const FWbRect Sr(FMath::RoundToFloat((W - Sw) * 0.5f), TopH + 14.0f, Sw, 32.0f);
+		BeginSurface(MakeId(TEXT("demand.say")), Sr);
+		Pane(Sr, false, 16.0f);
+		Ico(TEXT("demand"), Sr.X + 12.0f, Sr.Y + 8.0f, 16.0f, P->AccentText);
+		D.TextBox(Sr.X + 34.0f, Sr.Y + 6.0f, 20.0f, Say, Fs, P->Text);
+		Mark(TEXT("demand.say"), Sr);
+		EndSurface();
 	}
 	// Under the pointer: the arc takes the click (a small surface at the pointer, so the world does not), and its tag.
 	if (Best != INDEX_NONE)
@@ -699,7 +759,7 @@ void FWbUi::DrawDemand()
 			const float Wd = FMath::CeilToFloat(D.TextW(Head, F6) + 14.0f + D.TextW(Fig, F4) + 20.0f);
 			FWbRect R(FMath::RoundToFloat(In.Mouse.X + 16.0f), FMath::RoundToFloat(In.Mouse.Y + 16.0f), Wd, 26.0f);
 			if (R.R() > W - 8.0f) { R.X = In.Mouse.X - 12.0f - Wd; }
-			D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0, 0, 0, 0.35f) });
+			D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0, 0, 0, 0.35f) }, 6.0f);
 			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 6.0f);
 			if (Fl.State == 2 || Fl.CarriedLast > 0) { D.Stroke(R, Fl.State == 2 ? Stuck : Warm, 6.0f, 1.0f, false); }
 			const float Hw = RowText(D, R.X + 10.0f, R.Y + 3.0f, 20.0f, Head, F6, P->Text);
@@ -722,7 +782,7 @@ void FWbUi::DrawDemand()
 			R.X = FMath::Clamp(R.X, 8.0f, W - 8.0f - Wd); R.Y = FMath::Clamp(R.Y, TopH + 6.0f, CardsTop - 8.0f - Ht);
 			const uint32 Id = MakeId(TEXT("demand.card"));
 			BeginSurface(Id, R);
-			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L, 10.0f); }
 			D.Stroke(R.Inset(-1.0f), P->EdgeLo, 9.0f, 1.0f, false);
 			if (bBlur) { D.Blur(R, 10.0f, Theme.Px(TEXT("blur"), 22.0f)); }
 			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 10.0f);

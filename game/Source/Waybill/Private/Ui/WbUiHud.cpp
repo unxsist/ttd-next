@@ -7,6 +7,7 @@
 // small mini-map and nothing else. The goal chip, the bell's count, news and callouts are the prototype's
 // sample state and appear only in the showcase (bDemo: -wbdemo and the comparison captures).
 #include "Ui/WbUi.h"
+#include "Ui/WbUiLang.h"
 #include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 #include "WbTune.h"   // see
@@ -22,7 +23,7 @@ namespace
 	TArray<FString> Wrap(FWbDraw& D, const FString& Text, const FWbFont& F, float MaxW)
 	{
 		TArray<FString> Words, Out;
-		Text.ParseIntoArray(Words, TEXT(" "), true);
+		WbT(Text).ParseIntoArray(Words, TEXT(" "), true);      // night 5: translated whole, then wrapped
 		FString Line;
 		for (const FString& Word : Words)
 		{
@@ -292,7 +293,7 @@ void FWbUi::DrawTopBar()
 		const bool bClicked = Click(MakeId(TEXT("tb.company")), E, &bHover);
 		if (bHover) { Tip(E, T); }
 		Mark(TEXT("company"), E);
-		D.Shadow(E, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.4f) });
+		D.Shadow(E, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.4f) }, 18.0f);
 		if (UTexture* Tex = EmblemPicture()) { D.Image(Tex, E, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(18, 18, 18, 18)); }
 		else
 		{
@@ -478,10 +479,29 @@ void FWbUi::LayoutHud()
 	const bool bDragging = ToolCount > 0 || ToolLine.bDragging || !LineEdit.IsEmpty();      // (and while a line is given its stops)
 	CardsShow = Anim(MakeId(TEXT("cards.anim")), !DockOpen.IsEmpty() && !bDragging ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	CardsTop = FMath::RoundToFloat(DockTop - (8.0f + 104.0f) * Theme.Ease(TEXT("ease-out"), CardsShow));
-	StripTop = CardsTop - 8.0f - 38.0f;
-	SnackTop = (Tool.IsEmpty() && LineEdit.IsEmpty() ? CardsTop : StripTop) - 8.0f - 32.0f;
+	const bool bStrip = !Tool.IsEmpty() || !LineEdit.IsEmpty();
+	if (!bStrip) { StripH = 38.0f; bProfileUp = false; StripRect = FWbRect(); ProfileRect = FWbRect(); }
+	StripTop = CardsTop - 8.0f - StripH;
+	// Night 5: everything of the bottom stack, from the last frame's sizes: nothing in it is drawn over another part.
+	StackTop = bStrip ? StripTop : CardsTop;
+	if (bProfileUp) { StackTop = StripTop - 6.0f - ProfileH; }
+	SnackTop = StackTop - 8.0f - 32.0f;
 	const float Side = 196.0f;
 	MiniRect = FWbRect(W - 16.0f - Side, H - 16.0f - Side, Side, Side);
+	float L = DockRect.X, R = DockRect.R();
+	if (StripRect.W > 0.0f) { L = FMath::Min(L, StripRect.X); R = FMath::Max(R, StripRect.R()); }
+	if (bProfileUp && ProfileRect.W > 0.0f) { L = FMath::Min(L, ProfileRect.X); R = FMath::Max(R, ProfileRect.R()); }
+	if (CardsShow > 0.01f) { L = FMath::Min(L, W * 0.5f - 420.0f); R = FMath::Max(R, W * 0.5f + 420.0f); }
+	BottomBand = FWbRect(L - 8.0f, StackTop - 8.0f, R - L + 16.0f, H - StackTop + 8.0f);
+}
+
+float FWbUi::WindowFloor(float X, float Wd) const
+{
+	float Floor = H - 12.0f;
+	if (bFlatBackground || bStartScreen) { return Floor; }
+	if (X < BottomBand.R() && X + Wd > BottomBand.X) { Floor = FMath::Min(Floor, BottomBand.Y); }
+	if (X + Wd > MiniRect.X - 48.0f) { Floor = FMath::Min(Floor, MiniRect.Y - 8.0f); }
+	return Floor;
 }
 
 FString FWbUi::ToolCategory(const FWbVmTool& T) const
@@ -749,7 +769,7 @@ void FWbUi::DrawNextStep(float BarTop)
 	const FString Lead = TEXT("Next");
 	const float KeyW = Key.IsEmpty() ? 0.0f : KeyChipWidth(Key) + 8.0f;
 	const float Wd = FMath::CeilToFloat(10.0f + 16.0f + 6.0f + D.TextW(Lead, F6) + 8.0f + D.TextW(Text, F4) + 8.0f + KeyW + 22.0f);
-	const float Top = BarTop - 8.0f - (Tool.IsEmpty() ? 0.0f : 38.0f + 6.0f) - 30.0f;
+	const float Top = (Snack.bOn ? SnackTop : StackTop) - 8.0f - 30.0f;      // night 5: on top of the bottom stack
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Top, Wd, 30.0f);
 	if (Show < 1.0f) { D.PushXf(FVector2f(0.0f, 4.0f * (1.0f - Show)), 1.0f, FVector2f::ZeroVector, Show); }
 	const uint32 Id = MakeId(TEXT("next"));
@@ -839,6 +859,7 @@ void FWbUi::DrawToolOptions()
 	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);
 	const float Wd = 1.0f + 3.0f + OptsW + 4.0f + 5.0f + 4.0f + ReadW + 12.0f + 1.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, Wd, 38.0f);
+	StripH = 38.0f; StripRect = R; bProfileUp = false;
 	const float E = Theme.Ease(TEXT("ease-out"), Show);
 	if (E < 1.0f) { D.PushXf(FVector2f(0.0f, 6.0f * (1.0f - E)), 1.0f, FVector2f::ZeroVector, E); }
 	BeginSurface(MakeId(TEXT("toolopts")), R);
@@ -904,7 +925,7 @@ void FWbUi::DrawMiniMap()
 			const bool bClicked = Click(Id, B, &bHover, &bHeld);
 			if (bHover) { Tip(B, Layers[i].Tip); }
 			const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
-			D.Shadow(B, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.3f) });
+			D.Shadow(B, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.3f) }, Bd * 0.5f);
 			D.Fill(B, Layers[i].bOn ? FWbCol::Mix(P->PaneFlat, P->Accent, 0.22f).WithA(0.92f) : FWbCol::Mix(P->Pane, P->PaneOver, Hv), Bd * 0.5f);
 			Ico(Layers[i].Icon, B.X + 6.0f, B.Y + 6.0f, 16.0f, Layers[i].bOn ? P->AccentText : FWbCol::Mix(P->Text.MulA(0.85f), P->Text, Hv));
 			if (bClicked)

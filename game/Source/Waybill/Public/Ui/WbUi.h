@@ -524,6 +524,17 @@ public:
 	float SnackTop = 0.0f;             // a snack's top edge (above the strip or the cards)
 	float CardsShow = 0.0f;            // the cards' motion, 0 put away .. 1 up
 	FWbRect MiniRect;                  // the mini-map (its layer buttons stand left of it)
+	// Night 5 : one stack at the bottom centre, from the dock up: the cards, the tool's
+	// strip (as tall as it needs, StripH), the side profile, then a snack and the guide's tip. StackTop is the top of
+	// everything under the snack; BottomBand covers the whole stack, and no window or world callout goes into it.
+	float StripH = 38.0f;              // the tool strip's height as last drawn
+	bool bProfileUp = false;           // the side profile was drawn last frame (it stands over the strip)
+	float ProfileH = 118.0f;
+	float StackTop = 0.0f;
+	FWbRect StripRect, ProfileRect;    // as last drawn (W = 0: not drawn)
+	FWbRect BottomBand;
+	/** The lowest a window's bottom may come at this X and width: above the dock's stack, above the mini-map, on screen. */
+	float WindowFloor(float X, float Wd) const;
 	FWbRect DockRect = FWbRect(900.0f, 1080.0f, 640.0f, 52.0f);   // the dock as last drawn
 	FString DockOpen;                  // the dock category whose cards are up: rail, road, water, air, land; empty: none
 	void LayoutHud();
@@ -651,6 +662,7 @@ public:
 	int32 HoverFlow = INDEX_NONE;
 	struct FDemandCard { FString Key; double At = 0.0; };   // the flow whose card is open ("from>to") and when it opened
 	TOptional<FDemandCard> DemandCard;
+	FString DemandFocusWas;            // night 5: the place whose flows the demand map shows (its card is open)
 	void RefreshDemandStandIn();
 	void DrawDemand();
 	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);

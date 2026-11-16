@@ -388,7 +388,7 @@ void FWbUi::Pane(const FWbRect& R, bool bOver, float Radius, bool bDeepShadow)
 {
 	// Direction J2: near-black graphite, rounded, no border; a soft shadow and a faint contour keep it off the world.
 	const TArray<FWbShadowLayer>& Shadows = (bOver || bDeepShadow) ? P->ShadowPop : P->Shadow;
-	for (const FWbShadowLayer& L : Shadows) { D.Shadow(R, L); }
+	for (const FWbShadowLayer& L : Shadows) { D.Shadow(R, L, Radius); }
 	D.Stroke(R.Inset(-1.0f), P->EdgeLo, Radius > 0.0f ? Radius + 1.0f : 0.0f, 1.0f, false);
 	if (!bOver && bBlur) { D.Blur(R, Radius, Theme.Px(TEXT("blur"), 22.0f)); }
 	D.Fill(R, bOver ? P->PaneOver : bBlur ? P->Pane : P->PaneFlat, Radius);

@@ -354,11 +354,28 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		const FWbVmVehicle* V = Ui ? Ui->Model.Vehicle(VehicleId) : nullptr;
 		const uint32 Train = V ? V->SimTrain : 0xFFFFFFFFu;
 		TWeakObjectPtr<UWbUiSubsystem> Self(this);
-		Cam->SetFollow([Self, Train](FVector& OutMapPos)
+		Cam->SetFollow([Self, Train, VehicleId](FVector& OutMapPos)
 		{
+			if (!Self.IsValid()) { return false; }
+			// Night 5 ("Locate" on a train in a depot flew to 0,0 and showed a white screen): a train standing
+			// in its depot is looked for at the depot; it is followed again once it drives out.
+			const FWbVmVehicle* Vm = Self->Ui ? Self->Ui->Model.Vehicle(VehicleId) : nullptr;
+			auto AtDepot = [&]() -> bool
+			{
+				if (!Vm || Vm->DepotId.IsEmpty()) { return false; }
+				for (const FWbVmDepot& Dp : Self->Ui->Model.Depots)
+				{
+					if (Dp.Id != Vm->DepotId) { continue; }
+					if (Dp.MapPos.IsNearlyZero()) { return false; }
+					OutMapPos = FVector(Dp.MapPos.X, Dp.MapPos.Y, AWbCameraPawn::GroundHeight ? AWbCameraPawn::GroundHeight(Dp.MapPos.X, Dp.MapPos.Y) : 0.0);
+					return true;
+				}
+				return false;
+			};
+			if (Vm && (Vm->bInDepot || !Vm->bInWorld)) { return AtDepot(); }
 			// The train the player sees: the railway's engine, this frame.
 			FWbRailVehicleInfo Info;
-			if (!Self.IsValid() || !Self->TrainVehicle(Train, 0, Info)) { return false; }
+			if (!Self->TrainVehicle(Train, 0, Info) || FVector2D(Info.Position.X, Info.Position.Y).IsNearlyZero(1.0)) { return AtDepot(); }
 			OutMapPos = Info.Position;
 			return true;
 		});

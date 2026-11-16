@@ -42,7 +42,7 @@ namespace
 	TArray<FString> WrapText(FWbDraw& Dl, const FString& Text, const FWbFont& F, float MaxW)
 	{
 		TArray<FString> Words, Out;
-		Text.ParseIntoArray(Words, TEXT(" "), true);
+		WbT(Text).ParseIntoArray(Words, TEXT(" "), true);      // night 5: translated whole, then wrapped
 		FString Line;
 		for (const FString& Word : Words)
 		{
@@ -332,7 +332,7 @@ bool FWbUi::Slider(uint32 Id, const FWbRect& R, int32& Value, int32 Min, int32 M
 	if (T > 0.0f) { D.Fill(FWbRect(Track.X, Track.Y, Track.W * T, 4.0f), P->Accent, 2.0f); }
 	const float Rad = 6.0f * (bCapture ? 1.0f : Anim(MakeId(Id, 7u), bDrag ? 1.25f : bHover ? 1.15f : 1.0f, 320.0f));
 	const float Cx = R.X + R.W * T, Cy = R.Y + 8.0f;
-	D.Shadow(FWbRect(Cx - Rad, Cy - Rad, Rad * 2.0f, Rad * 2.0f), FWbShadowLayer{ 0.0f, 1.0f, 3.0f, FWbCol(0, 0, 0, 0.4f) });
+	D.Shadow(FWbRect(Cx - Rad, Cy - Rad, Rad * 2.0f, Rad * 2.0f), FWbShadowLayer{ 0.0f, 1.0f, 3.0f, FWbCol(0, 0, 0, 0.4f) }, Rad);
 	D.Fill(FWbRect(Cx - Rad - 1.0f, Cy - Rad - 1.0f, Rad * 2.0f + 2.0f, Rad * 2.0f + 2.0f), P->EdgeLo, Rad + 1.0f);
 	D.Fill(FWbRect(Cx - Rad, Cy - Rad, Rad * 2.0f, Rad * 2.0f), P->Text, Rad);
 	const bool bChanged = New != Value;

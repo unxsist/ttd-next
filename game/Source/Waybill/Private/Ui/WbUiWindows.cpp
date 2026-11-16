@@ -27,7 +27,7 @@ namespace
 	TArray<FString> Wrap(FWbDraw& D, const FString& Text, const FWbFont& F, float MaxW, float FirstIndent = 0.0f)
 	{
 		TArray<FString> Words, Out;
-		Text.ParseIntoArray(Words, TEXT(" "), true);
+		WbT(Text).ParseIntoArray(Words, TEXT(" "), true);      // night 5: translated whole, then wrapped
 		FString Line;
 		float Limit = MaxW - FirstIndent;
 		for (const FString& Word : Words)
@@ -483,7 +483,10 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 	if (!bCapture) { SwapAlpha = FMath::Clamp(float((Now - Win.SwapAt) * 1000.0 / 120.0), 0.0f, 1.0f); }
 	if (SwapAlpha < 1.0f) { D.PushXf(FVector2f::ZeroVector, 1.0f, FVector2f::ZeroVector, SwapAlpha); }
 	// A window is as tall as its content up to the screen height minus 100; beyond that the body scrolls.
-	const float MaxBody = (MaxWindowH > 0.0f ? MaxWindowH : H - TopH - 70.0f) - HeadH - 2.0f;
+	// Night 5 (the train panel ran under the dock): a window ends above the dock's stack and the mini-map;
+	// what does not fit scrolls.
+	const float Floor = bPlaced ? WindowFloor(Win.X, Wd) : H - 12.0f;
+	const float MaxBody = FMath::Max(120.0f, FMath::Min(MaxWindowH > 0.0f ? MaxWindowH : H - TopH - 70.0f, Floor - (TopH + 6.0f))) - HeadH - 2.0f;
 	const bool bScroll = Win.ContentH > MaxBody + 0.5f;
 	const FWbRect Body(X, Y + HeadH, Wd, MaxBody);
 	if (bScroll)
@@ -528,16 +531,18 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 				else { break; }
 			}
 		}
-		// Direction J2: a window that stands over the dock's columns ends above the dock and its cards.
-		if (!bFlatBackground && Win.X < DockRect.R() + 8.0f && Win.X + Win.W > DockRect.X - 8.0f && Win.Y + Win.H > CardsTop - 8.0f)
-		{
-			Win.Y = FMath::Max(TopH + 6.0f, CardsTop - 8.0f - Win.H);
-		}
+		// Direction J2: a window that stands over the dock's columns ends above the dock and its cards (night 5: above the
+		// whole bottom stack and the mini-map, see WindowFloor).
+		const float NewFloor = WindowFloor(Win.X, Win.W);
+		if (Win.Y + Win.H > NewFloor) { Win.Y = FMath::Max(TopH + 6.0f, NewFloor - Win.H); }
 		Win.OpenedAt = Now;
 	}
 	else
 	{
 		PlaceWindow(Win, Win.X, Win.Y);
+		// Night 5: every frame, not only when it opens: a window never runs under the dock, the strip or off the screen.
+		const float NowFloor = WindowFloor(Win.X, Win.W);
+		if (Win.Y + Win.H > NowFloor && DragWin != Win.Id) { Win.Y = FMath::RoundToFloat(FMath::Max(TopH + 6.0f, NowFloor - Win.H)); }
 	}
 
 	D.FillHole(Hole);
@@ -908,9 +913,13 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				D.Fill(FWbRect(Sx - 4.0f, Y + 3.0f, 8.0f, 8.0f), P->PaneFlat, 4.0f);
 				D.Stroke(FWbRect(Sx - 4.0f, Y + 3.0f, 8.0f, 8.0f), Lc, 4.0f, 2.0f, false);
 			}
+			// Night 5: from the last stop the train runs back to the first; the dot slides back along the
+			// bar instead of running on past its end.
+			const int32 FromI = FMath::Clamp(V->Leg, 0, RouteStops.Num() - 1);
+			const int32 NextI = FromI + 1 < RouteStops.Num() ? FromI + 1 : 0;
 			if (V->bLegKnown)
 			{
-				const float Pos = Rx + Rw * (float(V->Leg) + V->LegPos) / float(N);
+				const float Pos = Rx + Rw * FMath::Clamp(FMath::Lerp(float(FromI), float(NextI), V->LegPos) / float(N), 0.0f, 1.0f);
 				D.Fill(FWbRect(Pos - 9.0f, Y - 2.0f, 18.0f, 18.0f), Lc, 9.0f);
 				D.Fill(FWbRect(Pos - 8.0f, Y - 1.0f, 16.0f, 16.0f), P->PaneFlat, 8.0f);
 				D.Fill(FWbRect(Pos - 6.0f, Y + 1.0f, 12.0f, 12.0f), P->Text, 6.0f);
@@ -918,13 +927,13 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			Y += 14.0f + 2.0f;
 			for (int32 i = 0; i < RouteStops.Num(); ++i)
 			{
-				const bool bNext = i == V->Leg + 1;
+				const bool bNext = i == NextI;
 				const FWbFont F = FWbFont::W(bNext ? 600 : 400, 11.0f);
 				// justify-content: space-between
 				float Total = 0.0f;
-				for (int32 j = 0; j < RouteStops.Num(); ++j) { Total += D.TextW(RouteStops[j], FWbFont::W(j == V->Leg + 1 ? 600 : 400, 11.0f)); }
+				for (int32 j = 0; j < RouteStops.Num(); ++j) { Total += D.TextW(RouteStops[j], FWbFont::W(j == NextI ? 600 : 400, 11.0f)); }
 				float Before = 0.0f;
-				for (int32 j = 0; j < i; ++j) { Before += D.TextW(RouteStops[j], FWbFont::W(j == V->Leg + 1 ? 600 : 400, 11.0f)); }
+				for (int32 j = 0; j < i; ++j) { Before += D.TextW(RouteStops[j], FWbFont::W(j == NextI ? 600 : 400, 11.0f)); }
 				const float Gap = RouteStops.Num() > 1 ? (Rw - Total) / float(RouteStops.Num() - 1) : 0.0f;
 				D.Text(Rx + Before + Gap * i, Y + 1.0f + 11.0f, RouteStops[i], F, bNext ? P->Text : P->Text2);
 			}
@@ -957,7 +966,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			const FWbCol Lc = Theme.Line(Line->Colour);
 			for (int32 i = 0; i < Line->Stops.Num(); ++i)
 			{
-				const bool bOn = i == V->Leg + 1;
+				const bool bOn = i == (V->Leg + 1 < Line->Stops.Num() ? V->Leg + 1 : 0);
 				const float Top = i > 0 ? 1.0f : 0.0f;
 				if (bOn)
 				{

@@ -53,6 +53,7 @@ void FWbUi::DrawLineEdit()
 	const float BtnW = BtnWidth(TEXT("Done"), nullptr, TEXT("Enter"), 0);
 	const float Wd = 1.0f + 8.0f + 18.0f + 8.0f + D.TextW(L->Name, F) + 10.0f + (Stops.IsEmpty() ? 0.0f : D.TextW(Stops, Fd) + 14.0f) + D.TextW(Hint, Fd) + 12.0f + BtnW + 6.0f + 1.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, Wd, 38.0f);
+	StripH = 38.0f; StripRect = R;
 	BeginSurface(MakeId(TEXT("lineedit")), R);
 	Pane(R);
 	D.Fill(FWbRect(R.X + 1.0f, R.Y + 1.0f, R.W - 2.0f, 2.0f), Theme.Line(L->Colour));

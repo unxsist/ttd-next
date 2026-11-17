@@ -41,6 +41,11 @@ namespace
 	{
 		switch (Class) { case 1: return 6.5; case 2: return 9.0; case 3: return 13.9; default: return 22.0; }
 	}
+	/** night5 roads tool: the road surface's drawn traffic lights on the simulation's tick, where WbRoadSurface has SetLightsTick. */
+	template <typename TSurface> void WbTrafficSetLightsTick(uint32 Tick)
+	{
+		if constexpr (requires { TSurface::SetLightsTick(Tick); }) { TSurface::SetLightsTick(Tick); }
+	}
 }
 
 void FWbTraffic::Init(AActor* InOwner)
@@ -1466,6 +1471,7 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	// the snapshot's (kept while it is used). Switching anew places every vehicle again.
 	MapNow = Snapshot.map;
 	LightsTick = Snapshot.tick;   // night5 roads tool: the lights' cycle
+	WbTrafficSetLightsTick<FWbRoadSurface>(LightsTick);   // the drawn lights follow the same tick (roads-look's, once it has it)
 #ifdef WB_HAVE_ROAD_GEOM
 	// (only with the road surfaces drawn as geometry: the kit's modules draw a two-armed tile as an L, the core as a chord)
 	const bool bWantCore = MapNow && Net.IsFromCore() && FWbRoadKit::bModulesOff && FWbTune::Get().F(TEXT("traffic.core_lanes"), 1.0f) > 0.5f;

@@ -9,3 +9,7 @@ busy1905 | C:\ttd\perf\saves\busy_1905.wbsave | targets/busy1905.json | paths
 busy1965 | C:\ttd\perf\saves\busy_1965.wbsave | targets/busy1965.json | paths
 busy2030 | C:\ttd\perf\saves\busy_2030.wbsave | targets/busy2030.json | paths
 coast1950 | C:\ttd\smoke\v04\coastal_ship.wbsave | targets/coast1950.json | paths
+# the player's evening playtest of 2026-11-16 (night 5): the 2000 and 2030 games at the 39 F8 camera positions
+fb2000 | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000.shots.txt | shots
+fb2030 | C:\ttd\saves\2026-11-16.wbsave | targets/fb2030.shots.txt | shots
+fb2000t | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000t.shots.txt | shots

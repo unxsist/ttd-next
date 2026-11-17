@@ -68,6 +68,12 @@ for row in "${rows[@]}"; do
       # the whole run must fit the 15-minute hold: quiet wait (3 min at most), load (about 2), the paths, the exit
       if (( secs > 540 )); then echo "$name: $secs s of paths does not fit a 15-minute hold (540 s at most); fewer paths or --seconds"; continue; fi
       args="$args -Mode $mode -Shots '$r\\shots.txt' -Seconds $secs -TimeoutSec $( [[ $mode == shots ]] && echo $(( 240 + 15 * $(grep -c '^shot ' "$tmp/$name.shots.txt") )) || echo $(( secs + 210 )) )" ;;
+    shots)   # a ready shot list (targets column), e.g. the player's F8 positions (tools/perf/night5/fbshots.py)
+      cp "$here/$targets" "$tmp/$name.shots.txt"
+      secs=$(python3 -c "import sys; print(int(round(sum(float(l.split('dur=')[1].split()[0]) for l in open(sys.argv[1]) if l.startswith('shot ')))))" "$tmp/$name.shots.txt")
+      scp -q "$tmp/$name.shots.txt" "buildpc:$rf/shots.txt"
+      secs=$(( secs + 60 ))   # the director counts wall seconds: a run of long frames must not cut the last shots off
+      args="$args -Mode $mode -Shots '$r\\shots.txt' -Seconds $secs -TimeoutSec $( [[ $mode == shots ]] && echo $(( 240 + 15 * $(grep -c '^shot ' "$tmp/$name.shots.txt") )) || echo $(( secs + 210 )) )" ;;
     plane)
       printf '%s\n' "# perf gate: the camera follows the first aircraft" "capture off" "mode real" "waitfor ingame" "wait 600" "perf plane_1 30" "quit" > "$tmp/$name.script.txt"
       scp -q "$tmp/$name.script.txt" "buildpc:$rf/script.txt"

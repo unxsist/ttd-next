@@ -941,16 +941,16 @@ void Gen::road_network() {
         int t = 0;
         {
             const Map& cm = w->map;
-            const auto on_road = [&](std::size_t k) {
-                if (k == 0 || k + 1 == cells.size()) return false; // the places themselves: the line starts and ends there
-                for (i32 y = cells[k].second - 2; y <= cells[k].second + 1; ++y)
-                    for (i32 x = cells[k].first - 2; x <= cells[k].first + 1; ++x)
+            const auto on_road = [&](std::size_t ci) {
+                if (ci == 0 || ci + 1 == cells.size()) return false; // the places themselves: the line starts and ends there
+                for (i32 y = cells[ci].second - 2; y <= cells[ci].second + 1; ++y)
+                    for (i32 x = cells[ci].first - 2; x <= cells[ci].first + 1; ++x)
                         if (in_map(x, y) && road_ordinary(cm.tile(x, y).road)) return true;
                 return false;
             };
             std::vector<u8> on(cells.size(), 0);
             bool any_on = false;
-            for (std::size_t k = 0; k < cells.size(); ++k) any_on = any_on || (on[k] = on_road(k) ? 1 : 0) != 0;
+            for (std::size_t ci = 0; ci < cells.size(); ++ci) any_on = (on[ci] = on_road(ci) ? 1 : 0) != 0 || any_on;
             if (!any_on) {
                 t = lay_polyline(simplify(cells, tol), e.cls, surf, &laid);
             } else {

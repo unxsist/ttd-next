@@ -34,9 +34,9 @@ RoadJunctionKind road_junction_kind(const Map& m, i32 x, i32 y) {
     top = max_of<int>(top, road_class(t.road));
     const int n = road_arm_count(t.road);
     if (top <= kRoadStreet) return RoadJunctionKind::Small;
-    if (top == kRoadMain) return n == 4 && majors >= 2 ? RoadJunctionKind::Lights : RoadJunctionKind::Small;
-    // An arterial: a roundabout where its square is free, else lights.
-    if (n == 4 && t.track == 0) {
+    if (top == kRoadMain && (n < 4 || majors < 2)) return RoadJunctionKind::Small;
+    // A crossroads of two main roads or of an arterial: a roundabout where its square is free (in the country), else lights.
+    if (n == 4 && t.track == 0 && (majors == 4 || top >= kRoadArterial)) {
         bool room = true;
         for (u32 e = 0; e < 4 && room; ++e) {
             const i32 ax = x + kEdgeDx[e], ay = y + kEdgeDy[e];

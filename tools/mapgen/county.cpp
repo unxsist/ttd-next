@@ -22,6 +22,7 @@
 
 #include "wb/balance.h"
 #include "wb/mapfile.h"
+#include "wb/road.h"
 #include "wb/text.h"
 #include "wb/world.h"
 
@@ -4542,6 +4543,9 @@ std::string generate(Gen& g, bool quiet) {
     }
     b.verify();
     if (g.failures != 0 && !force) return std::string();
+    // The road layout rules (night 5, docs/mechanics/14 section 9): no paved squares, junctions apart, straight arms.
+    const i32 tidied = road_layout_tidy(g.w.map, 0, 0, g.w.map.width() - 1, g.w.map.height() - 1);
+    if (!quiet) std::printf("roads: layout tidy %d, still breaking %d\n", tidied, road_layout_breaks(g.w.map, 0, 0, g.w.map.width() - 1, g.w.map.height() - 1));
     const u32 settled = town_yards_settle(g.w); // the towns' yards, and the old field boundaries inside them gone (docs/core/api.md 17.5)
     std::string text;
     map_save_text(g.w, text);

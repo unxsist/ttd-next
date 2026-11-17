@@ -15,3 +15,4 @@ fb2030 | C:\ttd\saves\2026-11-16.wbsave | targets/fb2030.shots.txt | shots
 fb2000t | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000t.shots.txt | shots
 fb2000s | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000s.shots.txt | shots
 fb2000ab | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000ab.shots.txt | shots
+fb2000far | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000far.shots.txt | shots

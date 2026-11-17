@@ -462,9 +462,19 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		// On a big map the rest filled the pool of puffs (steam.max_puffs), and the engine and the chimneys in view went short.
 		const double ChimneyFar = FMath::Max(double(T.F(TEXT("steam.chimney_far_m"), 2500.0f)), 1.5 * FMath::Abs(CameraMap.Z));
 		const double ChimneyFarSq = ChimneyFar * ChimneyFar;
+		// perf (night 5): and only chimneys in front of the camera (within steam.chimney_view_deg, 50, of where it looks; the
+		// screen is about 18 degrees either side), or close by. On the 2000 map the chimneys all round the camera kept the
+		// pool full (5,200 puffs): 2.3 ms a frame to move them and 1.2 ms to build their quads, most of them behind the camera.
+		const FVector FwdUE = FVector::CrossProduct(CameraRightUE, CameraUpUE).GetSafeNormal();
+		const FVector FwdMap = (Wb::ToMap(CameraUE + FwdUE * 100.0) - Wb::ToMap(CameraUE)).GetSafeNormal();
+		const double ViewCos = FMath::Cos(FMath::DegreesToRadians(double(T.F(TEXT("steam.chimney_view_deg"), 50.0f))));
+		const double NearSq = FMath::Square(double(T.F(TEXT("steam.chimney_near_m"), 250.0f)));
+		const bool bView = !FwdMap.IsNearlyZero() && ViewCos > -0.99;
 		for (FChimney& Ch : Chimneys)
 		{
-			if (FVector::DistSquared(Ch.Pos, CameraMap) > ChimneyFarSq) { Ch.Clock = 0.0f; continue; }
+			const double DSq = FVector::DistSquared(Ch.Pos, CameraMap);
+			if (DSq > ChimneyFarSq) { Ch.Clock = 0.0f; continue; }
+			if (bView && DSq > NearSq && FVector::DotProduct(Ch.Pos - CameraMap, FwdMap) < ViewCos * FMath::Sqrt(DSq)) { Ch.Clock = 0.0f; continue; }
 			Ch.Clock += Dt * Ch.Strength * Ch.Damp;   // modes (engine C): Damp, a failing works
 			// >>> rail (industries): a works' stack and a steam vent
 			if (Ch.Kind == 1)

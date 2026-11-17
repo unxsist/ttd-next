@@ -1,4 +1,5 @@
 #include "WbModes.h"
+#include "WbProfile.h"
 
 #include "WbAssets.h"
 #include "WbCommon.h"
@@ -1544,14 +1545,14 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		static bool bLit = false;
 		if (!bLit) { Air.SetRunways(Runways); bLit = true; }
 	}
-	Ships.Update(AllShips, GameSeconds, CameraMap);
+	{ WB_SCOPE(ModesShipsMove); Ships.Update(AllShips, GameSeconds, CameraMap); }   // perf (night 5): scopes
 	// The director's follow=ship|air (perf gate camera paths): where each one is this frame.
 	GFollowShips.Reset(); GFollowAir.Reset();
 	for (const FWbShipView& S : AllShips) { GFollowShips.Add(FVector(S.Pos.X, S.Pos.Y, S.WaterZ + 2.0)); }
 	for (const FWbAircraftView& A : AllAir) { GFollowAir.Add(A.Pos); }
-	DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
-	DrawCrew(AllShips, Terrain, Map, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
-	DrawCrowd(FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
+	{ WB_SCOPE(ModesCranes); DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5)); }
+	{ WB_SCOPE(ModesCrew); DrawCrew(AllShips, Terrain, Map, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5)); }
+	{ WB_SCOPE(ModesCrowd); DrawCrowd(FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5)); }
 	CraneClock = GameSeconds;
 	if (!FollowWhat.IsEmpty())
 	{
@@ -1584,10 +1585,10 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		}
 	}
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
-	Air.Update(AllAir, GameSeconds, CameraMap);
+	{ WB_SCOPE(ModesAir); Air.Update(AllAir, GameSeconds, CameraMap); }
 	DrawBridges(AllAir, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	if (Traffic) { for (const FWbTraffic::FFleetLamp& L : Traffic->GetFleetLamps()) { Lamps.Add({ L.Pos, L.Colour, L.Strength, L.Size }); } }
-	DrawLamps();
+	{ WB_SCOPE(ModesLamps); DrawLamps(); }
 	// At a stand: steps at the front door, a fuel bowser by the right wing root, a tug with three baggage carts behind the left
 	// wing (the aircraft artist's stand review). Placed in the aircraft's own frame, standing on the apron.
 	{
@@ -1774,7 +1775,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	}
 	}
 	};
-	ReadRoad(Snap);
+	{ WB_SCOPE(ModesRoad); ReadRoad(Snap); }   // perf (night 5): scopes
 #endif
 	TArray<FWbPlaced::FItem> Placed;
 	const AWbTerrain* Land = Owner ? AWbTerrain::Get(Owner) : nullptr;
@@ -1933,33 +1934,47 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 #endif
 #if WB_MODES_AIR
 	TArray<FVector> EdgeLamps, ApproachLamps;
+	struct FWbAirportDrawn { bool bMade = false; TArray<FWbPlaced::FItem> Placed; TArray<FVector> Edge, Approach; TArray<FCrane> Terminals; };
+	static TMap<uint32, FWbAirportDrawn> GWbAirportDrawn;   // perf (night 5): by everything in the airport's view that changes its drawing
 	for (const wb::present::AirportView& Ap : Snap.airports)
 	{
-		wb::present::AirportDraw D;
-		FWbRailSim::AirportDraw(C, Ap, D);
-		for (const auto& L : D.edge_lights) { EdgeLamps.Add(V3(L.pos)); }
-		for (const auto& L : D.approach_lights) { ApproachLamps.Add(V3(L.pos)); }
-		int32 StandNo = 0;
-		for (const auto& Piece : D.pieces)
+		// perf (night 5): an airport's pieces, lights and terminals are worked out again only when its view changes (they
+		// were made every frame: on the 2000 game about 5,400 pieces a frame, each its names converted, then hashed by Parts).
+		uint32 AKey = HashCombine(HashCombine(GetTypeHash(Ap.station), GetTypeHash(int32(Ap.layout))), GetTypeHash(&C));   // (C: the game's content)
+		for (const int32 V : { Ap.x0, Ap.y0, Ap.w, Ap.h, int32(Ap.rot), Ap.level, Ap.built_year, int32(Ap.lights), int32(Ap.wind_end), FMath::RoundToInt32(Ap.wind_heading_deg),
+			int32(Ap.runway_busy), int32(Ap.stands), int32(Ap.stands_taken), int32(Snap.year) }) { AKey = HashCombine(AKey, GetTypeHash(V)); }
+		if (GWbAirportDrawn.Num() > 256 && !GWbAirportDrawn.Contains(AKey)) { GWbAirportDrawn.Reset(); }   // (wind and stands come and go)
+		FWbAirportDrawn& Got = GWbAirportDrawn.FindOrAdd(AKey);
+		if (!Got.bMade)
 		{
-			FWbPlaced::FItem I;
-			FString Id = UTF8_TO_TCHAR(Piece.asset.c_str());
-			// the apron in four takes (turned, shifted, stained), chosen per tile so no grid shows; stands numbered in order
-			const uint32 H = HashCombine(GetTypeHash(FMath::RoundToInt32(Piece.pos.x)), GetTypeHash(FMath::RoundToInt32(Piece.pos.y) * 31));
-			if (Id == TEXT("airport_apron")) { static const TCHAR* Takes[4] = { TEXT(""), TEXT("_b"), TEXT("_c"), TEXT("_d") }; const FString Take = Id + Takes[H % 4]; if (FWbAssets::Get().Find(FName(*Take))) { Id = Take; } }
-			else if (Id == TEXT("airport_apron_stand") && StandNo < 12) { const FString No = FString::Printf(TEXT("airport_apron_stand_%02d"), ++StandNo); if (FWbAssets::Get().Find(FName(*No))) { Id = No; } }
-			I.Asset = FName(*Id); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg;
-			Placed.Add(I);
+			Got.bMade = true;
+			wb::present::AirportDraw D;
+			FWbRailSim::AirportDraw(C, Ap, D);
+			for (const auto& L : D.edge_lights) { Got.Edge.Add(V3(L.pos)); }
+			for (const auto& L : D.approach_lights) { Got.Approach.Add(V3(L.pos)); }
+			int32 StandNo = 0;
+			for (const auto& Piece : D.pieces)
+			{
+				FWbPlaced::FItem I;
+				FString Id = UTF8_TO_TCHAR(Piece.asset.c_str());
+				// the apron in four takes (turned, shifted, stained), chosen per tile so no grid shows; stands numbered in order
+				const uint32 H = HashCombine(GetTypeHash(FMath::RoundToInt32(Piece.pos.x)), GetTypeHash(FMath::RoundToInt32(Piece.pos.y) * 31));
+				if (Id == TEXT("airport_apron")) { static const TCHAR* Takes[4] = { TEXT(""), TEXT("_b"), TEXT("_c"), TEXT("_d") }; const FString Take = Id + Takes[H % 4]; if (FWbAssets::Get().Find(FName(*Take))) { Id = Take; } }
+				else if (Id == TEXT("airport_apron_stand") && StandNo < 12) { const FString No = FString::Printf(TEXT("airport_apron_stand_%02d"), ++StandNo); if (FWbAssets::Get().Find(FName(*No))) { Id = No; } }
+				I.Asset = FName(*Id); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg;
+				Got.Placed.Add(I);
+			}
+			for (const auto& O : D.objects)
+			{
+				FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Got.Placed.Add(I);
+				if (const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset)) { for (const FWbAssetPart& P : Info->Parts) { if (P.Kind == TEXT("jet_bridge")) { Got.Terminals.Add({ I.Asset, I.Pos, I.Bearing }); break; } } }
+			}
 		}
-		for (const auto& O : D.objects)
-		{
-			FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Placed.Add(I);
-			if (const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset)) { for (const FWbAssetPart& P : Info->Parts) { if (P.Kind == TEXT("jet_bridge")) { Terminals.Add({ I.Asset, I.Pos, I.Bearing }); break; } } }
-		}
+		Placed.Append(Got.Placed); EdgeLamps.Append(Got.Edge); ApproachLamps.Append(Got.Approach); Terminals.Append(Got.Terminals);
 	}
 	if (!bDemo) { Air.SetLamps(EdgeLamps, ApproachLamps); }
 #endif
-	ReadPiles(Snap, Placed);
+	{ WB_SCOPE(ModesPiles); ReadPiles(Snap, Placed); }
 	{
 		// what the snapshot held when the set changes (a part that comes and goes is a finding for the core)
 		static int32 LastParts = -1;
@@ -1973,12 +1988,12 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			LastParts = Placed.Num();
 		}
 	}
-	Parts.Set(Placed);
+	{ WB_SCOPE(ModesPartsSet); Parts.Set(Placed); }
 #if WB_MODES_SHIPS
-	ReadWaterworks(Snap, Alpha);
+	{ WB_SCOPE(ModesWaterworks); ReadWaterworks(Snap, Alpha); }
 #endif
 #if WB_MODES_SHIPS
-	ReadShipViews(Snap, M, C, Alpha, ShipViews);
+	{ WB_SCOPE(ModesShipViews); ReadShipViews(Snap, M, C, Alpha, ShipViews); }
 #endif
 #if WB_MODES_AIR
 	for (const wb::present::AircraftView& V : Snap.aircraft)

@@ -95,7 +95,7 @@ namespace
 	}
 }
 
-UMaterialInterface* FWbTrainRender::CarMaster(const UMaterialInterface* M)
+UMaterialInterface* FWbTrainRender::CarMaster(UMaterialInterface* M)
 {
 	const UMaterial* Base = M ? M->GetBaseMaterial() : nullptr;
 	if (!Base) { return nullptr; }

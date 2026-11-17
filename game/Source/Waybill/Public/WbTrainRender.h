@@ -99,6 +99,7 @@ private:
 		bool bBent = false;
 		TArray<float> Car;
 	};
+	struct FBend { double Half = 0.0; double Theta[9] = {}; };   // trains (night 5): a body's bend (see BendTheta)
 	struct FLayout     // where one train writes its instances
 	{
 		TArray<int32> Slots;         // one per part instance, in the order PoseOne produces them
@@ -115,7 +116,6 @@ private:
 	static constexpr int32 BendFirst = 14;   // custom floats 14: half the length, 15..22: the heading at eight points
 	static constexpr int32 CarFloats = 23;
 	static constexpr int32 ClipFirst = 23;   // the door layer: the door's cut, 23..25
-	struct FBend { double Half = 0.0; double Theta[9] = {}; };
 	/** Heading turned (radians, + left) at Ahead metres ahead of the body's mid; the vertex shader's sum. */
 	static double BendTheta(const FBend& B, double Ahead);
 	/** The frame of the bent body's centre line at Ahead metres ahead of its mid (the body's own frame when unbent). */
@@ -124,7 +124,7 @@ private:
 	static FWbRailFrame BentParent(const FWbRailFrame& Body, const FBend& B, double AtY);
 	/** Every slot of a body component drawn by the car master matching its own (false when they are not built). */
 	bool BendMaterials(UInstancedStaticMeshComponent* C);
-	UMaterialInterface* CarMaster(const UMaterialInterface* M);
+	UMaterialInterface* CarMaster(UMaterialInterface* M);
 	TMap<FName, TObjectPtr<UMaterialInterface>> CarMasters;   // own master's name -> car master (null: not built)
 
 	/** The body batch of vehicle V of a train: the kind's own, or one of its body_variants, the same for that wagon always. */

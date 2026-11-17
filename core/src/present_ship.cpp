@@ -55,7 +55,21 @@ double berth_slide(const Map& m, P2 c, P2 d, double hull) {
         if (fits(o)) return o;
         if (fits(-o)) return -o;
     }
-    return 0;
+    // A hull longer than the straight water in front (a long ship at a short quay on a bend): the slide that leaves the
+    // least of it over land.
+    const auto wet_count = [&](double o) {
+        int n = 0;
+        for (double t = -half; t <= half + 1e-9; t += 2.0) n += wet(m, c.x + d.x * (o + t), c.y + d.y * (o + t)) ? 1 : 0;
+        return n;
+    };
+    double best = 0;
+    int most = wet_count(0);
+    for (double o = 0.5; o <= hull * 0.5 + 1e-9; o += 0.5)
+        for (const double oo : {o, -o}) {
+            const int n = wet_count(oo);
+            if (n > most) { most = n; best = oo; }
+        }
+    return best;
 }
 
 // The slide of a hull berthed at b (berth_slide), along the quay: a quay is a row along x or y, and the berth lies just
@@ -70,7 +84,9 @@ P2 berth_offset(const Map& m, P2 b, double hull, double half_beam) {
         const double r = half_beam + 1.5;
         if (wet(m, b.x + n.x * r, b.y + n.y * r) && wet(m, b.x - n.x * r, b.y - n.y * r)) continue;
         const double o = berth_slide(m, b, d, hull);
-        if (std::fabs(o) < best_abs && (o != 0 || wet(m, b.x + d.x * (hull * 0.5 - 1), b.y + d.y * (hull * 0.5 - 1)))) {
+        bool lies_wet = o == 0;   // (no slide: it lies over water already, or nothing helps)
+        for (double t = -(hull * 0.5 - 1.0); lies_wet && t <= hull * 0.5 - 1.0 + 1e-9; t += 2.0) lies_wet = wet(m, b.x + d.x * t, b.y + d.y * t);
+        if ((o != 0 || lies_wet) && std::fabs(o) < best_abs) {
             best_abs = std::fabs(o);
             best = P2{d.x * o, d.y * o};
         }

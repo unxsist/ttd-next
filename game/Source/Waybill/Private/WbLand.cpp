@@ -817,6 +817,17 @@ double FWbLand::Height(double X, double Y) const
 			const double Start = FMath::Lerp(2.5, 0.38, double(FlatWeight(X, Y)));
 			H = FMath::Lerp(H, FMath::Max(H, double(WZ) + FMath::Min(0.26 * (double(SD) - Start), 0.30)), Hold);
 		}
+		// water (night 5): the simulation's surface is tile-shaped by the water too: a water tile's
+		// corners are dug below its surface, so a few metres up from the smoothed shore the land still fell to the water in
+		// 8 m steps (dark facets above a straight bank). On open ground near the water the land stands at least on the bank's
+		// own profile (1 in 4 from the waterline) up to 0.9 m over the water, the height of a natural bank; higher land keeps
+		// its own height, built ground and made ground are left alone.
+		if (bSmoothShore && bShore && SD > 0.0f && double(SD) < 14.0)
+		{
+			const double Keep = EdgeFade * (1.0 - double(FlatWeight(X, Y))) * (1.0 - PadHold) * (1.0 - FMath::SmoothStep(10.0, 14.0, double(SD)));
+			const double Bank = double(WZ) + FMath::Min(-0.10 + 0.26 * double(SD), 0.90);
+			if (Keep > 0.0 && Bank > H) { H = FMath::Lerp(H, Bank, Keep); }
+		}
 		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
 		return DockFill(X, Y, Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut)));   // rail; water: DockFill
 	}

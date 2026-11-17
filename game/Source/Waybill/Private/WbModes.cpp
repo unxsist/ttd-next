@@ -1,4 +1,5 @@
 #include "WbModes.h"
+#include "WbProfile.h"
 
 #include "WbAssets.h"
 #include "WbCommon.h"
@@ -1544,14 +1545,14 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		static bool bLit = false;
 		if (!bLit) { Air.SetRunways(Runways); bLit = true; }
 	}
-	Ships.Update(AllShips, GameSeconds, CameraMap);
+	{ WB_SCOPE(ModesShipsMove); Ships.Update(AllShips, GameSeconds, CameraMap); }   // perf (night 5): scopes
 	// The director's follow=ship|air (perf gate camera paths): where each one is this frame.
 	GFollowShips.Reset(); GFollowAir.Reset();
 	for (const FWbShipView& S : AllShips) { GFollowShips.Add(FVector(S.Pos.X, S.Pos.Y, S.WaterZ + 2.0)); }
 	for (const FWbAircraftView& A : AllAir) { GFollowAir.Add(A.Pos); }
-	DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
-	DrawCrew(AllShips, Terrain, Map, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
-	DrawCrowd(FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
+	{ WB_SCOPE(ModesCranes); DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5)); }
+	{ WB_SCOPE(ModesCrew); DrawCrew(AllShips, Terrain, Map, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5)); }
+	{ WB_SCOPE(ModesCrowd); DrawCrowd(FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5)); }
 	CraneClock = GameSeconds;
 	if (!FollowWhat.IsEmpty())
 	{
@@ -1584,10 +1585,10 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 		}
 	}
 	if (Terrain && CameraMap.Z > -1e8) { Air.GroundZ = Terrain->HeightAt(CameraMap.X, CameraMap.Y); }
-	Air.Update(AllAir, GameSeconds, CameraMap);
+	{ WB_SCOPE(ModesAir); Air.Update(AllAir, GameSeconds, CameraMap); }
 	DrawBridges(AllAir, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	if (Traffic) { for (const FWbTraffic::FFleetLamp& L : Traffic->GetFleetLamps()) { Lamps.Add({ L.Pos, L.Colour, L.Strength, L.Size }); } }
-	DrawLamps();
+	{ WB_SCOPE(ModesLamps); DrawLamps(); }
 	// At a stand: steps at the front door, a fuel bowser by the right wing root, a tug with three baggage carts behind the left
 	// wing (the aircraft artist's stand review). Placed in the aircraft's own frame, standing on the apron.
 	{
@@ -1774,7 +1775,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	}
 	}
 	};
-	ReadRoad(Snap);
+	{ WB_SCOPE(ModesRoad); ReadRoad(Snap); }   // perf (night 5): scopes
 #endif
 	TArray<FWbPlaced::FItem> Placed;
 	const AWbTerrain* Land = Owner ? AWbTerrain::Get(Owner) : nullptr;
@@ -1959,7 +1960,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 	}
 	if (!bDemo) { Air.SetLamps(EdgeLamps, ApproachLamps); }
 #endif
-	ReadPiles(Snap, Placed);
+	{ WB_SCOPE(ModesPiles); ReadPiles(Snap, Placed); }
 	{
 		// what the snapshot held when the set changes (a part that comes and goes is a finding for the core)
 		static int32 LastParts = -1;
@@ -1973,12 +1974,12 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			LastParts = Placed.Num();
 		}
 	}
-	Parts.Set(Placed);
+	{ WB_SCOPE(ModesPartsSet); Parts.Set(Placed); }
 #if WB_MODES_SHIPS
-	ReadWaterworks(Snap, Alpha);
+	{ WB_SCOPE(ModesWaterworks); ReadWaterworks(Snap, Alpha); }
 #endif
 #if WB_MODES_SHIPS
-	ReadShipViews(Snap, M, C, Alpha, ShipViews);
+	{ WB_SCOPE(ModesShipViews); ReadShipViews(Snap, M, C, Alpha, ShipViews); }
 #endif
 #if WB_MODES_AIR
 	for (const wb::present::AircraftView& V : Snap.aircraft)

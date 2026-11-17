@@ -717,7 +717,9 @@ bool FWbTraffic::NextStep(FCar& Car, FStep& Out)
 			if (C.bridge != 0)
 			{
 				// Onto a bridge, along it, off it: always (a bridge goes somewhere); the tile under may have no road at all.
-				if (C.bridge > M.road_bridges.size()) { continue; }
+				// night5 roads tool: a slip road's link carries its index in Map::road_links (it was checked against the
+				// bridges, so a road whose only way on is a link had no next step and its cars drove off its end, across fields).
+				if (C.move == wb::kMoveLink ? C.bridge > M.road_links.size() : C.bridge > M.road_bridges.size()) { continue; }
 				Tiles[I] = Tile;
 				W[I] = 6.0f;
 				Total += W[I];
@@ -748,7 +750,7 @@ bool FWbTraffic::NextStep(FCar& Car, FStep& Out)
 		if (Chosen < 0) { for (int32 I = List.n - 1; I >= 0; --I) { if (W[I] > 0.0f) { Chosen = I; break; } } }
 		// The walker's own step (a bridge's index and deck height kept), its class and lane from its road.
 		const wb::RoadStep& C = List.v[Chosen];
-		const wb::u16 Road = C.bridge != 0 ? M.road_bridges[C.bridge - 1u].road : M.tile(M.tile_x(C.tile), M.tile_y(C.tile)).road;
+		const wb::u16 Road = C.bridge != 0 ? (C.move == wb::kMoveLink ? M.road_links[C.bridge - 1u].road : M.road_bridges[C.bridge - 1u].road) : M.tile(M.tile_x(C.tile), M.tile_y(C.tile)).road;
 		Out = FStep();
 		Out.Tile = Tiles[Chosen];
 		Out.In = C.entry;
@@ -1272,6 +1274,28 @@ void FWbTraffic::Step(double Dt)
 			if (K >= 1 && BoxAt == INDEX_NONE && St.Bridge == 0 && Tiles.IsValidIndex(St.Tile) && IsBox(St.Tile)) { BoxAt = K; BoxLine = D - Kind.Nose - 0.6; }
 			D += St.Len;
 		}
+		// night5 roads tool: a plan that cannot go on (no way on that the traffic takes, the map's edge) ends in a stop at the
+		// end of its last step. It drove straight on past it, off the road and across the fields ("buses drive across a field").
+		{
+			double End = -Car.S;
+			for (const FStep& St : Car.Path) { End += St.Len; }
+			FStep Probe;
+			if (End < Look && Car.Path.Num() < 8 && !NextStep(Car, Probe))
+			{
+				if (End < -1.0)
+				{
+					// already past its road's end (a plan made before this rule): it starts again somewhere out of sight
+					if (Car.BoxTile != INDEX_NONE) { if (FJunctionBox* B = Boxes.Find(Car.BoxTile)) { B->Waiting.Remove(I); B->Inside.Remove(I); } Car.BoxTile = INDEX_NONE; Car.bGranted = false; }
+					if (Car.Kerb != INDEX_NONE) { KerbsTaken.Remove(Car.Kerb); Car.Kerb = INDEX_NONE; }
+					Car.State = ECar::Driving; Car.Blink = 0;
+					Car.bLimbo = !Place(Car);
+					Car.Park = 1.0f;
+					++Stats.Respawned;
+					continue;
+				}
+				Consider(End - 0.3, 0.0);
+			}
+		}
 		const bool bFirstInLane = Gap > BoxLine;
 		// The box ahead: it asks to go in when it is near and the first in its lane; until it may, the line is a stop.
 		if (BoxAt != INDEX_NONE)
@@ -1501,7 +1525,7 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 			int32 Refilled = 0;
 			if (!bFirst)
 			{
-				const auto BridgeGone = [&CM](const FStep& St) { return St.Bridge != 0 && (St.Bridge > CM.road_bridges.size() || CM.road_bridges[St.Bridge - 1u].pieces == 0); };
+				const auto BridgeGone = [&CM](const FStep& St) { return St.Bridge != 0 && (St.Core.move == wb::kMoveLink ? St.Bridge > CM.road_links.size() : (St.Bridge > CM.road_bridges.size() || CM.road_bridges[St.Bridge - 1u].pieces == 0)); };
 				for (int32 I = 0; I < Cars.Num(); ++I)
 				{
 					FCar& Car = Cars[I];

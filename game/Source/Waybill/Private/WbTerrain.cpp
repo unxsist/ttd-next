@@ -1389,6 +1389,7 @@ double AWbTerrain::OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<v
 	if (!Map || Tiles.Num() == 0) { return 0.0; }
 	for (const FIntPoint& T : Tiles) { StaleJobsIn((T.X - 3) * 8.0, (T.Y - 3) * 8.0, (T.X + 4) * 8.0, (T.Y + 4) * 8.0); }
 	Edit(*Map);
+	if (Woods) { Woods->OnTilesChanged(Tiles); }   // track (night 5): no tree grown before the track stays on it
 	const int32 Before = DirtyPlaces.Num();
 	QueuePlaces(Tiles);   // rail (chunks): shared with OnLandChunks
 	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;

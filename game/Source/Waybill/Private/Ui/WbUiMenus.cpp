@@ -17,6 +17,7 @@
 #include "WbCommon.h"
 #include "WbGameMode.h"
 #include "WbGroundCover.h"
+#include "WbRailWorld.h"
 #include "WbSimBridge.h"
 #include "WbTune.h"
 #include "WbUiSimHost.h"
@@ -1159,9 +1160,54 @@ void UWbUiSubsystem::DriftCamera(float DeltaTime)
 	}
 	// The main menu: the camera turns slowly about the county's largest town, which stands in the part of the
 	// screen the menu leaves free. A turn takes about four minutes; height and distance breathe a little.
-	const bool bFirst = !bDirectedByMenu;
+	// Night 5: when the game behind has trains running, the camera rides along with one instead, low and
+	// close, turning slowly round it; every half minute it cuts to another. The menu's foot names it.
+	bool bFirst = !bDirectedByMenu;
 	bDirectedByMenu = true;
 	DriftT += FMath::Min(DeltaTime, 0.1f);
+	{
+		const double NowS = FPlatformTime::Seconds();
+		FWbRailVehicleInfo Info;
+		const bool bHaveTrain = MenuTrain != 0xFFFFFFFFu && TrainVehicle(MenuTrain, 0, Info) && !FVector2D(Info.Position.X, Info.Position.Y).IsNearlyZero(1.0);
+		if (!bHaveTrain || NowS - MenuTrainAt > 32.0)
+		{
+			// The next train that is out on the line and moving (any out on the line when none moves).
+			TArray<const FWbVmVehicle*> Moving, Out;
+			for (const FWbVmVehicle& V : Ui->Model.Vehicles)
+			{
+				if (!V.bInWorld || V.bInDepot || V.SimTrain == 0xFFFFFFFFu || V.Kind == TEXT("bus") || V.Kind == TEXT("lorry")) { continue; }
+				(V.Speed > 15 ? Moving : Out).Add(&V);
+			}
+			const TArray<const FWbVmVehicle*>& Pool = Moving.Num() > 0 ? Moving : Out;
+			const uint32 Was = MenuTrain;
+			MenuTrain = 0xFFFFFFFFu;
+			if (Pool.Num() > 0)
+			{
+				const FWbVmVehicle* Pick = Pool[(MenuTrainPick++) % Pool.Num()];
+				MenuTrain = Pick->SimTrain;
+				const FWbVmLine* Line = Ui->Model.Line(Pick->LineId);
+				Ui->MenuCaption = Pick->Name + (Line ? TEXT(" \u00B7 ") + Line->Name : FString());
+			}
+			MenuTrainAt = NowS;
+			bFirst |= MenuTrain != Was;
+			DriftT = (MenuTrainPick % 4) * 25.0;
+		}
+		if (MenuTrain != 0xFFFFFFFFu && TrainVehicle(MenuTrain, 0, Info) && !FVector2D(Info.Position.X, Info.Position.Y).IsNearlyZero(1.0))
+		{
+			FWbCamPose Ride = AWbCameraPawn::DefaultPose();
+			Ride.Bearing = 140.0 + DriftT * 1.6;
+			Ride.Pitch = 24.0 + 2.0 * FMath::Sin(DriftT * 0.05);
+			Ride.Dist = 520.0 + 60.0 * FMath::Sin(DriftT * 0.037 + 1.0);
+			const double Rb = FMath::DegreesToRadians(Ride.Bearing);
+			const FVector2D RRight(FMath::Cos(Rb), -FMath::Sin(Rb));
+			const double RWide = 2.0 * Ride.Dist * FMath::Tan(FMath::DegreesToRadians(Ride.Fov * 0.5));
+			Ride.Look = FVector2D(Info.Position.X, Info.Position.Y) - RRight * (0.14 * RWide);
+			Ride.LookZ = Info.Position.Z;
+			Cam->SetDirected(Ride, bFirst);
+			return;
+		}
+		Ui->MenuCaption.Reset();
+	}
 	FWbCamPose Pose = AWbCameraPawn::DefaultPose();
 	Pose.Bearing = 205.0 + DriftT * 1.5;
 	Pose.Pitch = 30.0 + 3.0 * FMath::Sin(DriftT * 0.045);

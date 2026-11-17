@@ -93,7 +93,13 @@ private:
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
 		int32 Count = 0;
 		TArray<TPair<int32, FTransform>> Hidden;   // rail (depot doors): slots drawn by the door layer this frame, where they really were
+		// trains (night 5): a batch of vehicle bodies, drawn bent along the track (the car masters, car_materials.py): its
+		// instances' whole custom data (CarFloats each: the weathering, the lamps, the bend), the bend written every frame.
+		bool bBody = false;
+		bool bBent = false;
+		TArray<float> Car;
 	};
+	struct FBend { double Half = 0.0; double Theta[9] = {}; };   // trains (night 5): a body's bend (see BendTheta)
 	struct FLayout     // where one train writes its instances
 	{
 		TArray<int32> Slots;         // one per part instance, in the order PoseOne produces them
@@ -105,15 +111,38 @@ private:
 	int32 BatchOf(FName Mesh, const TArray<TPair<FName, FLinearColor>>& Tints = TArray<TPair<FName, FLinearColor>>(), int32 Look = 0);
 	void SetLampRoles(class UInstancedStaticMeshComponent* C) const;
 	/** The body and every part of one vehicle, posed: each instance handed to Out with its batch. */
-	void PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out, int32 BodyBatch = -1) const;
+	void PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out, int32 BodyBatch = -1, const FBend* Bend = nullptr) const;
+	// ---- trains (night 5): bodies bent along the track (car_materials.py; the bend: wb::present::VehiclePose::bend) ----
+	static constexpr int32 BendFirst = 14;   // custom floats 14: half the length, 15..22: the heading at eight points
+	static constexpr int32 CarFloats = 23;
+	static constexpr int32 ClipFirst = 23;   // the door layer: the door's cut, 23..25
+	/** Heading turned (radians, + left) at Ahead metres ahead of the body's mid; the vertex shader's sum. */
+	static double BendTheta(const FBend& B, double Ahead);
+	/** The frame of the bent body's centre line at Ahead metres ahead of its mid (the body's own frame when unbent). */
+	static FWbRailFrame BentAt(const FWbRailFrame& Body, const FBend& B, double Ahead);
+	/** A frame in which Child(At) is the point of the bent body that a rigid body has at At (asset space, Y behind). */
+	static FWbRailFrame BentParent(const FWbRailFrame& Body, const FBend& B, double AtY);
+	/** Every slot of a body component drawn by the car master matching its own (false when they are not built). */
+	bool BendMaterials(UInstancedStaticMeshComponent* C);
+	UMaterialInterface* CarMaster(UMaterialInterface* M);
+	/** The depot doors' master for a slot (M_AssetFade, or M_GlassFade / M_EmitFade for glass and lamps). */
+	UMaterialInterface* DoorMaster(UMaterialInterface* M);
+	TMap<FName, TObjectPtr<UMaterialInterface>> CarMasters;   // own master's name -> car master (null: not built)
+
 	/** The body batch of vehicle V of a train: the kind's own, or one of its body_variants, the same for that wagon always. */
 	int32 BodyBatchFor(const FKind& Kind, const wb::present::TrainView& View, int32 V) const;
 
-	// ---- rail (depot doors): a vehicle passing a depot's door dissolves into it, or out of it ----
-	// How much of a vehicle is there, 1 whole: by where its middle is against the doors of the depots' sheds (half its
-	// length outside: whole; half its length inside: gone). Vehicles below 1 are drawn by the door layer, a copy of the
-	// batches in a dithered master (M_AssetFade) whose custom float 12 is that amount.
+	// ---- rail (depot doors): a vehicle passing a depot's door drives in behind it, or out of it ----
+	// trains (night 5): it used to dissolve (a dither by where its middle was against the door: half the train a ghost,
+	//). Now a vehicle reaching past the door is drawn whole by the door layer, a copy of the batches in
+	// M_AssetFade (glass and lamps: M_GlassFade, M_EmitFade), cut off by a plane rail.door_cut_m inside the shed (custom
+	// floats 23..25), where the roof and the walls hide the cut; a vehicle wholly past that plane is not drawn.
 	struct FDoor { FVector2D At = FVector2D::ZeroVector; FVector2D In = FVector2D(1, 0); double Z = 0.0; uint32 Id = 0; };
+	/** The door of DepotId (the door its train is in, leaving or bound for) that the vehicle at Centre is at, or null. */
+	const FDoor* DoorAt(const FVector& Centre, double Length, uint32 DepotId) const;
+	/** How far past the door's cut (metres along the door's inward direction) a vehicle's two ends are: nearer, further. */
+	static void PastCut(const FDoor& D, const FVector& Front, const FVector& Rear, double& Near, double& Far);
+	static constexpr int32 DoorFloats = ClipFirst + 3;
 	struct FDoorBatch
 	{
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
@@ -131,17 +160,13 @@ private:
 		double Rolled = 0.0, Speed = 0.0;   // metres, and metres per real second (as drawn, at any game speed)
 		double Ahead = 0.0, Age = 0.0;
 	};
-	/**
-	 * How much of a vehicle is outside its depot's door: 1 whole, 0 gone; Away when the door is not near it. Only the
-	 * depot its train is in, leaving or bound for (a train standing at a platform beside a shed is never faded).
-	 */
-	float DoorFade(const FVector& Centre, double Length, float Away, uint32 DepotId) const;
 	void UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, double DeltaSeconds);
 	TArray<FDoor> Doors;
 	TArray<FDoorBatch> DoorBatches;
 	TObjectPtr<UMaterialInterface> FadeBase = nullptr;
 	bool bFadeLooked = false;
 	TArray<double> VehicleLength;     // per vehicle (as Bodies), metres
+	TArray<FBend> VehicleBend;        // per vehicle (as Bodies): its bend this frame (zero: drawn rigid)
 	TArray<uint8> VehicleOut;         // per vehicle: 1 the simulation has it on the map, 0 it is still inside its depot
 	TMap<uint32, FGhost> Ghosts;
 	TMap<uint32, FGhost> NearDoor;    // trains on the map near a door last frame: the ghost of one starts from it

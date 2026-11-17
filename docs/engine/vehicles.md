@@ -70,4 +70,19 @@ Not built yet: logo lights (no dusk in the game yet), heat shimmer, radial engin
 | `variants` | `[{"slot": "m_paint_po", "colors": ["#8a3a24", ...]}]`: look k paints every listed slot in its k-th colour (modulo its list), one look per vehicle like `body_variants` (the two multiply) |
 | anchors `exhaust_*` (no `smoke` anchor) | a diesel's exhaust: a thin dark breath at idle, a grey-black gout pulling away |
 
+**Bodies bend along the track (trains, night 5).** A vehicle body is drawn bent along the track under it, so it lies on
+the rails from end to end on a kink's tight fillet (radius 7 to 30 m; a rigid 25 m coach stood metres off them) and its
+couplings meet the next vehicle's. The core gives each vehicle the track's frame at its mid length and the track's heading
+at nine points along it (`wb::present::VehiclePose::mid`, `bend`); the vertex shader of the car masters (`M_AssetCar`,
+`M_AssetCarNoSnow`, `M_GlassCar`, `M_EmitCar`, built by `game/Tools/Editor/car_materials.py`) turns every vertex by its
+place along the body; the game swaps each slot of a body batch to the car master matching its own master. Parts the body
+carries (pantographs, loads, bogie pivots) are posed where the bent body has their anchor. What the art must keep: the
+body's origin at mid length on the centre line at rail top, its length along Y (as now), and every slot on one of `M_Asset`,
+`M_AssetNoSnow`, `M_Glass`, `M_Emit` (a body with any other master is drawn rigid, all of it). Tune `rail.bend_cars 0`
+draws rigid bodies (the old pose, on the chord between the guides).
+
+**Depot doors.** A vehicle driving into or out of a depot is drawn whole, cut off by a vertical plane `rail.door_cut_m`
+(2.5 m) inside the shed's door, where the roof and walls hide the cut (the door layer: `M_AssetFade`, custom floats 23..25);
+a vehicle wholly past it is not drawn. It used to dissolve in a dither from half its length outside the door.
+
 Planned: doors at platforms, lit saloon glass once the game has a dusk.

@@ -217,8 +217,9 @@ public:
 	void FillR(const FWbRect& R, const FWbCol& C, const FVector4f& Radii);
 	/** A border inside the rectangle. Width in device pixels when bDevicePx (hairlines), else reference pixels. */
 	void Stroke(const FWbRect& R, const FWbCol& C, float Radius = 0.0f, float Width = 1.0f, bool bDevicePx = true);
-	/** CSS box-shadow outside the rectangle: offset, blur radius, colour. */
-	void Shadow(const FWbRect& R, const FWbShadowLayer& Layer);
+	/** CSS box-shadow outside the rectangle: offset, blur radius, colour. Radius: the box's corner radius (the shadow
+	    is cut out under the rounded shape only). */
+	void Shadow(const FWbRect& R, const FWbShadowLayer& Layer, float Radius = 0.0f);
 	/** The world behind the rectangle, blurred (CSS backdrop-filter: blur). */
 	void Blur(const FWbRect& R, float Radius, float Sigma);
 	/** Text with its baseline at Y. Returns the width in reference pixels. Align 0: X is the left edge;

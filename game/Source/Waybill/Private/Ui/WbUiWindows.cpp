@@ -27,7 +27,7 @@ namespace
 	TArray<FString> Wrap(FWbDraw& D, const FString& Text, const FWbFont& F, float MaxW, float FirstIndent = 0.0f)
 	{
 		TArray<FString> Words, Out;
-		Text.ParseIntoArray(Words, TEXT(" "), true);
+		WbT(Text).ParseIntoArray(Words, TEXT(" "), true);      // night 5: translated whole, then wrapped
 		FString Line;
 		float Limit = MaxW - FirstIndent;
 		for (const FString& Word : Words)
@@ -483,7 +483,10 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 	if (!bCapture) { SwapAlpha = FMath::Clamp(float((Now - Win.SwapAt) * 1000.0 / 120.0), 0.0f, 1.0f); }
 	if (SwapAlpha < 1.0f) { D.PushXf(FVector2f::ZeroVector, 1.0f, FVector2f::ZeroVector, SwapAlpha); }
 	// A window is as tall as its content up to the screen height minus 100; beyond that the body scrolls.
-	const float MaxBody = (MaxWindowH > 0.0f ? MaxWindowH : H - TopH - 70.0f) - HeadH - 2.0f;
+	// Night 5 (the train panel ran under the dock): a window ends above the dock's stack and the mini-map;
+	// what does not fit scrolls.
+	const float Floor = bPlaced ? WindowFloor(Win.X, Wd) : H - 12.0f;
+	const float MaxBody = FMath::Max(120.0f, FMath::Min(MaxWindowH > 0.0f ? MaxWindowH : H - TopH - 70.0f, Floor - (TopH + 6.0f))) - HeadH - 2.0f;
 	const bool bScroll = Win.ContentH > MaxBody + 0.5f;
 	const FWbRect Body(X, Y + HeadH, Wd, MaxBody);
 	if (bScroll)
@@ -528,16 +531,18 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 				else { break; }
 			}
 		}
-		// Direction J2: a window that stands over the dock's columns ends above the dock and its cards.
-		if (!bFlatBackground && Win.X < DockRect.R() + 8.0f && Win.X + Win.W > DockRect.X - 8.0f && Win.Y + Win.H > CardsTop - 8.0f)
-		{
-			Win.Y = FMath::Max(TopH + 6.0f, CardsTop - 8.0f - Win.H);
-		}
+		// Direction J2: a window that stands over the dock's columns ends above the dock and its cards (night 5: above the
+		// whole bottom stack and the mini-map, see WindowFloor).
+		const float NewFloor = WindowFloor(Win.X, Win.W);
+		if (Win.Y + Win.H > NewFloor) { Win.Y = FMath::Max(TopH + 6.0f, NewFloor - Win.H); }
 		Win.OpenedAt = Now;
 	}
 	else
 	{
 		PlaceWindow(Win, Win.X, Win.Y);
+		// Night 5: every frame, not only when it opens: a window never runs under the dock, the strip or off the screen.
+		const float NowFloor = WindowFloor(Win.X, Win.W);
+		if (Win.Y + Win.H > NowFloor && DragWin != Win.Id) { Win.Y = FMath::RoundToFloat(FMath::Max(TopH + 6.0f, NowFloor - Win.H)); }
 	}
 
 	D.FillHole(Hole);
@@ -711,14 +716,16 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		Y += 8.0f;
 		Ico(StateIcon(V->State), L, Y + 4.0f, 16.0f, StateColour(V->State));
 		const bool bLost = V->State == TEXT("lost");
+		float StateExtra = 0.0f;
 		if (bLost)
 		{
 			// Night 4: a lost train says so in red, with the way to the gap.
 			const FString GapLabel = WbT(TEXT("Show the gap"));
 			const float Bw = BtnWidth(GapLabel, TEXT("why"));
-			D.PushClip(FWbRect(L + 24.0f, Y, Inner - 24.0f - Bw - 8.0f, 24.0f));
-			RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Neg);
-			D.PopClip();
+			// Night 5 ("...kan de volgende halte niet bereiken: het" ran out of the panel): the sentence wraps.
+			const TArray<FString> StateLines = Wrap(D, V->StateText, FWbFont::W(600, 13.0f), Inner - 24.0f - Bw - 8.0f);
+			for (int32 k = 0; k < StateLines.Num(); ++k) { RowText(D, L + 24.0f, Y + 18.0f * k, 24.0f, StateLines[k], FWbFont::W(600, 13.0f), P->Neg); }
+			StateExtra = 18.0f * FMath::Max(0, StateLines.Num() - 1);
 			const FWbTip Tg{ TEXT("Show the gap"), FString(), TEXT("Takes the camera to where the track between this train and its next stop breaks.") };
 			Mark(TEXT("showgap"), FWbRect(Rr - Bw, Y, Bw, 24.0f));
 			if (Btn(MakeId(Win.Id, 140), FWbRect(Rr - Bw, Y, Bw, 24.0f), GapLabel, TEXT("why"), EWbBtn::Primary, &Tg))
@@ -731,12 +738,12 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		else
 		{
 			const float EtaW = V->Eta.IsEmpty() ? 0.0f : D.TextW(V->Eta, Small) + 10.0f;
-			D.PushClip(FWbRect(L, Y, Rr - EtaW - L, 24.0f));
-			RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Text);
-			D.PopClip();
+			const TArray<FString> StateLines = Wrap(D, V->StateText, FWbFont::W(600, 13.0f), Rr - EtaW - L - 24.0f);
+			for (int32 k = 0; k < StateLines.Num(); ++k) { RowText(D, L + 24.0f, Y + 18.0f * k, 24.0f, StateLines[k], FWbFont::W(600, 13.0f), P->Text); }
+			StateExtra = 18.0f * FMath::Max(0, StateLines.Num() - 1);
 			RowTextRight(D, Rr, Y, 24.0f, V->Eta, Small, P->Text2);
 		}
-		Y += 24.0f + 6.0f;
+		Y += 24.0f + 6.0f + StateExtra;
 		{
 			int32 Cars = 0;
 			float Fixed = 0.0f;
@@ -834,9 +841,12 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				{
 					const float From = KeyX + D.TextW(K, Body) + 8.0f;
 					if (RightX - D.TextW(V, Val) >= From) { D.Text(RightX, Base, V, Val, C, 1.0f); return; }
-					D.PushClip(FWbRect(From, Ry, FMath::Max(0.0f, RightX - From), 22.0f));
-					D.Text(From, Base, V, Val, C);
-					D.PopClip();
+					// Night 5 ("Harrier power ca", "£11,2" were cut): a smaller face first, then the end of the words as "…".
+					const FWbFont Smaller = FWbFont::W(500, 11.0f);
+					if (RightX - D.TextW(V, Smaller) >= From) { D.Text(RightX, Base - 1.0f, V, Smaller, C, 1.0f); return; }
+					FString Cut = WbT(V);
+					while (Cut.Len() > 2 && D.TextW(Cut + TEXT("\u2026"), Smaller) > RightX - From) { Cut.LeftChopInline(1); }
+					D.Text(From, Base - 1.0f, Cut.TrimEnd() + TEXT("\u2026"), Smaller, C);
 				};
 				D.Text(L, Base, Rows[i].K1, Body, P->Text2);
 				Value(L, Rows[i].K1, V1x + Fr, Rows[i].V1, Rows[i].C1);
@@ -908,9 +918,13 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				D.Fill(FWbRect(Sx - 4.0f, Y + 3.0f, 8.0f, 8.0f), P->PaneFlat, 4.0f);
 				D.Stroke(FWbRect(Sx - 4.0f, Y + 3.0f, 8.0f, 8.0f), Lc, 4.0f, 2.0f, false);
 			}
+			// Night 5: from the last stop the train runs back to the first; the dot slides back along the
+			// bar instead of running on past its end.
+			const int32 FromI = FMath::Clamp(V->Leg, 0, RouteStops.Num() - 1);
+			const int32 NextI = FromI + 1 < RouteStops.Num() ? FromI + 1 : 0;
 			if (V->bLegKnown)
 			{
-				const float Pos = Rx + Rw * (float(V->Leg) + V->LegPos) / float(N);
+				const float Pos = Rx + Rw * FMath::Clamp(FMath::Lerp(float(FromI), float(NextI), V->LegPos) / float(N), 0.0f, 1.0f);
 				D.Fill(FWbRect(Pos - 9.0f, Y - 2.0f, 18.0f, 18.0f), Lc, 9.0f);
 				D.Fill(FWbRect(Pos - 8.0f, Y - 1.0f, 16.0f, 16.0f), P->PaneFlat, 8.0f);
 				D.Fill(FWbRect(Pos - 6.0f, Y + 1.0f, 12.0f, 12.0f), P->Text, 6.0f);
@@ -918,13 +932,13 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			Y += 14.0f + 2.0f;
 			for (int32 i = 0; i < RouteStops.Num(); ++i)
 			{
-				const bool bNext = i == V->Leg + 1;
+				const bool bNext = i == NextI;
 				const FWbFont F = FWbFont::W(bNext ? 600 : 400, 11.0f);
 				// justify-content: space-between
 				float Total = 0.0f;
-				for (int32 j = 0; j < RouteStops.Num(); ++j) { Total += D.TextW(RouteStops[j], FWbFont::W(j == V->Leg + 1 ? 600 : 400, 11.0f)); }
+				for (int32 j = 0; j < RouteStops.Num(); ++j) { Total += D.TextW(RouteStops[j], FWbFont::W(j == NextI ? 600 : 400, 11.0f)); }
 				float Before = 0.0f;
-				for (int32 j = 0; j < i; ++j) { Before += D.TextW(RouteStops[j], FWbFont::W(j == V->Leg + 1 ? 600 : 400, 11.0f)); }
+				for (int32 j = 0; j < i; ++j) { Before += D.TextW(RouteStops[j], FWbFont::W(j == NextI ? 600 : 400, 11.0f)); }
 				const float Gap = RouteStops.Num() > 1 ? (Rw - Total) / float(RouteStops.Num() - 1) : 0.0f;
 				D.Text(Rx + Before + Gap * i, Y + 1.0f + 11.0f, RouteStops[i], F, bNext ? P->Text : P->Text2);
 			}
@@ -957,7 +971,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			const FWbCol Lc = Theme.Line(Line->Colour);
 			for (int32 i = 0; i < Line->Stops.Num(); ++i)
 			{
-				const bool bOn = i == V->Leg + 1;
+				const bool bOn = i == (V->Leg + 1 < Line->Stops.Num() ? V->Leg + 1 : 0);
 				const float Top = i > 0 ? 1.0f : 0.0f;
 				if (bOn)
 				{
@@ -1145,6 +1159,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			}
 		}
 		// Its line: another one at any time (a stopped train goes out on it).
+		float LineRowExtra = 0.0f;
 		TArray<FString> Names;
 		int32 At = INDEX_NONE;
 		for (int32 i = 0; i < Model.Lines.Num(); ++i) { Names.Add(Model.Lines[i].Name); if (Model.Lines[i].Id == V->LineId) { At = i; } }
@@ -1152,8 +1167,12 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		{
 			float Lw = 0.0f;
 			for (const FString& N : Names) { Lw = FMath::Max(Lw, D.TextW(N, FWbFont::W(500, 12.0f))); }
-			Lw = FMath::Min(FMath::RoundToFloat(Lw + 9.0f + 8.0f + 12.0f + 9.0f), FMath::Min(170.0f, X + Wd - 8.0f - Bx));      // never over the buttons
-			const FWbRect Sr(X + Wd - 8.0f - Lw, By, Lw, 26.0f);
+			// Night 5 ("Lynport - Star" was cut): when the line's name does not fit beside the buttons, it gets its own row.
+			const float Need = FMath::RoundToFloat(FMath::Min(Lw + 9.0f + 8.0f + 12.0f + 9.0f, 240.0f));
+			const bool bOwnRow = Need > X + Wd - 8.0f - Bx;
+			Lw = bOwnRow ? Wd - 16.0f : Need;
+			const FWbRect Sr(bOwnRow ? X + 8.0f : X + Wd - 8.0f - Lw, bOwnRow ? By + 32.0f : By, Lw, 26.0f);
+			if (bOwnRow) { LineRowExtra = 32.0f; }
 			if (At == INDEX_NONE) { Names.Insert(TEXT("No line"), 0); At = 0; }
 			int32 Pick = At;
 			if (Select(MakeId(Win.Id, 133), Sr, Names, Pick) && Pick != At)
@@ -1164,7 +1183,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			if (Hover(Sr)) { Tip(Sr, FWbTip{ TEXT("Its line"), FString(), TEXT("Move it to another line: it heads for that line's next stop.") }); }
 		}
 		if (A.Type != EWbAct::None) { Act(A); }
-		Y += 41.0f;
+		Y += 41.0f + LineRowExtra;
 		return Y - Y0;
 	}
 	// ---- .win-foot ----
@@ -1595,7 +1614,7 @@ float FWbUi::BuildTown(FWbWindow& Win, float X, float Y0, float Wd)
 					const FWbRect R(X, Y, Wd, 26.0f);
 					bool bHover = false, bHeld = false;
 					if (Click(MakeId(Win.Id, 800 + i), R, &bHover, &bHeld)) { Open(TEXT("town"), F.To); }
-					if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); Tip(R, FWbTip{ F.FromName + TEXT(" to ") + F.ToName, FString(), F.Why + TEXT(" Click to open ") + F.ToName + TEXT("."), FString(), 1 }); }
+					if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); Tip(R, FWbTip{ F.FromName + TEXT(" \u2192 ") + F.ToName, FString(), F.Why + TEXT(" Click to open ") + F.ToName + TEXT("."), FString(), 1 }); }
 					const FWbCol Dot = F.State == 2 ? P->Warn : F.State == 1 ? P->Accent : P->Text3;
 					D.Fill(FWbRect(L + 4.0f, Y + 10.0f, 7.0f, 7.0f), Dot, 3.5f);
 					RowText(D, L + 20.0f, Y, 26.0f, F.ToName, FWbFont::W(500, 13.0f), P->Text);

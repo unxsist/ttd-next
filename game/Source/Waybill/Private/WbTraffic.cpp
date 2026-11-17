@@ -2445,8 +2445,10 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	const FVector Origin = WbRail::Origin();
 	// Engine A (night 3): on a road bridge's deck the traffic drives at the deck, not on the river under it.
 	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : (Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0) + CrossingRiseOn(Net, Q.X, Q.Y); };
-	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 600.0f);
-	const double LampsWithin = FWbTune::Get().F(TEXT("traffic.lamps_m"), 450.0f);
+	// popin (night 5): wheels went on and off at 600 m, right at the game's view of a city
+	// (a wheel there is 20 pixels through the long lens); now 1,500 m (8 pixels), brake lights and indicators 1,000 m.
+	const double WheelsWithin = FWbTune::Get().F(TEXT("traffic.wheels_m"), 1500.0f);
+	const double LampsWithin = FWbTune::Get().F(TEXT("traffic.lamps_m"), 1000.0f);
 	const FVector2D Cam(CamMap.X, CamMap.Y);
 	FleetLamps.Reset();
 	LampClock = Clock;

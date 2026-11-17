@@ -209,6 +209,10 @@ private:
 	int32 ScriptNext = 0;
 	void LoadScript(const FString& Path);
 	void RunScript();
+public:
+	/** trains (night 5): one -railscript line (without its time) run now, e.g. from a shot list's "at <t> cmd wb.Script SendToDepot $train3 -1". */
+	void ScriptNow(const FString& Line);
+private:
 
 	TArray<TWeakObjectPtr<class UStaticMeshComponent>> BorePanels;
 	TWeakObjectPtr<class AWbObjects> MapObjects;   // the game's object renderer: it draws the signals a map places

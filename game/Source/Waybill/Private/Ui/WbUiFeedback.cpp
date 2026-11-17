@@ -471,7 +471,7 @@ void UWbUiSubsystem::PaintFeedback()
 	const int32 Rows = Fb.Boxes.Num();
 	const float Ph = 92.0f + Row + 8.0f + (Rows > 0 ? 18.0f + Rows * (Row + 4.0f) : 22.0f) + 46.0f;
 	Fb.PanelRect = FWbRect(Px, Py, Pw, Ph);
-	D.Shadow(Fb.PanelRect, FWbShadowLayer{ 0.0f, 8.0f, 28.0f, FWbCol(0, 0, 0, 0.35f) });
+	D.Shadow(Fb.PanelRect, FWbShadowLayer{ 0.0f, 8.0f, 28.0f, FWbCol(0, 0, 0, 0.35f) }, 12.0f);
 	D.Fill(Fb.PanelRect, P.PaneOver, 12.0f);
 	float Y = Py + 12.0f;
 	D.TextBox(Px + 14.0f, Y, 18.0f, TEXT("Note"), FWbFont::W(600, 14.0f), P.Text);

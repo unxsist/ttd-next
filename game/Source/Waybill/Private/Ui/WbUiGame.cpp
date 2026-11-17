@@ -866,7 +866,9 @@ void UWbUiSubsystem::ApplyClock(const wb::Snapshot& S)
 		if (!C.name.empty()) { M.Company.Name = Str(C.name); }
 		if (!C.unlimited) { M.Company.Balance = C.money; }
 		// A sandbox company keeps no accounts: in the running game the top bar then shows no money at all.
-		if (Mode == 2) { M.Company.bMoneyKnown = !C.unlimited; M.Company.YearChange = 0; }
+		// Night 5: the month's result is read with the books (8 a second);
+		// zeroing it here, every frame, made the green note under the balance blink on and off.
+		if (Mode == 2) { M.Company.bMoneyKnown = !C.unlimited; }
 		break;
 	}
 }
@@ -1707,9 +1709,14 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 		}
 }
 	// The undo key: whether it can, and if not the simulation's reason (asked twice a second).
+	// Night 5 (perf measured it: a plan of the undo costs about 30 ms on the 32 km region, every 15 reads): asked again
+	// only when the world changed, the player did something (UndoCheckIn = 0), or after about 20 s.
+	const FString UndoKey = FString::Printf(TEXT("%u-%u-%u"), Ms.land_revision, Ms.track_revision, Ms.meta_revision);
+	if (UndoKey != UndoAskedFor) { UndoCheckIn = 0; }
 	if (--UndoCheckIn <= 0)
 	{
-		UndoCheckIn = 15;
+		UndoCheckIn = 160;
+		UndoAskedFor = UndoKey;
 		wb::Command Undo = wb::cmd::undo();
 		Undo.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(Undo);
@@ -2143,6 +2150,20 @@ void UWbUiSubsystem::UpdateWorld()
 	if (bModelDue)
 	{
 		{ WB_SCOPE(UiApplyReal); if (Mode == 2) { ApplyReal(*S); ApplyLap(TEXT("End")); ++ApplyCalls; SayWhatWasBuilt(); } else { ApplyDemo(*S); } }
+		if (Mode == 2 && S->map)
+		{
+			// Night 5: does track join the first two rail stations? The guide says the train runs only then. Found
+			// again when the track or the stations change.
+			uint32 Ids[2] = { 0u, 0u };
+			int32 Found = 0;
+			for (const FWbVmStation& St : Ui->Model.Stations) { if (St.Platforms > 0 && Found < 2) { Ids[Found++] = uint32(FCString::Atoi64(*St.Id.Mid(1))); } }
+			const FString JoinKey = Found < 2 ? FString() : FString::Printf(TEXT("%u-%u-%llu"), Ids[0], Ids[1], (unsigned long long)S->map->track_revision);
+			if (JoinKey != WS->GuideJoinKey)
+			{
+				WS->GuideJoinKey = JoinKey;
+				Ui->GuideRailJoin = Found < 2 ? -1 : FWbUiSimHost::StationsJoin(*S, Ids[0], Ids[1]) ? 1 : 0;
+			}
+		}
 		ModelReadAt = NowS; bModelDirty = false; LastModelPlaces = WS->BuiltFor;
 		{ WB_SCOPE(UiThings); UpdateThings(); }
 	}

@@ -270,6 +270,9 @@ private:
 	int32 RegionYear = 1935;     // scripts: "toolline sample", a stand-in line for review shots
 	int32 AutosaveMonth = -1;     // the economy month the last autosave (or the start) was at
 	double DriftT = 0.0;
+	uint32 MenuTrain = 0xFFFFFFFFu;     // night 5: the train the main menu's camera rides along with
+	double MenuTrainAt = -1000.0;
+	int32 MenuTrainPick = 0;
 	FString ThumbFor;             // the saved game whose picture the next screenshot is (no interface on it)
 	bool bThumbPending = false;
 	bool bDirectedByMenu = false;
@@ -301,6 +304,7 @@ private:
 	int32 XClickRelease = 0;
 	int32 WaitForFrames = 0;
 	int32 UndoCheckIn = 0;        // frames until the undo key's plan is asked again
+	FString UndoAskedFor;         // night 5: the land, track and line revisions it was last asked for
 	double FlowsReadAt = -100.0;  // night 3: when the demand flows were last read from a snapshot
 	FKey XClickButton;
 	FString PerfName;

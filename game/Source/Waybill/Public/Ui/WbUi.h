@@ -525,6 +525,18 @@ public:
 	float SnackTop = 0.0f;             // a snack's top edge (above the strip or the cards)
 	float CardsShow = 0.0f;            // the cards' motion, 0 put away .. 1 up
 	FWbRect MiniRect;                  // the mini-map (its layer buttons stand left of it)
+	// Night 5 : one stack at the bottom centre, from the dock up: the cards, the tool's
+	// strip (as tall as it needs, StripH), the side profile, then a snack and the guide's tip. StackTop is the top of
+	// everything under the snack; BottomBand covers the whole stack, and no window or world callout goes into it.
+	float StripH = 38.0f;              // the tool strip's height as last drawn
+	bool bProfileUp = false;           // the side profile was drawn last frame (it stands over the strip)
+	float ProfileH = 118.0f;
+	float StackTop = 0.0f;
+	FWbRect StripRect, ProfileRect;    // as last drawn (W = 0: not drawn)
+	FWbRect GuideRect, SnackRect;      // the guide's card (or chip) and the snack as last drawn
+	FWbRect BottomBand;
+	/** The lowest a window's bottom may come at this X and width: above the dock's stack, above the mini-map, on screen. */
+	float WindowFloor(float X, float Wd) const;
 	FWbRect DockRect = FWbRect(900.0f, 1080.0f, 640.0f, 52.0f);   // the dock as last drawn
 	FString DockOpen;                  // the dock category whose cards are up: rail, road, water, air, land; empty: none
 	void LayoutHud();
@@ -630,6 +642,7 @@ public:
 	FString GuideJoinsLive;             // how the drag in hand meets existing track ("joins the line"), or empty
 	FString GuideLastJoins;             // the same, kept from the last frame that had a plan (read when the plan is handed in)
 	int32 GuideLoopDrags = 0;           // track drags handed in that branched off or joined existing track (a passing loop's ends)
+	int32 GuideRailJoin = -1;           // night 5: track joins the first two rail stations (1), does not (0), not known (-1)
 	void DrawGuide(float BarTop);
 	void DrawGuideWorld();
 	/** Scripts and the settings switch: the guide on or off for good, and back to its first step. */
@@ -653,6 +666,8 @@ public:
 	int32 HoverFlow = INDEX_NONE;
 	struct FDemandCard { FString Key; double At = 0.0; };   // the flow whose card is open ("from>to") and when it opened
 	TOptional<FDemandCard> DemandCard;
+	FString MenuCaption;               // night 5: what the world behind the main menu shows ("Train 12 · Lynport – Stanford")
+	FString DemandFocusWas;            // night 5: the place whose flows the demand map shows (its card is open)
 	void RefreshDemandStandIn();
 	void DrawDemand();
 	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);
@@ -799,6 +814,11 @@ bool bCanSave = false;              // the game can write and read a saved game
 		struct FDot { FVector2f P; int32 Colour = 12; bool bSelected = false; };
 		TArray<FDot> Dots;
 		bool bValid = false;
+		// Night 5: it shows the land round the camera, SpanM across
+		// (the wheel over it zooms out to the whole map and back); while the button is down it holds still under the pointer.
+		float SpanM = 8000.0f;
+		FVector2f Origin = FVector2f::ZeroVector;
+		bool bHeldOrigin = false;
 	} Mini;
 
 	// ---- statistics and the hand test's questions ----

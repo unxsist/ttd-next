@@ -74,6 +74,13 @@ namespace
 				{ EGuideNow::Rest, TEXT("Now a station on the track in {B}.") },
 				{ EGuideNow::InHand, TEXT("Point at the track in {B} and click. The track has to reach it: lay more first if it does not.") },
 				{ EGuideNow::Done, TEXT("Two stations: now somewhere to keep trains.") } } },
+			// Night 5 (the first line ended with the train stuck at a gap): the track must join both stations
+			// before the guide goes on to the train.
+			{ TEXT("join"), TEXT("first"), TEXT("tool:track"), TEXT("rail"), EGuideWorld::Stations, {
+				{ EGuideNow::Rest, TEXT("Your track does not join the stations in {A} and {B} yet: lay track across the gap.") },
+				{ EGuideNow::InHand, TEXT("Drag from the loose end of your track to the other loose end: the strip says when it joins.") },
+				{ EGuideNow::More, TEXT("Still a gap between {A} and {B}: drag from one loose end to the other.") },
+				{ EGuideNow::Done, TEXT("The track joins both stations.") } } },
 			{ TEXT("depot"), TEXT("first"), TEXT("tool:depot"), TEXT("rail"), EGuideWorld::StationA, {
 				{ EGuideNow::Rest, TEXT("Build a depot beside the track: trains are bought there.") },
 				{ EGuideNow::InHand, TEXT("Point just beside the track and click; the door faces the track. {turn} turns it.") },
@@ -319,7 +326,7 @@ void FWbUi::DrawGuideWorld()
 			BeginSurface(Id, R);
 			bool bHover = false;
 			const bool bClicked = Click(Id, R, &bHover);
-			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L, 13.0f); }
 			D.Fill(R, P->Accent.MulA(bHover ? 1.0f : 0.92f), 13.0f);
 			// The arrow, pointing the way.
 			const FVector2f Ac(R.X + 14.0f, R.Y + 13.0f), Side(-Dir.Y, Dir.X);
@@ -338,7 +345,7 @@ void FWbUi::DrawGuideWorld()
 		const float Cw = FMath::CeilToFloat(10.0f + Tw + 10.0f);
 		const float Lift = M.Thing != 0 && LabelShown(M.Thing) ? 30.0f + 8.0f : 12.0f;     // above the place's own label when it shows
 		const FWbRect R(FMath::RoundToFloat(Foot.X - Cw * 0.5f), FMath::RoundToFloat(Foot.Y - Lift - 22.0f - 2.0f * Pulse), Cw, 22.0f);
-		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0, 0, 0, 0.35f) });
+		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0, 0, 0, 0.35f) }, 4.0f);
 		D.Fill(R, P->Accent, 4.0f);
 		// The notch under it, pointing down at the place.
 		const float Nx = R.X + R.W * 0.5f;
@@ -349,6 +356,7 @@ void FWbUi::DrawGuideWorld()
 
 void FWbUi::DrawGuide(float BarTop)
 {
+	GuideRect = FWbRect();      // night 5: set where the card or its chip is drawn (part of the bottom band)
 	if (!Guide.IsValid()) { Guide = MakeShared<FWbGuide>(); }
 	FWbGuide& G = *Guide;
 	if (!G.bLoaded) { G.Load(); }
@@ -447,7 +455,8 @@ void FWbUi::DrawGuide(float BarTop)
 		if (Id == TEXT("station.b")) { return C.RailStations >= 2 || C.bRailLine; }
 		if (Id == TEXT("depot")) { return C.RailDepots >= 1 || C.RailVehicles > 0; }
 		if (Id == TEXT("buy")) { return C.RailVehicles > 0 || (Editing && Editing->Mode == TEXT("rail")); }
-		if (Id == TEXT("line")) { return C.bRailRuns; }
+		if (Id == TEXT("join")) { return GuideRailJoin != 0 || C.bRailEarns; }
+		if (Id == TEXT("line")) { return C.bRailRuns && GuideRailJoin != 0; }
 		if (Id == TEXT("earn")) { return C.bRailEarns; }
 		if (Id == TEXT("loop")) { return G.LoopBase >= 0 && GuideLoopDrags - G.LoopBase >= 1; }
 		if (Id == TEXT("signals")) { return G.SignalBase >= 0 && FMath::Max(GuideSignals, 0) - G.SignalBase >= 2; }
@@ -639,7 +648,7 @@ void FWbUi::DrawGuide(float BarTop)
 			if (V.State != TEXT("lost")) { continue; }
 			TipId.Reset();
 			Kicker = WB_GUIDE_T(TEXT("Your train is stuck"));
-			Text = (V.StateText.IsEmpty() ? WB_GUIDE_T(TEXT("It cannot get through: the track does not connect.")) : V.StateText) + TEXT(" ") + WB_GUIDE_T(TEXT("Lay track across the gap and it sets off by itself."));
+			Text = (V.StateText.IsEmpty() ? WB_GUIDE_T(TEXT("It cannot get through: the track does not connect.")) : WbT(V.StateText) + TEXT(".")) + TEXT(" ") + WB_GUIDE_T(TEXT("Lay track across the gap and it sets off by itself."));
 			Key.Reset(); Lit.Reset(); Do = TEXT("gap:") + V.Id;
 			G.Markers.Reset();
 			for (const FWbWorldThing& T : Things) { if (T.Type == 2 && T.OpenKey == V.Id) { G.Markers.Add({ T.Anchor, T.MapPos, WB_GUIDE_T(TEXT("Stuck")), T.Id, T.Text }); } }
@@ -668,7 +677,9 @@ void FWbUi::DrawGuide(float BarTop)
 	const bool bStrip = !Tool.IsEmpty() || !LineEdit.IsEmpty();
 	// One place, whether a tool is in hand or not: a card that jumps when its own click takes the tool lands its old
 	// spot under the pointer on the strip, whose tooltip then covers it.
-	float Base = BarTop - 8.0f - 38.0f - 6.0f;
+	// Night 5: the guide's card stands on top of the bottom stack (the strip, two rows high, and the profile), never on it.
+	float Base = BarTop - 8.0f - 66.0f - 6.0f;
+	if (bStrip) { Base = FMath::Min(Base, StackTop - 6.0f); }
 	if (Snack.bOn) { Base = FMath::Min(Base, SnackTop - 8.0f); }      // above a snack ("Road depot built ..."), never under it
 	(void)bStrip;
 	const FWbFont FK = FWbFont::Tight(10.0f, 0.04f), FT = FWbFont::W(500, 14.0f), FB = FWbFont::W(500, 12.0f);
@@ -680,6 +691,7 @@ void FWbUi::DrawGuide(float BarTop)
 		const float Wd = FMath::CeilToFloat(10.0f + 16.0f + 6.0f + D.TextW(Lbl, FB) + 10.0f);
 		const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Base - 26.0f, Wd, 26.0f);
 		const uint32 Id = MakeId(TEXT("guide.chip"));
+		GuideRect = R;
 		BeginSurface(Id, R);
 		bool bHover = false;
 		const bool bClicked = Click(Id, R, &bHover);
@@ -708,6 +720,7 @@ void FWbUi::DrawGuide(float BarTop)
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Base - Ht, Wd, Ht);
 	if (Show < 1.0f) { D.PushXf(FVector2f(0.0f, 4.0f * (1.0f - Show)), 1.0f, FVector2f::ZeroVector, Show); }
 	const uint32 Id = MakeId(TEXT("guide"));
+	GuideRect = R;
 	BeginSurface(Id, R);
 	bool bHover = false, bHeld = false;
 	const FWbRect CloseR(R.R() - 6.0f - 24.0f, R.Y + 13.0f, 24.0f, 24.0f);

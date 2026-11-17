@@ -42,7 +42,7 @@ namespace
 	TArray<FString> WrapText(FWbDraw& Dl, const FString& Text, const FWbFont& F, float MaxW)
 	{
 		TArray<FString> Words, Out;
-		Text.ParseIntoArray(Words, TEXT(" "), true);
+		WbT(Text).ParseIntoArray(Words, TEXT(" "), true);      // night 5: translated whole, then wrapped
 		FString Line;
 		for (const FString& Word : Words)
 		{
@@ -332,7 +332,7 @@ bool FWbUi::Slider(uint32 Id, const FWbRect& R, int32& Value, int32 Min, int32 M
 	if (T > 0.0f) { D.Fill(FWbRect(Track.X, Track.Y, Track.W * T, 4.0f), P->Accent, 2.0f); }
 	const float Rad = 6.0f * (bCapture ? 1.0f : Anim(MakeId(Id, 7u), bDrag ? 1.25f : bHover ? 1.15f : 1.0f, 320.0f));
 	const float Cx = R.X + R.W * T, Cy = R.Y + 8.0f;
-	D.Shadow(FWbRect(Cx - Rad, Cy - Rad, Rad * 2.0f, Rad * 2.0f), FWbShadowLayer{ 0.0f, 1.0f, 3.0f, FWbCol(0, 0, 0, 0.4f) });
+	D.Shadow(FWbRect(Cx - Rad, Cy - Rad, Rad * 2.0f, Rad * 2.0f), FWbShadowLayer{ 0.0f, 1.0f, 3.0f, FWbCol(0, 0, 0, 0.4f) }, Rad);
 	D.Fill(FWbRect(Cx - Rad - 1.0f, Cy - Rad - 1.0f, Rad * 2.0f + 2.0f, Rad * 2.0f + 2.0f), P->EdgeLo, Rad + 1.0f);
 	D.Fill(FWbRect(Cx - Rad, Cy - Rad, Rad * 2.0f, Rad * 2.0f), P->Text, Rad);
 	const bool bChanged = New != Value;
@@ -423,101 +423,165 @@ bool FWbUi::Field(uint32 Id, const FWbRect& R, FString& Value, const TCHAR* Plac
 
 void FWbUi::DrawMainMenu()
 {
+	// Night 5: no panel. The living world
+	// fills the screen (the camera rides along with a train of the newest game, WbUiMenus.cpp DriftCamera); a soft dark
+	// wash from the left edge carries the logo and one clean column of large rows; the foot says what is on screen.
 	if (MainAt < -50.0) { MainAt = Now + 0.25; }      // a moment for the world to be there first
 	const bool bTop = Screens.Num() == 0;
 	const FWbRect Full(0.0f, 0.0f, W, H);
-	// The whole screen is the menu's: nothing in the world behind it answers the pointer.
 	BeginSurface(MakeId(TEXT("mainmenu")), Full);
-	// Direction J2: the menu is one floating graphite panel down the left side, rounded, no border.
-	const FWbRect Col(10.0f, 10.0f, 390.0f, H - 20.0f);
-	Pane(Col, false, 14.0f, true);
-	// Each part slides in from the left, one after the other (menu-in: 420 ms, 40 ms apart).
+	// ---- the wash: dark at the left edge, gone by about a third of the screen; a little at the foot and the top
+	{
+		// Nested layers that all start at the edge, each a little wider and as faint as the others: no seams between
+		// strips (side-by-side strips doubled up on their shared device pixel and showed as fine vertical lines).
+		const float Reach = FMath::Clamp(W * 0.42f, 620.0f, 1100.0f);
+		const int32 N = 40;
+		const float A = 1.0f - FMath::Pow(1.0f - 0.80f, 1.0f / N);
+		for (int32 k = 1; k <= N; ++k)
+		{
+			const float Wk = Reach * (1.0f - FMath::Pow(float(k) / N, 1.0f / 1.8f));
+			if (Wk > 1.0f) { D.Fill(FWbRect(0.0f, 0.0f, Wk, H), FWbCol(0.035f, 0.038f, 0.045f, A)); }
+		}
+		const int32 M = 16;
+		const float Ab = 1.0f - FMath::Pow(1.0f - 0.42f, 1.0f / M), At = 1.0f - FMath::Pow(1.0f - 0.28f, 1.0f / M);
+		for (int32 k = 1; k <= M; ++k)
+		{
+			const float Hb = 140.0f * (1.0f - FMath::Sqrt(float(k) / M)), Ht = 90.0f * (1.0f - FMath::Sqrt(float(k) / M));
+			if (Hb > 1.0f) { D.Fill(FWbRect(0.0f, H - Hb, W, Hb), FWbCol(0.02f, 0.022f, 0.026f, Ab)); }
+			if (Ht > 1.0f) { D.Fill(FWbRect(0.0f, 0.0f, W, Ht), FWbCol(0.02f, 0.022f, 0.026f, At)); }
+		}
+	}
 	auto Arrive = [&](float DelayMs)
 	{
-		const float T = bCapture ? 1.0f : FMath::Clamp(float((Now - MainAt) * 1000.0 - DelayMs) / 420.0f, 0.0f, 1.0f);
+		const float T = bCapture ? 1.0f : FMath::Clamp(float((Now - MainAt) * 1000.0 - DelayMs) / 520.0f, 0.0f, 1.0f);
 		const float E = Theme.Ease(TEXT("ease-out"), T);
-		D.PushXf(FVector2f(-10.0f * (1.0f - E), 0.0f), 1.0f, FVector2f::ZeroVector, E);
+		D.PushXf(FVector2f(-14.0f * (1.0f - E), 0.0f), 1.0f, FVector2f::ZeroVector, E);
 	};
+	const float L = FMath::RoundToFloat(FMath::Clamp(W * 0.035f, 56.0f, 120.0f));      // the column's left edge
+	const float ColW = 440.0f;
+	// ---- the logo and the line under it
+	float Y = FMath::RoundToFloat(FMath::Clamp(H * 0.09f, 64.0f, 140.0f));
 	Arrive(0.0f);
 	if (UTexture2D* Logo = BrandLogo())
 	{
-		// brand: the logo across the column (its art is 2.25 : 1), above the rule
-		const float LogoW = 340.0f, LogoH = FMath::RoundToFloat(LogoW * float(Logo->GetSizeY()) / float(FMath::Max(Logo->GetSizeX(), 1)));
-		D.Image(Logo, FWbRect(30.0f, 214.0f - LogoH, LogoW, LogoH));
+		const float LogoW = 430.0f, LogoH = FMath::RoundToFloat(LogoW * float(Logo->GetSizeY()) / float(FMath::Max(Logo->GetSizeX(), 1)));
+		D.Image(Logo, FWbRect(L - 10.0f, Y, LogoW, LogoH));
+		Y += LogoH + 10.0f;
 	}
 	else
 	{
-		Ico(TEXT("logo"), 30.0f, 152.0f, 52.0f, P->AccentText);
-		D.TextBox(98.0f, 156.0f, 30.0f, TEXT("FREIGHTBOUND"), FWbFont::W(600, 24.0f, 0.10f), P->Text);   // the game's name (2026-11-16)
-		D.TextBox(98.0f, 190.0f, 16.0f, TEXT("1850 \u2013 2050"), FWbFont::W(400, 11.0f), P->Text3);
-	}
-	HLine(20.0f, 226.0f, 359.0f, P->Line);
-	D.PopXf();
-	Arrive(60.0f);
-	{
-		// Two lines that break where the sentence does, not a word left on its own.
-		D.TextBox(30.0f, 243.0f, 19.0f, TEXT("A living model railway you run as a business,"), FWbFont::W(400, 13.0f), P->Text2);
-		D.TextBox(30.0f, 262.0f, 19.0f, TEXT("from 1850 to 2050."), FWbFont::W(400, 13.0f), P->Text2);
+		D.TextBox(L, Y, 44.0f, TEXT("FREIGHTBOUND"), FWbFont::W(700, 38.0f, 0.18f), P->Text);
+		Y += 54.0f;
 	}
 	D.PopXf();
+	Arrive(70.0f);
+	D.TextBox(L, Y, 22.0f, TEXT("A living model railway you run as a business,"), FWbFont::W(400, 15.0f), P->Text.MulA(0.78f));
+	D.TextBox(L, Y + 22.0f, 22.0f, TEXT("from 1850 to 2050."), FWbFont::W(400, 15.0f), P->Text.MulA(0.78f));
+	D.PopXf();
+	Y += 22.0f * 2.0f + FMath::Clamp(H * 0.05f, 28.0f, 72.0f);
 
-	struct FItem { int32 Code; FString Label, Sub, Key; bool bPrimary; bool bDisabled; UTexture* Thumb; };
+	// ---- the rows
+	struct FItem { int32 Code; FString Label, Sub, Key; bool bDisabled; };
 	TArray<FItem> Items;
 	const bool bHave = Saves.Num() > 0;
 	if (bHave)
 	{
 		const FWbSaveInfo& S = Saves[0];
-		const FString Line = S.Date + TEXT(" · ") + S.Company + (S.bMoneyKnown ? TEXT(" · ") + WbFmt::Money(S.Money) : FString());
-		Items.Add({ 1, TEXT("Continue"), FString::Join(WrapText(D, Line, FWbFont::W(400, 11.0f), 200.0f), TEXT("\n")), TEXT("Enter"), true, false, S.Thumb.Get() });
+		Items.Add({ 1, TEXT("Continue"), S.Date + TEXT(" · ") + S.Company + (S.bMoneyKnown ? TEXT(" · ") + WbFmt::Money(S.Money) : FString()), TEXT("Enter"), false });
 	}
-	Items.Add({ 2, TEXT("New game"), bHave ? FString() : FString(TEXT("The county of Marlvale, or a new one made from a seed.")), bHave ? TEXT("N") : TEXT("Enter"), !bHave, false, nullptr });
-	Items.Add({ 3, TEXT("Load game"), bHave ? FString::Printf(TEXT("%d saved %s"), Saves.Num(), Saves.Num() == 1 ? TEXT("game") : TEXT("games")) : FString(), TEXT("L"), false, !bHave, nullptr });
-	Items.Add({ 0, FString(), FString(), FString(), false, false, nullptr });
-	Items.Add({ 4, TEXT("Settings"), FString(), TEXT("S"), false, false, nullptr });
-	Items.Add({ 5, TEXT("Credits"), FString(), TEXT("C"), false, false, nullptr });
-	Items.Add({ 6, TEXT("Quit to desktop"), FString(), TEXT("Q"), false, false, nullptr });
+	Items.Add({ 2, TEXT("New game"), FString(), bHave ? TEXT("N") : TEXT("Enter"), false });
+	Items.Add({ 3, TEXT("Load game"), bHave ? FString::Printf(TEXT("%d saved %s"), Saves.Num(), Saves.Num() == 1 ? TEXT("game") : TEXT("games")) : FString(), TEXT("L"), !bHave });
+	Items.Add({ 0, FString(), FString(), FString(), false });
+	Items.Add({ 4, TEXT("Settings"), FString(), TEXT("S"), false });
+	Items.Add({ 5, TEXT("Credits"), FString(), TEXT("C"), false });
+	Items.Add({ 6, TEXT("Quit to desktop"), FString(), TEXT("Q"), false });
 	if (bTop) { ListIds.Reset(); }
-	float Y = 295.0f;
 	int32 Do = bTop ? ListDo : 0;
 	if (bTop) { ListDo = 0; }
 	for (int32 i = 0; i < Items.Num(); ++i)
 	{
 		const FItem& It = Items[i];
-		Arrive(120.0f + 40.0f * float(i));
-		if (It.Code == 0)
-		{
-			HLine(22.0f, Y + 4.0f, 355.0f, P->Line);
-			Y += 9.0f + 2.0f;
-			D.PopXf();
-			continue;
-		}
-		const float Ht = It.bPrimary ? 64.0f : It.Sub.IsEmpty() || It.bDisabled ? 38.0f : 43.0f;
-		const FWbRect R(20.0f, Y, 359.0f, Ht);
+		Arrive(140.0f + 45.0f * float(i));
+		if (It.Code == 0) { Y += 18.0f; D.PopXf(); continue; }
+		const bool bContinue = It.Code == 1;
+		const float Ht = bContinue ? 92.0f : 46.0f;
+		const FWbRect R(L - 18.0f, Y, ColW + 18.0f, Ht);
 		if (bTop && !It.bDisabled) { ListIds.Add(It.Code); }
 		const bool bFocus = bTop && !It.bDisabled && ListFocus == ListIds.Num() - 1;
-		if (BigItem(MakeId(MakeId(TEXT("main.item")), uint32(It.Code)), R, It.Label, It.Sub, *It.Key, It.bPrimary, nullptr, It.Thumb, 16.0f, It.bDisabled) && bTop) { Do = It.Code; }
-		if (bFocus) { D.Stroke(R.Inset(-2.0f), P->Accent, 6.0f, 2.0f, false); }
-		D.PopXf();
-		Y += Ht + 2.0f;
-	}
-	Arrive(420.0f);
-	HLine(20.0f, H - 41.0f, 359.0f, P->Line);
-	D.TextBox(30.0f, H - 28.0f, 16.0f, Version, FWbFont::W(400, 11.0f), P->Text3);
-	// Night 4: the language at the foot of the first screen, each in its own name, one click (also in Settings).
-	{
-		float Lx = 359.0f + 20.0f;
-		const TArray<TPair<FString, FString>>& Langs = WbLanguages();
-		for (int32 l = Langs.Num() - 1; l >= 0; --l)
+		const uint32 Id = MakeId(MakeId(TEXT("main.item")), uint32(It.Code));
+		bool bHover = false, bHeld = false;
+		Marks.Add(It.Label, R);
+		if (!It.bDisabled && Click(Id, R, &bHover, &bHeld) && bTop) { Do = It.Code; }
+		const float Hv = bCapture ? (bFocus ? 1.0f : 0.0f) : Anim(Id, (bHover || bFocus) ? 1.0f : 0.0f, 140.0f);
+		const float Dim = It.bDisabled ? 0.38f : 1.0f;
+		// under the pointer: a faint wash and the accent bar sliding in at the left; the words move a little right
+		if (Hv > 0.001f)
 		{
-			const FWbFont Fl = FWbFont::W(WbLanguage() == Langs[l].Key ? 600 : 400, 11.0f);
-			FString Shown;
+			D.Fill(R, FWbCol(1.0f, 1.0f, 1.0f, 0.06f * Hv), 10.0f);
+			D.Fill(FWbRect(R.X, R.Y + 10.0f, 3.0f, (R.H - 20.0f) * Hv), P->Accent, 1.5f);
+		}
+		const float Tx = L + 8.0f * Hv;
+		if (bContinue)
+		{
+			float X = Tx;
+			if (UTexture* Thumb = Saves[0].Thumb.Get())
+			{
+				const FWbRect Tr(X, R.Y + 10.0f, 128.0f, 72.0f);
+				D.Shadow(Tr, FWbShadowLayer{ 0.0f, 3.0f, 10.0f, FWbCol(0, 0, 0, 0.45f) }, 6.0f);
+				D.Image(Thumb, Tr, FWbCol(1, 1, 1, 1), CoverUV(16.0f / 9.0f, 128.0f / 72.0f), FVector4f(6, 6, 6, 6), true);
+				D.Stroke(Tr, FWbCol(1, 1, 1, 0.14f + 0.3f * Hv), 6.0f, 1.0f, true);
+				X += 128.0f + 18.0f;
+			}
+			D.TextBox(X, R.Y + 16.0f, 32.0f, It.Label, FWbFont::W(600, 26.0f), FWbCol::Mix(P->Text, P->AccentText, Hv).MulA(Dim));
+			const TArray<FString> SubLines = WrapText(D, It.Sub, FWbFont::W(400, 13.0f), R.R() - X - 70.0f);
+			float Sy = R.Y + 50.0f;
+			for (int32 k = 0; k < SubLines.Num() && k < 2; ++k) { D.TextBox(X, Sy, 18.0f, SubLines[k], FWbFont::W(400, 13.0f), P->Text.MulA(0.66f)); Sy += 18.0f; }
+		}
+		else
+		{
+			const FWbFont Fi = FWbFont::W(500, 21.0f);
+			const float Lw = D.TextBox(Tx, R.Y + 9.0f, 28.0f, It.Label, Fi, FWbCol::Mix(P->Text.MulA(0.92f), P->Text, Hv).MulA(Dim));
+			if (!It.Sub.IsEmpty()) { D.TextBox(Tx + Lw + 14.0f, R.Y + 15.0f, 18.0f, It.Sub, FWbFont::W(400, 13.0f), P->Text.MulA(0.5f * Dim)); }
+		}
+		if (!It.Key.IsEmpty() && !It.bDisabled)
+		{
+			const float Kw = KeyChipWidth(It.Key);
+			D.PushXf(FVector2f::ZeroVector, 1.0f, FVector2f::ZeroVector, 0.45f + 0.55f * Hv);
+			KeyChip(R.R() - 14.0f - Kw, R.Y + (R.H - 15.0f) * 0.5f, It.Key);
+			D.PopXf();
+		}
+		D.PopXf();
+		Y += Ht + 4.0f;
+	}
+	// ---- the foot: version and language at the left, what the world behind shows at the right
+	Arrive(480.0f);
+	{
+		const float Fy = H - 44.0f;
+		const FWbFont Ff = FWbFont::W(400, 12.0f);
+		float Lx = L + D.TextBox(L, Fy, 18.0f, Version, Ff, P->Text.MulA(0.45f)) + 22.0f;
+		const TArray<TPair<FString, FString>>& Langs = WbLanguages();
+		for (int32 l = 0; l < Langs.Num(); ++l)
+		{
+			const bool bOn = WbLanguage() == Langs[l].Key;
+			const FWbFont Fl = FWbFont::W(bOn ? 600 : 400, 12.0f);
 			const float Tw = D.TextW(Langs[l].Value, Fl);
-			Lx -= Tw + 12.0f;
-			const FWbRect Lr(Lx, H - 30.0f, Tw + 8.0f, 20.0f);
+			const FWbRect Lr(Lx - 6.0f, Fy - 2.0f, Tw + 12.0f, 22.0f);
 			bool bLh = false;
 			Mark(TEXT("lang:") + Langs[l].Key, Lr);
-			if (Click(MakeId(MakeId(TEXT("main.lang")), uint32(l)), Lr, &bLh) && WbLanguage() != Langs[l].Key) { Set.Language = l; SettingsChanged(2); }
-			D.TextBox(Lr.X + 4.0f, Lr.Y + 2.0f, 16.0f, Langs[l].Value, Fl, WbLanguage() == Langs[l].Key ? P->AccentText : bLh ? P->Text : P->Text3);
+			if (Click(MakeId(MakeId(TEXT("main.lang")), uint32(l)), Lr, &bLh) && !bOn) { Set.Language = l; SettingsChanged(2); }
+			if (bOn) { D.Fill(Lr, FWbCol(1, 1, 1, 0.08f), 11.0f); }
+			D.TextBox(Lx, Fy, 18.0f, Langs[l].Value, Fl, bOn ? P->AccentText : bLh ? P->Text : P->Text.MulA(0.55f));
+			Lx += Tw + 18.0f;
+		}
+		if (!MenuCaption.IsEmpty())
+		{
+			// a small live dot, then the caption ("Train 12 · Lynport – Stanford · 1 jul 2000")
+			const FWbFont Fc = FWbFont::W(500, 12.0f);
+			const float Cw = D.TextW(MenuCaption, Fc);
+			const float Cx = W - 40.0f - Cw;
+			const float Pulse = bCapture ? 1.0f : 0.6f + 0.4f * FMath::Sin(float(Now) * 2.4f);
+			D.Fill(FWbRect(Cx - 16.0f, Fy + 5.0f, 8.0f, 8.0f), P->Pos.MulA(Pulse), 4.0f);
+			D.TextBox(Cx, Fy, 18.0f, MenuCaption, Fc, P->Text.MulA(0.72f));
 		}
 	}
 	D.PopXf();

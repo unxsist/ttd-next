@@ -2896,10 +2896,16 @@ void AWbBuild::BuildGhost()
 		const double W = FMath::Max(0.22, Px * 2.5), S = FMath::Max(1.6, Px * 14.0);   // about 14 pixels across, 2.5 thick
 		const auto Ring = [&](const FIntPoint& N, double Size, const FLinearColor& C)
 		{
+			// Night 5: a four-sided handle read as a stray tile outline;
+			// a round ring reads as the pointer's.
 			const FVector2D P = NodeXY(N.X, N.Y);
 			const double Z = GroundAt(P.X, P.Y) + 0.3;
-			const FVector2D K[4] = { FVector2D(Size, 0.0), FVector2D(0.0, Size), FVector2D(-Size, 0.0), FVector2D(0.0, -Size) };
-			for (int32 i = 0; i < 4; ++i) { Box(FVector(P.X + K[i].X, P.Y + K[i].Y, Z), FVector(P.X + K[(i + 1) & 3].X, P.Y + K[(i + 1) & 3].Y, Z), W, 0.14, C); }
+			constexpr int32 Segs = 14;
+			for (int32 i = 0; i < Segs; ++i)
+			{
+				const double A0 = 2.0 * PI * i / Segs, A1 = 2.0 * PI * (i + 1) / Segs;
+				Box(FVector(P.X + Size * FMath::Cos(A0), P.Y + Size * FMath::Sin(A0), Z), FVector(P.X + Size * FMath::Cos(A1), P.Y + Size * FMath::Sin(A1), Z), W, 0.14, C);
+			}
 		};
 		if (State.bDragging)
 		{
@@ -3122,10 +3128,13 @@ void AWbBuild::BuildGhost()
 		}
 		if (MinX <= MaxX && !bBad && State.bOk)   // a refused place draws no reach (a red frame over the view said nothing)
 		{
-			const int32 Reach = ReachTiles;
-			const double X0 = (MinX - Reach) * 8.0, X1 = (MaxX + Reach + 1) * 8.0, Y0 = (MinY - Reach) * 8.0, Y1 = (MaxY + Reach + 1) * 8.0;
-			const double Wd = FMath::Max(0.35, MetresPerPixel() * 2.5);
-			const FLinearColor Col = bBad ? Faded(ColBad, 0.45f) : FLinearColor(0.55f, 0.86f, 1.0f, 0.55f);
+			// Night 5: the outline goes round the station itself; how many
+			// houses and people it reaches is said in the strip. build.catchment_reach 1 brings the reach's square back.
+			const int32 Reach = FWbTune::Get().F(TEXT("build.catchment_reach"), 0.0f) > 0.5f ? ReachTiles : 0;
+			const double Pad = Reach > 0 ? 0.0 : 1.5;
+			const double X0 = (MinX - Reach) * 8.0 - Pad, X1 = (MaxX + Reach + 1) * 8.0 + Pad, Y0 = (MinY - Reach) * 8.0 - Pad, Y1 = (MaxY + Reach + 1) * 8.0 + Pad;
+			const double Wd = FMath::Max(0.35, MetresPerPixel() * (Reach > 0 ? 2.5 : 2.0));
+			const FLinearColor Col = bBad ? Faded(ColBad, 0.45f) : FLinearColor(0.55f, 0.86f, 1.0f, Reach > 0 ? 0.55f : 0.9f);
 			const auto Side = [&](const FVector2D& A, const FVector2D& B)
 			{
 				const int32 N = FMath::Max(1, FMath::RoundToInt32(FVector2D::Distance(A, B) / 8.0));
@@ -4345,9 +4354,11 @@ void AWbBuild::DrawSnapMarks()
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	const FIntPoint C(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
 	TMap<FIntPoint, TPair<int32, double>> Nodes;   // node -> pieces touching it, their height there
-	for (int32 TY = C.Y - 8; TY <= C.Y + 8; ++TY)
+	// Night 5: the pieces are counted two tiles beyond the marked
+	// square, or track crossing the square's edge looked like a loose end there.
+	for (int32 TY = C.Y - 10; TY <= C.Y + 10; ++TY)
 	{
-		for (int32 TX = C.X - 8; TX <= C.X + 8; ++TX)
+		for (int32 TX = C.X - 10; TX <= C.X + 10; ++TX)
 		{
 			if (!Map.has_tile(TX, TY)) { continue; }
 			const wb::Tile& T = Map.tile(TX, TY);
@@ -4369,10 +4380,15 @@ void AWbBuild::DrawSnapMarks()
 	for (const TPair<FIntPoint, TPair<int32, double>>& N : Nodes)
 	{
 		if (N.Value.Key != 1) { continue; }
+		if (FMath::Abs(N.Key.X * 0.5 - C.X - 0.5) > 8.0 || FMath::Abs(N.Key.Y * 0.5 - C.Y - 0.5) > 8.0) { continue; }
 		const FVector2D P = NodeXY(N.Key.X, N.Key.Y);
 		const double Z = N.Value.Value + 0.5;
-		const FVector2D K[4] = { FVector2D(S, 0.0), FVector2D(0.0, S), FVector2D(-S, 0.0), FVector2D(0.0, -S) };
-		for (int32 i = 0; i < 4; ++i) { Box(FVector(P.X + K[i].X, P.Y + K[i].Y, Z), FVector(P.X + K[(i + 1) & 3].X, P.Y + K[(i + 1) & 3].Y, Z), W, 0.12, Faded(ColSnap, 0.7f)); }
+		constexpr int32 Segs = 10;      // round, as the pointer's ring: a square read as a stray tile outline
+		for (int32 i = 0; i < Segs; ++i)
+		{
+			const double A0 = 2.0 * PI * i / Segs, A1 = 2.0 * PI * (i + 1) / Segs;
+			Box(FVector(P.X + S * FMath::Cos(A0), P.Y + S * FMath::Sin(A0), Z), FVector(P.X + S * FMath::Cos(A1), P.Y + S * FMath::Sin(A1), Z), W, 0.12, Faded(ColSnap, 0.7f));
+		}
 	}
 }
 

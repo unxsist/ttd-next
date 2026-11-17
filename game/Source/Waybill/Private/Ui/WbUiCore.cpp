@@ -603,11 +603,12 @@ void FWbDraw::Stroke(const FWbRect& R, const FWbCol& C, float Radius, float Widt
 	Cmd.R = R; Cmd.C = C; Cmd.Radii = FVector4f(Radius, Radius, Radius, Radius); Cmd.P0 = Width; Cmd.P1 = bDevicePx ? 1.0f : 0.0f;
 }
 
-void FWbDraw::Shadow(const FWbRect& R, const FWbShadowLayer& Layer)
+void FWbDraw::Shadow(const FWbRect& R, const FWbShadowLayer& Layer, float Radius)
 {
 	if (!bShadows || Layer.C.A <= 0.0f) { return; }
 	FCmd& Cmd = Add(EType::Shadow);
 	Cmd.R = R; Cmd.C = Layer.C; Cmd.P0 = Layer.X; Cmd.P1 = Layer.Y; Cmd.P2 = Layer.Blur;
+	Cmd.Radii = FVector4f(Radius, Radius, Radius, Radius);
 }
 
 void FWbDraw::Blur(const FWbRect& R, float Radius, float Sigma)
@@ -700,8 +701,20 @@ namespace
 		return 0.5f * (std::erf((X - A) * K) - std::erf((X - B) * K));
 	}
 
-	void WbShadowAxis(float S0, float S1, float P0, float P1, float Sigma, TArray<float>& Out)
+	void WbShadowAxis(float S0, float S1, float P0, float P1, float Sigma, TArray<float>& Out, float Round = 0.0f)
 	{
+		// Night 5: a rounded box keeps no shadow only inside its rounded shape; its corner squares get fine cells
+		// so the arc can be cut out (before, the square corners stayed shadow-free and showed as a pale box).
+		if (Round > 1.0f)
+		{
+			const int32 Fine = FMath::Clamp(FMath::CeilToInt32(Round / 1.5f), 4, 24);
+			for (int32 i = 1; i < Fine; ++i)
+			{
+				const float T = float(i) / Fine;
+				Out.Add(P0 + Round * T); Out.Add(P1 - Round * T);
+			}
+			Out.Add(P0 + Round); Out.Add(P1 - Round);
+		}
 		const float Ext = 3.0f * Sigma;
 		const int32 Steps = 12;
 		const float Mid = 0.5f * (S0 + S1);
@@ -816,22 +829,37 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
 			const float Sigma = FMath::Max(0.5f, Cmd.P2 * S * 0.5f);
 			const float OffX = Cmd.P0 * S, OffY = Cmd.P1 * S;
+			const float Round = FMath::Min(Cmd.Radii.X * S * Xf.Scale, 0.5f * FMath::Min(X1 - X0, Y1 - Y0));
 			TArray<float> Xs, Ys;
-			WbShadowAxis(X0 + OffX, X1 + OffX, X0, X1, Sigma, Xs);
-			WbShadowAxis(Y0 + OffY, Y1 + OffY, Y0, Y1, Sigma, Ys);
+			WbShadowAxis(X0 + OffX, X1 + OffX, X0, X1, Sigma, Xs, Round);
+			WbShadowAxis(Y0 + OffY, Y1 + OffY, Y0, Y1, Sigma, Ys, Round);
 			TArray<float> Fx, Fy;
 			for (float X : Xs) { Fx.Add(WbShadowProfile(X, X0 + OffX, X1 + OffX, Sigma)); }
 			for (float Y : Ys) { Fy.Add(WbShadowProfile(Y, Y0 + OffY, Y1 + OffY, Sigma)); }
+			// How much shadow shows at a point: none inside the box's rounded shape (a pane is see-through), all outside.
+			const float Cx = 0.5f * (X0 + X1), Cy = 0.5f * (Y0 + Y1), Hx = 0.5f * (X1 - X0) - Round, Hy = 0.5f * (Y1 - Y0) - Round;
+			auto Outside = [&](float X, float Y)
+			{
+				if (Round <= 1.0f) { return 1.0f; }
+				const float Qx = FMath::Abs(X - Cx) - Hx, Qy = FMath::Abs(Y - Cy) - Hy;
+				const float Dist = FMath::Sqrt(FMath::Square(FMath::Max(Qx, 0.0f)) + FMath::Square(FMath::Max(Qy, 0.0f))) + FMath::Min(FMath::Max(Qx, Qy), 0.0f) - Round;
+				return FMath::Clamp(Dist + 1.0f, 0.0f, 1.0f);
+			};
+			auto InCorner = [&](float X, float Y) { return Round > 1.0f && FMath::Abs(X - Cx) > Hx && FMath::Abs(Y - Cy) > Hy; };
 			TArray<FSlateVertex> Verts;
 			TArray<SlateIndex> Indices;
+			TArray<float> Mask;
 			Verts.Reserve(Xs.Num() * Ys.Num());
+			Mask.Reserve(Xs.Num() * Ys.Num());
 			const float Alpha = Cmd.C.A * Xf.Alpha;
 			const FSlateRenderTransform Identity;
 			for (int32 j = 0; j < Ys.Num(); ++j)
 			{
 				for (int32 i = 0; i < Xs.Num(); ++i)
 				{
-					const FColor Col(uint8(FMath::RoundToInt(Cmd.C.R * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.G * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.B * 255.0f)), uint8(FMath::Clamp(FMath::RoundToInt(Fx[i] * Fy[j] * Alpha * 255.0f), 0, 255)));
+					const float M = Outside(Xs[i], Ys[j]);
+					Mask.Add(M);
+					const FColor Col(uint8(FMath::RoundToInt(Cmd.C.R * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.G * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.B * 255.0f)), uint8(FMath::Clamp(FMath::RoundToInt(Fx[i] * Fy[j] * M * Alpha * 255.0f), 0, 255)));
 					Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(Xs[i], Ys[j]) + Origin, WhiteUV, Col));
 				}
 			}
@@ -840,9 +868,14 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			{
 				for (int32 i = 0; i + 1 < Nx; ++i)
 				{
-					const float Cx = 0.5f * (Xs[i] + Xs[i + 1]), Cy = 0.5f * (Ys[j] + Ys[j + 1]);
-					if (Cx > X0 && Cx < X1 && Cy > Y0 && Cy < Y1) { continue; }   // a shadow is never drawn under its own box
+					const float Mx = 0.5f * (Xs[i] + Xs[i + 1]), My = 0.5f * (Ys[j] + Ys[j + 1]);
 					const SlateIndex V0 = SlateIndex(j * Nx + i), V1 = V0 + 1, V2 = SlateIndex((j + 1) * Nx + i), V3 = V2 + 1;
+					if (Mx > X0 && Mx < X1 && My > Y0 && My < Y1)
+					{
+						// A shadow is never drawn under its own box; in a rounded corner only outside the arc.
+						if (!InCorner(Mx, My)) { continue; }
+						if (Mask[V0] + Mask[V1] + Mask[V2] + Mask[V3] <= 0.0f) { continue; }
+					}
 					Indices.Add(V0); Indices.Add(V1); Indices.Add(V3);
 					Indices.Add(V0); Indices.Add(V3); Indices.Add(V2);
 				}

@@ -14,7 +14,7 @@
 // Tune keys (and the settings: see.mode is the Interface tab's row, see.all the J key):
 //   see.mode 0 round the pointer while a tool is in hand (the default), 1 always round the pointer, 2 never
 //   see.all 1 every building in view;  see.focus 1 also round the middle of the screen while zoomed in under see.focus_dist
-//   see.keep_m (3.2) the ground floor kept;  see.min_m (11) a building lower than this is never cut (a town of houses
+//   see.keep_m (3.2) the ground floor kept;  see.min_m (15, was 11) a building lower than this is never cut (a town of houses
 //   stays whole: they hide little, and cut open they read as ruins)
 //   see.radius (0.05 of the camera's distance, see.radius_min 14 to see.radius_max 80 m) round the pointer
 //   see.down_s (0.45) and see.up_s (0.7) the cut's glide;  see.hold_s (0.4) how long it stays once not wanted
@@ -251,7 +251,9 @@ void AWbObjects::UpdateCutaway(float DeltaTime)
 
 	// ---- which buildings stand in the way (not every frame: when the view or the pointer moved, at most ten a second)
 	const double KeepM = T.F(TEXT("see.keep_m"), 3.2f);
-	const double MinM = T.F(TEXT("see.min_m"), 11.0f);
+	// popin (night 5): 15 m (it was 11): houses, terraces and three-storey flats with their chimneys stay whole; the cut is
+	// for blocks and towers that hide a street.
+	const double MinM = T.F(TEXT("see.min_m"), 15.0f);
 	const double Hold = T.F(TEXT("see.hold_s"), 0.4f);
 	const FVector PointerNow = Discs.Num() > 0 ? Discs[0].P : FVector::ZeroVector;
 	const uint32 Sig = HashCombineFast(GetTypeHash(Discs.Num()), HashCombineFast(GetTypeHash(bView), GetTypeHash(S.PlanTiles.Num())));
@@ -285,7 +287,9 @@ void AWbObjects::UpdateCutaway(float DeltaTime)
 						if (!bKind) { continue; }   // a tree or a hedge (its building, if any, comes first in its cell or adds it below)
 						G = &Groups.Add(Ref.SimId);
 					}
-					G->TopZ = FMath::Max(G->TopZ, double(Ref.Top));
+					// popin (night 5): the height is the building's own, not its
+					// garden trees' (a cottage under a 15 m lime counted as a tall building and was cut while the pointer passed)
+					if (bKind || T.F(TEXT("see.tree_height"), 0.0f) > 0.5f) { G->TopZ = FMath::Max(G->TopZ, double(Ref.Top)); }
 					if (bKind)
 					{
 						G->bBuilding = true;

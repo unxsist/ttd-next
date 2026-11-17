@@ -6,6 +6,7 @@
 #include "WbGround.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
+#include "WbViewArea.h"
 
 #include "Async/Async.h"
 #include "Async/ParallelFor.h"
@@ -624,11 +625,32 @@ void AWbGroundCover::Tick(float DeltaTime)
 	const double Fov = PC->PlayerCameraManager->GetFOVAngle();
 	// Metres per pixel, per metre of distance from the camera: what "how large on screen" is measured in.
 	const double PxPerM = 2.0 * FMath::Tan(FMath::DegreesToRadians(Fov * 0.5)) / FMath::Max(ViewX, 1);
+	// popin (night 5): the plants are grown within cover.stream_max (1,000 m) of the camera, but each sinks into the ground
+	// only at its own size on screen (M_GroundCover, up to 3 km away through the long lens): zooming out past 1 km every
+	// plant in the picture went at once. Now, as the middle of the picture nears that reach, the size the plants are
+	// told (GroundPx) grows, so they sink one by one, each at its own moment, and are all down before the reach ends.
+	// cover.fade 0: the old way.
+	double Sink = 1.0;
+	if (bStream && Terrain && FWbTune::Get().F(TEXT("cover.fade"), 1.0f) > 0.5f)
+	{
+		const AWbTerrain* Ter = Terrain;
+		const FWbViewArea Area = FWbViewArea::Now(GetWorld(), [Ter](double X, double Y) { return Ter->HeightAt(X, Y); });
+		if (Area.bValid)
+		{
+			const double Reach = FWbTune::Get().F(TEXT("cover.stream_max_m"), 1000.0f);
+			const double LookD = Area.MPerPx / FMath::Max(PxPerM, 1e-9);   // the camera's distance to the middle of the picture
+			float MaxPx = 0.0f;
+			for (int32 P = 0; P < PlantCount; ++P) { MaxPx = FMath::Max(MaxPx, Plants[P].MaxPx); }
+			// all down at the picture's far edge (a tenth further than its middle through the long lens) by 0.85 of the reach
+			const double Need = FMath::Max(1.0, double(MaxPx) / (Reach * 0.85 * 1.1 * FMath::Max(PxPerM, 1e-9)));
+			Sink = FMath::Lerp(1.0, Need, FMath::SmoothStep(Reach * FWbTune::Get().F(TEXT("cover.fade_from"), 0.65f), Reach * 0.85, LookD));
+		}
+	}
 	if (SeasonCollection)
 	{
 		if (UMaterialParameterCollectionInstance* P = GetWorld()->GetParameterCollectionInstance(SeasonCollection))
 		{
-			P->SetScalarParameterValue(TEXT("GroundPx"), float(PxPerM));
+			P->SetScalarParameterValue(TEXT("GroundPx"), float(PxPerM * Sink));
 		}
 	}
 	const FVector Cam = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
@@ -702,7 +724,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 		const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);
 		const double DY = FMath::Max3(Chunk.Origin.Y - Cam.Y, Cam.Y - (Chunk.Origin.Y + ChunkSize), 0.0);
 		const double DZ = FMath::Max3(Chunk.MinZ - Cam.Z, Cam.Z - Chunk.MaxZ, 0.0);
-		const double Px = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ) * PxPerM;
+		const double Px = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ) * PxPerM * Sink;
 		for (int32 P = 0; P < PlantCount; ++P)
 		{
 			if (UInstancedStaticMeshComponent* C = Chunk.Components[P])

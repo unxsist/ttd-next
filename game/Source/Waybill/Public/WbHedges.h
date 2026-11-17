@@ -67,5 +67,6 @@ private:
 	bool bLeavesShown = true;
 	bool bPending = true;
 	FVector LastCam = FVector(1e30);
+	FRotator LastRot = FRotator::ZeroRotator;
 	static constexpr double ChunkM = 128.0;   // FWbMapData::HedgeCell tiles
 };

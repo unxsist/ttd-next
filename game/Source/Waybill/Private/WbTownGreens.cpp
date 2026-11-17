@@ -1246,7 +1246,13 @@ void FWbTownGreens::WorkCells(const FWbMapData& M, const TArray<uint8>& Yards, i
 		{
 			const int32 K = L(X, Y);
 			if (Kind[K] != Garden || Plot[K] > AllotBase) { continue; }
-			const uint32 Ah = AllotHash(Plot[K]);
+			// popin (night 5): the way the plots are laid and what stands on each
+			// tile came from the allotment ground's first tile, which moves whenever the town builds beside the ground: every
+			// plot turned 90 degrees and the sheds and trees moved in one frame, again and again as the town grew. Now from
+			// the tile's own 64 m square (popin.allot_cell, tiles), which never changes (greens.allot_stable 0: the old way).
+			const int32 Ac = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("popin.allot_cell"), 8.0f)));
+			const bool bStable = FWbTune::Get().F(TEXT("greens.allot_stable"), 1.0f) > 0.5f;
+			const uint32 Ah = bStable ? Mix(uint32(FMath::FloorToInt32(float(X) / Ac)) * 2654435761u, uint32(FMath::FloorToInt32(float(Y) / Ac)) + 991u) : AllotHash(Plot[K]);
 			const uint32 Hh = Mix(uint32(X) * 7121u + uint32(Y), Ah);
 			if (Hh % 10 < 8) { Place(X, Y, FName(TEXT("prop_town_allotment_a")), Centre(X, Y), float((Ah >> 3) % 4) * 90.0f, Hh); }
 			else if (Hh % 10 == 8) { Place(X, Y, FName((Hh >> 5) & 1 ? TEXT("tree_apple_a") : TEXT("tree_apple_b")), Centre(X, Y) + FVector2D(Unit(Hh >> 7) - 0.5, Unit(Hh >> 11) - 0.5) * 2.0, Unit(Hh >> 13) * 360.0f, Hh, 0.9f); }

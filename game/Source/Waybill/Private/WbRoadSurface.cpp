@@ -6,6 +6,7 @@
 #include "WbRailAssets.h"
 #include "WbRoads.h"
 #include "WbTune.h"
+#include "WbViewArea.h"
 #include "WbWeather.h"
 #include "WbSky.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -855,8 +856,23 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	const double Height = FMath::Max(CamMap.Z - Ground, 10.0);
 	const double Radius = FMath::Clamp(Height * FWbTune::Get().F(TEXT("roads.surface_reach"), 3.0f), 700.0, double(FWbTune::Get().F(TEXT("roads.surface_max_m"), 2600.0f)));
 	const double ChunkM = ChunkTiles * 8.0;
-	const FIntPoint Mid(FMath::FloorToInt32(CamMap.X / ChunkM), FMath::FloorToInt32(CamMap.Y / ChunkM));
-	const int32 Span = FMath::CeilToInt32(Radius / ChunkM) + 1;
+	// The chunks were wanted round the point under the camera, which through the long lens is far behind the picture (3
+	// km behind it at a view), so the roads in view came and went with the zoom. Now: the ground in view and
+	// a margin round it (FWbViewArea), whatever the zoom, so the roads ahead of a pan or a zoom step are made before
+	// they are seen. roads.view 0: the old way.
+	FWbViewArea Area;
+	if (FWbTune::Get().F(TEXT("roads.view"), 1.0f) > 0.5f)
+	{
+		Area = FWbViewArea::Now(Owner->GetWorld(), [&GroundAt](double X, double Y) { return GroundAt(X, Y); });
+		if (Area.bValid && Area.MPerPx > FWbTune::Get().F(TEXT("roads.max_mpp"), 2.5f)) { Area.bValid = false; Area.Look = FVector2D(1e9, 1e9); }   // the overview: the ground's painting
+	}
+	const bool bView = FWbTune::Get().F(TEXT("roads.view"), 1.0f) > 0.5f;
+	const FVector2D Centre0 = bView ? Area.Look : FVector2D(CamMap.X, CamMap.Y);
+	const FBox2D Near = Area.bValid ? Area.Bounds(Area.Margin + ChunkM) : FBox2D(ForceInit);
+	const double LetGo = Area.Margin * FWbTune::Get().F(TEXT("woods.let_go"), 1.6f) + ChunkM;
+	const FIntPoint Mid = bView ? FIntPoint(FMath::FloorToInt32(Near.GetCenter().X / ChunkM), FMath::FloorToInt32(Near.GetCenter().Y / ChunkM))
+		: FIntPoint(FMath::FloorToInt32(CamMap.X / ChunkM), FMath::FloorToInt32(CamMap.Y / ChunkM));
+	const int32 Span = bView ? (Area.bValid ? FMath::CeilToInt32(Near.GetExtent().GetMax() / ChunkM) + 1 : -1) : FMath::CeilToInt32(Radius / ChunkM) + 1;
 	const wb::Map& M = Map->map;
 	TArray<TPair<double, FIntPoint>> Want;
 	for (int32 OY = -Span; OY <= Span; ++OY)
@@ -866,8 +882,15 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 			const FIntPoint K = Mid + FIntPoint(OX, OY);
 			if (K.X < 0 || K.Y < 0 || K.X * ChunkTiles >= M.width() || K.Y * ChunkTiles >= M.height()) { continue; }   // off the map
 			const FVector2D Centre((K.X + 0.5) * ChunkM, (K.Y + 0.5) * ChunkM);
-			const double D = FVector2D::Distance(Centre, FVector2D(CamMap.X, CamMap.Y));
-			if (D > Radius + ChunkM * 0.71) { continue; }
+			double D = FVector2D::Distance(Centre, FVector2D(CamMap.X, CamMap.Y));
+			if (bView)
+			{
+				const FVector2D Min(K.X * ChunkM, K.Y * ChunkM);
+				const double DV = Area.DistToRect(Min, Min + FVector2D(ChunkM, ChunkM));
+				if (DV > Area.Margin || Area.PastFar(K, 3u, false)) { continue; }
+				D = DV > 0.0 ? 1e6 + DV : FVector2D::Distance(Centre, Centre0);   // in view first, the middle first
+			}
+			else if (D > Radius + ChunkM * 0.71) { continue; }
 			const FChunk* Have = Chunks.Find(K);
 			if ((!Have || Have->bDirty) && !(Have && Have->bInFlight)) { Want.Add(TPair<double, FIntPoint>(D, K)); }
 		}
@@ -914,7 +937,9 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	for (auto It = Chunks.CreateIterator(); It; ++It)
 	{
 		const FVector2D Centre((It.Key().X + 0.5) * ChunkM, (It.Key().Y + 0.5) * ChunkM);
-		if (!It.Value().bInFlight && FVector2D::Distance(Centre, FVector2D(CamMap.X, CamMap.Y)) > Radius * 1.3 + ChunkM) { DropChunk(It.Value()); It.RemoveCurrent(); }
+		const bool bFar = bView ? (!Area.bValid || Area.PastFar(It.Key(), 3u, true) || Area.DistToRect(Centre - FVector2D(ChunkM, ChunkM) * 0.5, Centre + FVector2D(ChunkM, ChunkM) * 0.5) > LetGo)
+			: FVector2D::Distance(Centre, FVector2D(CamMap.X, CamMap.Y)) > Radius * 1.3 + ChunkM;
+		if (!It.Value().bInFlight && bFar) { DropChunk(It.Value()); It.RemoveCurrent(); }
 	}
 }
 

@@ -119,6 +119,20 @@ UMaterialInterface* FWbTrainRender::CarMaster(UMaterialInterface* M)
 	return Master;
 }
 
+UMaterialInterface* FWbTrainRender::DoorMaster(UMaterialInterface* M)
+{
+	const UMaterial* Base = M ? M->GetBaseMaterial() : nullptr;
+	const FString Own = Base ? Base->GetName() : FString();
+	const TCHAR* Name = Own.Contains(TEXT("Glass")) ? TEXT("M_GlassFade") : Own.Contains(TEXT("Emit")) ? TEXT("M_EmitFade") : nullptr;
+	if (!Name) { return FadeBase; }
+	const FName Key(Name);
+	if (const TObjectPtr<UMaterialInterface>* Found = CarMasters.Find(Key)) { return Found->Get() ? Found->Get() : FadeBase.Get(); }
+	UMaterialInterface* Master = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Generated/Materials/%s.%s"), Name, Name));
+	if (Master) { Master->AddToRoot(); }
+	CarMasters.Add(Key, Master);
+	return Master ? Master : FadeBase.Get();
+}
+
 bool FWbTrainRender::BendMaterials(UInstancedStaticMeshComponent* C)
 {
 	UStaticMesh* M = C ? C->GetStaticMesh() : nullptr;
@@ -870,7 +884,6 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		DB.Keys.Add(Key);
 		const int32 At = DB.Custom.AddZeroed(DoorFloats);
 		if (Data) { FMemory::Memcpy(&DB.Custom[At], Data, FMath::Min(Count, int32(CarFloats)) * sizeof(float)); }
-		DB.Custom[At + WbWeather::NumFloats] = 1.0f;   // whole (M_AssetFade's dither, custom float 12)
 		CutPlane(D, &DB.Custom[At + ClipFirst]);
 	};
 	// The ends of a body, bent or not, in rail space.
@@ -1046,10 +1059,12 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 			{
 				for (int32 m = 0; m < Mesh->GetStaticMaterials().Num(); ++m)
 				{
-					UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(FadeBase, Owner);
-					// the batch's own look (its slot's parameters, through every parent: a colour variant's tint and its textures)
+					// the batch's own look (its slot's parameters, through every parent: a colour variant's tint and its textures),
+					// in the door master of its kind (glass stays glass, a lamp a lamp)
 					UInstancedStaticMeshComponent* Own = Batches[b].Component.Get();
-					CopyAllParameters(Mid, Own ? Own->GetMaterial(m) : C->GetMaterial(m));
+					UMaterialInterface* Look = Own ? Own->GetMaterial(m) : C->GetMaterial(m);
+					UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(DoorMaster(Look), Owner);
+					CopyAllParameters(Mid, Look);
 					C->SetMaterial(m, Mid);
 				}
 			}

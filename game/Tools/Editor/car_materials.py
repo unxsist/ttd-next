@@ -6,11 +6,12 @@ track under it in the vertex shader, so it lies on the rails from end to end and
 
   M_AssetCar, M_AssetCarNoSnow, M_GlassCar, M_EmitCar   the bodies' masters (the game swaps each slot of a body batch
                                                         to the one matching its own master, WbTrainRender.cpp)
-  M_AssetFade                                           the depot doors' layer: the same bend, plus the door's cut
+  M_AssetFade, M_GlassFade, M_EmitFade                  the depot doors' layer: the same bend, plus the door's cut (a
+                                                        slot keeps its kind there: glass stays glass, a lamp a lamp)
 
 Per-instance custom data (a body batch has CAR_FLOATS):
   0..11  as every asset master (random, shade, the weathering)
-  12, 13 the lamps (M_Emit: head and tail end lit); M_AssetFade: 12 is how much of the vehicle is there (1 whole)
+  12, 13 the lamps (M_Emit: head and tail end lit)
   14     half the vehicle's length, metres (0 or unset: no bend)
   15..22 the track's heading against the body's own at its mid, radians (+ turning left), at 4/4, 3/4, 2/4, 1/4 of
          half its length behind its mid, then 1/4 .. 4/4 ahead (0 at the mid itself): straight lines between them
@@ -115,6 +116,12 @@ def door_cut(g):
     return g.custom("return WP.x * Nx + WP.y * Ny <= D ? 1.0 : 0.0;", [("WP", wp), ("Nx", nx), ("Ny", ny), ("D", d)], F1, "DoorCut")
 
 
+def door_mask(g):
+    """The depot doors' layer: the door's plane cuts the vehicle off inside the shed. No dither (custom float 12 is the
+    head lamps' there, as on the body: a vehicle keeps its lamps while it drives in)."""
+    return door_cut(g)
+
+
 def build_car_masters(surface, weathering):
     import build_materials as bm
     bm.build_asset(surface, weathering, "M_AssetCar", True, car=True)
@@ -122,6 +129,8 @@ def build_car_masters(surface, weathering):
     bm.build_asset(surface, weathering, "M_AssetFade", False, fade=True, car=True)
     bm.build_glass(weathering, car=True)
     bm.build_emit(car=True)
+    bm.build_glass(weathering, car=True, fade=True)
+    bm.build_emit(car=True, fade=True)
 
 
 def main():

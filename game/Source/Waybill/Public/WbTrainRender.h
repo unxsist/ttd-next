@@ -125,6 +125,8 @@ private:
 	/** Every slot of a body component drawn by the car master matching its own (false when they are not built). */
 	bool BendMaterials(UInstancedStaticMeshComponent* C);
 	UMaterialInterface* CarMaster(UMaterialInterface* M);
+	/** The depot doors' master for a slot (M_AssetFade, or M_GlassFade / M_EmitFade for glass and lamps). */
+	UMaterialInterface* DoorMaster(UMaterialInterface* M);
 	TMap<FName, TObjectPtr<UMaterialInterface>> CarMasters;   // own master's name -> car master (null: not built)
 
 	/** The body batch of vehicle V of a train: the kind's own, or one of its body_variants, the same for that wagon always. */
@@ -133,8 +135,8 @@ private:
 	// ---- rail (depot doors): a vehicle passing a depot's door drives in behind it, or out of it ----
 	// trains (night 5): it used to dissolve (a dither by where its middle was against the door: half the train a ghost,
 	//). Now a vehicle reaching past the door is drawn whole by the door layer, a copy of the batches in
-	// M_AssetFade, cut off by a plane DoorCutM inside the shed (custom floats 23..25), where the roof and the walls hide
-	// the cut; a vehicle wholly past that plane is not drawn. Custom float 12 (the dither) stays 1.
+	// M_AssetFade (glass and lamps: M_GlassFade, M_EmitFade), cut off by a plane rail.door_cut_m inside the shed (custom
+	// floats 23..25), where the roof and the walls hide the cut; a vehicle wholly past that plane is not drawn.
 	struct FDoor { FVector2D At = FVector2D::ZeroVector; FVector2D In = FVector2D(1, 0); double Z = 0.0; uint32 Id = 0; };
 	/** The door of DepotId (the door its train is in, leaving or bound for) that the vehicle at Centre is at, or null. */
 	const FDoor* DoorAt(const FVector& Centre, double Length, uint32 DepotId) const;

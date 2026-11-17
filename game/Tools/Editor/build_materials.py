@@ -197,17 +197,18 @@ def build_asset(season_surface, weathering, name, snow, bend=False, fade=False, 
         # rail (depot doors): a vehicle passing a depot's door dissolves into it (or out of it). Per-instance custom float
         # 12 (after the weathering's twelve) is how much of it is there, 1 whole; a screen-space dither makes the cut-out.
         g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
-        there = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=12, const_default_value=1.0)
-        # Interleaved gradient noise moved every frame, so the temporal upscaler resolves the cut-out into a smooth fade
-        # (a fixed pattern stays a speckle).
-        mask = g.custom("float2 p = floor(Parameters.SvPosition.xy) + float(View.StateFrameIndexMod8) * float2(5.588238, 5.588238);\n"
-                        "float n = frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));\n"
-                        "return F >= 0.999 ? 1.0 : (F > n ? 1.0 : 0.0);",
-                        [("F", there)], F1, "DoorDither")
-        if car:   # trains (night 5): the vehicle drives in behind the doors, cut off inside the shed (car_materials.door_cut)
+        if car:   # trains (night 5): the vehicle drives in behind the doors, cut off inside the shed (car_materials.door_mask)
             import car_materials
-            mask = g.custom("return A * B;", [("A", mask), ("B", car_materials.door_cut(g))], F1, "DoorMask")
-        g.out(mask, "", MP.MP_OPACITY_MASK)
+            g.out(car_materials.door_mask(g), "", MP.MP_OPACITY_MASK)
+        else:
+            there = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=12, const_default_value=1.0)
+            # Interleaved gradient noise moved every frame, so the temporal upscaler resolves the cut-out into a smooth fade
+            # (a fixed pattern stays a speckle).
+            mask = g.custom("float2 p = floor(Parameters.SvPosition.xy) + float(View.StateFrameIndexMod8) * float2(5.588238, 5.588238);\n"
+                            "float n = frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));\n"
+                            "return F >= 0.999 ? 1.0 : (F > n ? 1.0 : 0.0);",
+                            [("F", there)], F1, "DoorDither")
+            g.out(mask, "", MP.MP_OPACITY_MASK)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
     normal = i["nws"]
     if car:
@@ -243,16 +244,20 @@ def build_asset(season_surface, weathering, name, snow, bend=False, fade=False, 
     return g.finish()
 
 
-def build_glass(weathering, cut=False, car=False):
+def build_glass(weathering, cut=False, car=False, fade=False):
     """Window glass seen from outside: a dark room behind a pane that mirrors the sky. Opaque on purpose: no sorting,
     Nanite. The pane is old glass: never quite flat (the weathering's detail layer bends the reflection a little), with a
     dust film in the corners and along the bottom that softens the reflection without hiding the dark behind it."""
-    g = Graph(MAT, "M_GlassCut" if cut else "M_GlassCar" if car else "M_Glass", tangent_space_normal=False, used_with_instanced_static_meshes=True,
-              used_with_nanite=True, **(cut_props() if cut else {}))
+    g = Graph(MAT, "M_GlassCut" if cut else ("M_GlassFade" if fade else "M_GlassCar") if car else "M_Glass", tangent_space_normal=False,
+              used_with_instanced_static_meshes=True, used_with_nanite=True,
+              **(cut_props() if cut else {"blend_mode": unreal.BlendMode.BLEND_MASKED} if fade else {}))
     i = asset_inputs(g)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
     if car:   # trains (night 5): rolling stock bent along the track (car_materials.py)
         import car_materials
+        if fade:   # the depot doors' layer
+            g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
+            g.out(car_materials.door_mask(g), "", MP.MP_OPACITY_MASK)
         wpo, theta, xw, yw = car_materials.car_bend_nodes(g)
         g.out(wpo, "", MP.MP_WORLD_POSITION_OFFSET)
         vn = car_materials.bend_normal(g, vn, theta, xw, yw)
@@ -276,14 +281,17 @@ def build_glass(weathering, cut=False, car=False):
     return g.finish()
 
 
-def build_emit(cut=False, car=False):
+def build_emit(cut=False, car=False, fade=False):
     """Lit lamps, windows and fireboxes. The exposure is fixed for daylight, so a flame has to be far brighter than the
     sunlit wall beside it to read as lit: the intensity is in multiples of a sunlit white surface."""
-    g = Graph(MAT, "M_EmitCut" if cut else "M_EmitCar" if car else "M_Emit", used_with_instanced_static_meshes=True, used_with_nanite=True,
-              **(cut_props() if cut else {}))
+    g = Graph(MAT, "M_EmitCut" if cut else ("M_EmitFade" if fade else "M_EmitCar") if car else "M_Emit", used_with_instanced_static_meshes=True,
+              used_with_nanite=True, **(cut_props() if cut else {"blend_mode": unreal.BlendMode.BLEND_MASKED} if fade else {}))
     i = asset_inputs(g)
     if car:   # trains (night 5): rolling stock bent along the track (car_materials.py)
         import car_materials
+        if fade:   # the depot doors' layer
+            g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
+            g.out(car_materials.door_mask(g), "", MP.MP_OPACITY_MASK)
         g.out(car_materials.car_bend_nodes(g)[0], "", MP.MP_WORLD_POSITION_OFFSET)
     if cut:
         g.mat.set_editor_property("opacity_mask_clip_value", 0.5)

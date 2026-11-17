@@ -9,10 +9,27 @@
 // coloured by what carries it (bank, cutting, bridge with its piers, tunnel), the steepest stretch named, the heights
 // at both ends and how far the player moved the end.
 #include "Ui/WbUi.h"
+#include "Ui/WbUiLang.h"
 #include "WbCommon.h"
 
 namespace
 {
+	/** Night 5: a sentence in the language in use, in lines no wider than MaxW (the first FirstIndent shorter). */
+	TArray<FString> StripWrap(FWbDraw& D, const FString& Text, const FWbFont& F, float MaxW, float FirstIndent)
+	{
+		TArray<FString> Words, Out;
+		WbT(Text).ParseIntoArray(Words, TEXT(" "), true);
+		FString Line;
+		float Limit = MaxW - FirstIndent;
+		for (const FString& Word : Words)
+		{
+			const FString Try = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+			if (!Line.IsEmpty() && D.TextW(Try, F) > Limit) { Out.Add(Line); Line = Word; Limit = MaxW; }
+			else { Line = Try; }
+		}
+		if (!Line.IsEmpty()) { Out.Add(Line); }
+		return Out;
+	}
 	float LineRowText(FWbDraw& D, float X, float RowY, float RowH, const FString& S, const FWbFont& F, const FWbCol& C, float LineH = 20.0f)
 	{
 		return D.Text(X, FWbDraw::Baseline(RowY + (RowH - LineH) * 0.5f, LineH, F.Size), S, F, C);
@@ -197,11 +214,7 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		}
 		Runs.Add({ TEXT("    "), F4, P->Text3 });
 		Runs.Add({ Cost < 0 ? WbFmt::Money(-Cost) + TEXT(" back") : WbFmt::Money(Cost), F6, !ToolWhyNot.IsEmpty() ? P->Neg : P->AccentText });
-		if (!ToolWhyNot.IsEmpty())
-		{
-			Runs.Add({ TEXT("    Why not? "), F6, P->Warn });
-			Runs.Add({ ToolWhyNot, F4, P->Text });
-		}
+		if (!ToolWhyNot.IsEmpty()) { }      // night 5: the reason has its own row under the readout
 		else if (Cost > Model.Company.Balance && Model.Company.bMoneyKnown) { Runs.Add({ TEXT("  not enough money"), F4, P->Neg }); }
 	}
 	else if (ToolCount > 0)
@@ -210,7 +223,6 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		Runs.Add({ FString::Printf(TEXT("%d %s%s"), ToolCount, *T.Unit, ToolCount > 1 ? TEXT("s") : TEXT("")), F6, P->Text });
 		Sep();
 		Runs.Add({ WbFmt::Money(Cost), F6, P->AccentText });
-		if (!ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("    Why not? "), F6, P->Warn }); Runs.Add({ ToolWhyNot, F4, P->Text }); }
 	}
 	else
 	{
@@ -218,25 +230,40 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		Runs.Add({ ToolHint.IsEmpty() ? FString(TEXT("Press where the line starts and drag to where it goes")) : ToolHint, F4, P->Text2 });
 		if (T.Price > 0) { Runs.Add({ TEXT("    "), F4, P->Text3 }); Runs.Add({ WbFmt::Money(T.Price), F6, P->Text }); Runs.Add({ TEXT(" per ") + T.Unit, F4, P->Text2 }); }
 	}
+	// Night 5: one way to build with every tool, said the same way: drag, see it and its price, release to build, Esc drops it.
+	if (L.bDragging) { Runs.Add({ TEXT("    Esc"), F6, P->Text2 }); Runs.Add({ TEXT(" cancels"), F4, P->Text3 }); }
 	// The fix, when the plan is refused and the tool found one: its key large, then what it does.
 	const bool bFix = L.bOn && !ToolWhyNot.IsEmpty() && L.Fixes.Num() > 0;
 	const FString FixKey = bFix ? (L.Fixes[0].Key.IsEmpty() ? KeyText(TEXT("build.fix")) : L.Fixes[0].Key) : FString();
-	// ---- measure
+	// ---- measure (night 5: the strip is never wider than MaxW: the chips, the readout under them when they do not fit
+	// side by side, and the reason a plan is refused in its own row, wrapped;
+	const float MaxW = FMath::RoundToFloat(FMath::Max(560.0f, FMath::Min(1000.0f, W - 2.0f * (MiniRect.W + 72.0f))));
 	float ChipsW = 0.0f;
 	TArray<float, TInlineAllocator<3>> ChipW;
 	for (const FChip& C : Chips) { const float Wc = 6.0f + 16.0f + 6.0f + D.TextW(C.Value, F5) + 6.0f + KeyChipWidth(C.Key) + 6.0f; ChipW.Add(Wc); ChipsW += Wc + 2.0f; }
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F) + (Ru.Dot > 0.0f ? Ru.Dot + 5.0f : 0.0f); }
-	const float FixW = bFix ? 12.0f + KeyChipWidth(FixKey) + 6.0f + D.TextW(L.Fixes[0].Text, F5) + 4.0f + (L.Fixes.Num() > 1 ? 12.0f + D.TextW(TEXT("or: ") + L.Fixes[1].Text, F4) : 0.0f) : 0.0f;
-	ReadW = FMath::Clamp(ReadW + FixW, 240.0f, W - 160.0f - ChipsW);
-	const float Wd = 4.0f + ChipsW + 6.0f + 1.0f + 8.0f + ReadW + 12.0f;
-	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, FMath::RoundToFloat(Wd), 38.0f);
+	const bool bOneRow = 4.0f + ChipsW + 6.0f + 1.0f + 8.0f + ReadW + 12.0f <= MaxW;
+	float Wd = bOneRow ? 4.0f + ChipsW + 6.0f + 1.0f + 8.0f + ReadW + 12.0f : FMath::Max(4.0f + ChipsW + 4.0f, 12.0f + ReadW + 12.0f);
+	const FWbFont FWhy6 = FWbFont::W(600, 13.0f), FWhy4 = FWbFont::W(400, 13.0f);
+	const FString WhyLead = WbT(TEXT("Why not?")) + TEXT(" ");
+	const float LeadW = D.TextW(WhyLead, FWhy6);
+	const float FixW = bFix ? KeyChipWidth(FixKey) + 6.0f + D.TextW(L.Fixes[0].Text, F5) + 4.0f + (L.Fixes.Num() > 1 ? 12.0f + D.TextW(TEXT("or: ") + L.Fixes[1].Text, F4) : 0.0f) : 0.0f;
+	if (!ToolWhyNot.IsEmpty()) { Wd = FMath::Max(Wd, FMath::Min(MaxW, 24.0f + LeadW + D.TextW(WbT(ToolWhyNot), FWhy4))); Wd = FMath::Max(Wd, FMath::Min(MaxW, 24.0f + FixW)); }
+	Wd = FMath::RoundToFloat(FMath::Clamp(Wd, 360.0f, MaxW));
+	const TArray<FString> WhyLines = ToolWhyNot.IsEmpty() ? TArray<FString>() : StripWrap(D, ToolWhyNot, FWhy4, Wd - 24.0f, LeadW);
+	const float Row1 = 38.0f, Row2 = bOneRow ? 0.0f : 28.0f;
+	const float WhyH = WhyLines.Num() > 0 ? 6.0f + 20.0f * WhyLines.Num() + (bFix ? 28.0f : 0.0f) + 6.0f : 0.0f;
+	const float Ht = Row1 + Row2 + WhyH;
+	StripH = Ht;
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, Wd, Ht);
+	StripRect = R;
 	const float E = Theme.Ease(TEXT("ease-out"), Show);
 	if (E < 1.0f) { D.PushXf(FVector2f(0.0f, 6.0f * (1.0f - E)), 1.0f, FVector2f::ZeroVector, E); }
 	BeginSurface(MakeId(TEXT("toolopts")), R);
-	Pane(R);
-	// ---- the chips
-	float X = R.X + 4.0f;
+	Pane(R, false, 12.0f);
+	// ---- the chips (centred in their own row when the readout goes under them)
+	float X = bOneRow ? R.X + 4.0f : FMath::RoundToFloat(R.X + (R.W - ChipsW) * 0.5f);
 	for (int32 i = 0; i < Chips.Num(); ++i)
 	{
 		const FChip& C = Chips[i];
@@ -255,17 +282,27 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 		KeyChip(B.X + 28.0f + Tw + 6.0f, B.Y + 7.5f, C.Key);
 		X += ChipW[i] + 2.0f;
 	}
-	X += 4.0f;
-	VLine(X, R.Y + 7.0f, 24.0f, P->Line);
-	X += 1.0f + 8.0f;
+	FWbRect ReadRow;
+	if (bOneRow)
+	{
+		X += 4.0f;
+		VLine(X, R.Y + 7.0f, 24.0f, P->Line);
+		X += 1.0f + 8.0f;
+		ReadRow = FWbRect(X, R.Y, R.R() - X - 6.0f, Row1);
+	}
+	else
+	{
+		HLine(R.X + 10.0f, R.Y + Row1, R.W - 20.0f, P->Line);
+		ReadRow = FWbRect(FMath::RoundToFloat(R.X + FMath::Max(12.0f, (R.W - ReadW) * 0.5f)), R.Y + Row1 - 4.0f, R.W - 24.0f, Row2 + 4.0f);
+	}
 	// ---- the readout
-	D.PushClip(FWbRect(X, R.Y, R.R() - X - 6.0f, R.H));
-	float Tx = X;
+	D.PushClip(FWbRect(ReadRow.X, ReadRow.Y, FMath::Min(ReadRow.W, R.R() - 12.0f - ReadRow.X), ReadRow.H));
+	float Tx = ReadRow.X;
 	for (const FRun& Ru : Runs)
 	{
 		if (Ru.Dot > 0.0f)
 		{
-			const FWbRect Dot(Tx, R.Y + (R.H - Ru.Dot) * 0.5f, Ru.Dot, Ru.Dot);
+			const FWbRect Dot(Tx, ReadRow.Y + (ReadRow.H - Ru.Dot) * 0.5f, Ru.Dot, Ru.Dot);
 			D.Fill(Dot, Ru.DotC, Ru.Dot * 0.5f);
 			// The first-time pulse: a ring that grows and fades once (900 ms) when this kind first shows in a drag.
 			if (Ru.Kind > 0 && Ru.Kind < 10 && TeachSeen[Ru.Kind] >= 0.0 && !bCapture)
@@ -275,19 +312,35 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 			}
 			Tx += Ru.Dot + 5.0f;
 		}
-		Tx += LineRowText(D, Tx, R.Y, R.H, Ru.S, Ru.F, Ru.C);
-	}
-	if (bFix)
-	{
-		Tx += 12.0f;
-		// The first builds: the fix's key stands out (an accent chip), so the first refusal teaches where the way out is.
-		if (Set.LineBuilds < 3) { D.Fill(FWbRect(Tx - 3.0f, R.Y + 8.5f, KeyChipWidth(FixKey) + 6.0f, 21.0f), P->Accent, 4.0f); KeyChip(Tx, R.Y + 11.5f, FixKey, true); }
-		else { KeyChip(Tx, R.Y + 11.5f, FixKey); }
-		Tx += KeyChipWidth(FixKey) + 6.0f;
-		Tx += LineRowText(D, Tx, R.Y, R.H, L.Fixes[0].Text, F5, P->Text);
-		if (L.Fixes.Num() > 1) { LineRowText(D, Tx + 12.0f, R.Y, R.H, TEXT("or: ") + L.Fixes[1].Text, F4, P->Text2); }
+		Tx += LineRowText(D, Tx, ReadRow.Y, ReadRow.H, Ru.S, Ru.F, Ru.C);
 	}
 	D.PopClip();
+	// ---- why not: the reason, wrapped, in its own tinted row; the fix under it
+	if (WhyLines.Num() > 0)
+	{
+		const FWbRect Wr(R.X + 4.0f, R.Y + Row1 + Row2, R.W - 8.0f, WhyH - 4.0f);
+		D.Fill(Wr, P->Warn.MulA(0.10f), 9.0f);
+		float Wy = Wr.Y + 6.0f;
+		for (int32 i = 0; i < WhyLines.Num(); ++i)
+		{
+			float Lx = R.X + 12.0f;
+			if (i == 0) { Lx += LineRowText(D, Lx, Wy, 20.0f, WhyLead, FWhy6, P->Warn); }
+			LineRowText(D, Lx, Wy, 20.0f, WhyLines[i], FWhy4, P->Text);
+			Wy += 20.0f;
+		}
+		if (bFix)
+		{
+			float Fx = R.X + 12.0f;
+			// The first builds: the fix's key stands out (an accent chip), so the first refusal teaches where the way out is.
+			if (Set.LineBuilds < 3) { D.Fill(FWbRect(Fx - 3.0f, Wy + 3.5f, KeyChipWidth(FixKey) + 6.0f, 21.0f), P->Accent, 4.0f); KeyChip(Fx, Wy + 6.5f, FixKey, true); }
+			else { KeyChip(Fx, Wy + 6.5f, FixKey); }
+			Fx += KeyChipWidth(FixKey) + 6.0f;
+			D.PushClip(FWbRect(Fx, Wy, R.R() - 12.0f - Fx, 28.0f));
+			Fx += LineRowText(D, Fx, Wy, 28.0f, L.Fixes[0].Text, F5, P->Text);
+			if (L.Fixes.Num() > 1) { LineRowText(D, Fx + 12.0f, Wy, 28.0f, TEXT("or: ") + L.Fixes[1].Text, F4, P->Text2); }
+			D.PopClip();
+		}
+	}
 	EndSurface();
 	if (E < 1.0f) { D.PopXf(); }
 	return R;
@@ -301,10 +354,12 @@ void FWbUi::DrawToolProfile(const FWbRect& Strip)
 	const uint32 AnimId = MakeId(TEXT("profile.anim"));
 	const bool bWant = L.bOn && L.bDragging && L.Profile.Num() >= 2 && L.LengthM > 1.0;
 	const float Show = Anim(AnimId, bWant ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
-	if (!bWant) { return; }
+	bProfileUp = bWant;
+	if (!bWant) { ProfileRect = FWbRect(); return; }
 	const TArray<FWbToolProfilePt>& Pr = L.Profile;
-	const float Wd = FMath::RoundToFloat(FMath::Clamp(Strip.W, 520.0f, 760.0f)), Ht = 118.0f;
+	const float Wd = FMath::RoundToFloat(FMath::Clamp(Strip.W, 520.0f, 760.0f)), Ht = ProfileH;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Strip.Y - 6.0f - Ht, Wd, Ht);
+	ProfileRect = R;
 	const float E = Theme.Ease(TEXT("ease-out"), Show);
 	if (E < 1.0f) { D.PushXf(FVector2f(0.0f, 6.0f * (1.0f - E)), 1.0f, FVector2f::ZeroVector, E); }
 	BeginSurface(MakeId(TEXT("profile")), R);

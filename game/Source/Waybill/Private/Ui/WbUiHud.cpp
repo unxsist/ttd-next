@@ -7,6 +7,7 @@
 // small mini-map and nothing else. The goal chip, the bell's count, news and callouts are the prototype's
 // sample state and appear only in the showcase (bDemo: -wbdemo and the comparison captures).
 #include "Ui/WbUi.h"
+#include "Ui/WbUiLang.h"
 #include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 #include "WbTune.h"   // see
@@ -22,7 +23,7 @@ namespace
 	TArray<FString> Wrap(FWbDraw& D, const FString& Text, const FWbFont& F, float MaxW)
 	{
 		TArray<FString> Words, Out;
-		Text.ParseIntoArray(Words, TEXT(" "), true);
+		WbT(Text).ParseIntoArray(Words, TEXT(" "), true);      // night 5: translated whole, then wrapped
 		FString Line;
 		for (const FString& Word : Words)
 		{
@@ -292,7 +293,7 @@ void FWbUi::DrawTopBar()
 		const bool bClicked = Click(MakeId(TEXT("tb.company")), E, &bHover);
 		if (bHover) { Tip(E, T); }
 		Mark(TEXT("company"), E);
-		D.Shadow(E, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.4f) });
+		D.Shadow(E, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.4f) }, 18.0f);
 		if (UTexture* Tex = EmblemPicture()) { D.Image(Tex, E, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(18, 18, 18, 18)); }
 		else
 		{
@@ -478,10 +479,36 @@ void FWbUi::LayoutHud()
 	const bool bDragging = ToolCount > 0 || ToolLine.bDragging || !LineEdit.IsEmpty();      // (and while a line is given its stops)
 	CardsShow = Anim(MakeId(TEXT("cards.anim")), !DockOpen.IsEmpty() && !bDragging ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	CardsTop = FMath::RoundToFloat(DockTop - (8.0f + 104.0f) * Theme.Ease(TEXT("ease-out"), CardsShow));
-	StripTop = CardsTop - 8.0f - 38.0f;
-	SnackTop = (Tool.IsEmpty() && LineEdit.IsEmpty() ? CardsTop : StripTop) - 8.0f - 32.0f;
+	const bool bStrip = !Tool.IsEmpty() || !LineEdit.IsEmpty();
+	if (!bStrip) { StripH = 38.0f; bProfileUp = false; StripRect = FWbRect(); ProfileRect = FWbRect(); }
+	StripTop = CardsTop - 8.0f - StripH;
+	// Night 5: everything of the bottom stack, from the last frame's sizes: nothing in it is drawn over another part.
+	StackTop = bStrip ? StripTop : CardsTop;
+	if (bProfileUp) { StackTop = StripTop - 6.0f - ProfileH; }
+	SnackTop = StackTop - 8.0f - 32.0f;
 	const float Side = 196.0f;
 	MiniRect = FWbRect(W - 16.0f - Side, H - 16.0f - Side, Side, Side);
+	float L = DockRect.X, R = DockRect.R();
+	if (StripRect.W > 0.0f) { L = FMath::Min(L, StripRect.X); R = FMath::Max(R, StripRect.R()); }
+	if (bProfileUp && ProfileRect.W > 0.0f) { L = FMath::Min(L, ProfileRect.X); R = FMath::Max(R, ProfileRect.R()); }
+	if (CardsShow > 0.01f) { L = FMath::Min(L, W * 0.5f - 420.0f); R = FMath::Max(R, W * 0.5f + 420.0f); }
+	// The guide's card and a snack stand on top of the stack: a window never goes under them either (b06, night 5).
+	float Top = StackTop;
+	for (const FWbRect& On : { GuideRect, SnackRect })
+	{
+		if (On.W <= 0.0f) { continue; }
+		L = FMath::Min(L, On.X); R = FMath::Max(R, On.R()); Top = FMath::Min(Top, On.Y);
+	}
+	BottomBand = FWbRect(L - 8.0f, Top - 8.0f, R - L + 16.0f, H - Top + 8.0f);
+}
+
+float FWbUi::WindowFloor(float X, float Wd) const
+{
+	float Floor = H - 12.0f;
+	if (bFlatBackground || bStartScreen) { return Floor; }
+	if (X < BottomBand.R() && X + Wd > BottomBand.X) { Floor = FMath::Min(Floor, BottomBand.Y); }
+	if (X + Wd > MiniRect.X - 48.0f) { Floor = FMath::Min(Floor, MiniRect.Y - 8.0f); }
+	return Floor;
 }
 
 FString FWbUi::ToolCategory(const FWbVmTool& T) const
@@ -749,7 +776,7 @@ void FWbUi::DrawNextStep(float BarTop)
 	const FString Lead = TEXT("Next");
 	const float KeyW = Key.IsEmpty() ? 0.0f : KeyChipWidth(Key) + 8.0f;
 	const float Wd = FMath::CeilToFloat(10.0f + 16.0f + 6.0f + D.TextW(Lead, F6) + 8.0f + D.TextW(Text, F4) + 8.0f + KeyW + 22.0f);
-	const float Top = BarTop - 8.0f - (Tool.IsEmpty() ? 0.0f : 38.0f + 6.0f) - 30.0f;
+	const float Top = (Snack.bOn ? SnackTop : StackTop) - 8.0f - 30.0f;      // night 5: on top of the bottom stack
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Top, Wd, 30.0f);
 	if (Show < 1.0f) { D.PushXf(FVector2f(0.0f, 4.0f * (1.0f - Show)), 1.0f, FVector2f::ZeroVector, Show); }
 	const uint32 Id = MakeId(TEXT("next"));
@@ -834,11 +861,13 @@ void FWbUi::DrawToolOptions()
 	static const TCHAR* const Turnable[] = { TEXT("station"), TEXT("depot"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"), TEXT("water.quay"), TEXT("water.shipyard"), TEXT("air.airport") };
 	for (const TCHAR* Tn : Turnable) { if (T->Id == Tn && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("build.shape")), F6, P->Text2 }); Runs.Add({ TEXT(" turns it"), F4, P->Text3 }); } }
 	if (T->Options.Num() > 1 && ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   ") + KeyText(TEXT("build.option")), F6, P->Text2 }); Runs.Add({ TEXT(" next choice"), F4, P->Text3 }); }
+	if (ToolCount > 0) { Runs.Add({ TEXT("   Esc"), F6, P->Text2 }); Runs.Add({ TEXT(" cancels"), F4, P->Text3 }); }      // night 5: the same words as the line tools
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }
-	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);
+	ReadW = FMath::Clamp(ReadW, 220.0f, FMath::Min(W - 120.0f - OptsW, 1000.0f));
 	const float Wd = 1.0f + 3.0f + OptsW + 4.0f + 5.0f + 4.0f + ReadW + 12.0f + 1.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), StripTop, Wd, 38.0f);
+	StripH = 38.0f; StripRect = R; bProfileUp = false;
 	const float E = Theme.Ease(TEXT("ease-out"), Show);
 	if (E < 1.0f) { D.PushXf(FVector2f(0.0f, 6.0f * (1.0f - E)), 1.0f, FVector2f::ZeroVector, E); }
 	BeginSurface(MakeId(TEXT("toolopts")), R);
@@ -904,7 +933,7 @@ void FWbUi::DrawMiniMap()
 			const bool bClicked = Click(Id, B, &bHover, &bHeld);
 			if (bHover) { Tip(B, Layers[i].Tip); }
 			const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
-			D.Shadow(B, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.3f) });
+			D.Shadow(B, FWbShadowLayer{ 0.0f, 2.0f, 8.0f, FWbCol(0.0f, 0.0f, 0.0f, 0.3f) }, Bd * 0.5f);
 			D.Fill(B, Layers[i].bOn ? FWbCol::Mix(P->PaneFlat, P->Accent, 0.22f).WithA(0.92f) : FWbCol::Mix(P->Pane, P->PaneOver, Hv), Bd * 0.5f);
 			Ico(Layers[i].Icon, B.X + 6.0f, B.Y + 6.0f, 16.0f, Layers[i].bOn ? P->AccentText : FWbCol::Mix(P->Text.MulA(0.85f), P->Text, Hv));
 			if (bClicked)
@@ -926,32 +955,68 @@ void FWbUi::DrawMiniMap()
 		BeginSurface(Id, R);
 		Pane(R, false, 12.0f);
 		const FWbRect View = R.Inset(4.0f);
-		if (UTexture* Tex = Mini.Texture.Get()) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(9, 9, 9, 9), true); }
-		auto ToView = [&](const FVector2f& M) { return FVector2f(View.X + View.W * M.X / FMath::Max(Mini.SizeM.X, 1.0f), View.Y + View.H * (1.0f - M.Y / FMath::Max(Mini.SizeM.Y, 1.0f))); };
-		D.PushClip(View);
-		if (Mini.View.Num() >= 3)
+		// The part of the map on show: SpanM across round the middle of what the camera sees, kept inside the map.
+		const FVector2f Size(FMath::Max(Mini.SizeM.X, 1.0f), FMath::Max(Mini.SizeM.Y, 1.0f));
+		const float Full = FMath::Max(Size.X, Size.Y);
+		const float Span = FMath::Clamp(Mini.SpanM, 1500.0f, Full);
+		FVector2f Centre = Size * 0.5f;
+		if (Mini.View.Num() > 0) { Centre = FVector2f::ZeroVector; for (const FVector2f& V : Mini.View) { Centre += V; } Centre /= float(Mini.View.Num()); }
+		if (!(Held(Id) && Mini.bHeldOrigin))
 		{
-			TArray<FVector2f> Pts;
-			for (const FVector2f& M : Mini.View) { Pts.Add(ToView(M)); }
-			const FVector2f First = Pts[0];
-			Pts.Add(First);
-			D.Lines(Pts, FWbCol(0, 0, 0, 0.55f), 3.0f);
-			D.Lines(Pts, FWbCol(1, 1, 1, 0.95f), 1.5f);
+			Mini.Origin = FVector2f(FMath::Clamp(Centre.X - Span * 0.5f, 0.0f, FMath::Max(0.0f, Size.X - Span)), FMath::Clamp(Centre.Y - Span * 0.5f, 0.0f, FMath::Max(0.0f, Size.Y - Span)));
 		}
+		const FVector2f O = Mini.Origin;
+		const float SpX = FMath::Min(Span, Size.X), SpY = FMath::Min(Span, Size.Y);
+		const FBox2f UV(FVector2f(O.X / Size.X, 1.0f - (O.Y + SpY) / Size.Y), FVector2f((O.X + SpX) / Size.X, 1.0f - O.Y / Size.Y));
+		if (UTexture* Tex = Mini.Texture.Get()) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), UV, FVector4f(9, 9, 9, 9), true); }
+		auto ToView = [&](const FVector2f& M) { return FVector2f(View.X + View.W * (M.X - O.X) / SpX, View.Y + View.H * (1.0f - (M.Y - O.Y) / SpY)); };
+		D.PushClip(View);
 		for (const FMiniMap::FDot& Dot : Mini.Dots)
 		{
 			const FVector2f At = ToView(Dot.P);
 			D.Fill(FWbRect(At.X - 4.0f, At.Y - 4.0f, 8.0f, 8.0f), Dot.bSelected ? P->Accent : FWbCol(0, 0, 0, 0.7f), 4.0f);
 			D.Fill(FWbRect(At.X - 2.5f, At.Y - 2.5f, 5.0f, 5.0f), Theme.Line(Dot.Colour), 2.5f);
 		}
+		if (Mini.View.Num() >= 3)
+		{
+			// What the camera sees: its outline, and a ring at its middle that never shrinks to nothing on a big map.
+			TArray<FVector2f> Pts;
+			for (const FVector2f& M : Mini.View) { Pts.Add(ToView(M)); }
+			const FVector2f First = Pts[0];
+			Pts.Add(First);
+			D.Lines(Pts, FWbCol(0, 0, 0, 0.6f), 3.5f);
+			D.Lines(Pts, FWbCol(1, 1, 1, 0.95f), 1.6f);
+			const FVector2f C = ToView(Centre);
+			D.Fill(FWbRect(C.X - 6.0f, C.Y - 6.0f, 12.0f, 12.0f), FWbCol(0, 0, 0, 0.55f), 6.0f);
+			D.Fill(FWbRect(C.X - 4.5f, C.Y - 4.5f, 9.0f, 9.0f), P->Accent, 4.5f);
+			D.Fill(FWbRect(C.X - 2.0f, C.Y - 2.0f, 4.0f, 4.0f), FWbCol(1, 1, 1, 1), 2.0f);
+		}
 		D.PopClip();
+		// The span, small at the foot: "8 km" (the wheel changes it).
+		{
+			const FString Km = Span >= Full - 1.0f ? FString(TEXT("whole map")) : FString::Printf(TEXT("%d km"), FMath::RoundToInt32(Span / 1000.0f));
+			const FWbFont Fk = FWbFont::W(600, 10.0f);
+			const float Kw = D.TextW(Km, Fk) + 12.0f;
+			const FWbRect Kr(View.R() - 6.0f - Kw, View.B() - 6.0f - 16.0f, Kw, 16.0f);
+			D.Fill(Kr, FWbCol(0, 0, 0, 0.55f), 8.0f);
+			D.TextBox(Kr.X, Kr.Y, 16.0f, Km, Fk, FWbCol(1, 1, 1, 0.9f), Kr.W, 0.5f);
+		}
 		bool bHover = false, bHeld = false;
+		Mark(TEXT("minimap"), View);
 		Click(Id, View, &bHover, &bHeld);
+		if (bHover && In.Wheel != 0.0f)
+		{
+			Mini.SpanM = FMath::Clamp(Span * (In.Wheel > 0.0f ? 1.0f / 1.6f : 1.6f), 1500.0f, Full);
+			In.Wheel = 0.0f;
+		}
+		if (bHover) { Tip(View, FWbTip{ TEXT("Map"), FString(), TEXT("Click or drag to go there. The wheel shows more or less of the map.") }); }
 		if (Held(Id) && In.Down[0] && OnGoTo)
 		{
-			const FVector2f M((In.Mouse.X - View.X) / View.W * Mini.SizeM.X, (1.0f - (In.Mouse.Y - View.Y) / View.H) * Mini.SizeM.Y);
-			OnGoTo(FVector2f(FMath::Clamp(M.X, 0.0f, Mini.SizeM.X), FMath::Clamp(M.Y, 0.0f, Mini.SizeM.Y)));
+			Mini.bHeldOrigin = true;
+			const FVector2f M(O.X + (In.Mouse.X - View.X) / View.W * SpX, O.Y + (1.0f - (In.Mouse.Y - View.Y) / View.H) * SpY);
+			OnGoTo(FVector2f(FMath::Clamp(M.X, 0.0f, Size.X), FMath::Clamp(M.Y, 0.0f, Size.Y)));
 		}
+		else { Mini.bHeldOrigin = false; }
 		EndSurface();
 		return;
 	}
@@ -1055,6 +1120,7 @@ void FWbUi::ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, 
 
 void FWbUi::DrawSnack()
 {
+	SnackRect = FWbRect();
 	if (!Snack.bOn) { return; }
 	const double Age = Now - Snack.At;
 	if (!bCapture && Snack.LeaveAt < 0.0 && Age > Snack.Seconds) { Snack.LeaveAt = Now; }
@@ -1063,6 +1129,7 @@ void FWbUi::DrawSnack()
 	const float BtnW = Snack.Action.IsEmpty() ? 4.0f : BtnWidth(Snack.Action, nullptr, Snack.ActionKey.IsEmpty() ? nullptr : *Snack.ActionKey, 0);
 	const float Wd = 1.0f + 10.0f + 16.0f + 10.0f + D.TextW(Snack.Text, Fs) + (Snack.Detail.IsEmpty() ? 0.0f : 10.0f + D.TextW(Snack.Detail, Fd)) + 10.0f + BtnW + 4.0f + 1.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), SnackTop, Wd, 32.0f);
+	SnackRect = R;
 	float Alpha = 1.0f, OffY = 0.0f;
 	if (!bCapture)
 	{

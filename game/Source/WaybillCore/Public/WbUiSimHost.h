@@ -76,6 +76,9 @@ public:
 	 * no loose end, or when the two already join (then the trouble is a signal pointing the wrong way, not a gap).
 	 */
 	static bool LostGap(const wb::Snapshot& S, uint32_t TrainId, double& OutX, double& OutY);
+	/** Night 5 (the guide): whether track joins station A's platforms to station B's (both ways along every
+	 *  piece, signals not read). False when either is not a station with track. */
+	static bool StationsJoin(const wb::Snapshot& S, uint32_t StationA, uint32_t StationB);
 	/**
 	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
 	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.

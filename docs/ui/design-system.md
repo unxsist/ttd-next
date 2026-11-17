@@ -413,14 +413,18 @@ on the simulation's numbers only.
 Designed in the prototype first (`?screen=menu|newgame|saves&arg=save|settings&arg=<tab>|pause|credits`),
 built in Slate to its boxes (`WbUiScreens.cpp`, the game side `WbUiMenus.cpp`).
 
-- **The main menu** is a column of glass down the left edge (400 px) over the living world: the logo and the
-  wordmark (38 px, tracked .18 em, upper case), a two-line tagline, then the items as big rows with their keys:
-  Continue (with the newest save's picture, its game date, company and money; Enter), New game (N), Load game
-  (L, with the number of saves), Settings (S), Credits (C), Quit to desktop (Q). The version at the foot. The
-  parts slide in from the left one after the other (420 ms, 40 ms apart). The arrow keys walk the rows.
-- **Behind it** stands the world of the newest saved game, or Marlvale when there is none, running: trains,
-  people, smoke. The camera turns slowly about the county's largest town (a turn in about four minutes, its
-  height and distance breathing a little) and keeps the town in the part of the screen the column leaves free.
+- **The main menu** (night 5): no panel.
+  The living world fills the screen; a soft dark wash rises from the left edge (gone by about 40 % of the width) and
+  carries the Freightbound logo (430 px), a two-line tagline (15 px), then one column of large rows without boxes:
+  Continue (the newest save's picture 128 x 72, "Continue" 26 px, its date, company and money), New game, Load game
+  (with the number of saves), a gap, Settings, Credits, Quit to desktop (21 px). Under the pointer or the arrow keys a
+  row gets a faint wash, a 3 px accent bar slides in at its left and the words move 8 px right; the key chips are
+  faint until then. The foot: the version and the languages at the left; at the right a pulsing green dot and what
+  the world behind shows ("Trein 6 · Wilstead Flour Mill – Yarnminster"). The parts slide in one after the other.
+- **Behind it** stands the world of the newest saved game, or Marlvale when there is none, running. When that game
+  has trains out on their lines, the camera rides along with one (low, about 520 m away, turning slowly round it,
+  the train in the part of the screen the column leaves free) and cuts to another every half minute; without trains
+  it turns slowly about the largest town as before (`UWbUiSubsystem::DriftCamera`).
 - **A modal** (new game, saved games, settings, credits, pause) sits in the middle over a dimmed, softened
   screen (the scrim and a 6 px blur), arrives in 160 ms, and takes every key and click: the world gets none.
   Esc steps back one screen. A refusal is a line at the foot of the screen in the game's own words.

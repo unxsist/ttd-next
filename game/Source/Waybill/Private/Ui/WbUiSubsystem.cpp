@@ -354,11 +354,28 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		const FWbVmVehicle* V = Ui ? Ui->Model.Vehicle(VehicleId) : nullptr;
 		const uint32 Train = V ? V->SimTrain : 0xFFFFFFFFu;
 		TWeakObjectPtr<UWbUiSubsystem> Self(this);
-		Cam->SetFollow([Self, Train](FVector& OutMapPos)
+		Cam->SetFollow([Self, Train, VehicleId](FVector& OutMapPos)
 		{
+			if (!Self.IsValid()) { return false; }
+			// Night 5 ("Locate" on a train in a depot flew to 0,0 and showed a white screen): a train standing
+			// in its depot is looked for at the depot; it is followed again once it drives out.
+			const FWbVmVehicle* Vm = Self->Ui ? Self->Ui->Model.Vehicle(VehicleId) : nullptr;
+			auto AtDepot = [&]() -> bool
+			{
+				if (!Vm || Vm->DepotId.IsEmpty()) { return false; }
+				for (const FWbVmDepot& Dp : Self->Ui->Model.Depots)
+				{
+					if (Dp.Id != Vm->DepotId) { continue; }
+					if (Dp.MapPos.IsNearlyZero()) { return false; }
+					OutMapPos = FVector(Dp.MapPos.X, Dp.MapPos.Y, AWbCameraPawn::GroundHeight ? AWbCameraPawn::GroundHeight(Dp.MapPos.X, Dp.MapPos.Y) : 0.0);
+					return true;
+				}
+				return false;
+			};
+			if (Vm && (Vm->bInDepot || !Vm->bInWorld)) { return AtDepot(); }
 			// The train the player sees: the railway's engine, this frame.
 			FWbRailVehicleInfo Info;
-			if (!Self.IsValid() || !Self->TrainVehicle(Train, 0, Info)) { return false; }
+			if (!Self->TrainVehicle(Train, 0, Info) || FVector2D(Info.Position.X, Info.Position.Y).IsNearlyZero(1.0)) { return AtDepot(); }
 			OutMapPos = Info.Position;
 			return true;
 		});
@@ -1416,6 +1433,31 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		if (bAt) { At = FVector2f(FCString::Atof(*P[4]), FCString::Atof(*P[5])); }
 		FString Key = P.IsValidIndex(1) ? P[1] : FString();
 		if (Key == TEXT("first") && Ui->Model.Vehicles.Num() > 0) { Key = Ui->Model.Vehicles[0].Id; }      // open vehicle:first
+		// night 5 review scripts: open vehicle:indepot (a train in its depot), vehicle:moving (one out on its line), town:biggest
+		if (P[0] == TEXT("vehicle") && (Key == TEXT("indepot") || Key == TEXT("moving") || Key == TEXT("returning")))
+		{
+			// returning: on its way from the line's last stop back to the first (the route bar's way back)
+			auto Returning = [&](const FWbVmVehicle& V) { const FWbVmLine* L = Ui->Model.Line(V.LineId); return L && L->Stops.Num() >= 2 && V.Leg + 1 >= L->Stops.Num() && V.bLegKnown && V.LegPos > 0.15f && V.LegPos < 0.85f; };
+			const FString Want = Key;
+			for (int32 Pass = 0; Pass < 3 && (Key == Want); ++Pass)
+			{
+				// returning: on the way back first, else any heading for its first stop, else any moving
+				for (const FWbVmVehicle& V : Ui->Model.Vehicles)
+				{
+					const bool bMoving = V.bInWorld && !V.bInDepot && V.Speed > 10 && !V.LineId.IsEmpty();
+					const FWbVmLine* Ln = Ui->Model.Line(V.LineId);
+					const bool bBack = Ln && Ln->Stops.Num() >= 2 && V.Leg + 1 >= Ln->Stops.Num();
+					const bool bOk = Want == TEXT("indepot") ? V.bInDepot : Want == TEXT("moving") ? bMoving : Pass == 0 ? (bMoving && Returning(V)) : Pass == 1 ? (bMoving && bBack) : bMoving;
+					if (bOk) { Key = V.Id; break; }
+				}
+				if (Want != TEXT("returning")) { break; }
+			}
+		}
+		if (P[0] == TEXT("town") && Key == TEXT("biggest"))
+		{
+			int32 Most = -1;
+			for (const FWbVmTown& T : Ui->Model.Towns) { if (T.bReal && T.Population > Most) { Most = T.Population; Key = T.Id; } }
+		}
 		if (Key == TEXT("first"))      // open station:first, town:first, industry:first, depot:first, line:first
 		{
 			const FWbUiModel& M = Ui->Model;

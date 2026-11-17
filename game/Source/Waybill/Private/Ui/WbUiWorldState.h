@@ -125,6 +125,7 @@ struct FWbUiPlace
 
 struct FWbUiWorldState
 {
+	FString GuideJoinKey;      // night 5: the stations and track revision the guide's join answer was found for
 	TSharedPtr<FWbUiViewExt, ESPMode::ThreadSafe> Ext;
 	FWbUiView View;                 // the camera the labels of this frame are drawn with
 	FWbUiView Reference;            // the same frame's camera by the other route (the player's projection), for the self-check

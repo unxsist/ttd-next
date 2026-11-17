@@ -41,7 +41,7 @@ public:
 	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; uint8 RoadAround = 0;
 		uint8 Kind = 0; FIntPoint Tile = FIntPoint::ZeroValue; };   // night5 roads look: Kind is the core's junction kind (0 none, 1 small, 2 lights, 3 roundabout)
 	/** night5 roads look: a roundabout (docs/mechanics/14 section 9): the 24 m square round its junction tile, drawn by the chunk that has the tile. */
-	struct FRound { FVector2D Centre = FVector2D::ZeroVector; uint8 Cls = 4, Surface = 3; bool bTown = false; bool bOwn = false; };
+	struct FRound { FVector2D Centre = FVector2D::ZeroVector; uint8 Cls = 4, Surface = 3; bool bTown = false; bool bOwn = false; uint8 Arms = 15; };   // Arms: the core's edges (bit e: 0 S, 1 E, 2 N, 3 W); a T has three
 	/** joins: bCourt, a town dead end among paved forecourts: paved edge to edge as a small court, not a turning circle. */
 	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; bool bCourt = false; };
 	/** A slip road's link to or from a motorway: a lane from A to B easing sideways from one lane offset to the other. */

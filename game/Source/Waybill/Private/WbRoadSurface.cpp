@@ -334,6 +334,7 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			Rd.Cls = wb::road_class(Map.tile(J.x, J.y).road); Rd.Surface = wb::road_surface(Map.tile(J.x, J.y).road);
 			Rd.bTown = Junc.bTown;
 			Rd.bOwn = J.x >= X0 && J.x < X1 && J.y >= Y0 && J.y < Y1;
+			Rd.Arms = uint8(wb::road_edges(Map.tile(J.x, J.y).road));
 			Out.Rounds.Add(Rd);
 		}
 		static const int32 ODX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 }, ODY[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
@@ -385,7 +386,7 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		for (int32 X = X0 - 2; X < X1 + 2; ++X)
 		{
 			if (X >= X0 && X < X1 && Y >= Y0 && Y < Y1) { continue; }
-			if (!Map.has_tile(X, Y) || wb::road_edges(Map.tile(X, Y).road) != 15) { continue; }
+			if (!Map.has_tile(X, Y) || FMath::CountBits(uint64(wb::road_edges(Map.tile(X, Y).road))) < 3) { continue; }
 			if (FWbRailSim::RoadJunctionKind(Map, X, Y) != 3) { continue; }
 			bool bHave = false;
 			for (const FRound& R : Out.Rounds) { bHave |= FMath::IsNearlyEqual(R.Centre.X, X * 8.0 + 4.0) && FMath::IsNearlyEqual(R.Centre.Y, Y * 8.0 + 4.0); }
@@ -395,6 +396,7 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			Rd.Cls = wb::road_class(Map.tile(X, Y).road); Rd.Surface = wb::road_surface(Map.tile(X, Y).road);
 			Rd.bTown = InTown(X, Y);
 			Rd.bOwn = false;
+			Rd.Arms = uint8(wb::road_edges(Map.tile(X, Y).road));
 			Out.Rounds.Add(Rd);
 		}
 	}
@@ -1901,10 +1903,15 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		const double Xc = FMath::Sqrt(FMath::Square(Ro + Rf) - FMath::Square(Ha + Rf));
 		struct FPt { FVector2D P; bool bMouth; };
 		TArray<FPt> Outline;
+		// (my arm A runs east, north, west, south: the core's edge (A + 1) & 3; a T's open side is ring all the way round)
+		const auto Has = [&Rd](int32 A) { return (Rd.Arms & (1u << ((A + 1) & 3))) != 0; };
 		for (int32 A = 0; A < 4; ++A)
 		{
+			if (!Has(A)) { continue; }
 			const FVector2D U = FVector2D(1, 0).GetRotated(90.0 * A), V = LeftOf(U);
-			const FVector2D U2 = LeftOf(U);   // the next arm's way out (anticlockwise)
+			int32 Next = (A + 1) & 3;
+			while (!Has(Next)) { Next = (Next + 1) & 3; }
+			const FVector2D U2 = FVector2D(1, 0).GetRotated(90.0 * Next);   // the next arm's way out (anticlockwise)
 			const auto Add = [&](const FVector2D& Q, bool bMouth) { Outline.Add({ M + Q, bMouth }); };
 			// The mouth across arm A (right corner to left corner): open, the arm's run goes on from it.
 			for (int32 K = 0; K <= 4; ++K) { Add(U * ArmEnd + V * FMath::Lerp(-Ha, Ha, K / 4.0), K < 4); }
@@ -2045,6 +2052,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			FBucket* PB = Bucket(Rd.Cls, Rd.Surface, Year, EPart::Paint);
 			for (int32 A = 0; A < 4; ++A)
 			{
+				if (!Has(A)) { continue; }
 				const FVector2D U = FVector2D(1, 0).GetRotated(90.0 * A);
 				for (const double Back : { 0.0, 0.45 })
 				{

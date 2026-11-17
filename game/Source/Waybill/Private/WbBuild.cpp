@@ -2724,10 +2724,16 @@ void AWbBuild::BuildGhost()
 		const double W = FMath::Max(0.22, Px * 2.5), S = FMath::Max(1.6, Px * 14.0);   // about 14 pixels across, 2.5 thick
 		const auto Ring = [&](const FIntPoint& N, double Size, const FLinearColor& C)
 		{
+			// Night 5: a four-sided handle read as a stray tile outline;
+			// a round ring reads as the pointer's.
 			const FVector2D P = NodeXY(N.X, N.Y);
 			const double Z = GroundAt(P.X, P.Y) + 0.3;
-			const FVector2D K[4] = { FVector2D(Size, 0.0), FVector2D(0.0, Size), FVector2D(-Size, 0.0), FVector2D(0.0, -Size) };
-			for (int32 i = 0; i < 4; ++i) { Box(FVector(P.X + K[i].X, P.Y + K[i].Y, Z), FVector(P.X + K[(i + 1) & 3].X, P.Y + K[(i + 1) & 3].Y, Z), W, 0.14, C); }
+			constexpr int32 Segs = 14;
+			for (int32 i = 0; i < Segs; ++i)
+			{
+				const double A0 = 2.0 * PI * i / Segs, A1 = 2.0 * PI * (i + 1) / Segs;
+				Box(FVector(P.X + Size * FMath::Cos(A0), P.Y + Size * FMath::Sin(A0), Z), FVector(P.X + Size * FMath::Cos(A1), P.Y + Size * FMath::Sin(A1), Z), W, 0.14, C);
+			}
 		};
 		if (State.bDragging)
 		{

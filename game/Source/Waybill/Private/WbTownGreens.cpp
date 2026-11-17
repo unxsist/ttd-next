@@ -212,9 +212,13 @@ void FWbTownGreens::PathsIn(const FBox2D& Box, TArray<FWbGreenPath>& Out) const
 	}
 }
 
-bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, const TArray<FIntRect>& Tiles, const FVector2D& Focus, double Reach, TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved, FBox2D& OutGround)
+bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, const TArray<FIntRect>& Tiles, const FVector2D& Focus, double Reach, TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved, TArray<FBox2D>& OutGround)
 {
-	OutGround = FBox2D(ForceInit);
+	// perf (night 5): a box per block of 4 x 4 cells, not one round all the blocks of a call: the terrain redoes every chunk
+	// in the box, and blocks up to greens.reach_m apart made a box of kilometres (about 55 chunks a second rebuilt round a
+	// still camera on the 2000 game).
+	OutGround.Reset();
+	TMap<int32, FBox2D> BlockGround;
 	if (W != M.W || H != M.H || Yards.Num() != W * H) { return false; }
 	if (Year() / 10 != DressYear / 10)
 	{
@@ -230,10 +234,13 @@ bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, cons
 		for (int32 CY = CY0; CY <= CY1; ++CY) { for (int32 CX = CX0; CX <= CX1; ++CX) { Pending.Add(CY * CW + CX); } }
 	}
 	if (Pending.Num() == 0) { return false; }
-	// Worked out in blocks of 4 x 4 cells (a block's cells share one reading of their surroundings), at most 6 a call, and
+	// Worked out in blocks of 4 x 4 cells (a block's cells share one reading of their surroundings), at most greens.blocks a call, and
 	// only round the camera: a cell redressed hides its old things (AWbObjects keeps them, out of sight), so a town growing
 	// far away waits until it is looked at, and is then redressed once however often it changed.
 	TArray<int32> Blocks;
+	// perf (night 5): blocks a call (greens.blocks, 2; it was 6): a call of 6 blocks was 6 to 15 ms in one frame on the 2000
+	// game, about once a second while its towns grew. The game asks every 0.25 s, so a town is still redressed within seconds.
+	const int32 MaxBlocks = FMath::Clamp(FMath::RoundToInt32(FWbTune::Get().F(TEXT("greens.blocks"), 2.0f)), 1, 64);
 	{
 		TSet<int32> Seen;
 		const double R2 = Reach * Reach;
@@ -242,7 +249,7 @@ bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, cons
 			const FVector2D At((C % CW + 0.5) * 64.0, (C / CW + 0.5) * 64.0);
 			if (FVector2D::DistSquared(At, Focus) > R2) { continue; }
 			const int32 BK = ((C / CW) & ~3) * CW + ((C % CW) & ~3);
-			if (!Seen.Contains(BK)) { Seen.Add(BK); Blocks.Add(BK); if (Blocks.Num() >= 6) { break; } }
+			if (!Seen.Contains(BK)) { Seen.Add(BK); Blocks.Add(BK); if (Blocks.Num() >= MaxBlocks) { break; } }
 		}
 	}
 	if (Blocks.Num() == 0) { return false; }
@@ -285,9 +292,11 @@ bool FWbTownGreens::Update(const FWbMapData& M, const TArray<uint8>& Yards, cons
 			{ FScopeLock Lock(&PathLock); CellPaths.Remove(C); }
 			Cells.Remove(C);
 		}
-		OutGround += FVector2D(Centre.X - 40.0, Centre.Y - 40.0);
-		OutGround += FVector2D(Centre.X + 40.0, Centre.Y + 40.0);
+		FBox2D& G = BlockGround.FindOrAdd(((C / CW) & ~3) * CW + ((C % CW) & ~3), FBox2D(ForceInit));
+		G += FVector2D(Centre.X - 40.0, Centre.Y - 40.0);
+		G += FVector2D(Centre.X + 40.0, Centre.Y + 40.0);
 	}
+	for (const TPair<int32, FBox2D>& G : BlockGround) { OutGround.Add(G.Value); }
 	return bChanged;
 }
 

@@ -186,7 +186,21 @@ void Gen::farms_and_fields() {
                     }
                     items.push_back(it);
                 }
-                if (items.size() >= 2 && w->execute(cmd::build_road(items, kRoadLane, year >= 1950 ? kSurfaceGravel : kSurfaceEarth)).ok()) {
+                // Night 5 (docs/mechanics/14 section 9): a lane that would break the layout rules where it meets the road
+                // (a paved square, a bend at a junction) is not laid: the farm keeps its own field track.
+                bool fits = true;
+                {
+                    const auto after = [&](i32 qx, i32 qy) -> u16 {
+                        if (!in_map(qx, qy)) return 0;
+                        u16 r = cm.tile(qx, qy).road;
+                        for (const RoadItem& it : items)
+                            if (it.x == qx && it.y == qy) r = make_road(max_of<int>(kRoadLane, road_class(r)), road_edges(r) | it.arms, road_surface(r));
+                        return r; // (its first item is the road it joins, which gets the arm to the lane)
+                    };
+                    for (const RoadItem& it : items)
+                        if (fits) fits = road_layout_at(after, it.x, it.y) == RoadLayout::Ok;
+                }
+                if (fits && items.size() >= 2 && w->execute(cmd::build_road(items, kRoadLane, year >= 1950 ? kSurfaceGravel : kSurfaceEarth)).ok()) {
                     ++lanes;
                     for (const auto& p : path) {
                         mark[ti(p.first, p.second)] |= kMarkRoad;

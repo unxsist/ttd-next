@@ -190,7 +190,30 @@ void AWbWoods::Plant(FChunk& Chunk, FGrown& Grown)
 		Instances += Pair.Value.Num();
 	}
 	Chunk.bGrown = true;
+	Chunk.bStale = false;
 	++Live;
+}
+
+void AWbWoods::OnTilesChanged(const TArray<FIntPoint>& Tiles)
+{
+	// track (night 5): a tree grows on no tile that is, or touches, track (Grow); the chunks grown before the track was
+	// laid are grown again (three tiles round: the forest a big curve's line clears beside its staircase).
+	if (ChunksX <= 0 || ChunksY <= 0) { return; }
+	const int32 TilesPer = FMath::RoundToInt32(ChunkM / 8.0);
+	for (const FIntPoint& T : Tiles)
+	{
+		for (int32 CY = FMath::Max(0, (T.Y - 3) / TilesPer); CY <= FMath::Min(ChunksY - 1, (T.Y + 3) / TilesPer); ++CY)
+		{
+			for (int32 CX = FMath::Max(0, (T.X - 3) / TilesPer); CX <= FMath::Min(ChunksX - 1, (T.X + 3) / TilesPer); ++CX)
+			{
+				FChunk& C = Chunks[CY * ChunksX + CX];
+				if (C.Trees == 0 || C.bStale) { continue; }
+				C.bStale = true;
+				++C.Gen;
+				bPending = true;
+			}
+		}
+	}
 }
 
 void AWbWoods::Release(FChunk& Chunk)
@@ -323,7 +346,8 @@ void AWbWoods::Tick(float DeltaTime)
 			else
 			{
 				C.FarSince = -1.0;
-				if (FMath::Abs(Share - C.Share) > 0.25f && D < Range * 1.05) { C.WantShare = Share; Want.Emplace(D + Range, I); }   // (after the bare ones)   // fuller as it nears, thinner as it goes
+				if (C.bStale) { C.WantShare = D < Range * 1.05 ? Share : C.Share; Want.Emplace(D, I); }   // track (night 5): its tiles changed
+				else if (FMath::Abs(Share - C.Share) > 0.25f && D < Range * 1.05) { C.WantShare = Share; Want.Emplace(D + Range, I); }   // (after the bare ones)   // fuller as it nears, thinner as it goes
 			}
 		}
 		if (!C.bGrown && D < Range * 1.05) { C.WantShare = Share; C.FarSince = -1.0; Want.Emplace(D, I); }
@@ -344,7 +368,8 @@ void AWbWoods::Tick(float DeltaTime)
 			const TSharedPtr<FJob, ESPMode::ThreadSafe> Job = Jobs[J];
 			Jobs.RemoveAt(J);
 			FChunk& C = Chunks[Job->Chunk];
-			if (C.bGrown && FMath::Abs(C.Share - Job->Share) < 0.01f) { continue; }
+			if (Job->Gen != C.Gen) { continue; }   // track (night 5): grown from tiles that changed since; asked for again
+			if (C.bGrown && !C.bStale && FMath::Abs(C.Share - Job->Share) < 0.01f) { continue; }
 			if (C.bGrown) { Release(C); }   // perf-cpu: the new share takes the old one's place in the same frame
 			C.Share = Job->Share;
 			Plant(C, Job->Grown);
@@ -391,6 +416,7 @@ void AWbWoods::Tick(float DeltaTime)
 				TSharedPtr<FJob, ESPMode::ThreadSafe> Job = MakeShared<FJob, ESPMode::ThreadSafe>();
 				Job->Chunk = Want[K].Value;
 				Job->Share = Chunks[Job->Chunk].WantShare;
+				Job->Gen = Chunks[Job->Chunk].Gen;
 				Jobs.Add(Job);
 				const AWbWoods* Self = this;
 				Async(EAsyncExecution::ThreadPool, [Self, Job]() { Self->Grow(Self->Chunks[Job->Chunk], Job->Share, Job->Grown); Job->bDone.store(true); });

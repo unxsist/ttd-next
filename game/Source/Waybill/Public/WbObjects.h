@@ -135,8 +135,12 @@ public:
 	int32 CutawayCount() const;
 
 private:
-	UPROPERTY() TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UInstancedStaticMeshComponent>> Components;
+	// perf (night 5): the instanced components by mesh and square (objects.cell_m); AllComponents holds them for the GC
+	using FWbObjKey = TPair<UStaticMesh*, FIntPoint>;
+	TMap<FWbObjKey, UInstancedStaticMeshComponent*> Components;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> AllComponents;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> LeafComponents;   // hidden when the trees are bare
+	int32 LeafShownKey = -1;   // perf (night 5): the leaf/blossom state and count the loop above last applied
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
 	TArray<FMovingPart> MovingParts;
 	// rail (building): where every instance is, by 32 m cell, for HideWhere

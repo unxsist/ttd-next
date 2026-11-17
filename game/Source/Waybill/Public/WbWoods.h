@@ -28,6 +28,9 @@ public:
 	/** Sets up the chunks; nothing is grown until the camera is near. False when the map has no tile forest. */
 	bool Build(AWbTerrain* InTerrain);
 	virtual void Tick(float DeltaTime) override;
+	/** track (night 5): the railway changed these tiles (AWbTerrain::OnTilesChanged). The grown chunks over them and
+	 *  the tiles round them are grown again, so no tree grown before the track stays standing on it. */
+	void OnTilesChanged(const TArray<FIntPoint>& Tiles);
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
@@ -43,10 +46,12 @@ private:
 		float WantShare = 0.0f;     // perf-cpu: the share asked of the job growing it (again)
 		double FarSince = -1.0;     // perf-cpu: since when it has been out of range (kept a few seconds: zooming out and in again)
 		TArray<TObjectPtr<UInstancedStaticMeshComponent>> Components;
+		uint32 Gen = 0;             // track (night 5): bumped when its tiles change; a job grown from an older one is dropped
+		bool bStale = false;        // grown before its tiles changed: grown again
 	};
 	struct FGrown { TMap<UStaticMesh*, TArray<FTransform>> Xf; TMap<UStaticMesh*, TArray<float>> Data; TMap<UStaticMesh*, uint8> Flags; };
 	/** perf-cpu: a chunk grown on a worker thread, planted on the game thread within the frame's budget. */
-	struct FJob { int32 Chunk = 0; float Share = 1.0f; FGrown Grown; std::atomic<bool> bDone { false }; };
+	struct FJob { int32 Chunk = 0; float Share = 1.0f; uint32 Gen = 0; FGrown Grown; std::atomic<bool> bDone { false }; };
 	TArray<TSharedPtr<FJob, ESPMode::ThreadSafe>> Jobs;
 	double PlantMsAvg = 2.0;
 

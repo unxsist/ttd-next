@@ -313,6 +313,7 @@ enum class WaitReason : u8 {
     Stopped = 10,       // in a depot it was sent to: it stays until it is given a line (or sold)
     BrokenDown = 11,    // a fault: it stands, then limps at half speed (old trains break down more often)
     Crashed = 12,       // it crashed (docs/mechanics/20-train-crashes.md): a wreck until cleared
+    NeedsWires = 13,    // night 5: in its depot, and only its rail kind keeps it there (an electric train, no wires on the way)
 };
 
 constexpr u16 kLegDepot = 0xFFFF; // Leg::stop of a leg that ends in the depot the train is sent to
@@ -420,6 +421,7 @@ struct Train : Carrier {
     // Slice 2: depots and selling.
     u32 depot_target = kNoId;   // the depot it is sent to (SendToDepot), or kNoId
     bool hold = false;          // InDepot: it was sent here and stays
+    bool turn_asked = false;    // TurnTrain: it brakes to a stand, then changes ends (docs/mechanics/03, "Turning round")
 
     TrainSpec spec;        // derived
 };

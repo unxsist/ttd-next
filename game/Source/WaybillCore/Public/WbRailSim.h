@@ -167,6 +167,9 @@ public:
 	static void RoadFillStep(const wb::Map& Map, const wb::RoadStep* Prev, wb::RoadStep& Step, const wb::RoadStep* Next, wb::i32 LaneMm);
 	static bool RoadMovementsConflict(wb::u16 Road, wb::u8 EntryA, wb::u8 ExitA, wb::u8 EntryB, wb::u8 ExitB);
 	static double RoadLaneOffsetM(wb::u8 Surface, wb::u8 Cls, wb::i32 Year);
+	// night5 roads tool: a junction's kind (0 none, 1 small, 2 lights, 3 roundabout) and a roundabout step's lane length (-1: not one)
+	static wb::i32 RoadJunctionKind(const wb::Map& Map, wb::i32 X, wb::i32 Y);
+	static double RoadRoundaboutLenM(const wb::Map& Map, const wb::RoadStep& Step, double LaneM);
 #endif
 #ifdef WB_HAVE_ROAD_POSE
 	static void PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out);
@@ -179,6 +182,9 @@ public:
 	/** build-lead: a drag that joins track within a tile of its end (build-core 25.11), and a passing loop beside a line. */
 	wb::Command DragJoin(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* End = nullptr) const;
 	wb::Command PassingLoop(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why = nullptr) const;
+	// Night 5 (track): a second track beside a line, no points (wb::tool::parallel_track); the stations along a line (slots).
+	wb::Command ParallelTrack(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why = nullptr) const;
+	std::vector<wb::u32> StationsAlong(const wb::Map& Map, int X, int Y) const;
 	/** build-lead: a depot whose door faces the nearest track, with the stub that joins it (build-core 25.13). */
 	wb::tool::DepotPick DepotFacing(const wb::Map& Map, int X, int Y, wb::Edge PointerEdge) const;
 	wb::tool::SignalPick SignalAt(const wb::Map& Map, int XMm, int YMm, bool bBoth) const;
@@ -205,6 +211,9 @@ public:
 	wb::Plan Plan(const wb::Command& C) const;
 	/** Applied by the simulation at the start of its next tick. */
 	void Submit(const wb::Command& C);
+	/** track (night 5): the player's "turn around" for a train (wb::cmd::turn_train, docs/mechanics/03 "Turning round"): it brakes to a
+	 *  stand, changes ends and runs the other way. Plan() it first for the refusal (wb::Err::CannotTurn, wb::Err::OneWayBehind). */
+	static wb::Command TurnTrain(wb::u32 Train);
 	const char* ErrText(wb::Err E) const;
 	/** rail (the decades): the core's whole sentence for a refusal, with its numbers (wb::why_problem). */
 	static std::string WhyProblem(const wb::PlanProblem& Problem);

@@ -840,7 +840,7 @@ WB_TEST(track_is_wired_relaid_and_guideways_are_their_own_network) {
     WB_MUST(w, cmd::remove_train(g.train)); // the steam train makes way
     const u32 sparky = WB_MUST(w, cmd::buy_train(line, g.depot)).id;
     for (int i = 0; i < 20 * kTicksPerSecond; ++i) w.step();
-    WB_EXPECT(w.trains.get(sparky)->state == TrainState::InDepot && w.trains.get(sparky)->reason == WaitReason::NoRoute);
+    WB_EXPECT(w.trains.get(sparky)->state == TrainState::InDepot && w.trains.get(sparky)->reason == WaitReason::NeedsWires); // night 5: it says why (no wires), not "no track"
     // Wire the line, both stations and the depot: 120 a tile.
     const Command wires = tool::rail_along(w.map, tool::Node{36, kRowHx}, tool::Node{160, kRowHx}, kRailElectric);
     Plan plan = w.plan(wires);

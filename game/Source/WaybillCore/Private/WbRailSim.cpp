@@ -457,6 +457,8 @@ void FWbRailSim::RoadNextSteps(const wb::Map& Map, const wb::RoadStep& From, wb:
 void FWbRailSim::RoadFillStep(const wb::Map& Map, const wb::RoadStep* Prev, wb::RoadStep& Step, const wb::RoadStep* Next, wb::i32 LaneMm) { wb::road_fill_step(Map, Prev, Step, Next, LaneMm); }
 bool FWbRailSim::RoadMovementsConflict(wb::u16 Road, wb::u8 EntryA, wb::u8 ExitA, wb::u8 EntryB, wb::u8 ExitB) { return wb::road_movements_conflict(Road, EntryA, ExitA, EntryB, ExitB); }
 double FWbRailSim::RoadLaneOffsetM(wb::u8 Surface, wb::u8 Cls, wb::i32 Year) { return wb::present::road_lane_offset_m(Surface, Cls, Year); }
+wb::i32 FWbRailSim::RoadJunctionKind(const wb::Map& Map, wb::i32 X, wb::i32 Y) { return static_cast<wb::i32>(wb::road_junction_kind(Map, X, Y)); }   // night5 roads tool
+double FWbRailSim::RoadRoundaboutLenM(const wb::Map& Map, const wb::RoadStep& Step, double LaneM) { return wb::present::road_roundabout_len_m(Map, Step, LaneM); }
 #endif
 void FWbRailSim::PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out) { wb::present::pose_road_vehicle(Map, Content, View, Alpha, Out); }
 void FWbRailSim::RoadPlace(const wb::Map& Map, const wb::present::RoadVehicleView& View, double Alpha, double BehindM, wb::present::RoadPlace& Out) { wb::present::road_place(Map, View, Alpha, BehindM, Out); }
@@ -507,6 +509,16 @@ wb::Command FWbRailSim::DragJoin(const wb::Map& Map, wb::tool::Node From, wb::to
 wb::Command FWbRailSim::PassingLoop(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why) const
 {
 	return Content_ ? wb::tool::passing_loop(Map, *Content_, A, B, bLeft, Options, Why) : wb::Command();
+}
+
+wb::Command FWbRailSim::ParallelTrack(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why) const
+{
+	return Content_ ? wb::tool::parallel_track(Map, *Content_, A, B, bLeft, Options, Why) : wb::Command();
+}
+
+std::vector<wb::u32> FWbRailSim::StationsAlong(const wb::Map& Map, int X, int Y) const
+{
+	return wb::tool::stations_along(Map, X, Y);
 }
 
 wb::tool::DepotPick FWbRailSim::DepotFacing(const wb::Map& Map, int X, int Y, wb::Edge PointerEdge) const
@@ -580,6 +592,7 @@ const char* FWbRailSim::ErrText(wb::Err E) const { return wb::err_text(E); }
 std::string FWbRailSim::WhyProblem(const wb::PlanProblem& Problem) { return wb::why_problem(Problem); }
 
 bool FWbRailSim::CommandByName(const std::string& Name, wb::CmdType& Out) const { return wb::cmd_from_name(Name, Out); }
+wb::Command FWbRailSim::TurnTrain(wb::u32 Train) { return wb::cmd::turn_train(Train); }
 
 wb::Command FWbRailSim::LayTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lay_track(Items); }
 wb::Command FWbRailSim::LiftTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lift_track(Items); }

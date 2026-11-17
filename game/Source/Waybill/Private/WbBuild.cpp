@@ -25,6 +25,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/IConsoleManager.h"
 #include "Tasks/Task.h"
 
 #include <atomic>
@@ -54,6 +55,9 @@ struct FWbTrackAsk
 	bool bBuy = false;            // buy and clear the town's houses on the line
 	int32 Tracks = 1;             // double track in one drag (build-core 25.6)
 	int32 SignalEvery = 0;
+	int32 CurveSize = 0;          // night 5: 0 the widest of three that fits, 1 tight, 2 normal, 3 wide
+	bool bParallel = false;       // night 5: Ctrl: a second track beside the line the drag runs along
+	bool bLevelCrossing = false;  // night 5: Alt: cross roads on the level (else a bridge, or a tunnel through a hill)
 	FVector2D PressMap = FVector2D::ZeroVector, PointerMap = FVector2D::ZeroVector;   // where the drag began and is now (map metres)
 	bool bFromOpen = true;        // the drag began beside track, not on it (a passing loop may be meant)
 	bool bLoopFlip = false;       // the loop on the other side of the line than the drag
@@ -63,6 +67,7 @@ struct FWbTrackAsk
 		H ^= (uint64(uint32(To.X)) << 1) * 0x165667B19E3779F9ull ^ uint64(uint32(To.Y)) * 0x27D4EB2F165667C5ull;
 		H ^= uint64(bBendLate) << 61 ^ uint64(Mode) << 58 ^ uint64(Grade) << 50 ^ uint64(uint32(EndLevel + 1000)) << 32 ^ uint64(bGuideway) << 57 ^ uint64(bFindWay) << 63 ^ uint64(bBuy) << 62;
 		H ^= uint64(bLoopFlip) * 0x8EBC6AF09C88C6E3ull;
+		H ^= uint64(CurveSize + 1) * 0x9FB21C651E98DF25ull ^ uint64(bParallel) * 0xC13FA9A902A6328Full ^ uint64(bLevelCrossing) * 0x91E10DA5C79E7B1Dull;
 		H ^= uint64(Tracks) * 0xD6E8FEB86659FD93ull ^ uint64(SignalEvery) * 0xA0761D6478BD642Full;
 		return H ^ uint64(Revision) * 0x94D049BB133111EBull;
 	}
@@ -869,6 +874,12 @@ namespace
 		// rail (the decades): the widest big curve that fits at each bend (docs/core/api.md 8.1): a bend with no room for one
 		// (100 m on track) keeps its 45 degree kinks.
 		O.curve_radius_m = 0;
+		// Night 5 (deterministic building, docs/mechanics/02): three curve sizes, the player's rules on the plan (kinks a
+		// tile apart, no 90 degree corners), roads bridged or tunnelled unless Alt asks for a level crossing.
+		O.curve_size = FMath::Clamp(Ask.CurveSize, 0, 3);
+		O.player = true;
+		O.bridge_roads = true;
+		O.level_crossing = Ask.bLevelCrossing;
 		O.end_level = Ask.EndLevel;
 		O.buy_buildings = Ask.bBuy;
 		O.tracks = Ask.bGuideway ? 1 : Ask.Tracks;
@@ -900,7 +911,26 @@ namespace
 		D->Reached = To;
 		// build-lead (night 4): a drag that begins and ends beside a line (both within ~6 m of it, not on it), running along
 		// it, is a passing loop (build-core 25.11): points at both ends, signals, one command. The side is the pointer's.
-		if (!Ask.bGuideway && Ask.Tracks == 1 && Ask.bFromOpen && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 60.0)
+		// Night 5: Ctrl-drag along a line lays a second track beside it, one track-spacing over on the side the drag began
+		// (docs/mechanics/02 "Night 5"): no points, at the line's levels; not beside a wide curve.
+		if (!Ask.bGuideway && Ask.bParallel && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 12.0)
+		{
+			wb::PieceRef RA = 0, RB = 0;
+			double DA = 0.0, DB = 0.0;
+			FVector2D LA, LB;
+			if (NearestPiece(Map, Ask.PressMap, 16.0, RA, DA, LA) && NearestPiece(Map, Ask.PointerMap, 16.0, RB, DB, LB) && RA != RB)
+			{
+				// The side: where the press was, beside the line; pressed on it, where the pointer is.
+				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = DA > 2.0 || DB <= 2.0 ? Ask.PressMap - LA : Ask.PointerMap - LB;
+				const bool bLeft = (Dir.X * Off.Y - Dir.Y * Off.X > 0.0) != Ask.bLoopFlip;
+				std::string Why;
+				wb::Command Twin = Sim.ParallelTrack(Map, RA, RB, bLeft, O, &Why);
+				D->bLoop = true;   // (its own shape: no kinks retried, no other fixes than the other side)
+				if (Twin.type != wb::CmdType::Nop && !Twin.ext.empty()) { D->Command = MoveTemp(Twin); }
+				else { D->Command = wb::Command(); D->Command.type = wb::CmdType::LayTrack; D->LoopWhy = UTF8_TO_TCHAR(Why.c_str()); }
+			}
+		}
+		if (!D->bLoop && !Ask.bGuideway && Ask.Tracks == 1 && Ask.bFromOpen && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 60.0)
 		{
 			wb::PieceRef RA = 0, RB = 0;
 			double DA = 0.0, DB = 0.0;
@@ -926,12 +956,34 @@ namespace
 				: Ask.Tracks == 1 && !Ask.bGuideway ? Sim.DragJoin(Map, From, To, O, &D->Reached) : Sim.DragTrack(Map, From, To, O, &D->Reached);
 		}
 		D->Plan = Sim.Plan(D->Command);
+		// Night 5: a plain drag beside a line whose passing loop cannot go in (its points on track a train holds, a line
+		// that bends at the ends) lays the second track without points instead.
+		const bool bLoopTried = D->bLoop || !D->LoopWhy.IsEmpty();
+		if (bLoopTried && !Ask.bParallel && !Ask.bGuideway && Ask.Tracks == 1 && (!D->Plan.ok() || D->Command.ext.empty()))
+		{
+			wb::PieceRef RA = 0, RB = 0;
+			double DA = 0.0, DB = 0.0;
+			FVector2D LA, LB;
+			if (NearestPiece(Map, Ask.PressMap, 13.0, RA, DA, LA) && NearestPiece(Map, Ask.PointerMap, 13.0, RB, DB, LB) && RA != RB)
+			{
+				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = Ask.PressMap - LA;
+				const bool bLeft = (Dir.X * Off.Y - Dir.Y * Off.X > 0.0) != Ask.bLoopFlip;
+				std::string Why;
+				wb::Command Twin = Sim.ParallelTrack(Map, RA, RB, bLeft, O, &Why);
+				if (Twin.type != wb::CmdType::Nop && !Twin.ext.empty())
+				{
+					wb::Plan TwinPlan = Sim.Plan(Twin);
+					if (TwinPlan.ok()) { D->Command = MoveTemp(Twin); D->Plan = MoveTemp(TwinPlan); D->bLoop = true; }
+				}
+			}
+		}
 		// Track with a curve that cannot be built (its tiles differ from the kinks') is tried again with its kinks, so a
 		// drag that builds without curves still builds. The guideway turns only on curves.
 		if (!Ask.bGuideway && !Ask.bFindWay && !D->bLoop && !D->Plan.ok())
 		{
 			wb::tool::DragOptions Kinks = O;
 			Kinks.curve_radius_m = -1;
+			Kinks.curve_size = -1;   // night 5: the size asks for curves; the retry is without
 			wb::tool::Node KinkReached = To;
 			wb::Command KinkCommand = Sim.DragTrack(Map, From, To, Kinks, &KinkReached);
 			wb::Plan KinkPlan = Sim.Plan(KinkCommand);
@@ -944,7 +996,7 @@ namespace
 			// own end height; then stopping before the first piece that cannot be built.
 			TArray<TPair<FWbTrackAsk, FString>> Tries;
 			FWbTrackAsk A = Ask;
-			if (D->bLoop) { A.bLoopFlip = !Ask.bLoopFlip; Tries.Add({ A, TEXT("The loop on the other side") }); A = Ask; }
+			if (D->bLoop) { A.bLoopFlip = !Ask.bLoopFlip; Tries.Add({ A, Ask.bParallel ? TEXT("The other side of the line") : TEXT("The loop on the other side") }); A = Ask; }
 			else if (!Ask.bFindWay && !Ask.bGuideway) { A.bFindWay = true; Tries.Add({ A, TEXT("Going round") }); A = Ask; }   // build-core's route_track first
 			A.bBendLate = !Ask.bBendLate;
 			Tries.Add({ A, A.bBendLate ? TEXT("Slant first") : TEXT("Straight first") });
@@ -952,6 +1004,9 @@ namespace
 			if (Ask.EndLevel >= 0) { A = Ask; A.EndLevel = -1; Tries.Add({ A, TEXT("The tool's end height") }); }
 			const bool bHouses = D->Plan.problems.end() != std::find_if(D->Plan.problems.begin(), D->Plan.problems.end(), [](const wb::PlanProblem& Pr) { return Pr.code == wb::Err::ObjectInTheWay; });
 			if (bHouses && !Ask.bBuy) { A = Ask; A.bBuy = true; Tries.Add({ A, TEXT("Buying the houses") }); }
+			// Night 5: a road with no room to bridge it is crossed on the level only when asked: the fix asks (Alt does too).
+			const bool bRoad = D->Plan.problems.end() != std::find_if(D->Plan.problems.begin(), D->Plan.problems.end(), [](const wb::PlanProblem& Pr) { return Pr.code == wb::Err::RoadNeedsBridge; });
+			if (bRoad && !Ask.bLevelCrossing) { A = Ask; A.bLevelCrossing = true; Tries.Insert({ A, TEXT("A level crossing") }, 0); }
 			int32 Found = 0;
 			for (const TPair<FWbTrackAsk, FString>& Try : Tries)
 			{
@@ -1282,6 +1337,12 @@ bool AWbBuild::PickAtPointer(FWbPick& Out) const
 
 // ---- Keys (until the build bar drives the tools) --------------------------------------------------
 
+// Night 5 (track): what Ctrl and Alt do held during a track drag, also settable from the console for scripts and films.
+static int32 GWbBuildParallel = 0;
+static FAutoConsoleVariableRef CVarWbBuildParallel(TEXT("wb.build.parallel"), GWbBuildParallel, TEXT("1: track drags lay a second track beside the line (as Ctrl held)"));
+static int32 GWbBuildLevelCrossing = 0;
+static FAutoConsoleVariableRef CVarWbBuildLevelCrossing(TEXT("wb.build.levelcrossing"), GWbBuildLevelCrossing, TEXT("1: track drags cross roads on the level (as Alt held)"));
+
 void AWbBuild::ReadKeys()
 {
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -1295,6 +1356,12 @@ void AWbBuild::ReadKeys()
 	// build-lead (night 4): turning a station, depot or airport is no longer R (the camera's tilt): the player's "tool.rotate"
 	// key, by default the full stop, or Ctrl + the wheel.
 	const bool bCtrl = PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl);
+	{
+		const bool bAlt = PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt);
+		const bool bTrackTool = State.Tool == EWbBuildTool::Track;
+		const bool bPar = bTrackTool && (bCtrl || GWbBuildParallel != 0), bLx = bTrackTool && (bAlt || GWbBuildLevelCrossing != 0);
+		if (bPar != State.bParallel || bLx != State.bLevelCrossing) { State.bParallel = bPar; State.bLevelCrossing = bLx; bDirty = true; }
+	}
 	const bool bTurnKey = PC->WasInputKeyJustPressed(AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(12, EKeys::Period) : FKey(EKeys::Period))
 		|| (bCtrl && (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) || PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)));
 	if (UsesRotateKey() && bTurnKey && !bUiOn)   // with the interface on, its T calls Turn() (docs/ui/keys.md)
@@ -1338,6 +1405,9 @@ void AWbBuild::ReadKeys()
 	// build-lead: the road's shape (one corner, or the way round) is a named choice the interface toggles (W:
 	// ToggleRoadShape), no longer a hidden Shift; without the interface W toggles it here.
 	if (!bUiOn && State.Tool == EWbBuildTool::Road && PC->WasInputKeyJustPressed(EKeys::B)) { ToggleRoadShape(); }
+	// night5 roads tool: one build-tool model (drag, see it and its price, release or Enter builds, Esc cancels): Enter
+	// during a road drag builds what the preview shows when it can be built (a refused one keeps Enter for its fix).
+	if (State.Tool == EWbBuildTool::Road && State.bDragging && State.bOk && PC->WasInputKeyJustPressed(EKeys::Enter)) { bRoadEnter = true; }
 	if (bUiOn) { return; }
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) && State.Tool != EWbBuildTool::None) { Cancel(); }
 	// A right click (not a right drag, which turns the camera) puts the drag or the tool away.
@@ -1527,6 +1597,25 @@ void AWbBuild::Tick(float DeltaTime)
 		State.PointerMap = Land;
 	}
 
+	// night5 roads tool: with the road tool in hand, a right drag that starts on a road takes the road up along the drag
+	// (the same drag, preview and price as building; the right button is the tool's for it, not the view's turn).
+	{
+		const bool bRightNow = PC->IsInputKeyDown(EKeys::RightMouseButton);
+		if (bRoadRemoveDrag && ((!bRightNow && !bWasDown) || State.Tool != EWbBuildTool::Road)) { bRoadRemoveDrag = false; }   // over (its release was handled)
+		if (State.Tool == EWbBuildTool::Road && bRightNow && !bRoadRightWas && !State.bDragging && !bDown && State.bPointerOnLand)
+		{
+			const std::shared_ptr<const wb::Snapshot> RSnap = Sim->Snapshot();
+			bool bOnRoad = false;
+			if (RSnap && RSnap->map)
+			{
+				const FIntPoint RT(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
+				SnapToRoad(RSnap->map->map, FVector2D(State.PointerMap.X, State.PointerMap.Y), RT, FMath::Clamp(MetresPerPixel() * 16.0, 5.0, 40.0), bOnRoad);
+			}
+			bRoadRemoveDrag = bOnRoad;
+		}
+		if (bRoadRemoveDrag) { bDown = bRightNow; }
+		bRoadRightWas = bRightNow;
+	}
 	const bool bPressed = bDown && !bWasDown, bReleased = !bDown && bWasDown;
 	UpdateRibbon();
 	// build-lead: contours still to fill in round the plan or the pointer: the ghost again this frame (cheap with them cached).
@@ -1630,6 +1719,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		State.bDragging = State.Tool != EWbBuildTool::Depot && !bRoadPlace && State.Tool != EWbBuildTool::Lock && State.Tool != EWbBuildTool::Shipyard && State.Tool != EWbBuildTool::Airport;
 		StartNode = FIntPoint(Node.hx, Node.hy);
 		StartTile = State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
+		if (bRoadRemoveDrag) { bool bOnRoad = false; StartTile = SnapToRoad(Map, PointerXY, Tile, FMath::Clamp(MetresPerPixel() * 16.0, 5.0, 40.0), bOnRoad); }   // night5 roads tool
 		PlannedTo = FIntPoint(MIN_int32, 0);
 		State.EndNudge = 0;   // build-lead: a new drag starts at the tool's own heights
 		bBuyHouses = false;   // and buys nothing until the player takes that fix
@@ -1660,6 +1750,40 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				if (Score < BestScore) { BestScore = Score; Best = N; }
 			}
 			if (Best != StartNode) { StartNode = Best; bDirty = true; }
+		}
+	}
+	// night5 roads tool: a road drag that starts on a road leaves the road's tile by the edge that suits the way it goes,
+	// so a side road leaves square (a T with straight arms). From the road's own node it had to start with a 45 degree
+	// piece through the junction, which the layout rules refuse (the drag drew a paved square at the junction).
+	if (State.Tool == EWbBuildTool::Road && State.bDragging && bStartOnTrack && !bRoadRemoveDrag)
+	{
+		if (bPressed) { RoadPressNode = StartNode; }
+		const FVector2D Dir = FVector2D(State.PointerMap.X, State.PointerMap.Y) - PressMap;
+		if (Dir.Size() > 6.0)
+		{
+			// The road tile at the node it snapped to (of the two tiles that share the node, the one with road nearest the press).
+			const FIntPoint SN = RoadPressNode;
+			const bool bNS = (SN.X & 1) != 0;   // a south or north edge's node
+			const FIntPoint TA = bNS ? FIntPoint((SN.X - 1) / 2, SN.Y / 2 - 1) : FIntPoint(SN.X / 2 - 1, (SN.Y - 1) / 2);
+			const FIntPoint TB = bNS ? FIntPoint((SN.X - 1) / 2, SN.Y / 2) : FIntPoint(SN.X / 2, (SN.Y - 1) / 2);
+			const auto Dist = [this](const FIntPoint& Q) { return FVector2D::Distance(FVector2D(Q.X * 8.0 + 4.0, Q.Y * 8.0 + 4.0), PressMap); };
+			const bool bA = HasRoad(Map, TA.X, TA.Y), bB = HasRoad(Map, TB.X, TB.Y);
+			if (bA || bB)
+			{
+				const FIntPoint T = bA && bB ? (Dist(TA) <= Dist(TB) ? TA : TB) : bA ? TA : TB;
+				const FVector2D U = Dir.GetSafeNormal(), From(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0);
+				FIntPoint Best = StartNode;
+				double BestScore = 1e18;
+				for (int32 E = 0; E < 4; ++E)
+				{
+					const FIntPoint N(2 * T.X + wb::kEdgeHx[E], 2 * T.Y + wb::kEdgeHy[E]);
+					const FVector2D Off = NodeXY(N.X, N.Y) - From;
+					const double Along = FVector2D::DotProduct(Off, U), Across = FMath::Abs(Off.X * U.Y - Off.Y * U.X);
+					const double Score = Across - Along;   // the edge the way it goes (the road's tile is the junction)
+					if (Score < BestScore) { BestScore = Score; Best = N; }
+				}
+				if (Best != StartNode) { StartNode = Best; bDirty = true; }
+			}
 		}
 	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
@@ -1887,6 +2011,14 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Data->bRemove = true;
 			bHave = true;
 		}
+		else if (State.Tool == EWbBuildTool::Road && bRoadRemoveDrag && State.bDragging && StartTile != Tile && Map.has_tile(StartTile.X, StartTile.Y) && HasRoad(Map, StartTile.X, StartTile.Y))
+		{
+			// night5 roads tool: the right drag takes the road along it up (as the remove tool's drag that starts on a road).
+			Data->Command = Sim->DragRoadRemove(Map, StartTile.X, StartTile.Y, Tile.X, Tile.Y);
+			Data->bRemove = true;
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Road && bRoadRemoveDrag) {}   // (a right press that has not moved off its tile: nothing yet)
 		else if (State.Tool == EWbBuildTool::Road && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
 		{
 			// build-lead: the player's dogleg in eight headings with a curve at the bend; it ends short of a house.
@@ -1976,6 +2108,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			{
 				wb::tool::DragOptions Kinks = Options;
 				Kinks.curve_radius_m = -1;
+				Kinks.curve_size = -1;   // night 5: the size asks for curves; the retry is without
 				wb::tool::Node KinkReached = Node;
 				wb::Command KinkCommand = Sim->DragTrack(Map, From, Node, Kinks, &KinkReached);
 				if (Sim->Plan(KinkCommand).ok()) { Data->Command = MoveTemp(KinkCommand); Reached = KinkReached; }
@@ -2030,8 +2163,26 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				&& (Map.tile(X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0)).track & (wb::piece_bit(wb::kPieceNS) | wb::piece_bit(wb::kPieceEW))) != 0;
 			if (!(State.bDragging && Tile != StartTile) && bOnLine && !bPlatformLengthSet)
 			{
+				// Night 5: the longest train calling on this line (at a station along the track it is joined to), not the
+				// company's longest anywhere; none: the tool's own length (21 tiles on a line of short trains).
 				int32 Longest = 0;
-				for (const wb::present::TrainView& Tv : Snap->trains) { if (Tv.owner == 0) { Longest = FMath::Max(Longest, Tv.length_mm); } }
+				{
+					const int32 CX0 = X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), CY0 = Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0);
+					const std::vector<wb::u32> Slots = Sim->StationsAlong(Map, CX0, CY0);
+					TSet<uint32> Ids;
+					for (const wb::StationView& Sv : Snap->map->stations)
+					{
+						if (Sv.tiles.empty() || Sv.tiles[0] >= Map.tile_count()) { continue; }
+						const uint32 Slot = uint32(Map.tile_at(Sv.tiles[0]).station) - 1u;
+						if (Map.tile_at(Sv.tiles[0]).station != 0 && std::binary_search(Slots.begin(), Slots.end(), Slot)) { Ids.Add(Sv.id); }
+					}
+					TSet<uint32> Lines;
+					for (const wb::LineView& Lv : Snap->map->lines) { for (const wb::LineStop& Ls : Lv.stops) { if (Ids.Contains(Ls.station)) { Lines.Add(Lv.id); break; } } }
+					for (const wb::present::TrainView& Tv : Snap->trains)
+					{
+						if (Tv.owner == 0 && (Lines.Contains(Tv.line) || Ids.Contains(Tv.station) || Ids.Contains(Tv.next_station))) { Longest = FMath::Max(Longest, Tv.length_mm); }
+					}
+				}
 				const int32 CX = X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), CY = Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0);
 				Data->Command = Sim->PlatformFor(Map, CX, CY, Axis, Longest);
 			}
@@ -2041,8 +2192,10 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else if (State.Tool == EWbBuildTool::Depot)
 		{
 			// build-lead (night 4): build-core's depot facing the nearest track with its stub; turned by T: as asked.
-			const wb::Edge Asked = wb::Edge(Key.X - Tile.X * 4);
-			const wb::tool::DepotPick Pick = (State.DepotTurn & 3) == 0 ? Sim->DepotFacing(Map, Tile.X, Tile.Y, Asked) : wb::tool::DepotPick();
+			// Night 5 (a depot turned away from the line was not joined): it always faces track in reach and lays
+			// its stub; the turn (T) only says which edge comes first among doors as good, or where it faces with no track near.
+			const wb::Edge Asked = wb::Edge((Key.X - Tile.X * 4) & 3);   // (the turn is in the key)
+			const wb::tool::DepotPick Pick = Sim->DepotFacing(Map, Tile.X, Tile.Y, Asked);
 			if (Pick.depot.type != wb::CmdType::Nop)
 			{
 				Data->Command = Pick.depot;
@@ -2248,6 +2401,14 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				for (const FWbBuildProblem& Before : State.Problems) { if (Before.Text == Out.Text && FVector::Dist2D(Before.MapPos, Out.MapPos) < 60.0) { bSaid = true; break; } }
 				if (!bSaid) { State.Problems.Add(MoveTemp(Out)); }
 			}
+			// Night 5: a second track (Ctrl-drag) or a passing loop that could not be made says why, at the pointer.
+			if (Data->bLoop && P.items.empty() && !Data->LoopWhy.IsEmpty())
+			{
+				FWbBuildProblem Out;
+				Out.Text = Data->LoopWhy;
+				Out.MapPos = State.PointerMap;
+				State.Problems.Add(MoveTemp(Out));
+			}
 		}
 		BuildGhost();
 	}
@@ -2340,8 +2501,12 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else { State.Hint = TEXT("Click to set the signal, or drag along the track for a row"); }
 		break;
 	// Engine A (night 3)
-	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : State.Fixes.Num() > 0 ? FString::Printf(TEXT("Enter: %s"), *State.Fixes[0].Text) : FString(TEXT("The road cannot be built like this"))) : TEXT("Drag to where the road should go"))
-		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;
+	case EWbBuildTool::Road:
+		// night5 roads tool: release or Enter builds; a refusal says the core's words for the tile it is at; a right drag takes up.
+		if (bRoadRemoveDrag) { State.Hint = State.bHasPlan ? (State.bOk ? TEXT("Release to take up the road") : TEXT("The road cannot be taken up here")) : TEXT("Drag along the road to take it up"); }
+		else { State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release or Enter to build the road, Esc to cancel") : State.Fixes.Num() > 0 ? FString::Printf(TEXT("Enter: %s"), *State.Fixes[0].Text) : State.Problems.Num() > 0 ? State.Problems[0].Text : FString(TEXT("The road cannot be built like this"))) : TEXT("Drag to where the road should go"))
+			: TEXT("Press where the road starts and drag: it joins the town's streets. A right drag along a road takes it up"); }
+		break;
 	case EWbBuildTool::RoadStop: State.Hint = State.bOk ? TEXT("Click to build the stop") : wb::part_is_drive_through(State.RoadStopKind) ? TEXT("A stop stands on a straight road") : TEXT("A bay opens onto a road beside it"); break;
 	case EWbBuildTool::RoadDepot: State.Hint = State.bOk ? TEXT("Click to build the road depot") : TEXT("A road depot opens onto a road beside it"); break;
 	case EWbBuildTool::Canal: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to dig the canal") : TEXT("The canal cannot be dug like this")) : TEXT("Drag to where the canal should go"))
@@ -2357,8 +2522,11 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	const bool bLandPaint = State.Tool == EWbBuildTool::Land && bDown && State.bPointerOnLand && Key != LastPainted && (bPressed || State.bDragging);
 	const bool bClickTool = State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot
 		|| State.Tool == EWbBuildTool::Lock || State.Tool == EWbBuildTool::Shipyard || State.Tool == EWbBuildTool::Airport;
-	const bool bSubmit = bLandPaint || (bClickTool && bPressed) || (!bClickTool && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging);
-	if (bReleased) { State.bDragging = false; }
+	// night5 roads tool: Enter mid-drag builds the road as a release would; the drag ends there (the button's release does nothing).
+	const bool bEnterRoad = bRoadEnter && State.Tool == EWbBuildTool::Road && State.bDragging;
+	bRoadEnter = false;
+	const bool bSubmit = bLandPaint || (bClickTool && bPressed) || (!bClickTool && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging) || bEnterRoad;
+	if (bReleased || bEnterRoad) { State.bDragging = false; }
 	if (bSubmit)
 	{
 		if (Plan.IsValid() && State.bOk)
@@ -2423,6 +2591,9 @@ FWbTrackAsk AWbBuild::MakeTrackAsk(const FIntPoint& To) const
 	Ask.bFromOpen = !bStartOnTrack;
 	Ask.bLoopFlip = bLoopFlip;
 	Ask.SignalEvery = State.SignalEvery;
+	Ask.CurveSize = State.CurveSize;
+	Ask.bParallel = State.bParallel;
+	Ask.bLevelCrossing = State.bLevelCrossing;
 	Ask.bBuy = bBuyHouses;
 	if (State.EndNudge != 0 && Plan.IsValid() && Plan->Snapshot && Plan->Snapshot->map)
 	{
@@ -2449,6 +2620,7 @@ void AWbBuild::LaunchTrackPlan(const FWbTrackAsk& Ask, uint64 Key)
 
 void AWbBuild::ApplyFix(int32 Index)
 {
+	if (State.Tool == EWbBuildTool::Road && State.bDragging && State.bOk && Plan.IsValid()) { bRoadEnter = true; return; }   // night5 roads tool: Enter builds
 	if (!Plan.IsValid() || !Plan->FixAsks.IsValidIndex(Index)) { return; }
 	const FWbTrackAsk A = Plan->FixAsks[Index];
 	State.bBendLate = A.bBendLate;

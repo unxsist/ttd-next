@@ -8,6 +8,10 @@
 #include "WbTune.h"
 #include "WbViewArea.h"
 #include "WbWeather.h"
+#include "WbSky.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/Texture.h"
+#include "UObject/Package.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -322,6 +326,18 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		FJunction Junc;
 		Junc.Centre = FVector2D(J.centre.x, J.centre.y);
 		Junc.bTown = InTown(J.x, J.y);
+		Junc.Tile = FIntPoint(J.x, J.y);
+		Junc.Kind = uint8(FWbRailSim::RoadJunctionKind(Map, J.x, J.y));   // night5 roads look: small, lights or a roundabout
+		if (Junc.Kind == 3)
+		{
+			FRound Rd;
+			Rd.Centre = FVector2D(J.x * 8.0 + 4.0, J.y * 8.0 + 4.0);
+			Rd.Cls = wb::road_class(Map.tile(J.x, J.y).road); Rd.Surface = wb::road_surface(Map.tile(J.x, J.y).road);
+			Rd.bTown = Junc.bTown;
+			Rd.bOwn = J.x >= X0 && J.x < X1 && J.y >= Y0 && J.y < Y1;
+			Rd.Arms = uint8(wb::road_edges(Map.tile(J.x, J.y).road));
+			Out.Rounds.Add(Rd);
+		}
 		static const int32 ODX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 }, ODY[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
 		for (int32 K = 0; K < 8; ++K)
 		{
@@ -332,6 +348,7 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		{
 			if ((J.arms & (1 << E)) == 0) { continue; }
 			FArm A;
+			A.Edge = uint8(E);
 			A.P = Junc.Centre + FVector2D(DX[E], DY[E]) * 4.0;
 			A.Out = FVector2D(DX[E], DY[E]);
 			const wb::u16 Road = Map.has_tile(J.x + DX[E], J.y + DY[E]) ? Map.tile(J.x + DX[E], J.y + DY[E]).road : Map.tile(J.x, J.y).road;
@@ -363,6 +380,26 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			Ln.NextSurface[A.EndIndex & 1] = Surface;
 		}
 		Out.Junctions.Add(MoveTemp(Junc));
+	}
+	// night5 roads look: roundabouts just beyond the chunk reach into it (their 24 m square): its runs are cut there too.
+	for (int32 Y = Y0 - 2; Y < Y1 + 2; ++Y)
+	{
+		for (int32 X = X0 - 2; X < X1 + 2; ++X)
+		{
+			if (X >= X0 && X < X1 && Y >= Y0 && Y < Y1) { continue; }
+			if (!Map.has_tile(X, Y) || FMath::CountBits(uint64(wb::road_edges(Map.tile(X, Y).road))) < 3) { continue; }
+			if (FWbRailSim::RoadJunctionKind(Map, X, Y) != 3) { continue; }
+			bool bHave = false;
+			for (const FRound& R : Out.Rounds) { bHave |= FMath::IsNearlyEqual(R.Centre.X, X * 8.0 + 4.0) && FMath::IsNearlyEqual(R.Centre.Y, Y * 8.0 + 4.0); }
+			if (bHave) { continue; }
+			FRound Rd;
+			Rd.Centre = FVector2D(X * 8.0 + 4.0, Y * 8.0 + 4.0);
+			Rd.Cls = wb::road_class(Map.tile(X, Y).road); Rd.Surface = wb::road_surface(Map.tile(X, Y).road);
+			Rd.bTown = InTown(X, Y);
+			Rd.bOwn = false;
+			Rd.Arms = uint8(wb::road_edges(Map.tile(X, Y).road));
+			Out.Rounds.Add(Rd);
+		}
 	}
 	// roads-engine: the road tiles about the chunk, and the town's blocks of road (every tile of a 2 x 2 of road).
 	Out.RX0 = X0 - 1; Out.RY0 = Y0 - 1; Out.RW = X1 - X0 + 2; Out.RH = Y1 - Y0 + 2;
@@ -577,6 +614,8 @@ double FWbRoadSurface::CrossingRise(double X, double Y, TFunctionRef<int32(int32
 // ---- Geometry ---------------------------------------------------------------------------------------------------------
 
 namespace { std::atomic<int32> GDebugHide{ 0 }; }   // joins: roads.debug_hide (set on the game thread in Update)
+namespace { std::atomic<uint32> LightsTick{ 0 }; }   // night5 roads look: the simulation's tick (SetLightsTick)
+void FWbRoadSurface::SetLightsTick(uint32 Tick) { LightsTick.store(Tick, std::memory_order_relaxed); }
 
 void FWbRoadSurface::MarkDirty(const TSet<FIntPoint>* Tiles)
 {
@@ -599,6 +638,142 @@ void FWbRoadSurface::DropChunk(FChunk& Chunk)
 {
 	for (TWeakObjectPtr<UPrimitiveComponent>& P : Chunk.Parts) { if (UPrimitiveComponent* C = P.Get()) { C->DestroyComponent(); } }
 	Chunk.Parts.Reset();
+	Chunk.SnowSecs.Reset();
+	for (TWeakObjectPtr<UInstancedStaticMeshComponent>& S : Chunk.Sig) { S.Reset(); }
+	Chunk.SigKeys.Reset(); Chunk.SigXf.Reset(); Chunk.SigState.Reset();
+}
+
+// ---- night5 roads look: roads in snow, the traffic lights' colours ------------------------------------------------
+// (the surfaces took the season's snow like any
+// upward face and vanished under it.) A road in snow is ploughed and salted: wet dark tarmac with a little slush on it, the
+// markings half covered, the kerbs and footways more, and the plough's banks along the edges (EPart::Snow geometry, shown
+// only while snow lies). Each kit material is drawn through a dynamic instance of itself: SnowScale by part, and the wet
+// (darker, glossier) as much as snow lies; with no snow it is the kit's material exactly.
+namespace
+{
+	float SnowScaleOf(uint8 Part)
+	{
+		switch (Part)
+		{
+		case 0: return 0.22f;   // Carriage: salted slush and a dusting
+		case 1: return 0.55f;   // Kerb
+		case 2: return 0.70f;   // Foot
+		case 3: return 0.35f;   // Paint
+		case 4: return 0.60f;   // Hard
+		default: return 1.0f;   // Verge, Snow
+		}
+	}
+	float WetOf(uint8 Part) { return Part == 0 || Part == 3 || Part == 4 ? 1.0f : Part == 1 || Part == 2 ? 0.6f : 0.0f; }
+	void ApplySnow(UMaterialInstanceDynamic* Mid, uint8 Part, float Snow)
+	{
+		if (!Mid || !Mid->Parent) { return; }
+		// The kit's weathering mask (baked for a kit piece's second UVs) is read through a strip's own UVs here: its sky channel
+		// is noise, and on some families nearly closed, so their roads never took snow while the lanes beside them vanished.
+		// In snow every road part is open to the sky (the masters' default mask); otherwise the kit's mask as it was.
+		{
+			static TWeakObjectPtr<UTexture> Open;
+			if (!Open.IsValid()) { Open = LoadObject<UTexture>(nullptr, TEXT("/Game/Generated/Textures/Weather/T_WxMaskDefault.T_WxMaskDefault"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
+			UTexture* Kit = nullptr;
+			Mid->Parent->GetTextureParameterValue(FHashedMaterialParameterInfo(FName(TEXT("WxMask"))), Kit);
+			UTexture* Want = Snow > 0.0f && Open.IsValid() ? Open.Get() : Kit;
+			if (Want) { Mid->SetTextureParameterValue(TEXT("WxMask"), Want); }
+		}
+		if (Part == 8) { return; }   // EPart::Snow: always snow (set when made)
+		const float Wet = WetOf(Part) * FMath::Clamp(Snow * 1.6f, 0.0f, 1.0f);
+		float Rough = 1.0f;
+		Mid->Parent->GetScalarParameterValue(FHashedMaterialParameterInfo(FName(TEXT("RoughnessScale"))), Rough);
+		FLinearColor Tint(1, 1, 1, 1);
+		Mid->Parent->GetVectorParameterValue(FHashedMaterialParameterInfo(FName(TEXT("Tint"))), Tint);
+		Mid->SetScalarParameterValue(TEXT("RoughnessScale"), Rough * (1.0f - 0.5f * Wet));
+		const float Dark = 1.0f - 0.2f * Wet;
+		Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(Tint.R * Dark, Tint.G * Dark, Tint.B * Dark, Tint.A));
+	}
+}
+
+UMaterialInterface* FWbRoadSurface::SnowMaterial(UMaterialInterface* Base, EPart Part)
+{
+	if (!Base) { return nullptr; }
+	const TPair<UMaterialInterface*, uint8> Key(Base, uint8(Part));
+	if (const TStrongObjectPtr<UMaterialInstanceDynamic>* Found = SnowMids.Find(Key); Found && Found->IsValid()) { return Found->Get(); }
+	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, GetTransientPackage());
+	if (!Mid) { return Base; }
+	Mid->SetScalarParameterValue(TEXT("SnowScale"), SnowScaleOf(uint8(Part)));
+	if (Part == EPart::Snow)
+	{
+		// The banks: snow whatever the surface under them would show (an earth lane's material, its texture set aside).
+		if (UTexture* White = LoadObject<UTexture>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			Mid->SetTextureParameterValue(TEXT("BaseColor"), White);
+		}
+		Mid->SetScalarParameterValue(TEXT("SurfaceMean"), 0.0f);
+		Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.70f, 0.72f, 0.76f, 1.0f));
+		Mid->SetScalarParameterValue(TEXT("RoughnessScale"), 0.8f);
+	}
+	ApplySnow(Mid, uint8(Part), SnowShown);
+	SnowMids.Add(Key, TStrongObjectPtr<UMaterialInstanceDynamic>(Mid));
+	return Mid;
+}
+
+UMaterialInterface* FWbRoadSurface::LensOff(UMaterialInterface* Base)
+{
+	const TPair<UMaterialInterface*, uint8> Key(Base, uint8(255));
+	if (const TStrongObjectPtr<UMaterialInstanceDynamic>* Found = SnowMids.Find(Key); Found && Found->IsValid()) { return Found->Get(); }
+	UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, GetTransientPackage());
+	if (!Mid) { return nullptr; }
+	Mid->SetScalarParameterValue(TEXT("Intensity"), 0.0f);   // M_Emit: an unlit lens is dark glass
+	SnowMids.Add(Key, TStrongObjectPtr<UMaterialInstanceDynamic>(Mid));
+	return Mid;
+}
+
+void FWbRoadSurface::UpdateSnow(AActor* Owner)
+{
+	const AWbSky* Sky = AWbSky::Get(Owner);
+	const float Snow = Sky ? Sky->GetState().Snow : 0.0f;
+	if (FMath::Abs(Snow - SnowShown) < 0.01f && (Snow > 0.0f || SnowShown == 0.0f)) { return; }
+	SnowShown = Snow < 0.005f ? 0.0f : Snow;
+	for (TPair<TPair<UMaterialInterface*, uint8>, TStrongObjectPtr<UMaterialInstanceDynamic>>& M : SnowMids)
+	{
+		if (M.Key.Value != 255) { ApplySnow(M.Value.Get(), M.Key.Value, SnowShown); }
+	}
+	const bool bShow = SnowShown > kSnowBanks;
+	for (TPair<FIntPoint, FChunk>& C : Chunks)
+	{
+		FChunk& Ch = C.Value;
+		if (Ch.bSnowShown == bShow || Ch.SnowSecs.Num() == 0) { Ch.bSnowShown = bShow; continue; }
+		for (TWeakObjectPtr<UPrimitiveComponent>& P : Ch.Parts)
+		{
+			if (UProceduralMeshComponent* PM = Cast<UProceduralMeshComponent>(P.Get())) { for (const int32 Sec : Ch.SnowSecs) { PM->SetMeshSectionVisible(Sec, bShow); } }
+		}
+		Ch.bSnowShown = bShow;
+	}
+}
+
+void FWbRoadSurface::UpdateSignals()
+{
+	const uint32 Tick = LightsTick.load(std::memory_order_relaxed);
+	if (Tick == SigTick) { return; }
+	SigTick = Tick;
+#if __has_include("wb/road.h")
+	for (TPair<FIntPoint, FChunk>& C : Chunks)
+	{
+		FChunk& Ch = C.Value;
+		for (int32 K = 0; K < Ch.SigKeys.Num() && K < Ch.SigState.Num(); ++K)
+		{
+			const FIntVector& Key = Ch.SigKeys[K];
+			const uint8 Now = wb::road_lights_state(Key.X, Key.Y, uint8(Key.Z), Tick);
+			const uint8 Was = Ch.SigState[K];
+			if (Now == Was || Now > 2 || Was > 2) { continue; }
+			UInstancedStaticMeshComponent* From = Ch.Sig[Was].Get();
+			UInstancedStaticMeshComponent* To = Ch.Sig[Now].Get();
+			if (!From || !To) { continue; }
+			FTransform Hidden = Ch.SigXf[K];
+			Hidden.SetScale3D(FVector(1e-4));
+			From->UpdateInstanceTransform(K, Hidden, true, true);
+			To->UpdateInstanceTransform(K, Ch.SigXf[K], true, true);
+			Ch.SigState[K] = Now;
+		}
+	}
+#endif
 }
 
 void FWbRoadSurface::Reset()
@@ -644,6 +819,8 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 		const int32 Hide = FMath::RoundToInt32(FWbTune::Get().F(TEXT("roads.debug_hide"), 0.0f));
 		if (Hide != GDebugHide) { GDebugHide = Hide; MarkDirty(nullptr); }
 	}
+	UpdateSnow(Owner);      // night5 roads look
+	UpdateSignals();
 	const double T0 = FPlatformTime::Seconds();
 	// Finished chunks onto the screen, two a frame at most; one made before its roads changed again is made anew.
 	// Finished chunks onto the screen: one step a frame (the lamps, or one material's section), the oldest job first;
@@ -1115,6 +1292,19 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		}
 		Flush(bOpenA, true);
 	};
+	// night5 roads look: a line's samples moved sideways by a slow wobble (by the distance along it), for the snow's edges.
+	const auto SnowWobble = [](const TArray<FSample>& S, double Amp, double Seed)
+	{
+		TArray<FSample> W = S;
+		for (FSample& Sm : W)
+		{
+			const double D = Sm.Dist + Sm.P.X * 0.013 + Sm.P.Y * 0.017;
+			const double J = Amp * (0.65 * FMath::Sin(D * 0.71 + Seed * 1.3) + 0.35 * FMath::Sin(D * 1.37 + Seed * 2.9 + 1.0));
+			const FVector2D L = LeftOf(Sm.D) * J;
+			Sm.P.X += L.X; Sm.P.Y += L.Y;
+		}
+		return W;
+	};
 	// Both sides of a cross-section along a line (or a corner's polyline, Side +1 only).
 	const auto Sides = [&](const TArray<FSample>& S, uint8 Cls, uint8 Surface, bool bTown, bool bDeck, bool bCarriage)
 	{
@@ -1126,6 +1316,14 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			const int32 Cols = FMath::Max(2, FMath::CeilToInt32(P.Half * 2.0 / 1.6));
 			if (LineMatCls != 0) { Strip(Bucket(LineMatCls, LineMatSurface, Year, EPart::Carriage), S, bDeck, -P.Half, P.Half, 0.0, 0.0, Cols, 1.0, true); }
 			else { Strip(Bucket(Cls, Surface, Year, EPart::Carriage), S, bDeck, -P.Half, P.Half, 0.0, 0.0, Cols, 1.0); }
+			// night5 roads look: an unpaved country lane in snow is two
+			// wheel tracks with packed snow along its crown (shown only while snow lies: EPart::Snow).
+			if (!bDeck && !bTown && Cls <= 2 && MarksOf(Cls, Surface, Year, false).Dash <= 0.0 && P.Half >= 1.4)
+			{
+				const TArray<FSample> W = SnowWobble(S, 0.12, 1.0);
+				Strip(Bucket(Cls, Surface, Year, EPart::Snow), W, false, -0.38, 0.0, 0.012, 0.035, 1, 1.0);
+				Strip(Bucket(Cls, Surface, Year, EPart::Snow), W, false, 0.0, 0.38, 0.035, 0.012, 1, 1.0);
+			}
 			// The paint: dashes down the middle, cut where the dash pattern (by distance along the road) says, and edge lines.
 			const FMarks M = MarksOf(Cls, Surface, Year, bTown);
 			FBucket* PB = (M.Dash > 0.0 || M.bEdges) ? Bucket(Cls, Surface, Year, EPart::Paint) : nullptr;
@@ -1208,6 +1406,27 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				Strip(FB, R, bDeck, Side * (At + P.Foot), Side * (At + P.Foot + 0.05), P.KerbH, -0.25, 1, Side);
 				if (!bDeck) { RiseSkirt(FB, R, Side * (At + P.Foot + 0.05), P.KerbH, Side, Side * P.Half, true); }
 			}
+			// night5 roads look (snow): the plough's bank along the edge, shown only while snow lies (EPart::Snow): over the verge
+			// in the country, in the gutter against the kerb in town. Its inner edge wanders a little, as a plough leaves it.
+			if (bCarriage && !bDeck && In.Crossings.Num() == 0 && R.Num() >= 2)
+			{
+				FBucket* SB = Bucket(Cls, Surface, Year, EPart::Snow);
+				const TArray<FSample> W = SnowWobble(R, 0.16, Side);
+				const double H0 = P.Half;
+				if (P.Kerb > 0.0 || P.bLevelFoot)
+				{
+					const double Top = P.KerbH + 0.03;
+					Strip(SB, W, false, Side * (H0 - 0.55), Side * (H0 - 0.2), 0.012, Top * 0.7, 1, Side);
+					Strip(SB, W, false, Side * (H0 - 0.2), Side * (H0 + P.Kerb * 0.5), Top * 0.7, Top, 1, Side);
+				}
+				else
+				{
+					const double E = H0 + P.Hard;
+					Strip(SB, W, false, Side * (E - 0.5), Side * (E + 0.1), 0.012, 0.16, 1, Side);
+					Strip(SB, W, false, Side * (E + 0.1), Side * (E + 0.7), 0.16, 0.12, 1, Side);
+					Strip(SB, W, false, Side * (E + 0.7), Side * (E + 1.5), 0.12, -0.03, 1, Side);
+				}
+			}
 			}
 			// joins: the carriageway's own edge, where it rises over a level crossing (under a footway it is hidden).
 			if (bCarriage && !bDeck) { RiseSkirt(P.Hard > 0.0 ? Bucket(Cls, Surface, Year, EPart::Hard) : Bucket(Cls, Surface, Year, EPart::Carriage), S, Side * (P.Half + P.Hard), 0.0, Side, 0.0, false); }
@@ -1257,7 +1476,60 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	for (const FBlock& Bl : In.Blocks) { BlockTiles.Add((int64(FMath::FloorToInt32(Bl.Min.Y / 8.0 + 0.5)) << 32) ^ int64(uint32(FMath::FloorToInt32(Bl.Min.X / 8.0 + 0.5)))); }
 	const auto InBlock = [&BlockTiles](const FVector2D& XY) { return BlockTiles.Contains((int64(FMath::FloorToInt32(XY.Y / 8.0)) << 32) ^ int64(uint32(FMath::FloorToInt32(XY.X / 8.0)))); };
 	static const bool bOneLook = FWbTune::Get().F(TEXT("roads.block_one_look"), 1.0f) > 0.5f;   // (read once: Geometry runs on workers)
-	for (const FLine& L : In.Lines)
+	// night5 roads look: a roundabout takes the 24 m square round its junction tile; the runs on its arm tiles stop at the
+	// square's edge (the roundabout draws the arms' flare into the ring).
+	TArray<FLine> CutLines;
+	const TArray<FLine>* LinesP = &In.Lines;
+	if (In.Rounds.Num() > 0)
+	{
+		static constexpr double Sq = 12.0;
+		const auto Inside = [&In](const FVector& P) { for (const FRound& R : In.Rounds) { if (FMath::Abs(P.X - R.Centre.X) < Sq - 1e-3 && FMath::Abs(P.Y - R.Centre.Y) < Sq - 1e-3) { return true; } } return false; };
+		const auto Cross = [&Inside](const FSample& A, const FSample& B)
+		{
+			// The point between A (outside) and B (inside), or the other way, where the square's edge is.
+			const bool bAIn = Inside(A.P);
+			double Lo = 0.0, Hi = 1.0;
+			for (int32 K = 0; K < 24; ++K) { const double M = 0.5 * (Lo + Hi); if (Inside(FMath::Lerp(A.P, B.P, M)) == bAIn) { Lo = M; } else { Hi = M; } }
+			const double F = 0.5 * (Lo + Hi);
+			FSample R = A;
+			R.P = FMath::Lerp(A.P, B.P, F); R.D = (A.D * (1.0 - F) + B.D * F).GetSafeNormal(); R.Dist = FMath::Lerp(A.Dist, B.Dist, F); R.Grow = FMath::Lerp(A.Grow, B.Grow, float(F));
+			return R;
+		};
+		for (const FLine& L : In.Lines)
+		{
+			bool bAny = false;
+			for (const FSample& Sm : L.S) { if (Inside(Sm.P)) { bAny = true; break; } }
+			if (!bAny || L.Cls >= 5 || L.bDeck) { CutLines.Add(L); continue; }
+			FLine Cur = L; Cur.S.Reset();
+			bool bFirst = true;
+			for (int32 K = 0; K < L.S.Num(); ++K)
+			{
+				const bool bIn = Inside(L.S[K].P);
+				if (!bIn)
+				{
+					if (Cur.S.Num() == 0 && K > 0) { Cur.S.Add(Cross(L.S[K - 1], L.S[K])); }
+					Cur.S.Add(L.S[K]);
+					continue;
+				}
+				if (Cur.S.Num() > 0)
+				{
+					Cur.S.Add(Cross(L.S[K - 1], L.S[K]));
+					if (!bFirst || Cur.S[0].Dist > L.S[0].Dist) { Cur.NextCls[0] = 0; }
+					Cur.NextCls[1] = 0;
+					if (Cur.S.Num() >= 2 && Cur.S.Last().Dist - Cur.S[0].Dist > 0.05) { CutLines.Add(Cur); }
+					Cur.S.Reset(); Cur.NextCls[0] = L.NextCls[0]; Cur.NextCls[1] = L.NextCls[1];
+					bFirst = false;
+				}
+			}
+			if (Cur.S.Num() >= 2 && Cur.S.Last().Dist - Cur.S[0].Dist > 0.05)
+			{
+				if (Cur.S[0].Dist > L.S[0].Dist) { Cur.NextCls[0] = 0; }
+				CutLines.Add(Cur);
+			}
+		}
+		LinesP = &CutLines;
+	}
+	for (const FLine& L : *LinesP)
 	{
 		bool bThrough = false;
 		if (bOneLook && BlockCls != 0 && L.bTown && !L.bDeck && L.Cls < 5)
@@ -1393,7 +1665,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	if (FWbAssets::Get().Find(LampId))
 	{
 		const FVector Origin = WbRail::Origin();
-		for (const FLine& L : In.Lines)
+		for (const FLine& L : *LinesP)
 		{
 			if (!L.bTown || L.bDeck || L.S.Num() < 2) { continue; }
 			const FProfile P = ProfileOf(L.Cls, L.Surface, Year, true);
@@ -1422,7 +1694,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 	// Junctions: one pad, its outline round the arms' kerbs with a rounded corner between each two.
 	for (const FJunction& J : In.Junctions)
 	{
-		if (J.Arms.Num() < 2) { continue; }
+		if (J.Arms.Num() < 2 || J.Kind == 3) { continue; }   // (night5: a roundabout is drawn as one, below)
 		TArray<FArm> Arms = J.Arms;
 		Arms.Sort([](const FArm& A, const FArm& B) { return FMath::Atan2(A.Out.Y, A.Out.X) < FMath::Atan2(B.Out.Y, B.Out.X); });
 		const FArm& Lead = Arms[0];
@@ -1535,13 +1807,57 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		// square: the lines crossed each other there).
 		bool bInBlock = false;
 		for (int32 K = 1; K < 8; K += 2) { const uint32 Q = (1u << K) | (1u << (K - 1)) | (1u << ((K + 1) % 8)); if ((J.RoadAround & Q) == Q) { bInBlock = true; } }
+		// night5 roads look ("only small/medium/roundabout crossings"): the core's kind decides the markings. Lights: a stop line
+		// on every arm and a signal at the kerb of each arm's way in. Small: where a lesser road meets a main road or an
+		// arterial, a give-way line (broken, double) across its way in and nothing on the main road; among equals the stem of
+		// a T gives way (a crossroads: the east-west arms).
+		uint8 Top = 0;
+		for (const FArm& Arm : Arms) { Top = FMath::Max(Top, Arm.Cls); }
+		bool bOpposite[4] = { false, false, false, false };
+		for (const FArm& Arm : Arms) { bOpposite[(Arm.Edge + 2) & 3] = true; }
 		for (const FArm& Arm : Arms)
 		{
 			if (bInBlock) { break; }
 			const FMarks M = MarksOf(Arm.Cls, Arm.Surface, Year, J.bTown);
-			if (!M.bStopLines || Arm.bToJunction) { continue; }   // (none between two junctions side by side)
-			FBucket* PB = Bucket(Arm.Cls, Arm.Surface, Year, EPart::Paint);
+			const bool bPaint = M.bStopLines || M.Dash > 0.0;
 			const double H = ProfileOf(Arm.Cls, Arm.Surface, Year, J.bTown).Half;
+			if (J.Kind == 2 && !Arm.bToJunction && Year >= 1925)
+			{
+				// The signal: on the verge or the footway at the left of the way in, a metre back from the mouth, facing the traffic.
+				const FProfile AP = ProfileOf(Arm.Cls, Arm.Surface, Year, J.bTown);
+				const double Off = H + (AP.Kerb > 0.0 ? AP.Kerb + 0.45 : AP.Hard + 0.7);
+				const FVector2D XY = Arm.P + Arm.Out * 1.6 - LeftOf(Arm.Out) * Off;
+				const double Z = GroundAt(XY.X, XY.Y) + Lift + (AP.Kerb > 0.0 ? AP.KerbH : 0.0);
+				const FWbRailFrame F = FWbRailFrame::Facing(FVector(XY.X, XY.Y, Z) - WbRail::Origin(), FVector(Arm.Out.X, Arm.Out.Y, 0.0), FVector::UpVector);
+				Out.Signals.Add(F.ToUE());
+				Out.SignalKeys.Add(FIntVector(J.Tile.X, J.Tile.Y, Arm.Edge));
+			}
+			if (!bPaint || Arm.bToJunction) { continue; }   // (none between two junctions side by side)
+			bool bGiveWay = false;
+			if (J.Kind == 1 || (J.Kind == 0 && Arms.Num() >= 3))
+			{
+				if (Top >= 3 && Arm.Cls < Top) { bGiveWay = true; }
+				else if (Arm.Cls < Top) { bGiveWay = true; }
+				else if (Arms.Num() == 3) { bGiveWay = !bOpposite[Arm.Edge]; }
+				else { bGiveWay = (Arm.Edge & 1) == 1; }
+				if (!bGiveWay) { continue; }   // the road with priority runs on unmarked
+			}
+			else if (J.Kind != 2 && !M.bStopLines) { continue; }
+			FBucket* PB = Bucket(Arm.Cls, Arm.Surface, Year, EPart::Paint);
+			if (bGiveWay)
+			{
+				// Two broken lines across the way in (0.6 m dashes, 0.3 m gaps), 0.3 m apart.
+				for (const double Back : { 0.3, 0.75 })
+				{
+					for (double V = 0.15; V < H - 0.2; V += 0.9)
+					{
+						TArray<FSample> Line;
+						for (const double B : { Back, Back + 0.15 }) { FSample Sm; Sm.P = FVector(Arm.P + Arm.Out * B, 0.0); Sm.D = -Arm.Out; Sm.Dist = B; Line.Add(Sm); }
+						Strip(PB, Line, false, V, FMath::Min(V + 0.6, H - 0.2), 0.008, 0.008, 1, 1.0);
+					}
+				}
+				continue;
+			}
 			TArray<FSample> Line;
 			for (const double Back : { 0.35, 0.65 })
 			{
@@ -1596,6 +1912,188 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			}
 		}
 		(void)Pad;
+	}
+	// night5 roads look: a roundabout (docs/mechanics/14 section 9; the core's lane runs clockwise at 7.5 m round a 4 m island):
+	// the ring 7 m wide round a raised, planted island, the four arms flaring into it with small fillets, kerbs (a hard strip
+	// in the country) round the outside, a give-way line across each way in. It fills the 24 m square round the junction.
+	for (const FRound& Rd : In.Rounds)
+	{
+		if (!Rd.bOwn || (Hide & 1)) { continue; }
+		const FVector2D M = Rd.Centre;
+		const FProfile P = ProfileOf(Rd.Cls, Rd.Surface, Year, Rd.bTown);
+		constexpr double Island = 4.0, Ro = 11.0, ArmEnd = 12.0, Rf = 2.0;
+		const double Ha = FMath::Min(P.Half, 4.5);
+		// The outline anticlockwise, in the frame of each arm (u out along it, v to its left), from its left mouth corner: its
+		// left side in to the fillet, the fillet, the ring's arc to the next arm's fillet, that fillet, its right side out.
+		const double Xc = FMath::Sqrt(FMath::Square(Ro + Rf) - FMath::Square(Ha + Rf));
+		struct FPt { FVector2D P; bool bMouth; };
+		TArray<FPt> Outline;
+		// (my arm A runs east, north, west, south: the core's edge (A + 1) & 3; a T's open side is ring all the way round)
+		const auto Has = [&Rd](int32 A) { return (Rd.Arms & (1u << ((A + 1) & 3))) != 0; };
+		for (int32 A = 0; A < 4; ++A)
+		{
+			if (!Has(A)) { continue; }
+			const FVector2D U = FVector2D(1, 0).GetRotated(90.0 * A), V = LeftOf(U);
+			int32 Next = (A + 1) & 3;
+			while (!Has(Next)) { Next = (Next + 1) & 3; }
+			const FVector2D U2 = FVector2D(1, 0).GetRotated(90.0 * Next);   // the next arm's way out (anticlockwise)
+			const auto Add = [&](const FVector2D& Q, bool bMouth) { Outline.Add({ M + Q, bMouth }); };
+			// The mouth across arm A (right corner to left corner): open, the arm's run goes on from it.
+			for (int32 K = 0; K <= 4; ++K) { Add(U * ArmEnd + V * FMath::Lerp(-Ha, Ha, K / 4.0), K < 4); }
+			// In along its left side to the fillet.
+			for (int32 K = 1; K <= 2; ++K) { Add(U * FMath::Lerp(ArmEnd, Xc, K / 2.0) + V * Ha, false); }
+			// The fillet: centre at (Xc, Ha + Rf), from the side (angle -90 degrees) round to the ring.
+			const FVector2D Cf = U * Xc + V * (Ha + Rf);
+			const FVector2D T2 = Cf * (Ro / (Ro + Rf));
+			const double A0 = -UE_DOUBLE_HALF_PI, A1 = FMath::Atan2(FVector2D::DotProduct(T2 - Cf, V), FVector2D::DotProduct(T2 - Cf, U));
+			for (int32 K = 1; K <= 4; ++K) { const double Ang = FMath::Lerp(A0, A1, K / 4.0); Add(Cf + U * (Rf * FMath::Cos(Ang)) + V * (Rf * FMath::Sin(Ang)), false); }
+			// The ring's arc to the mirrored fillet of the next arm.
+			const FVector2D Cf2 = U2 * Xc - LeftOf(U2) * (Ha + Rf);
+			const FVector2D T3 = Cf2 * (Ro / (Ro + Rf));
+			double B0 = FMath::Atan2(T2.Y, T2.X), B1 = FMath::Atan2(T3.Y, T3.X);
+			while (B1 < B0) { B1 += UE_DOUBLE_TWO_PI; }
+			const int32 NArc = FMath::Max(2, FMath::CeilToInt32((B1 - B0) * Ro / 1.5));
+			for (int32 K = 1; K < NArc; ++K) { const double Ang = FMath::Lerp(B0, B1, double(K) / NArc); Add(FVector2D(FMath::Cos(Ang), FMath::Sin(Ang)) * Ro, false); }
+			const FVector2D V2 = LeftOf(U2);
+			const double C0 = FMath::Atan2(FVector2D::DotProduct(T3 - Cf2, V2), FVector2D::DotProduct(T3 - Cf2, U2)), C1 = UE_DOUBLE_HALF_PI;
+			for (int32 K = 0; K < 4; ++K) { const double Ang = FMath::Lerp(C0, C1, K / 4.0); Add(Cf2 + U2 * (Rf * FMath::Cos(Ang)) + V2 * (Rf * FMath::Sin(Ang)), false); }
+			for (int32 K = 0; K < 2; ++K) { Add(U2 * FMath::Lerp(Xc, ArmEnd, K / 2.0) - V2 * Ha, false); }
+		}
+		// The paving: rings from the island's edge out to the outline, along the rays through the outline's points.
+		if (FBucket* B = Bucket(Rd.Cls, Rd.Surface, Year, EPart::Carriage))
+		{
+			constexpr int32 Rings = 4;
+			const uint32 First = uint32(B->V.Num());
+			const int32 N = Outline.Num();
+			for (int32 K = 0; K < N; ++K)
+			{
+				const FVector2D Q = Outline[K].P, Dir = (Q - M).GetSafeNormal();
+				for (int32 R = 0; R <= Rings; ++R)
+				{
+					const FVector2D XY = FMath::Lerp(M + Dir * Island, Q, double(R) / Rings);
+					Vert(*B, XY, GroundAt(XY.X, XY.Y) + Lift, SlopeN(XY), FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
+				}
+			}
+			for (int32 K = 0; K < N; ++K)
+			{
+				const uint32 A0 = First + uint32(K * (Rings + 1)), A1 = First + uint32(((K + 1) % N) * (Rings + 1));
+				for (int32 R = 0; R < Rings; ++R)
+				{
+					Tri(B->I, B->V, A0 + R, A0 + R + 1, A1 + R);
+					Tri(B->I, B->V, A1 + R, A0 + R + 1, A1 + R + 1);
+				}
+			}
+		}
+		// The island: a kerb round it, and a low planted mound inside (grass; the motorway reserve's verge).
+		{
+			constexpr int32 NI = 40;
+			constexpr double KerbH = 0.15;
+			TArray<FSample> Ring;
+			for (int32 K = 0; K <= NI; ++K)
+			{
+				const double Ang = UE_DOUBLE_TWO_PI * K / NI;
+				const FVector2D Uo(FMath::Cos(Ang), FMath::Sin(Ang));
+				FSample Sm; Sm.P = FVector(M + Uo * Island, 0.0); Sm.D = LeftOf(Uo); Sm.Dist = Island * Ang; Ring.Add(Sm);
+			}
+			// anticlockwise: outward (the ring) is to the right; the kerb's face looks out, its top runs 0.3 m in
+			FBucket* KB = Bucket(Rd.Cls >= 3 ? 3 : Rd.Cls, Rd.Cls >= 3 ? 3 : Rd.Surface, Year, EPart::Kerb);
+			Strip(KB, Ring, false, 0.0, 0.0, 0.0, KerbH, 1, -1.0);
+			Strip(KB, Ring, false, 0.0, 0.3, KerbH, KerbH, 1, 1.0);
+			if (FBucket* GB = Bucket(1, 0, Year, EPart::Verge))
+			{
+				const uint32 First = uint32(GB->V.Num());
+				constexpr int32 GR = 3;
+				const uint32 Mid = Vert(*GB, M, GroundAt(M.X, M.Y) + Lift + KerbH + 0.35, Up, FVector2f(float(M.X - UVBase.X), float(M.Y - UVBase.Y)));
+				for (int32 R = 1; R <= GR; ++R)
+				{
+					for (int32 K = 0; K < NI; ++K)
+					{
+						const double F = double(R) / GR;
+						const FVector2D XY = M + FVector2D(FMath::Cos(UE_DOUBLE_TWO_PI * K / NI), FMath::Sin(UE_DOUBLE_TWO_PI * K / NI)) * ((Island - 0.3) * F);
+						const double Rise = 0.35 * (1.0 - F * F);
+						const FVector3f N = FVector3f(FVector(Wb::ToUE(XY.X - M.X, XY.Y - M.Y, 0.0)).GetSafeNormal() * (0.18 * F) + FVector(0, 0, 1)).GetSafeNormal();
+						Vert(*GB, XY, GroundAt(XY.X, XY.Y) + Lift + KerbH + Rise, N, FVector2f(float(XY.X - UVBase.X), float(XY.Y - UVBase.Y)));
+					}
+				}
+				for (uint32 K = 0; K < uint32(NI); ++K) { Tri(GB->I, GB->V, Mid, First + 1 + K, First + 1 + (K + 1) % NI); }
+				for (int32 R = 1; R < GR; ++R)
+				{
+					const uint32 In0 = First + 1 + uint32(R - 1) * NI, Out0 = In0 + NI;
+					for (uint32 K = 0; K < uint32(NI); ++K)
+					{
+						const uint32 K1 = (K + 1) % NI;
+						Tri(GB->I, GB->V, In0 + K, Out0 + K, In0 + K1);
+						Tri(GB->I, GB->V, In0 + K1, Out0 + K, Out0 + K1);
+					}
+				}
+			}
+		}
+		// The outside edge: kerb and footway in town, a hard strip in the country (none across the mouths).
+		{
+			TArray<TArray<FSample>> Runs;
+			TArray<FSample>* Cur = nullptr;
+			const int32 N = Outline.Num();
+			double Dist = 0.0;
+			for (int32 K = 0; K <= N; ++K)
+			{
+				const FPt& Pt = Outline[K % N];
+				const FPt& Prev = Outline[(K + N - 1) % N];
+				if (Prev.bMouth) { Cur = nullptr; }
+				if (!Cur) { Cur = &Runs.AddDefaulted_GetRef(); }
+				FSample Sm;
+				Sm.P = FVector(Pt.P, 0.0);
+				Sm.D = (Outline[(K + 1) % N].P - Prev.P).GetSafeNormal();
+				if (K > 0) { Dist += FVector2D::Distance(Prev.P, Pt.P); }
+				Sm.Dist = Dist;
+				Cur->Add(Sm);
+			}
+			for (TArray<FSample>& S : Runs)
+			{
+				if (S.Num() < 2) { continue; }
+				double At = 0.0;
+				if (P.Hard > 0.0) { Strip(Bucket(Rd.Cls, Rd.Surface, Year, EPart::Hard), S, false, -At, -(At + P.Hard), 0.0, 0.0, 1, -1.0); At += P.Hard; }
+				if (P.Kerb > 0.0)
+				{
+					FBucket* KB = Bucket(Rd.Cls, Rd.Surface, Year, EPart::Kerb);
+					Strip(KB, S, false, -At, -At, 0.0, P.KerbH, 1, 1.0);
+					Strip(KB, S, false, -At, -(At + P.Kerb), P.KerbH, P.KerbH, 1, -1.0);
+					At += P.Kerb;
+				}
+				if (P.Foot > 0.0)
+				{
+					FBucket* FB = Bucket(Rd.Cls, Rd.Surface, Year, EPart::Foot);
+					Strip(FB, S, false, -At, -(At + P.Foot), P.KerbH, P.KerbH, 1, -1.0);
+					Strip(FB, S, false, -(At + P.Foot), -(At + P.Foot + 0.05), P.KerbH, -0.25, 1, -1.0);
+				}
+				// snow: the plough's bank round the outside (shown only while snow lies)
+				Strip(Bucket(Rd.Cls, Rd.Surface, Year, EPart::Snow), S, false, 0.45, -0.1, 0.012, 0.14, 1, 1.0);
+				if (P.Kerb <= 0.0) { Strip(Bucket(Rd.Cls, Rd.Surface, Year, EPart::Snow), S, false, -0.1, -1.2, 0.14, -0.03, 1, -1.0); }
+			}
+		}
+		// Give way at each way in: two broken lines across the inbound half of the arm where it meets the ring.
+		const FMarks Mk = MarksOf(Rd.Cls, Rd.Surface, Year, Rd.bTown);
+		if (Mk.bStopLines || Mk.Dash > 0.0)
+		{
+			FBucket* PB = Bucket(Rd.Cls, Rd.Surface, Year, EPart::Paint);
+			for (int32 A = 0; A < 4; ++A)
+			{
+				if (!Has(A)) { continue; }
+				const FVector2D U = FVector2D(1, 0).GetRotated(90.0 * A);
+				for (const double Back : { 0.0, 0.45 })
+				{
+					for (double V = 0.2; V < Ha - 0.25; V += 0.9)
+					{
+						TArray<FSample> Line;
+						for (const double B2 : { Back, Back + 0.15 }) { FSample Sm; Sm.P = FVector(M + U * (Xc - 0.3 + B2), 0.0); Sm.D = -U; Sm.Dist = B2; Line.Add(Sm); }
+						Strip(PB, Line, false, V, FMath::Min(V + 0.6, Ha - 0.25), 0.008, 0.008, 1, 1.0);
+					}
+				}
+				// the ring's edge line across the way out is left open; a short centre line splits in from out on each arm
+				TArray<FSample> Split;
+				for (const double B2 : { Xc - 0.3, ArmEnd }) { FSample Sm; Sm.P = FVector(M + U * B2, 0.0); Sm.D = U; Sm.Dist = B2; Split.Add(Sm); }
+				Strip(PB, Split, false, -0.08, 0.08, 0.008, 0.008, 1, 1.0);
+			}
+		}
 	}
 	// Dead ends: a turning head (a disc) with a kerb round it, open toward the road.
 	for (const FDeadEnd& E : In.Ends)
@@ -1779,6 +2277,49 @@ bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 				G.NewParts.Add(LC);
 			}
 		}
+		// night5 roads look: the traffic lights, one component a colour (WbRoadSurface.h, FChunk::Sig).
+		static const FName SigId(TEXT("prop_road_traffic_light"));
+		if (G.Signals.Num() > 0 && FWbAssets::Get().Find(SigId))
+		{
+			float Custom[WbWeather::NumFloats];
+			FWbWeatherInstance SW;
+			if (const FWbAssetInfo* SI = FWbAssets::Get().Find(SigId)) { SW = WbWeather::ForPlaced(*SI, OriginMap); }
+			WbWeather::Fill(Custom, 0.5f, 1.0f, SW);
+			const uint32 Tick = LightsTick.load(std::memory_order_relaxed);
+			G.SigState.Reset();
+#if __has_include("wb/road.h")
+			for (const FIntVector& K : G.SignalKeys) { G.SigState.Add(wb::road_lights_state(K.X, K.Y, uint8(K.Z), Tick)); }
+#else
+			for (const FIntVector& K : G.SignalKeys) { (void)K; G.SigState.Add(0); }
+#endif
+			for (int32 C = 0; C < 3; ++C)
+			{
+				UInstancedStaticMeshComponent* SC = WbRail::MakeInstances(Owner, SigId, WbWeather::NumFloats, false);
+				if (!SC) { break; }
+				if (UStaticMesh* SM = SC->GetStaticMesh())
+				{
+					const TArray<FStaticMaterial>& Mats = SM->GetStaticMaterials();
+					for (int32 Slot = 0; Slot < Mats.Num(); ++Slot)
+					{
+						const FString Nm = Mats[Slot].ImportedMaterialSlotName.IsNone() ? Mats[Slot].MaterialSlotName.ToString() : Mats[Slot].ImportedMaterialSlotName.ToString();
+						const int32 Lens = Nm.Contains(TEXT("emit_red")) ? 0 : Nm.Contains(TEXT("emit_amber")) ? 1 : Nm.Contains(TEXT("emit_green")) ? 2 : -1;
+						if (Lens >= 0 && Lens != C)
+						{
+							UMaterialInterface* Base = SC->GetMaterial(Slot);
+							if (UMaterialInterface* Off = Base ? LensOff(Base) : nullptr) { SC->SetMaterial(Slot, Off); }
+						}
+					}
+				}
+				TArray<FTransform> X = G.Signals;
+				for (int32 K = 0; K < X.Num(); ++K) { if (G.SigState[K] != C) { X[K].SetScale3D(FVector(1e-4)); } }
+				SC->SetVisibility(false);
+				SC->AddInstances(X, false, true);
+				for (int32 K = 0; K < X.Num(); ++K) { SC->SetCustomData(K, MakeArrayView(Custom, WbWeather::NumFloats), false); }
+				SC->MarkRenderStateDirty();
+				G.NewParts.Add(SC);
+				G.Sig[C] = SC;
+			}
+		}
 		return false;
 	}
 	// A piece of a material's triangles a step.
@@ -1787,7 +2328,7 @@ bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 		FGeom::FSec& Sec = G.Secs[G.Next++];
 		if (Sec.Tris.Num() == 0) { continue; }
 		FBucket& B = G.Buckets.FindChecked(Sec.Key);
-		if (!B.Material) { B.Material = KitMaterial(B.Cls, B.Surface, B.Year, B.Part); }
+		if (!B.Material) { B.Material = B.Part == EPart::Snow ? KitMaterial(1, 0, 1900, EPart::Carriage) : KitMaterial(B.Cls, B.Surface, B.Year, B.Part); }
 		if (!B.Material) { continue; }
 		UProceduralMeshComponent* PM = G.PM.Get();
 		if (!PM)
@@ -1809,7 +2350,9 @@ bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 		const TArray<FLinearColor> NoColours;
 		const int32 Section = PM->GetNumSections();
 		PM->CreateMeshSection_LinearColor(Section, Sec.Pos, Sec.Tris, Sec.Normals, Sec.UV, NoColours, Sec.Tangents, false);
-		PM->SetMaterial(Section, B.Material);
+		// night5 roads look: every part through its snow material (wet, ploughed in winter; the same as the kit's otherwise).
+		PM->SetMaterial(Section, (B.Part == EPart::Sign || B.Part == EPart::Steel) ? B.Material : SnowMaterial(B.Material, B.Part));
+		if (B.Part == EPart::Snow) { G.SnowSecs.Add(Section); }
 		Sec = FGeom::FSec();
 		return G.Next >= G.Secs.Num() ? FinishChunk(Chunk, G) : false;
 	}
@@ -1823,5 +2366,17 @@ bool FWbRoadSurface::FinishChunk(FChunk& Chunk, FGeom& G)
 	Chunk.Year = G.Year;
 	for (TWeakObjectPtr<UPrimitiveComponent>& P : G.NewParts) { if (UPrimitiveComponent* C = P.Get()) { C->SetVisibility(true); Chunk.Parts.Add(C); } }
 	G.NewParts.Reset();
+	// night5 roads look: the snow banks show while snow lies; the lights keep their colours from here (UpdateSignals).
+	Chunk.SnowSecs = G.SnowSecs;
+	Chunk.bSnowShown = true;
+	if (UProceduralMeshComponent* PM = G.PM.Get(); PM && SnowShown <= kSnowBanks)
+	{
+		for (const int32 Sec : Chunk.SnowSecs) { PM->SetMeshSectionVisible(Sec, false); }
+		Chunk.bSnowShown = false;
+	}
+	for (int32 C = 0; C < 3; ++C) { Chunk.Sig[C] = G.Sig[C]; }
+	Chunk.SigKeys = G.SignalKeys;
+	Chunk.SigXf = G.Signals;
+	Chunk.SigState = G.SigState;
 	return true;
 }

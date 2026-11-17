@@ -69,6 +69,9 @@ bool town_free_tile(const Tile& t) {
     return (t.flags & (kTileBlocked | kTileRoadReserve)) == 0 && t.track == 0 && t.formation == kFormNone && t.bridge == kAxisNone && t.station == 0 && t.depot == 0 &&
            t.ground != static_cast<u8>(Ground::Water) && !town_road_at(t) && t.owner == 0xFF;
 }
+// ... and not under a big curve's line either (night 5): the arc and its trains cross tiles that hold no
+// piece of its staircase (Map::curve_cover_tiles).
+bool town_free_tile(const Map& m, i32 x, i32 y) { return town_free_tile(m.tile(x, y)) && !m.under_curve(m.tile_index(x, y)); }
 
 u8 type_class(const ObjectType& ot) { return ot.height_class != 0 ? ot.height_class : static_cast<u8>(1); }
 
@@ -594,14 +597,14 @@ bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay
                 if (beyond) // ... and only where its ground beyond the new one is clear of the street and track
                     for (i32 y2 = hi2.y0; y2 <= hi2.y1; ++y2)
                         for (i32 x2 = hi2.x0; x2 <= hi2.x1; ++x2)
-                            if (!l.in(x2, y2) || town_road_at(m.tile(x2, y2)) || m.tile(x2, y2).track != 0 || m.tile(x2, y2).station != 0) return false;
+                            if (!l.in(x2, y2) || town_road_at(m.tile(x2, y2)) || m.tile(x2, y2).track != 0 || m.tile(x2, y2).station != 0 || m.under_curve(m.tile_index(x2, y2))) return false;
                 const Tile& tile = m.tile(x, y);
-                if (tile.track != 0 || tile.station != 0 || tile.depot != 0 || town_road_at(tile)) return false;
+                if (tile.track != 0 || tile.station != 0 || tile.depot != 0 || town_road_at(tile) || m.under_curve(m.tile_index(x, y))) return false;
                 f.olds.push_back(h);
                 f.objects.push_back(hi2.object);
                 f.old_people += hi2.people;
                 f.all_outdated = f.all_outdated && hi2.outdated && hi2.age >= renew_age(w.cal.year);
-            } else if (!town_free_tile(m.tile(x, y))) {
+            } else if (!town_free_tile(m, x, y)) {
                 return false;
             }
             if (m.tile(x, y).guide != 0 && (m.tile(x, y).guide_level * kLevelMm - kGuideBeamMm) / kLevelMm - m.tile_high(x, y) < ot.height_m + balance::kGuideOverBuildingM) {
@@ -1135,7 +1138,7 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
             for (i32 y = ay; y <= by; ++y)
                 for (i32 x = ax; x <= bx; ++x) {
                     const std::size_t i = l.at(x, y);
-                    if (l.spot[i] >= kSpotStreet || l.house[i] != 0 || !town_free_tile(m.tile(x, y))) continue;
+                    if (l.spot[i] >= kSpotStreet || l.house[i] != 0 || !town_free_tile(m, x, y)) continue;
                     const int e = front(x, y);
                     // The plan's station quarter first, whenever its time comes (its tall buildings).
                     const bool quarter = l.spot[i] == static_cast<u8>(static_cast<u8>(kPlotStationQuarter) | static_cast<u8>(kSpotPlanned));
@@ -1471,7 +1474,7 @@ bool extend_street(World& w, u32 slot) {
                 const i32 by = ny + kEdgeDy[e];
                 if (!l.in(bx, by) || !l.in(nx, ny)) continue;
                 const u8 spot = l.spot[l.at(nx, ny)];
-                if (spot == kSpotNoBuild || spot == kSpotSite || (spot < kSpotStreet && (spot & 0x3Fu) == kPlotIndustry) || l.house[l.at(nx, ny)] != 0 || !town_free_tile(m.tile(nx, ny))) continue;
+                if (spot == kSpotNoBuild || spot == kSpotSite || (spot < kSpotStreet && (spot & 0x3Fu) == kPlotIndustry) || l.house[l.at(nx, ny)] != 0 || !town_free_tile(m, nx, ny)) continue;
                 if (m.tile_high(nx, ny) - m.tile_low(nx, ny) > 1) continue;
                 const bool straight = (road_edges(from.road) & (1u << opposite_edge(static_cast<Edge>(e)))) != 0;
                 // A street that meets another's dead end head on, one tile apart, joins it (the working notes: two dead
@@ -1507,7 +1510,7 @@ bool extend_street(World& w, u32 slot) {
                         const i32 sx = nx + k * kEdgeDx[sd];
                         const i32 sy = ny + k * kEdgeDy[sd];
                         open = l.in(sx, sy) && l.spot[l.at(sx, sy)] < kSpotStreet && (l.spot[l.at(sx, sy)] & 0x3Fu) != kPlotIndustry && l.house[l.at(sx, sy)] == 0 &&
-                               town_free_tile(m.tile(sx, sy));
+                               town_free_tile(m, sx, sy);
                     }
                     plots = plots || open;
                 }
@@ -1535,6 +1538,24 @@ bool extend_street(World& w, u32 slot) {
             if (done >= 6) break;
         }
     }
+    // Night 5 (docs/mechanics/14 section 9): a street that would make a paved square, two touching junctions or a bend
+    // at a junction is not grown.
+    cands.erase(std::remove_if(cands.begin(), cands.end(),
+                               [&](const Cand& c) {
+                                   const int bk = opposite_edge(static_cast<Edge>(c.e));
+                                   const i32 fx = c.x + kEdgeDx[bk], fy = c.y + kEdgeDy[bk], bx = c.x + kEdgeDx[c.e], by = c.y + kEdgeDy[c.e];
+                                   const auto after = [&](i32 qx, i32 qy) -> u16 {
+                                       if (!m.has_tile(qx, qy)) return 0;
+                                       const u16 r = m.tile(qx, qy).road;
+                                       if (qx == c.x && qy == c.y) return make_road(kRoadStreet, (1 << bk) | (c.join ? 1 << c.e : 0), kSurfaceTarmac);
+                                       if (qx == fx && qy == fy) return static_cast<u16>(r | (1u << c.e));
+                                       if (c.join && qx == bx && qy == by) return static_cast<u16>(r | (1u << bk));
+                                       return r;
+                                   };
+                                   return road_layout_at(after, c.x, c.y) != RoadLayout::Ok || road_layout_at(after, fx, fy) != RoadLayout::Ok ||
+                                          (c.join && road_layout_at(after, bx, by) != RoadLayout::Ok);
+                               }),
+                cands.end());
     if (cands.empty()) return false;
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : (a.x != b.x ? a.x < b.x : a.e < b.e)); });
     // A join goes first (the nearest); otherwise one of the best six.
@@ -1578,7 +1599,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
             if (l.in(p.x, p.y) && l.house[l.at(p.x, p.y)] != 0 && !l.info[l.house[l.at(p.x, p.y)] - 1].keep) clear.push_back(l.house[l.at(p.x, p.y)] - 1);
             continue;
         }
-        if (tile.track == 0 && (tile.formation != kFormNone || tile.bridge != kAxisNone)) continue;
+        if (tile.track == 0 && (tile.formation != kFormNone || tile.bridge != kAxisNone || m.under_curve(m.tile_index(p.x, p.y)))) continue; // (nor across a big curve's line)
         // It joins the roads beside it that its plan joins it to (a crossing stays straight).
         u8 edges = road_edges(tile.road);
         for (int e = 0; e < 4; ++e) {
@@ -1594,6 +1615,23 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         const u8 cls = road_class(p.road);
         const u16 road = make_road(cls, edges, max_of<u8>(road_surface(p.road), era_surface(w, cls, true)));
         if (!road_track_compatible(road, tile.track)) continue;
+        { // night 5: the layout rules (docs/mechanics/14 section 9); a planned street that would break them is given up
+            const auto after = [&](i32 qx, i32 qy) -> u16 {
+                if (!m.has_tile(qx, qy)) return 0;
+                if (qx == p.x && qy == p.y) return road;
+                const u16 r = m.tile(qx, qy).road;
+                for (int e = 0; e < 4; ++e)
+                    if ((edges & (1u << e)) != 0 && qx == p.x + kEdgeDx[e] && qy == p.y + kEdgeDy[e]) return static_cast<u16>(r | (1u << opposite_edge(static_cast<Edge>(e))));
+                return r;
+            };
+            bool fits = road_layout_at(after, p.x, p.y) == RoadLayout::Ok;
+            for (int e = 0; e < 4 && fits; ++e)
+                if ((edges & (1u << e)) != 0) fits = road_layout_at(after, p.x + kEdgeDx[e], p.y + kEdgeDy[e]) == RoadLayout::Ok;
+            if (!fits) {
+                p.opened = true;
+                continue;
+            }
+        }
         for (int e = 0; e < 4; ++e) {
             if ((edges & (1u << e)) == 0) continue;
             Tile& nb = w.map.tile(p.x + kEdgeDx[e], p.y + kEdgeDy[e]);

@@ -319,6 +319,47 @@ The renderer shows the run-round as well as it can (M2: uncouple, a short dissol
 at the other end; later a real move along an adjacent track when one exists). The
 simulation's rule is only the delay and the re-ordering.
 
+#### Turning round (night 5)
+
+When a train turns by itself, and what the player's "Turn around" does (`core/src/train.cpp`,
+`try_turn`, `train_turn_round`; tests in `core/tests/test_turn.cpp`):
+
+- **Its stop lies behind it.** A standing train with nowhere planned (arrived at a platform,
+  or stopped out on the line under station blocks) asks the way to its current stop both
+  ahead and from its tail, turned round. It turns when only the way back exists, or when
+  the way back plus the cost of turning (`kReverseCostMm`, plus `kRunRoundCostMm` when the
+  engine must run round) is cheaper. So a train nose to a buffer stop turns, and so does a
+  train at the last stop of a through line (track goes on beyond it) whose next stop is
+  back the way it came. Under the diorama's braking-distance rule (no station blocks) only a
+  train standing at a platform does this; out on the line it waits.
+- **No way either way.** A train standing nose to a buffer stop (no successor ahead before
+  the track divides, within 64 pieces) with no way to its stop in either direction still
+  turns, once, so that it faces the open line; then it waits with the "no route" reason.
+  `turned` keeps it from turning again until it moves on, so it never shuttles. When the
+  gap is mended it sets off the way it faces.
+- **A tail beyond the points.** A train can stand with its tail where no route leads: still
+  inside the depot it came out of (`emerging`), or beyond the start of the path it knows (a
+  consist that grew while it stood). Turning from its tail would then lead nowhere. With no
+  way ahead, it turns from the first step of its body from which track leads to its stop;
+  the steps behind that are given up and `emerging` ends. The case that showed it: a depot
+  on a stub beside the points of a terminus, and a 113 m train that is longer than the way
+  from the points to the buffer stop. Out of the depot it could only reach the terminus,
+  and there it could never turn. The cost: for its first few seconds away from the buffer
+  stop, the vehicles that stood beyond its path are drawn straight on from the path's end.
+- **The player's "Turn around"** (`TurnTrain`, `cmd::turn_train`). A standing train starts
+  changing ends at once (passengers keep boarding at a platform). A running train gives back
+  everything it holds beyond the point where it can still stop, brakes to a stand (state
+  Blocked or Braking, reason Turning), then changes ends. It then heads for its current stop
+  if track leads there the new way, else for the first stop of its line after that one that
+  it can reach. Without one, it waits facing the new way with the "no route" reason. It does
+  not turn back by itself before it has moved on (`turned`). Refused (`Err::CannotTurn`) in a
+  depot, before it is placed, as a wreck, while it changes ends or is already asked to, and
+  while still coming out of its depot; refused (`Err::OneWayBehind`, with the tile) when a
+  signal on the track it stands on lets trains through only towards it. The request survives
+  a save: bit 2 of the byte after the depot target (older saves have it clear).
+- **Not done.** A route that needs a reversal on the way (run into a siding, change ends,
+  carry on) is not searched. A train only turns where it stands.
+
 ### 4.8 Limiting factors and "Why?"
 
 The simulation reports for every train, on request: its target speed, the rule that set it,

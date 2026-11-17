@@ -103,7 +103,7 @@ namespace route_impl {
 // -1. With station blocks, track another train holds costs extra and a platform another
 // train stands at costs a great deal: the train goes round a blockage when it can and
 // prefers the free platform.
-i64 search(World& w, u32 index, PieceRef start, const std::vector<Goal>& goals, std::vector<PieceRef>* refs, const Goal** reached_out) {
+i64 search(World& w, u32 index, PieceRef start, const std::vector<Goal>& goals, std::vector<PieceRef>* refs, const Goal** reached_out, bool any_rail = false) {
     const Map& m = w.map;
     const TrackGraph& g = w.track_graph();
     const i32 start_d = g.find(start);
@@ -140,7 +140,7 @@ i64 search(World& w, u32 index, PieceRef start, const std::vector<Goal>& goals, 
         for (u32 k = g.succ_first(d); k < g.succ_end(d); ++k) {
             const u32 nd = g.succ(k);
             const PieceRef nr = g.ref_at(nd);
-            if (!rail_allows(piece_rail(m, nr), needs)) continue; // track this train cannot run on
+            if (!any_rail && !rail_allows(piece_rail(m, nr), needs)) continue; // track this train cannot run on
             i32 step = ref_base_len(nr) + (ref_heading(nr) != heading ? kTurnPenaltyMm : 0);
             if (traffic) {
                 const u32 holder = w.res.blocker(nr);
@@ -190,6 +190,19 @@ i64 search(World& w, u32 index, PieceRef start, const std::vector<Goal>& goals, 
 }
 
 } // namespace route_impl
+
+// Night 5: no route for this train, but one for a train that could run on any track: it is the rail kind
+// (an electric train on track without wires), not a gap, that keeps it in.
+bool route_needs_rail(World& w, u32 index, PieceRef start) {
+    const Line* line = w.lines.get(w.trains.at(index).line);
+    if (line == nullptr) return false;
+    for (const LineStop& stop : line->stops) {
+        std::vector<route_impl::Goal> goals;
+        route_impl::collect_goals(w, index, stop, goals);
+        if (!goals.empty() && route_impl::search(w, index, start, goals, nullptr, nullptr, true) >= 0) return true;
+    }
+    return false;
+}
 
 PieceRef depot_entry_ref(const Depot& d) {
     const Piece piece = (d.entry == kEdgeN || d.entry == kEdgeS) ? kPieceNS : kPieceEW;

@@ -244,10 +244,19 @@ void turn_lane(const Map& map, const RoadStep& s, double along_mm, double lane, 
 struct KSeg {
     double a = 0, b = 0, k = 0;
 };
+int rb_step(const Map& map, const RoadStep& s, i32& cx, i32& cy, int& arm, int& arm_out); // (roundabouts, below)
 int step_segments(const Map& map, const RoadStep& s, double lane, KSeg* out) {
     if (s.len == 0) return 0;
     if (s.move == kMoveLink) return 0; // (its gentle taper: no swing)
-    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok) {
+    {
+        i32 jx = 0, jy = 0;
+        int arm = 0, arm_out = 0;
+        const int rb = rb_step(map, s, jx, jy, arm, arm_out);
+        if (rb == 2) { out[0] = KSeg{0, static_cast<double>(s.len), -1.0 / 7.5}; return 1; } // round the ring (kRbRing), clockwise
+        if (rb != 0) return 0;                                                                 // onto or off it: gentle
+    }
+    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok && s.cpos < map.road_curve_info[s.curve - 1u].pieces.size()
+        && ref_tile(map.road_curve_info[s.curve - 1u].pieces[s.cpos]) == s.tile) { // (a step filled before the curve changed: its own piece)
         const TrackCurve& c = map.road_curves[s.curve - 1u];
         const CurveInfo& info = map.road_curve_info[s.curve - 1u];
         u32 dir = 0;
@@ -320,7 +329,157 @@ bool locate(const RoadVehicleView& v, double alpha, double back_mm, u32& idx, do
     return true;
 }
 
+// ---- Roundabouts (night 5, docs/mechanics/14 section 9) ------------------------------------------------
+// A roundabout takes the 24 m square round its junction tile: a central island of 4 m radius and a ring 7 m wide, driven
+// clockwise seen from above (keep left), one lane at 7.5 m from the middle. Its four arm tiles carry the way onto the ring
+// (an easy left from the arm's lane, from the arm's far edge 12 m out) and off it; the junction tile's step is the arc of
+// the ring between them. The simulation's step lengths are kept: a point is found by the fraction of the step travelled.
+constexpr double kRbRing = 7.5;          // the lane round the island
+constexpr double kRbArm = 12.0;          // an arm tile's far edge from the middle
+constexpr double kRbSkew = kPi / 6;      // the ring is joined 30 degrees past the arm, and left 30 degrees before the next
+const double kOutX[4] = {0, 1, 0, -1};   // from the middle out through edge e (S, E, N, W)
+const double kOutY[4] = {-1, 0, 1, 0};
+
+bool rb_tile(const Map& map, i32 x, i32 y) {
+    if (!map.has_tile(x, y)) return false;
+    const u16 r = map.tile(x, y).road;
+    if (!road_ordinary(r) || road_arm_count(r) != 4) return false;
+    return road_junction_kind(map, x, y) == RoadJunctionKind::Roundabout;
+}
+
+// What a step is to a roundabout: 0 nothing, 1 onto the ring (on an arm tile), 2 round the ring, 3 off it. `cx, cy`: the
+// junction tile; `arm`: the junction's edge of the arm (1, 3) or the entry edge (2); `arm_out`: the exit edge (2).
+int rb_step(const Map& map, const RoadStep& s, i32& cx, i32& cy, int& arm, int& arm_out) {
+    if (s.bridge != 0 || s.tile >= map.tile_count() || s.move > kMoveTurn) return 0;
+    const i32 x = map.tile_x(s.tile), y = map.tile_y(s.tile);
+    if (rb_tile(map, x, y)) {
+        cx = x; cy = y; arm = s.entry & 3; arm_out = s.exit & 3;
+        return 2;
+    }
+    if (s.move != kMoveStraight) return 0;
+    const i32 ox = x + kEdgeDx[s.exit & 3], oy = y + kEdgeDy[s.exit & 3];
+    const i32 ix = x + kEdgeDx[s.entry & 3], iy = y + kEdgeDy[s.entry & 3];
+    const bool to = rb_tile(map, ox, oy), from = rb_tile(map, ix, iy);
+    if (to == from) return 0; // neither, or an arm between two roundabouts: drawn straight
+    if (to) { cx = ox; cy = oy; arm = (s.exit + 2) & 3; arm_out = arm; return 1; }
+    cx = ix; cy = iy; arm = (s.entry + 2) & 3; arm_out = arm;
+    return 3;
+}
+
+// A cubic from p0 (heading t0) to p3 (heading t3), handles 0.4 of the chord: its point and derivatives at u.
+struct RbCurve {
+    double p[4][2];
+    void at(double u, double& x, double& y, double& dx, double& dy, double& ddx, double& ddy) const {
+        const double a = 1 - u;
+        x = a * a * a * p[0][0] + 3 * a * a * u * p[1][0] + 3 * a * u * u * p[2][0] + u * u * u * p[3][0];
+        y = a * a * a * p[0][1] + 3 * a * a * u * p[1][1] + 3 * a * u * u * p[2][1] + u * u * u * p[3][1];
+        dx = 3 * a * a * (p[1][0] - p[0][0]) + 6 * a * u * (p[2][0] - p[1][0]) + 3 * u * u * (p[3][0] - p[2][0]);
+        dy = 3 * a * a * (p[1][1] - p[0][1]) + 6 * a * u * (p[2][1] - p[1][1]) + 3 * u * u * (p[3][1] - p[2][1]);
+        ddx = 6 * a * (p[2][0] - 2 * p[1][0] + p[0][0]) + 6 * u * (p[3][0] - 2 * p[2][0] + p[1][0]);
+        ddy = 6 * a * (p[2][1] - 2 * p[1][1] + p[0][1]) + 6 * u * (p[3][1] - 2 * p[2][1] + p[1][1]);
+    }
+    double len(double* cum) const { // 16 chords; cum[0..16] when given
+        double px = p[0][0], py = p[0][1], total = 0, dx, dy, ddx, ddy, x, y;
+        if (cum) cum[0] = 0;
+        for (int k = 1; k <= 16; ++k) {
+            at(k / 16.0, x, y, dx, dy, ddx, ddy);
+            total += std::hypot(x - px, y - py);
+            if (cum) cum[k] = total;
+            px = x; py = y;
+        }
+        return total;
+    }
+};
+
+// The ring's centre and the curve onto it from arm `arm` (kind 1) or off it to arm `arm` (kind 3), for lane `lane`.
+RbCurve rb_curve(double mx, double my, int arm, int kind, double lane) {
+    RbCurve c;
+    const double ox = kOutX[arm], oy = kOutY[arm];
+    const double phi = std::atan2(oy, ox);
+    if (kind == 1) {
+        const double th = phi - kRbSkew;
+        const double sx = mx + ox * kRbArm + oy * lane, sy = my + oy * kRbArm - ox * lane; // left of the way in (-o)
+        const double ex = mx + kRbRing * std::cos(th), ey = my + kRbRing * std::sin(th);
+        const double tx = std::sin(th), ty = -std::cos(th); // clockwise
+        const double h = 0.4 * std::hypot(ex - sx, ey - sy);
+        c.p[0][0] = sx; c.p[0][1] = sy;
+        c.p[1][0] = sx - ox * h; c.p[1][1] = sy - oy * h;
+        c.p[2][0] = ex - tx * h; c.p[2][1] = ey - ty * h;
+        c.p[3][0] = ex; c.p[3][1] = ey;
+    } else {
+        const double th = phi + kRbSkew;
+        const double sx = mx + kRbRing * std::cos(th), sy = my + kRbRing * std::sin(th);
+        const double tx = std::sin(th), ty = -std::cos(th);
+        const double ex = mx + ox * kRbArm - oy * lane, ey = my + oy * kRbArm + ox * lane; // left of the way out (o)
+        const double h = 0.4 * std::hypot(ex - sx, ey - sy);
+        c.p[0][0] = sx; c.p[0][1] = sy;
+        c.p[1][0] = sx + tx * h; c.p[1][1] = sy + ty * h;
+        c.p[2][0] = ex - ox * h; c.p[2][1] = ey - oy * h;
+        c.p[3][0] = ex; c.p[3][1] = ey;
+    }
+    return c;
+}
+
+// The ring's sweep (radians, clockwise) from the way in by `in` to the way out by `out`.
+double rb_sweep(int in, int out) {
+    const double a = std::atan2(kOutY[in], kOutX[in]) - kRbSkew, b = std::atan2(kOutY[out], kOutX[out]) + kRbSkew;
+    double sw = std::fmod(a - b, 2 * kPi);
+    if (sw <= 1e-6) sw += 2 * kPi;
+    return sw;
+}
+
+// The lane of a step at a roundabout: its geometric length (metres), and the point at `f` (0..1) of it when `out` is
+// given. False when the step is not one of a roundabout's.
+bool rb_lane(const Map& map, const RoadStep& s, double lane, double f, double& len_m, RoadLanePoint* out) {
+    i32 jx = 0, jy = 0;
+    int arm = 0, arm_out = 0;
+    const int kind = rb_step(map, s, jx, jy, arm, arm_out);
+    if (kind == 0) return false;
+    const double mx = jx * kTile + 4.0, my = jy * kTile + 4.0;
+    f = f < 0 ? 0 : (f > 1 ? 1 : f);
+    if (kind == 2) {
+        const double sw = rb_sweep(arm, arm_out);
+        len_m = kRbRing * sw;
+        if (out) {
+            const double th = std::atan2(kOutY[arm], kOutX[arm]) - kRbSkew - sw * f;
+            out->x = mx + kRbRing * std::cos(th);
+            out->y = my + kRbRing * std::sin(th);
+            out->hx = std::sin(th);
+            out->hy = -std::cos(th);
+            out->curvature = -1.0 / kRbRing;
+            out->radius_m = kRbRing;
+            out->kind = kArcCurve;
+        }
+        return true;
+    }
+    const RbCurve c = rb_curve(mx, my, arm, kind, lane);
+    double cum[17];
+    len_m = c.len(cum);
+    if (out) {
+        const double want = f * len_m;
+        int k = 1;
+        while (k < 16 && cum[k] < want) ++k;
+        const double u = ((k - 1) + (cum[k] > cum[k - 1] ? (want - cum[k - 1]) / (cum[k] - cum[k - 1]) : 0.0)) / 16.0;
+        double x, y, dx, dy, ddx, ddy;
+        c.at(u, x, y, dx, dy, ddx, ddy);
+        const double n = std::hypot(dx, dy);
+        out->x = x;
+        out->y = y;
+        out->hx = n > 0 ? dx / n : kOutX[arm];
+        out->hy = n > 0 ? dy / n : kOutY[arm];
+        out->curvature = n > 0 ? (dx * ddy - dy * ddx) / (n * n * n) : 0;
+        out->radius_m = out->curvature != 0 ? 1.0 / std::abs(out->curvature) : 0;
+        out->kind = kArcFillet;
+    }
+    return true;
+}
+
 } // namespace road_pose_impl
+
+double road_roundabout_len_m(const Map& map, const RoadStep& s, double lane) {
+    double len = 0;
+    return road_pose_impl::rb_lane(map, s, lane, 0.0, len, nullptr) ? len : -1.0;
+}
 
 double road_lane_offset_m(u8 surface, u8 cls, i32 year) {
     if (cls == kRoadMain && year >= 1990) return 0.9;    // a cycle street
@@ -377,7 +536,8 @@ void road_lane_at(const Map& map, const Terrain* terrain, const RoadStep& s, dou
         out.z = ground_z(map, terrain, out.x, out.y);
         return;
     }
-    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok) {
+    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok && s.cpos < map.road_curve_info[s.curve - 1u].pieces.size()
+        && ref_tile(map.road_curve_info[s.curve - 1u].pieces[s.cpos]) == s.tile) { // (a step filled before the curve changed: its own piece)
         const TrackCurve& c = map.road_curves[s.curve - 1u];
         const CurveInfo& info = map.road_curve_info[s.curve - 1u];
         u32 dir = 0;
@@ -405,6 +565,9 @@ void road_lane_at(const Map& map, const Terrain* terrain, const RoadStep& s, dou
             out.hy = -out.hy;
             out.curvature = -out.curvature;
         }
+    } else if (double rb_len = 0; (s.move == kMoveStraight || s.move == kMoveTurn || road_step_on_piece(s))
+               && rb_lane(map, s, lane, s.len > 0 ? along_mm / s.len : 0.0, rb_len, &out)) {
+        // night 5: onto, round and off a roundabout (the fraction of the simulation's step, on the ring's own lane)
     } else if (road_step_on_piece(s)) {
         piece_lane(map, s, along_mm, lane, out);
     } else if (s.move == kMoveTurn || s.move == kMoveBay) {

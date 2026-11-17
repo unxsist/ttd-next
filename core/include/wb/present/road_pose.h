@@ -102,6 +102,9 @@ struct RoadLanePoint {
 };
 // `along_mm` into the step (0 .. step.len, the simulation's millimetres), `lane_m` to the left of the centre line.
 void road_lane_at(const Map& map, const Terrain* terrain, const RoadStep& step, double along_mm, double lane_m, RoadLanePoint& out);
+// night 5: a step onto, round or off a roundabout: its lane's length in metres (the ring is one lane at 7.5 m round a 4 m
+// island, driven clockwise); -1 when the step is not one of a roundabout's. road_lane_at draws such a step by its fraction.
+double road_roundabout_len_m(const Map& map, const RoadStep& step, double lane_m);
 
 // ---- Walking the road (ambient traffic, the engine's own vehicles) ----------------------------------
 struct RoadStepList {

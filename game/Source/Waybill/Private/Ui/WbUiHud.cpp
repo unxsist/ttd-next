@@ -948,33 +948,68 @@ void FWbUi::DrawMiniMap()
 		BeginSurface(Id, R);
 		Pane(R, false, 12.0f);
 		const FWbRect View = R.Inset(4.0f);
-		if (UTexture* Tex = Mini.Texture.Get()) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(9, 9, 9, 9), true); }
-		auto ToView = [&](const FVector2f& M) { return FVector2f(View.X + View.W * M.X / FMath::Max(Mini.SizeM.X, 1.0f), View.Y + View.H * (1.0f - M.Y / FMath::Max(Mini.SizeM.Y, 1.0f))); };
-		D.PushClip(View);
-		if (Mini.View.Num() >= 3)
+		// The part of the map on show: SpanM across round the middle of what the camera sees, kept inside the map.
+		const FVector2f Size(FMath::Max(Mini.SizeM.X, 1.0f), FMath::Max(Mini.SizeM.Y, 1.0f));
+		const float Full = FMath::Max(Size.X, Size.Y);
+		const float Span = FMath::Clamp(Mini.SpanM, 1500.0f, Full);
+		FVector2f Centre = Size * 0.5f;
+		if (Mini.View.Num() > 0) { Centre = FVector2f::ZeroVector; for (const FVector2f& V : Mini.View) { Centre += V; } Centre /= float(Mini.View.Num()); }
+		if (!(Held(Id) && Mini.bHeldOrigin))
 		{
-			TArray<FVector2f> Pts;
-			for (const FVector2f& M : Mini.View) { Pts.Add(ToView(M)); }
-			const FVector2f First = Pts[0];
-			Pts.Add(First);
-			D.Lines(Pts, FWbCol(0, 0, 0, 0.55f), 3.0f);
-			D.Lines(Pts, FWbCol(1, 1, 1, 0.95f), 1.5f);
+			Mini.Origin = FVector2f(FMath::Clamp(Centre.X - Span * 0.5f, 0.0f, FMath::Max(0.0f, Size.X - Span)), FMath::Clamp(Centre.Y - Span * 0.5f, 0.0f, FMath::Max(0.0f, Size.Y - Span)));
 		}
+		const FVector2f O = Mini.Origin;
+		const float SpX = FMath::Min(Span, Size.X), SpY = FMath::Min(Span, Size.Y);
+		const FBox2f UV(FVector2f(O.X / Size.X, 1.0f - (O.Y + SpY) / Size.Y), FVector2f((O.X + SpX) / Size.X, 1.0f - O.Y / Size.Y));
+		if (UTexture* Tex = Mini.Texture.Get()) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), UV, FVector4f(9, 9, 9, 9), true); }
+		auto ToView = [&](const FVector2f& M) { return FVector2f(View.X + View.W * (M.X - O.X) / SpX, View.Y + View.H * (1.0f - (M.Y - O.Y) / SpY)); };
+		D.PushClip(View);
 		for (const FMiniMap::FDot& Dot : Mini.Dots)
 		{
 			const FVector2f At = ToView(Dot.P);
 			D.Fill(FWbRect(At.X - 4.0f, At.Y - 4.0f, 8.0f, 8.0f), Dot.bSelected ? P->Accent : FWbCol(0, 0, 0, 0.7f), 4.0f);
 			D.Fill(FWbRect(At.X - 2.5f, At.Y - 2.5f, 5.0f, 5.0f), Theme.Line(Dot.Colour), 2.5f);
 		}
+		if (Mini.View.Num() >= 3)
+		{
+			// What the camera sees: its outline, and a ring at its middle that never shrinks to nothing on a big map.
+			TArray<FVector2f> Pts;
+			for (const FVector2f& M : Mini.View) { Pts.Add(ToView(M)); }
+			const FVector2f First = Pts[0];
+			Pts.Add(First);
+			D.Lines(Pts, FWbCol(0, 0, 0, 0.6f), 3.5f);
+			D.Lines(Pts, FWbCol(1, 1, 1, 0.95f), 1.6f);
+			const FVector2f C = ToView(Centre);
+			D.Fill(FWbRect(C.X - 6.0f, C.Y - 6.0f, 12.0f, 12.0f), FWbCol(0, 0, 0, 0.55f), 6.0f);
+			D.Fill(FWbRect(C.X - 4.5f, C.Y - 4.5f, 9.0f, 9.0f), P->Accent, 4.5f);
+			D.Fill(FWbRect(C.X - 2.0f, C.Y - 2.0f, 4.0f, 4.0f), FWbCol(1, 1, 1, 1), 2.0f);
+		}
 		D.PopClip();
+		// The span, small at the foot: "8 km" (the wheel changes it).
+		{
+			const FString Km = Span >= Full - 1.0f ? FString(TEXT("whole map")) : FString::Printf(TEXT("%d km"), FMath::RoundToInt32(Span / 1000.0f));
+			const FWbFont Fk = FWbFont::W(600, 10.0f);
+			const float Kw = D.TextW(Km, Fk) + 12.0f;
+			const FWbRect Kr(View.R() - 6.0f - Kw, View.B() - 6.0f - 16.0f, Kw, 16.0f);
+			D.Fill(Kr, FWbCol(0, 0, 0, 0.55f), 8.0f);
+			D.TextBox(Kr.X, Kr.Y, 16.0f, Km, Fk, FWbCol(1, 1, 1, 0.9f), Kr.W, 0.5f);
+		}
 		bool bHover = false, bHeld = false;
 		Mark(TEXT("minimap"), View);
 		Click(Id, View, &bHover, &bHeld);
+		if (bHover && In.Wheel != 0.0f)
+		{
+			Mini.SpanM = FMath::Clamp(Span * (In.Wheel > 0.0f ? 1.0f / 1.6f : 1.6f), 1500.0f, Full);
+			In.Wheel = 0.0f;
+		}
+		if (bHover) { Tip(View, FWbTip{ TEXT("Map"), FString(), TEXT("Click or drag to go there. The wheel shows more or less of the map.") }); }
 		if (Held(Id) && In.Down[0] && OnGoTo)
 		{
-			const FVector2f M((In.Mouse.X - View.X) / View.W * Mini.SizeM.X, (1.0f - (In.Mouse.Y - View.Y) / View.H) * Mini.SizeM.Y);
-			OnGoTo(FVector2f(FMath::Clamp(M.X, 0.0f, Mini.SizeM.X), FMath::Clamp(M.Y, 0.0f, Mini.SizeM.Y)));
+			Mini.bHeldOrigin = true;
+			const FVector2f M(O.X + (In.Mouse.X - View.X) / View.W * SpX, O.Y + (1.0f - (In.Mouse.Y - View.Y) / View.H) * SpY);
+			OnGoTo(FVector2f(FMath::Clamp(M.X, 0.0f, Size.X), FMath::Clamp(M.Y, 0.0f, Size.Y)));
 		}
+		else { Mini.bHeldOrigin = false; }
 		EndSurface();
 		return;
 	}

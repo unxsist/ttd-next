@@ -1436,10 +1436,19 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		{
 			// returning: on its way from the line's last stop back to the first (the route bar's way back)
 			auto Returning = [&](const FWbVmVehicle& V) { const FWbVmLine* L = Ui->Model.Line(V.LineId); return L && L->Stops.Num() >= 2 && V.Leg + 1 >= L->Stops.Num() && V.bLegKnown && V.LegPos > 0.15f && V.LegPos < 0.85f; };
-			for (const FWbVmVehicle& V : Ui->Model.Vehicles)
+			const FString Want = Key;
+			for (int32 Pass = 0; Pass < 3 && (Key == Want); ++Pass)
 			{
-				const bool bMoving = V.bInWorld && !V.bInDepot && V.Speed > 10 && !V.LineId.IsEmpty();
-				if (Key == TEXT("indepot") ? V.bInDepot : Key == TEXT("moving") ? bMoving : (bMoving && Returning(V))) { Key = V.Id; break; }
+				// returning: on the way back first, else any heading for its first stop, else any moving
+				for (const FWbVmVehicle& V : Ui->Model.Vehicles)
+				{
+					const bool bMoving = V.bInWorld && !V.bInDepot && V.Speed > 10 && !V.LineId.IsEmpty();
+					const FWbVmLine* Ln = Ui->Model.Line(V.LineId);
+					const bool bBack = Ln && Ln->Stops.Num() >= 2 && V.Leg + 1 >= Ln->Stops.Num();
+					const bool bOk = Want == TEXT("indepot") ? V.bInDepot : Want == TEXT("moving") ? bMoving : Pass == 0 ? (bMoving && Returning(V)) : Pass == 1 ? (bMoving && bBack) : bMoving;
+					if (bOk) { Key = V.Id; break; }
+				}
+				if (Want != TEXT("returning")) { break; }
 			}
 		}
 		if (P[0] == TEXT("town") && Key == TEXT("biggest"))

@@ -517,7 +517,7 @@ void FWbUi::DrawDemand()
 	HoverFlow = INDEX_NONE;
 	if (!bDemand || !Project || bDemo) { DemandCard.Reset(); return; }
 	if (Now - FlowsAt > 2.0) { RefreshDemandStandIn(); FlowsAt = Now; }
-	auto Width = [](int32 N) { return N <= 0 ? 0.0f : FMath::Clamp(2.0f + 2.6f * FMath::LogX(10.0f, 1.0f + float(N)), 2.0f, 16.0f); };
+	auto Width = [](int32 N) { return N <= 0 ? 0.0f : FMath::Clamp(1.5f + 1.5f * FMath::LogX(10.0f, 1.0f + float(N)), 1.5f, 8.0f); };      // night 5: thinner, one place's flows read
 	struct FArc { TArray<FVector2f> Pts; int32 Flow = 0; float Band = 2.0f, Core = 0.0f; FVector2f Mid; };
 	TArray<FArc> Arcs;
 	struct FNode { FVector At; FString Name, Key; int32 Total = 0; };
@@ -544,7 +544,7 @@ void FWbUi::DrawDemand()
 	}
 	if (Focus != DemandFocusWas) { DemandCard.Reset(); DemandFocusWas = Focus; }
 	const bool bFocus = !Focus.IsEmpty();
-	const int32 MaxArcs = bFocus ? 24 : 0;
+	const int32 MaxArcs = bFocus ? 14 : 0;
 	struct FOther { int32 N = 0, Carried = 0; };
 	TMap<FString, FOther> Others;      // the chosen place's partners: how many a month both ways, how many carried
 	TArray<int32, TInlineAllocator<512>> Order;
@@ -721,7 +721,7 @@ void FWbUi::DrawDemand()
 		NameBoxes.Add(NameBox);
 		NameBoxes.Add(Ring);
 		++Named;
-		D.Fill(NameBox, P->EdgeLo.MulA(bIt ? 0.86f : 0.72f), 7.0f);
+		D.Fill(NameBox, FWbCol(0.07f, 0.075f, 0.085f, bIt ? 0.94f : 0.84f), 7.0f);
 		if (bIt) { D.Stroke(NameBox, P->Accent.MulA(0.8f), 7.0f, 1.0f, false); }
 		D.Text(NameBox.X + 8.0f, NameBox.Y + 16.0f, Nd.Name, FName6, FWbCol(1.0f, 1.0f, 1.0f, 1.0f));
 		D.Text(NameBox.X + 8.0f, NameBox.Y + 30.0f, Fig, F4, Partner && Partner->Carried > 0 ? Warm : FWbCol(1.0f, 1.0f, 1.0f, 0.78f));
@@ -817,7 +817,8 @@ void FWbUi::DrawDemand()
 		Ico(TEXT("demand"), R.X + 10.0f, R.Y + 8.0f, 16.0f, P->Text);
 		D.TextBox(R.X + 32.0f, R.Y + 6.0f, 20.0f, bFlowsReal ? TEXT("Demand") : TEXT("Demand (an estimate)"), F6, P->Text);
 		KeyChip(R.R() - 10.0f - KeyChipWidth(KeyText(TEXT("view.demand"))), R.Y + 8.0f, KeyText(TEXT("view.demand")));
-		if (Arcs.Num() == 0) { D.TextBox(R.X + 10.0f, R.Y + 34.0f, 18.0f, bDemandFreight ? TEXT("No freight to move yet.") : TEXT("No one would travel yet."), F4, P->Text3); }
+		if (Arcs.Num() == 0 && !bFocus) { D.TextBox(R.X + 10.0f, R.Y + 34.0f, 18.0f, TEXT("Click a town or an industry."), F4, P->Text2); }
+		else if (Arcs.Num() == 0) { D.TextBox(R.X + 10.0f, R.Y + 34.0f, 18.0f, bDemandFreight ? TEXT("No freight to move yet.") : TEXT("No one would travel yet."), F4, P->Text3); }
 		else
 		{
 			const float Y0 = R.Y + 34.0f;

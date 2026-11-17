@@ -91,7 +91,9 @@ namespace
 
 	bool MatchPattern(const FPattern& P, const FString& S, FString& Out, int32 Depth)
 	{
-		if (!S.StartsWith(P.Parts[0], ESearchCase::CaseSensitive)) { return false; }
+		// Night 5: Unreal's StartsWith says false for an empty prefix, so every pattern that begins with a hole ("{1} a month",
+		// "{1} of {2} years", "{1} / tile") never matched in the game; the empty start matches anything.
+		if (!P.Parts[0].IsEmpty() && !S.StartsWith(P.Parts[0], ESearchCase::CaseSensitive)) { return false; }
 		int32 At = P.Parts[0].Len();
 		FString Caught[10];
 		for (int32 h = 0; h < P.Holes.Num(); ++h)

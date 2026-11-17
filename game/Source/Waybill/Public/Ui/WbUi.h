@@ -811,6 +811,11 @@ bool bCanSave = false;              // the game can write and read a saved game
 		struct FDot { FVector2f P; int32 Colour = 12; bool bSelected = false; };
 		TArray<FDot> Dots;
 		bool bValid = false;
+		// Night 5: it shows the land round the camera, SpanM across
+		// (the wheel over it zooms out to the whole map and back); while the button is down it holds still under the pointer.
+		float SpanM = 8000.0f;
+		FVector2f Origin = FVector2f::ZeroVector;
+		bool bHeldOrigin = false;
 	} Mini;
 
 	// ---- statistics and the hand test's questions ----

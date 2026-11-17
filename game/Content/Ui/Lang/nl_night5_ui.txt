@@ -1269,3 +1269,12 @@ nl: Het spoor verbindt beide stations.
 
 en: cancels
 nl: annuleert
+
+en: Click a town or an industry.
+nl: Klik op een stad of een bedrijf.
+
+en: whole map
+nl: hele kaart
+
+en: Click or drag to go there. The wheel shows more or less of the map.
+nl: Klik of sleep om erheen te gaan. Het wieltje laat meer of minder van de kaart zien.

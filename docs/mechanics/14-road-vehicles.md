@@ -748,15 +748,16 @@ A road tile set breaks the rules when:
 - **Allotments** fill only one big block inside in three (the old towns), with a shed on one plot in nine. Back
   yards with a shed: one in ten tiles. They filled every gap in the snow towns.
 
-Measured on the 32 km regions (the map of the 2030 save is seed 7, year 2030; the showcase's is seed 3):
+Measured on the 32 km regions after merging the water of night 5 (the map of the 2030 save is seed 7, year 2030; of
+the 2000 save and the showcase, seed 3):
 
-| | the 2030 save (seed 7, before) | seed 7, 2030, made again | seed 3, 2027, before | seed 3, 2027, made again |
+| | the 2030 save (seed 7, before) | seed 7, 2030, made again | seed 3, 2027, before | seed 3, 2000, made again |
 |---|---|---|---|---|
-| tiles in a paved square | 19,713 | 1,811 | 20,734 | 1,699 |
-| junctions touching | 2,572 | 212 | 2,732 | 219 |
-| bend at a junction | 2,788 | 994 | 3,097 | 1,000 |
-| towns on the one road network | 149 of 152 | 147 of 152 | 151 of 152 | 146 of 152 |
-| roundabouts | 0 | 92 | 63 (old rule) | 92 |
+| tiles in a paved square | 19,713 | 1,172 | 20,734 | 1,080 |
+| junctions touching | 2,572 | 182 | 2,732 | 237 |
+| bend at a junction | 2,788 | 637 | 3,097 | 663 |
+| towns on the one road network | 149 of 152 | 147 of 152 | 151 of 152 | 149 of 152 |
+| roundabouts | 0 | 44 | 63 (old rule) | 89 |
 
 What breaks are left sit where every choice would cut a road: mostly farm lanes meeting at an angle in the
 country and a few crossings of a diagonal country road. Town centres are clean (no paved squares in the cities'

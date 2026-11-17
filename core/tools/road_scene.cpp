@@ -6,6 +6,7 @@
 //     the region generator's map with bus lines in and between its towns and that many vehicles on them: the cost
 //     of a tick (docs/core/api.md 24; the performance gate)
 #include <algorithm>
+#include <map>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -750,7 +751,204 @@ int links(int argc, char** argv) {
     return 0;
 }
 
+// --dump <content dir> <save.wbsave | map.wbmap> x0 y0 x1 y1 [picture.ppm]: the roads of an area as text (3 x 3 characters a tile:
+// arms as | and -, the middle the class 1-5, a junction's kind S/L/R, '#' a layout break), and the map's break count.
+int dump(int argc, char** argv) {
+    if (argc < 8) {
+        std::printf("usage: wb_road_scene --dump <content dir> <save.wbsave|map.wbmap> x0 y0 x1 y1\n");
+        return 1;
+    }
+    std::string err, bytes;
+    ContentPtr content = load_content_dir(argv[2], &err);
+    if (content == nullptr || !read_file(argv[3], bytes)) {
+        std::printf("cannot load: %s\n", err.c_str());
+        return 1;
+    }
+    Sim sim(content);
+    const std::string path = argv[3];
+    const bool is_map = path.size() > 6 && path.substr(path.size() - 6) == ".wbmap";
+    if (!(is_map ? sim.load_map(bytes, &err) : sim.load_state(reinterpret_cast<const u8*>(bytes.data()), bytes.size(), &err))) {
+        std::printf("load: %s\n", err.c_str());
+        return 1;
+    }
+    const Map& m = sim.world().map;
+    std::printf("map name '%s', world seed %llu, year %d\n", m.name.c_str(), static_cast<unsigned long long>(sim.world().seed), sim.world().cal.year);
+    const i32 x0 = std::atoi(argv[4]), y0 = std::atoi(argv[5]), x1 = std::atoi(argv[6]), y1 = std::atoi(argv[7]);
+    i32 sq = 0, touch = 0, appr = 0, kinds[4] = {0, 0, 0, 0};
+    for (i32 y = 0; y < m.height(); ++y)
+        for (i32 x = 0; x < m.width(); ++x) {
+            const u16 r = m.tile(x, y).road;
+            if (!road_ordinary(r)) continue;
+            const RoadLayout l = road_layout_on(m, x, y);
+            sq += l == RoadLayout::Square;
+            touch += l == RoadLayout::JunctionsTouch;
+            appr += l == RoadLayout::JunctionApproach;
+            ++kinds[static_cast<int>(road_junction_kind(m, x, y))];
+        }
+    {
+        i32 seen = 0;
+        std::printf("some square breaks:");
+        for (i32 y = 0; y < m.height(); ++y)
+            for (i32 x = 0; x < m.width(); ++x)
+                if (road_ordinary(m.tile(x, y).road) && road_layout_on(m, x, y) == RoadLayout::Square && (seen++ % 397) == 0)
+                    std::printf(" %d,%d:c%d%s", x, y, road_class(m.tile(x, y).road), m.tile(x, y).owner == 0xFF ? "" : "o");
+        std::printf("\n");
+    }
+    {
+        // Which towns the roads join (tiles joined by arms, bridges and slip links: one network or several).
+        const i32 W = m.width(), H = m.height();
+        std::vector<i32> par(static_cast<std::size_t>(W) * static_cast<std::size_t>(H), -1);
+        const auto find = [&](i32 a) {
+            while (par[static_cast<std::size_t>(a)] >= 0 && par[static_cast<std::size_t>(a)] != a) {
+                const i32 p2 = par[static_cast<std::size_t>(par[static_cast<std::size_t>(a)])];
+                if (p2 >= 0) par[static_cast<std::size_t>(a)] = p2;
+                a = par[static_cast<std::size_t>(a)];
+            }
+            return a;
+        };
+        const auto unite = [&](i32 a, i32 b) {
+            a = find(a);
+            b = find(b);
+            if (a != b) par[static_cast<std::size_t>(std::max(a, b))] = std::min(a, b);
+        };
+        for (i32 i = 0; i < W * H; ++i)
+            if (m.tile_at(static_cast<u32>(i)).road != 0) par[static_cast<std::size_t>(i)] = i;
+        for (i32 y = 0; y < H; ++y)
+            for (i32 x = 0; x < W; ++x) {
+                const u16 r = m.tile(x, y).road;
+                if ((r & 2) != 0 && x + 1 < W && m.tile(x + 1, y).road != 0) unite(y * W + x, y * W + x + 1);
+                if ((r & 4) != 0 && y + 1 < H && m.tile(x, y + 1).road != 0) unite(y * W + x, (y + 1) * W + x);
+            }
+        const auto node_tiles = [&](i32 hx, i32 hy, std::vector<i32>& out) {
+            for (i32 dy = -1; dy <= 1; ++dy)
+                for (i32 dx = -1; dx <= 1; ++dx) {
+                    const i32 tx = (hx + dx) / 2, ty = (hy + dy) / 2;
+                    if (m.has_tile(tx, ty) && m.tile(tx, ty).road != 0 && std::abs(2 * tx + 1 - hx) <= 1 && std::abs(2 * ty + 1 - hy) <= 1) out.push_back(ty * W + tx);
+                }
+        };
+        const auto join_nodes = [&](i32 ax, i32 ay, i32 bx, i32 by) {
+            std::vector<i32> a, b;
+            node_tiles(ax, ay, a);
+            node_tiles(bx, by, b);
+            for (const i32 p : a)
+                for (const i32 q : b) unite(p, q);
+        };
+        for (const RoadBridge& b : m.road_bridges) {
+            i32 ex = 0, ey = 0;
+            road_bridge_node(b, b.pieces, ex, ey);
+            join_nodes(b.hx, b.hy, ex, ey);
+        }
+        for (const RoadLink& l : m.road_links) join_nodes(l.ax, l.ay, l.bx, l.by);
+        const World& w = sim.world();
+        std::vector<std::pair<i32, std::string>> towns; // (component, name and people)
+        std::map<i32, i64> people_in;
+        for (u32 k = 0; k < w.towns.slot_count(); ++k) {
+            if (!w.towns.alive_at(k)) continue;
+            const Town& t = w.towns.at(k);
+            i32 comp = -1;
+            for (i32 r = 0; r <= 8 && comp < 0; ++r)
+                for (i32 dy = -r; dy <= r && comp < 0; ++dy)
+                    for (i32 dx = -r; dx <= r && comp < 0; ++dx)
+                        if (m.has_tile(t.cx + dx, t.cy + dy) && road_ordinary(m.tile(t.cx + dx, t.cy + dy).road)) comp = find((t.cy + dy) * W + t.cx + dx);
+            towns.emplace_back(comp, t.name + " (" + std::to_string(t.population) + ")");
+            people_in[comp] += t.population;
+        }
+        i32 main_comp = -2;
+        i64 most = -1;
+        for (const auto& kv : people_in)
+            if (kv.second > most) most = kv.second, main_comp = kv.first;
+        i32 joined = 0;
+        std::string off;
+        for (const auto& tn : towns) {
+            if (tn.first == main_comp) ++joined;
+            else if (off.size() < 900) off += " " + tn.second + (tn.first < 0 ? "[no road]" : "");
+        }
+        std::printf("towns on the main road network: %d of %zu; not:%s\n", joined, towns.size(), off.c_str());
+    }
+    std::printf("map %d x %d: road tiles breaking the rules: square %d, junctions touching %d, bend at a junction %d; junctions small %d, lights %d, roundabouts %d\n",
+                m.width(), m.height(), sq, touch, appr, kinds[1], kinds[2], kinds[3]);
+    if (argc >= 9) { // a picture of the area: 8 pixels a tile, north at the top (PPM)
+        const i32 P = 8, W = (x1 - x0 + 1) * P, H = (y1 - y0 + 1) * P;
+        std::vector<u8> img(static_cast<std::size_t>(W) * static_cast<std::size_t>(H) * 3, 0);
+        const auto put = [&](i32 px, i32 py, u8 r, u8 g, u8 b) {
+            if (px < 0 || py < 0 || px >= W || py >= H) return;
+            u8* q = &img[(static_cast<std::size_t>(py) * static_cast<std::size_t>(W) + static_cast<std::size_t>(px)) * 3];
+            q[0] = r, q[1] = g, q[2] = b;
+        };
+        for (i32 y = y0; y <= y1; ++y)
+            for (i32 x = x0; x <= x1; ++x) {
+                if (!m.has_tile(x, y)) continue;
+                const Tile& t = m.tile(x, y);
+                const i32 bx = (x - x0) * P, by = (y1 - y) * P;
+                u8 r = 96, g = 128, b = 72; // land
+                if (t.ground == static_cast<u8>(Ground::Water)) r = 60, g = 90, b = 140;
+                if ((t.flags & kTileBlocked) != 0) r = 150, g = 130, b = 120; // a building
+                if (t.track != 0) r = 120, g = 90, b = 60;
+                for (i32 j = 0; j < P; ++j)
+                    for (i32 i = 0; i < P; ++i) put(bx + i, by + j, r, g, b);
+                const u16 rd = t.road;
+                if (road_class(rd) == kRoadNone) continue;
+                const bool mw = road_is_motorway(rd);
+                const u8 c = mw ? 70 : static_cast<u8>(40 + 10 * road_class(rd));
+                if (mw && road_edges(rd) == 0) { // corridor
+                    for (i32 j = 0; j < P; ++j)
+                        for (i32 i = 0; i < P; ++i) put(bx + i, by + j, 110, 120, 100);
+                    continue;
+                }
+                const bool bad = road_ordinary(rd) && road_layout_on(m, x, y) != RoadLayout::Ok;
+                const RoadJunctionKind k = road_junction_kind(m, x, y);
+                u8 cr = c, cg = c, cb = c;
+                if (k == RoadJunctionKind::Lights) cr = 220, cg = 180, cb = 40;
+                if (k == RoadJunctionKind::Roundabout) cr = 60, cg = 170, cb = 220;
+                if (bad) cr = 230, cg = 40, cb = 40;
+                const i32 w2 = road_class(rd) >= kRoadMain ? 2 : 1; // half width in pixels from the middle
+                for (i32 j = P / 2 - w2; j < P / 2 + w2; ++j)
+                    for (i32 i = P / 2 - w2; i < P / 2 + w2; ++i) put(bx + i, by + j, cr, cg, cb);
+                for (u32 e = 0; e < 4; ++e) {
+                    if ((road_edges(rd) & (1u << e)) == 0) continue;
+                    for (i32 s = 0; s < P / 2 + 1; ++s)
+                        for (i32 o = -w2; o < w2; ++o) {
+                            const i32 px = e == 1 ? bx + P / 2 + s : (e == 3 ? bx + P / 2 - s : bx + P / 2 + o);
+                            const i32 py = e == 0 ? by + P / 2 + s : (e == 2 ? by + P / 2 - s : by + P / 2 + o);
+                            put(px, py, cr, cg, cb);
+                        }
+                }
+            }
+        FILE* f = std::fopen(argv[8], "wb");
+        if (f != nullptr) {
+            std::fprintf(f, "P6\n%d %d\n255\n", W, H);
+            std::fwrite(img.data(), 1, img.size(), f);
+            std::fclose(f);
+            std::printf("picture %s: %d x %d\n", argv[8], W, H);
+        }
+        return 0;
+    }
+    for (i32 y = y1; y >= y0; --y) { // north (y+) at the top
+        std::string row[3];
+        for (i32 x = x0; x <= x1; ++x) {
+            const u16 r = m.has_tile(x, y) ? m.tile(x, y).road : 0;
+            const u8 e = road_edges(r);
+            const bool any = road_class(r) != kRoadNone;
+            char mid = any ? static_cast<char>('0' + road_class(r)) : '.';
+            const RoadJunctionKind k = road_junction_kind(m, x, y);
+            if (k == RoadJunctionKind::Small) mid = 'S';
+            if (k == RoadJunctionKind::Lights) mid = 'L';
+            if (k == RoadJunctionKind::Roundabout) mid = 'R';
+            if (any && m.has_tile(x, y) && (m.tile(x, y).flags & kTileBlocked) != 0) mid = 'B';
+            const bool bad = road_ordinary(r) && road_layout_on(m, x, y) != RoadLayout::Ok;
+            const char c = bad ? '#' : ' ';
+            row[0] += std::string(1, c) + ((e & 4) ? "|" : " ") + std::string(1, c);
+            row[1] += std::string((e & 8) ? "-" : " ") + mid + ((e & 2) ? "-" : " ");
+            row[2] += std::string(1, c) + ((e & 1) ? "|" : " ") + std::string(1, c);
+        }
+        std::printf("%5d %s\n      %s\n      %s\n", y, row[0].c_str(), row[1].c_str(), row[2].c_str());
+    }
+    std::printf("      x from %d (3 characters a tile)\n", x0);
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--dump") return dump(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "--links") return links(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "--probe") return probe(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "--stress") return stress(argc, argv);

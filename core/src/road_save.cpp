@@ -359,7 +359,7 @@ bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
             st.rmin_mm = r.get_i32();
             st.lane = r.get_u8();
             st.bridge = r.get_u16();
-            if (st.bridge > w.map.road_bridges.size()) return false;
+            if (st.move != kMoveLink && st.bridge > w.map.road_bridges.size()) return false; // (a link's step keeps its link there: the links load later)
         }
         v->later.resize(r.get_count(8));
         for (u64& f : v->later) f = r.get_u64();

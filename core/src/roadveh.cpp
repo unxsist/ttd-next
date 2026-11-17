@@ -1447,6 +1447,18 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
     bool held_by_vehicle = false, held_by_crossing = false;
     // Caps of the steps ahead, the goal, the end of the plan, a full bay, a closed crossing.
     i64 dist = 0;
+    // Its front standing on the line of traffic lights (a plan made while it waited starts with the junction's step at 0):
+    // it stays until its arm shows green (night 5, docs/mechanics/14 section 9).
+    if (v.head_idx < v.path.size() && v.head_off == 0 && v.still < kJamTicks && in_lanes(v.path[v.head_idx].move) && v.path[v.head_idx].bridge == 0 &&
+        is_junction(w.map, v.path[v.head_idx].tile)) {
+        const Map& lm = w.map;
+        const RoadStep& hs = v.path[v.head_idx];
+        const i32 jx = lm.tile_x(hs.tile), jy = lm.tile_y(hs.tile);
+        if (road_junction_kind(lm, jx, jy) == RoadJunctionKind::Lights && road_lights_state(jx, jy, hs.entry, w.tick) != 2) {
+            hard = 0;
+            held_by_vehicle = true;
+        }
+    }
     for (u32 k = v.head_idx; k < v.path.size(); ++k) {
         const RoadStep& s = v.path[k];
         const i64 from = k == v.head_idx ? v.head_off : 0;
@@ -1494,6 +1506,12 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
                     for (auto it = std::lower_bound(waits.begin(), waits.end(), Wait{s.tile, 0, 0, 0, 0}); it != waits.end() && it->tile == s.tile && !wait; ++it)
                         wait = it->slot != slot && road_movements_conflict(road, s.entry, s.exit, it->entry, it->exit) &&
                                (it->still > v.still || (it->still == v.still && it->slot < slot));
+                }
+                // Traffic lights (night 5, docs/mechanics/14 section 9): it waits at the line unless its arm shows green.
+                if (!wait && v.still < kJamTicks) {
+                    const Map& lm = w.map;
+                    const i32 jx = lm.tile_x(s.tile), jy = lm.tile_y(s.tile);
+                    if (road_junction_kind(lm, jx, jy) == RoadJunctionKind::Lights && road_lights_state(jx, jy, s.entry, w.tick) != 2) wait = true;
                 }
                 u32 lead = kNoId;
                 const i32 ahead = obstacle_ahead(w.map, v, slot, occ, &lead);

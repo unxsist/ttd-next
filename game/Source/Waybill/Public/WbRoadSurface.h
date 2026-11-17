@@ -11,6 +11,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UObject/StrongObjectPtr.h"
 
 #include <atomic>
 #include <memory>
@@ -35,9 +36,12 @@ public:
 	/** joins: NextCls/NextSurface: the kind of road that goes on from its start ([0]) and its end ([1]), 0 none (or a junction). */
 	struct FLine { TArray<FSample> S; uint8 Cls = 2, Surface = 3; bool bDeck = false; bool bTown = false; uint8 NextCls[2] = { 0, 0 }, NextSurface[2] = { 0, 0 }; };
 	/** Where a road meets a junction: the end of its centre line (at the junction's edge), pointing out of the junction. */
-	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bToJunction = false; int32 EndIndex = -1; };   // EndIndex: the run end it meets (joins)
+	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bToJunction = false; int32 EndIndex = -1; uint8 Edge = 0; };   // EndIndex: the run end it meets (joins); Edge: the junction tile's edge (core: 0 S, 1 E, 2 N, 3 W)
 	/** RoadAround: bit k set when the neighbour tile in the k-th of eight directions (0 east, anticlockwise) is road. */
-	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; uint8 RoadAround = 0; };
+	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; uint8 RoadAround = 0;
+		uint8 Kind = 0; FIntPoint Tile = FIntPoint::ZeroValue; };   // night5 roads look: Kind is the core's junction kind (0 none, 1 small, 2 lights, 3 roundabout)
+	/** night5 roads look: a roundabout (docs/mechanics/14 section 9): the 24 m square round its junction tile, drawn by the chunk that has the tile. */
+	struct FRound { FVector2D Centre = FVector2D::ZeroVector; uint8 Cls = 4, Surface = 3; bool bTown = false; bool bOwn = false; uint8 Arms = 15; };   // Arms: the core's edges (bit e: 0 S, 1 E, 2 N, 3 W); a T has three
 	/** joins: bCourt, a town dead end among paved forecourts: paved edge to edge as a small court, not a turning circle. */
 	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; bool bCourt = false; };
 	/** A slip road's link to or from a motorway: a lane from A to B easing sideways from one lane offset to the other. */
@@ -46,7 +50,7 @@ public:
 	struct FBlock { FVector2D Min = FVector2D::ZeroVector; uint8 Cls = 2, Surface = 3; };
 	struct FInput
 	{
-		TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; TArray<FLink> Links; TArray<FBlock> Blocks;
+		TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; TArray<FLink> Links; TArray<FBlock> Blocks; TArray<FRound> Rounds;
 		// Which tiles about the chunk (one beyond each side) are road: no kerb or footway is laid toward road.
 		int32 RX0 = 0, RY0 = 0, RW = 0, RH = 0; TArray<uint8> Road;
 		bool RoadTile(int32 X, int32 Y) const { const int32 I = X - RX0, J = Y - RY0; return I >= 0 && J >= 0 && I < RW && J < RH && Road[J * RW + I] != 0; }
@@ -99,9 +103,19 @@ public:
 
 	static constexpr int32 ChunkTiles = 32;
 
+	/** night5 roads look: the simulation's tick, for the traffic lights' colours (wb::road_lights_state); set by the traffic. */
+	static void SetLightsTick(uint32 Tick);
+
 private:
-	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Sign, Steel, Num };
-	struct FChunk { TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; bool bInFlight = false; int32 Gen = 0; };
+	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Sign, Steel, Snow, Num };   // Snow (night5): banks shown only in snow
+	struct FChunk
+	{
+		TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; bool bInFlight = false; int32 Gen = 0;
+		// night5 roads look: the snow banks' sections (shown while snow lies), the traffic lights (one component a colour: an
+		// instance is moved to the one its light shows by giving it its transform there and a zero scale in the others).
+		TArray<int32> SnowSecs; bool bSnowShown = true;
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Sig[3]; TArray<FIntVector> SigKeys; TArray<FTransform> SigXf; TArray<uint8> SigState;
+	};
 	/** One material's triangles in a chunk, its vertices in Unreal centimetres about the chunk's origin. */
 	struct FBucket
 	{
@@ -116,11 +130,14 @@ private:
 		FIntPoint Key = FIntPoint::ZeroValue; int32 Year = 0;
 		FVector OriginMap = FVector::ZeroVector, OriginUE = FVector::ZeroVector;
 		TMap<uint32, FBucket> Buckets; TArray<FTransform> Lamps; FName LampId;
+		TArray<FTransform> Signals; TArray<FIntVector> SignalKeys;   // night5: traffic lights, and their junction tile and entry edge
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Sig[3]; TArray<uint8> SigState;
 		int32 Tris = 0, Lines = 0, Junctions = 0, Ends = 0, Motorway = 0;
 		// The sections as the procedural mesh takes them, a material's triangles cut into pieces of a few thousand (one goes
 		// up a frame); the components made so far (hidden until the last is up), what comes next.
 		struct FSec { uint32 Key = 0; TArray<FVector> Pos, Normals; TArray<FVector2D> UV; TArray<struct FProcMeshTangent> Tangents; TArray<int32> Tris; };
 		TArray<FSec> Secs;
+		TArray<int32> SnowSecs;   // night5: the sections of snow banks
 		TArray<uint32> Order; int32 Next = -1; TArray<TWeakObjectPtr<UPrimitiveComponent>> NewParts; TWeakObjectPtr<class UProceduralMeshComponent> PM;
 	};
 	struct FJob { FIntPoint Key = FIntPoint::ZeroValue; int32 Gen = 0; std::atomic<bool> bDone{ false }; FGeom Geom; double Ms = 0.0; };
@@ -133,6 +150,15 @@ private:
 	static UMaterialInterface* KitMaterial(uint8 Cls, uint8 Surface, int32 Year, EPart Part);
 
 	TMap<FIntPoint, FChunk> Chunks;
+	/** night5 roads look: the surfaces' materials as seen in snow (wet, ploughed), one a kit material and part. */
+	UMaterialInterface* SnowMaterial(UMaterialInterface* Base, EPart Part);
+	void UpdateSnow(AActor* Owner);
+	void UpdateSignals();
+	TMap<TPair<UMaterialInterface*, uint8>, TStrongObjectPtr<class UMaterialInstanceDynamic>> SnowMids;   // (part 255: a dark signal lens)
+	UMaterialInterface* LensOff(UMaterialInterface* Base);
+	float SnowShown = 0.0f;
+	static constexpr float kSnowBanks = 0.3f;   // the banks show above this much snow
+	uint32 SigTick = ~0u;
 	bool bOn = false;
 	bool bPreloaded = false;
 	int32 LastYear = 0;

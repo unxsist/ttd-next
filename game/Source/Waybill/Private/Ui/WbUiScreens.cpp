@@ -432,20 +432,23 @@ void FWbUi::DrawMainMenu()
 	BeginSurface(MakeId(TEXT("mainmenu")), Full);
 	// ---- the wash: dark at the left edge, gone by about a third of the screen; a little at the foot and the top
 	{
+		// Nested layers that all start at the edge, each a little wider and as faint as the others: no seams between
+		// strips (side-by-side strips doubled up on their shared device pixel and showed as fine vertical lines).
 		const float Reach = FMath::Clamp(W * 0.42f, 620.0f, 1100.0f);
-		const int32 N = 48;
-		for (int32 i = 0; i < N; ++i)
+		const int32 N = 40;
+		const float A = 1.0f - FMath::Pow(1.0f - 0.80f, 1.0f / N);
+		for (int32 k = 1; k <= N; ++k)
 		{
-			const float T0 = float(i) / N, T1 = float(i + 1) / N;
-			const float Tm = 0.5f * (T0 + T1);
-			const float A = 0.80f * FMath::Pow(1.0f - Tm, 1.8f);
-			D.Fill(FWbRect(FMath::FloorToFloat(Reach * T0), 0.0f, FMath::CeilToFloat(Reach * (T1 - T0)) + 1.0f, H), FWbCol(0.035f, 0.038f, 0.045f, A));
+			const float Wk = Reach * (1.0f - FMath::Pow(float(k) / N, 1.0f / 1.8f));
+			if (Wk > 1.0f) { D.Fill(FWbRect(0.0f, 0.0f, Wk, H), FWbCol(0.035f, 0.038f, 0.045f, A)); }
 		}
-		for (int32 i = 0; i < 16; ++i)
+		const int32 M = 16;
+		const float Ab = 1.0f - FMath::Pow(1.0f - 0.42f, 1.0f / M), At = 1.0f - FMath::Pow(1.0f - 0.28f, 1.0f / M);
+		for (int32 k = 1; k <= M; ++k)
 		{
-			const float T = (float(i) + 0.5f) / 16.0f;
-			D.Fill(FWbRect(0.0f, H - 140.0f + 140.0f * float(i) / 16.0f, W, 140.0f / 16.0f + 1.0f), FWbCol(0.02f, 0.022f, 0.026f, 0.42f * T * T));
-			D.Fill(FWbRect(0.0f, 90.0f * float(i) / 16.0f, W, 90.0f / 16.0f + 1.0f), FWbCol(0.02f, 0.022f, 0.026f, 0.28f * (1.0f - T) * (1.0f - T)));
+			const float Hb = 140.0f * (1.0f - FMath::Sqrt(float(k) / M)), Ht = 90.0f * (1.0f - FMath::Sqrt(float(k) / M));
+			if (Hb > 1.0f) { D.Fill(FWbRect(0.0f, H - Hb, W, Hb), FWbCol(0.02f, 0.022f, 0.026f, Ab)); }
+			if (Ht > 1.0f) { D.Fill(FWbRect(0.0f, 0.0f, W, Ht), FWbCol(0.02f, 0.022f, 0.026f, At)); }
 		}
 	}
 	auto Arrive = [&](float DelayMs)

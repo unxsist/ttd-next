@@ -4182,9 +4182,11 @@ void AWbBuild::DrawSnapMarks()
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	const FIntPoint C(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
 	TMap<FIntPoint, TPair<int32, double>> Nodes;   // node -> pieces touching it, their height there
-	for (int32 TY = C.Y - 8; TY <= C.Y + 8; ++TY)
+	// Night 5: the pieces are counted two tiles beyond the marked
+	// square, or track crossing the square's edge looked like a loose end there.
+	for (int32 TY = C.Y - 10; TY <= C.Y + 10; ++TY)
 	{
-		for (int32 TX = C.X - 8; TX <= C.X + 8; ++TX)
+		for (int32 TX = C.X - 10; TX <= C.X + 10; ++TX)
 		{
 			if (!Map.has_tile(TX, TY)) { continue; }
 			const wb::Tile& T = Map.tile(TX, TY);
@@ -4206,10 +4208,15 @@ void AWbBuild::DrawSnapMarks()
 	for (const TPair<FIntPoint, TPair<int32, double>>& N : Nodes)
 	{
 		if (N.Value.Key != 1) { continue; }
+		if (FMath::Abs(N.Key.X * 0.5 - C.X - 0.5) > 8.0 || FMath::Abs(N.Key.Y * 0.5 - C.Y - 0.5) > 8.0) { continue; }
 		const FVector2D P = NodeXY(N.Key.X, N.Key.Y);
 		const double Z = N.Value.Value + 0.5;
-		const FVector2D K[4] = { FVector2D(S, 0.0), FVector2D(0.0, S), FVector2D(-S, 0.0), FVector2D(0.0, -S) };
-		for (int32 i = 0; i < 4; ++i) { Box(FVector(P.X + K[i].X, P.Y + K[i].Y, Z), FVector(P.X + K[(i + 1) & 3].X, P.Y + K[(i + 1) & 3].Y, Z), W, 0.12, Faded(ColSnap, 0.7f)); }
+		constexpr int32 Segs = 10;      // round, as the pointer's ring: a square read as a stray tile outline
+		for (int32 i = 0; i < Segs; ++i)
+		{
+			const double A0 = 2.0 * PI * i / Segs, A1 = 2.0 * PI * (i + 1) / Segs;
+			Box(FVector(P.X + S * FMath::Cos(A0), P.Y + S * FMath::Sin(A0), Z), FVector(P.X + S * FMath::Cos(A1), P.Y + S * FMath::Sin(A1), Z), W, 0.12, Faded(ColSnap, 0.7f));
+		}
 	}
 }
 

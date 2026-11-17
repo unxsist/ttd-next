@@ -18,7 +18,7 @@
 #include "wb/text.h"
 #include "wb/tool.h"
 #include "wb/world.h"
-#include "sim_internal.h"
+#include "../src/sim_internal.h" // (route_cost, route_needs_rail: the probe looks inside)
 
 using namespace wb;
 

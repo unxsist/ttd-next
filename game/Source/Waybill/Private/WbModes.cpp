@@ -267,6 +267,29 @@ FWbShips::FBatch& FWbShips::Hulls(FName Mesh, FName PaintSlot, const FLinearColo
 	return B;
 }
 
+namespace
+{
+	// perf (night 5): a ship asset's sidecar numbers, read once (they were read from its JSON for every ship every frame).
+	struct FWbShipDims { bool bLength = false, bBeam = false, bDraught = false, bFoil = false; double Length = 0.0, Beam = 0.0, Full = 0.0, Empty = 0.0, FoilLift = 0.0, FoilKmh = 0.0; };
+	const FWbShipDims& ShipDims(FName Asset, const FWbAssetInfo* Info)
+	{
+		static FWbShipDims None;
+		static TMap<FName, FWbShipDims> Cache;
+		if (!Info || !Info->Sidecar.IsValid()) { return None; }
+		if (const FWbShipDims* Found = Cache.Find(Asset)) { return *Found; }
+		FWbShipDims D;
+		const TSharedPtr<FJsonObject>& J = Info->Sidecar;
+		D.bLength = J->TryGetNumberField(TEXT("length"), D.Length);
+		D.bBeam = J->TryGetNumberField(TEXT("beam"), D.Beam);
+		D.bDraught = J->TryGetNumberField(TEXT("draught"), D.Full) && J->TryGetNumberField(TEXT("draught_empty"), D.Empty) && D.Full > D.Empty;
+		D.bFoil = J->TryGetNumberField(TEXT("foil_lift"), D.FoilLift) && J->TryGetNumberField(TEXT("foil_speed_kmh"), D.FoilKmh) && D.FoilLift > 0.0;
+		return Cache.Add(Asset, D);
+	}
+	// perf (night 5): ships and wakes are drawn only within this of the camera (map metres, rail origin), set by Update
+	FVector2D GShipsCamera(0.0, 0.0);
+	double GShipsDrawSq = TNumericLimits<double>::Max();
+}
+
 void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, const FVector& CameraMap)
 {
 	if (!Owner) { return; }
@@ -276,17 +299,17 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 	Stand.Xf.Reset();
 	const FVector Origin = WbRail::Origin();
 	for (TPair<uint64, FFunnel>& F : Funnels) { F.Value.bUsed = false; }
+	// perf (night 5): far ships are not drawn (their trails are still kept): every ship and wake on a 32 km map was posed
+	// and drawn each frame. modes.ship_draw_m (3000), or three times the camera's height when it is higher up.
+	GShipsCamera = FVector2D(CameraMap.X, CameraMap.Y);
+	GShipsDrawSq = CameraMap.Z > -1e8 ? FMath::Square(FMath::Max(double(FWbTune::Get().F(TEXT("modes.ship_draw_m"), 3000.0f)), 3.0 * FMath::Abs(CameraMap.Z))) : TNumericLimits<double>::Max();
 	for (const FWbShipView& S : Ships)
 	{
 		if (!S.bVisible) { continue; }
 		FHistory& H = Histories.FindOrAdd(S.Id);
 		const FWbAssetInfo* Info = S.Asset.IsNone() ? nullptr : FWbAssets::Get().Find(S.Asset);
-		double Length = S.Length, Beam = S.Beam;
-		if (Info && Info->Sidecar.IsValid())
-		{
-			Info->Sidecar->TryGetNumberField(TEXT("length"), Length);
-			Info->Sidecar->TryGetNumberField(TEXT("beam"), Beam);
-		}
+		const FWbShipDims& Dims = ShipDims(S.Asset, Info);
+		const double Length = Dims.bLength ? Dims.Length : S.Length, Beam = Dims.bBeam ? Dims.Beam : S.Beam;
 		H.Length = Length; H.Beam = Beam; H.Water = S.Water; H.Seen = GameSeconds;
 		// The trail: where the hull's middle has been, every metre and a half (newest first).
 		if (!H.bHave || FVector2D::DistSquared(H.Last, S.Pos) > 2.25)
@@ -294,10 +317,11 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 			FTrailPoint P;
 			P.Pos = S.Pos; P.Dir = S.Dir; P.Z = S.WaterZ; P.Born = GameSeconds; P.Speed = FMath::Abs(S.Speed);
 			P.Dist = H.bHave ? FVector2D::Distance(H.Last, S.Pos) : 0.0;
-			H.Points.Insert(P, 0);
+			H.Points.Add(P);   // perf (night 5): oldest first from H.Start (a ring; it was an insert at the front)
 			H.Last = S.Pos;
 			H.bHave = true;
 		}
+		if (FVector2D::DistSquared(S.Pos, GShipsCamera) > GShipsDrawSq) { H.bBody = false; H.bHaveDir = false; continue; }   // perf (night 5): far
 		// The hull: it squats by the stern and lifts its bow a little with speed, and rolls and pitches on the water
 		// (the sea far more than a canal). Its own clock (the game's) keeps the motion in step with the game speed.
 		const double Speed = FMath::Abs(S.Speed);
@@ -326,18 +350,17 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 		{
 			const double Want = S.bLoaded ? 1.0 : 0.0;
 			H.Laden = H.Laden < 0.0 ? Want : FMath::Clamp(H.Laden + FMath::Clamp(Want - H.Laden, -Dt / 6.0, Dt / 6.0), 0.0, 1.0);
-			double Full = 0.0, Empty = 0.0;
-			if (Info && Info->Sidecar.IsValid() && Info->Sidecar->TryGetNumberField(TEXT("draught"), Full) && Info->Sidecar->TryGetNumberField(TEXT("draught_empty"), Empty) && Full > Empty)
+			if (Dims.bDraught)
 			{
-				Lift = (Full - Empty) * (1.0 - double(Smooth01(H.Laden)));
+				Lift = (Dims.Full - Dims.Empty) * (1.0 - double(Smooth01(H.Laden)));
 			}
 		}
 		// A hydrofoil rises onto its foils above foil_speed_kmh (eased over about 4 s, the bow a degree up while it climbs)
 		// and settles back as it slows.
 		double FoilPitch = 0.0;
 		{
-			double FoilLift = 0.0, FoilKmh = 0.0;
-			if (Info && Info->Sidecar.IsValid() && Info->Sidecar->TryGetNumberField(TEXT("foil_lift"), FoilLift) && Info->Sidecar->TryGetNumberField(TEXT("foil_speed_kmh"), FoilKmh) && FoilLift > 0.0)
+			const double FoilLift = Dims.FoilLift, FoilKmh = Dims.FoilKmh;
+			if (Dims.bFoil)
 			{
 				const double Want = Speed * 3.6 > FoilKmh ? 1.0 : 0.0;
 				const double Was = H.Foil;
@@ -564,8 +587,11 @@ void FWbShips::BuildFoam(const TArray<FWbShipView>& Ships, double Now)
 		const double L = H.Length, B = H.Beam;
 		// How long the churned water stays white: a narrowboat's wash is gone in half a minute, a ship's at sea lingers.
 		const double Life = LifeScale * (H.Water == 1 ? 70.0 : 32.0) * FMath::Clamp(FMath::Sqrt(L / 30.0), 0.6, 2.2);
-		while (H.Points.Num() > 2 && Now - H.Points.Last().Born > Life) { H.Points.Pop(); }
-		if (H.Points.Num() > 400) { H.Points.SetNum(400); }
+		// perf (night 5): the trail is a ring, oldest first from H.Start: the old end is dropped by moving the start
+		while (H.Points.Num() - H.Start > 2 && Now - H.Points[H.Start].Born > Life) { ++H.Start; }
+		H.Start = FMath::Max(H.Start, H.Points.Num() - 400);
+		if (H.Start > 256) { H.Points.RemoveAt(0, H.Start, EAllowShrinking::No); H.Start = 0; }
+		if (H.bHave && FVector2D::DistSquared(H.Last, GShipsCamera) > GShipsDrawSq) { continue; }   // perf (night 5): far, no foam
 		const FWbShipView* Live = nullptr;
 		if (const FWbShipView* const* Found = Now_.Find(Pair.Key)) { Live = *Found; }
 		// The stations: the hull's middle now, then where it has been.
@@ -573,7 +599,7 @@ void FWbShips::BuildFoam(const TArray<FWbShipView>& Ships, double Now)
 		TArray<FSt> Sts;
 		if (Live) { Sts.Add({ Live->Pos, Live->Dir, Live->WaterZ, 0.0, FMath::Abs(Live->Speed), 0.0 }); }
 		double Along = 0.0;
-		for (int32 i = 0; i < H.Points.Num(); ++i)
+		for (int32 i = H.Points.Num() - 1; i >= H.Start; --i)   // newest first
 		{
 			const FTrailPoint& P = H.Points[i];
 			if (Sts.Num() > 0) { Along += FVector2D::Distance(Sts.Last().Pos, P.Pos); }

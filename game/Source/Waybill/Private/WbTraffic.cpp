@@ -1651,7 +1651,11 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 			const double Down = FMath::Max(-CamFwd.Z, 0.05);
 			const double Reach = FMath::Min(CamHeight / Down, 6000.0);
 			const FVector2D Focus(CamMap.X + CamFwd.X * Reach, CamMap.Y + CamFwd.Y * Reach);
-			const double Radius = FWbTune::Get().F(TEXT("traffic.active_m"), 3500.0f);
+			// perf (night 5): the radius follows the view: 1.6 times the distance to where the camera looks, from 1 km up to
+			// traffic.active_m (3.5 km). Close in (0.5 to 1.8 km, as it is played) the screen ends well inside that; drawing every
+			// vehicle within 3.5 km was 1.6-2.5 ms a frame for ~680 of them on his 2000 game.
+			const FWbTune& Tn = FWbTune::Get();
+			const double Radius = FMath::Clamp(double(Tn.F(TEXT("traffic.active_k"), 1.6f)) * Reach, double(Tn.F(TEXT("traffic.active_min_m"), 1000.0f)), double(Tn.F(TEXT("traffic.active_m"), 3500.0f)));
 			const bool bHigh = CamHeight > FWbTune::Get().F(TEXT("traffic.max_height_m"), 2600.0f);
 			int32 Active = 0;
 			const FVector2D CamXY(CamMap.X, CamMap.Y);

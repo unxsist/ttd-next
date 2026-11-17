@@ -14,6 +14,7 @@
 #include "WbGameMode.h"
 #include "WbSimBridge.h"
 #include "WbTerrain.h"
+#include "Async/Async.h"
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -53,11 +54,16 @@ namespace
 
 	bool FbSavePng(const FString& File, int32 W, int32 H, const TArray<FColor>& Px)
 	{
-		TArray<FColor> Opaque(Px);
-		for (FColor& C : Opaque) { C.A = 255; }
-		TArray64<uint8> Data;
-		FImageUtils::PNGCompressImageArray(W, H, TArrayView64<const FColor>(Opaque.GetData(), Opaque.Num()), Data);
-		return FFileHelper::SaveArrayToFile(Data, *File);
+		// perf (night 5): encoded and written on a worker (a 3440 x 1440 PNG held the game about 0.45 s, three a note)
+		TSharedRef<TArray<FColor>, ESPMode::ThreadSafe> Opaque = MakeShared<TArray<FColor>, ESPMode::ThreadSafe>(Px);
+		Async(EAsyncExecution::ThreadPool, [File, W, H, Opaque]()
+		{
+			for (FColor& C : *Opaque) { C.A = 255; }
+			TArray64<uint8> Data;
+			FImageUtils::PNGCompressImageArray(W, H, TArrayView64<const FColor>(Opaque->GetData(), Opaque->Num()), Data);
+			FFileHelper::SaveArrayToFile(Data, *File);
+		});
+		return true;
 	}
 }
 
@@ -260,7 +266,11 @@ void UWbUiSubsystem::FinishFeedback(bool bSave)
 		FString Err;
 		if (Bridge->IsLoaded() && Mode == 2 && !Ui->bStartScreen)
 		{
-			SaveNote = Bridge->Save(Fb.Dir / TEXT("game.wbsave"), Err) ? FString(TEXT("game.wbsave")) : TEXT("not saved: ") + Err;
+			// perf (night 5): written off the game thread (a 32 km game's save held the game 3 s, the 3.3-3.7 s frames in
+			// the notes); at once only when a save is still being written.
+			const FString GameFile = Fb.Dir / TEXT("game.wbsave");
+			const bool bSaved = Bridge->SaveInBackground(GameFile, Err) || Bridge->Save(GameFile, Err);
+			SaveNote = bSaved ? FString(TEXT("game.wbsave")) : TEXT("not saved: ") + Err;
 		}
 	}
 	const FString Files = FString::Printf(TEXT("shot.png, shot_clean.png%s, debug.json, notes.md, %s"), bQuick ? TEXT("") : TEXT(", shot_marked.png"), *SaveNote);

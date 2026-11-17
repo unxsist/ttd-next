@@ -97,7 +97,8 @@ public:
 
 private:
 	struct FTrailPoint { FVector2D Pos, Dir; double Z = 0.0, Born = 0.0, Speed = 0.0, Dist = 0.0; };
-	struct FHistory { TArray<FTrailPoint> Points; double Beam = 4.0, Length = 20.0; double Seen = 0.0; uint8 Water = 0; double Rolled = 0.0; FVector2D Last = FVector2D::ZeroVector; bool bHave = false;
+	struct FHistory { TArray<FTrailPoint> Points; int32 Start = 0;   // perf (night 5): Points oldest first from Start (a ring)
+		 double Beam = 4.0, Length = 20.0; double Seen = 0.0; uint8 Water = 0; double Rolled = 0.0; FVector2D Last = FVector2D::ZeroVector; bool bHave = false;
 		double Laden = -1.0;               // 0 empty .. 1 loaded, eased (below 0: not seen yet)
 		FVector2D PrevDir = FVector2D(0, 1); bool bHaveDir = false; double Heel = 0.0; double Foil = 0.0;   // a hydrofoil: 0 in the water .. 1 on its foils   // the heel in a turn, degrees, eased
 		FWbRailFrame Body; bool bBody = false; };

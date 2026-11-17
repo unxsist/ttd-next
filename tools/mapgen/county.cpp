@@ -243,11 +243,13 @@ struct Gen {
             const i64 lc = std::max<i64>(1, dist(c.x - b.x, c.y - b.y));
             riv[static_cast<std::size_t>(i)].bend = static_cast<int>(std::clamp<i64>(cross * 1024 / (la * lc) * 1024 / 560, -1024, 1024));
         }
-        // Wide and slow round the bends, narrow and quick where it runs straight.
+        // Wide and slow round the bends, narrow and quick where it runs straight. (water, night 5: at its narrowest 8.4 m
+        // either side of the line, so its water is three tiles wide or more wherever it runs and a barge never lies
+        // across a bank; it was 6.4 m, two tiles where the line ran along a corner row.)
         for (int i = 0; i < n; ++i) {
             i64 turn = 0;
             for (int k = -6; k <= 6; ++k) turn += std::abs(riv[static_cast<std::size_t>(std::clamp(i + k, 0, n - 1))].bend);
-            riv[static_cast<std::size_t>(i)].r = 6400 + 6800 * (turn / 13) / 1024;
+            riv[static_cast<std::size_t>(i)].r = 8400 + 6800 * (turn / 13) / 1024;
         }
         if (g_coast >= 0) // the estuary: it widens over its last 50 tiles to the sea
             for (RP& p : riv) {

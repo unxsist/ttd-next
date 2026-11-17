@@ -499,7 +499,7 @@ bool curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out) {
 
 namespace curve_impl {
 // A curve's smooth line in map millimetres: A to T1 straight, the arc about (cx, cy) to T2, straight on to B.
-struct Line {
+struct ArcLine {
     i64 ax, ay, t1x, t1y, t2x, t2y, bx, by, cx, cy, r;
     int hin, hout;
 };
@@ -517,7 +517,7 @@ i64 seg_dist(i64 x, i64 y, i64 x0, i64 y0, i64 x1, i64 y1) {
 }
 
 // How far a point lies from the line (mm): the true distance, so it changes no faster than the point moves.
-i64 line_dist(const Line& l, i64 x, i64 y) {
+i64 line_dist(const ArcLine& l, i64 x, i64 y) {
     i64 d = min_of(seg_dist(x, y, l.ax, l.ay, l.t1x, l.t1y), seg_dist(x, y, l.t2x, l.t2y, l.bx, l.by));
     // On the arc's side of both radii to its ends: the wedge of 45 degrees the arc spans.
     if ((x - l.cx) * kUx[l.hin] + (y - l.cy) * kUy[l.hin] >= 0 && (x - l.cx) * kUx[l.hout] + (y - l.cy) * kUy[l.hout] <= 0)
@@ -527,7 +527,7 @@ i64 line_dist(const Line& l, i64 x, i64 y) {
 
 // Does any point of the square of half-size `half` round (x, y) lie within kCurveClearMm of the line? Split in
 // four while unsure; a square 0.5 m across that is unsure counts (at most 0.35 m more room).
-bool square_near(const Line& l, i64 x, i64 y, i64 half) {
+bool square_near(const ArcLine& l, i64 x, i64 y, i64 half) {
     const i64 d = line_dist(l, x, y);
     if (d <= kCurveClearMm) return true;
     if (d > kCurveClearMm + half * 1415 / 1000 + 1) return false;
@@ -540,7 +540,7 @@ bool square_near(const Line& l, i64 x, i64 y, i64 half) {
 void curve_cover(const Map& map, const TrackCurve& c, const CurveInfo& info, std::vector<u32>& out) {
     using namespace curve_impl;
     if (!info.ok) return;
-    Line l{};
+    ArcLine l{};
     l.hin = c.heading;
     l.hout = (c.heading + c.turn) & 7;
     l.r = c.radius_mm;

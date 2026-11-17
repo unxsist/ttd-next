@@ -154,6 +154,8 @@ std::string why_train(const Snapshot& s, const present::TrainView& t) {
             return "Stopped in " + depot + ". Give it a line to send it out again, or sell it for " + money_text(t.value) + ".";
         case WaitReason::NoLine: return "Waiting in " + depot + ": its line needs two stations before it can set off.";
         case WaitReason::NoRoute: return "Waiting in " + depot + ": no track leads from here to its line's stations.";
+        case WaitReason::NeedsWires:
+            return "Waiting in " + depot + ": it is an electric train, and the track to its line's stations has no wires. Wire the line with the upgrade tool, or give it a steam or diesel engine.";
         case WaitReason::NoPlatform: return "Waiting in " + depot + " for a free platform at " + (next.empty() ? std::string("its first station") : next) + ".";
         default: return "Waiting in " + depot + " until " + other + " has cleared the way out.";
         }

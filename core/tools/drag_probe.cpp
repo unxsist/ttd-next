@@ -18,6 +18,7 @@
 #include "wb/text.h"
 #include "wb/tool.h"
 #include "wb/world.h"
+#include "sim_internal.h"
 
 using namespace wb;
 
@@ -134,6 +135,45 @@ int main(int argc, char** argv) {
                         std::printf(" head %d,%d piece %d dir %u", m.tile_x(ref_tile(h)), m.tile_y(ref_tile(h)), ref_piece(h), ref_dir(h));
                     }
                     std::printf("\n");
+                }
+            }
+            probed = true;
+            i += 1;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--route") == 0 && i + 1 < argc) { // --route <train slot>: from its depot's door to each stop of its line
+            const u32 k = static_cast<u32>(I(1));
+            if (w.trains.alive_at(k)) {
+                const Train& tr = w.trains.at(k);
+                const Depot* d = w.depots.get(tr.depot);
+                const Line* ln = w.lines.get(tr.line);
+                if (d != nullptr && ln != nullptr) {
+                    const Piece pc = (d->entry == kEdgeN || d->entry == kEdgeS) ? kPieceNS : kPieceEW;
+                    const PieceRef out = make_ref(d->tile, kLayerSurface, pc, kPieceEndB[pc] == d->entry ? 0u : 1u);
+                    const TrackGraph& g = w.track_graph();
+                    std::printf("depot tile %d,%d entry %d exit piece %d dir %u heading %u graph %d; train needs rail %d, the track here is %d, vehicles", m.tile_x(d->tile), m.tile_y(d->tile), d->entry, pc, ref_dir(out),
+                                ref_heading(out), g.find(out), tr.spec.needs, piece_rail(m, out));
+                    for (const u16 v : tr.vehicles) std::printf(" %s", content->vehicles[v].id.c_str());
+                    std::printf("\n");
+                    const i32 gd = g.find(out);
+                    if (gd >= 0)
+                        for (u32 q = g.succ_first(static_cast<u32>(gd)); q < g.succ_end(static_cast<u32>(gd)); ++q) {
+                            const PieceRef nr = g.ref_at(g.succ(q));
+                            std::printf("  succ %d,%d piece %d dir %u heading %u\n", m.tile_x(ref_tile(nr)), m.tile_y(ref_tile(nr)), ref_piece(nr), ref_dir(nr), ref_heading(nr));
+                        }
+                    for (std::size_t si = 0; si < ln->stops.size(); ++si) {
+                        std::vector<PieceRef> refs;
+                        const i64 cost = route_cost(w, k, out, ln->stops[si], &refs);
+                        const Station* st = w.stations.get(ln->stops[si].station);
+                        std::printf("  stop %zu station %u (%s) platform %u: cost %lld, %zu pieces\n", si, ln->stops[si].station, st != nullptr ? st->name.c_str() : "?", ln->stops[si].platform,
+                                    static_cast<long long>(cost), refs.size());
+                        if (st != nullptr) {
+                            std::vector<PlatformRun> runs;
+                            w.station_runs(*st, runs);
+                            for (const PlatformRun& r : runs)
+                                std::printf("    run first %d,%d tiles %d axis %d layer %d\n", m.tile_x(r.first_tile), m.tile_y(r.first_tile), r.tiles, r.axis, r.layer);
+                        }
+                    }
                 }
             }
             probed = true;

@@ -428,7 +428,7 @@ void depot_step(World& w, u32 index) {
         t.leg_count = 0;
         t.next_stop = 0;
         t.claimed = false;
-        t.reason = planned ? grant.why : WaitReason::NoRoute;
+        t.reason = planned ? grant.why : route_needs_rail(w, index, out) ? WaitReason::NeedsWires : WaitReason::NoRoute; // night 5
         t.blocked_by = planned && grant.holder != kNoId ? w.trains.id_at(grant.holder) : kNoId;
         return;
     }

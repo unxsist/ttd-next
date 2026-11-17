@@ -1477,6 +1477,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		case wb::WaitReason::NoLine: V.Reason = Line ? FString(TEXT("Its line needs two stops")) : FString(TEXT("It has no line")); break;
 		case wb::WaitReason::Turning: V.Reason = FString(TEXT("Turning round at ")) + At; break;
 		case wb::WaitReason::NoPower: V.Reason = TEXT("It has no engine"); break;
+		case wb::WaitReason::NeedsWires: V.Reason = TEXT("It is electric: the track to its line has no wires"); break;   // night 5 (track)
 		case wb::WaitReason::NoPlatform: V.Reason = TEXT("No platform on its line is free: a second train needs a second platform at each station"); break;
 		case wb::WaitReason::Stopped: V.Reason = TEXT("Stopped: it waits to be sold or given a line"); break;
 		default: break;

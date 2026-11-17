@@ -926,7 +926,7 @@ namespace
 				wb::Command Twin = Sim.ParallelTrack(Map, RA, RB, bLeft, O, &Why);
 				D->bLoop = true;   // (its own shape: no kinks retried, no other fixes than the other side)
 				if (Twin.type != wb::CmdType::Nop && !Twin.ext.empty()) { D->Command = MoveTemp(Twin); }
-				else { D->Command = wb::cmd::lay_track({}); D->LoopWhy = UTF8_TO_TCHAR(Why.c_str()); }
+				else { D->Command = wb::Command(); D->Command.type = wb::CmdType::LayTrack; D->LoopWhy = UTF8_TO_TCHAR(Why.c_str()); }
 			}
 		}
 		if (!D->bLoop && !Ask.bGuideway && Ask.Tracks == 1 && Ask.bFromOpen && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 60.0)

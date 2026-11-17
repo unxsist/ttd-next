@@ -39,6 +39,7 @@ i64 route_cost_to_depot(World& w, u32 index, PieceRef start, u32 depot);
 // To wherever the train is going now: the depot it is sent to, or its next stop.
 i64 route_cost_target(World& w, u32 index, PieceRef start);
 PieceRef depot_entry_ref(const Depot& d); // the depot's piece, directed into the depot
+bool route_needs_rail(World& w, u32 index, PieceRef start); // night 5: only its rail kind (no wires) stands in the way
 
 // build.cpp: the building commands of slice 1, each with a planner of its own.
 bool build_handles(CmdType t);

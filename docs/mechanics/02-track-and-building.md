@@ -546,7 +546,10 @@ reserved goes ahead. (In the drag beside the line was snapped onto it at both en
 through tiles a waiting train had reserved; that is what fired the refusal while paused.)
 
 **Depots and stations.** A depot placed beside track faces it and lays its own stub to it (a straight or one 45-degree
-piece, meeting the line at points). A station dropped on a line takes the platforms under the pointer, sized for the
+piece, meeting the line at points); turning it (T) only chooses among doors that join equally well, so it can no longer
+be turned away from the line. (In the depot was joined; the train in it was electric and the line had no
+wires, which the game reported as "the track does not connect". A train held in its depot by its rail kind alone now
+says so: `WaitReason::NeedsWires`.) A station dropped on a line takes the platforms under the pointer, sized for the
 longest train that calls on that line (trains of lines that stop at the stations joined to that track), not the
 company's longest train anywhere; with no trains yet, five tiles.
 

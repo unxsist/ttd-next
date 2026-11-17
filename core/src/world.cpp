@@ -1240,6 +1240,7 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     }
 
     std::vector<Command>* keep_log = log;
+    track_clear_after_load(tmp); // games from before night 5: houses and forest under a big curve's line
     town_yards_all(tmp); // derived from the towns: not in the snapshot
     *this = std::move(tmp);
     log = keep_log;

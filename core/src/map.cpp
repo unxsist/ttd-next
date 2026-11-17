@@ -23,6 +23,7 @@ void Map::reset(i32 width, i32 height, i32 base_level) {
     curves.clear();
     curve_info.clear();
     curve_index.clear();
+    curve_cover_tiles.clear();
     road_curves.clear();
     road_curve_info.clear();
     road_curve_index.clear();

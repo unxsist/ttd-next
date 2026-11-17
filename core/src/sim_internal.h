@@ -45,6 +45,7 @@ bool build_handles(CmdType t);
 Plan build_command(World& w, const Command& c, bool exec);
 void town_adopt_object(World& w, u32 object_id, i32 reach = balance::kTownReachTiles); // a placed house joins the nearest town within reach
 void town_drop_object(World& w, u32 object_id);
+void track_clear_after_load(World& w); // night 5: no town building or forest under a big curve's line
 // The yards (Tile::yard) of every town tile: after a map is loaded (docs/core/api.md 17.5).
 void town_yards_all(World& w);
 void town_yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1); // the tiles of a rectangle and kYardReach round it

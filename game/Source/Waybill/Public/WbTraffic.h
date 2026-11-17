@@ -288,6 +288,8 @@ private:
 	uint8 JunctionKindOf(int32 Tile) const;
 	mutable TMap<int32, uint8> JunctionKinds;
 	uint32 LightsTick = 0;    // the simulation's tick of the snapshot: the lights show what the core says
+	const void* CurvesSeen = nullptr;   // night5 roads tool: the snapshot whose road curves were looked at
+	uint64 CurvesSig = 0;               // and their signature (a change measures every planned step again)
 	/** night5 roads tool: may the car waiting at a roundabout's line go onto the ring (nobody close on the ring before it)? */
 	bool RoundaboutClear(int32 Tile, const FCar& Car, int32 In, const TArray<int32, TInlineAllocator<8>>& Inside) const;
 	void Draw(double Alpha, const AWbTerrain* Terrain);

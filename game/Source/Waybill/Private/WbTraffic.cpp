@@ -1473,6 +1473,40 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	LightsTick = Snapshot.tick;   // night5 roads tool: the lights' cycle
 	WbTrafficSetLightsTick<FWbRoadSurface>(LightsTick);   // the drawn lights follow the same tick (roads-look's, once it has it)
 #ifdef WB_HAVE_ROAD_GEOM
+	// night5 roads tool: a step keeps its big curve by index (wb::RoadStep::curve). When the map's curves change (one
+	// replaced moves every later one down; one becomes whole or broken), every vehicle's planned steps are measured again,
+	// so none is drawn on a curve that is now another road's (cars across a field).
+	if (bCoreLanes && MapNow && MapNow.get() != CurvesSeen)
+	{
+		CurvesSeen = MapNow.get();
+		const wb::Map& CM = MapNow->map;
+		uint64 Sig = 1469598103934665603ull ^ uint64(CM.road_curves.size());
+		for (size_t C = 0; C < CM.road_curves.size(); ++C)
+		{
+			const wb::TrackCurve& Cv = CM.road_curves[C];
+			const bool bOk = C < CM.road_curve_info.size() && CM.road_curve_info[C].ok;
+			Sig = (Sig ^ (uint64(uint32(Cv.hx)) << 32 ^ uint64(uint32(Cv.hy)) ^ (uint64(uint32(Cv.radius_mm)) << 7) ^ (bOk ? 0x9E37ull : 0ull))) * 1099511628211ull;
+		}
+		if (Sig != CurvesSig)
+		{
+			const bool bFirst = CurvesSig == 0;
+			CurvesSig = Sig;
+			int32 Refilled = 0;
+			if (!bFirst)
+			{
+				for (FCar& Car : Cars)
+				{
+					if (Car.Path.Num() == 0) { continue; }
+					for (int32 K = 0; K < Car.Path.Num(); ++K) { FillStep(Car, K); }
+					Car.S = FMath::Min(Car.S, double(Car.Path[0].Len));
+					++Refilled;
+				}
+			}
+			UE_LOG(LogWb, Verbose, TEXT("LogWb: traffic: the map's road curves changed (%d): %d vehicles' steps measured again"), int32(CM.road_curves.size()), Refilled);
+		}
+	}
+#endif
+#ifdef WB_HAVE_ROAD_GEOM
 	// (only with the road surfaces drawn as geometry: the kit's modules draw a two-armed tile as an L, the core as a chord)
 	const bool bWantCore = MapNow && Net.IsFromCore() && FWbRoadKit::bModulesOff && FWbTune::Get().F(TEXT("traffic.core_lanes"), 1.0f) > 0.5f;
 #else

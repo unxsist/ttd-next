@@ -74,3 +74,54 @@ WB_TEST(a_roundabout_lane_is_joined_up_and_runs_clockwise_round_the_island) {
             }
         }
 }
+
+// A step keeps its big curve by index (RoadStep::curve). Replacing a curve used to move every later one down, so a step
+// planned before could name another road's curve and be drawn there (cars across a field).
+// The lane is the curve's only while the curve's piece at cpos is on the step's own tile.
+WB_TEST(a_step_naming_another_roads_curve_is_drawn_on_its_own_tile) {
+    Map m;
+    m.reset(96, 96, 10);
+    TrackCurve curve;
+    curve.layer = kRoadCurveLayer;
+    curve.heading = 1;
+    curve.turn = 1;
+    curve.hx = 8 + 24 + 30;
+    curve.hy = 21 + 30;
+    curve.radius_mm = 60000;
+    CurveInfo info;
+    {
+        Map full = m;
+        for (i32 y = 0; y < full.height(); ++y)
+            for (i32 x = 0; x < full.width(); ++x) full.tile(x, y).road = make_road(kRoadMain, 15, kSurfaceMarked);
+        WB_EXPECT(road_curve_walk(full, curve, info));
+    }
+    for (const PieceRef r : info.pieces) {
+        const u32 t = ref_tile(r);
+        Tile& tile = m.tile(m.tile_x(t), m.tile_y(t));
+        tile.road = make_road(kRoadMain, road_edges(tile.road) | (1 << kPieceEndA[ref_piece(r)]) | (1 << kPieceEndB[ref_piece(r)]), kSurfaceMarked);
+    }
+    m.road_curves.push_back(curve);
+    m.rebuild_road_curves();
+    WB_EXPECT(m.road_curve_info.size() == 1 && m.road_curve_info[0].ok);
+    // A plain east-west road far from it, and a step on it that names the curve (as a stale index would).
+    for (i32 x = 2; x <= 8; ++x) m.tile(x, 80).road = make_road(kRoadMain, 2 | 8, kSurfaceMarked);
+    RoadStep s;
+    WB_EXPECT(present::road_step_start(m, 5, 80, kPieceEW, 0, s));
+    road_fill_step(m, nullptr, s, nullptr, 1500);
+    s.curve = 1;
+    s.cpos = 0;
+    for (int i = 0; i <= 8; ++i) {
+        present::RoadLanePoint p;
+        present::road_lane_at(m, nullptr, s, s.len * i / 8.0, 1.5, p);
+        WB_EXPECT(p.x >= 5 * 8.0 - 0.01 && p.x <= 6 * 8.0 + 0.01 && std::abs(p.y - (80 * 8 + 4.0)) < 2.0);
+    }
+    // A step on the curve itself keeps it.
+    const PieceRef r0 = info.pieces[info.pieces.size() / 2];
+    RoadStep c;
+    c.tile = ref_tile(r0);
+    c.entry = static_cast<u8>(ref_dir(r0) == 0 ? kPieceEndA[ref_piece(r0)] : kPieceEndB[ref_piece(r0)]);
+    c.exit = static_cast<u8>(ref_dir(r0) == 0 ? kPieceEndB[ref_piece(r0)] : kPieceEndA[ref_piece(r0)]);
+    c.move = road_move_of(c.entry, c.exit);
+    road_fill_step(m, nullptr, c, nullptr, 1500);
+    WB_EXPECT(c.curve == 1);
+}

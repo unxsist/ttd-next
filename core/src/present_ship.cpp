@@ -39,6 +39,25 @@ bool wet(const Map& m, double x, double y) {
     return m.has_tile(tx, ty) && is_water(m.tile(tx, ty));
 }
 
+// water (night 5): how far a hull of length `hull` with its middle at c, along
+// d, must slide along its own length so that it lies over water from stern to bow (0 when it does; 0 when no slide up to
+// half its length does). A ship berths with its middle at the quay's middle; where the water in front of a short quay
+// ends to one side (a shipyard beside it, a bend), its overhang lay over the bank.
+double berth_slide(const Map& m, P2 c, P2 d, double hull) {
+    const double half = hull * 0.5 - 1.0;
+    const auto fits = [&](double o) {
+        for (double t = -half; t <= half + 1e-9; t += 2.0)
+            if (!wet(m, c.x + d.x * (o + t), c.y + d.y * (o + t))) return false;
+        return wet(m, c.x + d.x * (o + half), c.y + d.y * (o + half));
+    };
+    if (fits(0)) return 0;
+    for (double o = 0.5; o <= hull * 0.5 + 1e-9; o += 0.5) {
+        if (fits(o)) return o;
+        if (fits(-o)) return -o;
+    }
+    return 0;
+}
+
 // The fillet, as tight as the water needs (water, 2026-11-16: "boats in canals are weird"). A 40 m fillet rounds a corner
 // up to 16 m inside it: on a canal or brook one tile wide the hull swept over the bank. The curve is drawn in (down to the
 // corner tile's own half) until its middle and quarters, and the hull's inner side there, lie over water tiles.
@@ -189,6 +208,19 @@ void pose_ship(const Map& map, const Content& content, const ShipView& v, double
             hd = v.turn_from + v.turn_by * std::fmin(std::fmax(done, 0.0), 1.0);
         }
         heading = hd / 65536.0 * kTau;
+    }
+    // water (night 5): at and near a berth the hull slides along its length onto the water in front of the quay (berth_slide),
+    // eased in over the last half hull of the way there; under way it keeps to its route.
+    if (hull > 6.0 && pts.back().kind == kPointBerth) {
+        double total = 0;
+        for (std::size_t q = 1; q < pts.size(); ++q) total += len2(at(pts[q - 1]), at(pts[q]));
+        const double to_berth = std::fmax(0.0, total - s);
+        const double near = 1.0 - std::fmin(1.0, to_berth / (0.5 * hull));
+        if (near > 0) {
+            const P2 d{std::cos(heading), std::sin(heading)};
+            const double slide = berth_slide(map, pos, d, hull) * near * near * (3 - 2 * near);
+            pos = P2{pos.x + d.x * slide, pos.y + d.y * slide};
+        }
     }
     out.pos.x = pos.x;
     out.pos.y = pos.y;

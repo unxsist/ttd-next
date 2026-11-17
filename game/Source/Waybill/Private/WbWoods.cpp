@@ -314,7 +314,8 @@ void AWbWoods::Tick(float DeltaTime)
 				else
 				{
 					C.FarSince = -1.0;
-					if (C.Share < 0.99f && DV <= Area.Margin) { C.WantShare = 1.0f; Want.Emplace(1e7 + DV, I); }   // grown thin the old way
+					if (C.bStale) { C.WantShare = 1.0f; Want.Emplace(DV, I); }   // track (night 5): its tiles changed (kept or not, it is grown again)
+					else if (C.Share < 0.99f && DV <= Area.Margin) { C.WantShare = 1.0f; Want.Emplace(1e7 + DV, I); }   // grown thin the old way
 				}
 			}
 			else if (DV <= Area.Margin)

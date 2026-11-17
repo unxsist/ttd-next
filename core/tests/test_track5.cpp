@@ -95,12 +95,18 @@ WB_TEST(track5_no_corners_of_two_kinks) {
         const tool::Node b{a.hx + diagonals, a.hy - diagonals - 2 * 20};
         tool::DragOptions o2 = o;
         o2.bend_late = true; // the slant first
-        const Command c = tool::drag_join(w.map, *content, a, b, o2);
+        // The corner as drawn (drag_track lays the dogleg as it is): refused.
+        const Command c = tool::drag_track(w.map, *content, a, b, o2);
         const Plan p = w.plan(c);
         print_problems(diagonals == 1 ? "one diagonal" : diagonals == 3 ? "three" : "five", p);
         WB_EXPECT(!c.ext.empty());
         WB_EXPECT_EQ(has_problem(p, Err::KinkTooClose), diagonals < 4);
         if (diagonals > 4) WB_EXPECT(p.ok());
+        // The game's drag (drag_join, night 5 trackfix): out of the line's end it leads on until the kinks are spaced,
+        // so it builds, and without the corner.
+        const Plan pj = w.plan(tool::drag_join(w.map, *content, a, b, o2));
+        print_problems("  joined", pj);
+        WB_EXPECT(pj.ok());
         // The scripted builder (no player rules) still lays it.
         tool::DragOptions plain;
         plain.curve_radius_m = -1;

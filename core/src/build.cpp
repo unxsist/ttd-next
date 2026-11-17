@@ -1215,6 +1215,36 @@ u32 town_building_at(const World& w, i32 x, i32 y);
 // the like; never a building the town keeps, an industry's, a survivor or a works.
 bool buyable_building(const ObjectType& bt) { return !bt.keep && bt.plot != kPlotIndustry && bt.category == ObjCategory::Building && bt.per_people == 0; }
 
+// A town's building standing on tile (x, y), bought and cleared for the company's track: its tiles freed in the
+// overlay, its price on the plan. False when there is none to buy there (or it is bought already).
+bool buy_building_at(const World& w, i32 x, i32 y, Plan& plan, Overlay& ov, std::vector<u32>& bought, std::vector<PlanItem>& gone) {
+    const Map& m = w.map;
+    const u32 b = town_building_at(w, x, y);
+    const MapObject* bo = b != kNoId ? m.objects.get(b) : nullptr;
+    if (bo == nullptr || !buyable_building(w.content->objects[bo->type]) || std::find(bought.begin(), bought.end(), b) != bought.end()) return false;
+    const ObjectType& bt = w.content->objects[bo->type];
+    i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    building_rect(bt, *bo, x0, y0, x1, y1);
+    for (i32 fy = y0; fy <= y1; ++fy)
+        for (i32 fx = x0; fx <= x1; ++fx)
+            if (m.has_tile(fx, fy)) {
+                Tile& ft = ov.edit(m.tile_index(fx, fy));
+                ft.flags = static_cast<u8>(ft.flags & ~kTileBlocked);
+            }
+    const i64 price = kPriceClearPerson * bt.population + kPriceClearTile * (x1 - x0 + 1) * (y1 - y0 + 1);
+    PlanItem it;
+    it.action = PlanAction::Remove;
+    it.what = PlanWhat::Building;
+    it.x = x0;
+    it.y = y0;
+    it.cost = static_cast<i32>(price);
+    gone.push_back(it);
+    plan.cost += price;
+    plan.cost_track += price;
+    bought.push_back(b);
+    return true;
+}
+
 // LayTrack with a[4] bit 0 (docs/mechanics/19 4.6c): the town's buildings standing on its surface
 // pieces' tiles are bought and cleared first, priced as for an elevated station's plaza.
 void plan_buy_buildings(const World& w, const std::vector<TrackItem>& items, Plan& plan, Overlay& ov, std::vector<u32>& bought, std::vector<PlanItem>& gone) {
@@ -1222,29 +1252,38 @@ void plan_buy_buildings(const World& w, const std::vector<TrackItem>& items, Pla
     for (const TrackItem& in : items) {
         if (in.layer != kLayerSurface || !m.has_tile(in.x, in.y)) continue;
         if ((ov.get(m.tile_index(in.x, in.y)).flags & (kTileBlocked | kTilePylon)) != kTileBlocked) continue;
-        const u32 b = town_building_at(w, in.x, in.y);
-        const MapObject* bo = b != kNoId ? m.objects.get(b) : nullptr;
-        if (bo == nullptr || !buyable_building(w.content->objects[bo->type]) || std::find(bought.begin(), bought.end(), b) != bought.end()) continue;
-        const ObjectType& bt = w.content->objects[bo->type];
-        i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-        building_rect(bt, *bo, x0, y0, x1, y1);
-        for (i32 fy = y0; fy <= y1; ++fy)
-            for (i32 fx = x0; fx <= x1; ++fx)
-                if (m.has_tile(fx, fy)) {
-                    Tile& ft = ov.edit(m.tile_index(fx, fy));
-                    ft.flags = static_cast<u8>(ft.flags & ~kTileBlocked);
-                }
-        const i64 price = kPriceClearPerson * bt.population + kPriceClearTile * (x1 - x0 + 1) * (y1 - y0 + 1);
-        PlanItem it;
-        it.action = PlanAction::Remove;
-        it.what = PlanWhat::Building;
-        it.x = x0;
-        it.y = y0;
-        it.cost = static_cast<i32>(price);
-        gone.push_back(it);
-        plan.cost += price;
-        plan.cost_track += price;
-        bought.push_back(b);
+        buy_building_at(w, in.x, in.y, plan, ov, bought, gone);
+    }
+}
+
+// The tiles the new big curves on the surface pass over (track.h: curve_cover), sorted.
+std::vector<u32> new_curve_cover(const Map& m, const std::vector<TrackCurve>& curves, const std::vector<CurveInfo>& infos) {
+    std::vector<u32> cover;
+    for (std::size_t i = 0; i < curves.size() && i < infos.size(); ++i)
+        if (curves[i].layer == kLayerSurface) curve_cover(m, curves[i], infos[i], cover);
+    std::sort(cover.begin(), cover.end());
+    cover.erase(std::unique(cover.begin(), cover.end()), cover.end());
+    return cover;
+}
+
+// The tiles a new big curve passes over beside its staircase (night 5): the arc and the trains on it cross them,
+// so nothing that blocks may stand there. A town's building is bought with the rest (a[4] bit 0) or the curve is
+// refused there; the forest on them goes (in the overlay, so an undo brings it back; loose trees and bushes go
+// when it is laid).
+void plan_curve_cover(const World& w, const Command& c, Plan& plan, Overlay& ov, std::vector<u32>* bought, std::vector<PlanItem>& gone, const std::vector<CurveInfo>& infos) {
+    const Map& m = w.map;
+    for (const u32 ti : new_curve_cover(m, plan.curves, infos)) {
+        const Tile& t = ov.get(ti);
+        const i32 x = m.tile_x(ti);
+        const i32 y = m.tile_y(ti);
+        if (t.forest_type != 0 || t.forest_density != 0) {
+            Tile& e = ov.edit(ti);
+            e.forest_type = 0;
+            e.forest_density = 0;
+        }
+        if ((t.flags & (kTileBlocked | kTilePylon)) != kTileBlocked || t.track != 0 || item_refused_at(plan, x, y)) continue;
+        if ((c.a[4] & 1) != 0 && bought != nullptr && buy_building_at(w, x, y, plan, ov, *bought, gone)) continue;
+        problem(plan, Err::ObjectInTheWay, x, y, -1);
     }
 }
 
@@ -1341,6 +1380,7 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov, s
             }
         }
     }
+    plan_curve_cover(w, c, plan, ov, bought, gone, infos);
     check_curves(w, ov, plan, plan.curves, infos);
     // New track that ends against a big curve without joining it (beside its staircase, where the
     // drawn curve passes): a line that only looks joined. Refused, naming the curve.
@@ -2444,6 +2484,11 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
                 town_drop_object(w, b);
                 w.map.objects.destroy(b);
             }
+            if (!plan.curves.empty()) { // the loose trees and bushes under its new big curves' line go too
+                std::vector<CurveInfo> infos(plan.curves.size());
+                for (std::size_t i = 0; i < plan.curves.size(); ++i) curve_walk(w.map, plan.curves[i], infos[i]);
+                clear_loose_objects(w, new_curve_cover(w.map, plan.curves, infos), &rec);
+            }
             book_construction(w, c.company, plan.cost);
             keep_undo(w, rec, c, plan.cost);
         }
@@ -2852,6 +2897,51 @@ void town_drop_object(World& w, u32 object_id) {
             t.houses.erase(t.houses.begin() + static_cast<std::ptrdiff_t>(k));
             return;
         }
+    }
+}
+
+// After a game is loaded (night 5): nothing a town built and no forest under a big curve's line. Games from
+// before night 5 let the arc pass over houses beside its staircase (the town only kept off the pieces' own tiles)
+// and kept the forest there. A town's building with a tile under the line goes, as a bought one does (its people
+// with it); a building a site is replacing is left to the site. The same on every load of the same game.
+void track_clear_after_load(World& w) {
+    Map& m = w.map;
+    if (m.curve_cover_tiles.empty()) return;
+    for (const u32 ti : m.curve_cover_tiles) {
+        Tile& t = m.tile_at(ti);
+        t.forest_type = 0;
+        t.forest_density = 0;
+    }
+    std::vector<u32> gone;
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s)) continue;
+        const Town& tn = w.towns.at(s);
+        for (const House& h : tn.houses) {
+            const MapObject* o = m.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& ot = w.content->objects[o->type];
+            if (ot.fp_w == 0 || ot.fp_h == 0) continue;
+            i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            build_impl::building_rect(ot, *o, x0, y0, x1, y1);
+            bool under = false;
+            for (i32 y = y0; y <= y1 && !under; ++y)
+                for (i32 x = x0; x <= x1 && !under; ++x) under = m.has_tile(x, y) && m.under_curve(m.tile_index(x, y));
+            if (!under) continue;
+            bool on_site = false;
+            for (const Site& st : tn.sites) on_site = on_site || std::find(st.old.begin(), st.old.end(), h.object) != st.old.end();
+            if (!on_site) gone.push_back(h.object);
+        }
+    }
+    for (const u32 id : gone) {
+        const MapObject* o = m.objects.get(id);
+        if (o == nullptr) continue;
+        i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        build_impl::building_rect(w.content->objects[o->type], *o, x0, y0, x1, y1);
+        for (i32 y = y0; y <= y1; ++y)
+            for (i32 x = x0; x <= x1; ++x)
+                if (m.has_tile(x, y) && m.tile(x, y).track == 0) m.tile(x, y).flags = static_cast<u8>(m.tile(x, y).flags & ~kTileBlocked);
+        town_drop_object(w, id);
+        m.objects.destroy(id);
     }
 }
 

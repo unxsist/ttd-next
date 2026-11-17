@@ -693,10 +693,10 @@ same parts and rules as the player.
   - *Small* (give way): only lanes and streets meet, or a side road meets a main road at a T.
   - *Lights* (the medium junction): a crossroads where a main road runs straight through, and any junction of an
     arterial.
-  - *Roundabout*: a crossroads of two main roads, or of an arterial, whose four arms run straight on for a tile
-    and whose four corner tiles hold no road, building, station or water. It takes the 24 m square of the junction
-    tile and the eight round it. In the country that is the usual case. In a town the corners are built on, and
-    the same crossroads has lights.
+  - *Roundabout*: where only main roads meet (a crossroads or a T), or an arterial meets another main road, and
+    the 24 m square round the junction tile is free. Its arms run straight on for a tile, and its corner tiles
+    (and a T's open side) hold no road, building, station or water. In the country that is the usual case. In a
+    town the corners are built on, and the same junction has lights.
 - **Traffic lights** run a fixed cycle per junction, offset by the tile so that neighbours do not change together:
   north and south arms 15 s green, 2 s amber, 1 s all red, then east and west the same (`road_lights_state`). The
   company's vehicles wait at the line unless their arm shows green; one that has stood a minute goes regardless
@@ -737,15 +737,33 @@ A road tile set breaks the rules when:
   kink is now a jog of two tiles, and then it runs straight on again.
 - **A tidy-up** (`road_layout_tidy`) runs after each town's streets are laid, after the roads between places,
   and once at the end. It takes away the least road that breaks a rule: in a square, the tile of the least class
-  with the fewest arms. At a bad junction it cuts the side road's arm, not the road running through. Bits of one
-  or two tiles left on their own go. Streets the cuts leave joined to nothing go back to being land, so houses
-  fill their plots.
+  with the fewest arms. At a bad junction it cuts the side road's arm, not the road running through. **It never
+  cuts a road in two.** A tile or an arm goes only when the roads beside it are still joined another way (a
+  search of up to 4,000 tiles), or when what it cuts off is a stub of at most 8 tiles, which goes with it.
+  Where every choice would cut a road, the break stays. Streets the cuts leave joined to nothing go back to
+  being land, so houses fill their plots.
+- **Every place on the network**: after the roads between places, and again at the end, a place left on a road
+  of its own gets its old-style road to the nearest place on the network (`Gen::rejoin_places`).
 - **Allotments** fill only one big block inside in three (the old towns), with a shed on one plot in nine. Back
   yards with a shed: one in ten tiles. They filled every gap in the snow towns.
 
-Measured on the 32 km region, seed 3, 2027 (the showcase's): road tiles breaking a rule went from 19,723 squares,
-2,577 touching junctions and 2,785 bends at a junction (the map of the 2030 save) to 584 / 7 / 360 before the final
-tidy-up, and none after it. Street tiles went from 27,733 to about 23,900, people from 254,000 to about 264,000.
+Measured on the 32 km regions (the map of the 2030 save is seed 7, year 2030; the showcase's is seed 3):
+
+| | the 2030 save (seed 7, before) | seed 7, 2030, made again | seed 3, 2027, before | seed 3, 2027, made again |
+|---|---|---|---|---|
+| tiles in a paved square | 19,713 | 1,811 | 20,734 | 1,699 |
+| junctions touching | 2,572 | 212 | 2,732 | 219 |
+| bend at a junction | 2,788 | 994 | 3,097 | 1,000 |
+| towns on the one road network | 149 of 152 | 147 of 152 | 151 of 152 | 146 of 152 |
+| roundabouts | 0 | 92 | 63 (old rule) | 92 |
+
+What breaks are left sit where every choice would cut a road: mostly farm lanes meeting at an angle in the
+country and a few crossings of a diagonal country road. Town centres are clean (no paved squares in the cities'
+middles; streets on a grid meeting the high street at T's). Street tiles went from 27,700 to 23,900 on seed 3,
+people stayed at about 254,000 to 277,000 (the generator places what the streets give room for).
+
+The county maps (Marlvale, Marlvale 2050, Marlvale 512, Sallowwold, Sallowwold 512) are tidied the same way by
+the county maker and were made again; Marlvale has no break left.
 
 ### 9.4 Old saves
 

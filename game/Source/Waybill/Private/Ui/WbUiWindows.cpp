@@ -1152,6 +1152,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			Bx += W2 + 6.0f;
 		}
 		// Its line: another one at any time (a stopped train goes out on it).
+		float LineRowExtra = 0.0f;
 		TArray<FString> Names;
 		int32 At = INDEX_NONE;
 		for (int32 i = 0; i < Model.Lines.Num(); ++i) { Names.Add(Model.Lines[i].Name); if (Model.Lines[i].Id == V->LineId) { At = i; } }
@@ -1159,8 +1160,12 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		{
 			float Lw = 0.0f;
 			for (const FString& N : Names) { Lw = FMath::Max(Lw, D.TextW(N, FWbFont::W(500, 12.0f))); }
-			Lw = FMath::Min(FMath::RoundToFloat(Lw + 9.0f + 8.0f + 12.0f + 9.0f), FMath::Min(170.0f, X + Wd - 8.0f - Bx));      // never over the buttons
-			const FWbRect Sr(X + Wd - 8.0f - Lw, By, Lw, 26.0f);
+			// Night 5 ("Lynport - Star" was cut): when the line's name does not fit beside the buttons, it gets its own row.
+			const float Need = FMath::RoundToFloat(FMath::Min(Lw + 9.0f + 8.0f + 12.0f + 9.0f, 240.0f));
+			const bool bOwnRow = Need > X + Wd - 8.0f - Bx;
+			Lw = bOwnRow ? Wd - 16.0f : Need;
+			const FWbRect Sr(bOwnRow ? X + 8.0f : X + Wd - 8.0f - Lw, bOwnRow ? By + 32.0f : By, Lw, 26.0f);
+			if (bOwnRow) { LineRowExtra = 32.0f; }
 			if (At == INDEX_NONE) { Names.Insert(TEXT("No line"), 0); At = 0; }
 			int32 Pick = At;
 			if (Select(MakeId(Win.Id, 133), Sr, Names, Pick) && Pick != At)
@@ -1171,7 +1176,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			if (Hover(Sr)) { Tip(Sr, FWbTip{ TEXT("Its line"), FString(), TEXT("Move it to another line: it heads for that line's next stop.") }); }
 		}
 		if (A.Type != EWbAct::None) { Act(A); }
-		Y += 41.0f;
+		Y += 41.0f + LineRowExtra;
 		return Y - Y0;
 	}
 	// ---- .win-foot ----

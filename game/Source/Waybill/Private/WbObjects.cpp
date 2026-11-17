@@ -113,6 +113,16 @@ FWbPlacement AWbObjects::FromMapObject(const FWbMapObject& O)
 	P.FootH = O.FootH;
 	P.bOnWater = O.bOnWater;
 	P.SimId = O.SimId;   // rail (chunks)
+	// popin (night 5): a low prop whose ground slab is sunk into the land with
+	// its top flush with it (an allotment's dug earth, a bay's paint) fought the ground for the same pixels: lifted 3 cm
+	// (objects.flush_lift), clear of the ground's own levels of detail. Its sunk sides still meet the land.
+	if (const FWbAssetInfo* Info = FWbAssets::Get().Resolve(P.Asset))
+	{
+		if (Info->Category != TEXT("building") && Info->BoundsM.IsValid && Info->BoundsM.Min.Z < -0.02 && Info->BoundsM.Max.Z < 6.0 && !O.bOnWater)
+		{
+			P.Lift = FWbTune::Get().F(TEXT("objects.flush_lift"), 0.03f);
+		}
+	}
 	return P;
 }
 

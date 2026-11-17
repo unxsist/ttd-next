@@ -590,6 +590,7 @@ const char* FWbRailSim::ErrText(wb::Err E) const { return wb::err_text(E); }
 std::string FWbRailSim::WhyProblem(const wb::PlanProblem& Problem) { return wb::why_problem(Problem); }
 
 bool FWbRailSim::CommandByName(const std::string& Name, wb::CmdType& Out) const { return wb::cmd_from_name(Name, Out); }
+wb::Command FWbRailSim::TurnTrain(wb::u32 Train) { return wb::cmd::turn_train(Train); }
 
 wb::Command FWbRailSim::LayTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lay_track(Items); }
 wb::Command FWbRailSim::LiftTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lift_track(Items); }

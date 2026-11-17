@@ -26,6 +26,11 @@ void trains_check_deadlocks(World& w);              // finds rings of trains wai
 // SendBack: can it (exec false), or do it: turn round and head for the nearest earlier stop it can reach.
 bool train_send_back(World& w, u32 index, bool exec, u32* station);
 u32 train_nearest_depot(const World& w, u32 index);  // the company's depot nearest the train, or kNoId
+// TurnTrain (docs/mechanics/03, "Turning round"). May it change ends where it stands (no signal behind it makes its
+// track one-way towards it; `against` gets that piece)? And: change ends now (a standing train), heading for its
+// current stop if track leads there that way, else the first of its line's stops it can reach.
+bool train_may_turn(const World& w, u32 index, PieceRef* against);
+bool train_turn_round(World& w, u32 index);
 void train_recall(World& w, u32 index, u32 depot);   // off the track and into the depot, stopped
 
 // route.cpp: plans one more leg at the end of the train's path.

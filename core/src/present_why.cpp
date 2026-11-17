@@ -352,6 +352,8 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::RoadNeedsBridge:
         return "A road is in the way, and there is no room to bridge it here: a bridge needs about " + num(n1) +
                " m of straight track on each side to climb over it. Start further back, or hold Alt for a level crossing.";
+    case Err::CannotTurn: return "It cannot turn round now: it is in its depot, a wreck, or already changing ends.";
+    case Err::OneWayBehind: return "A signal behind the train lets trains through one way only, towards it, so it cannot turn round here. Let it run on, or add a signal for the other way.";
     case Err::ClimbTooSteep:
         return "The two ends are " + num(n1) + " m apart in height; this route can climb at most " + num(n2) +
                " m at this gradient. Make the route longer, or start or end it at a level it can reach.";

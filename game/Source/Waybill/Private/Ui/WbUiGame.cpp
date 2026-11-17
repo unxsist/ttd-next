@@ -13,6 +13,7 @@
 #include "WbCommon.h"
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
+#include "WbRailSim.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "wb/balance.h"
 #include "wb/road.h"
@@ -1838,6 +1839,14 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		const FString Name = V ? V->Name : FString(TEXT("The train"));
 		if (!Do(Action.Type == EWbAct::SendBack ? wb::cmd::send_back(IdOf(Action.A)) : wb::cmd::recall(IdOf(Action.A)))) { return false; }
 		Ui->ShowSnack(Action.Type == EWbAct::SendBack ? TEXT("replace") : TEXT("depot"), 0, Action.Type == EWbAct::SendBack ? Name + TEXT(" turns back to let the others through") : Name + TEXT(" is back in the depot"), FString(), FString(), FString(), 4.0f);
+		return true;
+	}
+	case EWbAct::TurnTrain:   // night 5 (track): the train's "Turn around"
+	{
+		const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A);
+		const FString Name = V ? V->Name : FString(TEXT("The train"));
+		if (!Do(FWbRailSim::TurnTrain(IdOf(Action.A)))) { return false; }
+		Ui->ShowSnack(TEXT("replace"), 1, Name + TEXT(" turns round"), FString(), FString(), FString(), 3.0f);
 		return true;
 	}
 	case EWbAct::SellTrain:

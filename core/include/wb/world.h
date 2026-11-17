@@ -421,6 +421,7 @@ struct Train : Carrier {
     // Slice 2: depots and selling.
     u32 depot_target = kNoId;   // the depot it is sent to (SendToDepot), or kNoId
     bool hold = false;          // InDepot: it was sent here and stays
+    bool turn_asked = false;    // TurnTrain: it brakes to a stand, then changes ends (docs/mechanics/03, "Turning round")
 
     TrainSpec spec;        // derived
 };

@@ -108,18 +108,36 @@ void rl_remove(Map& m, i32 x, i32 y) {
 // A search along arms of at most kJoinedLimit tiles: a way round longer than that counts as none (the tidy-up then
 // leaves the break, never a road cut in two).
 constexpr i32 kJoinedLimit = 4000;
+// The searches' visited set: a small open-addressed table of tile indices (a search sees at most kJoinedLimit tiles),
+// emptied after each search by the list of what it holds. No map-sized array (that was 64 MB a call, a call a town).
 struct RlSearch {
-    std::vector<u32> stamp;
-    u32 now = 0;
+    static constexpr u32 kSlots = 16384, kEmpty = 0xFFFFFFFFu;
+    std::vector<u32> table = std::vector<u32>(kSlots, kEmpty);
     std::vector<u32> queue;
+    std::vector<u32> held;
+    void clear() {
+        for (const u32 h : held) table[h] = kEmpty;
+        held.clear();
+    }
+    // Adds a tile; false when it was there already.
+    bool add(u32 ti) {
+        u32 h = (ti * 2654435761u) & (kSlots - 1u);
+        while (table[h] != kEmpty) {
+            if (table[h] == ti) return false;
+            h = (h + 1u) & (kSlots - 1u);
+        }
+        table[h] = ti;
+        held.push_back(h);
+        return true;
+    }
 };
 bool rl_joined(const Map& m, RlSearch& s, u32 a, u32 b, u32 skip, u32 cut, u32 cut_e) {
     if (a == b) return true;
-    if (s.stamp.size() != m.tile_count()) s.stamp.assign(m.tile_count(), 0);
-    ++s.now;
+    s.clear();
     s.queue.clear();
     s.queue.push_back(a);
-    s.stamp[a] = s.now;
+    s.add(a);
+    if (skip != 0xFFFFFFFFu) s.add(skip);
     for (std::size_t k = 0; k < s.queue.size() && static_cast<i32>(s.queue.size()) < kJoinedLimit; ++k) {
         const u32 ti = s.queue[k];
         const i32 x = m.tile_x(ti), y = m.tile_y(ti);
@@ -130,10 +148,10 @@ bool rl_joined(const Map& m, RlSearch& s, u32 a, u32 b, u32 skip, u32 cut, u32 c
             const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
             if (!m.has_tile(nx, ny)) continue;
             const u32 ni = m.tile_index(nx, ny);
-            if (ni == skip || s.stamp[ni] == s.now || road_class(m.tile_at(ni).road) == kRoadNone) continue;
+            if (road_class(m.tile_at(ni).road) == kRoadNone) continue;
             if (ni == cut && ((e + 2) & 3u) == cut_e) continue;
             if (ni == b) return true;
-            s.stamp[ni] = s.now;
+            if (!s.add(ni)) continue;
             s.queue.push_back(ni);
         }
     }
@@ -143,11 +161,11 @@ bool rl_joined(const Map& m, RlSearch& s, u32 a, u32 b, u32 skip, u32 cut, u32 c
 // nothing the tidy-up keeps: its tiles in `out`; else false (a big network, or a kept tile in it).
 constexpr i32 kStubTiles = 8;
 bool rl_small_side(const Map& m, RlSearch& s, u32 a, u32 skip, u32 cut, u32 cut_e, std::vector<u32>& out) {
-    if (s.stamp.size() != m.tile_count()) s.stamp.assign(m.tile_count(), 0);
-    ++s.now;
+    s.clear();
     out.clear();
     out.push_back(a);
-    s.stamp[a] = s.now;
+    s.add(a);
+    if (skip != 0xFFFFFFFFu) s.add(skip);
     for (std::size_t k = 0; k < out.size(); ++k) {
         if (static_cast<i32>(out.size()) > kStubTiles) return false;
         const u32 ti = out[k];
@@ -159,9 +177,9 @@ bool rl_small_side(const Map& m, RlSearch& s, u32 a, u32 skip, u32 cut, u32 cut_
             const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
             if (!m.has_tile(nx, ny)) continue;
             const u32 ni = m.tile_index(nx, ny);
-            if (ni == skip || s.stamp[ni] == s.now || road_class(m.tile_at(ni).road) == kRoadNone) continue;
+            if (road_class(m.tile_at(ni).road) == kRoadNone) continue;
             if (ni == cut && ((e + 2) & 3u) == cut_e) continue;
-            s.stamp[ni] = s.now;
+            if (!s.add(ni)) continue;
             out.push_back(ni);
         }
     }

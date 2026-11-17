@@ -893,7 +893,7 @@ int Gen::rejoin_places() {
         return -1;
     };
     int rejoined = 0;
-    for (int round = 0; round < 3; ++round) {
+    for (int round = 0; round < 4; ++round) {
         road_components(w->map, comp);
         std::vector<i64> people(static_cast<std::size_t>(n), 0);
         i32 main_c = -1;
@@ -936,8 +936,7 @@ int Gen::rejoin_places() {
             if (cells.empty()) continue;
             std::vector<std::pair<i32, i32>> laid;
             if (lay_polyline(simplify(cells, 3), cls, year >= 1935 ? kSurfaceTarmac : kSurfaceGravel, &laid) > 0) {
-                ++fixed;
-                road_components(w->map, comp); // (the next place may join this one)
+                ++fixed; // (the next round sees what this one joined)
             }
         }
         rejoined += fixed;

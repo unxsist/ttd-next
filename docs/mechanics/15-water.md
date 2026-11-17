@@ -91,6 +91,24 @@ only ships no longer than its chamber.
 The county's rivers are made navigable: their middle channel is at least 2 m deep (river class)
 along its whole length, above and below the weir, and the sea is 3 m deep from a few tiles out.
 
+Water a boat may use is at least **three tiles wide** on every generated map: the county's river is 8.4
+m either side of its line at its narrowest (it was 6.4 m: two tiles where the line ran along a corner
+row); on the region a river is one tile (a brook) or three and more (a river of two is made three), and
+its channel is 2 m deep (river class). A **brook** (a tile wide) has its bed at its surface, so it is
+class none: no boat is routed or berthed on it, and no quay faces it. Built canals stay one tile of 6 m
+water between copings (section 4.2); the generator makes none.
+
+**Banks on screen (night 5).** The shoreline is drawn from the water tiles'
+outline smoothed with a cubic B-spline a tile wide, at the same scale in metres on every map size
+(`FWbLand::SmoothShore`, tune `water.smooth_shore`): a staircase of tiles on the diagonal becomes one
+straight bank through the middle of its steps, a bend a curve. Before, the smoothing was a number of
+mask cells, 8 m each on the 32 km region, and thin water was put back tile-shaped: every river of the
+region drew as 8 m steps. Open ground near the water stands at least on the bank's own profile (1 in 4
+from the waterline, up to 0.9 m over the water), so the simulation's tile-shaped dips (a water tile's
+corners are dug below its surface) no longer show above the smoothed shore. A ship berthed at a quay
+is drawn slid along the quay onto the water in front of it (the least overhang when the straight
+water there is shorter than the hull); the simulation's berth point is unchanged.
+
 ### 4.2 Canals
 
 A canal is a 1-tile-wide cut with 6 m of water between stone copings and a towpath on one side.

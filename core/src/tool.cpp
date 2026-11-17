@@ -2682,10 +2682,257 @@ int arrival_heading(const Command& c, Node n) {
     }
     return -1;
 }
+
+// ---- Night 5: a drag out of a track end (or into one) that keeps the kink rules (build.cpp check_kinks) ----------
+// A track end: a node with one piece of surface track, not on a big curve. `away` is that piece directed away from the
+// node into the line; `run` the pieces straight on from it (up to kKinkCornerRun) and `kink` the turn where the run ends
+// (+1 or -1 seen travelling away from the node, 0: none within reach, points or a curve: no rule applies there).
+constexpr i32 kKinkGapRun = 2;    // (build.cpp kKinkGap, kKinkCorner)
+constexpr i32 kKinkCornerRun = 4;
+struct TrackEnd {
+    bool ok = false;
+    PieceRef away = 0;
+    i32 run = 0;
+    int kink = 0;
+};
+TrackEnd track_end_at(const Map& map, Node n) {
+    TrackEnd e;
+    const std::vector<PieceRef> here = pieces_at_node(map, n);
+    if (here.size() != 1 || curve_at(map, here[0]) >= 0) return e;
+    e.ok = true;
+    e.away = here[0];
+    const u32 h = ref_heading(here[0]);
+    PieceRef at = here[0];
+    e.run = 1;
+    while (e.run < kKinkCornerRun) {
+        RefList nx;
+        successors(map, at, nx);
+        if (nx.n != 1 || curve_at(map, nx.v[0]) >= 0) return e; // points, a curve or the line's other end: no kink rule
+        const int t = heading_turn(h, ref_heading(nx.v[0]));
+        if (t != 0) {
+            e.kink = (t == 1 || t == -1) ? t : 0;
+            return e;
+        }
+        at = nx.v[0];
+        ++e.run;
+    }
+    return e;
+}
+
+// Whether a line keeps the kink rules: runs of one heading (len) with a joint of at most 45 degrees between each two; a
+// run between two kinks is at least kKinkGapRun long, kKinkCornerRun when they turn the same way. `kink_before`: the turn
+// into the first run (0 none), `kink_after`: out of the last.
+bool kinks_legal(const std::vector<std::pair<int, i32>>& runs, int kink_before, int kink_after) {
+    std::vector<int> turns{kink_before};
+    for (std::size_t i = 1; i < runs.size(); ++i) {
+        const int t = heading_turn(static_cast<u32>(runs[i - 1].first), static_cast<u32>(runs[i].first));
+        if (t != 1 && t != -1) return false;
+        turns.push_back(t);
+    }
+    turns.push_back(kink_after);
+    for (std::size_t i = 0; i < runs.size(); ++i) {
+        const int a = turns[i], b = turns[i + 1];
+        if (a == 0 || b == 0) continue;
+        if (runs[i].second < (a == b ? kKinkCornerRun : kKinkGapRun)) return false;
+    }
+    return true;
+}
+
+// The runs of a route out of `from` (the track end `se` behind it when ok) into `to` (`ee` beyond it when ok).
+bool route_legal(const std::vector<RouteStep>& steps, Node from, const TrackEnd& se, const TrackEnd& ee) {
+    std::vector<std::pair<int, i32>> runs;
+    const auto add = [&runs](int h, i32 n) {
+        if (n <= 0) return;
+        if (!runs.empty() && runs.back().first == h) runs.back().second += n;
+        else runs.push_back({h, n});
+    };
+    if (se.ok) add(static_cast<int>((ref_heading(se.away) + 4u) & 7u), se.run);
+    Node at = from;
+    for (const RouteStep& st : steps) {
+        const int h = move_heading(at, st.to);
+        if (h < 0) return false;
+        add(h, 1);
+        at = st.to;
+    }
+    if (ee.ok) add(static_cast<int>(ref_heading(ee.away)), ee.run);
+    // The turn into the start's run, seen in the drag's direction, is the end's kink seen from the node, reversed in sign:
+    // heading_turn(a, b) == -heading_turn(b + 4, a + 4).
+    return kinks_legal(runs, se.ok ? -se.kink : 0, ee.ok ? ee.kink : 0);
+}
+
+// `n` steps in heading h from `at` (false where a piece cannot go: a straight from a diagonal's node).
+bool run_steps(Node at, int h, i32 n, std::vector<RouteStep>& out) {
+    for (i32 k = 0; k < n; ++k) {
+        RouteStep st;
+        if (!step_from(at, kTwinX[h], kTwinY[h], st)) return false;
+        out.push_back(st);
+        at = st.to;
+    }
+    return true;
+}
+
+// A drag from a track end that turns too sharply there (or into a track end too sharply) for the kink rules: the line
+// leads out of the end straight on, then turns by a dogleg whose kinks keep their spacing (and leads into an end the
+// same way). To `to` when a legal line reaches it; with `to` a free end, else the legal line ending nearest to it.
+// Empty steps when none is legal.
+bool lead_route(const Map& map, Node from, Node to, bool bend_late, bool level_crossing, u8 company, const TrackEnd& se, const TrackEnd& ee, std::vector<RouteStep>& best, Node& reached) {
+    constexpr i32 kMostLead = 10;
+    constexpr i64 kNearMiss = 6; // half tiles: three tiles
+    constexpr std::size_t kRoadRoom = 7; // straight pieces either side of a road the line bridges (about 56 m)
+    const int h0 = se.ok ? static_cast<int>((ref_heading(se.away) + 4u) & 7u) : -1; // the way out of the start
+    const int h1 = ee.ok ? static_cast<int>(ref_heading(ee.away)) : -1;             // the way into the end's track
+    // Rank: a line clear of buildings, stations and depots (way_cost: what the route search avoids), then one that reaches
+    // `to` (only that, when `to` is on track), then the nearest end, then the cheapest by the route search's own costs.
+    bool best_blocked = true;
+    i64 best_d = -1, best_cost = 0;
+    best.clear();
+    const auto offer = [&](std::vector<RouteStep>& s, i32 /*lead*/) {
+        if (s.empty() || !route_legal(s, from, se, ee)) return;
+        bool blocked = false;
+        i64 cost = 0;
+        for (std::size_t i = 0; i < s.size(); ++i) {
+            if (!map.has_tile(s[i].x, s[i].y)) return;
+            const i64 c = way_cost(map, s[i], company, i == 0 || i + 1 == s.size());
+            if (c < 0) blocked = true;
+            else cost += c;
+            // A road is bridged (or tunnelled) unless a level crossing is asked for: that wants a straight run either side.
+            if (!level_crossing && map.tile(s[i].x, s[i].y).road != 0) {
+                const std::size_t lo = i >= kRoadRoom ? i - kRoadRoom : 0, hi = i + kRoadRoom;
+                bool room = i >= kRoadRoom && hi < s.size();
+                for (std::size_t j = lo; j <= hi && j < s.size() && room; ++j) room = s[j].piece == s[i].piece;
+                if (!room) blocked = true;
+            }
+        }
+        const Node e = s.back().to;
+        const i64 d = static_cast<i64>(e.hx - to.hx) * (e.hx - to.hx) + static_cast<i64>(e.hy - to.hy) * (e.hy - to.hy);
+        if (ee.ok && d != 0) return;
+        if (!best.empty()) {
+            if (blocked != best_blocked) {
+                if (blocked) return;
+            } else if (d != best_d) {
+                if (d > best_d) return;
+            } else if (cost >= best_cost) return;
+        }
+        best_blocked = blocked;
+        best_d = d;
+        best_cost = cost;
+        best = s;
+        reached = e;
+    };
+    // The line: `la` pieces straight on out of the start's end, `m` pieces turned 45 degrees one way or the other (a
+    // second kink a legal distance on), the dogleg, then `lb` pieces straight into the end's track.
+    for (i32 la = 0; la <= (se.ok ? kMostLead : 0); ++la)
+        for (i32 lb = 0; lb <= (ee.ok ? kMostLead : 0); ++lb)
+            for (i32 m = 0; m <= (se.ok ? kMostLead : 0); ++m)
+                for (const int side : {-1, 1}) {
+                    if (m == 0 && side > 0) continue;
+                    std::vector<RouteStep> lead_out;
+                    if (la > 0 && !run_steps(from, h0, la, lead_out)) continue;
+                    if (m > 0 && !run_steps(lead_out.empty() ? from : lead_out.back().to, (h0 + side + 8) & 7, m, lead_out)) continue;
+                    const Node p = lead_out.empty() ? from : lead_out.back().to;
+                    // The lead into the end: lb pieces in heading h1 ending at `to`; the dogleg ends where it begins.
+                    const Node q{to.hx - lb * kTwinX[h1 < 0 ? 0 : h1], to.hy - lb * kTwinY[h1 < 0 ? 0 : h1]};
+                    if (!node_ok(q)) continue;
+                    std::vector<RouteStep> lead_in;
+                    if (lb > 0 && !run_steps(q, h1, lb, lead_in)) continue;
+                    const auto try_mid = [&](const std::vector<RouteStep>& mid) {
+                        std::vector<RouteStep> s = lead_out;
+                        s.insert(s.end(), mid.begin(), mid.end());
+                        s.insert(s.end(), lead_in.begin(), lead_in.end());
+                        offer(s, la + lb + m);
+                    };
+                    std::vector<RouteStep> mid;
+                    if (p.hx == q.hx && p.hy == q.hy) try_mid(mid);
+                    for (const bool late : {bend_late, !bend_late})
+                        if (dogleg(p, q, late, mid)) try_mid(mid);
+                    // Three runs (straight, the diagonals, straight; or diagonal, the straights, diagonal): the turn-out
+                    // may leave the line a row over, and the diagonals bring it back where the way is clear.
+                    const i32 ax = abs_of(q.hx - p.hx), ay = abs_of(q.hy - p.hy);
+                    const i32 n_diag = ax >= ay ? ay : ax, n_straight = (ax >= ay ? ax - ay : ay - ax) / 2;
+                    for (int form = 0; form < 2; ++form) {
+                        const i32 first = form == 0 ? n_straight : n_diag;
+                        if (first < 2 || (form == 0 ? n_diag : n_straight) == 0) continue;
+                        // (every split near either end, sampled between: a long drag stays quick to plan)
+                        const i32 every = max_of<i32>(1, first / 24);
+                        for (i32 k = 1; k < first; k = (k < 8 || k >= first - 8) ? k + 1 : min_of<i32>(k + every, max_of<i32>(k + 1, first - 8)))
+                            if (three_runs(p, q, form, k, mid)) try_mid(mid);
+                    }
+                    // A free end that no legal line reaches: straight on from the lead, or turned once, as near to `to`
+                    // as it goes (only a near miss: within kNearMiss half tiles).
+                    if (!ee.ok && lb == 0 && m == 0) {
+                        for (const int dh : {0, -1, 1}) {
+                            const int h = (h0 + dh + 8) & 7;
+                            std::vector<RouteStep> s = lead_out;
+                            Node at = p;
+                            i64 last = -1;
+                            for (i32 k = 0; k < 600; ++k) {
+                                RouteStep st;
+                                if (!step_from(at, kTwinX[h], kTwinY[h], st)) break;
+                                const i64 d = static_cast<i64>(st.to.hx - to.hx) * (st.to.hx - to.hx) + static_cast<i64>(st.to.hy - to.hy) * (st.to.hy - to.hy);
+                                if (last >= 0 && d > last) break; // past the nearest point
+                                s.push_back(st);
+                                at = st.to;
+                                last = d;
+                            }
+                            if (s.size() > lead_out.size() && last <= kNearMiss * kNearMiss) offer(s, la);
+                        }
+                    }
+                }
+    return !best.empty();
+}
+
+// The drag as drag_track lays it; for the player, out of a track end (or into one) where that line would turn too sharply
+// at the joint for the kink rules, the lead route instead (lead_route). The plain line is kept whenever it keeps the rules
+// at its joints, or breaks them on its own (the plan says so).
+Command join_drag(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
+    Command c = drag_track(map, content, from, to, options, reached);
+    if (!options.player || options.tracks >= 2 || options.elevated || options.rail == kRailMaglev) return c;
+    const TrackEnd se = track_end_at(map, from);
+    TrackEnd ee = track_end_at(map, to);
+    if (!se.ok && !ee.ok) return c;
+    std::vector<RouteStep> plain;
+    Node plain_end = from;
+    if (route_between(from, to, options.bend_late, plain, plain_end)) {
+        TrackEnd pe = ee;
+        if (plain_end.hx != to.hx || plain_end.hy != to.hy) pe.ok = false;
+        if (route_legal(plain, from, se, pe) || !route_legal(plain, from, TrackEnd{}, TrackEnd{})) return c;
+    }
+    std::vector<RouteStep> steps;
+    Node end = from;
+    if (!lead_route(map, from, to, options.bend_late, options.level_crossing, options.company, se, ee, steps, end)) return c; // (none legal: the plan says why)
+    if (reached != nullptr) *reached = end;
+    return with_rules(lay_steps(map, content, steps, from, end, sized(options)), options);
+}
+
+// Night 5: a drag pressed near the free end of a line (within two tiles, nothing nearer) continues the line from that
+// end, when it goes on ahead of it or square to it: the line the last drag laid may end beside where it was asked to
+// (a turn the kink rules made longer).
+Node near_track_end(const Map& map, Node from, Node to) {
+    for (i32 dy = -2; dy <= 2; ++dy)
+        for (i32 dx = -2; dx <= 2; ++dx)
+            if (!pieces_at_node(map, Node{from.hx + dx, from.hy + dy}).empty()) return from; // track nearer: drag_join's own join
+    Node best = from;
+    i64 best_d = -1;
+    for (i32 dy = -4; dy <= 4; ++dy)
+        for (i32 dx = -4; dx <= 4; ++dx) {
+            const Node n{from.hx + dx, from.hy + dy};
+            if (!node_ok(n)) continue;
+            const TrackEnd e = track_end_at(map, n);
+            if (!e.ok || ref_layer(e.away) != kLayerSurface) continue;
+            const int h = static_cast<int>((ref_heading(e.away) + 4u) & 7u);
+            if (static_cast<i64>(to.hx - n.hx) * kTwinX[h] + static_cast<i64>(to.hy - n.hy) * kTwinY[h] < 0) continue; // behind it
+            const i64 d = static_cast<i64>(dx) * dx + static_cast<i64>(dy) * dy;
+            if (best_d >= 0 && d >= best_d) continue;
+            best_d = d;
+            best = n;
+        }
+    return best;
+}
 } // namespace
 
 Command drag_join(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* end, bool* joined) {
     if (joined != nullptr) *joined = false;
+    if (options.player && options.tracks < 2 && !options.elevated && pieces_at_node(map, from).empty()) from = near_track_end(map, from, to);
     // Each end: as asked when it is on track (or no track is near), else the nodes of existing track
     // within a tile of it, nearest first.
     struct Cand {
@@ -2756,7 +3003,7 @@ Command drag_join(const Map& map, const Content& content, Node from, Node to, co
                 Node reached = ec.n;
                 DragOptions o = options;
                 o.bend_late = late;
-                Command c = shape < 2 ? drag_track(map, content, sc.n, ec.n, o, &reached) : route_track(map, content, sc.n, ec.n, options, &reached);
+                Command c = shape < 2 ? join_drag(map, content, sc.n, ec.n, o, &reached) : route_track(map, content, sc.n, ec.n, options, &reached);
                 const bool end_on_track = ec.d != 99 && !pieces_at_node(map, ec.n).empty();
                 if (c.ext.empty() || (end_on_track && !same(reached, ec.n))) continue; // (a free end may stop short, as drag_track does)
                 if (options.player) { // night 5: a join never runs the drag along the track it joins (two ends beside a line)

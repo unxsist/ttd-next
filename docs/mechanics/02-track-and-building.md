@@ -535,6 +535,19 @@ Where the end lands on a big curve or next to one, the join moves to the nearest
 curve's end, reached by the dogleg or, failing that, by a route that bends to arrive along the straight. A join never
 runs the new line along the track it joins: a drag beside a line with both ends near it is not snapped onto it.
 
+**Turning at a line's end.** A drag that starts at the free end of a line (or ends on one) and would turn there too
+sharply for the kink rules, for example square off a line whose last piece is a single diagonal, is not refused: the
+new line first runs straight on out of the end in the end's own heading until the kinks are far enough apart, then
+turns (one or two 45-degree kinks, spaced as above, or a curve where one fits), and goes on to the target; into an end
+it arrives the same way, straight in along the end's heading. Of the lines that keep the rules, the tool takes one that
+stays clear of buildings, stations and depots and crosses roads only where it has room to bridge them, then one that
+reaches the target, then the cheapest. When no legal line reaches a free target, the end stops at the nearest node
+a legal line reaches, at most three tiles from it, and the ghost shows where. A drag pressed within two tiles of a line's
+free end (with nothing nearer) and going on ahead of it, or square to it, continues the line from that end, so the next
+drag from where the last one was released still joins. Where no legal line fits at all, the plan is refused with the
+kink sentence above. (The first-line smoke of 17 November: out of the station east with a one-piece diagonal at the
+end, then a quarter turn north, was refused and the line had a gap.)
+
 **A second track.** Ctrl-drag beside a line lays a second track one track-spacing over on the side where the drag
 began: the same straights a tile over, the parallel diagonals in the same tiles, at the line's own levels. A big curve
 keeps its tiles to itself (no other track on them), so the second track stops before a curve and goes on after it; a

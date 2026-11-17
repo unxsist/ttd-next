@@ -1934,29 +1934,43 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 #endif
 #if WB_MODES_AIR
 	TArray<FVector> EdgeLamps, ApproachLamps;
+	struct FWbAirportDrawn { bool bMade = false; TArray<FWbPlaced::FItem> Placed; TArray<FVector> Edge, Approach; TArray<FCrane> Terminals; };
+	static TMap<uint32, FWbAirportDrawn> GWbAirportDrawn;   // perf (night 5): by everything in the airport's view that changes its drawing
 	for (const wb::present::AirportView& Ap : Snap.airports)
 	{
-		wb::present::AirportDraw D;
-		FWbRailSim::AirportDraw(C, Ap, D);
-		for (const auto& L : D.edge_lights) { EdgeLamps.Add(V3(L.pos)); }
-		for (const auto& L : D.approach_lights) { ApproachLamps.Add(V3(L.pos)); }
-		int32 StandNo = 0;
-		for (const auto& Piece : D.pieces)
+		// perf (night 5): an airport's pieces, lights and terminals are worked out again only when its view changes (they
+		// were made every frame: on the 2000 game about 5,400 pieces a frame, each its names converted, then hashed by Parts).
+		uint32 AKey = HashCombine(HashCombine(GetTypeHash(Ap.station), GetTypeHash(int32(Ap.layout))), GetTypeHash(&C));   // (C: the game's content)
+		for (const int32 V : { Ap.x0, Ap.y0, Ap.w, Ap.h, int32(Ap.rot), Ap.level, Ap.built_year, int32(Ap.lights), int32(Ap.wind_end), FMath::RoundToInt32(Ap.wind_heading_deg),
+			int32(Ap.runway_busy), int32(Ap.stands), int32(Ap.stands_taken), int32(Snap.year) }) { AKey = HashCombine(AKey, GetTypeHash(V)); }
+		if (GWbAirportDrawn.Num() > 256 && !GWbAirportDrawn.Contains(AKey)) { GWbAirportDrawn.Reset(); }   // (wind and stands come and go)
+		FWbAirportDrawn& Got = GWbAirportDrawn.FindOrAdd(AKey);
+		if (!Got.bMade)
 		{
-			FWbPlaced::FItem I;
-			FString Id = UTF8_TO_TCHAR(Piece.asset.c_str());
-			// the apron in four takes (turned, shifted, stained), chosen per tile so no grid shows; stands numbered in order
-			const uint32 H = HashCombine(GetTypeHash(FMath::RoundToInt32(Piece.pos.x)), GetTypeHash(FMath::RoundToInt32(Piece.pos.y) * 31));
-			if (Id == TEXT("airport_apron")) { static const TCHAR* Takes[4] = { TEXT(""), TEXT("_b"), TEXT("_c"), TEXT("_d") }; const FString Take = Id + Takes[H % 4]; if (FWbAssets::Get().Find(FName(*Take))) { Id = Take; } }
-			else if (Id == TEXT("airport_apron_stand") && StandNo < 12) { const FString No = FString::Printf(TEXT("airport_apron_stand_%02d"), ++StandNo); if (FWbAssets::Get().Find(FName(*No))) { Id = No; } }
-			I.Asset = FName(*Id); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg;
-			Placed.Add(I);
+			Got.bMade = true;
+			wb::present::AirportDraw D;
+			FWbRailSim::AirportDraw(C, Ap, D);
+			for (const auto& L : D.edge_lights) { Got.Edge.Add(V3(L.pos)); }
+			for (const auto& L : D.approach_lights) { Got.Approach.Add(V3(L.pos)); }
+			int32 StandNo = 0;
+			for (const auto& Piece : D.pieces)
+			{
+				FWbPlaced::FItem I;
+				FString Id = UTF8_TO_TCHAR(Piece.asset.c_str());
+				// the apron in four takes (turned, shifted, stained), chosen per tile so no grid shows; stands numbered in order
+				const uint32 H = HashCombine(GetTypeHash(FMath::RoundToInt32(Piece.pos.x)), GetTypeHash(FMath::RoundToInt32(Piece.pos.y) * 31));
+				if (Id == TEXT("airport_apron")) { static const TCHAR* Takes[4] = { TEXT(""), TEXT("_b"), TEXT("_c"), TEXT("_d") }; const FString Take = Id + Takes[H % 4]; if (FWbAssets::Get().Find(FName(*Take))) { Id = Take; } }
+				else if (Id == TEXT("airport_apron_stand") && StandNo < 12) { const FString No = FString::Printf(TEXT("airport_apron_stand_%02d"), ++StandNo); if (FWbAssets::Get().Find(FName(*No))) { Id = No; } }
+				I.Asset = FName(*Id); I.Pos = V3(Piece.pos); I.Bearing = 180.0 - Piece.yaw_deg;
+				Got.Placed.Add(I);
+			}
+			for (const auto& O : D.objects)
+			{
+				FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Got.Placed.Add(I);
+				if (const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset)) { for (const FWbAssetPart& P : Info->Parts) { if (P.Kind == TEXT("jet_bridge")) { Got.Terminals.Add({ I.Asset, I.Pos, I.Bearing }); break; } } }
+			}
 		}
-		for (const auto& O : D.objects)
-		{
-			FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Placed.Add(I);
-			if (const FWbAssetInfo* Info = FWbAssets::Get().Find(I.Asset)) { for (const FWbAssetPart& P : Info->Parts) { if (P.Kind == TEXT("jet_bridge")) { Terminals.Add({ I.Asset, I.Pos, I.Bearing }); break; } } }
-		}
+		Placed.Append(Got.Placed); EdgeLamps.Append(Got.Edge); ApproachLamps.Append(Got.Approach); Terminals.Append(Got.Terminals);
 	}
 	if (!bDemo) { Air.SetLamps(EdgeLamps, ApproachLamps); }
 #endif

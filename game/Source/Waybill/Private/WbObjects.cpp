@@ -526,12 +526,35 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		// <<< rail
 	}
 
+	// perf (night 5): one component per mesh and square of objects.cell_m (1024 m), not one per mesh for the whole map. A
+	// town's new buildings and greens (about once a second) are added to a component; the renderer then puts every instance
+	// of that component into the distance-field scene again. With one component per mesh over a 32 km map (262k instances
+	// from 161 meshes) that was 85 to 190 ms on the render thread each time (PrepareDistanceFieldScene, the 2000 game).
+	const double CellM = FMath::Max(64.0, double(FWbTune::Get().F(TEXT("objects.cell_m"), 1024.0f)));
+	TMap<FWbObjKey, FBatch> Split;
 	for (auto& Pair : Batches)
 	{
-		UStaticMesh* Mesh = Pair.Key;
+		const FBatch& Src = Pair.Value;
+		for (int32 i = 0; i < Src.Transforms.Num(); ++i)
+		{
+			const FVector M = Wb::ToMap(Src.Transforms[i].GetLocation());
+			FBatch& D = Split.FindOrAdd(FWbObjKey(Pair.Key, FIntPoint(FMath::FloorToInt32(M.X / CellM), FMath::FloorToInt32(M.Y / CellM))));
+			D.bSeasonal = Src.bSeasonal; D.bEvergreen = Src.bEvergreen; D.bBlossom = Src.bBlossom;
+			D.Transforms.Add(Src.Transforms[i]);
+			if (Src.Seeds.IsValidIndex(i)) { D.Seeds.Add(Src.Seeds[i]); }
+			if (Src.Weather.IsValidIndex(i)) { D.Weather.Add(Src.Weather[i]); }
+			if (Src.Owners.IsValidIndex(i)) { D.Owners.Add(Src.Owners[i]); }
+			if (Src.Ids.IsValidIndex(i)) { D.Ids.Add(Src.Ids[i]); }
+			if (Src.Bearings.IsValidIndex(i)) { D.Bearings.Add(Src.Bearings[i]); }
+			if (Src.Grounds.IsValidIndex(i)) { D.Grounds.Add(Src.Grounds[i]); }
+		}
+	}
+	for (auto& Pair : Split)
+	{
+		UStaticMesh* Mesh = Pair.Key.Key;
 		FBatch& B = Pair.Value;
 		// rail (chunks): a later Build (the towns' new buildings) adds to the mesh's component when it has one.
-		if (UInstancedStaticMeshComponent* Have = Components.FindRef(Mesh))
+		if (UInstancedStaticMeshComponent* Have = Components.FindRef(Pair.Key))
 		{
 			const int32 Base = Have->GetInstanceCount();
 			const int32 HaveFloats = Have->NumCustomDataFloats;
@@ -587,7 +610,8 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 			C->SetCustomData(i, MakeArrayView(Data, Floats), false);
 		}
 		C->MarkRenderStateDirty();
-		Components.Add(Mesh, C);
+		Components.Add(Pair.Key, C);
+		AllComponents.Add(C);
 		// rail (building): where each instance stands, for HideWhere
 		for (int32 i = 0; i < B.Owners.Num() && i < B.Transforms.Num(); ++i)
 		{
@@ -757,6 +781,9 @@ void AWbObjects::Tick(float DeltaTime)
 		// Bare crowns and spent blossom are not drawn at all.
 		const bool bLeaves = Sky->GetState().Leaf > 0.004f;
 		const bool bBlossom = Sky->GetState().Blossom > 0.004f;
+		// perf (night 5): looked at only when the season turns or components come (there are many more by square)
+		const int32 LeafKey = (bLeaves ? 1 : 0) | (bBlossom ? 2 : 0) | (LeafComponents.Num() << 2);
+		if (LeafKey != LeafShownKey)
 		for (UInstancedStaticMeshComponent* C : LeafComponents)
 		{
 			const bool bShow = C->ComponentHasTag(TEXT("blossom")) ? bBlossom : bLeaves;
@@ -765,6 +792,7 @@ void AWbObjects::Tick(float DeltaTime)
 				C->SetVisibility(bShow);
 			}
 		}
+		LeafShownKey = LeafKey;
 	}
 	// Rotors without set angles (sails, fantail) turn on their own until the wind drives them. Rotors
 	// with set angles are posed: a weighted arm moves smartly to its target and settles with a small

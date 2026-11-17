@@ -118,7 +118,7 @@ void AWbGameMode::TickGreens()
 	const FWbMapData& M = Terrain->GetLand().GetMap();
 	const TArray<uint8>& Yards = M.Yard.Num() == M.W * M.H ? M.Yard : Terrain->GetLand().GetTownLawn();
 	TArray<FWbMapObject> Added, Removed;
-	FBox2D Ground(ForceInit);
+	TArray<FBox2D> Ground;   // perf (night 5): a box per block redressed
 	const double T0 = FPlatformTime::Seconds();
 	const int32 Rects = GreensDirty.Num();
 	FVector2D Focus(M.W * 4.0, M.H * 4.0);
@@ -127,7 +127,7 @@ void AWbGameMode::TickGreens()
 	GreensDirty.Reset();
 	if (!bAny) { return; }
 	if (AWbObjects* Objects = AWbObjects::Get(this); Objects && (Added.Num() > 0 || Removed.Num() > 0)) { Objects->ApplyChanges(Added, Removed, Terrain); }
-	if (Ground.bIsValid) { Terrain->OnGreensChanged(Ground); }
+	for (const FBox2D& G : Ground) { Terrain->OnGreensChanged(G); }
 	if (Added.Num() > 0 || Removed.Num() > 0)
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: greens: %d changed places of the town: %d cells redressed, %d things placed, %.2f ms"), Rects, Removed.Num(), Added.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);

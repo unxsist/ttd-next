@@ -760,7 +760,7 @@ public:
 	bool bLoading = false;              // a game is being loaded or started: the screen says so until the world changes
 	FString LoadingWhat;
 double SavedAt = -1.0;              // when the game was last saved (Now), -1: not in this sitting
-	FString Version = TEXT("Version 0.7");
+	FString Version = TEXT("Version 0.8");
 	struct FNgTown { FString Name; FVector2f At = FVector2f::ZeroVector; };   // a town on a preview: where it is, 0..1 from the north-west corner
 	TArray<FNgTown> NgTowns[7];      // by card slot; 6 the region (no picture)
 	FString NgNote[7];

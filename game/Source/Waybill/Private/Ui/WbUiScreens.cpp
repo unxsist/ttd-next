@@ -1521,13 +1521,13 @@ void FWbUi::DrawCredits()
 		// brand: the logo small, the version beside it
 		const float LogoH = 44.0f, LogoW = FMath::RoundToFloat(LogoH * float(Logo->GetSizeX()) / float(FMath::Max(Logo->GetSizeY(), 1)));
 		D.Image(Logo, FWbRect(X, Y, LogoW, LogoH));
-		D.TextBox(X + LogoW + 14.0f, Y + 26.0f, 16.0f, TEXT("Version 0.7"), FCap, P->Text3);
+		D.TextBox(X + LogoW + 14.0f, Y + 26.0f, 16.0f, TEXT("Version 0.8"), FCap, P->Text3);
 	}
 	else
 	{
 		Ico(TEXT("logo"), X, Y + 4.0f, 36.0f, P->AccentText);
 		D.TextBox(X + 52.0f, Y + 2.0f, 26.0f, TEXT("FREIGHTBOUND"), FWbFont::W(600, 20.0f, 0.10f), P->Text);
-		D.TextBox(X + 52.0f, Y + 28.0f, 16.0f, TEXT("Version 0.7"), FCap, P->Text3);
+		D.TextBox(X + 52.0f, Y + 28.0f, 16.0f, TEXT("Version 0.8"), FCap, P->Text3);
 	}
 	Y += 44.0f + 14.0f;
 	HLine(X, Y, Inner, P->Line);

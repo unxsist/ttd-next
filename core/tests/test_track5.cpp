@@ -267,3 +267,17 @@ WB_TEST(track5_a_curve_keeps_clear_of_the_kink_it_joins) {
     WB_EXPECT(p.ok());
     WB_EXPECT_EQ(cv.size(), 1u);
 }
+
+WB_TEST(track5_a_station_throat_is_not_a_corner) {
+    // The kink rule must not refuse a ladder: points where the line goes on straight are not kinks of a line.
+    const ContentPtr content = wbt::game_content();
+    World w = flat_world(content);
+    for (const i32 row : {99, 100, 101}) WB_MUST(w, tool::platform(w.map, 60, row, kAxisEW, 8));
+    tool::DragOptions o = player();
+    o.station_throat = true;
+    const Command c = tool::drag_join(w.map, *content, wn(30, 100), wn(60, 100), o);
+    const Plan p = w.plan(c);
+    print_problems("throat with the player's rules", p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(!has_problem(p, Err::KinkTooClose));
+}

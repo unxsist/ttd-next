@@ -920,7 +920,8 @@ namespace
 			FVector2D LA, LB;
 			if (NearestPiece(Map, Ask.PressMap, 16.0, RA, DA, LA) && NearestPiece(Map, Ask.PointerMap, 16.0, RB, DB, LB) && RA != RB)
 			{
-				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = Ask.PressMap - LA;
+				// The side: where the press was, beside the line; pressed on it, where the pointer is.
+				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = DA > 2.0 || DB <= 2.0 ? Ask.PressMap - LA : Ask.PointerMap - LB;
 				const bool bLeft = (Dir.X * Off.Y - Dir.Y * Off.X > 0.0) != Ask.bLoopFlip;
 				std::string Why;
 				wb::Command Twin = Sim.ParallelTrack(Map, RA, RB, bLeft, O, &Why);

@@ -532,6 +532,7 @@ public:
 	float ProfileH = 118.0f;
 	float StackTop = 0.0f;
 	FWbRect StripRect, ProfileRect;    // as last drawn (W = 0: not drawn)
+	FWbRect GuideRect, SnackRect;      // the guide's card (or chip) and the snack as last drawn
 	FWbRect BottomBand;
 	/** The lowest a window's bottom may come at this X and width: above the dock's stack, above the mini-map, on screen. */
 	float WindowFloor(float X, float Wd) const;

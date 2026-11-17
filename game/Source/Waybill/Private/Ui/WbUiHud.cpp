@@ -492,7 +492,14 @@ void FWbUi::LayoutHud()
 	if (StripRect.W > 0.0f) { L = FMath::Min(L, StripRect.X); R = FMath::Max(R, StripRect.R()); }
 	if (bProfileUp && ProfileRect.W > 0.0f) { L = FMath::Min(L, ProfileRect.X); R = FMath::Max(R, ProfileRect.R()); }
 	if (CardsShow > 0.01f) { L = FMath::Min(L, W * 0.5f - 420.0f); R = FMath::Max(R, W * 0.5f + 420.0f); }
-	BottomBand = FWbRect(L - 8.0f, StackTop - 8.0f, R - L + 16.0f, H - StackTop + 8.0f);
+	// The guide's card and a snack stand on top of the stack: a window never goes under them either (b06, night 5).
+	float Top = StackTop;
+	for (const FWbRect& On : { GuideRect, SnackRect })
+	{
+		if (On.W <= 0.0f) { continue; }
+		L = FMath::Min(L, On.X); R = FMath::Max(R, On.R()); Top = FMath::Min(Top, On.Y);
+	}
+	BottomBand = FWbRect(L - 8.0f, Top - 8.0f, R - L + 16.0f, H - Top + 8.0f);
 }
 
 float FWbUi::WindowFloor(float X, float Wd) const
@@ -1113,6 +1120,7 @@ void FWbUi::ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, 
 
 void FWbUi::DrawSnack()
 {
+	SnackRect = FWbRect();
 	if (!Snack.bOn) { return; }
 	const double Age = Now - Snack.At;
 	if (!bCapture && Snack.LeaveAt < 0.0 && Age > Snack.Seconds) { Snack.LeaveAt = Now; }
@@ -1121,6 +1129,7 @@ void FWbUi::DrawSnack()
 	const float BtnW = Snack.Action.IsEmpty() ? 4.0f : BtnWidth(Snack.Action, nullptr, Snack.ActionKey.IsEmpty() ? nullptr : *Snack.ActionKey, 0);
 	const float Wd = 1.0f + 10.0f + 16.0f + 10.0f + D.TextW(Snack.Text, Fs) + (Snack.Detail.IsEmpty() ? 0.0f : 10.0f + D.TextW(Snack.Detail, Fd)) + 10.0f + BtnW + 4.0f + 1.0f;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), SnackTop, Wd, 32.0f);
+	SnackRect = R;
 	float Alpha = 1.0f, OffY = 0.0f;
 	if (!bCapture)
 	{

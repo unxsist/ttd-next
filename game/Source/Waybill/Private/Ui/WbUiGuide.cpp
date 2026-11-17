@@ -356,6 +356,7 @@ void FWbUi::DrawGuideWorld()
 
 void FWbUi::DrawGuide(float BarTop)
 {
+	GuideRect = FWbRect();      // night 5: set where the card or its chip is drawn (part of the bottom band)
 	if (!Guide.IsValid()) { Guide = MakeShared<FWbGuide>(); }
 	FWbGuide& G = *Guide;
 	if (!G.bLoaded) { G.Load(); }
@@ -690,6 +691,7 @@ void FWbUi::DrawGuide(float BarTop)
 		const float Wd = FMath::CeilToFloat(10.0f + 16.0f + 6.0f + D.TextW(Lbl, FB) + 10.0f);
 		const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Base - 26.0f, Wd, 26.0f);
 		const uint32 Id = MakeId(TEXT("guide.chip"));
+		GuideRect = R;
 		BeginSurface(Id, R);
 		bool bHover = false;
 		const bool bClicked = Click(Id, R, &bHover);
@@ -718,6 +720,7 @@ void FWbUi::DrawGuide(float BarTop)
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), Base - Ht, Wd, Ht);
 	if (Show < 1.0f) { D.PushXf(FVector2f(0.0f, 4.0f * (1.0f - Show)), 1.0f, FVector2f::ZeroVector, Show); }
 	const uint32 Id = MakeId(TEXT("guide"));
+	GuideRect = R;
 	BeginSurface(Id, R);
 	bool bHover = false, bHeld = false;
 	const FWbRect CloseR(R.R() - 6.0f - 24.0f, R.Y + 13.0f, 24.0f, 24.0f);

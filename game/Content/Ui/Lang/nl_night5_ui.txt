@@ -1278,3 +1278,12 @@ nl: hele kaart
 
 en: Click or drag to go there. The wheel shows more or less of the map.
 nl: Klik of sleep om erheen te gaan. Het wieltje laat meer of minder van de kaart zien.
+
+en: Earned in all
+nl: In totaal
+
+en: {1} · none
+nl: {1} · geen
+
+en: none
+nl: geen

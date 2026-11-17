@@ -26,6 +26,7 @@ struct WAYBILL_API FWbViewArea
 	double MPerPx = 0.1;          // metres a pixel at the middle of the picture
 	double Size = 0.0;            // the area's longest side (metres)
 	double Margin = 0.0;          // the margin grown ahead (metres)
+	double FarLo = 0.8, FarHi = 1.3;          // popin.far_mpp_lo / _hi, read once in Now() (PastFar runs per chunk)
 
 	/**
 	 * The area seen by the first player's camera now. GroundAt gives the land's height (map metres). Rays that miss the

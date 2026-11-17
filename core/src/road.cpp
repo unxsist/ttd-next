@@ -2490,10 +2490,20 @@ void auto_interchanges(World& w, const tool::RoadRoute& rr) {
                             if (tx < 0 || d < td) tx = x, ty = y, td = d;
                         }
                     if (tx >= 0 && td > 1) {
-                        // to the edge of that street's tile facing the way it comes
-                        const i32 ex = from.hx / 2 < tx ? 2 * tx : (from.hx / 2 > tx ? 2 * tx + 2 : 2 * tx + 1);
-                        const i32 ey = ex == 2 * tx + 1 ? (from.hy / 2 < ty ? 2 * ty : 2 * ty + 2) : 2 * ty + 1;
-                        ok = authority_does(w, tool::road_polyline(w.map, {{from.hx * kHalfTileMm, from.hy * kHalfTileMm}, {ex * kHalfTileMm, ey * kHalfTileMm}}, ro), plan_build_road);
+                        // Night 5: by the routed tool from the crossing road's end tile, which takes the roads that are
+                        // there where they lead the way (a straight polyline ran beside them, two roads side by side).
+                        const bool at_a = from.hx == a.hx && from.hy == a.hy;
+                        const i32 fx = at_a ? cx - lx * kAcross : cx + lx * kAcross, fy = at_a ? cy - ly * kAcross : cy + ly * kAcross;
+                        tool::RoadDragOptions rj = ro;
+                        rj.route = true;
+                        rj.curve_radius_m = -1;
+                        ok = authority_does(w, tool::drag_road(w.map, fx, fy, tx, ty, rj), plan_build_road);
+                        if (!ok) {
+                            // to the edge of that street's tile facing the way it comes (as before)
+                            const i32 ex = from.hx / 2 < tx ? 2 * tx : (from.hx / 2 > tx ? 2 * tx + 2 : 2 * tx + 1);
+                            const i32 ey = ex == 2 * tx + 1 ? (from.hy / 2 < ty ? 2 * ty : 2 * ty + 2) : 2 * ty + 1;
+                            ok = authority_does(w, tool::road_polyline(w.map, {{from.hx * kHalfTileMm, from.hy * kHalfTileMm}, {ex * kHalfTileMm, ey * kHalfTileMm}}, ro), plan_build_road);
+                        }
                     }
                 }
                 if (ok && authority_does(w, cmd::build_interchange(n.hx, n.hy, h), plan_interchange)) served.push_back(town);

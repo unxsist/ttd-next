@@ -1487,6 +1487,8 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 			const bool bOk = C < CM.road_curve_info.size() && CM.road_curve_info[C].ok;
 			Sig = (Sig ^ (uint64(uint32(Cv.hx)) << 32 ^ uint64(uint32(Cv.hy)) ^ (uint64(uint32(Cv.radius_mm)) << 7) ^ (bOk ? 0x9E37ull : 0ull))) * 1099511628211ull;
 		}
+		// (and the road bridges: one taken up keeps its record with no pieces; a vehicle planned over it would drive on air)
+		for (size_t B = 0; B < CM.road_bridges.size(); ++B) { Sig = (Sig ^ (uint64(CM.road_bridges[B].pieces) << 3) ^ uint64(B)) * 1099511628211ull; }
 		if (Sig != CurvesSig)
 		{
 			const bool bFirst = CurvesSig == 0;
@@ -1494,9 +1496,22 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 			int32 Refilled = 0;
 			if (!bFirst)
 			{
-				for (FCar& Car : Cars)
+				const auto BridgeGone = [&CM](const FStep& St) { return St.Bridge != 0 && (St.Bridge > CM.road_bridges.size() || CM.road_bridges[St.Bridge - 1u].pieces == 0); };
+				for (int32 I = 0; I < Cars.Num(); ++I)
 				{
-					if (Car.Path.Num() == 0) { continue; }
+					FCar& Car = Cars[I];
+					if (Car.Path.Num() == 0 || Car.State == ECar::Parked) { continue; }
+					if (BridgeGone(Car.Path[0]))
+					{
+						// on a bridge that was taken up: it starts again somewhere out of sight
+						if (Car.BoxTile != INDEX_NONE) { if (FJunctionBox* B = Boxes.Find(Car.BoxTile)) { B->Waiting.Remove(I); B->Inside.Remove(I); } Car.BoxTile = INDEX_NONE; Car.bGranted = false; }
+						if (Car.Kerb != INDEX_NONE) { KerbsTaken.Remove(Car.Kerb); Car.Kerb = INDEX_NONE; }
+						Car.State = ECar::Driving; Car.Blink = 0;
+						Car.bLimbo = !Place(Car);
+						Car.Park = 1.0f;
+						continue;
+					}
+					for (int32 K = 1; K < Car.Path.Num(); ++K) { if (BridgeGone(Car.Path[K])) { Car.Path.SetNum(K); break; } }
 					for (int32 K = 0; K < Car.Path.Num(); ++K) { FillStep(Car, K); }
 					Car.S = FMath::Min(Car.S, double(Car.Path[0].Len));
 					++Refilled;

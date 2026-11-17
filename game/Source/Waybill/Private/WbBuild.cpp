@@ -1405,6 +1405,9 @@ void AWbBuild::ReadKeys()
 	// build-lead: the road's shape (one corner, or the way round) is a named choice the interface toggles (W:
 	// ToggleRoadShape), no longer a hidden Shift; without the interface W toggles it here.
 	if (!bUiOn && State.Tool == EWbBuildTool::Road && PC->WasInputKeyJustPressed(EKeys::B)) { ToggleRoadShape(); }
+	// night5 roads tool: one build-tool model (drag, see it and its price, release or Enter builds, Esc cancels): Enter
+	// during a road drag builds what the preview shows when it can be built (a refused one keeps Enter for its fix).
+	if (State.Tool == EWbBuildTool::Road && State.bDragging && State.bOk && PC->WasInputKeyJustPressed(EKeys::Enter)) { bRoadEnter = true; }
 	if (bUiOn) { return; }
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) && State.Tool != EWbBuildTool::None) { Cancel(); }
 	// A right click (not a right drag, which turns the camera) puts the drag or the tool away.
@@ -1594,6 +1597,25 @@ void AWbBuild::Tick(float DeltaTime)
 		State.PointerMap = Land;
 	}
 
+	// night5 roads tool: with the road tool in hand, a right drag that starts on a road takes the road up along the drag
+	// (the same drag, preview and price as building; the right button is the tool's for it, not the view's turn).
+	{
+		const bool bRightNow = PC->IsInputKeyDown(EKeys::RightMouseButton);
+		if (bRoadRemoveDrag && ((!bRightNow && !bWasDown) || State.Tool != EWbBuildTool::Road)) { bRoadRemoveDrag = false; }   // over (its release was handled)
+		if (State.Tool == EWbBuildTool::Road && bRightNow && !bRoadRightWas && !State.bDragging && !bDown && State.bPointerOnLand)
+		{
+			const std::shared_ptr<const wb::Snapshot> RSnap = Sim->Snapshot();
+			bool bOnRoad = false;
+			if (RSnap && RSnap->map)
+			{
+				const FIntPoint RT(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
+				SnapToRoad(RSnap->map->map, FVector2D(State.PointerMap.X, State.PointerMap.Y), RT, FMath::Clamp(MetresPerPixel() * 16.0, 5.0, 40.0), bOnRoad);
+			}
+			bRoadRemoveDrag = bOnRoad;
+		}
+		if (bRoadRemoveDrag) { bDown = bRightNow; }
+		bRoadRightWas = bRightNow;
+	}
 	const bool bPressed = bDown && !bWasDown, bReleased = !bDown && bWasDown;
 	UpdateRibbon();
 	// build-lead: contours still to fill in round the plan or the pointer: the ghost again this frame (cheap with them cached).
@@ -1697,6 +1719,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		State.bDragging = State.Tool != EWbBuildTool::Depot && !bRoadPlace && State.Tool != EWbBuildTool::Lock && State.Tool != EWbBuildTool::Shipyard && State.Tool != EWbBuildTool::Airport;
 		StartNode = FIntPoint(Node.hx, Node.hy);
 		StartTile = State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
+		if (bRoadRemoveDrag) { bool bOnRoad = false; StartTile = SnapToRoad(Map, PointerXY, Tile, FMath::Clamp(MetresPerPixel() * 16.0, 5.0, 40.0), bOnRoad); }   // night5 roads tool
 		PlannedTo = FIntPoint(MIN_int32, 0);
 		State.EndNudge = 0;   // build-lead: a new drag starts at the tool's own heights
 		bBuyHouses = false;   // and buys nothing until the player takes that fix
@@ -1727,6 +1750,40 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				if (Score < BestScore) { BestScore = Score; Best = N; }
 			}
 			if (Best != StartNode) { StartNode = Best; bDirty = true; }
+		}
+	}
+	// night5 roads tool: a road drag that starts on a road leaves the road's tile by the edge that suits the way it goes,
+	// so a side road leaves square (a T with straight arms). From the road's own node it had to start with a 45 degree
+	// piece through the junction, which the layout rules refuse (the drag drew a paved square at the junction).
+	if (State.Tool == EWbBuildTool::Road && State.bDragging && bStartOnTrack && !bRoadRemoveDrag)
+	{
+		if (bPressed) { RoadPressNode = StartNode; }
+		const FVector2D Dir = FVector2D(State.PointerMap.X, State.PointerMap.Y) - PressMap;
+		if (Dir.Size() > 6.0)
+		{
+			// The road tile at the node it snapped to (of the two tiles that share the node, the one with road nearest the press).
+			const FIntPoint SN = RoadPressNode;
+			const bool bNS = (SN.X & 1) != 0;   // a south or north edge's node
+			const FIntPoint TA = bNS ? FIntPoint((SN.X - 1) / 2, SN.Y / 2 - 1) : FIntPoint(SN.X / 2 - 1, (SN.Y - 1) / 2);
+			const FIntPoint TB = bNS ? FIntPoint((SN.X - 1) / 2, SN.Y / 2) : FIntPoint(SN.X / 2, (SN.Y - 1) / 2);
+			const auto Dist = [this](const FIntPoint& Q) { return FVector2D::Distance(FVector2D(Q.X * 8.0 + 4.0, Q.Y * 8.0 + 4.0), PressMap); };
+			const bool bA = HasRoad(Map, TA.X, TA.Y), bB = HasRoad(Map, TB.X, TB.Y);
+			if (bA || bB)
+			{
+				const FIntPoint T = bA && bB ? (Dist(TA) <= Dist(TB) ? TA : TB) : bA ? TA : TB;
+				const FVector2D U = Dir.GetSafeNormal(), From(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0);
+				FIntPoint Best = StartNode;
+				double BestScore = 1e18;
+				for (int32 E = 0; E < 4; ++E)
+				{
+					const FIntPoint N(2 * T.X + wb::kEdgeHx[E], 2 * T.Y + wb::kEdgeHy[E]);
+					const FVector2D Off = NodeXY(N.X, N.Y) - From;
+					const double Along = FVector2D::DotProduct(Off, U), Across = FMath::Abs(Off.X * U.Y - Off.Y * U.X);
+					const double Score = Across - Along;   // the edge the way it goes (the road's tile is the junction)
+					if (Score < BestScore) { BestScore = Score; Best = N; }
+				}
+				if (Best != StartNode) { StartNode = Best; bDirty = true; }
+			}
 		}
 	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
@@ -1954,6 +2011,14 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Data->bRemove = true;
 			bHave = true;
 		}
+		else if (State.Tool == EWbBuildTool::Road && bRoadRemoveDrag && State.bDragging && StartTile != Tile && Map.has_tile(StartTile.X, StartTile.Y) && HasRoad(Map, StartTile.X, StartTile.Y))
+		{
+			// night5 roads tool: the right drag takes the road along it up (as the remove tool's drag that starts on a road).
+			Data->Command = Sim->DragRoadRemove(Map, StartTile.X, StartTile.Y, Tile.X, Tile.Y);
+			Data->bRemove = true;
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Road && bRoadRemoveDrag) {}   // (a right press that has not moved off its tile: nothing yet)
 		else if (State.Tool == EWbBuildTool::Road && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
 		{
 			// build-lead: the player's dogleg in eight headings with a curve at the bend; it ends short of a house.
@@ -2436,8 +2501,12 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else { State.Hint = TEXT("Click to set the signal, or drag along the track for a row"); }
 		break;
 	// Engine A (night 3)
-	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : State.Fixes.Num() > 0 ? FString::Printf(TEXT("Enter: %s"), *State.Fixes[0].Text) : FString(TEXT("The road cannot be built like this"))) : TEXT("Drag to where the road should go"))
-		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;
+	case EWbBuildTool::Road:
+		// night5 roads tool: release or Enter builds; a refusal says the core's words for the tile it is at; a right drag takes up.
+		if (bRoadRemoveDrag) { State.Hint = State.bHasPlan ? (State.bOk ? TEXT("Release to take up the road") : TEXT("The road cannot be taken up here")) : TEXT("Drag along the road to take it up"); }
+		else { State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release or Enter to build the road, Esc to cancel") : State.Fixes.Num() > 0 ? FString::Printf(TEXT("Enter: %s"), *State.Fixes[0].Text) : State.Problems.Num() > 0 ? State.Problems[0].Text : FString(TEXT("The road cannot be built like this"))) : TEXT("Drag to where the road should go"))
+			: TEXT("Press where the road starts and drag: it joins the town's streets. A right drag along a road takes it up"); }
+		break;
 	case EWbBuildTool::RoadStop: State.Hint = State.bOk ? TEXT("Click to build the stop") : wb::part_is_drive_through(State.RoadStopKind) ? TEXT("A stop stands on a straight road") : TEXT("A bay opens onto a road beside it"); break;
 	case EWbBuildTool::RoadDepot: State.Hint = State.bOk ? TEXT("Click to build the road depot") : TEXT("A road depot opens onto a road beside it"); break;
 	case EWbBuildTool::Canal: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to dig the canal") : TEXT("The canal cannot be dug like this")) : TEXT("Drag to where the canal should go"))
@@ -2453,8 +2522,11 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	const bool bLandPaint = State.Tool == EWbBuildTool::Land && bDown && State.bPointerOnLand && Key != LastPainted && (bPressed || State.bDragging);
 	const bool bClickTool = State.Tool == EWbBuildTool::Depot || State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot
 		|| State.Tool == EWbBuildTool::Lock || State.Tool == EWbBuildTool::Shipyard || State.Tool == EWbBuildTool::Airport;
-	const bool bSubmit = bLandPaint || (bClickTool && bPressed) || (!bClickTool && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging);
-	if (bReleased) { State.bDragging = false; }
+	// night5 roads tool: Enter mid-drag builds the road as a release would; the drag ends there (the button's release does nothing).
+	const bool bEnterRoad = bRoadEnter && State.Tool == EWbBuildTool::Road && State.bDragging;
+	bRoadEnter = false;
+	const bool bSubmit = bLandPaint || (bClickTool && bPressed) || (!bClickTool && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging) || bEnterRoad;
+	if (bReleased || bEnterRoad) { State.bDragging = false; }
 	if (bSubmit)
 	{
 		if (Plan.IsValid() && State.bOk)
@@ -2548,6 +2620,7 @@ void AWbBuild::LaunchTrackPlan(const FWbTrackAsk& Ask, uint64 Key)
 
 void AWbBuild::ApplyFix(int32 Index)
 {
+	if (State.Tool == EWbBuildTool::Road && State.bDragging && State.bOk && Plan.IsValid()) { bRoadEnter = true; return; }   // night5 roads tool: Enter builds
 	if (!Plan.IsValid() || !Plan->FixAsks.IsValidIndex(Index)) { return; }
 	const FWbTrackAsk A = Plan->FixAsks[Index];
 	State.bBendLate = A.bBendLate;

@@ -1447,6 +1447,9 @@ void road_plan_parts(const World& w, const Command& c, std::size_t n_items, cons
     }
 }
 
+// Set while an interchange lays its slip roads: its one fixed layout is the rule there (docs/mechanics/14 section 9).
+thread_local bool g_road_layout_exempt = false;
+
 void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
     const Map& m = w.map;
     std::vector<RoadItem> items;
@@ -1621,6 +1624,31 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         tc.after.forest_density = 0;
         ch.push_back(tc);
     }
+    // The layout rules (docs/mechanics/14 section 9): no paved squares, junctions apart, a junction's arms straight on
+    // for a tile. A player's road only (the map maker and the road authority tidy their own); a break that was there
+    // before stays allowed, so old maps can still be built on beside it.
+    if (!motorway && c.company < kMaxCompanies && !w.defer_yards && !g_road_layout_exempt && !ch.empty()) {
+        std::vector<std::pair<u32, u16>> after;
+        after.reserve(ch.size());
+        for (const TileChange& tc : ch) after.emplace_back(tc.index, tc.after.road);
+        std::sort(after.begin(), after.end());
+        const auto road_after = [&](i32 qx, i32 qy) -> u16 {
+            if (!m.has_tile(qx, qy)) return 0;
+            const u32 qi = m.tile_index(qx, qy);
+            const auto it = std::lower_bound(after.begin(), after.end(), std::make_pair(qi, static_cast<u16>(0)));
+            return it != after.end() && it->first == qi ? it->second : m.tile_at(qi).road;
+        };
+        const auto road_before = [&](i32 qx, i32 qy) -> u16 { return m.has_tile(qx, qy) ? m.tile(qx, qy).road : static_cast<u16>(0); };
+        for (const TileChange& tc : ch) {
+            const i32 x = m.tile_x(tc.index), y = m.tile_y(tc.index);
+            const RoadLayout l = road_layout_at(road_after, x, y);
+            if (l == RoadLayout::Ok || road_layout_at(road_before, x, y) != RoadLayout::Ok) continue;
+            i32 at = -1;
+            for (std::size_t k = 0; k < plan.items.size(); ++k)
+                if (plan.items[k].x == x && plan.items[k].y == y) at = static_cast<i32>(k);
+            problem(plan, l == RoadLayout::Square ? Err::RoadSquare : (l == RoadLayout::JunctionsTouch ? Err::RoadJunctionsTouch : Err::RoadJunctionBend), x, y, at);
+        }
+    }
     // A motorway's corridor: the tiles within kCorridorMm of its centre line (docs/core/api.md 24.6).
     if (motorway) {
         std::vector<u32> path_tiles;
@@ -1738,9 +1766,17 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
     finish(w, c, plan);
     if (exec && plan.ok() && (!ch.empty() || !bridges.empty())) {
         for (const TrackCurve& cv : curves) { // (they apply as the tiles change: apply_changes rebuilds them)
+            // In place where one is there already: a vehicle's step names its curve by index (night 5: an erase moved
+            // every later curve down one, and vehicles were drawn on another curve far away, in a field).
             std::vector<TrackCurve>& v = w.map.road_curves;
-            v.erase(std::remove_if(v.begin(), v.end(), [&](const TrackCurve& o) { return o.hx == cv.hx && o.hy == cv.hy; }), v.end());
-            v.push_back(cv);
+            bool replaced = false;
+            for (TrackCurve& o : v)
+                if (o.hx == cv.hx && o.hy == cv.hy) {
+                    if (!replaced) o = cv;
+                    else o.radius_mm = 0; // (a second record at the corner: kept as a hole, its index unmoved)
+                    replaced = true;
+                }
+            if (!replaced) v.push_back(cv);
         }
         for (const RoadBridge& b : bridges) w.map.road_bridges.push_back(b);
         if (!bridges.empty()) w.map.rebuild_road_bridges();
@@ -2367,8 +2403,14 @@ void plan_set_curve(World& w, const Command& c, bool exec, Plan& plan) {
     cv.radius_mm = c.a[4];
     if (!exec) return;
     std::vector<TrackCurve>& v = w.map.road_curves;
-    v.erase(std::remove_if(v.begin(), v.end(), [&](const TrackCurve& o) { return o.hx == cv.hx && o.hy == cv.hy; }), v.end());
-    if (cv.radius_mm > 0) v.push_back(cv);
+    bool replaced = false;
+    for (TrackCurve& o : v) // in place, a removed one kept as a hole of radius 0 (indices never move: vehicles' steps name them)
+        if (o.hx == cv.hx && o.hy == cv.hy) {
+            if (!replaced) o = cv;
+            else o.radius_mm = 0;
+            replaced = true;
+        }
+    if (!replaced && cv.radius_mm > 0) v.push_back(cv);
     w.map.rebuild_road_curves();
     ++w.land_revision;
     road_vehicles_on_road_change(w);
@@ -2448,10 +2490,20 @@ void auto_interchanges(World& w, const tool::RoadRoute& rr) {
                             if (tx < 0 || d < td) tx = x, ty = y, td = d;
                         }
                     if (tx >= 0 && td > 1) {
-                        // to the edge of that street's tile facing the way it comes
-                        const i32 ex = from.hx / 2 < tx ? 2 * tx : (from.hx / 2 > tx ? 2 * tx + 2 : 2 * tx + 1);
-                        const i32 ey = ex == 2 * tx + 1 ? (from.hy / 2 < ty ? 2 * ty : 2 * ty + 2) : 2 * ty + 1;
-                        ok = authority_does(w, tool::road_polyline(w.map, {{from.hx * kHalfTileMm, from.hy * kHalfTileMm}, {ex * kHalfTileMm, ey * kHalfTileMm}}, ro), plan_build_road);
+                        // Night 5: by the routed tool from the crossing road's end tile, which takes the roads that are
+                        // there where they lead the way (a straight polyline ran beside them, two roads side by side).
+                        const bool at_a = from.hx == a.hx && from.hy == a.hy;
+                        const i32 fx = at_a ? cx - lx * kAcross : cx + lx * kAcross, fy = at_a ? cy - ly * kAcross : cy + ly * kAcross;
+                        tool::RoadDragOptions rj = ro;
+                        rj.route = true;
+                        rj.curve_radius_m = -1;
+                        ok = authority_does(w, tool::drag_road(w.map, fx, fy, tx, ty, rj), plan_build_road);
+                        if (!ok) {
+                            // to the edge of that street's tile facing the way it comes (as before)
+                            const i32 ex = from.hx / 2 < tx ? 2 * tx : (from.hx / 2 > tx ? 2 * tx + 2 : 2 * tx + 1);
+                            const i32 ey = ex == 2 * tx + 1 ? (from.hy / 2 < ty ? 2 * ty : 2 * ty + 2) : 2 * ty + 1;
+                            ok = authority_does(w, tool::road_polyline(w.map, {{from.hx * kHalfTileMm, from.hy * kHalfTileMm}, {ex * kHalfTileMm, ey * kHalfTileMm}}, ro), plan_build_road);
+                        }
                     }
                 }
                 if (ok && authority_does(w, cmd::build_interchange(n.hx, n.hy, h), plan_interchange)) served.push_back(town);
@@ -2626,7 +2678,11 @@ void plan_interchange(World& w, const Command& c, bool exec, Plan& plan) {
         off.link.lane_b_mm = kRoadLaneMm;
         // the slip road: along its line, then a diagonal out to the crossing road (d - 3 tiles further out)
         const i32 delta = d - kSlipOffsetTiles;
-        off.pts = {node_mm(off.link.bx, off.link.by), node_mm(back_x - dir * delta * ux - sg * delta * lx, back_y - dir * delta * uy - sg * delta * ly), node_mm(back_x, back_y)};
+        // (night 5: its last two tiles run straight into the crossing road, so the slip meets it square: docs/mechanics/14 section 9)
+        if (delta == 0) off.pts = {node_mm(off.link.bx, off.link.by), node_mm(back_x, back_y)};
+        else
+            off.pts = {node_mm(off.link.bx, off.link.by), node_mm(back_x - dir * (delta + 2) * ux - sg * delta * lx, back_y - dir * (delta + 2) * uy - sg * delta * ly),
+                       node_mm(back_x - dir * 2 * ux, back_y - dir * 2 * uy), node_mm(back_x, back_y)};
         slips.push_back(off);
         Slip on;
         on.link.ax = hx + dir * kLinkNear * ux + sg * kSlipOffsetTiles * lx;
@@ -2642,7 +2698,10 @@ void plan_interchange(World& w, const Command& c, bool exec, Plan& plan) {
         on.link.heading = travel;
         on.link.lane_a_mm = kRoadLaneMm;
         on.link.lane_b_mm = motorway_lane_offset_mm(gen, 0);
-        on.pts = {node_mm(fore_x, fore_y), node_mm(fore_x + dir * delta * ux - sg * delta * lx, fore_y + dir * delta * uy - sg * delta * ly), node_mm(on.link.ax, on.link.ay)};
+        if (delta == 0) on.pts = {node_mm(fore_x, fore_y), node_mm(on.link.ax, on.link.ay)};
+        else
+            on.pts = {node_mm(fore_x, fore_y), node_mm(fore_x + dir * 2 * ux, fore_y + dir * 2 * uy),
+                      node_mm(fore_x + dir * (delta + 2) * ux - sg * delta * lx, fore_y + dir * (delta + 2) * uy - sg * delta * ly), node_mm(on.link.ax, on.link.ay)};
         slips.push_back(on);
     }
     std::vector<Command> builds;
@@ -2654,7 +2713,9 @@ void plan_interchange(World& w, const Command& c, bool exec, Plan& plan) {
         Command b = tool::road_polyline(m, slips[i].pts, opt);
         b.company = c.company;
         Plan bp;
+        g_road_layout_exempt = true; // (the interchange is the one fixed layout where slips meet the crossing road)
         plan_build_road(w, b, false, bp);
+        g_road_layout_exempt = false;
         for (const PlanProblem& pr : bp.problems) plan.problems.push_back(pr);
         plan.cost += bp.cost;
         plan.cost_track += bp.cost_track;
@@ -2667,10 +2728,12 @@ void plan_interchange(World& w, const Command& c, bool exec, Plan& plan) {
     }
     finish(w, c, plan);
     if (!exec || !plan.ok()) return;
+    g_road_layout_exempt = true;
     for (const Command& b : builds) {
         Plan bp;
         plan_build_road(w, b, true, bp);
     }
+    g_road_layout_exempt = false;
     for (const Slip& sl : slips) w.map.road_links.push_back(sl.link);
     w.map.rebuild_road_links();
     road_vehicles_on_road_change(w);

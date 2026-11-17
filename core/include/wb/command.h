@@ -275,6 +275,10 @@ enum class Err : u16 {
     // Turning round (docs/mechanics/03)
     CannotTurn,          // the train is in a depot, a wreck, already changing ends or still coming out of its depot
     OneWayBehind,        // a signal behind it lets trains pass one way only, towards it (x, y its tile)
+    // Road layout rules (docs/mechanics/14 section 9)
+    RoadSquare,          // four road tiles in a 2 x 2: they would draw as a paved square
+    RoadJunctionsTouch,  // two junctions joined arm to arm
+    RoadJunctionBend,    // a junction's arm bends (or turns 45 degrees) at once: it runs straight on for a tile first
     Count
 };
 

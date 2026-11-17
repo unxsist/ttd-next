@@ -359,6 +359,9 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
                " m at this gradient. Make the route longer, or start or end it at a level it can reach.";
     case Err::MotorwayInTheWay: return "A motorway runs here, with its verges and banks: nothing crosses it on the level. Take the road or the railway over it on a bridge, or join the motorway at an interchange.";
     case Err::MotorwayJunction: return "A motorway has no junctions on the level and no sharp corners: join it at an interchange, and bend it on a wide curve (400 m or more).";
+    case Err::RoadSquare: return "Roads here would meet in a paved square. Keep a plot between two roads side by side.";
+    case Err::RoadJunctionsTouch: return "Two junctions would touch. Leave at least one tile of road between junctions.";
+    case Err::RoadJunctionBend: return "A junction's arms run straight on for a tile. Bend the road a tile further out.";
     // Water (docs/core/api.md 22.8)
     case Err::CanalLandTooHigh:
         return "The land here is " + num(n1) + " m above the canal's banks, and a cutting can be at most " + num(n2) + " m deep. A lock would lift the canal, or lead it round lower ground.";

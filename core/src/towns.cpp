@@ -1538,6 +1538,24 @@ bool extend_street(World& w, u32 slot) {
             if (done >= 6) break;
         }
     }
+    // Night 5 (docs/mechanics/14 section 9): a street that would make a paved square, two touching junctions or a bend
+    // at a junction is not grown.
+    cands.erase(std::remove_if(cands.begin(), cands.end(),
+                               [&](const Cand& c) {
+                                   const int bk = opposite_edge(static_cast<Edge>(c.e));
+                                   const i32 fx = c.x + kEdgeDx[bk], fy = c.y + kEdgeDy[bk], bx = c.x + kEdgeDx[c.e], by = c.y + kEdgeDy[c.e];
+                                   const auto after = [&](i32 qx, i32 qy) -> u16 {
+                                       if (!m.has_tile(qx, qy)) return 0;
+                                       const u16 r = m.tile(qx, qy).road;
+                                       if (qx == c.x && qy == c.y) return make_road(kRoadStreet, (1 << bk) | (c.join ? 1 << c.e : 0), kSurfaceTarmac);
+                                       if (qx == fx && qy == fy) return static_cast<u16>(r | (1u << c.e));
+                                       if (c.join && qx == bx && qy == by) return static_cast<u16>(r | (1u << bk));
+                                       return r;
+                                   };
+                                   return road_layout_at(after, c.x, c.y) != RoadLayout::Ok || road_layout_at(after, fx, fy) != RoadLayout::Ok ||
+                                          (c.join && road_layout_at(after, bx, by) != RoadLayout::Ok);
+                               }),
+                cands.end());
     if (cands.empty()) return false;
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : (a.x != b.x ? a.x < b.x : a.e < b.e)); });
     // A join goes first (the nearest); otherwise one of the best six.
@@ -1597,6 +1615,23 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         const u8 cls = road_class(p.road);
         const u16 road = make_road(cls, edges, max_of<u8>(road_surface(p.road), era_surface(w, cls, true)));
         if (!road_track_compatible(road, tile.track)) continue;
+        { // night 5: the layout rules (docs/mechanics/14 section 9); a planned street that would break them is given up
+            const auto after = [&](i32 qx, i32 qy) -> u16 {
+                if (!m.has_tile(qx, qy)) return 0;
+                if (qx == p.x && qy == p.y) return road;
+                const u16 r = m.tile(qx, qy).road;
+                for (int e = 0; e < 4; ++e)
+                    if ((edges & (1u << e)) != 0 && qx == p.x + kEdgeDx[e] && qy == p.y + kEdgeDy[e]) return static_cast<u16>(r | (1u << opposite_edge(static_cast<Edge>(e))));
+                return r;
+            };
+            bool fits = road_layout_at(after, p.x, p.y) == RoadLayout::Ok;
+            for (int e = 0; e < 4 && fits; ++e)
+                if ((edges & (1u << e)) != 0) fits = road_layout_at(after, p.x + kEdgeDx[e], p.y + kEdgeDy[e]) == RoadLayout::Ok;
+            if (!fits) {
+                p.opened = true;
+                continue;
+            }
+        }
         for (int e = 0; e < 4; ++e) {
             if ((edges & (1u << e)) == 0) continue;
             Tile& nb = w.map.tile(p.x + kEdgeDx[e], p.y + kEdgeDy[e]);

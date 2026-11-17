@@ -32,6 +32,7 @@ public:
 	static inline double DetailCell = 2.0;   // big maps and memory: 4 m past 8 km, 8 m past 16 km (Build)
 	static inline bool bNarrowBanks = true;  // water: on coarse cells the land beside narrow water keeps its own shore distance (water.narrow_banks)
 	static inline bool bDryLift = true;      // water: dry land stands above the water's sheet (tune water.dry_lift, read in Build)
+	static inline bool bSmoothShore = true;  // water (night 5): the shoreline from the tiles' smoothed outline, on every cell size (water.smooth_shore)
 	static inline double DetailSize = 1536.0;
 	static inline int32 DetailN = 768;
 	/**
@@ -43,6 +44,7 @@ public:
 	void Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> InCoreHeight = nullptr);
 	/** After corner heights, water or flat flags changed inside a tile rectangle. */
 	void RebuildMasks();
+	void SmoothShore(const TArray<uint8>& Wet, int32 N);   // water (night 5): ShoreSD from the smoothed outline (bSmoothShore)
 	/**
 	 * rail (building): after the flat flags of the tiles in [X0..X1] x [Y0..Y1] changed (track was laid or
 	 * lifted) and nothing else: only the flat weights round those tiles are worked out again.

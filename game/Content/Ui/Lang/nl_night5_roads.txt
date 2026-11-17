@@ -1,0 +1,54 @@
+# Dutch, night 5 (roads tool): the road tool's new lines and the layout rules' why-not sentences. Pairs of lines:
+# en: the English as the game writes it, nl: the Dutch. {1} .. {9} stand for any text.
+
+# The road tool's hint line
+en: Release or Enter to build the road, Esc to cancel
+nl: Laat los of druk Enter om de weg te bouwen, Esc om te stoppen
+
+en: Press where the road starts and drag: it joins the town's streets. A right drag along a road takes it up
+nl: Druk waar de weg begint en sleep: hij sluit aan op de straten. Rechts slepen langs een weg breekt hem op
+
+en: Release to take up the road
+nl: Laat los om de weg op te breken
+
+en: The road cannot be taken up here
+nl: De weg kan hier niet opgebroken worden
+
+en: Drag along the road to take it up
+nl: Sleep langs de weg om hem op te breken
+
+# The fixes the road tool offers (the shape's name inside the line)
+en: Slant first builds it · {1}
+nl: Eerst schuin bouwt het · {1}
+
+en: Straight first builds it · {1}
+nl: Eerst rechtdoor bouwt het · {1}
+
+# The layout rules (core: present_why.cpp, command.cpp)
+en: Roads here would meet in a paved square. Keep a plot between two roads side by side.
+nl: Hier zouden wegen samenkomen tot een geplaveid plein. Laat een kavel vrij tussen twee wegen naast elkaar.
+
+en: Two junctions would touch. Leave at least one tile of road between junctions.
+nl: Twee kruispunten zouden elkaar raken. Laat minstens één tegel weg tussen kruispunten.
+
+en: A junction's arms run straight on for a tile. Bend the road a tile further out.
+nl: De armen van een kruispunt lopen een tegel rechtdoor. Buig de weg een tegel verderop.
+
+en: the roads would meet in a paved square
+nl: de wegen zouden samenkomen tot een geplaveid plein
+
+en: two junctions would touch
+nl: twee kruispunten zouden elkaar raken
+
+en: a junction's arm must run straight on for a tile
+nl: de arm van een kruispunt moet een tegel rechtdoor lopen
+
+# The tag at the refused tile shows the first sentence
+en: Roads here would meet in a paved square.
+nl: Hier zouden wegen samenkomen tot een geplaveid plein.
+
+en: Two junctions would touch.
+nl: Twee kruispunten zouden elkaar raken.
+
+en: A junction's arms run straight on for a tile.
+nl: De armen van een kruispunt lopen een tegel rechtdoor.

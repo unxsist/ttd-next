@@ -167,6 +167,9 @@ public:
 	static void RoadFillStep(const wb::Map& Map, const wb::RoadStep* Prev, wb::RoadStep& Step, const wb::RoadStep* Next, wb::i32 LaneMm);
 	static bool RoadMovementsConflict(wb::u16 Road, wb::u8 EntryA, wb::u8 ExitA, wb::u8 EntryB, wb::u8 ExitB);
 	static double RoadLaneOffsetM(wb::u8 Surface, wb::u8 Cls, wb::i32 Year);
+	// night5 roads tool: a junction's kind (0 none, 1 small, 2 lights, 3 roundabout) and a roundabout step's lane length (-1: not one)
+	static wb::i32 RoadJunctionKind(const wb::Map& Map, wb::i32 X, wb::i32 Y);
+	static double RoadRoundaboutLenM(const wb::Map& Map, const wb::RoadStep& Step, double LaneM);
 #endif
 #ifdef WB_HAVE_ROAD_POSE
 	static void PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out);

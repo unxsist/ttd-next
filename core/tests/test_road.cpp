@@ -487,9 +487,15 @@ WB_TEST(junction_kinds_and_the_layout_rules) {
     w.companies[0].unlimited = true;
     tool::RoadDragOptions main_road;
     main_road.cls = kRoadMain;
-    // A main road north to south across the game's road at (30, kRow): a crossroads of a main road with lights.
+    // A main road north to south across the game's street at (30, kRow): the street gives way.
     WB_MUST(w, tool::drag_road(w.map, 30, 2, 30, 30, main_road));
-    std::printf("  game road class %d; crossroads kind %d\n", road_class(w.map.tile(20, kRow).road), static_cast<int>(road_junction_kind(w.map, 30, kRow)));
+    WB_EXPECT(road_junction_kind(w.map, 30, kRow) == RoadJunctionKind::Small);
+    // The street made a main road there too: two main roads cross. Open corners: a roundabout; a house on a corner (a
+    // town): lights.
+    WB_MUST(w, tool::drag_road(w.map, 26, kRow, 34, kRow, main_road));
+    std::printf("  game road class %d; crossroads kind %d\n", road_class(w.map.tile(30, kRow).road), static_cast<int>(road_junction_kind(w.map, 30, kRow)));
+    WB_EXPECT(road_junction_kind(w.map, 30, kRow) == RoadJunctionKind::Roundabout);
+    w.map.tile(29, kRow - 1).flags = static_cast<u8>(w.map.tile(29, kRow - 1).flags | kTileBlocked);
     WB_EXPECT(road_junction_kind(w.map, 30, kRow) == RoadJunctionKind::Lights);
     // A street off the main road (a T): small, give way.
     WB_MUST(w, tool::drag_road(w.map, 30, 24, 38, 24));

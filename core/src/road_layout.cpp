@@ -37,7 +37,7 @@ RoadJunctionKind road_junction_kind(const Map& m, i32 x, i32 y) {
     // A junction where only main roads (or an arterial) meet: a roundabout where its square is free (in the country),
     // else lights; a side road onto a main road gives way.
     const bool big = majors == n || (top >= kRoadArterial && majors >= 2);
-    if (top == kRoadMain && !big) return n == 4 && majors >= 2 ? RoadJunctionKind::Lights : RoadJunctionKind::Small;
+    if (top == kRoadMain && !big) return RoadJunctionKind::Small; // side streets give way to the main road (lights at every one were a light every 24 m)
     if (t.track == 0 && big) {
         bool room = true;
         for (u32 e = 0; e < 4 && room; ++e) {

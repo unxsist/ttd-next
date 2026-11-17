@@ -191,10 +191,10 @@ enum class RoadJunctionKind : u8 { None = 0, Small = 1, Lights = 2, Roundabout =
 // An ordinary road tile: a lane, street, main road or arterial with at least one arm (not a motorway or its corridor).
 constexpr bool road_ordinary(u16 r) { return road_class(r) >= kRoadLane && road_class(r) <= kRoadArterial && road_edges(r) != 0; }
 // The junction at tile (x, y): None when it is not one (fewer than three arms, a motorway, a bridge deck). Small when
-// only lanes and streets meet, or a side road meets a main road (T); Lights at a crossroads of a main road and at any
-// junction of an arterial; a Roundabout at a crossroads of two main roads or of an arterial whose four arms run straight
-// on for a tile and whose four corner tiles hold no road, building or station (it takes the 24 m square round the
-// junction tile: in the country; in a town the corners are built on and it has lights).
+// only lanes and streets meet, or side streets meet a main road (they give way to it); where only main roads meet (or an
+// arterial meets another main road): a Roundabout when the 24 m square round the junction tile is free (its arms run
+// straight on for a tile, its corner tiles and a T's open side hold no road, building, station or water: in the
+// country), else Lights (in a town).
 RoadJunctionKind road_junction_kind(const Map& map, i32 x, i32 y);
 // Traffic lights: a fixed cycle per junction (its phase offset from the tile), north-south first, then east-west.
 // 15 s green, 2 s amber, 1 s all red each way.

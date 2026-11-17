@@ -690,9 +690,10 @@ same parts and rules as the player.
 - **Pieces**: straight and 45 degree, as before (8.1). A diagonal road is a run of 45 degree pieces.
 - **Three junction kinds**, read from the roads round a junction tile. They are never stored, so every save (old
   ones too) has them. `road_junction_kind` in `core/src/road_layout.cpp`.
-  - *Small* (give way): only lanes and streets meet, or a side road meets a main road at a T.
-  - *Lights* (the medium junction): a crossroads where a main road runs straight through, and any junction of an
-    arterial.
+  - *Small* (give way): only lanes and streets meet, or side streets meet a main road (at a T or across it): they
+    give way to it.
+  - *Lights* (the medium junction): where only main roads meet, or an arterial meets another main road, in a town
+    (the corners built on).
   - *Roundabout*: where only main roads meet (a crossroads or a T), or an arterial meets another main road, and
     the 24 m square round the junction tile is free. Its arms run straight on for a tile, and its corner tiles
     (and a T's open side) hold no road, building, station or water. In the country that is the usual case. In a

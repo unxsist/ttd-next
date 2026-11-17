@@ -497,15 +497,95 @@ bool curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out) {
     return false;
 }
 
+namespace curve_impl {
+// A curve's smooth line in map millimetres: A to T1 straight, the arc about (cx, cy) to T2, straight on to B.
+struct ArcLine {
+    i64 ax, ay, t1x, t1y, t2x, t2y, bx, by, cx, cy, r;
+    int hin, hout;
+};
+
+i64 seg_dist(i64 x, i64 y, i64 x0, i64 y0, i64 x1, i64 y1) {
+    const i64 dx = x1 - x0;
+    const i64 dy = y1 - y0;
+    const i64 qx = x - x0;
+    const i64 qy = y - y0;
+    const i64 len2 = dx * dx + dy * dy;
+    const i64 along = qx * dx + qy * dy;
+    if (len2 == 0 || along <= 0) return isqrt64(qx * qx + qy * qy);
+    if (along >= len2) return isqrt64((x - x1) * (x - x1) + (y - y1) * (y - y1));
+    return abs_of(qx * dy - qy * dx) / max_of<i64>(1, isqrt64(len2));
+}
+
+// How far a point lies from the line (mm): the true distance, so it changes no faster than the point moves.
+i64 line_dist(const ArcLine& l, i64 x, i64 y) {
+    i64 d = min_of(seg_dist(x, y, l.ax, l.ay, l.t1x, l.t1y), seg_dist(x, y, l.t2x, l.t2y, l.bx, l.by));
+    // On the arc's side of both radii to its ends: the wedge of 45 degrees the arc spans.
+    if ((x - l.cx) * kUx[l.hin] + (y - l.cy) * kUy[l.hin] >= 0 && (x - l.cx) * kUx[l.hout] + (y - l.cy) * kUy[l.hout] <= 0)
+        d = min_of(d, abs_of(isqrt64((x - l.cx) * (x - l.cx) + (y - l.cy) * (y - l.cy)) - l.r));
+    return d;
+}
+
+// Does any point of the square of half-size `half` round (x, y) lie within kCurveClearMm of the line? Split in
+// four while unsure; a square 0.5 m across that is unsure counts (at most 0.35 m more room).
+bool square_near(const ArcLine& l, i64 x, i64 y, i64 half) {
+    const i64 d = line_dist(l, x, y);
+    if (d <= kCurveClearMm) return true;
+    if (d > kCurveClearMm + half * 1415 / 1000 + 1) return false;
+    if (half <= 250) return true;
+    const i64 h = half / 2;
+    return square_near(l, x - h, y - h, h) || square_near(l, x + h, y - h, h) || square_near(l, x - h, y + h, h) || square_near(l, x + h, y + h, h);
+}
+} // namespace curve_impl
+
+void curve_cover(const Map& map, const TrackCurve& c, const CurveInfo& info, std::vector<u32>& out) {
+    using namespace curve_impl;
+    if (!info.ok) return;
+    ArcLine l{};
+    l.hin = c.heading;
+    l.hout = (c.heading + c.turn) & 7;
+    l.r = c.radius_mm;
+    const i64 t = l.r * kTan22Ppm / kPpm;
+    const i64 px = static_cast<i64>(c.hx) * kHalfTileMm;
+    const i64 py = static_cast<i64>(c.hy) * kHalfTileMm;
+    l.t1x = px - t * kUx[l.hin] / kPpm;
+    l.t1y = py - t * kUy[l.hin] / kPpm;
+    l.t2x = px + t * kUx[l.hout] / kPpm;
+    l.t2y = py + t * kUy[l.hout] / kPpm;
+    const int side = (l.hin + (c.turn > 0 ? 2 : 6)) & 7;
+    l.cx = l.t1x + l.r * kUx[side] / kPpm;
+    l.cy = l.t1y + l.r * kUy[side] / kPpm;
+    l.ax = static_cast<i64>(info.ahx) * kHalfTileMm;
+    l.ay = static_cast<i64>(info.ahy) * kHalfTileMm;
+    l.bx = static_cast<i64>(info.bhx) * kHalfTileMm;
+    l.by = static_cast<i64>(info.bhy) * kHalfTileMm;
+    const i64 lo_x = min_of(min_of(l.ax, l.bx), px) - kCurveClearMm;
+    const i64 hi_x = max_of(max_of(l.ax, l.bx), px) + kCurveClearMm;
+    const i64 lo_y = min_of(min_of(l.ay, l.by), py) - kCurveClearMm;
+    const i64 hi_y = max_of(max_of(l.ay, l.by), py) + kCurveClearMm;
+    const i32 x0 = static_cast<i32>(max_of<i64>(0, lo_x / kTileMm));
+    const i32 y0 = static_cast<i32>(max_of<i64>(0, lo_y / kTileMm));
+    const i32 x1 = static_cast<i32>(min_of<i64>(map.width() - 1, hi_x / kTileMm));
+    const i32 y1 = static_cast<i32>(min_of<i64>(map.height() - 1, hi_y / kTileMm));
+    for (i32 y = y0; y <= y1; ++y)
+        for (i32 x = x0; x <= x1; ++x)
+            if (square_near(l, static_cast<i64>(x) * kTileMm + kHalfTileMm, static_cast<i64>(y) * kTileMm + kHalfTileMm, kHalfTileMm)) out.push_back(map.tile_index(x, y));
+}
+
 void Map::rebuild_curves() {
     curve_info.assign(curves.size(), CurveInfo());
     curve_index.clear();
+    curve_cover_tiles.clear();
     for (std::size_t i = 0; i < curves.size(); ++i) {
         if (!curve_walk(*this, curves[i], curve_info[i])) continue;
         for (std::size_t k = 0; k < curve_info[i].pieces.size(); ++k) curve_index.push_back({ref_key(curve_info[i].pieces[k]), static_cast<u32>(i << 16 | k)});
+        if (curves[i].layer == kLayerSurface) curve_cover(*this, curves[i], curve_info[i], curve_cover_tiles);
     }
     std::sort(curve_index.begin(), curve_index.end());
+    std::sort(curve_cover_tiles.begin(), curve_cover_tiles.end());
+    curve_cover_tiles.erase(std::unique(curve_cover_tiles.begin(), curve_cover_tiles.end()), curve_cover_tiles.end());
 }
+
+bool Map::under_curve(u32 tile_index) const { return std::binary_search(curve_cover_tiles.begin(), curve_cover_tiles.end(), tile_index); }
 
 i32 curve_at(const Map& map, PieceRef r, i32* pos) {
     if (map.curve_index.empty()) return -1;

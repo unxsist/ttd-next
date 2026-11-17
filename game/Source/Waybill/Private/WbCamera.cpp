@@ -116,7 +116,7 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 		DragSide = -MouseX * MetresPerPixel;
 		DragFwd = -MouseY * MetresPerPixel / FMath::Max(FMath::Sin(FMath::DegreesToRadians(Target.Pitch)), 0.2);
 	}
-	else if (Down(EKeys::RightMouseButton))
+	else if (Down(EKeys::RightMouseButton) && !(BuildTools && BuildTools->WantsRightMouse()))   // night5 roads tool: a right drag taking up a road
 	{
 		// build-lead (night 4): faster, so a right drag turns and tilts the view in one easy movement ("slow and painful").
 		Target.Bearing += MouseX * T.F(TEXT("cam.mouse_rotate"), 0.42f);

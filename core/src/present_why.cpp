@@ -154,6 +154,8 @@ std::string why_train(const Snapshot& s, const present::TrainView& t) {
             return "Stopped in " + depot + ". Give it a line to send it out again, or sell it for " + money_text(t.value) + ".";
         case WaitReason::NoLine: return "Waiting in " + depot + ": its line needs two stations before it can set off.";
         case WaitReason::NoRoute: return "Waiting in " + depot + ": no track leads from here to its line's stations.";
+        case WaitReason::NeedsWires:
+            return "Waiting in " + depot + ": it is an electric train, and the track to its line's stations has no wires. Wire the line with the upgrade tool, or give it a steam or diesel engine.";
         case WaitReason::NoPlatform: return "Waiting in " + depot + " for a free platform at " + (next.empty() ? std::string("its first station") : next) + ".";
         default: return "Waiting in " + depot + " until " + other + " has cleared the way out.";
         }
@@ -255,7 +257,7 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::TrackInTheWay: return "Track or a building of the railway is already here.";
     case Err::WaterInTheWay: return "This is water. Only a straight bridge can cross it: cross it square, on a straight stretch of track.";
     case Err::StationInTheWay: return "A station or a depot is here. Take it away first, or build round it.";
-    case Err::TrainInTheWay: return "A train is on this track or about to use it. Wait until it has passed.";
+    case Err::TrainInTheWay: return "A train holds this track: it stands on it or has reserved it for the way ahead (also while the game is paused). Wait until it has passed, or build beside it.";
     case Err::AlreadyBuilt: return "This is already built.";
     case Err::NothingThere: return "There is nothing here to take away.";
     case Err::NotOwner: return "This belongs to another company.";
@@ -344,11 +346,22 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NotAnAirport: return "That station has no airport.";
     case Err::PlatformNotStraight: return "Platforms run north-south or east-west for now: use the straight station ground beside the town, or lay a straight run for it.";
     case Err::PlatformOnCurve: return "A wide curve runs here: a platform stands on straight track. Put it before or after the curve.";
+    case Err::KinkTooClose:
+        return n2 != 0 ? "Too sharp: two kinks here turn the same way within " + num(n1) + " pieces, a corner trains cannot take. Turn on a curve (wider drag), or leave more straight between them."
+                       : "Two kinks too close: leave at least " + num(n1) + " pieces of straight between them.";
+    case Err::RoadNeedsBridge:
+        return "A road is in the way, and there is no room to bridge it here: a bridge needs about " + num(n1) +
+               " m of straight track on each side to climb over it. Start further back, or hold Alt for a level crossing.";
+    case Err::CannotTurn: return "It cannot turn round now: it is in its depot, a wreck, or already changing ends.";
+    case Err::OneWayBehind: return "A signal behind the train lets trains through one way only, towards it, so it cannot turn round here. Let it run on, or add a signal for the other way.";
     case Err::ClimbTooSteep:
         return "The two ends are " + num(n1) + " m apart in height; this route can climb at most " + num(n2) +
                " m at this gradient. Make the route longer, or start or end it at a level it can reach.";
     case Err::MotorwayInTheWay: return "A motorway runs here, with its verges and banks: nothing crosses it on the level. Take the road or the railway over it on a bridge, or join the motorway at an interchange.";
     case Err::MotorwayJunction: return "A motorway has no junctions on the level and no sharp corners: join it at an interchange, and bend it on a wide curve (400 m or more).";
+    case Err::RoadSquare: return "Roads here would meet in a paved square. Keep a plot between two roads side by side.";
+    case Err::RoadJunctionsTouch: return "Two junctions would touch. Leave at least one tile of road between junctions.";
+    case Err::RoadJunctionBend: return "A junction's arms run straight on for a tile. Bend the road a tile further out.";
     // Water (docs/core/api.md 22.8)
     case Err::CanalLandTooHigh:
         return "The land here is " + num(n1) + " m above the canal's banks, and a cutting can be at most " + num(n2) + " m deep. A lock would lift the canal, or lead it round lower ground.";

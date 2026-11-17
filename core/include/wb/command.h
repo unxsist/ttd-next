@@ -85,6 +85,9 @@ enum class CmdType : u8 {
     PlanReserve = 49,    // a0 town, a1 x0, a2 y0, a3 x1, a4 y1, a5 ReserveKind. (Map making.)
     SetRail = 50,        // ext: 3 numbers per tile: x, y, layer | kind << 4. Upgrades (or takes back) the track of a
                          // tile in place: wires, relaying for high speed, a guideway. See RailItem.
+    TurnTrain = 58,      // a0 train: it brakes to a stand, changes ends and runs the other way, to its current stop if
+                         // track leads there that way, else to the first of its line's stops that it can reach
+                         // (docs/mechanics/03, "Turning round"). Refused in a depot, wrecked, or already turning
     // Aircraft and airports (docs/core/api.md 21): 140..159.
     BuildAirport = 140,  // a0 x, a1 y (south-west tile of the footprint), a2 rotation 0..3, a3 layout (index into
                          // Content::airports), a4 station: -1 join one within reach, -2 a new one, or its id
@@ -266,6 +269,16 @@ enum class Err : u16 {
     // Stations that line up (docs/core/api.md 25.12)
     PlatformNotStraight, // platforms run north-south or east-west (a diagonal, a bend or points here)
     PlatformOnCurve,     // a big curve's tiles: a platform stands on straight track clear of the curve
+    // Night 5, deterministic building (docs/mechanics/02): only commands that carry the player's rules
+    KinkTooClose,        // two 45 degree kinks closer than n1 pieces (n2 = 1: they turn the same way, a corner)
+    RoadNeedsBridge,     // the line crosses a road: no room to bridge it or tunnel under it here (n1 = metres of approach a bridge needs each side)
+    // Turning round (docs/mechanics/03)
+    CannotTurn,          // the train is in a depot, a wreck, already changing ends or still coming out of its depot
+    OneWayBehind,        // a signal behind it lets trains pass one way only, towards it (x, y its tile)
+    // Road layout rules (docs/mechanics/14 section 9)
+    RoadSquare,          // four road tiles in a 2 x 2: they would draw as a paved square
+    RoadJunctionsTouch,  // two junctions joined arm to arm
+    RoadJunctionBend,    // a junction's arm bends (or turns 45 degrees) at once: it runs straight on for a tile first
     Count
 };
 
@@ -376,6 +389,7 @@ inline Command plan_block(u32 town, i32 x0, i32 y0, i32 x1, i32 y1, i32 kind) { 
 inline Command plan_reserve(u32 town, i32 x0, i32 y0, i32 x1, i32 y1, i32 what) { return make(CmdType::PlanReserve, static_cast<i32>(town), x0, y0, x1, y1, what); }
 inline Command send_back(u32 train) { return make(CmdType::SendBack, static_cast<i32>(train)); }
 inline Command recall(u32 train) { return make(CmdType::Recall, static_cast<i32>(train)); }
+inline Command turn_train(u32 train) { return make(CmdType::TurnTrain, static_cast<i32>(train)); }
 inline Command shape_land(i32 corner_x, i32 corner_y, i32 delta, i32 size = 0) { return make(CmdType::ShapeLand, corner_x, corner_y, delta, size); }
 inline Command undo(i32 sequence = -1) { return make(CmdType::Undo, sequence); }
 // Water (docs/core/api.md 22). Canals come from wb::tool::drag_canal (wb/water.h).

@@ -204,7 +204,8 @@ enum class EWbAct : uint8
 	DeleteSave,      // Text the save's file
 	QuickLoad,       // the quick save, or the newest
 	Preview,         // List { seed }: make that county and its map picture for the new game screen (0: Marlvale)
-Quit, MainMenu
+Quit, MainMenu,
+	TurnTrain        // A vehicle id: it brakes to a stand, changes ends and runs the other way (night 5, track)
 };
 struct FWbUiAction { EWbAct Type = EWbAct::None; FString A, B, Text; TArray<int32> List; };
 
@@ -596,6 +597,7 @@ public:
 		bool bBendLate = false;          // the slant first
 		int32 Tracks = 1;                // build-lead: single (1) or double (2) track in one drag; 0: the world cannot yet
 		int32 SignalEvery = 0;           // signals laid with the track every n pieces (0 none); -1: the world cannot yet
+		int32 CurveSize = 0;             // night 5 (track): 0 the widest of three that fits, 1 tight, 2 normal, 3 wide (Shift+T)
 		FString Joins;
 		TArray<FWbToolPart> Parts;
 		TArray<FWbToolProfilePt> Profile;

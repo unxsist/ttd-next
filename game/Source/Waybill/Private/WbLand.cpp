@@ -4,6 +4,7 @@
 #include "WbTune.h"
 
 #include "wb/map.h"
+#include "wb/water.h"
 
 namespace
 {
@@ -105,6 +106,7 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	DetailCell = Size > 16384.0 ? 8.0 : Size > 8192.0 ? 4.0 : 2.0;
 	bDryLift = FWbTune::Get().F(TEXT("water.dry_lift"), 1.0f) > 0.5f;   // water (0: as before 2026-11-16, for comparisons)
 	bNarrowBanks = FWbTune::Get().F(TEXT("water.narrow_banks"), 1.0f) > 0.5f;
+	bSmoothShore = FWbTune::Get().F(TEXT("water.smooth_shore"), 1.0f) > 0.5f;
 	DetailSize = FMath::Max(1536.0, Size + 1024.0);
 	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
 	TownLawn.Reset();
@@ -223,6 +225,123 @@ namespace
 }
 // <<< rail
 
+// water (night 5, the player): the shoreline from the water's own outline, smoothed at the scale of a
+// tile on every map size. Before, the distance to the tile-shaped water was blurred by a number of cells, so its smoothing
+// grew with the cells (2 m on a county, 8 m on the 32 km region), thin water blurred away and was put back tile-shaped:
+// every river of the region drew as a staircase of 8 m steps. Now the water's cover is smoothed with a cubic B-spline a
+// tile wide (the same in metres at any cell size), the shore is where that cover is one half (a tile's diagonal staircase
+// becomes one straight line through the middle of its steps), and the distance to it is the cover's height over its slope.
+// Thin water (a brook a tile wide, its tiles touching at the corners) keeps a lower threshold, so it stays one stream.
+// Further than a few metres from the shore the distance to the tiles takes over again, so far fields read as before.
+void FWbLand::SmoothShore(const TArray<uint8>& Wet, int32 N)
+{
+	const double Cell = DetailCell;
+	// The kernel: a cubic B-spline 4 tiles wide (sigma 4.6 m), sampled at the cells, normalised.
+	const double H = 8.0;
+	const int32 R = FMath::Max(1, FMath::FloorToInt32(2.0 * H / Cell - 1e-6));
+	TArray<float> Kern;
+	Kern.SetNumUninitialized(2 * R + 1);
+	{
+		double Sum = 0.0;
+		for (int32 K = -R; K <= R; ++K)
+		{
+			const double T = FMath::Abs(K * Cell / H);
+			const double B = T < 1.0 ? (2.0 / 3.0 - T * T + 0.5 * T * T * T) : T < 2.0 ? FMath::Pow(2.0 - T, 3.0) / 6.0 : 0.0;
+			Kern[K + R] = float(B);
+			Sum += B;
+		}
+		for (float& K : Kern) { K = float(K / Sum); }
+	}
+	TArray<float> Cover, Tmp;
+	Cover.SetNumUninitialized(N * N);
+	Tmp.SetNumUninitialized(N * N);
+	ParallelFor(N, [&](int32 J)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			float S = 0.0f;
+			for (int32 K = -R; K <= R; ++K) { S += Kern[K + R] * float(Wet[J * N + FMath::Clamp(I + K, 0, N - 1)]); }
+			Tmp[J * N + I] = S;
+		}
+	});
+	ParallelFor(N, [&](int32 J)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			float S = 0.0f;
+			for (int32 K = -R; K <= R; ++K) { S += Kern[K + R] * Tmp[FMath::Clamp(J + K, 0, N - 1) * N + I]; }
+			Cover[J * N + I] = S;
+		}
+	});
+	// The threshold: one half where the water is wide (its cover reaches 1 nearby), lower by thin water whose cover peaks
+	// lower (a straight brook a tile wide 2/3, one stepping on the diagonal about 1/2), so it keeps about a tile's width.
+	const int32 MR = FMath::Max(1, FMath::RoundToInt32(H / Cell));
+	ParallelFor(N, [&](int32 J)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			float Mx = 0.0f;
+			for (int32 K = -MR; K <= MR; ++K) { Mx = FMath::Max(Mx, Cover[J * N + FMath::Clamp(I + K, 0, N - 1)]); }
+			Tmp[J * N + I] = Mx;
+		}
+	});
+	TArray<float> Peak;
+	Peak.SetNumUninitialized(N * N);
+	ParallelFor(N, [&](int32 J)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			float Mx = 0.0f;
+			for (int32 K = -MR; K <= MR; ++K) { Mx = FMath::Max(Mx, Tmp[FMath::Clamp(J + K, 0, N - 1) * N + I]); }
+			Peak[J * N + I] = Mx;
+		}
+	});
+	// The distance: (threshold - cover) / slope, near the shore; the tiles' own distance further out.
+	const TArray<float> Raw = ShoreSD;
+	const float MinSlope = 0.5f / 24.0f;   // (so at most 24 m where the cover lies flat)
+	const float Inv2C = 1.0f / float(2.0 * Cell);
+	bool bAnyMade = false;   // (built canals and locks: most maps have none)
+	for (int32 T = 0; T < Map->WaterLevel.Num() && !bAnyMade; ++T)
+	{
+		if (Map->WaterLevel[T] == FWbMapData::NoWater) { continue; }
+		const uint8 Work = Map->GroundVar[T] & wb::kWaterWorkMask;
+		bAnyMade = Work == wb::kWorkCanal || Work == wb::kWorkLock;
+	}
+	ParallelFor(N, [&](int32 J)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			const int32 K = J * N + I;
+			const float C = Cover[K];
+			const float Threshold = 0.5f * FMath::Clamp(Peak[K] / 0.85f, 0.5f, 1.0f);
+			const float GX = (Cover[J * N + FMath::Min(I + 1, N - 1)] - Cover[J * N + FMath::Max(I - 1, 0)]) * Inv2C;
+			const float GY = (Cover[FMath::Min(J + 1, N - 1) * N + I] - Cover[FMath::Max(J - 1, 0) * N + I]) * Inv2C;
+			const float Slope = FMath::Max(FMath::Sqrt(GX * GX + GY * GY), MinSlope);
+			float Est = Peak[K] < 0.05f ? 48.0f : (Threshold - C) / Slope;
+			const float A = FMath::Abs(Est), S = Est < 0.0f ? -1.0f : 1.0f;
+			const bool bAgree = (Raw[K] < 0.0f) == (Est < 0.0f);
+			const float Far = bAgree ? FMath::Abs(Raw[K]) - 2.0f : 0.0f;
+			const float W = FMath::SmoothStep(2.0f, 5.0f, A);
+			float SD = S * FMath::Max(FMath::Min(A, 6.0f), W * Far);
+			// A built canal or lock is drawn as the kit's pieces, a tile each with its copings on the tile's edges: its
+			// water keeps the tile's own shape (as before, narrow water at 0.6 of its depth), blended out over a tile round it.
+			const double X = DetailMin + (I + 0.5) * Cell, Y = DetailMin + (J + 0.5) * Cell;
+			const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+			float Made = 0.0f;
+			for (int32 DY = -1; DY <= 1 && bAnyMade && Made < 1.0f; ++DY)
+			for (int32 DX = -1; DX <= 1; ++DX)
+			{
+				const int32 NX = TX + DX, NY = TY + DY;
+				if (!Map->IsWater(NX, NY)) { continue; }
+				const uint8 Work = Map->GroundVar[Map->TileIndex(NX, NY)] & wb::kWaterWorkMask;
+				if (Work == wb::kWorkCanal || Work == wb::kWorkLock) { Made = FMath::Max(Made, (DX == 0 && DY == 0) ? 1.0f : 0.5f); }
+			}
+			if (Made > 0.0f) { SD = FMath::Lerp(SD, Raw[K] < 0.0f ? Raw[K] * 0.6f : Raw[K], Made); }
+			ShoreSD[K] = FMath::Clamp(SD, -48.0f, 48.0f);
+		}
+	});
+}
+
 void FWbLand::RebuildMasks()
 {
 	const FWbMapData& M = *Map;
@@ -307,7 +426,11 @@ void FWbLand::RebuildMasks()
 		ShoreSD[K] = FMath::Clamp(Cells * float(DetailCell), -48.0f, 48.0f);
 	}
 	const int32 Smooth = FMath::RoundToInt32(FWbTune::Get().F(TEXT("land.shore_smooth_cells"), 2.0f));
-	if (Smooth > 0)
+	if (bSmoothShore)
+	{
+		SmoothShore(Wet, N);
+	}
+	else if (Smooth > 0)
 	{
 		TArray<float> Raw = ShoreSD;
 		BoxBlur(ShoreSD, N, Smooth);
@@ -693,6 +816,17 @@ double FWbLand::Height(double X, double Y) const
 			// drawn on coarse cells keeps its width between banks that the map has at the water's own level.
 			const double Start = FMath::Lerp(2.5, 0.38, double(FlatWeight(X, Y)));
 			H = FMath::Lerp(H, FMath::Max(H, double(WZ) + FMath::Min(0.26 * (double(SD) - Start), 0.30)), Hold);
+		}
+		// water (night 5): the simulation's surface is tile-shaped by the water too: a water tile's
+		// corners are dug below its surface, so a few metres up from the smoothed shore the land still fell to the water in
+		// 8 m steps (dark facets above a straight bank). On open ground near the water the land stands at least on the bank's
+		// own profile (1 in 4 from the waterline) up to 0.9 m over the water, the height of a natural bank; higher land keeps
+		// its own height, built ground and made ground are left alone.
+		if (bSmoothShore && bShore && SD > 0.0f && double(SD) < 14.0)
+		{
+			const double Keep = EdgeFade * (1.0 - double(FlatWeight(X, Y))) * (1.0 - PadHold) * (1.0 - FMath::SmoothStep(10.0, 14.0, double(SD)));
+			const double Bank = double(WZ) + FMath::Min(-0.10 + 0.26 * double(SD), 0.90);
+			if (Keep > 0.0 && Bank > H) { H = FMath::Lerp(H, Bank, Keep); }
 		}
 		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
 		return DockFill(X, Y, Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut)));   // rail; water: DockFill

@@ -506,3 +506,60 @@ can be read without building. Auto-signals along the drag are specified in spec 
    a council penalty. Its price and penalty are in spec 08.
 6. **Bridge kind numbers** are placeholders until the art set exists; kinds must match what
    is modelled.
+
+## Night 5: deterministic building
+
+These rules apply to the player's track tool only. The map generator, the autopilot and scripted layouts call the same
+functions without them (every rule is an option of `tool::DragOptions` that the game's tool turns on), so maps and the
+balance tests do not move. Old saves load as they are: track that breaks these rules stays; only new building follows
+them.
+
+**Pieces and joints.** A line is made of straight and 45-degree diagonal pieces. At a joint it turns at most 45 degrees
+(no 90-degree turn exists at all, see 4.1). A joint that is not on a big curve is a *kink*. Two kinks must stand at
+least two pieces apart, and four pieces apart when they turn the same way: two kinks turning the same way close
+together are a 90-degree corner in a couple of tiles, which trains cannot take and which looks wrong. The plan checks
+this on the track as it would stand after the drag, including the track the drag joins, and refuses with "Too sharp:
+two kinks here turn the same way ..." (`Err::KinkTooClose`). A turnout's diverging piece is not counted where the line
+goes on straight beside it, so ladders and crossovers stay possible.
+
+**Curves in three sizes.** Where a drag turns, it turns on a big curve of one of three fixed sizes: tight, normal and
+wide. Ordinary track: 100, 200 and 400 m. A guideway: 400, 800 and 1,600 m (200 m near its stations, as before). By
+default the drag takes the widest of the three that fits between its ends; a bend with no room for the tight one keeps
+its 45-degree kink. Shift+T steps through "widest that fits", tight, normal and wide. A chosen size, and every
+guideway, gets its curve without the player drawing it: when a leg of the drag is too short for the curve's tangents
+(R x tan 22.5 degrees each side), the free end runs on along the leg until it fits, and the ghost shows the longer line.
+An end that joins track never moves.
+
+**Joining.** A drag that starts or ends within a tile of existing track joins it with points, at 45 degrees at most.
+Where the end lands on a big curve or next to one, the join moves to the nearest node one to three pieces beyond the
+curve's end, reached by the dogleg or, failing that, by a route that bends to arrive along the straight. A join never
+runs the new line along the track it joins: a drag beside a line with both ends near it is not snapped onto it.
+
+**A second track.** Ctrl-drag beside a line lays a second track one track-spacing over on the side where the drag
+began: the same straights a tile over, the parallel diagonals in the same tiles, at the line's own levels. A big curve
+keeps its tiles to itself (no other track on them), so the second track stops before a curve and goes on after it; a
+curved double line is laid as one double drag with kinks. It has no points; join it with the track tool or make a passing loop
+(a plain drag beside a line; when the loop's points cannot go in, for instance because a train has reserved the line,
+the plain drag lays the second track without them). "A train is on this track" now holds a new piece up only when a train holds (occupies or
+has reserved) a piece the new one touches or crosses: a parallel diagonal laid in a tile whose other diagonal is
+reserved goes ahead. (In the drag beside the line was snapped onto it at both ends and ran along it,
+through tiles a waiting train had reserved; that is what fired the refusal while paused.)
+
+**Depots and stations.** A depot placed beside track faces it and lays its own stub to it (a straight or one 45-degree
+piece, meeting the line at points); turning it (T) only chooses among doors that join equally well, so it can no longer
+be turned away from the line. (In the depot was joined; the train in it was electric and the line had no
+wires, which the game reported as "the track does not connect". A train held in its depot by its rail kind alone now
+says so: `WaitReason::NeedsWires`.) A station dropped on a line takes the platforms under the pointer, sized for the
+longest train that calls on that line (trains of lines that stop at the stations joined to that track), not the
+company's longest train anywhere; with no trains yet, five tiles.
+
+**Roads.** A drag across a road goes over it on a bridge (6 m clear, straight over the road tiles, ramps on the line's
+gradient) or under it in a tunnel where a hill carries it. With no room for either the drag is refused with how much
+straight a bridge needs, and the fix "A level crossing" (or Alt held) crosses it on the level, square and on flat
+ground as before. Motorways are only ever bridged.
+
+**Trains at the end of the line.** Trains turn round at a buffer stop and at the last stop of a line, and the player
+can turn a train round from its panel (see 03-train-movement.md, "Turning round").
+
+**Towns and trees.** Towns never build on track or on the tiles a big curve passes over, and laying track clears the
+trees from its tiles (see 08-town-growth.md).

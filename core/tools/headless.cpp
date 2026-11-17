@@ -10,6 +10,7 @@
 //                                                           decade by decade (docs/core/api.md 17.5)
 //   wb_headless joins <file.wbsave> --at x,y [--radius m] [--most n] [--content dir]
 //                                                           examples of every kind of road and track join near a point
+//   wb_headless tiles <file.wbsave> --box x0,y0,x1,y1    track, big curves' tiles, forest and town buildings in a box
 //   wb_headless water <file.wbsave> [--content dir]         a saved game's waterways: locks, quays, shipyards and
 //                                                           every ship with the water it floats on (map metres)
 #include <algorithm>
@@ -238,6 +239,102 @@ int main(int argc, char** argv) {
             for (std::size_t i = 0; i < kinds[k].size() && static_cast<int>(i) < most; ++i)
                 std::printf("   (%.0f, %.0f) m, %.0f m away: %s\n", kinds[k][i].x, kinds[k][i].y, kinds[k][i].d, kinds[k][i].what.c_str());
         }
+        return 0;
+    }
+    if (mode == "tiles") { // what stands on the track and under big curves (night 5): a map of a box, curves, houses
+        wb::Sim sim(content);
+        if (!sim.load_state(reinterpret_cast<const wb::u8*>(text.data()), text.size(), &err)) {
+            std::fprintf(stderr, "%s: %s\n", file.c_str(), err.c_str());
+            return 1;
+        }
+        const wb::World& w = sim.world();
+        const wb::Map& m = w.map;
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        if (const char* box = option(argc, argv, "--box"); box == nullptr || std::sscanf(box, "%d,%d,%d,%d", &x0, &y0, &x1, &y1) != 4) {
+            std::fprintf(stderr, "tiles: --box x0,y0,x1,y1\n");
+            return 2;
+        }
+        const auto house_rect = [&](const wb::MapObject& o, int& rx0, int& ry0, int& rx1, int& ry1) {
+            const wb::ObjectType& ot = content->objects[o.type];
+            const int fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w, fh = (o.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+            if (fw <= 0 || fh <= 0) return false;
+            rx0 = (o.x_mm - fw * wb::kHalfTileMm) / wb::kTileMm;
+            ry0 = (o.y_mm - fh * wb::kHalfTileMm) / wb::kTileMm;
+            rx1 = rx0 + fw - 1;
+            ry1 = ry0 + fh - 1;
+            return true;
+        };
+        std::printf("legend: # track, S station, D depot, B building, ! building under a curve's line, c under a curve's line, f forest, X forest on track or a curve\n");
+        for (int y = y1; y >= y0; --y) {
+            std::printf("%5d ", y);
+            for (int x = x0; x <= x1; ++x) {
+                if (!m.has_tile(x, y)) { std::printf(" "); continue; }
+                const wb::Tile& t = m.tile(x, y);
+                const bool under = m.under_curve(m.tile_index(x, y));
+                char ch = '.';
+                if (t.station != 0) ch = 'S';
+                else if (t.depot != 0) ch = 'D';
+                else if (t.track != 0) ch = '#';
+                else if ((t.flags & wb::kTileBlocked) != 0) ch = under ? '!' : 'B';
+                else if (under) ch = 'c';
+                if (t.forest_type != 0) ch = (ch == '.' ? 'f' : 'X');
+                std::printf("%c", ch);
+            }
+            std::printf("\n");
+        }
+        std::printf("      x from %d\n", x0);
+        static const char* const kPieceName[6] = {"NS", "EW", "NE", "SE", "SW", "NW"};
+        for (int y = y1; y >= y0; --y)
+            for (int x = x0; x <= x1; ++x) {
+                if (!m.has_tile(x, y) || m.tile(x, y).track == 0) continue;
+                std::printf("track %d,%d:", x, y);
+                for (int p = 0; p < 6; ++p)
+                    if ((m.tile(x, y).track & (1u << p)) != 0) std::printf(" %s", kPieceName[p]);
+                std::printf("\n");
+            }
+        for (std::size_t i = 0; i < m.curves.size(); ++i) {
+            const wb::TrackCurve& c = m.curves[i];
+            const wb::CurveInfo& ci = m.curve_info[i];
+            const int cx = c.hx / 2, cy = c.hy / 2;
+            if (cx < x0 - 300 || cx > x1 + 300 || cy < y0 - 300 || cy > y1 + 300) continue;
+            std::vector<wb::u32> cover;
+            wb::curve_cover(m, c, ci, cover);
+            int bare = 0;
+            for (const wb::u32 ti : cover) bare += m.tile_at(ti).track == 0 ? 1 : 0;
+            std::printf("curve %zu: layer %d heading %d turn %d corner node %d,%d (tile %d,%d) radius %d m ok %d A %d,%d B %d,%d pieces %zu cover %zu (no piece on %d)\n", i, c.layer, c.heading, c.turn, c.hx,
+                        c.hy, cx, cy, c.radius_mm / 1000, ci.ok ? 1 : 0, ci.ahx, ci.ahy, ci.bhx, ci.bhy, ci.pieces.size(), cover.size(), bare);
+        }
+        long on_track_forest = 0, on_curve_forest = 0, houses_on_curve = 0, houses_on_track = 0;
+        for (wb::u32 ti = 0; ti < m.tile_count(); ++ti) {
+            const wb::Tile& t = m.tile_at(ti);
+            if (t.forest_type == 0) continue;
+            if (t.track != 0 || t.station != 0 || t.depot != 0) ++on_track_forest;
+            else if (m.under_curve(ti)) ++on_curve_forest;
+        }
+        for (wb::u32 s = 0; s < w.towns.slot_count(); ++s) {
+            if (!w.towns.alive_at(s)) continue;
+            const wb::Town& tn = w.towns.at(s);
+            for (const wb::House& h : tn.houses) {
+                const wb::MapObject* o = m.objects.get(h.object);
+                int rx0 = 0, ry0 = 0, rx1 = 0, ry1 = 0;
+                if (o == nullptr || !house_rect(*o, rx0, ry0, rx1, ry1)) continue;
+                int under = 0, track = 0;
+                for (int yy = ry0; yy <= ry1; ++yy)
+                    for (int xx = rx0; xx <= rx1; ++xx) {
+                        if (!m.has_tile(xx, yy)) continue;
+                        under += m.under_curve(m.tile_index(xx, yy)) ? 1 : 0;
+                        track += m.tile(xx, yy).track != 0 ? 1 : 0;
+                    }
+                houses_on_curve += under > 0 ? 1 : 0;
+                houses_on_track += track > 0 ? 1 : 0;
+                const bool in_box = rx1 >= x0 && rx0 <= x1 && ry1 >= y0 && ry0 <= y1;
+                if (in_box || under > 0 || track > 0)
+                    std::printf("house %u %s town %s tiles %d,%d..%d,%d under a curve %d on track %d people %u built %d\n", h.object, content->objects[o->type].id.c_str(), tn.name.c_str(), rx0, ry0,
+                                rx1, ry1, under, track, static_cast<unsigned>(h.population), static_cast<int>(h.built));
+            }
+        }
+        std::printf("whole map: %zu curves, %zu tiles under them; forest on %ld track tiles, on %ld curve tiles; %ld town buildings under a curve, %ld on track\n", m.curves.size(),
+                    m.curve_cover_tiles.size(), on_track_forest, on_curve_forest, houses_on_curve, houses_on_track);
         return 0;
     }
     if (mode == "water") {

@@ -32,6 +32,7 @@
 #include "replay.cpp"
 #include "road.cpp"
 #include "road_geom.cpp"
+#include "road_layout.cpp"
 #include "road_save.cpp"
 #include "roadveh.cpp"
 #include "route.cpp"

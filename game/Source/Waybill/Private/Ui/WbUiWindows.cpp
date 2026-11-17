@@ -1150,6 +1150,13 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				Open(TEXT("depot"), V->DepotId.IsEmpty() ? Model.Depots[0].Id : V->DepotId);
 			}
 			Bx += W2 + 6.0f;
+			// Night 5 (track): turn it round, as in the old games: it brakes, changes ends and runs the other way.
+			if (!V->bInDepot)
+			{
+				const FWbTip T3{ TEXT("Turn around"), FString(), TEXT("It brakes to a stand, changes ends and runs the other way: to its next stop if the track leads there that way, else to the first stop of its line it can reach.") };
+				if (IconBtn(MakeId(Win.Id, 135), FWbRect(Bx, By - 1.0f, 28.0f, 28.0f), TEXT("replace"), false, &T3)) { A.Type = EWbAct::TurnTrain; }
+				Bx += 28.0f + 6.0f;
+			}
 		}
 		// Its line: another one at any time (a stopped train goes out on it).
 		float LineRowExtra = 0.0f;

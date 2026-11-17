@@ -396,6 +396,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		else if (What == TEXT("cancel")) { Build->Cancel(); }
 		else if (What == TEXT("turn")) { WbUiTurn(Build); }
 		else if (What == TEXT("tracks")) { WbUiSetTracks(Build, Ui->ToolLine.Tracks == 2 ? 1 : 2); }
+		else if (What == TEXT("curves")) { Build->CycleCurveSize(); }   // night 5 (track): Shift+T
 		else if (What == TEXT("signals"))
 		{
 			// none, every 8, every 4, every 16, none
@@ -715,6 +716,7 @@ void UWbUiSubsystem::CopyToolLine(const FWbBuildState& St)
 	L.bRoadDirect = St.bRoadDirect;
 	L.bBendLate = St.bBendLate;
 	WbUiReadTracks(St, L.Tracks, L.SignalEvery);
+	L.CurveSize = St.CurveSize;   // night 5 (track)
 	L.bOn = St.bHasPlan && (St.Parts.Num() > 0 || St.Profile.Num() > 1);
 	if (!L.bOn) { L.Parts.Reset(); L.Profile.Reset(); L.Fixes.Reset(); return; }
 	L.bPlanning = St.bPlanning;

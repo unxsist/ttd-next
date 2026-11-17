@@ -421,6 +421,12 @@ void Gen::clear_road_corridors() {
 }
 
 void Gen::finish() {
+    // The layout rules' last word (night 5, docs/mechanics/14 section 9): farm lanes and yards laid after the towns, and
+    // every place joined to the network (before the way search's cells and marks go).
+    const int rejoined = rejoin_places();
+    const i32 tidied = road_layout_tidy(w->map, 0, 0, N - 1, N - 1);
+    const i32 breaking = road_layout_breaks(w->map, 0, 0, N - 1, N - 1);
+    note("roads: places joined again at the end " + std::to_string(rejoined) + ", layout tidy at the end " + std::to_string(tidied) + ", still breaking " + std::to_string(breaking));
     // The generator's own maps go before the core rebuilds what it derives (that is the run's highest point).
     std::vector<u8>().swap(mark);
     std::vector<u8>().swap(zone);

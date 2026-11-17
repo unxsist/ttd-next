@@ -118,12 +118,12 @@ tool::Node line_with_a_stub(World& w) {
 }
 } // namespace
 
-// The track drags of the first-line smoke (first_haul_v05.txt) on Marlvale, out of Madderbridge to the river (each from where
-// the last one was released), planned as the game's track tool plans them. The second turns square off the first drag's
-// one-piece diagonal: refused before (KinkTooClose), so the line had a gap. Every one builds and the line is one line.
-// (Its later legs, round the flour mill: since the maps were made again on 17 Nov the mill stands on tiles 181..185,
-// 124..128, in the third leg's way, and that leg ends on the main road along row 130, which needs a bridge it has no room
-// for: the script's route, not the tool.)
+// The track drags of the first-line smoke (first_haul_v05.txt) on Marlvale, each from where the last one was released,
+// planned as the game's track tool plans them. The second turns square off the first drag's one-piece diagonal: refused
+// before (KinkTooClose), so the line had a gap. Its last three legs are those of
+// tools/building/night5/first_haul_n5_reroute.txt: since the maps were made again (17 Nov) a refinery stands on tiles
+// 181..185, 124..128, in the old legs' way (they went round the flour mill), and the old leg ended on the main road along
+// row 130, which needs a bridge it had no room for. Every drag builds, and it is one line from Madderbridge's platform to where Long Lingholt's begins.
 WB_TEST(track5_join_first_line_drags_on_marlvale) {
     std::string text, err;
     WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
@@ -131,7 +131,11 @@ WB_TEST(track5_join_first_line_drags_on_marlvale) {
     WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
     // Madderbridge's platform (the station drag 900,708 -> 948,708: tiles 112..118 on row 88, east-west).
     WB_MUST(w, tool::platform(w.map, 112, 88, kAxisEW, 7));
-    const i32 drags[][4] = {{952, 708, 972, 704}, {972, 704, 972, 664}, {972, 664, 1416, 652}, {1416, 652, 1420, 968}};
+    for (u32 i = 0; i < w.industries.slot_count(); ++i)
+        if (w.industries.alive_at(i) && w.industries.at(i).x >= 176 && w.industries.at(i).x <= 190 && w.industries.at(i).y >= 118 && w.industries.at(i).y <= 132)
+            std::printf("  industry %s at %d,%d\n", w.content->industries[w.industries.at(i).type].id.c_str(), w.industries.at(i).x, w.industries.at(i).y);
+    const i32 drags[][4] = {{952, 708, 972, 704},    {972, 704, 972, 664},     {972, 664, 1416, 652},   {1416, 652, 1420, 968},
+                            {1420, 968, 1452, 1108}, {1452, 1108, 1528, 1140}, {1528, 1140, 1688, 1140}};
     const tool::DragOptions o = game_options();
     tool::Node last{};
     for (const auto& d : drags) {
@@ -146,11 +150,12 @@ WB_TEST(track5_join_first_line_drags_on_marlvale) {
         WB_EXPECT(track_at(w.map, g.reached));
         last = g.reached;
     }
-    // One line from the platform to the last drag's end (by the river, north of the tunnel's portal).
+    const tool::Node lingholt = tool::nearest_node(1688000, 1140000);
+    WB_EXPECT(last.hx == lingholt.hx && last.hy == lingholt.hy);
     const PieceRef platform_end = make_ref(w.map.tile_index(118, 88), kLayerSurface, kPieceEW, 0);
     WB_EXPECT(joined(w.map, platform_end, last));
     const PieceRef b = piece_at(w.map, last);
-    std::printf("  Madderbridge to the river: %zu pieces of track\n", b != 0 ? tool::track_path(w.map, platform_end, b).size() : std::size_t(0));
+    std::printf("  Madderbridge to Long Lingholt: %zu pieces of track\n", b != 0 ? tool::track_path(w.map, platform_end, b).size() : std::size_t(0));
 }
 
 // Synthetic: a straight line ending at a node, then a drag from its end square to it (a quarter turn), left and right,

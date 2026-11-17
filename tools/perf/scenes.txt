@@ -13,3 +13,5 @@ coast1950 | C:\ttd\smoke\v04\coastal_ship.wbsave | targets/coast1950.json | path
 fb2000 | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000.shots.txt | shots
 fb2030 | C:\ttd\saves\2026-11-16.wbsave | targets/fb2030.shots.txt | shots
 fb2000t | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000t.shots.txt | shots
+fb2000s | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000s.shots.txt | shots
+fb2000ab | C:\ttd\saves\2026-11-16.wbsave | targets/fb2000ab.shots.txt | shots

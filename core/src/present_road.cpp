@@ -255,7 +255,8 @@ int step_segments(const Map& map, const RoadStep& s, double lane, KSeg* out) {
         if (rb == 2) { out[0] = KSeg{0, static_cast<double>(s.len), -1.0 / 7.5}; return 1; } // round the ring (kRbRing), clockwise
         if (rb != 0) return 0;                                                                 // onto or off it: gentle
     }
-    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok) {
+    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok && s.cpos < map.road_curve_info[s.curve - 1u].pieces.size()
+        && ref_tile(map.road_curve_info[s.curve - 1u].pieces[s.cpos]) == s.tile) { // (a step filled before the curve changed: its own piece)
         const TrackCurve& c = map.road_curves[s.curve - 1u];
         const CurveInfo& info = map.road_curve_info[s.curve - 1u];
         u32 dir = 0;
@@ -535,7 +536,8 @@ void road_lane_at(const Map& map, const Terrain* terrain, const RoadStep& s, dou
         out.z = ground_z(map, terrain, out.x, out.y);
         return;
     }
-    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok) {
+    if (s.curve != 0 && s.curve <= map.road_curves.size() && map.road_curve_info[s.curve - 1u].ok && s.cpos < map.road_curve_info[s.curve - 1u].pieces.size()
+        && ref_tile(map.road_curve_info[s.curve - 1u].pieces[s.cpos]) == s.tile) { // (a step filled before the curve changed: its own piece)
         const TrackCurve& c = map.road_curves[s.curve - 1u];
         const CurveInfo& info = map.road_curve_info[s.curve - 1u];
         u32 dir = 0;

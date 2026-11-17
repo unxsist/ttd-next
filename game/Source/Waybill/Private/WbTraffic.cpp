@@ -1731,6 +1731,27 @@ void FWbTraffic::Diagnose()
 			CurveOf, int32(St.Bridge), St.CoreTile, int32(M.tile_x(St.CoreTile)), int32(M.tile_y(St.CoreTile)),
 			Car.bLimbo ? 1 : 0, Car.Speed, Car.Path.Num());
 	}
+	// Where the lights and roundabouts are (once a map, nearest the camera first): for proof shots.
+	static int32 KindsFor = -1;
+	if (KindsFor != Net.Tiles().Num())
+	{
+		KindsFor = Net.Tiles().Num();
+		TArray<TPair<double, FIntPoint>> Found[2];
+		for (int32 I = 0; I < Net.Tiles().Num(); ++I)
+		{
+			const FWbRoadTile& T = Net.Tiles()[I];
+			if (T.Degree() < 3 || T.Class == 0) { continue; }
+			const uint8 K = JunctionKindOf(I);
+			if (K == 2 || K == 3) { Found[K - 2].Add(TPair<double, FIntPoint>(FVector2D::Distance(T.Centre(), Focus), FIntPoint(T.X, T.Y))); }
+		}
+		for (int32 K = 0; K < 2; ++K)
+		{
+			Found[K].Sort([](const TPair<double, FIntPoint>& A, const TPair<double, FIntPoint>& B) { return A.Key < B.Key; });
+			FString List;
+			for (int32 J = 0; J < FMath::Min(12, Found[K].Num()); ++J) { List += FString::Printf(TEXT(" (%d, %d)@%.0f,%.0f"), Found[K][J].Value.X, Found[K][J].Value.Y, Found[K][J].Value.X * 8.0 + 4.0, Found[K][J].Value.Y * 8.0 + 4.0); }
+			UE_LOG(LogWb, Display, TEXT("LogWb: traffic diag: %d %s, nearest:%s"), Found[K].Num(), K == 0 ? TEXT("junctions with lights") : TEXT("roundabouts"), *List);
+		}
+	}
 	int32 FSeen = 0, FOff = 0;
 	for (const FFleetCar& F : Fleet)
 	{

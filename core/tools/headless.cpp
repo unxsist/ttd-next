@@ -10,6 +10,7 @@
 //                                                           decade by decade (docs/core/api.md 17.5)
 //   wb_headless joins <file.wbsave> --at x,y [--radius m] [--most n] [--content dir]
 //                                                           examples of every kind of road and track join near a point
+//   wb_headless depots <file.wbsave> [--seconds s] [--content dir]   every train sent to a depot: which is in one soonest
 //   wb_headless water <file.wbsave> [--content dir]         a saved game's waterways: locks, quays, shipyards and
 //                                                           every ship with the water it floats on (map metres)
 #include <algorithm>
@@ -237,6 +238,45 @@ int main(int argc, char** argv) {
             std::printf("== %s: %zu\n", names[k], kinds[k].size());
             for (std::size_t i = 0; i < kinds[k].size() && static_cast<int>(i) < most; ++i)
                 std::printf("   (%.0f, %.0f) m, %.0f m away: %s\n", kinds[k][i].x, kinds[k][i].y, kinds[k][i].d, kinds[k][i].what.c_str());
+        }
+        return 0;
+    }
+    if (mode == "depots") { // trains (night 5): which train of a saved game reaches a depot soonest when sent to one (to film it going in)
+        const char* most_opt = option(argc, argv, "--seconds");
+        const int seconds = most_opt != nullptr ? std::atoi(most_opt) : 240;
+        wb::Sim probe(content);
+        if (!probe.load_state(reinterpret_cast<const wb::u8*>(text.data()), text.size(), &err)) {
+            std::fprintf(stderr, "%s: %s\n", file.c_str(), err.c_str());
+            return 1;
+        }
+        probe.step(1);
+        const std::shared_ptr<const wb::Snapshot> first = probe.snapshot();
+        for (std::size_t n = 0; n < first->trains.size(); ++n) {
+            const wb::present::TrainView& tv = first->trains[n];
+            if (tv.state == static_cast<wb::u8>(wb::TrainState::InDepot)) continue;
+            wb::Sim sim(content);
+            if (!sim.load_state(reinterpret_cast<const wb::u8*>(text.data()), text.size(), &err)) return 1;
+            sim.step(1);
+            sim.submit(wb::cmd::send_to_depot(tv.id));
+            int in_at = -1;
+            for (int t = 0; t < seconds * 30 && in_at < 0; t += 15) {
+                sim.step(15);
+                const wb::Train* tr = sim.world().trains.get(tv.id);
+                if (tr != nullptr && tr->state == wb::TrainState::InDepot) in_at = t;
+            }
+            const wb::Train* tr = sim.world().trains.get(tv.id);
+            std::printf("train index %zu (follow=%zu) id %u: %zu vehicles, %.0f m: %s", n, n + 1, tv.id, tv.vehicles.size(), tv.length_mm / 1000.0,
+                        in_at >= 0 ? "in its depot after " : "not in a depot");
+            if (in_at >= 0 && tr != nullptr) {
+                const wb::Depot* d = sim.world().depots.get(tr->depot);
+                std::printf("%.0f s, depot %s", in_at / 30.0, d != nullptr ? d->name.c_str() : "?");
+                if (d != nullptr) {
+                    const int w = sim.world().map.width();
+                    std::printf(" at (%.0f, %.0f) m", (d->tile % w) * 8.0 + 4, (d->tile / w) * 8.0 + 4);
+                }
+            }
+            std::printf("\n");
+            std::fflush(stdout);
         }
         return 0;
     }

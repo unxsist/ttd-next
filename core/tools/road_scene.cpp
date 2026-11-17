@@ -783,6 +783,15 @@ int dump(int argc, char** argv) {
             appr += l == RoadLayout::JunctionApproach;
             ++kinds[static_cast<int>(road_junction_kind(m, x, y))];
         }
+    {
+        i32 seen = 0;
+        std::printf("some square breaks:");
+        for (i32 y = 0; y < m.height(); ++y)
+            for (i32 x = 0; x < m.width(); ++x)
+                if (road_ordinary(m.tile(x, y).road) && road_layout_on(m, x, y) == RoadLayout::Square && (seen++ % 397) == 0)
+                    std::printf(" %d,%d:c%d%s", x, y, road_class(m.tile(x, y).road), m.tile(x, y).owner == 0xFF ? "" : "o");
+        std::printf("\n");
+    }
     std::printf("map %d x %d: road tiles breaking the rules: square %d, junctions touching %d, bend at a junction %d; junctions small %d, lights %d, roundabouts %d\n",
                 m.width(), m.height(), sq, touch, appr, kinds[1], kinds[2], kinds[3]);
     for (i32 y = y1; y >= y0; --y) { // north (y+) at the top

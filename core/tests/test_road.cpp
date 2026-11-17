@@ -818,7 +818,8 @@ WB_TEST(road_geometry_draws_diagonals_and_junctions_and_joins_across_chunks) {
     w.init(content, 64, 64, kLand, 3);
     // A street east-west along row 20, a diagonal one from it to the north-east, a street crossing it north to south.
     WB_MUST(w, road_along_nodes(w.map, 4, 41, {{2, 40}}));  // row 20: from x 2 to x 21 (40 half tiles)
-    WB_MUST(w, road_along_nodes(w.map, 20, 41, {{1, 30}})); // a diagonal from node (20, 41) north-east
+    WB_MUST(w, road_along_nodes(w.map, 21, 42, {{0, 2}, {1, 30}})); // north off it for two tiles (a junction's arm runs straight on), then a diagonal north-east
+    WB_MUST(w, cmd::build_road({RoadItem{10, 20, 4, false}}, kRoadStreet)); // (its arm out of the street: the T)
     WB_MUST(w, road_along_nodes(w.map, 31, 42, {{4, 10}})); // south across the street at x 15 (a crossroads), on for 9 tiles
     present::RoadGeometry all;
     present::build_road_geometry(w.map, nullptr, 0, 0, 64, 64, all);
@@ -1078,7 +1079,8 @@ WB_TEST(a_diagonal_drag_crosses_a_railway_square) {
     // A diagonal from the south-west to the north-east across the line at 45 degrees.
     tool::Node reached;
     tool::RoadDragOptions opt;
-    const Command c = tool::drag_road(w.map, tool::Node{2 * 32, 2 * 2 + 1}, tool::Node{2 * 48, 2 * 18 + 1}, opt, &reached);
+    // (night 5: it ends before the game's own road along row kRow: a diagonal across a straight road makes a paved square)
+    const Command c = tool::drag_road(w.map, tool::Node{2 * 32, 2 * 2 + 1}, tool::Node{2 * 44, 2 * 14 + 1}, opt, &reached);
     const Plan p = expect_plan_ok(w, c, "a diagonal across the railway");
     WB_MUST(w, c);
     // It crosses on one tile, square, on the level; everywhere else it is a diagonal.
@@ -1090,7 +1092,7 @@ WB_TEST(a_diagonal_drag_crosses_a_railway_square) {
         }
     std::printf("  %zu tiles, %u crossing; reached (%d, %d)\n", p.items.size(), crossings, reached.hx, reached.hy);
     WB_EXPECT_EQ(crossings, 1u);
-    WB_EXPECT(reached.hx == 96 && reached.hy == 37);
+    WB_EXPECT(reached.hx == 88 && reached.hy == 29);
 }
 
 WB_TEST(a_road_bridges_a_motorway_and_buses_climb_over_it) {

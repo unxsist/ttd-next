@@ -91,6 +91,7 @@ void Gen::build_places() {
         return -1;
     };
     const int church = ct.find_object("church_a"), inn = ct.find_object("inn_a"), school = ct.find_object("school_a"), smithy = ct.find_object("smithy_a");
+    int streets_cut = 0, tidied_all = 0;
     int houses = 0, people_all = 0, streets_all = 0, plans_all = 0, station_sites = 0, station_ends = 0, street_trees = 0, lawn_trees = 0;
     std::vector<int> fail_count(256, 0);
     // The biggest first: a village does not take a city's land.
@@ -458,8 +459,11 @@ void Gen::build_places() {
                     const int sty = in_cbd(mx, my) ? 5 : (p.rank >= 2 && rg_style_of(bmid) == kStyleTerrace ? kStyleCore : rg_style_of(bmid)); // villages had no terraces
                     // The old core is crooked (its lanes turn, on the axes); a later district now and then lies
                     // across its road rather than along it.
-                    if (sty == kStyleCore) r.frame = 0;
-                    else if (r.depth <= 1 && h3(static_cast<i64>(r.key), 7, 163) % 100 < 30) r.frame = static_cast<u8>(1 - r.frame);
+                    // Night 5: districts lie on the axes only. A diagonal district's streets are staircases of 45 degree
+                    // pieces, and where they meet the axis streets every junction is a bend at a junction (docs/mechanics/14
+                    // section 9); diagonal roads stay the country roads' and the bows' and jogs' own.
+                    (void)h3(static_cast<i64>(r.key), 7, 163);
+                    r.frame = 0;
                     i32 a0 = 1 << 30, a1 = -(1 << 30), b0 = 1 << 30, b1 = -(1 << 30);
                     for (std::size_t k = r.lo; k < r.hi; ++k) {
                         const i32 lx = static_cast<i32>(idx[k] % static_cast<u32>(g.W)) + p.x - g.E, ly = static_cast<i32>(idx[k] / static_cast<u32>(g.W)) + p.y - g.E;
@@ -530,7 +534,7 @@ void Gen::build_places() {
                     const i32 bow_d = max_of<i32>(2, min_of<i32>(oext / 5, 5));
                     // The line's place along `a` at each `b` (axis frame): straight, turned at kat, or bowed.
                     const auto line_at = [&](i32 b) -> i32 {
-                        if (kink) return b < kat ? cut : cut + ks * min_of<i32>(b - kat, oext);
+                        if (kink) return b < kat ? cut : cut + ks * min_of<i32>(b - kat, 2); // a jog: straight on again after two tiles
                         if (bow) {
                             const i32 b_lo = olo + oext / 5, b_hi = olo + oext * 4 / 5;
                             const i32 dd = min_of(min_of(b - b_lo, b_hi - b), bow_d);
@@ -676,6 +680,10 @@ void Gen::build_places() {
             }
         // ---- Lay the streets and the plan ----
         int st_tiles = 0, plan_tiles = 0;
+        std::vector<u8> had_road(GN, 0); // the roads here before the streets (the roads between places: the streets' way out)
+        for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
+            for (i32 x = p.x - g.E; x <= p.x + g.E; ++x)
+                if (in_map(x, y) && cm.tile(x, y).road != 0) had_road[g.at(x, y)] = 1;
         const int scls = p.rank <= 1 ? kRoadStreet : kRoadLane;
         const int ssurf = year >= 1925 ? kSurfaceTarmac : (p.rank <= 1 ? kSurfaceSetts : kSurfaceGravel);
         for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
@@ -723,6 +731,51 @@ void Gen::build_places() {
                     if (!back) arms = static_cast<u8>(arms & ~(1u << e));
                 }
                 if (arms != road_edges(t.road)) t.road = make_road(road_class(t.road), arms, road_surface(t.road));
+            }
+        // The layout rules' backstop (night 5): what the walkers and the roads between places still left breaking them
+        // (two roads side by side, a bend at a junction) is tidied; a tile that lost its road is land for a house again.
+        tidied_all += road_layout_tidy(m, p.x - g.E, p.y - g.E, p.x + g.E, p.y + g.E);
+        {
+            // Streets the tidy-up cut off from the roads out of the place go back to being land.
+            std::vector<u8> reach(GN, 0);
+            std::vector<std::pair<i32, i32>> q;
+            for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
+                for (i32 x = p.x - g.E; x <= p.x + g.E; ++x) {
+                    if (!in_map(x, y) || cm.tile(x, y).road == 0) continue;
+                    const bool rim = x == p.x - g.E || x == p.x + g.E || y == p.y - g.E || y == p.y + g.E;
+                    if (had_road[g.at(x, y)] != 0 || rim || road_is_motorway(cm.tile(x, y).road)) {
+                        reach[g.at(x, y)] = 1;
+                        q.emplace_back(x, y);
+                    }
+                }
+            for (std::size_t k = 0; k < q.size(); ++k) {
+                const i32 x = q[k].first, y = q[k].second;
+                for (u32 e = 0; e < 4; ++e) {
+                    if ((road_edges(cm.tile(x, y).road) & (1u << e)) == 0) continue;
+                    const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+                    if (!g.in(nx, ny) || !in_map(nx, ny) || reach[g.at(nx, ny)] != 0 || cm.tile(nx, ny).road == 0) continue;
+                    reach[g.at(nx, ny)] = 1;
+                    q.emplace_back(nx, ny);
+                }
+            }
+            for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
+                for (i32 x = p.x - g.E; x <= p.x + g.E; ++x) {
+                    if (!in_map(x, y) || reach[g.at(x, y)] != 0) continue;
+                    Tile& t = m.tile(x, y);
+                    if (t.road == 0 || road_is_motorway(t.road) || t.track != 0 || t.station != 0 || (t.flags & kTileRoadDeck) != 0) continue;
+                    t.road = 0;
+                    ++streets_cut;
+                }
+        }
+        for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
+            for (i32 x = p.x - g.E; x <= p.x + g.E; ++x) {
+                if (!in_map(x, y) || cm.tile(x, y).road != 0) continue;
+                const std::size_t a = g.at(x, y);
+                if (g.st[a] == 1 && g.plan[a] == 0) {
+                    g.st[a] = 0;
+                    g.arms[a] = 0;
+                    mark[ti(x, y)] = static_cast<u8>(mark[ti(x, y)] & ~kMarkRoad);
+                }
             }
         streets_all += st_tiles;
         plans_all += plan_tiles;
@@ -1298,6 +1351,7 @@ void Gen::build_places() {
                     if (edge && q.size() > 60) continue; // open country beyond the houses
                     const Style sty = rg_style_of(g.built[a0]);
                     const bool big = q.size() > 40;
+                    const i32 t0x = q.front().first, t0y = q.front().second;
                     bool played = false;
                     for (const auto& t : q) {
                         Tile& tl = m.tile(t.first, t.second);
@@ -1307,18 +1361,18 @@ void Gen::build_places() {
                             by_house = in_map(nx, ny) && (cm.tile(nx, ny).flags & kTileBlocked) != 0;
                         }
                         Ground gr = Ground::Garden;
-                        if (big && !by_house) gr = sty <= kStyleCrescent ? Ground::Allotment : Ground::Park;
+                        if (big && !by_house) gr = sty <= kStyleCrescent && q.size() > 90 && h3(t0x, t0y, 181) % 3 == 0 ? Ground::Allotment : (sty <= kStyleCrescent ? Ground::Garden : Ground::Park); // night 5: allotments in few of the big insides (they filled every gap)
                         // The old town's blocks are full: behind the rows, hard yards with privies, sheds and
                         // workshops along the back lanes (not lawn).
                         if (sty <= kStyleTerrace && (by_house || !big)) {
                             gr = Ground::Gravel;
                             const u32 r = h3(t.first, t.second, 173);
-                            if (r % 100 < 22 && shed >= 0) {
+                            if (r % 100 < 10 && shed >= 0) {
                                 const int st_type = r % 7 == 0 && smithy >= 0 ? smithy : shed;
                                 w->execute(cmd::place_object(st_type, t.first * kTileMm + kHalfTileMm, t.second * kTileMm + kHalfTileMm, static_cast<i32>((r >> 8) & 3), static_cast<i32>(r & 0xFFFF)));
                             }
                         }
-                        if (gr == Ground::Allotment && allot_in >= 0 && h3(t.first, t.second, 179) % 5 == 0 && cm.tile_high(t.first, t.second) == cm.tile_low(t.first, t.second)) // a plot's shed, frames and beds
+                        if (gr == Ground::Allotment && allot_in >= 0 && h3(t.first, t.second, 179) % 9 == 0 && cm.tile_high(t.first, t.second) == cm.tile_low(t.first, t.second)) // a plot's shed, frames and beds
                             w->execute(cmd::place_object(allot_in, t.first * kTileMm + kHalfTileMm, t.second * kTileMm + kHalfTileMm, static_cast<i32>(h3(t.first, t.second, 185) & 3), static_cast<i32>(h3(t.first, t.second, 187) & 0xFFFF)));
                         else if (gr == Ground::Park && !played && play_in >= 0 && year >= 1955 && year <= 1999 && sty >= kStyleEstate && h3(t.first, t.second, 189) % 8 == 0 && cm.tile_high(t.first, t.second) == cm.tile_low(t.first, t.second)) { // the estate's playground
                             w->execute(cmd::place_object(play_in, t.first * kTileMm + kHalfTileMm, t.second * kTileMm + kHalfTileMm, static_cast<i32>(h3(t.first, t.second, 185) & 3), static_cast<i32>(h3(t.first, t.second, 187) & 0xFFFF)));
@@ -1455,8 +1509,8 @@ void Gen::build_places() {
             if (stop()) return;
         }
     }
-    char buf[160];
-    std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d, station sites %d (%d with clear approaches)", places.size(), houses, people_all, streets_all, plans_all, station_sites, station_ends);
+    char buf[256];
+    std::snprintf(buf, sizeof buf, "places: %zu, buildings %d, people %d, street tiles %d, planned %d, station sites %d (%d with clear approaches); layout: %d tidied, %d street tiles cut off", places.size(), houses, people_all, streets_all, plans_all, station_sites, station_ends, tidied_all, streets_cut);
     note(buf);
     std::snprintf(buf, sizeof buf, "green towns: %d street trees, %d trees on lawns, squares and greens", street_trees, lawn_trees);
     note(buf);

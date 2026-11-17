@@ -433,6 +433,8 @@ void Gen::finish() {
     w->execute(cmd::set_rules(1));
     w->execute(cmd::set_demand(kDemandDestinations));
     w->defer_yards = false;
+    // The layout rules' last word (night 5, docs/mechanics/14 section 9): farm lanes and yards laid after the towns.
+    note("roads: layout tidy at the end " + std::to_string(road_layout_tidy(w->map, 0, 0, N - 1, N - 1)) + ", still breaking " + std::to_string(road_layout_breaks(w->map, 0, 0, N - 1, N - 1)));
     w->map.rebuild_road_curves(); // (deferred while the map was made)
     w->road_cache.curves_dirty = false;
     town_yards_settle(*w);

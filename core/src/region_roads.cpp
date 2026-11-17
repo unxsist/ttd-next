@@ -826,7 +826,55 @@ void Gen::plan_motorways() {
 }
 
 // ---- The network ----
+// Where a new road joins one that is there (night 5): a straight two-arm tile of an ordinary road within 4 tiles of
+// (cx, cy), its neighbours along it straight too and no junction within two tiles along it, and the three tiles out
+// to the side facing (tx, ty) free of road (with no road beside the first of them), so the join is a T whose new arm
+// runs straight on for three tiles. The nearest such tile.
+RgSnap Gen::snap_to_road(i32 cx, i32 cy, i32 tx, i32 ty) const {
+    const Map& cm = w->map;
+    RgSnap best;
+    i64 best_d = -1;
+    const auto road_at = [&](i32 x, i32 y) -> u16 { return in_map(x, y) ? cm.tile(x, y).road : static_cast<u16>(0); };
+    for (i32 dy = -4; dy <= 4; ++dy)
+        for (i32 dx = -4; dx <= 4; ++dx) {
+            const i32 x = cx + dx, y = cy + dy;
+            if (!in_map(x, y)) continue;
+            const Tile& t = cm.tile(x, y);
+            if (!road_ordinary(t.road) || t.track != 0 || t.station != 0 || (t.flags & kTileRoadDeck) != 0) continue;
+            const u8 a = road_edges(t.road);
+            if (a != 5 && a != 10) continue;
+            const i32 ax = a == 5 ? 0 : 1, ay = a == 5 ? 1 : 0; // along the road
+            bool ok = true;
+            for (i32 k = -2; k <= 2 && ok; ++k) {
+                if (k == 0) continue;
+                const u16 r = road_at(x + k * ax, y + k * ay);
+                ok = road_arm_count(r) < 3 && !(k * k == 1 && road_edges(r) != a);
+            }
+            if (!ok) continue;
+            // the side facing the target
+            const i32 sx = ay, sy = ax; // perpendicular
+            const i64 dot = static_cast<i64>(tx - x) * sx + static_cast<i64>(ty - y) * sy;
+            const i32 sgn = dot >= 0 ? 1 : -1;
+            for (i32 k = 1; k <= 3 && ok; ++k) {
+                const i32 px = x + sgn * sx * k, py = y + sgn * sy * k;
+                ok = in_map(px, py) && cm.tile(px, py).road == 0 && (mark[ti(px, py)] & kMarkWater) == 0 && (cm.tile(px, py).flags & kTileBlocked) == 0;
+                if (ok && k == 1) ok = road_at(px + ax, py + ay) == 0 && road_at(px - ax, py - ay) == 0;
+            }
+            if (!ok) continue;
+            const i64 d = static_cast<i64>(dx) * dx + static_cast<i64>(dy) * dy;
+            if (best_d >= 0 && d >= best_d) continue;
+            best_d = d;
+            best.ok = true;
+            best.x = x;
+            best.y = y;
+            best.ox = sgn * sx;
+            best.oy = sgn * sy;
+        }
+    return best;
+}
+
 void Gen::road_network() {
+    snapped = 0;
     prepare_ways();
     plan_motorways();
     const int n = static_cast<int>(places.size());
@@ -883,10 +931,87 @@ void Gen::road_network() {
         }
         // Straightened where the land lets it: each leg becomes a run and a run at 45 degrees joined by a big curve.
         const i32 tol = e.cls >= kRoadArterial ? 8 : e.cls == kRoadMain ? 6 : e.cls == kRoadStreet ? 4 : 3;
-        const std::vector<std::pair<i32, i32>> line = simplify(cells, tol);
         const int surface = e.cls >= kRoadMain ? (year >= 1925 ? kSurfaceTarmac : kSurfaceSetts) : (e.cls == kRoadStreet ? (year >= 1935 ? kSurfaceTarmac : kSurfaceGravel) : (year >= 1960 ? kSurfaceGravel : kSurfaceEarth));
+        const int surf = e.cls == kRoadArterial && year >= 1950 ? kSurfaceMarked : surface;
         std::vector<std::pair<i32, i32>> laid;
-        const int t = lay_polyline(line, e.cls, e.cls == kRoadArterial && year >= 1950 ? kSurfaceMarked : surface, &laid);
+        // Night 5 (docs/mechanics/14 section 9): where the way runs along a road that is there, it takes that road; only
+        // the stretches off it are laid, each joining the road there at a T on a straight piece, its last tiles square to
+        // it. (Laid whole, the simplified line ran beside the old road a tile or two off: two roads side by side, drawn
+        // as a paved band.)
+        int t = 0;
+        {
+            const Map& cm = w->map;
+            const auto on_road = [&](std::size_t k) {
+                if (k == 0 || k + 1 == cells.size()) return false; // the places themselves: the line starts and ends there
+                for (i32 y = cells[k].second - 2; y <= cells[k].second + 1; ++y)
+                    for (i32 x = cells[k].first - 2; x <= cells[k].first + 1; ++x)
+                        if (in_map(x, y) && road_ordinary(cm.tile(x, y).road)) return true;
+                return false;
+            };
+            std::vector<u8> on(cells.size(), 0);
+            bool any_on = false;
+            for (std::size_t k = 0; k < cells.size(); ++k) any_on = any_on || (on[k] = on_road(k) ? 1 : 0) != 0;
+            if (!any_on) {
+                t = lay_polyline(simplify(cells, tol), e.cls, surf, &laid);
+            } else {
+                for (std::size_t i = 0; i < cells.size();) {
+                    if (on[i] != 0) {
+                        ++i;
+                        continue;
+                    }
+                    std::size_t j = i;
+                    while (j + 1 < cells.size() && on[j + 1] == 0) ++j;
+                    const bool from_road = i > 0, to_road = j + 1 < cells.size();
+                    std::vector<std::pair<i32, i32>> part(cells.begin() + static_cast<std::ptrdiff_t>(i), cells.begin() + static_cast<std::ptrdiff_t>(j) + 1);
+                    if (from_road && to_road && part.size() < 3) { // a short gap between two roads: they meet already, or nearly
+                        i = j + 1;
+                        continue;
+                    }
+                    std::vector<std::pair<i32, i32>> line = simplify(part, tol);
+                    RgSnap sa, sb;
+                    if (from_road) sa = snap_to_road(cells[i - 1].first, cells[i - 1].second, part.front().first, part.front().second);
+                    if (to_road) sb = snap_to_road(cells[j + 1].first, cells[j + 1].second, part.back().first, part.back().second);
+                    bool done = false;
+                    if ((!from_road || sa.ok) && (!to_road || sb.ok) && !(sa.ok && sb.ok && sa.x == sb.x && sa.y == sb.y)) {
+                        std::vector<std::pair<i32, i32>> mm;
+                        if (sa.ok) {
+                            mm.push_back(sa.node_mm(0));
+                            mm.push_back(sa.node_mm(3));
+                        }
+                        for (const auto& c : line) {
+                            const std::pair<i32, i32> q{c.first * kTileMm + kHalfTileMm, c.second * kTileMm + kHalfTileMm};
+                            if ((sa.ok && &c == &line.front() && line.size() > 1) || (sb.ok && &c == &line.back() && line.size() > 1)) continue; // (the snaps stand for the ends)
+                            mm.push_back(q);
+                        }
+                        if (sb.ok) {
+                            mm.push_back(sb.node_mm(3));
+                            mm.push_back(sb.node_mm(0));
+                        }
+                        tool::RoadDragOptions opt;
+                        opt.cls = e.cls;
+                        opt.surface = surf;
+                        opt.bridges = true;
+                        opt.curve_radius_m = road_curves ? 0 : -1;
+                        Command c = tool::road_polyline(w->map, mm, opt);
+                        if (mm.size() >= 2 && !c.ext.empty() && w->plan(c).ok() && w->execute(c).ok()) {
+                            std::vector<RoadItem> items;
+                            road_items_of(c, items);
+                            for (const RoadItem& it : items) laid.emplace_back(it.x, it.y);
+                            t += static_cast<int>(items.size());
+                            done = true;
+                            ++snapped;
+                        }
+                    }
+                    if (!done) {
+                        // As before: from the cells beside the road (the tidy-up takes what then runs beside it).
+                        if (from_road) line.insert(line.begin(), cells[i - 1]);
+                        if (to_road) line.push_back(cells[j + 1]);
+                        t += lay_polyline(line, e.cls, surf, &laid);
+                    }
+                    i = j + 1;
+                }
+            }
+        }
         cells_take_road(laid);
         tiles += t;
         if (t > 0) ++built;
@@ -936,6 +1061,11 @@ void Gen::road_network() {
             }
     }
     if (diamonds > 0) note("motorway interchanges " + std::to_string(diamonds));
+    {
+        const i32 tidied = road_layout_tidy(w->map, 0, 0, N - 1, N - 1);
+        note("roads between places: " + std::to_string(snapped) + " stretches joined to a road there at a T; layout tidy " + std::to_string(tidied) + ", still breaking " +
+             std::to_string(road_layout_breaks(w->map, 0, 0, N - 1, N - 1)));
+    }
     // Roads in a new region belong to nobody (they are the county's, as a town's are).
     for (u32 t = 0; t < w->map.tile_count(); ++t) {
         const Tile& tc = static_cast<const Map&>(w->map).tile_at(t);

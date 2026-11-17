@@ -476,11 +476,11 @@ void FWbTraffic::OnRoadsPatched(const wb::Map& Rails, const FWbMapData& Map, con
 			}
 			continue;
 		}
-		Car.Path[0] = MakeStep(Car.Path[0].Tile, Car.Path[0].In, Car.Path[0].Out);
+		if (Car.Path[0].Bridge == 0) { Car.Path[0] = MakeStep(Car.Path[0].Tile, Car.Path[0].In, Car.Path[0].Out, Car.MLane); }   // (night5: its own motorway lane; a deck's step kept)
 		for (int32 K = 1; K < Car.Path.Num(); ++K)
 		{
 			if (!Valid(Car.Path[K])) { Car.Path.SetNum(K); ++Replanned; break; }
-			Car.Path[K] = MakeStep(Car.Path[K].Tile, Car.Path[K].In, Car.Path[K].Out);   // its length (a lane narrowed or widened)
+			if (Car.Path[K].Bridge == 0) { Car.Path[K] = MakeStep(Car.Path[K].Tile, Car.Path[K].In, Car.Path[K].Out, Car.MLane); }   // its length (a lane narrowed or widened)
 		}
 		for (int32 K = 0; K < Car.Path.Num(); ++K) { FillStep(Car, K); }
 		Car.S = FMath::Min(Car.S, double(Car.Path[0].Len));
@@ -505,12 +505,12 @@ void FWbTraffic::OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFu
 	Net.Build(Rails, Map, HasTrack);
 	OnTile.SetNum(Net.Tiles().Num());
 	const TArray<FWbRoadTile>& Tiles = Net.Tiles();
-	const auto Remap = [&](FStep& St) -> bool
+	const auto Remap = [&](FStep& St, int32 MLane) -> bool
 	{
 		if (!Old.IsValidIndex(St.Tile)) { return false; }
 		const int32 T = Net.IndexAt(Old[St.Tile].X, Old[St.Tile].Y);
 		if (T == INDEX_NONE || (Tiles[T].Edges & (1 << St.In)) == 0 || (St.Out != St.In && (Tiles[T].Edges & (1 << St.Out)) == 0)) { return false; }
-		St = MakeStep(T, St.In, St.Out);
+		St = MakeStep(T, St.In, St.Out, MLane);
 		return true;
 	};
 	int32 Dropped = 0;
@@ -521,9 +521,9 @@ void FWbTraffic::OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFu
 		FCar& Car = Cars[I];
 		Car.bGranted = false;
 		Car.BoxTile = INDEX_NONE;
-		bool bOk = Car.Path.Num() > 0 && Remap(Car.Path[0]);
-		for (int32 K = 1; bOk && K < Car.Path.Num(); ++K) { if (!Remap(Car.Path[K])) { Car.Path.SetNum(K); break; } }
-		for (FStep& B : Car.Behind) { if (!Remap(B)) { B = FStep(); } }
+		bool bOk = Car.Path.Num() > 0 && Remap(Car.Path[0], Car.MLane);
+		for (int32 K = 1; bOk && K < Car.Path.Num(); ++K) { if (!Remap(Car.Path[K], Car.MLane)) { Car.Path.SetNum(K); break; } }
+		for (FStep& B : Car.Behind) { if (!Remap(B, Car.MLane)) { B = FStep(); } }
 		if (!bOk)
 		{
 			HideParked(Car);
@@ -768,14 +768,14 @@ bool FWbTraffic::NextStep(FCar& Car, FStep& Out)
 	const int32 Next = Net.Beyond(Last.Tile, Last.Out);
 	if (Next == INDEX_NONE) { return false; }
 	const int32 In = Opposite(Last.Out);
-	Out = MakeStep(Next, In, ChooseOut(Car, Next, In));
+	Out = MakeStep(Next, In, ChooseOut(Car, Next, In), Car.MLane);
 	return true;
 }
 
 void FWbTraffic::StartAt(FCar& Car, int32 Tile, int32 In, int32 Out, double S)
 {
 	Car.Path.Reset();
-	Car.Path.Add(MakeStep(Tile, In, Out));
+	Car.Path.Add(MakeStep(Tile, In, Out, Car.MLane));   // night5: on a motorway in its own lane (not the outer one, then eased over)
 	Car.Behind[0] = Car.Behind[1] = FStep();
 	FillStep(Car, 0);
 	Car.S = FMath::Clamp(S, 0.0, double(Car.Path[0].Len));
@@ -1385,7 +1385,7 @@ void FWbTraffic::Step(double Dt)
 			{
 				if (FJunctionBox* B = Boxes.Find(Bx.Tile)) { B->Waiting.Remove(I); }
 				Car.Path.SetNum(BoxAt);
-				Car.Path.Add(MakeStep(Bx.Tile, Bx.In, Best));
+				Car.Path.Add(MakeStep(Bx.Tile, Bx.In, Best, Car.MLane));
 				FillStep(Car, BoxAt - 1);
 				Car.BoxTile = INDEX_NONE;
 				++Stats.Rerouted;
@@ -1414,7 +1414,12 @@ void FWbTraffic::Step(double Dt)
 			Car.Behind[0] = Car.Path[0];
 			Car.Path.RemoveAt(0);
 			// Where the lane's offset changes (a wider road, onto or off a motorway) it keeps its place across and eases over.
-			const double Jump = double(Car.Behind[0].Lane - Car.Path[0].Lane);
+			double Jump = double(Car.Behind[0].Lane - Car.Path[0].Lane);
+#ifdef WB_HAVE_ROAD_GEOM
+			// night5 roads tool: onto or off a slip road's link the core's link draws its own lane from one road's to the
+			// other's (it takes no lane offset): nothing to keep across, or the car ran beside the road for 16 m.
+			if (Car.Behind[0].Core.move == wb::kMoveLink || Car.Path[0].Core.move == wb::kMoveLink) { Jump = 0.0; }
+#endif
 			if (Car.State == ECar::Driving && FMath::Abs(Jump) > 0.05)
 			{
 				Car.Lat += Jump;

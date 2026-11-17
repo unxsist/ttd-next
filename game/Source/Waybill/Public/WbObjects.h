@@ -140,6 +140,7 @@ private:
 	TMap<FWbObjKey, UInstancedStaticMeshComponent*> Components;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> AllComponents;
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> LeafComponents;   // hidden when the trees are bare
+	int32 LeafShownKey = -1;   // perf (night 5): the leaf/blossom state and count the loop above last applied
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
 	TArray<FMovingPart> MovingParts;
 	// rail (building): where every instance is, by 32 m cell, for HideWhere

@@ -781,6 +781,9 @@ void AWbObjects::Tick(float DeltaTime)
 		// Bare crowns and spent blossom are not drawn at all.
 		const bool bLeaves = Sky->GetState().Leaf > 0.004f;
 		const bool bBlossom = Sky->GetState().Blossom > 0.004f;
+		// perf (night 5): looked at only when the season turns or components come (there are many more by square)
+		const int32 LeafKey = (bLeaves ? 1 : 0) | (bBlossom ? 2 : 0) | (LeafComponents.Num() << 2);
+		if (LeafKey != LeafShownKey)
 		for (UInstancedStaticMeshComponent* C : LeafComponents)
 		{
 			const bool bShow = C->ComponentHasTag(TEXT("blossom")) ? bBlossom : bLeaves;
@@ -789,6 +792,7 @@ void AWbObjects::Tick(float DeltaTime)
 				C->SetVisibility(bShow);
 			}
 		}
+		LeafShownKey = LeafKey;
 	}
 	// Rotors without set angles (sails, fantail) turn on their own until the wind drives them. Rotors
 	// with set angles are posed: a weighted arm moves smartly to its target and settles with a small

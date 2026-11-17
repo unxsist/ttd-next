@@ -46,6 +46,9 @@ struct PathCurve {
     }
 };
 
+// trains (night 5): the tightest a vehicle body is bent (metres of radius); a kink's fillet is at least 6.8 m.
+constexpr double kMinBendRadiusM = 8.0;
+
 Xform frame(Vec3 pos, Vec3 forward, double bank) {
     Xform x;
     x.pos = pos;
@@ -147,6 +150,12 @@ void pose_train(const Map& map, const Content& content, const TrainView& view, d
                 while (d < -kPiD) d += 2.0 * kPiD;
                 vp.bend[k] = d;
             }
+            // No tighter than kMinBendRadiusM: on a corner sharper than any car can take (a 90 degree kink, the heading
+            // jumping between two samples) a body bent all the way folds over itself; there it leaves the rails a little.
+            constexpr int kHalf = VehiclePose::kBendSamples / 2;
+            const double most = (vt.length_mm * 0.5 / 1000.0 / kHalf) / kMinBendRadiusM;
+            for (int k = kHalf + 1; k < VehiclePose::kBendSamples; ++k) vp.bend[k] = vp.bend[k - 1] + clamp_of(vp.bend[k] - vp.bend[k - 1], -most, most);
+            for (int k = kHalf - 1; k >= 0; --k) vp.bend[k] = vp.bend[k + 1] + clamp_of(vp.bend[k] - vp.bend[k + 1], -most, most);
         }
         for (const BogieDef& b : vt.bogies) {
             pc.at(view, along(b.pivot_mm), p);

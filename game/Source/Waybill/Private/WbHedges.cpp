@@ -5,6 +5,7 @@
 #include "WbSky.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
+#include "WbViewArea.h"
 #include "WbWeather.h"
 
 #include "wb/map.h"
@@ -316,8 +317,26 @@ void AWbHedges::Tick(float DeltaTime)
 			if (C.bGrown) { C.bStale = true; bChanged = true; }
 		}
 	}
-	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending && !bChanged) { return; }
+	const FRotator CamRot = PC->PlayerCameraManager->GetCameraRotation();
+	const bool bTurned = FMath::Abs(FRotator::NormalizeAxis(CamRot.Yaw - LastRot.Yaw)) > 1.0 || FMath::Abs(CamRot.Pitch - LastRot.Pitch) > 1.0;
+	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending && !bChanged && !bTurned) { return; }
 	LastCam = Cam;
+	LastRot = CamRot;
+	// popin (night 5): as the woods, grown for the ground in view and a margin round it (FWbViewArea), not a sphere round
+	// the camera that the whole picture crossed at once while zooming. hedges.view 0: the old way.
+	const bool bView = T.F(TEXT("hedges.view"), 1.0f) > 0.5f;
+	FWbViewArea Area;
+	FBox2D Near(ForceInit);
+	bool bTooFar = false;
+	if (bView)
+	{
+		const AWbTerrain* Ter = Terrain;
+		Area = FWbViewArea::Now(GetWorld(), [Ter](double X, double Y) { return Ter->HeightAt(X, Y); });
+		if (!Area.bValid) { return; }
+		bTooFar = Area.MPerPx > T.F(TEXT("hedges.max_mpp"), 2.5f);
+		Near = Area.Bounds(Area.Margin + ChunkM);
+	}
+	const double LetGo = Area.Margin * T.F(TEXT("woods.let_go"), 1.6f) + ChunkM;
 	TArray<TPair<double, int32>> Want;
 	// perf-cpu: zooming out lets hundreds of chunks go at once (thousands of components): a few dozen a frame
 	const int32 MaxRelease = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("hedges.release_per_frame"), 24.0f)));
@@ -330,6 +349,26 @@ void AWbHedges::Tick(float DeltaTime)
 		FChunk& C = Chunks[I];
 		if (!C.bAny) { continue; }
 		const double X0 = C.Cell.X * ChunkM, Y0 = C.Cell.Y * ChunkM;
+		if (bView)
+		{
+			const FVector2D Min(X0, Y0), Max(X0 + ChunkM, Y0 + ChunkM);
+			const bool bNear = !bTooFar && Near.Intersect(FBox2D(Min, Max));
+			if (!C.bGrown && !bNear) { continue; }
+			const double DV = bNear ? Area.DistToRect(Min, Max) : 1e9;
+			if (C.bGrown && DV > LetGo)
+			{
+				if (C.FarSince < 0.0) { C.FarSince = Now; }
+				if (Now - C.FarSince < KeepS) { bKept = true; }
+				else if (Released < MaxRelease) { Release(C); ++Released; }
+				else { bMoreToRelease = true; }
+				continue;
+			}
+			C.FarSince = -1.0;
+			const double Key = DV > 0.0 ? 1e6 + DV : FVector2D::Distance(FVector2D(X0 + ChunkM * 0.5, Y0 + ChunkM * 0.5), Area.Look);
+			if (!C.bGrown && DV <= Area.Margin) { Want.Emplace(Key, I); }
+			else if (C.bGrown && C.bStale && DV <= Area.Margin) { Want.Emplace(Key + 2e6, I); }
+			continue;
+		}
 		const double DX = FMath::Max3(X0 - Cam.X, Cam.X - (X0 + ChunkM), 0.0), DY = FMath::Max3(Y0 - Cam.Y, Cam.Y - (Y0 + ChunkM), 0.0);
 		const double DZ = FMath::Max3(C.MinZ - Cam.Z, Cam.Z - C.MaxZ, 0.0);
 		const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);

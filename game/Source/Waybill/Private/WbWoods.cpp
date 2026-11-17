@@ -5,6 +5,7 @@
 #include "WbSky.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
+#include "WbViewArea.h"
 #include "WbWeather.h"
 
 #include "Async/Async.h"
@@ -235,8 +236,29 @@ void AWbWoods::Tick(float DeltaTime)
 		}
 	}
 	// The chunks are looked at again when the camera has moved 16 m (65,536 of them on a 32 km map), or while some wait.
-	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending) { return; }
+	// popin: or turned (the view area moves with the bearing and the pitch while the camera stays nearly put).
+	const FRotator CamRot = PC->PlayerCameraManager->GetCameraRotation();
+	const bool bTurned = FMath::Abs(FRotator::NormalizeAxis(CamRot.Yaw - LastRot.Yaw)) > 1.0 || FMath::Abs(CamRot.Pitch - LastRot.Pitch) > 1.0;
+	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending && !bTurned) { return; }
 	LastCam = Cam;
+	LastRot = CamRot;
+	// The trees are grown for the ground the picture shows and a margin round it (FWbViewArea), all of them, at every
+	// zoom: nothing in view thins, swaps or goes when the camera's distance crosses a line. woods.view 0 is the old way
+	// (a sphere round the camera).
+	const bool bView = T.F(TEXT("woods.view"), 1.0f) > 0.5f;
+	FWbViewArea Area;
+	FBox2D Near(ForceInit);
+	bool bTooFar = false;
+	if (bView)
+	{
+		const AWbTerrain* Ter = Terrain;
+		Area = FWbViewArea::Now(GetWorld(), [Ter](double X, double Y) { return Ter->HeightAt(X, Y); });
+		if (!Area.bValid) { return; }
+		// so far out that a tree is a pixel or two (the overview): the ground's canopy has it (ground.canopy_from_mpp)
+		bTooFar = Area.MPerPx > T.F(TEXT("woods.max_mpp"), 2.5f);
+		Near = Area.Bounds(Area.Margin + ChunkM);
+	}
+	const double LetGo = Area.Margin * T.F(TEXT("woods.let_go"), 1.6f) + ChunkM;
 	TArray<TPair<double, int32>> Want;
 	// perf-cpu: zooming lets hundreds of chunks go (or thins them) at once: a few dozen a frame
 	const int32 MaxRelease = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("woods.release_per_frame"), 24.0f)));
@@ -249,6 +271,35 @@ void AWbWoods::Tick(float DeltaTime)
 		FChunk& C = Chunks[I];
 		if (C.Trees == 0) { continue; }
 		const double X0 = C.Cell.X * ChunkM, Y0 = C.Cell.Y * ChunkM;
+		if (bView)
+		{
+			const FVector2D Min(X0, Y0), Max(X0 + ChunkM, Y0 + ChunkM);
+			const bool bNear = !bTooFar && Near.Intersect(FBox2D(Min, Max));
+			if (!C.bGrown && !bNear) { continue; }
+			const double DV = bNear ? Area.DistToRect(Min, Max) : 1e9;
+			if (C.bGrown)
+			{
+				if (DV > LetGo)
+				{
+					if (C.FarSince < 0.0) { C.FarSince = Now; }
+					if (Now - C.FarSince < KeepS) { bKept = true; }
+					else if (Released < MaxRelease) { Release(C); ++Released; }
+					else { bMoreToRelease = true; }
+				}
+				else
+				{
+					C.FarSince = -1.0;
+					if (C.Share < 0.99f && DV <= Area.Margin) { C.WantShare = 1.0f; Want.Emplace(1e7 + DV, I); }   // grown thin the old way
+				}
+			}
+			else if (DV <= Area.Margin)
+			{
+				// in view first, the middle first; then the margin, the nearest to the view first
+				const double Key = DV > 0.0 ? 1e6 + DV : FVector2D::Distance(FVector2D(X0 + ChunkM * 0.5, Y0 + ChunkM * 0.5), Area.Look);
+				C.WantShare = 1.0f; C.FarSince = -1.0; Want.Emplace(Key, I);
+			}
+			continue;
+		}
 		const double DX = FMath::Max3(X0 - Cam.X, Cam.X - (X0 + ChunkM), 0.0), DY = FMath::Max3(Y0 - Cam.Y, Cam.Y - (Y0 + ChunkM), 0.0);
 		const double DZ = FMath::Max3(C.MinZ - Cam.Z, Cam.Z - C.MaxZ, 0.0);
 		const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);

@@ -1218,7 +1218,7 @@ void Gen::build_places() {
                         t.ground_var = static_cast<u8>((h3(i / 2, j / 2, 181) & 15) << 4);
                         const bool rim = i == ax || j == ay || i == ax + aw - 1 || j == ay + ah - 1;
                         const u32 trk = h3(i, j, 183);
-                        if (gr == Ground::Allotment && allot_plot >= 0 && !rim && trk % 5 == 0 && cm.tile_high(i, j) == cm.tile_low(i, j)) { // a plot's shed, frames and beds (art-town)
+                        if (gr == Ground::Allotment && allot_plot >= 0 && !rim && trk % 9 == 0 && cm.tile_high(i, j) == cm.tile_low(i, j)) { // a plot's shed, frames and beds (art-town)
                             w->execute(cmd::place_object(allot_plot, i * kTileMm + kHalfTileMm, j * kTileMm + kHalfTileMm, static_cast<i32>((trk >> 8) & 3), static_cast<i32>(trk & 0xFFFF)));
                             continue;
                         }
@@ -1235,7 +1235,7 @@ void Gen::build_places() {
             const int works = ct.find_object("factory_1935_a");
             i32 ax = 0, ay = 0;
             if (p.rank <= 2) {
-                const int n_allot = p.rank == 0 ? 3 : p.rank == 1 ? 2 : 1;
+                const int n_allot = p.rank <= 1 ? 1 : (h3(p.x, p.y, 193) % 2 == 0 ? 1 : 0); // night 5: one block, not two or three (they filled the snow towns' edges)
                 for (int k = 0; k < n_allot; ++k)
                     if (find_area(6 + k % 3, 9, R - 4, R + 10, 191 + static_cast<u32>(k), ax, ay)) lay_area(ax, ay, 6 + k % 3, 9, Ground::Allotment, -1, -1, 0);
             }

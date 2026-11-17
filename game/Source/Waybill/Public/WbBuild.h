@@ -373,6 +373,7 @@ private:
 	bool bRightWasDown = false;
 	bool bRoadEnter = false;   // night5 roads tool: Enter builds the road dragged so far (as a release does)
 	bool bRoadRemoveDrag = false, bRoadRightWas = false;   // night5 roads tool: a right drag on a road takes it up
+	FIntPoint RoadPressNode = FIntPoint(0, 0);   // night5 roads tool: the road node a road drag snapped to when pressed
 	FVector2D PointerScreen = FVector2D::ZeroVector;
 	FVector2D FirstPointer = FVector2D(-1.0e9, -1.0e9);
 	bool bPointerMoved = false;

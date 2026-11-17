@@ -42,3 +42,13 @@ nl: twee kruispunten zouden elkaar raken
 
 en: a junction's arm must run straight on for a tile
 nl: de arm van een kruispunt moet een tegel rechtdoor lopen
+
+# The tag at the refused tile shows the first sentence
+en: Roads here would meet in a paved square.
+nl: Hier zouden wegen samenkomen tot een geplaveid plein.
+
+en: Two junctions would touch.
+nl: Twee kruispunten zouden elkaar raken.
+
+en: A junction's arms run straight on for a tile.
+nl: De armen van een kruispunt lopen een tegel rechtdoor.

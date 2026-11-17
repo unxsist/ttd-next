@@ -1685,6 +1685,40 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			if (Best != StartNode) { StartNode = Best; bDirty = true; }
 		}
 	}
+	// night5 roads tool: a road drag that starts on a road leaves the road's tile by the edge that suits the way it goes,
+	// so a side road leaves square (a T with straight arms). From the road's own node it had to start with a 45 degree
+	// piece through the junction, which the layout rules refuse (the drag drew a paved square at the junction).
+	if (State.Tool == EWbBuildTool::Road && State.bDragging && bStartOnTrack && !bRoadRemoveDrag)
+	{
+		if (bPressed) { RoadPressNode = StartNode; }
+		const FVector2D Dir = FVector2D(State.PointerMap.X, State.PointerMap.Y) - PressMap;
+		if (Dir.Size() > 6.0)
+		{
+			// The road tile at the node it snapped to (of the two tiles that share the node, the one with road nearest the press).
+			const FIntPoint SN = RoadPressNode;
+			const bool bNS = (SN.X & 1) != 0;   // a south or north edge's node
+			const FIntPoint TA = bNS ? FIntPoint((SN.X - 1) / 2, SN.Y / 2 - 1) : FIntPoint(SN.X / 2 - 1, (SN.Y - 1) / 2);
+			const FIntPoint TB = bNS ? FIntPoint((SN.X - 1) / 2, SN.Y / 2) : FIntPoint(SN.X / 2, (SN.Y - 1) / 2);
+			const auto Dist = [this](const FIntPoint& Q) { return FVector2D::Distance(FVector2D(Q.X * 8.0 + 4.0, Q.Y * 8.0 + 4.0), PressMap); };
+			const bool bA = HasRoad(Map, TA.X, TA.Y), bB = HasRoad(Map, TB.X, TB.Y);
+			if (bA || bB)
+			{
+				const FIntPoint T = bA && bB ? (Dist(TA) <= Dist(TB) ? TA : TB) : bA ? TA : TB;
+				const FVector2D U = Dir.GetSafeNormal(), From(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0);
+				FIntPoint Best = StartNode;
+				double BestScore = 1e18;
+				for (int32 E = 0; E < 4; ++E)
+				{
+					const FIntPoint N(2 * T.X + wb::kEdgeHx[E], 2 * T.Y + wb::kEdgeHy[E]);
+					const FVector2D Off = NodeXY(N.X, N.Y) - From;
+					const double Along = FVector2D::DotProduct(Off, U), Across = FMath::Abs(Off.X * U.Y - Off.Y * U.X);
+					const double Score = Across - Along;   // the edge the way it goes (the road's tile is the junction)
+					if (Score < BestScore) { BestScore = Score; Best = N; }
+				}
+				if (Best != StartNode) { StartNode = Best; bDirty = true; }
+			}
+		}
+	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
 	FIntPoint Key = bTrackTool || State.Tool == EWbBuildTool::Road ? FIntPoint(Node.hx, Node.hy) : Tile;
 	// Engine A (night 3): a stop or road depot not turned by R is the core's one click (it picks the stop or bay and its door).

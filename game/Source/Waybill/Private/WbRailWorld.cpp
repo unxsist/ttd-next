@@ -14,6 +14,7 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "WbAssets.h"
 #include "WbBuild.h"
 #include "WbCapture.h"
@@ -815,6 +816,21 @@ static FAutoConsoleCommandWithWorldAndArgs GWbSaveCommand(TEXT("wb.Save"), TEXT(
 	}));
 
 // ---- A script of commands (-railscript) ----------------------------------------------------------
+
+// trains (night 5): wb.Script <command> <args...>: one line of a -railscript, run now (a shot list's events can send a
+// train to its depot while it is filmed: "at 1 cmd wb.Script SendToDepot $train29 -1").
+void AWbRailWorld::ScriptNow(const FString& Line)
+{
+	const FString Path = FPaths::ProjectSavedDir() / TEXT("wb_script_now.txt");
+	if (!FFileHelper::SaveStringToFile(FString::Printf(TEXT("%.3f %s\n"), SimSeconds, *Line), *Path)) { return; }
+	LoadScript(Path);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GWbScriptCommand(TEXT("wb.Script"), TEXT("wb.Script <command> <args...>: one -railscript line, run now"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (AWbRailWorld* Rail = AWbRailWorld::Get(World); Rail && Args.Num() > 0) { Rail->ScriptNow(FString::Join(Args, TEXT(" "))); }
+	}));
 
 void AWbRailWorld::LoadScript(const FString& Path)
 {

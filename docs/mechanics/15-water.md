@@ -103,7 +103,11 @@ outline smoothed with a cubic B-spline a tile wide, at the same scale in metres 
 (`FWbLand::SmoothShore`, tune `water.smooth_shore`): a staircase of tiles on the diagonal becomes one
 straight bank through the middle of its steps, a bend a curve. Before, the smoothing was a number of
 mask cells, 8 m each on the 32 km region, and thin water was put back tile-shaped: every river of the
-region drew as 8 m steps.
+region drew as 8 m steps. Open ground near the water stands at least on the bank's own profile (1 in 4
+from the waterline, up to 0.9 m over the water), so the simulation's tile-shaped dips (a water tile's
+corners are dug below its surface) no longer show above the smoothed shore. A ship berthed at a quay
+is drawn slid along the quay onto the water in front of it (the least overhang when the straight
+water there is shorter than the hull); the simulation's berth point is unchanged.
 
 ### 4.2 Canals
 

@@ -139,6 +139,9 @@ struct FWbBuildState
 	bool bFindWay = false;       // build-lead: track: the shape is the core's way round what is in the way (route_track), not the dogleg
 	int32 Tracks = 1;            // build-lead: track: 1 single, 2 double (the second line a track over on the left, level with the first)
 	int32 SignalEvery = 0;       // build-lead: track: signals laid with it every so many pieces (0: none); double track runs left-handed
+	int32 CurveSize = 0;         // night 5 (track): the big curves' size: 0 the widest of three that fits, 1 tight, 2 normal, 3 wide (Shift+T)
+	bool bParallel = false;      // night 5 (track): Ctrl held: the drag lays a second track beside the line it runs along
+	bool bLevelCrossing = false; // night 5 (track): Alt held: a road is crossed on the level, not bridged
 	bool bRoadDirect = false;    // Engine A (night 3): road: Shift held (key 13), the one-corner shape instead of the way round (core 1's route)
 	bool bStayLevel = false;     // track: keep the starting level
 	bool bGuideway = false;      // track (the decades): a maglev guideway, a network of its own (from 2008)
@@ -243,6 +246,9 @@ public:
 	void CycleTrackShape() { SetTrackShape(State.bFindWay ? 0 : State.bBendLate ? 2 : 1); }
 	/** build-lead: single (1) or double (2) track in one drag; signals with it every n pieces (0 none). D and S toggle. */
 	void SetTracks(int32 N) { N = FMath::Clamp(N, 1, 2); if (State.Tracks != N) { State.Tracks = N; bDirty = true; } }
+	/** Night 5 (track): the curve size, and the next one (Shift+T): widest that fits, tight, normal, wide. */
+	void SetCurveSize(int32 N) { N = ((N % 4) + 4) % 4; if (State.CurveSize != N) { State.CurveSize = N; bDirty = true; } }
+	void CycleCurveSize() { SetCurveSize(State.CurveSize + 1); }
 	void SetSignalEvery(int32 N) { N = FMath::Clamp(N, 0, 64); if (State.SignalEvery != N) { State.SignalEvery = N; bDirty = true; } }   // the road's shape is the track's: straight first or slant first (W)
 	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }

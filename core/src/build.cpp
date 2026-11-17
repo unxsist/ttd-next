@@ -52,6 +52,12 @@ bool any_reserved(const World& w, u32 ti, Layer layer) {
     return false;
 }
 
+bool any_reserved_conflicting(const World& w, u32 ti, Layer layer, Piece piece) {
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((p == piece || pieces_conflict(piece, static_cast<Piece>(p))) && w.res.holder(make_ref(ti, layer, static_cast<Piece>(p), 0)) != kNoId) return true;
+    return false;
+}
+
 // Turnout and diamond surcharges for adding `piece` to a tile that has `mask`.
 i64 junction_price(u8 mask, Piece piece) {
     i64 price = 0;
@@ -216,7 +222,9 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         problem(plan, Err::NeedsLevelTrack, x, y, index);
         return index;
     }
-    if (any_reserved(w, ti, kLayerSurface)) {
+    // Night 5: only a reserved piece the new one touches or crosses holds it up (a parallel diagonal on the same tile
+    // takes nothing from the train that holds the other).
+    if (any_reserved_conflicting(w, ti, kLayerSurface, piece)) {
         problem(plan, Err::TrainInTheWay, x, y, index);
         return index;
     }
@@ -433,6 +441,115 @@ void check_joints(const World& w, const Overlay& ov, Plan& plan) {
                 for (std::size_t i = 0; i < plan.items.size(); ++i)
                     if (plan.items[i].x == x && plan.items[i].y == y && plan.items[i].layer == la) item = static_cast<i32>(i);
                 problem(plan, Err::FormationDiffers, x, y, item, other / kLevelMm, mine / kLevelMm);
+            }
+        }
+    }
+}
+
+// Night 5, the player's rules (docs/mechanics/02 "Night 5: deterministic building"): a line turns at most 45 degrees at
+// a joint, and two kinks (45 degree joints not on a big curve) stand at least kKinkGap pieces apart, kKinkCorner when
+// they turn the same way (two of them make a 90 degree corner). Checked for every run of straight-on pieces that has a
+// new piece in it or at a kink at its ends, on the track as it stands after the command (the overlay).
+constexpr i32 kKinkGap = 2;    // pieces between two kinks that turn opposite ways (a jog, a crossover between tracks)
+constexpr i32 kKinkCorner = 4; // pieces between two kinks that turn the same way: two tiles of diagonal
+void check_kinks(const World& w, const Overlay& ov, const std::vector<TrackItem>& items, const std::vector<TrackCurve>& curves, Plan& plan) {
+    const Map& m = w.map;
+    std::vector<u32> fresh; // (tile << 3 | piece) of the command's own surface pieces
+    for (const TrackItem& it : items)
+        if (it.layer == kLayerSurface && it.piece < kPieceCount && m.has_tile(it.x, it.y)) fresh.push_back(m.tile_index(it.x, it.y) << 3 | it.piece);
+    std::sort(fresh.begin(), fresh.end());
+    fresh.erase(std::unique(fresh.begin(), fresh.end()), fresh.end());
+    if (fresh.empty()) return;
+    std::vector<u32> curved; // the same for pieces on big curves (the command's and those there)
+    for (const TrackCurve& cv : curves) {
+        CurveInfo info;
+        if (!curve_walk(m, cv, info)) continue;
+        for (const u32 r : info.pieces) curved.push_back(ref_tile(r) << 3 | ref_piece(r));
+    }
+    std::sort(curved.begin(), curved.end());
+    const auto key = [](PieceRef r) { return ref_tile(r) << 3 | static_cast<u32>(ref_piece(r)); };
+    const auto is_fresh = [&](PieceRef r) { return std::binary_search(fresh.begin(), fresh.end(), key(r)); };
+    const auto on_curve = [&](PieceRef r) { return std::binary_search(curved.begin(), curved.end(), key(r)) || curve_at(m, r) >= 0; };
+    // The directed surface pieces that leave node (tile ti, edge e) into the tile beyond it.
+    const auto beyond = [&](u32 ti, Edge e, std::vector<PieceRef>& out) {
+        out.clear();
+        const i32 nx = m.tile_x(ti) + kEdgeDx[e], ny = m.tile_y(ti) + kEdgeDy[e];
+        if (!m.has_tile(nx, ny)) return;
+        const u32 tj = m.tile_index(nx, ny);
+        const u8 track = ov.get(tj).track;
+        const Edge in = opposite_edge(e);
+        for (int pc = 0; pc < kPieceCount; ++pc) {
+            if ((track & (1u << pc)) == 0) continue;
+            if (kPieceEndA[pc] == in) out.push_back(make_ref(tj, kLayerSurface, static_cast<Piece>(pc), 0));
+            else if (kPieceEndB[pc] == in) out.push_back(make_ref(tj, kLayerSurface, static_cast<Piece>(pc), 1));
+        }
+    };
+    std::vector<PieceRef> next;
+    std::vector<u32> seen; // runs already judged: their first piece
+    for (const u32 f : fresh) {
+        for (u32 dir = 0; dir < 2; ++dir) {
+            // Candidates: the new piece itself, and the pieces beyond its two ends (their runs may end at a new kink).
+            std::vector<PieceRef> cands{make_ref(f >> 3, kLayerSurface, static_cast<Piece>(f & 7u), dir)};
+            beyond(f >> 3, ref_exit_edge(cands[0]), next);
+            for (const PieceRef r : next) cands.push_back(r);
+            for (const PieceRef c0 : cands) {
+                if (on_curve(c0)) continue;
+                const u32 h = ref_heading(c0);
+                // The run: straight on backwards and forwards (a unique straight-on piece each way), at most 8 pieces.
+                PieceRef first = c0, last = c0;
+                i32 len = 1;
+                bool involved = is_fresh(c0);
+                for (int g = 0; g < 8; ++g) {
+                    beyond(ref_tile(first), ref_entry_edge(first), next); // pieces beyond the run's start, directed away from it
+                    PieceRef back = 0;
+                    int n = 0;
+                    for (const PieceRef r : next) if (ref_heading(ref_reverse(r)) == h) { back = ref_reverse(r); ++n; }
+                    if (n != 1 || on_curve(back)) break;
+                    first = back; ++len; involved = involved || is_fresh(back);
+                }
+                for (int g = 0; g < 8; ++g) {
+                    beyond(ref_tile(last), ref_exit_edge(last), next);
+                    PieceRef on = 0;
+                    int n = 0;
+                    for (const PieceRef r : next) if (ref_heading(r) == h) { on = r; ++n; }
+                    if (n != 1 || on_curve(on)) break;
+                    last = on; ++len; involved = involved || is_fresh(on);
+                }
+                if (len >= kKinkCorner) continue;
+                const u32 id = static_cast<u32>(first);
+                if (std::binary_search(seen.begin(), seen.end(), id)) continue;
+                // Kinks at both ends: pieces turning 45 degrees into the run's start and out of its end (no straight on).
+                std::vector<std::pair<int, bool>> ins, outs; // (turn sign, involves a new piece)
+                beyond(ref_tile(first), ref_entry_edge(first), next);
+                bool straight_in = false;
+                for (const PieceRef r : next) {
+                    const PieceRef into = ref_reverse(r);
+                    const int t = heading_turn(ref_heading(into), h);
+                    if (t == 0) straight_in = true;
+                    else if ((t == 1 || t == -1) && !on_curve(into)) ins.push_back({t, is_fresh(into)});
+                }
+                beyond(ref_tile(last), ref_exit_edge(last), next);
+                bool straight_out = false;
+                for (const PieceRef r : next) {
+                    const int t = heading_turn(h, ref_heading(r));
+                    if (t == 0) straight_out = true;
+                    else if ((t == 1 || t == -1) && !on_curve(r)) outs.push_back({t, is_fresh(r)});
+                }
+                if (straight_in || straight_out) continue; // points: the line goes on straight there, the kink is a turnout's
+                bool bad = false, corner = false;
+                for (const auto& a : ins)
+                    for (const auto& b : outs) {
+                        if (!(involved || a.second || b.second)) continue;
+                        const bool same = a.first == b.first;
+                        if (len < (same ? kKinkCorner : kKinkGap)) { bad = true; corner = corner || same; }
+                    }
+                if (!bad) continue;
+                seen.insert(std::upper_bound(seen.begin(), seen.end(), id), id);
+                const i32 x = m.tile_x(ref_tile(c0)), y = m.tile_y(ref_tile(c0));
+                i32 item = -1;
+                for (std::size_t i = 0; i < plan.items.size(); ++i)
+                    if (plan.items[i].x == x && plan.items[i].y == y && plan.items[i].layer == kLayerSurface && plan.items[i].piece == ref_piece(c0)) item = static_cast<i32>(i);
+                problem(plan, Err::KinkTooClose, x, y, item, corner ? kKinkCorner : kKinkGap, corner ? 1 : 0);
             }
         }
     }
@@ -1098,6 +1215,36 @@ u32 town_building_at(const World& w, i32 x, i32 y);
 // the like; never a building the town keeps, an industry's, a survivor or a works.
 bool buyable_building(const ObjectType& bt) { return !bt.keep && bt.plot != kPlotIndustry && bt.category == ObjCategory::Building && bt.per_people == 0; }
 
+// A town's building standing on tile (x, y), bought and cleared for the company's track: its tiles freed in the
+// overlay, its price on the plan. False when there is none to buy there (or it is bought already).
+bool buy_building_at(const World& w, i32 x, i32 y, Plan& plan, Overlay& ov, std::vector<u32>& bought, std::vector<PlanItem>& gone) {
+    const Map& m = w.map;
+    const u32 b = town_building_at(w, x, y);
+    const MapObject* bo = b != kNoId ? m.objects.get(b) : nullptr;
+    if (bo == nullptr || !buyable_building(w.content->objects[bo->type]) || std::find(bought.begin(), bought.end(), b) != bought.end()) return false;
+    const ObjectType& bt = w.content->objects[bo->type];
+    i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    building_rect(bt, *bo, x0, y0, x1, y1);
+    for (i32 fy = y0; fy <= y1; ++fy)
+        for (i32 fx = x0; fx <= x1; ++fx)
+            if (m.has_tile(fx, fy)) {
+                Tile& ft = ov.edit(m.tile_index(fx, fy));
+                ft.flags = static_cast<u8>(ft.flags & ~kTileBlocked);
+            }
+    const i64 price = kPriceClearPerson * bt.population + kPriceClearTile * (x1 - x0 + 1) * (y1 - y0 + 1);
+    PlanItem it;
+    it.action = PlanAction::Remove;
+    it.what = PlanWhat::Building;
+    it.x = x0;
+    it.y = y0;
+    it.cost = static_cast<i32>(price);
+    gone.push_back(it);
+    plan.cost += price;
+    plan.cost_track += price;
+    bought.push_back(b);
+    return true;
+}
+
 // LayTrack with a[4] bit 0 (docs/mechanics/19 4.6c): the town's buildings standing on its surface
 // pieces' tiles are bought and cleared first, priced as for an elevated station's plaza.
 void plan_buy_buildings(const World& w, const std::vector<TrackItem>& items, Plan& plan, Overlay& ov, std::vector<u32>& bought, std::vector<PlanItem>& gone) {
@@ -1105,29 +1252,38 @@ void plan_buy_buildings(const World& w, const std::vector<TrackItem>& items, Pla
     for (const TrackItem& in : items) {
         if (in.layer != kLayerSurface || !m.has_tile(in.x, in.y)) continue;
         if ((ov.get(m.tile_index(in.x, in.y)).flags & (kTileBlocked | kTilePylon)) != kTileBlocked) continue;
-        const u32 b = town_building_at(w, in.x, in.y);
-        const MapObject* bo = b != kNoId ? m.objects.get(b) : nullptr;
-        if (bo == nullptr || !buyable_building(w.content->objects[bo->type]) || std::find(bought.begin(), bought.end(), b) != bought.end()) continue;
-        const ObjectType& bt = w.content->objects[bo->type];
-        i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-        building_rect(bt, *bo, x0, y0, x1, y1);
-        for (i32 fy = y0; fy <= y1; ++fy)
-            for (i32 fx = x0; fx <= x1; ++fx)
-                if (m.has_tile(fx, fy)) {
-                    Tile& ft = ov.edit(m.tile_index(fx, fy));
-                    ft.flags = static_cast<u8>(ft.flags & ~kTileBlocked);
-                }
-        const i64 price = kPriceClearPerson * bt.population + kPriceClearTile * (x1 - x0 + 1) * (y1 - y0 + 1);
-        PlanItem it;
-        it.action = PlanAction::Remove;
-        it.what = PlanWhat::Building;
-        it.x = x0;
-        it.y = y0;
-        it.cost = static_cast<i32>(price);
-        gone.push_back(it);
-        plan.cost += price;
-        plan.cost_track += price;
-        bought.push_back(b);
+        buy_building_at(w, in.x, in.y, plan, ov, bought, gone);
+    }
+}
+
+// The tiles the new big curves on the surface pass over (track.h: curve_cover), sorted.
+std::vector<u32> new_curve_cover(const Map& m, const std::vector<TrackCurve>& curves, const std::vector<CurveInfo>& infos) {
+    std::vector<u32> cover;
+    for (std::size_t i = 0; i < curves.size() && i < infos.size(); ++i)
+        if (curves[i].layer == kLayerSurface) curve_cover(m, curves[i], infos[i], cover);
+    std::sort(cover.begin(), cover.end());
+    cover.erase(std::unique(cover.begin(), cover.end()), cover.end());
+    return cover;
+}
+
+// The tiles a new big curve passes over beside its staircase (night 5): the arc and the trains on it cross them,
+// so nothing that blocks may stand there. A town's building is bought with the rest (a[4] bit 0) or the curve is
+// refused there; the forest on them goes (in the overlay, so an undo brings it back; loose trees and bushes go
+// when it is laid).
+void plan_curve_cover(const World& w, const Command& c, Plan& plan, Overlay& ov, std::vector<u32>* bought, std::vector<PlanItem>& gone, const std::vector<CurveInfo>& infos) {
+    const Map& m = w.map;
+    for (const u32 ti : new_curve_cover(m, plan.curves, infos)) {
+        const Tile& t = ov.get(ti);
+        const i32 x = m.tile_x(ti);
+        const i32 y = m.tile_y(ti);
+        if (t.forest_type != 0 || t.forest_density != 0) {
+            Tile& e = ov.edit(ti);
+            e.forest_type = 0;
+            e.forest_density = 0;
+        }
+        if ((t.flags & (kTileBlocked | kTilePylon)) != kTileBlocked || t.track != 0 || item_refused_at(plan, x, y)) continue;
+        if ((c.a[4] & 1) != 0 && bought != nullptr && buy_building_at(w, x, y, plan, ov, *bought, gone)) continue;
+        problem(plan, Err::ObjectInTheWay, x, y, -1);
     }
 }
 
@@ -1153,8 +1309,20 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov, s
                 continue;
             }
         }
-        if (in.layer == kLayerSurface)
-            plan_surface_piece(w, ov, plan, c.company, in.x, in.y, static_cast<Piece>(in.piece), in.formation, in.level, PlanWhat::Track, static_cast<u8>(in.rail & 3), in.relay);
+        if (in.layer == kLayerSurface) {
+            const i32 at = plan_surface_piece(w, ov, plan, c.company, in.x, in.y, static_cast<Piece>(in.piece), in.formation, in.level, PlanWhat::Track, static_cast<u8>(in.rail & 3), in.relay);
+            // Night 5 (the player's drag): a road is bridged or tunnelled, a level crossing only when asked for.
+            if ((c.a[4] & 4) != 0 && in.piece < kPieceCount && w.map.has_tile(in.x, in.y)) {
+                const Tile& was = w.map.tile(in.x, in.y);
+                if (was.road != 0 && (was.track & piece_bit(static_cast<Piece>(in.piece))) == 0) {
+                    // (one sentence for the tile: this one says what to do)
+                    plan.problems.erase(std::remove_if(plan.problems.begin(), plan.problems.end(),
+                                                       [&](const PlanProblem& pr) { return pr.code == Err::RoadInTheWay && pr.x == in.x && pr.y == in.y; }),
+                                        plan.problems.end());
+                    problem(plan, Err::RoadNeedsBridge, in.x, in.y, at, balance::kUnderRoad * 8 + 8);
+                }
+            }
+        }
         else if (in.layer == kLayerBridge || in.layer == kLayerTunnel) plan_deck_or_bore(w, ov, plan, c.company, in);
         else if (in.layer == kLayerGuide) {
             if (!guide_heights_ready) {
@@ -1193,6 +1361,7 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov, s
     }
     check_abutments(w, ov, plan);
     check_joints(w, ov, plan);
+    if ((c.a[4] & 2) != 0) check_kinks(w, ov, items, curves, plan); // night 5: the player's drag
     // Its big curves: each one's staircase laid (now or before), at least the smallest radius.
     std::vector<CurveInfo> infos;
     for (const TrackCurve& cv : curves) {
@@ -1211,6 +1380,7 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov, s
             }
         }
     }
+    plan_curve_cover(w, c, plan, ov, bought, gone, infos);
     check_curves(w, ov, plan, plan.curves, infos);
     // New track that ends against a big curve without joining it (beside its staircase, where the
     // drawn curve passes): a line that only looks joined. Refused, naming the curve.
@@ -2314,6 +2484,11 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
                 town_drop_object(w, b);
                 w.map.objects.destroy(b);
             }
+            if (!plan.curves.empty()) { // the loose trees and bushes under its new big curves' line go too
+                std::vector<CurveInfo> infos(plan.curves.size());
+                for (std::size_t i = 0; i < plan.curves.size(); ++i) curve_walk(w.map, plan.curves[i], infos[i]);
+                clear_loose_objects(w, new_curve_cover(w.map, plan.curves, infos), &rec);
+            }
             book_construction(w, c.company, plan.cost);
             keep_undo(w, rec, c, plan.cost);
         }
@@ -2722,6 +2897,51 @@ void town_drop_object(World& w, u32 object_id) {
             t.houses.erase(t.houses.begin() + static_cast<std::ptrdiff_t>(k));
             return;
         }
+    }
+}
+
+// After a game is loaded (night 5): nothing a town built and no forest under a big curve's line. Games from
+// before night 5 let the arc pass over houses beside its staircase (the town only kept off the pieces' own tiles)
+// and kept the forest there. A town's building with a tile under the line goes, as a bought one does (its people
+// with it); a building a site is replacing is left to the site. The same on every load of the same game.
+void track_clear_after_load(World& w) {
+    Map& m = w.map;
+    if (m.curve_cover_tiles.empty()) return;
+    for (const u32 ti : m.curve_cover_tiles) {
+        Tile& t = m.tile_at(ti);
+        t.forest_type = 0;
+        t.forest_density = 0;
+    }
+    std::vector<u32> gone;
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s)) continue;
+        const Town& tn = w.towns.at(s);
+        for (const House& h : tn.houses) {
+            const MapObject* o = m.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& ot = w.content->objects[o->type];
+            if (ot.fp_w == 0 || ot.fp_h == 0) continue;
+            i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            build_impl::building_rect(ot, *o, x0, y0, x1, y1);
+            bool under = false;
+            for (i32 y = y0; y <= y1 && !under; ++y)
+                for (i32 x = x0; x <= x1 && !under; ++x) under = m.has_tile(x, y) && m.under_curve(m.tile_index(x, y));
+            if (!under) continue;
+            bool on_site = false;
+            for (const Site& st : tn.sites) on_site = on_site || std::find(st.old.begin(), st.old.end(), h.object) != st.old.end();
+            if (!on_site) gone.push_back(h.object);
+        }
+    }
+    for (const u32 id : gone) {
+        const MapObject* o = m.objects.get(id);
+        if (o == nullptr) continue;
+        i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        build_impl::building_rect(w.content->objects[o->type], *o, x0, y0, x1, y1);
+        for (i32 y = y0; y <= y1; ++y)
+            for (i32 x = x0; x <= x1; ++x)
+                if (m.has_tile(x, y) && m.tile(x, y).track == 0) m.tile(x, y).flags = static_cast<u8>(m.tile(x, y).flags & ~kTileBlocked);
+        town_drop_object(w, id);
+        m.objects.destroy(id);
     }
 }
 

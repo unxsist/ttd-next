@@ -160,6 +160,14 @@ bool near_guide_station(const Map& map, i32 hx, i32 hy);
 // The smallest radius a big curve on `layer` may have with its corner at node (hx, hy) (mm):
 // kCurveMinRadiusMm for track; for a guideway 400 m, or 200 m near a guideway station.
 i32 curve_least_radius_mm(const Map& map, u8 layer, i32 hx, i32 hy);
+// The tiles a big curve's drawn line passes over (Map::curve_cover_tiles): every tile some point of which lies
+// within kCurveClearMm of the smooth line from its node A to its node B (straight in, the arc, straight out),
+// appended to `out` (unsorted, no repeats from one curve). The staircase follows the arc only roughly, so
+// the arc and the trains on it cross tiles that hold no piece of it; those are kept clear too. 2.5 m: half a
+// carriage and a hand's breadth, less than the 2.83 m from a diagonal piece to the tile across its corner, so
+// straight track keeps no more than its own tiles.
+constexpr i32 kCurveClearMm = 2500;
+void curve_cover(const Map& map, const TrackCurve& c, const CurveInfo& info, std::vector<u32>& out);
 // The curve a piece belongs to (an index into Map::curves), or -1; `pos` its place along it.
 i32 curve_at(const Map& map, PieceRef r, i32* pos = nullptr);
 // A piece's share of its curve's length (mm): the curve's length spread over its pieces by their base lengths.

@@ -511,6 +511,16 @@ wb::Command FWbRailSim::PassingLoop(const wb::Map& Map, wb::PieceRef A, wb::Piec
 	return Content_ ? wb::tool::passing_loop(Map, *Content_, A, B, bLeft, Options, Why) : wb::Command();
 }
 
+wb::Command FWbRailSim::ParallelTrack(const wb::Map& Map, wb::PieceRef A, wb::PieceRef B, bool bLeft, const wb::tool::DragOptions& Options, std::string* Why) const
+{
+	return Content_ ? wb::tool::parallel_track(Map, *Content_, A, B, bLeft, Options, Why) : wb::Command();
+}
+
+std::vector<wb::u32> FWbRailSim::StationsAlong(const wb::Map& Map, int X, int Y) const
+{
+	return wb::tool::stations_along(Map, X, Y);
+}
+
 wb::tool::DepotPick FWbRailSim::DepotFacing(const wb::Map& Map, int X, int Y, wb::Edge PointerEdge) const
 {
 	return Content_ ? wb::tool::depot_facing(Map, *Content_, X, Y, PointerEdge, wb::tool::DragOptions()) : wb::tool::DepotPick();
@@ -582,6 +592,7 @@ const char* FWbRailSim::ErrText(wb::Err E) const { return wb::err_text(E); }
 std::string FWbRailSim::WhyProblem(const wb::PlanProblem& Problem) { return wb::why_problem(Problem); }
 
 bool FWbRailSim::CommandByName(const std::string& Name, wb::CmdType& Out) const { return wb::cmd_from_name(Name, Out); }
+wb::Command FWbRailSim::TurnTrain(wb::u32 Train) { return wb::cmd::turn_train(Train); }
 
 wb::Command FWbRailSim::LayTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lay_track(Items); }
 wb::Command FWbRailSim::LiftTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lift_track(Items); }

@@ -814,7 +814,7 @@ void save_train(Writer& w, const Train& t) {
     w.put_u32(t.need_since);
     w.put_u32(t.wait_ref);
     w.put_u32(t.depot_target);
-    w.put_u8(static_cast<u8>((t.hold ? 1 : 0) | (t.ever_left ? 2 : 0)));
+    w.put_u8(static_cast<u8>((t.hold ? 1 : 0) | (t.ever_left ? 2 : 0) | (t.turn_asked ? 4 : 0))); // (bit 2: older saves have none)
     w.put_u32(t.deadlock_tick);
     w.put_u8(t.fix);
     w.put_i32(t.built_year);
@@ -893,6 +893,7 @@ void load_train(Reader& r, Train& t) {
     const u8 more = r.get_u8();
     t.hold = (more & 1) != 0;
     t.ever_left = (more & 2) != 0;
+    t.turn_asked = (more & 4) != 0;
     t.deadlock_tick = r.get_u32();
     t.fix = r.get_u8();
     t.built_year = r.get_i32();
@@ -1240,6 +1241,7 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     }
 
     std::vector<Command>* keep_log = log;
+    track_clear_after_load(tmp); // games from before night 5: houses and forest under a big curve's line
     town_yards_all(tmp); // derived from the towns: not in the snapshot
     *this = std::move(tmp);
     log = keep_log;

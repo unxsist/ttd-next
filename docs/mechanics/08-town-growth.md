@@ -330,6 +330,36 @@ Building track, signals and anything outside `R` needs no permission. Undoing a 
 | `growing` (not a problem) | "{Town} is adding about {n} houses a month." | |
 | `council_refuses` | "{Town}'s council is {name} toward you ({o}); it needs to be {name} ({t}) to allow this." With the two largest recent causes from the log. | "What would help": lists serving its stations, meeting its want, planting a park (with price). |
 
+## Night 5: towns and trees keep off track
+
+A wide curve's track is a staircase of tile pieces, but the screen draws the arc and the trains run on the arc. The
+arc wanders up to half a tile off the staircase, so it passes over tiles that hold no piece of it: a bend of 819 m
+covers 152 tiles, 48 of them without a piece. Towns used to build on those tiles (they only kept off tiles with
+track), so trains ran through houses.
+
+- **The curve's tiles.** Every tile with any point within 2.5 m of the curve's line, from its first node to its
+  last (straight in, the arc, straight out), belongs to the curve (`curve_cover`, kept in `Map::curve_cover_tiles`
+  and rebuilt with the curve index). 2.5 m is half a carriage plus a margin. It is less than the 2.83 m from a
+  diagonal piece to the tile across its corner, so where the line runs straight it claims only its own tiles.
+  Only surface curves count; an elevated guideway keeps its own height rule.
+- **Towns.** A tile under a curve is not land a town may build on: no new building, no renewal over it, no street
+  laid or opened from the plan across it. Buildings beside it are fine, as beside any track.
+- **Laying a curve.** A town building on a curve tile without a piece is bought with the rest when the player
+  asks for buying, otherwise the plan is refused there ("object in the way"). Forest on those tiles is cleared in
+  the plan, so an undo brings it back. Loose trees and bushes go when the curve is laid.
+- **Old games.** On load, forest under a curve is cleared and a town building with a tile under a curve is
+  removed as a bought one would be: its people leave the town and its tiles are freed. A building that a site is
+  replacing is left to the site. This runs on every load and gives the same result each time; a game saved under
+  the rule loads unchanged.
+- **Trees beside new track (screen).** The core already cleared forest on every tile that gets track, and the
+  screen grows no tree on a tile that is, or touches, track. Trees grown before the track was laid stayed until the
+  camera went far away, because a wood chunk was only grown once. The wood chunks over changed tiles (and three
+  tiles round them) are now grown again.
+- **Not covered here.** Ordinary 45-degree kinks are not curves. On a tight S of two kinks about 11 m apart, a long
+  carriage swings several metres off the centre line over the tiles beside the track. That is how the train in
+  the note met the flats and houses. Those buildings stood before the track, which the drag laid through
+  a gap in the town. That case belongs to the track drag and the train drawing.
+
 ## 5. Test cases
 
 1. **Radius and zones.** 30 houses: `R` = 4 + 3 x 5 / 2 = 11 (integer arithmetic); a tile 2

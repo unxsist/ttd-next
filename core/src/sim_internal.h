@@ -26,6 +26,11 @@ void trains_check_deadlocks(World& w);              // finds rings of trains wai
 // SendBack: can it (exec false), or do it: turn round and head for the nearest earlier stop it can reach.
 bool train_send_back(World& w, u32 index, bool exec, u32* station);
 u32 train_nearest_depot(const World& w, u32 index);  // the company's depot nearest the train, or kNoId
+// TurnTrain (docs/mechanics/03, "Turning round"). May it change ends where it stands (no signal behind it makes its
+// track one-way towards it; `against` gets that piece)? And: change ends now (a standing train), heading for its
+// current stop if track leads there that way, else the first of its line's stops it can reach.
+bool train_may_turn(const World& w, u32 index, PieceRef* against);
+bool train_turn_round(World& w, u32 index);
 void train_recall(World& w, u32 index, u32 depot);   // off the track and into the depot, stopped
 
 // route.cpp: plans one more leg at the end of the train's path.
@@ -39,12 +44,14 @@ i64 route_cost_to_depot(World& w, u32 index, PieceRef start, u32 depot);
 // To wherever the train is going now: the depot it is sent to, or its next stop.
 i64 route_cost_target(World& w, u32 index, PieceRef start);
 PieceRef depot_entry_ref(const Depot& d); // the depot's piece, directed into the depot
+bool route_needs_rail(World& w, u32 index, PieceRef start); // night 5: only its rail kind (no wires) stands in the way
 
 // build.cpp: the building commands of slice 1, each with a planner of its own.
 bool build_handles(CmdType t);
 Plan build_command(World& w, const Command& c, bool exec);
 void town_adopt_object(World& w, u32 object_id, i32 reach = balance::kTownReachTiles); // a placed house joins the nearest town within reach
 void town_drop_object(World& w, u32 object_id);
+void track_clear_after_load(World& w); // night 5: no town building or forest under a big curve's line
 // The yards (Tile::yard) of every town tile: after a map is loaded (docs/core/api.md 17.5).
 void town_yards_all(World& w);
 void town_yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1); // the tiles of a rectangle and kYardReach round it

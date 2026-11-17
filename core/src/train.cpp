@@ -233,11 +233,36 @@ bool needs_run_round(const World& w, const Train& t) {
     return !(vt.cab == 2 || (vt.cab == 1 && rear_backwards));
 }
 
+// Does the track ahead of the head end at a buffer stop: no successor, before any place where
+// the track divides? (Within kDeadEndScan pieces; a long single line counts as open.)
+constexpr int kDeadEndScan = 64;
+bool dead_end_ahead(const World& w, const Train& t) {
+    PieceRef r = t.path[t.head_idx].ref;
+    for (int k = 0; k < kDeadEndScan; ++k) {
+        RefList next;
+        successors(w.map, r, next);
+        if (next.n == 0) return true;
+        if (next.n > 1) return false;
+        r = next.v[0];
+    }
+    return false;
+}
+
+// Is the path behind the head shorter than the train? Then its tail is clamped to the first step
+// and stands on track the path no longer knows (a consist that grew while it stood, an old save).
+bool history_short(const Train& t) {
+    i64 behind = t.head_off;
+    for (u32 k = 0; k < t.head_idx && behind < t.spec.length_mm; ++k) behind += t.path[k].len;
+    return behind < t.spec.length_mm;
+}
+
 // A standing train whose next stop lies behind it turns round: when no track leads there
 // ahead (forward_cost < 0), or when the way back is shorter even after what turning costs.
+// With no way either way it still turns once when it stands nose to a buffer stop, so that it
+// faces the open line (docs/mechanics/03, "Turning round"); `turned` keeps it from turning back.
 bool try_turn(World& w, u32 index, i64 forward_cost) {
     Train& t = w.trains.at(index);
-    if (t.turned || t.emerging || t.vehicles.empty() || t.speed_q != 0) return false;
+    if (t.turned || t.turn_asked || t.vehicles.empty() || t.speed_q != 0) return false;
     const Line* line = w.lines.get(t.line);
     if (!w.depots.valid(t.depot_target) && (line == nullptr || line->stops.empty())) return false;
     u32 ti = 0;
@@ -247,12 +272,39 @@ bool try_turn(World& w, u32 index, i64 forward_cost) {
     const u16 stop = to_depot ? t.next_stop : static_cast<u16>((t.leg_count > 0 && t.legs[0].stop != kLegDepot ? t.legs[0].stop : t.next_stop) % line->stops.size());
     for (u32 k = ti; k <= t.head_idx; ++k) // not against a signal that makes its own track one-way
         if (piece_one_way_against(w.map, ref_reverse(t.path[k].ref))) return false;
-    const i64 back = route_cost_target(w, index, ref_reverse(t.path[ti].ref));
-    if (back < 0) return false;
+    // Still coming out of its depot (its tail inside), it can only turn away from the depot's door.
+    i64 back = t.emerging ? -1 : route_cost_target(w, index, ref_reverse(t.path[ti].ref));
+    // A train longer than the path it knows (its tail clamped to the first step), or one whose tail is
+    // still in its depot, may have its tail beyond the points it needs: it turns from the first step of
+    // its body from which track leads to its stop. (Example: a depot on a stub beside the points, a
+    // train longer than the way from the points to the buffer stop of the terminus it first serves.)
+    u32 drop = 0;
+    if (back < 0 && forward_cost < 0 && (t.emerging || history_short(t))) {
+        for (u32 k = ti + 1; k <= t.head_idx && back < 0; ++k) {
+            back = route_cost_target(w, index, ref_reverse(t.path[k].ref));
+            if (back >= 0) drop = k;
+        }
+    }
+    if (t.emerging && drop == 0) return false;
+    if (back < 0) {
+        if (forward_cost >= 0 || !dead_end_ahead(w, t)) return false;
+        RefList behind;
+        successors(w.map, ref_reverse(t.path[ti].ref), behind);
+        if (behind.n == 0) return false; // buffers at both ends: nothing to face
+        back = 0;
+    }
     const bool run_round = needs_run_round(w, t);
     const i64 total = back + balance::kReverseCostMm + (run_round ? balance::kRunRoundCostMm : 0);
     if (forward_cost >= 0 && total >= forward_cost) return false;
     train_reset_route(w, index);
+    if (drop > 0) {
+        for (u32 k = t.tail_idx; k < drop; ++k) w.res.release(t.path[k].ref, index);
+        t.path.erase(t.path.begin(), t.path.begin() + static_cast<std::ptrdiff_t>(drop));
+        t.head_idx -= drop;
+        t.res_idx -= drop;
+        t.tail_idx = t.tail_idx > drop ? t.tail_idx - drop : 0;
+        t.emerging = false; // what was left in the depot comes along behind the new tail
+    }
     if (!to_depot) t.next_stop = stop;
     t.state = TrainState::Turning;
     t.reason = WaitReason::Turning;
@@ -428,7 +480,7 @@ void depot_step(World& w, u32 index) {
         t.leg_count = 0;
         t.next_stop = 0;
         t.claimed = false;
-        t.reason = planned ? grant.why : WaitReason::NoRoute;
+        t.reason = planned ? grant.why : route_needs_rail(w, index, out) ? WaitReason::NeedsWires : WaitReason::NoRoute; // night 5
         t.blocked_by = planned && grant.holder != kNoId ? w.trains.id_at(grant.holder) : kNoId;
         return;
     }
@@ -546,6 +598,56 @@ bool train_send_back(World& w, u32 index, bool exec, u32* station) {
     return true;
 }
 
+bool train_may_turn(const World& w, u32 index, PieceRef* against) {
+    const Train& t = w.trains.at(index);
+    if (t.path.empty()) return false;
+    u32 ti = 0;
+    i64 toff = 0;
+    train_impl::tail_position(t, t.spec.length_mm, ti, toff);
+    for (u32 k = ti; k <= t.head_idx; ++k)
+        if (piece_one_way_against(w.map, ref_reverse(t.path[k].ref))) {
+            if (against != nullptr) *against = t.path[k].ref;
+            return false;
+        }
+    return true;
+}
+
+bool train_turn_round(World& w, u32 index) {
+    using namespace train_impl;
+    Train& t = w.trains.at(index);
+    t.turn_asked = false;
+    if (t.state == TrainState::Limbo || t.state == TrainState::InDepot || t.state == TrainState::Crashed || t.state == TrainState::Turning) return false;
+    if (t.path.empty() || t.emerging || t.vehicles.empty() || t.speed_q != 0 || !train_may_turn(w, index, nullptr)) return false;
+    u32 ti = 0;
+    i64 toff = 0;
+    tail_position(t, t.spec.length_mm, ti, toff);
+    const PieceRef back = ref_reverse(t.path[ti].ref);
+    train_reset_route(w, index); // (its current stop becomes next_stop again)
+    // Where to, the other way: its current stop if track leads there, else the first of the line's
+    // stops after it that track leads to. (None: it waits facing the new way, "no route".)
+    const Line* line = w.lines.get(t.line);
+    if (!w.depots.valid(t.depot_target) && line != nullptr && !line->stops.empty()) {
+        const std::size_t n = line->stops.size();
+        const std::size_t cur = t.next_stop % n;
+        for (std::size_t step = 0; step < n; ++step) {
+            const std::size_t s = (cur + step) % n;
+            if (route_cost(w, index, back, line->stops[s], nullptr) < 0) continue;
+            t.next_stop = static_cast<u16>(s);
+            break;
+        }
+    }
+    t.state = TrainState::Turning;
+    t.reason = WaitReason::Turning;
+    t.turn_left = static_cast<u32>(needs_run_round(w, t) ? balance::kRunRoundTicks : balance::kReverseTicks);
+    t.turned = true; // the player's choice: it does not turn back by itself before it has moved on
+    t.deadlocked = false;
+    t.fix = 0;
+    t.need_since = 0xFFFFFFFFu;
+    t.blocked_by = kNoId;
+    t.retry_in = 0;
+    return true;
+}
+
 u32 train_nearest_depot(const World& w, u32 index) {
     const Train& t = w.trains.at(index);
     if (t.path.empty()) return kNoId;
@@ -583,6 +685,7 @@ void train_recall(World& w, u32 index, u32 depot) {
     t.depot = depot;
     t.depot_target = kNoId;
     t.hold = true;
+    t.turn_asked = false;
     t.at_stop = false;
     t.claimed = false;
     t.emerging = false;
@@ -880,6 +983,10 @@ void train_step(World& w, u32 index) {
         if (t.turn_left == 0) finish_turn(w, index);
         return;
     }
+    // The player asked it to turn round (TurnTrain): it has braked to a stand, and changes ends now.
+    if (t.turn_asked && t.speed_q == 0) {
+        if (train_turn_round(w, index)) return;
+    }
     const Line* line = w.lines.get(t.line);
     // Somewhere to go: the stops of its line, or the depot it is sent to.
     const bool has_line = (line != nullptr && !line->stops.empty()) || w.depots.valid(t.depot_target);
@@ -888,7 +995,7 @@ void train_step(World& w, u32 index) {
 
     // Keep two legs planned: the one being run and the one after it. (With station blocks
     // a train plans when it is ready to leave: see depart().)
-    if (!blocks && has_line && t.leg_count < 2) {
+    if (!blocks && has_line && t.leg_count < 2 && !t.turn_asked) {
         if (t.retry_in > 0) --t.retry_in;
         else if (!train_plan_leg(w, index)) t.retry_in = kRouteRetryTicks;
     }
@@ -933,7 +1040,7 @@ void train_step(World& w, u32 index) {
         // Standing out on the line with nowhere planned (its way was cut, or it was put there).
         if (!depart(w, index)) return;
         t.turned = false;
-    } else if (blocks && has_line && t.leg_count == 0) {
+    } else if (blocks && has_line && t.leg_count == 0 && !t.turn_asked) {
         // Moving, and its plans have changed (another line, a depot): on from the end of what it holds.
         if (t.retry_in > 0) --t.retry_in;
         else if (!train_plan_leg(w, index)) t.retry_in = kBlockRetryTicks;
@@ -1140,6 +1247,7 @@ void train_step(World& w, u32 index) {
         t.depot_target = kNoId;
         t.state = TrainState::InDepot;
         t.hold = true;
+        t.turn_asked = false;
         t.at_stop = false;
         t.claimed = false;
         t.emerging = false;
@@ -1172,14 +1280,16 @@ void train_step(World& w, u32 index) {
         train_called_at(w, index, stop.station);
         return;
     }
-    t.reason = WaitReason::None;
+    t.reason = t.turn_asked ? WaitReason::Turning : WaitReason::None; // (TurnTrain: braking to change ends)
     t.blocked_by = kNoId;
     if (!refused.ok) note_refusal(w, t, refused);
     if (broken && t.speed_q == 0) {
         t.state = TrainState::Blocked;
         t.reason = WaitReason::BrokenDown;
     } else if (t.speed_q == 0 && move == 0) {
-        if (!has_leg) {
+        if (!has_leg && t.turn_asked) {
+            t.state = TrainState::Blocked; // it changes ends on the next tick
+        } else if (!has_leg) {
             t.state = has_line ? TrainState::NoRoute : TrainState::Idle;
             t.reason = has_line ? WaitReason::NoRoute : WaitReason::NoLine;
         } else if (short_of_way) {

@@ -1707,9 +1707,14 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 		}
 }
 	// The undo key: whether it can, and if not the simulation's reason (asked twice a second).
+	// Night 5 (perf measured it: a plan of the undo costs about 30 ms on the 32 km region, every 15 reads): asked again
+	// only when the world changed, the player did something (UndoCheckIn = 0), or after about 20 s.
+	const FString UndoKey = FString::Printf(TEXT("%u-%u-%u"), Ms.land_revision, Ms.track_revision, Ms.meta_revision);
+	if (UndoKey != UndoAskedFor) { UndoCheckIn = 0; }
 	if (--UndoCheckIn <= 0)
 	{
-		UndoCheckIn = 15;
+		UndoCheckIn = 160;
+		UndoAskedFor = UndoKey;
 		wb::Command Undo = wb::cmd::undo();
 		Undo.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(Undo);

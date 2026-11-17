@@ -304,6 +304,7 @@ private:
 	int32 XClickRelease = 0;
 	int32 WaitForFrames = 0;
 	int32 UndoCheckIn = 0;        // frames until the undo key's plan is asked again
+	FString UndoAskedFor;         // night 5: the land, track and line revisions it was last asked for
 	double FlowsReadAt = -100.0;  // night 3: when the demand flows were last read from a snapshot
 	FKey XClickButton;
 	FString PerfName;

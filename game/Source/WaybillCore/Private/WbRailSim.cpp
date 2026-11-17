@@ -514,7 +514,7 @@ wb::Command FWbRailSim::ParallelTrack(const wb::Map& Map, wb::PieceRef A, wb::Pi
 	return Content_ ? wb::tool::parallel_track(Map, *Content_, A, B, bLeft, Options, Why) : wb::Command();
 }
 
-std::vector<uint32> FWbRailSim::StationsAlong(const wb::Map& Map, int X, int Y) const
+std::vector<wb::u32> FWbRailSim::StationsAlong(const wb::Map& Map, int X, int Y) const
 {
 	return wb::tool::stations_along(Map, X, Y);
 }

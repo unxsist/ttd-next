@@ -47,9 +47,10 @@ WB_TEST(track5_curves_come_in_three_sizes) {
         World w = flat_world(content);
         tool::DragOptions o = player();
         o.curve_size = size;
-        // East 60 tiles, then north-east 60: room for the widest.
+        // East 60 tiles, then 60 pieces at 45 degrees: room for the widest (166 m of tangent each side).
         tool::Node end = wn(200, 200);
-        const Command c = tool::drag_track(w.map, *content, wn(20, 140), tool::Node{2 * 140, 2 * 80 + 1 - 120}, o, &end);
+        const tool::Node from = wn(20, 140);
+        const Command c = tool::drag_track(w.map, *content, from, tool::Node{from.hx + 120 + 60, from.hy - 60}, o, &end);
         std::vector<TrackCurve> cv;
         track_curves_of(c, cv);
         const Plan p = w.plan(c);
@@ -83,7 +84,7 @@ WB_TEST(track5_guideway_runs_on_until_its_curve_fits) {
 
 WB_TEST(track5_no_corners_of_two_kinks) {
     const ContentPtr content = wbt::game_content();
-    for (const int diagonals : {1, 2, 4}) {
+    for (const int diagonals : {1, 3, 5}) { // (odd: from a west edge, a run at 45 degrees ends on a north edge)
         World w = flat_world(content);
         tool::DragOptions o = player();
         o.curve_size = -1;
@@ -96,9 +97,10 @@ WB_TEST(track5_no_corners_of_two_kinks) {
         o2.bend_late = true; // the slant first
         const Command c = tool::drag_join(w.map, *content, a, b, o2);
         const Plan p = w.plan(c);
-        print_problems(diagonals == 1 ? "one diagonal" : diagonals == 2 ? "two" : "four", p);
+        print_problems(diagonals == 1 ? "one diagonal" : diagonals == 3 ? "three" : "five", p);
         WB_EXPECT(!c.ext.empty());
         WB_EXPECT_EQ(has_problem(p, Err::KinkTooClose), diagonals < 4);
+        if (diagonals > 4) WB_EXPECT(p.ok());
         // The scripted builder (no player rules) still lays it.
         tool::DragOptions plain;
         plain.curve_radius_m = -1;
@@ -150,9 +152,11 @@ WB_TEST(track5_a_second_track_beside_a_line) {
             const Plan p = w.plan(c);
             std::printf("  shape %d %s: %s, %zu curves\n", shape, left ? "left" : "right", why.c_str(), cv.size());
             print_problems("second track", p);
-            WB_EXPECT(p.ok());
-            WB_EXPECT_EQ(cv.size(), shape == 0 ? 0u : 1u);
-            if (left && p.ok()) WB_MUST(w, c);
+            if (shape == 0) {
+                WB_EXPECT(p.ok());
+                if (left && p.ok()) WB_MUST(w, c);
+            } else WB_EXPECT(c.ext.empty() && !why.empty()); // a big curve keeps its tiles: refused, saying why
+            WB_EXPECT_EQ(cv.size(), 0u);
         }
     }
 }
@@ -196,4 +200,70 @@ WB_TEST(track5_stations_along_a_line) {
     WB_EXPECT_EQ(slots.size(), 1u);
     if (!slots.empty()) WB_EXPECT_EQ(w.stations.id_at(slots[0]), st);
     WB_EXPECT(tool::stations_along(w.map, 200, 200).empty());
+}
+
+WB_TEST(track5_a_reserved_diagonal_does_not_hold_up_its_parallel) {
+    //: the second track's diagonal shares each tile with the line's; a train that has reserved the line holds
+    // nothing the parallel diagonal touches. A piece that joins the reserved one (points) is still held up.
+    const ContentPtr content = wbt::game_content();
+    World w = flat_world(content);
+    tool::DragOptions o = player();
+    WB_MUST(w, tool::drag_track(w.map, *content, wn(20, 100), tool::Node{2 * 20 + 40, 2 * 100 + 1 - 40}, o)); // 40 pieces at 45 degrees
+    std::vector<TrackItem> line;
+    for (i32 y = 60; y <= 101; ++y)
+        for (i32 x = 20; x <= 61; ++x)
+            for (int pc = 0; pc < kPieceCount; ++pc)
+                if ((w.map.tile(x, y).track & (1u << pc)) != 0) {
+                    WB_EXPECT(w.res.try_reserve(make_ref(w.map.tile_index(x, y), kLayerSurface, static_cast<Piece>(pc), 0), 0));
+                    TrackItem it;
+                    it.x = x;
+                    it.y = y;
+                    it.piece = static_cast<u8>(pc);
+                    line.push_back(it);
+                }
+    WB_EXPECT(line.size() >= 30u);
+    const TrackItem& mid = line[line.size() / 2];
+    const PieceRef a = make_ref(w.map.tile_index(line[4].x, line[4].y), kLayerSurface, static_cast<Piece>(line[4].piece), 0);
+    const PieceRef b = make_ref(w.map.tile_index(line[line.size() - 5].x, line[line.size() - 5].y), kLayerSurface, static_cast<Piece>(line[line.size() - 5].piece), 0);
+    std::string why;
+    const Command twin = tool::parallel_track(w.map, *content, a, b, true, o, &why);
+    const Plan p = w.plan(twin);
+    print_problems("second track beside a reserved line", p);
+    WB_EXPECT(p.ok());
+    // Points on the reserved line: held up.
+    Piece other = kPieceNS;
+    for (int pc = 0; pc < kPieceCount; ++pc)
+        if (pc != mid.piece && pieces_conflict(static_cast<Piece>(mid.piece), static_cast<Piece>(pc))) other = static_cast<Piece>(pc);
+    TrackItem pt = mid;
+    pt.piece = static_cast<u8>(other);
+    pt.formation = w.map.tile(mid.x, mid.y).formation;
+    pt.level = static_cast<i8>(w.map.tile(mid.x, mid.y).formation_level);
+    const Plan pp = w.plan(cmd::lay_track({pt}));
+    print_problems("points on the reserved line", pp);
+    WB_EXPECT(has_problem(pp, Err::TrainInTheWay));
+}
+
+WB_TEST(track5_a_curve_keeps_clear_of_the_kink_it_joins) {
+    //: a drag that turns and ends on a line which turns away at its end: its curve stops short of the kink
+    // (it ended on it: "a curve is in the way").
+    const ContentPtr content = wbt::game_content();
+    World w = flat_world(content);
+    tool::DragOptions o = player();
+    o.curve_size = -1;
+    o.curve_radius_m = -1;
+    // The line: from the west edge of tile (100, 100), 30 pieces at 45 degrees.
+    const tool::Node end = wn(100, 100);
+    WB_MUST(w, tool::drag_track(w.map, *content, end, tool::Node{end.hx + 30, end.hy - 30}, o));
+    // The new drag arrives there heading east (so the line turns away at the join) after its own turn: 30 pieces at 45
+    // degrees the other way, then 11 tiles straight; room for a curve of about 200 m, which would end on the kink.
+    const tool::Node start{end.hx - 22 - 30, end.hy - 30};
+    tool::DragOptions n = player();
+    n.bend_late = true; // the slant first, then straight on to the join
+    const Command c = tool::drag_join(w.map, *content, start, end, n);
+    std::vector<TrackCurve> cv;
+    track_curves_of(c, cv);
+    const Plan p = w.plan(c);
+    print_problems("a curve ending on a straight join", p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT_EQ(cv.size(), 1u);
 }

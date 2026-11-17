@@ -116,8 +116,10 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
 // `skip` lists corner nodes whose bends keep their kink (lay_route: a curve the profile would put
 // partly on a bridge or in a tunnel).
 // `sizes_m` (night 5), when given with radius_m 0: three radii in metres, tight to wide: the widest of them that fits.
+// `start_less`, `end_less` (night 5): pieces of straight kept clear of a curve at the route's start and end (a join where
+// the track there turns: the curve must not end on the kink).
 std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm, const std::vector<Node>* skip = nullptr,
-                                   const i32* sizes_m = nullptr);
+                                   const i32* sizes_m = nullptr, i32 start_less = 0, i32 end_less = 0);
 
 // Track along any route: consecutive directed surface pieces (PieceRef, direction of travel),
 // each starting where the last ended and at most 45 degrees round from it. The profile is
@@ -195,7 +197,7 @@ i32 curve_size_m(bool guideway, i32 size);
 // Night 5: a second track beside existing track (docs/mechanics/02 "Night 5"): from piece `a` to piece `b` along the
 // track (track_path), one track-spacing over on its left (seen from a towards b) or right: the same straights a tile over,
 // the parallel diagonals on the same tiles, at the line's own levels, with no points (join it with the track tool or a
-// passing loop). One LayTrack command; empty and `why` when it cannot be made.
+// passing loop). Not beside a big curve (its tiles are its own). One LayTrack command; empty and `why` when it cannot be made.
 Command parallel_track(const Map& map, const Content& content, PieceRef a, PieceRef b, bool left, const DragOptions& options, std::string* why = nullptr);
 
 // Night 5: the stations whose platforms lie on track joined to the track on tile (x, y), within `most` pieces either way

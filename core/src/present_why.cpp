@@ -255,7 +255,7 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::TrackInTheWay: return "Track or a building of the railway is already here.";
     case Err::WaterInTheWay: return "This is water. Only a straight bridge can cross it: cross it square, on a straight stretch of track.";
     case Err::StationInTheWay: return "A station or a depot is here. Take it away first, or build round it.";
-    case Err::TrainInTheWay: return "A train is on this track or about to use it. Wait until it has passed.";
+    case Err::TrainInTheWay: return "A train holds this track: it stands on it or has reserved it for the way ahead (also while the game is paused). Wait until it has passed, or build beside it.";
     case Err::AlreadyBuilt: return "This is already built.";
     case Err::NothingThere: return "There is nothing here to take away.";
     case Err::NotOwner: return "This belongs to another company.";

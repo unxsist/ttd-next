@@ -912,7 +912,7 @@ namespace
 		// build-lead (night 4): a drag that begins and ends beside a line (both within ~6 m of it, not on it), running along
 		// it, is a passing loop (build-core 25.11): points at both ends, signals, one command. The side is the pointer's.
 		// Night 5: Ctrl-drag along a line lays a second track beside it, one track-spacing over on the side the drag began
-		// (docs/mechanics/02 "Night 5"): no points, at the line's levels, curving with it.
+		// (docs/mechanics/02 "Night 5"): no points, at the line's levels; not beside a wide curve.
 		if (!Ask.bGuideway && Ask.bParallel && FVector2D::Distance(Ask.PressMap, Ask.PointerMap) > 12.0)
 		{
 			wb::PieceRef RA = 0, RB = 0;
@@ -955,6 +955,27 @@ namespace
 				: Ask.Tracks == 1 && !Ask.bGuideway ? Sim.DragJoin(Map, From, To, O, &D->Reached) : Sim.DragTrack(Map, From, To, O, &D->Reached);
 		}
 		D->Plan = Sim.Plan(D->Command);
+		// Night 5: a plain drag beside a line whose passing loop cannot go in (its points on track a train holds, a line
+		// that bends at the ends) lays the second track without points instead.
+		const bool bLoopTried = D->bLoop || !D->LoopWhy.IsEmpty();
+		if (bLoopTried && !Ask.bParallel && !Ask.bGuideway && Ask.Tracks == 1 && (!D->Plan.ok() || D->Command.ext.empty()))
+		{
+			wb::PieceRef RA = 0, RB = 0;
+			double DA = 0.0, DB = 0.0;
+			FVector2D LA, LB;
+			if (NearestPiece(Map, Ask.PressMap, 13.0, RA, DA, LA) && NearestPiece(Map, Ask.PointerMap, 13.0, RB, DB, LB) && RA != RB)
+			{
+				const FVector2D Dir = (LB - LA).GetSafeNormal(), Off = Ask.PressMap - LA;
+				const bool bLeft = (Dir.X * Off.Y - Dir.Y * Off.X > 0.0) != Ask.bLoopFlip;
+				std::string Why;
+				wb::Command Twin = Sim.ParallelTrack(Map, RA, RB, bLeft, O, &Why);
+				if (Twin.type != wb::CmdType::Nop && !Twin.ext.empty())
+				{
+					wb::Plan TwinPlan = Sim.Plan(Twin);
+					if (TwinPlan.ok()) { D->Command = MoveTemp(Twin); D->Plan = MoveTemp(TwinPlan); D->bLoop = true; }
+				}
+			}
+		}
 		// Track with a curve that cannot be built (its tiles differ from the kinks') is tried again with its kinks, so a
 		// drag that builds without curves still builds. The guideway turns only on curves.
 		if (!Ask.bGuideway && !Ask.bFindWay && !D->bLoop && !D->Plan.ok())
@@ -2081,7 +2102,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				int32 Longest = 0;
 				{
 					const int32 CX0 = X + (Axis == wb::kAxisEW ? (Length - 1) / 2 : 0), CY0 = Y + (Axis == wb::kAxisNS ? (Length - 1) / 2 : 0);
-					const std::vector<uint32> Slots = Sim->StationsAlong(Map, CX0, CY0);
+					const std::vector<wb::u32> Slots = Sim->StationsAlong(Map, CX0, CY0);
 					TSet<uint32> Ids;
 					for (const wb::StationView& Sv : Snap->map->stations)
 					{
@@ -2105,8 +2126,10 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else if (State.Tool == EWbBuildTool::Depot)
 		{
 			// build-lead (night 4): build-core's depot facing the nearest track with its stub; turned by T: as asked.
-			const wb::Edge Asked = wb::Edge(Key.X - Tile.X * 4);
-			const wb::tool::DepotPick Pick = (State.DepotTurn & 3) == 0 ? Sim->DepotFacing(Map, Tile.X, Tile.Y, Asked) : wb::tool::DepotPick();
+			// Night 5 (a depot turned away from the line was not joined): it always faces track in reach and lays
+			// its stub; the turn (T) only says which edge comes first among doors as good, or where it faces with no track near.
+			const wb::Edge Asked = wb::Edge((Key.X - Tile.X * 4) & 3);   // (the turn is in the key)
+			const wb::tool::DepotPick Pick = Sim->DepotFacing(Map, Tile.X, Tile.Y, Asked);
 			if (Pick.depot.type != wb::CmdType::Nop)
 			{
 				Data->Command = Pick.depot;

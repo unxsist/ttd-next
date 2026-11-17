@@ -93,6 +93,7 @@ int main(int argc, char** argv) {
                     if (t.track == 0 && t.station == 0 && t.depot == 0 && t.road == 0 && (t.flags & kTileBlocked) == 0 && t.forest_density == 0) continue;
                     std::printf("tile %d,%d track %02x form %d lvl %d station %d depot %d road %04x flags %x forest %d/%d", x, y, t.track, t.formation, t.formation_level, t.station, t.depot, t.road, t.flags,
                                 t.forest_type, t.forest_density);
+                    if (t.depot != 0 && w.depots.alive_at(static_cast<u32>(t.depot - 1))) std::printf(" depot-entry %d", w.depots.at(static_cast<u32>(t.depot - 1)).entry);
                     for (int pc = 0; pc < kPieceCount; ++pc) {
                         const u32 h = w.res.holder(make_ref(m.tile_index(x, y), kLayerSurface, static_cast<Piece>(pc), 0));
                         if (h != kNoId) std::printf(" res[%d]=train#%u", pc, h);
@@ -117,6 +118,26 @@ int main(int argc, char** argv) {
             }
             probed = true;
             i += 4;
+            continue;
+        }
+        if (std::strcmp(argv[i], "--trains") == 0 && i + 1 < argc) { // --trains <ticks>: every train now, then after so many ticks
+            for (int round = 0; round < 2; ++round) {
+                if (round == 1) sim.step(I(1));
+                std::printf("-- after %d ticks\n", round == 0 ? 0 : I(1));
+                for (u32 k = 0; k < w.trains.slot_count(); ++k) {
+                    if (!w.trains.alive_at(k)) continue;
+                    const Train& tr = w.trains.at(k);
+                    std::printf("train slot %u id %u state %d reason %d line %u depot %u next_stop %u last_station %u path %zu", k, w.trains.id_at(k), static_cast<int>(tr.state), static_cast<int>(tr.reason),
+                                tr.line, tr.depot, tr.next_stop, tr.last_station, tr.path.size());
+                    if (!tr.path.empty() && tr.head_idx < tr.path.size()) {
+                        const PieceRef h = tr.path[tr.head_idx].ref;
+                        std::printf(" head %d,%d piece %d dir %u", m.tile_x(ref_tile(h)), m.tile_y(ref_tile(h)), ref_piece(h), ref_dir(h));
+                    }
+                    std::printf("\n");
+                }
+            }
+            probed = true;
+            i += 1;
             continue;
         }
         if (std::strcmp(argv[i], "--depot") == 0 && i + 2 < argc) {
@@ -152,7 +173,9 @@ int main(int argc, char** argv) {
             const tool::Node b = metres ? tool::nearest_node(I(3) * 1000, I(4) * 1000) : tool::Node{I(3), I(4)};
             tool::Node end = b;
             if (std::strchr(f, 'k') != nullptr) { o.player = false; o.bridge_roads = false; o.curve_size = -1; } // the old tool, for the before
-            Command c = std::strchr(f, 'r') != nullptr ? tool::route_track(m, *content, a, b, o, &end) : tool::drag_join(m, *content, a, b, o, &end);
+            o.bend_late = std::strchr(f, 'b') != nullptr;
+            Command c = std::strchr(f, 'r') != nullptr ? tool::route_track(m, *content, a, b, o, &end)
+                      : std::strchr(f, 't') != nullptr ? tool::drag_track(m, *content, a, b, o, &end) : tool::drag_join(m, *content, a, b, o, &end);
             const Plan pl = w.plan(c);
             std::vector<TrackItem> its;
             track_items_of(c, its);
@@ -165,6 +188,8 @@ int main(int argc, char** argv) {
             for (const TrackItem& it : its) bridges += it.layer == kLayerBridge ? 1 : 0;
             std::printf("  bridge items %d\n", bridges);
             for (const PlanProblem& pr : pl.problems) std::printf("  problem %s at %d,%d n1 %d n2 %d\n", err_text(pr.code), pr.x, pr.y, pr.n1, pr.n2);
+            if (std::strchr(f, 'v') != nullptr)
+                for (const TrackItem& it : its) std::printf("    item %d,%d layer %d piece %d form %d level %d\n", it.x, it.y, it.layer, it.piece, it.formation, it.level);
             probed = true;
             i += 4;
             continue;

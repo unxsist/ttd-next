@@ -1275,8 +1275,13 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov, s
             // Night 5 (the player's drag): a road is bridged or tunnelled, a level crossing only when asked for.
             if ((c.a[4] & 4) != 0 && in.piece < kPieceCount && w.map.has_tile(in.x, in.y)) {
                 const Tile& was = w.map.tile(in.x, in.y);
-                if (was.road != 0 && (was.track & piece_bit(static_cast<Piece>(in.piece))) == 0)
+                if (was.road != 0 && (was.track & piece_bit(static_cast<Piece>(in.piece))) == 0) {
+                    // (one sentence for the tile: this one says what to do)
+                    plan.problems.erase(std::remove_if(plan.problems.begin(), plan.problems.end(),
+                                                       [&](const PlanProblem& pr) { return pr.code == Err::RoadInTheWay && pr.x == in.x && pr.y == in.y; }),
+                                        plan.problems.end());
                     problem(plan, Err::RoadNeedsBridge, in.x, in.y, at, balance::kUnderRoad * 8 + 8);
+                }
             }
         }
         else if (in.layer == kLayerBridge || in.layer == kLayerTunnel) plan_deck_or_bore(w, ov, plan, c.company, in);

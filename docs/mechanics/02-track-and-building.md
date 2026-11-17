@@ -536,9 +536,11 @@ curve's end, reached by the dogleg or, failing that, by a route that bends to ar
 runs the new line along the track it joins: a drag beside a line with both ends near it is not snapped onto it.
 
 **A second track.** Ctrl-drag beside a line lays a second track one track-spacing over on the side where the drag
-began: the same straights a tile over, the parallel diagonals in the same tiles, at the line's own levels, turning on
-curves of the line's own radius at the same bends. It has no points; join it with the track tool or make a passing loop
-(a plain drag beside a line). "A train is on this track" now holds a new piece up only when a train holds (occupies or
+began: the same straights a tile over, the parallel diagonals in the same tiles, at the line's own levels. A big curve
+keeps its tiles to itself (no other track on them), so the second track stops before a curve and goes on after it; a
+curved double line is laid as one double drag with kinks. It has no points; join it with the track tool or make a passing loop
+(a plain drag beside a line; when the loop's points cannot go in, for instance because a train has reserved the line,
+the plain drag lays the second track without them). "A train is on this track" now holds a new piece up only when a train holds (occupies or
 has reserved) a piece the new one touches or crosses: a parallel diagonal laid in a tile whose other diagonal is
 reserved goes ahead. (In the drag beside the line was snapped onto it at both ends and ran along it,
 through tiles a waiting train had reserved; that is what fired the refusal while paused.)

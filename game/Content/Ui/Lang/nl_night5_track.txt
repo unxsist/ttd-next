@@ -75,3 +75,9 @@ nl: legt een tweede spoor naast de lijn
 
 en: The other side of the line
 nl: De andere kant van de lijn
+
+en: A wide curve keeps its tiles to itself: lay the second track up to the curve and on from its other end.
+nl: Een ruime bocht houdt zijn tegels voor zichzelf: leg het tweede spoor tot aan de bocht en verder vanaf het andere eind.
+
+en: A train holds this track: it stands on it or has reserved it for the way ahead (also while the game is paused). Wait until it has passed, or build beside it.
+nl: Een trein houdt dit spoor vast: hij staat erop of heeft het gereserveerd voor zijn route (ook als het spel gepauzeerd is). Wacht tot hij voorbij is, of bouw ernaast.

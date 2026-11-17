@@ -119,3 +119,15 @@ FBox2D FWbViewArea::Bounds(double Extra) const
 	for (int32 I = 0; I < 4; ++I) { B += Corner[I]; }
 	return B.ExpandBy(Extra);
 }
+
+bool FWbViewArea::PastFar(const FIntPoint& Cell, uint32 Salt, bool bHave) const
+{
+	if (!bValid) { return false; }
+	const FWbTune& T = FWbTune::Get();
+	const double Lo = T.F(TEXT("popin.far_mpp_lo"), 0.8f), Hi = T.F(TEXT("popin.far_mpp_hi"), 1.3f);
+	if (MPerPx < Lo) { return false; }
+	uint32 H = uint32(Cell.X) * 73856093u ^ uint32(Cell.Y) * 19349663u ^ Salt * 83492791u;
+	H ^= H >> 15; H *= 0x2C1B3C6Du; H ^= H >> 12; H *= 0x297A2D39u; H ^= H >> 15;
+	const double Mine = Lo + (Hi - Lo) * double(H & 0xFFFF) / 65535.0;
+	return MPerPx > Mine * (bHave ? 1.05 : 1.0);
+}

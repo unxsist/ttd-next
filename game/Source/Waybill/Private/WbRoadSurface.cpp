@@ -710,7 +710,7 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 			{
 				const FVector2D Min(K.X * ChunkM, K.Y * ChunkM);
 				const double DV = Area.DistToRect(Min, Min + FVector2D(ChunkM, ChunkM));
-				if (DV > Area.Margin) { continue; }
+				if (DV > Area.Margin || Area.PastFar(K, 3u, false)) { continue; }
 				D = DV > 0.0 ? 1e6 + DV : FVector2D::Distance(Centre, Centre0);   // in view first, the middle first
 			}
 			else if (D > Radius + ChunkM * 0.71) { continue; }
@@ -760,7 +760,7 @@ void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TF
 	for (auto It = Chunks.CreateIterator(); It; ++It)
 	{
 		const FVector2D Centre((It.Key().X + 0.5) * ChunkM, (It.Key().Y + 0.5) * ChunkM);
-		const bool bFar = bView ? (!Area.bValid || Area.DistToRect(Centre - FVector2D(ChunkM, ChunkM) * 0.5, Centre + FVector2D(ChunkM, ChunkM) * 0.5) > LetGo)
+		const bool bFar = bView ? (!Area.bValid || Area.PastFar(It.Key(), 3u, true) || Area.DistToRect(Centre - FVector2D(ChunkM, ChunkM) * 0.5, Centre + FVector2D(ChunkM, ChunkM) * 0.5) > LetGo)
 			: FVector2D::Distance(Centre, FVector2D(CamMap.X, CamMap.Y)) > Radius * 1.3 + ChunkM;
 		if (!It.Value().bInFlight && bFar) { DropChunk(It.Value()); It.RemoveCurrent(); }
 	}

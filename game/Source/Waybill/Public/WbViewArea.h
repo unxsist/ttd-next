@@ -39,4 +39,11 @@ struct WAYBILL_API FWbViewArea
 	double DistToPoint(const FVector2D& P) const;
 	/** The box round the area grown by Extra metres. */
 	FBox2D Bounds(double Extra) const;
+	/**
+	 * Zoomed out so far that the ground's own painting takes over (the overview): true when this chunk is past its own
+	 * metres-a-pixel, somewhere between popin.far_mpp_lo and popin.far_mpp_hi by a hash of the chunk (Salt: one per kind
+	 * of chunk), so the chunks hand over one by one across a band of zoom instead of all at once. bHave: the chunk is
+	 * drawn now (it goes 5 % further out than it comes).
+	 */
+	bool PastFar(const FIntPoint& Cell, uint32 Salt, bool bHave) const;
 };

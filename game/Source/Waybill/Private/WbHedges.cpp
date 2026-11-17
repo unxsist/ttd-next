@@ -352,12 +352,14 @@ void AWbHedges::Tick(float DeltaTime)
 		if (bView)
 		{
 			const FVector2D Min(X0, Y0), Max(X0 + ChunkM, Y0 + ChunkM);
-			const bool bNear = !bTooFar && Near.Intersect(FBox2D(Min, Max));
+			// (past its own far point it goes at once, not after keep_s: the hand-over follows the zoom chunk by chunk)
+			const bool bPast = !bTooFar && Area.PastFar(C.Cell, 2u, C.bGrown);
+			const bool bNear = !bTooFar && !bPast && Near.Intersect(FBox2D(Min, Max));
 			if (!C.bGrown && !bNear) { continue; }
 			const double DV = bNear ? Area.DistToRect(Min, Max) : 1e9;
 			if (C.bGrown && DV > LetGo)
 			{
-				if (C.FarSince < 0.0) { C.FarSince = Now; }
+				if (C.FarSince < 0.0) { C.FarSince = bPast ? Now - KeepS : Now; }
 				if (Now - C.FarSince < KeepS) { bKept = true; }
 				else if (Released < MaxRelease) { Release(C); ++Released; }
 				else { bMoreToRelease = true; }

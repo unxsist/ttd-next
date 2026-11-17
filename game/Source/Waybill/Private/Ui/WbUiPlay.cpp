@@ -871,7 +871,7 @@ float FWbUi::BuildLinesReal(FWbWindow& Win, float X, float Y0, float Wd)
 			const FWbTip Tg{ TEXT("Show the gap"), FString(), TEXT("Takes the camera to where the track breaks.") };
 			const float Bw = BtnWidth(TEXT("Show the gap"), nullptr, nullptr, 0);
 			D.PushClip(FWbRect(X + 35.0f, Y, Wd - 35.0f - Bw - 16.0f, 24.0f));
-			RowText(D, X + 35.0f, Y, 23.0f, Lost->Name + TEXT(" · ") + Lost->StateText, FWbFont::W(500, 12.0f), P->Neg);
+			RowText(D, X + 35.0f, Y, 23.0f, WbT(Lost->Name) + TEXT(" · ") + WbT(Lost->StateText), FWbFont::W(500, 12.0f), P->Neg);
 			D.PopClip();
 			if (Btn(MakeId(Win.Id, 500 + r), FWbRect(X + Wd - 8.0f - Bw, Y + 1.0f, Bw, 22.0f), TEXT("Show the gap"), nullptr, EWbBtn::Default, &Tg, nullptr, 0))
 			{
@@ -987,21 +987,37 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 	for (const FWbVmVehicle& V : Model.Vehicles)
 	{
 		if (V.LineId != L.Id) { continue; }
-		const FWbRect R(X, Y, Wd, 26.0f);
+		// Its age beside what it earns: amber once it is past its design life (it costs more to run from then on).
+		const FString Age = FString::Printf(TEXT("%d yr"), V.AgeYears);
+		const float AgeW = D.TextW(Age, Small);
+		const float MoneyW = D.TextW(WbFmt::Money(V.Income, true), Small);
+		// Night 5 (the state ran out of the panel): the state wraps in its own column.
+		const float NameW = D.TextW(V.Name, FWbFont::W(500, 13.0f));
+		const float StateX = Lx + 24.0f + NameW + 8.0f, StateW = FMath::Max(80.0f, Rr - MoneyW - 12.0f - AgeW - 12.0f - StateX);
+		TArray<FString> StateLines;
+		{
+			TArray<FString> Words;
+			WbT(V.StateText).ParseIntoArray(Words, TEXT(" "), true);
+			FString Ln;
+			for (const FString& Wo : Words)
+			{
+				const FString Try = Ln.IsEmpty() ? Wo : Ln + TEXT(" ") + Wo;
+				if (!Ln.IsEmpty() && D.TextW(Try, Small) > StateW) { StateLines.Add(Ln); Ln = Wo; } else { Ln = Try; }
+			}
+			if (!Ln.IsEmpty()) { StateLines.Add(Ln); }
+		}
+		const float RowH = 26.0f + 16.0f * FMath::Max(0, StateLines.Num() - 1);
+		const FWbRect R(X, Y, Wd, RowH);
 		bool bHover = false, bHeld = false;
 		if (Click(MakeId(Win.Id, 960 + Row), R, &bHover, &bHeld)) { Open(TEXT("vehicle"), V.Id); }
 		if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
 		Ico(StateIcon(V.State), Lx, Y + 5.0f, 16.0f, StateColour(V.State));
 		const float Tx = Lx + 24.0f + RowText(D, Lx + 24.0f, Y, 26.0f, V.Name, FWbFont::W(500, 13.0f), P->Text) + 8.0f;
-		// Its age beside what it earns: amber once it is past its design life (it costs more to run from then on).
-		const FString Age = FString::Printf(TEXT("%d yr"), V.AgeYears);
-		const float AgeW = D.TextW(Age, Small);
-		const float MoneyW = D.TextW(WbFmt::Money(V.Income, true), Small);
-		RowText(D, Tx, Y, 26.0f, V.StateText, Small, P->Text2);
+		for (int32 k = 0; k < StateLines.Num(); ++k) { RowText(D, Tx, Y + 16.0f * k, 26.0f, StateLines[k], Small, P->Text2); }
 		RowTextRight(D, Rr, Y, 26.0f, WbFmt::Money(V.Income, true), Small, V.Income > 0 ? P->Pos : P->Text3);
 		RowTextRight(D, Rr - MoneyW - 12.0f, Y, 26.0f, Age, Small, V.AgeYears > V.LifeYears ? P->Warn : P->Text3);
 		if (Hover(FWbRect(Rr - MoneyW - 12.0f - AgeW, Y, AgeW, 26.0f))) { Tip(FWbRect(Rr - MoneyW - 12.0f - AgeW, Y, AgeW, 26.0f), FWbTip{ TEXT("Age"), FString(), FString::Printf(TEXT("%d of %d years. Past its life it costs 3%% more to run every year."), V.AgeYears, V.LifeYears) }); }
-		Y += 26.0f;
+		Y += RowH;
 		++Row;
 	}
 	if (Row == 0)

@@ -716,14 +716,16 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		Y += 8.0f;
 		Ico(StateIcon(V->State), L, Y + 4.0f, 16.0f, StateColour(V->State));
 		const bool bLost = V->State == TEXT("lost");
+		float StateExtra = 0.0f;
 		if (bLost)
 		{
 			// Night 4: a lost train says so in red, with the way to the gap.
 			const FString GapLabel = WbT(TEXT("Show the gap"));
 			const float Bw = BtnWidth(GapLabel, TEXT("why"));
-			D.PushClip(FWbRect(L + 24.0f, Y, Inner - 24.0f - Bw - 8.0f, 24.0f));
-			RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Neg);
-			D.PopClip();
+			// Night 5 ("...kan de volgende halte niet bereiken: het" ran out of the panel): the sentence wraps.
+			const TArray<FString> StateLines = Wrap(D, V->StateText, FWbFont::W(600, 13.0f), Inner - 24.0f - Bw - 8.0f);
+			for (int32 k = 0; k < StateLines.Num(); ++k) { RowText(D, L + 24.0f, Y + 18.0f * k, 24.0f, StateLines[k], FWbFont::W(600, 13.0f), P->Neg); }
+			StateExtra = 18.0f * FMath::Max(0, StateLines.Num() - 1);
 			const FWbTip Tg{ TEXT("Show the gap"), FString(), TEXT("Takes the camera to where the track between this train and its next stop breaks.") };
 			Mark(TEXT("showgap"), FWbRect(Rr - Bw, Y, Bw, 24.0f));
 			if (Btn(MakeId(Win.Id, 140), FWbRect(Rr - Bw, Y, Bw, 24.0f), GapLabel, TEXT("why"), EWbBtn::Primary, &Tg))
@@ -736,12 +738,12 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		else
 		{
 			const float EtaW = V->Eta.IsEmpty() ? 0.0f : D.TextW(V->Eta, Small) + 10.0f;
-			D.PushClip(FWbRect(L, Y, Rr - EtaW - L, 24.0f));
-			RowText(D, L + 24.0f, Y, 24.0f, V->StateText, FWbFont::W(600, 13.0f), P->Text);
-			D.PopClip();
+			const TArray<FString> StateLines = Wrap(D, V->StateText, FWbFont::W(600, 13.0f), Rr - EtaW - L - 24.0f);
+			for (int32 k = 0; k < StateLines.Num(); ++k) { RowText(D, L + 24.0f, Y + 18.0f * k, 24.0f, StateLines[k], FWbFont::W(600, 13.0f), P->Text); }
+			StateExtra = 18.0f * FMath::Max(0, StateLines.Num() - 1);
 			RowTextRight(D, Rr, Y, 24.0f, V->Eta, Small, P->Text2);
 		}
-		Y += 24.0f + 6.0f;
+		Y += 24.0f + 6.0f + StateExtra;
 		{
 			int32 Cars = 0;
 			float Fixed = 0.0f;
@@ -839,9 +841,12 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				{
 					const float From = KeyX + D.TextW(K, Body) + 8.0f;
 					if (RightX - D.TextW(V, Val) >= From) { D.Text(RightX, Base, V, Val, C, 1.0f); return; }
-					D.PushClip(FWbRect(From, Ry, FMath::Max(0.0f, RightX - From), 22.0f));
-					D.Text(From, Base, V, Val, C);
-					D.PopClip();
+					// Night 5 ("Harrier power ca", "£11,2" were cut): a smaller face first, then the end of the words as "…".
+					const FWbFont Smaller = FWbFont::W(500, 11.0f);
+					if (RightX - D.TextW(V, Smaller) >= From) { D.Text(RightX, Base - 1.0f, V, Smaller, C, 1.0f); return; }
+					FString Cut = WbT(V);
+					while (Cut.Len() > 2 && D.TextW(Cut + TEXT("\u2026"), Smaller) > RightX - From) { Cut.LeftChopInline(1); }
+					D.Text(From, Base - 1.0f, Cut.TrimEnd() + TEXT("\u2026"), Smaller, C);
 				};
 				D.Text(L, Base, Rows[i].K1, Body, P->Text2);
 				Value(L, Rows[i].K1, V1x + Fr, Rows[i].V1, Rows[i].C1);

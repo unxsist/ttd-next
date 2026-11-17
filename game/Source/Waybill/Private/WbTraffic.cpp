@@ -652,7 +652,7 @@ uint8 FWbTraffic::JunctionKindOf(int32 Tile) const
 	if (!MapNow || !Net.Tiles().IsValidIndex(Tile)) { return 0; }
 	if (const uint8* Known = JunctionKinds.Find(Tile)) { return *Known; }
 	const FWbRoadTile& T = Net.Tiles()[Tile];
-	const uint8 K = T.Degree() >= 3 && !T.bCrossing ? uint8(FWbRailSim::RoadJunctionKindAt(MapNow->map, T.X, T.Y)) : 0;
+	const uint8 K = T.Degree() >= 3 && !T.bCrossing ? uint8(FWbRailSim::RoadJunctionKind(MapNow->map, T.X, T.Y)) : 0;
 	JunctionKinds.Add(Tile, K);
 	return K;
 #else

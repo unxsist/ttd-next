@@ -457,7 +457,7 @@ void FWbRailSim::RoadNextSteps(const wb::Map& Map, const wb::RoadStep& From, wb:
 void FWbRailSim::RoadFillStep(const wb::Map& Map, const wb::RoadStep* Prev, wb::RoadStep& Step, const wb::RoadStep* Next, wb::i32 LaneMm) { wb::road_fill_step(Map, Prev, Step, Next, LaneMm); }
 bool FWbRailSim::RoadMovementsConflict(wb::u16 Road, wb::u8 EntryA, wb::u8 ExitA, wb::u8 EntryB, wb::u8 ExitB) { return wb::road_movements_conflict(Road, EntryA, ExitA, EntryB, ExitB); }
 double FWbRailSim::RoadLaneOffsetM(wb::u8 Surface, wb::u8 Cls, wb::i32 Year) { return wb::present::road_lane_offset_m(Surface, Cls, Year); }
-wb::i32 FWbRailSim::RoadJunctionKindAt(const wb::Map& Map, wb::i32 X, wb::i32 Y) { return static_cast<wb::i32>(wb::road_junction_kind(Map, X, Y)); }   // night5 roads tool
+wb::i32 FWbRailSim::RoadJunctionKind(const wb::Map& Map, wb::i32 X, wb::i32 Y) { return static_cast<wb::i32>(wb::road_junction_kind(Map, X, Y)); }   // night5 roads tool
 double FWbRailSim::RoadRoundaboutLenM(const wb::Map& Map, const wb::RoadStep& Step, double LaneM) { return wb::present::road_roundabout_len_m(Map, Step, LaneM); }
 #endif
 void FWbRailSim::PoseRoadVehicle(const wb::Map& Map, const wb::Content& Content, const wb::present::RoadVehicleView& View, double Alpha, wb::present::RoadVehiclePose& Out) { wb::present::pose_road_vehicle(Map, Content, View, Alpha, Out); }

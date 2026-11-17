@@ -13,6 +13,7 @@
 #include "WbCommon.h"
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
+#include "WbRailSim.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "wb/balance.h"
 #include "wb/road.h"
@@ -1477,6 +1478,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		case wb::WaitReason::NoLine: V.Reason = Line ? FString(TEXT("Its line needs two stops")) : FString(TEXT("It has no line")); break;
 		case wb::WaitReason::Turning: V.Reason = FString(TEXT("Turning round at ")) + At; break;
 		case wb::WaitReason::NoPower: V.Reason = TEXT("It has no engine"); break;
+		case wb::WaitReason::NeedsWires: V.Reason = TEXT("It is electric: the track to its line has no wires"); break;   // night 5 (track)
 		case wb::WaitReason::NoPlatform: V.Reason = TEXT("No platform on its line is free: a second train needs a second platform at each station"); break;
 		case wb::WaitReason::Stopped: V.Reason = TEXT("Stopped: it waits to be sold or given a line"); break;
 		default: break;
@@ -1837,6 +1839,14 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		const FString Name = V ? V->Name : FString(TEXT("The train"));
 		if (!Do(Action.Type == EWbAct::SendBack ? wb::cmd::send_back(IdOf(Action.A)) : wb::cmd::recall(IdOf(Action.A)))) { return false; }
 		Ui->ShowSnack(Action.Type == EWbAct::SendBack ? TEXT("replace") : TEXT("depot"), 0, Action.Type == EWbAct::SendBack ? Name + TEXT(" turns back to let the others through") : Name + TEXT(" is back in the depot"), FString(), FString(), FString(), 4.0f);
+		return true;
+	}
+	case EWbAct::TurnTrain:   // night 5 (track): the train's "Turn around"
+	{
+		const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A);
+		const FString Name = V ? V->Name : FString(TEXT("The train"));
+		if (!Do(FWbRailSim::TurnTrain(IdOf(Action.A)))) { return false; }
+		Ui->ShowSnack(TEXT("replace"), 1, Name + TEXT(" turns round"), FString(), FString(), FString(), 3.0f);
 		return true;
 	}
 	case EWbAct::SellTrain:

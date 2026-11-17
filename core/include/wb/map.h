@@ -374,6 +374,10 @@ public:
     std::vector<CurveInfo> curve_info;
     std::vector<std::pair<u32, u32>> curve_index; // (piece key, curve << 16 | position along it), sorted
     void rebuild_curves(); // (track.cpp)
+    // The tiles a big curve on the surface passes over (track.h: curve_cover), sorted: no town builds on
+    // them and no tree grows there, whether a piece of its staircase lies on them or not. Made by rebuild_curves().
+    std::vector<u32> curve_cover_tiles;
+    bool under_curve(u32 tile_index) const; // (track.cpp)
     // Big road curves (docs/core/api.md 24.2): TrackCurve records on the road (layer 0), what each is on
     // the map, and an index (road piece key, curve << 16 | position), sorted. rebuild_road_curves() after a change.
     std::vector<TrackCurve> road_curves;

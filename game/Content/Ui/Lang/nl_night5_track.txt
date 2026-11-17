@@ -1,0 +1,121 @@
+# Dutch, night 5 (track): deterministic building. Pairs of lines: en: the English as the game writes it, nl: the Dutch.
+# {1} .. {9} stand for any text (a number, a name). Every nl*.txt in this folder is read.
+
+en: Too sharp: two kinks here turn the same way within {1} pieces, a corner trains cannot take. Turn on a curve (wider drag), or leave more straight between them.
+nl: Te scherp: twee knikken draaien hier dezelfde kant op binnen {1} stukken, een hoek die geen trein kan nemen. Draai met een bocht (sleep wijder), of laat er meer recht spoor tussen.
+
+en: Two kinks too close: leave at least {1} pieces of straight between them.
+nl: Twee knikken te dicht bij elkaar: laat er minstens {1} stukken recht spoor tussen.
+
+en: A road is in the way, and there is no room to bridge it here: a bridge needs about {1} m of straight track on each side to climb over it. Start further back, or hold Alt for a level crossing.
+nl: Er ligt een weg in de weg, en er is hier geen ruimte om hem te overbruggen: een brug heeft aan elke kant ongeveer {1} m recht spoor nodig om erover te klimmen. Begin verder terug, of houd Alt ingedrukt voor een overweg.
+
+en: two kinks too close together
+nl: twee knikken te dicht bij elkaar
+
+en: no room to bridge the road
+nl: geen ruimte om de weg te overbruggen
+
+en: A level crossing
+nl: Een overweg
+
+en: {1} builds it · {2}
+nl: {1} bouwt het · {2}
+
+en: Widest curves
+nl: Ruimste bochten
+
+en: Tight curves
+nl: Krappe bochten
+
+en: Normal curves
+nl: Gewone bochten
+
+en: Wide curves
+nl: Ruime bochten
+
+en: Curve size
+nl: Bochtgrootte
+
+en: Where the line turns it takes a curve: the widest of three that fits, or always tight (100 m), normal (200 m) or wide (400 m); a guideway 400, 800 or 1,600 m. A chosen size runs the end on until it fits. Ctrl-drag beside a line lays a second track; Alt crosses a road on the level instead of bridging it.
+nl: Waar de lijn draait neemt hij een bocht: de ruimste van drie die past, of altijd krap (100 m), gewoon (200 m) of ruim (400 m); een zweefbaan 400, 800 of 1.600 m. Bij een gekozen maat loopt het eind door tot de bocht past. Ctrl-slepen naast een lijn legt een tweede spoor; met Alt kruist het spoor een weg gelijkvloers in plaats van met een brug.
+
+en: Point at two places on the same line: no track joins them.
+nl: Wijs twee plekken aan op dezelfde lijn: er loopt geen spoor tussen.
+
+en: Drag along the line, at least two tiles, beside it on the side the new track goes.
+nl: Sleep langs de lijn, minstens twee tegels, ernaast aan de kant waar het nieuwe spoor komt.
+
+en: A second track goes beside track on the ground, not on a bridge, in a tunnel or on a guideway.
+nl: Een tweede spoor komt naast spoor op de grond, niet op een brug, in een tunnel of op een zweefbaan.
+
+en: The line turns on curves of two sizes here: lay the second track one curve at a time.
+nl: De lijn draait hier met bochten van twee maten: leg het tweede spoor bocht voor bocht.
+
+en: The line curves too much here for a second track beside it.
+nl: De lijn buigt hier te veel voor een tweede spoor ernaast.
+
+en: The line bends too sharply here for a second track beside it.
+nl: De lijn knikt hier te scherp voor een tweede spoor ernaast.
+
+en: The second track would run off the map.
+nl: Het tweede spoor zou van de kaart lopen.
+
+en: There is track already where the second track would go: drag on the other side of the line.
+nl: Waar het tweede spoor zou komen ligt al spoor: sleep aan de andere kant van de lijn.
+
+en: The second track cannot be laid there.
+nl: Het tweede spoor kan daar niet gelegd worden.
+
+en: Second track
+nl: Tweede spoor
+
+en: lays a second track beside the line
+nl: legt een tweede spoor naast de lijn
+
+en: The other side of the line
+nl: De andere kant van de lijn
+
+en: A wide curve keeps its tiles to itself: lay the second track up to the curve and on from its other end.
+nl: Een ruime bocht houdt zijn tegels voor zichzelf: leg het tweede spoor tot aan de bocht en verder vanaf het andere eind.
+
+en: A train holds this track: it stands on it or has reserved it for the way ahead (also while the game is paused). Wait until it has passed, or build beside it.
+nl: Een trein houdt dit spoor vast: hij staat erop of heeft het gereserveerd voor zijn route (ook als het spel gepauzeerd is). Wacht tot hij voorbij is, of bouw ernaast.
+
+en: It is electric: the track to its line has no wires
+nl: Hij is elektrisch: het spoor naar zijn lijn heeft geen bovenleiding
+
+en: Waiting in {1}: it is an electric train, and the track to its line's stations has no wires. Wire the line with the upgrade tool, or give it a steam or diesel engine.
+nl: Wacht in {1}: het is een elektrische trein, en het spoor naar de stations van zijn lijn heeft geen bovenleiding. Leg bovenleiding met het opwaardeergereedschap, of geef hem een stoom- of diesellocomotief.
+
+en: In the depot: it is electric: the track to its line has no wires
+nl: In het depot: hij is elektrisch: het spoor naar zijn lijn heeft geen bovenleiding
+
+# Dutch: night 5, track (turning round). Pairs of lines: en: the English as the game writes it, nl: the Dutch.
+
+en: Turn around
+nl: Omkeren
+
+en: It brakes to a stand, changes ends and runs the other way: to its next stop if the track leads there that way, else to the first stop of its line it can reach.
+nl: Hij remt tot stilstand, maakt kop en rijdt de andere kant op: naar zijn volgende halte als het spoor daarheen leidt, anders naar de eerste halte van zijn lijn die hij kan bereiken.
+
+en: turns round
+nl: keert om
+
+en: {1} turns round
+nl: {1} keert om
+
+en: It cannot turn round now: it is in its depot, a wreck, or already changing ends.
+nl: Hij kan nu niet omkeren: hij staat in zijn depot, is een wrak of maakt al kop.
+
+en: A signal behind the train lets trains through one way only, towards it, so it cannot turn round here. Let it run on, or add a signal for the other way.
+nl: Een sein achter de trein laat treinen maar één kant op door, naar hem toe, dus hier kan hij niet omkeren. Laat hem doorrijden, of zet er een sein voor de andere richting bij.
+
+en: the train cannot turn round now: it is in a depot, a wreck, or already changing ends
+nl: de trein kan nu niet omkeren: hij staat in een depot, is een wrak of maakt al kop
+
+en: a signal behind the train lets trains pass one way only
+nl: een sein achter de trein laat treinen maar één kant op door
+
+en: The line climbs here: a second track goes beside it where it runs level, or on the other side.
+nl: De lijn klimt hier: een tweede spoor komt ernaast waar hij vlak loopt, of aan de andere kant.

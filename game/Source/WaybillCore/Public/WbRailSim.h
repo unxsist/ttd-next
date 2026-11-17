@@ -205,6 +205,9 @@ public:
 	wb::Plan Plan(const wb::Command& C) const;
 	/** Applied by the simulation at the start of its next tick. */
 	void Submit(const wb::Command& C);
+	/** track (night 5): the player's "turn around" for a train (wb::cmd::turn_train, docs/mechanics/03 "Turning round"): it brakes to a
+	 *  stand, changes ends and runs the other way. Plan() it first for the refusal (wb::Err::CannotTurn, wb::Err::OneWayBehind). */
+	static wb::Command TurnTrain(wb::u32 Train);
 	const char* ErrText(wb::Err E) const;
 	/** rail (the decades): the core's whole sentence for a refusal, with its numbers (wb::why_problem). */
 	static std::string WhyProblem(const wb::PlanProblem& Problem);

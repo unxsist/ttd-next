@@ -966,6 +966,25 @@ CmdResult do_train(World& w, const Command& c, bool exec) {
         world_event(w, EventType::TrainSentBack, id, station, 0);
         return done();
     }
+    case CmdType::TurnTrain: {
+        // Turning round (docs/mechanics/03): standing, it changes ends now; running, it brakes to a stand first.
+        const u32 index = pool_index(id);
+        if (t->state == TrainState::Limbo || t->state == TrainState::InDepot || t->state == TrainState::Crashed || t->path.empty()) return fail(Err::CannotTurn);
+        if (t->state == TrainState::Turning || t->emerging || t->turn_asked) return fail(Err::CannotTurn);
+        PieceRef against = 0;
+        if (!train_may_turn(w, index, &against)) return fail(Err::OneWayBehind, w.map.tile_x(ref_tile(against)), w.map.tile_y(ref_tile(against)));
+        if (!exec) return done();
+        if (t->speed_q == 0) {
+            train_turn_round(w, index);
+        } else {
+            train_reset_route(w, index);
+            train_trim_authority(w, index, 0); // what it holds beyond where it can stop goes back
+            t->leg_count = 0;
+            t->turn_asked = true;
+        }
+        ++w.meta_revision;
+        return done();
+    }
     case CmdType::Recall: {
         if (t->state == TrainState::Limbo || t->state == TrainState::InDepot) return fail(Err::TrainNotReady);
         const u32 depot = train_nearest_depot(w, pool_index(id));
@@ -1150,6 +1169,7 @@ CmdResult dispatch(World& w, const Command& c, bool exec) {
     case CmdType::SendToDepot:
     case CmdType::SendBack:
     case CmdType::Recall:
+    case CmdType::TurnTrain:
     case CmdType::SellTrain: return do_train(w, c, exec);
     case CmdType::SetCalendarPace:
     case CmdType::SetCalendarDate:
@@ -1222,6 +1242,7 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::PlanBlock, "plan_block"},
     {CmdType::PlanReserve, "plan_reserve"},
     {CmdType::Recall, "recall"},
+    {CmdType::TurnTrain, "turn_train"},
     {CmdType::BuildAirport, "build_airport"},
     {CmdType::RemoveAirport, "remove_airport"},
     {CmdType::BuyAircraft, "buy_aircraft"},
@@ -1384,6 +1405,8 @@ const char* err_text(Err e) {
     case Err::ClimbTooSteep: return "the ends are further apart in height than the track can climb between them";
     case Err::PlatformNotStraight: return "platforms run north-south or east-west";
     case Err::PlatformOnCurve: return "a curve runs here: platforms stand on straight track";
+    case Err::CannotTurn: return "the train cannot turn round now: it is in a depot, a wreck, or already changing ends";
+    case Err::OneWayBehind: return "a signal behind the train lets trains pass one way only";
     case Err::MotorwayInTheWay: return "a motorway is in the way: cross it on a bridge";
     case Err::MotorwayJunction: return "a motorway has no junctions or sharp bends: join it at an interchange, bend it on a wide curve";
     default: break;

@@ -1,0 +1,25 @@
+# Dutch: night 5, track (turning round). Pairs of lines: en: the English as the game writes it, nl: the Dutch.
+
+en: Turn around
+nl: Omkeren
+
+en: It brakes to a stand, changes ends and runs the other way: to its next stop if the track leads there that way, else to the first stop of its line it can reach.
+nl: Hij remt tot stilstand, maakt kop en rijdt de andere kant op: naar zijn volgende halte als het spoor daarheen leidt, anders naar de eerste halte van zijn lijn die hij kan bereiken.
+
+en: turns round
+nl: keert om
+
+en: {1} turns round
+nl: {1} keert om
+
+en: It cannot turn round now: it is in its depot, a wreck, or already changing ends.
+nl: Hij kan nu niet omkeren: hij staat in zijn depot, is een wrak of maakt al kop.
+
+en: A signal behind the train lets trains through one way only, towards it, so it cannot turn round here. Let it run on, or add a signal for the other way.
+nl: Een sein achter de trein laat treinen maar één kant op door, naar hem toe, dus hier kan hij niet omkeren. Laat hem doorrijden, of zet er een sein voor de andere richting bij.
+
+en: the train cannot turn round now: it is in a depot, a wreck, or already changing ends
+nl: de trein kan nu niet omkeren: hij staat in een depot, is een wrak of maakt al kop
+
+en: a signal behind the train lets trains pass one way only
+nl: een sein achter de trein laat treinen maar één kant op door

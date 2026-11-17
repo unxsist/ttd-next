@@ -344,6 +344,8 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NotAnAirport: return "That station has no airport.";
     case Err::PlatformNotStraight: return "Platforms run north-south or east-west for now: use the straight station ground beside the town, or lay a straight run for it.";
     case Err::PlatformOnCurve: return "A wide curve runs here: a platform stands on straight track. Put it before or after the curve.";
+    case Err::CannotTurn: return "It cannot turn round now: it is in its depot, a wreck, or already changing ends.";
+    case Err::OneWayBehind: return "A signal behind the train lets trains through one way only, towards it, so it cannot turn round here. Let it run on, or add a signal for the other way.";
     case Err::ClimbTooSteep:
         return "The two ends are " + num(n1) + " m apart in height; this route can climb at most " + num(n2) +
                " m at this gradient. Make the route longer, or start or end it at a level it can reach.";

@@ -204,7 +204,8 @@ enum class EWbAct : uint8
 	DeleteSave,      // Text the save's file
 	QuickLoad,       // the quick save, or the newest
 	Preview,         // List { seed }: make that county and its map picture for the new game screen (0: Marlvale)
-Quit, MainMenu
+Quit, MainMenu,
+	TurnTrain        // A vehicle id: it brakes to a stand, changes ends and runs the other way (night 5, track)
 };
 struct FWbUiAction { EWbAct Type = EWbAct::None; FString A, B, Text; TArray<int32> List; };
 

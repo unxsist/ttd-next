@@ -1766,9 +1766,17 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
     finish(w, c, plan);
     if (exec && plan.ok() && (!ch.empty() || !bridges.empty())) {
         for (const TrackCurve& cv : curves) { // (they apply as the tiles change: apply_changes rebuilds them)
+            // In place where one is there already: a vehicle's step names its curve by index (night 5: an erase moved
+            // every later curve down one, and vehicles were drawn on another curve far away, in a field).
             std::vector<TrackCurve>& v = w.map.road_curves;
-            v.erase(std::remove_if(v.begin(), v.end(), [&](const TrackCurve& o) { return o.hx == cv.hx && o.hy == cv.hy; }), v.end());
-            v.push_back(cv);
+            bool replaced = false;
+            for (TrackCurve& o : v)
+                if (o.hx == cv.hx && o.hy == cv.hy) {
+                    if (!replaced) o = cv;
+                    else o.radius_mm = 0; // (a second record at the corner: kept as a hole, its index unmoved)
+                    replaced = true;
+                }
+            if (!replaced) v.push_back(cv);
         }
         for (const RoadBridge& b : bridges) w.map.road_bridges.push_back(b);
         if (!bridges.empty()) w.map.rebuild_road_bridges();
@@ -2395,8 +2403,14 @@ void plan_set_curve(World& w, const Command& c, bool exec, Plan& plan) {
     cv.radius_mm = c.a[4];
     if (!exec) return;
     std::vector<TrackCurve>& v = w.map.road_curves;
-    v.erase(std::remove_if(v.begin(), v.end(), [&](const TrackCurve& o) { return o.hx == cv.hx && o.hy == cv.hy; }), v.end());
-    if (cv.radius_mm > 0) v.push_back(cv);
+    bool replaced = false;
+    for (TrackCurve& o : v) // in place, a removed one kept as a hole of radius 0 (indices never move: vehicles' steps name them)
+        if (o.hx == cv.hx && o.hy == cv.hy) {
+            if (!replaced) o = cv;
+            else o.radius_mm = 0;
+            replaced = true;
+        }
+    if (!replaced && cv.radius_mm > 0) v.push_back(cv);
     w.map.rebuild_road_curves();
     ++w.land_revision;
     road_vehicles_on_road_change(w);

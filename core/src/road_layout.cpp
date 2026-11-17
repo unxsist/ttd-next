@@ -34,15 +34,26 @@ RoadJunctionKind road_junction_kind(const Map& m, i32 x, i32 y) {
     top = max_of<int>(top, road_class(t.road));
     const int n = road_arm_count(t.road);
     if (top <= kRoadStreet) return RoadJunctionKind::Small;
-    if (top == kRoadMain && (n < 4 || majors < 2)) return RoadJunctionKind::Small;
-    // A crossroads of two main roads or of an arterial: a roundabout where its square is free (in the country), else lights.
-    if (n == 4 && t.track == 0 && (majors == 4 || top >= kRoadArterial)) {
+    // A junction where only main roads (or an arterial) meet: a roundabout where its square is free (in the country),
+    // else lights; a side road onto a main road gives way.
+    const bool big = majors == n || (top >= kRoadArterial && majors >= 2);
+    if (top == kRoadMain && !big) return n == 4 && majors >= 2 ? RoadJunctionKind::Lights : RoadJunctionKind::Small;
+    if (t.track == 0 && big) {
         bool room = true;
         for (u32 e = 0; e < 4 && room; ++e) {
             const i32 ax = x + kEdgeDx[e], ay = y + kEdgeDy[e];
+            if (!m.has_tile(ax, ay)) {
+                room = false;
+                break;
+            }
             const u8 back = static_cast<u8>(1u << ((e + 2) & 3u));
             const u16 ar = rl_road(m, ax, ay);
-            room = road_ordinary(ar) && road_edges(ar) == (back | (1u << e)) && m.tile(ax, ay).track == 0 && m.tile(ax, ay).station == 0;
+            const Tile& at = m.tile(ax, ay);
+            if ((arms & (1u << e)) == 0) { // a T's open side: free land, part of the ring's square
+                room = ar == 0 && at.track == 0 && at.station == 0 && at.depot == 0 && (at.flags & kTileBlocked) == 0 && at.ground != static_cast<u8>(Ground::Water);
+                continue;
+            }
+            room = road_ordinary(ar) && road_edges(ar) == (back | (1u << e)) && at.track == 0 && at.station == 0;
         }
         for (i32 k = 0; k < 4 && room; ++k) {
             const i32 cx = x + ((k & 1) != 0 ? 1 : -1), cy = y + ((k & 2) != 0 ? 1 : -1);
@@ -93,10 +104,105 @@ void rl_remove(Map& m, i32 x, i32 y) {
     m.tile(x, y).road = 0;
 }
 
+// Does the road still join (ax, ay) to (bx, by) without tile `skip` (or without the link from `cut` by edge `cut_e`)?
+// A search along arms of at most kJoinedLimit tiles: a way round longer than that counts as none (the tidy-up then
+// leaves the break, never a road cut in two).
+constexpr i32 kJoinedLimit = 4000;
+struct RlSearch {
+    std::vector<u32> stamp;
+    u32 now = 0;
+    std::vector<u32> queue;
+};
+bool rl_joined(const Map& m, RlSearch& s, u32 a, u32 b, u32 skip, u32 cut, u32 cut_e) {
+    if (a == b) return true;
+    if (s.stamp.size() != m.tile_count()) s.stamp.assign(m.tile_count(), 0);
+    ++s.now;
+    s.queue.clear();
+    s.queue.push_back(a);
+    s.stamp[a] = s.now;
+    for (std::size_t k = 0; k < s.queue.size() && static_cast<i32>(s.queue.size()) < kJoinedLimit; ++k) {
+        const u32 ti = s.queue[k];
+        const i32 x = m.tile_x(ti), y = m.tile_y(ti);
+        const u16 r = m.tile_at(ti).road;
+        for (u32 e = 0; e < 4; ++e) {
+            if ((road_edges(r) & (1u << e)) == 0) continue;
+            if ((ti == cut && e == cut_e)) continue;
+            const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+            if (!m.has_tile(nx, ny)) continue;
+            const u32 ni = m.tile_index(nx, ny);
+            if (ni == skip || s.stamp[ni] == s.now || road_class(m.tile_at(ni).road) == kRoadNone) continue;
+            if (ni == cut && ((e + 2) & 3u) == cut_e) continue;
+            if (ni == b) return true;
+            s.stamp[ni] = s.now;
+            s.queue.push_back(ni);
+        }
+    }
+    return false;
+}
+// The road reached from `a` without tile `skip` (or the link cut/cut_e), when it is at most `limit` tiles and holds
+// nothing the tidy-up keeps: its tiles in `out`; else false (a big network, or a kept tile in it).
+constexpr i32 kStubTiles = 8;
+bool rl_small_side(const Map& m, RlSearch& s, u32 a, u32 skip, u32 cut, u32 cut_e, std::vector<u32>& out) {
+    if (s.stamp.size() != m.tile_count()) s.stamp.assign(m.tile_count(), 0);
+    ++s.now;
+    out.clear();
+    out.push_back(a);
+    s.stamp[a] = s.now;
+    for (std::size_t k = 0; k < out.size(); ++k) {
+        if (static_cast<i32>(out.size()) > kStubTiles) return false;
+        const u32 ti = out[k];
+        const i32 x = m.tile_x(ti), y = m.tile_y(ti);
+        if (rl_kept(m, x, y)) return false;
+        const u16 r = m.tile_at(ti).road;
+        for (u32 e = 0; e < 4; ++e) {
+            if ((road_edges(r) & (1u << e)) == 0 || (ti == cut && e == cut_e)) continue;
+            const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+            if (!m.has_tile(nx, ny)) continue;
+            const u32 ni = m.tile_index(nx, ny);
+            if (ni == skip || s.stamp[ni] == s.now || road_class(m.tile_at(ni).road) == kRoadNone) continue;
+            if (ni == cut && ((e + 2) & 3u) == cut_e) continue;
+            s.stamp[ni] = s.now;
+            out.push_back(ni);
+        }
+    }
+    return static_cast<i32>(out.size()) <= kStubTiles;
+}
+// May tile (x, y) go without cutting the road in two (its road neighbours still joined to one another)? A side it
+// would cut off that is only a short stub (a lane's last few tiles) goes with it: its tiles in `stubs`.
+bool rl_may_remove(const Map& m, RlSearch& s, i32 x, i32 y, std::vector<u32>* stubs = nullptr) {
+    const u16 r = m.tile(x, y).road;
+    const u32 self = m.tile_index(x, y);
+    std::vector<u32> big, side;
+    if (stubs != nullptr) stubs->clear();
+    for (u32 e = 0; e < 4; ++e) {
+        if ((road_edges(r) & (1u << e)) == 0 || !m.has_tile(x + kEdgeDx[e], y + kEdgeDy[e])) continue;
+        const u32 ni = m.tile_index(x + kEdgeDx[e], y + kEdgeDy[e]);
+        if (road_class(m.tile_at(ni).road) == kRoadNone) continue;
+        bool joined = false;
+        for (const u32 b : big) joined = joined || rl_joined(m, s, b, ni, self, 0xFFFFFFFFu, 0);
+        if (joined) continue;
+        if (stubs != nullptr && rl_small_side(m, s, ni, self, 0xFFFFFFFFu, 0, side)) {
+            stubs->insert(stubs->end(), side.begin(), side.end());
+            continue;
+        }
+        big.push_back(ni);
+        if (big.size() > 1) return false;
+    }
+    return true;
+}
+// May the link from (x, y) by edge e go (its two tiles still joined another way)?
+bool rl_may_cut(const Map& m, RlSearch& s, i32 x, i32 y, u32 e) {
+    const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+    if (!m.has_tile(nx, ny)) return true;
+    return rl_joined(m, s, m.tile_index(x, y), m.tile_index(nx, ny), 0xFFFFFFFFu, m.tile_index(x, y), e);
+}
+
 } // namespace
 
 i32 road_layout_tidy(Map& m, i32 x0, i32 y0, i32 x1, i32 y1) {
     const Map& cm = m;
+    RlSearch search;
+    std::vector<u32> stub_probe;
     x0 = max_of(x0, 0);
     y0 = max_of(y0, 0);
     x1 = min_of(x1, m.width() - 1);
@@ -120,12 +226,15 @@ i32 road_layout_tidy(Map& m, i32 x0, i32 y0, i32 x1, i32 y1) {
                             i32 best = -1, best_score = 1 << 20;
                             for (i32 k = 0; k < 4; ++k) {
                                 const i32 qx = x + sx + (k & 1), qy = y + sy + (k >> 1);
-                                if (rl_kept(cm, qx, qy)) continue;
+                                if (rl_kept(cm, qx, qy) || !rl_may_remove(cm, search, qx, qy, &stub_probe)) continue;
                                 const u16 r = cm.tile(qx, qy).road;
-                                const i32 score = road_class(r) * 16 + road_arm_count(r) * 2 + (road_arm_count(r) >= 3 ? 8 : 0);
+                                const i32 score = road_class(r) * 16 + road_arm_count(r) * 2 + (road_arm_count(r) >= 3 ? 8 : 0) + static_cast<i32>(stub_probe.size()) * 4;
                                 if (score < best_score) best_score = score, best = k;
                             }
                             if (best < 0) continue;
+                            rl_may_remove(cm, search, x + sx + (best & 1), y + sy + (best >> 1), &stub_probe);
+                            for (const u32 st : stub_probe)
+                                if (road_class(cm.tile_at(st).road) != kRoadNone) rl_remove(m, m.tile_x(st), m.tile_y(st));
                             rl_remove(m, x + sx + (best & 1), y + sy + (best >> 1));
                             done = true;
                         }
@@ -157,7 +266,7 @@ i32 road_layout_tidy(Map& m, i32 x0, i32 y0, i32 x1, i32 y1) {
                         if (!m.has_tile(nx, ny)) continue;
                         const u16 nr = cm.tile(nx, ny).road;
                         const u32 back = 1u << ((e + 2) & 3u);
-                        if (!road_ordinary(nr) || (road_edges(nr) & back) == 0 || rl_kept(cm, nx, ny)) continue;
+                        if (!road_ordinary(nr) || (road_edges(nr) & back) == 0 || rl_kept(cm, nx, ny) || !rl_may_cut(cm, search, jx, jy, e)) continue;
                         const bool bad = road_arm_count(nr) >= 3 || !(road_edges(nr) == back || road_edges(nr) == (back | (1u << e)));
                         // the arm opposite: does the road run straight through the junction here?
                         const u16 opp = m.has_tile(jx - kEdgeDx[e], jy - kEdgeDy[e]) ? cm.tile(jx - kEdgeDx[e], jy - kEdgeDy[e]).road : static_cast<u16>(0);
@@ -196,6 +305,57 @@ i32 road_layout_tidy(Map& m, i32 x0, i32 y0, i32 x1, i32 y1) {
             if (road_class(t.road) != kRoadNone && !road_is_motorway(t.road) && road_edges(t.road) == 0 && t.track == 0 && t.station == 0 && (t.flags & kTileRoadDeck) == 0) t.road = 0;
         }
     return changed;
+}
+
+void road_components(const Map& m, std::vector<i32>& comp) {
+    const i32 W = m.width(), H = m.height();
+    comp.assign(static_cast<std::size_t>(W) * static_cast<std::size_t>(H), -1);
+    const auto find = [&](i32 a) {
+        i32 r = a;
+        while (comp[static_cast<std::size_t>(r)] != r) r = comp[static_cast<std::size_t>(r)];
+        while (comp[static_cast<std::size_t>(a)] != r) {
+            const i32 nx = comp[static_cast<std::size_t>(a)];
+            comp[static_cast<std::size_t>(a)] = r;
+            a = nx;
+        }
+        return r;
+    };
+    const auto unite = [&](i32 a, i32 b) {
+        a = find(a);
+        b = find(b);
+        if (a != b) comp[static_cast<std::size_t>(max_of(a, b))] = min_of(a, b);
+    };
+    for (i32 i = 0; i < W * H; ++i)
+        if (m.tile_at(static_cast<u32>(i)).road != 0) comp[static_cast<std::size_t>(i)] = i;
+    for (i32 y = 0; y < H; ++y)
+        for (i32 x = 0; x < W; ++x) {
+            const u16 r = m.tile(x, y).road;
+            if (r == 0) continue;
+            if ((r & 2) != 0 && x + 1 < W && m.tile(x + 1, y).road != 0) unite(y * W + x, y * W + x + 1);
+            if ((r & 4) != 0 && y + 1 < H && m.tile(x, y + 1).road != 0) unite(y * W + x, (y + 1) * W + x);
+        }
+    const auto node_tiles = [&](i32 hx, i32 hy, std::vector<i32>& out) {
+        for (i32 dy = -1; dy <= 1; ++dy)
+            for (i32 dx = -1; dx <= 1; ++dx) {
+                const i32 tx = (hx + dx) / 2, ty = (hy + dy) / 2;
+                if (m.has_tile(tx, ty) && m.tile(tx, ty).road != 0 && abs_of(2 * tx + 1 - hx) <= 1 && abs_of(2 * ty + 1 - hy) <= 1) out.push_back(ty * W + tx);
+            }
+    };
+    const auto join_nodes = [&](i32 ax, i32 ay, i32 bx, i32 by) {
+        std::vector<i32> a, b;
+        node_tiles(ax, ay, a);
+        node_tiles(bx, by, b);
+        for (const i32 p : a)
+            for (const i32 q : b) unite(p, q);
+    };
+    for (const RoadBridge& b : m.road_bridges) {
+        i32 ex = 0, ey = 0;
+        road_bridge_node(b, b.pieces, ex, ey);
+        join_nodes(b.hx, b.hy, ex, ey);
+    }
+    for (const RoadLink& l : m.road_links) join_nodes(l.ax, l.ay, l.bx, l.by);
+    for (i32 i = 0; i < W * H; ++i)
+        if (comp[static_cast<std::size_t>(i)] >= 0) comp[static_cast<std::size_t>(i)] = find(i);
 }
 
 i32 road_layout_breaks(const Map& m, i32 x0, i32 y0, i32 x1, i32 y1) {

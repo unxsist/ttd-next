@@ -873,6 +873,68 @@ RgSnap Gen::snap_to_road(i32 cx, i32 cy, i32 tx, i32 ty) const {
     return best;
 }
 
+// Every place on the one network (night 5): a place left on a road of its own (the stretches joined at a T, or the
+// tidy-up) gets the old way, its whole line to the nearest place on the network, as before. Returns how many.
+int Gen::rejoin_places() {
+    const int n = static_cast<int>(places.size());
+    const auto dist = [&](int a, int b) {
+        const Place& p = places[static_cast<std::size_t>(a)];
+        const Place& q = places[static_cast<std::size_t>(b)];
+        return isqrt64(static_cast<i64>(p.x - q.x) * (p.x - q.x) + static_cast<i64>(p.y - q.y) * (p.y - q.y));
+    };
+    // Every place on the one network (night 5): a place the stretches above left on a road of its own gets the old
+    // way, its whole line to the nearest bigger place on the network, as before.
+    std::vector<i32> comp;
+    const auto comp_near = [&](const Place& p) {
+        for (i32 r = 0; r <= 8; ++r)
+            for (i32 dy = -r; dy <= r; ++dy)
+                for (i32 dx = -r; dx <= r; ++dx)
+                    if (in_map(p.x + dx, p.y + dy) && comp[ti(p.x + dx, p.y + dy)] >= 0) return comp[ti(p.x + dx, p.y + dy)];
+        return -1;
+    };
+    int rejoined = 0;
+    for (int round = 0; round < 3; ++round) {
+        road_components(w->map, comp);
+        std::vector<i64> people(static_cast<std::size_t>(n), 0);
+        i32 main_c = -1;
+        {
+            std::vector<std::pair<i32, i64>> tally;
+            for (int a = 0; a < n; ++a) {
+                const i32 c = comp_near(places[static_cast<std::size_t>(a)]);
+                if (c < 0) continue;
+                bool found = false;
+                for (auto& t2 : tally)
+                    if (t2.first == c) t2.second += places[static_cast<std::size_t>(a)].people, found = true;
+                if (!found) tally.emplace_back(c, places[static_cast<std::size_t>(a)].people);
+            }
+            i64 most = -1;
+            for (const auto& t2 : tally)
+                if (t2.second > most) most = t2.second, main_c = t2.first;
+        }
+        int fixed = 0;
+        for (int a = 0; a < n; ++a) {
+            const Place& p = places[static_cast<std::size_t>(a)];
+            if (comp_near(p) == main_c) continue;
+            int best = -1;
+            for (int b = 0; b < n; ++b)
+                if (b != a && comp_near(places[static_cast<std::size_t>(b)]) == main_c && (best < 0 || dist(a, b) < dist(a, best))) best = b;
+            if (best < 0) continue;
+            const Place& q = places[static_cast<std::size_t>(best)];
+            const int cls = max_of<int>(kRoadLane, min_of<int>(kRoadMain, p.rank <= 1 ? kRoadMain : (p.rank == 2 ? kRoadStreet : kRoadLane)));
+            const std::vector<std::pair<i32, i32>> cells = way_search(p.x, p.y, q.x, q.y, cls);
+            if (cells.empty()) continue;
+            std::vector<std::pair<i32, i32>> laid;
+            if (lay_polyline(simplify(cells, 3), cls, year >= 1935 ? kSurfaceTarmac : kSurfaceGravel, &laid) > 0) {
+                ++fixed;
+                road_components(w->map, comp); // (the next place may join this one)
+            }
+        }
+        rejoined += fixed;
+        if (fixed == 0) break;
+    }
+    return rejoined;
+}
+
 void Gen::road_network() {
     snapped = 0;
     prepare_ways();
@@ -963,10 +1025,6 @@ void Gen::road_network() {
                     while (j + 1 < cells.size() && on[j + 1] == 0) ++j;
                     const bool from_road = i > 0, to_road = j + 1 < cells.size();
                     std::vector<std::pair<i32, i32>> part(cells.begin() + static_cast<std::ptrdiff_t>(i), cells.begin() + static_cast<std::ptrdiff_t>(j) + 1);
-                    if (from_road && to_road && part.size() < 3) { // a short gap between two roads: they meet already, or nearly
-                        i = j + 1;
-                        continue;
-                    }
                     std::vector<std::pair<i32, i32>> line = simplify(part, tol);
                     RgSnap sa, sb;
                     if (from_road) sa = snap_to_road(cells[i - 1].first, cells[i - 1].second, part.front().first, part.front().second);
@@ -1062,6 +1120,8 @@ void Gen::road_network() {
     }
     if (diamonds > 0) note("motorway interchanges " + std::to_string(diamonds));
     {
+        const int rejoined = rejoin_places();
+        note("roads between places: " + std::to_string(rejoined) + " places joined again to the network by a road of their own");
         const i32 tidied = road_layout_tidy(w->map, 0, 0, N - 1, N - 1);
         note("roads between places: " + std::to_string(snapped) + " stretches joined to a road there at a T; layout tidy " + std::to_string(tidied) + ", still breaking " +
              std::to_string(road_layout_breaks(w->map, 0, 0, N - 1, N - 1)));

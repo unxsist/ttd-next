@@ -171,7 +171,7 @@ void Map::rebuild_road_curves() {
     road_curve_info.assign(road_curves.size(), CurveInfo());
     road_curve_index.clear();
     for (std::size_t i = 0; i < road_curves.size(); ++i) {
-        if (!road_curve_walk(*this, road_curves[i], road_curve_info[i])) continue;
+        if (road_curves[i].radius_mm <= 0 || !road_curve_walk(*this, road_curves[i], road_curve_info[i])) continue; // (a hole: taken away)
         for (std::size_t k = 0; k < road_curve_info[i].pieces.size(); ++k)
             road_curve_index.push_back({ref_key(road_curve_info[i].pieces[k]), static_cast<u32>(i << 16 | k)});
     }

@@ -143,6 +143,7 @@ struct Gen {
     i32 legs_dropped = 0;
     i32 snapped = 0; // country road stretches joined to a road there at a T
     RgSnap snap_to_road(i32 cx, i32 cy, i32 tx, i32 ty) const;
+    int rejoin_places();
     std::string last_why; // why the last motorway was refused (for the log)            // road legs neither tool would lay
     std::vector<std::pair<int, int>> motorway_ends; // the places each link joins
     std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const;

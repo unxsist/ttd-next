@@ -6,6 +6,7 @@
 //     the region generator's map with bus lines in and between its towns and that many vehicles on them: the cost
 //     of a tick (docs/core/api.md 24; the performance gate)
 #include <algorithm>
+#include <map>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -791,6 +792,77 @@ int dump(int argc, char** argv) {
                 if (road_ordinary(m.tile(x, y).road) && road_layout_on(m, x, y) == RoadLayout::Square && (seen++ % 397) == 0)
                     std::printf(" %d,%d:c%d%s", x, y, road_class(m.tile(x, y).road), m.tile(x, y).owner == 0xFF ? "" : "o");
         std::printf("\n");
+    }
+    {
+        // Which towns the roads join (tiles joined by arms, bridges and slip links: one network or several).
+        const i32 W = m.width(), H = m.height();
+        std::vector<i32> par(static_cast<std::size_t>(W) * static_cast<std::size_t>(H), -1);
+        const auto find = [&](i32 a) {
+            while (par[static_cast<std::size_t>(a)] >= 0 && par[static_cast<std::size_t>(a)] != a) {
+                const i32 p2 = par[static_cast<std::size_t>(par[static_cast<std::size_t>(a)])];
+                if (p2 >= 0) par[static_cast<std::size_t>(a)] = p2;
+                a = par[static_cast<std::size_t>(a)];
+            }
+            return a;
+        };
+        const auto unite = [&](i32 a, i32 b) {
+            a = find(a);
+            b = find(b);
+            if (a != b) par[static_cast<std::size_t>(std::max(a, b))] = std::min(a, b);
+        };
+        for (i32 i = 0; i < W * H; ++i)
+            if (m.tile_at(static_cast<u32>(i)).road != 0) par[static_cast<std::size_t>(i)] = i;
+        for (i32 y = 0; y < H; ++y)
+            for (i32 x = 0; x < W; ++x) {
+                const u16 r = m.tile(x, y).road;
+                if ((r & 2) != 0 && x + 1 < W && m.tile(x + 1, y).road != 0) unite(y * W + x, y * W + x + 1);
+                if ((r & 4) != 0 && y + 1 < H && m.tile(x, y + 1).road != 0) unite(y * W + x, (y + 1) * W + x);
+            }
+        const auto node_tiles = [&](i32 hx, i32 hy, std::vector<i32>& out) {
+            for (i32 dy = -1; dy <= 1; ++dy)
+                for (i32 dx = -1; dx <= 1; ++dx) {
+                    const i32 tx = (hx + dx) / 2, ty = (hy + dy) / 2;
+                    if (m.has_tile(tx, ty) && m.tile(tx, ty).road != 0 && std::abs(2 * tx + 1 - hx) <= 1 && std::abs(2 * ty + 1 - hy) <= 1) out.push_back(ty * W + tx);
+                }
+        };
+        const auto join_nodes = [&](i32 ax, i32 ay, i32 bx, i32 by) {
+            std::vector<i32> a, b;
+            node_tiles(ax, ay, a);
+            node_tiles(bx, by, b);
+            for (const i32 p : a)
+                for (const i32 q : b) unite(p, q);
+        };
+        for (const RoadBridge& b : m.road_bridges) {
+            i32 ex = 0, ey = 0;
+            road_bridge_node(b, b.pieces, ex, ey);
+            join_nodes(b.hx, b.hy, ex, ey);
+        }
+        for (const RoadLink& l : m.road_links) join_nodes(l.ax, l.ay, l.bx, l.by);
+        const World& w = sim.world();
+        std::vector<std::pair<i32, std::string>> towns; // (component, name and people)
+        std::map<i32, i64> people_in;
+        for (u32 k = 0; k < w.towns.slot_count(); ++k) {
+            if (!w.towns.alive_at(k)) continue;
+            const Town& t = w.towns.at(k);
+            i32 comp = -1;
+            for (i32 r = 0; r <= 8 && comp < 0; ++r)
+                for (i32 dy = -r; dy <= r && comp < 0; ++dy)
+                    for (i32 dx = -r; dx <= r && comp < 0; ++dx)
+                        if (m.has_tile(t.cx + dx, t.cy + dy) && road_ordinary(m.tile(t.cx + dx, t.cy + dy).road)) comp = find((t.cy + dy) * W + t.cx + dx);
+            towns.emplace_back(comp, t.name + " (" + std::to_string(t.population) + ")");
+            people_in[comp] += t.population;
+        }
+        i32 main_comp = -2;
+        i64 most = -1;
+        for (const auto& kv : people_in)
+            if (kv.second > most) most = kv.second, main_comp = kv.first;
+        i32 joined = 0;
+        std::string off;
+        for (const auto& tn : towns) {
+            if (tn.first == main_comp) ++joined;
+            else if (off.size() < 900) off += " " + tn.second + (tn.first < 0 ? "[no road]" : "");
+        }
+        std::printf("towns on the main road network: %d of %zu; not:%s\n", joined, towns.size(), off.c_str());
     }
     std::printf("map %d x %d: road tiles breaking the rules: square %d, junctions touching %d, bend at a junction %d; junctions small %d, lights %d, roundabouts %d\n",
                 m.width(), m.height(), sq, touch, appr, kinds[1], kinds[2], kinds[3]);

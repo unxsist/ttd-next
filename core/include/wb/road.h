@@ -243,6 +243,8 @@ RoadLayout road_layout_on(const Map& map, i32 x, i32 y);
 // every road joined where it can (a tile of a paved square loses its arms into the square; a bend beside a junction
 // is straightened by moving the junction's arm). Returns how many tiles changed. `x0..y1`: the area (inclusive).
 i32 road_layout_tidy(Map& map, i32 x0, i32 y0, i32 x1, i32 y1);
+// The road networks: per tile its network's lowest tile index (-1 no road), joined by arms, bridges and slip links.
+void road_components(const Map& map, std::vector<i32>& comp);
 // How many tiles in the area break the rules (for the generator's report and the tests).
 i32 road_layout_breaks(const Map& map, i32 x0, i32 y0, i32 x1, i32 y1);
 

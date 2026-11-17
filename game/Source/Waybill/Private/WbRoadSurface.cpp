@@ -652,7 +652,7 @@ namespace
 	{
 		switch (Part)
 		{
-		case 0: return 0.10f;   // Carriage
+		case 0: return 0.22f;   // Carriage: salted slush and a dusting
 		case 1: return 0.55f;   // Kerb
 		case 2: return 0.70f;   // Foot
 		case 3: return 0.35f;   // Paint
@@ -664,6 +664,17 @@ namespace
 	void ApplySnow(UMaterialInstanceDynamic* Mid, uint8 Part, float Snow)
 	{
 		if (!Mid || !Mid->Parent) { return; }
+		// The kit's weathering mask (baked for a kit piece's second UVs) is read through a strip's own UVs here: its sky channel
+		// is noise, and on some families nearly closed, so their roads never took snow while the lanes beside them vanished.
+		// In snow every road part is open to the sky (the masters' default mask); otherwise the kit's mask as it was.
+		{
+			static TWeakObjectPtr<UTexture> Open;
+			if (!Open.IsValid()) { Open = LoadObject<UTexture>(nullptr, TEXT("/Game/Generated/Textures/Weather/T_WxMaskDefault.T_WxMaskDefault"), nullptr, LOAD_NoWarn | LOAD_Quiet); }
+			UTexture* Kit = nullptr;
+			Mid->Parent->GetTextureParameterValue(FHashedMaterialParameterInfo(FName(TEXT("WxMask"))), Kit);
+			UTexture* Want = Snow > 0.0f && Open.IsValid() ? Open.Get() : Kit;
+			if (Want) { Mid->SetTextureParameterValue(TEXT("WxMask"), Want); }
+		}
 		if (Part == 8) { return; }   // EPart::Snow: always snow (set when made)
 		const float Wet = WetOf(Part) * FMath::Clamp(Snow * 1.6f, 0.0f, 1.0f);
 		float Rough = 1.0f;
@@ -671,7 +682,7 @@ namespace
 		FLinearColor Tint(1, 1, 1, 1);
 		Mid->Parent->GetVectorParameterValue(FHashedMaterialParameterInfo(FName(TEXT("Tint"))), Tint);
 		Mid->SetScalarParameterValue(TEXT("RoughnessScale"), Rough * (1.0f - 0.5f * Wet));
-		const float Dark = 1.0f - 0.32f * Wet;
+		const float Dark = 1.0f - 0.2f * Wet;
 		Mid->SetVectorParameterValue(TEXT("Tint"), FLinearColor(Tint.R * Dark, Tint.G * Dark, Tint.B * Dark, Tint.A));
 	}
 }

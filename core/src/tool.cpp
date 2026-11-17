@@ -2578,8 +2578,11 @@ Command parallel_track(const Map& map, const Content& content, PieceRef a, Piece
             }
             const PieceRef r = make_ref(map.tile_index(st.x, st.y), kLayerSurface, st.piece, st.dir);
             const u8 there = map.tile(st.x, st.y).track;
-            if (piece_present(map, r) || surface_piece_in_conflict(there, st.piece)) {
-                refused = "There is track already where the second track would go: drag on the other side of the line.";
+            // (a tile the line climbs through would have to be relaid for the second piece: stop short of it too)
+            const bool climbs = there != 0 && form_kind(map.tile(st.x, st.y).formation) != kFormFlat;
+            if (piece_present(map, r) || surface_piece_in_conflict(there, st.piece) || climbs) {
+                refused = climbs ? "The line climbs here: a second track goes beside it where it runs level, or on the other side."
+                                 : "There is track already where the second track would go: drag on the other side of the line.";
                 return false;
             }
             out.push_back(r);

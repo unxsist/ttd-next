@@ -116,3 +116,6 @@ nl: de trein kan nu niet omkeren: hij staat in een depot, is een wrak of maakt a
 
 en: a signal behind the train lets trains pass one way only
 nl: een sein achter de trein laat treinen maar één kant op door
+
+en: The line climbs here: a second track goes beside it where it runs level, or on the other side.
+nl: De lijn klimt hier: een tweede spoor komt ernaast waar hij vlak loopt, of aan de andere kant.

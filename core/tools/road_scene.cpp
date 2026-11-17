@@ -751,7 +751,7 @@ int links(int argc, char** argv) {
     return 0;
 }
 
-// --dump <content dir> <save.wbsave | map.wbmap> x0 y0 x1 y1: the roads of an area as text (3 x 3 characters a tile:
+// --dump <content dir> <save.wbsave | map.wbmap> x0 y0 x1 y1 [picture.ppm]: the roads of an area as text (3 x 3 characters a tile:
 // arms as | and -, the middle the class 1-5, a junction's kind S/L/R, '#' a layout break), and the map's break count.
 int dump(int argc, char** argv) {
     if (argc < 8) {
@@ -867,6 +867,62 @@ int dump(int argc, char** argv) {
     }
     std::printf("map %d x %d: road tiles breaking the rules: square %d, junctions touching %d, bend at a junction %d; junctions small %d, lights %d, roundabouts %d\n",
                 m.width(), m.height(), sq, touch, appr, kinds[1], kinds[2], kinds[3]);
+    if (argc >= 9) { // a picture of the area: 8 pixels a tile, north at the top (PPM)
+        const i32 P = 8, W = (x1 - x0 + 1) * P, H = (y1 - y0 + 1) * P;
+        std::vector<u8> img(static_cast<std::size_t>(W) * static_cast<std::size_t>(H) * 3, 0);
+        const auto put = [&](i32 px, i32 py, u8 r, u8 g, u8 b) {
+            if (px < 0 || py < 0 || px >= W || py >= H) return;
+            u8* q = &img[(static_cast<std::size_t>(py) * static_cast<std::size_t>(W) + static_cast<std::size_t>(px)) * 3];
+            q[0] = r, q[1] = g, q[2] = b;
+        };
+        for (i32 y = y0; y <= y1; ++y)
+            for (i32 x = x0; x <= x1; ++x) {
+                if (!m.has_tile(x, y)) continue;
+                const Tile& t = m.tile(x, y);
+                const i32 bx = (x - x0) * P, by = (y1 - y) * P;
+                u8 r = 96, g = 128, b = 72; // land
+                if (t.ground == static_cast<u8>(Ground::Water)) r = 60, g = 90, b = 140;
+                if ((t.flags & kTileBlocked) != 0) r = 150, g = 130, b = 120; // a building
+                if (t.track != 0) r = 120, g = 90, b = 60;
+                for (i32 j = 0; j < P; ++j)
+                    for (i32 i = 0; i < P; ++i) put(bx + i, by + j, r, g, b);
+                const u16 rd = t.road;
+                if (road_class(rd) == kRoadNone) continue;
+                const bool mw = road_is_motorway(rd);
+                const u8 c = mw ? 70 : static_cast<u8>(40 + 10 * road_class(rd));
+                if (mw && road_edges(rd) == 0) { // corridor
+                    for (i32 j = 0; j < P; ++j)
+                        for (i32 i = 0; i < P; ++i) put(bx + i, by + j, 110, 120, 100);
+                    continue;
+                }
+                const bool bad = road_ordinary(rd) && road_layout_on(m, x, y) != RoadLayout::Ok;
+                const RoadJunctionKind k = road_junction_kind(m, x, y);
+                u8 cr = c, cg = c, cb = c;
+                if (k == RoadJunctionKind::Lights) cr = 220, cg = 180, cb = 40;
+                if (k == RoadJunctionKind::Roundabout) cr = 60, cg = 170, cb = 220;
+                if (bad) cr = 230, cg = 40, cb = 40;
+                const i32 w2 = road_class(rd) >= kRoadMain ? 2 : 1; // half width in pixels from the middle
+                for (i32 j = P / 2 - w2; j < P / 2 + w2; ++j)
+                    for (i32 i = P / 2 - w2; i < P / 2 + w2; ++i) put(bx + i, by + j, cr, cg, cb);
+                for (u32 e = 0; e < 4; ++e) {
+                    if ((road_edges(rd) & (1u << e)) == 0) continue;
+                    for (i32 s = 0; s < P / 2 + 1; ++s)
+                        for (i32 o = -w2; o < w2; ++o) {
+                            const i32 px = e == 1 ? bx + P / 2 + s : (e == 3 ? bx + P / 2 - s : bx + P / 2 + o);
+                            const i32 py = e == 0 ? by + P / 2 + s : (e == 2 ? by + P / 2 - s : by + P / 2 + o);
+                            put(px, py, cr, cg, cb);
+                        }
+                }
+            }
+        FILE* f = std::fopen(argv[8], "wb");
+        if (f != nullptr) {
+            std::fprintf(f, "P6\n%d %d\n255\n", W, H);
+            std::fwrite(img.data(), 1, img.size(), f);
+            std::fclose(f);
+            std::printf("picture %s: %d x %d\n", argv[8], W, H);
+        }
+        return 0;
+    }
     for (i32 y = y1; y >= y0; --y) { // north (y+) at the top
         std::string row[3];
         for (i32 x = x0; x <= x1; ++x) {

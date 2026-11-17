@@ -691,7 +691,9 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	Stage(TEXT("ground"));
 	AWbCameraPawn::GroundHeight = [this](double X, double Y) { return Land.Height(X, Y); };
 
+	const double MT0 = FPlatformTime::Seconds();   // perf (night 5)
 	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Terrain.M_Terrain"));
+	UE_LOG(LogWb, Display, TEXT("LogWb: terrain: its material loaded in %.0f ms"), (FPlatformTime::Seconds() - MT0) * 1000.0);
 	if (!Base)
 	{
 		UE_LOG(LogWb, Warning, TEXT("LogWb: M_Terrain not found: run Tools/Editor/build_all.py (the land shows the engine's default material)"));
@@ -915,6 +917,7 @@ FColor AWbTerrain::KindTexel(double X, double Y, FColor& OutParcel) const
 
 void AWbTerrain::BuildKindMap()
 {
+	const double KT0 = FPlatformTime::Seconds();   // perf (night 5): the stage was 13 s of the 2000 save's load; what in it
 	KindPixels.SetNumUninitialized(KindN * KindN);
 	ParcelPixels.SetNumUninitialized(KindN * KindN);
 	ParallelFor(KindN, [this](int32 J)
@@ -926,8 +929,10 @@ void AWbTerrain::BuildKindMap()
 			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
 		}
 	});
+	const double KT1 = FPlatformTime::Seconds();
 	KindMap = TerrainDataTexture(KindN, KindPixels, TF_Nearest, TEXT("WbKindMap"));
 	ParcelMap = TerrainDataTexture(KindN, ParcelPixels, TF_Nearest, TEXT("WbParcelMap"));
+	UE_LOG(LogWb, Display, TEXT("LogWb: terrain: kind map %d x %d texels: worked out in %.0f ms, made into textures in %.0f ms"), KindN, KindN, (KT1 - KT0) * 1000.0, (FPlatformTime::Seconds() - KT1) * 1000.0);
 	// big maps and memory: the card has them now; a change works out only its own texels again (UpdateKindMapRegion).
 	KindPixels.Empty();
 	ParcelPixels.Empty();

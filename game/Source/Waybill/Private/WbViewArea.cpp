@@ -50,12 +50,13 @@ FWbViewArea FWbViewArea::Now(const UWorld* World, TFunctionRef<double(double X, 
 	A.Eye = Wb::ToMap(EyeUE);
 	// The ground plane under the middle of the picture: the land's height where the middle ray meets it (twice: the first
 	// guess is the height under the camera).
+	double Reach = MaxReachM;
 	const auto Hit = [&](const FVector& DirUE, double PlaneZ) -> FVector2D
 	{
 		const FVector D(DirUE.X, -DirUE.Y, DirUE.Z);   // map axes
 		const FVector Dn = D.GetSafeNormal();
-		double T = MaxReachM;
-		if (Dn.Z < -1e-4) { T = FMath::Min((A.Eye.Z - PlaneZ) / -Dn.Z, MaxReachM); }
+		double T = Reach;
+		if (Dn.Z < -1e-4) { T = FMath::Min((A.Eye.Z - PlaneZ) / -Dn.Z, Reach); }
 		T = FMath::Max(T, 0.0);
 		return FVector2D(A.Eye.X + Dn.X * T, A.Eye.Y + Dn.Y * T);
 	};
@@ -65,6 +66,9 @@ FWbViewArea FWbViewArea::Now(const UWorld* World, TFunctionRef<double(double X, 
 	Mid = Hit(Fwd, Z);
 	Z = GroundAt(Mid.X, Mid.Y);
 	A.Look = Mid;
+	// a low camera sees to the horizon: the far corners stop at popin.reach (2.5) times the middle's distance, where
+	// anything grown is a few pixels (the long lens at the game's pitches never gets near: its top edge is ~1.1 times)
+	Reach = FMath::Min(MaxReachM, FMath::Max(1500.0, FVector::Dist(A.Eye, FVector(Mid.X, Mid.Y, Z)) * FWbTune::Get().F(TEXT("popin.reach"), 2.5f)));
 	static const double SX[4] = { -1.0, 1.0, 1.0, -1.0 }, SY[4] = { 1.0, 1.0, -1.0, -1.0 };
 	for (int32 I = 0; I < 4; ++I) { A.Corner[I] = Hit(Fwd + Right * (SX[I] * TanX) + Up * (SY[I] * TanY), Z); }
 	const double MidDist = FVector::Dist(A.Eye, FVector(Mid.X, Mid.Y, Z));

@@ -47,6 +47,13 @@ WB_TEST(a_roundabout_lane_is_joined_up_and_runs_clockwise_round_the_island) {
             WB_EXPECT(present::road_roundabout_len_m(m, a, lane) > 4.0);
             WB_EXPECT(present::road_roundabout_len_m(m, r, lane) > 3.0);
             WB_EXPECT(present::road_roundabout_len_m(m, b, lane) > 4.0);
+            // The simulation measures them as the ring is drawn (road_fill_step, integer millimetres): within 5 %.
+            for (const RoadStep* st : {&a, &r, &b}) {
+                RoadStep f = *st;
+                road_fill_step(m, nullptr, f, nullptr, 1500);
+                const double drawn = present::road_roundabout_len_m(m, *st, 1.5) * 1000.0;
+                WB_EXPECT(std::abs(f.len - drawn) < drawn * 0.05);
+            }
             const RoadStep chain[4] = {before, a, r, b};
             present::RoadLanePoint last;
             for (int k = 0; k < 4; ++k) {

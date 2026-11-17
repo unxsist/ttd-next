@@ -171,7 +171,7 @@ void Map::rebuild_road_curves() {
     road_curve_info.assign(road_curves.size(), CurveInfo());
     road_curve_index.clear();
     for (std::size_t i = 0; i < road_curves.size(); ++i) {
-        if (!road_curve_walk(*this, road_curves[i], road_curve_info[i])) continue;
+        if (road_curves[i].radius_mm <= 0 || !road_curve_walk(*this, road_curves[i], road_curve_info[i])) continue; // (a hole: taken away)
         for (std::size_t k = 0; k < road_curve_info[i].pieces.size(); ++k)
             road_curve_index.push_back({ref_key(road_curve_info[i].pieces[k]), static_cast<u32>(i << 16 | k)});
     }
@@ -322,8 +322,45 @@ i32 road_lane_len_mm(i32 base, i32 t_in, i32 d_in, i32 turn_in, i32 t_out, i32 d
     return static_cast<i32>(max_of(0, base - a - b) + part_arc(base, t_in, d_in, turn_in, lane) + part_arc(base, t_out, d_out, turn_out, lane));
 }
 
+// ---- Roundabouts (night 5, roads tool): the lane lengths of present_road.cpp's ring, in integer millimetres --------
+// The ring is one lane at 7.5 m round a 4 m island, driven clockwise; it is joined 30 degrees past each arm and left
+// 30 degrees before the next, so its sweep is 30 (left), 120 (straight on), 210 (right) or 300 degrees (round again).
+// Onto and off it: an easy curve from the arm tile's far edge (12 m out) at the lane, the same both ways; measured on
+// the drawing's own curve at lanes 0, 0.5, ... 3 m and taken between them.
+namespace road_geom_impl {
+constexpr i32 kRbRingMm[4] = {39270, 3927, 15708, 27489}; // by (entry - exit) & 3: round again, left, straight on, right
+constexpr i32 kRbArmMm[7] = {7038, 6752, 6501, 6290, 6122, 6002, 5933};
+bool rb_tile(const Map& map, i32 x, i32 y) {
+    if (!map.has_tile(x, y)) return false;
+    const u16 r = map.tile(x, y).road;
+    return road_ordinary(r) && road_arm_count(r) == 4 && road_junction_kind(map, x, y) == RoadJunctionKind::Roundabout;
+}
+// The step's length when it is onto (an arm tile's straight into the ring), round, or off a roundabout; 0 otherwise.
+i32 roundabout_len_mm(const Map& map, const RoadStep& s, i32 lane) {
+    if (s.bridge != 0 || s.tile >= map.tile_count() || s.move > kMoveTurn) return 0;
+    const i32 x = map.tile_x(s.tile), y = map.tile_y(s.tile);
+    if (rb_tile(map, x, y)) return kRbRingMm[(s.entry - s.exit) & 3];
+    if (s.move != kMoveStraight) return 0;
+    const bool to = rb_tile(map, x + kEdgeDx[s.exit & 3], y + kEdgeDy[s.exit & 3]);
+    const bool from = rb_tile(map, x + kEdgeDx[s.entry & 3], y + kEdgeDy[s.entry & 3]);
+    if (to == from) return 0; // neither, or an arm between two roundabouts: a plain straight
+    const i32 l = clamp_of(lane, 0, 3000);
+    const i32 k = min_of(l / 500, 5), f = l - k * 500;
+    return kRbArmMm[k] + (kRbArmMm[k + 1] - kRbArmMm[k]) * f / 500;
+}
+} // namespace road_geom_impl
+
 void road_fill_step(const Map& map, const RoadStep* prev, RoadStep& s, const RoadStep* next, i32 lane) {
     using namespace road_geom_impl;
+    // night 5 (roads tool): a roundabout's steps are the ring's lane (present_road.cpp draws them by their fraction)
+    if (const i32 rb = road_geom_impl::roundabout_len_mm(map, s, lane); rb > 0) {
+        s.turn_in = s.turn_out = 0;
+        s.k_in = s.k_out = s.d_in = s.d_out = 0;
+        s.curve = s.cpos = 0;
+        s.len = static_cast<u16>(rb);
+        s.rmin_mm = map.has_tile(map.tile_x(s.tile), map.tile_y(s.tile)) && road_geom_impl::rb_tile(map, map.tile_x(s.tile), map.tile_y(s.tile)) ? 7500 : 10000;
+        return;
+    }
     s.turn_in = s.turn_out = 0;
     s.k_in = s.k_out = 0;
     s.d_in = s.d_out = 0;

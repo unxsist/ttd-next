@@ -679,3 +679,104 @@ Where the code differs from 8.1 to 8.7, this is what it does (api.md 24 has the 
   beside it (a bridge is straight).
 - **Not built**: cuttings for motorways through steep ground, one-way roads for the player, taking a road back down a class, interchanges on diagonal
   motorways, motorway-to-motorway junctions.
+
+## 9. Night 5: deterministic roads (decided 2026-11-16, evening playtest)
+
+The road became a small set of parts, like track: what the drag shows is what is built, and the map maker uses the
+same parts and rules as the player.
+
+### 9.1 The parts
+
+- **Pieces**: straight and 45 degree, as before (8.1). A diagonal road is a run of 45 degree pieces.
+- **Three junction kinds**, read from the roads round a junction tile. They are never stored, so every save (old
+  ones too) has them. `road_junction_kind` in `core/src/road_layout.cpp`.
+  - *Small* (give way): only lanes and streets meet, or side streets meet a main road (at a T or across it): they
+    give way to it.
+  - *Lights* (the medium junction): where only main roads meet, or an arterial meets another main road, in a town
+    (the corners built on).
+  - *Roundabout*: where only main roads meet (a crossroads or a T), or an arterial meets another main road, and
+    the 24 m square round the junction tile is free. Its arms run straight on for a tile, and its corner tiles
+    (and a T's open side) hold no road, building, station or water. In the country that is the usual case. In a
+    town the corners are built on, and the same junction has lights.
+- **Traffic lights** run a fixed cycle per junction, offset by the tile so that neighbours do not change together:
+  north and south arms 15 s green, 2 s amber, 1 s all red, then east and west the same (`road_lights_state`). The
+  company's vehicles wait at the line unless their arm shows green; one that has stood a minute goes regardless
+  (the jam breaker of 8.3 stays the only deadlock rule). Town traffic and the drawn lights read the same cycle
+  from the same tick.
+- **Motorways** join ordinary roads only at the one interchange, the diamond (8.5). Its slip roads meet the
+  crossing road square: their last two tiles run straight into it.
+
+### 9.2 The layout rules
+
+A road tile set breaks the rules when:
+
+1. **Square**: four road tiles stand in a 2 x 2. They would draw as a paved square, and two streets side by side
+   read as one wide paved band. This also rules out a diagonal crossing a straight road at 45 degrees.
+2. **Junctions touch**: two junction tiles are joined arm to arm.
+3. **Bend at a junction**: a junction's arm leads at once onto a 45 degree piece or a bend. Every arm runs straight
+   on for a tile first. So arms meet at right angles, and a diagonal road bends onto the arm a tile out from the
+   junction (the "odd-angled Y" becomes a T with a kink one tile before it).
+
+`road_layout_at` checks one tile against a view of the roads after a change. Three users:
+
+- **The player's road** (`plan_build_road`): a drag that breaks a rule is refused at the tile, with the sentence
+  for `Err::RoadSquare`, `Err::RoadJunctionsTouch` or `Err::RoadJunctionBend`. A break that was there before the
+  change does not count against it, so old maps can be built on beside their old tangles. The road authority's
+  builds and an interchange's slip roads are exempt; they lay the fixed layouts themselves.
+- **Towns growing in a game** (`towns.cpp`): a street that would break a rule is not grown, and a planned street
+  that would break one is given up.
+- **The map maker** (`region_roads.cpp`, `region_towns.cpp`, `region.cpp`, the county maker): see 9.3.
+
+### 9.3 The map maker
+
+- **Country roads** no longer run beside a road that is there. The way search's cells that hold road are taken as
+  that road. Only the stretches off it are laid, each joining the road there at a T on a straight tile, with its
+  last three tiles square to it (`Gen::snap_to_road`). Before, the simplified line ran a tile or two off the old
+  road for kilometres: two or three roads side by side, drawn as a paved band.
+- **Town districts** are laid on the axes only. A diagonal district's streets were staircases, and every junction
+  they made with an axis street was a bend at a junction. Diagonal roads stay the country roads' own. A street's
+  kink is now a jog of two tiles, and then it runs straight on again.
+- **A tidy-up** (`road_layout_tidy`) runs after each town's streets are laid, after the roads between places,
+  and once at the end. It takes away the least road that breaks a rule: in a square, the tile of the least class
+  with the fewest arms. At a bad junction it cuts the side road's arm, not the road running through. **It never
+  cuts a road in two.** A tile or an arm goes only when the roads beside it are still joined another way (a
+  search of up to 4,000 tiles), or when what it cuts off is a stub of at most 8 tiles, which goes with it.
+  Where every choice would cut a road, the break stays. Streets the cuts leave joined to nothing go back to
+  being land, so houses fill their plots.
+- **Every place on the network**: after the roads between places, and again at the end, a place left on a road
+  of its own gets its old-style road to the nearest place on the network (`Gen::rejoin_places`).
+- **Allotments** fill only one big block inside in three (the old towns), with a shed on one plot in nine. Back
+  yards with a shed: one in ten tiles. They filled every gap in the snow towns.
+
+Measured on the 32 km regions after merging the water of night 5 (the map of the 2030 save is seed 7, year 2030; of
+the 2000 save and the showcase, seed 3):
+
+| | the 2030 save (seed 7, before) | seed 7, 2030, made again | seed 3, 2027, before | seed 3, 2000, made again |
+|---|---|---|---|---|
+| tiles in a paved square | 19,713 | 1,172 | 20,734 | 1,080 |
+| junctions touching | 2,572 | 182 | 2,732 | 237 |
+| bend at a junction | 2,788 | 637 | 3,097 | 663 |
+| towns on the one road network | 149 of 152 | 147 of 152 | 151 of 152 | 149 of 152 |
+| roundabouts | 0 | 44 | 63 (old rule) | 89 |
+
+What breaks are left sit where every choice would cut a road: mostly farm lanes meeting at an angle in the
+country and a few crossings of a diagonal country road. Town centres are clean (no paved squares in the cities'
+middles; streets on a grid meeting the high street at T's). Street tiles went from 27,700 to 23,900 on seed 3,
+people stayed at about 254,000 to 277,000 (the generator places what the streets give room for).
+
+The county maps (Marlvale, Marlvale 2050, Marlvale 512, Sallowwold, Sallowwold 512) are tidied the same way by
+the county maker and were made again; Marlvale has no break left.
+
+### 9.4 Old saves
+
+Nothing is stored, so old saves load and play. Their roads stay as they were made: their paved squares and their
+tangles stay, drawn as before, and their junction kinds are read from what is there. The rules only stop new
+building from adding to them.
+
+### 9.5 Not done (said plainly)
+
+- No player choice of junction kind. It follows from the roads. A player who wants a roundabout builds a
+  crossroads of main roads with open corners.
+- The roundabout in the simulation is the same box rule as any junction. Only its drawing and the town traffic
+  drive round the island; the company's vehicles' lengths through it are the junction's own.
+- Diagonal motorways still have no interchanges (8.8).

@@ -50,6 +50,14 @@ struct Farm {
     bool built = false;
 };
 
+// Where a new country road joins one that is there (Gen::snap_to_road): the road's tile and the side the new road comes in by.
+struct RgSnap {
+    bool ok = false;
+    i32 x = 0, y = 0, ox = 0, oy = 0;
+    // The node on the tile's edge to that side, k tiles further out (mm).
+    std::pair<i32, i32> node_mm(i32 k) const { return {(2 * x + 1 + ox) * kHalfTileMm + k * ox * kTileMm, (2 * y + 1 + oy) * kHalfTileMm + k * oy * kTileMm}; }
+};
+
 struct Gen {
     // Parameters
     i32 N = 4096;
@@ -134,6 +142,9 @@ struct Gen {
     std::vector<i32> motorway_years; // the year each link opens
     i32 motorways_dropped = 0;       // links no whole motorway fitted
     i32 legs_dropped = 0;
+    i32 snapped = 0; // country road stretches joined to a road there at a T
+    RgSnap snap_to_road(i32 cx, i32 cy, i32 tx, i32 ty) const;
+    int rejoin_places();
     std::string last_why; // why the last motorway was refused (for the log)            // road legs neither tool would lay
     std::vector<std::pair<int, int>> motorway_ends; // the places each link joins
     std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const;

@@ -1386,6 +1386,9 @@ const char* err_text(Err e) {
     case Err::PlatformOnCurve: return "a curve runs here: platforms stand on straight track";
     case Err::MotorwayInTheWay: return "a motorway is in the way: cross it on a bridge";
     case Err::MotorwayJunction: return "a motorway has no junctions or sharp bends: join it at an interchange, bend it on a wide curve";
+    case Err::RoadSquare: return "the roads would meet in a paved square";
+    case Err::RoadJunctionsTouch: return "two junctions would touch";
+    case Err::RoadJunctionBend: return "a junction's arm must run straight on for a tile";
     default: break;
     }
     return "?";

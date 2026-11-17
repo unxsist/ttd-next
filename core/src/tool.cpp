@@ -2546,35 +2546,51 @@ Command parallel_track(const Map& map, const Content& content, PieceRef a, Piece
     if (p.empty()) return fail("Point at two places on the same line: no track joins them.");
     const std::size_t n = p.size();
     if (n < 2) return fail("Drag along the line, at least two tiles, beside it on the side the new track goes.");
-    std::vector<Node> node(n + 1);
-    node[0] = ref_entry_node(map, p[0]);
-    for (std::size_t i = 0; i < n; ++i) node[i + 1] = ref_exit_node(map, p[i]);
-    // The line as steps (straight and diagonal; a big curve keeps its tiles to itself, so none beside one).
-    std::vector<RouteStep> line;
-    for (std::size_t i = 0; i < n;) {
+    for (std::size_t i = 0; i < n; ++i) {
         if (ref_layer(p[i]) != kLayerSurface) return fail("A second track goes beside track on the ground, not on a bridge, in a tunnel or on a guideway.");
-        const i32 cv = curve_at(map, p[i]);
-        if (cv >= 0) // a big curve keeps its tiles to itself (CurveInTheWay): no track beside it, not even a second curve
+        if (curve_at(map, p[i]) >= 0) // a big curve keeps its tiles to itself (CurveInTheWay): no track beside it, not even a second curve
             return fail("A wide curve keeps its tiles to itself: lay the second track up to the curve and on from its other end.");
-        RouteStep st;
-        st.x = map.tile_x(ref_tile(p[i]));
-        st.y = map.tile_y(ref_tile(p[i]));
-        st.piece = ref_piece(p[i]);
-        st.dir = ref_dir(p[i]);
-        st.to = node[i + 1];
-        line.push_back(st);
-        ++i;
     }
-    std::vector<RouteStep> tw;
-    Node twin_from;
-    if (!twin_route(line, node[0], left, tw, twin_from)) return fail("The line bends too sharply here for a second track beside it.");
+    // The twin of p[s0, n - s1): its pieces, none on the line's own (or crossing them: where the line bends near the drag's
+    // ends the twin of the inside of the bend runs over it). Trimmed from either end, a few pieces at most, until clear.
+    const char* refused = "The line bends too sharply here for a second track beside it.";
+    const auto twin_of = [&](std::size_t s0, std::size_t s1, std::vector<PieceRef>& out) {
+        out.clear();
+        if (s0 + s1 + 2 > n) return false;
+        std::vector<RouteStep> line;
+        const Node from = ref_entry_node(map, p[s0]);
+        for (std::size_t i = s0; i < n - s1; ++i) {
+            RouteStep st;
+            st.x = map.tile_x(ref_tile(p[i]));
+            st.y = map.tile_y(ref_tile(p[i]));
+            st.piece = ref_piece(p[i]);
+            st.dir = ref_dir(p[i]);
+            st.to = ref_exit_node(map, p[i]);
+            line.push_back(st);
+        }
+        std::vector<RouteStep> tw;
+        Node twin_from;
+        if (!twin_route(line, from, left, tw, twin_from)) return false;
+        for (const RouteStep& st : tw) {
+            if (!map.has_tile(st.x, st.y)) {
+                refused = "The second track would run off the map.";
+                return false;
+            }
+            const PieceRef r = make_ref(map.tile_index(st.x, st.y), kLayerSurface, st.piece, st.dir);
+            const u8 there = map.tile(st.x, st.y).track;
+            if (piece_present(map, r) || surface_piece_in_conflict(there, st.piece)) {
+                refused = "There is track already where the second track would go: drag on the other side of the line.";
+                return false;
+            }
+            out.push_back(r);
+        }
+        return !out.empty();
+    };
     std::vector<PieceRef> route;
-    for (const RouteStep& st : tw) {
-        if (!map.has_tile(st.x, st.y)) return fail("The second track would run off the map.");
-        const PieceRef r = make_ref(map.tile_index(st.x, st.y), kLayerSurface, st.piece, st.dir);
-        if (piece_present(map, r)) return fail("There is track already where the second track would go: drag on the other side of the line.");
-        route.push_back(r);
-    }
+    bool found = false;
+    for (std::size_t trim = 0; trim <= 8 && !found; ++trim)
+        for (std::size_t s0 = 0; s0 <= trim && !found; ++s0) found = twin_of(s0, trim - s0, route);
+    if (!found) return fail(refused);
     DragOptions o = options;
     o.curve_size = -1;
     o.curve_radius_m = -1; // straight and diagonal beside straight and diagonal: kinks where the line has them

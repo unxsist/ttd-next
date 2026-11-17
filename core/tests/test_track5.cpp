@@ -281,3 +281,28 @@ WB_TEST(track5_a_station_throat_is_not_a_corner) {
     WB_EXPECT(p.ok());
     WB_EXPECT(!has_problem(p, Err::KinkTooClose));
 }
+
+WB_TEST(track5_a_second_track_stops_short_of_a_bend) {
+    //: a drag along a line that ends where the line bends: the second track on the inside of the bend would run
+    // over the line; it ends a few pieces sooner instead (and on the outside it simply follows).
+    const ContentPtr content = wbt::game_content();
+    World w = flat_world(content);
+    tool::DragOptions o = player();
+    o.curve_size = -1;
+    o.curve_radius_m = -1; // a kink
+    WB_MUST(w, tool::drag_track(w.map, *content, wn(20, 100), tool::Node{2 * 60 + 30, 2 * 100 + 1 - 30}, o));
+    const PieceRef a = make_ref(w.map.tile_index(25, 100), kLayerSurface, kPieceEW, 0);
+    PieceRef b = 0;
+    for (int pc = 0; pc < kPieceCount; ++pc)
+        if ((w.map.tile(60, 100).track & (1u << pc)) != 0) b = make_ref(w.map.tile_index(60, 100), kLayerSurface, static_cast<Piece>(pc), 0);
+    WB_EXPECT(b != 0);
+    for (const bool left : {true, false}) {
+        std::string why;
+        const Command c = tool::parallel_track(w.map, *content, a, b, left, o, &why);
+        const Plan p = w.plan(c);
+        std::printf("  %s: %s\n", left ? "left" : "right", why.c_str());
+        print_problems("second track up to a bend", p);
+        WB_EXPECT(p.ok());
+        WB_EXPECT(p.items.size() >= 30u);
+    }
+}

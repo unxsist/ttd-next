@@ -39,6 +39,61 @@ bool wet(const Map& m, double x, double y) {
     return m.has_tile(tx, ty) && is_water(m.tile(tx, ty));
 }
 
+// water (night 5): how far a hull of length `hull` with its middle at c, along
+// d, must slide along its own length so that it lies over water from stern to bow (0 when it does; 0 when no slide up to
+// half its length does). A ship berths with its middle at the quay's middle; where the water in front of a short quay
+// ends to one side (a shipyard beside it, a bend), its overhang lay over the bank.
+double berth_slide(const Map& m, P2 c, P2 d, double hull) {
+    const double half = hull * 0.5 - 1.0;
+    const auto fits = [&](double o) {
+        for (double t = -half; t <= half + 1e-9; t += 2.0)
+            if (!wet(m, c.x + d.x * (o + t), c.y + d.y * (o + t))) return false;
+        return wet(m, c.x + d.x * (o + half), c.y + d.y * (o + half));
+    };
+    if (fits(0)) return 0;
+    for (double o = 0.5; o <= hull * 0.5 + 1e-9; o += 0.5) {
+        if (fits(o)) return o;
+        if (fits(-o)) return -o;
+    }
+    // A hull longer than the straight water in front (a long ship at a short quay on a bend): the slide that leaves the
+    // least of it over land.
+    const auto wet_count = [&](double o) {
+        int n = 0;
+        for (double t = -half; t <= half + 1e-9; t += 2.0) n += wet(m, c.x + d.x * (o + t), c.y + d.y * (o + t)) ? 1 : 0;
+        return n;
+    };
+    double best = 0;
+    int most = wet_count(0);
+    for (double o = 0.5; o <= hull * 0.5 + 1e-9; o += 0.5)
+        for (const double oo : {o, -o}) {
+            const int n = wet_count(oo);
+            if (n > most) { most = n; best = oo; }
+        }
+    return best;
+}
+
+// The slide of a hull berthed at b (berth_slide), along the quay: a quay is a row along x or y, and the berth lies just
+// off its edge, so land is within a beam on one side across the quay's axis. Not at a quay (no land that near, or none
+// of the slides fits): no slide.
+P2 berth_offset(const Map& m, P2 b, double hull, double half_beam) {
+    P2 best{0, 0};
+    double best_abs = 1e9;
+    for (int axis = 0; axis < 2; ++axis) {
+        const P2 d = axis == 0 ? P2{1, 0} : P2{0, 1};
+        const P2 n{-d.y, d.x};
+        const double r = half_beam + 1.5;
+        if (wet(m, b.x + n.x * r, b.y + n.y * r) && wet(m, b.x - n.x * r, b.y - n.y * r)) continue;
+        const double o = berth_slide(m, b, d, hull);
+        bool lies_wet = o == 0;   // (no slide: it lies over water already, or nothing helps)
+        for (double t = -(hull * 0.5 - 1.0); lies_wet && t <= hull * 0.5 - 1.0 + 1e-9; t += 2.0) lies_wet = wet(m, b.x + d.x * t, b.y + d.y * t);
+        if ((o != 0 || lies_wet) && std::fabs(o) < best_abs) {
+            best_abs = std::fabs(o);
+            best = P2{d.x * o, d.y * o};
+        }
+    }
+    return best;
+}
+
 // The fillet, as tight as the water needs (water, 2026-11-16: "boats in canals are weird"). A 40 m fillet rounds a corner
 // up to 16 m inside it: on a canal or brook one tile wide the hull swept over the bank. The curve is drawn in (down to the
 // corner tile's own half) until its middle and quarters, and the hull's inner side there, lie over water tiles.
@@ -189,6 +244,30 @@ void pose_ship(const Map& map, const Content& content, const ShipView& v, double
             hd = v.turn_from + v.turn_by * std::fmin(std::fmax(done, 0.0), 1.0);
         }
         heading = hd / 65536.0 * kTau;
+    }
+    // water (night 5): at a berth the hull slides along the quay onto the water in front of it (berth_offset), eased in over
+    // the last stretch of the way there and out over the first of the way away; under way it keeps to its route. The
+    // slide is worked out from the berth alone, so it is the same at every frame (the pose stays continuous).
+    if (hull > 6.0) {
+        const double ease_m = std::fmin(0.5 * hull, 24.0);
+        P2 off{0, 0};
+        double wgt = 0;
+        if (pts.back().kind == kPointBerth) {
+            double total = 0;
+            for (std::size_t q = 1; q < pts.size(); ++q) total += len2(at(pts[q - 1]), at(pts[q]));
+            const double nb = 1.0 - std::fmin(1.0, std::fmax(0.0, total - s) / ease_m);
+            if (nb > 0) { off = berth_offset(map, at(pts.back()), hull, half_beam); wgt = nb; }
+        }
+        if (wgt <= 0 && pts.front().kind == kPointStart && pts.size() >= 2) {
+            double reach = len2(at(pts[0]), at(pts[1]));
+            if (pts.size() >= 3) reach += len2(at(pts[1]), at(pts[2]));
+            const double ns = 1.0 - std::fmin(1.0, s / std::fmin(ease_m, reach));
+            if (ns > 0) { off = berth_offset(map, at(pts.front()), hull, half_beam); wgt = ns; }
+        }
+        if (wgt > 0) {
+            const double e = wgt * wgt * (3 - 2 * wgt);
+            pos = P2{pos.x + off.x * e, pos.y + off.y * e};
+        }
     }
     out.pos.x = pos.x;
     out.pos.y = pos.y;

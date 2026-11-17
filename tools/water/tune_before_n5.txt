@@ -1,0 +1,1 @@
+water.smooth_shore = 0

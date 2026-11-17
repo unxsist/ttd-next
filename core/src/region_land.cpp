@@ -486,7 +486,10 @@ void Gen::find_rivers() {
             for (i64 t = 0; t < len; t += 4) {
                 const i64 x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len;
                 const std::size_t cell = static_cast<std::size_t>(clamp_of<i64>(y / (S * 4), 0, G - 1) * G + clamp_of<i64>(x / (S * 4), 0, G - 1));
-                const i32 wdt = static_cast<i32>(clamp_of<i64>(1 + isqrt64(acc[cell]) / 40, 1, 8));
+                // Water a boat may use is three tiles wide at the least, so a barge never lies across a bank; a brook
+                // stays a tile wide and too shallow for boats (carve_rivers).
+                i32 wdt = static_cast<i32>(clamp_of<i64>(1 + isqrt64(acc[cell]) / 40, 1, 8));
+                if (wdt == 2) wdt = 3;
                 const i64 amp = (2 + wdt * 3) * 4; // (quarter tiles: a brook swings 5 tiles, a river of 3 eleven, the trunk two dozen)
                 // Meanders at three lengths: a long swing, the bends (their size wandering too), a little irregularity.
                 // (A bend's half wavelength about six widths, as rivers meander; its size wandering along the river.)
@@ -587,6 +590,7 @@ void Gen::carve_rivers() {
     std::vector<u8> best_w(nc, 0);
     std::vector<i8> tile_level(mark.size(), -1);
     std::vector<u16> tile_d(mark.size(), kFar);
+    std::vector<u8> tile_w(mark.size(), 0);
     for (const River& r : rivers) {
         // Points at most half a tile apart along the line as it swings (the meanders stretch it), so no stretch of
         // water breaks into separate pools.
@@ -622,6 +626,7 @@ void Gen::carve_rivers() {
                         if (t2 * 4 <= max_of(wdt * wdt * 16, 40) && t2 < tile_d[t]) { // (a brook a tile wide still joins up on the diagonal)
                             tile_d[t] = static_cast<u16>(t2);
                             tile_level[t] = static_cast<i8>(lv);
+                            tile_w[t] = static_cast<u8>(wdt);
                         }
                     }
                 }
@@ -634,14 +639,16 @@ void Gen::carve_rivers() {
         const i32 half4 = wdt * 2;
         const i32 plain4 = half4 + 2 + wdt * wdt * 2; // the floodplain: flat, a metre over the water
         i32 h = hd[c] / 10;
-        if (d4 <= half4 - 2) h = lv - (wdt >= 3 ? 2 : 1);
+        if (d4 <= half4 - 2) h = lv - (wdt >= 3 ? 2 : wdt >= 2 ? 1 : 0); // (a brook's bed at its surface: no boat floats there)
         else if (d4 <= half4 + 2) h = min_of(h, lv);
         else if (d4 <= plain4) h = min_of(h, lv + 1);
         else h = min_of(h, lv + 1 + (d4 - plain4) / (wdt >= 4 ? 8 : 5)); // the valley's sides: steeper by a brook
         hd[c] = clamp_of(h, 0, 59) * 10;
     }
+    brook.assign(mark.size(), 0);
     for (std::size_t t = 0; t < mark.size(); ++t)
         if (tile_level[t] >= 0) {
+            brook[t] = tile_w[t] <= 1 ? 1 : 0;
             mark[t] |= kMarkWater;
             w->map.tile_at(static_cast<u32>(t)).water_level = static_cast<i8>(tile_level[t]);
         }
@@ -681,17 +688,20 @@ void Gen::write_land() {
                 t.ground_var = static_cast<u8>((h3(x / 3, y / 3, 81) & 15) << 4);
             }
         }
-    // Water tiles must sit over land lower than their surface.
+    // Water tiles must sit over land lower than their surface. A brook's only down to its surface: water a tile wide
+    // carries no boat (water night 5: boats keep to rivers three tiles wide and more), so it is not made deep enough for one.
     for (i32 y = 0; y < N; ++y)
         for (i32 x = 0; x < N; ++x) {
             Tile& t = m.tile(x, y);
             if (t.ground != static_cast<u8>(Ground::Water)) continue;
+            const bool is_brook = !brook.empty() && brook[ti(x, y)] != 0 && (mark[ti(x, y)] & kMarkSea) == 0;
+            const i32 floor = is_brook ? t.water_level : t.water_level - 1;
             i32 lo = 1 << 20;
             for (int k = 0; k < 4; ++k) lo = min_of(lo, hd[ci(x + (k & 1), y + (k >> 1))]);
-            if (lo >= t.water_level)
+            if (lo > floor)
                 for (int k = 0; k < 4; ++k) {
                     const std::size_t c = ci(x + (k & 1), y + (k >> 1));
-                    if (hd[c] >= t.water_level) hd[c] = t.water_level - 1;
+                    if (hd[c] > floor) hd[c] = floor;
                 }
         }
     const i32 S = kMaxCornerStep;

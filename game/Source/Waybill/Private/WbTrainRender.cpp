@@ -857,7 +857,8 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		if (!D) { Out[0] = 0.0f; Out[1] = 0.0f; Out[2] = 1.0e9f; return; }
 		Out[0] = float(D->In.X);
 		Out[1] = float(-D->In.Y);
-		Out[2] = float(100.0 * (FVector2D::DotProduct(D->At, D->In) + Cut));
+		const FVector O = WbRail::Origin();   // rail space is drawn at WbRail::ToUE: shifted by the rail origin
+		Out[2] = float(100.0 * (FVector2D::DotProduct(D->At + FVector2D(O.X, O.Y), D->In) + Cut));
 	};
 	// Data: the instance's own record (Count floats: the weathering, for a body also the lamps and the bend).
 	const auto Put = [&](int32 BatchAt, uint64 Key, const FTransform& Xf, const FTransform* Prev, const float* Data, int32 Count, const FDoor* D)

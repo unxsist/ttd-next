@@ -647,7 +647,7 @@ uint8 FWbTraffic::JunctionKindOf(int32 Tile) const
 	if (!MapNow || !Net.Tiles().IsValidIndex(Tile)) { return 0; }
 	if (const uint8* Known = JunctionKinds.Find(Tile)) { return *Known; }
 	const FWbRoadTile& T = Net.Tiles()[Tile];
-	const uint8 K = T.Degree() >= 3 && !T.bCrossing ? uint8(FWbRailSim::RoadJunctionKind(MapNow->map, T.X, T.Y)) : 0;
+	const uint8 K = T.Degree() >= 3 && !T.bCrossing ? uint8(FWbRailSim::RoadJunctionKindAt(MapNow->map, T.X, T.Y)) : 0;
 	JunctionKinds.Add(Tile, K);
 	return K;
 #else
@@ -1687,10 +1687,10 @@ void FWbTraffic::Diagnose()
 	{
 		const int32 TX = FMath::FloorToInt32(P.X / 8.0), TY = FMath::FloorToInt32(P.Y / 8.0);
 		int32 Best = 99;
-		for (int32 DY = -R; DY <= R; ++DY) { for (int32 DX = -R; DX <= R; ++DX)
+		for (int32 OY = -R; OY <= R; ++OY) { for (int32 OX = -R; OX <= R; ++OX)
 		{
-			if (!M.has_tile(TX + DX, TY + DY)) { continue; }
-			if (wb::road_class(M.tile(TX + DX, TY + DY).road) != wb::kRoadNone) { Best = FMath::Min(Best, FMath::Max(FMath::Abs(DX), FMath::Abs(DY))); }
+			if (!M.has_tile(TX + OX, TY + OY)) { continue; }
+			if (wb::road_class(M.tile(TX + OX, TY + OY).road) != wb::kRoadNone) { Best = FMath::Min(Best, FMath::Max(FMath::Abs(OX), FMath::Abs(OY))); }
 		} }
 		return Best;
 	};
@@ -1713,15 +1713,16 @@ void FWbTraffic::Diagnose()
 		if (Near <= 1 && OffLane < 3.0 && !bStale) { continue; }
 		++Off;
 		if (Logged++ >= 10) { continue; }
+#ifdef WB_HAVE_ROAD_GEOM
+		const int32 CurveOf = int32(St.Core.curve);
+#else
+		const int32 CurveOf = 0;
+#endif
 		UE_LOG(LogWb, Display, TEXT("LogWb: traffic diag: car %u kind %s town %d%s at (%.1f, %.1f) front (%.1f, %.1f) lane pt (%.1f, %.1f) off %.1f m; road within %d tiles; step net tile %d (%d, %d) edges %d cls %d | map road 0x%x; in %d out %d S %.1f/%.1f lane %.2f curve %d bridge %d coretile %u (%d, %d) limbo %d speed %.1f path %d"),
 			Car.Uid, Kinds.IsValidIndex(Car.Kind) ? *Kinds[Car.Kind].Asset.ToString() : TEXT("?"), Car.Town, Towns.IsValidIndex(Car.Town) && Towns[Car.Town].bCountry ? TEXT(" (country)") : TEXT(""),
 			Car.Pos.X, Car.Pos.Y, Car.Front.X, Car.Front.Y, LP.X, LP.Y, OffLane, Near, St.Tile, NT ? NT->X : -1, NT ? NT->Y : -1, NT ? NT->Edges : -1, NT ? NT->Class : -1, uint32(MapRoad),
 			St.In, St.Out, Car.S, St.Len, St.Lane,
-#ifdef WB_HAVE_ROAD_GEOM
-			int32(St.Core.curve), int32(St.Bridge), St.CoreTile, int32(M.tile_x(St.CoreTile)), int32(M.tile_y(St.CoreTile)),
-#else
-			0, int32(St.Bridge), St.CoreTile, 0, 0,
-#endif
+			CurveOf, int32(St.Bridge), St.CoreTile, int32(M.tile_x(St.CoreTile)), int32(M.tile_y(St.CoreTile)),
 			Car.bLimbo ? 1 : 0, Car.Speed, Car.Path.Num());
 	}
 	int32 FSeen = 0, FOff = 0;

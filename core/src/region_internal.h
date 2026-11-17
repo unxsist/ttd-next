@@ -76,6 +76,7 @@ struct Gen {
     // The land
     std::vector<i32> hd;    // corner heights, decimetres, (N+1)^2
     std::vector<u8> mark;   // per tile
+    std::vector<u8> brook;  // per tile: 1 a brook's water (a tile wide, too shallow for boats), filled by carve_rivers
     std::vector<u8> zone;   // per tile
     std::vector<i32> coast; // per row: the first sea tile's x (N: no sea)
     std::vector<u8> cliff;  // per row: 1 where the coast is a cliff

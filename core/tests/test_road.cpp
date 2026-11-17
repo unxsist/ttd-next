@@ -478,6 +478,90 @@ WB_TEST(crossing_streams_take_turns_at_a_junction) {
     WB_EXPECT(clashes < 60); // two fronts arriving in the same tick may both go in (first come, first served)
 }
 
+// Night 5 (docs/mechanics/14 section 9): three junction kinds read from the roads, and the layout rules the player's
+// road keeps: no paved squares, no touching junctions, a junction's arms straight on for a tile.
+WB_TEST(junction_kinds_and_the_layout_rules) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    w.companies[0].unlimited = true;
+    tool::RoadDragOptions main_road;
+    main_road.cls = kRoadMain;
+    // A main road north to south across the game's road at (30, kRow): a crossroads of a main road with lights.
+    WB_MUST(w, tool::drag_road(w.map, 30, 2, 30, 30, main_road));
+    std::printf("  game road class %d; crossroads kind %d\n", road_class(w.map.tile(20, kRow).road), static_cast<int>(road_junction_kind(w.map, 30, kRow)));
+    WB_EXPECT(road_junction_kind(w.map, 30, kRow) == RoadJunctionKind::Lights);
+    // A street off the main road (a T): small, give way.
+    WB_MUST(w, tool::drag_road(w.map, 30, 24, 38, 24));
+    WB_EXPECT(road_junction_kind(w.map, 30, 24) == RoadJunctionKind::Small);
+    // A street beside the main road, side by side: a paved square, refused.
+    Plan sq = w.plan(tool::drag_road(w.map, 31, 8, 31, 12));
+    WB_EXPECT(!sq.ok() && sq.problems[0].code == Err::RoadSquare);
+    // A street off the main road next to the crossroads: two junctions touching, refused.
+    Plan touch = w.plan(tool::drag_road(w.map, 31, kRow + 1, 36, kRow + 1));
+    WB_EXPECT(!touch.ok());
+    bool touching = false;
+    for (const PlanProblem& pr : touch.problems) touching = touching || pr.code == Err::RoadJunctionsTouch || pr.code == Err::RoadSquare;
+    WB_EXPECT(touching);
+    // An arterial crossroads with its four corners open: a roundabout; a house on a corner makes it lights.
+    tool::RoadDragOptions art;
+    art.cls = kRoadArterial;
+    WB_MUST(w, cmd::set_calendar_date(1960, 1)); // (arterials from 1920)
+    WB_MUST(w, tool::drag_road(w.map, 50, 4, 50, 12, art));
+    WB_MUST(w, tool::drag_road(w.map, 46, 8, 54, 8, art));
+    WB_EXPECT(road_junction_kind(w.map, 50, 8) == RoadJunctionKind::Roundabout);
+    w.map.tile(51, 9).flags = static_cast<u8>(w.map.tile(51, 9).flags | kTileBlocked);
+    WB_EXPECT(road_junction_kind(w.map, 50, 8) == RoadJunctionKind::Lights);
+    // The lights: each arm has green a part of the cycle; north-south and east-west never green together.
+    u32 green_ns = 0, green_ew = 0, both = 0;
+    for (u32 t = 0; t < kLightsCycleTicks; ++t) {
+        const bool ns = road_lights_state(30, kRow, kEdgeN, t) == 2, ew = road_lights_state(30, kRow, kEdgeE, t) == 2;
+        green_ns += ns ? 1u : 0u;
+        green_ew += ew ? 1u : 0u;
+        both += ns && ew ? 1u : 0u;
+    }
+    WB_EXPECT_EQ(green_ns, kLightsGreenTicks);
+    WB_EXPECT_EQ(green_ew, kLightsGreenTicks);
+    WB_EXPECT_EQ(both, 0u);
+    // Buses through the lights: they run, and none enters on red.
+    const u32 south = WB_MUST(w, cmd::build_road_stop(30, 4, kPartBusStop, 0, -2)).id;
+    const u32 north = WB_MUST(w, cmd::build_road_stop(30, 28, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(29, 6, kEdgeE)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, south, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, north, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {w.content->find_vehicle("test_bus")}));
+    for (int k = 0; k < 3; ++k) {
+        WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+        WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    }
+    const u32 cross = w.map.tile_index(30, kRow);
+    std::vector<u32> was(w.road_vehicles.slot_count() + 8, 0xFFFFFFFFu);
+    u32 arrivals = 0, on_red = 0;
+    for (int t = 0; t < 30 * 600; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        for (u32 i = 0; i < w.road_vehicles.slot_count() && i < was.size(); ++i) {
+            if (!w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& v = w.road_vehicles.at(i);
+            if (v.state == RoadState::InDepot || v.path.empty()) continue;
+            // (a front standing on the line has its step's offset 0: it is in only once it has moved past it)
+            const u32 now = v.path[v.head_idx].tile == cross && v.head_off > 0 ? cross : 0xFFFFFFFEu;
+            const u8 in_by = v.path[v.head_idx].entry;
+            if (now == cross && was[i] != cross && v.still < 1800 && road_lights_state(30, kRow, in_by, w.tick) == 0 && road_lights_state(30, kRow, in_by, w.tick - 1) == 0) {
+                if (on_red < 4)
+                    std::printf("  on red: tick %u slot %u entry %d head %u/%zu off %d speed %d\n", w.tick, i, in_by, v.head_idx, v.path.size(), v.head_off, v.speed_q);
+                ++on_red;
+            }
+            was[i] = now;
+        }
+    }
+    std::printf("  lights: %u arrivals, %u entries on red\n", arrivals, on_red);
+    WB_EXPECT(arrivals > 12);
+    WB_EXPECT_EQ(on_red, 0u);
+}
+
 WB_TEST(buses_cross_the_towns_stone_bridge) {
     // Marlvale's main road crosses the river on the county's stone bridge (an object, no road tiles).
     ContentPtr content = wbt::game_content();
@@ -1354,6 +1438,7 @@ WB_TEST(a_diamond_interchange_takes_buses_on_and_off_a_motorway) {
     World back;
     std::string err;
     const bool loaded = back.load_snapshot(snap.data(), snap.size(), content, &err);
+    if (!loaded) std::printf("  load: %s\n", err.c_str());
     WB_EXPECT(loaded);
     if (loaded) WB_EXPECT_EQ(back.hash(), w.hash());
 }

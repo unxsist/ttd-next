@@ -915,13 +915,24 @@ int Gen::rejoin_places() {
         for (int a = 0; a < n; ++a) {
             const Place& p = places[static_cast<std::size_t>(a)];
             if (comp_near(p) == main_c) continue;
-            int best = -1;
-            for (int b = 0; b < n; ++b)
-                if (b != a && comp_near(places[static_cast<std::size_t>(b)]) == main_c && (best < 0 || dist(a, b) < dist(a, best))) best = b;
-            if (best < 0) continue;
-            const Place& q = places[static_cast<std::size_t>(best)];
+            // From the place's own road (or its middle) to the nearest tile of the network's road (rings outwards).
+            i32 ax = p.x, ay = p.y;
+            for (i32 r = 0, found = 0; r <= 8 && found == 0; ++r)
+                for (i32 dy = -r; dy <= r && found == 0; ++dy)
+                    for (i32 dx = -r; dx <= r && found == 0; ++dx)
+                        if (in_map(p.x + dx, p.y + dy) && comp[ti(p.x + dx, p.y + dy)] >= 0) ax = p.x + dx, ay = p.y + dy, found = 1;
+            i32 bx = -1, by = -1;
+            for (i32 r = 1; r <= 320 && bx < 0; ++r)
+                for (i32 k = 0; k < 8 * r && bx < 0; ++k) { // the ring's tiles in a fixed order
+                    const i32 side = k / (2 * r), off = k % (2 * r);
+                    const i32 qx = side == 0 ? ax - r + off : (side == 1 ? ax + r : (side == 2 ? ax + r - off : ax - r));
+                    const i32 qy = side == 0 ? ay - r : (side == 1 ? ay - r + off : (side == 2 ? ay + r : ay + r - off));
+                    if (in_map(qx, qy) && comp[ti(qx, qy)] == main_c && road_ordinary(w->map.tile(qx, qy).road)) bx = qx, by = qy;
+                }
+            if (bx < 0) continue;
+            (void)dist;
             const int cls = max_of<int>(kRoadLane, min_of<int>(kRoadMain, p.rank <= 1 ? kRoadMain : (p.rank == 2 ? kRoadStreet : kRoadLane)));
-            const std::vector<std::pair<i32, i32>> cells = way_search(p.x, p.y, q.x, q.y, cls);
+            const std::vector<std::pair<i32, i32>> cells = way_search(ax, ay, bx, by, cls);
             if (cells.empty()) continue;
             std::vector<std::pair<i32, i32>> laid;
             if (lay_polyline(simplify(cells, 3), cls, year >= 1935 ? kSurfaceTarmac : kSurfaceGravel, &laid) > 0) {

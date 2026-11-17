@@ -5,6 +5,7 @@
 // and the line had a gap ("the track does not connect").
 #include "test_util.h"
 #include "wb/tool.h"
+#include <chrono>
 #include <tuple>
 using namespace wb;
 namespace {
@@ -184,7 +185,7 @@ WB_TEST(track5_join_quarter_turn_from_a_track_end) {
 // diagonal until the kinks are spaced, then turns, and joins the stub.
 WB_TEST(track5_join_quarter_turn_off_a_diagonal_stub) {
     const ContentPtr content = wbt::game_content();
-    for (const int len : {6, 12, 25})
+    for (const int len : {6, 12, 25, 100})
         for (const bool south : {false, true})
             for (const bool late : {false, true}) {
                 World w = flat_world(content);
@@ -193,7 +194,11 @@ WB_TEST(track5_join_quarter_turn_off_a_diagonal_stub) {
                 const tool::Node b = south ? tool::Node{a.hx + 2 * len + 8, a.hy - 2 * len} : tool::Node{a.hx, a.hy + 2 * len};
                 tool::DragOptions o = game_options();
                 o.bend_late = late;
+                const auto t0 = std::chrono::steady_clock::now();
                 const GamePlan g = game_drag(w, a, b, o);
+                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                std::printf("  (planned in %.1f ms)\n", ms);
+                WB_EXPECT(ms < 400.0); // the game plans a drag while the pointer moves
                 char what[64];
                 std::snprintf(what, sizeof what, "%s %d tiles%s", south ? "south-east" : "north", len, late ? ", slant first" : "");
                 print_plan(what, g, b);

@@ -2852,7 +2852,9 @@ bool lead_route(const Map& map, Node from, Node to, bool bend_late, bool level_c
                     for (int form = 0; form < 2; ++form) {
                         const i32 first = form == 0 ? n_straight : n_diag;
                         if (first < 2 || (form == 0 ? n_diag : n_straight) == 0) continue;
-                        for (i32 k = 1; k < first; ++k)
+                        // (every split near either end, sampled between: a long drag stays quick to plan)
+                        const i32 every = max_of<i32>(1, first / 24);
+                        for (i32 k = 1; k < first; k = (k < 8 || k >= first - 8) ? k + 1 : min_of<i32>(k + every, max_of<i32>(k + 1, first - 8)))
                             if (three_runs(p, q, form, k, mid)) try_mid(mid);
                     }
                     // A free end that no legal line reaches: straight on from the lead, or turned once, as near to `to`

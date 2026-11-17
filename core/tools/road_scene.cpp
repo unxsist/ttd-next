@@ -772,6 +772,7 @@ int dump(int argc, char** argv) {
         return 1;
     }
     const Map& m = sim.world().map;
+    std::printf("map name '%s', world seed %llu, year %d\n", m.name.c_str(), static_cast<unsigned long long>(sim.world().seed), sim.world().cal.year);
     const i32 x0 = std::atoi(argv[4]), y0 = std::atoi(argv[5]), x1 = std::atoi(argv[6]), y1 = std::atoi(argv[7]);
     i32 sq = 0, touch = 0, appr = 0, kinds[4] = {0, 0, 0, 0};
     for (i32 y = 0; y < m.height(); ++y)

@@ -63,12 +63,21 @@ jshot a_wood
 cam 47 21 -60 12
 waitsec 3
 jshot w_0
-waitsec 0.5
+waitsec 0.3
 jshot w_1
-waitsec 0.5
+waitsec 0.3
 jshot w_2
-waitsec 0.5
+waitsec 0.3
 jshot w_3
+waitsec 0.3
+jshot w_4
+waitsec 0.3
+jshot w_5
+waitsec 0.3
+jshot w_6
+waitsec 0.3
+jshot w_7
+waitsec 0.3
 cam 50 30 -45 12.0
 wait 12
 jshot z_00

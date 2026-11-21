@@ -273,7 +273,7 @@ def build_land_master(st, wind_fn=None):
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("B", bank), ("Wt", wall), ("Gust", gust[0], gust[1])] + texs + [
         ("Detail", g.scalar("Detail", 1.25)), ("BankDetail", g.scalar("BankDetail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
         ("GrassMetres", g.scalar("GrassMetres", 6.0)), ("ShoreMetres", g.scalar("ShoreMetres", 3.0)),
-        ("GrassTint", g.vector("GrassTint", (0.128, 0.150, 0.030))), ("LongTint", g.vector("LongTint", (0.165, 0.165, 0.036))),
+        ("GrassTint", g.vector("GrassTint", (0.122, 0.132, 0.028))), ("LongTint", g.vector("LongTint", (0.152, 0.146, 0.033))),
         ("PatchA", g.vector("PatchA", (0.80, 0.94, 0.90))), ("PatchB", g.vector("PatchB", (1.16, 1.06, 0.84))),
         ("LongLo", g.scalar("LongLo", 0.5)), ("LongHi", g.scalar("LongHi", 0.72)), ("Sheen", g.scalar("Sheen", 0.10)),
         ("WoodTint", g.vector("WoodTint", (0.068, 0.088, 0.026))), ("WoodAmount", g.scalar("WoodAmount", 0.8)),

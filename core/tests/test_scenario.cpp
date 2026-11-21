@@ -1,0 +1,127 @@
+// The 1a scenario on a generated map (plan section 14): a new map from a fixed seed, raise and lower, a track drag
+// with a bend, a bridge over water, a tunnel through a hill, a train dropped and seen moving through them, and undo
+// of each back to the very first state.
+#include "../tools/sites.h"
+#include "helpers.h"
+
+using namespace wb;
+using namespace wbt;
+
+namespace {
+// Track outward from a head or mouth along its axis, away from the structure: n tiles.
+Outcome track_out(Sim& sim, TileXY head, Axis axis, int dir, int n) {
+  const TileXY start = axis == Axis::X ? TileXY{head.x + dir, head.y} : TileXY{head.x, head.y + dir};
+  const TileXY end = axis == Axis::X ? TileXY{head.x + dir * n, head.y} : TileXY{head.x, head.y + dir * n};
+  return sim.exec(BuildTrack{start, axis_piece(axis), end});
+}
+}  // namespace
+
+TEST(scenario_seed_map) {
+  for (uint64_t seed : {1ull, 2ull, 3ull}) {
+    Sim sim;
+    sim.new_game(seed, 128, 128);
+    const uint64_t h0 = sim.state_hash();
+    int steps = 0;
+
+    // raise and lower on land
+    const TileXY fb = wbsites::flat_block(sim, 6, 6);
+    CHECK(fb.x >= 0);
+    if (fb.x < 0) continue;
+    const PointXY p{fb.x + 3, fb.y + 3};
+    const int lv = sim.point_height(p);
+    CHECK(sim.exec(Terraform{{p}, 1}).ok);
+    ++steps;
+    CHECK_EQ(sim.point_height(p), lv + 1);
+    CHECK(sim.exec(Terraform{{p}, -1}).ok);
+    ++steps;
+    CHECK_EQ(sim.point_height(p), lv);
+
+    // a track drag with a bend on the flat block: a straight run, then a diagonal from its end
+    CHECK(sim.exec(BuildTrack{{fb.x, fb.y + 1}, Piece::WE, {fb.x + 2, fb.y + 1}}).ok);
+    ++steps;
+    CHECK(sim.exec(BuildTrack{{fb.x + 3, fb.y + 1}, Piece::NW, {fb.x + 5, fb.y + 3}}).ok);
+    ++steps;
+    std::vector<detail::Seg> c;
+    detail::continuations(sim.state(), {fb.x + 2, fb.y + 1}, Edge::E, Dir8::E, c);
+    CHECK_EQ(int(c.size()), 1);  // the 45-degree bend joins
+
+    // a bridge over water with track off both ends
+    const auto bridges = wbsites::bridge_sites(sim);
+    CHECK(!bridges.empty());
+    if (bridges.empty()) continue;
+    const wbsites::BridgeSite bs = bridges.front();
+    const Outcome ob = sim.exec(BuildBridge{bs.a, bs.b});
+    CHECK(ob.ok);
+    ++steps;
+    const Bridge br = ob.bridges_added.front();
+    const Outcome t1 = track_out(sim, br.a, br.axis, -1, 6), t2 = track_out(sim, br.b, br.axis, +1, 6);
+    steps += t1.ok + t2.ok;
+    CHECK(t1.ok && t2.ok);
+
+    // a tunnel with track off both mouths
+    const auto tunnels = wbsites::tunnel_sites(sim);
+    CHECK(!tunnels.empty());
+    if (tunnels.empty()) continue;
+    const Outcome ot = sim.exec(BuildTunnel{tunnels.front().entrance});
+    CHECK(ot.ok);
+    ++steps;
+    const Tunnel tu = ot.tunnels_added.front();
+    const Outcome t3 = track_out(sim, tu.a, tu.axis, -1, 5), t4 = track_out(sim, tu.b, tu.axis, +1, 5);
+    steps += t3.ok + t4.ok;
+
+    // a train on the bridge line: it crosses the bridge (its head reaches the far side) within a minute
+    const TileXY on = br.axis == Axis::X ? TileXY{br.a.x - 1, br.a.y} : TileXY{br.a.x, br.a.y - 1};
+    const Outcome otr = sim.exec(PlaceTrain{on, axis_piece(br.axis), false});
+    CHECK(otr.ok);
+    if (!otr.ok) {
+      std::printf("seed %llu: bridge (%d,%d)-(%d,%d) track out %s/%s\n", (unsigned long long)seed, br.a.x, br.a.y, br.b.x,
+                  br.b.y, key(t1), key(t2));
+      continue;
+    }
+    ++steps;
+    bool crossed = false, moved = false;
+    const TileXY start_head = sim.trains().front().head_tile;
+    for (int i = 0; i < 30 * 60 && !crossed; ++i) {
+      sim.step();
+      const TileXY h = sim.trains().front().head_tile;
+      if (h != start_head) moved = true;
+      if (br.axis == Axis::X ? h.x > br.b.x : h.y > br.b.y) crossed = true;
+    }
+    CHECK(moved);
+    CHECK(crossed);
+    // the tunnel line, if it got track at both ends: a second train through it
+    if (t3.ok && t4.ok) {
+      const TileXY on2 = tu.axis == Axis::X ? TileXY{tu.a.x - 1, tu.a.y} : TileXY{tu.a.x, tu.a.y - 1};
+      const bool placed = sim.exec(PlaceTrain{on2, axis_piece(tu.axis), false}).ok;
+      CHECK(placed);
+      steps += placed;
+      bool through = false;
+      for (int i = 0; i < 30 * 60 && !through; ++i) {
+        sim.step();
+        for (const TrainInfo& t : sim.trains())
+          if (t.id == sim.trains().back().id && (tu.axis == Axis::X ? t.head_tile.x > tu.b.x : t.head_tile.y > tu.b.y))
+            through = true;
+      }
+      CHECK(through);
+    }
+
+    // undo everything: the trains go with their drops, then the rest, back to the first hash
+    int undone = 0;
+    while (sim.can_undo()) {
+      const Outcome u = sim.undo();
+      if (!u.ok) break;
+      ++undone;
+    }
+    CHECK_EQ(undone, steps);
+    // the tick count moved on; everything else is as it was
+    detail::State& s = raw(sim);
+    const uint64_t ticks = s.tick;
+    const detail::Rng rng = s.rng;
+    Sim fresh;
+    fresh.new_game(seed, 128, 128);
+    raw(fresh).tick = ticks;
+    raw(fresh).rng = rng;
+    CHECK(sim.state_hash() == fresh.state_hash());
+    (void)h0;
+  }
+}

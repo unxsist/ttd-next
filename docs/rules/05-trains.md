@@ -21,7 +21,7 @@ section 2). Code: `core/src/trains.cpp`.
   out when they are not allowed. The route ahead is checked every tick and re-chosen from the first step that no
   longer exists; a dead end ahead is looked at again every tick (new track there is used).
 - Inside a bridge or tunnel the train simply advances along the axis.
-- Speed (placeholders, in tiles a second): top 1.6; on a rising ramp (head going up) the top is three quarters; while
+- Speed (placeholders, in tiles a second): top 1.2 (about 70 km/h at 16 m a tile); on a rising ramp (head going up) the top is three quarters; while
   any joint inside the train or ahead within braking distance is a 90-degree joint, at most a third. Accelerates to
   the top in about 6 seconds, brakes in about 2 to the limit or to a stop.
 - Dead end: the train brakes to stop with its head at the end of the last piece (the buffer stop), stands for half a

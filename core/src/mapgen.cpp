@@ -87,7 +87,7 @@ void make_map(State& s, uint64_t seed, int w, int h) {
   // 3. a lake or two, inland
   const int lakes = 1 + int(s.rng.below(2));
   for (int l = 0; l < lakes; ++l) {
-    const int64_t r = 3 + int64_t(s.rng.below(uint32_t(std::max<int64_t>(3, side / 14))));
+    const int64_t r = 4 + int64_t(s.rng.below(uint32_t(std::max<int64_t>(3, side / 12))));
     int64_t cx = w / 4 + int64_t(s.rng.below(uint32_t(std::max(1, w / 2))));
     int64_t cy = h / 4 + int64_t(s.rng.below(uint32_t(std::max(1, h / 2))));
     // keep it off the sea side
@@ -97,8 +97,11 @@ void make_map(State& s, uint64_t seed, int w, int h) {
     if (sea_side == 3) cy = std::min<int64_t>(cy, h / 2);
     for (int64_t y = std::max<int64_t>(0, cy - r); y <= std::min<int64_t>(h, cy + r); ++y)
       for (int64_t x = std::max<int64_t>(0, cx - r); x <= std::min<int64_t>(w, cx + r); ++x) {
+        // a ragged outline: the radius wobbles with noise between about 0.6 and 1.0 of r
+        const int64_t wob = value_noise(nseed, x, y, std::max<int64_t>(3, r / 2), 20 + uint64_t(l));
+        const int64_t rr = r * (39322 + wob * 26214 / 65536) / 65536;
         const int64_t d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-        if (d2 < r * r) f[size_t(y) * pw + x] -= (r * r - d2) * 50000 / (r * r);
+        if (rr > 0 && d2 < rr * rr) f[size_t(y) * pw + x] -= (rr * rr - d2) * 50000 / (rr * rr);
       }
   }
 

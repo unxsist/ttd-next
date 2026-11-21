@@ -13,6 +13,7 @@
 //   expect ok|refused [reason_key]     (checks the last command; a failed expect makes the exit code 1)
 //   expect hash HEX | expect trains N
 //   print   hash   trains   ppm file   save file   load file
+//   sites   (places where a bridge over water, a tunnel and a flat 6 x 6 block work on this map)
 // Every command prints one line: what it did (ok or the reason) and the price.
 #include <algorithm>
 #include <cmath>
@@ -26,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "sites.h"
 #include "wb/wb.h"
 
 namespace {
@@ -297,6 +299,13 @@ int main(int argc, char** argv) {
           std::printf("line %d: EXPECT %s %s FAILED\n", lineno, what.c_str(), arg.c_str());
           ++failed;
         }
+      } else if (op == "sites") {
+        for (const wbsites::BridgeSite& b : wbsites::bridge_sites(sim, 12, 10))
+          std::printf("bridge %d %d %d %d   (%d water tiles under it)\n", b.a.x, b.a.y, b.b.x, b.b.y, b.water_tiles);
+        for (const wbsites::TunnelSite& t : wbsites::tunnel_sites(sim, 4, 10))
+          std::printf("tunnel %d %d   (to %d %d, %d tiles)\n", t.entrance.x, t.entrance.y, t.exit.x, t.exit.y, t.length);
+        const wb::TileXY fb = wbsites::flat_block(sim, 6, 6);
+        std::printf("flat 6x6 block from tile %d %d at level %d\n", fb.x, fb.y, fb.x >= 0 ? sim.point_height({fb.x, fb.y}) : -1);
       } else if (op == "print") {
         print_map(sim);
       } else if (op == "hash") {

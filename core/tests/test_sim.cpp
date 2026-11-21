@@ -352,3 +352,44 @@ TEST(present_ramp_heights_and_bridge_view) {
   for (const auto& p : present::track_parts(b, {5, 5}))
     if (p.kind == present::PartKind::CoreStraight) CHECK(p.z1 > p.z0);
 }
+
+TEST(train_slows_for_90_and_respects_the_setting) {
+  // a hairpin: east along row 10, a 90-degree turn up through (11,10) NW and (11,11) SW, west along row 11
+  auto make = []() {
+    Sim sim = flat(32, 2);
+    CHECK(build(sim, 3, 10, Piece::WE, 10, 10).ok);
+    CHECK(build(sim, 11, 10, Piece::NW, 11, 10).ok);
+    CHECK(build(sim, 11, 11, Piece::SW, 11, 11).ok);
+    CHECK(build(sim, 3, 11, Piece::WE, 10, 11).ok);
+    CHECK(sim.exec(PlaceTrain{{6, 10}, Piece::WE, false}).ok);
+    return sim;
+  };
+  Sim sim = make();
+  int top = 0, at_turn = 1 << 30;
+  bool reached_row11 = false;
+  for (int i = 0; i < 30 * 40; ++i) {
+    sim.step();
+    const TrainInfo t = sim.trains().front();
+    top = std::max(top, int(t.speed));
+    if (t.head_tile == (TileXY{11, 11})) at_turn = std::min(at_turn, int(t.speed));
+    if (t.head_tile.y == 11 && t.head_tile.x <= 8) reached_row11 = true;
+  }
+  CHECK(reached_row11);
+  CHECK(top > 2000);
+  CHECK(at_turn <= top / 3 + 30);
+  // with 90-degree turns off the turn is a dead end: the train never reaches row 11
+  Sim off = make();
+  Settings st;
+  st.allow_90 = false;
+  CHECK(off.exec(SetSettings{st}).ok);
+  bool row11 = false;
+  for (int i = 0; i < 30 * 40; ++i) {
+    off.step();
+    if (off.trains().front().head_tile.y == 11) row11 = true;
+  }
+  CHECK(!row11);
+  // and the drawing shows buffers there instead of the 90-degree halves
+  int buffers = 0;
+  for (const auto& p : present::track_parts(off, {11, 10})) buffers += p.kind == present::PartKind::Buffer;
+  CHECK_EQ(buffers, 1);
+}

@@ -121,10 +121,10 @@ en: non-stop
 nl: non-stop
 
 en: Insert stop
-nl: Halte invoegen
+nl: Halte ervoor
 
 en: Add stop
-nl: Halte toevoegen
+nl: Halte erbij
 
 en: Then click stations or a depot on the map. With a line picked, they go before it.
 nl: Klik daarna op stations of een remise op de kaart. Met een gekozen regel komen ze daarvoor.

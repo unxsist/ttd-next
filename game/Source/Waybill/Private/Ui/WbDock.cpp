@@ -93,16 +93,28 @@ void FWbHud::DockButtons(float X, float& Y, float Wd, const TArray<TTuple<FName,
 {
 	// one row of small equal buttons: id, icon, label, on, tooltip (title, key, text); an empty id is greyed out
 	const float Gap = 4.0f, Bh = 24.0f;
-	const float Bw = (Wd - Gap * (Bs.Num() - 1)) / FMath::Max(1, Bs.Num());
-	// icons for all buttons of the row, or for none (some labels leave no room)
-	bool bIcons = true;
-	for (int32 i = 0; i < Bs.Num(); ++i) { if (D.TextW(Bs[i].Get<2>(), F(600, 11.0f)) + 17.0f + 12.0f > Bw) { bIcons = false; } }
+	// each button as wide as its label needs (Dutch runs longer), the room left shared out evenly; icons for all
+	// buttons of the row or for none
+	const int32 N = FMath::Max(1, Bs.Num());
+	TArray<float> Need;
+	float Sum = 0.0f;
+	for (int32 i = 0; i < Bs.Num(); ++i) { Need.Add(D.TextW(Bs[i].Get<2>(), F(600, 11.0f)) + 14.0f); Sum += Need.Last(); }
+	const float Room = Wd - Gap * (N - 1);
+	float MaxNeed = 0.0f;
+	for (float V : Need) { MaxNeed = FMath::Max(MaxNeed, V); }
+	const bool bIcons = MaxNeed + 17.0f <= Room / N || (Sum + 17.0f * N <= Room && MaxNeed > Room / N);
+	// equal buttons when every label fits an equal share (rows line up), else sized by their labels
+	const bool bEqual = MaxNeed + (bIcons ? 17.0f : 0.0f) <= Room / N;
+	const float Extra = (Room - Sum - (bIcons ? 17.0f * N : 0.0f)) / N;
+	float Bx = X;
 	for (int32 i = 0; i < Bs.Num(); ++i)
 	{
 		const FName Id = Bs[i].Get<0>();
 		const FName Icon = bIcons ? Bs[i].Get<1>() : FName();
 		const bool bOn = Bs[i].Get<3>();
-		const FWbRect R(X + i * (Bw + Gap), Y, Bw, Bh);
+		const float Bw = bEqual ? Room / N : Extra >= 0.0f ? Need[i] + (bIcons ? 17.0f : 0.0f) + Extra : Room * Need[i] / FMath::Max(Sum, 1.0f);
+		const FWbRect R(Bx, Y, Bw, Bh);
+		Bx += Bw + Gap;
 		const bool bEnabled = !Id.IsNone() && !Id.ToString().StartsWith(TEXT("off_"));
 		if (bEnabled) { Ctls.Add({ Id, R }); }
 		const bool bHover = bEnabled && R.Contains(MouseRef);

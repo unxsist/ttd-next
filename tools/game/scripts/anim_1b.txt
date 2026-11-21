@@ -79,4 +79,41 @@ jshot b05
 animstep 0
 waitsec 1
 jshot b_done
+# a station ripples out from the drag's start; a depot lands heavier
+cam 47 20.5 -30 14
+wait 30
+tool station
+animstep 0.0001
+xmouse tile:44.5,20.5
+xpress
+xmouse tile:46.5,20.5
+wait 3
+xmouse tile:47.5,20.5
+wait 3
+xrelease
+tool none
+animstep 0.02
+jshot st00
+jshot st01
+jshot st02
+jshot st03
+jshot st04
+animstep 0
+waitsec 1
+cam 50.5 21 -30 12
+wait 20
+tool depot
+animstep 0.0001
+xmouse tile:50.5,21.3
+wait 3
+xclick
+tool none
+animstep 0.02
+jshot d00
+jshot d01
+jshot d02
+jshot d03
+animstep 0
+waitsec 1
+jshot d_done
 quit

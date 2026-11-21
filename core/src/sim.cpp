@@ -1,0 +1,301 @@
+// The Sim facade: lifetime, ticks, exec/test/undo, reading.
+#include "wb/sim.h"
+
+#include <algorithm>
+
+#include "state.h"
+
+namespace wb {
+
+using namespace detail;
+
+Sim::Sim() : s_(std::make_unique<State>()) { new_game(1, 64, 64); }
+Sim::~Sim() = default;
+Sim::Sim(const Sim& other) : s_(std::make_unique<State>(*other.s_)) {}
+Sim& Sim::operator=(const Sim& other) {
+  if (this != &other) *s_ = *other.s_;
+  return *this;
+}
+Sim::Sim(Sim&& other) noexcept : s_(std::move(other.s_)) {}
+Sim& Sim::operator=(Sim&& other) noexcept {
+  s_ = std::move(other.s_);
+  return *this;
+}
+
+void Sim::new_game(uint64_t seed, int w, int h) {
+  w = std::clamp(w, kMinMapSide, kMaxMapSide);
+  h = std::clamp(h, kMinMapSide, kMaxMapSide);
+  State fresh;
+  make_map(fresh, seed, w, h);
+  fresh.revision = s_ ? s_->revision + 1 : 1;
+  fresh.change_log_floor = fresh.revision;  // everything changed
+  *s_ = std::move(fresh);
+  s_->rebuild_caches();
+}
+
+void Sim::step() {
+  step_trains(*s_);
+  ++s_->tick;
+}
+
+uint64_t Sim::tick() const { return s_->tick; }
+
+Outcome Sim::test(const Command& cmd) const { return plan_command(*s_, cmd, nullptr); }
+
+Outcome Sim::exec(const Command& cmd) {
+  State& s = *s_;
+  if (std::get_if<Undo>(&cmd) || std::get_if<Redo>(&cmd)) {
+    const bool is_undo = std::get_if<Undo>(&cmd) != nullptr;
+    Outcome o = plan_command(s, cmd, nullptr);
+    if (!o.ok) return o;
+    std::vector<UndoEntry>& from = is_undo ? s.undo : s.redo;
+    std::vector<UndoEntry>& to = is_undo ? s.redo : s.undo;
+    UndoEntry e = std::move(from.back());
+    from.pop_back();
+    apply_entry(s, e);
+    to.push_back(std::move(e));
+    s.log.push_back({s.tick, cmd});
+    return o;
+  }
+  if (auto* set = std::get_if<SetSettings>(&cmd)) {
+    Outcome o;
+    o.ok = true;
+    const bool redraw = set->settings.allow_90 != s.settings.allow_90;
+    s.settings = set->settings;
+    if (redraw) {
+      s.bump();
+      for (uint32_t i = 0; i < uint32_t(s.tiles.size()); ++i)
+        if (s.tiles[i].pieces) s.mark_tile(i);
+    }
+    s.log.push_back({s.tick, cmd});
+    return o;
+  }
+  UndoEntry e;
+  Outcome o = plan_command(s, cmd, &e);
+  if (!o.ok) return o;
+  e.outcome = o;
+  apply_entry(s, e);  // e now holds the values from before: the undo entry
+  s.undo.push_back(std::move(e));
+  if (int(s.undo.size()) > kUndoDepth) s.undo.erase(s.undo.begin());
+  s.redo.clear();
+  s.log.push_back({s.tick, cmd});
+  return o;
+}
+
+bool Sim::can_undo() const { return !s_->undo.empty(); }
+bool Sim::can_redo() const { return !s_->redo.empty(); }
+
+std::vector<uint8_t> Sim::save() const { return save_state(*s_); }
+
+bool Sim::load(const uint8_t* data, size_t size) {
+  State fresh;
+  if (!load_state(fresh, data, size)) return false;
+  fresh.revision = s_->revision + 1;
+  fresh.change_log_floor = fresh.revision;
+  *s_ = std::move(fresh);
+  s_->rebuild_caches();
+  return true;
+}
+
+uint64_t Sim::state_hash() const {
+  const std::vector<uint8_t> b = save_state(*s_);
+  uint64_t hsh = 0xcbf29ce484222325ull;  // FNV-1a, then mixed
+  for (uint8_t c : b) {
+    hsh ^= c;
+    hsh *= 0x100000001b3ull;
+  }
+  return hash64(hsh);
+}
+
+int Sim::width() const { return s_->w; }
+int Sim::height() const { return s_->h; }
+bool Sim::in_map(TileXY t) const { return s_->in_map(t); }
+int Sim::point_height(PointXY p) const {
+  if (p.x < 0 || p.y < 0 || p.x > s_->w || p.y > s_->h) return 0;
+  return s_->ph(p);
+}
+int Sim::corner_height(TileXY t, Corner c) const { return s_->in_map(t) ? s_->ch(t, c) : 0; }
+int Sim::edge_height(TileXY t, Edge e) const { return s_->in_map(t) ? s_->eh(t, e) : 0; }
+TileShape Sim::shape(TileXY t) const { return s_->in_map(t) ? shape_of(*s_, t) : TileShape{}; }
+
+TileInfo Sim::tile(TileXY t) const {
+  TileInfo r;
+  const State& s = *s_;
+  if (!s.in_map(t)) return r;
+  const TileData& d = s.td(t);
+  r.pieces = d.pieces;
+  r.trees = d.trees;
+  r.tree_kind = TreeKind(d.tree_kind);
+  r.structure = d.structure_id;
+  const bool water = s.is_water(t);
+  if (d.structure == Structure::BridgeHead) r.kind = TileKind::BridgeHead;
+  else if (d.structure == Structure::TunnelMouth) r.kind = TileKind::TunnelMouth;
+  else if (d.pieces) r.kind = TileKind::Track;
+  else if (water) r.kind = TileKind::Water;
+  else r.kind = TileKind::Land;
+  if (!water && (s.ch(t, Corner::SW) == 0 || s.ch(t, Corner::SE) == 0 || s.ch(t, Corner::NW) == 0 ||
+                 s.ch(t, Corner::NE) == 0)) {
+    for (int dy = -1; dy <= 1 && !r.shore; ++dy)
+      for (int dx = -1; dx <= 1; ++dx) {
+        TileXY n{t.x + dx, t.y + dy};
+        if ((dx || dy) && s.in_map(n) && s.is_water(n)) {
+          r.shore = true;
+          break;
+        }
+      }
+  }
+  r.foundation = d.structure == Structure::None && d.pieces && tile_needs_foundation(s, t, d.pieces);
+  const uint32_t i = s.ti(t);
+  if (i < s.over_x.size()) {
+    r.bridge_over[0] = s.over_x[i];
+    r.bridge_over[1] = s.over_y[i];
+    r.tunnel_under = s.under[i] != 0;
+  }
+  return r;
+}
+
+const std::vector<Bridge>& Sim::bridges() const { return s_->bridges; }
+const std::vector<Tunnel>& Sim::tunnels() const { return s_->tunnels; }
+const Bridge* Sim::bridge(uint32_t id) const { return s_->find_bridge(id); }
+const Tunnel* Sim::tunnel(uint32_t id) const { return s_->find_tunnel(id); }
+
+std::vector<TrainInfo> Sim::trains() const {
+  std::vector<TrainInfo> r;
+  for (const Train& tr : s_->trains) {
+    TrainInfo i;
+    i.id = tr.id;
+    i.set = tr.set;
+    i.speed = tr.speed;
+    i.waiting = tr.wait > 0;
+    if (!tr.path.empty()) i.head_tile = {tr.path.back().x, tr.path.back().y};
+    r.push_back(i);
+  }
+  return r;
+}
+
+std::vector<uint32_t> Sim::trains_on_tile(TileXY t) const {
+  std::vector<uint32_t> r;
+  for (const Train& tr : s_->trains)
+    for (const Seg& g : tr.path)
+      if (g.x == t.x && g.y == t.y) {
+        r.push_back(tr.id);
+        break;
+      }
+  return r;
+}
+
+const Settings& Sim::settings() const { return s_->settings; }
+uint64_t Sim::revision() const { return s_->revision; }
+
+Changes Sim::changed_since(uint64_t rev) const {
+  Changes c;
+  c.revision = s_->revision;
+  if (rev >= s_->revision) return c;
+  if (rev < s_->change_log_floor) {
+    c.all = true;
+    return c;
+  }
+  std::vector<uint32_t> idx;
+  auto it = std::lower_bound(s_->change_log.begin(), s_->change_log.end(), std::make_pair(rev + 1, uint32_t(0)));
+  for (; it != s_->change_log.end(); ++it) idx.push_back(it->second);
+  std::sort(idx.begin(), idx.end());
+  idx.erase(std::unique(idx.begin(), idx.end()), idx.end());
+  c.tiles.reserve(idx.size());
+  for (uint32_t i : idx) c.tiles.push_back(s_->txy(i));
+  return c;
+}
+
+const std::vector<LoggedCommand>& Sim::command_log() const { return s_->log; }
+
+int shape_id(const TileShape& sh) {
+  // 0 flat; 1-4 one corner up (SW, SE, NW, NE); 5-8 a side up (W, E, S, N); 9-10 saddles (SW+NE, SE+NW);
+  // 11-14 three up, by the low corner (SW, SE, NW, NE); 15-18 steep, by the low corner.
+  const uint8_t m = sh.raised & 15;
+  auto low_corner = [&](uint8_t mask) {
+    for (int c = 0; c < 4; ++c)
+      if (!(mask & (1 << c))) return c;
+    return 0;
+  };
+  switch (m) {
+    case 0: return 0;
+    case 1: return 1;
+    case 2: return 2;
+    case 4: return 3;
+    case 8: return 4;
+    case 1 | 4: return 5;   // W side
+    case 2 | 8: return 6;   // E side
+    case 1 | 2: return 7;   // S side
+    case 4 | 8: return 8;   // N side
+    case 1 | 8: return 9;
+    case 2 | 4: return 10;
+    default: break;
+  }
+  return (sh.steep ? 15 : 11) + low_corner(m);
+}
+
+// ---- State helpers ----
+
+namespace detail {
+
+const Bridge* State::find_bridge(uint32_t id) const {
+  auto it = std::lower_bound(bridges.begin(), bridges.end(), id, [](const Bridge& b, uint32_t v) { return b.id < v; });
+  return it != bridges.end() && it->id == id ? &*it : nullptr;
+}
+const Tunnel* State::find_tunnel(uint32_t id) const {
+  auto it = std::lower_bound(tunnels.begin(), tunnels.end(), id, [](const Tunnel& b, uint32_t v) { return b.id < v; });
+  return it != tunnels.end() && it->id == id ? &*it : nullptr;
+}
+const Train* State::find_train(uint32_t id) const {
+  auto it = std::lower_bound(trains.begin(), trains.end(), id, [](const Train& b, uint32_t v) { return b.id < v; });
+  return it != trains.end() && it->id == id ? &*it : nullptr;
+}
+Train* State::find_train(uint32_t id) {
+  auto it = std::lower_bound(trains.begin(), trains.end(), id, [](const Train& b, uint32_t v) { return b.id < v; });
+  return it != trains.end() && it->id == id ? &*it : nullptr;
+}
+
+void State::rebuild_caches() {
+  const size_t n = size_t(w) * size_t(h);
+  over_x.assign(n, 0);
+  over_y.assign(n, 0);
+  under.assign(n, 0);
+  for (const Bridge& b : bridges) {
+    const int dx = b.axis == Axis::X ? 1 : 0, dy = 1 - dx;
+    for (TileXY t{b.a.x + dx, b.a.y + dy}; t != b.b; t = {t.x + dx, t.y + dy})
+      (b.axis == Axis::X ? over_x : over_y)[ti(t)] = b.id;
+  }
+  for (const Tunnel& tu : tunnels) {
+    const int dx = tu.axis == Axis::X ? 1 : 0, dy = 1 - dx;
+    for (TileXY t{tu.a.x + dx, tu.a.y + dy}; t != tu.b; t = {t.x + dx, t.y + dy}) ++under[ti(t)];
+  }
+}
+
+void State::mark_tile(uint32_t i) {
+  const TileXY t = txy(i);
+  for (int dy = -1; dy <= 1; ++dy)
+    for (int dx = -1; dx <= 1; ++dx) {
+      TileXY n{t.x + dx, t.y + dy};
+      if (in_map(n)) change_log.push_back({revision, ti(n)});
+    }
+  constexpr size_t kKeep = size_t(1) << 20;
+  if (change_log.size() > 2 * kKeep) {
+    // drop the oldest entries, whole revisions at a time; asking about anything older then answers "all"
+    const uint64_t last_dropped = change_log[change_log.size() - kKeep - 1].first;
+    size_t k = 0;
+    while (k < change_log.size() && change_log[k].first <= last_dropped) ++k;
+    change_log.erase(change_log.begin(), change_log.begin() + std::ptrdiff_t(k));
+    change_log_floor = last_dropped;
+  }
+}
+
+void State::mark_point(uint32_t p) {
+  const PointXY q = pxy(p);
+  for (int dy = -1; dy <= 0; ++dy)
+    for (int dx = -1; dx <= 0; ++dx) {
+      TileXY t{q.x + dx, q.y + dy};
+      if (in_map(t)) mark_tile(ti(t));
+    }
+}
+
+}  // namespace detail
+}  // namespace wb

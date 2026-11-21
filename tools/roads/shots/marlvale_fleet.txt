@@ -1,5 +1,0 @@
-# roads-engine: the company's buses and lorries on Marlvale (the v0.4 smoke saves), close and at the default height.
-shot stopa   dur=14 look=812,772 dist=150 bearing=30 pitch=32 fov=15 blur=0.8
-shot stopb   dur=14 look=1052,796 dist=150 bearing=220 pitch=32 fov=15 blur=0.8
-shot depot   dur=10 look=964,828 dist=160 bearing=60 pitch=32 fov=15 blur=0.8
-shot wide    dur=10 look=948,800 dist=450 bearing=40 pitch=45 fov=15 blur=1

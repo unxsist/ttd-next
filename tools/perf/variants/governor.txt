@@ -1,3 +1,0 @@
-# perf-gpu: the governor on, holding 60 Hz from 60 % up
-perf.governor = 1
-perf.governor_min_pct = 60

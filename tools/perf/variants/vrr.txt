@@ -1,7 +1,0 @@
-# perf-gpu: FreeSync as the player plays it. vsync on (the default today) against vsync off with the frame rate capped just
-# under the refresh (the usual way with a variable-refresh monitor: inside the range the monitor waits for each frame,
-# no tearing), and the cap at the refresh itself
-vsync: r.VSync=1 t.MaxFPS=0
-cap59: r.VSync=0 t.MaxFPS=59
-cap60: r.VSync=0 t.MaxFPS=60
-vsync2: r.VSync=1 t.MaxFPS=0

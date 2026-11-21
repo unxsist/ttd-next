@@ -1,2 +1,0 @@
-# vehicles-engine: one long shot; -modesfollow places the camera
-shot air dur=120 look=0,0 dist=300 bearing=0 pitch=30 fov=30 blur=0

@@ -1,4 +1,0 @@
-r4          | 14 | -load=C:/ttd/showcase/showcase_2048.wbsave -season=0.1 | follow=4 look=0,0 dist=170 bearing=296 pitch=26 fov=20 blur=1 |
-s48_city    | 8  | -load=C:/ttd/showcase/showcase_2048.wbsave -season=0.1 | follow=4 look=0,0 dist=165:135 bearing=298:314 pitch=26 fov=20 blur=1 |
-r7          | 5  | -load=C:/ttd/showcase/showcase_2048.wbsave -season=0.1 | follow=7 look=0,0 dist=150 bearing=296 pitch=24 fov=20 blur=1 |
-s48_express | 8  | -load=C:/ttd/showcase/showcase_2048.wbsave -season=0.1 | follow=7 look=0,0 dist=140:115 bearing=298:316 pitch=24 fov=20 blur=1 |

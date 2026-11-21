@@ -1,8 +1,0 @@
-# The land in motion on the 4 km county (tools/mem): a close hold, a pull back to the whole county, a long pan, a turn and a
-# dive back in. Judges the terrain's levels of detail (popping, cracks, holes) and the ground window's edge.
-#   UE_GAME_DIR=... tools/rail/run.sh <label> capture 40 --packaged --shots tools/mem/terrain_motion.txt -map=marlvale_512
-shot hold     dur=3 look=1892,1876 dist=260 bearing=45 pitch=36 fov=15 blur=1
-shot pullback dur=8 look=1892,1876>2048,2048 dist=260>4200 bearing=45 pitch=36>55 fov=15 blur=1 cut=0 ease=linear
-shot pan      dur=10 look=900,1100>3100,2900 dist=900 bearing=45>70 pitch=38 fov=15 blur=1
-shot turn     dur=8 look=3100,2900 dist=700 bearing=70>250 pitch=34 fov=15 blur=1 cut=0 ease=linear
-shot dive     dur=8 look=3100,2900>1892,1876 dist=700>140 bearing=250>225 pitch=34>28 fov=15 blur=1 cut=0 ease=linear

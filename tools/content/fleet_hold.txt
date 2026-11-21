@@ -1,2 +1,0 @@
-# Bodies whose sidecar is on main but whose mesh is not yet imported into the build being made: their roster rows wait.
-# fleet_rows.py and road_roster.py read this; take an id out once the integrator has imported it (docs/design/fleet.md 4).

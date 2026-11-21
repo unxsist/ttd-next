@@ -1,7 +1,0 @@
-# Cloud layer at the engine material's own scale and density (the packaged build of 13 Nov has wrong defaults).
-cloud.scale = 256
-cloud.density = 0.008
-cloud.cover.spring = -0.15
-cloud.cover.summer = -0.28
-cloud.cover.autumn = -0.02
-cloud.cover.winter = -0.12

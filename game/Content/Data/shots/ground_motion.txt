@@ -1,5 +1,0 @@
-# The ground in motion: a still hold (shimmer), a pull back through the range where plants fade
-# (popping), a low pan (crawling, tiling). tools/buildpc/ue-cycle.sh <label> capture 15 --editor -shotlist=ground_motion
-shot hold     dur=3 look=140,208 dist=160 bearing=45 pitch=22 fov=15 blur=1.2
-shot pullback dur=7 look=140,208 dist=160>1100 bearing=45 pitch=22>40 fov=15 blur=1.2>1 cut=0 ease=linear
-shot pan      dur=5 look=84,110>150,212 dist=120 bearing=60>40 pitch=20 fov=15 blur=1.1

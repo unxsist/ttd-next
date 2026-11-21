@@ -1,7 +1,0 @@
-# The line and the two trains for tools/rail/scripts/signals.txt (game seconds; -railscript).
-34.0 create_line
-34.3 line_add_stop $line $station0 0 0
-34.4 line_add_stop $line $station1 0 0
-34.5 line_set_consist $line ext veh:loco_tank_a veh:coach_a veh:coach_a veh:coach_brake_a
-35.0 buy_train $line $depot0
-43.0 buy_train $line $depot0

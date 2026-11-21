@@ -1,4 +1,0 @@
-# The widest views, where distance settings show: the establishing frame, the whole valley, the year's vantage.
-shot establish     dur=1 t=50 look=250,250 dist=1175 bearing=47 pitch=38 fov=15 blur=4.5
-shot whole         dur=1 t=56 look=256,250 dist=1750 bearing=47 pitch=40 fov=15 blur=2.6
-shot year          dur=1 t=24 cam=40,120,70g look=170,250 fov=25 blur=1.6

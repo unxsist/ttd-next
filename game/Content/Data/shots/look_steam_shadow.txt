@@ -1,2 +1,0 @@
-# The plume's shadow on the land, from above (the sun is to the left: shadows fall to the right).
-shot shadow_above  dur=1 t=15 track=1 lead=-10 lift=0 dist=300 bearing=20 pitch=74 fov=15 blur=1

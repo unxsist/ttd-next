@@ -233,7 +233,9 @@ struct RouteResult {
   uint32_t depot = 0;  // kind 3: the depot found
   uint64_t steps = 0;
 };
-RouteResult route_search(const State& s, const std::vector<RouteStart>& starts, const Goal& goal);
+// turn_at_dead_ends: the way may turn round at a dead end or in a depot (a second try, when the direct way fails).
+RouteResult route_search(const State& s, const std::vector<RouteStart>& starts, const Goal& goal,
+                         bool turn_at_dead_ends = false);
 bool seg_at_goal(const State& s, const Seg& g, const Goal& goal);
 int64_t joint_penalty(const State& s, const Seg& a, const Seg& b, const Goal& goal);
 uint64_t net_contrib(uint32_t ti, const TileData& d);

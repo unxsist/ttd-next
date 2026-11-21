@@ -244,6 +244,21 @@ TEST(no_way_there_and_recovery) {
   CHECK(sim.train(t).head_tile == (TileXY{23, 20}));
 }
 
+TEST(way_by_turning_at_a_dead_end_is_not_lost) {
+  Line l;
+  Sim& sim = l.sim;
+  CHECK(sim.exec(RemoveTrack{{12, 10}, Piece::NW, {12, 10}}).ok);  // the depot now joins only towards B
+  const uint32_t t = l.buy_train(2);
+  CHECK(sim.exec(AddOrder{t, -1, OrderKind::Station, l.a}).ok);
+  CHECK(sim.exec(StartStopTrain{t, false}).ok);
+  for (int i = 0; i < 400; ++i) {
+    sim.step();
+    CHECK(status(sim, t) == TrainStatus::Heading);
+  }
+  CHECK(run_until(sim, 4000, [&] { return status(sim, t) == TrainStatus::Standing; }));
+  CHECK_EQ(sim.train_status(t).station, l.a);
+}
+
 TEST(no_orders_roams_and_stops_everywhere) {
   Line l;
   Sim& sim = l.sim;

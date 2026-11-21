@@ -141,6 +141,13 @@ int choose_branch(State& s, Train& tr, const Seg& from, const std::vector<Seg>& 
     if (tr.lost) tr.lost = 0;
     return r.first;
   }
+  // no direct way: one that turns round at a dead end on the way?
+  const RouteResult rt = route_search(s, starts, goal, true);
+  s.route_steps += rt.steps;
+  if (rt.found) {
+    if (tr.lost) tr.lost = 0;
+    return rt.first;
+  }
   if (!tr.lost) {
     // nothing ahead: is there a way behind? (then it is not lost: it turns at the next dead end or station)
     Seg back;
@@ -414,7 +421,13 @@ uint64_t check_route(const State& s, Train& tr, bool allow_reverse) {
     bwd = route_search(s, {RouteStart{back, kPenReverse, 0}}, goal);
     steps += bwd.steps;
   }
-  tr.lost = (!fwd.found && !bwd.found) ? 1 : 0;
+  bool turning = false;  // only a way that turns round at a dead end on the way
+  if (!fwd.found && !bwd.found) {
+    const RouteResult ft = route_search(s, {RouteStart{tr.path.back(), 0, 0}}, goal, true);
+    steps += ft.steps;
+    turning = ft.found;
+  }
+  tr.lost = (!fwd.found && !bwd.found && !turning) ? 1 : 0;
   if (tr.lost) tr.route_net = s.net_hash;
   if (allow_reverse && bwd.found && (!fwd.found || bwd.cost < fwd.cost)) reverse_train(s, tr);
   return steps;

@@ -15,6 +15,7 @@ constexpr int64_t kPenPlatform = U / 2;  // a platform tile of another station p
 constexpr uint32_t kMaxNodes = 4000;     // junction nodes taken from the open list
 constexpr uint64_t kMaxSteps = 100000;   // pieces walked
 constexpr int kRunChunk = 64;            // a run longer than this is cut into nodes (so a closed loop ends)
+constexpr int64_t kPenTurn = 4 * U;      // turning round at a dead end (second try only)
 
 struct Node {
   int64_t f = 0, g = 0;
@@ -137,7 +138,8 @@ int64_t joint_penalty(const State& s, const Seg& a, const Seg& b, const Goal& go
   return p;
 }
 
-RouteResult route_search(const State& s, const std::vector<RouteStart>& starts, const Goal& goal) {
+RouteResult route_search(const State& s, const std::vector<RouteStart>& starts, const Goal& goal,
+                         bool turn_at_dead_ends) {
   RouteResult res;
   if (goal.kind == 0 || starts.empty()) return res;
   std::priority_queue<Node, std::vector<Node>, NodeAfter> open;
@@ -196,6 +198,12 @@ RouteResult route_search(const State& s, const std::vector<RouteStart>& starts, 
       }
     }
     if (pushed) continue;
+    if (opts.empty() && turn_at_dead_ends && (cur.worm == 2 || !cur.worm)) {
+      // turn round here (a depot's inside: come out again)
+      const Seg back = seg_reversed(s, cur);
+      push(back, g + seg_len(back) + kPenTurn, n.first);
+      continue;
+    }
     for (const Seg& o : opts) push(o, g + seg_len(o) + joint_penalty(s, cur, o, goal), n.first);
   }
   return res;

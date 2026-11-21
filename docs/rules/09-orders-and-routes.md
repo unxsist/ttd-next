@@ -38,8 +38,8 @@ Our own rules, after the plan (section 5) and how OpenTTD behaves (`docs/mechani
 ## Depots in orders
 
 - A depot order: the train drives in, and then out again for its next order.
-- "Send to depot": the nearest depot the train can reach, ahead or behind (it turns round if behind is shorter).
-  None: refused ("No depot can be reached from here"). Sending again while on the way cancels it. On arrival it
+- "Send to depot": the nearest depot the train can reach, ahead or behind (it turns round if behind is shorter), or
+  as a second try one it reaches by turning at a dead end. None: refused ("No depot can be reached from here"). Sending again while on the way cancels it. On arrival it
   stays inside, stopped. Its order list is kept; the current order stays.
 
 ## Start, stop, turn round
@@ -60,7 +60,10 @@ Our own rules, after the plan (section 5) and how OpenTTD behaves (`docs/mechani
   tile for each platform tile of another station it runs through. The estimate to the goal is the larger of the x and
   y distance to the destination's tiles (never more than the true length, so the first way found is the shortest).
   The goal is any platform tile of the destination station, or the destination depot's tile entered through its
-  exit. A train does not plan to turn round at a dead end or in a depot on the way (TTD's planner does not either).
+  exit. A train does not plan to turn round at a dead end or in a depot on the way (TTD's planner does not either),
+  except as a second try: when no direct way exists, the search is run again allowing a turn at a dead end (or in a
+  depot) for four tiles' cost; a way found so is followed and the train is not lost. (Our addition, so that "No
+  track leads to Elmbridge" is only said when it is true; TTD would call such a train lost.)
 - **Ties** go to the branch that comes first in piece order; the open list is ordered by (estimate, cost, node key,
   insertion count), a strict order, so every platform picks the same way.
 - **Bounds:** a search stops after 4,000 junction nodes or 100,000 pieces walked, whichever comes first. Searches run
@@ -68,7 +71,8 @@ Our own rules, after the plan (section 5) and how OpenTTD behaves (`docs/mechani
   measures it on a 512 x 512 map with 250 trains on 24 lines of 494 tiles joined at both ends (2026-11-21 on the build PC:
   ten minutes of play in 0.8 s, 0.045 ms a tick for everything the trains do; 2,941 searches, 690 pieces walked a
   tick on average, the largest search 10,322).
-- **No way there (lost):** when neither ahead nor behind leads to the destination, the train is lost ("No track
+- **No way there (lost):** when neither ahead nor behind leads to the destination, not even by turning round at a
+  dead end on the way, the train is lost ("No track
   leads to Elmbridge"). It keeps moving like a lost TTD train: at a junction it takes the branch whose search came
   closest to the destination (by the estimate), at a dead end it turns round. Whenever the track changes it checks
   again, and finds its way as soon as there is one.

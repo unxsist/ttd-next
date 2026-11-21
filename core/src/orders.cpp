@@ -181,10 +181,12 @@ Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e) {
   RouteResult bwd;
   Seg back;
   if (tail_start(s, n, back)) bwd = route_search(s, {RouteStart{back, kPenReverse, 0}}, any);
-  if (!fwd.found && !bwd.found) return refused(Reason::NoDepotReachable);
+  RouteResult turn;  // second try: a way that turns round at a dead end
+  if (!fwd.found && !bwd.found) turn = route_search(s, {RouteStart{n.path.back(), 0, 0}}, any, true);
+  if (!fwd.found && !bwd.found && !turn.found) return refused(Reason::NoDepotReachable);
   const bool behind = bwd.found && (!fwd.found || bwd.cost < fwd.cost);
   if (behind) reverse_train(s, n);
-  n.send_depot = behind ? bwd.depot : fwd.depot;
+  n.send_depot = turn.found ? turn.depot : behind ? bwd.depot : fwd.depot;
   n.lost = 0;
   n.ahead.clear();
   n.dead_end = 0;

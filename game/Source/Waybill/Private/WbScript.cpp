@@ -201,6 +201,7 @@ bool FWbScript::Run(const FString& Raw)
 		if (A.Num() > 3 && A[3] == TEXT("build")) { BuildStart = FPlatformTime::Seconds(); BuildUntil = PerfUntil; Game->Tools().SetTool(EWbTool::Track); }
 	}
 	else if (C == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = TourStart + FCString::Atof(*Arg); }
+	else if (C == TEXT("preset")) { Game->Settings().Preset = FMath::Clamp(FCString::Atoi(*Arg), 0, 3); Game->ApplySettings(); Wait = 30; }
 	else if (C == TEXT("grid")) { Game->SetGrid(Arg != TEXT("off")); }
 	else if (C == TEXT("hud")) { Game->Hud().bHidden = Arg == TEXT("off"); }
 	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(Game->GetWorld(), *Raw.TrimStartAndEnd().Mid(8)); } }

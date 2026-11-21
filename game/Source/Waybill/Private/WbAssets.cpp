@@ -118,18 +118,20 @@ namespace
 	const FColor Ballast(112, 104, 94), Sleeper(74, 54, 40), Rail(96, 96, 102), Steel(70, 76, 82), Stone(150, 140, 124), Earth(120, 108, 84);
 	const FColor Dark(18, 18, 20);
 
-	/** A piece of track along an arc: length L metres turning by Turn degrees (left positive), Blender axes. */
-	void Track(FWbKit& K, float L, float TurnDeg, float Z0 = 0.0f)
+	/** A piece of track along an arc: length L metres turning by Turn degrees (left positive), rising Rise metres along
+	 *  the line (sections stay level, as the art kit's ramp parts), Blender axes. Rail top 0.535 m, as the art kit. */
+	void Track(FWbKit& K, float L, float TurnDeg, float Z0 = 0.0f, float Rise = 0.0f)
 	{
 		const float T = FMath::DegreesToRadians(TurnDeg);
 		const int32 N = FMath::Max(1, FMath::CeilToInt(FMath::Abs(TurnDeg) / 4.5f));
 		auto At = [&](float s, FVector3f& P, FVector3f& F, FVector3f& Lf)
 		{
-			if (FMath::Abs(T) < 1e-4f) { P = FVector3f(s, 0, Z0); F = FVector3f(1, 0, 0); }
+			const float Z = Z0 + Rise * (s / FMath::Max(L, 1e-3f));
+			if (FMath::Abs(T) < 1e-4f) { P = FVector3f(s, 0, Z); F = FVector3f(1, 0, 0); }
 			else
 			{
 				const float R = L / T, Th = s / R;
-				P = FVector3f(R * FMath::Sin(Th), R * (1.0f - FMath::Cos(Th)), Z0);
+				P = FVector3f(R * FMath::Sin(Th), R * (1.0f - FMath::Cos(Th)), Z);
 				F = FVector3f(FMath::Cos(Th), FMath::Sin(Th), 0);
 			}
 			Lf = FVector3f(-F.Y, F.X, 0);
@@ -137,9 +139,9 @@ namespace
 		// The ballast bed and the two rails, swept along the line.
 		struct FProf { TArray<FVector2f> Pts; FColor Col; };
 		const FProf Profiles[] = {
-			{ { FVector2f(-2.1f, 0.0f), FVector2f(-1.5f, 0.2f), FVector2f(1.5f, 0.2f), FVector2f(2.1f, 0.0f) }, Ballast },
-			{ { FVector2f(-0.87f, 0.30f), FVector2f(-0.87f, 0.42f), FVector2f(-0.80f, 0.42f), FVector2f(-0.80f, 0.30f) }, Rail },
-			{ { FVector2f(0.80f, 0.30f), FVector2f(0.80f, 0.42f), FVector2f(0.87f, 0.42f), FVector2f(0.87f, 0.30f) }, Rail },
+			{ { FVector2f(-2.12f, -0.06f), FVector2f(-1.5f, 0.28f), FVector2f(1.5f, 0.28f), FVector2f(2.12f, -0.06f) }, Ballast },
+			{ { FVector2f(-0.87f, 0.40f), FVector2f(-0.87f, 0.535f), FVector2f(-0.80f, 0.535f), FVector2f(-0.80f, 0.40f) }, Rail },
+			{ { FVector2f(0.80f, 0.40f), FVector2f(0.80f, 0.535f), FVector2f(0.87f, 0.535f), FVector2f(0.87f, 0.40f) }, Rail },
 		};
 		for (const FProf& Pr : Profiles)
 		{
@@ -161,7 +163,7 @@ namespace
 		{
 			FVector3f P, F, Lf;
 			At(L * (k + 0.5f) / Count, P, F, Lf);
-			K.BoxOn(P, F, Lf, FVector3f(0, 0, 0.25f), FVector3f(0.24f, 2.6f, 0.1f), Sleeper);
+			K.BoxOn(P, F, Lf, FVector3f(0, 0, 0.34f), FVector3f(0.24f, 2.6f, 0.12f), Sleeper);
 		}
 	}
 }
@@ -171,51 +173,72 @@ UStaticMesh* FWbAssets::BuildStandIn(FName Name)
 	FWbKit K;
 	const FString N = Name.ToString().ToLower();
 	const float Tile = 16.0f;
-	// Track kit (section 3 and 9): cores, half joints, buffer.
-	if (N == TEXT("track_core_straight")) { Track(K, 8.0f, 0.0f); }
-	else if (N == TEXT("track_core_diag")) { Track(K, 3.314f, 0.0f); }
-	else if (N == TEXT("track_h0")) { Track(K, 4.0f, 0.0f); }
-	else if (N == TEXT("track_h45_l")) { Track(K, 9.657f * FMath::DegreesToRadians(22.5f), 22.5f); }
-	else if (N == TEXT("track_h45_r")) { Track(K, 9.657f * FMath::DegreesToRadians(22.5f), -22.5f); }
-	else if (N == TEXT("track_h90_l")) { Track(K, 4.0f * FMath::DegreesToRadians(45.0f), 45.0f); }
-	else if (N == TEXT("track_h90_r")) { Track(K, 4.0f * FMath::DegreesToRadians(45.0f), -45.0f); }
-	else if (N == TEXT("track_buffer"))
+	// Track kit (section 3 and 9, the notes of step 1a-assets): cores, half joints, their ramp variants, buffer.
+	FString Base = N;
+	float Rise = 0.0f;
+	if (Base.EndsWith(TEXT("_up"))) { Base.LeftChopInline(3); Rise = 1.0f; }
+	else if (Base.EndsWith(TEXT("_dn"))) { Base.LeftChopInline(3); Rise = -1.0f; }
+	if (Base == TEXT("track_core_straight")) { Track(K, 8.0f, 0.0f, 0.0f, Rise * 2.5f); }
+	else if (Base == TEXT("track_core_diag")) { Track(K, 3.314f, 0.0f); }
+	else if (Base == TEXT("track_h0")) { Track(K, 4.0f, 0.0f, 0.0f, Rise * 1.25f); }
+	else if (Base == TEXT("track_h45_l")) { Track(K, 9.657f * FMath::DegreesToRadians(22.5f), 22.5f, 0.0f, Rise * 1.25f); }
+	else if (Base == TEXT("track_h45_r")) { Track(K, 9.657f * FMath::DegreesToRadians(22.5f), -22.5f, 0.0f, Rise * 1.25f); }
+	else if (Base == TEXT("track_h90_l")) { Track(K, 4.0f * FMath::DegreesToRadians(45.0f), 45.0f); }
+	else if (Base == TEXT("track_h90_r")) { Track(K, 4.0f * FMath::DegreesToRadians(45.0f), -45.0f); }
+	else if (Base == TEXT("track_buffer"))
 	{
-		// At a dead end: origin at the edge middle, +x pointing out of the track; the stop stands just inside.
-		K.Box(FVector3f(-0.7f, 0, 0.75f), FVector3f(0.4f, 2.4f, 0.5f), FColor(120, 40, 30));
-		K.Box(FVector3f(-1.2f, 0, 0.4f), FVector3f(1.2f, 2.2f, 0.4f), Sleeper);
+		// Placed with the transform of the track_h0 it caps (pivot at the core's end); the stop stands near the edge.
+		K.Box(FVector3f(3.3f, 0, 0.9f), FVector3f(0.4f, 2.4f, 0.5f), FColor(120, 40, 30));
+		K.Box(FVector3f(2.8f, 0, 0.5f), FVector3f(1.2f, 2.2f, 0.4f), Sleeper);
 	}
-	// Girder bridge kit.
+	// Girder bridge kit: pivots on the formation, +X along the bridge (towards the span for a head).
 	else if (N == TEXT("bridge_deck"))
 	{
-		K.Box(FVector3f(Tile * 0.5f, 0, -0.1f), FVector3f(Tile, 4.4f, 0.6f), Steel);
-		for (float S : { -1.0f, 1.0f }) { K.Box(FVector3f(Tile * 0.5f, S * 2.35f, 0.25f), FVector3f(Tile, 0.25f, 1.3f), Steel); }
+		K.Box(FVector3f(Tile * 0.5f, 0, -0.15f), FVector3f(Tile, 4.4f, 0.5f), Steel);
+		for (float S : { -1.0f, 1.0f }) { K.Box(FVector3f(Tile * 0.5f, S * 2.35f, 0.5f), FVector3f(Tile, 0.25f, 1.9f), Steel); }
 		Track(K, Tile, 0.0f, 0.0f);
 	}
-	else if (N == TEXT("bridge_pier")) { K.Box(FVector3f(0, 0, -2.5f), FVector3f(1.4f, 3.8f, 5.0f), Stone); }
-	else if (N == TEXT("bridge_ramp"))
+	else if (N == TEXT("bridge_pier")) { K.Box(FVector3f(0, 0, 1.5f), FVector3f(1.8f, 5.6f, 7.0f), Stone); }       // foot at 0, 2 m buried
+	else if (N == TEXT("bridge_pier_top")) { K.Box(FVector3f(0, 0, 2.275f), FVector3f(2.0f, 5.8f, 4.55f), Stone); }
+	else if (N == TEXT("bridge_head_ramp") || N == TEXT("bridge_head_level"))
 	{
-		// Rises 5 m over 16 m: an earth bank with stone sides (the track is drawn on it as tilted parts).
+		// The ramp head rises 5 m over the tile to the abutment; the level head stands level on a slope falling to the
+		// span: walls and fill from the formation down, then the abutment at the span edge.
+		const bool bRamp = N == TEXT("bridge_head_ramp");
 		const float H = 5.0f;
 		for (float S : { -1.0f, 1.0f })
 		{
-			const float Y = S * 2.2f;
-			if (S < 0) { K.Tri(FVector3f(0, Y, 0), FVector3f(Tile, Y, 0), FVector3f(Tile, Y, H), Stone); }
-			else { K.Tri(FVector3f(0, Y, 0), FVector3f(Tile, Y, H), FVector3f(Tile, Y, 0), Stone); }
+			const float Y = S * 2.6f;
+			if (bRamp)
+			{
+				if (S < 0) { K.Tri(FVector3f(0, Y, 0), FVector3f(Tile, Y, 0), FVector3f(Tile, Y, H), Stone); }
+				else { K.Tri(FVector3f(0, Y, 0), FVector3f(Tile, Y, H), FVector3f(Tile, Y, 0), Stone); }
+			}
 		}
-		K.Quad(FVector3f(0, -2.2f, 0), FVector3f(Tile, -2.2f, H), FVector3f(Tile, 2.2f, H), FVector3f(0, 2.2f, 0), Earth);
-		K.Quad(FVector3f(Tile, -2.2f, 0), FVector3f(Tile, 2.2f, 0), FVector3f(Tile, 2.2f, H), FVector3f(Tile, -2.2f, H), Stone);
+		if (bRamp) { K.Quad(FVector3f(0, -2.6f, -0.05f), FVector3f(Tile, -2.6f, H - 0.05f), FVector3f(Tile, 2.6f, H - 0.05f), FVector3f(0, 2.6f, -0.05f), Earth); }
+		else { K.Box(FVector3f(Tile * 0.5f, 0, -2.6f), FVector3f(Tile, 5.2f, 5.2f), Stone); }
+		K.Box(FVector3f(Tile + 0.3f, 0, (bRamp ? H : 0.0f) - 2.6f), FVector3f(0.7f, 6.4f, 5.2f), Stone);
 	}
-	else if (N == TEXT("bridge_head_level")) { K.Box(FVector3f(-0.5f, 0, -2.5f), FVector3f(1.0f, 5.4f, 5.0f), Stone); }
 	else if (N == TEXT("tunnel_portal"))
 	{
-		// The face at x = 0, the opening facing -x (the train comes from -x and goes in along +x).
-		K.Box(FVector3f(0.4f, -2.75f, 3.25f), FVector3f(0.8f, 1.5f, 6.5f), Stone);
-		K.Box(FVector3f(0.4f, 2.75f, 3.25f), FVector3f(0.8f, 1.5f, 6.5f), Stone);
-		K.Box(FVector3f(0.4f, 0, 5.75f), FVector3f(0.8f, 4.0f, 1.5f), Stone);
-		K.Box(FVector3f(0.9f, 0, 2.5f), FVector3f(0.2f, 4.0f, 5.0f), Dark);
+		// The whole mouth tile: pivot at the low edge middle on the formation, +X into the hill. Grass floor at the
+		// track's height, cutting walls, the portal at the high edge with a dark bore.
+		const FColor Grass(92, 122, 58);
+		K.Quad(FVector3f(0, -8, -0.02f), FVector3f(Tile, -8, -0.02f), FVector3f(Tile, 8, -0.02f), FVector3f(0, 8, -0.02f), Grass);
+		for (float S : { -1.0f, 1.0f }) { K.Box(FVector3f(Tile * 0.6f, S * 4.2f, 2.5f), FVector3f(Tile * 0.8f, 0.8f, 5.0f), Stone); }
+		K.Box(FVector3f(Tile - 0.4f, -3.0f, 3.1f), FVector3f(0.8f, 1.6f, 6.2f), Stone);
+		K.Box(FVector3f(Tile - 0.4f, 3.0f, 3.1f), FVector3f(0.8f, 1.6f, 6.2f), Stone);
+		K.Box(FVector3f(Tile - 0.4f, 0, 5.6f), FVector3f(0.8f, 4.4f, 1.2f), Stone);
+		K.Box(FVector3f(Tile + 1.0f, 0, 2.5f), FVector3f(2.0f, 4.4f, 5.0f), Dark);
 	}
-	// Rolling stock, 8 m over buffers, origin at the centre on the rail tops, +x forward.
+	// Rolling stock, 8 m over buffers, origin at the centre on the rail tops, +x forward. The art's bodies carry no
+	// wheels (separate wheelsets); the stand-ins draw theirs as boxes, and their wheelsets are thin discs.
+	else if (N.StartsWith(TEXT("veh_wheelset")))
+	{
+		const float R = N.EndsWith(TEXT("engine")) ? 0.65f : N.EndsWith(TEXT("coach")) ? 0.475f : 0.46f;
+		for (float S : { -1.0f, 1.0f }) { K.Box(FVector3f(0, S * 0.72f, 0), FVector3f(R * 1.8f, 0.08f, R * 1.8f), FColor(30, 30, 32)); }
+	}
+	else if (N == TEXT("veh_tank_rod")) { K.Box(FVector3f(0, 0, 0), FVector3f(3.3f, 0.06f, 0.1f), FColor(140, 140, 145)); }
 	else if (N == TEXT("veh_tank_engine"))
 	{
 		const FColor Body(34, 66, 44), Black(24, 24, 26), Brass(170, 130, 60);
@@ -229,7 +252,7 @@ UStaticMesh* FWbAssets::BuildStandIn(FName Name)
 		K.Prism(FVector3f(-0.9f, 0, 2.55f), 0.3f, 0.55f, 8, Brass);
 		for (float X : { -3.75f, 3.75f }) { K.Box(FVector3f(X, 0, 0.85f), FVector3f(0.3f, 2.4f, 0.35f), FColor(130, 30, 26)); }
 	}
-	else if (N == TEXT("veh_open_wagon"))
+	else if (N == TEXT("veh_wagon_coal") || N == TEXT("veh_open_wagon"))
 	{
 		const FColor Body(110, 58, 38), Black(24, 24, 26);
 		K.Box(FVector3f(0, 0, 0.7f), FVector3f(7.0f, 2.2f, 0.4f), Black);
@@ -254,14 +277,14 @@ UStaticMesh* FWbAssets::BuildStandIn(FName Name)
 		const bool bLarge = N.EndsWith(TEXT("_l"));
 		const float S = bLarge ? 0.8f : 0.5f;
 		const FColor Bark(88, 70, 54);
-		if (N.Contains(TEXT("conifer")))
+		if (N.Contains(TEXT("conifer")) || N.Contains(TEXT("spruce")))
 		{
 			K.Prism(FVector3f(0, 0, 0), 0.22f * S, 2.0f * S, 6, Bark);
 			K.Cone(FVector3f(0, 0, 1.5f * S), 2.3f * S, 9.5f * S, 8, FColor(46, 74, 48));
 		}
 		else
 		{
-			const FColor Leaf = N.Contains(TEXT("_a_")) ? FColor(84, 116, 58) : N.Contains(TEXT("_b_")) ? FColor(70, 104, 56) : FColor(104, 124, 62);
+			const FColor Leaf = N.Contains(TEXT("oak")) ? FColor(84, 116, 58) : N.Contains(TEXT("lime")) ? FColor(70, 104, 56) : FColor(104, 124, 62);
 			K.Prism(FVector3f(0, 0, 0), 0.25f * S, 4.0f * S, 6, Bark);
 			K.Blob(FVector3f(0, 0, 6.6f * S), FVector3f(3.3f, 3.1f, 3.6f) * S, Leaf);
 		}

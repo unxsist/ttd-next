@@ -12,6 +12,7 @@
 class UProceduralMeshComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UWbGame;
 
 UCLASS()
@@ -51,6 +52,11 @@ private:
 	UPROPERTY(Transient) TArray<TObjectPtr<UProceduralMeshComponent>> Chunks;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Trees;   // per tree block and kind
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LandMid;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GridMid;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ArtLand;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ArtWater;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> ArtWall;
+	bool bGrid = false;
 	int32 W = 0, H = 0, ChunksX = 0, ChunksY = 0, TreeBlocksX = 0, TreeBlocksY = 0;
 	static constexpr int32 Chunk = 16;
 	static constexpr int32 TreeBlock = 32;

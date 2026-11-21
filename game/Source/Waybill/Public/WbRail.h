@@ -44,7 +44,7 @@ public:
 	/** Adds the parts of a tile's track (from either state), optionally only some pieces. */
 	static void AddTileParts(const wbg::Core& C, int32 X, int32 Y, uint8 PieceMask, TMap<FName, TArray<FTransform>>& Out);
 	/** Adds a bridge's deck, piers and heads, and a tunnel's portals. */
-	static void AddBridge(const wbg::BridgeView& B, TMap<FName, TArray<FTransform>>& Out);
+	static void AddBridge(const wbg::Core& C, const wbg::BridgeView& B, TMap<FName, TArray<FTransform>>& Out);
 	static void AddTunnel(const wbg::TunnelView& T, TMap<FName, TArray<FTransform>>& Out);
 	/** A refused piece drawn plainly (core and two straight halves on its unrounded line, at the natural edge heights). */
 	static void AddPlainPiece(const wbg::Core& C, int32 X, int32 Y, uint8 Piece, TMap<FName, TArray<FTransform>>& Out);

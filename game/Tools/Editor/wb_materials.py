@@ -74,12 +74,11 @@ def water():
 def ghost():
     g = Graph(WB, "M_WbGhost", used_with_instanced_static_meshes=True, blend_mode=BM.BLEND_TRANSLUCENT,
               shading_model=SM.MSM_UNLIT)
+    # One pale colour with a little of the mesh's own shading (its vertex colour), so the ghost reads as a whole thing.
     col = g.vector("Color", (0.9, 0.95, 1.0))
     vc = g.node(unreal.MaterialExpressionVertexColor)
-    m = g.node(unreal.MaterialExpressionMultiply)
-    g.link(vc, "", m, "A")
-    g.link(col, "", m, "B")
-    g.out(m, "", MP.MP_EMISSIVE_COLOR)
+    c = g.custom("return Color * (0.72 + 0.28 * saturate(dot(VC.rgb, float3(0.3, 0.59, 0.11)) * 3.0));", [("Color", col), ("VC", vc)], output_type=F3, description="Ghost")
+    g.out(c, "", MP.MP_EMISSIVE_COLOR)
     op = g.scalar("Opacity", 0.5)
     g.out(op, "", MP.MP_OPACITY)
     return g.finish()

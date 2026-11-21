@@ -14,6 +14,19 @@
 
 namespace
 {
+	const TCHAR* PartMesh(wbg::PartKind K);
+
+	/** The kit part for a part of wb::present: a ramp part takes the kit's ramp variant (_up rising along the part,
+	 * _dn falling), whose sections stay level (the notes of step 1a-assets). */
+	FString PartMeshName(const wbg::Part& P)
+	{
+		FString N = PartMesh(P.kind);
+		const bool bRamp = FMath::Abs(P.z1 - P.z0) > 0.01f;
+		const bool bHasVariant = P.kind == wbg::PartKind::CoreStraight || P.kind == wbg::PartKind::H0 || P.kind == wbg::PartKind::H45L || P.kind == wbg::PartKind::H45R;
+		if (bRamp && bHasVariant) { N += P.z1 > P.z0 ? TEXT("_up") : TEXT("_dn"); }
+		return N;
+	}
+
 	const TCHAR* PartMesh(wbg::PartKind K)
 	{
 		switch (K)
@@ -45,7 +58,7 @@ namespace
 
 	const TCHAR* VehicleMesh(wbg::VehicleKind K)
 	{
-		return K == wbg::VehicleKind::TankEngine ? TEXT("veh_tank_engine") : K == wbg::VehicleKind::OpenWagon ? TEXT("veh_open_wagon") : TEXT("veh_coach");
+		return K == wbg::VehicleKind::TankEngine ? TEXT("veh_tank_engine") : K == wbg::VehicleKind::OpenWagon ? TEXT("veh_wagon_coal") : TEXT("veh_coach");
 	}
 }
 
@@ -55,7 +68,7 @@ AWbRail::AWbRail()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-double AWbRail::RailTopUU() { return FWbTune::Get().F(TEXT("rail.top_m"), 0.42f) * Wb::CmPerM; }
+double AWbRail::RailTopUU() { return FWbTune::Get().F(TEXT("rail.top_m"), 0.535f) * Wb::CmPerM; }
 
 void AWbRail::Init(UWbGame* InGame)
 {
@@ -87,9 +100,15 @@ void AWbRail::AddTileParts(const wbg::Core& C, int32 X, int32 Y, uint8 PieceMask
 	for (const wbg::Part& P : Parts)
 	{
 		if (!(PieceMask & (1 << P.piece))) { continue; }
-		const double Pitch = P.pitch_deg;
-		const double Sx = P.kind == wbg::PartKind::Buffer ? 1.0 : 1.0 / FMath::Max(FMath::Cos(FMath::DegreesToRadians(Pitch)), 0.5);
-		Out.FindOrAdd(PartMesh(P.kind)).Add(At(P.x, P.y, P.z0, P.yaw_deg, Pitch, Sx));
+		if (P.kind == wbg::PartKind::Buffer)
+		{
+			// wb::present puts the buffer at the edge middle, facing out; the kit's buffer takes the transform of the
+			// half joint it caps, which starts a quarter tile back.
+			const double A = FMath::DegreesToRadians(P.yaw_deg);
+			Out.FindOrAdd(TEXT("track_buffer")).Add(At(P.x - 0.25 * FMath::Cos(A), P.y - 0.25 * FMath::Sin(A), P.z0, P.yaw_deg));
+			continue;
+		}
+		Out.FindOrAdd(FName(*PartMeshName(P))).Add(At(P.x, P.y, P.z0, P.yaw_deg));
 	}
 }
 
@@ -107,43 +126,37 @@ void AWbRail::AddPlainPiece(const wbg::Core& C, int32 X, int32 Y, uint8 Piece, T
 	Out.FindOrAdd(TEXT("track_h0")).Add(At(A.X, A.Y, Za, Yaw, Pitch, (Len / 0.25) / FMath::Cos(FMath::DegreesToRadians(Pitch))));
 }
 
-void AWbRail::AddBridge(const wbg::BridgeView& B, TMap<FName, TArray<FTransform>>& Out)
+void AWbRail::AddBridge(const wbg::Core& C, const wbg::BridgeView& B, TMap<FName, TArray<FTransform>>& Out)
 {
+	// the notes of step 1a-assets: a deck at the start edge of every span tile; piers at every edge between two span tiles,
+	// stacked from the edge's lower corner up, the capped module at D - 1; each head at its outer edge middle.
 	const double Yaw = B.axis == 0 ? 0.0 : 90.0;
-	const double PierTop = B.deck_z - FWbTune::Get().F(TEXT("bridge.pier_below_m"), 0.4f) / 5.0;
-	for (const wbg::BridgeSpanView& S : B.span)
+	const int32 D = FMath::RoundToInt32(B.deck_z);
+	for (int32 i = 0; i < int32(B.span.size()); ++i)
 	{
+		const wbg::BridgeSpanView& S = B.span[i];
 		const FVector2D Start = B.axis == 0 ? FVector2D(S.x, S.y + 0.5) : FVector2D(S.x + 0.5, S.y);
 		Out.FindOrAdd(TEXT("bridge_deck")).Add(At(Start.X, Start.Y, B.deck_z, Yaw));
-		const int32 N = FMath::Max(0, FMath::CeilToInt32(PierTop - S.ground_low - 0.02));
-		for (int32 k = 0; k < N; ++k) { Out.FindOrAdd(TEXT("bridge_pier")).Add(At(S.x + 0.5, S.y + 0.5, PierTop - k, Yaw)); }
+		if (i == 0) { continue; }
+		const int32 G = B.axis == 0 ? FMath::Min(C.point(S.x, S.y), C.point(S.x, S.y + 1)) : FMath::Min(C.point(S.x, S.y), C.point(S.x + 1, S.y));
+		for (int32 k = G; k <= D - 2; ++k) { Out.FindOrAdd(TEXT("bridge_pier")).Add(At(Start.X, Start.Y, k, Yaw)); }
+		Out.FindOrAdd(TEXT("bridge_pier_top")).Add(At(Start.X, Start.Y, D - 1, Yaw));
 	}
 	for (const wbg::BridgeHeadView& Hd : B.heads)
 	{
-		const FVector2D D = Dir8Vec(Hd.toward_span);
-		const FVector2D Centre(Hd.x + 0.5, Hd.y + 0.5);
-		const double HYaw = 45.0 * Hd.toward_span;
-		if (Hd.ramp)
-		{
-			const FVector2D Outer = Centre - D * 0.5;
-			Out.FindOrAdd(TEXT("bridge_ramp")).Add(At(Outer.X, Outer.Y, Hd.z_outer, HYaw));
-		}
-		else
-		{
-			const FVector2D Inner = Centre + D * 0.5;
-			Out.FindOrAdd(TEXT("bridge_head_level")).Add(At(Inner.X, Inner.Y, B.deck_z, HYaw));
-		}
+		const FVector2D Dv = Dir8Vec(Hd.toward_span);
+		const FVector2D Outer = FVector2D(Hd.x + 0.5, Hd.y + 0.5) - Dv * 0.5;
+		Out.FindOrAdd(Hd.ramp ? TEXT("bridge_head_ramp") : TEXT("bridge_head_level")).Add(At(Outer.X, Outer.Y, Hd.ramp ? Hd.z_outer : B.deck_z, 45.0 * Hd.toward_span));
 	}
 }
 
 void AWbRail::AddTunnel(const wbg::TunnelView& T, TMap<FName, TArray<FTransform>>& Out)
 {
+	// The kit's portal is the whole mouth tile: pivot at the low edge middle at the track's height, +X into the hill.
 	for (const wbg::TunnelPortalView& P : T.portals)
 	{
-		const int32 Into = (P.facing + 4) & 7;
-		const FVector2D D = Dir8Vec(Into);
-		const FVector2D Face = FVector2D(P.x + 0.5, P.y + 0.5) + D * 0.5;
-		Out.FindOrAdd(TEXT("tunnel_portal")).Add(At(Face.X, Face.Y, P.z, 45.0 * Into));
+		const FVector2D Low = FVector2D(P.x + 0.5, P.y + 0.5) + Dir8Vec(P.facing) * 0.5;
+		Out.FindOrAdd(TEXT("tunnel_portal")).Add(At(Low.X, Low.Y, P.z, 45.0 * ((P.facing + 4) & 7)));
 	}
 }
 
@@ -215,7 +228,7 @@ void AWbRail::BuildChunk(int32 Cx, int32 Cy)
 void AWbRail::RebuildStructures()
 {
 	TMap<FName, TArray<FTransform>> B;
-	for (const wbg::Bridge& Br : Game->Core().bridges()) { AddBridge(Game->Core().bridge_view(Br.id), B); }
+	for (const wbg::Bridge& Br : Game->Core().bridges()) { AddBridge(Game->Core(), Game->Core().bridge_view(Br.id), B); }
 	for (const wbg::Tunnel& Tn : Game->Core().tunnels()) { AddTunnel(Game->Core().tunnel_view(Tn.id), B); }
 	Fill(StructureSet, B, nullptr, true);
 }
@@ -236,7 +249,7 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 	TMap<FIntPoint, uint8> Added, Removed;
 	for (const wbg::PieceRef& P : R.pieces_added) { Added.FindOrAdd(FIntPoint(P.x, P.y)) |= uint8(1 << P.piece); }
 	for (const auto& KV : Added) { AddTileParts(Ghost, KV.Key.X, KV.Key.Y, KV.Value, G); }
-	for (const wbg::Bridge& B : R.bridges_added) { AddBridge(Ghost.bridge_view(B.id), G); }
+	for (const wbg::Bridge& B : R.bridges_added) { AddBridge(Ghost, Ghost.bridge_view(B.id), G); }
 	for (const wbg::Tunnel& T : R.tunnels_added) { AddTunnel(Ghost.tunnel_view(T.id), G); }
 	if (R.trains_added.size() > 0)
 	{
@@ -254,7 +267,7 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 	// What it removes, and what cannot be built, in red.
 	for (const wbg::PieceRef& P : R.pieces_removed) { Removed.FindOrAdd(FIntPoint(P.x, P.y)) |= uint8(1 << P.piece); }
 	for (const auto& KV : Removed) { AddTileParts(Real, KV.Key.X, KV.Key.Y, KV.Value, Red); }
-	for (const wbg::Bridge& B : R.bridges_removed) { AddBridge(Real.bridge_view(B.id), Red); }
+	for (const wbg::Bridge& B : R.bridges_removed) { AddBridge(Real, Real.bridge_view(B.id), Red); }
 	for (const wbg::Tunnel& T : R.tunnels_removed) { AddTunnel(Real.tunnel_view(T.id), Red); }
 	if (R.trains_removed.size() > 0)
 	{

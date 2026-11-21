@@ -52,12 +52,26 @@ AWbLand::AWbLand()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
-double AWbLand::WaterLevel() { return FWbTune::Get().F(TEXT("water.level"), 0.08f); }
+namespace { bool GArtWater = false; }
+
+// The art's water sits at level 0 (the notes of step 1a-assets); the game's own plain water a little above, so the shore
+// slopes cut a clean line.
+double AWbLand::WaterLevel() { return FWbTune::Get().F(TEXT("water.level"), GArtWater ? 0.0f : 0.08f); }
 
 void AWbLand::Init(UWbGame* InGame)
 {
 	Game = InGame;
 	LandMid = UMaterialInstanceDynamic::Create(Game->Assets().LandMaterial(), this);
+	FWbAssets& A = Game->Assets();
+	ArtLand = A.ArtMaterial(TEXT("Land"));
+	ArtWater = A.ArtMaterial(TEXT("Water"));
+	ArtWall = A.ArtMaterial(TEXT("StoneWall"));
+	GArtWater = ArtWater != nullptr;
+	GridMid = UMaterialInstanceDynamic::Create(A.GhostMaterial(), this);
+	GridMid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.02f, 0.03f, 0.02f));
+	GridMid->SetScalarParameterValue(TEXT("Opacity"), FWbTune::Get().F(TEXT("grid.opacity"), 0.28f));
+	UE_LOG(LogWb, Display, TEXT("LogWb: land drawn with %s, water %s, walls %s"), ArtLand ? TEXT("the art's MI_Land") : TEXT("M_WbLand"),
+		ArtWater ? TEXT("the art's MI_Water") : TEXT("M_WbWater"), ArtWall ? TEXT("the art's MI_StoneWall") : TEXT("vertex colours"));
 }
 
 int32 AWbLand::Point(int32 X, int32 Y) const
@@ -70,20 +84,9 @@ void AWbLand::DrawnCorners(int32 X, int32 Y, int32 Out[4]) const
 	Out[0] = Point(X, Y); Out[1] = Point(X + 1, Y); Out[2] = Point(X, Y + 1); Out[3] = Point(X + 1, Y + 1);
 	if (X < 0 || Y < 0 || X >= W || Y >= H) { return; }
 	const wbg::Tile T = Game->Core().tile(X, Y);
-	if (T.tunnel_mouth || T.bridge_head)
-	{
-		// A tunnel mouth is drawn as a cutting at the tunnel's level; a bridge head that is an incline is drawn level
-		// at the deck (an abutment). The core's structures say which.
-		for (const wbg::Tunnel& Tn : Game->Core().tunnels())
-		{
-			if ((Tn.ax == X && Tn.ay == Y) || (Tn.bx == X && Tn.by == Y)) { for (int32 i = 0; i < 4; ++i) { Out[i] = Tn.level; } return; }
-		}
-		for (const wbg::Bridge& B : Game->Core().bridges())
-		{
-			const bool bA = B.ax == X && B.ay == Y, bB = B.bx == X && B.by == Y;
-			if ((bA && !B.ramp_a) || (bB && !B.ramp_b)) { for (int32 i = 0; i < 4; ++i) { Out[i] = B.deck; } return; }
-		}
-	}
+	// Bridge heads and tunnel mouths keep their natural ground: the kit's heads stand on it with their own walls, and
+	// the kit's mouth tile is the whole tile (its land is not drawn here: BuildChunk skips it).
+	if (T.tunnel_mouth || T.bridge_head) { return; }
 	if (T.pieces == 0) { return; }
 	// Track: each piece lies on its two edges at the edges' heights (the higher corner of each edge); the corners of
 	// those edges are raised to it. What is raised stands on a foundation, closed by walls.
@@ -154,7 +157,10 @@ bool AWbLand::Trace(const FVector& O, const FVector& D, FVector& OutHit) const
 
 void AWbLand::SetGrid(bool bOn)
 {
-	if (LandMid) { LandMid->SetScalarParameterValue(TEXT("Grid"), bOn ? FWbTune::Get().F(TEXT("grid.strength"), 0.55f) : 0.0f); }
+	if (bGrid == bOn) { return; }
+	bGrid = bOn;
+	// The grid is its own faint band along every tile edge (the art's land material has no grid of its own).
+	for (int32 Cy = 0; Cy < ChunksY; ++Cy) { for (int32 Cx = 0; Cx < ChunksX; ++Cx) { BuildChunk(Cx, Cy); } }
 }
 
 void AWbLand::RebuildAll()
@@ -203,6 +209,10 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 	TArray<FColor> Col, WCol;
 	TArray<int32> Idx, WIdx;
 	TArray<FProcMeshTangent> Tan;
+	TArray<FVector> XPos, XNrm, GPos, GNrm;
+	TArray<FVector2D> XUv, GUv;
+	TArray<FColor> XCol, GCol;
+	TArray<int32> XIdx, GIdx;
 	const double L = Wb::LevelUU, Ts = Wb::TileUU;
 	const double WaterZ = WaterLevel() * L;
 	auto P3 = [&](double X, double Y, double Lv) { return FVector(X * Ts, -Y * Ts, Lv * L); };
@@ -225,18 +235,37 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		Col.Append({ Ca, Cb2, Cc3 });
 		Idx.Append({ Base, Base + 1, Base + 2 });
 	};
-	// A wall quad: top edge A-B, bottom edge D-C (D under A, C under B), facing Out (horizontal).
-	auto Wall = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Out, const FColor& Cw)
+	// A wall quad: top edge A-B, bottom edge D-C (D under A, C under B), facing Out (horizontal). Retaining walls go
+	// to the walls section (the art's stone); the map's edge to the land (the art's land shows its bank there).
+	auto Wall = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Out, const FColor& Cw, bool bStone)
 	{
-		const int32 Base = Pos.Num();
-		Pos.Append({ A, B, C, D });
+		TArray<FVector>& P = bStone ? XPos : Pos; TArray<FVector>& Nn = bStone ? XNrm : Nrm; TArray<FVector2D>& U = bStone ? XUv : Uv;
+		TArray<FColor>& Cl = bStone ? XCol : Col; TArray<int32>& I = bStone ? XIdx : Idx;
+		const int32 Base = P.Num();
+		P.Append({ A, B, C, D });
 		const FVector N = Out.GetSafeNormal();
-		Nrm.Append({ N, N, N, N });
-		Uv.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1) });
-		Col.Append({ Cw, Cw, Cw, Cw });
+		Nn.Append({ N, N, N, N });
+		U.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1) });
+		Cl.Append({ Cw, Cw, Cw, Cw });
 		// Orient so (b - a) x (c - a) points against Out (Unreal's front face).
-		if (FVector::DotProduct(FVector::CrossProduct(B - A, C - A), N) < 0.0) { Idx.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
-		else { Idx.Append({ Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 }); }
+		if (FVector::DotProduct(FVector::CrossProduct(B - A, C - A), N) < 0.0) { I.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
+		else { I.Append({ Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 }); }
+	};
+	// The grid (G): a thin band along a tile edge, a little above the drawn land.
+	const double GridW = FWbTune::Get().F(TEXT("grid.width_cm"), 9.0f);
+	auto GridLine = [&](const FVector& A0, const FVector& B0)
+	{
+		const FVector A = A0 + FVector(0, 0, 4.0), B = B0 + FVector(0, 0, 4.0);
+		const FVector Side = FVector::CrossProduct((B - A).GetSafeNormal(), FVector::UpVector).GetSafeNormal() * (GridW * 0.5);
+		const FVector Q[4] = { A - Side, B - Side, B + Side, A + Side };
+		FVector N = FVector::CrossProduct(Q[1] - Q[0], Q[2] - Q[0]);
+		const int32 Base = GPos.Num();
+		GPos.Append({ Q[0], Q[1], Q[2], Q[3] });
+		GNrm.Append({ FVector::UpVector, FVector::UpVector, FVector::UpVector, FVector::UpVector });
+		GUv.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1) });
+		GCol.Append({ FColor::White, FColor::White, FColor::White, FColor::White });
+		if (N.Z > 0.0) { GIdx.Append({ Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 }); }
+		else { GIdx.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
 	};
 	const FColor WallCol = Enc(WallStone, 0.0f), EdgeCol = Enc(EdgeEarth, 0.0f);
 	const int32 X0 = Cx * Chunk, Y0 = Cy * Chunk, X1 = FMath::Min(X0 + Chunk, W), Y1 = FMath::Min(Y0 + Chunk, H);
@@ -256,6 +285,16 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				return Enc(bFlat ? Grass : GrassSlope, 1.0f);
 			};
 			const FColor C0 = CornerCol(h[0]), C1 = CornerCol(h[1]), C2 = CornerCol(h[2]), C3 = CornerCol(h[3]);
+			if (bGrid)
+			{
+				auto Wz = [&](const FVector& V) { return FVector(V.X, V.Y, FMath::Max(V.Z, WaterZ)); };
+				GridLine(Wz(Sw), Wz(Se));
+				GridLine(Wz(Sw), Wz(Nw));
+				if (X == W - 1) { GridLine(Wz(Se), Wz(Ne)); }
+				if (Y == H - 1) { GridLine(Wz(Nw), Wz(Ne)); }
+			}
+			// The kit's tunnel mouth tile brings its own ground.
+			if (T.tunnel_mouth) { continue; }
 			if (SplitSwNe(h)) { Tri(Sw, Se, Ne, C0, C1, C3); Tri(Sw, Ne, Nw, C0, C3, C2); }
 			else { Tri(Sw, Se, Nw, C0, C1, C2); Tri(Se, Ne, Nw, C1, C3, C2); }
 			// Walls on the four edges where this tile stands above its neighbour (or the map's edge).
@@ -276,7 +315,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				if (h[E.A] <= Ba && h[E.B] <= Bb) { continue; }
 				const FVector A = Cs[E.A], B = Cs[E.B];
 				const FVector D(A.X, A.Y, FMath::Min<double>(Ba, h[E.A]) * L), C(B.X, B.Y, FMath::Min<double>(Bb, h[E.B]) * L);
-				Wall(A, B, C, D, E.Out, bOutside ? EdgeCol : WallCol);
+				Wall(A, B, C, D, E.Out, bOutside ? EdgeCol : WallCol, !bOutside || !ArtLand);
 			}
 			// Water over water and shore tiles.
 			if (T.water || T.shore)
@@ -297,7 +336,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				const bool bEdgeW = X == 0, bEdgeE = X == W - 1, bEdgeS = Y == 0, bEdgeN = Y == H - 1;
 				auto EdgeWall = [&](const FVector& Ea, const FVector& Eb, const FVector& Out)
 				{
-					Wall(Ea, Eb, FVector(Eb.X, Eb.Y, -2.0 * L), FVector(Ea.X, Ea.Y, -2.0 * L), Out, Enc(FLinearColor(0.05f, 0.09f, 0.11f), 0.0f));
+					Wall(Ea, Eb, FVector(Eb.X, Eb.Y, -2.0 * L), FVector(Ea.X, Ea.Y, -2.0 * L), Out, Enc(FLinearColor(0.05f, 0.09f, 0.11f), 0.0f), !ArtLand);
 				};
 				if (bEdgeW) { EdgeWall(D, A, FVector(-1, 0, 0)); }
 				if (bEdgeE) { EdgeWall(B, C, FVector(1, 0, 0)); }
@@ -317,19 +356,33 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		Comp->RegisterComponent();
 	}
 	Comp->CreateMeshSection(0, Pos, Idx, Nrm, Uv, Col, Tan, false);
-	Comp->SetMaterial(0, LandMid);
+	Comp->SetMaterial(0, ArtLand ? ArtLand.Get() : LandMid.Get());
 	if (WIdx.Num() > 0)
 	{
 		Comp->CreateMeshSection(1, WPos, WIdx, WNrm, WUv, WCol, Tan, false);
-		Comp->SetMaterial(1, Game->Assets().WaterMaterial());
+		Comp->SetMaterial(1, ArtWater ? ArtWater.Get() : Game->Assets().WaterMaterial());
 	}
 	else { Comp->ClearMeshSection(1); }
+	if (XIdx.Num() > 0)
+	{
+		Comp->CreateMeshSection(2, XPos, XIdx, XNrm, XUv, XCol, Tan, false);
+		Comp->SetMaterial(2, ArtWall ? ArtWall.Get() : Game->Assets().LitMaterial());
+	}
+	else { Comp->ClearMeshSection(2); }
+	if (GIdx.Num() > 0)
+	{
+		Comp->CreateMeshSection(3, GPos, GIdx, GNrm, GUv, GCol, Tan, false);
+		Comp->SetMaterial(3, GridMid);
+		Comp->SetMeshSectionVisible(3, true);
+	}
+	else { Comp->ClearMeshSection(3); }
 }
 
 void AWbLand::BuildTrees(int32 Bx, int32 By)
 {
-	static const TCHAR* Names[TreeMeshes] = { TEXT("tree_broadleaf_a_s"), TEXT("tree_broadleaf_a_l"), TEXT("tree_broadleaf_b_s"), TEXT("tree_broadleaf_b_l"),
-		TEXT("tree_broadleaf_c_s"), TEXT("tree_broadleaf_c_l"), TEXT("tree_conifer_s"), TEXT("tree_conifer_l") };
+	// The core's kinds: three broadleaf (oak, lime, birch) and a conifer (spruce); small and large (the notes of step 1a-assets).
+	static const TCHAR* Names[TreeMeshes] = { TEXT("tree_oak_s"), TEXT("tree_oak_l"), TEXT("tree_lime_s"), TEXT("tree_lime_l"),
+		TEXT("tree_birch_s"), TEXT("tree_birch_l"), TEXT("tree_spruce_s"), TEXT("tree_spruce_l") };
 	TArray<FTransform> Xf[TreeMeshes];
 	const int32 X0 = Bx * TreeBlock, Y0 = By * TreeBlock, X1 = FMath::Min(X0 + TreeBlock, W), Y1 = FMath::Min(Y0 + TreeBlock, H);
 	for (int32 Y = Y0; Y < Y1; ++Y)
@@ -351,8 +404,8 @@ void AWbLand::BuildTrees(int32 Bx, int32 By)
 				const int32 Kind = FMath::Clamp<int32>(T.tree_kind, 0, 3);
 				const bool bLarge = ((R >> 16) & 3) != 0;
 				const int32 Mesh = Kind * 2 + (bLarge ? 1 : 0);
-				const float S = 0.82f + ((R >> 20) & 255) / 255.0f * 0.36f;
-				Xf[Mesh].Add(FTransform(FRotator(0.0, (R >> 4) % 360, 0.0), FVector((X + U) * Wb::TileUU, -(Y + V) * Wb::TileUU, Lv * Wb::LevelUU - 20.0), FVector(S)));
+				const float S = 0.85f + ((R >> 20) & 255) / 255.0f * 0.30f;
+				Xf[Mesh].Add(FTransform(FRotator(0.0, (R >> 4) % 360, 0.0), FVector((X + U) * Wb::TileUU, -(Y + V) * Wb::TileUU, Lv * Wb::LevelUU), FVector(S)));
 			}
 		}
 	}

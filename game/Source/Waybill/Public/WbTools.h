@@ -8,7 +8,7 @@
 
 class UWbGame;
 
-enum class EWbTool : uint8 { None, Track, Bridge, Tunnel, Raise, Lower, Train };
+enum class EWbTool : uint8 { None, Track, Bridge, Tunnel, Raise, Lower, Train, Station, Depot, Pick };
 
 class WAYBILL_API FWbTools
 {
@@ -20,7 +20,14 @@ public:
 	bool IsRemove() const { return bRemove; }
 	void SetRemove(bool bOn);
 	/** The group the tool belongs to (0 rail, 1 land, 2 train). */
-	static int32 GroupOf(EWbTool T) { return T == EWbTool::Raise || T == EWbTool::Lower ? 1 : T == EWbTool::Train ? 2 : 0; }
+	static int32 GroupOf(EWbTool T) { return T == EWbTool::Raise || T == EWbTool::Lower ? 1 : T == EWbTool::Train ? 2 : T == EWbTool::Pick ? 3 : 0; }
+	/** The station's direction (0 W-E, 1 S-N) and the depot's exit (0 W, 1 E, 2 S, 3 N); Turn (Z) steps the one in use. */
+	int32 StationAxis = 0;
+	int32 DepotExit = 1;
+	bool bDepotExitSet = false;     // turned by hand: no longer follows the nearest track
+	void Turn();
+	/** Add stop: the station or depot under the pointer (0 none) while picking orders. */
+	uint32 PickStation = 0, PickDepot = 0;
 	static const TCHAR* Name(EWbTool T);
 	static EWbTool FromName(const FString& S);
 

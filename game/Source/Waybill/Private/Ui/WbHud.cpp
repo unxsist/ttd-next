@@ -133,7 +133,7 @@ void FWbHud::Bar()
 		{
 			{ TEXT("group_rail"), TEXT("track"), TEXT("Rail"), Group == 0, true, { TEXT("Rail"), TEXT(""), TEXT("Track, bridges, tunnels, remove.") }, 56.0f },
 			{ TEXT("group_land"), TEXT("raise_land"), TEXT("Land"), Group == 1, true, { TEXT("Land"), TEXT(""), TEXT("Raise and lower the land.") }, 56.0f },
-			{ TEXT("group_train"), TEXT("steam"), TEXT("Train"), Group == 2, true, { TEXT("Train"), TEXT("V"), TEXT("Put a train on the track to watch it run.") }, 56.0f },
+			{ TEXT("trains"), TEXT("steam"), TEXT("Trains"), Game->Panel == EWbPanel::TrainList, true, { TEXT("Trains"), TEXT("L"), TEXT("All trains and what they are doing.") }, 56.0f },
 		},
 		{
 			{ TEXT("undo"), TEXT("undo"), TEXT("Undo"), false, Game->Core().can_undo(), { TEXT("Undo"), TEXT("Ctrl+Z"), TEXT("Take back the last change.") }, 50.0f },
@@ -178,10 +178,16 @@ void FWbHud::Strip()
 	case 0:
 		Bs = {
 			{ TEXT("tool_track"), TEXT("track"), TEXT("Track"), Tool == EWbTool::Track, { TEXT("Track"), TEXT("T"), TEXT("Drag to lay track. Where you press in the tile picks the first piece.") } },
+			{ TEXT("tool_station"), TEXT("station"), TEXT("Station"), Tool == EWbTool::Station, { TEXT("Station"), TEXT("P"), TEXT("Drag a rectangle of platforms. Z turns them.") } },
+			{ TEXT("tool_depot"), TEXT("depot"), TEXT("Depot"), Tool == EWbTool::Depot, { TEXT("Depot"), TEXT("O"), TEXT("Click a tile; the doors face the nearest track. Z turns it.") } },
 			{ TEXT("tool_bridge"), TEXT("bridge"), TEXT("Bridge"), Tool == EWbTool::Bridge, { TEXT("Bridge"), TEXT("B"), TEXT("Drag from one end to the other, along a row.") } },
 			{ TEXT("tool_tunnel"), TEXT("tunnel"), TEXT("Tunnel"), Tool == EWbTool::Tunnel, { TEXT("Tunnel"), TEXT("N"), TEXT("Point at a slope; the tunnel goes into the hill.") } },
 			{ TEXT("tool_remove"), TEXT("remove"), TEXT("Remove"), bRem, { TEXT("Remove"), TEXT("X"), TEXT("The same tool removes instead of builds. Ctrl+drag removes track too.") } },
 		};
+		if (Tool == EWbTool::Station || Tool == EWbTool::Depot)
+		{
+			Bs.Add({ TEXT("tool_turn"), TEXT("rotate"), TEXT("Turn"), false, { TEXT("Turn"), TEXT("Z"), Tool == EWbTool::Station ? TEXT("Platforms west to east, or south to north.") : TEXT("Turns the depot's doors to the next side.") } });
+		}
 		break;
 	case 1:
 		Bs = {
@@ -189,6 +195,8 @@ void FWbHud::Strip()
 			{ TEXT("tool_lower"), TEXT("lower_land"), TEXT("Lower"), Tool == EWbTool::Lower, { TEXT("Lower land"), TEXT("F"), TEXT("Lower a corner one level. Land at the lowest level is water.") } },
 		};
 		break;
+	case 3:
+		return;     // Add stop: the train's panel says what to do
 	default:
 		Bs = {
 			{ TEXT("tool_train"), TEXT("steam"), TEXT("Train"), Tool == EWbTool::Train && !bRem, { TEXT("Train"), TEXT("V"), TEXT("Click a piece of track: a tank engine and three wagons.") } },
@@ -287,6 +295,27 @@ void FWbHud::Pointer()
 	}
 }
 
+void FWbHud::FloatTexts(float Dt)
+{
+	AWbCameraRig* Rig = Game->GetRig();
+	for (int32 i = Floats.Num() - 1; i >= 0; --i) { Floats[i].Age += Dt; if (Floats[i].Age > 1.3f) { Floats.RemoveAt(i); } }
+	if (!Rig) { return; }
+	for (const FFloat& Fl : Floats)
+	{
+		FVector2f P;
+		if (!Rig->Project(Fl.World, P)) { continue; }
+		P /= Scale;
+		const float T = Fl.Age / 1.3f;
+		const float Rise = 46.0f * (1.0f - FMath::Pow(1.0f - T, 2.0f));
+		const float A = FMath::Clamp((1.0f - T) / 0.45f, 0.0f, 1.0f) * FMath::Clamp(Fl.Age / 0.06f, 0.0f, 1.0f);
+		const FWbFont Ft = F(600, 11.5f);
+		const float Tw = D.TextW(Fl.Text, Ft) + 12.0f;
+		const FWbRect R(P.X - Tw * 0.5f, P.Y - 34.0f - Rise, Tw, 18.0f);
+		D.Fill(R, PaneSolid.MulA(0.82f * A), 3.0f);
+		D.TextBox(R.X, R.Y, R.H, Fl.Text, Ft, Text1.MulA(A), R.W, 0.5f);
+	}
+}
+
 void FWbHud::HintLine()
 {
 	FWbTools& T = Game->Tools();
@@ -314,7 +343,7 @@ void FWbHud::Menu()
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 8.0f, 30.0f, FWbCol(0, 0, 0, 0.28f) }, 6.0f);
 	D.Fill(R, PaneSolid, 6.0f);
 	D.TextBox(R.X + 20.0f, R.Y + 16.0f, 22.0f, TEXT("Freightbound"), F(700, 17.0f), Text1);
-	D.TextBox(R.X + 20.0f, R.Y + 38.0f, 16.0f, TEXT("Working title · step 1a: land and track"), F(400, 10.5f), Text3);
+	D.TextBox(R.X + 20.0f, R.Y + 38.0f, 16.0f, TEXT("Working title · step 1b: stations and trains"), F(400, 10.5f), Text3);
 	struct FB { const TCHAR* Id; const TCHAR* Label; const TCHAR* Key; };
 	const FB Bs[] = { { TEXT("menu_continue"), Game->InGame() ? TEXT("Continue") : TEXT("Play"), TEXT("Esc") }, { TEXT("menu_newmap"), TEXT("New map"), TEXT("Ctrl+N") },
 		{ TEXT("menu_settings"), TEXT("Settings"), TEXT("F10") }, { TEXT("menu_quit"), TEXT("Quit"), TEXT("") } };
@@ -336,7 +365,7 @@ void FWbHud::Settings()
 	D.Fill(FWbRect(0, 0, W, H), FWbCol(0.08f, 0.09f, 0.10f, 0.22f));
 	Panes.Add(FWbRect(0, 0, W, H));
 	FWbSettings& S = Game->Settings();
-	const float Pw = 640.0f, Ph = 430.0f;
+	const float Pw = 640.0f, Ph = 500.0f;
 	const FWbRect R((W - Pw) * 0.5f, FMath::Max(56.0f, (H - Ph) * 0.5f), Pw, Ph);
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 8.0f, 30.0f, FWbCol(0, 0, 0, 0.28f) }, 6.0f);
 	D.Fill(R, PaneSolid, 6.0f);
@@ -376,8 +405,10 @@ void FWbHud::Settings()
 	D.TextBox(R.X + 20.0f, Y, 20.0f, TEXT("Keys"), F(600, 12.0f), Text1);
 	Y += 24.0f;
 	const TPair<const TCHAR*, const TCHAR*> Keys[] = {
-		{ TEXT("Track"), TEXT("T") }, { TEXT("Bridge"), TEXT("B") }, { TEXT("Tunnel"), TEXT("N") }, { TEXT("Remove"), TEXT("X") },
-		{ TEXT("Raise land"), TEXT("R") }, { TEXT("Lower land"), TEXT("F") }, { TEXT("Train"), TEXT("V") }, { TEXT("Put the tool away"), TEXT("Esc") },
+		{ TEXT("Track"), TEXT("T") }, { TEXT("Station"), TEXT("P") }, { TEXT("Depot"), TEXT("O") }, { TEXT("Turn station or depot"), TEXT("Z") },
+		{ TEXT("Bridge"), TEXT("B") }, { TEXT("Tunnel"), TEXT("N") }, { TEXT("Remove"), TEXT("X") }, { TEXT("Raise land"), TEXT("R") },
+		{ TEXT("Lower land"), TEXT("F") }, { TEXT("Trains"), TEXT("L") }, { TEXT("Add stop (train panel)"), TEXT("Ins") }, { TEXT("Start or stop the train"), TEXT("Enter") },
+		{ TEXT("Delete the picked order"), TEXT("Del") }, { TEXT("Put the tool away, close the panel"), TEXT("Esc") },
 		{ TEXT("Undo"), TEXT("Ctrl+Z") }, { TEXT("Redo"), TEXT("Ctrl+Y") }, { TEXT("Pause"), TEXT("Space") }, { TEXT("Fast"), TEXT("Tab") },
 		{ TEXT("Move the map"), TEXT("WASD, arrows, right-drag") }, { TEXT("Zoom"), TEXT("Wheel") }, { TEXT("Turn"), TEXT("Q, E, middle-drag") }, { TEXT("Grid"), TEXT("G") },
 		{ TEXT("New map"), TEXT("Ctrl+N") }, { TEXT("Note"), TEXT("F8") },
@@ -416,9 +447,10 @@ void FWbHud::Paint(FSlateWindowElementList& Out, int32& Layer, const FVector2f& 
 	if (!bHidden && !bClean)
 	{
 		const EWbScreen Scr = Game->GetScreen();
-		if (Scr == EWbScreen::None) { Pointer(); }
+		if (Scr == EWbScreen::None) { Signs(); TrainMark(); FloatTexts(Dt); Pointer(); }
+		else { SignRects.Reset(); SignHover = 0; }
 		Bar();
-		if (Scr == EWbScreen::None) { Strip(); HintLine(); }
+		if (Scr == EWbScreen::None) { Strip(); Dock(); HintLine(); }
 		if (Scr == EWbScreen::Menu) { Menu(); }
 		if (Scr == EWbScreen::Settings) { Settings(); }
 		if (!bHoverTip) { HoverId = NAME_None; }

@@ -58,3 +58,19 @@ water.level = 0.08
 
 grid.width_cm = 12
 grid.opacity = 0.36
+
+# the build animation (game helper, docs/steps/1b section 8): drop height, overshoot, how long a piece takes to
+# settle (a depot or tunnel mouth: heavy), to shrink away, the ripple's step per tile and its longest spread, the
+# land's easing, undo and redo speed, the puff colours
+anim.drop_cm = 140
+anim.overshoot = 1.6
+anim.settle_s = 0.12
+anim.heavy_s = 0.17
+anim.remove_s = 0.15
+anim.step_s = 0.025
+anim.ripple_s = 0.23
+anim.land_s = 0.12
+anim.undo_speed = 1.8
+anim.dust_tint = 0.62 0.55 0.44
+anim.leaf_tint = 0.20 0.34 0.10
+anim.crumb_tint = 0.30 0.22 0.14

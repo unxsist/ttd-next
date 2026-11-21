@@ -18,6 +18,12 @@
 //   perf NAME SECONDS [tour|build]   frame, game, render and GPU times over that time -> <out>/ui/perf.json; tour moves
 //                          the camera meanwhile, build drags track over the view (a preview every frame)
 //   tour SECONDS           pans, zooms and turns the camera along a fixed path while time runs (for perf)
+//   1b: open train|depot|station ID | close          the dock (as a click would)
+//       cmd buy DEPOT KIND | order TRAIN station|depot ID | start TRAIN    straight to the core (perf setups)
+//       until status TRAIN KEY SECONDS | until stops TRAIN N SECONDS      waits (a failed wait is a failed check)
+//       expect stations N | depots N | orders TRAIN N | status TRAIN KEY | stops_min TRAIN N | panel NAME
+//       xdrag A B FRAMES perf NAME      measures frame times during the drag and its animation
+//       animstep SECONDS                every frame moves the build animation on by exactly that (0: real time)
 //   quit
 #pragma once
 
@@ -75,4 +81,10 @@ private:
 	double TourUntil = 0.0, TourStart = 0.0, BuildUntil = 0.0, BuildStart = 0.0;
 	int32 BuildCycle = -1;
 	int32 Frames = 0;
+	// 1b: wait until a train's status or stops count (until status T KEY SEC / until stops T N SEC)
+	FString UntilWhat, UntilKey;
+	uint32 UntilTrain = 0;
+	int32 UntilN = 0;
+	double UntilEnd = 0.0;
+	bool UntilMet() const;
 };

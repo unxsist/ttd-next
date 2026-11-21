@@ -1,5 +1,6 @@
 #include "WbScript.h"
 #include "WbAssets.h"
+#include "WbBuildFx.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbFeedback.h"
@@ -42,6 +43,12 @@ bool FWbScript::Place(const FString& Tok, FVector2f& Out) const
 		return Game->GetRig()->Project(Wb::ToUE(X, Y, Z), Out);
 	}
 	if (Tok.StartsWith(TEXT("ui:"))) { return Game->Hud().ControlAt(FName(*Tok.Mid(3)), Out); }
+	if (Tok.StartsWith(TEXT("sign:"))) { return Game->Hud().SignAt(uint32(FCString::Atoi(*Tok.Mid(5))), Out); }
+	if (Tok.StartsWith(TEXT("train:")))
+	{
+		FVector P;
+		return Game->GetTrains() && Game->GetTrains()->EnginePos(uint32(FCString::Atoi(*Tok.Mid(6))), P) && Game->GetRig()->Project(P + FVector(0, 0, 150.0), Out);
+	}
 	return false;
 }
 
@@ -100,6 +107,30 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("stand_ins_max")) { const int32 N = Game->Assets().StandInNames().Num(); Check(N <= I(2), Line, FString::FromInt(N)); }
 	else if (W == TEXT("preview_ok")) { Check(T.bHasPreview && T.bPreviewOk, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.Preview.text.c_str()))) : TEXT("no preview")); }
 	else if (W == TEXT("preview_refused")) { Check(T.bHasPreview && !T.bPreviewOk, Line, T.bHasPreview ? (T.bPreviewOk ? TEXT("ok") : FString(UTF8_TO_TCHAR(T.Preview.text.c_str()))) : TEXT("no preview")); }
+	else if (W == TEXT("vehicles_min")) { const int32 N = Game->GetTrains() ? Game->GetTrains()->NumVehicles() : 0; Check(N >= I(2), Line, FString::FromInt(N)); }
+	else if (W == TEXT("station_name") && A.Num() > 3)
+	{
+		const FString Want = FString::Join(TArray<FString>(A.GetData() + 3, A.Num() - 3), TEXT(" ")).Replace(TEXT("_"), TEXT(" "));
+		const FString Name = Game->StationName(uint32(I(2)));
+		Check(Name == Want, Line, Name);
+	}
+	else if (W == TEXT("stations")) { Check(int32(C.stations().size()) == I(2), Line, FString::FromInt(int32(C.stations().size()))); }
+	else if (W == TEXT("depots")) { Check(int32(C.depots().size()) == I(2), Line, FString::FromInt(int32(C.depots().size()))); }
+	else if (W == TEXT("orders")) { const int32 N = int32(C.orders(uint32(I(2))).size()); Check(N == I(3), Line, FString::FromInt(N)); }
+	else if (W == TEXT("status"))
+	{
+		static const TCHAR* Keys[] = { TEXT("train_no_orders"), TEXT("train_heading"), TEXT("train_standing"), TEXT("train_stopped"), TEXT("train_in_depot"), TEXT("train_no_way"), TEXT("train_heading_depot"), TEXT("train_no_way_depot") };
+		const wbg::TrainInfo T2 = C.train(uint32(I(2)));
+		const FString K = T2.id ? Keys[FMath::Clamp(int32(T2.status), 0, 7)] : TEXT("no such train");
+		Check(K == (A.Num() > 3 ? A[3] : FString()), Line, K + TEXT(": ") + Game->TrainStatusText(T2));
+	}
+	else if (W == TEXT("stops_min")) { const wbg::TrainInfo T2 = C.train(uint32(I(2))); Check(int32(T2.stops) >= I(3), Line, FString::FromInt(int32(T2.stops))); }
+	else if (W == TEXT("panel"))
+	{
+		const EWbPanel P = Game->Panel;
+		const FString Name = P == EWbPanel::Train ? TEXT("train") : P == EWbPanel::Depot ? TEXT("depot") : P == EWbPanel::Station ? TEXT("station") : P == EWbPanel::TrainList ? TEXT("trains") : TEXT("none");
+		Check(Name == (A.Num() > 2 ? A[2] : FString()), Line, Name + FString::Printf(TEXT(" %u"), Game->PanelId));
+	}
 	else { Check(false, Line, TEXT("unknown check")); }
 }
 
@@ -155,6 +186,14 @@ bool FWbScript::Run(const FString& Raw)
 			bDragCtrl = Has(TEXT("ctrl"));
 			DragFrame = 0;
 			Wait = DragFrames + 8;
+			const int32 Pk = A.IndexOfByKey(FString(TEXT("perf")));
+			if (Pk != INDEX_NONE && A.Num() > Pk + 1)
+			{
+				// measured over the drag and the second after it (the ripple)
+				PerfName = A[Pk + 1];
+				PerfUntil = FPlatformTime::Seconds() + DragFrames / 60.0 + 1.0;
+				PFrame.Reset(); PGame.Reset(); PRender.Reset(); PGpu.Reset();
+			}
 		}
 	}
 	else if (C == TEXT("xkey"))
@@ -169,7 +208,7 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("xtype"))
 	{
 		const FString Typed = Raw.TrimStartAndEnd().Mid(5).TrimStartAndEnd().Replace(TEXT("_"), TEXT(" "));
-		for (TCHAR Ch : Typed) { Game->Feedback().Char(Ch); }
+		for (TCHAR Ch : Typed) { if (Game->bRenaming) { Game->OnChar(Ch); } else { Game->Feedback().Char(Ch); } }
 	}
 	else if (C == TEXT("speed")) { Game->SetSpeed(FCString::Atoi(*Arg)); }
 	else if (C == TEXT("undo")) { Game->Undo(); Wait = 2; }
@@ -200,6 +239,34 @@ bool FWbScript::Run(const FString& Raw)
 		if (A.Num() > 3 && A[3] == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = PerfUntil; }
 		if (A.Num() > 3 && A[3] == TEXT("build")) { BuildStart = FPlatformTime::Seconds(); BuildUntil = PerfUntil; Game->Tools().SetTool(EWbTool::Track); }
 	}
+	else if (C == TEXT("open") && A.Num() > 2)
+	{
+		const uint32 Id = uint32(FCString::Atoi(*A[2]));
+		Game->OpenPanel(Arg == TEXT("train") ? EWbPanel::Train : Arg == TEXT("depot") ? EWbPanel::Depot : Arg == TEXT("station") ? EWbPanel::Station : EWbPanel::TrainList, Id);
+		Wait = 2;
+	}
+	else if (C == TEXT("close")) { Game->ClosePanel(); }
+	else if (C == TEXT("cmd") && A.Num() > 2)
+	{
+		wbg::Cmd X;
+		X.id = uint32(FCString::Atoi(*A[2]));
+		if (Arg == TEXT("buy") && A.Num() > 3) { X.kind = wbg::CmdKind::BuyVehicle; X.target = uint32(FCString::Atoi(*A[3])); }
+		else if (Arg == TEXT("order") && A.Num() > 4) { X.kind = wbg::CmdKind::AddOrder; X.flag = A[3] == TEXT("depot"); X.target = uint32(FCString::Atoi(*A[4])); }
+		else if (Arg == TEXT("start")) { X.kind = wbg::CmdKind::StartStopTrain; X.flag = false; }
+		else { UE_LOG(LogWb, Warning, TEXT("LogWb: script: bad cmd '%s'"), *Raw); return true; }
+		const wbg::Result R = Game->Exec(X);
+		Game->Tools().LastExec = R; Game->Tools().bLastExecOk = R.ok;
+		if (!R.ok) { UE_LOG(LogWb, Warning, TEXT("LogWb: script cmd refused: %s"), UTF8_TO_TCHAR(R.text.c_str())); }
+	}
+	else if (C == TEXT("until") && A.Num() > 4)
+	{
+		UntilWhat = Arg;
+		UntilTrain = uint32(FCString::Atoi(*A[2]));
+		UntilKey = A[3];
+		UntilN = FCString::Atoi(*A[3]);
+		UntilEnd = FPlatformTime::Seconds() + FCString::Atof(*A[4]);
+	}
+	else if (C == TEXT("animstep")) { AWbBuildFx::FixedStep = FCString::Atof(*Arg); }
 	else if (C == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = TourStart + FCString::Atof(*Arg); }
 	else if (C == TEXT("preset")) { Game->Settings().Preset = FMath::Clamp(FCString::Atoi(*Arg), 0, 3); Game->ApplySettings(); Wait = 30; }
 	else if (C == TEXT("grid")) { Game->SetGrid(Arg != TEXT("off")); }
@@ -288,15 +355,31 @@ void FWbScript::Tick(float Dt)
 	}
 	if (bShotPending || !PerfName.IsEmpty() || TourUntil > 0.0 || BuildUntil > 0.0) { return; }
 	if (Wait > 0) { --Wait; return; }
+	if (!UntilWhat.IsEmpty())
+	{
+		const bool bMet = UntilMet();
+		if (!bMet && FPlatformTime::Seconds() < UntilEnd) { return; }
+		Check(bMet, FString::Printf(TEXT("until %s %u %s"), *UntilWhat, UntilTrain, *UntilKey), bMet ? TEXT("reached") : Game->TrainStatusText(Game->Core().train(UntilTrain)) + FString::Printf(TEXT(", %u stops"), Game->Core().train(UntilTrain).stops));
+		UntilWhat.Reset();
+	}
 	if (WaitUntil > 0.0) { if (FPlatformTime::Seconds() < WaitUntil) { return; } WaitUntil = 0.0; }
 	while (At < Lines.Num())
 	{
 		LineNo = At + 1;
 		const FString L = Lines[At++];
 		if (!Run(L)) { return; }
-		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0) { return; }
+		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0 || !UntilWhat.IsEmpty()) { return; }
 	}
 	Finish();
+}
+
+bool FWbScript::UntilMet() const
+{
+	static const TCHAR* Keys[] = { TEXT("train_no_orders"), TEXT("train_heading"), TEXT("train_standing"), TEXT("train_stopped"), TEXT("train_in_depot"), TEXT("train_no_way"), TEXT("train_heading_depot"), TEXT("train_no_way_depot") };
+	const wbg::TrainInfo T = Game->Core().train(UntilTrain);
+	if (!T.id) { return false; }
+	if (UntilWhat == TEXT("stops")) { return int32(T.stops) >= UntilN; }
+	return UntilKey == Keys[FMath::Clamp(int32(T.status), 0, 7)];
 }
 
 bool FWbScript::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
@@ -310,7 +393,7 @@ bool FWbScript::OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 	else { FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Opaque.GetData(), Opaque.Num()), Data); }
 	const FString File = Wb::OutDir() / TEXT("ui") / (PendingShot + (bShotJpg ? TEXT(".jpg") : TEXT(".png")));
 	FFileHelper::SaveArrayToFile(Data, *File);
-	UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%d x %d)"), *File, Width, Height);
+	UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%d x %d), animation clock %.3f s"), *File, Width, Height, AWbBuildFx::Clock);
 	return true;
 }
 

@@ -1,6 +1,7 @@
 #include "WbRail.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
+#include "WbStandIns.h"
 #include "WbGame.h"
 #include "WbLand.h"
 #include "WbTune.h"
@@ -58,7 +59,14 @@ namespace
 
 	const TCHAR* VehicleMesh(wbg::VehicleKind K)
 	{
-		return K == wbg::VehicleKind::TankEngine ? TEXT("veh_tank_engine") : K == wbg::VehicleKind::OpenWagon ? TEXT("veh_wagon_coal") : TEXT("veh_coach");
+		switch (K)
+		{
+		case wbg::VehicleKind::TankEngine: return TEXT("veh_tank_engine");
+		case wbg::VehicleKind::OpenWagon: return TEXT("veh_wagon_coal");
+		case wbg::VehicleKind::TenderEngine: return TEXT("veh_tender_engine");
+		case wbg::VehicleKind::CoveredVan: return TEXT("veh_wagon_van");
+		default: return TEXT("veh_coach");
+		}
 	}
 }
 
@@ -110,6 +118,60 @@ void AWbRail::AddTileParts(const wbg::Core& C, int32 X, int32 Y, uint8 PieceMask
 		}
 		Out.FindOrAdd(FName(*PartMeshName(P))).Add(At(P.x, P.y, P.z0, P.yaw_deg));
 	}
+}
+
+uint8 AWbRail::AddTileDraw(const wbg::Core& C, int32 X, int32 Y, uint8 Mask, TArray<FWbPart>& Out)
+{
+	const wbg::Tile T = C.tile(X, Y);
+	uint8 Bits = T.pieces & 0x3F;
+	if (Bits & Mask)
+	{
+		// Per piece, so each part knows its bit (a joint belongs to the piece it continues).
+		thread_local std::vector<wbg::Part> Parts;
+		Parts.clear();
+		C.tile_parts(X, Y, Parts);
+		for (const wbg::Part& P : Parts)
+		{
+			if (!(Mask & Bits & (1 << P.piece))) { continue; }
+			FWbPart Pt;
+			Pt.Bit = P.piece;
+			if (P.kind == wbg::PartKind::Buffer)
+			{
+				const double A = FMath::DegreesToRadians(P.yaw_deg);
+				Pt.Mesh = TEXT("track_buffer");
+				Pt.Xf = At(P.x - 0.25 * FMath::Cos(A), P.y - 0.25 * FMath::Sin(A), P.z0, P.yaw_deg);
+			}
+			else { Pt.Mesh = FName(*PartMeshName(P)); Pt.Xf = At(P.x, P.y, P.z0, P.yaw_deg); }
+			Out.Add(Pt);
+		}
+	}
+	// 1b: a platform (bit 6) and its place in the station; a depot (bit 7). Meshes by name (WbStandIns.h).
+	if (T.station)
+	{
+		Bits |= 0x40;
+		if (Mask & 0x40)
+		{
+			const wbg::PlatformView Pv = C.platform(X, Y);
+			const double Axis = Pv.axis == 0 ? 0.0 : 90.0;
+			const bool bEnd = Pv.end_back != Pv.end_front;
+			const double Yaw = bEnd && Pv.end_back ? Axis + 180.0 : Axis;
+			Out.Add({ FName(bEnd ? TEXT("station_platform_end") : TEXT("station_platform")), At(X + 0.5, Y + 0.5, Pv.z, Yaw), 6 });
+			// the building on the outer platform of the first row, half way along it
+			if (Pv.row == 0 && Pv.pos == Pv.length / 2) { Out.Add({ FName(TEXT("station_building")), At(X + 0.5, Y + 0.5, Pv.z, Pv.axis == 0 ? 180.0 : 90.0), 6 }); }
+			// canopies over some middle tiles of longer rows
+			else if (!Pv.end_back && !Pv.end_front && Pv.length >= 3 && (Pv.pos % 2) == 1) { Out.Add({ FName(TEXT("station_canopy")), At(X + 0.5, Y + 0.5, Pv.z, Axis), 6 }); }
+		}
+	}
+	if (T.depot)
+	{
+		Bits |= 0x80;
+		if (Mask & 0x80)
+		{
+			const wbg::DepotView Dv = C.depot_view(T.depot);
+			Out.Add({ FName(TEXT("depot_shed")), At(X + 0.5, Y + 0.5, Dv.z, Dv.yaw_deg), 7 });
+		}
+	}
+	return Bits;
 }
 
 void AWbRail::AddPlainPiece(const wbg::Core& C, int32 X, int32 Y, uint8 Piece, TMap<FName, TArray<FTransform>>& Out)
@@ -172,7 +234,7 @@ void AWbRail::Fill(TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Set, 
 		{
 			Comp = NewObject<UInstancedStaticMeshComponent>(this);
 			Comp->SetupAttachment(RootComponent);
-			Comp->SetStaticMesh(Game->Assets().Mesh(KV.Key));
+			Comp->SetStaticMesh(WbStandIns::Mesh(Game, KV.Key));
 			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Comp->SetCastShadow(bShadow);
 			if (Override)
@@ -216,12 +278,16 @@ void AWbRail::Rebuild(const TArray<FIntPoint>& Tiles)
 void AWbRail::BuildChunk(int32 Cx, int32 Cy)
 {
 	TMap<FName, TArray<FTransform>> B;
+	TArray<FWbPart> Parts;
 	const int32 X0 = Cx * Chunk, Y0 = Cy * Chunk, X1 = FMath::Min(X0 + Chunk, W), Y1 = FMath::Min(Y0 + Chunk, H);
 	for (int32 Y = Y0; Y < Y1; ++Y)
 	{
 		for (int32 X = X0; X < X1; ++X)
 		{
-			if (Game->Core().tile(X, Y).pieces) { AddTileParts(Game->Core(), X, Y, 0x3F, B); }
+			Parts.Reset();
+			// What the build animation is drawing just now stays out of the chunk until it has settled.
+			AddTileDraw(Game->Core(), X, Y, uint8(~HiddenBits.FindRef(FIntPoint(X, Y))), Parts);
+			for (const FWbPart& P : Parts) { B.FindOrAdd(P.Mesh).Add(P.Xf); }
 		}
 	}
 	Fill(ChunkSets[Cy * ChunksX + Cx], B, nullptr, true);
@@ -230,8 +296,8 @@ void AWbRail::BuildChunk(int32 Cx, int32 Cy)
 void AWbRail::RebuildStructures()
 {
 	TMap<FName, TArray<FTransform>> B;
-	for (const wbg::Bridge& Br : Game->Core().bridges()) { AddBridge(Game->Core(), Game->Core().bridge_view(Br.id), B); }
-	for (const wbg::Tunnel& Tn : Game->Core().tunnels()) { AddTunnel(Game->Core().tunnel_view(Tn.id), B); }
+	for (const wbg::Bridge& Br : Game->Core().bridges()) { if (!HiddenBridges.Contains(Br.id)) { AddBridge(Game->Core(), Game->Core().bridge_view(Br.id), B); } }
+	for (const wbg::Tunnel& Tn : Game->Core().tunnels()) { if (!HiddenTunnels.Contains(Tn.id)) { AddTunnel(Game->Core().tunnel_view(Tn.id), B); } }
 	Fill(StructureSet, B, nullptr, true);
 }
 
@@ -266,8 +332,33 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 			}
 		}
 	}
-	// What it removes, and what cannot be built, in red.
 	for (const wbg::PieceRef& P : R.pieces_removed) { Removed.FindOrAdd(FIntPoint(P.x, P.y)) |= uint8(1 << P.piece); }
+	// 1b: platforms and depots it would build (with their tiles' track), from the state it would make.
+	for (const wbg::PieceRef& P : R.platforms_added)
+	{
+		TArray<FWbPart> Parts;
+		AddTileDraw(Ghost, P.x, P.y, uint8(~Added.FindRef(FIntPoint(P.x, P.y))), Parts);
+		for (const FWbPart& Pt : Parts) { G.FindOrAdd(Pt.Mesh).Add(Pt.Xf); }
+	}
+	for (const wbg::DepotView& Dv : R.depots_added)
+	{
+		TArray<FWbPart> Parts;
+		AddTileDraw(Ghost, Dv.x, Dv.y, uint8(~Added.FindRef(FIntPoint(Dv.x, Dv.y))), Parts);
+		for (const FWbPart& Pt : Parts) { G.FindOrAdd(Pt.Mesh).Add(Pt.Xf); }
+	}
+	for (const wbg::PieceRef& P : R.platforms_removed)
+	{
+		TArray<FWbPart> Parts;
+		AddTileDraw(Real, P.x, P.y, uint8(~Removed.FindRef(FIntPoint(P.x, P.y))), Parts);
+		for (const FWbPart& Pt : Parts) { Red.FindOrAdd(Pt.Mesh).Add(Pt.Xf); }
+	}
+	for (const wbg::DepotView& Dv : R.depots_removed)
+	{
+		TArray<FWbPart> Parts;
+		AddTileDraw(Real, Dv.x, Dv.y, uint8(~Removed.FindRef(FIntPoint(Dv.x, Dv.y))), Parts);
+		for (const FWbPart& Pt : Parts) { Red.FindOrAdd(Pt.Mesh).Add(Pt.Xf); }
+	}
+	// What it removes, and what cannot be built, in red.
 	for (const auto& KV : Removed) { AddTileParts(Real, KV.Key.X, KV.Key.Y, KV.Value, Red); }
 	for (const wbg::Bridge& B : R.bridges_removed) { AddBridge(Real, Real.bridge_view(B.id), Red); }
 	for (const wbg::Tunnel& T : R.tunnels_removed) { AddTunnel(Real.tunnel_view(T.id), Red); }

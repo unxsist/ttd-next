@@ -14,7 +14,7 @@ xmouse ui:group_rail
 waitsec 0.6
 xmouse ui:group_land
 waitsec 0.6
-xmouse ui:group_train
+xmouse ui:trains
 waitsec 0.6
 xmouse ui:undo
 waitsec 0.6

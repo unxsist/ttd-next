@@ -32,24 +32,42 @@ const TCHAR* FWbTools::Name(EWbTool T)
 	case EWbTool::Raise: return TEXT("raise");
 	case EWbTool::Lower: return TEXT("lower");
 	case EWbTool::Train: return TEXT("train");
+	case EWbTool::Station: return TEXT("station");
+	case EWbTool::Depot: return TEXT("depot");
+	case EWbTool::Pick: return TEXT("pick");
 	default: return TEXT("none");
 	}
 }
 
 EWbTool FWbTools::FromName(const FString& S)
 {
-	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train })
+	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train, EWbTool::Station, EWbTool::Depot, EWbTool::Pick })
 	{
 		if (S == Name(T)) { return T; }
 	}
 	return EWbTool::None;
 }
 
+void FWbTools::Turn()
+{
+	if (Tool == EWbTool::Station) { StationAxis ^= 1; }
+	else if (Tool == EWbTool::Depot)
+	{
+		// W, N, E, S, round: clockwise seen from above
+		static const int32 Next[4] = { 3, 2, 0, 1 };   // W->N, E->S, S->W, N->E
+		DepotExit = Next[DepotExit & 3];
+		bDepotExitSet = true;
+	}
+	bHaveLast = false;
+}
+
 void FWbTools::SetTool(EWbTool T)
 {
 	if (bDragging) { bDragging = false; }
+	if (T != Tool) { bDepotExitSet = false; }
 	Tool = T;
-	if (T == EWbTool::None || T == EWbTool::Raise || T == EWbTool::Lower) { bRemove = false; }
+	PickStation = PickDepot = 0;
+	if (T == EWbTool::None || T == EWbTool::Raise || T == EWbTool::Lower || T == EWbTool::Pick) { bRemove = false; }
 	ClearShown();
 	bHaveLast = false;
 	UpdateHint();
@@ -58,7 +76,7 @@ void FWbTools::SetTool(EWbTool T)
 void FWbTools::SetRemove(bool bOn)
 {
 	bRemove = bOn;
-	if (bRemove && (Tool == EWbTool::None || Tool == EWbTool::Raise || Tool == EWbTool::Lower)) { Tool = EWbTool::Track; }
+	if (bRemove && (Tool == EWbTool::None || Tool == EWbTool::Raise || Tool == EWbTool::Lower || Tool == EWbTool::Pick)) { Tool = EWbTool::Track; }
 	bHaveLast = false;
 	UpdateHint();
 }
@@ -165,6 +183,50 @@ bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
 		C.kind = wbg::CmdKind::BuildTunnel; C.x = Tx; C.y = Ty;
 		return true;
 	}
+	case EWbTool::Station:
+	{
+		const FIntPoint A = bDragging ? DragStart : HoverTile;
+		C.kind = bRemove ? wbg::CmdKind::RemoveStation : wbg::CmdKind::BuildStation;
+		C.x = A.X; C.y = A.Y; C.x1 = Tx; C.y1 = Ty; C.dir = uint8(StationAxis);
+		if (bRemove && !bDragging && !T.station) { return false; }
+		return true;
+	}
+	case EWbTool::Depot:
+	{
+		if (bRemove)
+		{
+			if (!T.depot) { return false; }
+			C.kind = wbg::CmdKind::RemoveDepot; C.x = Tx; C.y = Ty;
+			return true;
+		}
+		C.kind = wbg::CmdKind::BuildDepot; C.x = Tx; C.y = Ty;
+		int32 Exit = DepotExit;
+		if (!bDepotExitSet)
+		{
+			// The exit faces the nearest track that could join it (an edge whose neighbour has a piece reaching that
+			// edge), else the edge nearest the pointer (docs/steps/1b section 3).
+			static const FIntPoint Nb[4] = { FIntPoint(-1, 0), FIntPoint(1, 0), FIntPoint(0, -1), FIntPoint(0, 1) };
+			static const uint8 Reach[4] = { (1 << 0) | (1 << 3) | (1 << 5), (1 << 0) | (1 << 2) | (1 << 4), (1 << 1) | (1 << 4) | (1 << 5), (1 << 1) | (1 << 2) | (1 << 3) };
+			// pieces of the neighbour that touch the shared edge: W neighbour's E edge (WE, SE, NE), E neighbour's W edge
+			// (WE, SW, NW), S neighbour's N edge (SN, NW, NE), N neighbour's S edge (SN, SW, SE)
+			const double Dist[4] = { HoverFrac.X, 1.0 - HoverFrac.X, HoverFrac.Y, 1.0 - HoverFrac.Y };
+			double Best = 1e9;
+			int32 Pick = -1;
+			for (int32 e = 0; e < 4; ++e)
+			{
+				const wbg::Tile N = Core.tile(Tx + Nb[e].X, Ty + Nb[e].Y);
+				// any track there counts (the depot lays the joining pieces), the pieces reaching this edge first
+				if (!N.pieces && !N.station) { continue; }
+				if (!(N.pieces & Reach[e])) { if (Dist[e] + 0.5 < Best) { Best = Dist[e] + 0.5; Pick = e; } continue; }
+				if (Dist[e] < Best) { Best = Dist[e]; Pick = e; }
+			}
+			if (Pick < 0) { for (int32 e = 0; e < 4; ++e) { if (Dist[e] < Best) { Best = Dist[e]; Pick = e; } } }
+			Exit = Pick;
+			const_cast<FWbTools*>(this)->DepotExit = Exit;
+		}
+		C.dir = uint8(Exit);
+		return true;
+	}
 	case EWbTool::Train:
 	{
 		if (bRemove)
@@ -228,6 +290,18 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 			Tag = FString::Printf(TEXT("%d tiles · %s"), FMath::Abs(T.bx - T.ax) + FMath::Abs(T.by - T.ay) + 1, *Price);
 		}
 		break;
+	case wbg::CmdKind::BuildStation:
+	{
+		const int32 Wx = FMath::Abs(C.x1 - C.x) + 1, Wy = FMath::Abs(C.y1 - C.y) + 1;
+		const int32 Tracks = C.dir == 0 ? Wy : Wx, Long = C.dir == 0 ? Wx : Wy;
+		FString Name;
+		if (Preview.stations_added.size() > 0) { Name = UTF8_TO_TCHAR(Preview.stations_added[0].name.c_str()); }
+		else if (Preview.station) { for (const wbg::Station& St : Core.stations()) { if (St.id == Preview.station) { Name = UTF8_TO_TCHAR(St.name.c_str()); } } }
+		Tag = FString::Printf(TEXT("%d %s, %d long · %s"), Tracks, Tracks == 1 ? TEXT("track") : TEXT("tracks"), Long, *Price);
+		if (!Name.IsEmpty()) { Tag = Name + TEXT(" · ") + Tag; }
+		break;
+	}
+	case wbg::CmdKind::BuildDepot: Tag = FString::Printf(TEXT("Depot · %s"), *Price); break;
 	case wbg::CmdKind::PlaceTrain: Tag = TEXT("Train"); break;
 	case wbg::CmdKind::RemoveTrain: Tag = TEXT("Remove train"); break;
 	default: Tag = Price; break;
@@ -258,6 +332,21 @@ void FWbTools::UpdateHover()
 void FWbTools::Tick()
 {
 	UpdateHover();
+	if (Tool == EWbTool::Pick)
+	{
+		// the station or depot under the pointer (a station's name sign counts too: the interface reports it)
+		PickStation = Game->Hud().HoveredSign();
+		PickDepot = 0;
+		if (!PickStation && bHover)
+		{
+			const wbg::Tile T = Game->Core().tile(HoverTile.X, HoverTile.Y);
+			PickStation = T.station;
+			PickDepot = T.depot;
+		}
+		if (bHasPreview) { ClearShown(); }
+		UpdateHint();
+		return;
+	}
 	if (bDragging && bHover && (Tool == EWbTool::Raise || Tool == EWbTool::Lower) && (DragPoints.Num() == 0 || DragPoints.Last() != HoverPoint) && !DragPoints.Contains(HoverPoint))
 	{
 		DragPoints.Add(HoverPoint);
@@ -284,6 +373,12 @@ void FWbTools::Tick()
 void FWbTools::Press(bool bCtrl)
 {
 	UpdateHover();
+	if (Tool == EWbTool::Pick)
+	{
+		// Add stop: a click on a station (its platforms or its sign) or a depot adds it to the train's orders.
+		if (PickStation || PickDepot) { Game->AddOrderPicked(PickStation, PickDepot); }
+		return;
+	}
 	if (!bHover || Tool == EWbTool::None) { return; }
 	bDragging = true;
 	bCtrlDrag = bCtrl;
@@ -312,6 +407,7 @@ void FWbTools::Release()
 		bLastExecOk = LastExec.ok;
 		++ExecCount;
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
+		else if (LastExec.price.total() != 0) { Game->Hud().AddFloat(Money(LastExec.price.total()), HitUE); }
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
 	}
 	else { LastExec = wbg::Result(); LastExec.text = "Nothing to do there."; bLastExecOk = false; ++ExecCount; }
@@ -355,6 +451,9 @@ void FWbTools::UpdateHint()
 	case EWbTool::Raise: Hint = TEXT("Click a corner to raise it. Drag to raise an area."); break;
 	case EWbTool::Lower: Hint = TEXT("Click a corner to lower it. Drag to lower an area."); break;
 	case EWbTool::Train: Hint = bRemove ? TEXT("Click a train to remove it.") : TEXT("Click a piece of track to put a train on it."); break;
+	case EWbTool::Station: Hint = bRemove ? TEXT("Drag over platforms to remove them.") : (StationAxis == 0 ? TEXT("Drag a rectangle for the platforms. Z turns them (now west to east).") : TEXT("Drag a rectangle for the platforms. Z turns them (now south to north).")); break;
+	case EWbTool::Depot: Hint = bRemove ? TEXT("Click a depot to remove it.") : TEXT("Click to build a depot. Its doors face the nearest track; Z turns it."); break;
+	case EWbTool::Pick: Hint = TEXT("Click stations or a depot to add them to the orders. Esc or a right click ends."); break;
 	default: Hint = TEXT("Pick a tool in the bar at the top. Right-drag moves the map, the wheel zooms, Q and E turn."); break;
 	}
 }

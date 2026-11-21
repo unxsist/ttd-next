@@ -8,6 +8,7 @@
 #include "CoreMinimal.h"
 #include "Ui/WbUiCore.h"
 #include "Ui/WbUiGlyphs.h"
+#include "WbCore.h"
 
 class UWbGame;
 class FSlateWindowElementList;
@@ -36,6 +37,12 @@ public:
 
 	/** A short message over the hint line (Undone, Saved), seconds to show. */
 	void Toast(const FString& Text, float Seconds = 2.5f) { ToastText = Text; ToastLeft = Seconds; }
+	/** The station whose name sign is under the pointer (last frame), 0 none. */
+	uint32 HoveredSign() const { return SignHover; }
+	/** A station's name sign's middle in device pixels (scripts: "xmouse sign:ID"). */
+	bool SignAt(uint32 Id, FVector2f& OutDevicePx) const { for (const FSign& S : SignRects) { if (S.Id == Id) { OutDevicePx = FVector2f(S.R.X + S.R.W * 0.5f, S.R.Y + S.R.H * 0.5f) * Scale; return true; } } return false; }
+	/** The price of a build rises from where it was built as small text and fades (as TTD shows a cost). World: Unreal units. */
+	void AddFloat(const FString& Text, const FVector& World) { Floats.Add({ Text, World, 0.0f }); if (Floats.Num() > 12) { Floats.RemoveAt(0); } }
 
 private:
 	struct FCtl { FName Id; FWbRect R; };
@@ -68,6 +75,26 @@ private:
 	FTip HoverTip;
 	FWbRect HoverRect;
 	bool bHoverTip = false;
+	// ---- 1b: the dock on the right, name signs over stations, the selected train's mark (Ui/WbDock.cpp) ----
+	void Dock();
+	void Signs();
+	void TrainMark();
+	float DockHeader(const FWbRect& R, FName Icon, const FString& Title, const FString& Sub, const FWbCol& SubInk);
+	float DockSection(float X, float Y, float Wd, const FString& Label, const FString& Right = FString());
+	bool DockRow(FName Id, const FWbRect& R, bool bSel, bool bMark);
+	void DockButtons(float X, float& Y, float Wd, const TArray<TTuple<FName, FName, FString, bool, FTip>>& Bs);
+	void DockTrain(const FWbRect& R, float& Y);
+	void DockDepot(const FWbRect& R, float& Y);
+	void DockStation(const FWbRect& R, float& Y);
+	void DockList(const FWbRect& R, float& Y);
+	void VehicleStrip(float X, float Y, const std::vector<wbg::VehicleKind>& V, float MaxW);
+	struct FSign { uint32 Id; FWbRect R; };
+	TArray<FSign> SignRects;
+	uint32 SignHover = 0;
+	float DockScroll = 0.0f;
+	struct FFloat { FString Text; FVector World; float Age = 0.0f; };
+	TArray<FFloat> Floats;
+	void FloatTexts(float Dt);
 	FString ToastText;
 	float ToastLeft = 0.0f;
 	float BarBottom = 0.0f;

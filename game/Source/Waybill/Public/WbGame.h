@@ -20,10 +20,14 @@ class FWbFeedback;
 class FWbAssets;
 class FWbDraw;
 class AWbSky;
+class AWbBuildFx;
 class IInputProcessor;
 class SWidget;
 class FSlateWindowElementList;
 struct FGeometry;
+
+/** What the dock on the right shows (docs/steps/1b section 7). */
+enum class EWbPanel : uint8 { None, Train, Depot, Station, TrainList };
 
 /** The game's screens over the world. */
 enum class EWbScreen : uint8 { None, Menu, Settings };
@@ -70,6 +74,7 @@ public:
 	AWbRail* GetRail() const { return Rail; }
 	AWbTrains* GetTrains() const { return Trains; }
 	AWbCameraRig* GetRig() const { return Rig; }
+	AWbBuildFx* GetFx() const { return Fx; }
 	FWbTools& Tools() { return *ToolsPtr; }
 	FWbHud& Hud() { return *HudPtr; }
 	FWbAssets& Assets() { return *AssetsPtr; }
@@ -95,6 +100,29 @@ public:
 	bool OnChar(TCHAR Char);
 	bool bCtrlHeld = false;
 	bool bShiftHeld = false;
+
+	// ---- 1b: the dock, the selection, orders ----
+	EWbPanel Panel = EWbPanel::None;
+	uint32 PanelId = 0;             // the train, depot or station shown
+	int32 SelOrder = -1;            // the train panel's selected order line (-1 none: Add stop adds at the end)
+	uint32 DepotSel = 0;            // the depot panel's selected train
+	bool bBuyList = false;          // the depot panel shows "New vehicle"
+	bool bFollow = false;           // the camera follows the open train
+	bool bRenaming = false;         // the station panel's name is being typed
+	FString RenameText;
+	void OpenPanel(EWbPanel P, uint32 Id);
+	void ClosePanel();
+	/** Add stop: a click on a station or depot while picking (FWbTools, tool Pick). */
+	void AddOrderPicked(uint32 Station, uint32 Depot);
+	/** A click on the world with no tool: opens the train, depot or station under the pointer. */
+	bool ClickWorld();
+	/** The sentence of a train's status (English; the draw layer translates it). */
+	FString TrainStatusText(const wbg::TrainInfo& T) const;
+	FString StationName(uint32 Id) const;
+	/** The train under a pixel (device), 0 none. */
+	uint32 TrainAt(const FVector2f& Px) const;
+	/** A command from a panel: runs it, and says why not in the hint line when refused. */
+	wbg::Result PanelExec(const wbg::Cmd& Cmd);
 
 	/** A control of the interface was used (its id: tool_track, undo, speed_4, menu_quit, set_lang_nl, ...). */
 	void Action(FName Id);
@@ -132,6 +160,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AWbTrains> Trains;
 	UPROPERTY(Transient) TObjectPtr<AWbCameraRig> Rig;
 	UPROPERTY(Transient) TObjectPtr<AWbSky> Sky;
+	UPROPERTY(Transient) TObjectPtr<AWbBuildFx> Fx;
+	/** Where each undo step's build began (the build animation's ripple runs back from there on undo). */
+	TArray<FVector2D> UndoOrigins, RedoOrigins;
 
 	TSharedPtr<SWidget> Root;
 	TSharedPtr<IInputProcessor> Input;

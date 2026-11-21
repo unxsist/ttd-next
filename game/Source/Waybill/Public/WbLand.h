@@ -28,6 +28,8 @@ public:
 	/** The tiles that changed (and the chunks next to them, for their walls). */
 	void Rebuild(const TArray<FIntPoint>& Tiles);
 	void SetGrid(bool bOn);
+	/** r1b game helper, build animation: the land chunks of these tiles only (no trees), while points ease. */
+	void RebuildGround(const TArray<FIntPoint>& Tiles);
 
 	/** The drawn corner heights of a tile in levels: SW, SE, NW, NE (natural, or raised to a foundation). */
 	void DrawnCorners(int32 X, int32 Y, int32 Out[4]) const;

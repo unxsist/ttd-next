@@ -30,7 +30,7 @@ public:
 private:
 	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Kinds;
-	TArray<FTransform> Xf[7];
+	TArray<FTransform> Xf[9];
 	TMap<uint32, double> Odometer;     // cm run by each train (turns its wheels)
 	TMap<uint32, FVector> Engines;
 	int32 Drawn = 0;

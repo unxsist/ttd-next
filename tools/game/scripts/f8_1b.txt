@@ -1,0 +1,36 @@
+# F8 in the packaged build with a train's panel open (docs/steps/1b section 7): the note carries the panel and the
+# selected train. Also a still of Settings with the keys. The note lands in the game's Saved/Feedback.
+seed 1
+play
+screen settings
+wait 5
+xmouse ui:set_lang_en
+xclick
+wait 10
+jshot k00_settings
+screen none
+tool station
+xdrag tile:44.5,20.5 tile:47.5,20.5 20
+xdrag tile:56.5,20.5 tile:59.5,20.5 20
+tool track
+xdrag tile:48.5,20.5 tile:55.5,20.5 20
+tool depot
+xmouse tile:50.5,21.3
+wait 3
+xclick
+tool none
+cmd buy 1 0
+cmd buy 1 2
+cmd order 1 station 1
+cmd order 1 station 2
+cmd start 1
+open train 1
+speed 1
+waitsec 3
+xkey F8
+waitsec 1
+xtype the_train_panel_is_open
+xkey Enter
+waitsec 2
+jshot k01_after_note
+quit

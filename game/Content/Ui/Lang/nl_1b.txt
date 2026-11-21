@@ -1,0 +1,379 @@
+# Dutch for step 1b (stations, depots, trains, orders, the dock). Same format as nl.txt.
+
+en: Trains
+nl: Treinen
+
+en: All trains and what they are doing.
+nl: Alle treinen en wat ze doen.
+
+en: Station
+nl: Station
+
+en: Drag a rectangle of platforms. Z turns them.
+nl: Sleep een rechthoek met perrons. Z draait ze.
+
+en: Depot
+nl: Remise
+
+en: Click a tile; the doors face the nearest track. Z turns it.
+nl: Klik op een tegel; de deuren wijzen naar het dichtstbijzijnde spoor. Z draait de remise.
+
+en: Platforms west to east, or south to north.
+nl: Perrons van west naar oost, of van zuid naar noord.
+
+en: Turns the depot's doors to the next side.
+nl: Draait de deuren van de remise naar de volgende kant.
+
+en: Turn station or depot
+nl: Station of remise draaien
+
+en: Add stop (train panel)
+nl: Halte toevoegen (treinpaneel)
+
+en: Start or stop the train
+nl: Trein starten of stoppen
+
+en: Delete the picked order
+nl: Gekozen order wissen
+
+en: Put the tool away, close the panel
+nl: Gereedschap wegleggen, paneel sluiten
+
+en: Drag over platforms to remove them.
+nl: Sleep over perrons om ze weg te halen.
+
+en: Drag a rectangle for the platforms. Z turns them (now west to east).
+nl: Sleep een rechthoek voor de perrons. Z draait ze (nu west naar oost).
+
+en: Drag a rectangle for the platforms. Z turns them (now south to north).
+nl: Sleep een rechthoek voor de perrons. Z draait ze (nu zuid naar noord).
+
+en: Click a depot to remove it.
+nl: Klik op een remise om hem weg te halen.
+
+en: Click to build a depot. Its doors face the nearest track; Z turns it.
+nl: Klik om een remise te bouwen. De deuren wijzen naar het dichtstbijzijnde spoor; Z draait hem.
+
+en: Click stations or a depot to add them to the orders. Esc or a right click ends.
+nl: Klik op stations of een remise om ze aan de orders toe te voegen. Esc of rechtsklikken stopt.
+
+en: {1} · {2#} track, {3#} long · {4}
+nl: {1} · {2} spoor, {3} lang · {4}
+
+en: {1} · {2#} tracks, {3#} long · {4}
+nl: {1} · {2} sporen, {3} lang · {4}
+
+en: {1#} track, {2#} long · {3}
+nl: {1} spoor, {2} lang · {3}
+
+en: {1#} tracks, {2#} long · {3}
+nl: {1} sporen, {2} lang · {3}
+
+en: Depot · {1}
+nl: Remise · {1}
+
+en: Start
+nl: Starten
+
+en: Stop
+nl: Stoppen
+
+en: Start or stop the train where it stands.
+nl: Start of stop de trein waar hij staat.
+
+en: Turn round
+nl: Omkeren
+
+en: The train reverses where it stands.
+nl: De trein keert om waar hij staat.
+
+en: Send to depot
+nl: Naar de remise
+
+en: Go to the nearest depot and stay there. Press again to cancel.
+nl: Naar de dichtstbijzijnde remise en daar blijven. Nog eens drukken annuleert.
+
+en: Follow
+nl: Volgen
+
+en: The camera follows the train. Moving the map stops it.
+nl: De camera volgt de trein. De kaart verschuiven stopt het volgen.
+
+en: Clone
+nl: Kopiëren
+
+en: A copy of this train, with a copy of its orders, in its depot.
+nl: Een kopie van deze trein, met een kopie van zijn orders, in zijn remise.
+
+en: Orders
+nl: Orders
+
+en: Stops made: {1#}
+nl: Haltes gemaakt: {1}
+
+en: No orders yet: press Add stop, then click stations.
+nl: Nog geen orders: druk op Halte toevoegen en klik dan op stations.
+
+en: Go to the depot
+nl: Naar de remise
+
+en: non-stop
+nl: non-stop
+
+en: Insert stop
+nl: Halte ervoor
+
+en: Add stop
+nl: Halte erbij
+
+en: Then click stations or a depot on the map. With a line picked, they go before it.
+nl: Klik daarna op stations of een remise op de kaart. Met een gekozen regel komen ze daarvoor.
+
+en: Skip
+nl: Overslaan
+
+en: Go on to the next order now.
+nl: Nu door naar de volgende order.
+
+en: Non-stop
+nl: Non-stop
+
+en: On the way there, the train does not stop at other stations.
+nl: Onderweg stopt de trein niet bij andere stations.
+
+en: Delete
+nl: Wissen
+
+en: Delete order
+nl: Order wissen
+
+en: Deletes the picked line, or the last one.
+nl: Wist de gekozen regel, of de laatste.
+
+en: Click stations or a depot on the map. Esc ends.
+nl: Klik op stations of een remise op de kaart. Esc stopt.
+
+en: Depot {1#}
+nl: Remise {1}
+
+en: Empty
+nl: Leeg
+
+en: 1 train inside
+nl: 1 trein binnen
+
+en: {1#} trains inside
+nl: {1} treinen binnen
+
+en: Inside
+nl: Binnen
+
+en: No trains inside. Buy one with New vehicle.
+nl: Geen treinen binnen. Koop er een met Nieuw voertuig.
+
+en: Wagons
+nl: Wagons
+
+en: no engine
+nl: geen loc
+
+en: Stopped
+nl: Gestopt
+
+en: Leaving
+nl: Vertrekt
+
+en: New vehicle
+nl: Nieuw voertuig
+
+en: Buy an engine (a new train) or a wagon (it joins the last train here).
+nl: Koop een loc (een nieuwe trein) of een wagon (die komt achter de laatste trein hier).
+
+en: The picked train drives out.
+nl: De gekozen trein rijdt naar buiten.
+
+en: Open the train
+nl: Trein openen
+
+en: Its panel: orders, start and stop.
+nl: Het paneel: orders, starten en stoppen.
+
+en: Sell
+nl: Verkopen
+
+en: Sells the picked train.
+nl: Verkoopt de gekozen trein.
+
+en: Last wagon
+nl: Laatste wagon
+
+en: Sell the last wagon
+nl: Laatste wagon verkopen
+
+en: A copy of the picked train, with a copy of its orders.
+nl: Een kopie van de gekozen trein, met een kopie van zijn orders.
+
+en: Buy
+nl: Kopen
+
+en: An engine starts a new train in this depot.
+nl: Een loc begint een nieuwe trein in deze remise.
+
+en: A wagon joins the last train in the depot.
+nl: Een wagon komt achter de laatste trein in de remise.
+
+en: Train {1#}
+nl: Trein {1}
+
+en: {1#} track · {2#} platform tile
+nl: {1} spoor · {2} perrontegel
+
+en: {1#} track · {2#} platform tiles
+nl: {1} spoor · {2} perrontegels
+
+en: {1#} tracks · {2#} platform tiles
+nl: {1} sporen · {2} perrontegels
+
+en: Save
+nl: Opslaan
+
+en: Save the name
+nl: Naam opslaan
+
+en: Cancel
+nl: Annuleren
+
+en: Rename
+nl: Hernoemen
+
+en: Type a new name for the station.
+nl: Typ een nieuwe naam voor het station.
+
+en: Trains calling here
+nl: Treinen die hier stoppen
+
+en: No train has an order for this station yet.
+nl: Nog geen trein heeft een order voor dit station.
+
+en: 1 train
+nl: 1 trein
+
+en: {1#} trains
+nl: {1} treinen
+
+en: No trains yet: build a depot and buy one there.
+nl: Nog geen treinen: bouw een remise en koop er daar een.
+
+en: and {1#} more
+nl: en nog {1}
+
+en: Pick an order line first.
+nl: Kies eerst een orderregel.
+
+en: Train {1#} is in the depot
+nl: Trein {1} staat in de remise
+
+en: Working title · step 1b: stations and trains
+nl: Werktitel · stap 1b: stations en treinen
+
+en: Heading for {1}
+nl: Op weg naar {1}
+
+en: Standing at {1}
+nl: Staat bij {1}
+
+en: In depot
+nl: In de remise
+
+en: No track leads to {1}
+nl: Er loopt geen spoor naar {1}
+
+en: Heading for the depot
+nl: Op weg naar de remise
+
+en: No track leads to the depot
+nl: Er loopt geen spoor naar de remise
+
+en: No orders
+nl: Geen orders
+
+en: Linnet tank engine
+nl: Linnet-tankloc
+
+en: Open wagon
+nl: Open wagon
+
+en: Four-wheel coach
+nl: Tweeassig rijtuig
+
+en: Kestrel tender engine
+nl: Kestrel-tenderloc
+
+en: Covered van
+nl: Gesloten wagen
+
+en: There can be at most 250 trains.
+nl: Er kunnen hoogstens 250 treinen zijn.
+
+en: There is no such train.
+nl: Die trein bestaat niet.
+
+en: A station is in the way.
+nl: Er staat een station in de weg.
+
+en: A depot is in the way.
+nl: Er staat een remise in de weg.
+
+en: This would join two stations.
+nl: Dit zou twee stations samenvoegen.
+
+en: A station can be at most 16 by 16 tiles.
+nl: Een station is hoogstens 16 bij 16 tegels.
+
+en: There is no station here.
+nl: Hier is geen station.
+
+en: There is no depot here.
+nl: Hier is geen remise.
+
+en: There is nothing to remove here.
+nl: Hier valt niets weg te halen.
+
+en: A train is at this platform.
+nl: Er staat een trein aan dit perron.
+
+en: There are vehicles inside this depot.
+nl: Er staan voertuigen in deze remise.
+
+en: Trains have orders for this: remove it with the remove tool instead.
+nl: Treinen hebben hier orders voor: haal het weg met het sloopgereedschap.
+
+en: A name needs 1 to 32 letters.
+nl: Een naam heeft 1 tot 32 letters nodig.
+
+en: Another station already has that name.
+nl: Een ander station heeft die naam al.
+
+en: The train must be stopped inside a depot.
+nl: De trein moet gestopt in een remise staan.
+
+en: A train can have at most 15 wagons.
+nl: Een trein kan hoogstens 15 wagons hebben.
+
+en: This row of wagons has no engine.
+nl: Deze rij wagons heeft geen loc.
+
+en: The train is in a depot.
+nl: De trein staat in een remise.
+
+en: No depot can be reached from here.
+nl: Van hier is geen remise te bereiken.
+
+en: There is no such order.
+nl: Die order bestaat niet.
+
+en: A train can have at most 64 orders.
+nl: Een trein kan hoogstens 64 orders hebben.
+
+en: Only an order for a station can be non-stop.
+nl: Alleen een order voor een station kan non-stop zijn.

@@ -8,6 +8,8 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Misc/App.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 
 namespace
 {
@@ -46,10 +48,36 @@ void AWbTrains::Init(UWbGame* InGame)
 	Puffs->SetMobility(EComponentMobility::Movable);
 	Puffs->NumCustomDataFloats = 1;
 	Puffs->RegisterComponent();
+	if (FWbTune::Get().F(TEXT("steam.niagara"), 1.0f) > 0.5f)
+	{
+		SteamSystem = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Tiles/Fx/NS_Steam.NS_Steam"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: steam drawn with %s"), SteamSystem ? TEXT("Niagara (NS_Steam)") : TEXT("puffs"));
 }
 
 void AWbTrains::Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds)
 {
+	if (SteamSystem)
+	{
+		for (const TPair<uint32, FTransform>& C : Chimneys)
+		{
+			TObjectPtr<UNiagaraComponent>& Fx = SteamFx.FindOrAdd(C.Key);
+			if (!Fx)
+			{
+				Fx = NewObject<UNiagaraComponent>(this);
+				Fx->SetupAttachment(RootComponent);
+				Fx->SetAsset(SteamSystem);
+				Fx->RegisterComponent();
+				Fx->Activate(true);
+			}
+			Fx->SetWorldLocation(C.Value.GetLocation());
+		}
+		for (auto It = SteamFx.CreateIterator(); It; ++It)
+		{
+			if (!Chimneys.Contains(It.Key())) { if (It.Value()) { It.Value()->DestroyComponent(); } It.RemoveCurrent(); }
+		}
+		return;
+	}
 	const FWbTune& T = FWbTune::Get();
 	const float Rate0 = T.F(TEXT("steam.rate_idle"), 2.5f), Rate1 = T.F(TEXT("steam.rate_run"), 9.0f);
 	const float Life = T.F(TEXT("steam.life"), 3.2f), Rise = T.F(TEXT("steam.rise_cm"), 320.0f), Size = T.F(TEXT("steam.size_cm"), 38.0f);

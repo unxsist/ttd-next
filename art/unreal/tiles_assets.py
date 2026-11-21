@@ -32,12 +32,13 @@ EXPORT = os.path.join(os.environ.get("TTD_EXPORT", r"C:\ttd\export"), "tiles")
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # art/ next to this script's folder
 TEX_SRC = os.path.join(ART, "2d", "tiles")
 STATE = os.path.join(PROJECT_DIR, "Saved", "tiles_import_state.json")
-REV = "5"           # bump when meshes or instances are built differently
+REV = "6"           # bump when meshes or instances are built differently
 GROUPS = [("fx_", "Fx"), ("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("veh_", "Vehicles"), ("tree_", "Trees")]
 # slot -> (texture, metres a repeat, world projected, amount)
 TEXTURED = {"tk_ballast": ("tex_ballast", 2.0, True, 1.0),
             "st_stone": ("tex_stone", 4.0, False, 1.0), "st_stone_dark": ("tex_stone", 4.0, False, 0.7),
-            "fo_leaf": ("tex_leaves", 4.0, True, 0.6), "fo_needle": ("tex_needles", 3.0, True, 0.7)}
+            "fo_leaf": ("tex_leaves", 4.0, True, 0.45), "fo_needle": ("tex_needles", 3.0, True, 0.6),
+            "fo_leaf_oak": ("tex_leaves", 4.0, True, 0.45), "fo_leaf_lime": ("tex_leaves", 4.0, True, 0.45), "fo_leaf_birch": ("tex_leaves", 3.0, True, 0.45)}
 # painted slots: other liveries as MI_<slot>__<livery> (sRGB colours; the default comes from the glb)
 LIVERIES = {"eng_paint": {"black": (0.07, 0.07, 0.075), "maroon": (0.33, 0.10, 0.09), "blue": (0.15, 0.21, 0.33)},
             "coach_lower": {"teak": (0.50, 0.30, 0.16), "green": (0.17, 0.30, 0.21)},
@@ -87,8 +88,11 @@ def build_asset_master():
     MEL.connect_material_expressions(uvm, "", sw, "False")
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     tex = g.tex_param("Tex", white, SS.SAMPLERTYPE_COLOR, uv=sw)
-    code = "float3 t = T.rgb * Inv.rgb; return Tint.rgb * V.rgb * lerp(float3(1, 1, 1), t, A);"
-    base = g.custom(code, [("T", tex), ("Inv", inv), ("Tint", tint), ("V", vc), ("A", amount)], description="Base")
+    hue = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=0, const_default_value=0.0)
+    code = ("float3 t = T.rgb * Inv.rgb; float h = H * IH;"
+            " float3 shift = float3(1.0 + 0.22 * h, 1.0 + 0.10 * h, 1.0 - 0.30 * h) * (1.0 + 0.10 * IH * frac(H * 7.31));"
+            " return Tint.rgb * V.rgb * lerp(float3(1, 1, 1), t, A) * shift;")
+    base = g.custom(code, [("T", tex), ("Inv", inv), ("Tint", tint), ("V", vc), ("A", amount), ("H", hue), ("IH", g.scalar("InstanceHue", 0.0))], description="Base")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.8), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Metallic", 0.0), "", MP.MP_METALLIC)
@@ -129,23 +133,32 @@ def build_land_master(st):
                     " return Texture2DSample(Tex, TexSampler, uv / (M * 100.0)).rgb * Inv;",
                     [("P", wp), ("N", vn), ("Tex", wall_to), ("Inv", wall_inv), ("M", g.scalar("WallMetres", 4.0))], description="WallSample")
     code = ("float2 t = P.xy / TileCm; float2 c = floor(t);"
-            " float h = frac(sin(dot(c, float2(12.9898, 78.233))) * 43758.5453);"
-            " float h2 = frac(sin(dot(c, float2(39.346, 11.135))) * 24634.6345);"
+            " float alt = fmod(abs(c.x + c.y), 2.0);"
             " float steep = 1.0 - smoothstep(SteepLo, SteepHi, N.z);"
-            " float3 d = lerp(lerp(G, B, steep * BankAmount), S, (1.0 - smoothstep(ShoreLo, ShoreHi, P.z - SeaZ)) * ShoreAmount);"
-            " d = lerp(float3(1, 1, 1), d, Detail);"
-            " float3 w = lerp(float3(1, 1, 1), Wt, Detail);"
+            " float slope = 1.0 - smoothstep(SlopeLo, SlopeHi, N.z);"
+            " float3 g = lerp(1.0, G, Detail) * GrassTint.rgb;"
+            " float3 b = lerp(1.0, B, Detail) * BankTint.rgb;"
+            " float3 sl = lerp(g, lerp(g, b, BankAmount) * SlopeTint.rgb, slope);"
+            " float3 d = lerp(sl, b, steep);"
+            " float shore = 1.0 - smoothstep(ShoreLo, ShoreHi, P.z - SeaZ);"
+            " d = lerp(d, lerp(1.0, S, Detail) * ShoreTint.rgb, shore);"
+            " d *= 1.0 + (alt - 0.5) * 2.0 * TileTone;"
+            " float3 w = VC.rgb * lerp(float3(1, 1, 1), Wt, Detail);"
             " float land = step(0.5, VA);"
-            " float3 col = VC.rgb * lerp(w, d * (1.0 + (h - 0.5) * 2.0 * TileTone) * float3(1.0 + (h2 - 0.5) * TileHue, 1.0, 1.0), land);"
+            " float3 col = lerp(w, d, land);"
             " float2 f = frac(t); float2 e = min(f, 1.0 - f) * TileCm;"
             " float px = max(length(ddx(P.xy)), length(ddy(P.xy)));"
             " float gl = 1.0 - smoothstep(px * 0.6, px * 1.8, min(e.x, e.y));"
             " return lerp(col, col * 0.62, saturate(gl * Grid * land)) * Tint.rgb;")
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("G", layers["Grass"]), ("B", layers["Bank"]), ("S", layers["Shore"]), ("Wt", wall),
-              ("Detail", g.scalar("Detail", 1.0)), ("BankAmount", g.scalar("BankAmount", 1.0)), ("ShoreAmount", g.scalar("ShoreAmount", 1.0)),
-              ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.035)), ("TileHue", g.scalar("TileHue", 0.05)),
+              ("Detail", g.scalar("Detail", 1.5)), ("BankAmount", g.scalar("BankAmount", 0.3)),
+              ("GrassTint", g.vector("GrassTint", (0.15, 0.19, 0.035))), ("BankTint", g.vector("BankTint", (0.15, 0.16, 0.05))),
+              ("SlopeTint", g.vector("SlopeTint", (1.0, 0.96, 0.88))), ("ShoreTint", g.vector("ShoreTint", (0.42, 0.37, 0.27))),
+              ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.018)),
               ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
-              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 40.0)), ("ShoreHi", g.scalar("ShoreHi", 130.0)), ("Grid", g.scalar("Grid", 0.0)), ("Tint", g.vector("Tint", (1.0, 1.0, 1.0)))]
+              ("SlopeLo", g.scalar("SlopeLo", 0.97)), ("SlopeHi", g.scalar("SlopeHi", 0.995)),
+              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 55.0)), ("ShoreHi", g.scalar("ShoreHi", 105.0)),
+              ("Grid", g.scalar("Grid", 0.0)), ("Tint", g.vector("Tint", (1.0, 1.0, 1.0)))]
     base = g.custom(code, inputs, description="Land")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.93), "", MP.MP_ROUGHNESS)
@@ -168,12 +181,13 @@ def build_water_master():
             " float hx = Texture2DSample(Tex, TexSampler, a + float2(e, 0)).r + Texture2DSample(Tex, TexSampler, b + float2(e, 0)).r;"
             " float hy = Texture2DSample(Tex, TexSampler, a + float2(0, e)).r + Texture2DSample(Tex, TexSampler, b + float2(0, e)).r;"
             " return normalize(float3((h0 - hx) * S, (h0 - hy) * S, 1.0));")
-    n = g.custom(code, [("P", wp), ("Tm", t), ("Tex", to), ("M", g.scalar("RippleMetres", 8.0)), ("S", g.scalar("RippleStrength", 6.0))], description="Ripple")
+    n = g.custom(code, [("P", wp), ("Tm", t), ("Tex", to), ("M", g.scalar("RippleMetres", 8.0)), ("S", g.scalar("RippleStrength", 3.0))], description="Ripple")
     MEL.connect_material_property(n, "", MP.MP_NORMAL)
     vc = g.node(unreal.MaterialExpressionVertexColor)
-    wc = g.custom("return WaterColor.rgb * VC.rgb;", [("WaterColor", g.vector("WaterColor", (0.075, 0.115, 0.12))), ("VC", vc)], description="WaterTint")
+    wc = g.custom("return lerp(Shallow.rgb, Deep.rgb, smoothstep(0.0, 1.0, VC.r));",
+                  [("Shallow", g.vector("Shallow", (0.10, 0.125, 0.11))), ("Deep", g.vector("Deep", (0.05, 0.08, 0.09))), ("VC", vc)], description="WaterTint")
     MEL.connect_material_property(wc, "", MP.MP_BASE_COLOR)
-    MEL.connect_material_property(g.scalar("Roughness", 0.1), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(g.scalar("Roughness", 0.045), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.5), "", MP.MP_SPECULAR)
     m.set_editor_property("used_with_nanite", True)
     m.set_editor_property("used_with_instanced_static_meshes", True)
@@ -209,6 +223,52 @@ def build_steam_master():
     MEL.connect_material_property(g.scalar("Roughness", 1.0), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.1), "", MP.MP_SPECULAR)
     m.set_editor_property("used_with_instanced_static_meshes", True)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+
+
+def build_steam_sprite():
+    """The Niagara steam's sprite: soft round puff, lit translucent (volumetric, cheap), colour and fade from the particle."""
+    g = Graph(MATS, "M_TileSteamSprite")
+    m = g.mat
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+    m.set_editor_property("used_with_niagara_sprites", True)
+    pc = g.node(unreal.MaterialExpressionParticleColor)
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    op = g.custom("float r = length(UV - 0.5) * 2.0; float soft = pow(saturate(1.0 - r), 1.6);"
+                  " float lump = 0.85 + 0.15 * sin(UV.x * 17.0) * sin(UV.y * 13.0); return saturate(A * soft * lump * Strength);",
+                  [("UV", uv), ("A", pc, "A"), ("Strength", g.scalar("Strength", 1.0))], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Opacity")
+    MEL.connect_material_property(op, "", MP.MP_OPACITY)
+    base = g.custom("return C.rgb * Tint.rgb;", [("C", pc), ("Tint", g.vector("Tint", (0.78, 0.78, 0.8)))], description="Base")
+    MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+
+
+def build_cloud_shadow():
+    """Drifting cloud shadows as the sun's light function: soft patches a few tiles across, moving with the wind.
+    Cheap and the same on every preset; the game sets Scale, Coverage, Strength and Wind on a dynamic instance."""
+    g = Graph(MATS, "M_TileCloudShadow")
+    m = g.mat
+    m.set_editor_property("material_domain", unreal.MaterialDomain.MD_LIGHT_FUNCTION)
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
+    t = g.node(unreal.MaterialExpressionTime)
+    code = ("float2 p = P.xy / (Scale * 100.0) + Wind.xy * Tm * 0.01;"
+            " float n = 0.0, a = 0.55, f = 1.0;"
+            " [unroll] for (int i = 0; i < 4; ++i) {"
+            "   float2 q = p * f; float2 c = floor(q); float2 u = frac(q); u = u * u * (3.0 - 2.0 * u);"
+            "   float h00 = frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453);"
+            "   float h10 = frac(sin(dot(c + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);"
+            "   float h01 = frac(sin(dot(c + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);"
+            "   float h11 = frac(sin(dot(c + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);"
+            "   n += a * lerp(lerp(h00, h10, u.x), lerp(h01, h11, u.x), u.y); a *= 0.5; f *= 2.03; }"
+            " float cloud = smoothstep(1.0 - Coverage - Softness, 1.0 - Coverage + Softness, n);"
+            " return 1.0 - Strength * cloud;")
+    c = g.custom(code, [("P", wp), ("Tm", t), ("Scale", g.scalar("Scale", 220.0)), ("Wind", g.vector("Wind", (1.0, 0.4, 0.0))),
+                        ("Coverage", g.scalar("Coverage", 0.38)), ("Softness", g.scalar("Softness", 0.12)), ("Strength", g.scalar("Strength", 0.45))],
+                 output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="CloudShadow")
+    MEL.connect_material_property(c, "", MP.MP_EMISSIVE_COLOR)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
 
@@ -253,6 +313,8 @@ def slot_instance(slot, factors, st):
         vectors["TexInvMean"] = tuple(1.0 / max(c, 1e-3) for c in st[tex_name])
         scalars.update({"TexMetres": metres, "TexAmount": amount})
         switches["WorldProjected"] = world
+    if slot.startswith("fo_leaf") or slot.startswith("fo_needle"):
+        scalars["InstanceHue"] = 1.0
     set_params(mi, scalars, vectors, textures, switches)
     return mi
 
@@ -343,7 +405,13 @@ def main(args):
         build_water_master()
         log("built M_TileWater")
     land = instance("MI_Land", load(f"{MATS}/M_TileLand"))
-    set_params(land, {"Detail": 1.8}, {"Tint": (0.95, 1.0, 0.86)})
+    set_params(land, {}, {"Tint": (1.0, 1.0, 1.0)})
+    if masters or not EAL.does_asset_exist(f"{MATS}/M_TileSteamSprite"):
+        build_steam_sprite()
+        log("built M_TileSteamSprite")
+    if masters or not EAL.does_asset_exist(f"{MATS}/M_TileCloudShadow"):
+        build_cloud_shadow()
+        log("built M_TileCloudShadow")
     if masters or not EAL.does_asset_exist(f"{MATS}/M_TileSteam"):
         build_steam_master()
         log("built M_TileSteam")

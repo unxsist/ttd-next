@@ -258,8 +258,13 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		TArray<FVector>& P = bStone ? XPos : Pos; TArray<FVector>& Nn = bStone ? XNrm : Nrm; TArray<FVector2D>& U = bStone ? XUv : Uv;
 		TArray<FColor>& Cl = bStone ? XCol : Col; TArray<int32>& I = bStone ? XIdx : Idx;
 		const int32 Base = P.Num();
-		P.Append({ A, B, C, D });
-		const FVector N = Out.GetSafeNormal();
+		// Foundations (art helper): a battered retaining wall, its foot stepped out by part of its height, so it catches
+		// the sky's light and reads as a low wall instead of a dark slab. The map's edge stays plumb.
+		const double Batter = bStone ? FWbTune::Get().F(TEXT("wall.batter"), 0.35f) : 0.0;
+		const FVector O = Out.GetSafeNormal();
+		const FVector Cb = C + O * Batter * FMath::Max(0.0, B.Z - C.Z), Db = D + O * Batter * FMath::Max(0.0, A.Z - D.Z);
+		P.Append({ A, B, Cb, Db });
+		const FVector N = (O + FVector::UpVector * Batter).GetSafeNormal();
 		Nn.Append({ N, N, N, N });
 		U.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1) });
 		Cl.Append({ Cw, Cw, Cw, Cw });
@@ -341,8 +346,22 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				WPos.Append({ A, B, C, D });
 				WNrm.Append({ FVector::UpVector, FVector::UpVector, FVector::UpVector, FVector::UpVector });
 				WUv.Append({ FVector2D(X, Y), FVector2D(X + 1, Y), FVector2D(X + 1, Y + 1), FVector2D(X, Y + 1) });
-				const FColor Wc(255, 255, 255, 255);
-				WCol.Append({ Wc, Wc, Wc, Wc });
+				// Openness per corner (art helper): how far the nearest land is, for the water's deeper colour offshore.
+				auto Open = [&](int32 Px, int32 Py)
+				{
+					double Best = 4.0;
+					for (int32 dy = -4; dy < 4; ++dy)
+					{
+						for (int32 dx = -4; dx < 4; ++dx)
+						{
+							const int32 Tx = Px + dx, Ty = Py + dy;
+							if (Tx < 0 || Ty < 0 || Tx >= W || Ty >= H || Game->Core().tile(Tx, Ty).water) { continue; }
+							Best = FMath::Min(Best, FVector2D(Tx + 0.5 - Px, Ty + 0.5 - Py).Size() - 0.5);
+						}
+					}
+					return FColor(uint8(FMath::Clamp((Best - 0.3) / 3.0, 0.0, 1.0) * 255.0), 255, 255, 255);
+				};
+				WCol.Append({ Open(X, Y), Open(X + 1, Y), Open(X + 1, Y + 1), Open(X, Y + 1) });
 				// A, B, C run west to east then north: clockwise from above in Unreal's axes is (A, B, C) with
 				// (B - A) x (C - A) = +Z; keep that order.
 				const FVector N = FVector::CrossProduct(B - A, C - A);
@@ -400,6 +419,7 @@ void AWbLand::BuildTrees(int32 Bx, int32 By)
 	static const TCHAR* Names[TreeMeshes] = { TEXT("tree_oak_s"), TEXT("tree_oak_l"), TEXT("tree_lime_s"), TEXT("tree_lime_l"),
 		TEXT("tree_birch_s"), TEXT("tree_birch_l"), TEXT("tree_spruce_s"), TEXT("tree_spruce_l") };
 	TArray<FTransform> Xf[TreeMeshes];
+	TArray<float> Hue[TreeMeshes];
 	const int32 X0 = Bx * TreeBlock, Y0 = By * TreeBlock, X1 = FMath::Min(X0 + TreeBlock, W), Y1 = FMath::Min(Y0 + TreeBlock, H);
 	for (int32 Y = Y0; Y < Y1; ++Y)
 	{
@@ -409,19 +429,36 @@ void AWbLand::BuildTrees(int32 Bx, int32 By)
 			if (T.trees == 0 || T.water) { continue; }
 			int32 h[4];
 			DrawnCorners(X, Y, h);
-			// Looks only: where in the tile each tree stands, its size and turn come from the tile's own number.
+			// Looks only (art helper): each tree's spot, kind, size, turn and hue come from the tile's own number. Spots
+			// are scattered over the tile with a little room between them (no lattice); a wood mixes its neighbour kinds.
 			const uint32 Seed = Hash(uint32(X) * 73856093u ^ uint32(Y) * 19349663u);
-			static const FVector2D Spots[4] = { FVector2D(0.28, 0.30), FVector2D(0.72, 0.36), FVector2D(0.34, 0.74), FVector2D(0.70, 0.72) };
+			FVector2D Placed[4];
+			int32 NumPlaced = 0;
 			for (int32 k = 0; k < FMath::Min<int32>(T.trees, 4); ++k)
 			{
-				const uint32 R = Hash(Seed + k * 977u);
-				const double U = Spots[k].X + ((R & 255) / 255.0 - 0.5) * 0.22, V = Spots[k].Y + (((R >> 8) & 255) / 255.0 - 0.5) * 0.22;
+				uint32 R = Hash(Seed + k * 977u);
+				FVector2D Spot(0.5, 0.5);
+				for (int32 Try = 0; Try < 8; ++Try)
+				{
+					const uint32 Q = Hash(R + Try * 7919u);
+					Spot = FVector2D(0.06 + (Q & 1023) / 1023.0 * 0.88, 0.06 + ((Q >> 10) & 1023) / 1023.0 * 0.88);
+					bool bFree = true;
+					for (int32 j = 0; j < NumPlaced; ++j) { if (FVector2D::Distance(Spot, Placed[j]) < 0.3) { bFree = false; break; } }
+					if (bFree) { break; }
+				}
+				Placed[NumPlaced++] = Spot;
+				const double U = Spot.X, V = Spot.Y;
 				const double Lv = TileHeight(h, U, V);
-				const int32 Kind = FMath::Clamp<int32>(T.tree_kind, 0, 3);
-				const bool bLarge = ((R >> 16) & 3) != 0;
+				int32 Kind = FMath::Clamp<int32>(T.tree_kind, 0, 3);
+				const uint32 Mix = (R >> 24) & 15;
+				if (Kind < 3 && Mix < 5) { Kind = (Kind + 1 + (Mix & 1)) % 3; }
+				else if (Kind == 3 && Mix < 2) { Kind = 2; }
+				else if (Kind < 3 && Mix == 15) { Kind = 3; }
+				const bool bLarge = ((R >> 16) & 7) > 2;
 				const int32 Mesh = Kind * 2 + (bLarge ? 1 : 0);
-				const float S = 0.85f + ((R >> 20) & 255) / 255.0f * 0.30f;
+				const float S = 0.72f + ((R >> 20) & 255) / 255.0f * 0.5f;
 				Xf[Mesh].Add(FTransform(FRotator(0.0, (R >> 4) % 360, 0.0), FVector((X + U) * Wb::TileUU, -(Y + V) * Wb::TileUU, Lv * Wb::LevelUU), FVector(S)));
+				Hue[Mesh].Add(((R >> 8) & 255) / 127.5f - 1.0f);
 			}
 		}
 	}
@@ -436,9 +473,14 @@ void AWbLand::BuildTrees(int32 Bx, int32 By)
 			Comp->SetStaticMesh(Game->Assets().Mesh(Names[m]));
 			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Comp->SetCastShadow(true);
+			Comp->NumCustomDataFloats = 1;
 			Comp->RegisterComponent();
 		}
 		Comp->ClearInstances();
-		if (Xf[m].Num() > 0) { Comp->AddInstances(Xf[m], false, false, false); }
+		if (Xf[m].Num() > 0)
+		{
+			Comp->AddInstances(Xf[m], false, false, false);
+			for (int32 i = 0; i < Hue[m].Num(); ++i) { Comp->SetCustomDataValue(i, 0, Hue[m][i], i == Hue[m].Num() - 1); }
+		}
 	}
 }

@@ -25,9 +25,9 @@ from lib import compat  # noqa: E402
 
 KINDS = {
     #          height, trunk h, trunk r, crown centre, crown radii (x, y, z), clumps, clump r, leaf colour (sRGB), slot
-    "oak":   dict(H=11.0, th=0.30, tr=0.040, cc=0.60, cr=(0.44, 0.40, 0.31), n=120, clr=(0.06, 0.095), col=(0.28, 0.39, 0.16), bark="fo_bark", slot="fo_leaf", limbs=5),
-    "lime":  dict(H=12.0, th=0.22, tr=0.032, cc=0.58, cr=(0.29, 0.29, 0.40), n=130, clr=(0.05, 0.08), col=(0.33, 0.46, 0.18), bark="fo_bark", slot="fo_leaf", limbs=4),
-    "birch": dict(H=11.0, th=0.34, tr=0.020, cc=0.64, cr=(0.20, 0.19, 0.34), n=100, clr=(0.04, 0.062), col=(0.42, 0.52, 0.21), bark="fo_bark_birch", slot="fo_leaf", limbs=4),
+    "oak":   dict(H=11.0, th=0.30, tr=0.040, cc=0.60, cr=(0.44, 0.40, 0.31), n=34, clr=(0.09, 0.14), col=(0.28, 0.39, 0.16), bark="fo_bark", slot="fo_leaf_oak", limbs=5),
+    "lime":  dict(H=12.0, th=0.22, tr=0.032, cc=0.58, cr=(0.29, 0.29, 0.40), n=40, clr=(0.08, 0.12), col=(0.33, 0.46, 0.18), bark="fo_bark", slot="fo_leaf_lime", limbs=4),
+    "birch": dict(H=11.0, th=0.34, tr=0.020, cc=0.64, cr=(0.20, 0.19, 0.34), n=36, clr=(0.06, 0.09), col=(0.42, 0.52, 0.21), bark="fo_bark_birch", slot="fo_leaf_birch", limbs=4),
     "spruce": dict(H=12.0, th=0.10, tr=0.022, col=(0.17, 0.28, 0.17), bark="fo_bark", slot="fo_needle"),
 }
 SIZES = {"l": 0.82, "s": 0.5}
@@ -84,20 +84,29 @@ def crown_mesh(kind, scale, seed, voxel):
     else:
         cr = np.array(p["cr"]) * H
         cc = np.array([0, 0, p["cc"] * H])
-        # a full core so the crown has no holes; the clumps make its surface
-        core = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
-        for v in core["verts"]:
-            v.co = Vector((v.co.x * cr[0] * 0.78, v.co.y * cr[1] * 0.78, cc[2] + v.co.z * cr[2] * 0.74))
-        for i in range(p["n"]):
+        # a few broad lobes give the crown its irregular outline; many small, shallow clumps on their surface give it a
+        # fine leafy relief (no deep pits between big balls, no plain blob)
+        lobes = []
+        for j in range(5):
+            off = np.array([rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(-0.15, 0.25)]) * cr
+            rr = cr * np.array([rng.uniform(0.62, 0.78), rng.uniform(0.62, 0.78), rng.uniform(0.6, 0.75)])
+            core = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1.0)
+            for v in core["verts"]:
+                v.co = Vector((cc[0] + off[0] + v.co.x * rr[0], cc[1] + off[1] + v.co.y * rr[1], cc[2] + off[2] + v.co.z * rr[2]))
+            lobes.append((cc + off, rr))
+            centres.append(tuple(cc + off))
+            tints.append(rng.uniform(0.92, 1.08))
+        for i in range(p["n"] * 2):
+            lc, lr = lobes[int(rng.integers(0, len(lobes)))]
             d = rng.normal(size=3)
             d /= np.linalg.norm(d)
-            rad = 0.78 + 0.24 * rng.uniform() ** 0.5
-            c = cc + d * cr * rad
-            c[0] += rng.uniform(-0.04, 0.04) * H
-            r = rng.uniform(*p["clr"]) * H
-            icosphere(bm, c, r, rng, squash=0.85)
+            if d[2] < -0.5:
+                d[2] = -d[2] * 0.3
+            c = lc + d * lr * rng.uniform(0.95, 1.06)
+            r = rng.uniform(0.065, 0.095) * H
+            icosphere(bm, c, r, rng, subdiv=1, squash=0.9)
             centres.append(tuple(c))
-            tints.append(rng.uniform(0.86, 1.12))
+            tints.append(rng.uniform(0.9, 1.1))
     me = bpy.data.meshes.new("crown")
     bm.to_mesh(me)
     bm.free()
@@ -110,9 +119,9 @@ def crown_mesh(kind, scale, seed, voxel):
     # a fine leafy displacement along the normals
     me = ob.data
     me.update()
-    amp = 0.11 * scale if kind != "spruce" else 0.05 * scale
+    amp = 0.035 * scale if kind != "spruce" else 0.05 * scale
     for v in me.vertices:
-        q = v.co * (1.0 / (0.32 * max(scale, 0.6)))
+        q = v.co * (1.0 / (0.5 * max(scale, 0.6)))
         v.co += v.normal * (noise.noise(q) * amp + noise.noise(q * 2.7) * amp * 0.4)
     return ob, np.array(centres), np.array(tints), H
 
@@ -136,10 +145,12 @@ def crown_geo(ob, kind, centres, tints, H, g):
     d = ((co[:, None, :] - centres[None, :, :]) ** 2).sum(-1)
     near = d.argmin(1)
     tint = tints[near]
+    hues = np.sin(np.arange(len(centres)) * 12.9898) * 0.9
     t = (co[:, 2] - z0) / max(z1 - z0, 1e-3)
     radial = np.linalg.norm(co[:, :2], axis=1) / max(np.linalg.norm(co[:, :2], axis=1).max(), 1e-3)
-    shade = (0.62 + 0.55 * t ** 1.3) * (0.82 + 0.22 * radial) * (0.84 + 0.3 * np.clip(nz, -0.3, 1.0)) * tint
-    warm = 1.0 + 0.1 * (t - 0.4)
+    shade = (0.70 + 0.42 * t ** 1.2) * (0.86 + 0.18 * radial) * (0.88 + 0.22 * np.clip(nz, -0.3, 1.0)) * tint
+    hue = hues[near]
+    warm = (1.0 + 0.08 * (t - 0.4)) * (1.0 + 0.12 * hue)
     slot = KINDS[kind]["slot"]
     ids = [g.vert(c) for c in co]
     for poly in me.polygons:

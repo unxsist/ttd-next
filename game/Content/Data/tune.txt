@@ -1,5 +1,5 @@
 # Look and feel numbers for step 1a (WbTune.h). "key = value"; a colour is three numbers. Overrides per run: -tune=<file>.
-# The art helper owns the light and look (sun.*, sky.*, cloud.*, fog.*, exposure.*, post.*, land.smooth, steam.*); the game helper the rest.
+# The art helper owns the light and look (sun.*, sky.*, cloud.*, fog.*, exposure.*, post.*, land.smooth, wall.batter, steam.*); the game helper the rest.
 
 # camera (docs/steps/1a section 10)
 cam.fov = 18
@@ -12,27 +12,37 @@ cam.ease = 16
 sun.elevation = 46
 sun.yaw = -10
 sun.lux = 10
-sun.angle = 1.2
-sun.color = 1.0 0.95 0.88
-sky.intensity = 0.85
-exposure.bias = -0.75
+sun.angle = 2.2
+sun.color = 1.0 0.93 0.82
+sky.intensity = 1.4
+exposure.bias = -0.6
 cloud.enabled = 1
-cloud.coverage = -0.15
+cloud.coverage = -0.1
 cloud.density = 0.008
 cloud.scale = 256
 cloud.bottom_km = 7
 cloud.height_km = 3
-cloud.shadow = 0.55
+cloud.shadow = 0.45
+cloud.shadows = 1
+cloud.shadow_scale_m = 220
+cloud.shadow_coverage = 0.38
+cloud.shadow_softness = 0.12
+cloud.shadow_wind = 1.0 0.4 0
 cloud.wind = 1.0 0.4 0.5
-cloud.wind_speed = 0.33
-fog.density = 0.0006
+cloud.wind_speed = 0.5
+fog.density = 0.00012
 fog.start = 200000
-post.contrast = 1.08
-post.saturation = 1.06
+sky.aerial_scale = 0.15
+sky.fog_contribution = 0.3
+post.ao = 0.45
+post.contrast = 0.94
+post.saturation = 0.95
 post.vignette = 0.12
 post.bloom = 0.12
 # the land's light softened over its facets (0 hard, 1 round)
-land.smooth = 0.85
+land.smooth = 0.12
+# foundation walls lean back by this part of their height
+wall.batter = 0.35
 # steam from the chimney (drawing only)
 steam.rate_idle = 3
 steam.rate_run = 16

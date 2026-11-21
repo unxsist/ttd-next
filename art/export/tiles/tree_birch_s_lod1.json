@@ -4,24 +4,24 @@
  "tris": 1668,
  "bounds_m": {
   "min": [
-   -1.4783,
-   -1.167,
+   -1.3851,
+   -1.4196,
    -0.3
   ],
   "max": [
-   1.5294,
-   1.2652,
-   5.5015
+   1.316,
+   1.2348,
+   5.3056
   ]
  },
  "slots": [
-  "fo_leaf",
+  "fo_leaf_birch",
   "fo_bark_birch",
   "fo_bark"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "height_m": 5.5,
- "crown_radius_m": 1.53,
+ "height_m": 5.31,
+ "crown_radius_m": 1.42,
  "lod": 1,
  "origin": "foot of the trunk on the ground"
 }

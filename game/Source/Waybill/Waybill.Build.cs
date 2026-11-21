@@ -16,6 +16,6 @@ public class Waybill : ModuleRules
 		});
 		// The interface rasterises its own glyphs at quarter-pixel offsets (Ui/WbUiGlyphs.cpp).
 		AddEngineThirdPartyPrivateStaticDependencies(Target, "FreeType2", "UElibPNG", "zlib");
-		PrivateDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "ImageWrapper", "AssetRegistry" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "ImageWrapper", "AssetRegistry", "Niagara" });
 	}
 }

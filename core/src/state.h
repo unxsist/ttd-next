@@ -75,8 +75,7 @@ struct Train {
   uint8_t lost = 0;          // no track leads to its destination
   uint32_t stops = 0;        // stations stopped at
   uint32_t travelled = 0;    // track units run (wraps), for wheels
-  // not saved: the network version its route was last checked against (see State::net_version)
-  uint32_t route_ver = 0;
+  uint64_t route_net = 0;    // State::net_hash when it was last found lost (a lost train checks again when it changes)
 };
 
 // Undo entries swap: applying one exchanges the stored values with the current ones, so the same entry undoes and
@@ -94,9 +93,12 @@ struct UndoEntry {
   struct OrderList {
     std::vector<Order> orders;
     int32_t cur = 0;
+    uint32_t send_depot = 0;
+    uint8_t lost = 0;
   };
   std::vector<std::pair<uint32_t, OrderList>> orders;  // a train's whole order list (removing a station or depot)
   uint32_t next_station = 0, next_depot = 0;
+  uint32_t depot_seq = 0;  // non-zero: the new value of State::depot_seq
   Outcome outcome;  // what the command did (for its description)
 };
 
@@ -128,8 +130,9 @@ struct State {
   std::vector<uint32_t> over_x, over_y;  // bridge id over each tile along each axis
   std::vector<uint8_t> under;            // number of tunnels passing under each tile
   std::map<uint32_t, std::vector<uint32_t>> station_tiles;  // station id -> its tile indices, sorted
-  // Bumped whenever track, stations or depots change (not saved: after load every train checks its route again).
-  uint32_t net_version = 1;
+  // A hash of the track network (every tile's pieces and structure, XORed): undo restores it exactly. Not saved:
+  // worked out again on load (rebuild_caches).
+  uint64_t net_hash = 0;
   // route search statistics (not saved; for the cost test)
   uint64_t route_searches = 0, route_steps = 0, route_max_steps = 0;
 
@@ -209,8 +212,62 @@ bool any_train_on(const State& s, TileXY t, Piece p);
 bool any_train_on_tile(const State& s, TileXY t);
 bool any_train_in_wormhole(const State& s, TileXY head);
 
+// finding the way (route.cpp, docs/rules/09-orders-and-routes.md)
+struct Goal {
+  uint8_t kind = 0;  // 0 none, 1 a station, 2 a depot, 3 any depot
+  uint32_t id = 0;
+  TileXY lo, hi;     // the destination's tiles' bounding box (kinds 1, 2)
+};
+Goal train_goal(const State& s, const Train& tr);
+struct RouteStart {
+  Seg seg;
+  int64_t g = 0;  // cost so far, including this seg
+  int first = 0;  // which choice it stands for
+};
+struct RouteResult {
+  bool found = false;
+  int64_t cost = 0;
+  int first = -1;    // the start that leads there
+  int closest = -1;  // not found: the start whose search came closest
+  uint32_t depot = 0;  // kind 3: the depot found
+  uint64_t steps = 0;
+};
+RouteResult route_search(const State& s, const std::vector<RouteStart>& starts, const Goal& goal);
+bool seg_at_goal(const State& s, const Seg& g, const Goal& goal);
+int64_t joint_penalty(const State& s, const Seg& a, const Seg& b, const Goal& goal);
+uint64_t net_contrib(uint32_t ti, const TileData& d);
+
+// trains (trains.cpp, more)
+void reverse_train(const State& s, Train& tr);
+// The way to the train's destination, ahead and behind: sets `lost`, turns round when allow_reverse and behind is
+// shorter, drops the route ahead so it is chosen again. Returns the search steps.
+uint64_t check_route(const State& s, Train& tr, bool allow_reverse);
+// The seg the train's tail is on (reversed: pointing away from the train) and the cost of reaching its end.
+bool tail_start(const State& s, const Train& tr, Seg& out);
+// A train inside a depot comes out: its path from the inside to the doors.
+void leave_depot(const State& s, Train& tr);
+void advance_order(Train& tr);
+
 // commands (commands.cpp): plan a command against the state; apply a plan.
 Outcome plan_command(const State& s, const Command& cmd, UndoEntry* entry);
+bool is_undo_step(const Command& cmd);
+// stations.cpp
+Outcome plan_build_station(const State& s, const BuildStation& c, UndoEntry* e);
+Outcome plan_remove_station(const State& s, const RemoveStation& c, UndoEntry* e);
+Outcome plan_build_depot(const State& s, const BuildDepot& c, UndoEntry* e);
+Outcome plan_remove_depot(const State& s, const RemoveDepot& c, UndoEntry* e);
+Outcome plan_rename_station(const State& s, const RenameStation& c, UndoEntry* e);
+// orders.cpp
+Outcome plan_buy_vehicle(const State& s, const BuyVehicle& c, UndoEntry* e);
+Outcome plan_sell_vehicle(const State& s, const SellVehicle& c, UndoEntry* e);
+Outcome plan_clone_train(const State& s, const CloneTrain& c, UndoEntry* e);
+Outcome plan_start_stop(const State& s, const StartStopTrain& c, UndoEntry* e);
+Outcome plan_turn_round(const State& s, const TurnRound& c, UndoEntry* e);
+Outcome plan_send_to_depot(const State& s, const SendToDepot& c, UndoEntry* e);
+Outcome plan_add_order(const State& s, const AddOrder& c, UndoEntry* e);
+Outcome plan_remove_order(const State& s, const RemoveOrder& c, UndoEntry* e);
+Outcome plan_skip_order(const State& s, const SkipOrder& c, UndoEntry* e);
+Outcome plan_set_non_stop(const State& s, const SetOrderNonStop& c, UndoEntry* e);
 void apply_entry(State& s, UndoEntry& e);  // swap
 
 }  // namespace wb::detail

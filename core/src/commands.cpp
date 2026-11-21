@@ -104,6 +104,8 @@ Reason check_build_piece(const State& s, TileXY t, Piece p) {
   const TileData& d = s.td(t);
   if (d.structure == Structure::BridgeHead) return has_piece(d.pieces, p) ? Reason::NothingToBuild : Reason::BridgeInWay;
   if (d.structure == Structure::TunnelMouth) return has_piece(d.pieces, p) ? Reason::NothingToBuild : Reason::TunnelInWay;
+  if (d.structure == Structure::Station) return has_piece(d.pieces, p) ? Reason::NothingToBuild : Reason::StationInWay;
+  if (d.structure == Structure::Depot) return Reason::DepotInWay;
   if (has_piece(d.pieces, p)) return Reason::NothingToBuild;
   if (s.is_water(t)) return Reason::OnWater;
   const int ha = s.eh(t, piece_from(p)), hb = s.eh(t, piece_to(p));
@@ -238,6 +240,14 @@ Outcome plan_terraform(const State& s, const Terraform& c, UndoEntry* e) {
         }
         if (d.structure == Structure::TunnelMouth) {
           why = Reason::TunnelInWay;
+          break;
+        }
+        if (d.structure == Structure::Station) {
+          why = Reason::StationInWay;
+          break;
+        }
+        if (d.structure == Structure::Depot) {
+          why = Reason::DepotInWay;
           break;
         }
         if (d.pieces) {
@@ -435,6 +445,8 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
     const TileData& d = s.td(h);
     if (d.structure == Structure::BridgeHead) return refused_at(Reason::BridgeInWay, h);
     if (d.structure == Structure::TunnelMouth) return refused_at(Reason::TunnelInWay, h);
+    if (d.structure == Structure::Station) return refused_at(Reason::StationInWay, h);
+    if (d.structure == Structure::Depot) return refused_at(Reason::DepotInWay, h);
     if (d.pieces) return refused_at(Reason::TrackInWay, h);
     if (deck_over(s, h) != 99) return refused_at(Reason::BridgeInWay, h);
   }
@@ -445,6 +457,8 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
     if (max_corner(s, t, none) > deck - 1) return refused_at(Reason::BridgeLandTooHigh, t);
     const TileData& d = s.td(t);
     if (d.structure == Structure::BridgeHead) return refused_at(Reason::BridgeCrossing, t);
+    if (d.structure == Structure::Station) return refused_at(Reason::StationInWay, t);
+    if (d.structure == Structure::Depot) return refused_at(Reason::DepotInWay, t);
     const uint32_t i = s.ti(t);
     if ((axis == Axis::X ? s.over_x[i] : s.over_y[i]) != 0) return refused_at(Reason::BridgeCrossing, t);
     const uint32_t other = axis == Axis::X ? s.over_y[i] : s.over_x[i];
@@ -536,6 +550,8 @@ Outcome plan_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
     const TileData& d = s.td(t);
     if (d.structure == Structure::BridgeHead) return Reason::BridgeInWay;
     if (d.structure == Structure::TunnelMouth) return Reason::TunnelInWay;
+    if (d.structure == Structure::Station) return Reason::StationInWay;
+    if (d.structure == Structure::Depot) return Reason::DepotInWay;
     if (d.pieces) return Reason::TrackInWay;
     return Reason::None;
   };
@@ -670,19 +686,50 @@ Outcome plan_remove_train(const State& s, const RemoveTrain& c, UndoEntry* e) {
 
 // ---- undo / redo ----
 
-// Would applying entry e take track or a structure from under a train?
-bool entry_blocked_by_train(const State& s, const UndoEntry& en) {
+// Would applying entry e take track or a structure from under or around a train, or remove a station or depot that
+// orders name? Reason::None if not.
+Reason entry_blocked(const State& s, const UndoEntry& en) {
   for (const auto& [ti, nd] : en.tiles) {
     const TileData& cur = s.tiles[ti];
     const TileXY t = s.txy(ti);
     const PieceMask gone = PieceMask(cur.pieces & ~nd.pieces);
     for (int p = 0; p < kPieceCount; ++p)
-      if (has_piece(gone, Piece(p)) && any_train_on(s, t, Piece(p))) return true;
-    if (cur.structure != Structure::None && (nd.structure != cur.structure || nd.structure_id != cur.structure_id) &&
-        any_train_on_tile(s, t))
-      return true;
+      if (has_piece(gone, Piece(p)) && any_train_on(s, t, Piece(p))) return Reason::TrainInWay;
+    if ((nd.structure != cur.structure || nd.structure_id != cur.structure_id) && any_train_on_tile(s, t))
+      return Reason::TrainInWay;
   }
-  return false;
+  auto orders_after = [&](const Train& tr, std::vector<Order> const*& list, uint32_t& send) {
+    list = &tr.orders;
+    send = tr.send_depot;
+    for (const auto& [id, ol] : en.orders)
+      if (id == tr.id) {
+        list = &ol.orders;
+        send = ol.send_depot;
+      }
+  };
+  for (const auto& [id, d] : en.depots) {
+    if (d || !s.find_depot(id)) continue;  // only removals
+    for (const Train& tr : s.trains) {
+      if (tr.depot == id) return Reason::VehiclesInDepot;
+      const std::vector<Order>* list;
+      uint32_t send;
+      orders_after(tr, list, send);
+      if (send == id) return Reason::StationInOrders;
+      for (const Order& o : *list)
+        if (o.kind == OrderKind::Depot && o.target == id) return Reason::StationInOrders;
+    }
+  }
+  for (const auto& [id, st] : en.stations) {
+    if (st || !s.find_station(id)) continue;
+    for (const Train& tr : s.trains) {
+      const std::vector<Order>* list;
+      uint32_t send;
+      orders_after(tr, list, send);
+      for (const Order& o : *list)
+        if (o.kind == OrderKind::Station && o.target == id) return Reason::StationInOrders;
+    }
+  }
+  return Reason::None;
 }
 
 Outcome describe_entry(const UndoEntry& en, bool undoing) {
@@ -697,6 +744,9 @@ Outcome describe_entry(const UndoEntry& en, bool undoing) {
     std::swap(o.bridges_added, o.bridges_removed);
     std::swap(o.tunnels_added, o.tunnels_removed);
     std::swap(o.trains_added, o.trains_removed);
+    std::swap(o.platforms_added, o.platforms_removed);
+    std::swap(o.depots_added, o.depots_removed);
+    std::swap(o.stations_added, o.stations_removed);
     for (PointMove& m : o.points_moved) std::swap(m.from, m.to);
     o.trees_cleared.clear();
     o.foundations_added.clear();
@@ -716,6 +766,21 @@ Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
   if (auto* c = std::get_if<RemoveTunnel>(&cmd)) return plan_remove_tunnel(s, *c, e);
   if (auto* c = std::get_if<PlaceTrain>(&cmd)) return plan_place_train(s, *c, e);
   if (auto* c = std::get_if<RemoveTrain>(&cmd)) return plan_remove_train(s, *c, e);
+  if (auto* c = std::get_if<BuildStation>(&cmd)) return plan_build_station(s, *c, e);
+  if (auto* c = std::get_if<RemoveStation>(&cmd)) return plan_remove_station(s, *c, e);
+  if (auto* c = std::get_if<BuildDepot>(&cmd)) return plan_build_depot(s, *c, e);
+  if (auto* c = std::get_if<RemoveDepot>(&cmd)) return plan_remove_depot(s, *c, e);
+  if (auto* c = std::get_if<RenameStation>(&cmd)) return plan_rename_station(s, *c, e);
+  if (auto* c = std::get_if<BuyVehicle>(&cmd)) return plan_buy_vehicle(s, *c, e);
+  if (auto* c = std::get_if<SellVehicle>(&cmd)) return plan_sell_vehicle(s, *c, e);
+  if (auto* c = std::get_if<CloneTrain>(&cmd)) return plan_clone_train(s, *c, e);
+  if (auto* c = std::get_if<StartStopTrain>(&cmd)) return plan_start_stop(s, *c, e);
+  if (auto* c = std::get_if<TurnRound>(&cmd)) return plan_turn_round(s, *c, e);
+  if (auto* c = std::get_if<SendToDepot>(&cmd)) return plan_send_to_depot(s, *c, e);
+  if (auto* c = std::get_if<AddOrder>(&cmd)) return plan_add_order(s, *c, e);
+  if (auto* c = std::get_if<RemoveOrder>(&cmd)) return plan_remove_order(s, *c, e);
+  if (auto* c = std::get_if<SkipOrder>(&cmd)) return plan_skip_order(s, *c, e);
+  if (auto* c = std::get_if<SetOrderNonStop>(&cmd)) return plan_set_non_stop(s, *c, e);
   if (std::get_if<SetSettings>(&cmd)) {
     Outcome o;
     o.ok = true;
@@ -725,10 +790,20 @@ Outcome plan_command(const State& s, const Command& cmd, UndoEntry* e) {
   if (undoing || std::get_if<Redo>(&cmd)) {
     const std::vector<UndoEntry>& stack = undoing ? s.undo : s.redo;
     if (stack.empty()) return refused(undoing ? Reason::NothingToUndo : Reason::NothingToRedo);
-    if (entry_blocked_by_train(s, stack.back())) return refused(Reason::TrainInWay);
+    if (Reason r = entry_blocked(s, stack.back()); r != Reason::None) return refused(r);
     return describe_entry(stack.back(), undoing);
   }
   return refused(Reason::BadCommand);
+}
+
+bool is_undo_step(const Command& cmd) {
+  return std::holds_alternative<Terraform>(cmd) || std::holds_alternative<BuildTrack>(cmd) ||
+         std::holds_alternative<RemoveTrack>(cmd) || std::holds_alternative<BuildBridge>(cmd) ||
+         std::holds_alternative<RemoveBridge>(cmd) || std::holds_alternative<BuildTunnel>(cmd) ||
+         std::holds_alternative<RemoveTunnel>(cmd) || std::holds_alternative<PlaceTrain>(cmd) ||
+         std::holds_alternative<RemoveTrain>(cmd) || std::holds_alternative<BuildStation>(cmd) ||
+         std::holds_alternative<RemoveStation>(cmd) || std::holds_alternative<BuildDepot>(cmd) ||
+         std::holds_alternative<RemoveDepot>(cmd);
 }
 
 // ---- applying (swap) ----
@@ -767,9 +842,34 @@ void apply_entry(State& s, UndoEntry& e) {
     s.mark_point(pi);
   }
   for (auto& [ti, d] : e.tiles) {
+    s.net_hash ^= net_contrib(ti, s.tiles[ti]) ^ net_contrib(ti, d);
+    // the station tile lists
+    const TileData& before = s.tiles[ti];
+    if (before.structure == Structure::Station) {
+      std::vector<uint32_t>& v = s.station_tiles[before.structure_id];
+      v.erase(std::remove(v.begin(), v.end(), ti), v.end());
+      if (v.empty()) s.station_tiles.erase(before.structure_id);
+    }
+    if (d.structure == Structure::Station) {
+      std::vector<uint32_t>& v = s.station_tiles[d.structure_id];
+      v.insert(std::lower_bound(v.begin(), v.end(), ti), ti);
+    }
     std::swap(s.tiles[ti], d);
     s.mark_tile(ti);
   }
+  for (auto& [id, st] : e.stations) swap_record(s.stations, id, st);
+  for (auto& [id, dp] : e.depots) swap_record(s.depots, id, dp);
+  for (auto& [id, ol] : e.orders) {
+    Train* tr = s.find_train(id);
+    if (!tr) continue;
+    std::swap(tr->orders, ol.orders);
+    std::swap(tr->cur, ol.cur);
+    std::swap(tr->send_depot, ol.send_depot);
+    std::swap(tr->lost, ol.lost);
+  }
+  if (e.next_station) std::swap(s.next_station, e.next_station);
+  if (e.next_depot) std::swap(s.next_depot, e.next_depot);
+  if (e.depot_seq) std::swap(s.depot_seq, e.depot_seq);
   bool structures = false;
   for (auto& [id, b] : e.bridges) {
     if (b) mark_structure(s, *b);

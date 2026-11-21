@@ -6,6 +6,9 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 AWbSky::AWbSky()
 {
@@ -26,6 +29,8 @@ AWbSky::AWbSky()
 	Post = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Post"));
 	Post->SetupAttachment(RootComponent);
 	Post->bUnbound = true;
+	Cloud = CreateDefaultSubobject<UVolumetricCloudComponent>(TEXT("Cloud"));
+	Cloud->SetupAttachment(RootComponent);
 }
 
 void AWbSky::Apply()
@@ -40,6 +45,35 @@ void AWbSky::Apply()
 	Sun->SetShadowAmount(T.F(TEXT("sun.shadow_amount"), 0.85f));
 	Sun->SetCastShadows(true);
 	Sun->MarkRenderStateDirty();
+	// Soft shadows (virtual shadow maps soften with the sun's angle) and the clouds' shadows on the land.
+	Sun->SetLightSourceAngle(T.F(TEXT("sun.angle"), 1.2f));
+	Sun->bCastCloudShadows = T.F(TEXT("cloud.enabled"), 1.0f) > 0.5f;
+	Sun->CloudShadowStrength = T.F(TEXT("cloud.shadow"), 0.55f);
+	Sun->CloudShadowOnSurfaceStrength = T.F(TEXT("cloud.shadow_surface"), 1.0f);
+	Sun->CloudShadowOnAtmosphereStrength = 0.0f;
+	Sun->CloudShadowExtent = T.F(TEXT("cloud.shadow_extent_km"), 40.0f);
+	// High clouds (above the camera even at the widest zoom): only their drifting shadows and their light are seen.
+	const bool bClouds = T.F(TEXT("cloud.enabled"), 1.0f) > 0.5f;
+	Cloud->SetVisibility(bClouds);
+	Cloud->SetLayerBottomAltitude(T.F(TEXT("cloud.bottom_km"), 7.0f));
+	Cloud->SetLayerHeight(T.F(TEXT("cloud.height_km"), 3.0f));
+	if (!CloudMid)
+	{
+		if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			CloudMid = UMaterialInstanceDynamic::Create(M, this);
+			Cloud->SetMaterial(CloudMid);
+		}
+	}
+	if (CloudMid)
+	{
+		CloudMid->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), T.F(TEXT("cloud.coverage"), 0.42f));
+		CloudMid->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), T.F(TEXT("cloud.density"), 0.6f));
+		CloudMid->SetScalarParameterValue(TEXT("Layout_CloudGlobalScale"), T.F(TEXT("cloud.scale"), 1.0f));
+		const FLinearColor Wind = T.C(TEXT("cloud.wind"), FLinearColor(1.0f, 0.4f, 0.0f));
+		CloudMid->SetVectorParameterValue(TEXT("Layout_WindControls"), FLinearColor(Wind.R, Wind.G, Wind.B, T.F(TEXT("cloud.wind_speed"), 0.6f)));
+	}
+	Cloud->MarkRenderStateDirty();
 	SkyLight->SetIntensity(T.F(TEXT("sky.intensity"), 1.0f));
 	SkyLight->SetLightColor(T.C(TEXT("sky.color"), FLinearColor(1.0f, 1.0f, 1.0f)));
 	Fog->SetFogDensity(T.F(TEXT("fog.density"), 0.0035f));

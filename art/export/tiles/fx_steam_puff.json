@@ -1,0 +1,23 @@
+{
+ "id": "fx_steam_puff",
+ "glb": "tiles/fx_steam_puff.glb",
+ "tris": 320,
+ "bounds_m": {
+  "min": [
+   -1.0134,
+   -1.0435,
+   -0.9319
+  ],
+  "max": [
+   1.0391,
+   1.0685,
+   0.9524
+  ]
+ },
+ "slots": [
+  "fx_steam"
+ ],
+ "axes": "Blender: metres, +X along, +Y left, +Z up",
+ "origin": "centre; radius about 1 m",
+ "material": "M_TileSteam (alpha in per-instance custom data 0)"
+}

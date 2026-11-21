@@ -3,6 +3,7 @@
 #include "WbCommon.h"
 #include "WbGame.h"
 #include "WbLand.h"
+#include "WbSettings.h"
 #include "WbTune.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -101,6 +102,10 @@ void AWbCover::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (FWbTune::Get().Revision != TuneRevision) { ApplyWind(); }
+	// the Low preset drops the small plants first (grass, flowers, ferns, reeds, lilies); trees and bushes stay
+	const int32 Preset = Game ? Game->Settings().Preset : 2;
+	if (LastPreset >= 0 && (Preset == 0) != (LastPreset == 0) && W > 0) { RebuildAll(); }
+	LastPreset = Preset;
 }
 
 float AWbCover::WoodAt(const UWbGame* InGame, int32 Px, int32 Py)
@@ -167,7 +172,8 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 	TArray<FTransform> Xf[NumMeshes];
 	TArray<float> Hue[NumMeshes];
 	const double Ts = Wb::TileUU, Lu = Wb::LevelUU;
-	const float Lush = Tune.F(TEXT("cover.grass"), 1.0f), Undergrowth = Tune.F(TEXT("cover.undergrowth"), 1.0f), Shore = Tune.F(TEXT("cover.shore"), 1.0f);
+	const bool bLow = Game->Settings().Preset == 0;
+	const float Lush = bLow ? 0.0f : Tune.F(TEXT("cover.grass"), 1.0f), Undergrowth = Tune.F(TEXT("cover.undergrowth"), 1.0f), Shore = bLow ? 0.0f : Tune.F(TEXT("cover.shore"), 1.0f);
 
 	auto TileAt = [&](int32 X, int32 Y)
 	{
@@ -300,7 +306,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			if (T.trees > 0)
 			{
 				const double Dense = Undergrowth * (0.6 + 0.25 * T.trees);
-				for (int32 k = 0, n = Count(1.2 * Dense, Seed >> 3); k < n; ++k)
+				for (int32 k = 0, n = bLow ? 0 : Count(1.2 * Dense, Seed >> 3); k < n; ++k)
 				{
 					const uint32 R = Hash(Seed + 211u * (k + 1));
 					if (Free(R, 0.05, 0.06, FVector2D(0, 0), P)) { Add(MFern + (R & 1), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.6 * Rand01(Hash(R + 2)), true, R); }
@@ -331,7 +337,7 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 					const uint32 R = Hash(Seed + 601u * (k + 1));
 					if (Free(R, 0.08, 0.08, Bias, P)) { Add(MSapling + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.75 + 0.5 * Rand01(Hash(R + 2)), false, R); }
 				}
-				for (int32 k = 0, n = Count(1.3 * Edge, Seed >> 9); k < n; ++k)
+				for (int32 k = 0, n = bLow ? 0 : Count(1.3 * Edge, Seed >> 9); k < n; ++k)
 				{
 					const uint32 R = Hash(Seed + 701u * (k + 1));
 					if (Free(R, 0.05, 0.06, Bias, P)) { Add(MFern + (R & 1), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.5 * Rand01(Hash(R + 2)), true, R); }

@@ -154,7 +154,7 @@ def build_wind_collection():
 # The wind at a world position (cm): its direction, its strength there (the speed with the travelling gusts in it) and
 # the gust alone (0..1). Gusts are soft bands across the wind that travel downwind, so they move through the grass and
 # the crowns as visible waves.
-WIND_CODE = ("struct WbWindFn {"
+WIND_HEAD = ("struct WbWindFn {"
              "  float h(float2 c) { return frac(sin(dot(c, float2(127.1, 311.7))) * 43758.5453); }"
              "  float n(float2 p) { float2 c = floor(p); float2 u = frac(p); u = u * u * (3.0 - 2.0 * u);"
              "    return lerp(lerp(h(c), h(c + float2(1, 0)), u.x), lerp(h(c + float2(0, 1)), h(c + float2(1, 1)), u.x), u.y); }"
@@ -163,9 +163,12 @@ WIND_CODE = ("struct WbWindFn {"
              " float L = max(WW.x, 1.0) * 100.0; float v = WW.y * 100.0;"
              " float2 q = float2((dot(P.xy, d) - Tm * v) / L, dot(P.xy, s) / (L * 1.8));"
              " float g = F.n(q) * 0.65 + F.n(q * 2.3 + 11.7) * 0.35;"
-             " g = smoothstep(0.38, 0.82, g);"
-             " Gust = g; Dir = float3(d, 0.0);"
-             " return W.z * (1.0 - 0.45 * W.w + 1.6 * W.w * g);")
+             " g = smoothstep(0.38, 0.82, g);")
+# Each output is its own single-output node (extra outputs on one custom node lost their connections to the function's
+# outputs on a rebuild: "Missing function output connection", 2026-11-21).
+WIND_STRENGTH = WIND_HEAD + " return W.z * (1.0 - 0.45 * W.w + 1.6 * W.w * g);"
+WIND_GUST = WIND_HEAD + " return g;"
+WIND_DIR = "float2 d = W.xy / max(length(W.xy), 1e-4); return float3(d, 0.0);"
 
 
 def build_wind_function(mpc):
@@ -174,11 +177,13 @@ def build_wind_function(mpc):
     t = g.node(unreal.MaterialExpressionTime)
     w = g.mpc(mpc, "Wind")
     ww = g.mpc(mpc, "WindWave")
-    c = g.custom(WIND_CODE, [("P", pos), ("Tm", t), ("W", w), ("WW", ww)], output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1,
-                 description="Wind", outputs=[("Dir", unreal.CustomMaterialOutputType.CMOT_FLOAT3), ("Gust", unreal.CustomMaterialOutputType.CMOT_FLOAT1)])
-    g.fn_output("Strength", c, "", order=0)
-    g.fn_output("Dir", c, "Dir", order=1)
-    g.fn_output("Gust", c, "Gust", order=2)
+    F1 = unreal.CustomMaterialOutputType.CMOT_FLOAT1
+    strength = g.custom(WIND_STRENGTH, [("P", pos), ("Tm", t), ("W", w), ("WW", ww)], output_type=F1, description="WindStrength")
+    gust = g.custom(WIND_GUST, [("P", pos), ("Tm", t), ("W", w), ("WW", ww)], output_type=F1, description="WindGust")
+    d = g.custom(WIND_DIR, [("W", w)], description="WindDir")
+    g.fn_output("Strength", strength, "", order=0)
+    g.fn_output("Dir", d, "", order=1)
+    g.fn_output("Gust", gust, "", order=2)
     g.fn_output("Time", t, "", order=3)
     g.finish()
     return g.mat

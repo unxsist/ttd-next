@@ -51,4 +51,5 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialParameterCollection> Wind;
 	int32 W = 0, H = 0, BlocksX = 0, BlocksY = 0;
 	uint32 TuneRevision = 0;
+	int32 LastPreset = -1;
 };

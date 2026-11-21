@@ -1,3 +1,0 @@
-# Core 4's weir scene (Marlvale 1905): the 6-tile lock in the weir line at tiles x 111..116, y 116, and the quays.
-shot lock    dur=16 look=914,932 dist=260 bearing=20 pitch=36 fov=15 blur=0.8
-shot reach   dur=12 look=914,932 dist=560 bearing=200 pitch=38 fov=15 blur=1

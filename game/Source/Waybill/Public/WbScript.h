@@ -1,0 +1,78 @@
+// The scripted player (-wbscript=<file>): plays the game through the same input path as a hand, at tile coordinates,
+// takes stills, measures frame times and checks the outcome with expect lines. One command a line:
+//
+//   wait N / waitsec S     frames / seconds                          seed N            a new map from seed N (128 x 128)
+//   play                   into the game (no menu)         screen menu|settings|none
+//   tool <name>|none       track bridge tunnel raise lower train            remove on|off
+//   cam X Y YAW TILES      the view: map tile X Y in the middle, turned YAW degrees, TILES across
+//   xmouse tile:X,Y        the pointer over a map position (tiles, fractions allowed); xmouse ui:<id>; xmouse PX PY
+//   xpress [r|m] [ctrl]    a button down where the pointer is      xrelease [r|m]      xclick [r]
+//   xdrag tile:X,Y tile:X,Y [frames] [ctrl]    press, glide, release
+//   xkey KEY [ctrl] [shift]          keyhold KEY FRAMES           xwheel DELTA
+//   xtype TEXT             typed into the F8 note (_ is a space)
+//   speed 0|1|4            shot NAME / jshot NAME (PNG / JPG under <out>/ui)
+//   mark hash NAME         remember the core's state hash      mark train      remember where the first train is
+//   expect WHAT [ARGS]     a check, written to <out>/ui/expect.txt:
+//       exec_ok | exec_refused | hash NAME | hash_not NAME | trains N | bridges N | tunnels N | piece X Y P
+//       nopiece X Y P | point X Y H | train_moved | can_undo | tool NAME | screen NAME | stand_ins_max N
+//   perf NAME SECONDS [tour|build]   frame, game, render and GPU times over that time -> <out>/ui/perf.json; tour moves
+//                          the camera meanwhile, build drags track over the view (a preview every frame)
+//   tour SECONDS           pans, zooms and turns the camera along a fixed path while time runs (for perf)
+//   quit
+#pragma once
+
+#include "CoreMinimal.h"
+
+class UWbGame;
+
+class WAYBILL_API FWbScript
+{
+public:
+	FWbScript(UWbGame* InGame, const FString& File);
+	bool IsActive() const { return bActive; }
+	/** One frame. */
+	void Tick(float Dt);
+	/** A screenshot arrived; true when it was the script's. */
+	bool OnShot(int32 Width, int32 Height, const TArray<FColor>& Pixels);
+	/** Keys the script holds down this frame (keyhold). */
+	bool IsHeld(const FKey& Key) const;
+
+private:
+	bool Run(const FString& Line);
+	void Expect(const TArray<FString>& A);
+	void Check(bool bOk, const FString& What, const FString& Found);
+	void Finish();
+	bool Place(const FString& Tok, FVector2f& OutPx) const;
+	void Send(int32 Kind, int32 Button, bool bCtrl);
+	void PerfFrame();
+
+	UWbGame* Game = nullptr;
+	TArray<FString> Lines;
+	int32 At = 0;
+	int32 Wait = 0;
+	double WaitUntil = 0.0;
+	bool bActive = false;
+	int32 LineNo = 0;
+	FString PendingShot;
+	bool bShotJpg = false;
+	bool bShotPending = false;
+	TArray<FString> Log;
+	int32 Failed = 0;
+	TMap<FString, uint64> Hashes;
+	TMap<uint32, FVector> TrainMarks;
+	bool bTrainMark = false;
+	// a drag in progress
+	int32 DragFrame = -1, DragFrames = 0;
+	FVector2D DragFrom, DragTo;
+	bool bDragCtrl = false;
+	// keys held
+	TMap<FKey, int32> Holds;
+	// measurement
+	FString PerfName;
+	double PerfUntil = 0.0;
+	TArray<float> PFrame, PGame, PRender, PGpu;
+	TArray<FString> PerfRows;
+	double TourUntil = 0.0, TourStart = 0.0, BuildUntil = 0.0, BuildStart = 0.0;
+	int32 BuildCycle = -1;
+	int32 Frames = 0;
+};

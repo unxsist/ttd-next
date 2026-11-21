@@ -1,9 +1,0 @@
-# The 32 km region of the new-game card (seed 7) from the game camera. Map metres (tiles x 8).
-# Eweham (city) 2200,2918; Little Thornton (city) 2070,1443.
-shot region       dur=1 look=16384,16384 dist=24000 bearing=20 pitch=60
-shot ewe_skyline  dur=1 look=17600,23344 dist=2200 bearing=200 pitch=22
-shot ewe_2600     dur=1 look=17600,23344 dist=2600 bearing=30 pitch=42
-shot ewe_900      dur=1 look=17600,23344 dist=900 bearing=30 pitch=36
-shot ewe_street   dur=1 look=17600,23344 dist=350 bearing=120 pitch=28
-shot lt_skyline   dur=1 look=16560,11544 dist=2400 bearing=320 pitch=24
-shot lt_suburb    dur=1 look=17360,12344 dist=700 bearing=60 pitch=40

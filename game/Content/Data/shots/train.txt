@@ -1,5 +1,0 @@
-# Spike 5: the simulation's trains through the bridge, the camera following the express.
-# Run with -debugtrack until the track kit is in (the trains would stand on grass).
-shot follow_far   dur=10 follow=1 dist=420 bearing=45>70 pitch=36 fov=15 blur=1.0
-shot follow_close dur=10 follow=1 dist=110 bearing=70>120 pitch=24 fov=15 blur=1.2 cut=0
-shot goods        dur=8  follow=2 dist=160 bearing=20>50 pitch=30 fov=15 blur=1.2

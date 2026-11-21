@@ -1,5 +1,0 @@
-# The works smoke from the reel's 1905 cameras (look engineer). -map=marlvale -wbfilmrail
-shot bridge   dur=1 cam=872,916,7g look=990,946,7 fov=26 blur=0.8 clock=305
-shot valley3  dur=1 look=1376,1041 dist=1140 bearing=46 pitch=33 fov=15 blur=2.6 clock=443
-shot open5    dur=1 look=1222,970 dist=2700 bearing=42 pitch=36 fov=15 blur=3.4 clock=397
-shot colliery dur=1 look=1390,1150 dist=420 bearing=50 pitch=30 fov=15 blur=1.6 clock=440

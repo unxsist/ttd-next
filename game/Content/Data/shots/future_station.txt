@@ -1,4 +1,0 @@
-# The 2050 station's seat on its slope: both ends, low.  -map=marlvale_2050
-shot south_end  dur=1 mt=-10 cam=1150,740,7g look=1222,775,4 fov=34 blur=0.5
-shot north_end  dur=1 mt=-10 cam=1150,905,7g look=1196,880,4 fov=34 blur=0.5
-shot classic    dur=1 mt=-10 look=1200,820 dist=330 bearing=45 pitch=30 fov=15 blur=1.2

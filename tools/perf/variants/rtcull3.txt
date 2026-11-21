@@ -1,3 +1,0 @@
-# perf-gpu variant: ray tracing culls by distance or solid angle (Unreal default radius and angle)
-cvar.r.RayTracing.Culling = 3
-perf.governor = 0

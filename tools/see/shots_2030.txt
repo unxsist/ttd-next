@@ -1,9 +1,0 @@
-# see (the cutaway): Ivydale centre, showcase 2030. Each pair is the same camera, before and after.
-shot d_off   dur=5 look=14252,8140 dist=640 bearing=30 pitch=40 fov=15 blur=1
-shot d_all   dur=4 look=14252,8140 dist=640 bearing=30 pitch=40 fov=15 blur=1
-at 0 cmd wb.Set see.all 1
-shot d_back  dur=3 look=14252,8140 dist=640 bearing=30 pitch=40 fov=15 blur=1
-at 0 cmd wb.Set see.all 0
-shot z_off   dur=5 look=14252,8140 dist=220 bearing=30 pitch=40 fov=15 blur=0.8
-shot z_all   dur=5 look=14252,8140 dist=220 bearing=30 pitch=40 fov=15 blur=0.8
-at 0 cmd wb.Set see.all 1

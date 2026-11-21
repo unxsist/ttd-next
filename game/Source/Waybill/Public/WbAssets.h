@@ -1,62 +1,62 @@
-// The imported art: where each asset's mesh is, and what its sidecar says about it.
+// Meshes and materials by name. The art helper's assets live under /Game/Tiles (named as in docs/steps/1a section 9,
+// with or without an SM_ prefix); until one exists the game draws a plain stand-in of the right size, built here at
+// run time, and switches to the real asset by name as soon as it is imported (the next start).
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Dom/JsonObject.h"
-#include "UObject/GCObject.h"
+#include "UObject/StrongObjectPtr.h"
+#include "WbMeshBuild.h"
 
 class UStaticMesh;
+class UMaterialInterface;
 
-/** A separate mesh that belongs to an asset: foliage on a tree, a wheelset, a rotor. Positions are Blender metres. */
-struct FWbAssetPart
+/** A small mesh builder for stand-ins: flat-shaded boxes, prisms and swept profiles with vertex colours. Metres in,
+ *  Unreal centimetres out; axes as in Blender (x along, y left, z up) and turned into Unreal's (y negated). */
+struct FWbKit
 {
-	FName Mesh;
-	FString Kind;                       // foliage, blossom, wheelset, coupling_rod, crosshead, connecting_rod, bogie, rotor
-	FVector At = FVector::ZeroVector;   // pivot, relative to the parent's origin
-	FVector Axis = FVector(0, 0, 1);    // rotor axis
-	TSharedPtr<FJsonObject> Json;       // everything the sidecar says (radius, crank_radius, phase_deg, side, ...)
+	TArray<FWbMeshVertex> V;
+	TArray<uint32> I;
+
+	static FVector3f U(const FVector3f& M) { return FVector3f(M.X * 100.0f, -M.Y * 100.0f, M.Z * 100.0f); }
+	/** A flat quad a b c d (counter-clockwise seen from its front, Blender axes). */
+	void Quad(const FVector3f& A, const FVector3f& B, const FVector3f& C, const FVector3f& D, const FColor& Col);
+	void Tri(const FVector3f& A, const FVector3f& B, const FVector3f& C, const FColor& Col);
+	/** An axis-aligned box (Blender axes, metres), turned by Yaw degrees about its centre. */
+	void Box(const FVector3f& Centre, const FVector3f& Size, const FColor& Col, float YawDeg = 0.0f);
+	/** A box placed along a frame: origin, forward and left unit vectors (in the ground plane), centre offset. */
+	void BoxOn(const FVector3f& Origin, const FVector3f& Fwd, const FVector3f& Left, const FVector3f& Off, const FVector3f& Size, const FColor& Col);
+	/** An n-sided prism standing up (a trunk, a chimney) or lying along x (a boiler) when bAlongX. */
+	void Prism(const FVector3f& Base, float Radius, float Height, int32 Sides, const FColor& Col, bool bAlongX = false);
+	/** A cone (a conifer's crown) or a double cone (a broadleaf crown when Top > 0). */
+	void Cone(const FVector3f& Base, float Radius, float Height, int32 Sides, const FColor& Col);
+	void Blob(const FVector3f& Centre, const FVector3f& Radii, const FColor& Col);
+	UStaticMesh* Build(UObject* Outer, UMaterialInterface* Material) const;
 };
 
-struct FWbAssetInfo
-{
-	FName Id;
-	FString Category;
-	FString MeshPath;
-	FBox BoundsM = FBox(ForceInit);     // Blender metres
-	FIntPoint FootprintTiles = FIntPoint::ZeroValue;
-	TArray<FWbAssetPart> Parts;
-	TMap<FName, FVector> Anchors;       // Blender metres
-	FName PartOf;                       // set on a part: the asset it belongs to
-	bool bEvergreen = false;
-	TSharedPtr<FJsonObject> Sidecar;
-};
-
-/**
- * Reads Content/Data/assets.json (written by Tools/Editor/import_assets.py) and loads meshes on
- * demand. Asset space is Blender's (metres, Z up, front -Y); AssetToUE() is the one place that
- * converts a sidecar position to Unreal (docs/spikes/asset-import.md).
- */
-class WAYBILL_API FWbAssets : public FGCObject
+class WAYBILL_API FWbAssets
 {
 public:
-	static FWbAssets& Get();
+	void Init();
+	/** The mesh for a part name: the art's when imported, else the stand-in. */
+	UStaticMesh* Mesh(FName Name);
+	bool IsStandIn(FName Name) const { return StandIns.Contains(Name); }
+	/** Names drawn as stand-ins so far (logged at the end of a run and written beside F8 notes). */
+	TArray<FName> StandInNames() const { return StandIns.Array(); }
 
-	const FWbAssetInfo* Find(FName Id) const { return Infos.Find(Id); }
-	/** A map object names a tree by its tree id; the mesh is its wood. Tries Id, then Id + "_wood". */
-	const FWbAssetInfo* Resolve(FName Id) const;
-	UStaticMesh* LoadMesh(FName Id);
-	const TMap<FName, FWbAssetInfo>& All() const { return Infos; }
-
-	/** A position or direction from a sidecar (Blender metres) in Unreal units, relative to the asset's origin. */
-	static FVector AssetToUE(const FVector& BlenderM) { return FVector(BlenderM.X * 100.0, -BlenderM.Y * 100.0, BlenderM.Z * 100.0); }
-	/** Unreal yaw for an asset whose front should face a compass bearing (unrotated, the front faces south). */
-	static double YawForBearing(double BearingDeg) { return BearingDeg - 180.0; }
-
-	virtual void AddReferencedObjects(FReferenceCollector& Collector) override;
-	virtual FString GetReferencerName() const override { return TEXT("FWbAssets"); }
+	UMaterialInterface* LandMaterial() const { return Land.Get(); }
+	UMaterialInterface* WaterMaterial() const { return Water.Get(); }
+	UMaterialInterface* LitMaterial() const { return Lit.Get(); }
+	UMaterialInterface* GhostMaterial() const { return Ghost.Get(); }
+	/** The art's material for a name under /Game/Tiles (M_ or MI_ prefix allowed), else null. */
+	UMaterialInterface* ArtMaterial(FName Name) const;
 
 private:
-	FWbAssets();
-	TMap<FName, FWbAssetInfo> Infos;
-	TMap<FName, TObjectPtr<UStaticMesh>> Meshes;
+	UStaticMesh* FindArt(FName Name) const;
+	UStaticMesh* BuildStandIn(FName Name);
+	TMap<FName, TStrongObjectPtr<UStaticMesh>> Meshes;
+	TSet<FName> StandIns;
+	TMap<FName, FSoftObjectPath> ArtMeshes;      // name (without SM_) -> object path, from the asset registry
+	TMap<FName, FSoftObjectPath> ArtMaterials;
+	TStrongObjectPtr<UMaterialInterface> Land, Water, Lit, Ghost;
+	TStrongObjectPtr<UObject> Outer;
 };

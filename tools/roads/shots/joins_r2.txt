@@ -1,8 +1,0 @@
-# joins round 2 (2026-11-16): motorway ends, dead-end courts, a turnout. Showcase 2030 by Ivydale.
-shot mway    dur=4 look=13636,7612 dist=160 bearing=45 pitch=45 fov=15
-shot mwend   dur=4 look=14140,9028 dist=160 bearing=45 pitch=45 fov=15
-shot mwd     dur=4 look=13900,8300 dist=900 bearing=45 pitch=40 fov=15
-shot d_cam   dur=4 look=14276,8108 dist=110 bearing=135 pitch=50 fov=15
-shot d2_cam  dur=4 look=14308,8140 dist=110 bearing=45 pitch=50 fov=15
-shot pts_top dur=4 look=13508,6324 dist=100 bearing=0 pitch=80 fov=15
-shot pts_cam dur=4 look=13508,6324 dist=110 bearing=45 pitch=45 fov=15

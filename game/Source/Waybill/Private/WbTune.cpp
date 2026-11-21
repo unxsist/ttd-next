@@ -24,12 +24,6 @@ namespace Wb
 		return Dir;
 	}
 
-	FString& ShotListOverride()
-	{
-		static FString Path;
-		return Path;
-	}
-
 	FString DataDir()
 	{
 		return FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Data"));
@@ -43,12 +37,6 @@ FWbTune& FWbTune::Get()
 	{
 		Instance = new FWbTune();
 		Instance->LoadFile(Wb::DataDir() / TEXT("tune.txt"));
-		// A map of another year brings that year's look (the same sun through other air): tune_2050.txt for <name>_2050.
-		FString MapName;
-		if (FParse::Value(FCommandLine::Get(), TEXT("map="), MapName) && MapName.EndsWith(TEXT("_2050")))
-		{
-			Instance->LoadFile(Wb::DataDir() / TEXT("tune_2050.txt"));
-		}
 		FString Path;
 		if (FParse::Value(FCommandLine::Get(), TEXT("tune="), Path))
 		{

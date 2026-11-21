@@ -1,93 +1,86 @@
-// The classic tilted long-lens camera with tilt-shift depth of field.
+// The camera (docs/steps/1a section 10): fixed tilt, free rotation, zoom from about 12 tiles across to the whole map.
+// Right-drag grabs the ground and pans, the wheel zooms at the pointer, arrows and WASD pan, Q and E turn 45 degrees,
+// middle-drag turns freely. The projection is worked out here as the renderer will draw this frame, so a pointer
+// is mapped to the ground without a frame's lag.
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Pawn.h"
+#include "GameFramework/Actor.h"
 #include "WbCamera.generated.h"
 
 class UCameraComponent;
 
-/** Everything that defines a view. Map metres and compass degrees. */
-struct FWbCamPose
+/** Where the camera looks: the ground point in the middle of the screen, the turn, the distance. */
+struct FWbView
 {
-	FVector2D Look = FVector2D(256.0, 232.0);   // the ground point the camera looks at (x east, y north)
-	double LookZ = TNumericLimits<double>::Lowest();   // metres; Lowest() = follow the ground
-	double Bearing = 0.0;    // compass direction the camera looks toward (0 = north)
-	double Pitch = 40.0;     // degrees below the horizon
-	double Dist = 640.0;     // metres from the look-at point
-	double Fov = 15.0;       // horizontal field of view, degrees (the long lens)
-	double Blur = 1.0;       // tilt-shift strength; 1 = the gentle gameplay amount
-	double FocusM = 0.0;     // distance of the sharp band from the lens, metres; 0 = on the look-at point
-	double Clearance = -1.0; // least height above the ground, metres; negative = the player camera's (cam.clearance)
+	FVector Focus = FVector::ZeroVector;   // Unreal units, on the ground
+	double Yaw = 45.0;                      // degrees; the view looks along this compass of Unreal yaw
+	double Dist = 100000.0;                 // Unreal units from the focus
+	double Pitch = -38.0;                   // fixed tilt
+	double Fov = 18.0;                      // horizontal, degrees
 };
 
-/**
- * The player's eye. Two ways to drive it:
- *  - the player: mouse and keyboard move a target pose, the view eases toward it;
- *  - the director (or any other system): SetDirected() places the view exactly, each frame.
- * Both end in the same ApplyPose(), which keeps the camera above the ground, focuses the
- * tilt-shift on the look-at point and tells the sky how far away the subject is.
- *
- * SetFollow() makes either mode keep its look-at point on a moving subject (a train).
- */
 UCLASS()
-class WAYBILL_API AWbCameraPawn : public APawn
+class WAYBILL_API AWbCameraRig : public AActor
 {
 	GENERATED_BODY()
 
 public:
-	AWbCameraPawn();
-	static AWbCameraPawn* Get(const UObject* WorldContext);
+	AWbCameraRig();
 
-	virtual void BeginPlay() override;
-	virtual void Tick(float DeltaTime) override;
+	/** The map's size in tiles (for limits). */
+	void SetMap(int32 W, int32 H);
+	/** Places the view at once (no easing). */
+	void Place(const FVector2D& FocusTiles, double Yaw, double TilesAcross);
+	/** Per frame: eases toward the target, follows the ground height, keeps the anchored point under the pointer. */
+	void TickRig(float Dt, const FVector2f& ViewPx, TFunctionRef<double(double, double)> GroundZ);
 
-	/** Place the view exactly this frame (director). Stays directed until ReleaseDirected(). */
-	void SetDirected(const FWbCamPose& Pose, bool bCut);
-	void ReleaseDirected();
-	/** Move the player camera's target; the view eases there (also what input does). */
-	void SetTarget(const FWbCamPose& Pose) { Target = Pose; }
-	const FWbCamPose& GetPose() const { return Current; }
-	const FWbCamPose& GetTarget() const { return Target; }
-	static FWbCamPose DefaultPose();
+	// ---- input ----
+	void BeginGrab(const FVector2f& Px);
+	void Grab(const FVector2f& Px);
+	void EndGrab() { bGrab = false; }
+	void BeginTurn(const FVector2f& Px) { bTurn = true; TurnFrom = Px.X; }
+	void Turn(const FVector2f& Px);
+	void EndTurn() { bTurn = false; }
+	void ZoomAt(float Steps, const FVector2f& Px);
+	void TurnStep(int32 Dir);
+	/** Keyboard pan: Dir in screen terms (x right, y up), per second. */
+	void PanKeys(const FVector2D& Dir, float Dt);
 
-	/**
-	 * Follow something: the function returns its position in map metres each frame (false = lost;
-	 * the camera stays where it is). Works with the player camera and with the director. Null stops.
-	 */
-	void SetFollow(TFunction<bool(FVector&)> InFollow, double LiftM = 1.5) { Follow = MoveTemp(InFollow); FollowLift = LiftM; }
-	bool IsFollowing() const { return bool(Follow); }
+	// ---- projection ----
+	/** The ray through a pixel of the viewport (device pixels) for the view as it is now. */
+	void Ray(const FVector2f& Px, FVector& OutOrigin, FVector& OutDir) const;
+	/** Where a world point lands on the screen; false behind the camera. */
+	bool Project(const FVector& World, FVector2f& OutPx) const;
+	const FWbView& GetView() const { return Cur; }
+	FWbView& Target() { return Tgt; }
+	/** Tiles across the screen at the current zoom. */
+	double TilesAcross() const;
+	FVector2f GetViewSize() const { return ViewSize; }
 
-	/** Ground height in metres at a map position; set by the terrain. */
-	static TFunction<double(double X, double Y)> GroundHeight;
-	/**
-	 * rail (building): the map the camera is over, set while the world is built: how far it may pan (the map's
-	 * size, metres) and where it starts (the map's largest town; none: tune cam.default.x / y, Hollowbrook's).
-	 * Tune map.size_m and cam.default.* still win when they are set.
-	 */
-	static inline double MapSizeM = 512.0;
-	// >>> ui (interface engineer): the player's camera keys (Settings, Controls). Index: 0 forward, 1 back, 2 left, 3 right,
-	// 4 turn left, 5 turn right, 6 tilt up, 7 tilt down, 8 zoom in, 9 zoom out, 10 default view. Unset: the defaults. The arrows stay.
-	static inline TFunction<FKey(int32 Index, const FKey& Default)> KeyFor;
-	// <<< ui
-	static inline bool bHaveStartLook = false;
-	static inline FVector2D StartLook = FVector2D(296.0, 150.0);
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UCameraComponent> Camera;
 
 private:
-	void ReadInput(float DeltaTime);
-	void ClampTarget();
-	void ApplyPose(const FWbCamPose& Pose, float DeltaTime);
+	void Apply();
+	FVector Eye(const FWbView& V) const;
+	FRotator Rot(const FWbView& V) const;
+	bool GroundAt(const FWbView& V, const FVector2f& Px, double PlaneZ, FVector& Out) const;
+	void Clamp(FWbView& V) const;
+	double MinDist() const;
+	double MaxDist() const;
 
-	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
-
-	FWbCamPose Target, Current;
-	// Engine A (night 3): the interface's demand map: the camera over the whole map looking down, the player's view kept to go back to.
-	bool bMapView = false;
-	FWbCamPose BeforeMap;
-	bool bDirected = false;
-	bool bCutPending = false;
-	double SmoothLookZ = 0.0;
-	TFunction<bool(FVector&)> Follow;
-	double FollowLift = 1.5;
-	bool bHaveLookZ = false;
+	FWbView Cur, Tgt;
+	FVector2f ViewSize = FVector2f(1920.0f, 1080.0f);
+	int32 MapW = 128, MapH = 128;
+	bool bGrab = false;
+	FVector GrabPoint = FVector::ZeroVector;
+	FVector2f GrabPx = FVector2f::ZeroVector;
+	bool bTurn = false;
+	float TurnFrom = 0.0f;
+	// zoom anchored at the pointer
+	bool bAnchor = false;
+	FVector AnchorPoint = FVector::ZeroVector;
+	FVector2f AnchorPx = FVector2f::ZeroVector;
+	double GroundZ = 0.0;
 };

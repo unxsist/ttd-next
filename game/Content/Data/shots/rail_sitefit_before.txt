@@ -1,2 +1,0 @@
-# Tune for a "before" run of the site-fit stills: everything placed as the first build placed it (WbRailSite.h).
-sitefit.before = 1

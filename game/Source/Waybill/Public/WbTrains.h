@@ -1,26 +1,14 @@
-// The simulation's trains on screen (spike 5): bodies placed every frame from interpolated poses.
+// The trains as drawn: every frame each vehicle is posed where wb::present puts it on the rounded line, between two
+// ticks (alpha), as instanced meshes (one per vehicle kind), with turning wheelsets and the engine's coupling rods.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "WbSimBridge.h"
 #include "WbTrains.generated.h"
 
-class UStaticMeshComponent;
+class UInstancedStaticMeshComponent;
+class UWbGame;
 
-/**
- * Reads FWbSimBridge::GetTrains() once a frame and moves one mesh component per vehicle body.
- * This is the minimum that shows the bridge working; it is where the rolling stock renderer
- * grows from:
- *  - GetPoses() is the frame's interpolated data for everything else (wheels, rods, smoke,
- *    sound, the follow camera). Bogie and axle transforms and wheel radii are already in it;
- *    wheel angle = RolledM / radius.
- *  - Asset parts (wheelset, bogie, coupling_rod, ...) and their pivots are in FWbAssets.
- *  - Many vehicles should become instanced components keyed by mesh; with two trains a
- *    component each is simpler and costs nothing.
- * With -debugtrack the centre lines are drawn as plain rails and a ballast strip, so that the
- * trains have something to stand on until the track kit is in.
- */
 UCLASS()
 class WAYBILL_API AWbTrains : public AActor
 {
@@ -28,25 +16,17 @@ class WAYBILL_API AWbTrains : public AActor
 
 public:
 	AWbTrains();
-	static AWbTrains* Get(const UObject* WorldContext);
-
-	void Init(FWbSimBridge* InSim);
-	virtual void Tick(float DeltaTime) override;
-
-	const TArray<FWbTrainPose>& GetPoses() const { return Poses; }
-	/** Where a train's leading vehicle is, map metres. Index is the order in the simulation (0 first). */
-	bool GetTrainPosition(int32 Index, FVector& OutPos, FVector* OutForward = nullptr) const;
-
-	/** Map-space pose to an Unreal transform for an asset whose front is Blender -Y. */
-	static FTransform ToTransform(const FWbPose& Pose);
+	void Init(UWbGame* InGame);
+	void Draw(float Alpha);
+	/** Where a train's engine is now (Unreal units), for the camera and scripts. False when there is no such train. */
+	bool EnginePos(uint32 Id, FVector& Out) const;
+	int32 NumVehicles() const { return Drawn; }
 
 private:
-	void BuildDebugTrack();
-
-	FWbSimBridge* Sim = nullptr;
-	TArray<FWbTrainPose> Poses;
-	UPROPERTY() TMap<uint64, TObjectPtr<UStaticMeshComponent>> Bodies;
-	UPROPERTY() TArray<TObjectPtr<UActorComponent>> DebugTrack;
-	TSet<FName> Missing;
-	bool bDraw = true;
+	UPROPERTY(Transient) TObjectPtr<UWbGame> Game;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Kinds;
+	TArray<FTransform> Xf[7];
+	TMap<uint32, double> Odometer;     // cm run by each train (turns its wheels)
+	TMap<uint32, FVector> Engines;
+	int32 Drawn = 0;
 };

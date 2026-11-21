@@ -1,5 +1,0 @@
-# The sky on its own: clouds, horizon, haze toward and away from the sun, and cloud shadows on the valley.
-shot sky_north   dur=1 t=60 cam=150,90,26g look=260,330,60 fov=62 blur=0
-shot sky_west    dur=1 t=60 cam=330,200,22g look=180,262,48 fov=62 blur=0
-shot sky_up      dur=1 t=60 cam=200,150,30g look=260,260,160 fov=70 blur=0
-shot whole       dur=1 t=56 look=256,250 dist=1750 bearing=47 pitch=40 fov=15 blur=2.6

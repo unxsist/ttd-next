@@ -1,9 +1,0 @@
-# The reel's 2050 cameras at the moment the maglev should be in them (look engineer).  -map=marlvale_2050
-shot town     dur=1 look=1015,808 dist=660 bearing=43 pitch=36 fov=15 blur=2.6 mt=-32
-shot bridge   dur=1 cam=872,916,7g look=990,946,7 fov=26 blur=0.8 mt=-43
-shot valley   dur=1 look=1292,961 dist=1140 bearing=45.5 pitch=33 fov=15 blur=2.6 mt=-44
-shot station  dur=1 cam=1116,789,15.5g look=1204,832,12 fov=34 blur=0.7 mt=-27
-shot speed    dur=1 cam=1470,390,6g track=m.1 lift=2 fov=30 blur=0.6 mt=28
-shot pullout  dur=1 look=1090,915 dist=1360 bearing=44 pitch=36 fov=15 blur=2.5 mt=-6
-shot station_dusk dur=1 cam=1116,789,15.5g look=1204,832,12 fov=34 blur=0.7 mt=-10
-at 0 cmd wb.Set future.dusk 1

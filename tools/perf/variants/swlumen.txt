@@ -1,4 +1,0 @@
-# perf-gpu variant: Lumen traces its distance fields, no hardware ray tracing (what Medium does)
-cvar.r.Lumen.HardwareRayTracing = 0
-cvar.r.RayTracing.Enable = 0
-perf.governor = 0

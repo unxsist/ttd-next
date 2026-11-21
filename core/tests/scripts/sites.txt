@@ -1,0 +1,2 @@
+# wb_headless --seed N --script core/tests/scripts/sites.txt: list working places on a seed map
+sites

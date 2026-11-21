@@ -1,7 +1,0 @@
-# roads-engine: town traffic in the 32 km region (seed 3), Ivydale (a city of about 21,000, tile 2373 1443), close, at the
-# default height, far, and a slow pan along a street. Map metres (tile x 8 + 4).
-shot close   dur=12 look=18988,11548 dist=110 bearing=30 pitch=30 fov=15 blur=0.8
-shot street  dur=12 look=18900,11500>19100,11600 dist=180 bearing=60 pitch=34 fov=15 blur=0.8
-shot default dur=10 look=18988,11548 dist=420 bearing=40 pitch=45 fov=15 blur=1
-shot edge    dur=12 look=19700,11600 dist=260 bearing=20 pitch=38 fov=15 blur=1
-shot far     dur=8  look=18988,11548 dist=1600 bearing=40 pitch=55 fov=15 blur=1

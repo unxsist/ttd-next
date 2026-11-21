@@ -1,4 +1,0 @@
-# perf-gpu: colour's ground LOD (Tune7, live from tune) on against off, same load
-lodon: wb.Set~ground.lod=1
-lodoff: wb.Set~ground.lod=0
-lodon2: wb.Set~ground.lod=1

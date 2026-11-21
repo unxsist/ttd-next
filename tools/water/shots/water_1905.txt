@@ -1,7 +1,0 @@
-# Showcase 1914: Stanby's quays and shipyards on its narrow river.
-shot stanby_default dur=6 look=19840,8950 dist=900 bearing=45 pitch=40 fov=15 blur=1
-shot stanby_mid     dur=6 look=19840,8950 dist=380 bearing=45 pitch=40 fov=15 blur=1
-shot stanby_close   dur=6 look=19800,9000 dist=150 bearing=45 pitch=38 fov=15 blur=0.8
-shot stanby_close2  dur=6 look=19900,8880 dist=150 bearing=45 pitch=38 fov=15 blur=0.8
-shot wych_mid       dur=6 look=14240,1650 dist=380 bearing=45 pitch=40 fov=15 blur=1
-shot wych_close     dur=6 look=14240,1650 dist=150 bearing=45 pitch=38 fov=15 blur=0.8

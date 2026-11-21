@@ -1,8 +1,0 @@
-# The film's own overrides (tools/look/film.sh passes this file to every shot unless --tune names another).
-#
-# Rolling stock at half the age and soot the weathering gives it: at full strength the express's
-# coaches showed cream panels streaked grey-brown and windows blind with grime, a derelict rake, not
-# an express in service. At 0.5 they are used and cared for. (WbWeather::ForVehicle reads these when
-# a train's instances are laid out, so they belong in a file given at start, not in wb.Set.)
-wx.vehicle_age = 0.5
-wx.vehicle_soot = 0.5

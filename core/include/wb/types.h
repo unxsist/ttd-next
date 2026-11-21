@@ -1,0 +1,102 @@
+// The core's basic types: tiles, grid points, corners, edges, track pieces, headings.
+// Map coordinates: x east, y north. Tile (tx, ty) has corners SW (tx, ty), SE (tx+1, ty), NW (tx, ty+1),
+// NE (tx+1, ty+1) and edges W, E, S, N. Heights are whole levels 0..15 on the (W+1) x (H+1) grid points.
+// See docs/rules/00-core-api.md.
+#pragma once
+#include <cstdint>
+
+namespace wb {
+
+constexpr int kMaxLevel = 15;    // highest grid point level
+constexpr int kMaxMapSide = 1024;
+constexpr int kMinMapSide = 16;
+
+struct TileXY {
+  int32_t x = 0, y = 0;
+  friend constexpr bool operator==(TileXY a, TileXY b) { return a.x == b.x && a.y == b.y; }
+  friend constexpr bool operator!=(TileXY a, TileXY b) { return !(a == b); }
+};
+
+struct PointXY {
+  int32_t x = 0, y = 0;
+  friend constexpr bool operator==(PointXY a, PointXY b) { return a.x == b.x && a.y == b.y; }
+  friend constexpr bool operator!=(PointXY a, PointXY b) { return !(a == b); }
+};
+
+enum class Corner : uint8_t { SW = 0, SE = 1, NW = 2, NE = 3 };
+enum class Edge : uint8_t { W = 0, E = 1, S = 2, N = 3 };
+enum class Axis : uint8_t { X = 0, Y = 1 };  // X: along W-E, Y: along S-N
+
+// The six track pieces of a tile. Straight: WE, SN. Corner pieces join the middles of two adjacent edges.
+enum class Piece : uint8_t { WE = 0, SN = 1, SW = 2, SE = 3, NW = 4, NE = 5 };
+constexpr int kPieceCount = 6;
+using PieceMask = uint8_t;  // bit (1 << Piece)
+constexpr PieceMask piece_bit(Piece p) { return PieceMask(1u << uint8_t(p)); }
+constexpr bool has_piece(PieceMask m, Piece p) { return (m & piece_bit(p)) != 0; }
+constexpr bool is_straight(Piece p) { return p == Piece::WE || p == Piece::SN; }
+
+// Eight headings, counter-clockwise from east (seen from above), 45 degrees apart.
+enum class Dir8 : uint8_t { E = 0, NE = 1, N = 2, NW = 3, W = 4, SW = 5, S = 6, SE = 7 };
+
+// A piece's forward direction runs from its first edge to its second:
+// WE: W->E, SN: S->N, SW: S->W, SE: S->E, NW: W->N, NE: E->N.
+constexpr Edge piece_from(Piece p) {
+  constexpr Edge t[6] = {Edge::W, Edge::S, Edge::S, Edge::S, Edge::W, Edge::E};
+  return t[uint8_t(p)];
+}
+constexpr Edge piece_to(Piece p) {
+  constexpr Edge t[6] = {Edge::E, Edge::N, Edge::W, Edge::E, Edge::N, Edge::N};
+  return t[uint8_t(p)];
+}
+constexpr bool piece_touches(Piece p, Edge e) { return piece_from(p) == e || piece_to(p) == e; }
+// Heading of a piece travelled forward (reverse = travelled backward).
+constexpr Dir8 piece_heading(Piece p, bool reverse = false) {
+  constexpr uint8_t t[6] = {0 /*E*/, 2 /*N*/, 3 /*NW*/, 1 /*NE*/, 1 /*NE*/, 3 /*NW*/};
+  return Dir8(uint8_t((t[uint8_t(p)] + (reverse ? 4 : 0)) & 7));
+}
+constexpr Edge opposite(Edge e) {
+  constexpr Edge t[4] = {Edge::E, Edge::W, Edge::N, Edge::S};
+  return t[uint8_t(e)];
+}
+// The tile across an edge.
+constexpr TileXY across(TileXY t, Edge e) {
+  switch (e) {
+    case Edge::W: return {t.x - 1, t.y};
+    case Edge::E: return {t.x + 1, t.y};
+    case Edge::S: return {t.x, t.y - 1};
+    default: return {t.x, t.y + 1};
+  }
+}
+// The two corners of an edge.
+constexpr Corner edge_corner(Edge e, int i) {
+  constexpr Corner t[4][2] = {{Corner::SW, Corner::NW}, {Corner::SE, Corner::NE}, {Corner::SW, Corner::SE}, {Corner::NW, Corner::NE}};
+  return t[uint8_t(e)][i & 1];
+}
+constexpr PointXY corner_point(TileXY t, Corner c) {
+  return {t.x + ((c == Corner::SE || c == Corner::NE) ? 1 : 0), t.y + ((c == Corner::NW || c == Corner::NE) ? 1 : 0)};
+}
+// The piece of a straight axis.
+constexpr Piece axis_piece(Axis a) { return a == Axis::X ? Piece::WE : Piece::SN; }
+
+// What a tile is. Water and shore are worked out from the heights (a tile with all four corners at 0 is water).
+enum class TileKind : uint8_t {
+  Land = 0,         // bare land, maybe trees
+  Water = 1,        // all four corners at level 0
+  Track = 2,        // land with one or more track pieces
+  BridgeHead = 3,   // one end of a bridge (carries the axis piece)
+  TunnelMouth = 4,  // one end of a tunnel (carries the axis piece)
+};
+
+enum class TreeKind : uint8_t { BroadleafA = 0, BroadleafB = 1, BroadleafC = 2, Conifer = 3 };
+constexpr int kMaxTreesPerTile = 4;
+
+// The shape of a tile: its lowest corner level and which corners are above it.
+// raised: bit (1 << Corner) per corner one level above base; steep: the corner opposite the lowest is two levels up
+// (then raised holds the three non-lowest corners). There are 19 shapes; shape_id numbers them 0..18.
+struct TileShape {
+  uint8_t base = 0;
+  uint8_t raised = 0;
+  bool steep = false;
+};
+
+}  // namespace wb

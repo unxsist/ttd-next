@@ -1,6 +1,0 @@
-# Marlvale's new chains (in core 1's road scene save, 1905): the forest's log landing, the iron ore mine, the oil wells,
-# the steel mill (idle: nothing delivered yet).
-shot forest   dur=8 look=1968,1688 dist=280 bearing=30 pitch=36 fov=15 blur=0.8
-shot mine     dur=8 look=1532,1700 dist=240 bearing=40 pitch=36 fov=15 blur=0.8
-shot wells    dur=6 look=1568,1640 dist=260 bearing=30 pitch=36 fov=15 blur=0.8
-shot steel    dur=6 look=1444,1364 dist=320 bearing=30 pitch=36 fov=15 blur=0.8

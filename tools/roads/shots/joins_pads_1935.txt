@@ -1,5 +1,0 @@
-# joins (2026-11-16): junction clusters on slopes by a road bridge. Showcase 1935 (1939).
-shot rb1     dur=6 look=11120,4276 dist=140 bearing=45 pitch=45 fov=15
-shot slopej  dur=6 look=11152,4304 dist=120 bearing=45 pitch=45 fov=15
-shot rb2     dur=6 look=11148,4248 dist=140 bearing=135 pitch=45 fov=15
-shot lx      dur=6 look=11052,4560 dist=90 bearing=45 pitch=45 fov=15

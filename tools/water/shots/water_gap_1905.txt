@@ -1,2 +1,0 @@
-# Stanby's brook by the second bridge (showcase 1905): the stretch that showed as grass.
-shot gap dur=6 look=19840,8950 dist=380 bearing=45 pitch=40 fov=15 blur=1

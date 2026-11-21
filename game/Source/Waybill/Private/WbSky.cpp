@@ -1,0 +1,61 @@
+#include "WbSky.h"
+#include "WbTune.h"
+
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+
+AWbSky::AWbSky()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
+	Sun->SetupAttachment(RootComponent);
+	Sun->SetMobility(EComponentMobility::Movable);
+	Sun->bAtmosphereSunLight = true;
+	SkyLight = CreateDefaultSubobject<USkyLightComponent>(TEXT("SkyLight"));
+	SkyLight->SetupAttachment(RootComponent);
+	SkyLight->SetMobility(EComponentMobility::Movable);
+	SkyLight->bRealTimeCapture = true;
+	Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
+	Atmosphere->SetupAttachment(RootComponent);
+	Fog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Fog"));
+	Fog->SetupAttachment(RootComponent);
+	Post = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Post"));
+	Post->SetupAttachment(RootComponent);
+	Post->bUnbound = true;
+}
+
+void AWbSky::Apply()
+{
+	FWbTune& T = FWbTune::Get();
+	// A soft afternoon sun from the south-west (map axes), high enough that hills do not drown in shadow.
+	Sun->SetWorldRotation(FRotator(-T.F(TEXT("sun.elevation"), 42.0f), T.F(TEXT("sun.yaw"), 35.0f), 0.0f));
+	Sun->SetIntensity(T.F(TEXT("sun.lux"), 9.0f));
+	Sun->SetLightColor(T.C(TEXT("sun.color"), FLinearColor(1.0f, 0.95f, 0.88f)));
+	Sun->SetDynamicShadowDistanceMovableLight(T.F(TEXT("sun.shadow_distance"), 140000.0f));
+	Sun->SetDynamicShadowCascades(int32(T.F(TEXT("sun.cascades"), 4.0f)));
+	Sun->SetShadowAmount(T.F(TEXT("sun.shadow_amount"), 0.85f));
+	Sun->SetCastShadows(true);
+	Sun->MarkRenderStateDirty();
+	SkyLight->SetIntensity(T.F(TEXT("sky.intensity"), 1.0f));
+	SkyLight->SetLightColor(T.C(TEXT("sky.color"), FLinearColor(1.0f, 1.0f, 1.0f)));
+	Fog->SetFogDensity(T.F(TEXT("fog.density"), 0.0035f));
+	Fog->SetFogHeightFalloff(T.F(TEXT("fog.falloff"), 0.002f));
+	Fog->SetStartDistance(T.F(TEXT("fog.start"), 60000.0f));
+	Fog->SetFogInscatteringColor(T.C(TEXT("fog.color"), FLinearColor(0.55f, 0.62f, 0.70f)));
+	FPostProcessSettings& P = Post->Settings;
+	P.bOverride_AutoExposureMethod = true; P.AutoExposureMethod = EAutoExposureMethod::AEM_Manual;
+	P.bOverride_AutoExposureBias = true; P.AutoExposureBias = T.F(TEXT("exposure.bias"), 0.0f);
+	P.bOverride_AutoExposureApplyPhysicalCameraExposure = true; P.AutoExposureApplyPhysicalCameraExposure = false;
+	P.bOverride_BloomIntensity = true; P.BloomIntensity = T.F(TEXT("post.bloom"), 0.15f);
+	P.bOverride_VignetteIntensity = true; P.VignetteIntensity = T.F(TEXT("post.vignette"), 0.15f);
+	P.bOverride_MotionBlurAmount = true; P.MotionBlurAmount = 0.0f;
+	P.bOverride_SceneFringeIntensity = true; P.SceneFringeIntensity = 0.0f;
+	P.bOverride_AmbientOcclusionIntensity = true; P.AmbientOcclusionIntensity = T.F(TEXT("post.ao"), 0.55f);
+	P.bOverride_AmbientOcclusionRadius = true; P.AmbientOcclusionRadius = T.F(TEXT("post.ao_radius"), 400.0f);
+	P.bOverride_ColorSaturation = true; P.ColorSaturation = FVector4(1, 1, 1, T.F(TEXT("post.saturation"), 1.0f));
+	P.bOverride_ColorContrast = true; P.ColorContrast = FVector4(1, 1, 1, T.F(TEXT("post.contrast"), 1.0f));
+}

@@ -1,0 +1,77 @@
+// The build tools (docs/steps/1a section 5): raise, lower, the track drag, remove, bridge, tunnel, train. While the
+// pointer points or drags, each tool asks the core for a preview of the command it would send; on release (or a
+// click) it sends exactly that command. The ghost, the tag at the pointer and the hint line show the preview.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "WbCore.h"
+
+class UWbGame;
+
+enum class EWbTool : uint8 { None, Track, Bridge, Tunnel, Raise, Lower, Train };
+
+class WAYBILL_API FWbTools
+{
+public:
+	explicit FWbTools(UWbGame* InGame) : Game(InGame) {}
+
+	EWbTool GetTool() const { return Tool; }
+	void SetTool(EWbTool T);
+	bool IsRemove() const { return bRemove; }
+	void SetRemove(bool bOn);
+	/** The group the tool belongs to (0 rail, 1 land, 2 train). */
+	static int32 GroupOf(EWbTool T) { return T == EWbTool::Raise || T == EWbTool::Lower ? 1 : T == EWbTool::Train ? 2 : 0; }
+	static const TCHAR* Name(EWbTool T);
+	static EWbTool FromName(const FString& S);
+
+	/** Left button on the world. */
+	void Press(bool bCtrl);
+	void Release();
+	/** Escape or a right click: drop the drag (or the tool). */
+	void Cancel();
+	bool IsDragging() const { return bDragging; }
+	/** Every frame: where the pointer is on the map, and the preview when the command it means has changed. */
+	void Tick();
+	/** Forces the preview to be asked again (after undo, a new map). */
+	void Invalidate() { bHaveLast = false; }
+
+	// ---- what the interface shows ----
+	bool bHover = false;            // the pointer is on the map
+	FVector HitUE = FVector::ZeroVector;
+	FIntPoint HoverTile = FIntPoint(-1, -1);
+	FIntPoint HoverPoint = FIntPoint(-1, -1);
+	bool bHasPreview = false;       // a command is shown
+	bool bPreviewOk = false;
+	wbg::Result Preview;
+	FString Tag;                    // at the pointer: length and price
+	FString Hint;                   // the hint line: what to do, or why not (translated when drawn)
+	bool bHintIsReason = false;     // the hint is a refusal (drawn in the warning colour)
+	/** The last command sent and its outcome (scripts check it). */
+	wbg::Result LastExec;
+	bool bLastExecOk = false;
+	int32 ExecCount = 0;
+
+	static FString Money(int64 Amount);
+
+private:
+	bool CommandNow(wbg::Cmd& Out, TArray<wbg::PieceRef>& ExtraRed) const;
+	void Show(const wbg::Cmd& Cmd, const TArray<wbg::PieceRef>& ExtraRed);
+	void ClearShown();
+	void UpdateHint();
+	uint8 NearestPiece(int32 X, int32 Y, double Fx, double Fy, bool bExisting) const;
+	static bool SameCmd(const wbg::Cmd& A, const wbg::Cmd& B);
+
+	UWbGame* Game = nullptr;
+	EWbTool Tool = EWbTool::None;
+	bool bRemove = false;
+	bool bCtrlDrag = false;
+	bool bDragging = false;
+	FIntPoint DragStart = FIntPoint(-1, -1);
+	int32 DragFx = 128, DragFy = 128;
+	TArray<FIntPoint> DragPoints;     // raise and lower: the points passed
+	FVector2D HoverFrac = FVector2D(0.5, 0.5);
+	bool bHaveLast = false;
+	wbg::Cmd Last;
+	uint64 LastRevision = 0;
+	bool bLastValid = false;
+};

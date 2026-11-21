@@ -1,0 +1,352 @@
+#include "WbTools.h"
+#include "WbCamera.h"
+#include "WbCommon.h"
+#include "WbGame.h"
+#include "WbLand.h"
+#include "WbRail.h"
+#include "Ui/WbHud.h"
+#include "Ui/WbUiLang.h"
+
+namespace
+{
+	// Piece lines inside a tile (W, E, S, N edge middles; WE, SN, SW, SE, NW, NE).
+	const FVector2D Mid[4] = { FVector2D(0.0, 0.5), FVector2D(1.0, 0.5), FVector2D(0.5, 0.0), FVector2D(0.5, 1.0) };
+	const int32 From[6] = { 0, 2, 2, 2, 0, 1 };
+	const int32 To[6] = { 1, 3, 0, 1, 3, 3 };
+
+	double SegDist(const FVector2D& P, const FVector2D& A, const FVector2D& B)
+	{
+		const FVector2D D = B - A;
+		const double T = FMath::Clamp(FVector2D::DotProduct(P - A, D) / FMath::Max(D.SizeSquared(), 1e-9), 0.0, 1.0);
+		return FVector2D::Distance(P, A + D * T);
+	}
+}
+
+const TCHAR* FWbTools::Name(EWbTool T)
+{
+	switch (T)
+	{
+	case EWbTool::Track: return TEXT("track");
+	case EWbTool::Bridge: return TEXT("bridge");
+	case EWbTool::Tunnel: return TEXT("tunnel");
+	case EWbTool::Raise: return TEXT("raise");
+	case EWbTool::Lower: return TEXT("lower");
+	case EWbTool::Train: return TEXT("train");
+	default: return TEXT("none");
+	}
+}
+
+EWbTool FWbTools::FromName(const FString& S)
+{
+	for (EWbTool T : { EWbTool::Track, EWbTool::Bridge, EWbTool::Tunnel, EWbTool::Raise, EWbTool::Lower, EWbTool::Train })
+	{
+		if (S == Name(T)) { return T; }
+	}
+	return EWbTool::None;
+}
+
+void FWbTools::SetTool(EWbTool T)
+{
+	if (bDragging) { bDragging = false; }
+	Tool = T;
+	if (T == EWbTool::None || T == EWbTool::Raise || T == EWbTool::Lower) { bRemove = false; }
+	ClearShown();
+	bHaveLast = false;
+	UpdateHint();
+}
+
+void FWbTools::SetRemove(bool bOn)
+{
+	bRemove = bOn;
+	if (bRemove && (Tool == EWbTool::None || Tool == EWbTool::Raise || Tool == EWbTool::Lower)) { Tool = EWbTool::Track; }
+	bHaveLast = false;
+	UpdateHint();
+}
+
+FString FWbTools::Money(int64 Amount)
+{
+	const bool bNl = WbLanguage() == TEXT("nl");
+	FString Digits = FString::Printf(TEXT("%lld"), (long long)FMath::Abs(Amount));
+	FString Out;
+	for (int32 i = 0; i < Digits.Len(); ++i)
+	{
+		if (i > 0 && (Digits.Len() - i) % 3 == 0) { Out.AppendChar(bNl ? TEXT('.') : TEXT(',')); }
+		Out.AppendChar(Digits[i]);
+	}
+	return (Amount < 0 ? TEXT("−") : TEXT("")) + FString(bNl ? TEXT("£ ") : TEXT("£")) + Out;
+}
+
+uint8 FWbTools::NearestPiece(int32 X, int32 Y, double Fx, double Fy, bool bExisting) const
+{
+	const uint8 Mask = bExisting ? Game->Core().tile(X, Y).pieces : 0x3F;
+	double Best = 1e9;
+	uint8 Out = 0xFF;
+	for (uint8 p = 0; p < 6; ++p)
+	{
+		if (!(Mask & (1 << p))) { continue; }
+		const double D = SegDist(FVector2D(Fx, Fy), Mid[From[p]], Mid[To[p]]);
+		if (D < Best) { Best = D; Out = p; }
+	}
+	return Out;
+}
+
+bool FWbTools::SameCmd(const wbg::Cmd& A, const wbg::Cmd& B)
+{
+	if (A.kind != B.kind || A.x != B.x || A.y != B.y || A.x1 != B.x1 || A.y1 != B.y1 || A.piece != B.piece || A.reverse != B.reverse || A.id != B.id) { return false; }
+	if (A.points.size() != B.points.size()) { return false; }
+	for (size_t i = 0; i < A.points.size(); ++i) { if (A.points[i].x != B.points[i].x || A.points[i].y != B.points[i].y) { return false; } }
+	return true;
+}
+
+bool FWbTools::CommandNow(wbg::Cmd& C, TArray<wbg::PieceRef>& ExtraRed) const
+{
+	if (Tool == EWbTool::None || !bHover) { return false; }
+	const wbg::Core& Core = Game->Core();
+	const int32 Tx = HoverTile.X, Ty = HoverTile.Y;
+	const wbg::Tile T = Core.tile(Tx, Ty);
+	switch (Tool)
+	{
+	case EWbTool::Track:
+	{
+		const bool bRem = bRemove || (bDragging ? bCtrlDrag : Game->bCtrlHeld);
+		C.kind = bRem ? wbg::CmdKind::RemoveTrack : wbg::CmdKind::BuildTrack;
+		if (bDragging)
+		{
+			C.x = DragStart.X; C.y = DragStart.Y; C.x1 = Tx; C.y1 = Ty;
+			C.piece = Core.drag_piece(DragStart.X, DragStart.Y, DragFx, DragFy, Tx, Ty);
+		}
+		else
+		{
+			C.x = C.x1 = Tx; C.y = C.y1 = Ty;
+			const int32 Fx = FMath::Clamp(FMath::FloorToInt32(HoverFrac.X * 256.0), 0, 255), Fy = FMath::Clamp(FMath::FloorToInt32(HoverFrac.Y * 256.0), 0, 255);
+			C.piece = bRem ? NearestPiece(Tx, Ty, HoverFrac.X, HoverFrac.Y, true) : Core.drag_piece(Tx, Ty, Fx, Fy, Tx, Ty);
+			if (C.piece == 0xFF) { return false; }    // removing, and no track on this tile
+		}
+		return true;
+	}
+	case EWbTool::Raise:
+	case EWbTool::Lower:
+		C.kind = Tool == EWbTool::Raise ? wbg::CmdKind::Raise : wbg::CmdKind::Lower;
+		if (bDragging) { for (const FIntPoint& P : DragPoints) { C.points.push_back(wbg::TileRef{ P.X, P.Y }); } }
+		else { C.points.push_back(wbg::TileRef{ HoverPoint.X, HoverPoint.Y }); }
+		return true;
+	case EWbTool::Bridge:
+		if (bRemove)
+		{
+			if (!T.bridge_head) { return false; }
+			C.kind = wbg::CmdKind::RemoveBridge; C.x = Tx; C.y = Ty;
+			return true;
+		}
+		if (bDragging)
+		{
+			// Along the row or column of the first head, whichever the pointer is further along.
+			FIntPoint B(Tx, Ty);
+			if (FMath::Abs(Tx - DragStart.X) >= FMath::Abs(Ty - DragStart.Y)) { B.Y = DragStart.Y; } else { B.X = DragStart.X; }
+			if (B != DragStart)
+			{
+				C.kind = wbg::CmdKind::BuildBridge; C.x = DragStart.X; C.y = DragStart.Y; C.x1 = B.X; C.y1 = B.Y;
+				return true;
+			}
+		}
+		return false;
+	case EWbTool::Tunnel:
+	{
+		if (bRemove)
+		{
+			if (!T.tunnel_mouth) { return false; }
+			C.kind = wbg::CmdKind::RemoveTunnel; C.x = Tx; C.y = Ty;
+			return true;
+		}
+		// Only a plain incline can be an entrance: elsewhere the tool says what to point at, without a red ghost.
+		const int32 h[4] = { Core.point(Tx, Ty), Core.point(Tx + 1, Ty), Core.point(Tx, Ty + 1), Core.point(Tx + 1, Ty + 1) };
+		const int32 Lo = FMath::Min(FMath::Min(h[0], h[1]), FMath::Min(h[2], h[3])), Hi = FMath::Max(FMath::Max(h[0], h[1]), FMath::Max(h[2], h[3]));
+		const bool bIncline = Hi == Lo + 1 && ((h[0] == h[1] && h[2] == h[3]) || (h[0] == h[2] && h[1] == h[3]));
+		if (!bIncline) { return false; }
+		C.kind = wbg::CmdKind::BuildTunnel; C.x = Tx; C.y = Ty;
+		return true;
+	}
+	case EWbTool::Train:
+	{
+		if (bRemove)
+		{
+			const std::vector<uint32> On = Core.trains_on_tile(Tx, Ty);
+			if (On.empty()) { return false; }
+			C.kind = wbg::CmdKind::RemoveTrain; C.id = On[0];
+			return true;
+		}
+		const uint8 P = NearestPiece(Tx, Ty, HoverFrac.X, HoverFrac.Y, true);
+		if (P == 0xFF) { return false; }
+		C.kind = wbg::CmdKind::PlaceTrain; C.x = Tx; C.y = Ty; C.piece = P;
+		// The train heads the way the pointer lies from the piece's middle.
+		const FVector2D A = Mid[From[P]], B = Mid[To[P]];
+		C.reverse = FVector2D::DotProduct(HoverFrac - (A + B) * 0.5, B - A) < 0.0;
+		return true;
+	}
+	default:
+		return false;
+	}
+}
+
+void FWbTools::ClearShown()
+{
+	bHasPreview = false;
+	bPreviewOk = false;
+	Preview = wbg::Result();
+	Tag.Reset();
+	if (AWbRail* Rail = Game->GetRail()) { Rail->ClearPreview(); }
+}
+
+void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
+{
+	wbg::Core& Core = Game->Core();
+	Preview = Core.preview(C);
+	bHasPreview = true;
+	bPreviewOk = Preview.ok;
+	// Pointing at track that is already there is not a mistake: nothing is shown.
+	const bool bQuiet = !bDragging && !Preview.ok && (Preview.key == "nothing_to_build" || Preview.key == "nothing_to_remove");
+	if (bQuiet) { Game->GetRail()->ClearPreview(); bHasPreview = false; Tag.Reset(); return; }
+	Game->GetRail()->ShowPreview(Core, Core.preview_core(), Preview, ExtraRed);
+	Tag.Reset();
+	if (!Preview.ok) { return; }
+	const FString Price = Money(Preview.price.total());
+	auto Tiles = [](const std::vector<wbg::PieceRef>& V) { TSet<FIntPoint> S; for (const wbg::PieceRef& P : V) { S.Add(FIntPoint(P.x, P.y)); } return S.Num(); };
+	switch (C.kind)
+	{
+	case wbg::CmdKind::BuildTrack: Tag = FString::Printf(TEXT("%d %s · %s"), Tiles(Preview.pieces_added), Tiles(Preview.pieces_added) == 1 ? TEXT("tile") : TEXT("tiles"), *Price); break;
+	case wbg::CmdKind::RemoveTrack: Tag = FString::Printf(TEXT("%d %s · %s"), Tiles(Preview.pieces_removed), Tiles(Preview.pieces_removed) == 1 ? TEXT("tile") : TEXT("tiles"), *Price); break;
+	case wbg::CmdKind::BuildBridge:
+		if (Preview.bridges_added.size() > 0)
+		{
+			const wbg::Bridge& B = Preview.bridges_added[0];
+			Tag = FString::Printf(TEXT("%d tiles · %s"), FMath::Abs(B.bx - B.ax) + FMath::Abs(B.by - B.ay) + 1, *Price);
+		}
+		break;
+	case wbg::CmdKind::BuildTunnel:
+		if (Preview.tunnels_added.size() > 0)
+		{
+			const wbg::Tunnel& T = Preview.tunnels_added[0];
+			Tag = FString::Printf(TEXT("%d tiles · %s"), FMath::Abs(T.bx - T.ax) + FMath::Abs(T.by - T.ay) + 1, *Price);
+		}
+		break;
+	case wbg::CmdKind::PlaceTrain: Tag = TEXT("Train"); break;
+	case wbg::CmdKind::RemoveTrain: Tag = TEXT("Remove train"); break;
+	default: Tag = Price; break;
+	}
+}
+
+void FWbTools::Tick()
+{
+	// Where the pointer is on the map (none while it is over the interface or off the window).
+	bHover = false;
+	AWbCameraRig* Rig = Game->GetRig();
+	AWbLand* Land = Game->GetLand();
+	if (Rig && Land && Game->bPointerIn && !Game->Hud().WantsPointer(Game->Pointer) && Game->GetScreen() == EWbScreen::None)
+	{
+		FVector O, D;
+		Rig->Ray(Game->Pointer, O, D);
+		if (Land->Trace(O, D, HitUE))
+		{
+			const FVector M = Wb::ToMap(HitUE);
+			bHover = true;
+			HoverTile = FIntPoint(FMath::Clamp(FMath::FloorToInt32(M.X), 0, Land->MapW() - 1), FMath::Clamp(FMath::FloorToInt32(M.Y), 0, Land->MapH() - 1));
+			HoverFrac = FVector2D(FMath::Clamp(M.X - HoverTile.X, 0.0, 1.0), FMath::Clamp(M.Y - HoverTile.Y, 0.0, 1.0));
+			HoverPoint = FIntPoint(FMath::RoundToInt32(M.X), FMath::RoundToInt32(M.Y));
+		}
+	}
+	if (bDragging && bHover && (Tool == EWbTool::Raise || Tool == EWbTool::Lower) && (DragPoints.Num() == 0 || DragPoints.Last() != HoverPoint) && !DragPoints.Contains(HoverPoint))
+	{
+		DragPoints.Add(HoverPoint);
+	}
+	wbg::Cmd C;
+	TArray<wbg::PieceRef> ExtraRed;
+	const bool bCmd = CommandNow(C, ExtraRed);
+	const uint64 Rev = Game->Core().revision();
+	if (!bCmd)
+	{
+		if (bHaveLast || bHasPreview) { ClearShown(); }
+		bHaveLast = false;
+	}
+	else if (!bHaveLast || !SameCmd(C, Last) || Rev != LastRevision)
+	{
+		Show(C, ExtraRed);
+		Last = C;
+		bHaveLast = true;
+		LastRevision = Rev;
+	}
+	UpdateHint();
+}
+
+void FWbTools::Press(bool bCtrl)
+{
+	if (!bHover || Tool == EWbTool::None) { return; }
+	bDragging = true;
+	bCtrlDrag = bCtrl;
+	DragStart = HoverTile;
+	DragFx = FMath::Clamp(FMath::FloorToInt32(HoverFrac.X * 256.0), 0, 255);
+	DragFy = FMath::Clamp(FMath::FloorToInt32(HoverFrac.Y * 256.0), 0, 255);
+	DragPoints.Reset();
+	DragPoints.Add(HoverPoint);
+	bHaveLast = false;
+	Tick();
+}
+
+void FWbTools::Release()
+{
+	if (!bDragging) { return; }
+	wbg::Cmd C;
+	TArray<wbg::PieceRef> ExtraRed;
+	const bool bCmd = CommandNow(C, ExtraRed);
+	bDragging = false;
+	DragPoints.Reset();
+	if (bCmd)
+	{
+		// Exactly the command the preview showed.
+		LastExec = Game->Exec(C);
+		bLastExecOk = LastExec.ok;
+		++ExecCount;
+		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
+		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
+	}
+	ClearShown();
+	bHaveLast = false;
+	Tick();
+}
+
+void FWbTools::Cancel()
+{
+	if (bDragging) { bDragging = false; DragPoints.Reset(); ClearShown(); bHaveLast = false; return; }
+	SetTool(EWbTool::None);
+}
+
+void FWbTools::UpdateHint()
+{
+	bHintIsReason = false;
+	if (bHasPreview && !Preview.ok && !Preview.text.empty())
+	{
+		Hint = UTF8_TO_TCHAR(Preview.text.c_str());
+		bHintIsReason = true;
+		return;
+	}
+	if (bHasPreview && Preview.ok && !Preview.pieces_refused.empty() && !Preview.text.empty())
+	{
+		Hint = UTF8_TO_TCHAR(Preview.text.c_str());
+		bHintIsReason = true;
+		return;
+	}
+	if (bHasPreview && Preview.ok && !Preview.points_refused.empty())
+	{
+		Hint = UTF8_TO_TCHAR(Preview.text.c_str());
+		bHintIsReason = !Hint.IsEmpty();
+		if (bHintIsReason) { return; }
+	}
+	switch (Tool)
+	{
+	case EWbTool::Track: Hint = bRemove ? TEXT("Drag over track to remove it.") : TEXT("Drag to lay track. Ctrl+drag removes. Ctrl+Z undoes."); break;
+	case EWbTool::Bridge: Hint = bRemove ? TEXT("Click a bridge end to remove the bridge.") : TEXT("Press on one end of the bridge and drag along the row to the other end."); break;
+	case EWbTool::Tunnel: Hint = bRemove ? TEXT("Click a tunnel mouth to remove the tunnel.") : TEXT("Point at a plain slope: the tunnel goes into the hill. Click to build."); break;
+	case EWbTool::Raise: Hint = TEXT("Click a corner to raise it. Drag to raise an area."); break;
+	case EWbTool::Lower: Hint = TEXT("Click a corner to lower it. Drag to lower an area."); break;
+	case EWbTool::Train: Hint = bRemove ? TEXT("Click a train to remove it.") : TEXT("Click a piece of track to put a train on it."); break;
+	default: Hint = TEXT("Pick a tool in the bar at the top. Right-drag moves the map, the wheel zooms, Q and E turn."); break;
+	}
+}

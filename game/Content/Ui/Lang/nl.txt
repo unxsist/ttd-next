@@ -1,0 +1,386 @@
+# Dutch for step 1a (land and track). Pairs of lines: en: the English the game writes, nl: the Dutch.
+# {1} .. {9} stand for any text, {1#} for a number. Every text on screen must be here (scripts check it).
+
+en: Rail
+nl: Spoor
+
+en: Land
+nl: Land
+
+en: Train
+nl: Trein
+
+en: Undo
+nl: Ongedaan
+
+en: Redo
+nl: Opnieuw
+
+en: Pause
+nl: Pauze
+
+en: Normal
+nl: Normaal
+
+en: Fast
+nl: Snel
+
+en: New map
+nl: Nieuwe kaart
+
+en: Settings
+nl: Instellingen
+
+en: Track
+nl: Spoor
+
+en: Bridge
+nl: Brug
+
+en: Tunnel
+nl: Tunnel
+
+en: Remove
+nl: Weghalen
+
+en: Raise
+nl: Ophogen
+
+en: Lower
+nl: Verlagen
+
+en: Raise land
+nl: Land ophogen
+
+en: Lower land
+nl: Land verlagen
+
+en: Normal speed
+nl: Normale snelheid
+
+en: Track, bridges, tunnels, remove.
+nl: Spoor, bruggen, tunnels, weghalen.
+
+en: Raise and lower the land.
+nl: Land ophogen en verlagen.
+
+en: Put a train on the track to watch it run.
+nl: Zet een trein op het spoor en kijk hoe hij rijdt.
+
+en: Take back the last change.
+nl: De laatste wijziging terugdraaien.
+
+en: Do it again.
+nl: Opnieuw doen.
+
+en: Stop the clock. You can still build.
+nl: Zet de klok stil. Bouwen kan nog steeds.
+
+en: Four times as fast.
+nl: Vier keer zo snel.
+
+en: Make another map.
+nl: Maak een andere kaart.
+
+en: Graphics, language, keys.
+nl: Beeld, taal, toetsen.
+
+en: Drag to lay track. Where you press in the tile picks the first piece.
+nl: Sleep om spoor te leggen. Waar je in het vakje drukt, bepaalt het eerste stuk.
+
+en: Drag from one end to the other, along a row.
+nl: Sleep van het ene eind naar het andere, langs een rij.
+
+en: Point at a slope; the tunnel goes into the hill.
+nl: Wijs een helling aan; de tunnel gaat de heuvel in.
+
+en: The same tool removes instead of builds. Ctrl+drag removes track too.
+nl: Hetzelfde gereedschap haalt weg in plaats van te bouwen. Ctrl+slepen haalt ook spoor weg.
+
+en: Raise a corner one level; drag over an area.
+nl: Hoog een hoek één niveau op; sleep over een stuk land.
+
+en: Lower a corner one level. Land at the lowest level is water.
+nl: Verlaag een hoek één niveau. Land op het laagste niveau is water.
+
+en: Click a piece of track: a tank engine and three wagons.
+nl: Klik op een stuk spoor: een tenderloze locomotief en drie wagens.
+
+en: Click a train to remove it.
+nl: Klik op een trein om hem weg te halen.
+
+en: Drag over track to remove it.
+nl: Sleep over spoor om het weg te halen.
+
+en: Drag to lay track. Ctrl+drag removes. Ctrl+Z undoes.
+nl: Sleep om spoor te leggen. Ctrl+slepen haalt weg. Ctrl+Z maakt ongedaan.
+
+en: Click a bridge end to remove the bridge.
+nl: Klik op een brugeinde om de brug weg te halen.
+
+en: Press on one end of the bridge and drag along the row to the other end.
+nl: Druk op het ene eind van de brug en sleep langs de rij naar het andere eind.
+
+en: Click a tunnel mouth to remove the tunnel.
+nl: Klik op een tunnelingang om de tunnel weg te halen.
+
+en: Point at a plain slope: the tunnel goes into the hill. Click to build.
+nl: Wijs een gewone helling aan: de tunnel gaat de heuvel in. Klik om te bouwen.
+
+en: Click a corner to raise it. Drag to raise an area.
+nl: Klik op een hoek om hem op te hogen. Sleep om een stuk land op te hogen.
+
+en: Click a corner to lower it. Drag to lower an area.
+nl: Klik op een hoek om hem te verlagen. Sleep om een stuk land te verlagen.
+
+en: Click a piece of track to put a train on it.
+nl: Klik op een stuk spoor om er een trein op te zetten.
+
+en: Pick a tool in the bar at the top. Right-drag moves the map, the wheel zooms, Q and E turn.
+nl: Kies gereedschap in de balk bovenaan. Rechts slepen verschuift de kaart, het wieltje zoomt, Q en E draaien.
+
+en: {1#} tile · {2}
+nl: {1#} tegel · {2}
+
+en: {1#} tiles · {2}
+nl: {1#} tegels · {2}
+
+en: Remove train
+nl: Trein weghalen
+
+en: Undone
+nl: Ongedaan gemaakt
+
+en: Done again
+nl: Opnieuw gedaan
+
+en: Note thrown away
+nl: Notitie weggegooid
+
+en: Saved
+nl: Bewaard
+
+en: Working title · step 1a: land and track
+nl: Werktitel · stap 1a: land en spoor
+
+en: Continue
+nl: Verder
+
+en: Play
+nl: Spelen
+
+en: Quit
+nl: Afsluiten
+
+en: Close
+nl: Sluiten
+
+en: Graphics
+nl: Beeld
+
+en: Language
+nl: Taal
+
+en: 90-degree turns
+nl: Bochten van 90 graden
+
+en: Interface size
+nl: Grootte van de knoppen
+
+en: Low
+nl: Laag
+
+en: Medium
+nl: Middel
+
+en: High
+nl: Hoog
+
+en: Top
+nl: Hoogst
+
+en: Allowed
+nl: Toegestaan
+
+en: Not allowed
+nl: Niet toegestaan
+
+en: Keys
+nl: Toetsen
+
+en: Put the tool away
+nl: Gereedschap wegleggen
+
+en: Move the map
+nl: Kaart verschuiven
+
+en: Zoom
+nl: Zoomen
+
+en: Turn
+nl: Draaien
+
+en: Grid
+nl: Raster
+
+en: Note
+nl: Notitie
+
+en: WASD, arrows, right-drag
+nl: WASD, pijltjes, rechts slepen
+
+en: Wheel
+nl: Wieltje
+
+en: Q, E, middle-drag
+nl: Q, E, middelste knop slepen
+
+en: Space
+nl: Spatie
+
+en: game stopped
+nl: spel staat stil
+
+en: Drag on the picture to mark a part. Right-click a box to remove it.
+nl: Sleep over het beeld om een stuk te markeren. Rechtsklik op een kader om het weg te halen.
+
+en: Click a note or press Tab to type into it.
+nl: Klik op een notitie of druk op Tab om erin te typen.
+
+en: WHAT IS WRONG OR GOOD HERE
+nl: WAT IS HIER FOUT OF GOED
+
+en: A general note (optional)
+nl: Een algemene notitie (mag leeg)
+
+en: No boxes yet.
+nl: Nog geen kaders.
+
+en: MARKED
+nl: GEMARKEERD
+
+en: What is in this box?
+nl: Wat zit er in dit kader?
+
+en: Save  Enter
+nl: Bewaren  Enter
+
+en: Cancel  Esc
+nl: Annuleren  Esc
+
+en: {1#} marked
+nl: {1#} gemarkeerd
+
+en: That is outside the map.
+nl: Dat ligt buiten de kaart.
+
+en: Nothing can be built or changed on the edge of the map.
+nl: Aan de rand van de kaart kan niets gebouwd of veranderd worden.
+
+en: That cannot be built on water.
+nl: Dat kan niet op water gebouwd worden.
+
+en: Track cannot end at the water's edge.
+nl: Spoor kan niet aan de waterkant eindigen.
+
+en: The land slopes the wrong way here.
+nl: Het land helt hier de verkeerde kant op.
+
+en: The land cannot go any higher.
+nl: Het land kan niet hoger.
+
+en: The land cannot go any lower.
+nl: Het land kan niet lager.
+
+en: There is track here: its ends would move.
+nl: Hier ligt spoor: de uiteinden zouden verschuiven.
+
+en: A bridge is in the way.
+nl: Er staat een brug in de weg.
+
+en: A tunnel is in the way.
+nl: Er zit een tunnel in de weg.
+
+en: Remove the track here first.
+nl: Haal hier eerst het spoor weg.
+
+en: A train is on this track.
+nl: Er staat een trein op dit spoor.
+
+en: The land would touch the bridge above.
+nl: Het land zou de brug erboven raken.
+
+en: The land would cut into a tunnel.
+nl: Het land zou in een tunnel snijden.
+
+en: That track is already there.
+nl: Dat spoor ligt er al.
+
+en: There is no track to remove here.
+nl: Hier ligt geen spoor om weg te halen.
+
+en: A bridge must run straight along a row or column.
+nl: Een brug moet recht langs een rij of kolom lopen.
+
+en: A bridge must span at least one tile.
+nl: Een brug moet minstens één tegel overspannen.
+
+en: That bridge is too long: at most 64 tiles.
+nl: Die brug is te lang: hooguit 64 tegels.
+
+en: A bridge end needs flat land or a slope down towards the bridge.
+nl: Een brugeinde heeft vlak land nodig of een helling die naar de brug toe afloopt.
+
+en: Both ends of a bridge must be at the same height.
+nl: Beide einden van een brug moeten even hoog liggen.
+
+en: The land under the bridge is too high.
+nl: Het land onder de brug is te hoog.
+
+en: Another bridge is in the way at that height.
+nl: Op die hoogte staat een andere brug in de weg.
+
+en: There is no bridge end here.
+nl: Hier is geen brugeinde.
+
+en: A tunnel must start on a plain slope.
+nl: Een tunnel moet op een gewone helling beginnen.
+
+en: A tunnel cannot start at the water's edge.
+nl: Een tunnel kan niet aan de waterkant beginnen.
+
+en: The tunnel would come out on uneven land.
+nl: De tunnel zou op ongelijk land uitkomen.
+
+en: A tunnel can be at most 40 tiles long.
+nl: Een tunnel kan hooguit 40 tegels lang zijn.
+
+en: The tunnel would leave the map.
+nl: De tunnel zou de kaart verlaten.
+
+en: Another tunnel is in the way at that height.
+nl: Op die hoogte zit een andere tunnel in de weg.
+
+en: There is no tunnel mouth here.
+nl: Hier is geen tunnelingang.
+
+en: There is no track here.
+nl: Hier ligt geen spoor.
+
+en: There is not enough track here for a train.
+nl: Hier ligt niet genoeg spoor voor een trein.
+
+en: There can be at most 16 trains.
+nl: Er kunnen hooguit 16 treinen zijn.
+
+en: There is no such train.
+nl: Die trein bestaat niet.
+
+en: There is nothing to undo.
+nl: Er is niets om ongedaan te maken.
+
+en: There is nothing to redo.
+nl: Er is niets om opnieuw te doen.
+
+en: That command is not valid.
+nl: Die opdracht is niet geldig.

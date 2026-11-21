@@ -1,0 +1,20 @@
+# Look and feel numbers for step 1a (WbTune.h). "key = value"; a colour is three numbers. Overrides per run: -tune=<file>.
+# The art helper owns the light (sun.*, sky.*, fog.*, exposure.*, post.*); the game helper the rest.
+
+# camera (docs/steps/1a section 10)
+cam.fov = 18
+cam.tilt = 38
+cam.min_tiles = 12
+cam.start_tiles = 40
+cam.ease = 16
+
+# light
+sun.elevation = 42
+sun.yaw = -10
+sun.lux = 9
+sky.intensity = 1.0
+exposure.bias = 0
+
+# water surface above level 0, in levels
+water.level = 0.08
+grid.strength = 0.55

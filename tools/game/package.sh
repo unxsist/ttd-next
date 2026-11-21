@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The step 1a package: builds the editor and game targets, packages into a staging folder on the build PC, runs the 1a smoke
+# The step 1a package: syncs the build PC's checkout, imports the art (masters rebuilt), builds the editor and game targets, packages into a staging folder on the build PC, runs the 1a smoke
 # on that package (3440 x 1440), and when the smoke passes and no Waybill.exe runs from the play folder, copies the
 # package into C:\Games\WaybillTest (the player's play folder). Results of the smoke: art/out/game/<label>/.
 #
@@ -16,7 +16,13 @@ export UE_GAME_DIR=C:/Games/WaybillStage
 stage='C:\Games\WaybillStage'; play='C:\Games\WaybillTest'
 commit=$(git -C "$repo" rev-parse --short HEAD)
 if [[ $build == 1 ]]; then
-  "$repo/tools/buildpc/ue-build.sh" --game
+  # The art's materials, meshes and steam for this checkout, masters rebuilt every time: a checkout that already had
+  # older masters kept them otherwise (the first 1a packages had the old water and land materials).
+  proj="${UE_BEAST_DIR:-C:/dev/ttd-next}"
+  "$repo/tools/buildpc/ue-sync.sh"
+  TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/tiles_assets.py --masters | grep -E "TILES_IMPORT_OK|built M_|rror" || true
+  TILES_PROJECT="$proj" "$repo/tools/buildpc/tiles-ue.sh" art/unreal/steam_fx.py | grep -E "OK|rror" || true
+  "$repo/tools/buildpc/ue-build.sh" --no-sync --game
   "$repo/tools/buildpc/ue-package.sh" --no-sync --no-shortcut
 fi
 # Which commit the package was made from: F8's debug.json reads it.

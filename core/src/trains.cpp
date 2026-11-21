@@ -198,6 +198,66 @@ void step_trains(State& s) {
   }
 }
 
+int32_t train_len(const Train& tr) { return int32_t(tr.vehicles.size()) * (U / 2); }
+
+TrainStatusInfo train_status_of(const State& s, const Train& tr) {
+  (void)s;
+  TrainStatusInfo st;
+  if (tr.depot && tr.stopped) {
+    st.key = TrainStatus::InDepot;
+    st.depot = tr.depot;
+  } else if (tr.stopped) {
+    st.key = TrainStatus::Stopped;
+  } else if (tr.stand > 0 && tr.at_station) {
+    st.key = TrainStatus::Standing;
+    st.station = tr.at_station;
+  } else if (tr.send_depot) {
+    st.key = tr.lost ? TrainStatus::NoWayDepot : TrainStatus::HeadingDepot;
+    st.depot = tr.send_depot;
+  } else if (tr.orders.empty()) {
+    st.key = TrainStatus::NoOrders;
+  } else {
+    const Order& o = tr.orders[size_t(tr.cur) < tr.orders.size() ? size_t(tr.cur) : 0];
+    if (o.kind == OrderKind::Depot) {
+      st.key = tr.lost ? TrainStatus::NoWayDepot : TrainStatus::HeadingDepot;
+      st.depot = o.target;
+    } else {
+      st.key = tr.lost ? TrainStatus::NoWay : TrainStatus::Heading;
+      st.station = o.target;
+    }
+  }
+  return st;
+}
+
+TrainInfo train_info(const State& s, const Train& tr) {
+  TrainInfo i;
+  i.id = tr.id;
+  i.speed = tr.speed;
+  i.waiting = tr.wait > 0;
+  if (!tr.path.empty()) i.head_tile = {tr.path.back().x, tr.path.back().y};
+  for (uint8_t v : tr.vehicles) i.vehicles.push_back(VehicleKind(v));
+  i.set = uint8_t(tr.vehicles.size() > 1 && tr.vehicles[1] == uint8_t(VehicleKind::Coach) ? 1 : 0);
+  i.has_engine = !tr.vehicles.empty() && is_engine(VehicleKind(tr.vehicles[0]));
+  i.stopped = tr.stopped != 0;
+  i.depot = tr.depot;
+  i.standing = tr.stand > 0;
+  i.lost = tr.lost != 0;
+  i.current_order = tr.cur;
+  i.order_count = int32_t(tr.orders.size());
+  i.stops = tr.stops;
+  for (uint8_t v : tr.vehicles) {
+    const VehicleModel& m = vehicle_model(VehicleKind(v));
+    i.weight_t += m.weight_t;
+    i.value += m.price;
+    if (m.engine) {
+      i.power_kw += m.power_kw;
+      if (!i.top_speed_kmh || m.top_speed_kmh < i.top_speed_kmh) i.top_speed_kmh = m.top_speed_kmh;
+    }
+  }
+  i.status = train_status_of(s, tr);
+  return i;
+}
+
 bool train_occupies(const State& s, const Train& tr, TileXY t, Piece p) {
   (void)s;
   int64_t back = 0;  // distance from the head to the start of path[i]

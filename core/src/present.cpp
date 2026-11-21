@@ -333,15 +333,14 @@ TrainView train_view(const Sim& sim, uint32_t id, float alpha) {
     along = std::min(along, line.steps[size_t(step)].len);
   }
   const float head_r = line.rounded_of(step, along);
-  const VehicleKind wagon = tr->set == 0 ? VehicleKind::OpenWagon : VehicleKind::Coach;
   constexpr float kVehicle = 0.5f, kBogie = 0.17f;
-  for (int k = 0; k < 4; ++k) {
+  for (int k = 0; k < int(tr->vehicles.size()); ++k) {
     const float mid = head_r - kVehicle * 0.5f - kVehicle * float(k);
     float fx, fy, fz, fyaw, rx, ry, rz, ryaw;
     line.at(mid + kBogie, fx, fy, fz, fyaw);
     line.at(mid - kBogie, rx, ry, rz, ryaw);
     VehiclePose vp;
-    vp.kind = k == 0 ? VehicleKind::TankEngine : wagon;
+    vp.kind = VehicleKind(tr->vehicles[size_t(k)]);
     vp.x = 0.5f * (fx + rx);
     vp.y = 0.5f * (fy + ry);
     vp.z = 0.5f * (fz + rz);
@@ -398,6 +397,37 @@ TunnelView tunnel_view(const Sim& sim, const Tunnel& t) {
   v.portals[0] = {t.a, x ? Dir8::W : Dir8::S, float(t.level)};
   v.portals[1] = {t.b, x ? Dir8::E : Dir8::N, float(t.level)};
   v.length = (x ? t.b.x - t.a.x : t.b.y - t.a.y) + 1;
+  return v;
+}
+
+// ---- stations and depots (1b) ----
+
+PlatformView platform_view(const Sim& sim, TileXY tile) {
+  (void)sim;
+  PlatformView v;
+  v.tile = tile;
+  return v;
+}
+
+StationView station_view(const Sim& sim, uint32_t id) {
+  (void)sim;
+  StationView v;
+  v.id = id;
+  return v;
+}
+
+std::vector<StationView> station_views(const Sim& sim) {
+  std::vector<StationView> r;
+  for (const Station& st : sim.stations()) r.push_back(station_view(sim, st.id));
+  return r;
+}
+
+DepotView depot_view(const Sim& sim, const Depot& d) {
+  (void)sim;
+  DepotView v;
+  v.id = d.id;
+  v.tile = d.tile;
+  v.exit = d.exit;
   return v;
 }
 

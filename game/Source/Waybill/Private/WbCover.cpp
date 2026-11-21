@@ -310,17 +310,18 @@ void AWbCover::RebuildBlock(int32 Bx, int32 By)
 			if (T.trees > 0)
 			{
 				const double Dense = Undergrowth * (0.6 + 0.25 * T.trees);
-				for (int32 k = 0, n = bLow ? 0 : Count(1.2 * Dense, Seed >> 3); k < n; ++k)
+				for (int32 k = 0, n = bLow ? 0 : Count(1.7 * Dense, Seed >> 3); k < n; ++k)
 				{
 					const uint32 R = Hash(Seed + 211u * (k + 1));
 					if (Free(R, 0.05, 0.06, FVector2D(0, 0), P)) { Add(MFern + (R & 1), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.6 * Rand01(Hash(R + 2)), true, R); }
 				}
-				for (int32 k = 0, n = Count((T.trees >= 2 ? 1.1 : 0.4) * Dense, Seed >> 5); k < n; ++k)
+				for (int32 k = 0, n = Count((T.trees >= 2 ? 1.8 : 0.6) * Dense, Seed >> 5); k < n; ++k)
 				{
 					const uint32 R = Hash(Seed + 307u * (k + 1));
 					if (Free(R, 0.07, 0.06, FVector2D(0, 0), P)) { Add(MBush + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.75 + 0.5 * Rand01(Hash(R + 2)), false, R); }
 				}
-				if (TreesAround < 10 && Rand01(Hash(Seed + 401u)) < 0.5 * Undergrowth)
+				// young trees inside the wood and more at its edge: a wood reads as a wood, not as single trees
+				if (Rand01(Hash(Seed + 401u)) < (TreesAround < 10 ? 0.8 : 0.55) * Undergrowth)
 				{
 					const uint32 R = Hash(Seed + 409u);
 					if (Free(R, 0.08, 0.08, FVector2D(0, 0), P)) { Add(MSapling + (R % 3), X + P.X, Y + P.Y, Rand01(Hash(R + 1)) * 2.0 * PI, 0.8 + 0.5 * Rand01(Hash(R + 2)), false, R); }

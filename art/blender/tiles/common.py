@@ -72,11 +72,11 @@ PALETTE = {
     # trees
     "fo_bark": ((0.36, 0.31, 0.26), 0.9, 0.0),
     "fo_bark_birch": ((0.82, 0.80, 0.75), 0.85, 0.0),
-    "fo_leaf": ((0.30, 0.44, 0.19), 0.8, 0.0),
+    "fo_leaf": ((0.36, 0.50, 0.20), 0.85, 0.0),
     # the land (MI_Land in the game; in reviews the grass texture in world space) and review-only water
     "land": ((0.40, 0.53, 0.22), 0.95, 0.0),
     "rv_water": ((0.20, 0.27, 0.28), 0.08, 0.0),
-    "fo_needle": ((0.18, 0.30, 0.18), 0.85, 0.0),
+    "fo_needle": ((0.20, 0.33, 0.19), 0.85, 0.0),
 }
 
 
@@ -120,7 +120,13 @@ def material(name):
             norm.data_type = "RGBA"
             norm.blend_type = "MULTIPLY"
             norm.inputs["Factor"].default_value = 1.0
-            nt.links.new(ti.outputs["Color"], norm.inputs[6])
+            amt = tex[2] if len(tex) > 2 else 1.0
+            mixa = nt.nodes.new("ShaderNodeMix")
+            mixa.data_type = "RGBA"
+            mixa.inputs["Factor"].default_value = amt
+            mixa.inputs[6].default_value = tuple(stats) + (1.0,)
+            nt.links.new(ti.outputs["Color"], mixa.inputs[7])
+            nt.links.new(mixa.outputs[2], norm.inputs[6])
             norm.inputs[7].default_value = tuple(srgb(col)[k] / stats[k] for k in range(3)) + (1.0,)
             nt.links.new(norm.outputs[2], mul.inputs[6])
     m.diffuse_color = srgb(col) + (1.0,)
@@ -128,7 +134,7 @@ def material(name):
 
 
 # slot -> (texture folder in art/2d/tiles, metres a repeat): the same as art/unreal/tiles_assets.py TEXTURED
-REVIEW_TEX = {"land": ("tex_grass", 4.0), "tk_ballast": ("tex_ballast", 2.0), "st_stone": ("tex_stone", 4.0), "st_stone_dark": ("tex_stone", 4.0)}
+REVIEW_TEX = {"land": ("tex_grass", 4.0), "tk_ballast": ("tex_ballast", 2.0), "fo_leaf": ("tex_leaves", 4.0, 0.6), "fo_needle": ("tex_needles", 3.0, 0.7), "st_stone": ("tex_stone", 4.0), "st_stone_dark": ("tex_stone", 4.0)}
 
 
 class Geo:

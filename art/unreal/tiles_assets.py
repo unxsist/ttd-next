@@ -36,7 +36,8 @@ REV = "3"           # bump when meshes or instances are built differently
 GROUPS = [("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("veh_", "Vehicles"), ("tree_", "Trees")]
 # slot -> (texture, metres a repeat, world projected, amount)
 TEXTURED = {"tk_ballast": ("tex_ballast", 2.0, True, 1.0),
-            "st_stone": ("tex_stone", 4.0, False, 1.0), "st_stone_dark": ("tex_stone", 4.0, False, 0.7)}
+            "st_stone": ("tex_stone", 4.0, False, 1.0), "st_stone_dark": ("tex_stone", 4.0, False, 0.7),
+            "fo_leaf": ("tex_leaves", 4.0, True, 0.6), "fo_needle": ("tex_needles", 3.0, True, 0.7)}
 # painted slots: other liveries as MI_<slot>__<livery> (sRGB colours; the default comes from the glb)
 LIVERIES = {"eng_paint": {"black": (0.07, 0.07, 0.075), "maroon": (0.33, 0.10, 0.09), "blue": (0.15, 0.21, 0.33)},
             "coach_lower": {"teak": (0.50, 0.30, 0.16), "green": (0.17, 0.30, 0.21)},
@@ -247,6 +248,21 @@ def import_mesh(asset_id, glb):
     if settings.get_editor_property("enabled") != want_nanite:
         settings.set_editor_property("enabled", want_nanite)
         mesh.set_editor_property("nanite_settings", settings)
+    if asset_id.startswith("tree_"):
+        # leaf masses keep their coverage as Nanite simplifies them far away
+        settings = mesh.get_editor_property("nanite_settings")
+        settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+        mesh.set_editor_property("nanite_settings", settings)
+        # the hand-made lower levels as LOD1 and LOD2 (used where Nanite is off: the fallback and ray tracing)
+        for lod in (1, 2):
+            lod_glb = glb[:-4] + f"_lod{lod}.glb"
+            if not os.path.exists(lod_glb):
+                continue
+            ltmp = f"{tmp}_lod{lod}"
+            got = [a for a in import_file(lod_glb, ltmp) if isinstance(a, unreal.StaticMesh)]
+            if got:
+                unreal.EditorStaticMeshLibrary.set_lod_from_static_mesh(mesh, lod, got[0], 0, True)
+            EAL.delete_directory(ltmp)
     EAL.delete_directory(tmp)
     return mesh
 
@@ -293,11 +309,17 @@ def main(args):
         if not fn.endswith(".glb"):
             continue
         asset_id = fn[:-4]
+        if "_lod" in asset_id:          # imported as LODs of their base mesh
+            continue
         if prefixes and not any(asset_id.startswith(p) for p in prefixes):
             continue
         glb = os.path.join(EXPORT, fn)
         stt = os.stat(glb)
         sig = [REV, int(stt.st_mtime), stt.st_size]
+        for lod in (1, 2):
+            lp = glb[:-4] + f"_lod{lod}.glb"
+            if os.path.exists(lp):
+                sig.append(int(os.stat(lp).st_mtime))
         dest = f"{ROOT}/{group_of(asset_id)}/SM_{asset_id}"
         if state.get(asset_id) == sig and EAL.does_asset_exist(dest):
             continue

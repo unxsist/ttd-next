@@ -646,15 +646,15 @@ Outcome plan_place_train(const State& s, const PlaceTrain& c, UndoEntry* e) {
   if (!has_piece(s.td(c.tile).pieces, c.piece)) return refused(Reason::NoTrack);
   Train tr;
   if (!make_train(s, c.tile, c.piece, c.reverse, tr)) return refused(Reason::TrackTooShort);
-  tr.id = s.next_train;
-  tr.set = uint8_t((tr.id & 1) ? 0 : 1);
+  tr.id = s.free_train_id();
+  {
+    const uint8_t wagon = uint8_t((tr.id & 1) ? VehicleKind::OpenWagon : VehicleKind::Coach);
+    tr.vehicles = {uint8_t(VehicleKind::TankEngine), wagon, wagon, wagon};
+  }
   Outcome o;
   o.ok = true;
   o.trains_added.push_back(tr.id);
-  if (e) {
-    e->trains.push_back({tr.id, tr});
-    e->next_train = s.next_train + 1;
-  }
+  if (e) e->trains.push_back({tr.id, tr});
   return o;
 }
 
@@ -664,10 +664,7 @@ Outcome plan_remove_train(const State& s, const RemoveTrain& c, UndoEntry* e) {
   Outcome o;
   o.ok = true;
   o.trains_removed.push_back(c.id);
-  if (e) {
-    e->trains.push_back({c.id, std::nullopt});
-    e->next_train = s.next_train;
-  }
+  if (e) e->trains.push_back({c.id, std::nullopt});
   return o;
 }
 

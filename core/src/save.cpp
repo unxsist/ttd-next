@@ -1,12 +1,14 @@
-// save() / load(): the game state as little-endian bytes. Format "WBS1", version 1. No undo history.
+// save() / load(): the game state as little-endian bytes. Format "WBS1", version 2 (1b: stations, depots, vehicles,
+// orders). No undo history. Version 1 (1a) saves are not read.
 #include <cstring>
+#include <string>
 
 #include "state.h"
 
 namespace wb::detail {
 
 namespace {
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;
 
 struct Writer {
   std::vector<uint8_t> b;
@@ -73,8 +75,23 @@ Seg get_seg(Reader& r) {
   g.worm = uint8_t(r.u8());
   g.edge = uint8_t(r.u8());
   g.tiles = r.i32();
-  if (g.piece >= kPieceCount || g.edge > 3 || g.rev > 1 || g.worm > 1 || g.tiles < 0 || g.tiles > kMaxMapSide) r.bad = true;
+  if (g.piece >= kPieceCount || g.edge > 3 || g.rev > 1 || g.worm > 2 || g.tiles < 0 || g.tiles > kMaxMapSide) r.bad = true;
   return g;
+}
+
+void put_str(Writer& w, const std::string& v) {
+  w.u32(uint32_t(v.size()));
+  for (char c : v) w.u8(uint8_t(c));
+}
+std::string get_str(Reader& r) {
+  const uint32_t n = r.u32();
+  std::string v;
+  if (n > 1024 || !r.need(n)) {
+    r.bad = true;
+    return v;
+  }
+  for (uint32_t i = 0; i < n; ++i) v.push_back(char(r.u8()));
+  return v;
 }
 }  // namespace
 
@@ -91,12 +108,16 @@ std::vector<uint8_t> save_state(const State& s) {
   w.u64(s.seed);
   w.u64(s.tick);
   w.u8(s.settings.allow_90 ? 1 : 0);
+  w.u8(s.settings.stop_only_where_ordered ? 1 : 0);
   for (uint64_t v : s.rng.s) w.u64(v);
   for (int8_t h : s.heights) w.u8(uint8_t(h));
   for (const TileData& d : s.tiles) {
-    w.u8(uint32_t(d.pieces) | (uint32_t(d.structure) << 6));
+    w.u8(uint32_t(d.pieces) | (d.structure != Structure::None ? 64u : 0u));
     w.u8(uint32_t(d.trees) | (uint32_t(d.tree_kind) << 4));
-    if (d.structure != Structure::None) w.u32(d.structure_id);
+    if (d.structure != Structure::None) {
+      w.u8(uint8_t(d.structure));
+      w.u32(d.structure_id);
+    }
   }
   w.u32(uint32_t(s.bridges.size()));
   for (const Bridge& b : s.bridges) {
@@ -119,7 +140,8 @@ std::vector<uint8_t> save_state(const State& s) {
   w.u32(uint32_t(s.trains.size()));
   for (const Train& tr : s.trains) {
     w.u32(tr.id);
-    w.u8(tr.set);
+    w.u32(uint32_t(tr.vehicles.size()));
+    for (uint8_t v : tr.vehicles) w.u8(v);
     w.i32(tr.head_off);
     w.i32(tr.speed);
     w.i32(tr.wait);
@@ -128,10 +150,41 @@ std::vector<uint8_t> save_state(const State& s) {
     for (const Seg& g : tr.path) put_seg(w, g);
     w.u32(uint32_t(tr.ahead.size()));
     for (const Seg& g : tr.ahead) put_seg(w, g);
+    w.u32(tr.depot);
+    w.u32(tr.depot_seq);
+    w.u8(tr.stopped);
+    w.u32(uint32_t(tr.orders.size()));
+    for (const Order& o : tr.orders) {
+      w.u8(uint8_t(o.kind));
+      w.u32(o.target);
+      w.u8(o.non_stop ? 1 : 0);
+    }
+    w.i32(tr.cur);
+    w.i32(tr.stand);
+    w.u32(tr.at_station);
+    w.u32(tr.last_station);
+    w.u32(tr.send_depot);
+    w.u8(tr.lost);
+    w.u32(tr.stops);
+    w.u32(tr.travelled);
+  }
+  w.u32(uint32_t(s.stations.size()));
+  for (const Station& st : s.stations) {
+    w.u32(st.id);
+    put_str(w, st.name);
+  }
+  w.u32(uint32_t(s.depots.size()));
+  for (const Depot& d : s.depots) {
+    w.u32(d.id);
+    put_tile(w, d.tile);
+    w.u8(uint8_t(d.exit));
   }
   w.u32(s.next_bridge);
   w.u32(s.next_tunnel);
   w.u32(s.next_train);
+  w.u32(s.next_station);
+  w.u32(s.next_depot);
+  w.u32(s.depot_seq);
   return std::move(w.b);
 }
 
@@ -149,6 +202,7 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   n.seed = r.u64();
   n.tick = r.u64();
   n.settings.allow_90 = r.u8() != 0;
+  n.settings.stop_only_where_ordered = r.u8() != 0;
   for (uint64_t& v : n.rng.s) v = r.u64();
   n.heights.resize(size_t(w + 1) * size_t(h + 1));
   if (!r.need(n.heights.size())) return false;
@@ -160,11 +214,14 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   for (TileData& d : n.tiles) {
     const uint32_t a = r.u8(), b = r.u8();
     d.pieces = PieceMask(a & 63);
-    d.structure = Structure(a >> 6);
     d.trees = uint8_t(b & 15);
     d.tree_kind = uint8_t(b >> 4);
-    if (d.structure != Structure::None) d.structure_id = r.u32();
-    if (d.trees > kMaxTreesPerTile || d.tree_kind > 3 || uint8_t(d.structure) > 2) return false;
+    if (a & 64) {
+      d.structure = Structure(r.u8());
+      d.structure_id = r.u32();
+      if (d.structure == Structure::None || uint8_t(d.structure) > 4) return false;
+    }
+    if ((a & 128) || d.trees > kMaxTreesPerTile || d.tree_kind > 3) return false;
   }
   const uint32_t nb = r.u32();
   if (r.bad || nb > w * h) return false;
@@ -197,13 +254,19 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
   for (uint32_t i = 0; i < ntr && !r.bad; ++i) {
     Train tr;
     tr.id = r.u32();
-    tr.set = uint8_t(r.u8());
+    const uint32_t nv = r.u32();
+    if (r.bad || nv == 0 || nv > uint32_t(kMaxWagons + 1)) return false;
+    for (uint32_t k = 0; k < nv; ++k) {
+      const uint32_t v = r.u8();
+      if (v >= uint32_t(kVehicleKindCount)) return false;
+      tr.vehicles.push_back(uint8_t(v));
+    }
     tr.head_off = r.i32();
     tr.speed = r.i32();
     tr.wait = r.i32();
     tr.dead_end = uint8_t(r.u8());
     const uint32_t np = r.u32();
-    if (r.bad || np == 0 || np > 4096) return false;
+    if (r.bad || np > 4096) return false;
     for (uint32_t k = 0; k < np && !r.bad; ++k) tr.path.push_back(get_seg(r));
     const uint32_t na = r.u32();
     if (r.bad || na > 4096) return false;
@@ -212,11 +275,54 @@ bool load_state(State& s, const uint8_t* data, size_t size) {
       if (!n.in_map({g.x, g.y})) return false;
     for (const Seg& g : tr.ahead)
       if (!n.in_map({g.x, g.y})) return false;
+    tr.depot = r.u32();
+    tr.depot_seq = r.u32();
+    tr.stopped = uint8_t(r.u8());
+    const uint32_t no = r.u32();
+    if (r.bad || no > uint32_t(kMaxOrders)) return false;
+    for (uint32_t k = 0; k < no && !r.bad; ++k) {
+      Order o;
+      o.kind = OrderKind(r.u8() & 1);
+      o.target = r.u32();
+      o.non_stop = r.u8() != 0;
+      tr.orders.push_back(o);
+    }
+    tr.cur = r.i32();
+    tr.stand = r.i32();
+    tr.at_station = r.u32();
+    tr.last_station = r.u32();
+    tr.send_depot = r.u32();
+    tr.lost = uint8_t(r.u8());
+    tr.stops = r.u32();
+    tr.travelled = r.u32();
+    if (tr.path.empty() != (tr.depot != 0) || tr.cur < 0 || (tr.cur > 0 && tr.cur >= int32_t(tr.orders.size())))
+      return false;
     n.trains.push_back(std::move(tr));
+  }
+  const uint32_t ns = r.u32();
+  if (r.bad || ns > w * h) return false;
+  for (uint32_t i = 0; i < ns && !r.bad; ++i) {
+    Station st;
+    st.id = r.u32();
+    st.name = get_str(r);
+    n.stations.push_back(std::move(st));
+  }
+  const uint32_t nd = r.u32();
+  if (r.bad || nd > w * h) return false;
+  for (uint32_t i = 0; i < nd && !r.bad; ++i) {
+    Depot d;
+    d.id = r.u32();
+    d.tile = get_tile(r);
+    d.exit = Edge(r.u8() & 3);
+    if (!n.in_map(d.tile)) return false;
+    n.depots.push_back(d);
   }
   n.next_bridge = r.u32();
   n.next_tunnel = r.u32();
   n.next_train = r.u32();
+  n.next_station = r.u32();
+  n.next_depot = r.u32();
+  n.depot_seq = r.u32();
   if (r.bad || r.at != r.n) return false;
   s = std::move(n);
   return true;

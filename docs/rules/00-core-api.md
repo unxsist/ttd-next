@@ -1,7 +1,10 @@
-# The core's API (step 1a)
+# The core's API (steps 1a and 1b)
 
 API changes since first publication (additions only, nothing renamed):
 - 2026-11-21: `Outcome::tiles_refused` (a refused bridge or tunnel names the tile that is the problem).
+- 2026-11-21 (1b, first publication of the 1b part): everything under "1b additions" below. Changed values, not
+  shapes: `kMaxTrains` is 250 (was 16) and its sentence says so; `present::VehicleKind` is now an alias of
+  `wb::VehicleKind` with the same first three values; the save format is version 2 (1a saves no longer load).
 
 The core (`core/`, C++20, namespace `wb`) owns every bit of game state. The game draws what it reads and sends
 commands. No engine code, no floats in game state, no wall clock, no unordered containers, its own random generator
@@ -91,3 +94,95 @@ The rules behind all this are in `docs/rules/01-land.md`, `02-track.md`, `03-tra
   core/tests/scripts/sites.txt` lists bridges over water, tunnels and a flat block that the core accepts.
   `core/tests/scripts/seed1-1a.txt` is the whole 1a scenario on seed 1 (raise, lower, bend, bridge, tunnel, trains,
   undo).
+
+## 1b additions (stations, depots, vehicles, orders)
+
+The rules: `docs/rules/07-stations.md`, `08-depots-and-vehicles.md`, `09-orders-and-routes.md`.
+
+### Types (`types.h`, `commands.h`)
+
+- `TileKind::Station`, `TileKind::Depot`; `TileInfo::structure` holds the station or depot id on such a tile.
+- `VehicleKind` { TankEngine, OpenWagon, Coach, TenderEngine, CoveredVan }, `is_engine(k)`, `edge_axis(e)`.
+- `Station` { id, name }, `Depot` { id, tile, exit }, `Order` { kind (Station, Depot), target, non_stop }.
+- `Settings::stop_only_where_ordered` (default on: new station orders are non-stop).
+- `Price::station`, `Price::depot`, `Price::vehicles` (all in `total()`).
+- `Outcome` additions: `platforms_added` / `platforms_removed` (tile and its straight piece), `depots_added` /
+  `depots_removed`, `stations_added` / `stations_removed` (a new station with its name, or one that is gone),
+  `station` (the station a `BuildStation` builds or joins), `train` (the train a vehicle command made or changed).
+  A refused station or depot lists every problem tile in `tiles_refused`.
+- New reasons (keys): `station_in_way`, `depot_in_way`, `join_two_stations`, `station_too_large`, `no_station`,
+  `no_depot`, `nothing_to_remove_here`, `train_in_station`, `vehicles_in_depot`, `station_in_orders`, `bad_name`,
+  `name_taken`, `not_in_depot`, `train_full`, `no_engine`, `in_depot`, `no_depot_reachable`, `no_such_order`,
+  `too_many_orders`, `not_a_station_order`.
+
+### Commands
+
+Undo steps (like 1a's building): `BuildStation{a, b, axis}` (a rectangle, all or nothing), `RemoveStation{a, b}` (the
+platform tiles in a rectangle), `BuildDepot{tile, exit}`, `RemoveDepot{tile}`. An undo that would take a station or
+depot from under a train, empty a depot with vehicles inside, or remove a station or depot that orders name, is
+refused.
+
+Not undo steps (they never touch the undo or redo lists): `RenameStation{station, name}`, `BuyVehicle{depot, kind}`,
+`SellVehicle{train, last_only}`, `CloneTrain{train, depot}`, `StartStopTrain{train, stop}`, `TurnRound{train}`,
+`SendToDepot{train}` (again: cancel), `AddOrder{train, before, kind, target}`, `RemoveOrder{train, index}`,
+`SkipOrder{train, to}`, `SetOrderNonStop{train, index, non_stop}`. All are logged and replayed like the others;
+`test` equals `exec` for every one.
+
+### Reading (`sim.h`)
+
+- `stations()`, `station(id)`, `station_tiles(id)`, `station_at(tile)`; `depots()`, `depot(id)`, `depot_at(tile)`.
+- `trains()` now lists every train, those inside depots and loose rows of wagons too. `train(id)` gives one.
+  `TrainInfo` additions: `vehicles` (front to back), `has_engine`, `stopped`, `depot` (inside it), `depot_moving`
+  (driving in or out of it), `standing`, `lost`, `current_order`, `order_count`, `stops` (stations stopped at),
+  `top_speed_kmh`, `power_kw`, `weight_t`, `value` (what selling returns), `status`.
+- `trains_in_depot(depot)`: inside it, oldest first (the last is the newest: a bought wagon joins it).
+- `orders(train)`: the order list; `trains_calling_at(station)`: trains with an order for it.
+- `train_status(train)`: a `TrainStatusInfo` { key, station, depot }. `train_status_key(key)` gives the language key
+  (`train_heading` ...); `train_status_text(train)` the English sentence.
+- `vehicle_models()`: the buy list (kind, key, name, engine, price, top speed, power, weight); `vehicle_model(kind)`.
+
+### Present (`present.h`)
+
+- `platform_view(sim, tile)`: a platform tile's place in its station: axis, height, foundation, `end_back` /
+  `end_front` (the row ends on that side), `side_lo` / `side_hi` (another platform row beside it), `row` / `rows`,
+  `pos` / `length` along its row.
+- `station_view(sim, id)` / `station_views(sim)`: all its platform views, bounding box, and where its name sign hangs.
+- `depot_view(sim, depot)`: tile, exit, yaw out of the doors, floor height, foundation, how many trains are inside.
+- `VehiclePose::in_depot` (the vehicle's middle is behind the depot doors), `VehiclePose::travelled` (tiles run, for
+  wheels), `TrainView::depot` (the depot it drives into or out of), `LineStep::depot_inside`. A train inside a depot
+  has no view: `train_views` leaves it out.
+
+## For the game (1b)
+
+- **Station tool.** On every pointer move call `test(BuildStation{press_tile, pointer_tile, axis})`. Draw
+  `platforms_added` as the ghost (each tile is a platform with the straight piece of `axis`), `tiles_refused` red,
+  the size from the rectangle ("3 tracks, 5 long": tracks across the axis, length along it), the price from
+  `price.total()`, and `stations_added[0].name` (a new station) or the name of `station` (it joins that one). Release:
+  `exec` the same command. Remove: `RemoveStation{a, b}` with the same rectangle. The direction key flips `axis`.
+- **Depot tool.** `test(BuildDepot{tile, exit})` as the pointer moves; pick `exit` as the edge towards the nearest
+  track (the turn key steps it W, N, E, S). `pieces_added` are the short joining pieces on the tile in front of the
+  exit: draw them in the ghost too. Remove: `RemoveDepot{tile}`.
+- **Drawing stations.** Per tile `TileInfo::kind == Station`; draw it from `platform_view` (or all of a station at
+  once from `station_view`): the track from `present::track_parts` as before (a platform tile has its straight
+  piece), the platform pieces from `end_back/end_front/side_lo/side_hi`, the name sign at `sign_x/y/z`. Rebuild with
+  `changed_since` as for track (neighbour tiles are listed too, so a row that grows redraws its old end).
+- **Drawing depots.** `TileKind::Depot`: `depot_view` gives the shed's exit, yaw and floor height. Its track is in
+  `track_parts` (the exit's axis piece; the back end has no buffer).
+- **Trains entering or leaving a depot.** `train_views` gives the vehicles on the line; a vehicle with `in_depot`
+  has its middle behind the doors (the exit edge): hide it, or show it through the open doors. While any vehicle of
+  a train is in a depot, `TrainView::depot` names that depot (open its doors). A train wholly inside has no view.
+- **Depot panel.** `trains_in_depot(depot)`: each `train(id)` has `vehicles` (draw the row), `has_engine` (false: a
+  loose row of wagons), `stopped`. "New vehicle": list `vehicle_models()` with name, price, top speed, power;
+  buying is `exec(BuyVehicle{depot, kind})`; `Outcome::train` is the train it made or extended. Sell:
+  `SellVehicle{train, false}` (whole train) or `{train, true}` (its last vehicle). Clone:
+  `CloneTrain{train, depot}`. Start: `StartStopTrain{train, false}` (it drives out); stop: `{train, true}`.
+- **Train panel.** `train(id)`: status (`status.key` + `station`/`depot`; make the sentence from the language table,
+  English from `train_status_text`), `stopped`, `current_order`. Buttons: `StartStopTrain`, `TurnRound`,
+  `SendToDepot` (pressed again: cancel), and the orders.
+- **Orders.** `orders(train)` gives the list; `current_order` is the one being done. Add stop: each click on a
+  station or depot sends `AddOrder{train, before, kind, target}` (`before` = -1 to add at the end, or the selected
+  line to insert before it). Delete: `RemoveOrder{train, index}`. Skip: `SkipOrder{train, -1}`. Non-stop:
+  `SetOrderNonStop{train, index, on}`. A station's panel lists `trains_calling_at(station)`.
+- **Removing a station or depot** deletes every order for it (`orders` shrinks; the panel just redraws).
+- **Following a train.** Its head is the first `VehiclePose` of its view.
+- The 1a `PlaceTrain` still works (the scripted player may keep it); its train has no orders and roams.

@@ -221,7 +221,7 @@ TEST(train_place_refusals) {
   CHECK(build(sim, 10, 10, Piece::WE, 12, 10).ok);
   CHECK(sim.exec(PlaceTrain{{10, 10}, Piece::WE, false}).ok);  // pushed forward onto (11) and (12)
   CHECK(build(sim, 3, 20, Piece::WE, 28, 20).ok);
-  for (int i = 0; i < 20; ++i) sim.exec(PlaceTrain{{4 + i, 20}, Piece::WE, false});
+  for (int i = 0; i < kMaxTrains + 5; ++i) sim.exec(PlaceTrain{{4 + i % 20, 20}, Piece::WE, false});
   CHECK_EQ(int(sim.trains().size()), kMaxTrains);
   CHECK(sim.exec(PlaceTrain{{4, 20}, Piece::WE, false}).reason == Reason::TooManyTrains);
   CHECK(sim.exec(RemoveTrain{999}).reason == Reason::NoTrain);

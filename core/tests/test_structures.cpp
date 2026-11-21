@@ -90,7 +90,9 @@ TEST(bridge_head_shapes) {
   Sim s2 = flat(32, 2);
   set_point(s2, 8, 10, 3);
   set_point(s2, 8, 11, 3);
-  CHECK(s2.exec(BuildBridge{{5, 10}, {10, 10}}).reason == Reason::BridgeLandTooHigh);
+  const Outcome high = s2.exec(BuildBridge{{5, 10}, {10, 10}});
+  CHECK(high.reason == Reason::BridgeLandTooHigh);
+  CHECK(high.tiles_refused.size() == 1 && high.tiles_refused[0] == (TileXY{7, 10}));
 }
 
 TEST(bridge_crossings) {
@@ -159,7 +161,9 @@ TEST(tunnel_refusals) {
   Sim s2 = ridge();
   set_point(s2, 19, 21, 3);
   CHECK(one_level_rule(s2));
-  CHECK(s2.exec(BuildTunnel{{10, 20}}).reason == Reason::TunnelUnevenExit);
+  const Outcome uneven = s2.exec(BuildTunnel{{10, 20}});
+  CHECK(uneven.reason == Reason::TunnelUnevenExit);
+  CHECK(uneven.tiles_refused.size() == 1 && uneven.tiles_refused[0] == (TileXY{18, 20}));
   // at the water's edge
   Sim s3 = flat(32, 1);
   for (int y = 0; y <= 32; ++y) set_point(s3, 10, y, 0);

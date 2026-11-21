@@ -33,6 +33,14 @@ Outcome refused(Reason r) {
   return o;
 }
 
+// Refused because of one tile (the preview marks it red).
+Outcome refused_at(Reason r, TileXY t) {
+  Outcome o;
+  o.reason = r;
+  o.tiles_refused.push_back(t);
+  return o;
+}
+
 void add_tile_change(Outcome& o, TileXY t) {
   for (const TileXY& u : o.tiles_changed)
     if (u == t) return;
@@ -418,30 +426,30 @@ Outcome plan_build_bridge(const State& s, const BuildBridge& c, UndoEntry* e) {
   const Edge outer_b = opposite(outer_a);
   bool ramp_a = false, ramp_b = false;
   for (TileXY h : {a, b})
-    if (s.is_water(h)) return refused(Reason::OnWater);
+    if (s.is_water(h)) return refused_at(Reason::OnWater, h);
   const int da = head_deck(s, a, outer_a, ramp_a), db = head_deck(s, b, outer_b, ramp_b);
-  if (da < 0 || db < 0) return refused(Reason::BridgeHeadSlope);
-  if (da != db) return refused(Reason::BridgeEndsDiffer);
+  if (da < 0 || db < 0) return refused_at(Reason::BridgeHeadSlope, da < 0 ? a : b);
+  if (da != db) return refused_at(Reason::BridgeEndsDiffer, b);
   const int deck = da;
   for (TileXY h : {a, b}) {
     const TileData& d = s.td(h);
-    if (d.structure == Structure::BridgeHead) return refused(Reason::BridgeInWay);
-    if (d.structure == Structure::TunnelMouth) return refused(Reason::TunnelInWay);
-    if (d.pieces) return refused(Reason::TrackInWay);
-    if (deck_over(s, h) != 99) return refused(Reason::BridgeInWay);
+    if (d.structure == Structure::BridgeHead) return refused_at(Reason::BridgeInWay, h);
+    if (d.structure == Structure::TunnelMouth) return refused_at(Reason::TunnelInWay, h);
+    if (d.pieces) return refused_at(Reason::TrackInWay, h);
+    if (deck_over(s, h) != 99) return refused_at(Reason::BridgeInWay, h);
   }
   const int dx = axis == Axis::X ? 1 : 0, dy = 1 - dx;
   Outcome o;
   for (TileXY t{a.x + dx, a.y + dy}; t != b; t = {t.x + dx, t.y + dy}) {
     const std::map<uint32_t, int8_t> none;
-    if (max_corner(s, t, none) > deck - 1) return refused(Reason::BridgeLandTooHigh);
+    if (max_corner(s, t, none) > deck - 1) return refused_at(Reason::BridgeLandTooHigh, t);
     const TileData& d = s.td(t);
-    if (d.structure == Structure::BridgeHead) return refused(Reason::BridgeCrossing);
+    if (d.structure == Structure::BridgeHead) return refused_at(Reason::BridgeCrossing, t);
     const uint32_t i = s.ti(t);
-    if ((axis == Axis::X ? s.over_x[i] : s.over_y[i]) != 0) return refused(Reason::BridgeCrossing);
+    if ((axis == Axis::X ? s.over_x[i] : s.over_y[i]) != 0) return refused_at(Reason::BridgeCrossing, t);
     const uint32_t other = axis == Axis::X ? s.over_y[i] : s.over_x[i];
     if (other)
-      if (const Bridge* ob = s.find_bridge(other); ob && ob->deck == deck) return refused(Reason::BridgeCrossing);
+      if (const Bridge* ob = s.find_bridge(other); ob && ob->deck == deck) return refused_at(Reason::BridgeCrossing, t);
     o.tiles_changed.push_back(t);
   }
   Bridge br;
@@ -519,11 +527,11 @@ Outcome plan_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
     case (1 << 1) | (1 << 3): into = Edge::E; break;  // SE+NE up
     case (1 << 0) | (1 << 1): into = Edge::S; break;  // SW+SE up
     case (1 << 2) | (1 << 3): into = Edge::N; break;  // NW+NE up
-    default: return refused(Reason::TunnelNotIncline);
+    default: return refused_at(Reason::TunnelNotIncline, t0);
   }
-  if (sh.steep) return refused(Reason::TunnelNotIncline);
+  if (sh.steep) return refused_at(Reason::TunnelNotIncline, t0);
   const int level = sh.base;
-  if (level < 1) return refused(Reason::TunnelAtWater);
+  if (level < 1) return refused_at(Reason::TunnelAtWater, t0);
   auto free_mouth = [&](TileXY t) {
     const TileData& d = s.td(t);
     if (d.structure == Structure::BridgeHead) return Reason::BridgeInWay;
@@ -531,14 +539,14 @@ Outcome plan_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
     if (d.pieces) return Reason::TrackInWay;
     return Reason::None;
   };
-  if (Reason r = free_mouth(t0); r != Reason::None) return refused(r);
+  if (Reason r = free_mouth(t0); r != Reason::None) return refused_at(r, t0);
   const std::map<uint32_t, int8_t> none;
   TileXY exit = t0;
   int len = 1;
   for (TileXY t = across(t0, into);; t = across(t, into)) {
     ++len;
-    if (!s.in_inner(t)) return refused(Reason::TunnelLeavesMap);
-    if (len > kMaxTunnelLength) return refused(Reason::TunnelTooLong);
+    if (!s.in_inner(t)) return refused_at(Reason::TunnelLeavesMap, t);
+    if (len > kMaxTunnelLength) return refused_at(Reason::TunnelTooLong, t);
     const int m = min_corner(s, t, none);
     if (m > level) {
       // inside: no other tunnel through this tile at this level
@@ -546,7 +554,7 @@ Outcome plan_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
         if (tu.level != level) continue;
         const bool x = tu.axis == Axis::X;
         if (x ? (t.y == tu.a.y && t.x >= tu.a.x && t.x <= tu.b.x) : (t.x == tu.a.x && t.y >= tu.a.y && t.y <= tu.b.y))
-          return refused(Reason::TunnelCrossing);
+          return refused_at(Reason::TunnelCrossing, t);
       }
       continue;
     }
@@ -559,8 +567,8 @@ Outcome plan_build_tunnel(const State& s, const BuildTunnel& c, UndoEntry* e) {
       case Edge::N: want = (1 << 0) | (1 << 1); break;
       default: want = (1 << 2) | (1 << 3); break;
     }
-    if (m != level || se.steep || se.raised != want) return refused(Reason::TunnelUnevenExit);
-    if (Reason r = free_mouth(t); r != Reason::None) return refused(r);
+    if (m != level || se.steep || se.raised != want) return refused_at(Reason::TunnelUnevenExit, t);
+    if (Reason r = free_mouth(t); r != Reason::None) return refused_at(r, t);
     exit = t;
     break;
   }

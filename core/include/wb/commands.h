@@ -179,6 +179,7 @@ struct Outcome {
   std::vector<Tunnel> tunnels_added, tunnels_removed;
   std::vector<uint32_t> trains_added, trains_removed;
   std::vector<TileXY> tiles_changed;         // every tile whose stored contents or corners change
+  std::vector<TileXY> tiles_refused;         // a refused bridge or tunnel: the tile that is the problem (draw it red)
   const char* text() const { return reason_text(reason); }
 };
 

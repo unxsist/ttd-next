@@ -9,6 +9,9 @@
 class UInstancedStaticMeshComponent;
 class UWbGame;
 
+/** One steam puff (drawing only). */
+struct FWbPuff { FVector P = FVector::ZeroVector, V = FVector::ZeroVector; float Age = 0.0f, Life = 3.0f, Size = 40.0f; };
+
 UCLASS()
 class WAYBILL_API AWbTrains : public AActor
 {
@@ -29,4 +32,13 @@ private:
 	TMap<uint32, double> Odometer;     // cm run by each train (turns its wheels)
 	TMap<uint32, FVector> Engines;
 	int32 Drawn = 0;
+
+	// Steam (art helper): puffs from each engine's chimney rise, grow, drift and fade; drawn as instances of the art's
+	// fx_steam_puff (M_TileSteam: alpha in custom data 0). Only for show: never touches the simulation.
+	void Steam(float Dt, const TMap<uint32, FTransform>& Chimneys, const TMap<uint32, float>& Speeds);
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Puffs;
+	TArray<FWbPuff> PuffList;
+	TMap<uint32, float> EmitDebt;
+	TMap<uint32, FVector> LastEngine;
+	FRandomStream Rng{ 1900 };
 };

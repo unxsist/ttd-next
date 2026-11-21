@@ -221,6 +221,19 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 	auto P3 = [&](double X, double Y, double Lv) { return FVector(X * Ts, -Y * Ts, Lv * L); };
 	// A triangle in map terms (counter-clockwise seen from above in map axes = clockwise in Unreal's, which Unreal
 	// draws as the front: see FWbKit::Tri). Corners in Unreal space; colours per corner.
+	// Shading normals (art helper): the slopes keep TTD's flat facets in shape, but their light is softened towards
+	// the height field's normal at each grid point, so a tile's two triangles and its neighbours do not read as
+	// separate facets (land.smooth 0 = hard facets, 1 = fully rounded light).
+	const double Smooth = FMath::Clamp(double(FWbTune::Get().F(TEXT("land.smooth"), 0.7f)), 0.0, 1.0);
+	auto Soft = [&](const FVector& V, const FVector& Face)
+	{
+		if (Smooth <= 0.0) { return Face; }
+		const int32 Gx = FMath::RoundToInt(V.X / Ts), Gy = FMath::RoundToInt(-V.Y / Ts);
+		const double Gdx = (Point(Gx + 1, Gy) - Point(Gx - 1, Gy)) * L / (2.0 * Ts);
+		const double Gdy = (Point(Gx, Gy + 1) - Point(Gx, Gy - 1)) * L / (2.0 * Ts);
+		const FVector Hn = FVector(-Gdx, Gdy, 1.0).GetSafeNormal();
+		return FMath::Lerp(Face, Hn, Smooth).GetSafeNormal();
+	};
 	auto Tri = [&](const FVector& A, const FVector& B, const FVector& C, const FColor& Ca, const FColor& Cb, const FColor& Cc)
 	{
 		FVector N = FVector::CrossProduct(B - A, C - A);
@@ -233,7 +246,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		N.Normalize();
 		const int32 Base = Pos.Num();
 		Pos.Append({ A, Bb, Cc2 });
-		Nrm.Append({ N, N, N });
+		Nrm.Append({ Soft(A, N), Soft(Bb, N), Soft(Cc2, N) });
 		Uv.Append({ FVector2D(A.X / Ts, A.Y / Ts), FVector2D(Bb.X / Ts, Bb.Y / Ts), FVector2D(Cc2.X / Ts, Cc2.Y / Ts) });
 		Col.Append({ Ca, Cb2, Cc3 });
 		Idx.Append({ Base, Base + 1, Base + 2 });

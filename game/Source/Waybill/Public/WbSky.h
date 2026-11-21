@@ -1,6 +1,7 @@
-// Simple light for step 1a: one sun, the sky's own light, a sky, a little haze and a fixed exposure. Every number is
-// read from tune.txt (sun.*, sky.*, fog.*, exposure.*), so the look can be tuned without a build. No Lumen or ray
-// tracing is needed (the Top preset adds Lumen through WbGraphics).
+// The light of the miniature (art helper): a soft sun, the sky's own light (real-time capture), the sky atmosphere, high
+// volumetric clouds whose soft shadows drift over the map, a little haze and a fixed exposure. Lumen bounce light and
+// reflections come with the Top preset (WbGraphics). Every number is read from tune.txt (sun.*, sky.*, cloud.*, fog.*,
+// exposure.*, post.*), so the look is tuned without a build.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -12,6 +13,8 @@ class USkyLightComponent;
 class USkyAtmosphereComponent;
 class UExponentialHeightFogComponent;
 class UPostProcessComponent;
+class UVolumetricCloudComponent;
+class UMaterialInstanceDynamic;
 
 UCLASS()
 class WAYBILL_API AWbSky : public AActor
@@ -28,4 +31,6 @@ public:
 	UPROPERTY() TObjectPtr<USkyAtmosphereComponent> Atmosphere;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Post;
+	UPROPERTY() TObjectPtr<UVolumetricCloudComponent> Cloud;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> CloudMid;
 };

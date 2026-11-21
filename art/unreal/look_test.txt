@@ -1,0 +1,117 @@
+# The art helper's look and frame-rate run (step 1a): the game helper's seed-1 sites (tools/game/scripts/smoke_1a.txt)
+# built up, a train on each, stills from the game camera at four zooms, then perf with the Top and the Medium preset.
+#   tools/game/run.sh look art/unreal/look_test.txt --res 3440x1440 [-tune=C:/...]
+seed 1
+play
+speed 0
+cam 47 21 -45 18
+wait 20
+
+# raise and lower one corner
+tool raise
+xmouse tile:47,22
+wait 4
+xclick
+# undo with no tick between gives back the exact state; redo builds it again
+tool lower
+xmouse tile:47,22
+wait 4
+xclick
+
+# a straight drag, then a diagonal off its end: a bend
+tool track
+xdrag tile:44.5,20.5 tile:46.5,20.5 30
+xmouse tile:47.25,20.75
+xpress
+xmouse tile:48.2,21.7
+wait 3
+xmouse tile:49.25,22.75
+wait 6
+xrelease
+
+# a bridge over the water
+cam 107 19 -45 22
+wait 10
+tool bridge
+xmouse tile:102.5,19.5
+xpress
+xmouse tile:108.5,19.5
+wait 3
+xmouse tile:113.5,19.5
+wait 6
+xrelease
+tool track
+xdrag tile:101.5,19.5 tile:95.5,19.5 30
+xdrag tile:114.5,19.5 tile:120.5,19.5 30
+
+# a tunnel through the hill
+cam 71 31 -45 20
+wait 10
+tool tunnel
+xmouse tile:70.5,31.5
+wait 6
+xclick
+tool track
+xdrag tile:69.5,31.5 tile:62.5,31.5 30
+xdrag tile:74.5,31.5 tile:80.5,31.5 30
+
+# trains
+tool train
+cam 104 19 -45 22
+wait 10
+xmouse tile:97.6,19.5
+wait 4
+xclick
+xmouse tile:64.6,31.5
+xclick
+xmouse tile:45.6,20.5
+xclick
+tool none
+speed 1
+mark train
+waitsec 5
+waitsec 2
+cam 47 21 -60 14
+wait 30
+jshot s12_bend_train
+screen settings
+wait 10
+xmouse ui:set_preset_3
+xclick
+wait 5
+screen none
+wait 60
+cam 47 21 -60 12
+waitsec 3
+jshot top_close_bend
+cam 104 19 -45 16
+waitsec 3
+jshot top_bridge
+cam 71 31 -30 16
+waitsec 3
+jshot top_tunnel
+cam 64 40 -45 40
+waitsec 3
+jshot top_mid
+cam 64 64 -45 128
+waitsec 4
+jshot top_wide
+cam 64 40 -45 40
+perf top_tour 25 tour
+perf top_build 10 build
+screen settings
+wait 10
+xmouse ui:set_preset_1
+xclick
+wait 5
+screen none
+wait 60
+cam 104 19 -45 16
+waitsec 3
+jshot med_bridge
+cam 64 40 -45 40
+waitsec 3
+jshot med_mid
+perf med_tour 25 tour
+perf med_build 10 build
+quit

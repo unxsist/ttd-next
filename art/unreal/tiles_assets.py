@@ -32,8 +32,8 @@ EXPORT = os.path.join(os.environ.get("TTD_EXPORT", r"C:\ttd\export"), "tiles")
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # art/ next to this script's folder
 TEX_SRC = os.path.join(ART, "2d", "tiles")
 STATE = os.path.join(PROJECT_DIR, "Saved", "tiles_import_state.json")
-REV = "4"           # bump when meshes or instances are built differently
-GROUPS = [("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("veh_", "Vehicles"), ("tree_", "Trees")]
+REV = "5"           # bump when meshes or instances are built differently
+GROUPS = [("fx_", "Fx"), ("track_", "Track"), ("bridge_", "Bridge"), ("tunnel_", "Bridge"), ("veh_", "Vehicles"), ("tree_", "Trees")]
 # slot -> (texture, metres a repeat, world projected, amount)
 TEXTURED = {"tk_ballast": ("tex_ballast", 2.0, True, 1.0),
             "st_stone": ("tex_stone", 4.0, False, 1.0), "st_stone_dark": ("tex_stone", 4.0, False, 0.7),
@@ -140,12 +140,12 @@ def build_land_master(st):
             " float2 f = frac(t); float2 e = min(f, 1.0 - f) * TileCm;"
             " float px = max(length(ddx(P.xy)), length(ddy(P.xy)));"
             " float gl = 1.0 - smoothstep(px * 0.6, px * 1.8, min(e.x, e.y));"
-            " return lerp(col, col * 0.62, saturate(gl * Grid * land));")
+            " return lerp(col, col * 0.62, saturate(gl * Grid * land)) * Tint.rgb;")
     inputs = [("P", wp), ("N", vn), ("VC", vc), ("VA", vc, "A"), ("G", layers["Grass"]), ("B", layers["Bank"]), ("S", layers["Shore"]), ("Wt", wall),
               ("Detail", g.scalar("Detail", 1.0)), ("BankAmount", g.scalar("BankAmount", 1.0)), ("ShoreAmount", g.scalar("ShoreAmount", 1.0)),
               ("TileCm", g.scalar("TileCm", 1600.0)), ("TileTone", g.scalar("TileTone", 0.035)), ("TileHue", g.scalar("TileHue", 0.05)),
               ("SteepLo", g.scalar("SteepLo", 0.72)), ("SteepHi", g.scalar("SteepHi", 0.86)),
-              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 40.0)), ("ShoreHi", g.scalar("ShoreHi", 130.0)), ("Grid", g.scalar("Grid", 0.0))]
+              ("SeaZ", g.scalar("SeaZ", 0.0)), ("ShoreLo", g.scalar("ShoreLo", 40.0)), ("ShoreHi", g.scalar("ShoreHi", 130.0)), ("Grid", g.scalar("Grid", 0.0)), ("Tint", g.vector("Tint", (1.0, 1.0, 1.0)))]
     base = g.custom(code, inputs, description="Land")
     MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(g.scalar("Roughness", 0.93), "", MP.MP_ROUGHNESS)
@@ -171,11 +171,43 @@ def build_water_master():
     n = g.custom(code, [("P", wp), ("Tm", t), ("Tex", to), ("M", g.scalar("RippleMetres", 8.0)), ("S", g.scalar("RippleStrength", 6.0))], description="Ripple")
     MEL.connect_material_property(n, "", MP.MP_NORMAL)
     vc = g.node(unreal.MaterialExpressionVertexColor)
-    wc = g.custom("return WaterColor.rgb * VC.rgb;", [("WaterColor", g.vector("WaterColor", (0.030, 0.052, 0.056))), ("VC", vc)], description="WaterTint")
+    wc = g.custom("return WaterColor.rgb * VC.rgb;", [("WaterColor", g.vector("WaterColor", (0.075, 0.115, 0.12))), ("VC", vc)], description="WaterTint")
     MEL.connect_material_property(wc, "", MP.MP_BASE_COLOR)
-    MEL.connect_material_property(g.scalar("Roughness", 0.07), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(g.scalar("Roughness", 0.1), "", MP.MP_ROUGHNESS)
     MEL.connect_material_property(g.scalar("Specular", 0.5), "", MP.MP_SPECULAR)
     m.set_editor_property("used_with_nanite", True)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m)
+
+
+def build_steam_master():
+    """Steam puffs: masked with temporal dither (soft under TSR, lit by the scene, no sorting), opacity from
+    per-instance custom data 0 (the game fades each puff), thinner towards the silhouette."""
+    g = Graph(MATS, "M_TileSteam")
+    m = g.mat
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("two_sided", False)
+    a = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=0, const_default_value=1.0)
+    cam = g.node(unreal.MaterialExpressionCameraVectorWS)
+    vn = g.node(unreal.MaterialExpressionVertexNormalWS)
+    soft = g.custom("return saturate(A) * saturate(pow(saturate(dot(normalize(N), normalize(V))), Edge) * 1.25);",
+                    [("A", a), ("N", vn), ("V", cam), ("Edge", g.scalar("EdgeSoftness", 0.8))],
+                    output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, description="Alpha")
+    fn = unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA")
+    if fn is not None:
+        dither = g.node(unreal.MaterialExpressionMaterialFunctionCall)
+        dither.set_material_function(fn)
+        ok = any(MEL.connect_material_expressions(soft, "", dither, name) for name in ("Alpha Threshold", "AlphaThreshold", "Alpha"))
+        log(f"steam dither linked: {ok}")
+        MEL.connect_material_property(dither, "", MP.MP_OPACITY_MASK)
+    else:
+        MEL.connect_material_property(soft, "", MP.MP_OPACITY_MASK)
+    vc = g.node(unreal.MaterialExpressionVertexColor)
+    base = g.custom("return Tint.rgb * V.rgb;", [("Tint", g.vector("Tint", (0.7, 0.7, 0.72))), ("V", vc)], description="Base")
+    MEL.connect_material_property(base, "", MP.MP_BASE_COLOR)
+    MEL.connect_material_property(g.scalar("Roughness", 1.0), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(g.scalar("Specular", 0.1), "", MP.MP_SPECULAR)
     m.set_editor_property("used_with_instanced_static_meshes", True)
     MEL.recompile_material(m)
     EAL.save_loaded_asset(m)
@@ -198,11 +230,17 @@ def set_params(mi, scalars=None, vectors=None, textures=None, switches=None):
 def instance(name, parent):
     mi, _ = get_or_create(name, MATS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mi.set_editor_property("parent", parent)
+    EAL.save_loaded_asset(mi)       # always saved: an unsaved MI_Land left the tunnel mouth's grass on the default chequer
     return mi
 
 
 def slot_instance(slot, factors, st):
     """MI_<slot> from the glb's factors (and the slot's texture when it has one)."""
+    if slot.startswith("fx_steam"):
+        mi = instance(f"MI_{slot}", load(f"{MATS}/M_TileSteam"))
+        tint = factors.get("tint", [0.7, 0.7, 0.72, 1])
+        set_params(mi, {}, {"Tint": tint[:3]})
+        return mi
     parent = load(f"{MATS}/M_TileAsset")
     mi = instance(f"MI_{slot}", parent)
     tint = factors.get("tint", [0.5, 0.5, 0.5, 1])
@@ -260,7 +298,7 @@ def import_mesh(asset_id, glb):
     EAL.rename_asset(mesh.get_path_name().split(".")[0], dest)
     mesh = unreal.load_asset(dest)
     settings = mesh.get_editor_property("nanite_settings")
-    want_nanite = True
+    want_nanite = not asset_id.startswith("fx_")      # the steam puff is masked and fades: plain instancing
     if settings.get_editor_property("enabled") != want_nanite:
         settings.set_editor_property("enabled", want_nanite)
         mesh.set_editor_property("nanite_settings", settings)
@@ -304,7 +342,11 @@ def main(args):
     if masters or not EAL.does_asset_exist(f"{MATS}/M_TileWater"):
         build_water_master()
         log("built M_TileWater")
-    instance("MI_Land", load(f"{MATS}/M_TileLand"))
+    land = instance("MI_Land", load(f"{MATS}/M_TileLand"))
+    set_params(land, {"Detail": 1.8}, {"Tint": (0.95, 1.0, 0.86)})
+    if masters or not EAL.does_asset_exist(f"{MATS}/M_TileSteam"):
+        build_steam_master()
+        log("built M_TileSteam")
     instance("MI_Water", load(f"{MATS}/M_TileWater"))
     wall = instance("MI_StoneWall", load(f"{MATS}/M_TileAsset"))
     set_params(wall, {"Roughness": 0.9, "TexMetres": 4.0, "TexAmount": 1.0}, {"Tint": (0.47, 0.42, 0.34), "TexInvMean": tuple(1.0 / c for c in st["tex_stone"])},

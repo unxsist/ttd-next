@@ -70,14 +70,16 @@ PALETTE = {
     "vh_coal": ((0.09, 0.09, 0.095), 0.7, 0.0),
     "vh_lamp": ((0.95, 0.90, 0.75), 0.3, 0.0),
     "vh_buffer": ((0.15, 0.15, 0.15), 0.5, 0.6),
+    # effects
+    "fx_steam": ((0.86, 0.86, 0.88), 1.0, 0.0),
     # trees
     "fo_bark": ((0.36, 0.31, 0.26), 0.9, 0.0),
     "fo_bark_birch": ((0.82, 0.80, 0.75), 0.85, 0.0),
-    "fo_leaf": ((0.36, 0.50, 0.20), 0.85, 0.0),
+    "fo_leaf": ((0.33, 0.45, 0.19), 0.85, 0.0),
     # the land (MI_Land in the game; in reviews the grass texture in world space) and review-only water
     "land": ((0.40, 0.53, 0.22), 0.95, 0.0),
     "rv_water": ((0.20, 0.27, 0.28), 0.08, 0.0),
-    "fo_needle": ((0.20, 0.33, 0.19), 0.85, 0.0),
+    "fo_needle": ((0.18, 0.29, 0.18), 0.85, 0.0),
 }
 
 

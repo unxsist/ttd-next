@@ -4,14 +4,14 @@
  "tris": 1600,
  "bounds_m": {
   "min": [
-   -4.3922,
-   -4.1752,
+   -3.6016,
+   -3.4237,
    -0.3
   ],
   "max": [
-   4.1431,
-   4.4389,
-   12.6181
+   3.3973,
+   3.6399,
+   10.3469
   ]
  },
  "slots": [
@@ -19,8 +19,8 @@
   "fo_bark"
  ],
  "axes": "Blender: metres, +X along, +Y left, +Z up",
- "height_m": 12.62,
- "crown_radius_m": 4.44,
+ "height_m": 10.35,
+ "crown_radius_m": 3.64,
  "lod": 1,
  "origin": "foot of the trunk on the ground"
 }

@@ -86,6 +86,10 @@ void WbGraphics::ApplyPreset(int32 Preset)
 	CVar(TEXT("r.ScreenPercentage"), Preset >= 1 ? TEXT("100") : TEXT("85"));
 	CVar(TEXT("r.PostProcessAAQuality"), Preset >= 1 ? TEXT("4") : TEXT("3"));
 	CVar(TEXT("r.ViewDistanceScale"), Preset >= 2 ? TEXT("1.0") : TEXT("0.7"));
+	// The sky (art helper): volumetric clouds, whose shadows drift over the map, from Medium; Lumen bounce light and
+	// reflections (the water's) at Top.
+	CVar(TEXT("r.VolumetricCloud"), Preset >= 1 ? TEXT("1") : TEXT("0"));
+	CVar(TEXT("r.Lumen.Reflections.Allow"), TEXT("1"));
 	// Look overrides from tune.txt (cvar.<name> = value) win over the preset.
 	FWbTune::Get().ForEachPrefixedText(TEXT("cvar."), [](const FString& Name, const FString& Text) { CVar(*Name, *Text); });
 	UE_LOG(LogWb, Display, TEXT("LogWb: graphics preset %s"), PresetName(Preset));

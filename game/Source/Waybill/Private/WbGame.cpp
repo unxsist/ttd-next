@@ -252,7 +252,34 @@ void UWbGame::NewMap(uint64 InSeed)
 	Land->RebuildAll();
 	Rail->RebuildAll();
 	Rig->SetMap(CoreSim->width(), CoreSim->height());
-	Rig->Place(FVector2D(CoreSim->width() * 0.5, CoreSim->height() * 0.5), -45.0, FWbTune::Get().F(TEXT("cam.start_tiles"), 40.0f));
+	// The first view (art helper): not the map's middle blindly (often deep forest) but the nearby spot whose view has
+	// the most varied land: some wood, some open grass, some water. Deterministic per map.
+	FVector2D Start(CoreSim->width() * 0.5, CoreSim->height() * 0.5);
+	{
+		const int32 Mw = CoreSim->width(), Mh = CoreSim->height();
+		double Best = 1e9;
+		for (int32 Cy = Mh / 4; Cy <= Mh * 3 / 4; Cy += 4)
+		{
+			for (int32 Cx = Mw / 4; Cx <= Mw * 3 / 4; Cx += 4)
+			{
+				int32 Wood = 0, Wet = 0, N = 0;
+				for (int32 Y = Cy - 8; Y < Cy + 8; ++Y)
+				{
+					for (int32 X = Cx - 14; X < Cx + 14; ++X)
+					{
+						if (X < 0 || Y < 0 || X >= Mw || Y >= Mh) { continue; }
+						const wbg::Tile T = Core().tile(X, Y);
+						++N; Wood += T.trees >= 2 ? 1 : 0; Wet += T.water ? 1 : 0;
+					}
+				}
+				if (N == 0) { continue; }
+				const double Fw = double(Wood) / N, Fa = double(Wet) / N;
+				const double Score = FMath::Abs(Fw - 0.3) * 2.0 + (Fa < 0.03 ? 0.35 : FMath::Abs(Fa - 0.15)) + FVector2D(Cx - Mw * 0.5, Cy - Mh * 0.5).Size() * 0.004;
+				if (Score < Best) { Best = Score; Start = FVector2D(Cx, Cy); }
+			}
+		}
+	}
+	Rig->Place(Start, -45.0, FWbTune::Get().F(TEXT("cam.start_tiles"), 40.0f));
 	SeenRevision = CoreSim->revision();
 	ToolsPtr->Invalidate();
 	TickDebt = 0.0;

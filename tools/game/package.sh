@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# The step 1a package: builds the editor and game targets, packages into a staging folder on the build PC, runs the 1a smoke
+# on that package (3440 x 1440), and when the smoke passes and no Waybill.exe runs from the play folder, copies the
+# package into C:\Games\WaybillTest (the player's play folder). Results of the smoke: art/out/game/<label>/.
+#
+#   tools/game/package.sh [--no-build] [--no-copy] [--label L]
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+build=1; copy=1; label=r1a-package
+while [[ $# -gt 0 ]]; do
+  case "$1" in --no-build) build=0 ;; --no-copy) copy=0 ;; --label) label="$2"; shift ;; *) echo "unknown option $1"; exit 2 ;; esac; shift
+done
+export UE_SLOT_LABEL="${UE_SLOT_LABEL:-$label}"
+export UE_GAME_DIR=C:/Games/WaybillStage
+stage='C:\Games\WaybillStage'; play='C:\Games\WaybillTest'
+commit=$(git -C "$repo" rev-parse --short HEAD)
+if [[ $build == 1 ]]; then
+  "$repo/tools/buildpc/ue-build.sh" --game
+  "$repo/tools/buildpc/ue-package.sh" --no-sync --no-shortcut
+fi
+# Which commit the package was made from: F8's debug.json reads it.
+"$repo/tools/buildpc/brun.sh" "Set-Content -Path '$stage\\Windows\\Waybill\\build-commit.txt' -Value '$commit' -Encoding ascii; 'build-commit: $commit'"
+"$here/run.sh" "$label" "$here/scripts/smoke_1a.txt" --res 3440x1440 --packaged
+out="$repo/art/out/game/$label"
+if ! grep -q " 0 failed" "$out/expect.txt" 2>/dev/null; then echo "SMOKE FAILED: the play folder is left as it is"; exit 1; fi
+echo "smoke passed: $(tail -1 "$out/expect.txt")"
+[[ $copy == 1 ]] || { echo "--no-copy: the package stays in $stage"; exit 0; }
+"$repo/tools/buildpc/brun.sh" "
+  \$running = @(Get-Process -Name Waybill* -ErrorAction SilentlyContinue | Where-Object { \$_.Path -and \$_.Path.StartsWith('$play', [StringComparison]::OrdinalIgnoreCase) })
+  if (\$running.Count) { 'NOT COPIED: Waybill runs from $play (pid ' + ((\$running | ForEach-Object Id) -join ', ') + ')'; exit 3 }
+  New-Item -ItemType Directory -Force '$play' | Out-Null
+  robocopy '$stage' '$play' /MIR /XD Saved /NJH /NJS /NFL /NDL /NP | Out-Null
+  'copied to $play: ' + ((Get-ChildItem '$play' -Recurse -File | Measure-Object -Sum Length).Sum / 1MB).ToString('0') + ' MB, commit $commit'
+"

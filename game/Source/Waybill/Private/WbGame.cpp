@@ -262,6 +262,8 @@ void UWbGame::NewMap(uint64 InSeed)
 wbg::Result UWbGame::Exec(const wbg::Cmd& Cmd)
 {
 	const wbg::Result R = CoreSim->exec(Cmd);
+	UE_LOG(LogWb, Display, TEXT("LogWb: exec %d (%d,%d)-(%d,%d) piece %d points %d: %s, +%d -%d pieces, %lld"), int32(Cmd.kind), Cmd.x, Cmd.y, Cmd.x1, Cmd.y1, int32(Cmd.piece),
+		int32(Cmd.points.size()), R.ok ? TEXT("ok") : UTF8_TO_TCHAR(R.text.c_str()), int32(R.pieces_added.size()), int32(R.pieces_removed.size()), (long long)R.price.total());
 	RefreshView(false);
 	ToolsPtr->Invalidate();
 	return R;

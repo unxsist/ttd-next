@@ -48,6 +48,7 @@ namespace wbg
 			for (const wb::TileXY& t : c.trees_cleared) { r.trees_cleared.push_back(TileRef{ t.x, t.y }); }
 			for (const wb::TileXY& t : c.foundations_added) { r.foundations_added.push_back(TileRef{ t.x, t.y }); }
 			for (const wb::TileXY& t : c.tiles_changed) { r.tiles_changed.push_back(TileRef{ t.x, t.y }); }
+			for (const wb::TileXY& t : c.tiles_refused) { r.tiles_refused.push_back(TileRef{ t.x, t.y }); }
 			for (const wb::Bridge& b : c.bridges_added) { r.bridges_added.push_back(Copy(b)); }
 			for (const wb::Bridge& b : c.bridges_removed) { r.bridges_removed.push_back(Copy(b)); }
 			for (const wb::Tunnel& t : c.tunnels_added) { r.tunnels_added.push_back(Copy(t)); }

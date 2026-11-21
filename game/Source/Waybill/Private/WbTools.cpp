@@ -234,7 +234,7 @@ void FWbTools::Show(const wbg::Cmd& C, const TArray<wbg::PieceRef>& ExtraRed)
 	}
 }
 
-void FWbTools::Tick()
+void FWbTools::UpdateHover()
 {
 	// Where the pointer is on the map (none while it is over the interface or off the window).
 	bHover = false;
@@ -253,6 +253,11 @@ void FWbTools::Tick()
 			HoverPoint = FIntPoint(FMath::RoundToInt32(M.X), FMath::RoundToInt32(M.Y));
 		}
 	}
+}
+
+void FWbTools::Tick()
+{
+	UpdateHover();
 	if (bDragging && bHover && (Tool == EWbTool::Raise || Tool == EWbTool::Lower) && (DragPoints.Num() == 0 || DragPoints.Last() != HoverPoint) && !DragPoints.Contains(HoverPoint))
 	{
 		DragPoints.Add(HoverPoint);
@@ -278,6 +283,7 @@ void FWbTools::Tick()
 
 void FWbTools::Press(bool bCtrl)
 {
+	UpdateHover();
 	if (!bHover || Tool == EWbTool::None) { return; }
 	bDragging = true;
 	bCtrlDrag = bCtrl;
@@ -293,6 +299,7 @@ void FWbTools::Press(bool bCtrl)
 void FWbTools::Release()
 {
 	if (!bDragging) { return; }
+	UpdateHover();
 	wbg::Cmd C;
 	TArray<wbg::PieceRef> ExtraRed;
 	const bool bCmd = CommandNow(C, ExtraRed);
@@ -307,6 +314,7 @@ void FWbTools::Release()
 		if (!LastExec.ok) { UE_LOG(LogWb, Display, TEXT("LogWb: tool %s refused: %s"), Name(Tool), UTF8_TO_TCHAR(LastExec.text.c_str())); }
 		// A placed train or a single tunnel puts nothing more in hand; the tool stays, as TTD's do.
 	}
+	else { LastExec = wbg::Result(); LastExec.text = "Nothing to do there."; bLastExecOk = false; ++ExecCount; }
 	ClearShown();
 	bHaveLast = false;
 	Tick();

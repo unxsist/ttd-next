@@ -276,12 +276,13 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 
 	// Land: the surface it would make over the tiles that change, a little above the land.
 	GhostLand->ClearAllMeshSections();
-	if (R.points_moved.size() > 0 || R.points_refused.size() > 0)
+	if (R.points_moved.size() > 0 || R.points_refused.size() > 0 || R.tiles_refused.size() > 0)
 	{
 		TSet<FIntPoint> Tiles;
 		for (const wbg::PointMove& P : R.points_moved) { for (int32 dy = -1; dy <= 0; ++dy) { for (int32 dx = -1; dx <= 0; ++dx) { Tiles.Add(FIntPoint(P.x + dx, P.y + dy)); } } }
 		TSet<FIntPoint> RedTiles;
 		for (const wbg::PointRefusal& P : R.points_refused) { for (int32 dy = -1; dy <= 0; ++dy) { for (int32 dx = -1; dx <= 0; ++dx) { RedTiles.Add(FIntPoint(P.x + dx, P.y + dy)); } } }
+		for (const wbg::TileRef& T : R.tiles_refused) { RedTiles.Add(FIntPoint(T.x, T.y)); }
 		auto Surface = [&](const TSet<FIntPoint>& Set, const wbg::Core& C, int32 Section, UMaterialInterface* Mat)
 		{
 			TArray<FVector> Pos; TArray<int32> Idx; TArray<FVector> Nrm; TArray<FVector2D> Uv; TArray<FColor> Col; TArray<FProcMeshTangent> Tan;
@@ -295,10 +296,10 @@ void AWbRail::ShowPreview(const wbg::Core& Real, const wbg::Core& Ghost, const w
 				const bool bSwNe = [&]() { const int32 A = FMath::Abs(h[0] - h[3]), B = FMath::Abs(h[1] - h[2]); return A != B ? A < B : h[0] + h[3] >= h[1] + h[2]; }();
 				auto Tri = [&](const FVector& A, FVector B, FVector Cc)
 				{
-					if (FVector::CrossProduct(B - A, Cc - A).Z < 0.0) { Swap(B, Cc); }
+					if (FVector::CrossProduct(B - A, Cc - A).Z > 0.0) { Swap(B, Cc); }
 					const int32 Base = Pos.Num();
 					Pos.Append({ A, B, Cc });
-					const FVector N = FVector::CrossProduct(B - A, Cc - A).GetSafeNormal();
+					const FVector N = -FVector::CrossProduct(B - A, Cc - A).GetSafeNormal();
 					Nrm.Append({ N, N, N });
 					Uv.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(0, 1) });
 					Col.Append({ FColor::White, FColor::White, FColor::White });

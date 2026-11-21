@@ -140,10 +140,10 @@ en: Pick a tool in the bar at the top. Right-drag moves the map, the wheel zooms
 nl: Kies gereedschap in de balk bovenaan. Rechts slepen verschuift de kaart, het wieltje zoomt, Q en E draaien.
 
 en: {1#} tile · {2}
-nl: {1#} tegel · {2}
+nl: {1} tegel · {2}
 
 en: {1#} tiles · {2}
-nl: {1#} tegels · {2}
+nl: {1} tegels · {2}
 
 en: Remove train
 nl: Trein weghalen
@@ -269,7 +269,7 @@ en: Cancel  Esc
 nl: Annuleren  Esc
 
 en: {1#} marked
-nl: {1#} gemarkeerd
+nl: {1} gemarkeerd
 
 en: That is outside the map.
 nl: Dat ligt buiten de kaart.

@@ -93,7 +93,7 @@ namespace wbg
 		std::vector<PieceRef> pieces_added, pieces_removed, pieces_refused;
 		std::vector<PointMove> points_moved;
 		std::vector<PointRefusal> points_refused;
-		std::vector<TileRef> trees_cleared, foundations_added, tiles_changed;
+		std::vector<TileRef> trees_cleared, foundations_added, tiles_changed, tiles_refused;
 		std::vector<Bridge> bridges_added, bridges_removed;
 		std::vector<Tunnel> tunnels_added, tunnels_removed;
 		std::vector<u32> trains_added, trains_removed;

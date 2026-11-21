@@ -54,6 +54,7 @@ public:
 	static FString Money(int64 Amount);
 
 private:
+	void UpdateHover();
 	bool CommandNow(wbg::Cmd& Out, TArray<wbg::PieceRef>& ExtraRed) const;
 	void Show(const wbg::Cmd& Cmd, const TArray<wbg::PieceRef>& ExtraRed);
 	void ClearShown();

@@ -14,16 +14,20 @@
 void FWbKit::Tri(const FVector3f& A, const FVector3f& B, const FVector3f& C, const FColor& Col)
 {
 	// The face's normal in Blender axes (counter-clockwise front), turned into Unreal's; the corners are then ordered
-	// so that (b - a) x (c - a) points along that normal in Unreal's axes, which is what Unreal draws as the front.
+	// so that (b - a) x (c - a) points against that normal in Unreal's axes: that is what Unreal draws as the front
+	// (checked on the first stills: the other order was culled).
 	const FVector3f Nb = FVector3f::CrossProduct(B - A, C - A).GetSafeNormal();
 	const FVector3f N(Nb.X, -Nb.Y, Nb.Z);
 	FVector3f Ua = U(A), Ub = U(B), Uc = U(C);
-	if (FVector3f::DotProduct(FVector3f::CrossProduct(Ub - Ua, Uc - Ua), N) < 0.0f) { Swap(Ub, Uc); }
+	if (FVector3f::DotProduct(FVector3f::CrossProduct(Ub - Ua, Uc - Ua), N) > 0.0f) { Swap(Ub, Uc); }
 	const uint32 Base = V.Num();
 	for (const FVector3f& P : { Ua, Ub, Uc })
 	{
 		FWbMeshVertex X;
-		X.Position = P; X.Normal = N; X.UV = FVector2f(P.X / 100.0f, P.Y / 100.0f); X.Color = Col;
+		X.Position = P; X.Normal = N; X.UV = FVector2f(P.X / 100.0f, P.Y / 100.0f);
+		// The colours here are written as seen (sRGB); the shader reads the bytes as linear values (seen on the first stills:
+		// the trees came out washed white), so the linear value is stored.
+		X.Color = FLinearColor::FromSRGBColor(Col).ToFColor(false);
 		V.Add(X);
 	}
 	I.Append({ Base, Base + 1, Base + 2 });
@@ -248,7 +252,7 @@ UStaticMesh* FWbAssets::BuildStandIn(FName Name)
 	else if (N.StartsWith(TEXT("tree_")))
 	{
 		const bool bLarge = N.EndsWith(TEXT("_l"));
-		const float S = bLarge ? 1.0f : 0.55f;
+		const float S = bLarge ? 0.8f : 0.5f;
 		const FColor Bark(88, 70, 54);
 		if (N.Contains(TEXT("conifer")))
 		{

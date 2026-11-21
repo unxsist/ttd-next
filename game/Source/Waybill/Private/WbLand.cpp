@@ -12,8 +12,8 @@ namespace
 {
 	// Colours as the shader reads them (linear, 0..1). Grass, a drier grass on slopes, the sand of the shore, the
 	// stone of retaining walls, the earth of the map's edge.
-	const FLinearColor Grass(0.155f, 0.265f, 0.072f);
-	const FLinearColor GrassSlope(0.175f, 0.255f, 0.080f);
+	const FLinearColor Grass(0.118f, 0.205f, 0.052f);
+	const FLinearColor GrassSlope(0.140f, 0.200f, 0.062f);
 	const FLinearColor Sand(0.42f, 0.36f, 0.22f);
 	const FLinearColor WallStone(0.30f, 0.27f, 0.22f);
 	const FLinearColor EdgeEarth(0.16f, 0.12f, 0.08f);
@@ -213,9 +213,10 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		FVector N = FVector::CrossProduct(B - A, C - A);
 		// Unreal's front face: (b - a) x (c - a) along the outward normal. A map-counter-clockwise triangle is
 		// clockwise in Unreal's mirrored axes, so its cross product points down: turn it round.
+		// Unreal's front face has (b - a) x (c - a) pointing down for a surface that faces up.
 		FVector Bb = B, Cc2 = C;
 		FColor Cb2 = Cb, Cc3 = Cc;
-		if (N.Z < 0.0) { Swap(Bb, Cc2); Swap(Cb2, Cc3); N = -N; }
+		if (N.Z > 0.0) { Swap(Bb, Cc2); Swap(Cb2, Cc3); } else { N = -N; }
 		N.Normalize();
 		const int32 Base = Pos.Num();
 		Pos.Append({ A, Bb, Cc2 });
@@ -233,8 +234,8 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 		Nrm.Append({ N, N, N, N });
 		Uv.Append({ FVector2D(0, 0), FVector2D(1, 0), FVector2D(1, 1), FVector2D(0, 1) });
 		Col.Append({ Cw, Cw, Cw, Cw });
-		// Orient so (b - a) x (c - a) points along Out.
-		if (FVector::DotProduct(FVector::CrossProduct(B - A, C - A), N) >= 0.0) { Idx.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
+		// Orient so (b - a) x (c - a) points against Out (Unreal's front face).
+		if (FVector::DotProduct(FVector::CrossProduct(B - A, C - A), N) < 0.0) { Idx.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
 		else { Idx.Append({ Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 }); }
 	};
 	const FColor WallCol = Enc(WallStone, 0.0f), EdgeCol = Enc(EdgeEarth, 0.0f);
@@ -290,7 +291,7 @@ void AWbLand::BuildChunk(int32 Cx, int32 Cy)
 				// A, B, C run west to east then north: clockwise from above in Unreal's axes is (A, B, C) with
 				// (B - A) x (C - A) = +Z; keep that order.
 				const FVector N = FVector::CrossProduct(B - A, C - A);
-				if (N.Z > 0.0) { WIdx.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
+				if (N.Z < 0.0) { WIdx.Append({ Base, Base + 1, Base + 2, Base, Base + 2, Base + 3 }); }
 				else { WIdx.Append({ Base, Base + 2, Base + 1, Base, Base + 3, Base + 2 }); }
 				// The map's edge under water: a wall down to the base.
 				const bool bEdgeW = X == 0, bEdgeE = X == W - 1, bEdgeS = Y == 0, bEdgeN = Y == H - 1;

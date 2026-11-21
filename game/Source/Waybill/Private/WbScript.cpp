@@ -84,12 +84,10 @@ void FWbScript::Expect(const TArray<FString>& A)
 	else if (W == TEXT("point")) { Check(C.point(I(2), I(3)) == I(4), Line, FString::FromInt(C.point(I(2), I(3)))); }
 	else if (W == TEXT("train_moved"))
 	{
-		FVector Now = FVector::ZeroVector;
-		bool bHave = false;
-		const std::vector<wbg::Train> Ts = C.trains();
-		if (!Ts.empty() && Game->GetTrains()) { bHave = Game->GetTrains()->EnginePos(Ts[0].id, Now); }
-		const double Dist = bHave && bTrainMark ? FVector::Dist(Now, TrainMark) : 0.0;
-		Check(Dist > 100.0, Line, FString::Printf(TEXT("%.0f cm"), Dist));
+		// Every train that was marked: the one that moved furthest (a train may stand at a buffer, turning round).
+		double Dist = 0.0;
+		for (const auto& KV : TrainMarks) { FVector Now; if (Game->GetTrains() && Game->GetTrains()->EnginePos(KV.Key, Now)) { Dist = FMath::Max(Dist, FVector::Dist(Now, KV.Value)); } }
+		Check(Dist > 500.0, Line, FString::Printf(TEXT("%.0f cm, the furthest of %d trains"), Dist, TrainMarks.Num()));
 	}
 	else if (W == TEXT("can_undo")) { Check(C.can_undo(), Line, C.can_undo() ? TEXT("yes") : TEXT("no")); }
 	else if (W == TEXT("tool")) { Check(FString(FWbTools::Name(T.GetTool())) == (A.Num() > 2 ? A[2] : FString()), Line, FWbTools::Name(T.GetTool())); }
@@ -114,6 +112,7 @@ bool FWbScript::Run(const FString& Raw)
 	const FString Arg = A.Num() > 1 ? A[1] : FString();
 	auto Has = [&](const TCHAR* Word) { return A.Contains(FString(Word)); };
 	if (C == TEXT("wait")) { Wait = FMath::Max(1, FCString::Atoi(*Arg)); }
+	else if (C == TEXT("waitsec")) { WaitUntil = FPlatformTime::Seconds() + FCString::Atof(*Arg); }
 	else if (C == TEXT("seed")) { Game->NewMap(FCString::Strtoui64(*Arg, nullptr, 10)); Wait = 2; }
 	else if (C == TEXT("play")) { Game->EnterGame(); }
 	else if (C == TEXT("screen")) { Game->SetScreen(Arg == TEXT("menu") ? EWbScreen::Menu : Arg == TEXT("settings") ? EWbScreen::Settings : EWbScreen::None); }
@@ -186,8 +185,9 @@ bool FWbScript::Run(const FString& Raw)
 	else if (C == TEXT("mark") && Arg == TEXT("hash") && A.Num() > 2) { Hashes.Add(A[2], Game->Core().hash()); }
 	else if (C == TEXT("mark") && Arg == TEXT("train"))
 	{
-		const std::vector<wbg::Train> Ts = Game->Core().trains();
-		bTrainMark = !Ts.empty() && Game->GetTrains() && Game->GetTrains()->EnginePos(Ts[0].id, TrainMark);
+		TrainMarks.Reset();
+		for (const wbg::Train& Tr : Game->Core().trains()) { FVector P; if (Game->GetTrains() && Game->GetTrains()->EnginePos(Tr.id, P)) { TrainMarks.Add(Tr.id, P); } }
+		bTrainMark = TrainMarks.Num() > 0;
 	}
 	else if (C == TEXT("expect")) { Expect(A); }
 	else if (C == TEXT("perf") && A.Num() > 2)
@@ -195,6 +195,10 @@ bool FWbScript::Run(const FString& Raw)
 		PerfName = Arg;
 		PerfUntil = FPlatformTime::Seconds() + FCString::Atof(*A[2]);
 		PFrame.Reset(); PGame.Reset(); PRender.Reset(); PGpu.Reset();
+		// perf NAME SECONDS tour: the camera pans, zooms and turns meanwhile; build: the pointer drags track back and
+		// forth over the view (a preview every frame, a build every second and a half).
+		if (A.Num() > 3 && A[3] == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = PerfUntil; }
+		if (A.Num() > 3 && A[3] == TEXT("build")) { BuildStart = FPlatformTime::Seconds(); BuildUntil = PerfUntil; Game->Tools().SetTool(EWbTool::Track); }
 	}
 	else if (C == TEXT("tour")) { TourStart = FPlatformTime::Seconds(); TourUntil = TourStart + FCString::Atof(*Arg); }
 	else if (C == TEXT("grid")) { Game->SetGrid(Arg != TEXT("off")); }
@@ -255,6 +259,19 @@ void FWbScript::Tick(float Dt)
 			if (Ts != LastTurn) { LastTurn = Ts; Rig->TurnStep(1); }
 		}
 	}
+	if (BuildUntil > 0.0)
+	{
+		const double T = FPlatformTime::Seconds() - BuildStart;
+		const int32 Cycle = int32(T / 1.5);
+		const double F = FMath::Fmod(T, 1.5) / 1.5;
+		const FVector2f Vs = Game->ViewSize;
+		const float Y = Vs.Y * (0.3f + 0.08f * (Cycle % 6));
+		Game->Pointer = FVector2f(Vs.X * (0.25f + 0.5f * float(F)), Y);
+		Game->bPointerIn = true;
+		if (Cycle != BuildCycle) { if (BuildCycle >= 0) { Send(2, 0, false); } BuildCycle = Cycle; Send(0, -1, false); Send(1, 0, false); }
+		else { Send(0, -1, false); }
+		if (FPlatformTime::Seconds() >= BuildUntil) { Send(2, 0, false); BuildUntil = 0.0; BuildCycle = -1; }
+	}
 	if (DragFrame >= 0)
 	{
 		// The drag: press at the start, glide (the world moves under a still camera), let go at the end.
@@ -268,14 +285,15 @@ void FWbScript::Tick(float Dt)
 		++DragFrame;
 		return;
 	}
-	if (bShotPending || !PerfName.IsEmpty() || TourUntil > 0.0) { return; }
+	if (bShotPending || !PerfName.IsEmpty() || TourUntil > 0.0 || BuildUntil > 0.0) { return; }
 	if (Wait > 0) { --Wait; return; }
+	if (WaitUntil > 0.0) { if (FPlatformTime::Seconds() < WaitUntil) { return; } WaitUntil = 0.0; }
 	while (At < Lines.Num())
 	{
 		LineNo = At + 1;
 		const FString L = Lines[At++];
 		if (!Run(L)) { return; }
-		if (Wait > 0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0) { return; }
+		if (Wait > 0 || WaitUntil > 0.0 || bShotPending || !PerfName.IsEmpty() || DragFrame >= 0 || TourUntil > 0.0) { return; }
 	}
 	Finish();
 }

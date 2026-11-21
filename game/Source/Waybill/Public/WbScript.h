@@ -1,7 +1,7 @@
 // The scripted player (-wbscript=<file>): plays the game through the same input path as a hand, at tile coordinates,
 // takes stills, measures frame times and checks the outcome with expect lines. One command a line:
 //
-//   wait N                 frames                          seed N            a new map from seed N (128 x 128)
+//   wait N / waitsec S     frames / seconds                          seed N            a new map from seed N (128 x 128)
 //   play                   into the game (no menu)         screen menu|settings|none
 //   tool <name>|none       track bridge tunnel raise lower train            remove on|off
 //   cam X Y YAW TILES      the view: map tile X Y in the middle, turned YAW degrees, TILES across
@@ -15,7 +15,8 @@
 //   expect WHAT [ARGS]     a check, written to <out>/ui/expect.txt:
 //       exec_ok | exec_refused | hash NAME | hash_not NAME | trains N | bridges N | tunnels N | piece X Y P
 //       nopiece X Y P | point X Y H | train_moved | can_undo | tool NAME | screen NAME | stand_ins_max N
-//   perf NAME SECONDS      frame, game, render and GPU times over that time -> <out>/ui/perf.json
+//   perf NAME SECONDS [tour|build]   frame, game, render and GPU times over that time -> <out>/ui/perf.json; tour moves
+//                          the camera meanwhile, build drags track over the view (a preview every frame)
 //   tour SECONDS           pans, zooms and turns the camera along a fixed path while time runs (for perf)
 //   quit
 #pragma once
@@ -49,6 +50,7 @@ private:
 	TArray<FString> Lines;
 	int32 At = 0;
 	int32 Wait = 0;
+	double WaitUntil = 0.0;
 	bool bActive = false;
 	int32 LineNo = 0;
 	FString PendingShot;
@@ -57,7 +59,7 @@ private:
 	TArray<FString> Log;
 	int32 Failed = 0;
 	TMap<FString, uint64> Hashes;
-	FVector TrainMark = FVector::ZeroVector;
+	TMap<uint32, FVector> TrainMarks;
 	bool bTrainMark = false;
 	// a drag in progress
 	int32 DragFrame = -1, DragFrames = 0;
@@ -70,6 +72,7 @@ private:
 	double PerfUntil = 0.0;
 	TArray<float> PFrame, PGame, PRender, PGpu;
 	TArray<FString> PerfRows;
-	double TourUntil = 0.0, TourStart = 0.0;
+	double TourUntil = 0.0, TourStart = 0.0, BuildUntil = 0.0, BuildStart = 0.0;
+	int32 BuildCycle = -1;
 	int32 Frames = 0;
 };
